@@ -989,10 +989,10 @@
     "WHATSAPP_HYBRID": {
       "ROUTING": {
         "PREVIEW": {
-          "AGENT_TEMPLATE": "Ana, from the team, wants to send Maria the bill copy 3 days later. She can only send an approved template.",
-          "AGENT_WEB": "Ana, from the team, sends Maria the bill copy 3 days later. The reply goes out through WhatsApp API.",
-          "FOLLOW_UP_TEMPLATE": "Carlos has not replied to the quote for 2 days. The CRM reminder goes out as an approved template through the official number.",
-          "FOLLOW_UP_WEB": "Carlos has not replied to the quote for 2 days. The CRM reminder goes out through WhatsApp API at 10:00."
+          "AGENT_TEMPLATE": "Ana, from the team, wants to send Maria the bill copy 3 days later. She can only send a ready-made message, which WhatsApp charges for.",
+          "AGENT_WEB": "Ana, from the team, sends Maria the bill copy 3 days later. The reply goes out through the phone.",
+          "FOLLOW_UP_TEMPLATE": "Carlos has not replied to the quote for 2 days. The follow-up can only go out as a ready-made message, which WhatsApp charges for.",
+          "FOLLOW_UP_WEB": "Carlos has not replied to the quote for 2 days. The follow-up goes out through the phone at 10:00."
         },
         "WHO": {
           "ORIGINS": {

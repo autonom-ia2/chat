@@ -48,6 +48,20 @@ RSpec.describe 'Autonomia agente contratado: plano e cobrança', type: :request 
     expect(Autonomia::AceiteDeAgente.where(account_id: account.id).count).to eq(1)
   end
 
+  # #3849: a recusa diz que nada mudou e quem decide, pelo nome, no idioma da conta ("e", nunca o "and" do Rails).
+  it 'a recusa de quem não administra diz quem decide, pelo nome' do
+    admin
+    post "#{plano_url}/aceitar", params: { versao: 'qualquer' }, headers: com_funcao.create_new_auth_token, as: :json
+    expect(response.parsed_body['message']).to eq(
+      I18n.t('autonomia.planos_de_agente.errors.somente_administrador', quem: 'Ana Souza')
+    )
+
+    create(:user, :administrator, account: account, name: 'Bruno Lima')
+    account.update!(locale: 'pt_BR')
+    post "#{plano_url}/parar", params: { versao: 'qualquer' }, headers: com_funcao.create_new_auth_token, as: :json
+    expect(response.parsed_body['message']).to include('Ana Souza e Bruno Lima')
+  end
+
   it 'quem não administra lê quem resolve, sem janelas, e não aceita nem para (403)' do
     admin
     expect(ler(com_funcao)).to include('janelas' => {}, 'pode_mudar' => false, 'quem_resolve' => ['Ana Souza'])

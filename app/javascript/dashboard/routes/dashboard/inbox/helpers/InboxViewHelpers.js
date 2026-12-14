@@ -23,5 +23,7 @@ export const NOTIFICATION_TYPES_MAPPING = {
   WHATSAPP_CONEXAO: ['i-lucide-plug', 'text-n-ruby-11'],
   // #3508 — o resumo das ligações parou pela chave da OpenAI da conta.
   IA_DA_CONTA: ['i-lucide-key-round', 'text-n-amber-11'],
+  // #3719 PR 4 — o último dia grátis ou a pausa do Agente de Cotação.
+  COTACAO_PLANO: ['i-lucide-shield-check', 'text-n-amber-11'],
   VOICE_CALL_MISSED: ['i-lucide-phone-missed', 'text-n-ruby-11'],
 };

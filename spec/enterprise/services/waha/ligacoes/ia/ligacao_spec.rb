@@ -52,6 +52,74 @@ describe Waha::Ligacoes::Ia::Ligacao do
     expect(call.reload.meta).to include('custo_ia' => 0.1, Waha::Ligacoes::Ia::EsperaDaFerramenta::TARDIOS => tardios)
   end
 
+  # #3759, deploy sem perda: a escrita roda na memória da ponte; o registro diz qual estava no meio.
+  describe 'a escrita em andamento na ligação' do
+    let(:ferramentas) { instance_double(Autonomia::Agents::Voz::Ferramentas) }
+    let(:ligacao) { described_class.new(call, criar_principal(account, nome: 'Bia'), 'chave-de-teste') }
+    let(:em_andamento) { -> { call.reload.meta[described_class::EM_ANDAMENTO] } }
+    let(:tardios) { -> { call.reload.meta[Waha::Ligacoes::Ia::EsperaDaFerramenta::TARDIOS] } }
+
+    before do
+      allow(Autonomia::Agents::Voz::Ferramentas).to receive(:new).and_return(ferramentas)
+      allow(ferramentas).to receive(:espera) { |nome| { escreve: nome.start_with?('gerar_') } }
+    end
+
+    it 'a escrita fica no registro enquanto roda, ao lado do resto, e sai quando volta; a consulta não entra' do
+      call.merge_meta!('custo_ia' => 0.1)
+      durante = {}
+      allow(ferramentas).to receive(:executar) do |nome, _argumentos, call_id:|
+        durante[call_id] = em_andamento.call
+        ligacao.executar('cotar_seguro_viagem', '{}', 'c1') if nome == 'gerar_proposta_seguro_viagem'
+        ['ok', nil]
+      end
+
+      ligacao.executar('gerar_proposta_seguro_viagem', '{}', 'g1')
+
+      expect(durante).to eq('g1' => { 'g1' => 'gerar_proposta_seguro_viagem' }, 'c1' => { 'g1' => 'gerar_proposta_seguro_viagem' })
+      expect(em_andamento.call).to eq({})
+      expect(call.meta['custo_ia']).to eq(0.1)
+    end
+
+    it 'a escrita que levanta no meio fica no registro: pode ter feito o pedido' do
+      allow(ferramentas).to receive(:executar).and_raise('falhou')
+
+      expect { ligacao.executar('gerar_proposta_seguro_viagem', '{}', 'g1') }.to raise_error('falhou')
+
+      expect(em_andamento.call).to eq('g1' => 'gerar_proposta_seguro_viagem')
+    end
+
+    it 'o banco que falha ao tirar a escrita do registro não muda o resultado dela (a emissão que entrou não vira falha)' do
+      allow(ferramentas).to receive(:executar).and_return(['emitida', nil])
+      ligacao
+      relacao = instance_double(ActiveRecord::Relation)
+      updates = 0
+      allow(Call).to receive(:where).and_return(relacao)
+      allow(relacao).to receive(:update_all) { (updates += 1) == 2 ? raise(ActiveRecord::LockWaitTimeout) : 1 }
+
+      expect(ligacao.executar('gerar_proposta_seguro_viagem', '{}', 'g1')).to eq(['emitida', nil])
+      expect(updates).to eq(2)
+    end
+
+    it 'a ponte morreu no meio de uma escrita: ela fica incerta, para a equipe conferir sem repetir' do
+      call.merge_meta!(described_class::EM_ANDAMENTO => { 'g1' => 'gerar_proposta_seguro_viagem' })
+
+      ligacao.o_que_ficou_no_meio
+
+      expect(tardios.call).to eq([{ 'ferramenta' => 'gerar_proposta_seguro_viagem', 'estado' => 'incerta' }])
+    end
+
+    it 'nenhuma escrita no meio, ou a ponte já guardou os tardios dela: não mexe' do
+      ligacao.o_que_ficou_no_meio
+      expect(call.reload.meta).not_to have_key(Waha::Ligacoes::Ia::EsperaDaFerramenta::TARDIOS)
+
+      guardados = [{ 'ferramenta' => 'gerar_proposta_seguro_viagem', 'estado' => 'saiu', 'saida' => 'emitida' }]
+      call.merge_meta!(Waha::Ligacoes::Ia::EsperaDaFerramenta::TARDIOS => guardados,
+                       described_class::EM_ANDAMENTO => { 'g1' => 'gerar_proposta_seguro_viagem' })
+      ligacao.o_que_ficou_no_meio
+      expect(tardios.call).to eq(guardados)
+    end
+  end
+
   it 'as mensagens novas do cliente, desde a abertura da sessão, chegam à voz uma vez só' do
     bia = criar_principal(account, nome: 'Bia')
     ligacao = described_class.new(call, bia, 'chave-de-teste')

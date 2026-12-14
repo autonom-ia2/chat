@@ -11,6 +11,8 @@ import Button from 'dashboard/components-next/button/Button.vue';
 const props = defineProps({
   isBusy: { type: Boolean, default: false },
   giveUp: { type: Boolean, default: false },
+  // #3868: com o celular já desconectado, "Desconectar o celular" confundia; o botão diz o que faz de fato.
+  stopped: { type: Boolean, default: false },
 });
 
 const emit = defineEmits(['confirm']);
@@ -26,7 +28,9 @@ const texts = computed(() =>
         confirm: t('INBOX_MGMT.WHATSAPP_HYBRID.GIVE_UP.CONFIRM.CONFIRM'),
       }
     : {
-        label: t('INBOX_MGMT.WHATSAPP_HYBRID.DISCONNECT'),
+        label: props.stopped
+          ? t('INBOX_MGMT.WHATSAPP_HYBRID.REMOVE_PHONE')
+          : t('INBOX_MGMT.WHATSAPP_HYBRID.DISCONNECT'),
         title: t('INBOX_MGMT.WHATSAPP_HYBRID.DISCONNECT_CONFIRM.TITLE'),
         text: t('INBOX_MGMT.WHATSAPP_HYBRID.DISCONNECT_CONFIRM.TEXT'),
         confirm: t('INBOX_MGMT.WHATSAPP_HYBRID.DISCONNECT_CONFIRM.CONFIRM'),

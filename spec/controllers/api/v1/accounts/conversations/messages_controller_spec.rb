@@ -368,6 +368,27 @@ RSpec.describe 'Conversation Messages API', type: :request do
         expect(message.reload.status).to eq('sent')
         expect(message.reload.content_attributes['external_error']).to be_nil
       end
+
+      # #3715: o reenvio do e-mail vai aos mesmos destinatários (e o encaminhamento continua encaminhamento).
+      it 'keeps the email recipients when retrying an email reply' do
+        email_inbox = create(:channel_email, account: account).inbox
+        email_conversation = create(:conversation, account: account, inbox: email_inbox)
+        create(:inbox_member, inbox: email_inbox, user: agent)
+        email_message = create(:message, account: account, conversation: email_conversation, inbox: email_inbox, status: :failed,
+                                         content_attributes: { external_error: 'error', to_emails: ['juridico@loja.test'],
+                                                               cc_emails: ['gerente@loja.test'], forwarded_message_id: 1 })
+
+        post "/api/v1/accounts/#{account.id}/conversations/#{email_conversation.display_id}/messages/#{email_message.id}/retry",
+             headers: agent.create_new_auth_token,
+             as: :json
+
+        expect(response).to have_http_status(:success)
+        attributes = email_message.reload.content_attributes
+        expect(attributes['external_error']).to be_nil
+        expect(attributes['to_emails']).to eq(['juridico@loja.test'])
+        expect(attributes['cc_emails']).to eq(['gerente@loja.test'])
+        expect(attributes['forwarded_message_id']).to eq(1)
+      end
     end
 
     context 'when the message id is invalid' do

@@ -69,4 +69,42 @@ RSpec.describe AccountEmailOauthApp do
       expect(build_app.tap { |app| app.segredo_vence_em = 'amanhã' }).not_to be_valid
     end
   end
+
+  # #3793 PR 7 (r1): o segredo novo religa a caixa que parou pela chave, sem entrar de novo.
+  describe 'caixas paradas pela chave' do
+    let(:app) { build_app.tap(&:save!) }
+    let!(:parada) { create(:channel_email, :microsoft_email, account: account) }
+    let!(:outra) { create(:channel_email, :microsoft_email, account: account, email: 'outra@example.com') }
+
+    before do
+      app
+      parada.queda!('chave_recusada')
+      outra.queda!('acesso_revogado')
+    end
+
+    it 'religa a caixa parada pela chave quando o segredo muda, e deixa a que pediu login' do
+      app.update!(client_secret: SecureRandom.hex(20))
+
+      expect(parada.reauthorization_required?).to be false
+      expect(outra.motivo_da_queda).to eq('acesso_revogado')
+    end
+
+    it 'pede para entrar de novo quando a chave é de outro app' do
+      app.update!(client_id: SecureRandom.uuid, client_secret: SecureRandom.hex(20))
+
+      expect(parada.reauthorization_required?).to be true
+      expect(parada.motivo_da_queda).to eq('acesso_revogado')
+    end
+
+    it 'não mexe nas caixas quando só a data muda' do
+      app.update!(segredo_vence_em: (Time.zone.today + 30).iso8601)
+
+      expect(parada.motivo_da_queda).to eq('chave_recusada')
+    end
+
+    it 'renova o cache das caixas quando a data muda, para a tela tirar o aviso' do
+      expect(account).to receive(:update_cache_key).with('inbox')
+      app.update!(segredo_vence_estimado: true)
+    end
+  end
 end

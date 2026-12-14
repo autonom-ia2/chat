@@ -1,6 +1,8 @@
 # O lado Rails de uma ligação atendida pela agente de IA (#3530): banco, motor, ferramentas e custo. A Ponte chama tudo
 # daqui fora do laço de eventos, numa thread (as conexões do ActiveRecord são por thread). Nada aqui fala com a OpenAI.
 class Waha::Ligacoes::Ia::Ligacao
+  include Waha::Ligacoes::Ia::Ligacao::NoMeio
+
   Sessao = Autonomia::Agents::Voz::Sessao
   FEATURE = 'agente_voz'.freeze
   FALAS = 'falas_ao_vivo'.freeze
@@ -208,10 +210,6 @@ class Waha::Ligacoes::Ia::Ligacao
   # ponte chegou ao fim dela.
   def fechar_na_ponte
     @call.with_lock { @call.update!(meta: (@call.meta || {}).merge('custo_ia' => @custo.round(6), PONTE_FIM => true)) }
-  end
-
-  def executar(nome, argumentos, call_id)
-    @ferramentas.executar(nome, argumentos, call_id: call_id)
   end
 
   # A janela, o teto e se a ferramenta escreve (Voz::Ferramentas#espera), para a espera dela na Ponte (#3642 A1).

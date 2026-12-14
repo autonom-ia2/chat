@@ -167,6 +167,25 @@ RSpec.describe Inboxes::FetchImapEmailsJob do
         expect(microsoft_channel.reauthorization_required?).to be false
       end
 
+      # #3793 PR 7 (q1): a falha passageira fica anotada desde a primeira vez, para a tela dizer que volta sozinha.
+      it 'notes a provider outage as passing instability since the first failure' do
+        falhar_com(erro_do_oauth(status: 503))
+        primeira = microsoft_channel.instavel_desde
+        travel_to(5.minutes.from_now) { falhar_com(erro_do_oauth(status: 503)) }
+
+        expect(primeira).to be_present
+        expect(microsoft_channel.instavel_desde).to eq(primeira)
+      end
+
+      it 'notes a network failure of a password mailbox as passing instability' do
+        allow(Imap::FetchEmailService).to receive(:new).and_raise(Errno::ECONNRESET)
+
+        described_class.perform_now(imap_email_channel)
+
+        expect(imap_email_channel.instavel_desde).to be_present
+        expect(imap_email_channel.reauthorization_required?).to be false
+      end
+
       it 'marks invalid_grant only on the second one in a row (the first may be the token rotation race)' do
         falhar_com(erro_do_oauth(status: 400, codigo: 'invalid_grant'))
         expect(microsoft_channel.reauthorization_required?).to be false
@@ -193,6 +212,23 @@ RSpec.describe Inboxes::FetchImapEmailsJob do
         described_class.perform_now(microsoft_channel)
 
         expect(microsoft_channel.reauthorization_required?).to be false
+        # #3793 PR 7: mas conta como instável, para a tela avisar se durar.
+        expect(microsoft_channel.instavel_desde).to be_present
+      end
+
+      # #3793 PR 7: o pedido do token saiu com o segredo antigo, e a chave foi renovada no meio da leitura.
+      it 'does not stop the mailbox when the account key was saved during this read' do
+        microsoft_channel.account.email_oauth_apps.create!(provider: 'microsoft', client_id: SecureRandom.uuid,
+                                                           client_secret: SecureRandom.hex(20))
+        allow(Imap::MicrosoftFetchEmailService).to receive(:new) do
+          microsoft_channel.account.email_oauth_apps.find_by(provider: 'microsoft').update!(client_secret: SecureRandom.hex(20))
+          raise erro_do_oauth(status: 401, codigo: 'invalid_client')
+        end
+
+        described_class.perform_now(microsoft_channel)
+
+        expect(microsoft_channel.reauthorization_required?).to be false
+        expect(microsoft_channel.instavel_desde).to be_present
       end
 
       it 'only logs a login refusal without an authentication code' do

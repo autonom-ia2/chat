@@ -2,7 +2,7 @@
 import { computed } from 'vue';
 import { useI18n } from 'vue-i18n';
 
-// chat#1067 — últimos 7 dias pelo WhatsApp API, por quem enviou. A tabela rola de lado no celular.
+// chat#1067 — últimos 7 dias pelo celular, por quem enviou. A tabela rola de lado no celular.
 const props = defineProps({
   stats: { type: Object, default: () => ({}) },
 });
@@ -88,6 +88,10 @@ const hasStats = computed(() =>
           </tr>
         </tbody>
       </table>
+      <!-- #3868: o título da coluna fica curto; a frase inteira vem aqui, para caber em 390. -->
+      <p class="px-1 mt-2 mb-0 text-xs text-n-slate-11">
+        {{ $t('INBOX_MGMT.WHATSAPP_HYBRID.STATS.FALLBACK_HELP') }}
+      </p>
     </div>
   </section>
 </template>

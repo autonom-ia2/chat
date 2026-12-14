@@ -85,11 +85,13 @@ import {
   parteDoEndereco,
 } from './canal/partesDoCanal';
 import { ESTADOS, estadoDoCanal } from './canais/estadoDoCanal';
+import { avisoDoEmail } from './canal/avisoDoEmail';
 import { pedeQuemResolve } from './canais/useConsertoDoCanal';
 import {
   CANAL_SO_PODE_VER,
   CANAL_QUEM_MUDA,
   CANAL_PEDIDO_AO_ADMIN,
+  CANAL_PECA_NA_PARTE,
 } from './canal/partes/depois24/soPodeVerOCanal';
 
 // #3669: os estados em que a pessoa resolve algo; levam o ponto vermelho no menu.
@@ -105,7 +107,11 @@ const PROBLEMAS_COM_PONTO = [
   ESTADOS.BLOQUEADO,
   ESTADOS.PEDE_LOGIN,
   ESTADOS.OUTRO_NUMERO,
+  ESTADOS.EMAIL_PARADO,
+  ESTADOS.EMAIL_NAO_SAI,
 ];
+// #3793 PR 7: os campos de "Para quem cuida da tecnologia" a que o cartão do e-mail leva (data-campo-do-aviso).
+const CAMPOS_DO_AVISO = ['senha', 'servidor', 'senha_de_envio'];
 import { useAgora } from 'dashboard/components-next/conversa-canal/useAgora';
 import {
   getInboxIconByType,
@@ -191,6 +197,9 @@ export default {
       [CANAL_SO_PODE_VER]: computed(() => this.soPodeVer),
       [CANAL_QUEM_MUDA]: computed(() => this.quemMuda),
       [CANAL_PEDIDO_AO_ADMIN]: computed(() => this.pedidoAoAdmin),
+      [CANAL_PECA_NA_PARTE]: passo => {
+        this.pecasNaParte += passo;
+      },
     };
   },
   setup() {
@@ -212,6 +221,8 @@ export default {
   },
   data() {
     return {
+      // #3763: quantos "Peça a…" a parte aberta mostra (PecaAQuemMuda soma ao montar e tira ao sair).
+      pecasNaParte: 0,
       hybridAvailable: false,
       // #3669: o último estado do celular de depois de 24 horas (a consulta da abertura e a parte, quando aberta).
       celular24h: null,
@@ -344,6 +355,14 @@ export default {
       // "Já colou o código?" é o próximo passo de quem olha o canal todo: fica na Visão geral. Nas outras partes ele
       // disputaria com a tarefa da parte (e em "No seu site" repetiria o cartão do código), então fica só o selo.
       if (aviso?.acao === 'codigo' && !this.ehVisaoGeral) return null;
+      // #3763: quem só vê, dentro da parte Depois de 24 horas, já lê ali o que houve e a quem pedir: o cartão só
+      // repetiria. O selo continua "com alerta".
+      if (
+        aviso?.aba === PARTE_24H &&
+        this.soPodeVer &&
+        this.parteAtual === PARTE_24H
+      )
+        return null;
       return aviso?.estado === this.estadoNoTopo ? aviso : null;
     },
     // #3669: a frase da Meta sobre o WhatsApp oficial (qualidade, nome em análise, sem resposta, acesso).
@@ -365,6 +384,16 @@ export default {
     // quando há o que fazer, um passo só (a parte para onde o botão leva).
     avisoDoTopo() {
       if (!this.canalConectadoNovo) return null;
+      // #3793 PR 7: a caixa de e-mail tem um cartão por motivo: entrar de novo, renovar a chave, a senha, o endereço do
+      // servidor, a instabilidade que volta sozinha e a chave que vence logo.
+      if (this.isAnEmailChannel)
+        return avisoDoEmail({
+          caixa: this.inbox,
+          pode: this.canManageIntegrations,
+          hoje: new Date(this.agora * 1000),
+          idioma: toLocaleTag(this.$i18n.locale),
+          t: (chave, valores) => this.$t(chave, valores),
+        });
       const texto = chave =>
         this.$t(`CANAIS_DE_ATENDIMENTO.CANAL.AVISO.${chave}`);
       // A Meta pediu para entrar de novo (o login venceu) ou recusou o acesso (a saúde da conta diz): para a pessoa é o
@@ -521,13 +550,20 @@ export default {
       const caiu = fase === 'stopped' && stoppedKeyFor(dados) !== 'EXPIRED';
       if (!caiu && fase !== 'wrong_number') return null;
       const chave = caiu ? 'CAIU' : 'OUTRO';
+      // #3763: quem só vê não conecta. No lugar do botão, a quem pedir (o "Escrever para" do cartão).
+      const pode = this.podeConectar;
       return {
         estado: ESTADOS.COM_ALERTA,
         tom: 'ambar',
         icone: caiu ? 'i-lucide-unplug' : 'i-lucide-smartphone',
         titulo: this.$t(`CANAL_24H.TOPO.${chave}_TITULO`),
-        texto: this.$t(`CANAL_24H.TOPO.${chave}_TEXTO`),
-        rotulo: this.$t(`CANAL_24H.TOPO.${chave}_BOTAO`),
+        texto: this.$t(
+          caiu && !pode
+            ? 'CANAL_24H.TOPO.CAIU_TEXTO_SO_VER'
+            : `CANAL_24H.TOPO.${chave}_TEXTO`
+        ),
+        rotulo: pode ? this.$t(`CANAL_24H.TOPO.${chave}_BOTAO`) : '',
+        semPermissao: !pode,
         acao: 'parte',
         aba: PARTE_24H,
       };
@@ -567,6 +603,10 @@ export default {
     soPodeVer() {
       return this.canalConectadoNovo && !this.podeConectar;
     },
+    // #3763: quem lê o celular de depois de 24 horas: a tela nova (quem só vê inclusive) ou quem pode conectar.
+    leCelular24h() {
+      return this.canalConectadoNovo || this.podeConectar;
+    },
     // "Ana Souza ou Bruno Lima": os administradores da conta, a quem pedir. Até três nomes.
     quemMuda() {
       const eu = this.$store.getters.getCurrentUserID;
@@ -602,6 +642,8 @@ export default {
       });
       return {
         nome,
+        // #3762: o aviso do mesmo número monta o próprio pedido (apagar o outro canal) para o mesmo administrador.
+        email: admin.email,
         endereco: `mailto:${admin.email}?subject=${encodeURIComponent(assunto)}&body=${encodeURIComponent(corpo)}`,
       };
     },
@@ -830,9 +872,11 @@ export default {
       }
 
       // #3748: em coexistência aparece "Depois de 24 horas" e não a Ligações da Meta (que não funciona nela); no Cloud
-      // direto, o contrário. Sem o campo (servidor antigo), fica como era.
+      // direto, o contrário. Sem o campo (servidor antigo), fica como era. Quem só vê (#3763) tem a parte travada no
+      // desenho novo; a aba antiga só tem botões de mudar, e para essa pessoa continua fora.
       if (
         this.hybridAvailable &&
+        this.leCelular24h &&
         (this.inbox.coexistencia !== false || this.celularJaConectado)
       ) {
         visibleToAllChannelTabs = [
@@ -1035,6 +1079,12 @@ export default {
         this.isAMicrosoftInbox
       );
     },
+    // #3793 PR 7: o e-mail com o cartão no topo não tem nada embaixo na Visão geral (quem só vê com permissão
+    // de pedir ganha o aviso dela ali).
+    visaoSoOTopo() {
+      if (!this.isAnEmailChannel || !this.avisoNoTopo) return false;
+      return !this.soPodeVer || Boolean(this.avisoNoTopo.semPermissao);
+    },
     // #3669 (A9): o e-mail comum não diz à tela se ainda recebe. Sem afirmar nada, a Visão geral dá o jeito de conferir (um
     // e-mail de teste) e o passo se ele não chegar. A falha de verdade vem do servidor (#3715).
     fraseNeutra() {
@@ -1104,6 +1154,10 @@ export default {
     },
   },
   watch: {
+    // #3763: a flag da tela nova ou a permissão chegou depois da abertura: agora a consulta vale.
+    leCelular24h(le) {
+      if (le && !this.celular24h) this.checkHybridAvailability();
+    },
     // #3669: a lista que outra parte da tela pediu chegou (ou não): a tela nova sai da espera.
     'uiFlags.isFetching'(buscando, antes) {
       if (!this.canalConectadoNovo || buscando || !antes) return;
@@ -1173,12 +1227,14 @@ export default {
       this.hybridAvailable = false;
       this.celular24h = null;
       if (!this.isAWhatsAppCloudChannel) return;
+      // #3763: na tela antiga, quem só vê não tem a aba; a consulta ao motor (e o que ela grava) seria à toa.
+      if (!this.leCelular24h) return;
       try {
         const { data } = await WhatsappHybridAPI.show(this.inbox.id);
         this.hybridAvailable = Boolean(data.available);
         this.celular24h = data;
       } catch (error) {
-        // Só some quando o servidor diz que a caixa não tem o recurso ou que a pessoa não pode mexer nele (#3407). Qualquer outro
+        // Só some quando o servidor diz que a caixa não tem o recurso ou que a pessoa não pode vê-lo (#3407, #3763). Qualquer outro
         // erro, o servidor do WhatsApp sem resposta inclusive (#3388), mantém a aba: ela mesma diz que não abriu e tenta de novo.
         this.hybridAvailable = ![401, 403, 404].includes(
           error?.response?.status
@@ -1496,9 +1552,19 @@ export default {
         this.$router.push(this.destinoDaParte(aba));
         return;
       }
+      // #3793 PR 7 (r1): renovar a chave tem a tela dela, que volta para cá.
+      if (acao === 'renovar') {
+        this.$router.push({
+          name: 'settings_inbox_renovar_chave',
+          params: { accountId: this.accountId, inboxId: this.inbox.id },
+        });
+        return;
+      }
       if (!aba) return;
+      const { campo } = this.avisoDoTopo;
       this.$router.push({
         ...this.destinoDaParte(aba),
+        ...(campo ? { query: { campo } } : {}),
         hash: BLOCO_DA_CONFIGURACAO,
       });
     },
@@ -1510,12 +1576,25 @@ export default {
       this.$nextTick(() => {
         const bloco = this.$refs.blocoDaConfiguracao;
         if (!bloco) return;
-        const passo = bloco.querySelector('[data-passo-do-aviso]') || bloco;
-        passo.scrollIntoView({ behavior: 'smooth', block: 'start' });
-        const campo = [...passo.querySelectorAll('input')].find(
-          entrada => !entrada.readOnly && !entrada.disabled && !entrada.value
+        // #3793 PR 7: o cartão do e-mail pede um campo certo (a senha, o endereço do servidor), mesmo já preenchido.
+        const pedido = CAMPOS_DO_AVISO.find(
+          nome => nome === this.$route.query.campo
         );
+        const alvo =
+          pedido &&
+          bloco.querySelector(`[data-campo-do-aviso="${pedido}"] input`);
+        const passo =
+          alvo?.closest('form') ||
+          bloco.querySelector('[data-passo-do-aviso]') ||
+          bloco;
+        passo.scrollIntoView({ behavior: 'smooth', block: 'start' });
+        const campo =
+          alvo ||
+          [...passo.querySelectorAll('input')].find(
+            entrada => !entrada.readOnly && !entrada.disabled && !entrada.value
+          );
         (campo || bloco).focus({ preventScroll: true });
+        if (alvo) alvo.select();
         passo.dataset.destaque = '';
         passo.addEventListener(
           'input',
@@ -1818,7 +1897,7 @@ export default {
             :erro-do-login="erroDoLogin"
             :falhas-do-login="falhasDoLogin"
             :quem-resolve="quemMuda"
-            :pedido="pedidoAoAdmin"
+            :pedido="pecasNaParte > 0 ? null : pedidoAoAdmin"
             :aviso="avisoNoTopo"
             :ajuda="saudeSemResposta && falhasDaSaude > 1"
             :enxuto="!ehVisaoGeral"
@@ -1868,6 +1947,7 @@ export default {
                   conexaoComProblema,
                   semFraseDeFuncionando,
                   fraseNeutra,
+                  soOTopo: visaoSoOTopo,
                 }
               : {}
           "
@@ -1916,7 +1996,7 @@ export default {
               class="lg:mt-4"
               :quem-muda="quemMuda"
               :pedido="pedidoAoAdmin"
-              :sem-quem="topoDizQuemResolve"
+              :sem-quem="topoDizQuemResolve || pecasNaParte > 0"
             />
           </header>
           <DepoisDe24Horas

@@ -358,6 +358,11 @@ export const linkDoGoogle = (qual, email, pessoal) => {
     ? `${endereco}?authuser=${encodeURIComponent(email)}`
     : endereco;
 };
+// #3793 PR 7 (r1): a chave do app no Google Cloud, onde se cria a chave secreta nova. Sem o ID, a lista de chaves.
+export const linkDaChaveDoGoogle = clientId => {
+  const lista = linkDoGoogle('chaves');
+  return clientId ? `${lista}/${encodeURIComponent(clientId)}` : lista;
+};
 export const ADMIN_DO_GOOGLE = 'https://admin.google.com/ac/owl/list';
 
 const ENTRA = 'https://entra.microsoft.com/#view/Microsoft_AAD_RegisteredApps';

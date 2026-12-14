@@ -17,6 +17,8 @@ const props = defineProps({
   tema: { type: Object, required: true },
   contagem: { type: Number, default: 0 },
   pendencia: { type: String, default: '' },
+  // #3719 PR 4: { texto, tom } à direita do nome (o item Cotação). Ver pilulaDaCotacao.js.
+  pilula: { type: Object, default: null },
 });
 
 const emit = defineEmits(['alternar', 'navegou']);
@@ -110,8 +112,17 @@ const classesDoIcone = computed(() => {
           </span>
         </span>
         <span v-else class="flex-1 min-w-0 truncate">{{ item.label }}</span>
+        <span
+          v-if="pilula"
+          data-pilula
+          :data-tom="pilula.tom"
+          class="shrink-0 rounded-full px-2 py-0.5 text-xs font-semibold leading-4 whitespace-nowrap"
+          :class="pilula.tom === 'ambar' ? tema.pilulaAmbar : tema.pilulaVerde"
+        >
+          {{ pilula.texto }}
+        </span>
         <ForkContador
-          v-if="!pendencia"
+          v-else-if="!pendencia"
           :numero="contagem"
           :classes="souAtivo ? tema.contadorAtivo : tema.contador"
         />

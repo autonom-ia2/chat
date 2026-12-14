@@ -155,7 +155,6 @@ const semPermissao = computed(() =>
         </p>
         <EscreverParaQuemMuda
           v-if="aviso.semPermissao && pedido"
-          class="text-sm"
           :pedido="pedido"
         />
       </div>
@@ -217,6 +216,7 @@ const semPermissao = computed(() =>
       <PedirAjudaAEquipe
         v-if="suporte"
         discreto
+        class="-mx-1"
         prefixo="CANAIS_DE_ATENDIMENTO.CANAL.SUPORTE"
         :motivo="suporte"
         :caixa="caixa"
@@ -242,7 +242,6 @@ const semPermissao = computed(() =>
         </p>
         <EscreverParaQuemMuda
           v-if="acao && !temPermissao && pedido"
-          class="text-sm"
           :pedido="pedido"
         />
       </div>
@@ -280,6 +279,7 @@ const semPermissao = computed(() =>
       <PedirAjudaAEquipe
         v-if="suporte"
         discreto
+        class="-mx-1"
         prefixo="CANAIS_DE_ATENDIMENTO.CANAL.SUPORTE"
         :motivo="suporte"
         :caixa="caixa"

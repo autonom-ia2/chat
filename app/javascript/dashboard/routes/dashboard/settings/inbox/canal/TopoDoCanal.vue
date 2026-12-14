@@ -49,11 +49,13 @@ const tipo = computed(() =>
 );
 const selo = computed(() => SELOS[props.estado]);
 // Conferindo a saúde não é problema: o selo fica neutro e não há cartão. "Pronto para o site" só tem o que dizer pelo
-// aviso: sem ele (a parte aberta já é a do código), fica só o selo, sem cartão vazio.
+// aviso: sem ele (a parte aberta já é a do código), fica só o selo, sem cartão vazio. "Com alerta" também (#3763): quem
+// só vê, dentro da parte Depois de 24 horas, lê o alerta na própria parte.
+const SO_PELO_AVISO = [ESTADOS.PRONTO_PARA_O_SITE, ESTADOS.COM_ALERTA];
 const comProblema = computed(() => {
   if ([ESTADOS.FUNCIONANDO, ESTADOS.CONFERINDO_SAUDE].includes(props.estado))
     return false;
-  return props.estado !== ESTADOS.PRONTO_PARA_O_SITE || Boolean(props.aviso);
+  return !SO_PELO_AVISO.includes(props.estado) || Boolean(props.aviso);
 });
 
 // O cartão recebe tudo o que o topo recebe, menos o modo da faixa.

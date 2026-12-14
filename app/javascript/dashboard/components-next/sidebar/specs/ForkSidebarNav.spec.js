@@ -15,6 +15,14 @@ const rota = reactive({
   params: {},
 });
 const estado = { chaves: ['administrator'] };
+// #3719 PR 4: a conta, quem administra e o aviso da plataforma do cartão "Destaque no menu".
+const cotacao = vi.hoisted(() => ({
+  conta: {},
+  admin: true,
+  config: {},
+  fechados: [],
+  salvar: null,
+}));
 const larguras = vi.hoisted(() => ({
   salva: 240,
   atual: null,
@@ -30,6 +38,7 @@ const META = {
   central_de_ajuda: ['administrator', 'agent', 'crm_manage_ai'],
   crm_handoff_settings_index: ['administrator', 'crm_manage_ai'],
   crm_calendar_index: ['administrator', 'agent'],
+  autonomia_insurance_connections: ['administrator'],
   settings_booking: ['administrator', 'agent'],
   agent_reports_index: ['administrator', 'agent'],
   conversation_reports: ['administrator', 'agent'],
@@ -40,22 +49,50 @@ vi.mock('vue-router', () => ({
   useRoute: () => rota,
   useRouter: () => ({ push: vi.fn() }),
 }));
-vi.mock('vuex', () => ({ useStore: () => ({ getters: {} }) }));
+vi.mock('vuex', () => ({
+  useStore: () => ({
+    getters: {
+      get 'globalConfig/get'() {
+        return cotacao.config;
+      },
+    },
+  }),
+}));
 vi.mock('dashboard/composables/store', async () => {
   const { ref: valor } = await import('vue');
   return { useMapGetter: () => valor(false) };
 });
-vi.mock('dashboard/composables/useAccount', () => ({
-  useAccount: () => ({ accountScopedRoute: name => ({ name, params: {} }) }),
-}));
+vi.mock('dashboard/composables/useAccount', async () => {
+  const { computed: calculado, ref: valor } = await import('vue');
+  // `cotacao.conta` não é reativa: o teste que troca a conta com o menu aberto avisa somando 1 aqui.
+  cotacao.versao = valor(0);
+  return {
+    useAccount: () => ({
+      accountScopedRoute: name => ({ name, params: {} }),
+      currentAccount: calculado(
+        () => cotacao.versao.value >= 0 && cotacao.conta
+      ),
+    }),
+  };
+});
+vi.mock('dashboard/composables/useAdmin', async () => {
+  const { computed: calculado } = await import('vue');
+  return { useAdmin: () => ({ isAdmin: calculado(() => cotacao.admin) }) };
+});
 vi.mock('dashboard/composables/useBrandedSidebar', () => ({
   useBrandedSidebar: () => ({ brandedColor: ref('') }),
 }));
 vi.mock('dashboard/composables/useUISettings', () => ({
-  useUISettings: () => ({
-    uiSettings: ref({ sidebar_width: larguras.salva }),
-    updateUISettings: vi.fn(),
-  }),
+  useUISettings: () => {
+    cotacao.salvar = vi.fn();
+    return {
+      uiSettings: ref({
+        sidebar_width: larguras.salva,
+        destaques_no_menu_fechados: cotacao.fechados,
+      }),
+      updateUISettings: cotacao.salvar,
+    };
+  },
 }));
 vi.mock('dashboard/composables/useOnboardingTrail', () => ({
   useOnboardingTrail: () => {
@@ -149,15 +186,34 @@ const ITENS = [
   },
 ];
 
-const montar = ({ transicao = false } = {}) => {
+const COTACAO = {
+  name: 'Insurance',
+  label: 'Cotação',
+  icon: 'i-lucide-shield-check',
+  children: [folha('Insurance Connections', 'autonomia_insurance_connections')],
+};
+const DESTAQUE = {
+  id: 9,
+  agente: 'agente_de_cotacao',
+  title: 'Cote seguro auto pelo WhatsApp',
+  banner_message: 'Cota no Aggilizador. {dias} dias grátis.',
+  botao: 'Conhecer',
+  dias: 7,
+};
+
+const montar = ({
+  transicao = false,
+  itens = ITENS,
+  gavetaAberta = false,
+} = {}) => {
   const fechar = vi.fn();
-  const gaveta = ref(false);
+  const gaveta = ref(gavetaAberta);
   const wrapper = mount(
     defineComponent({
       setup: () => () =>
         h('aside', [
           h(ForkSidebarNav, {
-            itens: ITENS,
+            itens,
             onFechar: fechar,
             gavetaAberta: gaveta.value,
           }),
@@ -179,6 +235,85 @@ describe('ForkSidebarNav', () => {
   afterEach(() => {
     document.body.innerHTML = '';
     estado.chaves = ['administrator'];
+    Object.assign(cotacao, {
+      conta: {},
+      admin: true,
+      config: {},
+      fechados: [],
+    });
+  });
+
+  describe('Cotação (#3719 PR 4)', () => {
+    const comOferta = () => {
+      cotacao.conta = {
+        autonomia_insurance_oferta: true,
+        autonomia_insurance_menu: { pilula: 'oferta', dias: 7 },
+      };
+      cotacao.config = {
+        insuranceQuotingEnabled: true,
+        menuHighlights: [DESTAQUE],
+      };
+    };
+
+    it('a pílula acompanha a situação: verde nos dias grátis, âmbar no último dia', () => {
+      cotacao.conta = { autonomia_insurance_menu: { pilula: 'ultimo_dia' } };
+      const { wrapper } = montar({ itens: [COTACAO] });
+      const pilula = wrapper.find('[data-menu-item="Insurance"] [data-pilula]');
+      expect(pilula.text()).toBe('FORK_SIDEBAR.COTACAO.ULTIMO_DIA');
+      expect(pilula.attributes('data-tom')).toBe('ambar');
+    });
+
+    it('sem situação (deu o OK, pagando), sem pílula', () => {
+      cotacao.conta = { autonomia_insurance_menu: null };
+      const { wrapper } = montar({ itens: [COTACAO] });
+      expect(wrapper.find('[data-pilula]').exists()).toBe(false);
+    });
+
+    it('o cartão aparece para quem administra a conta com a oferta, com os dias no texto', () => {
+      comOferta();
+      const { wrapper } = montar({ itens: [COTACAO] });
+      const cartao = wrapper.find('[data-destaque-no-menu]');
+      expect(cartao.text()).toContain('Cote seguro auto pelo WhatsApp');
+      expect(cartao.text()).toContain('Cota no Aggilizador. 7 dias grátis.');
+      expect(cartao.find('[data-destaque-botao]').attributes('href')).toBe(
+        '/autonomia_insurance'
+      );
+    });
+
+    it('fechar o cartão guarda o aviso só para esta pessoa', async () => {
+      comOferta();
+      const { wrapper } = montar({ itens: [COTACAO] });
+      await wrapper.find('[data-fechar-destaque]').trigger('click');
+      expect(cotacao.salvar).toHaveBeenCalledWith({
+        destaques_no_menu_fechados: [9],
+      });
+    });
+
+    it('quem não administra, a conta sem a oferta ou o cartão já fechado: sem cartão', () => {
+      comOferta();
+      cotacao.admin = false;
+      expect(
+        montar({ itens: [COTACAO] })
+          .wrapper.find('[data-destaque-no-menu]')
+          .exists()
+      ).toBe(false);
+
+      cotacao.admin = true;
+      cotacao.fechados = [9];
+      expect(
+        montar({ itens: [COTACAO] })
+          .wrapper.find('[data-destaque-no-menu]')
+          .exists()
+      ).toBe(false);
+
+      cotacao.fechados = [];
+      cotacao.conta = { autonomia_insurance_oferta: false };
+      expect(
+        montar({ itens: [COTACAO] })
+          .wrapper.find('[data-destaque-no-menu]')
+          .exists()
+      ).toBe(false);
+    });
   });
 
   it('marca só a tela aberta com aria-current e mostra os grupos do layout', () => {
@@ -349,6 +484,179 @@ describe('ForkSidebarNav: rolagem (#1781)', () => {
     expect(rolar).not.toHaveBeenCalled();
     rota.name = 'crm_kanban_index';
     rota.fullPath = '/crm_kanban_index';
+  });
+
+  describe('abrir a gaveta com a pílula da Cotação (#3719 PR 4)', () => {
+    const rectOriginal = Element.prototype.getBoundingClientRect;
+    const matchMediaOriginal = window.matchMedia;
+
+    beforeEach(() => {
+      vi.useFakeTimers({ toFake: ['setTimeout', 'clearTimeout'] });
+      // A lista mostra 400 px a partir do topo; o item da Cotação está 600 px abaixo do topo dela.
+      Element.prototype.getBoundingClientRect = function rect() {
+        if (this.tagName === 'NAV') return { top: 0, height: 400 };
+        if (this.tagName === 'LI') return { top: 600, height: 40 };
+        return { top: 0, height: 0 };
+      };
+    });
+
+    afterEach(() => {
+      window.matchMedia = matchMediaOriginal;
+      vi.useRealTimers();
+      Element.prototype.getBoundingClientRect = rectOriginal;
+      window.localStorage.clear();
+      cotacao.conta = {};
+    });
+
+    // A gaveta terminou de deslizar: o `transitionend` do `transform` do <aside>.
+    const deslizou = wrapper => {
+      const aside = wrapper.find('aside').element;
+      const evento = new Event('transitionend');
+      evento.propertyName = 'transform';
+      aside.dispatchEvent(evento);
+    };
+
+    // Abre a gaveta com a lista no topo e devolve onde ela parou.
+    const abrir = async ({ gaveta, wrapper }) => {
+      const nav = wrapper.find('nav').element;
+      nav.scrollTop = 0;
+      gaveta.value = true;
+      await nextTick();
+      deslizou(wrapper);
+      const topo = nav.scrollTop;
+      gaveta.value = false;
+      await nextTick();
+      return topo;
+    };
+
+    it('âmbar: o item fica no centro da lista toda vez que a gaveta abre', async () => {
+      cotacao.conta = { autonomia_insurance_menu: { pilula: 'pausa' } };
+      const menu = montar({ itens: [COTACAO] });
+      // 600 - 0 - (400 - 40) / 2
+      expect(await abrir(menu)).toBe(420);
+      expect(await abrir(menu)).toBe(420);
+    });
+
+    it('verde: uma vez por situação neste aparelho (a oferta não esconde os dias grátis)', async () => {
+      cotacao.conta = {
+        autonomia_insurance_menu: { pilula: 'oferta', dias: 7 },
+      };
+      const oferta = montar({ itens: [COTACAO] });
+      expect(await abrir(oferta)).toBe(420);
+      expect(await abrir(oferta)).toBe(0);
+      oferta.wrapper.unmount();
+
+      cotacao.conta = {
+        autonomia_insurance_menu: { pilula: 'gratis', dias: 4 },
+      };
+      const gratis = montar({ itens: [COTACAO] });
+      expect(await abrir(gratis)).toBe(420);
+      expect(await abrir(gratis)).toBe(0);
+    });
+
+    it('a situação que chega com a gaveta já aberta também rola', async () => {
+      cotacao.conta = {};
+      const { gaveta, wrapper } = montar({ itens: [COTACAO] });
+      const nav = wrapper.find('nav').element;
+      gaveta.value = true;
+      await nextTick();
+      deslizou(wrapper);
+      expect(nav.scrollTop).toBe(0);
+      cotacao.conta = { autonomia_insurance_menu: { pilula: 'ultimo_dia' } };
+      cotacao.versao.value += 1;
+      await nextTick();
+      await nextTick();
+      expect(nav.scrollTop).toBe(420);
+    });
+
+    it('o menu que monta com a gaveta já aberta (as funções da conta chegaram depois) também rola', async () => {
+      cotacao.conta = { autonomia_insurance_menu: { pilula: 'pausa' } };
+      const { gaveta, wrapper } = montar({
+        itens: [COTACAO],
+        gavetaAberta: true,
+      });
+      await nextTick();
+      await nextTick();
+      expect(gaveta.value).toBe(true);
+      expect(wrapper.find('nav').element.scrollTop).toBe(420);
+    });
+
+    it('montado com a gaveta já aberta: foco no primeiro, Tab dá a volta, Esc fecha e a lista rola até a Cotação', async () => {
+      cotacao.conta = { autonomia_insurance_menu: { pilula: 'pausa' } };
+      const { fechar, wrapper } = montar({
+        itens: [COTACAO],
+        gavetaAberta: true,
+      });
+      await nextTick();
+      await nextTick();
+      deslizou(wrapper);
+      expect(wrapper.find('nav').element.scrollTop).toBe(420);
+
+      const focaveis = [
+        ...document.querySelectorAll('aside a[href], aside button'),
+      ];
+      expect(document.activeElement).toBe(focaveis[0]);
+      focaveis.at(-1).focus();
+      document.dispatchEvent(
+        new KeyboardEvent('keydown', { key: 'Tab', bubbles: true })
+      );
+      expect(document.activeElement).toBe(focaveis[0]);
+      document.dispatchEvent(new KeyboardEvent('keydown', { key: 'Escape' }));
+      expect(fechar).toHaveBeenCalledTimes(1);
+    });
+
+    it('montado sem gaveta aberta (computador, ou celular com ela fechada) não rola nem grava a marca', async () => {
+      cotacao.conta = {
+        autonomia_insurance_menu: { pilula: 'gratis', dias: 4 },
+      };
+      const verde = montar({ itens: [COTACAO] });
+      await nextTick();
+      deslizou(verde.wrapper);
+      vi.advanceTimersByTime(1000);
+      expect(verde.wrapper.find('nav').element.scrollTop).toBe(0);
+      expect(
+        window.localStorage.getItem('autonomia:menu:cotacao-verde-vista')
+      ).toBeNull();
+      verde.wrapper.unmount();
+
+      // A situação que muda com o menu aberto no computador também não rola.
+      cotacao.conta = { autonomia_insurance_menu: { pilula: 'pausa' } };
+      const ambar = montar({ itens: [COTACAO] });
+      cotacao.conta = { autonomia_insurance_menu: { pilula: 'ultimo_dia' } };
+      cotacao.versao.value += 1;
+      await nextTick();
+      await nextTick();
+      vi.advanceTimersByTime(1000);
+      expect(ambar.wrapper.find('nav').element.scrollTop).toBe(0);
+    });
+
+    it('não rola antes de a gaveta parar de deslizar; sem o transitionend, a reserva rola', async () => {
+      cotacao.conta = { autonomia_insurance_menu: { pilula: 'pausa' } };
+      const { gaveta, wrapper } = montar({ itens: [COTACAO] });
+      const nav = wrapper.find('nav').element;
+      gaveta.value = true;
+      await nextTick();
+      vi.advanceTimersByTime(300);
+      expect(nav.scrollTop).toBe(0);
+      vi.advanceTimersByTime(300);
+      expect(nav.scrollTop).toBe(420);
+    });
+
+    it('com a animação reduzida, rola sem esperar o deslize', async () => {
+      window.matchMedia = consulta => ({
+        matches: consulta.includes('prefers-reduced-motion'),
+        addEventListener: () => {},
+        removeEventListener: () => {},
+        addListener: () => {},
+        removeListener: () => {},
+      });
+      cotacao.conta = { autonomia_insurance_menu: { pilula: 'pausa' } };
+      const { gaveta, wrapper } = montar({ itens: [COTACAO] });
+      gaveta.value = true;
+      await nextTick();
+      await nextTick();
+      expect(wrapper.find('nav').element.scrollTop).toBe(420);
+    });
   });
 
   it('setas e esmaecido aparecem e somem conforme a rolagem; clicar rola uma tela', async () => {

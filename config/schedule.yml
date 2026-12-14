@@ -628,3 +628,10 @@ fidelidade_vencer_job:
   cron: '30 12 * * *'
   class: 'Fidelidade::VencerJob'
   queue: scheduled_jobs
+
+# executed every hour; o aviso no sino do Agente de Cotação (#3719 PR 4): último dia grátis e pausa, uma vez por
+# virada, para quem administra a conta. De hora em hora porque o dia vira no fuso de cada conta.
+autonomia_insurance_aviso_do_plano_job:
+  cron: '5 * * * *'
+  class: 'Autonomia::Insurance::AvisoDoPlanoJob'
+  queue: scheduled_jobs

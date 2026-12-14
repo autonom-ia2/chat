@@ -1,5 +1,6 @@
 <script setup>
-// chat#1487 — avisos de saúde do número na aba WhatsApp API. Só avisam: nada é bloqueado.
+// chat#1487 — avisos de saúde do número na aba WhatsApp API. Só avisam: nada é bloqueado. Cada outro canal no mesmo
+// número vem como { id, nome } (#3762).
 // O motor não informa quando o app foi aberto no celular, então o lembrete dos 14 dias é fixo e discreto.
 defineProps({
   sameNumberInboxes: { type: Array, default: () => [] },
@@ -9,8 +10,8 @@ defineProps({
 
 <template>
   <section
-    v-for="name in sameNumberInboxes"
-    :key="name"
+    v-for="caixa in sameNumberInboxes"
+    :key="caixa.id"
     data-test="same-number"
     role="status"
     class="flex items-start gap-3 p-4 text-sm leading-relaxed rounded-2xl ring-1 ring-inset bg-n-amber-2 ring-n-amber-6 text-n-slate-12"
@@ -21,7 +22,9 @@ defineProps({
     />
     <span>
       {{
-        $t('INBOX_MGMT.WHATSAPP_HYBRID.NOTICES.SAME_NUMBER', { inbox: name })
+        $t('INBOX_MGMT.WHATSAPP_HYBRID.NOTICES.SAME_NUMBER', {
+          inbox: caixa.nome,
+        })
       }}
     </span>
   </section>

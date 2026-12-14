@@ -1,12 +1,8 @@
 <script setup>
-// #3669 (telas 21 e 33) — por onde sai a resposta, nas três situações. A do meio é a desta parte: fica em destaque quando o
-// celular responde, e diz que só saem as mensagens prontas que o WhatsApp cobra quando ele está desligado (#3831).
+// #3669 (telas 21 e 33) — por onde sai a resposta, nas três situações. A do meio é a desta parte e fica em destaque.
+// #3868: sai a variante "desligado", que nenhuma tela usava (só a de conectar mostra estas linhas).
 import { computed } from 'vue';
 import { useI18n } from 'vue-i18n';
-
-const props = defineProps({
-  desligado: { type: Boolean, default: false },
-});
 
 const { t } = useI18n();
 const linhas = computed(() => [
@@ -20,10 +16,8 @@ const linhas = computed(() => [
     chave: 'fora',
     icone: 'i-lucide-smartphone',
     titulo: t('CANAL_24H.COMO_SAI.FORA_TITULO'),
-    texto: props.desligado
-      ? t('CANAL_24H.COMO_SAI.FORA_DESLIGADO')
-      : t('CANAL_24H.COMO_SAI.FORA_TEXTO'),
-    destaque: !props.desligado,
+    texto: t('CANAL_24H.COMO_SAI.FORA_TEXTO'),
+    destaque: true,
   },
   {
     chave: 'modelo',

@@ -1,13 +1,12 @@
 {
   "CANAL_24H": {
-    "CARREGANDO": "Opening this number's phone…",
+    "CARREGANDO": "Opening this part…",
     "COMO_SAI": {
       "ROTULO": "How the reply goes out",
       "DENTRO_TITULO": "Wrote in the last 24 hours",
       "DENTRO_TEXTO": "The reply goes out through the official WhatsApp, as always.",
       "FORA_TITULO": "Wrote more than 24 hours ago, or never wrote",
       "FORA_TEXTO": "The reply goes out through the connected phone, without paying WhatsApp for the message.",
-      "FORA_DESLIGADO": "Off right now: only ready-made messages go out, and WhatsApp charges for them.",
       "MODELO_TITULO": "You send a WhatsApp ready-made message",
       "MODELO_TEXTO": "It always goes out through the official WhatsApp, and WhatsApp charges for each one."
     },
@@ -55,9 +54,13 @@
     },
     "PREPARANDO": {
       "TITULO": "Preparing this number's connection",
-      "TEXTO": "The QR code shows up here on its own when it is ready.",
+      "TEXTO": "The QR code shows up here on its own when it is ready. It usually takes up to 10 minutes.",
       "OFICIAL": "Meanwhile, the official WhatsApp keeps working.",
-      "DESISTIR": "Give up for now"
+      "DESISTIR": "Give up connecting the phone",
+      "DESISTIR_PERGUNTA": "Give up connecting the phone?",
+      "DESISTIR_TEXTO": "We will stop getting this number's connection ready. Official WhatsApp keeps working. If you change your mind, just tap Connect the phone.",
+      "DESISTIR_CONFIRMAR": "Give up",
+      "DESISTIR_CANCELAR": "Keep waiting"
     },
     "OUTRO_NUMERO": {
       "TITULO": "Scan with the right phone",
@@ -131,9 +134,11 @@
       "META_RECUSOU_TEXTO": "Delivered normally."
     },
     "AVISO": {
-      "MESMO_NUMERO_TITULO": "This number is also connected in another channel: {nomes}",
-      "MESMO_NUMERO_TEXTO": "Two connections on the same number raise the risk of a block. If that channel is no longer used, delete it in Service channels.",
-      "MESMO_NUMERO_BOTAO": "Open Service channels",
+      "MESMO_NUMERO_TITULO": "This number is also connected in another channel",
+      "MESMO_NUMERO_TITULO_VARIOS": "This number is also connected in {n} more channels",
+      "MESMO_NUMERO_TEXTO": "Two channels on the same number raise the risk of WhatsApp blocking it. No longer using the other one? Open it and delete it.",
+      "MESMO_NUMERO_TEXTO_VARIOS": "Several channels on the same number raise the risk of WhatsApp blocking it. Open the one you no longer use and delete it.",
+      "MESMO_NUMERO_ABRIR": "Open {nome}",
       "LIMITE_LINHA": "New contacts limited by WhatsApp until {data}. People already talking to you keep receiving replies.",
       "LIMITE_LINHA_SEM_DATA": "New contacts limited by WhatsApp for a while. People already talking to you keep receiving replies.",
       "PERTO_LINHA": "WhatsApp asked us to slow down with new people: we lowered the pace on our own."
@@ -143,7 +148,7 @@
       "TEXTO": "It is not your phone. We are already trying again, on our own.",
       "RETOMANDO_QR": "When it is back, we show the QR code here on our own.",
       "RETOMANDO_RESUME": "When it is back, we turn the phone back on by ourselves, no QR code.",
-      "DEMORANDO": "Taking too long? Ask support for help.",
+      "DEMORANDO": "Taking too long? Ask support for help",
       "NAO_ABRIU": "Could not open this part right now",
       "NAO_ABRIU_TEXTO": "We try again on our own every few seconds. The official WhatsApp keeps working.",
       "TENTAR": "Try now",
@@ -174,12 +179,14 @@
         "FORA_DO_AR": "the phone that replies after 24 hours has been down on your side for more than 10 minutes",
         "SEM_BUSINESS": "the number is not on WhatsApp Business on any phone",
         "PREPARANDO": "the phone connection has been preparing for a long time",
-        "SO_VER": "someone who can only view the channel needs whoever manages the phone that replies after 24 hours, and found no administrator to ask"
+        "SO_VER": "someone who can only view the channel needs whoever manages the phone that replies after 24 hours, and found no administrator to ask",
+        "MESMO_NUMERO_SO_VER": "someone who can only view the channel needs another channel on the same number deleted, and found no administrator to ask"
       }
     },
     "TOPO": {
       "CAIU_TITULO": "The phone that replies after 24 hours disconnected",
       "CAIU_TEXTO": "The official WhatsApp keeps working. Until the phone is connected again, whoever wrote more than 24 hours ago can only receive the ready-made messages WhatsApp charges for. It takes 1 minute.",
+      "CAIU_TEXTO_SO_VER": "The official WhatsApp keeps working. Until the phone is connected again, whoever wrote more than 24 hours ago can only receive the ready-made messages WhatsApp charges for.",
       "CAIU_BOTAO": "Connect again",
       "OUTRO_TITULO": "The phone connected for after 24 hours belongs to another number",
       "OUTRO_TEXTO": "The official WhatsApp keeps working. Until the right phone scans the QR code, whoever wrote more than 24 hours ago can only receive the ready-made messages WhatsApp charges for.",
@@ -206,13 +213,14 @@
     "SO_VER": {
       "QUEM_CUIDA": "whoever manages the account at your company",
       "CONECTAR": "To connect the phone, ask {nomes}.",
-      "CONECTAR_DE_NOVO": "To connect it again, ask {nomes}. It takes 1 minute, with the phone in hand.",
+      "CONECTAR_DE_NOVO": "To connect it again, ask {nomes}.",
       "PREPARANDO": "The QR code shows up for whoever is connecting, once it is ready.",
       "QR_TITULO": "This number's phone is being connected",
       "QR_TEXTO": "The QR code shows up only for whoever is connecting.",
-      "OUTRO_NUMERO": "This channel belongs to {numero}. Ask {nomes} to scan the QR code with the right phone.",
-      "OUTRO_NUMERO_SEM_NUMERO": "Ask {nomes} to scan the QR code with this number's phone.",
-      "FALTA_ACEITE": "To start, ask {nomes}: they still need to confirm and tap Start replying.",
+      "OUTRO_NUMERO": "This channel belongs to {numero}.",
+      "OUTRO_NUMERO_PECA": "To scan the QR code with the right phone, ask {nomes}.",
+      "OUTRO_NUMERO_SEM_NUMERO": "To scan the QR code with this number's phone, ask {nomes}.",
+      "FALTA_ACEITE": "To start, ask {nomes} to confirm and turn on replying by phone.",
       "CONECTAR_TITULO": "This number's phone is not connected yet",
       "CONECTAR_TEXTO": "Once it is connected, the team replies to whoever went quiet more than 24 hours ago, from the same number and without paying WhatsApp per message.",
       "QR_DEPOIS": "When they finish, this screen updates by itself. Meanwhile, the official WhatsApp keeps working.",
@@ -222,7 +230,11 @@
       "DESLIGADO": "The phone is still connected. To reply through it again, ask {nomes}: no QR code needed.",
       "PAUSADO": "Nothing goes out through it. To resume, ask {nomes}: no QR code needed.",
       "PAUSADO_COM_LIGACOES": "Nothing goes out through it, and dashboard calls stop. To resume, ask {nomes}: no QR code needed.",
-      "MESMO_NUMERO": "Two connections on the same number raise the risk of a ban. If that channel is no longer used, ask {nomes} to delete it.",
+      "MESMO_NUMERO": "Two channels on the same number raise the risk of WhatsApp blocking it. If the other one is no longer used, ask for it to be deleted.",
+      "MESMO_NUMERO_VARIOS": "Several channels on the same number raise the risk of WhatsApp blocking it. Ask for the one no longer used to be deleted.",
+      "PEDIR_PARA_APAGAR": "Ask {nome} to delete it",
+      "APAGAR_ASSUNTO": "Delete the channel that uses the same number",
+      "APAGAR_CORPO": "Hi, {nome}. The number of the channel “{canal}” is also connected in {outros}. Two channels on the same number raise the risk of WhatsApp blocking it. If we no longer use it, can you delete it?",
       "VOLTAR_A_TOCAR": "For calls to ring here again, ask {nomes}.",
       "LIBERAR_LIGACOES": "To enable calls on this number, ask {nomes}."
     }
@@ -230,12 +242,14 @@
   "CANAL_LIGACOES": {
     "RECEBER_TITULO": "WhatsApp calls",
     "RECEBER_APOIO": "The customer taps the WhatsApp phone icon and the call rings here in the panel.",
+    "RECEBER_AO_LIGAR": "When you turn it on, we ask WhatsApp to enable it. It takes a few seconds.",
     "META_INFO_TITULO": "WhatsApp needs to enable calls on this number",
-    "META_INFO_TEXTO": "When you turn the switch on, we ask right away. If WhatsApp does not enable calls, we say why here and what to do.",
     "PEDINDO_TITULO": "Asking WhatsApp to enable calls",
     "PEDINDO_TEXTO": "It takes a few seconds. The switch stays on until WhatsApp answers.",
     "RECUSOU_TITULO": "WhatsApp has not enabled calls on this number yet",
-    "RECUSOU_SEM_MOTIVO": "WhatsApp did not say why. Usually calls still need to be enabled for this number in the company WhatsApp account, in Meta Business Manager. If you already enabled it there, tap Ask again. If you do not know where it is, ask for help: our team does it with you.",
+    "RECUSOU_SEM_MOTIVO": "Usually calls still need to be enabled for this number in the company WhatsApp account.",
+    "RECUSOU_ONDE": "Where it is: Meta Business Manager",
+    "RECUSOU_O_QUE_FAZER": "Already enabled it there? Tap Ask again. Not sure how? Our team does it with you.",
     "PEDIR_DE_NOVO": "Ask again",
     "PRONTO_TITULO": "Ready: the next call already rings here.",
     "DESLIGAR_NAO_DEU": "Could not turn it off right now. Calls stay on: tap the switch again.",
@@ -249,15 +263,15 @@
       "ASSUNTO": "Help with official WhatsApp calls on account {conta}",
       "INTRO": "Hello! I need help enabling calls on the official WhatsApp.",
       "MOTIVO": {
-        "META_RECUSOU": "Meta did not enable calls on this number",
+        "META_RECUSOU": "WhatsApp did not enable calls on this number",
         "NAO_PEDIU": "we could not ask WhatsApp to enable calls",
         "SEM_PORTA": "the AI agent can't answer calls on this WhatsApp yet",
         "SO_VER": "someone who can only view the channel needs whoever manages calls, and found no administrator to ask"
       }
     },
     "DESLIGAR_PERGUNTA": "Stop receiving calls through WhatsApp?",
-    "DESLIGAR_TEXTO": "To receive calls again, you will need to ask for them to be enabled again. To stop only for a while, pause incoming calls: they stay enabled.",
-    "SO_PAUSAR": "Just pause incoming calls",
+    "DESLIGAR_TEXTO": "If you turn it off, we ask WhatsApp to enable it again when you turn it back on. If it's just for a while, pause: the approval stays valid.",
+    "SO_PAUSAR": "Pause for now",
     "DESLIGAR_CONFIRMAR": "Turn calls off",
     "DESLIGAR_CANCELAR": "Do not turn off",
     "NAO_PEDIU": "Nothing changed. Tap Ask again. If it fails again, our team sorts it out with you.",

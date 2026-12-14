@@ -69,6 +69,11 @@ const visual = computed(() => TONS[props.tom] || TONS.ambar);
         <p v-if="texto" class="m-0 text-base leading-relaxed text-n-slate-12">
           {{ texto }}
         </p>
+        <!-- O que completa o texto e precisa ser anunciado junto (o lugar e o que fazer, #3774): o mt-2 com o gap-1 dá o
+             mesmo respiro do gap-3 de fora. -->
+        <div v-if="$slots.anunciado" class="flex flex-col gap-3 mt-2">
+          <slot name="anunciado" />
+        </div>
       </div>
       <slot />
       <div

@@ -138,6 +138,7 @@ export default {
       <div v-if="isIMAPEnabled" class="mb-6">
         <woot-input
           v-model="address"
+          data-campo-do-aviso="servidor"
           :class="{ error: v$.address.$error }"
           class="w-full"
           :label="$t('INBOX_MGMT.IMAP.ADDRESS.LABEL')"
@@ -164,6 +165,7 @@ export default {
         />
         <woot-input
           v-model="password"
+          data-campo-do-aviso="senha"
           :class="{ error: v$.password.$error }"
           class="w-full"
           :label="$t('INBOX_MGMT.IMAP.PASSWORD.LABEL')"
