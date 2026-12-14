@@ -1642,6 +1642,28 @@
      ],
      "revisar": false,
      "nota": "#3651 PR 2. requer = a flag da jornada nova do oficial (conectar_whatsapp_oficial_novo); sem ela, valem as telas de sempre e o 07.02. Quem atende e Pronto são as mesmas telas do 07.13, que mudam os textos para o oficial. O Conectar do oficial é o settings_inboxes_page_channel (sub_page whatsapp), que já pertence ao 07.02. Quando a flag valer para todas as contas, este artigo substitui o 07.02."
+    },
+    {
+     "id": "07.15",
+     "titulo": "O e-mail parou: renovar a chave do Google ou da Microsoft",
+     "para_que_serve": "Renovar a chave que liga o e-mail do Google ou da Microsoft quando ela vence ou é recusada, sem conectar o e-mail de novo.",
+     "publico": "admin",
+     "prioridade": "P1",
+     "assuntos": [],
+     "rotas": [
+      "settings_inbox_renovar_chave"
+     ],
+     "me_leve_ate_la": {
+      "rota": "settings_inbox_list",
+      "destaque": null
+     },
+     "requer": "canal_conectado_novo",
+     "prints": [],
+     "fontes": [
+      "porques: renovar_a_chave_do_e_mail_pelo_canal"
+     ],
+     "revisar": false,
+     "nota": "#3793 PR 7. A página abre pelo cartão do topo da caixa de e-mail (tela nova do canal, flag canal_conectado_novo). O endereço leva o id da caixa, por isso o Me leve até lá abre a lista de canais."
     }
    ]
   },
