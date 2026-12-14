@@ -48,6 +48,8 @@ const montar = async ({
     'campaigns/getAllCampaigns': () => [],
     'labels/getLabels': () => [],
     getCurrentAccountId: () => 1,
+    // #3901: o calendário do filtro "Última mensagem" usa o fuso da conta.
+    'accounts/getAccount': () => () => ({}),
     getConversationById: () => () => null,
     'contacts/getContact': () => () => ({}),
     getIdsDoFiltroDoLink: () => [],

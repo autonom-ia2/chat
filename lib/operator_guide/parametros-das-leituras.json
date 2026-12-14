@@ -1162,6 +1162,7 @@
       "desde_dias",
       "esperando_min",
       "fixadas_primeiro",
+      "fuso",
       "inbox_id",
       "labels",
       "no_funil",
@@ -1172,6 +1173,8 @@
       "source_id",
       "status",
       "team_id",
+      "ultima_mensagem_ate",
+      "ultima_mensagem_de",
       "updated_within"
     ]
   },
@@ -1236,6 +1239,7 @@
       "desde_dias",
       "esperando_min",
       "fixadas_primeiro",
+      "fuso",
       "inbox_id",
       "labels",
       "no_funil",
@@ -1246,6 +1250,8 @@
       "source_id",
       "status",
       "team_id",
+      "ultima_mensagem_ate",
+      "ultima_mensagem_de",
       "updated_within"
     ]
   },
@@ -1259,6 +1265,7 @@
       "desde_dias",
       "esperando_min",
       "fixadas_primeiro",
+      "fuso",
       "inbox_id",
       "labels",
       "no_funil",
@@ -1269,6 +1276,8 @@
       "source_id",
       "status",
       "team_id",
+      "ultima_mensagem_ate",
+      "ultima_mensagem_de",
       "updated_within"
     ]
   },

@@ -126,6 +126,8 @@ describe('JanelaDaCobranca (#3719)', () => {
     await flushPromises();
 
     expect(achar('[data-janela-mudou]').textContent).toContain('O preço mudou');
+    // #3896: a janela rola; o aviso recebe o foco para não ficar fora da vista.
+    expect(document.activeElement).toBe(achar('[data-janela-mudou]'));
     expect(wrapper.emitted('atualizado')).toEqual([[nova]]);
     api.aceitar.mockResolvedValue({ data: { payload: nova } });
     achar('[data-janela-confirmar]').click();
@@ -173,7 +175,7 @@ describe('JanelaDaCobranca (#3719)', () => {
     await flushPromises();
 
     const recusa = achar('[data-janela-recusada]').textContent;
-    expect(recusa).toContain('Você não pode mais mudar a cobrança');
+    expect(recusa).toContain('Só quem administra a conta muda a cobrança');
     // O subtítulo da tentativa (o preço, o que vai acontecer) sai: o topo não contradiz a recusa.
     expect(corpo().textContent).not.toContain('Confira antes de confirmar.');
     expect(recusa).toContain(
@@ -214,6 +216,10 @@ describe('JanelaDaCobranca (#3719)', () => {
     const erro = achar('[data-janela-falhou]').textContent;
     expect(erro).toContain('Nada foi cobrado e Bia continua atendendo.');
     expect(erro).toContain('Deixe esta janela aberta');
+    // #3896: enquanto vai tentar sozinha, o botão espera, com um recado só.
+    const botao = achar('[data-janela-confirmar]');
+    expect(botao.getAttribute('aria-busy')).toBe('true');
+    expect(botao.textContent).toContain('Tentando de novo…');
 
     await vi.advanceTimersByTimeAsync(5000);
     await flushPromises();
@@ -269,8 +275,8 @@ describe('JanelaDaCobranca (#3719)', () => {
     await flushPromises();
 
     const erro = achar('[data-janela-falhou]').textContent;
-    expect(erro).toContain('Ainda não recebi a confirmação');
-    expect(erro).toContain('Tocar de novo é seguro');
+    expect(erro).toContain('Ainda não sei se deu certo');
+    expect(erro).toContain('Nada é cobrado duas vezes');
     expect(erro).not.toContain('Nada foi cobrado');
   });
 
@@ -305,21 +311,107 @@ describe('JanelaDaCobranca (#3719)', () => {
     achar('[data-janela-confirmar]').click();
     await flushPromises();
     expect(achar('[data-janela-falhou]').textContent).toContain(
-      'Bia continua em pausa até o seu OK ficar guardado.'
+      'Bia continua em pausa até o seu OK ficar registrado.'
     );
   });
 
-  it('could not open: nothing changed, with try again', async () => {
+  it('could not open once: tries again by itself and opens (#3896)', async () => {
+    vi.useFakeTimers();
     api.plano.mockRejectedValueOnce(new Error('rede'));
     api.plano.mockResolvedValueOnce({ data: { payload: payload() } });
     await montar();
 
+    expect(achar('[data-janela-nao-abriu]')).toBeNull();
+    await vi.advanceTimersByTimeAsync(1500);
+    await flushPromises();
+    expect(api.plano).toHaveBeenCalledTimes(2);
+    expect(achar('[data-janela-itens]')).not.toBeNull();
+  });
+
+  it('could not open twice: nothing changed, with try again in the footer and focused', async () => {
+    vi.useFakeTimers();
+    api.plano.mockRejectedValueOnce(new Error('rede'));
+    api.plano.mockRejectedValueOnce(new Error('rede'));
+    api.plano.mockResolvedValueOnce({ data: { payload: payload() } });
+    await montar();
+    await vi.advanceTimersByTimeAsync(1500);
+    await flushPromises();
+
     expect(achar('[data-janela-nao-abriu]').textContent).toContain(
       'Nada mudou'
     );
-    achar('[data-janela-nao-abriu] button').click();
+    const tentar = achar('[data-janela-tentar]');
+    expect(document.activeElement).toBe(tentar);
+    tentar.click();
     await flushPromises();
     expect(achar('[data-janela-itens]')).not.toBeNull();
+    expect(achar('[data-janela-tentar]')).toBeNull();
+  });
+
+  it('refused: the title stops asking (#3896)', async () => {
+    api.plano.mockResolvedValue({ data: { payload: payload() } });
+    api.aceitar.mockRejectedValue({
+      response: { status: 403, data: { message: 'Fale com Ana.' } },
+    });
+    await montar();
+    achar('[data-janela-confirmar]').click();
+    await flushPromises();
+    expect(corpo().textContent).toContain('Cobrança de Bia');
+    expect(corpo().textContent).not.toContain(
+      'Bia continua depois dos dias grátis?'
+    );
+  });
+
+  it('a stale opening that fails later does not cancel the retry of the open window (#3896)', async () => {
+    vi.useFakeTimers();
+    let falharPrimeira;
+    api.plano.mockImplementationOnce(
+      () =>
+        new Promise((_, rejeitar) => {
+          falharPrimeira = rejeitar;
+        })
+    );
+    api.plano.mockResolvedValue({ data: { payload: payload() } });
+    api.aceitar.mockRejectedValue(new Error('rede'));
+    const wrapper = await montar();
+
+    wrapper.vm.fechar();
+    wrapper.vm.abrir('aceitar');
+    await flushPromises();
+    achar('[data-janela-confirmar]').click();
+    await flushPromises();
+    expect(api.aceitar).toHaveBeenCalledTimes(1);
+
+    falharPrimeira(new Error('rede'));
+    await flushPromises();
+    await vi.advanceTimersByTimeAsync(5000);
+    await flushPromises();
+    expect(api.aceitar).toHaveBeenCalledTimes(2);
+  });
+
+  it('each item shows the icon the server names; an unknown name shows none (#3896)', async () => {
+    api.plano.mockResolvedValue({
+      data: {
+        payload: payload({
+          janelas: {
+            aceitar: janela({
+              itens: [
+                {
+                  titulo: 'Depois, entra em pausa',
+                  texto: 'x',
+                  icone: 'pausa',
+                },
+                { titulo: 'Outro', texto: 'y', icone: 'nao-existe' },
+              ],
+            }),
+          },
+        }),
+      },
+    });
+    await montar();
+    const itens = document.querySelectorAll('[data-janela-itens] li');
+    expect(itens[0].querySelector('.i-lucide-circle-pause')).not.toBeNull();
+    expect(itens[1].querySelector('[aria-hidden="true"]')).toBeNull();
   });
 
   it('stop uses the stop window and the stop call', async () => {

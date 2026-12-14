@@ -14,8 +14,37 @@ describe('#mutations', () => {
         mineCount: 1,
         unAssignedCount: 1,
         allCount: 2,
+        atual: true,
         updatedOn: expect.any(Date),
       });
+    });
+  });
+
+  // #3901: contagem que falhou ou de outra visão fica com atual false (a aba nova mostra "—"); o número fica
+  // guardado para a lista antiga, que continua como antes.
+  describe('#CONTAGEM_FALHOU e #CONTAGEM_DESATUALIZADA', () => {
+    it('falhou ou nova visão: atual false até a resposta, número guardado', () => {
+      const state = {
+        mineCount: 3,
+        unAssignedCount: 1,
+        allCount: 9,
+        atual: true,
+      };
+      mutations.CONTAGEM_DESATUALIZADA(state);
+      expect(state).toMatchObject({ allCount: 9, atual: false });
+      state.atual = true;
+      mutations.CONTAGEM_FALHOU(state);
+      expect(state).toMatchObject({ mineCount: 3, allCount: 9, atual: false });
+    });
+
+    it('só a lista que falhou acende "não carregou"; o próximo pedido apaga', () => {
+      const state = { allCount: 9, atual: true, listaFalhou: false };
+      mutations.CONTAGEM_FALHOU(state);
+      expect(state.listaFalhou).toBe(false);
+      mutations.LISTA_FALHOU(state);
+      expect(state.listaFalhou).toBe(true);
+      mutations.LISTA_PEDIDA(state);
+      expect(state.listaFalhou).toBe(false);
     });
   });
 });

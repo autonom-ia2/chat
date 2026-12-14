@@ -16,7 +16,10 @@ describe('#actions', () => {
   beforeEach(() => {
     vi.useFakeTimers(); // Set up fake timers
     commit.mockClear();
-    actions.onListRequestStarted({}, { inboxId: 1, status: 'open' });
+    actions.onListRequestStarted(
+      { commit: vi.fn() },
+      { inboxId: 1, status: 'open' }
+    );
   });
 
   afterEach(() => {
@@ -50,7 +53,10 @@ describe('#actions', () => {
 
   describe('#set', () => {
     it('sends correct mutations', async () => {
-      const request = actions.onListRequestStarted({}, { status: 'open' });
+      const request = actions.onListRequestStarted(
+        { commit: vi.fn() },
+        { status: 'open' }
+      );
       actions.set(
         { commit },
         {

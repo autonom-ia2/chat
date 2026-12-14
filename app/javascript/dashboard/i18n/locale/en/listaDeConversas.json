@@ -48,7 +48,11 @@
       "COM": "With {nome}",
       "SEM_NINGUEM": "No one",
       "SEPARADOR": "·",
-      "RESOLVIDA": "Resolved"
+      "RESOLVIDA": "Resolved",
+      "ESCREVEU_DE_NOVO": "wrote again {quando}",
+      "QUANDO_HOJE": "today",
+      "QUANDO_ONTEM": "yesterday",
+      "QUANDO_DIA": "on {dia}"
     },
     "PRIORIDADE": {
       "URGENTE": "Urgent",
@@ -82,7 +86,8 @@
       "ESPERA_CURTO": "Waiting",
       "ANTIGAS": "Oldest first",
       "ANTIGAS_CURTO": "Oldest",
-      "AJUDA_ESPERA": "Longest waiting first. Counts from the first message without a reply.",
+      "AJUDA_ESPERA": "Whoever has waited longest comes first.",
+      "VER_ULTIMOS_30_DIAS": "Show only conversations from the last 30 days",
       "FILTRAR": "Filter",
       "FILTRAR_ARIA": "Filter the list",
       "ABERTAS": "Open",
@@ -91,13 +96,16 @@
       "PENDENTES": "Pending",
       "TODOS_OS_STATUS": "All statuses",
       "MAIS_FILTROS": "More filters…",
-      "VOLTAR_ABERTAS": "Back to open"
+      "VOLTAR_ABERTAS": "Back to open",
+      "MOSTRAR": "Show",
+      "FILTRAR_ARIA_LIGADO": "Filter the list, 1 filter on | Filter the list, {n} filters on"
     },
     "ABAS": {
       "ARIA": "Which conversations",
       "MINHAS": "Mine",
       "PARA_PEGAR": "To pick up",
-      "TODAS": "All"
+      "TODAS": "All",
+      "SEM_NUMERO": "number didn’t load"
     },
     "VAZIA": {
       "MINHAS": "No conversations with you right now.",
@@ -174,6 +182,60 @@
       "TIPO_MUDOU": "This inbox changed what can be sent first. Check the message and send again: what you wrote was kept.",
       "TIPO_MUDOU_PARA_MODELO": "This number needs an approved message now. Pick one to start.",
       "TELEFONE_INVALIDO": "{telefone} isn't a valid phone number. Go back to the list and check the number."
+    },
+    "PERIODO": {
+      "TITULO": "Last message",
+      "QUALQUER_DIA": "Any day",
+      "HOJE": "Today",
+      "SETE_DIAS": "Last 7 days",
+      "TRINTA_DIAS": "Last 30 days",
+      "ESCOLHER_DATAS": "Pick the dates…",
+      "NO_CHIP": "Last message: {periodo}",
+      "CHIP": {
+        "HOJE": "today",
+        "SETE_DIAS": "last 7 days",
+        "TRINTA_DIAS": "last 30 days",
+        "UM_DIA": "only {dia}",
+        "ENTRE": "{de} to {ate}"
+      },
+      "FRASE": {
+        "HOJE": "today",
+        "SETE_DIAS": "in the last 7 days",
+        "TRINTA_DIAS": "in the last 30 days",
+        "UM_DIA": "on {dia}",
+        "ENTRE": "between {de} and {ate}"
+      },
+      "DE": {
+        "HOJE": "from today",
+        "SETE_DIAS": "from the last 7 days",
+        "TRINTA_DIAS": "from the last 30 days",
+        "UM_DIA": "from {dia}",
+        "ENTRE": "from {de} to {ate}"
+      },
+      "TIRAR": "Remove the Last message filter",
+      "DATAS_TITULO": "Pick the dates",
+      "DATAS_AJUDA": "Pick the first day and then the last one.",
+      "MES_ANTERIOR": "Previous month",
+      "MES_SEGUINTE": "Next month",
+      "DIA_INDISPONIVEL": "{dia}, not here yet",
+      "RESUMO": "Last message from {de} to {ate}",
+      "RESUMO_ATE_HOJE": "Last message from {de} to today ({ate})",
+      "RESUMO_UM_DIA": "Last message only on {dia}",
+      "VOLTAR": "Back",
+      "MOSTRAR": "Show conversations",
+      "VAZIA_MINHAS": "None of your conversations had a message {periodo}.",
+      "VAZIA_PARA_PEGAR": "No conversation to pick up had a message {periodo}.",
+      "VAZIA_TODAS": "No open conversation had a message {periodo}.",
+      "VAZIA_STATUS": "{status} had a message {periodo}.",
+      "STATUS_RESOLVIDAS": "No resolved conversation",
+      "STATUS_ADIADAS": "No snoozed conversation",
+      "STATUS_PENDENTES": "No pending conversation",
+      "STATUS_TODOS_OS_STATUS": "No conversation in this tab",
+      "VAZIA_NINGUEM": "Nobody wrote {periodo}.",
+      "VER_NA_ABA": "See the conversation {periodo} in {aba} | See the {n} {periodo} in {aba}",
+      "VER_QUALQUER_DIA": "See conversations from any day",
+      "NAO_CARREGOU": "The list didn’t load. Check the internet and tap Try again.",
+      "TENTAR_DE_NOVO": "Try again"
     }
   }
 }

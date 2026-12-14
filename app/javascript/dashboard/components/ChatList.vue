@@ -43,6 +43,19 @@ import FunnelFilter from 'dashboard/components-next/Conversation/FunnelFilter.vu
 import ListaCabecalho from 'dashboard/components-next/Conversation/ListaDeConversas/ListaCabecalho.vue';
 import ListaAbas from 'dashboard/components-next/Conversation/ListaDeConversas/ListaAbas.vue';
 import ChipDoStatus from 'dashboard/components-next/Conversation/ListaDeConversas/ChipDoStatus.vue';
+import ChipDoPeriodo from 'dashboard/components-next/Conversation/ListaDeConversas/periodo/ChipDoPeriodo.vue';
+import EscolherAsDatas from 'dashboard/components-next/Conversation/ListaDeConversas/periodo/EscolherAsDatas.vue';
+import ListaVaziaDoPeriodo from 'dashboard/components-next/Conversation/ListaDeConversas/periodo/ListaVaziaDoPeriodo.vue';
+import { rotuloDoPeriodo } from 'dashboard/components-next/Conversation/ListaDeConversas/periodo/rotuloDoPeriodo';
+import { useRelogioDaLista } from 'dashboard/components-next/Conversation/ListaDeConversas/useRelogioDaLista';
+import { diaDaMensagem } from 'dashboard/components-next/conversa-canal/dataDaConversa';
+import {
+  PERIODO,
+  PERIODOS_GUARDADOS,
+  intervaloDoPeriodo,
+  periodoLigado,
+  ultimaMensagemEm,
+} from 'dashboard/helper/periodoDaUltimaMensagem';
 import CampoDaBusca from 'dashboard/components-next/Conversation/ListaDeConversas/busca/CampoDaBusca.vue';
 import ResultadoDaBusca from 'dashboard/components-next/Conversation/ListaDeConversas/busca/ResultadoDaBusca.vue';
 import { useBuscaDaLista } from 'dashboard/components-next/Conversation/ListaDeConversas/busca/useBuscaDaLista';
@@ -117,7 +130,7 @@ const props = defineProps({
 });
 
 const emit = defineEmits(['conversationLoad']);
-const { uiSettings } = useUISettings();
+const { uiSettings, updateUISettings } = useUISettings();
 const { t } = useI18n();
 const route = useRoute();
 const router = useRouter();
@@ -262,6 +275,15 @@ const userPermissions = computed(() => {
   return getUserPermissions(currentUser.value, currentAccountId.value);
 });
 
+// #2202: a lista nova (chave lista_quem_espera).
+const listaNova = useListaNova();
+// #3901: nas abas novas, contagem que não é da visão na tela (trocou o período ou falhou) aparece como "—", nunca
+// "0" nem o número da visão anterior.
+const contagemDaAba = countKey => {
+  const { atual, [countKey]: numero } = conversationStats.value;
+  if (!listaNova.value) return numero || 0;
+  return atual ? (numero ?? null) : null;
+};
 const assigneeTabItems = computed(() => {
   return filterItemsByPermission(
     ASSIGNEE_TYPE_TAB_PERMISSIONS,
@@ -270,7 +292,7 @@ const assigneeTabItems = computed(() => {
   ).map(({ key, count: countKey }) => ({
     key,
     name: t(`CHAT_LIST.ASSIGNEE_TYPE_TABS.${key}`),
-    count: conversationStats.value[countKey] || 0,
+    count: contagemDaAba(countKey),
   }));
 });
 
@@ -404,7 +426,6 @@ const temFiltroDoLink = computed(() => filtroDoLinkLigado(filtroDoLink.value));
 // #2202: com a chave lista_quem_espera, o topo novo ("Recentes ▾", "Filtrar ▾", abas
 // Minhas · Para pegar · Todas). Filtro avançado, pasta salva, escopo de contato, filtro do link e pastas
 // do e-mail continuam no topo de sempre, que já mostra e limpa o filtro do jeito dele.
-const listaNova = useListaNova();
 const cabecalhoNovo = ref(null);
 const usaCabecalhoNovo = computed(
   () =>
@@ -460,6 +481,54 @@ const tituloDoFiltroDoLink = computed(() => {
   return t('FORK_CONVERSATION_LIST.FILTRO_DO_LINK.ESPERANDO', { n });
 });
 
+// #3901: filtro "Última mensagem" (só na lista nova). Hoje, 7 e 30 dias ficam guardados por pessoa; as datas
+// escolhidas valem até sair da tela. O período vai ao servidor no fuso das datas do painel e muda também as contagens
+// das abas.
+const periodo = ref(PERIODO.QUALQUER);
+// O dia de hoje no fuso, lido do relógio da lista: muda uma vez por dia, e só então "Hoje", 7 e 30 dias andam junto
+// (quem deixa o painel aberto na virada do dia não fica preso no dia de ontem).
+const relogioDaLista = useRelogioDaLista();
+const hojeDaLista = computed(() =>
+  usaCabecalhoNovo.value && periodoLigado(periodo.value)
+    ? diaDaMensagem(relogioDaLista.value, fusoDosFiltros.value)
+    : ''
+);
+const intervaloDaLista = computed(() =>
+  hojeDaLista.value
+    ? intervaloDoPeriodo(
+        periodo.value,
+        Math.floor(Date.now() / 1000),
+        fusoDosFiltros.value
+      )
+    : null
+);
+const filtroDoPeriodo = computed(() =>
+  intervaloDaLista.value
+    ? {
+        ultimaMensagemDe: intervaloDaLista.value.de,
+        ultimaMensagemAte: intervaloDaLista.value.ate,
+        fuso: fusoDosFiltros.value,
+      }
+    : // Sem período, as três chaves vão vazias: o filtro da lista no store é somado, não trocado, e as datas antigas
+      // continuariam indo ao servidor depois do ✕.
+      {
+        ultimaMensagemDe: undefined,
+        ultimaMensagemAte: undefined,
+        fuso: undefined,
+      }
+);
+// O card diz "escreveu de novo hoje" quando a espera começou antes do período.
+provide(
+  'inicioDoPeriodo',
+  computed(() => intervaloDaLista.value?.de || null)
+);
+const mostraChipDoPeriodo = computed(
+  () => usaCabecalhoNovo.value && periodoLigado(periodo.value)
+);
+const mostraLinhaDeChips = computed(
+  () => mostraChipDoStatus.value || mostraChipDoPeriodo.value
+);
+
 const conversationFilters = computed(() => {
   return {
     inboxId: props.conversationInbox ? props.conversationInbox : undefined,
@@ -474,6 +543,7 @@ const conversationFilters = computed(() => {
     crmPipelineId: (isCrmEnabled && funilDaLista.value) || undefined,
     pasta: pastaDoEmail.value || undefined,
     ...filtroDoLink.value,
+    ...filtroDoPeriodo.value,
   };
 });
 
@@ -625,6 +695,9 @@ function setFiltersFromUISettings() {
   activeSortBy.value = sortOptions.value.includes(orderBy)
     ? orderBy
     : wootConstants.SORT_BY_TYPE.LAST_ACTIVITY_AT_DESC;
+  periodo.value = PERIODOS_GUARDADOS.includes(filterBy.ultima_mensagem)
+    ? filterBy.ultima_mensagem
+    : PERIODO.QUALQUER;
 }
 
 function emitConversationLoaded() {
@@ -835,7 +908,12 @@ function onToggleAdvanceFiltersModal() {
   showAdvancedFilters.value = true;
 }
 
+// #3901: o período que foi ao servidor na última leitura da lista.
+let periodoPedido = null;
+const chaveDoPeriodo = computed(() => JSON.stringify(filtroDoPeriodo.value));
+
 function fetchConversations() {
+  periodoPedido = chaveDoPeriodo.value;
   store.dispatch('updateChatListFilters', conversationFilters.value);
   store.dispatch('fetchAllConversations').then(emitConversationLoaded);
 }
@@ -884,6 +962,128 @@ function updateAssigneeTab(selectedTab) {
     }
   }
 }
+
+function mudarPeriodo(valor) {
+  periodo.value = valor;
+  // As datas escolhidas não ficam guardadas: na volta, a lista abre em "Qualquer dia" (um cliente que escreveu
+  // depois da data final não some sem aviso na semana seguinte).
+  updateUISettings({
+    conversations_filter_by: {
+      ...(uiSettings.value.conversations_filter_by || {}),
+      ultima_mensagem: typeof valor === 'string' ? valor : PERIODO.QUALQUER,
+    },
+  });
+  resetAndFetchData();
+}
+const limparPeriodo = () => mudarPeriodo(PERIODO.QUALQUER);
+// O período mudou sem a pessoa tocar (virou o dia com "Hoje", 7 ou 30 dias; a conta e o fuso chegaram depois da
+// primeira leitura; o fuso mudou): a lista e as contagens vêm de novo. Quando a pessoa escolhe, a leitura já saiu
+// com o período novo e aqui nada acontece.
+watch(chaveDoPeriodo, chave => {
+  if (periodoPedido !== null && chave !== periodoPedido) resetAndFetchData();
+});
+
+const escolherAsDatas = ref(null);
+const abrirEscolherAsDatas = () => escolherAsDatas.value?.abrir(periodo.value);
+const voltarAoFiltrar = () => cabecalhoNovo.value?.abrirFiltrar();
+
+// Depois de um toque na lista vazia o foco vai para a aba ativa, e não se perde no fim da página para quem usa
+// teclado ou leitor de tela.
+const focarNaAbaAtiva = async () => {
+  await nextTick();
+  document.querySelector(`#lista-aba-${activeAssigneeTab.value}`)?.focus();
+};
+
+// Em "Quem espera", sem período, quando a maioria das 5 primeiras conversas (fora as fixadas) não tem mensagem há
+// mais de 30 dias (a primeira sozinha engana: costuma ser a parada há meses em que o cliente escreveu ontem),
+// a linha de ajuda do topo oferece "Ver só os últimos 30 dias": o caminho de um toque até o filtro, sem aviso e sem
+// "Agora não" (o Rodrigo tirou o aviso amarelo em 14/12/2026). O toque liga o filtro e o chip ✕ é a volta.
+const PARADA_DIAS = 30;
+const paradaNoTopo = computed(() => {
+  if (
+    activeSortBy.value !== wootConstants.SORT_BY_TYPE.WAITING_SINCE_ASC ||
+    periodo.value !== PERIODO.QUALQUER
+  )
+    return false;
+  const topo = conversationList.value
+    .filter(({ id }) => !fixadas.value.has(id))
+    .slice(0, 5);
+  // O relógio da lista (e não Date.now(), que o Vue não acompanha) faz o link aparecer quando a conversa cruza os 30 dias.
+  const limite = relogioDaLista.value - PARADA_DIAS * 86400;
+  const paradas = topo.filter(conversa => {
+    const ultima = ultimaMensagemEm(conversa) ?? conversa.timestamp;
+    return Boolean(ultima) && ultima < limite;
+  });
+  return paradas.length > topo.length / 2;
+});
+// O link some depois do toque: o foco vai para a aba ativa, não para o ✕ do chip (um Enter a mais desfaria o pedido).
+const verUltimos30Dias = () => {
+  mudarPeriodo(PERIODO.TRINTA);
+  focarNaAbaAtiva();
+};
+
+// A lista vazia com o período ligado: título da aba (ou do status) com o período, e o caminho para a aba que tem
+// conversa no período. Sem conversa em aba nenhuma, "Ninguém escreveu hoje.".
+const VAZIA_DO_PERIODO_POR_ABA = {
+  me: 'VAZIA_MINHAS',
+  unassigned: 'VAZIA_PARA_PEGAR',
+  all: 'VAZIA_TODAS',
+};
+const mostraListaVaziaDoPeriodo = computed(
+  () =>
+    mostraChipDoPeriodo.value &&
+    !chatListLoading.value &&
+    !conversationList.value.length
+);
+// A lista não carregou: a tela não pode dizer "ninguém escreveu". Só a contagem falhar não basta (ela tem pedido
+// próprio): aí as abas mostram "—" e a lista vazia continua a de sempre.
+const listaFalhou = computed(
+  () =>
+    usaCabecalhoNovo.value &&
+    !chatListLoading.value &&
+    !conversationList.value.length &&
+    conversationStats.value.listaFalhou
+);
+const irParaAbaDaListaVazia = aba => {
+  updateAssigneeTab(aba);
+  focarNaAbaAtiva();
+};
+const verQualquerDia = () => {
+  limparPeriodo();
+  focarNaAbaAtiva();
+};
+const destinoDaListaVazia = computed(() => {
+  // Só com as contagens do período na tela: um número velho levaria a outra aba vazia.
+  if (!conversationStats.value.atual) return null;
+  const outra = assigneeTabItems.value.find(
+    item => item.key !== abaDaLista.value && item.count > 0
+  );
+  if (!outra) return null;
+  return {
+    aba: outra.key,
+    nome: outra.name,
+    n: outra.count,
+    periodo: rotuloDoPeriodo(periodo.value, t, 'DE'),
+  };
+});
+const tituloDaListaVaziaDoPeriodo = computed(() => {
+  const nome = rotuloDoPeriodo(periodo.value, t, 'FRASE');
+  // O status vem antes: em Resolvidas, "Ninguém escreveu" esconderia as abertas de hoje.
+  if (VAZIA_POR_STATUS[activeStatus.value]) {
+    return t('LISTA_DE_CONVERSAS.PERIODO.VAZIA_STATUS', {
+      status: t(
+        `LISTA_DE_CONVERSAS.PERIODO.STATUS_${VAZIA_POR_STATUS[activeStatus.value]}`
+      ),
+      periodo: nome,
+    });
+  }
+  const { atual, allCount } = conversationStats.value;
+  if (atual && allCount === 0) {
+    return t('LISTA_DE_CONVERSAS.PERIODO.VAZIA_NINGUEM', { periodo: nome });
+  }
+  const chave = VAZIA_DO_PERIODO_POR_ABA[abaDaLista.value] || 'VAZIA_TODAS';
+  return t(`LISTA_DE_CONVERSAS.PERIODO.${chave}`, { periodo: nome });
+});
 
 function onBasicFilterChange(value, type) {
   if (type === 'status') {
@@ -1269,8 +1469,13 @@ watch(appliedFilters, () => resetBulkActions());
       :active-status="activeStatus"
       :active-sort-by="activeSortBy"
       :is-on-expanded-layout="isOnExpandedLayout"
+      :periodo="periodo"
+      :tem-parada-no-topo="paradaNoTopo && !buscaAtiva"
       @basic-filter-change="onBasicFilterChange"
       @filters-modal="onToggleAdvanceFiltersModal"
+      @periodo="mudarPeriodo"
+      @escolher-datas="abrirEscolherAsDatas"
+      @ver-ultimos30-dias="verUltimos30Dias"
     />
     <ChatListHeader
       v-else
@@ -1288,6 +1493,13 @@ watch(appliedFilters, () => resetBulkActions());
       @filters-modal="onToggleAdvanceFiltersModal"
       @reset-filters="onResetFilters"
       @basic-filter-change="onBasicFilterChange"
+    />
+    <EscolherAsDatas
+      v-if="usaCabecalhoNovo"
+      ref="escolherAsDatas"
+      :fuso="fusoDosFiltros"
+      @aplicar="mudarPeriodo"
+      @voltar="voltarAoFiltrar"
     />
     <CampoDaBusca v-if="usaCabecalhoNovo" v-model="busca.texto.value" />
 
@@ -1323,16 +1535,34 @@ watch(appliedFilters, () => resetBulkActions());
       v-model="crmPipelineId"
       :lista-nova="listaNova"
     >
-      <template v-if="mostraChipDoStatus" #antes>
-        <ChipDoStatus :status="activeStatus" @limpar="voltarParaAbertas" />
+      <template v-if="mostraLinhaDeChips" #antes>
+        <ChipDoStatus
+          v-if="mostraChipDoStatus"
+          :status="activeStatus"
+          @limpar="voltarParaAbertas"
+        />
+        <ChipDoPeriodo
+          v-if="mostraChipDoPeriodo"
+          :periodo="periodo"
+          @limpar="limparPeriodo"
+        />
       </template>
     </FunnelFilter>
     <div
-      v-else-if="mostraChipDoStatus"
+      v-else-if="mostraLinhaDeChips"
       v-show="!buscaAtiva"
-      class="flex px-4 pb-2"
+      class="flex flex-wrap gap-2 px-4 pb-2"
     >
-      <ChipDoStatus :status="activeStatus" @limpar="voltarParaAbertas" />
+      <ChipDoStatus
+        v-if="mostraChipDoStatus"
+        :status="activeStatus"
+        @limpar="voltarParaAbertas"
+      />
+      <ChipDoPeriodo
+        v-if="mostraChipDoPeriodo"
+        :periodo="periodo"
+        @limpar="limparPeriodo"
+      />
     </div>
 
     <template v-if="!hasAppliedFiltersOrActiveFolders && !listaJuntaDoLink">
@@ -1362,8 +1592,21 @@ watch(appliedFilters, () => resetBulkActions());
       :erro="busca.erro.value"
       @tentar="busca.buscar"
     />
+    <ListaVaziaDoPeriodo
+      v-if="listaFalhou && !buscaAtiva"
+      falhou
+      :titulo="t('LISTA_DE_CONVERSAS.PERIODO.NAO_CARREGOU')"
+      @tentar="resetAndFetchData"
+    />
+    <ListaVaziaDoPeriodo
+      v-else-if="mostraListaVaziaDoPeriodo && !buscaAtiva"
+      :titulo="tituloDaListaVaziaDoPeriodo"
+      :destino="destinoDaListaVazia"
+      @ir-para="irParaAbaDaListaVazia"
+      @qualquer-dia="verQualquerDia"
+    />
     <p
-      v-if="!buscaAtiva && !chatListLoading && !conversationList.length"
+      v-else-if="!buscaAtiva && !chatListLoading && !conversationList.length"
       class="flex overflow-auto justify-center items-center p-4"
       :class="usaCabecalhoNovo && 'text-center text-sm text-n-slate-11'"
       :data-lista-vazia="usaCabecalhoNovo || undefined"
@@ -1389,6 +1632,7 @@ watch(appliedFilters, () => resetBulkActions());
       :aria-labelledby="listaComAbas ? `lista-aba-${abaDaLista}` : undefined"
       :conversation-list="conversationList"
       :is-loading="chatListLoading"
+      :com-esqueleto="listaNova"
       :show-end-of-list-message="showEndOfListMessage"
       :label="label"
       :team-id="teamId"

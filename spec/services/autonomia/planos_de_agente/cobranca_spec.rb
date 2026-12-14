@@ -60,6 +60,7 @@ RSpec.describe Autonomia::PlanosDeAgente::Cobranca do
         expect(linha.versao_aviso).to eq(janela['versao'])
         expect(linha.texto_aviso).to include(janela['titulo'], janela['botao'], janela['registro'], 'Ana Souza')
         expect(janela['itens'].pluck('titulo')).to all(be_present)
+        expect(janela['itens'].pluck('icone')).to eq(%w[preco quando parar])
       end
     end
 
@@ -182,7 +183,10 @@ RSpec.describe Autonomia::PlanosDeAgente::Cobranca do
     it 'parar atende até o fim do mês pago, contado do primeiro dia cobrado, e depois pausa' do
       # Cobra desde 10/11: os meses são 10/11–09/12 e 10/12–09/01. Parou em 05/01: atende até 09/01.
       em(2027, 1, 5) do
-        expect(cobranca.estado(administrador: true)['janelas'].keys).to eq(['parar'])
+        janelas = cobranca.estado(administrador: true)['janelas']
+        expect(janelas.keys).to eq(['parar'])
+        # #3896: a garantia ("Depois, entra em pausa") e o caminho de volta em itens separados, cada um com o seu ícone.
+        expect(janelas['parar']['itens'].pluck('icone')).to eq(%w[ate pausa voltar])
         parar!
       end
 

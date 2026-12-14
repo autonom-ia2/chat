@@ -89,7 +89,7 @@ const usesButtons = computed(
   <div
     v-if="listaNova && !hasPipelines && (erro || $slots.antes)"
     data-funnel-filter
-    class="flex items-center gap-2 px-4 pb-2"
+    class="flex flex-wrap items-center gap-2 px-4 pb-2"
   >
     <slot name="antes" />
     <p v-if="erro" class="m-0 text-sm text-n-slate-11" data-funnel-erro>
@@ -142,8 +142,11 @@ const usesButtons = computed(
         {{ option.label }}
       </button>
     </div>
-    <div v-else class="flex items-center gap-2">
+    <!-- #3901: os chips (status, período) numa linha própria, que quebra, acima do seletor do funil. -->
+    <div v-if="!usesButtons && $slots.antes" class="flex flex-wrap gap-2 mb-2">
       <slot name="antes" />
+    </div>
+    <div v-if="!usesButtons" class="flex items-center gap-2">
       <span class="text-sm font-medium text-n-slate-11 shrink-0">
         {{ t('CONVERSATION_FUNNEL_FILTER.LABEL') }}
       </span>

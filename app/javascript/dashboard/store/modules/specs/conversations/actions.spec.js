@@ -472,6 +472,53 @@ describe('#actions', () => {
       actions.addMessage({ commit }, message);
       expect(commit.mock.calls).toEqual([[types.ADD_MESSAGE, message]]);
     });
+    // #3901: com o filtro "Última mensagem", a conversa de fora do período volta quando o cliente escreve nele.
+    describe('com o filtro "Última mensagem"', () => {
+      const state = {
+        allConversations: [{ id: 7 }],
+        conversationFilters: {
+          ultimaMensagemDe: '2026-12-14',
+          ultimaMensagemAte: '2026-12-14',
+          fuso: 'America/Sao_Paulo',
+        },
+      };
+      // 14/12/2026 15:00 em São Paulo.
+      const HOJE = Date.UTC(2026, 11, 14, 18) / 1000;
+      const doCliente = conversa => ({
+        id: 50,
+        message_type: 0,
+        conversation_id: conversa,
+        created_at: HOJE,
+      });
+
+      it('mensagem no período de uma conversa fora da lista traz a conversa e as contagens', async () => {
+        const dispatchDaVez = vi.fn().mockResolvedValue();
+        actions.addMessage(
+          { commit: vi.fn(), dispatch: dispatchDaVez, state },
+          doCliente(3)
+        );
+        await Promise.resolve();
+        await Promise.resolve();
+        expect(dispatchDaVez).toHaveBeenCalledWith('getConversation', 3);
+        expect(dispatchDaVez).toHaveBeenCalledWith('conversationStats/get');
+      });
+
+      it('não busca a que já está na lista, nota interna nem mensagem de fora do período', () => {
+        const dispatchDaVez = vi.fn().mockResolvedValue();
+        const contexto = { commit: vi.fn(), dispatch: dispatchDaVez, state };
+        actions.addMessage(contexto, doCliente(7));
+        actions.addMessage(contexto, { ...doCliente(3), private: true });
+        actions.addMessage(contexto, {
+          ...doCliente(3),
+          created_at: HOJE - 3 * 86400,
+        });
+        expect(dispatchDaVez).not.toHaveBeenCalledWith(
+          'getConversation',
+          expect.anything()
+        );
+      });
+    });
+
     it('o toque no botão do privado de um comentário libera a resposta (#3306)', () => {
       const message = {
         id: 1,

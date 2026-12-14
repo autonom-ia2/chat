@@ -8,6 +8,8 @@
 # WAHA comum nasce com o nome igual ao número; caixas migradas podem ter outro nome, por isso o nome é procurado na
 # lista do motor e não comparado como número). Celular brasileiro antigo, sem o 9, é o mesmo número que o atual.
 # Cada caixa vem com o id e o nome (#3762), para a aba levar direto a ela; quem pode abrir qual o controller decide.
+# E com a hora da última conversa (#3886), para a pessoa saber qual apagar: uma consulta agrupada para todas as caixas,
+# nunca uma por caixa, e só quando há caixa no mesmo número (o caso comum, nenhuma, não consulta nada).
 class WhatsappHybrid::SameNumberInboxes
   LIVE_STATUSES = %w[WORKING STARTING SCAN_QR_CODE].freeze
   CACHE_TTL = 1.minute
@@ -51,10 +53,18 @@ class WhatsappHybrid::SameNumberInboxes
 
   def matching_inboxes(channels, number)
     live = live_sessions
-    channels.filter_map do |channel|
+    caixas = channels.filter_map do |channel|
       session = live[channel.additional_attributes.to_h['session'].to_s]
-      { id: channel.inbox.id, nome: channel.inbox.name } if session && self.class.canonical(session_number(session)) == number
+      channel.inbox if session && self.class.canonical(session_number(session)) == number
     end
+    with_last_conversation(caixas)
+  end
+
+  def with_last_conversation(caixas)
+    return [] if caixas.empty?
+
+    ultimas = Conversation.where(account_id: @account_id, inbox_id: caixas.map(&:id)).group(:inbox_id).maximum(:last_activity_at)
+    caixas.map { |caixa| { id: caixa.id, nome: caixa.name, ultima_conversa_em: ultimas[caixa.id]&.iso8601 } }
   end
 
   # Nome da sessão → sessão, só as vivas.
@@ -73,7 +83,7 @@ class WhatsappHybrid::SameNumberInboxes
   end
 
   def cache_key(number)
-    # v2 (#3762): a lista passou de nomes para { id, nome }; a chave nova não lê o formato antigo guardado antes do deploy.
-    "whatsapp_hybrid:same_number:v2:#{@account_id}:#{number}"
+    # v3 (#3886): cada caixa ganhou ultima_conversa_em; a chave nova não lê o formato antigo guardado antes do deploy.
+    "whatsapp_hybrid:same_number:v3:#{@account_id}:#{number}"
   end
 end
