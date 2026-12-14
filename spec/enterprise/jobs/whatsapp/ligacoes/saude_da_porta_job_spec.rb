@@ -10,7 +10,10 @@ describe Whatsapp::Ligacoes::SaudeDaPortaJob do
                       PORTA_OFICIAL_AUDIO_SEGREDO: 'segredo-do-audio-de-teste-com-32-caracteres') { example.run }
   end
 
-  after { Redis::Alfred.delete(saude::CHAVE) }
+  after do
+    Redis::Alfred.delete(saude::CHAVE)
+    Redis::Alfred.delete(saude::RECURSOS)
+  end
 
   def responder(corpo, status: 200)
     stub_request(:get, "#{base}/saude").to_return(status: status, body: corpo.to_json)
@@ -22,6 +25,18 @@ describe Whatsapp::Ligacoes::SaudeDaPortaJob do
     described_class.perform_now
 
     expect(saude.estado).to include('boas' => 1, 'falhas' => 0)
+  end
+
+  it 'guarda os recursos que a porta anuncia (#3890): com "listen" no ar, dá para ouvir; a porta antiga, sem a lista, não' do
+    responder({ ok: true, pernas: 0, parando: false, recursos: ['listen'] })
+    described_class.perform_now
+    expect(saude.recursos).to eq(['listen'])
+    expect(saude.ouve?).to be(true)
+
+    responder({ ok: true, pernas: 0, parando: false })
+    described_class.perform_now
+    expect(saude.recursos).to eq([])
+    expect(saude.ouve?).to be(false)
   end
 
   it 'parando, ok falso, erro HTTP ou sem resposta contam como falha, com o motivo' do

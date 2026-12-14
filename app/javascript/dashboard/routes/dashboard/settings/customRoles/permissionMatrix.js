@@ -2,6 +2,7 @@
 // Keys are never renamed, so roles saved before the matrix existed load unchanged.
 // A `<module>_manage` key implies `<module>_view` on the backend, so only the highest key is stored.
 import {
+  CALL_LISTEN_PERMISSION,
   CUSTOM_ROLE_MANAGE_PERMISSION,
   DESEMPENHO_VIEW_PERMISSION,
   FINANCIAL_MANAGE_PERMISSION,
@@ -115,6 +116,16 @@ export const MODULE_GROUPS = [
         icon: 'i-lucide-message-square-quote',
         baseline: 'USE',
         levels: { manage: 'canned_response_manage' },
+      },
+      {
+        // Ligações (#3890): ouvir ao vivo, sem falar, a ligação em andamento das caixas que a pessoa vê. Um nível só,
+        // com o nome "Ouvir". call_listen só o administrador entrega, ou quem tem o ajuste 'Pode entregar acima do
+        // próprio', que só o administrador liga (DELEGATION_KEYS). Quem atende vê quem ouve; cada escuta vai para a
+        // auditoria.
+        key: 'CALLS',
+        icon: 'i-lucide-headphones',
+        levelLabels: [LEVELS.VIEW],
+        levels: { view: CALL_LISTEN_PERMISSION },
       },
     ],
   },

@@ -31,7 +31,8 @@
         "AUTOMATION_RULES": "Automation rules",
         "MACROS": "Macros",
         "CONVERSATION_DELETIONS": "Conversation deletions",
-        "MESSAGE_DELETIONS": "Message deletions"
+        "MESSAGE_DELETIONS": "Message deletions",
+        "CALL_LISTENS": "Live call listening"
       },
       "SORT": {
         "NEWEST": "Newest first",
@@ -153,6 +154,12 @@
     },
     "MESSAGE": {
       "DELETE": "{agentName} deleted a message in conversation #{conversationId}"
+    },
+    "CALL": {
+      "LISTEN": "{agentName} listened live to the call in conversation #{conversationId} (answered by {atendente})",
+      "LISTEN_IA": "{agentName} listened live to the call in conversation #{conversationId} (answered by the AI agent {atendente})",
+      "LISTEN_SEM_ATENDENTE": "{agentName} listened live to the call in conversation #{conversationId}",
+      "LISTEN_END": "{agentName} stopped listening to the call in conversation #{conversationId} after {duracao}"
     }
   }
 }

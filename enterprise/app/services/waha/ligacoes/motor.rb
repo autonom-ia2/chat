@@ -65,8 +65,14 @@ class Waha::Ligacoes::Motor
     client.c2y_call_recording_confirm(session: sessao, call_id: call_id, sha256: sha256)
   end
 
-  def endereco_do_audio(call_id)
-    client.c2y_call_audio_url(Waha::Ligacoes::TokenDoAudio.emitir(sessao: sessao, call_id: call_id))
+  # `ouvinte` (#3890): o som de quem ouve a ligação, que só sai do motor, nunca entra.
+  def endereco_do_audio(call_id, ouvinte: nil)
+    client.c2y_call_audio_url(Waha::Ligacoes::TokenDoAudio.emitir_para(sessao: sessao, call_id: call_id, ouvinte: ouvinte))
+  end
+
+  # O motor da caixa deixa ouvir a ligação ao vivo (anuncia "listen" em `autonomia.callsFeatures`, #3890).
+  def ouve?
+    Waha::EngineCapabilities.listen_calls?(Waha::Ligacoes::Caixa.motor(@inbox))
   end
 
   # O motor da caixa atende ligações (anuncia c2y-calls-1, Waha::EngineCapabilities.calls?).

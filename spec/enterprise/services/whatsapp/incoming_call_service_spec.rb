@@ -350,6 +350,22 @@ describe Whatsapp::IncomingCallService do
       )
     end
 
+    it 'fecha a ligação mesmo com a saída dos ouvintes da porta dando erro (#3890)' do
+      allow(ActionCable.server).to receive(:broadcast)
+      ouvinte = create(:user, account: account)
+      ouvintes = [{ 'id' => "u#{ouvinte.id}", 'user_id' => ouvinte.id, 'nome' => 'Ana', 'desde' => Time.zone.now.to_i }]
+      call.update!(meta: call.meta.to_h.merge('ouvintes' => ouvintes))
+      allow(Waha::Ligacoes::Ouvintes).to receive(:registrar!).and_raise(ActiveRecord::StatementInvalid, 'falhou')
+      tracker = instance_double(ChatwootExceptionTracker, capture_exception: true)
+      allow(ChatwootExceptionTracker).to receive(:new).and_return(tracker)
+
+      params = call_payload(event: 'terminate', duration: 42, terminate_reason: 'completed_normally')
+      perform_enqueued_jobs(only: Waha::Ligacoes::OuvintesDoFimJob) { described_class.new(inbox: inbox, params: params).perform }
+
+      expect(call.reload).to have_attributes(status: 'completed', duration_seconds: 42)
+      expect(tracker).to have_received(:capture_exception)
+    end
+
     it 'marks unanswered ringing calls as no_answer' do
       call.update!(status: 'ringing')
       params = call_payload(event: 'terminate', duration: 0, terminate_reason: 'no_answer')

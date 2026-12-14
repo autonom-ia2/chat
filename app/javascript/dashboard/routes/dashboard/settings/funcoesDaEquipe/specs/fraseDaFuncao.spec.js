@@ -13,6 +13,7 @@ import {
   menuDaFuncao,
   mesclarPrevia,
   previaDaFuncao,
+  queMudam,
 } from '../fraseDaFuncao';
 import { DONO_DAS_CHAVES } from '../areasDaFuncao';
 
@@ -244,5 +245,17 @@ describe('menuDaFuncao', () => {
     ]);
     expect(pode).toContain('AUTONOMIA_TOOLS_MANAGE');
     expect(menu).toEqual(['ROBOS']);
+  });
+
+  // #3890: ouvir ligações ao vivo aparece no Pode (só ouve, não muda nada) e leva ao menu Ligações.
+  it('ligações ao vivo: Pode próprio, só de ver, e menu Ligações', () => {
+    const { pode, menu } = previaDaFuncao(['call_listen']);
+    expect(pode).toContain('CALL_LISTEN');
+    expect(queMudam(['CALL_LISTEN'])).toEqual([]);
+    expect(menu).toEqual(['LIGACOES']);
+    [ptBR, en].forEach(idioma => {
+      expect(idioma.FUNCOES_EQUIPE.PODE.CALL_LISTEN).toBeTruthy();
+      expect(idioma.FUNCOES_EQUIPE.MENU.LIGACOES).toBeTruthy();
+    });
   });
 });

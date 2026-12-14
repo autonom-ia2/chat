@@ -68,6 +68,12 @@ const translationKeys = {
   // Pausar ou ativar um anúncio na Meta pelo painel de Anúncios (#2161).
   'account:meta_ads_ad_status:PAUSED': `AUDIT_LOGS.META_ADS.PAUSED`,
   'account:meta_ads_ad_status:ACTIVE': `AUDIT_LOGS.META_ADS.ACTIVE`,
+  // Ouvir ao vivo uma ligação pela página Ligações (#3890): a frase diz quem atendia (pessoa ou agente de IA) e, sem
+  // ninguém registrado, sai sem o parêntese. A saída diz quanto tempo a pessoa ouviu.
+  'call:listen:pessoa': `AUDIT_LOGS.CALL.LISTEN`,
+  'call:listen:agente_ia': `AUDIT_LOGS.CALL.LISTEN_IA`,
+  'call:listen': `AUDIT_LOGS.CALL.LISTEN_SEM_ATENDENTE`,
+  'call:listen_end': `AUDIT_LOGS.CALL.LISTEN_END`,
 };
 
 // Por que o job do funil desistiu (Crm::ExclusaoDefinitiva::Mudou e o job): o código vira frase; código novo cai na
@@ -87,6 +93,21 @@ const CRM_EXCLUIR_ACOES = ['crm_hard_delete', 'crm_hard_delete_failed'];
 const sufixoDasReunioes = mudancas => {
   if (mudancas.modo !== 'keep' || !mudancas.reunioes_canceladas) return '';
   return mudancas.reunioes_so_aqui ? ':reunioes_so_aqui' : ':reunioes';
+};
+
+const ACOES_DE_ESCUTA = ['listen', 'listen_end'];
+
+// Segundos em minutos:segundos (125 → "2:05"), como o relógio da ligação.
+const minutosESegundos = segundos => {
+  const total = Math.max(Number(segundos) || 0, 0);
+  const resto = String(total % 60).padStart(2, '0');
+  return `${Math.floor(total / 60)}:${resto}`;
+};
+
+// Quem atendia a ligação ouvida: sem nome registrado, a frase não fala dele; o que não for agente de IA é pessoa.
+const sufixoDeQuemAtende = mudancas => {
+  if (!mudancas.atende) return '';
+  return mudancas.atende_tipo === 'agente_ia' ? ':agente_ia' : ':pessoa';
 };
 
 function extractAttrChange(attrChange) {
@@ -273,6 +294,16 @@ export function generateTranslationPayload(auditLogItem, agentList) {
     translationPayload.adName = mudancas.ad_name || mudancas.ad_id || '';
   }
 
+  // Escuta ao vivo (#3890): o número da conversa, quem atendia e, na saída, quanto tempo ouviu.
+  if (auditableType === 'call' && ACOES_DE_ESCUTA.includes(action)) {
+    const mudancas = auditLogItem.audited_changes || {};
+    translationPayload.conversationId = mudancas.display_id ?? '';
+    if (action === 'listen')
+      translationPayload.atendente = mudancas.atende || '';
+    if (action === 'listen_end')
+      translationPayload.duracao = minutosESegundos(mudancas.duracao);
+  }
+
   if (auditableType === 'accountuser') {
     translationPayload = handleAccountUser(
       auditLogItem,
@@ -346,6 +377,10 @@ export const generateLogActionKey = auditLogItem => {
     logActionKey += `:${auditLogItem.audited_changes?.status}`;
   }
 
+  if (auditableType === 'call' && action === 'listen') {
+    logActionKey += sufixoDeQuemAtende(auditLogItem.audited_changes || {});
+  }
+
   return translationKeys[logActionKey] || '';
 };
 
@@ -375,6 +410,8 @@ export const EVENT_TYPE_GROUPS = [
     types: [
       { value: 'Conversation', key: 'CONVERSATION_DELETIONS' },
       { value: 'Message', key: 'MESSAGE_DELETIONS' },
+      // #3890: quem ouviu ao vivo uma ligação, e por quanto tempo.
+      { value: 'Call', key: 'CALL_LISTENS' },
     ],
   },
 ];

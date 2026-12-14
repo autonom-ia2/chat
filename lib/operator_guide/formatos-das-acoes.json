@@ -7066,7 +7066,8 @@
           "financial_manage",
           "integration_manage",
           "token_manage",
-          "sales_value_view"
+          "sales_value_view",
+          "call_listen"
         ]
       }
     },
@@ -18868,7 +18869,8 @@
           "financial_manage",
           "integration_manage",
           "token_manage",
-          "sales_value_view"
+          "sales_value_view",
+          "call_listen"
         ]
       }
     },
@@ -28532,7 +28534,8 @@
           "financial_manage",
           "integration_manage",
           "token_manage",
-          "sales_value_view"
+          "sales_value_view",
+          "call_listen"
         ]
       }
     },

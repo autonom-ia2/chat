@@ -14,8 +14,8 @@ import { dependenciaDe, valeNoServidor } from './chavesDaFuncao';
 import { comImplicadas } from './comImplicadas';
 import { motivoDasChaves, motivoDaTrava } from './motivoDaTrava';
 
-// O mapa fechado das áreas e chaves (#2308, especificação 6): onde cada um dos 26 módulos e cada uma das 62 chaves
-// aparece na conversa guiada. Os specs conferem 26/26 e 62/62; as chaves que nenhuma tela mostra ficam em FORA (#2352).
+// O mapa fechado das áreas e chaves (#2308, especificação 6): onde cada um dos 27 módulos e cada uma das 63 chaves
+// aparece na conversa guiada. Os specs conferem 27/27 e 63/63; as chaves que nenhuma tela mostra ficam em FORA (#2352).
 export const LINHAS = ['CONVERSATIONS', 'CONTACTS', 'CRM'];
 export const DENTRO_DE = {
   ASSIGNMENT: 'CONVERSATIONS',
@@ -49,8 +49,9 @@ export const RECOLHIDA = [
 ];
 // Cotações: só na conta com Cotação ou quando a função já tem a chave (decisão 13).
 export const CONDICIONAL = ['INSURANCE'];
-// Para quem não é administrador, ficam com cadeado (as chaves são de delegação).
-export const SO_ADMIN = ['INTEGRATIONS', 'PEOPLE', 'FINANCE'];
+// Para quem não é administrador, ficam com cadeado (as chaves são de delegação). Ouvir ligações ao vivo (#3890) é
+// supervisão da equipe: só o administrador entrega.
+export const SO_ADMIN = ['INTEGRATIONS', 'PEOPLE', 'FINANCE', 'CALLS'];
 
 export const DONO_DAS_CHAVES = {
   CONVERSAS: ['conversation_view', 'conversation_manage'],
@@ -115,6 +116,7 @@ export const DONO_DAS_CHAVES = {
     'grant_above_own',
     'financial_view',
     'financial_manage',
+    'call_listen',
   ],
   FORA: KEYS_OUTSIDE_MATRIX,
 };

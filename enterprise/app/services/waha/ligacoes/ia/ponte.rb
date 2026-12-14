@@ -24,6 +24,7 @@ class Waha::Ligacoes::Ia::Ponte
   include Waha::Ligacoes::Ia::EventosDaVoz
   include Waha::Ligacoes::Ia::Saudacao
   include Waha::Ligacoes::Ia::MensagensNaLigacao
+  include Waha::Ligacoes::Ia::OuvintesNaPonte
 
   Audio = Waha::Ligacoes::Ia::Audio
   Conexao = Waha::Ligacoes::Ia::Conexao
@@ -137,7 +138,7 @@ class Waha::Ligacoes::Ia::Ponte
     loop do
       dado = ler_do_motor
       next para_a_voz { |voz| voz.enviar_audio(dado) } if dado.is_a?(String)
-      next if dado.is_a?(Hash)
+      next repassar_ouvintes(dado) if dado.is_a?(Hash)
 
       volta = voltar_ao_motor
       # Só o motor dizendo que a ligação acabou é "o cliente desligou". Sem resposta dele, a agente desliga e avisa a
