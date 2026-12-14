@@ -36,10 +36,11 @@ passos:
 
   - id: chave_ia
     ordem: 1
-    titulo: Conectar a chave da OpenAI
+    titulo: Conectar a IA da conta
     por_que: >-
-      É a chave que liga o CRM com IA, os agentes e o Guia da Plataforma. Sem
-      ela, metade da plataforma fica parada.
+      É ela que faz os agentes conversarem com os clientes, o funil sugerir o
+      próximo passo e o Guia responder suas dúvidas. Sem ela, metade da
+      plataforma fica parada.
     rota: settings_applications_integration
     rota_params:
       integration_id: crm_kanban_ai
@@ -50,7 +51,7 @@ passos:
     artigo: "00.03"
     etapa: ligar
     minutos: 5
-    acao: Conectar a chave
+    acao: Conectar agora
     pulavel: false
     perfis: [administrator]
     pre_requisitos:
@@ -118,7 +119,7 @@ passos:
     pulavel: false
     perfis: [administrator]
     pre_requisitos:
-      - Chave da OpenAI conectada
+      - IA da conta conectada
 
   - id: equipe
     ordem: 5

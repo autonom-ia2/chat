@@ -85,6 +85,7 @@ import {
   parteDoEndereco,
 } from './canal/partesDoCanal';
 import { ESTADOS, estadoDoCanal } from './canais/estadoDoCanal';
+import { avisoDoEmail } from './canal/avisoDoEmail';
 import { pedeQuemResolve } from './canais/useConsertoDoCanal';
 import {
   CANAL_SO_PODE_VER,
@@ -105,7 +106,10 @@ const PROBLEMAS_COM_PONTO = [
   ESTADOS.BLOQUEADO,
   ESTADOS.PEDE_LOGIN,
   ESTADOS.OUTRO_NUMERO,
+  ESTADOS.EMAIL_PARADO,
 ];
+// #3793 PR 7: os campos de "Para quem cuida da tecnologia" a que o cartão do e-mail leva (data-campo-do-aviso).
+const CAMPOS_DO_AVISO = ['senha', 'servidor'];
 import { useAgora } from 'dashboard/components-next/conversa-canal/useAgora';
 import {
   getInboxIconByType,
@@ -365,6 +369,16 @@ export default {
     // quando há o que fazer, um passo só (a parte para onde o botão leva).
     avisoDoTopo() {
       if (!this.canalConectadoNovo) return null;
+      // #3793 PR 7: a caixa de e-mail tem um cartão por motivo: entrar de novo, renovar a chave, a senha, o endereço do
+      // servidor, a instabilidade que volta sozinha e a chave que vence logo.
+      if (this.isAnEmailChannel)
+        return avisoDoEmail({
+          caixa: this.inbox,
+          pode: this.canManageIntegrations,
+          hoje: new Date(this.agora * 1000),
+          idioma: toLocaleTag(this.$i18n.locale),
+          t: (chave, valores) => this.$t(chave, valores),
+        });
       const texto = chave =>
         this.$t(`CANAIS_DE_ATENDIMENTO.CANAL.AVISO.${chave}`);
       // A Meta pediu para entrar de novo (o login venceu) ou recusou o acesso (a saúde da conta diz): para a pessoa é o
@@ -602,6 +616,8 @@ export default {
       });
       return {
         nome,
+        // #3762: o aviso do mesmo número monta o próprio pedido (apagar o outro canal) para o mesmo administrador.
+        email: admin.email,
         endereco: `mailto:${admin.email}?subject=${encodeURIComponent(assunto)}&body=${encodeURIComponent(corpo)}`,
       };
     },
@@ -1034,6 +1050,12 @@ export default {
         this.isAGoogleInbox ||
         this.isAMicrosoftInbox
       );
+    },
+    // #3793 PR 7: o e-mail com o cartão no topo não tem nada embaixo na Visão geral (quem só vê com permissão
+    // de pedir ganha o aviso dela ali).
+    visaoSoOTopo() {
+      if (!this.isAnEmailChannel || !this.avisoNoTopo) return false;
+      return !this.soPodeVer || Boolean(this.avisoNoTopo.semPermissao);
     },
     // #3669 (A9): o e-mail comum não diz à tela se ainda recebe. Sem afirmar nada, a Visão geral dá o jeito de conferir (um
     // e-mail de teste) e o passo se ele não chegar. A falha de verdade vem do servidor (#3715).
@@ -1496,9 +1518,19 @@ export default {
         this.$router.push(this.destinoDaParte(aba));
         return;
       }
+      // #3793 PR 7 (r1): renovar a chave tem a tela dela, que volta para cá.
+      if (acao === 'renovar') {
+        this.$router.push({
+          name: 'settings_inbox_renovar_chave',
+          params: { accountId: this.accountId, inboxId: this.inbox.id },
+        });
+        return;
+      }
       if (!aba) return;
+      const { campo } = this.avisoDoTopo;
       this.$router.push({
         ...this.destinoDaParte(aba),
+        ...(campo ? { query: { campo } } : {}),
         hash: BLOCO_DA_CONFIGURACAO,
       });
     },
@@ -1510,12 +1542,25 @@ export default {
       this.$nextTick(() => {
         const bloco = this.$refs.blocoDaConfiguracao;
         if (!bloco) return;
-        const passo = bloco.querySelector('[data-passo-do-aviso]') || bloco;
-        passo.scrollIntoView({ behavior: 'smooth', block: 'start' });
-        const campo = [...passo.querySelectorAll('input')].find(
-          entrada => !entrada.readOnly && !entrada.disabled && !entrada.value
+        // #3793 PR 7: o cartão do e-mail pede um campo certo (a senha, o endereço do servidor), mesmo já preenchido.
+        const pedido = CAMPOS_DO_AVISO.find(
+          nome => nome === this.$route.query.campo
         );
+        const alvo =
+          pedido &&
+          bloco.querySelector(`[data-campo-do-aviso="${pedido}"] input`);
+        const passo =
+          alvo?.closest('form') ||
+          bloco.querySelector('[data-passo-do-aviso]') ||
+          bloco;
+        passo.scrollIntoView({ behavior: 'smooth', block: 'start' });
+        const campo =
+          alvo ||
+          [...passo.querySelectorAll('input')].find(
+            entrada => !entrada.readOnly && !entrada.disabled && !entrada.value
+          );
         (campo || bloco).focus({ preventScroll: true });
+        if (alvo) alvo.select();
         passo.dataset.destaque = '';
         passo.addEventListener(
           'input',
@@ -1868,6 +1913,7 @@ export default {
                   conexaoComProblema,
                   semFraseDeFuncionando,
                   fraseNeutra,
+                  soOTopo: visaoSoOTopo,
                 }
               : {}
           "

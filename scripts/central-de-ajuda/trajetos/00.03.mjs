@@ -1,7 +1,7 @@
 // Roteiro do vídeo de trajeto do artigo 00.03 — "Passo 2 — Conectar a
 // chave da OpenAI". Rótulos conferidos em
 // app/javascript/dashboard/i18n/locale/pt_BR/{onboardingTrail,integrations,integrationApps}.json
-// e config/onboarding/trilha.yml (passo "chave_ia", acao "Conectar a chave").
+// e config/onboarding/trilha.yml (passo "chave_ia", acao "Conectar agora").
 //
 // Trajeto: Primeiros passos → o painel com o passo da chave → botão azul
 // "Conectar a chave" → cartão CRM Kanban IA, com o passo a passo para criar a
@@ -41,10 +41,10 @@ puts "preparo-ok"
 
 export const cenas = [
   {
-    legenda: 'Passo 2 — Conectar a chave da OpenAI',
+    legenda: 'Passo 2 — Conectar a IA da conta',
     acao: 'ir para',
     url: `/app/accounts/${login.contaId}/primeiros-passos`,
-    aguardarTexto: 'Conectar a chave da OpenAI',
+    aguardarTexto: 'Conectar a IA da conta',
     zoom: 1,
     duracaoMs: 2600,
   },
@@ -58,7 +58,7 @@ export const cenas = [
     duracaoMs: 2200,
   },
   {
-    legenda: 'Clique em Conectar a chave',
+    legenda: 'Clique em Conectar agora',
     acao: 'mover e clicar',
     alvo: { seletor: 'article button' },
     aguardarTextoDepois: 'Como criar sua chave da OpenAI',

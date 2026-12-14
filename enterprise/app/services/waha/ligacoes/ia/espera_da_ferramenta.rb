@@ -12,15 +12,16 @@
 # 3. O teto (o prazo da ferramenta mais uma folga, até PRAZO). Passou dele, a agente recebe DEMOROU e a conversa segue
 #    livre. A thread da ferramenta continua: o que ela devolver depois é contado na ligação (contexto + orientação), ou,
 #    se a ligação acabou, guardado no registro para o turno de depois mandar por escrito (Voz::DepoisDaLigacao). Nunca
-#    se perde (com o processo da ponte de pé; ver o A2 abaixo).
+#    se perde com o processo da ponte de pé (o processo que morre: ver o A2 abaixo).
 # 4. Nada chama a equipe por conta própria: DEMOROU diz para não chamar, e a ferramenta da equipe pede o sim do cliente.
 # 5. A mesma consulta pedida de novo enquanto roda não roda duas vezes (AINDA_RODANDO). A ferramenta que escreve
 #    (Bound#escreve?, a emissão) nunca roda de novo enquanto a anterior não confirmou (NAO_REPETE); a que não confirmou
 #    até o fim da ligação, ou falhou no meio, fica "incerta", e o turno de depois chama a equipe para conferir.
 #
 # A ferramenta roda numa thread nossa (como `fora_do_laco`), guardada em @pendentes: a tarefa que espera por ela pode
-# parar (o teto, o fim da ligação) sem levar o resultado junto. A durabilidade além do processo da ponte (deploy no meio,
-# processo morto) é o PR seguinte (A2, a tarefa gravada). As orientações à agente: EsperaDaFerramenta::Falas.
+# parar (o teto, o fim da ligação) sem levar o resultado junto. Se o processo da ponte morre no meio (A2, #3759), a
+# escrita que rodava fica no registro da ligação (Ligacao::EM_ANDAMENTO), e a varredura (SemPonte) a marca incerta; a
+# consulta fica com o resumo e o turno de depois. As orientações à agente: EsperaDaFerramenta::Falas.
 module Waha::Ligacoes::Ia::EsperaDaFerramenta
   JANELA = 8
   # O teto da Ponte: o que a prova de 11/12 mediu o Live segurando a delegação aberta (40 s) sem problema.

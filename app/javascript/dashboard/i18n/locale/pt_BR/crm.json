@@ -5889,7 +5889,7 @@
           }
         },
         "QUANDO_TEXTO": "Às vezes vai em texto mesmo assim: quando alguém da equipe está na conversa, quando o número não é o oficial, ou quando o cliente está há mais de um dia sem responder.",
-        "SEM_CHAVE": "Para mandar áudio, coloque a chave de IA da sua empresa em Integrações → CRM Kanban IA. Até lá, o retorno vai em texto.",
+        "SEM_CHAVE": "Para mandar áudio, conecte a IA da conta em Configurações › Integrações › IA da conta. Até lá, o retorno vai em texto.",
         "RESUMO": {
           "cliente": "Em áudio para quem manda áudio.",
           "texto": "Sempre em texto.",

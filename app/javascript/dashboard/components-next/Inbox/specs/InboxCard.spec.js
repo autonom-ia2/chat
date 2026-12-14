@@ -91,4 +91,17 @@ describe('InboxCard', () => {
     expect(card.find('[data-aviso-da-ia-da-conta]').exists()).toBe(true);
     expect(card.findComponent({ name: 'Avatar' }).exists()).toBe(false);
   });
+
+  it('#3719: o aviso do Agente de Cotação mostra o escudo da Cotação no lugar da foto', () => {
+    const card = mountCard({
+      notificationType: 'cotacao_plano',
+      pushMessageBody: 'Hoje é o último dia grátis de Duda.',
+      primaryActor: { id: 4 },
+    });
+
+    expect(card.find('[data-aviso-da-cotacao]').exists()).toBe(true);
+    expect(card.find('[data-aviso-da-ia-da-conta]').exists()).toBe(false);
+    expect(card.findComponent({ name: 'Avatar' }).exists()).toBe(false);
+    expect(messageText(card)).toBe('Hoje é o último dia grátis de Duda.');
+  });
 });

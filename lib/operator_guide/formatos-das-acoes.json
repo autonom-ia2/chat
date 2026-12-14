@@ -22722,6 +22722,7 @@
   "POST whatsapp_hybrid_connections/:inbox_id/connect": {
     "completo": true,
     "controller": "api/v1/accounts/whatsapp_hybrid_connections#create",
+    "modelo": "Inbox",
     "origem": [
       "app/controllers/api/v1/accounts/whatsapp_hybrid_connections_controller.rb:21",
       "app/controllers/api/v1/accounts/whatsapp_hybrid_connections_controller.rb:75"
@@ -22731,6 +22732,7 @@
   "POST whatsapp_hybrid_connections/:inbox_id/pause": {
     "completo": true,
     "controller": "api/v1/accounts/whatsapp_hybrid_connections#pause",
+    "modelo": "Inbox",
     "origem": [
       "app/controllers/api/v1/accounts/whatsapp_hybrid_connections_controller.rb:51",
       "app/controllers/api/v1/accounts/whatsapp_hybrid_connections_controller.rb:75"
@@ -22740,6 +22742,7 @@
   "POST whatsapp_hybrid_connections/:inbox_id/reconnect": {
     "completo": true,
     "controller": "api/v1/accounts/whatsapp_hybrid_connections#reconnect",
+    "modelo": "Inbox",
     "origem": [
       "app/controllers/api/v1/accounts/whatsapp_hybrid_connections_controller.rb:40",
       "app/controllers/api/v1/accounts/whatsapp_hybrid_connections_controller.rb:75"
@@ -22758,6 +22761,7 @@
   "POST whatsapp_hybrid_connections/:inbox_id/resume": {
     "completo": true,
     "controller": "api/v1/accounts/whatsapp_hybrid_connections#resume",
+    "modelo": "Inbox",
     "origem": [
       "app/controllers/api/v1/accounts/whatsapp_hybrid_connections_controller.rb:59",
       "app/controllers/api/v1/accounts/whatsapp_hybrid_connections_controller.rb:75"

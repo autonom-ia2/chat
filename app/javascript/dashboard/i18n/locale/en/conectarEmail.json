@@ -269,7 +269,8 @@
         "OUTLOOK_PESSOAL": "I want to connect a personal Outlook",
         "SENHA": "I couldn't connect the email with the password",
         "LOGIN": "I couldn't sign in with Google or Microsoft",
-        "CHAVE": "I couldn't create or save the key"
+        "CHAVE": "I couldn't create or save the key",
+        "CHAVE_DA_PLATAFORMA": "the platform key that connects the email was refused and needs renewing"
       },
       "BOTAO": "Ask for help with this step",
       "TRAVOU": "Stuck?"
@@ -740,6 +741,62 @@
       "AVISO_TEXTO_PESSOAL": "Google will say the app wasn't verified. With a key of your own, that is normal. Click Advanced and then the link that starts with Go to.",
       "PEDIR_TEXTO_PESSOAL": "The new key is created with your Gmail, but saving it is up to {quem}. Send this ready-made request:",
       "PEDIDO_PESSOAL": "Hi! I'm creating a new Google key to connect my Gmail {email} to {marca}. Saving the key is in the account's integrations: could you save it with me? Just open Settings › Channels › Add channel › Email and type {email}."
+    },
+    "RENOVAR": {
+      "TITULO_MICROSOFT": "Renew the Microsoft key",
+      "TITULO_GOOGLE": "Renew the Google key",
+      "PASSO_MICROSOFT": "Create a new key and paste it here",
+      "PASSO_GOOGLE": "Create a new key and paste it here",
+      "TEXTO": "Nobody needs to sign in to the email again: only the key changes.",
+      "GOOGLE": {
+        "A": "Open this email's registration in Google.",
+        "ABRIR": "Open the registration in Google",
+        "B": "Click Add secret (that is what Google calls the key).",
+        "C": "Copy the new key. It only shows now.",
+        "CAMPO": "New key",
+        "PARECE_ID": "You pasted the code that ends in .apps.googleusercontent.com. The key is a different one: it starts with GOCSPX-.",
+        "FORMATO": "The Google key starts with GOCSPX-. Copy the new key again."
+      },
+      "FALTA": "Paste the new key to continue.",
+      "SALVAR": "Save the new key",
+      "PRONTO": {
+        "TITULO": "New key saved",
+        "VOLTAM": "Within 15 minutes, {oProvedor} checks the key. If it does not work, we let you know here and in the bell. Once it works, the emails that arrived while it was stopped show up in your conversations.",
+        "CONTINUA": "{email} keeps working. Within 15 minutes, {oProvedor} checks the new key. If it does not work, we let you know here and in the bell.",
+        "VOLTAR": "Back to the channel"
+      },
+      "DO_ZERO": {
+        "PERGUNTA": "Can't find the registration?",
+        "LINK": "Create the key from scratch"
+      },
+      "SEM_CHAVE": {
+        "TITULO_MICROSOFT": "The Microsoft key is no longer saved here",
+        "TITULO_GOOGLE": "The Google key is no longer saved here",
+        "TEXTO": "Let's create a new one. The guide shows each step, with {email} already filled in. At the end, you sign in again with that email account. It is done on a computer.",
+        "TITULO_CRIAR_MICROSOFT": "Create the Microsoft key",
+        "TITULO_CRIAR_GOOGLE": "Create the Google key"
+      },
+      "NAO_ABRIU": {
+        "TITULO": "We could not open this page",
+        "TEXTO": "Check the internet and tap Try again.",
+        "BOTAO": "Try again",
+        "AJUDA": "Ask for help"
+      },
+      "DA_PLATAFORMA": {
+        "TITULO": "Our team takes care of this key",
+        "TEXTO": "{email} uses our team's key, and we are the ones who renew it. Tap below: we open an email already written, you just send it. Once we renew it, we bring in everything that arrived.",
+        "BOTAO": "Write to the team"
+      },
+      "MICROSOFT": {
+        "A": "Open this email's registration in Microsoft and create a new secret (that is what Microsoft calls the key).",
+        "ABRIR": "Open the registration in Microsoft",
+        "B": "Choose the longest period and add it.",
+        "C": "Copy the Value column. It only shows now.",
+        "CAMPO": "New key (the Value column)",
+        "PRAZO_ESCOLHIDO": "Period you chose in Microsoft: {prazo}",
+        "DICA": "We let you know 30 days before it expires."
+      },
+      "TITULO_NEUTRO": "Renew the email key"
     }
   }
 }

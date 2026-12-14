@@ -37,6 +37,16 @@ class Autonomia::Guide::TextoDoAviso
     I18n.with_locale(@locale) { t('whatsapp_oficial_sem_acesso', caixa: inbox.name) }
   end
 
+  # #3793 PR 7 (D4): cada motivo diz o passo, com o nome do botão da tela do canal. Sem motivo (o contador de falhas),
+  # a caixa do Google ou da Microsoft pede para entrar de novo, como o cartão da tela.
+  MOTIVOS_DO_EMAIL = %w[chave_recusada acesso_revogado login_recusado servidor_recusado].freeze
+
+  def email_parado(inbox, motivo)
+    motivo = 'acesso_revogado' unless MOTIVOS_DO_EMAIL.include?(motivo)
+    provedor = inbox.channel.try(:microsoft?) ? 'microsoft' : 'google'
+    I18n.with_locale(@locale) { t("email_parado.#{motivo}", caixa: inbox.name, provedor: t("email_parado.provedor.#{provedor}")) }
+  end
+
   def whatsapp_api_limite(inbox, estado, fim_ciclo)
     I18n.with_locale(@locale) do
       fim = fim_ciclo.to_i.positive? ? I18n.l(Time.zone.at(fim_ciclo.to_i).to_date) : '—'

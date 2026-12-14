@@ -332,7 +332,7 @@
         "porta_parada": "{name} isn't replying right now.",
         "piloto": "{name} is being tested and doesn't reply yet.",
         "lia": "{name} handles quotes and doesn't reply to comments.",
-        "sem_chave": "This account's AI key isn't connected. Without it, I can't reply to anyone.",
+        "sem_chave": "The account's AI isn't connected. Without it, I can't reply to anyone.",
         "sem_caixa": "{rede} isn't connected. Without it, I can't reply to anyone.",
         "outra_conta": "{rede} isn't connected. Without it, I can't reply to anyone.",
         "agentes_desligados": "Agents are turned off in this account."
@@ -353,7 +353,7 @@
       "CHOOSE_OTHER": "Choose another agent",
       "OPEN": "Go to {name}'s page",
       "BOTH": "Whoever you choose replies on Instagram and Facebook.",
-      "CONNECT_KEY": "Connect the key",
+      "CONNECT_KEY": "Connect the account's AI",
       "CONNECT": "Connect {rede}",
       "ONLY_PRIVATE": "Continue with DM only",
       "ASK": "Ask whoever manages the account.",

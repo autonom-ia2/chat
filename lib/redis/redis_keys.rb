@@ -76,6 +76,8 @@ module Redis::RedisKeys
   # #3794 — trava de 15 min entre um teste e outro do login da caixa de senha recusada.
   EMAIL_RETESTE_DO_LOGIN = 'EMAIL_RETESTE_DO_LOGIN:%<channel_id>d'.freeze
   EMAIL_ULTIMA_LEITURA = 'EMAIL_ULTIMA_LEITURA:%<channel_id>d'.freeze
+  # #3793 PR 7 (q1) — desde quando a leitura da caixa falha de um jeito passageiro, sem nenhuma leitura boa no meio.
+  EMAIL_INSTAVEL_DESDE = 'EMAIL_INSTAVEL_DESDE:%<channel_id>d'.freeze
 
   ## Internal Installation related keys
   CHATWOOT_INSTALLATION_ONBOARDING = 'CHATWOOT_INSTALLATION_ONBOARDING'.freeze

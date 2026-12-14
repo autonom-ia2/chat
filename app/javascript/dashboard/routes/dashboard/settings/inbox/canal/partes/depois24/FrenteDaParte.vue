@@ -9,6 +9,8 @@ const props = defineProps({
   icone: { type: String, required: true },
   titulo: { type: String, required: true },
   texto: { type: String, default: '' },
+  // #3774: uma linha de apoio abaixo do texto (o que acontece ao ligar), no mesmo lugar e no mesmo tom.
+  apoio: { type: String, default: '' },
   // nome da chave para o leitor de tela, quando o título é o estado e não o nome da coisa
   rotulo: { type: String, default: '' },
   ligada: { type: Boolean, default: false },
@@ -18,6 +20,8 @@ const props = defineProps({
   semChave: { type: Boolean, default: false },
   // a palavra da chave travada, quando não é "Ligado/Desligado" (ChaveDaParte)
   palavra: { type: String, default: '' },
+  // a chave pediu e espera a resposta (ChaveDaParte)
+  esperando: { type: Boolean, default: false },
   // atributo data-* da chave, para os testes e a vitrine
   marca: { type: String, default: '' },
 });
@@ -63,6 +67,7 @@ const soPodeVer = useSoPodeVerOCanal();
         :texto-id="texto ? `${id}-texto` : ''"
         :travada="travada || soPodeVer"
         :palavra="palavra"
+        :esperando="esperando"
         @update:ligada="valor => emit('update:ligada', valor)"
       />
       <!-- role=status: a frase muda junto com a chave, e o leitor de tela anuncia o estado novo. -->
@@ -74,6 +79,13 @@ const soPodeVer = useSoPodeVerOCanal();
         class="m-0 text-sm col-span-full text-n-slate-11 sm:col-span-1 sm:col-start-2"
       >
         {{ texto }}
+      </p>
+      <p
+        v-if="apoio"
+        data-frente-apoio
+        class="m-0 text-sm col-span-full text-n-slate-11 sm:col-span-1 sm:col-start-2"
+      >
+        {{ apoio }}
       </p>
     </div>
     <slot />

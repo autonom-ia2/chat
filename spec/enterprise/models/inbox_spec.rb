@@ -196,6 +196,28 @@ RSpec.describe Inbox do
     end
   end
 
+  describe '#quem_conectou (#3717)' do
+    let(:account) { create(:account) }
+    let(:pessoa) { create(:user, account: account, name: 'Bruno Lima', display_name: 'Bruno Lima', email: 'bruno.3717@exemplo.com') }
+    let(:criada) { Audited::Audit.as_user(pessoa) { create(:inbox, account: account) } }
+
+    it 'diz quem criou a caixa e quando, pelo histórico' do
+      expect(criada.quem_conectou).to include(nome: 'Bruno Lima', na_equipe: true)
+      expect(criada.quem_conectou[:em]).to be_within(1.second).of(criada.created_at)
+    end
+
+    it 'não inventa nome para quem saiu da conta' do
+      criada
+      account.account_users.find_by(user: pessoa).destroy!
+
+      expect(criada.quem_conectou).to include(nome: nil, na_equipe: false)
+    end
+
+    it 'não diz nada quando o histórico não sabe quem foi' do
+      expect(create(:inbox, account: account).quem_conectou).to be_nil
+    end
+  end
+
   describe 'audit log with api channel' do
     let!(:channel) { create(:channel_api) }
     let!(:inbox) { channel.inbox }

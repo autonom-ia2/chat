@@ -26,9 +26,12 @@ describe('LigacoesDaMeta (#3669)', () => {
   beforeEach(() => vi.clearAllMocks());
   afterEach(() => vi.useRealTimers());
 
-  it('desligadas: explica que a Meta libera; o que vem depois da ligação não ocupa a tela', () => {
+  it('desligadas: a frente diz o que acontece ao ligar, sem aviso à parte; o que vem depois da ligação não ocupa a tela', () => {
     const wrapper = montar();
-    expect(wrapper.find('[data-meta-info]').exists()).toBe(true);
+    expect(wrapper.find('[data-frente-apoio]').text()).toBe(
+      'CANAL_LIGACOES.RECEBER_AO_LIGAR'
+    );
+    expect(wrapper.find('[data-meta-info]').exists()).toBe(false);
     expect(wrapper.find('[data-chave-gravar]').exists()).toBe(false);
     expect(wrapper.find('[data-botao-ajustar]').exists()).toBe(false);
     expect(wrapper.find('[data-meta-permissao]').exists()).toBe(false);
@@ -48,9 +51,17 @@ describe('LigacoesDaMeta (#3669)', () => {
     expect(wrapper.find('[data-chave-meta]').attributes('aria-disabled')).toBe(
       'true'
     );
+    // a chave em espera dispensa a palavra (#3774)
+    expect(
+      wrapper.find('[data-chave-meta] [data-estado-da-chave]').exists()
+    ).toBe(false);
+    expect(wrapper.find('[data-chave-esperando]').exists()).toBe(true);
+    // o aviso de pedindo já diz o que acontece: a linha de apoio sai
+    expect(wrapper.find('[data-frente-apoio]').exists()).toBe(false);
     responder({});
     await flushPromises();
     expect(wrapper.find('[data-meta-pedindo]').exists()).toBe(false);
+    expect(wrapper.find('[data-chave-esperando]').exists()).toBe(false);
   });
 
   it('a Meta recusou: não mostra o texto do servidor; dá "Pedir de novo" e a ajuda', async () => {
@@ -66,6 +77,7 @@ describe('LigacoesDaMeta (#3669)', () => {
     const recusa = wrapper.find('[data-meta-recusou]');
     expect(recusa.exists()).toBe(true);
     expect(recusa.text()).not.toContain('Número sem verificação');
+    expect(wrapper.find('[data-frente-apoio]').exists()).toBe(false);
     expect(wrapper.find('[data-pedir-de-novo]').exists()).toBe(true);
     expect(wrapper.findComponent({ name: 'PedirAjudaAEquipe' }).exists()).toBe(
       true
@@ -398,9 +410,8 @@ describe('LigacoesDaMeta (#3669)', () => {
       },
     });
     await flushPromises();
-    expect(wrapper.find('[data-meta-info]').text()).not.toContain(
-      'META_INFO_TEXTO'
-    );
+    expect(wrapper.find('[data-meta-info]').exists()).toBe(true);
+    expect(wrapper.find('[data-frente-apoio]').exists()).toBe(false);
     expect(wrapper.find('[data-peca-a-quem-muda]').text()).toBe(
       'CANAL_24H.SO_VER.LIBERAR_LIGACOES'
     );

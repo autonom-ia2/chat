@@ -1,5 +1,6 @@
 <script setup>
 import { computed, watch } from 'vue';
+import { useStore } from 'vuex';
 import { useI18n } from 'vue-i18n';
 import { useRouter } from 'vue-router';
 import PlanoNaPagina from '../../../agentes/components/pagina/PlanoNaPagina.vue';
@@ -32,6 +33,7 @@ const props = defineProps({
 });
 
 const { t } = useI18n();
+const store = useStore();
 const router = useRouter();
 // O passo 2 do cartão da pausa (#3807): a Conexão com o Aggilizador, já no campo da senha.
 const irParaSenha = () =>
@@ -56,6 +58,13 @@ const { agente, nome, estado } = useAgenteDaCotacao();
 const semAgente = computed(
   () => plano.value?.agente_criado === false || estado.value === 'sem_agente'
 );
+
+// #3719 PR 4: o aceite e a parada mudam a pílula do item Cotação no menu (`autonomia_insurance_menu` da conta): relê a
+// conta, sem o "carregando" da tela, para o menu acompanhar na hora. A leitura que falha só adia a pílula.
+const aoAtualizar = payload => {
+  atualizar(payload);
+  store.dispatch('accounts/get', { silent: true });
+};
 
 const noTopo = computed(() => props.lugar !== 'faixa');
 const naFaixa = computed(() => props.lugar !== 'topo');
@@ -97,7 +106,7 @@ watch(
     :senha-abaixo="senhaAbaixo"
     :na-conexao="naConexao"
     na-cotacao
-    @atualizado="atualizar"
+    @atualizado="aoAtualizar"
     @senha="irParaSenha"
   />
   <template v-if="naFaixa && !paradoPeloPlano">
@@ -125,7 +134,7 @@ watch(
       :fonte="fonte"
       :voltou-no-topo="voltou"
       na-cotacao
-      @atualizado="atualizar"
+      @atualizado="aoAtualizar"
     />
   </template>
 </template>

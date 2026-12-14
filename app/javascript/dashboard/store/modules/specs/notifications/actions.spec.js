@@ -87,6 +87,21 @@ describe('#actions', () => {
       expect(axios.patch).toHaveBeenCalledWith('/api/v1/notifications/9');
       expect(axios.post).not.toHaveBeenCalled();
     });
+    it('o aviso do Agente de Cotação (#3719 PR 4) marca só ele como lido, não todos', async () => {
+      axios.patch.mockResolvedValue({});
+      axios.post.mockClear();
+      await actions.read(
+        { commit },
+        {
+          id: 12,
+          unreadCount: 3,
+          primaryActorId: 4,
+          primaryActorType: 'Autonomia::PlanoDeAgente',
+        }
+      );
+      expect(axios.patch).toHaveBeenCalledWith('/api/v1/notifications/12');
+      expect(axios.post).not.toHaveBeenCalled();
+    });
     it('sends correct actions if API is error', async () => {
       axios.post.mockRejectedValue({ message: 'Incorrect header' });
       await expect(actions.read({ commit })).rejects.toThrow(Error);

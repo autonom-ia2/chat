@@ -442,13 +442,18 @@ en:
       voice_call_missed: 'Missed call · %{inbox_name}'
       ia_da_conta: 'Account AI'
       ia_da_conta_ligacao: '%{agente} stopped answering calls'
+      cotacao_plano: 'Quote Agent'
+    cotacao_plano:
+      sem_nome: 'your Quote Agent'
+      ultimo_dia: "%{agente}'s last free day. To keep answering tomorrow, tap here and on \"OK, I want to continue\"."
+      pausa: '%{agente} stopped answering: the free days are over. Tap here and on "OK, I want to continue".'
     ia_da_conta:
-      chave_invalida: 'The OpenAI key was refused. Call summaries are stopped until the key is changed.'
-      sem_credito: 'The OpenAI credit ran out. Call summaries come back on their own once there is credit.'
+      chave_invalida: "OpenAI disconnected the account's AI, and call summaries stopped. Tap to connect it again."
+      sem_credito: 'The AI credit ran out, and call summaries stopped. Tap to add credit at OpenAI.'
       ligacao:
-        sem_chave: "The account's AI key is missing. Tap to open %{agente}'s page and add it."
+        sem_chave: "The account's AI isn't connected. Tap to open %{agente}'s page and connect it."
         sem_credito: "The AI credit ran out. Tap to open %{agente}'s page and add credit."
-        chave_invalida: "The AI key no longer works. Tap to open %{agente}'s page and replace it."
+        chave_invalida: "OpenAI disconnected the account's AI. Tap to open %{agente}'s page and connect it again."
     attachment: 'Attachment'
     no_content: 'No content'
     conversation_audience:
@@ -635,9 +640,9 @@ en:
       short_description: 'Automate your CRM with n8n via signed webhooks and a scoped API token.'
       description: 'Connect your CRM Kanban to n8n and other automation tools. Subscribe to card lifecycle events as signed (HMAC) outbound webhooks, and let external systems create, move, and close cards through a revocable, scoped API token.'
     crm_kanban_ai:
-      name: 'Account AI (OpenAI key)'
-      short_description: "Your account's OpenAI key, for call summaries, the AI pipeline, agents and the Platform Guide."
-      description: "Your account's OpenAI key. It powers call summaries, the AI pipeline, the agents and the Platform Guide."
+      name: 'Account AI'
+      short_description: "Your account's AI, through OpenAI, for call summaries, the AI pipeline, agents and the Platform Guide."
+      description: "Your account's AI, through OpenAI. Once connected, it powers call summaries, the AI pipeline, the agents and the Platform Guide."
     openai:
       name: 'OpenAI'
       short_description: 'AI-powered reply suggestions, summarization, and message enhancement.'
@@ -759,10 +764,10 @@ en:
         webhook_gravar_falhou: 'The other system received the data, but saving its answer failed. It was not sent again.'
         webhook_resposta_grande: 'The other system answered, but the answer was too big to read. Nothing was saved from it.'
         dado_ausente: 'The AI did not find any of the requested data in the conversation. Nothing was saved.'
-        ia_chave_recusada: "The AI provider refused the account's key. Check the AI key in the integrations."
+        ia_chave_recusada: "OpenAI disconnected the account's AI. Connect it again in Settings › Integrations › Account AI, or ask the account admin."
         ia_desligada: 'AI steps are off for this account. The AI was not called.'
         ia_indisponivel: 'The AI did not answer; the automation will try again.'
-        ia_nao_configurada: "This account has no AI key of its own. Set it in the integrations so AI steps can run."
+        ia_nao_configurada: "The account's AI isn't connected yet. Connect it in Settings › Integrations › Account AI, or ask the account admin, so AI steps can run."
         ia_recusou: 'The AI provider refused this request.'
         nada_para_ler: 'There was nothing in the conversation for the AI to read. The AI was not called.'
         anexo_grande_demais: 'An attachment in the conversation was too large for the AI. The AI was not called.'
@@ -1055,6 +1060,14 @@ en:
         whatsapp_api_perto_do_limite: 'WhatsApp is close to limiting new conversations on the inbox "%{caixa}" (cycle ends on %{fim}). I already slowed down sending through WhatsApp API. Avoid starting conversations with new contacts there for now. Want to see the numbers?'
         whatsapp_api_bloqueado: 'WhatsApp blocked new conversations through WhatsApp API on the inbox "%{caixa}" until %{fim}. Replies to people you already talk to keep going; for new contacts use an approved template. Want me to explain?'
         whatsapp_oficial_sem_acesso: 'The inbox "%{caixa}" lost its connection to the WhatsApp account at Meta and needs to be reconnected. Until then, messages through this inbox may not arrive or be sent. Do you want me to show you how to reconnect?'
+        email_parado:
+          chave_recusada: 'Emails for the inbox "%{caixa}" stopped arriving and sending: %{provedor} refused the company key (the secret may have expired). Signing in again does not fix it. On the channel screen, tap "Renew the key": it takes 2 minutes on a computer, and we bring in everything that arrived meanwhile. Do you want me to show you how?'
+          acesso_revogado: 'Emails for the inbox "%{caixa}" stopped arriving: %{provedor} asked to sign in again (the account password changed or access was removed). On the channel screen, tap "Sign in with %{provedor}" and use that email account. We bring in everything that arrived meanwhile. Do you want me to show you how?'
+          login_recusado: 'Emails for the inbox "%{caixa}" stopped arriving: the email server refused the password (it may have been changed). On the channel screen, tap "Enter the new password" and save it. We bring in everything that arrived meanwhile. Do you want me to show you how?'
+          provedor:
+            google: 'Google'
+            microsoft: 'Microsoft'
+          servidor_recusado: 'Emails for the inbox "%{caixa}" stopped: the incoming or outgoing server saved for it is not accepted. On the channel screen, tap "Fix the server" and enter the right servers, which whoever handles your email can give you. Do you want me to show you how?'
         formato_da_data: '%m/%d/%Y'
         segredo_do_email_vencendo:
           zero: 'The Microsoft secret that connects this account''s email expires today (%{data}). After that, Microsoft email stops arriving and going out. To keep it running, whoever manages the company''s Microsoft account creates a new secret, and you paste it in the dashboard. Do you want the step by step?'
@@ -1179,7 +1192,7 @@ en:
     voz:
       fim_ruim:
         nota:
-          sem_credito: "The call with %{agente} dropped: the account's AI key ran out of credit. Until there is credit, the AI does not answer calls or messages. Answer this customer here and add credit to the OpenAI account."
+          sem_credito: "The call with %{agente} dropped: the account's AI ran out of credit. Until there is credit, the AI does not answer calls or messages. Answer this customer here and add credit to the OpenAI account."
           ia_caiu: 'The call with %{agente} dropped: the connection to the AI dropped mid-conversation.'
           motor_sumiu: 'The call with %{agente} dropped: the connection to WhatsApp dropped mid-conversation.'
           sem_som: "The call with %{agente} ended without sound: the customer's voice did not come through."
@@ -1269,9 +1282,11 @@ en:
           texto: 'Nothing was charged and nothing will be, even if the new password works today. There is no fee.'
         depois:
           titulo: 'Then it pauses'
-          texto: 'Whoever writes on WhatsApp stays with your team. Nothing is deleted. Changed your mind before then? A "Continue with %{nome}" button will show on this page. Tap it and confirm the charge again.'
+          texto: 'Anyone who messages you on WhatsApp is handled by your team. Nothing is deleted. Changed your mind before then? A "Continue with %{nome}" button will show on this page. Tap it and confirm the charge again.'
       errors:
-        somente_administrador: 'Only the account administrator confirms or stops the charge. Ask that person.'
+        somente_administrador: 'Nothing changed in the charge. To change it, talk to whoever manages the account: %{quem}.'
+        lista_e: ' and '
+        somente_administrador_sem_nome: 'Nothing changed in the charge. To change it, talk to whoever manages the account.'
         aviso_mudou: 'The price, the dates or the situation changed while the window was open. Check it again before confirming.'
         liberado: 'This account is already released at no charge. There is nothing to confirm.'
         nada_a_parar: 'There is no confirmed charge to stop.'
@@ -1326,7 +1341,7 @@ en:
           anuais: 'Do you travel several times a year? (the quote also shows the annual plans)'
       recusa:
         indisponivel: 'This ready-made agent is not available for this account right now. Contact Autonom.ia support.'
-        sem_chave_de_ia: "Your account's artificial intelligence is not turned on yet. Nothing was created. Whoever manages the account turns it on in Settings, under Integrations."
+        sem_chave_de_ia: "The account's AI isn't connected yet. Nothing was created. Whoever manages the account connects it in Settings › Integrations › Account AI."
         nome_agente: "Write the agent's name, up to %{maximo} characters."
         nome_corretora: "Write the brokerage's name, up to %{maximo} characters."
         sobre_corretora: 'The brokerage introduction can have up to %{maximo} characters.'

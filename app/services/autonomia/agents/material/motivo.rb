@@ -47,7 +47,7 @@ module Autonomia::Agents::Material::Motivo
     'erro_nosso' => 'deu um problema do nosso lado ao ler; diga que o problema é nosso e peça que conte na conversa o que tem nele',
     'ficou_a_anterior' => 'a versão nova não abriu e o agente continua com a que já tinha; se algo mudou, peça que conte na conversa',
     'revisao_incompleta' => 'li, mas não terminei de conferir (problema nosso); peça que conte na conversa o que tem nele',
-    'ia_sem_credito' => 'a chave da OpenAI da conta ficou sem crédito; peça que coloque crédito na OpenAI e mande o material de novo',
+    'ia_sem_credito' => 'acabou o crédito da IA da conta; peça que coloque crédito na OpenAI e mande o material de novo',
     'ocr' => 'li, mas as letras saíram ruins; peça o arquivo original ou o texto colado na conversa',
     'sem_cabecalho' => 'li, mas a tabela veio sem os nomes das colunas; peça a tabela com os títulos',
     'pouco_para_usar' => 'li, mas quase nada dá para usar; peça o arquivo original ou o texto colado na conversa',

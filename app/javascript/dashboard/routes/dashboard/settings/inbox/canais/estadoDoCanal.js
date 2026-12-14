@@ -36,6 +36,14 @@ export const ESTADOS = {
   SAUDE_SEM_RESPOSTA: 'saude_sem_resposta',
   // Só no topo: a saúde da conta ainda não respondeu; o selo não afirma nada (nem verde, nem problema).
   CONFERINDO_SAUDE: 'conferindo_saude',
+  // #3793 PR 7: o e-mail parou por um motivo que não é entrar de novo (a chave, a senha, o endereço do servidor).
+  EMAIL_PARADO: 'email_parado',
+  // Só no topo: a leitura do e-mail falha há 15 minutos de um jeito que volta sozinho (q1).
+  EMAIL_INSTAVEL: 'email_instavel',
+  // Só no topo: a leitura falha há mais de 2 horas; esperar já não é o caminho, e o cartão traz o que fazer (q1).
+  EMAIL_DEMORANDO: 'email_demorando',
+  // Só no topo: a chave da Microsoft da conta vence nos próximos 30 dias (q8).
+  CHAVE_VENCE: 'chave_vence',
 };
 
 export const estadoDoCanal = caixa => {
@@ -46,6 +54,11 @@ export const estadoDoCanal = caixa => {
   }
   // Criado e ainda sem o QR lido: a queda só se confirma depois de duas conferências, e até lá ele não está funcionando.
   if (caixa?.waha_nunca_conectada) return ESTADOS.NUNCA_CONECTOU;
+  // #3793 PR 7: o e-mail diz por que parou. Só o login que perdeu a validade se resolve entrando de novo; a caixa de
+  // senha não traz o `reauthorization_required`, então o motivo é o que a mostra parada.
+  const motivoDoEmail = caixa?.email_motivo_da_queda;
+  if (motivoDoEmail && motivoDoEmail !== 'acesso_revogado')
+    return ESTADOS.EMAIL_PARADO;
   if (caixa?.reauthorization_required) return ESTADOS.PEDE_LOGIN;
   return ESTADOS.FUNCIONANDO;
 };
@@ -54,6 +67,7 @@ export const estadoDoCanal = caixa => {
 const PRIORIDADE = [
   ESTADOS.CAIU,
   ESTADOS.PEDE_LOGIN,
+  ESTADOS.EMAIL_PARADO,
   ESTADOS.NUNCA_CONECTOU,
   ESTADOS.BLOQUEADO,
   ESTADOS.EM_CONSERTO,
@@ -79,6 +93,10 @@ export const SELOS = {
   },
   [ESTADOS.CAIU]: { chave: 'DESCONECTADO', ...VERMELHO },
   [ESTADOS.PEDE_LOGIN]: { chave: 'PEDE_ENTRAR', ...VERMELHO },
+  [ESTADOS.EMAIL_PARADO]: { chave: 'EMAIL_PARADO', ...VERMELHO },
+  [ESTADOS.EMAIL_INSTAVEL]: { chave: 'RECONECTANDO', ...AMBAR },
+  [ESTADOS.EMAIL_DEMORANDO]: { chave: 'VER_SAUDE', ...AMBAR },
+  [ESTADOS.CHAVE_VENCE]: { chave: 'CHAVE_VENCE', ...AMBAR },
   [ESTADOS.NUNCA_CONECTOU]: { chave: 'NAO_CONECTADO', ...VERMELHO },
   [ESTADOS.BLOQUEADO]: { chave: 'BLOQUEADO', ...VERMELHO },
   [ESTADOS.OUTRO_NUMERO]: { chave: 'OUTRO_NUMERO', ...VERMELHO },

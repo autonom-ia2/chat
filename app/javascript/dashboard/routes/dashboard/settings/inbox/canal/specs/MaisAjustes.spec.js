@@ -11,13 +11,16 @@ vi.mock('vue-i18n', () => ({
   }),
 }));
 const push = vi.fn();
+// #3762: a query muda por teste (?apagar=1 vem do aviso do mesmo número).
+const rota = { params: { accountId: '1', inboxId: '9' }, query: {} };
 vi.mock('vue-router', () => ({
-  useRouter: () => ({
-    push,
-    currentRoute: { value: { params: { accountId: '1', inboxId: '9' } } },
-  }),
+  useRouter: () => ({ push, currentRoute: { value: rota } }),
 }));
 vi.mock('dashboard/composables', () => ({ useAlert: vi.fn() }));
+const mostrarCaixa = vi.fn();
+vi.mock('dashboard/api/inboxes', () => ({
+  default: { show: (...args) => mostrarCaixa(...args) },
+}));
 
 const CAIXA = {
   id: 9,
@@ -34,6 +37,7 @@ const montar = ({
   updateInbox,
   slots,
   portais = PORTAIS,
+  attachTo,
 } = {}) => {
   const atualizar = updateInbox || vi.fn();
   const apagarFoto = vi.fn();
@@ -52,6 +56,7 @@ const montar = ({
   const wrapper = mount(MaisAjustes, {
     props: { inbox: caixa, podeMudar: true, ...props },
     slots,
+    attachTo,
     global: {
       plugins: [store],
       mocks: { $t: chave => chave },
@@ -531,6 +536,52 @@ describe('MaisAjustes', () => {
     expect(wrapper.get('[data-nome-do-canal]').element.value).toBe('Site');
   });
 
+  describe('vindo do aviso do mesmo número (?apagar=1, #3762)', () => {
+    afterEach(() => {
+      rota.query = {};
+    });
+
+    it('o Apagar já aparece em foco, em destaque e com o porquê', async () => {
+      rota.query = { apagar: '1' };
+      const { wrapper } = montar({ attachTo: document.body });
+      await flushPromises();
+      const cartao = wrapper.find('[data-cartao="apagar"]');
+      expect(cartao.classes()).toContain('ring-2');
+      expect(cartao.find('[data-apagar-mesmo-numero]').text()).toBe(
+        'CANAIS_DE_ATENDIMENTO.CANAL.MAIS_AJUSTES.APAGAR.MESMO_NUMERO'
+      );
+      expect(document.activeElement).toBe(
+        cartao.find('[data-apagar-canal]').element
+      );
+      wrapper.unmount();
+    });
+
+    it('outro canal na mesma tela: o destaque não vai junto', async () => {
+      rota.query = { apagar: '1' };
+      const { wrapper } = montar();
+      await flushPromises();
+      await wrapper.setProps({ inbox: { ...CAIXA, id: 10, name: 'Outro' } });
+      const cartao = wrapper.find('[data-cartao="apagar"]');
+      expect(cartao.classes()).not.toContain('ring-2');
+      expect(cartao.find('[data-apagar-mesmo-numero]').exists()).toBe(false);
+    });
+
+    it('quem só vê não tem o Apagar, nem com o pedido no endereço', async () => {
+      rota.query = { apagar: '1' };
+      const { wrapper } = montar({ props: { podeMudar: false } });
+      await flushPromises();
+      expect(wrapper.find('[data-cartao="apagar"]').exists()).toBe(false);
+    });
+
+    it('sem o pedido no endereço, nada muda no Apagar', async () => {
+      const { wrapper } = montar();
+      await flushPromises();
+      const cartao = wrapper.find('[data-cartao="apagar"]');
+      expect(cartao.classes()).not.toContain('ring-2');
+      expect(cartao.find('[data-apagar-mesmo-numero]').exists()).toBe(false);
+    });
+  });
+
   it('quem só pode ver lê tudo, sem salvar nem apagar', () => {
     const { wrapper } = montar({ props: { podeMudar: false } });
 
@@ -575,6 +626,132 @@ describe('MaisAjustes', () => {
       'true'
     );
     expect(aberto.find('[data-configuracao]').exists()).toBe(true);
+  });
+
+  describe('quem conectou o Instagram e o Telegram (#3717)', () => {
+    const INSTAGRAM = {
+      id: 9,
+      name: 'Instagram Loja',
+      channel_type: 'Channel::Instagram',
+      provider_name: 'lojaexemplo',
+    };
+    const conta = wrapper => wrapper.get('[data-conta]').text();
+    const quem = wrapper => wrapper.find('[data-quem-ligou]');
+
+    beforeEach(() => mostrarCaixa.mockReset());
+
+    it('mostra a conta e quem conectou, lido da caixa aberta', async () => {
+      mostrarCaixa.mockResolvedValue({
+        data: {
+          quem_conectou: {
+            em: '2026-10-02T12:00:00Z',
+            nome: 'Bruno Lima',
+            na_equipe: true,
+          },
+        },
+      });
+      const { wrapper } = montar({ caixa: INSTAGRAM });
+      await flushPromises();
+
+      expect(mostrarCaixa).toHaveBeenCalledWith(9);
+      expect(wrapper.find('[data-cartao="tecnico"]').exists()).toBe(true);
+      expect(conta(wrapper)).toBe('@lojaexemplo');
+      expect(quem(wrapper).text()).toContain('TECNICO.INSTAGRAM.POR');
+      expect(quem(wrapper).text()).toContain('Bruno Lima');
+    });
+
+    it('quem saiu da conta não ganha nome', async () => {
+      mostrarCaixa.mockResolvedValue({
+        data: {
+          quem_conectou: {
+            em: '2026-10-02T12:00:00Z',
+            nome: null,
+            na_equipe: false,
+          },
+        },
+      });
+      const { wrapper } = montar({ caixa: INSTAGRAM });
+      await flushPromises();
+
+      expect(quem(wrapper).text()).toContain('TECNICO.INSTAGRAM.POR_QUEM_SAIU');
+      expect(quem(wrapper).text()).not.toContain('pessoa');
+    });
+
+    it('canal antigo, sem o dado, ou leitura que falhou: só a conta', async () => {
+      mostrarCaixa.mockResolvedValueOnce({ data: { quem_conectou: null } });
+      const antigo = montar({ caixa: INSTAGRAM }).wrapper;
+      await flushPromises();
+      expect(conta(antigo)).toBe('@lojaexemplo');
+      expect(quem(antigo).exists()).toBe(false);
+
+      mostrarCaixa.mockRejectedValueOnce(new Error('rede'));
+      const falhou = montar({ caixa: INSTAGRAM }).wrapper;
+      await flushPromises();
+      expect(conta(falhou)).toBe('@lojaexemplo');
+      expect(quem(falhou).exists()).toBe(false);
+    });
+
+    it('Telegram: o robô, no masculino, e o código guardado', async () => {
+      mostrarCaixa.mockResolvedValue({
+        data: {
+          quem_conectou: {
+            em: '2026-10-02T12:00:00Z',
+            nome: 'Bruno Lima',
+            na_equipe: true,
+          },
+        },
+      });
+      const { wrapper } = montar({
+        caixa: {
+          id: 9,
+          name: 'Telegram Loja',
+          channel_type: 'Channel::Telegram',
+          bot_name: 'loja_bot',
+        },
+      });
+      await flushPromises();
+
+      expect(quem(wrapper).text()).toContain('TECNICO.TELEGRAM.POR');
+      expect(conta(wrapper)).toBe('@loja_bot');
+      expect(wrapper.text()).toContain('TECNICO.TELEGRAM.CODIGO_GUARDADO');
+    });
+
+    it('trocou de caixa antes da resposta: a da caixa anterior não vale', async () => {
+      let responderAntiga;
+      mostrarCaixa
+        .mockReturnValueOnce(
+          new Promise(resolve => {
+            responderAntiga = resolve;
+          })
+        )
+        .mockResolvedValueOnce({ data: { quem_conectou: null } });
+      const { wrapper } = montar({ caixa: INSTAGRAM });
+      await wrapper.setProps({
+        inbox: { ...INSTAGRAM, id: 10, provider_name: 'outraloja' },
+      });
+      await flushPromises();
+      responderAntiga({
+        data: {
+          quem_conectou: {
+            em: '2026-10-02T12:00:00Z',
+            nome: 'Bruno Lima',
+            na_equipe: true,
+          },
+        },
+      });
+      await flushPromises();
+
+      expect(mostrarCaixa).toHaveBeenLastCalledWith(10);
+      expect(conta(wrapper)).toBe('@outraloja');
+      expect(quem(wrapper).exists()).toBe(false);
+    });
+
+    it('outros canais não perguntam quem conectou', async () => {
+      montar();
+      await flushPromises();
+
+      expect(mostrarCaixa).not.toHaveBeenCalled();
+    });
   });
 
   it('chat do site: nome nas respostas e central de ajuda; sem técnico vazio', () => {

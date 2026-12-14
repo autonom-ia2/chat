@@ -286,7 +286,7 @@ describe('LinhaLigacoes sem o nome da corretora (#3845)', () => {
     const linha = abrir({ chave_propria: false });
     expect(linha.find('[data-falta-colocar]').exists()).toBe(false);
     expect(linha.get('[data-falta-chave]').text()).toContain(
-      'Peça a quem administra a conta para colocar.'
+      'Peça a quem administra a conta para conectar.'
     );
     await linha.get('[data-falta-escrever]').trigger('click');
     expect(linha.emitted('corretora')).toHaveLength(1);

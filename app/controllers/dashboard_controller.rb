@@ -123,14 +123,15 @@ class DashboardController < ActionController::Base
       GIT_SHA: GIT_HASH,
       ALLOWED_LOGIN_METHODS: allowed_login_methods,
       ACTIVE_PLATFORM_BANNERS: active_platform_banners,
-      ACTIVE_FEATURE_ANNOUNCEMENTS: active_feature_announcements
+      ACTIVE_FEATURE_ANNOUNCEMENTS: active_feature_announcements,
+      MENU_HIGHLIGHTS: PlatformBanner.destaques_no_menu
     }
   end
 
   def active_platform_banners
     return [] unless ChatwootApp.chatwoot_cloud?
 
-    PlatformBanner.active.not_feature_announcement.order(created_at: :desc).as_json(only: %i[id banner_message banner_type updated_at])
+    PlatformBanner.active.da_faixa.order(created_at: :desc).as_json(only: %i[id banner_message banner_type updated_at])
   end
 
   # Fork (#3148): os anúncios de novidade valem também no nosso self-hosted. O super admin cadastra no Super Admin

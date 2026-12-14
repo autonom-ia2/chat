@@ -1,0 +1,35 @@
+// #3719 PR 4 (decisão 8) — o cartão "Destaque no menu", que vem de um aviso da plataforma (Super Admin › Avisos da
+// plataforma, tipo `destaque_no_menu`). Aparece no fim do menu para quem administra uma conta que ainda não tem o
+// agente e vê a oferta dele (`autonomia_insurance_oferta`: a flag `cotacao_oferta`, o interruptor da oferta, conta de
+// seguros, sem plano). Fechar esconde só para aquela pessoa (`ui_settings`, vale em todo aparelho). Com a oferta
+// aceita ("Quero testar grátis"), a conta ganha o plano e o cartão some para todos.
+export const AGENTE_DE_COTACAO = 'agente_de_cotacao';
+export const CHAVE_DOS_FECHADOS = 'destaques_no_menu_fechados';
+
+export const destaqueParaMostrar = ({
+  destaques,
+  conta,
+  administrador,
+  cotacaoNoAr,
+  fechados,
+}) => {
+  if (!cotacaoNoAr || !administrador) return null;
+  if (conta?.autonomia_insurance_oferta !== true) return null;
+  const jaFechados = Array.isArray(fechados) ? fechados : [];
+  return (
+    (destaques || []).find(
+      destaque =>
+        destaque.agente === AGENTE_DE_COTACAO &&
+        !jaFechados.includes(destaque.id)
+    ) || null
+  );
+};
+
+// `{dias}` vira os dias grátis da página Preços dos agentes. Com 0 dias, o texto que fala deles sai e ficam o título e
+// o botão: "0 dias grátis" seria promessa errada.
+export const textoDoDestaque = destaque => {
+  const texto = destaque?.banner_message || '';
+  if (!texto.includes('{dias}')) return texto;
+  const dias = Number(destaque.dias) || 0;
+  return dias > 0 ? texto.split('{dias}').join(String(dias)) : '';
+};

@@ -48,7 +48,18 @@
       "TITULO_NUMEROS": "Números",
       "VISTAS": "Como ver o CRM"
     },
-    "ACAO_COM_ATALHO": "{acao} ({tecla})"
+    "ACAO_COM_ATALHO": "{acao} ({tecla})",
+    "COTACAO": {
+      "DIAS_GRATIS": "1 dia grátis | {count} dias grátis",
+      "NOVO": "Novo",
+      "ULTIMO_DIA": "Último dia grátis",
+      "EM_PAUSA": "Em pausa",
+      "NO_BOTAO_DO_MENU": "{menu}. Cotação: {aviso}"
+    },
+    "DESTAQUE": {
+      "NOVO": "Novo",
+      "FECHAR": "Esconder este destaque"
+    }
   },
   "SETTINGS_INICIO": {
     "ROTULO": "Configurações",
@@ -151,7 +162,7 @@
       },
       "INTEGRACOES": {
         "TITULO": "Integrações",
-        "TEXTO": "Ligue a plataforma a outros sistemas, como a chave da IA."
+        "TEXTO": "Ligue a plataforma a outros sistemas e conecte a IA da conta."
       },
       "ROBOS": {
         "TITULO": "Agentes externos",

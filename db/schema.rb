@@ -5260,6 +5260,8 @@ ActiveRecord::Schema[8.0].define(version: 2026_12_13_141327) do
     t.datetime "updated_at", null: false
     t.string "title"
     t.string "video_url"
+    t.string "agente"
+    t.string "botao"
   end
 
   create_table "portals", force: :cascade do |t|

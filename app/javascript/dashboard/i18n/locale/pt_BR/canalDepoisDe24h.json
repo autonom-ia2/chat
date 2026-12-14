@@ -1,13 +1,12 @@
 {
   "CANAL_24H": {
-    "CARREGANDO": "Abrindo o celular deste número…",
+    "CARREGANDO": "Abrindo esta parte…",
     "COMO_SAI": {
       "ROTULO": "Por onde sai a resposta",
       "DENTRO_TITULO": "Escreveu nas últimas 24 horas",
       "DENTRO_TEXTO": "A resposta sai pelo WhatsApp oficial, como sempre.",
       "FORA_TITULO": "Escreveu há mais de 24 horas, ou nunca escreveu",
       "FORA_TEXTO": "A resposta sai pelo celular conectado, sem pagar mensagem ao WhatsApp.",
-      "FORA_DESLIGADO": "Desligado agora: só sai mensagem pronta, que o WhatsApp cobra.",
       "MODELO_TITULO": "Você manda uma mensagem pronta do WhatsApp",
       "MODELO_TEXTO": "Sai sempre pelo WhatsApp oficial, e o WhatsApp cobra cada uma."
     },
@@ -55,9 +54,13 @@
     },
     "PREPARANDO": {
       "TITULO": "Preparando a conexão deste número",
-      "TEXTO": "O QR Code aparece aqui sozinho quando ficar pronto.",
+      "TEXTO": "O QR Code aparece aqui sozinho quando ficar pronto. Costuma levar até 10 minutos.",
       "OFICIAL": "Enquanto isso, o WhatsApp oficial continua normal.",
-      "DESISTIR": "Desistir por agora"
+      "DESISTIR": "Desistir de conectar o celular",
+      "DESISTIR_PERGUNTA": "Desistir de conectar o celular?",
+      "DESISTIR_TEXTO": "Vamos parar de preparar a conexão deste número. O WhatsApp oficial continua normal. Se mudar de ideia, é só tocar em Conectar o celular.",
+      "DESISTIR_CONFIRMAR": "Desistir",
+      "DESISTIR_CANCELAR": "Esperar mais"
     },
     "OUTRO_NUMERO": {
       "TITULO": "Falta ler com o celular certo",
@@ -131,9 +134,11 @@
       "META_RECUSOU_TEXTO": "Chegaram normalmente."
     },
     "AVISO": {
-      "MESMO_NUMERO_TITULO": "Este número também está conectado em outro canal: {nomes}",
-      "MESMO_NUMERO_TEXTO": "Duas conexões no mesmo número aumentam o risco de bloqueio. Se aquele canal não é mais usado, apague-o em Canais de atendimento.",
-      "MESMO_NUMERO_BOTAO": "Abrir Canais de atendimento",
+      "MESMO_NUMERO_TITULO": "Este número também está conectado em outro canal",
+      "MESMO_NUMERO_TITULO_VARIOS": "Este número também está conectado em mais {n} canais",
+      "MESMO_NUMERO_TEXTO": "Dois canais no mesmo número aumentam o risco de o WhatsApp bloquear. Não usa mais o outro? Abra e apague.",
+      "MESMO_NUMERO_TEXTO_VARIOS": "Vários canais no mesmo número aumentam o risco de o WhatsApp bloquear. Abra o que você não usa mais e apague.",
+      "MESMO_NUMERO_ABRIR": "Abrir {nome}",
       "LIMITE_LINHA": "Contatos novos limitados pelo WhatsApp até {data}. Quem já conversa com você continua recebendo.",
       "LIMITE_LINHA_SEM_DATA": "Contatos novos limitados pelo WhatsApp por um tempo. Quem já conversa com você continua recebendo.",
       "PERTO_LINHA": "O WhatsApp pediu calma com gente nova: diminuímos o ritmo sozinhos."
@@ -143,7 +148,7 @@
       "TEXTO": "Não é o seu celular. Já estamos tentando de novo, sozinhos.",
       "RETOMANDO_QR": "Quando voltar, mostramos o QR Code aqui sozinhos.",
       "RETOMANDO_RESUME": "Quando voltar, religamos o celular sozinhos, sem QR Code.",
-      "DEMORANDO": "Está demorando? Peça ajuda ao suporte.",
+      "DEMORANDO": "Está demorando? Pedir ajuda ao suporte",
       "NAO_ABRIU": "Não deu para abrir esta parte agora",
       "NAO_ABRIU_TEXTO": "Tentamos de novo sozinhos a cada poucos segundos. O WhatsApp oficial continua normal.",
       "TENTAR": "Tentar agora",
@@ -174,7 +179,8 @@
         "FORA_DO_AR": "o celular que responde depois de 24 horas está fora do ar do lado de vocês há mais de 10 minutos",
         "SEM_BUSINESS": "o número não está no WhatsApp Business de nenhum celular",
         "PREPARANDO": "a conexão do celular está em preparo há muito tempo",
-        "SO_VER": "quem só vê o canal precisa de quem cuida do celular que responde depois de 24 horas, e não achou um administrador para pedir"
+        "SO_VER": "quem só vê o canal precisa de quem cuida do celular que responde depois de 24 horas, e não achou um administrador para pedir",
+        "MESMO_NUMERO_SO_VER": "quem só vê o canal precisa apagar outro canal ligado no mesmo número, e não achou um administrador para pedir"
       }
     },
     "TOPO": {
@@ -222,7 +228,11 @@
       "DESLIGADO": "O celular continua conectado. Para voltar a responder por ele, peça a {nomes}: não precisa ler QR Code.",
       "PAUSADO": "Nada sai por ele. Para voltar, peça a {nomes}: não precisa ler QR Code.",
       "PAUSADO_COM_LIGACOES": "Nada sai por ele, e as ligações pelo painel param. Para voltar, peça a {nomes}: não precisa ler QR Code.",
-      "MESMO_NUMERO": "Duas conexões no mesmo número aumentam o risco de bloqueio. Se aquele canal não é mais usado, peça a {nomes} para apagá-lo.",
+      "MESMO_NUMERO": "Dois canais no mesmo número aumentam o risco de o WhatsApp bloquear. Se o outro não é mais usado, peça para apagar.",
+      "MESMO_NUMERO_VARIOS": "Vários canais no mesmo número aumentam o risco de o WhatsApp bloquear. Peça para apagar o que não é mais usado.",
+      "PEDIR_PARA_APAGAR": "Pedir a {nome} para apagar",
+      "APAGAR_ASSUNTO": "Apagar o canal que usa o mesmo número",
+      "APAGAR_CORPO": "Oi, {nome}. O número do canal “{canal}” também está conectado em {outros}. Dois canais no mesmo número aumentam o risco de o WhatsApp bloquear. Se não usamos mais, pode apagar?",
       "VOLTAR_A_TOCAR": "Para as ligações voltarem a tocar aqui, peça a {nomes}.",
       "LIBERAR_LIGACOES": "Para liberar as ligações neste número, peça a {nomes}."
     }
@@ -230,12 +240,14 @@
   "CANAL_LIGACOES": {
     "RECEBER_TITULO": "Ligações pelo WhatsApp",
     "RECEBER_APOIO": "O cliente toca no telefone do WhatsApp e a ligação toca aqui no painel.",
+    "RECEBER_AO_LIGAR": "Ao ligar, pedimos a liberação ao WhatsApp. Leva alguns segundos.",
     "META_INFO_TITULO": "O WhatsApp precisa liberar ligações neste número",
-    "META_INFO_TEXTO": "Ao ligar a chave, pedimos a liberação na hora. Se o WhatsApp não liberar, dizemos aqui o motivo e o que fazer.",
     "PEDINDO_TITULO": "Pedindo ao WhatsApp para liberar as ligações",
     "PEDINDO_TEXTO": "Leva alguns segundos. A chave fica ligada até o WhatsApp responder.",
     "RECUSOU_TITULO": "O WhatsApp ainda não liberou ligações neste número",
-    "RECUSOU_SEM_MOTIVO": "O WhatsApp não disse o motivo. Quase sempre falta liberar ligações para este número na conta do WhatsApp da empresa, no Gerenciador de Negócios da Meta. Se já liberou lá, toque em Pedir de novo. Se não sabe onde fica, peça ajuda: a nossa equipe faz com você.",
+    "RECUSOU_SEM_MOTIVO": "Quase sempre falta liberar ligações para este número na conta do WhatsApp da empresa.",
+    "RECUSOU_ONDE": "Onde fica: Gerenciador de Negócios da Meta",
+    "RECUSOU_O_QUE_FAZER": "Já liberou lá? Toque em Pedir de novo. Não sabe como? A nossa equipe faz com você.",
     "PEDIR_DE_NOVO": "Pedir de novo",
     "PRONTO_TITULO": "Pronto: a próxima ligação já toca aqui.",
     "DESLIGAR_NAO_DEU": "Não deu para desligar agora. As ligações continuam ligadas: toque na chave de novo.",
@@ -249,15 +261,15 @@
       "ASSUNTO": "Ajuda com as ligações do WhatsApp oficial na conta {conta}",
       "INTRO": "Olá! Preciso de ajuda para liberar as ligações no WhatsApp oficial.",
       "MOTIVO": {
-        "META_RECUSOU": "a Meta não liberou as ligações neste número",
+        "META_RECUSOU": "o WhatsApp não liberou as ligações neste número",
         "NAO_PEDIU": "não conseguimos pedir ao WhatsApp a liberação das ligações",
         "SEM_PORTA": "o agente de IA ainda não pode atender as ligações deste WhatsApp",
         "SO_VER": "quem só vê o canal precisa de quem cuida das ligações, e não achou um administrador para pedir"
       }
     },
     "DESLIGAR_PERGUNTA": "Parar de receber ligações pelo WhatsApp?",
-    "DESLIGAR_TEXTO": "Para voltar a receber, vai ser preciso pedir a liberação de novo. Se for só por um tempo, pause as que chegam: a liberação continua valendo.",
-    "SO_PAUSAR": "Só pausar as que chegam",
+    "DESLIGAR_TEXTO": "Se desligar, para voltar pedimos a liberação ao WhatsApp de novo. Se for só por um tempo, pause: a liberação continua valendo.",
+    "SO_PAUSAR": "Pausar por enquanto",
     "DESLIGAR_CONFIRMAR": "Desligar as ligações",
     "DESLIGAR_CANCELAR": "Não desligar",
     "NAO_PEDIU": "Nada mudou. Toque em Pedir de novo. Se não der de novo, a nossa equipe resolve com você.",
