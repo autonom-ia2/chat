@@ -43,6 +43,17 @@ RSpec.describe 'WhatsApp Híbrido para quem só vê a caixa', type: :request do
     expect(client).not_to have_received(:qr_value)
   end
 
+  it 'reads for who only sees without scheduling a proxy change, as sending a message reads' do
+    manager = instance_double(WhatsappHybrid::SessionManager, refresh!: nil, refresh_timelock!: nil, qr: 'codigo')
+    allow(WhatsappHybrid::SessionManager).to receive(:new).and_return(manager)
+
+    get base, headers: membro.create_new_auth_token, as: :json
+    expect(manager).to have_received(:refresh!).with(hash_including(sync_proxy: false))
+
+    get base, headers: admin.create_new_auth_token, as: :json
+    expect(manager).to have_received(:refresh!).with(hash_including(sync_proxy: true))
+  end
+
   it 'keeps every change with who changes the inbox' do
     pedidos = [[:post, 'connect'], [:patch, ''], [:post, 'request_code'], [:post, 'reconnect'], [:post, 'pause'],
                [:post, 'resume'], [:delete, '']]

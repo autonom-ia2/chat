@@ -11,7 +11,8 @@ class Api::V1::Accounts::WhatsappHybridConnectionsController < Api::V1::Accounts
     return render json: payload(nil) if connection.nil?
 
     manager = WhatsappHybrid::SessionManager.new(connection, limite: Waha::Client::LIMITE_DA_SESSAO)
-    manager.refresh!(remote: remote_session(connection))
+    # Quem só vê (#3763) lê como o envio de mensagem lê: sem agendar a troca do proxy, que é de quem cuida do canal.
+    manager.refresh!(sync_proxy: pode_mudar?, remote: remote_session(connection))
     manager.refresh_timelock!
     # Quem só vê (#3763) não conecta: o QR Code ligaria o celular de outra pessoa ao número, e nem é pedido ao motor.
     render json: payload(connection, qr_code: (manager.qr if pode_mudar?))

@@ -250,8 +250,8 @@ describe('LigacoesDaCaixa no híbrido (#3748)', () => {
 
   beforeEach(() => vi.clearAllMocks());
 
-  // #3763: 403 é quem só vê a caixa pelas configurações, sem ser membro; não fica num erro que não abre.
-  it.each([404, 403])(
+  // #3763: 401 é quem só vê a caixa pelas configurações, sem ser membro; não fica num erro que não abre.
+  it.each([404, 401, 403])(
     'sem as ligações para esta pessoa (%s): o bloco some e avisa a parte',
     async status => {
       LigacoesWahaAPI.chave.mockRejectedValue({ response: { status } });

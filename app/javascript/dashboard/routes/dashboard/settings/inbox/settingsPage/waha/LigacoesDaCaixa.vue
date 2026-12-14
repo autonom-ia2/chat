@@ -116,9 +116,9 @@ const ler = async () => {
     mostrar(data);
   } catch (erro) {
     lida.value = true;
-    // #3763: 403 é quem só vê a caixa pelas configurações (inbox_view) sem ser membro: as ligações não são dela, e o
-    // bloco some em vez de um "Tentar de novo" que nunca abre.
-    if (hibrido.value && [403, 404].includes(erro?.response?.status)) {
+    // #3763: 401 é quem só vê a caixa pelas configurações (inbox_view) sem ser membro (o Pundit responde 401): as
+    // ligações não são dela, e o bloco some em vez de um "Tentar de novo" que nunca abre.
+    if (hibrido.value && [401, 403, 404].includes(erro?.response?.status)) {
       semLigacoes.value = true;
       emit('semLigacoes');
       return;
