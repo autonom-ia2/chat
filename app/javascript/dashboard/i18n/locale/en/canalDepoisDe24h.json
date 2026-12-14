@@ -167,19 +167,19 @@
       "APOIO": "To stop only for a while, turn it off above.",
       "BOTAO": "Disconnect the phone",
       "PERGUNTA": "Disconnect this number's phone?",
-      "ITEM_1": "Nothing else goes out through the phone. Whoever wrote more than 24 hours ago can only receive the ready-made messages WhatsApp charges for.",
+      "ITEM_1": "Nothing else goes out through the phone. For anyone who wrote more than 24 hours ago, you can only send a ready-made message, and WhatsApp charges for it.",
       "ITEM_3": "The official WhatsApp and the conversations stay as they are.",
       "ITEM_4": "To come back, you will need to scan the QR code again.",
       "SR_PERDA": "Changes:",
       "SR_GARANTIA": "Stays:",
       "PAUSAR_TITULO": "Want to stop only for a while?",
-      "PAUSAR_TEXTO": "The phone stays connected and comes back without a QR code.",
+      "PAUSAR_TEXTO": "The phone stays connected, and you can resume without a QR code.",
       "PAUSAR": "Just pause",
       "CONFIRMAR": "Disconnect",
       "CANCELAR": "Do not disconnect",
       "DESISTIR": "Give up connecting",
       "ITEM_LIGACOES": "Calls in the dashboard stop until you connect the phone again.",
-      "PAUSAR_TEXTO_COM_LIGACOES": "The phone stays connected. During the pause, calls in the dashboard stop. To resume, no QR code needed."
+      "PAUSAR_TEXTO_COM_LIGACOES": "The phone stays connected, and you can resume without a QR code. Calls also stop during the pause."
     },
     "AJUDA": {
       "ASSUNTO": "Help with the phone that replies after 24 hours on account {conta}",
