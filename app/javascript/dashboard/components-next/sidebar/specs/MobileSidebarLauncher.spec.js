@@ -18,13 +18,21 @@ vi.mock(
 );
 
 let caixas = [];
+let papel = 'agent';
+let conta = null;
 const montar = (props = {}, stubs = { ButtonGroup: true }) =>
   mount(MobileSidebarLauncher, {
     props,
     attachTo: document.body,
     global: {
       plugins: [
-        createStore({ getters: { 'inboxes/getInboxes': () => caixas } }),
+        createStore({
+          getters: {
+            'inboxes/getInboxes': () => caixas,
+            getCurrentRole: () => papel,
+            'accounts/getAccount': () => () => conta,
+          },
+        }),
       ],
       stubs: { Button: true, ...stubs },
     },
@@ -196,5 +204,44 @@ describe('MobileSidebarLauncher ao rolar (#2207)', () => {
     });
     expect(vi.getTimerCount()).toBe(0);
     remover.mockRestore();
+  });
+});
+
+// #3719 PR 4 — no último dia grátis e na pausa do Agente de Cotação, o ponto âmbar também fica no botão do menu.
+describe('MobileSidebarLauncher com a Cotação pedindo ação (#3719 PR 4)', () => {
+  const ponto = () => montado.find('[data-ponto-da-cotacao]');
+
+  beforeEach(() => {
+    rota.name = 'contacts_dashboard_index';
+    rota.query = {};
+    caixas = [];
+    papel = 'administrator';
+    conta = { autonomia_insurance_menu: { pilula: 'pausa', dias: null } };
+  });
+  afterEach(() => {
+    montado?.unmount();
+    papel = 'agent';
+    conta = null;
+  });
+
+  it('quem administra vê o ponto com o menu fechado, e o nome do botão diz o porquê', async () => {
+    montado = montar({}, { ButtonGroup: { template: '<div><slot /></div>' } });
+    expect(ponto().exists()).toBe(true);
+    expect(montado.html()).toContain('FORK_SIDEBAR.COTACAO.NO_BOTAO_DO_MENU');
+
+    await montado.setProps({ isMobileSidebarOpen: true });
+    expect(ponto().exists()).toBe(false);
+  });
+
+  it('nos dias grátis (verde), sem ponto; quem não administra, sem ponto', () => {
+    conta = { autonomia_insurance_menu: { pilula: 'gratis', dias: 4 } };
+    montado = montar();
+    expect(ponto().exists()).toBe(false);
+    montado.unmount();
+
+    conta = { autonomia_insurance_menu: { pilula: 'ultimo_dia', dias: null } };
+    papel = 'agent';
+    montado = montar();
+    expect(ponto().exists()).toBe(false);
   });
 });

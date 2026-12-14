@@ -29,4 +29,4 @@ json.source_id message.source_id
 json.sender message.sender.push_event_data if message.sender
 json.attachments message.attachments.map(&:push_event_data) if message.attachments.present?
 
-json.set! :call, message.call.push_event_data if message.content_type == 'voice_call' && message.respond_to?(:call) && message.call.present?
+json.set! :call, message.call_do_painel.push_event_data if message.respond_to?(:call_do_painel) && message.call_do_painel.present?

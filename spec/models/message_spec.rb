@@ -353,6 +353,14 @@ RSpec.describe Message do
       message.save!
       expect(conversation.reload.pending?).to be true
     end
+
+    it 'reopens a late email as open for the team, even with a non-webhook bot (#3794 D14)' do
+      create(:integrations_hook, :dialogflow, account: conversation.account, inbox: conversation.inbox)
+      conversation.resolved!
+      message.content_attributes = { Imap::EmailAtrasado::MARCA => true }
+      message.save!
+      expect(conversation.reload.open?).to be true
+    end
   end
 
   describe '#mark_pending_conversation_as_open_for_human_response' do

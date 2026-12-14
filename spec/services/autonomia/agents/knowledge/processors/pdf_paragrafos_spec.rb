@@ -6,7 +6,7 @@ require 'rails_helper'
 RSpec.describe Autonomia::Agents::Knowledge::Processors::Pdf do
   let(:account) { create(:account) }
   let(:bia) { instance_double(Autonomia::Agents::Agent, instrucao_mantida?: false, config: {}) }
-  let(:file) { double('attachment', attached?: true, download: pdf) } # rubocop:disable RSpec/VerifiedDoubles
+  let(:file) { anexo_de_teste(pdf) }
   let(:source) { material(bia) }
   let(:linha) { 13.2 }
   let(:topo) { 780 }
@@ -113,7 +113,7 @@ RSpec.describe Autonomia::Agents::Knowledge::Processors::Pdf do
 
     it 'não continua quando a página termina no meio da folha (um item por página)' do
       itens = (1..4).map { |numero| pagina(corpo("Item #{numero}", "Descricao do item #{numero} em uma linha."), numero) }
-      allow(file).to receive(:download).and_return(pdf_com(itens))
+      entregar_no_anexo(file, pdf_com(itens))
 
       expect(extrair).to include("Descricao do item 2 em uma linha.\n\nItem 3")
     end
@@ -301,7 +301,7 @@ RSpec.describe Autonomia::Agents::Knowledge::Processors::Pdf do
 
   it 'PDF com menos de 4 páginas fica com o rodapé em toda página' do
     pdf_curto = pdf_com([pagina(definicoes, 1), pagina(definicoes, 2), pagina(definicoes, 3)])
-    allow(file).to receive(:download).and_return(pdf_curto)
+    entregar_no_anexo(file, pdf_curto)
 
     expect(extrair.scan('Versao SETEMBRO-2026').size).to eq(3)
   end

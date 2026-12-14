@@ -8,6 +8,11 @@ defineProps({
     type: Boolean,
     default: false,
   },
+  // #3669 — 20 px, borda que se vê (3:1) e travada sem transparência, para listas que a pessoa precisa enxergar.
+  grande: {
+    type: Boolean,
+    default: false,
+  },
 });
 
 const emit = defineEmits(['change']);
@@ -24,13 +29,18 @@ const handleChange = event => {
 </script>
 
 <template>
-  <div class="relative w-4 h-4">
+  <div class="relative" :class="grande ? 'size-5' : 'w-4 h-4'">
     <input
       :checked="modelValue"
       :indeterminate="indeterminate"
       type="checkbox"
       :disabled="disabled"
-      class="peer absolute inset-0 z-10 h-4 w-4 disabled:opacity-50 appearance-none rounded border border-n-slate-6 ring-transparent transition-all duration-200 checked:border-n-brand checked:bg-n-brand dark:border-gray-600 dark:checked:border-n-brand indeterminate:border-n-brand indeterminate:bg-n-brand hover:enabled:bg-n-blue-border cursor-pointer"
+      class="peer absolute inset-0 z-10 appearance-none rounded ring-transparent transition-all duration-200 checked:border-n-brand checked:bg-n-brand indeterminate:border-n-brand indeterminate:bg-n-brand hover:enabled:bg-n-blue-border cursor-pointer"
+      :class="
+        grande
+          ? 'size-5 border-2 border-n-slate-9 disabled:cursor-not-allowed disabled:border-n-slate-8 disabled:checked:border-n-slate-10 disabled:checked:bg-n-slate-10 disabled:indeterminate:border-n-slate-10 disabled:indeterminate:bg-n-slate-10'
+          : 'h-4 w-4 disabled:opacity-50 border border-n-slate-6 dark:border-gray-600 dark:checked:border-n-brand'
+      "
       @change="handleChange"
     />
     <!-- Checkmark SVG -->

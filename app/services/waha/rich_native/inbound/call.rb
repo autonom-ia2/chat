@@ -27,8 +27,13 @@ module Waha::RichNative::Inbound::Call
   OUTCOMES = { 'ringing' => 'ringing', 'missed' => 'missed', 'declined' => 'rejected', 'answered' => 'accepted',
                'ended' => 'accepted' }.freeze
   # Gravadas pelo atendimento no painel (#3502, Waha::Ligacoes::LinhaDaConversa): quem atendeu, quanto durou, se caiu e
-  # se foi atendida no celular. Ficam quando um evento do conector reescreve a linha.
-  PAINEL_KEYS = %w[agente duracao caiu no_celular].freeze
+  # se foi atendida no celular. Ficam quando um evento do conector reescreve a linha. Espera e passagem (#3512): quem
+  # passou a ligação e, quando o cliente desligou na música, quantos segundos ele esperou. A ligação feita pelo
+  # atendente (#3509) grava também a direção, quem ligou (`feita_por`: depois de passada, `agente` é o colega) e o
+  # motivo de não ter falado. #3530: `agente_ia` (quem atendeu foi a agente de IA) e `ia_nao_atendeu` ({ nome, motivo }:
+  # a agente ia atender e não pôde, por falta de chave ou de crédito na OpenAI).
+  PAINEL_KEYS = %w[agente duracao caiu no_celular passada_por em_espera sem_ninguem direcao feita_por motivo agente_ia
+                   ia_nao_atendeu].freeze
 
   module_function
 
@@ -41,9 +46,8 @@ module Waha::RichNative::Inbound::Call
     summary = summary(call_id, state, data['is_video'] == true, at_for(line, data))
     return show!(message, summary) if line.nil?
 
-    summary = with_painel(summary, line)
-    update_line!(line, summary) unless state == 'ringing'
-    Waha::RichNative::Inbound.hide!(message, 'call', SUMMARY_KEY => summary)
+    update_line!(line) { |atual| summary.merge(atual.slice(*PAINEL_KEYS)) } unless state == 'ringing'
+    Waha::RichNative::Inbound.hide!(message, 'call', SUMMARY_KEY => with_painel(summary, line))
   end
 
   # A hora da linha é a do primeiro evento; sem linha, a do evento que chegou.
@@ -103,8 +107,11 @@ module Waha::RichNative::Inbound::Call
     message.content_attributes = message.content_attributes.to_h.merge(SUMMARY_KEY => summary)
   end
 
-  def update_line!(line, summary)
+  # Grava a linha sob a trava dela. Com bloco, o resumo novo sai do gravado, relido ali (#3759): o conector e o painel
+  # escrevendo ao mesmo tempo não apagam um o que o outro acabou de gravar (quem atendeu, quanto durou, se caiu).
+  def update_line!(line, summary = nil)
     line.with_lock do
+      summary = yield(line.content_attributes.to_h[SUMMARY_KEY].to_h) if block_given?
       line.content = text_for(line.account, summary)
       line.content_attributes = line.content_attributes.to_h.merge(SUMMARY_KEY => summary)
       line.save!(validate: false)
@@ -121,11 +128,16 @@ module Waha::RichNative::Inbound::Call
     I18n.t(key, locale: account.locale, default: I18n.t(key))
   end
 
-  # Atendida pelo painel (#3502): o texto diz quem atendeu, ou que caiu.
+  # Atendida pelo painel (#3502): o texto diz quem atendeu, ou que caiu. Feita pelo painel (#3509): quem ligou.
   def painel_text(account, summary)
     return if summary['agente'].blank?
 
     key = summary['caiu'] == true ? 'waha.call.painel_caiu' : 'waha.call.painel_atendida'
-    I18n.t(key, locale: account.locale, nome: summary['agente'], default: I18n.t(key, nome: summary['agente']))
+    nome = summary['agente']
+    if summary['direcao'] == 'saida'
+      key = 'waha.call.painel_feita'
+      nome = summary['feita_por'].presence || nome
+    end
+    I18n.t(key, locale: account.locale, nome: nome, default: I18n.t(key, nome: nome))
   end
 end

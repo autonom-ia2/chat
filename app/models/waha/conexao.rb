@@ -118,12 +118,18 @@ class Waha::Conexao < ApplicationRecord
   def conectada!
     return if registrada_agora?
 
+    primeira_vez = false
     fechou = with_lock do
       next false if voltou_em || conector_desligado_em
+      next fechar! if periodo_fora?
 
-      periodo_fora? ? fechar! : ainda_conectada!
+      primeira_vez = conectada_em.nil?
+      ainda_conectada!
     end
     encerrar_avisos if fechou
+    # #3651: vista conectada pela primeira vez sem ninguém ter pedido outro QR Code. A lista de canais que o painel guarda
+    # ainda diz "nunca conectou": sem renovar a chave, a jornada de conectar e a lista seguem dizendo que falta ler o QR Code.
+    inbox.update_account_cache if primeira_vez
   end
 
   # A caixa foi vista fora. `segurar`: muitas caíram juntas (Waha::Conexoes::Conferencia), então ninguém é confirmado agora.

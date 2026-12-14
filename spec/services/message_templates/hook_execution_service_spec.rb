@@ -22,6 +22,21 @@ describe MessageTemplates::HookExecutionService do
     end
   end
 
+  # #3794 (D14): o e-mail que chegou com mais de 24 h fica com a equipe, sem resposta automática.
+  context 'when the email arrived more than 24 hours late' do
+    it 'sends no greeting' do
+      contact = create(:contact, email: nil)
+      conversation = create(:conversation, contact: contact)
+      conversation.inbox.update(greeting_enabled: true, greeting_message: 'Oi!')
+      allow(MessageTemplates::Template::Greeting).to receive(:new)
+
+      create(:message, conversation: conversation, account: conversation.account, message_type: 'incoming',
+                       content_attributes: { Imap::EmailAtrasado::MARCA => true })
+
+      expect(MessageTemplates::Template::Greeting).not_to have_received(:new)
+    end
+  end
+
   context 'when Greeting Message' do
     it 'doesnot calls ::MessageTemplates::Template::Greeting if greeting_message is empty' do
       contact = create(:contact, email: nil)

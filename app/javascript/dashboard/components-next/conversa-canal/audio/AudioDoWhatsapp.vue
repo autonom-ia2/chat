@@ -26,6 +26,9 @@ import { useRostoDoEco } from '../useRostoDoEco';
 
 const props = defineProps({
   attachment: { type: Object, required: true },
+  // #3571: dentro do cartão da ligação, sem o círculo (laranja ou foto) ao lado: o ▶ e o
+  // Baixar já bastam, e um terceiro alvo grande confundia.
+  semFoto: { type: Boolean, default: false },
 });
 
 const { t } = useI18n();
@@ -163,6 +166,16 @@ const irPara = segundos => {
   el.currentTime = destino;
   atual.value = destino;
 };
+
+// #3508: o toque no tempo de uma fala da ligação gravada toca dali.
+const ouvirDe = async segundos => {
+  const el = player.value;
+  if (!el) return;
+  el.currentTime = Math.max(0, segundos);
+  atual.value = el.currentTime;
+  if (el.paused) await tocarOuPausar();
+};
+defineExpose({ ouvirDe });
 
 const irParaOPonteiro = evento => {
   const caixa = trilha.value?.getBoundingClientRect();
@@ -338,15 +351,24 @@ const rosto = computed(
       >
         {{ `${velocidade.toFixed(1)}×`.replace('.', ',') }}
       </button>
-      <span
-        v-else-if="deArquivo"
+      <!-- #3508: o círculo do arquivo de áudio também toca e pausa (o alvo maior ao toque). O play ao lado
+           continua sendo o controle do teclado e do leitor de tela. -->
+      <button
+        v-else-if="deArquivo && !semFoto"
+        type="button"
+        tabindex="-1"
         class="grid place-content-center size-[52px] flex-shrink-0 rounded-full bg-[#FF9500] text-white"
         aria-hidden="true"
         data-audio-arquivo
+        @click="tocarOuPausar"
       >
         <Icon icon="i-ph-headphones-fill" class="size-7" />
-      </span>
-      <span v-else class="relative flex-shrink-0" aria-hidden="true">
+      </button>
+      <span
+        v-else-if="!semFoto"
+        class="relative flex-shrink-0"
+        aria-hidden="true"
+      >
         <Avatar v-bind="rosto" :size="52" rounded-full />
         <span
           class="absolute bottom-0 grid place-content-center"

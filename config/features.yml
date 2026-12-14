@@ -300,10 +300,14 @@
   enabled: true
   column: feature_flags_ext_1
 
+# Conexão assistida do Instagram (#995): a pessoa virava testadora do app da Meta antes de conectar. Aposentada em
+# 13/12/2026 (#3860): as permissões do Instagram têm acesso avançado e qualquer perfil profissional conecta pelo login
+# direto. Fora do Super Admin e desligada para conta nova. A entrada fica aqui porque a posição do bit é gravada no banco.
 - name: instagram_assisted_onboarding
   display_name: Instagram Assisted Onboarding
-  enabled: true
+  enabled: false
   column: feature_flags_ext_1
+  deprecated: true
 
 - name: meta_ads_hub
   display_name: Meta Ads hub (Anúncios da Meta)
@@ -331,12 +335,17 @@
   enabled: true
   column: feature_flags_ext_1
 
-# Base de clientes (#1240). Hoje liga a leitura nova da planilha na importação de contatos e em Públicos (#1246):
-# celular antigo sem o 9, célula com dois valores, planilha sem cabeçalho e a proporção de valores válidos para o Jev.
-# Desligada: a leitura de sempre (CampaignImports::ContactReading::CLASSIC). Piloto por conta no Super Admin.
+# Base de clientes (#1240). Liga a leitura nova da planilha na importação de contatos, em Públicos e em "Trazer minha
+# lista" (#1246): celular antigo sem o 9, célula com dois valores, planilha sem cabeçalho e a proporção de valores
+# válidos para o Jev. Virou o padrão no #3861 (decisão do Rodrigo, 13/12/2026): a migration 20261213113907 a liga em
+# todas as contas e nas novas, e ela sai do Super Admin. É `hidden`, não `deprecated`: o código ainda lê a flag, e só a
+# `hidden` é preservada quando alguém salva a conta no Super Admin (SuperAdmin::AccountFeaturesHelper.with_hidden_features);
+# a `deprecated` seria desligada nesse salvar. Vira `deprecated` no PR que apaga a leitura antiga
+# (CampaignImports::ContactReading::CLASSIC). A entrada fica: o bit é a posição (1 << 15).
 - name: customer_base
   display_name: Base de clientes (leitura nova da planilha)
-  enabled: false
+  enabled: true
+  hidden: true
   column: feature_flags_ext_1
 
 # Modelos do WhatsApp (#1320/#1330): criar, editar, apagar, duplicar e subir mídia de modelos na Meta pela API nova.
@@ -1549,5 +1558,164 @@
 # posição 1 (1 << 0 = 1).
 - name: ligacoes_no_painel
   display_name: WhatsApp por QR Code › atender a ligação pelo painel
+  enabled: false
+  column: feature_flags_ext_3
+# Agente de IA atende ligações de voz (#3530): a linha e a gaveta "Ligações" da página do agente e, nos PRs seguintes,
+# a ponte de voz. Vale junto com a ligacoes_no_painel. Nasce desligada; a Orquestração liga conta a conta. Posição 2 da
+# feature_flags_ext_3 (1 << 1 = 2), logo depois da ligacoes_no_painel.
+- name: agente_de_voz
+  display_name: Agentes › atender ligações de voz
+  enabled: false
+  column: feature_flags_ext_3
+# RAG v2, F1, PR 2 (#3536): os formatos além do PDF (DOCX, MD, JSON e PPTX; depois XLSX, CSV, TXT e site) entregam os
+# blocos da própria estrutura ao corte por seção. O PPTX só entra como material da base no 2b: até lá, fora do nome.
+# Ligada: o material novo, ou lido de novo, desses formatos entra pelo corte por seção. Desligada: o corte de hoje. O PDF
+# segue na rag_corte_por_estrutura, e desligar esta não mexe nele. Rollback: desligar a flag na conta e ler de novo os
+# materiais desses formatos lidos com ela ligada (os trechos gravados não mudam sozinhos). Sem migration. Nasce
+# desligada; a Orquestração liga conta a conta, com o OK do Rodrigo, depois do placar. Posição 3 da feature_flags_ext_3
+# (1 << 2 = 4), dada pela coordenadora: a posição 2 é da agente_de_voz (#3533), e a entrada dela acima é a mesma do PR
+# dela, para os bits não trocarem se este entrar antes (quem entrar depois mantém uma cópia só).
+- name: rag_corte_formatos
+  display_name: Agentes › base lida pela estrutura (DOCX, MD, JSON)
+  enabled: false
+  column: feature_flags_ext_3
+# Canais de atendimento (#3614): a lista nova de Configurações > Canais de atendimento (antes "Caixas de Entrada"), com o
+# estado de cada canal, o "Precisa da sua atenção" e o apagar que diz o que se perde. O menu e a busca de comandos passam
+# a dizer "Canais de atendimento". Desligada: tudo como antes, menos duas melhorias que valem para todos (o número do
+# WhatsApp do celular com o nono dígito e o campo waha_nunca_conectada da caixa, que o cartão do Início também conta).
+# Posição 4 da feature_flags_ext_3 (1 << 3 = 8). As contas que já existem são ligadas pela Orquestração, com o OK do
+# Rodrigo. Conta nova nasce ligada pela migration 20261210141600 (Rodrigo, 10/12): só este arquivo não basta, porque o
+# ConfigLoader do deploy preserva o `enabled` já gravado. Rollback: desligar a flag na conta; para a conta nova voltar a
+# nascer desligada, o down da migration.
+- name: canais_de_atendimento
+  display_name: Configurações › lista nova de Canais de atendimento
+  enabled: true
+  column: feature_flags_ext_3
+# #3543: o site colado na base de um agente é lido inteiro (a página colada e até 19 outras do mesmo site, abaixo do
+# caminho colado, pelo sitemap ou pelos links da página; teto de 20 páginas e ~300 mil caracteres; 1 material, uma seção
+# por página com o `endereco` de cada uma). O robots.txt não limita a leitura (decisão do Rodrigo, 10/12/2026), e a
+# leitura é educada: uma página por vez, com intervalo, User-Agent honesto, e 429/503 com Retry-After respeitados. Ligue
+# junto com a rag_corte_formatos: sem ela, o site vai ao corte de hoje pelo texto, e os trechos ficam sem o `endereco`.
+# Desligada: o link lê só a página colada, como antes. Rollback: desligar a flag na conta; os sites já lidos inteiros
+# continuam com os trechos gravados até serem lidos de novo (aí voltam a uma página só). Sem migration. Nasce desligada; a
+# Orquestração liga conta a conta, com o OK do Rodrigo, depois do placar.
+# Posição 5 da feature_flags_ext_3 (1 << 4 = 16), registrada pela Orquestração: a 4 é da canais_de_atendimento (#3631).
+# Esta fica sempre DEPOIS dela no arquivo.
+- name: rag_site_todo
+  display_name: Agentes › ler o site todo na base
+  enabled: false
+  column: feature_flags_ext_3
+# #3649 Adicionar canal: a escolha do canal (Configurações > Canais de atendimento > Adicionar canal) no desenho da casa.
+# Herói escuro com o canal que falta à conta em "Comece por aqui", o WhatsApp em dois cartões (do celular, com QR Code,
+# e oficial, pela Meta), Instagram, Messenger, e-mail e chat do site em cartões, e os outros canais recolhidos. Os
+# formulários de cada canal não mudam. Desligada: a escolha de sempre, com o trilho de passos. Rollback: desligar a
+# flag. Sem migration. Nasce desligada; a Orquestração liga conta a conta, com o OK do Rodrigo.
+# Posição 6 da feature_flags_ext_3 (1 << 5 = 32), reservada pela Orquestração: a 5 é da rag_site_todo (#3543), e a
+# entrada dela acima é a mesma do PR dela, para os bits não trocarem se este entrar antes.
+- name: adicionar_canal_novo
+  display_name: Configurações › Adicionar canal no desenho novo
+  enabled: false
+  column: feature_flags_ext_3
+# #3651 Conectar o WhatsApp: os passos depois da escolha do canal, para o WhatsApp do celular, na moldura "Conectar ›
+# Quem atende › Pronto" do desenho da casa. O número e o QR Code (ou o código para digitar) numa tela só, com saída em
+# cada caminho que não conecta; quem atende em caixas de marcar; e o resumo no fim. Desligada: o formulário, a aba
+# Conexão e as telas de agentes e de conclusão de sempre. Rollback: desligar a flag. Sem migration. Nasce desligada; a
+# Orquestração liga conta a conta, com o OK do Rodrigo.
+# Posição 7 da feature_flags_ext_3 (1 << 6 = 64).
+- name: conectar_whatsapp_novo
+  display_name: Configurações › Conectar o WhatsApp no desenho novo
+  enabled: false
+  column: feature_flags_ext_3
+# #3659 Agente de voz no GPT-Live: com a flag, a ligação atendida pela agente de IA usa o segundo motor de voz
+# (Waha::Ligacoes::Ia::MotorDeVoz::Live: `gpt-live-1.1`, com as ferramentas pelo backend `gpt-6-sol`), a saudação gravada
+# na voz do Live (uma vez por agente) e as vozes `bossa` (feminina) e `tempo` (masculina). Vale junto com a
+# agente_de_voz. Desligada: a OpenAI Realtime, como antes. Rollback: desligar a flag na conta; a próxima ligação já sai
+# pela Realtime. Sem migration. Nasce desligada; a Orquestração liga conta a conta, com o OK do Rodrigo.
+# Posição 8 da feature_flags_ext_3 (1 << 7 = 128), reservada pela Orquestração: a 7 é da conectar_whatsapp_novo (#3651).
+- name: agente_voz_live
+  display_name: Agentes › ligações de voz pelo GPT-Live
+  enabled: false
+  column: feature_flags_ext_3
+# #3651 PR 2 Conectar o WhatsApp oficial no desenho novo: com a flag, Adicionar canal › WhatsApp oficial abre a jornada
+# Conectar › Quem atende › Pronto (entrar com o Facebook; em "Conectar de outro jeito", os dados da Meta e a Twilio).
+# Desligada: as telas de sempre. Rollback: desligar a flag na conta. Sem migration. Nasce desligada; liga primeiro numa
+# conta de teste, depois de uma conexão real pelo Facebook, e a Orquestração liga conta a conta, com o OK do Rodrigo.
+# Posição 9 da feature_flags_ext_3 (1 << 8 = 256), reservada pela Orquestração: a 8 é da agente_voz_live (#3659).
+- name: conectar_whatsapp_oficial_novo
+  display_name: Configurações › Conectar o WhatsApp oficial no desenho novo
+  enabled: false
+  column: feature_flags_ext_3
+# #3669 Canal conectado: com a flag, a tela de um canal (Configurações › Canais de atendimento › o canal) ganha a moldura
+# da casa: voltar, topo escuro com o selo e o problema numa frase com um passo, e um menu de partes (pílulas no celular)
+# no lugar das abas. A primeira parte é a Visão geral (como o canal está e o resumo de cada parte); as outras partes
+# chegam nos PRs seguintes da #3669 e, até lá, mostram as abas de hoje dentro da moldura. Desligada: a tela de sempre.
+# Rollback: desligar a flag na conta. Sem migration. Nasce desligada; a Orquestração liga conta a conta, com o OK do
+# Rodrigo, depois do último PR da #3669.
+# Posição 10 da feature_flags_ext_3 (1 << 9 = 512), reservada pela Orquestração Ultra: a 9 é da
+# conectar_whatsapp_oficial_novo (#3651 PR 2), e a entrada dela acima é a mesma do PR dela, para os bits não trocarem
+# se este entrar antes.
+- name: canal_conectado_novo
+  display_name: Configurações › tela do canal no desenho novo
+  enabled: false
+  column: feature_flags_ext_3
+# #3703 + #3704 Cotação no desenho novo: as abas Conexão com o Aggilizador e Agente de Cotação com o topo escuro da casa
+# (a frase do estado, um passo só) e as abas logo abaixo. Uma flag só para as duas abas, que sobem juntas. Desligada: a
+# tela Cotação de sempre. Rollback: desligar a flag. Sem migration. Nasce desligada; a Orquestração liga conta a conta,
+# com o OK do Rodrigo.
+# Posição 11 da feature_flags_ext_3 (1 << 10 = 1024), reservada pela Orquestração; vem logo depois da 10 (canal_conectado_novo).
+- name: cotacao_tela_nova
+  display_name: Cotação › Conexão e Agente de Cotação no desenho novo
+  enabled: false
+  column: feature_flags_ext_3
+# #3759 Agente de voz nas caixas da API oficial do WhatsApp: com a flag (e a agente_de_voz), a agente atende as ligações
+# das caixas da API oficial pela porta oficial (Whatsapp::Ligacoes::PortaOficial, serviço do fork waha-c2y), com a mesma
+# ponte de voz das caixas WAHA. Precisa da porta no ar (PORTA_OFICIAL_URL e os dois segredos). Desligada: a ligação toca
+# só para a equipe, como antes. Rollback: desligar a flag na conta. Sem migration. Nasce desligada; a Orquestração liga
+# conta a conta, com o OK do Rodrigo, depois do PR Infra.
+# Posição 12 da feature_flags_ext_3 (1 << 11 = 2048), logo depois da cotacao_tela_nova (11, #3745).
+# `implies`: a ligação da API oficial só existe com a channel_voice (Channel::Whatsapp#voice_available?, o webhook da
+# ligação, a aba Ligações da caixa). Com esta ligada, a channel_voice conta como ligada (Featurable::IMPLIED_BY), sem
+# mexer no bit dela.
+- name: voz_porta_oficial
+  display_name: Agentes › ligações de voz na API oficial do WhatsApp
+  enabled: false
+  column: feature_flags_ext_3
+  implies:
+    - channel_voice
+# #3748 PR 5 Ligar pela caixa oficial com o WhatsApp Híbrido: com a flag (e a ligacoes_no_painel), o botão Ligar da
+# conversa e da ficha liga para o cliente pela sessão WAHA auxiliar do número (`hybrid-<número>`), como na caixa WAHA
+# comum. Desligada: a caixa híbrida só recebe ligações, como antes. Rollback: desligar a flag na conta. Sem migration.
+# Nasce desligada; liga primeiro na conta de teste para a prova da saída (PR 4), e a Orquestração liga conta a conta,
+# com o OK do Rodrigo. Posição 13 da feature_flags_ext_3 (1 << 12 = 4096); a 12 é da voz_porta_oficial (#3759), e a
+# entrada dela acima é a mesma do PR dela, para os bits não trocarem se este entrar antes.
+- name: ligar_pelo_hibrido
+  display_name: Ligações › ligar para o cliente pela caixa oficial com o Híbrido
+  enabled: false
+  column: feature_flags_ext_3
+# #3719 PR 3 Oferta do Agente de Cotação: com a flag, o interruptor "Oferta" da página Preços dos agentes ligado e a
+# conta de seguros sem a Cotação, a conta vê a oferta (7 dias grátis e o aceite). Sem migration. Nasce desligada; ligar
+# em produção é decisão do Rodrigo, conta a conta, pela Orquestração. Posição 14 da feature_flags_ext_3 (1 << 13 = 8192),
+# depois da ligar_pelo_hibrido (13, #3748); a Orquestração confirma a posição antes do merge.
+- name: cotacao_oferta
+  display_name: Cotação › oferta do Agente de Cotação com dias grátis e aceite
+  enabled: false
+  column: feature_flags_ext_3
+# #3793 PR 5 Conectar e-mail: com a flag, Adicionar canal › E-mail abre a jornada nova (uma pergunta, o provedor
+# descoberto, só a senha ou o botão do Google/Microsoft, e o guia da chave da empresa), e a volta do login segue para
+# Quem atende e Pronto no desenho do WhatsApp (#3651). Desligada: as telas de sempre. Sem migration. Nasce desligada;
+# ligar é decisão do Rodrigo, conta a conta, pela Orquestração. Posição 15 da feature_flags_ext_3 (1 << 14 = 16384),
+# depois da cotacao_oferta (14, #3719); a Orquestração confirma a posição antes do merge.
+- name: conectar_email_novo
+  display_name: Canais › conectar e-mail na jornada nova, com o guia da chave
+  enabled: false
+  column: feature_flags_ext_3
+# #3824 PR 2 Memória sob demanda: com a flag (e a Fase 2), o agente que fala com o cliente por texto (principal e
+# contratado, a Lia desde o PR 2b; na ligação desde o PR 3, menos a Lia) ganha a ferramenta `consultar_historico`, que busca o que o cliente já disse
+# em outras conversas e ligações dos últimos 12 meses, e passa de 1 para 2 rodadas no turno. Desligada: o pedido ao
+# modelo fica como antes. Sem migration. Nasce desligada; liga primeiro na conta interna, depois nas de teste e por
+# último nas demais, cada passo com o OK do Rodrigo, pela Orquestração. Posição 16 da feature_flags_ext_3
+# (1 << 15 = 32768), depois da conectar_email_novo; a Orquestração confirma a posição antes do merge.
+- name: memoria_sob_demanda
+  display_name: Agentes de IA › consultar o histórico do cliente sob demanda
   enabled: false
   column: feature_flags_ext_3

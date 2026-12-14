@@ -10,7 +10,7 @@
 #
 # It's strongly recommended that you check this file into your version control system.
 
-ActiveRecord::Schema[8.0].define(version: 2026_12_06_150017) do
+ActiveRecord::Schema[8.0].define(version: 2026_12_13_141327) do
   # These extensions should be enabled to support this database
   enable_extension "pg_catalog.plpgsql"
   enable_extension "pg_stat_statements"
@@ -366,6 +366,25 @@ ActiveRecord::Schema[8.0].define(version: 2026_12_06_150017) do
     t.index ["identity_organization_id"], name: "idx_autonomia_account_links_identity_org", unique: true
   end
 
+  create_table "autonomia_aceites_de_agente", force: :cascade do |t|
+    t.bigint "account_id", null: false
+    t.bigint "plano_id", null: false
+    t.bigint "user_id"
+    t.string "user_name"
+    t.string "agente", null: false
+    t.string "acao", null: false
+    t.string "de_onde", null: false
+    t.integer "preco_mensal_centavos", null: false
+    t.string "moeda", null: false
+    t.date "cobra_desde"
+    t.date "atende_ate"
+    t.string "versao_aviso", null: false
+    t.text "texto_aviso", null: false
+    t.datetime "created_at", null: false
+    t.index ["account_id", "agente", "created_at"], name: "idx_autonomia_aceites_de_agente_conta_agente"
+    t.index ["plano_id"], name: "idx_autonomia_aceites_de_agente_plano"
+  end
+
   create_table "autonomia_acessos_da_seguradora", force: :cascade do |t|
     t.bigint "account_id", null: false
     t.bigint "autonomia_agent_id", null: false
@@ -597,6 +616,23 @@ ActiveRecord::Schema[8.0].define(version: 2026_12_06_150017) do
     t.index ["autonomia_agent_id", "slug"], name: "idx_autonomia_agent_tools_agent_slug", unique: true
     t.index ["autonomia_agent_id"], name: "index_autonomia_agent_tools_on_autonomia_agent_id"
     t.check_constraint "timeout_seconds > 0", name: "autonomia_agent_tools_timeout_seconds"
+  end
+
+  create_table "autonomia_agent_voice_versions", force: :cascade do |t|
+    t.bigint "autonomia_agent_id", null: false
+    t.bigint "account_id", null: false
+    t.string "source_hash", null: false
+    t.string "estagio", null: false
+    t.string "status", null: false
+    t.text "texto"
+    t.jsonb "relatorio", default: {}, null: false
+    t.string "modelo", null: false
+    t.datetime "created_at", null: false
+    t.datetime "updated_at", null: false
+    t.index ["account_id"], name: "index_autonomia_agent_voice_versions_on_account_id"
+    t.index ["autonomia_agent_id", "source_hash"], name: "idx_autonomia_voice_versions_agent_hash", unique: true
+    t.check_constraint "estagio::text = ANY (ARRAY['e0'::text, 'e1'::text])", name: "autonomia_voice_versions_estagio"
+    t.check_constraint "status::text = ANY (ARRAY['valida'::text, 'invalida'::text])", name: "autonomia_voice_versions_status"
   end
 
   create_table "autonomia_agents", force: :cascade do |t|
@@ -1219,6 +1255,25 @@ ActiveRecord::Schema[8.0].define(version: 2026_12_06_150017) do
     t.datetime "updated_at", null: false
     t.text "session_payload"
     t.index ["account_id", "provider"], name: "idx_autonomia_insurance_connections_account_provider", unique: true
+  end
+
+  create_table "autonomia_planos_de_agente", force: :cascade do |t|
+    t.bigint "account_id", null: false
+    t.string "agente", null: false
+    t.integer "preco_mensal_centavos", null: false
+    t.string "moeda", null: false
+    t.integer "dias_gratis", null: false
+    t.datetime "gratis_desde"
+    t.boolean "liberado", default: false, null: false
+    t.datetime "liberado_em"
+    t.string "origem", null: false
+    t.datetime "created_at", null: false
+    t.datetime "updated_at", null: false
+    t.index ["account_id", "agente"], name: "idx_autonomia_planos_de_agente_conta_agente", unique: true
+    t.index ["agente", "liberado"], name: "idx_autonomia_planos_de_agente_agente_liberado"
+    t.check_constraint "dias_gratis >= 0", name: "chk_autonomia_planos_de_agente_dias"
+    t.check_constraint "liberado = (liberado_em IS NOT NULL)", name: "chk_autonomia_planos_de_agente_liberado_em"
+    t.check_constraint "preco_mensal_centavos >= 0", name: "chk_autonomia_planos_de_agente_preco"
   end
 
   create_table "autonomia_prontas_aeronaves", force: :cascade do |t|
@@ -2431,6 +2486,9 @@ ActiveRecord::Schema[8.0].define(version: 2026_12_06_150017) do
     t.boolean "hmac_mandatory", default: false
     t.boolean "continuity_via_email", default: true, null: false
     t.text "allowed_domains", default: ""
+    t.string "bubble_position", default: "right", null: false
+    t.string "bubble_type", default: "standard", null: false
+    t.string "launcher_title", default: "", null: false
     t.index ["hmac_token"], name: "index_channel_web_widgets_on_hmac_token", unique: true
     t.index ["website_token"], name: "index_channel_web_widgets_on_website_token", unique: true
   end
@@ -2448,6 +2506,7 @@ ActiveRecord::Schema[8.0].define(version: 2026_12_06_150017) do
     t.datetime "phone_number_health_checked_at"
     t.string "phone_number_health_error", limit: 500
     t.text "business_management_token"
+    t.jsonb "calling_request", default: {}, null: false
     t.index ["phone_number"], name: "index_channel_whatsapp_on_phone_number", unique: true
     t.index ["phone_number_health_checked_at"], name: "index_channel_whatsapp_on_phone_number_health_checked_at"
   end
@@ -5202,6 +5261,8 @@ ActiveRecord::Schema[8.0].define(version: 2026_12_06_150017) do
     t.datetime "updated_at", null: false
     t.string "title"
     t.string "video_url"
+    t.string "agente"
+    t.string "botao"
   end
 
   create_table "portals", force: :cascade do |t|
@@ -5805,6 +5866,8 @@ ActiveRecord::Schema[8.0].define(version: 2026_12_06_150017) do
   add_foreign_key "autonomia_agent_tool_runs", "accounts"
   add_foreign_key "autonomia_agent_tools", "accounts"
   add_foreign_key "autonomia_agent_tools", "autonomia_agents", on_delete: :cascade
+  add_foreign_key "autonomia_agent_voice_versions", "accounts", on_delete: :cascade
+  add_foreign_key "autonomia_agent_voice_versions", "autonomia_agents", on_delete: :cascade
   add_foreign_key "autonomia_agents", "accounts"
   add_foreign_key "autonomia_agents", "users", column: "created_by_id"
   add_foreign_key "autonomia_agents", "users", column: "deleted_by_id", on_delete: :nullify
@@ -5878,6 +5941,7 @@ ActiveRecord::Schema[8.0].define(version: 2026_12_06_150017) do
   add_foreign_key "autonomia_guide_vigias", "accounts", on_delete: :cascade
   add_foreign_key "autonomia_guide_vigias", "users", column: "criado_por_id", on_delete: :nullify
   add_foreign_key "autonomia_insurance_connections", "accounts"
+  add_foreign_key "autonomia_planos_de_agente", "accounts", on_delete: :cascade
   add_foreign_key "autonomia_prontas_proxies", "accounts", on_delete: :cascade
   add_foreign_key "autonomia_prospecting_leads", "accounts", on_delete: :cascade
   add_foreign_key "autonomia_prospecting_leads", "autonomia_prospecting_company_profiles", column: "company_profile_id", on_delete: :nullify
@@ -6231,6 +6295,20 @@ ActiveRecord::Schema[8.0].define(version: 2026_12_06_150017) do
   add_foreign_key "whatsapp_template_profiles", "accounts", on_delete: :cascade
   add_foreign_key "whatsapp_template_profiles", "inboxes", on_delete: :cascade
   add_foreign_key "whatsapp_template_profiles", "users", column: "created_by_id", on_delete: :nullify
+  # no candidate create_trigger statement could be found, creating an adapter-specific one
+  execute(<<-SQL)
+CREATE OR REPLACE FUNCTION public.autonomia_aceites_de_agente_append_only()
+ RETURNS trigger
+ LANGUAGE plpgsql
+AS $function$ BEGIN RAISE EXCEPTION 'autonomia_aceites_de_agente: registro append-only, % recusado', TG_OP; END; $function$
+  SQL
+
+  # no candidate create_trigger statement could be found, creating an adapter-specific one
+  execute("CREATE TRIGGER autonomia_aceites_de_agente_append_only_row BEFORE DELETE OR UPDATE ON \"autonomia_aceites_de_agente\" FOR EACH ROW EXECUTE FUNCTION autonomia_aceites_de_agente_append_only()")
+
+  # no candidate create_trigger statement could be found, creating an adapter-specific one
+  execute("CREATE TRIGGER autonomia_aceites_de_agente_append_only_truncate BEFORE TRUNCATE ON \"autonomia_aceites_de_agente\" FOR EACH STATEMENT EXECUTE FUNCTION autonomia_aceites_de_agente_append_only()")
+
   # no candidate create_trigger statement could be found, creating an adapter-specific one
   execute(<<-SQL)
 CREATE OR REPLACE FUNCTION public.email_reputation_audit_append_only()

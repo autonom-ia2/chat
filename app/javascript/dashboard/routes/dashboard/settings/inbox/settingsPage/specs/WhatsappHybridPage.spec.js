@@ -78,6 +78,11 @@ const mountPage = () =>
         SidePanel: true,
         Switch: true,
         Checkbox: true,
+        PedirAjudaAEquipe: {
+          props: ['motivo', 'rotulo'],
+          template:
+            '<button data-pedir-ajuda :data-motivo="motivo" :data-rotulo="rotulo" />',
+        },
       },
     },
   });
@@ -280,8 +285,14 @@ describe('WhatsappHybridPage (chat#1487, gold standard)', () => {
 
     const panel = wrapper.find('[data-hybrid-preparing]');
     expect(panel.text()).toContain(`${KEY}.WAITING_IP.TITLE`);
-    expect(panel.text()).toContain(
-      'CONVERSA_CANAL.WHATSAPP_CAIU.CONEXAO.AJUDA_SE_QUISER|Vendas'
+    // #3868: "costuma levar até 10 minutos"; a Ajuda só aparece depois disso.
+    expect(panel.find('[data-pedir-ajuda]').exists()).toBe(false);
+    await vi.advanceTimersByTimeAsync(10 * 60 * 1000);
+    // #3731: o caminho até a equipe está ali, com o pedido já escrito. #3832: o link diz "Está demorando?".
+    const ajuda = wrapper.find('[data-hybrid-preparing] [data-pedir-ajuda]');
+    expect(ajuda.attributes('data-motivo')).toBe('PREPARANDO_NUMERO');
+    expect(ajuda.attributes('data-rotulo')).toBe(
+      'CANAIS_DE_ATENDIMENTO.CANAL.CONEXAO.DEMORANDO'
     );
     expect(panel.find('.animate-spin').exists()).toBe(false);
     expect(buttonWith(wrapper, `${KEY}.DISCONNECT`)).toBeUndefined();
@@ -509,7 +520,7 @@ describe('WhatsappHybridPage (chat#1487, gold standard)', () => {
     wrapper.unmount();
   });
 
-  it('#3407: after 10 minutes without the server, it keeps trying and also shows the way to Help with the inbox name', async () => {
+  it('#3407: after 10 minutes without the server, it keeps trying and also shows the link to ask support for help', async () => {
     WhatsappHybridAPI.show.mockRejectedValue({
       response: { status: 503, data: { error: 'engine_unavailable' } },
     });
@@ -520,8 +531,11 @@ describe('WhatsappHybridPage (chat#1487, gold standard)', () => {
     expect(wrapper.find('[data-hybrid-help]').exists()).toBe(false);
 
     await vi.advanceTimersByTimeAsync(60 * 1000);
-    expect(wrapper.find('[data-hybrid-help]').text()).toBe(
-      `${KEY}.HELP_AFTER_WAIT|Vendas`
+    // #3868: um link só, "Está demorando? Pedir ajuda ao suporte", como na parte nova.
+    const ajuda = wrapper.find('[data-hybrid-help]');
+    expect(ajuda.attributes('data-motivo')).toBe('CONEXAO_SEM_RESPOSTA');
+    expect(ajuda.attributes('data-rotulo')).toBe(
+      'CANAL_24H.FORA_DO_AR.DEMORANDO'
     );
     const calls = WhatsappHybridAPI.show.mock.calls.length;
 
@@ -712,7 +726,7 @@ describe('WhatsappHybridPage (chat#1487, gold standard)', () => {
         available: true,
         status: 'not_connected',
         connected: false,
-        same_number_inboxes: ['Vendas WhatsApp'],
+        same_number_inboxes: [{ id: 12, nome: 'Vendas WhatsApp' }],
       },
     });
     WhatsappHybridAPI.connect.mockResolvedValue({

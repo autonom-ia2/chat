@@ -86,7 +86,8 @@ class WhatsappHybrid::SessionManager
   # (WhatsappHybrid::DownAlert::CARENCIA, #2112): o WhatsApp fecha o websocket e o motor reconecta em segundos.
   def apply_status!(status, phone: nil)
     was_connected = connection.status == 'connected'
-    WhatsappProxy::Health.record_drop!(connection.session_name) if proxy_drop?(was_connected, status)
+    status = connection.estado_no_reinicio(status)
+    WhatsappProxy::Health.record_drop!(connection.session_name) if connection.queda_do_proxy?(was_connected, status)
     paired = status == 'connected' && fresh_pairing?
     connection.update!(status: status, connected_phone: phone || connection.connected_phone, status_checked_at: Time.current)
     WhatsappHybrid::ReachOut.paired!(connection) if paired
@@ -150,9 +151,6 @@ class WhatsappHybrid::SessionManager
     sync_remote_config!(fetch_remote, proxy_mode: :skip)
   end
 
-  # Sinal rápido de IP ruim (#1516): conectado → conectando/falhou. Aparelho desvinculado (QR) e pausa (#1487) não contam.
-  def proxy_drop?(was_connected, status) = was_connected && !connection.paused? && %w[connecting failed].include?(status)
-
   def clear_down_alert!
     WhatsappHybrid::DownAlert.new(connection).voltou!
     connection.update!(down_alerted_at: nil) if connection.down_alerted_at
@@ -186,11 +184,14 @@ class WhatsappHybrid::SessionManager
   end
 
   # proxy: bloco `config.proxy` do motor (com credencial) — vai só no corpo do pedido, nunca em log.
+  # c2yCalls (#3748): com "Atender ligações" ligada na caixa (Connection#atende_ligacoes?), a sessão que nasce de novo
+  # (conectar outra vez, novo QR) já nasce atendendo. Desligada, a chave não vai, e o motor mantém o que a sessão tem.
   def session_config(proxy = nil)
     {
       ignore: SESSION_IGNORE,
       webhooks: [{ url: connection.webhook_url, events: WEBHOOK_EVENTS, hmac: { key: connection.ensure_webhook_secret! } }],
-      proxy: proxy
+      proxy: proxy,
+      c2yCalls: ({ enabled: true } if connection.atende_ligacoes?)
     }.compact
   end
 

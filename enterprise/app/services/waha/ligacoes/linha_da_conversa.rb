@@ -25,9 +25,24 @@ module Waha::Ligacoes::LinhaDaConversa
     linha = achar(inbox, call_id)
     return if linha.nil?
 
-    atual = linha.content_attributes.to_h[SUMMARY_KEY].to_h
-    resumo = Waha::RichNative::Inbound::Call.summary(call_id.to_s, estado, atual['is_video'] == true, atual['at'])
-    resumo = resumo.merge(atual.slice(*Waha::RichNative::Inbound::Call::PAINEL_KEYS)).merge(extras.compact.stringify_keys)
-    Waha::RichNative::Inbound::Call.update_line!(linha, resumo)
+    Waha::RichNative::Inbound::Call.update_line!(linha) do |atual|
+      resumo = Waha::RichNative::Inbound::Call.summary(call_id.to_s, estado, atual['is_video'] == true, atual['at'])
+      resumo.merge(atual.slice(*Waha::RichNative::Inbound::Call::PAINEL_KEYS)).merge(extras.compact.stringify_keys)
+    end
+  end
+
+  # Acrescenta na linha sem mudar o estado dela (#3530: a agente não pôde atender, e a ligação segue tocando). Lê e
+  # grava sob a mesma trava: se o conector acabou de gravar "perdida" ou "encerrada", o estado novo fica e ganha o
+  # motivo, em vez de um "tocando" antigo apagar o fim da ligação.
+  def acrescentar!(inbox, call_id, extras)
+    linha = achar(inbox, call_id)
+    return if linha.nil?
+
+    linha.with_lock do
+      atual = linha.content_attributes.to_h[SUMMARY_KEY]
+      next unless Waha::RichNative::Inbound::Call.state_of(atual)
+
+      Waha::RichNative::Inbound::Call.update_line!(linha, atual.merge(extras.compact.stringify_keys))
+    end
   end
 end

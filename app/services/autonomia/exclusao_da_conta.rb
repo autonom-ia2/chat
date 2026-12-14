@@ -122,6 +122,7 @@ class Autonomia::ExclusaoDaConta # rubocop:disable Metrics/ClassLength
     ['Autonomia::Agents::AgentEvent', :por_conta],
     ['Autonomia::Agents::FaqSuggestion', :por_conta],
     ['Autonomia::Agents::InstructionVersion', :por_conta],
+    ['Autonomia::Agents::VoiceVersion', :por_conta],
     ['Autonomia::Agents::KnowledgeEntry', :por_conta],
     ['Autonomia::Agents::Source', :por_conta],
     # O material só de um post ou anúncio (#2487) aponta para o cuidado: a fonte sai antes, com o arquivo.
@@ -149,6 +150,8 @@ class Autonomia::ExclusaoDaConta # rubocop:disable Metrics/ClassLength
     ['Autonomia::Desempenho::Recomendacao', :por_conta], ['Autonomia::Desempenho::Rodada', :por_conta],
     ['Autonomia::Desempenho::Ficha', :por_conta],
     ['Autonomia::Insurance::Connection', :por_conta],
+    # Plano de cada agente da conta (#3719): preço, dias grátis e liberação. Ninguém aponta para ele ainda.
+    ['Autonomia::PlanoDeAgente', :por_conta],
     ['Autonomia::AccountLink', :por_conta],
     # Leituras da carteira (E6, #2899): o item guarda o PDF, então sai antes da leitura dele (a cascata do banco
     # apagaria a linha e deixaria o arquivo). Apólice e contato só anulam a coluna do item.

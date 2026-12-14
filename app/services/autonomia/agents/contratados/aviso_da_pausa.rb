@@ -9,6 +9,9 @@
 # - a equipe recebe uma mensagem PRIVADA, UMA vez por conversa (a marca `CHAVE` na própria nota): o cliente não recebe
 #   nada e nenhum modelo lê. O texto é do catálogo do fork e não leva dado de ninguém.
 #
+# #3719 PR 3a: vale também para o Agente de Cotação pausado ou bloqueado pelo super admin (`Operate.parado_desde`), com a
+# nota dele (a página da Cotação, não a do agente pronto; no bloqueio, quem resolve é a plataforma).
+#
 # Só quando a conversa estava com o agente: sem pessoa atribuída e com o contrato inteiro do turno, menos a pausa
 # (`Operate.vinculo_que_atenderia`). A trava da conversa e a marca seguram a nota em dobro: duas mensagens juntas do
 # cliente, ou um retry do job, não a repetem.
@@ -22,7 +25,7 @@ class Autonomia::Agents::Contratados::AvisoDaPausa
     return false if conversation.blank? || conversation.assignee_id.present?
 
     agent_inbox = ::Autonomia::Agents::Operate.vinculo_que_atenderia(conversation)
-    return false unless agent_inbox && ::Autonomia::Agents::Contratados::Gratis.pausado?(agent_inbox.agent)
+    return false unless agent_inbox && ::Autonomia::Agents::Operate.parado_desde(agent_inbox.agent)
 
     passou, nota = passar_e_notar(conversation, agent_inbox)
     if passou
@@ -65,12 +68,22 @@ class Autonomia::Agents::Contratados::AvisoDaPausa
     Messages::MessageBuilder.new(
       nil, conversation,
       ActionController::Parameters.new(
-        content: I18n.with_locale(conversation.account.locale) { I18n.t('autonomia.contratados.pausado.nota') },
+        content: I18n.with_locale(conversation.account.locale) { I18n.t(texto_da_nota(agent_inbox.agent)) },
         message_type: 'outgoing', private: true, sender_type: 'AgentBot', sender_id: agent_inbox.agent_bot_id,
         content_attributes: { CHAVE => true }
       )
     ).perform
   end
 
-  private_class_method :passar_e_notar, :postada?, :criar
+  def self.texto_da_nota(agent)
+    return 'autonomia.contratados.pausado.nota' unless agent.agent_type == 'insurance_quote'
+
+    if ::Autonomia::Insurance::Config.bloqueada?(agent.account)
+      'autonomia.contratados.pausado.nota_cotacao_bloqueada'
+    else
+      'autonomia.contratados.pausado.nota_cotacao'
+    end
+  end
+
+  private_class_method :passar_e_notar, :postada?, :criar, :texto_da_nota
 end

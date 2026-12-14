@@ -368,7 +368,7 @@
         "porta_parada": "{name} não está respondendo agora.",
         "piloto": "{name} está em teste e ainda não responde.",
         "lia": "{name} faz cotação e não responde comentários.",
-        "sem_chave": "Falta conectar a chave de IA desta conta. Sem ela, não respondo ninguém.",
+        "sem_chave": "Falta conectar a IA da conta. Sem ela, não respondo ninguém.",
         "sem_caixa": "Falta conectar o {rede}. Sem isso, não respondo ninguém.",
         "outra_conta": "Falta conectar o {rede}. Sem isso, não respondo ninguém.",
         "agentes_desligados": "Os agentes estão desligados nesta conta."
@@ -389,7 +389,7 @@
       "CHOOSE_OTHER": "Escolher outro agente",
       "OPEN": "Ir para a página de {name}",
       "BOTH": "Quem você escolher responde no Instagram e no Facebook.",
-      "CONNECT_KEY": "Conectar a chave",
+      "CONNECT_KEY": "Conectar a IA da conta",
       "CONNECT": "Conectar {rede}",
       "ONLY_PRIVATE": "Continuar só no privado",
       "ASK": "Peça a quem cuida da conta.",

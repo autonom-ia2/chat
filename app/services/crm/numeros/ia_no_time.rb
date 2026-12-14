@@ -14,6 +14,8 @@ class Crm::Numeros::IaNoTime
   FEATURE_RESPOSTA = 'agente_resposta'.freeze
   # #3225: as idas a mais do agente que leu a mensagem do meio do turno (Operate::LeituraNoTurno::FEATURE_DA_VOLTA).
   FEATURE_VOLTA = 'agente_resposta_volta'.freeze
+  # #3590: a pergunta de busca que o modelo pequeno reescreve a cada turno com conversa (RetrievalQuery::FEATURE).
+  FEATURE_BUSCA = 'agente_pergunta_da_busca'.freeze
   MAX_ROBOS = 50
 
   # ganhos: { ids: os cards ganhos no mês, moeda: a da tela, valor: false sem sales_value_view (#2075) };
@@ -108,7 +110,7 @@ class Crm::Numeros::IaNoTime
   end
 
   def custo
-    usd = Crm::AiUsageEvent.for_account(@account.id).where(feature: [FEATURE_RESPOSTA, FEATURE_VOLTA], created_at: @range)
+    usd = Crm::AiUsageEvent.for_account(@account.id).where(feature: [FEATURE_RESPOSTA, FEATURE_VOLTA, FEATURE_BUSCA], created_at: @range)
                            .sum(:cost_estimate).to_d
     taxa = Crm::Ai::ExchangeRate.current[:rate]
     valor, moeda = @moeda == 'BRL' && taxa.present? ? [usd * taxa.to_d, 'BRL'] : [usd, 'USD']

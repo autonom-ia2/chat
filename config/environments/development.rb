@@ -27,6 +27,9 @@ Rails.application.configure do
 
     config.cache_store = :null_store
   end
+  # Kit de demo em tela real (#3557): o painel e o Sidekiq da demo leem o mesmo cache (a capacidade do motor WAHA, que
+  # o Sidekiq grava e a tela lê), no Redis da própria demo. Sem a variável, fica o que está acima.
+  config.cache_store = :redis_cache_store, { url: ENV.fetch('DEMO_CACHE_REDIS_URL') } if ENV['DEMO_CACHE_REDIS_URL'].present?
   config.public_file_server.enabled = true
 
   # Store uploaded files on the local file system (see config/storage.yml for options).

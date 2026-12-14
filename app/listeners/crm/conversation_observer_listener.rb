@@ -78,7 +78,19 @@ class Crm::ConversationObserverListener < BaseListener
     Crm::Repasse.limpar!(conversation)
   end
 
+  # #3637: a ligação perdida e o resumo pronto reavaliam o card (Crm::ReavaliarPelaLigacaoJob). A recebida não: no toque
+  # ainda não há o que ler.
+  def ligacao_perdida(event) = reavaliar_pela_ligacao(event)
+  def ligacao_encerrada_com_resumo(event) = reavaliar_pela_ligacao(event)
+
   private
+
+  def reavaliar_pela_ligacao(event)
+    return unless Crm::Config.enabled?
+
+    call = event.data[:call]
+    Crm::ReavaliarPelaLigacaoJob.perform_later(call.conversation_id) if call&.conversation_id
+  end
 
   # Falha ao carimbar não pode custar a sincronização do card nem o registro de quem pegou o convite, que vêm logo
   # depois: fica no log.

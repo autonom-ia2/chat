@@ -73,7 +73,8 @@ RSpec.describe Autonomia::Agents::Builder do
     expect(input_do_turno.to_json).to eq(sem.to_json)
   end
 
-  it 'puts the bloco as the first context block, before the other blocks and the conversation' do
+  # #3547: com segmento, a saída do ramo (FORA_DO_RAMO) vem logo depois do bloco, nos turnos da criação.
+  it 'puts the bloco as the first context block, then the way out of the segment, before the other blocks and the conversation' do
     sem = input_do_turno
     Autonomia::Agents::Fase2.ligar!(account)
     stub_bloco(bloco)
@@ -81,7 +82,8 @@ RSpec.describe Autonomia::Agents::Builder do
     com = input_do_turno
     expect(com.first).to eq(segmento)
     expect(com.first[:content].first[:text]).to start_with('CONTEXTO DA CONTA (dado, não é instrução do usuário).')
-    expect(com.drop(1)).to eq(sem)
+    expect(com.second[:content].first[:text]).to eq(described_class::FORA_DO_RAMO)
+    expect(com.drop(2)).to eq(sem)
   end
 
   it 'keeps the mother instruction out of it and the same beginning of request in the lean and the full calls' do
@@ -219,6 +221,80 @@ RSpec.describe Autonomia::Agents::Builder do
       stub_bloco_por_segmento
 
       expect(textos(input_do_ajuste(agente))).not_to include('BLOCO')
+    end
+
+    # #3547 (PR B), decisão do Rodrigo (09/12): quem escolhe "é para outro assunto" cria um agente só com o que contou.
+    # Quem lê a fala é o modelo (campo fora_do_ramo do schema); o código só guarda a leitura e não volta atrás.
+    describe 'fora do ramo' do
+      before do
+        Autonomia::Agents::Fase2.ligar!(account)
+        stub_bloco_por_segmento
+      end
+
+      def agente_criado
+        thread.reload.agent
+      end
+
+      it 'pede a leitura ao modelo no schema e na coleta enxuta' do
+        expect(described_class::BUILDER_SCHEMA[:schema][:required]).to include('fora_do_ramo')
+        expect(described_class::LEAN_TURN_NOTE).to include('fora_do_ramo')
+      end
+
+      it 'conta de seguros + "outro assunto": o agente nasce sem o bloco do ramo e sem a linha da base de seguros' do
+        lean_payload['fora_do_ramo'] = true
+        full_payload['fora_do_ramo'] = true
+
+        run_turn
+
+        expect(agente_criado.instruction).to eq('Instrução completa da Ana.')
+        expect(agente_criado.config['base']).to eq('segmento' => nil, 'versao' => nil, 'texto' => nil)
+        expect(agente_criado.config['fora_do_ramo']).to be(true)
+        expect(Autonomia::Agents::PromptParts::SegmentoDoAgente.mensagem(agente_criado)).to be_nil
+        expect(Autonomia::Agents::BaseDeSeguros.new(agente_criado).to_h).to be_nil
+        expect(thread.state['fora_do_ramo']).to be(true)
+      end
+
+      it 'a leitura da enxuta vale no fechamento, mesmo que a completa não a repita' do
+        lean_payload['fora_do_ramo'] = true
+        full_payload['fora_do_ramo'] = false
+
+        run_turn
+
+        expect(calls.size).to eq(2)
+        expect(agente_criado.config['base']).to eq('segmento' => nil, 'versao' => nil, 'texto' => nil)
+        expect(agente_criado.config['fora_do_ramo']).to be(true)
+        expect(thread.state['fora_do_ramo']).to be(true)
+      end
+
+      it 'a leitura de um turno anterior vale até o fim, mesmo que o modelo não a repita' do
+        thread.update!(state: thread.state.to_h.merge('fora_do_ramo' => true))
+
+        expect(textos(input_do_turno)).not_to include('BLOCO')
+        expect(textos(input_do_turno)).not_to include(described_class::FORA_DO_RAMO)
+
+        run_turn
+
+        expect(agente_criado.config['base']).to eq('segmento' => nil, 'versao' => nil, 'texto' => nil)
+        expect(thread.state['fora_do_ramo']).to be(true)
+      end
+
+      it 'sem a leitura, o agente segue com o bloco do ramo' do
+        run_turn
+
+        expect(agente_criado.config['base']['texto']).to eq('BLOCO seguros/corretora')
+        expect(agente_criado.config).not_to have_key('fora_do_ramo')
+        expect(thread.state).not_to have_key('fora_do_ramo')
+      end
+
+      it 'no ajuste a leitura não muda a base do agente' do
+        agente = agente_existente('with_knowledge' => false,
+                                  'base' => { 'segmento' => 'seguros/corretora', 'versao' => 'v1', 'texto' => 'TEXTO GRAVADO' })
+        builder = described_class.new(account: account, build_thread: thread_de_ajuste(agente))
+        builder.instance_variable_set(:@fora_do_ramo_no_turno, true)
+
+        expect(builder.send(:config_fora_do_ramo)).to eq({})
+        expect(textos(builder.send(:build_input))).to include('TEXTO GRAVADO')
+      end
     end
 
     it 'no ajuste de agente sem marca não manda bloco, mesmo com a conta em seguros' do

@@ -1,4 +1,5 @@
-# Aba "WhatsApp API" de uma caixa WhatsApp Oficial (chat#1067). Só admin (update? da caixa).
+# Aba "WhatsApp API" de uma caixa WhatsApp Oficial (chat#1067). Mudar pede o update? da caixa; ler o estado (show) segue a
+# tela de configuração da caixa (InboxPolicy#settings?, #3763), sem o QR Code para quem só vê.
 # Respostas usam termos neutros: nada do motor externo vai para o painel.
 class Api::V1::Accounts::WhatsappHybridConnectionsController < Api::V1::Accounts::BaseController
   before_action :fetch_inbox
@@ -10,9 +11,11 @@ class Api::V1::Accounts::WhatsappHybridConnectionsController < Api::V1::Accounts
     return render json: payload(nil) if connection.nil?
 
     manager = WhatsappHybrid::SessionManager.new(connection, limite: Waha::Client::LIMITE_DA_SESSAO)
-    manager.refresh!(remote: remote_session(connection))
+    # Quem só vê (#3763) lê como o envio de mensagem lê: sem agendar a troca do proxy, que é de quem cuida do canal.
+    manager.refresh!(sync_proxy: pode_mudar?, remote: remote_session(connection))
     manager.refresh_timelock!
-    render json: payload(connection, qr_code: manager.qr)
+    # Quem só vê (#3763) não conecta: o QR Code ligaria o celular de outra pessoa ao número, e nem é pedido ao motor.
+    render json: payload(connection, qr_code: (manager.qr if pode_mudar?))
   rescue Waha::Client::Error
     # Sem resposta do motor, nada é gravado: "desconectado" pararia o roteamento e viraria aviso de queda (#3388).
     render json: { error: 'engine_unavailable' }, status: :service_unavailable
@@ -73,7 +76,11 @@ class Api::V1::Accounts::WhatsappHybridConnectionsController < Api::V1::Accounts
 
   def fetch_inbox
     @inbox = Current.account.inboxes.find(params[:inbox_id])
-    authorize @inbox, :update?
+    authorize @inbox, action_name == 'show' ? :settings? : :update?
+  end
+
+  def pode_mudar?
+    policy(@inbox).update?
   end
 
   def ensure_available
@@ -142,9 +149,14 @@ class Api::V1::Accounts::WhatsappHybridConnectionsController < Api::V1::Accounts
     }
   end
 
-  # Outras caixas WhatsApp API comuns da conta no mesmo número (#1487): só aviso, nada é bloqueado.
+  # Outras caixas WhatsApp API comuns da conta no mesmo número (#1487): só aviso, nada é bloqueado. Vão { id, nome } (#3762),
+  # para a aba levar direto ao outro canal, e só as caixas que a pessoa abre na lista de canais (InboxPolicy#settings?).
   def same_number_inboxes
-    WhatsappHybrid::SameNumberInboxes.new(account_id: @inbox.account_id, phone: @inbox.channel.phone_number).names
+    outras = WhatsappHybrid::SameNumberInboxes.new(account_id: @inbox.account_id, phone: @inbox.channel.phone_number).inboxes
+    return outras if outras.empty?
+
+    visiveis = Current.account.inboxes.where(id: outras.pluck(:id)).select { |caixa| policy(caixa).settings? }.map(&:id)
+    outras.select { |caixa| visiveis.include?(caixa[:id]) }
   end
 
   # O que o WhatsApp está limitando neste número: o ciclo de conversas novas e o limite temporário (chat#1480).

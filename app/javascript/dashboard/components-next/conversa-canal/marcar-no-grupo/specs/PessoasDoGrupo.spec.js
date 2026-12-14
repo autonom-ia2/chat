@@ -19,6 +19,12 @@ const PESSOAS = prepararPessoas(
     { id: '2@lid', name: 'Bruno Lima', phone_number: '+5511900000002' },
     { id: '3@lid', name: '<img src=x onerror=alert(1)>', phone_number: null },
     { id: '4@lid', name: null, phone_number: '+5511900000004' },
+    {
+      id: '5@lid',
+      name: 'Ciro Lima',
+      phone_number: '+5511900000005',
+      salvo_como: 'Marcos <b>Antigo</b>',
+    },
   ],
   () => ''
 );
@@ -65,6 +71,24 @@ describe('PessoasDoGrupo', () => {
     expect(tela.emitted('select')[0][0]).toMatchObject({ id: '2@lid' });
   });
 
+  it('mostra o nome que a conversa mostra, com o do painel e o telefone embaixo (#3743)', async () => {
+    abrir();
+    await buscar('marcos');
+
+    expect(lista().textContent).toContain('Ciro Lima');
+    expect(lista().textContent).toContain(
+      'Salvo como Marcos <b>Antigo</b> · +55 11 90000-0005'
+    );
+    expect(lista().querySelector('b')).toBeNull();
+    expect(lista().textContent).not.toContain('Bruno Lima');
+    document.dispatchEvent(new KeyboardEvent('keydown', { key: 'Enter' }));
+    await flushPromises();
+    expect(tela.emitted('select')[0][0]).toMatchObject({
+      id: '5@lid',
+      rotulo: '@Ciro Lima',
+    });
+  });
+
   it('nome vindo de fora aparece como texto, nunca como HTML', () => {
     abrir();
 
@@ -104,10 +128,19 @@ describe('PessoasDoGrupo', () => {
     expect(tela.emitted('close')).toEqual([['an']]);
   });
 
+  it('grupo sem ninguém para mostrar: explica por quê e oferece continuar', () => {
+    abrir({ pessoas: [] });
+    expect(lista().textContent).toContain(
+      'Ainda não dá para marcar ninguém aqui.'
+    );
+    expect(lista().textContent).not.toContain('Ninguém com esse nome');
+    expect(lista().textContent).toContain('Continuar escrevendo');
+  });
+
   it('ninguém com esse nome: oferece continuar, e um espaço já segue a frase', async () => {
     abrir();
     await buscar('zeca');
-    expect(lista().textContent).toContain('Ninguém com esse nome no grupo.');
+    expect(lista().textContent).toContain('Ninguém com esse nome na lista.');
     expect(lista().textContent).toContain('Continuar escrevendo');
     expect(tela.emitted('close')).toBeUndefined();
 

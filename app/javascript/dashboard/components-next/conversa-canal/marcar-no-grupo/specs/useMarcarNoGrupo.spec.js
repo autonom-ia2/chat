@@ -101,6 +101,20 @@ describe('useMarcarNoGrupo', () => {
     expect(PessoasDoGrupoAPI.daConversa).toHaveBeenCalledTimes(2);
   });
 
+  it('grupo sem ninguém para marcar: pergunta de novo depois de 1 minuto (#3743)', async () => {
+    vi.useFakeTimers({ toFake: ['Date'] });
+    PessoasDoGrupoAPI.daConversa.mockResolvedValueOnce({
+      data: { payload: [], complete: true },
+    });
+    await grupo.value.carregar();
+    await grupo.value.carregar();
+    expect(PessoasDoGrupoAPI.daConversa).toHaveBeenCalledTimes(1);
+
+    vi.setSystemTime(Date.now() + 60 * 1000);
+    await grupo.value.carregar();
+    expect(PessoasDoGrupoAPI.daConversa).toHaveBeenCalledTimes(2);
+  });
+
   it('falhou: avisa, e o próximo @ tenta de novo', async () => {
     PessoasDoGrupoAPI.daConversa.mockRejectedValueOnce(new Error('503'));
     await grupo.value.carregar();

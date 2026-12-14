@@ -14,6 +14,10 @@ import ReplyBox from '../ReplyBox.vue';
 import AttachmentsPreview from '../../AttachmentsPreview.vue';
 import WhatsappTemplates from '../WhatsappTemplates/Modal.vue';
 import JanelaDeEmojis from 'dashboard/components-next/emoji/JanelaDeEmojis.vue';
+import {
+  ANOTAR_LIGACAO,
+  ESCREVER_PARA_O_CLIENTE,
+} from 'dashboard/components-next/conversa-canal/ligacao/ligacao';
 
 // #2113: a conversa do Instagram com a cara do Direct vem da MessagesView (provide);
 // aqui ela fica desligada, como sem a tela, e cada teste do Instagram a liga.
@@ -502,6 +506,115 @@ describe('ReplyBox', () => {
         editorId: 'draft-1-REPLY',
         modelValue: 'half typed reply',
       });
+    });
+  });
+
+  describe('#3508: Anotar o que foi combinado na ligação', () => {
+    const anotar = async drafts => {
+      const { wrapper, store } = mountWith({
+        inbox: { channel_type: 'Channel::WebWidget' },
+        chat: { can_reply: true, status: 'open' },
+        drafts,
+      });
+      await nextTick();
+      emitter.emit(ANOTAR_LIGACAO, 'Combinado na ligação das 14:02: ');
+      await flushPromises();
+      return { wrapper, store };
+    };
+
+    it('abre a nota privada já começada, e a resposta guardada fica', async () => {
+      const { wrapper, store } = await anotar({
+        'draft-1-REPLY': 'resposta pela metade',
+      });
+
+      expect(topPanel(wrapper).mode).toBe(REPLY_EDITOR_MODES.NOTE);
+      expect(wrapper.vm.message).toBe('Combinado na ligação das 14:02: ');
+      expect(store.getters['draftMessages/get']('draft-1-REPLY')).toBe(
+        'resposta pela metade'
+      );
+    });
+
+    it('o que já estava na nota fica, e o começo entra embaixo', async () => {
+      const { wrapper } = await anotar({ 'draft-1-NOTE': 'ligar amanhã' });
+
+      expect(wrapper.vm.message).toBe(
+        'ligar amanhã\n\nCombinado na ligação das 14:02: '
+      );
+    });
+  });
+
+  describe('#3530: Escrever para o cliente, da ligação', () => {
+    it('na nota privada, volta para "Responder" antes de pôr a mensagem pronta', async () => {
+      const { wrapper } = mountWith({
+        inbox: { channel_type: 'Channel::WebWidget' },
+        chat: { can_reply: true, status: 'open' },
+      });
+      await nextTick();
+      emitter.emit(ANOTAR_LIGACAO, 'Combinado: ');
+      await flushPromises();
+      expect(topPanel(wrapper).mode).toBe(REPLY_EDITOR_MODES.NOTE);
+
+      const inserida = vi.fn();
+      const aceito = vi.fn();
+      emitter.on(BUS_EVENTS.INSERT_INTO_RICH_EDITOR, inserida);
+      emitter.emit(ESCREVER_PARA_O_CLIENTE, {
+        texto: 'Oi! Vi que você ligou.',
+        aceito,
+      });
+      await flushPromises();
+      emitter.off(BUS_EVENTS.INSERT_INTO_RICH_EDITOR, inserida);
+
+      expect(topPanel(wrapper).mode).toBe(REPLY_EDITOR_MODES.REPLY);
+      expect(inserida).toHaveBeenCalledWith('Oi! Vi que você ligou.');
+      expect(aceito).toHaveBeenCalled();
+    });
+
+    it('com a resposta ao cliente travada, o texto não vai para a nota', async () => {
+      const { wrapper } = mountWith({
+        inbox: { channel_type: 'Channel::WebWidget' },
+        chat: { can_reply: false, status: 'open' },
+      });
+      await nextTick();
+
+      const inserida = vi.fn();
+      const aceito = vi.fn();
+      emitter.on(BUS_EVENTS.INSERT_INTO_RICH_EDITOR, inserida);
+      emitter.emit(ESCREVER_PARA_O_CLIENTE, {
+        texto: 'Oi! Vi que você ligou.',
+        aceito,
+      });
+      await flushPromises();
+      emitter.off(BUS_EVENTS.INSERT_INTO_RICH_EDITOR, inserida);
+
+      expect(inserida).not.toHaveBeenCalled();
+      // O cartão da ligação continua, com o botão, para tentar de novo depois de atribuir.
+      expect(aceito).not.toHaveBeenCalled();
+      expect(wrapper.vm.message).toBe('');
+    });
+
+    it('gravando um áudio, o texto não some: o áudio fica e o cartão também', async () => {
+      const { wrapper } = mountWith({
+        inbox: { channel_type: 'Channel::WebWidget' },
+        chat: { can_reply: true, status: 'open' },
+      });
+      await nextTick();
+      wrapper.vm.showAudioRecorder = true;
+      wrapper.vm.isRecordingAudio = true;
+      await nextTick();
+
+      const inserida = vi.fn();
+      const aceito = vi.fn();
+      emitter.on(BUS_EVENTS.INSERT_INTO_RICH_EDITOR, inserida);
+      emitter.emit(ESCREVER_PARA_O_CLIENTE, {
+        texto: 'Oi! Vi que você ligou.',
+        aceito,
+      });
+      await flushPromises();
+      emitter.off(BUS_EVENTS.INSERT_INTO_RICH_EDITOR, inserida);
+
+      expect(inserida).not.toHaveBeenCalled();
+      expect(aceito).not.toHaveBeenCalled();
+      expect(wrapper.vm.isRecordingAudio).toBe(true);
     });
   });
 

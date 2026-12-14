@@ -45,17 +45,24 @@ class Autonomia::Agents::Contratados::Contratar
   # `COMPORTAMENTOS`) entram quando vêm; nil = não veio (quem chama sem eles não grava nem apaga o que está guardado).
   # As perguntas ligadas (`Perguntas.conferir`) também.
   def self.conferir!(account:, modelo:, nome_agente:, nome_corretora:, sobre_corretora:, # rubocop:disable Metrics/ParameterLists
-                     horario_equipe: nil, comportamento: nil, perguntas: nil)
+                     horario_equipe: nil, comportamento: nil, perguntas: nil, nomes: true)
     raise Recusado, 'indisponivel' unless Autonomia::Agents::Contratados.liberado?(account, modelo)
 
+    valores = nomes ? nomes_conferidos(nome_agente, nome_corretora, sobre_corretora) : {}
+    valores.merge(horario_conferido(horario_equipe)).merge(comportamento_conferido(comportamento))
+           .merge(perguntas_conferidas(modelo, perguntas))
+  end
+
+  # #3574: `nomes: false` (a troca só do resto, `DadosDaCorretora`) não confere os nomes guardados, que não mudam: um
+  # nome antigo fora da regra de hoje não pode travar a troca do horário ou das perguntas.
+  def self.nomes_conferidos(nome_agente, nome_corretora, sobre_corretora)
     valores = { 'nome_agente' => nome_agente, 'nome_corretora' => nome_corretora, 'sobre_corretora' => sobre_corretora }
               .transform_values { |valor| valor.to_s.strip }
     CAMPOS.each do |campo, tamanho|
       raise Recusado.new(campo, campo: campo) unless tamanho.cover?(valores[campo].length)
       raise Recusado.new('marcador', campo: campo) if Autonomia::Agents::Contratados::Instrucao.marcador_dentro?(valores[campo])
     end
-    valores.merge(horario_conferido(horario_equipe)).merge(comportamento_conferido(comportamento))
-           .merge(perguntas_conferidas(modelo, perguntas))
+    valores
   end
 
   def self.horario_conferido(horario)
@@ -73,6 +80,7 @@ class Autonomia::Agents::Contratados::Contratar
 
     { COMPORTAMENTO => comportamento.to_s }
   end
+
   def self.perguntas_conferidas(modelo, perguntas)
     return {} if perguntas.nil?
 
@@ -81,7 +89,7 @@ class Autonomia::Agents::Contratados::Contratar
 
     { PERGUNTAS => ligadas }
   end
-  private_class_method :horario_conferido, :comportamento_conferido, :perguntas_conferidas
+  private_class_method :nomes_conferidos, :horario_conferido, :comportamento_conferido, :perguntas_conferidas
 
   # rubocop:disable Metrics/ParameterLists
   def initialize(account:, user:, modelo:, nome_agente:, nome_corretora:, sobre_corretora:, horario_equipe: nil,
@@ -100,9 +108,11 @@ class Autonomia::Agents::Contratados::Contratar
     valores = self.class.conferir!(account: @account, modelo: @chave, **@dados)
     raise Recusado, 'sem_chave_de_ia' unless Autonomia::Agents::Contratados.disponivel?(@account, @chave)
 
+    comeco_anterior = Autonomia::Agents::Contratados::Gratis.inicio(@account, @chave)
     agente = ActiveRecord::Base.transaction do
       novo = criar_agente!(valores)
       incluir_prontas!(novo)
+      gravar_plano!(comeco_anterior)
       novo
     end
     Autonomia::Agents::Contratados::SemearBaseJob.perform_later(agente.id)
@@ -125,6 +135,19 @@ class Autonomia::Agents::Contratados::Contratar
     agente.instruction = Autonomia::Agents::Contratados::Instrucao.renderizar(agente)
     agente.save!(context: %i[create ativacao])
     agente
+  end
+
+  # #3719: a primeira contratação do modelo na conta grava o plano com o preço e os dias da instalação de agora, que
+  # não mudam mais, e o começo dos dias grátis (o primeiro contratado do modelo, que pode ser este). A conta liberada
+  # pelo super admin nasce com o plano liberado. Recontratar não muda o plano que já existe. Quem já tinha contratado
+  # antes do plano existir (`comeco_anterior`) grava o preço que a tela lhe mostrava (`Gratis.preco_sem_plano`).
+  def gravar_plano!(comeco_anterior)
+    gratis = Autonomia::Agents::Contratados::Gratis
+    Autonomia::PlanosDeAgente.comecar!(
+      account: @account, agente: @chave, origem: 'contratacao', gratis_desde: gratis.inicio(@account, @chave),
+      liberado: Autonomia::Agents::Contratados::Liberacao.liberado?(@account, @chave),
+      preco: gratis.preco_sem_plano(@chave, comeco_anterior)
+    )
   end
 
   # A pronta recusada aqui só acontece com a fonte desligada na conta entre a conferência e o "Incluir": a contratação

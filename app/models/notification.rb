@@ -57,8 +57,11 @@ class Notification < ApplicationRecord
     # Upgrade 4.19.1: the upstream uses 9 for this one, which the fork already gave to crm_followup_reminder.
     voice_call_missed: 15,
     # #3326 — the WhatsApp of a WAHA inbox went down or came back (the actor is the `Waha::Conexao`). In-app only.
-    whatsapp_conexao: 16
-
+    whatsapp_conexao: 16,
+    # #3508 — the account's OpenAI key was refused or ran out of credit (the actor is the `crm_kanban_ai` hook). In-app only.
+    ia_da_conta: 17,
+    # #3719 PR 4 — the quote agent's last free day or pause (the actor is the account's `Autonomia::PlanoDeAgente`). In-app only.
+    cotacao_plano: 18
   }.freeze
 
   enum :notification_type, NOTIFICATION_TYPES
@@ -67,6 +70,8 @@ class Notification < ApplicationRecord
   prepend Carteira::NotificacaoDaRenovacao
   # #3326 — the same for the WhatsApp connection of a WAHA inbox.
   prepend Waha::NotificacaoDaConexao
+  # #3719 PR 4 — the same for the quote agent's plan.
+  prepend Autonomia::NotificacaoDoPlano
 
   before_create :set_last_activity_at
   after_create_commit :process_notification_delivery, :dispatch_create_event

@@ -3,37 +3,29 @@
 require 'rails_helper'
 
 RSpec.describe Featurable do
-  it 'appends assisted Instagram onboarding enabled by default without changing previous bit positions' do
+  # #3860: a conexão assistida do Instagram foi aposentada. A entrada fica no lugar (a posição do bit é gravada no banco),
+  # desligada para conta nova e fora do Super Admin.
+  it 'keeps the retired Instagram assisted onboarding in place, off by default and deprecated' do
     index = described_class::FEATURE_LIST.index { |item| item['name'] == 'instagram_assisted_onboarding' }
     feature = described_class::FEATURE_LIST[index]
-    expect(feature).to include('name' => 'instagram_assisted_onboarding', 'enabled' => true, 'column' => 'feature_flags_ext_1')
+    expect(feature).to include('name' => 'instagram_assisted_onboarding', 'enabled' => false, 'deprecated' => true,
+                               'column' => 'feature_flags_ext_1')
     previous = described_class.feature_flag_mappings_for(described_class::FEATURE_LIST[0...index])
     expect(described_class::FEATURES_BY_COLUMN['feature_flags']).to eq(previous['feature_flags'])
     expect(described_class::FEATURES_BY_COLUMN['feature_flags_ext_1'].slice(*previous['feature_flags_ext_1'].keys))
       .to eq(previous['feature_flags_ext_1'])
   end
 
-  it 'enables the feature on new accounts through account defaults without enabling the Instagram channel' do
-    defaults = described_class::FEATURE_LIST.map do |feature|
-      feature['name'] == 'channel_instagram' ? feature.merge('enabled' => false) : feature
-    end
-    InstallationConfig.find_or_initialize_by(name: 'ACCOUNT_LEVEL_FEATURE_DEFAULTS').update!(value: defaults)
-    account = create(:account)
-    expect(account.feature_enabled?('instagram_assisted_onboarding')).to be true
-    expect(account.feature_enabled?('channel_instagram')).to be false
+  it 'does not turn the retired Instagram assisted onboarding on for new accounts' do
+    InstallationConfig.find_or_initialize_by(name: 'ACCOUNT_LEVEL_FEATURE_DEFAULTS').update!(value: described_class::FEATURE_LIST)
+
+    expect(create(:account).feature_enabled?('instagram_assisted_onboarding')).to be false
   end
 
-  it 'adds the ON default through normal ConfigLoader sync without rewriting existing account bits' do
-    defaults = described_class::FEATURE_LIST.reject { |feature| feature['name'] == 'instagram_assisted_onboarding' }
-    InstallationConfig.find_or_initialize_by(name: 'ACCOUNT_LEVEL_FEATURE_DEFAULTS').update!(value: defaults)
-    existing = create(:account)
-    previous_bits = existing.attributes.slice('feature_flags', 'feature_flags_ext_1')
+  it 'leaves out of the Super Admin list the retired Instagram assisted onboarding' do
+    regular, premium = SuperAdmin::AccountFeaturesHelper.partition_features(create(:account).all_features)
 
-    ConfigLoader.new.process
-
-    expect(create(:account).feature_enabled?('instagram_assisted_onboarding')).to be true
-    expect(existing.reload.attributes.slice('feature_flags', 'feature_flags_ext_1')).to eq(previous_bits)
-    expect(existing.feature_enabled?('instagram_assisted_onboarding')).to be false
+    expect((regular.keys + premium.keys).map(&:first)).not_to include('instagram_assisted_onboarding')
   end
 
   describe '.feature_flag_mappings_for' do
@@ -208,6 +200,46 @@ RSpec.describe Featurable do
       expect(conta.reload.feature_ext2_one?).to be(true)
       expect(conta.feature_ext1_one?).to be(false)
       expect(conta.feature_flags_ext_1).to eq(0)
+    end
+  end
+
+  # #3759: a porta oficial só atende com a channel_voice. Ligar só a porta (pela tela ou por SQL) não deixa a caixa da
+  # API oficial sem ligação: a channel_voice conta como ligada enquanto a porta estiver.
+  describe 'implies' do
+    let(:account) { create(:account) }
+
+    before do
+      account.disable_features!('channel_voice', 'voz_porta_oficial')
+      account.reload
+    end
+
+    it 'maps voz_porta_oficial as implying channel_voice' do
+      expect(described_class::IMPLIED_BY['channel_voice']).to eq(['voz_porta_oficial'])
+    end
+
+    it 'turns channel_voice on in every read while voz_porta_oficial is on, without touching its bit' do
+      account.update_columns(feature_flags_ext_3: account.feature_flags_ext_3 | 2048) # rubocop:disable Rails/SkipsModelValidations
+      account.reload
+
+      expect(account.feature_channel_voice?).to be(false)
+      expect(account.feature_enabled?('channel_voice')).to be(true)
+      expect(account.feature_enabled?(:channel_voice)).to be(true)
+      expect(account.enabled_features).to include('channel_voice' => true)
+    end
+
+    it 'gives channel_voice back to its own bit when voz_porta_oficial is turned off' do
+      account.enable_features!('voz_porta_oficial')
+      account.disable_features!('voz_porta_oficial')
+
+      expect(account.reload.feature_enabled?('channel_voice')).to be(false)
+    end
+
+    it 'lets the official WhatsApp inbox take calls with only voz_porta_oficial on' do
+      account.enable_features!('voz_porta_oficial')
+      channel = create(:channel_whatsapp, account: account, provider: 'whatsapp_cloud', sync_templates: false,
+                                          validate_provider_config: false)
+
+      expect(channel.reload.voice_available?).to be(true)
     end
   end
 end

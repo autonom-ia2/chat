@@ -87,6 +87,17 @@ RSpec.describe Autonomia::Agents::Operate::Responder do
     expect(historico.pluck(:content)).not_to include('nota interna', 'atribuída')
   end
 
+  # #3759: o cartão da ligação da API oficial é gravado como mensagem do cliente ("WhatsApp Call"). Não é fala dele nem
+  # conta como interação; a ligação chega ao turno pela memória (LinhaDoTempo.contexto).
+  it 'o cartão da ligação da API oficial não entra nem ocupa uma interação do cliente' do
+    conversar(config::HISTORY_MAX_INTERACOES)
+    create(:message, account: account, inbox: inbox, conversation: conversation, message_type: :incoming,
+                     content_type: :voice_call, content: 'WhatsApp Call', created_at: inicio + 500.minutes)
+
+    expect(historico.pluck(:content)).not_to include('WhatsApp Call')
+    expect(historico.first[:content]).to eq('cliente 0')
+  end
+
   it 'o teto de mensagens segura a lista quando o agente fala demais, e ficam as mais recentes' do
     stub_const('Autonomia::Agents::Config::HISTORY_MAX_MESSAGES', 10)
     conversar(5)

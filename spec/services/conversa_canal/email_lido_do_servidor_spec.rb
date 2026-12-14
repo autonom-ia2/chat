@@ -59,7 +59,7 @@ RSpec.describe ConversaCanal::EmailLidoDoServidor do
   before do
     account.enable_features!(ConversaCanal::EmailLido::FLAG)
     limpar_cache
-    allow(Net::IMAP).to receive(:new).and_return(imap)
+    allow(EmailConexao::ServidorInformado).to receive(:imap).and_return(imap)
     allow(imap).to receive(:authenticate)
     allow(imap).to receive(:select).with('INBOX')
     allow(imap).to receive(:logout)

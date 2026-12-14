@@ -5888,7 +5888,7 @@
           }
         },
         "QUANDO_TEXTO": "Sometimes it still goes as text: when someone from the team is in the conversation, when the number is not the official one, or when the customer has not replied for more than a day.",
-        "SEM_CHAVE": "To send voice, add your company's AI key in Integrations → CRM Kanban AI. Until then, the follow-up goes as text.",
+        "SEM_CHAVE": "To send voice, connect the account's AI in Settings › Integrations › Account AI. Until then, the follow-up goes as text.",
         "RESUMO": {
           "cliente": "As voice for those who send voice.",
           "texto": "Always as text.",

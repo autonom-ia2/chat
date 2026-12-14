@@ -18,16 +18,28 @@ import NextButton from 'dashboard/components-next/button/Button.vue';
 import Input from 'dashboard/components-next/input/Input.vue';
 import ComboBox from 'dashboard/components-next/combobox/ComboBox.vue';
 import languages from 'dashboard/components/widgets/conversation/advancedFilterItems/languages.js';
+import { IDIOMAS_WHATSAPP } from 'dashboard/routes/dashboard/crm/components/card/campos/idiomasWhatsApp';
 import ConfirmTemplateUpdateDialog from './components/ConfirmTemplateUpdateDialog.vue';
 
 const props = defineProps({
   inbox: { type: Object, required: true },
 });
 
-const { t } = useI18n();
+const { t, locale } = useI18n();
 const store = useStore();
 const labels = useMapGetter('labels/getLabels');
 const { captainEnabled } = useCaptain();
+
+// New surveys start in the panel's language, not in English. The button text
+// and the template language come from the same locale so they always agree.
+const defaultButtonText = t('INBOX_MGMT.CSAT.BUTTON_TEXT.DEFAULT');
+// Only a code WhatsApp accepts for templates (the panel's "pt" is not one)
+// that the language picker below can also show.
+const canBeTemplateLanguage = code =>
+  IDIOMAS_WHATSAPP.includes(code) && languages.some(({ id }) => id === code);
+const defaultTemplateLanguage = canBeTemplateLanguage(locale.value)
+  ? locale.value
+  : 'en';
 
 const { isAWhatsAppChannel, isATwilioWhatsAppChannel } = useInbox(
   props.inbox?.id
@@ -48,9 +60,9 @@ const state = reactive({
   csatSurveyEnabled: false,
   displayType: 'emoji',
   message: '',
-  templateButtonText: 'Please rate us',
+  templateButtonText: defaultButtonText,
   surveyRuleOperator: 'contains',
-  templateLanguage: 'en',
+  templateLanguage: defaultTemplateLanguage,
 });
 
 const templateStatus = ref(null);
@@ -152,8 +164,9 @@ const initializeState = () => {
   const {
     display_type: displayType = CSAT_DISPLAY_TYPES.EMOJI,
     message = '',
-    button_text: buttonText = 'Please rate us',
-    language = 'en',
+    button_text: buttonText = defaultButtonText,
+    // A template already at Meta keeps its own language.
+    language = csat_config.template?.language || defaultTemplateLanguage,
     survey_rules: surveyRules = {},
   } = csat_config;
 

@@ -7,7 +7,7 @@ RSpec.describe Autonomia::Agents::Knowledge::Processors::Pptx do
 
   # ActiveStorage delega #download dinamicamente (method_missing -> blob); verified double não o vê.
   let(:source) { double('source', reference: 'deck.pptx', source_type: 'pptx', file: file) } # rubocop:disable RSpec/VerifiedDoubles
-  let(:file) { double('attachment', attached?: true, download: pptx_bytes) } # rubocop:disable RSpec/VerifiedDoubles
+  let(:file) { anexo_de_teste(pptx_bytes) }
   let(:arquivos) { {} }
   let(:pptx_bytes) { build_pptx(arquivos) }
 

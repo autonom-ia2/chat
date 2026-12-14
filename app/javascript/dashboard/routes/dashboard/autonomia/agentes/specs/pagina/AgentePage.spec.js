@@ -2,6 +2,7 @@ import { nextTick, reactive } from 'vue';
 import { mount, flushPromises } from '@vue/test-utils';
 import AgentePage from '../../pages/AgentePage.vue';
 import { comNotaDaGaveta, semMensagens } from './i18nDaNota';
+import { cenarioPrecisaDeVoce } from './cenarioPrecisaDeVoce';
 
 // T07 · página do agente: estados (carregando, erro, não existe, parado, sem canal, escrito à mão,
 // sem números, sem conversas), permissões, gavetas pelo :tab antigo, Parar/Voltar a atender,
@@ -889,6 +890,77 @@ describe('AgentePage', () => {
         wrapper.unmount();
       });
 
+      // #3543 — o site cuja página não abriu de novo tem o cartão montado na tela (utils/siteLido.js): o quadro conta
+      // igual à gaveta.
+      it('counts the card of a site page that did not open again, like the drawer', async () => {
+        materialApi.get.mockResolvedValue({ data: { problemas: [] } });
+        store.state.getCurrentAccountId = 1;
+        store.state['accounts/getAccount'] = () => ({
+          autonomia_agents_fase2: true,
+        });
+        const wrapper = await montar();
+        store.state['autonomiaSources/getKnowledgeSources'] = [
+          {
+            id: 5,
+            source_type: 'link',
+            reference: 'https://loja.com.br',
+            status: 'ready',
+            review: { status: 'accepted', reviewed_at: '2026-12-10' },
+            metadata: {
+              site: {
+                lidas: [{ titulo: 'Loja', url: 'https://loja.com.br/' }],
+                caiu: [{ titulo: '', url: 'https://loja.com.br/precos' }],
+                desistiu: true,
+              },
+            },
+          },
+        ];
+        await flushPromises();
+        expect(
+          wrapper
+            .findComponent({ name: 'PaginaBlocos' })
+            .props('problemasNoMaterial')
+        ).toBe(1);
+        wrapper.unmount();
+      });
+
+      // #3672 — o mesmo cenário do PrecisaDeVoce.spec.js: o quadro diz o N que a gaveta percorre ("1 de N"). O site que
+      // não deixa ler conta; o que o sistema ainda vai tentar e as páginas sem o que ler (#3665) não.
+      it('counts the same queue the drawer walks', async () => {
+        const { fontes, problemas, esperados } = cenarioPrecisaDeVoce(
+          Date.now()
+        );
+        materialApi.get.mockResolvedValue({ data: { problemas } });
+        store.state.getCurrentAccountId = 1;
+        store.state['accounts/getAccount'] = () => ({
+          autonomia_agents_fase2: true,
+        });
+        const wrapper = await montar();
+        store.state['autonomiaSources/getKnowledgeSources'] = fontes;
+        await flushPromises();
+        expect(
+          wrapper
+            .findComponent({ name: 'PaginaBlocos' })
+            .props('problemasNoMaterial')
+        ).toBe(esperados.length);
+        // #3675 — a gaveta recebe a fila que a página contou, no mesmo relógio: os dois números não divergem.
+        wrapper
+          .findComponent({ name: 'PaginaBlocos' })
+          .vm.$emit('abrir', 'sabe');
+        await flushPromises();
+        const gaveta = wrapper.findComponent({ name: 'GavetaOQueSabe' });
+        expect(gaveta.props('fila').map(item => item.id)).toEqual(esperados);
+        // "Ler as que faltaram" num site: a página o tira da fila na hora, e o quadro acompanha.
+        gaveta.vm.$emit('continuou', 5);
+        await flushPromises();
+        expect(
+          wrapper
+            .findComponent({ name: 'PaginaBlocos' })
+            .props('problemasNoMaterial')
+        ).toBe(gaveta.props('fila').length);
+        wrapper.unmount();
+      });
+
       it('does not read the checks without the Fase 2', async () => {
         const wrapper = await comMaterial(false);
         expect(materialApi.get).not.toHaveBeenCalled();
@@ -1059,6 +1131,31 @@ describe('AgentePage', () => {
         'foto',
       ]);
       expect(faqApi.list).not.toHaveBeenCalled();
+      wrapper.unmount();
+    });
+
+    // #3518: as escolhas da corretora ficam em "Corretora e equipe", e cada "Alterar" abre a gaveta daquela parte.
+    it('shows the brokerage and team block of the quoting agent and opens its drawer', async () => {
+      preparar({
+        agente: bia({
+          agent_type: 'insurance_quote',
+          cotacao: {
+            nome_corretora: 'Corretora Exemplo',
+            comportamento: 'consultivo',
+            horario: 'de segunda a sexta, das 09h às 18h',
+          },
+        }),
+      });
+      const wrapper = await montar();
+      expect(no('[data-corretora-e-equipe]').textContent).toContain(
+        'Corretora Exemplo'
+      );
+      expect(no('[data-linha="jeito"]')).toBeNull();
+      await clicar('[data-alterar-corretora]');
+      expect(no('[data-campo="nome_corretora"]').value).toBe(
+        'Corretora Exemplo'
+      );
+      expect(no('[data-salvar-cotacao]')).not.toBeNull();
       wrapper.unmount();
     });
 

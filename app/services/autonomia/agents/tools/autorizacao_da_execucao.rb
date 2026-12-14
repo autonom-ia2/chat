@@ -32,8 +32,9 @@ module Autonomia::Agents::Tools::AutorizacaoDaExecucao
 
   # O vínculo autorizado AGORA, lido do banco a cada chamada — nunca memoizado: quem memoizava
   # publicava, depois de segundos de download, com a autorização de antes dele (Codex, rodada 7).
+  # #3719 decisão 16: a execução que nasceu antes da pausa ou do bloqueio ainda publica.
   def vinculo_autorizado(conversation)
-    ::Autonomia::Agents::Operate.authorized_agent_inbox(conversation)
+    ::Autonomia::Agents::Operate.authorized_agent_inbox(conversation, iniciado_em: @run.created_at)
   end
 
   # O vínculo autorizado agora é o MESMO que aceitou a execução? A conversa pode ter mudado de caixa

@@ -1,6 +1,8 @@
 // #1181 PR3 — regras da página do agente (protótipo T07–T17) que não dependem de tela.
 
+import { ACEITA_MATERIAL, ehMaterial } from 'dashboard/helper/tiposDeMaterial';
 import { estadoDeAtendimento } from './estadoDoAgente';
+import { enderecoCurto, nomeDoSiteLido } from './siteLido';
 
 export const GAVETA = {
   TESTAR: 'testar',
@@ -15,6 +17,8 @@ export const GAVETA = {
   FERRAMENTAS: 'ferramentas',
   // #3211 — os dados da corretora e o acesso à seguradora do agente contratado.
   CONTRATADO: 'contratado',
+  // #3518 — as escolhas da Lia (cotação): a corretora, o jeito de atender e o horário da equipe.
+  COTACAO: 'cotacao',
 };
 
 // O `:tab` da página antiga (links do Guia, da Central e de favoritos) abre a gaveta equivalente.
@@ -54,9 +58,6 @@ export const estadoDeOperacao = agente => estadoDeAtendimento(agente);
 export const podeMudarConversando = agente =>
   !ehManual(agente) && !ehCotacao(agente) && !ehContratado(agente);
 
-// O agente recebe a agenda da IA (#1196): o servidor manda `booking_available: false` quando não.
-export const recebeAgenda = agente => agente?.booking_available !== false;
-
 // Quem vê "Ferramentas": o SuperAdmin que gerencia, em qualquer tipo de agente (cotação e interno inclusive), como a
 // aba do painel antigo (AgentPanelPage). Com a flag agente_ferramentas_delegadas (#1430), também o administrador e quem
 // tem a chave autonomia_tools_manage (`ferramentas`), mesmo sem Editar em Agentes; a Lia (cotação) fica de fora, com a
@@ -65,7 +66,7 @@ export const ehSuperAdmin = usuario => usuario?.type === 'SuperAdmin';
 
 // Gavetas que cada tipo de agente e cada papel podem abrir. Quem só vê testa e lê; a cotação mostra
 // só nome, foto, horário, estado e números; o interno não tem canal. A agenda (#1253) só abre para
-// quem gerencia, com a agenda nova na conta e para o agente que recebe a agenda. Ferramentas, só
+// quem gerencia, com a agenda nova na conta (todo agente recebe a agenda desde o #3505). Ferramentas, só
 // para o SuperAdmin que gerencia e, com a flag da conta, para quem tem a chave de ferramentas.
 // #3211 — o contratado tem a gaveta própria (dados da corretora e acesso), o canal, o teste, a base só para ler e
 // foto e nome; nada de Instruções, Versões, Conversas nem Ferramentas (a API recusa para ele). #3505: a agenda, com a
@@ -84,26 +85,33 @@ const DO_CONTRATADO_SO_LEITURA = [GAVETA.TESTAR, GAVETA.SABE];
 export const gavetasPermitidas = (
   agente,
   podeGerenciar,
-  { agendaNova = false, superAdmin = false, ferramentas: chave = false } = {}
+  {
+    agendaNova = false,
+    superAdmin = false,
+    ferramentas: chave = false,
+    cotacao: alteraCotacao = false,
+  } = {}
 ) => {
   if (agente?.so_comentarios) return podeGerenciar ? [GAVETA.FOTO] : [];
   if (ehContratado(agente)) {
     if (!podeGerenciar) return [...DO_CONTRATADO_SO_LEITURA];
-    return [
-      ...DO_CONTRATADO,
-      ...(agendaNova && recebeAgenda(agente) ? [GAVETA.AGENDA] : []),
-    ];
+    return [...DO_CONTRATADO, ...(agendaNova ? [GAVETA.AGENDA] : [])];
   }
   // #3504: a Lia ganha as gavetas da página base (o que sabe e a agenda); a instrução e as versões continuam travadas.
+  // #3518: e a das escolhas da corretora (GAVETA.COTACAO), só para quem também gerencia a Cotação (`cotacao`: a chave
+  // `insurance_manage`, que o PATCH pede); sem ela, nem o `?gaveta=cotacao` abre uma gaveta que não salvaria.
+  // #3574: e só ela basta (o servidor não pede o Editar em Agentes para as escolhas da Lia).
   if (ehCotacao(agente)) {
     const daCotacao = podeGerenciar && superAdmin ? [GAVETA.FERRAMENTAS] : [];
-    if (!podeGerenciar) return [GAVETA.SABE];
+    if (!podeGerenciar)
+      return [GAVETA.SABE, ...(alteraCotacao ? [GAVETA.COTACAO] : [])];
     return [
       GAVETA.SABE,
       GAVETA.ONDE,
       GAVETA.VOLTAR,
       GAVETA.FOTO,
-      ...(agendaNova && recebeAgenda(agente) ? [GAVETA.AGENDA] : []),
+      ...(alteraCotacao ? [GAVETA.COTACAO] : []),
+      ...(agendaNova ? [GAVETA.AGENDA] : []),
       ...daCotacao,
     ];
   }
@@ -116,7 +124,7 @@ export const gavetasPermitidas = (
     GAVETA.FOTO,
     GAVETA.INSTRUCOES,
     ...(ehInterno(agente) ? [] : [GAVETA.ONDE, GAVETA.VOLTAR]),
-    ...(agendaNova && recebeAgenda(agente) ? [GAVETA.AGENDA] : []),
+    ...(agendaNova ? [GAVETA.AGENDA] : []),
     ...ferramentas,
   ];
   return [...leitura, ...escrita];
@@ -132,15 +140,23 @@ export const quandoDoAgente = agente => {
 export const chaveDoQuando = janela =>
   (QUANDO.includes(janela) ? janela : 'always').toUpperCase();
 
-// Arquivos e sites (protótipo T09): o limite de 25 MB bate com Source::MAX_FILE_BYTES.
+// Arquivos e sites (protótipo T09): o limite de 25 MB bate com Source::MAX_FILE_BYTES (o agente de comentários usa só ele).
 export const MAX_ARQUIVO = 25 * 1024 * 1024;
+// #3540 — Word, PowerPoint, planilha e PDF têm teto de leitura e vão até 50 MB; o texto, até 25 MB. A regra mora no
+// servidor (Source::Formatos.teto_do_arquivo), que confere de novo: aqui só poupa o envio do que seria recusado.
+const COM_TETO_DE_LEITURA = ['docx', 'pptx', 'xlsx', 'pdf'];
+export const tetoEmMb = nome =>
+  COM_TETO_DE_LEITURA.includes(String(nome).split('.').pop().toLowerCase())
+    ? 50
+    : 25;
+export const passaDoTeto = ({ name, size }) =>
+  size > tetoEmMb(name) * 1024 * 1024;
 export const MAX_FONTES = 30;
 // #3306 — o arquivo do agente que só responde comentários, conferido antes de mandar (bate com CriarAgente::TIPOS). Devolve
 // a chave do texto do erro, ou vazio.
-export const TIPOS_ARQUIVO = ['pdf', 'docx', 'xlsx', 'txt', 'md', 'json'];
-export const ACEITA_ARQUIVO = TIPOS_ARQUIVO.map(tipo => `.${tipo}`).join(',');
+export const ACEITA_ARQUIVO = ACEITA_MATERIAL;
 export const erroDoArquivo = ({ name, size }) => {
-  if (!TIPOS_ARQUIVO.includes(name.split('.').pop().toLowerCase())) {
+  if (!ehMaterial(name)) {
     return 'AGENTS.AGENTE_DO_POST.SABE.MATERIAL.ERRO_ENVIO';
   }
   return size > MAX_ARQUIVO ? 'AGENTS.JORNADA.PAGINA.SABE.GRANDE' : '';
@@ -180,8 +196,14 @@ export const estadoDaFonte = fonte => {
 
 export const ehSite = fonte => fonte?.source_type === 'link';
 
-export const nomeDaFonte = fonte =>
-  fonte?.reference || fonte?.external_link || '';
+// #3543 — o site lido inteiro é chamado pelo domínio ("hub2you.ai"), sem https:// nem ?utm=. #3675 — o site que não foi
+// lido inteiro, pelo endereço curto ("loja.com.br/precos"). O endereço que não existe aparece inteiro onde é mostrado
+// (o erro costuma estar no caminho): quem mostra usa o `reference`.
+export const nomeDaFonte = fonte => {
+  const endereco = fonte?.reference || fonte?.external_link || '';
+  if (!ehSite(fonte)) return endereco;
+  return nomeDoSiteLido(fonte) || enderecoCurto(endereco);
+};
 
 // Frase de cada versão da instrução (DECISOES.md item 6): só o que a API tem.
 // #1428 — criar e ajustar conversando dizem o mesmo. As versões 'base' (o estado de antes da primeira

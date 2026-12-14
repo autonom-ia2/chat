@@ -29,6 +29,10 @@ vi.mock('../../components/carteira/SegurosDaFicha.vue', () => {
   carteira.pecasBaixadas = [...carteira.pecasBaixadas, 'SegurosDaFicha'];
   return { default: { render: () => null } };
 });
+// #3509 — o "Ligar" do WhatsApp da caixa WAHA pergunta ao servidor se aparece; aqui fica de fora.
+vi.mock('dashboard/components-next/call/waha/BotaoLigarWaha.vue', () => ({
+  default: { render: () => null },
+}));
 // #3071 — o "Ligar" é o VoiceCallButton da casa (ele decide se aparece).
 vi.mock('dashboard/components-next/Contacts/VoiceCallButton.vue', () => ({
   default: { props: ['phone'], template: '<button data-ligar />' },

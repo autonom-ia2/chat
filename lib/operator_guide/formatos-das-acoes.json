@@ -114,8 +114,8 @@
     "controller": "api/v1/accounts/autonomia/agents/sources#destroy",
     "origem": [
       "app/controllers/api/v1/accounts/autonomia/agents/sources_controller.rb:33",
-      "app/controllers/api/v1/accounts/autonomia/agents/sources_controller.rb:173",
-      "app/controllers/api/v1/accounts/autonomia/agents/sources_controller.rb:177"
+      "app/controllers/api/v1/accounts/autonomia/agents/sources_controller.rb:226",
+      "app/controllers/api/v1/accounts/autonomia/agents/sources_controller.rb:230"
     ],
     "sem_corpo": true
   },
@@ -133,8 +133,8 @@
     "completo": true,
     "controller": "api/v1/accounts/autonomia/agents#destroy",
     "origem": [
-      "app/controllers/api/v1/accounts/autonomia/agents_controller.rb:97",
-      "app/controllers/api/v1/accounts/autonomia/agents_controller.rb:137"
+      "app/controllers/api/v1/accounts/autonomia/agents_controller.rb:104",
+      "app/controllers/api/v1/accounts/autonomia/agents_controller.rb:144"
     ],
     "sem_corpo": true
   },
@@ -148,10 +148,10 @@
     "completo": true,
     "controller": "api/v1/accounts/autonomia/agents#avatar",
     "origem": [
-      "app/controllers/api/v1/accounts/autonomia/agents_controller.rb:102",
-      "app/controllers/api/v1/accounts/autonomia/agents_controller.rb:114",
-      "app/controllers/api/v1/accounts/autonomia/agents_controller.rb:112",
-      "app/controllers/api/v1/accounts/autonomia/agents_controller.rb:137"
+      "app/controllers/api/v1/accounts/autonomia/agents_controller.rb:109",
+      "app/controllers/api/v1/accounts/autonomia/agents_controller.rb:121",
+      "app/controllers/api/v1/accounts/autonomia/agents_controller.rb:119",
+      "app/controllers/api/v1/accounts/autonomia/agents_controller.rb:144"
     ],
     "sem_corpo": false
   },
@@ -188,7 +188,7 @@
     "controller": "api/v1/accounts/autonomia/insurance/connection#destroy",
     "modelo": "Autonomia::Insurance::Connection",
     "origem": [
-      "app/controllers/api/v1/accounts/autonomia/insurance/connection_controller.rb:49",
+      "app/controllers/api/v1/accounts/autonomia/insurance/connection_controller.rb:55",
       "app/controllers/api/v1/accounts/autonomia/insurance/base_controller.rb:19"
     ],
     "sem_corpo": false
@@ -540,7 +540,7 @@
     "modelo": "Message",
     "origem": [
       "enterprise/app/controllers/enterprise/api/v1/accounts/conversations/messages_controller.rb:2",
-      "app/controllers/api/v1/accounts/conversations/messages_controller.rb:133",
+      "app/controllers/api/v1/accounts/conversations/messages_controller.rb:136",
       "app/controllers/api/v1/accounts/conversations/base_controller.rb:8"
     ],
     "sem_corpo": false
@@ -942,8 +942,8 @@
     "controller": "api/v1/accounts/email_oauth_apps#destroy",
     "modelo": "AccountEmailOauthApp",
     "origem": [
-      "app/controllers/api/v1/accounts/email_oauth_apps_controller.rb:33",
-      "app/controllers/api/v1/accounts/email_oauth_apps_controller.rb:41"
+      "app/controllers/api/v1/accounts/email_oauth_apps_controller.rb:36",
+      "app/controllers/api/v1/accounts/email_oauth_apps_controller.rb:44"
     ],
     "sem_corpo": true
   },
@@ -973,8 +973,8 @@
     "controller": "api/v1/accounts/inboxes#destroy",
     "modelo": "Inbox",
     "origem": [
-      "app/controllers/api/v1/accounts/inboxes_controller.rb:105",
-      "app/controllers/api/v1/accounts/inboxes_controller.rb:122"
+      "app/controllers/api/v1/accounts/inboxes_controller.rb:114",
+      "app/controllers/api/v1/accounts/inboxes_controller.rb:131"
     ],
     "sem_corpo": true
   },
@@ -984,7 +984,7 @@
     "modelo": "Inbox",
     "origem": [
       "app/controllers/api/v1/accounts/inboxes_controller.rb:34",
-      "app/controllers/api/v1/accounts/inboxes_controller.rb:122"
+      "app/controllers/api/v1/accounts/inboxes_controller.rb:131"
     ],
     "sem_corpo": true
   },
@@ -993,8 +993,8 @@
     "controller": "api/v1/accounts/inboxes#disable_whatsapp_api_campaigns",
     "modelo": "Inbox",
     "origem": [
-      "app/controllers/api/v1/accounts/inboxes_controller.rb:95",
-      "app/controllers/api/v1/accounts/inboxes_controller.rb:122"
+      "app/controllers/api/v1/accounts/inboxes_controller.rb:104",
+      "app/controllers/api/v1/accounts/inboxes_controller.rb:131"
     ],
     "sem_corpo": true
   },
@@ -1310,8 +1310,8 @@
     "completo": true,
     "controller": "api/v1/accounts/whatsapp_hybrid_connections#destroy",
     "origem": [
-      "app/controllers/api/v1/accounts/whatsapp_hybrid_connections_controller.rb:67",
-      "app/controllers/api/v1/accounts/whatsapp_hybrid_connections_controller.rb:75"
+      "app/controllers/api/v1/accounts/whatsapp_hybrid_connections_controller.rb:70",
+      "app/controllers/api/v1/accounts/whatsapp_hybrid_connections_controller.rb:78"
     ],
     "sem_corpo": true
   },
@@ -3834,13 +3834,13 @@
     "envelope": "agent",
     "modelo": "Autonomia::Agents::Agent",
     "origem": [
-      "app/controllers/api/v1/accounts/autonomia/agents_controller.rb:83",
-      "app/controllers/api/v1/accounts/autonomia/agents_controller.rb:218",
+      "app/controllers/api/v1/accounts/autonomia/agents_controller.rb:85",
+      "app/controllers/api/v1/accounts/autonomia/agents_controller.rb:191",
       "app/controllers/concerns/autonomia/modo_do_agente.rb:30",
-      "app/controllers/api/v1/accounts/autonomia/agents_controller.rb:302",
-      "app/controllers/api/v1/accounts/autonomia/agents_controller.rb:254",
-      "app/controllers/api/v1/accounts/autonomia/agents_controller.rb:171",
-      "app/controllers/api/v1/accounts/autonomia/agents_controller.rb:137"
+      "app/controllers/api/v1/accounts/autonomia/agents_controller.rb:277",
+      "app/controllers/api/v1/accounts/autonomia/agents_controller.rb:227",
+      "app/controllers/concerns/autonomia/instrucao_mantida_no_pedido.rb:17",
+      "app/controllers/api/v1/accounts/autonomia/agents_controller.rb:144"
     ],
     "sem_corpo": false
   },
@@ -3854,10 +3854,10 @@
     "completo": true,
     "controller": "api/v1/accounts/autonomia/agents#avatar",
     "origem": [
-      "app/controllers/api/v1/accounts/autonomia/agents_controller.rb:102",
-      "app/controllers/api/v1/accounts/autonomia/agents_controller.rb:114",
-      "app/controllers/api/v1/accounts/autonomia/agents_controller.rb:112",
-      "app/controllers/api/v1/accounts/autonomia/agents_controller.rb:137"
+      "app/controllers/api/v1/accounts/autonomia/agents_controller.rb:109",
+      "app/controllers/api/v1/accounts/autonomia/agents_controller.rb:121",
+      "app/controllers/api/v1/accounts/autonomia/agents_controller.rb:119",
+      "app/controllers/api/v1/accounts/autonomia/agents_controller.rb:144"
     ],
     "sem_corpo": false
   },
@@ -3884,16 +3884,16 @@
     "controller": "api/v1/accounts/autonomia/automacoes#update",
     "modelo": "Autonomia::Automacao::Definicao",
     "origem": [
-      "app/controllers/api/v1/accounts/autonomia/automacoes_controller.rb:69",
-      "app/controllers/api/v1/accounts/autonomia/automacoes_controller.rb:162",
-      "app/controllers/api/v1/accounts/autonomia/automacoes_controller.rb:171",
-      "app/controllers/api/v1/accounts/autonomia/automacoes_controller.rb:75",
-      "app/controllers/api/v1/accounts/autonomia/automacoes_controller.rb:74",
-      "app/controllers/api/v1/accounts/autonomia/automacoes_controller.rb:247",
+      "app/controllers/api/v1/accounts/autonomia/automacoes_controller.rb:71",
+      "app/controllers/api/v1/accounts/autonomia/automacoes_controller.rb:164",
+      "app/controllers/api/v1/accounts/autonomia/automacoes_controller.rb:173",
+      "app/controllers/api/v1/accounts/autonomia/automacoes_controller.rb:77",
+      "app/controllers/api/v1/accounts/autonomia/automacoes_controller.rb:76",
+      "app/controllers/api/v1/accounts/autonomia/automacoes_controller.rb:249",
+      "app/controllers/api/v1/accounts/autonomia/automacoes_controller.rb:235",
       "app/controllers/api/v1/accounts/autonomia/automacoes_controller.rb:233",
-      "app/controllers/api/v1/accounts/autonomia/automacoes_controller.rb:231",
-      "app/controllers/api/v1/accounts/autonomia/automacoes_controller.rb:70",
-      "app/controllers/api/v1/accounts/autonomia/automacoes_controller.rb:143"
+      "app/controllers/api/v1/accounts/autonomia/automacoes_controller.rb:72",
+      "app/controllers/api/v1/accounts/autonomia/automacoes_controller.rb:145"
     ],
     "sem_corpo": false
   },
@@ -4022,6 +4022,47 @@
       "app/controllers/api/v1/accounts/autonomia/ferramentas_prontas_controller.rb:112",
       "app/controllers/api/v1/accounts/autonomia/ferramentas_prontas_controller.rb:110",
       "app/controllers/api/v1/accounts/autonomia/ferramentas_prontas_controller.rb:153"
+    ],
+    "sem_corpo": false
+  },
+  "PATCH autonomia/insurance/quote_agent": {
+    "campos": {
+      "about_broker": {},
+      "behavior": {},
+      "broker_name": {},
+      "business_hours": {},
+      "name": {
+        "nao_pode_ficar_vazio": true,
+        "tipo": "string"
+      },
+      "questions": {},
+      "team_hours": {
+        "campos": {
+          "close_hour": {},
+          "close_minutes": {},
+          "closed_all_day": {},
+          "day_of_week": {},
+          "open_all_day": {},
+          "open_hour": {},
+          "open_minutes": {}
+        },
+        "tipo": "objeto"
+      }
+    },
+    "completo": false,
+    "controller": "api/v1/accounts/autonomia/insurance/quote_agent#update",
+    "corpo_plano": true,
+    "envelope": "quote_agent",
+    "modelo": "Autonomia::Agents::Agent",
+    "motivos": [
+      "leitura crua sem tipo: questions"
+    ],
+    "origem": [
+      "app/controllers/api/v1/accounts/autonomia/insurance/quote_agent_controller.rb:47",
+      "app/controllers/api/v1/accounts/autonomia/insurance/quote_agent_controller.rb:70",
+      "app/controllers/api/v1/accounts/autonomia/insurance/quote_agent_controller.rb:99",
+      "app/controllers/api/v1/accounts/autonomia/insurance/quote_agent_controller.rb:77",
+      "app/controllers/api/v1/accounts/autonomia/insurance/quote_agent_controller.rb:53"
     ],
     "sem_corpo": false
   },
@@ -5298,7 +5339,7 @@
     "modelo": "Message",
     "origem": [
       "app/controllers/api/v1/accounts/conversations/messages_controller.rb:26",
-      "app/controllers/api/v1/accounts/conversations/messages_controller.rb:133",
+      "app/controllers/api/v1/accounts/conversations/messages_controller.rb:136",
       "app/controllers/api/v1/accounts/conversations/base_controller.rb:8"
     ],
     "sem_corpo": false
@@ -7128,6 +7169,8 @@
       "redirect_uri": {
         "tipo": "string"
       },
+      "segredo_vence_em": {},
+      "segredo_vence_estimado": {},
       "tenant_id": {
         "padrao_do_texto": "\\A(?:common|organizations|consumers|\\h{8}-\\h{4}-\\h{4}-\\h{4}-\\h{12}|[a-z0-9][a-z0-9.-]*\\.[a-z]{2,})\\z"
       }
@@ -7136,9 +7179,9 @@
     "controller": "api/v1/accounts/email_oauth_apps#update",
     "modelo": "AccountEmailOauthApp",
     "origem": [
-      "app/controllers/api/v1/accounts/email_oauth_apps_controller.rb:23",
-      "app/controllers/api/v1/accounts/email_oauth_apps_controller.rb:59",
-      "app/controllers/api/v1/accounts/email_oauth_apps_controller.rb:41"
+      "app/controllers/api/v1/accounts/email_oauth_apps_controller.rb:26",
+      "app/controllers/api/v1/accounts/email_oauth_apps_controller.rb:73",
+      "app/controllers/api/v1/accounts/email_oauth_apps_controller.rb:44"
     ],
     "sem_corpo": false
   },
@@ -7599,13 +7642,13 @@
     "controller": "api/v1/accounts/inboxes#update",
     "modelo": "Inbox",
     "origem": [
-      "app/controllers/api/v1/accounts/inboxes_controller.rb:54",
-      "app/controllers/api/v1/accounts/inboxes_controller.rb:145",
-      "app/controllers/api/v1/accounts/inboxes_controller.rb:243",
+      "app/controllers/api/v1/accounts/inboxes_controller.rb:63",
+      "app/controllers/api/v1/accounts/inboxes_controller.rb:154",
+      "app/controllers/api/v1/accounts/inboxes_controller.rb:268",
       "enterprise/app/controllers/concerns/whatsapp_calling_actions.rb:33",
+      "app/controllers/api/v1/accounts/inboxes_controller.rb:254",
       "app/controllers/api/v1/accounts/inboxes_controller.rb:229",
-      "app/controllers/api/v1/accounts/inboxes_controller.rb:204",
-      "app/controllers/api/v1/accounts/inboxes_controller.rb:122",
+      "app/controllers/api/v1/accounts/inboxes_controller.rb:131",
       "app/controllers/api/v1/accounts/concerns/bandwidth_configuration.rb:17",
       "app/controllers/api/v1/accounts/concerns/bandwidth_configuration.rb:37",
       "app/controllers/api/v1/accounts/concerns/bandwidth_configuration.rb:9",
@@ -9003,11 +9046,11 @@
     "controller": "api/v1/accounts/whatsapp_hybrid_connections#update",
     "modelo": "WhatsappHybrid::Connection",
     "origem": [
-      "app/controllers/api/v1/accounts/whatsapp_hybrid_connections_controller.rb:28",
-      "app/controllers/api/v1/accounts/whatsapp_hybrid_connections_controller.rb:97",
+      "app/controllers/api/v1/accounts/whatsapp_hybrid_connections_controller.rb:31",
       "app/controllers/api/v1/accounts/whatsapp_hybrid_connections_controller.rb:104",
-      "app/controllers/api/v1/accounts/whatsapp_hybrid_connections_controller.rb:102",
-      "app/controllers/api/v1/accounts/whatsapp_hybrid_connections_controller.rb:75"
+      "app/controllers/api/v1/accounts/whatsapp_hybrid_connections_controller.rb:111",
+      "app/controllers/api/v1/accounts/whatsapp_hybrid_connections_controller.rb:109",
+      "app/controllers/api/v1/accounts/whatsapp_hybrid_connections_controller.rb:78"
     ],
     "sem_corpo": false
   },
@@ -11517,12 +11560,12 @@
     "envelope": "agent",
     "modelo": "Autonomia::Agents::Agent",
     "origem": [
-      "app/controllers/api/v1/accounts/autonomia/agents_controller.rb:46",
-      "app/controllers/api/v1/accounts/autonomia/agents_controller.rb:218",
-      "app/controllers/api/v1/accounts/autonomia/agents_controller.rb:302",
-      "app/controllers/api/v1/accounts/autonomia/agents_controller.rb:254",
+      "app/controllers/api/v1/accounts/autonomia/agents_controller.rb:47",
+      "app/controllers/api/v1/accounts/autonomia/agents_controller.rb:191",
+      "app/controllers/api/v1/accounts/autonomia/agents_controller.rb:277",
+      "app/controllers/api/v1/accounts/autonomia/agents_controller.rb:227",
       "app/controllers/concerns/autonomia/modo_do_agente.rb:30",
-      "app/controllers/api/v1/accounts/autonomia/agents_controller.rb:47"
+      "app/controllers/api/v1/accounts/autonomia/agents_controller.rb:48"
     ],
     "sem_corpo": false
   },
@@ -11643,6 +11686,7 @@
   },
   "POST autonomia/agents/:agent_id/sources": {
     "campos": {
+      "continua_de": {},
       "external_link": {
         "tipo": "string"
       },
@@ -11663,7 +11707,9 @@
           "link",
           "pdf",
           "xlsx",
+          "csv",
           "docx",
+          "pptx",
           "json",
           "txt",
           "md",
@@ -11697,32 +11743,45 @@
     },
     "modelo": "Autonomia::Agents::Source",
     "motivos": [
-      "leitura crua sem tipo: descriptor.kind"
+      "leitura crua sem tipo: continua_de (repassada a @agent.sources.da_agente.find_by), descriptor.kind"
     ],
     "origem": [
       "app/controllers/api/v1/accounts/autonomia/agents/sources_controller.rb:10",
-      "app/controllers/api/v1/accounts/autonomia/agents/sources_controller.rb:181",
-      "app/controllers/api/v1/accounts/autonomia/agents/sources_controller.rb:86",
-      "app/controllers/api/v1/accounts/autonomia/agents/sources_controller.rb:143",
-      "app/controllers/api/v1/accounts/autonomia/agents/sources_controller.rb:141",
-      "app/controllers/api/v1/accounts/autonomia/agents/sources_controller.rb:130",
-      "app/controllers/api/v1/accounts/autonomia/agents/sources_controller.rb:101",
+      "app/controllers/api/v1/accounts/autonomia/agents/sources_controller.rb:234",
+      "app/controllers/api/v1/accounts/autonomia/agents/sources_controller.rb:92",
       "app/controllers/api/v1/accounts/autonomia/agents/sources_controller.rb:100",
       "app/controllers/api/v1/accounts/autonomia/agents/sources_controller.rb:99",
-      "app/controllers/api/v1/accounts/autonomia/agents/sources_controller.rb:173"
+      "app/controllers/api/v1/accounts/autonomia/agents/sources_controller.rb:136",
+      "app/controllers/api/v1/accounts/autonomia/agents/sources_controller.rb:196",
+      "app/controllers/api/v1/accounts/autonomia/agents/sources_controller.rb:194",
+      "app/controllers/api/v1/accounts/autonomia/agents/sources_controller.rb:115",
+      "app/controllers/api/v1/accounts/autonomia/agents/sources_controller.rb:111",
+      "app/controllers/api/v1/accounts/autonomia/agents/sources_controller.rb:110",
+      "app/controllers/api/v1/accounts/autonomia/agents/sources_controller.rb:183",
+      "app/controllers/api/v1/accounts/autonomia/agents/sources_controller.rb:151",
+      "app/controllers/api/v1/accounts/autonomia/agents/sources_controller.rb:150",
+      "app/controllers/api/v1/accounts/autonomia/agents/sources_controller.rb:149",
+      "app/controllers/api/v1/accounts/autonomia/agents/sources_controller.rb:226"
     ],
     "sem_corpo": false
   },
   "POST autonomia/agents/:agent_id/sources/:id/resync": {
+    "campos": {
+      "so_a_colada": {
+        "tipo": "booleano",
+        "tipo_pela_leitura": "uso"
+      }
+    },
     "completo": true,
     "controller": "api/v1/accounts/autonomia/agents/sources#resync",
     "modelo": "Autonomia::Agents::Source",
     "origem": [
       "app/controllers/api/v1/accounts/autonomia/agents/sources_controller.rb:42",
-      "app/controllers/api/v1/accounts/autonomia/agents/sources_controller.rb:173",
-      "app/controllers/api/v1/accounts/autonomia/agents/sources_controller.rb:177"
+      "app/controllers/api/v1/accounts/autonomia/agents/sources_controller.rb:126",
+      "app/controllers/api/v1/accounts/autonomia/agents/sources_controller.rb:226",
+      "app/controllers/api/v1/accounts/autonomia/agents/sources_controller.rb:230"
     ],
-    "sem_corpo": true
+    "sem_corpo": false
   },
   "POST autonomia/agents/:agent_id/tools": {
     "campos": {
@@ -11900,9 +11959,9 @@
     "controller": "api/v1/accounts/autonomia/automacoes#create",
     "modelo": "Autonomia::Automacao::Definicao",
     "origem": [
-      "app/controllers/api/v1/accounts/autonomia/automacoes_controller.rb:56",
-      "app/controllers/api/v1/accounts/autonomia/automacoes_controller.rb:171",
-      "app/controllers/api/v1/accounts/autonomia/automacoes_controller.rb:59"
+      "app/controllers/api/v1/accounts/autonomia/automacoes_controller.rb:58",
+      "app/controllers/api/v1/accounts/autonomia/automacoes_controller.rb:173",
+      "app/controllers/api/v1/accounts/autonomia/automacoes_controller.rb:61"
     ],
     "sem_corpo": false
   },
@@ -11910,8 +11969,8 @@
     "completo": true,
     "controller": "api/v1/accounts/autonomia/automacoes#desligar",
     "origem": [
-      "app/controllers/api/v1/accounts/autonomia/automacoes_controller.rb:93",
-      "app/controllers/api/v1/accounts/autonomia/automacoes_controller.rb:143"
+      "app/controllers/api/v1/accounts/autonomia/automacoes_controller.rb:95",
+      "app/controllers/api/v1/accounts/autonomia/automacoes_controller.rb:145"
     ],
     "sem_corpo": true
   },
@@ -11950,11 +12009,11 @@
       "leitura crua sem tipo: receita"
     ],
     "origem": [
-      "app/controllers/api/v1/accounts/autonomia/automacoes_controller.rb:112",
-      "app/controllers/api/v1/accounts/autonomia/automacoes_controller.rb:194",
-      "app/controllers/api/v1/accounts/autonomia/automacoes_controller.rb:171",
-      "app/controllers/api/v1/accounts/autonomia/automacoes_controller.rb:113",
-      "app/controllers/api/v1/accounts/autonomia/automacoes_controller.rb:143"
+      "app/controllers/api/v1/accounts/autonomia/automacoes_controller.rb:114",
+      "app/controllers/api/v1/accounts/autonomia/automacoes_controller.rb:196",
+      "app/controllers/api/v1/accounts/autonomia/automacoes_controller.rb:173",
+      "app/controllers/api/v1/accounts/autonomia/automacoes_controller.rb:115",
+      "app/controllers/api/v1/accounts/autonomia/automacoes_controller.rb:145"
     ],
     "sem_corpo": false
   },
@@ -11969,10 +12028,10 @@
     "controller": "api/v1/accounts/autonomia/automacoes#ligar",
     "modelo": "Autonomia::Automacao::Definicao",
     "origem": [
-      "app/controllers/api/v1/accounts/autonomia/automacoes_controller.rb:82",
-      "app/controllers/api/v1/accounts/autonomia/automacoes_controller.rb:86",
-      "app/controllers/api/v1/accounts/autonomia/automacoes_controller.rb:83",
-      "app/controllers/api/v1/accounts/autonomia/automacoes_controller.rb:143"
+      "app/controllers/api/v1/accounts/autonomia/automacoes_controller.rb:84",
+      "app/controllers/api/v1/accounts/autonomia/automacoes_controller.rb:88",
+      "app/controllers/api/v1/accounts/autonomia/automacoes_controller.rb:85",
+      "app/controllers/api/v1/accounts/autonomia/automacoes_controller.rb:145"
     ],
     "sem_corpo": false
   },
@@ -12025,9 +12084,9 @@
       "leitura crua sem tipo: receita"
     ],
     "origem": [
-      "app/controllers/api/v1/accounts/autonomia/automacoes_controller.rb:117",
-      "app/controllers/api/v1/accounts/autonomia/automacoes_controller.rb:194",
-      "app/controllers/api/v1/accounts/autonomia/automacoes_controller.rb:171"
+      "app/controllers/api/v1/accounts/autonomia/automacoes_controller.rb:119",
+      "app/controllers/api/v1/accounts/autonomia/automacoes_controller.rb:196",
+      "app/controllers/api/v1/accounts/autonomia/automacoes_controller.rb:173"
     ],
     "sem_corpo": false
   },
@@ -12558,7 +12617,7 @@
     "modelo": "Autonomia::Insurance::Connection",
     "origem": [
       "app/controllers/api/v1/accounts/autonomia/insurance/connection_controller.rb:18",
-      "app/controllers/api/v1/accounts/autonomia/insurance/connection_controller.rb:83",
+      "app/controllers/api/v1/accounts/autonomia/insurance/connection_controller.rb:89",
       "app/controllers/api/v1/accounts/autonomia/insurance/base_controller.rb:19"
     ],
     "sem_corpo": false
@@ -12578,7 +12637,7 @@
     "controller": "api/v1/accounts/autonomia/insurance/connection#reconnect",
     "modelo": "Autonomia::Insurance::Connection",
     "origem": [
-      "app/controllers/api/v1/accounts/autonomia/insurance/connection_controller.rb:29",
+      "app/controllers/api/v1/accounts/autonomia/insurance/connection_controller.rb:35",
       "app/controllers/api/v1/accounts/autonomia/insurance/base_controller.rb:19"
     ],
     "sem_corpo": false
@@ -12598,35 +12657,43 @@
     "controller": "api/v1/accounts/autonomia/insurance/connection#scan",
     "modelo": "Autonomia::Insurance::Connection",
     "origem": [
-      "app/controllers/api/v1/accounts/autonomia/insurance/connection_controller.rb:41",
+      "app/controllers/api/v1/accounts/autonomia/insurance/connection_controller.rb:47",
       "app/controllers/api/v1/accounts/autonomia/insurance/base_controller.rb:19"
     ],
     "sem_corpo": false
   },
   "POST autonomia/insurance/quote_agent": {
     "campos": {
-      "quote_agent": {
+      "about_broker": {},
+      "behavior": {},
+      "broker_name": {},
+      "business_hours": {},
+      "name": {
+        "obrigatorio": "pelo_modelo",
+        "tipo": "string"
+      },
+      "team_hours": {
         "campos": {
-          "behavior": {},
-          "broker_name": {},
-          "business_hours": {},
-          "name": {}
+          "close_hour": {},
+          "close_minutes": {},
+          "closed_all_day": {},
+          "day_of_week": {},
+          "open_all_day": {},
+          "open_hour": {},
+          "open_minutes": {}
         },
         "tipo": "objeto"
       }
     },
-    "completo": false,
+    "completo": true,
     "controller": "api/v1/accounts/autonomia/insurance/quote_agent#create",
+    "corpo_plano": true,
+    "envelope": "quote_agent",
     "modelo": "Autonomia::Agents::Agent",
-    "motivos": [
-      "leitura crua sem tipo: quote_agent.behavior (repassada a ::Autonomia::Insurance::QuoteAgent::Builder.new), quote_agent.broker_name (repassada a ::Autonomia::Insurance::QuoteAgent::Builder.new), quote_agent.business_hours (repassada a ::Autonomia::Insurance::QuoteAgent::Builder.new), quote_agent.name (repassada a ::Autonomia::Insurance::QuoteAgent::Builder.new)"
-    ],
     "origem": [
-      "app/controllers/api/v1/accounts/autonomia/insurance/quote_agent_controller.rb:15",
-      "app/controllers/api/v1/accounts/autonomia/insurance/quote_agent_controller.rb:52",
-      "app/controllers/api/v1/accounts/autonomia/insurance/quote_agent_controller.rb:51",
-      "app/controllers/api/v1/accounts/autonomia/insurance/quote_agent_controller.rb:50",
-      "app/controllers/api/v1/accounts/autonomia/insurance/quote_agent_controller.rb:49"
+      "app/controllers/api/v1/accounts/autonomia/insurance/quote_agent_controller.rb:28",
+      "app/controllers/api/v1/accounts/autonomia/insurance/quote_agent_controller.rb:70",
+      "app/controllers/api/v1/accounts/autonomia/insurance/quote_agent_controller.rb:99"
     ],
     "sem_corpo": false
   },
@@ -15415,7 +15482,7 @@
     "modelo": "Message",
     "origem": [
       "app/controllers/api/v1/accounts/conversations/messages_controller.rb:40",
-      "app/controllers/api/v1/accounts/conversations/messages_controller.rb:133",
+      "app/controllers/api/v1/accounts/conversations/messages_controller.rb:136",
       "app/controllers/api/v1/accounts/conversations/base_controller.rb:8"
     ],
     "sem_corpo": false
@@ -15440,7 +15507,7 @@
     "modelo": "Message",
     "origem": [
       "app/controllers/concerns/conversa_canal/traducao_em_segundo_plano.rb:8",
-      "app/controllers/api/v1/accounts/conversations/messages_controller.rb:133",
+      "app/controllers/api/v1/accounts/conversations/messages_controller.rb:136",
       "app/controllers/api/v1/accounts/conversations/base_controller.rb:8"
     ],
     "sem_corpo": false
@@ -19530,16 +19597,30 @@
   },
   "POST google/authorization": {
     "campos": {
+      "email": {},
+      "inbox_id": {
+        "tipo": "id",
+        "tipo_pela_leitura": "nome"
+      },
       "return_to": {
         "tipo": "string",
         "tipo_pela_leitura": "uso"
       }
     },
-    "completo": true,
+    "completo": false,
     "controller": "api/v1/accounts/google/authorizations#create",
+    "modelo": "Inbox",
+    "motivos": [
+      "leitura crua sem tipo: email (repassada a ::EmailOauth::Estado.gerar)"
+    ],
     "origem": [
-      "app/controllers/api/v1/accounts/google/authorizations_controller.rb:4",
-      "app/controllers/api/v1/accounts/oauth_authorization_controller.rb:19"
+      "app/controllers/api/v1/accounts/google/authorizations_controller.rb:5",
+      "app/controllers/concerns/email_oauth_authorization.rb:34",
+      "app/controllers/concerns/email_oauth_authorization.rb:32",
+      "app/controllers/concerns/email_oauth_authorization.rb:45",
+      "app/controllers/api/v1/accounts/oauth_authorization_controller.rb:19",
+      "app/controllers/concerns/email_oauth_authorization.rb:38",
+      "app/controllers/concerns/email_oauth_authorization.rb:25"
     ],
     "sem_corpo": false
   },
@@ -19927,7 +20008,7 @@
     "modelo": "Inbox",
     "origem": [
       "app/controllers/api/v1/accounts/inboxes_controller.rb:39",
-      "app/controllers/api/v1/accounts/inboxes_controller.rb:243",
+      "app/controllers/api/v1/accounts/inboxes_controller.rb:268",
       "enterprise/app/controllers/enterprise/api/v1/accounts/inboxes_controller.rb:91",
       "app/controllers/api/v1/accounts/concerns/bandwidth_configuration.rb:17",
       "app/controllers/api/v1/accounts/concerns/bandwidth_configuration.rb:37",
@@ -19944,7 +20025,7 @@
     "modelo": "Inbox",
     "origem": [
       "enterprise/app/controllers/concerns/whatsapp_calling_actions.rb:13",
-      "app/controllers/api/v1/accounts/inboxes_controller.rb:122"
+      "app/controllers/api/v1/accounts/inboxes_controller.rb:131"
     ],
     "sem_corpo": true
   },
@@ -19953,8 +20034,8 @@
     "controller": "api/v1/accounts/inboxes#enable_whatsapp_api_campaigns",
     "modelo": "Inbox",
     "origem": [
-      "app/controllers/api/v1/accounts/inboxes_controller.rb:86",
-      "app/controllers/api/v1/accounts/inboxes_controller.rb:122"
+      "app/controllers/api/v1/accounts/inboxes_controller.rb:95",
+      "app/controllers/api/v1/accounts/inboxes_controller.rb:131"
     ],
     "sem_corpo": true
   },
@@ -19964,7 +20045,7 @@
     "modelo": "Inbox",
     "origem": [
       "enterprise/app/controllers/concerns/whatsapp_calling_actions.rb:2",
-      "app/controllers/api/v1/accounts/inboxes_controller.rb:122"
+      "app/controllers/api/v1/accounts/inboxes_controller.rb:131"
     ],
     "sem_corpo": true
   },
@@ -19974,7 +20055,7 @@
     "modelo": "Inbox",
     "origem": [
       "app/controllers/api/v1/accounts/concerns/inbox_health_management.rb:51",
-      "app/controllers/api/v1/accounts/inboxes_controller.rb:122"
+      "app/controllers/api/v1/accounts/inboxes_controller.rb:131"
     ],
     "sem_corpo": true
   },
@@ -19984,7 +20065,7 @@
     "modelo": "Inbox",
     "origem": [
       "app/controllers/api/v1/accounts/concerns/inbox_secret_management.rb:4",
-      "app/controllers/api/v1/accounts/inboxes_controller.rb:122"
+      "app/controllers/api/v1/accounts/inboxes_controller.rb:131"
     ],
     "sem_corpo": true
   },
@@ -19994,7 +20075,7 @@
     "modelo": "Inbox",
     "origem": [
       "app/controllers/api/v1/accounts/concerns/inbox_secret_management.rb:10",
-      "app/controllers/api/v1/accounts/inboxes_controller.rb:122"
+      "app/controllers/api/v1/accounts/inboxes_controller.rb:131"
     ],
     "sem_corpo": true
   },
@@ -20009,8 +20090,8 @@
       "leitura crua sem tipo: agent_bot (repassada a AgentBot.accessible_to(Current.account).find)"
     ],
     "origem": [
-      "app/controllers/api/v1/accounts/inboxes_controller.rb:122",
-      "app/controllers/api/v1/accounts/inboxes_controller.rb:127"
+      "app/controllers/api/v1/accounts/inboxes_controller.rb:131",
+      "app/controllers/api/v1/accounts/inboxes_controller.rb:136"
     ],
     "sem_corpo": false
   },
@@ -20032,7 +20113,7 @@
       "enterprise/app/controllers/enterprise/api/v1/accounts/inboxes_controller.rb:29",
       "enterprise/app/controllers/enterprise/api/v1/accounts/inboxes_controller.rb:35",
       "enterprise/app/controllers/enterprise/api/v1/accounts/inboxes_controller.rb:34",
-      "app/controllers/api/v1/accounts/inboxes_controller.rb:122"
+      "app/controllers/api/v1/accounts/inboxes_controller.rb:131"
     ],
     "sem_corpo": false
   },
@@ -20049,7 +20130,7 @@
     "origem": [
       "enterprise/app/controllers/enterprise/api/v1/accounts/inboxes_controller.rb:14",
       "enterprise/app/controllers/enterprise/api/v1/accounts/inboxes_controller.rb:19",
-      "app/controllers/api/v1/accounts/inboxes_controller.rb:122"
+      "app/controllers/api/v1/accounts/inboxes_controller.rb:131"
     ],
     "sem_corpo": false
   },
@@ -20059,7 +20140,7 @@
     "modelo": "Inbox",
     "origem": [
       "app/controllers/api/v1/accounts/concerns/inbox_health_management.rb:10",
-      "app/controllers/api/v1/accounts/inboxes_controller.rb:122"
+      "app/controllers/api/v1/accounts/inboxes_controller.rb:131"
     ],
     "sem_corpo": true
   },
@@ -21116,16 +21197,32 @@
   },
   "POST microsoft/authorization": {
     "campos": {
+      "aprovacao": {},
+      "email": {},
+      "inbox_id": {
+        "tipo": "id",
+        "tipo_pela_leitura": "nome"
+      },
       "return_to": {
         "tipo": "string",
         "tipo_pela_leitura": "uso"
       }
     },
-    "completo": true,
+    "completo": false,
     "controller": "api/v1/accounts/microsoft/authorizations#create",
+    "modelo": "Inbox",
+    "motivos": [
+      "leitura crua sem tipo: aprovacao, email (repassada a ::EmailOauth::Estado.gerar)"
+    ],
     "origem": [
-      "app/controllers/api/v1/accounts/microsoft/authorizations_controller.rb:4",
-      "app/controllers/api/v1/accounts/oauth_authorization_controller.rb:19"
+      "app/controllers/api/v1/accounts/microsoft/authorizations_controller.rb:5",
+      "app/controllers/concerns/email_oauth_authorization.rb:34",
+      "app/controllers/concerns/email_oauth_authorization.rb:32",
+      "app/controllers/concerns/email_oauth_authorization.rb:45",
+      "app/controllers/api/v1/accounts/oauth_authorization_controller.rb:19",
+      "app/controllers/concerns/email_oauth_authorization.rb:38",
+      "app/controllers/api/v1/accounts/microsoft/authorizations_controller.rb:6",
+      "app/controllers/concerns/email_oauth_authorization.rb:25"
     ],
     "sem_corpo": false
   },
@@ -22263,6 +22360,15 @@
     ],
     "sem_corpo": false
   },
+  "POST waha_calls/:id/segurar_agente": {
+    "completo": true,
+    "controller": "api/v1/accounts/waha_calls#segurar_agente",
+    "origem": [
+      "enterprise/app/controllers/api/v1/accounts/waha_calls_controller.rb:93",
+      "enterprise/app/controllers/api/v1/accounts/waha_calls_controller.rb:193"
+    ],
+    "sem_corpo": true
+  },
   "POST waha_inboxes": {
     "campos": {
       "ai_agent": {},
@@ -22401,12 +22507,12 @@
     "controller": "api/v1/accounts/whatsapp/authorizations#create",
     "origem": [
       "app/controllers/api/v1/accounts/whatsapp/authorizations_controller.rb:13",
-      "app/controllers/api/v1/accounts/whatsapp/authorizations_controller.rb:36",
-      "app/controllers/api/v1/accounts/whatsapp/authorizations_controller.rb:37",
-      "app/controllers/api/v1/accounts/whatsapp/authorizations_controller.rb:84",
-      "app/controllers/api/v1/accounts/whatsapp/authorizations_controller.rb:83",
-      "app/controllers/api/v1/accounts/whatsapp/authorizations_controller.rb:26",
-      "app/controllers/api/v1/accounts/whatsapp/authorizations_controller.rb:43"
+      "app/controllers/api/v1/accounts/whatsapp/authorizations_controller.rb:38",
+      "app/controllers/api/v1/accounts/whatsapp/authorizations_controller.rb:39",
+      "app/controllers/api/v1/accounts/whatsapp/authorizations_controller.rb:97",
+      "app/controllers/api/v1/accounts/whatsapp/authorizations_controller.rb:96",
+      "app/controllers/api/v1/accounts/whatsapp/authorizations_controller.rb:28",
+      "app/controllers/api/v1/accounts/whatsapp/authorizations_controller.rb:45"
     ],
     "sem_corpo": false
   },
@@ -22621,27 +22727,30 @@
   "POST whatsapp_hybrid_connections/:inbox_id/connect": {
     "completo": true,
     "controller": "api/v1/accounts/whatsapp_hybrid_connections#create",
+    "modelo": "Inbox",
     "origem": [
-      "app/controllers/api/v1/accounts/whatsapp_hybrid_connections_controller.rb:21",
-      "app/controllers/api/v1/accounts/whatsapp_hybrid_connections_controller.rb:75"
+      "app/controllers/api/v1/accounts/whatsapp_hybrid_connections_controller.rb:24",
+      "app/controllers/api/v1/accounts/whatsapp_hybrid_connections_controller.rb:78"
     ],
     "sem_corpo": true
   },
   "POST whatsapp_hybrid_connections/:inbox_id/pause": {
     "completo": true,
     "controller": "api/v1/accounts/whatsapp_hybrid_connections#pause",
+    "modelo": "Inbox",
     "origem": [
-      "app/controllers/api/v1/accounts/whatsapp_hybrid_connections_controller.rb:51",
-      "app/controllers/api/v1/accounts/whatsapp_hybrid_connections_controller.rb:75"
+      "app/controllers/api/v1/accounts/whatsapp_hybrid_connections_controller.rb:54",
+      "app/controllers/api/v1/accounts/whatsapp_hybrid_connections_controller.rb:78"
     ],
     "sem_corpo": true
   },
   "POST whatsapp_hybrid_connections/:inbox_id/reconnect": {
     "completo": true,
     "controller": "api/v1/accounts/whatsapp_hybrid_connections#reconnect",
+    "modelo": "Inbox",
     "origem": [
-      "app/controllers/api/v1/accounts/whatsapp_hybrid_connections_controller.rb:40",
-      "app/controllers/api/v1/accounts/whatsapp_hybrid_connections_controller.rb:75"
+      "app/controllers/api/v1/accounts/whatsapp_hybrid_connections_controller.rb:43",
+      "app/controllers/api/v1/accounts/whatsapp_hybrid_connections_controller.rb:78"
     ],
     "sem_corpo": true
   },
@@ -22649,17 +22758,18 @@
     "completo": true,
     "controller": "api/v1/accounts/whatsapp_hybrid_connections#request_code",
     "origem": [
-      "app/controllers/api/v1/accounts/whatsapp_hybrid_connections_controller.rb:33",
-      "app/controllers/api/v1/accounts/whatsapp_hybrid_connections_controller.rb:75"
+      "app/controllers/api/v1/accounts/whatsapp_hybrid_connections_controller.rb:36",
+      "app/controllers/api/v1/accounts/whatsapp_hybrid_connections_controller.rb:78"
     ],
     "sem_corpo": true
   },
   "POST whatsapp_hybrid_connections/:inbox_id/resume": {
     "completo": true,
     "controller": "api/v1/accounts/whatsapp_hybrid_connections#resume",
+    "modelo": "Inbox",
     "origem": [
-      "app/controllers/api/v1/accounts/whatsapp_hybrid_connections_controller.rb:59",
-      "app/controllers/api/v1/accounts/whatsapp_hybrid_connections_controller.rb:75"
+      "app/controllers/api/v1/accounts/whatsapp_hybrid_connections_controller.rb:62",
+      "app/controllers/api/v1/accounts/whatsapp_hybrid_connections_controller.rb:78"
     ],
     "sem_corpo": true
   },
@@ -25220,13 +25330,13 @@
     "envelope": "agent",
     "modelo": "Autonomia::Agents::Agent",
     "origem": [
-      "app/controllers/api/v1/accounts/autonomia/agents_controller.rb:83",
-      "app/controllers/api/v1/accounts/autonomia/agents_controller.rb:218",
+      "app/controllers/api/v1/accounts/autonomia/agents_controller.rb:85",
+      "app/controllers/api/v1/accounts/autonomia/agents_controller.rb:191",
       "app/controllers/concerns/autonomia/modo_do_agente.rb:30",
-      "app/controllers/api/v1/accounts/autonomia/agents_controller.rb:302",
-      "app/controllers/api/v1/accounts/autonomia/agents_controller.rb:254",
-      "app/controllers/api/v1/accounts/autonomia/agents_controller.rb:171",
-      "app/controllers/api/v1/accounts/autonomia/agents_controller.rb:137"
+      "app/controllers/api/v1/accounts/autonomia/agents_controller.rb:277",
+      "app/controllers/api/v1/accounts/autonomia/agents_controller.rb:227",
+      "app/controllers/concerns/autonomia/instrucao_mantida_no_pedido.rb:17",
+      "app/controllers/api/v1/accounts/autonomia/agents_controller.rb:144"
     ],
     "sem_corpo": false
   },
@@ -25253,16 +25363,16 @@
     "controller": "api/v1/accounts/autonomia/automacoes#update",
     "modelo": "Autonomia::Automacao::Definicao",
     "origem": [
-      "app/controllers/api/v1/accounts/autonomia/automacoes_controller.rb:69",
-      "app/controllers/api/v1/accounts/autonomia/automacoes_controller.rb:162",
-      "app/controllers/api/v1/accounts/autonomia/automacoes_controller.rb:171",
-      "app/controllers/api/v1/accounts/autonomia/automacoes_controller.rb:75",
-      "app/controllers/api/v1/accounts/autonomia/automacoes_controller.rb:74",
-      "app/controllers/api/v1/accounts/autonomia/automacoes_controller.rb:247",
+      "app/controllers/api/v1/accounts/autonomia/automacoes_controller.rb:71",
+      "app/controllers/api/v1/accounts/autonomia/automacoes_controller.rb:164",
+      "app/controllers/api/v1/accounts/autonomia/automacoes_controller.rb:173",
+      "app/controllers/api/v1/accounts/autonomia/automacoes_controller.rb:77",
+      "app/controllers/api/v1/accounts/autonomia/automacoes_controller.rb:76",
+      "app/controllers/api/v1/accounts/autonomia/automacoes_controller.rb:249",
+      "app/controllers/api/v1/accounts/autonomia/automacoes_controller.rb:235",
       "app/controllers/api/v1/accounts/autonomia/automacoes_controller.rb:233",
-      "app/controllers/api/v1/accounts/autonomia/automacoes_controller.rb:231",
-      "app/controllers/api/v1/accounts/autonomia/automacoes_controller.rb:70",
-      "app/controllers/api/v1/accounts/autonomia/automacoes_controller.rb:143"
+      "app/controllers/api/v1/accounts/autonomia/automacoes_controller.rb:72",
+      "app/controllers/api/v1/accounts/autonomia/automacoes_controller.rb:145"
     ],
     "sem_corpo": false
   },
@@ -25384,6 +25494,47 @@
       "app/controllers/api/v1/accounts/autonomia/quem_atende_controller.rb:68",
       "app/controllers/api/v1/accounts/autonomia/quem_atende_controller.rb:52",
       "app/controllers/api/v1/accounts/autonomia/quem_atende_controller.rb:42"
+    ],
+    "sem_corpo": false
+  },
+  "PUT autonomia/insurance/quote_agent": {
+    "campos": {
+      "about_broker": {},
+      "behavior": {},
+      "broker_name": {},
+      "business_hours": {},
+      "name": {
+        "nao_pode_ficar_vazio": true,
+        "tipo": "string"
+      },
+      "questions": {},
+      "team_hours": {
+        "campos": {
+          "close_hour": {},
+          "close_minutes": {},
+          "closed_all_day": {},
+          "day_of_week": {},
+          "open_all_day": {},
+          "open_hour": {},
+          "open_minutes": {}
+        },
+        "tipo": "objeto"
+      }
+    },
+    "completo": false,
+    "controller": "api/v1/accounts/autonomia/insurance/quote_agent#update",
+    "corpo_plano": true,
+    "envelope": "quote_agent",
+    "modelo": "Autonomia::Agents::Agent",
+    "motivos": [
+      "leitura crua sem tipo: questions"
+    ],
+    "origem": [
+      "app/controllers/api/v1/accounts/autonomia/insurance/quote_agent_controller.rb:47",
+      "app/controllers/api/v1/accounts/autonomia/insurance/quote_agent_controller.rb:70",
+      "app/controllers/api/v1/accounts/autonomia/insurance/quote_agent_controller.rb:99",
+      "app/controllers/api/v1/accounts/autonomia/insurance/quote_agent_controller.rb:77",
+      "app/controllers/api/v1/accounts/autonomia/insurance/quote_agent_controller.rb:53"
     ],
     "sem_corpo": false
   },
@@ -26551,7 +26702,7 @@
     "modelo": "Message",
     "origem": [
       "app/controllers/api/v1/accounts/conversations/messages_controller.rb:26",
-      "app/controllers/api/v1/accounts/conversations/messages_controller.rb:133",
+      "app/controllers/api/v1/accounts/conversations/messages_controller.rb:136",
       "app/controllers/api/v1/accounts/conversations/base_controller.rb:8"
     ],
     "sem_corpo": false
@@ -28442,6 +28593,8 @@
       "redirect_uri": {
         "tipo": "string"
       },
+      "segredo_vence_em": {},
+      "segredo_vence_estimado": {},
       "tenant_id": {
         "padrao_do_texto": "\\A(?:common|organizations|consumers|\\h{8}-\\h{4}-\\h{4}-\\h{4}-\\h{12}|[a-z0-9][a-z0-9.-]*\\.[a-z]{2,})\\z"
       }
@@ -28450,9 +28603,9 @@
     "controller": "api/v1/accounts/email_oauth_apps#update",
     "modelo": "AccountEmailOauthApp",
     "origem": [
-      "app/controllers/api/v1/accounts/email_oauth_apps_controller.rb:23",
-      "app/controllers/api/v1/accounts/email_oauth_apps_controller.rb:59",
-      "app/controllers/api/v1/accounts/email_oauth_apps_controller.rb:41"
+      "app/controllers/api/v1/accounts/email_oauth_apps_controller.rb:26",
+      "app/controllers/api/v1/accounts/email_oauth_apps_controller.rb:73",
+      "app/controllers/api/v1/accounts/email_oauth_apps_controller.rb:44"
     ],
     "sem_corpo": false
   },
@@ -28893,13 +29046,13 @@
     "controller": "api/v1/accounts/inboxes#update",
     "modelo": "Inbox",
     "origem": [
-      "app/controllers/api/v1/accounts/inboxes_controller.rb:54",
-      "app/controllers/api/v1/accounts/inboxes_controller.rb:145",
-      "app/controllers/api/v1/accounts/inboxes_controller.rb:243",
+      "app/controllers/api/v1/accounts/inboxes_controller.rb:63",
+      "app/controllers/api/v1/accounts/inboxes_controller.rb:154",
+      "app/controllers/api/v1/accounts/inboxes_controller.rb:268",
       "enterprise/app/controllers/concerns/whatsapp_calling_actions.rb:33",
+      "app/controllers/api/v1/accounts/inboxes_controller.rb:254",
       "app/controllers/api/v1/accounts/inboxes_controller.rb:229",
-      "app/controllers/api/v1/accounts/inboxes_controller.rb:204",
-      "app/controllers/api/v1/accounts/inboxes_controller.rb:122",
+      "app/controllers/api/v1/accounts/inboxes_controller.rb:131",
       "app/controllers/api/v1/accounts/concerns/bandwidth_configuration.rb:17",
       "app/controllers/api/v1/accounts/concerns/bandwidth_configuration.rb:37",
       "app/controllers/api/v1/accounts/concerns/bandwidth_configuration.rb:9",
@@ -28922,7 +29075,7 @@
     "origem": [
       "app/controllers/api/v1/accounts/concerns/inbox_health_management.rb:60",
       "app/controllers/api/v1/accounts/concerns/inbox_health_management.rb:61",
-      "app/controllers/api/v1/accounts/inboxes_controller.rb:122"
+      "app/controllers/api/v1/accounts/inboxes_controller.rb:131"
     ],
     "sem_corpo": false
   },
@@ -30386,11 +30539,11 @@
     "controller": "api/v1/accounts/whatsapp_hybrid_connections#update",
     "modelo": "WhatsappHybrid::Connection",
     "origem": [
-      "app/controllers/api/v1/accounts/whatsapp_hybrid_connections_controller.rb:28",
-      "app/controllers/api/v1/accounts/whatsapp_hybrid_connections_controller.rb:97",
+      "app/controllers/api/v1/accounts/whatsapp_hybrid_connections_controller.rb:31",
       "app/controllers/api/v1/accounts/whatsapp_hybrid_connections_controller.rb:104",
-      "app/controllers/api/v1/accounts/whatsapp_hybrid_connections_controller.rb:102",
-      "app/controllers/api/v1/accounts/whatsapp_hybrid_connections_controller.rb:75"
+      "app/controllers/api/v1/accounts/whatsapp_hybrid_connections_controller.rb:111",
+      "app/controllers/api/v1/accounts/whatsapp_hybrid_connections_controller.rb:109",
+      "app/controllers/api/v1/accounts/whatsapp_hybrid_connections_controller.rb:78"
     ],
     "sem_corpo": false
   }

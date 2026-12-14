@@ -161,6 +161,16 @@ RSpec.describe Instagram::CallbacksController do
         expect(response).to redirect_to(app_instagram_inbox_agents_url(account_id: account.id, inbox_id: Inbox.last.id))
       end
 
+      it 'grava no histórico quem conectou, que a volta da Meta não traz (#3717)' do
+        skip 'o histórico é do Enterprise' unless ChatwootApp.enterprise?
+
+        get :show, params: valid_params
+
+        criacao = Audited::Audit.find_by(auditable: Inbox.last, action: 'create')
+        expect(criacao.user).to eq(actor)
+        expect(Inbox.last.quem_conectou).to include(nome: actor.available_name, na_equipe: true)
+      end
+
       it 'stores the app-scoped id used by Meta deauthorize and data deletion callbacks' do
         get :show, params: valid_params
 

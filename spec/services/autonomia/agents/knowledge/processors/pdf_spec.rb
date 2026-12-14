@@ -5,7 +5,7 @@ RSpec.describe Autonomia::Agents::Knowledge::Processors::Pdf do
 
   # ActiveStorage delega #download dinamicamente (method_missing -> blob); verified double não o vê.
   let(:source) { double('source', reference: 'doc.pdf', source_type: 'pdf', file: file) } # rubocop:disable RSpec/VerifiedDoubles
-  let(:file) { double('attachment', attached?: true, download: 'pdf-bytes') } # rubocop:disable RSpec/VerifiedDoubles
+  let(:file) { anexo_de_teste('pdf-bytes') }
   let(:reader) { instance_double(PDF::Reader) }
   let(:account) { create(:account) }
   let(:rasterizacao) { Autonomia::Agents::Knowledge::Processors::Rasterizacao }
@@ -13,21 +13,25 @@ RSpec.describe Autonomia::Agents::Knowledge::Processors::Pdf do
   let(:a4) { '/MediaBox [0 0 595 842]' }
   let(:pdf_ocr) { Autonomia::Agents::Knowledge::Processors::PdfOcr }
 
-  # Padrão: A4 em pontos (72 por polegada), que a 300 DPI dá 8,7 MP.
-  def stub_pages(page_texts, caixa: [0, 0, 595, 842], attributes: {})
+  # Padrão: A4 em pontos (72 por polegada), que a 300 DPI dá 8,7 MP. `imagens`: os índices das páginas que trazem imagem.
+  def stub_pages(page_texts, caixa: [0, 0, 595, 842], attributes: {}, imagens: [])
     objetos = instance_double(PDF::Reader::ObjectHash)
     allow(objetos).to receive(:deref) { |valor| valor }
     atributos = { MediaBox: caixa }.merge(attributes)
-    pages = page_texts.map { |text| instance_double(PDF::Reader::Page, text: text, attributes: atributos, objects: objetos) }
+    pages = page_texts.each_with_index.map do |text, indice|
+      instance_double(PDF::Reader::Page, text: text, attributes: atributos, objects: objetos,
+                                         xobjects: imagens.include?(indice) ? { Im1: :imagem } : {})
+    end
     allow(PDF::Reader).to receive(:new).and_return(reader)
     allow(Autonomia::Agents::Knowledge::Processors::PdfTrechos).to receive(:da_pagina).and_return([])
     allow(reader).to receive(:pages).and_return(pages)
   end
 
-  # Stub da pilha de OCR (Rasterizacao + Ocr) p/ não exigir binários; os dois têm spec próprio com binário falso.
+  # Stub da pilha de OCR (Rasterizacao + Ocr) p/ não exigir binários; os dois têm spec próprio com binário falso. O OCR
+  # devolve o hOCR (com a posição) do texto dado (#3535).
   def stub_ocr(text)
     allow(rasterizacao).to receive(:pagina) { |_pdf, indice, &bloco| bloco.call("/tmp/pagina-#{indice}.png") }
-    allow(ocr).to receive(:ler).and_return(text)
+    allow(ocr).to receive(:ler_hocr).and_return(hocr_de(text))
   end
 
   def material(**atributos)
@@ -68,6 +72,80 @@ RSpec.describe Autonomia::Agents::Knowledge::Processors::Pdf do
     end
 
     # V3 — na Fase 2 a extração de texto tem teto de páginas; fora dela, como na main.
+    # #3535 — PDF misto: a página escaneada no meio do digitado (sem texto, com imagem) é lida pelo OCR e entra na ordem.
+    describe 'a mixed PDF' do
+      let(:source) { material }
+      let(:digitada) { 'Condicoes gerais do seguro residencial, com as coberturas e os limites contratados.' }
+
+      before do
+        Autonomia::Agents::Fase2.ligar!(account)
+        allow(source).to receive(:leitura_de_imagem=)
+        stub_ocr('Declaracao assinada pelo segurado na contratacao.')
+      end
+
+      it 'reads by OCR the page without text that has an image, in its place' do
+        stub_pages([digitada, ' ', "Segunda parte: #{digitada}"], imagens: [1])
+
+        result = processor.extract
+
+        expect(result).to include('Declaracao assinada pelo segurado')
+        expect(result.index(digitada)).to be < result.index('Declaracao')
+        expect(result.index('Declaracao')).to be < result.index('Segunda parte')
+        expect(rasterizacao).to have_received(:pagina).once
+        expect(rasterizacao).to have_received(:pagina).with(a_string_ending_with('.pdf'), 1, tempo: 60)
+        expect(source).to have_received(:leitura_de_imagem=).with(true)
+      end
+
+      it 'leaves alone a blank page without image' do
+        stub_pages([digitada, ' ', digitada])
+
+        processor.extract
+
+        expect(rasterizacao).not_to have_received(:pagina)
+        expect(source).not_to have_received(:leitura_de_imagem=)
+      end
+
+      it 'does not read the image page outside the Fase 2' do
+        Autonomia::Agents::Fase2.desligar!(account)
+        stub_pages([digitada, ' '], imagens: [1])
+
+        expect(processor.extract).to include(digitada)
+        expect(rasterizacao).not_to have_received(:pagina)
+      end
+
+      it 'tells the owner which image pages were left out when tesseract is missing' do
+        stub_pages([digitada, ' ', ' '], imagens: [1, 2])
+        allow(ocr).to receive(:ler_hocr).and_raise(ocr::Indisponivel, 'tesseract_missing')
+        allow(Rails.logger).to receive(:warn)
+
+        expect(processor.extract).to include(digitada)
+        expect(source).to have_received(:paginas_de_fora=).with(hash_including('ocr_falhou' => [2, 3]))
+        expect(Rails.logger).to have_received(:warn).with(/pdf_ocr_misto_unavailable/)
+      end
+
+      # O bug no OCR da página de imagem vai ao Sentry, mas o PDF digitado continua sendo lido, como antes do misto.
+      it 'sends an unexpected error to the tracker and keeps reading the text pages' do
+        stub_pages([digitada, ' '], imagens: [1])
+        allow(ocr).to receive(:ler_hocr).and_raise(NoMethodError, 'bug')
+        tracker = instance_double(ChatwootExceptionTracker, capture_exception: true)
+        allow(ChatwootExceptionTracker).to receive(:new).and_return(tracker)
+
+        expect(processor.extract).to include(digitada)
+        expect(tracker).to have_received(:capture_exception)
+        expect(source).to have_received(:paginas_de_fora=).with(hash_including('ocr_falhou' => [2]))
+      end
+
+      it 'keeps the text pages and tells the owner when the image page fails' do
+        stub_pages([digitada, ' '], imagens: [1])
+        allow(rasterizacao).to receive(:pagina).and_raise(rasterizacao::Falhou, 'imagemagick_exit_1')
+        allow(Rails.logger).to receive(:warn)
+
+        expect(processor.extract).to include(digitada)
+        expect(source).to have_received(:paginas_de_fora=).with(hash_including('ocr_falhou' => [2]))
+        expect(source).not_to have_received(:leitura_de_imagem=)
+      end
+    end
+
     describe 'the page ceiling of the text layer' do
       let(:source) { material }
 
@@ -102,10 +180,11 @@ RSpec.describe Autonomia::Agents::Knowledge::Processors::Pdf do
 
         result = processor.extract
 
-        expect(result).to eq("TEXTO RECONHECIDO VIA OCR DO SCAN\nTEXTO RECONHECIDO VIA OCR DO SCAN")
+        # #3535 — cada página lida fecha o parágrafo dela (a linha não vai até o pé da folha).
+        expect(result).to eq("TEXTO RECONHECIDO VIA OCR DO SCAN\n\nTEXTO RECONHECIDO VIA OCR DO SCAN")
         expect(rasterizacao).to have_received(:pagina).with(a_string_ending_with('.pdf'), 0, tempo: 60)
         expect(rasterizacao).to have_received(:pagina).with(a_string_ending_with('.pdf'), 1, tempo: 60)
-        expect(ocr).to have_received(:ler).with('/tmp/pagina-1.png', tempo: 60)
+        expect(ocr).to have_received(:ler_hocr).with('/tmp/pagina-1.png', tempo: 60)
         expect(file).to have_received(:download).once
         expect(source).not_to have_received(:paginas_de_fora=)
       end
@@ -155,11 +234,11 @@ RSpec.describe Autonomia::Agents::Knowledge::Processors::Pdf do
       it 'returns the empty text when tesseract is missing or fails' do
         stub_pages([''])
         stub_ocr('x')
-        allow(ocr).to receive(:ler).and_raise(ocr::Indisponivel, 'tesseract_ausente')
+        allow(ocr).to receive(:ler_hocr).and_raise(ocr::Indisponivel, 'tesseract_ausente')
 
         expect(processor.extract.strip).to eq('')
 
-        allow(ocr).to receive(:ler).and_raise(ocr::Falhou, 'tesseract_exit_1')
+        allow(ocr).to receive(:ler_hocr).and_raise(ocr::Falhou, 'tesseract_exit_1')
         expect(processor.extract.strip).to eq('')
       end
 
@@ -168,7 +247,7 @@ RSpec.describe Autonomia::Agents::Knowledge::Processors::Pdf do
         stub_pages([' ', ' ', ' '])
         stub_ocr('TEXTO RECONHECIDO VIA OCR DO SCAN')
         allow(rasterizacao).to receive(:pagina).with(anything, 1, tempo: anything).and_raise(rasterizacao::Falhou, 'imagemagick_exit_1')
-        allow(ocr).to receive(:ler).with('/tmp/pagina-2.png', tempo: anything).and_raise(ocr::Falhou, 'tesseract_exit_1')
+        allow(ocr).to receive(:ler_hocr).with('/tmp/pagina-2.png', tempo: anything).and_raise(ocr::Falhou, 'tesseract_exit_1')
         allow(Rails.logger).to receive(:warn)
 
         expect(processor.extract).to eq('TEXTO RECONHECIDO VIA OCR DO SCAN')
@@ -181,7 +260,7 @@ RSpec.describe Autonomia::Agents::Knowledge::Processors::Pdf do
       it 'skips a page whose tesseract timed out' do
         stub_pages([' ', ' '])
         stub_ocr('TEXTO RECONHECIDO VIA OCR DO SCAN')
-        allow(ocr).to receive(:ler).with('/tmp/pagina-0.png', tempo: anything).and_raise(ocr::Falhou, 'tesseract_timeout')
+        allow(ocr).to receive(:ler_hocr).with('/tmp/pagina-0.png', tempo: anything).and_raise(ocr::Falhou, 'tesseract_timeout')
 
         expect(processor.extract).to eq('TEXTO RECONHECIDO VIA OCR DO SCAN')
         expect(source).to have_received(:paginas_de_fora=).with(hash_including('ocr_falhou' => [1]))
@@ -203,7 +282,7 @@ RSpec.describe Autonomia::Agents::Knowledge::Processors::Pdf do
       it 'stops at the first page when tesseract is missing' do
         stub_pages([' ', ' '])
         stub_ocr('x')
-        allow(ocr).to receive(:ler).and_raise(ocr::Indisponivel, 'tesseract_missing')
+        allow(ocr).to receive(:ler_hocr).and_raise(ocr::Indisponivel, 'tesseract_missing')
 
         expect(processor.extract).to eq(" \n \n")
         expect(rasterizacao).to have_received(:pagina).once
@@ -214,7 +293,7 @@ RSpec.describe Autonomia::Agents::Knowledge::Processors::Pdf do
       it 'sends an unexpected error to the tracker and raises it' do
         stub_pages([''])
         stub_ocr('x')
-        allow(ocr).to receive(:ler).and_raise(NoMethodError, 'bug')
+        allow(ocr).to receive(:ler_hocr).and_raise(NoMethodError, 'bug')
         tracker = instance_double(ChatwootExceptionTracker, capture_exception: true)
         allow(ChatwootExceptionTracker).to receive(:new).and_return(tracker)
 
@@ -283,9 +362,9 @@ RSpec.describe Autonomia::Agents::Knowledge::Processors::Pdf do
         stub_ocr('TEXTO RECONHECIDO VIA OCR DO SCAN')
         relogio = 0
         allow(pdf_ocr).to receive(:agora) { relogio }
-        allow(ocr).to receive(:ler) do
+        allow(ocr).to receive(:ler_hocr) do
           relogio += described_class::PRAZO_OCR + 1
-          'TEXTO RECONHECIDO VIA OCR DO SCAN'
+          hocr_de('TEXTO RECONHECIDO VIA OCR DO SCAN')
         end
 
         expect(processor.extract).to eq('TEXTO RECONHECIDO VIA OCR DO SCAN')
@@ -300,14 +379,14 @@ RSpec.describe Autonomia::Agents::Knowledge::Processors::Pdf do
         relogio = 0
         allow(pdf_ocr).to receive(:agora) { relogio }
         allow(rasterizacao).to receive(:pagina) do |_pdf, indice, **, &bloco|
-          relogio = 250 if indice.zero?
+          relogio = described_class::PRAZO_OCR - 50 if indice.zero?
           bloco.call("/tmp/pagina-#{indice}.png")
         end
 
         processor.extract
 
         expect(rasterizacao).to have_received(:pagina).with(anything, 0, tempo: 60)
-        expect(ocr).to have_received(:ler).with('/tmp/pagina-0.png', tempo: 50)
+        expect(ocr).to have_received(:ler_hocr).with('/tmp/pagina-0.png', tempo: 50)
         expect(rasterizacao).to have_received(:pagina).with(anything, 1, tempo: 50)
       end
 
@@ -334,6 +413,40 @@ RSpec.describe Autonomia::Agents::Knowledge::Processors::Pdf do
 
         expect(described_class.new(lia).extract).to include('Segunda')
         expect(lia).not_to have_received(:paginas_de_fora=)
+      end
+
+      # #3535 — com a flag do corte por estrutura, as páginas escaneadas vão ao corte por seção como as digitadas: o título
+      # (aqui, pelo espaço em volta, que o OCR não vê a fonte) e os parágrafos.
+      context 'with the structure flag on' do
+        let(:bia) { instance_double(Autonomia::Agents::Agent, instrucao_mantida?: false, config: {}) }
+        let(:source) { material(agent: bia).tap { |fonte| allow(fonte).to receive(:blocos=) } }
+        let(:contrato) do
+          <<~TEXTO
+            A escola oferece cursos de idiomas em turmas de ate 12 alunos, com aulas de 50
+            minutos cada uma, duas vezes por semana, no horario escolhido na ficha de
+            matricula do aluno, durante um semestre letivo inteiro.
+
+            CLAUSULA 2 - DO PAGAMENTO
+
+            A mensalidade vence no dia 10 de cada mes e pode ser paga por boleto, Pix ou
+            cartao de credito, com desconto de 10% ate a data do vencimento e multa de 2%
+            depois dela, mais juros de 1% ao mes proporcionais aos dias de atraso.
+          TEXTO
+        end
+
+        before { account.enable_features!(described_class::FLAG_DO_PDF) }
+
+        it 'gives the scanned page to the cut by section as title and paragraphs' do
+          stub_pages([' '])
+          stub_ocr(contrato)
+          blocos = nil
+          allow(source).to receive(:blocos=) { |gravados| blocos = gravados }
+
+          processor.extract
+
+          expect(blocos).to include({ tipo: :titulo, nivel: 1, texto: 'CLAUSULA 2 - DO PAGAMENTO', pagina: 1 })
+          expect(blocos.find { |bloco| bloco[:tipo] == :paragrafo }[:texto]).to start_with('A escola oferece cursos')
+        end
       end
 
       it 'does not run the OCR when the caller turned it off (attendance)' do
@@ -367,7 +480,7 @@ RSpec.describe Autonomia::Agents::Knowledge::Processors::Pdf do
             Autonomia::Agents::Source.find(source.id).begin_ingestion! if indice.zero?
             bloco.call("/tmp/pagina-#{indice}.png")
           end
-          allow(ocr).to receive(:ler).and_return('TEXTO RECONHECIDO VIA OCR DO SCAN')
+          allow(ocr).to receive(:ler_hocr).and_return(hocr_de('TEXTO RECONHECIDO VIA OCR DO SCAN'))
           allow(ChatwootExceptionTracker).to receive(:new)
           token = source.begin_ingestion!
 
@@ -396,7 +509,7 @@ RSpec.describe Autonomia::Agents::Knowledge::Processors::Pdf do
       # de PDF forçado; nada do nome que o cliente deu ao arquivo. O temporário some no fim.
       context 'with the real rasterization and a fake ImageMagick' do
         let(:pasta) { Dir.mktmpdir }
-        let(:file) { double('attachment', attached?: true, download: pdf_em_memoria([a4])) } # rubocop:disable RSpec/VerifiedDoubles
+        let(:file) { anexo_de_teste(pdf_em_memoria([a4])) }
         let(:source) { material(reference: '$(touch pwned);evil.pdf') }
 
         after { FileUtils.remove_entry(pasta) }
@@ -404,7 +517,7 @@ RSpec.describe Autonomia::Agents::Knowledge::Processors::Pdf do
         it 'passes only its own temporary PDF to ImageMagick' do
           File.write(File.join(pasta, 'magick'), "#!/bin/sh\nprintf '%s\\n' \"$@\" > #{pasta}/argv; for u; do :; done; printf png > \"$u\"\n")
           File.chmod(0o755, File.join(pasta, 'magick'))
-          allow(ocr).to receive(:ler).and_return('TEXTO RECONHECIDO VIA OCR DO SCAN')
+          allow(ocr).to receive(:ler_hocr).and_return(hocr_de('TEXTO RECONHECIDO VIA OCR DO SCAN'))
 
           expect(with_modified_env(PATH: "#{pasta}:/usr/bin:/bin") { processor.extract }).to eq('TEXTO RECONHECIDO VIA OCR DO SCAN')
 
@@ -421,7 +534,7 @@ RSpec.describe Autonomia::Agents::Knowledge::Processors::Pdf do
         before { stub_ocr('TEXTO RECONHECIDO VIA OCR DO SCAN') }
 
         def ler(bytes)
-          allow(file).to receive(:download).and_return(bytes)
+          entregar_no_anexo(file, bytes)
           processor.extract
         end
 
@@ -487,31 +600,54 @@ RSpec.describe Autonomia::Agents::Knowledge::Processors::Pdf do
           expect(rasterizacao).to have_received(:pagina).once
         end
 
-        it 'reads 30 of 31 pages and leaves the last one out' do
-          ler(pdf_em_memoria([a4] * 31))
+        it 'reads up to the OCR ceiling and leaves the next page out' do
+          teto = pdf_ocr::MAX_PAGINAS_OCR
+          ler(pdf_em_memoria([a4] * (teto + 1)))
 
-          expect(rasterizacao).to have_received(:pagina).exactly(30).times
-          expect(rasterizacao).not_to have_received(:pagina).with(anything, 30, any_args)
+          expect(rasterizacao).to have_received(:pagina).exactly(teto).times
+          expect(rasterizacao).not_to have_received(:pagina).with(anything, teto, any_args)
           expect(source).to have_received(:paginas_de_fora=).with(hash_including('ocr_alem_do_teto' => 1))
         end
       end
 
       # V4 — um PostScript com %PDF- depois do byte 0 nunca chega ao ImageMagick (o ghostscript o interpretaria).
       context 'with a PostScript that has %PDF- after byte 0' do
-        let(:file) { double('attachment', attached?: true, download: pdf_em_memoria([a4], antes: "%!PS-Adobe-3.0\n")) } # rubocop:disable RSpec/VerifiedDoubles
+        let(:file) { anexo_de_teste(pdf_em_memoria([a4], antes: "%!PS-Adobe-3.0\n")) }
 
         # O pdf-reader aceita o arquivo (procura o cabeçalho adiante); quem recusa é a Rasterizacao, antes do ImageMagick.
         it 'never rasterizes it' do
           allow(Process).to receive(:spawn)
-          allow(ocr).to receive(:ler)
+          allow(ocr).to receive(:ler_hocr)
           allow(Rails.logger).to receive(:warn)
 
           expect(processor.extract.strip).to eq('')
           expect(Rails.logger).to have_received(:warn).with(/pdf_ocr_unavailable: .*nao_e_pdf/)
 
           expect(Process).not_to have_received(:spawn)
-          expect(ocr).not_to have_received(:ler)
+          expect(ocr).not_to have_received(:ler_hocr)
         end
+      end
+    end
+
+    # #3542 — PDF de verdade, protegido pelo próprio Prawn (RC4, a proteção comum de quem põe senha no PDF).
+    context 'with a password' do
+      def protegido(user_password:)
+        Prawn::Document.new.tap do |pdf|
+          pdf.text('Tabela de precos e regras do plano basico')
+          pdf.encrypt_document(user_password: user_password, owner_password: 'senha-do-dono')
+        end.render
+      end
+
+      it 'tells a PDF that asks for a password apart from a broken file' do
+        entregar_no_anexo(file, protegido(user_password: 'senha-de-abrir'))
+
+        expect { processor.extract }.to raise_error(described_class::ExtractionError, 'pdf_protegido')
+      end
+
+      it 'still reads a PDF that only locks editing and opens without a password' do
+        entregar_no_anexo(file, protegido(user_password: ''))
+
+        expect(processor.extract).to include('Tabela de precos')
       end
     end
 
@@ -520,5 +656,13 @@ RSpec.describe Autonomia::Agents::Knowledge::Processors::Pdf do
 
       expect { processor.extract }.to raise_error(described_class::ExtractionError, /pdf_parse_failed/)
     end
+  end
+
+  # #3540 — os tetos e prazos da decisão do Rodrigo (11/12); os números medidos estão no comentário de cada constante.
+  it 'reads up to 1000 typed pages and 100 scanned ones, with room in the deadlines', :aggregate_failures do
+    expect(described_class::MAX_PAGINAS_TEXTO).to eq(1000)
+    expect(pdf_ocr::MAX_PAGINAS_OCR).to eq(100)
+    expect(pdf_ocr::PRAZO_OCR).to eq(900)
+    expect(Autonomia::Agents::Knowledge::ResumoPorSecao::PRAZO).to eq(20.minutes)
   end
 end

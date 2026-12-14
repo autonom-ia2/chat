@@ -300,11 +300,11 @@ class Autonomia::Agents::Tools::Native::InsuranceQuote < Autonomia::Agents::Tool
   # `cfg/seguradora/config` não denuncia: ele responde `credenciaisValidas: true` até para
   # seguradora com login inválido. A cotação real é a única testemunha, e é aqui que ela passa.
   def registrar_credencial_de_seguradora(result)
-    pendentes = ::Autonomia::Insurance::QuoteOffers.new(result).credencial_pendente
-    connection.record_insurers_pending_auth!(
-      pendentes.map { |offer| ::Autonomia::Insurance::QuoteOffers.code(offer) },
-      nomes: pendentes.filter_map { |offer| offer.dig('insurer', 'name') }.uniq
-    )
+    leitura = ::Autonomia::Insurance::QuoteOffers.new(result)
+    recusaram = leitura.credencial_pendente.to_h do |offer|
+      [::Autonomia::Insurance::QuoteOffers.code(offer), offer.dig('insurer', 'name')]
+    end
+    connection.record_insurers_pending_auth!(recusaram.except(''), resolvidas: leitura.resolvidas_sem_recusa_de_credencial)
   rescue StandardError => e
     # Diagnóstico não derruba cotação: os preços do cliente valem mais que o nosso registro.
     Rails.logger.warn("[autonomia][insurance] registro de credencial de seguradora falhou #{e.class}")

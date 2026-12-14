@@ -5,6 +5,7 @@ import {
   applyPageFilters,
   applyRoleFilter,
   canOperateConversation,
+  daIntegracaoDoConector,
   isForeign,
   isTranslatable,
   languageCode,
@@ -57,6 +58,7 @@ const getters = {
 
     return allConversations
       .filter(conversation => {
+        if (daIntegracaoDoConector(conversation)) return false;
         const matchesFilterResult = matchesFilters(
           conversation,
           appliedFilters,

@@ -727,7 +727,7 @@
             "DESCRIPTION": "Atenda os seus clientes no WhatsApp Oficial"
           },
           "WHATSAPP_API": {
-            "TITLE": "WhatsApp API",
+            "TITLE": "WhatsApp do celular",
             "DESCRIPTION": "Conecte um número lendo um QR Code"
           },
           "WHATSAPP_CALL": {
@@ -924,8 +924,8 @@
       "TIME_LEFT": "Tempo para ler: cerca de {time}",
       "WAITING_IP": {
         "TITLE": "Estamos preparando o seu WhatsApp",
-        "HELP": "Sua caixa já foi criada. Agora estamos deixando a conexão deste número pronta. Aqui no painel você não precisa fazer nada.",
-        "TEAM": "Nossa equipe já foi avisada. Quando ficar pronto, esta tela muda sozinha e avisamos nas conversas desta caixa."
+        "HELP": "Seu canal já foi criado. Agora estamos deixando a conexão deste número pronta. Aqui no painel você não precisa fazer nada. Costuma levar até 10 minutos.",
+        "TEAM": "Nossa equipe já foi avisada. Quando ficar pronto, esta tela muda sozinha. Se ela pedir, é só ler o QR Code com o celular deste número."
       },
       "PREPARING": "Preparando o código…",
       "EXPIRED_TITLE": "O QR Code expirou",
@@ -944,45 +944,45 @@
       }
     },
     "WHATSAPP_HYBRID": {
-      "TITLE": "WhatsApp API neste número",
+      "TITLE": "Depois de 24 horas",
       "WAITING_IP": {
-        "TITLE": "Estamos preparando o seu WhatsApp API",
-        "HELP": "Estamos deixando a conexão deste número pronta. Quando ficar pronta, esta tela muda sozinha. Se aparecer um QR Code, é só ler com o WhatsApp Business deste número.",
-        "TEAM": "Nossa equipe já foi avisada e está cuidando disso. Pode sair desta tela. Quando voltar, se aparecer \"O QR Code expirou\", toque em Gerar novo QR Code com o celular na mão."
+        "TITLE": "Estamos preparando a conexão do celular",
+        "HELP": "Costuma levar até 10 minutos. Esta tela muda sozinha: pode sair e voltar depois."
       },
-      "CONNECT": "Conectar WhatsApp API",
-      "SCAN_TITLE": "Leia o QR Code com o WhatsApp Business desta caixa",
-      "QR_ALT": "QR Code para conectar o WhatsApp API",
+      "CONNECT": "Conectar o celular",
+      "SCAN_TITLE": "Leia o QR Code com o WhatsApp Business deste número",
+      "QR_ALT": "QR Code para conectar o celular",
       "STEP_1": "Abra o WhatsApp Business no celular deste número",
       "STEP_2": "Vá em Configurações e depois em Dispositivos conectados",
       "STEP_3": "Toque em Conectar dispositivo e aponte o celular para este código",
       "USE_CODE": "Prefiro usar um código",
       "CODE_HELP": "No celular, toque em Conectar com número de telefone e digite este código.",
       "NEW_QR": "Novo QR Code",
-      "EXPIRED_HELP": "O WhatsApp encerra o pareamento quando nenhum código é lido em cerca de dois minutos e meio. Gere um novo com o celular na mão. A caixa oficial continua funcionando normalmente.",
-      "DISCONNECTED_HELP": "A conexão do WhatsApp API deste número foi encerrada. Até reconectar, respostas depois de 24 horas precisam de mensagem aprovada, como antes. A caixa oficial continua funcionando normalmente.",
-      "REMOVED_TITLE": "O WhatsApp desconectou este aparelho",
-      "REMOVED_HELP": "O WhatsApp encerrou a conexão do WhatsApp API deste número. Gere um novo QR Code e leia com o celular desse número. Até reconectar, respostas depois de 24 horas precisam de mensagem aprovada, como antes. A caixa oficial continua funcionando normalmente.",
-      "CONNECTED_HELP": "Conectado ao {phone}. É o mesmo número da caixa oficial.",
-      "WRONG_NUMBER": "O celular conectado ({phone}) não é o número desta caixa. Pegue o celular do número da caixa e toque no botão abaixo.",
+      "EXPIRED_HELP": "O QR Code vale cerca de 2 minutos e meio. Gere um novo com o celular na mão. O WhatsApp oficial continua normal.",
+      "DISCONNECTED_HELP": "Leia um QR Code novo com o celular deste número. Até lá, quem escreveu há mais de 24 horas só recebe as mensagens prontas que o WhatsApp cobra. O WhatsApp oficial continua normal.",
+      "REMOVED_TITLE": "O WhatsApp desconectou o celular",
+      "REMOVED_HELP": "Leia um QR Code novo com o celular deste número. Até lá, quem escreveu há mais de 24 horas só recebe as mensagens prontas que o WhatsApp cobra. O WhatsApp oficial continua normal.",
+      "CONNECTED_HELP": "Conectado ao {phone}. É o mesmo número do WhatsApp oficial.",
+      "WRONG_NUMBER": "O celular conectado ({phone}) não é o número deste canal. Pegue o celular do número deste canal e toque no botão abaixo.",
       "CONNECT_RIGHT_PHONE": "Conectar o celular certo",
-      "DISCONNECT": "Desconectar WhatsApp API",
+      "DISCONNECT": "Desconectar o celular",
       "CAPPING": {
-        "NEAR": "O WhatsApp avisou que este número está perto do limite de conversas novas ({used} de {total}). O envio pelo WhatsApp API já ficou mais lento sozinho. O ciclo acaba em {end}.",
-        "BLOCKED": "O WhatsApp bloqueou conversas novas pelo WhatsApp API até {end}. Respostas para quem já conversa com você continuam; para contatos novos, use uma mensagem aprovada."
+        "NEAR": "O WhatsApp avisou que este número está perto do limite de conversas novas ({used} de {total}). Já diminuímos o ritmo do celular sozinhos. O limite zera em {end}.",
+        "BLOCKED": "O WhatsApp bloqueou conversas novas pelo celular até {end}. Respostas para quem já conversa com você continuam; para contatos novos, use uma mensagem pronta, que o WhatsApp cobra."
       },
       "TIMELOCK": {
-        "UNTIL": "O WhatsApp limitou as conversas novas pelo WhatsApp API neste número até {end}. Responder quem já conversa com você continua funcionando; para contatos novos, use uma mensagem aprovada. Não reconecte nem gere novo QR Code enquanto isso: o limite sai sozinho.",
-        "NO_END": "O WhatsApp limitou as conversas novas pelo WhatsApp API neste número por enquanto. Responder quem já conversa com você continua funcionando; para contatos novos, use uma mensagem aprovada. Não reconecte nem gere novo QR Code enquanto isso: o limite sai sozinho."
+        "UNTIL": "O WhatsApp limitou conversas novas pelo celular até {end}. Quem já conversa com você continua recebendo. Para contatos novos, use uma mensagem pronta, que o WhatsApp cobra. Não gere QR Code novo: o limite sai sozinho.",
+        "NO_END": "O WhatsApp limitou conversas novas pelo celular por enquanto. Quem já conversa com você continua recebendo. Para contatos novos, use uma mensagem pronta, que o WhatsApp cobra. Não gere QR Code novo: o limite sai sozinho."
       },
       "STATS": {
-        "TITLE": "Últimos {days} dias pelo WhatsApp API",
-        "EMPTY": "Nenhuma mensagem saiu pelo WhatsApp API ainda.",
+        "TITLE": "Últimos {days} dias pelo celular",
+        "EMPTY": "Nenhuma mensagem saiu pelo celular ainda.",
         "WHO": "Quem enviou",
         "SENT": "Enviadas",
         "FAILED": "Falharam",
         "WAITED": "Esperaram a vez",
-        "FALLBACK": "Plano B"
+        "FALLBACK": "WhatsApp recusou",
+        "FALLBACK_HELP": "WhatsApp recusou: saíram pelo celular quando o WhatsApp oficial recusou o envio."
       },
       "STATUS": {
         "NOT_CONNECTED": "Não conectado",
@@ -996,7 +996,8 @@
       },
       "RISK": {
         "TITLE": "Antes de ligar",
-        "TEXT": "Entendo que o WhatsApp API não é um canal oficial da Meta e que o número oficial pode sofrer restrição ou banimento pela Meta."
+        "TEXT": "Entendo que responder pelo celular não é um caminho oficial do WhatsApp e que o número pode ser bloqueado.",
+        "ACCEPTED": "Você aceitou o risco de bloqueio do número."
       },
       "ROUTING": {
         "TITLE": "Envio automático",
@@ -1007,19 +1008,19 @@
         "OFF_HINT": "Ligue acima para escolher.",
         "WAY": {
           "TITLE": "Por onde a mensagem sai",
-          "SWITCH": "Usar o WhatsApp API depois de 24 horas",
-          "SWITCH_HINT": "Pelo celular conectado a esta caixa.",
-          "INSIDE": "Cliente escreveu nas últimas 24 h → sai pelo número oficial.",
-          "OUTSIDE_ON": "Passou de 24 h → sai pelo WhatsApp API.",
-          "OUTSIDE_OFF": "Passou de 24 h → só mensagem aprovada.",
-          "TEMPLATES": "Mensagem aprovada → sai sempre pelo número oficial."
+          "SWITCH": "Responder pelo celular depois de 24 horas",
+          "SWITCH_HINT": "Pelo celular conectado a este canal.",
+          "INSIDE": "Cliente escreveu nas últimas 24 h → sai pelo WhatsApp oficial.",
+          "OUTSIDE_ON": "Passou de 24 h → sai pelo celular.",
+          "OUTSIDE_OFF": "Passou de 24 h → só mensagem pronta, que o WhatsApp cobra.",
+          "TEMPLATES": "Mensagem pronta do WhatsApp → sai sempre pelo WhatsApp oficial."
         },
         "WHO": {
-          "TITLE": "Quem pode usar o WhatsApp API depois de 24 h",
+          "TITLE": "Quem responde pelo celular",
           "DRAWER_TITLE": "Quem pode usar depois de 24 h",
-          "DRAWER_TEXT": "Marque quem pode mandar mensagem pelo WhatsApp API quando passar de 24 horas.",
-          "SUMMARY": "{list} usa o WhatsApp API depois de 24 h. | {list} usam o WhatsApp API depois de 24 h.",
-          "NONE": "Ninguém usa o WhatsApp API depois de 24 h: tudo sai como mensagem aprovada.",
+          "DRAWER_TEXT": "Marque quem pode mandar mensagem pelo celular quando passar de 24 horas.",
+          "SUMMARY": "{list} responde pelo celular depois de 24 h. | {list} respondem pelo celular depois de 24 h.",
+          "NONE": "Ninguém responde pelo celular depois de 24 h: só saem as mensagens prontas que o WhatsApp cobra.",
           "RECOMMENDED": "Recomendado",
           "RISK": "Risco maior de bloqueio do número",
           "ORIGINS": {
@@ -1039,8 +1040,8 @@
               "EXAMPLE": "Quando uma automação manda mensagem sozinha."
             },
             "CRM_FOLLOW_UP": {
-              "TITLE": "Lembretes do CRM",
-              "SHORT": "Lembretes do CRM",
+              "TITLE": "Retornos",
+              "SHORT": "Retornos",
               "EXAMPLE": "O \"deu tudo certo?\" depois de Resolvido."
             },
             "CAMPAIGN": {
@@ -1052,10 +1053,10 @@
         },
         "PACE": {
           "TITLE": "Ritmo",
-          "SUMMARY": "Até {n} mensagens por minuto pelo WhatsApp API.",
+          "SUMMARY": "Até {n} mensagens por minuto pelo celular.",
           "DRAWER_TEXT": "O que passar do ritmo espera a vez, em vez de sair tudo de uma vez.",
           "BEFORE": "Mandar no máximo",
-          "AFTER": "mensagens por minuto pelo WhatsApp API.",
+          "AFTER": "mensagens por minuto pelo celular.",
           "CHOICE_LABEL": "Mensagens por minuto",
           "OTHER": "Outro…",
           "OTHER_LABEL": "Quantas por minuto (de {min} a {max})",
@@ -1066,10 +1067,10 @@
         "PREVIEW": {
           "BADGE": "Prévia",
           "TITLE": "Como fica",
-          "FOLLOW_UP_WEB": "O Carlos não responde há 2 dias. O lembrete do CRM sai pelo WhatsApp API às 10:00.",
-          "FOLLOW_UP_TEMPLATE": "O Carlos não responde há 2 dias. O lembrete do CRM sai como mensagem aprovada pelo número oficial.",
-          "AGENT_WEB": "A Ana, da equipe, responde a Maria 3 dias depois. A resposta sai pelo WhatsApp API.",
-          "AGENT_TEMPLATE": "A Ana, da equipe, responde a Maria 3 dias depois. Ela só consegue mandar uma mensagem aprovada.",
+          "FOLLOW_UP_WEB": "O Carlos não responde há 2 dias. O retorno sai pelo celular às 10:00.",
+          "FOLLOW_UP_TEMPLATE": "O Carlos não responde há 2 dias. O retorno só pode sair como mensagem pronta, que o WhatsApp cobra.",
+          "AGENT_WEB": "A Ana, da equipe, responde a Maria 3 dias depois. A resposta sai pelo celular.",
+          "AGENT_TEMPLATE": "A Ana, da equipe, responde a Maria 3 dias depois. Ela só consegue mandar uma mensagem pronta, que o WhatsApp cobra.",
           "PACE": "Até {n} por minuto: o que passar espera a vez."
         }
       },
@@ -1077,75 +1078,75 @@
         "HUMAN": "Atendentes",
         "BOT": "Agentes de IA e agentes externos",
         "AUTOMATION": "Automações",
-        "CRM_FOLLOW_UP": "Lembretes do CRM",
+        "CRM_FOLLOW_UP": "Retornos",
         "CAMPAIGN": "Campanhas"
       },
       "ERRORS": {
-        "CONNECT": "Não foi possível conectar o WhatsApp API. Tente de novo.",
+        "CONNECT": "Não foi possível conectar o celular. Tente de novo.",
         "CODE": "Não foi possível gerar o código. Tente de novo.",
         "SAVE": "Não foi possível salvar. Tente de novo.",
         "DISCONNECT": "Não foi possível desconectar. Tente de novo.",
         "PAUSE": "Não foi possível pausar. Tente de novo.",
         "RESUME": "Não foi possível retomar. Tente de novo.",
-        "WAKING": "O WhatsApp API está religando. Tente de novo em alguns segundos."
+        "WAKING": "A conexão do celular está religando. Tente de novo em alguns segundos."
       },
       "PAUSE": {
-        "BUTTON": "Pausar WhatsApp API",
-        "CONFIRM_TITLE": "Pausar o WhatsApp API?",
-        "CONFIRM_TEXT": "Enquanto pausado, tudo sai pela API oficial; fora de 24 h, só mensagem aprovada. O celular continua conectado e você pode retomar quando quiser.",
+        "BUTTON": "Pausar a resposta pelo celular",
+        "CONFIRM_TITLE": "Pausar a resposta pelo celular?",
+        "CONFIRM_TEXT": "Enquanto pausado, tudo sai pelo WhatsApp oficial: depois de 24 horas, só as mensagens prontas que o WhatsApp cobra. O celular continua conectado e você pode retomar quando quiser.",
         "CONFIRM": "Pausar",
         "CANCEL": "Cancelar",
-        "PAUSED_TITLE": "WhatsApp API pausado",
-        "PAUSED_HELP": "Tudo está saindo pela API oficial. Fora de 24 h, só mensagem aprovada. O celular continua conectado.",
-        "RESUME": "Retomar",
+        "PAUSED_TITLE": "Resposta pelo celular pausada",
+        "PAUSED_HELP": "Tudo está saindo pelo WhatsApp oficial. Depois de 24 horas, só as mensagens prontas que o WhatsApp cobra. O celular continua conectado.",
+        "RESUME": "Voltar a responder pelo celular",
         "PAUSED_PREPARING": "Quando você retomar, ainda vamos terminar de preparar a conexão deste número. Pode levar um tempo, e esta tela avisa quando ficar pronto."
       },
       "CONNECT_ORDER": {
         "TITLE": "Siga esta ordem",
-        "STEP_1": "A caixa oficial já está conectada",
+        "STEP_1": "O WhatsApp oficial já está conectado",
         "STEP_2": "Abra o WhatsApp Business no celular",
         "STEP_3": "Leia o QR Code"
       },
       "NOTICES": {
-        "SAME_NUMBER": "Este número também está ligado na caixa {inbox} como WhatsApp API (não oficial). Duas conexões no mesmo número aumentam o risco de bloqueio.",
+        "SAME_NUMBER": "Este número também está conectado pelo celular no canal {inbox}. Duas conexões no mesmo número aumentam o risco de bloqueio.",
         "APP_EVERY_14_DAYS": "O WhatsApp pede que o app WhatsApp Business seja aberto neste celular ao menos a cada 14 dias."
       },
       "HERO": {
-        "TITLE": "Responda depois de 24 horas sem modelo",
-        "TEXT": "Quando passar 24 horas da última mensagem do cliente, a sua resposta sai pelo WhatsApp API, neste mesmo número."
+        "TITLE": "Responda depois de 24 horas sem pagar mensagem",
+        "TEXT": "Quando passar 24 horas da última mensagem do cliente, a sua resposta sai pelo celular deste mesmo número, sem pagar mensagem ao WhatsApp."
       },
       "STATE": {
-        "NOT_CONNECTED_TITLE": "Ligue o WhatsApp API",
-        "CONNECTED_TITLE": "WhatsApp API ligado",
+        "NOT_CONNECTED_TITLE": "Conecte o celular deste número",
+        "CONNECTED_TITLE": "Celular conectado",
         "WRONG_NUMBER_TITLE": "Este é outro celular"
       },
-      "LOADING": "Carregando o WhatsApp API",
-      "LOAD_ERROR": "Não foi possível abrir o WhatsApp API agora.",
+      "LOADING": "Abrindo esta parte…",
+      "LOAD_ERROR": "Não deu para abrir esta parte agora.",
       "LOAD_RETRYING": "Você não precisa fazer nada: a tela tenta de novo sozinha.",
-      "ENGINE_DOWN": "O WhatsApp API não está respondendo agora.",
-      "ENGINE_DOWN_QR": "Deixe esta tela aberta e o celular por perto: o QR Code aparece aqui sozinho quando ele voltar.",
-      "ENGINE_DOWN_RESUME": "Deixe esta tela aberta: a conexão volta sozinha quando ele responder.",
-      "RETRYING_NOTE": "Tentando de novo a cada poucos segundos.",
-      "HELP_AFTER_WAIT": "Se quiser falar com a gente, toque em Ajuda, no menu, e diga o nome da caixa: {caixa}.",
-      "OFFICIAL_KEEPS_WORKING": "Enquanto isso, suas conversas continuam chegando pela caixa oficial.",
+      "ENGINE_DOWN": "A conexão do celular parou por um problema nosso",
+      "ENGINE_DOWN_QR": "Não é o seu celular. Deixe esta tela aberta e o celular por perto: o QR Code aparece aqui sozinho quando a conexão voltar.",
+      "ENGINE_DOWN_RESUME": "Não é o seu celular. Deixe esta tela aberta: a conexão volta sozinha, sem QR Code.",
+      "OFFICIAL_KEEPS_WORKING": "Enquanto isso, suas conversas continuam chegando pelo WhatsApp oficial.",
       "RETRY": "Tentar agora",
       "MORE": {
         "TITLE": "Outras ações"
       },
       "DISCONNECT_CONFIRM": {
-        "TITLE": "Desconectar o WhatsApp API?",
-        "TEXT": "O celular sai desta caixa. Para ligar de novo, vai precisar ler um novo QR Code. Para parar só por um tempo, use Pausar.",
+        "TITLE": "Desconectar o celular deste número?",
+        "TEXT": "O celular sai deste canal. Para ligar de novo, vai precisar ler um novo QR Code. Para parar só por um tempo, use Pausar a resposta pelo celular.",
         "CONFIRM": "Desconectar"
       },
       "GIVE_UP": {
-        "LABEL": "Desistir do WhatsApp API",
+        "LABEL": "Desistir de conectar o celular",
         "CONFIRM": {
-          "TITLE": "Desistir do WhatsApp API?",
-          "TEXT": "Vamos parar de preparar a conexão deste número. Suas conversas continuam chegando pela caixa oficial. Se mudar de ideia, é só tocar em Conectar WhatsApp API.",
+          "TITLE": "Desistir de conectar o celular?",
+          "TEXT": "Vamos parar de preparar a conexão deste número. Suas conversas continuam chegando pelo WhatsApp oficial. Se mudar de ideia, é só tocar em Conectar o celular.",
           "CONFIRM": "Desistir"
         },
-        "DONE": "Pronto. Paramos de preparar o WhatsApp API. Suas conversas continuam pela caixa oficial."
-      }
+        "DONE": "Pronto. Paramos de preparar a conexão do celular. Suas conversas continuam pelo WhatsApp oficial."
+      },
+      "DISCONNECTED_TITLE": "O celular desconectou",
+      "REMOVE_PHONE": "Tirar o celular deste canal"
     },
     "TABS": {
       "SETTINGS": "Configurações",
@@ -1154,14 +1155,14 @@
       "CONFIGURATION": "Configuração",
       "CAMPAIGN": "Campanhas",
       "PRE_CHAT_FORM": "Formulário Chat Pré",
-      "BUSINESS_HOURS": "Horário de funcionamento",
+      "BUSINESS_HOURS": "Horário de atendimento",
       "WIDGET_BUILDER": "Construtor de Widget",
       "BOT_CONFIGURATION": "Configuração do Bot",
       "ACCOUNT_HEALTH": "Saúde da conta",
       "CSAT": "CSAT",
       "VOICE": "Voz",
-      "CALLS": "Chamadas",
-      "WHATSAPP_API": "WhatsApp API"
+      "CALLS": "Ligações",
+      "WHATSAPP_API": "Depois de 24 horas"
     },
     "VOICE_CONFIGURATION": {
       "ENABLE_VOICE": {
@@ -1183,6 +1184,115 @@
       "TRANSCRIPTION": {
         "LABEL": "Transcrever gravações",
         "DESCRIPTION": "Transforme cada gravação em uma transcrição de texto. Usa o Captain e requer que a transcrição de áudio esteja habilitada para a conta."
+      },
+      "BUSINESS_HOURS": {
+        "LABEL": "Usar o horário de atendimento nas ligações",
+        "DESCRIPTION": "Fora do horário de atendimento deste canal, as ligações não tocam para a equipe. Quem liga ouve a sua mensagem fora do horário, e a ligação fica registrada como perdida.",
+        "HOURS_NOT_ENABLED": "O horário de atendimento está desligado neste canal, então as ligações continuam tocando. Ligue o horário na aba Horário de atendimento.",
+        "MESSAGE": {
+          "LABEL": "Mensagem fora do horário",
+          "PLACEHOLDER": "Nosso atendimento funciona de segunda a sexta, das 9h às 18h. Ligue de novo nesse horário.",
+          "TWILIO_HELP": "Ao salvar, o aviso falado é gerado usando um crédito de resposta do Captain. Você pode ouvir o áudio salvo abaixo."
+        },
+        "READ_BY_TWILIO": "O Captain não está disponível. Você pode salvar o texto para o Twilio ler.",
+        "ACTIVE": "Aviso atual",
+        "SAVE": "Salvar o aviso"
+      }
+    },
+    "CALL_SETTINGS": {
+      "SAVE": "Salvar",
+      "OPTIONAL": "(opcional)",
+      "OFF": "Sem pausa",
+      "SECONDS": "{seconds} segundos",
+      "MINUTES": "{n} minuto | {n} minutos",
+      "CALLING": {
+        "TITLE": "Ligações",
+        "DESCRIPTION": "Receber e fazer ligações de voz por este canal.",
+        "TAKE_INCOMING": "Receber ligações",
+        "TAKE_INCOMING_HELP": "Desmarque para pausar as ligações que chegam. O número continua conectado, e você ainda pode ligar para o cliente.",
+        "CREDENTIALS_HELP": "Para ligar, cole aqui a chave de API e o token de autenticação da sua conta do Twilio. Eles ficam no Console do Twilio. Não tem acesso? Peça a quem configurou o Twilio.",
+        "REPLACE_HELP": "Digite uma chave de API nova para trocar a que este canal usa.",
+        "CONNECT": "Ativar as ligações",
+        "CONNECTED": "Conectado",
+        "TWILIO_ACCOUNT": "Conta do Twilio {sid}",
+        "MANAGE_CONNECTION": "Trocar as chaves",
+        "HIDE_CONNECTION": "Fechar",
+        "UPDATE_CONNECTION": "Salvar as chaves novas",
+        "WHATSAPP_ENABLE": "Ativar as ligações pelo WhatsApp",
+        "WHATSAPP_ENABLE_HELP": "Os clientes passam a poder ligar para este número pelo WhatsApp. Na primeira ligação, o navegador pede para usar o microfone: toque em Permitir.",
+        "META_ON": "Ligações ativas",
+        "META_HELP": "Os clientes já podem ligar para este número pelo WhatsApp.",
+        "TURN_OFF": "Desativar as ligações"
+      },
+      "INCOMING": {
+        "TITLE": "Quando chega uma ligação",
+        "DESCRIPTION": "O que quem liga ouve e quem é chamado.",
+        "GREETING": "Saudação",
+        "GREETING_PLACEHOLDER": "Obrigado por ligar. Já vamos te atender.",
+        "GREETING_HELP": "Quem liga ouve esta frase uma vez, e depois a música de espera, enquanto a equipe é chamada. Deixe em branco para não ter saudação.",
+        "SIMULTANEOUS": "Chamar todos ao mesmo tempo",
+        "SIMULTANEOUS_HELP": "Todos os atendentes disponíveis são chamados juntos. Quem atender primeiro fica com a ligação.",
+        "SEQUENTIAL": "Chamar um atendente de cada vez",
+        "SEQUENTIAL_HELP": "Começa por quem está há mais tempo sem ligação. Se não atender, chama mais um.",
+        "STEP": "Chamar mais um atendente depois de",
+        "ASSIGNEE_FIRST": "Chamar primeiro o responsável pela conversa quando o cliente liga de novo",
+        "ASSIGNEE_FIRST_HELP": "Desmarque se a equipe atende em rodízio.",
+        "ALWAYS": "Sempre:",
+        "ALWAYS_NOTE": "quem já está numa ligação, na pausa depois de uma ligação ou com as ligações pausadas não é chamado. O cliente espera, e o primeiro atendente que ficar livre é chamado.",
+        "ROUTING": "Como as ligações são distribuídas",
+        "WHATSAPP_DESCRIPTION": "Quem é chamado e em que ordem."
+      },
+      "UNANSWERED": {
+        "TITLE": "Se ninguém atender",
+        "DESCRIPTION": "Se ninguém da equipe estiver livre, isto acontece na hora, sem esperar.",
+        "WAIT": "Esperar",
+        "THEN": "e depois tocar a mensagem e desligar",
+        "MESSAGE": "Mensagem quando ninguém atende",
+        "MESSAGE_HELP": "Quem ligou ouve esta mensagem, e a ligação termina."
+      },
+      "OUT_OF_HOURS": {
+        "TITLE": "Fora do horário de atendimento",
+        "DESCRIPTION": "Segue o horário de atendimento deste canal.",
+        "APPLY": "Usar o horário de atendimento nas ligações",
+        "APPLY_HELP": "Fora do horário, a ligação não toca para a equipe: o cliente ouve a mensagem abaixo e a ligação termina.",
+        "HOURS_OFF": "O horário de atendimento está desligado neste canal. Ligue o horário primeiro, e as ligações passam a seguir esse horário.",
+        "HOURS_OFF_APPLIED": "O horário de atendimento está desligado neste canal, então as ligações tocam a qualquer hora. Ligue o horário para isso valer.",
+        "GO_TO_HOURS": "Abrir o horário de atendimento",
+        "INBOX_HOURS": "Horário de atendimento:",
+        "ALL_DAY": "o dia todo",
+        "ALWAYS_CLOSED": "Fechado todos os dias",
+        "EDIT_HOURS": "Mudar o horário",
+        "MESSAGE": "Mensagem fora do horário",
+        "SAME": "Usar a mesma mensagem de quando ninguém atende",
+        "MESSAGE_HELP": "O que quem liga ouve fora do horário. Depois, a ligação termina.",
+        "WHATSAPP_APPLY_HELP": "O WhatsApp não completa ligações fora desse horário. Quem liga vê quando pode ligar de novo e pode mandar mensagem.",
+        "WHATSAPP_HOURS_CHECKING": "Conferindo no WhatsApp…",
+        "WHATSAPP_HOURS_APPLYING": "Aplicando no WhatsApp…",
+        "WHATSAPP_HOURS_APPLIED": "Aplicado no WhatsApp",
+        "WHATSAPP_HOURS_DIFFER": "O WhatsApp está usando um horário de ligações diferente do horário de atendimento deste canal. As ligações seguem o horário do WhatsApp até você aplicar o deste canal.",
+        "WHATSAPP_APPLY_INBOX_HOURS": "Aplicar o horário deste canal",
+        "WHATSAPP_HOURS_STILL_ON": "O WhatsApp ainda aplica um horário de ligações, mas este canal não. Ligações fora desse horário não passam até você desligar no WhatsApp.",
+        "WHATSAPP_TURN_OFF_HOURS": "Desligar no WhatsApp"
+      },
+      "AFTER_CALL": {
+        "TITLE": "Depois da ligação",
+        "DESCRIPTION": "O que acontece quando a ligação termina.",
+        "WRAP_UP": "Pausa depois de cada ligação",
+        "WRAP_UP_HELP": "Durante a pausa, a pessoa termina de anotar e não recebe ligação nova. Resolver a conversa encerra a pausa antes.",
+        "RECORD": "Gravar as ligações",
+        "TRANSCRIBE": "Transcrever as gravações",
+        "TRANSCRIBE_HELP": "Viram texto com o Captain e aparecem junto da ligação. Precisa de Gravar as ligações marcado.",
+        "RECORD_HELP": "Você ouve a gravação depois, dentro da conversa. Desmarque onde gravar ligação não for permitido."
+      },
+      "PLAY": "Ouvir",
+      "PLAY_AFTER_SAVE": "Salve para ouvir como a mensagem nova vai soar",
+      "STOP": "Parar",
+      "CALLING_CUSTOMERS": {
+        "TITLE": "Ligar para clientes",
+        "DESCRIPTION": "O WhatsApp precisa da permissão do cliente antes de você ligar.",
+        "PERMISSION_MESSAGE": "Mensagem pedindo permissão",
+        "PERMISSION_PLACEHOLDER": "Gostaríamos de ligar para você em relação à sua conversa.",
+        "PERMISSION_HELP": "Vai para o cliente quando alguém da equipe tenta ligar e ele ainda não deu permissão. Em branco, vai a frase que aparece no campo."
       }
     },
     "WHATSAPP_CALLING": {
@@ -1242,6 +1352,22 @@
         "VOICE_CALLING": {
           "LABEL": "Chamadas de voz",
           "TOOLTIP": "Se as chamadas estão ativadas para esta caixa de entrada"
+        },
+        "SENDER_STATUS": {
+          "LABEL": "Situação do remetente no WhatsApp",
+          "TOOLTIP": "O remetente precisa estar on-line para mandar e receber mensagens do WhatsApp"
+        },
+        "DISPLAY_NAME": {
+          "LABEL": "Nome que aparece no WhatsApp",
+          "TOOLTIP": "O nome da empresa que os clientes veem no WhatsApp"
+        },
+        "QUALITY_RATING": {
+          "LABEL": "Qualidade do número no WhatsApp",
+          "TOOLTIP": "A nota que o WhatsApp dá a este número, informada pelo Twilio. Nota baixa pode limitar os envios."
+        },
+        "MESSAGING_LIMIT": {
+          "LABEL": "Limite de mensagens",
+          "TOOLTIP": "Quantos clientes diferentes o número pode chamar primeiro em 24 horas, informado pelo Twilio"
         }
       },
       "VALUES": {
@@ -1260,10 +1386,25 @@
         },
         "SENDER_TYPES": {
           "PHONE_NUMBER": "Número de telefone",
-          "MESSAGING_SERVICE": "Serviço de mensagens"
+          "MESSAGING_SERVICE": "Serviço de mensagens",
+          "WHATSAPP_SENDER": "Remetente do WhatsApp"
         },
         "ENABLED": "Ativado",
-        "DISABLED": "Desativado"
+        "DISABLED": "Desativado",
+        "SENDER_STATUSES": {
+          "ONLINE": "On-line",
+          "OFFLINE": "Off-line",
+          "CREATING": "Criando",
+          "VERIFYING": "Verificando",
+          "UPDATING": "Atualizando",
+          "DELETING": "Apagando",
+          "UNKNOWN": "Desconhecida"
+        },
+        "QUALITY_RATINGS": {
+          "HIGH": "Alta",
+          "MEDIUM": "Média",
+          "LOW": "Baixa"
+        }
       },
       "WEBHOOKS": {
         "TITLE": "Webhooks",
@@ -1302,7 +1443,7 @@
     "ACCOUNT_HEALTH": {
       "TITLE": "Gerencie sua conta do WhatsApp",
       "DESCRIPTION": "Revise a integridade do seu número de telefone do WhatsApp, a capacidade de envio de mensagens e os detalhes da conta comercial da Meta vinculada.",
-      "GO_TO_SETTINGS": "Ir para o Meta Business Manager",
+      "GO_TO_SETTINGS": "Abrir esta conta no site da Meta",
       "NO_DATA": "Dados de saúde não estão disponíveis",
       "ERRORS": {
         "AUTHORIZATION": {
@@ -1414,7 +1555,7 @@
         }
       },
       "VALUES": {
-        "NOT_AVAILABLE": "Indisponível",
+        "NOT_AVAILABLE": "A Meta não informou",
         "TIERS": {
           "TIER_250": "250 clientes por 24 h",
           "TIER_1000": "1 mil clientes por 24 h",
@@ -1481,6 +1622,7 @@
       }
     },
     "SETTINGS": "Configurações",
+    "VIEW_CONVERSATIONS": "Ver as conversas",
     "FEATURES": {
       "LABEL": "Funcionalidades",
       "DISPLAY_FILE_PICKER": "Exibir seletor de arquivos no widget",
@@ -1730,7 +1872,10 @@
       "VIEW_ALL_POLICIES": "Ver todas as políticas",
       "CURRENT_BEHAVIOR": "Atualmente utilizando o comportamento de atribuição padrão:",
       "LINK_SUCCESS": "Política de atribuição vinculada com sucesso",
-      "LINK_ERROR": "Falha ao vincular a política de atribuição"
+      "LINK_ERROR": "Falha ao vincular a política de atribuição",
+      "SELF_HOSTED_PROMPT": "Regras próprias de distribuição estão disponíveis no plano Premium",
+      "FEATURE_DISABLED_PROMPT": "Regras próprias de distribuição não estão ligadas nesta conta.",
+      "UPGRADE_TO_PREMIUM": "Mudar para o Premium"
     },
     "ASSIGNMENT_POLICY": {
       "DELETE_CONFIRM_TITLE": "Excluir política de atribuição?",
@@ -1784,7 +1929,8 @@
       },
       "BUTTON_TEXT": {
         "LABEL": "Texto do botão",
-        "PLACEHOLDER": "Por favor, avalie-nos"
+        "PLACEHOLDER": "Avaliar o atendimento",
+        "DEFAULT": "Avaliar o atendimento"
       },
       "LANGUAGE": {
         "LABEL": "Idioma",
@@ -1848,9 +1994,9 @@
       "WEEKLY_TITLE": "Definir horas semanais",
       "TIMEZONE_LABEL": "Selecionar fuso horário",
       "UPDATE": "Atualizar configurações do horário comercial",
-      "TOGGLE_AVAILABILITY": "Permitir a disponibilidade de negócios para essa caixa de entrada",
-      "UNAVAILABLE_MESSAGE_LABEL": "Mensagem indisponível para visitantes",
-      "TOGGLE_HELP": "Permitir a disponibilidade de negócios mostrará as horas disponíveis no widget de bate-papo ao vivo, mesmo que todos os agentes estejam offline. Os vistores disponíveis horários externos podem ser avisados com uma mensagem e um formulário de pré-bate-papo.",
+      "TOGGLE_AVAILABILITY": "Usar horário de atendimento neste canal",
+      "UNAVAILABLE_MESSAGE_LABEL": "Escreva o aviso que o cliente recebe fora do horário",
+      "TOGGLE_HELP": "Fora desse horário, quem mandar mensagem recebe na hora o aviso que você escrever abaixo. No chat do site, o visitante também vê o horário.",
       "DAY": {
         "DAY": "Dia",
         "AVAILABILITY": "Disponibilidade",
@@ -1907,6 +2053,9 @@
       "TOGGLE_HELP": "Habilitar o SMTP ajudará o usuário a enviar e-mail",
       "EDIT": {
         "SUCCESS_MESSAGE": "Configurações de SMTP atualizadas com sucesso",
+        "SUCCESS_ENVIO": "Senha de envio salva. Agora toque em Enviar de novo nas respostas marcadas na conversa.",
+        "VER_CONVERSAS": "Ver as conversas",
+        "SUCCESS_ENVIO_CURTO": "Senha de envio salva.",
         "ERROR_MESSAGE": "Não é possível atualizar as configurações de SMTP"
       },
       "ADDRESS": {
@@ -1923,7 +2072,9 @@
       },
       "PASSWORD": {
         "LABEL": "Senha",
-        "PLACE_HOLDER": "Senha"
+        "PLACE_HOLDER": "Senha",
+        "LABEL_ENVIO": "Senha de envio",
+        "RECUSADA": "O e-mail não aceitou essa senha. Confira se é a senha certa e salve de novo."
       },
       "DOMAIN": {
         "LABEL": "Domínio",
@@ -2050,6 +2201,12 @@
       "TENANT_ID_MICROSOFT": "Tenant ID (ID do diretório)",
       "TENANT_ID_MICROSOFT_PH": "common",
       "TENANT_ID_MICROSOFT_HINT": "Necessário quando o app Azure é single-tenant. Deixe vazio para apps multi-tenant.",
+      "SECRET_EXPIRY": "Quando este segredo vence?",
+      "SECRET_EXPIRY_PH": "Escolha o prazo",
+      "SECRET_EXPIRY_MONTHS": "{meses} meses",
+      "SECRET_EXPIRY_UNKNOWN": "Não sei",
+      "SECRET_EXPIRY_HINT": "Está no Azure, ao lado do segredo. Avisamos 30 e 7 dias antes, para o e-mail não parar.",
+      "SECRET_EXPIRY_CURRENT": "O segredo atual vence em {data}. Escolha o prazo do novo: avisamos 30 e 7 dias antes.",
       "SAVE_AND_CONTINUE": "Salvar e continuar",
       "SAVE_ERROR": "Não foi possível salvar as credenciais. Confira os valores e tente novamente.",
       "USING_ACCOUNT_APP": "Usando o aplicativo próprio desta conta.",
@@ -2085,7 +2242,26 @@
       "GUIDE_REQUIREMENT_GOOGLE": "O acesso à caixa de entrada e ao calendário exige a Gmail API e a Google Calendar API ativadas no projeto do Cloud. Sem elas, a autorização falha.",
       "GUIDE_SCOPES_EXPAND": "Ver permissões solicitadas",
       "GUIDE_SCOPES_MICROSOFT": "offline_access, IMAP.AccessAsUser.All, Mail.Send, Mail.ReadWrite, openid, profile, email, Calendars.ReadWrite.",
-      "GUIDE_SCOPES_GOOGLE": "email, profile, https://mail.google.com/, https://www.googleapis.com/auth/calendar."
+      "GUIDE_SCOPES_GOOGLE": "email, profile, https://mail.google.com/, https://www.googleapis.com/auth/calendar.",
+      "SECRET_EXPIRY_RECOMMENDED": "6 meses (o recomendado do Azure)",
+      "SECRET_EXPIRY_CHOSEN": "Vence em {data}. Confira com a data que aparece no Azure, ao lado do segredo.",
+      "SECRET_EXPIRY_UNKNOWN_HINT": "Sem a data certa, vamos avisar perto dos 6 meses, que é o prazo comum.",
+      "SECRET_EXPIRY_MISSING": "Falta só escolher quando o segredo vence.",
+      "SECRET_EXPIRY_CURRENT_ESTIMATED": "O segredo atual deve vencer perto de {data} (estimado). Escolha o prazo do novo: avisamos 30 e 7 dias antes.",
+      "SAVED_MICROSOFT": "Segredo salvo. Vence em {data}. As caixas de e-mail que você já tem continuam funcionando. Só toque em {botao} se for ligar um e-mail novo.",
+      "SAVED_MICROSOFT_ESTIMATED": "Segredo salvo. Vamos avisar perto de {data}. As caixas de e-mail que você já tem continuam funcionando. Só toque em {botao} se for ligar um e-mail novo.",
+      "SAVED_GOOGLE": "Credenciais salvas. As caixas de e-mail que você já tem continuam funcionando. Só toque em {botao} se for ligar um e-mail novo.",
+      "NO_PERMISSION_TITLE": "Só quem cuida das integrações da conta coloca ou troca o segredo {doProvedor}",
+      "NO_PERMISSION_TEXT": "Peça a {quem}: a pessoa abre esta mesma tela e cola o segredo.",
+      "NO_PERMISSION_WHO": "quem administra a conta",
+      "NO_PERMISSION_CONNECT": "Se o segredo já foi colocado, toque em {botao}. Se aparecer um aviso de que falta, peça a {quem}.",
+      "BACK_TO_CHANNELS": "Voltar para Canais de atendimento",
+      "NO_PERMISSION_MISSING": "Ainda falta colocar o segredo {doProvedor}. Peça a {quem}.",
+      "SIGN_IN_MICROSOFT": "Entrar com a Microsoft",
+      "SECRET_EXPIRY_SUMMARY": "O segredo da Microsoft vence em {data}.",
+      "SECRET_EXPIRY_SUMMARY_ESTIMATED": "O segredo da Microsoft deve vencer perto de {data}.",
+      "OF_MICROSOFT": "da Microsoft",
+      "OF_GOOGLE": "do Google"
     },
     "CHANNELS": {
       "MESSENGER": "Messenger",
@@ -2108,6 +2284,7 @@
         "TITLE": "Conta do WhatsApp",
         "DISPLAY_NAME": "Nome que o cliente vê",
         "OWNER": "Empresa dona da conta",
+        "NOT_INFORMED": "A Meta não informou",
         "HINT": "Este número precisa ficar com outra empresa? Troque aqui. As conversas continuam nesta caixa.",
         "ACTION": "Trocar de conta"
       },

@@ -114,19 +114,13 @@ module Autonomia::Agents::Tools::Native::Agenda
     page_id(agent).blank? ? slugs : (Array(slugs) + SLUGS).uniq
   end
 
-  # Todo agente recebe a agenda desde o #3504 (Lia) e o #3505 (contratado). Fica pelo contrato da API
-  # (`booking_available`, que o painel lê) e pela gravação da página (`pagina_valida?`).
-  def self.aceita?(_agent)
-    true
-  end
-
-  # Gravação da config (`Agent`): sem página, ou página nova da própria conta num agente que recebe a agenda. Só
+  # Gravação da config (`Agent`): sem página, ou página nova da própria conta. Todo agente recebe a agenda desde o
+  # #3504 (Lia) e o #3505 (contratado); o `booking_available` da API, que dizia quem recebia, saiu no #3574. Só
   # confere quando a página MUDA: uma página apagada depois não pode travar o salvar das outras configurações (a
   # ferramenta recusa ao rodar).
   def self.pagina_valida?(agent)
     valor = page_id(agent)
     return true if valor.blank? || valor == agent.config_in_database.to_h[CONFIG_KEY]
-    return false unless aceita?(agent)
 
     id = Integer(valor.to_s, exception: false)
     id.present? && agent.account.present? && agent.account.crm_agent_booking_profiles.new_pages.exists?(id: id)

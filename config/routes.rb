@@ -745,6 +745,11 @@ Rails.application.routes.draw do
               patch 'modelo_pronto', to: 'agents/modelo_pronto#update'
               # #3211 — o agente contratado do catálogo: os dados da corretora e o login do corretor na seguradora.
               patch 'contratado', to: 'agents/contratado#update'
+              # #3719 PR 2 — o aceite e a parada da cobrança do agente contratado (só o administrador muda).
+              get 'plano', to: 'agents/plano#show'
+              post 'plano/aceitar', to: 'agents/plano#aceitar'
+              post 'plano/parar', to: 'agents/plano#parar'
+              get 'plano/historico', to: 'agents/plano#historico'
               resource :acesso_da_seguradora, only: [:show, :create], controller: 'agents/acesso_da_seguradora'
               # #3273 — a comissão da corretora no acesso: só PATCH (um `resource ... :update` criaria também o PUT).
               patch 'acesso_da_seguradora', to: 'agents/acesso_da_seguradora#update'
@@ -897,7 +902,16 @@ Rails.application.routes.draw do
               end
               # O Agente de Cotação da conta. `show` responde se já existe (a tela decide entre
               # criar e abrir); `create` o monta pronto, com o especialista e as instruções.
-              resource :quote_agent, only: [:show, :create], controller: :quote_agent
+              resource :quote_agent, only: [:show, :create, :update], controller: :quote_agent
+              # #3719 PR 3c: a cobrança do Agente de Cotação (faixa, aceite e parada) e o "Quero testar grátis" da oferta.
+              resource :plano, only: [:show], controller: :plano do
+                post :aceitar
+                post :parar
+                get :historico
+              end
+              resource :oferta, only: [:show], controller: :oferta do
+                post :comecar
+              end
               # A MEDIDA (entrega 7): quantas cotações e quantas SEGURADORAS foram acionadas no
               # período. Leitura, nunca freio — quem decide volume é a corretora que paga.
               resource :measurement, only: [:show], controller: :measurement
@@ -1204,17 +1218,39 @@ Rails.application.routes.draw do
               end
             end
             # #3502: ligação de voz da caixa WAHA atendida pelo painel.
-            resources :waha_calls, only: [] do
+            resources :waha_calls, only: [:create] do
               member do
                 post :accept
                 post :reject
                 post :terminate
                 post :audio_token
+                post :agente
+                post :segurar_agente
+                post :resumir
+                # #3512: espera com música e passar a ligação para um colega.
+                post :hold
+                post :resume
+                get :colegas
+                post :passagem
+                post 'passagem/aceitar', action: :aceitar_passagem
+                post 'passagem/recusar', action: :recusar_passagem
+                post 'passagem/cancelar', action: :cancelar_passagem
+                post 'passagem/conectou', action: :passagem_conectou
+                post 'passagem/concluir', action: :concluir_passagem
+                # #3530: a agente de IA não pôde atender; quem está na conversa avisa o administrador.
+                post :avisar_admin
               end
               collection do
                 get :ativa
                 get :chave
                 patch :chave, action: :mudar_chave
+                get :musica
+                put :musica, action: :trocar_musica
+                delete :musica, action: :apagar_musica
+                # #3509: ligar para o cliente. #3564: cancelar antes de o servidor ligar.
+                get :destino
+                post :desistir
+                patch :limite, action: :mudar_limite
               end
             end
           end
@@ -1526,6 +1562,8 @@ Rails.application.routes.draw do
 
           # Cadastro POR CONTA das credenciais do app OAuth de e-mail (Azure/Google).
           resources :email_oauth_apps, only: [:show, :update, :destroy], param: :provider
+          # #3793 (PR 4): o provedor do e-mail, descoberto pelo endereço.
+          resource :email_descoberta, only: [:show], controller: 'email_descobertas'
 
 
           namespace :instagram do
@@ -1999,6 +2037,16 @@ Rails.application.routes.draw do
       end
       resource :app_config, only: [:show, :create]
       post 'app_config/test_typesafe', to: 'app_configs#test_typesafe', as: :test_typesafe_app_config
+      # #3719, PR 5a: o preço por mês, os dias grátis e a oferta de cada agente cobrado.
+      resource :precos_dos_agentes, only: [:show, :update]
+      # #3719, PR 5b: quem paga cada agente no mês (com o CSV) e, na conta, o plano de cada agente cobrado.
+      resource :cobranca_do_mes, only: [:show], controller: 'cobranca_do_mes'
+      scope 'accounts/:account_id/agentes_cobrados/:agente', controller: 'agentes_cobrados' do
+        post :comecar, as: :comecar_agente_cobrado
+        post :liberar, as: :liberar_agente_cobrado
+        post :tirar_liberacao, as: :tirar_liberacao_agente_cobrado
+        post :parar, as: :parar_agente_cobrado
+      end
       # Medir para cobrar e para mostrar retorno (entrega 7): cotações e SEGURADORAS ACIONADAS por
       # corretora e por período. Leitura — nada aqui limita volume.
       resource :insurance_measurement, only: [:show]
@@ -2016,6 +2064,8 @@ Rails.application.routes.draw do
         post :toggle_prospecting_research, on: :member
         post :toggle_prospecting_score_engine, on: :member
         post :toggle_insurance, on: :member
+        post :bloquear_insurance, on: :member
+        post :desbloquear_insurance, on: :member
         post :toggle_insurance_ramo, on: :member
         # #2899 e #2901 — as chaves da carteira de seguros: leitura de PDF e cotação da renovação.
         post :toggle_carteira, on: :member

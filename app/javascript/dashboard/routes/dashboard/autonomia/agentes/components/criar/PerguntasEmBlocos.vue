@@ -34,6 +34,12 @@ import {
 // #3511 — nos agentes de estrutura travada (a Lia, a Universal, a Justos) só entra o que a cotação aceita: `catalogo`
 // tira "Suas perguntas", e a pergunta `fixa` (o padrão que a cotação exige) fica sempre ligada, sem botão, com a marca
 // "Sempre". "Ligar todas" e "Desligar todas" olham só as que dá para mudar.
+// #3505 (diretor de arte) — quem só vê não ganha interruptor apagado (parecia quebrado e ficava sem contraste): cada
+// linha diz "Pergunta" ou "Não pergunta". "Ligar/Desligar todas" só no bloco com mais de uma pergunta para mudar, e o
+// resumo "Só conforme a resposta" só quando há pergunta condicional.
+// #3569 — o item `depois` (o contratado com "Melhorias depois do preço") não é pergunta antes de cotar: é o que o agente
+// oferece depois de mostrar o preço. O contador grande e o resumo contam só as perguntas; as melhorias ligadas têm a
+// linha delas embaixo, o bloco delas ganha uma nota de como o agente oferece, e quem só vê lê "Oferece/Não oferece".
 const props = defineProps({
   itens: { type: Array, required: true },
   nome: { type: String, required: true },
@@ -95,7 +101,13 @@ const estado = computed(() => {
 });
 
 const blocos = computed(() => blocosDe(local.value));
-const conta = computed(() => contar(local.value));
+const perguntasDe = itens => itens.filter(item => !item.depois);
+const conta = computed(() => contar(perguntasDe(local.value)));
+const temMelhorias = computed(() => local.value.some(item => item.depois));
+const melhoriasLigadas = computed(
+  () => local.value.filter(item => item.depois && ligada(item)).length
+);
+const deMelhorias = bloco => bloco.perguntas.some(item => item.depois);
 const proprias = computed(() => soltas(local.value));
 const doModelo = computed(() => local.value.filter(item => item.bloco));
 
@@ -114,8 +126,23 @@ const idDoBloco = indice => `${idBase}-bloco-${indice}`;
 const ligadasDo = bloco => bloco.perguntas.filter(ligada).length;
 const mudaveisDo = bloco => bloco.perguntas.filter(mudavel);
 const misto = bloco => mudaveisDo(bloco).length < bloco.perguntas.length;
-const chaveSr = (bloco, chave) =>
-  misto(bloco) ? `${chave}_MUDAVEIS_SR` : `${chave}_SR`;
+// O bloco de melhorias depois do preço não tem pergunta: o leitor de tela ouve "melhorias".
+const chaveSr = (bloco, chave) => {
+  if (deMelhorias(bloco)) return `${chave}_OFERTAS_SR`;
+  return misto(bloco) ? `${chave}_MUDAVEIS_SR` : `${chave}_SR`;
+};
+// A marca da linha sem interruptor: a obrigatória (cadeado) e, para quem só vê, se a pergunta é feita ou não.
+const marca = pergunta => {
+  if (pergunta.fixa) {
+    return { icone: 'i-lucide-lock', texto: 'SEMPRE', sr: 'SEMPRE_SR' };
+  }
+  const [sim, nao] = pergunta.depois
+    ? ['OFERECE', 'NAO_OFERECE']
+    : ['PERGUNTA', 'NAO_PERGUNTA'];
+  return ligada(pergunta)
+    ? { icone: 'i-lucide-check', texto: sim, sr: sim }
+    : { icone: 'i-lucide-minus', texto: nao, sr: nao };
+};
 const todasLigadas = bloco => mudaveisDo(bloco).every(ligada);
 const nenhumaLigada = bloco => !mudaveisDo(bloco).some(ligada);
 
@@ -130,6 +157,11 @@ const mostraCondicao = (bloco, indice) => {
 
 const mudarProprias = (novas, aoGravar) =>
   enviar([...doModelo.value, ...novas], aoGravar);
+// Quem só vê lê "Suas perguntas" como as do modelo: "Pergunta" ou "Não pergunta" (#3574).
+const marcasDasProprias = computed(() => ({
+  vale: t(`${NS}.PERGUNTA`),
+  tirada: t(`${NS}.NAO_PERGUNTA`),
+}));
 </script>
 
 <template>
@@ -169,12 +201,30 @@ const mudarProprias = (novas, aoGravar) =>
               {{ t(`${NS}.${estado}`) }}
             </span>
           </div>
-          <span class="text-sm leading-relaxed text-n-slate-11">
+          <span
+            v-if="conta.conforme"
+            class="text-sm leading-relaxed text-n-slate-11"
+          >
             {{
               t(`${NS}.RESUMO`, {
                 todos: conta.todos,
                 conforme: conta.conforme,
               })
+            }}
+          </span>
+          <span
+            v-if="temMelhorias"
+            data-melhorias-ligadas
+            class="text-sm leading-relaxed text-n-slate-11"
+          >
+            {{
+              melhoriasLigadas
+                ? t(
+                    `${NS}.MELHORIAS`,
+                    { n: melhoriasLigadas },
+                    melhoriasLigadas
+                  )
+                : t(`${NS}.SEM_MELHORIAS`)
             }}
           </span>
         </div>
@@ -245,8 +295,15 @@ const mudarProprias = (novas, aoGravar) =>
           :id="idDoBloco(numero)"
           class="flex flex-col border-t border-n-weak"
         >
+          <p
+            v-if="deMelhorias(bloco)"
+            data-nota-melhorias
+            class="px-4 pt-3 m-0 text-sm leading-relaxed text-n-slate-11"
+          >
+            {{ t(`${NS}.MELHORIAS_NOTA`, { nome }) }}
+          </p>
           <div
-            v-if="podeMudar && mudaveisDo(bloco).length"
+            v-if="podeMudar && mudaveisDo(bloco).length > 1"
             class="flex flex-wrap gap-1 px-1 pt-1"
           >
             <AgenteBotao
@@ -282,9 +339,10 @@ const mudarProprias = (novas, aoGravar) =>
               :key="pergunta.id"
             >
               <div
-                v-if="pergunta.fixa"
+                v-if="pergunta.fixa || !podeMudar"
                 :data-pergunta="pergunta.id"
-                data-fixa
+                :data-fixa="pergunta.fixa || undefined"
+                :data-so-ler="pergunta.fixa ? undefined : ''"
                 class="flex items-center w-full gap-3 py-3 pe-4 min-h-12"
                 :class="pergunta.segue ? 'ps-6' : 'ps-4'"
               >
@@ -297,7 +355,10 @@ const mudarProprias = (novas, aoGravar) =>
                 <span class="relative flex flex-col flex-1 min-w-0 gap-0.5">
                   <span
                     data-texto-da-pergunta
-                    class="text-base leading-snug text-n-slate-12"
+                    class="text-base leading-snug"
+                    :class="
+                      ligada(pergunta) ? 'text-n-slate-12' : 'text-n-slate-11'
+                    "
                   >
                     {{ pergunta.texto }}
                   </span>
@@ -311,14 +372,22 @@ const mudarProprias = (novas, aoGravar) =>
                   <span v-else-if="pergunta.se" class="sr-only">
                     {{ t(`${NS}.SO_SE`, { condicao: pergunta.se }) }}
                   </span>
-                  <span class="sr-only">{{ t(`${NS}.SEMPRE_SR`) }}</span>
+                  <span class="sr-only">{{
+                    t(`${NS}.${marca(pergunta).sr}`)
+                  }}</span>
                 </span>
                 <span
                   aria-hidden="true"
-                  class="inline-flex items-center gap-1.5 px-2.5 py-1 text-sm font-medium rounded-lg shrink-0 bg-n-alpha-2 text-n-slate-12"
+                  class="inline-flex items-center gap-1.5 px-2.5 py-1 text-sm font-medium rounded-lg shrink-0 bg-n-alpha-2"
+                  :class="
+                    ligada(pergunta) ? 'text-n-slate-12' : 'text-n-slate-11'
+                  "
                 >
-                  <span class="i-lucide-lock size-4 shrink-0" />
-                  {{ t(`${NS}.SEMPRE`) }}
+                  <span
+                    class="size-4 shrink-0"
+                    :class="marca(pergunta).icone"
+                  />
+                  {{ t(`${NS}.${marca(pergunta).texto}`) }}
                 </span>
               </div>
               <button
@@ -327,14 +396,8 @@ const mudarProprias = (novas, aoGravar) =>
                 role="switch"
                 :data-pergunta="pergunta.id"
                 :aria-checked="ligada(pergunta)"
-                :disabled="!podeMudar"
-                class="flex items-center w-full gap-3 py-3 transition-colors bg-transparent border-0 pe-4 min-h-12 text-start focus-visible:outline focus-visible:outline-2 focus-visible:-outline-offset-2 focus-visible:outline-n-blue-9"
-                :class="[
-                  pergunta.segue ? 'ps-6' : 'ps-4',
-                  podeMudar
-                    ? 'cursor-pointer hover:bg-n-alpha-1 active:bg-n-alpha-2'
-                    : 'cursor-default',
-                ]"
+                class="flex items-center w-full gap-3 py-3 transition-colors bg-transparent border-0 cursor-pointer pe-4 min-h-12 text-start hover:bg-n-alpha-1 active:bg-n-alpha-2 focus-visible:outline focus-visible:outline-2 focus-visible:-outline-offset-2 focus-visible:outline-n-blue-9"
+                :class="pergunta.segue ? 'ps-6' : 'ps-4'"
                 @click="mudar(alternarPergunta(local, pergunta.id))"
               >
                 <span
@@ -367,10 +430,7 @@ const mudarProprias = (novas, aoGravar) =>
                 <span
                   aria-hidden="true"
                   class="relative h-6 transition-colors duration-200 ease-in-out rounded-full w-11 shrink-0"
-                  :class="[
-                    ligada(pergunta) ? 'bg-n-brand' : 'bg-n-slate-7',
-                    podeMudar ? '' : 'opacity-60',
-                  ]"
+                  :class="[ligada(pergunta) ? 'bg-n-brand' : 'bg-n-slate-9']"
                 >
                   <span
                     class="absolute bg-white rounded-full shadow-md top-0.5 size-5 transition-transform duration-[350ms] ease-[cubic-bezier(0.34,1.56,0.64,1)] motion-reduce:transition-none ltr:left-0.5 rtl:right-0.5"
@@ -407,6 +467,7 @@ const mudarProprias = (novas, aoGravar) =>
         :exemplo="exemplo"
         :pode-mudar="podeMudar"
         :gravando="gravando"
+        :marcas="marcasDasProprias"
         @mudar="mudarProprias"
       />
     </section>

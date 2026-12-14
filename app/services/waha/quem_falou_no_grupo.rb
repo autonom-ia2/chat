@@ -53,8 +53,13 @@ module Waha::QuemFalouNoGrupo
     linha = mensagem.content.lines(chomp: true).first
     return unless mensagem.private? ? aviso_do_conector?(mensagem.content.delete_prefix(linha)) : mensagem.incoming?
 
-    quem = ler(linha.delete_prefix(INICIO).delete_suffix(FIM)) if linha.end_with?(FIM)
+    quem = quem_da_linha(linha)
     [linha, quem] if quem && Waha::RichNative::Inbound.waha_inbox?(mensagem)
+  end
+
+  # { nome:, codigo: } da 1ª linha que o conector grava, ou nil quando a linha não é dele.
+  def quem_da_linha(linha)
+    ler(linha.delete_prefix(INICIO).delete_suffix(FIM)) if linha.start_with?(INICIO) && linha.end_with?(FIM)
   end
 
   # A nota que o próprio conector escreveu, e não a equipe.

@@ -26,6 +26,8 @@ const TEXTO_DO_CODIGO = {
   comissao_fora_da_faixa: t =>
     t('AGENTS.CONTRATADOS.ERRO.COMISSAO_FORA_DA_FAIXA'),
   acesso_pendente: t => t('AGENTS.CONTRATADOS.ERRO.ACESSO_PENDENTE'),
+  // #3505 — a lista de perguntas que a tela mandou não bate mais com o catálogo do modelo (mudou no servidor).
+  perguntas: t => t('AGENTS.CONTRATADOS.ERRO.PERGUNTAS'),
 };
 
 const STATUS_RECUSA = 422;

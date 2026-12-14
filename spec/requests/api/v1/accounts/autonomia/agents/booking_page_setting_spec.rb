@@ -34,7 +34,6 @@ RSpec.describe 'Autonomia agent booking page setting', type: :request do
 
     expect(response).to have_http_status(:success)
     expect(response.parsed_body.dig('config', 'booking_page_id')).to eq(world.profile.id)
-    expect(response.parsed_body['booking_available']).to be(true)
     expect(agent.reload.config).to include('booking_page_id' => world.profile.id, 'handoff_strategy' => 'none')
 
     save(nil)
@@ -68,11 +67,8 @@ RSpec.describe 'Autonomia agent booking page setting', type: :request do
   end
 
   # #3504 (decisão do Rodrigo em 09/12/2026): a Lia marca reuniões como os outros agentes.
-  it 'shows the choice and saves a page for the Quote Agent too' do
+  it 'saves a page for the Quote Agent too' do
     agent.update_columns(agent_type: 'insurance_quote') # rubocop:disable Rails/SkipsModelValidations
-
-    get url, headers: administrator.create_new_auth_token, as: :json
-    expect(response.parsed_body['booking_available']).to be(true)
 
     save(world.profile.id)
 

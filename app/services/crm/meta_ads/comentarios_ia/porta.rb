@@ -15,8 +15,9 @@ class Crm::MetaAds::ComentariosIa::Porta
   # Por que este agente não escreve agora, ou nil. Também a lista de quem o dono pode escolher (Respondentes, #3306).
   def self.motivo_do(agente)
     return 'lia' if agente.agent_type == LIA
-    # #3270: o agente contratado pausado (dias grátis vencidos, sem a liberação) também não escreve ao cliente.
-    return 'porta_parada' unless agente.atende_cliente? && !Autonomia::Agents::Contratados::Gratis.pausado?(agente)
+    # #3270: o agente contratado pausado (dias grátis vencidos, sem a liberação) também não escreve ao cliente; nem o
+    # Agente de Cotação pausado ou bloqueado (#3719 PR 3a).
+    return 'porta_parada' unless agente.atende_cliente? && Autonomia::Agents::Operate.parado_desde(agente).nil?
 
     # Agente em piloto, só para os telefones de teste: quem comenta não tem telefone, então nunca está na lista.
     'piloto' unless Autonomia::Agents::Operate.test_allowlist_permits?(nil, agente)

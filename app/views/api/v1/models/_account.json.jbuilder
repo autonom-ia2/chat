@@ -38,6 +38,13 @@ json.status @account.status
 json.autonomia_agents_enabled Autonomia::Agents::Config.enabled?(@account)
 json.autonomia_prospecting_enabled Autonomia::Prospecting::Config.enabled?(@account)
 json.autonomia_insurance_enabled Autonomia::Insurance::Config.enabled?(@account)
+# #3719 PR 3a (decisão 15): a oferta do Agente de Cotação aparece (quem administra, a tela confere) e a página dele abre
+# (com o plano em pausa também, para o botão de voltar).
+json.autonomia_insurance_oferta Autonomia::Insurance::Config.oferta?(@account)
+json.autonomia_insurance_pagina Autonomia::Insurance::Config.pagina?(@account)
+json.autonomia_insurance_bloqueada Autonomia::Insurance::Config.bloqueada?(@account)
+# #3719 PR 4 (decisão 8): a pílula do item Cotação no menu ({ pilula, dias } ou nil), com a regra da faixa da página.
+json.autonomia_insurance_menu Autonomia::Insurance::Menu.para(@account)
 # #1433 (tema 13) — Fase 2 dos Agentes ligada na conta (piloto): a página "Criar agente" oferece o agente da equipe.
 json.autonomia_agents_fase2 Autonomia::Agents::Config.enabled?(@account) && Autonomia::Agents::Fase2.ligada?(@account)
 json.autonomia_pacote Autonomia::Segmentos::Pacotes.nome(@account)

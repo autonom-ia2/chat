@@ -47,11 +47,9 @@ json.contratado(marca&.slice('modelo', 'nome_agente', 'nome_corretora', 'sobre_c
                              'acesso' => agent.acesso_da_seguradora&.payload_publico(administrador: Current.account_user&.administrator?),
                              'plano' => Autonomia::Agents::Contratados::Gratis.para_tela(agent.account, marca['modelo']),
                              'perguntas' => Autonomia::Agents::Contratados::Perguntas.para_tela(agent)))
-# #3504 — a Lia: o nome da corretora e o jeito de atender que ela escolheu, para a página base. nil nos demais.
-escolhas = agent.agent_type == 'insurance_quote' ? agent.config.to_h[Autonomia::Insurance::QuoteAgent::Builder::ESCOLHAS_DA_CORRETORA] : nil
-json.cotacao(escolhas.is_a?(Hash) ? escolhas.slice('nome_corretora', 'comportamento') : nil)
-# #1196: o agente recebe a agenda da IA (`Agenda.aceita?`). O PanelTune esconde a escolha da página quando é false.
-json.booking_available Autonomia::Agents::Tools::Native::Agenda.aceita?(agent)
+# #3504 — a Lia: as escolhas da corretora (#3518: a apresentação e o horário da equipe também), para a página base. nil
+# nos demais.
+json.cotacao Autonomia::Insurance::QuoteAgent::Escolhas.para_a_tela(agent)
 # Revisor v2: MAPA DE TEMAS + confiança geral + resumo da base (UI de Conhecimento). Seguros de
 # expor (vêm do jsonb `config`, NUNCA de instruction/scaffold). Já estão dentro de `config`; expô-los
 # no topo dá chaves estáveis ao FE.
@@ -84,5 +82,19 @@ json.instruction agent.instruction if agent.manual?
 # instrução (foi finalizado). Usado pelo PanelTest para avisar que um rascunho não-finalizado ainda
 # não reflete o comportamento real. IP OCULTO preservado: expõe presença, não conteúdo.
 json.has_instruction agent.instruction.present?
+# #3530 — a linha e a gaveta "Ligações" da página e, na lista, o "· atende ligações" do cartão: a regra, o canal que
+# recebe ligação e se a conta tem a chave de IA dela. Sem as flags `agente_de_voz` e `ligacoes_no_painel`, não vem (e
+# nada é lido). Com elas, a chave e a parada da conta vêm uma vez por resposta (a lista passa `ligacoes_da_conta`) e as
+# caixas, dos vínculos já carregados.
+conta_ligacoes = if local_assigns.key?(:ligacoes_da_conta)
+                   local_assigns[:ligacoes_da_conta]
+                 else
+                   Autonomia::Agents::LigacoesNaTela.da_conta(agent.account)
+                 end
+ligacoes = Autonomia::Agents::LigacoesNaTela.para(agent, conta: conta_ligacoes) if conta_ligacoes
+json.ligacoes ligacoes if ligacoes
+# #3622 — a voz do agente: o gênero gravado, de onde veio ('nome' ou 'pessoa') e o aviso da troca de nome ({ tipo:
+# 'trocou' | 'perguntar', voz }), que a página mostra no bloco "Nome e jeito de falar".
+json.voz Autonomia::Agents::VozDoNome.para_tela(agent)
 json.created_at agent.created_at
 json.updated_at agent.updated_at

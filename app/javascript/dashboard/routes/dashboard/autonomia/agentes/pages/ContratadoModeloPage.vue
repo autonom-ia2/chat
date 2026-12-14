@@ -244,10 +244,10 @@ const contratar = async campos => {
             <p
               v-else
               data-preco
-              class="flex items-center gap-2 m-0 text-base font-semibold text-white"
+              class="flex items-start gap-2 m-0 text-base font-semibold text-white"
             >
               <span
-                class="size-5 shrink-0"
+                class="size-5 mt-0.5 shrink-0"
                 :class="iconePreco"
                 aria-hidden="true"
               />

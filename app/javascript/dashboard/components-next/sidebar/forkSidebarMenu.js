@@ -27,10 +27,9 @@ const ITEM = chave => `FORK_SIDEBAR.ITENS.${chave}`;
 // vieram de outro lugar. `junta`: filhos de outro lugar que entram no fim de um item. Filho usado por
 // `promove`, `monta` ou `junta` sai do lugar antigo.
 export const FORK_LAYOUT = {
-  topo: [
-    // Só administra quem vê (o Sidebar já filtra). Some do topo quando a trilha termina.
-    { pega: 'FirstSteps', someQuando: 'basicoConcluido' },
-  ],
+  // Primeiros passos saiu do topo (#3661): mora num cartão em Configurações, e a pílula "Falta N passos" vai no
+  // item Configurações enquanto houver passo pendente (ForkSidebarNav).
+  topo: [],
   grupos: [
     {
       id: 'ATENDER',
@@ -123,7 +122,6 @@ export const FORK_LAYOUT = {
     },
   ],
   rodape: [
-    { pega: 'CentralDeAjuda', rotulo: 'AJUDA', icone: 'i-lucide-life-buoy' },
     // Abre a página de cartões; os filhos de Configurações viram cartões lá.
     {
       pega: 'Settings',
@@ -135,7 +133,8 @@ export const FORK_LAYOUT = {
 };
 
 // Fora do menu de propósito (decisão do Rodrigo, 15/10). O Financeiro virou o cartão "Plano e faturas".
-export const FORA_DO_MENU = ['Captain'];
+// #3661: Primeiros passos virou cartão em Configurações; a Central de ajuda fica no menu da foto.
+export const FORA_DO_MENU = ['Captain', 'FirstSteps', 'CentralDeAjuda'];
 
 // Filhos que a camada conhece, por pai que ela desmonta. Filho novo nestes pais sem lugar acende o teste.
 export const FILHOS_CONHECIDOS = {
@@ -357,7 +356,6 @@ const montarConfiguracoes = (entrada, indice, ctx) => {
 };
 
 const montarEntrada = (entrada, indice, usados, ctx) => {
-  if (entrada.someQuando && ctx[entrada.someQuando]) return null;
   if (entrada.paginaInicial) return montarConfiguracoes(entrada, indice, ctx);
   if (entrada.promove) return montarPromove(entrada, indice, ctx);
   if (entrada.monta) return montarNovo(entrada, indice, ctx);
@@ -373,7 +371,7 @@ const montarLista = (entradas, indice, usados, ctx) =>
 /**
  * Organiza a lista do Sidebar.vue no layout do fork.
  * @param {Array} upstreamItems o `menuItems` do Sidebar.vue
- * @param {{ t: Function, accountScopedRoute: Function, basicoConcluido?: boolean }} ctx
+ * @param {{ t: Function, accountScopedRoute: Function }} ctx
  * @returns {{ topo: Array, grupos: Array, rodape: Array, configuracoesExtras: Array }}
  */
 export const organizeForkMenu = (upstreamItems, ctx) => {

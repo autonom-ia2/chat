@@ -28,6 +28,21 @@ module Enterprise::Concerns::Conversation
     account.auto_translate_enabled? && !auto_translate_disabled
   end
 
+  # Grava chaves do `additional_attributes` sem apagar as que outro processo gravou desde a leitura (#3759): relê a conversa
+  # sob o lock dela e mescla ali, com os callbacks e o webhook de sempre. O bloco recebe a conversa relida e devolve os
+  # outros atributos do mesmo save (o `assignee` de quem atende), decididos já com o dado atual. Quem segura o lock da
+  # ligação (Call#with_lock) chega aqui na mesma ordem de sempre: ligação, depois conversa.
+  # A conversa recém-criada sai do after_create_commit com `display_id` e `uuid` copiados do banco
+  # (load_attributes_created_by_db_triggers), marcados como mudança: o valor já é o do banco, e o `lock!` do Rails 8
+  # recusa registro com mudança pendente (a ligação que abre conversa nova parava aqui).
+  def mesclar_atributos!(atributos)
+    clear_attribute_changes(%w[display_id uuid])
+    with_lock do
+      outros = block_given? ? yield(self).to_h : {}
+      update!(additional_attributes: additional_attributes.to_h.merge(atributos), **outros)
+    end
+  end
+
   private
 
   def validate_sla_policy

@@ -1,6 +1,9 @@
 class Email::SendOnEmailService < Base::SendOnChannelService
   include ReferencesHeaderBuilder
 
+  # Código SMTP da senha recusada (RFC 4954); 454 é passageiro.
+  SENHA_RECUSADA = '535'.freeze
+
   private
 
   def channel_class
@@ -17,9 +20,31 @@ class Email::SendOnEmailService < Base::SendOnChannelService
     else
       send_via_smtp
     end
+  rescue Net::SMTPAuthenticationError => e
+    senha_de_envio_recusada(e)
   rescue StandardError => e
-    ChatwootExceptionTracker.new(e, account: message.account).capture_exception
-    Messages::StatusUpdateService.new(message, 'failed', e.message).perform
+    falhou(e)
+  end
+
+  def falhou(error)
+    ChatwootExceptionTracker.new(error, account: message.account).capture_exception
+    Messages::StatusUpdateService.new(message, 'failed', error.message).perform
+  end
+
+  # #3715 — o servidor de saída que a pessoa informou recusou a senha (535): a caixa avisa (cartão, lista e Guia) e a
+  # resposta fica como não enviada, com o passo. O 454 (falha passageira) segue como erro comum. No Google, a recusa é do
+  # token, e no envio pela plataforma, nossa: erro comum também.
+  def senha_de_envio_recusada(error)
+    return falhou(error) unless smtp_da_caixa? && error.message.to_s.start_with?(SENHA_RECUSADA)
+
+    channel.envio_recusado!
+    # O job roda no idioma padrão; o passo aparece na conversa no idioma da conta.
+    passo = I18n.with_locale(message.account.locale) { I18n.t('errors.inboxes.envio_recusado') }
+    Messages::StatusUpdateService.new(message, 'failed', passo).perform
+  end
+
+  def smtp_da_caixa?
+    channel.provider.blank? && channel.smtp_enabled
   end
 
   def send_via_microsoft_graph
@@ -44,6 +69,7 @@ class Email::SendOnEmailService < Base::SendOnChannelService
     reply_mail = ConversationReplyMailer.with(account: message.account).email_reply(message).deliver_now
     Rails.logger.info("Email message #{message.id} sent with source_id: #{reply_mail.message_id}")
     message.update(source_id: reply_mail.message_id)
+    channel.envio_ok! if smtp_da_caixa?
   end
 
   def to_emails

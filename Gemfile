@@ -250,6 +250,21 @@ gem 'mini_magick', '~> 4.12'
 # URL sozinho). MIT.
 gem 'css_parser', '~> 3.2'
 
+##-- autonomia: agente de IA nas ligações de voz (#3530) --##
+# A ponte de voz (bin/ponte_de_voz) segura dois WebSockets por ligação (o áudio do motor WAHA e a OpenAI Realtime), com
+# quadros de 60 ms, durante minutos, e dezenas de ligações num processo só: pede um laço de eventos com fibras. O
+# websocket-driver do ActionCable só traduz o protocolo; o socket, o TLS, o aperto de mão e o laço de leitura ficariam
+# por nossa conta. Quem carrega são a conexão e o servidor da ponte (Waha::Ligacoes::Ia::Conexao e ::Servidor), que
+# ficam fora do eager_load (config/initializers/ponte_de_voz.rb): o web e o worker não carregam a async. MIT.
+gem 'async-websocket', '~> 0.30', require: false
+
+##-- autonomia: orçamento de contexto (#3714) --##
+# Conta os tokens de um texto pelo tokenizador do modelo (o200k_base), sem rede (Autonomia::Agents::OrcamentoDeContexto):
+# a instrução da voz no GPT-Live tem teto de 16.384 tokens. É o tiktoken-rs, em Rust, com o vocabulário embutido. A
+# imagem instala tudo do código-fonte (force_ruby_platform): ela é compilada num estágio próprio do docker/Dockerfile. O
+# vocabulário pesa ~50 MB por processo: só quem conta (a ponte de voz) a carrega, no primeiro uso. MIT.
+gem 'tiktoken_ruby', '~> 0.0.18', require: false
+
 ### Gems required only in specific deployment environments ###
 ##############################################################
 

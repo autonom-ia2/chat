@@ -60,16 +60,8 @@ module Autonomia
 
         # -> Result
         def perform
-          # C4 (custo): recheck BARATO de elegibilidade ANTES da chamada cara de IA (LLM + embedding).
-          # Entre o debounce e este ponto um humano pode ter assumido a conversa (ou o agente foi
-          # desligado/movido de caixa) — sem esta guarda o custo da geração já teria sido pago à toa.
-          # O recheck autoritativo pós-IA (dentro do lock, em classic_deliver/deliver_*) PERMANECE.
-          return silencio_por_inelegibilidade unless still_eligible?
-
-          # PORTA DE ENGAJAMENTO (#284 · Entrega 2a): público-alvo + horário de atuação, avaliada ANTES
-          # da chamada cara de IA. Config vazia -> nil -> segue exatamente como antes.
-          blocked = ::Autonomia::Agents::Operate::EngagementGate.new(agent: @agent, conversation: @conversation).blocked_reason
-          return skip_for_humans(blocked) if blocked
+          parado = parado_antes_da_ia
+          return parado if parado
           # #1669: uma pessoa da equipe já respondeu esta mensagem do cliente -> nem chama a IA (não gasta).
           return silencio_por_pessoa('antes_da_ia').tap { evento_da_pessoa } if pessoa_respondeu?
 
@@ -555,6 +547,13 @@ module Autonomia
           silencio_por_pessoa('na_entrega') if pessoa_respondeu? # a pessoa respondeu durante a IA; o job reconfere a cada pedaço
         end
 
+        # #3225: o leitor do meio do turno (nil sem a flag), que o Answerer passa ao laço. #3824: a janela do turno, que a
+        # memória sob demanda não devolve de novo.
+        def preparar_a_entrega
+          delivery.leitura = leitura
+          delivery.janela = recent_messages.map(&:id)
+        end
+
         # Motor de resposta em modo INSTRUÇÃO-DIRIGIDO: devolve a resposta do modelo como veio (sem
         # portão de confiança nem handoff de sistema). reply pode vir nil (falha de IA) -> silêncio.
         # MULTIMODAL (Onda 2 / Track B): passa as imagens/figurinhas do turno como input_image; a
@@ -562,12 +561,13 @@ module Autonomia
         def answer
           question = query
           turns = history
-          delivery.leitura = leitura # #3225: o leitor do meio do turno (nil sem a flag), que o Answerer passa ao laço
+          preparar_a_entrega
           ::Autonomia::Agents::Answerer.new(
             agent: @agent,
             query: question,
             history: turns,
-            retrieval_query: ::Autonomia::Agents::RetrievalQuery.new(query: question, history: historico_da_busca(turns)).call,
+            retrieval_query: ::Autonomia::Agents::RetrievalQuery.new(agent: @agent, query: pergunta_da_busca(question),
+                                                                     history: historico_da_busca(turns)).call,
             images: media.images,
             documents: media.documents,
             trust_instruction: true,
@@ -582,6 +582,11 @@ module Autonomia
         # meio da rajada, e ela nem sempre é a cauda da janela. Sem a P1 (a Lia), a rajada é a cauda e o resultado é o de
         # antes. `history` tem um item por mensagem de `recent_messages`, na mesma ordem (os prepends que reescrevem item
         # contam com o mesmo par).
+        # O que a busca na base procura: a pergunta do turno. O turno de depois da ligação troca pelo que o cliente escreveu.
+        def pergunta_da_busca(question)
+          question
+        end
+
         def historico_da_busca(turns)
           da_rajada = current_turn_incoming.to_set(&:id)
           turns.zip(recent_messages).reject { |_item, message| da_rajada.include?(message&.id) }.map(&:first)
@@ -668,6 +673,31 @@ module Autonomia
         def turno_superado?
           ::Autonomia::Agents::Operate::ReplyJob.turno_superado?(@conversation, @reply_to_message_id, @agent,
                                                                  lidas: @delivery&.lidas_no_turno.to_a)
+        end
+
+        # As guardas baratas antes da IA; nil quando o turno segue.
+        def parado_antes_da_ia
+          # #3606 C4: o cliente está numa ligação com a agente de voz. A mensagem vai para a voz, e o turno de depois da
+          # ligação (Voz::DepoisDaLigacaoJob) responde por escrito o que ficou sem resposta. Sem IA, sem custo.
+          return silencio_na_ligacao if ::Autonomia::Agents::Voz::NaLigacao.segura?(@conversation)
+
+          # C4 (custo): recheck BARATO de elegibilidade ANTES da chamada cara de IA (LLM + embedding).
+          # Entre o debounce e este ponto um humano pode ter assumido a conversa (ou o agente foi
+          # desligado/movido de caixa) — sem esta guarda o custo da geração já teria sido pago à toa.
+          # O recheck autoritativo pós-IA (dentro do lock, em classic_deliver/deliver_*) PERMANECE.
+          return silencio_por_inelegibilidade unless still_eligible?
+
+          # PORTA DE ENGAJAMENTO (#284 · Entrega 2a): público-alvo + horário de atuação, avaliada ANTES
+          # da chamada cara de IA. Config vazia -> nil -> segue exatamente como antes.
+          blocked = ::Autonomia::Agents::Operate::EngagementGate.new(agent: @agent, conversation: @conversation).blocked_reason
+          skip_for_humans(blocked) if blocked
+        end
+
+        # O turno acaba aqui (o ReplyJob solta a marca dele). Quem responde esta mensagem é o turno de depois da ligação, que
+        # a acha como pendente (Voz::DepoisDaLigacao#pendentes).
+        def silencio_na_ligacao
+          registrar_silencio('na_ligacao')
+          Result.silenced
         end
 
         def silencio_por_turno_superado
@@ -819,8 +849,14 @@ module Autonomia
         # desligado, conversa movida de caixa) — em qualquer um desses casos NÃO posta.
         # Guarda quem a releitura achou (@quem_responde_agora), para o silêncio dizer se foi pessoa ou outro dono.
         def still_eligible?
-          @quem_responde_agora = ::Autonomia::Agents::Operate.eligible_agent_inbox(@conversation.reload)
+          @quem_responde_agora = ::Autonomia::Agents::Operate.eligible_agent_inbox(@conversation.reload, iniciado_em: method(:iniciado_em))
           @quem_responde_agora.present? && @quem_responde_agora.id == @agent_inbox.id
+        end
+
+        # Quando começou o pedido que esta fala continua (#3719, decisão 16). O turno do cliente é pedido novo: nil, e o
+        # agente pausado ou bloqueado não fala. O turno de evento devolve o começo do pedido.
+        def iniciado_em
+          nil
         end
 
         # #1606: outro vínculo ativo da caixa virou o dono da conversa (Sync do CRM, passagem). Só com a Fase 2; fora
@@ -886,8 +922,9 @@ module Autonomia
           @email_autoria ||= ::Crm::Email::Autoria.new(@conversation.account)
         end
 
+        # #3794 (D14): o e-mail que chegou com mais de 24 h fica com a equipe e não vira a pergunta do turno.
         def last_incoming_message
-          recent_messages.reverse.find(&:incoming?)
+          recent_messages.reverse.find { |message| message.incoming? && !::Imap::EmailAtrasado.marcado?(message) }
         end
 
         # #3211 (P1): a mensagem do cliente entra na pergunta da rajada? Aqui, toda; o guard do WAHA
@@ -1011,10 +1048,16 @@ module Autonomia
         # #3281: e, no contratado com cotação guardada nesta conversa, a cotação em andamento (`Contratados.contexto_da_cotacao`).
         # #3505: e, no agente com horário da equipe escolhido, se a equipe está no horário agora ou quando volta
         # (`HorarioDaEquipe.contexto_do_turno`): fica no turno, e não na instrução, para ela não mudar a cada hora.
+        # #3606: e as ligações e as notas da equipe (LinhaDoTempo, a mesma memória da agente de voz).
         def contexto_do_turno_com_passagem
           [contexto_do_turno, contexto_da_passagem, contexto_do_toque, contexto_da_localizacao,
            ::Autonomia::Agents::Contratados.contexto_da_cotacao(@agent, @conversation),
-           ::Autonomia::Agents::HorarioDaEquipe.contexto_do_turno(@agent)].compact.join("\n\n").presence
+           ::Autonomia::Agents::HorarioDaEquipe.contexto_do_turno(@agent), contexto_da_linha_do_tempo].compact.join("\n\n").presence
+        end
+
+        # As notas entram só com a Fase 2: o portão fica na LinhaDoTempo, o mesmo da voz.
+        def contexto_da_linha_do_tempo
+          ::Autonomia::Agents::LinhaDoTempo.contexto(@conversation, agent: @agent)
         end
 
         def contexto_da_localizacao
@@ -1075,12 +1118,10 @@ module Autonomia
                                                   .reverse
         end
 
+        # #3759: sem o cartão da ligação da API oficial ("WhatsApp Call"), que não é fala do cliente; a ligação chega ao
+        # turno pela memória (LinhaDoTempo.contexto). A janela é a mesma da voz (#3822).
         def janela_do_historico
-          chat = @conversation.messages.chat
-          desde = chat.incoming.reorder(created_at: :desc, id: :desc)
-                      .offset(::Autonomia::Agents::Config::HISTORY_MAX_INTERACOES - 1)
-                      .pick(:created_at)
-          desde ? chat.where(created_at: desde..) : chat
+          ::Autonomia::Agents::LinhaDoTempo::Escritas.janela(::Crm::Ai::Ligacoes.sem_cartoes(@conversation.messages.chat))
         end
 
         # Caminho CANÔNICO channel-agnóstico (= Crm::FollowUps::MessageSender): a entrega

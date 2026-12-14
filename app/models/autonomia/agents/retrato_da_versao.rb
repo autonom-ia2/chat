@@ -32,9 +32,14 @@ module Autonomia::Agents::RetratoDaVersao
   end
 
   def config_valida?(config)
-    config.is_a?(Hash) && (config.keys - VERSIONING::CHAVES_DA_CONFIG).empty? &&
-      (config['guardrails'].nil? || lista_de_textos?(config['guardrails'])) &&
-      texto_ou_nada?(config['voice']) && WITH_KNOWLEDGE.include?(config['with_knowledge']) && base_valida?(config['base'])
+    config.is_a?(Hash) && (config.keys - VERSIONING::CHAVES_DA_CONFIG).empty? && textos_da_config?(config) &&
+      WITH_KNOWLEDGE.include?(config['with_knowledge']) && base_valida?(config['base'])
+  end
+
+  # As regras de conduta (lista de textos), a voz e a origem dela (#3622), cada uma texto ou nada.
+  def textos_da_config?(config)
+    (config['guardrails'].nil? || lista_de_textos?(config['guardrails'])) &&
+      %w[voice voz_origem].all? { |chave| texto_ou_nada?(config[chave]) }
   end
 
   # A marca de base (#1429): ausente (versões de antes dela) ou { segmento, versao, texto }, cada um texto ou nil; o texto

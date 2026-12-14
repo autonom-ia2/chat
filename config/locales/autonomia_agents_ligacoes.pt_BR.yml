@@ -1,0 +1,7 @@
+# #3530 — as ligações de voz do agente (`config['calls']`, Autonomia::Agents::LigacoesDoAgente).
+pt_BR:
+  autonomia:
+    agents:
+      ligacoes:
+        invalido: 'Não deu para ler os ajustes das ligações. Nada foi salvo.'
+        saudacao_longa: 'A saudação está longa demais. Use até %{maximo} caracteres.'

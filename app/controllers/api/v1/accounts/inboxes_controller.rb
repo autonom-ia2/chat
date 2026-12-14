@@ -37,6 +37,10 @@ class Api::V1::Accounts::InboxesController < Api::V1::Accounts::BaseController
   end
 
   def create
+    # #3793 (PR 5): o e-mail que já chega com a entrada e a saída (a tela nova pede só a senha) é conferido antes de
+    # existir, como na edição. Sem isto, a caixa nasceria com a senha errada e não receberia nada, em silêncio.
+    return if email_conferido_com_falha?
+
     ActiveRecord::Base.transaction do
       channel = create_channel
       @inbox = Current.account.inboxes.build(
@@ -49,6 +53,11 @@ class Api::V1::Accounts::InboxesController < Api::V1::Accounts::BaseController
       )
       @inbox.save!
     end
+  rescue ActiveRecord::RecordInvalid => e
+    raise unless email_ja_conectado?(e)
+
+    # #3793 (PR 5): o e-mail já é a caixa de outra conta da plataforma; a tela nova explica e leva à ajuda da equipe.
+    render json: { message: e.record.errors.full_messages.join(', '), codigo: 'email_ja_conectado' }, status: :unprocessable_entity
   end
 
   def update
@@ -161,10 +170,26 @@ class Api::V1::Accounts::InboxesController < Api::V1::Accounts::BaseController
     permitted_params(get_channel_attributes(@inbox.channel_type))[:channel].present?
   end
 
+  def email_conferido_com_falha?
+    channel = permitted_params(Channel::Email::EDITABLE_ATTRS)[:channel]
+    return false unless channel&.dig(:type) == 'email'
+
+    # Sem o teste de conexão (IMAP desligado), o servidor informado passa pela validação do mesmo jeito.
+    channel[:imap_enabled] ? validate_email_channel(Channel::Email::EDITABLE_ATTRS, channel) : conferir_servidores_informados(channel)
+    false
+  rescue StandardError => e
+    render json: { message: e.message, codigo: e.try(:codigo) || 'entrada_falhou' }, status: :unprocessable_entity
+    true
+  end
+
+  def email_ja_conectado?(error)
+    error.record.is_a?(Channel::Email) && error.record.errors.of_kind?(:email, :taken)
+  end
+
   def validate_and_update_email_channel(channel_attributes)
     validate_email_channel(channel_attributes, channel_params_with_stored_secrets)
   rescue StandardError => e
-    render json: { message: e }, status: :unprocessable_entity and return
+    render json: { message: e.message, codigo: e.try(:codigo) }.compact, status: :unprocessable_entity and return
   end
 
   def reauthorize_and_update_channel(_channel_attributes)

@@ -18,6 +18,19 @@ const PADRAO = {
   contador: 'bg-n-slate-4 text-n-slate-12 dark:bg-n-slate-5',
   contadorAtivo: 'bg-n-blue-9 text-white',
   pendencia: 'bg-n-amber-3 text-n-amber-11 ring-1 ring-inset ring-n-amber-6',
+  // #3719 PR 4: a pílula do item Cotação (verde nos dias grátis, âmbar quando pede ação).
+  // Contraste AA no texto de 12 px. A âmbar é cheia: pede ação e não pode pesar o mesmo que `pendencia`.
+  pilulaVerde: 'bg-n-teal-3 text-n-teal-12 ring-1 ring-inset ring-n-teal-6',
+  pilulaAmbar: 'bg-n-amber-9 text-n-amber-12 dark:text-n-amber-1 ring-0',
+  // #3719 PR 4: o cartão "Destaque no menu".
+  cartao:
+    'bg-n-solid-2 dark:bg-n-solid-3 border-n-weak dark:border-n-strong shadow-sm',
+  cartaoTitulo: 'text-n-slate-12',
+  cartaoIcone: 'text-n-teal-11',
+  cartaoTexto: 'text-n-slate-11',
+  // Não compete com o botão principal da página: azul claro, não o cheio.
+  cartaoBotao: 'bg-n-blue-3 text-n-blue-11 hover:bg-n-blue-4',
+  cartaoFechar: 'text-n-slate-11 hover:bg-n-alpha-2 hover:text-n-slate-12',
   trilho: 'bg-n-slate-4',
   progresso: 'bg-n-brand',
   esmaecidoCima: 'bg-gradient-to-b from-n-background via-n-background/80',
@@ -42,7 +55,17 @@ const MARCA = {
   foco: 'focus-visible:outline focus-visible:outline-2 focus-visible:-outline-offset-2 focus-visible:outline-white',
   contador: 'bg-white/15 text-white',
   contadorAtivo: 'bg-[var(--sidebar-background-color)] text-white',
-  pendencia: 'bg-n-amber-9 text-n-amber-12 ring-0',
+  // Conserto de contraste no escuro, encontrado de passagem no #3719 PR 4 (o mesmo da pílula âmbar).
+  pendencia: 'bg-n-amber-9 text-n-amber-12 dark:text-n-amber-1 ring-0',
+  pilulaVerde: 'bg-[#c6f1dd] text-[#0b4a31] ring-0',
+  pilulaAmbar: 'bg-n-amber-9 text-n-amber-12 dark:text-n-amber-1 ring-0',
+  cartao: 'bg-white/10 border-white/15',
+  cartaoTitulo: 'text-white',
+  cartaoIcone: 'text-[#c6f1dd]',
+  cartaoTexto: 'text-white/80',
+  cartaoBotao:
+    'bg-white text-[var(--sidebar-background-color)] hover:bg-white/90',
+  cartaoFechar: 'text-white/75 hover:bg-white/10 hover:text-white',
   trilho: 'bg-white/20',
   progresso: 'bg-white/80',
   esmaecidoCima:

@@ -26,6 +26,7 @@ describe Whatsapp::Providers::WhatsappCloudService do
       stub_request(:post, calls_url).to_return(status: 400, body: '{}', headers: headers)
 
       expect(service.reject_call('WACALL')).to be false
+      expect(service.ultimo_status_da_meta).to eq(400)
     end
   end
 

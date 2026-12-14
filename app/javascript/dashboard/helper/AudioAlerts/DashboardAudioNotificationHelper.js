@@ -182,6 +182,10 @@ export class DashboardAudioNotificationHelper {
       return;
     }
 
+    if (this.store.isMessageFromIntegracaoDoConector(message)) {
+      return;
+    }
+
     // If the message is sent by the current user then dismiss the alert
     if (isMessageFromCurrentUser(message, this.currentUser.id)) {
       return;

@@ -63,7 +63,7 @@ describe Waha::Ligacoes::StatusJob do
 
     expect(ligacao).to have_attributes(status: 'ringing', conversation_id: conversation.id)
     expect(ActionCable.server).to have_received(:broadcast).with(
-      agente.pubsub_token, hash_including(event: 'voice_call.incoming', data: hash_including(provider: 'waha', call_id: 'C1'))
+      agente.pubsub_token, hash_including(event: 'voice_call.incoming', data: hash_including(provider: 'waha', call_id: 'C1', direction: 'inbound'))
     )
   end
 

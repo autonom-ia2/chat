@@ -12,7 +12,12 @@ RSpec.describe 'Autonomia agentes contratados: catálogo e contratar', type: :re
   let(:tres_campos) { { nome_agente: 'Bia', nome_corretora: 'Corretora Exemplo', sobre_corretora: 'Corretora de seguros desde 2010.' } }
   let(:embedder) { instance_double(Autonomia::Agents::EmbeddingService, embed_batch: []) }
   let(:plano_novo) do
-    { 'dias_gratis' => 7, 'preco_mensal_centavos' => 19_700, 'moeda' => 'BRL', 'situacao' => 'gratis', 'dias_restantes' => 7 }
+    { 'dias_gratis' => 7, 'preco_mensal_centavos' => 19_700, 'moeda' => 'BRL', 'situacao' => 'gratis', 'dias_restantes' => 7,
+      'ultimo_dia_gratis' => nil, 'aceite' => nil, 'parada' => nil, 'liberado_por' => nil, 'saiu_do_zero' => false }
+  end
+  # #3719 PR 2: contratado, o plano diz também o último dia grátis (no fuso da conta, São Paulo por padrão).
+  let(:plano_contratado) do
+    plano_novo.merge('ultimo_dia_gratis' => (Time.current.in_time_zone('America/Sao_Paulo').to_date + 7).iso8601)
   end
 
   around { |example| with_modified_env(AUTONOMIA_AGENTS_ENABLED: 'true') { example.run } }
@@ -108,12 +113,25 @@ RSpec.describe 'Autonomia agentes contratados: catálogo e contratar', type: :re
       expect(contratado.except('perguntas')).to eq(
         'modelo' => 'seguro_viagem_universal', 'nome_agente' => 'Bia', 'nome_corretora' => 'Corretora Exemplo',
         'sobre_corretora' => 'Corretora de seguros desde 2010.', 'comportamento' => 'consultivo', 'acesso' => nil,
-        'plano' => plano_novo
+        'plano' => plano_contratado
       )
       # #3505: a lista do catálogo, só com o mínimo fixo ligado.
       expect(contratado['perguntas'].reject { |item| item['tirada'] }.pluck('id')).to eq(%w[destinos datas idades])
       expect(response.parsed_body).to include('name' => 'Bia', 'status' => 'draft')
       expect(Autonomia::Agents::Agent.find(response.parsed_body['id']).created_by).to eq(admin)
+    end
+
+    # #3719, guarda do invariante de `PlanoDeAgente#saiu_do_zero?`: a contratação grava o próprio início, inclusive
+    # quando a liberação do super admin já tinha gravado o plano sem começo.
+    it 'contratar grava o plano com o começo no início, que não conta como saída do 0' do
+      account.update!(contratados_liberados: ['', 'seguro_viagem_universal'])
+      post contratar_url, params: tres_campos, headers: admin.create_new_auth_token, as: :json
+
+      expect(response).to have_http_status(:created)
+      gratis = Autonomia::Agents::Contratados::Gratis
+      plano = Autonomia::PlanoDeAgente.de(account, 'seguro_viagem_universal')
+      expect(plano.gratis_desde).to be_present
+      expect(plano.saiu_do_zero?(gratis.inicio(account, 'seguro_viagem_universal'), gratis.fuso_da_conta(account))).to be(false)
     end
 
     # #3505: o horário da equipe e o jeito de atender entram no contratar.

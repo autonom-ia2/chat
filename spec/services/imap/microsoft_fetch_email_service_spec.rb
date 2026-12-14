@@ -13,7 +13,7 @@ RSpec.describe Imap::MicrosoftFetchEmailService do
     before do
       allow(Rails).to receive(:logger).and_return(logger)
 
-      allow(Net::IMAP).to receive(:new).with(
+      allow(EmailConexao::ServidorInformado).to receive(:imap).with(
         microsoft_channel.imap_address, port: microsoft_channel.imap_port, ssl: true
       ).and_return(imap)
       allow(imap).to receive(:authenticate).with(

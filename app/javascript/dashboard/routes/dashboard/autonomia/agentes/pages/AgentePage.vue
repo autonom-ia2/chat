@@ -24,6 +24,13 @@ import GavetaFotoNome from '../components/pagina/GavetaFotoNome.vue';
 import GavetaVersoes from '../components/pagina/GavetaVersoes.vue';
 import GavetaInstrucoes from '../components/pagina/GavetaInstrucoes.vue';
 import GavetaAtendimento from '../components/pagina/GavetaAtendimento.vue';
+import LinhaLigacoes from '../components/pagina/LinhaLigacoes.vue';
+import FaixaDaParada from '../components/pagina/FaixaDaParada.vue';
+import GavetaLigacoes from '../components/pagina/GavetaLigacoes.vue';
+import {
+  lerLigacoes,
+  paradaDaAgente,
+} from '../composables/useLigacoesDoAgente';
 import GavetaAgenda from '../components/pagina/GavetaAgenda.vue';
 import GavetaFerramentas from '../components/pagina/GavetaFerramentas.vue';
 import MudarConversando from '../components/pagina/MudarConversando.vue';
@@ -34,6 +41,9 @@ import BaseDoAgenteLinha from '../components/pagina/BaseDoAgenteLinha.vue';
 import GavetaNovaBase from '../components/pagina/GavetaNovaBase.vue';
 import GavetaDoContratado from '../components/pagina/GavetaDoContratado.vue';
 import ContratadoNaPagina from '../components/pagina/ContratadoNaPagina.vue';
+import CotacaoNaPagina from '../components/pagina/CotacaoNaPagina.vue';
+import GavetaDaCotacao from '../components/pagina/GavetaDaCotacao.vue';
+import PerguntasDoContratado from '../components/pagina/PerguntasDoContratado.vue';
 import { useBaseDoAgente } from '../composables/useBaseDoAgente';
 import {
   ESTADO_PAGINA,
@@ -48,8 +58,9 @@ import { useFase2 } from '../composables/useFase2';
 import { usePainelDesempenho } from '../composables/usePainelDesempenho';
 import { useFerramentasDelegadas } from '../composables/useFerramentasDelegadas';
 import { useVitrineLigada } from '../vitrine/useVitrineLigada';
-import { precisaDeVoce } from '../utils/estadoDoMaterial';
 import { useConferenciasDoMaterial } from '../composables/useConferenciasDoMaterial';
+import { oQuePrecisaDeVoce } from '../utils/oQuePrecisaDeVoce';
+import { continuadosNaLista } from '../utils/siteLido';
 import {
   ehAjudante,
   falaComCliente,
@@ -103,6 +114,9 @@ const store = useStore();
 const route = useRoute();
 const router = useRouter();
 const podeGerenciar = useCanManage('autonomia_manage');
+// #3518 — alterar as escolhas da Lia é da Cotação: o PATCH pede `insurance_manage` (#3574: só ela, sem o Editar em
+// Agentes).
+const podeAlterarCotacao = useCanManage('insurance_manage');
 
 const idRef = toRef(props, 'agentId');
 const { agente, estado, carregar } = useAgenteDaPagina(idRef);
@@ -202,6 +216,8 @@ const contratado = computed(() => ehContratado(agente.value));
 // A parte da gaveta do contratado: o acesso (o passo 2, que abre por `?gaveta=contratado`), a corretora, o jeito de
 // atender ou o horário da equipe (#3505).
 const parteDoContratado = ref('acesso');
+// #3518 — a parte da gaveta da Lia: a corretora, o jeito de atender ou o horário da equipe.
+const parteDaCotacao = ref('corretora');
 // O passo 3 aberto pela gaveta do contratado: a gaveta de onde diz o passo, e, quando ela termina, a página
 // avisa onde ele começou a atender.
 const passoDoContratado = ref(false);
@@ -232,6 +248,7 @@ const permitidas = computed(() =>
     agendaNova: agendaNova.value,
     superAdmin: superAdmin.value,
     ferramentas: ferramentasDelegadas.value || vitrineLigada.value,
+    cotacao: podeAlterarCotacao.value,
   })
 );
 // O cadastro manual (#1430): com a flag e a chave, ou o SuperAdmin que gerencia. Sem ele, a gaveta mostra só as prontas.
@@ -527,17 +544,46 @@ watch(marcaDasFontes, () => {
 });
 
 // #1426 — "N coisas no material precisam de você" no quadro: só na Fase 2, que mostra o estado real de cada material.
-// Conta os cartões do "um problema por vez" e os materiais que precisam da pessoa sem cartão (ex.: reprovado na revisão
-// por outro motivo).
-const problemasNoMaterial = computed(() => {
-  if (!fase2.value) return 0;
-  const cartoes = comConferencias.value ? conferencias.problemas.value : [];
-  const comCartao = new Set(cartoes.flatMap(problema => problema.fontes || []));
-  const semCartao = listaDeFontes.value.filter(
-    fonte => !comCartao.has(fonte.id) && precisaDeVoce(fonte)
-  );
-  return cartoes.length + semCartao.length;
+// #3672 — o número é o tamanho da fila que a gaveta percorre ("Precisa de você · 1 de N"): a mesma função
+// (utils/oQuePrecisaDeVoce.js), para o quadro e a gaveta contarem igual. #3675 — a página calcula a fila e a passa para a
+// gaveta, num relógio só, que anda a cada 30 s (a página que não abriu e a nova leitura marcada dependem da hora).
+const RELOGIO_DA_PAGINA_MS = 30000;
+const relogioDaPagina = ref(Date.now());
+const relogioDosCartoes = setInterval(() => {
+  relogioDaPagina.value = Date.now();
+}, RELOGIO_DA_PAGINA_MS);
+onBeforeUnmount(() => clearInterval(relogioDosCartoes));
+// Os sites que acabaram de receber "Ler as que faltaram": saem da fila na hora, antes de a continuação chegar na lista.
+// Chegada a continuação na lista, a lista já diz isso (continuadosNaLista) e o site sai daqui: se a continuação for
+// tirada depois, o cartão do site volta.
+const continuados = ref([]);
+const continuou = id => {
+  continuados.value = [...continuados.value, id];
+};
+// #3540 — o mesmo para o arquivo que mandou o resto em outro (`metadata.continua_de`).
+watch(listaDeFontes, lista => {
+  const naLista = continuadosNaLista(lista);
+  (lista || []).forEach(fonte => {
+    if (fonte.metadata?.continua_de) naLista.add(fonte.metadata.continua_de);
+  });
+  continuados.value = continuados.value.filter(id => !naLista.has(id));
 });
+// O material que a gaveta pediu para ler de novo: sai da fila enquanto a leitura não volta (a gaveta avisa quando ela
+// volta ou desiste, e ao fechar).
+const relendo = ref([]);
+// O material do contratado é nosso: a gaveta não mostra a fila, e o quadro não conta.
+const filaDoMaterial = computed(() =>
+  fase2.value && !contratado.value
+    ? oQuePrecisaDeVoce({
+        fontes: listaDeFontes.value,
+        problemas: comConferencias.value ? conferencias.problemas.value : [],
+        agora: relogioDaPagina.value,
+        continuados: continuados.value,
+        relendo: relendo.value,
+      })
+    : []
+);
+const problemasNoMaterial = computed(() => filaDoMaterial.value.length);
 
 const lerFontes = async () => {
   fontesFalharam.value = false;
@@ -641,6 +687,24 @@ const escrever = () => {
 
 const alterarAtendimento = () => {
   if (podeGerenciar.value) aberta.value = ATENDIMENTO;
+};
+
+// #3530 — ligações de voz. O servidor só manda `agente.ligacoes` com a flag `agente_de_voz`. Fica fora o que não
+// atende cliente: o interno e o ajudante. A Lia também fica fora por enquanto: o servidor não manda (#3642,
+// LigacoesDoAgente#ligacao_permitida?). O contratado atende desde o #3642 (PR 0), com a instrução do modelo adaptada
+// à ligação (Voz::Instrucao::MANTIDA), quando ela cabe (`pronta`).
+const LIGACOES = 'ligacoes';
+const ligacoes = computed(() => {
+  if (interno.value || ajudante.value) return null;
+  return lerLigacoes(agente.value);
+});
+// A OpenAI recusou a chave da conta na última ligação (sem crédito ou chave que não vale mais): a agente está ligada,
+// mas parada também nas mensagens, porque a chave é a mesma. O topo fica amarelo e a faixa leva a resolver.
+const parada = computed(() =>
+  trabalhando.value ? paradaDaAgente(ligacoes.value) : null
+);
+const alterarLigacoes = () => {
+  if (podeGerenciar.value && ligacoes.value) aberta.value = LIGACOES;
 };
 
 // #1433: "Mudar" de "Onde {nome} trabalha" do agente da equipe.
@@ -749,6 +813,10 @@ const escolherCanalDoContratado = () => {
 const abrirDoContratado = parte => {
   parteDoContratado.value = parte;
   abrir(GAVETA.CONTRATADO);
+};
+const abrirDaCotacao = parte => {
+  parteDaCotacao.value = parte;
+  abrir(GAVETA.COTACAO);
 };
 // #3211 — o rascunho do contratado segue os passos dele também pelo bloco da página: com o acesso conferido, o
 // passo 3 (o texto do passo e o aviso de que começou a atender); sem ele, o passo 2 (o servidor só põe o contratado
@@ -1005,6 +1073,7 @@ const tirarPergunta = id => {
           :alternando="alternando"
           :ajudante="ajudante"
           :contratado="contratado"
+          :parada="parada || ''"
           @voltar-lista="irParaLista"
           @alternar="alternar"
           @acao-principal="acaoDoHeroi"
@@ -1021,6 +1090,7 @@ const tirarPergunta = id => {
           />
           {{ t('AGENTS.JORNADA.PAGINA.PARADO_FAIXA', { nome }) }}
         </p>
+        <FaixaDaParada v-if="parada" :parada="parada" :nome="nome" />
         <p
           v-if="!podeGerenciar"
           data-faixa-so-ver
@@ -1046,6 +1116,13 @@ const tirarPergunta = id => {
           :atendendo-no="atendendoNoCanal"
           @alterar-acesso="abrirDoContratado('acesso')"
         />
+        <CotacaoNaPagina
+          v-if="cotacao && agente.cotacao"
+          :cotacao="agente.cotacao"
+          :nome="nome"
+          :pode-gerenciar="permitidas.includes(GAVETA.COTACAO)"
+          @alterar="abrirDaCotacao"
+        />
         <AgenteSemana
           :numeros="semana.numerosDe(agente.id)"
           :nome="nome"
@@ -1066,6 +1143,15 @@ const tirarPergunta = id => {
           :nome="nome"
         />
         <RamoNaPagina :agente="agente" :nome="nome" :pode-mudar="podeMudar" />
+        <!-- #3505: o que o contratado pergunta antes de cotar (sem Mudar conversando: quem gerencia muda aqui). Só o
+             modelo com catálogo de perguntas tem o bloco. -->
+        <PerguntasDoContratado
+          v-if="contratado && agente.contratado?.perguntas"
+          :agente="agente"
+          :nome="nome"
+          :pode-mudar="podeGerenciar"
+          @atualizado="relerAgente"
+        />
         <PaginaBlocos
           :agente="agente"
           :nome="nome"
@@ -1094,6 +1180,18 @@ const tirarPergunta = id => {
           @alterar-atendimento="alterarAtendimento"
           @alterar-contratado="abrirDoContratado"
         >
+          <template #ligacoes>
+            <LinhaLigacoes
+              v-if="ligacoes"
+              :ligacoes="ligacoes"
+              :nome="nome"
+              :pode-gerenciar="podeGerenciar"
+              @alterar="alterarLigacoes"
+              @abrir="abrir"
+              @escolher-canal="escolherCanal"
+              @corretora="abrirDoContratado('falar')"
+            />
+          </template>
           <template #base>
             <BaseDoAgenteLinha
               v-if="mostraBase"
@@ -1137,9 +1235,14 @@ const tirarPergunta = id => {
         :erro-ler="fontesFalharam"
         :fase2="fase2"
         :conferencias="comConferencias ? conferencias : null"
+        :pode-contar="podeMudar"
+        :fila="filaDoMaterial"
+        :agora="relogioDaPagina"
         @fechar="fechar"
         @corrigir="corrigirDoMaterial"
         @reler="lerFontes"
+        @continuou="continuou"
+        @relendo="relendo = $event"
         @pergunta-resolvida="tirarPergunta"
       />
       <GavetaOndeQuandoFase2
@@ -1248,6 +1351,15 @@ const tirarPergunta = id => {
         @escolher-canal="escolherCanalDoContratado"
         @atualizado="relerAgente"
       />
+      <GavetaDaCotacao
+        v-else-if="aberta === GAVETA.COTACAO"
+        :key="parteDaCotacao"
+        :cotacao="agente.cotacao"
+        :nome="nome"
+        :parte="parteDaCotacao"
+        @fechar="fechar"
+        @atualizado="relerAgente"
+      />
       <GavetaNovaBase
         v-else-if="aberta === BASE && baseDoAgente.base.value"
         :base="baseDoAgente.base.value"
@@ -1290,6 +1402,16 @@ const tirarPergunta = id => {
         v-else-if="aberta === ATENDIMENTO"
         :agente="agente"
         :nome="nome"
+        @fechar="fechar"
+      />
+      <GavetaLigacoes
+        v-else-if="aberta === LIGACOES && ligacoes"
+        :agente="agente"
+        :nome="nome"
+        :ligacoes="ligacoes"
+        :pode-mudar="podeMudar"
+        @mudar="mudarDaGaveta"
+        @corretora="abrirDoContratado('falar')"
         @fechar="fechar"
       />
       <GavetaAgenda

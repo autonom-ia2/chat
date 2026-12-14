@@ -26,9 +26,11 @@ class Api::V1::Accounts::Autonomia::AutomacoesController < Api::V1::Accounts::Ba
 
   # O catálogo é o mesmo do Guia; os nomes de anúncio da conta (#3474) vão junto, para o filtro "O último anúncio que o
   # cliente clicou" oferecer a escolha em vez de pedir texto. Sem a permissão de ver o anúncio, a lista vai vazia.
+  # #3637: e se o resumo das ligações está ativo, para o gatilho do resumo pronto avisar quando nunca dispararia.
   def passos
     render json: ::Autonomia::Automacao::Catalogo.todos.merge(
-      'anuncios' => ::Autonomia::Automacao::NomesDeAnuncio.para(Current.account, Current.user, Current.account_user)
+      'anuncios' => ::Autonomia::Automacao::NomesDeAnuncio.para(Current.account, Current.user, Current.account_user),
+      'resumo_das_ligacoes' => ::Autonomia::Automacao::Ligacao.resumo_na_conta(Current.account)
     )
   end
 

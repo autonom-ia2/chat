@@ -56,7 +56,22 @@ module Api::V1::Accounts::Concerns::InboxCredentialGuard
     submitted = permitted_params(get_channel_attributes(@inbox.channel_type))[:channel]
     return {} if submitted.blank?
 
-    keep_connector_link(submitted.reject { |attr, value| SECRET_ATTRS.include?(attr.to_s) && value.blank? })
+    keep_call_keys(keep_connector_link(submitted.reject { |attr, value| SECRET_ATTRS.include?(attr.to_s) && value.blank? }))
+  end
+
+  # As configurações de ligação da caixa oficial com o WhatsApp Híbrido (#3748, `c2y_calls*`) são gravadas pelo servidor
+  # (Waha::Ligacoes::Chave e Limite). As telas mandam de volta o provider_config que têm, que pode ser de antes delas.
+  # Valem as gravadas: as que a tela manda, com ou sem elas, não contam.
+  def keep_call_keys(submitted)
+    return submitted unless submitted[:provider_config].present? && @inbox.channel.is_a?(Channel::Whatsapp)
+
+    gravadas = @inbox.channel.provider_config.to_h.select { |chave, _| chave_de_ligacao?(chave) }
+    da_tela = submitted[:provider_config].to_h.reject { |chave, _| chave_de_ligacao?(chave) }
+    submitted.merge(provider_config: da_tela.merge(gravadas))
+  end
+
+  def chave_de_ligacao?(chave)
+    chave.to_s.start_with?(WhatsappHybrid::Connection::CHAVE_DAS_LIGACOES)
   end
 
   # What the server wrote in an API inbox stays when the save does not bring it (#3325).

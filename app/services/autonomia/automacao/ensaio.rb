@@ -41,8 +41,9 @@ class Autonomia::Automacao::Ensaio
   OUTRAS = 40
   # Contra defeito, não contra uso: cada "esperar até" ou "decidir" multiplica os caminhos.
   MAXIMO_DE_PASSOS = 500
-  GATILHOS = %w[conversa.criada conversa.aberta conversa.resolvida mensagem.criada mensagem.falhou conversa.responsavel_mudou
-                conversa.time_mudou conversa.etiqueta_posta conversa.etiqueta_tirada].freeze
+  # #3637: os da ligação também, nas conversas recentes, como os outros de conversa.
+  GATILHOS = (%w[conversa.criada conversa.aberta conversa.resolvida mensagem.criada mensagem.falhou conversa.responsavel_mudou
+                 conversa.time_mudou conversa.etiqueta_posta conversa.etiqueta_tirada] + ::Autonomia::Automacao::Ligacao::TIPOS).freeze
   # G10: o gatilho de contato que o ensaio roda; os de tempo e o recorrente do contato, ainda não. #3097: o "entrou no
   # grupo de compra", nas pessoas que estão no grupo. #3100: o "completou o cartão fidelidade", em quem está com o
   # cartão completo.

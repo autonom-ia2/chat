@@ -78,6 +78,27 @@ RSpec.describe Crm::Ai::UsageRecorder do
       expect(Crm::AiUsageEvent.last.cost_estimate).to be_within(1e-9).of(0.00045)
     end
 
+    it 'stores the agent and prices a Realtime voice response by text and audio (#3530)' do
+      account, = create_account_and_user
+      agent = Autonomia::Agents::Agent.create!(account: account, name: 'Bia', agent_type: 'custom')
+
+      described_class.record(
+        account: account, feature: 'agente_voz', model: 'gpt-realtime-2.1', agent: agent,
+        usage: {
+          'input_tokens' => 1500, 'output_tokens' => 400,
+          'input_token_details' => {
+            'text_tokens' => 1000, 'audio_tokens' => 500, 'cached_tokens' => 300,
+            'cached_tokens_details' => { 'text_tokens' => 200, 'audio_tokens' => 100 }
+          },
+          'output_token_details' => { 'text_tokens' => 100, 'audio_tokens' => 300 }
+        }
+      )
+
+      event = Crm::AiUsageEvent.last
+      expect(event).to have_attributes(agent_id: agent.id, input_tokens: 1500, cached_tokens: 300, output_tokens: 400)
+      expect(event.cost_estimate.to_f).to be_within(1e-6).of(0.03772)
+    end
+
     it 'stores the pipeline id when a pipeline is given' do
       account, user = create_account_and_user
       pipeline, = create_crm_pipeline(account: account, user: user)

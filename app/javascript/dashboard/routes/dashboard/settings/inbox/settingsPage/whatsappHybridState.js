@@ -72,19 +72,27 @@ const intlLocale = locale => (locale || 'en').split('_').join('-');
 
 // chat#1487 — datas dos limites do WhatsApp no fuso e no idioma da conta (fusoDaConta), nunca no do navegador.
 // `epochSeconds`: como o motor manda. Sem fuso válido, o Intl usa o padrão dele (só em teste).
-export const limitDateTime = (epochSeconds, { locale, timeZone } = {}) =>
+// `longo` (#3669): o mês por extenso ("14 de dezembro"), para a tela nova do canal.
+export const limitDateTime = (
+  epochSeconds,
+  { locale, timeZone, longo = false } = {}
+) =>
   new Date(epochSeconds * 1000).toLocaleString(intlLocale(locale), {
-    day: '2-digit',
-    month: '2-digit',
+    day: longo ? 'numeric' : '2-digit',
+    month: longo ? 'long' : '2-digit',
     hour: '2-digit',
     minute: '2-digit',
     timeZone,
   });
 
-export const limitDate = (epochSeconds, { locale, timeZone } = {}) =>
-  new Date(epochSeconds * 1000).toLocaleDateString(intlLocale(locale), {
-    timeZone,
-  });
+export const limitDate = (
+  epochSeconds,
+  { locale, timeZone, longo = false } = {}
+) =>
+  new Date(epochSeconds * 1000).toLocaleDateString(
+    intlLocale(locale),
+    longo ? { day: 'numeric', month: 'long', timeZone } : { timeZone }
+  );
 
 // "551140001487" → "+55 (11) 4000-1487", com o mesmo formatador da Nova conversa. Vazio fica vazio.
 export const phoneLabel = digits =>

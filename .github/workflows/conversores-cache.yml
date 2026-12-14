@@ -1,0 +1,52 @@
+name: Cache dos conversores nativos
+
+# Baixa os .deb de libvips, poppler e ffmpeg e os guarda no cache do Actions NA REF DA MAIN (#3756).
+#
+# Por que existe: os 12 nos do RSpec instalavam esses pacotes pelo apt, cada um pela rede. Quando o espelho do
+# Ubuntu vinha sem indice ("Unable to locate package") ou o repositorio da Microsoft respondia 403, as 3 tentativas
+# falhavam, o no caia sem rodar spec e o grupo da fila de merge tirava o PR da fila. Com o cache, o no instala os
+# .deb sem rede (.github/actions/conversores-nativos); o apt pela rede fica so para quando o cache nao serve.
+#
+# O cache so e lido por outra rodada se estiver na main (uma rodada le a propria ref e a main), por isso este
+# workflow roda na main. A chave leva a versao da imagem do runner: a cada 6 horas ele confere se ja existe cache
+# para a imagem atual e, se nao, baixa de novo (~100 MB). Se ja existe, sai em segundos (lookup-only).
+#
+# No PR que altera o instalador, salva na ref do PR: o RSpec do proprio PR prova a instalacao pelo cache.
+
+on:
+  schedule:
+    - cron: '23 */6 * * *'
+  push:
+    branches: [main]
+    paths:
+      - '.github/scripts/apt-install.sh'
+      - '.github/actions/conversores-nativos/**'
+      - '.github/workflows/conversores-cache.yml'
+  pull_request:
+    paths:
+      - '.github/scripts/apt-install.sh'
+      - '.github/actions/conversores-nativos/**'
+      - '.github/workflows/conversores-cache.yml'
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+# No PR, um push novo torna a rodada anterior inutil. Na main nao cancela: o cache salvo pela metade se perde.
+concurrency:
+  group: conversores-cache-${{ github.ref }}
+  cancel-in-progress: ${{ github.event_name == 'pull_request' }}
+
+jobs:
+  aquecer:
+    name: Baixar os conversores
+    runs-on: ubuntu-24.04
+    timeout-minutes: 15
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          sparse-checkout: .github
+
+      - uses: ./.github/actions/conversores-nativos
+        with:
+          modo: aquecer

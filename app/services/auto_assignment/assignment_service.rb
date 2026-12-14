@@ -32,10 +32,15 @@ class AutoAssignment::AssignmentService
       conversation.assignee_id.nil?
   end
 
+  # Inclui as que o robô passou e seguem à espera de pessoa (#1377), menos as que o motor de entrega do CRM segura
+  # ou convidou (#1454). A conversa do conector do WhatsApp não é de cliente (Waha::IntegracaoDoConector, #3670).
+  # Um lugar só, usado também pelo Enterprise::AutoAssignment::AssignmentService.
+  def conversas_que_esperam_pessoa
+    inbox.conversations.awaiting_person.outside_crm_delivery.fora_da_trazida.fora_da_integracao_whatsapp.open
+  end
+
   def unassigned_conversations(limit)
-    # Inclui as que o robô passou e seguem à espera de pessoa (#1377), menos as que o motor de entrega do CRM segura
-    # ou convidou (#1454).
-    scope = inbox.conversations.awaiting_person.outside_crm_delivery.fora_da_trazida.open
+    scope = conversas_que_esperam_pessoa
 
     # Skip stale backlog with no activity beyond the age threshold
     policy = inbox.assignment_policy

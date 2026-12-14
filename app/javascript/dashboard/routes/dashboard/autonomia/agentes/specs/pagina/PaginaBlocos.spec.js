@@ -25,7 +25,10 @@ vi.mock('dashboard/composables/store', async () => {
       },
     }),
   };
-  return { useMapGetter: nome => computed(() => getters[nome]) };
+  return {
+    useMapGetter: nome => computed(() => getters[nome]),
+    useStore: () => ({ dispatch: vi.fn() }),
+  };
 });
 vi.mock('vue-router', () => ({
   useRouter: () => ({ resolve: rota => ({ href: `/app/${rota.name}` }) }),
@@ -220,12 +223,6 @@ describe('PaginaBlocos · Marca reuniões', () => {
     const wrapper = await montar({ cotacao: true });
     expect(wrapper.find('[data-linha="agenda"]').exists()).toBe(true);
     expect(paginasApi.get).toHaveBeenCalled();
-  });
-
-  it('has no line for an agent that does not take the calendar', async () => {
-    const wrapper = await montar({ agente: { booking_available: false } });
-    expect(wrapper.find('[data-linha="agenda"]').exists()).toBe(false);
-    expect(paginasApi.get).not.toHaveBeenCalled();
   });
 
   it('shows nothing new with the account flag off', async () => {
@@ -529,20 +526,12 @@ describe('PaginaBlocos · a Lia (cotação)', () => {
     cotacao: { nome_corretora: 'Corretora Exemplo', comportamento: 'objetivo' },
   };
 
-  it('shows what she knows, her broker, her way of serving and when she hands off', async () => {
+  // #3518: o nome da corretora e o jeito de atender ficam no bloco "Corretora e equipe" (CotacaoNaPagina).
+  it('shows what she knows and when she hands off, without the name and way line', async () => {
     const wrapper = await montar({ agente: lia, nome: 'Lia', cotacao: true });
 
     expect(wrapper.find('[data-linha="sabe"]').exists()).toBe(true);
-    expect(wrapper.get('[data-jeito-da-lia]').text()).toBe(
-      'Lia answers for Corretora Exemplo.'
-    );
-    expect(wrapper.get('[data-linha="jeito"]').text()).toContain(
-      'Way of serving: straight to the point.'
-    );
-    expect(wrapper.find('[data-alterar="jeito"]').exists()).toBe(false);
-    expect(wrapper.get('[data-jeito-fixo]').text()).toBe(
-      'The name and the way of serving stay as chosen when Lia was created.'
-    );
+    expect(wrapper.find('[data-linha="jeito"]').exists()).toBe(false);
     expect(wrapper.get('[data-linha="sabe"]').text()).toContain(
       'Besides the official base, Lia uses what your brokerage sends'
     );
@@ -579,21 +568,44 @@ describe('PaginaBlocos · a Lia (cotação)', () => {
     expect(wrapper.find('[data-abrir-cotacao]').exists()).toBe(false);
   });
 
-  it('a Lia without the saved choices shows only the name, without guessing', async () => {
-    const wrapper = await montar({
-      agente: { agent_type: 'insurance_quote' },
-      nome: 'Lia',
-      cotacao: true,
-    });
-    const linha = wrapper.get('[data-linha="jeito"]').text();
-
-    expect(wrapper.get('[data-jeito-da-lia]').text()).toBe('Named Lia.');
-    expect(linha).not.toContain('Way of serving');
-    expect(linha).not.toContain('run a test');
-  });
-
   it('other agents have no official base line', async () => {
     const wrapper = await montar();
     expect(wrapper.find('[data-linha="base-oficial"]').exists()).toBe(false);
+  });
+});
+
+// #3622 — o aviso da voz que mudou com o nome aparece no resumo só para quem gerencia (quem pode responder a ele).
+describe('aviso da voz (#3622)', () => {
+  const voz = {
+    genero: 'masculina',
+    origem: 'nome',
+    aviso: { tipo: 'trocou', voz: 'masculina' },
+  };
+
+  it('aparece para quem gerencia', async () => {
+    const wrapper = await montar({ agente: { voz } });
+    expect(wrapper.find('[data-linha="voz-do-nome"]').exists()).toBe(true);
+  });
+
+  it('"Mudar conversando" do erro do aviso abre o Mudar a partir do jeito de falar', async () => {
+    const wrapper = await montar({ agente: { voz } });
+    wrapper.findComponent({ name: 'AvisoDaVoz' }).vm.$emit('mudar');
+    expect(wrapper.emitted('mudar')).toEqual([['jeito']]);
+    expect(
+      wrapper.findComponent({ name: 'AvisoDaVoz' }).props('podeMudar')
+    ).toBe(true);
+  });
+
+  it('não aparece para quem só vê, nem sem aviso', async () => {
+    expect(
+      (await montar({ agente: { voz }, podeGerenciar: false }))
+        .find('[data-linha="voz-do-nome"]')
+        .exists()
+    ).toBe(false);
+    expect(
+      (await montar({ agente: { voz: { ...voz, aviso: null } } }))
+        .find('[data-linha="voz-do-nome"]')
+        .exists()
+    ).toBe(false);
   });
 });

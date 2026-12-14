@@ -13,6 +13,9 @@ import ApiClient from '../ApiClient';
 //                     { broker_id, cnpj, comissao_percentual } na Justos (#3273).
 //   salvarComissao -> #3273: 200 o acesso com `comissao_percentual` | 422 { code: 'comissao_fora_da_faixa' |
 //                     'acesso_pendente' | 'indisponivel', campo }. Só administrador; não chama o fornecedor.
+//   plano          -> #3719: { payload: o plano da faixa, pode_mudar, quem_resolve, janelas: { aceitar, parar } }
+//   aceitar/parar  -> #3719: 200 o mesmo | 409 aviso_mudou (com `payload` novo) | 403 somente_administrador |
+//                     422 liberado | nada_a_parar. `versao` é a da janela que a tela mostrou. Só administrador.
 // O servidor nunca devolve login nem senha, só `login_dica`. Este módulo também não guarda nada: a senha passa pelo
 // corpo do POST e não fica em propriedade nenhuma.
 const CAMPOS_DA_CORRETORA = {
@@ -78,6 +81,20 @@ class ContratadosAPI extends ApiClient {
       `${this.url}/agents/${agentId}/acesso_da_seguradora`,
       campos
     );
+  }
+
+  plano(agentId) {
+    return axios.get(`${this.url}/agents/${agentId}/plano`);
+  }
+
+  aceitar(agentId, versao) {
+    return axios.post(`${this.url}/agents/${agentId}/plano/aceitar`, {
+      versao,
+    });
+  }
+
+  parar(agentId, versao) {
+    return axios.post(`${this.url}/agents/${agentId}/plano/parar`, { versao });
   }
 
   salvarComissao(agentId, percentual) {

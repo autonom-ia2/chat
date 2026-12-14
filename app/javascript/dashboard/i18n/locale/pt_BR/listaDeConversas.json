@@ -140,6 +140,7 @@
       "MENSAGEM_ARIA": "Mensagem de {quem} em {quando}, na conversa com {contato}",
       "NOTA": "Nota",
       "AUDIO": "Áudio",
+      "LIGACAO": "Ligação",
       "VOCE": "Você",
       "COMECAR_COM_TELEFONE": "Começar conversa com {telefone}",
       "COMECAR_COM_TELEFONE_AJUDA": "Ninguém tem este número. O contato é criado quando você enviar.",

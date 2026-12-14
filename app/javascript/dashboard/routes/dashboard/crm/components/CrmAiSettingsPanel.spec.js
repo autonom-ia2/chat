@@ -141,7 +141,7 @@ describe('AI follow-up settings', () => {
       voice_ready: false,
     });
     expect(wrapper.get('[data-sem-chave]').text()).toContain(
-      'chave de IA da sua empresa'
+      'conecte a IA da conta'
     );
 
     await wrapper.get('[data-formato="texto"] input').setValue(true);

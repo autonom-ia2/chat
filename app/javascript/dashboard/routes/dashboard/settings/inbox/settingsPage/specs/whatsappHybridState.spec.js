@@ -132,6 +132,13 @@ describe('limit dates (chat#1487)', () => {
     expect(limitDate(endsAt, { locale: 'en', timeZone: 'Asia/Tokyo' })).toBe(
       '10/14/2026'
     );
+    expect(
+      limitDate(endsAt, {
+        locale: 'pt_BR',
+        timeZone: 'America/Sao_Paulo',
+        longo: true,
+      })
+    ).toBe('13 de outubro');
   });
 });
 

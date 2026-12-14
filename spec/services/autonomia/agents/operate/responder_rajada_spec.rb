@@ -146,9 +146,9 @@ RSpec.describe Autonomia::Agents::Operate::Responder, :um_turno do
   # meio dela levava uma mensagem da rajada e deixava de fora o pedaço.
   it 'a busca na base tira a rajada pelo id, com um pedaço de continuação no meio dela' do
     historicos = []
-    allow(Autonomia::Agents::RetrievalQuery).to receive(:new).and_wrap_original do |original, query:, history:|
-      historicos << history.pluck(:content)
-      original.call(query: query, history: history)
+    allow(Autonomia::Agents::RetrievalQuery).to receive(:new).and_wrap_original do |original, **opcoes|
+      historicos << opcoes[:history].pluck(:content)
+      original.call(**opcoes)
     end
     escreve('oi')
     fala_do_agente(0)

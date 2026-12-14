@@ -20,6 +20,9 @@ const CONECTAR_CANAL = ['administrator', 'inbox_manage'];
 const QUEM_RECEBE = ['administrator', CRM_MANAGE_AI_PERMISSION];
 const AGENDAMENTO = ['administrator', ...SCHEDULING_PERMISSIONS];
 const COTACAO = ['administrator', ...INSURANCE_PERMISSIONS];
+// #3530 — a chave da OpenAI da conta é credencial colada de outro sistema: só o administrador coloca (CLAUDE.md,
+// funções personalizadas), mesmo que a rota da integração aceite integration_manage.
+const COLOCAR_CHAVE = ['administrator'];
 
 const crmComIaLigado = () =>
   window.globalConfig?.CRM_KANBAN_ENABLED === 'true' &&
@@ -50,6 +53,10 @@ export function usePermissoesDaJornada() {
     hasPermissions(COTACAO, permissoes.value)
   );
 
+  const podeColocarChave = computed(() =>
+    hasPermissions(COLOCAR_CHAVE, permissoes.value)
+  );
+
   // Sem CRM e IA do CRM na instalação, a tela de Atribuição não existe: quem usa esconde o "Peça a
   // um administrador", que só faz sentido quando falta permissão.
   const crmLigado = computed(() => crmComIaLigado());
@@ -59,6 +66,7 @@ export function usePermissoesDaJornada() {
     podeEscolherQuemRecebe,
     podeAbrirAgendamento,
     podeAbrirCotacao,
+    podeColocarChave,
     crmLigado,
   };
 }

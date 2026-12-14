@@ -464,6 +464,7 @@ defineExpose({ abrir, fechar });
         :gatilhos="gatilhosDoSeletor"
         :escolhas="escolhasDoGatilho"
         :opcoes="opcoes"
+        :resumo-das-ligacoes="catalogo.resumo_das_ligacoes"
         @update:model-value="novo => (rascunho = novo)"
       />
 

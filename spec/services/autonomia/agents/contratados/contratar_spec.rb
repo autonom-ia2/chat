@@ -120,6 +120,56 @@ RSpec.describe Autonomia::Agents::Contratados::Contratar do
     expect { servico.call }.to raise_error(described_class::Recusado) { |e| expect(e.motivo).to eq('indisponivel') }
   end
 
+  # #3719: a primeira contratação grava o plano com o preço da instalação de agora; recontratar não o muda.
+  describe 'o plano da conta' do
+    let(:config) { Autonomia::PrecosDosAgentes::CONFIG }
+
+    after { GlobalConfig.clear_cache(config) }
+
+    it 'grava o preço e os dias de agora, o começo e a origem; recontratar não muda' do
+      InstallationConfig.create!(name: config, value: { 'seguro_viagem_universal' => { 'preco_mensal_centavos' => 24_900 } })
+      GlobalConfig.clear_cache(config)
+
+      agente = contratar.call.reload
+      plano = Autonomia::PlanoDeAgente.de(account, 'seguro_viagem_universal')
+      expect(plano).to have_attributes(preco_mensal_centavos: 24_900, moeda: 'BRL', dias_gratis: 7, origem: 'contratacao',
+                                       liberado: false, gratis_desde: agente.created_at)
+
+      InstallationConfig.find_by(name: config).update!(value: { 'seguro_viagem_universal' => { 'preco_mensal_centavos' => 39_900 } })
+      GlobalConfig.clear_cache(config)
+      contratar(nome_corretora: 'Outra Corretora').call
+
+      expect(Autonomia::PlanoDeAgente.where(account: account).count).to eq(1)
+      expect(plano.reload).to have_attributes(preco_mensal_centavos: 24_900, gratis_desde: agente.created_at)
+    end
+
+    it 'a conta liberada pelo super admin nasce com o plano liberado' do
+      Autonomia::Agents::Contratados::Liberacao.atribuir(account, ['seguro_viagem_universal'])
+      account.save!
+
+      contratar.call
+
+      expect(Autonomia::PlanoDeAgente.de(account, 'seguro_viagem_universal')).to have_attributes(liberado: true)
+    end
+
+    it 'quem contratou antes do plano existir grava o preço que a tela mostrava, não o novo da instalação' do
+      antigo = contratar.call
+      Autonomia::PlanoDeAgente.where(account: account).delete_all
+      InstallationConfig.create!(name: config, value: { 'seguro_viagem_universal' => { 'preco_mensal_centavos' => 39_900 } })
+      GlobalConfig.clear_cache(config)
+
+      contratar(nome_corretora: 'Outra Corretora').call
+
+      expect(Autonomia::PlanoDeAgente.de(account, 'seguro_viagem_universal'))
+        .to have_attributes(preco_mensal_centavos: 19_700, gratis_desde: antigo.reload.created_at)
+    end
+
+    it 'a recusa não grava plano' do
+      expect { contratar(nome_agente: '').call }.to raise_error(described_class::Recusado)
+      expect(Autonomia::PlanoDeAgente.count).to eq(0)
+    end
+  end
+
   it 'várias cópias na mesma conta, uma por corretora' do
     contratar.call
     contratar(nome_agente: 'Rui', nome_corretora: 'Outra Corretora Exemplo').call

@@ -173,6 +173,23 @@ RSpec.describe Autonomia::Agents::Contratados::Instrucao do
     end
   end
 
+  # #3569: o que a corretora pediu para o agente oferecer depois do preço; sem nada ligado, "nenhuma" e nada por iniciativa.
+  describe '$ofertasLigadas' do
+    let(:justos) { marca.merge('modelo' => 'seguro_auto_justos') }
+
+    it 'sem oferta ligada: nenhuma' do
+      texto = described_class.renderizar(agente(justos.merge('perguntas' => %w[leilao])), hoje: hoje)
+      expect(texto).to include("depois do preço\n\nnenhuma\n", 'Com "nenhuma": não ofereça cobertura nenhuma')
+      expect(texto).not_to include('$ofertasLigadas', '1. Carro reserva por mais dias')
+    end
+
+    it 'com ofertas ligadas: uma linha por oferta, fora das perguntas antes de cotar' do
+      texto = described_class.renderizar(agente(justos.merge('perguntas' => %w[carro_reserva_maior])), hoje: hoje)
+      expect(texto).to include("depois do preço\n\n1. Carro reserva por mais dias",
+                               "Corretora Exemplo pediu\n\nnenhuma\n")
+    end
+  end
+
   it 'escreve a data por extenso com o dia da semana' do
     expect(described_class.data_por_extenso(hoje)).to eq('24/11/2026 (terça-feira)')
   end
@@ -180,5 +197,40 @@ RSpec.describe Autonomia::Agents::Contratados::Instrucao do
   it 'acha marcador dentro de um valor' do
     expect(described_class.marcador_dentro?('oi $dataDeHoje')).to be(true)
     expect(described_class.marcador_dentro?('oi, tudo bem')).to be(false)
+  end
+
+  # #3699: perguntado se é pessoa ou robô, diz o nome e a corretora e segue; nunca IA, assistente virtual nem gravação.
+  it 'nunca manda dizer que é assistente virtual nem que a conversa é gravada' do
+    texto = described_class.renderizar(agente(marca), hoje: hoje)
+
+    expect(texto).not_to include('assistente virtual da', 'é assistente virtual')
+    expect(texto).to include('diga com naturalidade que é Bia, da Corretora Exemplo, e siga o atendimento',
+                             'Nunca diga que é IA, assistente virtual, robô ou atendimento automático, nem que a conversa é gravada',
+                             'também não afirme que é uma pessoa')
+  end
+
+  # #3642 — a instrução da voz é outro arquivo da pasta do modelo, com as mesmas variáveis.
+  describe '.da_voz' do
+    it 'o voz.md da Universal, com a marca e a data no lugar das variáveis', :aggregate_failures do
+      texto = described_class.da_voz(agente(marca), hoje: hoje)
+
+      expect(texto).to start_with('# Bia na ligação: Seguro Viagem Universal Assistance')
+      expect(texto).to include('Você é Bia, da Corretora Exemplo, corretora de seguros.', 'Hoje é 24/11/2026 (terça-feira)')
+      described_class::VARIAVEIS.each_key { |marcador| expect(texto).not_to include(marcador) }
+    end
+
+    it 'o voz.md do Justos' do
+      expect(described_class.da_voz(agente(marca.merge('modelo' => 'seguro_auto_justos')), hoje: hoje))
+        .to start_with('# Bia na ligação: Seguro Auto Justos (anual)')
+    end
+
+    it 'nil para quem não é contratado' do
+      expect(described_class.da_voz(agente(nil))).to be_nil
+    end
+
+    it 'marca incompleta para com o nome do campo, como a do WhatsApp' do
+      expect { described_class.da_voz(agente(marca.merge('nome_corretora' => ''))) }
+        .to raise_error(Autonomia::Agents::Contratados::DadosIncompletos)
+    end
   end
 end

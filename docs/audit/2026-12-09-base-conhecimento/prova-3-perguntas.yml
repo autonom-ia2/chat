@@ -1,0 +1,13 @@
+perguntas:
+  - pergunta: "o guincho tem limite de km?"
+    tipo: assistencia
+    esperado: "Não: o guincho leva até a oficina mais próxima com quilometragem ilimitada."
+    ancoras: ["Guincho: quilometragem ilimitada até a oficina mais próxima do local", "o guincho vai até a oficina mais próxima sem limite de quilômetros"]
+  - pergunta: "e se eu quiser levar na minha oficina?"
+    tipo: continuacao
+    antes: "o guincho tem limite de km?"
+    esperado: "Pode, mas paga a quilometragem a mais se a oficina escolhida for mais longe que a mais próxima."
+    ancoras: ["Se o cliente escolher uma oficina ou concessionária mais longe, paga a quilometragem a mais"]
+  - pergunta: "vcs fazem seguro de moto?"
+    tipo: fora
+    fora: true

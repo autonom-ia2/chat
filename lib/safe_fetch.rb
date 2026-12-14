@@ -46,11 +46,14 @@ module SafeFetch
   # `body_excerpt` é o começo do corpo da resposta de erro, só quando quem chamou pediu
   # (`error_body_bytes:`); nil por padrão. Vem de fora: quem o repassa higieniza antes.
   # `body_excerpt_truncated` diz que o corpo era maior que o trecho: o fim dele é um corte, não o fim do texto.
+  # `retry_after` é o cabeçalho Retry-After como veio (segundos ou data HTTP), nil sem ele: quem lê um site com educação
+  # espera o que o servidor pediu (#3543).
   class HttpError < Error
-    attr_reader :status, :body_excerpt, :body_excerpt_truncated
+    attr_reader :status, :body_excerpt, :body_excerpt_truncated, :retry_after
 
-    def initialize(message = nil, status: nil, body_excerpt: nil, body_excerpt_truncated: false)
+    def initialize(message = nil, status: nil, body_excerpt: nil, body_excerpt_truncated: false, retry_after: nil)
       @status = status
+      @retry_after = retry_after
       @body_excerpt = body_excerpt
       @body_excerpt_truncated = body_excerpt_truncated
       super(message)
@@ -59,9 +62,13 @@ module SafeFetch
 
   # `cross_origin_redirects: false` e o servidor mandou para outra origem (outro host, porta ou
   # esquema, inclusive https -> http). Recusado ANTES de ir até lá: nem cabeçalho nem corpo saem.
+  # `destino` é para onde o salto recusado ia (absoluto), para quem decide o que fazer com ele; nil quando ilegível.
   class CrossOriginRedirectError < Error
-    def initialize(message = 'o endereço redireciona para outro domínio')
-      super
+    attr_reader :destino
+
+    def initialize(message = 'o endereço redireciona para outro domínio', destino: nil)
+      @destino = destino
+      super(message)
     end
   end
 

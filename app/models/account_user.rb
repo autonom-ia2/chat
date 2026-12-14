@@ -32,6 +32,7 @@
 class AccountUser < ApplicationRecord
   include AvailabilityStatusable
   include AusenciaDaPessoa
+  include ConexaoDoWhatsappSegueOAdministrador
 
   belongs_to :account
   belongs_to :user
