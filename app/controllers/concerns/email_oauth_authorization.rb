@@ -25,7 +25,7 @@ module EmailOauthAuthorization
   # quem recebe o aviso da caixa parada; só o login de uma caixa nova pede inbox_manage. Antes, quem tinha só
   # integration_manage recebia o aviso e o botão, e o pedido voltava 401.
   def check_authorization
-    super if params[:inbox_id].blank?
+    super if caixa_reconectada.blank?
   end
 
   def conferir_caixa_reconectada

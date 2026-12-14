@@ -65,9 +65,8 @@ module ConversaCanal::LidoNaImportacaoDoEmail
   # RuntimeError/StandardError por classe exata: nunca uma subclasse como Timeout::Error.
   def recusa?(error)
     case error
-    when *RECUSAS_NA_AUTENTICACAO then true
+    when *RECUSAS_NA_AUTENTICACAO, BaseRefreshOauthTokenService::SemRefreshToken then true
     when OAuth2::Error then RECUSA_DO_OAUTH.cover?(error.response&.status.to_i)
-    when BaseRefreshOauthTokenService::SemRefreshToken then true
     else [RuntimeError, StandardError].include?(error.class)
     end
   end
