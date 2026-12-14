@@ -2669,10 +2669,10 @@ pt_BR:
             texto: '%{nome} volta a atender agora. Cotar, só depois que o Aggilizador aceitar a senha nova. Até lá, nada é cobrado.'
         parar:
           titulo: 'Parar quando quiser'
-          texto: 'Na própria tela, em "Parar a cobrança". %{nome} atende até o fim do mês já pago.'
+          texto: 'Nesta página, em "Parar a cobrança". %{nome} atende até o fim do mês já pago.'
         parar_espera:
           titulo: 'Parar quando quiser'
-          texto: 'Na própria tela, em "Parar a cobrança". Não tem multa.'
+          texto: 'Nesta página, em "Parar a cobrança". Não tem multa.'
       parar:
         titulo: 'Parar a cobrança de %{nome}?'
         titulo_gratis: 'Parar %{nome} no fim dos dias grátis?'
@@ -2690,11 +2690,15 @@ pt_BR:
           texto: 'Nada foi cobrado e nada vai ser cobrado, mesmo que a senha nova funcione hoje. Não tem multa.'
         depois:
           titulo: 'Depois, entra em pausa'
-          texto: 'Quem chama no WhatsApp fica com a sua equipe. Nada é apagado. Mudou de ideia até lá? Nesta página vai aparecer o botão "Continuar com %{nome}". Toque nele e confirme a cobrança de novo.'
+          texto: 'Quem chamar no WhatsApp fica com a sua equipe. Nada é apagado.'
+        # #3896: o caminho de volta num item à parte, para o "Depois" caber em 3 linhas no celular.
+        voltar:
+          titulo: 'Mudou de ideia?'
+          texto: 'Depois de parar, aparece aqui o botão "Continuar com %{nome}".'
       errors:
-        somente_administrador: 'Nada mudou na cobrança. Para mudar, fale com quem administra a conta: %{quem}.'
+        somente_administrador: 'Nada mudou. Peça para %{quem} fazer essa mudança.'
         lista_e: ' e '
-        somente_administrador_sem_nome: 'Nada mudou na cobrança. Para mudar, fale com quem administra a conta.'
+        somente_administrador_sem_nome: 'Nada mudou. Peça para quem administra a conta fazer essa mudança.'
         aviso_mudou: 'O preço, as datas ou a situação mudaram enquanto a janela estava aberta. Confira de novo antes de confirmar.'
         liberado: 'Esta conta já está liberada sem cobrança. Não precisa confirmar nada.'
         nada_a_parar: 'Não há cobrança confirmada para parar.'
