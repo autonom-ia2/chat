@@ -47,7 +47,12 @@ const mountPage = inbox =>
     },
   });
 
-const buttonText = wrapper => wrapper.findComponent(Input).props('modelValue');
+// Upstream 4.20.3 (#3617): the response window is an Input too, so the button text is found by its label.
+const buttonText = wrapper =>
+  wrapper
+    .findAllComponents(Input)
+    .find(input => input.props('label') === 'INBOX_MGMT.CSAT.BUTTON_TEXT.LABEL')
+    .props('modelValue');
 const templateLanguage = wrapper =>
   wrapper.findComponent(ComboBox).props('modelValue');
 

@@ -540,7 +540,7 @@
     "modelo": "Message",
     "origem": [
       "enterprise/app/controllers/enterprise/api/v1/accounts/conversations/messages_controller.rb:2",
-      "app/controllers/api/v1/accounts/conversations/messages_controller.rb:136",
+      "app/controllers/api/v1/accounts/conversations/messages_controller.rb:138",
       "app/controllers/api/v1/accounts/conversations/base_controller.rb:8"
     ],
     "sem_corpo": false
@@ -5346,7 +5346,7 @@
     "modelo": "Message",
     "origem": [
       "app/controllers/api/v1/accounts/conversations/messages_controller.rb:26",
-      "app/controllers/api/v1/accounts/conversations/messages_controller.rb:136",
+      "app/controllers/api/v1/accounts/conversations/messages_controller.rb:138",
       "app/controllers/api/v1/accounts/conversations/base_controller.rb:8"
     ],
     "sem_corpo": false
@@ -7673,10 +7673,10 @@
     "origem": [
       "app/controllers/api/v1/accounts/inboxes_controller.rb:63",
       "app/controllers/api/v1/accounts/inboxes_controller.rb:154",
-      "app/controllers/api/v1/accounts/inboxes_controller.rb:268",
-      "enterprise/app/controllers/concerns/whatsapp_calling_actions.rb:33",
-      "app/controllers/api/v1/accounts/inboxes_controller.rb:254",
-      "app/controllers/api/v1/accounts/inboxes_controller.rb:229",
+      "app/controllers/api/v1/accounts/inboxes_controller.rb:264",
+      "enterprise/app/controllers/concerns/whatsapp_calling_actions.rb:50",
+      "app/controllers/api/v1/accounts/inboxes_controller.rb:250",
+      "app/controllers/api/v1/accounts/inboxes_controller.rb:225",
       "app/controllers/api/v1/accounts/inboxes_controller.rb:131",
       "app/controllers/api/v1/accounts/concerns/bandwidth_configuration.rb:17",
       "app/controllers/api/v1/accounts/concerns/bandwidth_configuration.rb:37",
@@ -15461,7 +15461,7 @@
     ],
     "origem": [
       "app/controllers/concerns/conversations/reabrir_ao_escrever_na_mensagem.rb:15",
-      "app/controllers/api/v1/accounts/conversations/messages_controller.rb:82",
+      "app/controllers/api/v1/accounts/conversations/messages_controller.rb:84",
       "app/controllers/concerns/conversations/reabrir_ao_escrever_na_mensagem.rb:29",
       "app/controllers/concerns/conversations/reabrir_ao_escrever_na_mensagem.rb:28",
       "app/controllers/api/v1/accounts/conversations/base_controller.rb:8"
@@ -15506,7 +15506,7 @@
     "modelo": "Message",
     "origem": [
       "app/controllers/api/v1/accounts/conversations/messages_controller.rb:40",
-      "app/controllers/api/v1/accounts/conversations/messages_controller.rb:136",
+      "app/controllers/api/v1/accounts/conversations/messages_controller.rb:138",
       "app/controllers/api/v1/accounts/conversations/base_controller.rb:8"
     ],
     "sem_corpo": false
@@ -15531,7 +15531,7 @@
     "modelo": "Message",
     "origem": [
       "app/controllers/concerns/conversa_canal/traducao_em_segundo_plano.rb:8",
-      "app/controllers/api/v1/accounts/conversations/messages_controller.rb:136",
+      "app/controllers/api/v1/accounts/conversations/messages_controller.rb:138",
       "app/controllers/api/v1/accounts/conversations/base_controller.rb:8"
     ],
     "sem_corpo": false
@@ -20054,7 +20054,7 @@
     "modelo": "Inbox",
     "origem": [
       "app/controllers/api/v1/accounts/inboxes_controller.rb:39",
-      "app/controllers/api/v1/accounts/inboxes_controller.rb:268",
+      "app/controllers/api/v1/accounts/inboxes_controller.rb:264",
       "enterprise/app/controllers/enterprise/api/v1/accounts/inboxes_controller.rb:91",
       "app/controllers/api/v1/accounts/concerns/bandwidth_configuration.rb:17",
       "app/controllers/api/v1/accounts/concerns/bandwidth_configuration.rb:37",
@@ -26750,7 +26750,7 @@
     "modelo": "Message",
     "origem": [
       "app/controllers/api/v1/accounts/conversations/messages_controller.rb:26",
-      "app/controllers/api/v1/accounts/conversations/messages_controller.rb:136",
+      "app/controllers/api/v1/accounts/conversations/messages_controller.rb:138",
       "app/controllers/api/v1/accounts/conversations/base_controller.rb:8"
     ],
     "sem_corpo": false
@@ -29118,10 +29118,10 @@
     "origem": [
       "app/controllers/api/v1/accounts/inboxes_controller.rb:63",
       "app/controllers/api/v1/accounts/inboxes_controller.rb:154",
-      "app/controllers/api/v1/accounts/inboxes_controller.rb:268",
-      "enterprise/app/controllers/concerns/whatsapp_calling_actions.rb:33",
-      "app/controllers/api/v1/accounts/inboxes_controller.rb:254",
-      "app/controllers/api/v1/accounts/inboxes_controller.rb:229",
+      "app/controllers/api/v1/accounts/inboxes_controller.rb:264",
+      "enterprise/app/controllers/concerns/whatsapp_calling_actions.rb:50",
+      "app/controllers/api/v1/accounts/inboxes_controller.rb:250",
+      "app/controllers/api/v1/accounts/inboxes_controller.rb:225",
       "app/controllers/api/v1/accounts/inboxes_controller.rb:131",
       "app/controllers/api/v1/accounts/concerns/bandwidth_configuration.rb:17",
       "app/controllers/api/v1/accounts/concerns/bandwidth_configuration.rb:37",
