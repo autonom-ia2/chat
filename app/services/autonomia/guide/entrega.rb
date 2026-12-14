@@ -69,12 +69,12 @@ class Autonomia::Guide::Entrega
   end
 
   # #3793 PR 7 (D4): a caixa de e-mail parou e não volta sozinha. Urgente (conversa do Guia, sino e push) para quem pode
-  # resolver: o administrador e a função com integration_manage, como a chave que vence. Uma vez por queda: só chega
+  # resolver: o administrador e a função com integration_manage que abre a tela do canal (#quem_resolve_a_caixa). Uma vez por queda: só chega
   # aqui quando a caixa acabou de ser marcada (Channel::Email#prompt_reauthorization!), e a `chave` leva o instante. A falha
   # com uma pessoa não tira o aviso das outras.
   def email_parado!(inbox, motivo)
     texto = @texto.email_parado(inbox, motivo)
-    quem_cuida_das_integracoes.each do |user|
+    quem_resolve_a_caixa.each do |user|
       entregar(user, chave: "email_parado:#{user.id}:#{inbox.id}:#{@agora.to_i}", gravidade: AVISO::URGENTE,
                      sinal: { 'inbox_id' => inbox.id }, texto: texto)
     rescue StandardError => e
@@ -122,6 +122,16 @@ class Autonomia::Guide::Entrega
   end
 
   # A função personalizada (custom_role) só existe no Enterprise: carregada junto, sem uma consulta por pessoa.
+  # #3794 — o aviso da caixa parada leva à tela do canal, que pede inbox_view (ou inbox_manage). Quem tem só
+  # integration_manage não abre a tela: o aviso seria um beco sem saída, e o administrador já o recebe.
+  def quem_resolve_a_caixa
+    junto = AccountUser.reflect_on_association(:custom_role) ? %i[user custom_role] : %i[user]
+    @account.account_users.includes(*junto).select do |account_user|
+      account_user.permission_granted?('integration_manage') &&
+        (account_user.permission_granted?('inbox_view') || account_user.permission_granted?('inbox_manage'))
+    end.map(&:user)
+  end
+
   def quem_cuida_das_integracoes
     junto = AccountUser.reflect_on_association(:custom_role) ? %i[user custom_role] : %i[user]
     @account.account_users.includes(*junto).select { |account_user| account_user.permission_granted?('integration_manage') }.map(&:user)

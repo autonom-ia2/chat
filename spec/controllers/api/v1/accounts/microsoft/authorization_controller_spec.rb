@@ -60,6 +60,22 @@ RSpec.describe 'Microsoft Authorization API', type: :request do
         end
       end
 
+      # #3794: quem recebe o aviso da caixa parada (integration_manage) entra de novo nela, sem precisar de inbox_manage.
+      it 'lets whoever manages integrations sign in again on an existing mailbox, but not connect a new one' do
+        account.email_oauth_apps.create!(provider: 'microsoft', client_id: SecureRandom.uuid, client_secret: SecureRandom.hex(20))
+        caixa = create(:channel_email, :microsoft_email, account: account)
+        integrador = create(:user, account: account, role: :agent)
+        funcao = create(:custom_role, account: account, permissions: ['integration_manage'])
+        integrador.account_users.find_by!(account: account).update!(custom_role: funcao)
+
+        post "/api/v1/accounts/#{account.id}/microsoft/authorization",
+             headers: integrador.create_new_auth_token, params: { email: caixa.email, inbox_id: caixa.inbox.id }, as: :json
+        expect(response).to have_http_status(:success)
+
+        post "/api/v1/accounts/#{account.id}/microsoft/authorization", headers: integrador.create_new_auth_token, as: :json
+        expect(response).to have_http_status(:unauthorized)
+      end
+
       # #3793 (PR 5): o link da aprovação do administrador, no tenant da chave, só com os escopos de recurso.
       it 'returns the admin consent url when asked for the approval' do
         account.email_oauth_apps.create!(

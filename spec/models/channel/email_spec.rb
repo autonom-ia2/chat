@@ -50,6 +50,20 @@ RSpec.describe Channel::Email do
       expect(avisos.first.texto).to include('Entrar com a Microsoft')
     end
 
+    # #3794: o aviso leva à tela do canal; quem tem integration_manage sem ver os canais não a abre e não recebe.
+    it 'avisa a função que resolve e abre a tela do canal, e não a que não abre' do
+      com_tela = create(:user, account: conta, role: :agent)
+      sem_tela = create(:user, account: conta, role: :agent)
+      { com_tela => %w[integration_manage inbox_view], sem_tela => %w[integration_manage] }.each do |user, chaves|
+        user.account_users.find_by!(account: conta).update!(custom_role: create(:custom_role, account: conta, permissions: chaves))
+      end
+
+      caixa.queda!('acesso_revogado')
+
+      expect(avisos.where(user: com_tela).count).to eq(1)
+      expect(avisos.where(user: sem_tela)).to be_empty
+    end
+
     it 'diz o passo da senha numa caixa de senha recusada' do
       senha = create(:channel_email, account: conta, imap_enabled: true)
       senha.queda!('login_recusado')

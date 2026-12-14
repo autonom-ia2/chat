@@ -21,6 +21,13 @@ module EmailOauthAuthorization
     render json: { error: 'sem_chave_da_conta' }, status: :unprocessable_entity
   end
 
+  # #3794 — entrar de novo numa caixa que já existe pede integration_manage (conferir_caixa_reconectada), a mesma chave de
+  # quem recebe o aviso da caixa parada; só o login de uma caixa nova pede inbox_manage. Antes, quem tinha só
+  # integration_manage recebia o aviso e o botão, e o pedido voltava 401.
+  def check_authorization
+    super if params[:inbox_id].blank?
+  end
+
   def conferir_caixa_reconectada
     return if params[:inbox_id].blank?
 
