@@ -55,7 +55,7 @@ describe('AvisosDoCelular: o mesmo número em outro canal (#3762, #3886)', () =>
       'Este número também está num WhatsApp do celular'
     );
     expect(quadro.text()).toContain(
-      'O outro nunca recebeu conversa: toque nele para apagar.'
+      'O outro não tem conversa: toque nele para apagar.'
     );
     const links = quadro.findAllComponents(RouterLinkStub);
     expect(rotulos(quadro)).toEqual(['Abrir Loja Sul']);
@@ -64,7 +64,7 @@ describe('AvisosDoCelular: o mesmo número em outro canal (#3762, #3886)', () =>
       query: { apagar: '1' },
     });
     expect(quadro.find('[data-o-que-se-perde]').text()).toBe(
-      'Nada se perde ao apagar.'
+      'Nenhuma conversa some ao apagar.'
     );
     expect(quadro.find('[data-sugerido-para-apagar]').exists()).toBe(false);
   });
@@ -120,7 +120,7 @@ describe('AvisosDoCelular: o mesmo número em outro canal (#3762, #3886)', () =>
     expect(descritos).toEqual([
       'Sugerido para apagar',
       'Nenhuma conversa ainda',
-      'Nada se perde ao apagar.',
+      'Nenhuma conversa some ao apagar.',
     ]);
   });
 
@@ -153,7 +153,7 @@ describe('AvisosDoCelular: o mesmo número em outro canal (#3762, #3886)', () =>
       ])
     );
     expect(quadro.text()).toContain(
-      'Nenhum deles recebeu conversa: pode apagar qualquer um, nada se perde.'
+      'Nenhum deles tem conversa: pode apagar qualquer um sem perder conversa.'
     );
     expect(quadro.find('[data-sugerido-para-apagar]').exists()).toBe(false);
     const links = quadro.findAllComponents(RouterLinkStub);
@@ -171,6 +171,47 @@ describe('AvisosDoCelular: o mesmo número em outro canal (#3762, #3886)', () =>
       .findAll('.inline-block')
       .map(parte => parte.text());
     expect(partes).toEqual(['WhatsApp_', 'Loja_', 'Sul']);
+  });
+
+  it('empate no topo com um canal em uso: só os empatados abrem no Apagar em destaque', () => {
+    const quadro = aviso(
+      montar([
+        {
+          id: 12,
+          nome: 'Loja Sul',
+          ultima_conversa_em: '2026-12-14T09:00:00Z',
+        },
+        { id: 15, nome: 'Loja Norte', ultima_conversa_em: null },
+        { id: 18, nome: 'Loja Leste', ultima_conversa_em: null },
+      ])
+    );
+    expect(quadro.find('[data-sugerido-para-apagar]').exists()).toBe(false);
+    const destinos = quadro
+      .findAllComponents(RouterLinkStub)
+      .map(link => link.props('to').query?.apagar || null);
+    expect(destinos).toEqual(['1', '1', null]);
+  });
+
+  it('dois canais usados no mesmo dia empatam: nenhum é sugerido', () => {
+    const quadro = aviso(
+      montar([
+        {
+          id: 12,
+          nome: 'Loja Sul',
+          ultima_conversa_em: '2026-12-14T11:59:00Z',
+        },
+        {
+          id: 15,
+          nome: 'Loja Norte',
+          ultima_conversa_em: '2026-12-14T11:58:00Z',
+        },
+      ])
+    );
+    expect(sinais(quadro)).toEqual([
+      'Última conversa hoje',
+      'Última conversa hoje',
+    ]);
+    expect(quadro.find('[data-sugerido-para-apagar]').exists()).toBe(false);
   });
 
   it('conta dias de calendário no fuso da conta: a conversa de ontem à noite é ontem', () => {
@@ -217,7 +258,7 @@ describe('AvisosDoCelular: o mesmo número em outro canal (#3762, #3886)', () =>
       'Parece sem uso'
     );
     expect(quadro.find('[data-o-que-se-perde]').text()).toBe(
-      'Se for apagado, nada se perde.'
+      'Se for apagado, nenhuma conversa some.'
     );
     const pedir = quadro.find('[data-pedir-para-apagar]');
     expect(pedir.text()).toBe('Pedir a Bruno para apagar');

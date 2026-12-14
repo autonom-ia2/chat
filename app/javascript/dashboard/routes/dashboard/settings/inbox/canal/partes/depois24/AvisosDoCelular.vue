@@ -73,12 +73,23 @@ const diaDoCalendario = (instante, timeZone) =>
   );
 const ultimaEm = canal =>
   canal.ultima_conversa_em ? Date.parse(canal.ultima_conversa_em) : null;
+// Dias de calendário desde a última conversa, no fuso da conta; sem conversa, mais parado que qualquer outro.
+const diasParado = canal => {
+  const em = ultimaEm(canal);
+  if (em === null) return Infinity;
+  const fuso = opcoesDeData.value.timeZone;
+  return Math.max(
+    0,
+    Math.round(
+      (diaDoCalendario(props.agora, fuso) - diaDoCalendario(em, fuso)) / DIA
+    )
+  );
+};
+// Compara pelo que a pessoa lê ("hoje", "há 3 dias"): dois canais usados no mesmo dia empatam, e empate não sugere.
 const menosUsadoPrimeiro = (a, b) => {
-  const [ea, eb] = [ultimaEm(a), ultimaEm(b)];
-  if (ea === eb) return 0;
-  if (ea === null) return -1;
-  if (eb === null) return 1;
-  return ea - eb;
+  const [da, db] = [diasParado(a), diasParado(b)];
+  if (da === db) return 0;
+  return da > db ? -1 : 1;
 };
 const outrosCanais = computed(() =>
   [...(props.estado.same_number_inboxes || [])].sort(menosUsadoPrimeiro)
@@ -89,15 +100,8 @@ const sugeridoId = computed(() => {
   return primeiro.id;
 });
 const sinalDoCanal = canal => {
-  const em = ultimaEm(canal);
-  if (em === null) return t('CANAL_24H.AVISO.MESMO_NUMERO_SEM_CONVERSA');
-  const fuso = opcoesDeData.value.timeZone;
-  const dias = Math.max(
-    0,
-    Math.round(
-      (diaDoCalendario(props.agora, fuso) - diaDoCalendario(em, fuso)) / DIA
-    )
-  );
+  const dias = diasParado(canal);
+  if (dias === Infinity) return t('CANAL_24H.AVISO.MESMO_NUMERO_SEM_CONVERSA');
   const quando = new Intl.RelativeTimeFormat(locale.value.replace('_', '-'), {
     numeric: 'auto',
   }).format(-dias, 'day');
@@ -166,7 +170,7 @@ const textoDoMesmoNumero = computed(() => {
     ? t('CANAL_24H.AVISO.MESMO_NUMERO_TEXTO_VARIOS')
     : t('CANAL_24H.AVISO.MESMO_NUMERO_TEXTO');
 });
-// O Apagar já rolado e em destaque só no canal a apagar (o sugerido, ou qualquer um sem sugestão): o canal em uso abre
+// O Apagar já rolado e em destaque só no canal a apagar (o sugerido, ou os empatados no topo sem sugestão): o canal em uso abre
 // em Mais ajustes sem o destaque vermelho, para ninguém apagar por engano o que usa hoje.
 const paraOCanal = canal => {
   const params = { accountId: props.contaId, inboxId: canal.id };
@@ -175,7 +179,7 @@ const paraOCanal = canal => {
     name: 'settings_inbox_show',
     params: { ...params, tab: 'mais-ajustes' },
   };
-  if (sugeridoId.value === null || canal.id === sugeridoId.value)
+  if (menosUsadoPrimeiro(canal, outrosCanais.value[0]) === 0)
     destino.query = { apagar: '1' };
   return destino;
 };
