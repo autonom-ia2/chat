@@ -1296,7 +1296,8 @@
       }
     },
     "WHATSAPP_CALLING": {
-      "ENABLE_FAILED": "Voice calling couldn't be turned on for this number — it isn't enrolled in the WhatsApp Business Calling API yet. Reach out to Meta or your WhatsApp Business Solution Provider to onboard it, then try again."
+      "ENABLE_FAILED": "WhatsApp hasn't released calls for this number yet. Tap Ask for help on this screen and our team will sort it out.",
+      "ENABLE_SUCCESS": "Done: calls are on. Your customers can now call this number."
     },
     "CHANNEL_PREFERENCES": "Channel Preferences",
     "WIDGET_FEATURES": "Widget features",
@@ -1606,7 +1607,7 @@
       "CALLING": {
         "TITLE": "WhatsApp calling",
         "DESCRIPTION": "Checks that Meta has this number set up to make and receive calls through this inbox.",
-        "UNVERIFIED_HINT": "Meta didn't return this check. Reload the page to try again.",
+        "UNVERIFIED_HINT": "WhatsApp didn't answer this check right now. We'll check again on our own.",
         "STATUSES": {
           "ENABLED": "Enabled",
           "DISABLED": "Disabled",
@@ -1623,14 +1624,32 @@
         },
         "WEBHOOK_SUBSCRIPTION": {
           "LABEL": "Call webhook subscription",
-          "APP_NOT_SUBSCRIBED": "The Meta app isn't subscribed to this WhatsApp Business Account, so no calls or messages reach this inbox. Register the webhook to subscribe it again.",
-          "CALLS_FIELD_MISSING": "The Meta app connected to this inbox isn't subscribed to the \"calls\" webhook field. Add \"calls\" under WhatsApp Business Account in the app's Webhooks settings in the Meta App Dashboard."
+          "APP_NOT_SUBSCRIBED": "WhatsApp stopped sending this number's calls and messages here. Tap Start receiving again to fix it.",
+          "CALLS_FIELD_MISSING": "Calls need an adjustment on our side to reach the panel. Our team takes care of it.",
+          "REGISTER_BUTTON": "Start receiving again"
         },
         "ELIGIBILITY": {
           "LABEL": "Calling eligibility",
           "RESTRICTED_BUSINESS_INITIATED_CALLING": "Meta has paused outgoing calls and call permission requests until {date} because too many customers blocked or reported calls. It lifts on its own.",
           "RESTRICTED_USER_INITIATED_CALLING": "Meta has paused incoming calls and hidden the call button until {date} because too many customers blocked or reported calls. It lifts on its own."
-        }
+        },
+        "CHECK_NOW": "Check now",
+        "ASK_FOR_HELP": "Ask for help",
+        "SHOW_DETAILS": "See details",
+        "HIDE_DETAILS": "Hide details",
+        "SUMMARY": {
+          "OK": "Calls are working: customers can call you and your team can call them.",
+          "NO_ANSWER": "WhatsApp didn't answer right now. We'll check again on our own.",
+          "PARTIAL": "WhatsApp didn't answer part of the check. We'll check again on our own.",
+          "DISABLED": "Calls are off for this number. Once you turn them on, your customers see the call button on WhatsApp.",
+          "PAUSED": "WhatsApp paused calls until {date}. They come back on their own.",
+          "PAUSED_NO_DATE": "WhatsApp paused calls for this number for a few days. They come back on their own.",
+          "NOT_ARRIVING": "WhatsApp stopped sending this number's calls here. Tap Start receiving again.",
+          "NEEDS_OUR_TEAM": "Calls don't reach the panel yet. This adjustment is on our team: tap Ask for help and we'll sort it out.",
+          "REFUSED": "WhatsApp hasn't released calls for this number yet. This step is on our team: tap Ask for help.",
+          "NO_ANSWER_GAVE_UP": "WhatsApp still isn't answering. Tap Check now in a little while. If nothing changes, tap Ask for help."
+        },
+        "DATE_AT": "{day} at {time}"
       }
     },
     "SETTINGS": "Settings",
@@ -2003,7 +2022,8 @@
       "API": {
         "SUCCESS_MESSAGE": "CSAT settings updated successfully",
         "ERROR_MESSAGE": "We couldn't update CSAT settings. Please try again later."
-      }
+      },
+      "MORE_OPTIONS": "More options"
     },
     "BUSINESS_HOURS": {
       "TITLE": "Set your availability",
@@ -2378,7 +2398,11 @@
       "COPIADO": "Copied",
       "NAO_COPIOU": "Could not copy. Write down the address on the screen and send the email to it.",
       "BOTAO": "Ask for help by email",
-      "DEPOIS_DO_TOQUE": "We opened your email with the message ready. Just tap Send. Nothing opened? Copy the address below and write the number {numero} in your email."
+      "DEPOIS_DO_TOQUE": "We opened your email with the message ready. Just tap Send. Nothing opened? Copy the address below and write the number {numero} in your email.",
+      "ASSUNTO_LIGACOES": "Turn on WhatsApp calls for number {numero} (account {conta})",
+      "INTRO_LIGACOES": "Hi! I need help so WhatsApp calls reach the panel.",
+      "CASO_LIGACOES": "What the screen says: calls need an adjustment by your team.",
+      "CASO_LIGACOES_RECUSA": "I need help: WhatsApp didn't release calls for this number when I tapped Turn on calls."
     }
   }
 }

@@ -15,13 +15,13 @@ class NotificationFinder
   end
 
   def unread_count
-    if type_included?('read')
-      # If we're including read notifications, filter to unread
-      @notifications.where(read_at: nil).count
-    else
-      # Already filtered to unread notifications, just count
-      @notifications.count
-    end
+    # If we're including read notifications, filter to unread; otherwise they are already filtered.
+    unread = type_included?('read') ? @notifications.where(read_at: nil) : @notifications
+    # Fork (#3617): o aviso de conversa que saiu do alcance não abre nem pode ser lido; não conta no contador.
+    hidden = unreachable_conversation_ids(unread)
+    return unread.count if hidden.empty?
+
+    unread.where.not(primary_actor_type: 'Conversation').or(unread.where.not(primary_actor_id: hidden)).count
   end
 
   def count
@@ -43,6 +43,13 @@ class NotificationFinder
   end
 
   private
+
+  def unreachable_conversation_ids(notifications)
+    return [] if all_conversations_accessible?
+
+    conversation_ids = notifications.where(primary_actor_type: 'Conversation').distinct.pluck(:primary_actor_id)
+    conversation_ids - accessible_conversation_ids(conversation_ids)
+  end
 
   def set_up
     find_all_notifications

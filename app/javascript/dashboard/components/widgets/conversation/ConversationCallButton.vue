@@ -1,5 +1,5 @@
 <script setup>
-import { computed } from 'vue';
+import { computed, ref } from 'vue';
 import { useStore } from 'dashboard/composables/store';
 import { useI18n } from 'vue-i18n';
 import {
@@ -14,11 +14,12 @@ import { useWhatsappCallSession } from 'dashboard/composables/useWhatsappCallSes
 import { useCallsStore } from 'dashboard/stores/calls';
 import { useMapGetter } from 'dashboard/composables/store';
 import { useAccount } from 'dashboard/composables/useAccount';
-import { dateFormat } from 'shared/helpers/timeHelper';
+import { useLocale } from 'shared/composables/useLocale';
 import { FEATURE_FLAGS } from 'dashboard/featureFlags';
 import { useAlert } from 'dashboard/composables';
 import { ExceptionWithMessage } from 'shared/helpers/CustomErrors';
 import NextButton from 'dashboard/components-next/button/Button.vue';
+import Dialog from 'dashboard/components-next/dialog/Dialog.vue';
 
 const props = defineProps({
   inbox: {
@@ -32,6 +33,7 @@ const props = defineProps({
 });
 
 const { t } = useI18n();
+const { resolvedLocale } = useLocale();
 const store = useStore();
 const callsStore = useCallsStore();
 const whatsappCallSession = useWhatsappCallSession();
@@ -74,15 +76,26 @@ const callbackPermission = computed(() => {
   return attributes?.whatsapp_call_permissions?.[props.inbox?.id];
 });
 
+const permissionExpiresAt = computed(() =>
+  Date.parse(callbackPermission.value?.expires_at)
+);
+const hasCallbackPermission = computed(
+  () =>
+    !!callbackPermission.value?.permanent ||
+    permissionExpiresAt.value > Date.now()
+);
+
 const whatsappCallTooltip = computed(() => {
-  const permission = callbackPermission.value;
-  if (permission?.permanent) {
+  if (callbackPermission.value?.permanent) {
     return t('CONVERSATION.HEADER.WHATSAPP_CALL_CAN_CALL_BACK');
   }
-  const expiresAt = Date.parse(permission?.expires_at);
-  if (expiresAt > Date.now()) {
+  if (hasCallbackPermission.value) {
+    // Fork (#3617): a data no idioma da conta (o formato fixo do upstream saía com o mês em inglês).
     return t('CONVERSATION.HEADER.WHATSAPP_CALL_CAN_CALL_BACK_UNTIL', {
-      date: dateFormat(expiresAt / 1000, 'd MMM'),
+      date: new Intl.DateTimeFormat(resolvedLocale.value, {
+        day: '2-digit',
+        month: '2-digit',
+      }).format(new Date(permissionExpiresAt.value)),
     });
   }
   return t('CONVERSATION.HEADER.WHATSAPP_CALL');
@@ -159,23 +172,50 @@ const startTwilioCall = async () => {
   }
 };
 
+// Fork (#3617): sem a permissão do cliente, o toque manda a ele um pedido no WhatsApp. Antes disso, a pessoa vê o que
+// vai acontecer e confirma; com a permissão, a ligação sai direto.
+const permissionDialog = ref(null);
+const confirmPermissionRequest = () => {
+  permissionDialog.value?.close();
+  startWhatsappCall();
+};
+
 const startCall = () => {
-  if (isWhatsappVoiceInbox.value) return startWhatsappCall();
+  if (isWhatsappVoiceInbox.value) {
+    if (!hasCallbackPermission.value) {
+      permissionDialog.value?.open();
+      return undefined;
+    }
+    return startWhatsappCall();
+  }
   return startTwilioCall();
 };
 </script>
 
 <template>
-  <NextButton
-    v-if="isVoiceCallInbox && !isAnonymousCaller"
-    v-tooltip.bottom="callButtonTooltip"
-    sm
-    ghost
-    slate
-    icon="i-lucide-phone"
-    :is-loading="isCallButtonLoading"
-    :disabled="isCallButtonDisabled"
-    @click="startCall"
-  />
+  <template v-if="isVoiceCallInbox && !isAnonymousCaller">
+    <NextButton
+      v-tooltip.bottom="callButtonTooltip"
+      sm
+      ghost
+      slate
+      icon="i-lucide-phone"
+      class="min-w-11 min-h-11"
+      :aria-label="callButtonTooltip"
+      :is-loading="isCallButtonLoading"
+      :disabled="isCallButtonDisabled"
+      @click="startCall"
+    />
+    <Dialog
+      v-if="isWhatsappVoiceInbox"
+      ref="permissionDialog"
+      type="edit"
+      :title="t('CONVERSATION.HEADER.WHATSAPP_CALL_ASK_TITLE')"
+      :description="t('CONVERSATION.HEADER.WHATSAPP_CALL_ASK_DESCRIPTION')"
+      :confirm-button-label="t('CONVERSATION.HEADER.WHATSAPP_CALL_ASK_CONFIRM')"
+      :cancel-button-label="t('CONVERSATION.HEADER.WHATSAPP_CALL_ASK_CANCEL')"
+      @confirm="confirmPermissionRequest"
+    />
+  </template>
   <template v-else />
 </template>

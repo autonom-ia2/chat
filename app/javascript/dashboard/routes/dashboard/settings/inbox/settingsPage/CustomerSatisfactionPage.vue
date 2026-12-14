@@ -69,11 +69,16 @@ const state = reactive({
   templateLanguage: defaultTemplateLanguage,
 });
 
+// Fork (#3617): fechado por padrão; abre sozinho quando o prazo digitado não vale, para o erro não ficar escondido.
+const showMoreOptions = ref(false);
 const isResponseWindowValid = computed(
   () =>
     Number.isInteger(state.responseWindowDays) &&
     state.responseWindowDays >= MIN_RESPONSE_WINDOW_DAYS
 );
+watch(isResponseWindowValid, valid => {
+  if (!valid) showMoreOptions.value = true;
+});
 
 const templateStatus = ref(null);
 const templateLoading = ref(false);
@@ -535,24 +540,6 @@ const handleConfirmTemplateUpdate = async () => {
     >
       <template v-if="state.csatSurveyEnabled" #editor>
         <div class="grid gap-5">
-          <div class="flex flex-col gap-2">
-            <Input
-              id="csat-response-window-days"
-              v-model="state.responseWindowDays"
-              type="number"
-              :label="$t('INBOX_MGMT.CSAT.RESPONSE_WINDOW.LABEL')"
-              :message="
-                isResponseWindowValid
-                  ? ''
-                  : $t('INBOX_MGMT.CSAT.RESPONSE_WINDOW.ERROR')
-              "
-              :message-type="isResponseWindowValid ? 'info' : 'error'"
-              class="max-w-xs"
-            />
-            <p class="text-sm text-n-slate-11">
-              {{ $t('INBOX_MGMT.CSAT.RESPONSE_WINDOW.DESCRIPTION') }}
-            </p>
-          </div>
           <!-- Show display type only for non-WhatsApp channels -->
           <WithLabel
             v-if="!isAnyWhatsAppChannel"
@@ -770,6 +757,47 @@ const handleConfirmTemplateUpdate = async () => {
                 : $t('INBOX_MGMT.CSAT.NOTE')
             }}
           </p>
+          <!-- Fork (#3617): o prazo da resposta é opção rara; fica em "Mais opções", com os 14 dias já preenchidos. -->
+          <div class="flex flex-col gap-3">
+            <button
+              type="button"
+              class="inline-flex items-center self-start gap-1 min-h-11 text-sm font-medium text-n-blue-11"
+              :aria-expanded="showMoreOptions ? 'true' : 'false'"
+              aria-controls="csat-mais-opcoes"
+              data-mais-opcoes
+              @click="showMoreOptions = !showMoreOptions"
+            >
+              {{ $t('INBOX_MGMT.CSAT.MORE_OPTIONS') }}
+              <Icon
+                :icon="
+                  showMoreOptions
+                    ? 'i-lucide-chevron-up'
+                    : 'i-lucide-chevron-down'
+                "
+                class="size-4"
+              />
+            </button>
+            <div v-if="showMoreOptions" id="csat-mais-opcoes">
+              <div class="flex flex-col gap-2">
+                <Input
+                  id="csat-response-window-days"
+                  v-model="state.responseWindowDays"
+                  type="number"
+                  :label="$t('INBOX_MGMT.CSAT.RESPONSE_WINDOW.LABEL')"
+                  :message="
+                    isResponseWindowValid
+                      ? ''
+                      : $t('INBOX_MGMT.CSAT.RESPONSE_WINDOW.ERROR')
+                  "
+                  :message-type="isResponseWindowValid ? 'info' : 'error'"
+                  class="max-w-xs"
+                />
+                <p class="text-sm text-n-slate-11">
+                  {{ $t('INBOX_MGMT.CSAT.RESPONSE_WINDOW.DESCRIPTION') }}
+                </p>
+              </div>
+            </div>
+          </div>
         </div>
       </template>
     </SettingsToggleSection>

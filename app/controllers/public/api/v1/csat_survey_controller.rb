@@ -6,7 +6,10 @@ class Public::Api::V1::CsatSurveyController < PublicController
 
   def update
     if @message.csat_survey_expired?
-      error = I18n.t('errors.csat_survey.expired', count: @message.inbox.csat_response_window_days)
+      # Fork (#3617): a página é do cliente; o aviso sai no idioma da conta, não no padrão do servidor.
+      error = I18n.with_locale(@message.account.locale) do
+        I18n.t('errors.csat_survey.expired', count: @message.inbox.csat_response_window_days)
+      end
       render json: { error: error }, status: :unprocessable_entity and return
     end
 

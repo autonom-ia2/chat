@@ -1,18 +1,33 @@
 import { mount } from '@vue/test-utils';
 import WhatsappCallingHealth from '../WhatsappCallingHealth.vue';
 
-const { locale } = vi.hoisted(() => ({ locale: { value: 'en' } }));
-
 vi.mock('vue-i18n', () => ({
-  useI18n: () => ({
-    t: key => key,
-    locale,
-  }),
+  useI18n: () => ({ t: key => key }),
+}));
+vi.mock('vue-router', () => ({
+  useRoute: () => ({ params: { inboxId: '7' } }),
+}));
+vi.mock('dashboard/composables/store', () => ({
+  useMapGetter: () => ({ value: () => ({ id: 7, name: 'Vendas' }) }),
+}));
+vi.mock('shared/composables/useLocale', () => ({
+  useLocale: () => ({ resolvedLocale: { value: 'pt-BR' } }),
 }));
 
 const PREFIX = 'INBOX_MGMT.ACCOUNT_HEALTH.CALLING';
 
-const mountComponent = calling =>
+const ButtonStub = {
+  props: ['label'],
+  emits: ['click'],
+  template: '<button @click="$emit(\'click\')">{{ label }}</button>',
+};
+const AjudaStub = {
+  name: 'PedirAjudaPorEmail',
+  props: ['caso', 'caixa', 'numero', 'label'],
+  template: '<div data-ajuda>{{ caso }}</div>',
+};
+
+const mountComponent = (calling = {}, props = {}) =>
   mount(WhatsappCallingHealth, {
     props: {
       calling: {
@@ -21,40 +36,72 @@ const mountComponent = calling =>
         eligibility: { status: 'eligible', restrictions: [] },
         ...calling,
       },
+      ...props,
+    },
+    global: {
+      stubs: { ButtonV4: ButtonStub, PedirAjudaPorEmail: AjudaStub },
     },
   });
 
+const summary = wrapper => wrapper.get('[data-resumo]').text();
+
 describe('WhatsappCallingHealth', () => {
-  it('shows every check as healthy without fix buttons', () => {
+  afterEach(() => vi.useRealTimers());
+
+  it('answers in one line that calls work, with no step left', () => {
     const wrapper = mountComponent();
 
-    expect(wrapper.text()).toContain(`${PREFIX}.STATUSES.ENABLED`);
-    expect(wrapper.text()).toContain(`${PREFIX}.STATUSES.CONFIGURED`);
-    expect(wrapper.text()).toContain(`${PREFIX}.STATUSES.ELIGIBLE`);
-    expect(wrapper.findAll('button')).toHaveLength(0);
+    expect(summary(wrapper)).toContain(`${PREFIX}.SUMMARY.OK`);
+    expect(wrapper.find('[data-resumo] button').exists()).toBe(false);
+    expect(wrapper.find('[data-detalhes]').exists()).toBe(false);
   });
 
-  it('offers the fixes Chatwoot can make', async () => {
+  it('keeps the three checks behind See details', async () => {
+    const wrapper = mountComponent();
+    await wrapper.get('[data-ver-detalhes]').trigger('click');
+
+    expect(wrapper.get('[data-detalhes]').text()).toContain(
+      `${PREFIX}.STATUSES.ENABLED`
+    );
+    expect(wrapper.get('[data-ver-detalhes]').attributes('aria-expanded')).toBe(
+      'true'
+    );
+  });
+
+  it('offers to turn calls on when they are off', async () => {
+    const wrapper = mountComponent({ meta_status: { status: 'disabled' } });
+
+    expect(summary(wrapper)).toContain(`${PREFIX}.SUMMARY.DISABLED`);
+    await wrapper.get('[data-resumo] button').trigger('click');
+    expect(wrapper.emitted('enableCalling')).toHaveLength(1);
+  });
+
+  it('offers to start receiving again when the app is not subscribed', async () => {
     const wrapper = mountComponent({
-      meta_status: { status: 'disabled' },
       webhook_subscription: { status: 'missing', reason: 'app_not_subscribed' },
     });
-    const [enableButton, registerButton] = wrapper.findAll('button');
 
-    await enableButton.trigger('click');
-    await registerButton.trigger('click');
-
-    expect(wrapper.emitted('enableCalling')).toHaveLength(1);
+    expect(summary(wrapper)).toContain(`${PREFIX}.SUMMARY.NOT_ARRIVING`);
+    await wrapper.get('[data-resumo] button').trigger('click');
     expect(wrapper.emitted('registerWebhook')).toHaveLength(1);
   });
 
-  it('explains problems that need action at Meta', () => {
+  it('hands the Meta app adjustment to our team with Ask for help', () => {
     const wrapper = mountComponent({
-      meta_status: { status: 'unverified' },
       webhook_subscription: {
         status: 'missing',
         reason: 'calls_field_missing',
       },
+    });
+
+    expect(summary(wrapper)).toContain(`${PREFIX}.SUMMARY.NEEDS_OUR_TEAM`);
+    const ajuda = wrapper.findComponent(AjudaStub);
+    expect(ajuda.props('caso')).toBe('ligacoes');
+    expect(ajuda.props('caixa')).toEqual({ id: 7, name: 'Vendas' });
+  });
+
+  it('says the pause ends on its own, with no step', () => {
+    const wrapper = mountComponent({
       eligibility: {
         status: 'restricted',
         restrictions: [
@@ -66,13 +113,55 @@ describe('WhatsappCallingHealth', () => {
       },
     });
 
-    expect(wrapper.text()).toContain(`${PREFIX}.UNVERIFIED_HINT`);
-    expect(wrapper.text()).toContain(
-      `${PREFIX}.WEBHOOK_SUBSCRIPTION.CALLS_FIELD_MISSING`
+    expect(summary(wrapper)).toContain(`${PREFIX}.SUMMARY.PAUSED`);
+    expect(wrapper.find('[data-resumo] button').exists()).toBe(false);
+  });
+
+  it('shows the refusal from Meta with Ask for help', () => {
+    const wrapper = mountComponent(
+      { meta_status: { status: 'disabled' } },
+      { enableRefused: true }
     );
-    expect(wrapper.text()).toContain(
-      `${PREFIX}.ELIGIBILITY.RESTRICTED_USER_INITIATED_CALLING`
+
+    expect(summary(wrapper)).toContain(`${PREFIX}.SUMMARY.REFUSED`);
+    expect(wrapper.findComponent(AjudaStub).props('caso')).toBe(
+      'ligacoes_recusa'
     );
-    expect(wrapper.findAll('button')).toHaveLength(0);
+  });
+
+  it('says once that WhatsApp did not answer and checks again by itself', async () => {
+    vi.useFakeTimers();
+    const unverified = { status: 'unverified' };
+    const wrapper = mountComponent({
+      meta_status: unverified,
+      webhook_subscription: unverified,
+      eligibility: unverified,
+    });
+
+    expect(summary(wrapper)).toContain(`${PREFIX}.SUMMARY.NO_ANSWER`);
+    await wrapper.get('[data-resumo] button').trigger('click');
+    expect(wrapper.emitted('refresh')).toHaveLength(1);
+
+    vi.advanceTimersByTime(60000);
+    expect(wrapper.emitted('refresh')).toHaveLength(2);
+  });
+
+  it('stops promising to check after the retries and offers help', async () => {
+    vi.useFakeTimers();
+    const unverified = { status: 'unverified' };
+    const calling = () => ({
+      meta_status: unverified,
+      webhook_subscription: unverified,
+      eligibility: unverified,
+    });
+    const wrapper = mountComponent(calling());
+    for (let i = 0; i < 5; i += 1) {
+      vi.advanceTimersByTime(60000);
+      // eslint-disable-next-line no-await-in-loop
+      await wrapper.setProps({ calling: calling() });
+    }
+
+    expect(summary(wrapper)).toContain(`${PREFIX}.SUMMARY.NO_ANSWER_GAVE_UP`);
+    expect(wrapper.findComponent(AjudaStub).exists()).toBe(true);
   });
 });

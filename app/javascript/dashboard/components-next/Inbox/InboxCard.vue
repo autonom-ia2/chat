@@ -15,6 +15,7 @@ import { AVISO_DO_PLANO } from 'dashboard/routes/dashboard/autonomia/insurance/a
 
 import Icon from 'dashboard/components-next/icon/Icon.vue';
 import Avatar from 'dashboard/components-next/avatar/Avatar.vue';
+import Button from 'dashboard/components-next/button/Button.vue';
 import CardPriorityIcon from 'dashboard/components-next/Conversation/ConversationCard/CardPriorityIcon.vue';
 import SLACardLabel from 'dashboard/components-next/Conversation/ConversationCard/SLACardLabel.vue';
 import InboxContextMenu from 'dashboard/routes/dashboard/inbox/components/InboxContextMenu.vue';
@@ -55,7 +56,11 @@ const isAvailable = computed(
 const meta = computed(() => primaryActor.value?.meta);
 // #935 — o aviso do Guia não é de uma conversa: não tem remetente.
 const assigneeMeta = computed(() => meta.value?.sender || {});
-const isUnread = computed(() => !props.inboxItem?.readAt);
+// Fork (#3617): o aviso de conversa que saiu do alcance não abre nem pode ser lido. Não fica pedindo leitura (o
+// servidor também não o conta) e traz à vista o botão de apagar, que no toque não tem o menu do botão direito.
+const isUnread = computed(
+  () => !props.inboxItem?.readAt && props.inboxItem?.available !== false
+);
 // #3326 — nem o da conexão do WhatsApp: no lugar da foto vai o ícone da caixa, e o texto precisa de uma linha a mais.
 const daConexao = computed(
   () => props.inboxItem?.notificationType === AVISO_DA_CONEXAO
@@ -194,7 +199,8 @@ onBeforeMount(contextMenuActions.close);
 
 <template>
   <div
-    role="button"
+    :role="isAvailable ? 'button' : undefined"
+    :aria-disabled="isAvailable ? undefined : 'true'"
     class="flex flex-col w-full gap-1 p-3 transition-all duration-300 ease-in-out"
     :class="{ 'cursor-pointer': isAvailable }"
     @contextmenu="contextMenuActions.open($event)"
@@ -319,6 +325,17 @@ onBeforeMount(contextMenuActions.close);
           {{ lastActivityAt }}
         </span>
       </div>
+    </div>
+    <div v-if="!isAvailable" class="ltr:ml-7 rtl:mr-7" @click.stop>
+      <Button
+        :label="t('INBOX.LIST.DELETE_UNAVAILABLE')"
+        icon="i-lucide-trash-2"
+        sm
+        slate
+        outline
+        class="min-h-11"
+        @click="emit('deleteNotification', inboxItem)"
+      />
     </div>
     <InboxContextMenu
       v-if="isContextMenuOpen"

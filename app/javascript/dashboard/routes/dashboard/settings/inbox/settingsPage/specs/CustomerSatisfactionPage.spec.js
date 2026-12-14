@@ -160,6 +160,13 @@ const mountFullPage = (config = {}) =>
     },
   });
 
+// Fork (#3617): o prazo fica em "Mais opções", fechado por padrão.
+const openFullPage = async (config = {}) => {
+  const wrapper = mountFullPage(config);
+  await wrapper.get('[data-mais-opcoes]').trigger('click');
+  return wrapper;
+};
+
 const responseWindow = wrapper => wrapper.find('#csat-response-window-days');
 const saveButton = wrapper => wrapper.find('button[type="submit"]');
 
@@ -170,17 +177,24 @@ describe('CustomerSatisfactionPage response window', () => {
     dispatch.mockResolvedValue({});
   });
 
-  it('defaults existing inboxes to 14 days', () => {
-    expect(responseWindow(mountFullPage()).element.value).toBe('14');
+  it('keeps the response window under More options', async () => {
+    const wrapper = mountFullPage();
+    expect(responseWindow(wrapper).exists()).toBe(false);
+    await wrapper.get('[data-mais-opcoes]').trigger('click');
+    expect(responseWindow(wrapper).exists()).toBe(true);
   });
 
-  it('loads the configured response window', () => {
-    const wrapper = mountFullPage({ response_window_days: 3 });
+  it('defaults existing inboxes to 14 days', async () => {
+    expect(responseWindow(await openFullPage()).element.value).toBe('14');
+  });
+
+  it('loads the configured response window', async () => {
+    const wrapper = await openFullPage({ response_window_days: 3 });
     expect(responseWindow(wrapper).element.value).toBe('3');
   });
 
   it('saves the response window as a number alongside other CSAT settings', async () => {
-    const wrapper = mountFullPage({ message: 'Please rate us' });
+    const wrapper = await openFullPage({ message: 'Please rate us' });
     await responseWindow(wrapper).setValue('1');
     await saveButton(wrapper).trigger('click');
     await flushPromises();
@@ -200,7 +214,7 @@ describe('CustomerSatisfactionPage response window', () => {
   it.each(['', '0', '-1', '1.5'])(
     'prevents saving an invalid response window: %s',
     async value => {
-      const wrapper = mountFullPage();
+      const wrapper = await openFullPage();
       await responseWindow(wrapper).setValue(value);
       expect(saveButton(wrapper).attributes('disabled')).toBeDefined();
       expect(wrapper.text()).toContain('INBOX_MGMT.CSAT.RESPONSE_WINDOW.ERROR');

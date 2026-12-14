@@ -105,4 +105,19 @@ describe('standalone survey localization', () => {
       expect(document.documentElement.dir).toBe(direction);
     }
   );
+
+  // #3617: vencida e sem nota, a página abre fechada, sem convidar a avaliar.
+  it('opens an expired survey already closed', async () => {
+    getSurveyDetails.mockResolvedValue({
+      data: { locale: 'pt_BR', content: null, inbox_name: 'QA', expired: true },
+    });
+    wrapper = mount(App, mountOptions);
+    await flushPromises();
+
+    expect(wrapper.text()).toContain(
+      ptBR.SURVEY.EXPIRED.replace('{inboxName}', 'QA')
+    );
+    expect(wrapper.text()).not.toContain(ptBR.SURVEY.RATING.LABEL);
+    expect(wrapper.findComponent({ name: 'Rating' }).exists()).toBe(false);
+  });
 });

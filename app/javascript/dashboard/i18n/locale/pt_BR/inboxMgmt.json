@@ -1297,7 +1297,8 @@
       }
     },
     "WHATSAPP_CALLING": {
-      "ENABLE_FAILED": "As chamadas de voz não puderam ser ativadas para este número — ele ainda não está cadastrado na API de Chamadas do WhatsApp Business. Entre em contato com a Meta ou com seu provedor de soluções WhatsApp Business para realizar o cadastro e tente novamente depois."
+      "ENABLE_FAILED": "O WhatsApp ainda não liberou ligações para este número. Toque em Pedir ajuda nesta tela que a nossa equipe resolve.",
+      "ENABLE_SUCCESS": "Pronto: as ligações estão ligadas. Seus clientes já podem ligar para este número."
     },
     "CHANNEL_PREFERENCES": "Preferências do Canal",
     "WIDGET_FEATURES": "Recursos do widget",
@@ -1607,7 +1608,7 @@
       "CALLING": {
         "TITLE": "Ligações pelo WhatsApp",
         "DESCRIPTION": "Confere se o WhatsApp deixa este número fazer e receber ligações por esta caixa.",
-        "UNVERIFIED_HINT": "O WhatsApp não respondeu esta conferência agora. Recarregue a página para tentar de novo.",
+        "UNVERIFIED_HINT": "O WhatsApp não respondeu esta conferência agora. Vamos conferir de novo sozinhos.",
         "STATUSES": {
           "ENABLED": "Ligadas",
           "DISABLED": "Desligadas",
@@ -1624,14 +1625,32 @@
         },
         "WEBHOOK_SUBSCRIPTION": {
           "LABEL": "Ligações chegando ao painel",
-          "APP_NOT_SUBSCRIBED": "O WhatsApp parou de mandar para cá as ligações e mensagens deste número. Toque em registrar para consertar.",
-          "CALLS_FIELD_MISSING": "Falta um ajuste no aplicativo da Meta para as ligações chegarem aqui (o campo \"calls\" nos webhooks da conta do WhatsApp Business). Se você não cuida desse aplicativo, peça ajuda ao suporte."
+          "APP_NOT_SUBSCRIBED": "O WhatsApp parou de mandar para cá as ligações e mensagens deste número. Toque em Voltar a receber para consertar.",
+          "CALLS_FIELD_MISSING": "As ligações precisam de um ajuste do nosso lado para chegar ao painel. A nossa equipe cuida disso.",
+          "REGISTER_BUTTON": "Voltar a receber"
         },
         "ELIGIBILITY": {
           "LABEL": "Bloqueio do WhatsApp",
           "RESTRICTED_BUSINESS_INITIATED_CALLING": "O WhatsApp pausou as ligações para clientes e os pedidos de permissão até {date}, porque muitos clientes bloquearam ou denunciaram ligações. Volta sozinho nessa data.",
           "RESTRICTED_USER_INITIATED_CALLING": "O WhatsApp pausou as ligações dos clientes para este número e escondeu o botão de ligar até {date}, porque muitos clientes bloquearam ou denunciaram ligações. Volta sozinho nessa data."
-        }
+        },
+        "CHECK_NOW": "Conferir agora",
+        "ASK_FOR_HELP": "Pedir ajuda",
+        "SHOW_DETAILS": "Ver detalhes",
+        "HIDE_DETAILS": "Esconder detalhes",
+        "SUMMARY": {
+          "OK": "As ligações estão funcionando: o cliente liga para você e a equipe liga para ele.",
+          "NO_ANSWER": "O WhatsApp não respondeu agora. Vamos conferir de novo sozinhos.",
+          "PARTIAL": "O WhatsApp não respondeu uma parte da conferência. Vamos conferir de novo sozinhos.",
+          "DISABLED": "As ligações estão desligadas neste número. Ao ativar, seus clientes passam a ver o botão de ligar no WhatsApp.",
+          "PAUSED": "O WhatsApp pausou as ligações até {date}. Elas voltam sozinhas.",
+          "PAUSED_NO_DATE": "O WhatsApp pausou as ligações deste número por alguns dias. Elas voltam sozinhas.",
+          "NOT_ARRIVING": "O WhatsApp parou de mandar para cá as ligações deste número. Toque em Voltar a receber.",
+          "NEEDS_OUR_TEAM": "As ligações ainda não chegam aqui. Esse ajuste é com a nossa equipe: toque em Pedir ajuda e a gente resolve.",
+          "REFUSED": "O WhatsApp ainda não liberou ligações para este número. Esse passo é com a nossa equipe: toque em Pedir ajuda.",
+          "NO_ANSWER_GAVE_UP": "O WhatsApp continua sem responder. Toque em Conferir agora daqui a pouco. Se não mudar, toque em Pedir ajuda."
+        },
+        "DATE_AT": "{day}, às {time}"
       }
     },
     "SETTINGS": "Configurações",
@@ -2001,10 +2020,11 @@
         "ERROR_MESSAGE": "Não foi possível atualizar as configurações do CSAT. Por favor, tente novamente mais tarde."
       },
       "RESPONSE_WINDOW": {
-        "LABEL": "Prazo para o cliente responder (dias)",
-        "DESCRIPTION": "O cliente pode dar ou mudar a nota até esse número de dias depois do envio da pesquisa. Vale também para pesquisas já enviadas.",
+        "LABEL": "Dias para o cliente responder",
+        "DESCRIPTION": "O cliente pode dar ou mudar a nota até esse número de dias depois do envio. Depois disso, a pesquisa fecha. Vale também para as que já foram enviadas.",
         "ERROR": "Digite um número inteiro de dias, a partir de 1."
-      }
+      },
+      "MORE_OPTIONS": "Mais opções"
     },
     "BUSINESS_HOURS": {
       "TITLE": "Definir a sua disponibilidade",
@@ -2379,7 +2399,11 @@
       "COPIADO": "Copiado",
       "NAO_COPIOU": "Não deu para copiar. Anote o endereço que está na tela e mande o e-mail para ele.",
       "BOTAO": "Pedir ajuda por e-mail",
-      "DEPOIS_DO_TOQUE": "Abrimos o seu e-mail com a mensagem pronta. É só tocar em Enviar. Não abriu nada? Copie o endereço abaixo e escreva no e-mail o número {numero}."
+      "DEPOIS_DO_TOQUE": "Abrimos o seu e-mail com a mensagem pronta. É só tocar em Enviar. Não abriu nada? Copie o endereço abaixo e escreva no e-mail o número {numero}.",
+      "ASSUNTO_LIGACOES": "Liberar as ligações do WhatsApp do número {numero} (conta {conta})",
+      "INTRO_LIGACOES": "Olá! Preciso de ajuda para as ligações do WhatsApp chegarem ao painel.",
+      "CASO_LIGACOES": "O que a tela diz: as ligações precisam de um ajuste da equipe.",
+      "CASO_LIGACOES_RECUSA": "O que a tela diz: o WhatsApp não liberou as ligações deste número quando toquei em Ativar as ligações."
     }
   }
 }

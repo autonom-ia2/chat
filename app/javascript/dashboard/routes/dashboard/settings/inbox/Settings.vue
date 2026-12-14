@@ -271,6 +271,7 @@ export default {
       // Falhas seguidas do "Registrar agora": da segunda em diante, o cartão traz o pedido ao suporte.
       falhasDoRegistro: 0,
       isEnablingCalling: false,
+      enableCallingRefused: false,
       isTransferringWhatsAppToManual: false,
       widgetBubblePosition: 'right',
       widgetBubbleType: 'standard',
@@ -1483,17 +1484,21 @@ export default {
       }
     },
     // Upgrade 4.20.3 (#3617): o "ativar ligações" do cartão de saúde do upstream. A caixa é relida nos dois casos, para a
-    // parte Ligações mostrar o estado novo. Na recusa da Meta (422) sai o aviso que diz o que fazer; outra falha leva a
-    // mensagem geral. A mensagem crua do servidor não aparece.
+    // parte Ligações mostrar o estado novo. Deu certo: aviso de pronto. Na recusa da Meta (422), o cartão passa a dizer
+    // que o passo é da nossa equipe, com o Pedir ajuda à vista; outra falha leva a mensagem geral. A mensagem crua do
+    // servidor não aparece.
     async enableWhatsappCalling() {
       const { id } = this.inbox;
       try {
         this.isEnablingCalling = true;
         await InboxesAPI.enableWhatsappCalling(id);
+        this.enableCallingRefused = false;
+        useAlert(this.$t('INBOX_MGMT.WHATSAPP_CALLING.ENABLE_SUCCESS'));
         await this.$store.dispatch('inboxes/getItem', id).catch(() => {});
         await this.fetchHealthData();
       } catch (error) {
         await this.$store.dispatch('inboxes/getItem', id).catch(() => {});
+        this.enableCallingRefused = error.response?.status === 422;
         useAlert(
           error.response?.status === 422
             ? this.$t('INBOX_MGMT.WHATSAPP_CALLING.ENABLE_FAILED')
@@ -2937,6 +2942,11 @@ export default {
                     :is-embedded-signup="isEmbeddedSignupWhatsApp"
                     :is-registering-webhook="isRegisteringWebhook"
                     :is-enabling-calling="isEnablingCalling"
+                    :enable-calling-refused="
+                      enableCallingRefused ||
+                      inbox.calling_request?.status === 'refused'
+                    "
+                    @refresh="fetchHealthData"
                     @register-webhook="registerWebhook"
                     @go-to-configuration="goToWhatsAppConfiguration"
                     @enable-calling="enableWhatsappCalling"

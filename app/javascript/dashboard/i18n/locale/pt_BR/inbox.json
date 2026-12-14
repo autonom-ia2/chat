@@ -11,7 +11,8 @@
       "SNOOZED_UNTIL": "Adiar até",
       "SNOOZED_UNTIL_TOMORROW": "Adiado até amanhã",
       "SNOOZED_UNTIL_NEXT_WEEK": "Adiada até a próxima semana",
-      "CONVERSATION_UNAVAILABLE": "Você não tem mais acesso a esta conversa"
+      "CONVERSATION_UNAVAILABLE": "Esta conversa saiu da sua lista. Pode apagar este aviso.",
+      "DELETE_UNAVAILABLE": "Apagar aviso"
     },
     "ACTION_HEADER": {
       "SNOOZE": "Adiar notificação",

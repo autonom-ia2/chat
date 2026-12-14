@@ -8,10 +8,11 @@
       "NO_NOTIFICATIONS": "No notifications",
       "NOTE": "Notifications from all subscribed inboxes",
       "NO_MESSAGES_AVAILABLE": "Oops! Not able to fetch messages",
-      "CONVERSATION_UNAVAILABLE": "Conversation no longer available",
+      "CONVERSATION_UNAVAILABLE": "This conversation left your list. You can delete this notification.",
       "SNOOZED_UNTIL": "Snoozed until",
       "SNOOZED_UNTIL_TOMORROW": "Snoozed until tomorrow",
-      "SNOOZED_UNTIL_NEXT_WEEK": "Snoozed until next week"
+      "SNOOZED_UNTIL_NEXT_WEEK": "Snoozed until next week",
+      "DELETE_UNAVAILABLE": "Delete notification"
     },
     "ACTION_HEADER": {
       "SNOOZE": "Snooze notification",

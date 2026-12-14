@@ -9,6 +9,15 @@ RSpec.describe 'Public Survey Responses API', type: :request do
       data = response.parsed_body
       expect(response).to have_http_status(:success)
       expect(data['conversation_id']).to eq conversation.id
+      expect(data['expired']).to be(false)
+    end
+
+    # #3617: vencida, a página abre fechada.
+    it 'tells the page when the survey has expired' do
+      conversation = create(:conversation)
+      create(:message, conversation: conversation, content_type: 'input_csat', created_at: 15.days.ago)
+      get "/public/api/v1/csat_survey/#{conversation.uuid}"
+      expect(response.parsed_body['expired']).to be(true)
     end
 
     it 'returns not found error for the open conversation' do
@@ -70,6 +79,16 @@ RSpec.describe 'Public Survey Responses API', type: :request do
             params: params,
             as: :json
       expect(response).to have_http_status(:unprocessable_entity)
+    end
+
+    # #3617: a página é do cliente; o aviso sai no idioma da conta.
+    it 'answers the expired survey in the account language' do
+      conversation = create(:conversation)
+      conversation.account.update!(locale: 'pt_BR')
+      create(:message, conversation: conversation, content_type: 'input_csat', created_at: 15.days.ago)
+      patch "/public/api/v1/csat_survey/#{conversation.uuid}", params: params, as: :json
+      expect(response.parsed_body['error']).to eq(I18n.t('errors.csat_survey.expired', count: 14, locale: :pt_BR))
+      expect(response.parsed_body['error']).not_to eq(I18n.t('errors.csat_survey.expired', count: 14, locale: :en))
     end
   end
 end

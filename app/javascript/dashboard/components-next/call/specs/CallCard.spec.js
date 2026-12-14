@@ -37,9 +37,7 @@ const muteButton = wrapper =>
   wrapper
     .findAll('button')
     .find(button =>
-      ['i-ph-microphone-bold', 'i-ph-microphone-slash-bold'].includes(
-        button.attributes('icon')
-      )
+      ['i-ph-pause-bold', 'i-ph-play-bold'].includes(button.attributes('icon'))
     );
 
 describe('CallCard mute controls', () => {
@@ -47,7 +45,7 @@ describe('CallCard mute controls', () => {
     const wrapper = mountCard();
 
     expect(wrapper.text()).toContain('Call in progress');
-    expect(muteButton(wrapper).attributes('icon')).toBe('i-ph-microphone-bold');
+    expect(muteButton(wrapper).attributes('icon')).toBe('i-ph-pause-bold');
 
     await muteButton(wrapper).trigger('click');
 
@@ -59,9 +57,7 @@ describe('CallCard mute controls', () => {
 
     expect(wrapper.text()).toContain('On hold');
     expect(wrapper.text()).not.toContain('Call in progress');
-    expect(muteButton(wrapper).attributes('icon')).toBe(
-      'i-ph-microphone-slash-bold'
-    );
+    expect(muteButton(wrapper).attributes('icon')).toBe('i-ph-play-bold');
   });
 
   it('has no mute control while an outbound Twilio call still rings the contact', () => {
@@ -84,9 +80,7 @@ describe('CallCard mute controls', () => {
     );
 
     expect(wrapper.text()).toContain('On hold');
-    expect(muteButton(wrapper).attributes('icon')).toBe(
-      'i-ph-microphone-slash-bold'
-    );
+    expect(muteButton(wrapper).attributes('icon')).toBe('i-ph-play-bold');
   });
 });
 

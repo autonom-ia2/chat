@@ -1,10 +1,16 @@
 <script setup>
-import { computed } from 'vue';
+// Upgrade 4.20.3 (#3617), desenho do fork: primeiro uma frase que responde "as ligações funcionam?" e, quando falta
+// algo, um passo só (ativar, voltar a receber, pedir ajuda ou conferir de novo). As três conferências da Meta ficam
+// em "Ver detalhes". Sem resposta da Meta, a tela confere de novo sozinha.
+import { computed, onBeforeUnmount, ref, watch } from 'vue';
 import { useI18n } from 'vue-i18n';
+import { useRoute } from 'vue-router';
+import { useMapGetter } from 'dashboard/composables/store';
 import { useLocale } from 'shared/composables/useLocale';
 
 import ButtonV4 from 'next/button/Button.vue';
 import Icon from 'dashboard/components-next/icon/Icon.vue';
+import PedirAjudaPorEmail from './PedirAjudaPorEmail.vue';
 
 const props = defineProps({
   calling: {
@@ -19,95 +25,276 @@ const props = defineProps({
     type: Boolean,
     default: false,
   },
+  // A Meta recusou o "Ativar as ligações": só a nossa equipe resolve.
+  enableRefused: {
+    type: Boolean,
+    default: false,
+  },
+  phoneNumber: {
+    type: String,
+    default: '',
+  },
 });
 
-const emit = defineEmits(['enableCalling', 'registerWebhook']);
+const emit = defineEmits(['enableCalling', 'registerWebhook', 'refresh']);
 
 const { t } = useI18n();
 const { resolvedLocale } = useLocale();
+const route = useRoute();
+const getInbox = useMapGetter('inboxes/getInbox');
 
+const PREFIX = 'INBOX_MGMT.ACCOUNT_HEALTH.CALLING';
 const HEALTHY_STATUSES = ['enabled', 'configured', 'eligible'];
+// Sem resposta da Meta, confere de novo a cada minuto, até cinco vezes.
+const RECHECK_MS = 60000;
+const MAX_RECHECKS = 5;
 
-const formatDate = value =>
-  new Intl.DateTimeFormat(resolvedLocale.value, {
-    dateStyle: 'medium',
-    timeStyle: 'short',
-  }).format(new Date(value));
+const caixa = computed(() => {
+  const inbox = getInbox.value?.(Number(route?.params?.inboxId));
+  return inbox?.id ? { id: inbox.id, name: inbox.name } : null;
+});
 
-const checks = computed(() => {
-  const {
-    meta_status: metaStatus,
-    webhook_subscription: webhook,
-    eligibility,
-  } = props.calling;
-  const isCallingDisabled = metaStatus.status === 'disabled';
+// "sábado, 19/12, às 18:36": o dia e a hora em partes, para a frase ler como fala.
+const formatDate = value => {
+  const date = new Date(value);
+  return t(`${PREFIX}.DATE_AT`, {
+    day: new Intl.DateTimeFormat(resolvedLocale.value, {
+      weekday: 'long',
+      day: '2-digit',
+      month: '2-digit',
+    }).format(date),
+    time: new Intl.DateTimeFormat(resolvedLocale.value, {
+      hour: '2-digit',
+      minute: '2-digit',
+    }).format(date),
+  });
+};
 
-  return [
+const metaStatus = computed(() => props.calling.meta_status || {});
+const webhook = computed(() => props.calling.webhook_subscription || {});
+const eligibility = computed(() => props.calling.eligibility || {});
+const statuses = computed(() => [
+  metaStatus.value.status,
+  webhook.value.status,
+  eligibility.value.status,
+]);
+
+// Depois das tentativas sozinha, a tela não promete mais conferir: oferece conferir agora e pedir ajuda.
+const gaveUp = ref(false);
+
+const pauseEnd = computed(() => {
+  const dates = (eligibility.value.restrictions || [])
+    .map(({ expires_at: expiresAt }) => expiresAt)
+    .filter(Boolean)
+    .sort();
+  return dates.length ? formatDate(dates[dates.length - 1]) : '';
+});
+
+// A frase do topo e o passo que sobra para a pessoa, do mais grave para o mais leve.
+const summary = computed(() => {
+  if (props.enableRefused) {
+    return { key: 'REFUSED', action: 'help', caso: 'ligacoes_recusa' };
+  }
+  if (statuses.value.every(status => status === 'unverified')) {
+    return gaveUp.value
+      ? { key: 'NO_ANSWER_GAVE_UP', action: 'refresh', help: true }
+      : { key: 'NO_ANSWER', action: 'refresh' };
+  }
+  if (metaStatus.value.status === 'disabled') {
+    return { key: 'DISABLED', action: 'enable' };
+  }
+  if (eligibility.value.status === 'restricted') {
+    return {
+      key: pauseEnd.value ? 'PAUSED' : 'PAUSED_NO_DATE',
+      params: { date: pauseEnd.value },
+    };
+  }
+  if (webhook.value.reason === 'app_not_subscribed') {
+    return { key: 'NOT_ARRIVING', action: 'register' };
+  }
+  if (webhook.value.reason === 'calls_field_missing') {
+    return { key: 'NEEDS_OUR_TEAM', action: 'help' };
+  }
+  if (statuses.value.includes('unverified')) {
+    return gaveUp.value
+      ? { key: 'NO_ANSWER_GAVE_UP', action: 'refresh', help: true }
+      : { key: 'PARTIAL', action: 'refresh' };
+  }
+  return { key: 'OK' };
+});
+
+const isHealthy = computed(() => summary.value.key === 'OK');
+
+const checks = computed(() =>
+  [
     {
       key: 'metaStatus',
-      label: t('INBOX_MGMT.ACCOUNT_HEALTH.CALLING.META_STATUS.LABEL'),
-      status: metaStatus.status,
-      hints: isCallingDisabled
-        ? [t('INBOX_MGMT.ACCOUNT_HEALTH.CALLING.META_STATUS.DISABLED_HINT')]
-        : [],
-      action: isCallingDisabled && {
-        label: t('INBOX_MGMT.ACCOUNT_HEALTH.CALLING.META_STATUS.FIX_BUTTON'),
-        loading: props.isEnablingCalling,
-        onClick: () => emit('enableCalling'),
-      },
+      label: t(`${PREFIX}.META_STATUS.LABEL`),
+      status: metaStatus.value.status,
+      hints:
+        metaStatus.value.status === 'disabled'
+          ? [t(`${PREFIX}.META_STATUS.DISABLED_HINT`)]
+          : [],
     },
     {
       key: 'webhookSubscription',
-      label: t('INBOX_MGMT.ACCOUNT_HEALTH.CALLING.WEBHOOK_SUBSCRIPTION.LABEL'),
-      status: webhook.status,
-      hints: webhook.reason
+      label: t(`${PREFIX}.WEBHOOK_SUBSCRIPTION.LABEL`),
+      status: webhook.value.status,
+      hints: webhook.value.reason
         ? [
             t(
-              `INBOX_MGMT.ACCOUNT_HEALTH.CALLING.WEBHOOK_SUBSCRIPTION.${webhook.reason.toUpperCase()}`
+              `${PREFIX}.WEBHOOK_SUBSCRIPTION.${webhook.value.reason.toUpperCase()}`
             ),
           ]
         : [],
-      // The app's own webhook fields live in the Meta App Dashboard; only the WABA subscription is ours to repair.
-      action: webhook.reason === 'app_not_subscribed' && {
-        label: t('INBOX_MGMT.ACCOUNT_HEALTH.WEBHOOK.REGISTER_BUTTON'),
-        loading: props.isRegisteringWebhook,
-        onClick: () => emit('registerWebhook'),
-      },
     },
     {
       key: 'eligibility',
-      label: t('INBOX_MGMT.ACCOUNT_HEALTH.CALLING.ELIGIBILITY.LABEL'),
-      status: eligibility.status,
-      hints: (eligibility.restrictions || []).map(({ type, expires_at }) =>
-        t(`INBOX_MGMT.ACCOUNT_HEALTH.CALLING.ELIGIBILITY.${type}`, {
-          date: formatDate(expires_at),
-        })
+      label: t(`${PREFIX}.ELIGIBILITY.LABEL`),
+      status: eligibility.value.status,
+      hints: (eligibility.value.restrictions || []).map(
+        ({ type, expires_at: expiresAt }) =>
+          t(`${PREFIX}.ELIGIBILITY.${type}`, {
+            date: expiresAt ? formatDate(expiresAt) : '',
+          })
       ),
-      action: false,
     },
   ].map(check => ({
     ...check,
     isHealthy: HEALTHY_STATUSES.includes(check.status),
-    statusLabel: t(
-      `INBOX_MGMT.ACCOUNT_HEALTH.CALLING.STATUSES.${check.status.toUpperCase()}`
-    ),
+    statusLabel: t(`${PREFIX}.STATUSES.${check.status.toUpperCase()}`),
     hints:
       check.status === 'unverified'
-        ? [t('INBOX_MGMT.ACCOUNT_HEALTH.CALLING.UNVERIFIED_HINT')]
+        ? [t(`${PREFIX}.UNVERIFIED_HINT`)]
         : check.hints,
-  }));
+  }))
+);
+
+const showDetails = ref(false);
+
+// "Conferir agora" fica girando até a resposta nova chegar (ou desiste em 15 s, se a conferência falhar).
+const checking = ref(false);
+let checkingTimer = null;
+const checkNow = () => {
+  checking.value = true;
+  clearTimeout(checkingTimer);
+  checkingTimer = setTimeout(() => {
+    checking.value = false;
+  }, 15000);
+  emit('refresh');
+};
+
+let recheckTimer = null;
+let rechecks = 0;
+const scheduleRecheck = () => {
+  clearTimeout(recheckTimer);
+  if (!statuses.value.includes('unverified')) return;
+  if (rechecks >= MAX_RECHECKS) {
+    gaveUp.value = true;
+    return;
+  }
+  recheckTimer = setTimeout(() => {
+    rechecks += 1;
+    emit('refresh');
+  }, RECHECK_MS);
+};
+
+watch(
+  () => props.calling,
+  () => {
+    checking.value = false;
+    clearTimeout(checkingTimer);
+    scheduleRecheck();
+  },
+  { immediate: true }
+);
+
+onBeforeUnmount(() => {
+  clearTimeout(recheckTimer);
+  clearTimeout(checkingTimer);
 });
 </script>
 
 <template>
-  <section>
+  <section data-saude-ligacoes>
     <h3 class="text-heading-4 text-n-slate-12">
-      {{ t('INBOX_MGMT.ACCOUNT_HEALTH.CALLING.TITLE') }}
+      {{ t(`${PREFIX}.TITLE`) }}
     </h3>
-    <p class="mt-1 mb-3 text-body-main text-n-slate-11">
-      {{ t('INBOX_MGMT.ACCOUNT_HEALTH.CALLING.DESCRIPTION') }}
-    </p>
-    <div class="grid grid-cols-1 gap-4 xs:grid-cols-2">
+    <div
+      class="flex flex-col gap-3 p-4 mt-3 rounded-lg border bg-n-solid-1"
+      :class="isHealthy ? 'border-n-weak' : 'border-n-amber-7'"
+      data-resumo
+    >
+      <div class="flex items-start gap-2">
+        <Icon
+          :icon="
+            isHealthy ? 'i-lucide-check-circle' : 'i-lucide-alert-triangle'
+          "
+          class="flex-shrink-0 mt-0.5 size-5"
+          :class="isHealthy ? 'text-n-teal-11' : 'text-n-amber-11'"
+        />
+        <p class="mb-0 text-body-main text-n-slate-12" aria-live="polite">
+          {{ t(`${PREFIX}.SUMMARY.${summary.key}`, summary.params || {}) }}
+        </p>
+      </div>
+      <div v-if="summary.action" class="flex flex-wrap gap-2 ltr:pl-7 rtl:pr-7">
+        <ButtonV4
+          v-if="summary.action === 'enable'"
+          class="min-h-11"
+          :label="t(`${PREFIX}.META_STATUS.FIX_BUTTON`)"
+          :is-loading="isEnablingCalling"
+          :disabled="isEnablingCalling"
+          @click="emit('enableCalling')"
+        />
+        <ButtonV4
+          v-else-if="summary.action === 'register'"
+          class="min-h-11"
+          :label="t(`${PREFIX}.WEBHOOK_SUBSCRIPTION.REGISTER_BUTTON`)"
+          :is-loading="isRegisteringWebhook"
+          :disabled="isRegisteringWebhook"
+          @click="emit('registerWebhook')"
+        />
+        <ButtonV4
+          v-else-if="summary.action === 'refresh'"
+          class="min-h-11"
+          color="slate"
+          variant="outline"
+          icon="i-lucide-refresh-cw"
+          :label="t(`${PREFIX}.CHECK_NOW`)"
+          :is-loading="checking"
+          :disabled="checking"
+          @click="checkNow"
+        />
+        <PedirAjudaPorEmail
+          v-if="summary.action === 'help' || summary.help"
+          :caso="summary.caso || 'ligacoes'"
+          :numero="phoneNumber"
+          :caixa="caixa"
+          :label="t(`${PREFIX}.ASK_FOR_HELP`)"
+          principal
+        />
+      </div>
+    </div>
+
+    <button
+      type="button"
+      class="inline-flex items-center gap-1 mt-2 min-h-11 text-body-main text-n-blue-11"
+      :aria-expanded="showDetails ? 'true' : 'false'"
+      data-ver-detalhes
+      @click="showDetails = !showDetails"
+    >
+      {{ t(`${PREFIX}.${showDetails ? 'HIDE_DETAILS' : 'SHOW_DETAILS'}`) }}
+      <Icon
+        :icon="showDetails ? 'i-lucide-chevron-up' : 'i-lucide-chevron-down'"
+        class="size-4"
+      />
+    </button>
+
+    <div
+      v-if="showDetails"
+      class="grid grid-cols-1 gap-4 mt-2 xs:grid-cols-2"
+      data-detalhes
+    >
       <div
         v-for="check in checks"
         :key="check.key"
@@ -117,38 +304,24 @@ const checks = computed(() => {
         <span class="text-body-main font-medium text-n-slate-11">
           {{ check.label }}
         </span>
-        <div class="flex items-center justify-between gap-3">
-          <span
-            class="inline-flex items-center gap-1.5 px-2 py-0.5 min-h-6 text-label-small rounded-md bg-n-alpha-2"
-            :class="check.isHealthy ? 'text-n-teal-11' : 'text-n-amber-11'"
-          >
-            <Icon
-              :icon="
-                check.isHealthy
-                  ? 'i-lucide-check-circle'
-                  : 'i-lucide-alert-triangle'
-              "
-              class="w-3.5 h-3.5"
-            />
-            {{ check.statusLabel }}
-          </span>
-          <ButtonV4
-            v-if="check.action"
-            sm
-            solid
-            blue
-            :loading="check.action.loading"
-            :disabled="check.action.loading"
-            class="flex-shrink-0"
-            @click="check.action.onClick"
-          >
-            {{ check.action.label }}
-          </ButtonV4>
-        </div>
+        <span
+          class="inline-flex self-start items-center gap-1.5 px-2 py-0.5 min-h-6 text-label-small rounded-md bg-n-alpha-2"
+          :class="check.isHealthy ? 'text-n-teal-11' : 'text-n-amber-11'"
+        >
+          <Icon
+            :icon="
+              check.isHealthy
+                ? 'i-lucide-check-circle'
+                : 'i-lucide-alert-triangle'
+            "
+            class="w-3.5 h-3.5"
+          />
+          {{ check.statusLabel }}
+        </span>
         <p
           v-for="hint in check.hints"
           :key="hint"
-          class="max-w-3xl text-label-small text-n-slate-10"
+          class="max-w-3xl mb-0 text-body-main text-n-slate-11"
         >
           {{ hint }}
         </p>

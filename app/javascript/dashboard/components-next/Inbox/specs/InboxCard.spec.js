@@ -1,5 +1,6 @@
 import { shallowMount } from '@vue/test-utils';
 import InboxCard from '../InboxCard.vue';
+import Button from 'dashboard/components-next/button/Button.vue';
 import InboxContextMenu from 'dashboard/routes/dashboard/inbox/components/InboxContextMenu.vue';
 
 const UNREAD_DOT = 'p .bg-n-iris-10';
@@ -135,6 +136,18 @@ describe('InboxCard', () => {
       await wrapper.trigger('click');
 
       expect(wrapper.emitted('click')).toHaveLength(1);
+    });
+
+    // #3617: não fica pedindo leitura e traz o apagar à vista (no toque não há botão direito).
+    it('drops the unread dot and shows a delete button', async () => {
+      const wrapper = mountCard(unavailable);
+
+      expect(wrapper.find(UNREAD_DOT).exists()).toBe(false);
+      expect(wrapper.attributes('aria-disabled')).toBe('true');
+      expect(wrapper.attributes('role')).toBeUndefined();
+      wrapper.findComponent(Button).vm.$emit('click');
+      expect(wrapper.emitted('deleteNotification')).toHaveLength(1);
+      expect(wrapper.emitted('click')).toBeUndefined();
     });
 
     it('only offers delete in the context menu', async () => {

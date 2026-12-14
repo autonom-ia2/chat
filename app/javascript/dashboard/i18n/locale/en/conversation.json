@@ -194,7 +194,11 @@
         "RT": "RT {status}",
         "MISSED": "missed",
         "DUE": "due"
-      }
+      },
+      "WHATSAPP_CALL_ASK_TITLE": "Ask to call?",
+      "WHATSAPP_CALL_ASK_DESCRIPTION": "If the customer hasn't received it yet, they get a request on WhatsApp to accept your call. Once they accept, you call from here.",
+      "WHATSAPP_CALL_ASK_CONFIRM": "Send request",
+      "WHATSAPP_CALL_ASK_CANCEL": "Not now"
     },
     "RESOLVE_DROPDOWN": {
       "MARK_PENDING": "Mark as pending",
@@ -451,7 +455,9 @@
       "ON_HOLD": "On hold",
       "HOLD_FAILED": "Couldn't update the hold. Please try again.",
       "VIEW_CHAT_HISTORY": "View chat history",
-      "GO_TO_CONVERSATION": "Go to conversation thread"
+      "GO_TO_CONVERSATION": "Go to conversation thread",
+      "HOLD": "Hold",
+      "RESUME": "Resume"
     },
     "SO_LEITURA": {
       "TEXTO": "You can read this conversation, but not reply. To reply, ask whoever manages your team.",
