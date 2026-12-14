@@ -320,7 +320,7 @@ defineExpose({ pendente, salvarPendente, esperarSalvar: () => emCurso });
         <BotaoDaJornada
           secundario
           icone="i-ri-whatsapp-line"
-          class="w-full sm:w-auto [&>span:last-child]:whitespace-nowrap"
+          class="w-full sm:w-auto min-[360px]:[&>span:last-child]:whitespace-nowrap"
           data-mandar-codigo-novo
           :rotulo="
             $t('CANAIS_DE_ATENDIMENTO.CANAL.SITE.BOTAO.MANDAR_CODIGO_NOVO')
