@@ -239,7 +239,9 @@ describe('setWhatsappCallOnHold', () => {
 
     await setWhatsappCallOnHold(true);
 
-    expect(fetch).toHaveBeenCalledWith('/audio/dashboard/hold-music.mp3');
+    expect(fetch).toHaveBeenCalledWith('/audio/dashboard/hold-music.mp3', {
+      signal: expect.any(AbortSignal),
+    });
     expect(sender.replaceTrack).toHaveBeenLastCalledWith(musicTrack);
     expect(micTrack.enabled).toBe(false);
     expect(audioContexts[0].createBufferSource().loop).toBe(true);

@@ -43,6 +43,8 @@ let callRecordingEnabled = true;
 let holdMusic = null;
 
 const HOLD_MUSIC_URL = '/audio/dashboard/hold-music.mp3';
+// Fork (#3617): com o microfone já calado, a música não pode ficar pendurada; passou disso, o microfone volta.
+const HOLD_MUSIC_TIMEOUT_MS = 8000;
 
 const ensureRemoteAudioElement = () => {
   if (remoteAudioEl) return remoteAudioEl;
@@ -136,7 +138,9 @@ const setupRecorder = () => {
 const startHoldMusic = async () => {
   const context = new AudioContext();
   try {
-    const response = await fetch(HOLD_MUSIC_URL);
+    const response = await fetch(HOLD_MUSIC_URL, {
+      signal: AbortSignal.timeout(HOLD_MUSIC_TIMEOUT_MS),
+    });
     const source = context.createBufferSource();
     source.buffer = await context.decodeAudioData(await response.arrayBuffer());
     source.loop = true;
