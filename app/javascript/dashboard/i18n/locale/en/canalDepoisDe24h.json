@@ -1,13 +1,12 @@
 {
   "CANAL_24H": {
-    "CARREGANDO": "Opening this number's phone…",
+    "CARREGANDO": "Opening this part…",
     "COMO_SAI": {
       "ROTULO": "How the reply goes out",
       "DENTRO_TITULO": "Wrote in the last 24 hours",
       "DENTRO_TEXTO": "The reply goes out through the official WhatsApp, as always.",
       "FORA_TITULO": "Wrote more than 24 hours ago, or never wrote",
       "FORA_TEXTO": "The reply goes out through the connected phone, without paying WhatsApp for the message.",
-      "FORA_DESLIGADO": "Off right now: only ready-made messages go out, and WhatsApp charges for them.",
       "MODELO_TITULO": "You send a WhatsApp ready-made message",
       "MODELO_TEXTO": "It always goes out through the official WhatsApp, and WhatsApp charges for each one."
     },
@@ -55,9 +54,13 @@
     },
     "PREPARANDO": {
       "TITULO": "Preparing this number's connection",
-      "TEXTO": "The QR code shows up here on its own when it is ready.",
+      "TEXTO": "The QR code shows up here on its own when it is ready. It usually takes up to 10 minutes.",
       "OFICIAL": "Meanwhile, the official WhatsApp keeps working.",
-      "DESISTIR": "Give up for now"
+      "DESISTIR": "Give up connecting the phone",
+      "DESISTIR_PERGUNTA": "Give up connecting the phone?",
+      "DESISTIR_TEXTO": "We will stop getting this number's connection ready. Official WhatsApp keeps working. If you change your mind, just tap Connect the phone.",
+      "DESISTIR_CONFIRMAR": "Give up",
+      "DESISTIR_CANCELAR": "Keep waiting"
     },
     "OUTRO_NUMERO": {
       "TITULO": "Scan with the right phone",
@@ -143,7 +146,7 @@
       "TEXTO": "It is not your phone. We are already trying again, on our own.",
       "RETOMANDO_QR": "When it is back, we show the QR code here on our own.",
       "RETOMANDO_RESUME": "When it is back, we turn the phone back on by ourselves, no QR code.",
-      "DEMORANDO": "Taking too long? Ask support for help.",
+      "DEMORANDO": "Taking too long? Ask support for help",
       "NAO_ABRIU": "Could not open this part right now",
       "NAO_ABRIU_TEXTO": "We try again on our own every few seconds. The official WhatsApp keeps working.",
       "TENTAR": "Try now",

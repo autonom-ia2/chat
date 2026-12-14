@@ -768,10 +768,10 @@
     "WHATSAPP_HYBRID": {
       "ROUTING": {
         "PREVIEW": {
-          "FOLLOW_UP_WEB": "O Carlos não responde a cotação há 2 dias. O lembrete do CRM sai pelo WhatsApp API às 10:00.",
-          "FOLLOW_UP_TEMPLATE": "O Carlos não responde a cotação há 2 dias. O lembrete do CRM sai como mensagem aprovada pelo número oficial.",
-          "AGENT_WEB": "A Ana, da equipe, manda a segunda via para a Maria 3 dias depois. A resposta sai pelo WhatsApp API.",
-          "AGENT_TEMPLATE": "A Ana, da equipe, quer mandar a segunda via para a Maria 3 dias depois. Ela só consegue mandar uma mensagem aprovada."
+          "FOLLOW_UP_WEB": "O Carlos não responde a cotação há 2 dias. O retorno sai pelo celular às 10:00.",
+          "FOLLOW_UP_TEMPLATE": "O Carlos não responde a cotação há 2 dias. O retorno só pode sair como mensagem pronta, que o WhatsApp cobra.",
+          "AGENT_WEB": "A Ana, da equipe, manda a segunda via para a Maria 3 dias depois. A resposta sai pelo celular.",
+          "AGENT_TEMPLATE": "A Ana, da equipe, quer mandar a segunda via para a Maria 3 dias depois. Ela só consegue mandar uma mensagem pronta, que o WhatsApp cobra."
         },
         "WHO": {
           "ORIGINS": {

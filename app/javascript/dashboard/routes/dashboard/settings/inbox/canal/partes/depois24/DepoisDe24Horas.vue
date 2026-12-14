@@ -30,6 +30,7 @@ import OQuePodeSair from './OQuePodeSair.vue';
 import RitmoDoCelular from './RitmoDoCelular.vue';
 import UltimosSeteDias from './UltimosSeteDias.vue';
 import DesconectarCelular from './DesconectarCelular.vue';
+import DesistirDoPreparo from './DesistirDoPreparo.vue';
 import BotaoAjustar from './BotaoAjustar.vue';
 import PecaAQuemMuda from './PecaAQuemMuda.vue';
 import { useSoPodeVerOCanal, useQuemMudaOCanal } from './soPodeVerOCanal';
@@ -340,13 +341,13 @@ const soPausar = () => mudarChave(false);
             @click="retry"
           />
         </template>
+        <!-- #3868: o link diz quando usar ("Está demorando?"), sem uma frase acima que repita o nome dele. -->
         <template v-if="helpToo" #rodape>
-          <p class="m-0 text-sm text-n-slate-11">
-            {{ t('CANAL_24H.FORA_DO_AR.DEMORANDO') }}
-          </p>
           <PedirAjudaAEquipe
+            discreto
             motivo="FORA_DO_AR"
             prefixo="CANAL_24H.AJUDA"
+            :rotulo="t('CANAL_24H.FORA_DO_AR.DEMORANDO')"
             :caixa="inbox"
             oficial
           />
@@ -377,23 +378,24 @@ const soPausar = () => mudarChave(false);
         "
         :texto="t('CANAL_24H.PREPARANDO.OFICIAL')"
       >
-        <template v-if="!soPodeVer" #acoes>
-          <BotaoDaJornada
-            data-desistir
-            secundario
-            :rotulo="t('CANAL_24H.PREPARANDO.DESISTIR')"
-            :carregando="isBusy"
-            @click="disconnect"
-          />
-        </template>
-        <template v-if="ajudaNoPreparo" #rodape>
-          <PedirAjudaAEquipe
-            motivo="PREPARANDO"
-            prefixo="CANAL_24H.AJUDA"
-            :caixa="inbox"
-            oficial
-            discreto
-          />
+        <!-- #3868: desistir é link discreto com confirmação; a Ajuda, só depois de HELP_AFTER. -->
+        <template v-if="ajudaNoPreparo || !soPodeVer" #rodape>
+          <div class="flex flex-col items-start gap-1">
+            <PedirAjudaAEquipe
+              v-if="ajudaNoPreparo"
+              motivo="PREPARANDO"
+              prefixo="CANAL_24H.AJUDA"
+              :rotulo="t('CANAL_24H.FORA_DO_AR.DEMORANDO')"
+              :caixa="inbox"
+              oficial
+              discreto
+            />
+            <DesistirDoPreparo
+              v-if="!soPodeVer"
+              :ocupado="isBusy"
+              @desistir="disconnect"
+            />
+          </div>
         </template>
       </AvisoDaJornada>
     </CartaoDaParte>
