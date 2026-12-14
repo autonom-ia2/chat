@@ -398,6 +398,31 @@ RSpec.describe Instagram::CallbacksController do
       expect(response).to redirect_to("/app/accounts/#{account.id}/campaigns/meta-ads/anuncios/120254710382770416/cuidar?conexao=ok")
     end
 
+    it 'na caixa do login único, a inscrição que falha não desfaz a volta e vai para o rastreador (#3492)' do
+      channel.update!(login: 'facebook', page_id: '104000000000001')
+      signed_state = controller.generate_instagram_token(account.id, 'meta_ads', actor_id: actor.id, inbox: channel.inbox,
+                                                                                 purpose: 'cuidado_anuncio', ad_id: '120254710382770416')
+      stub_request(:post, %r{/subscribed_apps}).to_return(status: 500, body: '{}')
+      tracker = instance_double(ChatwootExceptionTracker, capture_exception: true)
+      allow(ChatwootExceptionTracker).to receive(:new).and_return(tracker)
+
+      get :show, params: { code: 'valid_code', state: signed_state }
+
+      expect(channel.reload).to have_attributes(access_token: 'long_lived_test_token', login: 'instagram')
+      expect(ChatwootExceptionTracker).to have_received(:new).with(an_instance_of(Instagram::ConnectionError), account: account)
+      expect(response).to redirect_to("/app/accounts/#{account.id}/campaigns/meta-ads/anuncios/120254710382770416/cuidar?conexao=ok")
+    end
+
+    it 'no cuidado do post com a caixa apagada no meio do login, volta para Seus posts (#3492)' do
+      signed_state = controller.generate_instagram_token(account.id, 'meta_ads', actor_id: actor.id, inbox: channel.inbox,
+                                                                                 purpose: 'cuidado_post', post_id: '17912345678901234')
+      channel.inbox.destroy!
+
+      get :show, params: { error: 'access_denied', state: signed_state }
+
+      expect(response).to redirect_to("/app/accounts/#{account.id}/seus-posts")
+    end
+
     it 'recusa o cuidado sem o id da volta ou com post num purpose de anúncio, sem trocar o token (#3492)' do
       [{ purpose: 'cuidado_anuncio' }, { purpose: 'cuidado_post' },
        { purpose: 'cuidado_anuncio', ad_id: '120254710382770416', post_id: '17912345678901234' }].each do |reauth|

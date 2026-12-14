@@ -174,6 +174,10 @@ const SEM_BOTAO = ['no_private_mode', 'not_on'];
 const { podeConectarCanal } = usePermissoesDaJornada();
 const privadoDe = item => props.privados[item.id];
 // O aviso fala de quem ficou sem a mensagem: só de quem pediu e a conexão recusou, pelo nome (um) ou pela conta (vários).
+const chaveDaFalha = codigo => {
+  if (codigo === 'not_connected') return 'ANUNCIOS';
+  return codigo === 'needs_permission' ? 'PERMISSION' : 'LOGIN';
+};
 const conexao = computed(() => {
   const falhas = Object.values(props.privados).filter(estado =>
     CONEXAO.includes(estado.erro)
@@ -182,8 +186,10 @@ const conexao = computed(() => {
   const [achado] = falhas;
   return {
     network: achado.network,
+    // A conexão de Anúncios da Meta caiu (#3492): o caminho é refazer essa conexão, não o login do Instagram.
+    anuncios: achado.erro === 'not_connected',
     rede: NOMES[achado.network],
-    chave: achado.erro === 'needs_permission' ? 'PERMISSION' : 'LOGIN',
+    chave: chaveDaFalha(achado.erro),
     count: falhas.length,
     nome: nomeDoAutor({ author: achado.autor, network: achado.network }),
   };
@@ -191,7 +197,9 @@ const conexao = computed(() => {
 // No Instagram com uma caixa conhecida (#3492), o texto e o botão são os do caminho dela; sem caixa ('nova') e na Página,
 // os de sempre.
 const reconexaoAqui = computed(() =>
-  conexao.value?.network === 'instagram' && props.reconexao?.acao !== 'nova'
+  conexao.value?.network === 'instagram' &&
+  !conexao.value.anuncios &&
+  props.reconexao?.acao !== 'nova'
     ? props.reconexao
     : null
 );
@@ -209,17 +217,17 @@ const textoDoConectar = computed(() => {
     ? caminho.passo
     : `${caminho.passo} ${t(`${KEY}.SEND_PRIVATE.CONNECT.DEPOIS_PRIVADO`)}`;
 });
-const mostraConectar = computed(() =>
-  emTesteAqui.value
-    ? false
-    : reconexaoAqui.value
-      ? reconexaoAqui.value.acao !== 'pedir'
-      : podeConectarCanal.value
-);
+const mostraConectar = computed(() => {
+  if (emTesteAqui.value) return false;
+  if (reconexaoAqui.value) return reconexaoAqui.value.acao !== 'pedir';
+  return podeConectarCanal.value;
+});
 const rotuloDoConectar = computed(
   () =>
     reconexaoAqui.value?.botao ||
-    t(`${KEY}.SEND_PRIVATE.CONNECT.BUTTON`, { rede: conexao.value?.rede })
+    (conexao.value?.anuncios
+      ? t(`${KEY}.SEND_PRIVATE.CONNECT.ANUNCIOS_BUTTON`)
+      : t(`${KEY}.SEND_PRIVATE.CONNECT.BUTTON`, { rede: conexao.value?.rede }))
 );
 const comBotao = item => props.canManage && item.can_send_private;
 const mostraBotao = item =>
@@ -613,7 +621,9 @@ const startedText = computed(() => {
           :label="rotuloDoConectar"
           :is-loading="Boolean(reconexaoAqui?.indo)"
           class="!min-h-11 !rounded-xl"
-          @click="emit('connect', conexao.network)"
+          @click="
+            emit('connect', conexao.anuncios ? 'meta_ads' : conexao.network)
+          "
         />
         <PedirCadastroDoInstagram
           v-if="emTesteAqui"
@@ -621,7 +631,9 @@ const startedText = computed(() => {
           :perfil="reconexaoAqui.perfil"
           :caixa-id="reconexaoAqui.caixaId"
           :reconexao="reconexaoAqui"
-          @conectar="emit('connect', conexao.network)"
+          @conectar="
+            emit('connect', conexao.anuncios ? 'meta_ads' : conexao.network)
+          "
         />
         <p
           v-if="reconexaoAqui?.erro && !emTesteAqui"

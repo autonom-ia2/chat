@@ -212,7 +212,9 @@
           "DEPOIS_PRIVADO": "Then tap “Message in private”.",
           "LOGIN_CURTO": "The message to {nome} was not sent: Instagram disconnected. | The messages to {count} people were not sent: Instagram disconnected.",
           "ENTRE_SEM_PERFIL": "Tap “{botao}” and sign in with your business Instagram. If it asks for permission, accept everything.",
-          "PERMISSION_CURTO": "The message to {nome} wasn't sent. | The messages to {count} people weren't sent."
+          "PERMISSION_CURTO": "The message to {nome} wasn't sent. | The messages to {count} people weren't sent.",
+          "ANUNCIOS": "The message to {nome} didn’t go: the Meta Ads connection dropped. Tap “Connect Meta Ads”. | The messages to {count} people didn’t go: the Meta Ads connection dropped. Tap “Connect Meta Ads”.",
+          "ANUNCIOS_BUTTON": "Connect Meta Ads"
         },
         "TOAST": "Done. {nome} got the private message."
       }

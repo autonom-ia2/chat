@@ -74,7 +74,12 @@ export const useReconectar = ({ target, inboxId }) => {
     indo.value = false;
   };
   onMounted(() => window.addEventListener('pageshow', soltar));
-  onBeforeUnmount(() => window.removeEventListener('pageshow', soltar));
+  // Saiu da tela antes de o link chegar: o login não abre por cima da tela nova.
+  let saiu = false;
+  onBeforeUnmount(() => {
+    saiu = true;
+    window.removeEventListener('pageshow', soltar);
+  });
 
   const conectar = async () => {
     // O botão girando ainda recebe o toque: um login só por vez.
@@ -94,6 +99,7 @@ export const useReconectar = ({ target, inboxId }) => {
         purpose: noAnuncio() ? 'cuidado_anuncio' : 'cuidado_post',
         [noAnuncio() ? 'ad_id' : 'post_id']: String(id),
       });
+      if (saiu) return;
       window.location.assign(data.url);
     } catch (error) {
       indo.value = false;

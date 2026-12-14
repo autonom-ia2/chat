@@ -212,7 +212,9 @@
           "DEPOIS_PRIVADO": "Aí toque em “Chamar no privado”.",
           "LOGIN_CURTO": "A mensagem para {nome} não foi: o Instagram desconectou. | As mensagens para {count} pessoas não foram: o Instagram desconectou.",
           "ENTRE_SEM_PERFIL": "Toque em “{botao}” e entre com o Instagram da sua empresa. Se ele pedir autorização, aceite tudo.",
-          "PERMISSION_CURTO": "A mensagem para {nome} não foi enviada. | As mensagens para {count} pessoas não foram enviadas."
+          "PERMISSION_CURTO": "A mensagem para {nome} não foi enviada. | As mensagens para {count} pessoas não foram enviadas.",
+          "ANUNCIOS": "A mensagem para {nome} não foi: a conexão com os Anúncios da Meta caiu. Toque em “Conectar os Anúncios da Meta”. | As mensagens para {count} pessoas não foram: a conexão com os Anúncios da Meta caiu. Toque em “Conectar os Anúncios da Meta”.",
+          "ANUNCIOS_BUTTON": "Conectar os Anúncios da Meta"
         },
         "TOAST": "Pronto. {nome} recebeu no privado."
       }

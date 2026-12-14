@@ -128,9 +128,10 @@ onBeforeUnmount(() => clearTimeout(voltaDoCopiado));
         aria-hidden="true"
       />
       <span>
-        <template v-if="secundario"
-          >{{ t(`${KEY}.SE_NAO_CONECTAR`) }}
-        </template>
+        <!-- O espaço vai dentro do texto: o compilador tira o que fica entre as tags. -->
+        <template v-if="secundario">{{
+          `${t(`${KEY}.SE_NAO_CONECTAR`)} `
+        }}</template>
         <span data-ia-pedir-cadastro-texto>{{ texto }}</span>
       </span>
     </p>

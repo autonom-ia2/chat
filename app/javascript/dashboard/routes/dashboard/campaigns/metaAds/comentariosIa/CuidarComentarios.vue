@@ -302,11 +302,22 @@ const reconexao = computed(() => ({
   indo: reconectar.indo.value,
   perfil: reconectar.perfil.value,
 }));
-// O Facebook (a caixa da Página) segue a tela de conectar de sempre.
-const conectar = rede =>
-  rede === 'facebook'
-    ? router.push(accountScopedRoute('settings_inbox_new'))
-    : reconectar.conectar();
+// A volta do login é deste alvo: outro anúncio ou post na mesma tela começa do primeiro passo.
+watch(
+  () => props.target.id,
+  () => {
+    conexaoDaVolta.value = null;
+  }
+);
+// O Facebook (a caixa da Página) segue a tela de conectar de sempre. A conexão de Anúncios da Meta que caiu
+// (`not_connected`) se refaz em Campanhas › Anúncios, não no login do Instagram.
+const conectar = rede => {
+  if (rede === 'meta_ads')
+    return router.push(accountScopedRoute('campaigns_meta_ads_index'));
+  if (rede === 'facebook')
+    return router.push(accountScopedRoute('settings_inbox_new'));
+  return reconectar.conectar();
+};
 // A lista inteira não veio por causa do Instagram. No anúncio nas duas redes o status pode ser o do Facebook: lá fica o
 // texto de sempre. Só com a caixa conhecida: sem ela, o botão mandaria criar uma caixa nova, e o Instagram ficaria em duas.
 const doInstagram = computed(
@@ -318,9 +329,14 @@ const doInstagram = computed(
 // ainda falta, os comentários dele ainda não foram liberados pela Meta (só os Instagrams cadastrados no teste têm), e o
 // caminho é pedir o cadastro (PedirCadastroDoInstagram). Na volta de um login que não deu (cancelou, outro @), tentar de
 // novo vem primeiro, e o cadastro fica embaixo.
+// O que travou a leitura: o status do Painel ou, sem Painel, o motivo do erro da leitura. No post, o login vencido com o
+// post fora da memória chega como erro (422 `needs_permission`), e a tela precisa do mesmo caminho de reconectar.
+const statusDoBloqueio = computed(
+  () => painelStatus.value || (erro.value ? motivo.value : null)
+);
 const bloqueado = computed(
   () =>
-    ['needs_login', 'needs_permission'].includes(painelStatus.value) &&
+    ['needs_login', 'needs_permission'].includes(statusDoBloqueio.value) &&
     doInstagram.value
 );
 const loginDoInstagram = computed(
@@ -330,7 +346,7 @@ const emTeste = computed(() => bloqueado.value && reconexao.value.jaTentou);
 const textoDoProblema = computed(() => {
   if (loginDoInstagram.value)
     return `${t(`${KEY}.SCREEN.PROBLEM.needs_login_instagram`)} ${reconexao.value.passo}`;
-  return emTeste.value ? '' : problemText(painelStatus.value);
+  return emTeste.value ? '' : problemText(statusDoBloqueio.value);
 });
 // Voltou "ok", mas o Instagram ainda não deixa ler: o aviso do Painel (o cadastro) diz o caminho, sem o "Pronto".
 const voltaDoLogin = computed(() =>
@@ -473,7 +489,7 @@ const textoDosAntigos = computed(() =>
     </div>
 
     <div
-      v-else-if="erro"
+      v-else-if="erro && !bloqueado"
       role="alert"
       data-ia-error
       class="flex flex-col items-start gap-3 rounded-2xl bg-n-solid-1 p-6 ring-1 ring-inset ring-n-weak"
@@ -490,7 +506,7 @@ const textoDosAntigos = computed(() =>
       />
     </div>
 
-    <template v-else-if="painel">
+    <template v-else-if="painel || bloqueado">
       <p
         v-if="voltaDoLogin === 'ok'"
         role="status"
@@ -516,7 +532,7 @@ const textoDosAntigos = computed(() =>
           {{ reconexao.acao === 'pedir' ? reconexao.passo : textoDaVolta }}
         </p>
         <Button
-          v-if="reconexao.acao !== 'pedir'"
+          v-if="reconexao.acao === 'instagram'"
           data-ia-reconnect-again
           icon="i-lucide-plug"
           :label="reconexao.botao"
@@ -538,10 +554,10 @@ const textoDosAntigos = computed(() =>
       </div>
       <!-- Na volta com "não deu", o aviso âmbar de cima já traz os caminhos: um aviso só. -->
       <div
-        v-if="painelStatus && !(voltaDoLogin === 'nao_deu' && bloqueado)"
+        v-if="statusDoBloqueio && !(voltaDoLogin === 'nao_deu' && bloqueado)"
         role="status"
         data-ia-painel-problem
-        :data-status="painelStatus"
+        :data-status="statusDoBloqueio"
         class="flex flex-col items-start gap-3 rounded-2xl bg-n-amber-2 p-5 ring-1 ring-inset ring-n-amber-6"
       >
         <p
@@ -564,7 +580,7 @@ const textoDosAntigos = computed(() =>
           @conectar="conectar('instagram')"
         />
         <Button
-          v-if="canRetry(painelStatus)"
+          v-if="canRetry(statusDoBloqueio)"
           icon="i-lucide-refresh-cw"
           :label="$t(`${KEY}.SCREEN.RETRY`)"
           :is-loading="carregando"
@@ -595,7 +611,7 @@ const textoDosAntigos = computed(() =>
         @tentar="carregar"
       />
       <CuidarLigado
-        v-if="on && !changing"
+        v-if="painel && on && !changing"
         :data="painel"
         :started="started"
         :can-manage="canManage"
@@ -615,7 +631,7 @@ const textoDosAntigos = computed(() =>
       />
 
       <div
-        v-else-if="!canManage"
+        v-else-if="painel && !canManage"
         data-ia-off-readonly
         class="flex flex-col gap-2 rounded-2xl bg-n-solid-1 p-5 ring-1 ring-inset ring-n-weak sm:p-6"
       >
@@ -628,7 +644,7 @@ const textoDosAntigos = computed(() =>
       </div>
 
       <CuidarDono
-        v-else
+        v-else-if="painel"
         :key="`${target.id}-${changing}`"
         :data="painel"
         :preview="previa"

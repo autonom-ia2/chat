@@ -763,6 +763,18 @@ describe('CuidarComentarios (#2212)', () => {
           config.atual = {};
         });
 
+        it('a leitura do post falhou pelo login (422, sem Painel): o mesmo caminho de reconectar, sem beco', async () => {
+          ComentariosIaAPI.getCuidado.mockRejectedValue(
+            Object.assign(new Error('x'), {
+              response: { status: 422, data: { error: 'needs_permission' } },
+            })
+          );
+          const wrapper = await montar({ instagramInboxId: 7 });
+
+          expect(wrapper.find('[data-ia-error]').exists()).toBe(false);
+          expect(wrapper.find('[data-ia-painel-connect]').exists()).toBe(true);
+        });
+
         it('no comentário, antes de reconectar: só o "Conectar o Instagram"', async () => {
           ligado([esperando()]);
           recusa(422, 'needs_permission');
@@ -1026,6 +1038,10 @@ describe('CuidarComentarios (#2212)', () => {
         expect(wrapper.find('[data-ia-reconnect-failed]').exists()).toBe(true);
         expect(wrapper.find('[data-ia-painel-problem]').exists()).toBe(false);
         expect(wrapper.findAll('[data-ia-reconnect-again]')).toHaveLength(1);
+        // O cadastro, embaixo: a pergunta e o texto separados por espaço.
+        expect(wrapper.find('[data-ia-pedir-cadastro]').text()).toContain(
+          'mesmo assim não conectou? O serviço'
+        );
       });
 
       it('volta do login que não deu (cancelou, outro @): diz o que fazer e oferece de novo', async () => {

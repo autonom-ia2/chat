@@ -19,12 +19,13 @@ class Instagram::VoltaDaReautorizacao
     ["/app/accounts/#{@payload['sub']}/#{path}", query(ids, conexao)].compact.join('?')
   end
 
-  # Sem a caixa (apagada no meio do login), o anúncio volta assim mesmo; o post precisa do canal para achar o perfil.
+  # Sem a caixa (apagada no meio do login), o anúncio volta assim mesmo; o post precisa do canal para achar o perfil:
+  # sem ele, Seus posts, que mostra os perfis que ainda existem.
   def caminho_da_falha
     return unless cuidado?
 
     canal_id = Inbox.find_by(id: @payload['inbox_id'], account_id: @payload['sub'], channel_type: 'Channel::Instagram')&.channel_id
-    return if canal_id.nil? && @purpose[:return_query].to_s.include?('%<canal_id>')
+    return "/app/accounts/#{@payload['sub']}/seus-posts" if canal_id.nil? && @purpose[:return_query].to_s.include?('%<canal_id>')
 
     caminho(canal_id: canal_id, conexao: 'nao_deu')
   end

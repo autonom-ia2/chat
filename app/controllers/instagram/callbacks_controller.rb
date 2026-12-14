@@ -112,7 +112,9 @@ class Instagram::CallbacksController < ApplicationController
   # A volta da Meta não traz a sessão do painel: sem isto, o histórico gravava a criação e a troca da caixa sem pessoa,
   # e a tela não sabia dizer quem conectou o canal (#3717). Quem age é o actor do state, conferido na conta.
   def find_or_create_inbox
-    Audited::Audit.as_user(actor) { connect_inbox }
+    resultado = Audited::Audit.as_user(actor) { connect_inbox }
+    inscrever_o_instagram
+    resultado
   end
 
   def connect_inbox
@@ -164,10 +166,10 @@ class Instagram::CallbacksController < ApplicationController
 
   def update_channel(channel_instagram, user_details)
     expires_at = Time.current + @long_lived_token_response['expires_in'].seconds
-    pela_pagina = channel_instagram.facebook_login?
+    # Pela Página, só a Página estava inscrita: o Direct passa a chegar pela inscrição do próprio Instagram (#3492).
+    @inscrever = channel_instagram if channel_instagram.facebook_login?
 
     # Entrar pelo login do Instagram numa caixa trocada para o login do Facebook (#2406) a devolve ao login do Instagram.
-    # Pela Página, só a Página estava inscrita: o Direct passa a chegar pela inscrição do próprio Instagram (#3492).
     channel_instagram.update!(
       login: 'instagram',
       page_id: nil,
@@ -176,9 +178,21 @@ class Instagram::CallbacksController < ApplicationController
       provider_name: user_details['username'],
       app_scoped_user_id: user_details['id'].to_s
     )
-    channel_instagram.subscribe if pela_pagina
 
     channel_instagram
+  end
+
+  # A inscrição é uma chamada à Meta: fica fora da trava da conta (reauthorize_inbox). O login já valeu; se a inscrição
+  # falha, o erro vai para o rastreador, em vez de sumir no rescue de Channel::Instagram#subscribe.
+  def inscrever_o_instagram
+    return unless @inscrever
+
+    @inscrever.subscribe!
+  rescue StandardError => e
+    # Só a classe: a mensagem de um erro de rede pode trazer o endereço com o token.
+    safe_error = Instagram::ConnectionError.new("subscription after reconnect failed: #{e.class.name}")
+    Rails.logger.error("Instagram #{safe_error.message} (channel #{@inscrever.id})")
+    ChatwootExceptionTracker.new(safe_error, account: account).capture_exception
   end
 
   def create_channel_with_inbox(user_details)
