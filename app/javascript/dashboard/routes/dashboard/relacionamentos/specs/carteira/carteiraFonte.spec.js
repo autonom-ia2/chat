@@ -391,6 +391,9 @@ describe('um seguro e a história', () => {
   });
 
   it('enviar a proposta na demonstração não muda o seguro', async () => {
+    // A demonstração põe datas a partir do relógio: as duas leituras precisam da mesma hora.
+    vi.useFakeTimers({ toFake: ['Date'] });
+
     expect(await fonte().enviarProposta(SEGURO_COM_PDF)).toEqual(
       await fonte().seguro(SEGURO_COM_PDF)
     );

@@ -125,6 +125,27 @@ RSpec.describe Autonomia::Agents::Operate::ReplyJob do
     expect(Redis::Alfred.ttl(turno.chave(conversation.id))).to be_between(1, turno::TTL_DA_CADEIA.to_i)
   end
 
+  # #3759: na ligação da porta oficial, o atendimento regravou os atributos da conversa a partir de uma cópia antiga, e a
+  # marca do debounce sumiu. O settle saía sem soltar o turno, e o turno de depois da ligação esperou até o teto (5 min).
+  it 'a marca do debounce sumiu (outro escritor regravou a conversa): o settle solta o turno desta mensagem' do
+    gatilho!
+    Conversation.where(id: conversation.id).update_all(additional_attributes: {}) # rubocop:disable Rails/SkipsModelValidations
+
+    settle!
+
+    expect(turno.em_curso?(conversation.id)).to be(false)
+  end
+
+  it 'uma mensagem mais nova abriu outro turno: o settle da antiga não solta a marca da nova', :aggregate_failures do
+    nova = create(:message, account: account, conversation: conversation, message_type: :incoming, content: 'e mais')
+    gatilho!
+    gatilho!(nova)
+
+    settle!
+
+    expect(Redis::Alfred.get(turno.chave(conversation.id))).to eq(nova.id.to_s)
+  end
+
   it 'uma pessoa assumiu na janela do debounce: o settle solta a marca' do
     gatilho!
     conversation.update!(assignee: admin)

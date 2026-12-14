@@ -35,7 +35,7 @@ class AutomationRules::ActionService < ActionService
   private
 
   def perguntar_ao_decisor(indice, message)
-    message_id = message&.id || @conversation.messages.incoming.reorder(id: :desc).pick(:id)
+    message_id = message&.id || @conversation.messages.sem_importadas.incoming.reorder(id: :desc).pick(:id)
     return Rails.logger.info("[autonomia][decisor] regra=#{@rule.id} sem mensagem recebida para perguntar") if message_id.blank?
 
     Autonomia::Decisores::PerguntarJob.perform_later(@rule.id, @conversation.id, message_id, indice)
@@ -44,13 +44,11 @@ class AutomationRules::ActionService < ActionService
   def send_attachment(blob_ids)
     return if conversation_a_tweet?
 
-    return unless @rule.files.attached?
-
-    blobs = ActiveStorage::Blob.where(id: blob_ids)
+    blobs = @rule.files.blobs.where(id: blob_ids)
 
     return if blobs.blank?
 
-    params = { content: nil, private: false, attachments: blobs }
+    params = { content: nil, private: false, attachments: blobs, content_attributes: { automation_rule_id: @rule.id } }
     Messages::MessageBuilder.new(nil, @conversation, params).perform
   end
 
@@ -91,7 +89,7 @@ class AutomationRules::ActionService < ActionService
   end
 
   def send_email_to_team(params)
-    teams = Team.where(id: params[0][:team_ids])
+    teams = @account.teams.where(id: params[0][:team_ids])
 
     teams.each do |team|
       break unless @account.within_email_rate_limit?

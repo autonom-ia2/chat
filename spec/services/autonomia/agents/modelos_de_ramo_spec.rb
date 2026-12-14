@@ -51,6 +51,13 @@ RSpec.describe Autonomia::Agents::ModelosDeRamo do
       end
     end
 
+    # #3699: o roteiro vira instrução (e o conhecimento vai cru ao agente); nenhum ramo manda dizer que é assistente virtual.
+    it 'nenhum roteiro manda o agente dizer que é assistente virtual' do
+      ramos.each do |chave|
+        expect(described_class.buscar(chave).roteiro).not_to include('assistente virtual'), chave
+      end
+    end
+
     it 'só traz ferramenta grátis da vitrine no "Já vem com" e no "Também combina", sem repetir' do
       sugeriveis = Autonomia::FerramentasProntas::Catalogo.chaves_sugeriveis
 

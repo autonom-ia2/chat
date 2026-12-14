@@ -13,6 +13,11 @@ module Enterprise::AutoAssignment::AssignmentService
     }.compact
   end
 
+  # A run's batch can predate the call, so a conversation is rechecked before it is claimed
+  def assignable?(conversation)
+    super && !(inbox.rings_for_calls? && conversation.calls.holding_assignment.exists?)
+  end
+
   # Extend agent finding to add capacity checks
   def find_available_agent(conversation = nil)
     agents = filter_agents_by_team(inbox.available_agents, conversation)
@@ -57,15 +62,16 @@ module Enterprise::AutoAssignment::AssignmentService
 
   # Override to apply exclusion rules
   def unassigned_conversations(limit)
-    # Inclui as que o robô passou e seguem à espera de pessoa (#1377), menos as que o motor de entrega do CRM segura
-    # ou convidou (#1454).
-    scope = inbox.conversations.awaiting_person.outside_crm_delivery.open
+    scope = conversas_que_esperam_pessoa
 
     # First apply the assignment policy's age exclusion (defaults to 7 days)
     scope = apply_age_exclusions(scope, age_exclusion_hours(policy))
 
     # Then apply the capacity policy's exclusion rules (labels and age)
     scope = apply_exclusion_rules(scope)
+
+    # A conversation whose inbound call is ringing waits for the agent who answers
+    scope = scope.where.not(id: inbox.calls.holding_assignment.select(:conversation_id)) if inbox.rings_for_calls?
 
     # Apply conversation priority using enum methods if policy exists
     scope = if policy&.longest_waiting?

@@ -12,9 +12,13 @@
 #   ligar (`started_at`) ou chegou com o cuidado pausado (`paused`). O que chegou depois de ligar, com o cuidado ligado,
 #   e a IA ainda não leu está na fila dela: não entra por ESPERA_DA_IA; depois, entra (`not_caught`, #2519).
 #   "Escondi" (`hidden`): o que a IA escondeu.
+# - Onde a IA responde e quem responde (#3306): `modes` ([] antes de ligar), `responders` e `agents` (Respondentes), e
+#   `results.public`, quantas perguntas ela respondeu no próprio comentário. Com a resposta no comentário, o que o agente não
+#   soube responder e o assunto do dono vêm como `kept`, não como `no_private`.
+# - Como o privado chega (#3306): direto, com convite para seguir ou só para quem segue, com link e arquivo (EntregaNoPainel).
 # - "Ler e mandar": uma vez por cuidado ligado (trava atômica em `read_old_at`), o LerAntigosJob põe os comentários de
 #   até 7 dias que chegaram antes de ligar na fila do motor, como comentários novos. Quem não é o caso fica com o dono.
-class Crm::MetaAds::ComentariosIa::Painel # rubocop:disable Metrics/ClassLength -- no teto (175) antes do #2307; ele soma 3 linhas
+class Crm::MetaAds::ComentariosIa::Painel # rubocop:disable Metrics/ClassLength -- no teto (175) antes do #2307; a entrega (#3306) mora no EntregaNoPainel
   class Error < StandardError
     attr_reader :code
 
@@ -30,6 +34,9 @@ class Crm::MetaAds::ComentariosIa::Painel # rubocop:disable Metrics/ClassLength 
     'kept_for_owner' => 'no_private', 'ai_unread' => 'unread', 'private_reply_already' => 'already_sent'
   }.freeze
 
+  # Com a resposta no comentário (#3306), "era o caso do privado, mas ele não sai" não explica por que ficou com o dono.
+  FICOU_COM_O_DONO = 'kept'.freeze
+
   # O privado recusado porque a Página não tem a permissão (#2307): a tela diz isso, não "não consegui".
   SEM_PERMISSAO = 'no_permission'.freeze
 
@@ -37,17 +44,19 @@ class Crm::MetaAds::ComentariosIa::Painel # rubocop:disable Metrics/ClassLength 
   ESPERA_DA_IA = 10.minutes
 
   CARE_ID = Arel.sql("conversations.additional_attributes -> 'meta_ads_comment' ->> 'care_id'")
-  SEM_RESULTADO = { sent: 0, replied: 0 }.freeze
+  SEM_RESULTADO = { sent: 0, replied: 0, public: 0 }.freeze
 
   # Recebeu no privado e respondeu, pelas conversas que nasceram do cuidado e que `user` vê
   # (Conversations::PermissionFilterService, como a contagem do Seus posts): a tela do cuidado e a lista do Seus posts.
-  # Uma consulta por número, agrupada por cuidado: { care_id => { sent:, replied: } }, com zero para quem não tem nada.
+  # Uma consulta por número, agrupada por cuidado: { care_id => { sent:, replied:, public: } }, com zero para quem não tem
+  # nada. `public` (#3306) é do comentário, que não tem conversa: o número do próprio cuidado, igual para quem vê.
   def self.resultados(account, cares, user)
-    ids = Array(cares).map { |care| care.id.to_s }
-    enviadas = enviadas_vistas(account, ids, user)
+    enviadas = enviadas_vistas(account, Array(cares).map { |care| care.id.to_s }, user)
     sent = enviadas.group(CARE_ID).count
     replied = enviadas.where(respondeu.arel.exists).group(CARE_ID).count
-    ids.to_h { |id| [id.to_i, { sent: sent.fetch(id, 0), replied: replied.fetch(id, 0) }] }
+    Array(cares).to_h do |care|
+      [care.id, { sent: sent.fetch(care.id.to_s, 0), replied: replied.fetch(care.id.to_s, 0), public: care.public_answers_count }]
+    end
   end
 
   # As conversas do privado dos cuidados `ids` que `user` vê. Também a lista do "no privado" em Agentes (NoPrivado,
@@ -97,13 +106,20 @@ class Crm::MetaAds::ComentariosIa::Painel # rubocop:disable Metrics/ClassLength 
   end
 
   # escrita (#2458): { temas:, assunto_proibido:, tom: } do passo 2, só os que vieram: o que não veio fica como estava.
-  def salvar!(message:, para_quem:, phrases:, status:, user:, escrita: {}) # rubocop:disable Metrics/ParameterLists -- passo 2 (#2458)
+  # quem (#3306): { modes:, agent_id: } e como o privado chega (ComoEntregaOPrivado), também só os que vieram. Sem o privado,
+  # a mensagem e o "para quem" são dispensados.
+  def salvar!(message:, para_quem:, phrases:, status:, user:, escrita: {}, quem: {}) # rubocop:disable Metrics/ParameterLists -- passo 2 (#2458)
     raise Error, 'invalid_status' unless STATUSES.include?(status)
-    raise Error, 'invalid_para_quem' if para_quem.to_s.strip.empty?
+    raise Error, 'invalid_para_quem' if para_quem.to_s.strip.empty? && modos(quem).include?(Crm::MetaAdsCommentCare::NO_PRIVADO)
 
-    gravar!({ network: rede_do_cuidado, post_ids: @post_ids, inbox_id: @alvo['inbox_id'], message: message.to_s.strip,
-              para_quem: para_quem.to_s.strip, phrases: Array(phrases).map(&:to_s), status: status,
+    gravar!({ network: rede_do_cuidado, post_ids: @post_ids, inbox_id: @alvo['inbox_id'], message: message.to_s.strip.presence,
+              para_quem: para_quem.to_s.strip, phrases: Array(phrases).map(&:to_s), status: status, **quem,
               **Crm::MetaAds::ComentariosIa::Escrita.do_passo_2(@account, escrita) }, user)
+  end
+
+  # Onde a IA responde: o que veio da tela, o gravado ou, no cuidado novo sem escolha, só o privado, como sempre foi.
+  def modos(quem)
+    quem[:modes] || cuidado&.modes || [Crm::MetaAdsCommentCare::NO_PRIVADO]
   end
 
   # Só uma chamada acha `read_old_at` vazio e o marca (duas abas, duplo clique): a outra recebe `already_read`. Se a Meta
@@ -118,6 +134,19 @@ class Crm::MetaAds::ComentariosIa::Painel # rubocop:disable Metrics/ClassLength 
 
     cuidado.reload
     enfileirar_ler_antigos!
+  end
+
+  # #3489: o privado do agente num comentário que ficou com o dono, pelo botão do cartão. A tela pode estar velha: o comentário é
+  # lido de novo, e o motivo de ele estar com o dono vale como agora (PrivadoDoDono). O envio roda no job; a tela lê o Painel
+  # depois, e o resultado é o que o comentário mostrar então.
+  def mandar_privado!(comment_id)
+    linha = linha_do_dono(comment_id.to_s)
+    conferir_o_privado!(linha)
+    travar_o_privado!(linha)
+    Crm::MetaAds::ComentariosIa::MandarPrivadoJob.perform_later(comentario_do_job(linha), cuidado.id)
+  rescue StandardError
+    destravar_o_privado(linha)
+    raise
   end
 
   # A fila recusou: a marca sai, para o botão voltar e o dono tentar de novo.
@@ -189,7 +218,7 @@ class Crm::MetaAds::ComentariosIa::Painel # rubocop:disable Metrics/ClassLength 
   end
 
   def cuidado_payload
-    escrito = cuidado || Crm::MetaAdsCommentCare.new
+    escrito = cuidado || Crm::MetaAdsCommentCare.new(account: @account)
     {
       # O privado sai em alguma rede do alvo: no Facebook, só na Página com a `pages_messaging` concedida
       # (Rede.privado_liberado?, #2307).
@@ -200,15 +229,66 @@ class Crm::MetaAds::ComentariosIa::Painel # rubocop:disable Metrics/ClassLength 
       # #2487: o id do cuidado gravado (nil antes de ligar), para anexar o material só deste post ou anúncio.
       care_id: cuidado&.id
     }.merge(Crm::MetaAds::ComentariosIa::Escrita.no_painel(@account, escrito))
+      .merge(escolhas(escrito))
+  end
+
+  # O comentário de primeiro nível que espera o dono, lido agora na Meta. A leitura que falha (Meta fora do ar, sem permissão)
+  # vira o código dela; o comentário que não está mais na lista (privado mandado, respondido, apagado) é `comment_not_found`.
+  def linha_do_dono(comment_id)
+    lido = @fonte.ler
+    raise Error, lido[:status] unless lido[:status] == 'ready'
+
+    lido[:linhas].find { |linha| linha[:id].to_s == comment_id } || raise(Error, 'comment_not_found')
+  end
+
+  # O que a tela mostrou pode estar velho: o motivo de o comentário estar com o dono vale como agora.
+  def conferir_o_privado!(linha)
+    acoes = acoes_da_ia([linha[:id]])[linha[:id].to_s]
+    @tratados = Crm::MetaAdsCommentAction.tratados_pela_pessoa(@account.id, [linha[:id]])
+    recusa = privado_do_dono.recusa(linha, motivo(linha, acoes))
+    raise Error, recusa if recusa
+  end
+
+  # Dois toques no mesmo comentário não põem dois envios na fila (TravaDoPrivado): o segundo recebe `in_progress`, e a tela
+  # o trata como pedido já na fila, não como recusa.
+  def travar_o_privado!(linha)
+    raise Error, 'in_progress' unless Crm::MetaAds::ComentariosIa::TravaDoPrivado.tomar?(@account.id, linha[:network], linha[:id])
+
+    @travou = true
+  end
+
+  def destravar_o_privado(linha)
+    return unless @travou
+
+    Crm::MetaAds::ComentariosIa::TravaDoPrivado.soltar(@account.id, linha[:network], linha[:id])
+    @travou = false
+  end
+
+  # Como o "Ler e mandar" põe o comentário na fila do motor: só ids e valores simples.
+  def comentario_do_job(linha)
+    Crm::MetaAds::ComentariosIa::Comentario.new(
+      network: linha[:network], account_id: @account.id, inbox_id: linha[:inbox_id], post_id: linha[:post_id],
+      ad_id: target_kind == 'ad' ? @alvo['ad_id'] : nil, comment_id: linha[:id].to_s, created_time: linha[:momento]
+    ).para_o_job.stringify_keys
+  end
+
+  # Quem responde e como o privado chega (#3306).
+  def escolhas(care)
+    Crm::MetaAds::ComentariosIa::Respondentes.new(care: care, fonte: @fonte).no_painel.merge(entrega(care).no_painel)
   end
 
   def lista(lido)
-    acoes = acoes_da_ia((lido[:linhas] + lido[:escondidas]).pluck(:id))
-    @tratados = Crm::MetaAdsCommentAction.tratados_pela_pessoa(@account.id, lido[:linhas].pluck(:id))
+    ids = lido[:linhas].pluck(:id)
+    acoes = acoes_da_ia(ids + lido[:escondidas].pluck(:id))
+    @tratados = Crm::MetaAdsCommentAction.tratados_pela_pessoa(@account.id, ids)
+    privado_do_dono.carregar(ids)
     to_see = lido[:linhas].filter_map { |linha| item(linha, acoes[linha[:id].to_s]) }
-    esperam = Crm::MetaAds::ComentariosIa::Fonte.que_esperam(@account, lido)
-    contagens(esperam).merge(status: 'ready', to_see: to_see, hidden: escondidas_pela_ia(lido[:escondidas], acoes),
-                             results: resultados.merge(skipped: to_see.count { |linha| linha[:kind] == 'skipped' }))
+    contagens(Crm::MetaAds::ComentariosIa::Fonte.que_esperam(@account, lido))
+      .merge(status: 'ready', to_see: to_see, hidden: escondidas_pela_ia(lido[:escondidas], acoes), results: resultados_da_lista(to_see))
+  end
+
+  def resultados_da_lista(to_see)
+    resultados.merge(skipped: to_see.count { |linha| linha[:kind] == 'skipped' })
   end
 
   # unanswered: o que o "Ler e mandar" pode cuidar (até 7 dias e de antes de ligar); older: mais de 7 dias. Com a flag
@@ -223,11 +303,29 @@ class Crm::MetaAds::ComentariosIa::Painel # rubocop:disable Metrics/ClassLength 
 
   def item(linha, acoes)
     acoes ||= {}
-    kind = acoes.keys.filter_map { |acao| MOTIVO_DA_ACAO[acao] }.first || tipo_sem_acao(linha, acoes)
+    kind = motivo(linha, acoes)
     return if kind.nil?
 
-    kind = SEM_PERMISSAO if kind == 'failed' && @sem_permissao.include?(linha[:id].to_s)
-    comentario(linha).merge(kind: kind, conversation_path: caminho(acoes.values.compact.first))
+    comentario(linha).merge(kind: kind, conversation_path: caminho(acoes.values.compact.first),
+                            can_send_private: privado_do_dono.pode?(linha, kind),
+                            owner_tried_at: privado_do_dono.tentou_em(linha)&.iso8601)
+  end
+
+  # Por que o comentário está com o dono (`kind`), ou nil quando ele não está.
+  def motivo(linha, acoes)
+    kind = acoes.keys.filter_map { |acao| MOTIVO_DA_ACAO[acao] }.first || tipo_sem_acao(linha, acoes)
+    kind && explicado(kind, linha)
+  end
+
+  def privado_do_dono
+    @privado_do_dono ||= Crm::MetaAds::ComentariosIa::PrivadoDoDono.new(account: @account, cuidado: cuidado, fonte: @fonte)
+  end
+
+  # O motivo que a tela explica melhor com o que se sabe do cuidado e da recusa da Meta.
+  def explicado(kind, linha)
+    return FICOU_COM_O_DONO if kind == 'no_private' && cuidado&.no_comentario?
+
+    kind == 'failed' && @sem_permissao.include?(linha[:id].to_s) ? SEM_PERMISSAO : kind
   end
 
   # nil: chegou depois de ligar, com o cuidado ligado, e a IA ainda não leu (está na fila dela): não fica com o dono.
@@ -263,7 +361,14 @@ class Crm::MetaAds::ComentariosIa::Painel # rubocop:disable Metrics/ClassLength 
   end
 
   def resultados
-    cuidado ? self.class.resultados(@account, [cuidado], @viewer).fetch(cuidado.id) : SEM_RESULTADO
+    return SEM_RESULTADO unless cuidado
+
+    self.class.resultados(@account, [cuidado], @viewer).fetch(cuidado.id)
+        .merge(entrega(cuidado).resultados(self.class.enviadas_vistas(@account, [cuidado.id.to_s], @viewer)))
+  end
+
+  def entrega(care)
+    Crm::MetaAds::ComentariosIa::EntregaNoPainel.new(care: care, networks: @networks)
   end
 
   def caminho(conversation)

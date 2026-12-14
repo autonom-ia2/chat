@@ -2,8 +2,10 @@
 import Button from 'dashboard/components-next/button/Button.vue';
 
 // chat#1487 — WhatsApp API pausado: uma ação só, retomar.
+// #3451: pausado e esperando o IP, a tela avisa antes que o "Retomar" ainda leva a uma espera.
 defineProps({
   isBusy: { type: Boolean, default: false },
+  preparing: { type: Boolean, default: false },
 });
 
 const emit = defineEmits(['resume']);
@@ -20,6 +22,13 @@ const emit = defineEmits(['resume']);
     </h2>
     <p class="mb-0 text-base leading-relaxed text-n-slate-12">
       {{ $t('INBOX_MGMT.WHATSAPP_HYBRID.PAUSE.PAUSED_HELP') }}
+    </p>
+    <p
+      v-if="preparing"
+      data-paused-preparing
+      class="mb-0 text-base leading-relaxed text-n-slate-12"
+    >
+      {{ $t('INBOX_MGMT.WHATSAPP_HYBRID.PAUSE.PAUSED_PREPARING') }}
     </p>
     <Button
       data-resume

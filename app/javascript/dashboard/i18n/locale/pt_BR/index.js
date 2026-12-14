@@ -2,6 +2,7 @@ import financial from './financial.json';
 import relationships from './relationships.json';
 import richMessage from './richMessage.json';
 import conversaCanal from './conversaCanal.json';
+import ligacaoNoPainel from './ligacaoNoPainel.json';
 import prospecting from './prospecting.json';
 import prospectingAchar from './prospectingAchar.json';
 import advancedFilters from './advancedFilters.json';
@@ -18,12 +19,20 @@ import campaignImport from './campaignImport.json';
 import campaignJourney from './campaignJourney.json';
 import novaConversa from './novaConversa.json';
 import horarioDoCanal from './horarioDoCanal.json';
+import canalDepoisDe24h from './canalDepoisDe24h.json';
 import sidebarFork from './sidebarFork.json';
 import telaInicial from './telaInicial.json';
 import relacionamentos from './relacionamentos.json';
 import relacionamentosFicha from './relacionamentosFicha.json';
 import relacionamentosTrazer from './relacionamentosTrazer.json';
 import relacionamentosCarteira from './relacionamentosCarteira.json';
+import relacionamentosCompras from './relacionamentosCompras.json';
+import campanhaVendas from './campanhaVendas.json';
+import duasVersoes from './duasVersoes.json';
+import fidelidade from './fidelidade.json';
+import reenvioHorario from './reenvioHorario.json';
+import canaisDeAtendimento from './canaisDeAtendimento.json';
+import conectarEmail from './conectarEmail.json';
 import seusPosts from './seusPosts.json';
 import metaAdsComentariosIa from './metaAdsComentariosIa.json';
 import painelDoContato from './painelDoContato.json';
@@ -103,6 +112,7 @@ export default {
   ...relationships,
   ...richMessage,
   ...conversaCanal,
+  ...ligacaoNoPainel,
   ...prospecting,
   ...prospectingAchar,
   ...advancedFilters,
@@ -119,12 +129,20 @@ export default {
   ...campaignJourney,
   ...novaConversa,
   ...horarioDoCanal,
+  ...canalDepoisDe24h,
   ...sidebarFork,
   ...telaInicial,
   ...relacionamentos,
   ...relacionamentosFicha,
   ...relacionamentosTrazer,
   ...relacionamentosCarteira,
+  ...relacionamentosCompras,
+  ...campanhaVendas,
+  ...duasVersoes,
+  ...fidelidade,
+  ...reenvioHorario,
+  ...canaisDeAtendimento,
+  ...conectarEmail,
   ...seusPosts,
   ...metaAdsComentariosIa,
   ...painelDoContato,

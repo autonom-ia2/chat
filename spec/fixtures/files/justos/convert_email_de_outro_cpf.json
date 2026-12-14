@@ -1,0 +1,7 @@
+{
+ "error": "cpf_does_not_match",
+ "context": {
+  "title": "Já existe um usuário com esse mesmo email porém outro CPF",
+  "description": "Fale com nosso time de suporte para solucionar esse caso ou utilize outro email."
+ }
+}

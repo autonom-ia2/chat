@@ -199,13 +199,23 @@ Autonom.ia). Regra decidida em 14/10/2026:
 
 - **O tipo do número escolhe o plano.** Híbrido → Static Residential (`proxy_subtype` `isp`); WAHA comum → Proxy
   Server (datacenter, `proxy_subtype` `default`). O plano `residential` (rotativo) nunca é usado, nem modo `-rotate`.
-- **Sempre IP do Brasil.** Sem IP brasileiro livre no plano, o número fica sem proxy (log de erro); nunca outro país.
+- **Sempre IP do Brasil.** Sem IP brasileiro livre no plano, o número espera IP (`plano_esgotado`, urgente); nunca outro
+  país, e caixa nova nunca liga sem IP (ver abaixo).
 - **Um IP por conta, até N números por IP** (`WHATSAPP_PROXY_MAX_NUMBERS_PER_IP`, padrão 3). Número novo reaproveita o
   IP da conta (mesmo plano) que ainda tem vaga; senão pega um IP livre (São Paulo primeiro). Duas contas nunca no mesmo
   IP. A conta vem da caixa (Híbrido: conexão da caixa Cloud; WAHA: canal API `provider=waha`).
 - **Cada stack usa só a sua fatia** de cada plano (`WEBSHARE_ISP_PROXY_ADDRESSES`, `WEBSHARE_DATACENTER_PROXY_ADDRESSES`).
-  Fatia vazia = nenhum IP (log de erro). Nunca pega IP fora da fatia. Se um IP da fatia some do plano (a Webshare
-  trocou), o log avisa alto que a fatia precisa ser atualizada.
+  Fatia vazia = nenhum IP (log de erro). Nunca pega IP fora da fatia.
+- **A fatia segue a troca da Webshare** (#3451). A troca automática do plano substitui o IP que fica sem responder; a
+  cada rodada a stack lê a lista de trocas (`/api/v2/proxy/list/replaced/`) e põe o substituto atual no lugar de cada IP
+  da env que saiu do plano, também em cadeia (IP que voltou ao plano continua sendo ele; substituto que é IP das consultas
+  grátis ou reservado não entra). A env vira a lista de partida e não precisa ser editada a cada troca. O substituto é da
+  stack cuja fatia tinha o IP removido: ao montar a fatia da outra stack à mão, nunca incluir o substituto de um IP
+  desta. Só IP que some **sem substituto** vira `ip_da_fatia_sumiu`, com quantos ainda servem, quantos estão livres e
+  quantos números estão presos nele (urgente com número preso ou com no máximo 1 IP livre).
+- **Sem IP livre para trocar** não é falha do motor (#3451): o número não entra no recuo nem gasta vaga da rodada, e
+  muda de IP na primeira rodada com IP livre. Enquanto isso, `sem_ip_para_trocar` (1 por hora por plano) diz quantos
+  números esperam IP, quantos estão fora do ar e quantos estão sem proxy; urgente quando há algum desses dois.
 - **Número importado** (proxy posto à mão antes do código) só muda de plano ou de conta sozinho com
   `WHATSAPP_PROXY_AUTO_MIGRATE=true`; IP morto ou credencial trocada se corrigem sempre (o número já está quebrado).
 
@@ -241,9 +251,19 @@ Autonom.ia). Regra decidida em 14/10/2026:
   endereço, porta, id da Webshare, IP anterior, falhas). Usuário e senha do proxy nunca são gravados: vêm da API na
   hora de configurar a sessão e só vão no corpo do pedido ao motor. A tabela guarda apenas um HMAC da credencial.
 - Caixa WAHA nova e conexão Híbrida nova nascem com proxy. IP livre é o da fatia que não está na tabela, nem em uso por
-  outra sessão do próprio motor (`GET /api/sessions?all=true`, só o host), nem reservado, nem em quarentena. Webshare
-  fora na criação: a caixa nasce sem proxy, a atribuição fica **pendente** (alerta `caixa_sem_proxy`) e a reconciliação
-  tenta de novo, com recuo.
+  outra sessão do próprio motor (`GET /api/sessions?all=true`, só o host), nem reservado, nem em quarentena.
+- **Caixa sem IP nasce parada** (#3451). Sem IP na criação (plano esgotado, fatia vazia ou Webshare fora), a caixa é
+  criada, a atribuição fica **pendente** antes de a sessão existir e o motor cria a sessão parada
+  (`WhatsappProxy::Hold`; `Waha::Client::SemIpNaoLiga` impede criar ligada, ligar e religar sem IP). Ela nunca sai pelo
+  IP do servidor. A pessoa vê "Estamos preparando o seu WhatsApp" na conexão, e a lista de conversas mostra uma faixa
+  amarela. A conferência de 10 minutos não conta essa caixa como queda. Quando a reconciliação acha IP, o `ApplyJob`
+  grava o proxy no motor, confere e só então liga (Híbrido pausado continua parado até o "Retomar").
+  - **Alerta urgente**, sempre com o que fazer: `plano_esgotado` quando falta IP livre na fatia (comprar IP no plano se
+    não sobrar, pôr os livres na variável da fatia desta stack sem repetir IP da outra stack, e fazer o deploy);
+    `caixa_sem_proxy` nos outros casos (fatia vazia: preencher a variável e fazer o deploy; senão a plataforma tenta a
+    cada 10 minutos e, se a caixa seguir parada depois de 1 hora, conferir a Webshare). Um só por caixa: com o plano
+    esgotado, `caixa_sem_proxy` não repete. A caixa refeita que reaproveita a sessão com o proxy que já tinha fica
+    pendente sem alerta (está ligada).
 - Sessão que já existe sem atribuição **nunca** ganha proxy sozinha (nem abrindo a aba, nem reconectando): só pela
   importação ou por `bundle exec rails "autonomia:whatsapp_proxy:migrar[SESSAO]"` — uma por vez, com a mesma trava do
   ApplyJob (ocupada, recusa), confere o `/timelock` antes e recusa com restrição ativa ou sem conseguir conferir;
@@ -317,7 +337,8 @@ Autonom.ia). Regra decidida em 14/10/2026:
   `aparelho_desvinculado`, `troca_em_massa`, `plano_configurado_inexistente`, `falha_geral`, `falha_geral_em_curso`,
   `falha_geral_fim`, `falha_geral_perdida`, `sessao_fora_24h`, `motor_indisponivel`, `credencial_mascarada`,
   `proxy_manual_detectado`, `teto_de_quarentena`,
-  `webshare_indisponivel`, `caixa_sem_proxy`, `atribuicao_invalida` (os de erro chegam como aviso urgente).
+  `webshare_indisponivel`, `caixa_sem_proxy`, `atribuicao_invalida`, `sem_ip_para_trocar` (os de erro chegam como aviso
+  urgente).
 - A lista da Webshare vem inteira ou dá erro (nunca parcial: com lista parcial, IP em uso pareceria sumido).
 - Excluir a conexão Híbrida ou a caixa WAHA tira o número do IP; apagar a conta apaga as atribuições dela.
 
@@ -486,3 +507,53 @@ da mensagem passa de 'native' a 'text'.
 pela caixa WAHA, com as mesmas condições (os tipos que o motor declara). Na lista de conversas, sem consulta ao banco
 (caixa e canal já carregados; conta do request). Sem migration. Decisão e validação:
 `docs/audit/2026-10-16-1709-ricas-waha-fase2.md`.
+
+## Ligação de voz atendida pelo painel na caixa WAHA (#3502, épico #3475)
+
+O atendente atende pelo computador a ligação de **voz 1:1** que o cliente faz para o número da caixa WAHA. O celular
+continua tocando junto, e quem atende primeiro (painel ou celular) fica com a ligação. Vídeo e grupo seguem só no
+celular.
+
+- **Quando aparece:** o motor da caixa anuncia `autonomia.calls == "c2y-calls-1"` em `GET /api/server/version`
+  (lido pelo mesmo `Waha::EngineCapabilitiesRefreshJob`), e o administrador liga a chave na aba **Ligações** da
+  caixa. A chave grava `config.c2yCalls.enabled` na sessão do motor (a sessão reinicia sozinha, sem QR) e marca a
+  caixa (`additional_attributes['c2y_calls']`). Com a chave desligada, nada muda: o painel não recebe o toque.
+- **Segredo do áudio:** `C2Y_CALLS_WS_SECRET` (≥ 32 caracteres), o **mesmo** no painel e no motor. O painel assina
+  uma senha curta (100 s, uso único) e o navegador fala direto com o motor por WebSocket (`/c2y/calls/audio`), no
+  endereço do `webhook_url` da caixa (https → wss). Sem o segredo no painel, "Atender" nem chama o motor.
+- **Eventos:** o motor manda `call.status` para `/webhooks/waha_status`; o `Waha::Ligacoes::StatusJob` cria o `Call`
+  (`provider: waha`) quando a linha da ligação já existe na conversa, avisa os atendentes (`voice_call.incoming`) e
+  fecha o registro no fim. A linha da conversa é a do conector (`waha_call_summary`), com quem atendeu, a duração e
+  se caiu; não nasce mensagem nova, então nada dispara IA nem webhook.
+- **Limite:** uma ligação por atendente (atender outra encerra a que estava em curso). A caixa pode ter várias ao
+  mesmo tempo, cada uma com um atendente.
+
+### O painel liga para o cliente (#3509, etapa 5)
+
+O atendente toca em **Ligar** no topo da conversa (ou na ficha do contato) e fala com o cliente pelo computador, pela
+mesma caixa WAHA e para o mesmo WhatsApp da conversa. Ninguém digita número nem escolhe caixa.
+
+- **Quando aparece:** a flag de conta `ligacoes_no_painel`, a chave da caixa ligada e o motor anunciando, além de
+  `autonomia.calls == "c2y-calls-1"`, a lista `autonomia.callsFeatures` com `"place"`. A versão continua
+  `c2y-calls-1`: trocá-la desligaria o atender de quem já usa. Motor sem `"place"`: sem botão, e a aba Ligações da
+  caixa fala só de atender.
+- **Ligar:** `POST /api/v1/accounts/:id/waha_calls` (`conversation_id`, `ref`) → `Waha::Ligacoes::Ligar`, que chama
+  `POST /api/{session}/c2y/calls` no motor com o chatId da conversa. O `ref` evita duas ligações num toque duplo.
+  Erro do motor antes de chamar o cliente: o painel tenta mais uma vez sozinho. Deu certo: `Call` com
+  `direction: outgoing` e quem ligou em `accepted_by_agent_id`, e a linha da conversa "Ligação feita por {nome}"
+  (o conector não cria linha para ligação feita). Não deu (sem WhatsApp, caixa desconectada, limite): nada é gravado.
+- **Eventos:** o mesmo `call.status`, com `direction: outgoing`. Nada toca no painel; `in_progress` marca que o
+  cliente atendeu, e o fim põe o motivo na linha (ocupado, recusou, não atendeu, não chegou, cancelada). A linha de
+  ligação feita nunca reabre a conversa. O aviso que chega antes de o painel gravar a ligação fica guardado no Redis
+  por 10 min (`Waha::Ligacoes::AvisosDeSaida`) e é aplicado na gravação; a ligação achada pelo `ref` depois de um
+  pedido sem resposta já entra no estado que o motor devolveu (em curso ou encerrada).
+- **Uma por atendente:** como no atender. Duas abas não passam juntas (trava no Redis, `Waha::Ligacoes::Trava`); a
+  recusa diz qual é a outra, e a em curso abre na aba nova ("Abrir a ligação"). Atender uma recebida desliga a que
+  ele estava fazendo, ainda chamando. A ligação feita só é desligada por quem ligou ou pelo administrador.
+- **Esquecida chamando:** o `FimDoToqueJob` pergunta ao motor antes de fechar (o cliente pode ter atendido e o aviso
+  ter se perdido); sem resposta do motor, fecha depois de 15 min. O cartão que desiste de esperar (2 min) desliga no
+  servidor como "não atendeu".
+- **Limite opcional:** na aba Ligações da caixa, desligado por padrão (`additional_attributes['c2y_calls_limite_por_dia']`).
+  Conta só as ligações feitas no dia, no fuso da caixa, mais a vez reservada de quem está ligando agora (dois no
+  último lugar do dia não passam os dois). O motor não tem limite.
+- **Contrato completo:** comentário do contrato na Issue #3509.

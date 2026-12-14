@@ -123,7 +123,13 @@ describe('useCartoes', () => {
     expect(idsPorGrupo(montar())).toEqual([
       [
         'SUA_EMPRESA',
-        ['DADOS_EMPRESA', 'PLANO', 'CUSTOS_WHATSAPP', 'HORARIOS'],
+        [
+          'PRIMEIROS_PASSOS',
+          'DADOS_EMPRESA',
+          'PLANO',
+          'CUSTOS_WHATSAPP',
+          'HORARIOS',
+        ],
       ],
       ['CANAIS', ['CANAIS']],
       ['PESSOAS', ['USUARIOS']],
@@ -173,7 +179,7 @@ describe('useCartoes', () => {
       {
         id: 'chave_ia',
         status: 'pendente',
-        titulo: 'Conectar a chave da OpenAI',
+        titulo: 'Conectar a IA da conta',
       },
       { id: 'configuracoes', status: 'pendente', titulo: 'Criar etiquetas' },
     ];
@@ -236,9 +242,35 @@ describe('useCartoes', () => {
     const canais = cartoes.grupos.value.find(g => g.id === 'CANAIS').cartoes[0];
     expect(canais.estado).toEqual({
       tipo: 'erro',
-      texto: 'Precisa reconectar: 1 canal',
+      texto: 'Precisa da sua atenção: 1 canal',
     });
     expect(cartoes.primeiraPendencia.value.id).toBe('CANAIS');
+    listas['inboxes/getInboxes'] = [{ id: 1 }, { id: 2 }];
+  });
+
+  // #3614: o WhatsApp do celular desconectado também pede a pessoa; em conserto, não (o problema é nosso).
+  it('WhatsApp do celular desconectado conta no cartão de canais; em conserto, não', () => {
+    listas['inboxes/getInboxes'] = [
+      { id: 1 },
+      { id: 2, reauthorization_required: true },
+      { id: 3, waha_desconectada: true, waha_desconectada_desde: 1 },
+      { id: 4, waha_desconectada: true, waha_motivo: 'banned' },
+      { id: 5, waha_desconectada: true, waha_motivo: 'engine_issue' },
+    ];
+    const canais = montar().grupos.value.find(g => g.id === 'CANAIS')
+      .cartoes[0];
+    expect(canais.estado).toEqual({
+      tipo: 'erro',
+      texto: 'Precisa da sua atenção: 3 canais',
+    });
+
+    listas['inboxes/getInboxes'] = [
+      { id: 1 },
+      { id: 5, waha_desconectada: true, waha_motivo: 'engine_issue' },
+    ];
+    const soConserto = montar().grupos.value.find(g => g.id === 'CANAIS')
+      .cartoes[0];
+    expect(soConserto.estado.tipo).not.toBe('erro');
     listas['inboxes/getInboxes'] = [{ id: 1 }, { id: 2 }];
   });
 
@@ -268,7 +300,7 @@ describe('useCartoes', () => {
     delete listas.getCurrentAccountId;
   });
 
-  it('Primeiros passos vira cartão só quando o básico da trilha está feito, com o que falta', () => {
+  it('Primeiros passos é sempre um cartão, com o que falta (#3661)', () => {
     publicar([...CONFIGURACOES]);
     const ids = () =>
       montar().grupos.value.flatMap(grupo => grupo.cartoes.map(c => c.id));
@@ -279,7 +311,7 @@ describe('useCartoes', () => {
       ...basico,
       { id: 'funil', etapa: 'organizar', status: 'pendente', pulavel: false },
     ];
-    expect(ids()).not.toContain('PRIMEIROS_PASSOS');
+    expect(ids()).toContain('PRIMEIROS_PASSOS');
     estado.passos = [
       ...basico,
       { id: 'funil', etapa: 'organizar', status: 'feito', pulavel: false },
@@ -297,6 +329,8 @@ describe('useCartoes', () => {
       grupo: 'SUA_EMPRESA',
       estado: { tipo: 'falta' },
     });
+    // Passo sem cartão próprio pendente: a página não pode dizer "tudo pronto" (sem "Comece por aqui").
+    expect(montar().primeiraPendencia.value).not.toBeNull();
   });
 
   it('configuração nova sem cartão aparece em "Outros"', () => {

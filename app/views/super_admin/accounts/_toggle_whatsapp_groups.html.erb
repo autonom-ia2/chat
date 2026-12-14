@@ -1,0 +1,13 @@
+<%# locals: (page:, namespace:) -%>
+<%# #3331: receber mensagens de grupos do WhatsApp nas caixas WAHA desta conta (Waha::GruposDaConta). %>
+<% ligada = Waha::GruposDaConta.ligada?(page.resource) %>
+<%= form_for([:toggle_whatsapp_groups, namespace, page.resource], method: :post, html: { id: nil, class: "flex flex-wrap items-center justify-between gap-x-6 gap-y-3 p-4" }) do |f| %>
+  <div class="min-w-0 max-w-2xl space-y-1">
+    <h2 class="text-heading-3"><%= t("waha_grupos_da_conta.titulo") %></h2>
+    <p class="text-body-main text-n-slate-11"><%= t("waha_grupos_da_conta.descricao") %></p>
+    <p class="text-body-main text-n-slate-11"><%= t("waha_grupos_da_conta.caixas_que_ja_existem") %></p>
+    <p class="text-body-main font-medium text-n-slate-12"><%= t("waha_grupos_da_conta.#{ligada ? 'esta_ligado' : 'esta_desligado'}") %></p>
+  </div>
+  <%= hidden_field_tag :enabled, (!ligada).to_s, id: nil %>
+  <%= render "button", label: t("waha_grupos_da_conta.#{ligada ? 'desligar' : 'ligar'}"), variant: :secondary, submit: f %>
+<% end %>

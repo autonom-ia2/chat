@@ -4,7 +4,8 @@ module AutoAssignmentHandler
 
   included do
     before_save :run_legacy_auto_assignment, unless: :new_record?
-    after_save :run_auto_assignment
+    # Fork (#3326): a conversation created by a history import never triggers assignment.
+    after_save :run_auto_assignment, unless: -> { saved_change_to_id? && nasceu_da_trazida? }
   end
 
   private
@@ -27,10 +28,13 @@ module AutoAssignmentHandler
     return unless should_run_auto_assignment?
 
     if inbox.auto_assignment_v2_enabled?
-      # Coalesces bursts of triggers per inbox. Fine if the job runs even when the
-      # surrounding save rolls back: it only scans the inbox's current unassigned
-      # conversations, so running it for an uncommitted change is harmless.
-      AutoAssignment::AssignmentJob.enqueue_for_inbox(inbox.id)
+      # Enqueue after commit so the job's scan can see this conversation.
+      # Fork (upgrade 4.19.1, #3119): only this part of the handler comes from upstream (#16154, class A).
+      # The skip for an assignee set in the same save (inventory #24) stays refused.
+      inbox_id = inbox.id
+      ActiveRecord.after_all_transactions_commit do
+        AutoAssignment::AssignmentJob.enqueue_for_inbox(inbox_id)
+      end
     elsif saved_change_to_id?
       # Legacy (V1) assignment for new conversations stays post-save: their status is only
       # finalized by before_create callbacks, which run after before_save.
@@ -55,6 +59,8 @@ module AutoAssignmentHandler
 
   def should_run_auto_assignment?
     return false unless inbox.enable_auto_assignment?
+    # #3670: a conversa do conector do WhatsApp (Waha::IntegracaoDoConector) não é de cliente e não vai para ninguém.
+    return false if Waha::IntegracaoDoConector.da_integracao?(self)
     # Assignment V2: Resolved/snoozed conversations still have an assignee, so bypass the
     # assignee-blank check below. The AssignmentJob needs to run to rebalance assignments.
     return true if conversation_status_changed_to_resolved_or_snoozed?

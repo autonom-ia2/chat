@@ -44,7 +44,7 @@ module Autonomia
 
       scope :for_kept_agents, -> { joins(:agent).merge(Autonomia::Agents::Agent.kept) }
 
-      # Arquivo enviado (pdf/xlsx/docx/json/txt/md). Em fontes do tipo `link` não há anexo.
+      # Arquivo enviado (pdf/xlsx/csv/docx/pptx/json/txt/md). Em fontes do tipo `link` não há anexo.
       # O controller faz file.attach(...) e os Processors leem via @source.file.
       has_one_attached :file
 
@@ -57,14 +57,14 @@ module Autonomia
       # guarda a porta da rede no momento do anexo). Só a resposta a um comentário daquele cuidado lê (Retriever).
       belongs_to :care, class_name: 'Crm::MetaAdsCommentCare', optional: true
 
-      enum status: { pending: 0, processing: 1, ready: 2, failed: 3 }
+      enum :status, { pending: 0, processing: 1, ready: 2, failed: 3 }
 
       # GAP (A) — DOIS grupos de materiais (plano v2 §1). `kind` decide o PIPELINE:
       #   - knowledge: "o que ela SABE" → ingest → chunk → embed → revisora (caminho ATUAL, inalterado).
       #   - media:     "o que ela ENVIA" (catálogo/tabela/imagem) → só armazenada (ready direto), SEM
       #                embed e SEM revisora de qualidade de KB.
       # Prefixo `kind_` evita colisão de métodos com o enum `status` e deixa explícito (kind_media?).
-      enum kind: { knowledge: 0, media: 1 }, _prefix: :kind
+      enum :kind, { knowledge: 0, media: 1 }, prefix: :kind
 
       # Escopos por grupo. `knowledge`/`media` (do enum) já existem; estes são aliases legíveis usados
       # pelos serializers e pelo contexto do Construtor (mídias de envio).
@@ -83,7 +83,7 @@ module Autonomia
       scope :accepted, -> { where(review_status: 'accepted') }
 
       # #2487 — o material do próprio agente, sem o de um post ou anúncio (care_id). Todo leitor do material do agente
-      # fora do Retriever (painel, conferências, placar, autoteste, recompute) parte daqui.
+      # fora do Retriever (painel, conferências, placar, recompute) parte daqui.
       scope :da_agente, -> { where(care_id: nil) }
 
       # G6 — fontes SERVÍVEIS: aceitas E com geração de entries vigente — `ready` (caminho normal)
@@ -99,18 +99,10 @@ module Autonomia
       # limite (pipeline distinto). Aplicado no SourcesController#create e refletido no dropzone do FE.
       MAX_KNOWLEDGE_SOURCES = 30
 
-      # #1426 — `foto`: a foto mandada na criação, lida por OCR (Processors::Foto) e revisada como os outros.
-      FOTO = 'foto'.freeze
-      SOURCE_TYPES = (%w[link pdf xlsx docx json txt md] + [FOTO]).freeze
-      # Teto de tamanho do ANEXO comprimido (defesa contra upload gigante / zip-bomb). O cap do
-      # tamanho DESCOMPRIMIDO de docx/xlsx é aplicado no processor.
-      MAX_FILE_BYTES = 25.megabytes
-      ALLOWED_CONTENT_TYPES = %w[
-        application/pdf
-        application/vnd.openxmlformats-officedocument.spreadsheetml.sheet
-        application/vnd.openxmlformats-officedocument.wordprocessingml.document
-        application/json text/plain text/markdown text/x-markdown application/octet-stream
-      ].freeze
+      # Os formatos aceitos e o teto do anexo (FOTO, SOURCE_TYPES, MAX_FILE_BYTES, ALLOWED_CONTENT_TYPES).
+      include Formatos
+      # O que ficou de fora da leitura (PAGINAS_DE_FORA, CONTINUA_DE, RESTO_CONTADO) e a espera por vaga.
+      include AnotacoesDaLeitura
 
       validates :source_type, inclusion: { in: SOURCE_TYPES }
       # Validação branda dos campos de revisão: aceita nil (fontes antigas / ainda não revisadas) mas
@@ -125,8 +117,6 @@ module Autonomia
       # #1426 — a foto da criação divide a imagem (o mesmo blob) com a conversa do Construtor. Tirá-la da base solta o
       # anexo sem apagar a imagem, que a conversa ainda mostra e lê.
       ORIGEM_FOTO_DA_CRIACAO = 'foto_da_criacao'.freeze
-      # #1426 — as páginas do PDF que ficaram de fora da leitura (teto, página grande, prazo), para o aviso ao dono.
-      PAGINAS_DE_FORA = 'paginas_de_fora'.freeze
       # #1427 — "Lendo a página X de N…": a página que o OCR do PDF está lendo agora e quantas ele vai ler, só durante a
       # leitura (sai quando ela termina, falha ou é superada).
       PROGRESSO = 'progresso'.freeze
@@ -134,6 +124,15 @@ module Autonomia
       # o mark_ready! grava o da leitura nova (ou tira o da anterior, se a nova não tem). A falha e a volta à geração anterior
       # mantêm o da anterior, que descreve os trechos que continuam servidos.
       RESUMO_POR_SECAO = 'resumo_por_secao'.freeze
+      # #3532 — o que o cliente costuma perguntar e o material aceito não traz (lista do Revisor, só destes códigos). A tela
+      # monta o aviso "Faltou preço e prazos: conte na conversa." Gravado pelo parecer; sai quando o parecer novo não traz.
+      FALTOU = 'faltou'.freeze
+      # #3532 — a recomendação do Revisor ('aceitar' | 'reenviar'), para o diagnóstico não depender de palpite.
+      RECOMENDACAO = 'recomendacao'.freeze
+      # #3532 — quando o ProcessJob vai ler de novo, sozinho, o material que falhou por motivo passageiro (ISO 8601). Sai em
+      # toda leitura nova (begin_ingestion!).
+      NOVA_LEITURA_EM = 'nova_leitura_em'.freeze
+      ITENS_QUE_FALTAM = %w[precos pagamento prazos regras produtos horarios contato].freeze
       # #1426 — teto da releitura, o mesmo do painel (TETO_DA_RELEITURA_MS em autonomiaSources.js).
       TETO_DA_RELEITURA = 10.minutes
       attr_accessor :paginas_de_fora
@@ -148,14 +147,27 @@ module Autonomia
       # #1426 — o texto desta leitura veio de OCR (PDF escaneado), posto pelo Processors::PdfOcr. Só em memória, lido pela
       # conferência (Material::ConferenciaDoMaterial) no mesmo job: "leitura ruim" só existe quando houve leitura de imagem.
       attr_accessor :leitura_de_imagem
+      # #3543 — o site lido inteiro (Processors::Site): as páginas lidas, de fora e que não abriram, gravado no
+      # `metadata['site']` com o "pronto" (mark_ready!). Contrato no topo de agentes/utils/siteLido.js.
+      attr_accessor :site
 
       before_destroy :soltar_foto_da_conversa, prepend: true # antes do has_one_attached apagar o anexo
 
       # token-guard idêntico ao padrão EmailCampaign#ai_guarded_update: marca processing + novo
       # sync_token; toda escrita posterior (mark_ready!/mark_failed!) só vence se o token ainda for
       # o ativo E o status ainda for processing. Retorna o token p/ o IngestJob/ProcessJob carregarem.
+      # Review final do #3532 — o começo é serializado pela trava da linha, e o parecer anterior sai do banco (relido sob a
+      # trava), nunca do objeto em memória: um início com o objeto velho (carregado ainda `processing`, antes de outra
+      # leitura aceitar) guardaria o `prev_review` antigo, e uma falha desta leitura o restauraria sobre trechos aprovados.
+      # O `lock.find` (e não o `with_lock`) aceita objeto com mudança não gravada, como antes.
       def begin_ingestion!
         token = SecureRandom.hex(16)
+        self.class.transaction { update_columns(self.class.lock.find(id).atributos_da_nova_leitura(token)) }
+        token
+      end
+
+      # Os atributos do começo de uma leitura, a partir do estado gravado (quem chama passa a linha relida sob a trava).
+      def atributos_da_nova_leitura(token)
         # Rebaixa a fonte a NÃO-utilizável até a nova revisão vencer: no re-sync de uma fonte antes
         # 'accepted', o Ingestor recria os KnowledgeEntry (status ready) ANTES do Reviewer rodar, e o
         # Retriever (que exclui needs_review) deixaria o conteúdo re-embebido mas ainda-não-revalidado
@@ -165,8 +177,9 @@ module Autonomia
         # (entries já servidos) se este re-sync falhar por extração vazia — senão a fonte ficaria
         # needs_review+failed (e mesmo restaurando só o status, sem review_summary o Retriever perderia
         # a exclusão "fora do negócio" e o Construtor leria contexto em branco). Restaura tudo.
-        # #1426 — as páginas de fora da leitura anterior saem já aqui: a leitura nova escreve as dela no fim.
-        base = (metadata || {}).except(PAGINAS_DE_FORA, PROGRESSO)
+        # #1426 — as páginas de fora da leitura anterior saem já aqui: a leitura nova escreve as dela no fim. #3540: e o
+        # "Já contei o que falta" dela, que valia para aquele corte; se a nova cortar de novo, o cartão volta.
+        base = (metadata || {}).except(PAGINAS_DE_FORA, PROGRESSO, NOVA_LEITURA_EM, RESTO_CONTADO)
         # CORRIDA: se a fonte JÁ estava `processing` (um re-sync anterior em curso), os campos de
         # review já estão rebaixados/em branco — NÃO os capture (preservaria lixo). Mantém o
         # prev_review verdadeiro do re-sync anterior. Só captura snapshot fresco quando não-processing.
@@ -179,13 +192,9 @@ module Autonomia
                           'reviewed_at' => reviewed_at&.iso8601 }
                       end
         prev_review = prev_review.merge('legado' => true) if !processing? && legado_sem_parecer?
-        prev_metadata = base.merge('prev_review' => prev_review)
-        update_columns(status: self.class.statuses[:processing], sync_token: token,
-                       error: nil, sync_status: nil, metadata: prev_metadata,
-                       review_status: 'needs_review', quality_score: nil, confidence: nil,
-                       review_summary: nil, review_label: nil, review_reason: nil, reviewed_at: nil,
-                       updated_at: Time.current)
-        token
+        { status: self.class.statuses[:processing], sync_token: token, error: nil, sync_status: nil,
+          metadata: base.merge('prev_review' => prev_review), review_status: 'needs_review', quality_score: nil, confidence: nil,
+          review_summary: nil, review_label: nil, review_reason: nil, reviewed_at: nil, updated_at: Time.current }
       end
 
       # Re-sync que extraiu VAZIO mas a fonte JÁ tinha conhecimento bom: volta EXATAMENTE ao parecer
@@ -214,10 +223,39 @@ module Autonomia
       # lendo): um job superado não escreve. Escreve só a chave do progresso (o resto do metadata fica) e renova o
       # updated_at: material avançando não é material parado. A escrita de fim de leitura tira a chave.
       def anotar_progresso!(pagina:, total:)
-        progresso = { 'pagina' => pagina, 'total' => total }.to_json
-        rows = self.class.where(id: id, sync_token: sync_token, status: self.class.statuses[:processing])
-                   .update_all(["metadata = jsonb_set(metadata, '{#{PROGRESSO}}', ?::jsonb), updated_at = ?", progresso, Time.current])
-        rows.positive?
+        anotar!(PROGRESSO, { 'pagina' => pagina, 'total' => total }, status: :processing, sync_token: sync_token)
+      end
+
+      # #3532 — a falha passageira vai ser tentada de novo (Knowledge::ProcessJob): a tela diz "Tentando de novo…" no lugar
+      # de "Lendo…". Mesma chave e mesma guarda do progresso do OCR, que a escrita de fim de leitura tira.
+      def anotar_tentativa!(tentativa)
+        anotar!(PROGRESSO, { 'tentativa' => tentativa }, status: :processing, sync_token: sync_token)
+      end
+
+      # Anota, no material que acabou de falhar desta leitura (mesmo token), quando vem a nova leitura. true se anotou.
+      def anotar_nova_leitura!(token, quando)
+        anotar!(NOVA_LEITURA_EM, quando.iso8601, status: :failed, sync_token: token)
+      end
+
+      # #3543 — muda chaves do site lido (`metadata['site']`) no material pronto desta leitura (mesmo token): a nova tentativa
+      # das páginas que não abriram (NovaTentativaDoSiteJob) marca que desistiu, ou que a leitura seguinte é a dela.
+      def anotar_site!(token, valores)
+        sql = "metadata = jsonb_set(COALESCE(metadata, '{}'::jsonb), '{site}', COALESCE(metadata->'site', '{}'::jsonb) || ?::jsonb), " \
+              'updated_at = ?'
+        self.class.where(id: id, sync_token: token, status: self.class.statuses[:ready])
+            .update_all([sql, valores.to_json, Time.current]).positive?
+      end
+
+      # Anota, no material lido cuja revisão terminou sem parecer (mesmo token), quando vem a nova conferência sozinha.
+      def anotar_nova_conferencia!(token, quando)
+        anotar!(NOVA_LEITURA_EM, quando.iso8601, status: :ready, sync_token: token, review_status: 'needs_review')
+      end
+
+      # A nova leitura (material falho) ou a nova conferência (lido, revisão sem parecer) que ainda vai acontecer sozinha.
+      # nil se não há, se a hora já passou ou se o material já tem parecer.
+      def nova_leitura_em
+        quando = Time.zone.parse((metadata || {})[NOVA_LEITURA_EM].to_s)
+        quando if (failed? || (ready? && review_status == 'needs_review')) && quando&.future?
       end
 
       # #1426 — lendo agora, e não parado: começou há menos que o teto da releitura (o mesmo TETO_DA_RELEITURA_MS do painel,
@@ -270,6 +308,14 @@ module Autonomia
 
       private
 
+      # Grava uma chave do metadata só se o material continua como esperado (mesma leitura, mesmo estado). true se gravou.
+      def anotar!(chave, valor, status:, **onde)
+        rows = self.class.where(id: id, status: self.class.statuses[status], **onde)
+                   .update_all(["metadata = jsonb_set(COALESCE(metadata, '{}'::jsonb), '{#{chave}}', ?::jsonb), updated_at = ?",
+                                valor.to_json, Time.current])
+        rows.positive?
+      end
+
       # Snapshot do parecer anterior (metadata['prev_review'], gravado por begin_ingestion!) mapeado
       # de volta para as colunas de review — fonte ÚNICA de verdade da restauração, usada por
       # restore_previous_generation! (re-sync vazio) e mark_failed! (falha de reprocesso).
@@ -293,6 +339,8 @@ module Autonomia
       def metadata_desta_leitura
         base = (metadata || {}).except(PAGINAS_DE_FORA, PROGRESSO, RESUMO_POR_SECAO)
         base = base.merge(RESUMO_POR_SECAO => resumo_por_secao) if resumo_por_secao.present?
+        # #3543 — o site desta leitura; o link lido só pela página (flag desligada, link para um PDF) perde o de antes.
+        base = site.present? ? base.merge('site' => site) : base.except('site')
         paginas_de_fora.present? ? base.merge(PAGINAS_DE_FORA => paginas_de_fora) : base
       end
 
@@ -334,7 +382,7 @@ module Autonomia
         return unless file.attached?
 
         # #1426 — a mensagem vai inteira para a tela (422): texto para quem manda o arquivo, nunca código.
-        errors.add(:base, I18n.t('autonomia.source.arquivo_grande')) if file.blob.byte_size > MAX_FILE_BYTES
+        Autonomia::Agents::Source::Formatos.recusa_de_tamanho(source_type, file.blob.byte_size)&.then { |motivo| errors.add(:base, motivo) }
         errors.add(:base, I18n.t('autonomia.source.arquivo_tipo')) unless allowed_content_types.include?(file.blob.content_type)
       end
 

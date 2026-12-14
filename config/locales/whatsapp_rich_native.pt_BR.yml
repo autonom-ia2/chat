@@ -12,6 +12,19 @@ pt_BR:
       declined_video: "Ligação de vídeo recusada"
       answered: "Ligação atendida no celular"
       ended: "Ligação atendida e encerrada"
+      painel_atendida: "Ligação atendida por %{nome}"
+      painel_caiu: "A ligação caiu · %{nome}"
+      painel_feita: "Ligação feita por %{nome}"
+      leitura:
+        ligacao: "Ligação"
+        quis: "O cliente quis: %{texto}"
+        motivo: "Motivo da ligação: %{texto}"
+        combinado: "Ficou combinado: %{texto}"
+        ultimas_falas: "Últimas falas da ligação:"
+        cliente: "Cliente"
+        atendente: "Atendente"
+        menos_de_um_minuto: "menos de 1 min"
+        minutos: "%{minutos} min"
     hidden:
       reaction: "Reação registrada na mensagem"
       edit: "Edição registrada na mensagem"
@@ -22,8 +35,13 @@ pt_BR:
       revoke_business: "Exclusão pela empresa registrada na mensagem"
       event_response: "Resposta ao evento registrada"
       view_once: "Visualização única registrada"
+      send_failed: "Uma resposta não saiu pelo WhatsApp"
+    send_failed:
+      disconnected: "O WhatsApp desta caixa está desconectado. Quem cuida da caixa precisa reconectar. Se não for você, avise essa pessoa. Depois, toque em Enviar de novo."
+      other: "Toque em Enviar de novo. Se não sair outra vez, responda pelo celular deste WhatsApp."
     receive_failed: "⚠️ Uma mensagem do WhatsApp não chegou aqui. Confira no celular da caixa."
     view_once_unavailable: "Você recebeu uma mensagem de visualização única. Por motivos de privacidade, você só pode abrir essa mensagem no seu celular."
+    received_options: "Opções:"
     media_unavailable:
       voice: "Mensagem de voz não recebida (o download falhou)"
       audio: "Áudio não recebido (o download falhou)"

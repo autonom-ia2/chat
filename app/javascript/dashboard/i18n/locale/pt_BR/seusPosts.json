@@ -15,6 +15,13 @@
     "PERIOD_LABEL": "Período",
     "PERIODS": "{days} dias",
     "RANGE": "Últimos {days} dias · os números da Meta podem levar até 2 dias",
+    "REFRESH": {
+      "BUTTON": "Atualizar",
+      "lendo": "Procurando posts novos…",
+      "achou": "Nenhum post novo. | Achei 1 post novo. | Achei {count} posts novos.",
+      "nada": "Nenhum post novo ainda. Acabou de publicar? Espere um minuto e toque em Atualizar.",
+      "falhou": "Não consegui procurar posts novos agora. Os de antes continuam aqui. Tente de novo daqui a pouco."
+    },
     "HEADLINE": {
       "instagram": "Seu Instagram apareceu {count} vezes sem anúncio.",
       "facebook": "Sua Página apareceu {count} vezes sem anúncio.",
@@ -249,14 +256,15 @@
         "WAITING": "{count} comentário espera resposta | {count} comentários esperam resposta",
         "NONE_WAITING": "Nenhum comentário esperando resposta.",
         "PRIVATE_WINDOW": "{count} cabe no privado (até 7 dias) | {count} cabem no privado (até 7 dias)",
-        "TEXT": "Se você ligar, eu respondo as perguntas no privado e aviso no comentário. Você escolhe se respondo as que já estão aqui.",
-        "TEXT_ONLY_NEW": "Se você ligar, eu respondo no privado as perguntas que chegarem. As que já estão aqui passaram de 7 dias: responda no comentário.",
-        "TEXT_FUTURE": "Se você ligar, eu respondo no privado as perguntas que chegarem.",
+        "TEXT": "Se você ligar, eu respondo no comentário, no privado ou nos dois. Você escolhe se respondo os que já estão aqui.",
+        "TEXT_ONLY_NEW": "Se você ligar, eu respondo quem comentar daqui para a frente. Os que já estão aqui passaram de 7 dias: responda você.",
+        "TEXT_FUTURE": "Se você ligar, eu respondo quem comentar daqui para a frente: no comentário, no privado ou nos dois.",
         "BUTTON": "Cuidar dos comentários",
-        "TEXT_SOON": "Nesta Página, mandar no privado pelo Messenger ainda não está liberado. Quando a Meta liberar, entre de novo com a Página e ligue por aqui.",
+        "TEXT_SOON": "Se você ligar, eu respondo no comentário. No privado ainda não: falta a Meta liberar o Messenger nesta Página.",
         "LOADING": "Estou lendo os comentários…",
         "NEEDS_PERMISSION": "Para eu dizer o que tem nos comentários, preciso do acesso a eles.",
-        "UNAVAILABLE": "Não consegui ler os comentários agora."
+        "UNAVAILABLE": "Não consegui ler os comentários agora.",
+        "FOLLOWERS": "Se você quiser, só recebe quem te segue."
       },
       "CARE_ON": {
         "PAUSE": "Pausar",

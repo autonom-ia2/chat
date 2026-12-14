@@ -8,6 +8,7 @@ import { routes as contactRoutes } from './contacts/routes';
 import { routes as crmRoutes } from './crm/crm.routes';
 import { routes as financialRoutes } from './financial/financial.routes';
 import { routes as seusPostsRoutes } from './seusPosts/seusPosts.routes';
+import { routes as fidelidadeRoutes } from './fidelidade/fidelidade.routes';
 import { routes as autonomiaRoutes } from './autonomia/autonomia.routes';
 import { routes as automacoesRoutes } from './automacoes/automacoes.routes';
 import { routes as modelosWhatsappRoutes } from './campaigns/modelos/modelos.routes';
@@ -23,11 +24,18 @@ import { routes as captainRoutes } from './captain/captain.routes';
 import AppContainer from './Dashboard.vue';
 import Suspended from './suspended/Index.vue';
 import NoAccounts from './noAccounts/Index.vue';
+import ShopifySelectAccount from './shopify/SelectAccount.vue';
 import OnboardingAccountDetails from './onboarding/Index.vue';
 import OnboardingInboxSetup from './onboarding/InboxSetup.vue';
+import OauthAuthorize from './oauth/Authorize.vue';
 
 export default {
   routes: [
+    {
+      path: frontendURL('shopify/select-account'),
+      name: 'shopify_select_account',
+      component: ShopifySelectAccount,
+    },
     {
       path: frontendURL('accounts/:accountId'),
       component: AppContainer,
@@ -43,6 +51,7 @@ export default {
         ...crmRoutes,
         ...financialRoutes,
         ...seusPostsRoutes,
+        ...fidelidadeRoutes,
         ...autonomiaRoutes,
         ...automacoesRoutes,
         ...modelosWhatsappRoutes,
@@ -79,9 +88,29 @@ export default {
       component: Suspended,
     },
     {
+      path: frontendURL('accounts/:accountId/oauth/authorize'),
+      name: 'oauth_authorize',
+      meta: {
+        permissions: ['administrator', 'agent', 'custom_role'],
+      },
+      component: OauthAuthorize,
+    },
+    {
+      // OAuth clients open this URL without an account; the router guard moves them into the current one
+      path: frontendURL('oauth/authorize'),
+      name: 'oauth_authorize_link',
+      component: { render: () => null },
+    },
+    {
       path: frontendURL('no-accounts'),
       name: 'no_accounts',
       component: NoAccounts,
+    },
+    {
+      // Install links from the tools catalog can't know the account; the router guard moves them into the current one
+      path: frontendURL('captain/toolsets/install'),
+      name: 'captain_toolset_install_link',
+      component: { render: () => null },
     },
   ],
 };

@@ -5,6 +5,7 @@ import { useMessageContext } from '../message/provider.js';
 import { MESSAGE_STATUS, ORIENTATION } from '../message/constants';
 import { PELES, usePele, usePrimeiras } from './pele';
 import { useModeloDaMensagem } from './useModeloDaMensagem';
+import { opcoesRecebidas } from './opcoesRecebidas';
 import { useEcoDoCelular } from './useEcoDoCelular';
 import { ehRobo, origemDaMensagem } from './origemDoEnvio';
 import {
@@ -38,6 +39,14 @@ export const usePeleDoBalao = nomeDoBalao => {
     }))
   );
 
+  // #3327: a lista ou os botões que chegaram põem a hora no mesmo lugar.
+  const temBotoes = computed(
+    () =>
+      (botoesDoModelo.value.length > 0 &&
+        status?.value !== MESSAGE_STATUS.FAILED) ||
+      Boolean(opcoesRecebidas(contentAttributes?.value))
+  );
+
   // #1941: eco do celular leva o nome de quem estava atribuído quando chegou.
   const eco = useEcoDoCelular(contentAttributes);
 
@@ -47,10 +56,7 @@ export const usePeleDoBalao = nomeDoBalao => {
     lado: orientation.value,
     primeira: primeiras.value.has(id.value),
     // Modelo que não saiu não mostra botões (BotoesDoModelo): fica o balão de texto.
-    nomeDoBalao:
-      botoesDoModelo.value.length && status?.value !== MESSAGE_STATUS.FAILED
-        ? 'modelo'
-        : nomeDoBalao,
+    nomeDoBalao: temBotoes.value ? 'modelo' : nomeDoBalao,
   }));
 
   // Nome de quem mandou, só no 1º balão enviado da sequência.

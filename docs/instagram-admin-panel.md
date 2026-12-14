@@ -57,9 +57,15 @@ Com o M4 ou transporte offline, a recuperação fica indisponível; um heartbeat
 
 ## Comportamento por conta e reautorização
 
+> **Aposentada em 13/12/2026 (#3860).** As permissões do Instagram têm acesso avançado, e qualquer perfil profissional
+> conecta pelo login direto. A chave saiu do Super Admin (EE e OSS), está `deprecated: true` e `enabled: false` no
+> `features.yml`, e o desligamento nas contas e no padrão de conta nova é feito por SQL, com o OK do Rodrigo. O resto da
+> conexão assistida (tela, `Instagram::Testers::*`, `Instagram::Automation::*`, rollout, runtime da VPS) sai num PR
+> seguinte. O que está abaixo é histórico até lá; não religar a chave nem rodar o rollout.
+
 `instagram_assisted_onboarding` é uma flag nativa por conta. **ON** escolhe a preparação assistida; prontidão depende também do gate global `INSTAGRAM_TESTER_AUTOMATION_ENABLED`, allowlist `INSTAGRAM_TESTER_ALLOWED_ACCOUNT_IDS`, sessão, metadados, proxy e coordenação. ON indisponível pede suporte/nova verificação, sem fallback OAuth direto. **OFF** segue OAuth direto sem consultar o tester.
 
-[`Configuration`](../app/services/instagram/testers/configuration.rb) exige também `channel_instagram`. A flag assistida não concede canal, plano, limite de caixas ou permissões. A UI de conta EE usa `all_features`; OSS tem um controle específico em [`AccountDashboard`](../app/dashboards/account_dashboard.rb). As demais flags, limites e planos devem ser preservados e verificados na integração final.
+[`Configuration`](../app/services/instagram/testers/configuration.rb) exige também `channel_instagram`. A flag assistida não concede canal, plano, limite de caixas ou permissões. Desde o #3860 a chave não aparece mais na página da conta do Super Admin. As demais flags, limites e planos devem ser preservados e verificados na integração final.
 
 Reautorizar uma inbox existente usa `inbox_id` inteiro positivo explícito e `return_to=inbox`; a caixa deve pertencer à conta, ser Instagram e respeitar a permissão de gerenciar caixas. O state assina inbox e identidade do perfil; o callback revalida conta, vínculo, caixa, canal e identidade antes de substituir credenciais. Mantém a mesma inbox e perfil, sem exigir seleção de testador para essa reautorização.
 

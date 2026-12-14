@@ -178,6 +178,12 @@ resource "aws_iam_role_policy_attachment" "ec2_ecr" {
   policy_arn = "arn:aws:iam::aws:policy/AmazonEC2ContainerRegistryReadOnly"
 }
 
+# #3741: o CloudWatch Agent do user-data da green publica mem_used_percent e swap_used_percent (cloudwatch:PutMetricData).
+resource "aws_iam_role_policy_attachment" "ec2_cloudwatch_agent" {
+  role       = aws_iam_role.ec2_app.name
+  policy_arn = "arn:aws:iam::aws:policy/CloudWatchAgentServerPolicy"
+}
+
 resource "aws_iam_role_policy" "ec2_app" {
   name = "${local.name}-ec2-app"
   role = aws_iam_role.ec2_app.id

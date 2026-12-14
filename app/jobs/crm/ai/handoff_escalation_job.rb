@@ -66,7 +66,7 @@ class Crm::Ai::HandoffEscalationJob < ApplicationJob
     user = escalation_user(card, conversation, settings[:escalation_user_id])
     return unless escalation_target_ready?(card, settings, user)
 
-    return unless assign_user(conversation, user)
+    return unless assign_user(conversation, user, card)
 
     conversation.dispatch_bot_handoff_event
     stamp_escalation!(card, cycle, user.id)
@@ -164,10 +164,11 @@ class Crm::Ai::HandoffEscalationJob < ApplicationJob
   end
 
   # Uma gravação só (#1454): atribuir e depois "passar" na mesma transação fazia o after_commit perder o ASSIGNEE_CHANGED.
-  def assign_user(conversation, user)
+  # #3299: a escalada entra no registro de passagens com motivo próprio (antes saía como uma atribuição sem ninguém).
+  def assign_user(conversation, user, card)
     return false unless Crm::Entrega::Atribuicao.aplicar(conversation, user)
 
-    conversation.save!
+    Crm::Passagens.com_motivo(Crm::Passagens::Razao::ESCALADA, card: card) { conversation.save! }
   end
 
   def escalation_user(card, conversation, user_id)

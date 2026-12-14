@@ -28,33 +28,43 @@ RSpec.describe Autonomia::Agents::Operate::Responder do
     let(:answerer) { instance_double(Autonomia::Agents::Answerer, answer: nil) }
     let(:responder) { described_class.new(conversation: conversation, agent_inbox: agent_inbox) }
 
-    it 'uses the preceding question for a numeric reply while preserving the full model history' do
+    it 'searches with the question rewritten from the conversation while preserving the full model history' do
       create(:message, account: account, conversation: conversation, message_type: :incoming, content: 'Quero analisar amostras')
       create(:message, account: account, conversation: conversation, message_type: :outgoing, content: 'Qual prazo voce prefere?')
       create(:message, account: account, conversation: conversation, message_type: :incoming, content: '3')
+      allow(Autonomia::Agents::RetrievalQuery).to receive(:reescrever).and_return('analise de amostras com prazo de 3 dias')
       original_history = responder.send(:history)
       expect(Autonomia::Agents::Answerer).to receive(:new).with(
-        hash_including(query: '3', history: original_history, retrieval_query: "3\nQuero analisar amostras\nQual prazo voce prefere?")
+        hash_including(query: '3', history: original_history, retrieval_query: ['3', 'analise de amostras com prazo de 3 dias'])
       ).and_return(answerer)
 
       responder.send(:answer)
 
+      expect(Autonomia::Agents::RetrievalQuery).to have_received(:reescrever) do |conversa:, mensagem:, **|
+        expect(conversa.pluck(:content)).to eq(['Quero analisar amostras', 'Qual prazo voce prefere?'])
+        expect(mensagem).to eq('3')
+      end
       expect(original_history.last).to eq(role: 'user', content: '3')
     end
 
-    it 'excludes all current incoming messages from the search history for a negative reply' do
+    # #3211: with conversa_espera_a_fala (on by default) the query is the whole burst; this example checks the last message.
+    it 'excludes all current incoming messages from the search conversation' do
+      desligar_paridade!(agent, 'conversa_espera_a_fala')
       create(:message, account: account, conversation: conversation, message_type: :incoming, content: 'Como configuro o plano Equipe?')
       create(:message, account: account, conversation: conversation, message_type: :outgoing, content: 'Voce sabe importar seus usuarios?')
       create(:message, account: account, conversation: conversation, message_type: :incoming, content: 'Ainda nao configurei')
       create(:message, account: account, conversation: conversation, message_type: :incoming, content: 'não')
+      allow(Autonomia::Agents::RetrievalQuery).to receive(:reescrever).and_return('importar usuarios no plano Equipe')
       original_history = responder.send(:history)
-      expected_query = "não\nComo configuro o plano Equipe?\nVoce sabe importar seus usuarios?"
       expect(Autonomia::Agents::Answerer).to receive(:new).with(
-        hash_including(query: 'não', history: original_history, retrieval_query: expected_query)
+        hash_including(query: 'não', history: original_history, retrieval_query: ['não', 'importar usuarios no plano Equipe'])
       ).and_return(answerer)
 
       responder.send(:answer)
 
+      expect(Autonomia::Agents::RetrievalQuery).to have_received(:reescrever) do |conversa:, **|
+        expect(conversa.pluck(:content)).to eq(['Como configuro o plano Equipe?', 'Voce sabe importar seus usuarios?'])
+      end
       expect(original_history.last(2).pluck(:content)).to eq(['Ainda nao configurei', 'não'])
     end
 
@@ -62,13 +72,15 @@ RSpec.describe Autonomia::Agents::Operate::Responder do
       create(:message, account: account, conversation: conversation, message_type: :incoming, content: '3')
       original_history = responder.send(:history)
       expect(Autonomia::Agents::Answerer).to receive(:new).with(
-        hash_including(query: '3', history: original_history, retrieval_query: '3')
+        hash_including(query: '3', history: original_history, retrieval_query: ['3'])
       ).and_return(answerer)
 
       responder.send(:answer)
+
+      expect(Autonomia::Agents::RetrievalQuery).not_to have_received(:reescrever)
     end
 
-    it 'keeps a team message mapped as user instead of reusing an older assistant question' do
+    it 'keeps a team message mapped as user in the search conversation' do
       Autonomia::Agents::Fase2.ligar!(account)
       teammate = create(:user, account: account, role: :agent)
       create(:message, account: account, conversation: conversation, message_type: :incoming, content: 'Quero analisar amostras')
@@ -79,11 +91,16 @@ RSpec.describe Autonomia::Agents::Operate::Responder do
       create(:message, account: account, conversation: conversation, message_type: :incoming, content: '3')
       original_history = responder.send(:history)
       expect(Autonomia::Agents::Answerer).to receive(:new).with(
-        hash_including(query: '3', history: original_history, retrieval_query: '3')
+        hash_including(query: '3', history: original_history, retrieval_query: ['3'])
       ).and_return(answerer)
 
       responder.send(:answer)
 
+      expect(Autonomia::Agents::RetrievalQuery).to have_received(:reescrever) do |conversa:, **|
+        # A mensagem da equipe vai com a moldura (MolduraDaEquipe), como no histórico do modelo.
+        expect(conversa.last[:role]).to eq('user')
+        expect(conversa.last[:content]).to include('da equipe, escreveu ao cliente').and end_with('Estou conferindo uma nova solicitacao.')
+      end
       expect(original_history[-2][:role]).to eq('user')
     end
   end
@@ -317,6 +334,51 @@ RSpec.describe Autonomia::Agents::Operate::Responder do
       described_class.new(conversation: conversation, agent_inbox: agent_inbox).perform
 
       expect(Autonomia::Agents::AgentEvent.skipped_audience.count).to eq(1)
+    end
+  end
+
+  # #3273 (T15): só o contratado com `rele_anexos` no catálogo relê os anexos de turnos anteriores.
+  describe 'anexos anteriores da conversa' do
+    let(:pdf) { Rails.root.join('spec/assets/sample.pdf') }
+
+    around { |example| with_modified_env(AI_AGENT_MEDIA: 'true') { example.run } }
+
+    def pdf_num_turno_anterior
+      anterior = create(:message, account: account, conversation: conversation, message_type: :incoming, content: 'segue a apólice')
+      anexo = anterior.attachments.new(account_id: account.id, file_type: :file)
+      anexo.file.attach(io: File.open(pdf), filename: 'apolice.pdf', content_type: 'application/pdf')
+      anexo.save!
+      create(:message, account: account, conversation: conversation, message_type: :outgoing, content: 'Recebi.')
+    end
+
+    def turno_depois_de_um_pdf(dono: agent)
+      vinculo = Autonomia::Agents::AgentInbox.create!(agent: dono, inbox: inbox, account: account, agent_bot: agent_bot)
+      pdf_num_turno_anterior
+      abriu = create(:message, account: account, conversation: conversation, message_type: :incoming, content: 'cota aí')
+      described_class.new(conversation: conversation, agent_inbox: vinculo, reply_to_message_id: abriu.id)
+    end
+
+    it 'agente sem rele_anexos não lê anexo anterior' do
+      allow(Autonomia::Agents::Contratados::AnexosAnteriores).to receive(:completar).and_call_original
+
+      media = turno_depois_de_um_pdf.send(:media)
+
+      expect(media.documents).to be_empty
+      expect(Autonomia::Agents::Contratados::AnexosAnteriores).not_to have_received(:completar)
+    end
+
+    it 'o contratado com rele_anexos lê o PDF do turno anterior, pelo delivery do turno' do
+      justos = Autonomia::Agents::Agent.create!(account: account, name: 'Agente', agent_type: 'sdr', status: :active, enabled: true,
+                                                instruction: 'Atenda.', config: { 'contratado' => { 'modelo' => 'seguro_auto_justos' } })
+      allow(Autonomia::Agents::Contratados::AnexosAnteriores).to receive(:completar).and_call_original
+      responder = turno_depois_de_um_pdf(dono: justos)
+
+      documento = responder.send(:media).documents.sole
+      expect(documento[:name]).to eq('apolice.pdf')
+      expect(documento[:text]).to be_present
+      expect(documento[:enviado_em]).to be_present
+      expect(Autonomia::Agents::Contratados::AnexosAnteriores).to have_received(:completar)
+        .with(Autonomia::Agents::Operate::MessageMedia::EMPTY, agent: justos, delivery: responder.send(:delivery))
     end
   end
 end

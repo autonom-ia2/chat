@@ -108,6 +108,12 @@ RSpec.describe Autonomia::Agents::Specialist do
       expect(recusa(marcado, ajudante)).to include(a_string_including(I18n.t('autonomia.agents.ajudante.principal_ajudante')))
     end
 
+    it 'recusa como principal o agente que só responde comentários (#3306)' do
+      bia = criar_principal(conta, nome: 'Bia', config: { 'with_knowledge' => false, 'papel' => 'comentarios' })
+
+      expect(recusa(bia, ajudante)).to include(a_string_including(I18n.t('autonomia.agents.ajudante.principal_so_comentarios')))
+    end
+
     it 'recusa o agente apontando para si mesmo' do
       expect(recusa(principal, principal)).to be_present
     end

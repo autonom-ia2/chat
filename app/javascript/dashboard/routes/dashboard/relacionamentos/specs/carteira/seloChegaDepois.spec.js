@@ -36,10 +36,25 @@ vi.mock('../../lista/usePermissoesDaLista', async () => {
       podeEtiquetar: ref(false),
       podeApagar: ref(false),
       podeTrazer: ref(false),
+      podeEditar: ref(false),
+      podeExportar: ref(false),
     }),
   };
 });
+// #3062 — a ordem da aba Pessoas fica nas preferências do usuário (store).
+vi.mock('dashboard/composables/useUISettings', () => ({
+  useUISettings: () => ({
+    uiSettings: { value: {} },
+    updateUISettings: vi.fn(),
+  }),
+}));
 vi.mock('dashboard/api/labels', () => ({ default: { get: vi.fn() } }));
+// #3168 — a lista pergunta à loja se a conta tem "Este contato é" (a Relação
+// de "Por outra informação"): aqui, não tem.
+vi.mock('dashboard/composables/store', async () => {
+  const { ref } = await import('vue');
+  return { useMapGetter: () => ref(undefined) };
+});
 vi.mock('vue-router', async () => {
   const { reactive } = await import('vue');
   const rota = reactive({ query: {}, name: 'relationships_home' });

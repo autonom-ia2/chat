@@ -72,7 +72,7 @@ class Crm::Ai::LeitorDeMidia
     return unless ligada?(conversation.account)
 
     ate_em = Crm::Ai::ReservaDaMidia::ESPERA_EM_LINHA.from_now
-    conversation.messages.incoming.where(id: ..message.id).where(com_anexo)
+    conversation.messages.sem_importadas.incoming.where(id: ..message.id).where(com_anexo)
                 .reorder(id: :desc).limit(MAX_MENSAGENS_DA_RAJADA).each { |mensagem| ler_em_linha(mensagem, ate_em) }
   rescue StandardError => e
     ChatwootExceptionTracker.new(e).capture_exception

@@ -672,7 +672,7 @@ describe('MudarConversando', () => {
       const grupo = no('[data-opcoes]');
       expect(grupo.getAttribute('role')).toBe('group');
       expect(grupo.getAttribute('aria-label')).toBe(
-        'AGENTS.JORNADA.PAGINA.MUDAR_VISTA.OPCOES_ROTULO'
+        'AGENTS.JORNADA.COMUM.RESPOSTAS_PRONTAS'
       );
       const botoes = todos('[data-opcoes] button');
       expect(botoes.map(botao => botao.textContent.trim())).toEqual(OPCOES);

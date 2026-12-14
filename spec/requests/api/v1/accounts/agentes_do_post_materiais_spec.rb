@@ -117,6 +117,20 @@ RSpec.describe 'Agentes: o material só do post', type: :request do
       expect(response.parsed_body['error']).to eq('no_agent')
     end
 
+    it 'o escolhido do cuidado lê; excluído, 422 no_agent, e não passa a vez ao da caixa (#3306)', :aggregate_failures do
+      na_porta(instagram.inbox, 'Ana')
+      bia = Autonomia::Agents::Agent.create!(account: account, name: 'Bia', agent_type: 'custom', status: :active, enabled: true)
+      care.update!(agent: bia)
+
+      anexar(care)
+      expect(care.sources.sole.agent).to eq(bia)
+
+      Autonomia::Agents::SoftDelete.new(agent: bia, actor: nil).perform
+      outro = Rack::Test::UploadedFile.new(StringIO.new('Trocas em 7 dias.'), 'text/plain', original_filename: 'Trocas.txt')
+      expect { anexar(care, outro) }.not_to change(Autonomia::Agents::Source, :count)
+      expect(response.parsed_body['error']).to eq('no_agent')
+    end
+
     it 'arquivo de tipo que não se lê (ou foto): 422 invalid_file' do
       na_porta(instagram.inbox, 'Ana')
       foto = Rack::Test::UploadedFile.new(StringIO.new('x'), 'image/png', original_filename: 'foto.png')

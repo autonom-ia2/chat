@@ -9,7 +9,6 @@ import { useAdmin } from 'dashboard/composables/useAdmin';
 import { useNumerosDaSemana } from '../composables/useNumerosDaSemana';
 import { useAgenteIaPorCaixa } from '../composables/useAgenteIaPorCaixa';
 import { useCanaisOcupados } from '../composables/useCanaisOcupados';
-import { usePermissoesDaJornada } from '../composables/usePermissoesDaJornada';
 import {
   ESTADO,
   canaisDoAgente,
@@ -23,29 +22,26 @@ import {
   canaisDoAgenteDeOutroSistema,
 } from '../utils/outroSistema';
 import { caixasDaEquipe } from '../utils/ondeTrabalha';
-import { MODELOS, MODELO_DO_MEU_JEITO } from '../constants/modelos';
-import { ATUACAO_INTERNA_NA_QUERY } from '../constants/criacao';
+import { GAVETA, ehContratado } from '../utils/pagina';
 import AgentesHeroi from '../components/AgentesHeroi.vue';
+import CriarEmPassos from '../components/CriarEmPassos.vue';
 import AgenteCartao from '../components/AgenteCartao.vue';
-import ModeloCartao from '../components/ModeloCartao.vue';
 import AgenteBotao from '../components/AgenteBotao.vue';
 import AgenteErro from '../components/AgenteErro.vue';
 import AgenteConfirmacao from '../components/AgenteConfirmacao.vue';
 import AgenteOutroSistemaCartao from '../components/AgenteOutroSistemaCartao.vue';
 import AgentePostCartao from '../components/AgentePostCartao.vue';
-import CriarTipoDeAgente from '../components/criar/CriarTipoDeAgente.vue';
 import { useAgentesDoPost } from '../composables/useAgentesDoPost';
 
 // #1181 — lista nova de Agentes (protótipo T01 e T02), atrás da flag autonomia_agents_journey.
-// T01 (nenhum agente): herói navy com a pergunta, os três modelos e "Do meu jeito".
+// T01 (nenhum agente): o passo 1 de "Criar agente" (#3219, CriarEmPassos no modo `inicio`): a pergunta forte, o que o
+// agente vai fazer e, escolhido o papel, a página "Criar agente" com o passo 2 (o aviso de canal fica lá).
 // T02 (com agentes): herói compacto com a contagem e os cartões na ordem Atendendo → Parado →
 // Cotação → Falta terminar. Números da semana (L1) e nomes dos canais (L2) chegam em paralelo e,
 // se falharem, o cartão só perde a linha correspondente. Quem só vê não tem ação de escrita.
-// "Usar este" e "Do meu jeito" vão ao Construtor com ?modelo=; "Continuar" leva ?agente= (PR2).
-// #1494 — "Copiloto da equipe", abaixo de "Do meu jeito" no herói T01, vai com ?atuacao=interno: o
-// agente ajuda a equipe dentro das conversas e nunca fala com cliente.
+// "Continuar" leva ?agente= (PR2).
 // #1543 — com agentes, "Criar agente" (herói e barra do celular) e "Ver modelos prontos" abrem a
-// página inteira "Criar agente" (AgenteEscolherPage, na rota do Construtor sem query), no lugar
+// página inteira "Criar agente" (AgenteCriarEmPassosPage, na rota do Construtor sem query), no lugar
 // da gaveta.
 // #1369 — os cartões só aparecem quando a L1 e a L2 já responderam (ou falharam). Antes, eles
 // surgiam com a lista e cresciam depois: a linha da semana e o nome do canal chegavam e empurravam
@@ -56,7 +52,6 @@ const { t } = useI18n();
 const store = useStore();
 const router = useRouter();
 const podeGerenciar = useCanManage('autonomia_manage');
-const { podeConectarCanal } = usePermissoesDaJornada();
 const semana = useNumerosDaSemana();
 // #2469 (PR 3a do #2436): o cuidado de cada post ou anúncio vira um cartão no fim da lista, com o filtro "Posts e
 // anúncios" quando há pelo menos um. Ligado conta à parte ("N cuidando de post ou anúncio"); pausado soma nos parados.
@@ -85,10 +80,39 @@ const outrosSistemas = computed(() =>
   porCaixa.value ? agentesDeOutroSistema(bots.value) : []
 );
 
+// O post de um agente que só responde comentários já está no cartão dele: em "Todos" não vira outro cartão nem conta
+// duas vezes. O post cuidado por quem também atende o privado fica como sempre.
+const deComentarios = computed(
+  () =>
+    new Map(
+      agentes.value
+        .filter(agente => agente.so_comentarios)
+        .flatMap(agente =>
+          (agente.cuida || []).map(item => [item.id, estadoDoAgente(agente)])
+        )
+    )
+);
+const cartoesDosPosts = computed(() =>
+  filtro.value === 'posts'
+    ? doPost.cuidados.value
+    : doPost.cuidados.value.filter(({ id }) => !deComentarios.value.has(id))
+);
+const cuidando = computed(
+  () =>
+    doPost.cuidados.value.filter(
+      ({ id, status }) =>
+        status === 'on' && deComentarios.value.get(id) !== ESTADO.PARADO
+    ).length
+);
+const postsPausados = computed(
+  () =>
+    doPost.cuidados.value.filter(
+      ({ id, status }) => status !== 'on' && !deComentarios.value.has(id)
+    ).length
+);
+
 const carregando = ref(true);
 const falhou = ref(false);
-const comecandoModelo = ref(null);
-const modeloQueFalhou = ref(null);
 const confirmacao = ref(null);
 const pendenteExcluir = ref(null);
 const excluindo = ref(false);
@@ -142,7 +166,7 @@ const contagem = computed(() => {
     ...daPlataforma,
     atendendo: daPlataforma.atendendo + outrosAtendendo.value.length,
     parados:
-      daPlataforma.parados + outrosParados.value.length + doPost.pausados.value,
+      daPlataforma.parados + outrosParados.value.length + postsPausados.value,
   };
 });
 const vazia = computed(
@@ -165,18 +189,23 @@ const esperando = computed(
     carregando.value ||
     (!falhou.value && !vazia.value && !leiturasDosCartoes.value)
 );
-const semCanal = computed(() => !(caixas.value || []).length);
 
 // #1433: "N na equipe" só aparece quando há agente da equipe; tema 14 (#1434): "N ajudando", só com ajudante.
 const contagemTexto = computed(() => {
   const { atendendo, naEquipe, ajudando, parados } = contagem.value;
   return [
-    t('AGENTS.JORNADA.LISTA.CONTAGEM_ATENDENDO', { n: atendendo }, atendendo),
-    doPost.cuidando.value
+    atendendo || !cuidando.value
+      ? t(
+          'AGENTS.JORNADA.LISTA.CONTAGEM_ATENDENDO',
+          { n: atendendo },
+          atendendo
+        )
+      : '',
+    cuidando.value
       ? t(
           'AGENTS.AGENTE_DO_POST.CONTAGEM',
-          { n: doPost.cuidando.value },
-          doPost.cuidando.value
+          { n: cuidando.value },
+          cuidando.value
         )
       : '',
     naEquipe
@@ -190,10 +219,6 @@ const contagemTexto = computed(() => {
     .filter(Boolean)
     .join(' · ');
 });
-
-const linkConectarCanal = computed(
-  () => router.resolve({ name: 'settings_inbox_new' }).href
-);
 
 // Mesma tolerância da lista antiga: uma falha passageira (deploy, 502) tenta de novo uma vez antes
 // de mostrar o erro.
@@ -225,55 +250,20 @@ const tentarDeNovo = () => {
   ocupacao.carregar();
 };
 
-const COPILOTO = 'copiloto';
-
-const abrirCriacao = async (chave, query) => {
-  if (comecandoModelo.value) return;
-  comecandoModelo.value = chave;
-  modeloQueFalhou.value = null;
-  try {
-    await router.push({ name: 'autonomia_agents_builder', query });
-  } catch {
-    modeloQueFalhou.value = chave;
-  } finally {
-    comecandoModelo.value = null;
-  }
-};
-
-const usarModelo = chave => abrirCriacao(chave, { modelo: chave });
-const usarCopiloto = () =>
-  abrirCriacao(COPILOTO, { atuacao: ATUACAO_INTERNA_NA_QUERY });
-
 const abrirPaginaCriar = () =>
   router.push({ name: 'autonomia_agents_builder' });
-// #2469: com o cuidado dos comentários na conta, "Criar agente" pergunta antes o tipo (atender conversas ou cuidar dos
-// comentários de um post ou anúncio). Sem ele, ou sem nem o Seus posts nem Anúncios (de onde vem o "Qual post?"), a
-// criação de hoje. #2479: o passo 1 do cuidado aberto daqui volta para Agentes (?de=agentes).
-const criandoTipo = ref(false);
-const criarAgente = () => {
-  if (doPost.comPosts.value || doPost.comAnuncios.value)
-    criandoTipo.value = true;
-  else abrirPaginaCriar();
-};
-const DE_AGENTES = { de: 'agentes' };
-const cuidarDoPost = post =>
-  router.push({
-    name: 'seus_posts_cuidar',
-    params: { postId: post.id },
-    query: { perfil: post.perfil, ...DE_AGENTES },
-  });
-const cuidarDoAnuncio = anuncio =>
-  router.push({
-    name: 'campaigns_meta_ads_cuidar',
-    params: { adId: anuncio.id },
-    query: DE_AGENTES,
-  });
-
 const abrirAgente = agente =>
   router.push({
     name: 'autonomia_agent_panel',
     params: { agentId: agente.id },
   });
+// "1 esperando você" no cartão do agente que só responde comentários: o post que espera ou, com mais de um, os posts. Quem
+// não vê os posts vai para a página do agente.
+const abrirEsperando = (agente, id) => {
+  if (id) abrirPost({ id }, 'esperando');
+  else if (doPost.cuidados.value.length) filtro.value = 'posts';
+  else abrirAgente(agente);
+};
 
 // #1525 — a cotação abre a página do agente, e não o módulo: de lá o "Abrir o agente" voltava para cá, e a
 // corretora não achava onde pôr a Lia num canal. Sem canal, já na escolha de canal (o `:tab` channels, o fluxo da
@@ -297,6 +287,17 @@ const soltarContinuar = () => {
   continuando.value = null;
 };
 
+// #3211 (R16) — o rascunho do agente contratado termina na própria página (o acesso e o canal, na gaveta do
+// contratado), nunca no Construtor, que recusa o contratado com 422.
+const rotaDeContinuar = agente =>
+  ehContratado(agente)
+    ? {
+        name: 'autonomia_agent_panel',
+        params: { agentId: agente.id },
+        query: { gaveta: GAVETA.CONTRATADO },
+      }
+    : { name: 'autonomia_agents_builder', query: { agente: agente.id } };
+
 const continuar = async agente => {
   if (continuando.value) return;
   tentativaDeContinuar += 1;
@@ -307,10 +308,7 @@ const continuar = async agente => {
     ESPERA_MAXIMA_DO_CONSTRUTOR_MS
   );
   try {
-    await router.push({
-      name: 'autonomia_agents_builder',
-      query: { agente: agente.id },
-    });
+    await router.push(rotaDeContinuar(agente));
   } finally {
     if (minha === tentativaDeContinuar) soltarContinuar();
   }
@@ -396,84 +394,8 @@ onBeforeUnmount(() => {
       class="relative flex flex-col w-full gap-6 px-4 py-6 pb-8 mx-auto md:px-6 md:pb-6"
       :class="vazia ? 'max-w-5xl' : 'max-w-6xl'"
     >
-      <!-- T01 · nenhum agente ainda -->
-      <AgentesHeroi
-        v-if="vazia"
-        :titulo="t('AGENTS.JORNADA.HEROI.TITULO')"
-        :texto="
-          podeGerenciar
-            ? t('AGENTS.JORNADA.MODELOS.ESCOLHA')
-            : t('AGENTS.JORNADA.HEROI.SO_VER')
-        "
-      >
-        <ul
-          :aria-label="t('AGENTS.JORNADA.MODELOS.ROTULO')"
-          class="grid grid-cols-1 gap-4 p-0 m-0 list-none md:grid-cols-3"
-        >
-          <ModeloCartao
-            v-for="modelo in MODELOS"
-            :key="modelo.chave"
-            :modelo="modelo"
-            :pode-usar="podeGerenciar"
-            :comecando="comecandoModelo === modelo.chave"
-            :bloqueado="!!comecandoModelo && comecandoModelo !== modelo.chave"
-            :falhou="modeloQueFalhou === modelo.chave"
-            @usar="usarModelo"
-          />
-        </ul>
-        <div
-          v-if="semCanal"
-          data-sem-canal
-          class="flex flex-col gap-2 p-4 text-sm rounded-2xl bg-n-amber-2 text-n-slate-12"
-        >
-          <p class="m-0">{{ t('AGENTS.JORNADA.HEROI.SEM_CANAL') }}</p>
-          <a
-            v-if="podeConectarCanal"
-            :href="linkConectarCanal"
-            target="_blank"
-            rel="noopener noreferrer"
-            class="relative inline-flex items-center gap-1 font-semibold underline min-h-11 w-fit text-n-slate-12 focus-visible:outline focus-visible:outline-2 focus-visible:outline-n-blue-11"
-          >
-            {{ t('AGENTS.JORNADA.HEROI.CONECTAR_CANAL') }}
-            <span class="i-lucide-external-link size-4" aria-hidden="true" />
-            <span class="sr-only">{{
-              t('AGENTS.JORNADA.COMUM.NOVA_ABA')
-            }}</span>
-          </a>
-          <p v-else class="m-0 text-n-slate-11">
-            {{ t('AGENTS.JORNADA.HEROI.SEM_CANAL_SEM_PERMISSAO') }}
-          </p>
-        </div>
-        <div
-          v-if="podeGerenciar"
-          class="flex flex-col gap-3 pt-5 border-t border-white/15"
-        >
-          <p class="m-0">
-            <button
-              data-do-meu-jeito
-              type="button"
-              class="px-0 text-base font-semibold text-white underline text-start min-h-11 focus-visible:outline focus-visible:outline-2 focus-visible:outline-white"
-              @click="usarModelo(MODELO_DO_MEU_JEITO)"
-            >
-              {{ t('AGENTS.JORNADA.MODELOS.DO_MEU_JEITO') }}
-            </button>
-          </p>
-          <p class="flex flex-col m-0">
-            <button
-              data-copiloto
-              type="button"
-              aria-describedby="copiloto-heroi-texto"
-              class="px-0 text-base font-semibold text-white underline text-start min-h-11 focus-visible:outline focus-visible:outline-2 focus-visible:outline-white"
-              @click="usarCopiloto"
-            >
-              {{ t('AGENTS.JORNADA.MODELOS.COPILOTO') }}
-            </button>
-            <span id="copiloto-heroi-texto" class="text-sm text-white/80">
-              {{ t('AGENTS.JORNADA.MODELOS.COPILOTO_TEXTO') }}
-            </span>
-          </p>
-        </div>
-      </AgentesHeroi>
+      <!-- T01 · nenhum agente ainda: o passo 1 de "Criar agente" (#3219) -->
+      <CriarEmPassos v-if="vazia" inicio />
 
       <!-- T02 · lista (também carregando e erro) -->
       <template v-else>
@@ -501,7 +423,7 @@ onBeforeUnmount(() => {
               tamanho="lg"
               icone="i-lucide-plus"
               class="hidden md:inline-flex"
-              @click="criarAgente"
+              @click="abrirPaginaCriar"
             >
               {{ t('AGENTS.JORNADA.LISTA.CRIAR') }}
             </AgenteBotao>
@@ -601,10 +523,11 @@ onBeforeUnmount(() => {
                 @abrir-cotacao="abrirCotacao"
                 @continuar="continuar"
                 @excluir="pedirExclusao"
+                @abrir-esperando="abrirEsperando(agente, $event)"
               />
             </template>
             <AgentePostCartao
-              v-for="cuidado in doPost.cuidados.value"
+              v-for="cuidado in cartoesDosPosts"
               :key="`post-${cuidado.id}`"
               :cuidado="cuidado"
               :href="hrefDoPost(cuidado)"
@@ -641,7 +564,7 @@ onBeforeUnmount(() => {
             tamanho="xl"
             bloco
             icone="i-lucide-plus"
-            @click="criarAgente"
+            @click="abrirPaginaCriar"
           >
             {{ t('AGENTS.JORNADA.LISTA.CRIAR') }}
           </AgenteBotao>
@@ -657,15 +580,6 @@ onBeforeUnmount(() => {
       :carregando="excluindo"
       @confirmar="excluir"
       @fechada="aoFecharConfirmacao"
-    />
-    <CriarTipoDeAgente
-      v-if="criandoTipo"
-      :com-posts="doPost.comPosts.value"
-      :com-anuncios="doPost.comAnuncios.value"
-      @fechar="criandoTipo = false"
-      @atender="abrirPaginaCriar"
-      @post="cuidarDoPost"
-      @anuncio="cuidarDoAnuncio"
     />
   </div>
 </template>

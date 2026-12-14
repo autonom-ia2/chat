@@ -1,9 +1,10 @@
 import { nextTick, reactive, ref } from 'vue';
 import { mount, flushPromises } from '@vue/test-utils';
 import GavetaOQueSabe from '../../components/pagina/GavetaOQueSabe.vue';
-import { MAX_ARQUIVO, MAX_FOTO } from '../../utils/pagina';
+import { MAX_ARQUIVO, MAX_FONTES, MAX_FOTO } from '../../utils/pagina';
+import { comFila } from './filaDaPagina';
 
-// T09 · O que sabe: arquivos e sites em palavras (sem nota nem %), mandar arquivo (até 25 MB) ou site,
+// T09 · O que sabe: arquivos e sites em palavras (sem nota nem %), mandar arquivo (até 25 ou 50 MB, conforme o formato) ou site,
 // ler de novo, tirar com confirmação, erro padrão e as perguntas de clientes (FAQ que já existe).
 const store = vi.hoisted(() => ({ dispatch: vi.fn(), state: null }));
 vi.mock('dashboard/composables/store', async () => {
@@ -44,13 +45,13 @@ const preparar = (fontes = []) => {
 const montar = props =>
   mount(GavetaOQueSabe, {
     attachTo: document.body,
-    props: {
+    props: comFila({
       agente: { id: 7, name: 'Bia' },
       nome: 'Bia',
       podeGerenciar: true,
       fontes: store.state['autonomiaSources/getKnowledgeSources'],
       ...props,
-    },
+    }),
   });
 
 const escolherArquivo = arquivo => {
@@ -155,11 +156,18 @@ describe('GavetaOQueSabe', () => {
       const wrapper = montar({ fase2: true });
       await nextTick();
 
-      const problemas = todos('[data-problema]').map(p => p.textContent);
-      expect(problemas[0]).toContain('A foto saiu cortada.');
-      expect(problemas[1]).toContain('SABE.ATENCAO_TEXTO');
-      expect(todos('[data-mandar-outro]')).toHaveLength(2);
-      expect(no('[data-fonte]').textContent).not.toContain('SABE.FALHA_TEXTO');
+      // #3675 — o primeiro está no cartão: o motivo e o botão ficam lá, e a linha dele aponta para o cartão.
+      expect(no('[data-um-problema] [data-texto]').textContent).toContain(
+        'A foto saiu cortada.'
+      );
+      const [primeira, segunda] = todos('[data-fonte]');
+      expect(primeira.querySelector('[data-problema]')).toBeNull();
+      expect(primeira.querySelector('[data-passo-no-cartao]')).not.toBeNull();
+      expect(segunda.querySelector('[data-problema]').textContent).toContain(
+        'SABE.ATENCAO_TEXTO'
+      );
+      expect(todos('[data-fonte] [data-mandar-outro]')).toHaveLength(1);
+      expect(primeira.textContent).not.toContain('SABE.FALHA_TEXTO');
       wrapper.unmount();
     });
 
@@ -343,10 +351,20 @@ describe('GavetaOQueSabe', () => {
     await clicar('[data-mandar]');
     expect(no('[data-adicionar]')).not.toBeNull();
 
-    escolherArquivo({ name: 'grande.pdf', size: MAX_ARQUIVO + 1 });
+    escolherArquivo({ name: 'grande.txt', size: MAX_ARQUIVO + 1 });
     await flushPromises();
-    expect(no('[data-erro-arquivo]').textContent).toContain('SABE.GRANDE');
+    expect(no('[data-erro-arquivo]').textContent).toContain('SABE.GRANDE_ATE');
     expect(store.dispatch).not.toHaveBeenCalled();
+
+    // #3540 — Word, PowerPoint, planilha e PDF vão até 50 MB; o servidor confere de novo.
+    const word = { name: 'manual.DOCX', size: MAX_ARQUIVO + 1 };
+    escolherArquivo(word);
+    await flushPromises();
+    expect(store.dispatch).toHaveBeenCalledWith('autonomiaSources/create', {
+      agentId: 7,
+      descriptor: { file: word, kind: 'knowledge' },
+    });
+    store.dispatch.mockClear();
 
     const arquivo = { name: 'precos.pdf', size: 10 };
     escolherArquivo(arquivo);
@@ -597,6 +615,44 @@ describe('GavetaOQueSabe', () => {
     wrapper.unmount();
   });
 
+  // #3211 — o agente contratado: a base é a oficial da seguradora, mantida pela Autonom.ia. Quem gerencia lê a lista,
+  // sem mandar, tirar, ler de novo nem conferir perguntas (a API recusa; a tela não oferece).
+  it('lists the base without any writing button when it is read-only', async () => {
+    preparar([fonte(3, { status: 'failed' }), fonte(4)]);
+    const wrapper = montar({ somenteLeitura: true, perguntas: [{ id: 1 }] });
+    await nextTick();
+    expect(todos('[data-fonte]')).toHaveLength(2);
+    expect(no('[data-mandar]')).toBeNull();
+    expect(no('[data-adicionar]')).toBeNull();
+    expect(no('[data-mandar-outro]')).toBeNull();
+    expect(no('[data-fonte] [aria-haspopup="menu"]')).toBeNull();
+    expect(no('[data-perguntas]')).toBeNull();
+    wrapper.unmount();
+  });
+
+  // #3505: no contratado, a gaveta diz quem cuida do material e onde a corretora conta o que é dela.
+  it('says the hired agent material is official and where to write the brokerage notes', async () => {
+    preparar([fonte(4)]);
+    const contratado = montar({
+      somenteLeitura: true,
+      agente: {
+        id: 7,
+        name: 'Bia',
+        contratado: { modelo: 'seguro_auto_justos' },
+      },
+    });
+    await nextTick();
+    expect(no('[data-sabe-oficial]').textContent).toContain(
+      'JUSTOS.PAGINA.SABE_OFICIAL'
+    );
+    contratado.unmount();
+
+    const comum = montar({});
+    await nextTick();
+    expect(no('[data-sabe-oficial]')).toBeNull();
+    comum.unmount();
+  });
+
   it('shows the read error with a retry', async () => {
     const wrapper = montar({ erroLer: true });
     await clicar('[data-erro-ler] button');
@@ -645,16 +701,14 @@ describe('GavetaOQueSabe', () => {
     });
   });
 
-  // #1426 (4b) — com as conferências (Fase 2, fora da Lia): o "um problema por vez" e o autoteste no topo.
-  describe('conferências e autoteste', () => {
-    const conferenciasCom = ({ problemas = [], autoteste = null } = {}) => ({
+  // #1426 (4b) — com as conferências (Fase 2, fora da Lia): o "um problema por vez" no topo.
+  describe('conferências', () => {
+    const conferenciasCom = ({ problemas = [] } = {}) => ({
       problemas: ref(problemas),
-      autoteste: ref(autoteste),
       lido: ref(true),
       erro: ref(false),
       ler: vi.fn(),
       resolver: vi.fn().mockResolvedValue(),
-      pedirAutoteste: vi.fn().mockResolvedValue(),
     });
     const PRONTA = fonte(4, {
       review: { status: 'accepted', reviewed_at: '2026-10-19T12:00:00Z' },
@@ -680,19 +734,14 @@ describe('GavetaOQueSabe', () => {
       preparar([PRONTA]);
       const wrapper = montar({ fase2: true });
       expect(no('[data-um-problema]')).toBeNull();
-      expect(no('[data-autoteste]')).toBeNull();
       wrapper.unmount();
     });
 
-    it('mostra o cartão e o autoteste; a linha do material da contradição segue "Pronto" (não reprova)', () => {
+    it('mostra o cartão; a linha do material da contradição segue "Pronto" (não reprova)', () => {
       preparar([PRONTA]);
-      const conferencias = conferenciasCom({
-        problemas: [CONTRADICAO],
-        autoteste: { estado: 'nunca', resultados: [] },
-      });
+      const conferencias = conferenciasCom({ problemas: [CONTRADICAO] });
       const wrapper = montar({ fase2: true, conferencias });
       expect(no('[data-um-problema]').dataset.tipo).toBe('contradicao');
-      expect(no('[data-autoteste]').dataset.estado).toBe('nunca');
       expect(no('[data-tudo-certo]')).toBeNull();
       expect(no('[data-fonte]').dataset.estado).toBe('pronto');
       wrapper.unmount();
@@ -716,23 +765,60 @@ describe('GavetaOQueSabe', () => {
       wrapper.unmount();
     });
 
-    it('páginas de fora: "mandar o resto" acrescenta um arquivo sem tirar o lido', async () => {
+    // #3540 — o arquivo novo leva o lido em parte (`continuaDe`), e o cartão sai assim que ele chega.
+    it('páginas de fora: "mandar o resto" acrescenta um arquivo sem tirar o lido, e a página tira o cartão', async () => {
       preparar([PRONTA]);
       const conferencias = conferenciasCom({ problemas: [PAGINAS] });
       const wrapper = montar({ fase2: true, conferencias });
-      await clicar('[data-acao="mandar-novo"]');
+      await clicar('[data-acao="mandar-resto"]');
       escolherArquivo(
         new File(['x'], 'resto.pdf', { type: 'application/pdf' })
       );
       await flushPromises();
       expect(store.dispatch).toHaveBeenCalledWith(
         'autonomiaSources/create',
-        expect.objectContaining({ agentId: 7 })
+        expect.objectContaining({
+          agentId: 7,
+          descriptor: expect.objectContaining({
+            continuaDe: PAGINAS.fontes[0],
+          }),
+        })
       );
+      // A página tira o cartão da fila (`continuou`), como no site.
+      expect(wrapper.emitted('continuou')).toEqual([[PAGINAS.fontes[0]]]);
       expect(store.dispatch).not.toHaveBeenCalledWith(
         'autonomiaSources/remove',
         expect.anything()
       );
+      wrapper.unmount();
+    });
+
+    // #3540 — "Já contei o que falta" pede confirmação (o cartão sai até a próxima leitura), e o aviso vem sozinho, sem o
+    // "Tudo certo" ao lado.
+    it('páginas de fora: "já contei" confirma antes, tira o cartão e avisa com o que Bia responde', async () => {
+      preparar([PRONTA]);
+      const conferencias = conferenciasCom({ problemas: [PAGINAS] });
+      conferencias.resolver.mockImplementation(async () => {
+        conferencias.problemas.value = [];
+      });
+      const wrapper = montar({ fase2: true, conferencias, podeContar: true });
+      await clicar('[data-acao="ja-contei"]');
+      expect(conferencias.resolver).not.toHaveBeenCalled();
+      const sim = todos('[data-confirmar]').find(
+        botao =>
+          botao.textContent.trim() ===
+          'AGENTS.JORNADA.PAGINA.MATERIAL.PROBLEMA.PAGINAS.CONFIRMAR'
+      );
+      sim.click();
+      await flushPromises();
+      expect(conferencias.resolver).toHaveBeenCalledWith(
+        'paginas-4',
+        'ja_contei'
+      );
+      expect(no('[data-aviso-do-cartao]').textContent.trim()).toBe(
+        'AGENTS.JORNADA.PAGINA.MATERIAL.PROBLEMA.PAGINAS.PRONTO'
+      );
+      expect(no('[data-tudo-certo]')).toBeNull();
       wrapper.unmount();
     });
 
@@ -769,37 +855,6 @@ describe('GavetaOQueSabe', () => {
       wrapper.unmount();
     });
 
-    it('testar de novo além do limite: o texto do servidor ao lado, sem quebrar', async () => {
-      preparar([PRONTA]);
-      const conferencias = conferenciasCom({
-        autoteste: { estado: 'pronto', resultados: [] },
-      });
-      conferencias.pedirAutoteste.mockRejectedValue({
-        response: {
-          status: 429,
-          data: { error: 'Espere um pouco para testar de novo.' },
-        },
-      });
-      const wrapper = montar({ fase2: true, conferencias });
-      await clicar('[data-testar-de-novo]');
-      expect(no('[data-erro-conferencia]').textContent).toContain(
-        'Espere um pouco para testar de novo.'
-      );
-      expect(no('[data-testar-de-novo]')).not.toBeNull();
-      wrapper.unmount();
-    });
-
-    it('testar de novo pede o autoteste', async () => {
-      preparar([PRONTA]);
-      const conferencias = conferenciasCom({
-        autoteste: { estado: 'parado', resultados: [] },
-      });
-      const wrapper = montar({ fase2: true, conferencias });
-      await clicar('[data-testar-de-novo]');
-      expect(conferencias.pedirAutoteste).toHaveBeenCalled();
-      wrapper.unmount();
-    });
-
     it('"tudo certo" só sem problema e com todo material pronto', () => {
       preparar([PRONTA]);
       const wrapper = montar({ fase2: true, conferencias: conferenciasCom() });
@@ -810,6 +865,141 @@ describe('GavetaOQueSabe', () => {
       const lendo = montar({ fase2: true, conferencias: conferenciasCom() });
       expect(no('[data-tudo-certo]')).toBeNull();
       lendo.unmount();
+    });
+  });
+
+  // #3532 — na página do agente pronto: "Contar na conversa" abre "Mudar {nome}" (o mesmo `corrigir` do cartão) só no
+  // agente que aceita mudar conversando, e "Corrigir o endereço" troca o site que não existe pelo corrigido.
+  describe('com o motivo do servidor', () => {
+    const quebrado = fonte(5, {
+      source_type: 'link',
+      reference: 'https://loja.com.br/precos',
+      status: 'failed',
+      motivo: 'site_nao_existe',
+      review: { status: 'needs_review', reviewed_at: null },
+    });
+    const fechado = fonte(6, {
+      source_type: 'link',
+      reference: 'https://loja.com.br',
+      status: 'failed',
+      motivo: 'site_fechado',
+    });
+
+    it('leads to "Mudar" only on an agent that changes by conversation', async () => {
+      preparar([fechado]);
+      const wrapper = montar({ podeContar: true });
+      await clicar('[data-acao="contar"]');
+      expect(wrapper.emitted('corrigir')).toHaveLength(1);
+      wrapper.unmount();
+
+      const semConversa = montar();
+      expect(no('[data-acao="contar"]')).toBeNull();
+      expect(no('[data-acao="arquivo"]')).not.toBeNull();
+      semConversa.unmount();
+    });
+
+    it('fixes the address: the field comes filled, the corrected site goes in and the old one goes out', async () => {
+      preparar([quebrado]);
+      const wrapper = montar();
+      await clicar('[data-acao="endereco"]');
+      const campo = no('[data-site]');
+      expect(campo.value).toBe('https://loja.com.br/precos');
+      campo.value = 'https://loja.com.br/tabela';
+      campo.dispatchEvent(new Event('input'));
+      await clicar('[data-mandar-site]');
+      expect(store.dispatch.mock.calls.map(chamada => chamada[0])).toEqual([
+        'autonomiaSources/create',
+        'autonomiaSources/remove',
+      ]);
+      expect(store.dispatch.mock.calls[1][1]).toEqual({
+        agentId: 7,
+        sourceId: 5,
+      });
+      wrapper.unmount();
+    });
+
+    it('with the base full, takes the broken site out first, or the server would refuse the corrected one', async () => {
+      const cheia = Array.from({ length: MAX_FONTES - 1 }, (_, i) =>
+        fonte(100 + i)
+      );
+      preparar([quebrado, ...cheia]);
+      const wrapper = montar();
+      await clicar('[data-acao="endereco"]');
+      const campo = no('[data-site]');
+      campo.value = 'https://loja.com.br/tabela';
+      campo.dispatchEvent(new Event('input'));
+      await clicar('[data-mandar-site]');
+      expect(store.dispatch.mock.calls.map(chamada => chamada[0])).toEqual([
+        'autonomiaSources/remove',
+        'autonomiaSources/create',
+      ]);
+      expect(no('[data-erro-arquivo]')).toBeNull();
+      wrapper.unmount();
+    });
+
+    it('with the base full, a material still in use is not swapped: the step is to take another one out', async () => {
+      const emUso = fonte(9, {
+        status: 'failed',
+        motivo: 'ficou_a_anterior',
+        review: { status: 'accepted', quality_score: 87, confidence: 0.9 },
+      });
+      const cheia = Array.from({ length: MAX_FONTES - 1 }, (_, i) =>
+        fonte(100 + i)
+      );
+      preparar([emUso, ...cheia]);
+      const wrapper = montar();
+      await clicar('[data-acao="arquivo"]');
+      escolherArquivo({ name: 'novo.pdf', size: 10 });
+      await flushPromises();
+      expect(store.dispatch).not.toHaveBeenCalledWith(
+        'autonomiaSources/create',
+        expect.anything()
+      );
+      expect(store.dispatch).not.toHaveBeenCalledWith(
+        'autonomiaSources/remove',
+        expect.anything()
+      );
+      expect(no('[data-erro-arquivo]')).not.toBeNull();
+      wrapper.unmount();
+    });
+  });
+
+  describe('aviso e nova leitura (#3532)', () => {
+    it('the warning of a Ready material sends a new file without removing the good one', async () => {
+      preparar([
+        fonte(8, {
+          source_type: 'link',
+          reference: 'https://loja.com.br',
+          motivo: 'aceito_com_aviso',
+          review: { status: 'accepted', label: 'fraca', faltou: ['precos'] },
+        }),
+      ]);
+      const wrapper = montar();
+      await clicar('[data-aviso] [data-acao="arquivo"]');
+      escolherArquivo({ name: 'precos.pdf', size: 10 });
+      await flushPromises();
+      expect(store.dispatch.mock.calls.map(chamada => chamada[0])).toEqual([
+        'autonomiaSources/create',
+      ]);
+      wrapper.unmount();
+    });
+
+    it('asks the page to reread the list when the reading by itself is due', () => {
+      vi.useFakeTimers();
+      preparar([
+        fonte(9, {
+          status: 'failed',
+          motivo: 'erro_nosso',
+          nova_leitura_em: new Date(Date.now() + 60 * 60 * 1000).toISOString(),
+        }),
+      ]);
+      const wrapper = montar();
+      vi.advanceTimersByTime(60 * 60 * 1000);
+      expect(wrapper.emitted('reler')).toBeUndefined();
+      vi.advanceTimersByTime(61 * 1000);
+      expect(wrapper.emitted('reler')).toHaveLength(1);
+      wrapper.unmount();
+      vi.useRealTimers();
     });
   });
 });

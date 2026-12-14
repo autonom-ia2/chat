@@ -38,6 +38,24 @@ const textoDe = activities =>
     .join(' ');
 
 describe('useCardHistorico — texto de cada evento', () => {
+  it('says why the AI message did not go out in a WhatsApp group (#3337)', () => {
+    ['ai_followup_stopped', 'follow_up_overdue'].forEach(eventType => {
+      const grupo = activity(1, eventType, { reason: 'whatsapp_group' });
+      const outro = activity(2, eventType, { reason: 'replied' });
+      expect(describeActivity(grupo).detail).toBe(
+        'In a WhatsApp group, the assistant does not send messages'
+      );
+      expect(describeActivity(outro).detail).toBe('');
+    });
+    const lembrete = activity(3, 'follow_up_canceled', {
+      title: 'Progress update',
+      reason: 'whatsapp_group',
+    });
+    expect(describeActivity(lembrete).detail).toBe(
+      'Progress update · In a WhatsApp group, the assistant does not send messages'
+    );
+  });
+
   it('never shows the raw provider error of a failed follow-up', () => {
     const activities = [
       activity(1, 'follow_up_message_failed', {

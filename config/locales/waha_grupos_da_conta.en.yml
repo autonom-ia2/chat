@@ -1,0 +1,11 @@
+en:
+  waha_grupos_da_conta:
+    titulo: Receive WhatsApp group messages
+    descricao: "When this is on, every new unofficial WhatsApp (WAHA) inbox in this account also receives group messages. In groups, the AI agent, the greeting, the out of office message, the satisfaction survey and the auto-resolve message send nothing."
+    caixas_que_ja_existem: "Turning this on or off does not change the inboxes that already exist. They stay as they are."
+    esta_ligado: "Now: on"
+    esta_desligado: "Now: off"
+    ligar: Turn on groups
+    desligar: Turn off groups
+    ligou: WhatsApp groups turned on for new inboxes. The existing inboxes did not change.
+    desligou: WhatsApp groups turned off for new inboxes. The existing inboxes did not change.

@@ -4,9 +4,11 @@ import {
   journeyStatus,
   messageKpis,
   percent,
+  segundaMensagemSaindo,
   resultBalance,
   resultRoute,
   statusTabs,
+  wonValueText,
 } from '../resultMetrics';
 
 describe('campaign result helpers (#1007)', () => {
@@ -102,5 +104,46 @@ describe('campaign result helpers (#1007)', () => {
     expect(journeyStatus('email', 'sent')).toBe('completed');
     expect(journeyStatus('whatsapp_api', 'running')).toBe('sending');
     expect(journeyStatus('whatsapp_official', 'processing')).toBe('sending');
+  });
+
+  // #3063: the R$ of the won cards, one amount per currency; R$ 0 when nothing won; null when hidden.
+  it('formats the won value of a campaign', () => {
+    expect(
+      wonValueText(
+        [
+          { currency: 'BRL', cents: 170000 },
+          { currency: 'USD', cents: 5000 },
+        ],
+        'pt-BR'
+      )
+    ).toBe('R$\u00a01.700 + US$\u00a050');
+    expect(wonValueText([], 'pt-BR')).toBe('R$\u00a00');
+    expect(wonValueText(null, 'pt-BR')).toBeNull();
+    expect(wonValueText([{ currency: 'REAIS', cents: 990000 }], 'pt-BR')).toBe(
+      'REAIS 9.900'
+    );
+  });
+
+  // #3206: o resultado continua se atualizando enquanto a segunda mensagem sai.
+  it('segundaMensagemSaindo: só com a segunda enviada e ainda saindo', () => {
+    expect(
+      segundaMensagemSaindo({
+        status: 'enviado',
+        campanha: { processing: true },
+      })
+    ).toBe(true);
+    expect(
+      segundaMensagemSaindo({
+        status: 'enviado',
+        campanha: { processing: false },
+      })
+    ).toBe(false);
+    expect(segundaMensagemSaindo({ status: 'enviado', campanha: null })).toBe(
+      false
+    );
+    expect(
+      segundaMensagemSaindo({ status: 'aguardando', campanha: null })
+    ).toBe(false);
+    expect(segundaMensagemSaindo(null)).toBe(false);
   });
 });

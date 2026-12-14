@@ -96,6 +96,18 @@ describe Waha::RichNative::Inbound do
         expect(company_quote).to include('message_id' => from_company.id, 'content' => 'Da empresa', 'sender_type' => 'User')
       end
 
+      it 'marks the quoted message the company sent from the phone, and only that one' do
+        attributes = { message_type: :outgoing, conversation: other_conversation, inbox: inbox, account: account }
+        from_phone = create(:message, content: 'Do *celular*', content_attributes: { external_echo: true }, **attributes)
+        from_panel = create(:message, content: 'Do painel', **attributes)
+
+        phone_quote = from_connector({ waha_quote: { chatwoot_message_id: from_phone.id } }).content_attributes['quoted_message']
+        panel_quote = from_connector({ waha_quote: { chatwoot_message_id: from_panel.id } }).content_attributes['quoted_message']
+
+        expect(phone_quote).to include('sender_type' => 'User', 'from_phone' => true)
+        expect(panel_quote).not_to have_key('from_phone')
+      end
+
       it 'writes quoted_message with the device excerpt when there is no local message' do
         message = from_connector({ waha_quote: { wa_id: 'DESCONHECIDA', body: 'Trecho citado', from_me: true } })
 

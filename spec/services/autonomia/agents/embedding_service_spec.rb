@@ -12,6 +12,27 @@ RSpec.describe Autonomia::Agents::EmbeddingService do
     end
   end
 
+  describe 'credencial passada por quem chama (#3211)' do
+    it 'usa a passada e nunca resolve outra (não cai na chave da instalação)' do
+      create(:installation_config, name: 'CAPTAIN_OPEN_AI_API_KEY', value: 'chave-da-instalacao-teste')
+      allow(Crm::Ai::CredentialResolver).to receive(:new).and_call_original
+      com_credencial = described_class.new(account: account, credencial: { api_key: 'chave-da-conta-teste', source: :hook })
+
+      configurado = nil
+      allow(RubyLLM).to receive(:context).and_wrap_original do |original, &bloco|
+        original.call(&bloco).tap do |ctx|
+          configurado = ctx.config
+          allow(ctx).to receive(:embed).and_return(instance_double(RubyLLM::Embedding, vectors: [1.0]))
+        end
+      end
+
+      com_credencial.embed('texto')
+
+      expect(configurado.openai_api_key).to eq('chave-da-conta-teste')
+      expect(Crm::Ai::CredentialResolver).not_to have_received(:new)
+    end
+  end
+
   describe '#embed_batch (B1 — real batching)' do
     let(:ctx) { instance_double(RubyLLM::Context) }
 
@@ -72,15 +93,28 @@ RSpec.describe Autonomia::Agents::EmbeddingService do
 
     before { allow(Crm::Ai::CredentialResolver).to receive(:new).and_return(credencial) }
 
+    # Faz um `embed` de verdade e devolve a configuração com que o RubyLLM foi montado (o comportamento público).
+    def configuracao_da_chamada(servico)
+      configurada = nil
+      allow(RubyLLM).to receive(:context).and_wrap_original do |original, &bloco|
+        original.call(&bloco).tap do |ctx|
+          configurada = ctx.config
+          allow(ctx).to receive(:embed).and_return(instance_double(RubyLLM::Embedding, vectors: [1.0]))
+        end
+      end
+      servico.embed('pergunta')
+      configurada
+    end
+
     it 'sets the deadline per attempt and turns off the retries of RubyLLM', :aggregate_failures do
-      config = described_class.new(account: account, prazo: 2.0).send(:context).config
+      config = configuracao_da_chamada(described_class.new(account: account, prazo: 2.0))
 
       expect(config.request_timeout).to eq(2.0)
       expect(config.max_retries).to eq(0)
     end
 
     it 'keeps the defaults of RubyLLM without a deadline (the ingestion in background)' do
-      expect(described_class.new(account: account).send(:context).config.request_timeout).to eq(RubyLLM.config.request_timeout)
+      expect(configuracao_da_chamada(described_class.new(account: account)).request_timeout).to eq(RubyLLM.config.request_timeout)
     end
 
     # A credencial fica fora do prazo: relê-la no log da falha somaria outra consulta ao banco depois do prazo estourado.
@@ -104,10 +138,10 @@ RSpec.describe Autonomia::Agents::EmbeddingService do
     {
       Faraday::TimeoutError.new('execution expired') => 'prazo',
       Faraday::ConnectionFailed.new('connection refused') => 'conexao',
-      RubyLLM::ServerError.new(nil, 'bad gateway') => 'provedor',
-      RubyLLM::ServiceUnavailableError.new(nil, 'unavailable') => 'provedor',
-      RubyLLM::OverloadedError.new(nil, 'overloaded') => 'provedor',
-      RubyLLM::RateLimitError.new(nil, 'slow down') => 'limite_de_taxa'
+      RubyLLM::ServerError.new('bad gateway') => 'provedor',
+      RubyLLM::ServiceUnavailableError.new('unavailable') => 'provedor',
+      RubyLLM::OverloadedError.new('overloaded') => 'provedor',
+      RubyLLM::RateLimitError.new('slow down') => 'limite_de_taxa'
     }.each do |erro, motivo|
       it "turns #{erro.class.name} into a passing failure with the reason #{motivo}", :aggregate_failures do
         allow(ctx).to receive(:embed).and_raise(erro)
@@ -163,8 +197,42 @@ RSpec.describe Autonomia::Agents::EmbeddingService do
       expect(described_class::EmbeddingError.new('Failed to create an embedding: Incorrect API key sk-xx').motivo).to eq('provedor_recusou')
     end
 
+    # #3532 — sem crédito na chave da conta não é passageira: nem a pergunta nem a leitura do material tentam de novo.
+    def sem_quota!(fonte)
+      resolvedor = instance_double(Crm::Ai::CredentialResolver, resolve: { api_key: 'chave-de-teste', source: fonte })
+      allow(Crm::Ai::CredentialResolver).to receive(:new).and_return(resolvedor)
+      corpo = { 'error' => { 'code' => 'insufficient_quota', 'type' => 'insufficient_quota' } }.to_json
+      resposta = instance_double(Faraday::Response, body: corpo, status: 429)
+      allow(ctx).to receive(:embed).and_raise(RubyLLM::RateLimitError.new('quota', response: resposta))
+    end
+
+    it 'names the missing credit of the account key, in the question and in the reading of a material', :aggregate_failures do
+      sem_quota!(:hook)
+
+      [-> { service.embed('pergunta') }, -> { service.embed_batch(['trecho']) }].each do |chamada|
+        expect(&chamada).to raise_error(described_class::EmbeddingError) do |falha|
+          expect([falha.class, falha.message]).to eq([described_class::EmbeddingError, 'ia_sem_credito'])
+        end
+      end
+    end
+
+    # O crédito da plataforma não é do cliente: nada de "coloque crédito" na tela dele (igual ao SubmitJob do #3202).
+    it 'keeps the missing credit of the installation key as our problem, never a passing failure', :aggregate_failures do
+      sem_quota!(:system)
+
+      expect { service.embed_batch(['trecho']) }.to raise_error(described_class::EmbeddingError) do |falha|
+        expect([falha.class, falha.message]).to eq([described_class::EmbeddingError, 'sem_credito_da_plataforma'])
+      end
+    end
+
+    it 'keeps a plain rate limit as a passing failure in the reading of a material' do
+      allow(ctx).to receive(:embed).and_raise(RubyLLM::RateLimitError.new('slow down'))
+
+      expect { service.embed_batch(['trecho']) }.to raise_error(described_class::Passageira)
+    end
+
     it 'keeps a lasting failure (wrong key) as a plain embedding error' do
-      allow(ctx).to receive(:embed).and_raise(RubyLLM::UnauthorizedError.new(nil, 'bad key'))
+      allow(ctx).to receive(:embed).and_raise(RubyLLM::UnauthorizedError.new('bad key'))
 
       expect { service.embed('pergunta') }
         .to raise_error(described_class::EmbeddingError) { |falha| expect(falha).not_to be_a(described_class::Passageira) }

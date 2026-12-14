@@ -12,6 +12,8 @@ import LivreDuracao from './LivreDuracao.vue';
 import LivrePrazo from './LivrePrazo.vue';
 import LivreTexto from './LivreTexto.vue';
 import LivreModelo from './LivreModelo.vue';
+import LivreDuasVersoes from './LivreDuasVersoes.vue';
+import LivreMelhorHorario from './LivreMelhorHorario.vue';
 import LivreDestinatarios from './LivreDestinatarios.vue';
 import LivreCampanha from './LivreCampanha.vue';
 import LivreProspeccao from './LivreProspeccao.vue';
@@ -48,6 +50,8 @@ import { dadoDoAlvo, temDataIncompleta } from '../texto';
 import { fraseDaCondicao, fraseDoGatilho, fraseDoPasso } from '../frases';
 import { SEM_PRAZO, copiar, filtrosDoGatilho } from '../receita';
 import { custoPorMensagem } from '../custoDaIa';
+import { segundaVersaoPronta, semModeloSobrando } from '../versoesDoPasso';
+import { useHorarioPermitido } from 'dashboard/components-next/CampaignJourney/ritmo/useHorarioPermitido';
 
 // #2414 F5 — o painel do "Alterar": os campos do item escolhido (o gatilho, uma
 // condição do "Só se" ou um passo), já preenchidos. Nada muda até "Salvar".
@@ -76,6 +80,8 @@ const props = defineProps({
 const emit = defineEmits(['salvar', 'tirar', 'close']);
 
 const { t, locale } = useI18n();
+// #3101: o horário de envio da conta, que o "No melhor horário do cliente" respeita.
+const horarioPermitido = useHorarioPermitido();
 const painel = ref(null);
 
 // { tipo: 'gatilho' | 'condicao' | 'passo', indice?, novo?, listaId?, valor }
@@ -139,11 +145,19 @@ const acaoSemCampos = computed(
     !escolhasDoCaminho.value.length
 );
 
-const titulo = computed(() =>
-  alvo.value
-    ? t(`AUTOMACAO_LIVRE.ALTERAR_PAINEL.${alvo.value.tipo.toUpperCase()}`)
-    : ''
+// #3482: a condição de dentro de um grupo (nova ou não) tem o título dela.
+const noGrupo = computed(
+  () =>
+    alvo.value?.tipo === 'condicao' &&
+    (alvo.value.grupo || alvo.value.caminho?.length === 2)
 );
+const titulo = computed(() => {
+  if (!alvo.value) return '';
+  let chave = alvo.value.tipo.toUpperCase();
+  if (noGrupo.value) chave = 'CONDICAO_NO_GRUPO';
+  if (alvo.value.grupo) chave = 'CONDICAO_NOVO_GRUPO';
+  return t(`AUTOMACAO_LIVRE.ALTERAR_PAINEL.${chave}`);
+});
 
 const frase = computed(() => {
   if (!alvo.value || !rascunho.value) return '';
@@ -239,9 +253,10 @@ const abrir = item => {
 // Quem usa fecha o painel quando a mudança deu certo; se a API recusou, o
 // painel fica aberto com o que a pessoa montou.
 const salvar = () => {
+  // #3099: tirado o modelo da versão 1, o da versão 2 sai junto.
   const valor = trocaDoGatilho.value
     ? { ...rascunho.value, filtros: trocaDoGatilho.value.filtros }
-    : rascunho.value;
+    : semModeloSobrando(rascunho.value);
   emit('salvar', { ...alvo.value, valor: copiar(valor) });
 };
 
@@ -252,7 +267,10 @@ const tirar = () => {
 const podeTirar = computed(
   () =>
     (alvo.value?.tipo === 'passo' && !alvo.value.novo) ||
-    (alvo.value?.tipo === 'condicao' && alvo.value.indice >= 0)
+    (alvo.value?.tipo === 'condicao' &&
+      (alvo.value.caminho
+        ? !alvo.value.caminho.includes(-1)
+        : alvo.value.indice >= 0))
 );
 // O que o esquema recusaria não chega a "Salvar": a condição sem o que olhar, a
 // duração sem número, o alvo a escolher e o campo obrigatório vazios. O
@@ -302,6 +320,8 @@ const nativoPronto = campo => {
         (partes || []).some(parte => typeof parte !== 'string' || parte.trim())
       )
     );
+  // #3099: as duas versões, ligadas, pedem a versão 2 pronta e diferente.
+  if (campo.peca === 'duas_versoes') return segundaVersaoPronta(rascunho.value);
   // G14: a peça da campanha mostra e confere o passo inteiro.
   if (campo.peca === 'campanha')
     return campanhaPronta(rascunho.value, caixasDaConta.value);
@@ -444,6 +464,7 @@ defineExpose({ abrir, fechar });
         :gatilhos="gatilhosDoSeletor"
         :escolhas="escolhasDoGatilho"
         :opcoes="opcoes"
+        :resumo-das-ligacoes="catalogo.resumo_das_ligacoes"
         @update:model-value="novo => (rascunho = novo)"
       />
 
@@ -471,6 +492,23 @@ defineExpose({ abrir, fechar });
             condicao: fraseDaCondicao(filtro, catalogo, t),
           })
         }}
+      </p>
+
+      <p
+        v-if="alvo.grupo && alvo.tipo === 'condicao'"
+        data-primeira-do-grupo
+        class="mb-0 text-sm text-n-slate-11"
+      >
+        {{ $t('AUTOMACAO_LIVRE.E_OU.GRUPO_PRIMEIRA') }}
+      </p>
+
+      <p
+        v-if="alvo.ultimaDoGrupo"
+        data-ultima-do-grupo
+        role="status"
+        class="px-4 py-3 mb-0 text-sm rounded-xl bg-n-amber-3 text-n-amber-12"
+      >
+        {{ $t('AUTOMACAO_LIVRE.E_OU.ULTIMA_DO_GRUPO') }}
       </p>
 
       <LivreCondicao
@@ -545,6 +583,20 @@ defineExpose({ abrir, fechar });
           :model-value="rascunho[campo.nome]"
           :catalogo="catalogo"
           :atributos-do="atributosDo"
+          @update:model-value="novo => mudarNativo(campo.nome, novo)"
+        />
+        <LivreDuasVersoes
+          v-else-if="campo.peca === 'duas_versoes'"
+          :model-value="rascunho"
+          :catalogo="catalogo"
+          :atributos-do="atributosDo"
+          @update:model-value="novo => (rascunho = novo)"
+        />
+        <LivreMelhorHorario
+          v-else-if="campo.peca === 'quando'"
+          :rotulo="$t('REENVIO_HORARIO.AUTOMACAO.ROTULO')"
+          :horario-permitido="horarioPermitido"
+          :model-value="rascunho[campo.nome] || 'na_hora'"
           @update:model-value="novo => mudarNativo(campo.nome, novo)"
         />
         <LivreDestinatarios

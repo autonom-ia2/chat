@@ -2,6 +2,7 @@ import { nextTick, reactive } from 'vue';
 import { mount, flushPromises } from '@vue/test-utils';
 import AgentePage from '../../pages/AgentePage.vue';
 import { comNotaDaGaveta, semMensagens } from './i18nDaNota';
+import { cenarioPrecisaDeVoce } from './cenarioPrecisaDeVoce';
 
 // T07 · página do agente: estados (carregando, erro, não existe, parado, sem canal, escrito à mão,
 // sem números, sem conversas), permissões, gavetas pelo :tab antigo, Parar/Voltar a atender,
@@ -44,6 +45,11 @@ vi.mock('../../composables/usePermissoesDaJornada', async () => {
 });
 const alerta = vi.hoisted(() => vi.fn());
 vi.mock('dashboard/composables', () => ({ useAlert: alerta }));
+// #3211 — o acesso à seguradora do agente contratado: só o administrador grava o login e a senha.
+vi.mock('dashboard/composables/useAdmin', async () => {
+  const { computed } = await import('vue');
+  return { useAdmin: () => ({ isAdmin: computed(() => true) }) };
+});
 
 const rota = vi.hoisted(() => ({ params: {} }));
 const router = vi.hoisted(() => ({
@@ -80,11 +86,10 @@ const faqApi = vi.hoisted(() => ({ list: vi.fn() }));
 vi.mock('dashboard/api/autonomia/faqSuggestions', () => ({ default: faqApi }));
 const paginasApi = vi.hoisted(() => ({ get: vi.fn() }));
 vi.mock('dashboard/api/crmBookingPages', () => ({ default: paginasApi }));
-// #1426 (4b) — conferências e autoteste do material.
+// #1426 (4b) — conferências do material.
 const materialApi = vi.hoisted(() => ({
   get: vi.fn(),
   resolver: vi.fn(),
-  pedirAutoteste: vi.fn(),
 }));
 vi.mock('dashboard/api/autonomia/material', () => ({ default: materialApi }));
 // #1429 F3 — a base de seguros do agente.
@@ -95,6 +100,31 @@ const baseApi = vi.hoisted(() => ({
   desfazer: vi.fn(),
 }));
 vi.mock('dashboard/api/autonomia/baseDoAgente', () => ({ default: baseApi }));
+// #3306 — os posts do agente que só responde comentários.
+const postsApi = vi.hoisted(() => ({
+  get: vi.fn(),
+  list: vi.fn(),
+  anuncios: vi.fn(),
+}));
+vi.mock('dashboard/api/agentesDoPost', () => ({ default: postsApi }));
+vi.mock('dashboard/api/seusPosts', () => ({
+  default: {
+    get: vi.fn(() =>
+      Promise.resolve({
+        data: {
+          perfis: [{ id: 'instagram-3', network: 'instagram', name: 'loja' }],
+          perfil: {
+            id: 'instagram-3',
+            network: 'instagram',
+            posts_status: 'ok',
+            posts_recent: true,
+            posts: [{ id: '1790', text: 'Seguro viagem.', image_url: null }],
+          },
+        },
+      })
+    ),
+  },
+}));
 
 const no = seletor => document.querySelector(seletor);
 const todos = seletor => [...document.querySelectorAll(seletor)];
@@ -196,13 +226,174 @@ describe('AgentePage', () => {
     alerta.mockReset();
     materialApi.get.mockReset();
     materialApi.get.mockResolvedValue({
-      data: { problemas: [], autoteste: null },
+      data: { problemas: [] },
     });
     preparar();
   });
 
   afterEach(() => {
     document.body.innerHTML = '';
+  });
+
+  describe('#3306 · o agente que só responde comentários', () => {
+    const SO = 'AGENTS.AGENTE_DO_POST.SO_COMENTARIOS';
+    const bruno = (extra = {}) =>
+      bia({
+        name: 'Bruno',
+        mode: 'manual',
+        channels_count: 0,
+        instruction: 'Atendemos Campinas.',
+        so_comentarios: true,
+        tem_onde_trabalhar: true,
+        cuida: [{ id: 70, kind: 'post' }],
+        ...extra,
+      });
+    const abrirPagina = async agente => {
+      preparar({ agente });
+      store.state['accounts/isFeatureEnabledonAccount'] = () => true;
+      return montar();
+    };
+
+    beforeEach(() => {
+      postsApi.list.mockResolvedValue({ data: { cuidados: [] } });
+      postsApi.get.mockResolvedValue({
+        data: { id: 70, legenda: 'Cozinha nova.', capa: null, status: 'on' },
+      });
+    });
+
+    it('mostra os posts e o que ele sabe, sem nada de canal nem dos números da semana', async () => {
+      const wrapper = await abrirPagina(bruno());
+
+      expect(no('[data-post="70"]').textContent).toContain('Cozinha nova.');
+      expect(no('[data-linha="sabe"]').textContent).toContain(
+        'Atendemos Campinas.'
+      );
+      expect(no('[role="switch"]').ariaChecked).toBe('true');
+      expect(no('[data-semana]')).toBeNull();
+      expect(no('[data-acao-principal]')).toBeNull();
+      await clicar('[data-post="70"]');
+      expect(router.push).toHaveBeenCalledWith({
+        name: 'autonomia_post_comments',
+        params: { careId: 70 },
+      });
+      wrapper.unmount();
+    });
+
+    it('parar fala dos comentários, e ligar não pede canal', async () => {
+      const wrapper = await abrirPagina(bruno());
+
+      await clicar('[role="switch"]');
+      expect(texto()).toContain(`${SO}.INTERRUPTOR.PARAR_TEXTO`);
+      wrapper.unmount();
+
+      const parado = await abrirPagina(bruno({ status: 'paused' }));
+      expect(no('[data-parado]').textContent).toContain(`${SO}.PAGINA.PARADO`);
+      await clicar('[role="switch"]');
+      expect(store.dispatch).toHaveBeenCalledWith('autonomiaAgents/update', {
+        id: 7,
+        enabled: true,
+        status: 'active',
+      });
+      expect(alerta).toHaveBeenCalledWith(`${SO}.INTERRUPTOR.VOLTOU`);
+      parado.unmount();
+    });
+
+    it('com todos os posts pausados, ligar diz para abrir um deles', async () => {
+      const wrapper = await abrirPagina(bruno({ tem_onde_trabalhar: false }));
+
+      await clicar('[role="switch"]');
+      expect(alerta).toHaveBeenCalledWith(`${SO}.PAGINA.POSTS_PAUSADOS`);
+      expect(store.dispatch).not.toHaveBeenCalledWith(
+        'autonomiaAgents/update',
+        expect.anything()
+      );
+      wrapper.unmount();
+    });
+
+    it('parado e sem post, ligar pergunta qual post; escolhido, liga e abre o cuidado com ele', async () => {
+      const wrapper = await abrirPagina(
+        bruno({ status: 'paused', tem_onde_trabalhar: false, cuida: [] })
+      );
+
+      await clicar('[role="switch"]');
+      await clicar('[data-criar-post="1790"]');
+      expect(store.dispatch).toHaveBeenCalledWith('autonomiaAgents/update', {
+        id: 7,
+        enabled: true,
+        status: 'active',
+      });
+      expect(router.push).toHaveBeenLastCalledWith({
+        name: 'seus_posts_cuidar',
+        params: { postId: '1790' },
+        query: {
+          perfil: 'instagram-3',
+          de: 'agentes',
+          modos: 'comment',
+          agente: 7,
+        },
+      });
+      wrapper.unmount();
+    });
+
+    it('o arquivo que ele não conseguiu usar não aparece como sabido, na página nem ao mudar', async () => {
+      preparar({ agente: bruno() });
+      store.state['accounts/isFeatureEnabledonAccount'] = () => true;
+      store.state['autonomiaSources/getKnowledgeSources'] = [
+        { id: 1, reference: 'tabela.pdf', status: 'ready' },
+        { id: 2, reference: 'imagem.pdf', status: 'failed' },
+      ];
+      const wrapper = await montar();
+
+      const ruins = () =>
+        [...document.body.querySelectorAll('[data-arquivo-ruim]')].map(aviso =>
+          aviso.parentElement.textContent.includes('imagem.pdf')
+        );
+      expect(ruins()).toEqual([true]);
+      await clicar('[data-mudar-sabe]');
+      expect(ruins()).toEqual([true, true]);
+      wrapper.unmount();
+    });
+
+    it('mudar o que ele sabe só grava no "Salvar", e manda só o que mudou', async () => {
+      const wrapper = await abrirPagina(bruno());
+
+      await clicar('[data-mudar-sabe]');
+      const campo = no('[data-mudar-texto]');
+      campo.value = 'Atendemos Campinas e Valinhos.';
+      campo.dispatchEvent(new Event('input'));
+      const tabela = new File(['x'], 'tabela.pdf');
+      const arquivos = no('[data-arquivo-campo]');
+      Object.defineProperty(arquivos, 'files', { value: [tabela] });
+      arquivos.dispatchEvent(new Event('change'));
+      await nextTick();
+      expect(store.dispatch).not.toHaveBeenCalledWith(
+        'autonomiaAgents/update',
+        expect.anything()
+      );
+
+      await clicar('[data-salvar]');
+      expect(store.dispatch).toHaveBeenCalledWith('autonomiaAgents/update', {
+        id: 7,
+        mode: 'manual',
+        instruction: 'Atendemos Campinas e Valinhos.',
+      });
+      expect(store.dispatch).toHaveBeenCalledWith('autonomiaSources/create', {
+        agentId: 7,
+        descriptor: { file: tabela, kind: 'knowledge' },
+      });
+      expect(no('[data-mudar-texto]')).toBeNull();
+      wrapper.unmount();
+    });
+
+    it('quem só vê não muda nada', async () => {
+      estado.podeGerenciar = false;
+      const wrapper = await abrirPagina(bruno());
+
+      expect(no('[role="switch"]')).toBeNull();
+      expect(no('[data-mudar-sabe]')).toBeNull();
+      expect(no('[data-escolher-post]')).toBeNull();
+      wrapper.unmount();
+    });
   });
 
   describe('estados de carga', () => {
@@ -682,9 +873,8 @@ describe('AgentePage', () => {
           data: {
             problemas: [
               { id: 'contradicao-a', tipo: 'contradicao', fontes: [4, 1] },
-              { id: 'autoteste-r-0', tipo: 'autoteste', fontes: [] },
+              { id: 'duplicado-8-9', tipo: 'duplicado', fontes: [8, 9] },
             ],
-            autoteste: null,
           },
         });
         const wrapper = await comMaterial(true);
@@ -697,6 +887,77 @@ describe('AgentePage', () => {
             .findComponent({ name: 'PaginaBlocos' })
             .props('problemasNoMaterial')
         ).toBe(3);
+        wrapper.unmount();
+      });
+
+      // #3543 — o site cuja página não abriu de novo tem o cartão montado na tela (utils/siteLido.js): o quadro conta
+      // igual à gaveta.
+      it('counts the card of a site page that did not open again, like the drawer', async () => {
+        materialApi.get.mockResolvedValue({ data: { problemas: [] } });
+        store.state.getCurrentAccountId = 1;
+        store.state['accounts/getAccount'] = () => ({
+          autonomia_agents_fase2: true,
+        });
+        const wrapper = await montar();
+        store.state['autonomiaSources/getKnowledgeSources'] = [
+          {
+            id: 5,
+            source_type: 'link',
+            reference: 'https://loja.com.br',
+            status: 'ready',
+            review: { status: 'accepted', reviewed_at: '2026-12-10' },
+            metadata: {
+              site: {
+                lidas: [{ titulo: 'Loja', url: 'https://loja.com.br/' }],
+                caiu: [{ titulo: '', url: 'https://loja.com.br/precos' }],
+                desistiu: true,
+              },
+            },
+          },
+        ];
+        await flushPromises();
+        expect(
+          wrapper
+            .findComponent({ name: 'PaginaBlocos' })
+            .props('problemasNoMaterial')
+        ).toBe(1);
+        wrapper.unmount();
+      });
+
+      // #3672 — o mesmo cenário do PrecisaDeVoce.spec.js: o quadro diz o N que a gaveta percorre ("1 de N"). O site que
+      // não deixa ler conta; o que o sistema ainda vai tentar e as páginas sem o que ler (#3665) não.
+      it('counts the same queue the drawer walks', async () => {
+        const { fontes, problemas, esperados } = cenarioPrecisaDeVoce(
+          Date.now()
+        );
+        materialApi.get.mockResolvedValue({ data: { problemas } });
+        store.state.getCurrentAccountId = 1;
+        store.state['accounts/getAccount'] = () => ({
+          autonomia_agents_fase2: true,
+        });
+        const wrapper = await montar();
+        store.state['autonomiaSources/getKnowledgeSources'] = fontes;
+        await flushPromises();
+        expect(
+          wrapper
+            .findComponent({ name: 'PaginaBlocos' })
+            .props('problemasNoMaterial')
+        ).toBe(esperados.length);
+        // #3675 — a gaveta recebe a fila que a página contou, no mesmo relógio: os dois números não divergem.
+        wrapper
+          .findComponent({ name: 'PaginaBlocos' })
+          .vm.$emit('abrir', 'sabe');
+        await flushPromises();
+        const gaveta = wrapper.findComponent({ name: 'GavetaOQueSabe' });
+        expect(gaveta.props('fila').map(item => item.id)).toEqual(esperados);
+        // "Ler as que faltaram" num site: a página o tira da fila na hora, e o quadro acompanha.
+        gaveta.vm.$emit('continuou', 5);
+        await flushPromises();
+        expect(
+          wrapper
+            .findComponent({ name: 'PaginaBlocos' })
+            .props('problemasNoMaterial')
+        ).toBe(gaveta.props('fila').length);
         wrapper.unmount();
       });
 
@@ -854,21 +1115,47 @@ describe('AgentePage', () => {
   });
 
   describe('cotação e interno', () => {
-    it('keeps the quoting agent to name, photo, hours, status and numbers', async () => {
+    // #3504: a Lia tem a página base dos modelos, com a base oficial travada; a instrução e as versões não mudam.
+    it('gives the quoting agent the base page, with the official base locked', async () => {
       preparar({ agente: bia({ agent_type: 'insurance_quote' }) });
       const wrapper = await montar();
       expect(no('[data-bloco="testar"]')).toBeNull();
       expect(no('[data-acao-principal]')).toBeNull();
-      expect(no('[data-linha="sabe"]')).toBeNull();
+      expect(no('[data-linha="sabe"]')).not.toBeNull();
       expect(no('[data-linha="onde"]')).not.toBeNull();
-      expect(no('[data-abrir-cotacao]').getAttribute('href')).toBe(
-        '/app/autonomia_insurance_agent'
-      );
+      expect(no('[data-linha="base-oficial"]')).not.toBeNull();
+      // "Ver a cotação" só para quem abre a Cotação (este usuário não tem a permissão).
+      expect(no('[data-abrir-cotacao]')).toBeNull();
       await clicar('[data-mais]');
       expect(todos('[role="menuitem"]').map(i => i.dataset.item)).toEqual([
         'foto',
       ]);
       expect(faqApi.list).not.toHaveBeenCalled();
+      wrapper.unmount();
+    });
+
+    // #3518: as escolhas da corretora ficam em "Corretora e equipe", e cada "Alterar" abre a gaveta daquela parte.
+    it('shows the brokerage and team block of the quoting agent and opens its drawer', async () => {
+      preparar({
+        agente: bia({
+          agent_type: 'insurance_quote',
+          cotacao: {
+            nome_corretora: 'Corretora Exemplo',
+            comportamento: 'consultivo',
+            horario: 'de segunda a sexta, das 09h às 18h',
+          },
+        }),
+      });
+      const wrapper = await montar();
+      expect(no('[data-corretora-e-equipe]').textContent).toContain(
+        'Corretora Exemplo'
+      );
+      expect(no('[data-linha="jeito"]')).toBeNull();
+      await clicar('[data-alterar-corretora]');
+      expect(no('[data-campo="nome_corretora"]').value).toBe(
+        'Corretora Exemplo'
+      );
+      expect(no('[data-salvar-cotacao]')).not.toBeNull();
       wrapper.unmount();
     });
 
@@ -1008,12 +1295,12 @@ describe('AgentePage', () => {
       wrapper.unmount();
     });
 
-    it('has no booking line for the quoting agent', async () => {
+    // #3504: a Lia marca reuniões como os outros agentes.
+    it('has the booking line for the quoting agent too', async () => {
       preparar({ agente: bia({ agent_type: 'insurance_quote' }) });
       ligarAgendaNova(true);
       const wrapper = await montar();
-      expect(no('[data-linha="agenda"]')).toBeNull();
-      expect(paginasApi.get).not.toHaveBeenCalled();
+      expect(no('[data-linha="agenda"]')).not.toBeNull();
       wrapper.unmount();
     });
   });
@@ -1843,6 +2130,180 @@ describe('AgentePage', () => {
       const wrapper = await montar();
       expect(no('[data-linha="base"]')).toBeNull();
       expect(alerta).not.toHaveBeenCalled();
+      wrapper.unmount();
+    });
+  });
+
+  // #3211 (Tarefa 28) — o agente contratado: a gaveta própria (o acesso e os dados da corretora), sem mudar
+  // conversando, sem Ferramentas, Versões nem Instruções (a API recusa todas para ele) e com a base só para ler.
+  describe('agente contratado (#3211)', () => {
+    const ACESSO_OK = {
+      seguradora: 'universal',
+      login_dica: 'co•••lo',
+      estado: 'ok',
+      motivo: null,
+      conferido_em: '2026-11-25T12:00:00Z',
+    };
+    const contratada = (acesso = null, extra = {}) =>
+      bia({
+        agent_type: 'sdr',
+        status: 'draft',
+        enabled: false,
+        channels_count: 0,
+        tem_onde_trabalhar: false,
+        contratado: {
+          modelo: 'seguro_viagem_universal',
+          nome_agente: 'Bia',
+          nome_corretora: 'Corretora Exemplo',
+          sobre_corretora: '',
+          acesso,
+        },
+        ...extra,
+      });
+    const LIVRE = [{ inbox_id: 2, name: 'Instagram', occupied_by: null }];
+
+    it('opens its own drawer from ?gaveta=contratado, on the access step', async () => {
+      preparar({ agente: contratada(), canais: LIVRE });
+      const wrapper = await montar({ gaveta: 'contratado' });
+      const gaveta = no('[role="dialog"]').textContent;
+      expect(gaveta).toContain('CONTRATADOS.ACESSO.TITULO');
+      expect(gaveta).toContain('CONTRATADOS.ACESSO.PASSO');
+      expect(gaveta).toContain('CONTRATADOS.ACESSO.CRIADA');
+      wrapper.unmount();
+    });
+
+    it('goes from the checked access to the channel, with step 3 and the free inbox marked', async () => {
+      preparar({ agente: contratada(ACESSO_OK), canais: LIVRE });
+      const wrapper = await montar({ gaveta: 'contratado' });
+      await clicar('[data-ir-para-o-canal]');
+
+      const gaveta = no('[role="dialog"]');
+      expect(gaveta.textContent).toContain('ONDE_QUANDO.TITULO');
+      expect(no('[data-texto-do-passo]').textContent).toContain(
+        'CONTRATADOS.ONDE.PASSO'
+      );
+      const instagram = [...gaveta.querySelectorAll('[role="radio"]')].find(
+        item => item.textContent.includes('Instagram')
+      );
+      expect(instagram.getAttribute('aria-checked')).toBe('true');
+      wrapper.unmount();
+    });
+
+    it('takes the page "Escolher canal" of the draft through its own steps', async () => {
+      preparar({ agente: contratada(ACESSO_OK), canais: LIVRE });
+      const wrapper = await montar();
+      await clicar('[data-escolher-canal]');
+      expect(no('[data-texto-do-passo]').textContent).toContain(
+        'CONTRATADOS.ONDE.PASSO'
+      );
+      wrapper.unmount();
+
+      preparar({ agente: contratada(), canais: LIVRE });
+      const semAcesso = await montar();
+      await clicar('[data-escolher-canal]');
+      expect(no('[role="dialog"]').textContent).toContain(
+        'CONTRATADOS.ACESSO.TITULO'
+      );
+      semAcesso.unmount();
+    });
+
+    it('continues the draft from the hero, on the step where it stopped', async () => {
+      preparar({ agente: contratada(), canais: LIVRE });
+      const semAcesso = await montar();
+      const acao = no('[data-acao-principal]');
+      expect(acao.textContent).toContain('CONTRATADOS.PAGINA.CONTINUAR');
+      await clicar('[data-acao-principal]');
+      expect(no('[role="dialog"]').textContent).toContain(
+        'CONTRATADOS.ACESSO.TITULO'
+      );
+      semAcesso.unmount();
+
+      preparar({ agente: contratada(ACESSO_OK), canais: LIVRE });
+      const comAcesso = await montar();
+      await clicar('[data-acao-principal]');
+      expect(no('[data-texto-do-passo]').textContent).toContain(
+        'CONTRATADOS.ONDE.PASSO'
+      );
+      comAcesso.unmount();
+    });
+
+    it('has no Mudar conversando, Tools, versions nor instructions, even for a SuperAdmin', async () => {
+      preparar({
+        agente: contratada(ACESSO_OK, {
+          status: 'active',
+          enabled: true,
+          channels_count: 1,
+          tem_onde_trabalhar: true,
+        }),
+      });
+      store.state.getCurrentUser = { id: 1, type: 'SuperAdmin' };
+      const wrapper = await montar();
+
+      expect(no('[data-acao-principal]')).toBeNull();
+      expect(no('[data-alterar="jeito"]')).toBeNull();
+      expect(no('[data-acesso-do-contratado]')).not.toBeNull();
+      await clicar('[data-mais]');
+      expect(todos('[role="menuitem"]').map(i => i.dataset.item)).toEqual([
+        'foto',
+        'excluir',
+      ]);
+      expect(agentesApi.getTools).not.toHaveBeenCalled();
+      expect(faqApi.list).not.toHaveBeenCalled();
+      wrapper.unmount();
+    });
+
+    it('opens what it knows read-only', async () => {
+      preparar({
+        agente: contratada(ACESSO_OK, {
+          status: 'active',
+          enabled: true,
+          channels_count: 1,
+          tem_onde_trabalhar: true,
+        }),
+      });
+      const wrapper = await montar({ gaveta: 'sabe' });
+      expect(no('[role="dialog"]').textContent).toContain('PAGINA.SABE.TITULO');
+      expect(no('[data-mandar]')).toBeNull();
+      wrapper.unmount();
+    });
+
+    // #3505: "Nome e jeito de falar" abre a gaveta do nome, da corretora e do jeito; o horário abre a dele.
+    it('opens the name and brokerage drawer from "Nome e jeito de falar"', async () => {
+      preparar({
+        agente: contratada(ACESSO_OK, {
+          status: 'active',
+          enabled: true,
+          channels_count: 1,
+          tem_onde_trabalhar: true,
+        }),
+      });
+      const wrapper = await montar();
+      await clicar('[data-alterar="falar"]');
+      expect(no('[role="dialog"]').textContent).toContain(
+        'PAGINA.BLOCO_JEITO.TITULO'
+      );
+      expect(no('[data-campo="nome_corretora"]').value).toBe(
+        'Corretora Exemplo'
+      );
+      expect(no('[data-campo="nome_agente"]').value).toBe('Bia');
+      wrapper.unmount();
+    });
+
+    it('opens the team hours drawer from "Quando passa para a equipe"', async () => {
+      preparar({
+        agente: contratada(ACESSO_OK, {
+          status: 'active',
+          enabled: true,
+          channels_count: 1,
+          tem_onde_trabalhar: true,
+        }),
+      });
+      const wrapper = await montar();
+      await clicar('[data-alterar-horario]');
+      expect(no('[role="dialog"]').textContent).toContain(
+        'CONTRATADOS.HORARIO.ROTULO'
+      );
+      expect(no('[data-horario-equipe]')).not.toBeNull();
       wrapper.unmount();
     });
   });

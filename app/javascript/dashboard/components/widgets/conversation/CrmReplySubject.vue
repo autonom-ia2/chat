@@ -3,7 +3,9 @@ import { computed, nextTick, ref, useId, watch } from 'vue';
 import { useI18n } from 'vue-i18n';
 import { OnClickOutside } from '@vueuse/components';
 import { useAlert } from 'dashboard/composables';
+import { useAoFicar } from 'dashboard/composables/useAoFicar';
 import CrmKanbanAPI from 'dashboard/api/crmKanban';
+import { lerAssuntosDaConversa } from 'dashboard/routes/dashboard/crm/composables/lerAssuntosDaConversa';
 import { useCrmPermissions } from 'dashboard/routes/dashboard/crm/composables/useCrmPermissions';
 import {
   crmSubjectsChange,
@@ -48,9 +50,7 @@ const fetchSubjects = async () => {
   lastRequest += 1;
   const requestId = lastRequest;
   try {
-    const { data } = await CrmKanbanAPI.getConversationSubjects(
-      props.conversationId
-    );
+    const { data } = await lerAssuntosDaConversa(props.conversationId);
     if (requestId !== lastRequest) return;
     subjects.value = data?.payload || [];
   } catch {
@@ -115,12 +115,15 @@ watch(
   }
 );
 
+const aoFicar = useAoFicar();
 watch(
   () => props.conversationId,
   () => {
+    // A resposta da conversa de antes não vale mais, mesmo que o pedido desta ainda espere.
+    lastRequest += 1;
     subjects.value = [];
     closeMenu();
-    fetchSubjects();
+    aoFicar(fetchSubjects);
   },
   { immediate: true }
 );

@@ -17,6 +17,20 @@ RSpec.describe 'Seus posts API', type: :request do
     expect(response.parsed_body).to include('days' => 30, 'perfis' => [], 'perfil' => nil)
   end
 
+  it 'só `atualizar=true` procura os posts novos na Meta (#3317)' do
+    pedidos = []
+    allow(SeusPosts::Leitura).to receive(:new) do |**args|
+      pedidos << args[:atualizar]
+      instance_double(SeusPosts::Leitura, perform: {})
+    end
+
+    ['', '&atualizar=true', '&atualizar=false', '&atualizar[]=true'].each do |extra|
+      get "#{path}?days=30#{extra}", headers: auth_headers(admin)
+    end
+
+    expect(pedidos).to eq([false, true, false, false])
+  end
+
   it 'com a flag desligada, 404' do
     account.disable_features!('seus_posts')
 

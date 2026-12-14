@@ -19,8 +19,8 @@ module Crm
       MODEL_AUTO_MOVE = 'gpt-6-luna'.freeze
       MODEL_FOLLOWUP = 'gpt-6-luna'.freeze
       # E-mail builder copilot (multimodal generate). Full model — sees images/PDFs and writes MJML.
-      # gpt-6.1-sol: mesma tarifa do 6-sol, mas leitura de cache -50% (pricing OpenAI, 2026-09-30).
-      MODEL_EMAIL = 'gpt-6.1-sol'.freeze
+      # gpt-6.2-sol (#3242): mesma tarifa e mesmas capacidades do 6.1-sol, geração mais nova (2026-11-17).
+      MODEL_EMAIL = 'gpt-6.2-sol'.freeze
 
       # REASONING EFFORT por tarefa (modelos seguem o leve). Todas as features leves usam 'high':
       # corte de custo (xhigh/max faturam muito mais token de raciocínio) sem trocar de modelo.
@@ -47,8 +47,14 @@ module Crm
         'max_touches' => 3,
         'intervals_hours' => [20, 72, 168],
         'quiet_hours' => { 'start' => 8, 'end' => 20, 'tz' => 'contact' },
-        'tone_instructions' => ''
+        'tone_instructions' => '',
+        # #3298 — como o retorno sai: 'cliente' (áudio para quem conversa por áudio), 'texto' ou 'audio'. Sem escolha
+        # gravada, texto: o funil que já mandava retorno antes do áudio continua como estava (decisão do Rodrigo, 01/12).
+        'format' => 'texto'
       }.freeze
+      AUTO_FOLLOWUP_FORMATS = %w[cliente texto audio].freeze
+      # O funil criado depois do áudio já nasce "do jeito do cliente" (Crm::Pipeline#initialize_followup_days).
+      NEW_PIPELINE_FOLLOWUP_FORMAT = 'cliente'.freeze
 
       # DETECÇÃO DE RETORNO POR DATA ("me liga terça que vem") — o classificador (que já lê TODA
       # mensagem) também extrai um pedido de retorno com data/hora; quando concreto e confiável, cria um
@@ -242,6 +248,11 @@ module Crm
 
       def self.stage_ai_criteria(stage)
         (stage.metadata || {}).fetch('ai_criteria', '').to_s.strip
+      end
+
+      # #3298 — como o retorno sai. Valor fora da lista mantém o que já estava (fallback) ou, sem nada válido, o padrão.
+      def self.auto_followup_format(value, fallback = nil)
+        [value, fallback].map(&:to_s).find { |format| AUTO_FOLLOWUP_FORMATS.include?(format) } || DEFAULT_AUTO_FOLLOWUP['format']
       end
 
       # Effective AI auto follow-up config for a pipeline. Pipeline-level

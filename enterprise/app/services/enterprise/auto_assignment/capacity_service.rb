@@ -15,7 +15,9 @@ class Enterprise::AutoAssignment::CapacityService
     return true unless inbox_limit
 
     # Count current open conversations for this agent in this inbox
+    # Fork (#3326): the ones a history import reopened do not count.
     current_count = user.assigned_conversations
+                        .fora_da_trazida
                         .where(inbox: inbox, status: :open)
                         .count
 

@@ -1,4 +1,4 @@
-import { validateAuthenticateRoutePermission } from './index';
+import { router, validateAuthenticateRoutePermission } from './index';
 import store from '../store'; // This import will be mocked
 import { vi } from 'vitest';
 
@@ -114,6 +114,27 @@ describe('#validateAuthenticateRoutePermission', () => {
     });
   });
 
+  describe('when a logged out user opens the OAuth consent screen', () => {
+    it('carries the OAuth request through login', () => {
+      const to = {
+        name: 'oauth_authorize_link',
+        fullPath: '/app/oauth/authorize?client_id=abc&state=a%20b',
+        params: {},
+        query: { client_id: 'abc', state: 'a b' },
+      };
+      store.getters.isLoggedIn = false;
+      const mockAssign = vi.fn();
+      delete window.location;
+      window.location = { assign: mockAssign };
+
+      validateAuthenticateRoutePermission(to, next);
+
+      expect(mockAssign).toHaveBeenCalledWith(
+        '/app/login?redirect_to=%2Fapp%2Foauth%2Fauthorize%3Fclient_id%3Dabc%26state%3Da%2520b'
+      );
+    });
+  });
+
   describe('when user is logged in', () => {
     beforeEach(() => {
       // Mock the store's getter for a logged-in user
@@ -130,6 +151,24 @@ describe('#validateAuthenticateRoutePermission', () => {
           },
         ],
       };
+    });
+
+    describe('when opening the OAuth consent link', () => {
+      it('moves it into the current account and keeps the OAuth request', async () => {
+        const to = {
+          name: 'oauth_authorize_link',
+          params: {},
+          query: { client_id: 'abc', state: 'xyz' },
+        };
+
+        await validateAuthenticateRoutePermission(to, next);
+
+        expect(next).toHaveBeenCalledWith({
+          name: 'oauth_authorize',
+          params: { accountId: 1 },
+          query: { client_id: 'abc', state: 'xyz' },
+        });
+      });
     });
 
     describe('when route is not accessible to current user', () => {
@@ -174,6 +213,28 @@ describe('#validateAuthenticateRoutePermission', () => {
 
         expect(next).toHaveBeenCalledWith();
       });
+    });
+  });
+});
+
+describe('invitation link', () => {
+  it('gives the page the token and what comes in the e-mail', () => {
+    const { matched, ...route } = router.resolve(
+      '/accept-invitation?client_id=talkai&token=abc#email_proof=xyz'
+    );
+    expect(matched[0].props.default(route)).toEqual({
+      token: 'abc',
+      invitationProof: 'xyz',
+    });
+  });
+
+  it('works with the link that has only the token', () => {
+    const { matched, ...route } = router.resolve(
+      '/accept-invitation?client_id=talkai&token=abc'
+    );
+    expect(matched[0].props.default(route)).toEqual({
+      token: 'abc',
+      invitationProof: null,
     });
   });
 });

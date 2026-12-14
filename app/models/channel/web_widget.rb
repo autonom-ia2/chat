@@ -4,10 +4,13 @@
 #
 #  id                    :integer          not null, primary key
 #  allowed_domains       :text             default("")
+#  bubble_position       :string           default("right"), not null
+#  bubble_type           :string           default("standard"), not null
 #  continuity_via_email  :boolean          default(TRUE), not null
 #  feature_flags         :integer          default(7), not null
 #  hmac_mandatory        :boolean          default(FALSE)
 #  hmac_token            :string
+#  launcher_title        :string           default(""), not null
 #  pre_chat_form_enabled :boolean          default(FALSE)
 #  pre_chat_form_options :jsonb
 #  reply_time            :integer          default("in_a_few_minutes")
@@ -55,7 +58,7 @@ class Channel::WebWidget < ApplicationRecord
             :column => 'feature_flags',
             :check_for_column => false
 
-  enum reply_time: { in_a_few_minutes: 0, in_a_few_hours: 1, in_a_day: 2 }
+  enum :reply_time, { in_a_few_minutes: 0, in_a_few_hours: 1, in_a_day: 2 }
 
   def name
     'Website'

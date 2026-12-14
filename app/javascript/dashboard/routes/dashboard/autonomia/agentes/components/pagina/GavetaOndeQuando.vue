@@ -21,7 +21,7 @@ import {
 } from '../../composables/useComecarAAtender';
 import { usePermissoesDaJornada } from '../../composables/usePermissoesDaJornada';
 import { useSalvarEquipe } from '../../composables/useSalvarEquipe';
-import { trocaNoCanal } from '../../utils/canais';
+import { trocaNoCanal, unicaCaixaLivre } from '../../utils/canais';
 import {
   mudancaDaEquipe,
   outrasCaixasDaEquipe,
@@ -66,6 +66,8 @@ const props = defineProps({
   // Ids das caixas em que ele já está na equipe (área), pela L2.
   equipeAtual: { type: Array, default: () => [] },
   caixas: { type: Array, default: () => [] },
+  // #3211 (nota 5 do mockup) — o texto do passo no topo da gaveta ("Passo 3 de 3" do agente contratado), ou null.
+  textoDoPasso: { type: String, default: null },
 });
 
 const emit = defineEmits(['fechar', 'pronto', 'voltarAAtender', 'reler']);
@@ -79,9 +81,16 @@ const { comecar, comecando } = useComecarAAtender();
 const NS = 'AGENTS.JORNADA.PAGINA.ONDE';
 
 const inboxAtual = computed(() => props.atuais[0]?.inbox_id ?? null);
-const onde = ref(inboxAtual.value);
+// #3211 (nota 5 do mockup) — quem começa a atender sem canal nenhum, com uma caixa livre só na conta: ela já vem
+// marcada. A caixa atual, quando há, vence.
+const inicial = computed(
+  () =>
+    inboxAtual.value ??
+    unicaCaixaLivre(props, { comecando: props.modo === 'voltar' })
+);
+const onde = ref(inicial.value);
 const escolheu = ref(false);
-watch(inboxAtual, atual => {
+watch(inicial, atual => {
   if (!escolheu.value) onde.value = atual;
 });
 const escolherOnde = inboxId => {
@@ -373,6 +382,10 @@ const titulo = computed(() =>
 const semCanalAtual = computed(
   () => !props.atuais.length && !props.agente.channels_count
 );
+// #3785 — o botão apagado diz o que falta: escolher a caixa (há caixas na lista e nenhuma marcada).
+const faltaEscolher = computed(
+  () => !onde.value && !semCanal.value && !semLista.value
+);
 const rotuloVoltar = computed(() => {
   if (troca.value) return t(`${NS}.TROCAR`);
   return semCanalAtual.value ? t(`${NS}.COMECAR`) : t(`${NS}.VOLTAR`);
@@ -382,6 +395,13 @@ const rotuloVoltar = computed(() => {
 <template>
   <AgenteGaveta :titulo="titulo" @fechar="emit('fechar')">
     <div class="flex flex-col gap-5" :aria-busy="ocupado ? 'true' : undefined">
+      <p
+        v-if="textoDoPasso"
+        data-texto-do-passo
+        class="m-0 text-base font-semibold text-n-blue-11"
+      >
+        {{ textoDoPasso }}
+      </p>
       <AgenteErro
         v-if="erro"
         data-erro
@@ -536,7 +556,11 @@ const rotuloVoltar = computed(() => {
           id="onde-voltar-texto"
           class="m-0 text-sm text-center text-n-slate-11"
         >
-          {{ t(`${NS}.VOLTAR_TEXTO`, { nome }) }}
+          {{
+            faltaEscolher
+              ? t(`${NS}.ESCOLHA_ANTES`, { nome })
+              : t(`${NS}.VOLTAR_TEXTO`, { nome })
+          }}
         </p>
       </template>
       <div v-else class="flex flex-wrap justify-end gap-2">

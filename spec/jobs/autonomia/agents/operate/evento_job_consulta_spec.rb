@@ -69,7 +69,7 @@ RSpec.describe Autonomia::Agents::Operate::EventoJob, type: :job do
     described_class.new.perform(run.id, 'consulta_concluida')
 
     expect(mensagens).to be_empty
-    expect(described_class).to have_been_enqueued.with(run.id, 'consulta_concluida', 1, 0, [])
+    expect(described_class).to have_been_enqueued.with(run.id, 'consulta_concluida', 1, 0, [], 0)
 
     turno_em_curso.soltar(conversation.id, 99)
     described_class.new.perform(run.id, 'consulta_concluida', 1)
@@ -93,12 +93,12 @@ RSpec.describe Autonomia::Agents::Operate::EventoJob, type: :job do
     expect(Autonomia::Agents::AgenteSoInforma.ligada?(account)).to be(false)
     run = consulta('{"status":"enviado"}')
     reply_job = Autonomia::Agents::Operate::ReplyJob.new
-    reply_job.send(:abrir_turno, conversation, 77) # a mensagem do cliente que abriu o turno da consulta
+    reply_job.send(:abrir_turno, conversation, agent_inbox, 77) # a mensagem do cliente que abriu o turno da consulta
 
     described_class.new.perform(run.id, 'consulta_concluida')
 
     expect(mensagens).to be_empty
-    expect(described_class).to have_been_enqueued.with(run.id, 'consulta_concluida', 1, 0, [])
+    expect(described_class).to have_been_enqueued.with(run.id, 'consulta_concluida', 1, 0, [], 0)
 
     reply_job.send(:fim_do_turno, conversation, 77, nil) # o turno postou o "estou consultando" e terminou
     described_class.new.perform(run.id, 'consulta_concluida', 1)

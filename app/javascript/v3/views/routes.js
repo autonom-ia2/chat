@@ -7,19 +7,10 @@ import ResetPassword from './auth/reset/password/Index.vue';
 import Confirmation from './auth/confirmation/Index.vue';
 import VerifyEmail from './auth/verify-email/Index.vue';
 import PasswordEdit from './auth/password/Edit.vue';
-import AcceptInvitation from './auth/accept-invitation/Index.vue';
+import acceptInvitationRoute from './auth/accept-invitation/route';
 
 export default [
-  {
-    path: '/accept-invitation',
-    name: 'accept_invitation',
-    component: AcceptInvitation,
-    meta: { ignoreSession: true },
-    props: route => ({
-      token: route.query.token,
-      clientId: route.query.client_id,
-    }),
-  },
+  acceptInvitationRoute,
   {
     path: frontendURL('login'),
     name: 'login',
@@ -54,6 +45,8 @@ export default [
     props: route => ({
       authError: route.query.error,
       target: route.query.target,
+      ssoAccountId: route.query.sso_account_id,
+      redirectUrl: route.query.redirect_url,
     }),
   },
   {
@@ -61,6 +54,9 @@ export default [
     name: 'auth_signup',
     component: Signup,
     meta: { requireSignupEnabled: true },
+    props: route => ({
+      shopifyPendingInstall: route.query.shopify_pending_install,
+    }),
   },
   {
     path: frontendURL('auth/confirmation'),
@@ -70,6 +66,7 @@ export default [
     props: route => ({
       config: route.query.config,
       confirmationToken: route.query.confirmation_token,
+      ssoAccountId: route.query.sso_account_id,
       redirectUrl: route.query.route_url,
     }),
   },
@@ -80,6 +77,7 @@ export default [
     meta: { ignoreSession: true },
     props: () => ({
       email: window.history.state?.email || '',
+      redirectUrl: window.history.state?.redirectUrl || '',
     }),
   },
   {
@@ -90,6 +88,7 @@ export default [
     props: route => ({
       config: route.query.config,
       resetPasswordToken: route.query.reset_password_token,
+      ssoAccountId: route.query.sso_account_id,
       redirectUrl: route.query.route_url,
     }),
   },
@@ -97,5 +96,9 @@ export default [
     path: frontendURL('auth/reset/password'),
     name: 'auth_reset_password',
     component: ResetPassword,
+    props: route => ({
+      redirectUrl: route.query.redirect_url,
+      ssoAccountId: route.query.sso_account_id,
+    }),
   },
 ];

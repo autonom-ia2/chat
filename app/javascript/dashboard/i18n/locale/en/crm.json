@@ -1501,6 +1501,7 @@
       "ACTIVITY_DETAIL_CONTACT": "Contact: {contact}",
       "ACTIVITY_DETAIL_MEETING": "Meeting: {title}",
       "ACTIVITY_DETAIL_FOLLOW_UP_OPT_OUT": "the contact does not want to receive active messages",
+      "ACTIVITY_DETAIL_FOLLOW_UP_GROUP": "In a WhatsApp group, the AI does not send messages",
       "ACTIVITY_DETAIL_FOLLOW_UP_RESCHEDULED": "Rescheduled to {time}",
       "ACTIVITY_DETAIL_RETRY_AT": "Next attempt {time}",
       "ACTIVITY_DETAIL_ATTEMPT": "Attempt {attempt}",
@@ -1582,6 +1583,8 @@
         "STATUS_ACTIVE": "{n} of {total} used",
         "STATUS_DONE": "Completed - {total} of {total}",
         "STATUS_CONTACT_DISABLED": "Disabled for this contact",
+        "STATUS_GROUP": "Stopped: group chat",
+        "GROUP_HINT": "In a WhatsApp group, the AI does not send messages.",
         "CONTACT_TOGGLE": "Do not send AI follow-ups to this contact",
         "CONTACT_TOGGLE_ERROR": "Could not update the contact.",
         "STATUS_OPT_OUT": "Stopped at the customer's request",
@@ -3003,6 +3006,9 @@
         },
         "HEADLINE": "You invested {spend}. {conversations} and {sales} came in.",
         "HEADLINE_WHATSAPP": "{conversations} came in from your ads on WhatsApp, and {sales}.",
+        "HEADLINE_OUTSIDE": "You invested {spend} in ads that do not lead to WhatsApp. That is why no conversation came from them.",
+        "SPEND_OUTSIDE_NOTE": "{value} on an ad that does not lead to WhatsApp",
+        "SPEND_ALL_OUTSIDE_NOTE": "All on ads that do not lead to WhatsApp",
         "PERIOD_LABEL": "Period",
         "PERIODS": {
           "7d": {
@@ -3066,7 +3072,11 @@
           },
           "NO_DATA": {
             "TEXT": "There is no ad spend or conversation in this period yet.",
-            "WHY": "Why: the numbers show up as soon as an ad spends or brings the first conversation."
+            "WHY": "Why: the numbers show up as soon as an ad spends or brings the first conversation.",
+            "TEXT_OUTSIDE": "In the last 30 days, your ads spent {spend}, but none of them leads to WhatsApp.",
+            "WHY_OUTSIDE": "Why: a conversation only comes from an ad that leads people to WhatsApp or Direct. Tap Create ad, up here, to make one.",
+            "WHY_OUTSIDE_META": "Why: a conversation only comes from an ad that leads people to WhatsApp or Direct. Create one like that in Meta Ads Manager.",
+            "WHY_OUTSIDE_READ": "Why: a conversation only comes from an ad that leads people to WhatsApp or Direct. Ask whoever runs your ads to create one like that."
           },
           "SLOW_RESPONSE": {
             "TEXT": "Half of the ad conversations in the last {windowDays} days waited more than {medianSeconds} for an answer. | Half of the ad conversations in the last {windowDays} days waited more than {medianSeconds} for an answer, and 1 got none. | Half of the ad conversations in the last {windowDays} days waited more than {medianSeconds} for an answer, and {unanswered} got none.",
@@ -4823,14 +4833,34 @@
   },
   "AUTONOMIA_COPILOT": {
     "TITLE": "Autonom.ia Copilot",
-    "RESET": "New chat",
-    "KICK_OFF": "Ask the copilot about this conversation: summary, next steps, a reply draft.",
-    "NO_AGENTS": "No internal copilot agent is available yet. Create one in the Agents hub.",
+    "KICK_OFF": "Ask me about this conversation: a summary, the next step or a reply draft.",
+    "NO_AGENTS": "No team copilot is available yet. Create one in AI Agents.",
     "UNAVAILABLE": "The copilot is unavailable right now.",
     "ERROR": "Could not reach the copilot. Try again.",
-    "INSERTED": "Inserted into the reply."
+    "INSERTED": "Inserted into the reply.",
+    "SUBTITLE": "Only you can see this",
+    "NEW_TOPIC": "New topic",
+    "CHANGE_AGENT": "Change agent. Now talking to {nome}",
+    "AGENTS_MENU": "Which agent do you want to talk to?",
+    "CLOSE": "Close the copilot",
+    "BACK": "Back to the conversation",
+    "PANEL": "Team copilot",
+    "LOG": "Conversation with {nome}",
+    "PLACEHOLDER": "Ask {nome}",
+    "THINKING": "Thinking…",
+    "USE": "Use this reply",
+    "SUGGESTIONS": {
+      "SUMMARY": "Summarize this conversation",
+      "NEXT_STEP": "What is the next step?",
+      "DRAFT": "Write a reply to the customer"
+    },
+    "FILE_LIMIT": "The copilot reads up to {max} files per topic. Tap New topic to send others.",
+    "VOICE_WAITING": "Audio ready. It goes as soon as the agent finishes answering."
   },
   "AUTONOMIA_GUIDE": {
+    "GRAFICO": {
+      "FONTE": "Same numbers as the Reports screen · {de} to {ate}"
+    },
     "AVISOS": {
       "LAUNCHER_LABEL": "Ask the Guide, {count} new warning | Ask the Guide, {count} new warnings",
       "SELO": "Warning from the Guide"
@@ -4855,26 +4885,44 @@
     "LAUNCHER": "Platform Guide",
     "THINKING": "Thinking…",
     "HIGHLIGHT_HERE": "it's here",
-    "RESET": "New chat",
-    "KICK_OFF": "I explain where things are, look up your account data and, for admins, do what you ask — anything I change can be undone for 5 days.",
+    "KICK_OFF": "Ask me where anything is. I can also see the numbers in your account. If you ask, I make the change, and it can be undone for 5 days.",
     "GO_TO_SCREEN": "Go to screen",
     "GO_TO_SCREEN_NAMED": "Go to: {rotulo}",
     "GO_TO_SCREEN_NUMBERED": "Go to screen {numero}",
     "READ_ARTICLE": "Read the full article",
     "READ_ARTICLE_NAMED": "Read: {titulo}",
     "READ_SECTION": "To read later",
-    "UNAVAILABLE": "The guide is unavailable right now.",
-    "WITHHELD": "I could not put an answer together right now. Try asking again, in other words.",
-    "ERROR": "Could not reach the guide. Try again.",
+    "UNAVAILABLE": "I couldn't answer right now. Wait a minute and tap Try again.",
+    "WITHHELD": "I could not put an answer together right now. Try again or ask another way.",
+    "ERROR": "I could not answer right now.",
     "SENDING": "I'm still answering your previous question.",
+    "RETRY": "Try again",
+    "WRITE_WHILE_WORKING": "You can write while I work. If you want me to stop, just say so.",
+    "MID_WORK_NOT_SENT": "Your last message did not arrive. If you want me to stop, write again.",
+    "DONE_NO_REPLY": "I did what is below, but could not write the answer. Check it before asking again.",
+    "STEP": {
+      "READ_ACCOUNT": "Reading your account…",
+      "READ_HELP": "Reading the Help Center…",
+      "READ_ATTACHMENT": "Reading the attachment…",
+      "READ_PAGE": "Reading the page…",
+      "CLASSIFY": "Organizing what I found…",
+      "CHECK_FORMAT": "Checking how to do it…",
+      "PICK_SCREEN": "Finding the right screen…",
+      "CHANGE": "Making the change…",
+      "PROPOSE": "Preparing the action…",
+      "PLAN_TASK": "Planning the task…",
+      "REMEMBER": "Taking a note…",
+      "FORGET": "Deleting the note…",
+      "READ_REPORTS": "Reading the account reports…"
+    },
     "SUGGESTIONS": {
       "KANBAN": "Create a pipeline called Sales",
       "WHATSAPP": "Where do I set up a WhatsApp channel?",
       "REPORTS": "What pipelines do I have right now?"
     },
     "ACTION": {
-      "CONFIRM": "Confirm",
-      "CANCEL": "Cancel",
+      "CONFIRM": "Yes, go ahead",
+      "CANCEL": "No, leave it as is",
       "CANCELLED": "Cancelled. Nothing was changed.",
       "RUNNING": "Doing it now…",
       "FAILED": "I couldn't do that. You can do it from the screen.",
@@ -4893,6 +4941,8 @@
       "UNDO": "Undo",
       "UNDOING": "Undoing…",
       "UNDONE": "Undone. Everything went back to how it was.",
+      "UNDONE_PARTIAL": "I undid only part of it.",
+      "UNDONE_NONE": "I could not undo it.",
       "UNTIL": "You can undo until {quando}",
       "CONFLICTS": "{count} change was kept because someone edited it afterwards. | {count} changes were kept because someone edited them afterwards.",
       "PARTIAL": "Part of this was deleted without a copy and cannot come back.",
@@ -4904,7 +4954,7 @@
       "EMPTY": "Nothing done by the Guide in the last 5 days."
     },
     "HISTORY": {
-      "TITLE": "History",
+      "TITLE": "Earlier conversations",
       "TAB_CONVERSAS": "Conversations",
       "LOADING": "Loading your conversations…",
       "LOAD_FAILED": "Couldn't load your conversations. Try again in a moment.",
@@ -4927,7 +4977,7 @@
       "START_NEW": "Start a new conversation"
     },
     "MEMORY": {
-      "TITLE": "What I know",
+      "TITLE": "What the Guide noted",
       "KEPT": "This is what I remember to help you. You can fix it or delete it.",
       "LOADING": "Loading what I know…",
       "LOAD_FAILED": "I couldn't load what I know. Check your internet and try again.",
@@ -5029,7 +5079,6 @@
     "A11Y": {
       "PANEL": "Platform Guide",
       "LOG": "Guide conversation",
-      "NEW_CONVERSATION": "Start a new chat",
       "CLOSE": "Close the Guide",
       "SEND": "Send message"
     },
@@ -5075,7 +5124,21 @@
       "WAITING": "Audio ready. It goes as soon as the Guide finishes answering.",
       "FINISH_FIRST": "Send or delete the recording before sending another message.",
       "TIME": "{atual} / {total}"
-    }
+    },
+    "HEADER": {
+      "NAME": "Guide",
+      "SUBTITLE": "Only you can see this",
+      "NEW_TOPIC": "New topic",
+      "MORE": "More options",
+      "BACK": "Back to the platform",
+      "CHANGES": "Changes the Guide made"
+    },
+    "PLACEHOLDER": "Ask the Guide",
+    "ACTION_CARD": {
+      "TITLE": "What will change in your account:",
+      "NO_UNDO": "This can't be undone afterwards."
+    },
+    "WELCOME_TITLE": "Hi! I'm the Guide."
   },
   "AUTOMACOES": {
     "MENU": "Automations",
@@ -5806,7 +5869,32 @@
       "DEPOIS_EXEMPLO": "E.g. “Can you call me on Friday?” becomes a reminder on Friday at 9am.",
       "SEM_RESPOSTA_POR": "No reply for",
       "DEPOIS_PEDIDO": "“Can you call me on Friday?”",
-      "TEXTO_ATENDER": "The customer hears about progress, and nobody is left without an answer."
+      "TEXTO_ATENDER": "The customer hears about progress, and nobody is left without an answer.",
+      "FORMATO": {
+        "TITULO": "How to send",
+        "RECOMENDADO": "Recommended",
+        "OPCOES": {
+          "cliente": {
+            "TITULO": "The way the customer talks",
+            "TEXTO": "Voice for those who send voice. Text for those who type."
+          },
+          "texto": {
+            "TITULO": "Always text",
+            "TEXTO": "A written message for everyone."
+          },
+          "audio": {
+            "TITULO": "Always voice",
+            "TEXTO": "A voice message whenever possible, even for those who type."
+          }
+        },
+        "QUANDO_TEXTO": "Sometimes it still goes as text: when someone from the team is in the conversation, when the number is not the official one, or when the customer has not replied for more than a day.",
+        "SEM_CHAVE": "To send voice, connect the account's AI in Settings › Integrations › Account AI. Until then, the follow-up goes as text.",
+        "RESUMO": {
+          "cliente": "As voice for those who send voice.",
+          "texto": "Always as text.",
+          "audio": "Always as voice."
+        }
+      }
     },
     "CAIXAS": {
       "ROTULO": "Inboxes",
@@ -5949,7 +6037,10 @@
       "SELO_AGORA": "Now",
       "META_PARTE": "{n}% of the goal",
       "TAMBEM": "Also",
-      "CHEGOU_EM": "When they reach {nome}"
+      "CHEGOU_EM": "When they reach {nome}",
+      "AUDIO_DIZ": "The voice message says: “{texto}”",
+      "SE_ESCREVESSE": "If Ana had typed, the message would go as text.",
+      "MESMO_ESCREVENDO": "Even though Ana types, the message goes as voice."
     },
     "CARREGANDO": "Loading…",
     "NOVO_TITULO": "Build the customer path",
@@ -6296,7 +6387,19 @@
       "ATENDE": "{nome} handles it",
       "SEM_ATENDENTE": "no agent",
       "SO_AS_SUAS": "Showing the 10 most recent you can see.",
-      "VAZIO": "No conversation linked to this customer."
+      "VAZIO": "No conversation linked to this customer.",
+      "VISOR": {
+        "ROTULO": "Conversation #{numero}",
+        "SUBTITULO": "Conversation #{numero} · {situacao}",
+        "CARREGANDO": "Loading the conversation",
+        "ERRO": "We couldn't load this conversation now.",
+        "TENTAR_DE_NOVO": "Try again",
+        "VAZIA": "This conversation has no messages yet.",
+        "CARREGANDO_ANTIGAS": "Loading older messages",
+        "MENSAGENS": "Conversation messages",
+        "ERRO_ANTIGAS": "We couldn't bring the older messages.",
+        "SO_LEITURA": "Read only. To reply, tap Open the conversation."
+      }
     },
     "RETORNOS": {
       "COMBINADO": "Already set",
@@ -6561,6 +6664,7 @@
         "ACTIVITY_DETAIL_AUTONOMIA_HANDOFF_TEAM": "Passed to the {team} team",
         "ACTIVITY_DETAIL_CONTACT": "Person: {contact}",
         "ACTIVITY_DETAIL_FOLLOW_UP_OPT_OUT": "the customer does not want automatic messages",
+        "ACTIVITY_DETAIL_FOLLOW_UP_GROUP": "In a WhatsApp group, the assistant does not send messages",
         "ACTIVITY_DETAIL_FOLLOW_UP_RESCHEDULED": "Moved to {time}",
         "BOOKED_BY_AI_DETAIL": "Set by the assistant: {title}"
       },
@@ -6740,6 +6844,8 @@
       "STATUS_ACTIVE": "{n} of {total} messages already went out",
       "STATUS_DONE": "Finished: {total} of {total} messages went out",
       "STATUS_CONTACT_DISABLED": "Turned off for this person",
+      "STATUS_GROUP": "Stopped: group chat",
+      "GROUP_HINT": "In a WhatsApp group, the assistant does not send messages.",
       "CONTACT_TOGGLE": "Do not call this person back on its own",
       "CONTACT_TOGGLE_ERROR": "Could not save. Try again.",
       "STATUS_OPT_OUT": "Stopped: the customer asked",

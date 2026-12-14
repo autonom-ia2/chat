@@ -182,7 +182,7 @@ class Autonomia::Automacao::AnexosDaConversa
 
   # Com `novos`, todas as que o marco anterior não viu e o desta leitura vê; sem, as últimas.
   def mensagens
-    com_anexo = @conversa.messages.incoming.where(private: false).where(::Crm::Ai::LeitorDeMidia.com_anexo)
+    com_anexo = @conversa.messages.sem_importadas.incoming.where(private: false).where(::Crm::Ai::LeitorDeMidia.com_anexo)
     return com_anexo.reorder(id: :desc).limit(MAX_MENSAGENS) unless @novos
 
     resposta = ::Autonomia::Automacao::Resposta

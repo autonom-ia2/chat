@@ -5,7 +5,9 @@ import historicalInbox from 'dashboard/helper/specs/inboxFixture';
 import FieldConfigurator from '../FieldConfigurator.vue';
 
 const context = vi.hoisted(() => ({ account: 100, commit: vi.fn() }));
-vi.mock('axios', () => ({ default: { get: vi.fn(), patch: vi.fn() } }));
+vi.mock('axios', () => ({
+  default: { get: vi.fn(), patch: vi.fn(), delete: vi.fn() },
+}));
 vi.mock('vue-i18n', () => ({ useI18n: () => ({ t: key => key }) }));
 vi.mock('dashboard/composables/store', () => ({
   useMapGetter: () => ref(false),
@@ -139,7 +141,7 @@ it('renames the legacy job_title without sending a replacement key, type or enti
     },
   });
   const wrapper = await mountEditor();
-  await click(wrapper, 'RELATIONSHIPS.EDIT');
+  await click(wrapper, 'RELATIONSHIPS.EDIT_FIELD');
   await wrapper.find('input[type="text"]').setValue('Cargo');
   axios.patch.mockResolvedValue({
     data: {
@@ -358,7 +360,7 @@ it('opens a hidden attribute with "Mostrar na tela" off', async () => {
     },
   });
   const wrapper = await mountEditor();
-  await click(wrapper, 'RELATIONSHIPS.EDIT');
+  await click(wrapper, 'RELATIONSHIPS.EDIT_FIELD');
   expect(mostrarNaTela(wrapper).attributes('aria-checked')).toBe('false');
   wrapper.unmount();
 });
@@ -421,5 +423,324 @@ it('marks a hidden attribute in the configure list and leaves it out of the coun
   expect(chave.attributes('aria-checked')).toBe('false');
   expect(chave.attributes('disabled')).toBeDefined();
   expect(plano.find('[role="switch"]').attributes('aria-checked')).toBe('true');
+  wrapper.unmount();
+});
+
+// #3080 e #3082 — aberto pela ficha: fala da ficha, sem "Entidade" nem a
+// escolha do local; o formulário pede nome, tipo e "Para que serve", nessa
+// ordem, com a dica de que a IA lê o "Para que serve".
+it('from a record: record title, no entity row or location, and name, type and purpose in order', async () => {
+  const wrapper = mount(FieldConfigurator, {
+    props: { entity: 'contact', surface: 'contact_details' },
+    global: { stubs: { teleport: true } },
+  });
+  await flushPromises();
+  await wrapper.find('button').trigger('click');
+  await flushPromises();
+  expect(wrapper.find('dialog h3').text()).toBe(
+    'RELATIONSHIPS.CONFIGURE_RECORD'
+  );
+  expect(wrapper.text()).not.toContain('RELATIONSHIPS.ENTITY');
+  expect(wrapper.find('[aria-label="RELATIONSHIPS.LOCATION"]').exists()).toBe(
+    false
+  );
+  expect(wrapper.text()).toContain('RELATIONSHIPS.NO_DEFINITIONS');
+  await click(wrapper, 'RELATIONSHIPS.CREATE');
+  const texto = wrapper.text();
+  const posicao = chave => texto.indexOf(chave);
+  expect(posicao('RELATIONSHIPS.NAME')).toBeLessThan(
+    posicao('RELATIONSHIPS.FIELD_TYPE')
+  );
+  expect(posicao('RELATIONSHIPS.FIELD_TYPE')).toBeLessThan(
+    posicao('RELATIONSHIPS.DESCRIPTION')
+  );
+  const proposito = wrapper.find('textarea');
+  const rotulo = wrapper.find(`label[for="${proposito.attributes('id')}"]`);
+  expect(rotulo.get('[data-dica-da-ia]').text()).toBe(
+    'RELATIONSHIPS.DESCRIPTION_AI'
+  );
+  wrapper.unmount();
+});
+
+it('says no field matched when a search finds nothing', async () => {
+  const wrapper = await mountEditor();
+  await wrapper.find('input[type="search"]').setValue('placa');
+  expect(wrapper.text()).toContain('RELATIONSHIPS.NO_DEFINITIONS_FOUND');
+  wrapper.unmount();
+});
+
+it('shows where to pick a place outside a record', async () => {
+  const wrapper = await mountEditor();
+  expect(wrapper.find('[aria-label="RELATIONSHIPS.LOCATION"]').exists()).toBe(
+    true
+  );
+  expect(wrapper.text()).toContain('RELATIONSHIPS.GLOBAL_NOTE');
+  wrapper.unmount();
+});
+
+// #3082 — criado pela ficha: entra na ficha sem perguntar onde, diz o que
+// falta para salvar e marca "Para que serve" como obrigatório.
+it('from a record: creates the field on that record and says what is missing to save', async () => {
+  const wrapper = mount(FieldConfigurator, {
+    props: { entity: 'contact', surface: 'contact_details' },
+    global: { stubs: { teleport: true } },
+  });
+  await flushPromises();
+  await wrapper.find('button').trigger('click');
+  await flushPromises();
+  await click(wrapper, 'RELATIONSHIPS.CREATE');
+  expect(wrapper.text()).not.toContain('RELATIONSHIPS.DISPLAY_TITLE');
+  expect(wrapper.text()).not.toContain('RELATIONSHIPS.GLOBAL_NOTE');
+  expect(wrapper.text()).toContain('RELATIONSHIPS.DESCRIPTION_REQUIRED');
+  expect(mostrarNaTela(wrapper).exists()).toBe(true);
+  expect(wrapper.text()).toContain('RELATIONSHIPS.USE_FIELD');
+  expect(wrapper.text()).not.toContain(
+    'ATTRIBUTES_MGMT.MOSTRAR_NA_TELA.TITULO'
+  );
+  expect(wrapper.find('[data-falta-para-salvar]').text()).toBe(
+    'RELATIONSHIPS.SAVE_NEEDS.BOTH'
+  );
+  await wrapper.find('input[type="text"]').setValue('Aniversário');
+  expect(wrapper.find('[data-falta-para-salvar]').text()).toBe(
+    'RELATIONSHIPS.SAVE_NEEDS.PURPOSE'
+  );
+  await wrapper.find('textarea').setValue('Para mandar parabéns.');
+  expect(wrapper.find('[data-falta-para-salvar]').exists()).toBe(false);
+  axios.patch.mockResolvedValue({
+    data: { configuration: { version: 1, revision: 5, surfaces: {} } },
+  });
+  await wrapper.find('form').trigger('submit');
+  await flushPromises();
+  expect(axios.patch.mock.calls[0][1].configuration.display_on).toEqual([
+    'contact_details',
+  ]);
+  wrapper.unmount();
+});
+
+// #3082 — "Voltar ao que era" desfaz a mudança feita no diálogo, sem esvaziar
+// a ficha; a lista da ficha explica que campo preenchido sempre aparece.
+it('from a record: "Voltar ao que era" undoes the change made in the dialog', async () => {
+  axios.get.mockResolvedValue({
+    data: {
+      configuration: {
+        version: 1,
+        revision: 4,
+        surfaces: { contact_details: { mode: 'custom', ids: [1] } },
+      },
+      definitions: [
+        {
+          id: 1,
+          attribute_key: 'aniversario',
+          attribute_model: 'contact_attribute',
+          attribute_display_name: 'Aniversário',
+          attribute_display_type: 'date',
+        },
+      ],
+      can_manage: true,
+    },
+  });
+  const wrapper = mount(FieldConfigurator, {
+    props: { entity: 'contact', surface: 'contact_details' },
+    global: { stubs: { teleport: true } },
+  });
+  await flushPromises();
+  await wrapper.find('button').trigger('click');
+  await flushPromises();
+  expect(wrapper.find('[data-regra-da-ficha]').text()).toBe(
+    'RELATIONSHIPS.RECORD_RULE'
+  );
+  const voltar = () =>
+    wrapper
+      .findAll('button')
+      .find(button => button.text() === 'RELATIONSHIPS.RESTORE');
+  const chave = () => wrapper.find('[role="switch"][aria-label="Aniversário"]');
+  expect(voltar().attributes('disabled')).toBeDefined();
+  await chave().trigger('click');
+  expect(chave().attributes('aria-checked')).toBe('false');
+  expect(voltar().attributes('disabled')).toBeUndefined();
+  await voltar().trigger('click');
+  expect(chave().attributes('aria-checked')).toBe('true');
+  axios.patch.mockResolvedValue({
+    data: { configuration: { version: 1, revision: 5, surfaces: {} } },
+  });
+  await wrapper.find('form').trigger('submit');
+  await flushPromises();
+  expect(axios.patch.mock.calls[0][1].configuration.surfaces).toEqual({
+    contact_details: { mode: 'custom', ids: [1] },
+  });
+  wrapper.unmount();
+});
+
+it('from the company record: record title', async () => {
+  const wrapper = mount(FieldConfigurator, {
+    props: { entity: 'company', surface: 'company_details' },
+    global: { stubs: { teleport: true } },
+  });
+  await flushPromises();
+  await wrapper.find('button').trigger('click');
+  await flushPromises();
+  expect(wrapper.find('dialog h3').text()).toBe(
+    'RELATIONSHIPS.CONFIGURE_RECORD'
+  );
+  wrapper.unmount();
+});
+
+// #3082 — apagar é "guardar escondido": a conferência diz que o campo sai das
+// telas e das IAs e que o escrito fica guardado; depois, a lista mostra o campo
+// em "Campos apagados".
+const campoPlaca = {
+  id: 41,
+  attribute_key: 'placa',
+  attribute_display_name: 'Placa',
+  attribute_description: 'Placa do carro',
+  attribute_model: 'contact_attribute',
+  attribute_display_type: 'text',
+  revision: '2026-11-22T12:00:00.000001Z',
+  attribute_values: [],
+};
+const leitura = (definitions, guardados = []) => ({
+  data: {
+    configuration: { version: 1, revision: 4, surfaces: {} },
+    definitions,
+    guardados,
+    can_manage: true,
+  },
+});
+const guardadoPlaca = {
+  attribute_key: 'placa',
+  attribute_model: 'contact_attribute',
+  attribute_display_name: 'Placa',
+  attribute_display_type: 'text',
+  attribute_description: 'Placa do carro',
+  attribute_values: [],
+  apagado_em: '2026-11-22T12:00:00Z',
+};
+
+it('deletes a field after a clear confirmation and lists it under deleted fields', async () => {
+  axios.get.mockResolvedValue(leitura([campoPlaca]));
+  const wrapper = await mountEditor();
+  await click(wrapper, 'RELATIONSHIPS.EDIT_FIELD');
+  await click(wrapper, 'RELATIONSHIPS.DELETE.OPEN');
+  expect(wrapper.find('dialog h3').text()).toBe('RELATIONSHIPS.DELETE.TITLE');
+  expect(wrapper.text()).toContain('RELATIONSHIPS.DELETE.GONE');
+  expect(wrapper.text()).toContain('RELATIONSHIPS.DELETE.KEPT');
+  expect(wrapper.find('button[type="submit"]').text()).toBe(
+    'RELATIONSHIPS.DELETE.CONFIRM'
+  );
+  axios.delete.mockResolvedValue({ status: 204 });
+  axios.get.mockResolvedValue(leitura([], [guardadoPlaca]));
+  await wrapper.find('form').trigger('submit');
+  await flushPromises();
+  expect(axios.delete).toHaveBeenCalledWith(
+    `/api/v1/accounts/${context.account}/custom_attribute_definitions/41`
+  );
+  expect(axios.patch).not.toHaveBeenCalled();
+  expect(wrapper.find('dialog').element.open).toBe(true);
+  const apagados = wrapper.find('[data-campos-apagados]');
+  expect(apagados.text()).toContain('Placa');
+  expect(apagados.text()).toContain('RELATIONSHIPS.DELETED.BRING_BACK');
+  wrapper.unmount();
+});
+
+it('goes back to the form without deleting when the confirmation is declined', async () => {
+  axios.get.mockResolvedValue(leitura([campoPlaca]));
+  const wrapper = await mountEditor();
+  await click(wrapper, 'RELATIONSHIPS.EDIT_FIELD');
+  await click(wrapper, 'RELATIONSHIPS.DELETE.OPEN');
+  await click(wrapper, 'RELATIONSHIPS.BACK');
+  expect(axios.delete).not.toHaveBeenCalled();
+  expect(wrapper.find('input[type="text"]').element.value).toBe('Placa');
+  wrapper.unmount();
+});
+
+it('keeps the confirmation open and says so when deleting fails', async () => {
+  axios.get.mockResolvedValue(leitura([campoPlaca]));
+  const wrapper = await mountEditor();
+  await click(wrapper, 'RELATIONSHIPS.EDIT_FIELD');
+  await click(wrapper, 'RELATIONSHIPS.DELETE.OPEN');
+  axios.delete.mockRejectedValue({ response: { status: 500 } });
+  await wrapper.find('form').trigger('submit');
+  await flushPromises();
+  expect(wrapper.find('[role="alert"]').text()).toBe(
+    'RELATIONSHIPS.DELETE.ERROR'
+  );
+  expect(wrapper.text()).toContain('RELATIONSHIPS.DELETE.KEPT');
+  wrapper.unmount();
+});
+
+it('brings a deleted field back with the same key, type and purpose', async () => {
+  axios.get.mockResolvedValue(leitura([], [guardadoPlaca]));
+  const wrapper = await mountEditor();
+  await click(wrapper, 'RELATIONSHIPS.DELETED.BRING_BACK');
+  expect(wrapper.find('dialog h3').text()).toBe(
+    'RELATIONSHIPS.DELETED.BRING_BACK_TITLE'
+  );
+  expect(wrapper.find('input[type="text"]').element.value).toBe('Placa');
+  expect(wrapper.find('textarea').element.value).toBe('Placa do carro');
+  axios.patch.mockResolvedValue({
+    data: {
+      configuration: { version: 1, revision: 5, surfaces: {} },
+      definition: { ...campoPlaca, id: 42 },
+    },
+  });
+  await wrapper.find('form').trigger('submit');
+  await flushPromises();
+  expect(axios.patch.mock.calls[0][1].configuration.definition).toMatchObject({
+    attribute_key: 'placa',
+    attribute_model: 'contact_attribute',
+    attribute_display_type: 'text',
+    attribute_description: 'Placa do carro',
+  });
+  // Volta para a lista, onde a pessoa vê o campo de novo, e o próximo Salvar
+  // vai com a versão nova.
+  expect(wrapper.find('dialog').element.open).toBe(true);
+  expect(wrapper.find('input[type="search"]').exists()).toBe(true);
+  await wrapper.find('form').trigger('submit');
+  await flushPromises();
+  expect(axios.patch.mock.calls[1][1].configuration.revision).toBe(5);
+  wrapper.unmount();
+});
+
+it('saves the layout after a deletion without the deleted field id', async () => {
+  const comPlaca = leitura([
+    campoPlaca,
+    {
+      ...campoPlaca,
+      id: 43,
+      attribute_key: 'cor',
+      attribute_display_name: 'Cor',
+    },
+  ]);
+  comPlaca.data.configuration.surfaces = {
+    contact_sidebar: { mode: 'custom', ids: [41, 43] },
+  };
+  axios.get.mockResolvedValue(comPlaca);
+  const wrapper = await mountEditor();
+  await click(wrapper, 'RELATIONSHIPS.EDIT_FIELD');
+  await click(wrapper, 'RELATIONSHIPS.DELETE.OPEN');
+  axios.delete.mockResolvedValue({ status: 204 });
+  axios.get.mockResolvedValue(
+    leitura(
+      [
+        {
+          ...campoPlaca,
+          id: 43,
+          attribute_key: 'cor',
+          attribute_display_name: 'Cor',
+        },
+      ],
+      [guardadoPlaca]
+    )
+  );
+  await wrapper.find('form').trigger('submit');
+  await flushPromises();
+  axios.patch.mockResolvedValue({
+    data: { configuration: { version: 1, revision: 5, surfaces: {} } },
+  });
+  await wrapper.find('form').trigger('submit');
+  await flushPromises();
+  expect(
+    JSON.stringify(axios.patch.mock.calls[0][1].configuration.surfaces)
+  ).not.toContain('41');
   wrapper.unmount();
 });

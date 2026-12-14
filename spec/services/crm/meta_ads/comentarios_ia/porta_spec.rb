@@ -38,6 +38,82 @@ RSpec.describe Crm::MetaAds::ComentariosIa::Porta do
     expect([porta.agente, porta.motivo]).to eq([agente, 'lia'])
   end
 
+  # #3270: o agente contratado com os dias grátis vencidos e sem a liberação não responde comentário.
+  describe 'agente contratado na porta' do
+    let(:agente) do
+      contratado = Autonomia::Agents::Agent.create!(account: account, name: 'Bia', agent_type: 'sdr', status: :active, enabled: true,
+                                                    instruction: 'retrato',
+                                                    config: { 'contratado' => { 'modelo' => 'seguro_viagem_universal' } })
+      Autonomia::Agents::AgentInbox.create!(agent: contratado, inbox: inbox, account: account,
+                                            agent_bot: create(:agent_bot, account: account))
+      contratado
+    end
+
+    it 'no grátis, escreve' do
+      agente
+      expect(described_class.new(care: care, inbox: inbox).motivo).to be_nil
+    end
+
+    it 'pausado: porta parada; liberado, volta a escrever' do
+      agente.update_columns(created_at: 8.days.ago) # rubocop:disable Rails/SkipsModelValidations
+      expect(described_class.new(care: care, inbox: inbox).motivo).to eq('porta_parada')
+
+      Autonomia::Agents::Contratados::Liberacao.atribuir(account, ['seguro_viagem_universal'])
+      account.save!
+      expect(described_class.new(care: care, inbox: inbox.reload).motivo).to be_nil
+    end
+  end
+
+  # #3306: o dono escolhe quem responde neste post ou anúncio.
+  describe 'agente escolhido no cuidado' do
+    let(:bia) do
+      Autonomia::Agents::Agent.create!(account: account, name: 'Bia', agent_type: 'custom', status: :active, enabled: true,
+                                       config: { 'papel' => 'comentarios' })
+    end
+
+    before { care.update!(agent: bia) }
+
+    it 'responde no lugar do agente da caixa, e também na caixa sem agente' do
+      expect(described_class.new(care: care, inbox: inbox)).to have_attributes(agente: bia, motivo: nil, escolhido?: true)
+
+      na_porta(inbox)
+      expect(described_class.new(care: care, inbox: inbox)).to have_attributes(agente: bia, motivo: nil)
+    end
+
+    it 'parado, não passa a vez ao da caixa: diz que está parado' do
+      na_porta(inbox)
+      bia.update!(status: :paused, enabled: false)
+
+      expect(described_class.new(care: care.reload, inbox: inbox)).to have_attributes(agente: bia, motivo: 'porta_parada')
+    end
+
+    it 'excluído, também não passa a vez' do
+      na_porta(inbox)
+      Autonomia::Agents::SoftDelete.new(agent: bia, actor: nil).perform
+
+      expect(described_class.new(care: care.reload, inbox: inbox)).to have_attributes(agente: bia, motivo: 'porta_parada')
+    end
+
+    it 'os motivos da conta e da caixa continuam valendo' do
+      outra = create(:inbox)
+
+      expect(described_class.new(care: care, inbox: nil)).to have_attributes(agente: nil, motivo: 'sem_caixa')
+      expect(described_class.new(care: care, inbox: outra)).to have_attributes(agente: nil, motivo: 'outra_conta')
+
+      allow(Autonomia::Agents::Config).to receive(:enabled?).with(account).and_return(false)
+      expect(described_class.new(care: care, inbox: inbox).motivo).to eq('agentes_desligados')
+
+      Integrations::Hook.where(account: account).destroy_all
+      expect(described_class.new(care: care.reload, inbox: inbox).motivo).to eq('sem_chave')
+    end
+  end
+
+  it 'sem escolha, é o agente da caixa' do
+    agente = na_porta(inbox)
+
+    expect(described_class.new(care: care, inbox: inbox)).to have_attributes(agente: agente, escolhido?: false)
+  end
+
   it 'caixa de outra conta: nenhum agente, nem o que está na porta dela' do
     outra = create(:inbox)
     na_porta(outra)

@@ -14,11 +14,24 @@ require 'rails_helper'
 #   outro            o motivo explica por que não é nenhum dos três.
 # E o anexo e a nota têm prova de comportamento no fim do arquivo: a mensagem que o código cria.
 module TextoAoCliente
-  RAIZES = %w[app/services/autonomia app/jobs/autonomia].freeze
+  # #3606: as ligações do WhatsApp (WAHA) entram na guarda; a mensagem fixa que o fim ruim da agente de voz mandava ao
+  # cliente passou por fora dela porque o enterprise não estava aqui.
+  RAIZES = %w[app/services/autonomia app/jobs/autonomia enterprise/app/services/waha/ligacoes enterprise/app/jobs/waha/ligacoes].freeze
 
   PONTOS = {
+    'enterprise/app/services/waha/ligacoes/ia/fim_ruim.rb::Waha::Ligacoes::Ia::FimRuim#deixar_nota' =>
+      { tipo: :nota_privada, motivo: 'a ligação da agente de voz que terminou mal: o motivo e quem segue com o cliente, ' \
+                                     'para a equipe (#3606)' },
+    'enterprise/app/services/waha/ligacoes/linha_de_saida.rb::Waha::Ligacoes::LinhaDeSaida#criar!' =>
+      { tipo: :outro, motivo: 'a linha da ligação feita pelo painel (message_type activity): só o painel a mostra, não sai ' \
+                              'para o canal (#3509)' },
+    'enterprise/app/services/waha/ligacoes/linha_do_hibrido.rb::Waha::Ligacoes::LinhaDoHibrido#escrever!' =>
+      { tipo: :outro, motivo: 'a linha da ligação recebida na caixa oficial com o Híbrido (message_type activity): só o ' \
+                              'painel a mostra, não sai para o canal (#3748)' },
     'app/jobs/autonomia/agents/operate/chunked_delivery_job.rb::Autonomia::Agents::Operate::ChunkedDeliveryJob#build_message!' =>
       { tipo: :fala_do_modelo, motivo: 'cada pedaço da resposta do modelo, fatiada para o WhatsApp' },
+    'app/services/autonomia/agents/contratados/aviso_da_pausa.rb::Autonomia::Agents::Contratados::AvisoDaPausa#criar' =>
+      { tipo: :nota_privada, motivo: 'o agente contratado pausado (dias grátis acabaram, sem a liberação), para a equipe (#3270)' },
     'app/services/autonomia/agents/interacao.rb::Autonomia::Agents::Interacao#sai_o_formato?' =>
       { tipo: :outro, motivo: 'mensagem montada só em memória, nunca gravada nem enviada: confere se as opções ou o link ' \
                               'da resposta do modelo podem sair no formato (#1479)' },
@@ -26,10 +39,12 @@ module TextoAoCliente
       { tipo: :nota_privada, motivo: 'o que a IA não conseguiu antes de encaminhar, para a equipe' },
     'app/services/autonomia/agents/operate/aviso_ao_atendente.rb::Autonomia::Agents::Operate::AvisoAoAtendente#postar_nota' =>
       { tipo: :nota_privada, motivo: 'o evento da cotação de que a IA não falou, para quem atende' },
-    'app/services/autonomia/agents/operate/cartoes_do_turno.rb::Autonomia::Agents::Operate::CartoesDoTurno#construir!' =>
-      { tipo: :outro, motivo: 'o mapa ou o cartão de contato da página que o modelo pediu pela ferramenta (#1479 F3): ' \
-                              'conteúdo vazio com o formato, ou só a versão em texto do cartão (nome, endereço, link do ' \
-                              'mapa; nome e telefone), feita do dado da página, sem frase nossa' },
+    'app/services/autonomia/agents/operate/aviso_da_viagem.rb::Autonomia::Agents::Operate::AvisoDaViagem#postar_nota' =>
+      { tipo: :nota_privada, motivo: 'o aviso de pagamento do seguro viagem de que a IA não falou, para a equipe (#3246b)' },
+    'app/services/autonomia/agents/operate/cartoes_do_turno.rb::Autonomia::Agents::Operate::CartoesDoTurno#mensagem_com_formato!' =>
+      { tipo: :outro, motivo: 'o mapa ou o cartão de contato da página que o modelo pediu pela ferramenta (#1479 F3), no ' \
+                              'turno ou na ligação (#3759): conteúdo vazio com o formato, ou só a versão em texto do ' \
+                              'cartão (nome, endereço, link do mapa; nome e telefone), feita do dado da página, sem frase nossa' },
     'app/services/autonomia/agents/operate/interacao_depois_do_audio.rb::Autonomia::Agents::Operate::InteracaoDepoisDoAudio#construir!' =>
       { tipo: :fala_do_modelo, motivo: 'a interação da resposta em voz (as opções, o link ou o pedido de localização que o ' \
                                        'modelo escreveu), postada depois que o áudio saiu (#1479)' },
@@ -46,10 +61,30 @@ module TextoAoCliente
       { tipo: :fala_do_modelo, motivo: 'a resposta do modelo no turno aberto pela passagem de uma pessoa (#1630)' },
     'app/services/autonomia/agents/operate/responder_ao_evento.rb::Autonomia::Agents::Operate::ResponderAoEvento#post_reply!' =>
       { tipo: :fala_do_modelo, motivo: 'a resposta do modelo no turno acionado por um evento da cotação' },
+    'app/services/autonomia/agents/operate/responder_depois_da_ligacao.rb::' \
+    'Autonomia::Agents::Operate::ResponderDepoisDaLigacao#post_reply!' =>
+      { tipo: :fala_do_modelo, motivo: 'a resposta do modelo no turno de depois da ligação com a agente de voz (#3606)' },
+    'app/services/autonomia/agents/voz/ferramentas.rb::Autonomia::Agents::Voz::Ferramentas#postar_escrito' =>
+      { tipo: :fala_do_modelo, motivo: 'o texto que o modelo da voz mandou por escrito durante a ligação (#3606)' },
+    'app/services/autonomia/agents/operate/responder_ao_evento_da_viagem.rb::' \
+    'Autonomia::Agents::Operate::ResponderAoEventoDaViagem#post_reply!' =>
+      { tipo: :fala_do_modelo, motivo: 'a resposta do modelo no turno acionado pelo aviso de pagamento do seguro viagem (#3246b)' },
     'app/services/autonomia/agents/tools/async_publisher.rb::Autonomia::Agents::Tools::AsyncPublisher#build_message!' =>
       { tipo: :anexo_sem_texto, motivo: 'o arquivo da ferramenta (comparativo, proposta), sem legenda; privado com humano atribuído' },
+    'app/services/autonomia/agents/tools/native/seguro_viagem/entrega_do_comparativo.rb::' \
+    'Autonomia::Agents::Tools::Native::SeguroViagem::EntregaDoComparativo#criar' =>
+      { tipo: :anexo_sem_texto, motivo: 'o comparativo da cotação de seguro viagem, em PDF, sem legenda (#3211)' },
+    'app/services/autonomia/agents/tools/native/seguro_viagem/entrega_do_voucher.rb::' \
+    'Autonomia::Agents::Tools::Native::SeguroViagem::EntregaDoVoucher#criar' =>
+      { tipo: :anexo_sem_texto, motivo: 'o voucher do seguro viagem pago, em PDF da seguradora, sem legenda (#3246)' },
+    'app/services/autonomia/agents/tools/native/seguro_auto/entrega_da_cotacao.rb::' \
+    'Autonomia::Agents::Tools::Native::SeguroAuto::EntregaDaCotacao#criar' =>
+      { tipo: :anexo_sem_texto, motivo: 'o PDF da cotação de seguro auto da Justos, sem legenda, antes da fala (#3273)' },
     'app/services/autonomia/agents/tools/nota_interna.rb::Autonomia::Agents::Tools::NotaInterna#criar' =>
       { tipo: :nota_privada, motivo: 'a nota da equipe no fecho da cotação' },
+    'app/services/autonomia/agents/voz/aviso_a_equipe.rb::Autonomia::Agents::Voz::AvisoAEquipe#anotar' =>
+      { tipo: :nota_privada, motivo: 'o motivo do pedido de pessoa na ligação, o combinado que depende da equipe e o cliente ' \
+                                     'sem resposta depois da ligação, para a equipe (#3530, #3606)' },
     'app/services/autonomia/automacao/nota.rb::Autonomia::Automacao::Nota#criar' =>
       { tipo: :nota_privada, motivo: 'o aviso da automação à equipe, com menção, e a parada do anti-laço (#2414 F4)' },
     'app/services/autonomia/automacao/passo_de_email.rb::Autonomia::Automacao::PassoDeEmail#mandar' =>

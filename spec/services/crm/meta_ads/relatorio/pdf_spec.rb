@@ -78,6 +78,35 @@ RSpec.describe Crm::MetaAds::Relatorio::Pdf do
     expect(paginas.join).not_to include('Paulo Lima', 'Joana Dias', 'Comece por aqui')
   end
 
+  # #3488: a capa diz "Você investiu" com o total, e o gasto em anúncio que não abre conversa vem dito como parte dele.
+  it 'com conexão, a capa investe o total e diz quanto foi para anúncio sem conversa' do
+    connection = create_meta_ads_insights_connection(account)
+    Crm::MetaAdObject.create!(account: account, meta_object_id: 'set-site', object_type: 'adset', destination_type: 'WEBSITE', fetched_at: now)
+    [[auto, 100, nil], ['120254932730050416', 40, 'set-site']].each do |ad_id, value, adset_id|
+      Crm::MetaAdInsightDaily.create!(account: account, ad_account_id: connection.ad_account_id, ad_id: ad_id, date: Date.new(2026, 10, 19),
+                                      adset_id: adset_id, currency: 'BRL', spend: value, attribution_window: '7d_click', fetched_at: now)
+    end
+    conversation = from_ad('Paulo Lima', 1.day.ago)
+    Crm::MetaAdLink.create!(account: account, conversation: conversation, touch_key: 'k1', origin: 'whatsapp', certainty: 'ad', ad_id: auto,
+                            touched_at: 1.day.ago)
+
+    capa = texto(described_class.new(Crm::MetaAds::Relatorio::Dados.new(connection, period: '30d', account: account)).gerar).first
+
+    expect(capa).to include('Você investiu R$ 140', 'R$ 40 em anúncio sem WhatsApp')
+  end
+
+  it 'gastou só em anúncio que não leva ao WhatsApp: a capa diz o porquê e o que fazer' do
+    connection = create_meta_ads_insights_connection(account)
+    Crm::MetaAdObject.create!(account: account, meta_object_id: 'set-site', object_type: 'adset', destination_type: 'WEBSITE', fetched_at: now)
+    Crm::MetaAdInsightDaily.create!(account: account, ad_account_id: connection.ad_account_id, ad_id: '120254932730050416',
+                                    date: Date.new(2026, 10, 19), adset_id: 'set-site', currency: 'BRL', spend: 24.69,
+                                    attribution_window: '7d_click', fetched_at: now)
+
+    capa = texto(described_class.new(Crm::MetaAds::Relatorio::Dados.new(connection, period: '30d', account: account)).gerar).first
+
+    expect(capa.squish).to include('Você investiu R$', 'crie um anúncio que leve ao WhatsApp')
+  end
+
   it 'sem ninguém de anúncio no período, a capa avisa e não há outras páginas' do
     paginas = texto(described_class.new(dados).gerar)
 

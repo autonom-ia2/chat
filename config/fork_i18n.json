@@ -51,6 +51,9 @@
       "file": "horarioDoCanal.json"
     },
     {
+      "file": "canalDepoisDe24h.json"
+    },
+    {
       "file": "novaConversa.json"
     },
     {
@@ -68,6 +71,9 @@
     },
     {
       "file": "conversaCanal.json"
+    },
+    {
+      "file": "ligacaoNoPainel.json"
     },
     {
       "file": "sidebarFork.json"
@@ -158,6 +164,27 @@
     },
     {
       "file": "relacionamentosCarteira.json"
+    },
+    {
+      "file": "relacionamentosCompras.json"
+    },
+    {
+      "file": "campanhaVendas.json"
+    },
+    {
+      "file": "duasVersoes.json"
+    },
+    {
+      "file": "fidelidade.json"
+    },
+    {
+      "file": "reenvioHorario.json"
+    },
+    {
+      "file": "canaisDeAtendimento.json"
+    },
+    {
+      "file": "conectarEmail.json"
     }
   ],
   "pacotes": {

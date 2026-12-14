@@ -37,6 +37,29 @@ const mountChannelLeaf = props =>
   });
 
 describe('ChannelLeaf', () => {
+  it.each([
+    [1796230000, 'CONVERSA_CANAL.WHATSAPP_CAIU.CAIXA_DESCONECTADA'],
+    [null, 'CONVERSA_CANAL.WHATSAPP_CAIU.CAIXA_NAO_CONECTADA'],
+  ])(
+    '#3326: WhatsApp fora desde %s: o aviso toma o lugar do número',
+    (desde, aviso) => {
+      const wrapper = mountChannelLeaf({
+        inbox: {
+          channel_type: 'Channel::Api',
+          waha_provider: true,
+          waha_phone_number: '+5511900000003',
+          waha_desconectada: true,
+          waha_desconectada_desde: desde,
+        },
+      });
+
+      expect(wrapper.text()).toContain(aviso);
+      expect(wrapper.find('[data-test-id="channel-identifier"]').exists()).toBe(
+        false
+      );
+    }
+  );
+
   it('renders the channel identifier beside the inbox name', () => {
     const wrapper = mountChannelLeaf({
       inbox: {

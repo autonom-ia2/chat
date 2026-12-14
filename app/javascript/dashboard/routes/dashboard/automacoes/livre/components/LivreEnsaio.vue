@@ -1,13 +1,14 @@
 <script setup>
-import { computed, onMounted, ref, watch } from 'vue';
+import { computed, onMounted, ref, toRaw, watch } from 'vue';
 import { useI18n } from 'vue-i18n';
 import AutomacoesAPI from 'dashboard/api/autonomia/automacoes';
 import Button from 'dashboard/components-next/button/Button.vue';
 import ChoiceSelect from 'dashboard/components-next/choice-select/ChoiceSelect.vue';
 import { relativeTimeFromISO } from 'shared/helpers/timeHelper';
-import { fraseDoPasso } from '../frases';
+import { fraseDaCondicao, fraseDoPasso } from '../frases';
 import { acharPasso, todosOsPassos } from '../receita';
 import { linhasDoEnsaio } from '../ensaio';
+import { linhasDoEnsaio as linhasDoSoSe } from '../condicoes';
 import {
   ensaiarComPassosNovos,
   temPassoNovo,
@@ -91,6 +92,15 @@ const rotuloDoGalho = ramo =>
   t('AUTOMACAO_LIVRE.RAMOS.CAMINHO', { n: Number(ramo.split('.')[1]) + 1 });
 // O ensaio de exemplo avisa no topo: as conversas são inventadas.
 const deExemplo = computed(() => temPassoNovo(props.receita.passos));
+// Os "Só se" que valiam quando cada conversa foi ensaiada: a tela casa o
+// resultado com eles, não com o rascunho de agora (quem mexeu depois do ensaio,
+// ou ensaiou outra conversa já com o rascunho novo, não embaralha as linhas).
+const comOsFiltros = item => ({
+  ...item,
+  filtrosEnsaiados: structuredClone(
+    toRaw(props.receita.gatilho?.filtros || [])
+  ),
+});
 const pedirEnsaio = conversaId =>
   deExemplo.value
     ? ensaiarComPassosNovos(props.receita, rotuloDoGalho)
@@ -109,7 +119,7 @@ const carregar = async () => {
     }
     alvoDoEnsaio.value = data.alvo || 'conversa';
     qualquerEtiqueta.value = data.qualquer_etiqueta || null;
-    conversas.value = data.conversas;
+    conversas.value = data.conversas.map(comOsFiltros);
     outras.value = data.outras || [];
     escolhida.value =
       (data.conversas.find(item => item.entraria) || data.conversas[0])
@@ -130,7 +140,7 @@ const ensaiarOutra = async conversaId => {
   }
   try {
     const { data } = await pedirEnsaio(conversaId);
-    [extra.value] = data.conversas;
+    extra.value = comOsFiltros(data.conversas[0]);
     escolhida.value = conversaId;
   } catch {
     erro.value = t('AUTOMACAO_LIVRE.ENSAIO.ERRO');
@@ -164,6 +174,21 @@ const linhas = computed(() =>
     ? linhasDoEnsaio(atual.value.passos, fraseDe, t, 0, passoDe)
     : []
 );
+
+// #3482: no "fora do Só se", qual condição passou e qual não, também dentro do
+// grupo. A receita da tela e a do ensaio podem ter saído de lugar (rascunho): se
+// a forma não bate, fica a frase de sempre.
+const linhasDoFiltro = computed(() =>
+  atual.value && !atual.value.entraria
+    ? linhasDoSoSe(atual.value.filtrosEnsaiados, atual.value.filtros)
+    : []
+);
+const textoDoFiltro = linha =>
+  linha.modo
+    ? t(
+        `AUTOMACAO_LIVRE.E_OU.ENSAIO_${linha.modo.toUpperCase()}_${linha.passou ? 'PASSOU' : 'NAO'}`
+      )
+    : fraseDaCondicao(linha.condicao, props.catalogo, t);
 
 const nomeDe = item =>
   item.nome || rotulo('CONVERSA_N', { n: item.conversa_id });
@@ -422,7 +447,43 @@ const ICONE = {
               $t(`AUTOMACAO_LIVRE.ENSAIO.FORA.${atual.motivo.toUpperCase()}`)
             }}
           </p>
-          <ol v-else class="flex flex-col gap-3 p-0 m-0 list-none">
+          <ul
+            v-if="!atual.entraria && linhasDoFiltro.length"
+            data-ensaio-filtros
+            class="flex flex-col gap-2 p-0 m-0 list-none"
+          >
+            <li
+              v-for="(linha, posicao) in linhasDoFiltro"
+              :key="posicao"
+              data-ensaio-filtro
+              class="flex items-start gap-2.5"
+              :class="linha.nivel ? 'ms-6' : ''"
+            >
+              <span
+                class="mt-0.5 size-5 shrink-0"
+                :class="
+                  linha.passou
+                    ? 'i-lucide-circle-check text-n-teal-11'
+                    : 'i-lucide-circle-x text-n-ruby-11'
+                "
+                aria-hidden="true"
+              />
+              <span class="text-base text-n-slate-12">
+                {{ textoDoFiltro(linha) }}
+                <span v-if="!linha.modo" class="font-semibold">
+                  {{
+                    $t(
+                      `AUTOMACAO_LIVRE.E_OU.${linha.passou ? 'PASSOU' : 'NAO_PASSOU'}`
+                    )
+                  }}
+                </span>
+              </span>
+            </li>
+          </ul>
+          <ol
+            v-else-if="atual.entraria"
+            class="flex flex-col gap-3 p-0 m-0 list-none"
+          >
             <li
               v-for="(linha, indice) in linhas"
               :key="indice"

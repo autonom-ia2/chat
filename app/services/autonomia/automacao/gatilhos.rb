@@ -32,7 +32,7 @@ module Autonomia::Automacao::Gatilhos
   DA_OCORRENCIA = %w[frequencia dia_da_semana dia_do_mes data hora].freeze
   VARRIDOS = %i[tempo recorrente].freeze
   # Os parâmetros que o gatilho compara como texto (sem diferença de maiúscula); os outros são ids.
-  DE_TEXTO = %w[etiqueta].freeze
+  DE_TEXTO = %w[etiqueta grupo_de_compra].freeze
   # O card atualizado (G27, #2661): a `mudanca` é o campo e a condição (Autonomia::Automacao::MudancaDoCard).
   ATUALIZADO = 'card.atualizado'.freeze
 
@@ -42,6 +42,8 @@ module Autonomia::Automacao::Gatilhos
     Entrada.new(tipo: 'conversa.resolvida', alvo: 'Conversation', origem: :evento, parametros: []),
     Entrada.new(tipo: 'mensagem.criada', alvo: 'Conversation', origem: :evento, parametros: []),
     Entrada.new(tipo: 'mensagem.falhou', alvo: 'Conversation', origem: :evento, parametros: []),
+    # #3637: a ligação na conversa, recebida, perdida e encerrada com resumo (Autonomia::Automacao::Ligacao).
+    *::Autonomia::Automacao::Ligacao::TIPOS.map { |tipo| Entrada.new(tipo: tipo, alvo: 'Conversation', origem: :evento, parametros: []) },
     # F8.3: mudou quem atende a conversa, a pessoa ou o time (Autonomia::Automacao::TrocaNaConversa).
     Entrada.new(tipo: ::Autonomia::Automacao::TrocaNaConversa::RESPONSAVEL, alvo: 'Conversation', origem: :evento, parametros: []),
     Entrada.new(tipo: ::Autonomia::Automacao::TrocaNaConversa::TIME, alvo: 'Conversation', origem: :evento, parametros: []),
@@ -50,6 +52,10 @@ module Autonomia::Automacao::Gatilhos
     Entrada.new(tipo: 'conversa.etiqueta_tirada', alvo: 'Conversation', origem: :evento, parametros: %w[etiqueta]),
     Entrada.new(tipo: 'contato.etiqueta_posta', alvo: CONTATO, origem: :evento, parametros: %w[etiqueta]),
     Entrada.new(tipo: 'contato.etiqueta_tirada', alvo: CONTATO, origem: :evento, parametros: %w[etiqueta]),
+    # #3097: a pessoa entrou num grupo de compra, por uma venda ou com o passar do tempo (Relacionamentos::Compras::Recalcular).
+    Entrada.new(tipo: 'contato.entrou_no_grupo_de_compra', alvo: CONTATO, origem: :evento, parametros: %w[grupo_de_compra]),
+    # #3100: a pessoa completou o cartão fidelidade, pela compra ou à mão (Fidelidade::CartaoCompleto).
+    Entrada.new(tipo: 'contato.completou_cartao_fidelidade', alvo: CONTATO, origem: :evento, parametros: []),
     Entrada.new(tipo: 'card.criado', alvo: CARD, origem: :evento, parametros: %w[funil_id]),
     Entrada.new(tipo: 'card.entrou_na_etapa', alvo: CARD, origem: :evento, parametros: %w[etapa_id]),
     Entrada.new(tipo: 'card.saiu_da_etapa', alvo: CARD, origem: :evento, parametros: %w[etapa_id]),

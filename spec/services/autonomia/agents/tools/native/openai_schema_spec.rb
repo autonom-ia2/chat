@@ -30,8 +30,9 @@ RSpec.describe Autonomia::Agents::Tools::Native::Base do
         opcionais = tool.params.select { |p| p['required'] == false }.pluck('name')
 
         opcionais.each do |nome|
-          expect(props[nome]['type']).to include('null'),
-                                         "#{tool.slug}.#{nome} é opcional mas o tipo não aceita null"
+          # O `object` sai com a chave de SÍMBOLO (`objeto`), o tipo simples com a de texto (#3273, T12 correção 2).
+          tipo = props[nome]['type'] || props[nome][:type]
+          expect(tipo).to include('null'), "#{tool.slug}.#{nome} é opcional mas o tipo não aceita null"
         end
       end
 

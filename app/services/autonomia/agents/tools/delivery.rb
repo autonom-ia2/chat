@@ -14,7 +14,7 @@
 # SEM contexto (Testar, Copiloto, playground) a ferramenta continua no catálogo e devolve erro
 # nomeado. Sumir do catálogo faria o Testar mentir sobre o agente de produção.
 class Autonomia::Agents::Tools::Delivery
-  attr_reader :conversation, :agent_inbox, :origin_message_id, :runs, :evento, :execucao_do_evento, :passagem
+  attr_reader :conversation, :agent_inbox, :origin_message_id, :runs, :evento, :execucao_do_evento, :passagem, :ligacao
 
   # `origin_message_id` é a mensagem do cliente que abriu o turno. Ela entra na execução no momento
   # da criação (e não na promoção) porque é a chave que distingue um PEDIDO NOVO de um RETRY do
@@ -30,14 +30,19 @@ class Autonomia::Agents::Tools::Delivery
   #
   # `passagem` é o id da passagem que abriu o turno da passagem (#1630, `Operate::ResponderAPassagem`), ou nil. Com ele
   # o principal não recebe as ferramentas que passam a conversa (`Answerer#enabled_agent_tools`).
+  #
+  # `marca_do_evento` é o `turno` do evento que não vem de uma execução (#3246b, o aviso de pagamento do Seguro Viagem,
+  # `Tools::EventoDaViagem#marca`). Sem ela, o turno de evento é o de sempre (`evento:<execução>:<tipo>`).
   # rubocop:disable Metrics/ParameterLists
-  def initialize(conversation:, agent_inbox:, origin_message_id: nil, evento: nil, execucao_do_evento: nil, passagem: nil)
+  def initialize(conversation:, agent_inbox:, origin_message_id: nil, evento: nil, execucao_do_evento: nil, passagem: nil,
+                 marca_do_evento: nil)
     @conversation = conversation
     @agent_inbox = agent_inbox
     @origin_message_id = origin_message_id
     @evento = evento
     @execucao_do_evento = execucao_do_evento
     @passagem = passagem
+    @marca_do_evento = marca_do_evento
     @runs = []
   end
   # rubocop:enable Metrics/ParameterLists
@@ -50,6 +55,18 @@ class Autonomia::Agents::Tools::Delivery
     @evento.present?
   end
 
+  # #3642 A1: as ferramentas de uma ligação de voz (Voz::Ferramentas). A consulta HTTP roda na hora, sem ir para segundo
+  # plano (`ConsultaNoTurno.aplica?`): quem espera por ela, fala enquanto espera e entrega o resultado tardio é a Ponte.
+  # `ligacao`: o registro da ligação (Call), onde a memória sob demanda deixa o rastro (#3824). nil fora dela.
+  def na_ligacao!(ligacao = nil)
+    @na_ligacao = true
+    @ligacao = ligacao
+  end
+
+  def na_ligacao?
+    @na_ligacao == true
+  end
+
   # -> o que identifica ESTE TURNO nos dois caminhos (revisão da chat#718): a mensagem do cliente que o abriu, ou, no
   # turno de evento, que não tem mensagem de origem, a marca do evento (a execução e o tipo, a mesma de
   # `Tools::Evento#marca`). A nova tentativa do mesmo turno (o retry do `ReplyJob`, a segunda do `EventoJob`) dá o
@@ -58,7 +75,7 @@ class Autonomia::Agents::Tools::Delivery
     @turno ||= if @origin_message_id.present?
                  "mensagem:#{@origin_message_id}"
                elsif turno_de_evento?
-                 "evento:#{@execucao_do_evento&.id}:#{@evento}"
+                 @marca_do_evento.presence || "evento:#{@execucao_do_evento&.id}:#{@evento}"
                elsif turno_da_passagem?
                  "passagem:#{@passagem}"
                else
@@ -151,9 +168,37 @@ class Autonomia::Agents::Tools::Delivery
     @cartoes["#{cartao['tipo']}:#{cartao['chave']}"] ||= cartao
   end
 
+  # UM CARTÃO DO TIPO POR TURNO (#3223): o novo substitui o do mesmo tipo marcado antes. O comparativo do Seguro Viagem:
+  # duas cotações no mesmo turno mandam só o PDF da última.
+  def trocar_cartao(cartao)
+    @cartoes = @cartoes.to_h.reject { |_, marcado| marcado['tipo'] == cartao['tipo'] }
+    marcar_cartao(cartao)
+  end
+
   # Os cartões marcados no turno, na ordem em que foram marcados.
   def cartoes
     @cartoes.to_h.values
+  end
+
+  # AS MENSAGENS DO CLIENTE QUE ESTE TURNO LEU NO MEIO (#3225, `Operate::LeituraNoTurno`): só os ids, em memória, pelo
+  # tempo do turno. É por aqui que a hora de postar e a ferramenta que confere o turno (`cotar_seguro_viagem`) sabem que a
+  # mensagem mais nova do cliente já está com este turno (`ReplyJob.turno_superado?`). Vazio sem a leitura.
+  def lidas_no_turno
+    @lidas_no_turno.to_a
+  end
+
+  # O leitor do turno (`Operate::LeituraNoTurno`), que o Responder deixa aqui para o `Answerer` passar ao laço. nil sem a
+  # leitura (a flag desligada, o turno sem âncora, o Testar, o Copiloto).
+  attr_accessor :leitura
+
+  # Os ids das mensagens que o agente recebe neste turno (`Responder#answer`, também na passagem e no evento): a memória
+  # sob demanda (#3824) não os devolve de novo. Na ligação e no Testar, vazio.
+  attr_writer :janela
+
+  def janela = @janela || []
+
+  def ler_no_turno(ids)
+    @lidas_no_turno = (lidas_no_turno + Array(ids)).uniq
   end
 
   private

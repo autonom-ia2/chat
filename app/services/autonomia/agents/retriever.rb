@@ -17,8 +17,12 @@ class Autonomia::Agents::Retriever
   # `por_palavra_sem_vetor:` (#2850) — quem lê a distância para decidir (o Answerer) aceita, sem o vetor da pergunta, os
   # trechos só da busca por palavra, sem distância. Os demais (o Ajudante põe tudo no prompt; o Guia escolhe um fluxo de
   # diagnóstico) recebem [] como antes: a busca por palavra não tem o teto de distância.
+  # #3590 — `query` também pode ser a lista do RetrievalQuery (a mensagem como veio e a reescrita): ver `por_pergunta`.
   def retrieve(query, top_k: Autonomia::Agents::Config::RETRIEVER_TOP_K, por_palavra_sem_vetor: false)
-    buscar(query, top_k, so_palavra_sem_vetor: por_palavra_sem_vetor && busca_hibrida?, prazo: Autonomia::Agents::Config::PRAZO_DO_EMBEDDING_S)
+    por_pergunta(query, top_k, tolerante: true) do |pergunta, inicio|
+      buscar(pergunta, top_k, so_palavra_sem_vetor: por_palavra_sem_vetor && busca_hibrida?, prazo: Autonomia::Agents::Config::PRAZO_DO_EMBEDDING_S,
+                              inicio: inicio)
+    end
   rescue RetrievalError
     raise
   rescue Autonomia::Agents::EmbeddingService::EmbeddingError => e
@@ -40,7 +44,7 @@ class Autonomia::Agents::Retriever
   # (PlacarDaBase), onde uma falha lida como [] viraria "não achou" no placar.
   # Sem o prazo da pergunta: quem mede não trava o turno de ninguém, e uma resposta lenta seria lida como falha.
   def retrieve!(query, top_k: Autonomia::Agents::Config::RETRIEVER_TOP_K)
-    buscar(query, top_k, so_palavra_sem_vetor: false, prazo: nil)
+    por_pergunta(query, top_k) { |pergunta| buscar(pergunta, top_k, so_palavra_sem_vetor: false, prazo: nil) }
   end
 
   def context_for(query, top_k: Autonomia::Agents::Config::RETRIEVER_TOP_K)
@@ -49,8 +53,18 @@ class Autonomia::Agents::Retriever
 
   private
 
+  # #3590 — com mais de uma pergunta, cada uma faz a sua busca, e os achados se juntam (FusaoDasBuscas). Sobra o top_k,
+  # com o dedup por fonte de sempre. `tolerante` (o atendimento): a busca que falhar fica de fora e as outras seguem; só
+  # quando todas falham o erro sobe, como com uma pergunta só. Quem mede (`retrieve!`) vê toda falha.
+  def por_pergunta(query, top_k, tolerante: false, &)
+    perguntas = Array(query).uniq
+    return yield(perguntas.first) if perguntas.size <= 1
+
+    dedup_by_source(Autonomia::Agents::FusaoDasBuscas.de_cada_uma(perguntas, tolerante: tolerante, &)).first(top_k)
+  end
+
   # `so_palavra_sem_vetor` (#2850): sem o vetor da pergunta, segue só pela busca por palavra em vez de levantar.
-  def buscar(query, top_k, so_palavra_sem_vetor:, prazo:)
+  def buscar(query, top_k, so_palavra_sem_vetor:, prazo:, inicio: nil)
     # C1 (custo) — teto da query ANTES do embedding: sem isso, uma mensagem colada gigante viraria um
     # embedding igualmente gigante (custo por token / limite do provider) mesmo com o PromptBuilder
     # capando depois. Defesa CENTRAL aqui (único funil): cobre Answerer (Testar/copiloto/operate),
@@ -61,7 +75,7 @@ class Autonomia::Agents::Retriever
     model = Autonomia::Agents::Config.active_embedding_model
     query = Autonomia::Agents::Config.truncate_text(query, Autonomia::Agents::Config::MAX_QUERY_CHARS)
     vector = Autonomia::Agents::VetorDaPergunta.new(embedding_service(model, prazo), agent: @agent, contar: !prazo.nil?)
-                                               .calcular(query, so_palavra_sem_vetor: so_palavra_sem_vetor)
+                                               .calcular(query, so_palavra_sem_vetor: so_palavra_sem_vetor, inicio: inicio)
     # nil: o embedding falhou e a busca segue só pela palavra (#2850).
     return so_pela_palavra(query, top_k, model) if vector.nil?
     return [] if vector.blank?

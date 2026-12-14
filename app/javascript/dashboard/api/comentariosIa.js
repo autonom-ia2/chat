@@ -1,5 +1,6 @@
 /* global axios */
 import ApiClient from './ApiClient';
+import { pollAiRequest } from '../helper/aiRequestPolling';
 
 // Comentários que viram cliente (#2212): the comment care of one post (Seus
 // posts, B1) or one ad (B2). Same screen, same payloads; only the target
@@ -9,11 +10,15 @@ import ApiClient from './ApiClient';
 // - ad:   crm/meta_ads_connection/ads/:ad_id/..., no perfil
 //
 // Painel: { network, private_available, care, message, para_quem, phrases,
-// read_old, results, unanswered, older, to_see, hidden }.
+// read_old, results, unanswered, older, to_see, hidden, modes, responders,
+// agents, follow_available, delivery, invite_text, path_texts, button, file }. Cada item de to_see traz `can_send_private`
+// (#3489): o servidor diz em quais comentários o botão "Mandar o privado" cabe.
 const BASE = {
   post: id => `seus_posts/posts/${encodeURIComponent(id)}`,
   ad: id => `crm/meta_ads_connection/ads/${encodeURIComponent(id)}`,
 };
+
+const ESPERA_DO_ENSAIO_MS = 90 * 1000;
 
 class ComentariosIaAPI extends ApiClient {
   constructor() {
@@ -46,8 +51,13 @@ class ComentariosIaAPI extends ApiClient {
   }
 
   // { message, para_quem, phrases, status } → Painel. Com a escrita (#2458), também `escrita`: { temas,
-  // assuntoProibido, tom } do passo 2; sem ela, o servidor não mexe nesses campos.
-  saveCuidado(target, { message, paraQuem, phrases, status, escrita }) {
+  // assuntoProibido, tom } do passo 2; sem ela, o servidor não mexe nesses campos. `quem` (#3306): { modes, agent_id },
+  // onde a IA responde e quem responde; sem ele, também não mexe. `entrega` (#3306): como o privado chega, { delivery,
+  // invite_text, path_texts, button, file }, só o que muda (`file`: o blobId do upload; button e file nulos tiram).
+  saveCuidado(
+    target,
+    { message, paraQuem, phrases, status, escrita, quem, entrega }
+  ) {
     return axios.put(
       `${this.targetUrl(target)}/cuidado`,
       {
@@ -56,17 +66,26 @@ class ComentariosIaAPI extends ApiClient {
         phrases,
         status,
         ...ComentariosIaAPI.escrita(escrita),
+        ...quem,
+        ...entrega,
       },
       { params: ComentariosIaAPI.params(target) }
     );
   }
 
   // { recebe: { author, text, network, written?, kept_for_owner? } | { sample: true }, nao: { author, text } | null,
-  // dono: { author, text } | null }. `escrita` (#2458): { assuntoProibido, tom }.
-  previa(target, { paraQuem, escrita }) {
+  // dono: { author, text } | null, publico: { author, text, network, answer } | null }. `escrita` (#2458):
+  // { assuntoProibido, tom }. `quem` (#3306): { modes, agent_id } e, com o privado, a `entrega` do
+  // saveCuidado. `mensagem`: a que o dono está escrevendo.
+  previa(target, { paraQuem, escrita, quem, mensagem }) {
     return axios.post(
       `${this.targetUrl(target)}/cuidado/previa`,
-      { para_quem: paraQuem, ...ComentariosIaAPI.escrita(escrita) },
+      {
+        para_quem: paraQuem,
+        message: mensagem,
+        ...ComentariosIaAPI.escrita(escrita),
+        ...quem,
+      },
       { params: ComentariosIaAPI.params(target) }
     );
   }
@@ -107,11 +126,60 @@ class ComentariosIaAPI extends ApiClient {
     );
   }
 
+  // #3489: "Mandar o privado" num comentário que ficou com o dono. { queued: true } (202): o envio é do servidor, a tela lê o
+  // Painel depois. Recusa: 422 { error } com o código que a tela explica.
+  mandarPrivado(target, commentId) {
+    return axios.post(
+      `${this.targetUrl(target)}/cuidado/comentarios/${encodeURIComponent(commentId)}/privado`,
+      null,
+      { params: ComentariosIaAPI.params(target) }
+    );
+  }
+
   // { queued }
   lerAntigos(target) {
     return axios.post(`${this.targetUrl(target)}/cuidado/ler_antigos`, null, {
       params: ComentariosIaAPI.params(target),
     });
+  }
+
+  // #3306: o agente que só responde comentários, criado a partir do post ou anúncio. Vai em FormData por causa do arquivo.
+  // Sem `assuntoProibido`, vale o que o dono já tinha escrito no post.
+  static agente({ nome, texto, assuntoProibido, perguntas, arquivo, ligar }) {
+    const corpo = new FormData();
+    if (nome) corpo.append('nome', nome);
+    corpo.append('texto', texto || '');
+    if (typeof assuntoProibido === 'string')
+      corpo.append('assunto_proibido', assuntoProibido);
+    (perguntas || []).forEach(pergunta =>
+      corpo.append('perguntas[]', pergunta)
+    );
+    if (arquivo) corpo.append('arquivo', arquivo);
+    if (ligar) corpo.append('ligar', 'true');
+    return corpo;
+  }
+
+  // Como ele responderia, sem gravar nada: { status, do_post, arquivo_lido, assunto_proibido, exemplos: [{ author?, text,
+  // network, answer }] }; answer nulo fica com o dono; `status` diferente de 'ready' é o motivo de não haver exemplos.
+  // `perguntas`: os exemplos do post sem comentário. São várias idas à IA: roda num job, e aqui se espera por ele.
+  ensaiarAgente(target, dados) {
+    return pollAiRequest(
+      axios.post(
+        `${this.targetUrl(target)}/cuidado/agente/ensaio`,
+        ComentariosIaAPI.agente(dados),
+        { params: ComentariosIaAPI.params(target) }
+      ),
+      { timeoutMs: ESPERA_DO_ENSAIO_MS }
+    );
+  }
+
+  // { agente: { id, name }, ligou }. `ligar`: o post já fica com ele, só no comentário (tudo ou nada).
+  criarAgente(target, dados) {
+    return axios.post(
+      `${this.targetUrl(target)}/cuidado/agente`,
+      ComentariosIaAPI.agente(dados),
+      { params: ComentariosIaAPI.params(target) }
+    );
   }
 
   // { cuidados: [{ ad_id, care }] }: the care state of each ad (B2 badge).

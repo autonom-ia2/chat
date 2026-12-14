@@ -25,8 +25,10 @@
 #   - a incerta (a chamada saiu e a resposta se perdeu) segura o mesmo pedido enquanto é recente (`Abertura`), e a
 #     concluída que um turno superado entregou sem falar passa ao turno novo.
 #
-# Sem conversa (Testar, playground, Copiloto), sem a flag ou no turno de um evento, nada daqui roda: a ferramenta é
-# síncrona, como no #2426.
+# Sem conversa (Testar, playground, Copiloto), sem a flag, no turno de um evento ou numa ligação de voz, nada daqui roda:
+# a ferramenta é síncrona, como no #2426. Na ligação (#3642 A1), quem espera, fala enquanto espera e entrega o resultado
+# que chega tarde é a Ponte (Waha::Ligacoes::Ia::EsperaDaFerramenta): com a consulta aqui, a voz ouviria "em andamento"
+# aos 8 s e o resultado só sairia por escrito, depois da ligação.
 class Autonomia::Agents::Tools::ConsultaNoTurno
   include ::Autonomia::Agents::Tools::ConsultaNoTurno::Abertura
   include ::Autonomia::Agents::Tools::ConsultaNoTurno::TurnoSuperado
@@ -67,7 +69,7 @@ class Autonomia::Agents::Tools::ConsultaNoTurno
   # evento -> consulta -> evento não teria fim.
   def self.aplica?(tool, turno)
     return false unless turno.respond_to?(:conversation) && turno.conversation.present?
-    return false if turno.try(:turno_de_evento?)
+    return false if turno.try(:turno_de_evento?) || turno.try(:na_ligacao?)
     return false if do_agente_de_cotacao?(tool, turno)
     return false if ::Autonomia::FerramentasProntas.calculada_aqui?(tool) # #2858: o CPF responde na hora, sem linha
 

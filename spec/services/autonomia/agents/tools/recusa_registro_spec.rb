@@ -13,6 +13,8 @@ require 'rails_helper'
 # PROVA POR MUTAÇÃO (10/09/2026): `Rails.logger.debug` no lugar de `info` no registrador derruba
 # todos os exemplos; apagar uma entrada da tabela reprova "saída sem gatilho".
 RSpec.describe Autonomia::Agents::Tools::Recusa do
+  include JustosCotacaoAuto
+
   let(:account) do
     create(:account, internal_attributes: { 'autonomia_agents_enabled' => true, 'autonomia_insurance_enabled' => true })
   end
@@ -57,6 +59,18 @@ RSpec.describe Autonomia::Agents::Tools::Recusa do
     frase = Regexp.escape(described_class::MOTIVOS.fetch(motivo))
     /\A#{Regexp.escape(described_class::PREFIXO)} slug=#{e[:slug]} conversa=#{e[:conversa]} agente=#{agent.id} conta=#{account.id} \
 onde=#{e[:onde]} motivo=#{motivo} faltando=#{campos} detalhe=#{Regexp.escape(e[:detalhe])} descricao="#{frase}"\z/
+  end
+
+  def falha_da_universal(codigo)
+    erro = Autonomia::Seguradoras::Universal::Cliente::Erro.new(codigo)
+    Autonomia::Agents::Tools::Native::SeguroViagem::Falhas
+      .tratar(erro, acao: 'cotar_seguro_viagem', agent: agent, conversation: conversation)
+  end
+
+  def falha_da_justos(codigo)
+    erro = Autonomia::Seguradoras::Justos::Cliente::Erro.new(codigo)
+    Autonomia::Agents::Tools::Native::SeguroAuto::FalhasDoAuto
+      .tratar(erro, acao: 'cotar_seguro_auto', agent: agent, conversation: conversation)
   end
 
   def ready_connection
@@ -848,8 +862,546 @@ onde=#{e[:onde]} motivo=#{motivo} faltando=#{campos} detalhe=#{Regexp.escape(e[:
           agendar_com_telefone
           expect(Crm::Meeting.count).to eq(1)
         }
+      },
+      # #3211: as falhas da Universal nas ferramentas do Seguro Viagem.
+      'falhas.rb#recusado#1' => {
+        espera: { motivo: 'acesso_recusado', slug: 'cotar_seguro_viagem' },
+        dispara: -> { falha_da_universal('acesso_recusado') }
+      },
+      'falhas.rb#indisponivel#1' => {
+        espera: { motivo: 'indisponivel', slug: 'cotar_seguro_viagem' },
+        dispara: -> { falha_da_universal('indisponivel') }
+      },
+      'falhas.rb#invalido#1' => {
+        espera: { motivo: 'pedido_invalido', slug: 'cotar_seguro_viagem' },
+        dispara: -> { falha_da_universal('pedido_invalido') }
+      },
+      'falhas.rb#sem_link#1' => {
+        espera: { motivo: 'sem_link', slug: 'cotar_seguro_viagem' },
+        dispara: lambda {
+          Autonomia::Agents::Tools::Native::SeguroViagem::Falhas.sem_link(acao: 'cotar_seguro_viagem', agent: agent,
+                                                                          conversation: conversation)
+        }
+      },
+      # #3265: o 400 da compra, depois do resumo confirmado, pelo caminho real (a compra recusada pela Universal).
+      'falhas.rb#compra_recusada#1' => {
+        espera: { motivo: 'compra_recusada', slug: 'gerar_proposta_seguro_viagem' },
+        dispara: lambda {
+          stub_request(:post, "#{Autonomia::Seguradoras::Universal::Cliente.base_url}/v1/Compras")
+            .to_return(status: 400, body: { 'status' => 400, 'message' => 'Recusado' }.to_json)
+          propor_viagem(proposta_de_viagem, endereco: { 'cep' => '01310100', 'cidade' => 'São Paulo', 'uf' => 'SP' })
+        }
+      },
+      # #3697: a compra recusada enquanto vale uma compra anterior sem resposta (o carrinho que ficou preso).
+      'compra_sem_resposta.rb#tratar#1' => {
+        espera: { motivo: 'compra_sem_resposta_presa', slug: 'gerar_proposta_seguro_viagem' },
+        dispara: lambda {
+          stub_request(:post, "#{Autonomia::Seguradoras::Universal::Cliente.base_url}/v1/Compras")
+            .to_return(status: 400, body: { 'status' => 400, 'message' => 'Recusado' }.to_json)
+          marca = { 'compra_sem_resposta' => { 'chave' => 'anterior', 'codigo_do_plano' => 'P1', 'tentada_em' => Time.current.iso8601 } }
+          propor_viagem(proposta_de_viagem, endereco: { 'cep' => '01310100', 'cidade' => 'São Paulo', 'uf' => 'SP' }, proposta: marca)
+        }
+      },
+      # #3273: as falhas da Justos nas ferramentas do Seguro Auto (os gatilhos das recusas próprias de cada
+      # ferramenta entram com elas).
+      'falhas_do_auto.rb#recusado#1' => {
+        espera: { motivo: 'acesso_recusado', slug: 'cotar_seguro_auto' },
+        dispara: -> { falha_da_justos('acesso_recusado') }
+      },
+      'falhas_do_auto.rb#indisponivel#1' => {
+        espera: { motivo: 'indisponivel', slug: 'cotar_seguro_auto' },
+        dispara: -> { falha_da_justos('indisponivel') }
+      },
+      'falhas_do_auto.rb#invalido#1' => {
+        espera: { motivo: 'pedido_invalido', slug: 'cotar_seguro_auto' },
+        dispara: -> { falha_da_justos('pedido_invalido') }
+      },
+      'falhas_do_auto.rb#modificado#1' => {
+        espera: { motivo: 'veiculo_modificado', slug: 'cotar_seguro_auto' },
+        dispara: -> { falha_da_justos('veiculo_modificado') }
+      },
+      'falhas_do_auto.rb#proposta_recusada#1' => {
+        espera: { motivo: 'proposta_recusada', slug: 'gerar_proposta_seguro_auto', detalhe: '422' },
+        dispara: lambda {
+          erro = Autonomia::Seguradoras::Justos::Cliente::Erro.new('pedido_invalido', mensagem_da_seguradora: 'recusada', status: 422)
+          Autonomia::Agents::Tools::Native::SeguroAuto::FalhasDoAuto
+            .tratar_proposta(erro, acao: 'gerar_proposta_seguro_auto', agent: agent, conversation: conversation, cotacao_id: 1)
+        }
+      },
+      'falhas_do_auto.rb#proposta_incerta#1' => {
+        espera: { motivo: 'proposta_auto_incerta', slug: 'gerar_proposta_seguro_auto' },
+        dispara: lambda {
+          erro = Autonomia::Seguradoras::Justos::Cliente::Erro.new('indisponivel')
+          Autonomia::Agents::Tools::Native::SeguroAuto::FalhasDoAuto
+            .tratar_proposta(erro, acao: 'gerar_proposta_seguro_auto', agent: agent, conversation: conversation, cotacao_id: 1)
+        }
+      },
+      # T14 correção 1: o 400 do convert com proposta ativa para o chassi na Justos (feita por outro caminho).
+      'falhas_do_auto.rb#proposta_ativa#1' => {
+        espera: { motivo: 'proposta_ativa_na_justos', slug: 'gerar_proposta_seguro_auto', detalhe: '400' },
+        dispara: lambda {
+          erro = Autonomia::Seguradoras::Justos::Cliente::Erro.new('pedido_invalido', status: 400,
+                                                                                      erro_da_seguradora: 'proposal_already_exists_for_chassis')
+          Autonomia::Agents::Tools::Native::SeguroAuto::FalhasDoAuto
+            .tratar_proposta(erro, acao: 'gerar_proposta_seguro_auto', agent: agent, conversation: conversation, cotacao_id: 1)
+        }
+      },
+      # T14 correção 3: as falhas do convert que o cliente resolve e o 2xx sem registro.
+      'falhas_do_convert.rb#email_de_outro_cpf#1' => {
+        espera: { motivo: 'email_de_outro_cpf', slug: 'gerar_proposta_seguro_auto', detalhe: '400' },
+        dispara: lambda {
+          erro = Autonomia::Seguradoras::Justos::Cliente::Erro.new('pedido_invalido', status: 400, erro_da_seguradora: 'cpf_does_not_match')
+          Autonomia::Agents::Tools::Native::SeguroAuto::FalhasDoAuto
+            .tratar_proposta(erro, acao: 'gerar_proposta_seguro_auto', agent: agent, conversation: conversation, cotacao_id: 1)
+        }
+      },
+      'falhas_do_convert.rb#versao_nao_confere#1' => {
+        espera: { motivo: 'versao_fipe_nao_confere', slug: 'gerar_proposta_seguro_auto', detalhe: '404' },
+        dispara: lambda {
+          erro = Autonomia::Seguradoras::Justos::Cliente::Erro.new('pedido_invalido', status: 404, erro_da_seguradora: 'vehicle_not_found')
+          Autonomia::Agents::Tools::Native::SeguroAuto::FalhasDoConvert
+            .versao_nao_confere(erro, acao: 'gerar_proposta_seguro_auto', agent: agent, conversation: conversation)
+        }
+      },
+      'falhas_do_convert.rb#proposta_sem_registro#1' => {
+        espera: { motivo: 'proposta_auto_sem_registro', slug: 'gerar_proposta_seguro_auto' },
+        dispara: lambda {
+          Autonomia::Agents::Tools::Native::SeguroAuto::FalhasDoConvert
+            .proposta_sem_registro(acao: 'gerar_proposta_seguro_auto', agent: agent, conversation: conversation, cotacao_id: 1)
+        }
+      },
+      # #3273 (T12): as recusas da cotação do Seguro Auto Justos, pelo `Bound` e com a Justos por WebMock. A `Falta` das
+      # peças vira recusa por código literal, uma saída por motivo (T10 correção 2).
+      'cotar_seguro_auto.rb#call#1' => {
+        espera: { motivo: 'cotacao_auto_sem_conversa', slug: 'cotar_seguro_auto', conversa: '-' },
+        dispara: -> { cotar_auto(pedido_completo_auto, entrega: nil) }
+      },
+      'cotar_seguro_auto.rb#call#2' => {
+        espera: { motivo: 'turno_superado', slug: 'cotar_seguro_auto' },
+        dispara: lambda {
+          Autonomia::Agents::Fase2.ligar!(account)
+          conversation.update!(additional_attributes: { Autonomia::Agents::Operate::ReplyJob::DEBOUNCE_KEY => { 'pending_message_id' => 78 } })
+          cotar_auto(pedido_completo_auto)
+        }
+      },
+      'cotar_seguro_auto.rb#recusar_falta#1' => {
+        espera: { motivo: 'versao_fipe', slug: 'cotar_seguro_auto', faltando: 'versao_fipe' },
+        dispara: lambda {
+          versoes = [{ 'fipe_code' => '1', 'description' => 'Versão A', 'fipe_price' => 50_000 },
+                     { 'fipe_code' => '2', 'description' => 'Versão B', 'fipe_price' => 60_000 }]
+          cotar_auto(pedido_completo_auto, veiculo: veiculo_auto(fipes_info: versoes))
+        }
+      },
+      'cotar_seguro_auto.rb#recusar_falta#2' => {
+        espera: { motivo: 'zero_km', slug: 'cotar_seguro_auto', faltando: 'zero_km' },
+        dispara: lambda {
+          ano = Time.zone.today.year
+          cotar_auto(pedido_completo_auto, veiculo: veiculo_auto(model_year: ano, manufacturing_year: ano))
+        }
+      },
+      'cotar_seguro_auto.rb#recusar_falta#3' => {
+        espera: { motivo: 'veiculo_nao_encontrado', slug: 'cotar_seguro_auto', faltando: 'placa' },
+        dispara: -> { cotar_auto(pedido_completo_auto, veiculo: 404) }
+      },
+      'cotar_seguro_auto.rb#recusar_falta#4' => {
+        espera: { motivo: 'veiculo_sem_fipe', slug: 'cotar_seguro_auto' },
+        dispara: -> { cotar_auto(pedido_completo_auto, veiculo: veiculo_auto(fipes_info: [])) }
+      },
+      'cotar_seguro_auto.rb#recusar_falta#5' => {
+        espera: { motivo: 'fora_do_perfil', slug: 'cotar_seguro_auto' },
+        dispara: -> { cotar_auto(pedido_completo_auto(fora_do_perfil: 'aplicativo')) }
+      },
+      'cotar_seguro_auto.rb#recusar_falta_do_pedido#1' => {
+        espera: { motivo: 'dados_da_cotacao_auto', slug: 'cotar_seguro_auto', faltando: 'cpf' },
+        dispara: -> { cotar_auto(pedido_completo_auto(cpf: nil)) }
+      },
+      'cotar_seguro_auto.rb#recusar_falta_do_pedido#2' => {
+        espera: { motivo: 'dados_do_segurado', slug: 'cotar_seguro_auto', faltando: 'nome,data_nascimento,sexo' },
+        dispara: -> { cotar_auto(pedido_completo_auto, pessoa: 404) }
+      },
+      'cotar_seguro_auto.rb#recusar_falta_do_pedido#3' => {
+        espera: { motivo: 'seguradora_anterior', slug: 'cotar_seguro_auto', faltando: 'seguradora_anterior_codigo' },
+        dispara: -> { cotar_auto(pedido_completo_auto(ja_tem_seguro: true, classe_de_bonus: 3, seguradora_anterior_codigo: seguradora_ausente)) }
+      },
+      'cotar_seguro_auto.rb#recusar_falta_do_pedido#4' => {
+        espera: { motivo: 'plano_auto_inexistente', slug: 'cotar_seguro_auto', faltando: 'manter_plano' },
+        dispara: -> { cotar_auto(pedido_completo_auto(manter_plano: 'ajuste_9')) }
+      },
+      # #3273 (T13): as recusas da simulação e da escolha do plano sobre a última cotação de auto da conversa
+      # (`LeituraDaCotacaoAuto`, uma saída por motivo); nenhuma chega à Justos.
+      'leitura_da_cotacao_auto.rb#recusa_sem_cotacao_auto#1' => {
+        espera: { motivo: 'sem_cotacao_auto', slug: 'simular_seguro_auto' },
+        dispara: -> { depois_da_cotacao_auto(Autonomia::Agents::Tools::Native::SimularSeguroAuto, simulacao_auto) }
+      },
+      'leitura_da_cotacao_auto.rb#recusa_da_cotacao_vencida#1' => {
+        espera: { motivo: 'cotacao_auto_vencida', slug: 'simular_seguro_auto' },
+        dispara: lambda {
+          cotacao_de_auto(expira_em: 1.hour.ago)
+          depois_da_cotacao_auto(Autonomia::Agents::Tools::Native::SimularSeguroAuto, simulacao_auto)
+        }
+      },
+      'leitura_da_cotacao_auto.rb#recusa_do_plano_inexistente#1' => {
+        espera: { motivo: 'plano_auto_inexistente', slug: 'simular_seguro_auto', faltando: 'plano_base' },
+        dispara: lambda {
+          cotacao_de_auto
+          depois_da_cotacao_auto(Autonomia::Agents::Tools::Native::SimularSeguroAuto, simulacao_auto('ajuste_9'))
+        }
+      },
+      'escolher_plano_seguro_auto.rb#proposta_ja_gerada#1' => {
+        espera: { motivo: 'proposta_ja_gerada', slug: 'escolher_plano_seguro_auto' },
+        dispara: lambda {
+          cotacao_de_auto(proposta: { 'estado' => 'gerada', 'plano' => 'completo' })
+          depois_da_cotacao_auto(Autonomia::Agents::Tools::Native::EscolherPlanoSeguroAuto, { 'plano' => 'completo' })
+        }
+      },
+      # #3273 (T14): as recusas da proposta do Seguro Auto Justos, uma saída por motivo; nenhuma chega ao convert.
+      'recusas_da_proposta_auto.rb#sem_resumo_confirmado#1' => {
+        espera: { motivo: 'resumo_nao_confirmado', slug: 'gerar_proposta_seguro_auto' },
+        dispara: -> { depois_da_cotacao_auto(proposta_do_auto, proposta_auto(cliente_confirmou_resumo: false)) }
+      },
+      'recusas_da_proposta_auto.rb#parcelas_fora_da_faixa#1' => {
+        espera: { motivo: 'parcelas_invalidas', slug: 'gerar_proposta_seguro_auto', faltando: 'parcelas' },
+        dispara: lambda {
+          cotacao_de_auto
+          depois_da_cotacao_auto(proposta_do_auto, proposta_auto(parcelas: 11))
+        }
+      },
+      'recusas_da_proposta_auto.rb#contato_invalido#1' => {
+        espera: { motivo: 'dados_da_cotacao_auto', slug: 'gerar_proposta_seguro_auto', faltando: 'email' },
+        dispara: lambda {
+          cotacao_de_auto
+          depois_da_cotacao_auto(proposta_do_auto, proposta_auto(email: 'sem-arroba'))
+        }
+      },
+      'recusas_da_proposta_auto.rb#sem_codigo_ci#1' => {
+        espera: { motivo: 'falta_codigo_ci', slug: 'gerar_proposta_seguro_auto', faltando: 'codigo_ci' },
+        dispara: lambda {
+          cotacao_de_auto.update!(condicoes: { 'renovacao' => true })
+          depois_da_cotacao_auto(proposta_do_auto, proposta_auto)
+        }
+      },
+      'recusas_da_proposta_auto.rb#ja_gerada#1' => {
+        espera: { motivo: 'proposta_ja_gerada', slug: 'gerar_proposta_seguro_auto' },
+        dispara: lambda {
+          cotacao_de_auto(proposta: { 'chave' => 'outra', 'estado' => 'gerada', 'plano' => 'completo', 'parcelas' => 1 })
+          depois_da_cotacao_auto(proposta_do_auto, proposta_auto)
+        }
+      },
+      'recusas_da_proposta_auto.rb#convert_ja_tentado#1' => {
+        espera: { motivo: 'proposta_auto_incerta', slug: 'gerar_proposta_seguro_auto' },
+        dispara: lambda {
+          cotacao_de_auto(proposta: { 'chave' => 'k', 'estado' => 'incerta', 'tentada_em' => Time.current.iso8601 })
+          depois_da_cotacao_auto(proposta_do_auto, proposta_auto)
+        }
+      },
+      'recusas_da_proposta_auto.rb#em_andamento#1' => {
+        espera: { motivo: 'proposta_auto_em_andamento', slug: 'gerar_proposta_seguro_auto' },
+        dispara: lambda {
+          cotacao_de_auto(proposta: { 'chave' => 'k', 'estado' => 'reservada', 'tentada_em' => Time.current.iso8601 })
+          depois_da_cotacao_auto(proposta_do_auto, proposta_auto)
+        }
+      },
+      # T14 correção 3: a escolha do plano com a proposta deste carro incerta (pode ter saído).
+      'escolher_plano_seguro_auto.rb#proposta_incerta#1' => {
+        espera: { motivo: 'proposta_auto_incerta', slug: 'escolher_plano_seguro_auto' },
+        dispara: lambda {
+          cotacao_de_auto(proposta: { 'chave' => 'k', 'estado' => 'incerta', 'tentada_em' => Time.current.iso8601 })
+          depois_da_cotacao_auto(Autonomia::Agents::Tools::Native::EscolherPlanoSeguroAuto, { 'plano' => 'completo' })
+        }
+      },
+      # T14 correção 1: a escolha do plano com a proposta deste carro sendo gerada agora (reserva de outra chamada).
+      'escolher_plano_seguro_auto.rb#proposta_em_curso#1' => {
+        espera: { motivo: 'proposta_auto_em_andamento', slug: 'escolher_plano_seguro_auto' },
+        dispara: lambda {
+          cotacao_de_auto(proposta: { 'chave' => 'k', 'estado' => 'enviando', 'tentada_em' => Time.current.iso8601 })
+          depois_da_cotacao_auto(Autonomia::Agents::Tools::Native::EscolherPlanoSeguroAuto, { 'plano' => 'completo' })
+        }
+      },
+      # #3211: as recusas da cotação do Seguro Viagem, antes e depois da chamada à Universal.
+      'cotar_seguro_viagem.rb#call#1' => {
+        espera: { motivo: 'cotacao_sem_conversa', slug: 'cotar_seguro_viagem', conversa: '-' },
+        dispara: -> { cotar_viagem(viagem, entrega: nil) }
+      },
+      'cotar_seguro_viagem.rb#call#2' => {
+        espera: { motivo: 'pedido_invalido', slug: 'cotar_seguro_viagem', faltando: 'data_saida' },
+        dispara: -> { cotar_viagem(viagem.merge(data_saida: '2020-01-01')) }
+      },
+      # #3223: o cliente escreveu de novo (a marca do debounce aponta para outra mensagem): o turno não posta e não cota.
+      'cotar_seguro_viagem.rb#call#3' => {
+        espera: { motivo: 'turno_superado', slug: 'cotar_seguro_viagem' },
+        dispara: lambda {
+          Autonomia::Agents::Fase2.ligar!(account)
+          conversation.update!(additional_attributes: { Autonomia::Agents::Operate::ReplyJob::DEBOUNCE_KEY => { 'pending_message_id' => 78 } })
+          cotar_viagem(viagem)
+        }
+      },
+      'cotar_seguro_viagem.rb#call#4' => {
+        espera: { motivo: 'destino_invalido', slug: 'cotar_seguro_viagem', faltando: 'destinos' },
+        dispara: -> { cotar_viagem(viagem.merge(destinos: ['XX'])) }
+      },
+      'cotar_seguro_viagem.rb#sem_planos#1' => {
+        espera: { motivo: 'idade_fora_do_limite', slug: 'cotar_seguro_viagem', faltando: 'idades' },
+        dispara: -> { cotar_viagem(viagem.merge(idades: [70])) }
+      },
+      'cotar_seguro_viagem.rb#sem_planos#2' => {
+        espera: { motivo: 'sem_plano', slug: 'cotar_seguro_viagem' },
+        dispara: -> { cotar_viagem(viagem, cotacao: { 'idCotacao' => 'c-0', 'produtos' => [] }) }
+      },
+      # #3211: os detalhes da última cotação guardada.
+      'detalhes_da_cotacao.rb#call#1' => {
+        espera: { motivo: 'cotacao_sem_conversa', slug: 'detalhes_da_cotacao', conversa: '-' },
+        dispara: -> { detalhar_cotacao(['P1'], entrega: nil) }
+      },
+      'detalhes_da_cotacao.rb#call#2' => {
+        espera: { motivo: 'sem_cotacao', slug: 'detalhes_da_cotacao' },
+        dispara: -> { detalhar_cotacao(['P1']) }
+      },
+      'detalhes_da_cotacao.rb#call#3' => {
+        espera: { motivo: 'plano_inexistente', slug: 'detalhes_da_cotacao', faltando: 'codigos_dos_planos' },
+        dispara: -> { detalhar_cotacao(['P9'], com_cotacao: true) }
+      },
+      # #3211: as recusas da proposta do Seguro Viagem; nenhuma chega à Universal.
+      'gerar_proposta_seguro_viagem.rb#call#1' => {
+        espera: { motivo: 'proposta_sem_conversa', slug: 'gerar_proposta_seguro_viagem', conversa: '-' },
+        dispara: -> { propor_viagem(proposta_de_viagem, entrega: nil) }
+      },
+      # #3246b: o turno do aviso de pagamento não gera proposta (nada vai à Universal).
+      'gerar_proposta_seguro_viagem.rb#recusa_no_turno_de_evento#1' => {
+        espera: { motivo: 'proposta_turno_de_evento', slug: 'gerar_proposta_seguro_viagem' },
+        dispara: lambda {
+          evento = Autonomia::Agents::Tools::Delivery.new(conversation: conversation, agent_inbox: agent_inbox, evento: 'pagamento_confirmado',
+                                                          marca_do_evento: 'viagem:1:1764158000:pagamento_confirmado')
+          propor_viagem(proposta_de_viagem, entrega: evento)
+        }
+      },
+      'gerar_proposta_seguro_viagem.rb#call#2' => {
+        espera: { motivo: 'plano_inexistente', slug: 'gerar_proposta_seguro_viagem', faltando: 'codigo_do_plano' },
+        dispara: -> { propor_viagem(proposta_de_viagem.merge(codigo_do_plano: 'P9')) }
+      },
+      'gerar_proposta_seguro_viagem.rb#recusa_da_cotacao#1' => {
+        espera: { motivo: 'sem_cotacao', slug: 'gerar_proposta_seguro_viagem' },
+        dispara: -> { propor_viagem(proposta_de_viagem, cotacao: nil) }
+      },
+      # #3247: o seguro desta viagem já foi pago (nesta cotação ou noutra da mesma viagem): nada vai à Universal.
+      'gerar_proposta_seguro_viagem.rb#recusa_da_cotacao#2' => {
+        espera: { motivo: 'proposta_ja_paga', slug: 'gerar_proposta_seguro_viagem' },
+        dispara: lambda {
+          allow(Autonomia::Agents::Tools::Native::SeguroViagem::PropostaPaga).to receive(:impedindo).and_return(true)
+          propor_viagem(proposta_de_viagem)
+        }
+      },
+      'gerar_proposta_seguro_viagem.rb#recusa_da_cotacao#3' => {
+        espera: { motivo: 'recotar', slug: 'gerar_proposta_seguro_viagem' },
+        dispara: -> { propor_viagem(proposta_de_viagem, cotacao: 2.days.ago) }
+      },
+      'gerar_proposta_seguro_viagem.rb#conferir_e_propor#1' => {
+        espera: { motivo: 'pedido_invalido', slug: 'gerar_proposta_seguro_viagem', faltando: 'titular.cpf' },
+        dispara: -> { propor_viagem(proposta_de_viagem(cpf: '5299822472')) }
+      },
+      'gerar_proposta_seguro_viagem.rb#conferir_e_propor#2' => {
+        espera: { motivo: 'quantidade_de_viajantes', slug: 'gerar_proposta_seguro_viagem', faltando: 'demais_viajantes' },
+        dispara: lambda {
+          outro = { nome_completo: 'Ciclana de Teste', cpf: '11144477735', data_nascimento: '2014-07-01' }
+          propor_viagem(proposta_de_viagem.merge(demais_viajantes: [outro]))
+        }
+      },
+      'gerar_proposta_seguro_viagem.rb#conferir_e_propor#3' => {
+        espera: { motivo: 'recotar', slug: 'gerar_proposta_seguro_viagem', faltando: 'idades' },
+        dispara: -> { propor_viagem(proposta_de_viagem(data_nascimento: '1900-01-01')) }
+      },
+      'gerar_proposta_seguro_viagem.rb#buscar_endereco_e_propor#1' => {
+        espera: { motivo: 'cep_nao_encontrado', slug: 'gerar_proposta_seguro_viagem', faltando: 'titular.cep' },
+        dispara: -> { propor_viagem(proposta_de_viagem) }
+      },
+      # #3247: o pagamento gravado entre a primeira conferência e o lock da cotação (a varredura): recusa, sem POST.
+      'gerar_proposta_seguro_viagem.rb#propor#1' => {
+        espera: { motivo: 'proposta_ja_paga', slug: 'gerar_proposta_seguro_viagem' },
+        dispara: lambda {
+          allow(Autonomia::Agents::Tools::Native::SeguroViagem::PropostaPaga).to receive_messages(impedindo: false, paga?: true)
+          propor_viagem(proposta_de_viagem, endereco: { 'cep' => '01310100', 'cidade' => 'São Paulo', 'uf' => 'SP' })
+        }
+      },
+      # A espera pelo lock da cotação passou do tempo do banco: recusa nomeada, sem POST. Saiu do `propor` para o
+      # `espera_do_lock` na correção 1 do #3268 (a marca das outras cotações canceladas antes do erro que sobe).
+      'gerar_proposta_seguro_viagem.rb#espera_do_lock#1' => {
+        espera: { motivo: 'proposta_em_andamento', slug: 'gerar_proposta_seguro_viagem' },
+        dispara: lambda {
+          allow(Autonomia::Agents::CotacaoDeViagem).to receive(:ultima_da_conversa).and_wrap_original do |original, *args|
+            original.call(*args).tap { |guardada| allow(guardada).to receive(:lock!).and_raise(ActiveRecord::LockWaitTimeout) }
+          end
+          propor_viagem(proposta_de_viagem, endereco: { 'cep' => '01310100', 'cidade' => 'São Paulo', 'uf' => 'SP' })
+        }
+      },
+      # #3263: a proposta nova numa cotação com carrinho, e o anterior aparece pago na Universal (o `pago_em` ainda não
+      # gravado): nem cancela nem compra.
+      'carrinho_anterior.rb#tratar#1' => {
+        espera: { motivo: 'pagamento_do_anterior_em_aberto', slug: 'gerar_proposta_seguro_viagem' },
+        dispara: lambda {
+          stub_request(:get, "#{Autonomia::Seguradoras::Universal::Cliente.base_url}/v1/StatusPagamento/987654")
+            .to_return(status: 200, body: { 'statusVoucher' => 'Ativo', 'statusPagamento' => 'Pago' }.to_json)
+          anterior = { 'chave' => 'outra', 'codigo_carrinho' => 987_654, 'gerada_em' => Time.current.iso8601,
+                       'link' => 'https://pagamento.universal-assistance.com/?IdCarrinho=YQ==' }
+          propor_viagem(proposta_de_viagem, endereco: { 'cep' => '01310100', 'cidade' => 'São Paulo', 'uf' => 'SP' },
+                                            proposta: anterior)
+        }
+      },
+      # #3246: a situação do pagamento e a segunda via do voucher; o carrinho é sempre o da proposta guardada.
+      'situacao_do_pagamento.rb#call#1' => {
+        espera: { motivo: 'pagamento_sem_conversa', slug: 'situacao_do_pagamento', conversa: '-' },
+        dispara: -> { pagamento_de_viagem(Autonomia::Agents::Tools::Native::SituacaoDoPagamento, entrega: nil) }
+      },
+      'situacao_do_pagamento.rb#call#2' => {
+        espera: { motivo: 'sem_proposta', slug: 'situacao_do_pagamento' },
+        dispara: -> { pagamento_de_viagem(Autonomia::Agents::Tools::Native::SituacaoDoPagamento, proposta: false) }
+      },
+      'segunda_via_do_voucher.rb#call#1' => {
+        espera: { motivo: 'pagamento_sem_conversa', slug: 'segunda_via_do_voucher', conversa: '-' },
+        dispara: -> { pagamento_de_viagem(Autonomia::Agents::Tools::Native::SegundaViaDoVoucher, entrega: nil) }
+      },
+      'segunda_via_do_voucher.rb#call#2' => {
+        espera: { motivo: 'sem_proposta', slug: 'segunda_via_do_voucher' },
+        dispara: -> { pagamento_de_viagem(Autonomia::Agents::Tools::Native::SegundaViaDoVoucher, proposta: false) }
+      },
+      'segunda_via_do_voucher.rb#conferir#1' => {
+        espera: { motivo: 'pagamento_cancelado', slug: 'segunda_via_do_voucher' },
+        dispara: -> { pagamento_de_viagem(Autonomia::Agents::Tools::Native::SegundaViaDoVoucher, status: 'Cancelado') }
+      },
+      'segunda_via_do_voucher.rb#conferir#2' => {
+        espera: { motivo: 'pagamento_pendente', slug: 'segunda_via_do_voucher' },
+        dispara: -> { pagamento_de_viagem(Autonomia::Agents::Tools::Native::SegundaViaDoVoucher, status: 'Aguardando Pagamento') }
+      },
+      # #3249: as coberturas pelo catálogo, sem cotar; o nome que o catálogo não tem é recusado com os que existem.
+      'coberturas_dos_planos.rb#fora_do_catalogo#1' => {
+        espera: { motivo: 'plano_fora_do_catalogo', slug: 'coberturas_dos_planos', faltando: 'planos' },
+        dispara: -> { coberturas_de_viagem(['Platinum']) }
       }
     }
+  end
+
+  # #3249: as coberturas pelo `Bound`, com o acesso conferido e a Universal respondendo pelo catálogo internacional.
+  def coberturas_de_viagem(planos)
+    Autonomia::Agents::AcessoDaSeguradora.create!(account: account, agent: agent, login: 'corretor.teste',
+                                                  senha: 's3nha-teste', estado: 'ok')
+    stub_request(:get, "#{Autonomia::Seguradoras::Universal::Cliente.base_url}/v1/beneficios")
+      .with(query: hash_including('nacional' => 'false'))
+      .to_return(status: 200, body: file_fixture('../universal/beneficios_internacional.json').read)
+    bound_para(Autonomia::Agents::Tools::Native::CoberturasDosPlanos)
+      .execute({ 'name' => 'coberturas_dos_planos', 'arguments' => { planos: planos, nacional: false }.to_json },
+               delivery: delivery)
+  end
+
+  # #3246: a ferramenta do pagamento pelo `Bound`, com o acesso conferido e, com `proposta`, a cotação com o carrinho
+  # 987654 guardado. A Universal responde `status` no StatusPagamento.
+  def pagamento_de_viagem(ferramenta, entrega: delivery, proposta: true, status: 'Pago')
+    Autonomia::Agents::AcessoDaSeguradora.create!(account: account, agent: agent, login: 'corretor.teste',
+                                                  senha: 's3nha-teste', estado: 'ok')
+    guardar_cotacao_de_viagem(Time.current).update!(proposta: { 'codigo_carrinho' => 987_654 }) if proposta
+    stub_request(:get, "#{Autonomia::Seguradoras::Universal::Cliente.base_url}/v1/StatusPagamento/987654")
+      .to_return(status: 200, body: { 'statusPagamento' => status }.to_json)
+    bound_para(ferramenta).execute({ 'name' => ferramenta.slug, 'arguments' => '{}' }, delivery: entrega)
+  end
+
+  # #3273 (T12): a cotação do Seguro Auto pelo `Bound`, com o acesso à Justos conferido e a Justos por WebMock
+  # (`JustosCotacaoAuto`; `respostas` troca a do veículo ou a da pessoa).
+  def cotar_auto(argumentos, entrega: delivery, **respostas)
+    acesso_justos(agent)
+    with_modified_env(JUSTOS_TOKEN_URL: JustosCotacaoAuto::TOKEN_URL, JUSTOS_PDF_COTACAO_URL: JustosCotacaoAuto::PDF_URL) do
+      stub_justos(**respostas)
+      bound_para(Autonomia::Agents::Tools::Native::CotarSeguroAuto)
+        .execute({ 'name' => 'cotar_seguro_auto', 'arguments' => argumentos.to_json }, delivery: entrega)
+    end
+  end
+
+  def veiculo_auto(**troca)
+    justos_fixture('veiculo_placa').merge(troca.transform_keys(&:to_s))
+  end
+
+  # #3273 (T13): uma cotação de auto deste agente na conversa, sem dado pessoal, para a simulação, a escolha do plano e
+  # a proposta (T14: o plano parcela até 10 vezes).
+  def cotacao_de_auto(expira_em: 1.day.from_now, proposta: nil)
+    precos = { 'faixas' => [{ 'de' => 1, 'ate' => 10, 'total' => '1000.00', 'parcela' => '100.00' }], 'max_parcelas' => 10 }
+    plano = { 'chave' => 'completo', 'nome' => 'Completo', 'selecao' => { 'roubo-e-furto' => 'theft-total-loss' }, 'precos' => precos }
+    Autonomia::Agents::CotacaoDeAuto.create!(account: account, conversation: conversation, agent: agent, quote_id: JustosCotacaoAuto::QUOTE_ID,
+                                             chave_do_pedido: 'pedido-teste', expira_em: expira_em, planos: [plano], proposta: proposta)
+  end
+
+  def simulacao_auto(plano_base = 'completo')
+    { 'plano_base' => plano_base, 'coberturas' => { 'carro_reserva' => '30' } }
+  end
+
+  # #3273 (T14): a proposta com os dados de contato fictícios e o resumo confirmado.
+  def proposta_auto(**troca)
+    { 'plano' => 'completo', 'parcelas' => 1, 'email' => 'cliente@exemplo.test', 'telefone' => '31999990000',
+      'inicio_vigencia' => nil, 'cliente_confirmou_resumo' => true }.merge(troca.transform_keys(&:to_s))
+  end
+
+  def proposta_do_auto
+    Autonomia::Agents::Tools::Native::GerarPropostaSeguroAuto
+  end
+
+  # A simulação, a escolha do plano ou a proposta pelo `Bound`, com o acesso à Justos conferido (nenhum gatilho chega à
+  # Justos).
+  def depois_da_cotacao_auto(ferramenta, argumentos, entrega: delivery)
+    acesso_justos(agent)
+    bound_para(ferramenta).execute({ 'name' => ferramenta.slug, 'arguments' => argumentos.to_json }, delivery: entrega)
+  end
+
+  # #3211: a cotação do Seguro Viagem pelo `Bound`, com o acesso conferido e a Universal respondendo pela fixture.
+  def cotar_viagem(argumentos, entrega: delivery, cotacao: nil)
+    Autonomia::Agents::AcessoDaSeguradora.create!(account: account, agent: agent, login: 'corretor.teste',
+                                                  senha: 's3nha-teste', estado: 'ok')
+    url = Autonomia::Seguradoras::Universal::Cliente.base_url
+    stub_request(:get, "#{url}/v1/destinos").to_return(status: 200, body: file_fixture('../universal/destinos.json').read)
+    corpo = cotacao ? cotacao.to_json : file_fixture('../universal/cotacao.json').read
+    stub_request(:post, "#{url}/v1/Cotacao").to_return(status: 200, body: corpo)
+    bound_para(Autonomia::Agents::Tools::Native::CotarSeguroViagem)
+      .execute({ 'name' => 'cotar_seguro_viagem', 'arguments' => argumentos.to_json }, delivery: entrega)
+  end
+
+  # #3211: os detalhes pelo `Bound`; `com_cotacao` guarda antes uma cotação mínima na conversa.
+  def detalhar_cotacao(codigos, entrega: delivery, com_cotacao: false)
+    if com_cotacao
+      Autonomia::Agents::CotacaoDeViagem.create!(account: account, conversation: conversation, agent: agent,
+                                                 id_cotacao: 'c-1', pedido: { 'idades' => [45] },
+                                                 planos: [{ 'codigo' => 'P1', 'nome' => 'Plano', 'faixas' => [] }])
+    end
+    bound_para(Autonomia::Agents::Tools::Native::DetalhesDaCotacao)
+      .execute({ 'name' => 'detalhes_da_cotacao', 'arguments' => { codigos_dos_planos: codigos }.to_json }, delivery: entrega)
+  end
+
+  # #3211: a proposta pelo `Bound`, com o acesso conferido e, quando `cotacao` é um instante, a cotação de um viajante
+  # de 45 anos criada nele. Sem `endereco`, o endereço pelo CEP não sai (`buscar` nil). Com `proposta`, a cotação já tem
+  # essa proposta guardada (#3263).
+  def propor_viagem(argumentos, entrega: delivery, cotacao: Time.current, endereco: nil, proposta: nil)
+    Autonomia::Agents::AcessoDaSeguradora.create!(account: account, agent: agent, login: 'corretor.teste',
+                                                  senha: 's3nha-teste', estado: 'ok')
+    guardada = guardar_cotacao_de_viagem(cotacao) if cotacao
+    guardada.update!(proposta: proposta) if guardada && proposta
+    allow(Autonomia::Agents::Tools::Native::SeguroViagem::EnderecoDoCep).to receive(:buscar).and_return(endereco)
+    bound_para(Autonomia::Agents::Tools::Native::GerarPropostaSeguroViagem)
+      .execute({ 'name' => 'gerar_proposta_seguro_viagem', 'arguments' => argumentos.to_json }, delivery: entrega)
+  end
+
+  def guardar_cotacao_de_viagem(criada_em)
+    plano = { 'codigo' => 'P1', 'nome' => 'Plano', 'preco_total' => '100.0', 'idade_minima' => 0, 'idade_maxima' => 99,
+              'faixas' => [{ 'de' => 0, 'ate' => 99, 'valor' => '100.0' }] }
+    Autonomia::Agents::CotacaoDeViagem.create!(account: account, conversation: conversation, agent: agent,
+                                               id_cotacao: 'c-1', planos: [plano], created_at: criada_em,
+                                               pedido: { 'data_saida' => viagem[:data_saida], 'idades' => [45] })
+  end
+
+  # Dados fictícios (o CPF tem dígito verificador válido); o titular tem 45 anos na saída de `viagem`.
+  def proposta_de_viagem(**troca)
+    nascimento = (Date.iso8601(viagem[:data_saida]) << ((45 * 12) + 6)).iso8601
+    titular = { nome_completo: 'Fulano de Teste', cpf: '52998224725', data_nascimento: nascimento,
+                email: 'fulano@exemplo.test', telefone: '11987654321', cep: '01310100', numero: '1000', complemento: nil }
+    { codigo_do_plano: 'P1', titular: titular.merge(troca), demais_viajantes: [],
+      contato_de_emergencia: { nome: 'Beltrana de Teste', telefone: '11912345678' } }
+  end
+
+  def viagem
+    saida = Time.zone.today + 30
+    { destinos: ['PT'], data_saida: saida.iso8601, data_retorno: (saida + 4).iso8601, idades: [45], motivo: nil }
   end
 
   VarreduraDeRecusas.saidas.each do |saida|

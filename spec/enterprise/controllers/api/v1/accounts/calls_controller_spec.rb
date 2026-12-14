@@ -44,6 +44,19 @@ RSpec.describe 'Calls API', type: :request do
       expect(body['payload'].map { |c| c['id'] }).to contain_exactly(agent_call.id)
     end
 
+    it 'traz o nome da agente de IA na ligação que ela atendeu (#3606)' do
+      bia = Autonomia::Agents::Agent.create!(account: account, name: 'Bia', agent_type: 'custom', status: :active, enabled: true)
+      da_ia = create(:call, account: account, inbox: inbox, conversation: conversation, contact: contact, accepted_by_agent: nil,
+                            status: 'completed', meta: { Waha::Ligacoes::Ia::Atendimento::MARCA => bia.id })
+
+      get "/api/v1/accounts/#{account.id}/calls", headers: agent.create_new_auth_token
+
+      payload = response.parsed_body['payload']
+      expect(payload.map { |c| c['id'] }).to contain_exactly(agent_call.id, da_ia.id)
+      expect(payload.find { |c| c['id'] == da_ia.id }['agente_ia']).to eq('id' => bia.id, 'name' => 'Bia')
+      expect(payload.find { |c| c['id'] == agent_call.id }).not_to have_key('agente_ia')
+    end
+
     it 'renders a null contact for calls whose contact no longer exists' do
       # A contact merge can leave a call pointing at a deleted contact; the index must not 500.
       contact.delete

@@ -1,12 +1,21 @@
 <script setup>
-import { computed, useId } from 'vue';
+import { computed, onBeforeUnmount, ref, useId } from 'vue';
 import { useI18n } from 'vue-i18n';
+import { useRouter } from 'vue-router';
+import { useMapGetter } from 'dashboard/composables/store';
+import { usePermissionGranted } from 'dashboard/composables/useCanManage';
+import Button from 'dashboard/components-next/button/Button.vue';
+import AutomacoesAPI from 'dashboard/api/autonomia/automacoes';
 import Input from 'dashboard/components-next/input/Input.vue';
 import ChoiceSelect from 'dashboard/components-next/choice-select/ChoiceSelect.vue';
 import LivreDuracao from './LivreDuracao.vue';
 import LivreSelecao from './LivreSelecao.vue';
 import LivreMudanca from './LivreMudanca.vue';
 import { mostraNaFrequencia } from '../recorrente';
+import {
+  destinoDaChave,
+  nomeDeQuemAdministra,
+} from 'dashboard/components-next/conversa-canal/ligacao/ligacao';
 
 // #2499 — o gatilho no "Alterar": o seletor, agrupado quando há mais de um
 // grupo (conversa e mensagem, card do funil), e o que o gatilho escolhido pede
@@ -24,6 +33,9 @@ import { mostraNaFrequencia } from '../recorrente';
 // acontece de novo com a automação ainda esperando no mesmo card ou conversa.
 // G10 (F8.7): a etiqueta posta ou tirada pede a etiqueta, pelo nome (é assim
 // que a conversa e o contato a guardam).
+// #3097: o "entrou num grupo de compra" pede o grupo (useEscolhasDosGatilhos:
+// os da lista de Relacionamentos, com os nomes pelas faixas da conta), diz
+// quem entra nele e que só vale para quem entra depois de ligar.
 const props = defineProps({
   modelValue: { type: Object, default: null },
   gatilhos: { type: Array, required: true },
@@ -33,6 +45,9 @@ const props = defineProps({
   escolhas: { type: Object, default: () => ({}) },
   // As escolhas da conta (useOpcoesDaConta): pessoas, etiquetas, atributos.
   opcoes: { type: Object, default: () => ({}) },
+  // #3637: o resumo das ligações na conta ('ativo' ou 'sem_chave'), que o
+  // catálogo manda junto; decide o aviso do gatilho do resumo.
+  resumoDasLigacoes: { type: String, default: null },
 });
 
 const emit = defineEmits(['update:modelValue']);
@@ -42,6 +57,7 @@ const idTipo = useId();
 const idCaixa = useId();
 const idAgenda = useId();
 const idRepetir = useId();
+const idAvisoDaLigacao = useId();
 
 const opcao = item => ({ value: item.tipo, label: t(item.frase) });
 const grupos = computed(() => {
@@ -61,6 +77,16 @@ const tiposDeGatilho = computed(() => props.gatilhos.map(opcao));
 const entradaDo = tipo => props.gatilhos.find(item => item.tipo === tipo);
 const pedePeca = (item, peca) =>
   (item?.parametros || []).some(parametro => parametro.peca === peca);
+
+// "Quem entra: ..." com a explicação do grupo escolhido, para a pessoa saber
+// quem vai receber antes de ligar.
+const quemEntra = nome => {
+  const explicacao =
+    props.escolhas.quemEntraNoGrupo?.[props.modelValue?.[nome]];
+  return explicacao
+    ? t('RELACIONAMENTOS_COMPRAS.GATILHO.QUEM_ENTRA', { explicacao })
+    : '';
+};
 
 const entrada = computed(() => entradaDo(props.modelValue?.tipo));
 const pede = peca => pedePeca(entrada.value, peca);
@@ -89,6 +115,58 @@ const avisoDeTempo = computed(() => {
   if (pede('mudanca')) return 'AUTOMACAO_LIVRE.MUDANCA.AVISO';
   return null;
 });
+
+// #3637: os gatilhos da ligação dizem o que conta, em cinza (explicação). O do
+// resumo sem a chave da OpenAI da conta nunca dispara: aí o aviso é âmbar e leva
+// a ativar o resumo (quem troca a chave) ou diz a quem pedir (os outros). A
+// página da chave abre noutra aba, sem "voltar" (a automação montada fica nesta);
+// quando esta aba volta a aparecer, o editor pergunta de novo e o aviso muda sozinho.
+// Quem fechou a outra aba sem colar a chave abre a página de novo pelo mesmo botão.
+const L = 'AUTOMACAO_LIVRE.GATILHO_DE_LIGACAO';
+const RESUMO_PRONTO = 'ligacao.encerrada_com_resumo';
+const AVISOS_DA_LIGACAO = {
+  'ligacao.recebida': `${L}.AVISO_RECEBIDA`,
+  'ligacao.perdida': `${L}.AVISO_PERDIDA`,
+  [RESUMO_PRONTO]: `${L}.AVISO_COM_RESUMO`,
+};
+const router = useRouter();
+const agentes = useMapGetter('agents/getAgents');
+const resolveAChave = usePermissionGranted('integration_manage');
+const resumoRelido = ref(null);
+const foiAtivar = ref(false);
+const resumoSemChave = computed(
+  () =>
+    props.modelValue?.tipo === RESUMO_PRONTO &&
+    (resumoRelido.value || props.resumoDasLigacoes) === 'sem_chave'
+);
+const avisoDaLigacao = computed(() => {
+  if (!resumoSemChave.value) {
+    const chave = AVISOS_DA_LIGACAO[props.modelValue?.tipo];
+    return chave ? t(chave) : null;
+  }
+  if (foiAtivar.value) return t(`${L}.RESUMO_NOUTRA_ABA`);
+  if (resolveAChave.value) return t(`${L}.RESUMO_SEM_CHAVE`);
+  return t(`${L}.RESUMO_SEM_CHAVE_EQUIPE`, {
+    nome:
+      nomeDeQuemAdministra(agentes.value) ||
+      t('LIGACAO_NO_PAINEL.GRAVACAO.QUEM_ADMINISTRA'),
+  });
+});
+const reler = () => {
+  if (document.visibilityState !== 'visible') return;
+  AutomacoesAPI.passos()
+    .then(({ data }) => {
+      resumoRelido.value = data.resumo_das_ligacoes;
+    })
+    .catch(() => {});
+};
+const ativarOResumo = () => {
+  const { rota } = destinoDaChave('sem_chave');
+  window.open(router.resolve(rota).href, '_blank', 'noopener');
+  if (!foiAtivar.value) document.addEventListener('visibilitychange', reler);
+  foiAtivar.value = true;
+};
+onBeforeUnmount(() => document.removeEventListener('visibilitychange', reler));
 
 // Dias: o "parado" conta de 1 dia em diante; o de data aceita 0 (o próprio dia).
 const MAXIMO_DE_DIAS = 365;
@@ -289,6 +367,7 @@ const mudar = (nome, valor) => {
         :placeholder="$t('AUTOMACAO_LIVRE.ALTERAR_PAINEL.ESCOLHA')"
         :options="tiposDeGatilho"
         :groups="grupos || []"
+        :described-by="avisoDaLigacao ? idAvisoDaLigacao : undefined"
         @update:model-value="trocarTipo"
       />
     </div>
@@ -429,6 +508,26 @@ const mudar = (nome, valor) => {
         :options="opcoes.etiquetaPorNome || []"
         @update:model-value="valor => mudar(parametro.nome, valor)"
       />
+      <template v-else-if="parametro.peca === 'grupo_de_compra'">
+        <ChoiceSelect
+          data-grupo-de-compra
+          :model-value="modelValue?.[parametro.nome] ?? ''"
+          :aria-label="$t(parametro.frase)"
+          :placeholder="$t('AUTOMACAO_LIVRE.ALTERAR_PAINEL.ESCOLHA')"
+          :options="escolhas.gruposDeCompra || []"
+          @update:model-value="valor => mudar(parametro.nome, valor)"
+        />
+        <p
+          v-if="quemEntra(parametro.nome)"
+          data-quem-entra
+          class="m-0 text-sm font-medium text-n-slate-12"
+        >
+          {{ quemEntra(parametro.nome) }}
+        </p>
+        <p class="m-0 text-sm text-n-slate-11">
+          {{ $t('RELACIONAMENTOS_COMPRAS.GATILHO.AJUDA') }}
+        </p>
+      </template>
       <ChoiceSelect
         v-else-if="parametro.peca === 'pagina'"
         data-pagina
@@ -531,5 +630,30 @@ const mudar = (nome, valor) => {
     >
       {{ $t(avisoDeTempo) }}
     </p>
+    <div
+      v-if="avisoDaLigacao"
+      data-aviso-ligacao
+      :role="resumoSemChave ? 'status' : undefined"
+      :class="
+        resumoSemChave
+          ? 'flex flex-col gap-3 px-4 py-3 rounded-xl bg-n-amber-3 text-n-amber-12'
+          : 'text-n-slate-11'
+      "
+    >
+      <p :id="idAvisoDaLigacao" class="m-0 text-sm">{{ avisoDaLigacao }}</p>
+      <Button
+        v-if="resumoSemChave && resolveAChave"
+        :label="
+          foiAtivar
+            ? $t('AUTOMACAO_LIVRE.GATILHO_DE_LIGACAO.RESUMO_ABRIR_DE_NOVO')
+            : $t('LIGACAO_NO_PAINEL.GRAVACAO.ATIVAR')
+        "
+        icon="i-lucide-key-round"
+        size="sm"
+        class="!h-11 self-start"
+        data-ativar-resumo
+        @click="ativarOResumo"
+      />
+    </div>
   </div>
 </template>

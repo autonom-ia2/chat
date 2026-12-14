@@ -6,7 +6,7 @@ module ConversationReplyMailerHelper
       to: to_emails,
       from: email_from,
       reply_to: email_reply_to,
-      subject: mail_subject,
+      subject: @message&.content_attributes&.dig('email', 'subject').presence || mail_subject,
       message_id: custom_message_id,
       in_reply_to: in_reply_to_email,
       references: references_header
@@ -30,6 +30,14 @@ module ConversationReplyMailerHelper
   end
 
   private
+
+  # #3836 — o servidor de saída informado na caixa caiu na rede interna: a caixa cai na hora com o motivo, como na
+  # leitura, e o erro segue com o texto da tela, para a resposta ficar como não enviada (Email::SendOnEmailService).
+  def servidor_recusado(erro)
+    Rails.logger.error "[ConversationReplyMailer] SMTP server address refused for inbox #{@inbox&.id}"
+    @channel.queda!('servidor_recusado')
+    raise erro.class, I18n.t('errors.inboxes.servidor_recusado')
+  end
 
   def oauth_smtp_settings
     return unless @inbox.email? && @channel.imap_enabled
@@ -75,7 +83,8 @@ module ConversationReplyMailerHelper
       authentication: @channel.smtp_authentication
     }
 
-    @options[:delivery_method] = :smtp
+    # #3836: o servidor que a pessoa informou passa pela mesma régua do cadastro, em cada envio.
+    @options[:delivery_method] = :smtp_da_caixa
     @options[:delivery_method_options] = smtp_settings
   end
 
@@ -107,7 +116,9 @@ module ConversationReplyMailerHelper
   def email_reply_to
     return Email::ReplyToBuilder.new(inbox: @inbox, message: current_message).build if @account.feature_enabled?(:reply_mailer_migration)
 
-    email_imap_enabled? ? @channel.email : reply_email
+    return @channel.email if email_imap_enabled? || @message&.forwarded?
+
+    reply_email
   end
 
   # Use channel email domain in case of account email domain is not set for custom message_id and in_reply_to

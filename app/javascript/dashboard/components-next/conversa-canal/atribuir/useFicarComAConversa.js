@@ -107,18 +107,28 @@ export const useFicarComAConversa = ({ conversa: daConversa = null } = {}) => {
 
   const alternar = () => guardar(!ligada.value);
 
-  // Na hora de enviar: o que vai no pedido, e o ícone volta à regra padrão. Uma decisão por
-  // envio (texto e anexos que saem em várias mensagens levam a mesma). Sem a flag, null:
-  // nada vai no envio. Nota privada nunca fica; conversa que já é minha não tem o que pedir.
-  const decidir = ({ privada = false } = {}) => {
+  // O que iria no pedido agora, sem gastar a escolha. O áudio da seta (#3367) guarda isto e
+  // só gasta (`usar`) se sair sozinho, quando a tela já pode estar em outra conversa.
+  const ver = ({ privada = false } = {}) => {
     if (!ligadoNaConta.value || !conhecida.value) return null;
-    const decisao = {
+    return {
       fica: aplica.value && ligada.value && !privada,
       de: donoVisto(conversa.value),
       guardada: guardada.value,
       chave: chave.value,
     };
-    if (decisao.guardada !== null) guardar(null);
+  };
+  const usar = decisao => {
+    if (!decisao || decisao.guardada === null) return;
+    store.dispatch('draftMessages/delete', { key: decisao.chave });
+  };
+
+  // Na hora de enviar: o que vai no pedido, e o ícone volta à regra padrão. Uma decisão por
+  // envio (texto e anexos que saem em várias mensagens levam a mesma). Sem a flag, null:
+  // nada vai no envio. Nota privada nunca fica; conversa que já é minha não tem o que pedir.
+  const decidir = opcoes => {
+    const decisao = ver(opcoes);
+    usar(decisao);
     return decisao;
   };
 
@@ -132,7 +142,16 @@ export const useFicarComAConversa = ({ conversa: daConversa = null } = {}) => {
     });
   };
 
-  return reactive({ aplica, ligada, frase, alternar, decidir, restaurar });
+  return reactive({
+    aplica,
+    ligada,
+    frase,
+    alternar,
+    ver,
+    usar,
+    decidir,
+    restaurar,
+  });
 };
 
 // Os campos do envio (MessageApi.create) a partir da decisão; vazio sem a flag. `parte`: a

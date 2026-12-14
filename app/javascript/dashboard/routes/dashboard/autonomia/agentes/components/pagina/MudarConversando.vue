@@ -640,7 +640,7 @@ onBeforeUnmount(() => {
           class="-mt-1 ps-10"
           empilhar
           :opcoes="opcoesDaPergunta"
-          :rotulo="t(`${NS}.OPCOES_ROTULO`)"
+          :rotulo="t('AGENTS.JORNADA.COMUM.RESPOSTAS_PRONTAS')"
           @escolher="responderComOpcao"
         />
 

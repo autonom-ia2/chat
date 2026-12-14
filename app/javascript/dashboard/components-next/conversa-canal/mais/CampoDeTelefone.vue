@@ -162,7 +162,7 @@ const aoDigitar = evento => {
         inputmode="tel"
         autocomplete="tel-national"
         :placeholder="exemplo"
-        :custom-input-class="alto ? '!h-11' : ''"
+        :custom-input-class="alto ? '!h-11 !min-h-[44px]' : ''"
         :message-type="comErro ? 'error' : 'info'"
         :aria-invalid="comErro || undefined"
         :aria-describedby="descritoPor"
@@ -175,7 +175,7 @@ const aoDigitar = evento => {
       v-if="erro || ajuda"
       :id="idDaMensagem"
       aria-live="polite"
-      class="min-w-0 mt-1 mb-0 text-label-small"
+      class="min-w-0 mt-1 mb-0 text-sm"
       :class="erro ? 'text-n-ruby-9' : 'text-n-slate-11'"
     >
       {{ erro || ajuda }}

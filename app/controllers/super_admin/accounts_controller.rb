@@ -40,19 +40,13 @@ class SuperAdmin::AccountsController < SuperAdmin::ApplicationController
     permitted_params.extract!(:suspension_category, :suspension_reason)
     permitted_params[:limits] = permitted_params[:limits].to_h.compact if permitted_params.key?(:limits)
     permitted_params[:captain_models] = permitted_params[:captain_models].to_h.compact_blank.presence if permitted_params.key?(:captain_models)
-    if params[:enabled_features].present?
-      permitted_params[:selected_feature_flags] = params[:enabled_features].select { |_key, value| value == 'true' }.keys.map(&:to_sym)
-    end
+    permitted_params[:selected_feature_flags] = selected_feature_flags if params[:enabled_features].present?
     permitted_params
   end
 
   def update
     requested_resource.with_lock do
       apply_suspension_metadata
-      if params.dig(:enabled_features, :feature_instagram_assisted_onboarding).present? ||
-         params.dig(:account, :feature_instagram_assisted_onboarding).present?
-        requested_resource.internal_attributes[Instagram::Automation::AccountRollout::MARKER] = true
-      end
       super
     end
   end
@@ -119,19 +113,24 @@ class SuperAdmin::AccountsController < SuperAdmin::ApplicationController
     end
   end
 
+  # #3719 PR 3a ("Dois botões"): a marca da Cotação é a liberação sem cobrança, espelhada no plano
+  # (`Insurance::Liberacao`). Tirar a Cotação da conta na hora é o bloqueio, abaixo.
   def toggle_insurance
     enabled = ActiveModel::Type::Boolean.new.cast(params[:enabled])
+    Autonomia::Insurance::Liberacao.mudar!(requested_resource, enabled)
+    redirect_back(fallback_location: [namespace, requested_resource], notice: "Autonomia Insurance #{enabled ? 'enabled' : 'disabled'}")
+  end
 
-    if enabled
-      Autonomia::Insurance::Config.enable_for!(requested_resource)
-    else
-      Autonomia::Insurance::Config.disable_for!(requested_resource)
-    end
+  # O FREIO DA COTAÇÃO NA CONTA (#3719 PR 3a): para de atender agora e nada é cobrado enquanto estiver bloqueada.
+  # Desbloquear devolve a conta como estava (liberada, nos dias grátis, pagando ou em pausa).
+  def bloquear_insurance
+    Autonomia::Insurance::Config.bloquear!(requested_resource)
+    redirect_back(fallback_location: [namespace, requested_resource], notice: t('super_admin.cotacao_bloqueio.bloqueada'))
+  end
 
-    redirect_back(
-      fallback_location: [namespace, requested_resource],
-      notice: "Autonomia Insurance #{enabled ? 'enabled' : 'disabled'}"
-    )
+  def desbloquear_insurance
+    Autonomia::Insurance::Config.desbloquear!(requested_resource)
+    redirect_back(fallback_location: [namespace, requested_resource], notice: t('super_admin.cotacao_bloqueio.desbloqueada'))
   end
 
   # O RAMO ALÉM DE AUTO, LIGADO CONTA A CONTA (chat#323). Só os ramos dos especialistas mantidos: outro valor não
@@ -173,6 +172,14 @@ class SuperAdmin::AccountsController < SuperAdmin::ApplicationController
     redirect_back(fallback_location: [namespace, requested_resource], notice: "#{nome} #{enabled ? 'enabled' : 'disabled'}")
   end
 
+  # #3331: a permissão de receber grupos do WhatsApp nas caixas WAHA da conta. Não muda as caixas que já existem.
+  def toggle_whatsapp_groups
+    enabled = ActiveModel::Type::Boolean.new.cast(params[:enabled])
+    enabled ? Waha::GruposDaConta.ligar!(requested_resource) : Waha::GruposDaConta.desligar!(requested_resource)
+    redirect_back(fallback_location: [namespace, requested_resource],
+                  notice: t("waha_grupos_da_conta.#{enabled ? 'ligou' : 'desligou'}"))
+  end
+
   def destroy
     account = Account.find(params[:id])
 
@@ -183,6 +190,12 @@ class SuperAdmin::AccountsController < SuperAdmin::ApplicationController
   end
 
   private
+
+  # Fork: the form posts every feature with 'true' or 'false'; only the 'true' ones count.
+  def selected_feature_flags
+    flags = params[:enabled_features].select { |_key, value| value == 'true' }.keys.map(&:to_sym)
+    SuperAdmin::AccountFeaturesHelper.with_hidden_features(flags, (requested_resource if params[:id]))
+  end
 
   def validate_suspension_metadata
     return unless suspension_metadata_required?
@@ -232,7 +245,7 @@ class SuperAdmin::AccountsController < SuperAdmin::ApplicationController
 
   def suspension_history_with_changes
     history = requested_resource.suspension_history.map(&:dup)
-    return history << new_suspension_event if requested_resource.active?
+    return history << new_suspension_event.merge('suspended_by' => current_super_admin.id) if requested_resource.active?
     return append_legacy_suspension(history) if history.empty?
     return unless suspension_metadata_changed?(history.last)
 

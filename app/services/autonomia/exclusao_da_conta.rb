@@ -31,6 +31,23 @@ class Autonomia::ExclusaoDaConta # rubocop:disable Metrics/ClassLength
 
   # [modelo, como achar as linhas da conta]. A ordem é a das chaves estrangeiras: filho antes do pai.
   ETAPAS = [
+    # Exportação de dados e app próprio da Shopify (upgrade 4.20.1, #3120): chave para a conta sem cascata, e ninguém
+    # aponta para elas. O arquivo da exportação sai pelo anexo, como nas outras.
+    ['DataExport', :por_conta],
+    ['Shopify::CustomApp', :por_conta],
+    # Contador do limite de mensagens por cliente (#3063): ninguém aponta para ele.
+    ['Autonomia::EnvioAoCliente', :por_conta],
+    # Melhor horário e opções de envio da campanha (#3101): ninguém aponta para elas.
+    ['Autonomia::HorarioDeResposta', :por_conta],
+    ['Autonomia::CampanhaOpcoesDeEnvio', :por_conta],
+    # Resumo de compras de Relacionamentos (#3097): ninguém aponta para ele.
+    ['Relacionamentos::Compra', :por_conta],
+    # Cartão fidelidade e cupons (#3100): movimentos e saldos apontam para o cartão; os códigos, para o cupom.
+    ['Fidelidade::Movimento', :por_conta],
+    ['Fidelidade::Saldo', :por_conta],
+    ['Fidelidade::Programa', :por_conta],
+    ['Fidelidade::CupomCodigo', :por_conta],
+    ['Fidelidade::Cupom', :por_conta],
     # Decisões, passagens e memória apontam para card, funil e conversa.
     ['Autonomia::DecisorDecisao', :por_conta],
     ['Autonomia::Decisor', :por_conta],
@@ -39,6 +56,7 @@ class Autonomia::ExclusaoDaConta # rubocop:disable Metrics/ClassLength
     ['Crm::MemoriaFato', :por_conta],
     ['Crm::MetaAdsCommentAction', :por_conta],
     ['Crm::MetaAdsCommentPerson', :por_conta],
+    ['Crm::MetaAdsCommentPath', :por_conta],
     ['Crm::MetaAdsCommentDraft', :por_conta],
     ['Crm::MetaAdsPostReading', :por_conta],
     ['Crm::MemoriaChave', :por_conta],
@@ -104,6 +122,7 @@ class Autonomia::ExclusaoDaConta # rubocop:disable Metrics/ClassLength
     ['Autonomia::Agents::AgentEvent', :por_conta],
     ['Autonomia::Agents::FaqSuggestion', :por_conta],
     ['Autonomia::Agents::InstructionVersion', :por_conta],
+    ['Autonomia::Agents::VoiceVersion', :por_conta],
     ['Autonomia::Agents::KnowledgeEntry', :por_conta],
     ['Autonomia::Agents::Source', :por_conta],
     # O material só de um post ou anúncio (#2487) aponta para o cuidado: a fonte sai antes, com o arquivo.
@@ -119,6 +138,11 @@ class Autonomia::ExclusaoDaConta # rubocop:disable Metrics/ClassLength
     # #2942: o IP próprio da conta nas consultas grátis (o IP volta para a fatia).
     ['Autonomia::FerramentasProntas::ProxyDaConta', :por_conta],
     ['Autonomia::Agents::BuildThread', :por_conta],
+    # Seguro Viagem Universal (#3211): cotação e acesso apontam para o agente; ninguém aponta para eles.
+    ['Autonomia::Agents::CotacaoDeViagem', :por_conta],
+    # Seguro Auto Justos (#3273): a cotação de auto aponta para o agente e a conversa; ninguém aponta para ela.
+    ['Autonomia::Agents::CotacaoDeAuto', :por_conta],
+    ['Autonomia::Agents::AcessoDaSeguradora', :por_conta],
     ['Autonomia::Agents::AgentInbox', :por_conta],
     ['Autonomia::Agents::Agent', :por_conta],
     # Painel de desempenho (#2251): a leitura guardada das conversas.
@@ -126,6 +150,8 @@ class Autonomia::ExclusaoDaConta # rubocop:disable Metrics/ClassLength
     ['Autonomia::Desempenho::Recomendacao', :por_conta], ['Autonomia::Desempenho::Rodada', :por_conta],
     ['Autonomia::Desempenho::Ficha', :por_conta],
     ['Autonomia::Insurance::Connection', :por_conta],
+    # Plano de cada agente da conta (#3719): preço, dias grátis e liberação. Ninguém aponta para ele ainda.
+    ['Autonomia::PlanoDeAgente', :por_conta],
     ['Autonomia::AccountLink', :por_conta],
     # Leituras da carteira (E6, #2899): o item guarda o PDF, então sai antes da leitura dele (a cascata do banco
     # apagaria a linha e deixaria o arquivo). Apólice e contato só anulam a coluna do item.
@@ -143,6 +169,9 @@ class Autonomia::ExclusaoDaConta # rubocop:disable Metrics/ClassLength
     # para a automação sem cascata e guarda o backup da regra antiga. A versão ativa da automação aponta para a
     # versão com SET NULL, então as versões saem antes sem esbarrar nela.
     ['Autonomia::Automacao::Conversao', :por_conta],
+    # Duas versões da mensagem (#3099): os envios e a vencedora de cada passo. Apontam para a automação em cascata.
+    ['Autonomia::Automacao::VersaoEnvio', :por_conta],
+    ['Autonomia::Automacao::VersaoVencedora', :por_conta],
     ['Autonomia::Automacao::Registro', :por_conta],
     ['Autonomia::Automacao::CampanhaDaVez', :por_conta],
     ['Autonomia::Automacao::Execucao', :por_conta],
@@ -163,6 +192,10 @@ class Autonomia::ExclusaoDaConta # rubocop:disable Metrics/ClassLength
     ['CampaignRecipient', :por_conta],
     ['CampaignFreeTextDelivery', :por_conta],
     ['CampaignFreeText', :por_conta],
+    # Grupo de controle da campanha (#3098): sai antes do link a que pertence.
+    ['CampaignControlContact', :por_conta],
+    # Quem recebeu qual versão (duas versões, #3099): sai antes do link a que pertence.
+    ['CampaignVersionContact', :por_conta],
     ['CampaignAudienceLink', :por_conta],
     ['CampaignPause', :por_conta],
     ['CampaignReplyCode', :por_conta],
@@ -191,11 +224,20 @@ class Autonomia::ExclusaoDaConta # rubocop:disable Metrics/ClassLength
     ['EmailReputationState', :por_conta],
     ['EmailProtectionMaintenanceRun', :por_conta],
     ['AccountEmailOauthApp', :por_conta],
+    # Períodos de conexão da caixa WAHA (#3326): ninguém aponta para eles por chave estrangeira.
+    ['Waha::Conexao', :por_conta],
+    # Conversas trazidas do período desconectado (#3326): idem.
+    ['Waha::Trazida', :por_conta],
+    # Conversas fixadas por pessoa (#3363): ninguém aponta para elas.
+    ['ConversaFixada', :por_conta],
     # Marca e etiquetas.
     ['BrandImportJob', :por_conta],
     ['BrandKit', :por_conta],
     ['Etiquetas::Nome', :por_conta],
-    ['IdempotencyKey', :por_conta]
+    ['IdempotencyKey', :por_conta],
+    # Apps conectados por OAuth (#3090): token e autorização ficam presos à conta, sem chave estrangeira.
+    ['Doorkeeper::AccessToken', :por_conta],
+    ['Doorkeeper::AccessGrant', :por_conta]
   ].freeze
 
   # Das ETAPAS, as que têm chave sem cascata para o que o pré-apagar do upstream apaga: a mensagem (destinatário de
@@ -208,7 +250,13 @@ class Autonomia::ExclusaoDaConta # rubocop:disable Metrics/ClassLength
     # TeardownSessionJob (que roda depois do commit, na fila low) desligar a sessão; o `release!` dele então não acha
     # nada. O que impede outra conta de pegar o IP de uma sessão ainda ligada é o WhatsappProxy::Assigner#free_ip:
     # ele descarta todo IP que alguma sessão do motor ainda usa, com ou sem atribuição no banco.
-    'WhatsappProxy::Assignment' => 'sai na cascata da conta; o Assigner#free_ip não entrega IP de sessão viva no motor'
+    'WhatsappProxy::Assignment' => 'sai na cascata da conta; o Assigner#free_ip não entrega IP de sessão viva no motor',
+    # Monitores de conversa do Chatwoot (upgrade 4.19.1, #3119): desligados nesta instalação, as tabelas ficam vazias.
+    # A chave delas para a conta já vem com cascata do upstream.
+    'ConversationMonitors::Monitor' => 'monitores do Chatwoot, desligados aqui: sai na cascata da conta',
+    'ConversationMonitors::Evaluation' => 'monitores do Chatwoot, desligados aqui: sai na cascata da conta',
+    'ConversationMonitors::WorkItem' => 'monitores do Chatwoot, desligados aqui: sai na cascata da conta',
+    'ConversationMonitors::DailyUsage' => 'monitores do Chatwoot, desligados aqui: sai na cascata da conta'
   }.freeze
 
   def self.tabelas

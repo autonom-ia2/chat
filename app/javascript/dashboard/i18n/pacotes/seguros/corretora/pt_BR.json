@@ -768,10 +768,10 @@
     "WHATSAPP_HYBRID": {
       "ROUTING": {
         "PREVIEW": {
-          "FOLLOW_UP_WEB": "O Carlos não responde a cotação há 2 dias. O lembrete do CRM sai pelo WhatsApp API às 10:00.",
-          "FOLLOW_UP_TEMPLATE": "O Carlos não responde a cotação há 2 dias. O lembrete do CRM sai como mensagem aprovada pelo número oficial.",
-          "AGENT_WEB": "A Ana, da equipe, manda a segunda via para a Maria 3 dias depois. A resposta sai pelo WhatsApp API.",
-          "AGENT_TEMPLATE": "A Ana, da equipe, quer mandar a segunda via para a Maria 3 dias depois. Ela só consegue mandar uma mensagem aprovada."
+          "FOLLOW_UP_WEB": "O Carlos não responde a cotação há 2 dias. O retorno sai pelo celular às 10:00.",
+          "FOLLOW_UP_TEMPLATE": "O Carlos não responde a cotação há 2 dias. O retorno só pode sair como mensagem pronta, que o WhatsApp cobra.",
+          "AGENT_WEB": "A Ana, da equipe, manda a segunda via para a Maria 3 dias depois. A resposta sai pelo celular.",
+          "AGENT_TEMPLATE": "A Ana, da equipe, quer mandar a segunda via para a Maria 3 dias depois. Ela só consegue mandar uma mensagem pronta, que o WhatsApp cobra."
         },
         "WHO": {
           "ORIGINS": {
@@ -1053,7 +1053,7 @@
           }
         },
         "SABE": {
-          "ENVIAR_ARQUIVO_TEXTO": "Condições gerais, lista de documentos, perguntas comuns. Até 25 MB.",
+          "ENVIAR_ARQUIVO_TEXTO": "Condições gerais, lista de documentos, perguntas comuns. Até 50 MB.",
           "SITE_ERRO": "Confira o endereço do site. Ex.: www.suacorretora.com.br"
         },
         "MUDAR_VISTA": {
@@ -1101,12 +1101,6 @@
           }
         },
         "CONTE": {
-          "IDEIAS": {
-            "ROUPAS": "Corretora de seguro auto",
-            "DOCES": "Corretora de vários seguros",
-            "ESTETICA": "Corretora de vida e saúde",
-            "OFICINA": "Corretora de seguro empresarial e de carga"
-          },
           "EXEMPLO_DO_MEU_JEITO": "Ex.: tirar dúvidas sobre o seguro do carro e passar para a equipe",
           "EXEMPLO_COPILOTO": "Ex.: resumir a conversa e dizer o que falta para cotar",
           "EXEMPLO_AJUDANTE": "Ex.: tirar as dúvidas sobre as condições gerais para os outros agentes",
@@ -1120,6 +1114,16 @@
       "AJUDANTE": {
         "QUANDO": {
           "EXEMPLO": "Ex.: quando a dúvida for sobre as condições gerais ou os documentos"
+        }
+      },
+      "ESCREVER": {
+        "EXEMPLO": "Ex.: Você atende os clientes da minha corretora. Responda com frases curtas. Se não souber, passe para alguém da equipe."
+      },
+      "CRIAR_EM_PASSOS": {
+        "ESCREVER": {
+          "COPILOTO": {
+            "EXEMPLO": "Ex.: Você ajuda a equipe da minha corretora. Quando pedirem, resuma a conversa e diga o que falta para cotar. Nunca prometa preço sem cotar."
+          }
         }
       }
     },

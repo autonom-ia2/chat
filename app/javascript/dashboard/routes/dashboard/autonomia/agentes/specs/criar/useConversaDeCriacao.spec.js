@@ -6,6 +6,7 @@ import {
   PRAZO_DA_RESPOSTA_MS,
   PRAZO_DAS_SUBIDAS_MS,
 } from '../../composables/useConversaDeCriacao';
+import { MAX_FONTES } from '../../utils/pagina';
 
 const store = vi.hoisted(() => ({
   dispatch: vi.fn(),
@@ -33,6 +34,7 @@ const prepararStore = (extra = {}) => {
     'autonomiaBuildThreads/getPhase': 'interviewing',
     'autonomiaBuildThreads/getError': null,
     'autonomiaBuildThreads/getThread': null,
+    'autonomiaBuildThreads/getThreadState': {},
     'autonomiaBuildThreads/getAgent': null,
     'autonomiaBuildThreads/getUIFlags': { creating: false, sending: false },
     'autonomiaSources/getSources': [],
@@ -80,6 +82,29 @@ const respondeu = vezes => {
 describe('useConversaDeCriacao', () => {
   beforeEach(() => prepararStore());
   afterEach(() => vi.useRealTimers());
+
+  it('#3202: flags the out-of-credit key only on a failed turn with that code', () => {
+    const { conversa } = montar();
+    expect(conversa.semCredito.value).toBe(false);
+
+    store.state['autonomiaBuildThreads/getStatus'] = 'failed';
+    store.state['autonomiaBuildThreads/getThreadState'] = {
+      error: 'ia_sem_credito',
+    };
+    expect(conversa.semCredito.value).toBe(true);
+    expect(conversa.falhou.value).toBe(true);
+
+    store.state['autonomiaBuildThreads/getThreadState'] = {
+      error: 'build_error',
+    };
+    expect(conversa.semCredito.value).toBe(false);
+
+    store.state['autonomiaBuildThreads/getStatus'] = 'processing';
+    store.state['autonomiaBuildThreads/getThreadState'] = {
+      error: 'ia_sem_credito',
+    };
+    expect(conversa.semCredito.value).toBe(false);
+  });
 
   it('opens the Builder with only the model, so the AI speaks first (no message)', () => {
     const { conversa } = montar({ modelo: 'sdr' });
@@ -522,11 +547,11 @@ describe('useConversaDeCriacao', () => {
     });
   });
 
-  it('refuses a file over 25 MB before uploading it', async () => {
+  it('refuses a file over its limit before uploading it', async () => {
     comThread();
     const { conversa } = montar();
     await conversa.enviar({
-      anexos: [arquivo('catalogo.pdf', 'application/pdf', 26 * 1024 * 1024)],
+      anexos: [arquivo('catalogo.pdf', 'application/pdf', 51 * 1024 * 1024)],
     });
 
     expect(chamadas('autonomiaSources/create')).toHaveLength(0);
@@ -1118,6 +1143,99 @@ describe('useConversaDeCriacao', () => {
       ]);
     });
 
+    // #3532 — trocar um material com problema: o antigo só sai depois de o novo subir.
+    it('replaces a material with a problem only after the new one went in', async () => {
+      comThread();
+      criarFonte();
+      const { conversa } = montar();
+      conversa.anexarSite('https://www.loja.com.br/precos');
+      await flushPromises();
+      const [antigo] = conversa.base.value;
+      conversa.anexarArquivo(arquivo('Tabela.pdf', 'application/pdf'), antigo);
+      await flushPromises();
+
+      expect(chamadas('autonomiaSources/remove')).toEqual([
+        ['autonomiaSources/remove', { agentId: 90, sourceId: 41 }],
+      ]);
+      expect(conversa.base.value.map(m => m.nome)).toEqual(['Tabela.pdf']);
+    });
+
+    it('keeps the old material when the new one does not go in', async () => {
+      comThread();
+      criarFonte();
+      const { conversa } = montar();
+      conversa.anexarSite('https://www.loja.com.br/precos');
+      await flushPromises();
+      const [antigo] = conversa.base.value;
+      store.dispatch.mockRejectedValueOnce(new Error('422'));
+      conversa.anexarSite('https://www.loja.com.br/tabela', antigo);
+      await flushPromises();
+
+      expect(chamadas('autonomiaSources/remove')).toHaveLength(0);
+      expect(conversa.base.value).toHaveLength(2);
+    });
+
+    it('with the base full, takes the old material out first, or the server would refuse the new one', async () => {
+      comThread();
+      criarFonte();
+      const { conversa } = montar();
+      Array.from({ length: MAX_FONTES }, (_, i) =>
+        conversa.anexarSite(`https://www.loja.com.br/p${i}`)
+      );
+      await flushPromises();
+      const [antigo] = conversa.base.value;
+      store.dispatch.mockClear();
+      conversa.anexarSite('https://www.loja.com.br/tabela', antigo);
+      await flushPromises();
+
+      expect(store.dispatch.mock.calls.map(chamada => chamada[0])).toEqual([
+        'autonomiaSources/remove',
+        'autonomiaSources/create',
+      ]);
+      expect(conversa.base.value).toHaveLength(MAX_FONTES);
+    });
+
+    it('with the base full, the next turn waits for the swap (take out, then send) to finish', async () => {
+      comThread();
+      criarFonte();
+      const { conversa } = montar();
+      Array.from({ length: MAX_FONTES }, (_, i) =>
+        conversa.anexarSite(`https://www.loja.com.br/p${i}`)
+      );
+      await flushPromises();
+      const [antigo] = conversa.base.value;
+      const create = createPendente();
+      conversa.anexarSite('https://www.loja.com.br/tabela', antigo);
+      const envio = conversa.enviar({ texto: 'Segue o site novo' });
+      await flushPromises();
+      expect(chamadas('autonomiaBuildThreads/send')).toHaveLength(0);
+
+      create.resolver({ id: 77 });
+      expect(await envio).toBe(true);
+      expect(chamadas('autonomiaBuildThreads/send')).toHaveLength(1);
+    });
+
+    it('rereads the base when the reading by itself is due', async () => {
+      comThread();
+      const { conversa } = montar();
+      conversa.continuar({ id: 90, name: 'Duda' });
+      await flushPromises();
+      vi.useFakeTimers();
+      store.dispatch.mockClear();
+      store.state['autonomiaSources/getSources'] = [
+        {
+          id: 41,
+          status: 'failed',
+          nova_leitura_em: new Date(Date.now() + 60 * 60 * 1000).toISOString(),
+        },
+      ];
+      await nextTick();
+      vi.advanceTimersByTime(60 * 60 * 1000);
+      expect(chamadas('autonomiaSources/fetch')).toHaveLength(0);
+      vi.advanceTimersByTime(61 * 1000);
+      expect(chamadas('autonomiaSources/fetch')).toHaveLength(1);
+    });
+
     it('a file sent by the box shows in the conversation too', async () => {
       comThread();
       respondeu(1);
@@ -1391,7 +1509,7 @@ describe('useConversaDeCriacao', () => {
       );
       // Grande demais não ocupa vaga.
       await conversa.enviar({
-        anexos: [arquivo('enorme.pdf', 'application/pdf', 26 * 1024 * 1024)],
+        anexos: [arquivo('enorme.pdf', 'application/pdf', 51 * 1024 * 1024)],
       });
       await flushPromises();
       expect(chamadas('autonomiaSources/create')).toHaveLength(30);

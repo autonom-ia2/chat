@@ -1,4 +1,5 @@
 import { flushPromises, mount } from '@vue/test-utils';
+import { createStore } from 'vuex';
 import CardGaveta from '../CardGaveta.vue';
 
 const { keyboard, alertSpy, dialogos, link, marcar, conta, despachar } =
@@ -199,6 +200,12 @@ const montar = (props = {}) =>
         },
         CrmMeetingDayActions: true,
         TeleportWithDirection: { template: '<div><slot /></div>' },
+        VisorDaConversa: {
+          name: 'VisorDaConversa',
+          props: ['conversa'],
+          template:
+            '<div data-visor-stub :data-numero="conversa.display_id" />',
+        },
       },
     },
   });
@@ -505,6 +512,49 @@ describe('CardGaveta (#1423)', () => {
     });
   });
 
+  // #3165: na seção Conversas, a direita mostra a conversa inteira no lugar do funil.
+  it('Conversas mostra a mais recente ao lado e troca ao tocar na lista', async () => {
+    vi.stubGlobal('matchMedia', () => ({ matches: true }));
+    const wrapper = montar({
+      initialTab: 'conversations',
+      card: {
+        ...cardBase,
+        linked_conversations: [
+          { id: 9, display_id: 42, inbox_id: 1, status: 'open' },
+          { id: 8, display_id: 41, inbox_id: 2, status: 'resolved' },
+        ],
+      },
+    });
+    await flushPromises();
+    expect(wrapper.find('[data-card-gaveta]').attributes('data-tela')).toBe(
+      'conversas'
+    );
+    expect(wrapper.find('[data-funil-previa]').exists()).toBe(false);
+    expect(wrapper.find('[data-visor-stub]').attributes('data-numero')).toBe(
+      '42'
+    );
+
+    const itens = wrapper.findAll('[data-conversa]');
+    expect(itens[0].find('button[aria-current="true"]').exists()).toBe(true);
+    await itens[1].find('button').trigger('click');
+    await flushPromises();
+    expect(wrapper.find('[data-visor-stub]').attributes('data-numero')).toBe(
+      '41'
+    );
+    expect(wrapper.findAll('[data-conversa]')[1].attributes('data-vista')).toBe(
+      'true'
+    );
+    expect(navigate).not.toHaveBeenCalled();
+    vi.unstubAllGlobals();
+  });
+
+  it('Conversas sem conversa continua com Onde está no funil', async () => {
+    const wrapper = montar({ initialTab: 'conversations' });
+    await flushPromises();
+    expect(wrapper.find('[data-visor-stub]').exists()).toBe(false);
+    expect(wrapper.find('[data-funil-previa]').exists()).toBe(true);
+  });
+
   it('sem o funil do card, não mostra os botões da sugestão (PM-08)', async () => {
     const sugestao = { id: 4, to_stage_id: 11, to_stage_name: 'Em conversa' };
     window.globalConfig = { CRM_AI_ENABLED: 'true' };
@@ -614,6 +664,41 @@ describe('CardGaveta (#1423)', () => {
     expect(wrapper.find('[data-criacao-stub]').attributes('data-passo')).toBe(
       '1'
     );
+  });
+  // #3130 — o "Novo card" da ficha nova abre o CRM; voltar do primeiro passo
+  // leva para a ficha nova, não para a tela antiga de Contatos.
+  it('criar a partir de uma pessoa: voltar leva para a ficha nova dela', async () => {
+    const wrapper = mount(CardGaveta, {
+      props: {
+        show: true,
+        mode: 'create',
+        card: null,
+        initialContact: { id: 42, name: 'Rodrigo Victor' },
+        stages: etapas,
+        pipelines: [{ id: 1, name: 'Comercial', counts_as_sale: true }],
+        pipelineId: 1,
+        canManageCards: true,
+      },
+      global: {
+        stubs: { Dialog: DialogStub, CrmCardRelationshipPanel: true },
+        plugins: [
+          createStore({
+            getters: {
+              getCurrentAccountId: () => 1,
+              'accounts/isFeatureEnabledonAccount': () => () => true,
+            },
+          }),
+        ],
+      },
+    });
+    await flushPromises();
+    navigate.mockClear();
+    wrapper.findComponent({ name: 'CardHeroi' }).vm.$emit('voltar');
+    await flushPromises();
+    expect(navigate).toHaveBeenCalledWith({
+      name: 'relacionamentos_pessoa',
+      params: { accountId: 1, contactId: 42 },
+    });
   });
   it('nada se repete: o que está no Próximo passo não volta no cartão Agenda', async () => {
     const wrapper = montar({

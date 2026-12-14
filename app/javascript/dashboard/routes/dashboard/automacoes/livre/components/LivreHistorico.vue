@@ -10,6 +10,8 @@ import { acharPasso } from '../receita';
 import { RAMOS_QUE_SALVAM, chaveDoNome } from '../passosNovos/passosNovos';
 import { abaixoDoMinimo, dolares } from '../custoDaIa';
 import { detalheDoHistorico } from '../passosNovos/frasesDosNovos';
+import ComprasDaAutomacao from './ComprasDaAutomacao.vue';
+import LivreDuasVersoesResultado from './LivreDuasVersoesResultado.vue';
 
 // #2498 — "O que aconteceu": cada vez que a automação rodou, com os passos em
 // frases e o porquê de cada pulo e falha. A frase sai da receita da versão em
@@ -20,6 +22,10 @@ const props = defineProps({
   automacaoId: { type: Number, required: true },
   catalogo: { type: Object, required: true },
   accountId: { type: Number, required: true },
+  // #3099: a receita da versão ativa, para o resultado das duas versões da
+  // mensagem, e a chave de mudar automações, para escolher a versão que fica.
+  receitaAtiva: { type: Object, default: null },
+  podeMudar: { type: Boolean, default: false },
 });
 
 const { t, locale } = useI18n();
@@ -28,6 +34,8 @@ const execucoes = ref([]);
 const versoes = ref({});
 const pagina = ref(1);
 const mais = ref(false);
+// #3098: quanto compraram as pessoas com quem ela agiu (só na primeira página; nulo sem o CRM).
+const compras = ref(null);
 const aberta = ref(null);
 
 const ESTADO = {
@@ -220,6 +228,7 @@ const carregar = async (proxima = 1) => {
     };
     pagina.value = data.pagina;
     mais.value = data.mais;
+    if (proxima === 1) compras.value = data.compras ?? null;
     if (proxima === 1) aberta.value = data.execucoes[0]?.id ?? null;
     estado.value = 'pronto';
   } catch {
@@ -255,6 +264,19 @@ onMounted(() => carregar());
         {{ $t('AUTOMACAO_LIVRE.HISTORICO.SUBTITULO') }}
       </p>
     </div>
+
+    <ComprasDaAutomacao
+      v-if="estado === 'pronto' && compras?.passaram"
+      :resumo="compras"
+    />
+
+    <LivreDuasVersoesResultado
+      v-if="receitaAtiva"
+      :automacao-id="automacaoId"
+      :receita="receitaAtiva"
+      :catalogo="catalogo"
+      :pode-escolher="podeMudar"
+    />
 
     <div
       v-if="estado === 'carregando'"
@@ -377,6 +399,17 @@ onMounted(() => carregar());
                     class="text-sm text-n-slate-11"
                   >
                     {{ linha }}
+                  </span>
+                  <span
+                    v-if="passo.dados.versao"
+                    data-versao
+                    class="text-sm text-n-slate-11"
+                  >
+                    {{
+                      $t('DUAS_VERSOES.RESULTADO.AUTOMACAO.RECEBEU', {
+                        n: passo.dados.versao,
+                      })
+                    }}
                   </span>
                   <span
                     v-if="passo.dados.sem_prazo"

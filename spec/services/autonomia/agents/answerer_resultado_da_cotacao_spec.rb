@@ -40,6 +40,9 @@ RSpec.describe Autonomia::Agents::Answerer do
   end
 
   before do
+    # PREÇO SÓ VALE NO DIA (chat#3294): as cotações destes exemplos nascem minutos antes de agora, e perto da
+    # meia-noite cairiam no dia anterior. O relógio fica no meio do dia.
+    travel_to Time.zone.now.change(hour: 12)
     enable_test_encryption!
     conexao = Autonomia::Insurance::Connection.create!(account: account, username: 'c@x.com', password: 'segredo')
     conexao.update!(status: 'ready')

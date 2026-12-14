@@ -309,5 +309,42 @@ RSpec.describe Autonomia::Agents::Answerer do
 
       expect(capturado[:tools].map { |tool| tool[:type] }).to include('web_search')
     end
+
+    # #3279: o contratado cujo modelo diz `sites_da_busca` recebe a busca limitada a eles; os outros, a de sempre.
+    it 'o agente com sites da busca recebe a busca limitada a eles' do
+      comum = Autonomia::Agents::Agent.create!(
+        account: account, name: 'Duda', agent_type: 'custom', status: :active, enabled: true,
+        instruction: 'Atenda o cliente.', config: { 'with_knowledge' => false }
+      )
+      allow(Autonomia::Agents::Contratados).to receive(:sites_da_busca).and_call_original
+      allow(Autonomia::Agents::Contratados).to receive(:sites_da_busca).with(comum).and_return(%w[justos.com.br susep.gov.br])
+      capturado = stub_do_modelo
+
+      described_class.new(agent: comum, query: duvida, trust_instruction: true).answer
+
+      busca = capturado[:tools].find { |tool| tool[:type] == 'web_search' }
+      expect(busca).to eq(type: 'web_search', filters: { allowed_domains: %w[justos.com.br susep.gov.br] })
+    end
+
+    # #3279: a citação automática da busca sai do texto só de quem tem os sites da busca; os outros ficam com o endereço.
+    describe 'com a citação da busca na resposta' do
+      let(:resposta_do_modelo) do
+        { reply: 'Até 12 vezes por ano. ([justos.com.br](https://www.justos.com.br/seguro-anual?utm_source=openai))',
+          confidence: 0.9, should_handoff: false, handoff_reason: nil, used_snippet_ids: [], answered_from_knowledge: false }.to_json
+      end
+
+      it 'some para quem tem sites da busca e vira o endereço para os outros', :aggregate_failures do
+        comum = Autonomia::Agents::Agent.create!(account: account, name: 'Duda', agent_type: 'custom', status: :active, enabled: true,
+                                                 instruction: 'Atenda o cliente.', config: { 'with_knowledge' => false })
+        stub_do_modelo
+        sem_limite = described_class.new(agent: comum, query: duvida, trust_instruction: true).answer
+        allow(Autonomia::Agents::Contratados).to receive(:sites_da_busca).and_call_original
+        allow(Autonomia::Agents::Contratados).to receive(:sites_da_busca).with(comum).and_return(%w[justos.com.br])
+        limitada = described_class.new(agent: comum, query: duvida, trust_instruction: true).answer
+
+        expect(sem_limite.reply).to eq('Até 12 vezes por ano. https://www.justos.com.br/seguro-anual')
+        expect(limitada.reply).to eq('Até 12 vezes por ano.')
+      end
+    end
   end
 end

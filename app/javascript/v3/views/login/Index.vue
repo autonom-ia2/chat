@@ -363,7 +363,10 @@ export default {
     handleMfaVerified() {
       // MFA verification successful, continue with login
       this.handleImpersonation();
-      window.location = '/app';
+      // Same destination as a login without MFA, like the OAuth consent screen
+      window.location = isSafeAppRedirect(this.redirectTo)
+        ? this.redirectTo
+        : '/app';
     },
     handleMfaCancel() {
       // User cancelled MFA, reset state
@@ -572,7 +575,7 @@ export default {
           >
             <p v-if="!globalConfig.disableUserProfileUpdate">
               <router-link
-                to="auth/reset/password"
+                :to="{ name: 'auth_reset_password' }"
                 class="text-sm text-link"
                 tabindex="4"
               >

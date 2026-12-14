@@ -1,0 +1,130 @@
+# Medida por formato (09/12/2026) — o mesmo material de seguro, escrito uma vez, que o gerar.rb grava em TXT, PDF, DOCX,
+# MD, JSON, PPTX e XLSX. Empresa, produto, preços e telefone são fictícios: nada aqui vem de cliente nem de produção.
+# Gabarito: docs/audit/2026-12-09-base-conhecimento/gabaritos/formatos.yml.
+titulo: Seguro Residencial Lar Pinhal Azul — guia do produto
+secoes:
+  - titulo: Quem somos e o que é o seguro
+    blocos:
+      - paragrafo: >-
+          A Pinhal Azul Seguros (empresa fictícia, usada só para teste) vende o Seguro Residencial Lar Pinhal Azul para
+          casas e apartamentos de uso próprio, alugados ou emprestados. O seguro protege o imóvel e o que está dentro
+          dele contra incêndio, roubo, danos elétricos e vendaval, e traz assistências 24 horas para os apertos do dia a
+          dia, como chave perdida ou cano estourado.
+      - paragrafo: >-
+          Há três planos: Bronze, Prata e Ouro. A diferença entre eles está no limite de cada cobertura e na quantidade
+          de assistências por ano. A vigência é de 12 meses, com renovação automática se nenhum dos lados avisar o
+          contrário com 30 dias de antecedência.
+  - titulo: Planos e preços
+    blocos:
+      - paragrafo: >-
+          Os preços valem para imóveis de até 200 m². O pagamento anual à vista já sai com 10% de desconto sobre doze
+          mensalidades.
+      - tabela:
+          cabecalho: [Plano, Preço mensal, Anual à vista, Incêndio, Roubo e furto, Danos elétricos]
+          linhas:
+            - [Bronze, 'R$ 29,70', 'R$ 320,76', R$ 150.000, R$ 10.000, R$ 3.000]
+            - [Prata, 'R$ 47,30', 'R$ 510,84', R$ 300.000, R$ 25.000, R$ 8.000]
+            - [Ouro, 'R$ 83,90', 'R$ 906,12', R$ 600.000, R$ 50.000, R$ 15.000]
+      - paragrafo: >-
+          Desconto extra de 5% para quem tem alarme monitorado por empresa, comprovado na contratação. Os descontos se
+          somam.
+  - titulo: Assistências 24 horas
+    blocos:
+      - paragrafo: >-
+          As assistências atendem 24 horas por dia, todos os dias, pelo telefone 0800 000 4242. A mão de obra e o
+          deslocamento ficam por conta da seguradora; peças e materiais ficam por conta do cliente.
+      - tabela:
+          cabecalho: [Serviço, Bronze, Prata, Ouro]
+          linhas:
+            - [Chaveiro, 2 por ano, 3 por ano, 5 por ano]
+            - [Encanador, 1 por ano, 2 por ano, 4 por ano]
+            - [Eletricista, 1 por ano, 2 por ano, 3 por ano]
+            - [Desentupimento, não incluído, 1 por ano, 3 por ano]
+            - [Guarda-móveis, não incluído, não incluído, até 30 dias]
+  - titulo: Carências
+    blocos:
+      - paragrafo: >-
+          Carência é o tempo, contado do início da vigência, em que a cobertura ainda não vale. As carências do Lar
+          Pinhal Azul são estas:
+      - lista:
+          - 'Incêndio, raio e explosão: sem carência, vale desde o primeiro dia.'
+          - 'Roubo e furto qualificado: carência de 30 dias.'
+          - 'Danos elétricos: carência de 15 dias.'
+          - 'Vendaval e granizo: carência de 10 dias.'
+          - 'Assistência de desentupimento: carência de 60 dias.'
+      - paragrafo: >-
+          Na renovação sem interrupção, as carências não se repetem.
+  - titulo: Franquias
+    blocos:
+      - paragrafo: >-
+          Franquia é a parte do prejuízo que fica com o cliente em cada sinistro. A seguradora paga o que passar dela, até
+          o limite do plano.
+      - lista:
+          - 'Incêndio, raio e explosão: sem franquia.'
+          - 'Roubo e furto qualificado: 10% do prejuízo, com mínimo de R$ 400.'
+          - 'Danos elétricos: franquia fixa de R$ 250 por evento.'
+          - 'Vendaval e granizo: franquia fixa de R$ 600 por evento.'
+  - titulo: O que o seguro não cobre
+    blocos:
+      - paragrafo: >-
+          Esta seção reúne os casos em que o seguro não paga, mesmo com a cobertura contratada. Ela vale para todos os
+          planos e prevalece sobre qualquer material de divulgação. Leia com calma antes de contratar, porque a maior
+          parte das reclamações sobre sinistro negado vem de situações descritas aqui.
+      - paragrafo: >-
+          Desgaste e falta de manutenção. Não são cobertos os danos causados por desgaste natural, ferrugem, cupim,
+          mofo, infiltração lenta, vazamento contínuo de cano ou telhado sem manutenção. O seguro cobre o acidente
+          súbito, como o cano que estoura de uma vez, e não o problema que vinha se arrastando e que o morador podia ter
+          consertado. Rachaduras na estrutura, recalque do terreno e obras mal feitas também ficam fora.
+      - paragrafo: >-
+          Bens que não entram. Dinheiro em espécie, cheques, documentos, cartões, obras de arte, coleções, armas,
+          veículos e seus acessórios não são cobertos em nenhum plano. Joias e relógios só são cobertos até R$ 2.000 por
+          item, e só quando declarados na proposta com nota fiscal ou avaliação. Equipamentos usados para trabalho
+          dentro de casa, como máquinas de costura industriais ou estoque de loja, precisam de seguro empresarial.
+      - paragrafo: >-
+          Roubo fora da casa e em áreas abertas. A cobertura de roubo vale para o que está dentro do imóvel, com sinal de
+          arrombamento ou com ameaça a quem estava em casa. Objetos guardados em área externa, como quintal, varanda
+          aberta, garagem sem portão ou jardim, não são cobertos por roubo, mesmo que o terreno tenha muro. O furto
+          simples, aquele em que a coisa some sem nenhum vestígio de arrombamento, também não é coberto.
+      - paragrafo: >-
+          Imóvel vazio. O imóvel desocupado por mais de 60 dias seguidos perde a cobertura de roubo e furto até voltar a
+          ser ocupado, e a seguradora pode pedir prova de ocupação no sinistro, como conta de luz com consumo. As demais
+          coberturas continuam valendo. Casas de veraneio podem contratar o Lar Pinhal Azul, desde que o cliente saiba
+          dessa regra e combine visitas regulares ao imóvel.
+      - paragrafo: >-
+          Atos intencionais e eventos excepcionais. Não há cobertura para dano causado de propósito pelo segurado ou por
+          alguém da família, para guerra, tumulto, greve, terremoto, contaminação radioativa e alagamento por
+          transbordamento de rio ou mar. O alagamento por chuva forte que entra pela porta também não é coberto; o
+          vendaval que destelha a casa e deixa a chuva entrar, sim.
+      - paragrafo: >-
+          Aluguel e uso comercial. Se o imóvel for alugado por temporada em aplicativo, o seguro só vale se isso
+          estiver declarado na proposta. Imóvel usado como comércio, depósito ou escritório aberto ao público não pode
+          ser segurado neste produto.
+  - titulo: Como acionar o sinistro
+    blocos:
+      - paragrafo: >-
+          Sinistro é o acontecimento coberto que gera o pedido de indenização. Para não perder o direito à indenização,
+          siga os passos abaixo na ordem em que aparecem.
+      - paragrafo: >-
+          Primeiro, proteja as pessoas e o imóvel. Em incêndio, chame os bombeiros pelo 193 antes de qualquer outra coisa.
+          Em roubo, não mexa no local até a polícia chegar, se ela for ao imóvel. Evite consertos definitivos antes da
+          vistoria: faça só o necessário para impedir que o prejuízo aumente, como fechar o registro de água ou cobrir o
+          telhado com lona, e guarde as notas desses gastos emergenciais, que também são reembolsados até R$ 1.500.
+      - paragrafo: >-
+          Depois, avise a seguradora em até 7 dias corridos, contados do dia em que o sinistro aconteceu ou do dia em que
+          você ficou sabendo dele. O aviso é feito pelo 0800 000 4242 ou pelo WhatsApp da corretora. Aviso fora do prazo
+          não cancela o seguro sozinho, mas a seguradora pode negar a parte do prejuízo que aumentou por causa da demora.
+      - paragrafo: >-
+          Junte os documentos: o boletim de ocorrência, que é obrigatório em roubo e furto qualificado; fotos do dano;
+          notas fiscais ou comprovantes dos bens; orçamento de conserto de duas empresas diferentes; e documento com foto
+          de quem contratou o seguro. Em danos elétricos, vale também o laudo de um técnico dizendo que o aparelho queimou
+          por oscilação de energia.
+      - paragrafo: >-
+          Por fim, a seguradora pode marcar uma vistoria no imóvel em até 5 dias úteis. Com os documentos completos, a
+          indenização é paga em até 30 dias, por transferência para a conta de quem contratou. Se faltar algum documento,
+          o prazo para e volta a correr quando o documento for entregue.
+  - titulo: Cancelamento e devolução
+    blocos:
+      - paragrafo: >-
+          O cliente pode desistir em até 7 dias depois de contratar, com devolução integral do que pagou. Depois disso,
+          pode cancelar a qualquer momento, e a devolução do valor pago à vista é proporcional ao tempo que falta, pela
+          tabela de prazo curto da seguradora. No pagamento mensal, basta parar a cobrança: não há multa.

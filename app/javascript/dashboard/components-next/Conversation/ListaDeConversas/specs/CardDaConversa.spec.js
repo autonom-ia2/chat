@@ -2,7 +2,7 @@ import { ref } from 'vue';
 import { createStore } from 'vuex';
 import { mount, enableAutoUnmount } from '@vue/test-utils';
 import CardDaConversa from '../CardDaConversa.vue';
-import { criarI18n, emSaoPaulo, FUSO } from './apoio';
+import { criarI18n, emSaoPaulo, FUSO, t } from './apoio';
 
 // #2202 — o item novo: o mesmo contrato do card antigo (clique, menu, seleção),
 // a frase do leitor de tela e as três linhas.
@@ -37,6 +37,10 @@ const store = createStore({
     getCurrentAccountId: () => 1,
     'accounts/getAccount': () => () => ({ id: 1, timezone: FUSO }),
     'inboxes/getInboxes': () => [{ id: 1, channel_type: 'Channel::Whatsapp' }],
+    'inboxes/getInbox': () => id =>
+      id === 31
+        ? { id, channel_type: 'Channel::Api', waha_provider: true }
+        : {},
     'agents/getAgentById': () => () => ({}),
     'labels/getLabels': () => [
       {
@@ -142,6 +146,25 @@ describe('CardDaConversa (#2202)', () => {
     expect(linha.element.closest('button')).toBeNull();
   });
 
+  it('grupo do WAHA: o leitor de tela também diz só o nome de quem falou (#3329)', () => {
+    const wrapper = montar({
+      chat: chat({
+        messages: [
+          {
+            id: 1,
+            message_type: 0,
+            inbox_id: 31,
+            content: '👥 *Ana Souza (123456789012345@lid)*\n\nBom dia',
+            created_at: AGORA - 3600,
+          },
+        ],
+      }),
+    });
+    const rotulo = wrapper.find('[data-card-texto]').attributes('aria-label');
+    expect(rotulo).toContain('Ana Souza');
+    expect(rotulo).not.toContain('@lid');
+  });
+
   it('a prévia dentro do botão é span', () => {
     const wrapper = montar();
     expect(wrapper.find('[data-previa]').attributes('data-tag')).toBe('span');
@@ -239,6 +262,36 @@ describe('CardDaConversa (#2202)', () => {
     );
     expect(aberto.classes()).toContain('text-n-amber-12');
     expect(aberto.classes()).not.toContain('text-n-amber-11');
+  });
+
+  describe('fixada e os pontinhos (#3363)', () => {
+    const rotulo = wrapper =>
+      wrapper.find('[data-card-texto]').attributes('aria-label');
+
+    it('o alfinete, e a palavra no começo da frase do leitor de tela, só na fixada', () => {
+      const fixada = montar({ fixada: true });
+      expect(fixada.find('[data-alfinete]').attributes('title')).toBe(
+        t('LISTA_DE_CONVERSAS.FIXAR.SELO')
+      );
+      expect(rotulo(fixada)).toBe(
+        `${t('LISTA_DE_CONVERSAS.FIXAR.SELO')}. ${rotulo(montar())}`
+      );
+      expect(montar().find('[data-alfinete]').exists()).toBe(false);
+    });
+
+    it('os pontinhos pedem o menu sem abrir a conversa, e dizem de quem é', async () => {
+      const wrapper = montar();
+      const pontinhos = wrapper.find('[data-opcoes]');
+      expect(pontinhos.attributes('aria-label')).toContain('Marina Costa');
+      expect(pontinhos.attributes('aria-expanded')).toBe('false');
+
+      await pontinhos.trigger('click');
+
+      expect(wrapper.emitted('opcoes')).toEqual([[0, 0]]);
+      expect(wrapper.emitted('click')).toBeUndefined();
+      await wrapper.setProps({ menuAberto: true });
+      expect(pontinhos.attributes('aria-expanded')).toBe('true');
+    });
   });
 
   describe('no resultado da busca (#2211)', () => {

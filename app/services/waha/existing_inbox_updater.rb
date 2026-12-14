@@ -5,6 +5,10 @@ class Waha::ExistingInboxUpdater
     keyword_init: true
   )
 
+  # Ligar grupos reinicia a sessão e muda o que a caixa recebe: só se aplica numa caixa escolhida por INBOX_ID (#3331).
+  GROUPS_CHANGE = 'session_groups_filter'.freeze
+  GROUPS_NEED_INBOX = 'Ligar grupos exige INBOX_ID, uma caixa por vez. Nada mudou nesta caixa; lote interrompido.'.freeze
+
   DEFAULT_HEALTH_ATTEMPTS = 30
   DEFAULT_HEALTH_INTERVAL = 1
 
@@ -25,7 +29,7 @@ class Waha::ExistingInboxUpdater
 
     scope(account_id, inbox_id).find_each do |channel|
       result.total += 1
-      outcome = process_channel(channel, apply, result)
+      outcome = process_channel(channel, apply, result, single_inbox: inbox_id.present?)
       next unless apply && %i[failed skipped].include?(outcome)
 
       result.halted = true
@@ -52,12 +56,13 @@ class Waha::ExistingInboxUpdater
     relation
   end
 
-  def process_channel(channel, apply, result)
+  def process_channel(channel, apply, result, single_inbox:)
     plan = @planner.build(channel)
     return unchanged(channel, result) if plan.changes.empty?
 
     result.would_update += 1
     return dry_run(channel, plan.changes) unless apply
+    return skip(channel, result, GROUPS_NEED_INBOX) if plan.changes.include?(GROUPS_CHANGE) && !single_inbox
 
     apply_plan(plan, result)
   rescue Waha::ExistingInboxMigrationPlanner::SkipError => e

@@ -40,7 +40,7 @@ class Crm::Pipeline < ApplicationRecord
   has_many :inboxes, through: :pipeline_inboxes
   has_many :cards, class_name: 'Crm::Card', dependent: :restrict_with_error
 
-  enum status: { active: 0, archived: 1 }
+  enum :status, { active: 0, archived: 1 }
 
   before_validation :initialize_followup_days, on: :create
   before_save :turn_off_conversion_sync, unless: :counts_as_sale?
@@ -124,6 +124,7 @@ class Crm::Pipeline < ApplicationRecord
     }.merge(config['ai'] || {})
     config['ai']['auto_followup'] ||= {}
     config['ai']['auto_followup']['allowed_days'] ||= [1, 2, 3, 4, 5]
+    config['ai']['auto_followup']['format'] ||= Crm::Ai::Config::NEW_PIPELINE_FOLLOWUP_FORMAT
     self.metadata = config
   end
 end

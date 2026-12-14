@@ -30,6 +30,13 @@ module Autonomia::Agents::Tools::Native::InsuranceQuote::Resultado
     def resultado_guardado?(handle)
       ::Autonomia::Insurance::ResultadoPorSeguradora.com_preco?(handle.to_h[RESULTADO_KEY])
     end
+
+    # O MESMO PEDIDO SÓ CONTA NO DIA EM QUE A COTAÇÃO FOI ABERTA (chat#3294), e não por 24 horas: preço de cotação só
+    # vale no dia, e a leitura do resultado usa a mesma régua (`Insurance::ResultadoDaCotacao#vencida?`). Com as 24
+    # horas, a cotação das 18h de ontem barraria o mesmo pedido hoje de manhã enquanto a leitura já a dá como vencida.
+    def pedido_ainda_vale?(run)
+      run.do_dia?
+    end
   end
 
   private

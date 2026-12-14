@@ -1,0 +1,11 @@
+{
+ "error": "vehicle_not_found",
+ "context": {
+  "title": "Dados do veículo não conferem",
+  "description": "Os dados do veículo da cotação não conferem com a placa.",
+  "chassi": "9BWZZZ377VT004251",
+  "vehiclesForFipeCode": [
+   { "fipe_code": "000000-0", "model": "MODELO EXEMPLO 1.0", "model_year": 2020, "chassi": "9BWZZZ377VT004251" }
+  ]
+ }
+}

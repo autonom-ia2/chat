@@ -10,6 +10,8 @@ module Crm::FollowUps::RetornoPorModelo
   def precondition_fallback_reason
     return 'card_archived' if @card&.archived?
     return 'no_conversation' if @follow_up.conversation.blank?
+    # Grupo do WhatsApp (#3337): inclusive o retorno agendado antes desta regra. Nada é composto, e a equipe é avisada.
+    return Crm::FollowUps::MessageSender::GROUP_REASON if Crm::WhatsappGroupDetector.group_conversation?(@follow_up.conversation)
 
     contact = @follow_up.conversation.contact
     return Crm::FollowUps::MessageSender::OPTED_OUT_REASON if contact.opted_out?

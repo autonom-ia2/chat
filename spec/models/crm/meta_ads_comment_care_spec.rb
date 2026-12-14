@@ -42,13 +42,59 @@ RSpec.describe Crm::MetaAdsCommentCare do
     expect(build(:crm_meta_ads_comment_care, account: account, phrases: ['a' * 301])).not_to be_valid
   end
 
-  it 'aceita só botão que abre o WhatsApp' do
-    botao = ->(url) { build(:crm_meta_ads_comment_care, account: account, button: { 'title' => 'Chamar', 'url' => url }) }
+  describe 'como o privado chega (#3306)' do
+    def cuidado(**atributos)
+      build(:crm_meta_ads_comment_care, account: account, **atributos)
+    end
 
-    expect(botao.call('https://wa.me/5511999990000')).to be_valid
-    expect(botao.call('https://golpe.example/wa.me')).not_to be_valid
-    expect(build(:crm_meta_ads_comment_care, account: account, button: { 'url' => 'https://wa.me/55' })).not_to be_valid
-    expect(build(:crm_meta_ads_comment_care, account: account, button: nil)).to be_valid
+    it 'o cuidado que não escolheu entrega direto, sem falar em seguir' do
+      expect(described_class.new.delivery).to eq('direct')
+    end
+
+    it 'o botão abre um endereço da internet, com um nome que o Instagram não corta', :aggregate_failures do
+      botao = ->(url, titulo = 'Ver') { cuidado(button: { 'title' => titulo, 'url' => url }) }
+
+      expect(botao.call('https://loja.com/catalogo?x=1')).to be_valid
+      expect(botao.call('https://wa.me/5511999990000')).to be_valid
+      ['javascript:alert(1)', 'loja.com', 'https://loja', 'https://loja.com/com espaço', ''].each do |url|
+        expect(botao.call(url)).not_to be_valid
+      end
+      expect(botao.call('https://loja.com', 'a' * 21)).not_to be_valid
+      expect(botao.call('https://loja.com', ' ')).not_to be_valid
+    end
+
+    it 'o convite precisa do texto; só para quem segue, de todos os textos do caminho', :aggregate_failures do
+      expect(cuidado(delivery: 'invite')).not_to be_valid
+      expect(cuidado(delivery: 'invite', invite_text: 'Segue a gente!')).to be_valid
+      expect(cuidado(delivery: 'followers')).not_to be_valid
+      expect(build(:crm_meta_ads_comment_care, :so_quem_segue, account: account)).to be_valid
+      sem_um = build(:crm_meta_ads_comment_care, :so_quem_segue, account: account)
+      sem_um.path_texts = sem_um.path_texts.merge('ask_button' => 'a' * 21)
+      expect(sem_um).not_to be_valid
+      expect(cuidado(delivery: 'todos')).not_to be_valid
+    end
+
+    it 'com botão, a mensagem inteira cabe no que a Meta aceita junto dele', :aggregate_failures do
+      expect(cuidado(message: 'a' * 700)).to be_valid
+      expect(cuidado(message: 'a' * 700, button: { 'title' => 'Ver', 'url' => 'https://loja.com' })).not_to be_valid
+      expect(cuidado(message: 'a' * 630, delivery: 'invite', invite_text: 'Segue a gente!')).not_to be_valid
+    end
+
+    it 'o arquivo é de qualquer tipo, até 40 MB', :aggregate_failures do
+      blob = ActiveStorage::Blob.create_and_upload!(io: StringIO.new('PK'), filename: 'tabela.xlsx', content_type: 'application/zip')
+
+      expect(cuidado(file: blob)).to be_valid
+      blob.update!(byte_size: 41.megabytes)
+      expect(cuidado(file: blob)).not_to be_valid
+    end
+
+    it 'trocar o arquivo não apaga o de antes: o botão de quem já recebeu continua abrindo' do
+      antes, depois = %w[a b].map { |nome| ActiveStorage::Blob.create_and_upload!(io: StringIO.new('PK'), filename: "#{nome}.zip") }
+      care = cuidado(file: antes).tap(&:save!)
+
+      expect { care.update!(file: depois) }.not_to have_enqueued_job(ActiveStorage::PurgeJob)
+      expect(ActiveStorage::Blob.exists?(antes.id)).to be(true)
+    end
   end
 
   describe '#resposta_publica' do
@@ -91,6 +137,74 @@ RSpec.describe Crm::MetaAdsCommentCare do
     end
     expect(build(:crm_meta_ads_comment_care, account: account, assunto_proibido: 'a' * 301)).not_to be_valid
     expect(build(:crm_meta_ads_comment_care, account: account, tom: 'a' * 301)).not_to be_valid
+  end
+
+  it 'aceita o tema de pedir o que o post oferece (#3306)' do
+    expect(build(:crm_meta_ads_comment_care, account: account, temas: %w[offer])).to be_valid
+  end
+
+  # #3306: onde a IA responde e quem responde.
+  describe 'onde responde (modes)' do
+    it 'sem dizer nada, só no privado, como sempre foi' do
+      care = create(:crm_meta_ads_comment_care, account: account).reload
+
+      expect(care).to have_attributes(modes: %w[private], no_privado?: true, no_comentario?: false, public_answers_count: 0)
+    end
+
+    it 'aceita um ou os dois, sem repetir, e nada fora da lista', :aggregate_failures do
+      [%w[comment], %w[private], %w[comment private]].each do |modes|
+        expect(build(:crm_meta_ads_comment_care, account: account, modes: modes)).to be_valid
+      end
+      [[], %w[comment comment], %w[story], [nil], 'comment', nil].each do |modes|
+        expect(build(:crm_meta_ads_comment_care, account: account, modes: modes)).not_to be_valid
+      end
+    end
+
+    it 'só no comentário, não pede a mensagem nem as frases do privado, e grava sem elas' do
+      care = create(:crm_meta_ads_comment_care, account: account, modes: %w[comment], message: nil, phrases: [])
+
+      expect(care.reload).to have_attributes(message: nil, phrases: [])
+      care.modes = %w[comment private]
+      expect(care).not_to be_valid
+      expect(care.errors.attribute_names).to include(:message, :phrases)
+    end
+
+    it 'só no comentário, nunca manda o privado, nem com a ficha e o "para quem"' do
+      care = build(:crm_meta_ads_comment_care, account: account, modes: %w[comment], para_quem: 'Quem pedir o link')
+
+      expect(care.privado?).to be(false)
+    end
+  end
+
+  describe 'quem responde (agent)' do
+    def agente(conta: account, **atributos)
+      Autonomia::Agents::Agent.create!({ account: conta, name: 'Bia', agent_type: 'custom', status: :active, enabled: true }.merge(atributos))
+    end
+
+    it 'aceita o agente da conta que fala com cliente, mesmo parado', :aggregate_failures do
+      [agente, agente(status: :paused, enabled: false), agente(config: { 'papel' => 'comentarios' })].each do |escolhido|
+        expect(build(:crm_meta_ads_comment_care, account: account, agent: escolhido)).to be_valid
+      end
+    end
+
+    it 'recusa o de outra conta, o que não existe, o copiloto, o rascunho, o de sistema, o apagado e a Lia', :aggregate_failures do
+      apagado = agente.tap { |quem| quem.update_columns(deleted_at: Time.current) } # rubocop:disable Rails/SkipsModelValidations
+      [agente(conta: create(:account)), agente(actuation: :internal), agente(status: :draft, enabled: false),
+       agente(config: { 'system_key' => 'platform_guide' }), apagado, agente(agent_type: 'insurance_quote')].each do |escolhido|
+        care = build(:crm_meta_ads_comment_care, account: account, agent: escolhido)
+        expect(care).not_to be_valid
+        expect(care.errors.attribute_names).to eq([:agent])
+      end
+      expect(build(:crm_meta_ads_comment_care, account: account, agent_id: 0)).not_to be_valid
+    end
+
+    it 'o escolhido excluído depois não trava editar nem pausar o cuidado' do
+      escolhido = agente
+      care = create(:crm_meta_ads_comment_care, account: account, agent: escolhido)
+      Autonomia::Agents::SoftDelete.new(agent: escolhido, actor: nil).perform
+
+      expect(described_class.find(care.id).update(status: 'paused')).to be(true)
+    end
   end
 
   it 'separa os cuidados ativos dos pausados' do

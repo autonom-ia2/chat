@@ -12,6 +12,9 @@ const props = defineProps({
   },
 });
 
+// O balão é quem recebe os atributos de fora, não a região do leitor de tela.
+defineOptions({ inheritAttrs: false });
+
 const { t } = useI18n();
 // #2206 — no celular (abaixo de sm), o aviso fica embaixo, acima do botão flutuante do menu. Na conversa aberta
 // o botão não existe e embaixo está a caixa de resposta: lá o aviso continua no topo.
@@ -59,7 +62,12 @@ onUnmounted(() => {
 </script>
 
 <template>
+  <!-- O leitor de tela só anuncia o texto que entra numa região que já estava na página: o balão nasce e some. -->
+  <p role="status" class="sr-only">
+    {{ snackMessages.at(-1)?.message }}
+  </p>
   <div
+    v-bind="$attrs"
     ref="snackbarContainer"
     popover="manual"
     :class="

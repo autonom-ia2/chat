@@ -90,7 +90,7 @@ class Autonomia::Automacao::AcoesDoMotor < Autonomia::Guide::Acoes
   # O que o pedido mudar sai assinado pela automação (Ato, #2568 P7), não só por quem a ligou.
   def requisitar(verbo, caminho, corpo)
     chamada = ::Autonomia::Guide::ChamadaInterna.new(user: @user)
-    resposta = ::Autonomia::Automacao::Ato.da(@execucao.automacao_id) do
+    resposta = ::Autonomia::Automacao::Ato.da(@execucao.automacao_id, execucao_id: @execucao.id) do
       chamada.chamar(verbo, caminho, corpo: corpo, cabecalhos: cabecalhos(caminho, corpo))
     end
     resposta.tap { @codigo = resposta.codigo.to_i }

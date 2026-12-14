@@ -33,7 +33,7 @@ module Waha::RichNative::AiChoiceContext
 
     def ler_ultima_mensagem
       lida = super
-      mensagem = message || conversation&.messages&.incoming&.reorder(id: :desc)&.first
+      mensagem = message || ultima_recebida
       texto = Waha::RichNative::AiChoiceText.for(mensagem)
       texto ? lida.merge(last_message: texto.strip.first(self.class::MAX_CARACTERES)) : lida
     end

@@ -10,10 +10,11 @@ RSpec.describe Autonomia::ExclusaoDaConta do
   # Tabelas com account_id que não saem por aqui, com o motivo.
   let(:fora) do
     {
-      # Registros append-only, que sobrevivem à conta de propósito. Os dois do WhatsApp têm gatilho no banco que recusa
-      # DELETE; os dois do e-mail são protegidos só pelo app (`readonly?`, sem dependent).
+      # Registros append-only, que sobrevivem à conta de propósito. Os dois do WhatsApp e o aceite dos agentes têm gatilho no
+      # banco que recusa DELETE; os dois do e-mail são protegidos só pelo app (`readonly?`, sem dependent).
       'whatsapp_out_of_window_sends' => 'append-only (#1585): prova do envio fora da janela',
       'whatsapp_template_consents' => 'append-only (#1586): autorização do dono para criar modelos da Meta',
+      'autonomia_aceites_de_agente' => 'append-only (#3719): aceite e parada da cobrança de um agente contratado',
       'email_reputation_audits' => 'append-only: auditoria da reputação de envio',
       'email_suppression_events' => 'append-only: histórico de descadastro e devolução',
       # Sai com a caixa, que o job apaga antes; o callback desliga a sessão no WAHA.
@@ -22,7 +23,10 @@ RSpec.describe Autonomia::ExclusaoDaConta do
       'attachments' => 'Message has_many :attachments, dependent: :destroy',
       'conversation_participants' => 'Conversation has_many :conversation_participants, dependent: :destroy_async',
       'captain_scenarios' => 'Captain::Assistant has_many :scenarios, dependent: :destroy_async',
+      'captain_mcp_servers' => 'Captain::Assistant has_many :mcp_servers, dependent: :destroy_async (upgrade 4.20.1, #3120)',
+      'captain_mcp_tools' => 'Captain::McpServer has_many :tools, dependent: :delete_all (upgrade 4.20.1, #3120)',
       'copilot_messages' => 'CopilotThread has_many :copilot_messages, dependent: :destroy_async',
+      'copilot_runs' => 'CopilotThread has_many :copilot_runs, dependent: :destroy_async (upgrade 4.19.1, #3119)',
       'data_import_mappings' => 'DataImport has_many :mappings, dependent: :destroy_async',
       'folders' => 'Category has_many :folders, dependent: :destroy_async',
       'sla_events' => 'AppliedSla/Conversation has_many :sla_events, dependent: :destroy_async',

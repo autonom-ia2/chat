@@ -52,6 +52,56 @@ describe('#ComentariosIaAPI', () => {
     );
   });
 
+  // #3306: how the private message gets to the person; only what came goes.
+  it('saves how the private message is delivered', () => {
+    const entrega = {
+      delivery: 'invite',
+      invite_text: 'Siga a gente',
+      button: { title: 'Ver', url: 'https://loja.com/' },
+      file: 'assinado',
+    };
+    comentariosIa.saveCuidado(post, { message: 'Oi!', entrega });
+
+    expect(axiosMock.put.mock.lastCall[1]).toMatchObject({
+      message: 'Oi!',
+      ...entrega,
+    });
+  });
+
+  // #3306: the agent that only answers comments, created from the post.
+  it('creates the agent and rehearses it as a form, because of the file', () => {
+    const arquivo = new File(['x'], 'tabela.pdf');
+    comentariosIa.ensaiarAgente(post, {
+      texto: '',
+      perguntas: ['Vocês atendem?', 'Demora?'],
+      arquivo,
+    });
+    comentariosIa.criarAgente(ad, {
+      nome: 'Bruno',
+      texto: 'Oi',
+      assuntoProibido: '',
+      ligar: true,
+    });
+
+    const [ensaio, criacao] = axiosMock.post.mock.calls;
+    expect(ensaio[0]).toBe(`${postBase}/cuidado/agente/ensaio`);
+    expect(ensaio[2]).toEqual({ params: { perfil: 'instagram-7' } });
+    expect([...ensaio[1].entries()]).toEqual([
+      ['texto', ''],
+      ['perguntas[]', 'Vocês atendem?'],
+      ['perguntas[]', 'Demora?'],
+      ['arquivo', arquivo],
+    ]);
+    expect(criacao[0]).toBe(`${adBase}/cuidado/agente`);
+    expect(criacao[2]).toEqual({ params: {} });
+    expect([...criacao[1].entries()]).toEqual([
+      ['nome', 'Bruno'],
+      ['texto', 'Oi'],
+      ['assunto_proibido', ''],
+      ['ligar', 'true'],
+    ]);
+  });
+
   it('asks the preview with para_quem', () => {
     comentariosIa.previa(post, { paraQuem: 'Quem perguntar o preço' });
 
@@ -111,6 +161,22 @@ describe('#ComentariosIaAPI', () => {
       `${postBase}/cuidado/ler_antigos`,
       null,
       { params: { perfil: 'instagram-7' } }
+    );
+  });
+
+  it('asks the agent DM of one comment, in the post and in the ad (#3489)', () => {
+    comentariosIa.mandarPrivado(post, 'c-1');
+    comentariosIa.mandarPrivado(ad, '17_9');
+
+    expect(axiosMock.post).toHaveBeenCalledWith(
+      `${postBase}/cuidado/comentarios/c-1/privado`,
+      null,
+      { params: { perfil: 'instagram-7' } }
+    );
+    expect(axiosMock.post).toHaveBeenCalledWith(
+      `${adBase}/cuidado/comentarios/17_9/privado`,
+      null,
+      { params: {} }
     );
   });
 

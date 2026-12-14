@@ -33,6 +33,10 @@ module Crm::Ai::AvaliacaoDepoisDaFala
   # O turno seguinte em curso: volta depois de ESPERA × a tentativa (20 s, 40 s... 6 tentativas somam 7 minutos).
   ESPERA_DA_FALA_EM_CURSO = 20.seconds
   MAX_TENTATIVAS = 6
+  # Os desfechos de `agendar` em que a IA de Atribuição vai ler a fala (agora, no fim do intervalo, ou pela adiada que
+  # já existe). Os outros (sem card, sem passagem, as guardas do Evaluator, nil) são os em que ninguém é chamado: a
+  # agente de voz (#3530) só diz que avisou a equipe com um destes.
+  VAI_AVALIAR = %w[agendada adiada_pelo_intervalo ja_adiada].freeze
 
   module_function
 

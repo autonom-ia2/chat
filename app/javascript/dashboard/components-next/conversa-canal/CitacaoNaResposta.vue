@@ -8,7 +8,10 @@ import Icon from 'next/icon/Icon.vue';
 import { useCamelCase } from 'dashboard/composables/useTransformKeys';
 import CitacaoDoWhatsapp from './CitacaoDoWhatsapp.vue';
 import { previaDoAnexoCitado } from './citacaoDoAnexo';
+import { opcoesRecebidas, semOpcoesNoTexto } from './opcoesRecebidas';
 import { previaDaCitada } from './useFormatoDoWhatsapp';
+import { useCaixaDoConector } from './useCaixaDoConector';
+import { useTextoDoGrupo } from './nomeNoGrupo';
 
 const props = defineProps({
   // A mensagem da lista da conversa (chaves do servidor, snake_case).
@@ -16,11 +19,25 @@ const props = defineProps({
 });
 const emit = defineEmits(['dismiss']);
 const { t } = useI18n();
+const ehDoConector = useCaixaDoConector();
+const textoDoGrupo = useTextoDoGrupo();
 
 const mensagem = computed(() => useCamelCase(props.message, { deep: true }));
+const temOpcoes = computed(() =>
+  Boolean(opcoesRecebidas(props.message.content_attributes))
+);
 const previa = computed(() => {
   // Lido como o balão da citada o mostra (#1740): do cliente, no formato do app.
-  if (mensagem.value.content) return previaDaCitada(mensagem.value);
+  const content = textoDoGrupo(
+    mensagem.value,
+    semOpcoesNoTexto(mensagem.value.content, props.message.content_attributes)
+  );
+  if (content) {
+    return previaDaCitada(
+      { ...mensagem.value, content },
+      { doConector: ehDoConector(mensagem.value.inboxId) }
+    );
+  }
   // Os mesmos rótulos da citação no balão ("Foto", "Figurinha", o nome do documento).
   return previaDoAnexoCitado(mensagem.value, t);
 });
@@ -28,14 +45,14 @@ const previa = computed(() => {
 
 <template>
   <div
-    class="flex items-start gap-1 basis-full !w-full pb-2"
+    class="flex flex-wrap items-start gap-1 basis-full !w-full pb-2"
     data-citacao-na-resposta
   >
     <CitacaoDoWhatsapp
       :mensagem="mensagem"
       :previa="previa"
       inerte
-      class="!mb-0"
+      class="!mb-0 !w-auto flex-1"
     />
     <button
       type="button"
@@ -45,5 +62,13 @@ const previa = computed(() => {
     >
       <Icon icon="i-ph-x" class="size-5" />
     </button>
+    <!-- #3327: a lista ou os botões que chegaram são respondidos com texto, não com o toque do app. -->
+    <p
+      v-if="temOpcoes"
+      class="basis-full m-0 px-0 pt-1 text-[13px] leading-[18px] text-[#666666] dark:text-[#A7A8A8]"
+      data-aviso-da-opcao
+    >
+      {{ t('CONVERSA_CANAL.OPCOES_RECEBIDAS.VAI_COMO_TEXTO') }}
+    </p>
   </div>
 </template>

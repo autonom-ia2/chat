@@ -1,0 +1,398 @@
+{
+ "uuid": "00000000-0000-4000-8000-000000000001",
+ "info": "10% desconto pagando à vista: R$ 3.118,92 e 5% desconto parcelando em 2 a 4x: R$ 3.286,92",
+ "monthly": {
+  "total": 302.61,
+  "commission_amount": 28.17,
+  "installments": [
+   {
+    "amount": 302.61,
+    "months": 1,
+    "interest_rate": 0,
+    "total_amount": 302.61,
+    "payment_method": "credit_card",
+    "discount": 0
+   }
+  ],
+  "coverages": {
+   "roubo-e-furto": {
+    "price": 86.81,
+    "coverage_amount": 0,
+    "deductible": 0,
+    "option-slug": "theft-total-loss",
+    "price_breakdown": {
+     "tax_iof": 5.97,
+     "gross_premium": 80.84,
+     "broker_commission": 8.08
+    }
+   },
+   "danos-morais": {
+    "price": 1.76,
+    "coverage_amount": 10000,
+    "deductible": 0,
+    "option-slug": "moral-10k",
+    "price_breakdown": {
+     "tax_iof": 0.12,
+     "gross_premium": 1.64,
+     "broker_commission": 0.16
+    }
+   },
+   "danos-materiais": {
+    "price": 78.94,
+    "coverage_amount": 100000,
+    "deductible": 0,
+    "option-slug": "material-100k",
+    "price_breakdown": {
+     "tax_iof": 5.43,
+     "gross_premium": 73.51,
+     "broker_commission": 7.35
+    }
+   },
+   "danos-corporais": {
+    "price": 14.1,
+    "coverage_amount": 100000,
+    "deductible": 0,
+    "option-slug": "corporal-100k",
+    "price_breakdown": {
+     "tax_iof": 0.97,
+     "gross_premium": 13.13,
+     "broker_commission": 1.31
+    }
+   },
+   "assistencia-24h": {
+    "price": 15.9,
+    "coverage_amount": 0,
+    "deductible": 0,
+    "option-slug": "assistencia-24",
+    "price_breakdown": {
+     "tax_iof": 1.09,
+     "gross_premium": 14.81,
+     "broker_commission": 1.48
+    }
+   },
+   "colisao-e-desastres-naturais": {
+    "price": 72.08,
+    "coverage_amount": 0,
+    "deductible": 7596.5498046875,
+    "option-slug": "franquia-5",
+    "price_breakdown": {
+     "tax_iof": 4.96,
+     "gross_premium": 67.12,
+     "broker_commission": 6.71
+    }
+   },
+   "incendio": {
+    "price": 1.49,
+    "coverage_amount": 0,
+    "deductible": 0,
+    "option-slug": "fire-partial-loss",
+    "price_breakdown": {
+     "tax_iof": 0.1,
+     "gross_premium": 1.39,
+     "broker_commission": 0.14
+    }
+   },
+   "backup-car": {
+    "price": 5.73,
+    "coverage_amount": 0,
+    "deductible": 0,
+    "option-slug": "backup-car-7days",
+    "price_breakdown": {
+     "tax_iof": 0.39,
+     "gross_premium": 5.34,
+     "broker_commission": 0.53
+    }
+   },
+   "morte-e-invalidez": {
+    "price": 0.28,
+    "coverage_amount": 5000,
+    "deductible": 0,
+    "option-slug": "app-5k",
+    "price_breakdown": {
+     "tax_iof": 0.02,
+     "gross_premium": 0.26,
+     "broker_commission": 0.03
+    }
+   },
+   "assistencia-vidros": {
+    "price": 25.52,
+    "coverage_amount": 0,
+    "deductible": 0,
+    "option-slug": "assistencia-vidros",
+    "price_breakdown": {
+     "tax_iof": 1.75,
+     "gross_premium": 23.77,
+     "broker_commission": 2.38
+    }
+   }
+  }
+ },
+ "annual": {
+  "total": 3454.08,
+  "gross_total": 3454.08,
+  "installments": [
+   {
+    "amount": 3118.92,
+    "months": 1,
+    "interest_rate": 0,
+    "total_amount": 3118.92,
+    "payment_method": "credit_card",
+    "gross_amount": 3118.92,
+    "gross_total_amount": 3118.92,
+    "campaign_discount": 0,
+    "premium_amount": 2904.72,
+    "iof_amount": 214.2,
+    "commission_amount": 290.52,
+    "discount": 335.15999999999985,
+    "discount_percentage": 9.7
+   },
+   {
+    "amount": 1643.46,
+    "months": 2,
+    "interest_rate": 0,
+    "total_amount": 3286.92,
+    "payment_method": "credit_card",
+    "gross_amount": 1643.46,
+    "gross_total_amount": 3286.92,
+    "campaign_discount": 0,
+    "premium_amount": 3060.84,
+    "iof_amount": 226.08,
+    "commission_amount": 306.12,
+    "discount": 167.15999999999985,
+    "discount_percentage": 4.84
+   },
+   {
+    "amount": 1095.64,
+    "months": 3,
+    "interest_rate": 0,
+    "total_amount": 3286.92,
+    "payment_method": "credit_card",
+    "gross_amount": 1095.64,
+    "gross_total_amount": 3286.92,
+    "campaign_discount": 0,
+    "premium_amount": 3060.84,
+    "iof_amount": 226.08,
+    "commission_amount": 306.12,
+    "discount": 167.15999999999985,
+    "discount_percentage": 4.84
+   },
+   {
+    "amount": 821.73,
+    "months": 4,
+    "interest_rate": 0,
+    "total_amount": 3286.92,
+    "payment_method": "credit_card",
+    "gross_amount": 821.73,
+    "gross_total_amount": 3286.92,
+    "campaign_discount": 0,
+    "premium_amount": 3060.84,
+    "iof_amount": 226.08,
+    "commission_amount": 306.12,
+    "discount": 167.15999999999985,
+    "discount_percentage": 4.84
+   },
+   {
+    "amount": 690.816,
+    "months": 5,
+    "interest_rate": 0,
+    "total_amount": 3454.08,
+    "payment_method": "credit_card",
+    "gross_amount": 690.816,
+    "gross_total_amount": 3454.08,
+    "campaign_discount": 0,
+    "premium_amount": 3216.6,
+    "iof_amount": 237.48,
+    "commission_amount": 321.72,
+    "discount": 0,
+    "discount_percentage": 0
+   },
+   {
+    "amount": 575.68,
+    "months": 6,
+    "interest_rate": 0,
+    "total_amount": 3454.08,
+    "payment_method": "credit_card",
+    "gross_amount": 575.68,
+    "gross_total_amount": 3454.08,
+    "campaign_discount": 0,
+    "premium_amount": 3216.6,
+    "iof_amount": 237.48,
+    "commission_amount": 321.72,
+    "discount": 0,
+    "discount_percentage": 0
+   },
+   {
+    "amount": 493.44,
+    "months": 7,
+    "interest_rate": 0,
+    "total_amount": 3454.08,
+    "payment_method": "credit_card",
+    "gross_amount": 493.44,
+    "gross_total_amount": 3454.08,
+    "campaign_discount": 0,
+    "premium_amount": 3216.6,
+    "iof_amount": 237.48,
+    "commission_amount": 321.72,
+    "discount": 0,
+    "discount_percentage": 0
+   },
+   {
+    "amount": 431.76,
+    "months": 8,
+    "interest_rate": 0,
+    "total_amount": 3454.08,
+    "payment_method": "credit_card",
+    "gross_amount": 431.76,
+    "gross_total_amount": 3454.08,
+    "campaign_discount": 0,
+    "premium_amount": 3216.6,
+    "iof_amount": 237.48,
+    "commission_amount": 321.72,
+    "discount": 0,
+    "discount_percentage": 0
+   },
+   {
+    "amount": 383.78666666666663,
+    "months": 9,
+    "interest_rate": 0,
+    "total_amount": 3454.08,
+    "payment_method": "credit_card",
+    "gross_amount": 383.78666666666663,
+    "gross_total_amount": 3454.08,
+    "campaign_discount": 0,
+    "premium_amount": 3216.6,
+    "iof_amount": 237.48,
+    "commission_amount": 321.72,
+    "discount": 0,
+    "discount_percentage": 0
+   },
+   {
+    "amount": 345.408,
+    "months": 10,
+    "interest_rate": 0,
+    "total_amount": 3454.08,
+    "payment_method": "credit_card",
+    "gross_amount": 345.408,
+    "gross_total_amount": 3454.08,
+    "campaign_discount": 0,
+    "premium_amount": 3216.6,
+    "iof_amount": 237.48,
+    "commission_amount": 321.72,
+    "discount": 0,
+    "discount_percentage": 0
+   }
+  ],
+  "coverages": {
+   "roubo-e-furto": {
+    "price": 1041.72,
+    "coverage_amount": 0,
+    "deductible": 0,
+    "option-slug": "theft-total-loss",
+    "price_breakdown": {
+     "tax_iof": 71.64,
+     "gross_premium": 970.08,
+     "broker_commission": 96.96
+    }
+   },
+   "danos-morais": {
+    "price": 21.12,
+    "coverage_amount": 10000,
+    "deductible": 0,
+    "option-slug": "moral-10k",
+    "price_breakdown": {
+     "tax_iof": 1.44,
+     "gross_premium": 19.68,
+     "broker_commission": 1.92
+    }
+   },
+   "danos-materiais": {
+    "price": 947.28,
+    "coverage_amount": 100000,
+    "deductible": 0,
+    "option-slug": "material-100k",
+    "price_breakdown": {
+     "tax_iof": 65.16,
+     "gross_premium": 882.12,
+     "broker_commission": 88.2
+    }
+   },
+   "danos-corporais": {
+    "price": 169.2,
+    "coverage_amount": 100000,
+    "deductible": 0,
+    "option-slug": "corporal-100k",
+    "price_breakdown": {
+     "tax_iof": 11.64,
+     "gross_premium": 157.56,
+     "broker_commission": 15.72
+    }
+   },
+   "assistencia-24h": {
+    "price": 190.8,
+    "coverage_amount": 0,
+    "deductible": 0,
+    "option-slug": "assistencia-24",
+    "price_breakdown": {
+     "tax_iof": 13.08,
+     "gross_premium": 177.72,
+     "broker_commission": 17.76
+    }
+   },
+   "colisao-e-desastres-naturais": {
+    "price": 864.96,
+    "coverage_amount": 0,
+    "deductible": 7596.5498046875,
+    "option-slug": "franquia-5",
+    "price_breakdown": {
+     "tax_iof": 59.52,
+     "gross_premium": 805.44,
+     "broker_commission": 80.52
+    }
+   },
+   "incendio": {
+    "price": 17.88,
+    "coverage_amount": 0,
+    "deductible": 0,
+    "option-slug": "fire-partial-loss",
+    "price_breakdown": {
+     "tax_iof": 1.2,
+     "gross_premium": 16.68,
+     "broker_commission": 1.68
+    }
+   },
+   "backup-car": {
+    "price": 68.76,
+    "coverage_amount": 0,
+    "deductible": 0,
+    "option-slug": "backup-car-7days",
+    "price_breakdown": {
+     "tax_iof": 4.68,
+     "gross_premium": 64.08,
+     "broker_commission": 6.36
+    }
+   },
+   "morte-e-invalidez": {
+    "price": 3.3600000000000003,
+    "coverage_amount": 5000,
+    "deductible": 0,
+    "option-slug": "app-5k",
+    "price_breakdown": {
+     "tax_iof": 0.24,
+     "gross_premium": 3.12,
+     "broker_commission": 0.36
+    }
+   },
+   "assistencia-vidros": {
+    "price": 306.24,
+    "coverage_amount": 0,
+    "deductible": 0,
+    "option-slug": "assistencia-vidros",
+    "price_breakdown": {
+     "tax_iof": 21,
+     "gross_premium": 285.24,
+     "broker_commission": 28.56
+    }
+   }
+  }
+ }
+}

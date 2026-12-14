@@ -1,6 +1,7 @@
 <script setup>
 import {
   computed,
+  ref,
   onMounted,
   nextTick,
   onUnmounted,
@@ -14,6 +15,10 @@ import TeleportWithDirection from 'dashboard/components-next/TeleportWithDirecti
 const props = defineProps({
   x: { type: Number, default: 0 },
   y: { type: Number, default: 0 },
+  closeOnFocusOut: { type: Boolean, default: true },
+  // #3363: em tela sem mouse, o lugar do menu fica o de quando ele abriu (as opções que crescem rolam por dentro) e um
+  // fundo invisível fecha ao tocar fora, sem abrir o que está embaixo.
+  telaDeToque: { type: Boolean, default: false },
 });
 
 const emit = defineEmits(['close']);
@@ -32,8 +37,12 @@ const isLocked = useScrollLock(scrollLockElement);
 const { width: windowWidth, height: windowHeight } = useWindowSize();
 const { width: menuWidth, height: menuHeight } = useElementBounding(menuRef);
 
+const PADDING = 16;
+const semMouse =
+  props.telaDeToque && Boolean(window.matchMedia?.('(hover: none)').matches);
+const tamanhoAoAbrir = ref(null);
+
 const calculatePosition = (x, y, menuW, menuH, windowW, windowH) => {
-  const PADDING = 16;
   // Initial position
   let left = x;
   let top = y;
@@ -55,8 +64,8 @@ const position = computed(() => {
   const { left, top } = calculatePosition(
     props.x,
     props.y,
-    menuWidth.value,
-    menuHeight.value,
+    tamanhoAoAbrir.value?.largura ?? menuWidth.value,
+    tamanhoAoAbrir.value?.altura ?? menuHeight.value,
     windowWidth.value,
     windowHeight.value
   );
@@ -64,12 +73,21 @@ const position = computed(() => {
   return {
     top: `${top}px`,
     left: `${left}px`,
+    ...(semMouse && {
+      '--altura-do-menu': `${windowHeight.value - top - PADDING}px`,
+    }),
   };
 });
 
 onMounted(() => {
   isLocked.value = true;
-  nextTick(() => menuRef.value?.focus());
+  nextTick(() => {
+    if (semMouse && menuRef.value) {
+      const { offsetWidth: largura, offsetHeight: altura } = menuRef.value;
+      tamanhoAoAbrir.value = { largura, altura };
+    }
+    menuRef.value?.focus();
+  });
 });
 
 const handleClose = () => {
@@ -80,7 +98,7 @@ const handleClose = () => {
 const handleFocusOut = event => {
   // Keep the menu open while focus stays inside it (e.g. the label search
   // input); close it once focus leaves the menu entirely.
-  if (menuRef.value?.contains(event.relatedTarget)) {
+  if (!props.closeOnFocusOut || menuRef.value?.contains(event.relatedTarget)) {
     return;
   }
   handleClose();
@@ -93,6 +111,14 @@ onUnmounted(() => {
 
 <template>
   <TeleportWithDirection to="body">
+    <!-- mousedown.prevent: sem ele o menu perde o foco e some antes do clique, que cairia no card embaixo. -->
+    <div
+      v-if="semMouse"
+      class="fixed inset-0 z-[9998] touch-none"
+      data-fundo-do-menu
+      @mousedown.prevent
+      @click="handleClose"
+    />
     <div
       ref="menuRef"
       class="fixed outline-none z-[9999] cursor-pointer"

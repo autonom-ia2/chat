@@ -68,10 +68,11 @@ const confirmPlaceHolderText = computed(
     })}`
 );
 
-const deleteInbox = async ({ id }) => {
+const deleteInbox = async ({ id, name }) => {
   try {
     await store.dispatch('inboxes/delete', id);
-    useAlert(t('INBOX_MGMT.DELETE.API.SUCCESS_MESSAGE'));
+    // #3614: a mensagem do Chatwoot em pt_BR dizia "Agente excluído com sucesso".
+    useAlert(t('CANAIS_DE_ATENDIMENTO.APAGAR.SUCESSO', { nome: name }));
   } catch (error) {
     useAlert(t('INBOX_MGMT.DELETE.API.ERROR_MESSAGE'));
   }
@@ -181,6 +182,7 @@ const openDelete = inbox => {
             </div>
           </div>
           <div class="flex gap-3 justify-end shrink-0">
+            <!-- Fork (upgrade 4.20.1, #3120): the "view conversations" button of upstream #16496 stays out; the inbox list keeps the fork actions. -->
             <router-link
               :to="{
                 name: 'settings_inbox_show',

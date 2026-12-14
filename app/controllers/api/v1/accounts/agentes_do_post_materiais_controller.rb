@@ -71,11 +71,13 @@ class Api::V1::Accounts::AgentesDoPostMateriaisController < Api::V1::Accounts::A
     agente || raise(Recusa, 'no_agent')
   end
 
-  # O agente da porta, se ele pode ler o material: da conta do cuidado e não a Lia. Parado ou em piloto, lê (volta a
-  # escrever quando a porta voltar).
+  # Quem responde, se pode ler o material: da conta do cuidado e não a Lia. Parado ou em piloto, lê (volta a escrever
+  # quando voltar). O escolhido que foi excluído (#3306) não lê: o arquivo ficaria "lendo" para sempre.
   def agente_que_le(porta)
     agente = porta.agente
-    agente if agente && agente.account_id == @care.account_id && agente.agent_type != Crm::MetaAds::ComentariosIa::Porta::LIA
+    return if agente.nil? || agente.deleted? || agente.account_id != @care.account_id
+
+    agente unless agente.agent_type == Crm::MetaAds::ComentariosIa::Porta::LIA
   end
 
   def tipo(arquivo)

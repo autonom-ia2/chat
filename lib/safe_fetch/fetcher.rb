@@ -48,6 +48,7 @@ class SafeFetch::Fetcher
       raise http_error(res, error_excerpt(res)) unless res.is_a?(Net::HTTPSuccess)
 
       validate_content_type!(res['content-type'])
+      @max_bytes = options.body_limit.for(normalized_content_type(res['content-type']))
       validate_announced_size!(res['content-length'])
       bytes_written = write_response_body(res, tempfile, bytes_written)
     end
@@ -81,7 +82,7 @@ class SafeFetch::Fetcher
     body_excerpt, truncated = excerpt
     SafeFetch::HttpError.new("#{response.code} #{response.message}",
                              status: response.code.to_i, body_excerpt: body_excerpt,
-                             body_excerpt_truncated: truncated || false)
+                             body_excerpt_truncated: truncated || false, retry_after: response['retry-after'].presence)
   end
 
   # Roda dentro do bloco, ANTES de o ssrf_filter seguir o salto: levantar aqui impede a requisição ao
@@ -90,7 +91,16 @@ class SafeFetch::Fetcher
     location = response['location']
     return if options.cross_origin_redirects? || location.blank? || options.same_origin_location?(location)
 
-    raise SafeFetch::CrossOriginRedirectError
+    raise SafeFetch::CrossOriginRedirectError.new(destino: destino_do_salto(location))
+  end
+
+  # Para onde o salto recusado ia, só quando a Location é absoluta: é o único jeito de trocar de esquema ou de host. A
+  # relativa não tem base confiável aqui (o salto atual pode não ser o pedido), e fica nil.
+  def destino_do_salto(location)
+    destino = URI.parse(location)
+    destino.to_s if destino.absolute?
+  rescue URI::Error
+    nil
   end
 
   # Com `allowed_ports`, um salto para porta fora da lista é recusado ANTES de ir até lá (o ssrf_filter revalida o IP
@@ -139,9 +149,9 @@ class SafeFetch::Fetcher
   # O tamanho anunciado reprova antes do primeiro byte: um `Content-Length` acima do teto não precisa
   # ser lido para ser recusado. O teto medido (abaixo) continua valendo para quem não anuncia.
   def validate_announced_size!(content_length)
-    return if options.truncate_at_max_bytes? || content_length.blank? || content_length.to_i <= options.effective_max_bytes
+    return if options.truncate_at_max_bytes? || content_length.blank? || content_length.to_i <= @max_bytes
 
-    raise SafeFetch::FileTooLargeError, "announced #{content_length.to_i} bytes, limit #{options.effective_max_bytes}"
+    raise SafeFetch::FileTooLargeError, "announced #{content_length.to_i} bytes, limit #{@max_bytes}"
   end
 
   # O socket da resposta é o `Net::BufferedIO` da conexão enquanto o corpo é lido: é onde vive o
@@ -156,7 +166,7 @@ class SafeFetch::Fetcher
     deadline.enforce!(socket)
     response.read_body do |chunk|
       bytes_written += chunk.bytesize
-      truncate!(response, tempfile, chunk, bytes_written) if bytes_written > options.effective_max_bytes
+      truncate!(response, tempfile, chunk, bytes_written) if bytes_written > @max_bytes
 
       tempfile.write(chunk)
       deadline.enforce!(socket)
@@ -168,9 +178,9 @@ class SafeFetch::Fetcher
   # Acima do teto: recusa, ou, com `truncate_at_max_bytes`, grava só o que cabe e encerra a leitura levantando
   # `Truncated` (a resposta fica guardada para o `fetch` montar o resultado).
   def truncate!(response, tempfile, chunk, bytes_written)
-    raise SafeFetch::FileTooLargeError, "exceeded #{options.effective_max_bytes} bytes" unless options.truncate_at_max_bytes?
+    raise SafeFetch::FileTooLargeError, "exceeded #{@max_bytes} bytes" unless options.truncate_at_max_bytes?
 
-    tempfile.write(chunk.byteslice(0, chunk.bytesize - (bytes_written - options.effective_max_bytes)))
+    tempfile.write(chunk.byteslice(0, chunk.bytesize - (bytes_written - @max_bytes)))
     @truncated_response = response
     raise Truncated
   end

@@ -92,6 +92,21 @@ RSpec.describe 'Autonomia Insurance Connection API', type: :request do
       expect(response.parsed_body['payload']['last_error']).to start_with('auth_required')
     end
 
+    # #3703, S2: com a sessão da senha antiga guardada, o Sync a reusava e a senha nova nem chegava ao portal.
+    it 'trocar a senha descarta a sessão guardada, e o login é feito com a senha nova' do
+      enable_feature!
+      post base, params: credentials, headers: admin.create_new_auth_token, as: :json
+      connector = Autonomia::Insurance::Connector::Mock.new
+      allow(Autonomia::Insurance::Connector).to receive(:client).and_return(connector)
+      allow(connector).to receive(:open_session).and_call_original
+
+      post base, params: { connection: { username: 'corretora@exemplo.com.br', password: 'outra-senha' } },
+                 headers: admin.create_new_auth_token, as: :json
+
+      expect(response).to have_http_status(:success)
+      expect(connector).to have_received(:open_session).with(hash_including(password: 'outra-senha'))
+    end
+
     it 'is tenant-scoped: another account does not see the connection' do
       enable_feature!
       post base, params: credentials, headers: admin.create_new_auth_token, as: :json

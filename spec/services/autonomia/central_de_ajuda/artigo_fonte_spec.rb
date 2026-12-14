@@ -178,5 +178,16 @@ RSpec.describe Autonomia::CentralDeAjuda::ArtigoFonte do
         expect(File.basename(arquivo)).to start_with("#{f.id}-")
       end
     end
+
+    # O Article recusa coluna text acima de 20.000 caracteres (ApplicationRecord). Sem este teste, o artigo grande
+    # só falhava no log do worker depois do deploy, e o cliente seguia lendo a versão velha (#3788).
+    it 'cabem no artigo do portal: o que passa do limite é dividido em artigos menores' do
+      Dir[Rails.root.join('lib/central_de_ajuda/*/*.md')].each do |arquivo|
+        f = described_class.new(arquivo, titulos: titulos_reais)
+        expect(f.conteudo.length).to be <= ApplicationRecord::MAX_TEXT_COLUMN_LENGTH, arquivo
+        expect(f.descricao.length).to be <= ApplicationRecord::MAX_TEXT_COLUMN_LENGTH, arquivo
+        expect(f.titulo.length).to be <= ApplicationRecord::MAX_STRING_COLUMN_LENGTH, arquivo
+      end
+    end
   end
 end

@@ -127,4 +127,37 @@ RSpec.describe Autonomia::Insurance::ResultadoDaCotacao do
       expect(bases.first.created_at).to be > 1.hour.ago
     end
   end
+
+  # PREÇO SÓ VALE NO DIA (chat#3294, decisão do Rodrigo de 01/12/2026), pelo fuso da conta.
+  describe 'a cotação de outro dia' do
+    before { account.update!(reporting_timezone: 'America/Sao_Paulo') }
+
+    it 'a encerrada de outro dia venceu; a do mesmo dia, não' do
+      travel_to Time.zone.parse('2026-12-01 15:00:00 -03:00') do
+        ontem = described_class.new(cotacao(faixa: 'auto', status: 'done', criada: Time.zone.parse('2026-11-30 23:50:00 -03:00')))
+        hoje = described_class.new(cotacao(faixa: 'auto', status: 'done', criada: Time.zone.parse('2026-12-01 00:10:00 -03:00')))
+
+        expect(ontem).to be_vencida
+        expect(ontem.aviso_de_vencida('X')).to start_with('A última cotação desta conversa é de 30/11/2026')
+        expect(hoje).not_to be_vencida
+      end
+    end
+
+    it 'o dia é o do fuso da conta, e não o do servidor' do
+      # 01:30 UTC de 02/12 ainda é 01/12 em São Paulo: a cotação das 22:00 de 01/12 (01:00 UTC de 02/12) é de hoje.
+      travel_to Time.zone.parse('2026-12-02 01:30:00 UTC') do
+        run = cotacao(faixa: 'auto', status: 'done', criada: Time.zone.parse('2026-12-01 22:00:00 -03:00'))
+
+        expect(described_class.new(run)).not_to be_vencida
+      end
+    end
+
+    it 'a que ainda corre não vence, nem depois da meia-noite' do
+      travel_to Time.zone.parse('2026-12-02 00:05:00 -03:00') do
+        run = cotacao(faixa: 'auto', status: 'running', criada: Time.zone.parse('2026-12-01 23:58:00 -03:00'))
+
+        expect(described_class.new(run)).not_to be_vencida
+      end
+    end
+  end
 end

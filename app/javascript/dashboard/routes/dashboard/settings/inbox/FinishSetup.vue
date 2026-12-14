@@ -29,8 +29,6 @@ const currentInbox = computed(() =>
   store.getters['inboxes/getInbox'](route.params.inbox_id)
 );
 
-const isWahaInbox = computed(() => Boolean(currentInbox.value?.waha_provider));
-
 // Use useInbox composable with the inbox ID
 const {
   isAWhatsAppCloudChannel,
@@ -253,6 +251,26 @@ watch(
             {{ $t('INBOX_MGMT.ADD.SMS.BANDWIDTH.API_CALLBACK.SUBTITLE') }}
           </p>
           <woot-code lang="html" :script="currentInbox.callback_webhook_url" />
+          <p class="mt-8 font-medium text-n-slate-11">
+            {{ $t('INBOX_MGMT.ADD.SMS.BANDWIDTH.CALLBACK_AUTH.TITLE') }}
+          </p>
+          <p class="mt-2 text-sm text-n-slate-9">
+            {{ $t('INBOX_MGMT.ADD.SMS.BANDWIDTH.CALLBACK_AUTH.DESCRIPTION') }}
+          </p>
+          <p class="mt-4 text-sm text-n-slate-11">
+            {{ $t('INBOX_MGMT.ADD.SMS.BANDWIDTH.CALLBACK_AUTH.USERNAME') }}
+          </p>
+          <woot-code
+            lang="html"
+            :script="currentInbox.callback_auth_username"
+          />
+          <p class="mt-2 text-sm text-n-slate-11">
+            {{ $t('INBOX_MGMT.ADD.SMS.BANDWIDTH.CALLBACK_AUTH.PASSWORD') }}
+          </p>
+          <woot-code
+            lang="html"
+            :script="currentInbox.callback_auth_password"
+          />
         </div>
         <div
           v-if="shouldShowTwilioCallbackFallback"
@@ -334,44 +352,29 @@ watch(
         </div>
         <div class="flex gap-2 justify-center mt-4">
           <router-link
-            v-if="isWahaInbox"
             :to="{
               name: 'settings_inbox_show',
-              params: { inboxId: $route.params.inbox_id, tab: 'connection' },
+              params: { inboxId: $route.params.inbox_id },
+            }"
+          >
+            <NextButton
+              outline
+              slate
+              :label="$t('INBOX_MGMT.FINISH.MORE_SETTINGS')"
+            />
+          </router-link>
+          <router-link
+            :to="{
+              name: 'inbox_dashboard',
+              params: { inboxId: $route.params.inbox_id },
             }"
           >
             <NextButton
               solid
               teal
-              :label="$t('INBOX_MGMT.FINISH.MORE_SETTINGS')"
+              :label="$t('INBOX_MGMT.FINISH.BUTTON_TEXT')"
             />
           </router-link>
-          <template v-else>
-            <router-link
-              :to="{
-                name: 'settings_inbox_show',
-                params: { inboxId: $route.params.inbox_id },
-              }"
-            >
-              <NextButton
-                outline
-                slate
-                :label="$t('INBOX_MGMT.FINISH.MORE_SETTINGS')"
-              />
-            </router-link>
-            <router-link
-              :to="{
-                name: 'inbox_dashboard',
-                params: { inboxId: $route.params.inbox_id },
-              }"
-            >
-              <NextButton
-                solid
-                teal
-                :label="$t('INBOX_MGMT.FINISH.BUTTON_TEXT')"
-              />
-            </router-link>
-          </template>
         </div>
       </div>
     </EmptyState>

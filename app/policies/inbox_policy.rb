@@ -67,6 +67,11 @@ class InboxPolicy < ApplicationPolicy
     inbox_manage? || @account_user.permission_granted?('integration_manage')
   end
 
+  # #3326: a member of the inbox reconnects its WhatsApp (WAHA inboxes only), and nothing else. Kept apart from update?.
+  def reconnect_whatsapp?
+    Waha::Conexoes::RegraDoMembro.new(record, @user).pode?
+  end
+
   def destroy?
     inbox_manage?
   end

@@ -28,7 +28,7 @@ RSpec.describe 'Super Admin accounts API', type: :request do
   describe 'GET /super_admin/accounts/{account_id}' do
     context 'when it is an authenticated user' do
       it 'shows effective Captain model routing', if: ChatwootApp.enterprise? do
-        account.update!(captain_models: { 'editor' => 'gpt-4.1', 'conversation_completion' => 'gpt-5.2' })
+        account.update!(captain_models: { 'editor' => 'gpt-5.1', 'conversation_completion' => 'gpt-5.2' })
         sign_in(super_admin, scope: :super_admin)
 
         get "/super_admin/accounts/#{account.id}"
@@ -43,7 +43,7 @@ RSpec.describe 'Super Admin accounts API', type: :request do
         expect(summaries).not_to include('All features', 'Captain models')
         expect(routing_panel.text.squish).to include('Customer features', 'Internal features')
         expect(completion_card.text.squish).to include('Inactive conversation completion evaluator', 'GPT-5.2', 'Account override')
-        expect(response.body).to include('Editor', 'OpenAI', 'openai', 'gpt-4.1', 'Label suggestion', 'Default')
+        expect(response.body).to include('Editor', 'OpenAI', 'openai', 'gpt-5.1', 'Help center query translation', 'Default')
       end
 
       it 'shows the installation model for internal routing on self-hosted Enterprise', if: ChatwootApp.enterprise? do
@@ -71,7 +71,7 @@ RSpec.describe 'Super Admin accounts API', type: :request do
       it 'renders separate Captain model selectors for customer and internal AI features', if: ChatwootApp.enterprise? do
         allow(ChatwootApp).to receive(:self_hosted_paid?).and_return(true)
         InstallationConfig.find_or_initialize_by(name: 'CAPTAIN_OPEN_AI_MODEL').update!(value: 'gpt-5.1')
-        account.update!(captain_models: { 'editor' => 'gpt-4.1' })
+        account.update!(captain_models: { 'editor' => 'gpt-5.1' })
         sign_in(super_admin, scope: :super_admin)
 
         get "/super_admin/accounts/#{account.id}/edit"
@@ -96,8 +96,17 @@ RSpec.describe 'Super Admin accounts API', type: :request do
         expect(completion_select.css('option').pluck('value')).to eq([''] + Llm::Models.models_for('conversation_completion'))
       end
 
+      it 'leaves Calls on mobile out of the feature list', if: ChatwootApp.enterprise? do
+        sign_in(super_admin, scope: :super_admin)
+
+        get "/super_admin/accounts/#{account.id}/edit"
+
+        expect(response.body).to include('enabled_features[feature_channel_voice]')
+        expect(response.body).not_to include('enabled_features[feature_mobile_voice_push]')
+      end
+
       it 'shows the Captain V2 assistant default in the model selector', if: ChatwootApp.enterprise? do
-        account.enable_features!('captain_integration_v2')
+        account.enable_features!('captain_integration')
         sign_in(super_admin, scope: :super_admin)
 
         get "/super_admin/accounts/#{account.id}/edit"
@@ -117,7 +126,7 @@ RSpec.describe 'Super Admin accounts API', type: :request do
     context 'when it is an authenticated user' do
       it 'updates Captain model overrides without changing unrelated settings' do
         account.update!(
-          captain_models: { 'editor' => 'gpt-4.1' },
+          captain_models: { 'editor' => 'gpt-5.1' },
           keep_pending_on_bot_failure: true
         )
         sign_in(super_admin, scope: :super_admin)
@@ -144,6 +153,35 @@ RSpec.describe 'Super Admin accounts API', type: :request do
         expect(account.keep_pending_on_bot_failure).to be true
       end
 
+      context 'with a hidden feature' do
+        before { sign_in(super_admin, scope: :super_admin) }
+
+        def update_with_voice_channel
+          patch "/super_admin/accounts/#{account.id}",
+                params: {
+                  account: { name: account.name, locale: account.locale, status: account.status },
+                  enabled_features: { feature_channel_voice: true }
+                }
+        end
+
+        it 'keeps Calls on mobile on when the form is saved' do
+          account.enable_features!('mobile_voice_push')
+
+          update_with_voice_channel
+
+          expect(account.reload.feature_enabled?('channel_voice')).to be true
+          expect(account.feature_enabled?('mobile_voice_push')).to be true
+        end
+
+        it 'keeps Calls on mobile off when the form is saved' do
+          account.disable_features!('mobile_voice_push')
+
+          update_with_voice_channel
+
+          expect(account.reload.feature_enabled?('mobile_voice_push')).to be false
+        end
+      end
+
       it 'rejects invalid Captain model overrides' do
         sign_in(super_admin, scope: :super_admin)
         existing_captain_models = account.captain_models
@@ -155,13 +193,13 @@ RSpec.describe 'Super Admin accounts API', type: :request do
                   locale: account.locale,
                   status: account.status,
                   captain_models: {
-                    label_suggestion: 'gpt-5.1'
+                    help_center_query_translation: 'gpt-5.1'
                   }
                 }
               }
 
         expect(response).to have_http_status(:unprocessable_entity)
-        expect(response.body).to include('not a valid model for label_suggestion')
+        expect(response.body).to include('not a valid model for help_center_query_translation')
         expect(account.reload.captain_models).to eq(existing_captain_models)
       end
     end
@@ -245,6 +283,38 @@ RSpec.describe 'Super Admin accounts API', type: :request do
         expect(flash[:notice]).to eq('Autonomia Insurance disabled')
         expect(Autonomia::Insurance::Config.account_enabled?(account.reload)).to be false
       end
+
+      # #3719 PR 3a: a marca é a liberação sem cobrança, espelhada no plano.
+      it 'liga a liberação no plano da Cotação junto com a marca' do
+        post "/super_admin/accounts/#{account.id}/toggle_insurance", params: { enabled: true }
+
+        expect(Autonomia::PlanoDeAgente.de(account, 'agente_de_cotacao')).to have_attributes(liberado: true, origem: 'super_admin')
+      end
+    end
+  end
+
+  # #3719 PR 3a: o freio da Cotação na conta.
+  describe 'POST /super_admin/accounts/{account_id}/bloquear_insurance e desbloquear_insurance' do
+    it 'sem login não bloqueia' do
+      post "/super_admin/accounts/#{account.id}/bloquear_insurance"
+
+      expect(response).to have_http_status(:redirect)
+      expect(Autonomia::Insurance::Config.bloqueada?(account.reload)).to be(false)
+    end
+
+    it 'bloqueia com a hora e desbloqueia devolvendo a conta como estava' do
+      sign_in(super_admin, scope: :super_admin)
+      Autonomia::Insurance::Config.enable_for!(account)
+
+      post "/super_admin/accounts/#{account.id}/bloquear_insurance"
+      expect(flash[:notice]).to eq(I18n.t('super_admin.cotacao_bloqueio.bloqueada'))
+      expect(Autonomia::Insurance::Config.bloqueada_em(account.reload)).to be_within(1.minute).of(Time.current)
+      expect(Autonomia::Insurance::Config.account_enabled?(account)).to be(true)
+
+      post "/super_admin/accounts/#{account.id}/desbloquear_insurance"
+      expect(flash[:notice]).to eq(I18n.t('super_admin.cotacao_bloqueio.desbloqueada'))
+      expect(Autonomia::Insurance::Config.bloqueada?(account.reload)).to be(false)
+      expect(Autonomia::Insurance::Config.account_enabled?(account)).to be(true)
     end
   end
 
@@ -416,6 +486,42 @@ RSpec.describe 'Super Admin accounts API', type: :request do
         get "/super_admin/accounts/#{account.id}"
 
         expect(response.body).to include('Enable Insurance policy PDF reading', 'Enable Insurance renewal quote')
+      end
+    end
+  end
+
+  # #3331 — receber mensagens de grupos do WhatsApp nas caixas WAHA da conta.
+  describe 'POST /super_admin/accounts/{account_id}/toggle_whatsapp_groups' do
+    it 'sem login não liga nada' do
+      post "/super_admin/accounts/#{account.id}/toggle_whatsapp_groups", params: { enabled: true }
+
+      expect(response).to have_http_status(:redirect)
+      expect(Waha::GruposDaConta.ligada?(account.reload)).to be false
+    end
+
+    context 'when it is an authenticated user' do
+      before { sign_in(super_admin, scope: :super_admin) }
+
+      it 'liga e desliga, e o aviso diz que as caixas que já existem não mudaram' do
+        expect(Waha::Client).not_to receive(:new)
+
+        post "/super_admin/accounts/#{account.id}/toggle_whatsapp_groups", params: { enabled: true }
+        expect(flash[:notice]).to eq(I18n.t('waha_grupos_da_conta.ligou'))
+        expect(Waha::GruposDaConta.ligada?(account.reload)).to be true
+
+        post "/super_admin/accounts/#{account.id}/toggle_whatsapp_groups", params: { enabled: false }
+        expect(flash[:notice]).to eq(I18n.t('waha_grupos_da_conta.desligou'))
+        expect(Waha::GruposDaConta.ligada?(account.reload)).to be false
+      end
+
+      it 'mostra na página da conta o estado, o botão e o aviso sobre as caixas que já existem' do
+        get "/super_admin/accounts/#{account.id}"
+        expect(response.body).to include(I18n.t('waha_grupos_da_conta.titulo'), I18n.t('waha_grupos_da_conta.caixas_que_ja_existem'),
+                                         I18n.t('waha_grupos_da_conta.esta_desligado'), I18n.t('waha_grupos_da_conta.ligar'))
+
+        Waha::GruposDaConta.ligar!(account)
+        get "/super_admin/accounts/#{account.id}"
+        expect(response.body).to include(I18n.t('waha_grupos_da_conta.esta_ligado'), I18n.t('waha_grupos_da_conta.desligar'))
       end
     end
   end

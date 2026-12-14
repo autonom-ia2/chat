@@ -10,7 +10,7 @@
 
 class Seeders::InboxSeeder
   def initialize(account:, company_data:)
-    raise 'Inbox Seeding is not allowed in production.' unless ENV.fetch('ENABLE_ACCOUNT_SEEDING', !Rails.env.production?)
+    raise 'Inbox Seeding is not allowed in production.' unless Seeders::AccountSeeder.allowed?
 
     @account = account
     @company_data = company_data
@@ -63,8 +63,11 @@ class Seeders::InboxSeeder
     Inbox.create!(channel: channel, account: @account, name: "#{@company_data['name']} Whatsapp")
   end
 
+  # Desde o 4.20.1 o Channel::Sms recusa canal sem as chaves da Bandwidth, e o seed de conta (kit de demo, Super Admin)
+  # parava aqui (#3557). Chaves de exemplo: o seed nunca envia SMS.
   def seed_sms_inbox
-    channel = Channel::Sms.create!(account: @account, phone_number: Faker::PhoneNumber.cell_phone_in_e164)
+    channel = Channel::Sms.create!(account: @account, phone_number: Faker::PhoneNumber.cell_phone_in_e164,
+                                   provider_config: Channel::Sms::LEGACY_REQUIRED_KEYS.index_with { |chave| "seed-#{chave}" })
     Inbox.create!(channel: channel, account: @account, name: "#{@company_data['name']} Mobile")
   end
 

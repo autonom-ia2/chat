@@ -12,5 +12,5 @@ pt_BR:
       testar:
         receita_invalida: Esta automação tem algo a corrigir antes de testar o passo.
         passo_nao_testavel: Só dá para testar os passos de IA que decidem, escrevem ou resumem.
-        ia_nao_configurada: Para testar, a conta precisa da própria chave de IA.
+        ia_nao_configurada: Para testar, a IA da conta precisa estar conectada.
         sem_conversa: Você não vê nenhuma conversa para testar.

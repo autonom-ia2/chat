@@ -76,10 +76,13 @@
       "CARD_MOTIVO_DA_PERDA": "Lost reason",
       "CARD_TEM_REUNIAO_MARCADA": "The card has a meeting scheduled",
       "CARD_ENTROU_DE_NOVO": "The card entered the trigger stage again during the wait",
+      "CONTATO_FIDELIDADE_SALDO": "Stamps or points the contact has (loyalty card)",
+      "CONTATO_FIDELIDADE_FALTAM": "How many are missing for the reward (loyalty card)",
+      "CONTATO_FIDELIDADE_PREMIO": "The loyalty card reward",
       "CONTATO_TEM_REUNIAO_MARCADA": "The contact has a meeting scheduled (any card)",
       "CONTATO_SOLICITADOS_FALTANDO": "Who is still missing documents (from the cards this contact asked for)",
       "CARD_ORIGEM": "Where the card came from",
-      "CARD_ANUNCIO": "Ad of the form",
+      "CARD_ANUNCIO": "The last ad the customer clicked",
       "CARD_ATRIBUTOS": "Card custom field",
       "MENSAGEM_TIPO": "Message type",
       "MENSAGEM_PRIVADA": "Private message",
@@ -222,6 +225,7 @@
       "CAIXA_ID_EMAIL": "From which e-mail inbox",
       "ASSUNTO": "Subject",
       "MODELO": "If the 24-hour window is closed",
+      "VERSOES": "Two versions of the message",
       "LISTA_ID": "Which e-mail list",
       "TIME_ID": "Among whom",
       "REGISTRO": "Where to run the steps inside",
@@ -440,10 +444,61 @@
       "TITULO": "Choose the next step",
       "TEXTO": "It goes where the “+” you tapped is."
     },
+    "SEM_HORARIO": {
+      "TITULO": "The inbox has no business hours yet | These inboxes have no business hours yet",
+      "TEXTO": "This automation depends on business hours, and this inbox has none yet. Without them, the inbox is never “outside business hours”. | This automation depends on business hours, and these inboxes have none yet. Without them, they are never “outside business hours”.",
+      "DEFINIR": "Set the hours for {nome}",
+      "PEDIR": "Ask an account administrator to set the business hours for {nome}."
+    },
+    "SEM_CORRESPONDENCIA": {
+      "TITULO": "One filter in this automation will match nobody | {n} filters in this automation will match nobody",
+      "ANUNCIO": "There is no ad “{valor}” in this account, so this filter matches nobody. Edit the filter and pick one of these: {opcoes}.",
+      "ANUNCIO_NENHUM": "Nobody has come in through a named ad yet, so the filter for “{valor}” matches nobody. When the first customer arrives, the ad name shows up in the filter list.",
+      "ETIQUETA": "The label “{valor}” does not exist in this account, so this filter matches nobody. Edit the filter and use a label that exists: {opcoes}.",
+      "ETIQUETA_NENHUMA": "The account has no labels yet, so the filter for “{valor}” matches nobody. Create the label in Settings, under Labels, then pick its name in the filter.",
+      "MAIS": "and {n} more"
+    },
+    "E_OU": {
+      "PASSA_QUANDO": "To go ahead, it needs",
+      "TODAS": "all the conditions below",
+      "ALGUMA": "at least one of them",
+      "GRUPO": "Group",
+      "GRUPO_PASSA_QUANDO": "In this group, it needs",
+      "POR_GRUPO": "Add a group",
+      "PORA_NO_GRUPO": "Add a condition to the group",
+      "TIRAR_GRUPO": "Remove the group",
+      "GRUPO_UMA_LINHA": "Now add the other option of the group, in “Add a condition to the group”.",
+      "ULTIMA_DO_GRUPO": "This is the last condition in the group. If you remove it, the group goes too.",
+      "RESUMO": "In one sentence, it goes ahead only if:",
+      "LIGACAO_E": "and",
+      "LIGACAO_OU": "or",
+      "GRUPO_ABRE": "group:",
+      "GRUPO_FECHA": "end of group",
+      "PASSOU": "is true",
+      "NAO_PASSOU": "is not true",
+      "GRUPO_DICA_E": "Need options? Add a group. Example: the last ad clicked is A or B.",
+      "GRUPO_DICA_OU": "Need two things together? Add a group. Example: outside hours and the last ad clicked is A.",
+      "GRUPO_PRIMEIRA": "Pick the first option of the group. Then you add the others.",
+      "TIRAR_GRUPO_PERGUNTA": "Remove the group and its {n} conditions?",
+      "TIRAR_GRUPO_SIM": "Remove the group",
+      "TIRAR_GRUPO_NAO": "Keep it",
+      "ENSAIO_ALGUMA_PASSOU": "At least one of these is true, so the group passes.",
+      "ENSAIO_ALGUMA_NAO": "None of these is true, so the group does not pass.",
+      "ENSAIO_TODAS_PASSOU": "All of these are true, so the group passes.",
+      "ENSAIO_TODAS_NAO": "Not all of these are true, so the group does not pass."
+    },
+    "SEM_ACESSO": {
+      "TITULO": "Whoever turned this automation on cannot see a value it uses",
+      "ANUNCIO_DE_ORIGEM": "Whoever turned it on cannot see Meta Ads, so the conditions on the last ad clicked answer “no”.",
+      "VALOR_DE_VENDA": "Whoever turned it on cannot see sales values, so the conditions on the card value answer “no”.",
+      "O_QUE_FAZER": "Ask someone with the permission to turn this automation on again."
+    },
     "ALTERAR_PAINEL": {
       "PASSO": "Change the step",
       "GATILHO": "Change when it starts",
       "CONDICAO": "Change the condition",
+      "CONDICAO_NO_GRUPO": "Condition in the group",
+      "CONDICAO_NOVO_GRUPO": "First condition of the group",
       "TIPO_GATILHO": "When it starts",
       "SALVAR": "Save",
       "TIRAR": "Remove",
@@ -453,6 +508,8 @@
       "CAMPO": "What to look at",
       "OPERADOR": "How to compare",
       "VALOR": "With what",
+      "VALOR_NUMERO": "This field is a number. Write only the number, for example 12.",
+      "VALOR_NUMERO_DO_CONTATO": "The internal contact code goes here, and it is not shown on screen. To pick a group of contacts, change “What to look at” to “Contact labels”.",
       "ATRIBUTO": "Which custom field",
       "CHAVE_VALOR": "Value of {campo}",
       "UMA_POR_LINHA": "One option per line",
@@ -547,7 +604,11 @@
         "OUTRO": "Add a detail to “{campo}”"
       },
       "SEM_CAIXA_DE_EMAIL": "This account has no e-mail inbox yet. Create one in Inboxes to use this step.",
-      "CONTATO_DO_ALVO": "The contact of this automation"
+      "CONTATO_DO_ALVO": "The contact of this automation",
+      "SEM_ANUNCIOS": "Nobody has come in through a named ad yet (Meta Ads must be connected). When the first customer arrives, the name shows up here for you to pick. Until then, change “How to compare” to “is any ad”.",
+      "ANUNCIO_SEM_CLIENTE": "no customer has come in through this ad",
+      "ANUNCIO_NAO_VEIO": "does not exist (did not come from an ad)",
+      "ANUNCIO_QUALQUER": "is any ad"
     },
     "LIGAR": {
       "BOTAO": "Turn on",
@@ -567,20 +628,23 @@
         "CLIENTES": "This automation sends messages to your customers.",
         "META": "On WhatsApp, outside the 24-hour window the message goes out with an approved template, which Meta charges per message.",
         "EQUIPE": "This automation notifies people on your team.",
-        "IA": "This automation uses AI, paid with your account AI key.",
+        "IA": "This automation uses the account's AI. Usage is paid directly to OpenAI.",
         "IA_CUSTO": "About {custo} per run, from the average of the last 30 days.",
         "IA_CUSTO_ESTIMADO": "About {custo} per run, estimated from the model of each step. After the first run, the real average applies.",
         "TOKENS": "About {tokens} AI tokens per run.",
         "AGENTE": "This automation hands conversations to an AI agent, who replies to your customers.",
         "CANCELAR": "Not now",
-        "LIGAR": "Turn on"
+        "LIGAR": "Turn on",
+        "SO_HORARIO_TITULO": "The inbox has no business hours",
+        "SO_HORARIO_LIGAR": "Turn on anyway"
       },
       "COMPLETAR": {
         "SE": "The “If” step is incomplete: choose the condition and add at least one step under “Then”.",
         "ESPERAR": "The “Wait until something happens” step is incomplete: choose the condition.",
         "OUTRO_REGISTRO": "The “Do it on the linked contact or cards” step is incomplete: choose where to do it and add at least one step inside it.",
         "CADA": "The “{nome}” step is incomplete: add at least one step under “For each one in the list”.",
-        "NOVO": "The “{nome}” step is incomplete: tap Change on it and fill in what is missing."
+        "NOVO": "The “{nome}” step is incomplete: tap Change on it and fill in what is missing.",
+        "VERSAO_2": "The “Send a message to the customer” step is incomplete: write version 2 of the message, different from version 1, or turn off “Two versions of the message”."
       }
     },
     "CRIADO": {

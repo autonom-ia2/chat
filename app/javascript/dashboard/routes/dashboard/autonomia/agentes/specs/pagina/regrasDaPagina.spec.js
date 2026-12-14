@@ -70,14 +70,24 @@ describe('regras da página do agente', () => {
     ]);
   });
 
-  it('keeps the quoting agent to name, photo, hours and status', () => {
+  // #3504: a Lia tem as gavetas da página base; a instrução e as versões continuam travadas.
+  it('gives the quoting agent the drawers of the base page, never instructions or versions', () => {
     const cotacao = { agent_type: 'insurance_quote' };
-    expect(gavetasPermitidas(cotacao, true)).toEqual([
+    expect(gavetasPermitidas(cotacao, true, { cotacao: true })).toEqual([
+      GAVETA.SABE,
       GAVETA.ONDE,
       GAVETA.VOLTAR,
       GAVETA.FOTO,
+      GAVETA.COTACAO,
     ]);
-    expect(gavetasPermitidas(cotacao, false)).toEqual([]);
+    expect(gavetasPermitidas(cotacao, false)).toEqual([GAVETA.SABE]);
+    // #3518: as escolhas da corretora só para quem também gerencia a Cotação (o PATCH pede `insurance_manage`).
+    expect(gavetasPermitidas(cotacao, true)).not.toContain(GAVETA.COTACAO);
+    // #3574: e a Cotação basta, sem o Editar em Agentes (o servidor aceita).
+    expect(gavetasPermitidas(cotacao, false, { cotacao: true })).toEqual([
+      GAVETA.SABE,
+      GAVETA.COTACAO,
+    ]);
   });
 
   // Regressão do piloto: a aba "Ferramentas" do painel antigo (SuperAdmin que gerencia, qualquer tipo
@@ -89,17 +99,19 @@ describe('regras da página do agente', () => {
     const interno = { actuation: 'internal' };
     expect(gavetasPermitidas(guiado, true, sa)).toContain(GAVETA.FERRAMENTAS);
     expect(gavetasPermitidas(interno, true, sa)).toContain(GAVETA.FERRAMENTAS);
-    expect(gavetasPermitidas(cotacao, true, sa)).toEqual([
+    expect(gavetasPermitidas(cotacao, true, { ...sa, cotacao: true })).toEqual([
+      GAVETA.SABE,
       GAVETA.ONDE,
       GAVETA.VOLTAR,
       GAVETA.FOTO,
+      GAVETA.COTACAO,
       GAVETA.FERRAMENTAS,
     ]);
     expect(gavetasPermitidas(guiado, true)).not.toContain(GAVETA.FERRAMENTAS);
     expect(gavetasPermitidas(guiado, false, sa)).not.toContain(
       GAVETA.FERRAMENTAS
     );
-    expect(gavetasPermitidas(cotacao, false, sa)).toEqual([]);
+    expect(gavetasPermitidas(cotacao, false, sa)).toEqual([GAVETA.SABE]);
     expect(ehSuperAdmin({ type: 'SuperAdmin' })).toBe(true);
     expect(ehSuperAdmin({ type: 'User' })).toBe(false);
     expect(ehSuperAdmin(null)).toBe(false);
@@ -127,7 +139,7 @@ describe('regras da página do agente', () => {
     expect(gavetasPermitidas(cotacao, true, chave)).not.toContain(
       GAVETA.FERRAMENTAS
     );
-    expect(gavetasPermitidas(cotacao, false, chave)).toEqual([]);
+    expect(gavetasPermitidas(cotacao, false, chave)).toEqual([GAVETA.SABE]);
   });
 
   it('opens the booking drawer only for managers, with the new booking on the account', () => {
@@ -145,10 +157,7 @@ describe('regras da página do agente', () => {
     ]);
     expect(
       gavetasPermitidas({ agent_type: 'insurance_quote' }, true, comAgenda)
-    ).not.toContain(GAVETA.AGENDA);
-    expect(
-      gavetasPermitidas({ booking_available: false }, true, comAgenda)
-    ).not.toContain(GAVETA.AGENDA);
+    ).toContain(GAVETA.AGENDA);
   });
 
   it('has no where-and-when for an internal agent', () => {

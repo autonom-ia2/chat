@@ -19,6 +19,13 @@ const SEM_ERRO = Object.freeze({ resumo: null, contagens: null, lista: null });
 // #2897 — a aba Seguros usa o mesmo estado, com o grupo, a ordem e os filtros
 // dela (`grupoPadrao`, `ordemPadrao`, `filtrosVazios`, `contar`), e relê o que
 // está à vista com `atualizar`, sem voltar à página 1.
+// #3062 — `ordemPadrao` pode ser a ordem de cada aba (uma função do nome dela):
+// a aba Pessoas abre na ordem que a pessoa guardou e tem ordens que a aba
+// Empresas não tem. Trocar de aba volta para a ordem da aba nova.
+// #3100 — `filtrosIniciais`: a lista já abre filtrada (o "Ver quem está perto
+// do prêmio" da Fidelidade chega com ?fidelidade=perto).
+// #3168 — `mudarConsulta` troca de uma vez o que vier de grupo, busca, ordem e
+// filtros (um grupo guardado reaplicado) com uma leitura só.
 export const useLista = ({
   fonte,
   aba,
@@ -27,11 +34,14 @@ export const useLista = ({
   ordemPadrao = ORDENS.ULTIMA_CONVERSA,
   filtrosVazios = FILTROS_VAZIOS,
   contar = contarFiltros,
+  filtrosIniciais = {},
 }) => {
+  const ordemDaAba = nome =>
+    typeof ordemPadrao === 'function' ? ordemPadrao(nome) : ordemPadrao;
   const grupo = ref(grupoPadrao(aba.value));
   const busca = ref('');
-  const ordem = ref(ordemPadrao);
-  const filtros = ref({ ...filtrosVazios });
+  const ordem = ref(ordemDaAba(aba.value));
+  const filtros = ref({ ...filtrosVazios, ...filtrosIniciais });
   const pagina = ref(PRIMEIRA_PAGINA);
   const itens = ref([]);
   const total = ref(0);
@@ -178,6 +188,7 @@ export const useLista = ({
 
   watch(aba, nova => {
     grupo.value = grupoPadrao(nova);
+    ordem.value = ordemDaAba(nova);
     filtros.value = { ...filtrosVazios };
     recomecarRecontando();
   });
@@ -205,6 +216,18 @@ export const useLista = ({
     mudarOrdem: nova => mudar(ordem, nova),
     mudarFiltros: novos => {
       filtros.value = { ...filtrosVazios, ...novos };
+      return recomecarRecontando();
+    },
+    mudarConsulta: ({
+      grupo: novoGrupo = grupo.value,
+      busca: novaBusca = busca.value,
+      ordem: novaOrdem = ordem.value,
+      filtros: novosFiltros = filtros.value,
+    }) => {
+      grupo.value = novoGrupo;
+      busca.value = novaBusca;
+      ordem.value = novaOrdem;
+      filtros.value = { ...filtrosVazios, ...novosFiltros };
       return recomecarRecontando();
     },
     limparFiltros: () => {

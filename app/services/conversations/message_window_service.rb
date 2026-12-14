@@ -35,9 +35,11 @@ class Conversations::MessageWindowService
   end
 
   def last_message_in_messaging_window?(time)
-    return false if last_incoming_message.nil?
+    # #3306: no Instagram, o toque no botão do privado de um comentário também abre a janela.
+    aberta_em = Crm::MetaAds::ComentariosIa::JanelaDoToque.ultima_abertura(@conversation, last_incoming_message)
+    return false if aberta_em.nil?
 
-    Time.current < last_incoming_message.created_at + time
+    Time.current < aberta_em + time
   end
 
   def api_messaging_window

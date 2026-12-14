@@ -1,0 +1,89 @@
+/* Plano de trabalho: uma coluna de leitura, menu fixo no topo. O estado de cada etapa usa os tiques do WhatsApp. */
+:root {
+  --fundo: #f3f7f6; --folha: #ffffff; --tinta: #12211e; --apoio: #51645f; --linha: #d3dfdb;
+  --acento: #08705c; --acento-fraco: #dff0eb; --lido: #0a7fc2; --alerta: #a6341b; --alerta-fraco: #fbeae5;
+  --titulo: "Bricolage Grotesque", "Avenir Next", "Segoe UI", sans-serif;
+  --texto: "Figtree", "Avenir Next", "Segoe UI", system-ui, sans-serif;
+  --codigo: ui-monospace, "SF Mono", Menlo, Consolas, monospace;
+}
+@media (prefers-color-scheme: dark) { :root:not([data-theme="light"]) {
+  --fundo: #0d1715; --folha: #14211e; --tinta: #e4eeeb; --apoio: #9db1ab; --linha: #2a3b37;
+  --acento: #5fcdb3; --acento-fraco: #17352e; --lido: #5dbdf2; --alerta: #f39a82; --alerta-fraco: #3a1f18; color-scheme: dark } }
+:root[data-theme="dark"] {
+  --fundo: #0d1715; --folha: #14211e; --tinta: #e4eeeb; --apoio: #9db1ab; --linha: #2a3b37;
+  --acento: #5fcdb3; --acento-fraco: #17352e; --lido: #5dbdf2; --alerta: #f39a82; --alerta-fraco: #3a1f18; color-scheme: dark }
+* { box-sizing: border-box }
+html { scroll-behavior: smooth }
+body { margin: 0; background: var(--fundo); color: var(--tinta); font: 400 1.0625rem/1.6 var(--texto) }
+body::before { content: ""; position: fixed; inset: 0 0 auto; height: env(safe-area-inset-top, 0px); z-index: 10; background: var(--folha) }
+.miolo { max-width: 62rem; margin-inline: auto; padding-left: max(16px, env(safe-area-inset-left, 0px)); padding-right: max(16px, env(safe-area-inset-right, 0px)) }
+a { color: var(--acento); text-underline-offset: .18em }
+:focus-visible { outline: 3px solid var(--lido); outline-offset: 2px; border-radius: 3px }
+.pular { position: absolute; left: -999px }
+.pular:focus { left: 16px; top: 8px; z-index: 20; background: var(--folha); padding: .5rem 1rem }
+h1, h2, h3 { font-family: var(--titulo); line-height: 1.15; text-wrap: balance; margin: 0 }
+h1 { font-size: clamp(2rem, 1.4rem + 2.6vw, 3.1rem); font-weight: 700; max-width: 20ch; letter-spacing: -.015em }
+h2 { font-size: 1.75rem; font-weight: 700; margin-bottom: 1rem }
+h3 { font-size: 1.25rem; font-weight: 600; margin-top: 2rem; margin-bottom: .6rem }
+h4 { font: 600 1rem/1.3 var(--texto); margin: 0 0 .5rem }
+p { margin: 0 0 .9rem; max-width: 68ch }
+code { font: .86em var(--codigo); background: var(--acento-fraco); padding: .08em .35em; border-radius: 4px; overflow-wrap: anywhere }
+.topo { background: var(--folha); padding-block: 2.5rem 2rem }
+.epico { color: var(--apoio); font-size: .95rem; margin-bottom: 1rem }
+.lide { font-size: 1.2rem; margin-top: 1.1rem; max-width: 60ch }
+.situacao { display: flex; align-items: center; gap: .5rem; font-weight: 600; margin: 0 }
+nav { position: sticky; top: env(safe-area-inset-top, 0px); z-index: 5; background: var(--folha); border-bottom: 1px solid var(--linha) }
+nav .miolo { display: flex; gap: .25rem 1.25rem; overflow-x: auto; scrollbar-width: none }
+nav a { flex: none; padding-block: .75rem; text-decoration: none; font-size: .95rem; font-weight: 500; color: var(--tinta) }
+nav a:hover { color: var(--acento); text-decoration: underline }
+main > section { padding-block: 3rem 0; scroll-margin-top: 2rem }
+main { padding-bottom: 5rem }
+ul, ol { margin: 0 0 1rem; padding-left: 1.35rem; max-width: 70ch }
+li { margin-bottom: .4rem; padding-left: .15rem }
+li::marker { color: var(--apoio) }
+.caixas, .proibido { list-style: none; padding-left: 0 }
+.caixas li, .proibido li { position: relative; padding-left: 1.7rem }
+.caixas li::before { content: ""; position: absolute; left: 0; top: .32em; width: .95rem; height: .95rem; border: 1.5px solid var(--acento); border-radius: 3px }
+.proibido li::before { content: "×"; position: absolute; left: .1rem; top: -.12em; font-size: 1.3rem; font-weight: 600; color: var(--alerta) }
+.rola { overflow-x: auto; margin-bottom: 1.25rem }
+table { width: 100%; border-collapse: collapse; font-size: .98rem; line-height: 1.45 }
+th { text-align: left; font-weight: 600; color: var(--apoio); padding: .5rem 1rem .5rem 0; border-bottom: 2px solid var(--linha) }
+td { vertical-align: top; padding: .65rem 1rem .65rem 0; border-bottom: 1px solid var(--linha); min-width: 7rem }
+td:first-child { font-weight: 500 }
+.ordem .n { min-width: 3rem; font-variant-numeric: tabular-nums }
+.ordem td:nth-child(2) { min-width: 15rem }
+.sit { white-space: nowrap }
+.matriz td:last-child { font-variant-numeric: tabular-nums }
+.tique { width: 1.35rem; height: 1.1rem; flex: none; fill: none; stroke: var(--apoio); stroke-width: 1.8; stroke-linecap: round; stroke-linejoin: round; vertical-align: -.2em }
+.tique.fazendo { stroke: var(--acento) }
+.tique.aceita { stroke: var(--lido) }
+.legenda { display: flex; flex-wrap: wrap; gap: .4rem 1.5rem; color: var(--apoio); font-size: .95rem; max-width: none }
+.etapa { background: var(--folha); border: 1px solid var(--linha); border-radius: 6px; padding: 1.5rem; margin-bottom: 1.5rem; scroll-margin-top: 4rem }
+.etapa header { display: grid; grid-template-columns: auto 1fr auto; gap: .25rem 1rem; align-items: start; margin-bottom: 1rem }
+.etapa header > div { min-width: 0 }
+.etapa h3 { margin: 0 0 .35rem; font-size: 1.4rem }
+.num { font: 700 1.9rem/1 var(--titulo); color: var(--acento); min-width: 2.2rem; font-variant-numeric: tabular-nums }
+.meta { display: flex; flex-wrap: wrap; gap: .1rem 1rem; color: var(--apoio); font-size: .93rem; margin: 0 }
+.estado { white-space: nowrap; font-size: .93rem; color: var(--apoio); margin: .2rem 0 0 }
+.duas { display: grid; grid-template-columns: minmax(0, 1.6fr) minmax(0, 1fr); gap: 1rem 2.5rem; margin-top: 1.25rem }
+.ficha { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 1rem 2rem; margin: .5rem 0 1rem; padding-top: 1.1rem; border-top: 1px solid var(--linha); font-size: .98rem }
+dt { font-weight: 600 }
+dd { margin: .15rem 0 0 }
+.regras { margin: 0 0 1.25rem }
+.regras > div { display: grid; grid-template-columns: 14rem minmax(0, 1fr); gap: .25rem 2rem; padding-block: .7rem; border-bottom: 1px solid var(--linha) }
+.regras dd { margin: 0; max-width: 66ch }
+details { font-size: .98rem }
+summary { cursor: pointer; font-weight: 600; color: var(--acento); padding-block: .3rem; width: fit-content }
+details p { margin: .5rem 0 0; overflow-wrap: anywhere }
+.lei { background: var(--alerta-fraco); color: var(--tinta); font-size: 1.15rem; font-weight: 600; padding: 1.1rem 1.35rem; border-radius: 6px; max-width: none }
+.portoes { max-width: none; padding-left: 1.6rem }
+.portoes li { padding-bottom: .5rem }
+.portoes strong { display: inline-block; min-width: 13.5rem; padding-right: 1rem }
+@media (max-width: 46rem) {
+  .etapa { padding: 1.1rem 1rem }
+  .etapa header { grid-template-columns: auto 1fr }
+  .estado { grid-column: 2 }
+  .duas, .ficha, .regras > div { grid-template-columns: minmax(0, 1fr) }
+  .portoes strong { display: block }
+}
+@media (prefers-reduced-motion: reduce) { html { scroll-behavior: auto } }

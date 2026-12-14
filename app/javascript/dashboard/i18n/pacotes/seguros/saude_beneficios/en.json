@@ -645,12 +645,6 @@
           "ANEXO_FRASE": "Do you have the plan price list, a list of common questions or your website? {acao} It is optional.",
           "EXEMPLO_AJUDANTE": "E.g.: explain waiting periods and networks based on the plan provider's material, for the other agents",
           "EXEMPLO_DO_MEU_JEITO": "E.g.: answer questions about health plans and hand over to the team",
-          "IDEIAS": {
-            "DOCES": "Health and dental plan broker",
-            "ESTETICA": "Association health plan broker",
-            "OFICINA": "Business health plan broker",
-            "ROUPAS": "Individual and family health plan broker"
-          },
           "EXEMPLO_COPILOTO": "E.g.: summarize the conversation and say what is still missing for the quote"
         }
       },
@@ -698,7 +692,7 @@
           }
         },
         "SABE": {
-          "ENVIAR_ARQUIVO_TEXTO": "Plan price list, document list, common questions. Up to 25 MB.",
+          "ENVIAR_ARQUIVO_TEXTO": "Plan price list, document list, common questions. Up to 50 MB.",
           "SITE_ERRO": "Check the website address. E.g.: www.yourbrokerage.com"
         },
         "TESTE": {
@@ -720,6 +714,16 @@
         "GAVETA_AGENDA": {
           "EXEMPLO": {
             "CLIENTE": "Hi! I'd like to talk about a health plan for my company."
+          }
+        }
+      },
+      "ESCREVER": {
+        "EXEMPLO": "E.g.: You serve the customers of my health plan brokerage. Answer in short sentences. If you don't know, hand over to someone on the team."
+      },
+      "CRIAR_EM_PASSOS": {
+        "ESCREVER": {
+          "COPILOTO": {
+            "EXEMPLO": "E.g.: You help my health plan brokerage team. When asked, summarize the conversation and say what is still missing for the quote. Never promise a price without quoting."
           }
         }
       }
@@ -985,10 +989,10 @@
     "WHATSAPP_HYBRID": {
       "ROUTING": {
         "PREVIEW": {
-          "AGENT_TEMPLATE": "Ana, from the team, wants to send Maria the bill copy 3 days later. She can only send an approved template.",
-          "AGENT_WEB": "Ana, from the team, sends Maria the bill copy 3 days later. The reply goes out through WhatsApp API.",
-          "FOLLOW_UP_TEMPLATE": "Carlos has not replied to the quote for 2 days. The CRM reminder goes out as an approved template through the official number.",
-          "FOLLOW_UP_WEB": "Carlos has not replied to the quote for 2 days. The CRM reminder goes out through WhatsApp API at 10:00."
+          "AGENT_TEMPLATE": "Ana, from the team, wants to send Maria the bill copy 3 days later. She can only send a ready-made message, which WhatsApp charges for.",
+          "AGENT_WEB": "Ana, from the team, sends Maria the bill copy 3 days later. The reply goes out through the phone.",
+          "FOLLOW_UP_TEMPLATE": "Carlos has not replied to the quote for 2 days. The follow-up can only go out as a ready-made message, which WhatsApp charges for.",
+          "FOLLOW_UP_WEB": "Carlos has not replied to the quote for 2 days. The follow-up goes out through the phone at 10:00."
         },
         "WHO": {
           "ORIGINS": {
@@ -1202,6 +1206,9 @@
     },
     "LIVE_CHAT": {
       "URL_PLACEHOLDER": "https://www.yourbrokerage.com/health-plans"
+    },
+    "RITMO": {
+      "FORA_DA_CONTA": "The limit doesn't apply to the plan renewal notice, to replies to someone who just wrote to you, nor to your team's conversation with the customer."
     }
   },
   "MACROS": {
@@ -1254,8 +1261,15 @@
   "RESULT_JOURNEY": {
     "OVERVIEW": {
       "TOTALS": {
-        "DEALS_NOTE": "cards with a campaign mark · {won} implemented"
+        "DEALS_NOTE": "cards with a campaign mark · {won} implemented",
+        "REVENUE": "Premium implemented",
+        "REVENUE_NOTE": "total premium of the {won} implemented. On a renewal, the new plan’s counts."
       }
+    },
+    "CRM": {
+      "DEALS": "{cards} cards · {won} implemented",
+      "WON_VALUE": "{value} in premium",
+      "NO_SALE": "No plan implemented yet"
     }
   },
   "AGENT_MGMT": {
@@ -1437,6 +1451,19 @@
         "TITULO": "Started contracts go into your system",
         "TEXTO": "When a plan starts, the system gets the missing details, sends them to your management system and sends a welcome message."
       }
+    }
+  },
+  "RELACIONAMENTOS_COMPRAS": {
+    "FICHA": {
+      "DE_ONDE": "A purchase shows up here when one of this person's cards is marked as implemented."
+    },
+    "HEROI": {
+      "NENHUMA_APOIO": "A purchase counts when a card is marked as implemented."
+    }
+  },
+  "FIDELIDADE": {
+    "PAINEL": {
+      "PASSO_1": "The customer buys and you tap Implemented on their card, in the CRM."
     }
   }
 }

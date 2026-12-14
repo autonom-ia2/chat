@@ -6,7 +6,7 @@ import WebChannel from '../../api/channel/webChannel';
 import FBChannel from '../../api/channel/fbChannel';
 import TwilioChannel from '../../api/channel/twilioChannel';
 import WhatsappChannel from '../../api/channel/whatsappChannel';
-import { throwErrorMessage } from '../utils/api';
+import { throwErrorMessage, parseAPIErrorResponse } from '../utils/api';
 import { isSendableTemplate } from '@chatwoot/utils';
 import AnalyticsHelper from '../../helper/AnalyticsHelper';
 import camelcaseKeys from 'camelcase-keys';
@@ -167,6 +167,15 @@ const sendAnalyticsEvent = channelType => {
 };
 
 export const actions = {
+  getItem: async ({ commit }, inboxId) => {
+    try {
+      const { data } = await InboxesAPI.show(inboxId);
+      commit(types.default.EDIT_INBOXES, data);
+      return data;
+    } catch (error) {
+      return throwErrorMessage(error);
+    }
+  },
   revalidate: async ({ commit }, { newKey }) => {
     try {
       const isExistingKeyValid = await InboxesAPI.validateCacheKey(newKey);
@@ -295,7 +304,10 @@ export const actions = {
       commit(types.default.SET_INBOXES_UI_FLAG, { isUpdatingSMTP: false });
     } catch (error) {
       commit(types.default.SET_INBOXES_UI_FLAG, { isUpdatingSMTP: false });
-      throwErrorMessage(error);
+      // #3715: o código (saida_senha) deixa a tela marcar o campo da senha.
+      const erro = new Error(parseAPIErrorResponse(error));
+      erro.codigo = error.response?.data?.codigo;
+      throw erro;
     }
   },
   delete: async ({ commit }, inboxId) => {

@@ -24,14 +24,15 @@ class Crm::MetaAds::ComentariosIa::Rede::Facebook
     Crm::MetaAds::ComentariosIa::Rede.privado_liberado?('facebook', @inbox)
   end
 
-  # texto: a mensagem escrita pela IA para este comentário (#2458); sem ela, a do dono. O botão do dono vai junto.
+  # texto: a mensagem escrita pela IA para este comentário (#2458); sem ela, a do dono. O arquivo e o link do dono vão em
+  # botões (Mensagem, #3306). A Meta não diz quem segue a Página: "só para quem segue" aqui entrega direto, e o convite não
+  # entra.
   def privado(care, texto: nil)
     reivindicacao = reivindicar
     # Sem a linha, ou com o envio dela já saindo em outra requisição: o privado não sai duas vezes.
     return Crm::MetaAds::ComentariosIa::Rede::Envio.new(ok: false, erro: Crm::MetaAds::ComentariosIa::Rede::JA_FEITO) unless enviando?(reivindicacao)
 
-    texto ||= care.texto_do_privado
-    envio = Crm::MetaAds::ComentariosIa::Rede::Pagina.new(@inbox.channel).private_reply(@comentario.comment_id, mensagem(care, texto))
+    envio, texto = enviar(Crm::MetaAds::ComentariosIa::Mensagem.new(care, network: 'facebook').direta(texto))
     return falhou(envio) unless envio.ok
 
     reivindicacao.confirm!
@@ -139,12 +140,11 @@ class Crm::MetaAds::ComentariosIa::Rede::Facebook
     ChatwootExceptionTracker.new(e, account: @inbox.account).capture_exception
   end
 
-  def mensagem(care, texto)
-    button = care.button
-    return { text: texto } if button.blank?
-
-    { attachment: { type: 'template', payload: { template_type: 'button', text: texto,
-                                                 buttons: [{ type: 'web_url', url: button['url'], title: button['title'] }] } } }
+  # [envio, o texto que fica na conversa]. O Messenger aceita os botões no privado do comentário.
+  def enviar(pronta)
+    pagina = Crm::MetaAds::ComentariosIa::Rede::Pagina.new(@inbox.channel)
+    modelo = pronta[:modelo]
+    [pagina.private_reply(@comentario.comment_id, modelo ? modelo[:message] : { text: pronta[:text] }), modelo ? modelo[:texto] : pronta[:text]]
   end
 
   def comentarios(prazo: nil)

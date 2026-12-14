@@ -12,7 +12,7 @@ import { ICONE_DA_REDE } from '../../composables/useAgentesDoPost';
 // a mensagem do privado e a frase do comentário, as frases fixas (sem agente que escreva, com o motivo) ou "fica com
 // você" (o agente não sabe). O dono não escolhe onde a resposta sai: quem escolhe é a decisão. No anúncio nas duas
 // redes, o dono escolhe a rede (no Facebook o privado ainda não sai). #2487: a resposta que saiu de um arquivo só deste
-// post diz qual ("Do seu material: …"). Sem teto: só o botão fica parado enquanto a resposta não chega.
+// post diz qual ("Do seu material: …"). #3306: a pergunta respondida no próprio comentário mostra só a resposta. Sem teto: só o botão fica parado enquanto a resposta não chega.
 const props = defineProps({
   detalhe: { type: Object, required: true },
   // testar({ pergunta, network }) do useAgenteDoPost.
@@ -28,7 +28,7 @@ const FIELD =
 const CHIP =
   'inline-flex items-center gap-2 px-4 text-sm font-medium border-0 rounded-full min-h-11 focus-visible:outline focus-visible:outline-2 focus-visible:outline-n-blue-11';
 // Como cada decisão aparece: o privado sai (azul), fica com o dono (âmbar) ou a IA não faz nada em público (cinza).
-const RECEBE = ['private', 'price'];
+const RECEBE = ['private', 'price', 'public'];
 const COM_O_DONO = [
   'to_you',
   'owner_topic',
@@ -36,10 +36,12 @@ const COM_O_DONO = [
   'no_private',
   'kept_for_owner',
   'nao_sei',
+  'nao_sei_no_comentario',
 ];
 const ICONE = {
   private: 'i-lucide-send',
   price: 'i-lucide-send',
+  public: 'i-lucide-message-circle-reply',
   hide: 'i-lucide-eye-off',
   no_reply: 'i-lucide-message-circle-off',
 };
@@ -74,12 +76,12 @@ const perguntar = async () => {
 };
 
 const escrita = computed(() => resultado.value?.escrita);
-// Era o caso do privado, mas o agente não sabe responder: o motor deixa com o dono, e o selo diz isso.
-const decisao = computed(() =>
-  escrita.value?.status === 'fica_com_o_dono'
-    ? 'nao_sei'
-    : resultado.value?.decisao
-);
+// Era o caso de responder, mas o agente não sabe: o motor deixa com o dono, e o selo diz isso.
+const decisao = computed(() => {
+  const doMotor = resultado.value?.decisao;
+  if (escrita.value?.status !== 'fica_com_o_dono') return doMotor;
+  return doMotor === 'public' ? 'nao_sei_no_comentario' : 'nao_sei';
+});
 const tom = computed(() => {
   if (RECEBE.includes(decisao.value)) return 'recebe';
   return COM_O_DONO.includes(decisao.value) ? 'dono' : 'nada';
@@ -182,7 +184,7 @@ const aviso = computed(() => {
         <template v-else-if="resultado.status === 'ready'">
           <div
             :data-decisao="decisao"
-            :data-resposta-fica="decisao === 'nao_sei' || null"
+            :data-resposta-fica="escrita?.status === 'fica_com_o_dono' || null"
             class="flex flex-col items-start gap-2"
           >
             <span class="text-xs font-semibold text-n-slate-11">
@@ -204,7 +206,11 @@ const aviso = computed(() => {
             </p>
           </div>
           <template v-if="escreveu">
-            <div data-resposta-privado class="flex flex-col items-end gap-1">
+            <div
+              v-if="escrita.privado"
+              data-resposta-privado
+              class="flex flex-col items-end gap-1"
+            >
               <span class="text-xs font-semibold text-n-slate-11">
                 {{ t(`${KEY}.PRIVADO`) }}
               </span>

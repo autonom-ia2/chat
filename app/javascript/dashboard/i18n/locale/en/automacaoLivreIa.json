@@ -66,13 +66,13 @@
       "CUSTO": {
         "VALOR": "US$ {valor}",
         "VALOR_MENOS_DE": "less than US$ {valor}",
-        "MEDIA": "About {custo} per run, on your account AI key.",
+        "MEDIA": "About {custo} per run, paid directly to OpenAI.",
         "PRIMEIRA": "The cost shows up after the first run.",
         "POR_MENSAGEM": "This step runs for each customer message while the automation waits: each message is a paid call to the AI."
       },
       "TESTAR": {
         "BOTAO": "Test this step",
-        "DICA": "Runs on up to 3 conversations you can see and shows what it would do. Sends and saves nothing. Uses your account AI key.",
+        "DICA": "Runs on up to 3 conversations you can see and shows what it would do. Sends and saves nothing. Uses the account's AI.",
         "RODANDO": "Testing…",
         "CONVERSA": "Conversation #{id}",
         "CONVERSA_DE": "Conversation #{id} · {nome}",
@@ -87,7 +87,7 @@
         "MOTIVOS": {
           "NADA_PARA_LER": "There was nothing for the AI to read in this conversation. The AI was not called.",
           "IA_INDISPONIVEL": "The AI did not answer in time. Try again.",
-          "CHAVE_RECUSADA": "The AI provider refused the account key. Check the key in integrations.",
+          "CHAVE_RECUSADA": "OpenAI disconnected the account's AI. Connect it again in Settings › Integrations › Account AI, or ask the account admin.",
           "OUTRO": "The AI could not answer for this conversation."
         }
       },

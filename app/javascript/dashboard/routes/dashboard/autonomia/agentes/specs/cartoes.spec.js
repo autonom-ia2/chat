@@ -51,6 +51,41 @@ describe('AgenteCartao', () => {
     wrapper.unmount();
   });
 
+  // #3530: só quem atende ligações de verdade diz isso; regra que nunca atende, ou agente parada, não.
+  it('says it answers calls only when its calls are really on', () => {
+    const ligacoes = extra => ({
+      regra: {
+        inbound: true,
+        answer: { business_hours: 'now', outside: 'now' },
+      },
+      canal: {
+        id: 10,
+        nome: 'WhatsApp do Centro',
+        recebe_ligacao: true,
+        com_horario: true,
+      },
+      chave_propria: true,
+      atende: true,
+      parada: null,
+      ...extra,
+    });
+    const onde = extra =>
+      montarCartao({ agente: agente({ ligacoes: ligacoes(extra) }) })
+        .get('[data-onde]')
+        .text();
+
+    expect(onde()).toBe('AGENTS.JORNADA.CARTAO.ONDE_E_LIGACOES');
+    expect(onde({ parada: 'sem_credito' })).toBe(
+      'AGENTS.JORNADA.CARTAO.ONDE_CANAL'
+    );
+    expect(onde({ chave_propria: false })).toBe(
+      'AGENTS.JORNADA.CARTAO.ONDE_CANAL'
+    );
+    expect(montarCartao({ agente: agente() }).get('[data-onde]').text()).toBe(
+      'AGENTS.JORNADA.CARTAO.ONDE_CANAL'
+    );
+  });
+
   it('counts the inboxes when the inbox names could not be read', () => {
     const wrapper = montarCartao({ canais: null });
     expect(wrapper.get('[data-onde]').text()).toBe(
@@ -268,15 +303,6 @@ describe('ModeloCartao', () => {
     // Contorno azul, como o .btn-outline do protótipo.
     expect(usar.classes()).toContain('text-n-blue-11');
     await usar.trigger('click');
-    expect(wrapper.emitted('usar')).toEqual([['support']]);
-  });
-
-  it('shows the start failure under the template, with a retry', async () => {
-    const wrapper = montar({ falhou: true });
-    expect(wrapper.get('[role="alert"]').text()).toContain(
-      'AGENTS.JORNADA.ERRO.COMECAR_MODELO'
-    );
-    await wrapper.get('[role="alert"] button').trigger('click');
     expect(wrapper.emitted('usar')).toEqual([['support']]);
   });
 

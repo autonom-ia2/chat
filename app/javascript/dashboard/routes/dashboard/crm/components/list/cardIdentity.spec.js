@@ -95,4 +95,17 @@ describe('CRM card identity', () => {
       main: '+55 11 95555-4444',
     });
   });
+
+  it.each(['+55 11 90000-0001', '5511900000001@c.us', '777@lid'])(
+    'does not show the old automatic name %s once the contact has a real one (#3330)',
+    title => {
+      const contact = { name: 'Mari', phone_number: '+5511900000001' };
+      expect(buildCrmCardIdentity({ title, contact }, 'Card avulso')).toEqual({
+        company: '',
+        person: '',
+        business: '',
+        main: 'Mari',
+      });
+    }
+  );
 });
