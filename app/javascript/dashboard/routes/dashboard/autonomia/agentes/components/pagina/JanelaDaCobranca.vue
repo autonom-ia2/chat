@@ -1,5 +1,5 @@
 <script setup>
-import { computed, onBeforeUnmount, ref } from 'vue';
+import { computed, nextTick, onBeforeUnmount, ref } from 'vue';
 import { useI18n } from 'vue-i18n';
 import Dialog from 'dashboard/components-next/dialog/Dialog.vue';
 import ContratadosAPI from 'dashboard/api/autonomia/contratados';
@@ -13,7 +13,8 @@ import { SITUACAO } from '../../utils/planoDoContratado';
 //
 // Caminhos:
 // - abre buscando a janela de agora. Se ela não vale mais (outra aba já aceitou), a página se atualiza e a janela
-//   fecha; se a busca falha, "Tentar de novo" no lugar, e nada mudou;
+//   fecha; se a busca falha, tenta mais uma vez sozinha e, falhando de novo, "Tentar de novo" no rodapé, com o foco
+//   (#3896), e nada mudou;
 // - um toque só vale: o botão espera enquanto grava (#3719, tela "aceite-guardando");
 // - o preço ou uma data mudou com a janela aberta (409): a janela nova aparece no lugar, com o aviso, para conferir;
 // - recusa (403, 422): a mensagem do servidor, com "Fechar";
@@ -43,6 +44,8 @@ const api = computed(
 const { t } = useI18n();
 const J = 'AGENTS.CONTRATADOS.PLANO.JANELA';
 const ESPERAS = [5000, 15000, 30000];
+// #3896: a busca da janela que falha tenta mais uma vez sozinha antes de mostrar o erro.
+const ESPERA_AO_ABRIR = 1500;
 
 const dialogo = ref(null);
 const tipo = ref('aceitar');
@@ -54,6 +57,7 @@ const aviso = ref('');
 const semPapel = ref(false);
 const tentativas = ref(0);
 let relogio = null;
+const botaoTentar = ref(null);
 
 // A janela fechada ou a página trocada param tudo: nenhuma nova tentativa sai sem ninguém olhando.
 let desmontado = false;
@@ -75,10 +79,11 @@ const receber = payload => {
   janela.value = payload.janelas?.[tipo.value] || null;
 };
 
-const carregar = async () => {
+const carregar = async ({ sozinha = false } = {}) => {
   estado.value = 'carregando';
   try {
     const { data } = await api.value.plano();
+    if (!ativa()) return;
     receber(data.payload);
     if (!janela.value) {
       emit('atualizado', data.payload);
@@ -87,7 +92,15 @@ const carregar = async () => {
     }
     estado.value = 'pronta';
   } catch {
+    if (!ativa()) return;
+    if (sozinha) {
+      pararRelogio();
+      relogio = setTimeout(() => carregar(), ESPERA_AO_ABRIR);
+      return;
+    }
     estado.value = 'nao_abriu';
+    await nextTick();
+    botaoTentar.value?.$el?.focus();
   }
 };
 
@@ -101,7 +114,7 @@ const abrir = novoTipo => {
   pararRelogio();
   aberta = true;
   dialogo.value?.open();
-  carregar();
+  carregar({ sozinha: true });
 };
 
 const fechar = () => dialogo.value?.close();
@@ -200,14 +213,19 @@ onBeforeUnmount(() => {
 
 const guardando = computed(() => estado.value === 'guardando');
 
-// Enquanto a janela carrega ou não abriu, o título é o da ação, para ninguém ler uma janela sem nome.
-const tituloDaJanela = computed(
-  () =>
+// Enquanto a janela carrega ou não abriu, o título é o da ação, para ninguém ler uma janela sem nome. Recusada, a
+// pergunta sai: quem lê não pode respondê-la (#3896).
+const tituloDaJanela = computed(() => {
+  if (estado.value === 'recusada') {
+    return t(`${J}.TITULO_COBRANCA`, { nome: props.nome });
+  }
+  return (
     janela.value?.titulo ||
     t(parar.value ? `${J}.TITULO_PARAR` : `${J}.TITULO_ACEITAR`, {
       nome: props.nome,
     })
-);
+  );
+});
 
 const erroTitulo = computed(() => {
   if (falha.value === 'sem_resposta') return t(`${J}.SEM_RESPOSTA_TITULO`);
@@ -261,8 +279,6 @@ defineExpose({ abrir, fechar });
       data-janela-nao-abriu
       :titulo="t(`${J}.NAO_ABRIU_TITULO`)"
       :garantia="t(`${J}.NAO_ABRIU`)"
-      :acao="t(`${J}.TENTAR_DE_NOVO`)"
-      @acao="carregar"
     />
     <template v-else>
       <p
@@ -287,7 +303,7 @@ defineExpose({ abrir, fechar });
           :key="indice"
           class="flex flex-col gap-0.5 text-sm text-n-slate-11"
         >
-          <strong class="text-sm font-semibold text-n-slate-12">
+          <strong class="text-sm font-medium text-n-slate-12">
             {{ item.titulo }}
           </strong>
           {{ item.texto }}
@@ -314,17 +330,17 @@ defineExpose({ abrir, fechar });
       <p
         v-else-if="janela"
         data-janela-registro
-        class="p-3 m-0 text-sm rounded-xl bg-n-alpha-1 text-n-slate-11"
+        class="m-0 text-xs text-n-slate-11"
       >
         {{ janela.registro }}
       </p>
     </template>
     <template #footer>
-      <!-- #3896: o par de botões ocupa a largura da janela, como nas outras janelas; sozinho, o Fechar também. -->
-      <div data-botoes class="flex w-full gap-3">
+      <!-- #3896: no celular, um botão por linha na largura toda (o rótulo não quebra); da tela média em diante, lado a lado. -->
+      <div data-botoes class="flex flex-col w-full gap-3 sm:flex-row">
         <AgenteBotao
           data-janela-fechar
-          class="flex-1 text-center"
+          class="w-full text-center sm:flex-1"
           variante="contorno"
           :desabilitado="guardando"
           @click="fechar"
@@ -340,13 +356,22 @@ defineExpose({ abrir, fechar });
         <AgenteBotao
           v-if="janela && ['pronta', 'guardando', 'falhou'].includes(estado)"
           data-janela-confirmar
-          class="flex-1 text-center"
+          class="w-full text-center sm:flex-1"
           :variante="parar ? 'perigo' : 'primario'"
           :carregando="guardando"
           :rotulo-carregando="t(parar ? `${J}.PARANDO` : `${J}.GUARDANDO`)"
           @click="confirmarAgora"
         >
           {{ janela.botao }}
+        </AgenteBotao>
+        <AgenteBotao
+          v-else-if="estado === 'nao_abriu'"
+          ref="botaoTentar"
+          data-janela-tentar
+          class="w-full text-center sm:flex-1"
+          @click="carregar()"
+        >
+          {{ t(`${J}.TENTAR_DE_NOVO`) }}
         </AgenteBotao>
       </div>
     </template>

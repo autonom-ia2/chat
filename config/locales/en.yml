@@ -1263,10 +1263,10 @@ en:
             texto: '%{nome} is back now. Quoting only after the Aggilizador accepts the new password. Until then, nothing is charged.'
         parar:
           titulo: 'Stop whenever you want'
-          texto: 'On this same page, in "Stop the charge". %{nome} keeps answering until the end of the month already paid.'
+          texto: 'On this page, in "Stop the charge". %{nome} keeps answering until the end of the month already paid.'
         parar_espera:
           titulo: 'Stop whenever you want'
-          texto: 'On this same page, in "Stop the charge". There is no fee.'
+          texto: 'On this page, in "Stop the charge". There is no fee.'
       parar:
         titulo: 'Stop the charge for %{nome}?'
         titulo_gratis: 'Stop %{nome} at the end of the free days?'
@@ -1288,7 +1288,7 @@ en:
         # #3896: the way back in its own item, so "Then" fits in 3 lines on a phone.
         voltar:
           titulo: 'Changed your mind?'
-          texto: 'Tap "Continue with %{nome}", which will show on this page.'
+          texto: 'After you stop, a "Continue with %{nome}" button shows here.'
       errors:
         somente_administrador: 'Nothing changed in the charge. To change it, talk to whoever manages the account: %{quem}.'
         lista_e: ' and '

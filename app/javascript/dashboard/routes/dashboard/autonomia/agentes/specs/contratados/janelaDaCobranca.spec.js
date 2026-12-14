@@ -173,7 +173,7 @@ describe('JanelaDaCobranca (#3719)', () => {
     await flushPromises();
 
     const recusa = achar('[data-janela-recusada]').textContent;
-    expect(recusa).toContain('Você não pode mais mudar a cobrança');
+    expect(recusa).toContain('Só quem administra a conta muda a cobrança');
     // O subtítulo da tentativa (o preço, o que vai acontecer) sai: o topo não contradiz a recusa.
     expect(corpo().textContent).not.toContain('Confira antes de confirmar.');
     expect(recusa).toContain(
@@ -269,8 +269,8 @@ describe('JanelaDaCobranca (#3719)', () => {
     await flushPromises();
 
     const erro = achar('[data-janela-falhou]').textContent;
-    expect(erro).toContain('Ainda não recebi a confirmação');
-    expect(erro).toContain('Tocar de novo é seguro');
+    expect(erro).toContain('Ainda não sei se deu certo');
+    expect(erro).toContain('nada é cobrado duas vezes');
     expect(erro).not.toContain('Nada foi cobrado');
   });
 
@@ -305,21 +305,55 @@ describe('JanelaDaCobranca (#3719)', () => {
     achar('[data-janela-confirmar]').click();
     await flushPromises();
     expect(achar('[data-janela-falhou]').textContent).toContain(
-      'Bia continua em pausa até o seu OK ficar guardado.'
+      'Bia continua em pausa até o seu OK ficar registrado.'
     );
   });
 
-  it('could not open: nothing changed, with try again', async () => {
+  it('could not open once: tries again by itself and opens (#3896)', async () => {
+    vi.useFakeTimers();
     api.plano.mockRejectedValueOnce(new Error('rede'));
     api.plano.mockResolvedValueOnce({ data: { payload: payload() } });
     await montar();
 
+    expect(achar('[data-janela-nao-abriu]')).toBeNull();
+    await vi.advanceTimersByTimeAsync(1500);
+    await flushPromises();
+    expect(api.plano).toHaveBeenCalledTimes(2);
+    expect(achar('[data-janela-itens]')).not.toBeNull();
+  });
+
+  it('could not open twice: nothing changed, with try again in the footer and focused', async () => {
+    vi.useFakeTimers();
+    api.plano.mockRejectedValueOnce(new Error('rede'));
+    api.plano.mockRejectedValueOnce(new Error('rede'));
+    api.plano.mockResolvedValueOnce({ data: { payload: payload() } });
+    await montar();
+    await vi.advanceTimersByTimeAsync(1500);
+    await flushPromises();
+
     expect(achar('[data-janela-nao-abriu]').textContent).toContain(
       'Nada mudou'
     );
-    achar('[data-janela-nao-abriu] button').click();
+    const tentar = achar('[data-janela-tentar]');
+    expect(document.activeElement).toBe(tentar);
+    tentar.click();
     await flushPromises();
     expect(achar('[data-janela-itens]')).not.toBeNull();
+    expect(achar('[data-janela-tentar]')).toBeNull();
+  });
+
+  it('refused: the title stops asking (#3896)', async () => {
+    api.plano.mockResolvedValue({ data: { payload: payload() } });
+    api.aceitar.mockRejectedValue({
+      response: { status: 403, data: { message: 'Fale com Ana.' } },
+    });
+    await montar();
+    achar('[data-janela-confirmar]').click();
+    await flushPromises();
+    expect(corpo().textContent).toContain('Cobrança de Bia');
+    expect(corpo().textContent).not.toContain(
+      'Bia continua depois dos dias grátis?'
+    );
   });
 
   it('stop uses the stop window and the stop call', async () => {

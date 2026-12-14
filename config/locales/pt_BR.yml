@@ -2669,10 +2669,10 @@ pt_BR:
             texto: '%{nome} volta a atender agora. Cotar, só depois que o Aggilizador aceitar a senha nova. Até lá, nada é cobrado.'
         parar:
           titulo: 'Parar quando quiser'
-          texto: 'Na própria tela, em "Parar a cobrança". %{nome} atende até o fim do mês já pago.'
+          texto: 'Nesta página, em "Parar a cobrança". %{nome} atende até o fim do mês já pago.'
         parar_espera:
           titulo: 'Parar quando quiser'
-          texto: 'Na própria tela, em "Parar a cobrança". Não tem multa.'
+          texto: 'Nesta página, em "Parar a cobrança". Não tem multa.'
       parar:
         titulo: 'Parar a cobrança de %{nome}?'
         titulo_gratis: 'Parar %{nome} no fim dos dias grátis?'
@@ -2694,7 +2694,7 @@ pt_BR:
         # #3896: o caminho de volta num item à parte, para o "Depois" caber em 3 linhas no celular.
         voltar:
           titulo: 'Mudou de ideia?'
-          texto: 'Toque em "Continuar com %{nome}", que vai aparecer nesta página.'
+          texto: 'Depois de parar, aparece aqui o botão "Continuar com %{nome}".'
       errors:
         somente_administrador: 'Nada mudou na cobrança. Para mudar, fale com quem administra a conta: %{quem}.'
         lista_e: ' e '
