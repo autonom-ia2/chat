@@ -18,6 +18,7 @@ RSpec.describe Autonomia::Guide::Revisoes::Lote do
   end
 
   before do
+    allow(Autonomia::Agents::Config).to receive(:enabled?).and_return(true)
     allow(Autonomia::Guide::Revisoes::Semaforo).to receive(:entrar).and_return(true)
     allow(Autonomia::Guide::Revisoes::Revisor).to receive(:new).and_return(revisor)
     allow(revisor).to receive(:revisar).and_return({ 'categoria' => 'Demora na resposta', 'motivo' => 'Esperou 2 dias' })
@@ -126,6 +127,14 @@ RSpec.describe Autonomia::Guide::Revisoes::Lote do
 
     described_class.new(revisao).rodar
     expect(revisao.reload).to have_attributes(status: 'falhou', motivo: 'sem_chave')
+  end
+
+  it 'para sem ler nada quando a Autonomia da conta foi desligada', :aggregate_failures do
+    allow(Autonomia::Agents::Config).to receive(:enabled?).with(account).and_return(false)
+
+    expect(described_class.new(revisao).rodar).to eq(described_class::FIM)
+    expect(revisor).not_to have_received(:revisar)
+    expect(revisao.reload).to have_attributes(status: 'falhou', motivo: 'desligada', lidas: 0)
   end
 
   it 'lê só até o limite desta vez', :aggregate_failures do

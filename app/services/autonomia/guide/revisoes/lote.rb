@@ -28,10 +28,8 @@ class Autonomia::Guide::Revisoes::Lote
   end
 
   def rodar
-    # A cada lote: a dona ainda está na conta e a Autonomia da conta segue ligada. Cada conversa é uma chamada paga,
-    # e o acesso de quem saiu da conta não pode seguir lendo.
-    return falhar('sem_acesso') && FIM unless dona_na_conta?
-    return falhar('desligada') && FIM unless ::Autonomia::Agents::Config.enabled?(@revisao.account)
+    impedimento = impedida_por
+    return falhar(impedimento) && FIM if impedimento
 
     inicio = Time.current
     POR_LOTE.times do
@@ -61,6 +59,14 @@ class Autonomia::Guide::Revisoes::Lote
 
     falhar('ia')
     FIM
+  end
+
+  # A cada lote: a dona ainda está na conta e a Autonomia da conta segue ligada. Cada conversa é uma chamada paga,
+  # e o acesso de quem saiu da conta não pode seguir lendo. -> o motivo da parada, ou nil.
+  def impedida_por
+    return 'sem_acesso' unless dona_na_conta?
+
+    'desligada' unless ::Autonomia::Agents::Config.enabled?(@revisao.account)
   end
 
   def dona_na_conta?
