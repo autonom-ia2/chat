@@ -6,10 +6,10 @@
 // O endereço é o do atendimento de cada instalação (WHATSAPP_CONNECTION_HELP_EMAIL, o mesmo do "Pedir ajuda" do WhatsApp,
 // PedirAjudaPorEmail). Muita gente no computador não tem aplicativo de e-mail: o endereço fica escrito, com o Copiar, e
 // depois do toque a caixa do endereço ganha destaque e o foco. Sem o endereço, ninguém recebe nada: a tela dá a frase
-// pronta para copiar e mandar ao atendimento, e o botão vira "Ver a ajuda" (Central de Ajuda), sem prometer resposta.
+// pronta para copiar e mandar a quem atende a empresa; a Central de Ajuda não tem conversa com o atendimento, então nada de "Ver a ajuda".
 import { computed, nextTick, onBeforeUnmount, ref } from 'vue';
 import { useI18n } from 'vue-i18n';
-import { useRoute, useRouter } from 'vue-router';
+import { useRoute } from 'vue-router';
 import { useMapGetter } from 'dashboard/composables/store';
 import { useAlert } from 'dashboard/composables';
 import { copyTextToClipboard } from 'shared/helpers/clipboard';
@@ -27,7 +27,6 @@ const props = defineProps({
 const KEY = 'META_ADS_COMMENTS_AI.SCREEN.PEDIDO';
 const { t } = useI18n();
 const route = useRoute();
-const router = useRouter();
 const globalConfig = useMapGetter('globalConfig/get');
 const currentUser = useMapGetter('getCurrentUser');
 const getAccount = useMapGetter('accounts/getAccount');
@@ -72,13 +71,6 @@ const mailto = computed(() => {
 const raiz = ref(null);
 const tocou = ref(false);
 const pedir = async () => {
-  if (!endereco.value) {
-    router.push({
-      name: 'central_de_ajuda',
-      params: { accountId: route.params.accountId },
-    });
-    return;
-  }
   // Em outra aba: quem usa o e-mail no navegador não perde esta tela.
   window.open(mailto.value, '_blank', 'noopener');
   tocou.value = true;
@@ -137,12 +129,13 @@ onBeforeUnmount(() => clearTimeout(voltaDoCopiado));
       />
     </div>
     <Button
+      v-if="endereco"
       type="button"
       data-ia-pedido-botao
-      :color="principal && endereco ? 'blue' : 'slate'"
-      :variant="principal && endereco ? 'solid' : 'faded'"
-      :icon="endereco ? 'i-lucide-mail' : 'i-lucide-life-buoy'"
-      :label="endereco ? t(`${KEY}.${caso}.BOTAO`) : t(`${KEY}.VER_AJUDA`)"
+      :color="principal ? 'blue' : 'slate'"
+      :variant="principal ? 'solid' : 'faded'"
+      icon="i-lucide-mail"
+      :label="t(`${KEY}.${caso}.BOTAO`)"
       class="!min-h-11 w-full !rounded-xl sm:w-auto"
       @click="pedir"
     />

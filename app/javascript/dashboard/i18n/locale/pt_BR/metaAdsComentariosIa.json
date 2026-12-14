@@ -110,7 +110,6 @@
         "COPIAR": "Copiar",
         "COPIADO": "Copiado",
         "NAO_COPIOU": "Não consegui copiar. Selecione o e-mail e copie.",
-        "VER_AJUDA": "Ver a ajuda",
         "SEM_EMAIL": "Copie esta frase e mande para quem atende a sua empresa na plataforma, pelo canal que vocês já usam (WhatsApp ou e-mail):",
         "EMAIL": {
           "CONTA": "Conta: {nome} (ID {id})",

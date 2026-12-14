@@ -110,7 +110,6 @@
         "COPIAR": "Copy",
         "COPIADO": "Copied",
         "NAO_COPIOU": "I couldn’t copy it. Select the email and copy it.",
-        "VER_AJUDA": "See the help",
         "SEM_EMAIL": "Copy this sentence and send it to whoever serves your business on the platform, through the channel you already use (WhatsApp or email):",
         "EMAIL": {
           "CONTA": "Account: {nome} (ID {id})",

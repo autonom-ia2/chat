@@ -943,7 +943,7 @@ describe('CuidarComentarios (#2212)', () => {
         );
       });
 
-      it('sem o e-mail do atendimento na instalação: "Ver a ajuda", sem prometer resposta', async () => {
+      it('sem o e-mail do atendimento na instalação: a frase pronta para copiar, sem prometer resposta', async () => {
         config.atual = {};
         rota.query = { conexao: 'ok' };
         rota.params = { accountId: '24' };
@@ -956,11 +956,10 @@ describe('CuidarComentarios (#2212)', () => {
         expect(wrapper.find('[data-ia-pedido-frase]').text()).toBe(
           'Liberar o Instagram @corretora na leitura de comentários (conta 24).'
         );
-        const botao = wrapper.find('[data-ia-pedido-botao]');
-        expect(botao.text()).toBe('Ver a ajuda');
-        await botao.trigger('click');
-        expect(push).toHaveBeenCalledWith(
-          expect.objectContaining({ name: 'central_de_ajuda' })
+        // Sem canal de verdade, nada de "Ver a ajuda": a frase pronta é a ação.
+        expect(wrapper.find('[data-ia-pedido-botao]').exists()).toBe(false);
+        expect(wrapper.find('[data-ia-pedido-copiar]').text()).toBe(
+          'Copiar a frase'
         );
         expect(abrir).not.toHaveBeenCalled();
       });

@@ -50,17 +50,18 @@ class Instagram::Testers::OauthBinding
 
       context = { user: membership.user, account: account, account_user: membership }
       raise Instagram::Testers::Error, 'forbidden' unless InboxPolicy.new(context, Inbox).create?
-      # Trocar a credencial de uma caixa que existe pede integration_manage, como no link (AuthorizationsController); a
-      # função pode ter perdido a chave durante o login (#3492).
-      raise Instagram::Testers::Error, 'forbidden' if payload.key?('inbox_id') && !membership.permission_granted?('integration_manage')
 
-      authorize_connection!(account, payload)
+      authorize_connection!(account, membership, payload)
 
       account
     end
   end
 
-  def self.authorize_connection!(account, payload)
+  def self.authorize_connection!(account, membership, payload)
+    # Trocar a credencial de uma caixa que existe pede integration_manage, como no link (AuthorizationsController); a
+    # função pode ter perdido a chave durante o login (#3492).
+    raise Instagram::Testers::Error, 'forbidden' if payload.key?('inbox_id') && !membership.permission_granted?('integration_manage')
+
     valid = if payload.key?('inbox_id')
               account.inboxes.exists?(id: payload.fetch('inbox_id'), channel_type: 'Channel::Instagram')
             else
