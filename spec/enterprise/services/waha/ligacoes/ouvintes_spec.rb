@@ -62,6 +62,18 @@ describe Waha::Ligacoes::Ouvintes do
     expect(call).not_to have_received(:with_lock)
   end
 
+  it 'o fim que volta atrás não tira ninguém: o job só entra na fila depois do commit' do
+    described_class.registrar!(call, ["u#{marina.id}"])
+
+    expect do
+      Call.transaction(requires_new: true) do
+        described_class.acabou!(call)
+        raise ActiveRecord::Rollback
+      end
+    end.not_to have_enqueued_job(Waha::Ligacoes::OuvintesDoFimJob)
+    expect(described_class.de(call.reload).pluck('user_id')).to eq([marina.id])
+  end
+
   # O fim roda com a linha travada, dentro da transação de quem encerra: um erro do ouvinte ali voltaria o fim inteiro.
   it 'a ligação fecha mesmo com a saída dos ouvintes dando erro' do
     described_class.registrar!(call, ["u#{marina.id}"])
