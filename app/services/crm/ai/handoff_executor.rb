@@ -103,7 +103,8 @@ module Crm
 
         Crm::ActivityLogger.new(
           card: @card, actor: nil, event_type: 'ai_handoff_requested', conversation: @conversation,
-          payload: { reason: @handoff[:reason].to_s.truncate(Crm::Passagens::Razao::RAZAO_MAXIMA), trigger: @trigger, evaluation_id: @avaliacao }.compact
+          payload: { reason: @handoff[:reason].to_s.truncate(Crm::Passagens::Razao::RAZAO_MAXIMA), trigger: @trigger,
+                     evaluation_id: @avaliacao }.compact
         ).perform
         registrar('pedido', motivo: "avaliacao_#{@avaliacao || '-'}")
       end

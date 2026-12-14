@@ -87,9 +87,11 @@ class Crm::Ai::RevalidacaoNaFila
     releitura_aplica?(marca) && !Crm::Entrega::ConviteVencido.espacar?(marca)
   end
 
-  # A espera da IA do CRM, num funil com a IA ligada, sem um agente nosso no comando.
+  # A espera da IA do CRM, num funil com a IA ligada, sem um agente nosso no comando e sem um pedido explícito do robô
+  # de fora (n8n, `bot_handoff_waiting?`): esse pedido vale por si e não é relido (a marca regravada pela IA do CRM não
+  # pode apagá-lo).
   def releitura_aplica?(marca)
-    da_ia_do_crm?(marca) && ia_ligada? && ::Autonomia::Agents::QuemResponde.dono_ativo(@conversation).blank?
+    da_ia_do_crm?(marca) && !@conversation.bot_handoff_waiting? && ia_ligada? && Autonomia::Agents::QuemResponde.dono_ativo(@conversation).blank?
   end
 
   # Relido do banco a cada vez: o funil pode ser desligado, o card apagado ou levado a outro funil com o job na fila ou
@@ -178,7 +180,8 @@ class Crm::Ai::RevalidacaoNaFila
   def tomar!(token)
     sob_a_trava do |atual|
       @card = card_efetivo
-      next if atual['revalidando_desde'] != token || atual['revalidacao_iniciada_em'].present? || vencida?(atual) || !ia_ligada?
+      next if atual['revalidando_desde'] != token || atual['revalidacao_iniciada_em'].present? || vencida?(atual) ||
+              !releitura_aplica?(atual)
 
       @card_id_lido = @card&.id
       @funil_lido = funil_do_card
@@ -199,7 +202,7 @@ class Crm::Ai::RevalidacaoNaFila
   # ligada) e nenhuma mensagem nova desde a leitura (um pedido explícito que chegou durante a chamada não pode sumir com
   # uma resposta velha).
   def mesma_espera?(atual, marca, ultima, token)
-    atual['revalidando_desde'] == token && !vencida?(atual) && mesmo_card? &&
+    atual['revalidando_desde'] == token && !vencida?(atual) && mesmo_card? && releitura_aplica?(atual) &&
       atual.values_at('desde', 'razao', 'card_id') == marca.values_at('desde', 'razao', 'card_id') &&
       !mensagens_reais.exists?(['messages.id > ?', ultima])
   end
@@ -219,6 +222,7 @@ class Crm::Ai::RevalidacaoNaFila
         Crm::Entrega::Marca.revalidada!(@conversation, ate: ultima, razao: resposta[:motivo])
       else
         Crm::Entrega::Marca.tirar(@conversation)
+        Crm::Entrega::RegistroNoCard.encerrar_convites!(card) if card
       end
       true
     end

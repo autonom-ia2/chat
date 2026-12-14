@@ -8,6 +8,25 @@ class Crm::Entrega::RegistroNoCard
   # Um ciclo com qualquer um destes carimbos já terminou.
   FECHAMENTOS = %w[picked_up_at canceled_at expired_at escalated_at].freeze
 
+  # Pedido retirado pela releitura da fila (#1975): o convite antigo da mesma espera (que virou "segurando" quando ele
+  # venceu) não pode mais ser escalado a um supervisor (HandoffEscalationJob só age em ciclo aberto). Quem chama já
+  # tem a trava da conversa; aqui, a do card.
+  def self.encerrar_convites!(card)
+    card.with_lock do
+      metadata = (card.metadata || {}).deep_dup
+      ciclos = metadata.dig('ai', 'handoffs')
+      next unless ciclos.is_a?(Array)
+
+      agora = Time.current.iso8601
+      novos = ciclos.map { |ciclo| convite_aberto?(ciclo) ? ciclo.merge('canceled_at' => agora) : ciclo }
+      card.update!(metadata: metadata.deep_merge('ai' => { 'handoffs' => novos })) unless novos == ciclos
+    end
+  end
+
+  def self.convite_aberto?(ciclo)
+    ciclo.is_a?(Hash) && ciclo['invited_at'].present? && FECHAMENTOS.none? { |campo| ciclo[campo].present? }
+  end
+
   def initialize(card:, conversation:, settings:)
     @card = card
     @conversation = conversation

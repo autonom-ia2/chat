@@ -69,7 +69,9 @@ RSpec.describe 'Convite vencido pela regra do card do pedido' do # rubocop:disab
     travel_to(inicio) { Crm::Ai::HandoffDrainJob.perform_now }
     travel_to(inicio + 2.minutes) do
       Crm::Ai::HandoffDrainJob.perform_now
-      Crm::Ai::RevalidaPassagemJob.perform_now(conversa.id, marca['revalidando_desde'])
+      token = marca['revalidando_desde']
+      expect(token).to be_present
+      Crm::Ai::RevalidaPassagemJob.perform_now(conversa.id, token)
     end
     travel_to(inicio + 4.minutes) { Crm::Ai::HandoffDrainJob.perform_now }
   end

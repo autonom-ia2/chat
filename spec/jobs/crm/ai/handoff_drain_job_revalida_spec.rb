@@ -144,6 +144,18 @@ RSpec.describe Crm::Ai::HandoffDrainJob do
     expect(conversation.reload.assignee_id).to eq(ana.id)
   end
 
+  # Revisão do Codex (14/12): o n8n pediu pessoa (toggle_status) e a IA do CRM regravou a marca. Retirar a marca
+  # deixaria a espera do robô sem fila.
+  it 'o pedido explícito do robô de fora não é relido, mesmo com a marca regravada pela IA do CRM', :aggregate_failures do
+    segurar!
+    conversation.update!(additional_attributes: conversation.additional_attributes.merge('bot_handoff_waiting_since' => Time.current.iso8601))
+
+    described_class.perform_now
+
+    expect(releituras).to be_empty
+    expect(conversation.reload.assignee_id).to eq(ana.id)
+  end
+
   it 'a espera que o próprio agente pediu não é relida' do
     segurar!(motivo: 'robo_pediu')
 
