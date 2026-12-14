@@ -94,6 +94,7 @@ const estado = {
   apaga: true,
   permissoes: ['administrator'],
   funcao: null,
+  pessoas: [],
 };
 
 const DialogFalso = {
@@ -118,6 +119,8 @@ const montar = async () => {
       'inboxes/getInboxes': s => s.caixas,
       'inboxes/getUIFlags': () => ({ isFetching: false }),
       getCurrentAccountId: () => 1,
+      getCurrentUserID: () => 99,
+      'agents/getAgents': () => estado.pessoas,
       getCurrentCustomRoleId: () => estado.funcao,
       getCurrentUser: () => ({
         accounts: [{ id: 1, permissions: estado.permissoes }],
@@ -130,6 +133,7 @@ const montar = async () => {
     },
     actions: {
       'inboxes/get': () => estado.carrega,
+      'agents/get': () => {},
       'inboxes/delete': ({ commit }, id) => {
         if (!estado.apaga) throw new Error('falhou');
         commit('tirar', id);
@@ -160,6 +164,7 @@ describe('CanaisDeAtendimentoPage', () => {
     estado.apaga = true;
     estado.permissoes = ['administrator'];
     estado.funcao = null;
+    estado.pessoas = [];
     push.mockClear();
     replace.mockClear();
     alerta.mockClear();
@@ -268,6 +273,20 @@ describe('CanaisDeAtendimentoPage', () => {
     expect(
       wrapper.find(`[data-canal="${CONSERTO.id}"] [data-resolver]`).exists()
     ).toBe(false);
+  });
+
+  // #3794: com administrador na conta, a faixa diz o nome dele, como o topo da tela do canal.
+  it('quem só vê os canais lê o nome de quem resolve, na faixa', async () => {
+    estado.funcao = 9;
+    estado.permissoes = ['inbox_view'];
+    estado.pessoas = [
+      { id: 1, role: 'administrator', available_name: 'Ana Souza' },
+      { id: 2, role: 'agent', available_name: 'Bruno Lima' },
+    ];
+    const wrapper = await montar();
+    expect(wrapper.find('[data-sem-permissao-geral]').text()).toBe(
+      'Quem resolve é Ana Souza. Avise essa pessoa: ela vê este mesmo aviso aqui.'
+    );
   });
 
   it('quem só vê os canais lê a quem pedir uma vez, na faixa, sem botão de conserto, de adicionar ou de apagar', async () => {

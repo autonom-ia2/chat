@@ -142,9 +142,12 @@ class Imap::BaseFetchEmailService
     imap_client.search(['SINCE', since])
   end
 
+  # #3794: a senha (no Google e na Microsoft, o token renovado) vem antes da conexão: se a renovação falhar, nenhuma
+  # conexão fica aberta.
   def build_imap_client
+    senha = imap_password
     imap = EmailConexao::ServidorInformado.imap(channel.imap_address, port: channel.imap_port, ssl: channel.imap_enable_ssl)
-    Imap::Authentication.authenticate!(imap, authentication_type, channel.imap_login, imap_password)
+    Imap::Authentication.authenticate!(imap, authentication_type, channel.imap_login, senha)
 
     imap.select('INBOX')
     Rails.logger.info "[IMAP::FETCH_EMAIL_SERVICE] IMAP connection established for #{channel.email}"

@@ -20,6 +20,8 @@ import PedirAjudaAEquipe from './conectar/PedirAjudaAEquipe.vue';
 import ComecePorAqui from './ComecePorAqui.vue';
 import AvisoDaJornada from './conectar/AvisoDaJornada.vue';
 import CartaoDoCanal from './CartaoDoCanal.vue';
+import { quemResolve } from './quemResolve';
+import { toLocaleTag } from 'dashboard/components-next/CampaignJourney/localeTag';
 import ApagarCanalDialog from './ApagarCanalDialog.vue';
 import {
   ESTADOS,
@@ -32,7 +34,7 @@ import {
 const MINIMO_PARA_BUSCAR = 9;
 const CARTOES_DO_ESQUELETO = 3;
 
-const { t } = useI18n();
+const { t, locale } = useI18n();
 const store = useStore();
 const router = useRouter();
 const route = useRoute();
@@ -58,6 +60,22 @@ const podeConectar = usePermissionGranted('inbox_manage');
 // Quem não tem a chave lê no cartão a quem pedir.
 const podeEntrarPorIntegracao = usePermissionGranted(
   INTEGRATION_MANAGE_PERMISSION
+);
+// #3794: quem não resolve algum aviso lê o nome de quem resolve, como no topo da tela do canal. A lista de pessoas da
+// conta só é pedida para essa pessoa.
+const agentes = useMapGetter('agents/getAgents');
+const eu = useMapGetter('getCurrentUserID');
+onMounted(() => {
+  if (podeConectar.value && podeEntrarPorIntegracao.value) return;
+  if (!agentes.value?.length) store.dispatch('agents/get');
+});
+const quemResolveNaConta = computed(() =>
+  quemResolve({
+    agentes: agentes.value,
+    eu: eu.value,
+    idioma: toLocaleTag(locale.value),
+    t,
+  })
 );
 const falhou = ref(false);
 // A Ajuda só aparece no erro depois da segunda tentativa: na primeira, "Carregar de novo" costuma resolver.
@@ -362,7 +380,13 @@ const pedirApagar = (caixa, conserto) =>
             class="m-0 text-white"
             data-sem-permissao-geral
           >
-            {{ $t('CANAIS_DE_ATENDIMENTO.RESUMO.SEM_PERMISSAO') }}
+            {{
+              quemResolveNaConta
+                ? $t('CANAIS_DE_ATENDIMENTO.RESUMO.SEM_PERMISSAO_COM_NOME', {
+                    nomes: quemResolveNaConta,
+                  })
+                : $t('CANAIS_DE_ATENDIMENTO.RESUMO.SEM_PERMISSAO')
+            }}
           </p>
         </template>
         <template v-if="podeMexer" #acao>
@@ -493,6 +517,7 @@ const pedirApagar = (caixa, conserto) =>
             :pode-conectar="podeConectar"
             :pode-entrar="podeEntrarPorIntegracao"
             :aviso-no-cartao="!naoResolveNada"
+            :quem-resolve="quemResolveNaConta"
             :em-destaque="urgente?.caixa.id === item.caixa.id"
             :agora="agora"
             @apagar="pedirApagar"

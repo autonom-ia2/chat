@@ -117,8 +117,10 @@
       "EM_CONSERTO": "Dropped {quando} and we are already fixing it. You don't need to do anything.",
       "EM_CONSERTO_SEM_QUANDO": "We are fixing the connection. You don't need to do anything.",
       "PEDE_LOGIN": "{plataforma} asked to sign in again to this account. Until then, new messages don't arrive.",
+      "PEDE_LOGIN_EMAIL": "{OProvedor} asked to sign in again. Until then, new emails do not arrive.",
       "PEDE_LOGIN_CONTA": "This channel asked to sign in again to the account. Until then, new messages don't arrive.",
       "SEM_PERMISSAO": "Ask whoever looks after the account at your company to fix it.",
+      "SEM_PERMISSAO_NA_LISTA": "Tap the channel to see who fixes it and write to them.",
       "CONECTAR_DE_NOVO": "Connect again",
       "CONECTAR": "Connect",
       "VER_O_QUE_FAZER": "See what to do",
@@ -137,7 +139,8 @@
     },
     "RESUMO": {
       "CONSERTANDO": "Besides these, {count} is being fixed by our team. | Besides these, {count} are being fixed by our team.",
-      "SEM_PERMISSAO": "Whoever looks after the account at your company fixes these. Let them know: they see this same notice here."
+      "SEM_PERMISSAO": "Whoever looks after the account at your company fixes these. Let them know: they see this same notice here.",
+      "SEM_PERMISSAO_COM_NOME": "{nomes} fixes these. Let them know: they see this same notice here."
     },
     "HEROI": {
       "PRECISAM": "{count} channel needs you | {count} channels need you",

@@ -282,8 +282,11 @@ RSpec.describe Inboxes::FetchImapEmailsJob do
         end
 
         it 'does not stop a mailbox reconnected during this read' do
+          sem_refresh_token(access_token: SecureRandom.hex)
           allow(Imap::MicrosoftFetchEmailService).to receive(:new) do
-            microsoft_channel.update!(provider_config: microsoft_channel.provider_config.merge('refresh_token' => SecureRandom.hex))
+            # Outra instância, como o callback do login: só o reload do job enxerga o refresh_token novo.
+            outra = Channel::Email.find(microsoft_channel.id)
+            outra.update!(provider_config: outra.provider_config.merge('refresh_token' => SecureRandom.hex))
             raise BaseRefreshOauthTokenService::SemRefreshToken, 'A refresh_token is not available'
           end
 

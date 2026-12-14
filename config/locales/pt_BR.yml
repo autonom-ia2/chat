@@ -2167,7 +2167,7 @@ pt_BR:
         whatsapp_oficial_sem_acesso: 'A caixa "%{caixa}" perdeu a conexão com a conta do WhatsApp na Meta e precisa ser reconectada. Enquanto isso, as mensagens por essa caixa podem não chegar nem sair. Quer que eu mostre como reconectar?'
         email_parado:
           chave_recusada: 'Os e-mails da caixa "%{caixa}" pararam de chegar e de sair: %{provedor} recusou a chave da empresa (o segredo pode ter vencido). Entrar de novo não resolve. Na tela do canal, toque em "Renovar a chave": leva 2 minutos, no computador, e trazemos tudo o que chegou enquanto isso. Quer que eu mostre como?'
-          acesso_revogado: 'Os e-mails da caixa "%{caixa}" pararam de chegar: %{provedor} pediu para entrar de novo (a senha da conta mudou ou o acesso foi removido). Na tela do canal, toque em "Entrar com %{provedor}" e use a conta desse e-mail. Trazemos tudo o que chegou enquanto isso. Quer que eu mostre como?'
+          acesso_revogado: 'Os e-mails da caixa "%{caixa}" pararam de chegar: %{provedor} pediu para entrar de novo. Na tela do canal, toque em "Entrar com %{provedor}" e use a conta %{email}. Trazemos tudo o que chegou enquanto isso. Quer que eu mostre como?'
           login_recusado: 'Os e-mails da caixa "%{caixa}" pararam de chegar: o servidor de e-mail recusou a senha (ela pode ter sido trocada). Na tela do canal, toque em "Colocar a senha nova" e salve a nova senha. Trazemos tudo o que chegou enquanto isso. Quer que eu mostre como?'
           provedor:
             google: 'o Google'

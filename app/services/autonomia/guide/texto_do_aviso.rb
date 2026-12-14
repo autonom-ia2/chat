@@ -44,7 +44,11 @@ class Autonomia::Guide::TextoDoAviso
   def email_parado(inbox, motivo)
     motivo = 'acesso_revogado' unless MOTIVOS_DO_EMAIL.include?(motivo)
     provedor = inbox.channel.try(:microsoft?) ? 'microsoft' : 'google'
-    I18n.with_locale(@locale) { t("email_parado.#{motivo}", caixa: inbox.name, provedor: t("email_parado.provedor.#{provedor}")) }
+    # #3794: o endereço diz com qual conta entrar (a caixa pode ter um nome que não é o e-mail).
+    I18n.with_locale(@locale) do
+      t("email_parado.#{motivo}", caixa: inbox.name, email: inbox.channel.try(:email).to_s,
+                                  provedor: t("email_parado.provedor.#{provedor}"))
+    end
   end
 
   def whatsapp_api_limite(inbox, estado, fim_ciclo)

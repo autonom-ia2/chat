@@ -2,10 +2,13 @@
 // "Comece por aqui" do topo da tela, para os dois dizerem a mesma coisa.
 // A aba Conexão já mostra o QR (caiu, nunca conectou) e o que fazer com o número bloqueado; o pedido de login mostra o
 // "Entrar de novo" no topo da tela do canal.
-import { computed } from 'vue';
+import { computed, ref } from 'vue';
+import microsoftClient from 'dashboard/api/channel/microsoftClient';
+import googleClient from 'dashboard/api/channel/googleClient';
 import { useI18n } from 'vue-i18n';
 import { haQuantoTempo } from './haQuantoTempo';
 import { ESTADOS, plataformaDoLogin } from './estadoDoCanal';
+import { provedorDoEmail } from '../canal/avisoDoEmail';
 
 const ACOES = {
   [ESTADOS.CAIU]: { chave: 'CONECTAR_DE_NOVO', aba: 'connection' },
@@ -42,6 +45,13 @@ export const useConsertoDoCanal = alvo => {
       : t(`CANAIS_DE_ATENDIMENTO.PLATAFORMA.${chave}`);
   });
 
+  // #3794: a caixa de e-mail do Google ou da Microsoft diz o mesmo nome e o mesmo botão do topo da tela do canal e do
+  // aviso do Guia ("A Microsoft pediu…", "Entrar com a Microsoft"), não o do site ("Outlook"). O botão já abre o login.
+  const provedor = computed(() => provedorDoEmail(alvo().caixa));
+  const provedorDoBotao = () =>
+    // eslint-disable-next-line @intlify/vue-i18n/no-dynamic-keys
+    t(`CANAIS_DE_ATENDIMENTO.CANAL.AVISO.EMAIL.PROVEDOR.${provedor.value}.COM`);
+
   const frase = computed(() => {
     const { caixa, estado, agora } = alvo();
     const quando = haQuantoTempo(caixa.waha_desconectada_desde, {
@@ -71,6 +81,13 @@ export const useConsertoDoCanal = alvo => {
       case ESTADOS.SAUDE_SEM_RESPOSTA:
         return t('CANAIS_DE_ATENDIMENTO.CARTAO.SAUDE_SEM_RESPOSTA');
       case ESTADOS.PEDE_LOGIN:
+        if (provedor.value)
+          return t('CANAIS_DE_ATENDIMENTO.CARTAO.PEDE_LOGIN_EMAIL', {
+            // eslint-disable-next-line @intlify/vue-i18n/no-dynamic-keys
+            OProvedor: t(
+              `CANAIS_DE_ATENDIMENTO.CANAL.AVISO.EMAIL.PROVEDOR.${provedor.value}.O_INICIO`
+            ),
+          });
         return plataforma.value
           ? t('CANAIS_DE_ATENDIMENTO.CARTAO.PEDE_LOGIN', params)
           : t('CANAIS_DE_ATENDIMENTO.CARTAO.PEDE_LOGIN_CONTA');
@@ -87,6 +104,10 @@ export const useConsertoDoCanal = alvo => {
   });
   const rotulo = computed(() => {
     if (!acao.value) return '';
+    if (acao.value.chave === 'ENTRAR' && provedor.value)
+      return t('CANAIS_DE_ATENDIMENTO.CANAL.AVISO.EMAIL.ENTRAR.BOTAO', {
+        comOProvedor: provedorDoBotao(),
+      });
     if (acao.value.chave === 'ENTRAR' && !plataforma.value)
       return t('CANAIS_DE_ATENDIMENTO.CARTAO.ENTRAR_DE_NOVO');
     return t(`CANAIS_DE_ATENDIMENTO.CARTAO.${acao.value.chave}`, {
@@ -107,5 +128,40 @@ export const useConsertoDoCanal = alvo => {
       : null
   );
 
-  return { frase, acao, temPermissao, rotulo, destino, conserto };
+  // #3794: na caixa de e-mail que pede login, o toque abre o mesmo login do topo da tela do canal; o provedor devolve a
+  // pessoa à tela do canal. Se o pedido falhar, leva à tela do canal, cujo cartão diz o que fazer: nunca fica parado.
+  const abrindo = ref(false);
+  const resolver = async router => {
+    const { caixa, estado } = alvo();
+    if (estado !== ESTADOS.PEDE_LOGIN || !provedor.value)
+      return router.push(destino.value);
+    if (abrindo.value) return undefined;
+    abrindo.value = true;
+    const cliente =
+      provedor.value === 'MICROSOFT' ? microsoftClient : googleClient;
+    try {
+      const {
+        data: { url },
+      } = await cliente.generateAuthorization({
+        email: caixa.email,
+        inbox_id: caixa.id,
+      });
+      window.location.href = url;
+    } catch {
+      abrindo.value = false;
+      router.push(destino.value);
+    }
+    return undefined;
+  };
+
+  return {
+    frase,
+    acao,
+    temPermissao,
+    rotulo,
+    destino,
+    conserto,
+    resolver,
+    abrindo,
+  };
 };

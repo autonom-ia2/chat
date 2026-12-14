@@ -31,6 +31,9 @@ const props = defineProps({
   avisoNoCartao: { type: Boolean, default: true },
   // O canal que já está no "Comece por aqui" do topo: o cartão não repete o botão.
   emDestaque: { type: Boolean, default: false },
+  // #3794: "Ana Souza ou Bruno Lima", os administradores, para quem não pode resolver ler a quem pedir (como no topo da
+  // tela do canal). Vazio: o cartão diz para tocar no canal.
+  quemResolve: { type: String, default: '' },
 });
 
 const emit = defineEmits(['apagar']);
@@ -47,10 +50,9 @@ const selo = computed(() => SELOS[props.estado]);
 const comProblema = computed(() => props.estado !== ESTADOS.FUNCIONANDO);
 const emConserto = computed(() => props.estado === ESTADOS.EM_CONSERTO);
 
-const { frase, acao, temPermissao, rotulo, conserto } = useConsertoDoCanal(
-  () => props
-);
-const resolver = () => router.push(conserto.value.destino);
+const { frase, acao, temPermissao, rotulo, conserto, resolver, abrindo } =
+  useConsertoDoCanal(() => props);
+const resolverAgora = () => resolver(router);
 // Canal com problema que a pessoa resolve: tocar no cartão leva ao mesmo lugar do botão (a aba Conexão, por exemplo).
 const destinoDoCartao = computed(() =>
   conserto.value
@@ -216,7 +218,13 @@ const apagar = () => {
           data-sem-permissao
           class="block mt-1 text-n-slate-11"
         >
-          {{ $t('CANAIS_DE_ATENDIMENTO.CARTAO.SEM_PERMISSAO') }}
+          {{
+            quemResolve
+              ? $t('CANAIS_DE_ATENDIMENTO.CANAL.QUEM_RESOLVE', {
+                  nomes: quemResolve,
+                })
+              : $t('CANAIS_DE_ATENDIMENTO.CARTAO.SEM_PERMISSAO_NA_LISTA')
+          }}
         </span>
       </p>
 
@@ -230,12 +238,19 @@ const apagar = () => {
             nome: exibicao.nome,
           })
         "
-        class="relative z-10 inline-flex items-center justify-center w-full gap-2 mt-auto px-4 text-sm font-semibold transition pointer-events-auto min-h-11 rounded-xl bg-n-solid-1 text-n-blue-11 ring-1 ring-inset ring-n-blue-7 hover:bg-n-blue-2 focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-n-blue-11"
-        @click="resolver"
+        :disabled="abrindo"
+        :aria-busy="abrindo"
+        class="relative z-10 inline-flex items-center justify-center w-full gap-2 mt-auto px-4 text-sm font-semibold transition pointer-events-auto min-h-11 rounded-xl bg-n-solid-1 text-n-blue-11 ring-1 ring-inset ring-n-blue-7 hover:bg-n-blue-2 focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-n-blue-11 disabled:cursor-wait disabled:opacity-80"
+        @click="resolverAgora"
       >
-        {{ rotulo }}
+        {{ abrindo ? $t('CANAIS_DE_ATENDIMENTO.CANAL.ABRINDO') : rotulo }}
         <span
-          class="i-lucide-arrow-right size-4 rtl:rotate-180"
+          :class="
+            abrindo
+              ? 'i-lucide-loader-circle animate-spin'
+              : 'i-lucide-arrow-right rtl:rotate-180'
+          "
+          class="size-4"
           aria-hidden="true"
         />
       </button>
