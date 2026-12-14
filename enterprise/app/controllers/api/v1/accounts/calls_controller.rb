@@ -13,14 +13,15 @@ class Api::V1::Accounts::CallsController < Api::V1::Accounts::EnterpriseAccounts
   # Sem a chave, a faixa não aparece: `pode_ouvir` falso e nenhuma ligação.
   def agora
     ligacoes = Waha::Ligacoes::Escuta.em_andamento(Current.account_user)
-                                     .includes(:contact, :conversation, :accepted_by_agent, inbox: :channel).order(:started_at)
+                                     .includes(:conversation, :accepted_by_agent, contact: { avatar_attachment: :blob }, inbox: :channel)
+                                     .order(:started_at)
     render json: { pode_ouvir: Waha::Ligacoes::Escuta.pode?(Current.account_user), maximo: Waha::Ligacoes::Escuta::MAXIMO,
                    ligacoes: ligacoes.map { |call| Waha::Ligacoes::Escuta.dados(call) } }
   end
 
-  # Ligação de caixa que a pessoa não vê: 404, como a que não existe.
+  # Ligação de caixa ou de conversa que a pessoa não vê: 404, como a que não existe.
   def escuta
-    call = Current.account.calls.da_agente_de_voz.where(inbox_id: Waha::Ligacoes::Escuta.caixas(Current.account_user)).find(params[:id])
+    call = Waha::Ligacoes::Escuta.alcance(Current.account_user).find(params[:id])
     escuta = Waha::Ligacoes::Escuta.new(call: call, account_user: Current.account_user, remote_address: request.remote_ip)
     render json: escuta.pedir!, status: :created
   rescue Waha::Ligacoes::Escuta::Recusa => e

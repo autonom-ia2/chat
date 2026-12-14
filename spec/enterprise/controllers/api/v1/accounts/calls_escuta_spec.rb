@@ -3,7 +3,7 @@ require 'rails_helper'
 # #3890: ouvir uma ligação em andamento pela página Ligações.
 RSpec.describe 'Calls API: ouvir ao vivo', type: :request do
   let(:account) { create(:account) }
-  let(:admin) { create(:user, account: account, role: :administrator, name: 'Rodrigo Victor', display_name: 'Rodrigo Victor') }
+  let(:admin) { create(:user, account: account, role: :administrator, name: 'Rodrigo', display_name: 'Rodrigo') }
   let(:agente) { create(:user, account: account, role: :agent) }
   let(:inbox) { create(:inbox, account: account) }
   let(:conversation) { create(:conversation, account: account, inbox: inbox) }
@@ -44,7 +44,7 @@ RSpec.describe 'Calls API: ouvir ao vivo', type: :request do
       expect(body).to include('pode_ouvir' => true, 'maximo' => 3)
       expect(body['ligacoes'].pluck('id')).to eq([call.id])
       expect(body['ligacoes'].first).to include('ouvir' => 'pode', 'inbox_name' => inbox.name,
-                                                'atende' => { 'tipo' => 'pessoa', 'user_id' => admin.id, 'nome' => 'Rodrigo Victor' })
+                                                'atende' => { 'tipo' => 'pessoa', 'user_id' => admin.id, 'nome' => 'Rodrigo' })
     end
   end
 
@@ -53,7 +53,7 @@ RSpec.describe 'Calls API: ouvir ao vivo', type: :request do
       post "/api/v1/accounts/#{account.id}/calls/#{call.id}/escuta", headers: agente.create_new_auth_token
 
       expect(response).to have_http_status(:forbidden)
-      expect(response.parsed_body).to eq('erro' => 'sem_permissao', 'administradores' => ['Rodrigo Victor'])
+      expect(response.parsed_body).to eq('erro' => 'sem_permissao', 'administradores' => ['Rodrigo'])
     end
 
     it 'com a chave: 201 com o som e o formato, e o histórico guarda quem ouviu' do

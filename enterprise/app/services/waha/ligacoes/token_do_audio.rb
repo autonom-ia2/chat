@@ -35,7 +35,10 @@ module Waha::Ligacoes::TokenDoAudio
 
   # Quem ouve a ligação (#3890, motor com "listen"): `ouvinte` é o id opaco que o painel dá à pessoa (até 32 caracteres).
   def emitir_ouvinte(sessao:, call_id:, ouvinte:, agora: Time.current, segredo: self.segredo)
-    assinar({ v: 2, s: sessao, c: call_id, exp: agora.to_i + VALIDADE, r: LADO_OUVINTE, l: ouvinte.to_s }, segredo)
+    # `n`: dois pedidos da mesma pessoa no mesmo segundo (a escuta que volta sozinha) não podem sair com a mesma senha,
+    # que o motor só aceita uma vez.
+    assinar({ v: 2, s: sessao, c: call_id, exp: agora.to_i + VALIDADE, r: LADO_OUVINTE, l: ouvinte.to_s,
+              n: SecureRandom.hex(4) }, segredo)
   end
 
   # O token do socket principal, ou o de quem ouve quando há `ouvinte`.

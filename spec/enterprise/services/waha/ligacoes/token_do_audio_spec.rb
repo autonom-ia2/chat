@@ -20,8 +20,13 @@ describe Waha::Ligacoes::TokenDoAudio do
     end
 
     payload, assinatura = token.split('.')
-    expect(JSON.parse(Base64.urlsafe_decode64(payload)))
-      .to eq('v' => 2, 's' => 's1', 'c' => 'C1', 'exp' => 1_800_000_100, 'r' => 'listen', 'l' => 'u12')
+    dados = JSON.parse(Base64.urlsafe_decode64(payload))
+    expect(dados.except('n')).to eq('v' => 2, 's' => 's1', 'c' => 'C1', 'exp' => 1_800_000_100, 'r' => 'listen', 'l' => 'u12')
+    expect(dados['n'].size).to eq(8)
+    outro = with_modified_env(C2Y_CALLS_WS_SECRET: segredo) do
+      described_class.emitir_para(sessao: 's1', call_id: 'C1', ouvinte: 'u12', agora: agora)
+    end
+    expect(outro).not_to eq(token)
     expect(assinatura).to eq(Base64.urlsafe_encode64(OpenSSL::HMAC.digest('SHA256', segredo, payload), padding: false))
 
     principal = with_modified_env(C2Y_CALLS_WS_SECRET: segredo) do

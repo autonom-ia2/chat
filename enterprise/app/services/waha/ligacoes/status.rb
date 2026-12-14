@@ -234,7 +234,7 @@ class Waha::Ligacoes::Status
     call = registro
     return if call.nil? || !(@evento.key?('listeners') || call.terminal?)
 
-    Waha::Ligacoes::Ouvintes.registrar!(call, @evento['listeners'])
+    Waha::Ligacoes::Ouvintes.registrar!(call, @evento['listeners'], vez: @evento['listenersSeq'])
   end
 
   def marcar_conversa(call)

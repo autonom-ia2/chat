@@ -71,9 +71,19 @@ describe Waha::Ligacoes::Ouvintes do
     expect(described_class.de(call.reload)).to eq([])
   end
 
-  it 'lê a lista do status do socket, e nil quando ele não traz' do
-    expect(described_class.do_status({ 'type' => 'status', 'call' => { 'listeners' => ['u1', 2] } })).to eq(%w[u1 2])
-    expect(described_class.do_status({ 'type' => 'status', 'call' => { 'listeners' => nil } })).to eq([])
+  it 'o aviso mais velho que chega depois não traz de volta quem já saiu' do
+    described_class.registrar!(call, [], vez: 2)
+    described_class.registrar!(call, ["u#{marina.id}"], vez: 1)
+
+    expect(described_class.de(call.reload)).to eq([])
+
+    described_class.registrar!(call, ["u#{marina.id}"], vez: 3)
+    expect(described_class.de(call.reload).pluck('user_id')).to eq([marina.id])
+  end
+
+  it 'lê a lista e a vez do status do socket, e nil quando ele não traz' do
+    expect(described_class.do_status({ 'type' => 'status', 'call' => { 'listeners' => ['u1', 2], 'listenersSeq' => 4 } })).to eq([%w[u1 2], 4])
+    expect(described_class.do_status({ 'type' => 'status', 'call' => { 'listeners' => nil } })).to eq([[], nil])
     expect(described_class.do_status({ 'type' => 'status', 'call' => { 'status' => 'in_progress' } })).to be_nil
     expect(described_class.do_status({ 'type' => 'other', 'call' => { 'listeners' => [] } })).to be_nil
   end

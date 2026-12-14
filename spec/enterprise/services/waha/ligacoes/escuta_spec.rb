@@ -8,7 +8,7 @@ describe Waha::Ligacoes::Escuta do
   let(:inbox) { channel.inbox }
   let(:account) { channel.account }
   let(:conversation) { create(:conversation, inbox: inbox, account: account) }
-  let(:atendente) { create(:user, account: account, role: :agent, name: 'Carla Souza', display_name: 'Carla Souza') }
+  let(:atendente) { create(:user, account: account, role: :agent, name: 'Carla', display_name: 'Carla') }
   let(:admin) { create(:user, account: account, role: :administrator, name: 'Rodrigo', display_name: 'Rodrigo') }
   let(:admin_na_conta) { AccountUser.find_by(account: account, user: admin) }
   let(:motor) { instance_double(Waha::Ligacoes::Motor, endereco_do_audio: 'wss://motor/audio?token=t') }
@@ -44,7 +44,7 @@ describe Waha::Ligacoes::Escuta do
       expect(linha.user).to eq(admin)
       expect(linha.remote_address).to eq('10.0.0.1')
       expect(linha.audited_changes).to include('display_id' => conversation.display_id, 'inbox_id' => inbox.id,
-                                               'atende' => 'Carla Souza', 'atende_tipo' => 'pessoa')
+                                               'atende' => 'Carla', 'atende_tipo' => 'pessoa')
     end
 
     it 'na ligação da agente de IA, o histórico diz o nome dela' do
@@ -131,6 +131,17 @@ describe Waha::Ligacoes::Escuta do
       expect(described_class.em_andamento(supervisora_na_conta)).to contain_exactly(call)
       expect(described_class.em_andamento(admin_na_conta).count).to eq(2)
     end
+
+    it 'na caixa em que o funil restringe a pessoa, a conversa que ela não vê fica de fora (e o pedido não a acha)' do
+      call
+      account.enable_features!('custom_roles')
+      supervisora_na_conta.update!(custom_role: create(:custom_role, account: account, permissions: ['call_listen']))
+      create(:inbox_member, user: supervisora, inbox: inbox)
+      Crm::InboxAgentAccess.create!(account: account, inbox: inbox, user: supervisora, all_pipelines: false, triage: false)
+
+      expect(described_class.em_andamento(supervisora_na_conta.reload)).to be_empty
+      expect(described_class.alcance(supervisora_na_conta)).to be_empty
+    end
   end
 
   describe '.dados' do
@@ -140,7 +151,7 @@ describe Waha::Ligacoes::Escuta do
       dados = described_class.dados(call)
 
       expect(dados).to include(id: call.id, conversation_display_id: conversation.display_id, inbox_name: inbox.name, ouvir: 'pode',
-                               atende: { tipo: 'pessoa', user_id: atendente.id, nome: 'Carla Souza' },
+                               atende: { tipo: 'pessoa', user_id: atendente.id, nome: 'Carla' },
                                ouvintes: [{ user_id: admin.id, nome: admin.available_name }])
 
       ouvintes!(call, *create_list(:user, 3, account: account))

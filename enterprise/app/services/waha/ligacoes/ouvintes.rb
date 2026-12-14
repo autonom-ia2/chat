@@ -10,6 +10,9 @@ module Waha::Ligacoes::Ouvintes
   # O id que o painel dá a quem ouve, no token (`l`) e na lista do motor: "u" + o id da pessoa.
   PREFIXO = 'u'.freeze
   SAIU = 'listen_end'.freeze
+  # A vez do último aviso aplicado (`listenersSeq` do motor, que cresce a cada mudança da lista): os avisos chegam por
+  # jobs paralelos, e o mais velho que chega depois não pode trazer de volta quem já saiu.
+  VEZ = 'ouvintes_vez'.freeze
 
   module_function
 
@@ -27,36 +30,50 @@ module Waha::Ligacoes::Ouvintes
     de(call).map { |ouvinte| { user_id: ouvinte['user_id'], nome: ouvinte['nome'] } }
   end
 
-  # A lista que o motor diz agora (ids "u<id>"). Com a ligação encerrada, ninguém ouve mais. Grava só a mudança, avisa
-  # quem vê a conversa e escreve no histórico quem saiu.
+  # A lista que o motor diz agora (ids "u<id>"), na `vez` dele. Com a ligação encerrada, ninguém ouve mais. Grava só a
+  # mudança, avisa quem vê a conversa e escreve no histórico quem saiu.
   # Só o fim sem ninguém ouvindo dispensa a trava: quem encerra acabou de ler a ligação dentro dela. Fora isso, a lista
   # em memória pode estar velha (outro aviso gravou um ouvinte depois da leitura), e quem decide é a leitura travada.
-  def registrar!(call, lista)
+  def registrar!(call, lista, vez: nil)
     return if call.terminal? && de(call).empty?
 
-    saiu = call.with_lock { trocar!(call, Array(lista).map(&:to_s).uniq) }
+    saiu = call.with_lock { trocar!(call, Array(lista).map(&:to_s).uniq, vez&.to_i) }
     return if saiu.nil?
 
     saiu.each { |ouvinte| auditar_saida(call, ouvinte) }
     call.broadcast_voice_call_event('ouvintes', ouvintes: dados(call))
   end
 
-  # Grava a lista nova; devolve quem saiu, ou nil se nada mudou.
-  def trocar!(call, ids)
+  # Grava a lista nova; devolve quem saiu, ou nil se nada mudou (ou se o aviso é mais velho que o já aplicado). A vez
+  # fica gravada mesmo sem mudança na lista: é ela que segura o aviso velho que ainda vai chegar.
+  def trocar!(call, ids, vez = nil)
+    return if velho?(call, vez)
+
     antes = de(call)
     agora = call.terminal? ? [] : atual(call, antes, ids)
-    return if agora.pluck('id') == antes.pluck('id')
-
-    call.update!(meta: call.meta.to_h.merge(CHAVE => agora))
-    antes.reject { |ouvinte| agora.pluck('id').include?(ouvinte['id']) }
+    mudou = agora.pluck('id') != antes.pluck('id')
+    gravar!(call, agora, vez) if mudou || vez
+    antes.reject { |ouvinte| agora.pluck('id').include?(ouvinte['id']) } if mudou
   end
 
-  # A lista de quem ouve num status do socket de áudio (`{"type":"status","call":{"listeners":[...]}}`), ou nil sem ela.
+  def velho?(call, vez)
+    meta = call.meta.to_h
+    vez.present? && meta.key?(VEZ) && vez <= meta[VEZ].to_i
+  end
+
+  def gravar!(call, agora, vez)
+    meta = call.meta.to_h.merge(CHAVE => agora)
+    meta[VEZ] = vez if vez
+    call.update!(meta: meta)
+  end
+
+  # A lista de quem ouve num status do socket de áudio (`{"type":"status","call":{"listeners":[...],"listenersSeq":n}}`):
+  # [lista, vez], ou nil sem ela.
   def do_status(mensagem)
     chamada = mensagem['call']
     return unless mensagem['type'] == 'status' && chamada.is_a?(Hash) && chamada.key?('listeners')
 
-    Array(chamada['listeners']).map(&:to_s)
+    [Array(chamada['listeners']).map(&:to_s), chamada['listenersSeq']]
   end
 
   # A ligação acabou: quem ainda ouvia sai (o motor fecha os sockets, e o último status pode não trazer a lista).

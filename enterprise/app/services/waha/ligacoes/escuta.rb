@@ -38,11 +38,18 @@ class Waha::Ligacoes::Escuta
     account_user.user.inboxes.where(account_id: account_user.account_id).select(:id)
   end
 
+  # As ligações que a pessoa alcança: das caixas que ela vê e, nelas, só das conversas que o funil dela deixa ver
+  # (Crm::Access::ConversationScope, a mesma regra da lista de conversas).
+  def self.alcance(account_user)
+    ligacoes = account_user.account.calls.da_agente_de_voz.where(inbox_id: caixas(account_user)).joins(:conversation)
+    Crm::Access::ConversationScope.new(user: account_user.user, account: account_user.account, account_user: account_user).apply(ligacoes)
+  end
+
   # As ligações em andamento que a pessoa pode ouvir (vazio sem a chave).
   def self.em_andamento(account_user)
     return Call.none unless pode?(account_user)
 
-    account_user.account.calls.da_agente_de_voz.where(status: EM_CURSO, inbox_id: caixas(account_user))
+    alcance(account_user).where(status: EM_CURSO)
   end
 
   # O motor da ligação deixa ouvir. Na caixa oficial, só a ligação da agente, que passa pela porta.

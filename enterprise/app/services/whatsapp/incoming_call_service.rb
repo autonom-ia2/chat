@@ -144,6 +144,7 @@ class Whatsapp::IncomingCallService
 
     finalize_terminate(call, payload[:duration], payload[:terminate_reason])
     Whatsapp::Ligacoes::PortaOficial.cliente_desligou(call) # #3759: a agente de voz vê o fim na hora
+    Waha::Ligacoes::Ouvintes.acabou!(call) # #3890: quem ouvia pela porta sai, e o histórico ganha o listen_end
   end
 
   def finalize_terminate(call, duration, reason)
