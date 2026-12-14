@@ -12,6 +12,7 @@ import { computed, inject, ref, watch } from 'vue';
 import { useI18n } from 'vue-i18n';
 import { useMapGetter, useStore } from 'dashboard/composables/store';
 import { getLastMessage } from 'dashboard/helper/conversationHelper';
+import { ultimaMensagemEm } from 'dashboard/helper/periodoDaUltimaMensagem';
 import { fusoDaConta } from 'dashboard/helper/fusoDaConta';
 import { nomeOuTelefone } from 'dashboard/components-next/conversa-canal/mais/telefoneDoPais';
 import { iconeDaCaixa } from './iconeDaCaixa';
@@ -69,6 +70,8 @@ const fuso = computed(() => fusoDaConta(contaPorId.value?.(contaId.value)));
 // #2211: no resultado da busca, a conversa resolvida diz "Resolvida" na linha 3, e o card não tem a
 // caixa de seleção (a seleção em lote é da lista, que fica escondida durante a busca).
 const naBusca = inject('cardNaBusca', false);
+// #3901: primeiro dia do filtro "Última mensagem" (aaaa-mm-dd), ou null sem filtro.
+const inicioDoPeriodo = inject('inicioDoPeriodo', null);
 const agentePorId = id => store.getters['agents/getAgentById'](id);
 const nomeDoAgente = id => {
   const agente = agentePorId(id);
@@ -153,6 +156,8 @@ const linha3 = computed(() =>
     nomeDoAgente,
     mostrarResponsavel: props.showAssignee,
     marcarResolvida: naBusca,
+    inicioDoPeriodo: naBusca ? null : inicioDoPeriodo?.value,
+    ultimaEm: ultimaMensagemEm(props.chat),
   })
 );
 

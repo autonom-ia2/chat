@@ -48,7 +48,11 @@
       "COM": "Com {nome}",
       "SEM_NINGUEM": "Sem ninguém",
       "SEPARADOR": "·",
-      "RESOLVIDA": "Resolvida"
+      "RESOLVIDA": "Resolvida",
+      "ESCREVEU_DE_NOVO": "escreveu de novo {quando}",
+      "QUANDO_HOJE": "hoje",
+      "QUANDO_ONTEM": "ontem",
+      "QUANDO_DIA": "em {dia}"
     },
     "PRIORIDADE": {
       "URGENTE": "Urgente",
@@ -82,7 +86,8 @@
       "ESPERA_CURTO": "Quem espera",
       "ANTIGAS": "Mais antigas primeiro",
       "ANTIGAS_CURTO": "Antigas",
-      "AJUDA_ESPERA": "Primeiro quem espera há mais tempo. Conta desde a primeira mensagem sem resposta.",
+      "AJUDA_ESPERA": "Quem espera há mais tempo vem primeiro.",
+      "VER_ULTIMOS_30_DIAS": "Ver só conversas dos últimos 30 dias",
       "FILTRAR": "Filtrar",
       "FILTRAR_ARIA": "Filtrar a lista",
       "ABERTAS": "Abertas",
@@ -91,13 +96,16 @@
       "PENDENTES": "Pendentes",
       "TODOS_OS_STATUS": "Todos os status",
       "MAIS_FILTROS": "Mais filtros…",
-      "VOLTAR_ABERTAS": "Voltar para as abertas"
+      "VOLTAR_ABERTAS": "Voltar para as abertas",
+      "MOSTRAR": "Mostrar",
+      "FILTRAR_ARIA_LIGADO": "Filtrar a lista, 1 filtro ligado | Filtrar a lista, {n} filtros ligados"
     },
     "ABAS": {
       "ARIA": "Quais conversas",
       "MINHAS": "Minhas",
       "PARA_PEGAR": "Para pegar",
-      "TODAS": "Todas"
+      "TODAS": "Todas",
+      "SEM_NUMERO": "número não carregou"
     },
     "VAZIA": {
       "MINHAS": "Nenhuma conversa com você agora.",
@@ -174,6 +182,60 @@
       "TIPO_MUDOU": "Esta caixa mudou o que dá para mandar primeiro. Confira a mensagem e envie de novo: o que você escreveu ficou.",
       "TIPO_MUDOU_PARA_MODELO": "Este número precisa de uma mensagem aprovada agora. Escolha uma para começar.",
       "TELEFONE_INVALIDO": "{telefone} não é um telefone válido. Volte para a lista e confira o número."
+    },
+    "PERIODO": {
+      "TITULO": "Última mensagem",
+      "QUALQUER_DIA": "Qualquer dia",
+      "HOJE": "Hoje",
+      "SETE_DIAS": "Últimos 7 dias",
+      "TRINTA_DIAS": "Últimos 30 dias",
+      "ESCOLHER_DATAS": "Escolher as datas…",
+      "NO_CHIP": "Última mensagem: {periodo}",
+      "CHIP": {
+        "HOJE": "hoje",
+        "SETE_DIAS": "últimos 7 dias",
+        "TRINTA_DIAS": "últimos 30 dias",
+        "UM_DIA": "só {dia}",
+        "ENTRE": "{de} a {ate}"
+      },
+      "FRASE": {
+        "HOJE": "hoje",
+        "SETE_DIAS": "nos últimos 7 dias",
+        "TRINTA_DIAS": "nos últimos 30 dias",
+        "UM_DIA": "em {dia}",
+        "ENTRE": "entre {de} e {ate}"
+      },
+      "DE": {
+        "HOJE": "de hoje",
+        "SETE_DIAS": "dos últimos 7 dias",
+        "TRINTA_DIAS": "dos últimos 30 dias",
+        "UM_DIA": "de {dia}",
+        "ENTRE": "de {de} a {ate}"
+      },
+      "TIRAR": "Tirar o filtro Última mensagem",
+      "DATAS_TITULO": "Escolher as datas",
+      "DATAS_AJUDA": "Escolha o primeiro dia e depois o último.",
+      "MES_ANTERIOR": "Mês anterior",
+      "MES_SEGUINTE": "Próximo mês",
+      "DIA_INDISPONIVEL": "{dia}, ainda não chegou",
+      "RESUMO": "Última mensagem de {de} até {ate}",
+      "RESUMO_ATE_HOJE": "Última mensagem de {de} até hoje ({ate})",
+      "RESUMO_UM_DIA": "Última mensagem só em {dia}",
+      "VOLTAR": "Voltar",
+      "MOSTRAR": "Mostrar conversas",
+      "VAZIA_MINHAS": "Nenhuma conversa sua teve mensagem {periodo}.",
+      "VAZIA_PARA_PEGAR": "Nenhuma conversa para pegar teve mensagem {periodo}.",
+      "VAZIA_TODAS": "Nenhuma conversa aberta teve mensagem {periodo}.",
+      "VAZIA_STATUS": "{status} teve mensagem {periodo}.",
+      "STATUS_RESOLVIDAS": "Nenhuma conversa resolvida",
+      "STATUS_ADIADAS": "Nenhuma conversa adiada",
+      "STATUS_PENDENTES": "Nenhuma conversa pendente",
+      "STATUS_TODOS_OS_STATUS": "Nenhuma conversa nesta aba",
+      "VAZIA_NINGUEM": "Ninguém escreveu {periodo}.",
+      "VER_NA_ABA": "Ver a conversa {periodo} em {aba} | Ver as {n} {periodo} em {aba}",
+      "VER_QUALQUER_DIA": "Ver conversas de qualquer dia",
+      "NAO_CARREGOU": "A lista não carregou. Confira a internet e toque em Tentar de novo.",
+      "TENTAR_DE_NOVO": "Tentar de novo"
     }
   }
 }

@@ -452,6 +452,7 @@ const actions = {
       } catch (error) {
         if (!signal.aborted) {
           commit(types.CLEAR_LIST_LOADING_STATUS);
+          dispatch('conversationStats/falhou', countRequest);
         }
         return false;
       }

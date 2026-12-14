@@ -1,4 +1,8 @@
 import {
+  noIntervalo,
+  ultimaMensagemEm,
+} from 'dashboard/helper/periodoDaUltimaMensagem';
+import {
   CONVERSATION_PRIORITY_ORDER,
   MESSAGE_TYPE,
 } from 'shared/constants/messages';
@@ -119,6 +123,9 @@ export const applyPageFilters = (conversation, filters) => {
     teamId,
     conversationType,
     crmPipelineId,
+    ultimaMensagemDe,
+    ultimaMensagemAte,
+    fuso,
   } = filters;
   const {
     status: chatStatus,
@@ -129,6 +136,7 @@ export const applyPageFilters = (conversation, filters) => {
     waiting_since: waitingSince,
     crm_pipeline_ids: chatPipelineIds,
     crm_pipeline_hidden: hasHiddenPipeline,
+    timestamp,
   } = conversation;
   const team = meta.team || {};
   const { id: chatTeamId } = team;
@@ -149,6 +157,16 @@ export const applyPageFilters = (conversation, filters) => {
     chatPipelineIds,
     hasHiddenPipeline
   );
+  // #3901: com o filtro "Última mensagem", só as conversas com a última mensagem do cliente ou do atendente no
+  // período (a que chega pelo websocket com mensagem nova entra; a de um período que já passou sai). Sem nenhuma
+  // mensagem conhecida, vale a data da conversa: quem decidiu que ela está na lista foi o servidor.
+  if (shouldFilter && ultimaMensagemDe && ultimaMensagemAte) {
+    shouldFilter = noIntervalo(
+      ultimaMensagemEm(conversation) ?? timestamp,
+      { de: ultimaMensagemDe, ate: ultimaMensagemAte },
+      fuso
+    );
+  }
 
   return shouldFilter;
 };

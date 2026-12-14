@@ -5,6 +5,7 @@ import { useBreakpoints } from '@vueuse/core';
 import { useChatListKeyboardEvents } from 'dashboard/composables/chatlist/useChatListKeyboardEvents';
 import ConversationItem from './ConversationItem.vue';
 import Spinner from 'dashboard/components-next/spinner/Spinner.vue';
+import EsqueletoDaLista from 'dashboard/components-next/Conversation/ListaDeConversas/EsqueletoDaLista.vue';
 import IntersectionObserver from 'dashboard/components/IntersectionObserver.vue';
 
 import wootConstants from 'dashboard/constants/globals';
@@ -19,6 +20,8 @@ const props = defineProps({
   conversationType: { type: String, default: '' },
   showAssignee: { type: Boolean, default: false },
   isOnExpandedLayout: { type: Boolean, default: false },
+  // #3901: a lista nova mostra o esqueleto quando carrega do zero.
+  comEsqueleto: { type: Boolean, default: false },
 });
 
 const emit = defineEmits(['loadMore']);
@@ -38,6 +41,11 @@ const showExpandedCards = computed(
 );
 
 useChatListKeyboardEvents(conversationListRef);
+
+// #3901: carregando do zero na lista nova, o esqueleto; carregando mais páginas, o giro no rodapé.
+const mostraEsqueleto = computed(
+  () => props.comEsqueleto && props.isLoading && !props.conversationList.length
+);
 
 const intersectionObserverOptions = computed(() => ({
   root: conversationListRef.value,
@@ -83,7 +91,8 @@ defineExpose({ conversationListRef });
         :show-expanded="showExpandedCards"
       />
     </Virtualizer>
-    <div v-if="isLoading" class="flex justify-center my-4">
+    <EsqueletoDaLista v-if="mostraEsqueleto" />
+    <div v-else-if="isLoading" class="flex justify-center my-4">
       <Spinner class="text-n-brand" />
     </div>
     <p v-else-if="showEndOfListMessage" class="p-4 text-center text-n-slate-11">

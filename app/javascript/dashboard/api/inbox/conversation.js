@@ -1,6 +1,21 @@
 /* global axios */
 import ApiClient from '../ApiClient';
 
+// #3901: filtro "Última mensagem" da lista (ConversaCanal::ConversationFinderComUltimaMensagem). Os dois dias
+// (aaaa-mm-dd) vão no fuso em que o painel mostra as datas; sem eles, nada vai.
+const periodoDaUltimaMensagem = ({
+  ultimaMensagemDe,
+  ultimaMensagemAte,
+  fuso,
+}) =>
+  ultimaMensagemDe && ultimaMensagemAte
+    ? {
+        ultima_mensagem_de: ultimaMensagemDe,
+        ultima_mensagem_ate: ultimaMensagemAte,
+        fuso,
+      }
+    : {};
+
 class ConversationApi extends ApiClient {
   constructor() {
     super('conversations', { accountScoped: true });
@@ -23,6 +38,9 @@ class ConversationApi extends ApiClient {
       esperandoMin,
       noFunil,
       desdeDias,
+      ultimaMensagemDe,
+      ultimaMensagemAte,
+      fuso,
     },
     options = {}
   ) {
@@ -47,6 +65,11 @@ class ConversationApi extends ApiClient {
         no_funil: noFunil ? 1 : undefined,
         // #2209: "Ver conversas" de Seus posts (as que começaram no período do cartão).
         desde_dias: desdeDias || undefined,
+        ...periodoDaUltimaMensagem({
+          ultimaMensagemDe,
+          ultimaMensagemAte,
+          fuso,
+        }),
         // #3363: as conversas que a pessoa fixou vêm na frente. Sem pedir, a ordem é a de sempre.
         fixadas_primeiro: 1,
       },
@@ -136,6 +159,9 @@ class ConversationApi extends ApiClient {
     esperandoMin,
     noFunil,
     desdeDias,
+    ultimaMensagemDe,
+    ultimaMensagemAte,
+    fuso,
   }) {
     return axios.get(`${this.url}/meta`, {
       params: {
@@ -151,6 +177,11 @@ class ConversationApi extends ApiClient {
         no_funil: noFunil ? 1 : undefined,
         // #2209: "Ver conversas" de Seus posts (as que começaram no período do cartão).
         desde_dias: desdeDias || undefined,
+        ...periodoDaUltimaMensagem({
+          ultimaMensagemDe,
+          ultimaMensagemAte,
+          fuso,
+        }),
       },
     });
   }

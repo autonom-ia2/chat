@@ -14,7 +14,7 @@ describe('conversation count refresh races', () => {
     vi.useFakeTimers();
     vi.setSystemTime(0);
     state = { allCount: 30 };
-    actions.onListRequestStarted({}, { status: 'open' });
+    actions.onListRequestStarted({ commit: vi.fn() }, { status: 'open' });
     commit = (type, payload) => mutations[type](state, payload);
     listContext = {
       commit: vi.fn(),
@@ -92,7 +92,10 @@ describe('conversation count refresh races', () => {
   });
 
   it('continues refreshing counts after a list response', async () => {
-    const request = actions.onListRequestStarted({}, { status: 'open' });
+    const request = actions.onListRequestStarted(
+      { commit: vi.fn() },
+      { status: 'open' }
+    );
     actions.set({ commit }, { meta: { all_count: 30 }, request });
     axios.get.mockResolvedValue({ data: { meta: { all_count: 31 } } });
     actions.get({ commit, state }, { status: 'open' });
@@ -229,7 +232,10 @@ describe('conversation count refresh races', () => {
   });
 
   it('continues updating shared counts after a cached assignee-tab switch', async () => {
-    actions.onListRequestStarted({}, { status: 'open', assigneeType: 'me' });
+    actions.onListRequestStarted(
+      { commit: vi.fn() },
+      { status: 'open', assigneeType: 'me' }
+    );
     axios.get.mockResolvedValue({ data: { meta: { all_count: 31 } } });
     actions.get({ commit, state }, { status: 'open', assigneeType: 'all' });
     await vi.runAllTimersAsync();
