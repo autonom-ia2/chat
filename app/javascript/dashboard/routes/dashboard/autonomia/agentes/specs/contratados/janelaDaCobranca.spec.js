@@ -126,6 +126,8 @@ describe('JanelaDaCobranca (#3719)', () => {
     await flushPromises();
 
     expect(achar('[data-janela-mudou]').textContent).toContain('O preço mudou');
+    // #3896: a janela rola; o aviso recebe o foco para não ficar fora da vista.
+    expect(document.activeElement).toBe(achar('[data-janela-mudou]'));
     expect(wrapper.emitted('atualizado')).toEqual([[nova]]);
     api.aceitar.mockResolvedValue({ data: { payload: nova } });
     achar('[data-janela-confirmar]').click();

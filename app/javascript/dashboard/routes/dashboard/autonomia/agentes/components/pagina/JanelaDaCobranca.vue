@@ -69,6 +69,7 @@ const semPapel = ref(false);
 const tentativas = ref(0);
 let relogio = null;
 const botaoTentar = ref(null);
+const avisoMudou = ref(null);
 // Cada abertura é uma busca nova: a resposta (ou a falha) de uma abertura anterior não mexe na janela de agora nem no
 // relógio dela, que pode estar esperando a nova tentativa de gravar (#3896).
 let abertura = 0;
@@ -82,6 +83,14 @@ const ativa = () => aberta && !desmontado;
 const falha = ref('');
 
 const parar = computed(() => tipo.value === 'parar');
+
+// O preço ou uma data mudou: a janela rola até o aviso e põe o foco nele, para ninguém confirmar o texto novo sem ver
+// o aviso (a janela rola em tela baixa, #3896).
+const mostrarAviso = async () => {
+  await nextTick();
+  avisoMudou.value?.scrollIntoView?.({ block: 'start' });
+  avisoMudou.value?.focus();
+};
 
 const pararRelogio = () => {
   clearTimeout(relogio);
@@ -183,6 +192,7 @@ const confirmarAgora = async () => {
       emit('atualizado', data.payload);
       aviso.value = data.message || '';
       estado.value = janela.value ? 'pronta' : 'recusada';
+      if (janela.value) mostrarAviso();
       return;
     }
     if (status === 403 || status === 422) {
@@ -202,6 +212,7 @@ const confirmarAgora = async () => {
     if (resultado === 'mudou') {
       aviso.value = t(`${J}.MUDOU`);
       estado.value = 'pronta';
+      mostrarAviso();
       return;
     }
     falha.value = resultado;
@@ -303,8 +314,10 @@ defineExpose({ abrir, fechar });
     <template v-else>
       <p
         v-if="aviso && estado !== 'recusada'"
+        ref="avisoMudou"
         data-janela-mudou
         role="alert"
+        tabindex="-1"
         class="flex items-start gap-2 p-3 m-0 text-sm rounded-xl bg-n-amber-2 ring-1 ring-inset ring-n-amber-6 text-n-slate-12"
       >
         <span
