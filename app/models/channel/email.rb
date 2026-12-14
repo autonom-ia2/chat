@@ -129,11 +129,9 @@ class Channel::Email < ApplicationRecord
   end
 
   # #3794 — a caixa que parou antes de o aviso do Guia existir (ou cuja marca veio de outro caminho) recebe o aviso uma
-  # vez, pelo vigia de cada minuto (Inboxes::FetchImapEmailInboxesJob). A caixa de senha marcada pelo contador antigo, sem
-  # motivo, fica de fora: o aviso mandaria entrar com o Google, e a tela dela não tem esse botão.
+  # vez, pelo vigia de cada minuto (Inboxes::FetchImapEmailInboxesJob), com o passo do motivo dela (#motivo_da_queda).
   def avisar_queda_pendente!
     return unless reauthorization_required?
-    return if provider.blank? && motivo_da_queda.blank?
     return unless ::Redis::Alfred.set(queda_avisada_key, Time.current.to_i, nx: true, ex: 1.year.to_i)
 
     # O aviso que falhou solta a trava: o vigia tenta de novo no minuto seguinte.
@@ -152,8 +150,13 @@ class Channel::Email < ApplicationRecord
     Time.zone.at(marca.to_i) if marca.present?
   end
 
+  # A caixa de senha marcada pelo contador antigo (antes do #3798), sem motivo guardado, parou por login recusado: era
+  # o único jeito de ela somar. Com o motivo, ganha o aviso com "Colocar a senha nova", o mesmo cartão na tela e o
+  # reteste de 15 min, que a desmarca sozinho se a senha voltar a passar (#3794).
   def motivo_da_queda
-    ::Redis::Alfred.get(motivo_da_queda_key) if reauthorization_required?
+    return unless reauthorization_required?
+
+    ::Redis::Alfred.get(motivo_da_queda_key).presence || ('login_recusado' if provider.blank?)
   end
 
   # #3715 — o servidor de saída recusou a senha salva (Email::SendOnEmailService). A leitura continua: só as respostas

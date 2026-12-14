@@ -108,13 +108,15 @@ RSpec.describe Channel::Email do
         expect(avisos).to be_empty
       end
 
-      it 'deixa de fora a caixa de senha marcada sem motivo' do
+      # A caixa de senha marcada pelo contador antigo, sem motivo, parou por login recusado: o aviso pede a senha nova.
+      it 'avisa a caixa de senha marcada sem motivo com o passo da senha nova' do
         senha = create(:channel_email, account: conta, imap_enabled: true)
         marcar_sem_aviso(senha)
 
         senha.avisar_queda_pendente!
 
-        expect(avisos).to be_empty
+        expect(senha.motivo_da_queda).to eq('login_recusado')
+        expect(avisos.find_by(user: admin).texto).to include('Colocar a senha nova', 'sem resposta automática da IA')
       end
     end
 
