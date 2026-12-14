@@ -162,7 +162,7 @@
       },
       "INTEGRACOES": {
         "TITULO": "Integrations",
-        "TEXTO": "Connect the platform to other systems, like the AI key."
+        "TEXTO": "Connect the platform to other systems and to the account's AI."
       },
       "ROBOS": {
         "TITULO": "External agents",

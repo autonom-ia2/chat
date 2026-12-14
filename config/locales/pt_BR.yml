@@ -380,12 +380,12 @@ pt_BR:
       ultimo_dia: 'Último dia grátis de %{agente}. Para seguir atendendo amanhã, toque aqui e em "OK, quero continuar".'
       pausa: '%{agente} parou de responder: os dias grátis acabaram. Toque aqui e em "OK, quero continuar".'
     ia_da_conta:
-      chave_invalida: 'A OpenAI recusou a chave. O resumo das ligações está parado até trocar a chave.'
-      sem_credito: 'Acabou o crédito na OpenAI. O resumo das ligações volta sozinho quando houver crédito.'
+      chave_invalida: 'A OpenAI desconectou a IA da conta, e o resumo das ligações parou. Toque para conectar de novo.'
+      sem_credito: 'Acabou o crédito da IA, e o resumo das ligações parou. Toque para colocar crédito na OpenAI.'
       ligacao:
-        sem_chave: 'Falta a chave da IA da conta. Toque para abrir a página de %{agente} e colocar a chave.'
+        sem_chave: 'Falta conectar a IA da conta. Toque para abrir a página de %{agente} e conectar.'
         sem_credito: 'Acabou o crédito da IA. Toque para abrir a página de %{agente} e colocar crédito.'
-        chave_invalida: 'A chave da IA não vale mais. Toque para abrir a página de %{agente} e trocar a chave.'
+        chave_invalida: 'A OpenAI desconectou a IA da conta. Toque para abrir a página de %{agente} e conectar de novo.'
     attachment: 'Anexo'
     no_content: 'Sem conteúdo'
     conversation_audience:
@@ -558,9 +558,9 @@ pt_BR:
       short_description: 'Automatize seu CRM com o n8n via webhooks assinados e um token de API com escopo.'
       description: 'Conecte seu CRM Kanban ao n8n e a outras ferramentas de automação. Inscreva-se em eventos do ciclo de vida do card como webhooks de saída assinados (HMAC) e permita que sistemas externos criem, movam e fechem cards por meio de um token de API revogável e com escopo.'
     crm_kanban_ai:
-      name: 'IA da conta (chave da OpenAI)'
-      short_description: 'A chave da OpenAI da sua conta, para o resumo das ligações, o funil com IA, os agentes e o Guia da Plataforma.'
-      description: 'A chave da OpenAI da sua conta. Com ela funcionam o resumo das ligações, o funil com IA, os agentes e o Guia da Plataforma.'
+      name: 'IA da conta'
+      short_description: 'A IA da sua conta, pela OpenAI, para o resumo das ligações, o funil com IA, os agentes e o Guia da Plataforma.'
+      description: 'A IA da sua conta, pela OpenAI. Com ela conectada funcionam o resumo das ligações, o funil com IA, os agentes e o Guia da Plataforma.'
     openai:
       name: 'OpenAI'
       short_description: 'Sugestões, resumos e aprimoramento de mensagem e resposta com IA.'
@@ -1868,10 +1868,10 @@ pt_BR:
         webhook_gravar_falhou: 'O outro sistema recebeu os dados, mas gravar a resposta dele falhou. Nada foi mandado de novo.'
         webhook_resposta_grande: 'O outro sistema respondeu, mas a resposta era grande demais para ler. Nada dela foi gravado.'
         dado_ausente: 'A IA não achou na conversa nenhum dos dados pedidos. Nada foi gravado.'
-        ia_chave_recusada: 'O provedor de IA recusou a chave da conta. Confira a chave de IA nas integrações.'
+        ia_chave_recusada: 'A OpenAI desconectou a IA da conta. Conecte de novo em Configurações › Integrações › IA da conta, ou peça a quem administra a conta.'
         ia_desligada: 'Os passos de IA estão desligados nesta conta. A IA não foi chamada.'
         ia_indisponivel: 'A IA não respondeu; a automação vai tentar de novo.'
-        ia_nao_configurada: 'Esta conta não tem chave de IA própria. Cadastre nas integrações para os passos de IA rodarem.'
+        ia_nao_configurada: 'A IA da conta ainda não está conectada. Conecte em Configurações › Integrações › IA da conta, ou peça a quem administra a conta, para os passos de IA rodarem.'
         ia_recusou: 'O provedor de IA recusou este pedido.'
         nada_para_ler: 'Não havia nada na conversa para a IA ler. A IA não foi chamada.'
         anexo_grande_demais: 'Um anexo da conversa era grande demais para a IA. A IA não foi chamada.'
@@ -2599,7 +2599,7 @@ pt_BR:
     voz:
       fim_ruim:
         nota:
-          sem_credito: 'A ligação com %{agente} caiu: acabou o crédito da chave de IA da conta. Enquanto não houver crédito, a IA não atende ligações nem mensagens. Responda este cliente por aqui e ponha crédito na conta da OpenAI.'
+          sem_credito: 'A ligação com %{agente} caiu: acabou o crédito da IA da conta. Enquanto não houver crédito, a IA não atende ligações nem mensagens. Responda este cliente por aqui e ponha crédito na conta da OpenAI.'
           ia_caiu: 'A ligação com %{agente} caiu: a conexão com a IA caiu no meio da conversa.'
           motor_sumiu: 'A ligação com %{agente} caiu: a conexão com o WhatsApp caiu no meio da conversa.'
           sem_som: 'A ligação com %{agente} terminou sem som: a voz do cliente não chegou.'
@@ -2747,7 +2747,7 @@ pt_BR:
           anuais: "Viaja várias vezes no ano? (a cotação mostra também os planos anuais)"
       recusa:
         indisponivel: "Este agente pronto não está disponível para esta conta agora. Fale com o suporte da Autonom.ia."
-        sem_chave_de_ia: "Falta ligar a inteligência artificial da sua conta. Nada foi criado. Quem administra a conta liga em Configurações, na parte Integrações."
+        sem_chave_de_ia: "Falta conectar a IA da conta. Nada foi criado. Quem administra a conta conecta em Configurações › Integrações › IA da conta."
         nome_agente: "Escreva o nome do agente, com até %{maximo} caracteres."
         nome_corretora: "Escreva o nome da corretora, com até %{maximo} caracteres."
         sobre_corretora: "A apresentação da corretora pode ter até %{maximo} caracteres."
