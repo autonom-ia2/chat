@@ -67,6 +67,19 @@ const props = defineProps({
     default: undefined,
     validator: v => v === 'campo',
   },
+  // #3901 — com `groups`, um ✓ por grupo: os valores escolhidos dos outros
+  // grupos (ex.: o período no "Filtrar ▾", ao lado do status, que é o
+  // modelValue). O leitor de tela ouve "marcado" (aria-checked); "selecionado"
+  // continua só no modelValue, como pede a listbox de escolha única. Sem a
+  // prop, nada muda.
+  // Sem default: os stubs dos testes de outras telas continuam iguais.
+  marcadas: { type: Array, default: undefined },
+  // #3901 — selo no botão fechado, depois do texto (ex.: "1" filtro ligado).
+  // Sem a prop, nada muda.
+  selo: { type: String, default: undefined },
+  // #3901 — altura máxima da lista aberta, em px, para um menu que precisa
+  // caber inteiro (o "Filtrar ▾" com as seções). Sem a prop, 334 px.
+  alturaMaxima: { type: Number, default: undefined },
 });
 
 // Como o @change do select nativo: só quando a escolha muda, já com o
@@ -161,6 +174,11 @@ const selected = computed(() =>
     sameChoice(option.value, modelValue.value)
   )
 );
+const marcada = index =>
+  index === selected.value ||
+  props.marcadas?.some(valor =>
+    sameChoice(flatOptions.value[index]?.value, valor)
+  );
 const textoNoBotao = option => option.shortLabel ?? option.label;
 const selectedLabel = computed(() => {
   const option = flatOptions.value[selected.value];
@@ -203,16 +221,14 @@ const place = () => {
   const below = window.innerHeight - rect.bottom;
   const spaceBelow = below - LIST_GAP - VIEWPORT_MARGIN;
   const spaceAbove = rect.top - LIST_GAP - VIEWPORT_MARGIN;
-  const needed = Math.min(
-    LIST_MAX_HEIGHT,
-    flatOptions.value.length * OPTION_HEIGHT
-  );
+  const limite = props.alturaMaxima || LIST_MAX_HEIGHT;
+  const needed = Math.min(limite, flatOptions.value.length * OPTION_HEIGHT);
   // Abre para cima só quando não cabe embaixo e há mais espaço em cima.
   const opensUpward = spaceBelow < needed && spaceAbove > spaceBelow;
   const space = opensUpward ? spaceAbove : spaceBelow;
   // Uma opção inteira no mínimo, mesmo em tela minúscula.
   const maxHeight = halfRowHeight(
-    Math.max(OPTION_HEIGHT, Math.min(LIST_MAX_HEIGHT, space))
+    Math.max(OPTION_HEIGHT, Math.min(limite, space))
   );
   // Em RTL a lista se alinha pela direita do botão e cresce para a esquerda.
   // Com fitSelected, em LTR também, quando à direita não cabe a lista e do
@@ -415,7 +431,8 @@ defineExpose({ abrir });
       :key="indice"
       data-medida
       aria-hidden="true"
-      class="invisible h-0 overflow-hidden whitespace-nowrap pl-3 pr-9 text-sm [grid-area:1/1]"
+      class="invisible h-0 overflow-hidden whitespace-nowrap pl-3 text-sm [grid-area:1/1]"
+      :class="selo ? 'pr-16' : 'pr-9'"
     >
       {{ medida }}
     </span>
@@ -449,6 +466,13 @@ defineExpose({ abrir });
         {{ selectedLabel }}
       </span>
       <span
+        v-if="selo"
+        data-selo
+        class="flex-shrink-0 min-w-5 h-5 px-1.5 rounded-full bg-n-brand text-white text-xs font-semibold leading-5 text-center ms-auto"
+      >
+        {{ selo }}
+      </span>
+      <span
         class="flex-shrink-0 size-4 text-n-slate-11"
         :class="isOpen ? 'i-lucide-chevron-up' : 'i-lucide-chevron-down'"
         aria-hidden="true"
@@ -471,11 +495,12 @@ defineExpose({ abrir });
         v-for="(section, sectionIndex) in sections"
         :key="sectionIndex"
         role="none"
+        :class="sectionIndex > 0 && 'border-t border-n-weak mt-1 pt-1'"
       >
         <div
           v-if="section.label"
           :id="groupLabelId(sectionIndex)"
-          class="px-3 pt-2 pb-1 text-xs font-medium text-n-slate-10"
+          class="px-3 pt-2 pb-1 text-xs font-medium text-n-slate-11"
         >
           {{ section.label }}
         </div>
@@ -493,13 +518,14 @@ defineExpose({ abrir });
             role="option"
             :data-value="String(option.value)"
             :aria-selected="index === selected"
+            :aria-checked="marcadas?.length ? marcada(index) : undefined"
             :aria-disabled="option.disabled || undefined"
             :aria-labelledby="option.hint ? labelId(index) : undefined"
             :aria-describedby="option.hint ? hintId(index) : undefined"
             class="flex items-center justify-between gap-2 px-3 text-sm min-h-11"
             :class="{
               'bg-n-alpha-2': index === active,
-              'font-medium': index === selected,
+              'font-medium': marcada(index),
               'cursor-pointer text-n-slate-12': !option.disabled,
               'cursor-not-allowed text-n-slate-10': option.disabled,
             }"
@@ -514,13 +540,13 @@ defineExpose({ abrir });
               <span
                 v-if="option.hint"
                 :id="hintId(index)"
-                class="text-xs truncate text-n-slate-10"
+                class="text-xs truncate text-n-slate-11"
               >
                 {{ option.hint }}
               </span>
             </span>
             <span
-              v-if="index === selected"
+              v-if="marcada(index)"
               class="flex-shrink-0 i-lucide-check size-4 text-n-slate-11"
               aria-hidden="true"
             />

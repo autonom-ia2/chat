@@ -1,6 +1,7 @@
 <script setup>
 // #2202 — o chip do status ("Resolvidas ✕", "Adiadas ✕", "Pendentes ✕", "Todos os status ✕") no
 // começo da linha das pílulas, sempre que a lista não está nas abertas. O ✕ volta para as abertas.
+// Desenho igual ao do ChipDoPeriodo (#3901), para os dois filtros lado a lado parecerem a mesma coisa.
 import { computed } from 'vue';
 import { useI18n } from 'vue-i18n';
 
@@ -25,14 +26,19 @@ const nome = computed(() =>
 </script>
 
 <template>
-  <button
-    type="button"
+  <!-- #3901: no mesmo desenho do chip "Última mensagem": nome em azul-claro e só o ✕ (44 px) é botão. -->
+  <span
     data-chip-do-status
-    :aria-label="`${nome}. ${t('LISTA_DE_CONVERSAS.CABECALHO.VOLTAR_ABERTAS')}`"
-    class="relative inline-flex items-center flex-shrink-0 h-8 gap-1 px-3 text-sm font-medium border rounded-full border-n-brand bg-n-brand text-white after:absolute after:-inset-y-1.5 after:inset-x-0 after:content-['']"
-    @click="emit('limpar')"
+    class="inline-flex items-center flex-shrink-0 h-8 gap-1.5 ps-3 text-sm font-medium rounded-full bg-n-blue-3 text-n-blue-12"
   >
     {{ nome }}
-    <span class="i-lucide-x size-4" aria-hidden="true" />
-  </button>
+    <button
+      type="button"
+      :aria-label="`${nome}. ${t('LISTA_DE_CONVERSAS.CABECALHO.VOLTAR_ABERTAS')}`"
+      class="relative flex items-center justify-center size-8 p-0 bg-transparent border-0 rounded-full text-n-blue-12 hover:bg-n-blue-4 after:absolute after:-inset-1.5 after:content-['']"
+      @click="emit('limpar')"
+    >
+      <span class="i-lucide-x size-4" aria-hidden="true" />
+    </button>
+  </span>
 </template>

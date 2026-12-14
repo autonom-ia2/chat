@@ -26,7 +26,8 @@ const abas = computed(() =>
     nome: NOMES[item.key]
       ? t(`LISTA_DE_CONVERSAS.ABAS.${NOMES[item.key]}`)
       : item.name,
-    contador: item.key === ALL ? null : item.count,
+    // #3901: contagem que falhou (null) vira "—", nunca "0".
+    contador: item.key === ALL ? null : (item.count ?? '—'),
   }))
 );
 
@@ -101,7 +102,13 @@ const teclar = async (evento, indice) => {
             : 'bg-n-alpha-1 text-n-slate-11'
         "
       >
-        {{ aba.contador }}
+        <template v-if="aba.contador === '—'">
+          <span aria-hidden="true">{{ aba.contador }}</span>
+          <span class="sr-only">{{
+            t('LISTA_DE_CONVERSAS.ABAS.SEM_NUMERO')
+          }}</span>
+        </template>
+        <template v-else>{{ aba.contador }}</template>
       </span>
     </button>
   </div>

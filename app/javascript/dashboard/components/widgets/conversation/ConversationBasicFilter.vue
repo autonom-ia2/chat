@@ -129,6 +129,8 @@ const saveSelectedFilter = (type, value) => {
     wootConstants.STATUS_TYPE.OPEN;
   updateUISettings({
     conversations_filter_by: {
+      // O resto do que está guardado (o período da última mensagem, #3901) continua.
+      ...(uiSettings.value.conversations_filter_by || {}),
       status: type === 'status' ? value : statusSalvo,
       order_by: type === 'sort' ? value : currentSortBy.value,
     },

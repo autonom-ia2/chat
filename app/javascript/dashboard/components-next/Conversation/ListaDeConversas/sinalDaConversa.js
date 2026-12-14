@@ -10,6 +10,8 @@
 // Sem regex e sem ler o texto das mensagens: tudo sai dos campos da conversa.
 import { FAIXA, duracaoDaEspera, faixaDaEspera } from './duracaoDaEspera';
 import { horaComDia } from './horaDaLista';
+import { diaDaMensagem } from 'dashboard/components-next/conversa-canal/dataDaConversa';
+import { diaAntes, diaCurto } from 'dashboard/helper/periodoDaUltimaMensagem';
 import {
   REMETENTE,
   ehRespostaDePessoa,
@@ -140,6 +142,26 @@ const pediuAjuda = (chat, contexto) => {
   });
 };
 
+// #3901: com o filtro "Última mensagem" ligado, a conversa que espera desde antes do período só está na lista porque
+// o cliente escreveu de novo. Sem dizer isso, "Sem resposta há 5 meses" embaixo de "hoje" parece filtro quebrado.
+// A data é a da última mensagem do cliente ou do atendente (ultimaEm), não a da conversa: nota interna e atribuição
+// também mexem nela, e aí "escreveu de novo" seria falso. Aqui ela é do cliente: `esperando` só roda quando a
+// última mensagem é dele.
+const escreveuDeNovo = (chat, contexto) => {
+  const { inicioDoPeriodo, ultimaEm, fuso, agora, t } = contexto;
+  if (!inicioDoPeriodo || !ultimaEm) return '';
+  if (diaDaMensagem(chat.waiting_since, fuso) >= inicioDoPeriodo) return '';
+  const dia = diaDaMensagem(ultimaEm, fuso);
+  if (dia < inicioDoPeriodo) return '';
+  const hoje = diaDaMensagem(agora, fuso);
+  let quando = t('LISTA_DE_CONVERSAS.SINAL.QUANDO_DIA', { dia: diaCurto(dia) });
+  if (dia === hoje) quando = t('LISTA_DE_CONVERSAS.SINAL.QUANDO_HOJE');
+  else if (dia === diaAntes(hoje, 1)) {
+    quando = t('LISTA_DE_CONVERSAS.SINAL.QUANDO_ONTEM');
+  }
+  return t('LISTA_DE_CONVERSAS.SINAL.ESCREVEU_DE_NOVO', { quando });
+};
+
 const esperando = (chat, contexto) => {
   if (!(chat.waiting_since > 0)) return null;
   if (!ESPERA_DO_CLIENTE.includes(contexto.ultima?.tipo)) return null;
@@ -148,9 +170,13 @@ const esperando = (chat, contexto) => {
   const faixa = faixaComParada(espera);
   const duracao = duracaoDaEspera(espera, t);
   const chave = faixa === FAIXA.PARADA ? 'SEM_RESPOSTA' : 'ESPERANDO';
+  const deNovo = escreveuDeNovo(chat, contexto);
+  const texto = t(`LISTA_DE_CONVERSAS.SINAL.${chave}`, { duracao });
   return sinal(
     'espera',
-    t(`LISTA_DE_CONVERSAS.SINAL.${chave}`, { duracao }),
+    deNovo
+      ? `${texto} ${t('LISTA_DE_CONVERSAS.SINAL.SEPARADOR')} ${deNovo}`
+      : texto,
     faixa
   );
 };

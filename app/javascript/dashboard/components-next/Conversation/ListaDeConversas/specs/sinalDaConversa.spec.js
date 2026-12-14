@@ -118,6 +118,52 @@ describe('sinalDaConversa (#2202, linha 3)', () => {
     expect(resultado.sinal.texto).toBe('Ana respondeu sem pegar');
   });
 
+  it('3. #3901: com o filtro "Última mensagem", a espera que começou antes do período diz que o cliente escreveu de novo', () => {
+    const DIA = 86400;
+    const antiga = conversa({
+      waiting_since: AGORA - 150 * DIA,
+      timestamp: AGORA - 5 * MIN,
+    });
+    expect(
+      sinal(antiga, {
+        inicioDoPeriodo: '2026-10-25',
+        ultimaEm: antiga.timestamp,
+      }).sinal.texto
+    ).toBe('Sem resposta há 5 meses · escreveu de novo hoje');
+    const ontem = conversa({
+      waiting_since: AGORA - 150 * DIA,
+      timestamp: AGORA - DIA,
+    });
+    expect(
+      sinal(ontem, { inicioDoPeriodo: '2026-10-19', ultimaEm: ontem.timestamp })
+        .sinal.texto
+    ).toBe('Sem resposta há 5 meses · escreveu de novo ontem');
+    const antes = conversa({
+      waiting_since: AGORA - 150 * DIA,
+      timestamp: AGORA - 3 * DIA,
+    });
+    expect(
+      sinal(antes, { inicioDoPeriodo: '2026-10-19', ultimaEm: antes.timestamp })
+        .sinal.texto
+    ).toBe('Sem resposta há 5 meses · escreveu de novo em 22/10');
+    // Espera dentro do período, ou sem filtro: a linha de sempre.
+    const nova = conversa({
+      waiting_since: AGORA - 10 * MIN,
+      timestamp: AGORA - 10 * MIN,
+    });
+    expect(sinal(nova, { inicioDoPeriodo: '2026-10-25' }).sinal.texto).toBe(
+      'Esperando há 10 min'
+    );
+    expect(sinal(antiga).sinal.texto).toBe('Sem resposta há 5 meses');
+    // Nota interna de hoje numa conversa parada: a conversa mexeu, mas o cliente não escreveu.
+    expect(
+      sinal(antiga, {
+        inicioDoPeriodo: '2026-10-25',
+        ultimaEm: AGORA - 150 * DIA,
+      }).sinal.texto
+    ).toBe('Sem resposta há 5 meses');
+  });
+
   it('3. espera do cliente nas três cores e, com 7 dias, "Sem resposta" em cinza', () => {
     const espera = segundos =>
       sinal(conversa({ waiting_since: AGORA - segundos })).sinal;
