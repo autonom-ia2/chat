@@ -249,7 +249,7 @@ export default {
             discreto
             class="-mx-1"
             prefixo="CANAIS_DE_ATENDIMENTO.CANAL.SUPORTE"
-            motivo="EMAIL_ENVIO"
+            motivo="EMAIL_ENVIO_SENHA"
             :caixa="inbox"
           />
         </div>

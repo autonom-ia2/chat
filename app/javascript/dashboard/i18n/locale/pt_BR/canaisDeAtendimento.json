@@ -1601,7 +1601,8 @@
           "PERFIL": "quero mudar o nome ou a foto do perfil do WhatsApp oficial",
           "EMAIL_INSTAVEL": "a caixa de e-mail não consegue ler os e-mails há mais de 2 horas",
           "EMAIL_SERVIDOR": "o endereço do servidor da caixa de e-mail não funciona, e preciso do endereço certo",
-          "EMAIL_ENVIO": "as respostas da caixa de e-mail não saem, porque o e-mail não aceita a senha de envio"
+          "EMAIL_ENVIO": "as respostas da caixa de e-mail não saem, porque o e-mail não aceita a senha de envio",
+          "EMAIL_ENVIO_SENHA": "o e-mail não aceita a senha de envio que tentei salvar na caixa de e-mail"
         }
       },
       "MAIS_AJUSTES": {

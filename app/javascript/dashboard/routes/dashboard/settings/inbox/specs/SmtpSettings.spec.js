@@ -64,7 +64,7 @@ describe('SmtpSettings', () => {
     // O pedido ao suporte vem junto, pronto, com o motivo da senha de envio.
     const ajuda = wrapper.findComponent({ name: 'PedirAjudaAEquipe' });
     expect(ajuda.exists()).toBe(true);
-    expect(ajuda.props('motivo')).toBe('EMAIL_ENVIO');
+    expect(ajuda.props('motivo')).toBe('EMAIL_ENVIO_SENHA');
     expect(campoDaSenha(wrapper).attributes('label')).toBe(
       'INBOX_MGMT.SMTP.PASSWORD.LABEL_ENVIO'
     );

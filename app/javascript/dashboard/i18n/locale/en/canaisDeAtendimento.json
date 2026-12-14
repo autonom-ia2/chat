@@ -1601,7 +1601,8 @@
           "PERFIL": "I want to change the name or photo of the official WhatsApp profile",
           "EMAIL_INSTAVEL": "the email inbox has not been able to read emails for over 2 hours",
           "EMAIL_SERVIDOR": "the email inbox server address does not work, and I need the right address",
-          "EMAIL_ENVIO": "replies from the email inbox are not going out, because the email does not accept the sending password"
+          "EMAIL_ENVIO": "replies from the email inbox are not going out, because the email does not accept the sending password",
+          "EMAIL_ENVIO_SENHA": "the email does not accept the sending password I tried to save for the email inbox"
         }
       },
       "MAIS_AJUSTES": {
