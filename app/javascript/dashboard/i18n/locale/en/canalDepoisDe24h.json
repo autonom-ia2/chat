@@ -134,17 +134,22 @@
       "META_RECUSOU_TEXTO": "Delivered normally."
     },
     "AVISO": {
-      "MESMO_NUMERO_TITULO": "This number is also connected in another channel",
-      "MESMO_NUMERO_TITULO_VARIOS": "This number is also connected in {n} more channels",
+      "MESMO_NUMERO_TITULO": "This number is also on a WhatsApp on the phone channel",
+      "MESMO_NUMERO_TITULO_VARIOS": "This number is also on {n} more WhatsApp on the phone channels",
       "MESMO_NUMERO_TEXTO": "Two channels on the same number raise the risk of WhatsApp blocking it. No longer using the other one? Open it and delete it.",
       "MESMO_NUMERO_TEXTO_VARIOS": "Several channels on the same number raise the risk of WhatsApp blocking it. Open the one you no longer use and delete it.",
       "MESMO_NUMERO_ABRIR": "Open {nome}",
       "MESMO_NUMERO_ULTIMA_CONVERSA": "Last conversation {quando}",
       "MESMO_NUMERO_SEM_CONVERSA": "No conversations yet",
       "MESMO_NUMERO_SUGERIDO": "Suggested to delete",
+      "MESMO_NUMERO_COM_SUGESTAO": "Several channels on the same number raise the risk of WhatsApp blocking it. We marked the one that looks unused: tap it to delete it.",
+      "MESMO_NUMERO_NADA_SE_PERDE": "Nothing is lost when you delete it.",
+      "MESMO_NUMERO_PERDE_CONVERSAS": "If you delete it, its conversations disappear from the dashboard. Contacts stay.",
+      "MESMO_NUMERO_NENHUM_COM_CONVERSA": "Several channels on the same number raise the risk of WhatsApp blocking it. None of them received a conversation: you can delete any of them, nothing is lost. Start with the first one.",
       "LIMITE_LINHA": "New contacts limited by WhatsApp until {data}. People already talking to you keep receiving replies.",
       "LIMITE_LINHA_SEM_DATA": "New contacts limited by WhatsApp for a while. People already talking to you keep receiving replies.",
-      "PERTO_LINHA": "WhatsApp asked us to slow down with new people: we lowered the pace on our own."
+      "PERTO_LINHA": "WhatsApp asked us to slow down with new people: we lowered the pace on our own.",
+      "MESMO_NUMERO_OUTRO_NUNCA": "Two channels on the same number raise the risk of WhatsApp blocking it. The other one never received a conversation: tap it to delete it."
     },
     "FORA_DO_AR": {
       "TITULO": "Replies through the phone stopped because of a problem on our side",
@@ -238,8 +243,15 @@
       "PEDIR_PARA_APAGAR": "Ask {nome} to delete it",
       "APAGAR_ASSUNTO": "Delete the channel that uses the same number",
       "APAGAR_CORPO": "Hi, {nome}. The number of the channel “{canal}” is also connected in {outros}. Two channels on the same number raise the risk of WhatsApp blocking it. If we no longer use it, can you delete it?",
+      "MESMO_NUMERO_NENHUM_COM_CONVERSA": "Several channels on the same number raise the risk of WhatsApp blocking it. None of them received a conversation: ask for any of them to be deleted, nothing is lost.",
+      "APAGAR_CORPO_SUGERIDO": "Hi, {nome}. The number of the channel “{canal}” is also connected in {outros}. Two channels on the same number raise the risk of WhatsApp blocking it. The one that looks unused is “{sugerido}” ({sinal}). Can you delete it?",
+      "MESMO_NUMERO_PARECE_SEM_USO": "Looks unused",
       "VOLTAR_A_TOCAR": "For calls to ring here again, ask {nomes}.",
-      "LIBERAR_LIGACOES": "To enable calls on this number, ask {nomes}."
+      "LIBERAR_LIGACOES": "To enable calls on this number, ask {nomes}.",
+      "MESMO_NUMERO_COM_SUGESTAO": "Several channels on the same number raise the risk of WhatsApp blocking it. We marked the one that looks unused: ask for that one to be deleted.",
+      "MESMO_NUMERO_NADA_SE_PERDE": "If it is deleted, nothing is lost.",
+      "MESMO_NUMERO_PERDE_CONVERSAS": "If it is deleted, its conversations disappear from the dashboard. Contacts stay.",
+      "MESMO_NUMERO_OUTRO_NUNCA": "Two channels on the same number raise the risk of WhatsApp blocking it. The other one never received a conversation: ask for it to be deleted."
     }
   },
   "CANAL_LIGACOES": {

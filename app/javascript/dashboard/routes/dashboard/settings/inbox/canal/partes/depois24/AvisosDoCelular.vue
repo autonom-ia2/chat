@@ -103,12 +103,39 @@ const sinalDoCanal = canal => {
   }).format(-dias, 'day');
   return t('CANAL_24H.AVISO.MESMO_NUMERO_ULTIMA_CONVERSA', { quando });
 };
-// Quem só vê lê a sugestão na mesma linha, em texto: o selo é do botão de quem apaga.
-const sinalComSugestao = canal =>
-  canal.id === sugeridoId.value
-    ? `${sinalDoCanal(canal)} · ${t('CANAL_24H.AVISO.MESMO_NUMERO_SUGERIDO')}`
-    : sinalDoCanal(canal);
-const idDoSinal = canal => `mesmo-numero-sinal-${canal.id}`;
+// O canal a apagar (o sugerido, ou o único) diz antes do toque o que se perde (diretor de arte, #3886).
+const candidatoAApagar = canal =>
+  canal.id === sugeridoId.value || outrosCanais.value.length === 1;
+// Quem só vê não apaga: a frase fala do que acontece se o canal for apagado por quem pode.
+const oQueSePerde = canal => {
+  if (!candidatoAApagar(canal)) return '';
+  const quem = soPodeVer.value ? 'SO_VER' : 'AVISO';
+  return ultimaEm(canal) === null
+    ? t(`CANAL_24H.${quem}.MESMO_NUMERO_NADA_SE_PERDE`)
+    : t(`CANAL_24H.${quem}.MESMO_NUMERO_PERDE_CONVERSAS`);
+};
+// O nome quebra só depois de cada "_" (WhatsApp_LojaCentro_Unidade2), nunca no meio de uma palavra.
+const partesDoNome = nome =>
+  nome
+    .split('_')
+    .map((parte, ordem, partes) =>
+      ordem < partes.length - 1 ? `${parte}_` : parte
+    );
+const idDoCanal = canal => `mesmo-numero-${canal.id}`;
+const descricaoDoCanal = canal =>
+  [
+    canal.id === sugeridoId.value && `${idDoCanal(canal)}-sugerido`,
+    `${idDoCanal(canal)}-sinal`,
+    oQueSePerde(canal) && `${idDoCanal(canal)}-perde`,
+  ]
+    .filter(Boolean)
+    .join(' ');
+// Nenhum dos canais recebeu conversa: qualquer um pode sair, e o texto diz isso em vez de deixar a pessoa travada.
+const nenhumComConversa = computed(
+  () =>
+    outrosCanais.value.length > 1 &&
+    outrosCanais.value.every(canal => ultimaEm(canal) === null)
+);
 const variosOutros = computed(() => outrosCanais.value.length > 1);
 const tituloDoMesmoNumero = computed(() =>
   variosOutros.value
@@ -118,6 +145,19 @@ const tituloDoMesmoNumero = computed(() =>
     : t('CANAL_24H.AVISO.MESMO_NUMERO_TITULO')
 );
 const textoDoMesmoNumero = computed(() => {
+  if (nenhumComConversa.value)
+    return soPodeVer.value
+      ? t('CANAL_24H.SO_VER.MESMO_NUMERO_NENHUM_COM_CONVERSA')
+      : t('CANAL_24H.AVISO.MESMO_NUMERO_NENHUM_COM_CONVERSA');
+  const [unico] = outrosCanais.value;
+  if (unico && !variosOutros.value && ultimaEm(unico) === null)
+    return soPodeVer.value
+      ? t('CANAL_24H.SO_VER.MESMO_NUMERO_OUTRO_NUNCA')
+      : t('CANAL_24H.AVISO.MESMO_NUMERO_OUTRO_NUNCA');
+  if (sugeridoId.value !== null)
+    return soPodeVer.value
+      ? t('CANAL_24H.SO_VER.MESMO_NUMERO_COM_SUGESTAO')
+      : t('CANAL_24H.AVISO.MESMO_NUMERO_COM_SUGESTAO');
   if (soPodeVer.value)
     return variosOutros.value
       ? t('CANAL_24H.SO_VER.MESMO_NUMERO_VARIOS')
@@ -126,27 +166,41 @@ const textoDoMesmoNumero = computed(() => {
     ? t('CANAL_24H.AVISO.MESMO_NUMERO_TEXTO_VARIOS')
     : t('CANAL_24H.AVISO.MESMO_NUMERO_TEXTO');
 });
-const paraOCanal = id =>
-  soPodeVer.value
-    ? {
-        name: 'settings_inbox_show',
-        params: { accountId: props.contaId, inboxId: id },
-      }
-    : {
-        name: 'settings_inbox_show',
-        params: { accountId: props.contaId, inboxId: id, tab: 'mais-ajustes' },
-        query: { apagar: '1' },
-      };
+// O Apagar já rolado e em destaque só no canal a apagar (o sugerido, ou qualquer um sem sugestão): o canal em uso abre
+// em Mais ajustes sem o destaque vermelho, para ninguém apagar por engano o que usa hoje.
+const paraOCanal = canal => {
+  const params = { accountId: props.contaId, inboxId: canal.id };
+  if (soPodeVer.value) return { name: 'settings_inbox_show', params };
+  const destino = {
+    name: 'settings_inbox_show',
+    params: { ...params, tab: 'mais-ajustes' },
+  };
+  if (sugeridoId.value === null || canal.id === sugeridoId.value)
+    destino.query = { apagar: '1' };
+  return destino;
+};
+const emMinuscula = texto =>
+  texto.charAt(0).toLocaleLowerCase() + texto.slice(1);
 // O e-mail ao administrador já diz qual canal apagar e por quê.
 const pedidoParaApagar = computed(() => {
   if (!pedido.value?.email) return '';
   const outros = outrosCanais.value.map(({ nome }) => `“${nome}”`).join(', ');
   const assunto = t('CANAL_24H.SO_VER.APAGAR_ASSUNTO');
-  const corpo = t('CANAL_24H.SO_VER.APAGAR_CORPO', {
-    nome: pedido.value.nome,
-    canal: props.caixa?.name || '',
-    outros,
-  });
+  const sugerido = outrosCanais.value.find(({ id }) => id === sugeridoId.value);
+  // O administrador recebe também qual canal parece sem uso, para não ter a mesma dúvida.
+  const corpo = sugerido
+    ? t('CANAL_24H.SO_VER.APAGAR_CORPO_SUGERIDO', {
+        nome: pedido.value.nome,
+        canal: props.caixa?.name || '',
+        outros,
+        sugerido: sugerido.nome,
+        sinal: emMinuscula(sinalDoCanal(sugerido)),
+      })
+    : t('CANAL_24H.SO_VER.APAGAR_CORPO', {
+        nome: pedido.value.nome,
+        canal: props.caixa?.name || '',
+        outros,
+      });
   // O endereço também vai codificado: um # ou ? no e-mail cortaria o resto do pedido.
   const email = pedido.value.email;
   const arroba = email.lastIndexOf('@');
@@ -165,58 +219,91 @@ const pedidoParaApagar = computed(() => {
     :titulo="tituloDoMesmoNumero"
     :texto="textoDoMesmoNumero"
   >
-    <ul
-      v-if="!soPodeVer"
-      class="flex flex-col gap-4 p-0 m-0 list-none sm:gap-3"
-    >
+    <ul class="flex flex-col gap-2 p-0 m-0 list-none">
       <li
         v-for="canal in outrosCanais"
         :key="canal.id"
         data-outro-canal
-        class="flex flex-col gap-1.5 sm:grid sm:grid-cols-[minmax(0,24rem)_minmax(0,1fr)] sm:items-center sm:gap-4"
+        class="flex flex-col"
       >
-        <BotaoDaJornada
+        <router-link
           data-abrir-outro-canal
-          secundario
-          seta
-          class="sm:w-full"
-          :rotulo="
+          :to="paraOCanal(canal)"
+          :aria-label="
             t('CANAL_24H.AVISO.MESMO_NUMERO_ABRIR', { nome: canal.nome })
           "
-          :para="paraOCanal(canal.id)"
-          :aria-describedby="idDoSinal(canal)"
-        />
-        <p
-          :id="idDoSinal(canal)"
-          data-sinal-do-canal
-          class="flex flex-wrap items-center m-0 text-sm gap-x-2 gap-y-1 text-n-slate-11"
+          :aria-describedby="descricaoDoCanal(canal)"
+          class="flex items-center gap-3 px-4 py-3 transition rounded-xl min-h-14 bg-n-solid-1 hover:bg-n-alpha-2 focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-n-blue-11"
+          :class="
+            canal.id === sugeridoId
+              ? 'ring-2 ring-inset ring-n-amber-8'
+              : 'ring-1 ring-inset ring-n-strong'
+          "
         >
-          <span class="inline-flex items-center gap-1.5">
+          <span
+            class="i-ri-whatsapp-line size-5 shrink-0 text-n-slate-11"
+            aria-hidden="true"
+          />
+          <span class="flex flex-col flex-1 min-w-0 gap-1">
+            <span class="text-base font-semibold text-n-slate-12 break-words">
+              <!-- Cada parte é um bloco: a linha só quebra entre elas, e uma parte maior que a linha ainda quebra dentro. -->
+              <span
+                v-for="(parte, ordem) in partesDoNome(canal.nome)"
+                :key="ordem"
+                class="inline-block max-w-full"
+                >{{ parte }}</span
+              >
+            </span>
+            <span class="flex flex-wrap items-center gap-x-2 gap-y-1">
+              <span
+                v-if="canal.id === sugeridoId"
+                :id="`${idDoCanal(canal)}-sugerido`"
+                data-sugerido-para-apagar
+                class="inline-flex items-center gap-1 px-2 py-0.5 text-xs font-semibold rounded-full bg-n-amber-4 text-n-amber-12"
+              >
+                <span
+                  v-if="!soPodeVer"
+                  class="i-lucide-trash-2 size-3.5 shrink-0"
+                  aria-hidden="true"
+                />
+                {{
+                  soPodeVer
+                    ? t('CANAL_24H.SO_VER.MESMO_NUMERO_PARECE_SEM_USO')
+                    : t('CANAL_24H.AVISO.MESMO_NUMERO_SUGERIDO')
+                }}
+              </span>
+              <span
+                :id="`${idDoCanal(canal)}-sinal`"
+                data-sinal-do-canal
+                class="text-sm text-n-slate-11"
+              >
+                {{ sinalDoCanal(canal) }}
+              </span>
+            </span>
             <span
-              class="i-lucide-message-circle size-4 shrink-0"
-              aria-hidden="true"
-            />
-            {{ sinalDoCanal(canal) }}
+              v-if="oQueSePerde(canal)"
+              :id="`${idDoCanal(canal)}-perde`"
+              data-o-que-se-perde
+              class="flex items-start gap-1.5 text-sm text-n-slate-12"
+            >
+              <span
+                class="i-lucide-info size-4 mt-0.5 shrink-0 text-n-slate-11"
+                aria-hidden="true"
+              />
+              {{ oQueSePerde(canal) }}
+            </span>
           </span>
           <span
-            v-if="canal.id === sugeridoId"
-            data-sugerido-para-apagar
-            class="inline-flex items-center gap-1 px-2 py-0.5 text-xs font-semibold rounded-full bg-n-amber-4 text-n-amber-12"
-          >
-            <span
-              class="i-lucide-trash-2 size-3.5 shrink-0"
-              aria-hidden="true"
-            />
-            {{ t('CANAL_24H.AVISO.MESMO_NUMERO_SUGERIDO') }}
-          </span>
-        </p>
+            class="i-lucide-arrow-right size-5 shrink-0 text-n-slate-11 rtl:rotate-180"
+            aria-hidden="true"
+          />
+        </router-link>
       </li>
     </ul>
     <template v-if="soPodeVer" #acoes>
       <BotaoDaJornada
         v-if="pedidoParaApagar"
         data-pedir-para-apagar
-        secundario
         icone="i-lucide-mail"
         :rotulo="t('CANAL_24H.SO_VER.PEDIR_PARA_APAGAR', { nome: pedido.nome })"
         :href="pedidoParaApagar"
@@ -227,33 +314,8 @@ const pedidoParaApagar = computed(() => {
         prefixo="CANAL_24H.AJUDA"
         :caixa="caixa"
         oficial
+        principal
       />
-      <ul
-        class="flex flex-col p-0 m-0 list-none sm:flex-row sm:flex-wrap sm:gap-x-6"
-      >
-        <li
-          v-for="canal in outrosCanais"
-          :key="canal.id"
-          data-outro-canal
-          class="flex flex-col"
-        >
-          <router-link
-            data-abrir-outro-canal
-            :to="paraOCanal(canal.id)"
-            :aria-describedby="idDoSinal(canal)"
-            class="inline-flex items-center self-start gap-1 px-2 -mx-2 sm:mx-0 text-sm font-semibold rounded-lg min-h-11 text-n-blue-11 hover:underline underline-offset-2 focus-visible:outline focus-visible:outline-2 focus-visible:outline-n-blue-11 [overflow-wrap:anywhere]"
-          >
-            {{ t('CANAL_24H.AVISO.MESMO_NUMERO_ABRIR', { nome: canal.nome }) }}
-          </router-link>
-          <p
-            :id="idDoSinal(canal)"
-            data-sinal-do-canal
-            class="m-0 text-xs sm:px-2 text-n-slate-11"
-          >
-            {{ sinalComSugestao(canal) }}
-          </p>
-        </li>
-      </ul>
     </template>
   </AvisoDaJornada>
   <template v-if="onde === 'frente'">
