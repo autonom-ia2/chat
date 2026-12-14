@@ -105,7 +105,7 @@ module Waha::Ligacoes::Ia::EsperaDoApoio
     @agente_agiu_em = relogio
     tirar_o_atrasado if @espera_do_apoio.nil?
     tirar_da_fila(delegacao)
-    @espera_do_apoio = (Espera.comecar(relogio) if @espera_do_apoio && delegacoes.any?)
+    @espera_do_apoio = (Espera.comecar(relogio) if @espera_do_apoio && !delegacoes.empty?)
   end
 
   # A resposta atrasada é do último pedido abandonado por prazo (o backend responde um de cada vez); o que falhou não
@@ -178,9 +178,10 @@ module Waha::Ligacoes::Ia::EsperaDoApoio
     @delegacoes ||= []
   end
 
-  # A resposta de uma delegação que não está na fila (a atrasada, depois da desistência) não tira outra.
+  # A resposta de uma delegação que não está na fila (a atrasada, depois da desistência) não tira outra. A fila pode ser só
+  # de nil (o evento sem o id): `any?` diria que está vazia, por isso `empty?` (#3848).
   def tirar_da_fila(delegacao)
-    indice = delegacao ? delegacoes.index(delegacao) : (0 if delegacoes.any?)
+    indice = delegacao ? delegacoes.index(delegacao) : (0 unless delegacoes.empty?)
     delegacoes.delete_at(indice) if indice
     avisar_a_fila
   end

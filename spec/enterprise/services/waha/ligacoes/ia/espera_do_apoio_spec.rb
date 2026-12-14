@@ -110,6 +110,21 @@ describe Waha::Ligacoes::Ia::EsperaDoApoio do
       expect(ligacao).to have_received(:soltar_comparativo).once
     end
 
+    # A fila só de nil (o evento sem o id da delegação): `[nil].any?` é falso, e a resposta não tirava nada da fila.
+    it 'sem o id das delegações, a fila anda igual: a primeira resposta segue esperando, a segunda solta o comparativo' do
+      delegou(nil)
+      delegou(nil)
+
+      respondeu(nil)
+      expect(esperando?).to be(true)
+      expect(ligacao).not_to have_received(:soltar_comparativo)
+
+      respondeu(nil)
+      expect(esperando?).to be(false)
+      expect(ligacao).to have_received(:pedidos_na_fila=).with(0).once
+      expect(ligacao).to have_received(:soltar_comparativo).once
+    end
+
     it 'com uma delegação de cada vez, nada fica segurado e nada precisa sair depois' do
       delegou('d1')
       respondeu('d1')
