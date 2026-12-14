@@ -98,7 +98,7 @@ class Instagram::CallbacksController < ApplicationController
   # This ensures consistent error handling across different error scenarios
   # Frontend will handle the error page based on the error_type
   def redirect_to_error_page(error_info)
-    volta = @oauth_payload && volta_da_reautorizacao.caminho_da_falha
+    volta = @oauth_payload && Instagram::VoltaDaReautorizacao.new(@oauth_payload).caminho_da_falha
     return redirect_to volta if volta
 
     redirect_to app_new_instagram_inbox_url(
@@ -113,7 +113,7 @@ class Instagram::CallbacksController < ApplicationController
   # e a tela não sabia dizer quem conectou o canal (#3717). Quem age é o actor do state, conferido na conta.
   def find_or_create_inbox
     resultado = Audited::Audit.as_user(actor) { connect_inbox }
-    inscrever_o_instagram
+    Instagram::InscricaoDepoisDoLogin.new(@inscrever, account).perform if @inscrever
     resultado
   end
 
@@ -182,19 +182,6 @@ class Instagram::CallbacksController < ApplicationController
     channel_instagram
   end
 
-  # A inscrição é uma chamada à Meta: fica fora da trava da conta (reauthorize_inbox). O login já valeu; se a inscrição
-  # falha, o erro vai para o rastreador, em vez de sumir no rescue de Channel::Instagram#subscribe.
-  def inscrever_o_instagram
-    return unless @inscrever
-
-    @inscrever.subscribe!
-  rescue StandardError => e
-    # Só a classe: a mensagem de um erro de rede pode trazer o endereço com o token.
-    safe_error = Instagram::ConnectionError.new("subscription after reconnect failed: #{e.class.name}")
-    Rails.logger.error("Instagram #{safe_error.message} (channel #{@inscrever.id})")
-    ChatwootExceptionTracker.new(safe_error, account: account).capture_exception
-  end
-
   def create_channel_with_inbox(user_details)
     ActiveRecord::Base.transaction do
       expires_at = Time.current + @long_lived_token_response['expires_in'].seconds
@@ -226,12 +213,8 @@ class Instagram::CallbacksController < ApplicationController
     @oauth_payload['return_to']
   end
 
-  def volta_da_reautorizacao
-    Instagram::VoltaDaReautorizacao.new(@oauth_payload)
-  end
-
   def meta_ads_return_path(inbox)
-    volta_da_reautorizacao.caminho(canal_id: inbox.channel_id)
+    Instagram::VoltaDaReautorizacao.new(@oauth_payload).caminho(canal_id: inbox.channel_id)
   end
 
   def oauth_code
