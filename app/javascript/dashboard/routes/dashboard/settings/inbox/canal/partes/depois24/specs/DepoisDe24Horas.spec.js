@@ -1,6 +1,7 @@
 import { mount, flushPromises } from '@vue/test-utils';
 import WhatsappHybridAPI from 'dashboard/api/whatsappHybrid';
 import DepoisDe24Horas from '../DepoisDe24Horas.vue';
+import DesconectarCelular from '../DesconectarCelular.vue';
 
 // #3669 — a parte "Depois de 24 horas": cada fase do celular leva a um passo, e nenhum fica sem saída.
 vi.mock('dashboard/api/whatsappHybrid', () => ({
@@ -219,4 +220,32 @@ describe('DepoisDe24Horas (#3669)', () => {
     await flushPromises();
     expect(wrapper.find('[data-ligacoes-stub]').exists()).toBe(aparece);
   });
+});
+
+// #3897 — na janela de desconectar, primeiro o que se perde (círculo com menos), a garantia por último (círculo com ok).
+describe('DesconectarCelular (#3897)', () => {
+  const itens = comLigacoes =>
+    mount(DesconectarCelular, {
+      props: { comLigacoes },
+      global: { stubs: { Dialog: { template: '<div><slot /></div>' } } },
+    }).findAll('[data-item]');
+
+  it.each([
+    [false, ['ITEM_1', 'ITEM_4', 'ITEM_3']],
+    [true, ['ITEM_1', 'ITEM_LIGACOES', 'ITEM_4', 'ITEM_3']],
+  ])(
+    'com ligações = %s: perdas primeiro, garantia por último',
+    (com, ordem) => {
+      const lista = itens(com);
+      expect(lista.map(li => li.attributes('data-item'))).toEqual(ordem);
+      lista.forEach(li => {
+        const icone = li.find('[aria-hidden="true"]').classes();
+        const garantia = li.attributes('data-item') === 'ITEM_3';
+        expect(icone).toContain(
+          garantia ? 'i-lucide-circle-check' : 'i-lucide-circle-minus'
+        );
+        expect(icone).toContain(garantia ? 'text-n-teal-11' : 'text-n-ruby-11');
+      });
+    }
+  );
 });

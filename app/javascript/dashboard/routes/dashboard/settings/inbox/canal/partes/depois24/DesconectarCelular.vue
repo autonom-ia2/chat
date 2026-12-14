@@ -17,11 +17,14 @@ const emit = defineEmits(['desconectar', 'pausar']);
 
 const { t } = useI18n();
 const dialogo = ref(null);
+// #3897 — primeiro o que se perde, a garantia por último, cada um com o seu ícone.
+const PERDA = 'i-lucide-circle-minus text-n-ruby-11';
+const GARANTIA = 'i-lucide-circle-check text-n-teal-11';
 const ITENS = computed(() => [
-  'ITEM_1',
-  ...(props.comLigacoes ? ['ITEM_LIGACOES'] : []),
-  'ITEM_3',
-  'ITEM_4',
+  { chave: 'ITEM_1', icone: PERDA },
+  ...(props.comLigacoes ? [{ chave: 'ITEM_LIGACOES', icone: PERDA }] : []),
+  { chave: 'ITEM_4', icone: PERDA },
+  { chave: 'ITEM_3', icone: GARANTIA },
 ]);
 
 const confirmar = () => {
@@ -67,15 +70,17 @@ const pausar = () => {
       <ul class="flex flex-col gap-2 p-0 m-0 list-none">
         <li
           v-for="item in ITENS"
-          :key="item"
-          class="flex items-start gap-2 text-sm text-n-slate-12"
+          :key="item.chave"
+          :data-item="item.chave"
+          class="flex items-start gap-2 text-sm text-n-slate-11"
         >
           <span
-            class="i-lucide-dot size-4 mt-0.5 shrink-0 text-n-slate-11"
+            class="size-4 mt-0.5 shrink-0"
+            :class="item.icone"
             aria-hidden="true"
           />
           <!-- eslint-disable-next-line @intlify/vue-i18n/no-dynamic-keys -->
-          {{ t(`CANAL_24H.DESCONECTAR.${item}`) }}
+          {{ t(`CANAL_24H.DESCONECTAR.${item.chave}`) }}
         </li>
       </ul>
       <div
