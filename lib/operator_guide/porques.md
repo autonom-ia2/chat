@@ -2584,6 +2584,16 @@
 - gotchas: sem canal de voz configurado a tela mostra o convite para configurar, e não uma lista vazia; quem não é administrador vê apenas as próprias chamadas, por isso o filtro de agente nem aparece; perdidas é chamada que entrou e ninguém atendeu, sem resposta é chamada que você fez e não atenderam; gravação só aparece se o provedor gravou aquela chamada; a ligação de WhatsApp atendida pelo painel é gravada e aparece também nas Mídias da conversa; o resumo e o texto do que foi dito usam a chave da OpenAI da própria conta (Integrações, IA da conta): sem ela, a ligação fica só com a gravação, e ao colar a chave as ligações dos últimos 7 dias ganham o resumo sozinhas; a ligação mais antiga que ficou sem resumo mostra "Sem resumo" com o botão Resumir; a faixa do topo só aparece enquanto a chave da conta estiver faltando, recusada ou sem crédito; os filtros ficam no endereço da página, então o link copiado reabre a mesma visão.
 - nav_target: `calls_dashboard_index`
 
+### ouvir_ligacao_ao_vivo
+- titulo: Ouvir ao vivo uma ligação em andamento, sem falar
+- rota: calls_dashboard_index
+- intent: Como ouço uma ligação que está acontecendo agora?; Dá para escutar o atendimento do meu time ao vivo?; Como supervisiono uma ligação sem o cliente saber?; Por que não aparece o botão Ouvir?; Quem pode ouvir as ligações ao vivo?; A atendente sabe que eu estou ouvindo?
+- onde_fica: Ligações > Em ligação agora
+- pre_requisitos: ser administrador ou ter Ouvir ligações ao vivo na função (só o administrador entrega); ligação de caixa WhatsApp que a pessoa vê, atendida por uma pessoa da equipe ou pela agente de IA
+- passos: 1. Abra Ligações; 2. Em Em ligação agora, ache a ligação pelo nome do cliente; 3. Toque em Ouvir; 4. Acompanhe as barras de cada lado para ver que o som está chegando, e ajuste o volume; 5. Toque em Diminuir para usar o painel enquanto ouve, e em Abrir para voltar ao player; 6. Toque em Parar de ouvir quando terminar.
+- gotchas: o microfone nunca é usado, ninguém na ligação ouve quem está ouvindo; quem atende vê no cartão da ligação quem está ouvindo, o cliente não; cada escuta fica no histórico de auditoria da conta, com quem ouviu, quem atendia e por quanto tempo; até 3 pessoas ouvem a mesma ligação, e a quarta vê Já tem 3 ouvindo até alguém sair; na espera, o cliente está na música e quem ouve escuta a equipe conversando; só aparecem as ligações das caixas e das conversas que a pessoa vê; a caixa oficial do WhatsApp com pessoa atendendo ainda não deixa ouvir, e a linha diz Ouvir ainda não chegou aqui; quem está numa ligação não ouve outra, e atender uma ligação para a escuta sozinha; a faixa some quando não há ligação em andamento; no celular, os filtros do histórico ficam no botão Filtrar.
+- nav_target: `calls_dashboard_index`
+
 ### contatos_ativos_agora
 - titulo: Ver quem está no site neste momento
 - rota: contacts_dashboard_active

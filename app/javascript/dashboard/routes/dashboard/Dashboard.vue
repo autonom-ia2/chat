@@ -30,6 +30,11 @@ const JanelaDaLigacaoWaha = defineAsyncComponent(
   () => import('dashboard/components-next/call/waha/JanelaDaLigacaoWaha.vue')
 );
 
+// #3890: o player de quem ouve uma ligação ao vivo segue a pessoa pelo painel.
+const PlayerDaEscuta = defineAsyncComponent(
+  () => import('dashboard/components-next/Calls/escuta/PlayerDaEscuta.vue')
+);
+
 const CrmFollowUpReminderModal = defineAsyncComponent(
   () => import('dashboard/components/crm/CrmFollowUpReminderModal.vue')
 );
@@ -67,6 +72,7 @@ export default {
     GuideHighlight,
     FloatingCallWidget,
     JanelaDaLigacaoWaha,
+    PlayerDaEscuta,
     CrmFollowUpReminderModal,
     EmailCampaignAiToast,
     MobileSidebarLauncher,
@@ -236,6 +242,7 @@ export default {
       <template v-if="!showUpgradePage">
         <FloatingCallWidget v-if="hasActiveCall || hasIncomingCall" />
         <JanelaDaLigacaoWaha />
+        <PlayerDaEscuta />
         <CrmFollowUpReminderModal />
         <EmailCampaignAiToast />
       </template>

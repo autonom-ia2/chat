@@ -26,6 +26,7 @@ import {
   textoDeChamando,
 } from './saidaDaLigacao';
 import AcoesDaSaida from './AcoesDaSaida.vue';
+import { listaDeNomes } from 'dashboard/components-next/Calls/escuta/escuta';
 
 const props = defineProps({
   estado: { type: String, required: true },
@@ -91,6 +92,10 @@ const props = defineProps({
   ficouOcupado: { type: String, default: '' },
   // Ligação feita pelo atendente (#3509, saidaDaLigacao.js): { podeReconectar, quemReconecta, outra }.
   saida: { type: Object, default: null },
+  // #3890: quem está ouvindo esta ligação, sem falar (nomes). Quem atende sempre sabe.
+  ouvintes: { type: Array, default: () => [] },
+  // #3890: quem recebe este toque está ouvindo outra ligação; ao atender, a escuta para sozinha.
+  escutando: { type: Boolean, default: false },
 });
 
 const emit = defineEmits([
@@ -120,11 +125,27 @@ const emit = defineEmits([
   'saida',
 ]);
 
-const { t } = useI18n();
+const { t, locale } = useI18n();
 const tx = (chave, valores) => t(`LIGACAO_NO_PAINEL.CARTAO.${chave}`, valores);
 
 const e = computed(() => props.estado);
 const tocando = computed(() => e.value === ESTADOS.TOCANDO);
+// #3890: "Marina está ouvindo, sem falar." / "Marina e Pedro estão ouvindo, sem falar."
+const quemOuve = computed(() =>
+  props.ouvintes.length
+    ? t(
+        'LIGACAO_NO_PAINEL.ESCUTA.NO_CARTAO',
+        { nomes: listaDeNomes(props.ouvintes, locale.value) },
+        props.ouvintes.length
+      )
+    : ''
+);
+// O que o leitor de tela anuncia: quem começou a ouvir, ou que o último saiu (o texto vazio não seria lido).
+const anuncioDeOuvintes = ref(quemOuve.value);
+watch(quemOuve, (novo, antigo) => {
+  anuncioDeOuvintes.value =
+    novo || (antigo ? t('LIGACAO_NO_PAINEL.ESCUTA.NINGUEM_MAIS_OUVINDO') : '');
+});
 const abrindo = computed(() => e.value === ESTADOS.ABRINDO_MICROFONE);
 const emLigacao = computed(() => e.value === ESTADOS.EM_LIGACAO);
 const reconectando = computed(() => e.value === ESTADOS.RECONECTANDO);
@@ -690,7 +711,17 @@ const BOTAO = 'flex-1 !h-11';
     role="region"
     :aria-label="tx('TIPO')"
   >
+    <!-- #3890: com alguém ouvindo, o fone roxo toma o lugar do ponto verde -->
     <span
+      v-if="quemOuve"
+      class="shrink-0 text-n-iris-11"
+      :title="quemOuve"
+      aria-hidden="true"
+    >
+      <Icon icon="i-ph-headphones-bold" class="size-4" />
+    </span>
+    <span
+      v-else
       class="size-2 rounded-full bg-n-teal-10 animate-pulse shrink-0"
       aria-hidden="true"
     />
@@ -702,6 +733,8 @@ const BOTAO = 'flex-1 !h-11';
     <span class="text-sm tabular-nums text-n-teal-11 shrink-0">
       {{ duracao }}
     </span>
+    <!-- Avisa o leitor de tela quando alguém começa ou para de ouvir -->
+    <p class="sr-only" aria-live="polite">{{ anuncioDeOuvintes }}</p>
     <Icon
       v-if="silenciado"
       icon="i-ph-microphone-slash-bold"
@@ -789,6 +822,24 @@ const BOTAO = 'flex-1 !h-11';
         {{ selo.texto }}
       </span>
     </div>
+
+    <!-- #3890: quem está ouvindo, sem falar (só quem atende vê); o leitor de tela ouve pela região do fim do cartão -->
+    <p
+      v-if="quemOuve"
+      class="mb-0 -mt-1 flex items-center gap-2 text-sm text-n-iris-11"
+      aria-hidden="true"
+    >
+      <Icon icon="i-ph-headphones-bold" class="size-4 shrink-0" />
+      <span class="min-w-0">{{ quemOuve }}</span>
+    </p>
+    <!-- #3890: quem está ouvindo outra ligação sabe que atender para a escuta -->
+    <p
+      v-if="tocando && escutando"
+      class="mb-0 -mt-1 flex items-center gap-2 text-sm text-n-iris-11"
+    >
+      <Icon icon="i-ph-headphones-bold" class="size-4 shrink-0" />
+      <span class="min-w-0">{{ t('LIGACAO_NO_PAINEL.ESCUTA.CHEGOU') }}</span>
+    </p>
 
     <!-- Colega recebendo: quem passou e o contexto da conversa -->
     <div v-if="tocando && souQuemRecebe" class="flex flex-col gap-3">
@@ -1406,5 +1457,8 @@ const BOTAO = 'flex-1 !h-11';
         @click="emit('diminuir')"
       />
     </div>
+    <!-- #3890: o aviso de quem começou a ouvir, numa região sempre montada (a que nasce junto com o texto pode não ser
+         lida) -->
+    <p class="sr-only" aria-live="polite">{{ anuncioDeOuvintes }}</p>
   </div>
 </template>

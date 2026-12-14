@@ -52,6 +52,11 @@ export const daLigacao = data => ({
   silenciado: false,
   foneTrocado: false,
   progresso: 0,
+  // Quem está ouvindo a ligação, sem falar (#3890): [{ userId, nome }].
+  ouvintes: (data.ouvintes || []).map(o => ({
+    userId: o.user_id,
+    nome: o.nome,
+  })),
   // Espera e passar para colega (#3512). O motor da caixa sabe pôr em espera: sem isso, os botões não aparecem.
   espera: data.espera === true,
   podePassar: data.pode_passar === true,
@@ -399,6 +404,16 @@ export const useLigacoesWahaStore = defineStore('ligacoesWaha', {
           ligacao.inicio || data.duration_seconds > 0 ? duracao : null,
         pequeno: false,
       });
+    },
+
+    // #3890: a lista de quem está ouvindo mudou.
+    ouvintes(data) {
+      const ligacao = this.ligacoes.find(l => l.id === data.id);
+      if (!ligacao) return;
+      ligacao.ouvintes = (data.ouvintes || []).map(o => ({
+        userId: o.user_id,
+        nome: o.nome,
+      }));
     },
 
     mudar(id, mudancas) {

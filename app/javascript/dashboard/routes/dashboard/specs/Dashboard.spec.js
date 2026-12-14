@@ -136,6 +136,7 @@ describe('Dashboard', () => {
           CopilotContainer: true,
           FloatingCallWidget: true,
           JanelaDaLigacaoWaha: true,
+          PlayerDaEscuta: true,
           AddAccountModal: true,
           WootKeyShortcutModal: true,
           // Fork-only children that read the Vuex store; the spec mounts

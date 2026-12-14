@@ -15,6 +15,8 @@ import { useRoute, useRouter } from 'vue-router';
 import { useStore } from 'vuex';
 import { useWindowSize } from '@vueuse/core';
 import { emitter } from 'shared/helpers/mitt';
+import { BUS_EVENTS } from 'shared/constants/busEvents';
+import { useEmitter } from 'dashboard/composables/emitter';
 import { ESCREVER_PARA_O_CLIENTE } from 'dashboard/components-next/conversa-canal/ligacao/ligacao';
 import { ABRIR_MODELOS_DO_WHATSAPP } from 'dashboard/components-next/conversa-canal/pele';
 import { sairDaSelecao } from 'dashboard/components-next/conversa-canal/encaminhar/selecaoParaEncaminhar';
@@ -36,6 +38,7 @@ import {
   useLigacoesWahaStore,
 } from 'dashboard/stores/ligacoesWaha';
 import CartaoDaLigacao from './CartaoDaLigacao.vue';
+import { useEscutaStore } from 'dashboard/stores/escuta';
 import { lugarNaConversa, saiDaConversa } from './lugarDaLigacao';
 import {
   AINDA_TOCANDO,
@@ -79,6 +82,7 @@ const SOMEM_SOZINHOS = [
 const LIMITE_DO_TOQUE_MS = 3 * 60 * 1000;
 
 const ligacoes = useLigacoesWahaStore();
+const escuta = useEscutaStore();
 const { t } = useI18n();
 const route = useRoute();
 const router = useRouter();
@@ -892,6 +896,19 @@ const buscarOQueToca = async () => {
   }
 };
 
+// #3890: a internet caiu e voltou no meio da ligação. O aviso de quem
+// começou ou parou de ouvir pode ter se perdido: relê a lista no servidor.
+useEmitter(BUS_EVENTS.WEBSOCKET_RECONNECT_COMPLETED, async () => {
+  const id = ligacoes.emCurso?.id;
+  if (!id) return;
+  try {
+    const { data } = await LigacoesWahaAPI.ativa();
+    if (data?.id === id) ligacoes.ouvintes({ id, ouvintes: data.ouvintes });
+  } catch (_) {
+    // Sem a releitura, a lista se acerta no próximo aviso de quem ouve.
+  }
+});
+
 // A página recarregou no meio da ligação: volta para ela.
 onMounted(async () => {
   if (!sessionStorage.getItem(MARCA_DA_LIGACAO)) {
@@ -981,6 +998,8 @@ const lugar = computed(() => {
           :sou-dona="souDona(ligacao)"
           :agente-ia="ligacao.agenteIa"
           :saida="ligacao.saida || null"
+          :ouvintes="(ligacao.ouvintes || []).map(o => o.nome)"
+          :escutando="Boolean(escuta.ouvindoId)"
           @atender="atender(ligacao)"
           @tentar-de-novo="atender(ligacao)"
           @recusar="recusar(ligacao)"

@@ -1,8 +1,10 @@
 <script setup>
 import { computed, ref } from 'vue';
 import { OnClickOutside } from '@vueuse/components';
+import { useWindowSize } from '@vueuse/core';
 import { useI18n } from 'vue-i18n';
 import Button from 'dashboard/components-next/button/Button.vue';
+import ChoiceSelect from 'dashboard/components-next/choice-select/ChoiceSelect.vue';
 import DropdownMenu from 'dashboard/components-next/dropdown-menu/DropdownMenu.vue';
 import Icon from 'dashboard/components-next/icon/Icon.vue';
 import Avatar from 'dashboard/components-next/avatar/Avatar.vue';
@@ -31,6 +33,11 @@ const props = defineProps({
   comAgenteIa: {
     type: Boolean,
     default: false,
+  },
+  // #3890: com a faixa "Em ligação agora" acima, os filtros ganham o título "Histórico" (valem só para ele).
+  titulo: {
+    type: String,
+    default: '',
   },
 });
 
@@ -159,135 +166,309 @@ const applyMoreFilter = ({ action, value }) => {
   openMenu.value = null;
   if (action === 'inbox') inboxId.value = value;
 };
+
+const totalLabel = computed(() =>
+  props.totalCount === null
+    ? t('LIGACAO_NO_PAINEL.PAGINA.TODAS')
+    : t('LIGACAO_NO_PAINEL.PAGINA.TODAS_CONTAGEM', { count: props.totalCount })
+);
+
+// #3890 (decisão 7): no celular, os filtros viram um botão "Filtrar" que abre uma gaveta com as três escolhas.
+const { width } = useWindowSize();
+const celular = computed(() => width.value < 768);
+const gavetaAberta = ref(false);
+const TODAS = '';
+const txFiltro = chave => t(`LIGACAO_NO_PAINEL.ESCUTA.${chave}`);
+
+const opcoesDeAtividade = computed(() => [
+  { value: TODAS, label: t('LIGACAO_NO_PAINEL.PAGINA.TODAS') },
+  ...[...baseActivities.value, ...OTHER_ACTIVITIES].map(value => ({
+    value,
+    label: activityLabel(value),
+  })),
+]);
+const opcoesDeCaixa = computed(() => [
+  { value: TODAS, label: txFiltro('FILTRO_TODAS_CAIXAS') },
+  ...props.inboxes.map(inbox => ({ value: inbox.id, label: inbox.name })),
+]);
+const opcoesDePessoa = computed(() => [
+  { value: TODAS, label: txFiltro('FILTRO_QUALQUER_PESSOA') },
+  ...props.agents.map(agent => ({ value: agent.id, label: agent.name })),
+]);
+
+// A gaveta fala '' para "todas"; os filtros da página, null.
+const naGaveta = modelo =>
+  computed({
+    get: () => modelo.value ?? TODAS,
+    set: valor => {
+      modelo.value = valor === TODAS ? null : valor;
+    },
+  });
+const atividadeNaGaveta = naGaveta(activity);
+const caixaNaGaveta = naGaveta(inboxId);
+const pessoaNaGaveta = naGaveta(assigneeId);
+
+const filtrosLigados = computed(
+  () =>
+    [
+      activity.value,
+      inboxId.value,
+      props.showAssignee && assigneeId.value,
+    ].filter(Boolean).length
+);
 </script>
 
 <template>
-  <div class="flex flex-wrap items-center justify-between gap-3">
-    <div class="flex flex-wrap items-center gap-2">
-      <span v-if="!activity" class="text-heading-3 text-n-slate-11 shrink-0">
+  <div
+    :class="
+      celular
+        ? 'flex flex-col gap-3'
+        : 'flex flex-wrap items-center justify-between gap-3'
+    "
+  >
+    <!-- Celular: um botão "Filtrar" e a gaveta com as escolhas -->
+    <template v-if="celular">
+      <div class="flex items-center gap-3">
+        <!-- com um filtro escolhido, o nome dele fica no lugar do título: o filtro não some de vista -->
+        <span
+          v-if="titulo && !activity"
+          class="text-sm font-medium text-n-slate-12 flex-1 min-w-0 truncate"
+        >
+          {{ titulo }}
+        </span>
+        <span
+          v-else
+          class="text-heading-3 text-n-slate-11 flex-1 min-w-0 truncate"
+        >
+          {{ activity ? activeChipLabel : totalLabel }}
+        </span>
+        <Button
+          variant="outline"
+          :color="filtrosLigados ? 'blue' : 'slate'"
+          icon="i-lucide-sliders-horizontal"
+          class="!h-11 !px-3 shrink-0"
+          :aria-expanded="gavetaAberta ? 'true' : 'false'"
+          aria-controls="gaveta-dos-filtros"
+          @click="gavetaAberta = !gavetaAberta"
+        >
+          {{ txFiltro('FILTRAR') }}
+          <span
+            v-if="filtrosLigados"
+            class="px-1.5 rounded-md text-label-small bg-n-blue-3 text-n-blue-11 tabular-nums"
+          >
+            {{ filtrosLigados }}
+          </span>
+        </Button>
+      </div>
+      <div
+        v-if="gavetaAberta"
+        id="gaveta-dos-filtros"
+        role="group"
+        :aria-label="txFiltro('FILTRAR_TITULO')"
+        class="flex flex-col gap-3 p-3 rounded-xl bg-n-solid-2 outline outline-1 outline-n-weak"
+      >
+        <div class="flex flex-col gap-1 text-sm text-n-slate-12">
+          <span>{{ txFiltro('FILTRO_LIGACOES') }}</span>
+          <ChoiceSelect
+            v-model="atividadeNaGaveta"
+            :options="opcoesDeAtividade"
+            :aria-label="txFiltro('FILTRO_LIGACOES')"
+            variante="campo"
+          />
+        </div>
+        <div class="flex flex-col gap-1 text-sm text-n-slate-12">
+          <span>{{ txFiltro('FILTRO_CAIXA') }}</span>
+          <ChoiceSelect
+            v-model="caixaNaGaveta"
+            :options="opcoesDeCaixa"
+            :aria-label="txFiltro('FILTRO_CAIXA')"
+            variante="campo"
+          />
+        </div>
+        <div
+          v-if="showAssignee"
+          class="flex flex-col gap-1 text-sm text-n-slate-12"
+        >
+          <span>{{ txFiltro('FILTRO_PESSOA') }}</span>
+          <ChoiceSelect
+            v-model="pessoaNaGaveta"
+            :options="opcoesDePessoa"
+            :aria-label="txFiltro('FILTRO_PESSOA')"
+            variante="campo"
+          />
+        </div>
+        <Button
+          :label="txFiltro('PRONTO')"
+          color="slate"
+          class="!h-11"
+          @click="gavetaAberta = false"
+        />
+      </div>
+    </template>
+    <!-- Computador, com a faixa "Em ligação agora" acima: "Histórico" e as mesmas três escolhas do celular, numa linha -->
+    <div v-else-if="titulo" class="flex flex-wrap items-center gap-2">
+      <span class="text-sm font-medium text-n-slate-12 shrink-0 me-2">
+        {{ titulo }}
+      </span>
+      <ChoiceSelect
+        v-model="atividadeNaGaveta"
+        :options="opcoesDeAtividade"
+        :aria-label="txFiltro('FILTRO_LIGACOES')"
+        compact
+        fit-selected
+      />
+      <ChoiceSelect
+        v-model="caixaNaGaveta"
+        :options="opcoesDeCaixa"
+        :aria-label="txFiltro('FILTRO_CAIXA')"
+        compact
+        fit-selected
+      />
+      <ChoiceSelect
+        v-if="showAssignee"
+        v-model="pessoaNaGaveta"
+        :options="opcoesDePessoa"
+        :aria-label="txFiltro('FILTRO_PESSOA')"
+        compact
+        fit-selected
+      />
+      <span
+        v-if="totalCount !== null"
+        class="text-sm text-n-slate-11 tabular-nums ms-1"
+      >
         {{
-          totalCount === null
-            ? t('LIGACAO_NO_PAINEL.PAGINA.TODAS')
-            : t('LIGACAO_NO_PAINEL.PAGINA.TODAS_CONTAGEM', {
-                count: totalCount,
-              })
+          t(
+            'LIGACAO_NO_PAINEL.ESCUTA.CONTAGEM',
+            { count: totalCount },
+            totalCount
+          )
         }}
       </span>
-      <Button
-        v-else
-        variant="outline"
-        color="blue"
-        size="sm"
-        :icon="ACTIVITY_ICONS[activity]"
-        class="shrink-0 !h-7 !px-2"
-        @click="setActivity(null)"
-      >
-        {{ activeChipLabel }}
-        <Icon icon="i-lucide-x" />
-      </Button>
-      <div class="w-px h-3.5 mx-1 bg-n-strong shrink-0" />
-      <Button
-        v-for="chip in inactiveChips"
-        :key="chip"
-        variant="outline"
-        color="slate"
-        size="sm"
-        :icon="ACTIVITY_ICONS[chip]"
-        class="shrink-0 text-n-slate-11 !h-7 !px-2"
-        @click="setActivity(chip)"
-      >
-        <!-- #3606: no celular, o filtro da agente cabe na linha dos outros. -->
-        <template v-if="chip === 'agente_ia'">
-          <span class="sm:hidden">
-            {{ t('LIGACAO_NO_PAINEL.PAGINA.FILTRO_AGENTE_IA_CURTO') }}
-          </span>
-          <span class="hidden sm:inline">{{ activityLabel(chip) }}</span>
-        </template>
-        <template v-else>{{ activityLabel(chip) }}</template>
-      </Button>
-      <OnClickOutside
-        class="relative shrink-0"
-        @trigger="closeOnOutside('activity')"
-      >
-        <Button
-          variant="outline"
-          color="slate"
-          size="sm"
-          icon="i-lucide-phone"
-          class="!h-7 !px-2"
-          :class="
-            isOtherActivitySelected ? 'text-n-slate-12' : 'text-n-slate-11'
-          "
-          @click="toggleMenu('activity')"
-        >
-          {{ t('CALLS_PAGE.FILTERS.OTHER_ACTIVITY') }}
-          <Icon icon="i-lucide-chevron-down" class="text-n-slate-11" />
-        </Button>
-        <DropdownMenu
-          v-if="openMenu === 'activity'"
-          :menu-items="otherActivityItems"
-          class="mt-1 start-0 top-full w-44"
-          @action="setActivity($event.value)"
-        />
-      </OnClickOutside>
     </div>
-    <div class="flex items-center gap-2 shrink-0">
-      <OnClickOutside
-        v-if="showAssignee"
-        class="relative"
-        @trigger="closeOnOutside('assignee')"
-      >
+    <template v-else>
+      <div class="flex flex-wrap items-center gap-2">
+        <span v-if="!activity" class="text-heading-3 text-n-slate-11 shrink-0">
+          {{ totalLabel }}
+        </span>
         <Button
+          v-else
+          variant="outline"
+          color="blue"
+          size="sm"
+          :icon="ACTIVITY_ICONS[activity]"
+          class="shrink-0 !h-7 !px-2"
+          @click="setActivity(null)"
+        >
+          {{ activeChipLabel }}
+          <Icon icon="i-lucide-x" />
+        </Button>
+        <div class="w-px h-3.5 mx-1 bg-n-strong shrink-0" />
+        <Button
+          v-for="chip in inactiveChips"
+          :key="chip"
           variant="outline"
           color="slate"
           size="sm"
-          icon="i-woot-empty-assignee"
-          class="max-w-52 !h-7 !px-2"
-          :class="assigneeId ? 'text-n-slate-12' : 'text-n-slate-11'"
-          @click="toggleMenu('assignee')"
+          :icon="ACTIVITY_ICONS[chip]"
+          class="shrink-0 text-n-slate-11 !h-7 !px-2"
+          @click="setActivity(chip)"
         >
-          <template v-if="selectedAssignee" #icon>
-            <Avatar
-              :src="selectedAssignee.thumbnail"
-              :name="selectedAssignee.name"
-              :size="16"
-              rounded-full
-            />
+          <!-- #3606: no celular, o filtro da agente cabe na linha dos outros. -->
+          <template v-if="chip === 'agente_ia'">
+            <span class="sm:hidden">
+              {{ t('LIGACAO_NO_PAINEL.PAGINA.FILTRO_AGENTE_IA_CURTO') }}
+            </span>
+            <span class="hidden sm:inline">{{ activityLabel(chip) }}</span>
           </template>
-          <span class="truncate">{{ selectedAssigneeLabel }}</span>
-          <Icon icon="i-lucide-chevron-down" class="text-n-slate-11 shrink-0" />
+          <template v-else>{{ activityLabel(chip) }}</template>
         </Button>
-        <DropdownMenu
-          v-if="openMenu === 'assignee'"
-          :menu-items="assigneeItems"
-          show-search
-          class="mt-1 end-0 top-full w-56 max-h-72"
-          @action="setAssignee"
-        />
-      </OnClickOutside>
-      <OnClickOutside class="relative" @trigger="closeOnOutside('more')">
-        <Button
-          variant="outline"
-          size="sm"
-          icon="i-lucide-list-filter"
-          class="!h-7 !px-2"
-          :color="hasMoreFilters ? 'blue' : 'slate'"
-          :class="hasMoreFilters ? '' : 'text-n-slate-11'"
-          @click="toggleMenu('more')"
+        <OnClickOutside
+          class="relative shrink-0"
+          @trigger="closeOnOutside('activity')"
         >
-          {{ t('CALLS_PAGE.FILTERS.MORE_FILTERS') }}
-          <Icon
-            icon="i-lucide-chevron-down"
-            :class="hasMoreFilters ? '' : 'text-n-slate-11'"
+          <Button
+            variant="outline"
+            color="slate"
+            size="sm"
+            icon="i-lucide-phone"
+            class="!h-7 !px-2"
+            :class="
+              isOtherActivitySelected ? 'text-n-slate-12' : 'text-n-slate-11'
+            "
+            @click="toggleMenu('activity')"
+          >
+            {{ t('CALLS_PAGE.FILTERS.OTHER_ACTIVITY') }}
+            <Icon icon="i-lucide-chevron-down" class="text-n-slate-11" />
+          </Button>
+          <DropdownMenu
+            v-if="openMenu === 'activity'"
+            :menu-items="otherActivityItems"
+            class="mt-1 start-0 top-full w-44"
+            @action="setActivity($event.value)"
           />
-        </Button>
-        <DropdownMenu
-          v-if="openMenu === 'more'"
-          :menu-sections="moreFiltersSections"
-          class="mt-1 end-0 top-full w-56 max-h-80"
-          @action="applyMoreFilter"
-        />
-      </OnClickOutside>
-    </div>
+        </OnClickOutside>
+      </div>
+      <div class="flex items-center gap-2 shrink-0">
+        <OnClickOutside
+          v-if="showAssignee"
+          class="relative"
+          @trigger="closeOnOutside('assignee')"
+        >
+          <Button
+            variant="outline"
+            color="slate"
+            size="sm"
+            icon="i-woot-empty-assignee"
+            class="max-w-52 !h-7 !px-2"
+            :class="assigneeId ? 'text-n-slate-12' : 'text-n-slate-11'"
+            @click="toggleMenu('assignee')"
+          >
+            <template v-if="selectedAssignee" #icon>
+              <Avatar
+                :src="selectedAssignee.thumbnail"
+                :name="selectedAssignee.name"
+                :size="16"
+                rounded-full
+              />
+            </template>
+            <span class="truncate">{{ selectedAssigneeLabel }}</span>
+            <Icon
+              icon="i-lucide-chevron-down"
+              class="text-n-slate-11 shrink-0"
+            />
+          </Button>
+          <DropdownMenu
+            v-if="openMenu === 'assignee'"
+            :menu-items="assigneeItems"
+            show-search
+            class="mt-1 end-0 top-full w-56 max-h-72"
+            @action="setAssignee"
+          />
+        </OnClickOutside>
+        <OnClickOutside class="relative" @trigger="closeOnOutside('more')">
+          <Button
+            variant="outline"
+            size="sm"
+            icon="i-lucide-list-filter"
+            class="!h-7 !px-2"
+            :color="hasMoreFilters ? 'blue' : 'slate'"
+            :class="hasMoreFilters ? '' : 'text-n-slate-11'"
+            @click="toggleMenu('more')"
+          >
+            {{ t('CALLS_PAGE.FILTERS.MORE_FILTERS') }}
+            <Icon
+              icon="i-lucide-chevron-down"
+              :class="hasMoreFilters ? '' : 'text-n-slate-11'"
+            />
+          </Button>
+          <DropdownMenu
+            v-if="openMenu === 'more'"
+            :menu-sections="moreFiltersSections"
+            class="mt-1 end-0 top-full w-56 max-h-80"
+            @action="applyMoreFilter"
+          />
+        </OnClickOutside>
+      </div>
+    </template>
   </div>
 </template>
