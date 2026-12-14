@@ -2034,6 +2034,8 @@
       "TOGGLE_HELP": "Enabling SMTP will help the user to send email",
       "EDIT": {
         "SUCCESS_MESSAGE": "SMTP settings updated successfully",
+        "SUCCESS_ENVIO": "Sending password saved. Now tap Send again on the replies marked in the conversation.",
+        "VER_CONVERSAS": "See the conversations",
         "ERROR_MESSAGE": "Unable to update SMTP settings"
       },
       "ADDRESS": {
@@ -2050,7 +2052,9 @@
       },
       "PASSWORD": {
         "LABEL": "Password",
-        "PLACE_HOLDER": "Password"
+        "PLACE_HOLDER": "Password",
+        "LABEL_ENVIO": "Sending password",
+        "RECUSADA": "The email did not accept this password. Check the sending password or ask support for help."
       },
       "DOMAIN": {
         "LABEL": "Domain",

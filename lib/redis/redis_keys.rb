@@ -78,6 +78,8 @@ module Redis::RedisKeys
   EMAIL_ULTIMA_LEITURA = 'EMAIL_ULTIMA_LEITURA:%<channel_id>d'.freeze
   # #3793 PR 7 (q1) — desde quando a leitura da caixa falha de um jeito passageiro, sem nenhuma leitura boa no meio.
   EMAIL_INSTAVEL_DESDE = 'EMAIL_INSTAVEL_DESDE:%<channel_id>d'.freeze
+  # #3715 — o servidor de saída da caixa de senha recusou a senha: as respostas não saem (a leitura segue).
+  EMAIL_ENVIO_RECUSADO = 'EMAIL_ENVIO_RECUSADO:%<channel_id>d'.freeze
 
   ## Internal Installation related keys
   CHATWOOT_INSTALLATION_ONBOARDING = 'CHATWOOT_INSTALLATION_ONBOARDING'.freeze

@@ -59,6 +59,10 @@ describe('estadoDoCanal', () => {
     expect(
       estadoDoCanal(email({ email_motivo_da_queda: 'login_recusado' }))
     ).toBe(ESTADOS.EMAIL_PARADO);
+    // #3715: a leitura segue; só as respostas não saem.
+    expect(
+      estadoDoCanal(email({ email_motivo_da_queda: 'envio_recusado' }))
+    ).toBe(ESTADOS.EMAIL_NAO_SAI);
     expect(
       estadoDoCanal(
         email({

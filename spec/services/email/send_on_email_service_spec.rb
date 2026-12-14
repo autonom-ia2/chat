@@ -135,5 +135,56 @@ describe Email::SendOnEmailService do
         expect(message.reload.external_error).to eq(error_message)
       end
     end
+
+    # #3715: o servidor de saída da caixa recusou a senha.
+    context 'when the inbox SMTP server refuses the password' do
+      let(:email_channel) { create(:channel_email, account: account, smtp_enabled: true) }
+      let(:recusa) { Net::SMTPAuthenticationError.new('535 5.7.8 Authentication failed') }
+
+      before do
+        allow(mailer_context).to receive(:email_reply).with(message).and_return(delivery)
+        allow(ChatwootExceptionTracker).to receive(:new).and_return(instance_double(ChatwootExceptionTracker, capture_exception: true))
+      end
+
+      it 'marks the inbox, keeps reading and fails the reply with the step' do
+        allow(delivery).to receive(:deliver_now).and_raise(recusa)
+
+        service.perform
+
+        expect(email_channel.reload.motivo_do_aviso).to eq('envio_recusado')
+        expect(email_channel.reauthorization_required?).to be false
+        expect(message.reload.status).to eq('failed')
+        expect(message.external_error).to eq(I18n.t('errors.inboxes.envio_recusado'))
+        expect(ChatwootExceptionTracker).not_to have_received(:new)
+      end
+
+      it 'clears the mark when a reply goes out' do
+        email_channel.envio_recusado!
+        allow(delivery).to receive(:deliver_now).and_return(instance_double(Mail::Message, message_id: 'id@loja.test'))
+
+        service.perform
+
+        expect(email_channel.reload.envio_recusado?).to be false
+      end
+
+      it 'does not mark the inbox on a temporary refusal (454)' do
+        allow(delivery).to receive(:deliver_now).and_raise(Net::SMTPAuthenticationError.new('454 4.7.0 Temporary authentication failure'))
+
+        service.perform
+
+        expect(email_channel.reload.envio_recusado?).to be false
+        expect(message.reload.status).to eq('failed')
+      end
+
+      it 'does not mark the inbox when the platform sends for it' do
+        email_channel.update!(smtp_enabled: false)
+        allow(delivery).to receive(:deliver_now).and_raise(recusa)
+
+        service.perform
+
+        expect(email_channel.reload.envio_recusado?).to be false
+        expect(message.reload.external_error).to eq(recusa.message)
+      end
+    end
   end
 end

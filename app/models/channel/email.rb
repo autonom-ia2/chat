@@ -63,6 +63,8 @@ class Channel::Email < ApplicationRecord
   validates :forward_to_email, uniqueness: true
 
   before_validation :ensure_forward_to_email, on: :create
+  # #3715 — salvar outro servidor ou outra senha de saída apaga o aviso de envio recusado; o próximo envio confere.
+  after_update_commit :envio_ok!, if: :mudou_o_envio?
 
   def name
     'Email'
@@ -140,6 +142,29 @@ class Channel::Email < ApplicationRecord
     ::Redis::Alfred.get(motivo_da_queda_key) if reauthorization_required?
   end
 
+  # #3715 — o servidor de saída recusou a senha salva (Email::SendOnEmailService). A leitura continua: só as respostas
+  # não saem, por isso não é a marca de reconectar (ela pararia a leitura). Uma vez por queda, com o aviso urgente do
+  # Guia; um envio que passa, ou salvar outro servidor ou outra senha de saída, apaga. A leitura que volta não apaga.
+  def envio_recusado!
+    return unless ::Redis::Alfred.set(envio_recusado_key, Time.current.to_i, nx: true, ex: 30.days.to_i)
+
+    invalidate_inbox_cache
+    avisar_a_queda('envio_recusado')
+  end
+
+  def envio_recusado?
+    ::Redis::Alfred.get(envio_recusado_key).present?
+  end
+
+  def envio_ok!
+    invalidate_inbox_cache if ::Redis::Alfred.delete(envio_recusado_key).to_i.positive?
+  end
+
+  # O que a tela mostra: a queda da leitura vem antes, porque nada chega; sem ela, a resposta que não sai.
+  def motivo_do_aviso
+    motivo_da_queda || ('envio_recusado' if envio_recusado?)
+  end
+
   # #3794 — `acesso_revogado` (invalid_grant) só derruba na segunda vez seguida, em até 10 min: a primeira pode ser a
   # corrida com a rotação do refresh token da Microsoft, que o envio pelo Graph grava fora do lock da leitura.
   def queda_confirmada?(motivo)
@@ -196,12 +221,20 @@ class Channel::Email < ApplicationRecord
 
   private
 
-  def avisar_a_queda
+  def avisar_a_queda(motivo = motivo_da_queda)
     return if inbox.blank?
 
-    ::Autonomia::Guide::Entrega.new(account).email_parado!(inbox, motivo_da_queda)
+    ::Autonomia::Guide::Entrega.new(account).email_parado!(inbox, motivo)
   rescue StandardError => e
     Rails.logger.error("[EMAIL] aviso da queda falhou channel_id=#{id}: #{e.class}: #{e.message.to_s[0, 200]}")
+  end
+
+  def mudou_o_envio?
+    saved_changes.keys.any? { |campo| campo.start_with?('smtp_') }
+  end
+
+  def envio_recusado_key
+    format(::Redis::Alfred::EMAIL_ENVIO_RECUSADO, channel_id: id)
   end
 
   def instavel_key

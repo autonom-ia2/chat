@@ -283,6 +283,7 @@ en:
       connector_link: The WhatsApp API connection of an inbox is set by the platform and cannot be changed here.
       password_needed: Type the mail server password again to point the inbox to another server.
       servidor_recusado: This server address is not accepted. Check it with your email provider.
+      envio_recusado: 'The reply did not go out: the email did not accept the sending password. Whoever handles the channel enters the right one on the channel screen; then tap Send again.'
       bot_provider_conflict: 'Disconnect %{current_provider} before connecting %{requested_provider}'
       imap:
         socket_error: Please check the network connection, IMAP address and try again.
@@ -1062,6 +1063,7 @@ en:
           provedor:
             google: 'Google'
             microsoft: 'Microsoft'
+          envio_recusado: 'Replies from the inbox "%{caixa}" are not going out: the email did not accept the sending password. Emails keep arriving. On the channel screen, tap "Enter the sending password" and enter the right one. Do you want me to show you how?'
           servidor_recusado: 'Emails for the inbox "%{caixa}" stopped: the incoming or outgoing server saved for it is not accepted. On the channel screen, tap "Fix the server" and enter the right servers, which whoever handles your email can give you. Do you want me to show you how?'
         formato_da_data: '%m/%d/%Y'
         segredo_do_email_vencendo:

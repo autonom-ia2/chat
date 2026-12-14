@@ -107,9 +107,10 @@ const PROBLEMAS_COM_PONTO = [
   ESTADOS.PEDE_LOGIN,
   ESTADOS.OUTRO_NUMERO,
   ESTADOS.EMAIL_PARADO,
+  ESTADOS.EMAIL_NAO_SAI,
 ];
 // #3793 PR 7: os campos de "Para quem cuida da tecnologia" a que o cartão do e-mail leva (data-campo-do-aviso).
-const CAMPOS_DO_AVISO = ['senha', 'servidor'];
+const CAMPOS_DO_AVISO = ['senha', 'servidor', 'senha_de_envio'];
 import { useAgora } from 'dashboard/components-next/conversa-canal/useAgora';
 import {
   getInboxIconByType,

@@ -29,11 +29,13 @@ const meta = computed(() =>
 );
 
 // #3464: o limite de um dia é a janela da Meta. No WhatsApp por QR Code (WAHA) ela não
-// existe, e a caixa que cai na sexta pode voltar só na segunda: o botão continua.
+// existe, e a caixa que cai na sexta pode voltar só na segunda: o botão continua. O e-mail
+// também não tem janela (#3715): a senha de envio consertada dias depois reenvia a resposta.
 const semJanela = computed(
   () =>
-    inbox.value?.channelType === INBOX_TYPES.API &&
-    Boolean(inbox.value?.wahaProvider)
+    inbox.value?.channelType === INBOX_TYPES.EMAIL ||
+    (inbox.value?.channelType === INBOX_TYPES.API &&
+      Boolean(inbox.value?.wahaProvider))
 );
 
 const canRetry = computed(() => {

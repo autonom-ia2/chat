@@ -39,7 +39,7 @@ class Autonomia::Guide::TextoDoAviso
 
   # #3793 PR 7 (D4): cada motivo diz o passo, com o nome do botão da tela do canal. Sem motivo (o contador de falhas),
   # a caixa do Google ou da Microsoft pede para entrar de novo, como o cartão da tela.
-  MOTIVOS_DO_EMAIL = %w[chave_recusada acesso_revogado login_recusado servidor_recusado].freeze
+  MOTIVOS_DO_EMAIL = %w[chave_recusada acesso_revogado login_recusado servidor_recusado envio_recusado].freeze
 
   def email_parado(inbox, motivo)
     motivo = 'acesso_revogado' unless MOTIVOS_DO_EMAIL.include?(motivo)
