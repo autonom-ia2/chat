@@ -7,6 +7,8 @@ import PedirAjudaAEquipe from '../../canais/conectar/PedirAjudaAEquipe.vue';
 defineProps({
   caixa: { type: Object, required: true },
   salvando: { type: Boolean, default: false },
+  // #3766: quem sabe o que continua valendo diz isso no lugar do texto de sempre.
+  texto: { type: String, default: '' },
 });
 defineEmits(['tentar']);
 </script>
@@ -18,7 +20,9 @@ defineEmits(['tentar']);
     icone="i-lucide-circle-alert"
     alerta
     :titulo="$t('CANAIS_DE_ATENDIMENTO.CANAL.QUEM_ATENDE.NAO_SALVOU.TITULO')"
-    :texto="$t('CANAIS_DE_ATENDIMENTO.CANAL.QUEM_ATENDE.NAO_SALVOU.TEXTO')"
+    :texto="
+      texto || $t('CANAIS_DE_ATENDIMENTO.CANAL.QUEM_ATENDE.NAO_SALVOU.TEXTO')
+    "
   >
     <template #acoes>
       <BotaoDaJornada

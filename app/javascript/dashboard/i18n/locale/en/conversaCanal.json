@@ -629,7 +629,7 @@
         "ACAO_INDISPONIVEL": "This AI action is not available in email.",
         "PRECISA_DA_CONVERSA": "This AI action needs a conversation. In a new email, the AI only works on the text.",
         "TEXTO_LONGO": "The text is too long for the AI (up to {limite} characters). Improve it in parts.",
-        "SEM_RESPOSTA": "The AI didn't answer. Check that the account's AI key is connected in Settings → Integrations and try again.",
+        "SEM_RESPOSTA": "The AI didn't answer. Check that the account's AI is connected in Settings › Integrations › Account AI, or ask the account admin, and try again.",
         "FALHOU": "Couldn't reach the AI now. Your text is unchanged; try again in a moment.",
         "DEMOROU": "The AI took too long to answer. Your text is unchanged; try again.",
         "VARIAVEIS_MUDARAM": "Check the variables before accepting: the text had {antes} and the suggestion has {agora}.",

@@ -8,6 +8,7 @@ import Checkbox from 'dashboard/components-next/checkbox/Checkbox.vue';
 import ChoiceSelect from 'dashboard/components-next/choice-select/ChoiceSelect.vue';
 import SingleSelectDropdown from './components/SingleSelectDropdown.vue';
 import NextButton from 'dashboard/components-next/button/Button.vue';
+import PedirAjudaAEquipe from './canais/conectar/PedirAjudaAEquipe.vue';
 
 export default {
   components: {
@@ -16,6 +17,7 @@ export default {
     ChoiceSelect,
     SingleSelectDropdown,
     NextButton,
+    PedirAjudaAEquipe,
   },
   props: {
     inbox: {
@@ -38,6 +40,10 @@ export default {
       starttls: true,
       openSSLVerifyMode: 'none',
       authMechanism: 'login',
+      // #3715: o e-mail recusou a senha ao salvar; o aviso fica embaixo do campo, até a pessoa digitar.
+      erroDaSenha: '',
+      // #3715: salva a senha de envio com respostas paradas, a linha do próximo passo fica fixa (o aviso some sozinho).
+      envioSalvo: false,
       // #3669: a escolha de criptografia usa o ChoiceSelect do produto, não o rádio cru.
       encryptionProtocols: [
         { value: 'ssl', label: 'SSL/TLS' },
@@ -73,6 +79,15 @@ export default {
   },
   computed: {
     ...mapGetters({ uiFlags: 'inboxes/getUIFlags' }),
+    conversasDaCaixa() {
+      return {
+        name: 'inbox_dashboard',
+        params: {
+          accountId: this.$route.params.accountId,
+          inbox_id: this.inbox.id,
+        },
+      };
+    },
   },
   watch: {
     inbox() {
@@ -139,9 +154,30 @@ export default {
             smtp_authentication: this.authMechanism,
           },
         };
+        // As respostas que não saíram pela senha recusada esperam o Enviar de novo na conversa.
+        // Desligar o envio não conserta a senha: a linha de reenviar é só para quem salvou o envio ligado.
+        const naoSaia =
+          this.isSMTPEnabled &&
+          this.inbox.email_motivo_da_queda === 'envio_recusado';
+        this.erroDaSenha = '';
+        this.envioSalvo = false;
         await this.$store.dispatch('inboxes/updateInboxSMTP', payload);
-        useAlert(this.$t('INBOX_MGMT.SMTP.EDIT.SUCCESS_MESSAGE'));
+        if (naoSaia) this.envioSalvo = true;
+        // Com as respostas paradas, o aviso só confirma; o próximo passo fica na linha fixa, sem repetir.
+        useAlert(
+          naoSaia
+            ? this.$t('INBOX_MGMT.SMTP.EDIT.SUCCESS_ENVIO_CURTO')
+            : this.$t('INBOX_MGMT.SMTP.EDIT.SUCCESS_MESSAGE')
+        );
       } catch (error) {
+        if (error.codigo === 'saida_senha') {
+          this.erroDaSenha = this.$t('INBOX_MGMT.SMTP.PASSWORD.RECUSADA');
+          // O cursor volta ao campo: o próximo passo é digitar a senha certa.
+          this.$nextTick(() =>
+            this.$refs.campoDaSenha?.$el?.querySelector('input')?.focus()
+          );
+          return;
+        }
         useAlert(
           error.message || this.$t('INBOX_MGMT.SMTP.EDIT.ERROR_MESSAGE')
         );
@@ -193,14 +229,30 @@ export default {
           @blur="v$.login.$touch"
         />
         <woot-input
+          ref="campoDaSenha"
           v-model="password"
-          :class="{ error: v$.password.$error }"
+          data-campo-do-aviso="senha_de_envio"
+          :class="{ error: v$.password.$error || erroDaSenha }"
           class="w-full"
-          :label="$t('INBOX_MGMT.SMTP.PASSWORD.LABEL')"
+          :label="$t('INBOX_MGMT.SMTP.PASSWORD.LABEL_ENVIO')"
           :placeholder="$t('INBOX_MGMT.SMTP.PASSWORD.PLACE_HOLDER')"
           type="password"
           @blur="v$.password.$touch"
+          @input="erroDaSenha = ''"
         />
+        <!-- #3715: a senha recusada é anunciada e traz o pedido ao suporte pronto, sem beco sem saída. -->
+        <div v-if="erroDaSenha" class="flex flex-col items-start mb-3 -mt-2">
+          <p data-erro-da-senha role="alert" class="m-0 text-sm text-n-ruby-11">
+            {{ erroDaSenha }}
+          </p>
+          <PedirAjudaAEquipe
+            discreto
+            class="-mx-1"
+            prefixo="CANAIS_DE_ATENDIMENTO.CANAL.SUPORTE"
+            motivo="EMAIL_ENVIO_SENHA"
+            :caixa="inbox"
+          />
+        </div>
         <woot-input
           v-model="domain"
           :class="{ error: v$.domain.$error }"
@@ -238,6 +290,21 @@ export default {
         :is-loading="uiFlags.isUpdatingSMTP"
         :disabled="(v$.$invalid && isSMTPEnabled) || uiFlags.isUpdatingSMTP"
       />
+      <!-- A área de status existe sempre, para o leitor de tela anunciar quando a linha aparece. -->
+      <div role="status" class="flex flex-col items-start gap-1 mt-3">
+        <template v-if="envioSalvo">
+          <p data-envio-salvo class="m-0 text-sm text-n-teal-11">
+            {{ $t('INBOX_MGMT.SMTP.EDIT.SUCCESS_ENVIO') }}
+          </p>
+          <router-link
+            :to="conversasDaCaixa"
+            data-ver-conversas
+            class="inline-flex items-center text-sm font-medium underline min-h-11 text-n-teal-11"
+          >
+            {{ $t('INBOX_MGMT.SMTP.EDIT.VER_CONVERSAS') }}
+          </router-link>
+        </template>
+      </div>
     </form>
   </SettingsFieldSection>
 </template>

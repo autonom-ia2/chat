@@ -19,7 +19,11 @@
       "PRONTO_PARA_O_SITE": "Ready for your site",
       "QUALIDADE_BAIXA": "Working, low quality",
       "VER_SAUDE": "Needs attention",
-      "CONFERINDO": "Checking…"
+      "CONFERINDO": "Checking…",
+      "EMAIL_PARADO": "Email stopped",
+      "EMAIL_NAO_SAI": "Replies not going out",
+      "RECONECTANDO": "Reconnecting on its own",
+      "CHAVE_VENCE": "Key expires soon"
     },
     "TIPO": {
       "WHATSAPP_CELULAR": "WhatsApp on the phone",
@@ -127,7 +131,9 @@
       "CONFERIR_DE_NOVO": "Check again",
       "SAUDE_SEM_RESPOSTA": "Meta didn't answer just now. The channel keeps working; we just don't know Meta's rating. The screen asks again on its own every minute.",
       "SAUDE_AJUDA": "If it keeps happening, ask support for help: the request already carries the channel's details.",
-      "CONFERINDO": "Checking…"
+      "CONFERINDO": "Checking…",
+      "EMAIL_PARADO": "Email stopped. New emails are not arriving.",
+      "EMAIL_NAO_SAI": "Replies are not going out. Emails keep arriving."
     },
     "RESUMO": {
       "CONSERTANDO": "Besides these, {count} is being fixed by our team. | Besides these, {count} are being fixed by our team.",
@@ -1108,6 +1114,21 @@
             "DOIS": "{a} and {b}",
             "MAIS": "{nomes} and {n} more",
             "NAO_SALVO": "{quem} · not saved yet"
+          },
+          "SAIR": {
+            "TITULO": "You changed who answers in this channel and didn't save.",
+            "TITULO_NINGUEM": "You unchecked everyone and didn't save.",
+            "APOIO": "If you leave now, what was saved stays: {quem}.",
+            "APOIO_VAZIO": "If you leave now, the channel stays with no one from the team checked.",
+            "SALVAR": "Save and leave",
+            "MARCAR": "Check people",
+            "DESCARTAR": "Leave without saving",
+            "FICAR": "Stay here",
+            "APOIO_NINGUEM": "To save, check at least one person. If you leave, what was saved stays: {quem}."
+          },
+          "NAO_SALVOU": {
+            "TEXTO": "What was saved still applies: {quem}. Your checks are still here. It may be the internet.",
+            "TEXTO_VAZIO": "The channel still has no one checked. Your checks are still here. It may be the internet."
           }
         },
         "DIVISAO": {
@@ -1490,6 +1511,76 @@
           "TITULO": "Meta limited this number",
           "TEXTO": "Until Meta lifts it, this number's messages may not go out. Ask for a review in WhatsApp Manager, under Account quality. If someone else looks after your company's WhatsApp, send them this notice.",
           "BOTAO": "Open WhatsApp Manager"
+        },
+        "EMAIL": {
+          "PROVEDOR": {
+            "GOOGLE": {
+              "O": "Google",
+              "O_INICIO": "Google",
+              "NO": "in Google",
+              "COM": "with Google",
+              "SITE": "in Gmail"
+            },
+            "MICROSOFT": {
+              "O": "Microsoft",
+              "O_INICIO": "Microsoft",
+              "NO": "in Microsoft",
+              "COM": "with Microsoft",
+              "SITE": "in Outlook"
+            }
+          },
+          "ENTRAR": {
+            "TITULO": "{OProvedor} asked to sign in again",
+            "TEXTO": "New emails for {email} are kept {noProvedor}. Sign in again with that email account and we bring them all here.",
+            "TEXTO_SEM_PERMISSAO": "New emails for {email} are kept {noProvedor}. When someone signs in again with that email account, we bring them all here.",
+            "BOTAO": "Sign in {comOProvedor}"
+          },
+          "CHAVE": {
+            "RECUSADA": "{OProvedor} no longer accepts the key for this email",
+            "VENCEU": "The Microsoft key expired on {data}",
+            "TEXTO": "New emails for {email} are kept {noProvedor}. Renew the key: it takes 2 minutes on a computer, and we bring them all here.",
+            "TEXTO_SEM_PERMISSAO": "New emails for {email} are kept {noProvedor}. When someone renews the key, we bring them all here.",
+            "BOTAO": "Renew the key"
+          },
+          "SENHA": {
+            "TITULO": "The email did not accept the password saved here",
+            "TEXTO": "If the password for {email} changed, enter the new one here. We bring in everything that arrived while it was stopped.",
+            "TEXTO_SEM_PERMISSAO": "If the password for {email} changed, someone needs to enter the new one here. Then we bring in everything that arrived while it was stopped.",
+            "BOTAO": "Enter the new password"
+          },
+          "ENVIO": {
+            "TITULO": "Replies are not going out",
+            "TEXTO": "Emails keep arriving, but your replies are not going out: the email did not accept the sending password. Enter the right password, then tap Send again on the marked replies.",
+            "TEXTO_SEM_PERMISSAO": "Emails to {email} keep arriving, but replies are not going out: the email did not accept the sending password saved here.",
+            "BOTAO": "Enter the sending password"
+          },
+          "SERVIDOR": {
+            "TITULO": "Emails stopped",
+            "TEXTO": "The incoming or outgoing server saved here is not accepted. Ask whoever handles your email, or our support, for the right ones and enter them here. Emails for {email} come back right away.",
+            "TEXTO_SEM_PERMISSAO": "The incoming or outgoing server saved here is not accepted and needs to be fixed.",
+            "BOTAO": "Fix the server"
+          },
+          "INSTAVEL": {
+            "TITULO": "{OProvedor} is slow to respond",
+            "TITULO_SERVIDOR": "The email server is slow to respond",
+            "TEXTO": "{desde}, we keep trying on our own. No email is left behind, and you do not need to do anything.",
+            "DESDE_HOJE": "Since {hora}",
+            "DESDE_ONTEM": "Since yesterday at {hora}",
+            "DESDE_DIA": "Since {dia} at {hora}",
+            "LONGO": "{desde}, we have kept trying on our own. Emails stay saved {noProvedor}, but new ones only arrive here once {oProvedor} is back. Meanwhile, check urgent ones directly {noSite}. If it opens normally there, ask support for help.",
+            "LONGO_SERVIDOR": "{desde}, we have kept trying on our own. Emails stay saved on the server, but new ones only arrive here once it is back. Since it is taking long, it may be the incoming server: check it or ask support for help.",
+            "LONGO_SERVIDOR_SEM_PERMISSAO": "{desde}, we have kept trying on our own. Emails stay saved on the server, but new ones only arrive here once it is back. Since it is taking long, it may be the incoming server, and it needs to be checked.",
+            "BOTAO_SERVIDOR": "Check the server"
+          },
+          "VENCE": {
+            "TITULO": "The Microsoft key expires on {data}",
+            "TITULO_ESTIMADO": "The Microsoft key may expire around {data}",
+            "TEXTO": "After that, emails stop arriving. Renewing takes 2 minutes on a computer.",
+            "TEXTO_SEM_PERMISSAO": "After that, emails stop arriving. Renewing takes 2 minutes.",
+            "TEXTO_ESTIMADO": "We do not know the exact date. Renew now so emails do not stop: it takes 2 minutes on a computer.",
+            "TEXTO_ESTIMADO_SEM_PERMISSAO": "We do not know the exact date. Renewing now keeps emails from stopping, and it takes 2 minutes.",
+            "BOTAO": "Renew the key"
+          }
         }
       },
       "CODIGO": {
@@ -1522,7 +1613,11 @@
           "REGISTRO": "I couldn't register the message address with Meta again (tried more than once)",
           "AJUSTE": "a setting on the channel screen wouldn't save (tried more than once)",
           "APAGAR": "I couldn't delete a channel (tried more than once)",
-          "PERFIL": "I want to change the name or photo of the official WhatsApp profile"
+          "PERFIL": "I want to change the name or photo of the official WhatsApp profile",
+          "EMAIL_INSTAVEL": "the email inbox has not been able to read emails for over 2 hours",
+          "EMAIL_SERVIDOR": "the email inbox server address does not work, and I need the right address",
+          "EMAIL_ENVIO": "replies from the email inbox are not going out, because the email does not accept the sending password",
+          "EMAIL_ENVIO_SENHA": "the email does not accept the sending password I tried to save for the email inbox"
         }
       },
       "MAIS_AJUSTES": {
@@ -1611,16 +1706,28 @@
         },
         "TECNICO": {
           "TITULO": "For whoever looks after the technology",
-          "FRASE": "Codes, addresses and linked accounts. No need to touch day to day.",
+          "FRASE": "Codes, addresses and connected accounts. No need to touch day to day.",
           "SALVAR_ENDERECO": "Save address",
           "SO_ADMINISTRADOR": "The Meta account codes are only shown to the account administrator.",
           "ENDERECO_DA_API": "Address that receives the messages",
-          "CODIGO_SECRETO": "Secret code"
+          "CODIGO_SECRETO": "Secret code",
+          "INSTAGRAM": {
+            "ROTULO": "Connected account",
+            "POR": "Connected by {pessoa} on {data}",
+            "POR_QUEM_SAIU": "Connected on {data} by someone who left the team"
+          },
+          "TELEGRAM": {
+            "ROTULO": "Telegram bot",
+            "POR": "Connected by {pessoa} on {data}",
+            "POR_QUEM_SAIU": "Connected on {data} by someone who left the team",
+            "CODIGO_GUARDADO": "The bot's code is stored safely and isn't shown here."
+          }
         },
         "APAGAR": {
           "FRASE": "This channel's conversations disappear from the dashboard. Contacts stay.",
           "TROCAR": "Change phone or number",
-          "BOTAO": "Delete channel"
+          "BOTAO": "Delete channel",
+          "MESMO_NUMERO": "This channel uses the same number as another of your channels. If you no longer use this one, delete it here."
         }
       },
       "VOLTAR": "Back to Service channels"
@@ -1632,6 +1739,10 @@
         "LISTA_NAO_CARREGA": "the channel list doesn't open, not even after tapping Load again",
         "TRAZER_CONVERSAS": "I couldn't bring the old WhatsApp conversations into the dashboard"
       }
+    },
+    "CANAL_SUMIU": {
+      "TITULO": "This channel no longer exists",
+      "TEXTO": "It may have been deleted. Here are your channels."
     }
   }
 }

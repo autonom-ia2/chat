@@ -155,6 +155,52 @@ describe('JanelaDaCobranca (#3719)', () => {
     expect(achar('[data-janela-itens]')).toBeNull();
   });
 
+  // #3849: na janela de parar, a recusa de quem não administra tem título curto e a mensagem do servidor embaixo.
+  it('stop window refused (403): short title and the server message, nothing else', async () => {
+    const parar = janela({ versao: 'v1:parar:xyz', botao: 'Parar a cobrança' });
+    api.plano.mockResolvedValue({
+      data: { payload: payload({ janelas: { parar } }) },
+    });
+    api.parar.mockRejectedValue({
+      response: {
+        status: 403,
+        data: { message: 'Nada mudou na cobrança. Quem decide é Ana Souza.' },
+      },
+    });
+    await montar('parar');
+
+    achar('[data-janela-confirmar]').click();
+    await flushPromises();
+
+    const recusa = achar('[data-janela-recusada]').textContent;
+    expect(recusa).toContain('Você não pode mais mudar a cobrança');
+    // O subtítulo da tentativa (o preço, o que vai acontecer) sai: o topo não contradiz a recusa.
+    expect(corpo().textContent).not.toContain('Confira antes de confirmar.');
+    expect(recusa).toContain(
+      'Nada mudou na cobrança. Quem decide é Ana Souza.'
+    );
+    expect(achar('[data-janela-confirmar]')).toBeNull();
+  });
+
+  // #3849: quem deixou de administrar a conta com a janela aberta recebe 403; a faixa atrás se atualiza também.
+  it('refused (403): reads the plan again so the page behind is up to date', async () => {
+    const atual = payload({ janelas: {} });
+    api.plano
+      .mockResolvedValueOnce({ data: { payload: payload() } })
+      .mockResolvedValueOnce({ data: { payload: atual } });
+    api.aceitar.mockRejectedValue({
+      response: { status: 403, data: { message: 'Só quem administra.' } },
+    });
+    const wrapper = await montar();
+
+    achar('[data-janela-confirmar]').click();
+    await flushPromises();
+
+    expect(api.plano).toHaveBeenCalledTimes(2);
+    expect(wrapper.emitted('atualizado')).toEqual([[atual]]);
+    expect(achar('[data-janela-recusada]')).not.toBeNull();
+  });
+
   it('network failure: says nothing was charged and tries again by itself', async () => {
     vi.useFakeTimers();
     api.plano.mockResolvedValue({ data: { payload: payload() } });
@@ -362,6 +408,41 @@ describe('PlanoNaPagina (#3719)', () => {
 
     expect(wrapper.get('[data-pedido-plano]').text()).toContain('Ana Souza');
     expect(wrapper.find('[data-acao-plano]').exists()).toBe(false);
+  });
+
+  // #3849: quem deixou de administrar com a janela aberta recebe 403. O plano relido traz `pode_mudar: false`, e a
+  // faixa passa a dizer quem administra, com o recado; a recusa continua na janela até a pessoa fechar.
+  it('after a 403, the banner follows the server: no button, who manages the account', async () => {
+    api.plano
+      .mockResolvedValueOnce({ data: { payload: payload() } })
+      .mockResolvedValueOnce({
+        data: {
+          payload: payload({
+            pode_mudar: false,
+            janelas: {},
+            quem_resolve: ['Ana Souza'],
+          }),
+        },
+      });
+    api.aceitar.mockRejectedValue({
+      response: { status: 403, data: { message: 'Só quem administra.' } },
+    });
+    const wrapper = mount(PlanoNaPagina, {
+      attachTo: document.body,
+      props: { agenteId: 7, nome: 'Bia', plano: payload() },
+    });
+    await flushPromises();
+
+    await wrapper.get('[data-acao-plano]').trigger('click');
+    await flushPromises();
+    achar('[data-janela-confirmar]').click();
+    await flushPromises();
+
+    expect(wrapper.find('[data-acao-plano]').exists()).toBe(false);
+    expect(wrapper.get('[data-pedido-plano]').text()).toContain('Ana Souza');
+    expect(achar('[data-janela-recusada]').textContent).toContain(
+      'Só quem administra'
+    );
   });
 
   it('without the names, still says who to ask', async () => {

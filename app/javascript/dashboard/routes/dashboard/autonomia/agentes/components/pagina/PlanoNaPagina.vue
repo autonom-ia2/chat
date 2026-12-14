@@ -1,5 +1,5 @@
 <script setup>
-import { onMounted, ref, watch } from 'vue';
+import { computed, onMounted, ref, watch } from 'vue';
 import { useAdmin } from 'dashboard/composables/useAdmin';
 import ContratadosAPI from 'dashboard/api/autonomia/contratados';
 import FaixaDoPlano from './FaixaDoPlano.vue';
@@ -34,6 +34,10 @@ const emit = defineEmits(['atualizado', 'senha']);
 
 const { isAdmin } = useAdmin();
 const atual = ref(props.plano);
+// #3849: a faixa obedece ao servidor (`pode_mudar`, que vem com o plano relido). O papel da store é o de quando a
+// página abriu: quem deixou de administrar com a janela aberta recebe 403, e a faixa passa a dizer quem administra,
+// com o recado. A janela continua montada por `isAdmin`, para a recusa não sumir antes de ser lida.
+const admin = computed(() => atual.value?.pode_mudar ?? isAdmin.value);
 const quemResolve = ref([]);
 const janela = ref(null);
 // O OK tocado na pausa: a faixa diz uma vez que o agente voltou, em vez de sumir na linha discreta.
@@ -73,7 +77,7 @@ onMounted(async () => {
     v-if="mostraFaixa(atual)"
     :plano="atual"
     :nome="nome"
-    :admin="isAdmin"
+    :admin="admin"
     :quem-resolve="quemResolve"
     :voltou="voltou || voltouNoTopo"
     :na-cotacao="naCotacao"

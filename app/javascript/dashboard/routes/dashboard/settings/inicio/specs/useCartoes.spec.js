@@ -179,7 +179,7 @@ describe('useCartoes', () => {
       {
         id: 'chave_ia',
         status: 'pendente',
-        titulo: 'Conectar a chave da OpenAI',
+        titulo: 'Conectar a IA da conta',
       },
       { id: 'configuracoes', status: 'pendente', titulo: 'Criar etiquetas' },
     ];

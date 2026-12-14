@@ -924,7 +924,7 @@
           "GENERATE": "Gerar",
           "CANCEL": "Cancelar",
           "ERROR": "Não foi possível gerar o e-mail. Tente novamente.",
-          "NOT_CONFIGURED": "Configure a chave de IA do CRM em Conexões para usar este recurso.",
+          "NOT_CONFIGURED": "Conecte a IA da conta em Configurações › Integrações › IA da conta para usar este recurso.",
           "ASSETS_LABEL": "Recursos",
           "ASSETS_HINT": "Adicione imagens, um logo, um PDF ou um vídeo para a IA usar. Diga como cada recurso deve ser usado.",
           "ADD_IMAGE": "Imagem / Logo",
@@ -964,7 +964,7 @@
           "PERSUASIVE": "Mais persuasivo",
           "NO_TEXT": "Selecione um bloco com texto para melhorar.",
           "ERROR": "Não foi possível reescrever o texto. Tente novamente.",
-          "NOT_CONFIGURED": "Configure a chave de IA do CRM em Conexões para usar este recurso.",
+          "NOT_CONFIGURED": "Conecte a IA da conta em Configurações › Integrações › IA da conta para usar este recurso.",
           "HINT": "Clique num texto ou botão do e-mail para melhorar com IA."
         },
         "ADJUST_PREVIEW": {

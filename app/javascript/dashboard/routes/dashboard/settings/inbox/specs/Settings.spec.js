@@ -94,6 +94,107 @@ describe('Inbox Settings', () => {
     expect(chaves.filter(chave => !noMapa.has(chave))).toEqual([]);
   });
 
+  // #3763: o servidor passou a responder a quem só vê. No desenho novo ela tem a parte travada; a aba antiga só tem
+  // botões de mudar, e continua fora para ela.
+  it.each([
+    [true, false, true],
+    [false, true, true],
+    [false, false, false],
+  ])(
+    'WhatsApp API tab with new screen %s and inbox_manage %s',
+    (canalConectadoNovo, podeConectar, tem) => {
+      const contexto = {
+        $t: chave => chave,
+        isFeatureEnabledonAccount: () => false,
+        hybridAvailable: true,
+        canalConectadoNovo,
+        podeConectar,
+        leCelular24h: Settings.computed.leCelular24h.call({
+          canalConectadoNovo,
+          podeConectar,
+        }),
+        inbox: { channel_type: 'Channel::Whatsapp', coexistencia: true },
+      };
+      const chaves = Settings.computed.tabs.call(contexto).map(aba => aba.key);
+
+      expect(chaves.includes('whatsapp-api')).toBe(tem);
+    }
+  );
+
+  // #3763: o celular caiu ou é de outro número. Quem só vê não ganha o botão de conectar: lê a quem pedir.
+  it.each([
+    ['CAIU', { status: 'disconnected' }],
+    ['OUTRO', { connected: true, same_number: false }],
+  ])(
+    'top card for %s asks the admin when the person only sees',
+    (chave, dados) => {
+      const contexto = {
+        $t: c => c,
+        canalConectadoNovo: true,
+        mostraParte24h: true,
+        celular24h: dados,
+      };
+      const dono = Settings.computed.avisoDoCelular24h.call({
+        ...contexto,
+        podeConectar: true,
+      });
+      const soVe = Settings.computed.avisoDoCelular24h.call({
+        ...contexto,
+        podeConectar: false,
+      });
+
+      expect(dono.rotulo).toBe(`CANAL_24H.TOPO.${chave}_BOTAO`);
+      expect(dono.semPermissao).toBe(false);
+      expect(soVe.rotulo).toBe('');
+      expect(soVe.semPermissao).toBe(true);
+      expect(soVe.texto).toBe(
+        chave === 'CAIU'
+          ? 'CANAL_24H.TOPO.CAIU_TEXTO_SO_VER'
+          : 'CANAL_24H.TOPO.OUTRO_TEXTO'
+      );
+    }
+  );
+
+  // #3763: na tela antiga, quem só vê não tem a aba; a consulta ao motor não sai.
+  it.each([
+    [false, false, 0],
+    [true, false, 1],
+    [false, true, 1],
+  ])(
+    'asks the engine with new screen %s and inbox_manage %s',
+    async (canalConectadoNovo, podeConectar, vezes) => {
+      WhatsappHybridAPI.show.mockClear();
+      await Settings.methods.checkHybridAvailability.call({
+        isAWhatsAppCloudChannel: true,
+        leCelular24h: Settings.computed.leCelular24h.call({
+          canalConectadoNovo,
+          podeConectar,
+        }),
+        inbox: { id: 4 },
+        $route: { params: {} },
+      });
+
+      expect(WhatsappHybridAPI.show).toHaveBeenCalledTimes(vezes);
+    }
+  );
+
+  // #3763: dentro da parte, quem só vê não recebe o cartão do topo (a parte já diz); o selo segue com o alerta.
+  it('hides the 24h top card inside the part only for who only sees', () => {
+    const aviso = { estado: 'com_alerta', aba: 'depois-de-24-horas' };
+    const contexto = {
+      avisoDoTopo: aviso,
+      estadoNoTopo: 'com_alerta',
+      ehVisaoGeral: false,
+      parteAtual: 'depois-de-24-horas',
+    };
+    const noTopo = extra =>
+      Settings.computed.avisoNoTopo.call({ ...contexto, ...extra });
+
+    expect(noTopo({ soPodeVer: true })).toBeNull();
+    expect(noTopo({ soPodeVer: false })).toBe(aviso);
+    expect(noTopo({ soPodeVer: true, parteAtual: 'mais-ajustes' })).toBe(aviso);
+  });
+
   // #3669: a parte refeita (Quem atende) tem componente próprio; as abas de antes só voltam sem a flag.
   it('hides the old tabs of a redone part, and keeps them without the flag', () => {
     const partesDoCanal = [
@@ -521,6 +622,7 @@ describe('Inbox Settings', () => {
     WhatsappHybridAPI.show.mockRejectedValueOnce({ response });
     const context = {
       isAWhatsAppCloudChannel: true,
+      leCelular24h: true,
       inbox: { id: 7 },
       $route: { params: {} },
     };
@@ -535,6 +637,7 @@ describe('Inbox Settings', () => {
     const setTabFromRouteParam = vi.fn();
     const context = {
       isAWhatsAppCloudChannel: true,
+      leCelular24h: true,
       inbox: { id: 7 },
       $route: { params: { tab: 'whatsapp-api' } },
       setTabFromRouteParam,

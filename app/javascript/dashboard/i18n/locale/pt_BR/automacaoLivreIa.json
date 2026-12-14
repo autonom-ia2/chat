@@ -66,13 +66,13 @@
       "CUSTO": {
         "VALOR": "US$ {valor}",
         "VALOR_MENOS_DE": "menos de US$ {valor}",
-        "MEDIA": "Cerca de {custo} por vez, na chave de IA da sua conta.",
+        "MEDIA": "Cerca de {custo} por vez, pago direto à OpenAI.",
         "PRIMEIRA": "O custo aparece depois da primeira vez.",
         "POR_MENSAGEM": "Este passo roda a cada mensagem do cliente enquanto a automação espera: cada mensagem é uma ida paga à IA."
       },
       "TESTAR": {
         "BOTAO": "Testar este passo",
-        "DICA": "Roda em até 3 conversas que você vê e mostra o que faria. Não manda nada nem grava nada. Usa a chave de IA da sua conta.",
+        "DICA": "Roda em até 3 conversas que você vê e mostra o que faria. Não manda nada nem grava nada. Usa a IA da conta.",
         "RODANDO": "Testando…",
         "CONVERSA": "Conversa #{id}",
         "CONVERSA_DE": "Conversa #{id} · {nome}",
@@ -87,7 +87,7 @@
         "MOTIVOS": {
           "NADA_PARA_LER": "Não havia nada para a IA ler nesta conversa. A IA não foi chamada.",
           "IA_INDISPONIVEL": "A IA não respondeu a tempo. Tente de novo.",
-          "CHAVE_RECUSADA": "O provedor de IA recusou a chave da conta. Confira a chave nas integrações.",
+          "CHAVE_RECUSADA": "A OpenAI desconectou a IA da conta. Conecte de novo em Configurações › Integrações › IA da conta, ou peça a quem administra a conta.",
           "OUTRO": "A IA não conseguiu responder nesta conversa."
         }
       },

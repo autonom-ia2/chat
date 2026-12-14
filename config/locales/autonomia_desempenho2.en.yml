@@ -62,7 +62,7 @@ en:
           lido_por_amostra: We read a sample of the conversations in this period.
           sem_anuncio: This account has no ads connected.
           leitura_teto: The last automatic reading stopped at the daily AI spending limit. The rest goes into the next reading.
-          leitura_sem_ia: The automatic reading is not working on this account because the AI key is not connected.
+          leitura_sem_ia: The automatic reading is not working on this account because the account's AI is not connected.
           leitura_chave_recusada: The AI rejected this account's key. The automatic reading only comes back after the key is checked.
           leitura_erro: The last automatic reading stopped because of an error. The numbers show what was already read.
           leitura_pendentes: "Conversations waiting for the next AI reading: %{n}. The numbers stop before them."

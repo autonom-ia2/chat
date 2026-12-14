@@ -669,9 +669,9 @@
       "DESCRIPTION": "A busca desta conta devolve empresas fictícias, não resultados do Google. Fale com o suporte para ativar a busca real."
     },
     "AI_CREDENTIAL": {
-      "MISSING_TITLE": "Sem chave de IA do Kanban CRM",
-      "MISSING_DESCRIPTION": "A IA da prospecção usa só a chave da integração CRM Kanban AI desta conta. Sem ela, o enriquecimento traz apenas o que está no site do lead, sem resumo nem decisor.",
-      "CONFIGURE": "Configurar em Configurações > Integrações > CRM Kanban AI"
+      "MISSING_TITLE": "IA da conta não conectada",
+      "MISSING_DESCRIPTION": "A IA da prospecção usa a IA da conta. Sem ela conectada, o enriquecimento traz apenas o que está no site do lead, sem resumo nem decisor.",
+      "CONFIGURE": "Conectar a IA da conta"
     },
     "RESEARCH": {
       "STATES": {

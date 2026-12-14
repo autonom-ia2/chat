@@ -1,9 +1,9 @@
 <script setup>
-import { computed } from 'vue';
+import { computed, ref, watch } from 'vue';
 import { useI18n } from 'vue-i18n';
 import Button from 'dashboard/components-next/button/Button.vue';
 import { phoneLabel, PHASE_TONES } from './whatsappHybridState';
-import { useCelularDe24h } from './useCelularDe24h';
+import { useCelularDe24h, HELP_AFTER } from './useCelularDe24h';
 import WhatsappHybridHeroi from './components/WhatsappHybridHeroi.vue';
 import WhatsappHybridConnect from './components/WhatsappHybridConnect.vue';
 import WhatsappHybridPairing from './components/WhatsappHybridPairing.vue';
@@ -58,6 +58,21 @@ const {
   disconnect,
 } = useCelularDe24h({ inbox: props.inbox, tk });
 
+// #3868: no Preparando, a Ajuda só aparece depois de HELP_AFTER, como na parte nova: antes disso o "costuma levar até 10
+// minutos" e o link diziam coisas opostas.
+const preparandoDesde = ref(0);
+watch(phase, atual => {
+  if (atual === 'preparing' && !preparandoDesde.value) {
+    preparandoDesde.value = Date.now();
+  } else if (atual !== 'preparing') {
+    preparandoDesde.value = 0;
+  }
+});
+const ajudaNoPreparo = computed(
+  () =>
+    preparandoDesde.value > 0 && now.value - preparandoDesde.value >= HELP_AFTER
+);
+
 const statusLabel = computed(() =>
   ['loading', 'unavailable'].includes(phase.value)
     ? ''
@@ -110,27 +125,6 @@ const mostraLigacoes = computed(
             : tk('LOAD_RETRYING')
         }}
       </p>
-      <p
-        v-if="helpToo"
-        data-hybrid-help
-        class="mb-0 text-base leading-relaxed text-n-slate-12"
-      >
-        {{ t('INBOX_MGMT.WHATSAPP_HYBRID.HELP_AFTER_WAIT') }}
-      </p>
-      <PedirAjudaAEquipe
-        v-if="helpToo"
-        discreto
-        oficial
-        motivo="CONEXAO_SEM_RESPOSTA"
-        :caixa="inbox"
-      />
-      <p class="flex items-center gap-2 mb-0 text-sm text-n-slate-11">
-        <span
-          class="size-4 i-lucide-loader-circle animate-spin"
-          aria-hidden="true"
-        />
-        {{ tk('RETRYING_NOTE') }}
-      </p>
       <Button
         icon="i-lucide-refresh-cw"
         color="slate"
@@ -139,6 +133,16 @@ const mostraLigacoes = computed(
         :is-loading="retrying"
         :label="tk('RETRY')"
         @click="retry"
+      />
+      <!-- #3868: o mesmo link único da parte nova ("Está demorando?"), sem a frase acima que repetia o nome dele. -->
+      <PedirAjudaAEquipe
+        v-if="helpToo"
+        data-hybrid-help
+        discreto
+        oficial
+        motivo="CONEXAO_SEM_RESPOSTA"
+        :rotulo="t('CANAL_24H.FORA_DO_AR.DEMORANDO')"
+        :caixa="inbox"
       />
       <p class="mb-0 text-sm text-n-slate-11">
         {{ tk('OFFICIAL_KEEPS_WORKING') }}
@@ -183,11 +187,10 @@ const mostraLigacoes = computed(
           <p class="mb-0 text-base leading-relaxed text-n-slate-12">
             {{ tk('OFFICIAL_KEEPS_WORKING') }}
           </p>
-          <p class="mb-0 text-sm text-n-slate-11">
-            {{ tk('WAITING_IP.TEAM') }}
-          </p>
-          <!-- #3832: o link diz quando usar ("Está demorando?"), sem uma frase acima que repita o nome dele. -->
+          <!-- #3832: o link diz quando usar ("Está demorando?"), sem uma frase acima que repita o nome dele. #3868: só
+               depois de HELP_AFTER. -->
           <PedirAjudaAEquipe
+            v-if="ajudaNoPreparo"
             discreto
             oficial
             motivo="PREPARANDO_NUMERO"
@@ -296,6 +299,7 @@ const mostraLigacoes = computed(
           <WhatsappHybridDisconnect
             :is-busy="isBusy"
             :give-up="phase === 'preparing'"
+            :stopped="phase === 'stopped'"
             @confirm="disconnect"
           />
         </div>

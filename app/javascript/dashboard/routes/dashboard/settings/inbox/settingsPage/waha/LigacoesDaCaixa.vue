@@ -116,9 +116,13 @@ const ler = async () => {
     mostrar(data);
   } catch (erro) {
     lida.value = true;
-    if (hibrido.value && erro?.response?.status === 404) {
+    const status = erro?.response?.status;
+    // #3763: 401 é quem vê a caixa pelas configurações sem ser membro (o Pundit responde 401): as ligações não são
+    // dela, e o bloco some em vez de um "Tentar de novo" que nunca abre. Só o 404 (a conta sem ligações) avisa a
+    // parte: as ligações existem, e o aviso de desconectar continua dizendo que elas param junto.
+    if (hibrido.value && [401, 403, 404].includes(status)) {
       semLigacoes.value = true;
-      emit('semLigacoes');
+      if (status === 404) emit('semLigacoes');
       return;
     }
     situacao.value = 'erro_leitura';

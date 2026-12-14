@@ -125,7 +125,7 @@ describe('ChaveDaIaDaConta', () => {
     expect(push).toHaveBeenCalledWith('/app/accounts/1/agents/7');
   });
 
-  it('"Voltar sem ativar" volta para a página Ligações sem salvar nada', async () => {
+  it('"Voltar sem conectar" volta para a página Ligações sem salvar nada', async () => {
     const { wrapper, dispatch } = montar({ query: { voltar: 'ligacoes' } });
 
     expect(wrapper.text()).toContain(TEXTO.VEIO_DAS_LIGACOES);
@@ -153,7 +153,7 @@ describe('ChaveDaIaDaConta', () => {
     expect(dispatch['integrations/updateHook']).not.toHaveBeenCalled();
   });
 
-  it('chave recusada (o registro fica, a IA desligada): a saída continua "Voltar sem ativar"', () => {
+  it('chave recusada (o registro fica, a IA desligada): a saída continua "Voltar sem conectar"', () => {
     const { wrapper } = montar({
       hooks: [{ id: 5, status: true, settings: { api_key: 'sk-velha' } }],
       enabled: false,

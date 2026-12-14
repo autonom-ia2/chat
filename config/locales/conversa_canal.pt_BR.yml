@@ -10,7 +10,7 @@ pt_BR:
         moveu_lixeira: '%{user_name} moveu a conversa para a Lixeira.'
         spam_do_remetente: 'Foi para o Spam: este remetente está no Spam desta caixa.'
     ditado:
-      sem_ia: 'Para ditar, a IA precisa estar ligada. Peça para quem administra a conta conectar a chave da OpenAI em Configurações.'
+      sem_ia: 'Para ditar, falta conectar a IA da conta. Quem administra a conta conecta em Configurações › Integrações › IA da conta.'
       sem_audio: 'Não chegou o áudio. Grave de novo.'
       grande: 'O áudio ficou grande demais. Grave em partes menores.'
       vazio: 'Não deu para entender o que foi dito. Fale de novo, mais perto do microfone.'
