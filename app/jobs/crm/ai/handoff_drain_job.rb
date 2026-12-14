@@ -17,7 +17,7 @@
 # releitura da IA (#1975) não roda aqui: a rodada só grava a marca e enfileira o job.
 # A presença fica congelada durante a rodada:
 # quem entrar no meio dela recebe na rodada seguinte, 2 minutos depois.
-class Crm::Ai::HandoffDrainJob < ApplicationJob
+class Crm::Ai::HandoffDrainJob < ApplicationJob # rubocop:disable Metrics/ClassLength -- a releitura do #1975 usa a mesma #entrega_da_fila
   queue_as :scheduled_jobs
 
   # Conversas por rodada, as que esperam há mais tempo sem nova tentativa primeiro (`tentado_em` da marca, nunca
