@@ -1268,7 +1268,7 @@
           "NO_CODIGO_APOIO": "Por isso, o botão lá pode não mudar com o que você escolher aqui. Mande o código novo uma vez para quem cuida do site.",
           "NO_CODIGO_SO_VER": "Por isso, o botão no site pode não seguir o que está escolhido aqui. Para resolver, mande o código novo uma vez para quem cuida do site.",
           "MANDAR_CODIGO_NOVO": "Mandar código novo",
-          "SALVO_SO_AQUI": "Salvo. Para aparecer no site, falta colar o código novo.",
+          "SALVO_SO_AQUI": "Salvo. Se não mudar no site, falta colar o código novo.",
           "CODIGO_NOVO_PRONTO": "Pronto: o site já usa o código novo. O botão segue o que você escolher aqui."
         },
         "MANDAR": {

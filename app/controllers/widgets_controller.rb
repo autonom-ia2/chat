@@ -81,7 +81,9 @@ class WidgetsController < ActionController::Base
   # do iframe. Grava no máximo uma vez a cada dez minutos por canal e origem.
   def registrar_visto_no_site
     pagina = permitted_params[:cw_origin].presence || request.referer
-    Widget::VistoNoSiteService.new(web_widget: @web_widget, pagina: pagina, botao: permitted_params[:cw_bubble]).perform
+    Widget::VistoNoSiteService.new(
+      web_widget: @web_widget, pagina: pagina, botao: permitted_params[:cw_bubble], esquema_do_chat: request.scheme
+    ).perform
   end
 
   def allow_iframe_requests

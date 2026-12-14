@@ -4,8 +4,8 @@ describe Widget::VistoNoSiteJob do
   let(:web_widget) { create(:channel_widget) }
   let(:agora) { Time.zone.parse('2026-12-14 10:40:00') }
 
-  def gravar(origem: 'https://loja.example.com', botao: false)
-    described_class.perform_now(web_widget.id, origem, botao, agora.to_i)
+  def gravar(origem: 'https://loja.example.com', botao: false, quando: agora)
+    described_class.perform_now(web_widget.id, origem, botao, quando.to_i)
     web_widget.reload
   end
 
@@ -23,6 +23,13 @@ describe Widget::VistoNoSiteJob do
 
     gravar(origem: 'https://outra.example.com', botao: nil)
     expect(web_widget.site_bubble_in_code).to be_nil
+  end
+
+  it 'não volta para trás quando um sinal mais velho chega depois (o job que tentou de novo)' do
+    gravar(botao: false)
+    gravar(botao: true, quando: agora - 2.minutes)
+
+    expect(web_widget).to have_attributes(site_last_seen_at: agora, site_bubble_in_code: false)
   end
 
   it 'ignora a central de ajuda deste chat e o domínio da plataforma' do

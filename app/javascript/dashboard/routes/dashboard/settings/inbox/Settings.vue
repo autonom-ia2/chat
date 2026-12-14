@@ -1253,19 +1253,15 @@ export default {
     document.removeEventListener('visibilitychange', this.conferirChatNoSite);
   },
   methods: {
-    // #3687 e #3753 (A): a pessoa abre o site para conferir e volta para a aba, em qualquer parte do canal. Enquanto o
-    // chat não foi visto, ou o site está com o código antigo, busca o canal de novo: a visita dela já conta, e a tela
-    // fica verde sozinha. Falhou (sem internet)? A próxima volta à aba tenta de novo.
+    // #3687 e #3753 (A): a pessoa abre o site para conferir e volta para a aba, em qualquer parte do canal. Busca só o
+    // sinal de novo: a visita dela já conta, e a tela fica verde (ou mostra o aviso do código antigo) sozinha. Falhou
+    // (sem internet)? A próxima volta à aba tenta de novo. É uma leitura pequena, só na tela nova do canal.
     conferirChatNoSite() {
-      if (document.visibilityState !== 'visible' || !this.isAWebWidgetInbox)
-        return;
-      const esperando =
-        vistoNoSite(this.inbox).estado !== 'visto' ||
-        this.inbox.site_bubble_in_code === true;
-      if (esperando) this.buscarSinalDoSite();
+      if (document.visibilityState === 'visible') this.buscarSinalDoSite();
     },
     buscarSinalDoSite() {
-      if (!this.isAWebWidgetInbox || !this.inbox?.id) return;
+      if (!this.canalConectadoNovo || !this.isAWebWidgetInbox) return;
+      if (!this.inbox?.id) return;
       this.$store
         .dispatch('inboxes/atualizarSinalDoSite', this.inbox.id)
         .catch(() => {});

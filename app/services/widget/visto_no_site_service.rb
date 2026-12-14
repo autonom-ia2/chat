@@ -2,10 +2,12 @@
 # quando, e se o código colado lá traz o botão do chat escrito nele. A tela do canal mostra "visto no seu site" e, só aos
 # sites com o botão no código, avisa que a escolha do painel pode não mudar o site até colarem o código novo.
 #
-# Roda no caminho do iframe, a cada página vista: aqui só há o Redis. Duas travas, nesta ordem:
+# Roda no caminho do iframe, a cada página vista: aqui só há o Redis. Duas travas, e o sinal só passa com as duas:
+# - por canal, origem e jeito do código (INTERVALO): a mesma página vista de novo não grava de novo, e não gasta a
+#   trava do canal;
 # - por canal (TETO_DO_CANAL): no máximo um sinal por minuto por canal, venha de que origem vier. O token do chat é
-#   público, e origens inventadas não multiplicam as escritas;
-# - por canal, origem e jeito do código (INTERVALO): a mesma página vista de novo não grava de novo.
+#   público, e origens inventadas não multiplicam as escritas. Perdeu para ela? A trava da origem é solta, e a próxima
+#   visita daquela origem (o código novo colado, por exemplo) tenta de novo.
 # O banco (a central de ajuda, a gravação) fica no Widget::VistoNoSiteJob, fora do tempo de resposta do chat.
 # O endereço completo da página nunca é guardado (pode trazer dado do visitante); só a origem.
 # É um sinal: falhar aqui nunca pode derrubar o chat no site do cliente.
@@ -20,18 +22,25 @@ class Widget::VistoNoSiteService
 
   # `pagina`: a origem que o SDK manda (`cw_origin`, `window.location.origin`) ou, no SDK antigo, o `Referer` do iframe.
   # O SDK manda a origem porque site com `Referrer-Policy: no-referrer` não manda o Referer, e nunca seria visto.
-  def initialize(web_widget:, pagina:, botao:)
+  # `esquema_do_chat`: o da própria página do chat (`/widget`). Domínio permitido sem esquema vale só para ele, como no CSP.
+  def initialize(web_widget:, pagina:, botao:, esquema_do_chat: 'https')
     @web_widget = web_widget
     @pagina = pagina
     @botao_no_codigo = BOTAO_NO_CODIGO[botao]
+    @esquema_do_chat = esquema_do_chat
   end
 
   def perform
     origem = origem_da_pagina
     return if origem.blank? || !pode_abrir_aqui?(origem)
-    # O teto do canal primeiro: uma origem nova que perdesse para ele ficaria calada pelos dez minutos da trava dela.
-    return unless trava(@web_widget.id.to_s, TETO_DO_CANAL)
-    return unless trava("#{@web_widget.id}::#{@botao_no_codigo.inspect}::#{Digest::SHA256.hexdigest(origem)[0, 16]}", INTERVALO)
+
+    da_origem = "#{@web_widget.id}::#{@botao_no_codigo.inspect}::#{Digest::SHA256.hexdigest(origem)[0, 16]}"
+    return unless trava(da_origem, INTERVALO)
+
+    unless trava(@web_widget.id.to_s, TETO_DO_CANAL)
+      Redis::Alfred.delete(chave(da_origem))
+      return
+    end
 
     Widget::VistoNoSiteJob.perform_later(@web_widget.id, origem, @botao_no_codigo, Time.current.to_i)
   rescue StandardError => e
@@ -40,8 +49,12 @@ class Widget::VistoNoSiteService
 
   private
 
-  def trava(chave, tempo)
-    Redis::Alfred.set("WIDGET::VISTO_NO_SITE::#{chave}", 1, nx: true, ex: tempo)
+  def trava(nome, tempo)
+    Redis::Alfred.set(chave(nome), 1, nx: true, ex: tempo)
+  end
+
+  def chave(nome)
+    "WIDGET::VISTO_NO_SITE::#{nome}"
   end
 
   def origem_da_pagina
@@ -56,19 +69,40 @@ class Widget::VistoNoSiteService
   end
 
   # Com domínios permitidos, o navegador só abre o chat neles (frame-ancestors): fora deles, o chat não apareceu, e
-  # contar a visita diria que está funcionando. Mesma regra do CSP: o domínio exato, ou "*.loja.com.br" para os de baixo.
+  # contar a visita diria que está funcionando. Mesma regra do CSP para esquema, domínio e porta: "loja.com.br" vale no
+  # esquema do chat e na porta padrão; "*.loja.com.br" para os de baixo; "loja.com.br:8443" ou ":*" para outra porta.
   def pode_abrir_aqui?(origem)
     permitidos = @web_widget.allowed_domains.to_s.split(',').map(&:strip).compact_blank
     return true if permitidos.empty?
 
-    host = URI.parse(origem).host
-    permitidos.any? { |permitido| mesmo_dominio?(host, permitido) }
+    uri = URI.parse(origem)
+    permitidos.any? { |permitido| combina?(uri, permitido) }
   end
 
-  def mesmo_dominio?(host, permitido)
-    dominio = permitido.delete_prefix('https://').delete_prefix('http://').split('/').first.to_s.split(':').first.to_s
-    return host.end_with?(dominio.delete_prefix('*')) if dominio.start_with?('*.')
+  def combina?(uri, permitido)
+    return true if permitido == '*'
 
-    host == dominio
+    esquema, resto = permitido.include?('://') ? permitido.split('://', 2) : [nil, permitido]
+    host, porta = resto.split('/').first.to_s.split(':', 2)
+    esquema_combina?(uri.scheme, esquema) && host_combina?(uri.host, host.to_s) && porta_combina?(uri, porta)
+  end
+
+  # Sem esquema, vale o do chat (o http aceita também o https). Com esquema, o mesmo, ou o https quando ele diz http.
+  def esquema_combina?(esquema_da_pagina, esquema)
+    esperado = esquema || @esquema_do_chat
+    esquema_da_pagina == esperado || (esperado == 'http' && esquema_da_pagina == 'https')
+  end
+
+  def host_combina?(host_da_pagina, host)
+    return host_da_pagina.end_with?(host.delete_prefix('*')) if host.start_with?('*.')
+
+    host_da_pagina == host
+  end
+
+  def porta_combina?(uri, porta)
+    return true if porta == '*'
+    return uri.port == PORTAS_PADRAO[uri.scheme] if porta.blank?
+
+    uri.port.to_s == porta
   end
 end

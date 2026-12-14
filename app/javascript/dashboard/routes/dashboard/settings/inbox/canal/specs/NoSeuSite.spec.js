@@ -600,7 +600,9 @@ describe('NoSeuSite', () => {
       await wrapper.find('[data-onde] [data-opcao="left"] input').setValue();
       await flushPromises();
       const botao = wrapper.find('[data-botao-do-chat]');
-      expect(botao.text()).toContain('falta colar o código novo');
+      expect(botao.text()).toContain(
+        'Se não mudar no site, falta colar o código novo'
+      );
       expect(botao.text()).not.toContain('Quem abrir seu site agora');
       expect(wrapper.find('[data-nao-mudou]').exists()).toBe(false);
       // A mensagem pede para apagar o código antigo e colar o novo no lugar.

@@ -267,24 +267,22 @@ describe('#actions', () => {
       site_bubble_in_code: true,
     };
 
-    it('merges only the three signal fields into the channel in the store', async () => {
-      axios.get.mockResolvedValue({
-        data: {
-          id: 9,
-          bubble_position: 'right',
-          site_last_seen_at: 200,
-          site_last_seen_origin: 'https://loja.example.com',
-          site_bubble_in_code: false,
-        },
-      });
+    it('commits only the signal of the channel in the store', async () => {
+      const data = {
+        id: 9,
+        bubble_position: 'right',
+        site_last_seen_at: 200,
+        site_last_seen_origin: 'https://loja.example.com',
+        site_bubble_in_code: false,
+      };
+      axios.get.mockResolvedValue({ data });
       await actions.atualizarSinalDoSite(
         { commit, state: { records: [naLoja] } },
         9
       );
-      expect(commit).toHaveBeenCalledWith(types.default.EDIT_INBOXES, {
-        ...naLoja,
-        site_last_seen_at: 200,
-        site_bubble_in_code: false,
+      expect(commit).toHaveBeenCalledWith(types.default.SET_SINAL_DO_SITE, {
+        inboxId: 9,
+        data,
       });
     });
 

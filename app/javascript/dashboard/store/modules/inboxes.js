@@ -176,20 +176,15 @@ export const actions = {
       return throwErrorMessage(error);
     }
   },
-  // #3687 e #3753 (A): só o sinal do chat do site (onde e quando apareceu, e se o código de lá traz o botão). Junta os
-  // três campos ao canal que está na loja na hora da resposta: uma escolha salva enquanto a busca ia e voltava não é
-  // desfeita, e uma resposta mais velha que a da loja não volta o sinal para trás.
+  // #3687 e #3753 (A): só o sinal do chat do site (onde e quando apareceu, e se o código de lá traz o botão). Troca os
+  // três campos no próprio canal da loja, sem trocar o objeto: os formulários que observam o canal não voltam ao que
+  // estava salvo (um domínio digitado e ainda não salvo fica), e uma resposta mais velha não volta o sinal para trás.
   atualizarSinalDoSite: async ({ commit, state: estado }, inboxId) => {
     const { data } = await InboxesAPI.show(inboxId);
     const atual = estado.records.find(registro => registro.id === inboxId);
     if (!atual) return;
     if ((data.site_last_seen_at || 0) < (atual.site_last_seen_at || 0)) return;
-    commit(types.default.EDIT_INBOXES, {
-      ...atual,
-      site_last_seen_at: data.site_last_seen_at,
-      site_last_seen_origin: data.site_last_seen_origin,
-      site_bubble_in_code: data.site_bubble_in_code,
-    });
+    commit(types.default.SET_SINAL_DO_SITE, { inboxId, data });
   },
   revalidate: async ({ commit }, { newKey }) => {
     try {
@@ -412,6 +407,13 @@ export const mutations = {
   [types.default.SET_INBOXES_ITEM]: MutationHelpers.setSingleRecord,
   [types.default.ADD_INBOXES]: MutationHelpers.create,
   [types.default.EDIT_INBOXES]: MutationHelpers.update,
+  [types.default.SET_SINAL_DO_SITE]($state, { inboxId, data }) {
+    const atual = $state.records.find(registro => registro.id === inboxId);
+    if (!atual) return;
+    atual.site_last_seen_at = data.site_last_seen_at;
+    atual.site_last_seen_origin = data.site_last_seen_origin;
+    atual.site_bubble_in_code = data.site_bubble_in_code;
+  },
   [types.default.DELETE_INBOXES]: MutationHelpers.destroy,
 };
 

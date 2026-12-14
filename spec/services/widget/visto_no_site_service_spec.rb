@@ -3,8 +3,8 @@ require 'rails_helper'
 describe Widget::VistoNoSiteService do
   let(:web_widget) { create(:channel_widget) }
 
-  def registrar(pagina: 'https://loja.example.com/produtos?cliente=ana', botao: 'channel')
-    described_class.new(web_widget: web_widget, pagina: pagina, botao: botao).perform
+  def registrar(pagina: 'https://loja.example.com/produtos?cliente=ana', botao: 'channel', esquema_do_chat: 'https')
+    described_class.new(web_widget: web_widget, pagina: pagina, botao: botao, esquema_do_chat: esquema_do_chat).perform
   end
 
   def soltar_travas
@@ -38,6 +38,22 @@ describe Widget::VistoNoSiteService do
     expect { registrar(botao: 'code') }.to have_enqueued_job(Widget::VistoNoSiteJob)
   end
 
+  it 'a mesma página vista de novo não gasta a vez do canal: o código novo colado logo depois passa' do
+    registrar
+    Redis::Alfred.delete("WIDGET::VISTO_NO_SITE::#{web_widget.id}")
+    registrar
+
+    expect { registrar(botao: 'code') }.to have_enqueued_job(Widget::VistoNoSiteJob)
+  end
+
+  it 'a origem que perdeu para o teto do canal tenta de novo na próxima visita' do
+    registrar
+    registrar(pagina: 'https://outra.example.com/')
+    Redis::Alfred.delete("WIDGET::VISTO_NO_SITE::#{web_widget.id}")
+
+    expect { registrar(pagina: 'https://outra.example.com/') }.to have_enqueued_job(Widget::VistoNoSiteJob)
+  end
+
   it 'ignora endereço vazio, inválido ou que não é de página web' do
     ['', nil, 'nao é url', 'file:///index.html', 'javascript:alert(1)'].each do |pagina|
       expect { registrar(pagina: pagina) }.not_to have_enqueued_job(Widget::VistoNoSiteJob)
@@ -51,6 +67,18 @@ describe Widget::VistoNoSiteService do
     expect { registrar(pagina: 'https://blog.parceiro.example.com/') }.to have_enqueued_job(Widget::VistoNoSiteJob)
     soltar_travas
     expect { registrar(pagina: 'https://loja.example.com/') }.to have_enqueued_job(Widget::VistoNoSiteJob)
+  end
+
+  it 'com domínios permitidos, segue a porta e o esquema como o navegador' do
+    web_widget.update!(allowed_domains: 'loja.example.com, http://teste.example.com, painel.example.com:8443')
+
+    expect { registrar(pagina: 'https://loja.example.com:8443/') }.not_to have_enqueued_job(Widget::VistoNoSiteJob)
+    expect { registrar(pagina: 'http://loja.example.com/') }.not_to have_enqueued_job(Widget::VistoNoSiteJob)
+    expect { registrar(pagina: 'https://painel.example.com:8443/') }.to have_enqueued_job(Widget::VistoNoSiteJob)
+    soltar_travas
+    expect { registrar(pagina: 'https://teste.example.com/') }.to have_enqueued_job(Widget::VistoNoSiteJob)
+    soltar_travas
+    expect { registrar(pagina: 'http://loja.example.com/', esquema_do_chat: 'http') }.to have_enqueued_job(Widget::VistoNoSiteJob)
   end
 
   it 'não derruba o chat se o Redis falhar' do
