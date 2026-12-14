@@ -9,7 +9,6 @@ import { intlLocale, relativeTime } from '../metaAdsHelpers';
 import { linhaDoResultado, nomeDoAutor } from './redes';
 import CaminhoResultado from './CaminhoResultado.vue';
 import SabeDoAgente from './SabeDoAgente.vue';
-import PedirCadastroDoInstagram from './PedirCadastroDoInstagram.vue';
 import { CONVITE, SO_SEGUIDOR } from './caminhoDoPrivado';
 import {
   NO_COMENTARIO,
@@ -30,9 +29,11 @@ import {
 // cabe, `can_send_private`): pede a confirmação com a prévia (CuidarComentarios) e o agente manda a mensagem com o texto e o
 // botão, como faria sozinho. No celular, "Ver na caixa" e "Pausar" ficam presos ao pé, ao lado do botão redondo do menu do painel.
 const props = defineProps({
-  // #3492: o caminho de conectar o Instagram de novo (useReconectar): { acao, botao, passo, erro, indo }. Sem ele, o
-  // caminho de sempre (a tela de conectar, para quem pode conectar canal).
-  reconexao: { type: Object, default: null },
+  // #3492: o Instagram recusou o privado, e o caminho (entrar de novo na mesma caixa) está no aviso do alto
+  // (AvisoDoInstagram): o cartão só diz quem ficou sem a mensagem e aponta para ele.
+  avisoNoAlto: { type: Boolean, default: false },
+  // #3492: o Instagram travou a leitura: nada sai, e o selo e "Ver na caixa" não fingem que está tudo andando.
+  semLeitura: { type: Boolean, default: false },
   // O Painel do servidor.
   data: { type: Object, required: true },
   // Aviso logo depois de ligar ('new') ou de pedir o "Ler e mandar" ('queued').
@@ -55,6 +56,7 @@ const emit = defineEmits([
   'change',
   'send-private',
   'connect',
+  'ver-aviso',
 ]);
 
 const { locale, t } = useI18n();
@@ -120,6 +122,7 @@ const quemSabe = computed(() => {
 });
 // O selo só diz "Sem responder" quando nada sai, em nenhuma rede. Parando só uma parte, o aviso embaixo diz qual.
 const parou = computed(() => {
+  if (props.semLeitura) return true;
   const redes = props.data.responders || [];
   return (
     redes.length > 0 && redes.every(rede => semNada(rede, noPrivado.value))
@@ -163,7 +166,9 @@ const ALERT_KINDS = ['complaint', 'unsure', 'not_caught'];
 const COM_RESPOSTA = { skipped: 'skipped_comment', older: 'older_comment' };
 const toSee = computed(() => props.data.to_see || []);
 // O azul fica no botão de cada cartão quando há comentários esperando: "Ver na caixa" só é o destaque quando a lista está vazia.
-const destaqueDaCaixa = computed(() => on.value && !toSee.value.length);
+const destaqueDaCaixa = computed(
+  () => on.value && !props.semLeitura && !toSee.value.length
+);
 // #3489: "Chamar no privado" no comentário que ficou com o dono (o servidor diz onde cabe: `can_send_private`), só para quem
 // pode mudar o cuidado. Enquanto o pedido está na fila, o botão dá lugar ao aviso; recusado, o aviso diz o que fazer e o botão
 // volta (como "Tentar de novo"), menos onde ele não ajuda: o aviso manda mudar o cuidado. O resto (a Meta recusou esta pessoa) o servidor decide, em `can_send_private`. Com a conexão vencida, um aviso só no topo
@@ -194,40 +199,23 @@ const conexao = computed(() => {
     nome: nomeDoAutor({ author: achado.autor, network: achado.network }),
   };
 });
-// No Instagram com uma caixa conhecida (#3492), o texto e o botão são os do caminho dela; sem caixa ('nova') e na Página,
-// os de sempre.
-const reconexaoAqui = computed(() =>
-  conexao.value?.network === 'instagram' &&
-  !conexao.value.anuncios &&
-  props.reconexao?.acao !== 'nova'
-    ? props.reconexao
-    : null
-);
-// Já entrou de novo pelo Instagram nesta tela e ainda não deu: a Meta ainda não liberou os comentários dele (só os
-// Instagrams cadastrados no teste têm). O caminho é pedir o cadastro.
-const emTesteAqui = computed(() => Boolean(reconexaoAqui.value?.jaTentou));
-const textoDoConectar = computed(() => {
-  const caminho = reconexaoAqui.value;
-  if (emTesteAqui.value) return '';
-  if (!caminho)
-    return podeConectarCanal.value
-      ? t(`${KEY}.SEND_PRIVATE.CONNECT.AFTER`)
-      : t('META_ADS_COMMENTS_AI.QUEM.ASK');
-  return caminho.acao === 'pedir'
-    ? caminho.passo
-    : `${caminho.passo} ${t(`${KEY}.SEND_PRIVATE.CONNECT.DEPOIS_PRIVADO`)}`;
-});
-const mostraConectar = computed(() => {
-  if (emTesteAqui.value) return false;
-  if (reconexaoAqui.value) return reconexaoAqui.value.acao !== 'pedir';
-  return podeConectarCanal.value;
-});
-const rotuloDoConectar = computed(
+// No Instagram com a caixa conhecida (#3492), o caminho está no aviso do alto: aqui, só quem ficou sem a mensagem.
+const peloAviso = computed(
   () =>
-    reconexaoAqui.value?.botao ||
-    (conexao.value?.anuncios
-      ? t(`${KEY}.SEND_PRIVATE.CONNECT.ANUNCIOS_BUTTON`)
-      : t(`${KEY}.SEND_PRIVATE.CONNECT.BUTTON`, { rede: conexao.value?.rede }))
+    props.avisoNoAlto &&
+    conexao.value?.network === 'instagram' &&
+    !conexao.value.anuncios
+);
+const textoDoConectar = computed(() => {
+  if (peloAviso.value) return t(`${KEY}.SEND_PRIVATE.CONNECT.NO_AVISO`);
+  return podeConectarCanal.value
+    ? t(`${KEY}.SEND_PRIVATE.CONNECT.AFTER`)
+    : t('META_ADS_COMMENTS_AI.QUEM.ASK');
+});
+const rotuloDoConectar = computed(() =>
+  conexao.value?.anuncios
+    ? t(`${KEY}.SEND_PRIVATE.CONNECT.ANUNCIOS_BUTTON`)
+    : t(`${KEY}.SEND_PRIVATE.CONNECT.BUTTON`, { rede: conexao.value?.rede })
 );
 const comBotao = item => props.canManage && item.can_send_private;
 const mostraBotao = item =>
@@ -607,7 +595,7 @@ const startedText = computed(() => {
           />
           {{
             $t(
-              `${KEY}.SEND_PRIVATE.CONNECT.${conexao.chave}${reconexaoAqui ? '_CURTO' : ''}`,
+              `${KEY}.SEND_PRIVATE.CONNECT.${peloAviso ? 'CURTO' : conexao.chave}`,
               { rede: conexao.rede, nome: conexao.nome, count: conexao.count },
               conexao.count
             )
@@ -615,33 +603,25 @@ const startedText = computed(() => {
           {{ textoDoConectar }}
         </p>
         <Button
-          v-if="mostraConectar"
+          v-if="peloAviso"
+          data-ia-private-ver-aviso
+          color="slate"
+          variant="faded"
+          icon="i-lucide-arrow-up"
+          :label="$t(`${KEY}.SEND_PRIVATE.CONNECT.VER_AVISO`)"
+          class="!min-h-11 w-full !rounded-xl sm:w-auto"
+          @click="emit('ver-aviso')"
+        />
+        <Button
+          v-else-if="podeConectarCanal"
           data-ia-private-connect
           icon="i-lucide-plug"
           :label="rotuloDoConectar"
-          :is-loading="Boolean(reconexaoAqui?.indo)"
-          class="!min-h-11 !rounded-xl"
+          class="!min-h-11 w-full !rounded-xl sm:w-auto"
           @click="
             emit('connect', conexao.anuncios ? 'meta_ads' : conexao.network)
           "
         />
-        <PedirCadastroDoInstagram
-          v-if="emTesteAqui"
-          class="pl-6"
-          :perfil="reconexaoAqui.perfil"
-          :caixa-id="reconexaoAqui.caixaId"
-          :reconexao="reconexaoAqui"
-          @conectar="
-            emit('connect', conexao.anuncios ? 'meta_ads' : conexao.network)
-          "
-        />
-        <p
-          v-if="reconexaoAqui?.erro && !emTesteAqui"
-          data-ia-private-connect-error
-          class="m-0 text-sm leading-6 text-n-ruby-11"
-        >
-          {{ reconexaoAqui.erro }}
-        </p>
       </div>
       <p
         v-for="aviso in avisos"
