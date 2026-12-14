@@ -516,10 +516,10 @@ const resumoDosAjustes = computed(() => {
           <details
             v-if="motivoDaRecusa"
             data-meta-recusou-motivo
-            class="text-sm text-n-slate-11"
+            class="text-sm group text-n-slate-11"
           >
             <summary
-              class="flex items-center gap-1.5 cursor-pointer min-h-11 hover:text-n-slate-12"
+              class="flex items-center gap-1.5 cursor-pointer rounded-lg min-h-11 hover:text-n-slate-12 focus-visible:outline focus-visible:outline-2 focus-visible:outline-n-blue-11"
             >
               <span
                 class="i-lucide-message-square-quote size-4 shrink-0"
@@ -530,6 +530,10 @@ const resumoDosAjustes = computed(() => {
                   quando: quandoRespondeu,
                 })
               }}
+              <span
+                class="i-lucide-chevron-down size-4 shrink-0 transition-transform group-open:rotate-180"
+                aria-hidden="true"
+              />
             </summary>
             <blockquote
               class="mt-1 mb-0 leading-relaxed ps-3 border-s-2 border-n-amber-7 text-pretty break-words"
