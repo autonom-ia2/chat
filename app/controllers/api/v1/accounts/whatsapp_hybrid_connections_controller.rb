@@ -1,4 +1,5 @@
-# Aba "WhatsApp API" de uma caixa WhatsApp Oficial (chat#1067). Só admin (update? da caixa).
+# Aba "WhatsApp API" de uma caixa WhatsApp Oficial (chat#1067). Mudar pede o update? da caixa; ler o estado (show) segue a
+# tela de configuração da caixa (InboxPolicy#settings?, #3763), sem o QR Code para quem só vê.
 # Respostas usam termos neutros: nada do motor externo vai para o painel.
 class Api::V1::Accounts::WhatsappHybridConnectionsController < Api::V1::Accounts::BaseController
   before_action :fetch_inbox
@@ -12,7 +13,8 @@ class Api::V1::Accounts::WhatsappHybridConnectionsController < Api::V1::Accounts
     manager = WhatsappHybrid::SessionManager.new(connection, limite: Waha::Client::LIMITE_DA_SESSAO)
     manager.refresh!(remote: remote_session(connection))
     manager.refresh_timelock!
-    render json: payload(connection, qr_code: manager.qr)
+    # Quem só vê (#3763) não conecta: o QR Code ligaria o celular de outra pessoa ao número, e nem é pedido ao motor.
+    render json: payload(connection, qr_code: (manager.qr if pode_mudar?))
   rescue Waha::Client::Error
     # Sem resposta do motor, nada é gravado: "desconectado" pararia o roteamento e viraria aviso de queda (#3388).
     render json: { error: 'engine_unavailable' }, status: :service_unavailable
@@ -73,7 +75,11 @@ class Api::V1::Accounts::WhatsappHybridConnectionsController < Api::V1::Accounts
 
   def fetch_inbox
     @inbox = Current.account.inboxes.find(params[:inbox_id])
-    authorize @inbox, :update?
+    authorize @inbox, action_name == 'show' ? :settings? : :update?
+  end
+
+  def pode_mudar?
+    policy(@inbox).update?
   end
 
   def ensure_available

@@ -830,9 +830,11 @@ export default {
       }
 
       // #3748: em coexistência aparece "Depois de 24 horas" e não a Ligações da Meta (que não funciona nela); no Cloud
-      // direto, o contrário. Sem o campo (servidor antigo), fica como era.
+      // direto, o contrário. Sem o campo (servidor antigo), fica como era. Quem só vê (#3763) tem a parte travada no
+      // desenho novo; a aba antiga só tem botões de mudar, e para essa pessoa continua fora.
       if (
         this.hybridAvailable &&
+        (this.canalConectadoNovo || this.podeConectar) &&
         (this.inbox.coexistencia !== false || this.celularJaConectado)
       ) {
         visibleToAllChannelTabs = [
@@ -1178,7 +1180,7 @@ export default {
         this.hybridAvailable = Boolean(data.available);
         this.celular24h = data;
       } catch (error) {
-        // Só some quando o servidor diz que a caixa não tem o recurso ou que a pessoa não pode mexer nele (#3407). Qualquer outro
+        // Só some quando o servidor diz que a caixa não tem o recurso ou que a pessoa não pode vê-lo (#3407, #3763). Qualquer outro
         // erro, o servidor do WhatsApp sem resposta inclusive (#3388), mantém a aba: ela mesma diz que não abriu e tenta de novo.
         this.hybridAvailable = ![401, 403, 404].includes(
           error?.response?.status

@@ -94,6 +94,29 @@ describe('Inbox Settings', () => {
     expect(chaves.filter(chave => !noMapa.has(chave))).toEqual([]);
   });
 
+  // #3763: o servidor passou a responder a quem só vê. No desenho novo ela tem a parte travada; a aba antiga só tem
+  // botões de mudar, e continua fora para ela.
+  it.each([
+    [true, false, true],
+    [false, true, true],
+    [false, false, false],
+  ])(
+    'WhatsApp API tab with new screen %s and inbox_manage %s',
+    (canalConectadoNovo, podeConectar, tem) => {
+      const contexto = {
+        $t: chave => chave,
+        isFeatureEnabledonAccount: () => false,
+        hybridAvailable: true,
+        canalConectadoNovo,
+        podeConectar,
+        inbox: { channel_type: 'Channel::Whatsapp', coexistencia: true },
+      };
+      const chaves = Settings.computed.tabs.call(contexto).map(aba => aba.key);
+
+      expect(chaves.includes('whatsapp-api')).toBe(tem);
+    }
+  );
+
   // #3669: a parte refeita (Quem atende) tem componente próprio; as abas de antes só voltam sem a flag.
   it('hides the old tabs of a redone part, and keeps them without the flag', () => {
     const partesDoCanal = [
