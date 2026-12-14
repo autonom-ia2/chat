@@ -1535,8 +1535,8 @@
           },
           "ENVIO": {
             "TITULO": "As respostas não estão saindo",
-            "TEXTO": "Os e-mails para {email} continuam chegando, mas as suas respostas não saem: o e-mail não aceitou a senha de envio salva aqui. Se a senha mudou, coloque a nova. Depois, toque em Enviar de novo nas respostas marcadas na conversa.",
-            "TEXTO_SEM_PERMISSAO": "Os e-mails para {email} continuam chegando, mas as respostas não saem: o e-mail não aceitou a senha de envio salva aqui. Quem cuida do canal precisa colocar a certa.",
+            "TEXTO": "Os e-mails continuam chegando, mas as suas respostas não saem: o e-mail não aceitou a senha de envio. Coloque a senha certa e depois toque em Enviar de novo nas respostas marcadas.",
+            "TEXTO_SEM_PERMISSAO": "Os e-mails para {email} continuam chegando, mas as respostas não saem: o e-mail não aceitou a senha de envio salva aqui.",
             "BOTAO": "Colocar a senha de envio"
           },
           "SERVIDOR": {
@@ -1601,7 +1601,7 @@
           "PERFIL": "quero mudar o nome ou a foto do perfil do WhatsApp oficial",
           "EMAIL_INSTAVEL": "a caixa de e-mail não consegue ler os e-mails há mais de 2 horas",
           "EMAIL_SERVIDOR": "o endereço do servidor da caixa de e-mail não funciona, e preciso do endereço certo",
-          "EMAIL_ENVIO": "As respostas de um e-mail não saem: o e-mail não aceita a senha de envio."
+          "EMAIL_ENVIO": "as respostas da caixa de e-mail não saem, porque o e-mail não aceita a senha de envio"
         }
       },
       "MAIS_AJUSTES": {

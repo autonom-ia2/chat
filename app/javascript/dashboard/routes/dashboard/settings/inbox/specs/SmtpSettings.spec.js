@@ -58,9 +58,13 @@ describe('SmtpSettings', () => {
     await wrapper.find('form').trigger('submit');
     await flushPromises();
 
-    expect(campoDaSenha(wrapper).attributes('error')).toBe(
-      'INBOX_MGMT.SMTP.PASSWORD.RECUSADA'
-    );
+    const erro = wrapper.find('[data-erro-da-senha]');
+    expect(erro.text()).toBe('INBOX_MGMT.SMTP.PASSWORD.RECUSADA');
+    expect(erro.attributes('role')).toBe('alert');
+    // O pedido ao suporte vem junto, pronto, com o motivo da senha de envio.
+    const ajuda = wrapper.findComponent({ name: 'PedirAjudaAEquipe' });
+    expect(ajuda.exists()).toBe(true);
+    expect(ajuda.props('motivo')).toBe('EMAIL_ENVIO');
     expect(campoDaSenha(wrapper).attributes('label')).toBe(
       'INBOX_MGMT.SMTP.PASSWORD.LABEL_ENVIO'
     );
@@ -75,12 +79,15 @@ describe('SmtpSettings', () => {
     await wrapper.find('form').trigger('submit');
     await flushPromises();
 
-    expect(useAlert).toHaveBeenCalledWith('INBOX_MGMT.SMTP.EDIT.SUCCESS_ENVIO');
+    expect(useAlert).toHaveBeenCalledWith(
+      'INBOX_MGMT.SMTP.EDIT.SUCCESS_ENVIO_CURTO'
+    );
     // O aviso some; a linha do próximo passo fica, com o caminho até as conversas da caixa.
     await wrapper.setProps({ inbox: caixa() });
     const linha = wrapper.find('[data-envio-salvo]');
-    expect(linha.text()).toContain('INBOX_MGMT.SMTP.EDIT.SUCCESS_ENVIO');
-    expect(JSON.parse(linha.find('a').attributes('data-para'))).toEqual({
+    expect(linha.text()).toBe('INBOX_MGMT.SMTP.EDIT.SUCCESS_ENVIO');
+    const link = wrapper.find('[data-ver-conversas]');
+    expect(JSON.parse(link.attributes('data-para'))).toEqual({
       name: 'inbox_dashboard',
       params: { accountId: 7, inbox_id: 1 },
     });
@@ -104,6 +111,6 @@ describe('SmtpSettings', () => {
     await flushPromises();
 
     expect(useAlert).toHaveBeenCalledWith('Porta fechada');
-    expect(campoDaSenha(wrapper).attributes('error')).toBeFalsy();
+    expect(wrapper.find('[data-erro-da-senha]').exists()).toBe(false);
   });
 });

@@ -2054,6 +2054,7 @@
         "SUCCESS_MESSAGE": "Configurações de SMTP atualizadas com sucesso",
         "SUCCESS_ENVIO": "Senha de envio salva. Agora toque em Enviar de novo nas respostas marcadas na conversa.",
         "VER_CONVERSAS": "Ver as conversas",
+        "SUCCESS_ENVIO_CURTO": "Senha de envio salva.",
         "ERROR_MESSAGE": "Não é possível atualizar as configurações de SMTP"
       },
       "ADDRESS": {
@@ -2072,7 +2073,7 @@
         "LABEL": "Senha",
         "PLACE_HOLDER": "Senha",
         "LABEL_ENVIO": "Senha de envio",
-        "RECUSADA": "O e-mail não aceitou essa senha. Confira a senha de envio ou peça ajuda ao suporte."
+        "RECUSADA": "O e-mail não aceitou essa senha. Confira se é a senha certa e salve de novo."
       },
       "DOMAIN": {
         "LABEL": "Domínio",

@@ -2036,6 +2036,7 @@
         "SUCCESS_MESSAGE": "SMTP settings updated successfully",
         "SUCCESS_ENVIO": "Sending password saved. Now tap Send again on the replies marked in the conversation.",
         "VER_CONVERSAS": "See the conversations",
+        "SUCCESS_ENVIO_CURTO": "Sending password saved.",
         "ERROR_MESSAGE": "Unable to update SMTP settings"
       },
       "ADDRESS": {
@@ -2054,7 +2055,7 @@
         "LABEL": "Password",
         "PLACE_HOLDER": "Password",
         "LABEL_ENVIO": "Sending password",
-        "RECUSADA": "The email did not accept this password. Check the sending password or ask support for help."
+        "RECUSADA": "The email did not accept this password. Check that it is the right one and save again."
       },
       "DOMAIN": {
         "LABEL": "Domain",
