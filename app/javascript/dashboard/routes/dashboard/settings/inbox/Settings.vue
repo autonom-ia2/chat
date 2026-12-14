@@ -1853,7 +1853,7 @@ export default {
             :erro-do-login="erroDoLogin"
             :falhas-do-login="falhasDoLogin"
             :quem-resolve="quemMuda"
-            :pedido="pedidoAoAdmin"
+            :pedido="pecasNaParte > 0 ? null : pedidoAoAdmin"
             :aviso="avisoNoTopo"
             :ajuda="saudeSemResposta && falhasDaSaude > 1"
             :enxuto="!ehVisaoGeral"

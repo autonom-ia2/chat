@@ -250,14 +250,19 @@ describe('LigacoesDaCaixa no híbrido (#3748)', () => {
 
   beforeEach(() => vi.clearAllMocks());
 
-  // #3763: 401 é quem só vê a caixa pelas configurações, sem ser membro; não fica num erro que não abre.
-  it.each([404, 401, 403])(
-    'sem as ligações para esta pessoa (%s): o bloco some e avisa a parte',
-    async status => {
+  // #3763: 401 é quem vê a caixa pelas configurações, sem ser membro; não fica num erro que não abre. Só o 404 (a conta
+  // sem ligações) avisa a parte: com as ligações existindo, o aviso de desconectar continua falando delas.
+  it.each([
+    [404, 1],
+    [401, undefined],
+    [403, undefined],
+  ])(
+    'sem as ligações para esta pessoa (%s): o bloco some',
+    async (status, avisos) => {
       LigacoesWahaAPI.chave.mockRejectedValue({ response: { status } });
       const wrapper = await montar();
       expect(cartao(wrapper).exists()).toBe(false);
-      expect(wrapper.emitted('semLigacoes')).toHaveLength(1);
+      expect(wrapper.emitted('semLigacoes')?.length).toBe(avisos);
     }
   );
 
