@@ -22,21 +22,39 @@ describe WhatsappHybrid::SameNumberInboxes do
     vendas = waha_inbox('5511999993846', name: 'Vendas WhatsApp')
     engine << live('5511999993846', phone: '5511999993846')
 
-    expect(service.inboxes).to eq([{ id: vendas.id, nome: 'Vendas WhatsApp' }])
+    expect(service.inboxes).to eq([{ id: vendas.id, nome: 'Vendas WhatsApp', ultima_conversa_em: nil }])
+  end
+
+  it 'tells when each inbox had its last conversation, in one query for all of them (#3886)' do
+    loja = waha_inbox('5511999993846', name: 'Loja')
+    parada = waha_inbox('551199993846', name: 'Parada')
+    engine.push(live('5511999993846'), live('551199993846'))
+    create(:conversation, account: account, inbox: loja, last_activity_at: Time.zone.parse('2026-12-01 10:00:00'))
+    create(:conversation, account: account, inbox: loja, last_activity_at: Time.zone.parse('2026-12-10 09:30:00'))
+
+    consultas = []
+    contar = ->(*, payload) { consultas << payload[:sql] if payload[:sql].include?('"conversations"') }
+    resultado = ActiveSupport::Notifications.subscribed(contar, 'sql.active_record') { service.inboxes }
+
+    expect(resultado).to contain_exactly(
+      { id: loja.id, nome: 'Loja', ultima_conversa_em: Time.zone.parse('2026-12-10 09:30:00').iso8601 },
+      { id: parada.id, nome: 'Parada', ultima_conversa_em: nil }
+    )
+    expect(consultas.size).to eq(1)
   end
 
   it 'treats the old format without the 9 as the same number' do
     sem_o_nove = waha_inbox('551199993846', name: 'Sem o nove')
     engine << live('551199993846', status: 'SCAN_QR_CODE')
 
-    expect(service.inboxes).to eq([{ id: sem_o_nove.id, nome: 'Sem o nove' }])
+    expect(service.inboxes).to eq([{ id: sem_o_nove.id, nome: 'Sem o nove', ultima_conversa_em: nil }])
   end
 
   it 'compares by the phone the engine reports, for migrated sessions with another name' do
     migrada = waha_inbox('comercial-antigo', name: 'Migrada')
     engine << live('comercial-antigo', status: 'STARTING', phone: '551199993846')
 
-    expect(service.inboxes).to eq([{ id: migrada.id, nome: 'Migrada' }])
+    expect(service.inboxes).to eq([{ id: migrada.id, nome: 'Migrada', ultima_conversa_em: nil }])
   end
 
   it 'does not warn about an old inbox whose session is stopped, failed or gone from the engine' do

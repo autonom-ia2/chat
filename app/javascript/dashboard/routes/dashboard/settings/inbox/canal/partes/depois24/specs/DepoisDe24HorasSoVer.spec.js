@@ -272,7 +272,7 @@ describe('DepoisDe24Horas: quem só vê (#3791)', () => {
     expect(aviso.find('button').exists()).toBe(false);
     expect(aviso.find('[data-pedir-ajuda]').exists()).toBe(true);
     const abrir = aviso.findComponent(RouterLinkStub);
-    expect(abrir.text()).toBe('Abrir WhatsApp Loja Sul');
+    expect(abrir.attributes('aria-label')).toBe('Abrir WhatsApp Loja Sul');
     expect(abrir.props('to')).toEqual({
       name: 'settings_inbox_show',
       params: { accountId: '1', inboxId: 12 },
