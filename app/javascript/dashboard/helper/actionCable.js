@@ -4,6 +4,7 @@ import { BUS_EVENTS } from 'shared/constants/busEvents';
 import { emitter } from 'shared/helpers/mitt';
 import { useImpersonation } from 'dashboard/composables/useImpersonation';
 import { useCallsStore } from 'dashboard/stores/calls';
+import { useEscutaStore } from 'dashboard/stores/escuta';
 import {
   PROVEDOR_WAHA,
   useLigacoesWahaStore,
@@ -102,6 +103,7 @@ class ActionCableConnector extends BaseActionCableConnector {
       'voice_call.fala': this.onVoiceCallFala,
       'voice_call.agente_vai_atender': this.onVoiceCallAgenteVaiAtender,
       'voice_call.passagem': this.onVoiceCallPassagem,
+      'voice_call.ouvintes': this.onVoiceCallOuvintes,
       'crm.card.created': data =>
         this.onCrmCardChanged('crm.card.created', data),
       'crm.card.updated': data =>
@@ -641,6 +643,14 @@ class ActionCableConnector extends BaseActionCableConnector {
   onVoiceCallPassagem = data => {
     if (data?.provider !== PROVEDOR_WAHA) return;
     useLigacoesWahaStore().passagem(data);
+  };
+
+  // #3890: quem está ouvindo a ligação, para o cartão de quem atende e a faixa "Em ligação agora".
+  // eslint-disable-next-line class-methods-use-this
+  onVoiceCallOuvintes = data => {
+    if (!['waha', 'whatsapp'].includes(data?.provider)) return;
+    useLigacoesWahaStore().ouvintes(data);
+    useEscutaStore().ouvintesMudaram(data);
   };
 
   // eslint-disable-next-line class-methods-use-this

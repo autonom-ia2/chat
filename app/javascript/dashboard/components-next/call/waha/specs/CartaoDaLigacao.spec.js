@@ -252,3 +252,36 @@ describe('CartaoDaLigacao: o cliente já está com uma pessoa (#3606, C6)', () =
     );
   });
 });
+
+describe('CartaoDaLigacao: quem está ouvindo (#3890)', () => {
+  it('quem atende vê quem ouve, no cartão aberto e na barra fina', async () => {
+    const wrapper = montar({
+      estado: ESTADOS.EM_LIGACAO,
+      duracao: '04:18',
+      ouvintes: ['Marina'],
+    });
+    expect(wrapper.text()).toContain('Marina is listening, without speaking.');
+
+    await wrapper.setProps({ ouvintes: ['Marina', 'Pedro'] });
+    expect(wrapper.text()).toContain(
+      'Marina and Pedro are listening, without speaking.'
+    );
+
+    await wrapper.setProps({ pequeno: true });
+    expect(wrapper.text()).toContain(
+      'Marina and Pedro are listening, without speaking.'
+    );
+  });
+
+  it('sem ninguém ouvindo, nada muda', () => {
+    const wrapper = montar({ estado: ESTADOS.EM_LIGACAO, duracao: '00:10' });
+    expect(wrapper.text()).not.toContain('listening');
+  });
+
+  it('a ligação que toca para quem está ouvindo outra avisa que atender para a escuta', () => {
+    const wrapper = montar({ estado: ESTADOS.TOCANDO, escutando: true });
+    expect(wrapper.text()).toContain(
+      'If you answer, listening stops by itself.'
+    );
+  });
+});

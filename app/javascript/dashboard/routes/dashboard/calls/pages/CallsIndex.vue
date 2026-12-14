@@ -1,6 +1,12 @@
 <script setup>
 import { computed, ref, watch, onMounted } from 'vue';
-import { until } from '@vueuse/core';
+import {
+  until,
+  useDocumentVisibility,
+  useIntervalFn,
+  useNow,
+  useWindowSize,
+} from '@vueuse/core';
 import { useI18n } from 'vue-i18n';
 import { useRoute, useRouter } from 'vue-router';
 import { useMapGetter, useStore } from 'dashboard/composables/store';
@@ -9,12 +15,15 @@ import { useAdmin } from 'dashboard/composables/useAdmin';
 import { isVoiceCallEnabled } from 'dashboard/helper/inbox';
 import { FEATURE_FLAGS } from 'dashboard/featureFlags';
 import { useCallHistoryStore } from 'dashboard/stores/callHistory';
+import { useEscutaStore } from 'dashboard/stores/escuta';
+import { useLigacoesWahaStore } from 'dashboard/stores/ligacoesWaha';
 
 import CallListItem from 'dashboard/components-next/Calls/CallListItem.vue';
 import CallsEmptyState from 'dashboard/components-next/Calls/CallsEmptyState.vue';
 import CallsFilterBar from 'dashboard/components-next/Calls/CallsFilterBar.vue';
 import GravacaoNaLinha from 'dashboard/components-next/Calls/GravacaoNaLinha.vue';
 import FaixaDoResumo from 'dashboard/components-next/Calls/FaixaDoResumo.vue';
+import FaixaAgora from 'dashboard/components-next/Calls/escuta/FaixaAgora.vue';
 import { problemaDaChaveNaLista } from 'dashboard/components-next/conversa-canal/ligacao/ligacao';
 import { CALL_ACTIVITY_PARAMS } from 'dashboard/components-next/Calls/constants';
 import PaginationFooter from 'dashboard/components-next/pagination/PaginationFooter.vue';
@@ -106,6 +115,34 @@ watch([activity, assigneeId, inboxId], () => {
   fetchCalls();
 });
 
+// #3890: "Em ligação agora", para quem pode ouvir. Atualiza a cada 10 s com a aba à vista; quem entra e sai de ouvir
+// chega na hora pelo aviso voice_call.ouvintes.
+const escuta = useEscutaStore();
+// O player fica por cima da lista: o fim da página ganha a altura dele, para o Ouvir da última linha não ficar coberto.
+const espacoDoPlayer = computed(() => {
+  if (!escuta.ativo) return '';
+  return escuta.aberto ? 'pb-[34rem]' : 'pb-24';
+});
+const ligacoesWaha = useLigacoesWahaStore();
+const agoraMs = useNow({ interval: 1000 });
+const { width } = useWindowSize();
+const celular = computed(() => width.value < 768);
+const visibilidade = useDocumentVisibility();
+const ATUALIZAR_A_FAIXA_MS = 10000;
+const { resume: atualizarAFaixa } = useIntervalFn(
+  () => {
+    if (visibilidade.value === 'visible') escuta.carregarAgora();
+  },
+  ATUALIZAR_A_FAIXA_MS,
+  { immediate: false }
+);
+watch(visibilidade, estado => {
+  if (estado === 'visible' && isVoiceEnabled.value) escuta.carregarAgora();
+});
+const comFaixa = computed(
+  () => escuta.agora.podeOuvir && escuta.agora.ligacoes.length > 0
+);
+
 const onPageChange = page => {
   currentPage.value = page;
   fetchCalls();
@@ -120,6 +157,8 @@ onMounted(async () => {
     if (!isVoiceEnabled.value) return;
     // Admins filter by agent; everyone reads in the summary notice whom to ask (#3508).
     store.dispatch('agents/get');
+    escuta.carregarAgora();
+    atualizarAFaixa();
     await fetchCalls();
   } finally {
     isInitializing.value = false;
@@ -140,29 +179,47 @@ onMounted(async () => {
     class="flex flex-col w-full h-full overflow-hidden bg-n-surface-1"
   >
     <header class="shrink-0">
-      <div class="w-full px-6 pt-6">
+      <div class="w-full pt-6" :class="celular ? 'px-4' : 'px-6'">
         <h1 class="text-xl font-medium text-n-slate-12">
           {{ t('LIGACAO_NO_PAINEL.PAGINA.TITULO') }}
         </h1>
       </div>
+    </header>
+    <main
+      class="flex-1 overflow-y-auto"
+      :class="[celular ? 'px-4' : 'px-6', espacoDoPlayer]"
+    >
+      <!-- #3890: o que está acontecendo agora vem antes dos filtros, que valem só para o histórico -->
+      <FaixaAgora
+        v-if="comFaixa"
+        :ligacoes="escuta.agora.ligacoes"
+        :maximo="escuta.agora.maximo"
+        :ouvindo-id="escuta.ouvindoId"
+        :player-aberto="escuta.aberto"
+        :em-ligacao="Boolean(ligacoesWaha.emCurso)"
+        :eu="currentUserId"
+        :agora="agoraMs.getTime()"
+        :celular="celular"
+        @ouvir="escuta.ouvir($event)"
+        @abrir="escuta.abrir()"
+      />
       <CallsFilterBar
         v-model:activity="activity"
         v-model:assignee-id="assigneeId"
         v-model:inbox-id="inboxId"
-        class="mt-5 pb-4 border-b border-n-weak mx-6"
+        class="pb-4 border-b border-n-weak"
+        :class="comFaixa ? 'pt-4' : 'mt-5'"
         :total-count="isFetching ? null : meta.count"
         :agents="agents"
         :inboxes="voiceInboxes"
         :show-assignee="isAdmin"
         :com-agente-ia="comAgenteIa"
+        :titulo="comFaixa ? t('LIGACAO_NO_PAINEL.ESCUTA.HISTORICO') : ''"
       />
       <FaixaDoResumo
         v-if="problemaDaChave && !isFetching"
         :estado="problemaDaChave"
-        class="mx-6"
       />
-    </header>
-    <main class="flex-1 px-6 overflow-y-auto">
       <div class="w-full">
         <div v-if="isFetching" class="flex items-center justify-center py-16">
           <Spinner :size="24" />

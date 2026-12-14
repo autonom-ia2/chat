@@ -36,6 +36,7 @@ import {
   useLigacoesWahaStore,
 } from 'dashboard/stores/ligacoesWaha';
 import CartaoDaLigacao from './CartaoDaLigacao.vue';
+import { useEscutaStore } from 'dashboard/stores/escuta';
 import { lugarNaConversa, saiDaConversa } from './lugarDaLigacao';
 import {
   AINDA_TOCANDO,
@@ -79,6 +80,7 @@ const SOMEM_SOZINHOS = [
 const LIMITE_DO_TOQUE_MS = 3 * 60 * 1000;
 
 const ligacoes = useLigacoesWahaStore();
+const escuta = useEscutaStore();
 const { t } = useI18n();
 const route = useRoute();
 const router = useRouter();
@@ -981,6 +983,8 @@ const lugar = computed(() => {
           :sou-dona="souDona(ligacao)"
           :agente-ia="ligacao.agenteIa"
           :saida="ligacao.saida || null"
+          :ouvintes="(ligacao.ouvintes || []).map(o => o.nome)"
+          :escutando="Boolean(escuta.ouvindoId)"
           @atender="atender(ligacao)"
           @tentar-de-novo="atender(ligacao)"
           @recusar="recusar(ligacao)"
