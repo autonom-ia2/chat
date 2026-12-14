@@ -43,6 +43,19 @@ describe('#ConversationAPI', () => {
         }
       );
     });
+
+    it('#getPreviousMessages pagina pela data só quando pedido (#3352)', () => {
+      messageAPI.getPreviousMessages({
+        conversationId: 12,
+        before: 4573,
+        after: 4500,
+        byDate: true,
+      });
+      expect(axiosMock.get).toHaveBeenCalledWith(
+        `/api/v1/conversations/12/messages`,
+        { params: { before: 4573, after: 4500, by_date: true } }
+      );
+    });
   });
   describe('#autoTranslate', () => {
     it('posts the message ids', () => {

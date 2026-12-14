@@ -67,6 +67,10 @@ const fotoExibida = computed(() =>
     : previa.value
 );
 const fraseDaFoto = computed(() => {
+  // #3306: quem comenta vê o perfil da empresa, nunca o nome nem a foto do agente.
+  if (props.agente.so_comentarios) {
+    return t('AGENTS.AGENTE_DO_POST.SO_COMENTARIOS.VER.NOME_DICA');
+  }
   // Canal sem foto guardada (caso comum do WhatsApp, #1281): dizer como pôr a foto, e não
   // afirmar que a imagem ao lado é a do canal.
   if (props.canal?.nome && !props.canal?.foto) {

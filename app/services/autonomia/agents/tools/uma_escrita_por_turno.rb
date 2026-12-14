@@ -13,7 +13,9 @@
 #   recusa fica registrada.
 #
 # A leitura (GET, as prontas, a nativa que só lê) segue livre, e quem chama decide quando a trava vale (`Answerer`,
-# `uma_escrita_por_turno`): só nas rodadas das prontas. O ajudante e a Lia seguem como antes.
+# `uma_escrita_por_turno`, decidido em `RodadasDoTurno`): nas rodadas das prontas e do contratado cujo modelo diz rodadas
+# (`Contratados.rodadas`, #3273), inclusive quando ele tem ajudante ligado. O ajudante sem contratado e a Lia seguem como
+# antes.
 class Autonomia::Agents::Tools::UmaEscritaPorTurno
   NAO_FEITA = 'Esta ferramenta só roda uma vez por resposta; este pedido NÃO foi feito. Diga ao cliente que faz na ' \
               'próxima mensagem.'.freeze

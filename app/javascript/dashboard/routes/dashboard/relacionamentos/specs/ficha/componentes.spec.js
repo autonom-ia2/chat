@@ -36,6 +36,8 @@ const AGORA = Date.UTC(2026, 10, 11, 12);
 const DIA = 86_400;
 const stubs = {
   TeleportWithDirection: { template: '<div><slot /></div>' },
+  // #3509: o "Ligar" da caixa WAHA pergunta ao servidor se aparece; aqui fica de fora.
+  BotaoLigarWaha: true,
   Dialog: {
     template:
       '<div data-dialog><slot /><slot name="footer" /><button data-confirmar @click="$emit(\'confirm\')" /></div>',
@@ -861,6 +863,21 @@ describe('SecaoConversas', () => {
     expect(w.text()).toContain('há 11 dias');
     expect(w.text()).toContain('SITUACAO.aberta');
     expect(w.text()).toContain('CONVERSAS.VER_TODAS');
+  });
+
+  // #3330 — o trecho sai como na lista de conversas, sem os sinais da formatação.
+  it.each([
+    ['*Reagiu com* 👍', 'Reagiu com 👍'],
+    ['**Oi**, _tudo_ bem?', 'Oi, tudo bem?'],
+    ['2 * 3 = 6 e snake_case', '2 * 3 = 6 e snake_case'],
+    ['Preço < 10 & > 5', 'Preço < 10 & > 5'],
+    ['', 'RELACIONAMENTOS_FICHA.CONVERSAS.SEM_TRECHO'],
+    [null, 'RELACIONAMENTOS_FICHA.CONVERSAS.SEM_TRECHO'],
+  ])('o trecho %j aparece como %j', (trecho, esperado) => {
+    const w = mount(SecaoConversas, {
+      props: { conversas: [{ ...conversa(1), trecho }], agora: AGORA },
+    });
+    expect(w.findAll('li span.block')[1].text()).toBe(esperado);
   });
 
   it('com `podeVerTodas`, Ver todas emite', async () => {

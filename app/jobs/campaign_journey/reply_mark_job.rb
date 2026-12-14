@@ -10,6 +10,10 @@ class CampaignJourney::ReplyMarkJob < ApplicationJob
     return if message.blank?
 
     CampaignJourney::ReplyMarker.new(message).perform
+    # #3637: a linha da ligação vai ao opt-out só pelo resumo pronto (Waha::Ligacoes::ResumoJob), nunca daqui: um
+    # ReplyMarkJob atrasado e o ResumoJob avaliariam a mesma ligação duas vezes.
+    return if CampaignJourney::LigacaoRecebida.linha?(message)
+
     CampaignJourney::OptOutReplyJob.perform_later(message.id) if CampaignJourney::OptOutReply.new(message).applicable?
   end
 end

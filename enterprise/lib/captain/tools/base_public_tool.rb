@@ -65,6 +65,7 @@ class Captain::Tools::BasePublicTool < Agents::Tool
     ::Message.uncached do
       account_scoped(::Message)
         .where(conversation_id: conversation_id)
+        .sem_importadas
         .captain_response_triggering
         .exists?(['messages.id > ?', responding_to_message_id])
     end

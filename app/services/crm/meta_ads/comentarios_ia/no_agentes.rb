@@ -14,10 +14,13 @@
 #   proibido do cuidado (o uso da IA vai em FEATURE_DA_TELA); depois, só quando a decisão é mandar o privado e ele sai
 #   naquela rede, o que o agente da porta escreveria (Escrita#textos, a mesma do motor): a mensagem do privado e a frase
 #   do comentário, ou as frases fixas do dono, ou "fica com você" quando o agente não sabe. O dono não escolhe onde a
-#   resposta sai: quem escolhe é a decisão, como no motor.
+#   resposta sai: quem escolhe é a decisão, como no motor. Na pergunta respondida no próprio comentário (#3306, `public`),
+#   `escrita` só traz o `publico`.
 class Crm::MetaAds::ComentariosIa::NoAgentes
   NAO_ERA_O_CASO = 'skipped'.freeze
   RECEBE = %w[private price].freeze
+  # As decisões em que a IA escreve: o privado (com a frase do comentário) ou só o próprio comentário (#3306).
+  ESCREVE = [*RECEBE, Crm::MetaAds::ComentariosIa::Classificador::NO_COMENTARIO].freeze
   # Sem certeza suficiente o motor não decide: o comentário fica com o dono ("não cuidei").
   SEM_CERTEZA = 'sem_certeza'.freeze
   # Era o caso do privado, mas ele não sai nesta rede (a Página sem a pages_messaging, #2307): nada é publicado, fica
@@ -29,6 +32,17 @@ class Crm::MetaAds::ComentariosIa::NoAgentes
       perfil: (SeusPosts::Perfil.id_do(care.inbox.channel) if care.target_kind == 'post' && care.inbox) }
   end
 
+  # Quem responde em cada porta do detalhe, pela regra de agora (#3316): é só banco, e o agente trocado ou excluído aparece
+  # na hora, mesmo com o que veio da Meta guardado. `caixa`: o nome dela, para a tela dizer o motivo de verdade ("No
+  # Instagram, a caixa X não tem agente atendendo", #2487).
+  def self.com_quem_responde(care, detalhe)
+    detalhe.merge(portas: detalhe[:portas].map do |porta|
+      inbox = Inbox.find_by(id: porta[:inbox_id], account_id: care.account_id)
+      na_porta = Crm::MetaAds::ComentariosIa::Porta.new(care: care, inbox: inbox)
+      porta.merge(caixa: inbox&.name, motivo: na_porta.motivo, agente: na_porta.agente&.slice(:id, :name))
+    end)
+  end
+
   # care: o cuidado. alvo e fonte: os do Painel (Fonte.post ou Fonte.anuncio). painel: o Painel do mesmo alvo.
   # no_privado: a lista do grupo "no privado" (NoPrivado).
   def initialize(care:, fonte:, painel:, no_privado:)
@@ -38,6 +52,7 @@ class Crm::MetaAds::ComentariosIa::NoAgentes
     @no_privado = no_privado
   end
 
+  # As portas vêm sem quem responde: com_quem_responde completa.
   def detalhe
     self.class.item(@care).merge(legenda: @fonte.legenda, capa: @fonte.capa, foto: foto, nota: @care.note.to_s,
                                  portas: portas, comentarios: comentarios)
@@ -55,20 +70,13 @@ class Crm::MetaAds::ComentariosIa::NoAgentes
     decisao = decisao_do_motor(avaliacao&.chave, chave)
     # Sem certeza, o porquê é o de uma escolha que não vale: a tela não o mostra.
     { status: 'ready', decisao: decisao, motivo: (avaliacao.motivo if avaliacao&.chave),
-      escrita: (escrita_do_privado(decisao, chave, rede, pergunta) if RECEBE.include?(decisao)) }.compact
+      escrita: (o_que_escreveria(decisao, chave, rede, pergunta) if ESCREVE.include?(decisao)) }.compact
   end
 
   private
 
   def portas
-    @fonte.redes.map do |network, rede|
-      inbox = caixa(rede[:inbox_id])
-      porta = Crm::MetaAds::ComentariosIa::Porta.new(care: @care, inbox: inbox)
-      agente = porta.agente
-      # #2487: o nome da caixa, para a tela dizer o motivo de verdade ("No Instagram, a caixa X não tem agente atendendo").
-      { network: network, inbox_id: rede[:inbox_id], caixa: inbox&.name, private: privado?(network), motivo: porta.motivo,
-        agente: agente && { id: agente.id, name: agente.name } }
-    end
+    @fonte.redes.map { |network, rede| { network: network, inbox_id: rede[:inbox_id], private: privado?(network) } }
   end
 
   def foto
@@ -106,18 +114,26 @@ class Crm::MetaAds::ComentariosIa::NoAgentes
   # { status: 'escrito', privado:, publico:, material: } | { status: 'fica_com_o_dono', motivo: } |
   # { status: 'frases_fixas', motivo:, privado:, publico: } (a mensagem e a frase do dono, como o motor manda; o botão
   # que o motor põe junto no privado não aparece no teste).
-  def escrita_do_privado(decisao, network, rede, pergunta)
+  def o_que_escreveria(decisao, network, rede, pergunta)
     escrita = escrita(network, rede)
     textos = escrita.textos(decisao, comentario: pergunta)
     return { status: 'fica_com_o_dono', motivo: textos[:dono] } if textos.key?(:dono)
-    return frases_fixas(decisao, escrita.recuo) if textos.empty?
+    return frases_fixas(decisao, network, escrita.recuo) if textos.empty?
 
-    { status: 'escrito', privado: textos[:privado], publico: textos[:publico] || @care.price_reply.presence,
-      material: textos[:material].presence }.compact
+    { status: 'escrito', privado: (privado_que_sai(textos[:privado], network, rede) if RECEBE.include?(decisao)),
+      publico: textos[:publico] || @care.price_reply.presence, material: textos[:material].presence }.compact
   end
 
-  def frases_fixas(decisao, motivo)
-    { status: 'frases_fixas', motivo: motivo, privado: @care.texto_do_privado, publico: @care.resposta_publica(decisao, 0) }
+  # O escrito pela IA que não cabe com os botões dá lugar à mensagem do dono, como no motor (Mensagem). Só para quem segue, a
+  # IA não o escreve: é a mensagem do botão, que o dono montou.
+  def privado_que_sai(escrito, network, rede)
+    return @care.primeiro_privado(network) if escrito.nil?
+
+    Crm::MetaAds::ComentariosIa::Mensagem.new(@care, network: network, channel: caixa(rede[:inbox_id])&.channel).corpo(escrito)
+  end
+
+  def frases_fixas(decisao, network, motivo)
+    { status: 'frases_fixas', motivo: motivo, privado: @care.primeiro_privado(network), publico: @care.resposta_publica(decisao, 0) }
   end
 
   def classificador(network, rede)

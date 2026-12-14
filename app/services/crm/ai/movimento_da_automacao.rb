@@ -38,9 +38,12 @@ class Crm::Ai::MovimentoDaAutomacao
     Crm::Activity.where(account_id: @card.account_id, card_id: @card.id, event_type: EVENTOS_DE_ETAPA).order(:created_at, :id).last
   end
 
+  # #3637: a ligação do cliente que terminou depois do movimento também é fato novo (Crm::Ai::Ligacoes.nova_depois?).
+  # O cartão da API oficial (#3759) não é a ligação que terminou: ela conta pela Call.
   def mensagem_nova_depois?(momento)
     conversas = [@card.conversation_id, *@card.card_conversations.pluck(:conversation_id)].compact.uniq
-    Message.where(account_id: @card.account_id, conversation_id: conversas, message_type: :incoming)
-           .exists?(['created_at > ?', momento])
+    recebidas = Message.where(account_id: @card.account_id, conversation_id: conversas, message_type: :incoming)
+    Crm::Ai::Ligacoes.sem_cartoes(recebidas).exists?(['created_at > ?', momento]) ||
+      Crm::Ai::Ligacoes.nova_depois?(@card.account_id, conversas, momento)
   end
 end

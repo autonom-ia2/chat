@@ -14,7 +14,7 @@ class Autonomia::Agents::Contratados::SemearBaseJob < ApplicationJob
     return unless resultado.is_a?(String)
 
     # A base pela metade pagou o embedding: conta, para o cron parar no teto (`Base::TETO_DE_PARCIAIS`).
-    Autonomia::Agents::Contratados::Base.anotar_parcial!(agent_id) if resultado == Autonomia::Agents::Contratados::Base::BASE_PARCIAL
+    Autonomia::Agents::Contratados::Base.anotar_parcial!(agente) if resultado == Autonomia::Agents::Contratados::Base::BASE_PARCIAL
     avisar_no_log(agent_id, resultado)
   rescue Autonomia::Agents::EmbeddingService::EmbeddingError => e
     avisar_no_log(agent_id, e.motivo)

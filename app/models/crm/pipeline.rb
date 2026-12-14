@@ -124,6 +124,7 @@ class Crm::Pipeline < ApplicationRecord
     }.merge(config['ai'] || {})
     config['ai']['auto_followup'] ||= {}
     config['ai']['auto_followup']['allowed_days'] ||= [1, 2, 3, 4, 5]
+    config['ai']['auto_followup']['format'] ||= Crm::Ai::Config::NEW_PIPELINE_FOLLOWUP_FORMAT
     self.metadata = config
   end
 end

@@ -78,6 +78,10 @@ vi.mock('../../ficha/usePermissoesDaFicha', () => ({
     },
   }),
 }));
+// #3509 — o "Ligar" do WhatsApp da caixa WAHA pergunta ao servidor se aparece; aqui fica de fora.
+vi.mock('dashboard/components-next/call/waha/BotaoLigarWaha.vue', () => ({
+  default: { render: () => null },
+}));
 vi.mock('dashboard/components-next/Contacts/VoiceCallButton.vue', () => ({
   default: {
     props: ['phone', 'contactId', 'label'],

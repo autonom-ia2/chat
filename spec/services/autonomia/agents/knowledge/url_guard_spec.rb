@@ -33,5 +33,20 @@ RSpec.describe Autonomia::Agents::Knowledge::UrlGuard do
         expect { described_class.new(url).validate! }.to raise_error(described_class::BlockedUrl, 'blocked_host')
       end
     end
+
+    # #3532 — o domínio que não existe continua barrado, com o código que leva a tela a "corrigir o endereço".
+    it 'refuses a host that does not resolve with its own code' do
+      allow(Resolv).to receive(:getaddresses).with('lojaa-que-nao-existe.com.br').and_return([])
+
+      expect { described_class.new('https://lojaa-que-nao-existe.com.br/').validate! }
+        .to raise_error(described_class::BlockedUrl, 'host_not_found')
+    end
+
+    it 'still refuses a host that resolves to an internal address as blocked' do
+      allow(Resolv).to receive(:getaddresses).with('interno.example.com').and_return(['10.0.0.5'])
+
+      expect { described_class.new('https://interno.example.com/').validate! }
+        .to raise_error(described_class::BlockedUrl, 'blocked_host')
+    end
   end
 end

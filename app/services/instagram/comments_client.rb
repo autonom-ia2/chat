@@ -66,14 +66,33 @@ class Instagram::CommentsClient
     request(:delete, comment_id.to_s, {})
   end
 
-  # → { recipient_id, message_id }: o IGSID de quem comentou e a mensagem no Direct.
-  def private_reply(comment_id, text)
-    request(:post, "#{@channel.messages_node}/messages", {},
-            body: { recipient: { comment_id: comment_id }, message: { text: text } }.to_json,
-            headers: { 'Content-Type' => 'application/json' })
+  # → { recipient_id, message_id }: o IGSID de quem comentou e a mensagem no Direct. message: o texto, ou a mensagem como a
+  # Meta recebe (com botões, #3306).
+  def private_reply(comment_id, message)
+    direct({ comment_id: comment_id }, message.is_a?(Hash) ? message : { text: message })
+  end
+
+  # Uma mensagem no Direct de quem já tocou ou respondeu (#3306): a mesma API, para o IGSID da pessoa.
+  def send_message(recipient_id, message)
+    direct({ id: recipient_id }, message)
+  end
+
+  # Se a pessoa segue o perfil da caixa (#3306): `is_user_follow_business`, que só vem de quem já falou com a conta.
+  def follows_business(recipient_id)
+    request(:get, recipient_id.to_s, { fields: 'is_user_follow_business' })
+  end
+
+  # O @ do perfil da caixa, que o canal não guarda.
+  def username
+    request(:get, @channel.graph_node.to_s, { fields: 'username' })
   end
 
   private
+
+  def direct(recipient, message)
+    request(:post, "#{@channel.messages_node}/messages", {},
+            body: { recipient: recipient, message: message }.to_json, headers: { 'Content-Type' => 'application/json' })
+  end
 
   def request(verb, path, query, **)
     response = HTTParty.public_send(verb, "#{base_uri}/#{path}", query: query.merge(access_token: @channel.access_token),

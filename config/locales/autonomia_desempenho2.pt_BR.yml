@@ -62,7 +62,7 @@ pt_BR:
           lido_por_amostra: Lemos as conversas por amostra neste período.
           sem_anuncio: Esta conta não tem anúncio ligado.
           leitura_teto: A última leitura automática parou no limite diário de gasto com IA. O resto entra na próxima leitura.
-          leitura_sem_ia: A leitura automática não está funcionando nesta conta, porque falta conectar a chave de IA.
+          leitura_sem_ia: A leitura automática não está funcionando nesta conta, porque falta conectar a IA da conta.
           leitura_chave_recusada: A IA recusou a chave desta conta. A leitura automática só volta depois de conferir a chave.
           leitura_erro: A última leitura automática parou por um erro. Os números mostram o que já foi lido.
           leitura_pendentes: "Conversas esperando a próxima leitura da IA: %{n}. Os números param antes delas."

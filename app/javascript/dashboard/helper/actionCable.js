@@ -5,6 +5,10 @@ import { emitter } from 'shared/helpers/mitt';
 import { useImpersonation } from 'dashboard/composables/useImpersonation';
 import { useCallsStore } from 'dashboard/stores/calls';
 import {
+  PROVEDOR_WAHA,
+  useLigacoesWahaStore,
+} from 'dashboard/stores/ligacoesWaha';
+import {
   applyOutboundAnswer,
   armOutboundRecorder,
   handleWhatsappRemoteEnd,
@@ -23,6 +27,7 @@ import {
 const { isImpersonating } = useImpersonation();
 const UNREAD_COUNTS_REFETCH_THROTTLE_MS = 5000;
 const FILTERED_UNREAD_COUNTS_REFRESH_RETRY_MS = 30000;
+const RELER_TRAZIDA_EM_ATE_MS = 10000;
 const FILTERED_UNREAD_COUNTS_REFRESH_RETRY_JITTER_MS = 15000;
 const MENTION_UNREAD_COUNTS_REFETCH_DELAY_MS =
   UNREAD_COUNTS_REFETCH_THROTTLE_MS;
@@ -79,6 +84,7 @@ class ActionCableConnector extends BaseActionCableConnector {
       'conversation.read': this.onConversationRead,
       'conversation.updated': this.onConversationUpdated,
       'conversation.access_revoked': this.onConversationAccessRevoked,
+      'conversas_fixadas.mudaram': this.onConversasFixadasMudaram,
       'conversation.unread_count_changed':
         this.onConversationUnreadCountChanged,
       'account.cache_invalidated': this.onCacheInvalidate,
@@ -93,6 +99,9 @@ class ActionCableConnector extends BaseActionCableConnector {
       'voice_call.outbound_connected': this.onVoiceCallOutboundConnected,
       'voice_call.outbound_accepted': this.onVoiceCallOutboundAccepted,
       'voice_call.ended': this.onVoiceCallEnded,
+      'voice_call.fala': this.onVoiceCallFala,
+      'voice_call.agente_vai_atender': this.onVoiceCallAgenteVaiAtender,
+      'voice_call.passagem': this.onVoiceCallPassagem,
       'crm.card.created': data =>
         this.onCrmCardChanged('crm.card.created', data),
       'crm.card.updated': data =>
@@ -107,6 +116,7 @@ class ActionCableConnector extends BaseActionCableConnector {
       'email_campaign.ai.ready': this.onEmailCampaignAiReady,
       'email_campaign.ai.failed': this.onEmailCampaignAiFailed,
       'prospecting.lead.updated': this.onProspectingLeadUpdated,
+      'waha.trazida.terminou': this.onWahaTrazidaTerminou,
       'guide.aviso.created': this.onGuideAvisoCreated,
       'autonomia.build_thread.updated': this.onAutonomiaBuildThreadUpdated,
     };
@@ -210,6 +220,12 @@ class ActionCableConnector extends BaseActionCableConnector {
   // Acesso por funil (#1148): o card mudou de funil e a pessoa deixou de ver a conversa.
   onConversationAccessRevoked = ({ id }) => {
     this.app.$store.dispatch('removeConversationLocally', id);
+  };
+
+  // #3363: a própria pessoa fixou ou desafixou, aqui ou em outra tela.
+  onConversasFixadasMudaram = data => {
+    if (!this.isAValidEvent(data)) return;
+    this.app.$store.dispatch('conversasFixadas/ler');
   };
 
   onConversationUnreadCountChanged = () => {
@@ -484,6 +500,17 @@ class ActionCableConnector extends BaseActionCableConnector {
     emitter.emit(BUS_EVENTS.PROSPECTING_LEAD_UPDATED, data);
   };
 
+  // #3326: as conversas do período desconectado chegaram, sem aviso de cada mensagem. O aviso chega a todas as telas da conta no
+  // mesmo instante: cada uma relê num momento diferente, para não ocupar o servidor todas juntas. Quem relê é o ReconnectService.
+  onWahaTrazidaTerminou = data => {
+    setTimeout(() => {
+      if (!this.isAValidEvent(data)) return;
+
+      emitter.emit(BUS_EVENTS.WAHA_TRAZIDA_TERMINOU, data);
+      this.refreshConversationUnreadCountsWithFilteredRetry();
+    }, Math.random() * RELER_TRAZIDA_EM_ATE_MS);
+  };
+
   onBillingUpdated = data => {
     this.app.$store.dispatch('accounts/get', {
       accountId: data.account_id,
@@ -508,12 +535,20 @@ class ActionCableConnector extends BaseActionCableConnector {
   };
 
   onVoiceCallIncoming = data => {
-    if (data?.provider !== VOICE_CALL_PROVIDERS.WHATSAPP) return;
+    if (
+      ![VOICE_CALL_PROVIDERS.WHATSAPP, PROVEDOR_WAHA].includes(data?.provider)
+    )
+      return;
     // Defense in depth: the server already filters to online agent streams that
     // take calls, but if anything ever broadcasts to a broader stream (e.g.
     // account-wide), an agent who is not online or has turned calls off
     // shouldn't ring.
     if (!this.app.$store.getters.getCurrentUserReceivesCalls) return;
+    // Caixa WAHA (#3502): o cartão próprio, com o áudio pelo motor.
+    if (data.provider === PROVEDOR_WAHA) {
+      useLigacoesWahaStore().tocou(data);
+      return;
+    }
 
     useCallsStore().addCall({
       callSid: data.call_id,
@@ -543,6 +578,13 @@ class ActionCableConnector extends BaseActionCableConnector {
   // eslint-disable-next-line class-methods-use-this
   onVoiceCallAccepted = data => {
     if (!data?.provider) return;
+    if (data.provider === PROVEDOR_WAHA) {
+      useLigacoesWahaStore().atendida(
+        data,
+        this.app.$store.getters.getCurrentUserID
+      );
+      return;
+    }
     markCallDismissed(data.call_id);
     const isLocal =
       data.provider === VOICE_CALL_PROVIDERS.WHATSAPP
@@ -580,8 +622,33 @@ class ActionCableConnector extends BaseActionCableConnector {
     armOutboundRecorder();
   };
 
+  // #3530: o que a agente de IA e o cliente disseram, para a linha da ligação na conversa.
+  // eslint-disable-next-line class-methods-use-this
+  onVoiceCallFala = data => {
+    if (data?.provider !== PROVEDOR_WAHA) return;
+    useLigacoesWahaStore().fala(data);
+  };
+
+  // #3530: o cartão que toca conta os toques até a agente de IA atender.
+  // eslint-disable-next-line class-methods-use-this
+  onVoiceCallAgenteVaiAtender = data => {
+    if (data?.provider !== PROVEDOR_WAHA) return;
+    useLigacoesWahaStore().agenteVaiAtender(data);
+  };
+
+  // Passar a ligação da caixa WAHA para um colega (#3512): só para quem participa da passagem.
+  // eslint-disable-next-line class-methods-use-this
+  onVoiceCallPassagem = data => {
+    if (data?.provider !== PROVEDOR_WAHA) return;
+    useLigacoesWahaStore().passagem(data);
+  };
+
   // eslint-disable-next-line class-methods-use-this
   onVoiceCallEnded = async data => {
+    if (data?.provider === PROVEDOR_WAHA) {
+      useLigacoesWahaStore().terminou(data);
+      return;
+    }
     if (!Object.values(VOICE_CALL_PROVIDERS).includes(data?.provider)) return;
     // A still-queued ringing message.created (see onVoiceCallAccepted) must not
     // resurrect a call that has already ended.

@@ -10,6 +10,23 @@ RUN if [ "$RAILS_ENV" = "production" ]; then \
   && rm -f /usr/local/bin/npm /usr/local/bin/npx /usr/local/bin/corepack; \
   fi
 
+# #3714: a tiktoken_ruby (o contador de tokens, Autonomia::Agents::OrcamentoDeContexto) é Rust. Esta imagem instala as
+# gems do código-fonte (force_ruby_platform, no pre-builder), e compilá-la pede cargo e clang, que ficam só neste
+# estágio: o pre-builder recebe a gem pronta e a camada do grpc não muda. O estágio fica no cache enquanto as versões
+# não mudam; elas têm de ser as do Gemfile.lock (tests/instagram_testers/deploy-paths_test.py confere). Se divergirem,
+# o bundle install tenta compilar a do lock sem cargo e o build falha. O código-fonte e os arquivos da compilação (ext/)
+# saem na mesma camada: para a imagem só vai a extensão compilada. O -crt-static deixa o Rust gerar uma biblioteca
+# dinâmica no musl.
+FROM ruby:3.4.13-alpine3.23 AS tiktoken
+ARG RB_SYS_VERSION=0.9.130
+ARG TIKTOKEN_VERSION=0.0.18
+ENV GEM_HOME="/gems/ruby/3.4.0"
+RUN apk add --no-cache build-base cargo clang-dev \
+  && gem install rb_sys -v "$RB_SYS_VERSION" --no-document \
+  && RUSTFLAGS="-C target-feature=-crt-static" gem install tiktoken_ruby -v "$TIKTOKEN_VERSION" --platform ruby \
+    --ignore-dependencies --no-document \
+  && rm -rf "$GEM_HOME/gems/tiktoken_ruby-$TIKTOKEN_VERSION/ext" "$GEM_HOME/cache" /root/.cargo
+
 FROM ruby:3.4.13-alpine3.23 AS pre-builder
 
 ARG NODE_VERSION="24.22.1"
@@ -84,6 +101,9 @@ RUN bundle config set --local force_ruby_platform true
 ARG GRPC_VERSION=1.72.0
 RUN gem install grpc -v "$GRPC_VERSION" --platform ruby --ignore-dependencies --no-document \
   --install-dir "$BUNDLE_PATH/ruby/3.4.0"
+
+# #3714: a tiktoken_ruby já compilada (e o rb_sys do lock), do estágio acima. O bundle install a encontra e só a usa.
+COPY --from=tiktoken /gems/ /gems/
 
 COPY Gemfile Gemfile.lock ./
 

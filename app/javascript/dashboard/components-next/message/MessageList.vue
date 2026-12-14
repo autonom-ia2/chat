@@ -70,7 +70,7 @@ const props = defineProps({
   },
 });
 
-const emit = defineEmits(['retry']);
+const emit = defineEmits(['retry', 'descer']);
 
 // fork chat#1709 (fase 3): o registro escondido de reação, edição, voto retirado e toque de ligação (atividade com
 // `c2y_hidden`) não aparece na conversa; a mudança já está na mensagem a que ele se refere. Também se esconde a
@@ -295,6 +295,7 @@ const getInReplyToMessage = parentMessage => {
       v-if="pele"
       :mensagens="allMessages"
       :primeira-nao-lida="naoLidaDaLista"
+      @descer="emit('descer')"
     />
   </ul>
 </template>

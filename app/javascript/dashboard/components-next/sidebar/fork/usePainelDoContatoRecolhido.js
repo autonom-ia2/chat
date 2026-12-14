@@ -16,6 +16,8 @@ export function usePainelDoContatoRecolhido({
   });
 
   // Uma vez por entrada na conversa: depois disso, abrir é escolha da pessoa.
+  // #3401: recolhe na hora em que o endereço muda, antes de a conversa nova chegar ao painel. Depois disso, o painel que está
+  // fechando pediria os dados de uma conversa que ele não vai mostrar.
   let recolhidoPara = null;
   watch(
     [conversaAberta, carregado],
@@ -30,6 +32,6 @@ export function usePainelDoContatoRecolhido({
         updateUISettings({ is_contact_sidebar_open: false });
       }
     },
-    { immediate: true }
+    { immediate: true, flush: 'sync' }
   );
 }

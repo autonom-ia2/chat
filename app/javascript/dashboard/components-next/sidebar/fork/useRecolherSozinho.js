@@ -76,10 +76,14 @@ export function useRecolherSozinho({
     focado.value = false;
   };
 
-  // Foco que ficou num item que já saiu da tela (o recolher desmontou) não pausa mais.
+  // Foco que ficou num item que já saiu da tela (o recolher desmontou) não pausa mais. O botão Recolher conta como
+  // menu: desde #3661 ele mora no topo, fora da raiz.
   const focoAindaNoMenu = () => {
     const ativo = document.activeElement;
-    return Boolean(ativo?.isConnected && raiz.value?.contains(ativo));
+    return Boolean(
+      ativo?.isConnected &&
+        (raiz.value?.contains(ativo) || ativo.closest?.('[data-recolher-menu]'))
+    );
   };
   const pausado = () => {
     if (focado.value && !focoAindaNoMenu()) focado.value = false;

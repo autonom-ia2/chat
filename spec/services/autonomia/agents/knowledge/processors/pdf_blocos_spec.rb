@@ -6,7 +6,7 @@ require 'rails_helper'
 RSpec.describe Autonomia::Agents::Knowledge::Processors::Pdf do
   let(:account) { create(:account) }
   let(:bia) { instance_double(Autonomia::Agents::Agent, instrucao_mantida?: false, config: {}) }
-  let(:file) { double('attachment', attached?: true, download: pdf) } # rubocop:disable RSpec/VerifiedDoubles
+  let(:file) { anexo_de_teste(pdf) }
   let(:source) do
     double('source', reference: 'cg.pdf', source_type: 'pdf', file: file, account: account, agent: bia).tap do |fonte| # rubocop:disable RSpec/VerifiedDoubles
       allow(fonte).to receive(:paginas_de_fora=)
@@ -550,6 +550,13 @@ RSpec.describe Autonomia::Agents::Knowledge::Processors::Pdf do
 
       expect(source).not_to have_received(:blocos=)
     end
+  end
+
+  it 'gives no blocks with only the flag of the other formats on (rag_corte_formatos)' do
+    account.enable_features!('rag_corte_formatos')
+    described_class.new(source).extract
+
+    expect(source).not_to have_received(:blocos=)
   end
 
   it 'gives no blocks with the flag off' do

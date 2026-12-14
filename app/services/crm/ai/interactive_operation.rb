@@ -28,11 +28,12 @@ class Crm::Ai::InteractiveOperation # rubocop:disable Metrics/ClassLength
     when 'meta_ads_daily_action' then authorize_meta_ads_panel!
     when 'meta_ads_quote_message' then authorize_meta_ads_quote!
     when 'whatsapp_template_suggestion' then authorize_whatsapp_templates!
+    when Crm::MetaAds::ComentariosIa::EnsaioNaFila::OPERACAO then Crm::MetaAds::ComentariosIa::EnsaioNaFila.autorizar!(@context, @inputs)
     else raise ArgumentError, 'unknown_interactive_operation'
     end
   end
 
-  def perform # rubocop:disable Metrics/CyclomaticComplexity, Metrics/AbcSize
+  def perform # rubocop:disable Metrics/CyclomaticComplexity, Metrics/AbcSize, Metrics/MethodLength
     case @data.fetch('operation')
     when 'meeting_times', 'meeting_invite', 'meeting_summary' then meeting_result
     when 'card_summary' then card_summary
@@ -51,6 +52,7 @@ class Crm::Ai::InteractiveOperation # rubocop:disable Metrics/ClassLength
     when 'meta_ads_daily_action' then meta_ads_daily_action
     when 'meta_ads_quote_message' then meta_ads_quote_message
     when 'whatsapp_template_suggestion' then whatsapp_template_suggestion
+    when Crm::MetaAds::ComentariosIa::EnsaioNaFila::OPERACAO then Crm::MetaAds::ComentariosIa::EnsaioNaFila.executar(@context, @inputs)
     end
   end
 

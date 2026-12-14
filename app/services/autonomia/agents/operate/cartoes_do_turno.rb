@@ -27,6 +27,9 @@
 # A mensagem do cartão NÃO leva `autonomia_reply_to_message_id`: o `already_replied?` continua olhando só a resposta.
 # O conteúdo vai vazio (o formato da Meta não tem corpo); na caixa que não leva o formato (e-mail, chat do site), a
 # mesma regra da interação (`Interacao.sai_o_formato?`): sai a versão em texto, sem `rich_message`. O log leva só ids.
+# O CARTÃO "ANTES DA FALA" (#3273, T11: `posicao: 'antes'`, o PDF da cotação de auto) NÃO passa por aqui: fica fora da
+# `marca` da âncora e sai pelo `Operate::CartoesAntesDaFala`, antes da 1ª mensagem da resposta. Cartão sem `posicao`
+# (todos os outros, os da Bia inclusive) segue exatamente o caminho de sempre.
 class Autonomia::Agents::Operate::CartoesDoTurno
   TOKEN = 'autonomia_cartao_token'.freeze
   NA_ANCORA = 'autonomia_cartoes'.freeze
@@ -42,9 +45,10 @@ class Autonomia::Agents::Operate::CartoesDoTurno
   SEGURADOS = ::Autonomia::Agents::Operate::ComparativoSegurado
 
   class << self
-    # Os cartões marcados no turno, com o token, para gravar na âncora. {} sem cartão: a âncora fica como sempre.
+    # Os cartões marcados no turno, com o token, para gravar na âncora. {} sem cartão: a âncora fica como sempre. Os
+    # cartões `antes` ficam fora (`CartoesAntesDaFala.antes?`).
     def marca(delivery)
-      cartoes = Array(delivery&.cartoes)
+      cartoes = Array(delivery&.cartoes).reject { |cartao| ::Autonomia::Agents::Operate::CartoesAntesDaFala.antes?(cartao) }
       return {} if cartoes.empty?
 
       { NA_ANCORA => cartoes.map { |cartao| cartao.slice(*CAMPOS).merge('token' => token(delivery.turno, cartao)) } }
@@ -106,6 +110,24 @@ class Autonomia::Agents::Operate::CartoesDoTurno
       when 'location' then NATIVO.locais(pagina).find { |local| local['id'] == referencia['chave'] }&.dig('rich_message')
       when 'contact' then NATIVO.contato_do_agente(agent, pagina) if referencia['chave'] == NATIVO::CHAVE_DO_CONTATO
       end
+    end
+
+    # A mensagem do cartão com formato (o mapa, o contato): o formato, ou a versão em texto na caixa que não o leva.
+    # `atributos`: o agente e o token; na ligação, também a marca dela (`Voz::CartoesNaLigacao`, #3759).
+    def mensagem_com_formato!(conversation, cartao, sender_id:, atributos:)
+      formato = ::Autonomia::Agents::Interacao.sai_o_formato?(cartao['rich_message'], '', conversation)
+      Messages::MessageBuilder.new(
+        nil, conversation,
+        ActionController::Parameters.new(
+          content: formato ? '' : em_texto(cartao), message_type: 'outgoing', sender_type: 'AgentBot', sender_id: sender_id,
+          private: false, content_attributes: { **atributos, **(formato ? { RichMessages::KEY => cartao['rich_message'] } : {}) }
+        )
+      ).perform
+    end
+
+    def em_texto(cartao)
+      formato = cartao['rich_message']
+      RichMessages.type_class(formato['type']).new(formato).fallback_text('')
     end
 
     # A classe do cartão do Seguro Viagem (`DO_SEGURO_VIAGEM`), ou nil.
@@ -243,18 +265,7 @@ class Autonomia::Agents::Operate::CartoesDoTurno
   def construir!(cartao)
     return comparativo!(cartao) if COMPARATIVO.cartao?(cartao)
 
-    formato = sai_o_formato?(cartao)
-    Messages::MessageBuilder.new(
-      nil, @conversation,
-      ActionController::Parameters.new(
-        content: formato ? '' : em_texto(cartao), message_type: 'outgoing', sender_type: 'AgentBot',
-        sender_id: @ancora.sender_id, private: false,
-        content_attributes: {
-          'autonomia_agent_id' => @ancora.content_attributes.to_h['autonomia_agent_id'], TOKEN => cartao['token'],
-          **(formato ? { RichMessages::KEY => cartao['rich_message'] } : {})
-        }
-      )
-    ).perform
+    self.class.mensagem_com_formato!(@conversation, cartao, sender_id: @ancora.sender_id, atributos: atributos_do(cartao))
   end
 
   # O PDF da cotação, anexado, com o agente e o token do turno (`EntregaDoComparativo`).
@@ -267,14 +278,5 @@ class Autonomia::Agents::Operate::CartoesDoTurno
     @conversation.messages.outgoing.where(sender_type: 'AgentBot')
                  .where('content_attributes::text LIKE ?', "%#{ActiveRecord::Base.sanitize_sql_like(token)}%")
                  .find { |message| message.content_attributes.to_h[TOKEN].to_s == token }
-  end
-
-  def sai_o_formato?(cartao)
-    ::Autonomia::Agents::Interacao.sai_o_formato?(cartao['rich_message'], '', @conversation)
-  end
-
-  def em_texto(cartao)
-    formato = cartao['rich_message']
-    RichMessages.type_class(formato['type']).new(formato).fallback_text('')
   end
 end

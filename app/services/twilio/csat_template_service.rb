@@ -88,7 +88,9 @@ class Twilio::CsatTemplateService
         content_sid: content_sid,
         friendly_name: whatsapp_data['name'] || template_response['friendly_name'],
         status: whatsapp_data['status'] || 'pending',
-        language: template_response['language'] || 'en'
+        language: template_response['language'] || 'en',
+        # #3770: a Twilio repassa o motivo da Meta numa frase (em inglês), só com a recusa.
+        rejected_reason: whatsapp_data['rejection_reason'].presence
       }
     }
   end

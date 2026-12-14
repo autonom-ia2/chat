@@ -4,7 +4,8 @@ require 'cgi'
 
 class Autonomia::ProductInvitations::AgentInviter
   class Error < StandardError; end
-  EXPIRES_IN_HOURS = 6
+  # #3323: o mesmo prazo do Auth, que é quem cria o convite e escreve a data no e-mail.
+  EXPIRES_IN_HOURS = 7 * 24
 
   Result = Struct.new(
     :email,
@@ -26,6 +27,7 @@ class Autonomia::ProductInvitations::AgentInviter
 
     raise Error, 'Sua sessao do Auth expirou. Saia e entre novamente para convidar agentes.' if authorization_token.blank? || user_link.blank?
     raise Error, 'Este usuario ja faz parte da conta.' if account.users.exists?(email: email)
+
     validate_inbox_assignment!
 
     response = Autonomia::ProductInvitations::Client.new.create!(
@@ -138,13 +140,11 @@ class Autonomia::ProductInvitations::AgentInviter
 
     return unless create_whatsapp_api_inbox?
 
-    if whatsapp_api_phone.blank?
-      raise Error, 'Informe o telefone da nova caixa no formato 55 + DDD + numero, por exemplo 5511999999999.'
-    end
+    raise Error, 'Informe o telefone da nova caixa com o codigo do pais e o DDD, por exemplo +55 11 99999-9999.' if whatsapp_api_phone.blank?
+    # #3407: celular ou fixo, do Brasil ou de outro país, pela mesma regra da criação da caixa.
+    return if Waha::InboxProvisioner.valid_phone?(whatsapp_api_phone)
 
-    unless whatsapp_api_phone.match?(Waha::InboxProvisioner::PHONE_RE)
-      raise Error, 'Telefone invalido. Use o formato 55 + DDD + numero, por exemplo 5511999999999.'
-    end
+    raise Error, 'Este número não é válido. Confira o país e o DDD. Celular do Brasil tem o 9 na frente.'
   end
 
   def inbox_ids

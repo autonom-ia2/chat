@@ -215,16 +215,20 @@ class Autonomia::Agents::Tools::Native::InsuranceQuoteResult < Autonomia::Agents
   def dados_do_turno(texto)
     coberturas = Array(@coberturas)
     ::Autonomia::Agents::ConferenciaDePrecos::Dados.new(texto: texto.lines.map(&:chomp).reject { |linha| coberturas.include?(linha) }.join("\n"),
-                                                        seguradoras: @resultado&.nomes.to_a, coberturas: coberturas,
+                                                        seguradoras: @resultado&.nomes_que_valem.to_a, coberturas: coberturas,
                                                         comparativo: @resultado&.comparativo_enviado? || false)
   end
 
-  # -> o texto de quando a cotação encerrada não tem resultado a ler, ou nil. A que ainda corre sem ter gravado
+  # -> o texto de quando a cotação encerrada não tem resultado a ler, ou nil. A de outro dia não tem (chat#3294): o
+  # preço dela venceu, e fora daqui também some da conferência da fala (`referencia_guardada` passa por aqui). Ela vem
+  # antes do envio incerto de propósito: o que aquela cotação teria trazido também já venceu, e quem pede hoje quer o
+  # preço de hoje. Pode existir no portal uma cotação de ontem que nunca soubemos; a de hoje é outra. A que ainda corre sem ter gravado
   # resultado (a linha em voo no deploy, ou a que nem consultou o portal) tem: "ainda sem preço". A encerrada
   # com envio incerto pode existir no portal; a encerrada sem número do portal não chegou às seguradoras; a
   # encerrada antes desta versão não guardou o resultado.
   def texto_sem_leitura
     return nil if @resultado.correndo?
+    return @resultado.aviso_de_vencida(Resultado::COTE_DE_NOVO) if @resultado.vencida?
     return ENVIO_INCERTO if @resultado.envio_incerto?
     return NAO_CHEGOU unless @resultado.cotou?
 

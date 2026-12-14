@@ -69,7 +69,7 @@ module Autonomia::Agents::Tools::Registry
   DO_CONTRATADO = [
     # #3211 — o agente contratado Seguro Viagem Universal. Fora de `DE_ATENDIMENTO` de propósito: aquela lista é o
     # catálogo que a API aceita gravar em `native_tool_slugs`, e estas nunca aparecem para agente comum. Quem as recebe
-    # é só o contratado com acesso conferido (`available_for?`, `Tools::Native::SeguroViagem::PortaDoContratado`).
+    # é só o contratado com acesso conferido (`available_for?`, `Tools::Native::PortaDoContratado`).
     Autonomia::Agents::Tools::Native::CotarSeguroViagem,
     Autonomia::Agents::Tools::Native::DetalhesDaCotacao,
     Autonomia::Agents::Tools::Native::GerarPropostaSeguroViagem,
@@ -77,10 +77,22 @@ module Autonomia::Agents::Tools::Registry
     Autonomia::Agents::Tools::Native::SituacaoDoPagamento,
     Autonomia::Agents::Tools::Native::SegundaViaDoVoucher,
     # #3249 — as coberturas dos planos pelo catálogo, antes da cotação.
-    Autonomia::Agents::Tools::Native::CoberturasDosPlanos
+    Autonomia::Agents::Tools::Native::CoberturasDosPlanos,
+    # #3273 — o agente contratado Seguro Auto Justos: a cotação anual, a simulação sobre um plano dela (só lê), a
+    # escolha de outro plano (grava o anual e manda o PDF) e a proposta (o convert e o link do app).
+    Autonomia::Agents::Tools::Native::CotarSeguroAuto,
+    Autonomia::Agents::Tools::Native::SimularSeguroAuto,
+    Autonomia::Agents::Tools::Native::EscolherPlanoSeguroAuto,
+    Autonomia::Agents::Tools::Native::GerarPropostaSeguroAuto
   ].freeze
 
-  TOOLS = (DE_ATENDIMENTO + DO_GUIA + DO_CONTRATADO).freeze
+  # As que entram só pela flag da conta (`Agent#ferramentas_nativas`), nunca pela escolha na tela: ficam fora de
+  # `permitidas_para`, e a API recusa o slug em `native_tool_slugs`. A memória sob demanda (#3824).
+  PELA_FLAG = [
+    Autonomia::Agents::Tools::Native::ConsultarHistorico
+  ].freeze
+
+  TOOLS = (DE_ATENDIMENTO + DO_GUIA + DO_CONTRATADO + PELA_FLAG).freeze
 
   module_function
 
@@ -120,8 +132,15 @@ module Autonomia::Agents::Tools::Registry
     enabled = Array(agent.ferramentas_nativas).map(&:to_s)
     return [] if enabled.empty?
 
-    # As do contratado não entram em `permitidas_para` (a API grava `native_tool_slugs` por ela): vêm do modelo do catálogo.
-    permitidas = do_contratado?(agent) ? permitidas_para(agent) + DO_CONTRATADO : permitidas_para(agent)
+    permitidas = permitidas_no_turno(agent)
     enabled.filter_map { |slug| find(slug) }.uniq.select { |tool| permitidas.include?(tool) && tool.available_for?(agent) }
+  end
+
+  # As do contratado não entram em `permitidas_para` (a API grava `native_tool_slugs` por ela): vêm do modelo do catálogo.
+  # As da flag, também não: vêm de `Agent#ferramentas_nativas`, e nunca no Guia.
+  def permitidas_no_turno(agent)
+    permitidas = permitidas_para(agent)
+    permitidas += DO_CONTRATADO if do_contratado?(agent)
+    do_guia?(agent) ? permitidas : permitidas + PELA_FLAG
   end
 end

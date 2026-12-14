@@ -3,6 +3,7 @@ import { computed } from 'vue';
 import Icon from 'next/icon/Icon.vue';
 import ChannelIcon from 'next/icon/ChannelIcon.vue';
 import { getInboxIdentifier } from 'dashboard/helper/inbox';
+import { semDataDeQueda } from 'dashboard/components-next/conversa-canal/faixa-whatsapp/useWhatsappCaido';
 import SidebarUnreadBadge from './SidebarUnreadBadge.vue';
 
 const props = defineProps({
@@ -50,7 +51,7 @@ const rowTitle = computed(() =>
     data-test-id="channel-leaf-label"
   >
     {{ label }}
-    <template v-if="channelIdentifier">
+    <template v-if="channelIdentifier && !inbox.waha_desconectada">
       <span aria-hidden="true" class="text-n-slate-9 mx-0.5">
         {{ IDENTIFIER_SEPARATOR }}
       </span>
@@ -58,6 +59,17 @@ const rowTitle = computed(() =>
         {{ channelIdentifier }}
       </bdi>
     </template>
+    <!-- #3326: o WhatsApp desta caixa caiu. O número sai da linha para o aviso caber. -->
+    <span
+      v-if="inbox.waha_desconectada"
+      class="block text-xs font-medium truncate text-n-ruby-11"
+    >
+      {{
+        semDataDeQueda(inbox)
+          ? $t('CONVERSA_CANAL.WHATSAPP_CAIU.CAIXA_NAO_CONECTADA')
+          : $t('CONVERSA_CANAL.WHATSAPP_CAIU.CAIXA_DESCONECTADA')
+      }}
+    </span>
   </div>
   <SidebarUnreadBadge :count="badgeCount" />
   <div

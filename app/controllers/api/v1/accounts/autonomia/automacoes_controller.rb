@@ -24,8 +24,14 @@ class Api::V1::Accounts::Autonomia::AutomacoesController < Api::V1::Accounts::Ba
            status: :conflict
   end
 
+  # O catálogo é o mesmo do Guia; os nomes de anúncio da conta (#3474) vão junto, para o filtro "O último anúncio que o
+  # cliente clicou" oferecer a escolha em vez de pedir texto. Sem a permissão de ver o anúncio, a lista vai vazia.
+  # #3637: e se o resumo das ligações está ativo, para o gatilho do resumo pronto avisar quando nunca dispararia.
   def passos
-    render json: ::Autonomia::Automacao::Catalogo.todos
+    render json: ::Autonomia::Automacao::Catalogo.todos.merge(
+      'anuncios' => ::Autonomia::Automacao::NomesDeAnuncio.para(Current.account, Current.user, Current.account_user),
+      'resumo_das_ligacoes' => ::Autonomia::Automacao::Ligacao.resumo_na_conta(Current.account)
+    )
   end
 
   # A lista mostra cada automação em frase (Quando → primeiro passo), então leva a receita, e o fato da semana
@@ -57,7 +63,7 @@ class Api::V1::Accounts::Autonomia::AutomacoesController < Api::V1::Accounts::Ba
       automacao.save!
       automacao.salvar_versao!(receita: receita, autor: Current.user)
     end
-    render json: para_tela(automacao, receita: true), status: :created
+    render json: para_o_editor(automacao), status: :created
   rescue ActiveRecord::RecordInvalid => e
     recusar(e.record)
   end
@@ -261,7 +267,7 @@ class Api::V1::Accounts::Autonomia::AutomacoesController < Api::V1::Accounts::Ba
   end
 
   # O que a tela recebe (Autonomia::Automacao::ParaTela, #2556): o editor leva também a pausa e o aviso das datas.
-  def para_o_editor(automacao, **extra) = ::Autonomia::Automacao::ParaTela.do_editor(automacao, Current.account_user, **extra)
+  def para_o_editor(automacao, **extra) = ::Autonomia::Automacao::ParaTela.do_editor(automacao, Current.account_user, Current.user, **extra)
 
   def para_tela(automacao, **opcoes) = ::Autonomia::Automacao::ParaTela.de(automacao, Current.account_user, **opcoes)
 end

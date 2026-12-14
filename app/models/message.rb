@@ -134,6 +134,10 @@ class Message < ApplicationRecord
   scope :today, -> { where("date_trunc('day', created_at) = ?", Date.current) }
   scope :not_forwarded, -> { where("(messages.content_attributes #>> '{}')::jsonb -> 'forwarded_message_id' IS NULL") }
   scope :voice_calls, -> { where(content_type: :voice_call) }
+  # #3326: as mensagens trazidas do período em que a caixa ficou desconectada têm número novo e data antiga. Quem procura "a
+  # última" ou "as que chegaram depois" pelo número usa `sem_importadas`: senão responde sobre uma conversa de semanas atrás.
+  scope :sem_importadas, -> { where("messages.additional_attributes ->> 'trazida_id' IS NULL") }
+  scope :importadas, ->(trazida_id) { where("messages.additional_attributes ->> 'trazida_id' = ?", trazida_id.to_s) }
 
   # TODO: Get rid of default scope
   # https://stackoverflow.com/a/1834250/939299
@@ -245,6 +249,11 @@ class Message < ApplicationRecord
 
   def forwarded?
     content_attributes['forwarded_message_id'].present?
+  end
+
+  # #3326: veio de uma importação do histórico (Waha::Trazidas::Gravar), e não ao vivo.
+  def importada?
+    additional_attributes.to_h[Waha::Trazida::CHAVE].present?
   end
 
   def auto_reply_email?
@@ -569,7 +578,8 @@ class Message < ApplicationRecord
     conversation.open! if conversation.snoozed?
     return unless conversation.resolved?
 
-    reopen_resolved_conversation
+    # #3794 (D14): o e-mail que chegou com mais de 24 h reabre para a equipe, nunca para o bot (que não vai responder).
+    ::Imap::EmailAtrasado.marcado?(self) ? conversation.open! : reopen_resolved_conversation
     # Fork (#1140): com o dono offline, o motor de entrega decide quem atende a conversa reaberta.
     Crm::Entrega::Reabertura.new(conversation: conversation).call
   end

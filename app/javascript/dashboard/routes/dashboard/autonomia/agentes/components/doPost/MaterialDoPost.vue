@@ -4,6 +4,7 @@ import { useI18n } from 'vue-i18n';
 import AgentesDoPostAPI from 'dashboard/api/agentesDoPost';
 import AgenteBotao from '../AgenteBotao.vue';
 import MaterialLinha from '../pagina/MaterialLinha.vue';
+import { ACEITA_MATERIAL } from 'dashboard/helper/tiposDeMaterial';
 import {
   ESTADO_MATERIAL,
   estadoDoMaterial,
@@ -21,8 +22,6 @@ const props = defineProps({
 
 const { t } = useI18n();
 const KEY = 'AGENTS.AGENTE_DO_POST.SABE.MATERIAL';
-const TIPOS = ['pdf', 'docx', 'xlsx', 'txt', 'md', 'json'];
-const ACCEPT = TIPOS.map(tipo => `.${tipo}`).join(',');
 const RELER_A_CADA_MS = 5000;
 const ANDANDO = [ESTADO_MATERIAL.LENDO, ESTADO_MATERIAL.REVISANDO];
 
@@ -110,6 +109,7 @@ onBeforeUnmount(parar);
         :pode-reler="false"
         @tirar="tirar"
         @mandar-outro="seletor?.click()"
+        @mandar-novo="seletor?.click()"
       />
     </ul>
     <p v-else-if="materiais" class="m-0 text-sm text-n-slate-11">
@@ -133,7 +133,7 @@ onBeforeUnmount(parar);
         type="file"
         class="sr-only"
         tabindex="-1"
-        :accept="ACCEPT"
+        :accept="ACEITA_MATERIAL"
         @change="anexar"
       />
       <AgenteBotao

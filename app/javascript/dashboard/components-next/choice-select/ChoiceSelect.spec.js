@@ -30,6 +30,49 @@ beforeAll(() => {
 afterEach(() => wrapper?.unmount());
 
 describe('ChoiceSelect', () => {
+  // #3273 — a variante `campo` dá ao botão a cara do campo de texto do formulário; sem ela, nada muda.
+  it('sem variante, mantém a aparência de sempre', () => {
+    wrapper = mountSelect();
+    const classes = wrapper.get('[role="combobox"]').classes();
+    expect(classes).toEqual(
+      expect.arrayContaining([
+        'h-10',
+        'rounded-lg',
+        'bg-n-alpha-black2',
+        'text-sm',
+      ])
+    );
+    expect(classes).not.toContain('min-h-11');
+  });
+
+  it('variante campo: 44 px, cantos xl, texto base, fundo sólido e o contorno do campo', () => {
+    wrapper = mountSelect('pt_BR', { variante: 'campo' });
+    const classes = wrapper.get('[role="combobox"]').classes();
+    expect(classes).toEqual(
+      expect.arrayContaining([
+        'min-h-11',
+        'rounded-xl',
+        'text-base',
+        'bg-n-solid-1',
+        'outline-1',
+        'outline-n-slate-7',
+      ])
+    );
+    expect(classes).not.toEqual(expect.arrayContaining(['h-10']));
+    ['rounded-lg', 'bg-n-alpha-black2', 'text-sm'].forEach(classe =>
+      expect(classes).not.toContain(classe)
+    );
+  });
+
+  it('variante campo inválida ganha o anel vermelho mais grosso', () => {
+    wrapper = mountSelect('pt_BR', { variante: 'campo', invalid: true });
+    const classes = wrapper.get('[role="combobox"]').classes();
+    expect(classes).toEqual(
+      expect.arrayContaining(['outline-2', 'outline-n-ruby-9'])
+    );
+    expect(classes).not.toContain('outline-n-slate-7');
+  });
+
   it('não usa select nativo e mostra a opção escolhida', () => {
     wrapper = mountSelect();
     expect(wrapper.find('select').exists()).toBe(false);

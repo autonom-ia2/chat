@@ -45,6 +45,14 @@ describe('papeis (#3219)', () => {
       ]);
     });
 
+    it('adds the comments agent, right after the customer agent, with the comment care', () => {
+      expect(chaves({ comComentarios: true })).toEqual([
+        PAPEL.ATENDER,
+        PAPEL.COMENTARIOS,
+        PAPEL.COPILOTO,
+      ]);
+    });
+
     it('keeps the customer agent first, the highlighted card', () => {
       expect(
         chaves({ fase2: true, porCaixa: true, temQuemAjudar: true })[0]

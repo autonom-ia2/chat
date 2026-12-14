@@ -34,6 +34,7 @@ describe('useVisorDaConversa (#3165)', () => {
     expect(ConversationAPI.show).toHaveBeenCalledWith(94);
     expect(MessageApi.getPreviousMessages).toHaveBeenCalledWith({
       conversationId: 94,
+      byDate: true,
     });
     expect(visor.mensagens.value.map(m => m.id)[0]).toBe(21);
     expect(visor.conversa.value.messages).toHaveLength(20);
@@ -55,12 +56,26 @@ describe('useVisorDaConversa (#3165)', () => {
     expect(MessageApi.getPreviousMessages).toHaveBeenLastCalledWith({
       conversationId: 94,
       before: 21,
+      byDate: true,
     });
     expect(visor.mensagens.value).toHaveLength(26);
     expect(visor.mensagens.value[0].id).toBe(15);
     expect(visor.temAntigas.value).toBe(false);
     await expect(visor.carregarAntigas()).resolves.toBe(false);
     expect(MessageApi.getPreviousMessages).toHaveBeenCalledTimes(2);
+  });
+
+  it('não repete a mensagem que a página seguinte traz de novo (#3352)', async () => {
+    ConversationAPI.show.mockResolvedValue({ data: { id: 94 } });
+    MessageApi.getPreviousMessages
+      .mockResolvedValueOnce({ data: { payload: mensagens(21, 40) } })
+      .mockResolvedValueOnce({ data: { payload: mensagens(15, 22) } });
+    const visor = useVisorDaConversa(ref(94));
+    await flushPromises();
+    await visor.carregarAntigas();
+    expect(visor.mensagens.value.map(m => m.id)).toEqual(
+      mensagens(15, 40).map(m => m.id)
+    );
   });
 
   it('trocar de conversa no meio descarta a resposta da anterior', async () => {

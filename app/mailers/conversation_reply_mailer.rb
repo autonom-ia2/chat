@@ -1,4 +1,7 @@
 class ConversationReplyMailer < ApplicationMailer
+  rescue_from EmailConexao::ServidorInformado::Recusado, with: :servidor_recusado
+  # #3836: no deliver_later o MailDeliveryJob trata o erro de novo, no nível da classe; a instância já marcou a caixa.
+  def self.servidor_recusado(erro) = raise(erro)
   # We needs to expose large attachments to the view as links
   # Small attachments are linked as mail attachments directly
   attr_reader :large_attachments
@@ -48,7 +51,8 @@ class ConversationReplyMailer < ApplicationMailer
 
     init_conversation_attributes(conversation)
 
-    @messages = @conversation.messages.chat.select(&:conversation_transcriptable?)
+    # #3637: as ligações do WhatsApp entram na ordem do tempo, com quem atendeu, a duração e o resumo (ou as últimas falas).
+    @messages = Waha::Ligacoes::Leitura.mensagens_com_ligacoes(@conversation, @conversation.messages.chat.select(&:conversation_transcriptable?))
 
     Rails.logger.info("Email sent from #{from_email_with_name} \
       to #{to_email} with subject #{@conversation.display_id} \

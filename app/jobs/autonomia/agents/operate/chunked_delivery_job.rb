@@ -26,6 +26,8 @@ module Autonomia
         include TurnoDoPedaco
         # Os cartões do último pedaço: descarte, retry e o comparativo segurado (#3258).
         include CartoesDoPedaco
+        # T11 (#3273): o PDF da cotação de auto antes do 1º pedaço, que só sai depois do PDF no canal.
+        include CartoesAntesDoPedaco
 
         def perform(conversation_id, agent_inbox_id, reply_to_message_id, chunks, index = 0, meta = {})
           @turno_segue = @fala_segue = false
@@ -61,22 +63,30 @@ module Autonomia
           # Cliente mandou nova mensagem durante a entrega, ou um humano assumiu, ou acabaram os chunks:
           # limpa o "digitando" e encerra esta cadeia. (O novo settle do ReplyJob cuida da nova mensagem.)
           motivo = chunk.blank? ? :sem_pedaco : motivo_da_parada(conversation, agent_inbox, reply_to_message_id, index, meta)
+          motivo ||= cartoes_antes(conversation, agent_inbox, reply_to_message_id, index, meta) # T11: o PDF antes, no canal
+          return esperar_o_pdf(conversation, agent_inbox, reply_to_message_id, chunks, meta) if motivo == :esperando_o_pdf
+
           typing.off # parando, ou a pausa ANTES deste pedaço já passou e estamos prestes a postar
           posted, motivo = post_chunk!(conversation, agent_inbox, reply_to_message_id, index, chunk, meta) if motivo.nil?
           # Não postou (re-check no lock reprovou: humano assumiu / agente desligado / turno mudou / já
           # postado): ENCERRA a cadeia — não agenda o próximo pedaço nem deixa "digitando" pendurado. Só a troca de
           # dono refaz o turno (nunca "já postado", o retry de um pedaço que entrou).
-          if motivo
-            descartar_cartoes(conversation, agent_inbox, reply_to_message_id, chunks, motivo)
-            reenfileirar_cartoes(conversation, agent_inbox, reply_to_message_id, chunks, index) if motivo == :ja_postado
-            return parou(conversation, agent_inbox, reply_to_message_id, index, meta, motivo)
-          end
+          return nao_postou(conversation, agent_inbox, reply_to_message_id, chunks, index, meta, motivo) if motivo
 
           # Fase F: registra "respondido" só uma vez, quando o 1º pedaço entra de fato (message_id = 1º pedaço).
           primeiro_pedaco(agent_inbox.agent, conversation, meta, posted) if index.zero?
           enfileirar_os_cartoes(posted) # #1479 F3: o último pedaço é a âncora dos cartões
 
           schedule_next(conversation, agent_inbox, reply_to_message_id, chunks, index, meta, typing)
+        end
+
+        # O pedaço não foi postado: os cartões do último pedaço (descarte, ou o retry do que já entrou), a parada e (T11) os
+        # cartões `antes` do 1º, depois da parada (o turno refeito pelo dono novo não os descarta).
+        def nao_postou(conversation, agent_inbox, reply_to_message_id, chunks, index, meta, motivo)
+          descartar_cartoes(conversation, agent_inbox, reply_to_message_id, chunks, motivo)
+          reenfileirar_cartoes(conversation, agent_inbox, reply_to_message_id, chunks, index) if motivo == :ja_postado
+          parou(conversation, agent_inbox, reply_to_message_id, index, meta, motivo)
+          descartar_cartoes_antes(conversation, agent_inbox, reply_to_message_id, meta, motivo) if index.zero?
         end
 
         # A cadeia parou (o pedaço não foi postado; `posted` só vem sem motivo). A troca de dono pode refazer o turno, a

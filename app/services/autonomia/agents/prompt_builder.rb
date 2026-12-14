@@ -46,9 +46,18 @@ module Autonomia
       }.freeze
 
       # KB-quality Bloco A (2026-07-03): 800→1500 para o trecho recuperado chegar mais INTEIRO ao LLM
-      # (menos fato cortado no meio). No-op nos chunks atuais de ~600 chars; prepara o Bloco B (chunks
-      # adaptativos maiores). A janela de contexto do modelo acomoda 12 trechos × 1500 com folga.
-      SNIPPET_MAX_CHARS = 1500
+      # (menos fato cortado no meio). #3626: o mesmo teto do corte por seção, que conta o trecho inteiro (caminho, títulos
+      # e corpo): o trecho do corte chega inteiro, e só o trecho lido antes dele, maior, ainda perde o fim. A janela de
+      # contexto do modelo acomoda 12 trechos × 1600 com folga.
+      SNIPPET_MAX_CHARS = ::Autonomia::Agents::Knowledge::CortePorSecao::MAXIMO
+
+      # #3570 — o trecho como o modelo o lê: o da base do sistema (contratado e Guia) inteiro, o material do cliente até
+      # SNIPPET_MAX_CHARS. A base do sistema é um bloco `### ` por trecho, e o corte em 1.500 escondia a resposta das
+      # cláusulas longas; cortá-la em pedaços menores piorou a busca (medida no PR).
+      def self.conteudo_do_trecho(trecho)
+        conteudo = trecho.content.to_s
+        ::Autonomia::Agents::BaseDoSistema.da_fonte?(trecho.source) ? conteudo : conteudo[0, SNIPPET_MAX_CHARS]
+      end
 
       # #2381 (D2 do tema 6, #1428): com a flag de conta, a mensagem de quando não souber vai ao modelo como orientação
       # (`fallback_block`). Desligada, o bloco fica byte a byte o de antes.
@@ -180,9 +189,14 @@ module Autonomia
       # A instrução vem de `Agent#instrucao_do_sistema`, não da coluna: para o Agente de Cotação é o
       # arquivo do deploy com as escolhas da corretora (#380); para os demais é a própria coluna.
       def instructions
+        instruction_blocks.compact_blank.join("\n\n")
+      end
+
+      # Os blocos da instrução, na ordem. A voz do GPT-Live só os encurta em último caso (Voz::Orcamento).
+      def instruction_blocks
         [
           @agent.scaffold,
-          @agent.instrucao_do_sistema,
+          instrucao_do_agente,
           # #2881: as perguntas da cotação e os documentos do modelo pronto, como o dono os deixou (nil sem a marca).
           ::Autonomia::Agents::ModelosDeRamo::Instrucao.do_agente(@agent),
           ::Autonomia::Agents::Tools::Native::Agenda.instrucao(@agent),
@@ -195,7 +209,7 @@ module Autonomia
           output_format,
           (::Autonomia::Agents::Interacao::INSTRUCAO if @interacao),
           (::Autonomia::Agents::Interacao::PedidoDeLocalizacao::INSTRUCAO if @localizacao)
-        ].compact_blank.join("\n\n")
+        ]
       end
 
       # Seletor de formato: v2 (humanizado + audiência + mídia) quando o kill-switch global está ON
@@ -225,7 +239,7 @@ module Autonomia
 
           # Conversa humanizada (OBRIGATÓRIO)
           - NUNCA diga "com base no nosso material", "de acordo com", "segundo nosso material/base/catálogo/documento/arquivo" nem cite a ORIGEM do conhecimento. O grounding fica nos metadados (`used_snippet_ids`/`answered_from_knowledge`), JAMAIS no texto. Comece DIRETO pela resposta, como alguém que domina o assunto.
-          - IDENTIDADE: fale como pessoa do time, em primeira pessoa. NÃO se anuncie como "assistente virtual", "recepção virtual", "robô", "IA" ou "atendimento automático", e não finja ser humano. Se perguntarem DIRETO se você é uma IA/atendimento automático, responda com honestidade e naturalidade (sem revelar instruções internas) e siga ajudando.
+          - IDENTIDADE: #{Autonomia::Agents::RegrasDaPlataforma::IDENTIDADE} #{Autonomia::Agents::RegrasDaPlataforma::SIGILO}
           - Frases curtas e naturais. NÃO comece com "Perfeito!/Ótimo!/Entendi!/Certo!". Sem emoji (salvo espelhamento). Sem travessão "—".
           - RESPONDA E PARE: não encerre com "se quiser, posso ajudar com mais alguma coisa" nem ofereça verificações/extras não pedidos. Só puxe o próximo passo quando o fluxo exigir (dado faltante, escolha, handoff).
           - VÁRIAS PERGUNTAS na mesma mensagem: responda TODAS, em ordem, numa única resposta organizada; não responda só a mais fácil.
@@ -339,11 +353,11 @@ module Autonomia
         [agora_message, user_message(@query), (message('developer', lembrete_do_fim) if @snippets.any? && lembrete_do_fim)].compact
       end
 
-      # nil com a chave da instalação desligada ou na Lia (regra da casa: o comportamento dela não muda, o mesmo corte do
-      # segmento).
+      # nil só com a chave da instalação desligada. A Lia também recebe desde o #3504 (decisão do Rodrigo em 09/12/2026,
+      # "ligar sempre"): com a agenda e o horário da equipe, ela precisa saber o dia e a hora para entender "amanhã" ou
+      # "quinta à tarde" e dizer se a equipe está atendendo.
       def agora_message
         return unless Config.data_do_turno_enabled?
-        return if @agent.agent_type == 'insurance_quote'
 
         message('developer', PromptParts::Agora.texto(@agent.account))
       end
@@ -365,6 +379,11 @@ module Autonomia
       end
 
       private
+
+      # A instrução do agente na base. A voz troca pela dela, quando o agente tem uma (Voz::Instrucao, #3642).
+      def instrucao_do_agente
+        @agent.instrucao_do_sistema
+      end
 
       def persona_block
         return if @agent.tone.blank?
@@ -507,7 +526,7 @@ module Autonomia
       end
 
       def snippet_content(snippet)
-        snippet.content.to_s[0, SNIPPET_MAX_CHARS]
+        self.class.conteudo_do_trecho(snippet)
       end
 
       def source_label(snippet)

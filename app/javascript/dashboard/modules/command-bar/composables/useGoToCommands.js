@@ -9,6 +9,7 @@ import {
   shortcutKeys,
 } from 'dashboard/modules/command-bar/commands';
 import { isUpgradePageBypassRoute } from 'dashboard/helper/routeHelpers';
+import { FEATURE_FLAGS } from 'dashboard/featureFlags';
 
 const SECTION_GENERAL = 'COMMAND_BAR.SECTIONS.GENERAL';
 const SECTION_CAPTAIN = 'SIDEBAR.CAPTAIN';
@@ -218,6 +219,11 @@ const GO_TO_COMMANDS = [
   {
     id: 'open_inbox_settings',
     title: 'COMMAND_BAR.COMMANDS.GO_TO_SETTINGS_INBOXES',
+    // #3614: com a lista nova, o comando diz o mesmo nome da tela.
+    titleWithFlag: {
+      flag: FEATURE_FLAGS.CANAIS_DE_ATENDIMENTO,
+      title: 'CANAIS_DE_ATENDIMENTO.COMANDO',
+    },
     section: SECTION_SETTINGS,
     icon: 'i-lucide-inbox',
     routeName: 'settings_inbox_list',
@@ -568,7 +574,12 @@ export function useGoToCommands(isPaywalled = ref(false)) {
       return {
         id: command.id,
         section,
-        title: t(command.title),
+        title: t(
+          command.titleWithFlag &&
+            isFeatureFlagEnabled(command.titleWithFlag.flag)
+            ? command.titleWithFlag.title
+            : command.title
+        ),
         keywords: [section],
         icon: command.icon,
         scopes: pathScopes(route.path),

@@ -12,5 +12,5 @@ en:
       testar:
         receita_invalida: This automation has something to fix before testing the step.
         passo_nao_testavel: Only AI steps that decide, write or summarize can be tested.
-        ia_nao_configurada: To test, the account needs its own AI key.
+        ia_nao_configurada: To test, the account's AI needs to be connected.
         sem_conversa: You can't see any conversation to test with.

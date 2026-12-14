@@ -103,7 +103,7 @@ module Autonomia
         # `conversa_em_fila`): outro turno falando, espera na fila ANTES do assunto (que costuma ser decidido enquanto isso;
         # o EsperaDoAssunto lê o marco uma vez só) e antes da posse (o settle da fila não toma o turno).
         def settle(conversation, agent_inbox, message_id, posse)
-          return unless current_token?(conversation, message_id)
+          return soltar_turno(conversation, message_id) unless current_token?(conversation, message_id)
           return esperar_na_fila(conversation, message_id, posse) if na_fila?(conversation, agent_inbox, message_id)
           return esperar_o_assunto(conversation, message_id, posse) if esperar_o_assunto?(conversation, agent_inbox, message_id)
           return respondida_junto(conversation, message_id) if respondida_junto?(conversation, agent_inbox, message_id)
@@ -241,9 +241,11 @@ module Autonomia
         # conversa passa para a equipe e ela recebe a nota da pausa (Contratados::AvisoDaPausa). Na mensagem do cliente
         # (`trigger`) e no turno da passagem (`passagem`, sem mensagem nova); o `settle` vem sempre depois de um `trigger`
         # da mesma mensagem, que já cuidou disso.
+        # #3332: em grupo do WhatsApp o agente não fala, e a conversa no nome dele volta para a equipe (GrupoComAEquipe).
         def sem_quem_responda(conversation, message_id, phase)
           return soltar_turno(conversation, message_id) if phase == 'settle'
 
+          ::Autonomia::Agents::Operate::GrupoComAEquipe.soltar(conversation)
           ::Autonomia::Agents::Contratados::AvisoDaPausa.postar(conversation)
         end
 

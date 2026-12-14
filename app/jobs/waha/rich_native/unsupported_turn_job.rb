@@ -54,7 +54,7 @@ class Waha::RichNative::UnsupportedTurnJob < ApplicationJob
   # O silêncio é decidido pela regra do settle (Waha::RichNative::TurnKinds.turn_silence), com o mesmo filtro do voto
   # retirado ou trocado.
   def turn_of(conversation, message)
-    chat = conversation.messages.where(private: false).where.not(message_type: :activity).reorder(:id)
+    chat = conversation.messages.sem_importadas.where(private: false).where.not(message_type: :activity).reorder(:id)
     replies = chat.where.not(message_type: :incoming)
     before = replies.where(id: ...message.id).last
     after = replies.where('id > ?', message.id).first

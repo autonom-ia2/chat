@@ -104,7 +104,8 @@ class ConversaCanal::RespostaDoConvite::PorEmail
   end
 
   def pelo_smtp(mail)
-    mail.delivery_method(:smtp, channel.google? ? smtp_do_google : smtp_da_caixa)
+    # #3836: o servidor informado pela pessoa passa pela régua do cadastro; o do Google é fixo.
+    channel.google? ? mail.delivery_method(:smtp, smtp_do_google) : mail.delivery_method(EmailConexao::ServidorInformado::Entrega, smtp_da_caixa)
     mail.deliver
   end
 

@@ -313,13 +313,17 @@ export const legendasDoAlbum = itens =>
     .filter(item => item.content?.trim())
     .map(item => ({ id: item.id, texto: item.content }));
 
-// Reações de todos os itens juntas, para o selo do álbum.
+// Reações de todos os itens juntas, para o selo do álbum, e as pessoas marcadas em todas as
+// legendas (#3329).
 export const atributosDoAlbum = itens => ({
   ...(itens[0]?.contentAttributes || {}),
   reactions: itens.flatMap(item =>
     Array.isArray(item.contentAttributes?.reactions)
       ? item.contentAttributes.reactions
       : []
+  ),
+  whatsappMentions: itens.flatMap(
+    item => item.contentAttributes?.whatsappMentions || []
   ),
 });
 

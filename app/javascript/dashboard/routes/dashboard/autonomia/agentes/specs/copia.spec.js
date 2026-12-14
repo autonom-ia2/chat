@@ -68,6 +68,7 @@ describe('cópia da lista em pt_BR', () => {
       'Atendendo',
       'Na equipe',
       'Ajudando',
+      'Nos comentários',
       'Parado',
       'Falta terminar',
       'Cotação',

@@ -3,6 +3,8 @@ class SafeFetch::RequestOptions
     method: :get,
     body: nil,
     max_bytes: nil,
+    # Teto por tipo anunciado (#3541): { prefixo do Content-Type => bytes }, no lugar de `max_bytes` (SafeFetch::BodyLimit).
+    max_bytes_by_content_type: {},
     open_timeout: SafeFetch::DEFAULT_OPEN_TIMEOUT,
     read_timeout: SafeFetch::DEFAULT_READ_TIMEOUT,
     total_timeout: SafeFetch::DEFAULT_TOTAL_TIMEOUT,
@@ -35,7 +37,7 @@ class SafeFetch::RequestOptions
     proxy: nil
   }.freeze
 
-  attr_reader :allowed_content_type_prefixes, :allowed_content_types, :body, :error_body_bytes, :headers,
+  attr_reader :allowed_content_type_prefixes, :allowed_content_types, :body, :body_limit, :error_body_bytes, :headers,
               :http_basic_authentication, :max_redirects, :max_retries, :method, :open_timeout, :read_timeout, :resolver, :schemes,
               :sensitive_headers, :total_timeout, :uri, :url, :allowed_ports
 
@@ -52,11 +54,8 @@ class SafeFetch::RequestOptions
     @schemes = config[:schemes]&.map(&:to_s)
     @proxy = SafeFetch::Proxy.checked(config[:proxy], schemes: @schemes, uri: @uri)
     apply_limits(config)
+    apply_body_limit(config)
     apply_content_type_rules(config)
-  end
-
-  def effective_max_bytes
-    @effective_max_bytes ||= @max_bytes || default_max_bytes
   end
 
   def filename
@@ -131,7 +130,6 @@ class SafeFetch::RequestOptions
   end
 
   def apply_limits(config)
-    @max_bytes = config[:max_bytes]
     @open_timeout = config[:open_timeout]
     @read_timeout = config[:read_timeout]
     @total_timeout = normalize_total_timeout(config[:total_timeout])
@@ -142,6 +140,10 @@ class SafeFetch::RequestOptions
     @allowed_ports = config[:allowed_ports]&.map(&:to_i)
     @truncate_at_max_bytes = config[:truncate_at_max_bytes] == true
     raise SafeFetch::UnsafeUrlError, "port #{uri.port} not allowed" if @allowed_ports&.exclude?(uri.port)
+  end
+
+  def apply_body_limit(config)
+    @body_limit = SafeFetch::BodyLimit.new(max_bytes: config[:max_bytes], by_content_type: config[:max_bytes_by_content_type])
   end
 
   def apply_content_type_rules(config)
@@ -177,12 +179,6 @@ class SafeFetch::RequestOptions
     return value if value.nil? || (value.is_a?(Integer) && value >= 0)
 
     raise ArgumentError, "max_retries must be nil or a non-negative Integer, got #{value.inspect}"
-  end
-
-  def default_max_bytes
-    limit_mb = GlobalConfigService.load('MAXIMUM_FILE_UPLOAD_SIZE', SafeFetch::DEFAULT_MAX_BYTES_FALLBACK_MB).to_i
-    limit_mb = SafeFetch::DEFAULT_MAX_BYTES_FALLBACK_MB if limit_mb <= 0
-    limit_mb.megabytes
   end
 
   def parse_and_validate_url!(value)

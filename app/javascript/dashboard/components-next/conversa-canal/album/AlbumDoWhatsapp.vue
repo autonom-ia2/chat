@@ -15,7 +15,7 @@ import { useEmitter } from 'dashboard/composables/emitter';
 import { BUS_EVENTS } from 'shared/constants/busEvents';
 import FormattedContent from '../../message/bubbles/Text/FormattedContent.vue';
 import BaseBubble from '../../message/bubbles/Base.vue';
-import GalleryView from 'dashboard/components/widgets/conversation/components/GalleryView.vue';
+import GaleriaDaConversa from 'dashboard/components-next/conversa-canal/galeria/GaleriaDaConversa.vue';
 import { useSnakeCase } from 'dashboard/composables/useTransformKeys';
 import {
   provideMessageContext,
@@ -30,6 +30,7 @@ import {
   quadrosDoAlbum,
   tiqueDoAlbum,
 } from './agruparAlbuns';
+import { useTextoDoGrupo } from '../nomeNoGrupo';
 import {
   useAlbumDaMensagem,
   useAlbumEmQuadrados,
@@ -65,7 +66,12 @@ provideMessageContext({
   contentAttributes: computed(() => atributosDoAlbum(itens.value)),
 });
 
-const legendas = computed(() => legendasDoAlbum(itens.value));
+const textoDoGrupo = useTextoDoGrupo();
+const legendas = computed(() =>
+  legendasDoAlbum(
+    itens.value.map(item => ({ ...item, content: textoDoGrupo(item) }))
+  )
+);
 // Lido uma vez pelo balão (Base.vue): com legenda, a hora sai de cima da foto.
 const nomeDoBalao = legendas.value.length ? 'album-legenda' : 'album';
 
@@ -267,7 +273,7 @@ const galeriaAberta = computed({
       />
     </div>
   </BaseBubble>
-  <GalleryView
+  <GaleriaDaConversa
     v-if="aberto"
     v-model:show="galeriaAberta"
     :attachment="useSnakeCase(aberto)"

@@ -1,0 +1,3277 @@
+{
+ "quote_id": "00000000-0000-4000-8000-000000000001",
+ "coverages_available": {
+  "assistencia-contra-buracos": {
+   "name": "Assistência Contra Buracos",
+   "slug": "assistencia-contra-buracos",
+   "description": "Cobrimos despesas contra danos a roda, pneu e suspensão causados por impactos acidentais.\n\n- Troca do pneu em caso de ruptura\n- Pintura ou troca da roda\n- Troca dos itens de suspensão afetados no mesmo incidente",
+   "mandatory": false,
+   "peril_options": [
+    {
+     "id": 167,
+     "slug": "assistencia-contra-buracos",
+     "name": "Assistência Contra Buracos",
+     "description": "1x por mes, Troca de pneu, roda ou suspensão. Franquia: R$ 130.",
+     "price": 13.38,
+     "deductible": 130,
+     "coverage_amount": 0,
+     "used_parts": false,
+     "price_breakdown": {
+      "risk_premium_before_discounts": 8.2,
+      "final_price": 13.38,
+      "discounts": {
+       "broker_policies_sold_discount_percentage": 0,
+       "p0": 0,
+       "p1": 0.03381052631578948,
+       "p4": 0,
+       "p2": 0,
+       "p3": 0,
+       "p5": 0
+      },
+      "risk_premium": 8.2,
+      "net_premium": 11.21,
+      "gross_premium": 12.46,
+      "tax_iof": 0.92,
+      "commercial_premium": 13.38,
+      "broker_commission": 1.25,
+      "fee_justos": 0,
+      "commercial_discount": 0.39,
+      "commercial_discount_pct": 3.4863157894736845
+     }
+    }
+   ]
+  },
+  "roubo-e-furto": {
+   "name": "Roubo e Furto do veículo",
+   "slug": "roubo-e-furto",
+   "description": "Pagamos até 100% da Tabela FIPE em caso de roubo e furto total do carro.\n\nComo funciona\n\nPara acionar essa cobertura, você entra em contato com a gente pelo aplicativo, por WhatsApp ou pelo telefone.",
+   "mandatory": false,
+   "peril_options": [
+    {
+     "id": 15,
+     "slug": "theft-total-loss",
+     "name": "Perda total",
+     "description": "Essa é uma cobertura essencial. Todos os planos da Justos são protegidos contra Roubo e Furto ;)",
+     "price": 86.81,
+     "deductible": 0,
+     "coverage_amount": 0,
+     "used_parts": false,
+     "price_breakdown": {
+      "risk_premium_before_discounts": 51.6,
+      "final_price": 86.81,
+      "discounts": {
+       "broker_policies_sold_discount_percentage": 0,
+       "p0": 0,
+       "p1": 0.03381052631578948,
+       "p4": 0,
+       "p2": 0,
+       "p3": 0,
+       "p5": 0
+      },
+      "risk_premium": 51.6,
+      "net_premium": 72.76,
+      "gross_premium": 80.84,
+      "tax_iof": 5.97,
+      "commercial_premium": 86.81,
+      "broker_commission": 8.08,
+      "fee_justos": 0,
+      "commercial_discount": 2.46,
+      "commercial_discount_pct": 3.3810526315789478
+     }
+    }
+   ]
+  },
+  "morte-e-invalidez": {
+   "name": "Morte e invalidez",
+   "slug": "morte-e-invalidez",
+   "description": "Garantimos uma indenização pro passageiro ou motorista do veículo segurado em caso de morte ou invalidez permanente.",
+   "mandatory": false,
+   "peril_options": [
+    {
+     "id": 94,
+     "slug": "app-5k",
+     "name": "R$ 5.000",
+     "description": "Pagamos até R$ 5.000 e você paga acima deste valor.",
+     "price": 0.28,
+     "deductible": 0,
+     "coverage_amount": 5000,
+     "used_parts": false,
+     "price_breakdown": {
+      "risk_premium_before_discounts": 0.16,
+      "final_price": 0.28,
+      "discounts": {
+       "broker_policies_sold_discount_percentage": 0,
+       "p0": 0,
+       "p1": 0.03381052631578948,
+       "p4": 0,
+       "p2": 0,
+       "p3": 0,
+       "p5": 0
+      },
+      "risk_premium": 0.16,
+      "net_premium": 0.23,
+      "gross_premium": 0.26,
+      "tax_iof": 0.02,
+      "commercial_premium": 0.28,
+      "broker_commission": 0.03,
+      "fee_justos": 0,
+      "commercial_discount": 0.01,
+      "commercial_discount_pct": 3.3810526315789478
+     }
+    },
+    {
+     "id": 31,
+     "slug": "app-10k",
+     "name": "R$ 10.000",
+     "description": "Pagamos até R$ 10.000 e você paga acima deste valor.",
+     "price": 0.56,
+     "deductible": 0,
+     "coverage_amount": 10000,
+     "used_parts": false,
+     "price_breakdown": {
+      "risk_premium_before_discounts": 0.33,
+      "final_price": 0.56,
+      "discounts": {
+       "broker_policies_sold_discount_percentage": 0,
+       "p0": 0,
+       "p1": 0.03381052631578948,
+       "p4": 0,
+       "p2": 0,
+       "p3": 0,
+       "p5": 0
+      },
+      "risk_premium": 0.33,
+      "net_premium": 0.47,
+      "gross_premium": 0.52,
+      "tax_iof": 0.04,
+      "commercial_premium": 0.56,
+      "broker_commission": 0.05,
+      "fee_justos": 0,
+      "commercial_discount": 0.02,
+      "commercial_discount_pct": 3.3810526315789478
+     }
+    },
+    {
+     "id": 95,
+     "slug": "app-15k",
+     "name": "R$ 15.000",
+     "description": "Pagamos até R$ 15.000 e você paga acima deste valor.",
+     "price": 1.11,
+     "deductible": 0,
+     "coverage_amount": 15000,
+     "used_parts": false,
+     "price_breakdown": {
+      "risk_premium_before_discounts": 0.66,
+      "final_price": 1.11,
+      "discounts": {
+       "broker_policies_sold_discount_percentage": 0,
+       "p0": 0,
+       "p1": 0.03381052631578948,
+       "p4": 0,
+       "p2": 0,
+       "p3": 0,
+       "p5": 0
+      },
+      "risk_premium": 0.66,
+      "net_premium": 0.93,
+      "gross_premium": 1.03,
+      "tax_iof": 0.08,
+      "commercial_premium": 1.11,
+      "broker_commission": 0.1,
+      "fee_justos": 0,
+      "commercial_discount": 0.03,
+      "commercial_discount_pct": 3.3810526315789478
+     }
+    },
+    {
+     "id": 32,
+     "slug": "app-20k",
+     "name": "R$ 20.000",
+     "description": "Pagamos até R$ 20.000 e você paga acima deste valor.",
+     "price": 1.25,
+     "deductible": 0,
+     "coverage_amount": 20000,
+     "used_parts": false,
+     "price_breakdown": {
+      "risk_premium_before_discounts": 0.74,
+      "final_price": 1.25,
+      "discounts": {
+       "broker_policies_sold_discount_percentage": 0,
+       "p0": 0,
+       "p1": 0.03381052631578948,
+       "p4": 0,
+       "p2": 0,
+       "p3": 0,
+       "p5": 0
+      },
+      "risk_premium": 0.74,
+      "net_premium": 1.04,
+      "gross_premium": 1.16,
+      "tax_iof": 0.09,
+      "commercial_premium": 1.25,
+      "broker_commission": 0.12,
+      "fee_justos": 0,
+      "commercial_discount": 0.04,
+      "commercial_discount_pct": 3.3810526315789478
+     }
+    }
+   ]
+  },
+  "danos-corporais": {
+   "name": "Danos corporais",
+   "slug": "danos-corporais",
+   "description": "Cobrimos despesas médicas que você for obrigado a pagar para pessoas que não estão no seu carro, se o seu veículo causar o acidente.\n\n- Despesas com advogados",
+   "mandatory": false,
+   "peril_options": [
+    {
+     "id": 21,
+     "slug": "corporal-50k",
+     "name": "R$ 50.000",
+     "description": "Pagamos até R$ 50.000 e você paga acima deste valor.",
+     "price": 13.76,
+     "deductible": 0,
+     "coverage_amount": 50000,
+     "used_parts": false,
+     "price_breakdown": {
+      "risk_premium_before_discounts": 8.18,
+      "final_price": 13.76,
+      "discounts": {
+       "broker_policies_sold_discount_percentage": 0,
+       "p0": 0,
+       "p1": 0.03381052631578948,
+       "p4": 0,
+       "p2": 0,
+       "p3": 0,
+       "p5": 0
+      },
+      "risk_premium": 8.18,
+      "net_premium": 11.53,
+      "gross_premium": 12.81,
+      "tax_iof": 0.95,
+      "commercial_premium": 13.76,
+      "broker_commission": 1.28,
+      "fee_justos": 0,
+      "commercial_discount": 0.39,
+      "commercial_discount_pct": 3.3810526315789478
+     }
+    },
+    {
+     "id": 22,
+     "slug": "corporal-100k",
+     "name": "R$ 100.000",
+     "description": "Pagamos até R$ 100.000 e você paga acima deste valor.",
+     "price": 14.1,
+     "deductible": 0,
+     "coverage_amount": 100000,
+     "used_parts": false,
+     "price_breakdown": {
+      "risk_premium_before_discounts": 8.38,
+      "final_price": 14.1,
+      "discounts": {
+       "broker_policies_sold_discount_percentage": 0,
+       "p0": 0,
+       "p1": 0.03381052631578948,
+       "p4": 0,
+       "p2": 0,
+       "p3": 0,
+       "p5": 0
+      },
+      "risk_premium": 8.38,
+      "net_premium": 11.82,
+      "gross_premium": 13.13,
+      "tax_iof": 0.97,
+      "commercial_premium": 14.1,
+      "broker_commission": 1.31,
+      "fee_justos": 0,
+      "commercial_discount": 0.4,
+      "commercial_discount_pct": 3.3810526315789478
+     }
+    },
+    {
+     "id": 23,
+     "slug": "corporal-150k",
+     "name": "R$ 150.000",
+     "description": "Pagamos até R$ 150.000 e você paga acima deste valor.",
+     "price": 16.67,
+     "deductible": 0,
+     "coverage_amount": 150000,
+     "used_parts": false,
+     "price_breakdown": {
+      "risk_premium_before_discounts": 9.91,
+      "final_price": 16.67,
+      "discounts": {
+       "broker_policies_sold_discount_percentage": 0,
+       "p0": 0,
+       "p1": 0.03381052631578948,
+       "p4": 0,
+       "p2": 0,
+       "p3": 0,
+       "p5": 0
+      },
+      "risk_premium": 9.91,
+      "net_premium": 13.97,
+      "gross_premium": 15.52,
+      "tax_iof": 1.15,
+      "commercial_premium": 16.67,
+      "broker_commission": 1.55,
+      "fee_justos": 0,
+      "commercial_discount": 0.47,
+      "commercial_discount_pct": 3.3810526315789478
+     }
+    },
+    {
+     "id": 24,
+     "slug": "corporal-200k",
+     "name": "R$ 200.000",
+     "description": "Pagamos até R$ 200.000 e você paga acima deste valor.",
+     "price": 18.34,
+     "deductible": 0,
+     "coverage_amount": 200000,
+     "used_parts": false,
+     "price_breakdown": {
+      "risk_premium_before_discounts": 10.9,
+      "final_price": 18.34,
+      "discounts": {
+       "broker_policies_sold_discount_percentage": 0,
+       "p0": 0,
+       "p1": 0.03381052631578948,
+       "p4": 0,
+       "p2": 0,
+       "p3": 0,
+       "p5": 0
+      },
+      "risk_premium": 10.9,
+      "net_premium": 15.37,
+      "gross_premium": 17.08,
+      "tax_iof": 1.26,
+      "commercial_premium": 18.34,
+      "broker_commission": 1.71,
+      "fee_justos": 0,
+      "commercial_discount": 0.52,
+      "commercial_discount_pct": 3.3810526315789478
+     }
+    },
+    {
+     "id": 25,
+     "slug": "corporal-250k",
+     "name": "R$ 250.000",
+     "description": "Pagamos até R$ 250.000 e você paga acima deste valor.",
+     "price": 20,
+     "deductible": 0,
+     "coverage_amount": 250000,
+     "used_parts": false,
+     "price_breakdown": {
+      "risk_premium_before_discounts": 11.89,
+      "final_price": 20,
+      "discounts": {
+       "broker_policies_sold_discount_percentage": 0,
+       "p0": 0,
+       "p1": 0.03381052631578948,
+       "p4": 0,
+       "p2": 0,
+       "p3": 0,
+       "p5": 0
+      },
+      "risk_premium": 11.89,
+      "net_premium": 16.77,
+      "gross_premium": 18.63,
+      "tax_iof": 1.37,
+      "commercial_premium": 20,
+      "broker_commission": 1.86,
+      "fee_justos": 0,
+      "commercial_discount": 0.57,
+      "commercial_discount_pct": 3.3810526315789478
+     }
+    }
+   ]
+  },
+  "backup-car": {
+   "name": "Carro reserva",
+   "slug": "backup-car",
+   "description": "Depois de avaliar o sinistro, podemos emprestar um carro de reserva.\nCarro reserva para o número de dias escolhido.",
+   "mandatory": false,
+   "peril_options": [
+    {
+     "id": 107,
+     "slug": "backup-car-7days",
+     "name": "7 dias",
+     "description": "Carro reserva 7 dias",
+     "price": 5.73,
+     "deductible": 0,
+     "coverage_amount": 0,
+     "used_parts": false,
+     "price_breakdown": {
+      "risk_premium_before_discounts": 3.52,
+      "final_price": 5.73,
+      "discounts": {
+       "broker_policies_sold_discount_percentage": 0,
+       "p0": 0,
+       "p1": 0.03381052631578948,
+       "p4": 0,
+       "p2": 0,
+       "p3": 0,
+       "p5": 0
+      },
+      "risk_premium": 3.52,
+      "net_premium": 4.81,
+      "gross_premium": 5.34,
+      "tax_iof": 0.39,
+      "commercial_premium": 5.73,
+      "broker_commission": 0.53,
+      "fee_justos": 0,
+      "commercial_discount": 0.17,
+      "commercial_discount_pct": 3.4863157894736845
+     }
+    },
+    {
+     "id": 108,
+     "slug": "backup-car-21days",
+     "name": "21 dias",
+     "description": "Carro reserva 21 dias",
+     "price": 17.21,
+     "deductible": 0,
+     "coverage_amount": 0,
+     "used_parts": false,
+     "price_breakdown": {
+      "risk_premium_before_discounts": 10.55,
+      "final_price": 17.21,
+      "discounts": {
+       "broker_policies_sold_discount_percentage": 0,
+       "p0": 0,
+       "p1": 0.03381052631578948,
+       "p4": 0,
+       "p2": 0,
+       "p3": 0,
+       "p5": 0
+      },
+      "risk_premium": 10.55,
+      "net_premium": 14.43,
+      "gross_premium": 16.03,
+      "tax_iof": 1.18,
+      "commercial_premium": 17.21,
+      "broker_commission": 1.6,
+      "fee_justos": 0,
+      "commercial_discount": 0.5,
+      "commercial_discount_pct": 3.4863157894736845
+     }
+    },
+    {
+     "id": 199,
+     "slug": "backup-car-30days",
+     "name": "30 dias",
+     "description": "Carro reserva 30 dias",
+     "price": 24.59,
+     "deductible": 0,
+     "coverage_amount": 0,
+     "used_parts": false,
+     "price_breakdown": {
+      "risk_premium_before_discounts": 15.07,
+      "final_price": 24.59,
+      "discounts": {
+       "broker_policies_sold_discount_percentage": 0,
+       "p0": 0,
+       "p1": 0.03381052631578948,
+       "p4": 0,
+       "p2": 0,
+       "p3": 0,
+       "p5": 0
+      },
+      "risk_premium": 15.07,
+      "net_premium": 20.61,
+      "gross_premium": 22.9,
+      "tax_iof": 1.69,
+      "commercial_premium": 24.59,
+      "broker_commission": 2.29,
+      "fee_justos": 0,
+      "commercial_discount": 0.72,
+      "commercial_discount_pct": 3.4863157894736845
+     }
+    }
+   ]
+  },
+  "danos-morais": {
+   "name": "Danos morais",
+   "slug": "danos-morais",
+   "description": "Caso te acusem de danos morais por algum acidente que causou, cobrimos o valor da indenização para você.",
+   "mandatory": false,
+   "peril_options": [
+    {
+     "id": 89,
+     "slug": "moral-3k",
+     "name": "R$ 3.000",
+     "description": "Pagamos até R$ 3.000 e você paga acima deste valor.",
+     "price": 0.53,
+     "deductible": 0,
+     "coverage_amount": 3000,
+     "used_parts": false,
+     "price_breakdown": {
+      "risk_premium_before_discounts": 0.31,
+      "final_price": 0.53,
+      "discounts": {
+       "broker_policies_sold_discount_percentage": 0,
+       "p0": 0,
+       "p1": 0.03381052631578948,
+       "p4": 0,
+       "p2": 0,
+       "p3": 0,
+       "p5": 0
+      },
+      "risk_premium": 0.31,
+      "net_premium": 0.44,
+      "gross_premium": 0.49,
+      "tax_iof": 0.04,
+      "commercial_premium": 0.53,
+      "broker_commission": 0.05,
+      "fee_justos": 0,
+      "commercial_discount": 0.01,
+      "commercial_discount_pct": 3.3810526315789478
+     }
+    },
+    {
+     "id": 90,
+     "slug": "moral-5k",
+     "name": "R$ 5.000",
+     "description": "Pagamos até R$ 5.000 e você paga acima deste valor.",
+     "price": 0.89,
+     "deductible": 0,
+     "coverage_amount": 5000,
+     "used_parts": false,
+     "price_breakdown": {
+      "risk_premium_before_discounts": 0.53,
+      "final_price": 0.89,
+      "discounts": {
+       "broker_policies_sold_discount_percentage": 0,
+       "p0": 0,
+       "p1": 0.03381052631578948,
+       "p4": 0,
+       "p2": 0,
+       "p3": 0,
+       "p5": 0
+      },
+      "risk_premium": 0.53,
+      "net_premium": 0.75,
+      "gross_premium": 0.83,
+      "tax_iof": 0.06,
+      "commercial_premium": 0.89,
+      "broker_commission": 0.08,
+      "fee_justos": 0,
+      "commercial_discount": 0.03,
+      "commercial_discount_pct": 3.3810526315789478
+     }
+    },
+    {
+     "id": 91,
+     "slug": "moral-10k",
+     "name": "R$ 10.000",
+     "description": "Pagamos até R$ 10.000 e você paga acima deste valor.",
+     "price": 1.76,
+     "deductible": 0,
+     "coverage_amount": 10000,
+     "used_parts": false,
+     "price_breakdown": {
+      "risk_premium_before_discounts": 1.05,
+      "final_price": 1.76,
+      "discounts": {
+       "broker_policies_sold_discount_percentage": 0,
+       "p0": 0,
+       "p1": 0.03381052631578948,
+       "p4": 0,
+       "p2": 0,
+       "p3": 0,
+       "p5": 0
+      },
+      "risk_premium": 1.05,
+      "net_premium": 1.48,
+      "gross_premium": 1.64,
+      "tax_iof": 0.12,
+      "commercial_premium": 1.76,
+      "broker_commission": 0.16,
+      "fee_justos": 0,
+      "commercial_discount": 0.05,
+      "commercial_discount_pct": 3.3810526315789478
+     }
+    },
+    {
+     "id": 92,
+     "slug": "moral-15k",
+     "name": "R$ 15.000",
+     "description": "Pagamos até R$ 15.000 e você paga acima deste valor.",
+     "price": 3.52,
+     "deductible": 0,
+     "coverage_amount": 15000,
+     "used_parts": false,
+     "price_breakdown": {
+      "risk_premium_before_discounts": 2.09,
+      "final_price": 3.52,
+      "discounts": {
+       "broker_policies_sold_discount_percentage": 0,
+       "p0": 0,
+       "p1": 0.03381052631578948,
+       "p4": 0,
+       "p2": 0,
+       "p3": 0,
+       "p5": 0
+      },
+      "risk_premium": 2.09,
+      "net_premium": 2.95,
+      "gross_premium": 3.28,
+      "tax_iof": 0.24,
+      "commercial_premium": 3.52,
+      "broker_commission": 0.33,
+      "fee_justos": 0,
+      "commercial_discount": 0.1,
+      "commercial_discount_pct": 3.3810526315789478
+     }
+    },
+    {
+     "id": 93,
+     "slug": "moral-20k",
+     "name": "R$ 20.000",
+     "description": "Pagamos até R$ 20.000 e você paga acima deste valor.",
+     "price": 3.74,
+     "deductible": 0,
+     "coverage_amount": 20000,
+     "used_parts": false,
+     "price_breakdown": {
+      "risk_premium_before_discounts": 2.22,
+      "final_price": 3.74,
+      "discounts": {
+       "broker_policies_sold_discount_percentage": 0,
+       "p0": 0,
+       "p1": 0.03381052631578948,
+       "p4": 0,
+       "p2": 0,
+       "p3": 0,
+       "p5": 0
+      },
+      "risk_premium": 2.22,
+      "net_premium": 3.13,
+      "gross_premium": 3.48,
+      "tax_iof": 0.26,
+      "commercial_premium": 3.74,
+      "broker_commission": 0.35,
+      "fee_justos": 0,
+      "commercial_discount": 0.11,
+      "commercial_discount_pct": 3.3810526315789478
+     }
+    }
+   ]
+  },
+  "assistencia-lataria-e-pintura": {
+   "name": "Assistência Lataria e Pintura",
+   "slug": "assistencia-lataria-e-pintura",
+   "description": "Cobrimos despesas de reparação da lataria e pintura quando não há a necessidade de troca de peças.\n\n- Reparo de arranhões\n- Martelinho\n- Reparo rápido de amassados e arranhões de até 60cm\n- Lanternagem convencional",
+   "mandatory": false,
+   "peril_options": [
+    {
+     "id": 166,
+     "slug": "assistencia-lataria-e-pintura",
+     "name": "Assistência Lataria e Pintura",
+     "description": "1x por mes, até R$ 1.000,00\\nReparo de Arranhões, Martelinho, Reparo Rápido, Lanternagem convencional. Franquia: R$ 185.",
+     "price": 12.34,
+     "deductible": 185,
+     "coverage_amount": 0,
+     "used_parts": false,
+     "price_breakdown": {
+      "risk_premium_before_discounts": 7.56,
+      "final_price": 12.34,
+      "discounts": {
+       "broker_policies_sold_discount_percentage": 0,
+       "p0": 0,
+       "p1": 0.03381052631578948,
+       "p4": 0,
+       "p2": 0,
+       "p3": 0,
+       "p5": 0
+      },
+      "risk_premium": 7.56,
+      "net_premium": 10.34,
+      "gross_premium": 11.49,
+      "tax_iof": 0.85,
+      "commercial_premium": 12.34,
+      "broker_commission": 1.15,
+      "fee_justos": 0,
+      "commercial_discount": 0.36,
+      "commercial_discount_pct": 3.4863157894736845
+     }
+    }
+   ]
+  },
+  "colisao-e-desastres-naturais": {
+   "name": "Colisão e desastres naturais",
+   "slug": "colisao-e-desastres-naturais",
+   "description": "Cobrimos até 100% da Tabela FIPE em danos ao seu carro como, por exemplo, se: \n- Você bater em outro carro ou em um objeto (poste, pilar, etc);\n- Outro carro bater em você;\n- Houver uma enchente.\n\nComo funciona\n\nSe você escolher apenas perda total, te reembolsamos nos casos onde os danos forem maiores que 75% do valor do veículo. Cobrimos até 100% da tabela FIPE.\n\nSe você escolher ser coberto com qualquer batida, reparamos seu carro em uma oficina parceira ou de sua escolha, e você participa no valor do conserto (franquia, que é o quanto você paga se precisar usar essa cobertura).\n\nPara acionar essa cobertura, você entra em contato com a gente pelo aplicativo, por WhatsApp ou pelo telefone.",
+   "mandatory": false,
+   "peril_options": [
+    {
+     "id": 1,
+     "slug": "collision-total-loss",
+     "name": "Perda total",
+     "description": "Cobrimos somente perda total.",
+     "price": 8.69,
+     "deductible": 0,
+     "coverage_amount": 0,
+     "used_parts": false,
+     "price_breakdown": {
+      "risk_premium_before_discounts": 5.16,
+      "final_price": 8.69,
+      "discounts": {
+       "broker_policies_sold_discount_percentage": 0,
+       "p0": 0,
+       "p1": 0.03381052631578948,
+       "p4": 0,
+       "p2": 0,
+       "p3": 0,
+       "p5": 0
+      },
+      "risk_premium": 5.16,
+      "net_premium": 7.28,
+      "gross_premium": 8.09,
+      "tax_iof": 0.6,
+      "commercial_premium": 8.69,
+      "broker_commission": 0.81,
+      "fee_justos": 0,
+      "commercial_discount": 0.25,
+      "commercial_discount_pct": 3.3810526315789478
+     }
+    },
+    {
+     "id": 6,
+     "slug": "franquia-10",
+     "name": "Perda total + Parcial\nFranquia majorada\nSó novas e originais",
+     "description": "Em caso de acidente, você paga até R$ 22.826 e nós cobrimos o resto.",
+     "price": 26.09,
+     "deductible": 22826,
+     "coverage_amount": 0,
+     "used_parts": false,
+     "price_breakdown": {
+      "final_price": 26.09,
+      "commercial_discount_pct": 3.3810526315789478,
+      "discounts": {
+       "broker_policies_sold_discount_percentage": 0,
+       "p0": 0,
+       "p1": 0.03381052631578948,
+       "p4": 0,
+       "p2": 0,
+       "p3": 0,
+       "p5": 0
+      },
+      "risk_premium_before_discounts": 15.5,
+      "risk_premium": 15.5,
+      "net_premium": 21.86,
+      "gross_premium": 24.29,
+      "tax_iof": 1.8,
+      "commercial_premium": 26.09,
+      "broker_commission": 2.43,
+      "fee_justos": 0,
+      "commercial_discount": 0.74
+     }
+    },
+    {
+     "id": 5,
+     "slug": "franquia-7.5",
+     "name": "Perda total + Parcial\nFranquia básica\nSó novas e originais",
+     "description": "Em caso de acidente, você paga até R$ 13.194,2 e nós cobrimos o resto.",
+     "price": 57.56,
+     "deductible": 13194.2001953125,
+     "coverage_amount": 0,
+     "used_parts": false,
+     "price_breakdown": {
+      "final_price": 57.56,
+      "commercial_discount_pct": 3.3810526315789478,
+      "discounts": {
+       "broker_policies_sold_discount_percentage": 0,
+       "p0": 0,
+       "p1": 0.03381052631578948,
+       "p4": 0,
+       "p2": 0,
+       "p3": 0,
+       "p5": 0
+      },
+      "risk_premium_before_discounts": 34.21,
+      "risk_premium": 34.21,
+      "net_premium": 48.24,
+      "gross_premium": 53.6,
+      "tax_iof": 3.96,
+      "commercial_premium": 57.56,
+      "broker_commission": 5.36,
+      "fee_justos": 0,
+      "commercial_discount": 1.63
+     }
+    },
+    {
+     "id": 4,
+     "slug": "franquia-5",
+     "name": "Perda total + Parcial\nFranquia reduzida\nSó novas e originais",
+     "description": "Em caso de acidente, você paga até R$ 7.596,55 e nós cobrimos o resto.",
+     "price": 72.08,
+     "deductible": 7596.5498046875,
+     "coverage_amount": 0,
+     "used_parts": false,
+     "price_breakdown": {
+      "final_price": 72.08,
+      "commercial_discount_pct": 3.3810526315789478,
+      "discounts": {
+       "broker_policies_sold_discount_percentage": 0,
+       "p0": 0,
+       "p1": 0.03381052631578948,
+       "p4": 0,
+       "p2": 0,
+       "p3": 0,
+       "p5": 0
+      },
+      "risk_premium_before_discounts": 42.84,
+      "risk_premium": 42.84,
+      "net_premium": 60.41,
+      "gross_premium": 67.12,
+      "tax_iof": 4.96,
+      "commercial_premium": 72.08,
+      "broker_commission": 6.71,
+      "fee_justos": 0,
+      "commercial_discount": 2.05
+     }
+    }
+   ]
+  },
+  "danos-materiais": {
+   "name": "Danos materiais",
+   "slug": "danos-materiais",
+   "description": "Cobrimos as despesas dos danos para a outra pessoa, caso seu veículo cause um acidente.\n\n- Despesas com advogados",
+   "mandatory": false,
+   "peril_options": [
+    {
+     "id": 16,
+     "slug": "material-50k",
+     "name": "R$ 50.000",
+     "description": "Pagamos até R$ 50.000 e você paga acima deste valor.",
+     "price": 77.89,
+     "deductible": 0,
+     "coverage_amount": 50000,
+     "used_parts": false,
+     "price_breakdown": {
+      "risk_premium_before_discounts": 46.3,
+      "final_price": 77.89,
+      "discounts": {
+       "broker_policies_sold_discount_percentage": 0,
+       "p0": 0,
+       "p1": 0.03381052631578948,
+       "p4": 0,
+       "p2": 0,
+       "p3": 0,
+       "p5": 0
+      },
+      "risk_premium": 46.3,
+      "net_premium": 65.29,
+      "gross_premium": 72.54,
+      "tax_iof": 5.35,
+      "commercial_premium": 77.89,
+      "broker_commission": 7.25,
+      "fee_justos": 0,
+      "commercial_discount": 2.21,
+      "commercial_discount_pct": 3.3810526315789478
+     }
+    },
+    {
+     "id": 17,
+     "slug": "material-100k",
+     "name": "R$ 100.000",
+     "description": "Pagamos até R$ 100.000 e você paga acima deste valor.",
+     "price": 78.94,
+     "deductible": 0,
+     "coverage_amount": 100000,
+     "used_parts": false,
+     "price_breakdown": {
+      "risk_premium_before_discounts": 46.92,
+      "final_price": 78.94,
+      "discounts": {
+       "broker_policies_sold_discount_percentage": 0,
+       "p0": 0,
+       "p1": 0.03381052631578948,
+       "p4": 0,
+       "p2": 0,
+       "p3": 0,
+       "p5": 0
+      },
+      "risk_premium": 46.92,
+      "net_premium": 66.16,
+      "gross_premium": 73.51,
+      "tax_iof": 5.43,
+      "commercial_premium": 78.94,
+      "broker_commission": 7.35,
+      "fee_justos": 0,
+      "commercial_discount": 2.24,
+      "commercial_discount_pct": 3.3810526315789478
+     }
+    },
+    {
+     "id": 18,
+     "slug": "material-150k",
+     "name": "R$ 150.000",
+     "description": "Pagamos até R$ 150.000 e você paga acima deste valor.",
+     "price": 98.67,
+     "deductible": 0,
+     "coverage_amount": 150000,
+     "used_parts": false,
+     "price_breakdown": {
+      "risk_premium_before_discounts": 58.65,
+      "final_price": 98.67,
+      "discounts": {
+       "broker_policies_sold_discount_percentage": 0,
+       "p0": 0,
+       "p1": 0.03381052631578948,
+       "p4": 0,
+       "p2": 0,
+       "p3": 0,
+       "p5": 0
+      },
+      "risk_premium": 58.65,
+      "net_premium": 82.7,
+      "gross_premium": 91.89,
+      "tax_iof": 6.78,
+      "commercial_premium": 98.67,
+      "broker_commission": 9.19,
+      "fee_justos": 0,
+      "commercial_discount": 2.8,
+      "commercial_discount_pct": 3.3810526315789478
+     }
+    },
+    {
+     "id": 19,
+     "slug": "material-200k",
+     "name": "R$ 200.000",
+     "description": "Pagamos até R$ 200.000 e você paga acima deste valor.",
+     "price": 108.53,
+     "deductible": 0,
+     "coverage_amount": 200000,
+     "used_parts": false,
+     "price_breakdown": {
+      "risk_premium_before_discounts": 64.51,
+      "final_price": 108.53,
+      "discounts": {
+       "broker_policies_sold_discount_percentage": 0,
+       "p0": 0,
+       "p1": 0.03381052631578948,
+       "p4": 0,
+       "p2": 0,
+       "p3": 0,
+       "p5": 0
+      },
+      "risk_premium": 64.51,
+      "net_premium": 90.96,
+      "gross_premium": 101.07,
+      "tax_iof": 7.46,
+      "commercial_premium": 108.53,
+      "broker_commission": 10.11,
+      "fee_justos": 0,
+      "commercial_discount": 3.08,
+      "commercial_discount_pct": 3.3810526315789478
+     }
+    },
+    {
+     "id": 20,
+     "slug": "material-250k",
+     "name": "R$ 250.000",
+     "description": "Pagamos até R$ 250.000 e você paga acima deste valor.",
+     "price": 118.41,
+     "deductible": 0,
+     "coverage_amount": 250000,
+     "used_parts": false,
+     "price_breakdown": {
+      "risk_premium_before_discounts": 70.38,
+      "final_price": 118.41,
+      "discounts": {
+       "broker_policies_sold_discount_percentage": 0,
+       "p0": 0,
+       "p1": 0.03381052631578948,
+       "p4": 0,
+       "p2": 0,
+       "p3": 0,
+       "p5": 0
+      },
+      "risk_premium": 70.38,
+      "net_premium": 99.24,
+      "gross_premium": 110.27,
+      "tax_iof": 8.14,
+      "commercial_premium": 118.41,
+      "broker_commission": 11.03,
+      "fee_justos": 0,
+      "commercial_discount": 3.36,
+      "commercial_discount_pct": 3.3810526315789478
+     }
+    }
+   ]
+  },
+  "assistencia-24h": {
+   "name": "Assistência 24h",
+   "slug": "assistencia-24h",
+   "description": "Você pode usar 1 destes serviços por mês: \nGuincho com KMs ilimitados, chaveiro, borracheiro, sos, etc.",
+   "mandatory": false,
+   "peril_options": [
+    {
+     "id": 105,
+     "slug": "assistencia-24",
+     "name": "Assistência 24h",
+     "description": "- Guincho com KMs ilimitados, chaveiro, panes, troca de pneus.\n\n- Pacote completo de assistências",
+     "price": 15.9,
+     "deductible": 0,
+     "coverage_amount": 0,
+     "used_parts": false,
+     "price_breakdown": {
+      "risk_premium_before_discounts": 9.75,
+      "final_price": 15.9,
+      "discounts": {
+       "broker_policies_sold_discount_percentage": 0,
+       "p0": 0,
+       "p1": 0.03381052631578948,
+       "p4": 0,
+       "p2": 0,
+       "p3": 0,
+       "p5": 0
+      },
+      "risk_premium": 9.75,
+      "net_premium": 13.33,
+      "gross_premium": 14.81,
+      "tax_iof": 1.09,
+      "commercial_premium": 15.9,
+      "broker_commission": 1.48,
+      "fee_justos": 0,
+      "commercial_discount": 0.46,
+      "commercial_discount_pct": 3.4863157894736845
+     }
+    }
+   ]
+  },
+  "assistencia-vidros": {
+   "name": "Assistência de vidros",
+   "slug": "assistencia-vidros",
+   "description": "Uma assistência para vidros",
+   "mandatory": false,
+   "peril_options": [
+    {
+     "id": 106,
+     "slug": "assistencia-vidros",
+     "name": "Assistência vidros",
+     "description": "Assistência de vidros com peças originais para vidros e retrovisores",
+     "price": 25.52,
+     "deductible": 0,
+     "coverage_amount": 0,
+     "used_parts": false,
+     "price_breakdown": {
+      "risk_premium_before_discounts": 15.64,
+      "final_price": 25.52,
+      "discounts": {
+       "broker_policies_sold_discount_percentage": 0,
+       "p0": 0,
+       "p1": 0.03381052631578948,
+       "p4": 0,
+       "p2": 0,
+       "p3": 0,
+       "p5": 0
+      },
+      "risk_premium": 15.64,
+      "net_premium": 21.39,
+      "gross_premium": 23.77,
+      "tax_iof": 1.75,
+      "commercial_premium": 25.52,
+      "broker_commission": 2.38,
+      "fee_justos": 0,
+      "commercial_discount": 0.75,
+      "commercial_discount_pct": 3.4863157894736845
+     }
+    }
+   ]
+  },
+  "home-assistance": {
+   "name": "Assistência Residencial",
+   "slug": "home-assistance",
+   "description": "Você pode usar 1 destes serviços por mês: \nChaveiro, vidraceiro, eletricista, encanador, etc.",
+   "mandatory": false,
+   "peril_options": [
+    {
+     "id": 135,
+     "slug": "home-assistance-option",
+     "name": "Assistência Residencial",
+     "description": "Chaveiro, vidraceiro, eletricista e encanador",
+     "price": 9.32,
+     "deductible": 0,
+     "coverage_amount": 0,
+     "used_parts": false,
+     "price_breakdown": {
+      "risk_premium_before_discounts": 5.71,
+      "final_price": 9.32,
+      "discounts": {
+       "broker_policies_sold_discount_percentage": 0,
+       "p0": 0,
+       "p1": 0.03381052631578948,
+       "p4": 0,
+       "p2": 0,
+       "p3": 0,
+       "p5": 0
+      },
+      "risk_premium": 5.71,
+      "net_premium": 7.81,
+      "gross_premium": 8.68,
+      "tax_iof": 0.64,
+      "commercial_premium": 9.32,
+      "broker_commission": 0.87,
+      "fee_justos": 0,
+      "commercial_discount": 0.27,
+      "commercial_discount_pct": 3.4863157894736845
+     }
+    }
+   ]
+  },
+  "incendio": {
+   "name": "Incêndio",
+   "slug": "incendio",
+   "description": "Cobertura para caso seu carro pegue fogo ou haja uma explosão acidental.\n\nComo funciona\n\nSe seu carro não tiver conserto, reembolsamos até 100% da tabela FIPE. Se for só uma perda parcial, reparamos seu carro sem custo adicional pra você.\n\nPara acionar essa cobertura, você entra em contato com a gente pelo aplicativo, por WhatsApp ou pelo telefone.",
+   "mandatory": false,
+   "peril_options": [
+    {
+     "id": 13,
+     "slug": "fire-total-loss",
+     "name": "Perda total",
+     "description": "Cobrimos somente perda total.",
+     "price": 1.07,
+     "deductible": 0,
+     "coverage_amount": 0,
+     "used_parts": false,
+     "price_breakdown": {
+      "risk_premium_before_discounts": 0.64,
+      "final_price": 1.07,
+      "discounts": {
+       "broker_policies_sold_discount_percentage": 0,
+       "p0": 0,
+       "p1": 0.03381052631578948,
+       "p4": 0,
+       "p2": 0,
+       "p3": 0,
+       "p5": 0
+      },
+      "risk_premium": 0.64,
+      "net_premium": 0.9,
+      "gross_premium": 1,
+      "tax_iof": 0.07,
+      "commercial_premium": 1.07,
+      "broker_commission": 0.1,
+      "fee_justos": 0,
+      "commercial_discount": 0.03,
+      "commercial_discount_pct": 3.3810526315789478
+     }
+    },
+    {
+     "id": 14,
+     "slug": "fire-partial-loss",
+     "name": "Perda total + perda parcial",
+     "description": "Cobrimos perda total e perda parcial.",
+     "price": 1.49,
+     "deductible": 0,
+     "coverage_amount": 0,
+     "used_parts": false,
+     "price_breakdown": {
+      "final_price": 1.49,
+      "commercial_discount_pct": 3.3810526315789478,
+      "discounts": {
+       "broker_policies_sold_discount_percentage": 0,
+       "p0": 0,
+       "p1": 0.03381052631578948,
+       "p4": 0,
+       "p2": 0,
+       "p3": 0,
+       "p5": 0
+      },
+      "risk_premium_before_discounts": 0.89,
+      "risk_premium": 0.89,
+      "net_premium": 1.25,
+      "gross_premium": 1.39,
+      "tax_iof": 0.1,
+      "commercial_premium": 1.49,
+      "broker_commission": 0.14,
+      "fee_justos": 0,
+      "commercial_discount": 0.04
+     }
+    }
+   ]
+  }
+ },
+ "fipe_price_percentage_covered": 100,
+ "commission": 10,
+ "coverages_selected": null,
+ "price": 0,
+ "previous_bonus": 0,
+ "under_24": false,
+ "cep": "30110000",
+ "vehicle_fipe_code": "014102-0",
+ "vehicle_model_year": 2026,
+ "created_at": "2026-11-28T18:06:05.429Z",
+ "uuid": "00000000-0000-4000-8000-000000000001",
+ "peril_prices": {
+  "autoglass_deductibles": {
+   "farol_xenon_led": 2270,
+   "lanterna_aux": 205,
+   "farol_conv": 945,
+   "maquina_vidro": 85,
+   "fipe": "014102-0",
+   "lanterna_led": 770,
+   "lateral": 210,
+   "retrov": 710,
+   "vigia": 485,
+   "parabrisa": 675,
+   "lanterna_conv": 405,
+   "farol_aux": 550,
+   "retrov_led": 815,
+   "year": "2026"
+  }
+ },
+ "expiration_date": "2026-12-29T02:59:59.999Z",
+ "status": "pending",
+ "user": {
+  "cpf": "12345678909",
+  "name": "JOANA",
+  "surname": "EXEMPLO",
+  "gender": "F",
+  "birth_date": "1985-03-15"
+ },
+ "insured": null,
+ "relationship": null,
+ "vehicle_use": "personal",
+ "policy_type": "monthly",
+ "renewal_policy_uuid": null,
+ "is_renewal_offer": false,
+ "p2_preview_pct": null,
+ "p2_preview_updated_at": null,
+ "plans": [
+  {
+   "coverages_selected": {
+    "roubo-e-furto": "theft-total-loss",
+    "assistencia-24h": "assistencia-24"
+   },
+   "name": "Roubo e Furto",
+   "price": 102.71,
+   "details": [
+    {
+     "coverage": {
+      "name": "Roubo e Furto do veículo",
+      "slug": "roubo-e-furto",
+      "description": "Pagamos até 100% da Tabela FIPE em caso de roubo e furto total do carro.\n\nComo funciona\n\nPara acionar essa cobertura, você entra em contato com a gente pelo aplicativo, por WhatsApp ou pelo telefone."
+     },
+     "option": {
+      "id": 15,
+      "slug": "theft-total-loss",
+      "name": "Perda total",
+      "description": "Essa é uma cobertura essencial. Todos os planos da Justos são protegidos contra Roubo e Furto ;)",
+      "price": 86.81,
+      "deductible": 0,
+      "coverage_amount": 0,
+      "used_parts": false,
+      "price_breakdown": {
+       "risk_premium_before_discounts": 51.6,
+       "final_price": 86.81,
+       "discounts": {
+        "broker_policies_sold_discount_percentage": 0,
+        "p0": 0,
+        "p1": 0.03381052631578948,
+        "p4": 0,
+        "p2": 0,
+        "p3": 0,
+        "p5": 0
+       },
+       "risk_premium": 51.6,
+       "net_premium": 72.76,
+       "gross_premium": 80.84,
+       "tax_iof": 5.97,
+       "commercial_premium": 86.81,
+       "broker_commission": 8.08,
+       "fee_justos": 0,
+       "commercial_discount": 2.46,
+       "commercial_discount_pct": 3.3810526315789478
+      }
+     }
+    },
+    {
+     "coverage": {
+      "name": "Assistência 24h",
+      "slug": "assistencia-24h",
+      "description": "Você pode usar 1 destes serviços por mês: \nGuincho com KMs ilimitados, chaveiro, borracheiro, sos, etc."
+     },
+     "option": {
+      "id": 105,
+      "slug": "assistencia-24",
+      "name": "Assistência 24h",
+      "description": "- Guincho com KMs ilimitados, chaveiro, panes, troca de pneus.\n\n- Pacote completo de assistências",
+      "price": 15.9,
+      "deductible": 0,
+      "coverage_amount": 0,
+      "used_parts": false,
+      "price_breakdown": {
+       "risk_premium_before_discounts": 9.75,
+       "final_price": 15.9,
+       "discounts": {
+        "broker_policies_sold_discount_percentage": 0,
+        "p0": 0,
+        "p1": 0.03381052631578948,
+        "p4": 0,
+        "p2": 0,
+        "p3": 0,
+        "p5": 0
+       },
+       "risk_premium": 9.75,
+       "net_premium": 13.33,
+       "gross_premium": 14.81,
+       "tax_iof": 1.09,
+       "commercial_premium": 15.9,
+       "broker_commission": 1.48,
+       "fee_justos": 0,
+       "commercial_discount": 0.46,
+       "commercial_discount_pct": 3.4863157894736845
+      }
+     }
+    }
+   ],
+   "annual_price": 1232.52,
+   "annual_details": [
+    {
+     "coverage": {
+      "name": "Roubo e Furto do veículo",
+      "slug": "roubo-e-furto",
+      "description": "Pagamos até 100% da Tabela FIPE em caso de roubo e furto total do carro.\n\nComo funciona\n\nPara acionar essa cobertura, você entra em contato com a gente pelo aplicativo, por WhatsApp ou pelo telefone."
+     },
+     "option": {
+      "id": 15,
+      "slug": "theft-total-loss",
+      "name": "Perda total",
+      "description": "Essa é uma cobertura essencial. Todos os planos da Justos são protegidos contra Roubo e Furto ;)",
+      "price": 1041.72,
+      "deductible": 0,
+      "coverage_amount": 0,
+      "used_parts": false,
+      "price_breakdown": {
+       "risk_premium_before_discounts": 619.2,
+       "final_price": 1041.72,
+       "discounts": {
+        "broker_policies_sold_discount_percentage": 0,
+        "p0": 0,
+        "p1": 0.03381052631578948,
+        "p4": 0,
+        "p2": 0,
+        "p3": 0,
+        "p5": 0
+       },
+       "risk_premium": 619.2,
+       "net_premium": 873.12,
+       "gross_premium": 970.08,
+       "tax_iof": 71.64,
+       "commercial_premium": 1041.72,
+       "broker_commission": 96.96,
+       "fee_justos": 0,
+       "commercial_discount": 2.46,
+       "commercial_discount_pct": 3.3810526315789478
+      },
+      "price_info": {
+       "id": 15,
+       "slug": "theft-total-loss",
+       "name": "Perda total",
+       "description": "Essa é uma cobertura essencial. Todos os planos da Justos são protegidos contra Roubo e Furto ;)",
+       "price": 1041.72,
+       "deductible": 0,
+       "coverage_amount": 0,
+       "used_parts": false,
+       "price_breakdown": {
+        "risk_premium_before_discounts": 51.6,
+        "final_price": 86.81,
+        "discounts": {
+         "broker_policies_sold_discount_percentage": 0,
+         "p0": 0,
+         "p1": 0.03381052631578948,
+         "p4": 0,
+         "p2": 0,
+         "p3": 0,
+         "p5": 0
+        },
+        "risk_premium": 51.6,
+        "net_premium": 72.76,
+        "gross_premium": 80.84,
+        "tax_iof": 5.97,
+        "commercial_premium": 86.81,
+        "broker_commission": 8.08,
+        "fee_justos": 0,
+        "commercial_discount": 2.46,
+        "commercial_discount_pct": 3.3810526315789478
+       }
+      }
+     }
+    },
+    {
+     "coverage": {
+      "name": "Assistência 24h",
+      "slug": "assistencia-24h",
+      "description": "Você pode usar 1 destes serviços por mês: \nGuincho com KMs ilimitados, chaveiro, borracheiro, sos, etc."
+     },
+     "option": {
+      "id": 105,
+      "slug": "assistencia-24",
+      "name": "Assistência 24h",
+      "description": "- Guincho com KMs ilimitados, chaveiro, panes, troca de pneus.\n\n- Pacote completo de assistências",
+      "price": 190.8,
+      "deductible": 0,
+      "coverage_amount": 0,
+      "used_parts": false,
+      "price_breakdown": {
+       "risk_premium_before_discounts": 117,
+       "final_price": 190.8,
+       "discounts": {
+        "broker_policies_sold_discount_percentage": 0,
+        "p0": 0,
+        "p1": 0.03381052631578948,
+        "p4": 0,
+        "p2": 0,
+        "p3": 0,
+        "p5": 0
+       },
+       "risk_premium": 117,
+       "net_premium": 159.96,
+       "gross_premium": 177.72,
+       "tax_iof": 13.08,
+       "commercial_premium": 190.8,
+       "broker_commission": 17.76,
+       "fee_justos": 0,
+       "commercial_discount": 0.46,
+       "commercial_discount_pct": 3.4863157894736845
+      },
+      "price_info": {
+       "id": 105,
+       "slug": "assistencia-24",
+       "name": "Assistência 24h",
+       "description": "- Guincho com KMs ilimitados, chaveiro, panes, troca de pneus.\n\n- Pacote completo de assistências",
+       "price": 190.8,
+       "deductible": 0,
+       "coverage_amount": 0,
+       "used_parts": false,
+       "price_breakdown": {
+        "risk_premium_before_discounts": 9.75,
+        "final_price": 15.9,
+        "discounts": {
+         "broker_policies_sold_discount_percentage": 0,
+         "p0": 0,
+         "p1": 0.03381052631578948,
+         "p4": 0,
+         "p2": 0,
+         "p3": 0,
+         "p5": 0
+        },
+        "risk_premium": 9.75,
+        "net_premium": 13.33,
+        "gross_premium": 14.81,
+        "tax_iof": 1.09,
+        "commercial_premium": 15.9,
+        "broker_commission": 1.48,
+        "fee_justos": 0,
+        "commercial_discount": 0.46,
+        "commercial_discount_pct": 3.4863157894736845
+       }
+      }
+     }
+    }
+   ]
+  },
+  {
+   "coverages_selected": {
+    "roubo-e-furto": "theft-total-loss",
+    "danos-morais": "moral-10k",
+    "danos-materiais": "material-100k",
+    "danos-corporais": "corporal-100k",
+    "assistencia-24h": "assistencia-24",
+    "morte-e-invalidez": "app-5k"
+   },
+   "name": "Roubo e Furto + Terceiros",
+   "price": 197.79,
+   "details": [
+    {
+     "coverage": {
+      "name": "Roubo e Furto do veículo",
+      "slug": "roubo-e-furto",
+      "description": "Pagamos até 100% da Tabela FIPE em caso de roubo e furto total do carro.\n\nComo funciona\n\nPara acionar essa cobertura, você entra em contato com a gente pelo aplicativo, por WhatsApp ou pelo telefone."
+     },
+     "option": {
+      "id": 15,
+      "slug": "theft-total-loss",
+      "name": "Perda total",
+      "description": "Essa é uma cobertura essencial. Todos os planos da Justos são protegidos contra Roubo e Furto ;)",
+      "price": 86.81,
+      "deductible": 0,
+      "coverage_amount": 0,
+      "used_parts": false,
+      "price_breakdown": {
+       "risk_premium_before_discounts": 51.6,
+       "final_price": 86.81,
+       "discounts": {
+        "broker_policies_sold_discount_percentage": 0,
+        "p0": 0,
+        "p1": 0.03381052631578948,
+        "p4": 0,
+        "p2": 0,
+        "p3": 0,
+        "p5": 0
+       },
+       "risk_premium": 51.6,
+       "net_premium": 72.76,
+       "gross_premium": 80.84,
+       "tax_iof": 5.97,
+       "commercial_premium": 86.81,
+       "broker_commission": 8.08,
+       "fee_justos": 0,
+       "commercial_discount": 2.46,
+       "commercial_discount_pct": 3.3810526315789478
+      }
+     }
+    },
+    {
+     "coverage": {
+      "name": "Danos morais",
+      "slug": "danos-morais",
+      "description": "Caso te acusem de danos morais por algum acidente que causou, cobrimos o valor da indenização para você."
+     },
+     "option": {
+      "id": 91,
+      "slug": "moral-10k",
+      "name": "R$ 10.000",
+      "description": "Pagamos até R$ 10.000 e você paga acima deste valor.",
+      "price": 1.76,
+      "deductible": 0,
+      "coverage_amount": 10000,
+      "used_parts": false,
+      "price_breakdown": {
+       "risk_premium_before_discounts": 1.05,
+       "final_price": 1.76,
+       "discounts": {
+        "broker_policies_sold_discount_percentage": 0,
+        "p0": 0,
+        "p1": 0.03381052631578948,
+        "p4": 0,
+        "p2": 0,
+        "p3": 0,
+        "p5": 0
+       },
+       "risk_premium": 1.05,
+       "net_premium": 1.48,
+       "gross_premium": 1.64,
+       "tax_iof": 0.12,
+       "commercial_premium": 1.76,
+       "broker_commission": 0.16,
+       "fee_justos": 0,
+       "commercial_discount": 0.05,
+       "commercial_discount_pct": 3.3810526315789478
+      }
+     }
+    },
+    {
+     "coverage": {
+      "name": "Danos materiais",
+      "slug": "danos-materiais",
+      "description": "Cobrimos as despesas dos danos para a outra pessoa, caso seu veículo cause um acidente.\n\n- Despesas com advogados"
+     },
+     "option": {
+      "id": 17,
+      "slug": "material-100k",
+      "name": "R$ 100.000",
+      "description": "Pagamos até R$ 100.000 e você paga acima deste valor.",
+      "price": 78.94,
+      "deductible": 0,
+      "coverage_amount": 100000,
+      "used_parts": false,
+      "price_breakdown": {
+       "risk_premium_before_discounts": 46.92,
+       "final_price": 78.94,
+       "discounts": {
+        "broker_policies_sold_discount_percentage": 0,
+        "p0": 0,
+        "p1": 0.03381052631578948,
+        "p4": 0,
+        "p2": 0,
+        "p3": 0,
+        "p5": 0
+       },
+       "risk_premium": 46.92,
+       "net_premium": 66.16,
+       "gross_premium": 73.51,
+       "tax_iof": 5.43,
+       "commercial_premium": 78.94,
+       "broker_commission": 7.35,
+       "fee_justos": 0,
+       "commercial_discount": 2.24,
+       "commercial_discount_pct": 3.3810526315789478
+      }
+     }
+    },
+    {
+     "coverage": {
+      "name": "Danos corporais",
+      "slug": "danos-corporais",
+      "description": "Cobrimos despesas médicas que você for obrigado a pagar para pessoas que não estão no seu carro, se o seu veículo causar o acidente.\n\n- Despesas com advogados"
+     },
+     "option": {
+      "id": 22,
+      "slug": "corporal-100k",
+      "name": "R$ 100.000",
+      "description": "Pagamos até R$ 100.000 e você paga acima deste valor.",
+      "price": 14.1,
+      "deductible": 0,
+      "coverage_amount": 100000,
+      "used_parts": false,
+      "price_breakdown": {
+       "risk_premium_before_discounts": 8.38,
+       "final_price": 14.1,
+       "discounts": {
+        "broker_policies_sold_discount_percentage": 0,
+        "p0": 0,
+        "p1": 0.03381052631578948,
+        "p4": 0,
+        "p2": 0,
+        "p3": 0,
+        "p5": 0
+       },
+       "risk_premium": 8.38,
+       "net_premium": 11.82,
+       "gross_premium": 13.13,
+       "tax_iof": 0.97,
+       "commercial_premium": 14.1,
+       "broker_commission": 1.31,
+       "fee_justos": 0,
+       "commercial_discount": 0.4,
+       "commercial_discount_pct": 3.3810526315789478
+      }
+     }
+    },
+    {
+     "coverage": {
+      "name": "Assistência 24h",
+      "slug": "assistencia-24h",
+      "description": "Você pode usar 1 destes serviços por mês: \nGuincho com KMs ilimitados, chaveiro, borracheiro, sos, etc."
+     },
+     "option": {
+      "id": 105,
+      "slug": "assistencia-24",
+      "name": "Assistência 24h",
+      "description": "- Guincho com KMs ilimitados, chaveiro, panes, troca de pneus.\n\n- Pacote completo de assistências",
+      "price": 15.9,
+      "deductible": 0,
+      "coverage_amount": 0,
+      "used_parts": false,
+      "price_breakdown": {
+       "risk_premium_before_discounts": 9.75,
+       "final_price": 15.9,
+       "discounts": {
+        "broker_policies_sold_discount_percentage": 0,
+        "p0": 0,
+        "p1": 0.03381052631578948,
+        "p4": 0,
+        "p2": 0,
+        "p3": 0,
+        "p5": 0
+       },
+       "risk_premium": 9.75,
+       "net_premium": 13.33,
+       "gross_premium": 14.81,
+       "tax_iof": 1.09,
+       "commercial_premium": 15.9,
+       "broker_commission": 1.48,
+       "fee_justos": 0,
+       "commercial_discount": 0.46,
+       "commercial_discount_pct": 3.4863157894736845
+      }
+     }
+    },
+    {
+     "coverage": {
+      "name": "Morte e invalidez",
+      "slug": "morte-e-invalidez",
+      "description": "Garantimos uma indenização pro passageiro ou motorista do veículo segurado em caso de morte ou invalidez permanente."
+     },
+     "option": {
+      "id": 94,
+      "slug": "app-5k",
+      "name": "R$ 5.000",
+      "description": "Pagamos até R$ 5.000 e você paga acima deste valor.",
+      "price": 0.28,
+      "deductible": 0,
+      "coverage_amount": 5000,
+      "used_parts": false,
+      "price_breakdown": {
+       "risk_premium_before_discounts": 0.16,
+       "final_price": 0.28,
+       "discounts": {
+        "broker_policies_sold_discount_percentage": 0,
+        "p0": 0,
+        "p1": 0.03381052631578948,
+        "p4": 0,
+        "p2": 0,
+        "p3": 0,
+        "p5": 0
+       },
+       "risk_premium": 0.16,
+       "net_premium": 0.23,
+       "gross_premium": 0.26,
+       "tax_iof": 0.02,
+       "commercial_premium": 0.28,
+       "broker_commission": 0.03,
+       "fee_justos": 0,
+       "commercial_discount": 0.01,
+       "commercial_discount_pct": 3.3810526315789478
+      }
+     }
+    }
+   ],
+   "annual_price": 2373.48,
+   "annual_details": [
+    {
+     "coverage": {
+      "name": "Roubo e Furto do veículo",
+      "slug": "roubo-e-furto",
+      "description": "Pagamos até 100% da Tabela FIPE em caso de roubo e furto total do carro.\n\nComo funciona\n\nPara acionar essa cobertura, você entra em contato com a gente pelo aplicativo, por WhatsApp ou pelo telefone."
+     },
+     "option": {
+      "id": 15,
+      "slug": "theft-total-loss",
+      "name": "Perda total",
+      "description": "Essa é uma cobertura essencial. Todos os planos da Justos são protegidos contra Roubo e Furto ;)",
+      "price": 1041.72,
+      "deductible": 0,
+      "coverage_amount": 0,
+      "used_parts": false,
+      "price_breakdown": {
+       "risk_premium_before_discounts": 619.2,
+       "final_price": 1041.72,
+       "discounts": {
+        "broker_policies_sold_discount_percentage": 0,
+        "p0": 0,
+        "p1": 0.03381052631578948,
+        "p4": 0,
+        "p2": 0,
+        "p3": 0,
+        "p5": 0
+       },
+       "risk_premium": 619.2,
+       "net_premium": 873.12,
+       "gross_premium": 970.08,
+       "tax_iof": 71.64,
+       "commercial_premium": 1041.72,
+       "broker_commission": 96.96,
+       "fee_justos": 0,
+       "commercial_discount": 2.46,
+       "commercial_discount_pct": 3.3810526315789478
+      },
+      "price_info": {
+       "id": 15,
+       "slug": "theft-total-loss",
+       "name": "Perda total",
+       "description": "Essa é uma cobertura essencial. Todos os planos da Justos são protegidos contra Roubo e Furto ;)",
+       "price": 1041.72,
+       "deductible": 0,
+       "coverage_amount": 0,
+       "used_parts": false,
+       "price_breakdown": {
+        "risk_premium_before_discounts": 51.6,
+        "final_price": 86.81,
+        "discounts": {
+         "broker_policies_sold_discount_percentage": 0,
+         "p0": 0,
+         "p1": 0.03381052631578948,
+         "p4": 0,
+         "p2": 0,
+         "p3": 0,
+         "p5": 0
+        },
+        "risk_premium": 51.6,
+        "net_premium": 72.76,
+        "gross_premium": 80.84,
+        "tax_iof": 5.97,
+        "commercial_premium": 86.81,
+        "broker_commission": 8.08,
+        "fee_justos": 0,
+        "commercial_discount": 2.46,
+        "commercial_discount_pct": 3.3810526315789478
+       }
+      }
+     }
+    },
+    {
+     "coverage": {
+      "name": "Danos morais",
+      "slug": "danos-morais",
+      "description": "Caso te acusem de danos morais por algum acidente que causou, cobrimos o valor da indenização para você."
+     },
+     "option": {
+      "id": 91,
+      "slug": "moral-10k",
+      "name": "R$ 10.000",
+      "description": "Pagamos até R$ 10.000 e você paga acima deste valor.",
+      "price": 21.12,
+      "deductible": 0,
+      "coverage_amount": 10000,
+      "used_parts": false,
+      "price_breakdown": {
+       "risk_premium_before_discounts": 12.6,
+       "final_price": 21.12,
+       "discounts": {
+        "broker_policies_sold_discount_percentage": 0,
+        "p0": 0,
+        "p1": 0.03381052631578948,
+        "p4": 0,
+        "p2": 0,
+        "p3": 0,
+        "p5": 0
+       },
+       "risk_premium": 12.6,
+       "net_premium": 17.76,
+       "gross_premium": 19.68,
+       "tax_iof": 1.44,
+       "commercial_premium": 21.12,
+       "broker_commission": 1.92,
+       "fee_justos": 0,
+       "commercial_discount": 0.05,
+       "commercial_discount_pct": 3.3810526315789478
+      },
+      "price_info": {
+       "id": 91,
+       "slug": "moral-10k",
+       "name": "R$ 10.000",
+       "description": "Pagamos até R$ 10.000 e você paga acima deste valor.",
+       "price": 21.12,
+       "deductible": 0,
+       "coverage_amount": 10000,
+       "used_parts": false,
+       "price_breakdown": {
+        "risk_premium_before_discounts": 1.05,
+        "final_price": 1.76,
+        "discounts": {
+         "broker_policies_sold_discount_percentage": 0,
+         "p0": 0,
+         "p1": 0.03381052631578948,
+         "p4": 0,
+         "p2": 0,
+         "p3": 0,
+         "p5": 0
+        },
+        "risk_premium": 1.05,
+        "net_premium": 1.48,
+        "gross_premium": 1.64,
+        "tax_iof": 0.12,
+        "commercial_premium": 1.76,
+        "broker_commission": 0.16,
+        "fee_justos": 0,
+        "commercial_discount": 0.05,
+        "commercial_discount_pct": 3.3810526315789478
+       }
+      }
+     }
+    },
+    {
+     "coverage": {
+      "name": "Danos materiais",
+      "slug": "danos-materiais",
+      "description": "Cobrimos as despesas dos danos para a outra pessoa, caso seu veículo cause um acidente.\n\n- Despesas com advogados"
+     },
+     "option": {
+      "id": 17,
+      "slug": "material-100k",
+      "name": "R$ 100.000",
+      "description": "Pagamos até R$ 100.000 e você paga acima deste valor.",
+      "price": 947.28,
+      "deductible": 0,
+      "coverage_amount": 100000,
+      "used_parts": false,
+      "price_breakdown": {
+       "risk_premium_before_discounts": 563.04,
+       "final_price": 947.28,
+       "discounts": {
+        "broker_policies_sold_discount_percentage": 0,
+        "p0": 0,
+        "p1": 0.03381052631578948,
+        "p4": 0,
+        "p2": 0,
+        "p3": 0,
+        "p5": 0
+       },
+       "risk_premium": 563.04,
+       "net_premium": 793.92,
+       "gross_premium": 882.12,
+       "tax_iof": 65.16,
+       "commercial_premium": 947.28,
+       "broker_commission": 88.2,
+       "fee_justos": 0,
+       "commercial_discount": 2.24,
+       "commercial_discount_pct": 3.3810526315789478
+      },
+      "price_info": {
+       "id": 17,
+       "slug": "material-100k",
+       "name": "R$ 100.000",
+       "description": "Pagamos até R$ 100.000 e você paga acima deste valor.",
+       "price": 947.28,
+       "deductible": 0,
+       "coverage_amount": 100000,
+       "used_parts": false,
+       "price_breakdown": {
+        "risk_premium_before_discounts": 46.92,
+        "final_price": 78.94,
+        "discounts": {
+         "broker_policies_sold_discount_percentage": 0,
+         "p0": 0,
+         "p1": 0.03381052631578948,
+         "p4": 0,
+         "p2": 0,
+         "p3": 0,
+         "p5": 0
+        },
+        "risk_premium": 46.92,
+        "net_premium": 66.16,
+        "gross_premium": 73.51,
+        "tax_iof": 5.43,
+        "commercial_premium": 78.94,
+        "broker_commission": 7.35,
+        "fee_justos": 0,
+        "commercial_discount": 2.24,
+        "commercial_discount_pct": 3.3810526315789478
+       }
+      }
+     }
+    },
+    {
+     "coverage": {
+      "name": "Danos corporais",
+      "slug": "danos-corporais",
+      "description": "Cobrimos despesas médicas que você for obrigado a pagar para pessoas que não estão no seu carro, se o seu veículo causar o acidente.\n\n- Despesas com advogados"
+     },
+     "option": {
+      "id": 22,
+      "slug": "corporal-100k",
+      "name": "R$ 100.000",
+      "description": "Pagamos até R$ 100.000 e você paga acima deste valor.",
+      "price": 169.2,
+      "deductible": 0,
+      "coverage_amount": 100000,
+      "used_parts": false,
+      "price_breakdown": {
+       "risk_premium_before_discounts": 100.56,
+       "final_price": 169.2,
+       "discounts": {
+        "broker_policies_sold_discount_percentage": 0,
+        "p0": 0,
+        "p1": 0.03381052631578948,
+        "p4": 0,
+        "p2": 0,
+        "p3": 0,
+        "p5": 0
+       },
+       "risk_premium": 100.56,
+       "net_premium": 141.84,
+       "gross_premium": 157.56,
+       "tax_iof": 11.64,
+       "commercial_premium": 169.2,
+       "broker_commission": 15.72,
+       "fee_justos": 0,
+       "commercial_discount": 0.4,
+       "commercial_discount_pct": 3.3810526315789478
+      },
+      "price_info": {
+       "id": 22,
+       "slug": "corporal-100k",
+       "name": "R$ 100.000",
+       "description": "Pagamos até R$ 100.000 e você paga acima deste valor.",
+       "price": 169.2,
+       "deductible": 0,
+       "coverage_amount": 100000,
+       "used_parts": false,
+       "price_breakdown": {
+        "risk_premium_before_discounts": 8.38,
+        "final_price": 14.1,
+        "discounts": {
+         "broker_policies_sold_discount_percentage": 0,
+         "p0": 0,
+         "p1": 0.03381052631578948,
+         "p4": 0,
+         "p2": 0,
+         "p3": 0,
+         "p5": 0
+        },
+        "risk_premium": 8.38,
+        "net_premium": 11.82,
+        "gross_premium": 13.13,
+        "tax_iof": 0.97,
+        "commercial_premium": 14.1,
+        "broker_commission": 1.31,
+        "fee_justos": 0,
+        "commercial_discount": 0.4,
+        "commercial_discount_pct": 3.3810526315789478
+       }
+      }
+     }
+    },
+    {
+     "coverage": {
+      "name": "Assistência 24h",
+      "slug": "assistencia-24h",
+      "description": "Você pode usar 1 destes serviços por mês: \nGuincho com KMs ilimitados, chaveiro, borracheiro, sos, etc."
+     },
+     "option": {
+      "id": 105,
+      "slug": "assistencia-24",
+      "name": "Assistência 24h",
+      "description": "- Guincho com KMs ilimitados, chaveiro, panes, troca de pneus.\n\n- Pacote completo de assistências",
+      "price": 190.8,
+      "deductible": 0,
+      "coverage_amount": 0,
+      "used_parts": false,
+      "price_breakdown": {
+       "risk_premium_before_discounts": 117,
+       "final_price": 190.8,
+       "discounts": {
+        "broker_policies_sold_discount_percentage": 0,
+        "p0": 0,
+        "p1": 0.03381052631578948,
+        "p4": 0,
+        "p2": 0,
+        "p3": 0,
+        "p5": 0
+       },
+       "risk_premium": 117,
+       "net_premium": 159.96,
+       "gross_premium": 177.72,
+       "tax_iof": 13.08,
+       "commercial_premium": 190.8,
+       "broker_commission": 17.76,
+       "fee_justos": 0,
+       "commercial_discount": 0.46,
+       "commercial_discount_pct": 3.4863157894736845
+      },
+      "price_info": {
+       "id": 105,
+       "slug": "assistencia-24",
+       "name": "Assistência 24h",
+       "description": "- Guincho com KMs ilimitados, chaveiro, panes, troca de pneus.\n\n- Pacote completo de assistências",
+       "price": 190.8,
+       "deductible": 0,
+       "coverage_amount": 0,
+       "used_parts": false,
+       "price_breakdown": {
+        "risk_premium_before_discounts": 9.75,
+        "final_price": 15.9,
+        "discounts": {
+         "broker_policies_sold_discount_percentage": 0,
+         "p0": 0,
+         "p1": 0.03381052631578948,
+         "p4": 0,
+         "p2": 0,
+         "p3": 0,
+         "p5": 0
+        },
+        "risk_premium": 9.75,
+        "net_premium": 13.33,
+        "gross_premium": 14.81,
+        "tax_iof": 1.09,
+        "commercial_premium": 15.9,
+        "broker_commission": 1.48,
+        "fee_justos": 0,
+        "commercial_discount": 0.46,
+        "commercial_discount_pct": 3.4863157894736845
+       }
+      }
+     }
+    },
+    {
+     "coverage": {
+      "name": "Morte e invalidez",
+      "slug": "morte-e-invalidez",
+      "description": "Garantimos uma indenização pro passageiro ou motorista do veículo segurado em caso de morte ou invalidez permanente."
+     },
+     "option": {
+      "id": 94,
+      "slug": "app-5k",
+      "name": "R$ 5.000",
+      "description": "Pagamos até R$ 5.000 e você paga acima deste valor.",
+      "price": 3.3600000000000003,
+      "deductible": 0,
+      "coverage_amount": 5000,
+      "used_parts": false,
+      "price_breakdown": {
+       "risk_premium_before_discounts": 1.92,
+       "final_price": 3.36,
+       "discounts": {
+        "broker_policies_sold_discount_percentage": 0,
+        "p0": 0,
+        "p1": 0.03381052631578948,
+        "p4": 0,
+        "p2": 0,
+        "p3": 0,
+        "p5": 0
+       },
+       "risk_premium": 1.92,
+       "net_premium": 2.76,
+       "gross_premium": 3.12,
+       "tax_iof": 0.24,
+       "commercial_premium": 3.36,
+       "broker_commission": 0.36,
+       "fee_justos": 0,
+       "commercial_discount": 0.01,
+       "commercial_discount_pct": 3.3810526315789478
+      },
+      "price_info": {
+       "id": 94,
+       "slug": "app-5k",
+       "name": "R$ 5.000",
+       "description": "Pagamos até R$ 5.000 e você paga acima deste valor.",
+       "price": 3.3600000000000003,
+       "deductible": 0,
+       "coverage_amount": 5000,
+       "used_parts": false,
+       "price_breakdown": {
+        "risk_premium_before_discounts": 0.16,
+        "final_price": 0.28,
+        "discounts": {
+         "broker_policies_sold_discount_percentage": 0,
+         "p0": 0,
+         "p1": 0.03381052631578948,
+         "p4": 0,
+         "p2": 0,
+         "p3": 0,
+         "p5": 0
+        },
+        "risk_premium": 0.16,
+        "net_premium": 0.23,
+        "gross_premium": 0.26,
+        "tax_iof": 0.02,
+        "commercial_premium": 0.28,
+        "broker_commission": 0.03,
+        "fee_justos": 0,
+        "commercial_discount": 0.01,
+        "commercial_discount_pct": 3.3810526315789478
+       }
+      }
+     }
+    }
+   ]
+  },
+  {
+   "coverages_selected": {
+    "roubo-e-furto": "theft-total-loss",
+    "danos-morais": "moral-10k",
+    "danos-materiais": "material-100k",
+    "danos-corporais": "corporal-100k",
+    "assistencia-24h": "assistencia-24",
+    "colisao-e-desastres-naturais": "franquia-5",
+    "incendio": "fire-partial-loss",
+    "backup-car": "backup-car-7days",
+    "morte-e-invalidez": "app-5k",
+    "assistencia-vidros": "assistencia-vidros"
+   },
+   "name": "Completo",
+   "price": 302.61,
+   "details": [
+    {
+     "coverage": {
+      "name": "Roubo e Furto do veículo",
+      "slug": "roubo-e-furto",
+      "description": "Pagamos até 100% da Tabela FIPE em caso de roubo e furto total do carro.\n\nComo funciona\n\nPara acionar essa cobertura, você entra em contato com a gente pelo aplicativo, por WhatsApp ou pelo telefone."
+     },
+     "option": {
+      "id": 15,
+      "slug": "theft-total-loss",
+      "name": "Perda total",
+      "description": "Essa é uma cobertura essencial. Todos os planos da Justos são protegidos contra Roubo e Furto ;)",
+      "price": 86.81,
+      "deductible": 0,
+      "coverage_amount": 0,
+      "used_parts": false,
+      "price_breakdown": {
+       "risk_premium_before_discounts": 51.6,
+       "final_price": 86.81,
+       "discounts": {
+        "broker_policies_sold_discount_percentage": 0,
+        "p0": 0,
+        "p1": 0.03381052631578948,
+        "p4": 0,
+        "p2": 0,
+        "p3": 0,
+        "p5": 0
+       },
+       "risk_premium": 51.6,
+       "net_premium": 72.76,
+       "gross_premium": 80.84,
+       "tax_iof": 5.97,
+       "commercial_premium": 86.81,
+       "broker_commission": 8.08,
+       "fee_justos": 0,
+       "commercial_discount": 2.46,
+       "commercial_discount_pct": 3.3810526315789478
+      }
+     }
+    },
+    {
+     "coverage": {
+      "name": "Danos morais",
+      "slug": "danos-morais",
+      "description": "Caso te acusem de danos morais por algum acidente que causou, cobrimos o valor da indenização para você."
+     },
+     "option": {
+      "id": 91,
+      "slug": "moral-10k",
+      "name": "R$ 10.000",
+      "description": "Pagamos até R$ 10.000 e você paga acima deste valor.",
+      "price": 1.76,
+      "deductible": 0,
+      "coverage_amount": 10000,
+      "used_parts": false,
+      "price_breakdown": {
+       "risk_premium_before_discounts": 1.05,
+       "final_price": 1.76,
+       "discounts": {
+        "broker_policies_sold_discount_percentage": 0,
+        "p0": 0,
+        "p1": 0.03381052631578948,
+        "p4": 0,
+        "p2": 0,
+        "p3": 0,
+        "p5": 0
+       },
+       "risk_premium": 1.05,
+       "net_premium": 1.48,
+       "gross_premium": 1.64,
+       "tax_iof": 0.12,
+       "commercial_premium": 1.76,
+       "broker_commission": 0.16,
+       "fee_justos": 0,
+       "commercial_discount": 0.05,
+       "commercial_discount_pct": 3.3810526315789478
+      }
+     }
+    },
+    {
+     "coverage": {
+      "name": "Danos materiais",
+      "slug": "danos-materiais",
+      "description": "Cobrimos as despesas dos danos para a outra pessoa, caso seu veículo cause um acidente.\n\n- Despesas com advogados"
+     },
+     "option": {
+      "id": 17,
+      "slug": "material-100k",
+      "name": "R$ 100.000",
+      "description": "Pagamos até R$ 100.000 e você paga acima deste valor.",
+      "price": 78.94,
+      "deductible": 0,
+      "coverage_amount": 100000,
+      "used_parts": false,
+      "price_breakdown": {
+       "risk_premium_before_discounts": 46.92,
+       "final_price": 78.94,
+       "discounts": {
+        "broker_policies_sold_discount_percentage": 0,
+        "p0": 0,
+        "p1": 0.03381052631578948,
+        "p4": 0,
+        "p2": 0,
+        "p3": 0,
+        "p5": 0
+       },
+       "risk_premium": 46.92,
+       "net_premium": 66.16,
+       "gross_premium": 73.51,
+       "tax_iof": 5.43,
+       "commercial_premium": 78.94,
+       "broker_commission": 7.35,
+       "fee_justos": 0,
+       "commercial_discount": 2.24,
+       "commercial_discount_pct": 3.3810526315789478
+      }
+     }
+    },
+    {
+     "coverage": {
+      "name": "Danos corporais",
+      "slug": "danos-corporais",
+      "description": "Cobrimos despesas médicas que você for obrigado a pagar para pessoas que não estão no seu carro, se o seu veículo causar o acidente.\n\n- Despesas com advogados"
+     },
+     "option": {
+      "id": 22,
+      "slug": "corporal-100k",
+      "name": "R$ 100.000",
+      "description": "Pagamos até R$ 100.000 e você paga acima deste valor.",
+      "price": 14.1,
+      "deductible": 0,
+      "coverage_amount": 100000,
+      "used_parts": false,
+      "price_breakdown": {
+       "risk_premium_before_discounts": 8.38,
+       "final_price": 14.1,
+       "discounts": {
+        "broker_policies_sold_discount_percentage": 0,
+        "p0": 0,
+        "p1": 0.03381052631578948,
+        "p4": 0,
+        "p2": 0,
+        "p3": 0,
+        "p5": 0
+       },
+       "risk_premium": 8.38,
+       "net_premium": 11.82,
+       "gross_premium": 13.13,
+       "tax_iof": 0.97,
+       "commercial_premium": 14.1,
+       "broker_commission": 1.31,
+       "fee_justos": 0,
+       "commercial_discount": 0.4,
+       "commercial_discount_pct": 3.3810526315789478
+      }
+     }
+    },
+    {
+     "coverage": {
+      "name": "Assistência 24h",
+      "slug": "assistencia-24h",
+      "description": "Você pode usar 1 destes serviços por mês: \nGuincho com KMs ilimitados, chaveiro, borracheiro, sos, etc."
+     },
+     "option": {
+      "id": 105,
+      "slug": "assistencia-24",
+      "name": "Assistência 24h",
+      "description": "- Guincho com KMs ilimitados, chaveiro, panes, troca de pneus.\n\n- Pacote completo de assistências",
+      "price": 15.9,
+      "deductible": 0,
+      "coverage_amount": 0,
+      "used_parts": false,
+      "price_breakdown": {
+       "risk_premium_before_discounts": 9.75,
+       "final_price": 15.9,
+       "discounts": {
+        "broker_policies_sold_discount_percentage": 0,
+        "p0": 0,
+        "p1": 0.03381052631578948,
+        "p4": 0,
+        "p2": 0,
+        "p3": 0,
+        "p5": 0
+       },
+       "risk_premium": 9.75,
+       "net_premium": 13.33,
+       "gross_premium": 14.81,
+       "tax_iof": 1.09,
+       "commercial_premium": 15.9,
+       "broker_commission": 1.48,
+       "fee_justos": 0,
+       "commercial_discount": 0.46,
+       "commercial_discount_pct": 3.4863157894736845
+      }
+     }
+    },
+    {
+     "coverage": {
+      "name": "Colisão e desastres naturais",
+      "slug": "colisao-e-desastres-naturais",
+      "description": "Cobrimos até 100% da Tabela FIPE em danos ao seu carro como, por exemplo, se: \n- Você bater em outro carro ou em um objeto (poste, pilar, etc);\n- Outro carro bater em você;\n- Houver uma enchente.\n\nComo funciona\n\nSe você escolher apenas perda total, te reembolsamos nos casos onde os danos forem maiores que 75% do valor do veículo. Cobrimos até 100% da tabela FIPE.\n\nSe você escolher ser coberto com qualquer batida, reparamos seu carro em uma oficina parceira ou de sua escolha, e você participa no valor do conserto (franquia, que é o quanto você paga se precisar usar essa cobertura).\n\nPara acionar essa cobertura, você entra em contato com a gente pelo aplicativo, por WhatsApp ou pelo telefone."
+     },
+     "option": {
+      "id": 4,
+      "slug": "franquia-5",
+      "name": "Perda total + Parcial\nFranquia reduzida\nSó novas e originais",
+      "description": "Em caso de acidente, você paga até R$ 7.596,55 e nós cobrimos o resto.",
+      "price": 72.08,
+      "deductible": 7596.5498046875,
+      "coverage_amount": 0,
+      "used_parts": false,
+      "price_breakdown": {
+       "final_price": 72.08,
+       "commercial_discount_pct": 3.3810526315789478,
+       "discounts": {
+        "broker_policies_sold_discount_percentage": 0,
+        "p0": 0,
+        "p1": 0.03381052631578948,
+        "p4": 0,
+        "p2": 0,
+        "p3": 0,
+        "p5": 0
+       },
+       "risk_premium_before_discounts": 42.84,
+       "risk_premium": 42.84,
+       "net_premium": 60.41,
+       "gross_premium": 67.12,
+       "tax_iof": 4.96,
+       "commercial_premium": 72.08,
+       "broker_commission": 6.71,
+       "fee_justos": 0,
+       "commercial_discount": 2.05
+      }
+     }
+    },
+    {
+     "coverage": {
+      "name": "Incêndio",
+      "slug": "incendio",
+      "description": "Cobertura para caso seu carro pegue fogo ou haja uma explosão acidental.\n\nComo funciona\n\nSe seu carro não tiver conserto, reembolsamos até 100% da tabela FIPE. Se for só uma perda parcial, reparamos seu carro sem custo adicional pra você.\n\nPara acionar essa cobertura, você entra em contato com a gente pelo aplicativo, por WhatsApp ou pelo telefone."
+     },
+     "option": {
+      "id": 14,
+      "slug": "fire-partial-loss",
+      "name": "Perda total + perda parcial",
+      "description": "Cobrimos perda total e perda parcial.",
+      "price": 1.49,
+      "deductible": 0,
+      "coverage_amount": 0,
+      "used_parts": false,
+      "price_breakdown": {
+       "final_price": 1.49,
+       "commercial_discount_pct": 3.3810526315789478,
+       "discounts": {
+        "broker_policies_sold_discount_percentage": 0,
+        "p0": 0,
+        "p1": 0.03381052631578948,
+        "p4": 0,
+        "p2": 0,
+        "p3": 0,
+        "p5": 0
+       },
+       "risk_premium_before_discounts": 0.89,
+       "risk_premium": 0.89,
+       "net_premium": 1.25,
+       "gross_premium": 1.39,
+       "tax_iof": 0.1,
+       "commercial_premium": 1.49,
+       "broker_commission": 0.14,
+       "fee_justos": 0,
+       "commercial_discount": 0.04
+      }
+     }
+    },
+    {
+     "coverage": {
+      "name": "Carro reserva",
+      "slug": "backup-car",
+      "description": "Depois de avaliar o sinistro, podemos emprestar um carro de reserva.\nCarro reserva para o número de dias escolhido."
+     },
+     "option": {
+      "id": 107,
+      "slug": "backup-car-7days",
+      "name": "7 dias",
+      "description": "Carro reserva 7 dias",
+      "price": 5.73,
+      "deductible": 0,
+      "coverage_amount": 0,
+      "used_parts": false,
+      "price_breakdown": {
+       "risk_premium_before_discounts": 3.52,
+       "final_price": 5.73,
+       "discounts": {
+        "broker_policies_sold_discount_percentage": 0,
+        "p0": 0,
+        "p1": 0.03381052631578948,
+        "p4": 0,
+        "p2": 0,
+        "p3": 0,
+        "p5": 0
+       },
+       "risk_premium": 3.52,
+       "net_premium": 4.81,
+       "gross_premium": 5.34,
+       "tax_iof": 0.39,
+       "commercial_premium": 5.73,
+       "broker_commission": 0.53,
+       "fee_justos": 0,
+       "commercial_discount": 0.17,
+       "commercial_discount_pct": 3.4863157894736845
+      }
+     }
+    },
+    {
+     "coverage": {
+      "name": "Morte e invalidez",
+      "slug": "morte-e-invalidez",
+      "description": "Garantimos uma indenização pro passageiro ou motorista do veículo segurado em caso de morte ou invalidez permanente."
+     },
+     "option": {
+      "id": 94,
+      "slug": "app-5k",
+      "name": "R$ 5.000",
+      "description": "Pagamos até R$ 5.000 e você paga acima deste valor.",
+      "price": 0.28,
+      "deductible": 0,
+      "coverage_amount": 5000,
+      "used_parts": false,
+      "price_breakdown": {
+       "risk_premium_before_discounts": 0.16,
+       "final_price": 0.28,
+       "discounts": {
+        "broker_policies_sold_discount_percentage": 0,
+        "p0": 0,
+        "p1": 0.03381052631578948,
+        "p4": 0,
+        "p2": 0,
+        "p3": 0,
+        "p5": 0
+       },
+       "risk_premium": 0.16,
+       "net_premium": 0.23,
+       "gross_premium": 0.26,
+       "tax_iof": 0.02,
+       "commercial_premium": 0.28,
+       "broker_commission": 0.03,
+       "fee_justos": 0,
+       "commercial_discount": 0.01,
+       "commercial_discount_pct": 3.3810526315789478
+      }
+     }
+    },
+    {
+     "coverage": {
+      "name": "Assistência de vidros",
+      "slug": "assistencia-vidros",
+      "description": "Uma assistência para vidros"
+     },
+     "option": {
+      "id": 106,
+      "slug": "assistencia-vidros",
+      "name": "Assistência vidros",
+      "description": "Assistência de vidros com peças originais para vidros e retrovisores",
+      "price": 25.52,
+      "deductible": 0,
+      "coverage_amount": 0,
+      "used_parts": false,
+      "price_breakdown": {
+       "risk_premium_before_discounts": 15.64,
+       "final_price": 25.52,
+       "discounts": {
+        "broker_policies_sold_discount_percentage": 0,
+        "p0": 0,
+        "p1": 0.03381052631578948,
+        "p4": 0,
+        "p2": 0,
+        "p3": 0,
+        "p5": 0
+       },
+       "risk_premium": 15.64,
+       "net_premium": 21.39,
+       "gross_premium": 23.77,
+       "tax_iof": 1.75,
+       "commercial_premium": 25.52,
+       "broker_commission": 2.38,
+       "fee_justos": 0,
+       "commercial_discount": 0.75,
+       "commercial_discount_pct": 3.4863157894736845
+      }
+     }
+    }
+   ],
+   "annual_price": 3631.32,
+   "annual_details": [
+    {
+     "coverage": {
+      "name": "Roubo e Furto do veículo",
+      "slug": "roubo-e-furto",
+      "description": "Pagamos até 100% da Tabela FIPE em caso de roubo e furto total do carro.\n\nComo funciona\n\nPara acionar essa cobertura, você entra em contato com a gente pelo aplicativo, por WhatsApp ou pelo telefone."
+     },
+     "option": {
+      "id": 15,
+      "slug": "theft-total-loss",
+      "name": "Perda total",
+      "description": "Essa é uma cobertura essencial. Todos os planos da Justos são protegidos contra Roubo e Furto ;)",
+      "price": 1041.72,
+      "deductible": 0,
+      "coverage_amount": 0,
+      "used_parts": false,
+      "price_breakdown": {
+       "risk_premium_before_discounts": 619.2,
+       "final_price": 1041.72,
+       "discounts": {
+        "broker_policies_sold_discount_percentage": 0,
+        "p0": 0,
+        "p1": 0.03381052631578948,
+        "p4": 0,
+        "p2": 0,
+        "p3": 0,
+        "p5": 0
+       },
+       "risk_premium": 619.2,
+       "net_premium": 873.12,
+       "gross_premium": 970.08,
+       "tax_iof": 71.64,
+       "commercial_premium": 1041.72,
+       "broker_commission": 96.96,
+       "fee_justos": 0,
+       "commercial_discount": 2.46,
+       "commercial_discount_pct": 3.3810526315789478
+      },
+      "price_info": {
+       "id": 15,
+       "slug": "theft-total-loss",
+       "name": "Perda total",
+       "description": "Essa é uma cobertura essencial. Todos os planos da Justos são protegidos contra Roubo e Furto ;)",
+       "price": 1041.72,
+       "deductible": 0,
+       "coverage_amount": 0,
+       "used_parts": false,
+       "price_breakdown": {
+        "risk_premium_before_discounts": 51.6,
+        "final_price": 86.81,
+        "discounts": {
+         "broker_policies_sold_discount_percentage": 0,
+         "p0": 0,
+         "p1": 0.03381052631578948,
+         "p4": 0,
+         "p2": 0,
+         "p3": 0,
+         "p5": 0
+        },
+        "risk_premium": 51.6,
+        "net_premium": 72.76,
+        "gross_premium": 80.84,
+        "tax_iof": 5.97,
+        "commercial_premium": 86.81,
+        "broker_commission": 8.08,
+        "fee_justos": 0,
+        "commercial_discount": 2.46,
+        "commercial_discount_pct": 3.3810526315789478
+       }
+      }
+     }
+    },
+    {
+     "coverage": {
+      "name": "Danos morais",
+      "slug": "danos-morais",
+      "description": "Caso te acusem de danos morais por algum acidente que causou, cobrimos o valor da indenização para você."
+     },
+     "option": {
+      "id": 91,
+      "slug": "moral-10k",
+      "name": "R$ 10.000",
+      "description": "Pagamos até R$ 10.000 e você paga acima deste valor.",
+      "price": 21.12,
+      "deductible": 0,
+      "coverage_amount": 10000,
+      "used_parts": false,
+      "price_breakdown": {
+       "risk_premium_before_discounts": 12.6,
+       "final_price": 21.12,
+       "discounts": {
+        "broker_policies_sold_discount_percentage": 0,
+        "p0": 0,
+        "p1": 0.03381052631578948,
+        "p4": 0,
+        "p2": 0,
+        "p3": 0,
+        "p5": 0
+       },
+       "risk_premium": 12.6,
+       "net_premium": 17.76,
+       "gross_premium": 19.68,
+       "tax_iof": 1.44,
+       "commercial_premium": 21.12,
+       "broker_commission": 1.92,
+       "fee_justos": 0,
+       "commercial_discount": 0.05,
+       "commercial_discount_pct": 3.3810526315789478
+      },
+      "price_info": {
+       "id": 91,
+       "slug": "moral-10k",
+       "name": "R$ 10.000",
+       "description": "Pagamos até R$ 10.000 e você paga acima deste valor.",
+       "price": 21.12,
+       "deductible": 0,
+       "coverage_amount": 10000,
+       "used_parts": false,
+       "price_breakdown": {
+        "risk_premium_before_discounts": 1.05,
+        "final_price": 1.76,
+        "discounts": {
+         "broker_policies_sold_discount_percentage": 0,
+         "p0": 0,
+         "p1": 0.03381052631578948,
+         "p4": 0,
+         "p2": 0,
+         "p3": 0,
+         "p5": 0
+        },
+        "risk_premium": 1.05,
+        "net_premium": 1.48,
+        "gross_premium": 1.64,
+        "tax_iof": 0.12,
+        "commercial_premium": 1.76,
+        "broker_commission": 0.16,
+        "fee_justos": 0,
+        "commercial_discount": 0.05,
+        "commercial_discount_pct": 3.3810526315789478
+       }
+      }
+     }
+    },
+    {
+     "coverage": {
+      "name": "Danos materiais",
+      "slug": "danos-materiais",
+      "description": "Cobrimos as despesas dos danos para a outra pessoa, caso seu veículo cause um acidente.\n\n- Despesas com advogados"
+     },
+     "option": {
+      "id": 17,
+      "slug": "material-100k",
+      "name": "R$ 100.000",
+      "description": "Pagamos até R$ 100.000 e você paga acima deste valor.",
+      "price": 947.28,
+      "deductible": 0,
+      "coverage_amount": 100000,
+      "used_parts": false,
+      "price_breakdown": {
+       "risk_premium_before_discounts": 563.04,
+       "final_price": 947.28,
+       "discounts": {
+        "broker_policies_sold_discount_percentage": 0,
+        "p0": 0,
+        "p1": 0.03381052631578948,
+        "p4": 0,
+        "p2": 0,
+        "p3": 0,
+        "p5": 0
+       },
+       "risk_premium": 563.04,
+       "net_premium": 793.92,
+       "gross_premium": 882.12,
+       "tax_iof": 65.16,
+       "commercial_premium": 947.28,
+       "broker_commission": 88.2,
+       "fee_justos": 0,
+       "commercial_discount": 2.24,
+       "commercial_discount_pct": 3.3810526315789478
+      },
+      "price_info": {
+       "id": 17,
+       "slug": "material-100k",
+       "name": "R$ 100.000",
+       "description": "Pagamos até R$ 100.000 e você paga acima deste valor.",
+       "price": 947.28,
+       "deductible": 0,
+       "coverage_amount": 100000,
+       "used_parts": false,
+       "price_breakdown": {
+        "risk_premium_before_discounts": 46.92,
+        "final_price": 78.94,
+        "discounts": {
+         "broker_policies_sold_discount_percentage": 0,
+         "p0": 0,
+         "p1": 0.03381052631578948,
+         "p4": 0,
+         "p2": 0,
+         "p3": 0,
+         "p5": 0
+        },
+        "risk_premium": 46.92,
+        "net_premium": 66.16,
+        "gross_premium": 73.51,
+        "tax_iof": 5.43,
+        "commercial_premium": 78.94,
+        "broker_commission": 7.35,
+        "fee_justos": 0,
+        "commercial_discount": 2.24,
+        "commercial_discount_pct": 3.3810526315789478
+       }
+      }
+     }
+    },
+    {
+     "coverage": {
+      "name": "Danos corporais",
+      "slug": "danos-corporais",
+      "description": "Cobrimos despesas médicas que você for obrigado a pagar para pessoas que não estão no seu carro, se o seu veículo causar o acidente.\n\n- Despesas com advogados"
+     },
+     "option": {
+      "id": 22,
+      "slug": "corporal-100k",
+      "name": "R$ 100.000",
+      "description": "Pagamos até R$ 100.000 e você paga acima deste valor.",
+      "price": 169.2,
+      "deductible": 0,
+      "coverage_amount": 100000,
+      "used_parts": false,
+      "price_breakdown": {
+       "risk_premium_before_discounts": 100.56,
+       "final_price": 169.2,
+       "discounts": {
+        "broker_policies_sold_discount_percentage": 0,
+        "p0": 0,
+        "p1": 0.03381052631578948,
+        "p4": 0,
+        "p2": 0,
+        "p3": 0,
+        "p5": 0
+       },
+       "risk_premium": 100.56,
+       "net_premium": 141.84,
+       "gross_premium": 157.56,
+       "tax_iof": 11.64,
+       "commercial_premium": 169.2,
+       "broker_commission": 15.72,
+       "fee_justos": 0,
+       "commercial_discount": 0.4,
+       "commercial_discount_pct": 3.3810526315789478
+      },
+      "price_info": {
+       "id": 22,
+       "slug": "corporal-100k",
+       "name": "R$ 100.000",
+       "description": "Pagamos até R$ 100.000 e você paga acima deste valor.",
+       "price": 169.2,
+       "deductible": 0,
+       "coverage_amount": 100000,
+       "used_parts": false,
+       "price_breakdown": {
+        "risk_premium_before_discounts": 8.38,
+        "final_price": 14.1,
+        "discounts": {
+         "broker_policies_sold_discount_percentage": 0,
+         "p0": 0,
+         "p1": 0.03381052631578948,
+         "p4": 0,
+         "p2": 0,
+         "p3": 0,
+         "p5": 0
+        },
+        "risk_premium": 8.38,
+        "net_premium": 11.82,
+        "gross_premium": 13.13,
+        "tax_iof": 0.97,
+        "commercial_premium": 14.1,
+        "broker_commission": 1.31,
+        "fee_justos": 0,
+        "commercial_discount": 0.4,
+        "commercial_discount_pct": 3.3810526315789478
+       }
+      }
+     }
+    },
+    {
+     "coverage": {
+      "name": "Assistência 24h",
+      "slug": "assistencia-24h",
+      "description": "Você pode usar 1 destes serviços por mês: \nGuincho com KMs ilimitados, chaveiro, borracheiro, sos, etc."
+     },
+     "option": {
+      "id": 105,
+      "slug": "assistencia-24",
+      "name": "Assistência 24h",
+      "description": "- Guincho com KMs ilimitados, chaveiro, panes, troca de pneus.\n\n- Pacote completo de assistências",
+      "price": 190.8,
+      "deductible": 0,
+      "coverage_amount": 0,
+      "used_parts": false,
+      "price_breakdown": {
+       "risk_premium_before_discounts": 117,
+       "final_price": 190.8,
+       "discounts": {
+        "broker_policies_sold_discount_percentage": 0,
+        "p0": 0,
+        "p1": 0.03381052631578948,
+        "p4": 0,
+        "p2": 0,
+        "p3": 0,
+        "p5": 0
+       },
+       "risk_premium": 117,
+       "net_premium": 159.96,
+       "gross_premium": 177.72,
+       "tax_iof": 13.08,
+       "commercial_premium": 190.8,
+       "broker_commission": 17.76,
+       "fee_justos": 0,
+       "commercial_discount": 0.46,
+       "commercial_discount_pct": 3.4863157894736845
+      },
+      "price_info": {
+       "id": 105,
+       "slug": "assistencia-24",
+       "name": "Assistência 24h",
+       "description": "- Guincho com KMs ilimitados, chaveiro, panes, troca de pneus.\n\n- Pacote completo de assistências",
+       "price": 190.8,
+       "deductible": 0,
+       "coverage_amount": 0,
+       "used_parts": false,
+       "price_breakdown": {
+        "risk_premium_before_discounts": 9.75,
+        "final_price": 15.9,
+        "discounts": {
+         "broker_policies_sold_discount_percentage": 0,
+         "p0": 0,
+         "p1": 0.03381052631578948,
+         "p4": 0,
+         "p2": 0,
+         "p3": 0,
+         "p5": 0
+        },
+        "risk_premium": 9.75,
+        "net_premium": 13.33,
+        "gross_premium": 14.81,
+        "tax_iof": 1.09,
+        "commercial_premium": 15.9,
+        "broker_commission": 1.48,
+        "fee_justos": 0,
+        "commercial_discount": 0.46,
+        "commercial_discount_pct": 3.4863157894736845
+       }
+      }
+     }
+    },
+    {
+     "coverage": {
+      "name": "Colisão e desastres naturais",
+      "slug": "colisao-e-desastres-naturais",
+      "description": "Cobrimos até 100% da Tabela FIPE em danos ao seu carro como, por exemplo, se: \n- Você bater em outro carro ou em um objeto (poste, pilar, etc);\n- Outro carro bater em você;\n- Houver uma enchente.\n\nComo funciona\n\nSe você escolher apenas perda total, te reembolsamos nos casos onde os danos forem maiores que 75% do valor do veículo. Cobrimos até 100% da tabela FIPE.\n\nSe você escolher ser coberto com qualquer batida, reparamos seu carro em uma oficina parceira ou de sua escolha, e você participa no valor do conserto (franquia, que é o quanto você paga se precisar usar essa cobertura).\n\nPara acionar essa cobertura, você entra em contato com a gente pelo aplicativo, por WhatsApp ou pelo telefone."
+     },
+     "option": {
+      "id": 4,
+      "slug": "franquia-5",
+      "name": "Perda total + Parcial\nFranquia reduzida\nSó novas e originais",
+      "description": "Em caso de acidente, você paga até R$ 7.596,55 e nós cobrimos o resto.",
+      "price": 864.96,
+      "deductible": 7596.5498046875,
+      "coverage_amount": 0,
+      "used_parts": false,
+      "price_breakdown": {
+       "final_price": 864.96,
+       "commercial_discount_pct": 3.3810526315789478,
+       "discounts": {
+        "broker_policies_sold_discount_percentage": 0,
+        "p0": 0,
+        "p1": 0.03381052631578948,
+        "p4": 0,
+        "p2": 0,
+        "p3": 0,
+        "p5": 0
+       },
+       "risk_premium_before_discounts": 514.08,
+       "risk_premium": 514.08,
+       "net_premium": 724.92,
+       "gross_premium": 805.44,
+       "tax_iof": 59.52,
+       "commercial_premium": 864.96,
+       "broker_commission": 80.52,
+       "fee_justos": 0,
+       "commercial_discount": 2.05
+      },
+      "price_info": {
+       "id": 4,
+       "slug": "franquia-5",
+       "name": "Perda total + Parcial\nFranquia reduzida\nSó novas e originais",
+       "description": "Em caso de acidente, você paga até R$ 7.596,55 e nós cobrimos o resto.",
+       "price": 864.96,
+       "deductible": 7596.5498046875,
+       "coverage_amount": 0,
+       "used_parts": false,
+       "price_breakdown": {
+        "final_price": 72.08,
+        "commercial_discount_pct": 3.3810526315789478,
+        "discounts": {
+         "broker_policies_sold_discount_percentage": 0,
+         "p0": 0,
+         "p1": 0.03381052631578948,
+         "p4": 0,
+         "p2": 0,
+         "p3": 0,
+         "p5": 0
+        },
+        "risk_premium_before_discounts": 42.84,
+        "risk_premium": 42.84,
+        "net_premium": 60.41,
+        "gross_premium": 67.12,
+        "tax_iof": 4.96,
+        "commercial_premium": 72.08,
+        "broker_commission": 6.71,
+        "fee_justos": 0,
+        "commercial_discount": 2.05
+       }
+      }
+     }
+    },
+    {
+     "coverage": {
+      "name": "Incêndio",
+      "slug": "incendio",
+      "description": "Cobertura para caso seu carro pegue fogo ou haja uma explosão acidental.\n\nComo funciona\n\nSe seu carro não tiver conserto, reembolsamos até 100% da tabela FIPE. Se for só uma perda parcial, reparamos seu carro sem custo adicional pra você.\n\nPara acionar essa cobertura, você entra em contato com a gente pelo aplicativo, por WhatsApp ou pelo telefone."
+     },
+     "option": {
+      "id": 14,
+      "slug": "fire-partial-loss",
+      "name": "Perda total + perda parcial",
+      "description": "Cobrimos perda total e perda parcial.",
+      "price": 17.88,
+      "deductible": 0,
+      "coverage_amount": 0,
+      "used_parts": false,
+      "price_breakdown": {
+       "final_price": 17.88,
+       "commercial_discount_pct": 3.3810526315789478,
+       "discounts": {
+        "broker_policies_sold_discount_percentage": 0,
+        "p0": 0,
+        "p1": 0.03381052631578948,
+        "p4": 0,
+        "p2": 0,
+        "p3": 0,
+        "p5": 0
+       },
+       "risk_premium_before_discounts": 10.68,
+       "risk_premium": 10.68,
+       "net_premium": 15,
+       "gross_premium": 16.68,
+       "tax_iof": 1.2,
+       "commercial_premium": 17.88,
+       "broker_commission": 1.68,
+       "fee_justos": 0,
+       "commercial_discount": 0.04
+      },
+      "price_info": {
+       "id": 14,
+       "slug": "fire-partial-loss",
+       "name": "Perda total + perda parcial",
+       "description": "Cobrimos perda total e perda parcial.",
+       "price": 17.88,
+       "deductible": 0,
+       "coverage_amount": 0,
+       "used_parts": false,
+       "price_breakdown": {
+        "final_price": 1.49,
+        "commercial_discount_pct": 3.3810526315789478,
+        "discounts": {
+         "broker_policies_sold_discount_percentage": 0,
+         "p0": 0,
+         "p1": 0.03381052631578948,
+         "p4": 0,
+         "p2": 0,
+         "p3": 0,
+         "p5": 0
+        },
+        "risk_premium_before_discounts": 0.89,
+        "risk_premium": 0.89,
+        "net_premium": 1.25,
+        "gross_premium": 1.39,
+        "tax_iof": 0.1,
+        "commercial_premium": 1.49,
+        "broker_commission": 0.14,
+        "fee_justos": 0,
+        "commercial_discount": 0.04
+       }
+      }
+     }
+    },
+    {
+     "coverage": {
+      "name": "Carro reserva",
+      "slug": "backup-car",
+      "description": "Depois de avaliar o sinistro, podemos emprestar um carro de reserva.\nCarro reserva para o número de dias escolhido."
+     },
+     "option": {
+      "id": 107,
+      "slug": "backup-car-7days",
+      "name": "7 dias",
+      "description": "Carro reserva 7 dias",
+      "price": 68.76,
+      "deductible": 0,
+      "coverage_amount": 0,
+      "used_parts": false,
+      "price_breakdown": {
+       "risk_premium_before_discounts": 42.24,
+       "final_price": 68.76,
+       "discounts": {
+        "broker_policies_sold_discount_percentage": 0,
+        "p0": 0,
+        "p1": 0.03381052631578948,
+        "p4": 0,
+        "p2": 0,
+        "p3": 0,
+        "p5": 0
+       },
+       "risk_premium": 42.24,
+       "net_premium": 57.72,
+       "gross_premium": 64.08,
+       "tax_iof": 4.68,
+       "commercial_premium": 68.76,
+       "broker_commission": 6.36,
+       "fee_justos": 0,
+       "commercial_discount": 0.17,
+       "commercial_discount_pct": 3.4863157894736845
+      },
+      "price_info": {
+       "id": 107,
+       "slug": "backup-car-7days",
+       "name": "7 dias",
+       "description": "Carro reserva 7 dias",
+       "price": 68.76,
+       "deductible": 0,
+       "coverage_amount": 0,
+       "used_parts": false,
+       "price_breakdown": {
+        "risk_premium_before_discounts": 3.52,
+        "final_price": 5.73,
+        "discounts": {
+         "broker_policies_sold_discount_percentage": 0,
+         "p0": 0,
+         "p1": 0.03381052631578948,
+         "p4": 0,
+         "p2": 0,
+         "p3": 0,
+         "p5": 0
+        },
+        "risk_premium": 3.52,
+        "net_premium": 4.81,
+        "gross_premium": 5.34,
+        "tax_iof": 0.39,
+        "commercial_premium": 5.73,
+        "broker_commission": 0.53,
+        "fee_justos": 0,
+        "commercial_discount": 0.17,
+        "commercial_discount_pct": 3.4863157894736845
+       }
+      }
+     }
+    },
+    {
+     "coverage": {
+      "name": "Morte e invalidez",
+      "slug": "morte-e-invalidez",
+      "description": "Garantimos uma indenização pro passageiro ou motorista do veículo segurado em caso de morte ou invalidez permanente."
+     },
+     "option": {
+      "id": 94,
+      "slug": "app-5k",
+      "name": "R$ 5.000",
+      "description": "Pagamos até R$ 5.000 e você paga acima deste valor.",
+      "price": 3.3600000000000003,
+      "deductible": 0,
+      "coverage_amount": 5000,
+      "used_parts": false,
+      "price_breakdown": {
+       "risk_premium_before_discounts": 1.92,
+       "final_price": 3.36,
+       "discounts": {
+        "broker_policies_sold_discount_percentage": 0,
+        "p0": 0,
+        "p1": 0.03381052631578948,
+        "p4": 0,
+        "p2": 0,
+        "p3": 0,
+        "p5": 0
+       },
+       "risk_premium": 1.92,
+       "net_premium": 2.76,
+       "gross_premium": 3.12,
+       "tax_iof": 0.24,
+       "commercial_premium": 3.36,
+       "broker_commission": 0.36,
+       "fee_justos": 0,
+       "commercial_discount": 0.01,
+       "commercial_discount_pct": 3.3810526315789478
+      },
+      "price_info": {
+       "id": 94,
+       "slug": "app-5k",
+       "name": "R$ 5.000",
+       "description": "Pagamos até R$ 5.000 e você paga acima deste valor.",
+       "price": 3.3600000000000003,
+       "deductible": 0,
+       "coverage_amount": 5000,
+       "used_parts": false,
+       "price_breakdown": {
+        "risk_premium_before_discounts": 0.16,
+        "final_price": 0.28,
+        "discounts": {
+         "broker_policies_sold_discount_percentage": 0,
+         "p0": 0,
+         "p1": 0.03381052631578948,
+         "p4": 0,
+         "p2": 0,
+         "p3": 0,
+         "p5": 0
+        },
+        "risk_premium": 0.16,
+        "net_premium": 0.23,
+        "gross_premium": 0.26,
+        "tax_iof": 0.02,
+        "commercial_premium": 0.28,
+        "broker_commission": 0.03,
+        "fee_justos": 0,
+        "commercial_discount": 0.01,
+        "commercial_discount_pct": 3.3810526315789478
+       }
+      }
+     }
+    },
+    {
+     "coverage": {
+      "name": "Assistência de vidros",
+      "slug": "assistencia-vidros",
+      "description": "Uma assistência para vidros"
+     },
+     "option": {
+      "id": 106,
+      "slug": "assistencia-vidros",
+      "name": "Assistência vidros",
+      "description": "Assistência de vidros com peças originais para vidros e retrovisores",
+      "price": 306.24,
+      "deductible": 0,
+      "coverage_amount": 0,
+      "used_parts": false,
+      "price_breakdown": {
+       "risk_premium_before_discounts": 187.68,
+       "final_price": 306.24,
+       "discounts": {
+        "broker_policies_sold_discount_percentage": 0,
+        "p0": 0,
+        "p1": 0.03381052631578948,
+        "p4": 0,
+        "p2": 0,
+        "p3": 0,
+        "p5": 0
+       },
+       "risk_premium": 187.68,
+       "net_premium": 256.68,
+       "gross_premium": 285.24,
+       "tax_iof": 21,
+       "commercial_premium": 306.24,
+       "broker_commission": 28.56,
+       "fee_justos": 0,
+       "commercial_discount": 0.75,
+       "commercial_discount_pct": 3.4863157894736845
+      },
+      "price_info": {
+       "id": 106,
+       "slug": "assistencia-vidros",
+       "name": "Assistência vidros",
+       "description": "Assistência de vidros com peças originais para vidros e retrovisores",
+       "price": 306.24,
+       "deductible": 0,
+       "coverage_amount": 0,
+       "used_parts": false,
+       "price_breakdown": {
+        "risk_premium_before_discounts": 15.64,
+        "final_price": 25.52,
+        "discounts": {
+         "broker_policies_sold_discount_percentage": 0,
+         "p0": 0,
+         "p1": 0.03381052631578948,
+         "p4": 0,
+         "p2": 0,
+         "p3": 0,
+         "p5": 0
+        },
+        "risk_premium": 15.64,
+        "net_premium": 21.39,
+        "gross_premium": 23.77,
+        "tax_iof": 1.75,
+        "commercial_premium": 25.52,
+        "broker_commission": 2.38,
+        "fee_justos": 0,
+        "commercial_discount": 0.75,
+        "commercial_discount_pct": 3.4863157894736845
+       }
+      }
+     }
+    }
+   ]
+  }
+ ],
+ "expected_quote_discount_percentage": 0
+}

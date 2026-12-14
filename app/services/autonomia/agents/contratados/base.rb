@@ -3,14 +3,14 @@
 # conhecimento, numa fonte de sistema (`ready` e `accepted`, sem a IA Revisora, como a base do Guia), com um trecho por
 # bloco `### ` (cada bloco é autocontido: a busca devolve a cláusula inteira).
 #
+# Cada modelo do catálogo tem a sua pasta `base/` e a sua versão (`VERSOES`, #3273): o agente é comparado com a versão
+# do próprio modelo, e a fonte leva a `referencia_da_base` dele.
+#
 # A versão é o hash dos arquivos: mudou um arquivo no deploy, o cron (`BaseEmDiaJob`) re-semeia os contratados. Semear
 # passa pela chamada PAGA de embedding, por isso só roda em segundo plano (`SemearBaseJob`) e só quando a versão do
 # agente é outra. A chave é SEMPRE a da própria conta (regra do Rodrigo, 24/11): sem ela, não semeia, e a corretora põe
 # a dela; a chave da instalação nunca paga a base de um cliente.
 module Autonomia::Agents::Contratados::Base
-  MODELO = 'seguro_viagem_universal'.freeze
-  PASTA = Autonomia::Agents::Contratados::MODELOS.fetch(MODELO)[:pasta].join('base')
-  REFERENCIA = 'Base oficial Universal'.freeze
   # A marca da fonte de sistema na `metadata` (a fonte que a semeadura apaga e recria).
   MARCA_DA_FONTE = 'contratado_base'.freeze
   INICIO_DO_BLOCO = '### '.freeze
@@ -36,6 +36,30 @@ module Autonomia::Agents::Contratados::Base
     Pathname.new(pasta).glob('*.md').sort
   end
 
+  # A pasta `base/` do modelo do catálogo. O módulo é compacto: `MODELOS` sempre por extenso.
+  def pasta(chave)
+    Autonomia::Agents::Contratados::MODELOS.fetch(chave)[:pasta].join('base')
+  end
+
+  # A `reference` da fonte de sistema do modelo. Sem ela (ou em branco) levanta `KeyError`: a semeadura a lê ANTES do
+  # embedding pago. O catálogo inteiro é conferido na CI ('toda entrada de MODELOS tem o que o núcleo lê').
+  def referencia(chave)
+    valor = Autonomia::Agents::Contratados::MODELOS.fetch(chave).fetch(:referencia_da_base)
+    raise KeyError, "referencia_da_base em branco no modelo #{chave}" if valor.to_s.strip.empty?
+
+    valor
+  end
+
+  # A versão do deploy para o modelo, calculada na carga (`VERSOES`). Modelo fora do catálogo levanta `KeyError`.
+  def versao(chave)
+    VERSOES.fetch(chave)
+  end
+
+  # -> a chave do modelo na marca do agente, ou nil.
+  def modelo_do(agent)
+    Autonomia::Agents::Contratados.marca(agent)&.dig('modelo')
+  end
+
   # O texto em blocos que começam por `### ` (o que vem antes do primeiro bloco, como o comentário da fonte, fica fora).
   def blocos(texto)
     blocos = []
@@ -55,13 +79,14 @@ module Autonomia::Agents::Contratados::Base
 
   # A versão gravada é a do deploy e a base tem trechos prontos.
   def em_dia?(agent)
-    agent.config.to_h[Autonomia::Agents::Contratados::BASE_VERSAO] == VERSAO &&
+    agent.config.to_h[Autonomia::Agents::Contratados::BASE_VERSAO] == versao(modelo_do(agent)) &&
       agent.knowledge_entries.ready.exists?(source_id: fontes(agent).select(:id))
   end
 
   # Semeia mesmo em dia (apaga a fonte anterior e recria), com o retorno de `semear_sem_trava!`. Quem decide se precisa é
-  # `semear_se_preciso!`.
-  def semear!(agent, pasta: PASTA)
+  # `semear_se_preciso!`. Sem `pasta:`, a do modelo do agente (o kwarg sombreia o método: `self.pasta`).
+  def semear!(agent, pasta: nil)
+    pasta ||= self.pasta(modelo_do(agent))
     com_trava(agent) { semear_sem_trava!(agent, pasta) }
   end
 
@@ -72,7 +97,7 @@ module Autonomia::Agents::Contratados::Base
       atual = Autonomia::Agents::Agent.kept.find_by(id: agent.id)
       next false if atual.nil? || !atual.contratado? || em_dia?(atual)
 
-      semear_sem_trava!(atual, PASTA)
+      semear_sem_trava!(atual, pasta(modelo_do(atual)))
     end
   end
 
@@ -87,6 +112,9 @@ module Autonomia::Agents::Contratados::Base
   def semear_sem_trava!(agent, pasta)
     textos = arquivos(pasta).flat_map { |arquivo| blocos(arquivo.read) }
     return false if textos.empty?
+
+    # A referência da fonte antes da chamada paga: sem ela, levanta aqui e não paga o embedding para nada.
+    referencia(modelo_do(agent))
 
     # Lida sob a trava, logo antes da chamada, e passada ao serviço: a chamada não resolve a chave de novo, então um hook
     # tirado no meio do caminho não a faz cair na chave da instalação.
@@ -108,16 +136,18 @@ module Autonomia::Agents::Contratados::Base
     large = Autonomia::Agents::Config.embedding_column(modelo) == Autonomia::Agents::Config::EMBEDDING_LARGE_COLUMN
     ActiveRecord::Base.transaction do
       fontes(agent).find_each(&:destroy!)
-      fonte = criar_fonte!(agent)
+      fonte = criar_fonte!(agent, textos.size)
       textos.each_with_index { |texto, indice| criar_entrada!(fonte, texto, vetores[indice], indice, large) }
       gravar_versao!(agent, versao)
     end
   end
 
   # Fonte de SISTEMA (conteúdo nosso): direto a `ready` e `accepted`, como a do Guia. O Retriever ignora `needs_review`.
-  def criar_fonte!(agent)
-    agent.sources.create!(account_id: agent.account_id, source_type: 'md', kind: :knowledge, reference: REFERENCIA,
-                          metadata: { MARCA_DA_FONTE => true }, status: :ready, review_status: 'accepted')
+  # Sem passar pelo ProcessJob, a contagem de trechos (`chunk_count`, que a tela e o peso do Revisor leem) vai aqui.
+  def criar_fonte!(agent, trechos)
+    agent.sources.create!(account_id: agent.account_id, source_type: 'md', kind: :knowledge,
+                          reference: referencia(modelo_do(agent)), metadata: { MARCA_DA_FONTE => true, 'chunk_count' => trechos },
+                          status: :ready, review_status: 'accepted')
   end
 
   # Na coluna do modelo ativo, como o Guia (`Guide::Seed#create_guide_entry`): `embedding_large` (halfvec) por SQL
@@ -143,19 +173,19 @@ module Autonomia::Agents::Contratados::Base
     )
   end
 
-  # Conta uma semeadura que voltou `BASE_PARCIAL` para este agente nesta versão.
-  def anotar_parcial!(agent_id)
-    chave = chave_das_parciais(agent_id)
+  # Conta uma semeadura que voltou `BASE_PARCIAL` para este agente na versão do modelo dele.
+  def anotar_parcial!(agent)
+    chave = chave_das_parciais(agent)
     Redis::Alfred.incr(chave)
     Redis::Alfred.expire(chave, VALIDADE_DAS_PARCIAIS.to_i)
   end
 
-  def parciais_esgotadas?(agent_id)
-    Redis::Alfred.get(chave_das_parciais(agent_id)).to_i >= TETO_DE_PARCIAIS
+  def parciais_esgotadas?(agent)
+    Redis::Alfred.get(chave_das_parciais(agent)).to_i >= TETO_DE_PARCIAIS
   end
 
-  def chave_das_parciais(agent_id)
-    "#{PARCIAIS}#{agent_id}:#{VERSAO}"
+  def chave_das_parciais(agent)
+    "#{PARCIAIS}#{agent.id}:#{versao(modelo_do(agent))}"
   end
 
   # Trava de SESSÃO por agente: serializa a semeadura inteira sem segurar uma transação durante o embedding.
@@ -170,5 +200,5 @@ module Autonomia::Agents::Contratados::Base
     end
   end
 
-  VERSAO = versao_de(PASTA)
+  VERSOES = Autonomia::Agents::Contratados::MODELOS.keys.index_with { |chave| versao_de(pasta(chave)) }.freeze
 end

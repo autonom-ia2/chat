@@ -56,6 +56,7 @@ class Autonomia::ExclusaoDaConta # rubocop:disable Metrics/ClassLength
     ['Crm::MemoriaFato', :por_conta],
     ['Crm::MetaAdsCommentAction', :por_conta],
     ['Crm::MetaAdsCommentPerson', :por_conta],
+    ['Crm::MetaAdsCommentPath', :por_conta],
     ['Crm::MetaAdsCommentDraft', :por_conta],
     ['Crm::MetaAdsPostReading', :por_conta],
     ['Crm::MemoriaChave', :por_conta],
@@ -121,6 +122,7 @@ class Autonomia::ExclusaoDaConta # rubocop:disable Metrics/ClassLength
     ['Autonomia::Agents::AgentEvent', :por_conta],
     ['Autonomia::Agents::FaqSuggestion', :por_conta],
     ['Autonomia::Agents::InstructionVersion', :por_conta],
+    ['Autonomia::Agents::VoiceVersion', :por_conta],
     ['Autonomia::Agents::KnowledgeEntry', :por_conta],
     ['Autonomia::Agents::Source', :por_conta],
     # O material só de um post ou anúncio (#2487) aponta para o cuidado: a fonte sai antes, com o arquivo.
@@ -138,6 +140,8 @@ class Autonomia::ExclusaoDaConta # rubocop:disable Metrics/ClassLength
     ['Autonomia::Agents::BuildThread', :por_conta],
     # Seguro Viagem Universal (#3211): cotação e acesso apontam para o agente; ninguém aponta para eles.
     ['Autonomia::Agents::CotacaoDeViagem', :por_conta],
+    # Seguro Auto Justos (#3273): a cotação de auto aponta para o agente e a conversa; ninguém aponta para ela.
+    ['Autonomia::Agents::CotacaoDeAuto', :por_conta],
     ['Autonomia::Agents::AcessoDaSeguradora', :por_conta],
     ['Autonomia::Agents::AgentInbox', :por_conta],
     ['Autonomia::Agents::Agent', :por_conta],
@@ -146,6 +150,8 @@ class Autonomia::ExclusaoDaConta # rubocop:disable Metrics/ClassLength
     ['Autonomia::Desempenho::Recomendacao', :por_conta], ['Autonomia::Desempenho::Rodada', :por_conta],
     ['Autonomia::Desempenho::Ficha', :por_conta],
     ['Autonomia::Insurance::Connection', :por_conta],
+    # Plano de cada agente da conta (#3719): preço, dias grátis e liberação. Ninguém aponta para ele ainda.
+    ['Autonomia::PlanoDeAgente', :por_conta],
     ['Autonomia::AccountLink', :por_conta],
     # Leituras da carteira (E6, #2899): o item guarda o PDF, então sai antes da leitura dele (a cascata do banco
     # apagaria a linha e deixaria o arquivo). Apólice e contato só anulam a coluna do item.
@@ -219,6 +225,12 @@ class Autonomia::ExclusaoDaConta # rubocop:disable Metrics/ClassLength
     ['EmailReputationState', :por_conta],
     ['EmailProtectionMaintenanceRun', :por_conta],
     ['AccountEmailOauthApp', :por_conta],
+    # Períodos de conexão da caixa WAHA (#3326): ninguém aponta para eles por chave estrangeira.
+    ['Waha::Conexao', :por_conta],
+    # Conversas trazidas do período desconectado (#3326): idem.
+    ['Waha::Trazida', :por_conta],
+    # Conversas fixadas por pessoa (#3363): ninguém aponta para elas.
+    ['ConversaFixada', :por_conta],
     # Marca e etiquetas.
     ['BrandImportJob', :por_conta],
     ['BrandKit', :por_conta],

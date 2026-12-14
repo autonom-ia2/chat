@@ -249,6 +249,24 @@ RSpec.describe Autonomia::Agents::Tools::ReapStaleRunsJob, type: :job do
       expect(ActiveStorage::Blob.where(id: [recente.id, anexado.id, aninhada.id, de_execucao.id]).count).to eq(4)
     end
 
+    # #3273 (T11): o PDF da cotação de auto (nome achado pelo CPF) é gravado na ferramenta, antes da resposta; o turno
+    # descartado o deixa sem mensagem. O varredor o apaga em 30 min, pela finalidade dele; o recente e o anexado ficam.
+    it 'blob da cotação de auto sem mensagem há 31 min é purgado; há 10 min fica' do
+      finalidade = Autonomia::Agents::Tools::Native::SeguroAuto::EntregaDaCotacao::FINALIDADE
+      marca_da_cotacao = Autonomia::Agents::Tools::EntregaDeArquivo.marca(run_id: nil, finalidade: finalidade)
+      sem_mensagem = blob(criado_ha: 31.minutes, metadata: marca_da_cotacao)
+      recente = blob(criado_ha: 10.minutes, metadata: marca_da_cotacao)
+      anexado = blob(criado_ha: 31.minutes, metadata: marca_da_cotacao)
+      anexar(anexado)
+
+      described_class.new.perform
+
+      expect(ActiveStorage::PurgeJob).to have_been_enqueued.once
+      perform_enqueued_jobs(only: ActiveStorage::PurgeJob)
+      expect(ActiveStorage::Blob.where(id: sem_mensagem.id)).not_to exist
+      expect(ActiveStorage::Blob.where(id: [recente.id, anexado.id]).count).to eq(2)
+    end
+
     # A limpeza é cortesia (rodadas 4 e 5): o Redis fora no agendamento fica registrado, com o id do
     # blob, e não derruba o resto da varredura.
     it 'registra o blob que a fila nao aceitou, sem derrubar a varredura' do

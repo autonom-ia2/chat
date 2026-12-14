@@ -1,5 +1,8 @@
 import { picoSearch } from '@chatwoot/pico-search';
-import { telefoneLegivel } from 'dashboard/components-next/conversa-canal/mais/telefoneDoPais';
+import {
+  comNonoDigito,
+  telefoneLegivel,
+} from 'dashboard/components-next/conversa-canal/mais/telefoneDoPais';
 
 export const INBOX_TYPES = {
   WEB: 'Channel::WebWidget',
@@ -158,7 +161,8 @@ const INBOX_IDENTIFIER_RESOLVERS = {
 // #2255: o WhatsApp do celular mostra o número da sessão, legível, no lugar do token da API.
 export const getInboxIdentifier = inbox => {
   if (ehWhatsappDoCelular(inbox)) {
-    return telefoneLegivel(inbox.waha_phone_number || '');
+    // #3614: a sessão guarda o celular antigo sem o nono dígito; na tela vai o número com o 9.
+    return telefoneLegivel(comNonoDigito(inbox.waha_phone_number || ''));
   }
   return INBOX_IDENTIFIER_RESOLVERS[inbox?.channel_type]?.(inbox) || '';
 };

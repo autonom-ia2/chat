@@ -37,7 +37,11 @@ class AgentBotListener < BaseListener
     message = extract_message_and_account(event)[0]
     inbox = message.inbox
     return unless message.webhook_sendable?
+    # Fork (#3306): the comment path answers this message itself.
+    return if Crm::MetaAds::ComentariosIa::Toque.assumiu?(message)
     return if whatsapp_api_campaign_message?(message)
+    # #3794 (D14): e-mail que chegou com mais de 24 h fica com a equipe.
+    return if Imap::EmailAtrasado.marcado?(message)
 
     method_name = __method__.to_s
     agent_bots_for(inbox, message.conversation).each { |agent_bot| process_message_event(method_name, agent_bot, message, event) }

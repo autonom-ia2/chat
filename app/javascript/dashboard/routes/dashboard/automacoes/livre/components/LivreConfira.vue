@@ -2,7 +2,8 @@
 import { useI18n } from 'vue-i18n';
 import Button from 'dashboard/components-next/button/Button.vue';
 import LivrePassos from './LivrePassos.vue';
-import { fraseDaCondicao, fraseDoGatilho } from '../frases';
+import LivreSoSe from './LivreSoSe.vue';
+import { fraseDoGatilho } from '../frases';
 import { RAIZ } from '../receita';
 
 // #2414 F5 — o editor "Confira": a automação de cima para baixo, numa lista só.
@@ -17,7 +18,7 @@ defineProps({
   tudo: { type: Boolean, default: false },
 });
 
-const emit = defineEmits(['alterar', 'inserir']);
+const emit = defineEmits(['alterar', 'inserir', 'modo', 'tirarGrupo']);
 
 const { t, locale } = useI18n();
 
@@ -90,40 +91,13 @@ const BLOCOS = {
         <h3 class="mb-0 text-sm font-semibold text-n-slate-11">
           {{ $t('AUTOMACAO_LIVRE.CONFIRA.SO_SE') }}
         </h3>
-        <p
-          v-if="!receita.gatilho.filtros?.length"
-          class="mb-0 text-[0.9375rem] text-n-slate-11"
-        >
-          {{ $t('AUTOMACAO_LIVRE.CONFIRA.SEM_CONDICAO') }}
-        </p>
-        <div
-          v-for="(condicao, indice) in receita.gatilho.filtros || []"
-          :key="indice"
-          data-filtro
-          class="flex items-center gap-3 p-4 border rounded-2xl border-n-weak bg-n-solid-1"
-        >
-          <p class="flex-1 mb-0 text-base text-n-slate-12">
-            {{ fraseDaCondicao(condicao, catalogo, t) }}
-          </p>
-          <Button
-            v-if="podeMudar"
-            :label="$t('AUTOMACAO_LIVRE.ALTERAR')"
-            slate
-            faded
-            size="sm"
-            class="min-h-11 shrink-0"
-            @click="emit('alterar', `condicao@${indice}`)"
-          />
-        </div>
-        <Button
-          v-if="podeMudar"
-          data-adicionar-condicao
-          :label="$t('AUTOMACAO_LIVRE.CONFIRA.ADICIONAR_CONDICAO')"
-          icon="i-lucide-plus"
-          link
-          slate
-          class="self-start min-h-11"
-          @click="emit('alterar', 'condicao@novo')"
+        <LivreSoSe
+          :filtros="receita.gatilho.filtros || []"
+          :catalogo="catalogo"
+          :pode-mudar="podeMudar"
+          @alterar="chave => emit('alterar', chave)"
+          @modo="dados => emit('modo', dados)"
+          @tirar-grupo="indice => emit('tirarGrupo', indice)"
         />
       </div>
     </section>

@@ -27,6 +27,7 @@ export const BUS_EVENTS = {
   // Lead da Prospecção mudou no servidor (enriquecimento, WhatsApp): a tela
   // aberta troca o card e o painel sem recarregar (#678).
   PROSPECTING_LEAD_UPDATED: 'PROSPECTING_LEAD_UPDATED',
+  WAHA_TRAZIDA_TERMINOU: 'WAHA_TRAZIDA_TERMINOU',
   // Emitted when a realtime card event arrives while a server-only filter
   // (responsible=bot/none, AI-pending) is active and the card cannot be
   // classified client-side; the board page refetches the active view.

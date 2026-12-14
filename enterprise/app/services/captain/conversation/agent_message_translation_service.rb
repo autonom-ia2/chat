@@ -29,7 +29,8 @@ class Captain::Conversation::AgentMessageTranslationService
   end
 
   def detect_contact_language
-    contact_message = conversation.messages.incoming.where(content_type: %w[text incoming_email]).where.not(content: [nil, '']).order(:id).last
+    contact_message = conversation.messages.sem_importadas.incoming
+                                  .where(content_type: %w[text incoming_email]).where.not(content: [nil, '']).order(:id).last
     return unless contact_message
 
     Captain::Conversation::MessageLanguageService.new(conversation: conversation, message: contact_message,

@@ -58,7 +58,7 @@ class Crm::Subjects::IdentifyJob < ApplicationJob
 
     # Vale também para a mensagem recuperada pelo WhatsApp Híbrido (#1638): se o cliente já mandou outra depois, a
     # decisão da mais nova manda e a recuperada não é perguntada de novo.
-    return mais_nova! if conversation.messages.incoming.exists?(id: (message.id + 1)..)
+    return mais_nova! if conversation.messages.sem_importadas.incoming.exists?(id: (message.id + 1)..)
 
     decidir(conversation, message)
   end

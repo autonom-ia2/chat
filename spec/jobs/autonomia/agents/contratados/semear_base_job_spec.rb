@@ -55,7 +55,7 @@ RSpec.describe Autonomia::Agents::Contratados::SemearBaseJob do
 
     it 'não apaga a base que existe (nem chama a Base)' do
       base = Autonomia::Agents::Contratados::Base
-      fonte = contratado.sources.create!(account_id: account.id, source_type: 'md', kind: :knowledge, reference: base::REFERENCIA,
+      fonte = contratado.sources.create!(account_id: account.id, source_type: 'md', kind: :knowledge, reference: 'Base oficial Universal',
                                          metadata: { base::MARCA_DA_FONTE => true }, status: :ready, review_status: 'accepted')
       described_class.perform_now(contratado.id)
       expect(Autonomia::Agents::Source.exists?(fonte.id)).to be(true)
@@ -97,16 +97,16 @@ RSpec.describe Autonomia::Agents::Contratados::SemearBaseJob do
   describe 'a base pela metade (cada tentativa pagou o embedding inteiro)' do
     let(:base) { Autonomia::Agents::Contratados::Base }
 
-    after { Redis::Alfred.delete(base.chave_das_parciais(contratado.id)) }
+    after { Redis::Alfred.delete(base.chave_das_parciais(contratado)) }
 
     it 'conta cada tentativa até o teto, com o motivo no log' do
       allow(base).to receive(:semear_se_preciso!).and_return(base::BASE_PARCIAL)
 
       (base::TETO_DE_PARCIAIS - 1).times { described_class.perform_now(contratado.id) }
-      expect(base.parciais_esgotadas?(contratado.id)).to be(false)
+      expect(base.parciais_esgotadas?(contratado)).to be(false)
       described_class.perform_now(contratado.id)
 
-      expect(base.parciais_esgotadas?(contratado.id)).to be(true)
+      expect(base.parciais_esgotadas?(contratado)).to be(true)
       expect(Rails.logger).to have_received(:warn).with(a_string_including('motivo=base_parcial'))
                                                   .exactly(base::TETO_DE_PARCIAIS).times
     end
@@ -116,7 +116,7 @@ RSpec.describe Autonomia::Agents::Contratados::SemearBaseJob do
 
       base::TETO_DE_PARCIAIS.times { described_class.perform_now(contratado.id) }
 
-      expect(base.parciais_esgotadas?(contratado.id)).to be(false)
+      expect(base.parciais_esgotadas?(contratado)).to be(false)
     end
   end
 
@@ -126,8 +126,8 @@ RSpec.describe Autonomia::Agents::Contratados::SemearBaseJob do
 
     before do
       pasta.join('base.md').write("### Bloco 1\nUm.\n### Bloco 2\nDois.\n### Bloco 3\nTrês.\n")
-      stub_const('Autonomia::Agents::Contratados::Base::PASTA', pasta)
-      stub_const('Autonomia::Agents::Contratados::Base::VERSAO', Autonomia::Agents::Contratados::Base.versao_de(pasta))
+      allow(Autonomia::Agents::Contratados::Base).to receive(:pasta).and_return(pasta)
+      allow(Autonomia::Agents::Contratados::Base).to receive(:versao).and_return(Autonomia::Agents::Contratados::Base.versao_de(pasta))
       allow(Autonomia::Agents::Contratados::Base).to receive(:semear_se_preciso!).and_call_original
       coluna = Autonomia::Agents::Config.embedding_column(Autonomia::Agents::Config.active_embedding_model)
       dimensao = coluna == Autonomia::Agents::Config::EMBEDDING_LARGE_COLUMN ? 3072 : 1536

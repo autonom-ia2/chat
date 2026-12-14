@@ -14,8 +14,32 @@ class AutonomiaInviteConnectionAPI extends ApiClient {
     return axios.get(`${this.url}/${inboxId}/connection`);
   }
 
-  reconnect(inboxId) {
-    return axios.post(`${this.url}/${inboxId}/reconnect`);
+  // #3407 E13: o código para conectar sem o QR Code.
+  requestCode(inboxId) {
+    return axios.post(`${this.url}/${inboxId}/request_code`);
+  }
+
+  // `onlyIfOut`: a tela não conseguia ver o estado. O servidor não desfaz o login da caixa (#3390).
+  // `otherNumber`, `sameNumber` e `cancelOtherNumber`: como em WahaInboxAPI#reconnect (#3419).
+  reconnect(
+    inboxId,
+    {
+      onlyIfOut = false,
+      otherNumber = false,
+      sameNumber = false,
+      cancelOtherNumber = false,
+    } = {}
+  ) {
+    const corpo = {
+      ...(onlyIfOut && { only_if_out: true }),
+      ...(otherNumber && { other_number: true }),
+      ...(sameNumber && { same_number: true }),
+      ...(cancelOtherNumber && { cancel_other_number: true }),
+    };
+    return axios.post(
+      `${this.url}/${inboxId}/reconnect`,
+      Object.keys(corpo).length ? corpo : undefined
+    );
   }
 }
 

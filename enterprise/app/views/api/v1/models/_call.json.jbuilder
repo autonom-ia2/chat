@@ -9,6 +9,7 @@ json.started_at call.started_at&.to_i
 json.created_at call.created_at.to_i
 json.message_id call.message_id
 json.recording_url call.recording_url
+json.merge! call.gravacao_e_resumo.slice(:gravacao, :resumo)
 json.transcript call.transcript
 
 json.conversation do
@@ -21,6 +22,16 @@ json.inbox do
   json.name call.inbox.name
   json.channel_type call.inbox.channel_type
   json.medium call.inbox.channel.try(:medium)
+end
+
+# #3606 (P4): a agente de IA que atendeu (sem pessoa da equipe): o nome vem carregado pelo controller, uma vez por página.
+agente_ia_id = call.meta.to_h[Waha::Ligacoes::Ia::Atendimento::MARCA]
+agente_ia_nome = local_assigns.fetch(:agentes_ia, {})[agente_ia_id] if agente_ia_id
+if agente_ia_nome
+  json.agente_ia do
+    json.id agente_ia_id
+    json.name agente_ia_nome
+  end
 end
 
 if call.accepted_by_agent

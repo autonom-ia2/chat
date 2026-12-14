@@ -46,7 +46,12 @@ import ChipDoStatus from 'dashboard/components-next/Conversation/ListaDeConversa
 import CampoDaBusca from 'dashboard/components-next/Conversation/ListaDeConversas/busca/CampoDaBusca.vue';
 import ResultadoDaBusca from 'dashboard/components-next/Conversation/ListaDeConversas/busca/ResultadoDaBusca.vue';
 import { useBuscaDaLista } from 'dashboard/components-next/Conversation/ListaDeConversas/busca/useBuscaDaLista';
+import { pedidoDeBusca } from 'dashboard/components-next/Conversation/ListaDeConversas/busca/atalhoDaBusca';
 import { useListaNova } from 'dashboard/components-next/Conversation/ListaDeConversas/useListaNova';
+import {
+  fixadasNaFrente,
+  useFixadasNaLista,
+} from 'dashboard/components-next/Conversation/ListaDeConversas/fixar/useFixadasNaLista';
 import FaixaDoWhatsapp from 'dashboard/components-next/conversa-canal/faixa-whatsapp/FaixaDoWhatsapp.vue';
 import {
   FUNNEL_ALL,
@@ -529,6 +534,19 @@ function sortByUnreadStatus(conversations) {
   );
 }
 
+// #3363: as conversas que a pessoa fixou, no topo da lista dela.
+const { fixadas } = useFixadasNaLista({
+  recomecarPaginas: () => {
+    const filtrosAbertos = showAdvancedFilters.value;
+    store.dispatch('invalidateConversationListRequests');
+    store.dispatch('conversationPage/reset');
+    // eslint-disable-next-line no-use-before-define
+    loadMoreConversations();
+    // Pedir a lista fecha o painel de filtros; aqui a pessoa pode estar no meio dele.
+    showAdvancedFilters.value = filtrosAbertos;
+  },
+});
+
 const conversationList = computed(() => {
   let localConversationList = [];
 
@@ -571,7 +589,10 @@ const conversationList = computed(() => {
     localConversationList = sortByUnreadStatus(localConversationList);
   }
 
-  return localConversationList;
+  // O histórico de um contato segue a ordem do tempo, a mesma das setas de anterior e próxima.
+  return appliedContactFilter.value
+    ? localConversationList
+    : fixadasNaFrente(localConversationList, fixadas.value);
 });
 
 const showEndOfListMessage = computed(() => {
@@ -1062,6 +1083,25 @@ const conversationListComponentRef = ref(null);
 // lugar; o ✕ volta a lista como estava: aba, filtro e a posição da rolagem.
 const busca = useBuscaDaLista();
 const buscaAtiva = computed(() => usaCabecalhoNovo.value && busca.ativa.value);
+// #3408: o painel de busca da conversa pediu "Buscar em todas as conversas" com o texto dele. Sem o campo no topo da
+// lista (lista antiga, filtro ou pasta ligados), a mesma palavra vai para a busca geral: nunca um toque sem resposta.
+watch(
+  pedidoDeBusca,
+  texto => {
+    if (texto === null) return;
+    pedidoDeBusca.value = null;
+    if (usaCabecalhoNovo.value) {
+      busca.texto.value = texto;
+      return;
+    }
+    router.push({
+      name: 'search',
+      params: { accountId: currentAccountId.value },
+      query: { q: texto },
+    });
+  },
+  { immediate: true }
+);
 let rolagemAntesDaBusca = 0;
 watch(buscaAtiva, async (ativa, antes) => {
   const lista = conversationListComponentRef.value?.conversationListRef;

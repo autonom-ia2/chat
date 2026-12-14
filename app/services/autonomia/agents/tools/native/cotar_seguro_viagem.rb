@@ -26,8 +26,34 @@ class Autonomia::Agents::Tools::Native::CotarSeguroViagem < Autonomia::Agents::T
                 'internacional vale a partir da fronteira. Se o roteiro tem trecho no Brasil, diga isso ao cliente em uma ' \
                 'frase.'.freeze
 
+  # Os parâmetros da ferramenta; `corrige_a_anterior` desde o #3848 (na ligação, o comparativo segurado com o dado
+  # errado não sai; o PDF novo sai sem legenda, R19, e quem diz que ele substitui o anterior é o modelo).
+  PARAMS = [
+    { 'name' => 'destinos', 'type' => 'array', 'items' => 'string', 'required' => true,
+      'description' => 'Siglas ISO 3166 alfa-2 de cada país do roteiro com permanência. Cliente que deu só a ' \
+                       'região: o código da região (Europa X6, América do Norte X4, América do Sul X9, América ' \
+                       'Central X2, Caribe X1, África X5, Ásia X7, Oceania X8, Oriente Médio Y6). Viagem só no ' \
+                       'Brasil: ["BR"]; com país de fora, o Brasil não entra.' },
+    { 'name' => 'nomes_dos_destinos', 'type' => 'array', 'items' => 'string', 'required' => false,
+      'description' => 'O nome de cada país (ou da região) no idioma da conversa, como o cliente lê (ex.: França, ' \
+                       'Europa), na mesma ordem de destinos.' },
+    { 'name' => 'data_saida', 'type' => 'string', 'required' => true, 'description' => 'Data de ida, AAAA-MM-DD.' },
+    { 'name' => 'data_retorno', 'type' => 'string', 'required' => true, 'description' => 'Data de volta, AAAA-MM-DD.' },
+    { 'name' => 'idades', 'type' => 'array', 'items' => 'integer', 'required' => true,
+      'description' => 'Idade de cada viajante, um inteiro por pessoa, na ordem em que o cliente informou.' },
+    { 'name' => 'motivo', 'type' => 'string', 'required' => false, 'enum' => %w[lazer estudo negocios gestante cruzeiro],
+      'description' => 'Só quando o cliente contou: gestante, estudo, negocios ou cruzeiro. Sem indicação, null.' },
+    { 'name' => 'incluir_anuais', 'type' => 'boolean', 'required' => false,
+      'description' => 'true só quando o cliente contou que viaja várias vezes no ano ou pediu plano anual ou ' \
+                       'multiviagem. Sem isso, false: os planos anuais ficam fora da cotação e do PDF.' },
+    { 'name' => 'corrige_a_anterior', 'type' => 'boolean', 'required' => false,
+      'description' => 'true quando esta cotação corrige um dado da cotação anterior desta conversa (o cliente ' \
+                       'trocou uma idade, uma data ou o destino). O PDF sai sem texto: diga você, na sua fala, que ' \
+                       'este comparativo substitui o anterior. Uma viagem diferente, ou a primeira cotação, false.' }
+  ].freeze
+
   class << self
-    include SeguroViagem::PortaDoContratado
+    include Autonomia::Agents::Tools::Native::PortaDoContratado
 
     # ESCREVE: abre cotação na seguradora, grava a cotação e manda o PDF ao cliente.
     def escreve? = true
@@ -44,34 +70,14 @@ class Autonomia::Agents::Tools::Native::CotarSeguroViagem < Autonomia::Agents::T
       'Cota o seguro viagem na seguradora com os países do roteiro, as datas de ida e volta e a idade de cada ' \
         'viajante; o comparativo dos planos em PDF sai junto com a sua resposta. Devolve os planos com o código (P1, P2...), o ' \
         'preço total em reais, o preço por dia e por pessoa, o destaque (o mesmo do PDF), as parcelas, as coberturas ' \
-        'principais e se o plano é anual. Chame só depois de o cliente confirmar todos os dados; nunca invente preço nem cobertura.'
+        'principais e se o plano é anual. Chame com os dados completos; nunca invente preço nem cobertura.'
     end
 
     def args_registraveis
-      %w[destinos data_saida data_retorno motivo incluir_anuais]
+      %w[destinos data_saida data_retorno motivo incluir_anuais corrige_a_anterior]
     end
 
-    def params
-      [
-        { 'name' => 'destinos', 'type' => 'array', 'items' => 'string', 'required' => true,
-          'description' => 'Siglas ISO 3166 alfa-2 de cada país do roteiro com permanência. Cliente que deu só a ' \
-                           'região: o código da região (Europa X6, América do Norte X4, América do Sul X9, América ' \
-                           'Central X2, Caribe X1, África X5, Ásia X7, Oceania X8, Oriente Médio Y6). Viagem só no ' \
-                           'Brasil: ["BR"]; com país de fora, o Brasil não entra.' },
-        { 'name' => 'nomes_dos_destinos', 'type' => 'array', 'items' => 'string', 'required' => false,
-          'description' => 'O nome de cada país (ou da região) no idioma da conversa, como o cliente lê (ex.: França, ' \
-                           'Europa), na mesma ordem de destinos.' },
-        { 'name' => 'data_saida', 'type' => 'string', 'required' => true, 'description' => 'Data de ida, AAAA-MM-DD.' },
-        { 'name' => 'data_retorno', 'type' => 'string', 'required' => true, 'description' => 'Data de volta, AAAA-MM-DD.' },
-        { 'name' => 'idades', 'type' => 'array', 'items' => 'integer', 'required' => true,
-          'description' => 'Idade de cada viajante, um inteiro por pessoa, na ordem em que o cliente informou.' },
-        { 'name' => 'motivo', 'type' => 'string', 'required' => false, 'enum' => %w[lazer estudo negocios gestante cruzeiro],
-          'description' => 'Só quando o cliente contou: gestante, estudo, negocios ou cruzeiro. Sem indicação, null.' },
-        { 'name' => 'incluir_anuais', 'type' => 'boolean', 'required' => false,
-          'description' => 'true só quando o cliente contou que viaja várias vezes no ano ou pediu plano anual ou ' \
-                           'multiviagem. Sem isso, false: os planos anuais ficam fora da cotação e do PDF.' }
-      ]
-    end
+    def params = PARAMS
   end
 
   def call
@@ -153,7 +159,8 @@ class Autonomia::Agents::Tools::Native::CotarSeguroViagem < Autonomia::Agents::T
       account: account, conversation: conversa, agent: agent, id_cotacao: resposta['idCotacao'], planos: planos,
       pedido: { 'destinos' => destinos, 'destinos_nomes' => nomes_dos_destinos(destinos),
                 'data_saida' => pedido_da_universal['dataSaida'], 'data_retorno' => pedido_da_universal['dataRetorno'],
-                'idades' => idades, 'motivo' => params['motivo'].presence, 'universal' => pedido_da_universal }
+                'idades' => idades, 'motivo' => params['motivo'].presence, 'universal' => pedido_da_universal,
+                'corrige_a_anterior' => corrige_a_anterior? }
     )
   end
 
@@ -178,6 +185,11 @@ class Autonomia::Agents::Tools::Native::CotarSeguroViagem < Autonomia::Agents::T
   # e o texto "true"; qualquer outra coisa deixa os anuais de fora.
   def incluir_anuais?
     [true, 'true'].include?(params['incluir_anuais'])
+  end
+
+  # #3848: o modelo diz se esta cotação corrige a anterior (o código não adivinha pela hora nem pelos dados).
+  def corrige_a_anterior?
+    [true, 'true'].include?(params['corrige_a_anterior'])
   end
 
   # O `Pedido` lê os parâmetros uma vez; as idades vêm dele, já inteiras.

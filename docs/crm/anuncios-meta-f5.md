@@ -143,6 +143,9 @@ Constantes em `Advisor::Rules`: `MIN_IMPRESSIONS = 1_000`, `MIN_BASELINE_CLICKS 
 Com isso, `ctr_baseline` é sempre > 0 quando o CTR é usado, e não há divisão por zero. Mil impressões a 1,5% são
 15 cliques: queda de 20% seria ruído.
 
+**Filler `no_data` com gasto de fora** (#3488): sem anúncio de conversa e sem conversa nenhuma nos 30 dias, mas com `other_spend_30d` > 0,
+a ação sai com `variant: 'outside'` e o valor gasto, em vez de "ainda não há gasto".
+
 **Combinação** de regra com várias partes (`fatigue`, `scale`): qualquer `fail` → `fail`; senão qualquer
 `no_data` → `no_data`; senão `pass`. A evidência lista o status de cada parte.
 

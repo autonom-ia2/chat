@@ -80,4 +80,29 @@ describe('#mutations', () => {
       ]);
     });
   });
+
+  describe('#UPDATE_INTEGRATION_HOOK (#3508)', () => {
+    it('troca só o hook salvo, e a integração fica ligada', () => {
+      const state = {
+        records: [
+          {
+            id: 'crm_kanban_ai',
+            enabled: false,
+            hooks: [{ id: 3, app_id: 'crm_kanban_ai', settings: {} }],
+          },
+          { id: 'slack', enabled: false, hooks: [] },
+        ],
+      };
+      const novo = {
+        id: 3,
+        app_id: 'crm_kanban_ai',
+        settings: { enabled: true },
+      };
+      mutations[types.UPDATE_INTEGRATION_HOOK](state, novo);
+      expect(state.records).toEqual([
+        { id: 'crm_kanban_ai', enabled: true, hooks: [novo] },
+        { id: 'slack', enabled: false, hooks: [] },
+      ]);
+    });
+  });
 });

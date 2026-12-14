@@ -21,7 +21,7 @@ class Autonomia::Agents::Tools::Native::SegundaViaDoVoucher < Autonomia::Agents:
                     'cliente ainda quer o seguro, gere uma proposta nova.'.freeze
 
   class << self
-    include SeguroViagem::PortaDoContratado
+    include Autonomia::Agents::Tools::Native::PortaDoContratado
 
     def escreve? = true
 

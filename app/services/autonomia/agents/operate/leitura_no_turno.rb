@@ -218,8 +218,10 @@ class Autonomia::Agents::Operate::LeituraNoTurno
     lidas.map(&:last)
   end
 
+  # Sem o cartão da ligação da API oficial (#3759): "WhatsApp Call" não é fala do cliente.
   def proximas
-    @conversation.messages.chat.incoming.where('id > ?', @piso).reorder(:id).limit(LIMITE).to_a
+    recebidas = ::Crm::Ai::Ligacoes.sem_cartoes(@conversation.messages.sem_importadas.chat.incoming)
+    recebidas.where('id > ?', @piso).reorder(:id).limit(LIMITE).to_a
   end
 
   # A falha esperada de mídia (a transcrição, o download) já chega aqui como nil: o `MessageMedia` a registra e devolve

@@ -1,8 +1,8 @@
 <script setup>
 import Checkbox from 'dashboard/components-next/checkbox/Checkbox.vue';
 
-// chat#1067 — o aceite do risco antes de qualquer envio pelo WhatsApp API, no cartão de confirmação das telas novas
-// (o marcado ganha a borda azul).
+// chat#1067 — o aceite do risco antes de qualquer envio pelo celular, no cartão de confirmação das telas novas.
+// #3868: depois de aceito, uma linha só (como na parte nova): o cartão "Antes de ligar" com a chave já ligada confundia.
 defineProps({
   accepted: { type: Boolean, default: false },
   isBusy: { type: Boolean, default: false },
@@ -12,7 +12,19 @@ const emit = defineEmits(['change']);
 </script>
 
 <template>
+  <p
+    v-if="accepted"
+    data-hybrid-risk-aceito
+    class="flex items-start gap-2 m-0 text-sm text-n-slate-11"
+  >
+    <span
+      class="i-lucide-shield-check size-4 mt-0.5 shrink-0"
+      aria-hidden="true"
+    />
+    {{ $t('INBOX_MGMT.WHATSAPP_HYBRID.RISK.ACCEPTED') }}
+  </p>
   <section
+    v-else
     data-hybrid-risk
     class="flex flex-col gap-3 p-5 sm:p-6 rounded-2xl ring-1 ring-inset ring-n-weak bg-n-solid-1"
   >

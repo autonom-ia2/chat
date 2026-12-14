@@ -28,6 +28,21 @@ module Api::V1::Accounts::Concerns::InboxCredentialGuard
 
   private
 
+  # The link between an API inbox and the WhatsApp API connector is written by the server only (#3325), so this holds for
+  # administrators too. Saving the inbox without it, or with the stored values, is not a change.
+  def check_connector_link
+    return unless @inbox.nil? || @inbox.api?
+
+    submitted = permitted_params(Channel::Api::EDITABLE_ATTRS).dig(:channel, :additional_attributes)
+    return if submitted.blank? || !Waha::DadosDoConector.muda_ligacao?(stored_additional_attributes, submitted)
+
+    render json: { message: I18n.t('errors.inboxes.connector_link') }, status: :unprocessable_entity
+  end
+
+  def stored_additional_attributes
+    @inbox ? @inbox.channel.additional_attributes.to_h : {}
+  end
+
   def check_credential_change
     check_permission_granted!('inbox_manage') if inbox_settings_change_requested?
     return unless credential_change_requested?
@@ -41,7 +56,29 @@ module Api::V1::Accounts::Concerns::InboxCredentialGuard
     submitted = permitted_params(get_channel_attributes(@inbox.channel_type))[:channel]
     return {} if submitted.blank?
 
-    submitted.reject { |attr, value| SECRET_ATTRS.include?(attr.to_s) && value.blank? }
+    keep_call_keys(keep_connector_link(submitted.reject { |attr, value| SECRET_ATTRS.include?(attr.to_s) && value.blank? }))
+  end
+
+  # As configurações de ligação da caixa oficial com o WhatsApp Híbrido (#3748, `c2y_calls*`) são gravadas pelo servidor
+  # (Waha::Ligacoes::Chave e Limite). As telas mandam de volta o provider_config que têm, que pode ser de antes delas.
+  # Valem as gravadas: as que a tela manda, com ou sem elas, não contam.
+  def keep_call_keys(submitted)
+    return submitted unless submitted[:provider_config].present? && @inbox.channel.is_a?(Channel::Whatsapp)
+
+    gravadas = @inbox.channel.provider_config.to_h.select { |chave, _| chave_de_ligacao?(chave) }
+    da_tela = submitted[:provider_config].to_h.reject { |chave, _| chave_de_ligacao?(chave) }
+    submitted.merge(provider_config: da_tela.merge(gravadas))
+  end
+
+  def chave_de_ligacao?(chave)
+    chave.to_s.start_with?(WhatsappHybrid::Connection::CHAVE_DAS_LIGACOES)
+  end
+
+  # What the server wrote in an API inbox stays when the save does not bring it (#3325).
+  def keep_connector_link(submitted)
+    return submitted unless submitted.key?(:additional_attributes) && @inbox.api?
+
+    submitted.merge(additional_attributes: Waha::DadosDoConector.completar(stored_additional_attributes, submitted[:additional_attributes]))
   end
 
   # What the mail server test needs: a blank password stands for the stored one.

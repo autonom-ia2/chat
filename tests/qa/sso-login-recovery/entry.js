@@ -54,6 +54,12 @@ const router = createRouter({
         authError: route.query.error || '',
       }),
     },
+    // O link "Esqueci a senha" aponta para esta rota pelo nome (#3323).
+    {
+      path: '/app/auth/reset/password',
+      name: 'auth_reset_password',
+      component: { render: () => null },
+    },
   ],
 });
 await router.push(`/app/login${search ? `?${search}` : ''}`);

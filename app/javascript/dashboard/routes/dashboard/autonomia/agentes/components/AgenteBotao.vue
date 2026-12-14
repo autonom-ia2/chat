@@ -52,7 +52,7 @@ const VARIANTES = {
   aviso:
     'bg-[#8A4F00] text-white hover:bg-[#723F00] dark:hover:bg-[#A35E00] focus-visible:outline-[#8A4F00]',
   branco:
-    'bg-white text-[#0D2344] hover:bg-n-slate-2 focus-visible:outline-white',
+    'bg-white text-[#0D2344] hover:bg-white/90 focus-visible:outline-white',
 };
 
 const TAMANHOS = {

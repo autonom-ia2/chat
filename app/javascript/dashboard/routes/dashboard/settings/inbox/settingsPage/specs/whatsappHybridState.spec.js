@@ -76,6 +76,10 @@ describe('statusKeyFor', () => {
     expect(statusKeyFor({ status: 'failed' })).toBe('EXPIRED');
     expect(statusKeyFor({ status: 'disconnected' })).toBe('DISCONNECTED');
     expect(statusKeyFor({ status: 'awaiting_scan' })).toBe('AWAITING');
+    // #3451: a sessão espera o IP próprio do número.
+    expect(statusKeyFor({ status: 'disconnected', preparing: true })).toBe(
+      'WAITING_IP'
+    );
   });
 });
 
@@ -99,6 +103,16 @@ describe('phaseFor', () => {
   it('puts the pause before the engine state', () => {
     expect(phaseFor({ status: 'disconnected', paused: true })).toBe('paused');
   });
+
+  // #3451: a sessão parada esperando o IP não é "desconectado": a aba diz que está preparando, sem botão.
+  it('shows the wait for an IP instead of the stopped box', () => {
+    expect(phaseFor({ status: 'disconnected', preparing: true })).toBe(
+      'preparing'
+    );
+    expect(
+      phaseFor({ status: 'disconnected', preparing: true, paused: true })
+    ).toBe('paused');
+  });
 });
 
 describe('limit dates (chat#1487)', () => {
@@ -118,6 +132,13 @@ describe('limit dates (chat#1487)', () => {
     expect(limitDate(endsAt, { locale: 'en', timeZone: 'Asia/Tokyo' })).toBe(
       '10/14/2026'
     );
+    expect(
+      limitDate(endsAt, {
+        locale: 'pt_BR',
+        timeZone: 'America/Sao_Paulo',
+        longo: true,
+      })
+    ).toBe('13 de outubro');
   });
 });
 

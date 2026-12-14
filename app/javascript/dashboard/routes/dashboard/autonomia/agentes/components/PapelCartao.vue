@@ -13,6 +13,8 @@ import CelularConversa from './CelularConversa.vue';
 const props = defineProps({
   papel: { type: Object, required: true },
   destaque: { type: Boolean, default: false },
+  // Sozinho na linha, embaixo do destaque: ícone e título maiores que os dos outros.
+  largo: { type: Boolean, default: false },
   podeUsar: { type: Boolean, default: false },
   exemplo: { type: Array, default: () => [] },
 });
@@ -100,18 +102,31 @@ const escolher = () => {
       :is="podeUsar ? 'button' : 'div'"
       :type="podeUsar ? 'button' : undefined"
       :data-papel="papel.chave"
-      class="flex items-start w-full gap-3 p-4 transition shadow-sm text-start rounded-2xl bg-n-solid-1 text-n-slate-12 ring-1 ring-inset ring-n-weak dark:ring-n-slate-6 min-h-11 focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-white"
-      :class="podeUsar ? 'hover:ring-n-blue-11 hover:shadow-md' : ''"
+      class="flex w-full transition shadow-sm text-start rounded-2xl bg-n-solid-1 text-n-slate-12 ring-1 ring-inset ring-n-weak dark:ring-n-slate-6 min-h-11 focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-white"
+      :class="[
+        largo
+          ? 'items-start md:items-center gap-3 md:gap-4 p-4 md:px-8 md:py-5'
+          : 'items-start gap-3 p-4',
+        podeUsar ? 'hover:ring-n-blue-11 hover:shadow-md' : '',
+      ]"
       @click="escolher"
     >
       <span
         aria-hidden="true"
-        class="grid size-10 rounded-xl place-items-center shrink-0 bg-n-alpha-2 text-n-slate-11"
+        class="grid place-items-center shrink-0"
+        :class="
+          largo
+            ? 'size-10 md:size-14 rounded-xl md:rounded-2xl bg-n-violet-3 text-n-violet-11'
+            : 'size-10 rounded-xl bg-n-alpha-2 text-n-slate-11'
+        "
       >
-        <span class="size-5" :class="papel.icone" />
+        <span :class="[papel.icone, largo ? 'size-5 md:size-7' : 'size-5']" />
       </span>
       <span class="flex flex-col items-start min-w-0 gap-1 grow">
-        <span class="text-base font-semibold leading-snug text-n-slate-12">
+        <span
+          class="font-semibold leading-snug text-n-slate-12"
+          :class="largo ? 'text-base md:text-xl' : 'text-base'"
+        >
           {{ titulo }}
         </span>
         <span
@@ -121,7 +136,10 @@ const escolher = () => {
         >
           {{ t(`${base}.NOME`) }}
         </span>
-        <span class="text-sm text-n-slate-11">
+        <span
+          class="text-n-slate-11"
+          :class="largo ? 'text-sm md:text-base md:leading-relaxed' : 'text-sm'"
+        >
           {{ t(`${base}.TEXTO`) }}
         </span>
       </span>

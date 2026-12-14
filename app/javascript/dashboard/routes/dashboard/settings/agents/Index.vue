@@ -350,6 +350,7 @@ usePageCommands(() => [
         :provider="currentAgent.provider"
         :type="currentAgent.role"
         :email="currentAgent.email"
+        :login-email="currentAgent.autonomia_login_email"
         :availability="currentAgent.availability_status"
         :custom-role-id="currentAgent.custom_role_id"
         :ausente-ate="currentAgent.ausente_ate"

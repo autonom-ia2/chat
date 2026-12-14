@@ -20,7 +20,7 @@ class Autonomia::Agents::Tools::Native::CoberturasDosPlanos < Autonomia::Agents:
                         'nome sem "USA" (Master +, Value +, Exclusive +), que vale para os outros destinos.'.freeze
 
   class << self
-    include SeguroViagem::PortaDoContratado
+    include Autonomia::Agents::Tools::Native::PortaDoContratado
 
     # Só lê.
     def escreve? = false

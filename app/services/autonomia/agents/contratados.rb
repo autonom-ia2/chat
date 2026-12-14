@@ -16,21 +16,70 @@ module Autonomia::Agents::Contratados
     'conversa_ritmo_do_canal' => true
   }.freeze
 
+  # Chaves de cada entrada que pedem explicação (#3273); o `contratados_spec` confere as obrigatórias em toda entrada:
+  # - `referencia_da_base` (obrigatória): a `reference` da fonte de sistema da base oficial do modelo
+  #   (`Contratados::Base`), que também exige a pasta `base/` do modelo. Ausente quebra a semeadura.
+  # - `prontas` (obrigatória): as ferramentas prontas que o modelo usa; `[]` = o modelo não usa prontas e não exige as
+  #   duas flags delas para ser liberado (`prontas_ligadas?`). Ausente quebra a liberação e o `Contratar`, de propósito.
+  # - `seguradora` (obrigatória): o fornecedor do modelo, uma das chaves de `Seguradoras::Fornecedores`.
+  # - `rele_anexos` (opcional; ausente = false): o agente relê os anexos anteriores da conversa; lido por
+  #   `Operate::Responder#media`, que chama `Contratados::AnexosAnteriores`.
+  # - `rodadas` (opcional; ausente = as rodadas de sempre): quantas idas ao modelo o turno do contratado pode fazer, com
+  #   uma escrita por turno (`Contratados.rodadas`, lido por `RodadasDoTurno`).
+  # - `sites_da_busca` (opcional; ausente = a busca na web sem limite): os únicos domínios em que a busca na web do
+  #   agente procura (`Contratados.sites_da_busca`, lido pelo `Answerer`). Fonte oficial do fornecedor e do regulador.
+  # - `contexto_da_cotacao` (opcional; ausente = nada): o nome do módulo que devolve, em todo turno, a cotação em
+  #   andamento na conversa como dado do sistema (`texto(conversation:, agent:)`, nil sem cotação), porque o retorno das
+  #   ferramentas não volta ao modelo no turno seguinte (#3281). Lido por `Operate::Responder#contexto_do_turno_com_passagem`
+  #   e, na ligação, por `Voz::Instrucao.memoria` (#3759). Com `abertura(conversation:, agent:)`, também a frase com que a
+  #   ligação retoma a cotação (`Voz::Retomada`).
+  # - `voz` (opcional; ausente = o contratado não atende ligação): `{ instrucao: 'voz.md' }`, o texto da pasta do modelo
+  #   que a voz recebe no lugar da instrução do WhatsApp, que não cabe na ligação (#3642). Lido por
+  #   `Contratados::Instrucao.da_voz`; o backend da ligação continua com a instrução inteira (`Voz::Instrucao.do_apoio`).
   MODELOS = {
     'seguro_viagem_universal' => {
       flag: 'agente_seguro_viagem_universal',
       agent_type: 'sdr',
       pasta: Pathname.new(__dir__).join('contratados', 'seguro_viagem_universal'),
       arquivo: 'instrucao.md',
+      voz: { instrucao: 'voz.md' }.freeze,
+      # A `reference` da fonte de sistema da base oficial (`Contratados::Base`).
+      referencia_da_base: 'Base oficial Universal',
       ferramentas_nativas: %w[cotar_seguro_viagem detalhes_da_cotacao gerar_proposta_seguro_viagem situacao_do_pagamento
                               segunda_via_do_voucher coberturas_dos_planos],
       prontas: %w[cep cpf],
       seguradora: 'universal',
+      # #3759: a cotação em andamento volta em todo turno, no texto e na voz, e a ligação começa retomando por ela.
+      contexto_da_cotacao: 'Autonomia::Agents::Tools::Native::SeguroViagem::CotacaoNoTurno',
       # Para quem o modelo existe (#3269): a conta do nicho seguros com perfil corretora. Cada modelo diz o seu.
       segmento: { nicho: Autonomia::Agents::Nicho::SEGUROS, perfil: 'corretora' }.freeze,
       conversa: CONVERSA_DO_PR1.merge('humanize_delivery' => true, 'voice_reply' => true),
       # O preço (#3270): os dias grátis contam da primeira contratação do modelo na conta (`Contratados::Gratis`); depois,
-      # o valor mensal vai na fatura da Hub2You. O único lugar desses números: a tela os recebe da API.
+      # o valor mensal vai na fatura da Hub2You. #3719: aqui fica só o PADRÃO. Quem lê o preço de hoje lê
+      # `Autonomia::PrecosDosAgentes` (a instalação pode mudar), e a conta que contratou tem o dela gravado no plano.
+      dias_gratis: 7,
+      preco_mensal_centavos: 19_700,
+      moeda: 'BRL'
+    }.freeze,
+    # Seguro Auto Justos (#3273): seguro auto ANUAL pela Justos. Não usa as prontas (CPF e placa vêm da própria Justos)
+    # e o turno tem 3 rodadas com uma escrita, para cotar e gravar o plano na mesma resposta.
+    'seguro_auto_justos' => {
+      flag: 'agente_seguro_auto_justos',
+      agent_type: 'sdr',
+      pasta: Pathname.new(__dir__).join('contratados', 'seguro_auto_justos'),
+      arquivo: 'instrucao.md',
+      voz: { instrucao: 'voz.md' }.freeze,
+      referencia_da_base: 'Base oficial Justos',
+      ferramentas_nativas: %w[cotar_seguro_auto simular_seguro_auto escolher_plano_seguro_auto gerar_proposta_seguro_auto],
+      prontas: [],
+      seguradora: 'justos',
+      rele_anexos: true,
+      rodadas: 3,
+      # #3279: a busca sem limite trazia artigo do Portal do Corretor e matéria de imprensa para o cliente.
+      sites_da_busca: %w[justos.com.br susep.gov.br].freeze,
+      contexto_da_cotacao: 'Autonomia::Agents::Tools::Native::SeguroAuto::CotacaoNoTurno',
+      segmento: { nicho: Autonomia::Agents::Nicho::SEGUROS, perfil: 'corretora' }.freeze,
+      conversa: CONVERSA_DO_PR1.merge('humanize_delivery' => true, 'voice_reply' => true),
       dias_gratis: 7,
       preco_mensal_centavos: 19_700,
       moeda: 'BRL'
@@ -65,22 +114,58 @@ module Autonomia::Agents::Contratados
     escolha.nicho == modelo[:segmento][:nicho] && escolha.perfil == modelo[:segmento][:perfil]
   end
 
-  # O segmento do modelo, a flag, as duas das prontas e o cofre: o modelo existe para esta conta.
+  # O segmento do modelo, a flag, as duas das prontas (se o modelo usa prontas) e o cofre: o modelo existe para a conta.
   def liberado?(account, chave)
     modelo = MODELOS[chave]
     return false if modelo.nil? || account.nil?
 
     segmento_certo?(account, modelo) &&
       account.feature_enabled?(modelo[:flag]) &&
-      Autonomia::FerramentasProntas.ligada?(account) &&
-      account.feature_enabled?(Autonomia::FerramentasProntas::FLAG_CONSULTAS) &&
+      prontas_ligadas?(account, modelo) &&
       Chatwoot.encryption_configured?
+  end
+
+  # As duas flags das prontas só contam para o modelo que usa prontas (`modelo[:prontas]`); a Universal usa, e segue
+  # exigindo as duas. Modelo sem prontas não depende delas (#3273).
+  def prontas_ligadas?(account, modelo)
+    return true if modelo.fetch(:prontas).empty?
+
+    Autonomia::FerramentasProntas.ligada?(account) &&
+      account.feature_enabled?(Autonomia::FerramentasProntas::FLAG_CONSULTAS)
   end
 
   # Liberado E com a chave de IA da PRÓPRIA conta (`Base.chave_da_conta`). O contratado conversa, busca na base e fala
   # por áudio com a chave da conta; a da instalação nunca paga o atendimento de um cliente (regra do Rodrigo, #3204).
   def disponivel?(account, chave)
     liberado?(account, chave) && Autonomia::Agents::Contratados::Base.chave_da_conta(account).present?
+  end
+
+  # As rodadas do turno do contratado cujo modelo as diz (`rodadas`), com uma escrita por turno
+  # (`Tools::UmaEscritaPorTurno`) e o prazo das prontas. -> kwargs para o `Answerer`, ou nil (vale a regra de sempre).
+  def rodadas(agent)
+    rodadas = modelo(agent)&.dig(:rodadas)
+    return nil if rodadas.nil?
+
+    { max_rodadas: rodadas, max_segundos: Autonomia::FerramentasProntas::PRAZO_DAS_RODADAS, uma_escrita_por_turno: true }
+  end
+
+  # -> os domínios a que a busca na web do contratado se limita, ou nil (sem limite, ou quem não é contratado).
+  def sites_da_busca(agent)
+    modelo(agent)&.dig(:sites_da_busca)
+  end
+
+  # -> a cotação em andamento na conversa, como texto do contexto do turno, ou nil (sem cotação, modelo sem a chave, ou
+  # quem não é contratado). #3281.
+  def contexto_da_cotacao(agent, conversation)
+    modulo = modelo(agent)&.dig(:contexto_da_cotacao)
+    modulo&.constantize&.texto(conversation: conversation, agent: agent)
+  end
+
+  # -> a frase com que a ligação retoma a cotação em andamento (#3759), ou nil: sem cotação, ou o módulo do modelo não
+  # monta a frase (o auto, por enquanto).
+  def abertura_da_voz(agent, conversation)
+    modulo = modelo(agent)&.dig(:contexto_da_cotacao)&.constantize
+    modulo.abertura(conversation: conversation, agent: agent) if modulo.respond_to?(:abertura)
   end
 
   # -> os slugs das ferramentas nativas do modelo; nil para quem não é contratado.

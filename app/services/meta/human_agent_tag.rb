@@ -26,8 +26,10 @@ module Meta::HumanAgentTag
 
   def outside_standard_window?(conversation)
     last_incoming = conversation.messages.where(account_id: conversation.account_id).incoming.last
-    return false if last_incoming.nil?
+    # #3306: a mesma conta do Conversations::MessageWindowService, com o toque no botão do privado de um comentário.
+    aberta_em = Crm::MetaAds::ComentariosIa::JanelaDoToque.ultima_abertura(conversation, last_incoming)
+    return false if aberta_em.nil?
 
-    Time.current > last_incoming.created_at + STANDARD_WINDOW
+    Time.current > aberta_em + STANDARD_WINDOW
   end
 end

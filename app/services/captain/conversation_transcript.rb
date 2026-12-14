@@ -20,7 +20,7 @@ class Captain::ConversationTranscript
     remaining = TOKEN_BUDGET * CHARACTERS_PER_TOKEN
     entries = []
 
-    conversation.messages
+    conversation.messages.sem_importadas
                 .where(message_type: MESSAGE_TYPES, private: false)
                 .not_forwarded
                 .reorder(id: :desc)

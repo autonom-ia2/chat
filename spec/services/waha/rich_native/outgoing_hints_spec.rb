@@ -82,6 +82,35 @@ describe Waha::RichNative::OutgoingHints do
       expect(payload[:content_attributes]['waha_text']).to eq("WA[Vem amanhã?\n\n1. Sim\n2. Não]")
     end
 
+    # chat#3327: a empresa pode comparar a resposta letra por letra com a opção que mandou.
+    describe 'a reply to a list that arrived' do
+      let(:titles) { ['1) Vendas', '01. Suporte', '* Outro', '*Entrega*', '# Falar', 'Manter'] }
+      let(:list) do
+        options = titles.map { |title| { 'id' => title, 'title' => title } }
+        received = { 'kind' => 'list', 'text' => 'Como podemos ajudar?', 'sections' => [{ 'options' => options }] }
+        create(:message, message_type: :incoming, content: 'Como podemos ajudar?', conversation: conversation, inbox: inbox,
+                         account: account, content_attributes: { 'received_options' => received })
+      end
+
+      def waha_text(content, attributes = { 'in_reply_to' => list.id })
+        inbox_payload(outgoing(content, attributes))[:content_attributes]['waha_text']
+      end
+
+      it 'sends each option exactly as its title' do
+        expect(titles.map { |title| waha_text(title) }).to eq(titles)
+      end
+
+      it 'keeps the option line and renders the rest' do
+        expect(waha_text("**Oi**\n\n1) Vendas\n\n**obrigado**")).to eq("*Oi*\n\n1) Vendas\n\n*obrigado*")
+        expect(waha_text("1) Vendas\\\n**obrigado**")).to eq("1) Vendas\n*obrigado*")
+      end
+
+      it 'renders as always what is not an option, or does not reply to the list' do
+        expect(waha_text('**Manter**')).to eq('*Manter*')
+        expect(waha_text('*Entrega*', {})).to eq('_Entrega_')
+      end
+    end
+
     it 'asks for media as media when there is a photo or a video' do
       stub_ready_renderer
       payload = inbox_payload(with_image(outgoing('legenda'), 'image/webp'))

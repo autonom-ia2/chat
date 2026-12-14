@@ -162,6 +162,18 @@
       "ENQUETE_INCOMPLETA": "Write the question and at least 2 options to see how it looks.",
       "ENQUETE_AVISO_VARIAS": "You can choose more than one"
     },
+    "HISTORICO_QUE_NAO_ABRIU": {
+      "TITULO": "The earlier messages in this conversation didn't open",
+      "TEXTO": "We're already trying again, no need to do anything.",
+      "TEXTO_PODE_RESPONDER": "We're already trying again, no need to do anything. Meanwhile, you can reply below.",
+      "TEXTO_DEMORANDO": "It's been a few minutes and it still hasn't opened. We keep trying. If you need these messages now, contact support.",
+      "TEXTO_DEMORANDO_PODE_RESPONDER": "It's been a few minutes and it still hasn't opened. You can reply below. If you need these messages now, contact support.",
+      "TENTAR_AGORA": "Try now",
+      "PROXIMA": "Trying again in {segundos} second | Trying again in {segundos} seconds",
+      "AINDA_NAO": "Still not open. Trying again in {segundos} second | Still not open. Trying again in {segundos} seconds",
+      "AINDA_NAO_CURTO": "Still not open.",
+      "TENTANDO": "Opening…"
+    },
     "JANELA_FECHADA": {
       "TEXTO": "It has been 24 hours since the customer last wrote. To talk to them again, send a template.",
       "ESCOLHER_MODELO": "Choose template"
@@ -245,10 +257,19 @@
       "VER_OPCOES": "View options",
       "ESCOLHIDA": "Chosen by the customer"
     },
+    "OPCOES_RECEBIDAS": {
+      "ROTULO": "Options that came with this message",
+      "AVISO": "Tap an option. It shows up in the reply field for you to check and send.",
+      "VAI_COMO_TEXTO": "Check it and tap send. Your reply goes as text. If the company does not accept it, reply in the WhatsApp app.",
+      "DICA": "Writes in the reply. Nothing is sent yet.",
+      "SO_VER": "You can see the options, but you cannot reply in this conversation.",
+      "COM_O_ROBO": "To reply, close this window and tap Take over."
+    },
     "ROLAGEM": {
       "NAO_LIDAS": "{n} unread message | {n} unread messages",
       "NOVAS": "{n} new message | {n} new messages",
-      "CITADA_NAO_ENCONTRADA": "We couldn't find the quoted message in this conversation."
+      "MENSAGEM_NAO_ENCONTRADA": "This message is no longer in this conversation.",
+      "MENSAGEM_SEM_REDE": "We couldn't open this message right now. Tap it again."
     },
     "ALBUM": {
       "ROTULO": "Album with {total} photos and videos",
@@ -317,6 +338,9 @@
       "view_once": "You received a view once message. For added privacy, you can only open it on your phone.",
       "unknown": "The customer sent a message WhatsApp does not show here. Open WhatsApp on the phone to see it."
     },
+    "GRUPO": {
+      "SEM_NOME": "Group participant"
+    },
     "CITACAO": {
       "VOCE": "You",
       "OUTRA_CONVERSA": "From another conversation",
@@ -358,8 +382,10 @@
       "VIDEO_PERDIDA": "Missed video call",
       "VOZ_RECUSADA": "Declined voice call",
       "VIDEO_RECUSADA": "Declined video call",
-      "VOZ": "Voice call",
-      "VIDEO": "Video call",
+      "VOZ_RECEBIDA": "Incoming voice call",
+      "VIDEO_RECEBIDA": "Incoming video call",
+      "VOZ_FEITA": "Outgoing voice call",
+      "VIDEO_FEITA": "Outgoing video call",
       "VOZ_SEM_RESPOSTA": "Voice call, no answer"
     },
     "ENQUETE": {
@@ -603,7 +629,7 @@
         "ACAO_INDISPONIVEL": "This AI action is not available in email.",
         "PRECISA_DA_CONVERSA": "This AI action needs a conversation. In a new email, the AI only works on the text.",
         "TEXTO_LONGO": "The text is too long for the AI (up to {limite} characters). Improve it in parts.",
-        "SEM_RESPOSTA": "The AI didn't answer. Check that the account's AI key is connected in Settings → Integrations and try again.",
+        "SEM_RESPOSTA": "The AI didn't answer. Check that the account's AI is connected in Settings › Integrations › Account AI, or ask the account admin, and try again.",
         "FALHOU": "Couldn't reach the AI now. Your text is unchanged; try again in a moment.",
         "DEMOROU": "The AI took too long to answer. Your text is unchanged; try again.",
         "VARIAVEIS_MUDARAM": "Check the variables before accepting: the text had {antes} and the suggestion has {agora}.",
@@ -650,12 +676,205 @@
       }
     },
     "FAIXA_WHATSAPP": {
-      "SEM_MENSAGENS": "New WhatsApp messages from this inbox are not arriving.",
       "RECONECTAR": "Reconnect",
       "PECA_AO_ADMIN": "Ask an administrator to reconnect."
     },
+    "WHATSAPP_CAIU": {
+      "DESCONECTADO": "WhatsApp disconnected",
+      "NAO_CONECTADO": "WhatsApp not connected",
+      "CAIXA_DESCONECTADA": "Disconnected",
+      "CAIXA_NAO_CONECTADA": "Not connected",
+      "ABRIR_MENU": "Open the menu",
+      "ABRIR_MENU_COM_AVISO": "Open the menu. WhatsApp disconnected",
+      "ABRIR_MENU_SEM_DATA": "Open the menu. WhatsApp not connected",
+      "DESDE": {
+        "HORA": "{h}:{m}",
+        "HOJE": "Since today at {hora}",
+        "ONTEM": "Since yesterday at {hora}",
+        "DIA": "Since {dia} at {hora}",
+        "SEMANAS": "Since {dia}, {n} week ago | Since {dia}, {n} weeks ago"
+      },
+      "FAIXA": {
+        "ATE_RECONECTAR": "You cannot receive or answer customers here. Until it reconnects, answer from the phone with this WhatsApp. Those answers do not appear in the panel.",
+        "ATE_CONECTAR": "You cannot receive or answer customers here. Until it connects, answer from the phone with this WhatsApp. Those answers do not appear in the panel.",
+        "CONECTAR": "Connect",
+        "PECA_PARA": "Ask {nomes} to reconnect.",
+        "OU": " or "
+      },
+      "LISTA": {
+        "VER": "View",
+        "VER_A_CAIXA": "View the inbox {caixa}",
+        "VARIAS": "{n} inboxes have WhatsApp disconnected",
+        "VER_QUAIS": "See which",
+        "MOSTRAR_MENOS": "Show less"
+      },
+      "CONEXAO": {
+        "TITULO": "WhatsApp connection",
+        "CAIXA": "Inbox {caixa}",
+        "VOLTAR": "Back to conversations",
+        "NENHUMA_CAIXA": "You have no WhatsApp inbox to reconnect.",
+        "VERIFICANDO": "Checking the connection",
+        "MESMO_CELULAR": "Is this WhatsApp on this same phone? It cannot scan its own screen. Open the panel on a computer or another phone and go to the inbox {caixa}.",
+        "MESMO_CELULAR_CODIGO": "Is this WhatsApp on this same phone? Tap Connect with a code, below, and type the code in WhatsApp.",
+        "PASSO_CELULAR": "Get the phone with the number {numero}.",
+        "PASSO_CELULAR_SEM_NUMERO": "Get the phone with this WhatsApp.",
+        "PASSO_ABRIR": "On it, open WhatsApp. Tap ⋮ (Android) or Settings (iPhone), then Linked devices.",
+        "PASSO_BOTAO": "Tap the button below and point the phone at the QR code.",
+        "MOSTRAR_QR": "Show the QR code",
+        "MOSTRAR_OUTRO": "Show another QR code",
+        "CONVERSAS_CONTINUAM": "Your conversations are still here.",
+        "PREPARANDO": "Preparing the QR code",
+        "PREPARANDO_AJUDA": "It takes a few seconds. Keep WhatsApp open on the phone in Linked devices.",
+        "CONECTANDO": "Connecting",
+        "CONECTANDO_AJUDA": "It takes a few seconds. Keep WhatsApp open on the phone.",
+        "APONTE": "Point the phone at the QR code",
+        "NO_CELULAR": "On the phone with the number {numero}, open WhatsApp.",
+        "NO_CELULAR_SEM_NUMERO": "On the phone with this WhatsApp, open WhatsApp.",
+        "TOQUE_EM": "Tap ⋮ (Android) or Settings (iPhone), then Linked devices.",
+        "CONECTAR_APARELHO": "Tap Link a device and point it at the QR code.",
+        "VENCEU": "The QR code expired",
+        "VENCEU_AJUDA": "The time to scan it ran out. Keep WhatsApp open on the phone in Linked devices and tap the button.",
+        "NAO_DEU": "We could not prepare the QR code. This screen keeps trying by itself every minute.",
+        "NAO_CONFERE": "This inbox cannot be connected here",
+        "NAO_CONFERE_AJUDA": "The WhatsApp saved in this inbox needs to be checked by our team. The request already includes the inbox name.",
+        "SEM_RESPOSTA": "The connection could not be checked now",
+        "SEM_RESPOSTA_AJUDA": "We keep trying on our own. If it does not change in a few minutes, ask our team for help.",
+        "PRONTO": "Done, WhatsApp is connected",
+        "PRONTO_AJUDA": "New messages already appear here. Check on the phone what arrived while it was disconnected.",
+        "PRONTO_PRIMEIRA": "New messages already appear here. Earlier ones stay on the phone.",
+        "VER_CONVERSAS": "See the conversations",
+        "ERRADO": "The wrong phone scanned the QR code",
+        "ERRADO_AJUDA": "That phone did not stay connected here, and its WhatsApp works as usual. Get the phone with the number {numero} and tap the button below.",
+        "OUTRO_NUMERO": "This is not the number of the inbox",
+        "CONECTADO_AGORA": "Connected now: {numero}",
+        "NUMERO_DA_CAIXA": "Number of this inbox: {numero}",
+        "OUTRO_NUMERO_AJUDA": "Was it on purpose? You do not need to do anything. Was it a mistake? Get the phone with the number {numero} and tap the button below.",
+        "CONECTAR_CERTO": "Connect the right phone",
+        "DEMORANDO_AJUDA": "This is taking longer than usual. Tap the button to restart the connection.",
+        "SEM_ACESSO": "You no longer have access to this inbox",
+        "SEM_ACESSO_AJUDA": "The invitation was cancelled or you left the inbox {caixa}. Whoever manages the inbox can invite you again.",
+        "OUTRA_PESSOA": "{nome} is connecting this WhatsApp right now",
+        "OUTRA_PESSOA_SEM_NOME": "Someone else is connecting this WhatsApp right now",
+        "OUTRA_PESSOA_AJUDA": "You do not need to do anything. This screen shows when it is done.",
+        "MOTOR_FORA": "Our connection system did not answer",
+        "MOTOR_FORA_AJUDA": "The problem is on our side, not on your phone. This screen tries again by itself every minute and shows the QR code as soon as it can.",
+        "USAR_CODIGO": "Connect with a code",
+        "CODIGO_TITULO": "Type this code on the phone",
+        "CODIGO_PASSO_ABRIR": "Tap ⋮ (Android) or Settings (iPhone), then Linked devices and Link a device.",
+        "CODIGO_PASSO_DIGITAR": "Tap Link with phone number and type the code.",
+        "VOLTAR_AO_QR": "Use the QR code",
+        "CODIGO_NAO_DEU": "Could not create the code. Tap Show another QR code and scan it with the phone.",
+        "QR_DEMORANDO": "The QR code is taking a while",
+        "QR_DEMORANDO_CODIGO": "Connect with a code, no QR code needed.",
+        "QR_DEMORANDO_AJUDA": "We already asked for another QR code by ourselves and it did not arrive. This screen keeps trying. If it does not work, ask our team for help.",
+        "NAO_DEU_TITULO": "We could not prepare the QR code",
+        "NAO_DEU_AJUDA": "This screen keeps trying by itself every minute.",
+        "TENTAR_AGORA": "Try now",
+        "RECOMECAR": "Restart the connection",
+        "OUTRO_CODIGO": "Create another code",
+        "CODIGO_NAO_DEU_CELULAR": "Could not create the code. Open this screen on a computer or another phone and scan the QR code.",
+        "CODIGO_NAO_DEU_COMPUTADOR": "Could not create the code. Scan the QR code above with the phone.",
+        "DEMORANDO_SOZINHO": "We already restarted by ourselves and it is not ready yet. This screen keeps trying. If it does not work, ask our team for help.",
+        "NUMERO_OUTRA_CAIXA": "This number is already in the inbox {outra}",
+        "NUMERO_OUTRA_CAIXA_AJUDA": "A number works in only one inbox at a time, and its conversations arrive in the inbox {outra}. Connect it there.",
+        "NUMERO_OUTRA_CAIXA_PEDIR": "A number works in only one inbox at a time, and its conversations arrive in the inbox {outra}. Ask whoever manages the inboxes to connect it there.",
+        "ABRIR_OUTRA_CAIXA": "Open the inbox {outra}",
+        "NUMERO_OUTRA_CONTA": "This number is in an inbox of another account",
+        "NUMERO_OUTRA_CONTA_AJUDA": "A number works in only one inbox at a time. Is the other account yours? Go into it and delete the inbox of this number. The conversations of that inbox are deleted with it. Then tap I deleted it, check again. Not yours? Tap Ask for help.",
+        "NUMERO_OUTRO_SISTEMA": "This number is connected to another system",
+        "NUMERO_OUTRO_SISTEMA_AJUDA": "It is being used outside this panel, and only our team can release it. Tap Ask for help.",
+        "JA_APAGUEI": "I deleted it, check again",
+        "PEDIR_AJUDA": "Ask for help",
+        "CONFERE_SOZINHA": "Our team answers in your email. With this page open, the QR code shows up here on its own as soon as the number is released. If you close it, come back to this same page after the answer."
+      }
+    },
+    "TRAZER_CONVERSAS": {
+      "PERIODO": {
+        "DIA_E_HORA": "{dia}, at {hora}",
+        "ENTRE": "from {de} to {ate}",
+        "ATE_AGORA": "from {de} until now",
+        "COMPLETO": "From {de}, until {ate}.",
+        "DESDE": "From {de} until now."
+      },
+      "CONVITE": {
+        "TITULO": "Done, WhatsApp is connected",
+        "TEXTO": "The conversations {periodo}, while it was disconnected, are missing here.",
+        "TRAZER": "Bring those conversations",
+        "AGORA_NAO": "Not now"
+      },
+      "SECAO": {
+        "TITULO": "Bring conversations from the phone",
+        "FALTAM": "The conversations {periodo}, while WhatsApp was disconnected, are missing here.",
+        "TEXTO": "Is a conversation missing? You can bring what stayed only on the phone.",
+        "BOTAO": "Bring conversations"
+      },
+      "ESCOLHA": {
+        "TITULO": "Which conversations do you want to bring?",
+        "PERIODO": "Period",
+        "QUEDA": "While it was disconnected",
+        "SETE": "Last 7 days",
+        "TRINTA": "Last 30 days",
+        "DIA": "Since the day I choose",
+        "ESCOLHA": "Choose the period",
+        "QUE_DIA": "Since which day?",
+        "ESCOLHA_O_DIA": "Choose the day",
+        "GRUPOS": "Include groups",
+        "CONTINUAR": "Continue",
+        "VOLTAR": "Back",
+        "ANTERIOR": "The same period as before"
+      },
+      "CONFIRMA": {
+        "TITULO": "Bring the conversations {periodo}?",
+        "NENHUM_CLIENTE": "No customer receives a message.",
+        "NINGUEM": "Nobody on the team is notified.",
+        "DATA": "Each message keeps the day and time it was sent.",
+        "SEM_GRUPOS": "Groups are left out.",
+        "COM_GRUPOS": "Group conversations come too.",
+        "ARQUIVO_GRANDE": "Files over 40 MB are left out.",
+        "TRAZER": "Bring the conversations",
+        "MUDAR": "Change the period",
+        "MUDAR_COM_GRUPOS": "Change period or groups",
+        "VOLTAR": "Back",
+        "NAO_DEU": "Could not start. Nothing changed here.",
+        "NAO_DEU_AJUDA": "Wait a minute and tap again. If it fails once more, ask our team for help."
+      },
+      "ANDAMENTO": {
+        "FILA": "Request made. It starts in a few minutes",
+        "TITULO": "Bringing the conversations",
+        "ATE": "Brought up to {dia}",
+        "MENSAGENS": "{n} message | {n} messages",
+        "PODE_SAIR": "You can leave this screen. The work continues.",
+        "VOLTE": "The result shows up on this screen.",
+        "QUAIS": "Conversations {periodo}.",
+        "VOLTE_NA_ABA": "To see the result, come back to Settings, Inboxes, {caixa}, Connection."
+      },
+      "PRONTO": {
+        "TITULO": "Done, the conversations are here",
+        "TRAZIDAS": "Messages brought",
+        "JA_ESTAVAM": "Already here",
+        "NAO_VIERAM": "Did not come",
+        "SEM_RESPOSTA": "{n} customer is still waiting for a reply. The conversation is marked as unread. | {n} customers are still waiting for a reply. Their conversations are marked as unread.",
+        "MIDIAS": "{n} photo, video or audio did not download. The conversation shows a notice instead. | {n} photos, videos or audios did not download. The conversation shows a notice instead.",
+        "FALTOU": "Missing any? Wait an hour and tap Bring again. Nothing is repeated.",
+        "VER": "See the conversations",
+        "DE_NOVO": "Bring again",
+        "NADA": "No new messages in that period",
+        "NADA_AJUDA": "What WhatsApp delivered was already here. Missing any? Wait an hour or choose another period.",
+        "OUTRO": "Choose another period"
+      },
+      "FALHA": {
+        "TITULO": "We could not bring the conversations",
+        "TEXTO": "Nothing changed here. The conversations are still on the phone.",
+        "AJUDA": "If it fails again, ask our team for help.",
+        "TENTAR": "Try again",
+        "PAROU": "We stopped halfway",
+        "PAROU_TEXTO": "We brought {mensagens}, up to {dia}. What already came is not repeated.",
+        "CONTINUAR": "Continue from where it stopped"
+      }
+    },
     "NOTA_DO_CONECTOR": {
-      "AVISO": "⚠️ A WhatsApp message did not reach this conversation. Check the inbox phone."
+      "AVISO": "⚠️ A WhatsApp message did not reach this conversation. Check the inbox phone.",
+      "AVISO_ENVIO": "⚠️ One of your replies before this line did not go out on WhatsApp, even with ✓. If it is still needed, write it again."
     },
     "INSTAGRAM": {
       "HORARIO": "{mes} {dia}, {ano} {hora}",
@@ -718,6 +937,211 @@
         "PERMISSAO": "Instagram did not allow it: access to comments needs to be allowed again.",
         "SUMIU": "This comment is no longer on Instagram."
       }
+    },
+    "MARCAR": {
+      "ABRIR": "Mark up",
+      "ABRIR_NOME": "Mark up {nome}",
+      "REMOVER_NOME": "Remove {nome}",
+      "TITULO": "Mark up image",
+      "CANCELAR": "Cancel",
+      "PRONTO": "Done",
+      "SALVANDO": "Saving…",
+      "FERRAMENTA": "What to add to the image",
+      "FERRAMENTAS": {
+        "CIRCULO": "Circle",
+        "SETA": "Arrow",
+        "CANETA": "Pen",
+        "TEXTO": "Text"
+      },
+      "COR": "Color",
+      "CORES": {
+        "VERMELHO": "Red",
+        "AMARELO": "Yellow",
+        "AZUL": "Blue",
+        "PRETO": "Black"
+      },
+      "DESFAZER": "Undo",
+      "INSTRUCAO": {
+        "CIRCULO": "Drag around what you want to show.",
+        "SETA": "Drag to where the arrow should point.",
+        "CANETA": "Drag on the image to draw.",
+        "TEXTO": "Tap where the text should go.",
+        "ESCREVENDO": "Type your text. To move it, tap the image.",
+        "SALVANDO": "Saving your marks. This can take a while on a slow connection."
+      },
+      "TECLADO": {
+        "CIRCULO": "Image. Press Enter to add a circle.",
+        "SETA": "Image. Press Enter to add an arrow.",
+        "CANETA": "Image. The pen only works with a mouse or a finger. With the keyboard, use circle, arrow or text.",
+        "TEXTO": "Image. Press Enter to write a text."
+      },
+      "VIRE_O_CELULAR": "Turn your phone sideways to see a larger image.",
+      "TEXTO_CAMPO": "Text to put on the image",
+      "TEXTO_EXEMPLO": "E.g.: Click here",
+      "TEXTO_COLOCAR": "Add",
+      "AVISO": {
+        "COLOCADA": "{marca}: done. Marks on the image: {n}.",
+        "DESFEITA": "Last mark undone. Marks on the image: {n}."
+      },
+      "DESCARTAR": {
+        "TITULO": "Discard the marks?",
+        "TEXTO": "What you just did will be erased. The attachment stays as it was.",
+        "CONTINUAR": "Keep marking",
+        "CONFIRMAR": "Discard marks"
+      },
+      "FALHOU": "Could not save. Your marks are still here. Check your internet and tap Done again.",
+      "NAO_ABRIU": "Could not open this image. You can send it without marks.",
+      "MARCADA": "Marked up",
+      "PASSOU_DO_LIMITE": "With the marks, the image is over {limite} MB, the limit for this conversation. Tap Cancel, then Discard marks. The image goes back to how it was and you can send it.",
+      "GRANDE_DEMAIS": "This image is too large to mark up on this device. You can send it without marks.",
+      "FECHAR": "Close"
+    },
+    "MARCAR_NO_GRUPO": {
+      "BUSCAR": "Search by name or phone",
+      "CARREGANDO": "Loading the people in this group…",
+      "TOTAL": "{n} person in the group | {n} people in the group",
+      "ACHADAS": "{n} person found | {n} people found",
+      "NINGUEM": "No one with that name in the list. People who haven't written in the group yet may not show up here.",
+      "GRUPO_SEM_NOMES": "No one to tag here yet. People who write in the group will show up in this list within a few minutes.",
+      "SEGUIR": "Keep writing",
+      "SALVO_COMO": "Saved as {nome}",
+      "REPETIDO": "{nome} (ending {final})",
+      "NAO_CARREGOU": "The list of people didn't open. Your message will be sent, but without mentioning anyone. To try again, type {'@'}."
+    },
+    "WHATSAPP_BLOQUEADO": {
+      "TITULO_ATE": "WhatsApp has blocked this number until {quando}",
+      "TITULO": "WhatsApp has blocked this number",
+      "VOLTA": {
+        "HOJE": "today at {hora}",
+        "AMANHA": "tomorrow at {hora}",
+        "ONTEM": "yesterday at {hora}",
+        "DIA": "{dia} at {hora}"
+      },
+      "SEM_PRAZO": "WhatsApp did not say until when.",
+      "MOTIVO": "Reason: {motivo}.",
+      "CAUSA": {
+        "MUITA_GENTE": "messages to many people who do not have this number saved",
+        "BLOQUEARAM": "many people blocked this number",
+        "GRUPOS": "too many groups created in a short time",
+        "MESMA_MENSAGEM": "the same message sent to many people",
+        "LISTA": "too many messages through broadcast lists"
+      },
+      "ATE_LA": "While the block lasts, this number cannot send or receive messages, not even on the phone.",
+      "SOZINHA_COM_PRAZO": "After that, the inbox comes back on its own. No need to scan a QR code.",
+      "SOZINHA_SEM_PRAZO": "No need to scan a QR code. When WhatsApp lifts the block, the inbox comes back on its own.",
+      "VENCEU": "WhatsApp said the block would end {quando}. We are already checking whether it has been lifted. The inbox will come back on its own.",
+      "ANALISE": "Think it was a mistake? Open WhatsApp on the phone with number {numero}. If you see a button to request a review, tap it.",
+      "ANALISE_MEMBRO": "Think it was a mistake? Whoever has the phone with number {numero} can open WhatsApp on it. If there is a button to request a review, just tap it.",
+      "ATENDER_AGORA": "Need to answer customers now?",
+      "OUTRO_NUMERO": "Connect another number",
+      "PECA_PARA": "Ask {nomes} to connect another number to this inbox.",
+      "PECA_AO_ADMIN": "Ask whoever manages this inbox to connect another number to it.",
+      "CONFIRMAR_TITULO": "Connect another number to this inbox?",
+      "CONFIRMAR_AJUDA": "You will scan a QR code with WhatsApp on the other phone. From then on, this inbox sends and receives messages through the new number, and customers will see that number. Earlier conversations stay here.",
+      "CONFIRMAR_ANTIGO": "When you tap \"Yes\", number {numero} leaves this inbox. When the block ends, it does not come back on its own, even if you give up the other number. To go back to it, connect it again on this screen.",
+      "CONFIRMAR_ANTIGO_SEM_NUMERO": "When you tap \"Yes\", the old number leaves this inbox. When the block ends, it does not come back on its own, even if you give up the other number. To go back to it, connect it again on this screen.",
+      "CONECTAR_ANTIGO": "Connect the old number again",
+      "SAIU_COM_PRAZO": "{numero} left this inbox and does not come back on its own. When the block ends, {quando}, this screen shows the QR code to connect it again.",
+      "SAIU_SEM_PRAZO": "{numero} left this inbox and does not come back on its own. When WhatsApp releases the number, tap \"Connect the old number again\".",
+      "SAIU_MEMBRO": "{numero} left this inbox and does not come back on its own. Ask {nomes} to connect it again to this inbox.",
+      "NUMERO_ANTIGO": "The old number",
+      "QUEM_GERENCIA": "whoever manages this inbox",
+      "CONFIRMAR": "Yes, show the QR code",
+      "CANCELAR": "Go back",
+      "QUEM_RESOLVE": "Only WhatsApp can lift the block. Our team cannot.",
+      "NO_CELULAR_OUTRO": "On the phone with the other number, open WhatsApp.",
+      "APONTE_OUTRO": "Scan with WhatsApp on the other number",
+      "MESMO_CELULAR_OUTRO": "Is the other number on this same phone? It cannot scan its own screen. Open the dashboard on a computer or another phone.",
+      "DESISTIR": "Give up the other number",
+      "PRONTO_TITULO": "WhatsApp has lifted the block on this number",
+      "PRONTO": "The block is over. New messages already show up here.",
+      "PRONTO_OUTRO": "Done, the inbox now works with number {numero}",
+      "PRONTO_OUTRO_AJUDA": "New messages come and go through it.",
+      "FAIXA": {
+        "ATE_LA": "While the block lasts, you cannot receive or reply to customers, not even on this number's phone.",
+        "CONFERINDO": "The deadline WhatsApp gave has passed. We are checking whether it has lifted the block.",
+        "VER": "See what to do"
+      },
+      "NOSSO_LADO": {
+        "TITULO": "WhatsApp stopped in this inbox because of a problem on our side",
+        "AJUDA": "It is not your phone or your number. No need to scan a QR code: we are fixing it, and this inbox will come back on its own.",
+        "CELULAR": "Until then, reply from this WhatsApp's phone. Those replies do not show up in the dashboard.",
+        "FAIXA_AJUDA": "We are fixing it, and this inbox will come back on its own. We will let you know here as soon as it is back."
+      },
+      "MENU": {
+        "BLOQUEADO": "WhatsApp blocked",
+        "EM_CONSERTO": "WhatsApp being fixed",
+        "ABRIR_BLOQUEADO": "Open the menu. WhatsApp blocked",
+        "ABRIR_EM_CONSERTO": "Open the menu. WhatsApp being fixed"
+      }
+    },
+    "BUSCA": {
+      "BOTAO": "Search messages",
+      "TITULO": "Search messages",
+      "FECHAR": "Close search",
+      "VOLTAR": "Back to the conversation",
+      "CAMPO": "A word that was in the message",
+      "CAMPO_ARIA": "Search messages in this conversation",
+      "LIMPAR": "Clear search",
+      "INICIAL": "Type a word. Messages in this conversation with that word show up here.",
+      "INICIAL_COM": "Type a word. Messages with {nome} that have that word show up here.",
+      "POUCAS": "Type {n} more letter to search. | Type {n} more letters to search.",
+      "BUSCANDO": "Searching…",
+      "NADA": "No messages with “{texto}” in this conversation.",
+      "NADA_DICA": "Check that the word is spelled right.",
+      "EM_TODAS": "Search all conversations",
+      "SEM_CONEXAO": "No internet right now. The search continues on its own when it's back.",
+      "ERRO": "We couldn't search right now.",
+      "ERRO_DICA": "Tap Try again. If it doesn't work, scroll up the conversation to find the message.",
+      "TENTAR": "Try again",
+      "CARREGANDO_MAIS": "Loading more…",
+      "MAIS_FALHOU": "We couldn't bring the older messages.",
+      "FIM": "These are all the messages with “{texto}”.",
+      "ACHADAS_ARIA": "{n} message found | {n} messages found",
+      "DIA_E_HORA": "{dia}, {hora}",
+      "RESULTADO_ARIA": "{quem}, {quando}: {texto}. Go to the message",
+      "QUEM_ARIA": {
+        "MENSAGEM": "Message from {nome}",
+        "AUDIO": "Audio from {nome}",
+        "SUA_MENSAGEM": "Your message",
+        "SEU_AUDIO": "Your audio",
+        "NOTA": "Private note",
+        "LIGACAO": "Call"
+      },
+      "VOLTAR_AOS_RESULTADOS": "Back to the results for “{texto}”"
+    },
+    "WHATSAPP_PREPARANDO": {
+      "TITULO": "This inbox's WhatsApp is still being prepared",
+      "AJUDA": "You do not need to do anything. When it is time to scan the QR code, we will let you know here."
+    },
+    "DOCUMENTO": {
+      "ABRIR": "Open {nome}",
+      "BAIXAR": "Download",
+      "ABRINDO": "Opening the document…",
+      "DEMORANDO": "This is taking a while to open here. Use the Download button to save the file.",
+      "ABRIR_CURTO": "Open"
+    },
+    "GALERIA": {
+      "VOCE": "You",
+      "MAIS": "More options",
+      "APROXIMAR": "Zoom in",
+      "AFASTAR": "Zoom out",
+      "GIRAR_ESQUERDA": "Rotate left",
+      "GIRAR_DIREITA": "Rotate right",
+      "BAIXAR": "Download",
+      "FECHAR": "Close",
+      "ANTERIOR": "Previous",
+      "PROXIMA": "Next",
+      "CONTADOR": "{atual} of {total}",
+      "DESCRICAO": "Photo sent by {nome} on {data}",
+      "CARREGANDO": "Opening the photo",
+      "FALHOU_FOTO": "We couldn't open this photo.",
+      "FALHOU_FOTO_DICA": "Check that the internet is on and tap Try again. If it keeps happening, ask them to send the photo again.",
+      "FALHOU_VIDEO": "We couldn't open this video.",
+      "FALHOU_VIDEO_DICA": "Check that the internet is on and tap Try again. If it keeps happening, ask them to send the video again.",
+      "TENTAR_DE_NOVO": "Try again",
+      "BAIXANDO": "Downloading. The file goes to your Downloads folder.",
+      "SEM_INTERNET": "No internet right now. Check your Wi-Fi or mobile data and tap Download again."
     }
   }
 }

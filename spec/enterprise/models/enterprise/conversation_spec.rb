@@ -1,6 +1,15 @@
 require 'rails_helper'
 
 RSpec.describe Conversation, type: :model do
+  describe '#can_reply?' do
+    it 'returns false for a conversation whose inbox was already removed' do
+      conversation = create(:conversation)
+      conversation.inbox.delete
+
+      expect(conversation.reload.can_reply?).to be(false)
+    end
+  end
+
   describe 'captain audience routing on create' do
     let(:account) { create(:account) }
     let(:inbox) { create(:inbox, account: account) }

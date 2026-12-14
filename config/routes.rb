@@ -253,6 +253,9 @@ Rails.application.routes.draw do
           post 'seus_posts/posts/:post_id/cuidado/foto', to: 'seus_posts_cuidado#foto'
           put 'seus_posts/posts/:post_id/cuidado/foto', to: 'seus_posts_cuidado#corrigir_foto'
           post 'seus_posts/posts/:post_id/cuidado/ler_antigos', to: 'seus_posts_cuidado#ler_antigos'
+          post 'seus_posts/posts/:post_id/cuidado/comentarios/:comment_id/privado', to: 'seus_posts_cuidado#mandar_privado'
+          post 'seus_posts/posts/:post_id/cuidado/agente', to: 'seus_posts_cuidado#criar_agente'
+          post 'seus_posts/posts/:post_id/cuidado/agente/ensaio', to: 'seus_posts_cuidado#ensaiar_agente'
           get 'seus_posts/posts/:post_id/resumo', to: 'seus_posts_cuidado#resumo'
           # O cuidado de cada post ou anúncio como cartão em Agentes (#2469, PR 3a do #2436).
           get 'agentes_do_post', to: 'agentes_do_post#index'
@@ -543,6 +546,9 @@ Rails.application.routes.draw do
               put 'ads/:ad_id/cuidado', to: 'meta_ads_cuidado#update'
               post 'ads/:ad_id/cuidado/previa', to: 'meta_ads_cuidado#previa'
               post 'ads/:ad_id/cuidado/ler_antigos', to: 'meta_ads_cuidado#ler_antigos'
+              post 'ads/:ad_id/cuidado/comentarios/:comment_id/privado', to: 'meta_ads_cuidado#mandar_privado'
+              post 'ads/:ad_id/cuidado/agente', to: 'meta_ads_cuidado#criar_agente'
+              post 'ads/:ad_id/cuidado/agente/ensaio', to: 'meta_ads_cuidado#ensaiar_agente'
               post 'ads/:ad_id/cuidado/foto', to: 'meta_ads_cuidado#foto'
               put 'ads/:ad_id/cuidado/foto', to: 'meta_ads_cuidado#corrigir_foto'
               get 'ads/:ad_id/resumo', to: 'meta_ads_cuidado#resumo'
@@ -739,7 +745,14 @@ Rails.application.routes.draw do
               patch 'modelo_pronto', to: 'agents/modelo_pronto#update'
               # #3211 — o agente contratado do catálogo: os dados da corretora e o login do corretor na seguradora.
               patch 'contratado', to: 'agents/contratado#update'
+              # #3719 PR 2 — o aceite e a parada da cobrança do agente contratado (só o administrador muda).
+              get 'plano', to: 'agents/plano#show'
+              post 'plano/aceitar', to: 'agents/plano#aceitar'
+              post 'plano/parar', to: 'agents/plano#parar'
+              get 'plano/historico', to: 'agents/plano#historico'
               resource :acesso_da_seguradora, only: [:show, :create], controller: 'agents/acesso_da_seguradora'
+              # #3273 — a comissão da corretora no acesso: só PATCH (um `resource ... :update` criaria também o PUT).
+              patch 'acesso_da_seguradora', to: 'agents/acesso_da_seguradora#update'
               resources :channels, only: [:index, :create, :destroy],
                                    controller: 'agents/channels', param: :inbox_id
               resources :tools, only: [:index, :show, :create, :update, :destroy],
@@ -873,6 +886,7 @@ Rails.application.routes.draw do
             resource :invite_connection, only: [:show] do
               get ':inbox_id/connection', action: :connection
               post ':inbox_id/reconnect', action: :reconnect
+              post ':inbox_id/request_code', action: :request_code
             end
             # V2.3 — "Copiloto Autonom.ia" chat widget: list selectable internal/both agents + chat.
             get  'conversations/:conversation_id/copilot/agents', to: 'conversation_copilot#agents'
@@ -891,7 +905,16 @@ Rails.application.routes.draw do
               end
               # O Agente de Cotação da conta. `show` responde se já existe (a tela decide entre
               # criar e abrir); `create` o monta pronto, com o especialista e as instruções.
-              resource :quote_agent, only: [:show, :create], controller: :quote_agent
+              resource :quote_agent, only: [:show, :create, :update], controller: :quote_agent
+              # #3719 PR 3c: a cobrança do Agente de Cotação (faixa, aceite e parada) e o "Quero testar grátis" da oferta.
+              resource :plano, only: [:show], controller: :plano do
+                post :aceitar
+                post :parar
+                get :historico
+              end
+              resource :oferta, only: [:show], controller: :oferta do
+                post :comecar
+              end
               # A MEDIDA (entrega 7): quantas cotações e quantas SEGURADORAS foram acionadas no
               # período. Leitura, nunca freio — quem decide volume é a corretora que paga.
               resource :measurement, only: [:show], controller: :measurement
@@ -1040,9 +1063,12 @@ Rails.application.routes.draw do
               resource :contact_info_request, only: [:show, :create]
               resources :assignments, only: [:create]
               resource :passar_para, only: [:show, :create], controller: 'passar_para'
+              resource :pessoas_do_grupo, only: [:show], controller: 'pessoas_do_grupo' # #3329: marcar com @ em grupo do WhatsApp
+              resource :busca, only: [:show], controller: 'busca' # #3408: a lupa da conversa (buscar mensagens)
               resources :labels, only: [:create, :index]
               patch 'labels/alterar', to: 'alterar_etiquetas#update', as: :alterar_etiquetas # fork chat#2202: pôr/tirar uma a uma
               resource :participants, only: [:show, :create, :update, :destroy]
+              resource :fixar, only: [:create, :destroy], controller: 'fixar' # fork chat#3363: no topo da lista da pessoa
               resource :direct_uploads, only: [:create]
               resource :draft_messages, only: [:show, :update, :destroy]
               # #2215: o comentário do Instagram de onde a conversa nasceu, e as ações nele.
@@ -1074,6 +1100,8 @@ Rails.application.routes.draw do
 
           # #2211: a busca dentro da lista de conversas (SearchService::BuscaDaLista).
           resource :busca_da_lista, only: [:show], controller: :busca_da_lista
+          # #3363: as conversas que a pessoa fixou no topo da lista.
+          resources :conversas_fixadas, only: [:index]
           resources :search, only: [:index] do
             collection do
               get :conversations
@@ -1190,6 +1218,42 @@ Rails.application.routes.draw do
               end
               collection do
                 post :initiate
+              end
+            end
+            # #3502: ligação de voz da caixa WAHA atendida pelo painel.
+            resources :waha_calls, only: [:create] do
+              member do
+                post :accept
+                post :reject
+                post :terminate
+                post :audio_token
+                post :agente
+                post :segurar_agente
+                post :resumir
+                # #3512: espera com música e passar a ligação para um colega.
+                post :hold
+                post :resume
+                get :colegas
+                post :passagem
+                post 'passagem/aceitar', action: :aceitar_passagem
+                post 'passagem/recusar', action: :recusar_passagem
+                post 'passagem/cancelar', action: :cancelar_passagem
+                post 'passagem/conectou', action: :passagem_conectou
+                post 'passagem/concluir', action: :concluir_passagem
+                # #3530: a agente de IA não pôde atender; quem está na conversa avisa o administrador.
+                post :avisar_admin
+              end
+              collection do
+                get :ativa
+                get :chave
+                patch :chave, action: :mudar_chave
+                get :musica
+                put :musica, action: :trocar_musica
+                delete :musica, action: :apagar_musica
+                # #3509: ligar para o cliente. #3564: cancelar antes de o servidor ligar.
+                get :destino
+                post :desistir
+                patch :limite, action: :mudar_limite
               end
             end
           end
@@ -1400,6 +1464,21 @@ Rails.application.routes.draw do
               get :connection
               get :status
               post :reconnect
+              post :request_code
+              # #3326: trazer as conversas do período desconectado. As duas últimas são do conector.
+              get :trazida, to: 'waha_trazidas#show'
+              post :trazida, to: 'waha_trazidas#create'
+              post 'trazida/continuar', to: 'waha_trazidas#continuar'
+              post 'trazidas/:id/mensagens', to: 'waha_trazidas_do_conector#mensagens'
+              post 'trazidas/:id/fim', to: 'waha_trazidas_do_conector#fim'
+            end
+          end
+          # #3326: o membro da caixa reconecta o WhatsApp dela.
+          resources :waha_member_connections, only: [], param: :inbox_id do
+            member do
+              get :connection
+              post :reconnect
+              post :request_code
             end
           end
           resources :whatsapp_hybrid_connections, only: [:show, :update, :destroy], param: :inbox_id do
@@ -1486,6 +1565,8 @@ Rails.application.routes.draw do
 
           # Cadastro POR CONTA das credenciais do app OAuth de e-mail (Azure/Google).
           resources :email_oauth_apps, only: [:show, :update, :destroy], param: :provider
+          # #3793 (PR 4): o provedor do e-mail, descoberto pelo endereço.
+          resource :email_descoberta, only: [:show], controller: 'email_descobertas'
 
 
           namespace :instagram do
@@ -1845,6 +1926,8 @@ Rails.application.routes.draw do
   get 'webhooks/whatsapp/:phone_number', to: 'webhooks/whatsapp#verify'
   post 'webhooks/whatsapp/:phone_number', to: 'webhooks/whatsapp#process_payload'
   post 'webhooks/whatsapp_hybrid/:public_id', to: 'webhooks/whatsapp_hybrid#create'
+  # #3419: o estado das sessões das caixas WAHA comuns, com o motivo da queda (webhook global do motor).
+  post 'webhooks/waha_status', to: 'webhooks/waha_status#create'
   get 'webhooks/instagram', to: 'webhooks/instagram#verify'
   post 'webhooks/instagram', to: 'webhooks/instagram#events'
   post 'webhooks/tiktok', to: 'webhooks/tiktok#events'
@@ -1957,6 +2040,16 @@ Rails.application.routes.draw do
       end
       resource :app_config, only: [:show, :create]
       post 'app_config/test_typesafe', to: 'app_configs#test_typesafe', as: :test_typesafe_app_config
+      # #3719, PR 5a: o preço por mês, os dias grátis e a oferta de cada agente cobrado.
+      resource :precos_dos_agentes, only: [:show, :update]
+      # #3719, PR 5b: quem paga cada agente no mês (com o CSV) e, na conta, o plano de cada agente cobrado.
+      resource :cobranca_do_mes, only: [:show], controller: 'cobranca_do_mes'
+      scope 'accounts/:account_id/agentes_cobrados/:agente', controller: 'agentes_cobrados' do
+        post :comecar, as: :comecar_agente_cobrado
+        post :liberar, as: :liberar_agente_cobrado
+        post :tirar_liberacao, as: :tirar_liberacao_agente_cobrado
+        post :parar, as: :parar_agente_cobrado
+      end
       # Medir para cobrar e para mostrar retorno (entrega 7): cotações e SEGURADORAS ACIONADAS por
       # corretora e por período. Leitura — nada aqui limita volume.
       resource :insurance_measurement, only: [:show]
@@ -1974,9 +2067,13 @@ Rails.application.routes.draw do
         post :toggle_prospecting_research, on: :member
         post :toggle_prospecting_score_engine, on: :member
         post :toggle_insurance, on: :member
+        post :bloquear_insurance, on: :member
+        post :desbloquear_insurance, on: :member
         post :toggle_insurance_ramo, on: :member
         # #2899 e #2901 — as chaves da carteira de seguros: leitura de PDF e cotação da renovação.
         post :toggle_carteira, on: :member
+        # #3331 — receber mensagens de grupos do WhatsApp nas caixas WAHA da conta.
+        post :toggle_whatsapp_groups, on: :member
       end
       resources :prospecting_scoring_profiles, except: [:show]
       resources :users, only: [:index, :new, :create, :show, :edit, :update, :destroy] do

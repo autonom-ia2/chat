@@ -1,4 +1,8 @@
-import { ref, nextTick } from 'vue';
+import { effectScope, ref, nextTick } from 'vue';
+import {
+  ESPERA_DE_QUEM_PASSA,
+  trocouDeConversa,
+} from 'dashboard/composables/useAoFicar';
 import { useContactConversationNavigation } from 'dashboard/composables/useContactConversationNavigation';
 
 const mockDispatch = vi.fn();
@@ -156,5 +160,32 @@ describe('useContactConversationNavigation', () => {
       'contactConversations/getNeighbours',
       { contactId: 7, conversationId: 14 }
     );
+  });
+
+  it('#3401: passing quickly fetches the first two and the one the agent stays on', async () => {
+    vi.useFakeTimers({ toFake: ['setTimeout', 'clearTimeout'] });
+    const scope = effectScope();
+    scope.run(() => useContactConversationNavigation());
+    for (let id = 1; id <= 10; id += 1) {
+      vi.advanceTimersByTime(500);
+      trocouDeConversa();
+      // The same contact on every conversation.
+      openConversation(7, id);
+      // eslint-disable-next-line no-await-in-loop
+      await nextTick();
+    }
+    // The instances of the previous examples still watch the same chat, so count each conversation once.
+    const fetched = () => [
+      ...new Set(
+        mockDispatch.mock.calls.map(([, { conversationId }]) => conversationId)
+      ),
+    ];
+    expect(fetched()).toEqual([1, 2]);
+
+    vi.advanceTimersByTime(ESPERA_DE_QUEM_PASSA);
+    expect(fetched()).toEqual([1, 2, 10]);
+    scope.stop();
+    vi.runAllTimers();
+    vi.useRealTimers();
   });
 });

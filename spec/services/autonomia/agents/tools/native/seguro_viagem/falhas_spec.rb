@@ -21,6 +21,15 @@ RSpec.describe Autonomia::Agents::Tools::Native::SeguroViagem::Falhas do
     conversa.messages.where(private: true)
   end
 
+  # #3279: a nota roda em job, no idioma padrão (inglês); a equipe da conta lê no idioma da conta.
+  it 'a nota sai no idioma da conta, não no padrão do job' do
+    account.update!(locale: 'pt_BR')
+
+    I18n.with_locale(:en) { tratar('acesso_recusado') }
+
+    expect(notas.pluck(:content)).to eq([I18n.t("#{described_class::NOTAS}.acesso_recusado", locale: :pt_BR)])
+  end
+
   it 'acesso recusado: marca o acesso, posta nota privada uma vez, registra a recusa' do
     expect(Autonomia::Agents::Tools::Recusa).to receive(:registrar)
       .with('acesso_recusado', hash_including(slug: 'cotar_seguro_viagem', conversa: conversa.id)).twice

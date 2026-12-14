@@ -61,6 +61,23 @@ RSpec.describe 'Autonomia agent build threads', type: :request do
       thread.update!(state: thread.state.to_h.merge('canal_pedido' => 'instagram'))
       expect(get_thread.call['canal_pedido']).to eq('instagram')
     end
+
+    # #3547: na criação, as respostas prontas da pergunta valem para toda conta; no ajuste, só com o piloto ligado.
+    it 'returns the ready answers while creating, even without the pilot, and not when adjusting a closed agent' do
+      get_thread = lambda do
+        get "/api/v1/accounts/#{account.id}/autonomia/build_threads/#{thread.id}",
+            headers: administrator.create_new_auth_token, as: :json
+        response.parsed_body['payload']['state']
+      end
+      thread.update!(state: thread.state.to_h.merge('opcoes_de_resposta' => ['Auto e residencial', 'Vida e saúde']))
+
+      expect(get_thread.call['opcoes_de_resposta']).to eq(['Auto e residencial', 'Vida e saúde'])
+
+      fechado = Autonomia::Agents::Agent.create!(account: account, name: 'Clara', agent_type: 'support', mode: :guided,
+                                                 instruction: 'Instrução fechada.')
+      thread.update!(agent: fechado)
+      expect(get_thread.call).not_to have_key('opcoes_de_resposta')
+    end
   end
 
   describe 'POST /autonomia/build_threads/:id/messages (E3)' do

@@ -55,6 +55,8 @@ module VarreduraDeEnviosEmNomeDePessoa
     'app/services/twitter/tweet_parser_service.rb#Twitter::TweetParserService#create_message' => 'contato',
     'app/services/whatsapp/history_message_service.rb#Whatsapp::HistoryMessageService#import_message' =>
       'saída importada vai sem remetente',
+    'app/services/waha/trazidas/nova_mensagem.rb#Waha::Trazidas::NovaMensagem#criar!' =>
+      'histórico do período desconectado (#3326): saída sem remetente; entrada, o contato',
     'app/services/whatsapp/incoming_message_base_service.rb#Whatsapp::IncomingMessageBaseService#create_message' =>
       'eco sem remetente; entrada, o contato',
     'app/builders/messages/facebook/message_builder.rb#Messages::Facebook::MessageBuilder#build_message' =>

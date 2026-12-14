@@ -111,6 +111,10 @@ class DashboardController < ActionController::Base
       INSURANCE_QUOTING_ENABLED: Autonomia::Insurance::Config.master_enabled?.to_s,
       BRAND_KITS_ENABLED: BrandKits::Config.enabled?.to_s,
       EMAIL_CAMPAIGN_ENABLED: ActiveModel::Type::Boolean.new.cast(ENV.fetch('EMAIL_CAMPAIGN_ENABLED', false)).to_s,
+      # #3407: o endereço da nossa equipe no "Pedir ajuda" do WhatsApp por QR Code. Cada instalação põe o seu; vazio abre a Central.
+      WHATSAPP_CONNECTION_HELP_EMAIL: ENV.fetch('WHATSAPP_CONNECTION_HELP_EMAIL', ''),
+      # #3719 PR 3c: o WhatsApp de vendas da Hub2You no "Fale com a gente" da Cotação. Vazio: o e-mail acima.
+      HUB2YOU_WHATSAPP_VENDAS: ENV.fetch('HUB2YOU_WHATSAPP_VENDAS', ''),
       SIDEBAR_BACKGROUND_COLOR: ENV['SIDEBAR_BACKGROUND_COLOR'].presence ||
         GlobalConfigService.load('SIDEBAR_BACKGROUND_COLOR', ''),
       IS_ENTERPRISE: ChatwootApp.enterprise?,
@@ -119,14 +123,15 @@ class DashboardController < ActionController::Base
       GIT_SHA: GIT_HASH,
       ALLOWED_LOGIN_METHODS: allowed_login_methods,
       ACTIVE_PLATFORM_BANNERS: active_platform_banners,
-      ACTIVE_FEATURE_ANNOUNCEMENTS: active_feature_announcements
+      ACTIVE_FEATURE_ANNOUNCEMENTS: active_feature_announcements,
+      MENU_HIGHLIGHTS: PlatformBanner.destaques_no_menu
     }
   end
 
   def active_platform_banners
     return [] unless ChatwootApp.chatwoot_cloud?
 
-    PlatformBanner.active.not_feature_announcement.order(created_at: :desc).as_json(only: %i[id banner_message banner_type updated_at])
+    PlatformBanner.active.da_faixa.order(created_at: :desc).as_json(only: %i[id banner_message banner_type updated_at])
   end
 
   # Fork (#3148): os anúncios de novidade valem também no nosso self-hosted. O super admin cadastra no Super Admin
@@ -211,7 +216,7 @@ class DashboardController < ActionController::Base
 
   def sensitive_path?
     # dont load dashboard scripts on sensitive paths like password reset
-    sensitive_paths = [edit_user_password_path].freeze
+    sensitive_paths = [edit_user_password_path, '/accept-invitation'].freeze
 
     # remove app prefix
     current_path = request.path.gsub(%r{^/app}, '')

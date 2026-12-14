@@ -26,8 +26,16 @@ RSpec.describe SafeFetch do
     it 'refuses a downgrade to http on the same host' do
       stub_request(:get, url).to_return(status: 301, headers: { 'Location' => 'http://api.loja.test/dados' })
 
+      # O destino vai junto com a recusa, para quem decide o que fazer (o site lido inteiro tenta o https dele, #3665).
       expect { described_class.fetch(url, cross_origin_redirects: false) { nil } }
-        .to raise_error(SafeFetch::CrossOriginRedirectError)
+        .to raise_error(SafeFetch::CrossOriginRedirectError) { |erro| expect(erro.destino).to eq('http://api.loja.test/dados') }
+    end
+
+    it 'carries no destination for a relative location, which has no trusted base here' do
+      stub_request(:get, url).to_return(status: 302, headers: { 'Location' => 'outra' })
+
+      expect { described_class.fetch(url, cross_origin_redirects: false) { nil } }
+        .to raise_error(SafeFetch::CrossOriginRedirectError) { |erro| expect(erro.destino).to be_nil }
     end
 
     it 'follows a relative redirect on the same host' do
@@ -77,6 +85,23 @@ RSpec.describe SafeFetch do
 
       expect { described_class.fetch(url) { nil } }
         .to raise_error(SafeFetch::HttpError) { |e| expect(e.body_excerpt).to be_nil }
+    end
+  end
+
+  # #3543 — o site que pede pausa (429/503) diz quando voltar; quem lê com educação espera esse tempo.
+  describe 'retry_after' do
+    it 'carries the Retry-After of an error answer as it came' do
+      stub_request(:get, url).to_return(status: 429, headers: { 'Retry-After' => '120' })
+
+      expect { described_class.fetch(url) { nil } }
+        .to raise_error(SafeFetch::HttpError) { |e| expect([e.status, e.retry_after]).to eq([429, '120']) }
+    end
+
+    it 'is nil without the header' do
+      stub_request(:get, url).to_return(status: 503)
+
+      expect { described_class.fetch(url) { nil } }
+        .to raise_error(SafeFetch::HttpError) { |e| expect(e.retry_after).to be_nil }
     end
   end
 end

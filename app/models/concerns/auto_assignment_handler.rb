@@ -4,7 +4,8 @@ module AutoAssignmentHandler
 
   included do
     before_save :run_legacy_auto_assignment, unless: :new_record?
-    after_save :run_auto_assignment
+    # Fork (#3326): a conversation created by a history import never triggers assignment.
+    after_save :run_auto_assignment, unless: -> { saved_change_to_id? && nasceu_da_trazida? }
   end
 
   private
@@ -58,6 +59,8 @@ module AutoAssignmentHandler
 
   def should_run_auto_assignment?
     return false unless inbox.enable_auto_assignment?
+    # #3670: a conversa do conector do WhatsApp (Waha::IntegracaoDoConector) não é de cliente e não vai para ninguém.
+    return false if Waha::IntegracaoDoConector.da_integracao?(self)
     # Assignment V2: Resolved/snoozed conversations still have an assignee, so bypass the
     # assignee-blank check below. The AssignmentJob needs to run to rebalance assignments.
     return true if conversation_status_changed_to_resolved_or_snoozed?

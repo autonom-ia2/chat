@@ -41,3 +41,31 @@ describe('ContextMenu', () => {
     expect(wrapper.emitted('close')).toBeUndefined();
   });
 });
+
+describe('ContextMenu em tela de toque (#3363)', () => {
+  const semMouse = matches => {
+    window.matchMedia = vi.fn(() => ({
+      matches,
+      addEventListener: () => {},
+      removeEventListener: () => {},
+    }));
+  };
+  const fundo = wrapper => wrapper.find('[data-fundo-do-menu]');
+  afterEach(() => {
+    delete window.matchMedia;
+  });
+
+  it('tocar no fundo fecha', async () => {
+    semMouse(true);
+    const wrapper = mountMenu({ telaDeToque: true });
+    await fundo(wrapper).trigger('click');
+    expect(wrapper.emitted('close')).toHaveLength(1);
+  });
+
+  it('com mouse, ou em menu que não pediu, não há fundo', () => {
+    semMouse(false);
+    expect(fundo(mountMenu({ telaDeToque: true })).exists()).toBe(false);
+    semMouse(true);
+    expect(fundo(mountMenu()).exists()).toBe(false);
+  });
+});

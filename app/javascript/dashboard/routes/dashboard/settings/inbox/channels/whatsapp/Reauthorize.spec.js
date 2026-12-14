@@ -139,6 +139,98 @@ describe('WhatsApp Reauthorize', () => {
     });
   });
 
+  // #3669 (C1): quem tem integration_manage recebe só os dois IDs, numa chave própria, e entra pelo mesmo atalho.
+  describe('when only the reauthorization IDs come (integration_manage)', () => {
+    it('signs in again with the stored IDs, like an administrator', async () => {
+      vi.useFakeTimers();
+      const wrapper = shallowMount(Reauthorize, {
+        props: { inbox: { id: 7, reauthorization_ids: EXISTING_CONFIG } },
+      });
+      await vi.runOnlyPendingTimersAsync();
+
+      const pending = wrapper.vm.requestAuthorization();
+      await vi.advanceTimersByTimeAsync(10 * 1000);
+      await pending;
+
+      expect(whatsappChannel.reauthorizeWhatsApp).toHaveBeenCalledWith(
+        expect.objectContaining({
+          inboxId: 7,
+          business_id: 'waba-1',
+          waba_id: 'waba-1',
+          phone_number_id: 'phone-1',
+        })
+      );
+    });
+
+    it('turns a refusal from the server into a sentence with a way out', async () => {
+      vi.useFakeTimers();
+      whatsappChannel.reauthorizeWhatsApp.mockRejectedValue(
+        Object.assign(new Error('Request failed with status code 422'), {
+          response: { status: 422, data: { error: 'Phone number mismatch' } },
+        })
+      );
+      const wrapper = shallowMount(Reauthorize, {
+        props: { inbox: { id: 7, reauthorization_ids: EXISTING_CONFIG } },
+      });
+      await vi.runOnlyPendingTimersAsync();
+
+      const pending = wrapper.vm.requestAuthorization();
+      await vi.advanceTimersByTimeAsync(10 * 1000);
+      await pending;
+
+      expect(useAlert).toHaveBeenCalledWith(
+        'CANAIS_DE_ATENDIMENTO.CANAL.ENTRAR_DE_NOVO_RECUSADO',
+        { duration: 15000 }
+      );
+      expect(useAlert).not.toHaveBeenCalledWith(
+        'Request failed with status code 422'
+      );
+    });
+
+    // Tela nova: o cartão do topo diz a frase e não some; aqui só o motivo sobe, sem o aviso que some.
+    it('hands the refusal to the card on the top in the new screen', async () => {
+      vi.useFakeTimers();
+      whatsappChannel.reauthorizeWhatsApp.mockRejectedValue(
+        Object.assign(new Error('Request failed with status code 422'), {
+          response: { status: 422, data: { error: 'Phone number mismatch' } },
+        })
+      );
+      const wrapper = shallowMount(Reauthorize, {
+        props: {
+          inbox: { id: 7, reauthorization_ids: EXISTING_CONFIG },
+          avisoNoTopo: true,
+        },
+      });
+      await vi.runOnlyPendingTimersAsync();
+
+      const pending = wrapper.vm.requestAuthorization();
+      await vi.advanceTimersByTimeAsync(10 * 1000);
+      await pending;
+
+      expect(wrapper.emitted('falhou')).toEqual([['recusou']]);
+      expect(useAlert).not.toHaveBeenCalled();
+    });
+
+    it('keeps the usual warning when the server fails for another reason', async () => {
+      vi.useFakeTimers();
+      whatsappChannel.reauthorizeWhatsApp.mockRejectedValue(
+        Object.assign(new Error('Request failed with status code 500'), {
+          response: { status: 500, data: {} },
+        })
+      );
+      const wrapper = shallowMount(Reauthorize, {
+        props: { inbox: { id: 7, reauthorization_ids: EXISTING_CONFIG } },
+      });
+      await vi.runOnlyPendingTimersAsync();
+
+      const pending = wrapper.vm.requestAuthorization();
+      await vi.advanceTimersByTimeAsync(10 * 1000);
+      await pending;
+
+      expect(useAlert).toHaveBeenCalledWith('INBOX.REAUTHORIZE.ERROR');
+    });
+  });
+
   describe('when the inbox has no stored WhatsApp IDs', () => {
     it('reauthorizes a FINISH_ONLY_WABA with the WABA from the event', async () => {
       const wrapper = mountWith({});

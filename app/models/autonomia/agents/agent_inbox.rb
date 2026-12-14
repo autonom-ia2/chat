@@ -65,6 +65,8 @@ module Autonomia
       # Tenancy (defesa em profundidade): o runtime resolve o vínculo só por inbox_id
       # (Operate.eligible_agent_inbox), então um registro inconsistente cruzaria contas.
       validate :linked_records_must_belong_to_account
+      # #3306 — o agente que só responde comentários não entra em caixa por caminho nenhum.
+      validate :agente_atende_caixa, if: -> { deleted_at.nil? }
 
       # #1366 — o PONTO ÚNICO da parada automática: todo caminho que tira um vínculo da caixa passa por um destes dois
       # (arquivar: desvincular a área; destroy, abaixo: desconectar a porta, caixa apagada). Saiu o último, o agente
@@ -228,6 +230,10 @@ module Autonomia
 
           errors.add(association_name, 'must belong to the same account')
         end
+      end
+
+      def agente_atende_caixa
+        errors.add(:agent, 'only answers comments') if agent&.so_comentarios?
       end
 
       def parar_agente_sem_onde_trabalhar

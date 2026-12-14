@@ -55,7 +55,9 @@ Rails.application.config.filter_parameters += [
   :nascimento, :sexo, :placa, :bonus,
   # #3211 — o login e a senha do corretor na seguradora do agente contratado (POST agents/:agent_id/acesso_da_seguradora).
   # O filtro casa qualquer chave que contenha "login" ou "senha": em outro endpoint, só o log perde o valor.
-  :login, :senha
+  :login, :senha,
+  # #3273 — o `broker_id` da corretora na Justos (POST agents/:agent_id/acesso_da_seguradora); o CNPJ já sai pelo `:cnpj`.
+  :broker_id
 ]
 
 # #3043 — o CEP do segurado, só pela chave exata `cep`.

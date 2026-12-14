@@ -97,7 +97,7 @@ RSpec.describe Crm::Ai::HandoffExecutor do
     expect(entregar(prometida).status).not_to eq(:handed_off)
     marca = Crm::Entrega::Marca.dados(conversation.reload)
     expect(marca).to include('modo' => Crm::Entrega::Marca::SEGURANDO, 'motivo' => described_class::MOTIVO_DA_PROMESSA)
-    expect(Crm::Ai::HandoffDrainJob.new.send(:da_ia_do_crm_com_agente_nosso?, conversation, marca)).to be(false)
+    expect(Crm::Ai::HandoffDrainJob.new.send(:espera_que_o_agente_retomou?, conversation, marca)).to be(false)
   end
 
   it 'sem a flag, a promessa não muda nada (como antes)' do

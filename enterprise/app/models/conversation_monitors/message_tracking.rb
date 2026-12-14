@@ -62,6 +62,8 @@ module ConversationMonitors::MessageTracking
   # Fork (upgrade 4.19.1, #3119): skip the monitor queries on every message unless the account has monitors on.
   # The flags are in-memory bits, so accounts without the feature pay nothing on the message hot path.
   def monitors_enabled?
+    return false if importada? # Fork (#3326): an imported past message never enters a monitor.
+
     account = conversation&.account
     account.present? && ConversationMonitors::Configuration.enabled?(account)
   end

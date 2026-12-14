@@ -26,6 +26,11 @@
 # trava a pessoa da equipe: se já existe (a IA ou outro privado chegou antes), o envio segue e a marca de antes fica.
 # Recusa 4xx apaga só a marca deste envio; "pode ter saído" a mantém. A IA reserva a sua marca no Registro.
 #
+# Com botão (#3306): `modelo` ({ message:, texto: }, ComentariosIa::Mensagem) é a mensagem como a Meta recebe e o texto que
+# fica na conversa. A documentação da Meta não diz se o primeiro privado aceita botão: se ela o recusar, sai o `text`, que
+# diz o mesmo sem botão (nil quando não cabe, e aí a recusa vale). Só a recusa da mensagem tenta de novo: login, permissão e
+# limite de chamadas recusariam o texto também. `com_botao` no resultado diz qual das duas saiu.
+#
 # `comment` vem como a Graph ou o webhook mandam: { 'id', 'timestamp', 'parent_id', 'from' => { 'id', 'username' },
 # 'media' => { 'id' } }.
 class Crm::MetaAds::InstagramPrivateReply
@@ -33,12 +38,18 @@ class Crm::MetaAds::InstagramPrivateReply
   class Error < StandardError
     attr_reader :code, :meta_code, :meta_subcode, :meta_http
 
-    def initialize(code, meta_code: nil, meta_subcode: nil, meta_http: nil)
+    def initialize(code, meta_code: nil, meta_subcode: nil, meta_http: nil, unconfirmed: false)
       @code = code
+      @unconfirmed = unconfirmed
       @meta_code = meta_code
       @meta_subcode = meta_subcode
       @meta_http = meta_http
       super(code)
+    end
+
+    # A Meta não respondeu: o privado pode ter chegado.
+    def unconfirmed?
+      @unconfirmed
     end
   end
 
@@ -59,12 +70,20 @@ class Crm::MetaAds::InstagramPrivateReply
     text
   end
 
+  # A Meta recusou esta mensagem (4xx), e não a conta: nada saiu, e a mesma mensagem sem botão pode ser aceita.
+  def self.recusou_a_mensagem?(result)
+    return false if result.ok || result.network_error? || result.http_code.to_i >= 500
+    return false if result.scope_error? || result.token_invalid?
+
+    !Crm::MetaAds::ComentariosIa::LimiteDaMeta.limite?(codigo: result.error_code, http: result.http_code)
+  end
+
   def initialize(channel)
     @channel = channel
   end
 
-  def perform!(comment:, text:, actor:, user: nil, ad_id: nil)
-    text = self.class.valid_text!(text)
+  def perform!(comment:, text:, actor:, user: nil, ad_id: nil, modelo: nil) # rubocop:disable Metrics/ParameterLists -- o botão do privado (#3306)
+    text = self.class.valid_text!(text) unless modelo
     validate_comment!(comment)
     release_abandoned!(comment['id'])
     action = claim!(comment['id'], actor, user, ad_id)
@@ -74,10 +93,17 @@ class Crm::MetaAds::InstagramPrivateReply
       raise Error, 'private_reply_retry'
     end
 
-    result = send!(action, comment, text, person_id)
+    result, text, com_botao = send!(action, comment, person_id, text: text, modelo: modelo)
     confirm_safely!(action)
     accepted_safely!(action, result.data) if second_level?(comment)
-    record_safely!(action, comment, text, result.data, user)
+    record_safely!(action, comment, text, result.data, user).merge(recipient_id: result.data['recipient_id'], com_botao: com_botao)
+  end
+
+  # A conversa que a pessoa já tem aberta na caixa, como o recebimento do Direct escolhe; senão, uma nova.
+  def conversation_for(source_id, username)
+    contact_inbox = inbox.contact_inboxes.find_by(source_id: source_id) || new_contact_inbox(source_id, username)
+    existing = contact_inbox.conversations.where.not(status: :resolved).order(created_at: :desc).first
+    existing || ConversationBuilder.new(params: ActionController::Parameters.new({}), contact_inbox: contact_inbox).perform
   end
 
   private
@@ -95,9 +121,19 @@ class Crm::MetaAds::InstagramPrivateReply
     end
   end
 
-  def send!(action, comment, text, person_id)
-    result = Instagram::CommentsClient.new(@channel).private_reply(comment['id'], text)
-    return result if result.ok
+  # [a resposta da Meta, o texto que fica na conversa, se saiu com botão]
+  def deliver(comment, text, modelo)
+    client = Instagram::CommentsClient.new(@channel)
+    if modelo
+      result = client.private_reply(comment['id'], modelo[:message])
+      return [result, modelo[:texto], true] if text.nil? || !self.class.recusou_a_mensagem?(result)
+    end
+    [client.private_reply(comment['id'], text), text, false]
+  end
+
+  def send!(action, comment, person_id, **mensagem)
+    result, *enviado = deliver(comment, mensagem[:text], mensagem[:modelo])
+    return [result, *enviado] if result.ok
 
     if maybe_delivered?(result)
       action.fail!
@@ -106,7 +142,8 @@ class Crm::MetaAds::InstagramPrivateReply
       release_person!(person_id)
       refused_safely!(action, result) if second_level?(comment) && result.error_code
     end
-    raise Error.new(error_code(result), meta_code: result.error_code, meta_subcode: result.error_subcode, meta_http: result.http_code)
+    raise Error.new(error_code(result), meta_code: result.error_code, meta_subcode: result.error_subcode, meta_http: result.http_code,
+                                        unconfirmed: maybe_delivered?(result))
   end
 
   def second_level?(comment)
@@ -197,7 +234,7 @@ class Crm::MetaAds::InstagramPrivateReply
     conversation = conversation_for(sent['recipient_id'].to_s, comment.dig('from', 'username'))
     eco = Message.find_by(inbox_id: conversation.inbox_id, source_id: sent['message_id'])
     message = if eco
-                marcar!(eco, action)
+                marcar!(eco, action, text)
               else
                 conversation.messages.create!(
                   account_id: conversation.account_id, inbox_id: conversation.inbox_id, message_type: :outgoing, status: :sent,
@@ -215,18 +252,12 @@ class Crm::MetaAds::InstagramPrivateReply
     action.actor == registro::ACTOR ? { registro::MARCA => action.id } : {}
   end
 
-  # O eco do Instagram chegou antes e a mensagem dele é a que fica: a marca da IA entra nela também.
-  def marcar!(message, action)
+  # O eco do Instagram chegou antes e a mensagem dele é a que fica: a marca da IA entra nela também, com o texto que diz os
+  # botões (o eco da mensagem com botão não os traz).
+  def marcar!(message, action, text)
     marca = marca_da_ia(action)
-    message.update!(content_attributes: message.content_attributes.merge(marca)) if marca.present?
+    message.update!(content: text, content_attributes: message.content_attributes.merge(marca)) if marca.present?
     message
-  end
-
-  # A conversa que a pessoa já tem aberta na caixa, como o recebimento do Direct escolhe; senão, uma nova.
-  def conversation_for(source_id, username)
-    contact_inbox = inbox.contact_inboxes.find_by(source_id: source_id) || new_contact_inbox(source_id, username)
-    existing = contact_inbox.conversations.where.not(status: :resolved).order(created_at: :desc).first
-    existing || ConversationBuilder.new(params: ActionController::Parameters.new({}), contact_inbox: contact_inbox).perform
   end
 
   def new_contact_inbox(source_id, username)

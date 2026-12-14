@@ -32,6 +32,29 @@ describe AgentBotListener do
         listener.message_created(event)
       end
 
+      # #3794 (D14): o e-mail que entrou com mais de 24 h fica com a equipe.
+      it 'does not send a late email to the agent bot' do
+        create(:agent_bot_inbox, inbox: inbox, agent_bot: agent_bot)
+        atrasado = create(:message, message_type: 'incoming', account: account, inbox: inbox, conversation: conversation,
+                                    content_attributes: { Imap::EmailAtrasado::MARCA => true })
+
+        expect(AgentBots::WebhookJob).not_to receive(:perform_later)
+        listener.message_created(Events::Base.new(event_name, Time.zone.now, message: atrasado))
+      end
+
+      # #3332: a trava de grupo é só do agente da plataforma e das mensagens automáticas; o robô de fora segue recebendo.
+      it 'sends a WhatsApp group message to the external bot' do
+        group_inbox = create(:channel_api, account: account).inbox
+        contact = create(:contact, account: account, custom_attributes: { 'waha_whatsapp_chat_id' => '120363000000000000@g.us' })
+        contact_inbox = create(:contact_inbox, contact: contact, inbox: group_inbox, source_id: SecureRandom.uuid)
+        group = create(:conversation, account: account, inbox: group_inbox, contact: contact, contact_inbox: contact_inbox)
+        create(:agent_bot_inbox, inbox: group_inbox, agent_bot: agent_bot)
+        group_message = create(:message, message_type: 'incoming', account: account, inbox: group_inbox, conversation: group)
+
+        expect(AgentBots::WebhookJob).to receive(:perform_later).with(agent_bot.outgoing_url, hash_including(event: 'message_created'), any_args).once
+        listener.message_created(Events::Base.new(event_name, Time.zone.now, message: group_message))
+      end
+
       it 'does not send message to agent bot if url is empty' do
         agent_bot = create(:agent_bot, outgoing_url: '')
         create(:agent_bot_inbox, inbox: inbox, agent_bot: agent_bot)

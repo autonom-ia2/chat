@@ -672,7 +672,7 @@ RSpec.describe Autonomia::Agents::Tools::Native::InsuranceQuote do
     it 'limpa o registro quando as seguradoras voltam a cotar' do
       # Arrange
       conexao = ready_connection
-      conexao.record_insurers_pending_auth!(['5'], nomes: ['Allianz'])
+      conexao.record_insurers_pending_auth!({ '5' => 'Allianz' }, resolvidas: [])
       connector = instance_double(
         Autonomia::Insurance::Connector::Mock,
         quote_result: { 'status' => 'running', 'offers' => [offer('5', 'Allianz', 'quoted', 900.0)] }
@@ -684,6 +684,63 @@ RSpec.describe Autonomia::Agents::Tools::Native::InsuranceQuote do
 
       # Assert
       expect(conexao.reload.insurers_pending_auth).to be_nil
+    end
+
+    # #3702: o aviso é por seguradora. Uma cotação em que ela não entrou, ou ainda não respondeu, não o apaga.
+    it 'mantém o aviso quando a cotação seguinte não acionou aquela seguradora' do
+      # Arrange — a Allianz recusou antes; agora só a Porto entra (outro ramo, por exemplo)
+      conexao = ready_connection
+      conexao.record_insurers_pending_auth!({ '5' => 'Allianz' }, resolvidas: [])
+      connector = instance_double(
+        Autonomia::Insurance::Connector::Mock,
+        quote_result: { 'status' => 'running', 'offers' => [offer('8', 'Porto', 'quoted', 1200.0)] }
+      )
+      allow(Autonomia::Insurance::Connector).to receive(:client).and_return(connector)
+
+      # Act
+      tool.poll(handle: { 'quote_id' => 'abc:1' }, attempt: 1)
+
+      # Assert
+      pendentes = conexao.reload.insurers_pending_auth
+      expect(pendentes['codes']).to eq(['5'])
+      expect(pendentes['names']).to eq(['Allianz'])
+    end
+
+    it 'mantém o aviso enquanto a seguradora ainda está calculando' do
+      # Arrange
+      conexao = ready_connection
+      conexao.record_insurers_pending_auth!({ '5' => 'Allianz' }, resolvidas: [])
+      connector = instance_double(
+        Autonomia::Insurance::Connector::Mock,
+        quote_result: { 'status' => 'running', 'offers' => [offer('5', 'Allianz', 'running')] }
+      )
+      allow(Autonomia::Insurance::Connector).to receive(:client).and_return(connector)
+
+      # Act
+      tool.poll(handle: { 'quote_id' => 'abc:1' }, attempt: 1)
+
+      # Assert
+      expect(conexao.reload.insurers_pending_auth['codes']).to eq(['5'])
+    end
+
+    it 'soma a recusa nova à que já estava, e tira só a que voltou a cotar' do
+      # Arrange
+      conexao = ready_connection
+      conexao.record_insurers_pending_auth!({ '5' => 'Allianz', '9' => 'Sancor' }, resolvidas: [])
+      connector = instance_double(
+        Autonomia::Insurance::Connector::Mock,
+        quote_result: { 'status' => 'running',
+                        'offers' => [offer('5', 'Allianz', 'declined'), offer('7', 'Tokio', 'auth_required')] }
+      )
+      allow(Autonomia::Insurance::Connector).to receive(:client).and_return(connector)
+
+      # Act
+      tool.poll(handle: { 'quote_id' => 'abc:1' }, attempt: 1)
+
+      # Assert
+      pendentes = conexao.reload.insurers_pending_auth
+      expect(pendentes['codes']).to eq(%w[7 9])
+      expect(pendentes['names']).to contain_exactly('Sancor', 'Tokio')
     end
   end
 

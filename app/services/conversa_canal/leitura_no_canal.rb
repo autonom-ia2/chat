@@ -103,6 +103,8 @@ class ConversaCanal::LeituraNoCanal
     sessao = canal.additional_attributes.to_h['session']
     chat_id = Waha::ContactChatId.primary(@conversation.contact, contact_inbox: @conversation.contact_inbox).to_s
     return false if sessao.blank? || chat_id.exclude?(JID_SEPARATOR)
+    # Um membro está reconectando, e o celular ainda não foi conferido (#3326).
+    return false if Waha::Conexao.conector_desligado?(@conversation.inbox_id)
     return false if Crm::WhatsappGroupDetector.group_conversation?(@conversation)
 
     (@waha_client || ConversaCanal::ClienteDoMotor.para(canal)).send_seen(session: sessao, chat_id: chat_id, timeout: TIMEOUT)

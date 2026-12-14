@@ -1,6 +1,7 @@
 <script setup>
 import { computed, nextTick, ref, useTemplateRef } from 'vue';
 import { useI18n } from 'vue-i18n';
+import { useMessageFormatter } from 'shared/composables/useMessageFormatter';
 import Button from 'dashboard/components-next/button/Button.vue';
 import { quandoRelativo } from '../../ficha/formatos';
 import { useIdioma } from '../../ficha/idioma';
@@ -51,6 +52,7 @@ const TONS = {
 };
 
 const { t } = useI18n();
+const { getPlainText } = useMessageFormatter();
 const idioma = useIdioma();
 const ra = (chave, valores) =>
   t(`RELACIONAMENTOS_FICHA.CONVERSAS.${chave}`, valores);
@@ -75,8 +77,9 @@ const ultimas = computed(() =>
     situacao: situacaoDeConversaConhecida(conversa.situacao),
   }))
 );
+// #3330: sem os sinais da formatação (*negrito*), como na lista de conversas.
 const trechoDa = conversa => {
-  const trecho = conversa.trecho || ra('SEM_TRECHO');
+  const trecho = getPlainText(conversa.trecho || '').trim() || ra('SEM_TRECHO');
   return conversa.pessoa
     ? ra('DE', { pessoa: conversa.pessoa, trecho })
     : trecho;

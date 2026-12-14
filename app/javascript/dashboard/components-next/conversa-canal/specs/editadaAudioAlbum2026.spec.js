@@ -257,7 +257,7 @@ describe('álbum (#1702)', () => {
               el.innerHTML = value;
             },
           },
-          stubs: { BaseBubble: BalaoFalso, GalleryView: true },
+          stubs: { BaseBubble: BalaoFalso, GaleriaDaConversa: true },
         },
       }
     );

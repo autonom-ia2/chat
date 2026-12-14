@@ -101,24 +101,27 @@ RSpec.describe 'WhatsApp Híbrido pause API', type: :request do
 
   it 'lists other WhatsApp API inboxes on the same number' do
     api = Channel::Api.create!(account: account, additional_attributes: { 'provider' => 'waha', 'session' => '551199993846' })
-    create(:inbox, account: account, channel: api, name: 'Vendas WhatsApp')
+    vendas = create(:inbox, account: account, channel: api, name: 'Vendas WhatsApp')
     allow(client).to receive(:get_session).and_return(working)
     allow(client).to receive(:list_sessions).and_return([{ 'name' => '551199993846', 'status' => 'WORKING' }])
 
     get base, headers: admin.create_new_auth_token, as: :json
 
-    expect(response.parsed_body).to include('same_number_inboxes' => ['Vendas WhatsApp'], 'paused' => false)
+    # #3762: id junto do nome, para a aba levar direto ao outro canal.
+    expect(response.parsed_body).to include('same_number_inboxes' => [{ 'id' => vendas.id, 'nome' => 'Vendas WhatsApp' }],
+                                            'paused' => false)
   end
 
   it 'warns before connecting, when there is no connection yet' do
     connection.delete
     api = Channel::Api.create!(account: account, additional_attributes: { 'provider' => 'waha', 'session' => '5511999993846' })
-    create(:inbox, account: account, channel: api, name: 'Atendimento WhatsApp')
+    atendimento = create(:inbox, account: account, channel: api, name: 'Atendimento WhatsApp')
     allow(client).to receive(:list_sessions).and_return([{ 'name' => '5511999993846', 'status' => 'WORKING' }])
 
     get base, headers: admin.create_new_auth_token, as: :json
 
-    expect(response.parsed_body).to include('status' => 'not_connected', 'same_number_inboxes' => ['Atendimento WhatsApp'])
+    expect(response.parsed_body).to include('status' => 'not_connected',
+                                            'same_number_inboxes' => [{ 'id' => atendimento.id, 'nome' => 'Atendimento WhatsApp' }])
   end
 
   it 'asks to try again in a few seconds when a paused session is still starting, without logging out' do
@@ -143,6 +146,18 @@ RSpec.describe 'WhatsApp Híbrido pause API', type: :request do
 
     expect(response.parsed_body).to eq('error' => 'waking')
     expect(client).not_to have_received(:logout_session)
+    expect(connection.reload).to be_paused
+  end
+
+  # #3407: a aba espera o motor voltar e retoma sozinha; a pausa fica até lá.
+  it 'resume with an engine that does not answer: keeps the pause and tells the tab to wait' do
+    connection.update!(paused_at: Time.current, status: 'disconnected')
+    allow(client).to receive(:get_session).and_raise(Waha::Client::Timeout, 'timeout')
+
+    post "#{base}/resume", headers: admin.create_new_auth_token, as: :json
+
+    expect(response).to have_http_status(:service_unavailable)
+    expect(response.parsed_body).to eq('error' => 'engine_unavailable')
     expect(connection.reload).to be_paused
   end
 end

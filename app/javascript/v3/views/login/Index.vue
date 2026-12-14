@@ -575,7 +575,7 @@ export default {
           >
             <p v-if="!globalConfig.disableUserProfileUpdate">
               <router-link
-                to="auth/reset/password"
+                :to="{ name: 'auth_reset_password' }"
                 class="text-sm text-link"
                 tabindex="4"
               >

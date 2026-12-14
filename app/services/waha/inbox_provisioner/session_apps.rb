@@ -48,7 +48,8 @@ class Waha::InboxProvisioner::SessionApps
       linkPreview: 'OFF',
       groups: 'OFF',
       templates: {},
-      commands: { server: true, queue: true },
+      # Desligados na caixa nova (#3325): o painel não usa nenhum dos dois.
+      commands: { server: false, queue: false },
       conversations: {
         markAsRead: true,
         syncMessageStatus: true,

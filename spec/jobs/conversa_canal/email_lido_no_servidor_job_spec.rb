@@ -32,7 +32,7 @@ describe ConversaCanal::EmailLidoNoServidorJob do
   before do
     account.enable_features!(ConversaCanal::EmailLido::FLAG)
     limpar_redis
-    allow(Net::IMAP).to receive(:new).and_return(imap)
+    allow(EmailConexao::ServidorInformado).to receive(:imap).and_return(imap)
     allow(imap).to receive_messages(authenticate: nil, select: nil, logout: nil, disconnect: nil)
     allow(ConversaCanal::EmailLidoNoServidor).to receive(:new).and_return(servico)
     allow(ChatwootExceptionTracker).to receive(:new).and_return(tracker)
@@ -60,7 +60,7 @@ describe ConversaCanal::EmailLidoNoServidorJob do
 
       described_class.perform_now(inbox)
 
-      expect(Net::IMAP).to have_received(:new).once
+      expect(EmailConexao::ServidorInformado).to have_received(:imap).once
       expect(servico).to have_received(:marcar_lido).with(imap).once
       expect(servico).to have_received(:marcar_nao_lida).with(imap).once
       expect(fila.pendente?).to be(false)
@@ -70,7 +70,7 @@ describe ConversaCanal::EmailLidoNoServidorJob do
     it 'fila vazia: nem conecta' do
       described_class.perform_now(inbox)
 
-      expect(Net::IMAP).not_to have_received(:new)
+      expect(EmailConexao::ServidorInformado).not_to have_received(:imap)
     end
 
     it 'teto de conversas por conexão: o resto vai num job novo' do
@@ -90,7 +90,7 @@ describe ConversaCanal::EmailLidoNoServidorJob do
 
       described_class.perform_now(Inbox.find(inbox.id))
 
-      expect(Net::IMAP).not_to have_received(:new)
+      expect(EmailConexao::ServidorInformado).not_to have_received(:imap)
       expect(fila.pendente?).to be(false)
     end
   end
@@ -330,7 +330,7 @@ describe ConversaCanal::EmailLidoNoServidorJob do
       allow(imap).to receive(:authenticate).and_raise(Net::IMAP::NoResponseError.new(resposta('NO', 'Invalid credentials')))
 
       expect { perform_enqueued_jobs { described_class.perform_later(inbox) } }.not_to raise_error
-      expect(Net::IMAP).to have_received(:new).once
+      expect(EmailConexao::ServidorInformado).to have_received(:imap).once
       expect(tracker).to have_received(:capture_exception).once
       expect(fila.pendente?).to be(false)
     end

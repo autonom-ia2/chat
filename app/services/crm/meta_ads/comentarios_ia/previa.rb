@@ -22,20 +22,27 @@
 #   nenhum dos dois: a tela mostra a mensagem e a frase do dono. O assunto proibido do dono (`assunto_proibido`) dá o
 #   exemplo `dono`: um comentário que ficaria com ele. O que o dono escreveu antes (ficha, nota, mensagem) vem do
 #   cuidado gravado (`base`).
+# - #3306: com a resposta no comentário, também `publico`: a primeira pergunta do post que a IA responderia ali, com a
+#   resposta (`answer`), ou nil. A que o agente não sabe responder não vira exemplo, e depois de ESCRITAS_DO_PUBLICO ele para
+#   de tentar. Sem o privado, `recebe` é nil: ninguém receberia.
 class Crm::MetaAds::ComentariosIa::Previa
   LIMITE = 10
   RECEBE = %w[private price].freeze
   NAO_SE_APLICA = %w[no_reply].freeze
   AMOSTRA = { sample: true }.freeze
+  PUBLICO = Crm::MetaAds::ComentariosIa::Classificador::NO_COMENTARIO
+  ESCRITAS_DO_PUBLICO = 2
 
-  # base: o cuidado gravado (ou nil). escrita: { assunto_proibido:, tom: }, o que o dono escreveu agora no passo 2, só
-  # com a escrita.
-  def initialize(account:, fonte:, para_quem:, base: nil, escrita: {})
+  # base: o cuidado gravado (ou nil). escrita: { assunto_proibido:, tom:, message: }, o que o dono escreveu agora na tela, só
+  # com a escrita (sem `message`, vale a gravada). quem (#3306): { modes:, agent_id: } e como o privado chega
+  # (ComoEntregaOPrivado) da tela, só os que vieram; o resto, do cuidado gravado.
+  def initialize(account:, fonte:, para_quem:, base: nil, escrita: {}, quem: {}) # rubocop:disable Metrics/ParameterLists -- o rascunho da tela inteiro
     @account = account
+    @quem = quem
     @fonte = fonte
     @para_quem = para_quem.to_s.strip
     @base = base
-    @escrita = escrita.slice(:assunto_proibido, :tom).transform_values { |valor| valor.to_s.strip.presence }
+    @escrita = escrita.slice(:assunto_proibido, :tom, :message).transform_values { |valor| valor.to_s.strip.presence }
   end
 
   def call
@@ -53,21 +60,25 @@ class Crm::MetaAds::ComentariosIa::Previa
   private
 
   def exemplos(linhas)
-    achados = {}
-    linhas.each do |linha|
-      break if completos?(achados)
+    achados = procurar(linhas)
+    previa = { status: 'ready', recebe: (achados[:recebe] || AMOSTRA if care.no_privado?), nao: achados[:nao] }
+    previa[:dono] = achados[:dono] if escreve?
+    care.no_comentario? ? previa.merge(publico: achados[:publico]) : previa
+  end
+
+  # Para assim que tem um exemplo de cada tipo procurado.
+  def procurar(linhas)
+    linhas.each_with_object({}) do |linha, achados|
+      break achados if procurados.all? { |tipo| achados.key?(tipo) }
 
       anotar(achados, linha)
     end
-    previa = { status: 'ready', recebe: achados[:recebe] || AMOSTRA, nao: achados[:nao] }
-    escreve? ? previa.merge(dono: achados[:dono]) : previa
   end
 
   # Com a escrita e o assunto proibido, a prévia também procura um comentário sobre ele, até o LIMITE.
-  def completos?(achados)
-    return false unless achados.key?(:recebe) && achados.key?(:nao)
-
-    achados.key?(:dono) || !escreve? || care.assunto_proibido.blank?
+  def procurados
+    @procurados ||= [(:recebe if care.no_privado?), :nao, (:publico if care.no_comentario?),
+                     (:dono if escreve? && care.assunto_proibido.present?)].compact
   end
 
   # O primeiro comentário de cada tipo vira o exemplo.
@@ -75,8 +86,18 @@ class Crm::MetaAds::ComentariosIa::Previa
     decisao = classificador(linha).decidir!(linha[:text])
     tipo = tipo(decisao)
     return if tipo.nil? || achados.key?(tipo)
+    return anotar_publico(achados, linha) if tipo == :publico
 
     achados[tipo] = tipo == :recebe ? com_a_escrita(exemplo(linha), linha, decisao) : exemplo(linha)
+  end
+
+  # #3306: a pergunta que o agente sabe responder no próprio comentário, com a resposta. Esgotadas as tentativas, nil.
+  def anotar_publico(achados, linha)
+    @escritas_do_publico = @escritas_do_publico.to_i + 1
+    resposta = escrita(linha).textos(PUBLICO, comentario: linha[:text])[:publico]
+    return achados[:publico] = exemplo(linha).merge(answer: resposta) if resposta
+
+    achados[:publico] = nil if @escritas_do_publico >= ESCRITAS_DO_PUBLICO
   end
 
   # #2458: o que a IA escreveria para o comentário que recebe, como o motor.
@@ -87,12 +108,22 @@ class Crm::MetaAds::ComentariosIa::Previa
     return exemplo.merge(kept_for_owner: true) if textos.key?(:dono)
     return exemplo if textos.empty?
 
-    exemplo.merge(written: { dm: textos[:privado], comment: textos[:publico] })
+    exemplo.merge(written: { dm: privado_que_sai(textos[:privado], linha), comment: textos[:publico] })
+  end
+
+  # A mesma escolha do motor (Mensagem): o escrito que não cabe com o convite e os botões dá lugar à mensagem do dono. Em só
+  # para quem segue, a IA não escreve o privado.
+  def privado_que_sai(escrito, linha)
+    escrito && Crm::MetaAds::ComentariosIa::Mensagem.new(care, network: linha[:network], channel: caixa(linha)&.channel).corpo(escrito)
+  end
+
+  def caixa(linha)
+    Inbox.find_by(id: linha[:inbox_id], account_id: @account.id)
   end
 
   def escrita(linha)
     Crm::MetaAds::ComentariosIa::Escrita.new(
-      care: care, inbox: Inbox.find_by(id: linha[:inbox_id], account_id: @account.id), legenda: @fonte.legenda,
+      care: care, inbox: caixa(linha), legenda: @fonte.legenda,
       foto: Crm::MetaAds::ComentariosIa::Foto.texto_para_ia(@account, linha[:network], linha[:post_id])
     )
   end
@@ -109,11 +140,14 @@ class Crm::MetaAds::ComentariosIa::Previa
 
     resposta = linha[:respostas].first
     tipo = tipo(classificador(linha).decidir!(resposta[:text], pai: linha[:text]))
-    tipo && { author: resposta[:author], text: resposta[:text], network: linha[:network], kind: tipo.to_s, parent: exemplo(linha) }
+    return if tipo.nil? || tipo == :publico
+
+    { author: resposta[:author], text: resposta[:text], network: linha[:network], kind: tipo.to_s, parent: exemplo(linha) }
   end
 
   def tipo(decisao)
     return :recebe if RECEBE.include?(decisao)
+    return :publico if decisao == PUBLICO
     return :dono if decisao == Crm::MetaAds::ComentariosIa::Classificador::DONO
 
     :nao if NAO_SE_APLICA.include?(decisao)
@@ -134,13 +168,20 @@ class Crm::MetaAds::ComentariosIa::Previa
 
   # Com a escrita, o que o dono já escreveu (ficha, nota, mensagem, preço) e o que escreveu agora no passo 2.
   def care
-    @care ||= Crm::MetaAdsCommentCare.new(account: @account, para_quem: @para_quem, **do_dono)
+    @care ||= Crm::MetaAdsCommentCare.new(account: @account, para_quem: @para_quem, **do_dono, **quem_responde)
+  end
+
+  # O arquivo entra pelo que já foi enviado: nada é gravado aqui.
+  def quem_responde
+    gravado = @base&.slice(:modes, :agent_id, :delivery, :invite_text, :button).to_h.symbolize_keys
+    gravado[:file] = @base.file.blob if @base&.file&.attached?
+    gravado.merge(@quem)
   end
 
   def do_dono
     return {} unless escreve?
 
     gravado = @base&.slice(:offer, :note, :message, :price_reply, :phrases).to_h.symbolize_keys
-    gravado.merge(assunto_proibido: @escrita[:assunto_proibido], tom: @escrita[:tom])
+    gravado.merge(assunto_proibido: nil, tom: nil, **@escrita)
   end
 end

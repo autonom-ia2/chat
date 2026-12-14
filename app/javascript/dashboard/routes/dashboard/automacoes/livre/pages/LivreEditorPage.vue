@@ -18,6 +18,9 @@ import LivreSeletorPasso from '../components/LivreSeletorPasso.vue';
 import LivreAlterar from '../components/LivreAlterar.vue';
 import LivreLigar from '../components/LivreLigar.vue';
 import LivreConfirmarLigar from '../components/LivreConfirmarLigar.vue';
+import LivreAvisoDeHorario from '../components/LivreAvisoDeHorario.vue';
+import LivreAvisoDeValor from '../components/LivreAvisoDeValor.vue';
+import LivreAvisoSemAcesso from '../components/LivreAvisoSemAcesso.vue';
 import LivreHistorico from '../components/LivreHistorico.vue';
 import LivreEnsaio from '../components/LivreEnsaio.vue';
 import LivrePortas from '../components/LivrePortas.vue';
@@ -42,6 +45,18 @@ import {
   tirarPasso,
   trocarPasso,
 } from '../receita';
+import {
+  caminhoDaChave,
+  colocar,
+  filhasDe,
+  grupoEditavel,
+  noCaminho,
+  porGrupo,
+  tirar as tirarCondicao,
+  tirarGrupo,
+  trocarModoDoGrupo,
+  trocarModoDoTopo,
+} from '../condicoes';
 import { gatilhoDaUrl } from '../gatilhoDaUrl';
 import {
   TIPO as EM_OUTRO_REGISTRO,
@@ -294,12 +309,28 @@ const itemDaUrl = chave => {
     if (!r.gatilho) return null;
     const resto = chave.slice('condicao@'.length);
     const gatilho = r.gatilho.tipo;
-    if (resto === 'novo')
-      return { tipo: 'condicao', indice: -1, gatilho, valor: null };
-    const indice = Number(resto);
-    return filtros[indice]
-      ? { tipo: 'condicao', indice, gatilho, valor: filtros[indice] }
-      : null;
+    const onde = caminhoDaChave(resto);
+    if (!onde) return null;
+    const { caminho, grupo } = onde;
+    // A linha nova de um grupo que existe (3.novo) ou a primeira de um grupo
+    // novo (grupo): sem valor, a tela começa a condição do zero.
+    const nova = caminho.at(-1) < 0;
+    const valor = nova ? null : noCaminho(filtros, caminho);
+    const grupoDe =
+      caminho.length === 2 ? noCaminho(filtros, [caminho[0]]) : null;
+    if (caminho.length === 2 && !grupoEditavel(grupoDe)) return null;
+    if (!nova && !valor) return null;
+    return {
+      tipo: 'condicao',
+      indice: caminho[0],
+      caminho,
+      grupo: Boolean(grupo),
+      // A última linha de um grupo: tirar leva o grupo junto.
+      ultimaDoGrupo:
+        !nova && caminho.length === 2 && filhasDe(grupoDe).length === 1,
+      gatilho,
+      valor,
+    };
   }
   const passo = acharPasso(r.passos, chave);
   return passo ? { tipo: 'passo', valor: passo } : null;
@@ -347,7 +378,15 @@ const comFiltros = (r, filtros) => {
   return { ...r, gatilho: filtros.length ? { ...gatilho, filtros } : gatilho };
 };
 
-const receitaDoSalvar = ({ tipo, indice, novo, listaId, valor }) => {
+const receitaDoSalvar = ({
+  tipo,
+  indice,
+  caminho,
+  grupo,
+  novo,
+  listaId,
+  valor,
+}) => {
   const r = receita.value;
   if (tipo === 'gatilho') {
     // O gatilho do painel é inteiro: trocar o tipo não traz de volta a etapa
@@ -357,11 +396,10 @@ const receitaDoSalvar = ({ tipo, indice, novo, listaId, valor }) => {
   }
   if (tipo === 'condicao') {
     const filtros = filtrosDe(r);
+    const onde = caminho || [indice];
     return comFiltros(
       r,
-      indice < 0
-        ? [...filtros, valor]
-        : filtros.map((item, i) => (i === indice ? valor : item))
+      grupo ? porGrupo(filtros, valor) : colocar(filtros, onde, valor)
     );
   }
   if (novo)
@@ -369,13 +407,10 @@ const receitaDoSalvar = ({ tipo, indice, novo, listaId, valor }) => {
   return { ...r, passos: trocarPasso(r.passos, valor) };
 };
 
-const receitaDoTirar = ({ tipo, indice, valor }) => {
+const receitaDoTirar = ({ tipo, indice, caminho, valor }) => {
   const r = receita.value;
   if (tipo === 'condicao')
-    return comFiltros(
-      r,
-      filtrosDe(r).filter((_, i) => i !== indice)
-    );
+    return comFiltros(r, tirarCondicao(filtrosDe(r), caminho || [indice]));
   return { ...r, passos: tirarPasso(r.passos, valor.id) };
 };
 
@@ -388,6 +423,24 @@ const salvar = async item => {
 const tirar = async item => {
   if (await editor.aplicar(receitaDoTirar(item))) alterar.value?.fechar();
 };
+
+// #3482: a escolha "todas / pelo menos uma" do topo ou de um grupo vale na hora,
+// como o resto do rascunho (vira versão no "Salvar tudo").
+const mudarModo = ({ onde, modo }) => {
+  const filtros = filtrosDe(receita.value);
+  return editor.aplicar(
+    comFiltros(
+      receita.value,
+      onde === 'topo'
+        ? trocarModoDoTopo(filtros, modo)
+        : trocarModoDoGrupo(filtros, onde, modo)
+    )
+  );
+};
+const tirarGrupoInteiro = indice =>
+  editor.aplicar(
+    comFiltros(receita.value, tirarGrupo(filtrosDe(receita.value), indice))
+  );
 
 // O que só está na tela: a nova antes de guardar, ou o rascunho da salva.
 // Sair sem salvar perde isso, então a tela pergunta antes.
@@ -463,8 +516,21 @@ const carregarCustos = async id => {
 // #2574 (F5.4): ligar a que manda mensagem, avisa a equipe ou usa IA pede
 // confirmação, com o custo; a que não faz nada disso liga direto.
 const confirmarLigar = ref(null);
+// #3471: a que olha "dentro do horário" numa caixa sem horário também pede o
+// aviso, com o caminho até o horário da caixa (a nova só o recebe depois de
+// guardada: o servidor é quem sabe o horário de cada caixa).
+const semHorario = computed(() => automacao.value?.sem_horario || []);
+// #3474: o filtro de anúncio ou etiqueta que a conta não tem nunca casa; o servidor
+// diz quais depois de guardar, e o aviso mostra o que escolher.
+const semCorrespondencia = computed(
+  () => automacao.value?.sem_correspondencia || []
+);
+// #3477: quem ligou não pode ver um valor protegido que uma condição usa: ela dá
+// "não", e só quem tem a permissão resolve ligando de novo.
+const semAcesso = computed(() => automacao.value?.sem_acesso || []);
 const pedirLigar = () => {
-  if (oQueLigarFaz(receita.value).pede) confirmarLigar.value?.abrir();
+  if (oQueLigarFaz(receita.value).pede || semHorario.value.length)
+    confirmarLigar.value?.abrir();
   else editor.ligar();
 };
 
@@ -472,7 +538,10 @@ const pedirLigar = () => {
 // "Tentar de novo", como na lista.
 const carregarTudo = async () => {
   try {
-    await Promise.all([carregarCatalogo(), editor.carregar(route.params.id)]);
+    await Promise.all([
+      carregarCatalogo({ renovarAnuncios: true }),
+      editor.carregar(route.params.id),
+    ]);
   } catch {
     estado.value = 'erro';
     return;
@@ -654,6 +723,13 @@ onMounted(() => {
             </ul>
           </div>
 
+          <LivreAvisoDeHorario v-if="semHorario.length" :caixas="semHorario" />
+          <LivreAvisoSemAcesso v-if="semAcesso.length" :tipos="semAcesso" />
+          <LivreAvisoDeValor
+            v-if="semCorrespondencia.length"
+            :avisos="semCorrespondencia"
+          />
+
           <LivrePortas
             v-if="portas && catalogo"
             :receitas="catalogo.receitas"
@@ -674,6 +750,8 @@ onMounted(() => {
                 :tudo="tudo"
                 @alterar="chave => mudarUrl({ alterar: chave })"
                 @inserir="inserir"
+                @modo="mudarModo"
+                @tirar-grupo="tirarGrupoInteiro"
               />
               <Button
                 data-mostrar-tudo
@@ -787,6 +865,7 @@ onMounted(() => {
             ref="confirmarLigar"
             :receita="receita"
             :custos="custos"
+            :sem-horario="semHorario"
             @ligar="editor.ligar"
           />
         </template>

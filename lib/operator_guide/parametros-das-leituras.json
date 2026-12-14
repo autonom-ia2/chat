@@ -501,6 +501,7 @@
     "controller": "api/v1/accounts/calls#index",
     "parametros": [
       "agent_id",
+      "agente_ia",
       "direction",
       "inbox_id",
       "page",
@@ -1147,6 +1148,10 @@
     "controller": "api/v1/accounts/conversa_canal/pastas_do_email#show",
     "parametros": []
   },
+  "conversas_fixadas": {
+    "controller": "api/v1/accounts/conversas_fixadas#index",
+    "parametros": []
+  },
   "conversations": {
     "controller": "api/v1/accounts/conversations#index",
     "parametros": [
@@ -1156,6 +1161,7 @@
       "da_ia",
       "desde_dias",
       "esperando_min",
+      "fixadas_primeiro",
       "inbox_id",
       "labels",
       "no_funil",
@@ -1186,6 +1192,7 @@
     "parametros": [
       "after",
       "before",
+      "by_date",
       "filter_internal_messages"
     ]
   },
@@ -1195,6 +1202,10 @@
   },
   "conversations/:conversation_id/passar_para": {
     "controller": "api/v1/accounts/conversations/passar_para#show",
+    "parametros": []
+  },
+  "conversations/:conversation_id/pessoas_do_grupo": {
+    "controller": "api/v1/accounts/conversations/pessoas_do_grupo#show",
     "parametros": []
   },
   "conversations/:id": {
@@ -1224,6 +1235,7 @@
       "da_ia",
       "desde_dias",
       "esperando_min",
+      "fixadas_primeiro",
       "inbox_id",
       "labels",
       "no_funil",
@@ -1246,6 +1258,7 @@
       "da_ia",
       "desde_dias",
       "esperando_min",
+      "fixadas_primeiro",
       "inbox_id",
       "labels",
       "no_funil",
@@ -2046,6 +2059,12 @@
     "controller": "api/v1/accounts/email_campaigns/templates#show",
     "parametros": []
   },
+  "email_descoberta": {
+    "controller": "api/v1/accounts/email_descobertas#show",
+    "parametros": [
+      "email"
+    ]
+  },
   "email_oauth_apps/:provider": {
     "controller": "api/v1/accounts/email_oauth_apps#show",
     "parametros": []
@@ -2670,6 +2689,7 @@
   "seus_posts": {
     "controller": "api/v1/accounts/seus_posts#index",
     "parametros": [
+      "atualizar",
       "days",
       "perfil"
     ]
@@ -2758,6 +2778,10 @@
   },
   "waha_inboxes/:inbox_id/status": {
     "controller": "api/v1/accounts/waha_inboxes#status",
+    "parametros": []
+  },
+  "waha_member_connections/:inbox_id/connection": {
+    "controller": "api/v1/accounts/waha_member_connections#connection",
     "parametros": []
   },
   "webhooks": {

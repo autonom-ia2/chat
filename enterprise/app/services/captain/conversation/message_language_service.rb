@@ -58,7 +58,8 @@ class Captain::Conversation::MessageLanguageService
 
   # Email auto replies are left out, so out-of-office messages cannot pick the reply language.
   def recent_detected_messages
-    conversation.messages.captain_response_triggering.where(content_type: %w[text incoming_email]).where.not(content: [nil, ''])
+    conversation.messages.sem_importadas.captain_response_triggering
+                .where(content_type: %w[text incoming_email]).where.not(content: [nil, ''])
                 .reorder(id: :desc).limit(RECENT_MESSAGES).select { |recent_message| recent_message.source_language.present? }
   end
 end

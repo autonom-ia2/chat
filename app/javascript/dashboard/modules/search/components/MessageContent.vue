@@ -3,6 +3,7 @@ import { computed } from 'vue';
 import { useI18n } from 'vue-i18n';
 import { useMessageFormatter } from 'shared/composables/useMessageFormatter';
 import { useExpandableContent } from 'shared/composables/useExpandableContent';
+import { useTextoDoGrupo } from 'dashboard/components-next/conversa-canal/nomeNoGrupo';
 
 const props = defineProps({
   author: {
@@ -21,6 +22,8 @@ const props = defineProps({
 
 const { t } = useI18n();
 const { getPlainText } = useMessageFormatter();
+// #3329: no grupo, só o nome de quem falou, sem o código do WhatsApp.
+const textoDoGrupo = useTextoDoGrupo();
 
 const { contentElement, showReadMore, showReadLess, toggleExpanded } =
   useExpandableContent();
@@ -38,7 +41,7 @@ const messageContent = computed(() => {
   // We perform search on either content, email subject, or transcribed text
   // (voice-note attachments)
   if (props.message.content) {
-    return props.message.content;
+    return textoDoGrupo(props.message);
   }
 
   const { email = {} } = props.message.contentAttributes || {};

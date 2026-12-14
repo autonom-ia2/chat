@@ -11,8 +11,10 @@
     { key: "users", label: t("super_admin.accounts.users"), icon: "i-lucide-users", count: users_count },
     ({ key: "features", label: t("super_admin.features.title"), icon: "i-lucide-toggle-right" } if fields["all_features"]),
     ({ key: "captain", label: t("super_admin.accounts.captain_models"), icon: "i-lucide-sparkles" } if fields["captain_models"]),
-    # Fork: Prospecção, Seguros e Carteira, ligados por conta.
+    # Fork: Prospecção, Seguros, Carteira e grupos do WhatsApp, ligados por conta.
     { key: "autonomia", label: t("super_admin.accounts.autonomia"), icon: "i-lucide-briefcase" },
+    # #3719 PR 5b: o plano de cada agente cobrado, as ações e o histórico de aceites.
+    { key: "agentes_cobrados", label: t("super_admin.agentes_cobrados.title"), icon: "i-lucide-receipt" },
     { key: "maintenance", label: t("super_admin.accounts.maintenance"), icon: "i-lucide-wrench" }
   ].compact
   active = active_tab(tabs)
@@ -37,11 +39,10 @@
 <div role="tabpanel" id="panel-overview" aria-labelledby="tab-overview" data-tab-panel="overview" <%= "hidden" unless active == "overview" %>>
   <div class="space-y-6 pt-6">
     <%= render "card", title: t("super_admin.record.profile") do %>
-      <%# Fork (upgrade 4.19.1, #3119): the agents niche (#1429) and, outside Enterprise, the Instagram flag stay on the page. %>
+      <%# Fork (upgrade 4.19.1, #3119): the agents niche (#1429) stays on the page. %>
       <%# #3270: and the hired agents release (contratados_liberados). %>
       <%= render "attributes", page: page, attributes: fields.values_at("id", "name", "locale", "status", "created_at", "updated_at",
-                                                                         "agents_niche", "contratados_liberados",
-                                                                         "feature_instagram_assisted_onboarding").compact %>
+                                                                         "agents_niche", "contratados_liberados").compact %>
     <% end %>
 
     <div class="grid grid-cols-1 items-start gap-6 lg:grid-cols-[repeat(auto-fit,minmax(20rem,1fr))]">
@@ -103,10 +104,15 @@
 
 <div role="tabpanel" id="panel-autonomia" aria-labelledby="tab-autonomia" data-tab-panel="autonomia" <%= "hidden" unless active == "autonomia" %>>
   <div class="rounded-xl border border-n-weak bg-n-solid-1 mt-6 divide-y divide-n-weak">
-    <% %w[toggle_prospecting toggle_prospecting_research toggle_prospecting_score_engine toggle_insurance toggle_insurance_ramos toggle_carteira].each do |toggle| %>
+    <% %w[toggle_prospecting toggle_prospecting_research toggle_prospecting_score_engine toggle_insurance toggle_insurance_ramos toggle_carteira
+          toggle_whatsapp_groups].each do |toggle| %>
       <%= render toggle, page: page, namespace: namespace %>
     <% end %>
   </div>
+</div>
+
+<div role="tabpanel" id="panel-agentes_cobrados" aria-labelledby="tab-agentes_cobrados" data-tab-panel="agentes_cobrados" <%= "hidden" unless active == "agentes_cobrados" %>>
+  <%= render "agentes_cobrados", account: account %>
 </div>
 
 <div role="tabpanel" id="panel-maintenance"

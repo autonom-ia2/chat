@@ -61,7 +61,7 @@ O servidor decide entre três caminhos, nesta ordem:
   "language": "pt-BR",
   "period_days": 7,
   "currency": "BRL",
-  "totals": { "spend": 1200.0, "conversations": 40, "quotes": 9, "open_quotes": 6, "sales": 2,
+  "totals": { "spend": 1200.0, "conversation_spend": 1200.0, "other_spend": 0.0, "conversations": 40, "quotes": 9, "open_quotes": 6, "sales": 2,
               "sales_value": 3400.0, "cost_per_conversation": 30.0, "cost_per_sale": 600.0, "return_per_real": 2.83 },
   "ads": [{ "ad_id": "123", "name": "Promo outubro", "spend": 700.0, "conversations": 25, "quotes": 6,
             "sales": 2, "cost_per_sale": 350.0, "verdict": "keep" }],
@@ -71,6 +71,9 @@ O servidor decide entre três caminhos, nesta ordem:
   "allowed_kinds": ["stalled_quotes", "review_ad", "on_track"]
 }
 ```
+
+`totals.spend` é o **investido**: soma de todos os anúncios da conta, com ou sem conversa (#3488). `conversation_spend` é só o
+gasto dos anúncios que levam ao WhatsApp, a base de `cost_per_conversation`, `cost_per_sale` e `return_per_real`; `other_spend` é o resto.
 
 Fica **fora**: título do card, nome e telefone de contato, atributos, texto de conversa. Nome de anúncio entra
 (é da empresa, não do cliente).

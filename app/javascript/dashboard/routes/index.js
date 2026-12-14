@@ -6,7 +6,7 @@ import store from 'dashboard/store';
 import { validateLoggedInRoutes } from '../helper/routeHelpers';
 import { isOnOnboardingView } from 'v3/helpers/RouteHelper';
 import AnalyticsHelper from '../helper/AnalyticsHelper';
-import AcceptInvitation from 'v3/views/auth/accept-invitation/Index.vue';
+import acceptInvitationRoute from 'v3/views/auth/accept-invitation/route';
 
 const ONBOARDING_STEPS = ['account_details', 'enrichment', 'inbox_setup'];
 // Links that cannot know the account; the guard moves them into the current one
@@ -14,18 +14,7 @@ const ACCOUNT_SCOPED_LINK_ROUTES = {
   oauth_authorize_link: 'oauth_authorize',
 };
 
-const publicRoutes = [
-  {
-    path: '/accept-invitation',
-    name: 'accept_invitation',
-    component: AcceptInvitation,
-    meta: { ignoreSession: true },
-    props: route => ({
-      token: route.query.token,
-      clientId: route.query.client_id,
-    }),
-  },
-];
+const publicRoutes = [acceptInvitationRoute];
 
 const routes = [...publicRoutes, ...dashboard.routes];
 

@@ -283,6 +283,38 @@ RSpec.describe 'Super Admin accounts API', type: :request do
         expect(flash[:notice]).to eq('Autonomia Insurance disabled')
         expect(Autonomia::Insurance::Config.account_enabled?(account.reload)).to be false
       end
+
+      # #3719 PR 3a: a marca é a liberação sem cobrança, espelhada no plano.
+      it 'liga a liberação no plano da Cotação junto com a marca' do
+        post "/super_admin/accounts/#{account.id}/toggle_insurance", params: { enabled: true }
+
+        expect(Autonomia::PlanoDeAgente.de(account, 'agente_de_cotacao')).to have_attributes(liberado: true, origem: 'super_admin')
+      end
+    end
+  end
+
+  # #3719 PR 3a: o freio da Cotação na conta.
+  describe 'POST /super_admin/accounts/{account_id}/bloquear_insurance e desbloquear_insurance' do
+    it 'sem login não bloqueia' do
+      post "/super_admin/accounts/#{account.id}/bloquear_insurance"
+
+      expect(response).to have_http_status(:redirect)
+      expect(Autonomia::Insurance::Config.bloqueada?(account.reload)).to be(false)
+    end
+
+    it 'bloqueia com a hora e desbloqueia devolvendo a conta como estava' do
+      sign_in(super_admin, scope: :super_admin)
+      Autonomia::Insurance::Config.enable_for!(account)
+
+      post "/super_admin/accounts/#{account.id}/bloquear_insurance"
+      expect(flash[:notice]).to eq(I18n.t('super_admin.cotacao_bloqueio.bloqueada'))
+      expect(Autonomia::Insurance::Config.bloqueada_em(account.reload)).to be_within(1.minute).of(Time.current)
+      expect(Autonomia::Insurance::Config.account_enabled?(account)).to be(true)
+
+      post "/super_admin/accounts/#{account.id}/desbloquear_insurance"
+      expect(flash[:notice]).to eq(I18n.t('super_admin.cotacao_bloqueio.desbloqueada'))
+      expect(Autonomia::Insurance::Config.bloqueada?(account.reload)).to be(false)
+      expect(Autonomia::Insurance::Config.account_enabled?(account)).to be(true)
     end
   end
 
@@ -454,6 +486,42 @@ RSpec.describe 'Super Admin accounts API', type: :request do
         get "/super_admin/accounts/#{account.id}"
 
         expect(response.body).to include('Enable Insurance policy PDF reading', 'Enable Insurance renewal quote')
+      end
+    end
+  end
+
+  # #3331 — receber mensagens de grupos do WhatsApp nas caixas WAHA da conta.
+  describe 'POST /super_admin/accounts/{account_id}/toggle_whatsapp_groups' do
+    it 'sem login não liga nada' do
+      post "/super_admin/accounts/#{account.id}/toggle_whatsapp_groups", params: { enabled: true }
+
+      expect(response).to have_http_status(:redirect)
+      expect(Waha::GruposDaConta.ligada?(account.reload)).to be false
+    end
+
+    context 'when it is an authenticated user' do
+      before { sign_in(super_admin, scope: :super_admin) }
+
+      it 'liga e desliga, e o aviso diz que as caixas que já existem não mudaram' do
+        expect(Waha::Client).not_to receive(:new)
+
+        post "/super_admin/accounts/#{account.id}/toggle_whatsapp_groups", params: { enabled: true }
+        expect(flash[:notice]).to eq(I18n.t('waha_grupos_da_conta.ligou'))
+        expect(Waha::GruposDaConta.ligada?(account.reload)).to be true
+
+        post "/super_admin/accounts/#{account.id}/toggle_whatsapp_groups", params: { enabled: false }
+        expect(flash[:notice]).to eq(I18n.t('waha_grupos_da_conta.desligou'))
+        expect(Waha::GruposDaConta.ligada?(account.reload)).to be false
+      end
+
+      it 'mostra na página da conta o estado, o botão e o aviso sobre as caixas que já existem' do
+        get "/super_admin/accounts/#{account.id}"
+        expect(response.body).to include(I18n.t('waha_grupos_da_conta.titulo'), I18n.t('waha_grupos_da_conta.caixas_que_ja_existem'),
+                                         I18n.t('waha_grupos_da_conta.esta_desligado'), I18n.t('waha_grupos_da_conta.ligar'))
+
+        Waha::GruposDaConta.ligar!(account)
+        get "/super_admin/accounts/#{account.id}"
+        expect(response.body).to include(I18n.t('waha_grupos_da_conta.esta_ligado'), I18n.t('waha_grupos_da_conta.desligar'))
       end
     end
   end

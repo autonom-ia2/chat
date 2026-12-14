@@ -38,6 +38,7 @@ files:
       - /app/javascript/dashboard/i18n/locale/en/ausencia.json
       - /app/javascript/dashboard/i18n/locale/en/modelosWhatsapp.json
       - /app/javascript/dashboard/i18n/locale/en/horarioDoCanal.json
+      - /app/javascript/dashboard/i18n/locale/en/canalDepoisDe24h.json
       - /app/javascript/dashboard/i18n/locale/en/novaConversa.json
       - /app/javascript/dashboard/i18n/locale/en/onboardingTrail.json
       - /app/javascript/dashboard/i18n/locale/en/painelDoContato.json
@@ -58,6 +59,9 @@ files:
       - /app/javascript/dashboard/i18n/locale/en/duasVersoes.json
       - /app/javascript/dashboard/i18n/locale/en/fidelidade.json
       - /app/javascript/dashboard/i18n/locale/en/reenvioHorario.json
+      - /app/javascript/dashboard/i18n/locale/en/canaisDeAtendimento.json
+      - /app/javascript/dashboard/i18n/locale/en/conectarEmail.json
+      - /app/javascript/dashboard/i18n/locale/en/ligacaoNoPainel.json
       - /app/javascript/dashboard/i18n/locale/en/listaDeConversas.json
       - /app/javascript/dashboard/i18n/locale/en/seusPosts.json
       - /app/javascript/dashboard/i18n/locale/en/metaAdsComentariosIa.json

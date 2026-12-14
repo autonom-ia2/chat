@@ -22,6 +22,11 @@
 class Autonomia::Agents::Operate::ResponderAoEventoDaViagem < Autonomia::Agents::Operate::ResponderAoEvento
   private
 
+  # A proposta nasceu antes da pausa: o aviso dela ainda sai (#3719, decisão 16).
+  def iniciado_em
+    @evento.cotacao.created_at
+  end
+
   def delivery
     @delivery ||= ::Autonomia::Agents::Tools::Delivery.new(conversation: @conversation, agent_inbox: @agent_inbox,
                                                            evento: @evento.tipo, marca_do_evento: @evento.marca)

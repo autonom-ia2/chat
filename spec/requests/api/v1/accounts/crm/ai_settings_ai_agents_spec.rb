@@ -64,12 +64,14 @@ RSpec.describe 'CRM AI settings: agentes de IA na Atribuição', type: :request 
     expect(stage.reload.metadata['ai_handoff']).to include('pool_type' => 'ai_agent', 'pool_id' => lia.id)
   end
 
-  # Pega: apontar para agente de outra conta, interno (Copiloto) ou inexistente.
-  it 'recusa agente de outra conta, interno ou sem id', :aggregate_failures do
+  # Pega: apontar para agente de outra conta, interno (Copiloto), só de comentários (#3306) ou inexistente.
+  it 'recusa agente de outra conta, interno, só de comentários ou sem id', :aggregate_failures do
     alheio = criar_agente_ia(create(:account), 'Alheio')
     copiloto = criar_agente_ia(account, 'Copiloto').tap { |agente| agente.update_columns(actuation: 1) } # rubocop:disable Rails/SkipsModelValidations
+    bia = Autonomia::Agents::Agent.create!(account: account, name: 'Bia', agent_type: 'custom', status: :active, enabled: true,
+                                           config: { 'papel' => 'comentarios' })
 
-    [alheio.id, copiloto.id, nil].each do |pool_id|
+    [alheio.id, copiloto.id, bia.id, nil].each do |pool_id|
       salvar({ enabled: true, pool_type: 'ai_agent', pool_id: pool_id })
       expect(response).to have_http_status(:unprocessable_entity)
     end

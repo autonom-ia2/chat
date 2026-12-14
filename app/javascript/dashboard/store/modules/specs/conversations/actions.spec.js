@@ -184,6 +184,23 @@ describe('#actions', () => {
       expect(conversationA.dataFetched).toBe(true);
     });
 
+    it('pede o histórico pela data, ao abrir e ao rolar (#3352)', async () => {
+      axios.get.mockResolvedValue({
+        data: { meta: {}, payload: [{ id: 90 }, { id: 99 }] },
+      });
+
+      await store.dispatch('setActiveChat', { data: conversationA, after: 90 });
+      await store.dispatch('fetchPreviousMessages', {
+        conversationId: 42,
+        before: 90,
+      });
+
+      expect(axios.get.mock.calls.map(([, { params }]) => params)).toEqual([
+        { before: 100, after: 90, by_date: true },
+        { before: 90, by_date: true },
+      ]);
+    });
+
     it.each(['before', 'after'])(
       'loads distinct %s cursors independently and allows a completed request again',
       async cursor => {
@@ -455,6 +472,22 @@ describe('#actions', () => {
       actions.addMessage({ commit }, message);
       expect(commit.mock.calls).toEqual([[types.ADD_MESSAGE, message]]);
     });
+    it('o toque no botão do privado de um comentário libera a resposta (#3306)', () => {
+      const message = {
+        id: 1,
+        message_type: 2,
+        conversation_id: 1,
+        content_attributes: { opens_reply_window: true },
+      };
+      actions.addMessage({ commit }, message);
+      expect(commit.mock.calls).toEqual([
+        [types.ADD_MESSAGE, message],
+        [
+          types.SET_CONVERSATION_CAN_REPLY,
+          { conversationId: 1, canReply: true },
+        ],
+      ]);
+    });
   });
 
   describe('#updateMessage', () => {
@@ -511,7 +544,7 @@ describe('#actions', () => {
         message
       );
 
-      expect(localCommit.mock.calls).toEqual([[types.ADD_MESSAGE, message]]);
+      expect(localCommit.mock.calls).toEqual([[types.UPDATE_MESSAGE, message]]);
       expect(localDispatch.mock.calls).toEqual([
         ['getConversation', 10],
         ['getConversation', 20],
@@ -751,6 +784,7 @@ describe('#actions', () => {
           params: {
             page: dataToSend.page,
             sort_by: 'last_activity_at_desc',
+            fixadas_primeiro: 1,
           },
         })
       );
@@ -919,67 +953,33 @@ describe('#addMentions', () => {
     ]);
   });
 
-  it('#syncActiveConversationMessages', async () => {
-    const conversations = [
-      {
-        id: 1,
-        messages: [
-          {
-            id: 1,
-            content: 'Hello',
-          },
-        ],
-        meta: { sender: { id: 1, name: 'john-doe' } },
-        inbox_id: 1,
-      },
-    ];
-    axios.get.mockResolvedValue({
-      data: {
-        payload: [{ id: 2, content: 'Welcome' }],
-        meta: {
-          agent_last_seen_at: '2023-04-20T05:22:42.990Z',
+  // O que entra na lista está em historicoCortado3359.spec.js.
+  describe('#syncActiveConversationMessages', () => {
+    const state = { allConversations: [{ id: 1, messages: [{ id: 1 }] }] };
+    const sincronizar = (releu, podeOperar = true) => {
+      dispatch.mockResolvedValueOnce(releu);
+      return actions.syncActiveConversationMessages(
+        {
+          dispatch,
+          state,
+          getters: { canOperateConversation: () => podeOperar },
         },
-      },
+        { conversationId: 1 }
+      );
+    };
+
+    it('confere as mensagens e marca como lida', async () => {
+      await sincronizar(false);
+      expect(dispatch.mock.calls).toEqual([
+        ['conferirNaVolta', 1],
+        ['markMessagesRead', { id: 1 }, { root: true }],
+      ]);
     });
-    await actions.syncActiveConversationMessages(
-      {
-        commit,
-        dispatch,
-        state: {
-          allConversations: conversations,
-          syncConversationsMessages: {
-            1: 1,
-          },
-        },
-      },
-      { conversationId: 1 }
-    );
-    expect(dispatch).toHaveBeenCalledWith('autoTranslateMessages', 1);
-    expect(commit.mock.calls).toEqual([
-      [
-        'conversationMetadata/SET_CONVERSATION_METADATA',
-        {
-          id: 1,
-          data: {
-            agent_last_seen_at: '2023-04-20T05:22:42.990Z',
-          },
-        },
-      ],
-      [
-        'SET_MISSING_MESSAGES',
-        {
-          id: 1,
-          data: [
-            { id: 1, content: 'Hello' },
-            { id: 2, content: 'Welcome' },
-          ],
-        },
-      ],
-      [
-        'SET_LAST_MESSAGE_ID_FOR_SYNC_CONVERSATION',
-        { conversationId: 1, messageId: null },
-      ],
-    ]);
+
+    it('quem só lê não marca como lida (#1800)', async () => {
+      await sincronizar(false, false);
+      expect(dispatch.mock.calls).toEqual([['conferirNaVolta', 1]]);
+    });
   });
 
   describe('#fetchAllAttachments', () => {
@@ -1376,6 +1376,26 @@ describe('#addMentions', () => {
         { auto_translate_disabled: true }
       );
     });
+  });
+});
+
+describe('#esquecerFechadasDaCaixa (#3326)', () => {
+  it('tira da memória as da caixa, menos a aberta, sem pedir nada ao servidor', () => {
+    const state = {
+      selectedChatId: 1,
+      allConversations: [
+        { id: 1, inbox_id: 7 },
+        { id: 2, inbox_id: 7 },
+        { id: 3, inbox_id: 8 },
+        { id: 4, inbox_id: 7 },
+      ],
+    };
+    actions.esquecerFechadasDaCaixa({ commit, state }, 7);
+
+    expect(commit.mock.calls).toEqual([
+      [types.DELETE_CONVERSATION, 2],
+      [types.DELETE_CONVERSATION, 4],
+    ]);
   });
 });
 

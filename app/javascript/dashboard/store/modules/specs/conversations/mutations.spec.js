@@ -718,28 +718,6 @@ describe('#mutations', () => {
     });
   });
 
-  describe('#SET_MISSING_MESSAGES', () => {
-    it('should replace message array with new data', () => {
-      const state = {
-        allConversations: [{ id: 1, messages: [{ id: 'old' }] }],
-      };
-      const payload = { id: 1, data: [{ id: 'new' }] };
-
-      mutations[types.SET_MISSING_MESSAGES](state, payload);
-      expect(state.allConversations[0].messages).toEqual([{ id: 'new' }]);
-    });
-
-    it('should do nothing if conversation is not found', () => {
-      const state = {
-        allConversations: [],
-      };
-      const payload = { id: 1, data: [{ id: 'new' }] };
-
-      mutations[types.SET_MISSING_MESSAGES](state, payload);
-      expect(state.allConversations).toEqual([]);
-    });
-  });
-
   describe('#ASSIGN_AGENT', () => {
     it('should assign agent to the correct conversation by ID', () => {
       const assignee = { id: 1, name: 'Agent' };
@@ -1217,21 +1195,6 @@ describe('#mutations', () => {
 
       mutations[types.UPDATE_ASSIGNEE](state, payload);
       expect(state.allConversations[0].meta.assignee).toEqual(payload.assignee);
-    });
-  });
-
-  describe('#SET_LAST_MESSAGE_ID_IN_SYNC_CONVERSATION', () => {
-    it('should update the sync conversation message ID', () => {
-      const state = {
-        syncConversationsMessages: {},
-      };
-
-      mutations[types.SET_LAST_MESSAGE_ID_IN_SYNC_CONVERSATION](state, {
-        conversationId: 1,
-        messageId: 100,
-      });
-
-      expect(state.syncConversationsMessages[1]).toBe(100);
     });
   });
 });

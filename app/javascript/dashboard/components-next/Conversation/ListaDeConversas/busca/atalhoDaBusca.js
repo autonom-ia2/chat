@@ -10,6 +10,13 @@ export const pedidoDeFoco = ref(0);
 export const pedirFoco = () => {
   pedidoDeFoco.value += 1;
 };
+// #3408: "Buscar em todas as conversas", do painel de busca da conversa: a busca da lista começa com esse texto.
+// Fica guardado até a lista atender (no celular ela pode ainda não estar na tela).
+export const pedidoDeBusca = ref(null);
+export const pedirBusca = texto => {
+  pedidoDeBusca.value = texto;
+  pedirFoco();
+};
 // O último pedido que um campo já atendeu: o campo que monta depois do pedido foca uma vez, e o
 // que monta sem pedido não rouba o foco.
 export const focoAtendido = ref(0);

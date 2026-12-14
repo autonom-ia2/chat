@@ -55,12 +55,12 @@ RSpec.describe 'Autonomia sources - foto', type: :request do
     end
 
     it 'refuses text declared as image/png, so it never reaches tesseract' do
-      allow(Autonomia::Agents::Knowledge::Processors::Ocr).to receive(:ler)
+      allow(Autonomia::Agents::Knowledge::Processors::Ocr).to receive(:ler_hocr)
 
       enviar(file: arquivo("/etc/passwd\n/root/.ssh/id_rsa\n"))
 
       expect_recusa('foto_tipo')
-      expect(Autonomia::Agents::Knowledge::Processors::Ocr).not_to have_received(:ler)
+      expect(Autonomia::Agents::Knowledge::Processors::Ocr).not_to have_received(:ler_hocr)
     end
 
     it 'refuses a 14000x14000 png (pixel bomb)' do

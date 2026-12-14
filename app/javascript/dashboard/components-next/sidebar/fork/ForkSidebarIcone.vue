@@ -6,6 +6,8 @@ import { usePopoverState } from '../provider';
 import SidebarCollapsedPopover from '../SidebarCollapsedPopover.vue';
 import { folhasDe } from '../forkSidebarMenu';
 import ForkDica from './ForkDica.vue';
+import SinalDoWhatsapp from './SinalDoWhatsapp.vue';
+import { useWhatsappCaido } from 'dashboard/components-next/conversa-canal/faixa-whatsapp/useWhatsappCaido';
 // #1809: pastas da caixa de e-mail (Escrever, Entrada, Spam, Lixeira) também no balão.
 import { comPastasNoBalao } from 'dashboard/components-next/conversa-canal/email/pastasDoEmailNoMenu';
 import { useCaixaDeEmailNova } from 'dashboard/components-next/conversa-canal/email/caixaDeEmailNova';
@@ -19,6 +21,8 @@ const props = defineProps({
   tema: { type: Object, required: true },
   contagem: { type: Number, default: 0 },
   pendencia: { type: String, default: '' },
+  // #3719 PR 4: a pílula do item Cotação ({ texto, tom }); recolhido, vira o ponto na cor dela e o texto no nome.
+  pilula: { type: Object, default: null },
 });
 
 const {
@@ -35,12 +39,32 @@ const filhosDoBalao = computed(
   () => comPastasNoBalao(props.item, ehEmailNova).children
 );
 
-// O ponto do ícone é só visual: a contagem ou a pendência vão no nome do link para o leitor de tela.
-const nomeAcessivel = computed(() => {
-  let extra = props.pendencia;
-  if (!extra && props.contagem > 0) {
-    extra = t('FORK_SIDEBAR.NOVAS', { count: props.contagem }, props.contagem);
+// #3326: o WhatsApp de uma caixa caiu. O sinal fica no ícone de Conversas.
+const { temCaixaFora, rotulos } = useWhatsappCaido();
+const whatsappFora = computed(() => {
+  if (props.item.name !== 'Conversation' || !temCaixaFora.value) return '';
+  // eslint-disable-next-line @intlify/vue-i18n/no-dynamic-keys
+  return t(rotulos.value.menu);
+});
+
+// O ponto do ícone é só visual: a contagem, a pendência ou o WhatsApp fora vão no nome do link para o leitor de tela.
+const corDoPonto = computed(() => {
+  if (props.pilula) {
+    return props.pilula.tom === 'ambar' ? 'bg-n-amber-9' : 'bg-n-teal-9';
   }
+  if (props.pendencia) return 'bg-n-amber-9';
+  return props.contagem > 0 ? 'bg-n-blue-9' : '';
+});
+const nomeAcessivel = computed(() => {
+  let noPonto = props.pilula?.texto || props.pendencia;
+  if (!noPonto && props.contagem > 0) {
+    noPonto = t(
+      'FORK_SIDEBAR.NOVAS',
+      { count: props.contagem },
+      props.contagem
+    );
+  }
+  const extra = [whatsappFora.value, noPonto].filter(Boolean).join('. ');
   return extra
     ? t('FORK_SIDEBAR.ROTULO_COM_EXTRA', { item: props.item.label, extra })
     : props.item.label;
@@ -133,15 +157,12 @@ const aoOrdenar = aberto => {
       @keydown.esc="esconderDica"
     >
       <Icon :icon="item.icon" class="size-5" aria-hidden="true" />
+      <SinalDoWhatsapp v-if="whatsappFora" ponto />
       <span
-        v-if="pendencia || contagem > 0"
+        v-if="corDoPonto"
         aria-hidden="true"
-        class="absolute rounded-full top-2 end-2 size-2.5 ring-2"
-        :class="
-          pendencia
-            ? 'bg-n-amber-9 ring-n-background'
-            : 'bg-n-blue-9 ring-n-background'
-        "
+        class="absolute rounded-full top-2 end-2 ring-2 ring-n-background"
+        :class="[corDoPonto, pilula ? 'size-3' : 'size-2.5']"
       />
     </RouterLink>
     <ForkDica

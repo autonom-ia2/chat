@@ -19,12 +19,12 @@ class Waha::RichNative::ContractGuard
   REQUEST_KEYS = %w[waha_native waha_text waha_media_as_media].freeze
   INTERNAL_KEYS = %w[
     c2y_hidden waha_unknown_type waha_call_summary waha_ephemeral reaction_applied_to edit_applied_to
-    poll_vote_applied_to event_response_applied_to revoke_applied_to c2y_ai_turn
+    poll_vote_applied_to event_response_applied_to revoke_applied_to c2y_ai_turn c2y_falha_no_whatsapp
   ].freeze
   SCOPED_KEYS = %w[
     reactions edit_history edited_at selected_options poll_votes event_responses deleted_by_contact_at unsupported_kind
     forwarded frequently_forwarded played_at quoted_message media_unavailable shared_contacts
-    view_once_unavailable view_once_id view_once_resolved_by
+    view_once_unavailable view_once_id view_once_resolved_by received_options
   ].freeze
   STORED_KEYS = (INTERNAL_KEYS + SCOPED_KEYS).freeze
   # As caixas onde o chat2you grava as SCOPED_KEYS: a WAHA comum (Channel::Api com provider 'waha') e a do WhatsApp

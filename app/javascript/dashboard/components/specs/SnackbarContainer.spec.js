@@ -1,4 +1,5 @@
 import { mount } from '@vue/test-utils';
+import { emitter } from 'shared/helpers/mitt';
 import SnackbarContainer from '../SnackbarContainer.vue';
 
 const rota = { name: 'contacts_dashboard_index', query: {} };
@@ -40,5 +41,27 @@ describe('SnackbarContainer (#2206)', () => {
     expect(classes()).toEqual(
       expect.arrayContaining(['sm:top-4', 'sm:bottom-auto'])
     );
+  });
+
+  it('atributo posto de fora vai para o balão (#3363)', () => {
+    wrapper = mount(SnackbarContainer, {
+      attrs: { 'data-marca': '' },
+      global: { stubs: { WootSnackbar: true } },
+    });
+    expect(wrapper.findAll('[data-marca]')).toHaveLength(1);
+    expect(wrapper.find('[data-marca]').attributes('popover')).toBe('manual');
+  });
+
+  it('o leitor de tela anuncia o aviso por uma região que já estava na página (#3363)', async () => {
+    classes();
+    const regiao = wrapper.find('[role="status"]');
+    expect(regiao.text()).toBe('');
+    emitter.emit('newToastMessage', { message: 'Conversa fixada' });
+    await wrapper.vm.$nextTick();
+    expect(wrapper.find('[role="status"]').element).toBe(regiao.element);
+    expect(regiao.text()).toBe('Conversa fixada');
+    emitter.emit('newToastMessage', { message: 'Conversa desafixada' });
+    await wrapper.vm.$nextTick();
+    expect(regiao.text()).toBe('Conversa desafixada');
   });
 });

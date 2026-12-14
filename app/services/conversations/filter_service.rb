@@ -65,7 +65,8 @@ class Conversations::FilterService < FilterService
   end
 
   def conversations
-    Conversations::SortService.apply(@conversations, @params[:sort_by]).page(current_page)
+    fixadas = ConversaFixada.no_topo(@params[:fixadas_primeiro], @user, @account)
+    Conversations::SortService.apply(@conversations, @params[:sort_by], fixadas: fixadas).page(current_page)
   end
 
   private

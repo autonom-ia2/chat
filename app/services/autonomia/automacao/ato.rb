@@ -6,20 +6,28 @@
 # serve ao anti-laço; quem assina a mudança é o ato.
 #
 # Vive fora do `Current` pelo mesmo motivo da cadeia: o pedido de dentro mexe no `Current`.
+#
+# #3299: a execução vai junto, quando quem age a tem: o registro de passagens grava o gatilho dela
+# (Crm::Passagens::Razao.da_automacao).
 class Autonomia::Automacao::Ato
-  thread_mattr_accessor :automacao_id_atual, instance_accessor: false
+  thread_mattr_accessor :automacao_id_atual, :execucao_id_atual, instance_accessor: false
 
   class << self
     def automacao_id
       automacao_id_atual
     end
 
-    def da(automacao_id)
-      anterior = automacao_id_atual
+    def execucao_id
+      execucao_id_atual
+    end
+
+    def da(automacao_id, execucao_id: nil)
+      anterior = [automacao_id_atual, execucao_id_atual]
       self.automacao_id_atual = automacao_id
+      self.execucao_id_atual = execucao_id
       yield
     ensure
-      self.automacao_id_atual = anterior
+      self.automacao_id_atual, self.execucao_id_atual = anterior
     end
   end
 end

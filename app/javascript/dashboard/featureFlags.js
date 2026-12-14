@@ -106,7 +106,10 @@ export const FEATURE_FLAGS = {
   AGENTE_FERRAMENTAS_PRONTAS_CONSTRUTOR:
     'agente_ferramentas_prontas_construtor',
   AGENTE_SEGURO_VIAGEM_UNIVERSAL: 'agente_seguro_viagem_universal',
+  AGENTE_SEGURO_AUTO_JUSTOS: 'agente_seguro_auto_justos',
   AGENTES_ENVIAR_LOCAL_E_CONTATO: 'agentes_enviar_local_e_contato',
+  // #3530 — o agente de IA atende ligações de voz (a linha e a gaveta "Ligações" da página do agente).
+  AGENTE_DE_VOZ: 'agente_de_voz',
   CAMPANHAS_PUBLICO_POR_CONVERSA: 'campanhas_publico_por_conversa',
   FUNCOES_GUIADAS: 'funcoes_guiadas',
   AUTOMACAO_EDITOR: 'automacao_editor',
@@ -119,6 +122,20 @@ export const FEATURE_FLAGS = {
   AUTOMACAO_PASSOS_NOVOS: 'automacao_passos_novos',
   // "Automações deste card" e "desta etapa" no CRM (#2499 F6.3/F6.5): a tela e as três rotas dela.
   AUTOMACAO_NO_CRM: 'automacao_no_crm',
+  // #3614 — a lista nova de Configurações > Canais de atendimento (antes "Caixas de Entrada").
+  CANAIS_DE_ATENDIMENTO: 'canais_de_atendimento',
+  // #3669 — a tela do canal conectado na moldura da casa (topo, menu de partes, Visão geral).
+  CANAL_CONECTADO_NOVO: 'canal_conectado_novo',
+  // #3649 — Adicionar canal (a escolha do canal) no desenho da casa.
+  ADICIONAR_CANAL_NOVO: 'adicionar_canal_novo',
+  // #3651 — os passos depois da escolha (Conectar › Quem atende › Pronto), para o WhatsApp do celular.
+  CONECTAR_WHATSAPP_NOVO: 'conectar_whatsapp_novo',
+  // #3651 PR 2 — a mesma jornada para o WhatsApp oficial (Facebook, dados da Meta e Twilio).
+  CONECTAR_WHATSAPP_OFICIAL_NOVO: 'conectar_whatsapp_oficial_novo',
+  // #3793 PR 5 — a jornada de conectar o e-mail (provedor descoberto, só a senha, o guia da chave).
+  CONECTAR_EMAIL_NOVO: 'conectar_email_novo',
+  // #3703 + #3704 — Cotação no desenho novo: as abas Conexão e Agente de Cotação, juntas.
+  COTACAO_TELA_NOVA: 'cotacao_tela_nova',
   CHANNEL_TIKTOK: 'channel_tiktok',
   CHANNEL_VOICE: 'channel_voice',
   MOBILE_VOICE_PUSH: 'mobile_voice_push',

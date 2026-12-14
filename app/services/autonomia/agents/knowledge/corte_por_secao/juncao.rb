@@ -17,13 +17,17 @@ module Autonomia::Agents::Knowledge::CortePorSecao::Juncao
     end
   end
 
+  # A seção com bloco `sozinho` (a tabela da planilha) não se junta: cada grupo dela é um trecho só, e na irmã ficaria sob o
+  # caminho dela, sem o título da própria tabela (#3536).
   def pequena?(secao)
-    secao.paragrafos.sum { |paragrafo| paragrafo[:texto].length } < self.class::PISO
+    secao.paragrafos.none? { |paragrafo| paragrafo[:sozinho] } &&
+      secao.paragrafos.sum { |paragrafo| paragrafo[:texto].length } < self.class::PISO
   end
 
+  # #3543 — duas páginas do site nunca são irmãs: cada uma tem o próprio endereço.
   def irmas?(secao, seguinte)
     !seguinte.nil? && secao.caminho.any? && secao.caminho.size == seguinte.caminho.size &&
-      secao.caminho[0...-1] == seguinte.caminho[0...-1]
+      secao.caminho[0...-1] == seguinte.caminho[0...-1] && secao.endereco == seguinte.endereco
   end
 
   # O título da irmã entra no começo do texto dela e do primeiro item. O título solto já é o próprio texto: não se repete.

@@ -49,6 +49,16 @@ RSpec.describe Crm::FollowUps::Preflight do
       expect(marca['candidatos']).to eq([['native', 'retomada_orcamento', nil, 'pt_BR']])
     end
 
+    it 'conversa de grupo (#3337): não chama a IA nem planeja modelo' do
+      scenario[:contact].update!(custom_attributes: { 'waha_whatsapp_chat_id' => '120363000000000000@g.us' })
+      stub_crm_hybrid_ai(sem_modelo_que_sirva)
+      planejando_retorno
+
+      expect(pre_voo).to be_nil
+      expect(ai_calls).to be_empty
+      expect(Whatsapp::Templates::EnvioForaDaJanela).not_to have_received(:planejar)
+    end
+
     it 'a IA escolhe um modelo aprovado: grava a composição e NÃO cria modelo nenhum' do
       stub_crm_hybrid_ai(crm_hybrid_ai_answer('chosen_template' => crm_hybrid_template_pick,
                                               'template_variables' => [{ 'position' => '1', 'value' => 'Ana' }]))

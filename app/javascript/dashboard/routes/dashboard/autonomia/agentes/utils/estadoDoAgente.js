@@ -16,6 +16,7 @@ export const ESTADO = {
   ATENDENDO: 'atendendo',
   NA_EQUIPE: 'na_equipe',
   AJUDANDO: 'ajudando',
+  NOS_COMENTARIOS: 'nos_comentarios',
   PARADO: 'parado',
   FALTA_TERMINAR: 'falta_terminar',
   COTACAO: 'cotacao',
@@ -26,6 +27,7 @@ export const TRABALHANDO = [
   ESTADO.ATENDENDO,
   ESTADO.NA_EQUIPE,
   ESTADO.AJUDANDO,
+  ESTADO.NOS_COMENTARIOS,
 ];
 
 const TIPO_COTACAO = 'insurance_quote';
@@ -39,6 +41,9 @@ export const estadoDeAtendimento = agente => {
   if (!ligado || agente.tem_onde_trabalhar === false) return ESTADO.PARADO;
   if (ehAjudante(agente)) {
     return quemAjuda(agente).length ? ESTADO.AJUDANDO : ESTADO.PARADO;
+  }
+  if (agente.so_comentarios) {
+    return agente.cuida?.length ? ESTADO.NOS_COMENTARIOS : ESTADO.PARADO;
   }
   return agente.na_equipe === true ? ESTADO.NA_EQUIPE : ESTADO.ATENDENDO;
 };
@@ -54,6 +59,7 @@ const ORDEM = [
   ESTADO.ATENDENDO,
   ESTADO.NA_EQUIPE,
   ESTADO.AJUDANDO,
+  ESTADO.NOS_COMENTARIOS,
   ESTADO.PARADO,
   ESTADO.COTACAO,
   ESTADO.FALTA_TERMINAR,

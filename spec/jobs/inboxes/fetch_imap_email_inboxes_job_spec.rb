@@ -65,4 +65,12 @@ RSpec.describe Inboxes::FetchImapEmailInboxesJob do
       described_class.perform_now
     end
   end
+
+  # #3794 — a caixa de senha recusada é testada de novo, no máximo a cada 15 min.
+  it 'retests the login of a password mailbox the server refused, once per 15 minutes' do
+    imap_email_channel.queda!('login_recusado')
+
+    expect { described_class.perform_now }.to have_enqueued_job(Inboxes::RetestarLoginDoEmailJob).with(imap_email_channel).once
+    expect { described_class.perform_now }.not_to have_enqueued_job(Inboxes::RetestarLoginDoEmailJob)
+  end
 end

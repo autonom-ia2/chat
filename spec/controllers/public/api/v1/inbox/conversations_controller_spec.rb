@@ -182,4 +182,106 @@ RSpec.describe 'Public Inbox Contact Conversations API', type: :request do
       expect(response.parsed_body.pluck('id')).to eq([conversation.display_id])
     end
   end
+
+  # #3595: o motor do WhatsApp chamava o POST em laço, e cada pedido renderizava a conversa inteira com N+1 (conversa, anexos,
+  # caixa e quem mandou de cada mensagem). O trabalho no banco não pode crescer com o número de mensagens, e a resposta não muda.
+  describe 'conversa com muitas mensagens (#3595)' do
+    let(:conversation) { create(:conversation, contact_inbox: contact_inbox, inbox: api_channel.inbox, account: api_channel.account) }
+    let(:base) { "/public/api/v1/inboxes/#{api_channel.identifier}/contacts/#{contact_inbox.source_id}/conversations" }
+
+    # Cada mensagem com um remetente próprio (pessoa da equipe ou o contato) e um anexo, para o N+1 aparecer em todos os caminhos.
+    def mensagens!(quantas)
+      quantas.times do |i|
+        de_quem = if i.even?
+                    { sender: contact, message_type: :incoming }
+                  else
+                    { sender: create(:user, account: api_channel.account), message_type: :outgoing }
+                  end
+        mensagem = create(:message, account: conversation.account, inbox: conversation.inbox, conversation: conversation, **de_quem)
+        anexo = mensagem.attachments.new(account_id: conversation.account_id, file_type: :file)
+        anexo.file.attach(io: Rails.root.join('spec/assets/sample.pdf').open, filename: "f#{i}.pdf", content_type: 'application/pdf',
+                          identify: false)
+        anexo.save!
+      end
+    end
+
+    # Conta também as consultas que o cache do pedido respondeu: elas são o trabalho por mensagem que o preload tira. Guarda o
+    # nome de cada uma (`User Load`, `AccountUser Load`...) para a falha dizer qual consulta cresceu com as mensagens.
+    def consultas
+      feitas = []
+      contar = lambda do |*, dados|
+        next if %w[SCHEMA TRANSACTION].include?(dados[:name])
+
+        feitas << "#{dados[:name].presence || dados[:sql].to_s.first(60)}#{' (cache)' if dados[:cached]}"
+      end
+      ActiveSupport::Notifications.subscribed(contar, 'sql.active_record') { yield }
+      feitas.tally
+    end
+
+    def a_mais(muitas, poucas)
+      muitas.to_h do |nome, feitas|
+        [nome, feitas.to_h { |consulta, n| [consulta, n - poucas[nome].fetch(consulta, 0)] }.reject { |_, diferenca| diferenca.zero? }]
+      end
+    end
+
+    def total(por_pedido)
+      por_pedido.transform_values { |feitas| feitas.values.sum }
+    end
+
+    def pedidos
+      {
+        index: -> { get base },
+        show: -> { get "#{base}/#{conversation.display_id}" },
+        create: -> { post base }
+      }
+    end
+
+    def mensagens_da_resposta(nome)
+      corpo = response.parsed_body
+      (nome == :index ? corpo.first : corpo)['messages']
+    end
+
+    # A mensagem como o _message.json.jbuilder a descreve, lida do banco uma a uma, sem preload: o que a rota devolvia antes.
+    def esperada(mensagem)
+      {
+        'id' => mensagem.id, 'content' => mensagem.content, 'message_type' => mensagem.message_type_before_type_cast,
+        'content_type' => mensagem.content_type, 'content_attributes' => mensagem.content_attributes,
+        'created_at' => mensagem.created_at.to_i, 'conversation_id' => mensagem.conversation.display_id,
+        'attachments' => mensagem.attachments.map(&:push_event_data), 'sender' => mensagem.sender.push_event_data
+      }.as_json
+    end
+
+    before { api_channel.inbox.update!(lock_to_single_conversation: true) }
+
+    it 'faz o mesmo número de consultas com 2 e com 10 mensagens, no index, no show e no create' do
+      mensagens!(2)
+      pedidos.each_value(&:call) # aquece o que só carrega no primeiro pedido
+      poucas = pedidos.to_h do |nome, pedido|
+        feitas = consultas { pedido.call }
+        expect(response).to have_http_status(:success)
+        expect(mensagens_da_resposta(nome).size).to eq(2)
+        [nome, feitas]
+      end
+
+      mensagens!(8)
+      muitas = pedidos.to_h do |nome, pedido|
+        feitas = consultas { pedido.call }
+        expect(mensagens_da_resposta(nome).size).to eq(10)
+        [nome, feitas]
+      end
+
+      expect(total(muitas)).to eq(total(poucas)), -> { "consultas a mais com 10 mensagens: #{a_mais(muitas, poucas)}" }
+    end
+
+    it 'devolve as mesmas mensagens, na mesma ordem e com os mesmos campos, no index, no show e no create' do
+      mensagens!(4)
+      esperadas = Message.where(conversation: conversation).chat.map { |mensagem| esperada(Message.find(mensagem.id)) }
+
+      pedidos.each do |nome, pedido|
+        pedido.call
+        expect(response).to have_http_status(:success)
+        expect(mensagens_da_resposta(nome)).to eq(esperadas), "resposta do #{nome} mudou"
+      end
+    end
+  end
 end

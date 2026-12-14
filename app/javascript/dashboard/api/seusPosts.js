@@ -15,8 +15,10 @@ class SeusPostsAPI extends ApiClient {
   }
 
   // { days, from, to, perfil, perfis: [{ id, network, name }] }
-  get({ perfil, days }) {
-    return axios.get(this.url, { params: { perfil, days } });
+  // `atualizar`: look for new posts on Meta now (#3317); the server limits how
+  // often it really asks.
+  get({ perfil, days, atualizar }) {
+    return axios.get(this.url, { params: { perfil, days, atualizar } });
   }
 
   postUrl(postId) {

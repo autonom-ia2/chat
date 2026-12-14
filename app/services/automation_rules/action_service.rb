@@ -35,7 +35,7 @@ class AutomationRules::ActionService < ActionService
   private
 
   def perguntar_ao_decisor(indice, message)
-    message_id = message&.id || @conversation.messages.incoming.reorder(id: :desc).pick(:id)
+    message_id = message&.id || @conversation.messages.sem_importadas.incoming.reorder(id: :desc).pick(:id)
     return Rails.logger.info("[autonomia][decisor] regra=#{@rule.id} sem mensagem recebida para perguntar") if message_id.blank?
 
     Autonomia::Decisores::PerguntarJob.perform_later(@rule.id, @conversation.id, message_id, indice)

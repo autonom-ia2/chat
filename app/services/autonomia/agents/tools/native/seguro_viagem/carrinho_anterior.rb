@@ -155,18 +155,20 @@ module Autonomia::Agents::Tools::Native::SeguroViagem::CarrinhoAnterior
   # Na compra sem link, a nota cita o carrinho novo que ficou sem link (número da Universal, não é dado pessoal). Uma
   # por cotação e carrinhos cancelados (`onde`): a mesma falha repetida não duplica; cotação ou carrinho novos, sim.
   def nota_do_cancelado(conversation, sem_link, onde)
-    texto = if sem_link
-              I18n.t("#{Falhas::NOTAS}.anterior_cancelado_sem_link", carrinho: sem_link)
-            else
-              I18n.t("#{Falhas::NOTAS}.anterior_cancelado_sem_nova")
-            end
-    Autonomia::Insurance::NotaNaHora.postar(conversation, texto, chave: "universal:anterior_cancelado_sem_nova:#{onde}")
+    Autonomia::Insurance::NotaNaHora.postar(conversation, chave: "universal:anterior_cancelado_sem_nova:#{onde}") do
+      if sem_link
+        I18n.t("#{Falhas::NOTAS}.anterior_cancelado_sem_link", carrinho: sem_link)
+      else
+        I18n.t("#{Falhas::NOTAS}.anterior_cancelado_sem_nova")
+      end
+    end
   end
 
   # Uma nota por conversa e caso, como as das falhas.
   def nota(conversation, caso)
-    Autonomia::Insurance::NotaNaHora.postar(conversation, I18n.t("#{Falhas::NOTAS}.#{caso}"),
-                                            chave: "universal:#{caso}:#{conversation&.id}")
+    Autonomia::Insurance::NotaNaHora.postar(conversation, chave: "universal:#{caso}:#{conversation&.id}") do
+      I18n.t("#{Falhas::NOTAS}.#{caso}")
+    end
   end
 
   private_class_method :pendente, :cancelar_pendentes!, :pagamento_do, :cancelar!, :marcar_cancelado, :nota_do_cancelado, :nota

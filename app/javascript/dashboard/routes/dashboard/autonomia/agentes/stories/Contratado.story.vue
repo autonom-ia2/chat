@@ -10,7 +10,8 @@ import OndeQuandoEscolha from '../components/OndeQuandoEscolha.vue';
 import ComoComecar from '../components/ComoComecar.vue';
 import PapelEscolhido from '../components/PapelEscolhido.vue';
 import PaginaHeroi from '../components/pagina/PaginaHeroi.vue';
-import { MODELO_UNIVERSAL } from '../constants/contratados';
+import AcessoDaCorretoraJustosForm from '../components/pagina/AcessoDaCorretoraJustosForm.vue';
+import { MODELO_JUSTOS, MODELO_UNIVERSAL } from '../constants/contratados';
 import { MODELOS_DE_RAMO } from '../constants/modelosDeRamo';
 import { ESTADO } from '../utils/estadoDoAgente';
 
@@ -18,7 +19,7 @@ import { ESTADO } from '../utils/estadoDoAgente';
 // antes de qualquer tela de verdade. Monta com os componentes reais da área de Agentes; os textos vêm do i18n
 // (AGENTS.CONTRATADOS.*), os mesmos das telas de verdade. Dados fictícios: o agente "Bia" da "Corretora Exemplo". Nenhum login de verdade.
 // Rodada 2 (diretor de arte, 6,5/10): o cartão vem primeiro, em "Vendem sozinhos", acima dos ramos; passos 1 a 3 nas
-// gavetas; a página da Bia ganha o bloco "Corretora e acesso"; estados novos (Universal fora do ar, atendendo,
+// gavetas; a página da Bia ganha o bloco do acesso (#3505: a corretora foi para "Nome e jeito de falar"); estados novos (Universal fora do ar, atendendo,
 // página em repouso, alterar a corretora, acesso recusado meses depois).
 // A gaveta "Onde" é montada aqui com o OndeQuandoEscolha de verdade, porque a GavetaOndeQuando ainda não tem o
 // "Passo 3 de 3" nem a caixa livre única já marcada: os dois entram na Tarefa 28.
@@ -32,6 +33,8 @@ if (!globais.$store) {
     getCurrentAccountId: 1,
     getCurrentUser: { id: 1, accounts: [{ id: 1, role: 'administrator' }] },
     getCurrentCustomRoleId: null,
+    // #3273: o formulário de verdade do Justos lê o papel (useAdmin).
+    getCurrentRole: 'administrator',
     'accounts/isRTL': false,
     'accounts/getAccount': () => ({ id: 1, features: {} }),
     'accounts/isFeatureEnabledonAccount': () => false,
@@ -132,6 +135,47 @@ const CANAIS = [
 ];
 const HORARIOS = { 11: 'seg. a sex., 9h às 18h', 12: null };
 
+// #3273 (T18) — o Seguro Auto Justos ("Duda", nome de exemplo). O passo 2 monta o formulário de verdade
+// (AcessoDaCorretoraJustosForm) com o acesso que o servidor devolveria; os estados que dependem de digitar (erro no
+// campo, conferindo) se veem apertando "Conferir acesso". Só dados inventados.
+const NOME_JUSTOS = 'Duda';
+const ACESSO_JUSTOS = {
+  conferido: {
+    seguradora: 'justos',
+    login_dica: '00•••23',
+    estado: 'ok',
+    motivo: null,
+    conferido_em: '2026-11-29T12:00:00Z',
+    comissao_percentual: 10,
+  },
+  recusado: {
+    seguradora: 'justos',
+    login_dica: '00•••23',
+    estado: 'recusado',
+    motivo: 'acesso_recusado',
+    conferido_em: '2026-11-29T12:00:00Z',
+  },
+  indisponivel: {
+    seguradora: 'justos',
+    login_dica: null,
+    estado: 'nao_conferido',
+    motivo: 'indisponivel',
+    conferido_em: '2026-11-29T12:00:00Z',
+  },
+};
+const agenteJustos = acesso => ({
+  id: 21,
+  name: NOME_JUSTOS,
+  status: 'draft',
+  contratado: {
+    modelo: MODELO_JUSTOS,
+    nome_agente: NOME_JUSTOS,
+    nome_corretora: CORRETORA,
+    sobre_corretora: '',
+    acesso: ACESSO_JUSTOS[acesso] || null,
+  },
+});
+
 // tela: area | modelo | agente.
 // modelo → dados: ok | erro. agente → acesso (gaveta do acesso), gaveta: onde | corretora, pagina: o aviso no topo.
 // `ligada`: a Bia já atende (depois do "Começar a atender").
@@ -214,6 +258,31 @@ const VARIANTES = [
     ligada: true,
     pagina: 'recusado',
   },
+  {
+    id: 'J1',
+    titulo: 'J1 · Justos: os dois prontos em Criar agente',
+    tela: 'area',
+    contratados: [MODELO_UNIVERSAL, MODELO_JUSTOS],
+  },
+  { id: 'J2', titulo: 'J2 · Justos: passo 2 vazio', tela: 'justos' },
+  {
+    id: 'J3',
+    titulo: 'J3 · Justos: passo 2 conferido, com a comissão',
+    tela: 'justos',
+    justos: 'conferido',
+  },
+  {
+    id: 'J4',
+    titulo: 'J4 · Justos: passo 2 recusado',
+    tela: 'justos',
+    justos: 'recusado',
+  },
+  {
+    id: 'J5',
+    titulo: 'J5 · Justos: passo 2 com a Justos fora do ar',
+    tela: 'justos',
+    justos: 'indisponivel',
+  },
 ];
 
 const CAMPO =
@@ -269,7 +338,7 @@ const naoPerderOQueDigitou = () => false;
             <ComoComecar
               papel="atender"
               :ramos="MODELOS_DE_RAMO"
-              :contratados="[MODELO_UNIVERSAL]"
+              :contratados="variante.contratados || [MODELO_UNIVERSAL]"
               pode-usar
             />
           </AgentesHeroi>
@@ -470,6 +539,25 @@ const naoPerderOQueDigitou = () => false;
           </AgenteGaveta>
         </div>
 
+        <!-- J2 a J5 · Página da Duda (Justos) com o passo 2 de verdade por cima -->
+        <div
+          v-else-if="variante.tela === 'justos'"
+          class="flex flex-col w-full max-w-5xl gap-6 px-4 py-6 mx-auto md:px-6"
+        >
+          <PaginaHeroi
+            :nome="NOME_JUSTOS"
+            :estado="ESTADO.FALTA_TERMINAR"
+            :onde="t('AGENTS.JORNADA.PAGINA.NENHUM_CANAL')"
+            href-lista="#"
+            :pode-gerenciar="false"
+          />
+          <AcessoDaCorretoraJustosForm
+            :agente="agenteJustos(variante.justos)"
+            :nome="NOME_JUSTOS"
+            em-configuracao
+          />
+        </div>
+
         <!-- 05 a 16 · Página da Bia: o acesso, o canal e o dia a dia -->
         <div
           v-else
@@ -516,73 +604,47 @@ const naoPerderOQueDigitou = () => false;
             icone-acao="i-lucide-key-round"
           />
 
+          <!-- #3505: só o acesso ao fornecedor; a corretora e o jeito ficam em "Nome e jeito de falar" (PaginaBlocos). -->
           <section
             v-if="variante.ligada"
-            data-corretora-e-acesso
-            aria-labelledby="corretora-e-acesso-titulo"
+            data-acesso-do-contratado
+            aria-labelledby="acesso-do-contratado-titulo"
             class="flex flex-col gap-1 p-5 shadow-sm rounded-2xl bg-n-solid-1 ring-1 ring-inset ring-n-weak"
           >
             <h2
-              id="corretora-e-acesso-titulo"
+              id="acesso-do-contratado-titulo"
               class="m-0 text-lg font-semibold text-n-slate-12"
             >
-              {{ t('AGENTS.CONTRATADOS.PAGINA.CORRETORA_E_ACESSO') }}
+              {{ t('AGENTS.CONTRATADOS.PAGINA.ACESSO_TITULO') }}
             </h2>
-            <ul class="flex flex-col p-0 m-0 list-none divide-y divide-n-weak">
-              <li class="flex items-center justify-between gap-3 py-3">
-                <span class="flex flex-col min-w-0 gap-0.5">
-                  <span class="text-sm text-n-slate-11">
-                    {{ t('AGENTS.CONTRATADOS.PAGINA.CORRETORA') }}
-                  </span>
-                  <span class="text-base font-medium truncate text-n-slate-12">
-                    {{ CORRETORA }}
-                  </span>
-                </span>
-                <AgenteBotao
-                  variante="contorno"
-                  :aria-label="
-                    t('AGENTS.CONTRATADOS.PAGINA.ALTERAR_CORRETORA_ARIA')
-                  "
-                >
-                  {{ t('AGENTS.CONTRATADOS.PAGINA.ALTERAR') }}
-                </AgenteBotao>
-              </li>
-              <li class="flex items-center justify-between gap-3 py-3">
-                <span class="flex flex-col min-w-0 gap-0.5">
-                  <span class="text-sm text-n-slate-11">
-                    {{ t('AGENTS.CONTRATADOS.PAGINA.PORTAL') }}
-                  </span>
-                  <span
-                    v-if="variante.pagina === 'recusado'"
-                    class="flex items-center gap-1.5 text-base font-medium text-n-ruby-11"
-                  >
-                    <span
-                      class="i-lucide-circle-alert size-4 shrink-0"
-                      aria-hidden="true"
-                    />
-                    {{ t('AGENTS.CONTRATADOS.PAGINA.RECUSADO') }}
-                  </span>
-                  <span
-                    v-else
-                    class="flex items-center gap-1.5 text-base font-medium text-n-slate-12"
-                  >
-                    <span
-                      class="i-lucide-circle-check size-4 shrink-0 text-n-teal-11"
-                      aria-hidden="true"
-                    />
-                    {{ t('AGENTS.CONTRATADOS.PAGINA.CONFERIDO') }}
-                  </span>
-                </span>
-                <AgenteBotao
-                  variante="contorno"
-                  :aria-label="
-                    t('AGENTS.CONTRATADOS.PAGINA.ALTERAR_ACESSO_ARIA')
-                  "
-                >
-                  {{ t('AGENTS.CONTRATADOS.PAGINA.ALTERAR') }}
-                </AgenteBotao>
-              </li>
-            </ul>
+            <div class="flex items-center justify-between gap-3 py-3">
+              <span
+                v-if="variante.pagina === 'recusado'"
+                class="flex items-center gap-1.5 text-base font-medium text-n-ruby-11"
+              >
+                <span
+                  class="i-lucide-circle-alert size-4 shrink-0"
+                  aria-hidden="true"
+                />
+                {{ t('AGENTS.CONTRATADOS.PAGINA.RECUSADO') }}
+              </span>
+              <span
+                v-else
+                class="flex items-center gap-1.5 text-base font-medium text-n-slate-12"
+              >
+                <span
+                  class="i-lucide-circle-check size-4 shrink-0 text-n-teal-11"
+                  aria-hidden="true"
+                />
+                {{ t('AGENTS.CONTRATADOS.PAGINA.CONFERIDO') }}
+              </span>
+              <AgenteBotao
+                variante="fantasma"
+                :aria-label="t('AGENTS.CONTRATADOS.PAGINA.ALTERAR_ACESSO_ARIA')"
+              >
+                {{ t('AGENTS.CONTRATADOS.PAGINA.ALTERAR') }}
+              </AgenteBotao>
+            </div>
           </section>
 
           <section
@@ -639,7 +701,7 @@ const naoPerderOQueDigitou = () => false;
           <!-- Alterar a corretora: só os dois campos dela; o nome da Bia fica na gaveta de foto e nome. -->
           <AgenteGaveta
             v-else-if="variante.gaveta === 'corretora'"
-            :titulo="t('AGENTS.CONTRATADOS.CORRETORA.TITULO')"
+            :titulo="t('AGENTS.JORNADA.PAGINA.BLOCO_JEITO.TITULO')"
           >
             <div class="flex flex-col gap-5">
               <div class="flex flex-col gap-1">

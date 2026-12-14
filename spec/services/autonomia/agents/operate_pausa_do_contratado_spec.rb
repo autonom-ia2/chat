@@ -87,6 +87,17 @@ RSpec.describe Autonomia::Agents::Operate do
       expect(conversation.messages.where(private: false, message_type: :outgoing)).to be_empty
     end
 
+    # #3332: em grupo do WhatsApp ele não falaria nem sem a pausa, então a pausa não passa a conversa nem deixa nota.
+    it 'em grupo do WhatsApp, nem passagem nem nota' do
+      allow(Crm::WhatsappGroupDetector).to receive(:group_conversation?).and_return(true)
+      ligar(contratado)
+
+      travel_to(comeco + 8.days) { expect(described_class.postar(conversation)).to be(false) }
+
+      expect(notas).to be_empty
+      expect(conversation.reload).not_to be_bot_handoff_waiting
+    end
+
     it 'no grátis, nenhuma nota' do
       ligar(contratado)
 

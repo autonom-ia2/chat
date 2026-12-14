@@ -26,6 +26,10 @@ const FloatingCallWidget = defineAsyncComponent(
   () => import('dashboard/components-next/call/FloatingCallWidget.vue')
 );
 
+const JanelaDaLigacaoWaha = defineAsyncComponent(
+  () => import('dashboard/components-next/call/waha/JanelaDaLigacaoWaha.vue')
+);
+
 const CrmFollowUpReminderModal = defineAsyncComponent(
   () => import('dashboard/components/crm/CrmFollowUpReminderModal.vue')
 );
@@ -46,6 +50,7 @@ import { versaoDaConta } from 'dashboard/components/autonomia/guide/contaMudou';
 import MobileSidebarLauncher from 'dashboard/components-next/sidebar/MobileSidebarLauncher.vue';
 import { useTelaDeConversa } from 'dashboard/components-next/sidebar/useTelaDeConversa';
 import { useCallsStore } from 'dashboard/stores/calls';
+import { useLigacoesWahaStore } from 'dashboard/stores/ligacoesWaha';
 
 export default {
   components: {
@@ -61,6 +66,7 @@ export default {
     AutonomiaGuideContainer,
     GuideHighlight,
     FloatingCallWidget,
+    JanelaDaLigacaoWaha,
     CrmFollowUpReminderModal,
     EmailCampaignAiToast,
     MobileSidebarLauncher,
@@ -71,6 +77,7 @@ export default {
     const { accountId } = useAccount();
     const { width: windowWidth } = useWindowSize();
     const callsStore = useCallsStore();
+    const ligacoesWaha = useLigacoesWahaStore();
     useFusoAutomatico();
     // #2477: fora da conversa, abaixo de md, o botão flutuante do menu
     // (MobileSidebarLauncher, fixo em bottom-4 start-4, 56 px de altura) fica
@@ -89,6 +96,7 @@ export default {
       windowWidth,
       hasActiveCall: computed(() => callsStore.hasActiveCall),
       hasIncomingCall: computed(() => callsStore.hasIncomingCall),
+      idsDasLigacoesWaha: computed(() => ligacoesWaha.ligacoes.map(l => l.id)),
       telaDeConversa,
       // Remonta a página quando o Guia muda a conta (#894).
       versaoDaConta,
@@ -128,8 +136,19 @@ export default {
     },
   },
   watch: {
+    // #3856: chegou ligação, a gaveta do menu fecha. Com ela aberta, o aria-modal dela esconderia o cartão da ligação
+    // do leitor de tela, e o cartão que vai para dentro da conversa aberta ficaria na camada inert.
+    hasIncomingCall(chegou) {
+      if (chegou) this.closeMobileSidebar();
+    },
+    // A ligação nova, não a contagem: uma que termina e outra que chega na mesma rodada não mudam o total.
+    idsDasLigacoesWaha(agora, antes) {
+      if (agora.some(id => !antes.includes(id))) this.closeMobileSidebar();
+    },
     isSmallScreen: {
       handler() {
+        // #3856: girar o celular ou alargar a janela fecha a gaveta; ao voltar, o menu não reaparece aberto sozinho.
+        if (!this.isSmallScreen) this.closeMobileSidebar();
         const { LAYOUT_TYPES } = wootConstants;
         if (window.innerWidth <= wootConstants.SMALL_SCREEN_BREAKPOINT) {
           this.updateUISettings({
@@ -186,28 +205,37 @@ export default {
       class="flex flex-1 h-full w-full min-h-0 px-0 overflow-hidden bg-n-surface-1"
       :class="{ 'max-md:pb-20': !telaDeConversa }"
     >
-      <UpgradePage
-        v-show="showUpgradePage"
-        ref="upgradePageRef"
-        :bypass-upgrade-page="bypassUpgradePage"
-      >
-        <MobileSidebarLauncher
-          :is-mobile-sidebar-open="isMobileSidebarOpen"
-          @toggle="toggleMobileSidebar"
-        />
-      </UpgradePage>
+      <!-- #3856: a página. Com a gaveta do menu aberta no celular, o Sidebar.vue deixa esta camada `inert`
+        (useFundoInerte.js); `contents` não muda o layout. Ligação, lembrete e as janelas que a própria gaveta abre
+        (criar conta, atalhos, aparência) ficam de fora, e a gaveta fecha quando elas abrem ou quando chega ligação:
+        o aria-modal dela as esconderia do leitor de tela. -->
+      <div data-fundo-da-gaveta class="contents">
+        <UpgradePage
+          v-show="showUpgradePage"
+          ref="upgradePageRef"
+          :bypass-upgrade-page="bypassUpgradePage"
+        >
+          <MobileSidebarLauncher
+            :is-mobile-sidebar-open="isMobileSidebarOpen"
+            @toggle="toggleMobileSidebar"
+          />
+        </UpgradePage>
+        <template v-if="!showUpgradePage">
+          <router-view :key="versaoDaConta" />
+          <AutonomiaGuideLauncher />
+          <MobileSidebarLauncher
+            :is-mobile-sidebar-open="isMobileSidebarOpen"
+            @toggle="toggleMobileSidebar"
+          />
+          <CopilotContainer />
+          <AutonomiaCopilotContainer />
+          <AutonomiaGuideContainer />
+          <GuideHighlight />
+        </template>
+      </div>
       <template v-if="!showUpgradePage">
-        <router-view :key="versaoDaConta" />
-        <AutonomiaGuideLauncher />
-        <MobileSidebarLauncher
-          :is-mobile-sidebar-open="isMobileSidebarOpen"
-          @toggle="toggleMobileSidebar"
-        />
-        <CopilotContainer />
-        <AutonomiaCopilotContainer />
-        <AutonomiaGuideContainer />
-        <GuideHighlight />
         <FloatingCallWidget v-if="hasActiveCall || hasIncomingCall" />
+        <JanelaDaLigacaoWaha />
         <CrmFollowUpReminderModal />
         <EmailCampaignAiToast />
       </template>

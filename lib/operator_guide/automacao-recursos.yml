@@ -593,6 +593,7 @@ fora:
       - channels/twilio_channels
       - inboxes
       - waha_inboxes
+      - waha_member_connections
       - whatsapp_hybrid_connections
   - motivo: Rotas de IA, do CRM e dos agentes. Sempre fora (ADR-001 2.1); a IA como passo é nativa, na F7.
     sempre: true
@@ -654,6 +655,8 @@ fora:
       - conversa_canal/ditados
       - contacts/calls
       - whatsapp_calls
+      # #3606: segurar a agente de IA na ligação que toca é decisão de quem está no painel, ao vivo.
+      - waha_calls
       - conference
       - campaigns
       - whatsapp_api_campaigns
@@ -829,6 +832,8 @@ fora:
       - contacts/contact_inboxes
       - contact_inboxes
       - conversations/passar_para
+      # #3363: a conversa fixada arruma a lista de uma pessoa só; automação não tem lista.
+      - conversations/fixar
       - conversa_canal/pastas_do_email
       - autonomia/prospecting/audiences
       - autonomia/prospecting/lead_audiences
