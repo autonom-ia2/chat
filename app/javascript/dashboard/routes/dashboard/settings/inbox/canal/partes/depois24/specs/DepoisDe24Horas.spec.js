@@ -245,6 +245,10 @@ describe('DesconectarCelular (#3897)', () => {
           garantia ? 'i-lucide-circle-check' : 'i-lucide-circle-minus'
         );
         expect(icone).toContain(garantia ? 'text-n-teal-11' : 'text-n-ruby-11');
+        // Quem usa leitor de tela ouve a mesma separação que o ícone mostra.
+        expect(li.find('.sr-only').text()).toBe(
+          `CANAL_24H.DESCONECTAR.${garantia ? 'SR_GARANTIA' : 'SR_PERDA'}`
+        );
       });
     }
   );

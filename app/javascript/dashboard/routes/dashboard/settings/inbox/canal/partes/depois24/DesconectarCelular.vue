@@ -18,13 +18,20 @@ const emit = defineEmits(['desconectar', 'pausar']);
 const { t } = useI18n();
 const dialogo = ref(null);
 // #3897 — primeiro o que se perde, a garantia por último, cada um com o seu ícone.
-const PERDA = 'i-lucide-circle-minus text-n-ruby-11';
-const GARANTIA = 'i-lucide-circle-check text-n-teal-11';
+// O ícone fica escondido do leitor de tela; quem ouve recebe "Muda:" ou "Continua:" antes do texto.
+const PERDA = {
+  icone: 'i-lucide-circle-minus text-n-ruby-11',
+  rotulo: 'CANAL_24H.DESCONECTAR.SR_PERDA',
+};
+const GARANTIA = {
+  icone: 'i-lucide-circle-check text-n-teal-11',
+  rotulo: 'CANAL_24H.DESCONECTAR.SR_GARANTIA',
+};
 const ITENS = computed(() => [
-  { chave: 'ITEM_1', icone: PERDA },
-  ...(props.comLigacoes ? [{ chave: 'ITEM_LIGACOES', icone: PERDA }] : []),
-  { chave: 'ITEM_4', icone: PERDA },
-  { chave: 'ITEM_3', icone: GARANTIA },
+  { chave: 'ITEM_1', ...PERDA },
+  ...(props.comLigacoes ? [{ chave: 'ITEM_LIGACOES', ...PERDA }] : []),
+  { chave: 'ITEM_4', ...PERDA },
+  { chave: 'ITEM_3', ...GARANTIA },
 ]);
 
 const confirmar = () => {
@@ -79,8 +86,12 @@ const pausar = () => {
             :class="item.icone"
             aria-hidden="true"
           />
-          <!-- eslint-disable-next-line @intlify/vue-i18n/no-dynamic-keys -->
-          {{ t(`CANAL_24H.DESCONECTAR.${item.chave}`) }}
+          <span>
+            <!-- eslint-disable-next-line @intlify/vue-i18n/no-dynamic-keys -->
+            <span class="sr-only">{{ t(item.rotulo) }}</span>
+            <!-- eslint-disable-next-line @intlify/vue-i18n/no-dynamic-keys -->
+            {{ t(`CANAL_24H.DESCONECTAR.${item.chave}`) }}
+          </span>
         </li>
       </ul>
       <div
