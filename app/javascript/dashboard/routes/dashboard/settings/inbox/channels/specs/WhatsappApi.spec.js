@@ -76,7 +76,11 @@ describe('WhatsappApi: criar a caixa', () => {
       expect(create).toHaveBeenCalledWith(
         expect.objectContaining({ phone: enviado, name: 'Vendas' })
       );
-      expect(replace).toHaveBeenCalled();
+      // #3456: direto para a conexão, sem a tela de "caixa pronta" antes de conectar.
+      expect(replace).toHaveBeenCalledWith({
+        name: 'settings_inbox_show',
+        params: { inboxId: 9, tab: 'connection' },
+      });
     }
   );
 

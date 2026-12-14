@@ -54,6 +54,13 @@ const mountPage = (props = {}) =>
     },
   });
 
+// #3731: "Pedir ajuda ao suporte" é o caminho até a equipe, não uma ação da conexão.
+const acoes = wrapper =>
+  wrapper
+    .findAll('button')
+    .filter(botao => botao.attributes('data-pedir-ajuda') === undefined);
+const pedeAjuda = wrapper => wrapper.find('[data-pedir-ajuda]').exists();
+
 const connectionReturns = data =>
   WahaInboxAPI.connection.mockResolvedValue({ data });
 
@@ -116,7 +123,7 @@ describe('ConnectionPage (WhatsApp via QR)', () => {
 
     expect(wrapper.text()).toContain(`${KEY}.CONNECTED_HELP`);
     expect(wrapper.find('img').exists()).toBe(false);
-    expect(wrapper.findAll('button')).toHaveLength(0);
+    expect(acoes(wrapper)).toHaveLength(0);
   });
 
   it('keeps the QR and its countdown when one poll comes back without a code', async () => {
@@ -579,7 +586,8 @@ describe('ConnectionPage (WhatsApp via QR)', () => {
         expect(wrapper.get('[data-conexao="nao-confere"]').text()).toContain(
           `${TELA}.NAO_CONFERE_AJUDA`
         );
-        expect(wrapper.findAll('button')).toHaveLength(0);
+        expect(acoes(wrapper)).toHaveLength(0);
+        expect(pedeAjuda(wrapper)).toBe(true);
         expect(wrapper.text()).not.toContain(`${TELA}.NAO_DEU`);
 
         const consultas = WahaInboxAPI.connection.mock.calls.length;
@@ -595,12 +603,12 @@ describe('ConnectionPage (WhatsApp via QR)', () => {
       await flushPromises();
       await vi.advanceTimersByTimeAsync(80 * 1000);
       expect(wrapper.text()).toContain(`${TELA}.PREPARANDO_AJUDA`);
-      expect(wrapper.findAll('button')).toHaveLength(0);
+      expect(acoes(wrapper)).toHaveLength(0);
 
       await vi.advanceTimersByTimeAsync(12 * 1000);
       expect(WahaInboxAPI.reconnect).toHaveBeenCalledTimes(1);
       expect(wrapper.text()).toContain(`${TELA}.PREPARANDO_AJUDA`);
-      expect(wrapper.findAll('button')).toHaveLength(0);
+      expect(acoes(wrapper)).toHaveLength(0);
 
       await vi.advanceTimersByTimeAsync(92 * 1000);
       expect(WahaInboxAPI.reconnect).toHaveBeenCalledTimes(2);
@@ -770,8 +778,8 @@ describe('ConnectionPage (WhatsApp via QR)', () => {
 
       const painel = () => wrapper.get('[data-conexao="motor-fora"]');
       expect(painel().text()).toContain(`${TELA}.MOTOR_FORA_AJUDA`);
-      expect(painel().text()).not.toContain(`${TELA}.AJUDA_SE_QUISER`);
-      expect(wrapper.findAll('button')).toHaveLength(0);
+      expect(acoes(wrapper)).toHaveLength(0);
+      expect(pedeAjuda(wrapper)).toBe(false);
 
       await vi.advanceTimersByTimeAsync(60 * 1000);
       expect(WahaInboxAPI.reconnect).toHaveBeenCalledTimes(2);
@@ -780,7 +788,7 @@ describe('ConnectionPage (WhatsApp via QR)', () => {
       });
 
       await vi.advanceTimersByTimeAsync(10 * 60 * 1000);
-      expect(painel().text()).toContain(`${TELA}.AJUDA_SE_QUISER`);
+      expect(pedeAjuda(wrapper)).toBe(true);
     });
 
     it('convite desfeito com a tela aberta: diz quem resolve, leva de volta e para de consultar (E18)', async () => {
@@ -824,7 +832,7 @@ describe('ConnectionPage (WhatsApp via QR)', () => {
         );
         await vi.advanceTimersByTimeAsync(200 * 1000);
         expect(api.reconnect).not.toHaveBeenCalled();
-        expect(wrapper.findAll('button')).toHaveLength(0);
+        expect(acoes(wrapper)).toHaveLength(0);
       }
     );
 
@@ -1065,6 +1073,243 @@ describe('ConnectionPage (WhatsApp via QR)', () => {
         name: 'central_de_ajuda',
         params: { accountId: '1' },
       });
+    });
+  });
+
+  // #3419: o WhatsApp bloqueou o número. QR Code não resolve: a tela explica e, para quem pode, oferece outro número.
+  describe('número bloqueado pelo WhatsApp', () => {
+    const BLOQUEIO = 'CONVERSA_CANAL.WHATSAPP_BLOQUEADO';
+    const CAIXA = {
+      id: 7,
+      name: 'Comercial',
+      waha_phone_number: '+5511900000003',
+      waha_desconectada: true,
+      waha_desconectada_desde: 1796230000,
+    };
+    const BANIDA = {
+      status: 'banned',
+      connected: false,
+      phone: null,
+      qr: null,
+      inbox_phone: '5511900000003',
+      banned_until: Math.floor(Date.now() / 1000) + 4 * 60 * 60,
+      ban_cause: 'blocked_by_users',
+      can_change_number: true,
+      number_released: false,
+    };
+    const botao = (wrapper, chave) =>
+      wrapper
+        .findAll('button')
+        .find(b => b.text().split('|')[0] === `${BLOQUEIO}.${chave}`);
+
+    const lerComOutroNumero = async () => {
+      connectionReturns(BANIDA);
+      WahaInboxAPI.reconnect.mockResolvedValue({
+        data: { status: 'connecting' },
+      });
+      const wrapper = mountPage({ inbox: CAIXA });
+      await flushPromises();
+      await botao(wrapper, 'OUTRO_NUMERO').trigger('click');
+      connectionReturns({ status: 'awaiting_scan', phone: '', qr: 'outro-1' });
+      await botao(wrapper, 'CONFIRMAR').trigger('click');
+      await flushPromises();
+      return wrapper;
+    };
+
+    it('explica o bloqueio sem QR Code nem tentativa sozinha', async () => {
+      connectionReturns(BANIDA);
+      const wrapper = mountPage({ inbox: CAIXA });
+      await flushPromises();
+
+      expect(wrapper.find('[data-conexao="bloqueada"]').exists()).toBe(true);
+      expect(wrapper.text()).toContain(`${BLOQUEIO}.MOTIVO`);
+      expect(wrapper.find('img').exists()).toBe(false);
+      await vi.advanceTimersByTimeAsync(SLOW_POLL);
+      expect(WahaInboxAPI.reconnect).not.toHaveBeenCalled();
+    });
+
+    it('outro número: pede o QR Code avisando o servidor e mostra para qual celular', async () => {
+      const wrapper = await lerComOutroNumero();
+
+      expect(WahaInboxAPI.reconnect).toHaveBeenCalledWith(7, {
+        otherNumber: true,
+      });
+      expect(wrapper.find('img').attributes('src')).toContain('outro-1');
+      expect(wrapper.text()).toContain(`${BLOQUEIO}.APONTE_OUTRO`);
+      expect(wrapper.text()).toContain(`${BLOQUEIO}.NO_CELULAR_OUTRO`);
+    });
+
+    it('desistiu antes de ler: avisa o servidor e volta ao bloqueio, que diz que o antigo não volta sozinho', async () => {
+      const wrapper = await lerComOutroNumero();
+      connectionReturns({ ...BANIDA, number_released: true });
+      await botao(wrapper, 'DESISTIR').trigger('click');
+      await flushPromises();
+
+      expect(WahaInboxAPI.reconnect).toHaveBeenLastCalledWith(7, {
+        cancelOtherNumber: true,
+      });
+      expect(wrapper.find('[data-bloqueio="depois"]').text()).toContain(
+        `${BLOQUEIO}.SAIU_COM_PRAZO`
+      );
+    });
+
+    it('recarregou lendo o QR Code do outro número: a tela continua dizendo que é o outro celular', async () => {
+      connectionReturns({
+        status: 'awaiting_scan',
+        phone: '',
+        qr: 'outro-1',
+        other_number: true,
+        inbox_phone: '5511900000003',
+      });
+      const wrapper = mountPage({ inbox: CAIXA });
+      await flushPromises();
+
+      expect(wrapper.text()).toContain(`${BLOQUEIO}.APONTE_OUTRO`);
+      expect(botao(wrapper, 'DESISTIR')).toBeDefined();
+    });
+
+    it('o pedido de desistir não chegou: a tela continua no QR Code do outro número', async () => {
+      const wrapper = await lerComOutroNumero();
+      WahaInboxAPI.reconnect.mockRejectedValueOnce(new Error('rede'));
+      await botao(wrapper, 'DESISTIR').trigger('click');
+      await flushPromises();
+
+      expect(wrapper.text()).toContain(`${BLOQUEIO}.APONTE_OUTRO`);
+    });
+
+    const lerComOProprioNumero = async () => {
+      connectionReturns({
+        ...BANIDA,
+        banned_until: null,
+        number_released: true,
+      });
+      WahaInboxAPI.reconnect.mockResolvedValue({
+        data: { status: 'connecting' },
+      });
+      const wrapper = mountPage({ inbox: CAIXA });
+      await flushPromises();
+      connectionReturns({ status: 'awaiting_scan', phone: '', qr: 'mesmo-1' });
+      await botao(wrapper, 'CONECTAR_ANTIGO').trigger('click');
+      await flushPromises();
+      return wrapper;
+    };
+
+    it('desistiu do outro número, sem prazo: dá para ler o QR Code com o próprio número de novo', async () => {
+      const wrapper = await lerComOProprioNumero();
+
+      expect(WahaInboxAPI.reconnect).toHaveBeenCalledWith(7, {
+        sameNumber: true,
+      });
+      expect(wrapper.text()).not.toContain(`${BLOQUEIO}.APONTE_OUTRO`);
+    });
+
+    it('recarregou lendo o QR Code do próprio número: o Voltar continua lá', async () => {
+      connectionReturns({
+        status: 'awaiting_scan',
+        phone: '',
+        qr: 'mesmo-1',
+        same_number: true,
+        inbox_phone: '5511900000003',
+      });
+      const wrapper = mountPage({ inbox: CAIXA });
+      await flushPromises();
+
+      expect(botao(wrapper, 'CANCELAR')).toBeDefined();
+      expect(wrapper.text()).not.toContain(`${BLOQUEIO}.APONTE_OUTRO`);
+    });
+
+    it('no QR Code do próprio número, dá para voltar à explicação do bloqueio', async () => {
+      const wrapper = await lerComOProprioNumero();
+      connectionReturns({
+        ...BANIDA,
+        banned_until: null,
+        number_released: true,
+      });
+      await botao(wrapper, 'CANCELAR').trigger('click');
+      await flushPromises();
+
+      expect(WahaInboxAPI.reconnect).toHaveBeenLastCalledWith(7, {
+        cancelOtherNumber: true,
+      });
+      expect(wrapper.find('[data-bloqueio="depois"]').text()).toContain(
+        `${BLOQUEIO}.SAIU_SEM_PRAZO`
+      );
+    });
+
+    it('o outro número leu o QR Code: diz que a caixa passou a usá-lo', async () => {
+      const wrapper = await lerComOutroNumero();
+      connectionReturns({
+        status: 'connected',
+        connected: true,
+        phone: '5511900000007',
+        wrong_phone: true,
+        inbox_phone: '5511900000003',
+      });
+      await vi.advanceTimersByTimeAsync(SLOW_POLL);
+      // A consulta seguinte ainda diz que é outro número: a tela não volta ao aviso.
+      await vi.advanceTimersByTimeAsync(SLOW_POLL);
+
+      const pronto = wrapper.find('[data-conexao="pronto"]');
+      expect(pronto.text()).toContain(`${BLOQUEIO}.PRONTO_OUTRO`);
+      expect(pronto.text()).toContain(`${BLOQUEIO}.PRONTO_OUTRO_AJUDA`);
+    });
+
+    it('o bloqueio acabou com a tela aberta: o "Pronto" fala do bloqueio', async () => {
+      connectionReturns(BANIDA);
+      const wrapper = mountPage({ inbox: CAIXA });
+      await flushPromises();
+      connectionReturns({
+        status: 'connected',
+        connected: true,
+        phone: '5511900000003',
+      });
+      await vi.advanceTimersByTimeAsync(SLOW_POLL);
+
+      const pronto = wrapper.find('[data-conexao="pronto"]');
+      expect(pronto.text()).toContain(`${BLOQUEIO}.PRONTO_TITULO`);
+    });
+
+    it('quem não pode trocar o número vê a quem pedir, sem o botão', async () => {
+      connectionReturns({
+        ...BANIDA,
+        can_change_number: false,
+        ask_names: ['Carla'],
+      });
+      const wrapper = mountPage({ inbox: CAIXA });
+      await flushPromises();
+
+      expect(botao(wrapper, 'OUTRO_NUMERO')).toBeUndefined();
+      expect(wrapper.text()).toContain(`${BLOQUEIO}.PECA_PARA`);
+    });
+
+    it('problema do nosso lado: explica, sem botão nem QR Code', async () => {
+      connectionReturns({ status: 'engine_issue', phone: null, qr: null });
+      const wrapper = mountPage({ inbox: CAIXA });
+      await flushPromises();
+
+      expect(wrapper.find('[data-conexao="nosso-lado"]').exists()).toBe(true);
+      expect(wrapper.text()).toContain(`${BLOQUEIO}.NOSSO_LADO.TITULO`);
+      expect(acoes(wrapper)).toHaveLength(0);
+      expect(pedeAjuda(wrapper)).toBe(true);
+      expect(wrapper.find('img').exists()).toBe(false);
+    });
+
+    // #3451: a caixa existe e a conexão espera o IP próprio do número.
+    it('preparando a conexão: explica, sem botão nem QR Code', async () => {
+      connectionReturns({ status: 'preparing', phone: null, qr: null });
+      const wrapper = mountPage({ inbox: CAIXA });
+      await flushPromises();
+
+      expect(wrapper.find('[data-conexao="preparando"]').exists()).toBe(true);
+      expect(wrapper.text()).toContain(
+        'INBOX_MGMT.WAHA_CONNECTION.WAITING_IP.TITLE'
+      );
+      expect(wrapper.text()).toContain(
+        'INBOX_MGMT.WAHA_CONNECTION.WAITING_IP.TEAM'
+      );
+      expect(acoes(wrapper)).toHaveLength(0);
+      expect(pedeAjuda(wrapper)).toBe(true);
+      expect(wrapper.find('img').exists()).toBe(false);
     });
   });
 });

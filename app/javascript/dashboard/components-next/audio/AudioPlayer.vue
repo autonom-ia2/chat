@@ -1,5 +1,6 @@
 <script setup>
 import { computed, getCurrentInstance, ref, useTemplateRef } from 'vue';
+import { useI18n } from 'vue-i18n';
 import { downloadFile } from '@chatwoot/utils';
 import { useEmitter } from 'dashboard/composables/emitter';
 import { emitter } from 'shared/helpers/mitt';
@@ -15,7 +16,11 @@ const props = defineProps({
     type: Number,
     default: 0,
   },
+  // #3508: na página Ligações, os controles com alvo de toque de 44 px.
+  grande: { type: Boolean, default: false },
 });
+
+const { t } = useI18n();
 
 const PLAYBACK_SPEEDS = [1, 1.5, 2];
 
@@ -95,7 +100,8 @@ const downloadRecording = () => {
 
 <template>
   <div
-    class="flex items-center justify-center h-8 gap-2 px-2 rounded-full bg-n-alpha-1 dark:bg-n-alpha-2 overflow-hidden"
+    class="flex items-center justify-center gap-2 rounded-full bg-n-alpha-1 dark:bg-n-alpha-2 overflow-hidden"
+    :class="grande ? 'h-11 ps-0 pe-1' : 'h-8 px-2'"
     @click.stop
   >
     <audio
@@ -112,13 +118,21 @@ const downloadRecording = () => {
       variant="ghost"
       color="slate"
       size="xs"
-      class="!w-6 !p-0 text-n-slate-12"
+      :class="
+        grande ? '!size-11 !p-0 !rounded-full' : '!w-6 !p-0 text-n-slate-12'
+      "
+      :aria-label="
+        isPlaying
+          ? t('LIGACAO_NO_PAINEL.PAGINA.PAUSAR')
+          : t('LIGACAO_NO_PAINEL.PAGINA.OUVIR')
+      "
       @click="playOrPause"
     >
       <template #icon>
         <Icon
           :icon="isPlaying ? 'i-woot-audio-pause' : 'i-woot-audio-play'"
-          class="size-4 flex-shrink-0 text-n-slate-11"
+          class="flex-shrink-0"
+          :class="grande ? 'size-6 text-n-slate-12' : 'size-4 text-n-slate-11'"
         />
       </template>
     </Button>
@@ -127,7 +141,10 @@ const downloadRecording = () => {
       min="0"
       :max="duration || 0"
       :value="currentTime"
-      class="flex-1 min-w-0 lg:grow-0 lg:basis-24 h-0.5 rounded-full appearance-none cursor-pointer bg-n-slate-12/30 [&::-webkit-slider-thumb]:appearance-none [&::-webkit-slider-thumb]:size-2 [&::-webkit-slider-thumb]:rounded-full [&::-webkit-slider-thumb]:bg-n-slate-11 [&::-moz-range-thumb]:appearance-none [&::-moz-range-thumb]:size-2 [&::-moz-range-thumb]:border-0 [&::-moz-range-thumb]:rounded-full [&::-moz-range-thumb]:bg-n-slate-11"
+      :aria-label="t('LIGACAO_NO_PAINEL.PAGINA.POSICAO')"
+      :aria-valuetext="displayedTime"
+      class="flex-1 min-w-0 lg:grow-0 h-0.5 rounded-full appearance-none cursor-pointer bg-n-slate-12/30 [&::-webkit-slider-thumb]:appearance-none [&::-webkit-slider-thumb]:size-2 [&::-webkit-slider-thumb]:rounded-full [&::-webkit-slider-thumb]:bg-n-slate-11 [&::-moz-range-thumb]:appearance-none [&::-moz-range-thumb]:size-2 [&::-moz-range-thumb]:border-0 [&::-moz-range-thumb]:rounded-full [&::-moz-range-thumb]:bg-n-slate-11"
+      :class="grande ? 'lg:basis-32' : 'lg:basis-24'"
       @input="seek"
     />
     <span class="text-label-small tabular-nums text-n-slate-11 shrink-0">
@@ -139,7 +156,16 @@ const downloadRecording = () => {
       color="slate"
       size="xs"
       :label="playbackSpeedLabel"
-      class="!px-1 min-w-6 !text-n-slate-11"
+      :aria-label="
+        t('LIGACAO_NO_PAINEL.PAGINA.VELOCIDADE', {
+          velocidade: playbackSpeedLabel,
+        })
+      "
+      :class="
+        grande
+          ? '!h-11 !px-2 min-w-11 !text-n-slate-11'
+          : '!px-1 min-w-6 !text-n-slate-11'
+      "
       @click="changePlaybackSpeed"
     />
     <div class="w-px h-3.5 bg-n-slate-6 shrink-0" />
@@ -147,7 +173,13 @@ const downloadRecording = () => {
       variant="ghost"
       color="slate"
       size="xs"
-      class="!w-6 !p-0 text-n-slate-11"
+      :class="
+        grande
+          ? '!size-11 !p-0 !rounded-full text-n-slate-11'
+          : '!w-6 !p-0 text-n-slate-11'
+      "
+      :aria-label="t('LIGACAO_NO_PAINEL.GRAVACAO.BAIXAR')"
+      :title="t('LIGACAO_NO_PAINEL.GRAVACAO.BAIXAR')"
       @click="downloadRecording"
     >
       <template #icon>

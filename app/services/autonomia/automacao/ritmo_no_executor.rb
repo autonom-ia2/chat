@@ -92,14 +92,16 @@ module Autonomia::Automacao::RitmoNoExecutor
   # A última mensagem pública (do cliente ou da equipe, robô incluído) da conversa onde o passo manda é do cliente. O
   # balão automático da caixa (`template`: saudação, fora do horário, pedido de e-mail, pesquisa de satisfação) sai
   # sozinho logo depois que o cliente escreve e não responde nada: fica de fora, com a nota interna e a atividade. O
-  # e-mail abre uma conversa nova: nunca é resposta.
+  # e-mail abre uma conversa nova: nunca é resposta. O cartão da ligação da API oficial (#3759) também fica de fora, como a
+  # atividade do WAHA.
   def cliente_esperando_resposta?(passo)
     return false if passo['tipo'] == 'email'
 
     conversa = contexto.conversa
     return false unless conversa
 
-    ultima = conversa.messages.sem_importadas.where(private: false, message_type: %w[incoming outgoing]).reorder(id: :desc).first
+    publicas = conversa.messages.sem_importadas.where(private: false, message_type: %w[incoming outgoing])
+    ultima = ::Crm::Ai::Ligacoes.sem_cartoes(publicas).reorder(id: :desc).first
     ultima&.incoming? || false
   end
 end

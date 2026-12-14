@@ -5,18 +5,18 @@ Gerado por `bundle exec rails autonomia:guia:formatos` a partir do código (#900
 
 | | Ações |
 |---|---|
-| No catálogo | 786 |
-| Sem corpo | 217 |
-| Com corpo | 569 |
-| Com corpo e formato completo | 477 (83,8%) |
-| Com corpo e formato incompleto | 92 |
+| No catálogo | 791 |
+| Sem corpo | 218 |
+| Com corpo | 573 |
+| Com corpo e formato completo | 478 (83,4%) |
+| Com corpo e formato incompleto | 95 |
 
 ## Por dentro dos campos
 
 | | Total |
 |---|---|
-| Campos aninhados com vocabulário | 23 de 256 |
-| Leituras cruas tipadas | 251 de 350 |
+| Campos aninhados com vocabulário | 23 de 259 |
+| Leituras cruas tipadas | 261 de 361 |
 
 ## Incompletas por motivo
 
@@ -24,7 +24,7 @@ Uma ação pode ter mais de um motivo.
 
 | Motivo | Ações |
 |---|---|
-| leitura crua sem tipo | 78 |
+| leitura crua sem tipo | 81 |
 | aceita qualquer campo | 5 |
 | params inteiro repassado | 9 |
 | lê o corpo cru | 2 |
@@ -35,6 +35,7 @@ Uma ação pode ter mais de um motivo.
 
 - `DELETE assignment_policies/:assignment_policy_id/inboxes/:id` — a rota não tem a action no controller: a chamada dá erro
 - `DELETE inboxes/:inbox_id/conference` — leitura crua sem tipo: call_sid
+- `PATCH autonomia/insurance/quote_agent` — leitura crua sem tipo: questions
 - `PATCH crm/meta_ads_connection/ads/:ad_id/budget` — leitura crua sem tipo: amount (repassada a ::Crm::MetaAds::Creation::Budget.new(@connection).change!), end_time (repassada a ::Crm::MetaAds::Creation::Budget.new(@connection).change!)
 - `PATCH crm/meta_ads_connection/ads/:ad_id/facebook_comments/:comment_id` — leitura crua sem tipo: hidden (repassada a comments.hide!)
 - `PATCH crm/pipelines/:id` — leitura crua sem tipo: goal, google_sync, meta_sync, outcome_labels
@@ -46,7 +47,7 @@ Uma ação pode ter mais de um motivo.
 - `POST agentes_do_post/:id/materiais` — leitura crua sem tipo: file
 - `POST agents/bulk_create` — leitura crua sem tipo: emails
 - `POST assignment_policies/:assignment_policy_id/inboxes` — a rota não tem a action no controller: a chamada dá erro
-- `POST autonomia/agents/:agent_id/sources` — leitura crua sem tipo: descriptor.kind
+- `POST autonomia/agents/:agent_id/sources` — leitura crua sem tipo: continua_de (repassada a @agent.sources.da_agente.find_by), descriptor.kind
 - `POST autonomia/agents/:agent_id/tools/:id/test` — leitura crua sem tipo: params
 - `POST autonomia/automacoes/:id/ensaio` — leitura crua sem tipo: receita
 - `POST autonomia/automacoes/contar_lista` — leitura crua sem tipo: lista
@@ -58,7 +59,6 @@ Uma ação pode ter mais de um motivo.
 - `POST autonomia/conversations/:conversation_id/copilot/chat` — leitura crua sem tipo: message
 - `POST autonomia/ferramentas_prontas/buscas_sem_resultado` — leitura crua sem tipo: termo (repassada a Autonomia::FerramentasProntas::BuscasSemResultado.registrar)
 - `POST autonomia/ferramentas_prontas/incluir` — leitura crua sem tipo: usar_quando (repassada a Autonomia::FerramentasProntas::Incluir.new)
-- `POST autonomia/insurance/quote_agent` — leitura crua sem tipo: quote_agent.behavior (repassada a ::Autonomia::Insurance::QuoteAgent::Builder.new), quote_agent.broker_name (repassada a ::Autonomia::Insurance::QuoteAgent::Builder.new), quote_agent.business_hours (repassada a ::Autonomia::Insurance::QuoteAgent::Builder.new), quote_agent.name (repassada a ::Autonomia::Insurance::QuoteAgent::Builder.new)
 - `POST autonomia/prospecting/leads/:id/adopt_owner` — leitura crua sem tipo: owner_name (repassada a ::Autonomia::Prospecting::OwnerAdoption.new)
 - `POST autonomia/prospecting/leads/discard` — leitura crua sem tipo: reason (repassada a ::Autonomia::Prospecting::LeadDiscard.new)
 - `POST callbacks/facebook_pages` — leitura crua sem tipo: omniauth_token
@@ -102,6 +102,7 @@ Uma ação pode ter mais de um motivo.
 - `POST email_campaigns/reputation/override` — leitura crua sem tipo: duration_seconds (repassada a ::EmailCampaigns::Reputation::Evaluator.new(Current.accou...), message_budget (repassada a ::EmailCampaigns::Reputation::Evaluator.new(Current.accou...), reason (repassada a ::EmailCampaigns::Reputation::Evaluator.new(Current.accou...)
 - `POST email_campaigns/reputation/provider_release` — leitura crua sem tipo: reason (repassada a ::EmailCampaigns::Reputation::ProviderRelease.new.call)
 - `POST fidelidade/cupons/conferir` — leitura crua sem tipo: codigo (repassada a ::Fidelidade::ConferirCupom.new(Current.account, ve_conta...)
+- `POST google/authorization` — leitura crua sem tipo: email (repassada a ::EmailOauth::Estado.gerar)
 - `POST inboxes/:id/set_agent_bot` — leitura crua sem tipo: agent_bot (repassada a AgentBot.accessible_to(Current.account).find)
 - `POST inboxes/:inbox_id/conference` — leitura crua sem tipo: call_sid
 - `POST inboxes/:inbox_id/whatsapp_conversation_assets/media` — leitura crua sem tipo: file
@@ -109,6 +110,7 @@ Uma ação pode ter mais de um motivo.
 - `POST instagram/authorization` — leitura crua sem tipo: purpose (repassada a REAUTH_PURPOSES.[])
 - `POST integrations/hooks/:id/process_event` — leitura crua sem tipo: event (repassada a @hook.process_event)
 - `POST integrations/slack` — leitura crua sem tipo: code (repassada a Integrations::Slack::HookBuilder.new)
+- `POST microsoft/authorization` — leitura crua sem tipo: aprovacao, email (repassada a ::EmailOauth::Estado.gerar)
 - `POST portals` — leitura crua sem tipo: portal.config.analytics
 - `POST portals/:portal_id/articles/reorder` — leitura crua sem tipo: positions_hash (repassada a Article.update_positions)
 - `POST portals/:portal_id/categories/reorder` — leitura crua sem tipo: positions_hash (repassada a Category.update_positions)
@@ -120,6 +122,7 @@ Uma ação pode ter mais de um motivo.
 - `POST whatsapp_calls/:id/terminate` — leitura crua sem tipo: sdp_answer (repassada a Whatsapp::CallService.new)
 - `POST whatsapp_calls/:id/upload_recording` — leitura crua sem tipo: recording (repassada a @call.message.attachments.create!)
 - `POST whatsapp_calls/initiate` — leitura crua sem tipo: sdp_offer (repassada a provider_service.initiate_call)
+- `PUT autonomia/insurance/quote_agent` — leitura crua sem tipo: questions
 - `PUT crm/pipelines/:id` — leitura crua sem tipo: goal, google_sync, meta_sync, outcome_labels
 - `PUT crm/pipelines/:pipeline_id/ai_settings` — aceita qualquer campo (permit! em app/controllers/api/v1/accounts/crm/ai_settings_controller.rb:90)
 - `PUT ctwa_tracked_links/:id` — leitura crua sem tipo: ctwa_tracked_link
@@ -136,6 +139,7 @@ Uma ação pode ter mais de um motivo.
 - `api/v1/accounts/autonomia/agents/build_threads#create` type — repassada a @thread.persist_start_options!
 - `api/v1/accounts/autonomia/agents/build_threads#create` with_knowledge — repassada a @thread.persist_start_options!
 - `api/v1/accounts/autonomia/agents/build_threads#messages` message — repassada a @thread.append_message!
+- `api/v1/accounts/autonomia/agents/sources#create` continua_de — repassada a @agent.sources.da_agente.find_by
 - `api/v1/accounts/autonomia/agents/sources#create` descriptor.kind — o código não converte nem compara o valor
 - `api/v1/accounts/autonomia/agents/tools#test` params — o código não converte nem compara o valor
 - `api/v1/accounts/autonomia/automacoes#ensaio` receita — o código não converte nem compara o valor
@@ -149,10 +153,7 @@ Uma ação pode ter mais de um motivo.
 - `api/v1/accounts/autonomia/conversation_copilot#create` tone — o código não converte nem compara o valor
 - `api/v1/accounts/autonomia/ferramentas_prontas#buscas_sem_resultado` termo — repassada a Autonomia::FerramentasProntas::BuscasSemResultado.registrar
 - `api/v1/accounts/autonomia/ferramentas_prontas#incluir` usar_quando — repassada a Autonomia::FerramentasProntas::Incluir.new
-- `api/v1/accounts/autonomia/insurance/quote_agent#create` quote_agent.behavior — repassada a ::Autonomia::Insurance::QuoteAgent::Builder.new
-- `api/v1/accounts/autonomia/insurance/quote_agent#create` quote_agent.broker_name — repassada a ::Autonomia::Insurance::QuoteAgent::Builder.new
-- `api/v1/accounts/autonomia/insurance/quote_agent#create` quote_agent.business_hours — repassada a ::Autonomia::Insurance::QuoteAgent::Builder.new
-- `api/v1/accounts/autonomia/insurance/quote_agent#create` quote_agent.name — repassada a ::Autonomia::Insurance::QuoteAgent::Builder.new
+- `api/v1/accounts/autonomia/insurance/quote_agent#update` questions — o código não converte nem compara o valor
 - `api/v1/accounts/autonomia/prospecting/lead_batches#discard` reason — repassada a ::Autonomia::Prospecting::LeadDiscard.new
 - `api/v1/accounts/autonomia/prospecting/leads#adopt_owner` owner_name — repassada a ::Autonomia::Prospecting::OwnerAdoption.new
 - `api/v1/accounts/callbacks#facebook_pages` omniauth_token — o código não converte nem compara o valor
@@ -209,12 +210,15 @@ Uma ação pode ter mais de um motivo.
 - `api/v1/accounts/email_campaigns/videos#resolve` url — repassada a EmailCampaigns::VideoAsset.from_url
 - `api/v1/accounts/fidelidade/cupons#conferir` codigo — repassada a ::Fidelidade::ConferirCupom.new(Current.account
 - `api/v1/accounts/fidelidade/cupons#conferir` ve_conta...) — o código não converte nem compara o valor
+- `api/v1/accounts/google/authorizations#create` email — repassada a ::EmailOauth::Estado.gerar
 - `api/v1/accounts/inboxes#set_agent_bot` agent_bot — repassada a AgentBot.accessible_to(Current.account).find
 - `api/v1/accounts/inboxes/whatsapp_conversation_assets#media` file — o código não converte nem compara o valor
 - `api/v1/accounts/inboxes/whatsapp_templates#media` file — repassada a manager.upload
 - `api/v1/accounts/instagram/authorizations#create` purpose — repassada a REAUTH_PURPOSES.[]
 - `api/v1/accounts/integrations/hooks#process_event` event — repassada a @hook.process_event
 - `api/v1/accounts/integrations/slack#create` code — repassada a Integrations::Slack::HookBuilder.new
+- `api/v1/accounts/microsoft/authorizations#create` aprovacao — o código não converte nem compara o valor
+- `api/v1/accounts/microsoft/authorizations#create` email — repassada a ::EmailOauth::Estado.gerar
 - `api/v1/accounts/portals#create` portal.config.analytics — o código não converte nem compara o valor
 - `api/v1/accounts/portals#update` portal.config.analytics — o código não converte nem compara o valor
 - `api/v1/accounts/relationships/configurations#update` configuration — o código não converte nem compara o valor
@@ -234,8 +238,8 @@ O Guia recusa parâmetro que a leitura não lê. Leitura sem lista conhecida nã
 
 | | Leituras |
 |---|---|
-| No catálogo | 508 |
-| Com parâmetros conhecidos | 457 |
+| No catálogo | 509 |
+| Com parâmetros conhecidos | 458 |
 | Sem parâmetros conhecidos | 51 |
 
 ### Leituras sem parâmetros conhecidos

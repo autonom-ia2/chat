@@ -6,7 +6,8 @@
 # atividade da ligação conta como recebida. A IA continua sem responder (o MessageListener só ouve mensagem recebida, e
 # a mensagem continua atividade no banco). Uma ligação (call_id) reabre uma vez só: o mesmo desfecho repetido pelo motor
 # (retry, evento duplicado) não reabre a conversa que a equipe resolveu de novo (marca no Redis, com TTL). Redis fora:
-# reabre (melhor reabrir a mais que perder a ligação). Sem a flag, ou outra atividade: como na main.
+# reabre (melhor reabrir a mais que perder a ligação). Sem a flag, ou outra atividade: como na main. A ligação que o
+# atendente fez pelo painel (#3509, `direcao: 'saida'`) nunca reabre: quem não atendeu foi o cliente.
 module Waha::RichNative::CallReopen
   REOPENING_OUTCOMES = %w[missed rejected].freeze
   DEDUP_TTL = 7.days.to_i
@@ -14,6 +15,7 @@ module Waha::RichNative::CallReopen
   def self.reopens?(message)
     summary = message.content_attributes.to_h[Waha::RichNative::Inbound::Call::SUMMARY_KEY]
     message.activity? && summary.is_a?(Hash) && REOPENING_OUTCOMES.include?(summary['outcome']) && summary['ended'] != true &&
+      summary['direcao'] != 'saida' &&
       Waha::RichNative::Inbound.waha_inbox?(message) && Waha::RichNative.enabled?(message.account)
   end
 

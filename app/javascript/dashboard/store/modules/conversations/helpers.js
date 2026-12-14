@@ -101,7 +101,17 @@ export const filterPeloFiltroDoLink = (
   );
 };
 
+// A conversa "Integração WhatsApp" do conector WAHA: o mesmo critério do Waha::IntegracaoDoConector no servidor
+// (#1941). Ela fica fora da lista, mas continua no store: chega ao vivo e por link direto, e quem a abre pelo link
+// precisa receber as mensagens dela (#3670).
+const IDENTIFIER_DA_INTEGRACAO = 'whatsapp.integration';
+export const contatoDoConector = contato =>
+  contato?.identifier === IDENTIFIER_DA_INTEGRACAO;
+export const daIntegracaoDoConector = conversation =>
+  contatoDoConector(conversation?.meta?.sender);
+
 export const applyPageFilters = (conversation, filters) => {
+  if (daIntegracaoDoConector(conversation)) return false;
   const {
     inboxId,
     status,

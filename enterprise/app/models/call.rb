@@ -48,8 +48,11 @@ class Call < ApplicationRecord
 
   DEFAULT_STUN_URL = 'stun:stun.l.google.com:19302'.freeze
 
-  enum :provider, { twilio: 0, whatsapp: 1 }
+  # waha (#3502): ligação de voz do WhatsApp atendida pelo motor da caixa WAHA (Waha::Ligacoes).
+  enum :provider, { twilio: 0, whatsapp: 1, waha: 2 }
   enum :direction, { incoming: 0, outgoing: 1 }
+  # As ligações que a agente de voz pode atender (#3759): as das caixas WAHA (motor) e as da API oficial (porta oficial).
+  scope :da_agente_de_voz, -> { where(provider: %i[waha whatsapp]) }
 
   belongs_to :account
   belongs_to :inbox
@@ -59,16 +62,22 @@ class Call < ApplicationRecord
   belongs_to :accepted_by_agent, class_name: 'User', optional: true
 
   has_one_attached :recording
+  # #3508: a gravação (recording_url) e o resumo da ligação WAHA.
+  include Waha::Ligacoes::GravacaoDoRegistro
+  # #3637: recebida, perdida e encerrada com resumo, para a Automação e o CRM.
+  include Call::Eventos
 
   # Snapshot the inbox's "Record calls" setting so every leg of a call agrees and a mid-call toggle can't change it.
   before_create { self.recording_enabled = inbox.channel.try(:recording_enabled?) }
 
-  validates :provider_call_id, presence: true
-  validates :provider, presence: true
-  validates :direction, presence: true
+  validates :provider_call_id, :provider, :direction, presence: true
 
   after_update_commit :cancel_phone_ring, if: :ring_just_ended?
   include Concerns::CallAssignmentHold
+  # #3637: a ligação feita que o cliente atendeu conta como a última interação dele.
+  include Concerns::CallInteracaoDoContato
+  # #3759: a ligação da API oficial atendida tira a conversa de "Esperando há…".
+  include Concerns::CallAtendidaNaoEspera
   # Out-of-order webhooks can create and end a call in the same transaction.
   after_commit :notify_missed_call, on: %i[create update], if: :missed_just_now?
   validates :status, presence: true, inclusion: { in: STATUSES }
@@ -217,28 +226,24 @@ class Call < ApplicationRecord
 
   # Payload shape matches Whatsapp::CallService#broadcast so the frontend's
   # onVoiceCallAccepted/onVoiceCallEnded handlers can treat both providers uniformly.
-  def broadcast_voice_call_event(event, **extra)
+  def broadcast_voice_call_event(event, streams: nil, **extra)
     payload = {
       event: "voice_call.#{event}",
       data: { id: id, call_id: provider_call_id, provider: provider,
               conversation_id: conversation_id, account_id: account_id }.merge(extra)
     }
-    # Acesso por funil (#1148, parte C): só a quem pode ver a conversa.
-    Crm::Access::CallStreams.for(conversation).each { |stream| ActionCable.server.broadcast(stream, payload) }
+    # Acesso por funil (#1148, parte C): só a quem pode ver a conversa. `streams` para conteúdo (as falas, #3530).
+    (streams || Crm::Access::CallStreams.for(conversation)).each { |stream| ActionCable.server.broadcast(stream, payload) }
   end
 
+  # O canal da caixa WAHA é um canal API, sem número: `try` em vez de chamar direto. A linha da ligação na conversa passou
+  # a levar a ligação (#3508), e o erro aqui derrubava a conversa inteira.
   def from_number
-    incoming? ? contact&.phone_number : inbox.channel&.phone_number
+    incoming? ? contact&.phone_number : inbox.channel.try(:phone_number)
   end
 
   def to_number
-    incoming? ? inbox.channel&.phone_number : contact&.phone_number
-  end
-
-  def recording_url
-    return nil unless recording.attached?
-
-    Rails.application.routes.url_helpers.rails_blob_url(recording)
+    incoming? ? inbox.channel.try(:phone_number) : contact&.phone_number
   end
 
   def push_event_data
@@ -260,7 +265,7 @@ class Call < ApplicationRecord
       to_number: to_number,
       recording_url: recording_url,
       transcript: transcript
-    }
+    }.merge(gravacao_e_resumo).merge({ agente_ia_nome: agente_ia_da_porta }.compact)
   end
 
   # Push delivery can record devices after this instance is loaded.

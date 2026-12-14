@@ -27,10 +27,28 @@ class WahaInboxAPI extends ApiClient {
   }
 
   // `onlyIfOut`: a tela não conseguia ver o estado. O servidor não desfaz o login da caixa (#3390).
-  reconnect(inboxId, { onlyIfOut = false } = {}) {
+  // `otherNumber`: o número da caixa está bloqueado pelo WhatsApp, e quem gerencia vai ler o QR Code com outro (#3419).
+  // `cancelOtherNumber`: desistiu do outro número antes de ler; a tela volta a explicar o bloqueio. O login do número bloqueado já foi
+  // descartado ao gerar o QR Code: ele não volta sozinho (`number_released`). `sameNumber`: depois de desistir, ler o QR Code com o
+  // próprio número bloqueado, quando o bloqueio acabar.
+  reconnect(
+    inboxId,
+    {
+      onlyIfOut = false,
+      otherNumber = false,
+      sameNumber = false,
+      cancelOtherNumber = false,
+    } = {}
+  ) {
+    const corpo = {
+      ...(onlyIfOut && { only_if_out: true }),
+      ...(otherNumber && { other_number: true }),
+      ...(sameNumber && { same_number: true }),
+      ...(cancelOtherNumber && { cancel_other_number: true }),
+    };
     return axios.post(
       `${this.url}/${inboxId}/reconnect`,
-      onlyIfOut ? { only_if_out: true } : undefined
+      Object.keys(corpo).length ? corpo : undefined
     );
   }
 

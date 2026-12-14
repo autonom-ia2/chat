@@ -29,6 +29,16 @@ module Autonomia::Agents::QuemAtendeACaixa
     agentes(inbox).find { |agente| agente[:papel] == 'porta' }&.slice(:tipo, :id, :name)
   end
 
+  # #3669 — quando o agente da plataforma que atende primeiro responde (o "Quando atende" dele, `response_window`; vazio é
+  # 'always', como no EngagementGate), para a parte "Horário e mensagens" do canal dizer se ele segue o horário da equipe.
+  # nil sem porta da plataforma (caixa só de pessoas ou agente de outro sistema, que decide no sistema dele).
+  def quando_primeiro(inbox)
+    agente = vinculos(inbox).porta.includes(:agent).first&.agent
+    return if agente.nil?
+
+    agente.config.to_h['response_window'].presence || 'always'
+  end
+
   # O que a escolha "Quem atende primeiro" oferece: [{ tipo, id, name, recusa }] por nome. `recusa` é o código da troca
   # que o servidor recusaria (a tela mostra o motivo antes de pedir), ou nil.
   # Da plataforma: quem pode atender cliente agora ou ser ligado aqui (o mesmo escopo do agente da equipe,

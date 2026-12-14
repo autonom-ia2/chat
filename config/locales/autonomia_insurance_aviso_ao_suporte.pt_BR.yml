@@ -1,0 +1,25 @@
+pt_BR:
+  autonomia:
+    insurance:
+      # O e-mail à equipe quando a conexão de Cotação cai por causa nossa, e o de quando ela volta (#3736).
+      aviso_ao_suporte:
+        caiu:
+          assunto: "Cotação fora do ar por causa nossa: conta %{id} (%{conta})"
+          titulo: "A conexão de Cotação com o Aggilizador caiu por causa nossa"
+          conta: "Conta: %{id}, %{conta}"
+          causa: "Causa: %{causa}"
+          desde: "Fora desde: %{desde}"
+          o_que_fazer: "A corretora não consegue cotar enquanto isso. Quando a conexão voltar, chega outro e-mail."
+          botao: "Abrir a conexão da conta"
+          super_admin: "No Super Admin:"
+          rodape: "Aviso automático da plataforma para a equipe de suporte."
+        voltou:
+          assunto: "Cotação voltou: conta %{id} (%{conta})"
+          titulo: "A conexão de Cotação voltou a funcionar"
+          conta: "Conta: %{id}, %{conta}"
+          causa: "Causa da queda: %{causa}"
+          desde: "Estava fora desde: %{desde}"
+          o_que_fazer: "A corretora já consegue cotar de novo. Não precisa fazer nada."
+          botao: "Abrir a conexão da conta"
+          super_admin: "No Super Admin:"
+          rodape: "Aviso automático da plataforma para a equipe de suporte."

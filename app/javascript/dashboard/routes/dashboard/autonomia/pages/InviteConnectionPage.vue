@@ -16,6 +16,7 @@ import Button from 'dashboard/components-next/button/Button.vue';
 import InviteConnectionAPI from 'dashboard/api/autonomia/inviteConnection';
 import WahaMemberConnectionAPI from 'dashboard/api/wahaMemberConnection';
 import ConnectionPage from 'dashboard/routes/dashboard/settings/inbox/settingsPage/ConnectionPage.vue';
+import PedirAjudaAEquipe from 'dashboard/routes/dashboard/settings/inbox/canais/conectar/PedirAjudaAEquipe.vue';
 
 const TENTAR_DE_NOVO = 3000;
 const RECUSAS = [401, 403, 404];
@@ -39,6 +40,12 @@ const caixa = computed(() => ({
   ...doConvite.value,
   ...caixaDaLoja.value(id.value),
 }));
+
+// #3731: o pedido de ajuda diz de qual caixa é, quando a rota já traz (o convite só sabe depois de responder).
+const caixaDoPedido = computed(() => {
+  const inboxId = Number(route.params.inboxId);
+  return inboxId ? { id: inboxId, name: caixa.value.name || '' } : null;
+});
 
 const recusada = erro => RECUSAS.includes(erro?.response?.status);
 
@@ -139,6 +146,13 @@ onBeforeUnmount(parar);
             : t('CONVERSA_CANAL.WHATSAPP_CAIU.CONEXAO.VERIFICANDO')
         }}
       </p>
+      <PedirAjudaAEquipe
+        v-if="semResposta"
+        discreto
+        motivo="CONEXAO_SEM_RESPOSTA"
+        :caixa="caixaDoPedido"
+        :linhas="caixaDoPedido ? null : []"
+      />
     </div>
 
     <p

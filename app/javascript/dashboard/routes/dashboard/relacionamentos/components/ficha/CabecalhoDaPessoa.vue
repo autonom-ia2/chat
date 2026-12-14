@@ -9,6 +9,7 @@ import { formatarMes } from '../../ficha/formatos';
 import { formatarTelefone } from '../../lista/telefone';
 import { useIdioma } from '../../ficha/idioma';
 import VoiceCallButton from 'dashboard/components-next/Contacts/VoiceCallButton.vue';
+import BotaoLigarWaha from 'dashboard/components-next/call/waha/BotaoLigarWaha.vue';
 import BotaoCopiar from './BotaoCopiar.vue';
 import MenuMais from './MenuMais.vue';
 
@@ -284,6 +285,17 @@ const rotuloDasEtiquetas = computed(() =>
           slate
           faded
           class="whitespace-nowrap shrink-0"
+        />
+        <!-- #3509: ligar pelo WhatsApp da caixa WAHA (só aparece quando a caixa liga) -->
+        <BotaoLigarWaha
+          :contato-id="pessoa.id"
+          :contato="{
+            nome: pessoa.name || '',
+            telefone: pessoa.phone_number || '',
+            avatar: pessoa.thumbnail || '',
+          }"
+          lg
+          class="shrink-0"
         />
       </div>
       <div

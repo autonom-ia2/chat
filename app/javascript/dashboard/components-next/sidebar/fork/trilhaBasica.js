@@ -1,7 +1,8 @@
 // Básico de Primeiros passos (decisão do Rodrigo, 18/10/2026): quando todos os passos OBRIGATÓRIOS das etapas
-// "ligar" e "organizar" estão feitos, o item sai do menu e vira um cartão em Configurações. Obrigatório é o que a
-// trilha (config/onboarding/trilha.yml) não marca como `pulavel` — hoje, criar o agente de IA e convidar a equipe
-// são opcionais. Se um passo básico voltar a ficar pendente (ex.: canal desconectado), o item volta ao menu.
+// "ligar" e "organizar" estão feitos, a pílula "Falta N passos" some do item Configurações (#3661; antes era o item
+// Primeiros passos que saía do menu). Obrigatório é o que a trilha (config/onboarding/trilha.yml) não marca como
+// `pulavel` — hoje, criar o agente de IA e convidar a equipe são opcionais. Se um passo básico voltar a ficar
+// pendente (ex.: canal desconectado), a pílula volta.
 export const ETAPAS_BASICAS = ['ligar', 'organizar'];
 
 export const basicoDaTrilhaConcluido = (passos = []) => {

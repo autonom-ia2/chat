@@ -36,6 +36,8 @@ const AGORA = Date.UTC(2026, 10, 11, 12);
 const DIA = 86_400;
 const stubs = {
   TeleportWithDirection: { template: '<div><slot /></div>' },
+  // #3509: o "Ligar" da caixa WAHA pergunta ao servidor se aparece; aqui fica de fora.
+  BotaoLigarWaha: true,
   Dialog: {
     template:
       '<div data-dialog><slot /><slot name="footer" /><button data-confirmar @click="$emit(\'confirm\')" /></div>',

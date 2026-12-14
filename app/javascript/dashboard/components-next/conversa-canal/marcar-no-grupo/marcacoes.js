@@ -43,17 +43,37 @@ const semRotuloRepetido = pessoas => {
 };
 
 // Com nome primeiro, em ordem alfabética; quem só tem telefone fica no fim. Nome repetido no grupo entra na mensagem com o
-// fim do telefone: `repetido({ nome, final })`.
+// fim do telefone: `repetido({ nome, final })`. Qual nome vale é o servidor que diz (Waha::PessoasDoGrupo, #3743): o que a
+// conversa mostra, com o guardado em `salvo_como`. O mesmo nome vai na marcação que chega do WhatsApp.
 export const prepararPessoas = (lista, repetido) => {
   const vezes = new Map();
-  const pessoas = lista.map(({ id, name, phone_number: numero }) => {
-    const limpo = nomeNoTexto(name);
-    const chave = semAcento(limpo);
-    vezes.set(chave, (vezes.get(chave) || 0) + 1);
-    const telefone = telefoneLegivel(numero);
-    const digitos = soDigitosDoTelefone(numero);
-    return { id, nome: name || '', telefone, digitos, limpo, chave };
-  });
+  const pessoas = lista.map(
+    ({
+      id,
+      name,
+      phone_number: numero,
+      salvo_como: salvoComo,
+      nome_no_grupo: noGrupo,
+    }) => {
+      const nome = name || '';
+      const limpo = nomeNoTexto(nome);
+      const chave = semAcento(limpo);
+      vezes.set(chave, (vezes.get(chave) || 0) + 1);
+      const telefone = telefoneLegivel(numero);
+      const digitos = soDigitosDoTelefone(numero);
+      return {
+        id,
+        nome,
+        salvoComo: salvoComo || '',
+        // Não aparece, mas acha a pessoa: "Maria Souza" acha "Maria de Souza".
+        noGrupo: noGrupo || '',
+        telefone,
+        digitos,
+        limpo,
+        chave,
+      };
+    }
+  );
   const rotuladas = pessoas
     .map(({ limpo, chave, ...pessoa }) => {
       const final = pessoa.digitos.slice(-DIGITOS_DO_FINAL);
@@ -91,18 +111,26 @@ const telefoneProcurado = busca => {
   return digitos.length >= DIGITOS_DO_FINAL ? digitos : '';
 };
 
+// Por todos os nomes da pessoa (#3743): vale o que estiver mais perto do que foi digitado.
 export const filtrarPessoas = (pessoas, busca) => {
   const procurado = semAcento(busca.trim());
   if (!procurado) return pessoas;
   const digitos = telefoneProcurado(busca);
   return pessoas
-    .map(pessoa => ({ pessoa, nome: semAcento(pessoa.nome) }))
-    .filter(
-      ({ pessoa, nome }) =>
-        nome.includes(procurado) ||
-        (digitos && pessoa.digitos.includes(digitos))
-    )
-    .sort((a, b) => posto(a.nome, procurado) - posto(b.nome, procurado))
+    .map(pessoa => {
+      const nomes = [pessoa.nome, pessoa.salvoComo, pessoa.noGrupo]
+        .filter(Boolean)
+        .map(semAcento)
+        .filter(nome => nome.includes(procurado));
+      return {
+        pessoa,
+        achou:
+          nomes.length > 0 || (digitos && pessoa.digitos.includes(digitos)),
+        lugar: Math.min(2, ...nomes.map(nome => posto(nome, procurado))),
+      };
+    })
+    .filter(({ achou }) => achou)
+    .sort((a, b) => a.lugar - b.lugar)
     .map(({ pessoa }) => pessoa);
 };
 

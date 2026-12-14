@@ -89,6 +89,11 @@ import { useInstagramDaConversa } from 'dashboard/components-next/conversa-canal
 import { GRAVADOR_DO_INSTAGRAM } from 'dashboard/components-next/conversa-canal/instagram/visualInstagram';
 import { respondeComOpcao } from 'dashboard/components-next/conversa-canal/opcaoNaResposta';
 import { ABRIR_MODELOS_DO_WHATSAPP } from 'dashboard/components-next/conversa-canal/pele';
+import {
+  ANOTAR_LIGACAO,
+  ESCREVER_PARA_O_CLIENTE,
+  notaDaLigacao,
+} from 'dashboard/components-next/conversa-canal/ligacao/ligacao';
 import GravadorDoWhatsapp from 'dashboard/components-next/conversa-canal/GravadorDoWhatsapp.vue';
 import AvisoSemPessoas from 'dashboard/components-next/conversa-canal/marcar-no-grupo/AvisoSemPessoas.vue';
 import { useMarcarNoGrupo } from 'dashboard/components-next/conversa-canal/marcar-no-grupo/useMarcarNoGrupo';
@@ -900,6 +905,8 @@ export default {
     emitter.on(DESCARTAR_EMAIL, this.descartarEmail);
     emitter.on(MODELOS_DO_EMAIL, this.inserirModeloDoEmail);
     emitter.on(MODELO_DE_CAMPANHA, this.carregarModeloDeCampanha);
+    emitter.on(ANOTAR_LIGACAO, this.anotarLigacao);
+    emitter.on(ESCREVER_PARA_O_CLIENTE, this.escreverParaOCliente);
 
     // A hacky fix to solve the drag and drop
     // Is showing on top of new conversation modal drag and drop
@@ -919,6 +926,8 @@ export default {
     emitter.off(DESCARTAR_EMAIL, this.descartarEmail);
     emitter.off(MODELOS_DO_EMAIL, this.inserirModeloDoEmail);
     emitter.off(MODELO_DE_CAMPANHA, this.carregarModeloDeCampanha);
+    emitter.off(ANOTAR_LIGACAO, this.anotarLigacao);
+    emitter.off(ESCREVER_PARA_O_CLIENTE, this.escreverParaOCliente);
     emitter.off(
       BUS_EVENTS.NEW_CONVERSATION_MODAL,
       this.onNewConversationModalActive
@@ -2093,6 +2102,42 @@ export default {
         }
         return false;
       });
+    },
+    // #3508: "Anotar o que foi combinado" no cartão da ligação abre a nota privada já
+    // começada, com o cursor no fim. O que já estava escrito na nota fica.
+    anotarLigacao(inicio) {
+      if (!this.isPrivate) this.setReplyMode(REPLY_EDITOR_MODES.NOTE);
+      // A troca de modo carrega o rascunho da nota no próximo ciclo; o começo entra depois.
+      this.$nextTick(() => {
+        this.message = notaDaLigacao(this.message, inicio);
+        this.$nextTick(() =>
+          this.messageEditor?.focusEditorInputField?.('end')
+        );
+      });
+    },
+    // #3530: "Escrever para o cliente" (ligação) põe a mensagem pronta em "Responder". Na nota, sai dela antes: a
+    // troca carrega o rascunho da resposta no próximo ciclo, e o texto entra depois, sem apagar o que já estava ali.
+    // Com a resposta ao cliente travada (a conversa ainda com o atendimento automático), o texto não vai para a nota:
+    // a pessoa lê o passo que falta, e quem pediu (o cartão) continua com o botão.
+    escreverParaOCliente({ texto, aceito } = {}) {
+      if (!this.canSendPublicReply) {
+        useAlert(this.$t('LIGACAO_NO_PAINEL.CONVERSA.RESPOSTA_TRAVADA'));
+        return;
+      }
+      // Gravando um áudio, a caixa de escrever não está na tela: o áudio não é descartado e o cartão fica.
+      if (this.showAudioRecorderEditor) {
+        useAlert(this.$t('LIGACAO_NO_PAINEL.CONVERSA.GRAVANDO_AUDIO'));
+        return;
+      }
+      aceito?.();
+      const inserir = () =>
+        emitter.emit(BUS_EVENTS.INSERT_INTO_RICH_EDITOR, texto);
+      if (!this.isPrivate) {
+        inserir();
+        return;
+      }
+      this.setReplyMode(REPLY_EDITOR_MODES.REPLY);
+      this.$nextTick(inserir);
     },
     onReplyToMessage({ responder = false } = {}) {
       // #3327: a opção tocada é resposta. Sai da nota antes de escrever; o rascunho dela fica.

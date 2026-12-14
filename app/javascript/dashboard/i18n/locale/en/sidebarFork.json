@@ -3,7 +3,8 @@
     "MENU": "Main menu",
     "NOVAS": "1 new | {count} new",
     "ROTULO_COM_EXTRA": "{item}, {extra}",
-    "FECHAR_GAVETA": "Hide the menu",
+    "GAVETA": "Menu",
+    "FECHAR_GAVETA": "Close the menu",
     "FALTAM_PASSOS": "1 step left | {count} steps left",
     "GRUPOS": {
       "ATENDER": "Serve",
@@ -22,7 +23,6 @@
       "VISAO_GERAL": "Overview",
       "AGENTES": "Agents",
       "GASTO_IA": "AI spending",
-      "AJUDA": "Help",
       "CONFIGURACOES": "Settings",
       "MEUS_RESULTADOS": "My results",
       "RELATORIO_USUARIOS": "Users",
@@ -32,6 +32,7 @@
     },
     "RECOLHER": "Collapse menu",
     "ABRIR_MENU": "Open menu",
+    "VOLTAR": "Back",
     "ANUNCIO_RECOLHIDO": "Menu collapsed",
     "ANUNCIO_ABERTO": "Menu open",
     "ROLAR_ACIMA": "Scroll the menu up",
@@ -47,7 +48,18 @@
       "TITULO_NUMEROS": "Numbers",
       "VISTAS": "How to view the CRM"
     },
-    "ACAO_COM_ATALHO": "{acao} ({tecla})"
+    "ACAO_COM_ATALHO": "{acao} ({tecla})",
+    "COTACAO": {
+      "DIAS_GRATIS": "1 free day | {count} free days",
+      "NOVO": "New",
+      "ULTIMO_DIA": "Last free day",
+      "EM_PAUSA": "Paused",
+      "NO_BOTAO_DO_MENU": "{menu}. Quotes: {aviso}"
+    },
+    "DESTAQUE": {
+      "NOVO": "New",
+      "FECHAR": "Hide this highlight"
+    }
   },
   "SETTINGS_INICIO": {
     "ROTULO": "Settings",
@@ -150,7 +162,7 @@
       },
       "INTEGRACOES": {
         "TITULO": "Integrations",
-        "TEXTO": "Connect the platform to other systems, like the AI key."
+        "TEXTO": "Connect the platform to other systems and to the account's AI."
       },
       "ROBOS": {
         "TITULO": "External agents",
@@ -181,7 +193,7 @@
         "TEXTO": "The address people see on your email campaigns."
       }
     },
-    "RECONECTAR": "Needs reconnecting: 1 channel | Needs reconnecting: {count} channels",
+    "PRECISA_ATENCAO": "Needs your attention: 1 channel | Needs your attention: {count} channels",
     "PASSOS_FALTAM": "1 step left | {count} steps left",
     "TUDO_PRONTO": "All set"
   }

@@ -41,6 +41,19 @@ json.waha_phone_number Waha::NumeroDoCelular.de(resource.channel) if resource.ch
 if resource.channel.try(:waha_provider?)
   json.waha_desconectada resource.waha_conexao_aberta&.queda? || false
   json.waha_desconectada_desde resource.waha_conexao_aberta&.desde&.to_i if resource.waha_conexao_aberta&.queda?
+  # #3419: por que caiu (`banned` ou `engine_issue`), para o menu dizer "WhatsApp bloqueado" ou "em conserto".
+  json.waha_motivo resource.waha_conexao_aberta&.motivo_vigente if resource.waha_conexao_aberta&.queda?
+  # #3614: nunca visto conectado e ainda sem queda confirmada (criado agora, QR não lido). A queda só se confirma em duas
+  # conferências; até lá a lista de canais diria "Funcionando". A volta (Waha::Conexao#fechar!) já abre a linha nova com
+  # conectada_em, então a caixa que voltou não entra aqui.
+  json.waha_nunca_conectada resource.waha_conexao_aberta.nil? ||
+                            (resource.waha_conexao_aberta.conectada_em.nil? && !resource.waha_conexao_aberta.queda?)
+  # #3651: nunca visto conectado e sem nenhuma conversa: só neste canal a jornada de conectar oferece "apagar e começar
+  # de novo" sem a lista do que vai junto. Caixa antiga, que caiu antes de existir o registro da conexão, tem conversa.
+  # A conversa técnica do conector não conta: ela existe desde o primeiro QR Code (Waha::IntegracaoDoConector).
+  json.waha_sem_conversas !resource.conversations.fora_da_integracao_whatsapp.exists? if resource.waha_conexao_aberta&.conectada_em.nil?
+  # #3502: a conta tem as ligações pelo painel (a aba Ligações aparece e diz se a caixa já pode ligar a chave).
+  json.waha_ligacoes_na_conta Waha::Ligacoes::Chave.new(resource).na_conta? if ChatwootApp.enterprise?
 end
 
 ## WebWidget Attributes
@@ -127,6 +140,16 @@ if resource.email?
   if resource.channel.try(:microsoft?) || resource.channel.try(:google?) || resource.channel.try(:legacy_google?)
     json.reauthorization_required resource.channel.try(:provider_config).empty? || resource.channel.try(:reauthorization_required?)
   end
+  # #3794 — por que caiu: `chave_recusada` leva à troca da chave, não a entrar de novo. #3715: `envio_recusado`
+  # quando só as respostas não saem.
+  json.email_motivo_da_queda resource.channel.motivo_do_aviso
+  # #3793 PR 7 (q1): desde quando a leitura falha de um jeito que volta sozinho. A tela só avisa depois de 15 minutos.
+  json.email_instavel_desde resource.channel.instavel_desde&.iso8601
+  # #3793 PR 7 (q8, q9): o dia em que vence o segredo da chave da Microsoft da conta (só a data, nunca a chave).
+  if (chave_da_conta = resource.channel.chave_da_conta)
+    json.email_chave_vence_em chave_da_conta.segredo_vence_em_data&.iso8601
+    json.email_chave_vence_estimado chave_da_conta.segredo_vence_estimado?
+  end
 
   ## SMTP
   if Current.account_user&.permission_granted?('integration_manage')
@@ -169,15 +192,35 @@ if resource.whatsapp?
   message_templates = resource.channel.try(:message_templates)
   json.message_templates message_templates.is_a?(Array) ? message_templates : []
   json.provider_config resource.channel.try(:provider_config) if Current.account_user&.administrator?
+  # #3669 (C1): quem tem integration_manage e não é administrador entra de novo no WhatsApp oficial pela caixa certa.
+  # Só os dois IDs da Meta, que não dão acesso a nada sozinhos; a chave e o resto do provider_config continuam só do
+  # administrador.
+  whatsapp_config = (resource.channel.try(:provider_config) || {}).to_h
+  if Current.account_user&.permission_granted?('integration_manage') &&
+     !Current.account_user.administrator? &&
+     whatsapp_config['source'] == 'embedded_signup'
+    json.reauthorization_ids whatsapp_config.slice('business_account_id', 'phone_number_id')
+  end
   # Only says whether it is set; whoever may paste it (integration_manage, #2027) needs to know.
   if Current.account_user&.permission_granted?('integration_manage') &&
      ChatwootApp.chatwoot_cloud? &&
-     (resource.channel.try(:provider_config) || {}).to_h['source'] == 'embedded_signup'
+     whatsapp_config['source'] == 'embedded_signup'
     json.business_management_token_configured resource.channel.try(:business_management_token).present?
+  end
+  # #3748: em coexistência a Calling da Meta não é suportada: a tela mostra "Depois de 24 horas" e não a aba Ligações da
+  # Meta; no Cloud direto, o contrário. `whatsapp_hibrido`: a caixa tem o Híbrido (o bloco "Atender ligações" da página
+  # WhatsApp API pergunta a chave; sem as ligações na conta, 404).
+  json.coexistencia resource.channel.coexistencia?
+  json.whatsapp_hibrido WhatsappHybrid::Config.hybrid_inbox?(resource.id)
+  # #3748 PR 5: o botão Ligar da conversa pergunta ao servidor (`waha_calls/destino`) só nas caixas que ligam para o
+  # cliente: a híbrida, com as ligações pelo painel e a flag da saída na conta.
+  if ChatwootApp.enterprise?
+    json.ligar_pelo_hibrido resource.account.feature_enabled?(Waha::Ligacoes::Chave::FLAG) &&
+                            Waha::Ligacoes::Caixa.hibrida?(resource) && Waha::Ligacoes::Caixa.liga_para_o_cliente?(resource)
   end
   # Only show reauthorization for embedded signup; manual flow uses API keys, not OAuth
   json.reauthorization_required(
-    (resource.channel.try(:provider_config) || {}).to_h['source'] == 'embedded_signup' &&
+    whatsapp_config['source'] == 'embedded_signup' &&
     resource.channel.try(:reauthorization_required?)
   )
 end
@@ -219,6 +262,9 @@ if resource.channel_type == 'Channel::Whatsapp' && resource.channel.respond_to?(
   json.recording_enabled resource.channel.try(:recording_enabled?)
   json.transcription_enabled resource.channel.try(:transcription_enabled?)
   json.partial! 'api/v1/models/call_routing', channel: resource.channel if ChatwootApp.enterprise?
+  # #3759: a porta oficial fora do ar (Whatsapp::Ligacoes::SaudeDaPorta): o nome da agente que atende as ligações desta
+  # caixa, que agora tocam para a equipe até a porta voltar, e a aba Ligações diz isso. Sem agente que atenda, nil.
+  json.porta_fora Whatsapp::Ligacoes::PortaOficial.fora_na_caixa(resource) if ChatwootApp.enterprise?
 end
 
 ## Bandwidth SMS callback authentication
@@ -226,4 +272,10 @@ if resource.sms? && Current.account_user&.administrator?
   json.callback_auth_username Channel::Sms::CALLBACK_USERNAME
   json.callback_auth_password resource.channel.secret
   json.callback_auth_enforced resource.channel.callback_auth_enforced
+end
+
+## #3717: quem conectou o canal e quando, só na caixa aberta (show), que já passa por InboxPolicy#settings? (quem pode
+## ver o canal). Na lista seria uma consulta por caixa. Sai do histórico de auditoria do Enterprise.
+if ChatwootApp.enterprise? && defined?(with_quem_conectou) && with_quem_conectou.present?
+  json.quem_conectou resource.quem_conectou
 end

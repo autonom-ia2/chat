@@ -70,8 +70,21 @@ RSpec.describe Featurable do
     end
   end
 
-  it 'keeps feature_flags_ext_3 empty until an extension column is needed' do
-    expect(described_class.feature_flag_mappings_for(described_class::FEATURE_LIST)['feature_flags_ext_3']).to eq({})
+  it 'keeps every flag of feature_flags_ext_3 at its recorded position' do
+    # #3502: ligacoes_no_painel é a primeira da ext_3; #3530: agente_de_voz, a segunda; #3536: rag_corte_formatos, a terceira;
+    # #3614: canais_de_atendimento, a quarta; #3543: rag_site_todo, a quinta; #3649: adicionar_canal_novo, a sexta;
+    # #3651: conectar_whatsapp_novo, a sétima; #3659: agente_voz_live, a oitava; #3651 PR 2: conectar_whatsapp_oficial_novo,
+    # a nona; #3669: canal_conectado_novo, a décima; #3704: cotacao_tela_nova, a décima primeira; #3759: voz_porta_oficial,
+    # a décima segunda; #3748: ligar_pelo_hibrido, a décima terceira; #3719 PR 3a: cotacao_oferta, a décima quarta;
+    # #3793: conectar_email_novo, a décima quinta; #3824: memoria_sob_demanda, a décima sexta.
+    expect(described_class.feature_flag_mappings_for(described_class::FEATURE_LIST)['feature_flags_ext_3'])
+      .to eq({ 1 => :feature_ligacoes_no_painel, 2 => :feature_agente_de_voz, 3 => :feature_rag_corte_formatos,
+               4 => :feature_canais_de_atendimento, 5 => :feature_rag_site_todo, 6 => :feature_adicionar_canal_novo,
+               7 => :feature_conectar_whatsapp_novo, 8 => :feature_agente_voz_live,
+               9 => :feature_conectar_whatsapp_oficial_novo, 10 => :feature_canal_conectado_novo,
+               11 => :feature_cotacao_tela_nova, 12 => :feature_voz_porta_oficial,
+               13 => :feature_ligar_pelo_hibrido, 14 => :feature_cotacao_oferta,
+               15 => :feature_conectar_email_novo, 16 => :feature_memoria_sob_demanda })
   end
 
   it 'brings the flags of the upstream 4.19.1 and 4.20.1 turned off' do

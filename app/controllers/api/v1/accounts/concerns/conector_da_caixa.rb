@@ -35,7 +35,8 @@ module Api::V1::Accounts::Concerns::ConectorDaCaixa
     # O número vai junto: o "Pedir ajuda" da tela do convite e do membro (#3407 frente D) o põe no e-mail para a equipe.
     render_without_connection('blocked', motivo_da_recusa(e).merge(inbox_phone: Waha::NumeroDoCelular.de(@inbox.channel)))
   rescue Waha::Client::Error, Waha::Conexoes::Conector::NaoConfirmado
-    render_without_connection('unknown')
+    # #3451: a caixa que espera IP não tem o que fazer com o motor fora: segue "preparando", sem o botão do QR Code.
+    render_without_connection(held_session? ? 'preparing' : 'unknown')
   end
 
   # #3407 frente D: de pé, a sobra parece conectada sem levar mensagem a lugar nenhum. A tela só pede o reaproveitamento, que roda
@@ -57,6 +58,52 @@ module Api::V1::Accounts::Concerns::ConectorDaCaixa
     render json: { error: code }, status: code == 'engine_unavailable' ? :service_unavailable : :unprocessable_entity
   end
 
+  # #3419: o WhatsApp bloqueou o número, ou a conexão parou por um problema do nosso lado (Waha::Conexoes::MotivoNaTela). Quem
+  # gerencia e quem recebeu a caixa por convite podem pôr outro número nela; o membro vê a quem pedir.
+  def motivo_na_tela(status, pode_trocar: true)
+    campos = Waha::Conexoes::MotivoNaTela.campos(@inbox, status)
+    return campos unless campos[:status] == Waha::Conexoes::MotivoDaQueda::BLOQUEADO
+
+    campos.merge(can_change_number: pode_trocar, ask_names: pode_trocar ? [] : Waha::Conexoes::QuemReconecta.new(@inbox).a_quem_pedir)
+  end
+
+  # #3419: `cancel_other_number` desiste do outro número antes de ler o QR Code. Só vale com a caixa bloqueada pelo WhatsApp.
+  def desistiu_do_outro_numero?
+    return false unless ActiveModel::Type::Boolean.new.cast(params[:cancel_other_number])
+
+    Waha::Conexoes::MotivoNaTela.desistir_do_outro_numero!(@inbox)
+    true
+  end
+
+  # #3419: `other_number` (ler com outro número) e `same_number` (ler com o próprio número bloqueado, depois de desistir do outro)
+  # mostram o QR Code na caixa bloqueada. Se o motor recusar o pedido, a escolha é desfeita: o login do bloqueado continua.
+  def com_a_escolha_do_numero
+    escolha = escolha_do_numero
+    desfazer = Waha::Conexoes::MotivoNaTela.escolher!(@inbox, escolha) if escolha
+    yield
+  rescue StandardError
+    desfazer&.call
+    raise
+  end
+
+  def escolha_do_numero
+    return Waha::Conexoes::MotivoNaTela::OUTRO if ActiveModel::Type::Boolean.new.cast(params[:other_number])
+
+    Waha::Conexoes::MotivoNaTela::MESMO if ActiveModel::Type::Boolean.new.cast(params[:same_number])
+  end
+
+  # #3419: lendo o QR Code na caixa bloqueada, a tela diz para qual celular (o outro ou o próprio) e como voltar, também depois de
+  # recarregar.
+  def lendo_na_tela(status)
+    return {} unless Waha::Conexoes::MotivoNaTela::COM_QR.include?(status)
+
+    case Waha::Conexoes::MotivoNaTela.lendo(@inbox.id)
+    when Waha::Conexoes::MotivoNaTela::OUTRO then { other_number: true }
+    when Waha::Conexoes::MotivoNaTela::MESMO then { same_number: true }
+    else {}
+    end
+  end
+
   def render_without_connection(status, motivo = {})
     render json: { status: status, connected: false, phone: nil, qr: nil,
                    inbox: { id: @inbox.id, name: @inbox.name, channel_type: @inbox.channel_type }, **motivo }
@@ -72,11 +119,25 @@ module Api::V1::Accounts::Concerns::ConectorDaCaixa
   end
 
   def connection_status(remote)
+    return 'preparing' if preparing?(remote)
+
     status = self.class::STATUS_MAP.fetch(remote['status'], 'unknown')
     return status if status == 'unknown'
 
     status = status == 'connected' ? 'connecting' : 'disconnected' if connector_off?
     status == 'connecting' && stuck? ? 'disconnected' : status
+  end
+
+  # #3451: a caixa existe, mas a sessão só liga quando houver IP da Webshare (WhatsappProxy::Hold). Sessão que sumiu do motor não
+  # é esta espera: o botão a refaz. Sem resposta do motor (`{}`), a espera continua sendo o que a pessoa precisa saber.
+  def preparing?(remote)
+    return false if remote.equal?(NO_SESSION)
+
+    (remote.empty? || remote['status'] == 'STOPPED') && held_session?
+  end
+
+  def held_session?
+    WhatsappProxy::Hold.held?(@inbox.channel.additional_attributes.to_h['session'])
   end
 
   # Ninguém está reconectando, e a caixa está fora por queda confirmada ou com o conector desligado.

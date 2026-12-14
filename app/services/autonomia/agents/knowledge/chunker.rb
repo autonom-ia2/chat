@@ -15,15 +15,14 @@ module Autonomia
       # cabeçalho/sumário, nunca o conteúdo (recall-miss real: "PLUS REASON" em 4 de 2124 chunks).
       # Normaliza whitespace e descarta chunks < MIN_CHUNK chars.
       class Chunker
+        include Janela
+
         MIN_CHUNK = 20
         # Abaixo deste tamanho o chunk acumulado é "pequeno demais p/ ficar sozinho": NÃO fecha,
         # acumula com a próxima unidade (cola título/linha órfã/registro curto ao vizinho) até cruzar
         # o piso. Acima, vira chunk mono-tópico isolado. Calibrado p/ seções curtas de política
         # (frete/troca/parcelamento ~50-90 chars) ficarem cada uma em SEU chunk (recall do sub-tópico).
         MERGE_FLOOR = 45
-        # Procura uma fronteira natural nesta janela final do chunk (em chars) antes do corte duro.
-        BOUNDARY_LOOKBACK = 200
-        BOUNDARIES = ["\n\n", '. ', ".\n", '; ', "\n"].freeze
         # Itens de lista (markdown/numerados) — cada item é uma unidade mono-tópico.
         LIST_ITEM = /\A\s*(?:[-*•]|\d+[.)])\s+/
         # Cabeçalho de seção: unidade curta com cara de título (markdown "#", numeração "47-"/"12."
@@ -33,6 +32,10 @@ module Autonomia
         MARKDOWN_HEADING = /\A\#{1,6}\s+\S/
         NUMBERED_HEADING = /\A\d{1,4}\s*[-–.)]\s*\S/
         TERMINAL_PUNCT = /[.!?:;,]\z/
+        # Teto do cabeçalho herdado (#3531). Pergunta de FAQ acima disso é corpo, não cabeçalho: herdada por cada
+        # janela, ela comia a janela inteira e o cortador repetia o mesmo trecho centenas de vezes. O teto também
+        # nunca passa de um terço do tamanho do trecho, para sobrar corpo em cada janela.
+        QUESTION_HEADING_MAX = 240
 
         # KB-quality Bloco B / B2.2 — palavras-chave por chunk. Espelha Retriever#lexical_terms /
         # STOPWORDS_PT (mesma tokenização) p/ o termo indexado no chunk casar com o termo da query. NÃO
@@ -100,6 +103,8 @@ module Autonomia
           units.each do |text, record|
             buffer = if heading?(text, record)
                        open_section(result, buffer, text)
+                     elsif record == :question
+                       open_untitled_section(result, buffer, text)
                      elsif text.length > @max
                        emit_long_unit(result, buffer, text)
                      else
@@ -135,6 +140,14 @@ module Autonomia
           buffer = flush(result, buffer) if buffer.strip.length >= MIN_CHUNK
           @heading = text
           append(buffer, text)
+        end
+
+        # #3531: pergunta acima do teto do cabeçalho abre uma seção SEM título herdado. Ela fica no buffer e a resposta
+        # cola nela no mesmo chunk (não vaza para a pergunta anterior); acima do teto do trecho, vai para a janela.
+        def open_untitled_section(result, buffer, text)
+          buffer = flush(result, buffer) if buffer.strip.length >= MIN_CHUNK
+          @heading = nil
+          text.length > @max ? emit_long_unit(result, buffer, text) : append(buffer, text)
         end
 
         # Título recém-visto ainda sozinho no buffer NÃO vira chunk órfão: ele será herdado por
@@ -192,7 +205,7 @@ module Autonomia
           # Fix GTA 2026-07-04: em material FAQ, a PERGUNTA é o cabeçalho da seção — a resposta herda a
           # pergunta em todo chunk (inclusive respostas longas fatiadas), e section_heading deixa de sair
           # vazio. Era o recall-miss do estilo P+R: janela cega cortava resposta longe da sua pergunta.
-          return true if record == :question
+          return text.length <= heading_cap if record == :question
           return false if record || text.length > HEADING_MAX
           return true if text.match?(MARKDOWN_HEADING)
           # Numeração ("47-", "12.") só é título se NÃO terminar em pontuação de
@@ -201,6 +214,10 @@ module Autonomia
           return true if text.match?(NUMBERED_HEADING) && !text.match?(TERMINAL_PUNCT)
 
           shouted_line?(text)
+        end
+
+        def heading_cap
+          [QUESTION_HEADING_MAX, @max / 3].min
         end
 
         # Linha "gritada" (sem minúsculas, sem pontuação final) tem cara de título de seção de
@@ -264,40 +281,6 @@ module Autonomia
             line.include?(' | ') || line =~ /\A[^:\n]{1,60}:\s/ || line =~ LIST_ITEM
           end
           hits >= (lines.size / 2.0).ceil
-        end
-
-        # Fallback p/ unidade única acima de CHUNK_MAX: janela deslizante por chars com overlap,
-        # quebrando em fronteira natural próxima ao fim da janela (lógica original do chunker).
-        # CADA janela herda o cabeçalho da seção corrente; a janela encolhe pelo tamanho do título
-        # p/ o chunk final (título + pedaço) não estourar @max.
-        def split_long_unit(unit)
-          reserve = @heading ? @heading.length + 1 : 0
-          window = [@max - reserve, MIN_CHUNK].max
-          pieces = []
-          cursor = 0
-          length = unit.length
-          while cursor < length
-            stop = boundary_stop(unit, cursor, [cursor + window, length].min, length)
-            piece = unit[cursor...stop].strip
-            pieces << Chunk.new(text: inherit_heading(piece), heading: @heading, keyword_source: piece) if piece.length >= MIN_CHUNK
-            break if stop >= length
-
-            cursor = [stop - @overlap, cursor + 1].max
-          end
-          pieces
-        end
-
-        # Tenta terminar o chunk numa fronteira natural dentro dos últimos BOUNDARY_LOOKBACK chars;
-        # senão corta no limite duro.
-        def boundary_stop(text, start, hard_stop, length)
-          return hard_stop if hard_stop >= length
-
-          window_start = [hard_stop - BOUNDARY_LOOKBACK, start + MIN_CHUNK].max
-          best = BOUNDARIES.filter_map do |sep|
-            idx = text.rindex(sep, hard_stop - 1)
-            idx + sep.length if idx && idx >= window_start
-          end.max
-          best || hard_stop
         end
       end
     end

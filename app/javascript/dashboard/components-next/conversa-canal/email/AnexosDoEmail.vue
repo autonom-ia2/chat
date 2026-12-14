@@ -13,7 +13,7 @@ import { computed, ref } from 'vue';
 import { useI18n } from 'vue-i18n';
 import Icon from 'next/icon/Icon.vue';
 import FileIcon from 'next/icon/FileIcon.vue';
-import GalleryView from 'dashboard/components/widgets/conversation/components/GalleryView.vue';
+import GaleriaDaConversa from 'dashboard/components-next/conversa-canal/galeria/GaleriaDaConversa.vue';
 import { useSnakeCase } from 'dashboard/composables/useTransformKeys';
 import { useMessageContext } from '../../message/provider.js';
 import { ATTACHMENT_TYPES } from '../../message/constants.js';
@@ -257,7 +257,7 @@ const marca = item => {
         </div>
       </li>
     </ul>
-    <GalleryView
+    <GaleriaDaConversa
       v-if="naGaleria"
       :show="Boolean(naGaleria)"
       :attachment="useSnakeCase(naGaleria)"

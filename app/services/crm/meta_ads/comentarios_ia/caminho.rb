@@ -9,8 +9,10 @@
 # A saída segura: a Meta recusou o botão, e o mesmo texto vai sem ele, pedindo que a pessoa responda. Qualquer resposta vale
 # como o toque (Toque.resposta!).
 #
-# O arquivo só vai depois do toque ou da resposta, que abrem a janela da Meta: foto, vídeo, áudio e PDF aparecem na conversa,
-# até um tamanho; os outros, e o que a Meta recusar, vão num botão que abre o arquivo.
+# O arquivo só vai depois do toque ou da resposta, que abrem a janela da Meta: foto, vídeo e áudio aparecem na conversa,
+# até um tamanho; os outros, e o que a Meta recusar, vão num botão que abre o arquivo. PDF e documento vão sempre no botão
+# (#3480): o anexo `file` abre atrás do aviso "link fora do Facebook" (cdn.fbsbx.com) e a mensagem do dono fala em "Abrir o
+# arquivo", um botão que só existe quando o arquivo vai por ele.
 #
 # Cada mensagem fica na conversa com o id da Meta (source_id) e a marca de envio automático, como o primeiro privado.
 class Crm::MetaAds::ComentariosIa::Caminho
@@ -25,8 +27,7 @@ class Crm::MetaAds::ComentariosIa::Caminho
   NA_CONVERSA = {
     'image' => [8.megabytes, %w[image/png image/jpeg]],
     'video' => [25.megabytes, %w[video/mp4 video/ogg video/quicktime video/webm]],
-    'audio' => [25.megabytes, %w[audio/aac audio/mp4 audio/x-m4a audio/wav]],
-    'file' => [25.megabytes, %w[application/pdf]]
+    'audio' => [25.megabytes, %w[audio/aac audio/mp4 audio/x-m4a audio/wav]]
   }.freeze
 
   # Devolve um resultado como o do InstagramPrivateReply. O Error dele sobe, depois de o caminho que não saiu ser apagado.

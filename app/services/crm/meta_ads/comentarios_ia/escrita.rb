@@ -72,7 +72,7 @@ class Crm::MetaAds::ComentariosIa::Escrita
     @care.caminho_na?(rede) ? so_a_frase(decisao, comentario, pai) : privado_e_frase(decisao, comentario, pai)
   end
 
-  # formato: FORMATO::PUBLICO ou FORMATO::PRIVADO. comentario: o texto de quem comentou; pai: o comentário de cima.
+  # formato: um dos formatos do comentário (FORMATO::REGRAS). comentario: o texto de quem comentou; pai: o comentário de cima.
   def escrever(formato, comentario:, pai: nil)
     motivo = recuo
     return Resultado.new(status: :frases_fixas, motivo: motivo) if motivo
@@ -111,11 +111,12 @@ class Crm::MetaAds::ComentariosIa::Escrita
     { privado: privado.texto, publico: publico.texto, material: (privado.material | publico.material) }
   end
 
-  # { publico:, material: }, { dono: motivo } ou {} (a frase do dono, ou o preço que ele escreveu).
+  # { publico:, material: }, { dono: motivo } ou {} (a frase do dono, ou o preço que ele escreveu). O privado é só o botão
+  # (#3440): a frase não pode dizer que o que a pessoa pediu já saiu.
   def so_a_frase(decisao, comentario, pai)
     return {} if decisao == 'price' && @care.price_reply.present?
 
-    publico = escrever(FORMATO::PUBLICO, comentario: comentario, pai: pai)
+    publico = escrever(FORMATO::PUBLICO_COM_BOTAO, comentario: comentario, pai: pai)
     return {} if publico.status == :frases_fixas
 
     publico.fica_com_o_dono? ? { dono: publico.motivo } : { publico: publico.texto, material: publico.material }

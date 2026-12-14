@@ -111,6 +111,7 @@ class Crm::MetaAds::WhatsappReport::MessageBuilder
     kind = action[:kind]
     return "actions.#{kind}.#{action[:variant]}" if VARIANT_KINDS.include?(kind)
     return "actions.slow_response.#{slow_variant(facts)}" if kind == 'slow_response'
+    return 'actions.no_data_outside' if kind == 'no_data' && action[:variant] == 'outside'
 
     "actions.#{kind}"
   end

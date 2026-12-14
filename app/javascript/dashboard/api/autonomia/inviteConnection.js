@@ -20,10 +20,25 @@ class AutonomiaInviteConnectionAPI extends ApiClient {
   }
 
   // `onlyIfOut`: a tela não conseguia ver o estado. O servidor não desfaz o login da caixa (#3390).
-  reconnect(inboxId, { onlyIfOut = false } = {}) {
+  // `otherNumber`, `sameNumber` e `cancelOtherNumber`: como em WahaInboxAPI#reconnect (#3419).
+  reconnect(
+    inboxId,
+    {
+      onlyIfOut = false,
+      otherNumber = false,
+      sameNumber = false,
+      cancelOtherNumber = false,
+    } = {}
+  ) {
+    const corpo = {
+      ...(onlyIfOut && { only_if_out: true }),
+      ...(otherNumber && { other_number: true }),
+      ...(sameNumber && { same_number: true }),
+      ...(cancelOtherNumber && { cancel_other_number: true }),
+    };
     return axios.post(
       `${this.url}/${inboxId}/reconnect`,
-      onlyIfOut ? { only_if_out: true } : undefined
+      Object.keys(corpo).length ? corpo : undefined
     );
   }
 }

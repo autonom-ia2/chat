@@ -50,7 +50,7 @@ RSpec.describe Autonomia::Agents::Tools::Native::CotarSeguroViagem do
     expect(cotacao.id_cotacao).to eq('COT-TESTE-1')
     expect(cotacao.pedido.except('universal')).to eq('destinos' => ['PT'], 'destinos_nomes' => ['Portugal'],
                                                      'data_saida' => '2027-02-02', 'data_retorno' => '2027-02-06',
-                                                     'idades' => [45], 'motivo' => nil)
+                                                     'idades' => [45], 'motivo' => nil, 'corrige_a_anterior' => false)
     expect(cotacao.pedido['universal']['passageiros']).to eq([{ 'nome' => 'Viajante 1', 'dataNascimento' => '1981-08-02' }])
     expect(cotacao.idades).to eq([45])
     expect(a_request(:post, "#{base}/v1/Cotacao").with(body: hash_including('tipoTarifa' => 2, 'classificacoes' => [1]))).to have_been_made
@@ -172,6 +172,18 @@ RSpec.describe Autonomia::Agents::Tools::Native::CotarSeguroViagem do
         .to eq([['P1', false, 'mais_recomendada'], ['P2', false, 'mais_economica'], ['P3', true, nil]])
     end
 
+    # #3848: quem diz que a cotação corrige a anterior é o modelo; na ligação, o segurado com o dado errado não sai.
+    it 'corrige_a_anterior (true ou "true") fica no pedido; sem ele, false' do
+      cotar_com(resposta['produtos'], params.merge('corrige_a_anterior' => 'true'))
+      expect(Autonomia::Agents::CotacaoDeViagem.last.pedido['corrige_a_anterior']).to be(true)
+
+      cotar_com(resposta['produtos'], params.merge('corrige_a_anterior' => true))
+      expect(Autonomia::Agents::CotacaoDeViagem.last.pedido['corrige_a_anterior']).to be(true)
+
+      cotar_com(resposta['produtos'])
+      expect(Autonomia::Agents::CotacaoDeViagem.last.pedido['corrige_a_anterior']).to be(false)
+    end
+
     it 'incluir_anuais em texto ("true"), como a ferramenta nativa recebe sem conversão: inclui; "false" não' do
       expect(cotar_com(resposta['produtos'] + [anual], params.merge('incluir_anuais' => 'true'))['planos'].pluck('anual'))
         .to eq([false, false, true])
@@ -241,6 +253,14 @@ RSpec.describe Autonomia::Agents::Tools::Native::CotarSeguroViagem do
       expect(a_request(:post, "#{base}/v1/Cotacao").with(body: hash_including('destinos' => ['X6']))).to have_been_made
       expect(Autonomia::Agents::CotacaoDeViagem.last.pedido['destinos_nomes']).to eq(['Europa'])
     end
+  end
+
+  # #3759, a ligação 9: a descrição pedia a confirmação antes de cotar, contra a instrução do contratado ("não peça
+  # confirmação dos dados antes de cotar"). Na voz, o backend devolvia a pergunta, e o "sim" dependia de uma segunda
+  # delegação, que não veio. Cota com os dados completos; quem confere é o cliente, ao ouvir os dados repetidos.
+  it 'a descrição não pede confirmação antes de cotar' do
+    expect(described_class.description).to include('Chame com os dados completos')
+    expect(described_class.description).not_to include('confirmar')
   end
 
   it 'sem conversa não cota' do

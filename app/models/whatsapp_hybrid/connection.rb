@@ -6,6 +6,9 @@ class WhatsappHybrid::Connection < ApplicationRecord
   # crm_follow_up: toque do follow-up de IA ou retorno agendado do CRM (a mensagem leva crm_follow_up_id).
   ORIGINS = %w[human bot automation campaign crm_follow_up].freeze
   STATUSES = %w[pending awaiting_scan connecting connected failed disconnected].freeze
+  # A chave "Atender ligações" da caixa, no `provider_config` do canal (#3748, gravada pelo Waha::Ligacoes::Chave do
+  # Enterprise): em coexistência a API oficial não tem Calling, e a ligação passa pela sessão auxiliar.
+  CHAVE_DAS_LIGACOES = 'c2y_calls'.freeze
 
   belongs_to :account
   belongs_to :inbox
@@ -31,6 +34,10 @@ class WhatsappHybrid::Connection < ApplicationRecord
 
   def risk_accepted?
     risk_accepted_at.present?
+  end
+
+  def atende_ligacoes?
+    inbox.channel.try(:provider_config).to_h[CHAVE_DAS_LIGACOES] == true
   end
 
   # O número conectado na sessão precisa ser o mesmo da caixa Cloud. O WhatsApp guarda parte dos celulares do Brasil sem o nono
@@ -61,6 +68,29 @@ class WhatsappHybrid::Connection < ApplicationRecord
   # Pausada pelo administrador (#1487): a sessão está parada no motor, com o aparelho ainda vinculado.
   def paused?
     paused_at.present?
+  end
+
+  # Nós gravamos a configuração da sessão (a chave das ligações) e o motor a reinicia para aplicar: STOPPED e STARTING em
+  # seguida, WORKING em ~2 s (Waha::ReinicioNosso). Nesse minuto, a parada vira "conectando", e não "desconectado": a tela não
+  # assusta, e o roteador usa a API oficial enquanto isso. O aviso de queda continua agendado com a carência e só sai se a sessão
+  # não voltar (12/12, #3748).
+  def reiniciando?
+    Waha::ReinicioNosso.ativo?(session_name)
+  end
+
+  def estado_no_reinicio(novo)
+    status == 'connected' && novo == 'disconnected' && reiniciando? ? 'connecting' : novo
+  end
+
+  # Conectado → conectando/falhou é queda (sinal rápido de IP ruim, #1516), menos o "conectando" do reinício nosso. FAILED nele conta.
+  def queda?(novo)
+    novo == 'failed' || (novo == 'connecting' && !reiniciando?)
+  end
+
+  # Sinal rápido de IP ruim para a saúde do proxy (#1516): estava conectada e caiu. Aparelho desvinculado (QR) e pausa
+  # (#1487) não contam, nem o reinício que nós pedimos (queda?).
+  def queda_do_proxy?(estava_conectada, novo)
+    estava_conectada && !paused? && queda?(novo)
   end
 
   # Pronta para o roteador escolher o transporte Web.

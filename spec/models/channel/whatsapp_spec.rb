@@ -457,6 +457,46 @@ RSpec.describe Channel::Whatsapp do
 
       expect(channel.voice_enabled?).to be false
     end
+
+    # #3748: Meta's Calling API is not supported in coexistence; calling_enabled stays stored, so it is reversible.
+    it 'returns false in coexistence, keeping calling_enabled' do
+      channel = create(:channel_whatsapp, account: account, provider: 'whatsapp_cloud',
+                                          validate_provider_config: false, sync_templates: false)
+      channel.update!(provider_config: channel.provider_config.merge('source' => 'embedded_signup', 'calling_enabled' => true,
+                                                                     'signup_is_coexistence' => true))
+
+      expect(channel.voice_enabled?).to be false
+      expect(channel.reload.provider_config['calling_enabled']).to be true
+    end
+  end
+
+  # #3748: o número também no app WhatsApp Business.
+  describe '#coexistencia?' do
+    let(:channel) do
+      create(:channel_whatsapp, provider: 'whatsapp_cloud', validate_provider_config: false, sync_templates: false)
+    end
+
+    it 'é Cloud direto sem nenhum sinal' do
+      expect(channel.coexistencia?).to be false
+    end
+
+    it 'vem do Embedded Signup de coexistência' do
+      channel.update!(provider_config: channel.provider_config.merge('signup_is_coexistence' => true))
+
+      expect(channel.coexistencia?).to be true
+    end
+
+    it 'vem da leitura de saúde da Meta (is_on_biz_app)' do
+      channel.update_column(:phone_number_health, { 'is_on_biz_app' => true }) # rubocop:disable Rails/SkipsModelValidations
+
+      expect(channel.coexistencia?).to be true
+    end
+
+    it 'vem da conexão do Híbrido, que é aparelho vinculado do app' do
+      WhatsappHybrid::Connection.create!(account: channel.account, inbox: channel.inbox, session_name: 'hybrid-5511900000003', status: 'connected')
+
+      expect(channel.coexistencia?).to be true
+    end
   end
 
   describe '#inbound_calls_enabled?' do

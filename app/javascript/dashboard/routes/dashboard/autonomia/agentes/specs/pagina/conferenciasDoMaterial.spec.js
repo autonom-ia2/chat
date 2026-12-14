@@ -189,8 +189,8 @@ describe('UmProblemaPorVez', () => {
     ['ocr', 'teto', 'alem_do_teto'].forEach(codigo =>
       expect(texto).not.toContain(codigo)
     );
-    await no(wrapper, '[data-acao="mandar-novo"]').trigger('click');
-    expect(wrapper.emitted('mandarNovo')).toHaveLength(1);
+    await no(wrapper, '[data-acao="mandar-resto"]').trigger('click');
+    expect(wrapper.emitted('mandarResto')).toEqual([[7]]);
   });
 
   it('páginas de fora sem o total conhecido falam sem números', () => {
@@ -209,6 +209,88 @@ describe('UmProblemaPorVez', () => {
     );
     expect(no(wrapper, '[data-texto]').text()).toContain(
       'a leitura levou mais tempo do que o permitido'
+    );
+  });
+
+  // #3540 — o arquivo lido até o teto em outra unidade: os slides com os números; o Word, que não tem página no arquivo,
+  // até onde leu. Onde há conversa, contar o que importa vem primeiro; o botão do arquivo diz o que mandar e leva a fonte.
+  it('slides de fora contam slides, com contar primeiro e o botão dos slides que faltam', async () => {
+    const wrapper = montarProblemas(
+      [
+        {
+          id: 'paginas-9',
+          tipo: 'paginas_de_fora',
+          fontes: [9],
+          nome: 'apresentacao.pptx',
+          unidade: 'slides',
+          total: 200,
+          lidas: 80,
+          motivos: ['limite'],
+        },
+      ],
+      { podeContar: true }
+    );
+
+    expect(no(wrapper, '[data-titulo]').text()).toBe(
+      'Li 80 dos 200 slides de apresentacao.pptx'
+    );
+    expect(no(wrapper, '[data-texto]').text()).toBe(
+      'Bia já responde com os slides 1 a 80. Do slide 81 ao 200, Bia ainda não sabe o que tem.'
+    );
+    const acoes = wrapper.findAll('[data-acoes] [data-acao]');
+    expect(acoes.map(acao => acao.attributes('data-acao'))).toEqual([
+      'contar',
+      'mandar-resto',
+      'ja-contei',
+    ]);
+    expect(acoes[1].text()).toBe('Mandar os slides 81 a 200');
+    expect(acoes[2].text()).toBe('Já contei o que falta');
+    // A dica para quem não sabe cortar o arquivo: a foto do que falta também serve.
+    expect(no(wrapper, '[data-continua]').text()).toBe(
+      'Uma foto ou um print dos slides que faltam também serve.'
+    );
+    await acoes[0].trigger('click');
+    expect(wrapper.emitted('corrigir')).toHaveLength(1);
+    await acoes[1].trigger('click');
+    expect(wrapper.emitted('mandarResto')).toEqual([[9]]);
+    // "Já contei o que falta" vai à página, que confirma antes; o aviso diz com o que Bia responde agora.
+    await acoes[2].trigger('click');
+    expect(wrapper.emitted('jaConteiOResto')).toEqual([
+      [
+        'paginas-9',
+        'Pronto. Bia usa os slides 1 a 80 e o que você contou na conversa.',
+      ],
+    ]);
+    expect(wrapper.emitted('resolver')).toBeUndefined();
+  });
+
+  it('o começo de um Word diz onde parou, e sem conversa só manda o final', () => {
+    const wrapper = montarProblemas([
+      {
+        id: 'paginas-10',
+        tipo: 'paginas_de_fora',
+        fontes: [10],
+        nome: 'manual.docx',
+        unidade: 'parte',
+        ate: 'Plano 30',
+        motivos: ['limite'],
+      },
+    ]);
+
+    expect(no(wrapper, '[data-titulo]').text()).toBe(
+      'Li só o começo de manual.docx'
+    );
+    expect(no(wrapper, '[data-texto]').text()).toBe(
+      'O arquivo é longo demais para eu ler inteiro. Parei em “Plano 30”. Bia já responde com o que vem antes, mas ' +
+        'ainda não sabe o que tem depois.'
+    );
+    expect(no(wrapper, '[data-acao="contar"]').exists()).toBe(false);
+    expect(no(wrapper, '[data-acao="ja-contei"]').exists()).toBe(false);
+    expect(no(wrapper, '[data-acao="mandar-resto"]').text()).toBe(
+      'Mandar o que falta'
+    );
+    expect(no(wrapper, '[data-continua]').text()).toBe(
+      'Uma foto ou um print do que falta também serve.'
     );
   });
 

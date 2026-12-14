@@ -178,4 +178,46 @@ describe('#actions', () => {
       ]);
     });
   });
+
+  describe('#updateHook (#3508)', () => {
+    it('troca a chave no lugar e recarrega o que a conta libera', async () => {
+      const dispatch = vi.fn();
+      const hook = {
+        id: 3,
+        app_id: 'crm_kanban_ai',
+        settings: { enabled: true },
+      };
+      axios.patch.mockResolvedValue({ data: hook });
+      await actions.updateHook(
+        { commit, dispatch },
+        { hookId: 3, settings: { api_key: 'sk-nova', enabled: true } }
+      );
+      expect(axios.patch).toHaveBeenCalledWith(
+        expect.stringContaining('/integrations/hooks/3'),
+        { settings: { api_key: 'sk-nova', enabled: true } }
+      );
+      expect(commit.mock.calls).toEqual([
+        [types.SET_INTEGRATIONS_UI_FLAG, { isUpdatingHook: true }],
+        [types.UPDATE_INTEGRATION_HOOK, hook],
+        [types.SET_INTEGRATIONS_UI_FLAG, { isUpdatingHook: false }],
+      ]);
+      expect(dispatch).toHaveBeenCalledWith(
+        'accounts/get',
+        { silent: true },
+        { root: true }
+      );
+    });
+
+    it('a chave recusada sobe com a resposta, para a tela dizer o motivo', async () => {
+      const recusada = { response: { status: 422 } };
+      axios.patch.mockRejectedValue(recusada);
+      await expect(
+        actions.updateHook({ commit, dispatch: vi.fn() }, { hookId: 3 })
+      ).rejects.toBe(recusada);
+      expect(commit.mock.calls).toEqual([
+        [types.SET_INTEGRATIONS_UI_FLAG, { isUpdatingHook: true }],
+        [types.SET_INTEGRATIONS_UI_FLAG, { isUpdatingHook: false }],
+      ]);
+    });
+  });
 });

@@ -16,6 +16,13 @@
 # Conversa com humano no comando, ou agente que deixou de poder falar: o modelo não roda, só a nota privada.
 # Nunca frase pronta ao cliente.
 #
+# O AVISO DO PDF TARDIO (`Evento::TARDIO`) É CORTESIA: a equipe já tem a nota de que o arquivo chegou. Quando ele não
+# pode sair (humano no comando, silêncio, IA que falhou duas vezes) fica só no log, sem nota e sem passar a conversa.
+#
+# NA LIGAÇÃO DE VOZ (#3642 A1): enquanto a agente de voz está na ligação desta conversa (Voz::NaLigacao), o evento espera,
+# como o agente de texto espera (Operate::Responder): duas falas ao mesmo tempo, uma por voz e outra por escrito,
+# confundem o cliente. Espera em passos de ESPERA_DA_LIGACAO, com o teto MAX_NA_LIGACAO; acabou a ligação, segue a ordem.
+#
 # Execução MORTA (supersedida por um pedido novo, descartada, barrada pelo gate da conta) não aciona turno: o
 # cliente já está noutro pedido.
 class Autonomia::Agents::Operate::EventoJob < ApplicationJob
@@ -33,8 +40,11 @@ class Autonomia::Agents::Operate::EventoJob < ApplicationJob
   }.freeze
   # Os desfechos cujo fato afirma o comparativo na conversa (`sem_o_arquivo`).
   COM_O_ARQUIVO = %w[concluida encerrada_por_prazo].freeze
+  ESPERA_DA_LIGACAO = 10.seconds
+  # 15 minutos de ligação: a que dura mais que isso não segura o evento para sempre.
+  MAX_NA_LIGACAO = 90
 
-  def perform(run_id, tipo, adiamentos = 0, tentativa = 0, depois_de = [])
+  def perform(run_id, tipo, adiamentos = 0, tentativa = 0, depois_de = [], na_ligacao = 0) # rubocop:disable Metrics/ParameterLists
     run = ::Autonomia::Agents::ToolRun.find_by(id: run_id)
     return if run.blank?
 
@@ -43,8 +53,9 @@ class Autonomia::Agents::Operate::EventoJob < ApplicationJob
     return anotar(run, tipo, motivo) if motivo
 
     conversation = run.conversation
-    passo = { adiamentos: adiamentos.to_i, tentativa: tentativa.to_i, depois_de: Array(depois_de).map(&:to_s) }
-    return adiar(evento, passo) if esperar?(evento, conversation, passo)
+    passo = { adiamentos: adiamentos.to_i, tentativa: tentativa.to_i, depois_de: Array(depois_de).map(&:to_s),
+              na_ligacao: na_ligacao.to_i }
+    return if esperou?(evento, conversation, passo)
     return anotar(run, tipo, 'comeco_superado') if comeco_superado?(evento, conversation)
     return anotar(run, tipo, 'ja_publicado') if ja_falou?(run, tipo, conversation)
 
@@ -69,13 +80,13 @@ class Autonomia::Agents::Operate::EventoJob < ApplicationJob
 
   def falar(evento, conversation, passo)
     agent_inbox = vinculo(evento.run, conversation)
-    return aviso(evento).notar('inelegivel') if agent_inbox.nil?
+    return notar(evento, 'inelegivel') if agent_inbox.nil?
 
     resultado = ::Autonomia::Agents::Operate::ResponderAoEvento.new(conversation: conversation, agent_inbox: agent_inbox,
                                                                     evento: evento).perform
     return anotar(evento.run, evento.tipo, 'falou') if resultado.status == :replied
-    return aviso(evento).notar('inelegivel') if resultado.error == 'nao_elegivel'
-    return aviso(evento).notar('silencio') if resultado.error == 'sinal'
+    return notar(evento, 'inelegivel') if resultado.error == 'nao_elegivel'
+    return notar(evento, 'silencio') if resultado.error == 'sinal'
 
     tentar_de_novo_ou_escalar(evento, agent_inbox, passo, resultado.error)
   end
@@ -86,14 +97,24 @@ class Autonomia::Agents::Operate::EventoJob < ApplicationJob
       return reagendar(evento, passo.merge(tentativa: passo[:tentativa] + 1), ESPERA_DA_NOVA_TENTATIVA)
     end
 
+    return anotar(evento.run, evento.tipo, "desistiu causa=#{motivo.presence || '-'}") if evento.tardio?
+
     anotar(evento.run, evento.tipo, "escalado causa=#{motivo.presence || '-'}")
     aviso(evento).escalar(agent_inbox)
+  end
+
+  # A nota ao atendente de que a IA não falou. O aviso do PDF tardio fica só no log (ver o cabeçalho).
+  def notar(evento, motivo)
+    return anotar(evento.run, evento.tipo, motivo) if evento.tardio?
+
+    aviso(evento).notar(motivo)
   end
 
   # O vínculo que pode falar AGORA: o contrato inteiro do atendimento (sem responsável, agente ligado e ativo,
   # allowlist) e o MESMO vínculo que aceitou a execução. nil em qualquer outro caso.
   def vinculo(run, conversation)
-    agent_inbox = ::Autonomia::Agents::Operate.eligible_agent_inbox(conversation.reload)
+    # A pausa ou o bloqueio de depois do pedido não cala o desfecho dele (#3719, decisão 16).
+    agent_inbox = ::Autonomia::Agents::Operate.eligible_agent_inbox(conversation.reload, iniciado_em: run.created_at)
     return nil if agent_inbox.nil? || agent_inbox.autonomia_agent_id != run.autonomia_agent_id
     return nil if run.agent_inbox_id.present? && run.agent_inbox_id != agent_inbox.id
 
@@ -112,9 +133,10 @@ class Autonomia::Agents::Operate::EventoJob < ApplicationJob
   # #1430: O RESULTADO DA CONSULTA HTTP NÃO ATRAVESSA O TURNO DO CLIENTE. O turno que desistiu da consulta ainda está
   # postando o "estou consultando", ou a pessoa escreveu de novo e o agente está respondendo (`Operate::TurnoEmCurso`,
   # a marca que a própria flag da consulta liga, com ou sem `agente_so_informa`): o evento espera esse turno terminar,
-  # com o teto da dependência. Só nos eventos da consulta: a Lia segue como era.
+  # com o teto da dependência. Só nos eventos da consulta e nos de depois do fecho (#3478), que chegam a qualquer hora;
+  # onde a marca não é ligada (conta sem essas flags), a espera não age, e o aviso conta só com a cadeia do turno.
   def turno_do_cliente_em_curso?(evento, conversation, adiamentos)
-    evento.consulta? && adiamentos < AsyncConfig::MAX_DEPENDENCY_DEFERRALS &&
+    (evento.consulta? || evento.depois_do_fecho?) && adiamentos < AsyncConfig::MAX_DEPENDENCY_DEFERRALS &&
       ::Autonomia::Agents::Operate::TurnoEmCurso.em_curso?(conversation.id)
   end
 
@@ -161,12 +183,34 @@ class Autonomia::Agents::Operate::EventoJob < ApplicationJob
     end
   end
 
+  # A ligação de voz em curso, ou o que o evento espera antes de falar (`esperar?`): reagenda. -> true quando reagendou.
+  def esperou?(evento, conversation, passo)
+    if na_ligacao?(conversation, passo)
+      esperar_a_ligacao(evento, passo)
+    elsif esperar?(evento, conversation, passo)
+      adiar(evento, passo)
+    else
+      return false
+    end
+    true
+  end
+
+  def na_ligacao?(conversation, passo)
+    passo[:na_ligacao] < MAX_NA_LIGACAO && ::Autonomia::Agents::Voz::NaLigacao.segura?(conversation)
+  end
+
+  def esperar_a_ligacao(evento, passo)
+    anotar(evento.run, evento.tipo, 'espera_a_ligacao') if passo[:na_ligacao].zero?
+    reagendar(evento, passo.merge(na_ligacao: passo[:na_ligacao] + 1), ESPERA_DA_LIGACAO)
+  end
+
   def adiar(evento, passo)
     reagendar(evento, passo.merge(adiamentos: passo[:adiamentos] + 1), AsyncConfig::PUBLISH_DEFER_SECONDS.seconds)
   end
 
   def reagendar(evento, passo, espera)
-    self.class.set(wait: espera).perform_later(evento.run.id, evento.tipo, passo[:adiamentos], passo[:tentativa], passo[:depois_de])
+    self.class.set(wait: espera).perform_later(evento.run.id, evento.tipo, passo[:adiamentos], passo[:tentativa], passo[:depois_de],
+                                               passo[:na_ligacao])
   end
 
   def aviso(evento)

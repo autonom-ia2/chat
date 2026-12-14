@@ -127,7 +127,9 @@ RSpec.describe Crm::MetaAds::Panel::Report do
       expect(report[:other_ads]).to eq([{ ad_id: site, spend: 101.71, destination: 'website', impressions: 9000, link_clicks: 540,
                                           private_conversations: 0, comments: 0, post_engagement: 0, video_views: 0, leads: 0, name: 'EUA',
                                           thumbnail_url: nil, image_url: nil }])
-      expect(report[:totals]).to include(spend: 150.0, other_spend: 101.71, cost_per_conversation: 150.0, cost_per_sale: 150.0)
+      # O investido soma os dois blocos (#3488); o custo por conversa e por venda segue só com o gasto de quem traz conversa.
+      expect(report[:totals]).to include(spend: 251.71, conversation_spend: 150.0, other_spend: 101.71, cost_per_conversation: 150.0,
+                                         cost_per_sale: 150.0)
     end
   end
 
@@ -146,7 +148,7 @@ RSpec.describe Crm::MetaAds::Panel::Report do
 
       expect(report[:ads].pluck(:ad_id)).to contain_exactly('novo-zap', 'sem-destino', 'indefinido', 'site-com-conversa')
       expect(report[:other_ads]).to be_empty
-      expect(report[:totals]).to include(spend: 100.0, other_spend: 0.0)
+      expect(report[:totals]).to include(spend: 100.0, conversation_spend: 100.0, other_spend: 0.0)
     end
   end
 
@@ -196,7 +198,34 @@ RSpec.describe Crm::MetaAds::Panel::Report do
       expect(report[:ads].pluck(:ad_id)).to contain_exactly('conversa', 'novo', 'cadastro-com-conversa')
       expect(report[:other_ads].map { |ad| ad.slice(:ad_id, :destination) })
         .to eq([{ ad_id: 'cadastro', destination: 'lead_form' }, { ad_id: 'alcance', destination: 'reach' }])
-      expect(report[:totals]).to include(spend: 100.0, other_spend: 50.0)
+      expect(report[:totals]).to include(spend: 150.0, conversation_spend: 100.0, other_spend: 50.0)
+    end
+  end
+
+  # #3488: o painel dizia "Você investiu R$ 0" com R$ 24,69 gastos num anúncio que leva ao perfil e nenhuma conversa.
+  it 'só anúncio de perfil com gasto: o investido é o gasto dele, e o de conversa fica zero' do
+    travel_to(now) do
+      adset('set-perfil', 'INSTAGRAM_PROFILE')
+      spend('perfil', Date.new(2026, 10, 6), 24.69, adset_id: 'set-perfil')
+
+      report = described_class.new(connection, period: '30d').payload
+
+      expect(report[:ads]).to be_empty
+      expect(report[:other_ads].pluck(:ad_id)).to eq(['perfil'])
+      expect(report[:totals]).to include(spend: 24.69, conversation_spend: 0.0, other_spend: 24.69, conversations: 0,
+                                         cost_per_conversation: nil, cost_per_sale: nil)
+    end
+  end
+
+  it 'o investido é sempre a soma do que traz conversa com o que não traz' do
+    travel_to(now) do
+      adset('set-site', 'WEBSITE')
+      spend(capa, Date.new(2026, 10, 6), 33.33)
+      spend('site', Date.new(2026, 10, 6), 11.11, adset_id: 'set-site')
+
+      totals = described_class.new(connection, period: '30d').payload[:totals]
+
+      expect(totals[:spend]).to be_within(0.011).of(totals[:conversation_spend] + totals[:other_spend])
     end
   end
 
@@ -260,7 +289,7 @@ RSpec.describe Crm::MetaAds::Panel::Report do
 
       expect(report[:ads].pluck(:ad_id)).to eq([capa])
       expect(report[:other_ads].sole).to include(ad_id: 'alcance', spend: 500.0, destination: 'reach', private_conversations: 2, comments: 5)
-      expect(report[:totals]).to include(spend: 100.0, other_spend: 500.0, conversations: 1, cost_per_conversation: 100.0)
+      expect(report[:totals]).to include(spend: 600.0, conversation_spend: 100.0, other_spend: 500.0, conversations: 1, cost_per_conversation: 100.0)
       expect(report[:confidence]).to include(conversations: 1, ad: 1)
       expect(panel.ad('alcance')).to include(outside: true, verdict: nil, conversations: 0, private_conversations: 2)
     end

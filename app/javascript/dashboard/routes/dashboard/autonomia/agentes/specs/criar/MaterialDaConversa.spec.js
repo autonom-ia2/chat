@@ -73,4 +73,65 @@ describe('MaterialDaConversa', () => {
     expect(lendo.find('.i-lucide-globe').exists()).toBe(true);
     expect(lendo.text()).toContain('loja.com.br');
   });
+
+  // #3532 — com o material do servidor, o balão diz o mesmo que a caixa: site é site, e o passo vem junto.
+  describe('com o motivo do servidor', () => {
+    const M = 'AGENTS.JORNADA.PAGINA.SABE.MOTIVO';
+    const comFonte = (estado, fonte, extra) =>
+      mount(MaterialDaConversa, {
+        props: {
+          material: material({
+            nome: 'rodrigovictor.ai',
+            tipo: 'site',
+            ...extra,
+          }),
+          estado,
+          fonte,
+          nomeAgente: 'Duda',
+        },
+      });
+
+    it('a site that blocks reading says so, never calls it a file, and leads to the conversation', async () => {
+      const wrapper = comFonte('atencao', {
+        source_type: 'link',
+        status: 'failed',
+        motivo: 'site_fechado',
+      });
+      expect(wrapper.text()).toContain(`${M}.SITE_FECHADO.TITULO`);
+      expect(wrapper.text()).toContain(`${M}.SITE_FECHADO.TEXTO`);
+      expect(wrapper.text()).not.toContain(
+        'AGENTS.JORNADA.CRIAR.MATERIAL.ATENCAO'
+      );
+      await wrapper.get('[data-acao="contar"]').trigger('click');
+      await wrapper.get('[data-acao="arquivo"]').trigger('click');
+      expect(wrapper.emitted('contar')).toHaveLength(1);
+      expect(wrapper.emitted('mandarOutro')).toHaveLength(1);
+      expect(wrapper.find('[data-tirar]').exists()).toBe(true);
+    });
+
+    it('a site without a reason is still called a site', () => {
+      const wrapper = comFonte('atencao', null);
+      expect(wrapper.text()).toContain(
+        'AGENTS.JORNADA.CRIAR.MATERIAL.ATENCAO_SITE'
+      );
+    });
+
+    it('says it is trying again while the server reads by itself', () => {
+      const wrapper = comFonte('lendo', {
+        status: 'processing',
+        metadata: { progresso: { tentativa: 2 } },
+      });
+      expect(wrapper.text()).toContain(`${M}.TENTANDO`);
+    });
+
+    it('a weak material that went in is Ready, with what it lacks', () => {
+      const wrapper = comFonte('pronto', {
+        status: 'ready',
+        motivo: 'aceito_com_aviso',
+        review: { status: 'accepted', faltou: ['precos', 'prazos'] },
+      });
+      expect(wrapper.text()).toContain('AGENTS.JORNADA.CRIAR.MATERIAL.PRONTO');
+      expect(wrapper.get('[data-aviso]').text()).toContain(`${M}.AVISO`);
+    });
+  });
 });

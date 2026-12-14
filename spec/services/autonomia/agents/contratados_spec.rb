@@ -116,6 +116,7 @@ RSpec.describe Autonomia::Agents::Contratados do
         expect(Autonomia::Seguradoras::Fornecedores.chaves).to include(modelo[:seguradora])
         expect(modelo[:pasta].join('base')).to be_directory
         expect(Autonomia::Agents::Contratados::Base::VERSOES).to have_key(chave)
+        expect(modelo[:pasta].join(modelo[:voz][:instrucao])).to be_file if modelo[:voz]
       end
     end
   end
@@ -164,7 +165,8 @@ RSpec.describe Autonomia::Agents::Contratados do
 
     it 'Gratis.para_tela do Justos: 7 dias, 19700 BRL' do
       expect(Autonomia::Agents::Contratados::Gratis.para_tela(account, justos)).to eq(
-        'dias_gratis' => 7, 'preco_mensal_centavos' => 19_700, 'moeda' => 'BRL', 'situacao' => 'gratis', 'dias_restantes' => 7
+        'dias_gratis' => 7, 'preco_mensal_centavos' => 19_700, 'moeda' => 'BRL', 'situacao' => 'gratis', 'dias_restantes' => 7,
+        'ultimo_dia_gratis' => nil, 'aceite' => nil, 'parada' => nil, 'liberado_por' => nil, 'saiu_do_zero' => false
       )
     end
 
@@ -190,19 +192,27 @@ RSpec.describe Autonomia::Agents::Contratados do
       expect(described_class.sites_da_busca(Autonomia::Agents::Agent.new(account: account, config: {}))).to be_nil
     end
 
-    # #3281: só o Justos põe a cotação em andamento no turno; a Bia e o agente comum não chamam nada.
-    it 'a cotação no turno sai do módulo do Justos; a Bia e o agente comum ficam sem', :aggregate_failures do
+    # #3281 e #3759: cada modelo põe a cotação em andamento no turno pelo próprio módulo; o agente comum não chama nada.
+    it 'a cotação no turno sai do módulo de cada modelo; o agente comum fica sem', :aggregate_failures do
       agente = ->(modelo) { Autonomia::Agents::Agent.new(account: account, config: { 'contratado' => { 'modelo' => modelo } }) }
       conversa = instance_double(Conversation)
-      modulo = Autonomia::Agents::Tools::Native::SeguroAuto::CotacaoNoTurno
+      auto = Autonomia::Agents::Tools::Native::SeguroAuto::CotacaoNoTurno
+      viagem = Autonomia::Agents::Tools::Native::SeguroViagem::CotacaoNoTurno
       justos_agente = agente.call(justos)
-      allow(modulo).to receive(:texto).and_return('a cotação')
+      bia = agente.call('seguro_viagem_universal')
+      allow(auto).to receive(:texto).and_return('a cotação do carro')
+      allow(viagem).to receive(:texto).and_return('a cotação da viagem')
+      allow(viagem).to receive(:abertura).and_return('Vi que já te mandei a cotação.')
 
-      expect(described_class.contexto_da_cotacao(justos_agente, conversa)).to eq('a cotação')
-      expect(modulo).to have_received(:texto).with(conversation: conversa, agent: justos_agente)
-      expect(described_class.contexto_da_cotacao(agente.call('seguro_viagem_universal'), conversa)).to be_nil
+      expect(described_class.contexto_da_cotacao(justos_agente, conversa)).to eq('a cotação do carro')
+      expect(auto).to have_received(:texto).with(conversation: conversa, agent: justos_agente)
+      expect(described_class.contexto_da_cotacao(bia, conversa)).to eq('a cotação da viagem')
       expect(described_class.contexto_da_cotacao(Autonomia::Agents::Agent.new(account: account, config: {}), conversa)).to be_nil
-      expect(modulo).to have_received(:texto).once
+      # A frase que retoma na ligação: só o módulo que a monta (o do auto, por enquanto, não).
+      expect(described_class.abertura_da_voz(bia, conversa)).to eq('Vi que já te mandei a cotação.')
+      expect(viagem).to have_received(:abertura).with(conversation: conversa, agent: bia)
+      expect(described_class.abertura_da_voz(justos_agente, conversa)).to be_nil
+      expect(described_class.abertura_da_voz(Autonomia::Agents::Agent.new(account: account, config: {}), conversa)).to be_nil
     end
   end
 

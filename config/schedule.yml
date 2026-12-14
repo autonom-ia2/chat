@@ -423,6 +423,12 @@ crm_meta_ads_whatsapp_summary_job:
   queue: scheduled_jobs
   args: ['summary']
 
+# D11 (#3793): lembrete de que o segredo da chave da Microsoft vai vencer (30 e 7 dias antes), às 8h30 de Brasília.
+email_oauth_aviso_de_vencimento_job:
+  cron: '30 11 * * *'
+  class: 'EmailOauth::AvisoDeVencimentoJob'
+  queue: scheduled_jobs
+
 # Anúncios da Meta F4b (#1100): alerta de anúncio que gastou hoje sem trazer conversa, às 16h30 de Brasília
 # (19:30 UTC). Só conexões que ligaram o alerta; no máximo um por dia.
 crm_meta_ads_whatsapp_alert_job:
@@ -479,6 +485,34 @@ waha_trazidas_fila_job:
 waha_engine_capabilities_refresh_job:
   cron: '*/5 * * * *'
   class: 'Waha::EngineCapabilitiesRefreshJob'
+  queue: scheduled_jobs
+
+# #3502: a ligação da caixa WAHA que ficou "tocando" no painel porque o aviso do fim do motor se perdeu. Fecha como
+# perdida depois de 3 min e meio (o toque do motor dura 3). Sem ligação tocando, é uma consulta vazia.
+waha_ligacoes_fim_do_toque_job:
+  cron: '*/1 * * * *'
+  class: 'Waha::Ligacoes::FimDoToqueJob'
+  queue: scheduled_jobs
+
+# O batimento da porta oficial (#3759): fora do ar, a ligação da API oficial toca para a equipe em vez de a agente
+# atender e a ligação cair. Sem a porta na instalação, o job não faz nada.
+whatsapp_ligacoes_saude_da_porta_job:
+  cron: '*/1 * * * *'
+  class: 'Whatsapp::Ligacoes::SaudeDaPortaJob'
+  queue: scheduled_jobs
+
+# As gravações que esperam na porta oficial (#3759). O fim da ligação já busca a dela; isto cobre a porta ou o painel
+# fora do ar naquela hora. Sem a porta na instalação, o job não faz nada.
+whatsapp_ligacoes_gravacoes_da_porta_job:
+  cron: '*/2 * * * *'
+  class: 'Whatsapp::Ligacoes::GravacoesDaPortaJob'
+  queue: scheduled_jobs
+
+# A ligação da agente de IA que a ponte de voz não levou até o fim (#3606 V8): a ponte morreu com ela em curso, ou o
+# motor a encerrou por falha. A equipe fica sabendo e chama o cliente por escrito.
+waha_ligacoes_ia_sem_ponte_job:
+  cron: '*/1 * * * *'
+  class: 'Waha::Ligacoes::Ia::SemPonteJob'
   queue: scheduled_jobs
 
 # "Lido" do e-mail sincronizado com o servidor do cliente (#1870): apaga, em lotes, as linhas sem mudança há mais de 30
@@ -593,4 +627,11 @@ relacionamentos_compras_varredura_job:
 fidelidade_vencer_job:
   cron: '30 12 * * *'
   class: 'Fidelidade::VencerJob'
+  queue: scheduled_jobs
+
+# executed every hour; o aviso no sino do Agente de Cotação (#3719 PR 4): último dia grátis e pausa, uma vez por
+# virada, para quem administra a conta. De hora em hora porque o dia vira no fuso de cada conta.
+autonomia_insurance_aviso_do_plano_job:
+  cron: '5 * * * *'
+  class: 'Autonomia::Insurance::AvisoDoPlanoJob'
   queue: scheduled_jobs

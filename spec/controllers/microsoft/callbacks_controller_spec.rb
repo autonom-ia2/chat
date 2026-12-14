@@ -23,6 +23,9 @@ RSpec.describe 'Microsoft::CallbacksController', type: :request do
   end
 
   describe 'GET /microsoft/callback' do
+    # Estes casos conferem o resto do retorno; o navegador que pediu o login é conferido no fim do arquivo.
+    before { allow(EmailOauth::Estado).to receive(:do_mesmo_navegador?).and_return(true) }
+
     let(:response_body_success) do
       { id_token: JWT.encode({ email: email, name: 'test' }, nil, 'none'), access_token: SecureRandom.hex(10), token_type: 'Bearer',
         refresh_token: SecureRandom.hex(10) }
@@ -47,6 +50,18 @@ RSpec.describe 'Microsoft::CallbacksController', type: :request do
       expect(inbox.channel.reload.provider_config.keys).to include('access_token', 'refresh_token', 'expires_on')
       expect(inbox.channel.reload.provider_config['access_token']).to eq response_body_success[:access_token]
       expect(inbox.channel.imap_address).to eq 'outlook.office365.com'
+    end
+
+    # #3793 (PR 5): com a jornada nova, a caixa criada segue para o passo 2, Quem atende.
+    it 'sends the new journey to the who-answers step' do
+      account.enable_features!('conectar_email_novo')
+      stub_request(:post, 'https://login.microsoftonline.com/common/oauth2/v2.0/token')
+        .with(body: token_body)
+        .to_return(status: 200, body: response_body_success.to_json, headers: { 'Content-Type' => 'application/json' })
+
+      get microsoft_callback_url, params: { code: code, state: state }
+
+      expect(response).to redirect_to("/app/accounts/#{account.id}/settings/inboxes/new/#{account.inboxes.last.id}/quem-atende")
     end
 
     it 'marks the mailbox calendar-enabled since calendar is part of the Microsoft consent' do
@@ -167,5 +182,44 @@ RSpec.describe 'Microsoft::CallbacksController', type: :request do
 
       expect(response).to redirect_to("/app/accounts/#{account.id}/settings/inboxes/new?oauth_error=token_exchange_failed")
     end
+
+    # #3793 — o login certo.
+    context 'when the login is checked before saving' do
+      let(:erro) { "/app/accounts/#{account.id}/settings/inboxes/new?oauth_error=" }
+
+      it 'turns a refused token exchange into the AADSTS code' do
+        stub_request(:post, 'https://login.microsoftonline.com/common/oauth2/v2.0/token')
+          .to_return(status: 401, headers: { 'Content-Type' => 'application/json' },
+                     body: { error: 'invalid_client', error_description: 'AADSTS7000215: Invalid client secret provided.' }.to_json)
+
+        get microsoft_callback_url, params: { code: code, state: EmailOauth::Estado.gerar(account: account) }
+
+        expect(response).to redirect_to("#{erro}AADSTS7000215")
+      end
+
+      it 'accepts the typed email when it is the login name of the Microsoft account' do
+        corpo = response_body_success.merge(id_token: JWT.encode({ email: 'apelido@exemplo.com', preferred_username: email }, nil, 'none'))
+        stub_request(:post, 'https://login.microsoftonline.com/common/oauth2/v2.0/token')
+          .to_return(status: 200, body: corpo.to_json, headers: { 'Content-Type' => 'application/json' })
+
+        get microsoft_callback_url, params: { code: code, state: EmailOauth::Estado.gerar(account: account, email: email) }
+
+        expect(account.inboxes.count).to eq(1)
+      end
+
+      it 'sends the admin back to the channel screen after the admin consent' do
+        get microsoft_callback_url, params: { admin_consent: 'True', tenant: tenant_guid, state: EmailOauth::Estado.gerar(account: account) }
+
+        expect(response).to redirect_to("/app/accounts/#{account.id}/settings/inboxes/new?oauth_aviso=admin_consent")
+      end
+    end
+  end
+
+  it 'asks to log in again when the return does not come from the browser that started the login' do
+    stub = stub_request(:post, 'https://login.microsoftonline.com/common/oauth2/v2.0/token')
+    get microsoft_callback_url, params: { code: code, state: EmailOauth::Estado.gerar(account: account, codigo: 'outro') }
+
+    expect(response).to redirect_to("/app/accounts/#{account.id}/settings/inboxes/new?oauth_error=login_expirou")
+    expect(stub).not_to have_been_requested
   end
 end

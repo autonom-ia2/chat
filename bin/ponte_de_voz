@@ -1,0 +1,17 @@
+#!/usr/bin/env ruby
+# A ponte de voz da agente de IA (#3530): liga o áudio das ligações da caixa WAHA à OpenAI Realtime. Processo próprio,
+# ao lado do web e do worker, na mesma imagem e no mesmo código (Waha::Ligacoes::Ia::Servidor). Em produção roda como
+# a unit chatwoot-voz de cada cor; no SIGTERM espera as ligações em curso terminarem antes de sair.
+# #3759: o log da ponte vai ao stdout, que no contêiner não é um terminal: sem isto, o Ruby o guarda em memória e o
+# CloudWatch só recebia tudo quando o processo parava (a ligação 6 da porta oficial ficou sem log nenhum).
+$stdout.sync = true
+$stderr.sync = true
+require_relative '../config/environment'
+
+abort('[voz] a ponte de voz precisa do Enterprise') unless ChatwootApp.enterprise?
+# A ponte, a conexão, o motor de voz do GPT-Live e a gravação da saudação dele ficam fora do eager_load do web e do
+# worker (config/initializers/ponte_de_voz.rb): aqui carregam agora, antes do laço de eventos, e não na primeira ligação.
+Waha::Ligacoes::Ia::Ponte.const_get(:Conexao)
+Waha::Ligacoes::Ia::MotorDeVoz.const_get(:Live)
+Waha::Ligacoes::Ia.const_get(:SaudacaoGravada)
+Waha::Ligacoes::Ia::Servidor.new.rodar

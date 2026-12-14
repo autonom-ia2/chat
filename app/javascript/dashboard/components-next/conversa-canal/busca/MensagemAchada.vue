@@ -38,16 +38,24 @@ const fuso = computed(() => fusoDaConta(contaPorId.value?.(contaId.value)));
 const textoDoGrupo = useTextoDoGrupo({ textoPuro: true });
 const textoNaTela = computed(() => textoDoGrupo(props.mensagem));
 
-const peloAudio = computed(
+// #3637: o que se falou na ligação, ou no áudio. Achado só ali (e não no texto), o trecho vem dele.
+const falado = computed(
+  () => props.mensagem.texto_da_ligacao || props.mensagem.transcribed_text
+);
+const peloFalado = computed(
   () =>
-    Boolean(props.mensagem.transcribed_text) &&
+    Boolean(falado.value) &&
     !trechoComDestaque(textoNaTela.value, props.busca).some(
       parte => parte.destaque
     )
 );
+const pelaLigacao = computed(
+  () => peloFalado.value && Boolean(props.mensagem.texto_da_ligacao)
+);
+const peloAudio = computed(() => peloFalado.value && !pelaLigacao.value);
 const partes = computed(() =>
   trechoComDestaque(
-    peloAudio.value ? props.mensagem.transcribed_text : textoNaTela.value,
+    peloFalado.value ? falado.value : textoNaTela.value,
     props.busca
   )
 );
@@ -64,6 +72,8 @@ const quem = computed(() => {
 
 const rotuloDeQuem = computed(() => {
   const separador = t('LISTA_DE_CONVERSAS.PREFIXO.SEPARADOR');
+  if (pelaLigacao.value)
+    return `${t('LISTA_DE_CONVERSAS.BUSCA.LIGACAO')}${separador}`;
   if (peloAudio.value)
     return `${t('LISTA_DE_CONVERSAS.BUSCA.AUDIO')}${separador}`;
   return quem.value ? `${quem.value}${separador}` : '';
@@ -96,6 +106,7 @@ const quando = computed(() => {
 // O leitor de tela lê só o rótulo: ele precisa dizer de quem é a mensagem, como o "Você:" que se vê.
 const quemNoRotulo = computed(() => {
   if (props.mensagem.private) return t('CONVERSA_CANAL.BUSCA.QUEM_ARIA.NOTA');
+  if (pelaLigacao.value) return t('CONVERSA_CANAL.BUSCA.QUEM_ARIA.LIGACAO');
   const minha = quem.value === t('LISTA_DE_CONVERSAS.BUSCA.VOCE');
   if (minha) {
     return t(
@@ -137,7 +148,12 @@ const rotulo = computed(() =>
     <span class="text-xs text-n-slate-11 tabular-nums">{{ quando }}</span>
     <span class="text-sm leading-5 text-n-slate-11 line-clamp-2 break-words">
       <span
-        v-if="peloAudio"
+        v-if="pelaLigacao"
+        class="i-lucide-phone size-3.5 align-[-2px] me-1 text-n-slate-12"
+        aria-hidden="true"
+      />
+      <span
+        v-else-if="peloAudio"
         class="i-lucide-mic size-3.5 align-[-2px] me-1 text-n-slate-12"
         aria-hidden="true"
       />

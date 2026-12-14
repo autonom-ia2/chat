@@ -26,7 +26,7 @@ module Autonomia
         FAQ_LINE = /\A\s*(?:P|R|Pergunta|Resposta)\s*[:.\-)]\s|\?\s*\z/i
 
         # source_types que já são tabulares por natureza — assinatura forte independente do conteúdo.
-        TABULAR_SOURCE_TYPES = %w[xlsx json].freeze
+        TABULAR_SOURCE_TYPES = %w[xlsx csv json].freeze
 
         # FAQ por DENSIDADE de perguntas (fix GTA 2026-07-04): PDF de condições gerais em estilo
         # pergunta/resposta sai da extração como texto CORRIDO ("… urgência e emergência ? Considera-se: …")

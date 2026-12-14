@@ -8,13 +8,18 @@ name: Fila - painel
 #   - PR que entra na main sem `fila:pedido` nem `hotfix` gera alerta no painel;
 #   - deploy disparado à mão (workflow_dispatch) gera alerta no painel.
 #
-# Seguro com pull_request_target: não faz checkout nem roda código do PR; só lê metadados e escreve rótulos e
-# comentários. Liberar = enfileirar: nenhum rótulo muda nessa hora, porque cada rótulo novo refaz os checks
-# obrigatórios do Guia e da Central e segura o PR fora da fila (lote de 10/10). O repositório é público: título
-# de PR entra no painel sem markdown ativo, menção nem link.
+# Eventos de PR chegam por `pull_request`, não `pull_request_target`: desde 02/12/2026 o GitHub bloqueia
+# `pull_request_target` por padrão em repositório público (#3577). Não faz checkout nem roda código da aplicação e não
+# usa secret: só lê metadados e escreve rótulos e comentários com o GITHUB_TOKEN, que em PR de branch deste repositório
+# tem a escrita pedida em `permissions`. Com `pull_request`, vale a versão deste arquivo que está no PR: PR que mexer
+# aqui precisa de revisão. Sem as travas ficam: PR de fork (token só de leitura), PR com conflito e push com `[skip ci]`
+# (o GitHub não dispara o evento; o próximo push sem conflito tira o `fila:pedido`).
+# Liberar = enfileirar: nenhum rótulo muda nessa hora, porque cada rótulo novo refaz os checks obrigatórios do Guia e
+# da Central e segura o PR fora da fila (lote de 10/10). O repositório é público: título de PR entra no painel sem
+# markdown ativo, menção nem link.
 
 on:
-  pull_request_target:
+  pull_request:
     types: [opened, reopened, closed, labeled, unlabeled, synchronize]
   workflow_run:
     workflows: ['Deploy Hub2You Chatwoot Blue Green', 'Deploy Autonomia Chatwoot Blue Green']
@@ -37,7 +42,7 @@ jobs:
   # Rótulo que não é da fila (labeled/unlabeled) não acorda nenhum dos dois jobs.
   eventos:
     if: >-
-      (github.event_name == 'pull_request_target' || github.event_name == 'workflow_run') &&
+      (github.event_name == 'pull_request' || github.event_name == 'workflow_run') &&
       (!contains(fromJSON('["labeled","unlabeled"]'), github.event.action) ||
       startsWith(github.event.label.name, 'fila:') || github.event.label.name == 'hotfix')
     runs-on: ubuntu-24.04
@@ -62,7 +67,7 @@ jobs:
               }
             };
 
-            if (ev === 'pull_request_target') {
+            if (ev === 'pull_request') {
               const pr = p.pull_request;
               const labels = nomes(pr.labels);
               if (p.action === 'synchronize' && labels.includes('fila:pedido')) {

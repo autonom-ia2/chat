@@ -474,10 +474,11 @@ const handleCopyWebhookUrl = async url => {
             {{ t('INBOX_MGMT.ACCOUNT_HEALTH.DESCRIPTION') }}
           </p>
         </div>
+        <!-- #3669: leva para fora do painel, então não é a ação principal da tela. -->
         <ButtonV4
           sm
-          solid
-          blue
+          outline
+          slate
           class="flex-shrink-0"
           @click="handleGoToSettings"
         >

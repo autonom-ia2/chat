@@ -645,12 +645,6 @@
           "ANEXO_FRASE": "Do you have the plan price list, a list of common questions or your website? {acao} It is optional.",
           "EXEMPLO_AJUDANTE": "E.g.: explain waiting periods and networks based on the plan provider's material, for the other agents",
           "EXEMPLO_DO_MEU_JEITO": "E.g.: answer questions about health plans and hand over to the team",
-          "IDEIAS": {
-            "DOCES": "Health and dental plan broker",
-            "ESTETICA": "Association health plan broker",
-            "OFICINA": "Business health plan broker",
-            "ROUPAS": "Individual and family health plan broker"
-          },
           "EXEMPLO_COPILOTO": "E.g.: summarize the conversation and say what is still missing for the quote"
         }
       },
@@ -698,7 +692,7 @@
           }
         },
         "SABE": {
-          "ENVIAR_ARQUIVO_TEXTO": "Plan price list, document list, common questions. Up to 25 MB.",
+          "ENVIAR_ARQUIVO_TEXTO": "Plan price list, document list, common questions. Up to 50 MB.",
           "SITE_ERRO": "Check the website address. E.g.: www.yourbrokerage.com"
         },
         "TESTE": {
@@ -995,10 +989,10 @@
     "WHATSAPP_HYBRID": {
       "ROUTING": {
         "PREVIEW": {
-          "AGENT_TEMPLATE": "Ana, from the team, wants to send Maria the bill copy 3 days later. She can only send an approved template.",
-          "AGENT_WEB": "Ana, from the team, sends Maria the bill copy 3 days later. The reply goes out through WhatsApp API.",
-          "FOLLOW_UP_TEMPLATE": "Carlos has not replied to the quote for 2 days. The CRM reminder goes out as an approved template through the official number.",
-          "FOLLOW_UP_WEB": "Carlos has not replied to the quote for 2 days. The CRM reminder goes out through WhatsApp API at 10:00."
+          "AGENT_TEMPLATE": "Ana, from the team, wants to send Maria the bill copy 3 days later. She can only send a ready-made message, which WhatsApp charges for.",
+          "AGENT_WEB": "Ana, from the team, sends Maria the bill copy 3 days later. The reply goes out through the phone.",
+          "FOLLOW_UP_TEMPLATE": "Carlos has not replied to the quote for 2 days. The follow-up can only go out as a ready-made message, which WhatsApp charges for.",
+          "FOLLOW_UP_WEB": "Carlos has not replied to the quote for 2 days. The follow-up goes out through the phone at 10:00."
         },
         "WHO": {
           "ORIGINS": {

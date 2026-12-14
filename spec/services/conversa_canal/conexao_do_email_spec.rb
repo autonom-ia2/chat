@@ -23,7 +23,7 @@ RSpec.describe ConversaCanal::ConexaoDoEmail do
   before do
     account.enable_features!(ConversaCanal::EmailLido::FLAG)
     Redis::Alfred.delete(chave_do_lock)
-    allow(Net::IMAP).to receive(:new).and_return(imap)
+    allow(EmailConexao::ServidorInformado).to receive(:imap).and_return(imap)
     allow(imap).to receive_messages(authenticate: nil, select: nil, logout: nil, disconnect: nil)
   end
 
@@ -44,7 +44,7 @@ RSpec.describe ConversaCanal::ConexaoDoEmail do
     Redis::Alfred.set(chave_do_lock, 'lock-da-importacao', ex: 300)
 
     expect { abrir }.to raise_error(MutexApplicationJob::LockAcquisitionError)
-    expect(Net::IMAP).not_to have_received(:new)
+    expect(EmailConexao::ServidorInformado).not_to have_received(:imap)
     expect(Redis::Alfred.get(chave_do_lock)).to eq('lock-da-importacao')
   end
 
@@ -54,7 +54,7 @@ RSpec.describe ConversaCanal::ConexaoDoEmail do
       Redis::Alfred.set(chave, true)
 
       expect { abrir }.to raise_error(recusa)
-      expect(Net::IMAP).not_to have_received(:new)
+      expect(EmailConexao::ServidorInformado).not_to have_received(:imap)
     ensure
       Redis::Alfred.delete(chave)
     end
@@ -120,7 +120,7 @@ RSpec.describe ConversaCanal::ConexaoDoEmail do
 
     [Timeout::Error, Net::OpenTimeout, SocketError].each do |classe|
       it "#{classe} ao conectar" do
-        allow(Net::IMAP).to receive(:new).and_raise(classe, 'rede')
+        allow(EmailConexao::ServidorInformado).to receive(:imap).and_raise(classe, 'rede')
 
         expect { abrir }.to raise_error(classe)
       end
@@ -167,14 +167,14 @@ RSpec.describe ConversaCanal::ConexaoDoEmail do
 
       expect { abrir }.to raise_error(recusa)
       expect(channel.reload.authorization_error_count).to eq(0)
-      expect(Net::IMAP).not_to have_received(:new)
+      expect(EmailConexao::ServidorInformado).not_to have_received(:imap)
     end
 
     it 'refresh_token vazio: recusa antes de conectar' do
       channel.update_columns(provider_config: channel.provider_config.merge('refresh_token' => '')) # rubocop:disable Rails/SkipsModelValidations
 
       expect { abrir }.to raise_error(recusa)
-      expect(Net::IMAP).not_to have_received(:new)
+      expect(EmailConexao::ServidorInformado).not_to have_received(:imap)
     end
   end
 end

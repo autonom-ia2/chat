@@ -11,10 +11,18 @@ module Autonomia
         # (loja, empresa) ficam cada um em sua linha "chave: valor"; arrays de escalares viram uma
         # linha "chave: a, b, c".
         class Json < Base
+          include JsonBlocos
+
           def extract
             raw = download_bytes.to_s.force_encoding('UTF-8')
             data = JSON.parse(raw)
-            lines(data).reject(&:empty?).join("\n")
+            # #1431 (PR 2a) — com a flag, os blocos pelas chaves (JsonBlocos); o texto é o de antes.
+            texto = lines(data).reject(&:empty?).join("\n")
+            # #3540 — o texto para em MAX_CARACTERES; cortado, os blocos (do JSON inteiro) passariam do teto, e o corte vai
+            # pelo texto lido.
+            lido = no_teto_de_caracteres(texto)
+            entregar_blocos(referencia: texto) { blocos_do_json(data) } if lido.equal?(texto)
+            lido
           rescue JSON::ParserError => e
             raise ExtractionError, "invalid_json: #{e.message}"
           end

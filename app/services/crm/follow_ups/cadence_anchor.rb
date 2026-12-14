@@ -11,7 +11,8 @@
 #     contasse, cada toque viraria a âncora do seguinte e o espaçamento configurado mudaria
 #     sozinho: com [6, 48] o toque 2 sairia 48h depois do toque 1, em vez das 42h que o funil
 #     pediu. A IA não pode reescrever a régua que o usuário configurou.
-#   * nota privada e evento de sistema (activity) não são conversa com o cliente.
+#   * nota privada e evento de sistema (activity) não são conversa com o cliente. A ligação atendida é (#3637): a linha
+#     dela move a âncora; a que ninguém atendeu, não.
 # A mensagem trazida do histórico (#3326) também fica fora: a régua contaria de semanas atrás e escreveria ao cliente.
 #
 # Planner e runner usam esta mesma classe de propósito: foi cópia divergente da mesma regra que
@@ -33,12 +34,18 @@ class Crm::FollowUps::CadenceAnchor
   def at
     return nil if @conversation.blank?
 
-    @conversation.messages.sem_importadas
-                 .where(private: false)
-                 .where.not(message_type: :activity)
-                 .reorder(id: :desc)
-                 .limit(SCAN_LIMIT)
-                 .find { |message| message.content_attributes.to_h['crm_follow_up_id'].blank? }
-                 &.created_at
+    mensagens = Crm::Ai::Ligacoes.com_linhas(@conversation.messages.sem_importadas.where(private: false),
+                                             @conversation.account_id, @conversation.id)
+                                 .reorder(id: :desc).limit(SCAN_LIMIT).to_a
+    ligacoes = Crm::Ai::Ligacoes::Leitura.new(@conversation.account_id).carregar(mensagens)
+    mensagens.find { |message| conta?(message, ligacoes) }&.created_at
+  end
+
+  private
+
+  def conta?(message, ligacoes)
+    return ligacoes.atendida?(message) if ligacoes.ligacao?(message)
+
+    message.content_attributes.to_h['crm_follow_up_id'].blank?
   end
 end

@@ -10,6 +10,8 @@ import {
   nomeOuTelefone,
   nomeEhTelefone,
   nomeDoContatoNaTela,
+  telefoneComBandeira,
+  telefoneNoTexto,
 } from '../mais/telefoneDoPais';
 
 describe('telefone do contato com país (#1702)', () => {
@@ -146,5 +148,63 @@ describe('nome do contato na tela (#2255)', () => {
       '+55 11 95555-4444'
     );
     expect(nomeDoContatoNaTela(null)).toBe('');
+  });
+});
+
+describe('telefone do canal com bandeira e sem DDI (#3614)', () => {
+  it('celular do Brasil no formato nacional, com o nono dígito', () => {
+    expect(telefoneComBandeira('+55 11 90000-0001')).toEqual({
+      pais: 'BR',
+      numero: '(11) 90000-0001',
+    });
+    expect(telefoneComBandeira('+551190000001')).toEqual({
+      pais: 'BR',
+      numero: '(11) 99000-0001',
+    });
+  });
+
+  it('fixo do Brasil fica sem o nono dígito', () => {
+    expect(telefoneComBandeira('+55 11 3456-7890')).toEqual({
+      pais: 'BR',
+      numero: '(11) 3456-7890',
+    });
+  });
+
+  it('outro país no formato nacional dele', () => {
+    expect(telefoneComBandeira('+1 213 373 4253')).toEqual({
+      pais: 'US',
+      numero: '(213) 373-4253',
+    });
+    expect(telefoneComBandeira('+44 20 7946 0958')).toEqual({
+      pais: 'GB',
+      numero: '020 7946 0958',
+    });
+  });
+
+  it('o que não é telefone volta como veio, sem bandeira', () => {
+    expect(telefoneComBandeira('loja@ana.com.br')).toEqual({
+      pais: '',
+      numero: 'loja@ana.com.br',
+    });
+    expect(telefoneComBandeira('Loja da Ana')).toEqual({
+      pais: '',
+      numero: 'Loja da Ana',
+    });
+    expect(telefoneComBandeira('+800 1234 5678')).toEqual({
+      pais: '',
+      numero: '+800 1234 5678',
+    });
+    expect(telefoneComBandeira('')).toEqual({ pais: '', numero: '' });
+  });
+});
+
+describe('telefoneNoTexto (#3651)', () => {
+  it('do Brasil, como se escreve aqui; de fora, com o DDI, para discar daqui', () => {
+    expect(telefoneNoTexto('+5511900000007')).toBe('(11) 90000-0007');
+    expect(telefoneNoTexto('+14155550100')).toBe(
+      telefoneLegivel('+14155550100')
+    );
+    expect(telefoneNoTexto('+14155550100')).toContain('+1');
+    expect(telefoneNoTexto('')).toBe('');
   });
 });

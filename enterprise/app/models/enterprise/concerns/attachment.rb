@@ -19,8 +19,15 @@ module Enterprise::Concerns::Attachment
     message&.importada?
   end
 
+  # #3508: the recording of a WAHA call is transcribed per channel with the account's own OpenAI key
+  # (Waha::Ligacoes::Resumo), never by this path, which would spend the platform's credits on the whole stereo file.
+  def gravacao_da_ligacao?
+    meta.to_h['gravacao_da_ligacao'] == true
+  end
+
   def enqueue_audio_transcription
     return unless file_type.to_sym == :audio
+    return if gravacao_da_ligacao?
     # This callback can run twice for one new attachment. When the incoming message updates its
     # conversation, the conversation autosaves the message and commits the attachment again before
     # ActiveStorage clears its pending upload. Two jobs would both call OpenAI and use two credits.

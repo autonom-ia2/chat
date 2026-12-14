@@ -144,6 +144,44 @@ describe Waha::Conexoes::Conferencia do
     expect(avisos).to be_empty
   end
 
+  it 'a caixa parada esperando o IP da Webshare não é queda: o menu não acende "não conectado" (#3451)' do
+    motor.mudar!(numero, 'STOPPED', login: nil)
+    WhatsappProxy::Assignment.create!(session_name: numero, account_id: account.id, pool: 'datacenter', assigned_at: Time.current)
+
+    with_modified_env(WHATSAPP_PROXY_ENABLED: 'true') do
+      conferir!
+      2.times { dez_minutos_depois }
+    end
+
+    expect(Waha::Conexao.where(inbox: caixa).where.not(caiu_em: nil)).to be_empty
+    expect(avisos).to be_empty
+  end
+
+  it 'atribuição pendente com o celular desvinculado continua sendo queda, com aviso (#3451)' do
+    conferir!
+    WhatsappProxy::Assignment.create!(session_name: numero, account_id: account.id, pool: 'datacenter', assigned_at: Time.current)
+    motor.mudar!(numero, 'SCAN_QR_CODE', login: nil)
+
+    with_modified_env(WHATSAPP_PROXY_ENABLED: 'true') { 2.times { dez_minutos_depois } }
+
+    expect(aberta(caixa)).to have_attributes(confirmada_em: be_present, avisada_em: be_present)
+    expect(avisos.count).to eq(2)
+  end
+
+  it 'a caixa que já tinha caído e ficou parada esperando o IP não recebe o lembrete (#3451)' do
+    derrubar!
+    WhatsappProxy::Assignment.create!(session_name: numero, account_id: account.id, pool: 'datacenter', assigned_at: Time.current)
+    motor.mudar!(numero, 'STOPPED', login: nil)
+
+    with_modified_env(WHATSAPP_PROXY_ENABLED: 'true') do
+      travel(25.hours)
+      conferir!
+    end
+
+    expect(aberta(caixa).lembrada_em).to be_nil
+    expect([avisos.count, emails.size]).to eq([2, 2])
+  end
+
   it 'no dia do lançamento, várias caixas já fora ou sem sessão no motor: só registra, e só avisa a queda que vier depois' do
     fora = { 2 => 'FAILED', 3 => 'STOPPED', 4 => 'FAILED', 5 => 'SCAN_QR_CODE' }
            .map { |fim, status| caixa_waha(account, numero: "551190000000#{fim}", status: status) }

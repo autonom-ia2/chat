@@ -12,6 +12,8 @@ module Enterprise::Concerns::Inbox
     has_one_attached :out_of_hours_call_audio
     has_one_attached :call_greeting_audio
     has_one_attached :unanswered_call_audio
+    # A música de espera própria da caixa WAHA (#3512, Waha::Ligacoes::Musica). Sem ela, o motor toca a padrão.
+    has_one_attached :musica_de_espera
 
     before_create :ensure_create_permitted
     # Caixa só se liga a portal da própria conta, e nunca ao da plataforma (#501).

@@ -21,7 +21,7 @@ const AREA_LABELS = {
   profile: 'SIDEBAR.SETTINGS',
   captain: 'SIDEBAR.CAPTAIN',
   campaigns: 'SIDEBAR.CAMPAIGNS',
-  calls: 'SIDEBAR.CALLS',
+  calls: 'LIGACAO_NO_PAINEL.PAGINA.MENU',
   portals: 'SIDEBAR.HELP_CENTER.TITLE',
 };
 

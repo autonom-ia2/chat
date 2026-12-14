@@ -835,6 +835,40 @@ describe Whatsapp::IncomingMessageService do
         expect(existing_contact.name).to eq('Alice Johnson')
       end
 
+      it 'follows the WhatsApp profile when the name came from it (#3677)' do
+        existing_contact = create(:contact,
+                                  account: whatsapp_channel.inbox.account,
+                                  name: 'John Doe',
+                                  phone_number: phone_number,
+                                  additional_attributes: { Whatsapp::PerfilDoContato::NOME => 'John Doe' })
+        create(:contact_inbox, contact: existing_contact, inbox: whatsapp_channel.inbox, source_id: wa_id)
+
+        params = {
+          'contacts' => [{ 'profile' => { 'name' => 'Jane Smith' }, 'wa_id' => wa_id }],
+          'messages' => [{ 'from' => wa_id, 'id' => 'message123', 'text' => { 'body' => 'Hello' },
+                           'timestamp' => '1633034394', 'type' => 'text' }]
+        }.with_indifferent_access
+
+        described_class.new(inbox: whatsapp_channel.inbox, params: params).perform
+        expect(existing_contact.reload.name).to eq('Jane Smith')
+      end
+
+      it 'records the profile name of a contact written by a person, without changing it (#3677)' do
+        existing_contact = create(:contact, account: whatsapp_channel.inbox.account, name: 'John Doe', phone_number: phone_number)
+        create(:contact_inbox, contact: existing_contact, inbox: whatsapp_channel.inbox, source_id: wa_id)
+
+        params = {
+          'contacts' => [{ 'profile' => { 'name' => 'Jane Smith' }, 'wa_id' => wa_id }],
+          'messages' => [{ 'from' => wa_id, 'id' => 'message123', 'text' => { 'body' => 'Hello' },
+                           'timestamp' => '1633034394', 'type' => 'text' }]
+        }.with_indifferent_access
+
+        described_class.new(inbox: whatsapp_channel.inbox, params: params).perform
+        existing_contact.reload
+        expect(existing_contact.name).to eq('John Doe')
+        expect(existing_contact.additional_attributes[Whatsapp::PerfilDoContato::NOME]).to eq('Jane Smith')
+      end
+
       it 'does not update when profile name is blank' do
         # Create contact with phone number as name
         existing_contact = create(:contact,

@@ -48,7 +48,7 @@ RSpec.describe Onboarding::Progress do
     end
 
     it 'avisa enquanto o passo anterior está pendente, e para quando ele fica pronto' do
-      expect(dependencia('funil')).to eq(id: 'chave_ia', titulo: 'Conectar a chave da OpenAI', pendente: true)
+      expect(dependencia('funil')).to eq(id: 'chave_ia', titulo: 'Conectar a IA da conta', pendente: true)
 
       resolvedor = instance_double(Crm::Ai::CredentialResolver, configured?: true)
       allow(Crm::Ai::CredentialResolver).to receive(:new).and_return(resolvedor)

@@ -1,5 +1,7 @@
 class CallFinder
   RESULTS_PER_PAGE = 25
+  # #3606 (P4): a ligação que a agente de IA atendeu (Waha::Ligacoes::Ia::Atendimento::MARCA no `meta`).
+  DA_AGENTE_IA = "calls.meta -> 'agente_ia' IS NOT NULL".freeze
 
   def initialize(current_user, current_account, params)
     @current_user = current_user
@@ -14,6 +16,7 @@ class CallFinder
     filter_by_direction
     filter_by_inbox
     filter_by_agent
+    filter_by_agente_ia
     filter_by_date_range
 
     { calls: paginated_calls, count: @calls.count }
@@ -21,8 +24,10 @@ class CallFinder
 
   private
 
+  # #3606 (P4): a ligação atendida pela agente de IA não tem pessoa da equipe: aparece para quem pode ver a conversa
+  # dela (o mesmo filtro das próprias ligações). Antes, só o administrador ou quem tem report_manage a via.
   def filter_by_visibility
-    own = @calls.where(accepted_by_agent_id: @current_user.id, conversation_id: accessible_conversations)
+    own = @calls.where(accepted_by_agent_id: @current_user.id, conversation_id: accessible_conversations).or(da_agente_ia)
     if ringing_requested?
       @calls = own.or(ringing_for_current_user)
     elsif !account_wide_access?
@@ -78,6 +83,14 @@ class CallFinder
     @calls = @calls.where(accepted_by_agent_id: @params[:agent_id]) if @params[:agent_id].present?
   end
 
+  def da_agente_ia
+    @calls.where(accepted_by_agent_id: nil, conversation_id: accessible_conversations).where(DA_AGENTE_IA)
+  end
+
+  def filter_by_agente_ia
+    @calls = @calls.where(DA_AGENTE_IA) if ActiveModel::Type::Boolean.new.cast(@params[:agente_ia])
+  end
+
   # since/until are unix timestamps, matching DateRangeHelper conventions.
   def filter_by_date_range
     return if @params[:since].blank? || @params[:until].blank?
@@ -85,8 +98,11 @@ class CallFinder
     @calls = @calls.where(created_at: Time.zone.at(@params[:since].to_i)..Time.zone.at(@params[:until].to_i))
   end
 
+  # #3508: a gravação da ligação WAHA é o áudio da linha na conversa (ou o anexo do próprio registro) e o resumo lê a
+  # chave da conta: tudo carregado de uma vez, sem uma consulta por linha da lista.
   def paginated_calls
-    @calls.includes(:contact, :conversation, :accepted_by_agent, inbox: :channel)
+    @calls.includes(:contact, :conversation, :accepted_by_agent, { inbox: :channel }, { account: :hooks },
+                    { recording_attachment: :blob }, { message: { attachments: { file_attachment: :blob } } })
           .order(created_at: :desc)
           .page(@params[:page] || 1)
           .per(RESULTS_PER_PAGE)

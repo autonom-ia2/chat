@@ -67,6 +67,23 @@ describe('guardas da Autonomia com link direto', () => {
     expect(next).toHaveBeenCalledWith();
   });
 
+  // #3719 PR 3c: a oferta abre a Cotação só para quem administra a conta do endereço. No F5, a rota da store ainda não
+  // tem a conta, e o papel sai do usuário pela conta de `to`.
+  it.each([
+    ['administrator', true],
+    ['agent', false],
+  ])('Cotação só com a oferta: %s entra? %s', async (papel, entra) => {
+    store.getters.getCurrentUser = { accounts: [{ id: 9, role: papel }] };
+    store.getters.getCurrentRole = undefined;
+    contaCarregaDepois({ id: 9, autonomia_insurance_oferta: true });
+    const next = await entrar('autonomia_insurance');
+    if (entra) expect(next).toHaveBeenCalledWith();
+    else
+      expect(next).toHaveBeenCalledWith(
+        expect.objectContaining({ name: 'home' })
+      );
+  });
+
   it('com a conta já na store, não busca de novo', async () => {
     store.getters['accounts/getAccount'] = () => ({
       id: 9,

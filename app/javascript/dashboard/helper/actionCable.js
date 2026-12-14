@@ -5,6 +5,10 @@ import { emitter } from 'shared/helpers/mitt';
 import { useImpersonation } from 'dashboard/composables/useImpersonation';
 import { useCallsStore } from 'dashboard/stores/calls';
 import {
+  PROVEDOR_WAHA,
+  useLigacoesWahaStore,
+} from 'dashboard/stores/ligacoesWaha';
+import {
   applyOutboundAnswer,
   armOutboundRecorder,
   handleWhatsappRemoteEnd,
@@ -95,6 +99,9 @@ class ActionCableConnector extends BaseActionCableConnector {
       'voice_call.outbound_connected': this.onVoiceCallOutboundConnected,
       'voice_call.outbound_accepted': this.onVoiceCallOutboundAccepted,
       'voice_call.ended': this.onVoiceCallEnded,
+      'voice_call.fala': this.onVoiceCallFala,
+      'voice_call.agente_vai_atender': this.onVoiceCallAgenteVaiAtender,
+      'voice_call.passagem': this.onVoiceCallPassagem,
       'crm.card.created': data =>
         this.onCrmCardChanged('crm.card.created', data),
       'crm.card.updated': data =>
@@ -528,12 +535,20 @@ class ActionCableConnector extends BaseActionCableConnector {
   };
 
   onVoiceCallIncoming = data => {
-    if (data?.provider !== VOICE_CALL_PROVIDERS.WHATSAPP) return;
+    if (
+      ![VOICE_CALL_PROVIDERS.WHATSAPP, PROVEDOR_WAHA].includes(data?.provider)
+    )
+      return;
     // Defense in depth: the server already filters to online agent streams that
     // take calls, but if anything ever broadcasts to a broader stream (e.g.
     // account-wide), an agent who is not online or has turned calls off
     // shouldn't ring.
     if (!this.app.$store.getters.getCurrentUserReceivesCalls) return;
+    // Caixa WAHA (#3502): o cartão próprio, com o áudio pelo motor.
+    if (data.provider === PROVEDOR_WAHA) {
+      useLigacoesWahaStore().tocou(data);
+      return;
+    }
 
     useCallsStore().addCall({
       callSid: data.call_id,
@@ -563,6 +578,13 @@ class ActionCableConnector extends BaseActionCableConnector {
   // eslint-disable-next-line class-methods-use-this
   onVoiceCallAccepted = data => {
     if (!data?.provider) return;
+    if (data.provider === PROVEDOR_WAHA) {
+      useLigacoesWahaStore().atendida(
+        data,
+        this.app.$store.getters.getCurrentUserID
+      );
+      return;
+    }
     markCallDismissed(data.call_id);
     const isLocal =
       data.provider === VOICE_CALL_PROVIDERS.WHATSAPP
@@ -600,8 +622,33 @@ class ActionCableConnector extends BaseActionCableConnector {
     armOutboundRecorder();
   };
 
+  // #3530: o que a agente de IA e o cliente disseram, para a linha da ligação na conversa.
+  // eslint-disable-next-line class-methods-use-this
+  onVoiceCallFala = data => {
+    if (data?.provider !== PROVEDOR_WAHA) return;
+    useLigacoesWahaStore().fala(data);
+  };
+
+  // #3530: o cartão que toca conta os toques até a agente de IA atender.
+  // eslint-disable-next-line class-methods-use-this
+  onVoiceCallAgenteVaiAtender = data => {
+    if (data?.provider !== PROVEDOR_WAHA) return;
+    useLigacoesWahaStore().agenteVaiAtender(data);
+  };
+
+  // Passar a ligação da caixa WAHA para um colega (#3512): só para quem participa da passagem.
+  // eslint-disable-next-line class-methods-use-this
+  onVoiceCallPassagem = data => {
+    if (data?.provider !== PROVEDOR_WAHA) return;
+    useLigacoesWahaStore().passagem(data);
+  };
+
   // eslint-disable-next-line class-methods-use-this
   onVoiceCallEnded = async data => {
+    if (data?.provider === PROVEDOR_WAHA) {
+      useLigacoesWahaStore().terminou(data);
+      return;
+    }
     if (!Object.values(VOICE_CALL_PROVIDERS).includes(data?.provider)) return;
     // A still-queued ringing message.created (see onVoiceCallAccepted) must not
     // resurrect a call that has already ended.

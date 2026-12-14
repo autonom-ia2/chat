@@ -49,7 +49,10 @@ class Crm::Leadsquared::Mappers::ConversationMapper
   end
 
   def transcript_messages
-    @transcript_messages ||= conversation.messages.chat.select(&:conversation_transcriptable?)
+    # #3637: com as ligações do WhatsApp na ordem do tempo (a mesma lista da transcrição por e-mail).
+    @transcript_messages ||= Waha::Ligacoes::Leitura.mensagens_com_ligacoes(
+      conversation, conversation.messages.chat.select(&:conversation_transcriptable?)
+    )
   end
 
   def format_messages
@@ -72,9 +75,16 @@ class Crm::Leadsquared::Mappers::ConversationMapper
   end
 
   def format_message(message)
+    return format_call(message) if Waha::Ligacoes::Leitura.linha?(message)
+
     <<~MESSAGE.strip
       [#{message_time(message)}] #{sender_name(message)}: #{message_content(message)}#{attachment_info(message)}
     MESSAGE
+  end
+
+  # #3637: a ligação, com quem atendeu, a duração e o resumo (ou as últimas falas).
+  def format_call(message)
+    "[#{message_time(message)}] #{Waha::Ligacoes::Leitura.linhas_de_texto(message).join("\n")}"
   end
 
   def message_time(message)

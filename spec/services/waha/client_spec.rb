@@ -40,6 +40,18 @@ RSpec.describe Waha::Client do
         .to raise_error(described_class::Error) { |error| expect(error.status).to be_nil }
     end
 
+    it 'dentro de um pedido de tela (max_retries: 0): sem repetição do Net::HTTP, e a conexão cortada vira Timeout (#3564)' do
+      stub_request(:get, url).to_return(status: 200, headers: { 'Content-Type' => 'application/json' }, body: { numberExists: false }.to_json)
+      allow(HTTParty).to receive(:get).and_call_original
+
+      client.check_contact_exists(phone: '5511912345678', session: 'vendas', timeout: 12, max_retries: 0)
+      expect(HTTParty).to have_received(:get).with(url, hash_including(timeout: 12, max_retries: 0))
+
+      stub_request(:get, url).to_raise(Errno::ECONNRESET)
+      expect { client.check_contact_exists(phone: '5511912345678', session: 'vendas', max_retries: 0) }
+        .to raise_error(described_class::Timeout)
+    end
+
     # #1453: o motor respondeu 2xx (executou o pedido) mas o corpo não é JSON: não dá para confirmar o resultado.
     it 'raises InvalidResponse (still an Error) for a 2xx answer with an invalid JSON body' do
       stub_request(:get, url).to_return(status: 200, headers: { 'Content-Type' => 'application/json' }, body: '{quebrado')
@@ -166,6 +178,43 @@ RSpec.describe Waha::Client do
       expect(error.message).not_to include('outra-senha')
       expect(error.message).not_to include('outro-user')
     }
+  end
+
+  it 'keeps the reason the engine gives in the body of a refusal (#3512)' do
+    stub_request(:post, 'https://waha.example/api/s1/c2y/calls/C1/handover')
+      .to_return(status: 409, headers: { 'Content-Type' => 'application/json' },
+                 body: { error: 'no_side', message: 'Nobody joined the call on hold yet: nothing changed.' }.to_json)
+
+    expect { client.c2y_call_handover(session: 's1', call_id: 'C1') }.to raise_error(described_class::Error) { |error|
+      expect([error.status, error.motivo]).to eq([409, 'no_side'])
+    }
+  end
+
+  describe 'espera da ligação dentro do pedido da tela (#3599)' do
+    let(:url) { 'https://waha.example/api/s1/c2y/calls/C1/hold' }
+
+    it 'o hold espera só o limite da tela; sem limite, fica o padrão' do
+      stub_request(:post, url).to_return(status: 200, headers: { 'Content-Type' => 'application/json' }, body: '{}')
+      stub_request(:post, 'https://waha.example/api/s1/c2y/calls/C1/resume')
+        .to_return(status: 200, headers: { 'Content-Type' => 'application/json' }, body: '{}')
+      allow(HTTParty).to receive(:post).and_call_original
+
+      client.c2y_call_hold(session: 's1', call_id: 'C1', **described_class::LIMITE_DA_TELA)
+      client.c2y_call_resume(session: 's1', call_id: 'C1')
+
+      expect(HTTParty).to have_received(:post).with(url, hash_including(timeout: 3, max_retries: 0)).once
+      expect(HTTParty).to have_received(:post)
+        .with('https://waha.example/api/s1/c2y/calls/C1/resume', hash_including(timeout: described_class::DEFAULT_TIMEOUT))
+    end
+
+    [Net::ReadTimeout, Errno::ECONNRESET, EOFError].each do |falha|
+      it "#{falha}: chega como Timeout (o cartão diz que não deu), não como erro de servidor" do
+        stub_request(:post, url).to_raise(falha)
+
+        expect { client.c2y_call_hold(session: 's1', call_id: 'C1', **described_class::LIMITE_DA_TELA) }
+          .to raise_error(described_class::Timeout)
+      end
+    end
   end
 
   it 'never puts the proxy credential in the error when the engine echoes it (#1516)' do

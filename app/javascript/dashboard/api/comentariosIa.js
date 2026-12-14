@@ -11,7 +11,8 @@ import { pollAiRequest } from '../helper/aiRequestPolling';
 //
 // Painel: { network, private_available, care, message, para_quem, phrases,
 // read_old, results, unanswered, older, to_see, hidden, modes, responders,
-// agents, follow_available, delivery, invite_text, path_texts, button, file }.
+// agents, follow_available, delivery, invite_text, path_texts, button, file }. Cada item de to_see traz `can_send_private`
+// (#3489): o servidor diz em quais comentários o botão "Mandar o privado" cabe.
 const BASE = {
   post: id => `seus_posts/posts/${encodeURIComponent(id)}`,
   ad: id => `crm/meta_ads_connection/ads/${encodeURIComponent(id)}`,
@@ -121,6 +122,16 @@ class ComentariosIaAPI extends ApiClient {
     return axios.put(
       `${this.targetUrl(target)}/cuidado/foto`,
       { correction },
+      { params: ComentariosIaAPI.params(target) }
+    );
+  }
+
+  // #3489: "Mandar o privado" num comentário que ficou com o dono. { queued: true } (202): o envio é do servidor, a tela lê o
+  // Painel depois. Recusa: 422 { error } com o código que a tela explica.
+  mandarPrivado(target, commentId) {
+    return axios.post(
+      `${this.targetUrl(target)}/cuidado/comentarios/${encodeURIComponent(commentId)}/privado`,
+      null,
       { params: ComentariosIaAPI.params(target) }
     );
   }

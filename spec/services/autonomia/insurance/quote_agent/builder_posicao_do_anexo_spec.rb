@@ -47,7 +47,7 @@ RSpec.describe Autonomia::Insurance::QuoteAgent::Builder do
 
     it 'os fatos dos eventos e a descrição de cada evento não põem o arquivo em posição' do
       eventos = Autonomia::Agents::Tools::Native::InsuranceQuote::Eventos
-      textos = eventos::FATOS.values + Autonomia::Agents::Tools::Evento::DESCRICOES.values
+      textos = eventos::FATOS.values + [eventos::ARQUIVO_A_CAMINHO] + Autonomia::Agents::Tools::Evento::DESCRICOES.values
       achados = textos.flat_map { |texto| frases_com_posicao(texto) }
       expect(achados).to be_empty, "fato de evento que diz onde o arquivo está:\n#{achados.join("\n")}"
     end

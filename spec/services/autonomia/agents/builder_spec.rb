@@ -456,6 +456,72 @@ RSpec.describe Autonomia::Agents::Builder do
         expect(status).to include('aguardando revisão/reenvio: 1')
         expect(status).to include(described_class::MATERIAL_SENDO_LIDO)
       end
+
+      # #3532 — parado além do teto da releitura (o job se perdeu): o portão não diz "ainda estou lendo" para sempre.
+      it 'stops calling it "em análise" once the reading is stuck' do
+        agent.sources.update_all(updated_at: 1.hour.ago) # rubocop:disable Rails/SkipsModelValidations
+
+        expect(builder.send(:materials_status_context)).to include('- tabela.pdf: a leitura travou do nosso lado')
+      end
+    end
+
+    # #3532 — a leitura de verdade começa pelo begin_ingestion!, que já grava 'needs_review': ainda é "em análise", nunca
+    # "confiança baixa" (o Construtor dizia que o material "precisa de revisão" antes de o veredito existir).
+    context 'when the source was just sent and the reading started for real' do
+      before do
+        thread.update!(agent: agent)
+        Autonomia::Agents::Source.create!(account: account, agent: agent, source_type: 'link', reference: 'https://loja.com.br',
+                                          status: :pending).begin_ingestion!
+      end
+
+      it 'says it is still being read' do
+        status = builder.send(:materials_status_context)
+
+        expect(status).to include('- https://loja.com.br: em análise')
+        expect(status).to include(described_class::MATERIAL_SENDO_LIDO)
+      end
+    end
+
+    # Review final: lido e sem parecer nenhum (o worker caiu antes de a revisão gravar), parado além do teto, não segura o
+    # portão para sempre.
+    context 'when a read source never got a verdict and is stuck' do
+      before do
+        thread.update!(agent: agent)
+        Autonomia::Agents::Source.create!(account: account, agent: agent, source_type: 'pdf', reference: 'tabela.pdf',
+                                          status: :ready, review_status: nil)
+        agent.sources.update_all(updated_at: 1.hour.ago) # rubocop:disable Rails/SkipsModelValidations
+      end
+
+      it 'stops saying it is still being read: the agent already uses it' do
+        status = builder.send(:materials_status_context)
+
+        expect(status).to include('- tabela.pdf: pronto')
+        expect(status).not_to include(described_class::MATERIAL_SENDO_LIDO)
+      end
+    end
+
+    # #3532 — depois do veredito, a conversa diz o mesmo motivo que a linha do material na tela.
+    context 'when the reading is over' do
+      before { thread.update!(agent: agent) }
+
+      def fonte(**atributos)
+        Autonomia::Agents::Source.create!({ account: account, agent: agent, source_type: 'link',
+                                            reference: 'https://loja.com.br', status: :ready }.merge(atributos))
+      end
+
+      it 'tells why a site could not be read and what to ask for' do
+        fonte(status: :failed, error: 'http_error: 403 Forbidden')
+
+        expect(builder.send(:materials_status_context))
+          .to include("- https://loja.com.br: não consegui ler: #{Autonomia::Agents::Material::Motivo::PARA_O_CONSTRUTOR['site_fechado']}")
+      end
+
+      it 'says a weak material is ready and what it barely covers' do
+        fonte(review_status: 'accepted', review_label: 'fraca', reviewed_at: Time.current,
+              metadata: { Autonomia::Agents::Source::FALTOU => %w[precos prazos] })
+
+        expect(builder.send(:materials_status_context)).to include('- https://loja.com.br: pronto, mas fala pouco de preço e prazos')
+      end
     end
 
     context 'when every source is already reviewed' do

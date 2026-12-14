@@ -20,8 +20,13 @@ const props = defineProps({
   agente: { type: Object, required: true },
   // Os materiais dele (autonomiaSources).
   fontes: { type: Array, default: () => [] },
+  // #3442: aberta de dentro do cuidado de um post ou anúncio (`onde`). Se ele responde em mais de um, diz antes que o que
+  // mudar vale em todos e, com `comArquivo`, leva ao "Arquivo para eu ler", o que é só daquele.
+  doCuidado: { type: Boolean, default: false },
+  onde: { type: String, default: 'post' },
+  comArquivo: { type: Boolean, default: false },
 });
-const emit = defineEmits(['fechar']);
+const emit = defineEmits(['fechar', 'soDeste']);
 
 const { t } = useI18n();
 const store = useStore();
@@ -33,6 +38,31 @@ const seletor = ref(null);
 const arquivoErrado = ref('');
 const salvando = ref(false);
 const falhou = ref(false);
+
+const lugares = computed(() => (props.agente.cuida || []).length);
+const avisaOndeVale = computed(() => props.doCuidado && lugares.value > 1);
+const ONDE = computed(() => (props.onde === 'anuncio' ? 'ANUNCIO' : 'POST'));
+
+// #3442: sair (fundo, Esc, X ou "Arquivo para eu ler") com algo mudado pergunta antes: o que foi escrito sumiria.
+const mudou = computed(
+  () =>
+    texto.value !== (props.agente.instruction || '') ||
+    novos.value.length > 0 ||
+    tirados.value.length > 0
+);
+const saindo = ref(null);
+const podeFechar = () => {
+  if (!mudou.value) return true;
+  saindo.value = () => emit('fechar');
+  return false;
+};
+const irParaOArquivo = () => {
+  if (!mudou.value) {
+    emit('soDeste');
+    return;
+  }
+  saindo.value = () => emit('soDeste');
+};
 
 const ficam = computed(() =>
   props.fontes.filter(fonte => !tirados.value.includes(fonte.id))
@@ -88,7 +118,14 @@ const salvar = async () => {
       await store.dispatch('autonomiaSources/remove', { agentId, sourceId });
       tirados.value.shift();
     });
-    useAlert(t(`${NS}.MUDAR.SALVO`));
+    useAlert(
+      avisaOndeVale.value
+        ? t(`${NS}.MUDAR.SALVO_TODOS`, {
+            nome: props.agente.name,
+            n: lugares.value,
+          })
+        : t(`${NS}.MUDAR.SALVO`)
+    );
     emit('fechar');
   } catch {
     falhou.value = true;
@@ -101,8 +138,41 @@ const salvar = async () => {
 <template>
   <AgenteGaveta
     :titulo="t(`${NS}.MUDAR.TITULO`, { nome: agente.name })"
+    :pode-fechar="podeFechar"
+    guarda-no-x
     @fechar="emit('fechar')"
   >
+    <div
+      v-if="avisaOndeVale"
+      data-mudar-onde-vale
+      class="flex items-start gap-3 rounded-xl bg-n-amber-2 p-4 ring-1 ring-inset ring-n-amber-6"
+    >
+      <span
+        class="i-lucide-info mt-0.5 size-5 shrink-0 text-n-amber-11"
+        aria-hidden="true"
+      />
+      <div class="flex min-w-0 flex-col gap-2">
+        <p class="m-0 text-sm font-medium leading-6 text-n-slate-12">
+          {{
+            t(`${NS}.MUDAR.ONDE_VALE_${ONDE}`, {
+              nome: agente.name,
+              n: lugares,
+            })
+          }}
+        </p>
+        <AgenteBotao
+          v-if="comArquivo"
+          data-mudar-so-deste
+          variante="branco"
+          icone="i-lucide-file-text"
+          class="w-fit"
+          :desabilitado="salvando"
+          @click="irParaOArquivo"
+        >
+          {{ t(`${NS}.MUDAR.SO_DESTE_${ONDE}`) }}
+        </AgenteBotao>
+      </div>
+    </div>
     <p class="m-0 text-base leading-6 text-n-slate-11">
       {{ t(`${NS}.MUDAR.TEXTO`) }}
     </p>
@@ -171,8 +241,30 @@ const salvar = async () => {
       {{ t(arquivoErrado) }}
     </p>
     <template #rodape>
+      <div
+        v-if="saindo"
+        data-mudar-saindo
+        role="alert"
+        class="flex flex-col gap-3 sm:flex-row sm:items-center"
+      >
+        <p
+          class="m-0 text-base font-medium leading-6 text-n-slate-12 sm:flex-1"
+        >
+          {{ t(`${NS}.MUDAR.SAIR_TITULO`) }}
+        </p>
+        <AgenteBotao data-mudar-sair variante="perigo" @click="saindo()">
+          {{ t(`${NS}.MUDAR.SAIR_SIM`) }}
+        </AgenteBotao>
+        <AgenteBotao
+          data-mudar-ficar
+          variante="contorno"
+          @click="saindo = null"
+        >
+          {{ t(`${NS}.MUDAR.SAIR_NAO`) }}
+        </AgenteBotao>
+      </div>
       <AgenteErro
-        v-if="falhou"
+        v-else-if="falhou"
         data-erro
         :titulo="t('AGENTS.JORNADA.PAGINA.SABE.ERRO')"
         :garantia="t(`${NS}.SABER.ERRO_GARANTIA`)"

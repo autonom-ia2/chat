@@ -12,8 +12,11 @@ const props = defineProps({
   criado: { type: Number, default: null },
   // Na Página sem a permissão da Meta, o privado fica à vista, com o que falta, e não dá para marcar.
   privadoLiberado: { type: Boolean, default: true },
+  // #3442: para "Mudar o que o agente sabe" (QuemResponde).
+  onde: { type: String, default: 'post' },
+  comArquivo: { type: Boolean, default: false },
 });
-const emit = defineEmits(['criar', 'soPrivado']);
+const emit = defineEmits(['criar', 'soPrivado', 'soDeste']);
 const modos = defineModel({ type: Array, required: true });
 const escolhido = defineModel('escolhido', { type: Number, default: null });
 
@@ -82,8 +85,11 @@ const marcar = valor => {
       :no-comentario="modos.includes(NO_COMENTARIO)"
       :no-privado="modos.includes(NO_PRIVADO)"
       :privado-liberado="privadoLiberado"
+      :onde="onde"
+      :com-arquivo="comArquivo"
       @criar="emit('criar')"
       @so-privado="emit('soPrivado')"
+      @so-deste="emit('soDeste')"
     />
   </div>
 </template>

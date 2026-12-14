@@ -6,10 +6,8 @@ import { useOnboardingTrail } from 'dashboard/composables/useOnboardingTrail';
 import { useMenuPublicado } from 'dashboard/components-next/sidebar/fork/menuPublicado';
 import { FILHOS_CONHECIDOS } from 'dashboard/components-next/sidebar/forkSidebarMenu';
 import { GRUPOS_DE_CARTOES } from './cartoes';
-import {
-  basicoDaTrilhaConcluido,
-  passosPendentes,
-} from 'dashboard/components-next/sidebar/fork/trilhaBasica';
+import { normalizar } from 'dashboard/helper/normalizarTexto';
+import { passosPendentes } from 'dashboard/components-next/sidebar/fork/trilhaBasica';
 import { agenteIaPorCaixaLigado } from 'dashboard/routes/dashboard/autonomia/agentes/composables/useAgenteIaPorCaixa';
 
 // Os cartões da página inicial de Configurações (#1617): quais a pessoa vê, para onde levam, e o estado de
@@ -22,17 +20,8 @@ const CONTAGENS = {
   etiquetas: 'labels/getLabels',
 };
 
-// Sem acento e sem maiúscula, para "horario" achar "Horários". Comparação por `includes`, sem regex.
-const LETRA_COM_ACENTO_DE = 0x300;
-const LETRA_COM_ACENTO_ATE = 0x36f;
-export const normalizar = texto =>
-  [...(texto || '').normalize('NFD').toLocaleLowerCase('pt-BR')]
-    .filter(letra => {
-      const codigo = letra.charCodeAt(0);
-      return codigo < LETRA_COM_ACENTO_DE || codigo > LETRA_COM_ACENTO_ATE;
-    })
-    .join('')
-    .trim();
+// Sem acento e sem maiúscula (#3614: em helper, para a lista de canais usar sem carregar os cartões).
+export { normalizar };
 
 // O que a instalação precisa ter ligado para a tela do cartão abrir (o beforeEnter da rota confere o mesmo).
 const EXIGENCIAS = {
@@ -40,7 +29,6 @@ const EXIGENCIAS = {
   campanhasPorEmail: () =>
     window.globalConfig?.EMAIL_CAMPAIGN_ENABLED === 'true' &&
     window.globalConfig?.CRM_KANBAN_ENABLED === 'true',
-  basicoConcluido: (_store, passos) => basicoDaTrilhaConcluido(passos),
   semAgenteIaPorCaixa: store =>
     !agenteIaPorCaixaLigado(
       store.getters['accounts/getAccount']?.(store.getters.getCurrentAccountId)
@@ -85,11 +73,16 @@ export function useCartoes() {
     return Array.isArray(lista) ? lista.length : 0;
   };
 
-  // Caixas que pedem reconexão: já vêm na lista de caixas do menu (`reauthorization_required`), sem chamada nova.
-  const paraReconectar = () =>
-    (store.getters['inboxes/getInboxes'] || []).filter(
-      caixa => caixa.reauthorization_required
-    ).length;
+  // Canais que precisam da pessoa, com o que já vem na lista de caixas do menu, sem chamada nova (#3614): login pedido de
+  // novo (`reauthorization_required`) ou WhatsApp do celular desconectado (`waha_desconectada`). Em conserto
+  // (`engine_issue`) fica de fora: o problema é nosso e a pessoa não tem o que fazer. A caixa que nunca se conectou conta
+  // (diferente da faixa da lista de conversas): ela não funciona, e o cartão leva à tela onde se lê o QR.
+  const precisaDaPessoa = caixa =>
+    caixa.reauthorization_required ||
+    caixa.waha_nunca_conectada ||
+    (caixa.waha_desconectada && caixa.waha_motivo !== 'engine_issue');
+  const comProblema = () =>
+    (store.getters['inboxes/getInboxes'] || []).filter(precisaDaPessoa).length;
 
   // Estado do cartão: o que falta (âmbar), erro (vermelho), pronto (verde) ou só um dado (neutro).
   const estadoDe = cartao => {
@@ -107,11 +100,15 @@ export function useCartoes() {
         : { tipo: 'pronto', texto: t('SETTINGS_INICIO.TUDO_PRONTO') };
     }
     const passo = cartao.passo ? passoDe(cartao.passo) : null;
-    const quebradas = cartao.saude ? paraReconectar() : 0;
+    const quebradas = cartao.saude ? comProblema() : 0;
     if (quebradas > 0) {
       return {
         tipo: 'erro',
-        texto: t('SETTINGS_INICIO.RECONECTAR', { count: quebradas }, quebradas),
+        texto: t(
+          'SETTINGS_INICIO.PRECISA_ATENCAO',
+          { count: quebradas },
+          quebradas
+        ),
       };
     }
     if (passo?.status === 'pendente') {
@@ -222,13 +219,20 @@ export function useCartoes() {
     )
   );
 
-  // "Comece por aqui": só a primeira pendência, na ordem dos cartões.
-  const primeiraPendencia = computed(
-    () =>
-      grupos.value
-        .flatMap(grupo => grupo.cartoes)
-        .find(cartao => ['erro', 'falta'].includes(cartao.estado?.tipo)) || null
-  );
+  // "Comece por aqui": só a primeira pendência, na ordem dos cartões. O cartão Primeiros passos (#3661, agora
+  // sempre na página) resume a trilha, então vem por último: primeiro o passo concreto; ele só aparece quando a
+  // pendência é um passo sem cartão próprio (ex.: a primeira campanha), para a página nunca dizer "tudo pronto"
+  // com passo faltando.
+  const primeiraPendencia = computed(() => {
+    const pendentes = grupos.value
+      .flatMap(grupo => grupo.cartoes)
+      .filter(cartao => ['erro', 'falta'].includes(cartao.estado?.tipo));
+    return (
+      pendentes.find(cartao => cartao.id !== 'PRIMEIROS_PASSOS') ||
+      pendentes[0] ||
+      null
+    );
+  });
 
   const carregado = computed(() => Boolean(menu.value));
 

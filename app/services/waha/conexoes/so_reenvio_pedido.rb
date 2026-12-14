@@ -3,14 +3,17 @@
 # ou do reenvio, e aí qualquer atualização seguinte (lida, tradução, transcrição do áudio) pediria outro envio. O conector
 # pula a parte que ele sabe que saiu, mas manda a que não saiu.
 # Aqui a chave só vai ao conector no evento que a mudou, e nunca em mensagem já entregue ou lida. Fora disso, o webhook da
-# caixa recebe a mesma atualização sem a chave. Webhooks da conta e caixas que não são WAHA não mudam, nem a mensagem gravada.
+# caixa recebe a mesma atualização sem a chave. Também não vai na falha que o próprio conector avisou (#3464,
+# Waha::NotaDeEnvio::MARCA): reenviar ali é decisão de quem atende, no "Enviar de novo", que tira a marca.
+# Webhooks da conta e caixas que não são WAHA não mudam, nem a mensagem gravada.
 module Waha::Conexoes::SoReenvioPedido
   CHAVE = 'external_error'.freeze
 
   def self.sobrando?(message, mudancas)
-    return false unless message.inbox.channel.try(:waha_provider?) && message.content_attributes.to_h.key?(CHAVE)
+    atributos = message.content_attributes.to_h
+    return false unless message.inbox.channel.try(:waha_provider?) && atributos.key?(CHAVE)
 
-    message.delivered? || message.read? || !mudou?(mudancas)
+    message.delivered? || message.read? || atributos[Waha::NotaDeEnvio::MARCA] == true || !mudou?(mudancas)
   end
 
   # `mudancas` é o `previous_changes` do evento. Ganhar a chave nula também é mudança: é assim que o reenvio sai

@@ -290,7 +290,7 @@ export const fraseDaCondicao = (condicao, catalogo, t) => {
   const opcao = opcoesDoValor(condicao.campo?.$valor, catalogo)?.find(
     item => item.valor === valor
   );
-  if (opcao) valor = t(opcao.frase);
+  if (opcao) valor = opcao.rotulo ?? t(opcao.frase);
   if (typeof valor === 'boolean') valor = t(`${P}.${valor ? 'SIM' : 'NAO'}`);
   return t(`${P}.CONDICAO`, { campo, op, valor: valor ?? '' });
 };

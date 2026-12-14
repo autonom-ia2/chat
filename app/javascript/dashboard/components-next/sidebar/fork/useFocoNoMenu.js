@@ -34,7 +34,7 @@ export function useFocoAoAlternar({ raiz, idDaLista, isCollapsed }) {
       if (posicao < 0 || !perdido()) return;
       const alvo =
         focavel(itens()[posicao]) ||
-        raiz.value?.querySelector('[data-recolher-menu]');
+        document.querySelector('[data-recolher-menu]'); // fora da raiz desde #3661 (Teleport)
       alvo?.focus();
       posicao = -1;
     },

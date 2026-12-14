@@ -1,13 +1,17 @@
 <script setup>
-import { computed } from 'vue';
+import { computed, nextTick, ref } from 'vue';
 import { useI18n } from 'vue-i18n';
 import { useRouter } from 'vue-router';
 import { usePermissoesDaJornada } from '../composables/usePermissoesDaJornada';
 import {
+  PESO_DO_CANAL,
   TIPO_CANAL,
   chaveDoTipoDaCaixa,
+  ordenarCanais,
+  pesoDoCanal,
   tipoDoCanal,
   trocaNoCanal,
+  whatsAppsLivres,
 } from '../utils/canais';
 import EscolhaRadio from './EscolhaRadio.vue';
 import EscolhaDoCanal from './EscolhaDoCanal.vue';
@@ -26,6 +30,12 @@ import { useHorarioUnicoCaixa } from 'dashboard/composables/useHorarioUnicoCaixa
 // conversas novas?": "Sim, no canal:" (com a lista de canais) ou "Não, só quando alguém passar a
 // conversa". Sem `primeiro` (null, a criação), segue a escolha de canal de sempre.
 // `horarioDeCada`: no "Não" com canais marcados em "Recebe quando…", o horário é o de cada um deles.
+// #3785 — a lista vem na ordem do peso (utils/canais: o WhatsApp livre primeiro). Com algum WhatsApp livre, só ele (e
+// a caixa marcada) aparece; as outras ficam em "Ver outros canais", a um toque. A caixa com robô de outro sistema diz
+// o caminho: quem pode mexer no canal abre as configurações dele (nova aba); quem não pode, a quem pedir.
+// "Quando atende" vem resumido numa linha (a escolha de agora e "Mudar"): o horário é o detalhe, e quase sempre fica
+// em "Sempre". "Mudar" abre as três opções, com o foco na marcada. Sem horário no canal, não há o que mudar: a linha
+// diz o que falta para atender só no horário da equipe.
 const props = defineProps({
   canais: { type: Array, required: true },
   agenteId: { type: Number, default: null },
@@ -47,7 +57,8 @@ const emit = defineEmits(['update:onde', 'update:quando', 'update:primeiro']);
 
 const { t } = useI18n();
 const router = useRouter();
-const { podeEscolherQuemRecebe, crmLigado } = usePermissoesDaJornada();
+const { podeEscolherQuemRecebe, crmLigado, podeConectarCanal } =
+  usePermissoesDaJornada();
 const { ligado: horarioUnico } = useHorarioUnicoCaixa();
 
 const NS = 'AGENTS.JORNADA.ONDE_QUANDO';
@@ -72,7 +83,9 @@ const opcaoSemTipo = canal => {
     return {
       valor: canal.inbox_id,
       titulo: t('AGENTS.JORNADA.ONDE_QUANDO.EXTERNO', { canal: canal.name }),
-      texto: t('AGENTS.JORNADA.ONDE_QUANDO.EXTERNO_TEXTO'),
+      texto: podeConectarCanal.value
+        ? t('AGENTS.JORNADA.ONDE_QUANDO.EXTERNO_TEXTO', { nome: props.nome })
+        : t('AGENTS.JORNADA.ONDE_QUANDO.EXTERNO_PEDIR', { nome: props.nome }),
       desabilitada: true,
     };
   }
@@ -101,7 +114,49 @@ const opcaoDoCanal = canal => {
   };
 };
 
-const opcoesOnde = computed(() => props.canais.map(opcaoDoCanal));
+const ordenados = computed(() => ordenarCanais(props.canais, props.agenteId));
+const verTodos = ref(false);
+const principais = computed(() =>
+  ordenados.value.filter(
+    canal =>
+      pesoDoCanal(canal, props.agenteId) === PESO_DO_CANAL.WHATSAPP_LIVRE ||
+      canal.inbox_id === props.onde
+  )
+);
+const recolhe = computed(
+  () =>
+    !verTodos.value &&
+    whatsAppsLivres(props.canais, props.agenteId).length > 0 &&
+    principais.value.length < ordenados.value.length
+);
+const visiveis = computed(() =>
+  recolhe.value ? principais.value : ordenados.value
+);
+const escondidos = computed(() =>
+  recolhe.value ? ordenados.value.length - principais.value.length : 0
+);
+const opcoesOnde = computed(() => visiveis.value.map(opcaoDoCanal));
+
+// O caminho da caixa com robô de outro sistema: as configurações dela, para quem pode mexer no canal.
+const saidasExternas = computed(() =>
+  podeConectarCanal.value
+    ? visiveis.value
+        .filter(
+          canal =>
+            canal.alcanca !== false &&
+            tipoDoCanal(canal, props.agenteId) === TIPO_CANAL.EXTERNO
+        )
+        .map(canal => ({
+          valor: canal.inbox_id,
+          canal: canal.name,
+          href: router.resolve({
+            name: 'settings_inbox_show',
+            // A aba do robô (na tela nova do canal, a parte "Quem atende").
+            params: { inboxId: canal.inbox_id, tab: 'bot-configuration' },
+          }).href,
+        }))
+    : []
+);
 
 const comPergunta = computed(() => props.primeiro !== null);
 const soQuandoPassar = computed(() => props.primeiro === 'nao');
@@ -148,9 +203,27 @@ const opcoesQuando = computed(() => {
       titulo: t(`${NS}.${chave}`),
       texto,
       desabilitada: valor !== 'always' && semHorario.value,
+      // A gravada que não vale mais (canal sem horário): marcada em cinza, com o selo de que foi escolhida antes.
+      etiqueta:
+        valor !== 'always' && semHorario.value && valor === props.quando
+          ? t('AGENTS.JORNADA.ONDE_QUANDO.ESCOLHA_DE_ANTES')
+          : '',
     };
   });
 });
+
+const abrirQuando = ref(false);
+const quandoEl = ref(null);
+const atual = computed(
+  () =>
+    opcoesQuando.value.find(opcao => opcao.valor === props.quando) ||
+    opcoesQuando.value[0]
+);
+const mudarQuando = async () => {
+  abrirQuando.value = true;
+  await nextTick();
+  quandoEl.value?.querySelector('[role="radio"][aria-checked="true"]')?.focus();
+};
 
 const escolherOnde = inboxId => {
   emit('update:onde', inboxId);
@@ -193,7 +266,10 @@ const linkQuemRecebe = computed(
             :troca="troca"
             :todos-ocupados="todosOcupados"
             :sem-leitura="semLeitura"
+            :escondidos="escondidos"
+            :saidas="saidasExternas"
             @update:model-value="escolherOnde"
+            @ver-todos="verTodos = true"
           />
         </template>
       </EscolhaRadio>
@@ -206,7 +282,10 @@ const linkQuemRecebe = computed(
         :troca="troca"
         :todos-ocupados="todosOcupados"
         :sem-leitura="semLeitura"
+        :escondidos="escondidos"
+        :saidas="saidasExternas"
         @update:model-value="escolherOnde"
+        @ver-todos="verTodos = true"
       />
     </section>
 
@@ -216,14 +295,46 @@ const linkQuemRecebe = computed(
       <h3 class="m-0 text-sm font-semibold text-n-slate-12">
         {{ t('AGENTS.JORNADA.ONDE_QUANDO.QUANDO') }}
       </h3>
-      <EscolhaRadio
-        :rotulo="t('AGENTS.JORNADA.ONDE_QUANDO.QUANDO')"
-        :opcoes="opcoesQuando"
-        :model-value="quando"
-        @update:model-value="emit('update:quando', $event)"
-      />
+      <div v-if="abrirQuando" ref="quandoEl">
+        <EscolhaRadio
+          :rotulo="t('AGENTS.JORNADA.ONDE_QUANDO.QUANDO')"
+          :opcoes="opcoesQuando"
+          :model-value="quando"
+          @update:model-value="emit('update:quando', $event)"
+        />
+      </div>
+      <div
+        v-else
+        data-quando-resumo
+        class="flex flex-wrap items-center gap-x-3 gap-y-1"
+      >
+        <p class="m-0 text-sm text-n-slate-12">
+          <span class="font-medium">{{ atual.titulo }}</span>
+          <span v-if="atual.texto" class="text-n-slate-11">
+            · {{ atual.texto }}</span
+          >
+        </p>
+        <!-- Sem horário só some quando já está em "Sempre": salvo em "só no horário", precisa poder voltar. -->
+        <button
+          v-if="!semHorario || quando !== 'always'"
+          type="button"
+          data-mudar-quando
+          class="inline-flex items-center text-sm font-medium underline min-h-11 text-n-blue-11 focus-visible:outline focus-visible:outline-2 focus-visible:outline-n-blue-11"
+          :aria-label="t(`${NS}.MUDAR_QUANDO_ARIA`, { nome })"
+          @click="mudarQuando"
+        >
+          {{ t(`${NS}.MUDAR_QUANDO`) }}
+        </button>
+      </div>
       <p v-if="semHorario" class="m-0 text-sm text-n-slate-11">
-        {{ t('AGENTS.JORNADA.ONDE_QUANDO.SEM_HORARIO') }}
+        {{
+          t(
+            quando === 'always'
+              ? 'AGENTS.JORNADA.ONDE_QUANDO.SEM_HORARIO'
+              : 'AGENTS.JORNADA.ONDE_QUANDO.SEM_HORARIO_SALVO',
+            { nome }
+          )
+        }}
       </p>
       <p
         v-if="soQuandoPassar && horarioDeCada"

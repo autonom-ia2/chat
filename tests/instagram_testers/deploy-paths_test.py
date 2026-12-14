@@ -147,11 +147,15 @@ def build_step(workflow):
     return step
 
 
-def locked_grpc_versions():
+def locked_versions(gem):
     # Só a gem do código-fonte (force_ruby_platform): linhas com plataforma, como 1.72.0-x86_64-linux, ficam de fora.
-    versions = [line.strip()[len('grpc ('):-1] for line in (ROOT / 'Gemfile.lock').read_text().splitlines()
-                if line.startswith('    grpc (') and line.endswith(')')]
+    versions = [line.strip()[len(gem) + 2:-1] for line in (ROOT / 'Gemfile.lock').read_text().splitlines()
+                if line.startswith(f'    {gem} (') and line.endswith(')')]
     return [version for version in versions if '-' not in version]
+
+
+def locked_grpc_versions():
+    return locked_versions('grpc')
 
 
 class DeployImageBuildTest(unittest.TestCase):
@@ -179,6 +183,29 @@ class DeployImageBuildTest(unittest.TestCase):
         command = ' '.join(lines[grpc:grpc + 2])
         for flag in ('-v "$GRPC_VERSION"', '--platform ruby', '--ignore-dependencies',
                      '--install-dir "$BUNDLE_PATH/ruby/3.4.0"'):
+            self.assertIn(flag, command)
+
+    def test_tiktoken_stage_matches_gemfile_lock(self):
+        # #3714: o pre-builder não tem cargo. Versão divergente faz o bundle install tentar compilar a do lock, e o
+        # build falha.
+        for arg, gem in (('TIKTOKEN_VERSION', 'tiktoken_ruby'), ('RB_SYS_VERSION', 'rb_sys')):
+            with self.subTest(gem=gem):
+                args = [line.split('=', 1)[1] for line in self.dockerfile() if line.startswith(f'ARG {arg}=')]
+                self.assertEqual(len(args), 1)
+                self.assertEqual(locked_versions(gem), args)
+
+    def test_tiktoken_stage_reaches_the_bundle_before_the_gemfile(self):
+        lines = self.dockerfile()
+        stage = lines.index('FROM ruby:3.4.13-alpine3.23 AS tiktoken')
+        builder = next(i for i, line in enumerate(lines) if line.endswith(' AS pre-builder'))
+        copy = lines.index('COPY --from=tiktoken /gems/ /gems/')
+        gemfile = lines.index('COPY Gemfile Gemfile.lock ./')
+        self.assertLess(stage, builder)
+        self.assertLess(builder, copy)
+        self.assertLess(copy, gemfile)
+        command = ' '.join(lines[stage:builder])
+        for flag in ('-v "$TIKTOKEN_VERSION" --platform ruby', '-v "$RB_SYS_VERSION"', '--ignore-dependencies',
+                     'target-feature=-crt-static'):
             self.assertIn(flag, command)
 
     def test_both_stacks_build_the_image_the_same_way(self):

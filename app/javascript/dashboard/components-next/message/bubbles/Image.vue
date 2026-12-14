@@ -10,7 +10,7 @@ import { useSnakeCase } from 'dashboard/composables/useTransformKeys';
 import { useMessageContext } from '../provider.js';
 import { downloadFile } from '@chatwoot/utils';
 
-import GalleryView from 'dashboard/components/widgets/conversation/components/GalleryView.vue';
+import GaleriaDaConversa from 'dashboard/components-next/conversa-canal/galeria/GaleriaDaConversa.vue';
 import FigurinhaDoWhatsapp from '../../conversa-canal/midia/FigurinhaDoWhatsapp.vue';
 import LugarDaFoto from '../../conversa-canal/midia/LugarDaFoto.vue';
 import { usePele } from '../../conversa-canal/pele';
@@ -127,7 +127,7 @@ const handleImageError = () => {
       :altura="attachment.height"
     />
   </BaseBubble>
-  <GalleryView
+  <GaleriaDaConversa
     v-if="showGallery"
     v-model:show="showGallery"
     :attachment="useSnakeCase(attachment)"

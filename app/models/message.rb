@@ -578,7 +578,8 @@ class Message < ApplicationRecord
     conversation.open! if conversation.snoozed?
     return unless conversation.resolved?
 
-    reopen_resolved_conversation
+    # #3794 (D14): o e-mail que chegou com mais de 24 h reabre para a equipe, nunca para o bot (que não vai responder).
+    ::Imap::EmailAtrasado.marcado?(self) ? conversation.open! : reopen_resolved_conversation
     # Fork (#1140): com o dono offline, o motor de entrega decide quem atende a conversa reaberta.
     Crm::Entrega::Reabertura.new(conversation: conversation).call
   end

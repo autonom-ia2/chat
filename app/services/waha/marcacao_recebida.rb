@@ -147,7 +147,8 @@ class Waha::MarcacaoRecebida
     []
   end
 
+  # v2: a mesma lista de Waha::PessoasDoGrupo#chave, com o nome que a conversa mostra (#3743).
   def chave_da_busca
-    "waha/marcacao_recebida/#{@message.inbox_id}/#{@message.conversation.contact.identifier}"
+    "waha/marcacao_recebida/v2/#{@message.inbox_id}/#{@message.conversation.contact.identifier}"
   end
 end

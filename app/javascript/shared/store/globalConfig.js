@@ -39,6 +39,7 @@ const {
   TERMS_URL: termsURL,
   WIDGET_BRAND_URL: widgetBrandURL,
   WHATSAPP_CONNECTION_HELP_EMAIL: whatsappConnectionHelpEmail,
+  HUB2YOU_WHATSAPP_VENDAS: hub2youWhatsappVendas,
   DISABLE_USER_PROFILE_UPDATE: disableUserProfileUpdate,
   DISABLE_META_INBOX_CREATION: disableMetaInboxCreation,
   DISABLE_META_MESSAGE_SENDING: disableMetaMessageSending,
@@ -46,6 +47,7 @@ const {
   OAUTH_PROVIDER_ENABLED: oauthProviderEnabled,
   ACTIVE_PLATFORM_BANNERS: activePlatformBanners,
   ACTIVE_FEATURE_ANNOUNCEMENTS: activeFeatureAnnouncements,
+  MENU_HIGHLIGHTS: menuHighlights,
 } = window.globalConfig || {};
 
 const state = {
@@ -91,10 +93,13 @@ const state = {
   termsURL,
   widgetBrandURL,
   whatsappConnectionHelpEmail,
+  hub2youWhatsappVendas,
   isEnterprise: parseBoolean(isEnterprise),
   isCompanyEnrichmentEnabled: parseBoolean(isCompanyEnrichmentEnabled),
   activePlatformBanners: activePlatformBanners || [],
   activeFeatureAnnouncements: activeFeatureAnnouncements || [],
+  // #3719 PR 4: os avisos "Destaque no menu" (DashboardController#destaques_no_menu).
+  menuHighlights: menuHighlights || [],
 };
 
 export const getters = {
