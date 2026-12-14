@@ -2,18 +2,18 @@ module Concerns::WhatsappCallingActions
   def enable_whatsapp_calling
     return unless ensure_whatsapp_calling_supported
 
-    @inbox.channel.enable_voice_calling!
-    head :ok
-  rescue ActiveRecord::RecordInvalid
-    raise
-  rescue StandardError => e
-    render_could_not_create_error(e.message)
+    # O resultado fica guardado no canal (#3761, Whatsapp::Ligacoes::PedidoDaMeta), e a resposta continua a de antes.
+    erro = Whatsapp::Ligacoes::PedidoDaMeta.new(@inbox.channel).pedir
+    return head :ok unless erro
+    raise erro if erro.is_a?(ActiveRecord::RecordInvalid)
+
+    render_could_not_create_error(erro.message)
   end
 
   def disable_whatsapp_calling
     return unless ensure_whatsapp_calling_supported
 
-    @inbox.channel.disable_voice_calling!
+    Whatsapp::Ligacoes::PedidoDaMeta.new(@inbox.channel).desligar
     head :ok
   rescue StandardError => e
     render_could_not_create_error(e.message)

@@ -60,6 +60,15 @@ describe Whatsapp::Providers::WhatsappCloudService do
 
       expect { service.update_calling_status('ENABLED') }.to raise_error(StandardError)
     end
+
+    it 'keeps the HTTP status, the code and the message Meta wrote for the person (#3761)' do
+      error = { error: { code: 80_007, message: 'Rate limit hit', error_user_msg: 'Muitos pedidos' } }
+      stub_request(:post, settings_url).to_return(status: 400, headers: headers, body: error.to_json)
+
+      expect { service.update_calling_status('ENABLED') }.to raise_error(
+        Enterprise::Whatsapp::Providers::WhatsappCloudCallSettings::MetaError
+      ) { |e| expect([e.message, e.http_code, e.code, e.user_message]).to eq(['Muitos pedidos', 400, 80_007, 'Muitos pedidos']) }
+    end
   end
 
   describe '#send_call_permission_request' do

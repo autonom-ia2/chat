@@ -265,6 +265,9 @@ if resource.channel_type == 'Channel::Whatsapp' && resource.channel.respond_to?(
   # #3759: a porta oficial fora do ar (Whatsapp::Ligacoes::SaudeDaPorta): o nome da agente que atende as ligações desta
   # caixa, que agora tocam para a equipe até a porta voltar, e a aba Ligações diz isso. Sem agente que atenda, nil.
   json.porta_fora Whatsapp::Ligacoes::PortaOficial.fora_na_caixa(resource) if ChatwootApp.enterprise?
+  # #3761: o último pedido de ligações à Meta (Whatsapp::Ligacoes::PedidoDaMeta), para a aba Ligações dizer, em qualquer
+  # visita, que a Meta recusou e por quê, ou quando pedimos de novo. Vazio enquanto ninguém pediu.
+  json.calling_request resource.channel.calling_request.to_h.slice('status', 'reason', 'code', 'at', 'retry_at')
 end
 
 ## Bandwidth SMS callback authentication
