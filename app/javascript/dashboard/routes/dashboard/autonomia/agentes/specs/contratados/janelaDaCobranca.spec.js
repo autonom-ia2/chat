@@ -214,6 +214,10 @@ describe('JanelaDaCobranca (#3719)', () => {
     const erro = achar('[data-janela-falhou]').textContent;
     expect(erro).toContain('Nada foi cobrado e Bia continua atendendo.');
     expect(erro).toContain('Deixe esta janela aberta');
+    // #3896: enquanto vai tentar sozinha, o botão espera, com um recado só.
+    const botao = achar('[data-janela-confirmar]');
+    expect(botao.getAttribute('aria-busy')).toBe('true');
+    expect(botao.textContent).toContain('Tentando de novo…');
 
     await vi.advanceTimersByTimeAsync(5000);
     await flushPromises();
@@ -270,7 +274,7 @@ describe('JanelaDaCobranca (#3719)', () => {
 
     const erro = achar('[data-janela-falhou]').textContent;
     expect(erro).toContain('Ainda não sei se deu certo');
-    expect(erro).toContain('nada é cobrado duas vezes');
+    expect(erro).toContain('Nada é cobrado duas vezes');
     expect(erro).not.toContain('Nada foi cobrado');
   });
 
@@ -354,6 +358,33 @@ describe('JanelaDaCobranca (#3719)', () => {
     expect(corpo().textContent).not.toContain(
       'Bia continua depois dos dias grátis?'
     );
+  });
+
+  it('a stale opening that fails later does not cancel the retry of the open window (#3896)', async () => {
+    vi.useFakeTimers();
+    let falharPrimeira;
+    api.plano.mockImplementationOnce(
+      () =>
+        new Promise((_, rejeitar) => {
+          falharPrimeira = rejeitar;
+        })
+    );
+    api.plano.mockResolvedValue({ data: { payload: payload() } });
+    api.aceitar.mockRejectedValue(new Error('rede'));
+    const wrapper = await montar();
+
+    wrapper.vm.fechar();
+    wrapper.vm.abrir('aceitar');
+    await flushPromises();
+    achar('[data-janela-confirmar]').click();
+    await flushPromises();
+    expect(api.aceitar).toHaveBeenCalledTimes(1);
+
+    falharPrimeira(new Error('rede'));
+    await flushPromises();
+    await vi.advanceTimersByTimeAsync(5000);
+    await flushPromises();
+    expect(api.aceitar).toHaveBeenCalledTimes(2);
   });
 
   it('each item shows the icon the server names; an unknown name shows none (#3896)', async () => {

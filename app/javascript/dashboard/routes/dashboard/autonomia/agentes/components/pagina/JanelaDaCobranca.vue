@@ -21,7 +21,8 @@ import { SITUACAO } from '../../utils/planoDoContratado';
 // - falha de rede ou do servidor: a resposta pode ter se perdido com o pedido gravado. A janela confere com o servidor
 //   antes de dizer o que aconteceu: valeu (fecha e atualiza a página), não valeu (o que continua igual: nada foi
 //   cobrado) ou ainda não sabemos. E tenta de novo sozinha, em 5, 15 e 30 segundos, enquanto a janela está aberta (o
-//   servidor não grava duas vezes); o botão continua para tentar na hora.
+//   servidor não grava duas vezes). Enquanto ela vai tentar, o botão espera com "Tentando de novo…", para a janela dar
+//   um recado só (#3896); acabadas as tentativas, ele volta para tentar na hora.
 // `fonte` (#3719 PR 3c): de onde a janela lê e grava. Sem ela, as rotas do agente contratado; a página Cotação passa
 // as dela (`autonomia/insurance/plano`), com as mesmas respostas.
 const props = defineProps({
@@ -68,6 +69,9 @@ const semPapel = ref(false);
 const tentativas = ref(0);
 let relogio = null;
 const botaoTentar = ref(null);
+// Cada abertura é uma busca nova: a resposta (ou a falha) de uma abertura anterior não mexe na janela de agora nem no
+// relógio dela, que pode estar esperando a nova tentativa de gravar (#3896).
+let abertura = 0;
 
 // A janela fechada ou a página trocada param tudo: nenhuma nova tentativa sai sem ninguém olhando.
 let desmontado = false;
@@ -90,10 +94,12 @@ const receber = payload => {
 };
 
 const carregar = async ({ sozinha = false } = {}) => {
+  const minha = abertura;
+  const atual = () => ativa() && minha === abertura;
   estado.value = 'carregando';
   try {
     const { data } = await api.value.plano();
-    if (!ativa()) return;
+    if (!atual()) return;
     receber(data.payload);
     if (!janela.value) {
       emit('atualizado', data.payload);
@@ -102,7 +108,7 @@ const carregar = async ({ sozinha = false } = {}) => {
     }
     estado.value = 'pronta';
   } catch {
-    if (!ativa()) return;
+    if (!atual()) return;
     if (sozinha) {
       pararRelogio();
       relogio = setTimeout(() => carregar(), ESPERA_AO_ABRIR);
@@ -115,6 +121,7 @@ const carregar = async ({ sozinha = false } = {}) => {
 };
 
 const abrir = novoTipo => {
+  abertura += 1;
   tipo.value = novoTipo;
   janela.value = null;
   aviso.value = '';
@@ -211,6 +218,7 @@ const confirmarAgora = async () => {
 
 const aoFechar = () => {
   aberta = false;
+  abertura += 1;
   pararRelogio();
   vaiTentar.value = false;
   estado.value = 'carregando';
@@ -266,6 +274,7 @@ defineExpose({ abrir, fechar });
     type="alert"
     width="md"
     mobile-margin
+    overflow-y-auto
     :title="tituloDaJanela"
     :description="estado === 'recusada' ? '' : janela?.subtitulo || ''"
     :close-on-outside-click="!guardando"
@@ -377,8 +386,12 @@ defineExpose({ abrir, fechar });
           data-janela-confirmar
           class="w-full text-center sm:flex-1"
           :variante="parar ? 'perigo' : 'primario'"
-          :carregando="guardando"
-          :rotulo-carregando="t(parar ? `${J}.PARANDO` : `${J}.GUARDANDO`)"
+          :carregando="guardando || vaiTentar"
+          :rotulo-carregando="
+            vaiTentar
+              ? t(`${J}.TENTANDO_BOTAO`)
+              : t(parar ? `${J}.PARANDO` : `${J}.GUARDANDO`)
+          "
           @click="confirmarAgora"
         >
           {{ janela.botao }}

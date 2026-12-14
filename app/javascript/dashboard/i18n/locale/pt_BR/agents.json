@@ -4785,11 +4785,12 @@
           "ESGOTOU": "Toque para tentar de novo. Ou feche e abra esta página em alguns minutos: ela mostra se deu certo.",
           "MUDOU_TITULO": "A confirmação mudou",
           "SEM_RESPOSTA_TITULO": "Ainda não sei se deu certo",
-          "SEM_RESPOSTA": "A internet caiu antes da resposta. Se tocar de novo, nada é cobrado duas vezes.",
+          "SEM_RESPOSTA": "A internet caiu antes da resposta. Nada é cobrado duas vezes.",
           "MUDOU": "O preço, as datas ou a situação mudaram. Confira de novo antes de confirmar.",
           "TITULO_ACEITAR": "Continuar com {nome}?",
           "TITULO_PARAR": "Parar a cobrança de {nome}?",
-          "TITULO_COBRANCA": "Cobrança de {nome}"
+          "TITULO_COBRANCA": "Cobrança de {nome}",
+          "TENTANDO_BOTAO": "Tentando de novo…"
         }
       },
       "CARTAO": {

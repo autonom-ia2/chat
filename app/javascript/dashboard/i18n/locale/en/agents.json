@@ -4785,11 +4785,12 @@
           "ESGOTOU": "Tap to try again. Or close and open this page in a few minutes: it shows whether it worked.",
           "MUDOU_TITULO": "The confirmation changed",
           "SEM_RESPOSTA_TITULO": "I do not know yet whether it worked",
-          "SEM_RESPOSTA": "The connection dropped before the answer. If you tap again, nothing is charged twice.",
+          "SEM_RESPOSTA": "The connection dropped before the answer. Nothing is charged twice.",
           "MUDOU": "The price, the dates or the situation changed. Check again before confirming.",
           "TITULO_ACEITAR": "Keep {nome}?",
           "TITULO_PARAR": "Stop the charge for {nome}?",
-          "TITULO_COBRANCA": "Charge for {nome}"
+          "TITULO_COBRANCA": "Charge for {nome}",
+          "TENTANDO_BOTAO": "Trying again…"
         }
       },
       "CARTAO": {
