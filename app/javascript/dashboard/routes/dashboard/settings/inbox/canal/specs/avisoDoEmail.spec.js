@@ -1,4 +1,4 @@
-import { avisoDoEmail, diasAte } from '../avisoDoEmail';
+import { avisoDoEmail, contaDoLogin, diasAte } from '../avisoDoEmail';
 import { ESTADOS } from '../../canais/estadoDoCanal';
 import { traduzir } from '../../canais/conectar/email/specs/apoioDoEmail';
 
@@ -207,5 +207,13 @@ describe('avisoDoEmail', () => {
     expect(diasAte('2026-12-13', HOJE)).toBe(0);
     expect(diasAte('2027-01-12', HOJE)).toBe(30);
     expect(diasAte('', HOJE)).toBeNull();
+  });
+
+  // #3794: a conta com que se entra de novo é a mesma do botão de reautorizar.
+  it('diz a conta do login no Google com IMAP, e o endereço nos outros', () => {
+    const login = { imap_enabled: true, imap_login: 'eu@loja.com.br' };
+    expect(contaDoLogin(google(login))).toBe('eu@loja.com.br');
+    expect(contaDoLogin(microsoft(login))).toBe('contato@loja.com.br');
+    expect(contaDoLogin(google())).toBe('contato@loja.com.br');
   });
 });

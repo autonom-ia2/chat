@@ -9,7 +9,7 @@ import { useI18n } from 'vue-i18n';
 import { useAlert } from 'dashboard/composables';
 import { haQuantoTempo } from './haQuantoTempo';
 import { ESTADOS, plataformaDoLogin } from './estadoDoCanal';
-import { provedorDoEmail } from '../canal/avisoDoEmail';
+import { contaDoLogin, provedorDoEmail } from '../canal/avisoDoEmail';
 
 const ACOES = {
   [ESTADOS.CAIU]: { chave: 'CONECTAR_DE_NOVO', aba: 'connection' },
@@ -138,20 +138,30 @@ export const useConsertoDoCanal = alvo => {
       return router.push(destino.value);
     if (abrindo.value) return undefined;
     abrindo.value = true;
+    // O destino de agora: o destaque pode mudar enquanto o pedido do login está no ar.
+    const paraOCanal = destino.value;
     const cliente =
       provedor.value === 'MICROSOFT' ? microsoftClient : googleClient;
     try {
       const {
         data: { url },
       } = await cliente.generateAuthorization({
-        email: caixa.email,
+        email: contaDoLogin(caixa),
         inbox_id: caixa.id,
       });
+      // Quem volta do provedor pelo botão de voltar do navegador reencontra a página como estava: o botão se solta.
+      window.addEventListener(
+        'pageshow',
+        () => {
+          abrindo.value = false;
+        },
+        { once: true }
+      );
       window.location.href = url;
     } catch {
       abrindo.value = false;
       useAlert(t('CANAIS_DE_ATENDIMENTO.CARTAO.LOGIN_NAO_ABRIU'));
-      router.push(destino.value);
+      router.push(paraOCanal);
     }
     return undefined;
   };

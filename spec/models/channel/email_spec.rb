@@ -116,7 +116,7 @@ RSpec.describe Channel::Email do
         senha.avisar_queda_pendente!
 
         expect(senha.motivo_da_queda).to eq('login_recusado')
-        expect(avisos.find_by(user: admin).texto).to include('Colocar a senha nova', 'sem resposta automática da IA')
+        expect(avisos.find_by(user: admin).texto).to include('Colocar a senha nova', 'não recebem resposta automática')
       end
     end
 

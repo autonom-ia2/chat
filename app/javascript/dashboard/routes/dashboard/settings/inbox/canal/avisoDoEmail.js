@@ -17,6 +17,15 @@ const PROVEDOR_DO_LOGIN = { GMAIL: 'GOOGLE', OUTLOOK: 'MICROSOFT' };
 export const provedorDoEmail = caixa =>
   PROVEDOR_DO_LOGIN[plataformaDoLogin(caixa)] || '';
 
+// #3794 — a conta com que se entra de novo: no Google com IMAP, o login da caixa (o mesmo do botão de reautorizar);
+// nos outros, o endereço. O servidor diz o mesmo no aviso do Guia (TextoDoAviso#conta_do_login).
+export const contaDoLogin = caixa =>
+  (provedorDoEmail(caixa) === 'GOOGLE' &&
+    caixa.imap_enabled &&
+    caixa.imap_login) ||
+  caixa.email ||
+  '';
+
 // Dias de hoje até o dia (AAAA-MM-DD), no calendário de quem olha. Negativo: já passou.
 export const diasAte = (iso, hoje) => {
   const [ano, mes, dia] = String(iso).split('-').map(Number);
@@ -54,7 +63,7 @@ export const avisoDoEmail = ({ caixa, pode, hoje, idioma, t }) => {
     // eslint-disable-next-line @intlify/vue-i18n/no-dynamic-keys
     provedor ? t(`${base}.PROVEDOR.${provedor}.${chave}`) : '';
   const valores = {
-    email: caixa.email || '',
+    email: contaDoLogin(caixa),
     oProvedor: doProvedor('O'),
     OProvedor: doProvedor('O_INICIO'),
     noProvedor: doProvedor('NO'),
