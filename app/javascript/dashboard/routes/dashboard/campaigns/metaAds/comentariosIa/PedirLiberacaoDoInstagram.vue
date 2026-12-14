@@ -5,8 +5,8 @@
 // - 'login': o botão "Entrar no Instagram" não abriu o login, e tentar de novo não resolve (recusa do servidor).
 // O endereço é o do atendimento de cada instalação (WHATSAPP_CONNECTION_HELP_EMAIL, o mesmo do "Pedir ajuda" do WhatsApp,
 // PedirAjudaPorEmail). Muita gente no computador não tem aplicativo de e-mail: o endereço fica escrito, com o Copiar, e
-// depois do toque a caixa do endereço ganha destaque e o foco. Sem o endereço, ninguém recebe nada: o botão vira "Ver a
-// ajuda" (Central de Ajuda) e o texto não promete resposta.
+// depois do toque a caixa do endereço ganha destaque e o foco. Sem o endereço, ninguém recebe nada: a tela dá a frase
+// pronta para copiar e mandar ao atendimento, e o botão vira "Ver a ajuda" (Central de Ajuda), sem prometer resposta.
 import { computed, nextTick, onBeforeUnmount, ref } from 'vue';
 import { useI18n } from 'vue-i18n';
 import { useRoute, useRouter } from 'vue-router';
@@ -37,14 +37,24 @@ const endereco = computed(
 );
 const caso = computed(() => (props.caso === 'login' ? 'LOGIN' : 'LIBERAR'));
 
+const perfilOuCaixa = computed(() =>
+  props.perfil
+    ? `@${props.perfil}`
+    : t(`${KEY}.EMAIL.CAIXA`, { id: props.caixaId || '' })
+);
+const frase = computed(() =>
+  t(`${KEY}.${caso.value}.FRASE`, {
+    perfil: perfilOuCaixa.value,
+    conta: route.params.accountId,
+  })
+);
+
 const mailto = computed(() => {
   const { accountId } = route.params;
   const conta = getAccount.value?.(Number(accountId)) || {};
   const quem =
     currentUser.value?.available_name || currentUser.value?.name || '';
-  const perfil = props.perfil
-    ? `@${props.perfil}`
-    : t(`${KEY}.EMAIL.CAIXA`, { id: props.caixaId || '' });
+  const perfil = perfilOuCaixa.value;
   const linhas = [
     t(`${KEY}.${caso.value}.INTRO`),
     '',
@@ -80,7 +90,7 @@ const copiado = ref(false);
 let voltaDoCopiado = null;
 const copiar = async () => {
   try {
-    await copyTextToClipboard(endereco.value);
+    await copyTextToClipboard(endereco.value || frase.value);
     copiado.value = true;
     clearTimeout(voltaDoCopiado);
     voltaDoCopiado = setTimeout(() => {
@@ -100,18 +110,37 @@ onBeforeUnmount(() => clearTimeout(voltaDoCopiado));
     :data-caso="caso"
     class="flex w-full flex-col items-start gap-3"
   >
-    <p
+    <div
       v-if="!endereco"
       data-ia-pedido-sem-email
-      class="m-0 text-sm leading-6 text-n-slate-12"
+      class="flex w-full max-w-md flex-col gap-2 rounded-xl bg-n-alpha-1 p-3"
     >
-      {{ t(`${KEY}.SEM_EMAIL`) }}
-    </p>
+      <p class="m-0 text-sm leading-6 text-n-slate-12">
+        {{ t(`${KEY}.SEM_EMAIL`) }}
+      </p>
+      <p
+        data-ia-pedido-frase
+        class="m-0 select-all text-sm font-medium leading-6 text-n-slate-12"
+      >
+        {{ frase }}
+      </p>
+      <Button
+        type="button"
+        size="sm"
+        data-ia-pedido-copiar
+        :color="principal ? 'blue' : 'slate'"
+        :variant="principal ? 'solid' : 'faded'"
+        :icon="copiado ? 'i-lucide-check' : 'i-lucide-copy'"
+        :label="copiado ? t(`${KEY}.COPIADO`) : t(`${KEY}.COPIAR_FRASE`)"
+        class="!min-h-11 w-full !rounded-xl sm:w-auto sm:self-start"
+        @click="copiar"
+      />
+    </div>
     <Button
       type="button"
       data-ia-pedido-botao
-      :color="principal ? 'blue' : 'slate'"
-      :variant="principal ? 'solid' : 'faded'"
+      :color="principal && endereco ? 'blue' : 'slate'"
+      :variant="principal && endereco ? 'solid' : 'faded'"
       :icon="endereco ? 'i-lucide-mail' : 'i-lucide-life-buoy'"
       :label="endereco ? t(`${KEY}.${caso}.BOTAO`) : t(`${KEY}.VER_AJUDA`)"
       class="!min-h-11 w-full !rounded-xl sm:w-auto"

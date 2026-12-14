@@ -55,7 +55,7 @@
         "VOLTOU": "Done, Instagram is back. I’m reading the comments again.",
         "ENTRAR": "Sign in to Instagram",
         "DE_NOVO": "Sign in again",
-        "ERRO_RETRY": "Instagram didn’t answer, not even on the second try. Tap “{botao}” in a minute.",
+        "ERRO_RETRY": "Instagram still isn’t answering. Tap “{botao}” in a little while.",
         "ERRO_SUPORTE": "I couldn’t open the Instagram sign-in, and trying again won’t fix it. Our team fixes this: send the ready-made request.",
         "DESCONECTOU": {
           "TITULO": "Instagram disconnected",
@@ -71,31 +71,36 @@
           "TEXTO_SEM_PERFIL": "Nothing changed here. Sign in again with your business Instagram. If Instagram opens with another profile, switch to the business one before going on.",
           "AINDA_NAO": "I signed in with {'@'}{perfil} and it still didn’t work",
           "AINDA_NAO_SEM_PERFIL": "I signed in with the right Instagram and it still didn’t work",
-          "LIBERACAO": "Reading comments may not be released for it yet. We are the ones who request the release: send the ready-made request."
+          "LIBERACAO": "Reading comments may not be released for {'@'}{perfil} yet. We are the ones who request the release: send the ready-made request.",
+          "LIBERACAO_SEM_PERFIL": "Reading comments may not be released for your Instagram yet. We are the ones who request the release: send the ready-made request."
         },
         "EM_TESTE": {
           "TITULO": "One step left: release {'@'}{perfil}",
           "TITULO_SEM_PERFIL": "One step left: release your Instagram",
           "TEXTO": "You signed in just fine. Meta, Instagram’s owner, still releases comment reading little by little, and we are the ones who request the release. Send the ready-made request and we take care of the rest.",
-          "JA_LIBERADO": "Did we tell you it’s released? Tap “Sign in to Instagram”."
+          "JA_LIBERADO": "Did we tell you it’s released? Tap “Sign in to Instagram”.",
+          "TEXTO_SEM_EMAIL": "You signed in just fine. Meta, Instagram’s owner, still has to release comment reading, and we are the ones who request it."
         },
         "PEDIR": {
-          "TEXTO": "Only whoever manages the account can sign in to Instagram again. Send that person the link to this screen: they tap “Sign in to Instagram” and that’s it.",
+          "TEXTO": "Only the account administrator can sign in to Instagram again. Copy the link to this screen and send it to them, on WhatsApp for example: they tap “Sign in to Instagram” and that’s it.",
           "COPIAR": "Copy the link to this screen",
           "COPIADO": "Link copied. Now just send it.",
           "NAO_COPIOU": "I couldn’t copy it. Copy the address from the browser bar."
-        }
+        },
+        "ERRO_RETRY_AUTO": "Instagram didn’t answer. I’ll try again by myself in 1 minute; if you prefer, tap “{botao}”."
       },
       "PEDIDO": {
         "LIBERAR": {
           "BOTAO": "Request the release by email",
           "ASSUNTO": "Release Instagram for comments: {perfil} (account {conta})",
-          "INTRO": "Hi! I want to release my Instagram for comment reading. Can you request the release?"
+          "INTRO": "Hi! I want to release my Instagram for comment reading. Can you request the release?",
+          "FRASE": "Release Instagram {perfil} for comment reading (account {conta})."
         },
         "LOGIN": {
           "BOTAO": "Ask for help by email",
           "ASSUNTO": "The Sign in to Instagram button didn’t open (account {conta})",
-          "INTRO": "Hi! In Take care of comments, the “Sign in to Instagram” button didn’t open the Instagram sign-in."
+          "INTRO": "Hi! In Take care of comments, the “Sign in to Instagram” button didn’t open the Instagram sign-in.",
+          "FRASE": "The Sign in to Instagram button didn’t open the sign-in (account {conta}, {perfil})."
         },
         "SE_NAO_ABRIR": "If your email doesn’t open, write to:",
         "DEPOIS_DO_TOQUE": "We opened your email with the request ready. Just tap Send. Didn’t open? Copy the address:",
@@ -103,13 +108,14 @@
         "COPIADO": "Copied",
         "NAO_COPIOU": "I couldn’t copy it. Select the email and copy it.",
         "VER_AJUDA": "See the help",
-        "SEM_EMAIL": "Tap “See the help” and search for Instagram.",
+        "SEM_EMAIL": "Send this sentence to the platform’s support:",
         "EMAIL": {
           "CONTA": "Account: {nome} (ID {id})",
           "PERFIL": "Instagram: {perfil}",
           "QUEM": "Requested by: {nome}",
           "CAIXA": "inbox {id}"
-        }
+        },
+        "COPIAR_FRASE": "Copy the sentence"
       }
     },
     "OLD_DIALOG": {
@@ -608,6 +614,7 @@
       "ONLY_TEXT_SEE": "People get only the text, with no file and no link.",
       "SENDING": "Sending the file…",
       "FAILED": "I couldn't send the file. Try again."
-    }
+    },
+    "BADGE_SEM_LEITURA": "Stopped until Instagram is back"
   }
 }

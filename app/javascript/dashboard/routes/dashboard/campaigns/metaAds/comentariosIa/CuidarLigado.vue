@@ -130,7 +130,19 @@ const parou = computed(() => {
 });
 const selo = computed(() => {
   if (!on.value) return 'BADGE_PAUSED';
+  // #3492: parou por causa do Instagram, não porque alguém pausou: cinza, com a tomada, e sem o "Pausar" ao lado.
+  if (props.semLeitura) return 'BADGE_SEM_LEITURA';
   return parou.value ? 'BADGE_STOPPED' : 'BADGE_ON';
+});
+const corDoSelo = computed(() => {
+  if (props.semLeitura) return 'bg-n-slate-3 text-n-slate-11';
+  return on.value && !parou.value
+    ? 'bg-n-teal-3 text-n-teal-11'
+    : 'bg-n-amber-3 text-n-amber-11';
+});
+const iconeDoSelo = computed(() => {
+  if (props.semLeitura) return 'i-lucide-unplug';
+  return on.value && !parou.value ? 'i-lucide-sparkles' : 'i-lucide-pause';
 });
 // O agente que parou e pode ser religado na página dele.
 const { accountScopedRoute } = useAccount();
@@ -217,6 +229,10 @@ const rotuloDoConectar = computed(() =>
     ? t(`${KEY}.SEND_PRIVATE.CONNECT.ANUNCIOS_BUTTON`)
     : t(`${KEY}.SEND_PRIVATE.CONNECT.BUTTON`, { rede: conexao.value?.rede })
 );
+// O cartão do privado recusado pelo Instagram já diz o que houve: o motivo da IA ("não mandei nada") só confundiria.
+const mostraMotivo = item =>
+  privadoDe(item)?.fase !== 'na_fila' &&
+  !(peloAviso.value && CONEXAO.includes(privadoDe(item)?.erro));
 const comBotao = item => props.canManage && item.can_send_private;
 const mostraBotao = item =>
   comBotao(item) &&
@@ -381,17 +397,9 @@ const startedText = computed(() => {
       <span
         data-ia-badge
         class="inline-flex w-fit items-center gap-1.5 rounded-full px-3 py-1 text-sm font-semibold"
-        :class="
-          on && !parou
-            ? 'bg-n-teal-3 text-n-teal-11'
-            : 'bg-n-amber-3 text-n-amber-11'
-        "
+        :class="corDoSelo"
       >
-        <span
-          class="size-4"
-          :class="on && !parou ? 'i-lucide-sparkles' : 'i-lucide-pause'"
-          aria-hidden="true"
-        />
+        <span class="size-4" :class="iconeDoSelo" aria-hidden="true" />
         {{ $t(`META_ADS_COMMENTS_AI.${selo}`) }}
       </span>
       <span
@@ -516,7 +524,7 @@ const startedText = computed(() => {
         @click="emit('inbox')"
       />
       <Button
-        v-if="on && canManage"
+        v-if="on && canManage && !semLeitura"
         data-ia-pause
         variant="faded"
         color="slate"
@@ -663,7 +671,7 @@ const startedText = computed(() => {
           {{ citado(item) }}
         </p>
         <p
-          v-if="privadoDe(item)?.fase !== 'na_fila'"
+          v-if="mostraMotivo(item)"
           data-ia-reason
           class="m-0 text-sm"
           :class="

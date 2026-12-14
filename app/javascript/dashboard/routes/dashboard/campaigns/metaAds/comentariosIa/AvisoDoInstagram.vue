@@ -13,6 +13,7 @@
 import { computed, ref } from 'vue';
 import { useI18n } from 'vue-i18n';
 import { useAlert } from 'dashboard/composables';
+import { useMapGetter } from 'dashboard/composables/store';
 import { copyTextToClipboard } from 'shared/helpers/clipboard';
 import Button from 'dashboard/components-next/button/Button.vue';
 import PedirLiberacaoDoInstagram from './PedirLiberacaoDoInstagram.vue';
@@ -30,6 +31,14 @@ const emit = defineEmits(['conectar']);
 
 const KEY = 'META_ADS_COMMENTS_AI.SCREEN.AVISO_IG';
 const { t } = useI18n();
+
+// Sem o e-mail do atendimento na instalação, o texto não promete um pedido que não existe (PedirLiberacaoDoInstagram).
+const globalConfig = useMapGetter('globalConfig/get');
+const comEmail = computed(() =>
+  Boolean(globalConfig.value?.whatsappConnectionHelpEmail?.trim())
+);
+// A recusa do servidor: entrar de novo não resolve, e o pedido de ajuda vira o passo.
+const soAjuda = computed(() => props.falha === 'suporte');
 
 const comPerfil = (chave, extra = {}) =>
   props.perfil
@@ -52,7 +61,7 @@ const texto = computed(
         `DESCONECTOU.TEXTO${props.soPrivado ? '_PRIVADO' : ''}`
       ),
       nao_deu: comPerfil('NAO_DEU.TEXTO'),
-      em_teste: t(`${KEY}.EM_TESTE.TEXTO`),
+      em_teste: t(`${KEY}.EM_TESTE.TEXTO${comEmail.value ? '' : '_SEM_EMAIL'}`),
       pedir: t(`${KEY}.PEDIR.TEXTO`),
     })[props.estado]
 );
@@ -61,9 +70,12 @@ const botao = computed(() =>
 );
 const erro = computed(() => {
   if (!props.falha) return '';
-  return t(`${KEY}.ERRO_${props.falha === 'retry' ? 'RETRY' : 'SUPORTE'}`, {
-    botao: botao.value,
-  });
+  const chave = {
+    retry_auto: 'ERRO_RETRY_AUTO',
+    retry: 'ERRO_RETRY',
+    suporte: 'ERRO_SUPORTE',
+  }[props.falha];
+  return t(`${KEY}.${chave}`, { botao: botao.value });
 });
 
 // "Entrei com o @… e mesmo assim não deu": o pedido da liberação fica recolhido, para o "Entrar de novo" ser o passo.
@@ -139,6 +151,7 @@ defineExpose({ focar: () => raiz.value?.focus() });
         :caixa-id="caixaId"
       />
       <div
+        v-if="!soAjuda"
         class="flex w-full flex-col items-start gap-2 border-t border-n-amber-6 pt-3"
       >
         <p class="m-0 text-sm leading-6 text-n-slate-11">
@@ -160,12 +173,13 @@ defineExpose({ focar: () => raiz.value?.focus() });
 
     <template v-else>
       <p
-        v-if="estado === 'desconectou'"
+        v-if="estado === 'desconectou' && !soAjuda"
         class="m-0 text-sm leading-6 text-n-slate-11"
       >
         {{ t(`${KEY}.DESCONECTOU.DICA`) }}
       </p>
       <Button
+        v-if="!soAjuda"
         type="button"
         data-ia-aviso-ig-entrar
         icon="i-lucide-log-in"
@@ -179,12 +193,14 @@ defineExpose({ focar: () => raiz.value?.focus() });
     <p
       v-if="erro && estado !== 'pedir'"
       data-ia-aviso-ig-erro
-      class="m-0 text-sm leading-6 text-n-ruby-11"
+      role="status"
+      class="m-0 text-sm font-medium leading-6 text-n-slate-12"
     >
       {{ erro }}
     </p>
     <PedirLiberacaoDoInstagram
-      v-if="falha === 'suporte' && estado !== 'pedir'"
+      v-if="soAjuda && estado !== 'pedir'"
+      principal
       caso="login"
       :perfil="perfil"
       :caixa-id="caixaId"
@@ -194,9 +210,11 @@ defineExpose({ focar: () => raiz.value?.focus() });
       <Button
         type="button"
         link
-        color="slate"
+        color="blue"
         data-ia-aviso-ig-abrir-liberacao
         :aria-expanded="abriuLiberacao ? 'true' : 'false'"
+        :icon="abriuLiberacao ? 'i-lucide-chevron-up' : 'i-lucide-chevron-down'"
+        trailing-icon
         :label="comPerfil('NAO_DEU.AINDA_NAO')"
         class="min-h-11 text-left"
         @click="abriuLiberacao = !abriuLiberacao"
@@ -207,7 +225,7 @@ defineExpose({ focar: () => raiz.value?.focus() });
         class="flex w-full flex-col items-start gap-3"
       >
         <p class="m-0 text-sm leading-6 text-n-slate-11">
-          {{ t(`${KEY}.NAO_DEU.LIBERACAO`) }}
+          {{ comPerfil('NAO_DEU.LIBERACAO') }}
         </p>
         <PedirLiberacaoDoInstagram :perfil="perfil" :caixa-id="caixaId" />
       </div>

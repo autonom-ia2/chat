@@ -12,11 +12,13 @@ import instagramClient from 'dashboard/api/channel/instagramClient';
 //   (#2406): o login do Facebook não tem a permissão de comentários, e entrar pelo Instagram é a volta documentada dela.
 // - 'nova': a tela não conhece caixa do Instagram: conectar é criar a caixa (inbox_manage).
 // - 'pedir': quem toca não tem a permissão do caminho: a tela diz a quem pedir (AvisoDoInstagram).
-// `falha`, quando o link do login não veio: 'retry' (Meta fora, rede, 5xx: a tela já tentou de novo sozinha uma vez) ou
-// 'suporte' (recusa do servidor, que só a nossa equipe resolve).
+// `falha`, quando o link do login não veio: 'retry_auto' (Meta fora, rede, 5xx: a tela já tentou de novo uma vez e
+// tenta mais uma sozinha em 1 minuto), 'retry' (nem a do minuto deu: a pessoa toca de novo depois) ou 'suporte' (recusa
+// do servidor, que só a nossa equipe resolve).
 //
 // target: () => { kind: 'ad' | 'post', id }; inboxId: computed com a caixa do Instagram do cuidado.
 const ESPERA_DA_SEGUNDA_TENTATIVA_MS = 3000;
+const ESPERA_DA_TENTATIVA_SOZINHA_MS = 60000;
 
 export const useReconectar = ({ target, inboxId }) => {
   const router = useRouter();
@@ -47,8 +49,10 @@ export const useReconectar = ({ target, inboxId }) => {
   onMounted(() => window.addEventListener('pageshow', soltar));
   // Saiu da tela antes de o link chegar: o login não abre por cima da tela nova.
   let saiu = false;
+  let tentativaSozinha = null;
   onBeforeUnmount(() => {
     saiu = true;
+    clearTimeout(tentativaSozinha);
     window.removeEventListener('pageshow', soltar);
   });
 
@@ -70,9 +74,10 @@ export const useReconectar = ({ target, inboxId }) => {
       setTimeout(resolve, ms);
     });
 
-  const conectar = async () => {
+  const conectar = async ({ sozinha = false } = {}) => {
     // O botão girando ainda recebe o toque: um login só por vez.
     if (indo.value) return;
+    clearTimeout(tentativaSozinha);
     falha.value = null;
     if (acao.value === 'nova') {
       router.push(accountScopedRoute('settings_inbox_new'));
@@ -95,9 +100,19 @@ export const useReconectar = ({ target, inboxId }) => {
       window.location.assign(resposta.data.url);
     } catch (error) {
       indo.value = false;
-      falha.value = passaSozinho(error) ? 'retry' : 'suporte';
+      if (!passaSozinho(error)) {
+        falha.value = 'suporte';
+        return;
+      }
+      // A Meta pode demorar a voltar: o produto espera 1 minuto e tenta de novo, sem a pessoa precisar tocar. Uma vez só.
+      falha.value = sozinha ? 'retry' : 'retry_auto';
+      if (!sozinha)
+        tentativaSozinha = setTimeout(
+          () => conectar({ sozinha: true }),
+          ESPERA_DA_TENTATIVA_SOZINHA_MS
+        );
     }
   };
 
-  return { acao, falha, indo, perfil, conectar };
+  return { acao, falha, indo, perfil, conectar: () => conectar() };
 };

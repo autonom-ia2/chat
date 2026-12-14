@@ -112,6 +112,7 @@ describe('CuidarComentarios (#2212)', () => {
   beforeEach(() => {
     vi.clearAllMocks();
     rota.query = {};
+    rota.params = {};
     chaves.faltam = [];
     jornada.conecta = true;
     caixas.porId = {};
@@ -723,6 +724,8 @@ describe('CuidarComentarios (#2212)', () => {
           'A mensagem para @rany não foi enviada. O que fazer está no aviso no alto da tela.'
         );
         expect(cartao.find('[data-ia-private-connect]').exists()).toBe(false);
+        // O motivo da IA ("não mandei nada") não desmente o cartão.
+        expect(wrapper.find('[data-ia-reason]').exists()).toBe(false);
         expect(cartao.find('[data-ia-private-ver-aviso]').text()).toBe(
           'Ver o aviso'
         );
@@ -779,8 +782,9 @@ describe('CuidarComentarios (#2212)', () => {
         expect(aviso(wrapper).text()).toContain(AVISO.DESCONECTOU.DICA);
         expect(wrapper.find('[data-ia-painel-problem]').exists()).toBe(false);
         expect(wrapper.find('[data-ia-badge]').text()).toBe(
-          ptBR.META_ADS_COMMENTS_AI.BADGE_STOPPED
+          'Parado até o Instagram voltar'
         );
+        expect(wrapper.find('[data-ia-pause]').exists()).toBe(false);
         expect(wrapper.find('[data-ia-inbox]').classes().join(' ')).not.toMatch(
           /blue/
         );
@@ -942,11 +946,15 @@ describe('CuidarComentarios (#2212)', () => {
       it('sem o e-mail do atendimento na instalação: "Ver a ajuda", sem prometer resposta', async () => {
         config.atual = {};
         rota.query = { conexao: 'ok' };
+        rota.params = { accountId: '24' };
         semLista('needs_permission');
         const wrapper = await montar({ instagramInboxId: 7 });
 
-        expect(wrapper.find('[data-ia-pedido-sem-email]').text()).toBe(
-          ptBR.META_ADS_COMMENTS_AI.SCREEN.PEDIDO.SEM_EMAIL
+        expect(wrapper.find('[data-ia-aviso-ig-texto]').text()).toBe(
+          AVISO.EM_TESTE.TEXTO_SEM_EMAIL
+        );
+        expect(wrapper.find('[data-ia-pedido-frase]').text()).toBe(
+          'Liberar o Instagram @corretora na leitura de comentários (conta 24).'
         );
         const botao = wrapper.find('[data-ia-pedido-botao]');
         expect(botao.text()).toBe('Ver a ajuda');
@@ -957,16 +965,16 @@ describe('CuidarComentarios (#2212)', () => {
         expect(abrir).not.toHaveBeenCalled();
       });
 
-      it('o link do login não veio: a Meta fora tenta sozinha uma vez; a recusa do servidor leva ao pedido de ajuda', async () => {
+      it('o link do login não veio: a Meta fora tenta de novo sozinha (3 s e 1 min); a recusa do servidor vira o pedido de ajuda', async () => {
         vi.useFakeTimers();
         try {
+          const foraDoAr = {
+            response: { status: 422, data: { error_code: 'meta_unavailable' } },
+          };
           instagramClient.generateAuthorization
-            .mockRejectedValueOnce({
-              response: {
-                status: 422,
-                data: { error_code: 'meta_unavailable' },
-              },
-            })
+            .mockRejectedValueOnce(foraDoAr)
+            .mockRejectedValueOnce(new Error('Network Error'))
+            .mockRejectedValueOnce(foraDoAr)
             .mockRejectedValueOnce(new Error('Network Error'))
             .mockRejectedValueOnce({
               response: { status: 403, data: { error_code: 'forbidden' } },
@@ -981,13 +989,27 @@ describe('CuidarComentarios (#2212)', () => {
             2
           );
           expect(wrapper.find('[data-ia-aviso-ig-erro]').text()).toBe(
-            'O Instagram não respondeu, nem na segunda tentativa. Toque em “Entrar no Instagram” daqui a um minuto.'
+            'O Instagram não respondeu. Tento de novo sozinho em 1 minuto; se preferir, toque em “Entrar no Instagram”.'
+          );
+
+          // A do minuto, sem toque: falhou de novo, e a pessoa decide quando.
+          await vi.advanceTimersByTimeAsync(60000 + 3000);
+          await flushPromises();
+          expect(instagramClient.generateAuthorization).toHaveBeenCalledTimes(
+            4
+          );
+          expect(wrapper.find('[data-ia-aviso-ig-erro]').text()).toBe(
+            'O Instagram continua sem responder. Toque em “Entrar no Instagram” daqui a pouco.'
           );
 
           await wrapper.find('[data-ia-aviso-ig-entrar]').trigger('click');
           await flushPromises();
           expect(wrapper.find('[data-ia-aviso-ig-erro]').text()).toBe(
             AVISO.ERRO_SUPORTE
+          );
+          // Entrar de novo não resolve: o pedido de ajuda é o passo, e o botão de entrar sai.
+          expect(wrapper.find('[data-ia-aviso-ig-entrar]').exists()).toBe(
+            false
           );
           expect(
             wrapper
