@@ -21,7 +21,7 @@ class Inboxes::FetchImapEmailInboxesJob < ApplicationJob
     !inbox.account.suspended? && inbox.channel.imap_enabled
   end
 
-    def retestar_login?(inbox)
+  def retestar_login?(inbox)
     !inbox.account.suspended? && inbox.channel.imap_enabled && inbox.channel.retestar_login?
   end
 

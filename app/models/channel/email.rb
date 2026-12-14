@@ -136,7 +136,8 @@ class Channel::Email < ApplicationRecord
     return if provider.blank? && motivo_da_queda.blank?
     return unless ::Redis::Alfred.set(queda_avisada_key, Time.current.to_i, nx: true, ex: 1.year.to_i)
 
-    avisar_a_queda
+    # O aviso que falhou solta a trava: o vigia tenta de novo no minuto seguinte.
+    ::Redis::Alfred.delete(queda_avisada_key) unless avisar_a_queda
   end
 
   # #3793 PR 7 (q1) — a leitura falhou de um jeito que volta sozinho (provedor fora, rede, limite de conexões). Guarda só
@@ -241,8 +242,10 @@ class Channel::Email < ApplicationRecord
     return if inbox.blank?
 
     ::Autonomia::Guide::Entrega.new(account).email_parado!(inbox, motivo)
+    true
   rescue StandardError => e
     Rails.logger.error("[EMAIL] aviso da queda falhou channel_id=#{id}: #{e.class}: #{e.message.to_s[0, 200]}")
+    false
   end
 
   def mudou_o_envio?

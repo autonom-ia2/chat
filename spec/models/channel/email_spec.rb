@@ -83,6 +83,17 @@ RSpec.describe Channel::Email do
         expect(avisos.find_by(user: admin).texto).to include('Entrar com a Microsoft', caixa.email)
       end
 
+      it 'tenta de novo no minuto seguinte quando o aviso falhou' do
+        marcar_sem_aviso(caixa)
+        allow(Autonomia::Guide::Entrega).to receive(:new).and_raise('quebrou')
+        caixa.avisar_queda_pendente!
+        allow(Autonomia::Guide::Entrega).to receive(:new).and_call_original
+
+        caixa.avisar_queda_pendente!
+
+        expect(avisos.where(user: admin).count).to eq(1)
+      end
+
       it 'não repete o aviso da queda que já avisou' do
         caixa.queda!('acesso_revogado')
 
