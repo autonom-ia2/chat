@@ -1457,7 +1457,10 @@ RSpec.describe 'Inboxes API', type: :request do
         expect(email_channel.reload.smtp_authentication).to eq('plain')
       end
 
+      # Upgrade 4.20.3 (#3617): os exemplos do upstream passam pela régua do servidor informado do fork (#3793), que
+      # resolve o nome antes de conectar.
       it 'returns a generic error when the imap connection fails unexpectedly' do
+        allow(Resolv).to receive(:getaddresses).with('imap.example.com').and_return(['93.184.216.34'])
         allow(Net::IMAP).to receive(:new).and_raise(Errno::ECONNRESET, 'unexpected server reply')
 
         patch "/api/v1/accounts/#{account.id}/inboxes/#{email_inbox.id}",
@@ -1470,6 +1473,7 @@ RSpec.describe 'Inboxes API', type: :request do
       end
 
       it 'returns a tls error when the imap handshake fails' do
+        allow(Resolv).to receive(:getaddresses).with('imap.example.com').and_return(['93.184.216.34'])
         allow(Net::IMAP).to receive(:new).and_raise(OpenSSL::SSL::SSLError, 'certificate details')
 
         patch "/api/v1/accounts/#{account.id}/inboxes/#{email_inbox.id}",
@@ -1482,6 +1486,7 @@ RSpec.describe 'Inboxes API', type: :request do
       end
 
       it 'returns a generic error when the smtp server replies unexpectedly' do
+        allow(Resolv).to receive(:getaddresses).with('smtp.example.com').and_return(['93.184.216.34'])
         smtp_connection = double
         allow(smtp_connection).to receive(:open_timeout=)
         allow(smtp_connection).to receive(:start).and_raise(Net::SMTPUnknownError, 'unexpected server reply')
@@ -1497,6 +1502,7 @@ RSpec.describe 'Inboxes API', type: :request do
       end
 
       it 'returns a connection error when the smtp connection is reset' do
+        allow(Resolv).to receive(:getaddresses).with('smtp.example.com').and_return(['93.184.216.34'])
         smtp_connection = double
         allow(smtp_connection).to receive(:open_timeout=)
         allow(smtp_connection).to receive(:start).and_raise(Errno::ECONNRESET, 'unexpected server reply')
@@ -1511,9 +1517,11 @@ RSpec.describe 'Inboxes API', type: :request do
         expect(response.parsed_body['message']).to eq(I18n.t('errors.inboxes.smtp.connection_error'))
       end
 
-      context 'when running on cloud' do
+      # Upgrade 4.20.3 (#3617): o upstream só barra a rede interna na nuvem dele (SafeMailServer). No fork a régua do
+      # servidor informado (#3793) vale em qualquer instalação e recusa antes de qualquer conexão.
+      context 'when the server is on the internal network' do
         before do
-          allow(ChatwootApp).to receive(:chatwoot_cloud?).and_return(true)
+          allow(Resolv).to receive(:getaddresses).and_call_original
           allow(Socket).to receive(:tcp).and_call_original
         end
 
@@ -1524,7 +1532,7 @@ RSpec.describe 'Inboxes API', type: :request do
                 as: :json
 
           expect(response).to have_http_status(:unprocessable_entity)
-          expect(response.parsed_body['message']).to eq(I18n.t('errors.inboxes.imap.socket_error'))
+          expect(response.parsed_body['message']).to eq(I18n.t('errors.inboxes.servidor_recusado'))
           expect(Socket).not_to have_received(:tcp).with('127.0.0.1', any_args)
         end
 
@@ -1535,7 +1543,7 @@ RSpec.describe 'Inboxes API', type: :request do
                 as: :json
 
           expect(response).to have_http_status(:unprocessable_entity)
-          expect(response.parsed_body['message']).to eq(I18n.t('errors.inboxes.smtp.connection_error'))
+          expect(response.parsed_body['message']).to eq(I18n.t('errors.inboxes.servidor_recusado'))
           expect(Socket).not_to have_received(:tcp).with('10.0.0.5', any_args)
         end
       end

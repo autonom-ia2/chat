@@ -269,6 +269,8 @@ pt_BR:
         host_unreachable_error: Servidor inacessível, por favor, verifique o endereço e a porta de IMAP e tente novamente.
         connection_timed_out_error: Tempo esgotado de conexão para %{address}:%{port}
         connection_closed_error: Conexão fechada.
+        connection_error: Não foi possível conectar ao servidor IMAP. Por favor, verifique o endereço IMAP e a porta.
+        ssl_error: Erro de SSL/TLS. Por favor, verifique suas configurações de criptografia.
       smtp:
         authentication_error: Autenticação SMTP falhou. Por favor, verifique suas credenciais de acesso.
         connection_error: Não foi possível conectar ao servidor SMTP. Por favor, verifique o endereço do servidor e a porta.

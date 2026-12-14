@@ -3,15 +3,17 @@ require 'net/smtp'
 
 module Api::V1::InboxesHelper
   # #3793 (PR 5): o que deu errado no teste de conexão vira a mesma mensagem de antes e o motivo para a tela nova.
-  # Cada linha: [exceções, chave da mensagem (nil = a da própria exceção), código]. Vale a primeira que casa;
-  # o que não casa com nenhuma leva a mensagem da exceção e o código de falha geral.
+  # Cada linha: [exceções, chave da mensagem, código]. Vale a primeira que casa; o que não casa com nenhuma leva a
+  # mensagem geral do lado (entrada ou saída) e o código de falha geral. Upgrade 4.20.3 (#3617): como no upstream,
+  # nenhuma falha mostra a mensagem crua da exceção.
   FALHAS_DA_ENTRADA = [
     [[SocketError], 'errors.inboxes.imap.socket_error', 'entrada_servidor'],
     [[Net::IMAP::NoResponseError], 'errors.inboxes.imap.no_response_error', 'entrada_senha'],
     [[Errno::EHOSTUNREACH], 'errors.inboxes.imap.host_unreachable_error', 'entrada_servidor'],
     [[Net::OpenTimeout], 'errors.inboxes.imap.connection_timed_out_error', 'entrada_servidor'],
     [[Net::IMAP::Error], 'errors.inboxes.imap.connection_closed_error', 'entrada_falhou'],
-    [[Errno::ECONNREFUSED, Errno::ENETUNREACH, OpenSSL::SSL::SSLError], nil, 'entrada_servidor']
+    [[OpenSSL::SSL::SSLError], 'errors.inboxes.imap.ssl_error', 'entrada_servidor'],
+    [[SystemCallError, IOError, Net::ReadTimeout], 'errors.inboxes.imap.connection_error', 'entrada_servidor']
   ].freeze
 
   FALHAS_DA_SAIDA = [
@@ -20,7 +22,8 @@ module Api::V1::InboxesHelper
     [[SocketError, SystemCallError, IOError, Net::OpenTimeout, Net::ReadTimeout],
      'errors.inboxes.smtp.connection_error', 'saida_servidor'],
     [[OpenSSL::SSL::SSLError], 'errors.inboxes.smtp.ssl_error', 'saida_servidor'],
-    [[Net::SMTPServerBusy, Net::SMTPSyntaxError, Net::SMTPFatalError], 'errors.inboxes.smtp.smtp_error', 'saida_recusou']
+    [[Net::SMTPServerBusy, Net::SMTPSyntaxError, Net::SMTPFatalError, Net::SMTPUnknownError], 'errors.inboxes.smtp.smtp_error',
+     'saida_recusou']
   ].freeze
 
   def inbox_name(channel)
@@ -73,20 +76,20 @@ module Api::V1::InboxesHelper
   def check_imap_connection(channel_data, authentication)
     imap = open_imap_connection(channel_data, authentication)
   rescue StandardError => e
-    raise falha_do_teste(e, FALHAS_DA_ENTRADA, 'entrada_falhou', address: channel_data[:imap_address], port: channel_data[:imap_port])
+    raise falha_do_teste(e, FALHAS_DA_ENTRADA, %w[entrada_falhou errors.inboxes.imap.connection_error],
+                         address: channel_data[:imap_address], port: channel_data[:imap_port])
   ensure
     imap.disconnect if imap.present? && !imap.disconnected?
     Rails.logger.error "[Api::V1::InboxesHelper] check_imap_connection failed with #{e.message}" if e.present?
   end
 
   # O servidor recusado pela régua vem antes da tabela: é um motivo só, venha de onde vier.
-  def falha_do_teste(erro, tabela, codigo_geral, **valores)
+  def falha_do_teste(erro, tabela, geral, **valores)
     return servidor_recusado if erro.is_a?(EmailConexao::ServidorInformado::Recusado)
 
     _classes, chave, codigo = tabela.find { |classes, _chave, _codigo| classes.any? { |classe| erro.is_a?(classe) } }
-    return falha(erro.message, codigo_geral) unless codigo
-
-    falha(chave ? I18n.t(chave, **valores) : erro.message, codigo)
+    codigo_geral, chave_geral = geral
+    falha(I18n.t(chave || chave_geral, **valores), codigo || codigo_geral)
   end
 
   # #3793 (PR 5): a mesma mensagem de antes, com o motivo para a tela nova.
@@ -117,7 +120,7 @@ module Api::V1::InboxesHelper
                channel_data[:smtp_authentication]&.to_sym || :login)
     smtp.finish
   rescue StandardError => e
-    raise falha_do_teste(e, FALHAS_DA_SAIDA, 'saida_falhou')
+    raise falha_do_teste(e, FALHAS_DA_SAIDA, %w[saida_falhou errors.inboxes.smtp.smtp_error])
   end
 
   def set_smtp_encryption(channel_data, smtp)
