@@ -266,7 +266,8 @@
         "META_RECUSOU": "WhatsApp did not enable calls on this number",
         "NAO_PEDIU": "we could not ask WhatsApp to enable calls",
         "SEM_PORTA": "the AI agent can't answer calls on this WhatsApp yet",
-        "SO_VER": "someone who can only view the channel needs whoever manages calls, and found no administrator to ask"
+        "SO_VER": "someone who can only view the channel needs whoever manages calls, and found no administrator to ask",
+        "FALHOU": "the request to allow calls got stuck in this inbox's setup"
       }
     },
     "DESLIGAR_PERGUNTA": "Stop receiving calls through WhatsApp?",
@@ -288,6 +289,12 @@
     "COMO_ESTAO": "How calls are set",
     "PORTA_FORA_TITULO": "Calls are ringing your team",
     "PORTA_FORA_TEXTO": "{nome}'s connection to this WhatsApp's calls dropped. You don't need to do anything: {nome} starts answering again on its own.",
-    "PAUSADO": "Paused"
+    "PAUSADO": "Paused",
+    "ESPERANDO_RECUSA_TITULO": "WhatsApp asked for a moment before allowing calls",
+    "ESPERANDO_SEM_RESPOSTA_TITULO": "WhatsApp didn't answer just now",
+    "ESPERANDO_TEXTO": "We'll ask again on our own at {hora}. You don't need to do anything: once WhatsApp allows it, calls turn on here.",
+    "RECUSOU_RESPOSTA": "What WhatsApp answered on {quando}:",
+    "FALHOU_TITULO": "The request didn't go out from here",
+    "FALHOU_TEXTO": "Something in this inbox's setup stopped the request to WhatsApp. Tap Ask again. If it still doesn't work, our team will sort it out with you."
   }
 }

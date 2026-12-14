@@ -266,7 +266,8 @@
         "META_RECUSOU": "o WhatsApp não liberou as ligações neste número",
         "NAO_PEDIU": "não conseguimos pedir ao WhatsApp a liberação das ligações",
         "SEM_PORTA": "o agente de IA ainda não pode atender as ligações deste WhatsApp",
-        "SO_VER": "quem só vê o canal precisa de quem cuida das ligações, e não achou um administrador para pedir"
+        "SO_VER": "quem só vê o canal precisa de quem cuida das ligações, e não achou um administrador para pedir",
+        "FALHOU": "o pedido de liberação das ligações travou na configuração desta caixa"
       }
     },
     "DESLIGAR_PERGUNTA": "Parar de receber ligações pelo WhatsApp?",
@@ -288,6 +289,12 @@
     "COMO_ESTAO": "Como estão as ligações",
     "PORTA_FORA_TITULO": "As ligações estão tocando para a sua equipe",
     "PORTA_FORA_TEXTO": "A conexão de {nome} com as ligações deste WhatsApp caiu. Você não precisa fazer nada: o atendimento de {nome} volta sozinho.",
-    "PAUSADO": "Pausado"
+    "PAUSADO": "Pausado",
+    "ESPERANDO_RECUSA_TITULO": "O WhatsApp pediu um tempo antes de liberar as ligações",
+    "ESPERANDO_SEM_RESPOSTA_TITULO": "O WhatsApp não respondeu agora",
+    "ESPERANDO_TEXTO": "Vamos pedir de novo sozinhos às {hora}. Você não precisa fazer nada: quando o WhatsApp liberar, as ligações ligam aqui.",
+    "RECUSOU_RESPOSTA": "O que o WhatsApp respondeu em {quando}:",
+    "FALHOU_TITULO": "O pedido não saiu daqui",
+    "FALHOU_TEXTO": "Algo na configuração desta caixa travou o pedido ao WhatsApp. Toque em Pedir de novo. Se não der, a nossa equipe resolve com você."
   }
 }

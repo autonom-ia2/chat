@@ -1,8 +1,10 @@
 <script setup>
 // #3669 (telas 20, 28 e 29) — as ligações do WhatsApp oficial (Calling da Meta) no desenho da tela nova do canal. Mesma
 // lógica do WhatsappCallingPage: uma chave pede à Meta; enquanto ela responde, a chave fica travada e a tela diz que está
-// pedindo; se a Meta recusar, diz o que fazer. O texto do servidor não aparece (pode vir técnico e em inglês). O servidor
-// não guarda a recusa (#3761): o aviso aparece só nesta visita. As outras chaves salvam na hora, como no resto do canal.
+// pedindo; se a Meta recusar, diz o que fazer. A mensagem de erro do servidor não aparece (pode vir técnica e em inglês).
+// #3761: o servidor guarda a resposta da Meta (`calling_request`), e a tela a mostra em qualquer visita: a frase que a
+// Meta escreve para a pessoa, ou, quando é passageira, a hora em que o servidor pede de novo sozinho (sem "Pedir de
+// novo"). As outras chaves salvam na hora, como no resto do canal.
 // Desligar a de cima pede confirmação e oferece só pausar as que chegam.
 import { computed, onBeforeUnmount, onMounted, ref, toRef, watch } from 'vue';
 import { useStore } from 'vuex';
@@ -33,7 +35,7 @@ const props = defineProps({
 const emit = defineEmits(['ativou']);
 
 const store = useStore();
-const { t } = useI18n();
+const { t, locale } = useI18n();
 // Quem só pode ver o canal (#3791): a chave de cima trava na FrenteDaParte, os ajustes ficam no resumo e nada aqui salva.
 // A parte está fora do fieldset da página, então cada controle trava sozinho.
 const soPodeVer = useSoPodeVerOCanal();
@@ -100,6 +102,15 @@ watch(
 
 // '' | 'pedindo' | 'desligando'
 const mudando = ref('');
+// #3761: o último pedido guardado no servidor (status, reason, at, retry_at). Relido com a caixa.
+const pedidoGuardado = ref(props.inbox.calling_request || {});
+let pedidos = 0;
+watch(
+  () => props.inbox.calling_request,
+  valor => {
+    pedidoGuardado.value = valor || {};
+  }
+);
 // A Meta recusou nesta visita (422). Sem resposta dela (internet, tempo, erro nosso), é outro aviso: nada mudou.
 const recusa = ref(false);
 const naoPediu = ref(false);
@@ -109,6 +120,10 @@ const pedir = async () => {
   if (mudando.value) return;
   recusa.value = false;
   naoPediu.value = false;
+  // A resposta de antes não vale mais: a desta vez chega com a caixa relida. Uma releitura que saiu antes deste pedido
+  // não a traz de volta.
+  pedidoGuardado.value = {};
+  pedidos += 1;
   mudando.value = 'pedindo';
   try {
     await InboxesAPI.enableWhatsappCalling(props.inbox.id);
@@ -116,12 +131,11 @@ const pedir = async () => {
     await store.dispatch('inboxes/getItem', props.inbox.id).catch(() => {});
     if (props.inbox.inbound_calls_enabled !== false) avisarQueAtende();
   } catch (erro) {
+    // Relê a caixa: traz a resposta guardada (o motivo, a nova tentativa) e, sem resposta, a Meta pode ter liberado do
+    // lado dela. Sem conseguir reler, vale o que esta visita viu.
+    await store.dispatch('inboxes/getItem', props.inbox.id).catch(() => {});
     if (erro?.response?.status === 422) recusa.value = true;
-    else {
-      // Sem resposta, a Meta pode ter liberado do lado dela: relê o canal antes de dizer que nada mudou.
-      await store.dispatch('inboxes/getItem', props.inbox.id).catch(() => {});
-      naoPediu.value = !props.inbox.provider_config?.calling_enabled;
-    }
+    else naoPediu.value = !props.inbox.provider_config?.calling_enabled;
   } finally {
     mudando.value = '';
   }
@@ -232,10 +246,54 @@ const soPausar = () => {
 const chegamNoServidor = computed(
   () => props.inbox.inbound_calls_enabled !== false
 );
-// Desligadas e nada em curso (pedindo, recusa, sem resposta): no lugar do aviso azul de antes, quem muda lê o que
+// #3761: a hora de agora, renovada a cada releitura, para a nova tentativa que não aconteceu não prometer uma hora que
+// já passou.
+const agora = ref(Date.now());
+// Passados 10 min da hora marcada sem nova resposta, a tentativa se perdeu: a tela volta a oferecer "Pedir de novo".
+const ESPERA_VENCIDA = 10 * 60 * 1000;
+// Desligadas e nada em curso, o que a Meta respondeu ao último pedido:
+// 'esperando' (passageiro: o servidor pede de novo sozinho), 'recusou', 'falhou' (algo do nosso lado), 'naoPediu' (sem
+// resposta) ou '' (ninguém pediu).
+const resposta = computed(() => {
+  if (ligadas.value || mudando.value) return '';
+  const { status, retry_at: retryAt } = pedidoGuardado.value || {};
+  const passageiro = status === 'refused' || status === 'no_answer';
+  if (
+    passageiro &&
+    retryAt &&
+    Date.parse(retryAt) + ESPERA_VENCIDA > agora.value
+  )
+    return 'esperando';
+  if (status === 'refused' || recusa.value) return 'recusou';
+  if (status === 'failed') return 'falhou';
+  if (status === 'no_answer' || naoPediu.value) return 'naoPediu';
+  return '';
+});
+const idioma = computed(() => String(locale.value).replace('_', '-'));
+const horaDaNovaTentativa = computed(() =>
+  new Date(pedidoGuardado.value.retry_at).toLocaleTimeString(idioma.value, {
+    hour: '2-digit',
+    minute: '2-digit',
+  })
+);
+const quandoRespondeu = computed(() =>
+  new Date(pedidoGuardado.value.at).toLocaleString(idioma.value, {
+    day: 'numeric',
+    month: 'short',
+    hour: '2-digit',
+    minute: '2-digit',
+  })
+);
+// A frase que a Meta escreve para a pessoa (nunca a técnica), só quando é desta recusa guardada.
+const motivoDaRecusa = computed(() =>
+  resposta.value === 'recusou' && pedidoGuardado.value.status === 'refused'
+    ? pedidoGuardado.value.reason || ''
+    : ''
+);
+// Desligadas e nada em curso (pedindo, uma resposta da Meta): no lugar do aviso azul de antes, quem muda lê o que
 // acontece ao ligar numa linha da frente; quem só vê, o aviso com a quem pedir (#3774).
 const precisaLiberar = computed(
-  () => !ligadas.value && !mudando.value && !recusa.value && !naoPediu.value
+  () => !ligadas.value && !mudando.value && !resposta.value
 );
 // A palavra ao lado da chave travada: pausadas, diz que estão pausadas. Pedindo, a chave em espera já diz (#3774).
 const palavraDaChave = computed(() => {
@@ -244,18 +302,27 @@ const palavraDaChave = computed(() => {
 // #3759: a porta oficial fora do ar (o nome da agente que atende a caixa, ou nada). Relido ao abrir a aba e a cada
 // minuto enquanto ela está aberta: o aviso aparece quando a porta cai e some quando ela volta, sem F5. Só este dado:
 // trocar a caixa da loja refaria o formulário e levaria o texto que a pessoa está escrevendo.
+// #3761: junto, o pedido guardado. Quando a nova tentativa do servidor libera, a caixa da loja é relida para a chave
+// ligar sem F5: desligadas, os ajustes (e o texto que a pessoa escreve) não estão na tela.
 const agenteSemPorta = ref(props.inbox.porta_fora || null);
 const portaFora = computed(
   () => ligadas.value && chegamNoServidor.value && agenteSemPorta.value
 );
 const RELER_A_PORTA = 60000;
 let relendo = null;
-const relerAPorta = () =>
-  InboxesAPI.show(props.inbox.id)
+const relerAPorta = () => {
+  const vez = pedidos;
+  return InboxesAPI.show(props.inbox.id)
     .then(({ data }) => {
       agenteSemPorta.value = data.porta_fora || null;
+      agora.value = Date.now();
+      if (mudando.value || vez !== pedidos) return;
+      pedidoGuardado.value = data.calling_request || {};
+      if (data.calling_request?.status === 'enabled' && !ligadas.value)
+        store.dispatch('inboxes/getItem', props.inbox.id).catch(() => {});
     })
     .catch(() => {});
+};
 onMounted(() => {
   relerAPorta();
   relendo = setInterval(relerAPorta, RELER_A_PORTA);
@@ -361,17 +428,52 @@ const resumoDosAjustes = computed(() => {
         :titulo="tl('PEDINDO_TITULO')"
         :texto="tl('PEDINDO_TEXTO')"
       />
+      <!-- #3761: passageiro (a Meta pediu um tempo ou não respondeu): o servidor pede de novo sozinho, na hora dita. Nada
+           para a pessoa fazer, então nenhum botão. -->
       <AvisoDaJornada
-        v-else-if="recusa"
+        v-else-if="resposta === 'esperando'"
+        data-meta-esperando
+        tom="azul"
+        icone="i-lucide-clock-3"
+        :titulo="
+          pedidoGuardado.status === 'refused'
+            ? tl('ESPERANDO_RECUSA_TITULO')
+            : tl('ESPERANDO_SEM_RESPOSTA_TITULO')
+        "
+        :texto="
+          t('CANAL_LIGACOES.ESPERANDO_TEXTO', { hora: horaDaNovaTentativa })
+        "
+      />
+      <AvisoDaJornada
+        v-else-if="resposta === 'recusou'"
         data-meta-recusou
         tom="ambar"
         alerta
         :titulo="tl('RECUSOU_TITULO')"
-        :texto="tl('RECUSOU_SEM_MOTIVO')"
+        :texto="motivoDaRecusa ? '' : tl('RECUSOU_SEM_MOTIVO')"
       >
         <!-- #3774: a frase fala "WhatsApp"; o nome do lugar na Meta aparece só aqui, num rótulo à parte. Depois, o que
              fazer. Dentro do alerta, para o leitor de tela anunciar o caminho junto (Codex). -->
         <template #anunciado>
+          <!-- #3761: a frase que a Meta escreveu para a pessoa, com a data, porque pode ser de outra visita. -->
+          <figure
+            v-if="motivoDaRecusa"
+            data-meta-recusou-motivo
+            class="flex flex-col gap-1 m-0 ps-3 border-s-2 border-n-amber-7"
+          >
+            <figcaption class="text-sm text-n-slate-11">
+              {{
+                t('CANAL_LIGACOES.RECUSOU_RESPOSTA', {
+                  quando: quandoRespondeu,
+                })
+              }}
+            </figcaption>
+            <blockquote
+              class="m-0 text-base leading-relaxed text-n-slate-12 text-pretty break-words"
+            >
+              {{ motivoDaRecusa }}
+            </blockquote>
+          </figure>
           <p
             data-meta-recusou-onde
             class="flex items-start gap-2 m-0 text-sm text-n-slate-11 text-pretty"
@@ -383,13 +485,20 @@ const resumoDosAjustes = computed(() => {
             {{ tl('RECUSOU_ONDE') }}
           </p>
           <p
+            v-if="!soPodeVer"
             data-meta-recusou-o-que-fazer
             class="m-0 text-base leading-relaxed text-n-slate-12"
           >
             {{ tl('RECUSOU_O_QUE_FAZER') }}
           </p>
         </template>
-        <template #acoes>
+        <PecaAQuemMuda
+          v-if="soPodeVer"
+          chave="LIBERAR_LIGACOES"
+          ajuda="CANAL_LIGACOES.AJUDA"
+          :caixa="inbox"
+        />
+        <template v-if="!soPodeVer" #acoes>
           <BotaoDaJornada
             data-pedir-de-novo
             icone="i-lucide-refresh-cw"
@@ -405,14 +514,29 @@ const resumoDosAjustes = computed(() => {
         </template>
       </AvisoDaJornada>
       <AvisoDaJornada
-        v-else-if="naoPediu"
-        data-meta-nao-pediu
+        v-else-if="resposta === 'naoPediu' || resposta === 'falhou'"
+        :data-meta-nao-pediu="resposta === 'naoPediu' || undefined"
+        :data-meta-falhou="resposta === 'falhou' || undefined"
         tom="ambar"
         alerta
-        :titulo="tl('NAO_PEDIU_TITULO')"
-        :texto="tl('NAO_PEDIU')"
+        :titulo="
+          resposta === 'falhou' ? tl('FALHOU_TITULO') : tl('NAO_PEDIU_TITULO')
+        "
+        :texto="
+          soPodeVer
+            ? ''
+            : resposta === 'falhou'
+              ? tl('FALHOU_TEXTO')
+              : tl('NAO_PEDIU')
+        "
       >
-        <template #acoes>
+        <PecaAQuemMuda
+          v-if="soPodeVer"
+          chave="LIBERAR_LIGACOES"
+          ajuda="CANAL_LIGACOES.AJUDA"
+          :caixa="inbox"
+        />
+        <template v-if="!soPodeVer" #acoes>
           <BotaoDaJornada
             data-pedir-de-novo
             icone="i-lucide-refresh-cw"
@@ -420,7 +544,7 @@ const resumoDosAjustes = computed(() => {
             @click="pedir"
           />
           <PedirAjudaAEquipe
-            motivo="NAO_PEDIU"
+            :motivo="resposta === 'falhou' ? 'FALHOU' : 'NAO_PEDIU'"
             prefixo="CANAL_LIGACOES.AJUDA"
             :caixa="inbox"
             oficial

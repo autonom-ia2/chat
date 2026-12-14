@@ -87,6 +87,42 @@ describe('LigacoesDaMeta: frases sem "Meta" (#3774)', () => {
     );
   });
 
+  it('#3761: a resposta guardada (esperando, recusa com o motivo, falha nossa) sem "Meta" nas frases', () => {
+    const comPedido = pedido =>
+      mount(LigacoesDaMeta, {
+        props: {
+          inbox: { id: 5, provider_config: {}, calling_request: pedido },
+        },
+        global: { stubs: { PedirAjudaAEquipe: true, TextArea: true } },
+      });
+    const daqui = minutos =>
+      new Date(Date.now() + minutos * 60000).toISOString();
+    const esperando = comPedido({
+      status: 'refused',
+      at: daqui(0),
+      retry_at: daqui(5),
+    }).find('[data-meta-esperando]');
+    expect(esperando.text()).toContain('Vamos pedir de novo sozinhos às');
+    expect(esperando.text()).not.toContain('{hora}');
+    expect(vezesMeta(esperando.text())).toBe(0);
+
+    const recusa = comPedido({
+      status: 'refused',
+      reason: 'Número sem permissão para ligações.',
+      at: '2026-12-13T14:05:00Z',
+    }).find('[data-meta-recusou]');
+    expect(recusa.find('[data-meta-recusou-motivo]').text()).toContain(
+      'O que o WhatsApp respondeu em'
+    );
+    expect(vezesMeta(recusa.text())).toBe(1);
+
+    const falhou = comPedido({ status: 'failed', at: daqui(0) }).find(
+      '[data-meta-falhou]'
+    );
+    expect(falhou.text()).toContain('Pedir de novo');
+    expect(vezesMeta(falhou.text())).toBe(0);
+  });
+
   it('confirmar desligar', async () => {
     const wrapper = montar({ calling_enabled: true });
     await wrapper.find('[data-chave-meta]').trigger('click');

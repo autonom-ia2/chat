@@ -417,3 +417,198 @@ describe('LigacoesDaMeta (#3669)', () => {
     );
   });
 });
+
+// #3761: a resposta da Meta guardada no servidor (`calling_request`) aparece em qualquer visita.
+describe('LigacoesDaMeta: a resposta guardada (#3761)', () => {
+  beforeEach(() => vi.clearAllMocks());
+  afterEach(() => {
+    vi.useRealTimers();
+    InboxesAPI.show.mockImplementation(() => new Promise(() => {}));
+  });
+  const daqui = minutos => new Date(Date.now() + minutos * 60000).toISOString();
+  const comPedido = (pedido, provide) =>
+    mount(LigacoesDaMeta, {
+      props: { inbox: { id: 5, provider_config: {}, calling_request: pedido } },
+      global: {
+        provide,
+        stubs: { PedirAjudaAEquipe: true, TextArea: true },
+      },
+    });
+
+  it('recusa definitiva: a frase da Meta, o lugar, "Pedir de novo" e a ajuda', () => {
+    const wrapper = comPedido({
+      status: 'refused',
+      reason: 'Este número ainda não pode receber ligações.',
+      at: '2026-12-13T14:05:00Z',
+    });
+    const recusa = wrapper.find('[data-meta-recusou]');
+    expect(recusa.exists()).toBe(true);
+    expect(recusa.find('[data-meta-recusou-motivo]').text()).toContain(
+      'Este número ainda não pode receber ligações.'
+    );
+    // com o motivo, a suposição genérica sai
+    expect(recusa.text()).not.toContain('RECUSOU_SEM_MOTIVO');
+    expect(recusa.find('[data-meta-recusou-onde]').exists()).toBe(true);
+    expect(wrapper.find('[data-pedir-de-novo]').exists()).toBe(true);
+    expect(wrapper.findComponent({ name: 'PedirAjudaAEquipe' }).exists()).toBe(
+      true
+    );
+    expect(wrapper.find('[data-frente-apoio]').exists()).toBe(false);
+  });
+
+  it('recusa sem motivo: a frase genérica de sempre', () => {
+    const wrapper = comPedido({
+      status: 'refused',
+      at: '2026-12-13T14:05:00Z',
+    });
+    expect(wrapper.find('[data-meta-recusou]').text()).toContain(
+      'RECUSOU_SEM_MOTIVO'
+    );
+    expect(wrapper.find('[data-meta-recusou-motivo]').exists()).toBe(false);
+  });
+
+  it('passageira: diz que pede de novo sozinho, sem "Pedir de novo"', () => {
+    const recusa = comPedido({
+      status: 'refused',
+      code: 80007,
+      at: daqui(-1),
+      retry_at: daqui(4),
+    });
+    const aviso = recusa.find('[data-meta-esperando]');
+    expect(aviso.text()).toContain('ESPERANDO_RECUSA_TITULO');
+    expect(aviso.text()).toContain('ESPERANDO_TEXTO');
+    expect(recusa.find('[data-pedir-de-novo]').exists()).toBe(false);
+    expect(recusa.find('[data-meta-recusou]').exists()).toBe(false);
+
+    const semResposta = comPedido({
+      status: 'no_answer',
+      at: daqui(-1),
+      retry_at: daqui(29),
+    });
+    expect(semResposta.find('[data-meta-esperando]').text()).toContain(
+      'ESPERANDO_SEM_RESPOSTA_TITULO'
+    );
+    expect(semResposta.find('[data-pedir-de-novo]').exists()).toBe(false);
+  });
+
+  it('a nova tentativa que se perdeu (hora passada há mais de 10 min) volta a oferecer "Pedir de novo"', () => {
+    const wrapper = comPedido({
+      status: 'no_answer',
+      at: daqui(-20),
+      retry_at: daqui(-15),
+    });
+    expect(wrapper.find('[data-meta-esperando]').exists()).toBe(false);
+    expect(wrapper.find('[data-meta-nao-pediu]').exists()).toBe(true);
+    expect(wrapper.find('[data-pedir-de-novo]').exists()).toBe(true);
+  });
+
+  it('sem resposta e sem nova tentativa: "Pedir de novo" e a ajuda', () => {
+    const wrapper = comPedido({ status: 'no_answer', at: daqui(-200) });
+    expect(wrapper.find('[data-meta-nao-pediu]').exists()).toBe(true);
+    expect(wrapper.find('[data-pedir-de-novo]').exists()).toBe(true);
+  });
+
+  it('falha do nosso lado: diz que o pedido não saiu daqui, com "Pedir de novo" e a ajuda', () => {
+    const wrapper = comPedido({ status: 'failed', at: daqui(-1) });
+    const aviso = wrapper.find('[data-meta-falhou]');
+    expect(aviso.text()).toContain('FALHOU_TITULO');
+    expect(aviso.text()).toContain('FALHOU_TEXTO');
+    expect(wrapper.find('[data-pedir-de-novo]').exists()).toBe(true);
+    expect(
+      wrapper.findComponent({ name: 'PedirAjudaAEquipe' }).props('motivo')
+    ).toBe('FALHOU');
+  });
+
+  it('quem só vê a recusa: o motivo e a quem pedir, sem "Pedir de novo"', () => {
+    const wrapper = comPedido(
+      {
+        status: 'refused',
+        reason: 'Este número ainda não pode receber ligações.',
+        at: daqui(-60),
+      },
+      { canalSoPodeVer: true, canalQuemMuda: 'Bruno Lima' }
+    );
+    expect(wrapper.find('[data-meta-recusou-motivo]').exists()).toBe(true);
+    expect(wrapper.find('[data-meta-recusou-o-que-fazer]').exists()).toBe(
+      false
+    );
+    expect(wrapper.find('[data-pedir-de-novo]').exists()).toBe(false);
+    expect(wrapper.find('[data-peca-a-quem-muda]').text()).toBe(
+      'CANAL_24H.SO_VER.LIBERAR_LIGACOES'
+    );
+  });
+
+  it('liberadas ou sem pedido: nenhum aviso de resposta', () => {
+    const ligadas = mount(LigacoesDaMeta, {
+      props: {
+        inbox: {
+          id: 5,
+          provider_config: { calling_enabled: true },
+          calling_request: { status: 'enabled', at: daqui(-1) },
+        },
+      },
+      global: { stubs: { PedirAjudaAEquipe: true, TextArea: true } },
+    });
+    expect(ligadas.find('[data-meta-recusou]').exists()).toBe(false);
+    const vazio = comPedido({});
+    expect(vazio.find('[data-frente-apoio]').exists()).toBe(true);
+  });
+
+  it('pedir de novo tira a resposta antiga da tela enquanto pede', async () => {
+    InboxesAPI.enableWhatsappCalling.mockReturnValue(new Promise(() => {}));
+    const wrapper = comPedido({ status: 'refused', at: daqui(-60) });
+    await wrapper.find('[data-pedir-de-novo]').trigger('click');
+    await flushPromises();
+    expect(wrapper.find('[data-meta-recusou]').exists()).toBe(false);
+    expect(wrapper.find('[data-meta-pedindo]').exists()).toBe(true);
+  });
+
+  it('a recusa nesta visita traz a resposta guardada ao reler a caixa', async () => {
+    InboxesAPI.enableWhatsappCalling.mockRejectedValue({
+      response: { status: 422 },
+    });
+    let wrapper;
+    dispatch.mockImplementation(acao => {
+      if (acao === 'inboxes/getItem')
+        return wrapper.setProps({
+          inbox: {
+            id: 5,
+            provider_config: {},
+            calling_request: {
+              status: 'refused',
+              code: 80007,
+              at: daqui(0),
+              retry_at: daqui(5),
+            },
+          },
+        });
+      return Promise.resolve();
+    });
+    wrapper = comPedido({});
+    await wrapper.find('[data-chave-meta]').trigger('click');
+    await flushPromises();
+    expect(wrapper.find('[data-meta-esperando]').exists()).toBe(true);
+    expect(wrapper.find('[data-pedir-de-novo]').exists()).toBe(false);
+    dispatch.mockImplementation(() => Promise.resolve());
+  });
+
+  it('a nova tentativa do servidor liberou: relê a caixa para a chave ligar sem F5', async () => {
+    vi.useFakeTimers();
+    InboxesAPI.show.mockResolvedValue({
+      data: { calling_request: { status: 'no_answer', retry_at: daqui(5) } },
+    });
+    const wrapper = comPedido({});
+    await flushPromises();
+    expect(wrapper.find('[data-meta-esperando]').exists()).toBe(true);
+    expect(dispatch).not.toHaveBeenCalledWith('inboxes/getItem', 5);
+
+    InboxesAPI.show.mockResolvedValue({
+      data: { calling_request: { status: 'enabled', at: daqui(0) } },
+    });
+    vi.advanceTimersByTime(60000);
+    await flushPromises();
+    expect(wrapper.find('[data-meta-esperando]').exists()).toBe(false);
+    expect(dispatch).toHaveBeenCalledWith('inboxes/getItem', 5);
+    wrapper.unmount();
+  });
+});
