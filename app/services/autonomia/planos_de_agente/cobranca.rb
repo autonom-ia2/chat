@@ -188,14 +188,19 @@ class Autonomia::PlanosDeAgente::Cobranca
   def janela_de_aceitar(atual)
     return unless pode_aceitar?(atual)
 
-    cobra = cobra_desde(atual)
     quando = chave_do_quando(atual)
     espera = { 'sem_conexao_gratis' => '_espera_gratis' }.fetch(quando, quando.start_with?('sem_conexao') ? '_espera' : '')
-    valores = { nome: @agent.name, preco: Texto.preco(preco), cobra: data(cobra), fim_mes: data((cobra >> 1) - 1),
-                fim_gratis: data(atual.ultimo_dia_gratis), atende_ate: atual.parada && data(atual.parada.atende_ate) }
+    valores = valores_de_aceitar(atual)
     janela('aceitar', { 'titulo' => t('aceitar.titulo', **valores), 'subtitulo' => t('aceitar.subtitulo'),
                         'itens' => itens_de_aceitar(quando, espera, valores), 'botao' => t('aceitar.botao') },
            ->(agora) { t("aceitar.registro#{espera}", **valores, **registro_de(agora)) }, atual)
+  end
+
+  # O que a janela de aceitar preenche: o nome, o preço e as datas.
+  def valores_de_aceitar(atual)
+    cobra = cobra_desde(atual)
+    { nome: @agent.name, preco: Texto.preco(preco), cobra: data(cobra), fim_mes: data((cobra >> 1) - 1),
+      fim_gratis: data(atual.ultimo_dia_gratis), atende_ate: atual.parada && data(atual.parada.atende_ate) }
   end
 
   # #3807: com a senha do Aggilizador recusada agora, a janela não promete uma data: a cobrança começa quando o agente

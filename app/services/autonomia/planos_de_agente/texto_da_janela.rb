@@ -35,7 +35,7 @@ module Autonomia::PlanosDeAgente::TextoDaJanela
     ActiveSupport::NumberHelper.number_to_currency(
       BigDecimal(plano.preco_mensal_centavos) / 100, unit: plano.moeda == 'BRL' ? 'R$' : plano.moeda, precision: 2,
                                                      separator: portugues ? ',' : '.', delimiter: portugues ? '.' : ',',
-                                                     format: portugues ? "%u %n" : '%u%n'
+                                                     format: portugues ? "%u\u00A0%n" : '%u%n'
     )
   end
 end
