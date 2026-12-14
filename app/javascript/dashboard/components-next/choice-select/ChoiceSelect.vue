@@ -72,13 +72,14 @@ const props = defineProps({
   // modelValue). O leitor de tela ouve "marcado" (aria-checked); "selecionado"
   // continua só no modelValue, como pede a listbox de escolha única. Sem a
   // prop, nada muda.
-  marcadas: { type: Array, default: () => [] },
+  // Sem default: os stubs dos testes de outras telas continuam iguais.
+  marcadas: { type: Array, default: undefined },
   // #3901 — selo no botão fechado, depois do texto (ex.: "1" filtro ligado).
   // Sem a prop, nada muda.
-  selo: { type: String, default: '' },
+  selo: { type: String, default: undefined },
   // #3901 — altura máxima da lista aberta, em px, para um menu que precisa
   // caber inteiro (o "Filtrar ▾" com as seções). Sem a prop, 334 px.
-  alturaMaxima: { type: Number, default: 0 },
+  alturaMaxima: { type: Number, default: undefined },
 });
 
 // Como o @change do select nativo: só quando a escolha muda, já com o
@@ -175,7 +176,7 @@ const selected = computed(() =>
 );
 const marcada = index =>
   index === selected.value ||
-  props.marcadas.some(valor =>
+  props.marcadas?.some(valor =>
     sameChoice(flatOptions.value[index]?.value, valor)
   );
 const textoNoBotao = option => option.shortLabel ?? option.label;
@@ -517,7 +518,7 @@ defineExpose({ abrir });
             role="option"
             :data-value="String(option.value)"
             :aria-selected="index === selected"
-            :aria-checked="marcadas.length ? marcada(index) : undefined"
+            :aria-checked="marcadas?.length ? marcada(index) : undefined"
             :aria-disabled="option.disabled || undefined"
             :aria-labelledby="option.hint ? labelId(index) : undefined"
             :aria-describedby="option.hint ? hintId(index) : undefined"

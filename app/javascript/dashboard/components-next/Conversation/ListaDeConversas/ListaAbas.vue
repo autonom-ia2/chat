@@ -103,7 +103,7 @@ const teclar = async (evento, indice) => {
         "
       >
         <template v-if="aba.contador === '—'">
-          <span aria-hidden="true">—</span>
+          <span aria-hidden="true">{{ aba.contador }}</span>
           <span class="sr-only">{{
             t('LISTA_DE_CONVERSAS.ABAS.SEM_NUMERO')
           }}</span>
