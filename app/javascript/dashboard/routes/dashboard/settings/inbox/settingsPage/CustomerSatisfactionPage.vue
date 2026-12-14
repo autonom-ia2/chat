@@ -765,7 +765,9 @@ const handleConfirmTemplateUpdate = async () => {
               :aria-expanded="showMoreOptions ? 'true' : 'false'"
               aria-controls="csat-mais-opcoes"
               data-mais-opcoes
-              @click="showMoreOptions = !showMoreOptions"
+              @click="
+                showMoreOptions = !showMoreOptions || !isResponseWindowValid
+              "
             >
               {{ $t('INBOX_MGMT.CSAT.MORE_OPTIONS') }}
               <Icon

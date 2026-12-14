@@ -1297,7 +1297,7 @@
       }
     },
     "WHATSAPP_CALLING": {
-      "ENABLE_FAILED": "O WhatsApp ainda não liberou ligações para este número. Toque em Pedir ajuda nesta tela que a nossa equipe resolve.",
+      "ENABLE_FAILED": "O WhatsApp ainda não liberou ligações para este número. Em Saúde da conta você vê o que falta e pede ajuda à nossa equipe.",
       "ENABLE_SUCCESS": "Pronto: as ligações estão ligadas. Seus clientes já podem ligar para este número."
     },
     "CHANNEL_PREFERENCES": "Preferências do Canal",

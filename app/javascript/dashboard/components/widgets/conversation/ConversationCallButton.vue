@@ -1,5 +1,5 @@
 <script setup>
-import { computed, ref } from 'vue';
+import { computed, ref, watch } from 'vue';
 import { useStore } from 'dashboard/composables/store';
 import { useI18n } from 'vue-i18n';
 import {
@@ -79,17 +79,16 @@ const callbackPermission = computed(() => {
 const permissionExpiresAt = computed(() =>
   Date.parse(callbackPermission.value?.expires_at)
 );
-const hasCallbackPermission = computed(
-  () =>
-    !!callbackPermission.value?.permanent ||
-    permissionExpiresAt.value > Date.now()
-);
+// Função, não computed: a validade é conferida na hora do toque (a conversa pode ficar aberta até ela vencer).
+const hasCallbackPermission = () =>
+  !!callbackPermission.value?.permanent ||
+  permissionExpiresAt.value > Date.now();
 
 const whatsappCallTooltip = computed(() => {
   if (callbackPermission.value?.permanent) {
     return t('CONVERSATION.HEADER.WHATSAPP_CALL_CAN_CALL_BACK');
   }
-  if (hasCallbackPermission.value) {
+  if (hasCallbackPermission()) {
     // Fork (#3617): a data no idioma da conta (o formato fixo do upstream saía com o mês em inglês).
     return t('CONVERSATION.HEADER.WHATSAPP_CALL_CAN_CALL_BACK_UNTIL', {
       date: new Intl.DateTimeFormat(resolvedLocale.value, {
@@ -175,14 +174,21 @@ const startTwilioCall = async () => {
 // Fork (#3617): sem a permissão do cliente, o toque manda a ele um pedido no WhatsApp. Antes disso, a pessoa vê o que
 // vai acontecer e confirma; com a permissão, a ligação sai direto.
 const permissionDialog = ref(null);
+// A conversa mudou com o diálogo aberto: o pedido não pode sair para a conversa nova.
+watch(
+  () => props.chat?.id,
+  () => permissionDialog.value?.close()
+);
 const confirmPermissionRequest = () => {
   permissionDialog.value?.close();
+  // Entrou uma ligação enquanto o diálogo estava aberto: o botão de ligar já estaria desligado.
+  if (isCallButtonDisabled.value) return;
   startWhatsappCall();
 };
 
 const startCall = () => {
   if (isWhatsappVoiceInbox.value) {
-    if (!hasCallbackPermission.value) {
+    if (!hasCallbackPermission()) {
       permissionDialog.value?.open();
       return undefined;
     }

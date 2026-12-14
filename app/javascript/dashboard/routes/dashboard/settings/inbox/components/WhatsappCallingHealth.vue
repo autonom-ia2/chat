@@ -2,7 +2,14 @@
 // Upgrade 4.20.3 (#3617), desenho do fork: primeiro uma frase que responde "as ligações funcionam?" e, quando falta
 // algo, um passo só (ativar, voltar a receber, pedir ajuda ou conferir de novo). As três conferências da Meta ficam
 // em "Ver detalhes". Sem resposta da Meta, a tela confere de novo sozinha.
-import { computed, onBeforeUnmount, ref, watch } from 'vue';
+import {
+  computed,
+  onActivated,
+  onBeforeUnmount,
+  onDeactivated,
+  ref,
+  watch,
+} from 'vue';
 import { useI18n } from 'vue-i18n';
 import { useRoute } from 'vue-router';
 import { useMapGetter } from 'dashboard/composables/store';
@@ -92,7 +99,8 @@ const pauseEnd = computed(() => {
 
 // A frase do topo e o passo que sobra para a pessoa, do mais grave para o mais leve.
 const summary = computed(() => {
-  if (props.enableRefused) {
+  // A recusa guardada só vale enquanto as ligações seguem desligadas (ligadas pela Meta, o pedido antigo não importa).
+  if (props.enableRefused && metaStatus.value.status !== 'enabled') {
     return { key: 'REFUSED', action: 'help', caso: 'ligacoes_recusa' };
   }
   if (statuses.value.every(status => status === 'unverified')) {
@@ -172,11 +180,18 @@ const checks = computed(() =>
 
 const showDetails = ref(false);
 
+let recheckTimer = null;
+let rechecks = 0;
+
 // "Conferir agora" fica girando até a resposta nova chegar (ou desiste em 15 s, se a conferência falhar).
 const checking = ref(false);
 let checkingTimer = null;
 const checkNow = () => {
   checking.value = true;
+  rechecks = 0;
+  gaveUp.value = false;
+  // A conferência manual toma o lugar da automática que estava marcada.
+  clearTimeout(recheckTimer);
   clearTimeout(checkingTimer);
   checkingTimer = setTimeout(() => {
     checking.value = false;
@@ -184,11 +199,13 @@ const checkNow = () => {
   emit('refresh');
 };
 
-let recheckTimer = null;
-let rechecks = 0;
 const scheduleRecheck = () => {
   clearTimeout(recheckTimer);
-  if (!statuses.value.includes('unverified')) return;
+  if (!statuses.value.includes('unverified')) {
+    rechecks = 0;
+    gaveUp.value = false;
+    return;
+  }
   if (rechecks >= MAX_RECHECKS) {
     gaveUp.value = true;
     return;
@@ -208,6 +225,10 @@ watch(
   },
   { immediate: true }
 );
+
+// A página de configurações fica em cache (KeepAlive): só a visível confere sozinha.
+onDeactivated(() => clearTimeout(recheckTimer));
+onActivated(scheduleRecheck);
 
 onBeforeUnmount(() => {
   clearTimeout(recheckTimer);

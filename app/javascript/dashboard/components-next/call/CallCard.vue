@@ -229,11 +229,6 @@ const channelIcon = computed(() =>
                 ? $t('CONVERSATION.VOICE_WIDGET.UNMUTE')
                 : $t('CONVERSATION.VOICE_WIDGET.MUTE')
             "
-            :aria-label="
-              isMuted
-                ? $t('CONVERSATION.VOICE_WIDGET.UNMUTE')
-                : $t('CONVERSATION.VOICE_WIDGET.MUTE')
-            "
             :icon="isMuted ? 'i-ph-play-bold' : 'i-ph-pause-bold'"
             :label="
               isMuted

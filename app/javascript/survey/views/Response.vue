@@ -209,13 +209,13 @@ export default {
         <Rating
           v-if="isEmojiType && !isClosedUnanswered"
           :selected-rating="selectedRating"
-          :is-disabled="isFeedbackSubmitted || isUpdating"
+          :is-disabled="isFeedbackSubmitted || isUpdating || isExpired"
           @select-rating="selectRating"
         />
         <StarRating
           v-if="isStarType && !isClosedUnanswered"
           :selected-rating="selectedRating"
-          :is-disabled="isFeedbackSubmitted || isUpdating"
+          :is-disabled="isFeedbackSubmitted || isUpdating || isExpired"
           class="[&>button>span]:text-4xl !justify-start !px-0"
           @select-rating="selectRating"
         />

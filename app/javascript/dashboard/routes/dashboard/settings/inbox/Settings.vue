@@ -271,7 +271,6 @@ export default {
       // Falhas seguidas do "Registrar agora": da segunda em diante, o cartão traz o pedido ao suporte.
       falhasDoRegistro: 0,
       isEnablingCalling: false,
-      enableCallingRefused: false,
       isTransferringWhatsAppToManual: false,
       widgetBubblePosition: 'right',
       widgetBubbleType: 'standard',
@@ -954,6 +953,14 @@ export default {
     currentInboxId() {
       return this.$route.params.inboxId;
     },
+    // Fork (#3617): a recusa que o canal guardou (PedidoDaMeta), relida depois de cada "Ativar". A passageira, com nova
+    // tentativa marcada, não conta: o servidor pede de novo sozinho (mesma regra da parte Ligações, 10 min de folga). A
+    // falta de resposta e a falha nossa também não: só a recusa da Meta.
+    recusaDasLigacoes() {
+      const { status, retry_at: retryAt } = this.inbox.calling_request || {};
+      if (status !== 'refused') return false;
+      return !retryAt || Date.parse(retryAt) + 10 * 60 * 1000 <= Date.now();
+    },
     inbox() {
       return this.$store.getters['inboxes/getInbox'](this.currentInboxId);
     },
@@ -1484,21 +1491,18 @@ export default {
       }
     },
     // Upgrade 4.20.3 (#3617): o "ativar ligações" do cartão de saúde do upstream. A caixa é relida nos dois casos, para a
-    // parte Ligações mostrar o estado novo. Deu certo: aviso de pronto. Na recusa da Meta (422), o cartão passa a dizer
-    // que o passo é da nossa equipe, com o Pedir ajuda à vista; outra falha leva a mensagem geral. A mensagem crua do
-    // servidor não aparece.
+    // parte Ligações mostrar o estado novo. Deu certo: aviso de pronto. Falhou (422): o cartão lê o que o canal guardou
+    // (recusaDasLigacoes); outra falha leva a mensagem geral. A mensagem crua do servidor não aparece.
     async enableWhatsappCalling() {
       const { id } = this.inbox;
       try {
         this.isEnablingCalling = true;
         await InboxesAPI.enableWhatsappCalling(id);
-        this.enableCallingRefused = false;
         useAlert(this.$t('INBOX_MGMT.WHATSAPP_CALLING.ENABLE_SUCCESS'));
         await this.$store.dispatch('inboxes/getItem', id).catch(() => {});
         await this.fetchHealthData();
       } catch (error) {
         await this.$store.dispatch('inboxes/getItem', id).catch(() => {});
-        this.enableCallingRefused = error.response?.status === 422;
         useAlert(
           error.response?.status === 422
             ? this.$t('INBOX_MGMT.WHATSAPP_CALLING.ENABLE_FAILED')
@@ -2942,10 +2946,7 @@ export default {
                     :is-embedded-signup="isEmbeddedSignupWhatsApp"
                     :is-registering-webhook="isRegisteringWebhook"
                     :is-enabling-calling="isEnablingCalling"
-                    :enable-calling-refused="
-                      enableCallingRefused ||
-                      inbox.calling_request?.status === 'refused'
-                    "
+                    :enable-calling-refused="recusaDasLigacoes"
                     @refresh="fetchHealthData"
                     @register-webhook="registerWebhook"
                     @go-to-configuration="goToWhatsAppConfiguration"

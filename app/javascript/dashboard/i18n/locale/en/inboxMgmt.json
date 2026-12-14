@@ -1296,7 +1296,7 @@
       }
     },
     "WHATSAPP_CALLING": {
-      "ENABLE_FAILED": "WhatsApp hasn't released calls for this number yet. Tap Ask for help on this screen and our team will sort it out.",
+      "ENABLE_FAILED": "WhatsApp hasn't released calls for this number yet. In Account health you can see what's missing and ask our team for help.",
       "ENABLE_SUCCESS": "Done: calls are on. Your customers can now call this number."
     },
     "CHANNEL_PREFERENCES": "Channel Preferences",

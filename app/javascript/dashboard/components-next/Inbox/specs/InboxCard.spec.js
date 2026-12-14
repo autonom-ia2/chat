@@ -138,12 +138,10 @@ describe('InboxCard', () => {
       expect(wrapper.emitted('click')).toHaveLength(1);
     });
 
-    // #3617: não fica pedindo leitura e traz o apagar à vista (no toque não há botão direito).
-    it('drops the unread dot and shows a delete button', async () => {
+    // #3617: traz o apagar à vista (no toque não há botão direito).
+    it('shows a delete button', async () => {
       const wrapper = mountCard(unavailable);
 
-      expect(wrapper.find(UNREAD_DOT).exists()).toBe(false);
-      expect(wrapper.attributes('aria-disabled')).toBe('true');
       expect(wrapper.attributes('role')).toBeUndefined();
       wrapper.findComponent(Button).vm.$emit('click');
       expect(wrapper.emitted('deleteNotification')).toHaveLength(1);

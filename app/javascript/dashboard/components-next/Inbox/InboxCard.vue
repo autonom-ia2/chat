@@ -56,11 +56,9 @@ const isAvailable = computed(
 const meta = computed(() => primaryActor.value?.meta);
 // #935 — o aviso do Guia não é de uma conversa: não tem remetente.
 const assigneeMeta = computed(() => meta.value?.sender || {});
-// Fork (#3617): o aviso de conversa que saiu do alcance não abre nem pode ser lido. Não fica pedindo leitura (o
-// servidor também não o conta) e traz à vista o botão de apagar, que no toque não tem o menu do botão direito.
-const isUnread = computed(
-  () => !props.inboxItem?.readAt && props.inboxItem?.available !== false
-);
+// Fork (#3617): o aviso de conversa que saiu do alcance não abre; o botão de apagar fica à vista (no toque não há o
+// menu do botão direito). Ele continua na contagem, como no upstream (#16895), e some dela ao ser apagado.
+const isUnread = computed(() => !props.inboxItem?.readAt);
 // #3326 — nem o da conexão do WhatsApp: no lugar da foto vai o ícone da caixa, e o texto precisa de uma linha a mais.
 const daConexao = computed(
   () => props.inboxItem?.notificationType === AVISO_DA_CONEXAO
@@ -200,7 +198,6 @@ onBeforeMount(contextMenuActions.close);
 <template>
   <div
     :role="isAvailable ? 'button' : undefined"
-    :aria-disabled="isAvailable ? undefined : 'true'"
     class="flex flex-col w-full gap-1 p-3 transition-all duration-300 ease-in-out"
     :class="{ 'cursor-pointer': isAvailable }"
     @contextmenu="contextMenuActions.open($event)"

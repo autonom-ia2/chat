@@ -142,6 +142,16 @@ describe('WhatsappCallingHealth', () => {
     await wrapper.get('[data-resumo] button').trigger('click');
     expect(wrapper.emitted('refresh')).toHaveLength(1);
 
+    // A manual tomou o lugar da automática; a próxima é marcada quando a resposta chega.
+    vi.advanceTimersByTime(60000);
+    expect(wrapper.emitted('refresh')).toHaveLength(1);
+    await wrapper.setProps({
+      calling: {
+        meta_status: unverified,
+        webhook_subscription: unverified,
+        eligibility: unverified,
+      },
+    });
     vi.advanceTimersByTime(60000);
     expect(wrapper.emitted('refresh')).toHaveLength(2);
   });
@@ -163,5 +173,31 @@ describe('WhatsappCallingHealth', () => {
 
     expect(summary(wrapper)).toContain(`${PREFIX}.SUMMARY.NO_ANSWER_GAVE_UP`);
     expect(wrapper.findComponent(AjudaStub).exists()).toBe(true);
+  });
+
+  it('starts over when the person taps Check now after giving up', async () => {
+    vi.useFakeTimers();
+    const unverified = { status: 'unverified' };
+    const calling = () => ({
+      meta_status: unverified,
+      webhook_subscription: unverified,
+      eligibility: unverified,
+    });
+    const wrapper = mountComponent(calling());
+    for (let i = 0; i < 5; i += 1) {
+      vi.advanceTimersByTime(60000);
+      // eslint-disable-next-line no-await-in-loop
+      await wrapper.setProps({ calling: calling() });
+    }
+    await wrapper.get('[data-resumo] button').trigger('click');
+
+    expect(summary(wrapper)).toContain(`${PREFIX}.SUMMARY.NO_ANSWER`);
+    expect(summary(wrapper)).not.toContain('GAVE_UP');
+  });
+
+  it('ignores an old refusal once Meta has calls on', () => {
+    const wrapper = mountComponent({}, { enableRefused: true });
+
+    expect(summary(wrapper)).toContain(`${PREFIX}.SUMMARY.OK`);
   });
 });

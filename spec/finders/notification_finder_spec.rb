@@ -110,14 +110,6 @@ RSpec.describe NotificationFinder do
       expect(notification_finder.conversation_accessible?(other_conversation.id)).to be(false)
     end
 
-    # #3617: aviso de conversa fora do alcance não abre nem pode ser lido, então não conta.
-    it 'leaves notifications of unreachable conversations out of the unread count' do
-      create(:notification, account: account, user: user, primary_actor: inbox_conversation)
-      create(:notification, account: account, user: user, primary_actor: other_conversation)
-
-      expect(described_class.new(user, account, {}).unread_count).to eq(1)
-    end
-
     it 'drops conversations once the user is removed from the inbox' do
       inbox.inbox_members.find_by(user: user).destroy!
 
