@@ -13,6 +13,10 @@
 #    rodou, ou o processo morreu entre o fim e o job): pede de novo. É o que garante que a mensagem que o texto segurou
 #    durante a ligação não fica sem resposta. Só a ligação que guardou o ponto de partida (Ligacao::DESDE).
 #
+# Quando a ponte morreu (`ponte_parou`), a escrita que ela tinha no meio (a emissão, a proposta) vira resultado tardio
+# incerto antes do fim ruim (Ligacao#o_que_ficou_no_meio, #3759): pode ter entrado, nunca roda de novo, e a equipe
+# confere. O mesmo no caso 3, para a ponte morta na espera das ferramentas do fim (já com `ponte_fim`, sem os tardios).
+#
 # Nos casos 2 e 3, a ligação em que a Ponte ainda espera as ferramentas no fim (Ligacao::TARDIOS_ATE, #3642 A1) fica
 # para a próxima varredura: o turno de depois sairia sem os resultados.
 #
@@ -48,6 +52,8 @@ module Waha::Ligacoes::Ia::SemPonte
 
   def pedir_depois(call)
     Rails.logger.warn("[voz] sem ponte: turno de depois esquecido call=#{call.id}")
+    # A ponte morta na espera do fim (já marcou ponte_fim, não guardou os tardios): a escrita no meio fica incerta (#3759).
+    tratar(call, &:o_que_ficou_no_meio)
     Autonomia::Agents::Voz::DepoisDaLigacao.pedir(call)
   end
 
@@ -65,7 +71,10 @@ module Waha::Ligacoes::Ia::SemPonte
   def sem_sinal(call)
     tratar(call) do |ligacao|
       Rails.logger.warn("[voz] sem ponte: encerrando call=#{call.id}")
-      ligacao.fim_ruim(:ponte_parou) if ligacao.desligar(CAIU)
+      next unless ligacao.desligar(CAIU)
+
+      ligacao.o_que_ficou_no_meio
+      ligacao.fim_ruim(:ponte_parou)
     end
   end
 
@@ -77,6 +86,7 @@ module Waha::Ligacoes::Ia::SemPonte
 
     tratar(call) do |ligacao|
       Rails.logger.warn("[voz] sem ponte: fim que faltou call=#{call.id} motivo=#{motivo}")
+      ligacao.o_que_ficou_no_meio if motivo == :ponte_parou
       ligacao.fim_ruim(motivo)
     end
   end
