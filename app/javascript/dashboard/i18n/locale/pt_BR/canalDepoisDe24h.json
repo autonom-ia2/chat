@@ -168,17 +168,18 @@
       "BOTAO": "Desconectar o celular",
       "PERGUNTA": "Desconectar o celular deste número?",
       "ITEM_1": "Nada mais sai pelo celular. Quem escreveu há mais de 24 horas só pode receber as mensagens prontas que o WhatsApp cobra.",
-      "ITEM_2": "O celular sai de Aparelhos conectados, no WhatsApp Business.",
       "ITEM_3": "O WhatsApp oficial e as conversas continuam como estão.",
-      "ITEM_4": "Para voltar, vai precisar ler o QR Code de novo.",
+      "ITEM_4": "Para voltar, vai precisar ler o QR Code de novo.",
+      "SR_PERDA": "Muda:",
+      "SR_GARANTIA": "Continua:",
       "PAUSAR_TITULO": "Quer parar só por um tempo?",
-      "PAUSAR_TEXTO": "O celular continua conectado e volta sem QR Code.",
+      "PAUSAR_TEXTO": "O celular continua conectado e volta sem QR Code.",
       "PAUSAR": "Só pausar",
       "CONFIRMAR": "Desconectar",
       "CANCELAR": "Não desconectar",
       "DESISTIR": "Desistir de conectar",
       "ITEM_LIGACOES": "As ligações pelo painel param até você conectar o celular de novo.",
-      "PAUSAR_TEXTO_COM_LIGACOES": "O celular continua conectado. Durante a pausa, as ligações pelo painel param. Para voltar, não precisa ler QR Code."
+      "PAUSAR_TEXTO_COM_LIGACOES": "O celular continua conectado. Durante a pausa, as ligações pelo painel param. Para voltar, não precisa ler QR Code."
     },
     "AJUDA": {
       "ASSUNTO": "Ajuda com o celular que responde depois de 24 horas na conta {conta}",
