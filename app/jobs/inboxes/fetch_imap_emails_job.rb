@@ -64,6 +64,16 @@ class Inboxes::FetchImapEmailsJob < MutexApplicationJob
     channel.queda!(motivo)
   end
 
+  # #3794 — o token venceu e a caixa não tem refresh_token: só entrar de novo resolve, então cai na hora, com o motivo de
+  # entrar de novo. Antes ia só para o Sentry, e a caixa parava calada. Relê a caixa: se alguém a reconectou durante esta
+  # leitura, o refresh_token novo já está lá, e a próxima leitura usa: nada é marcado.
+  def sem_refresh_token(channel)
+    Rails.logger.error "[IMAP::FETCH_EMAIL_SERVICE] Missing refresh token for inbox #{channel.inbox.id}"
+    return if channel.reload.provider_config.to_h['refresh_token'].present?
+
+    channel.queda!('acesso_revogado')
+  end
+
   # #3793 PR 7 — a chave da conta foi salva enquanto esta leitura pedia o token com o segredo antigo: a recusa é do
   # segredo velho, e a próxima leitura já usa o novo. Sem isto, a caixa pararia logo depois da renovação.
   def chave_trocada_nesta_leitura?(channel, motivo)
@@ -122,6 +132,9 @@ class Inboxes::FetchImapEmailsJob < MutexApplicationJob
     true
   rescue OAuth2::Error => e
     oauth_recusado(channel, e)
+    false
+  rescue BaseRefreshOauthTokenService::SemRefreshToken
+    sem_refresh_token(channel)
     false
   end
 

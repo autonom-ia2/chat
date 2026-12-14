@@ -13,8 +13,8 @@
 #   ConversaCanal::ConexaoDoEmail::CredencialRecusada (o job descarta): NO/BAD do LOGIN/AUTHENTICATE, mecanismo que a
 #   net-imap não conhece (conferido ANTES do AUTHENTICATE no registro dela, Net::IMAP::SASL.authenticators.mechanism?;
 #   um ArgumentError de dentro da autenticação, como senha nil, é bug e não é recusa), StandardError puro do
-#   Imap::Authentication, refresh_token ausente (RuntimeError puro do
-#   BaseRefreshOauthTokenService) e OAuth 4xx (invalid_grant etc.). BYE, OAuth 5xx, rede e timeout (Timeout::Error,
+#   Imap::Authentication, refresh_token ausente (BaseRefreshOauthTokenService::SemRefreshToken, um RuntimeError) e
+#   OAuth 4xx (invalid_grant etc.). BYE, OAuth 5xx, rede e timeout (Timeout::Error,
 #   Net::OpenTimeout, SocketError) e qualquer erro do SELECT saem como são: o job tenta de novo.
 module ConversaCanal::LidoNaImportacaoDoEmail
   ERROS_AO_FECHAR = [IOError, OpenSSL::SSL::SSLError, SystemCallError, Net::IMAP::Error, Timeout::Error].freeze
@@ -67,6 +67,7 @@ module ConversaCanal::LidoNaImportacaoDoEmail
     case error
     when *RECUSAS_NA_AUTENTICACAO then true
     when OAuth2::Error then RECUSA_DO_OAUTH.cover?(error.response&.status.to_i)
+    when BaseRefreshOauthTokenService::SemRefreshToken then true
     else [RuntimeError, StandardError].include?(error.class)
     end
   end

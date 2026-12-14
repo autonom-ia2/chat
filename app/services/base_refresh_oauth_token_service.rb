@@ -1,9 +1,14 @@
 class BaseRefreshOauthTokenService
+  # #3794 — a caixa não tem refresh_token: só entrar de novo resolve. Continua um RuntimeError, com a mesma mensagem, para
+  # quem já o tratava (agenda, envio).
+  class SemRefreshToken < RuntimeError; end
+
   pattr_initialize [:channel!]
 
   # Additional references: https://gitlab.com/gitlab-org/ruby/gems/gitlab-mail_room/-/blob/master/lib/mail_room/microsoft_graph/connection.rb
+  # #3794 — token guardado vazio também renova: a caixa se conserta sozinha, em vez de parar sem aviso.
   def access_token
-    return provider_config[:access_token] unless access_token_expired?
+    return provider_config[:access_token] if provider_config[:access_token].present? && !access_token_expired?
 
     refreshed_tokens = refresh_tokens
     refreshed_tokens[:access_token]
@@ -23,7 +28,7 @@ class BaseRefreshOauthTokenService
   # Refresh the access tokens using the refresh token
   # Refer: https://github.com/microsoftgraph/msgraph-sample-rubyrailsapp/tree/b4a6869fe4a438cde42b161196484a929f1bee46
   def refresh_tokens
-    raise 'A refresh_token is not available' if provider_config[:refresh_token].blank?
+    raise SemRefreshToken, 'A refresh_token is not available' if provider_config[:refresh_token].blank?
 
     oauth_strategy = build_oauth_strategy
     token_service = build_token_service(oauth_strategy)

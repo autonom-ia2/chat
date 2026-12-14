@@ -242,6 +242,57 @@ RSpec.describe Inboxes::FetchImapEmailsJob do
         expect(imap_email_channel.reauthorization_required?).to be false
       end
 
+      # #3794: o token venceu e não há refresh_token. Antes ia só para o Sentry, e a caixa parava calada.
+      context 'when the mailbox has no refresh token' do
+        before do
+          allow(EmailConexao::ServidorInformado).to receive(:imap).and_return(instance_double(Net::IMAP, disconnect: nil))
+        end
+
+        def sem_refresh_token(access_token:)
+          microsoft_channel.update!(provider_config: { 'access_token' => access_token, 'expires_on' => (Time.zone.now - 3600).to_s })
+        end
+
+        it 'marks the mailbox at once, to sign in again, when the token expired' do
+          sem_refresh_token(access_token: SecureRandom.hex)
+
+          described_class.perform_now(microsoft_channel)
+
+          expect(microsoft_channel.reload.reauthorization_required?).to be true
+          expect(microsoft_channel.motivo_da_queda).to eq('acesso_revogado')
+        end
+
+        it 'marks the mailbox, instead of crashing, when the stored token is blank' do
+          sem_refresh_token(access_token: '')
+          allow(ChatwootExceptionTracker).to receive(:new).and_call_original
+
+          described_class.perform_now(microsoft_channel)
+
+          expect(microsoft_channel.reload.motivo_da_queda).to eq('acesso_revogado')
+          expect(ChatwootExceptionTracker).not_to have_received(:new)
+        end
+
+        it 'warns whoever can fix it once, with the step to sign in again' do
+          sem_refresh_token(access_token: SecureRandom.hex)
+          entrega = instance_double(Autonomia::Guide::Entrega, email_parado!: nil)
+          allow(Autonomia::Guide::Entrega).to receive(:new).and_return(entrega)
+
+          2.times { described_class.perform_now(microsoft_channel) }
+
+          expect(entrega).to have_received(:email_parado!).with(microsoft_channel.inbox, 'acesso_revogado').once
+        end
+
+        it 'does not stop a mailbox reconnected during this read' do
+          allow(Imap::MicrosoftFetchEmailService).to receive(:new) do
+            microsoft_channel.update!(provider_config: microsoft_channel.provider_config.merge('refresh_token' => SecureRandom.hex))
+            raise BaseRefreshOauthTokenService::SemRefreshToken, 'A refresh_token is not available'
+          end
+
+          described_class.perform_now(microsoft_channel)
+
+          expect(microsoft_channel.reload.reauthorization_required?).to be false
+        end
+      end
+
       it 'clears the reason when the mailbox is reconnected' do
         falhar_com(erro_do_oauth(status: 401, codigo: 'invalid_client'))
         microsoft_channel.reauthorized!

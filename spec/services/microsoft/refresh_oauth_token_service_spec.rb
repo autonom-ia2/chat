@@ -73,6 +73,20 @@ RSpec.describe Microsoft::RefreshOauthTokenService do
       end
     end
 
+    # #3794: token guardado vazio, com validade ainda no futuro, renova em vez de devolver vazio.
+    context 'when the stored access token is blank' do
+      it 'fetches a new access token even before the expiry time' do
+        with_modified_env AZURE_APP_ID: SecureRandom.uuid, AZURE_APP_SECRET: SecureRandom.hex do
+          microsoft_channel_with_expired_token.provider_config['access_token'] = ''
+          microsoft_channel_with_expired_token.provider_config['expires_on'] = (Time.zone.now + 3600).to_s
+          microsoft_channel_with_expired_token.save!
+
+          expect(described_class.new(channel: microsoft_channel_with_expired_token).access_token).to eq(new_tokens[:access_token])
+          expect(microsoft_channel_with_expired_token.reload.provider_config['access_token']).to eq(new_tokens[:access_token])
+        end
+      end
+    end
+
     context 'when expiry time is missing' do
       it 'fetches new access token and refresh tokens' do
         with_modified_env AZURE_APP_ID: SecureRandom.uuid, AZURE_APP_SECRET: SecureRandom.hex do
@@ -102,7 +116,7 @@ RSpec.describe Microsoft::RefreshOauthTokenService do
 
         expect do
           described_class.new(channel: microsoft_channel).access_token
-        end.to raise_error(RuntimeError, 'A refresh_token is not available')
+        end.to raise_error(BaseRefreshOauthTokenService::SemRefreshToken, 'A refresh_token is not available')
       end
     end
   end
