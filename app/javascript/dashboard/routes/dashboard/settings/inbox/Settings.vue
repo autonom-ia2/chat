@@ -87,6 +87,7 @@ import {
 } from './canal/partesDoCanal';
 import { ESTADOS, estadoDoCanal } from './canais/estadoDoCanal';
 import { avisoDoEmail } from './canal/avisoDoEmail';
+import { quemResolve } from './canais/quemResolve';
 import { pedeQuemResolve } from './canais/useConsertoDoCanal';
 import {
   CANAL_SO_PODE_VER,
@@ -629,19 +630,11 @@ export default {
     },
     // "Ana Souza ou Bruno Lima": os administradores da conta, a quem pedir. Até três nomes.
     quemMuda() {
-      const eu = this.$store.getters.getCurrentUserID;
-      const nomes = this.$store.getters['agents/getAgents']
-        .filter(agente => agente.role === 'administrator' && agente.id !== eu)
-        .map(agente => agente.available_name || agente.name)
-        .filter(Boolean);
-      if (!nomes.length) return '';
-      const lista = new Intl.ListFormat(toLocaleTag(this.$i18n.locale), {
-        type: 'disjunction',
-      });
-      if (nomes.length <= 3) return lista.format(nomes);
-      return this.$t('CANAIS_DE_ATENDIMENTO.CANAL.SO_VER.E_MAIS', {
-        nomes: lista.format(nomes.slice(0, 3)),
-        mais: nomes.length - 3,
+      return quemResolve({
+        agentes: this.$store.getters['agents/getAgents'],
+        eu: this.$store.getters.getCurrentUserID,
+        idioma: toLocaleTag(this.$i18n.locale),
+        t: (chave, valores) => this.$t(chave, valores),
       });
     },
     // O pedido pronto, por e-mail, ao primeiro administrador da lista: quem só vê toca e escreve.

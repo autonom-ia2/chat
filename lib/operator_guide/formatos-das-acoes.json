@@ -19637,12 +19637,12 @@
     ],
     "origem": [
       "app/controllers/api/v1/accounts/google/authorizations_controller.rb:5",
-      "app/controllers/concerns/email_oauth_authorization.rb:34",
-      "app/controllers/concerns/email_oauth_authorization.rb:32",
-      "app/controllers/concerns/email_oauth_authorization.rb:45",
+      "app/controllers/concerns/email_oauth_authorization.rb:41",
+      "app/controllers/concerns/email_oauth_authorization.rb:39",
+      "app/controllers/concerns/email_oauth_authorization.rb:52",
       "app/controllers/api/v1/accounts/oauth_authorization_controller.rb:19",
-      "app/controllers/concerns/email_oauth_authorization.rb:38",
-      "app/controllers/concerns/email_oauth_authorization.rb:25"
+      "app/controllers/concerns/email_oauth_authorization.rb:45",
+      "app/controllers/concerns/email_oauth_authorization.rb:32"
     ],
     "sem_corpo": false
   },
@@ -21258,13 +21258,13 @@
     ],
     "origem": [
       "app/controllers/api/v1/accounts/microsoft/authorizations_controller.rb:5",
-      "app/controllers/concerns/email_oauth_authorization.rb:34",
-      "app/controllers/concerns/email_oauth_authorization.rb:32",
-      "app/controllers/concerns/email_oauth_authorization.rb:45",
+      "app/controllers/concerns/email_oauth_authorization.rb:41",
+      "app/controllers/concerns/email_oauth_authorization.rb:39",
+      "app/controllers/concerns/email_oauth_authorization.rb:52",
       "app/controllers/api/v1/accounts/oauth_authorization_controller.rb:19",
-      "app/controllers/concerns/email_oauth_authorization.rb:38",
+      "app/controllers/concerns/email_oauth_authorization.rb:45",
       "app/controllers/api/v1/accounts/microsoft/authorizations_controller.rb:6",
-      "app/controllers/concerns/email_oauth_authorization.rb:25"
+      "app/controllers/concerns/email_oauth_authorization.rb:32"
     ],
     "sem_corpo": false
   },

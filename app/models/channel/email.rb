@@ -45,8 +45,9 @@ class Channel::Email < ApplicationRecord
   include Reauthorizable
 
   AUTHORIZATION_ERROR_THRESHOLD = 10
-  # #3794 (D14): até onde a leitura volta depois de uma queda longa.
-  DIAS_MAXIMOS_DE_LEITURA = 30
+  # #3794 (D14): até onde a leitura volta depois de uma queda longa. 90 dias (Rodrigo, 14/12: "recuperar desde 30/10"); a
+  # rodada continua cortada em 500 e-mails novos, e a próxima segue do mesmo ponto.
+  DIAS_MAXIMOS_DE_LEITURA = 90
 
   # TODO: Remove guard once encryption keys become mandatory (target 3-4 releases out).
   if Chatwoot.encryption_configured?
@@ -122,8 +123,19 @@ class Channel::Email < ApplicationRecord
   # do Guia (conversa, sino e push), uma vez por queda. Falha no aviso não impede a marca.
   def prompt_reauthorization!
     caiu = !reauthorization_required?
+    ::Redis::Alfred.set(queda_avisada_key, Time.current.to_i, ex: 1.year.to_i) if caiu
     super
     avisar_a_queda if caiu
+  end
+
+  # #3794 — a caixa que parou antes de o aviso do Guia existir (ou cuja marca veio de outro caminho) recebe o aviso uma
+  # vez, pelo vigia de cada minuto (Inboxes::FetchImapEmailInboxesJob), com o passo do motivo dela (#motivo_da_queda).
+  def avisar_queda_pendente!
+    return unless reauthorization_required?
+    return unless ::Redis::Alfred.set(queda_avisada_key, Time.current.to_i, nx: true, ex: 1.year.to_i)
+
+    # O aviso que falhou solta a trava: o vigia tenta de novo no minuto seguinte.
+    ::Redis::Alfred.delete(queda_avisada_key) unless avisar_a_queda
   end
 
   # #3793 PR 7 (q1) — a leitura falhou de um jeito que volta sozinho (provedor fora, rede, limite de conexões). Guarda só
@@ -138,8 +150,13 @@ class Channel::Email < ApplicationRecord
     Time.zone.at(marca.to_i) if marca.present?
   end
 
+  # A caixa de senha marcada pelo contador antigo (antes do #3798), sem motivo guardado, parou por login recusado: era
+  # o único jeito de ela somar. Com o motivo, ganha o aviso com "Colocar a senha nova", o mesmo cartão na tela e o
+  # reteste de 15 min, que a desmarca sozinho se a senha voltar a passar (#3794).
   def motivo_da_queda
-    ::Redis::Alfred.get(motivo_da_queda_key) if reauthorization_required?
+    return unless reauthorization_required?
+
+    ::Redis::Alfred.get(motivo_da_queda_key).presence || ('login_recusado' if provider.blank?)
   end
 
   # #3715 — o servidor de saída recusou a senha salva (Email::SendOnEmailService). A leitura continua: só as respostas
@@ -191,16 +208,18 @@ class Channel::Email < ApplicationRecord
   end
 
   # #3794 (D14) — quantos dias a leitura volta: desde a última leitura completa, para não perder o que chegou durante
-  # uma queda. Sem marca (caixa nova ou antes deste conserto), 1 dia, como sempre foi.
+  # uma queda. Sem a marca (a caixa parou antes de ela existir, em 12/12), desde o último e-mail que chegou na caixa.
+  # Caixa nova, sem e-mail: 1 dia, como sempre foi.
   def dias_para_ler
-    marca = ::Redis::Alfred.get(ultima_leitura_key)
+    marca = ::Redis::Alfred.get(ultima_leitura_key).presence&.to_i || ultimo_email_recebido_em
     return 1 if marca.blank?
 
-    ((Time.zone.today - Time.zone.at(marca.to_i).to_date).to_i + 1).clamp(1, DIAS_MAXIMOS_DE_LEITURA)
+    ((Time.zone.today - Time.zone.at(marca).to_date).to_i + 1).clamp(1, DIAS_MAXIMOS_DE_LEITURA)
   end
 
   def reauthorized!
     ::Redis::Alfred.delete(motivo_da_queda_key)
+    ::Redis::Alfred.delete(queda_avisada_key)
     ::Redis::Alfred.delete(instavel_key)
     super
   end
@@ -226,8 +245,10 @@ class Channel::Email < ApplicationRecord
     return if inbox.blank?
 
     ::Autonomia::Guide::Entrega.new(account).email_parado!(inbox, motivo)
+    true
   rescue StandardError => e
     Rails.logger.error("[EMAIL] aviso da queda falhou channel_id=#{id}: #{e.class}: #{e.message.to_s[0, 200]}")
+    false
   end
 
   def mudou_o_envio?
@@ -252,6 +273,17 @@ class Channel::Email < ApplicationRecord
 
   def motivo_da_queda_key
     format(::Redis::Alfred::EMAIL_MOTIVO_DA_QUEDA, channel_id: id)
+  end
+
+  def queda_avisada_key
+    format(::Redis::Alfred::EMAIL_QUEDA_AVISADA, channel_id: id)
+  end
+
+  # Sem escopo padrão (o ORDER BY do Message), só o maior created_at dos e-mails que chegaram.
+  def ultimo_email_recebido_em
+    return if inbox.blank?
+
+    Message.unscoped.where(inbox_id: inbox.id, message_type: :incoming).maximum(:created_at)&.to_i
   end
 
   def ensure_forward_to_email

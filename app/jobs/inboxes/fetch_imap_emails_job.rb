@@ -3,6 +3,12 @@ require 'net/imap'
 class Inboxes::FetchImapEmailsJob < MutexApplicationJob
   queue_as :scheduled_jobs
 
+  # Rede, provedor fora ou resposta estranha do servidor: voltam sozinhas, e a caixa só fica instável (#3793 PR 7).
+  FALHAS_PASSAGEIRAS = [
+    *ExceptionList::IMAP_EXCEPTIONS, IOError, OpenSSL::SSL::SSLError, Net::IMAP::NoResponseError, Net::IMAP::BadResponseError,
+    Net::IMAP::InvalidResponseError, Net::IMAP::ResponseParseError, Net::IMAP::ResponseReadError, Net::IMAP::ResponseTooLargeError
+  ].freeze
+
   def perform(channel, interval = 1)
     @inicio = Time.current
     Rails.logger.info "[IMAP::FETCH_EMAIL_SERVICE] Job started for inbox #{channel.inbox.id}"
@@ -14,12 +20,8 @@ class Inboxes::FetchImapEmailsJob < MutexApplicationJob
     login_recusado(channel, e)
   rescue EmailConexao::ServidorInformado::Recusado
     servidor_recusado(channel)
-  rescue *ExceptionList::IMAP_EXCEPTIONS => e
-    Rails.logger.error "Authorization error for email channel - #{channel.inbox.id} : #{e.message}"
-    channel.instavel!
-  rescue IOError, OpenSSL::SSL::SSLError, Net::IMAP::NoResponseError, Net::IMAP::BadResponseError, Net::IMAP::InvalidResponseError,
-         Net::IMAP::ResponseParseError, Net::IMAP::ResponseReadError, Net::IMAP::ResponseTooLargeError => e
-    Rails.logger.error "Error for email channel - #{channel.inbox.id} : #{e.message}"
+  rescue *FALHAS_PASSAGEIRAS => e
+    Rails.logger.error "Error for email channel - #{channel.inbox.id} : #{e.class}: #{e.message}"
     channel.instavel!
   rescue LockAcquisitionError
     Rails.logger.error "Lock failed for #{channel.inbox.id}"
@@ -62,6 +64,16 @@ class Inboxes::FetchImapEmailsJob < MutexApplicationJob
     return channel.authorization_error! unless channel.queda_confirmada?(motivo)
 
     channel.queda!(motivo)
+  end
+
+  # #3794 — o token venceu e a caixa não tem refresh_token: só entrar de novo resolve, então cai na hora, com o motivo de
+  # entrar de novo. Antes ia só para o Sentry, e a caixa parava calada. Relê a caixa: se alguém a reconectou durante esta
+  # leitura, o refresh_token novo já está lá, e a próxima leitura usa: nada é marcado.
+  def sem_refresh_token(channel)
+    Rails.logger.error "[IMAP::FETCH_EMAIL_SERVICE] Missing refresh token for inbox #{channel.inbox.id}"
+    return if channel.reload.provider_config.to_h['refresh_token'].present?
+
+    channel.queda!('acesso_revogado')
   end
 
   # #3793 PR 7 — a chave da conta foi salva enquanto esta leitura pedia o token com o segredo antigo: a recusa é do
@@ -122,6 +134,9 @@ class Inboxes::FetchImapEmailsJob < MutexApplicationJob
     true
   rescue OAuth2::Error => e
     oauth_recusado(channel, e)
+    false
+  rescue BaseRefreshOauthTokenService::SemRefreshToken
+    sem_refresh_token(channel)
     false
   end
 

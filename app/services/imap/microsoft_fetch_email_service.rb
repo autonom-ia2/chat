@@ -1,7 +1,6 @@
 class Imap::MicrosoftFetchEmailService < Imap::BaseFetchEmailService
+  # #3794 — sem o token guardado, a renovação busca um novo (ou a caixa cai com o motivo); nunca devolve nil ao job.
   def fetch_emails
-    return if channel.provider_config['access_token'].blank?
-
     fetch_mail_for_channel
   end
 

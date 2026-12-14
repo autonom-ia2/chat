@@ -162,6 +162,13 @@ RSpec.describe ConversaCanal::ConexaoDoEmail do
       expect { abrir }.to raise_error(recusa)
     end
 
+    it 'refresh_token ausente no meio da renovação (SemRefreshToken, #3794): recusa' do
+      allow(renovacao).to receive(:access_token)
+        .and_raise(BaseRefreshOauthTokenService::SemRefreshToken, 'A refresh_token is not available')
+
+      expect { abrir }.to raise_error(recusa)
+    end
+
     it 'access_token vazio: recusa sem contar erro de autorização na caixa (sem e-mail de reautorização)' do
       channel.update_columns(provider_config: channel.provider_config.merge('access_token' => '')) # rubocop:disable Rails/SkipsModelValidations
 

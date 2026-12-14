@@ -76,6 +76,8 @@ module Redis::RedisKeys
   # #3794 — trava de 15 min entre um teste e outro do login da caixa de senha recusada.
   EMAIL_RETESTE_DO_LOGIN = 'EMAIL_RETESTE_DO_LOGIN:%<channel_id>d'.freeze
   EMAIL_ULTIMA_LEITURA = 'EMAIL_ULTIMA_LEITURA:%<channel_id>d'.freeze
+  # #3794 — o aviso do Guia desta queda já saiu (ou está saindo): o vigia não repete. Some ao reconectar.
+  EMAIL_QUEDA_AVISADA = 'EMAIL_QUEDA_AVISADA:%<channel_id>d'.freeze
   # #3793 PR 7 (q1) — desde quando a leitura da caixa falha de um jeito passageiro, sem nenhuma leitura boa no meio.
   EMAIL_INSTAVEL_DESDE = 'EMAIL_INSTAVEL_DESDE:%<channel_id>d'.freeze
   # #3715 — o servidor de saída da caixa de senha recusou a senha: as respostas não saem (a leitura segue).

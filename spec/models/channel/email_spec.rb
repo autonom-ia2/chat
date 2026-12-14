@@ -50,6 +50,20 @@ RSpec.describe Channel::Email do
       expect(avisos.first.texto).to include('Entrar com a Microsoft')
     end
 
+    # #3794: o aviso leva à tela do canal; quem tem integration_manage sem ver os canais não a abre e não recebe.
+    it 'avisa a função que resolve e abre a tela do canal, e não a que não abre' do
+      com_tela = create(:user, account: conta, role: :agent)
+      sem_tela = create(:user, account: conta, role: :agent)
+      { com_tela => %w[integration_manage inbox_view], sem_tela => %w[integration_manage] }.each do |user, chaves|
+        user.account_users.find_by!(account: conta).update!(custom_role: create(:custom_role, account: conta, permissions: chaves))
+      end
+
+      caixa.queda!('acesso_revogado')
+
+      expect(avisos.where(user: com_tela).count).to eq(1)
+      expect(avisos.where(user: sem_tela)).to be_empty
+    end
+
     it 'diz o passo da senha numa caixa de senha recusada' do
       senha = create(:channel_email, account: conta, imap_enabled: true)
       senha.queda!('login_recusado')
@@ -66,6 +80,58 @@ RSpec.describe Channel::Email do
       expect(avisos.where(user: admin).count).to eq(1)
       expect(avisos.find_by(user: admin).texto).to include('não estão saindo', 'Colocar a senha de envio')
       expect(senha.reauthorization_required?).to be false
+    end
+
+    # #3794: a caixa marcada antes de o aviso existir (pelo contador antigo) recebe o aviso uma vez, pelo vigia.
+    describe '#avisar_queda_pendente!' do
+      def marcar_sem_aviso(canal)
+        Redis::Alfred.set(format(Redis::Alfred::REAUTHORIZATION_REQUIRED, obj_type: 'channel_email', obj_id: canal.id), true)
+      end
+
+      it 'avisa uma vez a caixa marcada sem aviso, com o passo de entrar de novo' do
+        marcar_sem_aviso(caixa)
+
+        2.times { caixa.avisar_queda_pendente! }
+
+        expect(avisos.where(user: admin).count).to eq(1)
+        expect(avisos.find_by(user: admin).texto).to include('Entrar com a Microsoft', caixa.email)
+      end
+
+      it 'tenta de novo no minuto seguinte quando o aviso falhou' do
+        marcar_sem_aviso(caixa)
+        allow(Autonomia::Guide::Entrega).to receive(:new).and_raise('quebrou')
+        caixa.avisar_queda_pendente!
+        allow(Autonomia::Guide::Entrega).to receive(:new).and_call_original
+
+        caixa.avisar_queda_pendente!
+
+        expect(avisos.where(user: admin).count).to eq(1)
+      end
+
+      it 'não repete o aviso da queda que já avisou' do
+        caixa.queda!('acesso_revogado')
+
+        caixa.avisar_queda_pendente!
+
+        expect(avisos.where(user: admin).count).to eq(1)
+      end
+
+      it 'não avisa a caixa que funciona' do
+        caixa.avisar_queda_pendente!
+
+        expect(avisos).to be_empty
+      end
+
+      # A caixa de senha marcada pelo contador antigo, sem motivo, parou por login recusado: o aviso pede a senha nova.
+      it 'avisa a caixa de senha marcada sem motivo com o passo da senha nova' do
+        senha = create(:channel_email, account: conta, imap_enabled: true)
+        marcar_sem_aviso(senha)
+
+        senha.avisar_queda_pendente!
+
+        expect(senha.motivo_da_queda).to eq('login_recusado')
+        expect(avisos.find_by(user: admin).texto).to include('Colocar a senha nova', 'não recebem resposta automática')
+      end
     end
 
     it 'marca a caixa mesmo quando o aviso falha' do

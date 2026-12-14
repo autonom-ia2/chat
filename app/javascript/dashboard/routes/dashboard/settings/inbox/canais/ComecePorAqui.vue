@@ -23,7 +23,7 @@ const exibicao = computed(() => nomeEEndereco(props.caixa));
 const tipo = computed(() =>
   t(`CANAIS_DE_ATENDIMENTO.TIPO.${tipoDoCanal(props.caixa)}`)
 );
-const { frase, conserto } = useConsertoDoCanal(() => props);
+const { frase, conserto, resolver, abrindo } = useConsertoDoCanal(() => props);
 </script>
 
 <template>
@@ -50,12 +50,21 @@ const { frase, conserto } = useConsertoDoCanal(() => props);
       v-if="conserto"
       type="button"
       data-comece-resolver
-      class="inline-flex items-center justify-center gap-2 px-5 text-base font-semibold transition bg-white min-h-12 rounded-xl text-n-heroi shrink-0 hover:bg-white/90 focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-white"
-      @click="router.push(conserto.destino)"
+      :disabled="abrindo"
+      :aria-busy="abrindo"
+      class="inline-flex items-center justify-center gap-2 px-5 text-base font-semibold transition bg-white min-h-12 rounded-xl text-n-heroi shrink-0 hover:bg-white/90 focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-white disabled:cursor-wait disabled:opacity-80"
+      @click="resolver(router)"
     >
-      {{ conserto.rotulo }}
+      {{
+        abrindo ? $t('CANAIS_DE_ATENDIMENTO.CANAL.ABRINDO') : conserto.rotulo
+      }}
       <span
-        class="i-lucide-arrow-right size-5 rtl:rotate-180"
+        :class="
+          abrindo
+            ? 'i-lucide-loader-circle animate-spin'
+            : 'i-lucide-arrow-right rtl:rotate-180'
+        "
+        class="size-5"
         aria-hidden="true"
       />
     </button>

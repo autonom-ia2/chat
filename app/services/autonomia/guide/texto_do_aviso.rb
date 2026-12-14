@@ -44,7 +44,11 @@ class Autonomia::Guide::TextoDoAviso
   def email_parado(inbox, motivo)
     motivo = 'acesso_revogado' unless MOTIVOS_DO_EMAIL.include?(motivo)
     provedor = inbox.channel.try(:microsoft?) ? 'microsoft' : 'google'
-    I18n.with_locale(@locale) { t("email_parado.#{motivo}", caixa: inbox.name, provedor: t("email_parado.provedor.#{provedor}")) }
+    # #3794: o endereço diz com qual conta entrar (a caixa pode ter um nome que não é o e-mail).
+    I18n.with_locale(@locale) do
+      t("email_parado.#{motivo}", caixa: inbox.name, email: conta_do_login(inbox),
+                                  provedor: t("email_parado.provedor.#{provedor}"))
+    end
   end
 
   def whatsapp_api_limite(inbox, estado, fim_ciclo)
@@ -67,6 +71,14 @@ class Autonomia::Guide::TextoDoAviso
   end
 
   private
+
+  # A conta com que se entra de novo, a mesma do botão da tela do canal: no Google com IMAP, o login da caixa (que pode
+  # não ser o endereço dela); nos outros, o endereço.
+  def conta_do_login(inbox)
+    canal = inbox.channel
+    login = canal.try(:imap_login) if canal.try(:provider) == 'google' && canal.try(:imap_enabled)
+    login.presence || canal.try(:email).to_s
+  end
 
   def linha(sinal)
     vigia = sinal[:vigia]

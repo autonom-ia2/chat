@@ -84,8 +84,10 @@ class AccountEmailOauthApp < ApplicationRecord
     Inbox.where(channel_type: 'Channel::Email', channel_id: caixas.select(:id)).order(:name).limit(5).pluck(:name)
   end
 
+  # #3794: a caixa sem access_token guardado, mas com o refresh_token, também é da chave (a leitura renova o token).
   def self.caixas_oauth(account, provider)
-    Channel::Email.where(account_id: account.id, provider: provider).where("provider_config ->> 'access_token' IS NOT NULL")
+    Channel::Email.where(account_id: account.id, provider: provider)
+                  .where("provider_config ->> 'access_token' IS NOT NULL OR provider_config ->> 'refresh_token' <> ''")
   end
 
   def segredo_vence_em_data

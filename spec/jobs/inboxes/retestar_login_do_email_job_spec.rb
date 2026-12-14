@@ -29,10 +29,21 @@ RSpec.describe Inboxes::RetestarLoginDoEmailJob do
 
   it 'does not test a mailbox that fell for another reason' do
     channel.reauthorized!
-    channel.prompt_reauthorization!
+    channel.queda!('servidor_recusado')
 
     described_class.perform_now(channel)
 
     expect(EmailConexao::ServidorInformado).not_to have_received(:imap)
+  end
+
+  # #3794: a caixa de senha marcada pelo contador antigo, sem motivo, parou por login recusado e é testada de novo.
+  it 'retests a password mailbox marked without a reason' do
+    channel.reauthorized!
+    channel.prompt_reauthorization!
+    allow(Imap::Authentication).to receive(:authenticate!)
+
+    described_class.perform_now(channel)
+
+    expect(channel.reauthorization_required?).to be false
   end
 end
