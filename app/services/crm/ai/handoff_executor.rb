@@ -93,13 +93,13 @@ module Crm
         nil
       end
 
-      # #1975: o rastro do pedido NA HORA da decisão, quando a entrega não sai agora (segura ou convida e pode vir horas
-      # depois, ou nunca): a atividade no card com o motivo que o modelo deu (qual problema ficou aberto) e a linha com o
+      # #1975: o rastro do pedido NA HORA da decisão, quando a entrega segura (pode vir horas depois, ou nunca; o convite
+      # já tem a linha dele, com o motivo): a atividade no card com o motivo que o modelo deu (qual problema ficou aberto) e a linha com o
       # id da avaliação. Entregue na hora, a passagem já leva o porquê (#3299). A fila (trigger drain) não decide nada
       # novo, e a conversa que já esperava pelo mesmo pedido não repete a atividade a cada mensagem.
       def pedido_registrado!(entrega)
         return if @trigger == 'drain'
-        return unless %i[segurando convidado].include?(entrega&.status)
+        return unless entrega&.status == :segurando
 
         Crm::ActivityLogger.new(
           card: @card, actor: nil, event_type: 'ai_handoff_requested', conversation: @conversation,

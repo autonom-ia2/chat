@@ -217,7 +217,7 @@ const ACTIVITY_META = {
   // #1975: a IA pediu uma pessoa (na hora da decisão) e a fila tirou um pedido já resolvido.
   ai_handoff_requested: {
     key: 'ACTIVITY_AI_HANDOFF_REQUESTED',
-    icon: 'i-lucide-hand',
+    icon: 'i-lucide-user-round-search',
     tone: 'info',
   },
   ai_handoff_withdrawn: {
@@ -510,7 +510,10 @@ export const useCardHistorico = ({
       // #1975: o motivo que a IA deu (qual problema ficou aberto, ou o que resolveu).
       case 'ai_handoff_requested':
       case 'ai_handoff_withdrawn':
-        return activity.payload?.reason || '';
+      case 'ai_handoff_invite': {
+        const reason = activity.payload?.reason;
+        return reason ? detalhe('ACTIVITY_DETAIL_MOTIVO', { reason }) : '';
+      }
       // Fase D: handoff do agente nativo. Mostra só o destino (membro do inbox ou
       // time); nunca há `reason` no payload (IP oculto).
       case 'autonomia_handoff': {
