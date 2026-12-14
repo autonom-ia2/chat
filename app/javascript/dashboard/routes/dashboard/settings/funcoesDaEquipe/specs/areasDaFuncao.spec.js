@@ -31,7 +31,7 @@ import {
   TUDO_SEM_MEXER,
 } from './quemMonta';
 
-// #2308, especificação 6 e 7: o mapa fechado (26/26 módulos, 62/62 chaves, com a área de ferramentas do #1430 e a Fidelidade do #3100), a recolhida e o Cuidado em três grupos.
+// #2308, especificação 6 e 7: o mapa fechado (27/27 módulos, 63/63 chaves, com a área de ferramentas do #1430, a Fidelidade do #3100 e as Ligações ao vivo do #3890), a recolhida e o Cuidado em três grupos.
 const permissoesDoServidor = () => {
   const fonte = readFileSync(
     resolve(process.cwd(), 'enterprise/app/models/custom_role.rb'),
@@ -47,7 +47,7 @@ const permissoesDoServidor = () => {
 };
 
 describe('mapa das áreas e chaves', () => {
-  it('26/26 módulos têm lugar, sem repetir', () => {
+  it('27/27 módulos têm lugar, sem repetir', () => {
     const lugares = [
       ...LINHAS,
       ...Object.keys(DENTRO_DE),
@@ -55,16 +55,16 @@ describe('mapa das áreas e chaves', () => {
       ...CONDICIONAL,
       ...SO_ADMIN,
     ];
-    expect(lugares).toHaveLength(26);
+    expect(lugares).toHaveLength(27);
     expect(new Set(lugares)).toEqual(new Set(MODULES.map(m => m.key)));
   });
 
-  it('62/62 chaves de CustomRole::PERMISSIONS têm dono, sem repetir', () => {
+  it('63/63 chaves de CustomRole::PERMISSIONS têm dono, sem repetir', () => {
     const donas = Object.values(DONO_DAS_CHAVES).flat();
     const servidor = permissoesDoServidor();
 
-    expect(servidor).toHaveLength(62);
-    expect(donas).toHaveLength(62);
+    expect(servidor).toHaveLength(63);
+    expect(donas).toHaveLength(63);
     expect(new Set(donas)).toEqual(new Set(servidor));
   });
 });
@@ -116,7 +116,7 @@ describe('recolhida de Ajustes (Carla + Atendente)', () => {
     });
   });
 
-  it('para o administrador, Integrações, Equipe e Financeiro entram como as outras', () => {
+  it('para o administrador, Integrações, Equipe, Financeiro e Ligações entram como as outras', () => {
     const areas = areasDaRecolhida({
       giver: ADMIN,
       permissions: atendente,
@@ -125,7 +125,17 @@ describe('recolhida de Ajustes (Carla + Atendente)', () => {
       temFlag: () => false,
     });
     expect(areas.cadeado).toEqual([]);
-    expect(areas.recolhidas).toHaveLength(18);
+    expect(areas.recolhidas).toHaveLength(19);
+  });
+
+  // #3890: ouvir ligações ao vivo é chave de delegação. Quem não é administrador vê a área com cadeado, mesmo tendo a
+  // chave; o administrador vê como as outras.
+  it('Ligações ao vivo: cadeado de delegação para quem não é administrador', () => {
+    const ligacoes = moduleByKey('CALLS');
+    expect(SO_ADMIN).toContain('CALLS');
+    expect(DONO_DAS_CHAVES.CADEADO).toContain('call_listen');
+    expect(travaDoNivel(CARLA, ligacoes, 'view')).toBe('DELEGATION');
+    expect(travaDoNivel(ADMIN, ligacoes, 'view')).toBeNull();
   });
 
   // #1430: a área de ferramentas só entra com a flag agente_ferramentas_delegadas. A chave é de delegação: quem não é

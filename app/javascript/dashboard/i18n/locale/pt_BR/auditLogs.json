@@ -31,7 +31,8 @@
         "AUTOMATION_RULES": "Regras de automação",
         "MACROS": "Macros",
         "CONVERSATION_DELETIONS": "Exclusões de conversas",
-        "MESSAGE_DELETIONS": "Exclusões de mensagens"
+        "MESSAGE_DELETIONS": "Exclusões de mensagens",
+        "CALL_LISTENS": "Escutas de ligações ao vivo"
       },
       "SORT": {
         "NEWEST": "Mais recentes primeiro",
@@ -153,6 +154,12 @@
     },
     "MESSAGE": {
       "DELETE": "{agentName} excluiu uma mensagem na conversa #{conversationId}"
+    },
+    "CALL": {
+      "LISTEN": "{agentName} ouviu ao vivo a ligação da conversa #{conversationId} (atendida por {atendente})",
+      "LISTEN_IA": "{agentName} ouviu ao vivo a ligação da conversa #{conversationId} (atendida pela agente de IA {atendente})",
+      "LISTEN_SEM_ATENDENTE": "{agentName} ouviu ao vivo a ligação da conversa #{conversationId}",
+      "LISTEN_END": "{agentName} parou de ouvir a ligação da conversa #{conversationId} depois de {duracao}"
     }
   }
 }

@@ -68,6 +68,9 @@ export const INTEGRATION_MANAGE_PERMISSION = 'integration_manage';
 // Tokens e chaves (#2027): ver e trocar os segredos que a plataforma gera (HMAC, segredo da caixa da API, assinatura de
 // webhook, token do robô, tokens do CRM, link do Google).
 export const TOKEN_MANAGE_PERMISSION = 'token_manage';
+// Ligações (#3890): ouvir ao vivo, sem falar, a ligação em andamento das caixas que a pessoa vê, pela página Ligações.
+// Quem atende vê quem está ouvindo, e cada escuta vai para o histórico de auditoria. Não implica nenhuma outra chave.
+export const CALL_LISTEN_PERMISSION = 'call_listen';
 // Espelho de CustomRole::DELEGATION_KEYS: só o administrador entrega, ou quem tem grant_above_own.
 export const DELEGATION_KEYS = [
   PEOPLE_MANAGE_PERMISSION,
@@ -79,6 +82,7 @@ export const DELEGATION_KEYS = [
   TOKEN_MANAGE_PERMISSION,
   META_ADS_MANAGE_PERMISSION,
   SALES_VALUE_VIEW_PERMISSION,
+  CALL_LISTEN_PERMISSION,
 ];
 // Chave que só funciona junto com outra: a meta do mês é dinheiro (#2075). Ligar a primeira liga a segunda, e quem não
 // pode entregar a segunda também não entrega a primeira.

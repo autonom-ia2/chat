@@ -6,6 +6,8 @@ import {
   auditLogFiltersFromQuery,
   buildAuditLogRouteQuery,
 } from '../auditlogHelper'; // import the functions
+import en from 'dashboard/i18n/locale/en/auditLogs.json';
+import ptBR from 'dashboard/i18n/locale/pt_BR/auditLogs.json';
 
 describe('Helper functions', () => {
   const agentList = [
@@ -638,5 +640,92 @@ describe('pausar ou ativar anúncio da Meta (#2161)', () => {
     expect(
       generateTranslationPayload(item({ ad_id: '123', status: 'PAUSED' }), [])
     ).toMatchObject({ adName: '123' });
+  });
+});
+
+describe('ouvir ligação ao vivo (#3890)', () => {
+  const agentes = [{ id: 1, name: 'Marina' }];
+  const item = (action, audited_changes) => ({
+    auditable_type: 'Call',
+    action,
+    user_id: 1,
+    auditable_id: 77,
+    audited_changes,
+  });
+  const escuta = (atende, atendeTipo) =>
+    item('listen', {
+      conversation_id: 900,
+      display_id: 123,
+      inbox_id: 5,
+      atende,
+      atende_tipo: atendeTipo,
+    });
+
+  it('uma frase para quem atendia, pessoa ou agente de IA, e outra sem ninguém registrado', () => {
+    expect(generateLogActionKey(escuta('Carla', 'pessoa'))).toBe(
+      'AUDIT_LOGS.CALL.LISTEN'
+    );
+    expect(generateLogActionKey(escuta('Bia', 'agente_ia'))).toBe(
+      'AUDIT_LOGS.CALL.LISTEN_IA'
+    );
+    expect(generateLogActionKey(escuta(null, null))).toBe(
+      'AUDIT_LOGS.CALL.LISTEN_SEM_ATENDENTE'
+    );
+    expect(generateLogActionKey(item('listen_end', { duracao: 1 }))).toBe(
+      'AUDIT_LOGS.CALL.LISTEN_END'
+    );
+  });
+
+  it('leva quem ouviu, o número da conversa e quem atendia', () => {
+    expect(
+      generateTranslationPayload(escuta('Carla', 'pessoa'), agentes)
+    ).toEqual({
+      agentName: 'Marina',
+      id: 77,
+      conversationId: 123,
+      atendente: 'Carla',
+    });
+  });
+
+  it('na saída, leva quanto tempo ouviu em minutos:segundos', () => {
+    const saida = segundos =>
+      generateTranslationPayload(
+        item('listen_end', {
+          conversation_id: 900,
+          display_id: 123,
+          inbox_id: 5,
+          duracao: segundos,
+        }),
+        agentes
+      );
+
+    expect(saida(125)).toEqual({
+      agentName: 'Marina',
+      id: 77,
+      conversationId: 123,
+      duracao: '2:05',
+    });
+    expect(saida(7).duracao).toBe('0:07');
+    expect(saida(3600).duracao).toBe('60:00');
+    expect(saida(undefined).duracao).toBe('0:00');
+  });
+
+  it('tem as frases em en e pt_BR, com os mesmos dados', () => {
+    [en, ptBR].forEach(({ AUDIT_LOGS }) => {
+      ['LISTEN', 'LISTEN_IA', 'LISTEN_SEM_ATENDENTE'].forEach(chave => {
+        expect(AUDIT_LOGS.CALL[chave]).toContain('{conversationId}');
+      });
+      expect(AUDIT_LOGS.CALL.LISTEN).toContain('{atendente}');
+      expect(AUDIT_LOGS.CALL.LISTEN_IA).toContain('{atendente}');
+      expect(AUDIT_LOGS.CALL.LISTEN_END).toContain('{duracao}');
+      expect(AUDIT_LOGS.FILTERS.EVENT_TYPES.CALL_LISTENS).toBeTruthy();
+    });
+  });
+
+  it('o filtro de tipo aceita as escutas', () => {
+    expect(auditLogFiltersFromQuery({ type: 'Call' })).toEqual({
+      page: 1,
+      types: ['Call'],
+    });
   });
 });

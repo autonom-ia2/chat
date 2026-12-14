@@ -90,7 +90,8 @@
       "CONVERSATION_MESSAGE_DELETE": "Delete messages",
       "INTEGRATION_MANAGE": "Manage integrations",
       "TOKEN_MANAGE": "See and rotate tokens and keys",
-      "META_ADS_MANAGE": "Connect and configure Meta ads"
+      "META_ADS_MANAGE": "Connect and configure Meta ads",
+      "CALL_LISTEN": "Listen to live calls"
     },
     "MATRIX": {
       "GROUPS": {
@@ -141,6 +142,12 @@
           "NAME": "Canned responses",
           "HINT": "Everyone uses them while answering",
           "LEVEL_MANAGE": "Creates and edits canned responses."
+        },
+        "CALLS": {
+          "NAME": "Calls",
+          "HINT": "Listen, without speaking, to an ongoing call in the inboxes the person sees",
+          "LEVEL_VIEW": "Listens live, without speaking, to an ongoing call in the inboxes they see. Whoever is on the call sees who is listening, and every listen goes to the audit log.",
+          "LEVEL_LABEL_VIEW": "Listen"
         },
         "CRM": {
           "NAME": "CRM",

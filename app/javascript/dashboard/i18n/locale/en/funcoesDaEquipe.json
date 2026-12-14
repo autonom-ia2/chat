@@ -203,7 +203,8 @@
       "CUSTOM_ROLE_MANAGE": "Change the roles",
       "GRANT_ABOVE_OWN": "Give more than they have",
       "FINANCIAL_VIEW": "See the account costs",
-      "FINANCIAL_MANAGE": "Authorize Meta charges"
+      "FINANCIAL_MANAGE": "Authorize Meta charges",
+      "CALL_LISTEN": "Listen to live calls"
     },
     "MENU": {
       "CONVERSAS": "Conversations",
@@ -215,6 +216,7 @@
       "FIDELIDADE": "Loyalty",
       "ANUNCIOS": "Ads",
       "ROBOS": "AI bots",
+      "LIGACOES": "Calls",
       "COTACOES": "Quotes",
       "RELATORIOS": "Reports",
       "CONFIGURACOES": "Settings"
@@ -348,6 +350,10 @@
       "FINANCE": {
         "NOME": "Finance",
         "NA_FRASE": "the account costs"
+      },
+      "CALLS": {
+        "NOME": "Live calls",
+        "NA_FRASE": "live calls"
       },
       "CUIDADO": {
         "NOME": "Actions that need care"

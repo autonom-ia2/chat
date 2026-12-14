@@ -203,7 +203,8 @@
       "CUSTOM_ROLE_MANAGE": "Mudar as funções",
       "GRANT_ABOVE_OWN": "Dar mais do que tem",
       "FINANCIAL_VIEW": "Ver os custos da conta",
-      "FINANCIAL_MANAGE": "Autorizar as cobranças da Meta"
+      "FINANCIAL_MANAGE": "Autorizar as cobranças da Meta",
+      "CALL_LISTEN": "Ouvir ligações ao vivo"
     },
     "MENU": {
       "CONVERSAS": "Conversas",
@@ -215,6 +216,7 @@
       "FIDELIDADE": "Fidelidade",
       "ANUNCIOS": "Anúncios",
       "ROBOS": "Robôs de IA",
+      "LIGACOES": "Ligações",
       "COTACOES": "Cotações",
       "RELATORIOS": "Relatórios",
       "CONFIGURACOES": "Configurações"
@@ -348,6 +350,10 @@
       "FINANCE": {
         "NOME": "Financeiro",
         "NA_FRASE": "os custos da conta"
+      },
+      "CALLS": {
+        "NOME": "Ligações ao vivo",
+        "NA_FRASE": "as ligações ao vivo"
       },
       "CUIDADO": {
         "NOME": "Ações que pedem cuidado"

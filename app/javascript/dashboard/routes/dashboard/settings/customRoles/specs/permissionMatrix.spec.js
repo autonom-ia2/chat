@@ -142,6 +142,63 @@ describe('permissionMatrix', () => {
     });
   });
 
+  // #3890: Ligações, com um nível só ("Ouvir"): ouvir ao vivo, sem falar, a ligação das caixas que a pessoa vê.
+  // Chave protegida: só o administrador entrega, e nenhum perfil pronto a traz.
+  describe('calls', () => {
+    const calls = moduleByKey('CALLS');
+
+    it('lives in service with one level, "Ouvir", storing call_listen', () => {
+      const group = MODULE_GROUPS.find(g => g.key === 'SERVICE');
+
+      expect(group.modules.map(module => module.key)).toContain('CALLS');
+      expect(levelSlots(calls)).toEqual([LEVELS.NONE, LEVELS.VIEW, null]);
+      expect(setLevel(calls, LEVELS.VIEW, [])).toEqual(['call_listen']);
+      expect(getLevel(calls, ['call_listen'])).toBe(LEVELS.VIEW);
+      expect(
+        setLevel(calls, LEVELS.NONE, ['call_listen', 'inbox_view'])
+      ).toEqual(['inbox_view']);
+      expect(levelLabelKey(calls, LEVELS.VIEW)).toBe(
+        'CUSTOM_ROLE.MATRIX.MODULES.CALLS.LEVEL_LABEL_VIEW'
+      );
+    });
+
+    it('is a delegation key, handed out by no profile', () => {
+      expect(DELEGATION_KEYS).toContain('call_listen');
+      PROFILES.forEach(profile => {
+        expect(profilePermissions(profile.key)).not.toContain('call_listen');
+      });
+    });
+
+    it('locks the level even for whoever holds it, unless they are an administrator', () => {
+      const giver = permissions => ({ isAdmin: false, permissions });
+      expect(
+        keyLockReason(
+          giver(['custom_role_manage', 'call_listen']),
+          'call_listen'
+        )
+      ).toBe('DELEGATION');
+      expect(
+        keyLockReason(
+          giver(['custom_role_manage', 'grant_above_own']),
+          'call_listen'
+        )
+      ).toBeNull();
+      expect(
+        keyLockReason({ isAdmin: true, permissions: [] }, 'call_listen')
+      ).toBeNull();
+    });
+
+    it('has every text of the row in en and pt_BR', () => {
+      [en, ptBR].forEach(({ CUSTOM_ROLE }) => {
+        const texts = CUSTOM_ROLE.MATRIX.MODULES.CALLS;
+        ['NAME', 'HINT', 'LEVEL_VIEW', 'LEVEL_LABEL_VIEW'].forEach(field =>
+          expect(texts[field]).toBeTruthy()
+        );
+        expect(CUSTOM_ROLE.PERMISSIONS.CALL_LISTEN).toBeTruthy();
+      });
+    });
+  });
+
   // #2070: Anúncios da Meta ganha "Editar" (meta_ads_manage): conectar, configurar, desconectar e agir sobre o
   // consultor. Chave protegida: só o administrador entrega, e nenhum perfil pronto a traz.
   describe('meta ads', () => {
@@ -679,6 +736,7 @@ describe('permissionMatrix', () => {
     'integration_manage',
     'token_manage',
     'sales_value_view',
+    'call_listen',
   ];
   const known = MODULES.flatMap(module => [
     ...Object.values(module.levels || {}),
@@ -686,8 +744,8 @@ describe('permissionMatrix', () => {
     ...(module.type === 'conversations' ? ['conversation_manage'] : []),
   ]);
 
-  it('covers exactly the 62 server keys between the matrix and the keys outside it', () => {
-    expect(SERVER_KEYS).toHaveLength(62);
+  it('covers exactly the 63 server keys between the matrix and the keys outside it', () => {
+    expect(SERVER_KEYS).toHaveLength(63);
     expect(known.filter(key => KEYS_OUTSIDE_MATRIX.includes(key))).toEqual([]);
     expect([...new Set([...known, ...KEYS_OUTSIDE_MATRIX])].sort()).toEqual(
       [...SERVER_KEYS].sort()
