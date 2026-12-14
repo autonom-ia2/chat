@@ -35,10 +35,16 @@ class Api::V1::Accounts::Whatsapp::AuthorizationsController < Api::V1::Accounts:
   def process_embedded_signup
     service = Whatsapp::EmbeddedSignupService.new(
       account: Current.account,
-      params: params.permit(:code, :business_id, :waba_id, :phone_number_id, :is_coexistence, :signup_event, :signup_version).to_h.symbolize_keys,
+      params: signup_params,
       inbox_id: params[:inbox_id]
     )
     service.perform
+  end
+
+  # #3829: messaging_account_ids is Embedded Signup v5's name for waba_id (EmbeddedSignupService.waba_id_from).
+  def signup_params
+    params.permit(:code, :business_id, :waba_id, :phone_number_id, :is_coexistence, :signup_event, :signup_version,
+                  messaging_account_ids: []).to_h.symbolize_keys
   end
 
   def fetch_and_validate_inbox
@@ -94,7 +100,7 @@ class Api::V1::Accounts::Whatsapp::AuthorizationsController < Api::V1::Accounts:
   def validate_embedded_signup_params!
     missing_params = []
     missing_params << 'code' if params[:code].blank?
-    missing_params << 'waba_id' if params[:waba_id].blank?
+    missing_params << 'waba_id' if Whatsapp::EmbeddedSignupService.waba_id_from(signup_params).blank?
 
     return if missing_params.empty?
 

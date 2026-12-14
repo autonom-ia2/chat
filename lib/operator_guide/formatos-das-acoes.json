@@ -22533,6 +22533,9 @@
         "tipo_pela_leitura": "nome"
       },
       "is_coexistence": {},
+      "messaging_account_ids": {
+        "tipo": "lista"
+      },
       "phone_number_id": {},
       "signup_event": {},
       "signup_version": {},
@@ -22542,12 +22545,11 @@
     "controller": "api/v1/accounts/whatsapp/authorizations#create",
     "origem": [
       "app/controllers/api/v1/accounts/whatsapp/authorizations_controller.rb:13",
-      "app/controllers/api/v1/accounts/whatsapp/authorizations_controller.rb:38",
+      "app/controllers/api/v1/accounts/whatsapp/authorizations_controller.rb:46",
       "app/controllers/api/v1/accounts/whatsapp/authorizations_controller.rb:39",
-      "app/controllers/api/v1/accounts/whatsapp/authorizations_controller.rb:97",
-      "app/controllers/api/v1/accounts/whatsapp/authorizations_controller.rb:96",
+      "app/controllers/api/v1/accounts/whatsapp/authorizations_controller.rb:102",
       "app/controllers/api/v1/accounts/whatsapp/authorizations_controller.rb:28",
-      "app/controllers/api/v1/accounts/whatsapp/authorizations_controller.rb:45"
+      "app/controllers/api/v1/accounts/whatsapp/authorizations_controller.rb:51"
     ],
     "sem_corpo": false
   },

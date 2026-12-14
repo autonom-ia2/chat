@@ -133,6 +133,30 @@ describe Whatsapp::EmbeddedSignupService do
         coexistence_service = described_class.new(account: account, params: params.except(:business_id))
         expect { coexistence_service.perform }.not_to raise_error
       end
+
+      it 'raises the same missing waba_id error when v5 lists several messaging accounts (#3829)' do
+        several = params.except(:waba_id).merge(messaging_account_ids: %w[waba_a waba_b])
+        expect { described_class.new(account: account, params: several).perform }
+          .to raise_error(ArgumentError, 'Required parameters are missing: waba_id')
+      end
+    end
+
+    context 'with an Embedded Signup v5 FINISH (messaging_account_ids, #3829)' do
+      let(:v5_params) { params.except(:waba_id).merge(messaging_account_ids: [params[:waba_id]]) }
+
+      it 'connects with the only messaging account as the WABA' do
+        described_class.new(account: account, params: v5_params).perform
+
+        expect(Whatsapp::PhoneInfoService).to have_received(:new)
+          .with(params[:waba_id], params[:phone_number_id], access_token, expected_phone_number: anything)
+        expect(Whatsapp::ChannelCreationService).to have_received(:new)
+          .with(account, { waba_id: params[:waba_id], business_name: 'Test Business' }, phone_info, access_token)
+      end
+
+      it 'connects a v5 coexistence completion that carries no waba_id' do
+        coexistence = v5_params.except(:business_id).merge(is_coexistence: true)
+        expect { described_class.new(account: account, params: coexistence).perform }.not_to raise_error
+      end
     end
 
     context 'when service fails' do
