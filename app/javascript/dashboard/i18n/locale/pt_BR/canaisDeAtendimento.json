@@ -1231,21 +1231,29 @@
           "ENDERECO_NAO_SALVOU": "Não deu para salvar o endereço novo. Continua {antes}. Pode ser a internet."
         },
         "BOTAO": {
-          "TITULO": "O botão do chat no site",
-          "APOIO": "O canto e o jeito do botão vão dentro do código. Se mudar aqui, mande o código de novo para quem cuida do site.",
+          "TITULO": "Botão do chat no site",
           "ONDE": "Onde fica o botão",
           "ESQUERDA": "Canto esquerdo",
           "DIREITA": "Canto direito",
           "JEITO": "Jeito do botão",
           "REDONDO": "Redondo",
-          "REDONDO_APOIO": "Só o ícone do chat.",
           "COM_TEXTO": "Com texto",
-          "COM_TEXTO_APOIO": "O ícone e uma frase curta.",
           "TEXTO": "Texto do botão",
-          "TEXTO_EXEMPLO": "Fale com a gente",
-          "COLE_DE_NOVO": "Mudou o botão. No site, ele só muda depois que quem cuida do site colar o código novo.",
-          "APOIO_SO_VER": "O código sai com o botão assim. Se no site está diferente, peça a quem cuida da conta para mandar o código de novo.",
-          "MANDAR_DE_NOVO": "Mandar o código de novo"
+          "MANDAR_DE_NOVO": "Mandar o código de novo",
+          "O_BOTAO": "Botão do chat no site",
+          "SALVO": "Salvo. Quem abrir seu site agora já vê o botão assim.",
+          "RESUMO_COM_TEXTO": "Com o texto “{texto}”, {canto}",
+          "NO_NAVEGADOR": "Seu site pode estar com o botão assim: {escolha}.",
+          "NO_NAVEGADOR_APOIO": "Essa escolha foi feita antes, neste computador. Quer usar a mesma aqui?",
+          "USAR_ESTA": "Usar essa escolha",
+          "DEIXAR": "Não, manter a de baixo",
+          "NAO_MUDOU": "Não mudou no site?",
+          "NAO_MUDOU_APOIO": "O código que está no seu site pode ser o antigo, que traz o botão escrito nele. Aí o site não muda por aqui. Mande o código novo uma vez para quem cuida do site. Depois disso, o que você escolher aqui aparece no site.",
+          "NAO_MUDOU_SO_VER": "O código que está no seu site pode ser o antigo, que traz o botão escrito nele. Aí o site não muda por aqui. Mandar o código novo uma vez para quem cuida do site resolve.",
+          "NO_CANTO_ESQUERDO": "no canto esquerdo",
+          "NO_CANTO_DIREITO": "no canto direito",
+          "RESUMO_REDONDO": "Redondo, {canto}",
+          "TEXTO_PADRAO": "Fale conosco no chat"
         },
         "MANDAR": {
           "EMAIL_DE_QUEM": "E-mail de quem cuida do site",
@@ -1268,7 +1276,7 @@
         "APARENCIA": {
           "TITULO": "Como o chat aparece",
           "APOIO": "Tudo aqui salva sozinho. O chat que já está no seu site muda junto, sem mexer no código.",
-          "APOIO_SO_VER": "A cor, o título, a frase e o tempo de resposta do chat.",
+          "APOIO_SO_VER": "A cor, o título, a frase, o botão e o tempo de resposta do chat.",
           "COR": "Cor",
           "OUTRA_COR": "Outra cor",
           "CORES": {
@@ -1363,8 +1371,8 @@
           "SEM_TITULO": "Oi! Como podemos ajudar?",
           "COMECAR": "Começar a conversa",
           "ESCREVA": "Escreva sua mensagem…",
-          "BOTAO_SO_COM_CODIGO": "No site, o botão muda depois do código novo.",
-          "TEXTO_NAO_SALVO": "No site, ainda está o texto de antes."
+          "TEXTO_NAO_SALVO": "No site, ainda está o texto de antes.",
+          "BOTAO_NAO_SALVO": "No site, ainda está o botão de antes."
         },
         "LIGADO": "Ligado",
         "DESLIGADO": "Desligado",
@@ -1380,7 +1388,8 @@
           "PERGUNTAS": "as perguntas",
           "OS_DOIS": "o título, a frase e as perguntas",
           "TITULO_TRADUCAO": "No site, as perguntas ainda aparecem em inglês.",
-          "APOIO_TRADUCAO": "Aqui elas já estão em português. Toque em Salvar e sair para o cliente ver assim."
+          "APOIO_TRADUCAO": "Aqui elas já estão em português. Toque em Salvar e sair para o cliente ver assim.",
+          "TEXTO_DO_BOTAO": "o texto do botão"
         }
       },
       "VISAO": {

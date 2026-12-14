@@ -1,4 +1,5 @@
 import {
+  getBubbleSettings,
   getBubbleView,
   getWidgetStyle,
   isExpandedView,
@@ -34,5 +35,42 @@ describe('#isFlatWidgetStyle', () => {
     expect(isFlatWidgetStyle('')).toEqual(false);
     expect(isFlatWidgetStyle('standard')).toEqual(false);
     expect(isFlatWidgetStyle('flat')).toEqual(true);
+  });
+});
+
+describe('#getBubbleSettings', () => {
+  const canal = {
+    bubblePosition: 'left',
+    bubbleType: 'expanded_bubble',
+    launcherTitle: 'Fale com a gente',
+  };
+
+  it('uses the button saved on the channel when the site did not write one', () => {
+    expect(getBubbleSettings({}, canal)).toEqual({
+      position: 'left',
+      type: 'expanded_bubble',
+      launcherTitle: 'Fale com a gente',
+    });
+    expect(getBubbleSettings(undefined, canal).position).toEqual('left');
+  });
+
+  it('keeps what the site wrote in chatwootSettings above the channel', () => {
+    expect(
+      getBubbleSettings(
+        { position: 'right', type: 'standard', launcherTitle: 'Oi' },
+        canal
+      )
+    ).toEqual({ position: 'right', type: 'standard', launcherTitle: 'Oi' });
+  });
+
+  it('falls back to the old defaults with nothing on either side', () => {
+    expect(getBubbleSettings()).toEqual({
+      position: 'right',
+      type: 'standard',
+      launcherTitle: '',
+    });
+    expect(getBubbleSettings({ position: 'top' }, {}).position).toEqual(
+      'right'
+    );
   });
 });

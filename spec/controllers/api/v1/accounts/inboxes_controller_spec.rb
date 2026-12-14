@@ -919,6 +919,22 @@ RSpec.describe 'Inboxes API', type: :request do
         expect(response.parsed_body['name']).to eq 'new test inbox'
       end
 
+      # #3753: o botão do chat no site salva no canal e volta no JSON da caixa.
+      it 'updates the chat button of a website inbox' do
+        web_widget = create(:channel_widget, account: account)
+
+        patch "/api/v1/accounts/#{account.id}/inboxes/#{web_widget.inbox.id}",
+              headers: admin.create_new_auth_token,
+              params: { channel: { bubble_position: 'left', bubble_type: 'expanded_bubble', launcher_title: 'Fale conosco' } },
+              as: :json
+
+        expect(response).to have_http_status(:success)
+        expect(web_widget.reload).to have_attributes(bubble_position: 'left', bubble_type: 'expanded_bubble',
+                                                     launcher_title: 'Fale conosco')
+        expect(response.parsed_body).to include('bubble_position' => 'left', 'bubble_type' => 'expanded_bubble',
+                                                'launcher_title' => 'Fale conosco')
+      end
+
       it 'updates api inbox when administrator' do
         api_channel = create(:channel_api, account: account)
         api_inbox = create(:inbox, channel: api_channel, account: account)

@@ -2,6 +2,7 @@
 // #3669 — "Como o chat aparece": tudo salva sozinho, com "Salvo · Desfazer" — a cor e o tempo de resposta na hora; o
 // título e a frase quando a pessoa sai do campo. Na frente, só as cores e uma linha com o texto; o texto abre em "Mudar o
 // texto" e o tempo de resposta fica recolhido. O chat que já está no site lê tudo do servidor: muda sem colar o código.
+// #3753 — o botão do chat no site (canto, jeito e texto) entra aqui também, recolhido, pelo slot "botao" (BotaoDoChat).
 import { computed, onBeforeUnmount, ref, useId, watch } from 'vue';
 import { useI18n } from 'vue-i18n';
 import ChoiceSelect from 'dashboard/components-next/choice-select/ChoiceSelect.vue';
@@ -437,6 +438,9 @@ defineExpose({ pendente, salvarPendente, esperarSalvar: () => emCurso });
         @tentar-de-novo="tentarTextosDeNovo"
       />
     </div>
+
+    <!-- O botão do chat no site: raro, recolhido, como o tempo de resposta logo abaixo. -->
+    <slot name="botao" />
 
     <!-- O tempo de resposta: raro, recolhido; abre para baixo, como os outros. -->
     <div class="-mt-2">

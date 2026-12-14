@@ -72,6 +72,10 @@ if resource.web_widget?
   json.pre_chat_form_enabled resource.channel.try(:pre_chat_form_enabled)
   json.pre_chat_form_options resource.channel.try(:pre_chat_form_options)
   json.continuity_via_email resource.channel.try(:continuity_via_email)
+  # #3753: o botão do chat no site (canto, jeito e texto), guardado no canal.
+  json.bubble_position resource.channel.bubble_position
+  json.bubble_type resource.channel.bubble_type
+  json.launcher_title resource.channel.launcher_title
 end
 
 ## Facebook Attributes

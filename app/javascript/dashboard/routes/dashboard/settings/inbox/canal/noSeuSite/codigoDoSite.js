@@ -1,6 +1,7 @@
 // #3669 — "No seu site": o código que vai no site e a mensagem que leva o código a quem cuida dele.
-// Onde fica o botão, o jeito do botão e o texto dele não ficam no servidor (#3753): vão escritos no próprio código, como
-// na tela de sempre (Widget.vue), e ficam guardados neste navegador. Mudou algum deles, o código a colar muda junto.
+// #3753 — o botão do chat (canto, jeito e texto) fica no canal, e o código vai sem ele: o chat do site lê do servidor.
+// A tela de antes guardava a escolha só neste navegador (LocalStorage) e a escrevia no código. Se a escolha guardada aqui
+// é outra que a do canal, a tela oferece usá-la uma vez (o site pode estar com ela no código); depois, esquece.
 import { LOCAL_STORAGE_KEYS } from 'dashboard/constants/localStorage';
 import { LocalStorage } from 'shared/helpers/localStorage';
 
@@ -13,27 +14,34 @@ export const BOTAO_PADRAO = {
 const chaveDoBotao = idDoCanal =>
   `${LOCAL_STORAGE_KEYS.WIDGET_BUILDER}${idDoCanal}`;
 
-export const lerBotao = idDoCanal => ({
-  ...BOTAO_PADRAO,
-  ...(LocalStorage.get(chaveDoBotao(idDoCanal)) || {}),
+// O botão como o canal guarda (o mesmo formato do window.chatwootSettings).
+export const botaoDoCanal = inbox => ({
+  position: inbox.bubble_position === 'left' ? 'left' : 'right',
+  type:
+    inbox.bubble_type === 'expanded_bubble' ? 'expanded_bubble' : 'standard',
+  launcherTitle: inbox.launcher_title || '',
 });
 
-export const guardarBotao = (idDoCanal, botao) =>
-  LocalStorage.set(chaveDoBotao(idDoCanal), botao);
+// O texto só aparece no botão com texto: no redondo, um texto guardado não muda nada.
+export const mesmoBotao = (um, outro) =>
+  um.position === outro.position &&
+  um.type === outro.type &&
+  (um.type !== 'expanded_bubble' ||
+    (um.launcherTitle || '').trim() === (outro.launcherTitle || '').trim());
 
-// O mesmo encaixe do Widget.vue: as opções do botão entram logo depois da primeira "<script>", achada no texto (e não pela
-// posição, que depende do recuo do servidor). `linhaDasOpcoes` é o texto já traduzido de
-// INBOX_MGMT.WIDGET_BUILDER.SCRIPT_SETTINGS.
-const ABRE_SCRIPT = '<script>';
-export const codigoComBotao = (script, linhaDasOpcoes) => {
-  if (!script) return '';
-  const inicio = script.indexOf(ABRE_SCRIPT);
-  if (inicio < 0) return script;
-  const depois = inicio + ABRE_SCRIPT.length;
-  return (
-    script.substring(0, depois) + linhaDasOpcoes + script.substring(depois)
-  );
+// O que este navegador guardou para o canal, ou null.
+export const lerBotaoDoNavegador = idDoCanal => {
+  const guardado = LocalStorage.get(chaveDoBotao(idDoCanal));
+  if (!guardado || typeof guardado !== 'object') return null;
+  return botaoDoCanal({
+    bubble_position: guardado.position,
+    bubble_type: guardado.type,
+    launcher_title: guardado.launcherTitle,
+  });
 };
+
+export const esquecerBotaoDoNavegador = idDoCanal =>
+  LocalStorage.remove(chaveDoBotao(idDoCanal));
 
 export const linkDoEmail = ({ para, assunto, corpo }) =>
   `mailto:${para.trim()}?subject=${encodeURIComponent(assunto)}&body=${encodeURIComponent(corpo)}`;

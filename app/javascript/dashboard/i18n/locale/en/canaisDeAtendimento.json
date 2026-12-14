@@ -1231,21 +1231,29 @@
           "ENDERECO_NAO_SALVOU": "Couldn't save the new address. It's still {antes}. It may be the internet."
         },
         "BOTAO": {
-          "TITULO": "The chat button on the site",
-          "APOIO": "The corner and the style of the button go inside the code. If you change them here, send the code again to whoever takes care of the site.",
+          "TITULO": "Chat button on the site",
           "ONDE": "Where the button sits",
           "ESQUERDA": "Left corner",
           "DIREITA": "Right corner",
           "JEITO": "Button style",
           "REDONDO": "Round",
-          "REDONDO_APOIO": "Just the chat icon.",
           "COM_TEXTO": "With text",
-          "COM_TEXTO_APOIO": "The icon and a short phrase.",
           "TEXTO": "Button text",
-          "TEXTO_EXEMPLO": "Talk to us",
-          "COLE_DE_NOVO": "The button changed. On the site, it only changes after whoever takes care of the site pastes the new code.",
-          "APOIO_SO_VER": "The code comes out with the button like this. If the site shows it differently, ask whoever takes care of the account to send the code again.",
-          "MANDAR_DE_NOVO": "Send the code again"
+          "MANDAR_DE_NOVO": "Send the code again",
+          "O_BOTAO": "Chat button on the site",
+          "SALVO": "Saved. Anyone who opens your site now sees the button this way.",
+          "RESUMO_COM_TEXTO": "With the text “{texto}”, {canto}",
+          "NO_NAVEGADOR": "Your site may have the button like this: {escolha}.",
+          "NO_NAVEGADOR_APOIO": "This choice was made before, on this computer. Do you want to use the same one here?",
+          "USAR_ESTA": "Use that choice",
+          "DEIXAR": "No, keep the one below",
+          "NAO_MUDOU": "Didn’t change on the site?",
+          "NAO_MUDOU_APOIO": "The code on your site may be the old one, which has the button written in it. Then the site doesn’t change from here. Send the new code once to whoever takes care of the site. After that, what you choose here shows on the site.",
+          "NAO_MUDOU_SO_VER": "The code on your site may be the old one, which has the button written in it. Then the site doesn’t change from here. Sending the new code once to whoever takes care of the site fixes it.",
+          "NO_CANTO_ESQUERDO": "in the left corner",
+          "NO_CANTO_DIREITO": "in the right corner",
+          "RESUMO_REDONDO": "Round, {canto}",
+          "TEXTO_PADRAO": "Chat with us"
         },
         "MANDAR": {
           "EMAIL_DE_QUEM": "Email of whoever runs the site",
@@ -1268,7 +1276,7 @@
         "APARENCIA": {
           "TITULO": "How the chat looks",
           "APOIO": "Everything here saves by itself. The chat already on your site changes too, with no code to touch.",
-          "APOIO_SO_VER": "The chat's color, title, phrase and reply time.",
+          "APOIO_SO_VER": "The chat’s color, title, phrase, button and reply time.",
           "COR": "Color",
           "OUTRA_COR": "Other color",
           "CORES": {
@@ -1363,8 +1371,8 @@
           "SEM_TITULO": "Hi! How can we help?",
           "COMECAR": "Start the conversation",
           "ESCREVA": "Type your message…",
-          "BOTAO_SO_COM_CODIGO": "On the site, the button changes after the new code.",
-          "TEXTO_NAO_SALVO": "On the site, the previous text is still there."
+          "TEXTO_NAO_SALVO": "On the site, the previous text is still there.",
+          "BOTAO_NAO_SALVO": "On the site, the previous button is still there."
         },
         "LIGADO": "On",
         "DESLIGADO": "Off",
@@ -1380,7 +1388,8 @@
           "PERGUNTAS": "the questions",
           "OS_DOIS": "the title, the line and the questions",
           "TITULO_TRADUCAO": "On the site, the questions still show in English.",
-          "APOIO_TRADUCAO": "Here they are already in Portuguese. Tap Save and leave for the customer to see them this way."
+          "APOIO_TRADUCAO": "Here they are already in Portuguese. Tap Save and leave for the customer to see them this way.",
+          "TEXTO_DO_BOTAO": "the button text"
         }
       },
       "VISAO": {

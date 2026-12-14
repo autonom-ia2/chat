@@ -12,3 +12,16 @@ export const isFlatWidgetStyle = style => style === 'flat';
 
 export const getDarkMode = darkMode =>
   DARK_MODE.includes(darkMode) ? darkMode : DARK_MODE[0];
+
+// #3753 — o botão do chat (canto, jeito e texto) fica no canal e chega com o chat. O que o código do site escreveu em
+// window.chatwootSettings continua valendo por cima: quem já configurou por lá não vê o botão mudar sozinho.
+export const getBubbleSettings = (siteSettings, channelConfig) => {
+  const site = siteSettings || {};
+  const canal = channelConfig || {};
+  return {
+    position:
+      (site.position ?? canal.bubblePosition) === 'left' ? 'left' : 'right',
+    type: getBubbleView(site.type ?? canal.bubbleType),
+    launcherTitle: site.launcherTitle || canal.launcherTitle || '',
+  };
+};

@@ -16,8 +16,8 @@ const props = defineProps({
   posicao: { type: String, default: 'right' },
   jeito: { type: String, default: 'standard' },
   textoDoBotao: { type: String, default: '' },
-  // O botão desenhado aqui ainda não está no site: só depois do código novo colado.
-  botaoSoComCodigoNovo: { type: Boolean, default: false },
+  // O botão novo não salvou: a prévia o mostra, e avisa que no site ainda está o de antes (#3753).
+  botaoNaoSalvo: { type: Boolean, default: false },
   // O texto novo não salvou: a prévia o mostra, e avisa que no site ainda está o de antes.
   textoNaoSalvo: { type: Boolean, default: false },
 });
@@ -108,15 +108,15 @@ const comTexto = computed(
       {{ $t('CANAIS_DE_ATENDIMENTO.CANAL.SITE.PREVIA.TEXTO_NAO_SALVO') }}
     </p>
     <p
-      v-if="botaoSoComCodigoNovo"
+      v-if="botaoNaoSalvo"
       class="flex items-start gap-2 m-0 text-xs text-n-amber-11"
-      data-botao-so-com-codigo-novo
+      data-botao-nao-salvo
     >
       <span
-        class="i-lucide-refresh-cw size-3.5 shrink-0 mt-0.5"
+        class="i-lucide-circle-alert size-3.5 shrink-0 mt-0.5"
         aria-hidden="true"
       />
-      {{ $t('CANAIS_DE_ATENDIMENTO.CANAL.SITE.PREVIA.BOTAO_SO_COM_CODIGO') }}
+      {{ $t('CANAIS_DE_ATENDIMENTO.CANAL.SITE.PREVIA.BOTAO_NAO_SALVO') }}
     </p>
     <div
       class="flex"

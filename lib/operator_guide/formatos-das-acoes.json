@@ -7425,6 +7425,22 @@
             "allowed_domains": {
               "tipo": "string"
             },
+            "bubble_position": {
+              "padrao": "right",
+              "tipo": "string",
+              "um_de": [
+                "left",
+                "right"
+              ]
+            },
+            "bubble_type": {
+              "padrao": "standard",
+              "tipo": "string",
+              "um_de": [
+                "standard",
+                "expanded_bubble"
+              ]
+            },
             "continuity_via_email": {
               "padrao": true,
               "tipo": "booleano"
@@ -7432,6 +7448,10 @@
             "hmac_mandatory": {
               "padrao": false,
               "tipo": "booleano"
+            },
+            "launcher_title": {
+              "max_caracteres": 40,
+              "tipo": "string"
             },
             "pre_chat_form_enabled": {
               "padrao": false,
@@ -19830,6 +19850,22 @@
             "allowed_domains": {
               "tipo": "string"
             },
+            "bubble_position": {
+              "padrao": "right",
+              "tipo": "string",
+              "um_de": [
+                "left",
+                "right"
+              ]
+            },
+            "bubble_type": {
+              "padrao": "standard",
+              "tipo": "string",
+              "um_de": [
+                "standard",
+                "expanded_bubble"
+              ]
+            },
             "continuity_via_email": {
               "padrao": true,
               "tipo": "booleano"
@@ -19837,6 +19873,10 @@
             "hmac_mandatory": {
               "padrao": false,
               "tipo": "booleano"
+            },
+            "launcher_title": {
+              "max_caracteres": 40,
+              "tipo": "string"
             },
             "pre_chat_form_enabled": {
               "padrao": false,
@@ -28824,6 +28864,22 @@
             "allowed_domains": {
               "tipo": "string"
             },
+            "bubble_position": {
+              "padrao": "right",
+              "tipo": "string",
+              "um_de": [
+                "left",
+                "right"
+              ]
+            },
+            "bubble_type": {
+              "padrao": "standard",
+              "tipo": "string",
+              "um_de": [
+                "standard",
+                "expanded_bubble"
+              ]
+            },
             "continuity_via_email": {
               "padrao": true,
               "tipo": "booleano"
@@ -28831,6 +28887,10 @@
             "hmac_mandatory": {
               "padrao": false,
               "tipo": "booleano"
+            },
+            "launcher_title": {
+              "max_caracteres": 40,
+              "tipo": "string"
             },
             "pre_chat_form_enabled": {
               "padrao": false,

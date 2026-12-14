@@ -33,7 +33,7 @@ import {
   getAlertAudio,
   initOnEvents,
 } from 'shared/helpers/AudioNotificationHelper';
-import { isFlatWidgetStyle } from './settingsHelper';
+import { getBubbleSettings, isFlatWidgetStyle } from './settingsHelper';
 import { popoutChatWindow } from '../widget/helpers/popoutHelper';
 
 const updateAuthCookie = (cookieContent, baseDomain = '') =>
@@ -155,6 +155,7 @@ export const IFrameHelper = {
     loaded: message => {
       updateAuthCookie(message.config.authToken, window.$chatwoot.baseDomain);
       window.$chatwoot.hasLoaded = true;
+      IFrameHelper.applyBubbleSettings(message.config.channelConfig);
       const campaignsSnoozedTill = Cookies.get('cw_snooze_campaigns_till');
       IFrameHelper.sendMessage('config-set', {
         locale: window.$chatwoot.locale,
@@ -293,6 +294,19 @@ export const IFrameHelper = {
   },
   pushEvent: eventName => {
     IFrameHelper.sendMessage('push-event', { eventName });
+  },
+
+  // #3753 — o botão do chat que está no canal, antes de desenhar o botão. Só na primeira carga: depois de um reset o
+  // botão já está na página, e mudar o canto só de um lado deixaria o chat e o botão em cantos diferentes.
+  applyBubbleSettings: channelConfig => {
+    if (IFrameHelper.getBubbleHolder().length) return;
+    const before = window.$chatwoot.position;
+    Object.assign(
+      window.$chatwoot,
+      getBubbleSettings(window.chatwootSettings, channelConfig)
+    );
+    removeClasses(widgetHolder, `woot-elements--${before}`);
+    addClasses(widgetHolder, `woot-elements--${window.$chatwoot.position}`);
   },
 
   onLoad: ({ widgetColor }) => {
