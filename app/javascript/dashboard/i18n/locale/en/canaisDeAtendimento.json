@@ -1234,7 +1234,7 @@
         },
         "VISTO": {
           "VISTO": "Seen on {site} {quando}.",
-          "FAZ_TEMPO": "Last time on {site}: {quando}. Open the site: if the chat shows up, this line turns green.",
+          "FAZ_TEMPO": "Last time on {site}, {quando}. Open the site: if the chat shows up, this line turns green.",
           "NUNCA": "Open the site once the code is there: this line turns green.",
           "HOJE": "today at {hora}",
           "ONTEM": "yesterday at {hora}",
@@ -1267,7 +1267,7 @@
           "NO_CODIGO": "Your site still uses the old chat code.",
           "NO_CODIGO_APOIO": "So the button there may not change with what you choose here. Send the new code once to whoever takes care of the site.",
           "NO_CODIGO_SO_VER": "So the button on the site may not follow what is chosen here. To fix it, send the new code once to whoever takes care of the site.",
-          "MANDAR_CODIGO_NOVO": "Send the new code",
+          "MANDAR_CODIGO_NOVO": "Send new code",
           "SALVO_SO_AQUI": "Saved. To show up on the site, the new code still needs to be pasted.",
           "CODIGO_NOVO_PRONTO": "Done: the site now uses the new code. The button follows what you choose here."
         },
