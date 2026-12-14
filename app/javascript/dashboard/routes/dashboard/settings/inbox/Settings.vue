@@ -395,8 +395,8 @@ export default {
           idioma: toLocaleTag(this.$i18n.locale),
           t: (chave, valores) => this.$t(chave, valores),
         });
-      const texto = chave =>
-        this.$t(`CANAIS_DE_ATENDIMENTO.CANAL.AVISO.${chave}`);
+      const texto = (chave, valores) =>
+        this.$t(`CANAIS_DE_ATENDIMENTO.CANAL.AVISO.${chave}`, valores);
       // A Meta pediu para entrar de novo (o login venceu) ou recusou o acesso (a saúde da conta diz): para a pessoa é o
       // mesmo problema, com o mesmo cartão vermelho no topo. Conectado pelo Facebook, o botão abre o login; configurado à
       // mão, leva à chave em Mais ajustes; sem integration_manage, diz a quem pedir.
@@ -528,21 +528,30 @@ export default {
           texto: texto('EM_ANALISE.TEXTO'),
         };
       }
-      // #3687: o chat foi visto no site nos últimos dias, não há o que perguntar. Sem visita (ou faz tempo), o topo
-      // continua perguntando se o código já está no site.
-      if (
-        this.isAWebWidgetInbox &&
-        vistoNoSite(this.inbox).estado !== 'visto'
-      ) {
-        return {
-          estado: ESTADOS.PRONTO_PARA_O_SITE,
-          tom: 'azul',
-          icone: 'i-lucide-info',
-          titulo: texto('SITE.TITULO'),
-          texto: texto('SITE.TEXTO'),
-          rotulo: texto('SITE.BOTAO'),
-          acao: 'codigo',
-        };
+      // #3687: o chat foi visto no site nos últimos dias, não há o que perguntar. Faz tempo sem visita: o topo diz quantos
+      // dias e leva ao código. Nunca visto: pergunta se o código já está no site.
+      if (this.isAWebWidgetInbox) {
+        const visita = vistoNoSite(this.inbox);
+        if (visita.estado === 'faz_tempo')
+          return {
+            estado: ESTADOS.COM_ALERTA,
+            tom: 'ambar',
+            icone: 'i-lucide-clock',
+            titulo: texto('SITE_FAZ_TEMPO.TITULO', { dias: visita.dias }),
+            texto: texto('SITE_FAZ_TEMPO.TEXTO'),
+            rotulo: texto('SITE.BOTAO'),
+            acao: 'codigo',
+          };
+        if (visita.estado === 'nunca')
+          return {
+            estado: ESTADOS.PRONTO_PARA_O_SITE,
+            tom: 'azul',
+            icone: 'i-lucide-info',
+            titulo: texto('SITE.TITULO'),
+            texto: texto('SITE.TEXTO'),
+            rotulo: texto('SITE.BOTAO'),
+            acao: 'codigo',
+          };
       }
       return null;
     },

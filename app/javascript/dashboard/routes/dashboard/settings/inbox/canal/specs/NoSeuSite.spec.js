@@ -596,23 +596,31 @@ describe('NoSeuSite', () => {
       });
       // O bloco já abre com o aviso, antes de escolher.
       const aviso = wrapper.find('[data-botao-no-codigo]');
-      expect(aviso.text()).toContain(
-        'O código que está em lojaexemplo.com.br é o antigo'
-      );
+      expect(aviso.text()).toContain('Seu site ainda usa o código antigo');
       await wrapper.find('[data-onde] [data-opcao="left"] input').setValue();
       await flushPromises();
       const botao = wrapper.find('[data-botao-do-chat]');
       expect(botao.text()).toContain('depois que o código novo for colado');
       expect(botao.text()).not.toContain('Quem abrir seu site agora');
       expect(wrapper.find('[data-nao-mudou]').exists()).toBe(false);
+      // A mensagem pede para apagar o código antigo e colar o novo no lugar.
       await aviso.find('[data-mandar-codigo-novo]').trigger('click');
       await flushPromises();
-      expect(abrir).toHaveBeenCalledWith(
-        expect.stringContaining('https://wa.me/?text='),
-        '_blank',
-        'noopener,noreferrer'
-      );
+      const link = decodeURIComponent(abrir.mock.calls[0][0]);
+      expect(link).toContain('Apague o código do chat que está lá hoje');
+      expect(link).toContain('window.chatwootSettings');
       abrir.mockRestore();
+    });
+
+    it('confirms when the site starts using the new code with the screen open', async () => {
+      const inbox = reactive({ ...CANAL, site_bubble_in_code: true });
+      const { wrapper } = montar({ inbox });
+      inbox.site_bubble_in_code = false;
+      await flushPromises();
+      expect(wrapper.find('[data-botao-no-codigo]').exists()).toBe(false);
+      expect(wrapper.find('[data-codigo-novo-pronto]').text()).toContain(
+        'o site já usa o código novo'
+      );
     });
 
     it('with a site that follows the channel, neither warns nor plants the doubt', async () => {
@@ -635,10 +643,8 @@ describe('NoSeuSite', () => {
         inbox: { ...CANAL, site_bubble_in_code: true },
       });
       const aviso = wrapper.find('[data-botao-no-codigo]');
-      expect(aviso.text()).toContain(
-        'O código que está no seu site é o antigo'
-      );
-      expect(aviso.text()).toContain('Mandar o código novo uma vez');
+      expect(aviso.text()).toContain('Seu site ainda usa o código antigo');
+      expect(aviso.text()).toContain('Para resolver, mande o código novo');
       expect(aviso.find('[data-mandar-codigo-novo]').exists()).toBe(true);
     });
   });
@@ -659,7 +665,11 @@ describe('NoSeuSite', () => {
       const linha = visto()(wrapper);
       expect(linha.attributes('data-visto-no-site')).toBe('visto');
       expect(linha.text()).toContain(
-        'O chat está no seu site: visto em lojaexemplo.com.br hoje às'
+        'O chat está em lojaexemplo.com.br. Apareceu pela última vez hoje às'
+      );
+      // O cartão não pede mais para instalar: o título diz que está lá e o WhatsApp vira secundário.
+      expect(wrapper.find('[data-cartao="codigo"] h3').text()).toBe(
+        'O chat está no seu site'
       );
     });
 
@@ -673,7 +683,9 @@ describe('NoSeuSite', () => {
       });
       const linha = visto()(wrapper);
       expect(linha.attributes('data-visto-no-site')).toBe('faz_tempo');
-      expect(linha.text()).toContain('abra o site e confira');
+      expect(linha.text()).toContain(
+        'Faz 10 dias que o chat não aparece em lojaexemplo.com.br'
+      );
       expect(linha.find('[data-abrir-site]').exists()).toBe(true);
     });
 
@@ -681,8 +693,26 @@ describe('NoSeuSite', () => {
       const { wrapper } = montar();
       const linha = visto()(wrapper);
       expect(linha.attributes('data-visto-no-site')).toBe('nunca');
-      expect(linha.text()).toContain('Ainda não vimos o chat no seu site');
+      expect(linha.text()).toContain('O chat ainda não apareceu no seu site');
       expect(linha.find('[data-abrir-site]').exists()).toBe(true);
+    });
+
+    it('fetches the channel again when the person comes back from checking the site', async () => {
+      const { dispatch } = montar();
+      document.dispatchEvent(new Event('visibilitychange'));
+      expect(dispatch).toHaveBeenCalledWith('inboxes/getItem', 9);
+    });
+
+    it('does not fetch again once the chat was seen and the site follows the channel', () => {
+      const { dispatch } = montar({
+        inbox: {
+          ...CANAL,
+          site_last_seen_at: agora,
+          site_bubble_in_code: false,
+        },
+      });
+      document.dispatchEvent(new Event('visibilitychange'));
+      expect(dispatch).not.toHaveBeenCalledWith('inboxes/getItem', 9);
     });
   });
 });

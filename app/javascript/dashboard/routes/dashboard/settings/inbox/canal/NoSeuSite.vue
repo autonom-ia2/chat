@@ -3,12 +3,20 @@
 // dele), como ele aparece, o que o cliente pode fazer e o que perguntar antes de conversar. Junta a aba "Formulário Chat
 // Pré" e o que era do chat do site na aba "Configurações". Ao lado, a prévia de como o cliente vê; no celular, ela fica
 // em cima, perto da cor. Quem só pode ver lê tudo, com os controles travados, e ainda copia e manda o código.
-import { computed, nextTick, provide, reactive, ref } from 'vue';
+import {
+  computed,
+  nextTick,
+  onBeforeUnmount,
+  onMounted,
+  provide,
+  reactive,
+  ref,
+} from 'vue';
 import { useI18n } from 'vue-i18n';
 import { onBeforeRouteLeave, onBeforeRouteUpdate } from 'vue-router';
 import Dialog from 'dashboard/components-next/dialog/Dialog.vue';
 import BotaoDaJornada from '../canais/conectar/BotaoDaJornada.vue';
-import { useMapGetter } from 'dashboard/composables/store';
+import { useMapGetter, useStore } from 'dashboard/composables/store';
 import { usePermissionGranted } from 'dashboard/composables/useCanManage';
 import { FEATURE_FLAGS } from 'dashboard/featureFlags';
 import CartaoDoCodigo from './noSeuSite/CartaoDoCodigo.vue';
@@ -17,6 +25,7 @@ import CartaoDosRecursos from './noSeuSite/CartaoDosRecursos.vue';
 import CartaoDasPerguntas from './noSeuSite/CartaoDasPerguntas.vue';
 import PreviaDoChat from './noSeuSite/PreviaDoChat.vue';
 import BotaoDoChat from './noSeuSite/BotaoDoChat.vue';
+import { vistoNoSite } from './noSeuSite/codigoDoSite';
 
 const props = defineProps({
   inbox: { type: Object, required: true },
@@ -43,6 +52,21 @@ const continuidade = computed(() => {
     return 'livre';
   return isOnChatwootCloud.value ? 'travada' : 'escondida';
 });
+
+// #3687 e #3753 (A): a pessoa abre o site para conferir e volta para a aba. Enquanto o chat não foi visto, ou o site
+// está com o código antigo, a tela busca o canal de novo: a visita dela já conta, e a linha fica verde sozinha.
+const store = useStore();
+const aoVoltarParaAba = () => {
+  if (document.visibilityState !== 'visible') return;
+  const esperando =
+    vistoNoSite(props.inbox).estado !== 'visto' ||
+    props.inbox.site_bubble_in_code === true;
+  if (esperando) store.dispatch('inboxes/getItem', props.inbox.id);
+};
+onMounted(() => document.addEventListener('visibilitychange', aoVoltarParaAba));
+onBeforeUnmount(() =>
+  document.removeEventListener('visibilitychange', aoVoltarParaAba)
+);
 
 // O botão do chat no site (#3753): o que a prévia desenha.
 const botao = ref({});

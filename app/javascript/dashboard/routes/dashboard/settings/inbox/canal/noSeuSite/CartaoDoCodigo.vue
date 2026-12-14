@@ -69,15 +69,18 @@ const quandoFoi = quando => {
   });
 };
 const textoDaVisita = computed(() => {
-  const { estado, site: onde, quando } = visita.value;
+  const { estado, site: onde, quando, dias } = visita.value;
   if (estado === 'nunca')
     return t('CANAIS_DE_ATENDIMENTO.CANAL.SITE.VISTO.NUNCA');
   const chave = estado === 'visto' ? 'VISTO' : 'FAZ_TEMPO';
   return t(`CANAIS_DE_ATENDIMENTO.CANAL.SITE.VISTO.${chave}`, {
     site: onde,
     quando: quandoFoi(quando),
+    dias,
   });
 });
+// Visto no site: o cartão não pede mais para instalar. O título diz que está lá e o WhatsApp vira secundário.
+const estaNoSite = computed(() => visita.value.estado === 'visto');
 
 // Copiar: '' | 'COPIADO' | 'NAO_COPIOU'. Sem cópia, o código aparece inteiro, para selecionar à mão.
 const copia = ref('');
@@ -153,13 +156,20 @@ const empresa = computed(
 );
 // A marca do fim da página vai como valor: escrita no texto traduzido, o i18n a trata como HTML.
 const FIM_DA_PAGINA = '</body>';
+// O site com o código antigo (o botão escrito nele, #3753 A): a mensagem pede para apagar o antigo e colar o novo no
+// lugar. Colado ao lado do antigo, o botão do site continuaria o do código.
 const mensagemCom = trecho =>
-  t('CANAIS_DE_ATENDIMENTO.CANAL.SITE.MANDAR.MENSAGEM', {
-    empresa: empresa.value,
-    site: site.value,
-    codigo: trecho,
-    fimDaPagina: FIM_DA_PAGINA,
-  });
+  t(
+    props.inbox.site_bubble_in_code
+      ? 'CANAIS_DE_ATENDIMENTO.CANAL.SITE.MANDAR.MENSAGEM_TROCAR'
+      : 'CANAIS_DE_ATENDIMENTO.CANAL.SITE.MANDAR.MENSAGEM',
+    {
+      empresa: empresa.value,
+      site: site.value,
+      codigo: trecho,
+      fimDaPagina: FIM_DA_PAGINA,
+    }
+  );
 // A que vai, com o código inteiro; e a que a tela mostra, com o lugar do código marcado (o código assusta e é longo).
 const mensagem = computed(() => mensagemCom(codigo.value.trim()));
 const mensagemParaLer = computed(() =>
@@ -224,19 +234,31 @@ defineExpose({ mandarPeloWhatsapp });
   >
     <div class="flex items-start gap-4">
       <span
-        class="hidden sm:grid place-items-center size-12 shrink-0 rounded-xl bg-n-blue-3 text-n-blue-11"
+        class="hidden sm:grid place-items-center size-12 shrink-0 rounded-xl"
+        :class="
+          estaNoSite
+            ? 'bg-n-teal-3 text-n-teal-11'
+            : 'bg-n-blue-3 text-n-blue-11'
+        "
         aria-hidden="true"
       >
-        <span class="i-lucide-globe size-6" />
+        <span
+          :class="estaNoSite ? 'i-lucide-circle-check' : 'i-lucide-globe'"
+          class="size-6"
+        />
       </span>
       <header class="flex flex-col gap-1.5 min-w-0">
         <h3
           :id="`${id}-titulo`"
           class="m-0 text-xl font-semibold tracking-tight text-n-slate-12"
         >
-          {{ $t('CANAIS_DE_ATENDIMENTO.CANAL.SITE.CODIGO.TITULO') }}
+          {{
+            estaNoSite
+              ? $t('CANAIS_DE_ATENDIMENTO.CANAL.SITE.CODIGO.TITULO_VISTO')
+              : $t('CANAIS_DE_ATENDIMENTO.CANAL.SITE.CODIGO.TITULO')
+          }}
         </h3>
-        <p class="m-0 text-base text-n-slate-11">
+        <p v-if="!estaNoSite" class="m-0 text-base text-n-slate-11">
           {{ $t('CANAIS_DE_ATENDIMENTO.CANAL.SITE.CODIGO.APOIO') }}
         </p>
       </header>
@@ -250,7 +272,7 @@ defineExpose({ mandarPeloWhatsapp });
       <!-- Um primário por vez: com o e-mail aberto ou o aviso do botão à vista, o WhatsApp cede o destaque. -->
       <BotaoDaJornada
         ref="botaoWhatsapp"
-        :secundario="porEmail || haErroDeSalvar"
+        :secundario="porEmail || haErroDeSalvar || estaNoSite"
         icone="i-ri-whatsapp-line"
         data-mandar-whatsapp
         :rotulo="$t('CANAIS_DE_ATENDIMENTO.CANAL.SITE.MANDAR.PELO_WHATSAPP')"

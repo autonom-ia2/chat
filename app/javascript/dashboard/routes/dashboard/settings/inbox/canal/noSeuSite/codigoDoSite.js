@@ -66,9 +66,9 @@ export const vistoNoSite = (inbox, agora = Date.now()) => {
   } catch {
     // Fica como veio do servidor.
   }
-  const estado =
-    agora - quando > DIAS_SEM_VISITA * UM_DIA ? 'faz_tempo' : 'visto';
-  return { estado, site, quando };
+  const dias = Math.floor((agora - quando) / UM_DIA);
+  const estado = dias >= DIAS_SEM_VISITA ? 'faz_tempo' : 'visto';
+  return { estado, site, quando, dias };
 };
 
 // 'HOJE' | 'ONTEM' | 'DIA': o dia da visita, no relógio de quem olha.

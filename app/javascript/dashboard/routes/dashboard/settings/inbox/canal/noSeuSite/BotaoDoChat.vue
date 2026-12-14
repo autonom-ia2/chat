@@ -16,7 +16,6 @@ import {
   esquecerBotaoDoNavegador,
   lerBotaoDoNavegador,
   mesmoBotao,
-  vistoNoSite,
 } from './codigoDoSite';
 
 const props = defineProps({
@@ -37,7 +36,11 @@ const escolha = useSalvarNoCanal(() => props.inbox.id);
 // O que o chat do site contou na última visita: true, o código de lá traz o botão escrito e a escolha daqui não muda o
 // site; false, o site segue o canal; null, ainda não sabemos.
 const botaoNoCodigo = computed(() => props.inbox.site_bubble_in_code ?? null);
-const siteDoCodigo = computed(() => vistoNoSite(props.inbox).site || '');
+// O site trocou o código antigo pelo novo com a tela aberta (ela busca o canal de novo ao voltar à aba): confirma.
+const codigoNovoPronto = ref(false);
+watch(botaoNoCodigo, (agora, antes) => {
+  if (antes === true && agora === false) codigoNovoPronto.value = true;
+});
 
 const canto = ref(salvo.value.position);
 const jeito = ref(salvo.value.type);
@@ -296,20 +299,12 @@ defineExpose({ pendente, salvarPendente, esperarSalvar: () => emCurso });
       >
         <p class="flex items-start gap-2 m-0 text-sm text-n-slate-12">
           <span
-            class="i-lucide-code-xml size-4 shrink-0 mt-0.5 text-n-amber-11"
+            class="i-lucide-refresh-cw size-4 shrink-0 mt-0.5 text-n-amber-11"
             aria-hidden="true"
           />
           <span class="flex flex-col gap-1">
             <strong class="font-semibold">
-              {{
-                siteDoCodigo
-                  ? $t('CANAIS_DE_ATENDIMENTO.CANAL.SITE.BOTAO.NO_CODIGO', {
-                      site: siteDoCodigo,
-                    })
-                  : $t(
-                      'CANAIS_DE_ATENDIMENTO.CANAL.SITE.BOTAO.NO_CODIGO_SEM_SITE'
-                    )
-              }}
+              {{ $t('CANAIS_DE_ATENDIMENTO.CANAL.SITE.BOTAO.NO_CODIGO') }}
             </strong>
             <span class="text-n-slate-11">
               {{
@@ -332,6 +327,18 @@ defineExpose({ pendente, salvarPendente, esperarSalvar: () => emCurso });
           @click="emit('mandarCodigo')"
         />
       </div>
+      <p
+        v-else-if="codigoNovoPronto"
+        role="status"
+        class="flex items-start gap-2 p-4 m-0 text-sm font-semibold rounded-xl bg-n-teal-3 text-n-slate-12"
+        data-codigo-novo-pronto
+      >
+        <span
+          class="i-lucide-circle-check size-4 shrink-0 mt-0.5 text-n-teal-11"
+          aria-hidden="true"
+        />
+        {{ $t('CANAIS_DE_ATENDIMENTO.CANAL.SITE.BOTAO.CODIGO_NOVO_PRONTO') }}
+      </p>
 
       <!-- A escolha que a tela de antes guardou neste computador: usar uma vez, ou deixar como está. -->
       <div
