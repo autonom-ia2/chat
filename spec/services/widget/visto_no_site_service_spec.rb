@@ -4,7 +4,7 @@ describe Widget::VistoNoSiteService do
   let(:web_widget) { create(:channel_widget) }
 
   def registrar(referer: 'https://loja.example.com/produtos?cliente=ana', botao: 'channel')
-    described_class.new(web_widget: web_widget, referer: referer, botao: botao).perform
+    described_class.new(web_widget: web_widget, pagina: referer, botao: botao).perform
     web_widget.reload
   end
 
@@ -20,6 +20,13 @@ describe Widget::VistoNoSiteService do
       expect(web_widget.site_last_seen_at).to eq(Time.current)
       expect(web_widget.site_bubble_in_code).to be(true)
     end
+  end
+
+  it 'avisa o painel para buscar a lista de canais de novo' do
+    conta = web_widget.account
+    allow(conta).to receive(:update_cache_key)
+    registrar
+    expect(conta).to have_received(:update_cache_key).with('inbox')
   end
 
   it 'mantém a porta que não é a padrão' do

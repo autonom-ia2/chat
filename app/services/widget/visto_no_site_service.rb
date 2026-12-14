@@ -13,20 +13,26 @@ class Widget::VistoNoSiteService
   PORTAS_PADRAO = { 'http' => 80, 'https' => 443 }.freeze
   TAMANHO_MAXIMO = 255
 
-  def initialize(web_widget:, referer:, botao:)
+  # `pagina`: a origem que o SDK manda (`cw_origin`, `window.location.origin`) ou, no SDK antigo, o `Referer` do iframe.
+  # O SDK manda a origem porque site com `Referrer-Policy: no-referrer` não manda o Referer, e nunca seria visto.
+  def initialize(web_widget:, pagina:, botao:)
     @web_widget = web_widget
-    @referer = referer
+    @pagina = pagina
     @botao_no_codigo = BOTAO_NO_CODIGO[botao]
   end
 
   def perform
     origem = origem_da_pagina
-    return if origem.blank? || central_de_ajuda?(origem)
+    return if origem.blank?
+    # A trava vem antes de qualquer consulta ao banco: cada página vista passa por aqui.
     return unless Redis::Alfred.set(chave(origem), 1, nx: true, ex: INTERVALO)
+    return if central_de_ajuda?(origem)
 
     campos = { site_last_seen_at: Time.current, site_last_seen_origin: origem }
     campos[:site_bubble_in_code] = @botao_no_codigo unless @botao_no_codigo.nil?
     @web_widget.update_columns(campos) # rubocop:disable Rails/SkipsModelValidations
+    # Sem callbacks, a lista de canais do painel (guardada no navegador pela chave da conta) não saberia da visita.
+    @web_widget.account.update_cache_key('inbox')
   rescue StandardError => e
     Rails.logger.warn("[VistoNoSite] canal #{@web_widget&.id}: #{e.class}")
   end
@@ -34,7 +40,7 @@ class Widget::VistoNoSiteService
   private
 
   def origem_da_pagina
-    uri = URI.parse(@referer.to_s)
+    uri = URI.parse(@pagina.to_s)
     return unless PORTAS_PADRAO.key?(uri.scheme) && uri.host.present?
 
     origem = "#{uri.scheme}://#{uri.host}"

@@ -42,9 +42,17 @@ const siteDoCodigo = computed(() => vistoNoSite(props.inbox).site || '');
 const canto = ref(salvo.value.position);
 const jeito = ref(salvo.value.type);
 const texto = ref(salvo.value.launcherTitle);
-// Com o botão escrito no código do site, o bloco já abre: o aviso é o primeiro passo, antes de escolher.
-const aberto = ref(botaoNoCodigo.value === true);
+const aberto = ref(false);
 const naoMudou = ref(false);
+// Com o botão escrito no código do site, o bloco abre: o aviso é o primeiro passo, antes de escolher. Também quando o
+// aviso chega depois (a lista de canais atualizou com a tela aberta).
+watch(
+  botaoNoCodigo,
+  valor => {
+    if (valor === true) aberto.value = true;
+  },
+  { immediate: true }
+);
 
 const naoSalvou = computed(() => escolha.estado.value === 'erro');
 const mudouOTexto = () => texto.value.trim() !== salvo.value.launcherTitle;

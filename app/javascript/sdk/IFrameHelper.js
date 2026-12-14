@@ -54,10 +54,12 @@ const updateCampaignReadStatus = baseDomain => {
 };
 
 export const IFrameHelper = {
-  // #3687 e #3753 (A): `cw_bubble` diz ao servidor se o código do site traz o botão escrito ("code") ou não ("channel").
+  // #3687 e #3753 (A): `cw_bubble` diz ao servidor se o código do site traz o botão escrito ("code") ou não ("channel"), e
+  // `cw_origin` em que site o chat carregou (só a origem; site com `Referrer-Policy: no-referrer` não manda o Referer).
   getUrl({ baseUrl, websiteToken }) {
     const botao = hasBubbleInCode(window.chatwootSettings) ? 'code' : 'channel';
-    return `${baseUrl}/widget?website_token=${websiteToken}&cw_bubble=${botao}`;
+    const origem = encodeURIComponent(window.location.origin);
+    return `${baseUrl}/widget?website_token=${websiteToken}&cw_bubble=${botao}&cw_origin=${origem}`;
   },
   createFrame: ({ baseUrl, websiteToken }) => {
     if (IFrameHelper.getAppFrame()) {

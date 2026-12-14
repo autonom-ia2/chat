@@ -28,6 +28,12 @@ describe '/widget', type: :request do
       expect(web_widget.reload).to have_attributes(site_last_seen_origin: 'https://loja.example.com', site_bubble_in_code: true)
     end
 
+    it 'takes the origin the SDK sends when the site sends no Referer' do
+      get widget_url(website_token: web_widget.website_token, cw_bubble: 'channel', cw_origin: 'https://sem-referer.example.com')
+
+      expect(web_widget.reload).to have_attributes(site_last_seen_origin: 'https://sem-referer.example.com', site_bubble_in_code: false)
+    end
+
     it 'renders the page correctly when called with website_token and cw_conversation' do
       url = widget_url(website_token: web_widget.website_token, cw_conversation: token)
 
