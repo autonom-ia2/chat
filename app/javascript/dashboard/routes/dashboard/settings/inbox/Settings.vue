@@ -959,7 +959,15 @@ export default {
     recusaDasLigacoes() {
       const { status, retry_at: retryAt } = this.inbox.calling_request || {};
       if (status !== 'refused') return false;
-      return !retryAt || Date.parse(retryAt) + 10 * 60 * 1000 <= Date.now();
+      return !retryAt || !this.novaTentativaDasLigacoes;
+    },
+    // A hora em que o servidor pede as ligações de novo sozinho (recusa passageira ou sem resposta), enquanto vale:
+    // o cartão diz para esperar e não oferece "Ativar", que reiniciaria as tentativas. `agora` renova a cada minuto.
+    novaTentativaDasLigacoes() {
+      const { status, retry_at: retryAt } = this.inbox.calling_request || {};
+      if (!['refused', 'no_answer'].includes(status) || !retryAt) return '';
+      const vence = Date.parse(retryAt) + 10 * 60 * 1000;
+      return vence > this.agora * 1000 ? retryAt : '';
     },
     inbox() {
       return this.$store.getters['inboxes/getInbox'](this.currentInboxId);
@@ -2947,6 +2955,7 @@ export default {
                     :is-registering-webhook="isRegisteringWebhook"
                     :is-enabling-calling="isEnablingCalling"
                     :enable-calling-refused="recusaDasLigacoes"
+                    :enable-calling-retry-at="novaTentativaDasLigacoes"
                     @refresh="fetchHealthData"
                     @register-webhook="registerWebhook"
                     @go-to-configuration="goToWhatsAppConfiguration"

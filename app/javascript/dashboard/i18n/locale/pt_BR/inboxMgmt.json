@@ -1297,7 +1297,7 @@
       }
     },
     "WHATSAPP_CALLING": {
-      "ENABLE_FAILED": "O WhatsApp ainda não liberou ligações para este número. Em Saúde da conta você vê o que falta e pede ajuda à nossa equipe.",
+      "ENABLE_FAILED": "O WhatsApp ainda não liberou ligações para este número. Na aba Ligações da caixa você acompanha o pedido e vê o que falta.",
       "ENABLE_SUCCESS": "Pronto: as ligações estão ligadas. Seus clientes já podem ligar para este número."
     },
     "CHANNEL_PREFERENCES": "Preferências do Canal",
@@ -1648,7 +1648,8 @@
           "NOT_ARRIVING": "O WhatsApp parou de mandar para cá as ligações deste número. Toque em Voltar a receber.",
           "NEEDS_OUR_TEAM": "As ligações ainda não chegam aqui. Esse ajuste é com a nossa equipe: toque em Pedir ajuda e a gente resolve.",
           "REFUSED": "O WhatsApp ainda não liberou ligações para este número. Esse passo é com a nossa equipe: toque em Pedir ajuda.",
-          "NO_ANSWER_GAVE_UP": "O WhatsApp continua sem responder. Toque em Conferir agora daqui a pouco. Se não mudar, toque em Pedir ajuda."
+          "NO_ANSWER_GAVE_UP": "O WhatsApp continua sem responder. Toque em Conferir agora daqui a pouco. Se não mudar, toque em Pedir ajuda.",
+          "RETRYING": "O WhatsApp ainda não liberou as ligações. A gente pede de novo sozinho às {time}; você não precisa fazer nada."
         },
         "DATE_AT": "{day}, às {time}"
       }

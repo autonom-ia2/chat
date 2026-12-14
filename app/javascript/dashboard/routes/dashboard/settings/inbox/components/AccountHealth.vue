@@ -35,6 +35,10 @@ const props = defineProps({
     type: Boolean,
     default: false,
   },
+  enableCallingRetryAt: {
+    type: String,
+    default: '',
+  },
 });
 
 const emit = defineEmits([
@@ -482,6 +486,7 @@ const handleCopyWebhookUrl = async url => {
       :is-enabling-calling="isEnablingCalling"
       :is-registering-webhook="isRegisteringWebhook"
       :enable-refused="enableCallingRefused"
+      :enable-retry-at="enableCallingRetryAt"
       :phone-number="healthData.display_phone_number || ''"
       @enable-calling="emit('enableCalling')"
       @register-webhook="handleRegisterWebhook"

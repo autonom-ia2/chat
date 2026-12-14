@@ -41,6 +41,11 @@ const props = defineProps({
     type: String,
     default: '',
   },
+  // O servidor vai pedir as ligações de novo sozinho nesta hora: nada a fazer até lá.
+  enableRetryAt: {
+    type: String,
+    default: '',
+  },
 });
 
 const emit = defineEmits(['enableCalling', 'registerWebhook', 'refresh']);
@@ -102,6 +107,17 @@ const summary = computed(() => {
   // A recusa guardada só vale enquanto as ligações seguem desligadas (ligadas pela Meta, o pedido antigo não importa).
   if (props.enableRefused && metaStatus.value.status !== 'enabled') {
     return { key: 'REFUSED', action: 'help', caso: 'ligacoes_recusa' };
+  }
+  if (props.enableRetryAt && metaStatus.value.status !== 'enabled') {
+    return {
+      key: 'RETRYING',
+      params: {
+        time: new Intl.DateTimeFormat(resolvedLocale.value, {
+          hour: '2-digit',
+          minute: '2-digit',
+        }).format(new Date(props.enableRetryAt)),
+      },
+    };
   }
   if (statuses.value.every(status => status === 'unverified')) {
     return gaveUp.value
@@ -199,8 +215,11 @@ const checkNow = () => {
   emit('refresh');
 };
 
+// A página de configurações fica em cache (KeepAlive): só a visível confere sozinha.
+let isActive = true;
 const scheduleRecheck = () => {
   clearTimeout(recheckTimer);
+  if (!isActive) return;
   if (!statuses.value.includes('unverified')) {
     rechecks = 0;
     gaveUp.value = false;
@@ -226,9 +245,14 @@ watch(
   { immediate: true }
 );
 
-// A página de configurações fica em cache (KeepAlive): só a visível confere sozinha.
-onDeactivated(() => clearTimeout(recheckTimer));
-onActivated(scheduleRecheck);
+onDeactivated(() => {
+  isActive = false;
+  clearTimeout(recheckTimer);
+});
+onActivated(() => {
+  isActive = true;
+  scheduleRecheck();
+});
 
 onBeforeUnmount(() => {
   clearTimeout(recheckTimer);

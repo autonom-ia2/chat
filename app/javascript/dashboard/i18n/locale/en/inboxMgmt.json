@@ -1296,7 +1296,7 @@
       }
     },
     "WHATSAPP_CALLING": {
-      "ENABLE_FAILED": "WhatsApp hasn't released calls for this number yet. In Account health you can see what's missing and ask our team for help.",
+      "ENABLE_FAILED": "WhatsApp hasn't released calls for this number yet. In the inbox's Calls tab you can follow the request and see what's missing.",
       "ENABLE_SUCCESS": "Done: calls are on. Your customers can now call this number."
     },
     "CHANNEL_PREFERENCES": "Channel Preferences",
@@ -1647,7 +1647,8 @@
           "NOT_ARRIVING": "WhatsApp stopped sending this number's calls here. Tap Start receiving again.",
           "NEEDS_OUR_TEAM": "Calls don't reach the panel yet. This adjustment is on our team: tap Ask for help and we'll sort it out.",
           "REFUSED": "WhatsApp hasn't released calls for this number yet. This step is on our team: tap Ask for help.",
-          "NO_ANSWER_GAVE_UP": "WhatsApp still isn't answering. Tap Check now in a little while. If nothing changes, tap Ask for help."
+          "NO_ANSWER_GAVE_UP": "WhatsApp still isn't answering. Tap Check now in a little while. If nothing changes, tap Ask for help.",
+          "RETRYING": "WhatsApp hasn't released calls yet. We'll ask again on our own at {time}; there's nothing for you to do."
         },
         "DATE_AT": "{day} at {time}"
       }

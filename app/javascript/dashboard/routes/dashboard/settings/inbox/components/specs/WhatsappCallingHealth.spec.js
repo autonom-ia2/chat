@@ -195,6 +195,16 @@ describe('WhatsappCallingHealth', () => {
     expect(summary(wrapper)).not.toContain('GAVE_UP');
   });
 
+  it('says the server asks again by itself instead of offering to turn on', () => {
+    const wrapper = mountComponent(
+      { meta_status: { status: 'disabled' } },
+      { enableRetryAt: '2026-12-19T21:36:00Z' }
+    );
+
+    expect(summary(wrapper)).toContain(`${PREFIX}.SUMMARY.RETRYING`);
+    expect(wrapper.find('[data-resumo] button').exists()).toBe(false);
+  });
+
   it('ignores an old refusal once Meta has calls on', () => {
     const wrapper = mountComponent({}, { enableRefused: true });
 
