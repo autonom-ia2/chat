@@ -8,6 +8,8 @@ RSpec.describe Relationships::ValuePatch, :relationships_committed_fixtures do
   let(:workers) { [] }
   let(:writer_pid) { Queue.new }
   let!(:contact) { create(:contact, account: account, identifier: 'internal-writer', custom_attributes: { 'untouched' => 'keep' }) }
+  # O 4.20.3 exige a sessão que identificou o contato (#16689); aqui só os atributos mudam.
+  let!(:contact_inbox) { create(:contact_inbox, contact: contact, inbox: create(:inbox, account: account)) }
 
   before do
     create(:custom_attribute_definition, account: account, attribute_model: 'contact_attribute',
@@ -132,7 +134,8 @@ RSpec.describe Relationships::ValuePatch, :relationships_committed_fixtures do
         ActiveRecord::Base.connection_pool.with_connection do |connection|
           stale_contact = Contact.find(contact.id)
           writer_pid << connection.raw_connection.backend_pid
-          ContactIdentifyAction.new(contact: stale_contact, params: { custom_attributes: { widget: 'provided' } }).perform
+          ContactIdentifyAction.new(contact: stale_contact, params: { custom_attributes: { widget: 'provided' } },
+                                    contact_inbox: contact_inbox).perform
         end
       end
       wait_for_lock(workers.last)

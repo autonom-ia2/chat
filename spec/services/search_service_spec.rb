@@ -279,6 +279,14 @@ describe SearchService do
       end
 
       # Fork (upgrade 4.19.1, #3119): the conversation search does not match `mail_subject` (refused, it changes the results).
+      it 'does not match the email subject' do
+        create(:conversation, inbox: inbox, account: account, additional_attributes: { 'mail_subject' => 'Orcamentozz anual' })
+        pelo_contato = create(:conversation, inbox: inbox, account: account,
+                                             contact: create(:contact, account: account, name: 'Orcamentozz Silva'))
+        params = { q: 'Orcamentozz' }
+        search = described_class.new(current_user: user, current_account: account, params: params, search_type: 'Conversation')
+        expect(search.perform[:conversations].map(&:id)).to eq([pelo_contato.id])
+      end
     end
 
     context 'when article search' do

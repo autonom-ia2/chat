@@ -11,6 +11,7 @@ class Contacts::CompanyAssociationService
       companies.where('LOWER(name) = ?', name.downcase).first_or_create!(name: name)
     end
   end
+
   def associate_company_from_email(contact)
     return nil if skip_association?(contact)
 

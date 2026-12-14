@@ -80,7 +80,13 @@ class Api::V1::Accounts::NotificationsController < Api::V1::Accounts::BaseContro
   end
 
   def primary_actor_accessible?(primary_actor_type, primary_actor_id)
-    primary_actor_type != 'Conversation' || notification_finder.conversation_accessible?(primary_actor_id)
+    primary_actor_type != 'Conversation' || access_finder.conversation_accessible?(primary_actor_id)
+  end
+
+  # Fork (#3617): a conferência de acesso não lê o pedido, então o finder dela vai sem o `params`. Com ele, marcar
+  # como lida, adiar e ler todas entregavam o pedido inteiro ao finder e perdiam o formato completo no Guia.
+  def access_finder
+    @access_finder ||= NotificationFinder.new(Current.user, Current.account)
   end
 
   def accessible_conversation_ids(notifications)

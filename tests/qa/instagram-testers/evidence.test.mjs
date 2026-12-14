@@ -22,6 +22,8 @@ test('source snapshot includes transitive UI, locales, instructions, styles, con
     'vite.config.ts',
     'package.json',
     'pnpm-lock.yaml',
+    'config/feature_help_urls.yml',
+    'config/markdown_embeds.yml',
     'app/javascript/dashboard/composables/useInstagramTester.js',
     'app/javascript/dashboard/composables/index.js',
     'app/javascript/dashboard/components/SnackbarContainer.vue',

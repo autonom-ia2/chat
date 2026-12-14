@@ -26,6 +26,7 @@ RSpec.describe 'Rack::Attack throttled response', type: :request do
     expect(response).to have_http_status(:too_many_requests)
     expect(response.media_type).to eq('application/json')
     expect(response.headers['Retry-After']).to eq('180')
-    expect(response.parsed_body).to eq('error' => 'Too many requests. Retry after 180 seconds.', 'retry_after' => 180)
+    # O fork mantém o envelope que já existia (código estável para os robôs); o upstream (#16750) manda texto e retry_after.
+    expect(response.parsed_body).to eq('error' => { 'code' => 'rate_limited', 'message' => 'Too many requests. Retry later.' })
   end
 end

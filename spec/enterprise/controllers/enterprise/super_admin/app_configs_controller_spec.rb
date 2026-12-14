@@ -78,7 +78,8 @@ RSpec.describe 'Enterprise Super Admin Application Config API', type: :request d
 
       post '/super_admin/app_config?config=internal', params: { app_config: { config_name => '' } }
 
-      expect(response).to redirect_to(super_admin_app_config_path(config: 'internal'))
+      # O fork manteve o Super Admin de antes (#3119): salvar volta para as configurações.
+      expect(response).to redirect_to(super_admin_settings_path)
       expect(config.reload.value).to eq('')
     end
 

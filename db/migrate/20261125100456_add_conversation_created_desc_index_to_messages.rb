@@ -4,7 +4,8 @@ class AddConversationCreatedDescIndexToMessages < ActiveRecord::Migration[8.0]
   def up
     # Reads a conversation's messages newest first, so finding its latest message stops after the first rows.
     # Chatwoot Cloud already has this index, so the migration skips it there (a valid index with this name is kept).
-    criar_valido :messages, [:conversation_id, :account_id, :created_at], name: 'index_messages_on_conv_account_created_desc', order: { created_at: :desc }
+    criar_valido :messages, [:conversation_id, :account_id, :created_at],
+                 name: 'index_messages_on_conv_account_created_desc', order: { created_at: :desc }
   end
 
   def down
@@ -17,7 +18,8 @@ class AddConversationCreatedDescIndexToMessages < ActiveRecord::Migration[8.0]
   # passa dos 14 s do statement_timeout do database.yml e dos 5 s do lock_timeout do strong_migrations. Caindo no meio,
   # ficaria um índice inválido que o nome daria por pronto. Por isso: inválido é apagado e refeito; só durante o CREATE/DROP
   # o lock_timeout sobe para 15 min e o statement_timeout fica zerado (como no #2414), e os dois voltam no ensure.
-  def criar_valido(tabela, colunas, nome:, **opcoes)
+  def criar_valido(tabela, colunas, name:, **opcoes)
+    nome = name
     return if valido?(nome) == true
 
     com_espera_longa do

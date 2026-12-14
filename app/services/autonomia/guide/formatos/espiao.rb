@@ -22,13 +22,14 @@ class Autonomia::Guide::Formatos::Espiao
   # Os `permit` que o método faz, como `[[caminho, filtros], ...]`, ou nil se
   # não deu para executar.
   def permits(metodo, conta:, argumentos: [])
-    return unless executavel?(metodo, argumentos)
+    montador = montador(metodo, argumentos)
+    return unless montador
 
     registro = []
     controller = @klass.new
     controller.params = Parametros.new(registro: registro)
     controller.request = ActionDispatch::Request.new(Rack::MockRequest.env_for('/'))
-    com_conta(conta) { desfazendo { controller.send(metodo, *argumentos) } }
+    com_conta(conta) { desfazendo { montador.bind_call(controller, *argumentos) } }
     registro
   rescue StandardError
     nil
@@ -45,15 +46,26 @@ class Autonomia::Guide::Formatos::Espiao
   private
 
   # Só montador de parâmetros (`Construtor`), e sem argumento obrigatório: os
-  # argumentos de quem chama são justamente o que não se sabe aqui.
-  def executavel?(metodo, argumentos)
+  # argumentos de quem chama são justamente o que não se sabe aqui. Método que
+  # só retoca com `merge` o que o `super` devolve (o `settings_params` do
+  # Enterprise junta o Copilot salvo, #3617) não muda a lista de campos: roda o
+  # montador que o `super` alcança.
+  def montador(metodo, argumentos)
     unbound = @klass.instance_method(metodo)
-    definicao = ::Autonomia::Guide::Formatos::Fontes.definicao(unbound)
-    return false unless definicao && ::Autonomia::Guide::Formatos::Construtor.montador?(definicao)
+    while unbound
+      definicao = ::Autonomia::Guide::Formatos::Fontes.definicao(unbound)
+      return unless definicao
+      return (unbound if sem_argumento_faltando?(unbound, argumentos)) if ::Autonomia::Guide::Formatos::Construtor.montador?(definicao)
+      return unless ::Autonomia::Guide::Formatos::Construtor.retoca_o_super?(definicao)
 
-    unbound.parameters.count { |tipo, _| %i[req keyreq].include?(tipo) } <= argumentos.size
+      unbound = unbound.super_method
+    end
   rescue NameError
-    false
+    nil
+  end
+
+  def sem_argumento_faltando?(unbound, argumentos)
+    unbound.parameters.count { |tipo, _| %i[req keyreq].include?(tipo) } <= argumentos.size
   end
 
   def com_conta(conta)

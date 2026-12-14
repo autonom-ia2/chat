@@ -6,7 +6,9 @@ class AddAccountIdCreatedAtIndexToReportingEvents < ActiveRecord::Migration[7.2]
   end
 
   def down
-    com_espera_longa { remove_index :reporting_events, name: 'index_reporting_events_on_account_id_and_created_at', algorithm: :concurrently, if_exists: true }
+    com_espera_longa do
+      remove_index :reporting_events, name: 'index_reporting_events_on_account_id_and_created_at', algorithm: :concurrently, if_exists: true
+    end
   end
 
   private
@@ -15,7 +17,8 @@ class AddAccountIdCreatedAtIndexToReportingEvents < ActiveRecord::Migration[7.2]
   # passa dos 14 s do statement_timeout do database.yml e dos 5 s do lock_timeout do strong_migrations. Caindo no meio,
   # ficaria um índice inválido que o nome daria por pronto. Por isso: inválido é apagado e refeito; só durante o CREATE/DROP
   # o lock_timeout sobe para 15 min e o statement_timeout fica zerado (como no #2414), e os dois voltam no ensure.
-  def criar_valido(tabela, colunas, nome:, **opcoes)
+  def criar_valido(tabela, colunas, name:, **opcoes)
+    nome = name
     return if valido?(nome) == true
 
     com_espera_longa do

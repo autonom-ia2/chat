@@ -22,6 +22,7 @@ RSpec.describe Conversations::SortService do
 
   it 'uses the ordinary queue order until the account has the sort enabled' do
     account.disable_features!(:last_message_sort)
-    expect(described_class.apply(scope, 'last_message_at_desc', account: account)).to eq(scope.sort_on_last_activity_at(:desc))
+    expect(described_class.apply(scope, 'last_message_at_desc', account: account))
+      .to eq(described_class.apply(scope, 'last_activity_at_desc', account: account))
   end
 end

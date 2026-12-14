@@ -22,7 +22,7 @@ module Enterprise::Conversations::PermissionFilterService
     if permissions.include?('conversation_manage') || reads_all?(permissions)
       accessible_conversations
     elsif permissions.include?('conversation_unassigned_manage')
-      filter_unassigned_and_mine
+      filter_unassigned_and_mine(participating: permissions.include?('conversation_participating_manage'))
     elsif permissions.include?('conversation_participating_manage')
       filter_participating_and_mine
     else
@@ -36,15 +36,21 @@ module Enterprise::Conversations::PermissionFilterService
 
   def filter_participating_and_mine
     conversations = accessible_conversations
-    participant_conversation_ids = ConversationParticipant.where(account_id: account.id, user_id: user.id).select(:conversation_id)
 
     conversations
       .where(assignee_id: user.id)
       .or(conversations.where(id: participant_conversation_ids))
   end
 
-  def filter_unassigned_and_mine
+  # Fork (#3617): com as duas chaves, soma a conversa em que a pessoa participa, como a ConversationPolicy#show? já
+  # deixa abrir. Sem isso a lista e a busca escondiam a conversa que a pessoa pode abrir.
+  def filter_unassigned_and_mine(participating: false)
     conversations = accessible_conversations
-    conversations.awaiting_person.or(conversations.assigned_to(user))
+    scope = conversations.awaiting_person.or(conversations.assigned_to(user))
+    participating ? scope.or(conversations.where(id: participant_conversation_ids)) : scope
+  end
+
+  def participant_conversation_ids
+    ConversationParticipant.where(account_id: account.id, user_id: user.id).select(:conversation_id)
   end
 end
