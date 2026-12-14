@@ -10,10 +10,11 @@ class Api::V1::Accounts::CallsController < Api::V1::Accounts::EnterpriseAccounts
     @agentes_ia = agentes_ia
   end
 
-  # Sem a chave, a faixa não aparece: `pode_ouvir` falso e nenhuma ligação.
+  # Sem a chave, a faixa não aparece: `pode_ouvir` falso e nenhuma ligação. `preload`, não `includes`: o alcance filtra
+  # pelas tabelas ligadas (funil), o que faria o `includes` virar `eager_load`, e o canal da caixa é polimórfico.
   def agora
     ligacoes = Waha::Ligacoes::Escuta.em_andamento(Current.account_user)
-                                     .includes(:conversation, :accepted_by_agent, contact: { avatar_attachment: :blob }, inbox: :channel)
+                                     .preload(:conversation, :accepted_by_agent, contact: { avatar_attachment: :blob }, inbox: :channel)
                                      .order(:started_at)
     render json: { pode_ouvir: Waha::Ligacoes::Escuta.pode?(Current.account_user), maximo: Waha::Ligacoes::Escuta::MAXIMO,
                    ligacoes: ligacoes.map { |call| Waha::Ligacoes::Escuta.dados(call) } }
