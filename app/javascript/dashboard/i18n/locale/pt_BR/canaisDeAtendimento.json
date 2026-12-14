@@ -1108,6 +1108,21 @@
             "DOIS": "{a} e {b}",
             "MAIS": "{nomes} e mais {n}",
             "NAO_SALVO": "{quem} · ainda não salvo"
+          },
+          "SAIR": {
+            "TITULO": "Você mudou quem atende neste canal e não salvou.",
+            "TITULO_NINGUEM": "Você desmarcou todo mundo e não salvou.",
+            "APOIO": "Se sair agora, continua valendo o que estava salvo: {quem}.",
+            "APOIO_VAZIO": "Se sair agora, o canal continua sem ninguém da equipe marcado.",
+            "SALVAR": "Salvar e sair",
+            "MARCAR": "Marcar pessoas",
+            "DESCARTAR": "Sair sem salvar",
+            "FICAR": "Continuar aqui",
+            "APOIO_NINGUEM": "Para salvar, marque pelo menos uma pessoa. Se sair, continua valendo: {quem}."
+          },
+          "NAO_SALVOU": {
+            "TEXTO": "Continua valendo o que estava salvo: {quem}. Suas marcações continuam aqui. Pode ser a internet.",
+            "TEXTO_VAZIO": "O canal continua sem ninguém marcado. Suas marcações continuam aqui. Pode ser a internet."
           }
         },
         "DIVISAO": {

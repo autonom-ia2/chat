@@ -1108,6 +1108,21 @@
             "DOIS": "{a} and {b}",
             "MAIS": "{nomes} and {n} more",
             "NAO_SALVO": "{quem} · not saved yet"
+          },
+          "SAIR": {
+            "TITULO": "You changed who answers in this channel and didn't save.",
+            "TITULO_NINGUEM": "You unchecked everyone and didn't save.",
+            "APOIO": "If you leave now, what was saved stays: {quem}.",
+            "APOIO_VAZIO": "If you leave now, the channel stays with no one from the team checked.",
+            "SALVAR": "Save and leave",
+            "MARCAR": "Check people",
+            "DESCARTAR": "Leave without saving",
+            "FICAR": "Stay here",
+            "APOIO_NINGUEM": "To save, check at least one person. If you leave, what was saved stays: {quem}."
+          },
+          "NAO_SALVOU": {
+            "TEXTO": "What was saved still applies: {quem}. Your checks are still here. It may be the internet.",
+            "TEXTO_VAZIO": "The channel still has no one checked. Your checks are still here. It may be the internet."
           }
         },
         "DIVISAO": {

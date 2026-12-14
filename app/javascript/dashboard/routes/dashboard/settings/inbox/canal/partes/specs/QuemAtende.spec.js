@@ -15,7 +15,15 @@ vi.mock('vue-i18n', async () => {
   const { traduzir } = await import('./apoio');
   return { useI18n: () => ({ t: traduzir, locale: { value: 'pt_BR' } }) };
 });
+// As guardas de sair da parte (#3766): o teste chama a que o cartão registrou, como o roteador faria.
+const { guardas } = vi.hoisted(() => ({ guardas: {} }));
 vi.mock('vue-router', () => ({
+  onBeforeRouteLeave: guarda => {
+    guardas.sair = guarda;
+  },
+  onBeforeRouteUpdate: guarda => {
+    guardas.trocar = guarda;
+  },
   useRoute: () => ({ params: { accountId: '7' }, query: {} }),
   useRouter: () => ({
     push: vi.fn(),
@@ -60,12 +68,15 @@ const leitura = (agentes = [BIA], opcoes = [LEO]) => ({
 
 const estado = {};
 const atualizar = vi.fn();
+// Desmontados no fim de cada teste: o aviso de fechar a aba de um teste não vaza para o seguinte.
+const montados = [];
 const montar = async (canal = CANAL, extra = {}) => {
   const wrapper = mount(QuemAtende, {
     ...extra,
     props: { inbox: canal },
     global: global(criarLoja(estado, { 'inboxes/updateInbox': atualizar })),
   });
+  montados.push(wrapper);
   await flushPromises();
   return wrapper;
 };
@@ -110,7 +121,11 @@ describe('Quem atende (canal conectado)', () => {
     InboxesAPI.setAgentBot.mockReset();
     assignmentPoliciesAPI.getInboxPolicy.mockReset();
   });
-  afterEach(() => vi.useRealTimers());
+  afterEach(() => {
+    montados.splice(0).forEach(wrapper => wrapper.unmount());
+    vi.useRealTimers();
+    document.body.innerHTML = '';
+  });
 
   describe('Quem responde primeiro', () => {
     it('abre com a resposta: agente de IA e equipe marcado, o nome do agente e a lista recolhida', async () => {
@@ -733,6 +748,203 @@ describe('Quem atende (canal conectado)', () => {
       await cartao.find('[data-carregar-agora]').trigger('click');
       await flushPromises();
       expect(cartao.find('[data-pessoas]').exists()).toBe(true);
+    });
+
+    describe('sair com a lista mudada e não salva (#3766)', () => {
+      const PARTE = { path: '/app/accounts/7/settings/inboxes/42/quem-atende' };
+      const OUTRA = { path: '/app/accounts/7/settings/inboxes/42/horario' };
+      const abrirAviso = vi.fn();
+      const fecharAviso = vi.fn();
+      const montarComAviso = () => montar(CANAL, { attachTo: document.body });
+      const aviso = () => document.querySelector('dialog');
+      const tocar = async seletor => {
+        aviso().querySelector(seletor).click();
+        await flushPromises();
+      };
+      beforeEach(() => {
+        HTMLDialogElement.prototype.showModal = abrirAviso;
+        HTMLDialogElement.prototype.close = fecharAviso;
+        // O jsdom não rola a tela: o teste confere o foco, não a rolagem.
+        Element.prototype.scrollIntoView = vi.fn();
+        abrirAviso.mockClear();
+        fecharAviso.mockClear();
+      });
+
+      it('sem mudança, sai sem aviso', async () => {
+        await montarComAviso();
+        expect(guardas.sair(OUTRA, PARTE)).toBe(true);
+        expect(guardas.trocar(OUTRA, PARTE)).toBe(true);
+        expect(abrirAviso).not.toHaveBeenCalled();
+      });
+
+      it('com mudança: o aviso abre, diz quem continua valendo, e Salvar e sair grava e deixa sair', async () => {
+        const wrapper = await montarComAviso();
+        await caixa(wrapper, CARLA.id).setValue(true);
+        const saida = guardas.trocar(OUTRA, PARTE);
+        expect(abrirAviso).toHaveBeenCalledTimes(1);
+        expect(aviso().querySelector('h3').textContent).toContain(
+          'Você mudou quem atende neste canal e não salvou.'
+        );
+        expect(aviso().textContent).toContain(
+          'Se sair agora, continua valendo o que estava salvo: Ana Souza e Bruno Lima.'
+        );
+        await tocar('[data-salvar-e-sair]');
+        expect(InboxMembersAPI.update).toHaveBeenCalledWith({
+          inboxId: 42,
+          agentList: [EU.id, BRUNO.id, CARLA.id],
+        });
+        await expect(saida).resolves.toBe(true);
+      });
+
+      it('Sair sem salvar sai e não grava; Continuar aqui fica com as marcações', async () => {
+        const wrapper = await montarComAviso();
+        await caixa(wrapper, CARLA.id).setValue(true);
+        let saida = guardas.sair(OUTRA, PARTE);
+        await tocar('[data-continuar-aqui]');
+        await expect(saida).resolves.toBe(false);
+        expect(caixa(wrapper, CARLA.id).element.checked).toBe(true);
+        saida = guardas.sair(OUTRA, PARTE);
+        await tocar('[data-sair-sem-salvar]');
+        await expect(saida).resolves.toBe(true);
+        expect(InboxMembersAPI.update).not.toHaveBeenCalled();
+      });
+
+      it('fechar o aviso (Esc, tocar fora) é ficar', async () => {
+        const wrapper = await montarComAviso();
+        await caixa(wrapper, CARLA.id).setValue(true);
+        const saida = guardas.sair(OUTRA, PARTE);
+        // Esc no <dialog> dispara "cancel".
+        aviso().dispatchEvent(new Event('cancel', { cancelable: true }));
+        await expect(saida).resolves.toBe(false);
+        expect(caixa(wrapper, CARLA.id).element.checked).toBe(true);
+      });
+
+      it('mexeu enquanto salvava: Salvar e sair grava também o que está na tela', async () => {
+        let responder;
+        InboxMembersAPI.update.mockReturnValueOnce(
+          new Promise(ok => {
+            responder = ok;
+          })
+        );
+        const wrapper = await montarComAviso();
+        await caixa(wrapper, CARLA.id).setValue(true);
+        await wrapper.find('[data-salvar-pessoas]').trigger('click');
+        await caixa(wrapper, BRUNO.id).setValue(false);
+        const saida = guardas.sair(OUTRA, PARTE);
+        await tocar('[data-salvar-e-sair]');
+        responder({});
+        await expect(saida).resolves.toBe(true);
+        expect(InboxMembersAPI.update).toHaveBeenLastCalledWith({
+          inboxId: 42,
+          agentList: [EU.id, CARLA.id],
+        });
+      });
+
+      it('não salvou ao sair: fica na parte, com o erro e o Tentar de novo em foco', async () => {
+        InboxMembersAPI.update.mockRejectedValueOnce(new Error('rede'));
+        const wrapper = await montarComAviso();
+        await caixa(wrapper, CARLA.id).setValue(true);
+        const saida = guardas.sair(OUTRA, PARTE);
+        await tocar('[data-salvar-e-sair]');
+        await expect(saida).resolves.toBe(false);
+        const erro = wrapper.find('[data-pessoas-do-canal] [data-nao-salvou]');
+        // O que continua valendo de verdade, além de que as marcações seguem na tela.
+        expect(erro.text()).toContain(
+          'Continua valendo o que estava salvo: Ana Souza e Bruno Lima.'
+        );
+        expect(document.activeElement).toBe(
+          erro.find('[data-tentar-de-novo]').element
+        );
+        expect(caixa(wrapper, CARLA.id).element.checked).toBe(true);
+      });
+
+      it('salvamento já a caminho: Salvar e sair espera por ele, sem gravar duas vezes', async () => {
+        let responder;
+        InboxMembersAPI.update.mockReturnValueOnce(
+          new Promise(ok => {
+            responder = ok;
+          })
+        );
+        const wrapper = await montarComAviso();
+        await caixa(wrapper, CARLA.id).setValue(true);
+        await wrapper.find('[data-salvar-pessoas]').trigger('click');
+        const saida = guardas.sair(OUTRA, PARTE);
+        await tocar('[data-salvar-e-sair]');
+        responder({});
+        await expect(saida).resolves.toBe(true);
+        expect(InboxMembersAPI.update).toHaveBeenCalledTimes(1);
+      });
+
+      it('desistiu no meio (Sair sem salvar): o que mudou depois não é gravado', async () => {
+        let responder;
+        InboxMembersAPI.update.mockReturnValueOnce(
+          new Promise(ok => {
+            responder = ok;
+          })
+        );
+        const wrapper = await montarComAviso();
+        await caixa(wrapper, CARLA.id).setValue(true);
+        await wrapper.find('[data-salvar-pessoas]').trigger('click');
+        await caixa(wrapper, BRUNO.id).setValue(false);
+        const saida = guardas.sair(OUTRA, PARTE);
+        aviso().querySelector('[data-salvar-e-sair]').click();
+        await tocar('[data-sair-sem-salvar]');
+        await expect(saida).resolves.toBe(true);
+        responder({});
+        await flushPromises();
+        expect(InboxMembersAPI.update).toHaveBeenCalledTimes(1);
+      });
+
+      it('ninguém marcado: o aviso leva de volta à lista para marcar alguém', async () => {
+        const wrapper = await montarComAviso();
+        await wrapper.find('[data-todas] input').setValue(true);
+        await wrapper.find('[data-todas] input').setValue(false);
+        const saida = guardas.sair(OUTRA, PARTE);
+        await flushPromises();
+        expect(aviso().textContent).toContain(
+          'Você desmarcou todo mundo e não salvou.'
+        );
+        expect(aviso().textContent).toContain(
+          'Para salvar, marque pelo menos uma pessoa. Se sair, continua valendo: Ana Souza e Bruno Lima.'
+        );
+        expect(aviso().querySelector('[data-salvar-e-sair]')).toBeNull();
+        await tocar('[data-marcar-alguem]');
+        await expect(saida).resolves.toBe(false);
+        // O foco vai à primeira caixa da lista ("Todas as pessoas da equipe").
+        expect(document.activeElement).toBe(
+          wrapper.find('[data-todas] input').element
+        );
+        expect(InboxMembersAPI.update).not.toHaveBeenCalled();
+      });
+
+      it('só a consulta mudou: mesma parte, sem aviso', async () => {
+        const wrapper = await montarComAviso();
+        await caixa(wrapper, CARLA.id).setValue(true);
+        expect(guardas.trocar({ ...PARTE, query: { a: 1 } }, PARTE)).toBe(true);
+        expect(abrirAviso).not.toHaveBeenCalled();
+      });
+
+      it('fechar a aba: o navegador avisa só com algo por salvar', async () => {
+        const wrapper = await montarComAviso();
+        const fechar = () => {
+          const evento = new Event('beforeunload', { cancelable: true });
+          window.dispatchEvent(evento);
+          return evento.defaultPrevented;
+        };
+        expect(fechar()).toBe(false);
+        await caixa(wrapper, CARLA.id).setValue(true);
+        expect(fechar()).toBe(true);
+        montados.splice(montados.indexOf(wrapper), 1);
+        wrapper.unmount();
+        expect(fechar()).toBe(false);
+      });
+
+      it('quem só pode ver nunca vê o aviso', async () => {
+        permissoes.clear();
+        await montarComAviso();
+        expect(aviso()).toBeNull();
+        expect(guardas.sair(OUTRA, PARTE)).toBe(true);
+      });
     });
 
     it('convidar só aparece para quem pode abrir a equipe', async () => {
