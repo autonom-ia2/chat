@@ -1483,8 +1483,8 @@ export default {
       }
     },
     // Upgrade 4.20.3 (#3617): o "ativar ligações" do cartão de saúde do upstream. A caixa é relida nos dois casos, para a
-    // parte Ligações mostrar o estado novo. Na recusa da Meta (422) sai o aviso que diz o que fazer, em vez da mensagem
-    // crua, e a pessoa vai para a parte Ligações, onde fica o pedido de ajuda (#3761) quando a recusa está guardada.
+    // parte Ligações mostrar o estado novo. Na recusa da Meta (422) sai o aviso que diz o que fazer; outra falha leva a
+    // mensagem geral. A mensagem crua do servidor não aparece.
     async enableWhatsappCalling() {
       const { id } = this.inbox;
       try {
@@ -1494,9 +1494,11 @@ export default {
         await this.fetchHealthData();
       } catch (error) {
         await this.$store.dispatch('inboxes/getItem', id).catch(() => {});
-        useAlert(this.$t('INBOX_MGMT.WHATSAPP_CALLING.ENABLE_FAILED'));
-        if (error.response?.status === 422)
-          this.irParaAba('calls-configuration');
+        useAlert(
+          error.response?.status === 422
+            ? this.$t('INBOX_MGMT.WHATSAPP_CALLING.ENABLE_FAILED')
+            : this.$t('INBOX_MGMT.EDIT.API.ERROR_MESSAGE')
+        );
       } finally {
         this.isEnablingCalling = false;
       }

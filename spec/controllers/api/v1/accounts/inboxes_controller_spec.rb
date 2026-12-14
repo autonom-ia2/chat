@@ -1461,7 +1461,7 @@ RSpec.describe 'Inboxes API', type: :request do
       # resolve o nome antes de conectar.
       it 'returns a generic error when the imap connection fails unexpectedly' do
         allow(Resolv).to receive(:getaddresses).with('imap.example.com').and_return(['93.184.216.34'])
-        allow(Net::IMAP).to receive(:new).and_raise(Errno::ECONNRESET, 'unexpected server reply')
+        allow(EmailConexao::ServidorInformado::Imap).to receive(:new).and_raise(Errno::ECONNRESET, 'unexpected server reply')
 
         patch "/api/v1/accounts/#{account.id}/inboxes/#{email_inbox.id}",
               headers: admin.create_new_auth_token,
@@ -1474,7 +1474,7 @@ RSpec.describe 'Inboxes API', type: :request do
 
       it 'returns a tls error when the imap handshake fails' do
         allow(Resolv).to receive(:getaddresses).with('imap.example.com').and_return(['93.184.216.34'])
-        allow(Net::IMAP).to receive(:new).and_raise(OpenSSL::SSL::SSLError, 'certificate details')
+        allow(EmailConexao::ServidorInformado::Imap).to receive(:new).and_raise(OpenSSL::SSL::SSLError, 'certificate details')
 
         patch "/api/v1/accounts/#{account.id}/inboxes/#{email_inbox.id}",
               headers: admin.create_new_auth_token,
@@ -1490,7 +1490,7 @@ RSpec.describe 'Inboxes API', type: :request do
         smtp_connection = double
         allow(smtp_connection).to receive(:open_timeout=)
         allow(smtp_connection).to receive(:start).and_raise(Net::SMTPUnknownError, 'unexpected server reply')
-        allow(Net::SMTP).to receive(:new).and_return(smtp_connection)
+        allow(EmailConexao::ServidorInformado::Smtp).to receive(:new).and_return(smtp_connection)
 
         patch "/api/v1/accounts/#{account.id}/inboxes/#{email_inbox.id}",
               headers: admin.create_new_auth_token,
@@ -1506,7 +1506,7 @@ RSpec.describe 'Inboxes API', type: :request do
         smtp_connection = double
         allow(smtp_connection).to receive(:open_timeout=)
         allow(smtp_connection).to receive(:start).and_raise(Errno::ECONNRESET, 'unexpected server reply')
-        allow(Net::SMTP).to receive(:new).and_return(smtp_connection)
+        allow(EmailConexao::ServidorInformado::Smtp).to receive(:new).and_return(smtp_connection)
 
         patch "/api/v1/accounts/#{account.id}/inboxes/#{email_inbox.id}",
               headers: admin.create_new_auth_token,
