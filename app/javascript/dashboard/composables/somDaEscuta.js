@@ -38,6 +38,13 @@ const sessao = {
   socket: null,
   proximo: 0,
   aoPausar: null,
+  // o socket que ainda está abrindo: quem o trocar ou parar avisa quem esperava por ele
+  desistir: null,
+};
+
+const desistirDoQueAbria = () => {
+  sessao.desistir?.();
+  sessao.desistir = null;
 };
 
 // O navegador do celular só deixa o som tocar se ele nasce no toque da pessoa: chamar antes de qualquer espera.
@@ -87,6 +94,7 @@ export const ouvir = async (
 ) => {
   prepararSom();
   sessao.aoPausar = aoPausar || null;
+  desistirDoQueAbria();
   if (sessao.socket) {
     sessao.socket.onclose = null;
     sessao.socket.close(1000);
@@ -104,14 +112,25 @@ export const ouvir = async (
       return;
     }
     const lados = separarLados(data);
-    tocar(lados);
+    // pausado, o relógio do som para: o que chegasse ficaria na fila e tocaria atrasado na volta
+    if (!somPausado()) tocar(lados);
     // Som pausado: as barras param, para a tela não dizer que está tocando.
     aoNivel?.(somPausado() ? { cliente: 0, atendente: 0 } : lados.niveis);
   };
   sessao.socket = socket;
   await new Promise((abriu, naoAbriu) => {
-    socket.onopen = () => abriu();
+    sessao.desistir = () =>
+      naoAbriu(
+        Object.assign(new Error('listen socket replaced'), {
+          substituido: true,
+        })
+      );
+    socket.onopen = () => {
+      sessao.desistir = null;
+      abriu();
+    };
     socket.onclose = ({ code }) => {
+      sessao.desistir = null;
       if (sessao.socket === socket) sessao.socket = null;
       naoAbriu(Object.assign(new Error('listen socket closed'), { code }));
     };
@@ -128,6 +147,7 @@ export const mudarVolume = valor => {
 };
 
 export const pararDeOuvir = () => {
+  desistirDoQueAbria();
   const { socket } = sessao;
   sessao.socket = null;
   if (socket) {

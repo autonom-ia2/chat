@@ -41,6 +41,7 @@ const linhas = computed(() =>
       acao: acaoDaLinha(linha, {
         ouvindoId: props.ouvindoId,
         emLigacao: props.emLigacao,
+        eu: props.eu,
       }),
       espera: Boolean(linha.emEsperaDesde),
       tempo: desde ? tempoDecorrido((props.agora - desde) / 1000) : '',
@@ -59,7 +60,10 @@ const linhas = computed(() =>
 );
 
 const estado = linha =>
-  `${linha.espera ? tx('NA_ESPERA') : tx('EM_LIGACAO')} · ${linha.tempo}`;
+  tx('ESTADO_E_TEMPO', {
+    estado: linha.espera ? tx('NA_ESPERA') : tx('EM_LIGACAO'),
+    tempo: linha.tempo,
+  });
 
 // No celular, o Ouvir fica na linha do cliente; o motivo de não ter Ouvir desce para baixo.
 const ouvirNoTopo = linha => props.celular && linha.acao === A.OUVIR;
@@ -127,7 +131,12 @@ const ouvirNoTopo = linha => props.celular && linha.acao === A.OUVIR;
               "
             >
               <template v-if="celular">
-                {{ estado(linha) }} · {{ linha.caixa }}
+                {{
+                  tx('ESTADO_E_CAIXA', {
+                    estado: estado(linha),
+                    caixa: linha.caixa,
+                  })
+                }}
               </template>
               <template v-else>{{ linha.caixa }}</template>
             </p>

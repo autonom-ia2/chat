@@ -576,7 +576,10 @@
       "BARRA_PAUSADO": "Sound paused",
       "FILTRO_TODAS_CAIXAS": "All inboxes",
       "FILTRO_QUALQUER_PESSOA": "Anyone",
-      "CONTAGEM": "{count} call | {count} calls"
+      "CONTAGEM": "{count} call | {count} calls",
+      "BARRA_CLIENTE": "· {cliente}",
+      "ESTADO_E_CAIXA": "{estado} · {caixa}",
+      "ESTADO_E_TEMPO": "{estado} · {tempo}"
     }
   }
 }

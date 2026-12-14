@@ -1,11 +1,27 @@
 <script setup>
-import { computed, nextTick, ref, useTemplateRef, watch } from 'vue';
+import {
+  computed,
+  nextTick,
+  onBeforeUnmount,
+  ref,
+  useTemplateRef,
+  watch,
+} from 'vue';
 import { useI18n } from 'vue-i18n';
 import { useRouter } from 'vue-router';
 import { useNow, useWindowSize } from '@vueuse/core';
 import { useMapGetter } from 'dashboard/composables/store';
 import { ESTADOS_DA_ESCUTA, useEscutaStore } from 'dashboard/stores/escuta';
 import { useLigacoesWahaStore } from 'dashboard/stores/ligacoesWaha';
+import { useCallsStore } from 'dashboard/stores/calls';
+import {
+  CONVERSATION_PERMISSIONS,
+  ROLES,
+} from 'dashboard/constants/permissions';
+import {
+  getUserPermissions,
+  hasPermissions,
+} from 'dashboard/helper/permissionsHelper';
 import { AINDA_TOCANDO } from 'dashboard/components-next/call/waha/estados';
 import Avatar from 'dashboard/components-next/avatar/Avatar.vue';
 import Icon from 'dashboard/components-next/icon/Icon.vue';
@@ -24,6 +40,15 @@ const escuta = useEscutaStore();
 const ligacoes = useLigacoesWahaStore();
 const router = useRouter();
 const accountId = useMapGetter('getCurrentAccountId');
+const usuario = useMapGetter('getCurrentUser');
+const chamadas = useCallsStore();
+// Quem só tem "Ouvir ligações ao vivo" na função não abre a conversa: o botão nem aparece (a rota o mandaria embora).
+const podeVerConversa = computed(() =>
+  hasPermissions(
+    [...ROLES, ...CONVERSATION_PERMISSIONS],
+    getUserPermissions(usuario.value, accountId.value)
+  )
+);
 const { t, locale } = useI18n();
 const tx = (chave, valores) => t(`LIGACAO_NO_PAINEL.ESCUTA.${chave}`, valores);
 
@@ -68,13 +93,17 @@ const chegou = computed(() =>
 watch(chegou, tocando => {
   if (tocando) escuta.chegouLigacao();
 });
-// Quem ouve atendeu (ou ligou): a escuta para, e um aviso diz por quê.
+// Quem ouve atendeu (ou ligou), numa ligação do WhatsApp pelo painel ou da API oficial/Twilio: a escuta para, e um
+// aviso diz por quê.
 watch(
-  () => ligacoes.emCurso,
-  emCurso => {
-    if (emCurso) escuta.atendeu();
+  () => Boolean(ligacoes.emCurso) || chamadas.hasActiveCall,
+  emLigacao => {
+    if (emLigacao) escuta.atendeu();
   }
 );
+
+// O player sai da tela (página de upgrade, saída da conta): o som não pode seguir sem um jeito de parar.
+onBeforeUnmount(() => escuta.parar());
 
 // O medidor de cada lado: os últimos níveis que chegaram.
 const historico = ref({
@@ -134,7 +163,7 @@ const aviso = computed(() => {
   const nomes = { cliente: cliente.value, atende: atende.value };
   const verOuFechar = [
     botao('FECHAR', 'fechar'),
-    ...(ligacao.value?.conversationDisplayId
+    ...(ligacao.value?.conversationDisplayId && podeVerConversa.value
       ? [
           botao(
             'VER_A_CONVERSA',
@@ -290,7 +319,13 @@ watch(
   <div
     v-if="escuta.ativo || escuta.avisoDeAtender"
     class="fixed z-40 flex flex-col gap-3"
-    :class="celular ? 'inset-x-2 bottom-2' : 'bottom-6 end-6 w-[22.5rem]'"
+    :class="
+      celular
+        ? escuta.aberto
+          ? 'inset-x-2 bottom-2'
+          : 'inset-x-2 bottom-20'
+        : 'bottom-6 end-6 w-[22.5rem]'
+    "
   >
     <!-- Depois de atender: some sozinho -->
     <div
@@ -336,8 +371,8 @@ watch(
             {{ textoDaBarra }}
           </span>
           <template v-if="ouvindo && !escuta.pausado">
-            · {{ cliente }}</template
-          >
+            {{ tx('BARRA_CLIENTE', { cliente }) }}
+          </template>
         </span>
         <NextButton
           :label="tx('ABRIR')"
@@ -533,7 +568,7 @@ watch(
 
           <div class="flex items-center gap-2">
             <NextButton
-              v-if="ligacao.conversationDisplayId"
+              v-if="ligacao.conversationDisplayId && podeVerConversa"
               :label="tx('VER_A_CONVERSA')"
               icon="i-lucide-message-circle"
               slate

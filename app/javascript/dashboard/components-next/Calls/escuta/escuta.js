@@ -9,11 +9,16 @@ export const ACAO_DA_LINHA = Object.freeze({
   VOCE_EM_LIGACAO: 'voce_em_ligacao',
 });
 
-// `ouvindoId`: a ligação que esta pessoa já ouve; `emLigacao`: ela mesma está numa ligação (ouvir pararia a dela).
-export const acaoDaLinha = (linha, { ouvindoId = null, emLigacao = false }) => {
+// `ouvindoId`: a ligação que esta pessoa já ouve; `emLigacao`: ela mesma está numa ligação (ouvir pararia a dela);
+// `eu`: quem olha. Lotada com ela mesma entre os ouvintes (em outra janela) não é lotada para ela: o som vem para cá.
+export const acaoDaLinha = (
+  linha,
+  { ouvindoId = null, emLigacao = false, eu = null }
+) => {
   if (linha.id === ouvindoId) return ACAO_DA_LINHA.OUVINDO;
   if (linha.ouvir === 'sem_recurso') return ACAO_DA_LINHA.SEM_RECURSO;
-  if (linha.ouvir === 'lotada') return ACAO_DA_LINHA.LOTADA;
+  const jaOuco = (linha.ouvintes || []).some(o => o.userId === eu);
+  if (linha.ouvir === 'lotada' && !jaOuco) return ACAO_DA_LINHA.LOTADA;
   if (emLigacao) return ACAO_DA_LINHA.VOCE_EM_LIGACAO;
   return ACAO_DA_LINHA.OUVIR;
 };

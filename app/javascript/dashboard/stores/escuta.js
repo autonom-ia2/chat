@@ -88,6 +88,13 @@ const espera = ms =>
     setTimeout(resolve, ms);
   });
 
+// Cada escuta (Ouvir, Ouvir de novo, Parar, um estado final) ganha uma vez nova. O que uma vez antiga ainda tinha em
+// andamento (o pedido do som, a espera entre tentativas, os avisos do socket) confere a vez e desiste: sem isso, a
+// resposta atrasada de um pedido antigo da mesma ligação reabria o som ou fechava o novo.
+let vez = 0;
+// O mesmo para a faixa: só a resposta do último pedido vale.
+let pedidoDaFaixa = 0;
+
 const estadoInicial = () => ({
   ligacao: null,
   estado: '',
@@ -129,18 +136,34 @@ export const useEscutaStore = defineStore('escuta', {
 
   actions: {
     async carregarAgora() {
+      pedidoDaFaixa += 1;
+      const meu = pedidoDaFaixa;
       try {
         const { data } = await CallsAPI.agora();
+        if (meu !== pedidoDaFaixa) return;
         this.agora = {
           carregou: true,
           podeOuvir: data.pode_ouvir === true,
           maximo: data.maximo || 3,
           ligacoes: (data.ligacoes || []).map(daLinha),
         };
+        this.acompanharAFaixa();
       } catch (_) {
         // A faixa é um extra da página: sem resposta, a lista de antes fica, e o próximo aviso tenta de novo.
         this.agora.carregou = true;
       }
+    },
+
+    // O player acompanha o que a faixa trouxe: quem atende muda numa passagem, e a chave tirada da função para o som.
+    acompanharAFaixa() {
+      if (!this.ligacao) return;
+      // Só o som de pé (ou voltando) para: um player que já mostra o motivo (lotada, acabou) fica como está.
+      if (!this.agora.podeOuvir) {
+        if (this.aoVivo) this.mostrar(E.SEM_PERMISSAO);
+        return;
+      }
+      const linha = this.agora.ligacoes.find(l => l.id === this.ligacao.id);
+      if (linha) this.ligacao.atende = { ...linha.atende };
     },
 
     // A lista de quem ouve mudou (voice_call.ouvintes): a faixa acompanha sem pedir de novo.
@@ -159,6 +182,7 @@ export const useEscutaStore = defineStore('escuta', {
 
     async ouvir(linha) {
       if (this.ligacao) this.parar();
+      vez += 1;
       // No toque, antes de qualquer espera: sem isso o celular deixa o som mudo.
       prepararSom();
       Object.assign(this, estadoInicial(), {
@@ -171,26 +195,33 @@ export const useEscutaStore = defineStore('escuta', {
     },
 
     async conectar() {
+      const minha = vez;
       const id = this.ligacao?.id;
       try {
         const { data } = await CallsAPI.escuta(id);
-        if (this.ligacao?.id !== id) return;
+        if (minha !== vez) return;
         await abrirSom(data.audio_url, {
-          aoStatus: call => this.aoStatus(id, call),
-          aoNivel: niveis => {
-            if (this.ligacao?.id === id) this.niveis = niveis;
+          aoStatus: call => {
+            if (minha === vez) this.aoStatus(call);
           },
-          aoFechar: codigo => this.aoFechar(id, codigo),
+          aoNivel: niveis => {
+            if (minha !== vez) return;
+            this.niveis = niveis;
+            // só o som que chegou zera as tentativas: um motor que abre e fecha na hora não prende num laço
+            this.tentativa = 0;
+          },
+          aoFechar: codigo => {
+            if (minha === vez) this.aoFechar(codigo);
+          },
           aoPausar: pausado => {
-            if (this.ligacao?.id !== id) return;
+            if (minha !== vez) return;
             this.pausado = pausado;
             if (pausado) this.aberto = true;
           },
         });
-        if (this.ligacao?.id !== id) return;
+        if (minha !== vez) return;
         mudarVolume(this.volume);
         this.estado = E.OUVINDO;
-        this.tentativa = 0;
         this.jaOuviu = true;
         // o aviso de pausa só vem quando o estado muda: o som que já abre pausado (celular) é conferido aqui
         if (somPausado()) {
@@ -198,7 +229,8 @@ export const useEscutaStore = defineStore('escuta', {
           this.aberto = true;
         }
       } catch (erro) {
-        if (this.ligacao?.id !== id) return;
+        // um som mais novo tomou o lugar deste (ou a pessoa parou): quem o abriu cuida do resto
+        if (erro?.substituido || minha !== vez) return;
         this.naoAbriu(erro);
       }
     },
@@ -223,6 +255,7 @@ export const useEscutaStore = defineStore('escuta', {
     // Um estado que não é "ao vivo": o som para, o player abre (a barra fina não diria nada) e a faixa se atualiza,
     // para a linha da ligação já mostrar o motivo (lotada, sem recurso, acabou) ou sumir (sem permissão).
     mostrar(estado) {
+      vez += 1;
       pararDeOuvir();
       this.estado = estado;
       this.aberto = true;
@@ -232,8 +265,8 @@ export const useEscutaStore = defineStore('escuta', {
         this.carregarAgora();
     },
 
-    aoStatus(id, call) {
-      if (this.ligacao?.id !== id) return;
+    aoStatus(call) {
+      if (!this.ligacao) return;
       if (call.onHold === true)
         this.ligacao.emEsperaDesde = call.heldAt
           ? call.heldAt * 1000
@@ -241,8 +274,8 @@ export const useEscutaStore = defineStore('escuta', {
       else if (call.onHold === false) this.ligacao.emEsperaDesde = null;
     },
 
-    aoFechar(id, codigo) {
-      if (this.ligacao?.id !== id) return;
+    aoFechar(codigo) {
+      if (!this.ligacao) return;
       const estado = estadoAoFechar(codigo);
       this.niveis = { cliente: 0, atendente: 0 };
       if (estado === E.RECONECTANDO) {
@@ -257,7 +290,7 @@ export const useEscutaStore = defineStore('escuta', {
     },
 
     async tentarDeNovo() {
-      const id = this.ligacao?.id;
+      const minha = vez;
       if (this.tentativa >= TENTATIVAS) {
         this.mostrar(E.NAO_DEU);
         return;
@@ -267,13 +300,14 @@ export const useEscutaStore = defineStore('escuta', {
       const estado = this.jaOuviu ? E.RECONECTANDO : E.CONECTANDO;
       this.estado = estado;
       await espera(ESPERA_ENTRE_TENTATIVAS_MS);
-      if (this.ligacao?.id !== id || this.estado !== estado) return;
+      if (minha !== vez || this.estado !== estado) return;
       await this.conectar();
     },
 
     // "Ouvir de novo" e "Ouvir aqui": começa outra vez, com as tentativas zeradas.
     async recomecar() {
       if (!this.ligacao) return;
+      vez += 1;
       prepararSom();
       this.tentativa = 0;
       this.jaOuviu = false;
@@ -302,6 +336,7 @@ export const useEscutaStore = defineStore('escuta', {
     },
 
     parar() {
+      vez += 1;
       pararDeOuvir();
       Object.assign(this, estadoInicial());
     },

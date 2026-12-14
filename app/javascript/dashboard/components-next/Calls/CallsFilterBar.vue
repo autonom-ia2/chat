@@ -239,7 +239,7 @@ const filtrosLigados = computed(
           v-else
           class="text-heading-3 text-n-slate-11 flex-1 min-w-0 truncate"
         >
-          {{ totalLabel }}
+          {{ activity ? activeChipLabel : totalLabel }}
         </span>
         <Button
           variant="outline"

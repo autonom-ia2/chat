@@ -1,5 +1,5 @@
 <script setup>
-import { computed, ref, watch, onMounted } from 'vue';
+import { computed, ref, watch, onBeforeUnmount, onMounted } from 'vue';
 import {
   until,
   useDocumentVisibility,
@@ -17,6 +17,7 @@ import { FEATURE_FLAGS } from 'dashboard/featureFlags';
 import { useCallHistoryStore } from 'dashboard/stores/callHistory';
 import { useEscutaStore } from 'dashboard/stores/escuta';
 import { useLigacoesWahaStore } from 'dashboard/stores/ligacoesWaha';
+import { useCallsStore } from 'dashboard/stores/calls';
 
 import CallListItem from 'dashboard/components-next/Calls/CallListItem.vue';
 import CallsEmptyState from 'dashboard/components-next/Calls/CallsEmptyState.vue';
@@ -51,12 +52,20 @@ const { isAdmin } = useAdmin();
 
 const voiceInboxes = computed(() => inboxes.value.filter(isVoiceCallEnabled));
 
+// #3890: a caixa de WhatsApp com as ligações pelo painel (WAHA, um canal API) também abre a página: é nela que fica
+// "Em ligação agora".
+const comLigacoesWaha = computed(() =>
+  inboxes.value.some(inbox => inbox.waha_ligacoes_na_conta)
+);
+
 const isVoiceEnabled = computed(
   () =>
-    isFeatureEnabledonAccount.value(
+    (isFeatureEnabledonAccount.value(
       accountId.value,
       FEATURE_FLAGS.CHANNEL_VOICE
-    ) && voiceInboxes.value.length > 0
+    ) &&
+      voiceInboxes.value.length > 0) ||
+    comLigacoesWaha.value
 );
 
 // #3606 (P4): com a agente de voz ligada na conta, o filtro das ligações que ela atendeu fica à vista.
@@ -124,6 +133,11 @@ const espacoDoPlayer = computed(() => {
   return escuta.aberto ? 'pb-[34rem]' : 'pb-24';
 });
 const ligacoesWaha = useLigacoesWahaStore();
+const chamadas = useCallsStore();
+// Ouvir pararia a ligação da própria pessoa, seja do WhatsApp pelo painel, seja da API oficial ou do Twilio.
+const emLigacao = computed(
+  () => Boolean(ligacoesWaha.emCurso) || chamadas.hasActiveCall
+);
 const agoraMs = useNow({ interval: 1000 });
 const { width } = useWindowSize();
 const celular = computed(() => width.value < 768);
@@ -131,13 +145,15 @@ const visibilidade = useDocumentVisibility();
 const ATUALIZAR_A_FAIXA_MS = 10000;
 const { resume: atualizarAFaixa } = useIntervalFn(
   () => {
-    if (visibilidade.value === 'visible') escuta.carregarAgora();
+    // sem a chave a faixa nem aparece: não há o que atualizar
+    if (visibilidade.value === 'visible' && escuta.agora.podeOuvir)
+      escuta.carregarAgora();
   },
   ATUALIZAR_A_FAIXA_MS,
   { immediate: false }
 );
 watch(visibilidade, estado => {
-  if (estado === 'visible' && isVoiceEnabled.value) escuta.carregarAgora();
+  if (estado === 'visible' && escuta.agora.podeOuvir) escuta.carregarAgora();
 });
 const comFaixa = computed(
   () => escuta.agora.podeOuvir && escuta.agora.ligacoes.length > 0
@@ -148,17 +164,24 @@ const onPageChange = page => {
   fetchCalls();
 };
 
+// A página pode sair antes de terminar de carregar: aí a atualização da faixa não começa.
+let saiu = false;
+onBeforeUnmount(() => {
+  saiu = true;
+});
+
 onMounted(async () => {
   try {
     await Promise.all([
       store.dispatch('inboxes/get'),
       until(() => accountUiFlags.value.isFetchingItem).toBe(false),
     ]);
-    if (!isVoiceEnabled.value) return;
+    if (saiu || !isVoiceEnabled.value) return;
     // Admins filter by agent; everyone reads in the summary notice whom to ask (#3508).
     store.dispatch('agents/get');
-    escuta.carregarAgora();
-    atualizarAFaixa();
+    escuta.carregarAgora().then(() => {
+      if (!saiu && escuta.agora.podeOuvir) atualizarAFaixa();
+    });
     await fetchCalls();
   } finally {
     isInitializing.value = false;
@@ -196,7 +219,7 @@ onMounted(async () => {
         :maximo="escuta.agora.maximo"
         :ouvindo-id="escuta.ouvindoId"
         :player-aberto="escuta.aberto"
-        :em-ligacao="Boolean(ligacoesWaha.emCurso)"
+        :em-ligacao="emLigacao"
         :eu="currentUserId"
         :agora="agoraMs.getTime()"
         :celular="celular"

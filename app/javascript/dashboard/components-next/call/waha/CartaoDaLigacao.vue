@@ -706,9 +706,13 @@ const BOTAO = 'flex-1 !h-11';
     :aria-label="tx('TIPO')"
   >
     <!-- #3890: com alguém ouvindo, o fone roxo toma o lugar do ponto verde -->
-    <span v-if="quemOuve" class="shrink-0 text-n-iris-11" :title="quemOuve">
+    <span
+      v-if="quemOuve"
+      class="shrink-0 text-n-iris-11"
+      :title="quemOuve"
+      aria-hidden="true"
+    >
       <Icon icon="i-ph-headphones-bold" class="size-4" />
-      <span class="sr-only">{{ quemOuve }}</span>
     </span>
     <span
       v-else
@@ -723,6 +727,8 @@ const BOTAO = 'flex-1 !h-11';
     <span class="text-sm tabular-nums text-n-teal-11 shrink-0">
       {{ duracao }}
     </span>
+    <!-- Avisa o leitor de tela quando alguém começa ou para de ouvir -->
+    <p class="sr-only" aria-live="polite">{{ quemOuve }}</p>
     <Icon
       v-if="silenciado"
       icon="i-ph-microphone-slash-bold"

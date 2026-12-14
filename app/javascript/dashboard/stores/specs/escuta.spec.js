@@ -164,6 +164,18 @@ describe('useEscutaStore (#3890)', () => {
     expect(escuta.aoVivo).toBe(false);
   });
 
+  it('um motor que abre e fecha sem mandar som não prende a tela num laço', async () => {
+    await escuta.ouvir(LINHA);
+    som.ouvir.mock.calls.at(-1)[1].aoFechar(1011);
+    await vi.runAllTimersAsync();
+    som.ouvir.mock.calls.at(-1)[1].aoFechar(1011);
+    await vi.runAllTimersAsync();
+    som.ouvir.mock.calls.at(-1)[1].aoFechar(1011);
+    await vi.runAllTimersAsync();
+    som.ouvir.mock.calls.at(-1)[1].aoFechar(1011);
+    expect(escuta.estado).toBe(E.NAO_DEU);
+  });
+
   it('o som que já abre pausado (celular) também pede o toque', async () => {
     som.somPausado.mockReturnValueOnce(true);
     await escuta.ouvir(LINHA);
@@ -289,5 +301,94 @@ describe('useEscutaStore (#3890)', () => {
     });
     expect(escuta.agora.ligacoes[0].ouvir).toBe('lotada');
     expect(escuta.agora.podeOuvir).toBe(true);
+  });
+
+  it('a resposta atrasada de um pedido antigo não reabre o som que a pessoa já trocou', async () => {
+    let soltar;
+    CallsAPI.escuta.mockReturnValueOnce(
+      new Promise(resolve => {
+        soltar = resolve;
+      })
+    );
+    const primeira = escuta.ouvir(LINHA);
+    escuta.parar();
+    await escuta.ouvir({ ...LINHA, id: 8 });
+    expect(som.ouvir).toHaveBeenCalledTimes(1);
+
+    soltar({ data: { audio_url: 'wss://motor/velho' } });
+    await primeira;
+
+    expect(som.ouvir).toHaveBeenCalledTimes(1);
+    expect(som.ouvir).not.toHaveBeenCalledWith(
+      'wss://motor/velho',
+      expect.anything()
+    );
+    expect(escuta.ligacao.id).toBe(8);
+  });
+
+  it('o aviso do socket de uma escuta antiga não mexe na nova', async () => {
+    CallsAPI.agora.mockResolvedValue({ data: { ligacoes: [] } });
+    await escuta.ouvir(LINHA);
+    const antigo = som.ouvir.mock.calls[0][1];
+    await escuta.recomecar();
+
+    antigo.aoFechar(1000);
+    antigo.aoStatus({ onHold: true, heldAt: 1 });
+
+    expect(escuta.estado).toBe(E.OUVINDO);
+    expect(escuta.ligacao.emEsperaDesde).toBeNull();
+  });
+
+  it('a chave tirada da função no meio da escuta para o som e diz quem libera', async () => {
+    await escuta.ouvir(LINHA);
+    CallsAPI.agora.mockResolvedValue({
+      data: { pode_ouvir: false, ligacoes: [] },
+    });
+
+    await escuta.carregarAgora();
+
+    expect(escuta.estado).toBe(E.SEM_PERMISSAO);
+    expect(som.pararDeOuvir).toHaveBeenCalled();
+  });
+
+  it('quem atende muda numa passagem: o player acompanha a faixa', async () => {
+    await escuta.ouvir(LINHA);
+    CallsAPI.agora.mockResolvedValue({
+      data: {
+        pode_ouvir: true,
+        ligacoes: [
+          {
+            id: 7,
+            atende: { tipo: 'pessoa', user_id: 4, nome: 'Bruno' },
+            cliente: {},
+            ouvir: 'pode',
+          },
+        ],
+      },
+    });
+
+    await escuta.carregarAgora();
+
+    expect(escuta.ligacao.atende).toMatchObject({ nome: 'Bruno', userId: 4 });
+    expect(escuta.estado).toBe(E.OUVINDO);
+  });
+
+  it('só a resposta do último pedido da faixa vale', async () => {
+    let soltar;
+    CallsAPI.agora.mockReturnValueOnce(
+      new Promise(resolve => {
+        soltar = resolve;
+      })
+    );
+    const velho = escuta.carregarAgora();
+    CallsAPI.agora.mockResolvedValueOnce({
+      data: { pode_ouvir: true, ligacoes: [{ id: 9, ouvir: 'pode' }] },
+    });
+    await escuta.carregarAgora();
+
+    soltar({ data: { pode_ouvir: true, ligacoes: [] } });
+    await velho;
+
+    expect(escuta.agora.ligacoes.map(l => l.id)).toEqual([9]);
   });
 });

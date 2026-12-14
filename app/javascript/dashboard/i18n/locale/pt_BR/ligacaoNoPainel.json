@@ -576,7 +576,10 @@
       "BARRA_PAUSADO": "Som pausado",
       "FILTRO_TODAS_CAIXAS": "Todas as caixas",
       "FILTRO_QUALQUER_PESSOA": "Qualquer pessoa",
-      "CONTAGEM": "{count} ligação | {count} ligações"
+      "CONTAGEM": "{count} ligação | {count} ligações",
+      "BARRA_CLIENTE": "· {cliente}",
+      "ESTADO_E_CAIXA": "{estado} · {caixa}",
+      "ESTADO_E_TEMPO": "{estado} · {tempo}"
     }
   }
 }

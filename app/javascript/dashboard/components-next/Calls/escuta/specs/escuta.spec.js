@@ -31,6 +31,16 @@ describe('escuta (#3890)', () => {
     );
   });
 
+  it('lotada com a própria pessoa entre os ouvintes (em outra janela): o Ouvir traz o som para cá', () => {
+    const lotada = {
+      id: 7,
+      ouvir: 'lotada',
+      ouvintes: [{ userId: 5, nome: 'Eu' }],
+    };
+    expect(acaoDaLinha(lotada, { eu: 5 })).toBe(ACAO_DA_LINHA.OUVIR);
+    expect(acaoDaLinha(lotada, { eu: 6 })).toBe(ACAO_DA_LINHA.LOTADA);
+  });
+
   it('junta os nomes no idioma do painel', () => {
     expect(listaDeNomes(['Marina'], 'pt_BR')).toBe('Marina');
     expect(listaDeNomes(['Marina', 'Pedro'], 'pt_BR')).toBe('Marina e Pedro');

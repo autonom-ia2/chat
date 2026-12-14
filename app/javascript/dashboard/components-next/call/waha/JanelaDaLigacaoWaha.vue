@@ -15,6 +15,8 @@ import { useRoute, useRouter } from 'vue-router';
 import { useStore } from 'vuex';
 import { useWindowSize } from '@vueuse/core';
 import { emitter } from 'shared/helpers/mitt';
+import { BUS_EVENTS } from 'shared/constants/busEvents';
+import { useEmitter } from 'dashboard/composables/emitter';
 import { ESCREVER_PARA_O_CLIENTE } from 'dashboard/components-next/conversa-canal/ligacao/ligacao';
 import { ABRIR_MODELOS_DO_WHATSAPP } from 'dashboard/components-next/conversa-canal/pele';
 import { sairDaSelecao } from 'dashboard/components-next/conversa-canal/encaminhar/selecaoParaEncaminhar';
@@ -893,6 +895,19 @@ const buscarOQueToca = async () => {
     // Sem a busca, a ligação segue tocando no celular e para quem já estava na tela.
   }
 };
+
+// #3890: a internet caiu e voltou no meio da ligação. O aviso de quem
+// começou ou parou de ouvir pode ter se perdido: relê a lista no servidor.
+useEmitter(BUS_EVENTS.WEBSOCKET_RECONNECT_COMPLETED, async () => {
+  const id = ligacoes.emCurso?.id;
+  if (!id) return;
+  try {
+    const { data } = await LigacoesWahaAPI.ativa();
+    if (data?.id === id) ligacoes.ouvintes({ id, ouvintes: data.ouvintes });
+  } catch (_) {
+    // Sem a releitura, a lista se acerta no próximo aviso de quem ouve.
+  }
+});
 
 // A página recarregou no meio da ligação: volta para ela.
 onMounted(async () => {
