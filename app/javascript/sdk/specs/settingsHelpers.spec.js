@@ -2,6 +2,7 @@ import {
   getBubbleSettings,
   getBubbleView,
   getWidgetStyle,
+  hasBubbleInCode,
   isExpandedView,
   isFlatWidgetStyle,
 } from '../settingsHelper';
@@ -72,5 +73,22 @@ describe('#getBubbleSettings', () => {
     expect(getBubbleSettings({ position: 'top' }, {}).position).toEqual(
       'right'
     );
+  });
+});
+
+// #3753 (A) — o servidor fica sabendo se o código do site traz o botão escrito: aí a escolha do painel não muda o site.
+describe('#hasBubbleInCode', () => {
+  it('is false when the site wrote nothing about the button', () => {
+    expect(hasBubbleInCode()).toEqual(false);
+    expect(hasBubbleInCode({})).toEqual(false);
+    expect(hasBubbleInCode({ locale: 'pt_BR', launcherTitle: '' })).toEqual(
+      false
+    );
+  });
+
+  it('is true with any of the three written in the code', () => {
+    expect(hasBubbleInCode({ position: 'right' })).toEqual(true);
+    expect(hasBubbleInCode({ type: 'standard' })).toEqual(true);
+    expect(hasBubbleInCode({ launcherTitle: 'Oi' })).toEqual(true);
   });
 });

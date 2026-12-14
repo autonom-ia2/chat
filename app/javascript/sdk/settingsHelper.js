@@ -25,3 +25,12 @@ export const getBubbleSettings = (siteSettings, channelConfig) => {
     launcherTitle: site.launcherTitle || canal.launcherTitle || '',
   };
 };
+
+// #3753 (A) — o código colado no site traz o botão escrito nele? Com qualquer um dos três, o que vale é o do código (como em
+// getBubbleSettings), e a escolha salva no painel não muda o site. O chat avisa o servidor, que avisa a tela do canal.
+export const hasBubbleInCode = siteSettings => {
+  const site = siteSettings || {};
+  return (
+    site.position != null || site.type != null || Boolean(site.launcherTitle)
+  );
+};

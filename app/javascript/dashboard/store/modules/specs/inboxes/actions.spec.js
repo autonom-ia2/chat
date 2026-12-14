@@ -256,4 +256,45 @@ describe('#actions', () => {
       );
     });
   });
+
+  // #3687 e #3753 (A): só o sinal do chat do site, juntado ao canal que está na loja na hora da resposta.
+  describe('#atualizarSinalDoSite', () => {
+    const naLoja = {
+      id: 9,
+      bubble_position: 'left',
+      site_last_seen_at: 100,
+      site_last_seen_origin: 'https://loja.example.com',
+      site_bubble_in_code: true,
+    };
+
+    it('commits only the signal of the channel in the store', async () => {
+      const data = {
+        id: 9,
+        bubble_position: 'right',
+        site_last_seen_at: 200,
+        site_last_seen_origin: 'https://loja.example.com',
+        site_bubble_in_code: false,
+      };
+      axios.get.mockResolvedValue({ data });
+      await actions.atualizarSinalDoSite(
+        { commit, state: { records: [naLoja] } },
+        9
+      );
+      expect(commit).toHaveBeenCalledWith(types.default.SET_SINAL_DO_SITE, {
+        inboxId: 9,
+        data,
+      });
+    });
+
+    it('ignores an answer older than the signal in the store', async () => {
+      axios.get.mockResolvedValue({
+        data: { id: 9, site_last_seen_at: 50, site_bubble_in_code: false },
+      });
+      await actions.atualizarSinalDoSite(
+        { commit, state: { records: [naLoja] } },
+        9
+      );
+      expect(commit).not.toHaveBeenCalled();
+    });
+  });
 });

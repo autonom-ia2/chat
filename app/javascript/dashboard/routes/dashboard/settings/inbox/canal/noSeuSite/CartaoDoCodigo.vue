@@ -1,8 +1,8 @@
 <script setup>
 // #3669 — "Colocar o chat no seu site": o topo da parte. Um toque manda o código para quem cuida do site pelo WhatsApp da
 // própria pessoa (ela escolhe o contato lá, sem digitar número); e-mail e copiar ficam ao lado. Nada sai em nome da
-// plataforma. A plataforma ainda não sabe se o chat já carregou no site (#3687): o cartão não afirma nem que está, nem que
-// não está, e leva a pessoa a abrir o site e conferir.
+// plataforma. O chat do site avisa quando carrega numa página (#3687): o cartão diz onde e quando foi visto; sem visita
+// ainda, diz só isso ("ainda não vimos"), sem afirmar que não está, e leva a pessoa a abrir o site e conferir.
 // O botão do chat (canto, jeito e texto) fica no canal e mora em "Como o chat aparece" (#3753): o código vai sem ele.
 import { computed, nextTick, onBeforeUnmount, ref, useId, watch } from 'vue';
 import { useI18n } from 'vue-i18n';
@@ -14,7 +14,12 @@ import { abrirEmail } from '../../canais/adicionar/abrirEmail';
 import BotaoMaisOpcoes from './BotaoMaisOpcoes.vue';
 import SalvoDesfazer from './SalvoDesfazer.vue';
 import { useSalvarNoCanal } from './useSalvarNoCanal';
-import { linkDoEmail, linkDoWhatsapp } from './codigoDoSite';
+import {
+  diaDaVisita,
+  linkDoEmail,
+  linkDoWhatsapp,
+  vistoNoSite,
+} from './codigoDoSite';
 
 const props = defineProps({
   inbox: { type: Object, required: true },
@@ -23,7 +28,7 @@ const props = defineProps({
   haErroDeSalvar: { type: Boolean, default: false },
 });
 
-const { t } = useI18n();
+const { t, locale } = useI18n();
 const id = useId();
 const getAccount = useMapGetter('accounts/getAccount');
 const accountId = useMapGetter('getCurrentAccountId');
@@ -44,6 +49,42 @@ const dominio = computed(() => {
   } catch {
     return site.value;
   }
+});
+
+// #3687: onde e quando o chat foi visto no site. "hoje às 10:40", "ontem às 10:40" ou "em 02/12 às 10:40".
+const visita = computed(() => vistoNoSite(props.inbox));
+const quandoFoi = quando => {
+  const idioma = (locale.value || 'pt-BR').replace('_', '-');
+  const hora = quando.toLocaleTimeString(idioma, {
+    hour: '2-digit',
+    minute: '2-digit',
+  });
+  const data = quando.toLocaleDateString(idioma, {
+    day: '2-digit',
+    month: '2-digit',
+  });
+  return t(`CANAIS_DE_ATENDIMENTO.CANAL.SITE.VISTO.${diaDaVisita(quando)}`, {
+    hora,
+    data,
+  });
+};
+const textoDaVisita = computed(() => {
+  const { estado, site: onde, quando, dias } = visita.value;
+  if (estado === 'nunca')
+    return t('CANAIS_DE_ATENDIMENTO.CANAL.SITE.VISTO.NUNCA');
+  const chave = estado === 'visto' ? 'VISTO' : 'FAZ_TEMPO';
+  return t(`CANAIS_DE_ATENDIMENTO.CANAL.SITE.VISTO.${chave}`, {
+    site: onde,
+    quando: quandoFoi(quando),
+    dias,
+  });
+});
+// Visto no site: o cartão não pede mais para instalar. O título diz que está lá e o WhatsApp vira secundário.
+const estaNoSite = computed(() => visita.value.estado === 'visto');
+// O título: está lá, sumiu (faz tempo sem visita) ou colocar.
+const titulo = computed(() => {
+  if (estaNoSite.value) return 'TITULO_VISTO';
+  return visita.value.estado === 'faz_tempo' ? 'TITULO_FAZ_TEMPO' : 'TITULO';
 });
 
 // Copiar: '' | 'COPIADO' | 'NAO_COPIOU'. Sem cópia, o código aparece inteiro, para selecionar à mão.
@@ -120,13 +161,20 @@ const empresa = computed(
 );
 // A marca do fim da página vai como valor: escrita no texto traduzido, o i18n a trata como HTML.
 const FIM_DA_PAGINA = '</body>';
+// O site com o código antigo (o botão escrito nele, #3753 A): a mensagem pede para apagar o antigo e colar o novo no
+// lugar. Colado ao lado do antigo, o botão do site continuaria o do código.
 const mensagemCom = trecho =>
-  t('CANAIS_DE_ATENDIMENTO.CANAL.SITE.MANDAR.MENSAGEM', {
-    empresa: empresa.value,
-    site: site.value,
-    codigo: trecho,
-    fimDaPagina: FIM_DA_PAGINA,
-  });
+  t(
+    props.inbox.site_bubble_in_code
+      ? 'CANAIS_DE_ATENDIMENTO.CANAL.SITE.MANDAR.MENSAGEM_TROCAR'
+      : 'CANAIS_DE_ATENDIMENTO.CANAL.SITE.MANDAR.MENSAGEM',
+    {
+      empresa: empresa.value,
+      site: site.value,
+      codigo: trecho,
+      fimDaPagina: FIM_DA_PAGINA,
+    }
+  );
 // A que vai, com o código inteiro; e a que a tela mostra, com o lugar do código marcado (o código assusta e é longo).
 const mensagem = computed(() => mensagemCom(codigo.value.trim()));
 const mensagemParaLer = computed(() =>
@@ -135,6 +183,11 @@ const mensagemParaLer = computed(() =>
 
 // '' | 'whatsapp' | 'email': por onde a mensagem foi aberta por último.
 const abriu = ref('');
+// Visto: não há o que mandar; as três ações ficam atrás de "Mandar o código de novo".
+const mandarDeNovo = ref(false);
+const comAcoes = computed(
+  () => !estaNoSite.value || mandarDeNovo.value || Boolean(abriu.value)
+);
 const porEmail = ref(false);
 const verMensagem = ref(false);
 const emailDeQuem = ref('');
@@ -191,26 +244,45 @@ defineExpose({ mandarPeloWhatsapp });
   >
     <div class="flex items-start gap-4">
       <span
-        class="hidden sm:grid place-items-center size-12 shrink-0 rounded-xl bg-n-blue-3 text-n-blue-11"
+        class="hidden sm:grid place-items-center size-12 shrink-0 rounded-xl"
+        :class="
+          estaNoSite
+            ? 'bg-n-teal-3 text-n-teal-11'
+            : 'bg-n-blue-3 text-n-blue-11'
+        "
         aria-hidden="true"
       >
-        <span class="i-lucide-globe size-6" />
+        <span
+          :class="estaNoSite ? 'i-lucide-circle-check' : 'i-lucide-globe'"
+          class="size-6"
+        />
       </span>
       <header class="flex flex-col gap-1.5 min-w-0">
         <h3
           :id="`${id}-titulo`"
           class="m-0 text-xl font-semibold tracking-tight text-n-slate-12"
         >
-          {{ $t('CANAIS_DE_ATENDIMENTO.CANAL.SITE.CODIGO.TITULO') }}
+          <!-- eslint-disable-next-line @intlify/vue-i18n/no-dynamic-keys -->
+          {{ $t(`CANAIS_DE_ATENDIMENTO.CANAL.SITE.CODIGO.${titulo}`) }}
         </h3>
-        <p class="m-0 text-base text-n-slate-11">
+        <p v-if="titulo === 'TITULO'" class="m-0 text-base text-n-slate-11">
           {{ $t('CANAIS_DE_ATENDIMENTO.CANAL.SITE.CODIGO.APOIO') }}
         </p>
       </header>
     </div>
 
     <!-- O objetivo da parte, em um toque: o WhatsApp de quem usa abre com a mensagem pronta, e ela escolhe o contato. -->
+    <button
+      v-if="!comAcoes"
+      type="button"
+      class="self-start px-1 -mx-1 text-base font-semibold underline rounded-lg min-h-12 text-n-blue-11 underline-offset-4 focus-visible:outline focus-visible:outline-2 focus-visible:outline-n-blue-11"
+      data-mandar-de-novo-do-cartao
+      @click="mandarDeNovo = true"
+    >
+      {{ $t('CANAIS_DE_ATENDIMENTO.CANAL.SITE.CODIGO.MANDAR_DE_NOVO') }}
+    </button>
     <div
+      v-else
       class="flex flex-col gap-3 sm:flex-row sm:flex-wrap sm:items-center"
       data-acoes-do-codigo
     >
@@ -390,17 +462,24 @@ defineExpose({ mandarPeloWhatsapp });
       ><code>{{ mensagem }}</code></pre>
     </div>
 
-    <!-- Conferir: a plataforma ainda não sabe se o chat carregou no site (#3687); a pessoa abre e vê. -->
+    <!-- Visto no site (#3687): onde e quando o chat carregou por último. Sem visita ainda, ou faz tempo, a pessoa abre o
+         site e confere. -->
     <p
-      class="grid grid-cols-[auto_1fr] items-baseline m-0 text-sm gap-x-2 text-n-slate-11 pt-4 border-t border-n-weak"
-      data-conferir
+      class="grid grid-cols-[auto_1fr] items-baseline m-0 text-sm gap-x-2 pt-4 border-t border-n-weak"
+      :class="visita.estado === 'visto' ? 'text-n-slate-12' : 'text-n-slate-11'"
+      :data-visto-no-site="visita.estado"
     >
       <span
-        class="i-lucide-globe size-4 translate-y-0.5 text-n-slate-11"
+        class="size-4 translate-y-0.5"
+        :class="{
+          'i-lucide-circle-check text-n-teal-11': visita.estado === 'visto',
+          'i-lucide-clock text-n-amber-11': visita.estado === 'faz_tempo',
+          'i-lucide-globe text-n-slate-11': visita.estado === 'nunca',
+        }"
         aria-hidden="true"
       />
       <span>
-        {{ $t('CANAIS_DE_ATENDIMENTO.CANAL.SITE.CODIGO.CONFERIR') }}
+        {{ textoDaVisita }}
         <a
           v-if="linkDoSite"
           :href="linkDoSite"

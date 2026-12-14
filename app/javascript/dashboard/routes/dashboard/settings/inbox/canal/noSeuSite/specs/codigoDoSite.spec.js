@@ -3,11 +3,13 @@
 import {
   BOTAO_PADRAO,
   botaoDoCanal,
+  diaDaVisita,
   esquecerBotaoDoNavegador,
   lerBotaoDoNavegador,
   linkDoEmail,
   linkDoWhatsapp,
   mesmoBotao,
+  vistoNoSite,
 } from '../codigoDoSite';
 
 describe('codigoDoSite', () => {
@@ -72,5 +74,49 @@ describe('codigoDoSite', () => {
       'mailto:ti@lojaexemplo.com?subject=Chat%20%26%20site&body=Oi%0A%3Cscript%3E'
     );
     expect(linkDoWhatsapp('Olá!')).toBe('https://wa.me/?text=Ol%C3%A1!');
+  });
+});
+
+// #3687 — onde e quando o chat foi visto no site.
+describe('vistoNoSite', () => {
+  const agora = new Date(2026, 11, 14, 10, 40).getTime();
+  const segundos = data => Math.floor(data / 1000);
+
+  it('is unknown until the chat loads on the site', () => {
+    expect(vistoNoSite({}, agora)).toEqual({ estado: 'nunca' });
+  });
+
+  it('shows the site host and keeps the last visit for a week', () => {
+    const visita = vistoNoSite(
+      {
+        site_last_seen_at: segundos(agora - 6 * 24 * 60 * 60 * 1000),
+        site_last_seen_origin: 'https://lojaexemplo.com.br',
+      },
+      agora
+    );
+    expect(visita.estado).toBe('visto');
+    expect(visita.site).toBe('lojaexemplo.com.br');
+  });
+
+  it('asks to check after a week without visits', () => {
+    expect(
+      vistoNoSite(
+        {
+          site_last_seen_at: segundos(agora - 8 * 24 * 60 * 60 * 1000),
+          site_last_seen_origin: 'http://localhost:8080',
+        },
+        agora
+      )
+    ).toMatchObject({ estado: 'faz_tempo', site: 'localhost:8080' });
+  });
+});
+
+describe('diaDaVisita', () => {
+  const agora = new Date(2026, 11, 14, 0, 30);
+
+  it('tells today, yesterday or another day by the calendar', () => {
+    expect(diaDaVisita(new Date(2026, 11, 14, 0, 5), agora)).toBe('HOJE');
+    expect(diaDaVisita(new Date(2026, 11, 13, 23, 50), agora)).toBe('ONTEM');
+    expect(diaDaVisita(new Date(2026, 11, 12, 10, 0), agora)).toBe('DIA');
   });
 });
