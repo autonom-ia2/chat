@@ -18,6 +18,15 @@ describe Autonomia::Guide::Diagnostics do
     expect(findings.first).to include('IMAP', 'SMTP', 'Configurações da caixa')
   end
 
+  # #3715: a senha de envio recusada também aparece, com o botão da tela do canal.
+  it 'says the replies are not going out when the sending password is refused' do
+    channel.envio_recusado!
+
+    texts = described_class.run('channel', account: account, user: user).select { |text| text.include?('senha de envio') }
+    expect(texts.size).to eq(1)
+    expect(texts.first).to include('Colocar a senha de envio', 'Enviar de novo')
+  end
+
   it 'says nothing for a mailbox that fell for another reason' do
     channel.queda!('login_recusado')
 

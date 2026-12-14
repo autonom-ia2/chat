@@ -38,7 +38,9 @@ class Email::SendOnEmailService < Base::SendOnChannelService
     return falhou(error) unless smtp_da_caixa? && error.message.to_s.start_with?(SENHA_RECUSADA)
 
     channel.envio_recusado!
-    Messages::StatusUpdateService.new(message, 'failed', I18n.t('errors.inboxes.envio_recusado')).perform
+    # O job roda no idioma padrão; o passo aparece na conversa no idioma da conta.
+    passo = I18n.with_locale(message.account.locale) { I18n.t('errors.inboxes.envio_recusado') }
+    Messages::StatusUpdateService.new(message, 'failed', passo).perform
   end
 
   def smtp_da_caixa?

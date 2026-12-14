@@ -158,6 +158,15 @@ describe Email::SendOnEmailService do
         expect(ChatwootExceptionTracker).not_to have_received(:new)
       end
 
+      it 'writes the step in the account language' do
+        message.account.update!(locale: 'pt_BR')
+        allow(delivery).to receive(:deliver_now).and_raise(recusa)
+
+        service.perform
+
+        expect(message.reload.external_error).to eq(I18n.t('errors.inboxes.envio_recusado', locale: :pt_BR))
+      end
+
       it 'clears the mark when a reply goes out' do
         email_channel.envio_recusado!
         allow(delivery).to receive(:deliver_now).and_return(instance_double(Mail::Message, message_id: 'id@loja.test'))
