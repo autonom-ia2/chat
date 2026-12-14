@@ -93,6 +93,45 @@ describe('SmtpSettings', () => {
     });
   });
 
+  it('outra recusa depois de salvar tira a linha de salvo', async () => {
+    const recusa = Object.assign(new Error('Autenticação SMTP falhou'), {
+      codigo: 'saida_senha',
+    });
+    const wrapper = montar({
+      inbox: caixa({ email_motivo_da_queda: 'envio_recusado' }),
+      updateInboxSMTP: vi
+        .fn()
+        .mockResolvedValueOnce(true)
+        .mockRejectedValueOnce(recusa),
+    });
+
+    await wrapper.find('form').trigger('submit');
+    await flushPromises();
+    expect(wrapper.find('[data-envio-salvo]').exists()).toBe(true);
+
+    await wrapper.find('form').trigger('submit');
+    await flushPromises();
+    expect(wrapper.find('[data-envio-salvo]').exists()).toBe(false);
+    expect(wrapper.find('[data-erro-da-senha]').exists()).toBe(true);
+  });
+
+  it('desligar o envio não diz que a senha foi salva', async () => {
+    const wrapper = montar({
+      inbox: caixa({
+        smtp_enabled: false,
+        email_motivo_da_queda: 'envio_recusado',
+      }),
+    });
+
+    await wrapper.find('form').trigger('submit');
+    await flushPromises();
+
+    expect(useAlert).toHaveBeenCalledWith(
+      'INBOX_MGMT.SMTP.EDIT.SUCCESS_MESSAGE'
+    );
+    expect(wrapper.find('[data-envio-salvo]').exists()).toBe(false);
+  });
+
   it('sem respostas paradas, salvar não mostra a linha de reenviar', async () => {
     const wrapper = montar();
 

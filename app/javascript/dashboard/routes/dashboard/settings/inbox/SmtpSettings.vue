@@ -155,8 +155,12 @@ export default {
           },
         };
         // As respostas que não saíram pela senha recusada esperam o Enviar de novo na conversa.
-        const naoSaia = this.inbox.email_motivo_da_queda === 'envio_recusado';
+        // Desligar o envio não conserta a senha: a linha de reenviar é só para quem salvou o envio ligado.
+        const naoSaia =
+          this.isSMTPEnabled &&
+          this.inbox.email_motivo_da_queda === 'envio_recusado';
         this.erroDaSenha = '';
+        this.envioSalvo = false;
         await this.$store.dispatch('inboxes/updateInboxSMTP', payload);
         if (naoSaia) this.envioSalvo = true;
         // Com as respostas paradas, o aviso só confirma; o próximo passo fica na linha fixa, sem repetir.

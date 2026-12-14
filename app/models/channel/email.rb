@@ -160,9 +160,10 @@ class Channel::Email < ApplicationRecord
     invalidate_inbox_cache if ::Redis::Alfred.delete(envio_recusado_key).to_i.positive?
   end
 
-  # O que a tela mostra: a queda da leitura vem antes, porque nada chega; sem ela, a resposta que não sai.
+  # O que a tela mostra: a queda da leitura vem antes, porque nada chega; sem ela, a resposta que não sai. A marca é
+  # só da caixa de senha: conectada pelo Google ou pela Microsoft depois, ela não envia pelo SMTP informado.
   def motivo_do_aviso
-    motivo_da_queda || ('envio_recusado' if envio_recusado?)
+    motivo_da_queda || ('envio_recusado' if provider.blank? && envio_recusado?)
   end
 
   # #3794 — `acesso_revogado` (invalid_grant) só derruba na segunda vez seguida, em até 10 min: a primeira pode ser a

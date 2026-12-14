@@ -118,6 +118,20 @@ RSpec.describe Channel::Email do
       expect(channel.motivo_do_aviso).to eq('envio_recusado')
     end
 
+    it 'a leitura boa do IMAP não apaga' do
+      channel.envio_recusado!
+      channel.conexao_ok!
+
+      expect(channel.motivo_do_aviso).to eq('envio_recusado')
+    end
+
+    it 'não aparece depois que a caixa passa a entrar pelo Google ou pela Microsoft' do
+      channel.envio_recusado!
+      channel.provider = 'microsoft'
+
+      expect(channel.motivo_do_aviso).to be_nil
+    end
+
     it 'sai quando a senha de saída é salva' do
       channel.envio_recusado!
       channel.update!(smtp_password: 'senha-nova')
