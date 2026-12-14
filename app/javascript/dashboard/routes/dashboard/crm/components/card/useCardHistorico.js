@@ -765,6 +765,7 @@ export const useCardHistorico = ({
       const entrada = {
         id: activity.id,
         tipo: activity.event_type,
+        conversaId: activity.conversation_id,
         ...describeActivity(activity),
       };
       const ultimo = dias.at(-1);

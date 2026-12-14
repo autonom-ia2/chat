@@ -11,7 +11,10 @@ const props = defineProps({
   carregando: { type: Boolean, default: false },
   // #1498 — funil de Atender: "Etapas e assunto".
   venda: { type: Boolean, default: true },
+  // #1975 — as conversas do card, para o atalho "Abrir conversa" do pedido de pessoa.
+  conversas: { type: Array, default: () => [] },
 });
+const emit = defineEmits(['conversa']);
 
 const { t } = useI18n();
 const H = 'CRM_CARD.HISTORICO';
@@ -27,6 +30,48 @@ const grupoDe = tipo => {
   )
     return 'retornos';
   return 'negocio';
+};
+// #1975 — no pedido de pessoa, o motivo cabe em 3 linhas e a conversa abre num toque.
+const DO_PEDIDO = [
+  'ai_handoff_requested',
+  'ai_handoff_withdrawn',
+  'ai_handoff_invite',
+];
+const COM_ATALHO = ['ai_handoff_requested', 'ai_handoff_invite'];
+const numeroDaConversa = item =>
+  COM_ATALHO.includes(item.tipo) && item.conversaId
+    ? props.conversas.find(conversa => conversa.id === item.conversaId)
+        ?.display_id
+    : null;
+// Em que pé está o pedido: um evento mais novo da mesma conversa (a lista vem da
+// mais nova para a mais velha) diz se alguém assumiu ou se resolveu sem pessoa.
+// Fora dos 25 eventos mostrados, o pedido aparece como esperando.
+const FECHAM = {
+  ai_handoff_pickup: 'JA_ASSUMIDA',
+  ai_handoff_withdrawn: 'JA_RESOLVIDO',
+};
+const estadoDoPedido = computed(() => {
+  const itens = props.dias.flatMap(dia => dia.itens);
+  return Object.fromEntries(
+    itens
+      .map((item, indice) => [item, indice])
+      .filter(([item]) => COM_ATALHO.includes(item.tipo) && item.conversaId)
+      .map(([item, indice]) => {
+        const fechou = itens
+          .slice(0, indice)
+          .find(
+            mais => FECHAM[mais.tipo] && mais.conversaId === item.conversaId
+          );
+        return [item.id, fechou ? FECHAM[fechou.tipo] : 'ESPERANDO'];
+      })
+  );
+});
+const MOTIVO_LONGO = 160;
+const abertos = ref({});
+const motivoLongo = item =>
+  DO_PEDIDO.includes(item.tipo) && String(item.detail).length > MOTIVO_LONGO;
+const alternarMotivo = id => {
+  abertos.value = { ...abertos.value, [id]: !abertos.value[id] };
 };
 const filtro = ref('tudo');
 const abas = ref([]);
@@ -161,9 +206,59 @@ const mover = evento => {
               <span v-if="item.ligadaPor" class="text-xs text-n-slate-11">{{
                 item.ligadaPor
               }}</span>
-              <span v-if="item.detail" class="text-sm text-n-slate-12">{{
-                item.detail
-              }}</span>
+              <span
+                v-if="item.detail"
+                class="text-sm text-n-slate-12"
+                :class="{
+                  'line-clamp-3':
+                    DO_PEDIDO.includes(item.tipo) && !abertos[item.id],
+                }"
+              >
+                {{ item.detail }}
+              </span>
+              <button
+                v-if="item.detail && motivoLongo(item)"
+                type="button"
+                data-ver-motivo
+                :aria-expanded="Boolean(abertos[item.id])"
+                class="inline-flex min-h-11 items-center self-start rounded-lg px-2 text-sm text-n-slate-11 hover:bg-n-alpha-2 focus-visible:outline focus-visible:outline-2 focus-visible:outline-n-blue-9"
+                @click="alternarMotivo(item.id)"
+              >
+                {{ t(abertos[item.id] ? `${H}.VER_MENOS` : `${H}.VER_TUDO`) }}
+              </button>
+              <span
+                v-if="
+                  estadoDoPedido[item.id] &&
+                  estadoDoPedido[item.id] !== 'ESPERANDO'
+                "
+                data-estado-pedido
+                class="text-sm text-n-slate-11"
+              >
+                {{ t(`${H}.${estadoDoPedido[item.id]}`) }}
+              </span>
+              <span
+                v-else-if="numeroDaConversa(item)"
+                data-estado-pedido
+                class="text-sm font-medium text-n-amber-11"
+              >
+                {{ t(`${H}.ESPERANDO`) }}
+              </span>
+              <button
+                v-if="
+                  numeroDaConversa(item) &&
+                  estadoDoPedido[item.id] === 'ESPERANDO'
+                "
+                type="button"
+                data-abrir-conversa
+                class="mt-1 inline-flex min-h-11 items-center gap-1.5 self-start rounded-lg px-2 text-sm font-medium text-n-blue-11 hover:bg-n-alpha-2 focus-visible:outline focus-visible:outline-2 focus-visible:outline-n-blue-9"
+                @click="emit('conversa', numeroDaConversa(item))"
+              >
+                <span
+                  class="i-lucide-message-circle size-4"
+                  aria-hidden="true"
+                />
+                {{ t(`${H}.ABRIR_CONVERSA`) }}
+              </button>
             </span>
           </li>
         </ol>

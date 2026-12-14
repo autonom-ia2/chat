@@ -1034,6 +1034,8 @@ defineExpose({
               :dias="porDia"
               :carregando="isLoadingDetails"
               :venda="venda"
+              :conversas="conversas"
+              @conversa="abrirConversa"
             />
           </main>
 
