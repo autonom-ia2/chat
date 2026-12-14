@@ -59,3 +59,29 @@ describe('IFrameHelper.applyBubbleSettings', () => {
     expect(window.$chatwoot.position).toBe('right');
   });
 });
+
+// #3687 e #3753 (A) — o endereço do chat diz ao servidor se o código do site traz o botão escrito.
+describe('IFrameHelper.getUrl', () => {
+  const origem = encodeURIComponent(window.location.origin);
+  const doChat = () =>
+    IFrameHelper.getUrl({ baseUrl: 'https://app.test', websiteToken: 'abc' });
+
+  it('tells the server the button comes from the channel', () => {
+    window.chatwootSettings = { locale: 'pt_BR' };
+    expect(doChat()).toEqual(
+      `https://app.test/widget?website_token=abc&cw_bubble=channel&cw_origin=${origem}`
+    );
+  });
+
+  it('tells the server the button is written in the site code', () => {
+    window.chatwootSettings = { position: 'left' };
+    expect(doChat()).toEqual(
+      `https://app.test/widget?website_token=abc&cw_bubble=code&cw_origin=${origem}`
+    );
+  });
+
+  it('works on sites without chatwootSettings', () => {
+    delete window.chatwootSettings;
+    expect(doChat()).toContain('&cw_bubble=channel');
+  });
+});

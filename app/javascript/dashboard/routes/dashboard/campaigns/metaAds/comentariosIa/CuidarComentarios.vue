@@ -10,6 +10,7 @@ import Dialog from 'dashboard/components-next/dialog/Dialog.vue';
 import CuidarLigado from './CuidarLigado.vue';
 import CuidarDono from './CuidarDono.vue';
 import AvisoRedeQueFaltou from './AvisoRedeQueFaltou.vue';
+import AvisoDoInstagram from './AvisoDoInstagram.vue';
 import PrivadoPrevia from './PrivadoPrevia.vue';
 import {
   FOR_WHOM_LIMIT,
@@ -21,6 +22,7 @@ import {
 import { nomeDoAutor, porRede } from './redes';
 import { NO_COMENTARIO, NO_PRIVADO } from './quemResponde';
 import { SO_SEGUIDOR } from './caminhoDoPrivado';
+import { useReconectar } from './useReconectar';
 
 // Comentários que viram cliente (#2212): "Cuidar dos comentários" de um post (Seus posts, B1) ou de um anúncio (B2).
 // Desligado, os três passos do dono (CuidarDono): a mensagem do privado, para quem, e como fica. Ligado ou pausado,
@@ -42,6 +44,8 @@ const props = defineProps({
   inboxPath: { type: String, default: '' },
   // No anúncio (B2), a caixa vem do servidor (Painel `inbox_id`): a página diz como vira endereço.
   inboxPathOf: { type: Function, default: null },
+  // #3492: no post, a caixa do Instagram do perfil (no anúncio vem do Painel, `inbox_id`), para reconectar a mesma.
+  instagramInboxId: { type: Number, default: null },
   // #2520: o "Ver no post" só quando a página tem para onde levar (CuidarLigado).
   canReply: { type: Boolean, default: true },
 });
@@ -266,8 +270,133 @@ watch(privados, (novo, antigo) => {
       )
     );
 });
-// A conexão com a Meta venceu: o botão "Conectar" leva a conectar de novo (a mesma tela do primeiro passo).
-const conectar = () => router.push(accountScopedRoute('settings_inbox_new'));
+// A conexão com a Meta venceu: "Conectar o Instagram" reconecta a mesma caixa e volta para esta tela (#3492). No
+// anúncio, o `inbox_id` do Painel é o do Instagram quando o anúncio roda nele.
+const caixaDoInstagram = computed(() => {
+  if (props.instagramInboxId) return props.instagramInboxId;
+  return props.origin === 'anuncio' && network.value !== 'facebook'
+    ? painel.value?.inbox_id
+    : null;
+});
+const reconectar = useReconectar({
+  target: () => props.target,
+  inboxId: caixaDoInstagram,
+});
+// A volta do login do Instagram (`conexao=ok|nao_deu`, Instagram::CallbacksController): o aviso fica na tela e o
+// endereço perde o parâmetro, para recarregar não repetir o aviso.
+const conexaoDaVolta = ref(
+  ['ok', 'nao_deu'].includes(route.query.conexao) ? route.query.conexao : null
+);
+if (route.query.conexao) {
+  const { conexao: _conexao, ...semConexao } = route.query;
+  router.replace({ query: semConexao });
+}
+// A volta do login é deste alvo: outro anúncio ou post na mesma tela começa do primeiro passo.
+watch(
+  () => props.target.id,
+  () => {
+    conexaoDaVolta.value = null;
+  }
+);
+// O Facebook (a caixa da Página) segue a tela de conectar de sempre. A conexão de Anúncios da Meta que caiu
+// (`not_connected`) se refaz em Campanhas › Anúncios, não no login do Instagram.
+const conectar = rede => {
+  if (rede === 'meta_ads')
+    return router.push(accountScopedRoute('campaigns_meta_ads_index'));
+  if (rede === 'facebook')
+    return router.push(accountScopedRoute('settings_inbox_new'));
+  return reconectar.conectar();
+};
+// O caminho da mesma caixa só com a caixa conhecida: sem ela ('nova'), o botão mandaria criar uma caixa nova, e o
+// Instagram ficaria em duas. Aí vale o texto de sempre.
+const comCaixa = computed(() => reconectar.acao.value !== 'nova');
+// O que travou a leitura: o status do Painel ou, sem Painel, o motivo do erro da leitura. No post, o login vencido com o
+// post fora da memória chega como erro (422 `needs_permission`), e a tela precisa do mesmo caminho.
+const statusDoBloqueio = computed(
+  () => painelStatus.value || (erro.value ? motivo.value : null)
+);
+const TRAVAS_DO_INSTAGRAM = ['needs_login', 'needs_permission'];
+// A lista inteira não veio por causa do Instagram. No anúncio nas duas redes o status pode ser o do Facebook: lá fica o
+// texto de sempre.
+const bloqueado = computed(
+  () =>
+    TRAVAS_DO_INSTAGRAM.includes(statusDoBloqueio.value) &&
+    network.value === 'instagram' &&
+    comCaixa.value
+);
+// Ou a lista veio, e o Instagram recusou o privado que o dono pediu: o mesmo caminho, num aviso só (o cartão aponta).
+const privadoTravado = computed(
+  () =>
+    comCaixa.value &&
+    Object.values(privados.value || {}).some(
+      estado =>
+        estado.network === 'instagram' &&
+        TRAVAS_DO_INSTAGRAM.includes(estado.erro)
+    )
+);
+const instagramTravado = computed(
+  () => bloqueado.value || privadoTravado.value
+);
+// A Meta dá o mesmo sinal para o login vencido e para a leitura de comentários ainda não liberada ao Instagram. Entrar de
+// novo é o primeiro passo; quem já entrou (nesta volta, ou nos últimos 7 dias nesta caixa) e continua travado está
+// esperando a liberação (o pedido pronto, AvisoDoInstagram).
+const SETE_DIAS_MS = 7 * 24 * 60 * 60 * 1000;
+const marcaDaEntrada = id => `cuidado-ig-entrou-${id}`;
+const entrouHaPouco = id => {
+  try {
+    const quando = Number(window.localStorage.getItem(marcaDaEntrada(id)));
+    return Boolean(quando) && Date.now() - quando < SETE_DIAS_MS;
+  } catch {
+    return false;
+  }
+};
+const guardarMarca = (id, valor) => {
+  try {
+    if (valor) window.localStorage.setItem(marcaDaEntrada(id), valor);
+    else window.localStorage.removeItem(marcaDaEntrada(id));
+  } catch {
+    // Sem o armazenamento do navegador, a tela só lembra nesta volta.
+  }
+};
+watch(
+  [caixaDoInstagram, conexaoDaVolta],
+  ([id, volta]) => {
+    if (id && volta === 'ok') guardarMarca(id, String(Date.now()));
+  },
+  { immediate: true }
+);
+// Voltou a ler: a marca sai, e a próxima queda começa de novo pelo "Entrar no Instagram".
+watch(
+  () => painel.value?.status === 'ready' && !instagramTravado.value,
+  lendo => {
+    if (lendo && caixaDoInstagram.value)
+      guardarMarca(caixaDoInstagram.value, null);
+  }
+);
+const jaEntrou = computed(
+  () =>
+    conexaoDaVolta.value === 'ok' ||
+    Boolean(caixaDoInstagram.value && entrouHaPouco(caixaDoInstagram.value))
+);
+const estadoDoAviso = computed(() => {
+  if (!instagramTravado.value)
+    return conexaoDaVolta.value === 'ok' && painel.value ? 'voltou' : null;
+  if (reconectar.acao.value === 'pedir') return 'pedir';
+  if (conexaoDaVolta.value === 'nao_deu') return 'nao_deu';
+  return jaEntrou.value ? 'em_teste' : 'desconectou';
+});
+// Na volta do login, o foco vai para o aviso: o leitor de tela diz o que aconteceu.
+const aviso = ref(null);
+const focarAviso = async () => {
+  await nextTick();
+  aviso.value?.focar();
+};
+const avisouAVolta = ref(false);
+watch(estadoDoAviso, estado => {
+  if (!estado || !conexaoDaVolta.value || avisouAVolta.value) return;
+  avisouAVolta.value = true;
+  focarAviso();
+});
 
 const pause = async () => {
   started.value = null;
@@ -398,7 +527,7 @@ const textoDosAntigos = computed(() =>
     </div>
 
     <div
-      v-else-if="erro"
+      v-else-if="erro && !bloqueado"
       role="alert"
       data-ia-error
       class="flex flex-col items-start gap-3 rounded-2xl bg-n-solid-1 p-6 ring-1 ring-inset ring-n-weak"
@@ -415,12 +544,23 @@ const textoDosAntigos = computed(() =>
       />
     </div>
 
-    <template v-else-if="painel">
+    <template v-else-if="painel || bloqueado">
+      <AvisoDoInstagram
+        v-if="estadoDoAviso"
+        ref="aviso"
+        :estado="estadoDoAviso"
+        :perfil="reconectar.perfil.value"
+        :caixa-id="caixaDoInstagram"
+        :indo="reconectar.indo.value"
+        :falha="reconectar.falha.value"
+        :so-privado="!bloqueado"
+        @conectar="conectar('instagram')"
+      />
       <div
-        v-if="painelStatus"
+        v-if="statusDoBloqueio && !bloqueado"
         role="status"
         data-ia-painel-problem
-        :data-status="painelStatus"
+        :data-status="statusDoBloqueio"
         class="flex flex-col items-start gap-3 rounded-2xl bg-n-amber-2 p-5 ring-1 ring-inset ring-n-amber-6"
       >
         <p
@@ -430,10 +570,10 @@ const textoDosAntigos = computed(() =>
             class="i-lucide-triangle-alert mt-1 size-4 shrink-0"
             aria-hidden="true"
           />
-          {{ problemText(painelStatus) }}
+          {{ problemText(statusDoBloqueio) }}
         </p>
         <Button
-          v-if="canRetry(painelStatus)"
+          v-if="canRetry(statusDoBloqueio)"
           icon="i-lucide-refresh-cw"
           :label="$t(`${KEY}.SCREEN.RETRY`)"
           :is-loading="carregando"
@@ -448,7 +588,7 @@ const textoDosAntigos = computed(() =>
         @tentar="carregar"
       />
       <CuidarLigado
-        v-if="on && !changing"
+        v-if="painel && on && !changing"
         :data="painel"
         :started="started"
         :can-manage="canManage"
@@ -456,18 +596,21 @@ const textoDosAntigos = computed(() =>
         :can-reply="canReply"
         :no-anuncio="origin === 'anuncio'"
         :privados="privados"
+        :aviso-no-alto="privadoTravado"
+        :sem-leitura="bloqueado"
         @pause="pause"
         @resume="resume"
         @reply="emit('reply')"
         @read-old="oldDialog?.open()"
         @send-private="pedirPrivado"
         @connect="conectar"
+        @ver-aviso="focarAviso"
         @inbox="openInbox"
         @change="change"
       />
 
       <div
-        v-else-if="!canManage"
+        v-else-if="painel && !canManage"
         data-ia-off-readonly
         class="flex flex-col gap-2 rounded-2xl bg-n-solid-1 p-5 ring-1 ring-inset ring-n-weak sm:p-6"
       >
@@ -480,7 +623,7 @@ const textoDosAntigos = computed(() =>
       </div>
 
       <CuidarDono
-        v-else
+        v-else-if="painel"
         :key="`${target.id}-${changing}`"
         :data="painel"
         :preview="previa"

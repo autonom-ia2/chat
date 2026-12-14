@@ -1226,9 +1226,19 @@
           "COPIADO_APOIO": "Código copiado. Agora é colar no site ou mandar para quem cuida dele.",
           "NAO_COPIOU": "O navegador não deixou copiar. O código está inteiro aqui embaixo: toque nele para selecionar e copie.",
           "ABRIR_SITE": "Abrir meu site",
-          "CONFERIR": "Para conferir, abra o seu site: o botão do chat aparece no canto.",
           "AJUSTES": "Ajustes do código",
-          "ENDERECO_NAO_SALVOU": "Não deu para salvar o endereço novo. Continua {antes}. Pode ser a internet."
+          "ENDERECO_NAO_SALVOU": "Não deu para salvar o endereço novo. Continua {antes}. Pode ser a internet.",
+          "TITULO_VISTO": "O chat está no seu site",
+          "TITULO_FAZ_TEMPO": "O chat sumiu do seu site?",
+          "MANDAR_DE_NOVO": "Mandar o código de novo"
+        },
+        "VISTO": {
+          "VISTO": "Apareceu em {site} {quando}.",
+          "FAZ_TEMPO": "Última vez em {site}, {quando}. Abra o site: se o chat aparecer, esta linha fica verde.",
+          "NUNCA": "Abra o site depois que o código estiver lá: esta linha fica verde.",
+          "HOJE": "hoje às {hora}",
+          "ONTEM": "ontem às {hora}",
+          "DIA": "em {data} às {hora}"
         },
         "BOTAO": {
           "TITULO": "Botão do chat no site",
@@ -1253,7 +1263,13 @@
           "NO_CANTO_ESQUERDO": "no canto esquerdo",
           "NO_CANTO_DIREITO": "no canto direito",
           "RESUMO_REDONDO": "Redondo, {canto}",
-          "TEXTO_PADRAO": "Fale conosco no chat"
+          "TEXTO_PADRAO": "Fale conosco no chat",
+          "NO_CODIGO": "Seu site ainda usa o código antigo do chat.",
+          "NO_CODIGO_APOIO": "Por isso, o botão lá pode não mudar com o que você escolher aqui. Mande o código novo uma vez para quem cuida do site.",
+          "NO_CODIGO_SO_VER": "Por isso, o botão no site pode não seguir o que está escolhido aqui. Para resolver, mande o código novo uma vez para quem cuida do site.",
+          "MANDAR_CODIGO_NOVO": "Mandar código novo",
+          "SALVO_SO_AQUI": "Salvo. Se não mudar no site, falta colar o código novo.",
+          "CODIGO_NOVO_PRONTO": "Pronto: o site já usa o código novo. O botão segue o que você escolher aqui."
         },
         "MANDAR": {
           "EMAIL_DE_QUEM": "E-mail de quem cuida do site",
@@ -1271,7 +1287,8 @@
           "PELO_WHATSAPP": "Mandar pelo WhatsApp",
           "POR_EMAIL": "Mandar por e-mail",
           "CODIGO_VAI_AQUI": "[aqui vai o código do chat]",
-          "VER_A_MENSAGEM": "Ver a mensagem que vai"
+          "VER_A_MENSAGEM": "Ver a mensagem que vai",
+          "MENSAGEM_TROCAR": "Oi! O chat da {empresa} no site {site} está com um código antigo. Apague o código do chat que está lá hoje e cole este no lugar, logo antes de {fimDaPagina}, em todas as páginas:\n\n{codigo}\n\nSe o código antigo tiver um window.chatwootSettings, tire dele só position, type e launcherTitle; o resto pode ficar. Depois, abra o site e veja se o botão do chat aparece no canto. Qualquer dúvida, é só me responder."
         },
         "APARENCIA": {
           "TITULO": "Como o chat aparece",
@@ -1485,8 +1502,12 @@
         },
         "SITE": {
           "TITULO": "Já colou o código no seu site?",
-          "TEXTO": "Abra o seu site e veja se o chat aparece no canto. Se não aparecer, o código do chat está aqui, pronto para mandar a quem cuida do site.",
+          "TEXTO": "O chat ainda não apareceu no seu site. Se o código já está lá, abra o site uma vez e volte aqui. Se não, o código está aqui, pronto para mandar a quem cuida do site.",
           "BOTAO": "Ver o código do chat"
+        },
+        "SITE_FAZ_TEMPO": {
+          "TITULO": "Faz {dias} dias que o chat não aparece no seu site",
+          "TEXTO": "Abra o site e veja se o botão do chat ainda está no canto. Se sumiu, mande o código de novo para quem cuida do site."
         },
         "ACESSO": {
           "TITULO": "A Meta pediu para entrar de novo neste canal",

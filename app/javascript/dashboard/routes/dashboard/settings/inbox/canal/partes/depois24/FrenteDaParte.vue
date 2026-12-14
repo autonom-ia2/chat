@@ -20,6 +20,8 @@ const props = defineProps({
   semChave: { type: Boolean, default: false },
   // a palavra da chave travada, quando não é "Ligado/Desligado" (ChaveDaParte)
   palavra: { type: String, default: '' },
+  // a palavra também no celular (ChaveDaParte); falso quando um aviso logo abaixo já explica a chave (#3761)
+  palavraNoCelular: { type: Boolean, default: true },
   // a chave pediu e espera a resposta (ChaveDaParte)
   esperando: { type: Boolean, default: false },
   // atributo data-* da chave, para os testes e a vitrine
@@ -67,6 +69,7 @@ const soPodeVer = useSoPodeVerOCanal();
         :texto-id="texto ? `${id}-texto` : ''"
         :travada="travada || soPodeVer"
         :palavra="palavra"
+        :palavra-no-celular="palavraNoCelular"
         :esperando="esperando"
         @update:ligada="valor => emit('update:ligada', valor)"
       />

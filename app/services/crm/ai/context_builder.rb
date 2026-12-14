@@ -67,10 +67,38 @@ module Crm
         }.merge(memoria_payload).merge(pedido_anterior_payload)
       end
 
+      # #1975: o histórico de UMA conversa para a releitura da passagem (Crm::Ai::RevalidaPassagem), no mesmo formato e
+      # com os mesmos papéis de recent_messages (com as ligações encerradas, #3637), sem atividade, nota privada,
+      # importada nem falha: começa `antes` mensagens antes de
+      # `desde` e vai até agora, na ordem da conversa. Passando de `primeiras` + `ultimas`, fica com as primeiras (o
+      # trecho que originou o pedido) e as últimas, e `truncado` diz que o meio ficou de fora.
+      def historico_da_conversa(conversation, desde:, antes:, primeiras:, ultimas:)
+        base = escopo_do_historico(conversation)
+        anteriores = base.where(created_at: ...desde).reorder(created_at: :desc, id: :desc).limit(antes).to_a.reverse
+        depois = base.where(created_at: desde..)
+        truncado = anteriores.size + depois.count > primeiras + ultimas
+        mensagens = truncado ? pontas(anteriores, depois, primeiras, ultimas) : anteriores + depois.reorder(:created_at, :id).to_a
+        ligacoes.carregar(mensagens)
+        { mensagens: mensagens.map { |message| format_message(message, numerar: false) }, truncado: truncado }
+      end
+
       # #1920: só as mensagens públicas (até `ate`, quando há), no formato do recent_messages (o trecho da evidência).
       def mensagens = recent_messages
 
       private
+
+      def escopo_do_historico(conversation)
+        escopo = Message.sem_importadas.where(conversation_id: conversation.id, private: false)
+        Crm::Ai::Ligacoes.com_linhas(escopo, conversation.account_id, conversation.id)
+                         .where('messages.status IS DISTINCT FROM ?', Message.statuses[:failed]).includes(:attachments)
+      end
+
+      # As primeiras do histórico (as anteriores a `desde` e o começo do que veio depois) e as últimas.
+      def pontas(anteriores, depois, primeiras, ultimas)
+        inicio = (anteriores + depois.reorder(:created_at, :id).limit(primeiras).to_a).first(primeiras)
+        fim = depois.reorder(created_at: :desc, id: :desc).limit(ultimas).to_a.reverse
+        (inicio + fim).uniq(&:id)
+      end
 
       # #1920: o que dá para ver de como o card estava em `ate`: as mensagens até ali e a hora daquele instante. O resumo,
       # os campos, a etapa, o estado do atendimento, as passagens e os outros pedidos são de AGORA (podem já dizer como terminou)

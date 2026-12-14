@@ -649,6 +649,22 @@ describe('Inbox Settings', () => {
   });
 
   // #1487: escolha única pelo ChoiceSelect (teclado WAI-ARIA, 44 px), nunca pelo Select antigo.
+  // #3687 e #3753 (A): a flag, o tipo e o canal chegam em qualquer ordem; o sinal do site só é buscado com os três.
+  it('looks for the site signal only on a site chat with the new screen flag', () => {
+    const canal = contexto =>
+      Settings.computed.canalDoSinalDoSite.call({
+        canalConectadoNovo: true,
+        isAWebWidgetInbox: true,
+        inbox: { id: 7 },
+        ...contexto,
+      });
+
+    expect(canal()).toBe(7);
+    expect(canal({ canalConectadoNovo: false })).toBeNull();
+    expect(canal({ isAWebWidgetInbox: false })).toBeNull();
+    expect(canal({ inbox: {} })).toBeNull();
+  });
+
   it('uses ChoiceSelect for single choices, not the old Select', () => {
     expect(Settings.components.ChoiceSelect).toBeDefined();
     expect(Settings.components.SelectInput).toBeUndefined();

@@ -13,6 +13,9 @@ module Crm::Entrega::Marca
   # Conversas que o rodízio nativo pode pegar.
   AUSENTE_SQL = "(conversations.additional_attributes ->> '#{CHAVE}') IS NULL".freeze
   PRESENTE_SQL = "(conversations.additional_attributes ->> '#{CHAVE}') IS NOT NULL".freeze
+  # A releitura da IA do CRM (#1975): o job em curso (sai quando ele termina ou a resposta é descartada). O prazo total
+  # dela (`revalidacao_comecou_em`) só sai com a marca (pessoa atribuída, pedido retirado) ou com uma espera nova.
+  RELEITURA_EM_CURSO = %w[revalidando_desde reenfileirado_em revalidacao_iniciada_em].freeze
 
   module_function
 
@@ -40,18 +43,22 @@ module Crm::Entrega::Marca
   # tentativas, como `desde`). `decidido_em`: com `venceram`, quando a regra decidiu por último (a fila espaça a espera sem ninguém); sem
   # ele, a marca não muda a cada tentativa. `card`: o card cuja regra vale, quando o pedido foi ligado a um assunto que
   # não é o foco (#1693). `razao` e `gatilho` (#3299): o porquê do pedido da IA da Atribuição, para a passagem que a fila
-  # fizer depois (antes, a fila entregava sem ele).
+  # fizer depois (antes, a fila entregava sem ele). `revalidado_ate`: a última mensagem que a reavaliação da fila leu
+  # (Crm::Ai::RevalidacaoNaFila, #1975; 0 se não havia nenhuma); sobrevive às novas tentativas, para a fila não pagar outra
+  # reavaliação sem mensagem nova. O prazo total da releitura (`revalidacao_comecou_em`) sobrevive enquanto a espera é a
+  # mesma (mesmo `desde`). O job em curso (RELEITURA_EM_CURSO) não sobrevive: uma marca regravada pede outra releitura.
   def marcar(conversation, modo:, motivo:, falha: nil, **detalhes)
     anterior = dados(conversation) || {}
+    desde = desde_para(anterior, modo)
     valor = {
       'modo' => modo,
       'motivo' => motivo.to_s,
       'falha' => falha.presence,
-      'desde' => desde_para(anterior, modo),
+      'desde' => desde,
       'avisado_em' => anterior['avisado_em'].presence,
       'tentado_em' => anterior['tentado_em'].presence,
       **do_pedido(detalhes)
-    }.merge(vencimentos(anterior, detalhes[:venceram])).compact
+    }.merge(vencimentos(anterior, detalhes[:venceram]), releitura(anterior, desde)).compact
     conversation.additional_attributes = (conversation.additional_attributes || {}).merge(CHAVE => valor)
   end
 
@@ -67,6 +74,13 @@ module Crm::Entrega::Marca
     { 'venceram' => venceram, 'decidido_em' => venceram && Time.current.iso8601 }
   end
 
+  # A releitura da fila (#1975): a última mensagem relida sobrevive às tentativas; o prazo total sobrevive enquanto a
+  # espera é a mesma (uma nova tentativa sem ninguém disponível não o zera).
+  def releitura(anterior, desde)
+    { 'revalidado_ate' => anterior['revalidado_ate'].presence,
+      'revalidacao_comecou_em' => (anterior['revalidacao_comecou_em'].presence if anterior['desde'] == desde) }
+  end
+
   # O prazo do convite conta do CONVITE: virar convite recomeça a contagem; o resto (inclusive convite → segurando)
   # mantém o começo da espera.
   def desde_para(anterior, modo)
@@ -79,6 +93,29 @@ module Crm::Entrega::Marca
   def card(conversation)
     id = dados(conversation)&.dig('card_id')
     conversation.account.crm_cards.find_by(id: id) if id.present?
+  end
+
+  # A releitura da fila (#1975, Crm::Ai::RevalidacaoNaFila) terminou com o pedido de pé, ou falhou: guarda a última
+  # mensagem lida, o motivo novo (qual problema ficou aberto) e se falhou, e o job em curso sai. O prazo total fica.
+  # Só na memória: quem chama grava, sob a trava.
+  def revalidada!(conversation, ate:, razao:, falhou: false)
+    valor = (dados(conversation) || {}).except(*RELEITURA_EM_CURSO).merge('revalidado_ate' => ate)
+    valor['razao'] = razao.to_s.truncate(Crm::Passagens::Razao::RAZAO_MAXIMA) if razao.present?
+    valor['revalidacao_falhou'] = true if falhou
+    conversation.additional_attributes = conversation.additional_attributes.merge(CHAVE => valor)
+  end
+
+  # A releitura em curso (#1975): quando o job foi enfileirado (`revalidando_desde`, também a chave que o job confere),
+  # quando a fila voltou a enfileirar um job que parecia perdido (`reenfileirado_em`), quando um job tomou a execução
+  # para si (`revalidacao_iniciada_em`) e o prazo total (`revalidacao_comecou_em`).
+  def revalidando!(conversation, campos)
+    valor = (dados(conversation) || {}).merge(campos)
+    conversation.additional_attributes = conversation.additional_attributes.merge(CHAVE => valor)
+  end
+
+  def sem_releitura!(conversation)
+    valor = (dados(conversation) || {}).except(*RELEITURA_EM_CURSO)
+    conversation.additional_attributes = conversation.additional_attributes.merge(CHAVE => valor)
   end
 
   def tirar(conversation)

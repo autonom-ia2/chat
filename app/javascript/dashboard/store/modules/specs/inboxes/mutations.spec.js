@@ -70,6 +70,36 @@ describe('#mutations', () => {
     });
   });
 
+  describe('#SET_SINAL_DO_SITE', () => {
+    it('changes only the three signal fields, keeping the same object', () => {
+      const canal = {
+        id: 9,
+        allowed_domains: 'loja.example.com',
+        site_last_seen_at: 100,
+        site_last_seen_origin: 'https://loja.example.com',
+        site_bubble_in_code: null,
+      };
+      const state = { records: [canal] };
+      mutations[types.default.SET_SINAL_DO_SITE](state, {
+        inboxId: 9,
+        data: {
+          allowed_domains: 'outro.example.com',
+          site_last_seen_at: 200,
+          site_last_seen_origin: 'https://loja.example.com',
+          site_bubble_in_code: true,
+        },
+      });
+      expect(state.records[0]).toBe(canal);
+      expect(canal).toEqual({
+        id: 9,
+        allowed_domains: 'loja.example.com',
+        site_last_seen_at: 200,
+        site_last_seen_origin: 'https://loja.example.com',
+        site_bubble_in_code: true,
+      });
+    });
+  });
+
   describe('#DELETE_INBOXES', () => {
     it('delete inbox from store', () => {
       const state = {

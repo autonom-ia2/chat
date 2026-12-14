@@ -76,6 +76,10 @@ if resource.web_widget?
   json.bubble_position resource.channel.bubble_position
   json.bubble_type resource.channel.bubble_type
   json.launcher_title resource.channel.launcher_title
+  # #3687 e #3753 (A): a última vez que o chat carregou no site (só a origem) e se o código de lá traz o botão escrito.
+  json.site_last_seen_at resource.channel.site_last_seen_at&.to_i
+  json.site_last_seen_origin resource.channel.site_last_seen_origin
+  json.site_bubble_in_code resource.channel.site_bubble_in_code
 end
 
 ## Facebook Attributes

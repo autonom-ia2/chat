@@ -10,6 +10,7 @@ class WidgetsController < ActionController::Base
   before_action :set_contact
   before_action :build_contact
   after_action :allow_iframe_requests
+  after_action :registrar_visto_no_site
 
   private
 
@@ -73,7 +74,16 @@ class WidgetsController < ActionController::Base
   end
 
   def permitted_params
-    params.permit(:website_token, :cw_conversation)
+    params.permit(:website_token, :cw_conversation, :cw_bubble, :cw_origin)
+  end
+
+  # #3687 e #3753 (A): o chat carregou numa página do site. A origem vem do SDK (`cw_origin`); no SDK antigo, do `Referer`
+  # do iframe. Grava no máximo uma vez a cada dez minutos por canal e origem.
+  def registrar_visto_no_site
+    pagina = permitted_params[:cw_origin].presence || request.referer
+    Widget::VistoNoSiteService.new(
+      web_widget: @web_widget, pagina: pagina, botao: permitted_params[:cw_bubble], esquema_do_chat: request.scheme
+    ).perform
   end
 
   def allow_iframe_requests

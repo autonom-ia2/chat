@@ -24,11 +24,13 @@
 # da trava: em `call`, logo em seguida; na passagem do robô, o resultado sai `:para_ia` e o
 # ConversationBotHandoff chama `concluir_para_ia!` depois do commit. Recusada (o agente parou entre a leitura e a
 # passagem, por exemplo), a entrega roda de novo sem IA: alguém da equipe.
-class Crm::Entrega
+class Crm::Entrega # rubocop:disable Metrics/ClassLength -- #pode_entregar_agora? (#1975) usa o mesmo #planejar; fora daqui duplicaria a regra
   Resultado = Struct.new(:status, :pessoa, :motivo, :card, :agente, keyword_init: true)
   Plano = Struct.new(:acao, :pessoa, :card, :settings, :motivo, :agente, keyword_init: true)
   # Motivos em que quem pediu a passagem foi o robô que atendia.
   PEDIDO_DO_ROBO = %w[robo_pediu n8n].freeze
+  # A fila segura a espera da IA do CRM até a releitura (#1975).
+  AGUARDANDO_RELEITURA = 'aguardando_releitura'.freeze
 
   # `pedido`: o que a IA do CRM pediu, quando é ela que chama (`sugestao`: o nome que ela sugeriu, para a regra
   # "direto"; `razao` e `gatilho`: o porquê, #3299, que atravessa a espera e vai para o card e a passagem,
@@ -41,11 +43,15 @@ class Crm::Entrega
   # `pelo_card` (#1693, decisão 1a do Rodrigo, 16/10): a regra é a do `card` (o assunto a que o cliente ligou o pedido),
   # e não a do assunto em foco, enquanto ele seguir aberto nesta conversa. Segurada ou convidada, a marca guarda o card
   # para a fila e para o convite vencido.
+  # `exigir_releitura` (#1975, só a fila): a espera da IA do CRM que ainda não foi relida não sai sem a releitura
+  # (#sem_entregar_antes_de_reler).
   # `excluir`: ids de quem deixou um convite desta espera vencer (#1694, decisão do Rodrigo de 16/10): com regra, ficam
   # fora da fila. Se eram todos, sem convite novo: a conversa vai ao primeiro de quem cuida que ficar online (#pela_regra).
   # rubocop:disable Metrics/ParameterLists
-  def initialize(conversation:, motivo:, origem:, card: nil, pedido: {}, quem_passou: nil, dono: nil, pelo_card: false, excluir: [])
+  def initialize(conversation:, motivo:, origem:, card: nil, pedido: {}, quem_passou: nil, dono: nil, pelo_card: false, excluir: [],
+                 exigir_releitura: false)
     @conversation = conversation
+    @exigir_releitura = exigir_releitura
     @pelo_card = pelo_card
     @motivo = motivo.to_s
     @origem = origem.to_s
@@ -60,7 +66,7 @@ class Crm::Entrega
   # Por conta própria: trava a conversa, relê e grava.
   def call
     Crm::Passagens.com_motivo(@motivo) do
-      @conversation.with_lock { @resultado = executar(planejar, gravar: true) }
+      @conversation.with_lock { @resultado = executar(sem_entregar_antes_de_reler(planejar), gravar: true) }
     end
     registrar
     @resultado.status == :para_ia ? concluir_para_ia! : @resultado
@@ -73,6 +79,17 @@ class Crm::Entrega
     @resultado = executar(planejar, gravar: false)
     registrar
     @resultado
+  end
+
+  # Para a fila (#1975, Crm::Ai::RevalidacaoNaFila): a entrega sairia agora (para uma pessoa, um convite fora do
+  # intervalo ou um agente de IA)? Só lê, sem trava e sem gravar, com a mesma regra, os mesmos impedimentos e a presença
+  # da rodada (Crm::Entrega::Presenca) que o #call usa logo depois.
+  def pode_entregar_agora? = entregaria?(planejar)
+
+  # O card cuja regra vale (#1606, #1693): o do pedido (`pelo_card`), enquanto seguir aberto nesta conversa, em foco ou
+  # não; senão o assunto em foco (`atual`). A fila (Crm::Ai::RevalidacaoNaFila) usa o mesmo caminho.
+  def self.card_da_regra(conversation, card:, pelo_card:, atual: Crm::Assunto.funil_atual(conversation))
+    pelo_card && Crm::Assunto.da_conversa?(card, conversation) ? card : atual
   end
 
   # Fora de qualquer trava: o serviço dos Agentes trava a conversa e relê. A origem é o robô que estava com a conversa
@@ -95,6 +112,25 @@ class Crm::Entrega
   end
 
   private
+
+  # O plano entregaria agora? Pessoa e agente de IA, sim; o convite, se o intervalo entre passagens não o barra (a mesma
+  # checagem do #convite_no_card).
+  def entregaria?(plano)
+    case plano.acao
+    when :pessoa, :ia then true
+    when :convite then !convite_no_intervalo?(plano)
+    else false
+    end
+  end
+
+  # Pela fila (#1975, `exigir_releitura`): a espera da IA do CRM que ainda não foi relida desde a última mensagem
+  # (Crm::Ai::RevalidacaoNaFila#falta_reler?) não sai, mesmo que alguém tenha entrado entre a consulta da fila e aqui:
+  # segura, e a rodada seguinte relê.
+  def sem_entregar_antes_de_reler(plano)
+    return plano unless @exigir_releitura && entregaria?(plano) && Crm::Ai::RevalidacaoNaFila.new(@conversation).falta_reler?
+
+    Plano.new(acao: :segurar, card: plano.card, settings: plano.settings, motivo: AGUARDANDO_RELEITURA)
+  end
 
   def planejar
     @quem_atendia ||= robo_que_atendia
@@ -177,7 +213,7 @@ class Crm::Entrega
   def card_em_atendimento
     atual = Crm::Assunto.funil_atual(@conversation)
     @assunto_mudou = @card.present? && atual&.id != @card.id
-    @pelo_card && Crm::Assunto.da_conversa?(@card, @conversation) ? @card : atual
+    self.class.card_da_regra(@conversation, card: @card, pelo_card: @pelo_card, atual: atual)
   end
 
   # O robô que estava com a conversa antes desta entrega: o valor do banco, porque na passagem do robô
@@ -223,7 +259,8 @@ class Crm::Entrega
     true
   end
 
-  # A marca guarda a origem (@motivo) e a falha (por que ainda não entregou). Convite que nunca sai, passado o prazo do
+  # A marca guarda a origem (@motivo), a falha (por que ainda não entregou) e o motivo da IA do CRM (@razao, #1975: a
+  # entrega pela fila leva o porquê ao card). Convite que nunca sai, passado o prazo do
   # convite: segue segura, com a falha "nao_conseguimos_chamar" e um aviso (Crm::Entrega::AvisoSemNinguem).
   def segurar(plano, gravar)
     vencido = Crm::Entrega::AvisoSemNinguem.vencido?(@conversation, plano)
@@ -254,14 +291,13 @@ class Crm::Entrega
   def convite_no_card(plano)
     falha = 'convite_falhou'
     plano.card.with_lock(requires_new: true) do
-      registro = registro(plano)
-      if registro.intervalo_ativo?
+      if convite_no_intervalo?(plano)
         falha = 'intervalo'
         next
       end
       raise ActiveRecord::Rollback unless Crm::Ai::HandoffInviter.new(conversation: @conversation, agent: plano.pessoa, idempotente: true).perform
 
-      registro.convidado!(plano.pessoa, razao: @porque.razao)
+      registro(plano).convidado!(plano.pessoa, razao: @porque.razao)
       falha = nil
     end
     falha
@@ -284,6 +320,9 @@ class Crm::Entrega
   rescue ActiveRecord::ActiveRecordError, ArgumentError => e
     Rails.logger.error("[crm][passagem] nao_registrada evento=convite conversa=#{@conversation.id} erro=#{e.class}")
   end
+
+  # Passagem recente demais para convidar de novo (Crm::Entrega::RegistroNoCard#intervalo_ativo?).
+  def convite_no_intervalo?(plano) = registro(plano).intervalo_ativo?
 
   def registro(plano)
     return if plano.card.blank? || plano.settings.blank?

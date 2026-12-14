@@ -29,6 +29,11 @@ import {
 // cabe, `can_send_private`): pede a confirmação com a prévia (CuidarComentarios) e o agente manda a mensagem com o texto e o
 // botão, como faria sozinho. No celular, "Ver na caixa" e "Pausar" ficam presos ao pé, ao lado do botão redondo do menu do painel.
 const props = defineProps({
+  // #3492: o Instagram recusou o privado, e o caminho (entrar de novo na mesma caixa) está no aviso do alto
+  // (AvisoDoInstagram): o cartão só diz quem ficou sem a mensagem e aponta para ele.
+  avisoNoAlto: { type: Boolean, default: false },
+  // #3492: o Instagram travou a leitura: nada sai, e o selo e "Ver na caixa" não fingem que está tudo andando.
+  semLeitura: { type: Boolean, default: false },
   // O Painel do servidor.
   data: { type: Object, required: true },
   // Aviso logo depois de ligar ('new') ou de pedir o "Ler e mandar" ('queued').
@@ -51,6 +56,7 @@ const emit = defineEmits([
   'change',
   'send-private',
   'connect',
+  'ver-aviso',
 ]);
 
 const { locale, t } = useI18n();
@@ -116,6 +122,7 @@ const quemSabe = computed(() => {
 });
 // O selo só diz "Sem responder" quando nada sai, em nenhuma rede. Parando só uma parte, o aviso embaixo diz qual.
 const parou = computed(() => {
+  if (props.semLeitura) return true;
   const redes = props.data.responders || [];
   return (
     redes.length > 0 && redes.every(rede => semNada(rede, noPrivado.value))
@@ -123,7 +130,19 @@ const parou = computed(() => {
 });
 const selo = computed(() => {
   if (!on.value) return 'BADGE_PAUSED';
+  // #3492: parou por causa do Instagram, não porque alguém pausou: cinza, com a tomada, e sem o "Pausar" ao lado.
+  if (props.semLeitura) return 'BADGE_SEM_LEITURA';
   return parou.value ? 'BADGE_STOPPED' : 'BADGE_ON';
+});
+const corDoSelo = computed(() => {
+  if (props.semLeitura) return 'bg-n-slate-3 text-n-slate-11';
+  return on.value && !parou.value
+    ? 'bg-n-teal-3 text-n-teal-11'
+    : 'bg-n-amber-3 text-n-amber-11';
+});
+const iconeDoSelo = computed(() => {
+  if (props.semLeitura) return 'i-lucide-unplug';
+  return on.value && !parou.value ? 'i-lucide-sparkles' : 'i-lucide-pause';
 });
 // O agente que parou e pode ser religado na página dele.
 const { accountScopedRoute } = useAccount();
@@ -159,7 +178,9 @@ const ALERT_KINDS = ['complaint', 'unsure', 'not_caught'];
 const COM_RESPOSTA = { skipped: 'skipped_comment', older: 'older_comment' };
 const toSee = computed(() => props.data.to_see || []);
 // O azul fica no botão de cada cartão quando há comentários esperando: "Ver na caixa" só é o destaque quando a lista está vazia.
-const destaqueDaCaixa = computed(() => on.value && !toSee.value.length);
+const destaqueDaCaixa = computed(
+  () => on.value && !props.semLeitura && !toSee.value.length
+);
 // #3489: "Chamar no privado" no comentário que ficou com o dono (o servidor diz onde cabe: `can_send_private`), só para quem
 // pode mudar o cuidado. Enquanto o pedido está na fila, o botão dá lugar ao aviso; recusado, o aviso diz o que fazer e o botão
 // volta (como "Tentar de novo"), menos onde ele não ajuda: o aviso manda mudar o cuidado. O resto (a Meta recusou esta pessoa) o servidor decide, em `can_send_private`. Com a conexão vencida, um aviso só no topo
@@ -170,6 +191,10 @@ const SEM_BOTAO = ['no_private_mode', 'not_on'];
 const { podeConectarCanal } = usePermissoesDaJornada();
 const privadoDe = item => props.privados[item.id];
 // O aviso fala de quem ficou sem a mensagem: só de quem pediu e a conexão recusou, pelo nome (um) ou pela conta (vários).
+const chaveDaFalha = codigo => {
+  if (codigo === 'not_connected') return 'ANUNCIOS';
+  return codigo === 'needs_permission' ? 'PERMISSION' : 'LOGIN';
+};
 const conexao = computed(() => {
   const falhas = Object.values(props.privados).filter(estado =>
     CONEXAO.includes(estado.erro)
@@ -177,12 +202,37 @@ const conexao = computed(() => {
   if (!falhas.length) return null;
   const [achado] = falhas;
   return {
+    network: achado.network,
+    // A conexão de Anúncios da Meta caiu (#3492): o caminho é refazer essa conexão, não o login do Instagram.
+    anuncios: achado.erro === 'not_connected',
     rede: NOMES[achado.network],
-    chave: achado.erro === 'needs_permission' ? 'PERMISSION' : 'LOGIN',
+    chave: chaveDaFalha(achado.erro),
     count: falhas.length,
     nome: nomeDoAutor({ author: achado.autor, network: achado.network }),
   };
 });
+// No Instagram com a caixa conhecida (#3492), o caminho está no aviso do alto: aqui, só quem ficou sem a mensagem.
+const peloAviso = computed(
+  () =>
+    props.avisoNoAlto &&
+    conexao.value?.network === 'instagram' &&
+    !conexao.value.anuncios
+);
+const textoDoConectar = computed(() => {
+  if (peloAviso.value) return t(`${KEY}.SEND_PRIVATE.CONNECT.NO_AVISO`);
+  return podeConectarCanal.value
+    ? t(`${KEY}.SEND_PRIVATE.CONNECT.AFTER`)
+    : t('META_ADS_COMMENTS_AI.QUEM.ASK');
+});
+const rotuloDoConectar = computed(() =>
+  conexao.value?.anuncios
+    ? t(`${KEY}.SEND_PRIVATE.CONNECT.ANUNCIOS_BUTTON`)
+    : t(`${KEY}.SEND_PRIVATE.CONNECT.BUTTON`, { rede: conexao.value?.rede })
+);
+// O cartão do privado recusado pelo Instagram já diz o que houve: o motivo da IA ("não mandei nada") só confundiria.
+const mostraMotivo = item =>
+  privadoDe(item)?.fase !== 'na_fila' &&
+  !(peloAviso.value && CONEXAO.includes(privadoDe(item)?.erro));
 const comBotao = item => props.canManage && item.can_send_private;
 const mostraBotao = item =>
   comBotao(item) &&
@@ -347,17 +397,9 @@ const startedText = computed(() => {
       <span
         data-ia-badge
         class="inline-flex w-fit items-center gap-1.5 rounded-full px-3 py-1 text-sm font-semibold"
-        :class="
-          on && !parou
-            ? 'bg-n-teal-3 text-n-teal-11'
-            : 'bg-n-amber-3 text-n-amber-11'
-        "
+        :class="corDoSelo"
       >
-        <span
-          class="size-4"
-          :class="on && !parou ? 'i-lucide-sparkles' : 'i-lucide-pause'"
-          aria-hidden="true"
-        />
+        <span class="size-4" :class="iconeDoSelo" aria-hidden="true" />
         {{ $t(`META_ADS_COMMENTS_AI.${selo}`) }}
       </span>
       <span
@@ -482,7 +524,7 @@ const startedText = computed(() => {
         @click="emit('inbox')"
       />
       <Button
-        v-if="on && canManage"
+        v-if="on && canManage && !semLeitura"
         data-ia-pause
         variant="faded"
         color="slate"
@@ -561,26 +603,32 @@ const startedText = computed(() => {
           />
           {{
             $t(
-              `${KEY}.SEND_PRIVATE.CONNECT.${conexao.chave}`,
+              `${KEY}.SEND_PRIVATE.CONNECT.${peloAviso ? 'CURTO' : conexao.chave}`,
               { rede: conexao.rede, nome: conexao.nome, count: conexao.count },
               conexao.count
             )
           }}
-          {{
-            podeConectarCanal
-              ? $t(`${KEY}.SEND_PRIVATE.CONNECT.AFTER`)
-              : $t('META_ADS_COMMENTS_AI.QUEM.ASK')
-          }}
+          {{ textoDoConectar }}
         </p>
         <Button
-          v-if="podeConectarCanal"
+          v-if="peloAviso"
+          data-ia-private-ver-aviso
+          color="slate"
+          variant="faded"
+          icon="i-lucide-arrow-up"
+          :label="$t(`${KEY}.SEND_PRIVATE.CONNECT.VER_AVISO`)"
+          class="!min-h-11 w-full !rounded-xl sm:w-auto"
+          @click="emit('ver-aviso')"
+        />
+        <Button
+          v-else-if="podeConectarCanal"
           data-ia-private-connect
           icon="i-lucide-plug"
-          :label="
-            $t(`${KEY}.SEND_PRIVATE.CONNECT.BUTTON`, { rede: conexao.rede })
+          :label="rotuloDoConectar"
+          class="!min-h-11 w-full !rounded-xl sm:w-auto"
+          @click="
+            emit('connect', conexao.anuncios ? 'meta_ads' : conexao.network)
           "
-          class="!min-h-11 !rounded-xl"
-          @click="emit('connect')"
         />
       </div>
       <p
@@ -623,7 +671,7 @@ const startedText = computed(() => {
           {{ citado(item) }}
         </p>
         <p
-          v-if="privadoDe(item)?.fase !== 'na_fila'"
+          v-if="mostraMotivo(item)"
           data-ia-reason
           class="m-0 text-sm"
           :class="

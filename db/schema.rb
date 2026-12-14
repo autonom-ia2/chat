@@ -10,7 +10,7 @@
 #
 # It's strongly recommended that you check this file into your version control system.
 
-ActiveRecord::Schema[8.0].define(version: 2026_12_13_141327) do
+ActiveRecord::Schema[8.0].define(version: 2026_12_14_135533) do
   # These extensions should be enabled to support this database
   enable_extension "pg_catalog.plpgsql"
   enable_extension "pg_stat_statements"
@@ -1139,6 +1139,33 @@ ActiveRecord::Schema[8.0].define(version: 2026_12_13_141327) do
     t.index ["account_id", "user_id"], name: "index_autonomia_guide_memorias_on_account_id_and_user_id"
     t.index ["turno_id"], name: "index_autonomia_guide_memorias_on_turno_id"
     t.index ["user_id"], name: "index_autonomia_guide_memorias_on_user_id"
+  end
+
+  create_table "autonomia_guide_reviews", force: :cascade do |t|
+    t.bigint "account_id", null: false
+    t.bigint "user_id", null: false
+    t.bigint "turno_id"
+    t.string "status", null: false
+    t.string "titulo", null: false
+    t.text "pedido", null: false
+    t.jsonb "selecao", default: {}, null: false
+    t.jsonb "ids", default: [], null: false
+    t.integer "limite", default: 0, null: false
+    t.integer "posicao", default: 0, null: false
+    t.integer "lidas", default: 0, null: false
+    t.integer "falhas", default: 0, null: false
+    t.integer "falhas_seguidas", default: 0, null: false
+    t.jsonb "resultados", default: [], null: false
+    t.decimal "custo", precision: 12, scale: 6, default: "0.0", null: false
+    t.string "motivo"
+    t.datetime "batimento_em"
+    t.datetime "created_at", null: false
+    t.datetime "updated_at", null: false
+    t.index ["account_id", "status"], name: "index_autonomia_guide_reviews_on_account_id_and_status"
+    t.index ["account_id", "user_id"], name: "idx_autonomia_guide_reviews_uma_andando", unique: true, where: "((status)::text = ANY (ARRAY[('na_fila'::character varying)::text, ('rodando'::character varying)::text]))"
+    t.index ["batimento_em"], name: "idx_autonomia_guide_reviews_batimento", where: "((status)::text = ANY (ARRAY[('na_fila'::character varying)::text, ('rodando'::character varying)::text]))"
+    t.index ["turno_id"], name: "index_autonomia_guide_reviews_on_turno_id"
+    t.index ["user_id"], name: "index_autonomia_guide_reviews_on_user_id"
   end
 
   create_table "autonomia_guide_task_items", force: :cascade do |t|
@@ -2489,6 +2516,9 @@ ActiveRecord::Schema[8.0].define(version: 2026_12_13_141327) do
     t.string "bubble_position", default: "right", null: false
     t.string "bubble_type", default: "standard", null: false
     t.string "launcher_title", default: "", null: false
+    t.datetime "site_last_seen_at"
+    t.string "site_last_seen_origin"
+    t.boolean "site_bubble_in_code"
     t.index ["hmac_token"], name: "index_channel_web_widgets_on_hmac_token", unique: true
     t.index ["website_token"], name: "index_channel_web_widgets_on_website_token", unique: true
   end
@@ -5932,6 +5962,9 @@ ActiveRecord::Schema[8.0].define(version: 2026_12_13_141327) do
   add_foreign_key "autonomia_guide_memorias", "accounts", on_delete: :cascade
   add_foreign_key "autonomia_guide_memorias", "autonomia_guide_turns", column: "turno_id", on_delete: :nullify
   add_foreign_key "autonomia_guide_memorias", "users", on_delete: :cascade
+  add_foreign_key "autonomia_guide_reviews", "accounts", on_delete: :cascade
+  add_foreign_key "autonomia_guide_reviews", "autonomia_guide_turns", column: "turno_id", on_delete: :nullify
+  add_foreign_key "autonomia_guide_reviews", "users", on_delete: :cascade
   add_foreign_key "autonomia_guide_task_items", "autonomia_guide_tasks", column: "task_id", on_delete: :cascade
   add_foreign_key "autonomia_guide_tasks", "accounts", on_delete: :cascade
   add_foreign_key "autonomia_guide_tasks", "autonomia_guide_turns", column: "turno_id", on_delete: :nullify

@@ -50,6 +50,74 @@
       "OFF_READONLY": {
         "TITLE": "Eu ainda não cuido dos comentários deste post.",
         "TEXT": "Quem cuida dos posts da conta pode ligar."
+      },
+      "AVISO_IG": {
+        "VOLTOU": "Pronto, o Instagram voltou. Já estou lendo os comentários de novo.",
+        "ENTRAR": "Entrar no Instagram",
+        "DE_NOVO": "Entrar de novo",
+        "ERRO_RETRY": "O Instagram continua sem responder. Toque em “{botao}” daqui a pouco.",
+        "DESCONECTOU": {
+          "TITULO": "O Instagram desconectou",
+          "TEXTO": "Enquanto isso, não consigo ler os comentários. Entre de novo com o {'@'}{perfil}: leva um minuto, e esta tela abre sozinha depois.",
+          "TEXTO_SEM_PERFIL": "Enquanto isso, não consigo ler os comentários. Entre de novo com o Instagram da sua empresa: leva um minuto, e esta tela abre sozinha depois.",
+          "DICA": "Se o Instagram perguntar se pode, diga que sim.",
+          "TEXTO_PRIVADO": "Por isso, não consigo mandar mensagens no privado. Entre de novo com o {'@'}{perfil}: leva um minuto, e esta tela abre sozinha depois.",
+          "TEXTO_PRIVADO_SEM_PERFIL": "Por isso, não consigo mandar mensagens no privado. Entre de novo com o Instagram da sua empresa: leva um minuto, e esta tela abre sozinha depois."
+        },
+        "NAO_DEU": {
+          "TITULO": "Não deu para entrar no Instagram",
+          "TEXTO": "Seus comentários e respostas continuam aqui. Entre de novo com o {'@'}{perfil}. Se o Instagram abrir com outro perfil, troque para o {'@'}{perfil} antes de continuar.",
+          "TEXTO_SEM_PERFIL": "Seus comentários e respostas continuam aqui. Entre de novo com o Instagram da sua empresa. Se o Instagram abrir com outro perfil, troque para o da empresa antes de continuar.",
+          "AINDA_NAO": "Entrei com o {'@'}{perfil} e mesmo assim não deu",
+          "AINDA_NAO_SEM_PERFIL": "Entrei com o Instagram certo e mesmo assim não deu",
+          "LIBERACAO": "A leitura de comentários pode ainda não estar liberada para o {'@'}{perfil}. Quem pede a liberação somos nós: mande o pedido pronto.",
+          "LIBERACAO_SEM_PERFIL": "A leitura de comentários pode ainda não estar liberada para o seu Instagram. Quem pede a liberação somos nós: mande o pedido pronto."
+        },
+        "EM_TESTE": {
+          "TITULO": "Falta um passo: liberar o {'@'}{perfil}",
+          "TITULO_SEM_PERFIL": "Falta um passo: liberar o seu Instagram",
+          "TEXTO": "Você entrou certinho. A Meta, dona do Instagram, ainda libera a leitura de comentários aos poucos, e quem pede a liberação somos nós. Mande o pedido pronto e a gente cuida do resto.",
+          "JA_LIBERADO": "Já avisamos que liberou? Toque em “Entrar no Instagram”.",
+          "TEXTO_SEM_EMAIL": "Você entrou certinho. Falta a Meta, dona do Instagram, liberar a leitura de comentários, e quem pede a liberação somos nós."
+        },
+        "PEDIR": {
+          "TEXTO": "Só o administrador da conta pode entrar de novo no Instagram. Copie o link desta tela e mande para ele, pelo WhatsApp por exemplo: ele toca em “Entrar no Instagram” e pronto.",
+          "COPIAR": "Copiar o link desta tela",
+          "COPIADO": "Link copiado. Agora é só mandar.",
+          "NAO_COPIOU": "Não consegui copiar. Copie o endereço da barra do navegador."
+        },
+        "ERRO_RETRY_AUTO": "O Instagram não respondeu. Tento de novo sozinho em 1 minuto; se preferir, toque em “{botao}”.",
+        "SUPORTE": {
+          "TITULO": "Não consegui abrir o login do Instagram",
+          "TEXTO": "O problema está do nosso lado, e tentar de novo não resolve. Mande o pedido pronto para a nossa equipe."
+        }
+      },
+      "PEDIDO": {
+        "LIBERAR": {
+          "BOTAO": "Pedir a liberação por e-mail",
+          "ASSUNTO": "Liberar o Instagram nos comentários: {perfil} (conta {conta})",
+          "INTRO": "Olá! Quero liberar o meu Instagram na leitura de comentários. Podem pedir a liberação?",
+          "FRASE": "Liberar o Instagram {perfil} na leitura de comentários (conta {conta})."
+        },
+        "LOGIN": {
+          "BOTAO": "Pedir ajuda por e-mail",
+          "ASSUNTO": "O botão Entrar no Instagram não abriu (conta {conta})",
+          "INTRO": "Olá! Em Cuidar dos comentários, o botão “Entrar no Instagram” não abriu o login do Instagram.",
+          "FRASE": "O botão Entrar no Instagram não abriu o login (conta {conta}, {perfil})."
+        },
+        "SE_NAO_ABRIR": "Se o seu e-mail não abrir, escreva para:",
+        "DEPOIS_DO_TOQUE": "Abrimos o seu e-mail com o pedido pronto. É só tocar em Enviar. Não abriu? Copie o endereço:",
+        "COPIAR": "Copiar",
+        "COPIADO": "Copiado",
+        "NAO_COPIOU": "Não consegui copiar. Selecione o e-mail e copie.",
+        "SEM_EMAIL": "Copie esta frase e mande para quem atende a sua empresa na plataforma, pelo canal que vocês já usam (WhatsApp ou e-mail):",
+        "EMAIL": {
+          "CONTA": "Conta: {nome} (ID {id})",
+          "PERFIL": "Instagram: {perfil}",
+          "QUEM": "Quem pede: {nome}",
+          "CAIXA": "a caixa {id}"
+        },
+        "COPIAR_FRASE": "Copiar a frase"
       }
     },
     "OLD_DIALOG": {
@@ -175,7 +243,12 @@
           "LOGIN": "A mensagem para {nome} não foi: o {rede} desconectou. Toque em “Conectar o {rede}”. | As mensagens para {count} pessoas não foram: o {rede} desconectou. Toque em “Conectar o {rede}”.",
           "PERMISSION": "A mensagem para {nome} não foi: o {rede} pediu sua autorização de novo. Toque em “Conectar o {rede}” e aceite tudo. | As mensagens para {count} pessoas não foram: o {rede} pediu sua autorização de novo. Toque em “Conectar o {rede}” e aceite tudo.",
           "AFTER": "Depois, volte aqui e toque em “Chamar no privado”.",
-          "BUTTON": "Conectar o {rede}"
+          "BUTTON": "Conectar o {rede}",
+          "CURTO": "A mensagem para {nome} não foi enviada. | As mensagens para {count} pessoas não foram enviadas.",
+          "ANUNCIOS": "A mensagem para {nome} não foi: a conexão com os Anúncios da Meta caiu. Toque em “Conectar os Anúncios da Meta”. | As mensagens para {count} pessoas não foram: a conexão com os Anúncios da Meta caiu. Toque em “Conectar os Anúncios da Meta”.",
+          "ANUNCIOS_BUTTON": "Conectar os Anúncios da Meta",
+          "NO_AVISO": "O que fazer está no aviso no alto da tela.",
+          "VER_AVISO": "Ver o aviso"
         },
         "TOAST": "Pronto. {nome} recebeu no privado."
       }
@@ -543,6 +616,7 @@
       "ONLY_TEXT_SEE": "A pessoa recebe só o texto, sem arquivo e sem link.",
       "SENDING": "Enviando o arquivo…",
       "FAILED": "Não consegui enviar o arquivo. Tente de novo."
-    }
+    },
+    "BADGE_SEM_LEITURA": "Parado até o Instagram voltar"
   }
 }

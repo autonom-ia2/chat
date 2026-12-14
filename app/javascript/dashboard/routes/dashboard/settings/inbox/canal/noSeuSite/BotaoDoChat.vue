@@ -1,8 +1,9 @@
 <script setup>
 // #3753 — o botão do chat no site: o canto, o jeito (redondo ou com texto) e o texto. Ficam no canal e salvam como a cor:
 // o canto e o jeito na hora, o texto ao sair do campo, com "Salvo · Desfazer". O chat que já está no site lê do servidor,
-// sem colar o código de novo. Se o código colado antes trouxer o botão escrito nele, vale o que está lá: "Não mudou no
-// site?" explica e leva a mandar o código de novo, uma vez.
+// sem colar o código de novo. Se o código colado antes trouxer o botão escrito nele, vale o que está lá (decisão A do
+// Rodrigo, 14/12). O chat do site avisa o servidor (#3753 A): só a esses sites a tela avisa, de cara, que é preciso mandar
+// o código novo uma vez. Sem o aviso do site ainda (nenhuma visita), "Não mudou no site?" explica depois de salvar.
 import { computed, ref, useId, watch } from 'vue';
 import { useI18n } from 'vue-i18n';
 import BotaoDaJornada from '../../canais/conectar/BotaoDaJornada.vue';
@@ -32,11 +33,29 @@ const id = useId();
 const salvo = computed(() => botaoDoCanal(props.inbox));
 const escolha = useSalvarNoCanal(() => props.inbox.id);
 
+// O que o chat do site contou na última visita: true, o código de lá traz o botão escrito e a escolha daqui não muda o
+// site; false, o site segue o canal; null, ainda não sabemos.
+const botaoNoCodigo = computed(() => props.inbox.site_bubble_in_code ?? null);
+// O site trocou o código antigo pelo novo com a tela aberta (ela busca o canal de novo ao voltar à aba): confirma.
+const codigoNovoPronto = ref(false);
+watch(botaoNoCodigo, (agora, antes) => {
+  if (antes === true && agora === false) codigoNovoPronto.value = true;
+});
+
 const canto = ref(salvo.value.position);
 const jeito = ref(salvo.value.type);
 const texto = ref(salvo.value.launcherTitle);
 const aberto = ref(false);
 const naoMudou = ref(false);
+// Com o botão escrito no código do site, o bloco abre: o aviso é o primeiro passo, antes de escolher. Também quando o
+// aviso chega depois (a lista de canais atualizou com a tela aberta).
+watch(
+  botaoNoCodigo,
+  valor => {
+    if (valor === true) aberto.value = true;
+  },
+  { immediate: true }
+);
 
 const naoSalvou = computed(() => escolha.estado.value === 'erro');
 const mudouOTexto = () => texto.value.trim() !== salvo.value.launcherTitle;
@@ -272,6 +291,56 @@ defineExpose({ pendente, salvarPendente, esperarSalvar: () => emCurso });
       :id="`${id}-botao`"
       class="flex flex-col gap-4 pt-2"
     >
+      <!-- O site com o botão escrito no próprio código (#3753 A): a escolha daqui não muda o site até o código novo. -->
+      <div
+        v-if="botaoNoCodigo === true"
+        class="flex flex-col items-start gap-3 p-4 rounded-xl bg-n-amber-2 ring-1 ring-inset ring-n-amber-5"
+        data-botao-no-codigo
+      >
+        <p class="flex items-start gap-2 m-0 text-sm text-n-slate-12">
+          <span
+            class="i-lucide-refresh-cw size-4 shrink-0 mt-0.5 text-n-amber-11"
+            aria-hidden="true"
+          />
+          <span class="flex flex-col gap-1">
+            <strong class="font-semibold">
+              {{ $t('CANAIS_DE_ATENDIMENTO.CANAL.SITE.BOTAO.NO_CODIGO') }}
+            </strong>
+            <span class="text-n-slate-11">
+              {{
+                travada
+                  ? $t(
+                      'CANAIS_DE_ATENDIMENTO.CANAL.SITE.BOTAO.NO_CODIGO_SO_VER'
+                    )
+                  : $t('CANAIS_DE_ATENDIMENTO.CANAL.SITE.BOTAO.NO_CODIGO_APOIO')
+              }}
+            </span>
+          </span>
+        </p>
+        <BotaoDaJornada
+          secundario
+          icone="i-ri-whatsapp-line"
+          class="w-full sm:w-auto min-[360px]:[&>span:last-child]:whitespace-nowrap"
+          data-mandar-codigo-novo
+          :rotulo="
+            $t('CANAIS_DE_ATENDIMENTO.CANAL.SITE.BOTAO.MANDAR_CODIGO_NOVO')
+          "
+          @click="emit('mandarCodigo')"
+        />
+      </div>
+      <p
+        v-else-if="codigoNovoPronto"
+        role="status"
+        class="flex items-start gap-2 p-4 m-0 text-sm font-semibold rounded-xl bg-n-teal-3 text-n-slate-12"
+        data-codigo-novo-pronto
+      >
+        <span
+          class="i-lucide-circle-check size-4 shrink-0 mt-0.5 text-n-teal-11"
+          aria-hidden="true"
+        />
+        {{ $t('CANAIS_DE_ATENDIMENTO.CANAL.SITE.BOTAO.CODIGO_NOVO_PRONTO') }}
+      </p>
+
       <!-- A escolha que a tela de antes guardou neste computador: usar uma vez, ou deixar como está. -->
       <div
         v-if="oferecerDoNavegador"
@@ -405,16 +474,23 @@ defineExpose({ pendente, salvarPendente, esperarSalvar: () => emCurso });
         :falhas="escolha.falhas.value"
         :inbox="inbox"
         :o-que="$t('CANAIS_DE_ATENDIMENTO.CANAL.SITE.BOTAO.O_BOTAO')"
-        :texto-salvo="$t('CANAIS_DE_ATENDIMENTO.CANAL.SITE.BOTAO.SALVO')"
+        :texto-salvo="
+          botaoNoCodigo === true
+            ? $t('CANAIS_DE_ATENDIMENTO.CANAL.SITE.BOTAO.SALVO_SO_AQUI')
+            : $t('CANAIS_DE_ATENDIMENTO.CANAL.SITE.BOTAO.SALVO')
+        "
         :pode-desfazer="escolha.podeDesfazer()"
         @desfazer="desfazer"
         @tentar-de-novo="tentarDeNovo"
       />
 
-      <!-- O site com o botão escrito no próprio código: vale o que está lá. Um código novo, uma vez, resolve. Aparece depois
-           de salvar (é quando a pessoa vai olhar o site) e para quem só vê; antes disso, só plantaria a dúvida. -->
+      <!-- Sem o aviso do site ainda: o código de lá pode ser o antigo. Aparece depois de salvar (é quando a pessoa vai
+           olhar o site) e para quem só vê; antes disso, só plantaria a dúvida. Com o aviso do site, quem fala é ele. -->
       <div
-        v-if="travada || ['salvo', 'desfeito'].includes(escolha.estado.value)"
+        v-if="
+          botaoNoCodigo === null &&
+          (travada || ['salvo', 'desfeito'].includes(escolha.estado.value))
+        "
         class="flex flex-col items-start gap-2"
         :class="!travada && '-mt-4'"
         data-nao-mudou

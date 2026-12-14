@@ -39,7 +39,7 @@ class Instagram::CallbacksController < ApplicationController
     inbox, already_exists = find_or_create_inbox
 
     return redirect_to app_onboarding_inbox_setup_url(account_id: account_id) if return_to == 'onboarding'
-    return redirect_to meta_ads_return_path if return_to == 'meta_ads'
+    return redirect_to meta_ads_return_path(inbox) if return_to == 'meta_ads'
 
     if already_exists
       redirect_to app_instagram_inbox_settings_url(account_id: account_id, inbox_id: inbox.id)
@@ -98,6 +98,9 @@ class Instagram::CallbacksController < ApplicationController
   # This ensures consistent error handling across different error scenarios
   # Frontend will handle the error page based on the error_type
   def redirect_to_error_page(error_info)
+    volta = @oauth_payload && Instagram::VoltaDaReautorizacao.new(@oauth_payload).caminho_da_falha
+    return redirect_to volta if volta
+
     redirect_to app_new_instagram_inbox_url(
       account_id: account_id,
       error_type: error_info['error_type'],
@@ -109,7 +112,9 @@ class Instagram::CallbacksController < ApplicationController
   # A volta da Meta não traz a sessão do painel: sem isto, o histórico gravava a criação e a troca da caixa sem pessoa,
   # e a tela não sabia dizer quem conectou o canal (#3717). Quem age é o actor do state, conferido na conta.
   def find_or_create_inbox
-    Audited::Audit.as_user(actor) { connect_inbox }
+    resultado = Audited::Audit.as_user(actor) { connect_inbox }
+    Instagram::InscricaoDepoisDoLogin.new(@inscrever, account).perform if @inscrever
+    resultado
   end
 
   def connect_inbox
@@ -161,6 +166,8 @@ class Instagram::CallbacksController < ApplicationController
 
   def update_channel(channel_instagram, user_details)
     expires_at = Time.current + @long_lived_token_response['expires_in'].seconds
+    # Pela Página, só a Página estava inscrita: o Direct passa a chegar pela inscrição do próprio Instagram (#3492).
+    @inscrever = channel_instagram if channel_instagram.facebook_login?
 
     # Entrar pelo login do Instagram numa caixa trocada para o login do Facebook (#2406) a devolve ao login do Instagram.
     channel_instagram.update!(
@@ -202,18 +209,12 @@ class Instagram::CallbacksController < ApplicationController
     @oauth_payload&.fetch('sub')
   end
 
-  # Reautorização que saiu de Anúncios da Meta (#2199/#2196) ou de Seus posts (#2304): volta para a tela e a aba do
-  # purpose, da lista fixa, e ao anúncio quando houver (`ad_id`, só dígitos, conferido no state por
-  # Instagram::Testers::OauthBinding).
-  def meta_ads_return_path
-    purpose = REAUTH_PURPOSES[@oauth_payload['purpose']].to_h
-    query = purpose[:return_query]
-    query = [query, "anuncio=#{@oauth_payload['ad_id']}"].compact.join('&') if @oauth_payload['ad_id']
-    ["/app/accounts/#{account_id}/#{purpose.fetch(:return_path, 'campaigns/meta-ads')}", query].compact.join('?')
-  end
-
   def return_to
     @oauth_payload['return_to']
+  end
+
+  def meta_ads_return_path(inbox)
+    Instagram::VoltaDaReautorizacao.new(@oauth_payload).caminho(canal_id: inbox.channel_id)
   end
 
   def oauth_code
