@@ -31,7 +31,11 @@ class NotificationFinder
   def accessible_conversation_ids(conversation_ids)
     return conversation_ids if conversation_ids.blank? || all_conversations_accessible?
 
-    accessible_conversations.where(id: conversation_ids).pluck(:id)
+    # Fork (#3617): o acesso por funil (#1148) também conta, como na lista, na política e no tempo real. Sem isso o aviso
+    # de conversa que foi para um funil restrito seguia "disponível", com conteúdo, e a abertura dava 403.
+    ids = accessible_conversations.where(id: conversation_ids).pluck(:id)
+    funnel = Crm::Access::ConversationScope.new(user: current_user, account: @current_account, account_user: account_user)
+    funnel.apply(@current_account.conversations.where(id: ids)).pluck(:id)
   end
 
   def conversation_accessible?(conversation_id)

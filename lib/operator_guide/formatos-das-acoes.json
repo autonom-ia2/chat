@@ -15461,7 +15461,7 @@
     ],
     "origem": [
       "app/controllers/concerns/conversations/reabrir_ao_escrever_na_mensagem.rb:15",
-      "app/controllers/api/v1/accounts/conversations/messages_controller.rb:84",
+      "app/controllers/api/v1/accounts/conversations/messages_controller.rb:82",
       "app/controllers/concerns/conversations/reabrir_ao_escrever_na_mensagem.rb:29",
       "app/controllers/concerns/conversations/reabrir_ao_escrever_na_mensagem.rb:28",
       "app/controllers/api/v1/accounts/conversations/base_controller.rb:8"

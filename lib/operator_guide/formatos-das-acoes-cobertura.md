@@ -5,18 +5,18 @@ Gerado por `bundle exec rails autonomia:guia:formatos` a partir do código (#900
 
 | | Ações |
 |---|---|
-| No catálogo | 791 |
+| No catálogo | 790 |
 | Sem corpo | 218 |
-| Com corpo | 573 |
-| Com corpo e formato completo | 478 (83,4%) |
+| Com corpo | 572 |
+| Com corpo e formato completo | 477 (83,4%) |
 | Com corpo e formato incompleto | 95 |
 
 ## Por dentro dos campos
 
 | | Total |
 |---|---|
-| Campos aninhados com vocabulário | 23 de 259 |
-| Leituras cruas tipadas | 262 de 362 |
+| Campos aninhados com vocabulário | 23 de 260 |
+| Leituras cruas tipadas | 261 de 360 |
 
 ## Incompletas por motivo
 
@@ -24,7 +24,7 @@ Uma ação pode ter mais de um motivo.
 
 | Motivo | Ações |
 |---|---|
-| leitura crua sem tipo | 81 |
+| leitura crua sem tipo | 80 |
 | aceita qualquer campo | 5 |
 | params inteiro repassado | 10 |
 | lê o corpo cru | 2 |
