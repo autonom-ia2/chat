@@ -109,4 +109,80 @@ RSpec.describe Autonomia::Insurance::Connection do
     allow(Chatwoot).to receive(:encryption_configured?).and_return(false)
     expect(described_class.new(account: account)).to be_valid
   end
+
+  describe '#record_insurers_pending_auth!' do
+    let(:connection) { described_class.create!(account: account, username: 'a@b.com', password: 'x') }
+
+    before { enable_test_encryption! }
+
+    it 'não grava nada quando o conjunto não muda' do
+      # Arrange
+      connection.record_insurers_pending_auth!({ '5' => 'Allianz' }, resolvidas: [])
+
+      # Act / Assert
+      expect { connection.record_insurers_pending_auth!({ '5' => 'Allianz' }, resolvidas: ['8']) }
+        .not_to(change { connection.reload.updated_at })
+    end
+
+    it 'compara com a linha de agora, não com o retrato que a cotação carregou no começo' do
+      # Arrange — a cotação carregou a conexão sem pendência; outra cotação gravou a recusa depois
+      retrato = described_class.find(connection.id)
+      connection.record_insurers_pending_auth!({ '5' => 'Allianz' }, resolvidas: [])
+
+      # Act
+      retrato.record_insurers_pending_auth!({}, resolvidas: ['5'])
+
+      # Assert
+      expect(connection.reload.insurers_pending_auth).to be_nil
+    end
+
+    it 'lê o registro gravado antes do #3702, sem by_code, e tira só o código resolvido' do
+      # Arrange
+      connection.merge_metadata!('insurers_pending_auth' => { 'codes' => %w[5 9], 'names' => %w[Allianz Sancor] })
+
+      # Act
+      connection.record_insurers_pending_auth!({}, resolvidas: ['5'])
+
+      # Assert — sem saber de quem é cada nome antigo, a tela não afirma o nome de quem já voltou a cotar
+      pendentes = connection.reload.insurers_pending_auth
+      expect(pendentes['codes']).to eq(['9'])
+      expect(pendentes['names']).not_to include('Allianz')
+    end
+
+    it 'guarda o nome que a leitura nova traz para o registro antigo' do
+      # Arrange
+      connection.merge_metadata!('insurers_pending_auth' => { 'codes' => %w[9], 'names' => %w[Sancor] })
+
+      # Act
+      connection.record_insurers_pending_auth!({ '9' => 'Sancor' }, resolvidas: [])
+
+      # Assert
+      expect(connection.reload.insurers_pending_auth['by_code']).to eq('9' => 'Sancor')
+    end
+
+    it 'mantém a hora da recusa quando outra seguradora volta a cotar' do
+      # Arrange
+      travel_to(Time.zone.parse('2026-12-11 08:00')) do
+        connection.record_insurers_pending_auth!({ '5' => 'Allianz', '9' => 'Sancor' }, resolvidas: [])
+      end
+
+      # Act
+      travel_to(Time.zone.parse('2026-12-11 14:00')) { connection.record_insurers_pending_auth!({}, resolvidas: ['5']) }
+
+      # Assert
+      expect(Time.zone.parse(connection.reload.insurers_pending_auth['observed_at']))
+        .to eq(Time.zone.parse('2026-12-11 08:00'))
+    end
+
+    it 'apaga o registro quando a última seguradora volta a aceitar' do
+      # Arrange
+      connection.record_insurers_pending_auth!({ '5' => 'Allianz' }, resolvidas: [])
+
+      # Act
+      connection.record_insurers_pending_auth!({}, resolvidas: ['5'])
+
+      # Assert
+      expect(connection.reload.insurers_pending_auth).to be_nil
+    end
+  end
 end

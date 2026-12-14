@@ -45,3 +45,7 @@ export const COMISSAO_DA_JUSTOS = { minima: 10, maxima: 25, padrao: 10 };
 // Os mesmos limites do servidor (Contratados::Instrucao::MAX_NOME e MAX_SOBRE).
 export const MAX_NOME = 120;
 export const MAX_SOBRE = 1000;
+
+// #3505 — o jeito de atender, os mesmos dois do servidor (Contratar::COMPORTAMENTOS, o par da Lia) e o mesmo padrão.
+export const COMPORTAMENTOS = ['consultivo', 'objetivo'];
+export const COMPORTAMENTO_PADRAO = 'consultivo';

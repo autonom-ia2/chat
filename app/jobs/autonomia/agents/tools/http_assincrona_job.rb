@@ -281,7 +281,7 @@ class Autonomia::Agents::Tools::HttpAssincronaJob < ApplicationJob
   end
 
   def motivo_do_bloqueio(run)
-    vinculo = ::Autonomia::Agents::Operate.authorized_agent_inbox(run.conversation)
+    vinculo = ::Autonomia::Agents::Operate.authorized_agent_inbox(run.conversation, iniciado_em: run.created_at)
     if vinculo.blank? then 'nao_autorizado'
     elsif run.agent_inbox_id.present? && vinculo.id != run.agent_inbox_id then 'vinculo_mudou'
     end

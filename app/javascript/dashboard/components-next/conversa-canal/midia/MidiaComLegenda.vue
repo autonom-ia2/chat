@@ -6,7 +6,7 @@
 import { computed, ref } from 'vue';
 import { useI18n } from 'vue-i18n';
 import { useSnakeCase } from 'dashboard/composables/useTransformKeys';
-import GalleryView from 'dashboard/components/widgets/conversation/components/GalleryView.vue';
+import GaleriaDaConversa from 'dashboard/components-next/conversa-canal/galeria/GaleriaDaConversa.vue';
 import { useMessageContext } from '../../message/provider.js';
 import { ATTACHMENT_TYPES } from '../../message/constants';
 import LugarDaFoto from './LugarDaFoto.vue';
@@ -72,7 +72,7 @@ const lerMedidas = ({ target }) => {
       />
     </template>
   </div>
-  <GalleryView
+  <GaleriaDaConversa
     v-if="galeria"
     v-model:show="galeria"
     :attachment="useSnakeCase(anexo)"

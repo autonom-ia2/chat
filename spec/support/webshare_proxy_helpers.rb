@@ -11,9 +11,10 @@ module WebshareProxyHelpers
       'password' => password, 'valid' => true, 'country_code' => 'BR', 'city_name' => city }
   end
 
-  # Pool da Webshare com lista falsa (sem HTTP).
-  def fake_pool(name, proxies)
-    WhatsappProxy::Pool.new(name, client: instance_double(Webshare::Client, configured?: true, proxies: proxies))
+  # Pool da Webshare com lista falsa (sem HTTP). `replacements`: { IP que saiu => [IPs que entraram] } (#3451).
+  def fake_pool(name, proxies, replacements: {})
+    WhatsappProxy::Pool.new(name, client: instance_double(Webshare::Client, configured?: true, proxies: proxies,
+                                                                            replacements: replacements))
   end
 
   # Sessão WAHA comum (canal API provider=waha) de uma conta.

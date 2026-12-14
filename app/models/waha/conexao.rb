@@ -9,6 +9,10 @@
 #  conector_desligado_em :datetime
 #  confirmada_em         :datetime
 #  lembrada_em           :datetime
+#  motivo                :string
+#  motivo_ate            :datetime
+#  motivo_causa          :string
+#  outro_numero_em       :datetime
 #  voltou_em             :datetime
 #  created_at            :datetime         not null
 #  updated_at            :datetime         not null
@@ -35,7 +39,8 @@
 #
 # Quem escreve é a rotina de 10 minutos (Waha::Conexoes::Conferencia) e as telas de conexão. Queda só existe depois de duas
 # conferências seguidas fora (`confirmada_em`). Com `conectada_em` vazia, a caixa nunca foi vista conectada: não há data de
-# queda a mostrar nem aviso a mandar.
+# queda a mostrar nem aviso a mandar. Para trazer as conversas, o começo dessa queda é a última mensagem de cliente que chegou
+# ao vivo (Waha::Trazidas::Periodo).
 class Waha::Conexao < ApplicationRecord
   self.table_name = 'waha_conexoes'
 
@@ -82,6 +87,19 @@ class Waha::Conexao < ApplicationRecord
     confirmada_em.present? && voltou_em.nil?
   end
 
+  # #3419: por que a caixa caiu, quando o motor disse (Waha::Conexoes::EstadoDaSessao): `banned` ou `engine_issue`. Quem escolheu
+  # outro número descartou o login do número bloqueado: passado o prazo, não há o que esperar, e a tela volta ao QR Code de sempre.
+  def motivo_vigente
+    return if motivo.blank? || voltou_em
+    return if outro_numero_em && motivo_ate&.past?
+
+    motivo
+  end
+
+  def sem_motivo!
+    update!(motivo: nil, motivo_ate: nil, motivo_causa: nil, outro_numero_em: nil) if motivo || outro_numero_em
+  end
+
   # Só há data de queda de quem já foi visto conectado.
   def desde
     caiu_em if conectada_em
@@ -100,12 +118,18 @@ class Waha::Conexao < ApplicationRecord
   def conectada!
     return if registrada_agora?
 
+    primeira_vez = false
     fechou = with_lock do
       next false if voltou_em || conector_desligado_em
+      next fechar! if periodo_fora?
 
-      periodo_fora? ? fechar! : ainda_conectada!
+      primeira_vez = conectada_em.nil?
+      ainda_conectada!
     end
     encerrar_avisos if fechou
+    # #3651: vista conectada pela primeira vez sem ninguém ter pedido outro QR Code. A lista de canais que o painel guarda
+    # ainda diz "nunca conectou": sem renovar a chave, a jornada de conectar e a lista seguem dizendo que falta ler o QR Code.
+    inbox.update_account_cache if primeira_vez
   end
 
   # A caixa foi vista fora. `segurar`: muitas caíram juntas (Waha::Conexoes::Conferencia), então ninguém é confirmado agora.
@@ -149,7 +173,7 @@ class Waha::Conexao < ApplicationRecord
   end
 
   def ainda_conectada!
-    update!(caiu_em: nil, conectada_em: Time.current)
+    update!(caiu_em: nil, conectada_em: Time.current, motivo: nil, motivo_ate: nil, motivo_causa: nil, outro_numero_em: nil)
     false
   end
 

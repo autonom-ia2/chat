@@ -17,7 +17,7 @@ RSpec.describe ConversaCanal::LidoNaImportacaoDoEmail do
 
   before do
     account.enable_features!(ConversaCanal::EmailLido::FLAG)
-    allow(Net::IMAP).to receive(:new).and_return(imap)
+    allow(EmailConexao::ServidorInformado).to receive(:imap).and_return(imap)
     allow(imap).to receive_messages(authenticate: nil, select: nil, logout: nil, disconnect: nil)
     allow(ChatwootExceptionTracker).to receive(:new).and_return(tracker)
     Redis::Alfred.delete("conversa_canal:email_lido:falha_rastreada:#{channel.inbox.id}")

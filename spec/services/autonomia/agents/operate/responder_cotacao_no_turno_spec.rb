@@ -54,6 +54,14 @@ RSpec.describe Autonomia::Agents::Operate::Responder do
     end
   end
 
+  # #3505: o agente com horário da equipe leva a situação da equipe agora no turno (não na instrução).
+  it 'com horário da equipe, o contexto do turno diz a situação da equipe agora' do
+    allow(Autonomia::Agents::HorarioDaEquipe).to receive(:contexto_do_turno).and_return('HORÁRIO DA EQUIPE NESTE TURNO: x')
+
+    expect(contexto).to include('HORÁRIO DA EQUIPE NESTE TURNO: x')
+    expect(Autonomia::Agents::HorarioDaEquipe).to have_received(:contexto_do_turno).with(agent)
+  end
+
   it 'agente comum: o contexto do turno fica como antes' do
     expect(Autonomia::Agents::Contratados.contexto_da_cotacao(agent, conversation)).to be_nil
     expect(contexto.to_s).not_to include('Cotação de seguro auto')

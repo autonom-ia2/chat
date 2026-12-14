@@ -892,6 +892,16 @@ onde=#{e[:onde]} motivo=#{motivo} faltando=#{campos} detalhe=#{Regexp.escape(e[:
           propor_viagem(proposta_de_viagem, endereco: { 'cep' => '01310100', 'cidade' => 'São Paulo', 'uf' => 'SP' })
         }
       },
+      # #3697: a compra recusada enquanto vale uma compra anterior sem resposta (o carrinho que ficou preso).
+      'compra_sem_resposta.rb#tratar#1' => {
+        espera: { motivo: 'compra_sem_resposta_presa', slug: 'gerar_proposta_seguro_viagem' },
+        dispara: lambda {
+          stub_request(:post, "#{Autonomia::Seguradoras::Universal::Cliente.base_url}/v1/Compras")
+            .to_return(status: 400, body: { 'status' => 400, 'message' => 'Recusado' }.to_json)
+          marca = { 'compra_sem_resposta' => { 'chave' => 'anterior', 'codigo_do_plano' => 'P1', 'tentada_em' => Time.current.iso8601 } }
+          propor_viagem(proposta_de_viagem, endereco: { 'cep' => '01310100', 'cidade' => 'São Paulo', 'uf' => 'SP' }, proposta: marca)
+        }
+      },
       # #3273: as falhas da Justos nas ferramentas do Seguro Auto (os gatilhos das recusas próprias de cada
       # ferramenta entram com elas).
       'falhas_do_auto.rb#recusado#1' => {

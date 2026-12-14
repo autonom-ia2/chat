@@ -61,14 +61,20 @@ module Waha::EngineCapabilities
                                                         open_timeout: OPEN_TIMEOUT, read_timeout: READ_TIMEOUT)
     return refused(engine, response.code) unless response.success?
 
-    types = declared(response.parsed_response)
-    Rails.cache.write(cache_key(engine), types, expires_in: CACHE_TTL)
-    Rails.cache.write(actions_cache_key(engine), declared_actions(response.parsed_response), expires_in: CACHE_TTL)
-    Rails.cache.write(signals_cache_key(engine), declared_signals(response.parsed_response), expires_in: CACHE_TTL)
-    types
+    remember!(engine, response.parsed_response)
   rescue StandardError => e
     Rails.logger.warn("[waha] engine capabilities unavailable engine=#{engine} #{e.class}")
     nil
+  end
+
+  # Grava por CACHE_TTL o que o motor declarou (tipos, ações, sinais e ligações) e devolve os tipos.
+  def remember!(engine, body)
+    types = declared(body)
+    valores = { cache_key(engine) => types, actions_cache_key(engine) => declared_actions(body),
+                signals_cache_key(engine) => declared_signals(body), calls_cache_key(engine) => declared_calls?(body),
+                calls_features_cache_key(engine) => declared_calls_features(body) }
+    valores.each { |key, value| Rails.cache.write(key, value, expires_in: CACHE_TTL) }
+    types
   end
 
   # 401/403: o motor não aceita a chave do WAHA (todos os motores da lista precisam da mesma). Vai ao rastreador, no
@@ -142,5 +148,57 @@ module Waha::EngineCapabilities
 
   def signals_cache_key(engine)
     "waha/engine_capabilities/signals/#{engine}"
+  end
+
+  # Ligações de voz pelo painel (#3502): o motor com C2Y_CALLS_ENABLED anuncia `autonomia.calls = "c2y-calls-1"`. A
+  # versão não muda quando o motor aprende algo novo (trocar "c2y-calls-1" desligaria as ligações de quem já atende):
+  # cada capacidade entra como texto em `autonomia.callsFeatures`. "hold" põe em espera e passa a ligação para um
+  # colega (#3512); "place" liga para o cliente (#3509). Um motor antigo, sem a lista, segue atendendo.
+  CALLS_PROTOCOL = 'c2y-calls-1'.freeze
+  HOLD_FEATURE = 'hold'.freeze
+  CALLS_FEATURE_PLACE = 'place'.freeze
+
+  def declared_calls?(body)
+    autonomia_block(body)['calls'] == CALLS_PROTOCOL
+  end
+
+  # As capacidades extras das ligações (`callsFeatures`), só de quem atende ligações.
+  def declared_calls_features(body)
+    features = autonomia_block(body)['callsFeatures']
+    return [] unless declared_calls?(body) && features.is_a?(Array)
+
+    features.map(&:to_s).uniq
+  end
+
+  # As capacidades extras das ligações do motor, do cache. Sem valor = nenhuma.
+  def calls_features(engine)
+    return [] if engine.blank?
+
+    Array(Rails.cache.read(calls_features_cache_key(engine)))
+  end
+
+  def calls_features_cache_key(engine)
+    "waha/engine_capabilities/calls_features/#{engine}"
+  end
+
+  # O motor põe em espera e passa a ligação (#3512). Sem isso, os botões Espera e Passar não aparecem.
+  def hold_calls?(engine)
+    calls?(engine) && calls_features(engine).include?(HOLD_FEATURE)
+  end
+
+  # O motor liga para o cliente (#3509): atende ligações e anuncia "place". Sem isso, o botão Ligar não aparece.
+  def outgoing_calls?(engine)
+    calls?(engine) && calls_features(engine).include?(CALLS_FEATURE_PLACE)
+  end
+
+  # O motor atende ligações, do cache. Sem valor = não.
+  def calls?(engine)
+    return false if engine.blank?
+
+    Rails.cache.read(calls_cache_key(engine)) == true
+  end
+
+  def calls_cache_key(engine)
+    "waha/engine_capabilities/calls/#{engine}"
   end
 end

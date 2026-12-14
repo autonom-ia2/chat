@@ -341,6 +341,62 @@ RSpec.describe CampaignJourney::Reenvio::Varredura, :aggregate_failures do
       expect(publico.campaign_import_rows.pluck(:contact_id)).to eq([pessoa('Bia').id])
     end
 
+    # #3637: quem ligou de volta respondeu: atendida, ou perdida com o painel acompanhando (o registro Call existe). A
+    # perdida que ninguém viu (caixa sem o painel) e a ligação que a equipe fez não são resposta.
+    def campanha_com_reenvio
+      campaign = CampaignJourney::WhatsappApiCampaignCreator.new(
+        account: account, user: user, campaign_import: audience,
+        params: ActionController::Parameters.new(title: 'Vistoria', inbox_id: inbox.id, message_body: 'Oi')
+      ).perform
+      CampaignJourney::Reenvio.guardar!(campaign, reenvio_quem: 'nao_respondeu', reenvio_dias: 7, reenvio_mensagem: { texto: 'De novo' })
+      %w[Ana Bia].each do |nome|
+        campaign.whatsapp_api_campaign_recipients.create!(account: account, inbox: inbox, contact: pessoa(nome), status: :sent,
+                                                          sent_at: 1.hour.ago)
+      end
+      campaign.update!(status: :completed)
+      campaign
+    end
+
+    def ligou(nome, resumo, painel:)
+      conversa = create_crm_conversation(account: account, inbox: inbox, contact: pessoa(nome))
+      linha = build(:message, account: account, inbox: inbox, conversation: conversa, message_type: :activity,
+                              content: 'Ligação', content_attributes: {
+                                'waha_call_summary' => { 'call_id' => nome, 'outcome' => 'missed', 'at' => Time.current.iso8601 }.merge(resumo)
+                              })
+      Waha::RichNative::InternalWrite.mark!(linha).save!
+      return unless painel
+
+      create(:call, conversation: conversa, message: linha, provider: :waha, status: 'no_answer',
+                    direction: resumo['direcao'] == 'saida' ? :outgoing : :incoming)
+    end
+
+    def segunda_vai_para(campaign)
+      travel 7.days do
+        described_class.rodar
+      end
+      CampaignAudienceLink.for_campaign(opcoes_de(campaign).reenvio_campanha).campaign_import.campaign_import_rows.pluck(:contact_id)
+    end
+
+    it 'leaves out who called back with the panel on, but not who only got a call from the team' do
+      campaign = campanha_com_reenvio
+      travel 5.days do
+        ligou('Ana', {}, painel: true)
+        ligou('Bia', { 'direcao' => 'saida', 'outcome' => 'accepted' }, painel: true)
+      end
+
+      expect(segunda_vai_para(campaign)).to eq([pessoa('Bia').id])
+    end
+
+    it 'keeps a missed call nobody saw (inbox without the panel), and leaves out the one answered on the phone' do
+      campaign = campanha_com_reenvio
+      travel 5.days do
+        ligou('Ana', {}, painel: false)
+        ligou('Bia', { 'outcome' => 'accepted' }, painel: false)
+      end
+
+      expect(segunda_vai_para(campaign)).to eq([pessoa('Ana').id])
+    end
+
     it 'cancels when the first one is cancelled' do
       campaign = CampaignJourney::WhatsappApiCampaignCreator.new(
         account: account, user: user, campaign_import: audience,

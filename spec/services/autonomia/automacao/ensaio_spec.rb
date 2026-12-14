@@ -325,6 +325,24 @@ RSpec.describe Autonomia::Automacao::Ensaio, :automacao_motor do
     expect(resultado[:conversas].first).to include(entraria: false, motivo: 'fora_do_filtro', passos: [])
   end
 
+  it 'dentro do "Só se" (um "ou" que passa), entraria e não traz os filtros (#3482)' do
+    grupo = { 'alguma' => [aberta, resolvida] }
+    resultado = ensaio(receita(esperar_passo('e1'), gatilho: { 'tipo' => 'conversa.resolvida', 'filtros' => [resolvida, grupo] }))
+
+    expect(resultado[:conversas].first).to include(entraria: true)
+    expect(resultado[:conversas].first).not_to include(:filtros)
+  end
+
+  it 'fora do "Só se" de um grupo, os filtros chegam com `passou` em cada um (#3482)' do
+    grupo = { 'alguma' => [aberta, resolvida.merge('valor' => 'pending')] }
+    resultado = ensaio(receita(esperar_passo('e1'), gatilho: { 'tipo' => 'conversa.resolvida', 'filtros' => [resolvida, grupo] }))
+
+    expect(resultado[:conversas].first).to include(
+      entraria: false, motivo: 'fora_do_filtro',
+      filtros: [{ passou: true }, { passou: false, filhas: [{ passou: false }, { passou: false }] }]
+    )
+  end
+
   it 'no Spam, não entraria' do
     allow(ConversaCanal::PastaDoEmail).to receive(:no_spam?).with(conversa).and_return(true)
 

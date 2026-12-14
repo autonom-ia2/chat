@@ -18,10 +18,11 @@ RSpec.describe ContaNovaNasceComAsFlagsLiberadas do
     ActiveRecord::Migration.verbose = verbose
   end
 
-  # Como está em produção antes da migration: a lista do features.yml gravada com as 14 desligadas.
+  # Como está em produção antes da migration: a lista do features.yml gravada com as 14 desligadas. A customer_base
+  # era piloto (desligada no padrão) até a migration 20261213113907 (#3861), que este spec não roda.
   before do
     config.value = Featurable::FEATURE_LIST.map do |feature|
-      feature.merge('enabled' => features.exclude?(feature['name']) && feature['enabled'])
+      feature.merge('enabled' => features.exclude?(feature['name']) && feature['name'] != 'customer_base' && feature['enabled'])
     end
     config.save!
     GlobalConfig.clear_cache
@@ -55,7 +56,6 @@ RSpec.describe ContaNovaNasceComAsFlagsLiberadas do
     expect(yml.pluck('column')).to all(eq('feature_flags_ext_1'))
     expect(yml.pluck('enabled')).to all(be(true))
     expect(features & fora).to be_empty
-    expect(Featurable::FEATURE_LIST.find { |f| f['name'] == 'customer_base' }['enabled']).to be(false)
   end
 
   it 'liga as 14 e preserva os outros padrões e campos', :aggregate_failures do
@@ -135,6 +135,7 @@ RSpec.describe ContaNovaNasceComAsFlagsLiberadas do
 
   it 'down volta as 14 para desligado, preserva os outros e não desliga conta nenhuma', :aggregate_failures do
     antes = outros(padroes)
+    instagram_antes = padrao_de('instagram_assisted_onboarding')
     described_class.new.up
     conta = create(:account)
 
@@ -142,7 +143,7 @@ RSpec.describe ContaNovaNasceComAsFlagsLiberadas do
 
     expect(features.map { |feature| padrao_de(feature) }).to all(be(false))
     expect(outros(padroes)).to eq(antes)
-    expect(padrao_de('instagram_assisted_onboarding')).to be(true)
+    expect(padrao_de('instagram_assisted_onboarding')).to eq(instagram_antes)
     expect(features.map { |feature| conta.reload.feature_enabled?(feature) }).to all(be(true))
   end
 end

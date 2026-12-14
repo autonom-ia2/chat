@@ -144,6 +144,15 @@ class Autonomia::Insurance::QuoteOffers
     Array(@result['offers']).select { |offer| offer['status'] == 'auth_required' }
   end
 
+  # Códigos das seguradoras que, nesta leitura, chegaram a um desfecho SEM recusar a credencial (#3702).
+  # São as únicas que tiram um aviso de credencial da tela: oferta ainda `running` não prova nada, e
+  # seguradora que não entrou na cotação não diz nada sobre o login dela.
+  def resolvidas_sem_recusa_de_credencial
+    Array(@result['offers']).filter_map do |offer|
+      self.class.code(offer).presence if (DESFECHOS - ['auth_required']).include?(offer['status'])
+    end.uniq
+  end
+
   def self.code(offer)
     offer.dig('insurer', 'code').to_s
   end

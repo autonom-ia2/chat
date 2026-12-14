@@ -1,18 +1,9 @@
 <script setup>
-import { ref, computed, watch, onMounted, onBeforeUnmount } from 'vue';
+import { computed, ref, watch } from 'vue';
 import { useI18n } from 'vue-i18n';
-import QRCode from 'qrcode';
-import { useAlert } from 'dashboard/composables';
-import WhatsappHybridAPI from 'dashboard/api/whatsappHybrid';
 import Button from 'dashboard/components-next/button/Button.vue';
-import { qrSecondsLeft, formatSeconds } from 'dashboard/helper/wahaQrWindow';
-import {
-  stoppedKeyFor,
-  statusKeyFor,
-  phaseFor,
-  phoneLabel,
-  PHASE_TONES,
-} from './whatsappHybridState';
+import { phoneLabel, PHASE_TONES } from './whatsappHybridState';
+import { useCelularDe24h, HELP_AFTER } from './useCelularDe24h';
 import WhatsappHybridHeroi from './components/WhatsappHybridHeroi.vue';
 import WhatsappHybridConnect from './components/WhatsappHybridConnect.vue';
 import WhatsappHybridPairing from './components/WhatsappHybridPairing.vue';
@@ -25,11 +16,15 @@ import WhatsappHybridRouting from './components/WhatsappHybridRouting.vue';
 import WhatsappHybridStats from './components/WhatsappHybridStats.vue';
 import WhatsappHybridPause from './components/WhatsappHybridPause.vue';
 import WhatsappHybridDisconnect from './components/WhatsappHybridDisconnect.vue';
+import LigacoesDaCaixa from './waha/LigacoesDaCaixa.vue';
+import PedirAjudaAEquipe from '../canais/conectar/PedirAjudaAEquipe.vue';
 
 // Aba "WhatsApp API" da caixa WhatsApp Oficial (chat#1067): a mesma caixa ganha um segundo
 // caminho de envio, usado depois de 24 horas da última mensagem do cliente.
 // chat#1487 — no padrão das telas novas: herói escuro com o selo do estado, uma caixa de situação com uma ação
 // principal por estado, cartões arredondados e as ações raras (pausar, desconectar) no fim, com confirmação.
+// #3669: é a tela de sempre (sem a flag canal_conectado_novo); a lógica mora em useCelularDe24h, a mesma da parte
+// "Depois de 24 horas" da tela nova.
 const props = defineProps({
   inbox: { type: Object, required: true },
 });
@@ -38,31 +33,46 @@ const { t } = useI18n();
 // eslint-disable-next-line @intlify/vue-i18n/no-dynamic-keys
 const tk = key => t(`INBOX_MGMT.WHATSAPP_HYBRID.${key}`);
 
-const QR_POLL_MS = 3000;
-// O mesmo tempo da tela de conexão da caixa comum (#3407 frente C): passado isso, a tela continua tentando e mostra também a Ajuda.
-const HELP_AFTER = 10 * 60 * 1000;
-const CONNECTED_POLL_TICKS = 10;
-const HIDDEN_POLL_TICKS = 4;
+const {
+  state,
+  phase,
+  connected,
+  paused,
+  stoppedKey,
+  statusKey,
+  hasConnection,
+  helpToo,
+  now,
+  qrDataUrl,
+  pairingCode,
+  timeLeft,
+  isBusy,
+  retrying,
+  retry,
+  connect,
+  requestCode,
+  reconnect,
+  save,
+  pause,
+  resume,
+  disconnect,
+} = useCelularDe24h({ inbox: props.inbox, tk });
 
-const state = ref({ status: 'loading' });
-const qrDataUrl = ref('');
-const pairingCode = ref('');
-const isBusy = ref(false);
-// Posição do QR atual na rodada de pareamento (1..6) e quando ele apareceu.
-const qrValue = ref('');
-const qrIndex = ref(0);
-const qrShownAt = ref(0);
-const now = ref(Date.now());
-let timer = null;
-let clock = null;
-let ticks = 0;
-let pending = 0;
+// #3868: no Preparando, a Ajuda só aparece depois de HELP_AFTER, como na parte nova: antes disso o "costuma levar até 10
+// minutos" e o link diziam coisas opostas.
+const preparandoDesde = ref(0);
+watch(phase, atual => {
+  if (atual === 'preparing' && !preparandoDesde.value) {
+    preparandoDesde.value = Date.now();
+  } else if (atual !== 'preparing') {
+    preparandoDesde.value = 0;
+  }
+});
+const ajudaNoPreparo = computed(
+  () =>
+    preparandoDesde.value > 0 && now.value - preparandoDesde.value >= HELP_AFTER
+);
 
-const phase = computed(() => phaseFor(state.value));
-const connected = computed(() => phase.value === 'connected');
-const paused = computed(() => phase.value === 'paused');
-const stoppedKey = computed(() => stoppedKeyFor(state.value));
-const statusKey = computed(() => statusKeyFor(state.value));
 const statusLabel = computed(() =>
   ['loading', 'unavailable'].includes(phase.value)
     ? ''
@@ -71,236 +81,11 @@ const statusLabel = computed(() =>
 const phaseTone = computed(
   () => PHASE_TONES[phase.value] || 'bg-n-solid-1 ring-n-weak'
 );
-const hasConnection = computed(
-  () => !['loading', 'unavailable', 'not_connected'].includes(phase.value)
+// #3748 (D2): no Híbrido a ligação do WhatsApp entra pelo celular conectado. O bloco "Atender ligações" fica logo depois
+// do "ligado", na conta com as ligações pelo painel.
+const mostraLigacoes = computed(
+  () => Boolean(props.inbox.whatsapp_hibrido) && hasConnection.value
 );
-// Desde quando a aba não abre. A Ajuda aparece junto depois de HELP_AFTER, e some quando a aba volta.
-const unavailableSince = ref(0);
-watch(phase, (atual, antes) => {
-  if (atual === 'unavailable' && antes !== 'unavailable') {
-    unavailableSince.value = Date.now();
-  } else if (atual !== 'unavailable') {
-    unavailableSince.value = 0;
-  }
-});
-const helpToo = computed(
-  () =>
-    unavailableSince.value > 0 &&
-    now.value - unavailableSince.value >= HELP_AFTER
-);
-
-const timeLeft = computed(() => {
-  if (!qrIndex.value || !qrDataUrl.value) return '';
-  const elapsed = Math.max(now.value - qrShownAt.value, 0) / 1000;
-  return formatSeconds(qrSecondsLeft(qrIndex.value, elapsed));
-});
-
-const resetQr = () => {
-  qrValue.value = '';
-  qrIndex.value = 0;
-  qrDataUrl.value = '';
-};
-
-const renderQr = async value => {
-  qrDataUrl.value = value
-    ? await QRCode.toDataURL(value, { width: 240, margin: 1 }).catch(() => '')
-    : '';
-};
-
-const apply = async data => {
-  state.value = data;
-  if (phaseFor(data) !== 'pairing') {
-    resetQr();
-    if (data.connected) pairingCode.value = '';
-    return;
-  }
-  // QR nulo com a sessão aguardando leitura é passageiro: mantém a contagem.
-  if (data.qr && data.qr !== qrValue.value) {
-    qrValue.value = data.qr;
-    qrIndex.value += 1;
-    qrShownAt.value = Date.now();
-    await renderQr(data.qr);
-  }
-};
-
-// Pedido que pegou o servidor do WhatsApp sem resposta (#3407): a tela o faz sozinha quando ele voltar, se a aba ainda estiver
-// num ponto em que o pedido faz sentido. Se outra pessoa já resolveu (o celular conectou, por exemplo), nada é pedido por cima.
-let waiting = null;
-let leaving = false;
-// Onde o pedido ainda faz sentido quando o servidor volta. Conectar cria a conexão antes de o servidor falhar: ela volta como
-// desconectada. Novo QR Code pedido no meio do pareamento não se repete: a sessão pode estar conectando com o celular que acabou
-// de ler o QR Code, e a tela mostra sozinha o QR Code que o servidor tiver.
-const STILL_MAKES_SENSE = {
-  not_connected: ['not_connected', 'stopped'],
-  stopped: ['stopped'],
-  wrong_number: ['wrong_number', 'stopped'],
-  paused: ['paused'],
-};
-const isEngineDown = error =>
-  error?.response?.data?.error === 'engine_unavailable';
-
-const continueWaiting = data => {
-  if (!waiting || leaving) return;
-  const { again, from } = waiting;
-  waiting = null;
-  const phases = STILL_MAKES_SENSE[from] || ['stopped'];
-  if (phases.includes(phaseFor(data))) again();
-};
-
-const load = async () => {
-  pending += 1;
-  try {
-    const { data } = await WhatsappHybridAPI.show(props.inbox.id);
-    await apply(data);
-    continueWaiting(data);
-  } catch (error) {
-    state.value = {
-      status: 'unavailable',
-      noAnswer: isEngineDown(error),
-      resuming: waiting?.kind,
-    };
-  } finally {
-    pending -= 1;
-  }
-};
-
-// O quadro fica onde está, com o botão carregando: trocar pelo bloco cinza parecia que nada tinha acontecido.
-const retrying = ref(false);
-const retry = async () => {
-  if (pending) return;
-  retrying.value = true;
-  await load();
-  retrying.value = false;
-};
-
-// Um pedido por vez (#3407): o botão só mostra que está carregando, e o segundo toque abriria outro QR Code por cima do primeiro.
-// again: o pedido que a tela repete sozinha quando o servidor do WhatsApp voltar. kind: RESUME religa sem QR Code; QR (conectar e
-// novo QR Code) termina num QR Code que a pessoa precisa ler.
-const run = async (action, errorKey, again = null, kind = 'QR') => {
-  if (isBusy.value) return;
-  isBusy.value = true;
-  const from = phase.value;
-  try {
-    const response = await action();
-    if (response?.data?.status) await apply(response.data);
-  } catch (error) {
-    if (again && isEngineDown(error)) {
-      waiting = { again, from, kind };
-      state.value = { status: 'unavailable', noAnswer: true, resuming: kind };
-    } else {
-      useAlert(tk(typeof errorKey === 'function' ? errorKey(error) : errorKey));
-    }
-  } finally {
-    isBusy.value = false;
-  }
-};
-
-const connect = () =>
-  run(
-    () => WhatsappHybridAPI.connect(props.inbox.id),
-    'ERRORS.CONNECT',
-    connect
-  );
-
-const requestCode = () =>
-  run(async () => {
-    const { data } = await WhatsappHybridAPI.requestCode(props.inbox.id);
-    pairingCode.value = data.code;
-  }, 'ERRORS.CODE');
-
-// Conexão pausada religando (#1487): o servidor pede outra tentativa em alguns segundos. A tela tenta sozinha (#3407), e o
-// aviso só aparece se ela ainda não tiver voltado depois disso.
-const WAKING_WAIT_MS = 3000;
-const WAKING_TRIES = 5;
-let waitTimer = null;
-const isWaking = error => error?.response?.data?.error === 'waking';
-const reconnectErrorKey = error =>
-  isWaking(error) ? 'ERRORS.WAKING' : 'ERRORS.CONNECT';
-
-const askReconnect = async (tries = WAKING_TRIES) => {
-  try {
-    await WhatsappHybridAPI.reconnect(props.inbox.id);
-  } catch (error) {
-    if (!isWaking(error) || tries <= 1 || leaving) throw error;
-    await new Promise(resolve => {
-      waitTimer = setTimeout(resolve, WAKING_WAIT_MS);
-    });
-    // Quem saiu da tela não pediu outro QR Code.
-    if (!leaving) await askReconnect(tries - 1);
-  }
-};
-
-const reconnect = () =>
-  run(
-    async () => {
-      resetQr();
-      pairingCode.value = '';
-      await askReconnect();
-      await load();
-    },
-    reconnectErrorKey,
-    reconnect
-  );
-
-const save = settings =>
-  run(
-    () => WhatsappHybridAPI.updateSettings(props.inbox.id, settings),
-    'ERRORS.SAVE'
-  );
-
-const pause = () =>
-  run(() => WhatsappHybridAPI.pause(props.inbox.id), 'ERRORS.PAUSE');
-
-// Retomar religa sem QR; se o WhatsApp tiver desvinculado o aparelho, a resposta já traz o QR.
-const resume = () =>
-  run(
-    () => WhatsappHybridAPI.resume(props.inbox.id),
-    'ERRORS.RESUME',
-    resume,
-    'RESUME'
-  );
-
-const disconnect = () =>
-  run(async () => {
-    await WhatsappHybridAPI.disconnect(props.inbox.id);
-    await load();
-  }, 'ERRORS.DISCONNECT');
-
-// Pareando: consulta a cada 3 s. Conectado: a cada 30 s, para a tela mostrar na hora
-// se o celular desconectar (o servidor também revalida antes de cada envio).
-// Cada consulta prende uma linha do servidor enquanto o motor não responde: nunca duas ao mesmo tempo. Com a aba escondida, só
-// pareando e a cada 12 s: o tempo que resta depende de ver cada QR Code, e cada um dura pelo menos 20 s.
-onMounted(() => {
-  load();
-  timer = setInterval(() => {
-    ticks += 1;
-    if (pending) return;
-    if (phase.value === 'pairing') {
-      if (!document.hidden || ticks % HIDDEN_POLL_TICKS === 0) load();
-      return;
-    }
-    // A aba não abriu (#3388, #3407): ela volta sozinha quando o servidor responder. Com um pedido guardado, tenta também com a
-    // aba do navegador escondida: a pessoa foi atender e volta com o pedido feito.
-    if (phase.value === 'unavailable') {
-      const tryNow = waiting || !document.hidden;
-      if (tryNow && ticks % HIDDEN_POLL_TICKS === 0) load();
-      return;
-    }
-    const connectedPoll =
-      state.value.connected && ticks % CONNECTED_POLL_TICKS === 0;
-    if (connectedPoll && !document.hidden) load();
-  }, QR_POLL_MS);
-  clock = setInterval(() => {
-    now.value = Date.now();
-  }, 1000);
-});
-
-onBeforeUnmount(() => {
-  leaving = true;
-  clearTimeout(waitTimer);
-  if (timer) clearInterval(timer);
-  if (clock) clearInterval(clock);
-});
 </script>
 
 <template>
@@ -340,24 +125,6 @@ onBeforeUnmount(() => {
             : tk('LOAD_RETRYING')
         }}
       </p>
-      <p
-        v-if="helpToo"
-        data-hybrid-help
-        class="mb-0 text-base leading-relaxed text-n-slate-12"
-      >
-        {{
-          t('INBOX_MGMT.WHATSAPP_HYBRID.HELP_AFTER_WAIT', {
-            caixa: inbox.name,
-          })
-        }}
-      </p>
-      <p class="flex items-center gap-2 mb-0 text-sm text-n-slate-11">
-        <span
-          class="size-4 i-lucide-loader-circle animate-spin"
-          aria-hidden="true"
-        />
-        {{ tk('RETRYING_NOTE') }}
-      </p>
       <Button
         icon="i-lucide-refresh-cw"
         color="slate"
@@ -366,6 +133,16 @@ onBeforeUnmount(() => {
         :is-loading="retrying"
         :label="tk('RETRY')"
         @click="retry"
+      />
+      <!-- #3868: o mesmo link único da parte nova ("Está demorando?"), sem a frase acima que repetia o nome dele. -->
+      <PedirAjudaAEquipe
+        v-if="helpToo"
+        data-hybrid-help
+        discreto
+        oficial
+        motivo="CONEXAO_SEM_RESPOSTA"
+        :rotulo="t('CANAL_24H.FORA_DO_AR.DEMORANDO')"
+        :caixa="inbox"
       />
       <p class="mb-0 text-sm text-n-slate-11">
         {{ tk('OFFICIAL_KEEPS_WORKING') }}
@@ -388,8 +165,39 @@ onBeforeUnmount(() => {
         <WhatsappHybridPaused
           v-else-if="paused"
           :is-busy="isBusy"
+          :preparing="Boolean(state.preparing)"
           @resume="resume"
         />
+        <div
+          v-else-if="phase === 'preparing'"
+          data-hybrid-preparing
+          role="status"
+          class="flex flex-col items-start gap-2"
+        >
+          <span
+            class="size-8 i-lucide-clock-3 text-n-slate-10"
+            aria-hidden="true"
+          />
+          <h2 class="m-0 text-lg font-semibold text-n-slate-12 text-balance">
+            {{ tk('WAITING_IP.TITLE') }}
+          </h2>
+          <p class="mb-0 text-base leading-relaxed text-n-slate-12">
+            {{ tk('WAITING_IP.HELP') }}
+          </p>
+          <p class="mb-0 text-base leading-relaxed text-n-slate-12">
+            {{ tk('OFFICIAL_KEEPS_WORKING') }}
+          </p>
+          <!-- #3832: o link diz quando usar ("Está demorando?"), sem uma frase acima que repita o nome dele. #3868: só
+               depois de HELP_AFTER. -->
+          <PedirAjudaAEquipe
+            v-if="ajudaNoPreparo"
+            discreto
+            oficial
+            motivo="PREPARANDO_NUMERO"
+            :rotulo="t('CANAIS_DE_ATENDIMENTO.CANAL.CONEXAO.DEMORANDO')"
+            :caixa="inbox"
+          />
+        </div>
         <WhatsappHybridStopped
           v-else-if="phase === 'stopped'"
           :stopped-key="stoppedKey"
@@ -447,6 +255,13 @@ onBeforeUnmount(() => {
         </div>
       </section>
 
+      <LigacoesDaCaixa
+        v-if="mostraLigacoes"
+        :key="`ligacoes-${inbox.id}`"
+        data-hybrid-ligacoes
+        :inbox="inbox"
+      />
+
       <WhatsappHybridNotices
         :same-number-inboxes="state.same_number_inboxes || []"
         :show-app-reminder="connected || paused"
@@ -481,7 +296,12 @@ onBeforeUnmount(() => {
             :is-busy="isBusy"
             @confirm="pause"
           />
-          <WhatsappHybridDisconnect :is-busy="isBusy" @confirm="disconnect" />
+          <WhatsappHybridDisconnect
+            :is-busy="isBusy"
+            :give-up="phase === 'preparing'"
+            :stopped="phase === 'stopped'"
+            @confirm="disconnect"
+          />
         </div>
       </section>
     </template>

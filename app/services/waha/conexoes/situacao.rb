@@ -19,7 +19,7 @@ class Waha::Conexoes::Situacao
     # Conectou: a faixa some na hora, sem esperar a rotina.
     Waha::Conexao.aberta_da(@inbox).conectada! if estado == 'connected'
     resposta(estado, codigo: (qr if estado == 'awaiting_scan'), errado: estado != 'connected' && @pedido.numero_errado?)
-      .merge(quem_conecta(estado))
+      .merge(quem_conecta(estado)).merge(motivo(estado))
   rescue Waha::Client::NotFound
     # A sessão não existe mais no motor (#3407): a caixa está desconectada, e o botão a refaz (Waha::Conexoes::Reconexao#pedir!).
     resposta('disconnected').merge(session_missing: true)
@@ -47,6 +47,14 @@ class Waha::Conexoes::Situacao
 
     com_qr = desligado && pedido['etapa'] == Pedido::QR && status == Reconexao::ESPERANDO_LEITURA
     com_qr ? 'awaiting_scan' : 'connecting'
+  end
+
+  # #3419: bloqueado pelo WhatsApp ou problema do nosso lado. O membro não põe outro número na caixa: a tela diz a quem pedir.
+  def motivo(estado)
+    campos = Waha::Conexoes::MotivoNaTela.campos(@inbox, estado)
+    return campos unless campos[:status] == Waha::Conexoes::MotivoDaQueda::BLOQUEADO
+
+    campos.merge(can_change_number: false, ask_names: Waha::Conexoes::QuemReconecta.new(@inbox).a_quem_pedir)
   end
 
   # Sem o nome guardado, a tela diz "quem gerencia".

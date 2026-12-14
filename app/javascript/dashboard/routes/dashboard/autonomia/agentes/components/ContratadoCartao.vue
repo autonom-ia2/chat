@@ -58,10 +58,10 @@ const iconePreco = computed(() => iconeDoPreco(props.plano));
         <p
           v-if="preco"
           data-preco
-          class="flex items-center gap-1.5 m-0 text-base font-semibold text-n-slate-12"
+          class="flex items-start gap-1.5 m-0 text-base font-semibold text-n-slate-12"
         >
           <span
-            class="size-4 shrink-0 text-n-blue-11"
+            class="size-4 mt-1 shrink-0 text-n-blue-11"
             :class="iconePreco"
             aria-hidden="true"
           />

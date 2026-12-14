@@ -166,6 +166,43 @@ describe('SinalDoWhatsapp, no menu', () => {
     );
   });
 
+  // #3419: o motivo da queda, quando todas as caixas fora caíram pelo mesmo.
+  it('em texto: bloqueado pelo WhatsApp, em vermelho', () => {
+    const wrapper = montar(SinalDoWhatsapp, [
+      caixa(2, { waha_motivo: 'banned' }),
+    ]);
+    const sinal = wrapper.get('[data-sinal="whatsapp"]');
+    expect(sinal.text()).toBe(
+      'CONVERSA_CANAL.WHATSAPP_BLOQUEADO.MENU.BLOQUEADO'
+    );
+    expect(sinal.classes()).toContain('text-n-ruby-11');
+  });
+
+  it('em texto e em ponto: problema do nosso lado vem em amarelo', () => {
+    const caixas = [caixa(2, { waha_motivo: 'engine_issue' })];
+    const texto = montar(SinalDoWhatsapp, caixas).get(
+      '[data-sinal="whatsapp"]'
+    );
+    expect(texto.text()).toBe(
+      'CONVERSA_CANAL.WHATSAPP_BLOQUEADO.MENU.EM_CONSERTO'
+    );
+    expect(texto.classes()).toContain('text-n-amber-11');
+    const ponto = montar(SinalDoWhatsapp, caixas, { ponto: true });
+    expect(ponto.get('[data-sinal="whatsapp-ponto"]').classes()).toContain(
+      'bg-n-amber-11'
+    );
+  });
+
+  it('motivos diferentes: o texto de sempre', () => {
+    const wrapper = montar(SinalDoWhatsapp, [
+      caixa(2, { waha_motivo: 'banned' }),
+      caixa(3),
+    ]);
+    expect(wrapper.get('[data-sinal="whatsapp"]').text()).toBe(
+      'CONVERSA_CANAL.WHATSAPP_CAIU.DESCONECTADO'
+    );
+  });
+
   it('em ponto: não é lido pelo leitor de tela', () => {
     const wrapper = montar(SinalDoWhatsapp, [caixa(2)], { ponto: true });
     expect(

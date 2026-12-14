@@ -6,6 +6,12 @@ const LIDOS_PELO_ID = [
   'ConversationAudienceSearch',
   'Autonomia::Automacao::Registro',
   'Waha::Conexao',
+  // #3508: o aviso da chave da OpenAI da conta (o ator é o hook da integração).
+  'Integrations::Hook',
+  // #3530: a agente de IA parou de atender ligações (o ator é a agente).
+  'Autonomia::Agents::Agent',
+  // #3719 PR 4: o último dia grátis e a pausa do Agente de Cotação (o ator é o plano da conta).
+  'Autonomia::PlanoDeAgente',
 ];
 
 export const actions = {

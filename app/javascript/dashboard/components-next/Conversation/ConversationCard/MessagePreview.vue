@@ -162,7 +162,7 @@ const isMessageSticker = computed(() => {
       </span>
 
       <template v-else-if="notaDoConector">
-        {{ $t('CONVERSA_CANAL.NOTA_DO_CONECTOR.AVISO') }}
+        {{ $t(notaDoConector) }}
       </template>
 
       <template v-else-if="textoDaPrevia">

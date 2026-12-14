@@ -32,27 +32,27 @@ RSpec.describe 'Trazer as conversas do período desconectado', :aggregate_failur
                         'trazida' => nil)
     end
 
-    it 'sem a trava liberada na caixa, que é o padrão: nada, e o pedido e o continuar são recusados' do
+    it 'vale em toda caixa sem a chave, que é o padrão (#3458); só false desliga, e então o pedido e o continuar são recusados' do
       trazida_em_andamento(situacao: :parou, desfecho: 'parou', terminou_em: agora)
-      sem_trava = canal.additional_attributes.except(Waha::Trazidas::LIBERADA)
+      sem_chave = canal.additional_attributes.except(Waha::Trazidas::LIBERADA)
 
-      [sem_trava, sem_trava.merge(Waha::Trazidas::LIBERADA => false), sem_trava.merge(Waha::Trazidas::LIBERADA => 'true')].each do |atributos|
+      [sem_chave, sem_chave.merge(Waha::Trazidas::LIBERADA => true)].each do |atributos|
         canal.update!(additional_attributes: atributos)
-        expect(ver).to eq(indisponivel)
-        expect(pedir(periodo: 'queda')).to eq('error' => 'indisponivel')
-        expect(response).to have_http_status(:unprocessable_entity)
-        expect(continuar).to eq('error' => 'indisponivel')
-        expect(response).to have_http_status(:unprocessable_entity)
+        expect(ver).to include('disponivel' => true)
       end
-      expect(Waha::Trazida.last.situacao).to eq('parou')
 
-      canal.update!(additional_attributes: sem_trava.merge(Waha::Trazidas::LIBERADA => true))
-      expect(ver).to include('disponivel' => true)
+      canal.update!(additional_attributes: sem_chave.merge(Waha::Trazidas::LIBERADA => false))
+      expect(ver).to eq(indisponivel)
+      expect(pedir(periodo: 'queda')).to eq('error' => 'indisponivel')
+      expect(response).to have_http_status(:unprocessable_entity)
+      expect(continuar).to eq('error' => 'indisponivel')
+      expect(response).to have_http_status(:unprocessable_entity)
+      expect(Waha::Trazida.last.situacao).to eq('parou')
     end
 
-    it 'a trava é de cada caixa: liberar uma não oferece na outra do mesmo motor' do
+    it 'desligar é de cada caixa: a outra do mesmo motor continua oferecendo' do
       outra = caixa_do_motor(account, dono, sessao: '5511900000003')
-      outra.update!(additional_attributes: outra.additional_attributes.except(Waha::Trazidas::LIBERADA))
+      outra.update!(additional_attributes: outra.additional_attributes.merge(Waha::Trazidas::LIBERADA => false))
       queda(outra.inbox, desde: caiu, ate: voltou)
 
       expect(ver).to include('disponivel' => true)

@@ -102,9 +102,10 @@ class Autonomia::Agents::Operate::AvisoAoAtendente
     ::Autonomia::Agents::Tools::Evento::DESCRICOES.fetch(@evento.tipo, @evento.tipo)
   end
 
+  # Sem o número da execução (Rodrigo, 08/12/2026): quem lê é a equipe, e quem precisa dele acha a nota pela marca.
   def texto(motivo)
     [
-      "Aviso da #{@run.consulta_http? ? 'consulta' : 'cotação'} (execução #{@run.id}): #{descricao}",
+      "Aviso da #{@run.consulta_http? ? 'consulta' : 'cotação'}: #{descricao}",
       (@fatos == :do_evento ? @evento.fatos : @fatos),
       MOTIVOS.fetch(motivo, MOTIVOS['inelegivel'])
     ].compact.join("\n")

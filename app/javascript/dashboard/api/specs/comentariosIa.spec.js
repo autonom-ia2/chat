@@ -164,6 +164,22 @@ describe('#ComentariosIaAPI', () => {
     );
   });
 
+  it('asks the agent DM of one comment, in the post and in the ad (#3489)', () => {
+    comentariosIa.mandarPrivado(post, 'c-1');
+    comentariosIa.mandarPrivado(ad, '17_9');
+
+    expect(axiosMock.post).toHaveBeenCalledWith(
+      `${postBase}/cuidado/comentarios/c-1/privado`,
+      null,
+      { params: { perfil: 'instagram-7' } }
+    );
+    expect(axiosMock.post).toHaveBeenCalledWith(
+      `${adBase}/cuidado/comentarios/17_9/privado`,
+      null,
+      { params: {} }
+    );
+  });
+
   it('asks the photo reading of the step 1 and saves the owner correction (#2454)', () => {
     comentariosIa.foto(post);
     comentariosIa.corrigirFoto(post, 'Bolo de cenoura');

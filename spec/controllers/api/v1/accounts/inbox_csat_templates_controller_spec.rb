@@ -77,6 +77,35 @@ RSpec.describe Api::V1::Accounts::InboxCsatTemplatesController, type: :request d
         expect(response_data['template_id']).to eq('123456789')
       end
 
+      # #3770: a pergunta recusada traz o motivo da Meta; a aprovada nem pergunta.
+      it 'returns the rejection reason when Meta rejected the template' do
+        whatsapp_inbox.update!(csat_config: { 'template' => { 'name' => 'custom_survey_template' } })
+        allow(mock_service).to receive(:get_template_status)
+          .and_return({ success: true, template: { id: '123456789', status: 'REJECTED' } })
+        allow(Whatsapp::Templates::MotivoDaRecusa).to receive(:de)
+          .with(channel: whatsapp_channel, name: 'custom_survey_template', id: '123456789').and_return('PROMOTIONAL')
+
+        get "/api/v1/accounts/#{account.id}/inboxes/#{whatsapp_inbox.id}/csat_template",
+            headers: admin.create_new_auth_token,
+            as: :json
+
+        expect(response.parsed_body).to include('status' => 'REJECTED', 'rejected_reason' => 'PROMOTIONAL')
+      end
+
+      it 'does not ask for a reason when the template is approved' do
+        whatsapp_inbox.update!(csat_config: { 'template' => { 'name' => 'custom_survey_template' } })
+        allow(mock_service).to receive(:get_template_status)
+          .and_return({ success: true, template: { id: '123456789', status: 'APPROVED' } })
+        allow(Whatsapp::Templates::MotivoDaRecusa).to receive(:de)
+
+        get "/api/v1/accounts/#{account.id}/inboxes/#{whatsapp_inbox.id}/csat_template",
+            headers: admin.create_new_auth_token,
+            as: :json
+
+        expect(response.parsed_body['rejected_reason']).to be_nil
+        expect(Whatsapp::Templates::MotivoDaRecusa).not_to have_received(:de)
+      end
+
       it 'returns template not found when template does not exist on WhatsApp' do
         template_config = { 'template' => { 'name' => 'custom_survey_template' } }
         whatsapp_inbox.update!(csat_config: template_config)

@@ -11,8 +11,8 @@
 # nova vence (a antiga não grava nada).
 #
 # CUSTO: sem teto por material (decisões do Rodrigo, 30/10: a leitura não é travada por gasto; usa a chave de IA da conta
-# e, sem ela, a da plataforma, como o Revisor e o classificador). Uma chamada por seção (no máximo 12, no PDF de 300
-# páginas), uma vez por leitura (e de novo no "Ler de novo"). O consumo vai para a Gestão IA com o rótulo
+# e, sem ela, a da plataforma, como o Revisor e o classificador). Uma chamada por seção (no máximo 40, no PDF de 1000
+# páginas, #3540), uma vez por leitura (e de novo no "Ler de novo"). O consumo vai para a Gestão IA com o rótulo
 # `kb_resumo_por_secao`, pelo ResponsesClient.
 # Best-effort: seção que falhou fica fora do índice, e a falta de IA nunca derruba a leitura. Material sem seções, fora
 # da Fase 2 ou da Lia: nada.
@@ -24,7 +24,8 @@ class Autonomia::Agents::Knowledge::ResumoPorSecao
   RESUMO_MAX_CHARS = 300
   TEMAS_POR_SECAO = 5
   TEMA_MAX_CHARS = 60
-  PRAZO = 10.minutes
+  # #3540 — 10 → 20 min: o PDF de 1000 páginas tem até 40 seções (eram 12), e com 10 min as do fim ficavam sem resumo.
+  PRAZO = 20.minutes
   FALHAS_DA_IA = [Crm::Ai::ResponsesClient::Error, JSON::ParserError, *Crm::Ai::ResponsesClient::NETWORK_ERRORS].freeze
 
   # Texto lido pelo modelo: sem travessão e sem crase.

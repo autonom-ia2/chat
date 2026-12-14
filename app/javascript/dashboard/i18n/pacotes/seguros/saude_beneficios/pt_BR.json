@@ -645,12 +645,6 @@
           "ANEXO_FRASE": "Tem a tabela de preços dos planos, uma lista de perguntas comuns ou o seu site? {acao} Não é obrigatório.",
           "EXEMPLO_AJUDANTE": "Ex.: explicar carência e rede com base no material da operadora, para os outros agentes",
           "EXEMPLO_DO_MEU_JEITO": "Ex.: tirar dúvidas sobre os planos de saúde e passar para a equipe",
-          "IDEIAS": {
-            "DOCES": "Corretora de planos de saúde e odonto",
-            "ESTETICA": "Corretora de planos por adesão",
-            "OFICINA": "Corretora de planos para empresas",
-            "ROUPAS": "Corretora de planos individuais e familiares"
-          },
           "EXEMPLO_COPILOTO": "Ex.: resumir a conversa e dizer o que falta para cotar"
         }
       },
@@ -698,7 +692,7 @@
           }
         },
         "SABE": {
-          "ENVIAR_ARQUIVO_TEXTO": "Tabela de preços dos planos, lista de documentos, perguntas comuns. Até 25 MB.",
+          "ENVIAR_ARQUIVO_TEXTO": "Tabela de preços dos planos, lista de documentos, perguntas comuns. Até 50 MB.",
           "SITE_ERRO": "Confira o endereço do site. Ex.: www.suacorretora.com.br"
         },
         "TESTE": {
@@ -995,10 +989,10 @@
     "WHATSAPP_HYBRID": {
       "ROUTING": {
         "PREVIEW": {
-          "AGENT_TEMPLATE": "A Ana, da equipe, quer mandar a segunda via para a Maria 3 dias depois. Ela só consegue mandar uma mensagem aprovada.",
-          "AGENT_WEB": "A Ana, da equipe, manda a segunda via para a Maria 3 dias depois. A resposta sai pelo WhatsApp API.",
-          "FOLLOW_UP_TEMPLATE": "O Carlos não responde a cotação há 2 dias. O lembrete do CRM sai como mensagem aprovada pelo número oficial.",
-          "FOLLOW_UP_WEB": "O Carlos não responde a cotação há 2 dias. O lembrete do CRM sai pelo WhatsApp API às 10:00."
+          "AGENT_TEMPLATE": "A Ana, da equipe, quer mandar a segunda via para a Maria 3 dias depois. Ela só consegue mandar uma mensagem pronta, que o WhatsApp cobra.",
+          "AGENT_WEB": "A Ana, da equipe, manda a segunda via para a Maria 3 dias depois. A resposta sai pelo celular.",
+          "FOLLOW_UP_TEMPLATE": "O Carlos não responde a cotação há 2 dias. O retorno só pode sair como mensagem pronta, que o WhatsApp cobra.",
+          "FOLLOW_UP_WEB": "O Carlos não responde a cotação há 2 dias. O retorno sai pelo celular às 10:00."
         },
         "WHO": {
           "ORIGINS": {

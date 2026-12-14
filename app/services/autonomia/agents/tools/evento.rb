@@ -22,6 +22,16 @@ class Autonomia::Agents::Tools::Evento
   FECHO_KEY = 'autonomia_evento_fecho'.freeze
 
   COMECO = 'cotacao_comecou'.freeze
+  # #3478: o comparativo que não saiu no fecho e foi enviado depois (`EntregaTardiaJob`). SEM SLOT: a execução já está
+  # encerrada, e o `merge_handle!` do slot só escreve em linha `running`. O job dispara depois do arquivo aceito, e de
+  # novo no seu retry (a fala ainda pode faltar); quem segura a repetição da fala é a MARCA na mensagem, que o
+  # `EventoJob` confere sob o lock antes de falar.
+  TARDIO = 'comparativo_tardio'.freeze
+  # A ÚLTIMA TENTATIVA DO ARQUIVO TAMBÉM FALHOU (`EntregaTardiaJob#nao_saiu`): a Lia prometeu o PDF no fecho, e agora
+  # manda as opções em texto. Sem slot, como o tardio; ao contrário dele, não é cortesia: sem a fala, a pessoa fica
+  # sem as opções, e o `EventoJob` escala como nos desfechos.
+  SEM_ARQUIVO = 'comparativo_nao_saiu'.freeze
+  DEPOIS_DO_FECHO = [TARDIO, SEM_ARQUIVO].freeze
   # #1430: os desfechos da ferramenta HTTP assíncrona (`HttpAssincronaJob`). Genéricos: a ferramenta é do dono da conta,
   # e o resultado pode ser de qualquer assunto. Os fatos são o que o job gravou na linha, não o catálogo das nativas.
   CONSULTA_CONCLUIDA = 'consulta_concluida'.freeze
@@ -34,7 +44,7 @@ class Autonomia::Agents::Tools::Evento
   # A lista fechada. `falta_dado` e `ramo_desconhecido` são as recusas do envio; `concluida`, `valores_guardados`,
   # `falhou`, `incerta`, `encerrada_por_prazo` e `sem_aceitacao` são os desfechos que `Tools::Encerramento` escolhe.
   TIPOS = [COMECO, 'falta_dado', 'ramo_desconhecido', 'concluida', 'valores_guardados', 'falhou', 'incerta',
-           'encerrada_por_prazo', 'sem_aceitacao', *CONSULTAS].freeze
+           'encerrada_por_prazo', 'sem_aceitacao', *DEPOIS_DO_FECHO, *CONSULTAS].freeze
 
   # O que o modelo lê sobre cada tipo, antes dos fatos da ferramenta. Texto para o MODELO: nenhuma palavra daqui
   # chega ao cliente como está.
@@ -43,12 +53,14 @@ class Autonomia::Agents::Tools::Evento
     'falta_dado' => 'a consulta não foi aberta porque falta um dado que a pessoa precisa dar.',
     'ramo_desconhecido' => 'a consulta não foi aberta porque o tipo de seguro pedido não é feito por aqui.',
     'concluida' => 'a consulta terminou, e o resultado acabou de ser enviado nesta conversa.',
-    'valores_guardados' => 'a consulta terminou com resultado, mas o arquivo não pôde ser enviado; o resultado está guardado.',
+    'valores_guardados' => 'a consulta terminou com resultado, que está guardado; o arquivo ainda não foi enviado à pessoa.',
     'falhou' => 'a consulta não pôde ser concluída, e nada chegou à pessoa.',
     'incerta' => 'não foi possível confirmar se a consulta chegou a ser feita, e nada chegou à pessoa.',
     'encerrada_por_prazo' => 'a consulta terminou, e o resultado já foi enviado nesta conversa.',
     # chat#612: nada falhou; nenhuma seguradora trouxe proposta. O motivo fica com a equipe (`Tools::NotaInterna`).
     'sem_aceitacao' => 'a consulta terminou e nenhuma seguradora trouxe proposta; nada chegou à pessoa.',
+    TARDIO => 'o arquivo com a comparação desta cotação acabou de ser enviado nesta conversa.',
+    SEM_ARQUIVO => 'o arquivo com a comparação desta cotação, prometido à pessoa, não pôde ser gerado; o resultado está guardado.',
     CONSULTA_CONCLUIDA => 'a consulta que a pessoa pediu terminou. O resultado está no bloco abaixo e ainda não foi dito a ela.',
     CONSULTA_FALHOU => 'a consulta que a pessoa pediu não pôde ser concluída (erro ou tempo esgotado), e nada chegou a ela. ' \
                        'Diga que não conseguiu agora.'
@@ -78,7 +90,7 @@ class Autonomia::Agents::Tools::Evento
     return nao_disparado(run, tipo, 'tipo_desconhecido') unless TIPOS.include?(tipo)
 
     slot = slot_de(tipo)
-    return nao_disparado(run, tipo, 'slot_ocupado') unless run.merge_handle!({ slot => tipo }, ausente: slot)
+    return nao_disparado(run, tipo, 'slot_ocupado') if slot && !run.merge_handle!({ slot => tipo }, ausente: slot)
 
     enfileirar(run, tipo, slot, Array(depois_de).compact_blank.map(&:to_s))
   end
@@ -88,11 +100,14 @@ class Autonomia::Agents::Tools::Evento
     Rails.logger.info("[autonomia][evento] disparado run=#{run.id} tipo=#{tipo}")
     true
   rescue StandardError
-    run.merge_handle!({}, remover: [slot])
+    run.merge_handle!({}, remover: [slot]) if slot
     raise
   end
 
+  # -> o slot do tipo, ou nil para os eventos de depois do fecho (ver `TARDIO` e `SEM_ARQUIVO`).
   def self.slot_de(tipo)
+    return nil if DEPOIS_DO_FECHO.include?(tipo)
+
     tipo == COMECO ? COMECO_KEY : FECHO_KEY
   end
 
@@ -127,6 +142,16 @@ class Autonomia::Agents::Tools::Evento
 
   def consulta?
     CONSULTAS.include?(tipo)
+  end
+
+  # O aviso do PDF tardio é cortesia: sem nota ao atendente e sem passar a conversa quando não sai (`EventoJob`).
+  def tardio?
+    tipo == TARDIO
+  end
+
+  # Chega com a execução já encerrada, a qualquer hora: espera o turno do cliente em curso (`EventoJob`).
+  def depois_do_fecho?
+    DEPOIS_DO_FECHO.include?(tipo)
   end
 
   def marca

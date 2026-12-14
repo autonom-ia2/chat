@@ -143,7 +143,8 @@ module Waha
       @local.relinking(inbox.channel, @api_access_token) { provision_remote(inbox, keep_inbox: true) }
     end
 
-    # A sessão já nasce com o IP próprio da Webshare (#1516). Sem IP disponível, nasce sem proxy em vez de travar.
+    # A sessão já nasce com o IP próprio da Webshare (#1516). Sem IP disponível, a caixa é criada e a sessão nasce parada,
+    # esperando o IP (#3451, WhatsappProxy::Hold); com o recurso desligado, nasce sem proxy, como antes.
     def provision_remote(inbox, keep_inbox: false)
       app_ids = inbox.channel.additional_attributes.to_h.values_at('app_id', 'phone_numbers_app_id')
       remote = existing_session
@@ -170,7 +171,7 @@ module Waha
     # caixa que não existe mais, sai junto. Sem IP novo, a sessão fica com o proxy que já tinha.
     def setup_session(remote, apps)
       ignore = GruposDaConta.ignore_da_sessao(@account, @config.session_ignore)
-      config = { ignore: ignore, proxy: @proxy.proxy&.to_session_config || remote&.dig('config', 'proxy') }.compact
+      config = { ignore: ignore, proxy: @proxy.session_proxy(remote) }.compact
       return create_session(config, apps) unless remote
       return recriar_session(config, apps) if @sem_login
 

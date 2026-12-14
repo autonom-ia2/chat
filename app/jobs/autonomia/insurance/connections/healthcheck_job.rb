@@ -53,7 +53,7 @@ class Autonomia::Insurance::Connections::HealthcheckJob < ApplicationJob
   RETRY_SESSIONS_FULL_AFTER = 1.hour
 
   def perform
-    verificaveis.find_each(batch_size: BATCH_SIZE) { |connection| check(connection) }
+    verificaveis.find_each(batch_size: BATCH_SIZE) { |connection| check(connection, varrer: nunca_lida?(connection)) }
     presas.find_each(batch_size: BATCH_SIZE) { |connection| check(connection, varrer: connection.status == VARRENDO) }
     recusas_sem_dono.find_each(batch_size: BATCH_SIZE) { |connection| check(connection) }
   end
@@ -83,6 +83,15 @@ class Autonomia::Insurance::Connections::HealthcheckJob < ApplicationJob
   end
 
   private
+
+  # A CONEXÃO QUE NUNCA TEVE OS PRODUTOS LIDOS lê agora (#3703, S1). Quem conecta com o Aggilizador fora
+  # do ar não ganha o `ScanJob` do Conectar (ele só sai com a conexão pronta); quando o portal volta, o
+  # ping a deixava `ready` sem produto nenhum, e a tela caía em "nenhum produto liberado" pelo motivo
+  # errado até alguém tocar em Conferir. A varredura pesada só roda nesse caso, uma vez: depois dela
+  # `last_capability_scan_at` fica preenchido e o ping volta a ser barato.
+  def nunca_lida?(connection)
+    connection.last_capability_scan_at.nil?
+  end
 
   # `Sync` com `scan_capabilities: false` é exatamente o ping: resolve a sessão (reusa ou renova),
   # consulta o portal, grava status e `last_healthcheck_at`, e NUNCA levanta — falha vira estado

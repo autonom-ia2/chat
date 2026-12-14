@@ -162,6 +162,12 @@ describe Waha::MarcacaoRecebida do
       expect(marcacoes('@100000000000003 @100000000000009').pluck('text')).to eq(['@+55 11 90000-0003', '@Vendas'])
     end
 
+    it 'quando o nome guardado é outro, vale o que a conversa mostra, o mesmo da lista do @ (#3743)' do
+      recebida("👥 *Ana Lima (100000000000001@lid)*\n\noi")
+
+      expect(marcacoes('@100000000000001').pluck('text')).to eq(['@Ana Lima'])
+    end
+
     it 'o nome não leva sinal que o painel leria como formatação ou link' do
       create(:contact, account: account, phone_number: '+5511900000003', name: '*Caio* [oi](x) \\ `{{a}}` | ~_')
 

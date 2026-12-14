@@ -14,6 +14,7 @@ class Webshare::Client
   HOST = 'proxy.webshare.io'.freeze
   LIST_URL = "https://#{HOST}/api/v2/proxy/list/?mode=direct&page_size=100".freeze
   PLANS_URL = "https://#{HOST}/api/v2/subscription/plan/".freeze
+  REPLACED_URL = "https://#{HOST}/api/v2/proxy/list/replaced/?page_size=100".freeze
   PLAN_SUBTYPES = { isp: 'isp', datacenter: 'default' }.freeze
   PLAN_ID_ENVS = { isp: 'WEBSHARE_ISP_PLAN_ID', datacenter: 'WEBSHARE_DATACENTER_PLAN_ID' }.freeze
   TIMEOUT = 5
@@ -47,6 +48,19 @@ class Webshare::Client
     results.map { |item| Webshare::Proxy.from_api(item) }
   end
 
+  # As trocas que a Webshare fez neste plano (#3451): { endereço que saiu => [endereços que entraram] }, da mais antiga para
+  # a mais nova (o mesmo IP pode sair mais de uma vez, se a Webshare o devolveu ao plano). A troca automática do plano
+  # substitui o IP que fica sem responder; a fatia da stack segue o substituto (WhatsappProxy::Pool#slice). A lista
+  # inteira ou erro, como em `proxies`: troca faltando deixaria IP trocado parecendo sumido, sem substituto.
+  def replacements
+    raise Error, 'webshare_api_key_missing' unless configured?
+
+    results, expected = all_pages("#{REPLACED_URL}&plan_id=#{URI.encode_www_form_component(plan_id)}")
+    raise Error, 'webshare_replaced_incomplete' if expected && results.size != expected
+
+    results.sort_by { |item| [item['created_at'].to_s, item['id'].to_i] }.each_with_object({}) { |item, map| add_replacement(map, item) }
+  end
+
   # Plano do pool: o ativo do subtipo, preferindo o id fixado por ENV quando ele ainda existe.
   def plan_id
     @plan_id ||= resolve_plan_id
@@ -57,6 +71,11 @@ class Webshare::Client
   end
 
   private
+
+  def add_replacement(map, item)
+    from, to = item.values_at('proxy', 'replaced_with').map { |value| value.to_s.strip }
+    (map[from] ||= []) << to if from.present? && to.present? && from != to
+  end
 
   def resolve_plan_id
     plans = active_plans

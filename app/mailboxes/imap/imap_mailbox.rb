@@ -22,10 +22,32 @@ class Imap::ImapMailbox
       find_or_create_conversation
       create_message
       add_attachments_to_message
+      abrir_para_a_equipe if atrasado?
     end
   end
 
   private
+
+  def atrasado?
+    return @atrasado if defined?(@atrasado)
+
+    @atrasado = Imap::EmailAtrasado.atrasado?(@inbound_mail)
+  end
+
+  # Conversa pendente (a nova numa caixa com bot, ou a que já esperava o bot) passa para a equipe; a resolvida reabre
+  # open no Message#reopen_conversation. Quem responde não é a IA: a mensagem marcada não chega a nenhum agente
+  # (AgentBotListener, Operate, MessageTemplates).
+  def abrir_para_a_equipe
+    return if @message.blank?
+
+    @conversation.reload
+    @conversation.update!(status: :open) if @conversation.pending?
+  end
+
+  def sanitized_content_attributes
+    atributos = super
+    atrasado? ? atributos.merge(Imap::EmailAtrasado::MARCA => true) : atributos
+  end
 
   def load_account
     @account = @channel.account

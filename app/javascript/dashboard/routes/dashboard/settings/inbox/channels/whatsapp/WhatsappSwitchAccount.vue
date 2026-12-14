@@ -16,6 +16,7 @@ import {
   SIGNUP_TIMEOUT_CODE,
 } from 'dashboard/composables/useWhatsappEmbeddedSignup';
 import { setupFacebookSdk } from './utils';
+import NumeroComBandeira from '../../canais/NumeroComBandeira.vue';
 
 const props = defineProps({
   inbox: { type: Object, required: true },
@@ -206,7 +207,10 @@ const resultKey = computed(() => step.value.toUpperCase());
         <h3 class="text-base font-semibold text-n-slate-12">
           {{ t('INBOX_MGMT.WHATSAPP_SWITCH_ACCOUNT.CARD.TITLE') }}
         </h3>
-        <p class="mb-0 text-sm text-n-slate-11">{{ phoneLabel }}</p>
+        <!-- #3669: o número escrito como no topo da tela, com a bandeira. -->
+        <p class="mb-0 text-sm text-n-slate-11">
+          <NumeroComBandeira :texto="inbox.phone_number || phoneLabel" />
+        </p>
       </div>
     </div>
     <dl class="grid gap-3 m-0 sm:grid-cols-2">
@@ -215,7 +219,10 @@ const resultKey = computed(() => step.value.toUpperCase());
           {{ t('INBOX_MGMT.WHATSAPP_SWITCH_ACCOUNT.CARD.DISPLAY_NAME') }}
         </dt>
         <dd class="m-0 text-sm font-semibold text-n-slate-12">
-          {{ displayName || '—' }}
+          {{
+            displayName ||
+            t('INBOX_MGMT.WHATSAPP_SWITCH_ACCOUNT.CARD.NOT_INFORMED')
+          }}
         </dd>
       </div>
       <div class="flex flex-col gap-0.5 px-4 py-3 rounded-lg bg-n-alpha-1">
@@ -223,7 +230,10 @@ const resultKey = computed(() => step.value.toUpperCase());
           {{ t('INBOX_MGMT.WHATSAPP_SWITCH_ACCOUNT.CARD.OWNER') }}
         </dt>
         <dd class="m-0 text-sm font-semibold text-n-slate-12">
-          {{ ownerName || '—' }}
+          {{
+            ownerName ||
+            t('INBOX_MGMT.WHATSAPP_SWITCH_ACCOUNT.CARD.NOT_INFORMED')
+          }}
         </dd>
       </div>
     </dl>

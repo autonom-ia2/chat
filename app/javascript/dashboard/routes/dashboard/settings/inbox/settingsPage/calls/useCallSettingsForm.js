@@ -28,23 +28,29 @@ export const useCallSettingsForm = (inbox, savedValues, buildSteps) => {
   };
   const isDirty = computed(() => changed(Object.keys(form.value)));
 
-  const save = async () => {
-    if (isSaving.value) return;
+  // `semAviso`: quem chamou mostra o resultado na própria tela (#3669). `so`: grava só esses campos. Devolve se salvou.
+  const save = async ({ semAviso = false, so = null } = {}) => {
+    if (isSaving.value) return false;
+    const mudou = so
+      ? keys => changed(keys.filter(key => so.includes(key)))
+      : changed;
     isSaving.value = true;
     const values = { ...form.value };
     let failed = false;
     try {
-      await buildSteps(changed, form.value).reduce(
+      await buildSteps(mudou, form.value).reduce(
         (previous, step) => previous.then(step),
         Promise.resolve()
       );
-      useAlert(t('INBOX_MGMT.EDIT.API.SUCCESS_MESSAGE'));
+      if (!semAviso) useAlert(t('INBOX_MGMT.EDIT.API.SUCCESS_MESSAGE'));
     } catch (error) {
       failed = true;
       const { data } = error?.response || {};
-      useAlert(
-        data?.message || data?.error || t('INBOX_MGMT.EDIT.API.ERROR_MESSAGE')
-      );
+      if (!semAviso) {
+        useAlert(
+          data?.message || data?.error || t('INBOX_MGMT.EDIT.API.ERROR_MESSAGE')
+        );
+      }
     } finally {
       await store.dispatch('inboxes/getItem', inbox.value.id).catch(() => {});
       // Let the refetch reset the form first, then put the edits back
@@ -52,6 +58,7 @@ export const useCallSettingsForm = (inbox, savedValues, buildSteps) => {
       if (failed) form.value = values;
       isSaving.value = false;
     }
+    return !failed;
   };
 
   return { form, isSaving, isDirty, changed, save };

@@ -30,7 +30,8 @@ module SuperAdmin::NavigationHelper
   }.freeze
 
   def settings_open?
-    params[:controller].in? %w[super_admin/settings super_admin/app_configs super_admin/instagram_automations]
+    params[:controller].in? %w[super_admin/settings super_admin/app_configs super_admin/instagram_automations super_admin/precos_dos_agentes
+                               super_admin/cobranca_do_mes]
   end
 
   def monitor_open?
@@ -49,14 +50,28 @@ module SuperAdmin::NavigationHelper
                                 'description' => t('super_admin.settings.pages.internal_description'), 'icon' => 'i-lucide-lock-keyhole' }]
       end
 
-      pages + features.to_a + [instagram_automation_page]
+      pages + features.to_a + [instagram_automation_page, precos_dos_agentes_page, cobranca_do_mes_page]
     end
   end
 
   # Fork: the Instagram automation page has its own controller, not an app config.
   def instagram_automation_page
     ['instagram_automation', { 'name' => t('super_admin.instagram_automation.title'), 'path' => super_admin_instagram_automation_path,
-                               'icon' => 'i-lucide-instagram' }]
+                               'icon' => 'i-lucide-instagram', 'controller' => 'instagram_automations' }]
+  end
+
+  # Fork (#3719, PR 5a): the agents' prices page has its own controller, not an app config.
+  def precos_dos_agentes_page
+    ['precos_dos_agentes', { 'name' => t('super_admin.precos_dos_agentes.title'), 'path' => super_admin_precos_dos_agentes_path,
+                             'description' => t('super_admin.precos_dos_agentes.card_description'), 'icon' => 'i-lucide-badge-dollar-sign',
+                             'controller' => 'precos_dos_agentes' }]
+  end
+
+  # Fork (#3719, PR 5b): who pays each agent in a month, with the CSV.
+  def cobranca_do_mes_page
+    ['cobranca_do_mes', { 'name' => t('super_admin.cobranca_do_mes.title'), 'path' => super_admin_cobranca_do_mes_path,
+                          'description' => t('super_admin.cobranca_do_mes.card_description'), 'icon' => 'i-lucide-receipt',
+                          'controller' => 'cobranca_do_mes' }]
   end
 
   def primary_nav_items
@@ -79,7 +94,7 @@ module SuperAdmin::NavigationHelper
     [overview] + settings_pages.map do |feature_key, attrs|
       group_key = SETTINGS_GROUPS.keys.find { |key| SETTINGS_GROUPS[key].include?(feature_key) }
       { label: attrs['name'], url: attrs['path'] || super_admin_app_config_path(config: attrs['config_key']), group: (t(group_key) if group_key),
-        icon: attrs['icon'], active: attrs['path'] ? controller_name == 'instagram_automations' : attrs['config_key'] == current_config }
+        icon: attrs['icon'], active: attrs['path'] ? controller_name == attrs['controller'] : attrs['config_key'] == current_config }
     end
   end
 
@@ -115,7 +130,11 @@ module SuperAdmin::NavigationHelper
   end
 
   # superadmin.js keeps the tab last opened on a page in this cookie, so the page renders with that tab open.
+  # A aba pedida no link (`?aba=`, #3719 PR 5b) vale antes da guardada no cookie.
   def active_tab(tabs)
+    pedida = params[:aba].to_s
+    return pedida if tabs.any? { |tab| tab[:key] == pedida }
+
     path, key = cookies[:super_admin_tab].to_s.split('#', 2)
     path == request.path && tabs.any? { |tab| tab[:key] == key } ? key : tabs.first[:key]
   end

@@ -90,13 +90,20 @@ RSpec.describe Autonomia::Agents::Answerer do
     freeze_time # o item Agora (#3211) leva o minuto: os dois inputs saem do mesmo instante
     openai_devolve(output_text: resposta_ok)
     esperado = nil
+    instrucoes = nil
     allow(Autonomia::Agents::PromptBuilder).to receive(:new).and_wrap_original do |original, **kwargs|
-      original.call(**kwargs).tap { |prompt| esperado = prompt.input }
+      original.call(**kwargs).tap do |prompt|
+        esperado = prompt.input
+        instrucoes = prompt.instructions
+      end
     end
 
     described_class.new(agent: agent, query: 'Quanto custa?', feature: 'agente_teste').answer
 
-    expect(corpos.first['input'].to_json).to eq(esperado.to_json)
+    # No gpt-6.2-sol a instrução vai como 1ª mensagem developer (#3582); o resto é o input do PromptBuilder.
+    developer, *resto = corpos.first['input']
+    expect(developer).to eq('role' => 'developer', 'content' => [{ 'type' => 'input_text', 'text' => instrucoes }])
+    expect(resto.to_json).to eq(esperado.to_json)
     expect(corpos.first.to_json).not_to include('teste sem ferramentas')
   end
 

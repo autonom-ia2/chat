@@ -103,8 +103,9 @@ module Autonomia
         # Quando a query composta embute contexto ANTES da pergunta real (ex.: copiloto chat com
         # transcrição), o truncamento do Retriever (que preserva o começo) cortaria a pergunta fora
         # do embedding. O caller passa aqui só a pergunta, usada exclusivamente no retrieval.
-        # Sem override, respostas curtas de quantidade retomam o assunto na busca, não na pergunta enviada ao modelo.
-        @retrieval_query = retrieval_query.to_s.presence || RetrievalQuery.new(query: @query, history: history).call
+        # Sem override, a busca procura com a mensagem e com ela reescrita com o assunto da conversa (#3590, uma lista); a
+        # pergunta ao modelo não muda.
+        @retrieval_query = retrieval_query.presence || RetrievalQuery.new(agent: agent, query: @query, history: history).call
         # Trechos que entram sempre, antes dos que a busca achar (o Guia: os fluxos da tela em que a
         # pessoa está). Vazio para os demais agentes: nada muda para eles.
         @fixos = Array(fixos)
@@ -356,7 +357,7 @@ module Autonomia
         ids = snippets.map(&:id)
         Rails.logger.info({
           event: 'autonomia.agents.retrieval', agent_id: @agent.id, feature: @feature,
-          retrieval_query_overridden: @retrieval_query != @query,
+          retrieval_query_overridden: Array(@retrieval_query) != [@query],
           retrieved_snippet_ids: ids, used_snippet_ids: ids & Array(parsed&.dig('used_snippet_ids')),
           model_handoff: parsed&.dig('should_handoff') == true,
           answered_from_knowledge: parsed&.dig('answered_from_knowledge') == true,
@@ -469,8 +470,20 @@ module Autonomia
           reserved = enabled_specialists.flat_map(&:ferramentas_do_sistema).map(&:to_s).to_set
           # #1630: o turno da passagem não recebe as ferramentas que passam a conversa adiante.
           sem_passar = @delivery.try(:turno_da_passagem?)
-          Tools::Bound.for_agent(@agent).reject { |tool| reserved.include?(tool.slug) || (sem_passar && tool.passa_a_conversa?) }
+          Tools::Bound.for_agent(@agent).reject do |tool|
+            reserved.include?(tool.slug) || (sem_passar && tool.passa_a_conversa?) || fora_do_atendimento?(tool)
+          end
         end
+      end
+
+      # #3824: a memória sob demanda é do turno com a instrução do atendimento (o atendimento e o Testar). O Copiloto
+      # roda o mesmo agente para sugerir à equipe, sem ela, e fica sem a ferramenta, como fica sem a interação. Em grupo
+      # ela não existe (o que um participante pergunta não traz o que outro disse); no Testar, sem conversa, aparece.
+      def fora_do_atendimento?(tool)
+        return false unless tool.slug == Tools::Native::ConsultarHistorico::SLUG && tool.native?
+        return true unless @trust_instruction
+
+        @delivery.present? && !HistoricoDoCliente.disponivel?(@delivery.conversation)
       end
 
       # SÓ OS QUE ATENDEM NESTA CONTA (`Builder.disponivel?`): o especialista de um ramo que a corretora não cota

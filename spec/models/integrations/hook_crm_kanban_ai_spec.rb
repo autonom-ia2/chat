@@ -56,7 +56,23 @@ RSpec.describe Integrations::Hook do
     it 'does not offer the AI on/off switch in the connect form' do
       form_fields = Integrations::App.find(id: 'crm_kanban_ai').params[:settings_form_schema].pluck('name')
 
-      expect(form_fields).to contain_exactly('api_key', 'api_base')
+      expect(form_fields).to contain_exactly('api_key')
+    end
+  end
+
+  # #3508: a chave colada, trocada ou religada refaz o resumo das ligações dos últimos 7 dias.
+  describe 'stopped call summaries' do
+    it 'summarizes them again when the key is connected or changed, not when the AI is off' do
+      hook = build_hook({ 'api_key' => 'sk-valida' })
+      expect { hook.save! }.to have_enqueued_job(Waha::Ligacoes::ResumosParadosJob).with(account.id)
+
+      expect { hook.update!(settings: hook.settings.merge('api_key' => 'sk-outra')) }
+        .to have_enqueued_job(Waha::Ligacoes::ResumosParadosJob)
+      expect { hook.update!(status: 'disabled') }.not_to have_enqueued_job(Waha::Ligacoes::ResumosParadosJob)
+    end
+
+    it 'other integrations do not touch the calls' do
+      expect { create(:integrations_hook, account: account) }.not_to have_enqueued_job(Waha::Ligacoes::ResumosParadosJob)
     end
   end
 end

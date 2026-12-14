@@ -1,7 +1,7 @@
 import { flushPromises } from '@vue/test-utils';
 import { ref } from 'vue';
 import ComentariosIaAPI from 'dashboard/api/comentariosIa';
-import { useCuidado, useResumo } from '../useCuidado';
+import { ESPERA_DO_PRIVADO, useCuidado, useResumo } from '../useCuidado';
 
 // #2212: o cuidado de um post vem do Painel do servidor; as escritas regravam e devolvem o Painel novo.
 vi.mock('dashboard/api/comentariosIa', () => ({
@@ -11,6 +11,7 @@ vi.mock('dashboard/api/comentariosIa', () => ({
     previa: vi.fn(),
     rascunho: vi.fn(),
     lerAntigos: vi.fn(),
+    mandarPrivado: vi.fn(),
     getResumo: vi.fn(),
     foto: vi.fn(),
     corrigirFoto: vi.fn(),
@@ -19,6 +20,7 @@ vi.mock('dashboard/api/comentariosIa', () => ({
 
 const alvo = { kind: 'post', id: '1790', perfil: 'instagram-7' };
 const painel = (extra = {}) => ({
+  status: 'ready',
   network: 'instagram',
   private_available: true,
   care: 'on',
@@ -471,5 +473,306 @@ describe('useResumo (#2212, #2454)', () => {
     await flushPromises();
     expect(resumo.resumo.value.waiting).toBe(4);
     expect(resumo.carregando.value).toBe(true);
+  });
+});
+
+// #3489: "Chamar no privado" no comentário que ficou com o dono.
+describe('useCuidado: o privado do agente (#3489)', () => {
+  const item = (kind = 'unread', extra = {}) => ({
+    id: 'c-1',
+    network: 'instagram',
+    author: 'rany',
+    text: 'Music',
+    kind,
+    can_send_private: true,
+    owner_tried_at: null,
+    ...extra,
+  });
+
+  beforeEach(() => {
+    vi.clearAllMocks();
+    vi.useFakeTimers();
+  });
+  afterEach(() => {
+    vi.useRealTimers();
+  });
+
+  const montar = async (to_see = [item()]) => {
+    ComentariosIaAPI.getCuidado.mockResolvedValue({ data: painel({ to_see }) });
+    const cuidado = useCuidado(alvo);
+    await flushPromises();
+    return cuidado;
+  };
+  const aceito = () =>
+    ComentariosIaAPI.mandarPrivado.mockResolvedValue({
+      data: { queued: true },
+    });
+  const lista = to_see =>
+    ComentariosIaAPI.getCuidado.mockResolvedValue({ data: painel({ to_see }) });
+
+  it('pedido aceito: fica na fila, e quando o comentário sai da lista o resultado fica guardado', async () => {
+    aceito();
+    const cuidado = await montar();
+
+    expect(await cuidado.mandarPrivado('c-1')).toBe(true);
+    expect(ComentariosIaAPI.mandarPrivado).toHaveBeenCalledWith(alvo, 'c-1');
+    expect(cuidado.privados.value['c-1']).toMatchObject({
+      fase: 'na_fila',
+      antes: null,
+      autor: 'rany',
+    });
+
+    // O envio saiu: o comentário deixou a lista.
+    lista([]);
+    await vi.advanceTimersByTimeAsync(ESPERA_DO_PRIVADO.cada);
+    expect(ComentariosIaAPI.getCuidado).toHaveBeenCalledTimes(2);
+    expect(cuidado.privados.value['c-1']).toEqual({
+      fase: 'saiu',
+      autor: 'rany',
+      network: 'instagram',
+    });
+  });
+
+  it('leitura que não é completa (Meta fora do ar, uma rede só): o comentário que sumiu não vira "saiu"', async () => {
+    aceito();
+    const cuidado = await montar();
+    await cuidado.mandarPrivado('c-1');
+
+    ComentariosIaAPI.getCuidado.mockResolvedValue({
+      data: painel({ status: 'meta_unavailable', to_see: [] }),
+    });
+    await vi.advanceTimersByTimeAsync(ESPERA_DO_PRIVADO.cada);
+    expect(cuidado.privados.value['c-1'].fase).toBe('na_fila');
+
+    ComentariosIaAPI.getCuidado.mockResolvedValue({
+      data: painel({
+        to_see: [],
+        network_status: { instagram: 'ready', facebook: 'meta_unavailable' },
+      }),
+    });
+    await vi.advanceTimersByTimeAsync(ESPERA_DO_PRIVADO.cada);
+    expect(cuidado.privados.value['c-1'].fase).toBe('na_fila');
+
+    lista([]);
+    await vi.advanceTimersByTimeAsync(ESPERA_DO_PRIVADO.cada);
+    expect(cuidado.privados.value['c-1'].fase).toBe('saiu');
+  });
+
+  it('outro toque já pôs o pedido na fila (in_progress): a tela acompanha, sem mostrar recusa', async () => {
+    ComentariosIaAPI.mandarPrivado.mockRejectedValue(
+      falha(422, { error: 'in_progress' })
+    );
+    const cuidado = await montar();
+
+    expect(await cuidado.mandarPrivado('c-1')).toBe(true);
+    expect(cuidado.privados.value['c-1']).toMatchObject({ fase: 'na_fila' });
+  });
+
+  it('o job terminou e o comentário continua: o motivo real, pelo desfecho que o servidor gravou', async () => {
+    aceito();
+    const cuidado = await montar();
+    await cuidado.mandarPrivado('c-1');
+
+    lista([item('failed', { owner_tried_at: '2026-12-08T10:00:00Z' })]);
+    await vi.advanceTimersByTimeAsync(ESPERA_DO_PRIVADO.cada);
+
+    expect(cuidado.privados.value['c-1']).toMatchObject({
+      fase: 'recusou',
+      erro: 'meta_recusou',
+    });
+    expect(cuidado.painel.value.to_see[0].kind).toBe('failed');
+  });
+
+  it.each([
+    ['unsure', 'unsure'],
+    ['unread', 'nao_saiu'],
+  ])(
+    'o job terminou com o comentário em "%s": erro "%s"',
+    async (kind, erro) => {
+      aceito();
+      const cuidado = await montar();
+      await cuidado.mandarPrivado('c-1');
+
+      lista([item(kind, { owner_tried_at: '2026-12-08T10:00:00Z' })]);
+      await vi.advanceTimersByTimeAsync(ESPERA_DO_PRIVADO.cada);
+
+      expect(cuidado.privados.value['c-1']).toMatchObject({
+        fase: 'recusou',
+        erro,
+      });
+    }
+  );
+
+  it('o job ainda não rodou depois do prazo: o botão volta com "demorou", e nada fica lendo', async () => {
+    aceito();
+    const cuidado = await montar();
+
+    await cuidado.mandarPrivado('c-1');
+    await vi.advanceTimersByTimeAsync(ESPERA_DO_PRIVADO.ate - 1000);
+    expect(cuidado.privados.value['c-1'].fase).toBe('na_fila');
+    await vi.advanceTimersByTimeAsync(ESPERA_DO_PRIVADO.cada * 2);
+
+    expect(cuidado.privados.value['c-1']).toMatchObject({
+      fase: 'recusou',
+      erro: 'demorou',
+    });
+    ComentariosIaAPI.getCuidado.mockClear();
+    await vi.advanceTimersByTimeAsync(ESPERA_DO_PRIVADO.ate);
+    expect(ComentariosIaAPI.getCuidado).not.toHaveBeenCalled();
+  });
+
+  it('a hora do desfecho que o servidor já mostrava antes do toque não vale como resposta deste pedido', async () => {
+    aceito();
+    const antes = '2026-12-08T09:00:00Z';
+    const cuidado = await montar([item('failed', { owner_tried_at: antes })]);
+
+    await cuidado.mandarPrivado('c-1');
+    await vi.advanceTimersByTimeAsync(ESPERA_DO_PRIVADO.cada);
+
+    expect(cuidado.privados.value['c-1']).toMatchObject({
+      fase: 'na_fila',
+      antes,
+    });
+  });
+
+  it('segundo toque enquanto envia ou na fila: não pede de novo', async () => {
+    aceito();
+    const cuidado = await montar();
+
+    await cuidado.mandarPrivado('c-1');
+    expect(await cuidado.mandarPrivado('c-1')).toBe(false);
+
+    expect(ComentariosIaAPI.mandarPrivado).toHaveBeenCalledTimes(1);
+    expect(cuidado.privados.value['c-1'].fase).toBe('na_fila');
+  });
+
+  it('a leitura de acompanhamento que falha não troca a lista por um erro, e a seguinte tenta de novo', async () => {
+    aceito();
+    const cuidado = await montar();
+
+    await cuidado.mandarPrivado('c-1');
+    ComentariosIaAPI.getCuidado.mockRejectedValueOnce(falha(500));
+    await vi.advanceTimersByTimeAsync(ESPERA_DO_PRIVADO.cada);
+
+    expect(cuidado.erro.value).toBeNull();
+    expect(cuidado.painel.value.to_see).toHaveLength(1);
+    expect(cuidado.privados.value['c-1'].fase).toBe('na_fila');
+
+    lista([]);
+    await vi.advanceTimersByTimeAsync(ESPERA_DO_PRIVADO.cada);
+    expect(cuidado.privados.value['c-1'].fase).toBe('saiu');
+  });
+
+  it('dois comentários pedidos em momentos diferentes: cada um tem o seu prazo', async () => {
+    aceito();
+    const cuidado = await montar([item(), { ...item(), id: 'c-2' }]);
+
+    await cuidado.mandarPrivado('c-1');
+    await vi.advanceTimersByTimeAsync(60000);
+    await cuidado.mandarPrivado('c-2');
+    await vi.advanceTimersByTimeAsync(45000);
+
+    expect(cuidado.privados.value['c-1'].erro).toBe('demorou');
+    expect(cuidado.privados.value['c-2'].fase).toBe('na_fila');
+  });
+
+  it.each([
+    [422, 'meta_unavailable', 'meta_unavailable'],
+    [422, 'needs_login', 'needs_login'],
+    [422, 'ai_working', 'ai_working'],
+    [422, 'codigo_novo', 'outro'],
+    [404, undefined, 'outro'],
+    [403, undefined, 'acesso'],
+    [500, undefined, 'servidor'],
+    [503, 'meta_unavailable', 'servidor'],
+  ])(
+    'recusa %s %s vira "%s" e o cartão guarda o motivo, sem reler o Painel',
+    async (status, error, erro) => {
+      ComentariosIaAPI.mandarPrivado.mockRejectedValue(
+        falha(status, { error })
+      );
+      const cuidado = await montar();
+      ComentariosIaAPI.getCuidado.mockClear();
+
+      expect(await cuidado.mandarPrivado('c-1')).toBe(false);
+      await flushPromises();
+
+      expect(cuidado.privados.value['c-1']).toMatchObject({
+        fase: 'recusou',
+        erro,
+      });
+      expect(ComentariosIaAPI.getCuidado).not.toHaveBeenCalled();
+    }
+  );
+
+  it('sem resposta nenhuma (a rede caiu): "rede"', async () => {
+    ComentariosIaAPI.mandarPrivado.mockRejectedValue(new Error('Network'));
+    const cuidado = await montar();
+
+    await cuidado.mandarPrivado('c-1');
+
+    expect(cuidado.privados.value['c-1'].erro).toBe('rede');
+  });
+
+  describe('recusa por o comentário não valer mais', () => {
+    const recusar = codigo =>
+      ComentariosIaAPI.mandarPrivado.mockRejectedValue(
+        falha(422, { error: codigo })
+      );
+
+    it.each(['not_waiting', 'comment_not_found', 'already_sent', 'too_old'])(
+      '%s com o comentário fora da lista: aviso fixo, que não morre com o cartão',
+      async codigo => {
+        recusar(codigo);
+        const cuidado = await montar();
+        lista([]);
+
+        await cuidado.mandarPrivado('c-1');
+        await flushPromises();
+
+        expect(cuidado.privados.value['c-1']).toEqual({ fase: 'sumiu' });
+      }
+    );
+
+    it('com o comentário ainda na lista e o botão liberado de novo: o estado guardado não esconde o botão', async () => {
+      recusar('already_sent');
+      const cuidado = await montar();
+
+      await cuidado.mandarPrivado('c-1');
+      await flushPromises();
+
+      expect(cuidado.privados.value['c-1']).toBeUndefined();
+    });
+
+    it('com o comentário na lista e o botão negado: o cartão diz o motivo', async () => {
+      recusar('too_old');
+      const cuidado = await montar();
+      lista([item('unread', { can_send_private: false })]);
+
+      await cuidado.mandarPrivado('c-1');
+      await flushPromises();
+
+      expect(cuidado.privados.value['c-1']).toMatchObject({
+        fase: 'recusou',
+        erro: 'too_old',
+      });
+    });
+  });
+
+  it('trocar de alvo larga os avisos e as releituras pendentes', async () => {
+    aceito();
+    lista([item()]);
+    const atual = ref(alvo);
+    const cuidado = useCuidado(atual);
+    await flushPromises();
+    await cuidado.mandarPrivado('c-1');
+
+    atual.value = { ...alvo, id: '1791' };
+    await flushPromises();
+    ComentariosIaAPI.getCuidado.mockClear();
+    await vi.advanceTimersByTimeAsync(30000);
+
+    expect(cuidado.privados.value).toEqual({});
+    expect(ComentariosIaAPI.getCuidado).not.toHaveBeenCalled();
   });
 });

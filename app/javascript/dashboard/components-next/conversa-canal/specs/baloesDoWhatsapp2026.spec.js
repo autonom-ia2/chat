@@ -333,7 +333,7 @@ describe('ligação (#1702)', () => {
     const atendida = montar(ligacao('accepted', true)).find(
       '[data-titulo-da-ligacao]'
     );
-    expect(atendida.text()).toBe('Video call');
+    expect(atendida.text()).toBe('Incoming video call');
     expect(atendida.classes()).not.toContain('text-[#EA0038]');
     expect(
       montar(ligacao('rejected', true)).find('[data-titulo-da-ligacao]').text()

@@ -2,6 +2,7 @@ import financial from './financial.json';
 import relationships from './relationships.json';
 import richMessage from './richMessage.json';
 import conversaCanal from './conversaCanal.json';
+import ligacaoNoPainel from './ligacaoNoPainel.json';
 import advancedFilters from './advancedFilters.json';
 import agentBots from './agentBots.json';
 import agentMgmt from './agentMgmt.json';
@@ -16,6 +17,7 @@ import campaignImport from './campaignImport.json';
 import campaignJourney from './campaignJourney.json';
 import novaConversa from './novaConversa.json';
 import horarioDoCanal from './horarioDoCanal.json';
+import canalDepoisDe24h from './canalDepoisDe24h.json';
 import sidebarFork from './sidebarFork.json';
 import telaInicial from './telaInicial.json';
 import relacionamentos from './relacionamentos.json';
@@ -27,6 +29,8 @@ import campanhaVendas from './campanhaVendas.json';
 import duasVersoes from './duasVersoes.json';
 import fidelidade from './fidelidade.json';
 import reenvioHorario from './reenvioHorario.json';
+import canaisDeAtendimento from './canaisDeAtendimento.json';
+import conectarEmail from './conectarEmail.json';
 import seusPosts from './seusPosts.json';
 import metaAdsComentariosIa from './metaAdsComentariosIa.json';
 import painelDoContato from './painelDoContato.json';
@@ -107,6 +111,7 @@ export default {
   ...relationships,
   ...richMessage,
   ...conversaCanal,
+  ...ligacaoNoPainel,
   ...advancedFilters,
   ...agentBots,
   ...agentMgmt,
@@ -121,6 +126,7 @@ export default {
   ...campaignJourney,
   ...novaConversa,
   ...horarioDoCanal,
+  ...canalDepoisDe24h,
   ...sidebarFork,
   ...telaInicial,
   ...relacionamentos,
@@ -132,6 +138,8 @@ export default {
   ...duasVersoes,
   ...fidelidade,
   ...reenvioHorario,
+  ...canaisDeAtendimento,
+  ...conectarEmail,
   ...seusPosts,
   ...metaAdsComentariosIa,
   ...painelDoContato,

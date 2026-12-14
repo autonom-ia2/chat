@@ -14,13 +14,65 @@ import {
 const catalogo = ref(null);
 let carregando = null;
 
-export const carregarCatalogo = () => {
-  if (catalogo.value) return Promise.resolve(catalogo.value);
+// #3474 — o último anúncio clicado se escolhe entre os anúncios que a conta já
+// recebeu (`anuncios`, que o servidor manda junto do catálogo, vazio para quem
+// não pode ver o anúncio). "É" e "não é" escolhem o nome inteiro da lista;
+// "contém" e "não contém" procuram um pedaço ("auto") e esse se escreve, com o
+// aviso de quando nenhum anúncio da conta tem o pedaço.
+const P = 'AUTOMACAO_LIVRE.ALTERAR_PAINEL';
+const OPERADORES_DO_ANUNCIO = [
+  { op: 'igual' },
+  { op: 'diferente' },
+  { op: 'contem' },
+  { op: 'nao_contem' },
+  { op: 'vazio', frase: `${P}.ANUNCIO_NAO_VEIO` },
+  { op: 'preenchido', frase: `${P}.ANUNCIO_QUALQUER` },
+];
+const ESCOLHE_COM = ['igual', 'diferente'];
+export const comAnuncios = dados => {
+  if (!dados?.valores) return dados;
+  const nomes = dados.anuncios || [];
+  return {
+    ...dados,
+    valores: dados.valores.map(item =>
+      item.caminho === 'card.anuncio'
+        ? {
+            ...item,
+            opcoes: nomes.map(nome => ({ valor: nome, rotulo: nome })),
+            operadores: OPERADORES_DO_ANUNCIO,
+            escolhe_com: ESCOLHE_COM,
+            sem_opcoes: `${P}.SEM_ANUNCIOS`,
+            valor_ausente: `${P}.ANUNCIO_SEM_CLIENTE`,
+          }
+        : item
+    ),
+  };
+};
+
+// O catálogo fica na memória pela vida da página; só a lista de anúncios e o
+// resumo das ligações (#3637: a chave colada noutra aba) mudam com o tempo,
+// então o editor pede `renovarAnuncios` e só eles são trocados, sem refazer o
+// resto do catálogo.
+const renovarOsAnuncios = () =>
+  AutomacoesAPI.passos().then(({ data }) => {
+    catalogo.value = comAnuncios({
+      ...catalogo.value,
+      anuncios: data.anuncios,
+      resumo_das_ligacoes: data.resumo_das_ligacoes,
+    });
+    return catalogo.value;
+  });
+
+export const carregarCatalogo = ({ renovarAnuncios = false } = {}) => {
+  if (catalogo.value)
+    return renovarAnuncios
+      ? renovarOsAnuncios()
+      : Promise.resolve(catalogo.value);
   if (!carregando) {
     carregando = AutomacoesAPI.passos()
       .then(({ data }) => {
-        catalogo.value = data;
-        return data;
+        catalogo.value = comAnuncios(data);
+        return catalogo.value;
       })
       .finally(() => {
         carregando = null;

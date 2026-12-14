@@ -4,10 +4,13 @@ import Facebook from './channels/Facebook.vue';
 import Website from './channels/Website.vue';
 import Twitter from './channels/Twitter.vue';
 import Api from './channels/Api.vue';
-import Email from './channels/Email.vue';
+// #3793 PR 5: a porta escolhe a jornada nova do e-mail (flag conectar_email_novo) ou a escolha de sempre.
+import Email from './canais/conectar/email/ConectarEmailPorta.vue';
 import Sms from './channels/Sms.vue';
-import Whatsapp from './channels/Whatsapp.vue';
-import WhatsappApi from './channels/WhatsappApi.vue';
+// #3651 PR 2: a porta escolhe a jornada nova do WhatsApp oficial (flag conectar_whatsapp_oficial_novo) ou as telas de sempre.
+import Whatsapp from './canais/conectar/WhatsappOficialPorta.vue';
+// #3651: a porta escolhe a jornada nova de conectar (flag conectar_whatsapp_novo) ou o formulário de sempre.
+import WhatsappApi from './canais/conectar/WhatsappDoCelularPorta.vue';
 import WhatsappCall from './channels/WhatsappCall.vue';
 import Line from './channels/Line.vue';
 import Telegram from './channels/Telegram.vue';

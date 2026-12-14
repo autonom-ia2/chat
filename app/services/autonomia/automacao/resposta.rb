@@ -87,14 +87,15 @@ module Autonomia::Automacao::Resposta
 
   def inicio_da_margem(marco) = Time.zone.parse(marco.fetch('lido_em')) - MARGEM_DO_MARCO
 
-  # As mensagens recebidas do contato nas conversas que quem ligou vê; nil sem contato ou sem quem ligou.
+  # As mensagens recebidas do contato nas conversas que quem ligou vê; nil sem contato ou sem quem ligou. Sem o cartão da
+  # ligação da API oficial (#3759): a ligação tocando não é o cliente respondendo, como a atividade do WAHA não é.
   def do_cliente(contato, quem)
     return if contato.nil? || quem.nil?
 
     conta = contato.account
     do_contato = ::Conversation.where(account_id: conta.id, contact_id: contato.id)
     conversas = conversas_que_ve(do_contato, quem, conta).select(:id)
-    ::Message.sem_importadas.incoming.where(account_id: conta.id, conversation_id: conversas)
+    ::Crm::Ai::Ligacoes.sem_cartoes(::Message.sem_importadas.incoming.where(account_id: conta.id, conversation_id: conversas))
   end
 
   # As conversas de `escopo` que `quem` vê, pelo filtro da lista de conversas (#2680). É a régua do "cliente

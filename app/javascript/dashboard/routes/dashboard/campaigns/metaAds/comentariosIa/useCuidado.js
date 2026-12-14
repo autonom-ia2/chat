@@ -55,6 +55,48 @@ export const falhaDaEscrita = error => {
   return ESCRITA_INVALIDA.includes(codigo) ? codigo : 'rede';
 };
 
+// #3489: por que o "Chamar no privado" foi recusado, para a tela dizer o certo e o que fazer. Os códigos do servidor que a tela
+// explica (SEND_PRIVATE.ERRORS). Sem resposta nenhuma é 'rede'; 403, 'acesso'; 5xx, 'servidor'; o código que a tela não conhece,
+// 'outro', com o genérico: nunca "confira a internet" para um erro que chegou do servidor.
+const PRIVADO_RECUSADO = [
+  'not_on',
+  'no_private_mode',
+  'too_old',
+  'already_sent',
+  'not_waiting',
+  'private_unavailable',
+  'ai_working',
+  'comment_not_found',
+  'needs_login',
+  'needs_permission',
+  'not_connected',
+  'meta_unavailable',
+  'in_progress',
+];
+export const falhaDoPrivado = error => {
+  const resposta = error?.response;
+  if (!resposta) return 'rede';
+  if (resposta.status === 403) return 'acesso';
+  if (resposta.status >= 500) return 'servidor';
+  return PRIVADO_RECUSADO.includes(resposta.data?.error)
+    ? resposta.data.error
+    : 'outro';
+};
+// O comentário não está mais para o dono (respondido, apagado, privado já saiu): se ele sumiu da lista, o aviso fixo do topo diz;
+// se continua, o cartão explica. Os outros códigos não dependem de o comentário ter saído.
+const DO_COMENTARIO = [
+  'not_waiting',
+  'comment_not_found',
+  'already_sent',
+  'too_old',
+];
+// O envio roda no servidor, em segundos (com a Meta fora do ar, o job tenta de novo por até ~1 min): a tela lê o Painel de
+// novo a cada ESPERA_DO_PRIVADO.cada ms. O job grava a hora em que terminou (`owner_tried_at`): mudou, o pedido acabou, e o
+// que o comentário mostra agora é o resultado (saiu da lista, a Meta recusou, não pôde). Passado `ate` ms sem o job terminar,
+// deixa de esperar e diz que ainda não conseguiu. `ate` fica acima da trava do servidor (90 s): quando o botão volta, o
+// servidor aceita outro pedido.
+export const ESPERA_DO_PRIVADO = { cada: 4000, ate: 100000 };
+
 // O mesmo alvo, comparado pelo que ele é (kind, id, perfil), não pela referência do objeto.
 const chaveDo = alvo => (alvo ? `${alvo.kind}:${alvo.id}:${alvo.perfil}` : '');
 
@@ -207,7 +249,139 @@ export function useCuidado(alvo) {
     return valeu;
   };
 
+  // #3489: o botão "Chamar no privado" do comentário que ficou com o dono. `privados` guarda, por comentário, o que a tela mostra:
+  // { fase: 'enviando' | 'na_fila' | 'recusou' | 'saiu' | 'sumiu', antes, autor, network, erro, ate }.
+  // - enviando: o pedido está indo; na_fila: aceito (202), e o Painel é lido de novo até o job terminar (`antes` é a hora do
+  //   último pedido que o servidor mostrava quando o dono tocou);
+  // - saiu: o comentário deixou a lista depois do pedido (o privado e a resposta saíram); sumiu: deixou a lista sem ser por
+  //   este pedido (já respondido, apagado). Os dois ficam no aviso fixo do topo, que não morre com o cartão;
+  // - recusou: o servidor recusou ou o pedido terminou sem sair; `erro` é o texto que a tela explica. Não esconde o botão: quem
+  //   decide se ele aparece é `can_send_private`, lido do servidor a cada leitura.
+  // A leitura de acompanhamento que falha não troca a lista por um erro: o Painel que está na tela fica.
+  const privados = ref({});
+  const guardarPrivado = (id, estado) => {
+    const { [id]: _, ...resto } = privados.value;
+    privados.value = estado ? { ...resto, [id]: estado } : resto;
+  };
+  const itemDe = id => painel.value?.to_see?.find(item => item.id === id);
+  const naFila = () =>
+    Object.keys(privados.value).filter(
+      id => privados.value[id].fase === 'na_fila'
+    );
+  let relogio = null;
+  const parar = () => {
+    clearTimeout(relogio);
+    relogio = null;
+  };
+  // Só a leitura completa decide o que o comentário virou: com a Meta fora do ar o servidor devolve a lista vazia, e no
+  // anúncio das duas redes, só a de uma delas. Comentário que "sumiu" numa leitura assim não saiu nem foi apagado.
+  const leituraCompleta = data =>
+    data?.status === 'ready' &&
+    Object.values(data.network_status || {}).every(
+      status => status === 'ready'
+    );
+  const lerSemErro = async () => {
+    const deQuem = chaveDo(target());
+    try {
+      const { data } = await ComentariosIaAPI.getCuidado(target());
+      if (deQuem !== chaveDo(target())) return false;
+      painel.value = data;
+      return leituraCompleta(data);
+    } catch {
+      // A próxima leitura tenta de novo; o Painel na tela continua valendo.
+      return false;
+    }
+  };
+  // O que o comentário mostra depois de o job terminar e ele continuar na lista: a Meta recusou, não deu para confirmar, ou o
+  // pedido acabou sem sair.
+  const ERRO_DO_KIND = {
+    failed: 'meta_recusou',
+    no_permission: 'meta_recusou',
+    unsure: 'unsure',
+  };
+  const acabou = (id, estado, item, completa) => {
+    if (!item && !completa) return;
+    if (!item) {
+      guardarPrivado(id, {
+        fase: 'saiu',
+        autor: estado.autor,
+        network: estado.network,
+      });
+    } else if ((item.owner_tried_at || null) !== (estado.antes || null)) {
+      guardarPrivado(id, {
+        ...estado,
+        fase: 'recusou',
+        erro: ERRO_DO_KIND[item.kind] || 'nao_saiu',
+      });
+    } else if (Date.now() > estado.ate) {
+      guardarPrivado(id, { ...estado, fase: 'recusou', erro: 'demorou' });
+    }
+  };
+  const acompanhar = () => {
+    if (relogio) return;
+    relogio = setTimeout(async () => {
+      relogio = null;
+      if (!naFila().length) return;
+      const completa = await lerSemErro();
+      naFila().forEach(id =>
+        acabou(id, privados.value[id], itemDe(id), completa)
+      );
+      if (naFila().length) acompanhar();
+    }, ESPERA_DO_PRIVADO.cada);
+  };
+  // Recusado pelo servidor. O que o comentário deixou de ser (respondido, apagado, privado já saiu) lê o Painel de novo: o que
+  // sumiu da lista vai para o aviso fixo; o que ficou diz o motivo no cartão, e o aviso some se o servidor já libera o botão de
+  // novo (o estado guardado não esconde o botão de um comentário que voltou a valer). Os outros códigos ficam no cartão.
+  const recusado = async (id, estado, codigo) => {
+    guardarPrivado(id, { ...estado, fase: 'recusou', erro: codigo });
+    if (!DO_COMENTARIO.includes(codigo)) return;
+    const completa = await lerSemErro();
+    const item = itemDe(id);
+    if (!item && completa) guardarPrivado(id, { fase: 'sumiu' });
+    else if (item?.can_send_private) guardarPrivado(id, null);
+  };
+  const mandarPrivado = async id => {
+    if (['enviando', 'na_fila'].includes(privados.value[id]?.fase))
+      return false;
+    const deQuem = chaveDo(target());
+    const item = itemDe(id);
+    const estado = {
+      antes: item?.owner_tried_at || null,
+      autor: item?.author,
+      network: item?.network,
+    };
+    guardarPrivado(id, { ...estado, fase: 'enviando' });
+    try {
+      await ComentariosIaAPI.mandarPrivado(target(), id);
+    } catch (error) {
+      if (deQuem !== chaveDo(target())) return false;
+      const codigo = falhaDoPrivado(error);
+      // Outro toque (outra aba, outra pessoa) já pôs este pedido na fila: é o mesmo envio, a tela só o acompanha.
+      if (codigo !== 'in_progress') {
+        await recusado(id, estado, codigo);
+        return false;
+      }
+    }
+    if (deQuem !== chaveDo(target())) return true;
+    guardarPrivado(id, {
+      ...estado,
+      fase: 'na_fila',
+      ate: Date.now() + ESPERA_DO_PRIVADO.ate,
+    });
+    acompanhar();
+    return true;
+  };
+
   watch(target, carregar, { immediate: true, deep: true });
+  // Outro alvo: o que valia para o anterior sai, e nenhuma releitura pendente cai no novo.
+  watch(
+    () => chaveDo(target()),
+    () => {
+      parar();
+      privados.value = {};
+    }
+  );
+  if (getCurrentScope()) onScopeDispose(parar);
 
   return {
     painel,
@@ -225,6 +399,8 @@ export function useCuidado(alvo) {
     foto,
     corrigirFoto,
     lerAntigos,
+    privados,
+    mandarPrivado,
   };
 }
 

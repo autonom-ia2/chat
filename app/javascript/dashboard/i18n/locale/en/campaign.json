@@ -906,7 +906,7 @@
           "GENERATE": "Generate",
           "CANCEL": "Cancel",
           "ERROR": "Could not generate the email. Please try again.",
-          "NOT_CONFIGURED": "Set up the CRM AI key in Connections to use this feature.",
+          "NOT_CONFIGURED": "Connect the account's AI in Settings › Integrations › Account AI to use this feature.",
           "ASSETS_LABEL": "Assets",
           "ASSETS_HINT": "Add images, a logo, a PDF or a video so the AI can use them. Tell the AI how each asset should be used.",
           "ADD_IMAGE": "Image / Logo",
@@ -946,7 +946,7 @@
           "PERSUASIVE": "More persuasive",
           "NO_TEXT": "Select a block with text to improve.",
           "ERROR": "Could not rewrite the text. Please try again.",
-          "NOT_CONFIGURED": "Set up the CRM AI key in Connections to use this feature.",
+          "NOT_CONFIGURED": "Connect the account's AI in Settings › Integrations › Account AI to use this feature.",
           "HINT": "Click a text or button in the e-mail to improve it with AI."
         },
         "ADJUST_PREVIEW": {

@@ -1,0 +1,1748 @@
+{
+  "CANAIS_DE_ATENDIMENTO": {
+    "TITULO": "Canais de atendimento",
+    "FRASE": "Por onde seus clientes falam com você.",
+    "ADICIONAR": "Adicionar canal",
+    "MENU": "Canais de atendimento",
+    "COMANDO": "Ir para Canais de atendimento",
+    "SEUS_CANAIS": "Seus canais",
+    "SELO": {
+      "FUNCIONANDO": "Funcionando",
+      "DESCONECTADO": "Desconectado",
+      "NAO_CONECTADO": "Falta conectar",
+      "BLOQUEADO": "Bloqueado",
+      "EM_CONSERTO": "Em conserto",
+      "PEDE_ENTRAR": "Precisa entrar de novo",
+      "OUTRO_NUMERO": "Outro número",
+      "FUNCIONANDO_COM_ALERTA": "Funcionando, com alerta",
+      "EM_ANALISE": "Em análise na Meta",
+      "PRONTO_PARA_O_SITE": "Pronto para o site",
+      "QUALIDADE_BAIXA": "Funcionando, qualidade baixa",
+      "VER_SAUDE": "Precisa de atenção",
+      "CONFERINDO": "Conferindo…",
+      "EMAIL_PARADO": "E-mail parado",
+      "EMAIL_NAO_SAI": "Respostas não saem",
+      "RECONECTANDO": "Reconectando sozinho",
+      "CHAVE_VENCE": "A chave vence logo"
+    },
+    "TIPO": {
+      "WHATSAPP_CELULAR": "WhatsApp do celular",
+      "WHATSAPP_OFICIAL": "WhatsApp oficial",
+      "WHATSAPP": "WhatsApp",
+      "INSTAGRAM": "Instagram",
+      "MESSENGER": "Messenger do Facebook",
+      "EMAIL": "E-mail",
+      "SITE": "Chat do site",
+      "TELEGRAM": "Telegram",
+      "LINE": "Line",
+      "SMS": "SMS",
+      "TIKTOK": "TikTok",
+      "X": "X (Twitter)",
+      "API": "Conexão com outro sistema",
+      "LIGACOES": "Ligações",
+      "OUTRO": "Canal"
+    },
+    "PLATAFORMA": {
+      "FACEBOOK": "Facebook",
+      "INSTAGRAM": "Instagram",
+      "TIKTOK": "TikTok",
+      "GMAIL": "Gmail",
+      "OUTLOOK": "Outlook"
+    },
+    "LINHA": {
+      "MAIS_OPCOES": "Mais opções do canal {nome}",
+      "APAGAR": "Apagar canal"
+    },
+    "BUSCA": {
+      "ROTULO": "Procurar canal",
+      "PLACEHOLDER": "Procurar pelo nome ou número",
+      "NADA": "Nenhum canal com “{termo}”.",
+      "LIMPAR": "Limpar busca",
+      "CONTAGEM": "{achados} de {total}"
+    },
+    "VAZIO": {
+      "TEXTO": "Comece pelo WhatsApp: é só ler um QR Code com o celular da empresa.",
+      "BOTAO": "Conectar meu WhatsApp",
+      "SEM_PERMISSAO": "Quem conecta o WhatsApp é quem cuida da conta na sua empresa. Avise essa pessoa.",
+      "OUTRO_CANAL": "Usar outro canal"
+    },
+    "CARREGANDO": "Carregando seus canais",
+    "ERRO_DE_CARGA": {
+      "TEXTO": "Nada foi mexido nos seus canais.",
+      "BOTAO": "Carregar de novo",
+      "LISTA_VELHA": "Não conseguimos atualizar agora. O que está nesta tela pode estar desatualizado.",
+      "AJUDA": "Tentamos de novo e não abriu. A nossa equipe resolve para você.",
+      "TITULO": "Não conseguimos mostrar seus canais agora"
+    },
+    "APAGAR": {
+      "SUCESSO": "Canal {nome} apagado. As conversas dele somem do painel em alguns minutos.",
+      "TITULO": "Apagar o canal {nome}?",
+      "TROCAR_CELULAR": {
+        "TITULO": "Vai trocar de celular ou de número? Não precisa apagar.",
+        "TEXTO": "Conecte o celular novo neste mesmo canal. As conversas continuam aqui.",
+        "BOTAO": "Trocar de celular ou de número"
+      },
+      "VAI_JUNTO": "Se apagar, vai junto:",
+      "ITENS": {
+        "CONVERSAS": "Todas as conversas deste canal",
+        "CAMPANHAS": "As campanhas que saem por ele",
+        "MODELOS": "Os modelos de mensagem dele",
+        "FUNIL": "O CRM para de usar este canal"
+      },
+      "FICA": "Continuam: os contatos e o que já está no CRM",
+      "SEM_VOLTA": "Isto não tem volta.",
+      "ENTENDI": "Entendi que as conversas deste canal vão sumir",
+      "NAO_APAGAR": "Não apagar",
+      "CONFIRMAR": "Apagar canal",
+      "ERRO": "Não deu para apagar agora. Nada foi apagado. Toque em “Apagar canal” para tentar de novo.",
+      "MARQUE_PARA_APAGAR": "Marque a caixa acima para poder apagar.",
+      "CONSERTAR": {
+        "TITULO": "Está com problema? Não precisa apagar.",
+        "TEXTO": "Resolva por aqui. As conversas continuam neste canal."
+      },
+      "RECOMECAR": {
+        "TITULO": "Apagar o canal {nome} e começar de novo?",
+        "TEXTO": "Este canal ainda não conectou e não tem nenhuma conversa. Nada do seu WhatsApp é apagado. Depois, você digita o número certo.",
+        "CONFIRMAR": "Apagar e começar de novo",
+        "VOLTAR": "Voltar",
+        "SUCESSO": "Canal {nome} apagado. Agora, digite o número certo.",
+        "ERRO": "Não deu para apagar agora. Nada foi apagado. Toque em Apagar e começar de novo para tentar outra vez."
+      }
+    },
+    "CARTAO": {
+      "CAIU": "Caiu {quando}. As mensagens novas não estão chegando.",
+      "CAIU_SEM_QUANDO": "Caiu. As mensagens novas não estão chegando.",
+      "NUNCA_CONECTOU": "Ainda não foi conectado. As mensagens só chegam depois que o celular ler o QR Code.",
+      "BLOQUEADO": "O WhatsApp bloqueou este número. Não dá para receber nem mandar mensagens por ele.",
+      "EM_CONSERTO": "Caiu {quando} e já estamos consertando. Você não precisa fazer nada.",
+      "EM_CONSERTO_SEM_QUANDO": "Estamos consertando a conexão. Você não precisa fazer nada.",
+      "PEDE_LOGIN": "O {plataforma} pediu para entrar de novo nesta conta. Até lá, as mensagens novas não chegam.",
+      "PEDE_LOGIN_CONTA": "Este canal pediu para entrar de novo na conta. Até lá, as mensagens novas não chegam.",
+      "SEM_PERMISSAO": "Peça a quem cuida da conta na sua empresa para resolver.",
+      "CONECTAR_DE_NOVO": "Conectar de novo",
+      "CONECTAR": "Conectar",
+      "VER_O_QUE_FAZER": "Ver o que fazer",
+      "ENTRAR": "Entrar no {plataforma}",
+      "ENTRAR_DE_NOVO": "Entrar de novo",
+      "ROTULO_DA_ACAO": "{acao}: {nome}",
+      "OUTRO_NUMERO": "O celular conectado é de outro número. As mensagens deste canal não estão chegando.",
+      "CONECTAR_CERTO": "Conectar o celular certo",
+      "VER_SAUDE": "A saúde da conta, logo abaixo, mostra um problema. As mensagens podem não chegar nem sair.",
+      "CONFERIR_DE_NOVO": "Conferir de novo",
+      "SAUDE_SEM_RESPOSTA": "A Meta não respondeu agora. O canal continua funcionando; só não sabemos a nota da Meta. A tela pergunta de novo sozinha a cada minuto.",
+      "SAUDE_AJUDA": "Se continuar assim, peça ajuda ao suporte: o pedido já vai com os dados do canal.",
+      "CONFERINDO": "Conferindo…",
+      "EMAIL_PARADO": "O e-mail parou. Os e-mails novos não estão chegando.",
+      "EMAIL_NAO_SAI": "As respostas não estão saindo. Os e-mails continuam chegando."
+    },
+    "RESUMO": {
+      "CONSERTANDO": "Além desses, {count} está em conserto pela nossa equipe. | Além desses, {count} estão em conserto pela nossa equipe.",
+      "SEM_PERMISSAO": "Quem resolve é quem cuida da conta na sua empresa. Avise essa pessoa: ela vê este mesmo aviso aqui."
+    },
+    "HEROI": {
+      "PRECISAM": "{count} canal precisa de você | {count} canais precisam de você",
+      "PRECISAM_ATENCAO": "{count} canal precisa de atenção | {count} canais precisam de atenção",
+      "CONSERTANDO": "Estamos consertando {count} canal | Estamos consertando {count} canais",
+      "TUDO_CERTO": "Seu canal está recebendo mensagens | Seus {count} canais estão recebendo mensagens",
+      "OUTROS_RECEBENDO": "O outro canal está funcionando. | Os outros {count} canais estão funcionando.",
+      "NADA_A_FAZER": "Você não precisa fazer nada. Quando voltar, ele aparece aqui como Funcionando. | Você não precisa fazer nada. Quando voltarem, eles aparecem aqui como Funcionando.",
+      "COMECE": "Comece por aqui",
+      "VAZIO_TITULO": "Conecte seu primeiro canal",
+      "VAZIO_SEM_PERMISSAO": "Sua empresa ainda não tem canais",
+      "TUDO_CERTO_APOIO": "Se algum parar, ele aparece aqui no topo com o botão para resolver."
+    },
+    "NOVO_CANAL": {
+      "ROTULO": "Adicionar canal",
+      "VOLTAR": "Canais de atendimento",
+      "FRASE": "Por onde seus clientes vão falar com você?",
+      "APOIO": "Escolha um canal. As mensagens dele chegam aqui, junto com as outras.",
+      "COMECE": {
+        "WHATSAPP_API": {
+          "TEXTO": "Você ainda não tem WhatsApp aqui. Leia um QR Code com o celular da empresa e pronto."
+        },
+        "INSTAGRAM": {
+          "TEXTO": "Seu WhatsApp já está aqui. Traga também o direct do Instagram: você entra na conta e pronto."
+        },
+        "WEBSITE": {
+          "TEXTO": "Quem visita o seu site também pode falar com você. Ponha uma janelinha de conversa nele."
+        }
+      },
+      "WHATSAPP": {
+        "TITULO": "WhatsApp: qual é o seu caso?",
+        "APOIO": "Os dois trazem as conversas para cá. Escolha pelo número que você vai usar."
+      },
+      "PRINCIPAIS": {
+        "TITULO": "Redes sociais, e-mail e site",
+        "APOIO": "Nas redes e no e-mail, você entra na sua conta. No site, quem cuida dele cola um código."
+      },
+      "OUTROS": {
+        "TITULO": "Outros canais",
+        "RESUMO": "Telegram, Line, SMS, ligações e conexão com outro sistema",
+        "MOSTRAR": "Mostrar",
+        "ESCONDER": "Esconder"
+      },
+      "CANAL": {
+        "WHATSAPP_API": {
+          "TITULO": "WhatsApp do celular",
+          "SUB": "O número que você já usa",
+          "BOTAO": "Conectar com QR Code",
+          "PONTOS": {
+            "RAPIDO": "Você lê um QR Code e em 2 minutos está atendendo",
+            "NO_CELULAR": "As conversas continuam no celular também",
+            "SEM_CUSTO": "A Meta não cobra nada"
+          }
+        },
+        "WHATSAPP": {
+          "TITULO": "WhatsApp oficial",
+          "SUB": "Número só da empresa, pela Meta (dona do WhatsApp)",
+          "BOTAO": "Entrar com o Facebook",
+          "BOTAO_SEM_FACEBOOK": "Conectar o WhatsApp oficial",
+          "PONTOS": {
+            "MUITA_GENTE": "Mais seguro para mandar mensagem para muita gente",
+            "META_COBRA": "A Meta cobra algumas mensagens",
+            "CONTA_DA_EMPRESA": "Precisa da conta da empresa no Facebook"
+          },
+          "OUTRO_JEITO": {
+            "ABRIR": "Já usa a Cloud API ou a Twilio? Conectar de outro jeito",
+            "ABRIR_SO_TWILIO": "Seu número está na Twilio? Conectar de outro jeito",
+            "CLOUD": "Tenho o token da Cloud API",
+            "TWILIO": "Meu número está na Twilio"
+          }
+        },
+        "INSTAGRAM": {
+          "TITULO": "Instagram",
+          "TEXTO": "Responda aqui o direct da empresa.",
+          "BOTAO": "Entrar no Instagram"
+        },
+        "FACEBOOK": {
+          "TITULO": "Messenger",
+          "TEXTO": "As mensagens da página da empresa no Facebook.",
+          "BOTAO": "Entrar no Facebook"
+        },
+        "EMAIL": {
+          "TITULO": "E-mail",
+          "TEXTO": "Gmail, Outlook ou outro e‑mail da empresa.",
+          "BOTAO": "Conectar meu e-mail"
+        },
+        "WEBSITE": {
+          "TITULO": "Chat do site",
+          "TEXTO": "Uma janelinha de conversa no seu site.",
+          "BOTAO": "Pôr no meu site"
+        },
+        "TELEGRAM": {
+          "TITULO": "Telegram",
+          "TEXTO": "As mensagens da conta da empresa no Telegram.",
+          "BOTAO": "Conectar o Telegram"
+        },
+        "LINE": {
+          "TITULO": "Line",
+          "TEXTO": "As mensagens da conta oficial da empresa no Line.",
+          "BOTAO": "Conectar o Line"
+        },
+        "TIKTOK": {
+          "TITULO": "TikTok",
+          "TEXTO": "As mensagens do perfil da empresa no TikTok.",
+          "BOTAO": "Entrar no TikTok"
+        },
+        "SMS": {
+          "TITULO": "SMS",
+          "TEXTO": "Mensagens de texto pelo número da empresa.",
+          "BOTAO": "Conectar o SMS"
+        },
+        "VOICE": {
+          "TITULO": "Ligações por telefone",
+          "TEXTO": "Atenda aqui as ligações para o número da empresa.",
+          "BOTAO": "Receber ligações"
+        },
+        "WHATSAPP_CALL": {
+          "TITULO": "Ligações do WhatsApp oficial",
+          "TEXTO": "Atenda aqui as ligações de voz para o número oficial.",
+          "BOTAO": "Receber ligações"
+        },
+        "API": {
+          "TITULO": "Conexão com outro sistema",
+          "TEXTO": "Para quem cuida do seu sistema trazer as mensagens dele para cá.",
+          "BOTAO": "Criar a conexão"
+        }
+      },
+      "NAO_LIBERADO": {
+        "TEXTO": "Ainda não está na sua conta. A nossa equipe libera.",
+        "BOTAO": "Pedir para liberar"
+      },
+      "ERRO_DE_LOGIN": {
+        "ROTULO": "Não deu para conectar o e-mail",
+        "ENTRAR_DE_NOVO": "Entrar de novo",
+        "PEDIR_AJUDA": "Pedir ajuda",
+        "VER_MEUS_CANAIS": "Ver meus canais",
+        "VER_A_CAIXA": "Ver a caixa deste e-mail",
+        "CANCELADO": {
+          "TITULO": "Você saiu antes de terminar",
+          "TEXTO": "A entrada no e-mail não foi até o fim. Nada foi conectado. Entre de novo para terminar."
+        },
+        "RECUSADO": {
+          "TITULO": "O Google ou a Microsoft não deixou conectar",
+          "TEXTO": "Nada foi conectado. Tentar de novo não resolve: a nossa equipe resolve para você."
+        },
+        "SO_O_ADMINISTRADOR": {
+          "TITULO": "Este e-mail já tem uma caixa na conta",
+          "TEXTO": "Nada foi mudado. Se ela parou de receber e-mails, peça a {quem} para entrar de novo nela. Tentar de novo daqui dá o mesmo aviso.",
+          "QUEM": "quem administra a conta"
+        },
+        "FALHOU": {
+          "TITULO": "A conexão com o e-mail não terminou",
+          "TEXTO": "Nada foi conectado. Entre de novo para terminar."
+        }
+      },
+      "AJUDA": {
+        "ASSUNTO": "Ajuda para conectar o canal {canal} na conta {conta}",
+        "CORPO_LIBERAR": "Olá! Quero conectar o canal {canal} na conta {nome} (número {conta}), mas ele ainda não está liberado. Pedido de {quem}.",
+        "CORPO_LOGIN": "Olá! Tentei conectar o canal {canal} na conta {nome} (número {conta}), e a entrada na conta voltou com o erro {codigo}. Pedido de {quem}.",
+        "SE_NAO_ABRIR": "Tentamos abrir um e-mail pronto para a nossa equipe. Se ele abriu, toque em Enviar. Se não abriu, mande um e-mail para {endereco}.",
+        "COPIAR": "Copiar o endereço",
+        "COPIADO": "Endereço copiado",
+        "NAO_COPIOU": "Não deu para copiar. Anote o endereço acima."
+      },
+      "CONTA_NAO_CARREGOU": {
+        "TEXTO": "Não deu para carregar a sua conta agora. Seus dados continuam guardados.",
+        "BOTAO": "Carregar de novo"
+      }
+    },
+    "CONECTAR": {
+      "TRILHO": {
+        "NOME": "Passos para conectar",
+        "CONECTAR": "Conectar",
+        "QUEM": "Quem atende",
+        "PRONTO": "Pronto",
+        "FEITO": "feito",
+        "PASSO": "Passo {n} de 3 · {nome}",
+        "TUDO_FEITO": "Os 3 passos estão feitos",
+        "FALTA": "falta",
+        "FALTA_PASSO": "Falta: {nomes}"
+      },
+      "APOIO_CANAL": "Canal {nome}",
+      "ABRINDO": "Abrindo o canal…",
+      "NAO_ACHOU": {
+        "TITULO": "Não achamos este canal",
+        "TEXTO": "Ele pode ter sido apagado. Os seus outros canais continuam na lista.",
+        "BOTAO": "Ir para Canais de atendimento"
+      },
+      "NAO_ABRIU": {
+        "TITULO": "Não deu para abrir o canal agora",
+        "TEXTO": "Pode ser a internet. O canal continua criado. Toque em Tentar de novo.",
+        "BOTAO": "Tentar de novo"
+      },
+      "AJUDA": {
+        "BOTAO": "Pedir ajuda ao suporte",
+        "ASSUNTO": "Ajuda para conectar o WhatsApp do celular na conta {conta}",
+        "INTRO": "Olá! Preciso de ajuda para conectar o WhatsApp do celular.",
+        "O_QUE": "O que aconteceu: {motivo}.",
+        "CONTA": "Conta: {nome} (número {conta})",
+        "CANAL": "Canal: {nome} (número {id})",
+        "SEM_CANAL": "Canal: ainda não foi criado",
+        "NUMERO": "Número do WhatsApp: {numero}",
+        "QUEM": "Pedido de {quem}.",
+        "MOTIVO": {
+          "NAO_LIGADO": "o WhatsApp do celular ainda não está ligado nesta conta",
+          "OUTRA_CONTA": "o número já está em um canal de outra conta",
+          "OUTRO_SISTEMA": "o número está conectado em outro sistema",
+          "NAO_CRIOU": "não consegui criar o canal",
+          "HORARIO_NAO_SALVOU": "não consegui salvar o horário ou as mensagens automáticas do canal",
+          "NAO_CONECTA": "não consegui conectar o WhatsApp do canal",
+          "NAO_CONFERE": "o WhatsApp gravado no canal precisa ser conferido",
+          "QUEM_ATENDE": "não consegui salvar quem atende pelo canal",
+          "SISTEMA_FORA": "o sistema de conexão não respondeu na hora de criar o canal",
+          "EQUIPE_NAO_CARREGOU": "não consegui ver as pessoas da equipe para escolher quem atende",
+          "FACEBOOK_FORA": "o caminho pelo Facebook está fora do ar",
+          "FACEBOOK_NAO_CARREGOU": "a janela do Facebook não carregou",
+          "SEM_FACEBOOK": "não tenho o Facebook da empresa",
+          "FACEBOOK_NAO_CONFIRMOU": "o Facebook não confirmou a conexão",
+          "FACEBOOK_RECUSOU": "o Facebook não liberou a conexão",
+          "NAO_TERMINOU_AQUI": "o Facebook liberou, mas a conexão não terminou",
+          "NUMERO_EM_OUTRO_CANAL": "o número já está conectado em um canal que não achei",
+          "TWILIO_NAO_CONFERE": "a Twilio não aceitou os dados",
+          "TWILIO_ENDERECO": "preciso de ajuda com o endereço para colar na Twilio",
+          "CADASTRO_DO_NUMERO": "falta concluir o cadastro do número no Facebook",
+          "META_ENDERECO": "a Meta não confirmou o endereço que recebe as mensagens",
+          "META_LIBERAR": "a Meta ainda não liberou o número (conectei com os dados da Meta)",
+          "CADASTRO_NAO_FIRMOU": "o Facebook aceitou o cadastro do número, mas o canal continua pedindo para concluir",
+          "LISTA_NAO_VEIO": "o Facebook aceitou o cadastro do número, mas a tela do canal não atualizou depois, nem tocando em Atualizar a tela",
+          "NAO_SALVA_SITE": "As mudanças do chat do site não salvam: tentei de novo e continuou sem salvar.",
+          "QR_NAO_VEIO": "o QR Code para conectar o WhatsApp não aparece",
+          "CONEXAO_SEM_RESPOSTA": "o sistema de conexão do WhatsApp não está respondendo",
+          "PROBLEMA_NOSSO": "a conexão do WhatsApp parou e a tela diz que o problema é do lado de vocês",
+          "PREPARANDO_NUMERO": "o canal continua esperando a preparação do número"
+        },
+        "OFICIAL": {
+          "ASSUNTO": "Ajuda para conectar o WhatsApp oficial na conta {conta}",
+          "INTRO": "Olá! Preciso de ajuda para conectar o WhatsApp oficial."
+        },
+        "ENDERECO_DAS_MENSAGENS": "Endereço das mensagens: {endereco}"
+      },
+      "NUMERO": {
+        "TITULO": "Vamos conectar o seu WhatsApp",
+        "APOIO": "Leva uns dois minutos. No final você lê um QR Code com o celular.",
+        "PERGUNTA": "Qual número vai atender os clientes?",
+        "PERGUNTA_APOIO": "É o número que já está no WhatsApp do seu celular. Ele continua funcionando no celular normalmente.",
+        "TELEFONE": {
+          "ROTULO": "Número do WhatsApp",
+          "PAIS": "País do número",
+          "AJUDA": "Celular ou fixo, do Brasil ou de outro país. Digite o número inteiro, com o DDD.",
+          "FALTA": "Digite o número do WhatsApp inteiro, com o DDD.",
+          "INVALIDO": "Este número não é válido. Confira o país e o DDD. Celular do Brasil tem o 9 na frente."
+        },
+        "QUEM_RESPONDE": {
+          "ROTULO": "Quem responde as conversas deste número?",
+          "PESSOAS": "Pessoas da equipe",
+          "PESSOAS_TEXTO": "Vocês leem e respondem cada conversa.",
+          "IA": "Agente de IA",
+          "IA_TEXTO": "Um agente de IA responde por este número.",
+          "AJUDA": "Você pode mudar depois."
+        },
+        "NOME": {
+          "ROTULO": "Como este canal vai se chamar aqui dentro",
+          "EXEMPLO": "Ex.: Vendas, Suporte, Loja Centro",
+          "AJUDA": "Só a sua equipe vê este nome.",
+          "FALTA": "Dê um nome ao canal para continuar.",
+          "COM_IA": "Com agente de IA, o canal leva o número do WhatsApp como nome."
+        },
+        "CONTINUAR": "Continuar para o QR Code",
+        "NAO_LIGADO": {
+          "TITULO": "Sua conta ainda não tem o WhatsApp do celular liberado",
+          "TEXTO": "Só o nosso suporte libera. Toque em Pedir para liberar: abrimos um e-mail pronto, e a resposta chega no seu e-mail.",
+          "TEXTO_SEM_EMAIL": "Só o nosso suporte libera. Toque em Pedir para liberar.",
+          "BOTAO": "Pedir para liberar",
+          "TENTAR": "Já liberaram"
+        },
+        "SISTEMA_FORA": {
+          "TITULO": "Nosso sistema de conexão não respondeu",
+          "TEXTO": "O problema é do nosso lado, não do seu número. O que você digitou continua aqui. Toque em Continuar de novo daqui a um minuto. Se não der, peça ajuda ao nosso suporte."
+        },
+        "NAO_CRIOU": {
+          "TITULO": "Não deu para criar o canal agora",
+          "TEXTO": "O que você digitou continua aqui. Toque em Continuar de novo. Se acontecer outra vez, peça ajuda ao nosso suporte."
+        },
+        "REPETIDO": {
+          "ESTA_CONTA_TITULO": "Este número já tem um canal: {nome}",
+          "ESTA_CONTA_TEXTO": "Um número só funciona em um canal por vez. Abra o canal {nome} para conectar, ou use outro número.",
+          "ABRIR": "Abrir o canal {nome}",
+          "OUTRA_CONTA_TITULO": "Este número já está em um canal de outra conta",
+          "OUTRA_CONTA_TEXTO": "Um número só funciona em uma conta por vez. Peça ao nosso suporte para liberar. Depois da resposta, toque em Já liberaram.",
+          "OUTRO_SISTEMA_TITULO": "Este número está ligado em outro programa de atendimento",
+          "OUTRO_SISTEMA_TEXTO": "Só o nosso suporte consegue liberar. Peça por aqui. Depois da resposta, toque em Já liberaram.",
+          "JA_LIBERARAM": "Já liberaram",
+          "USAR_OUTRO": "Usar outro número"
+        }
+      },
+      "QR": {
+        "TITULO": "Agora, leia o QR Code com o celular",
+        "TITULO_OUTRO_NUMERO": "Agora, leia o QR Code com o outro celular",
+        "TITULO_CODIGO": "Digite este código no WhatsApp",
+        "TITULO_PREPARANDO": "Estamos preparando o seu WhatsApp",
+        "TITULO_GERAL": "Vamos conectar o seu WhatsApp",
+        "TITULO_CONECTOU": "Pronto, o WhatsApp conectou",
+        "CONTINUAR": "Continuar",
+        "IMAGEM": "QR Code para ler com o WhatsApp do celular",
+        "TEMPO": "Tempo para ler: cerca de {tempo}",
+        "DICA": "Leia pelo próprio WhatsApp, não pela câmera do celular.",
+        "PASSO_1": "Pegue o celular do número {numero} e abra o WhatsApp.",
+        "PASSO_1_SEM_NUMERO": "Pegue o celular deste WhatsApp e abra o WhatsApp.",
+        "PASSO_1_OUTRO": "Pegue o celular do outro número e abra o WhatsApp.",
+        "PASSO_2": "No Android, toque nos três pontinhos, no alto. No iPhone, toque em Configurações, embaixo. Depois, toque em Aparelhos conectados.",
+        "PASSO_3": "Toque em Conectar um aparelho e aponte o celular para o QR Code.",
+        "MESMO_CELULAR": {
+          "PERGUNTA": "Este WhatsApp está neste mesmo celular?",
+          "TEXTO": "Ele não consegue ler a própria tela.",
+          "BOTAO": "Conectar com um código para digitar",
+          "SEM_CODIGO": "Para ler o QR Code, entre no painel por um computador, abra Canais de atendimento e toque em Conectar no canal {nome}."
+        },
+        "MOSTRAR": "Mostrar o QR Code",
+        "MOSTRAR_OUTRO": "Mostrar outro QR Code",
+        "DESISTIR_OUTRO": "Desistir do outro número",
+        "VOLTAR": "Voltar",
+        "SEM_CELULAR": {
+          "PERGUNTA": "Sem o celular agora?",
+          "ACAO": "Continuar e ler o QR Code depois",
+          "PERGUNTA_PRESO": "Quer seguir enquanto isso?"
+        },
+        "NUMERO_ERRADO": {
+          "PERGUNTA": "Digitou o número errado?",
+          "ACAO": "Apagar este canal e começar de novo"
+        },
+        "CODIGO": {
+          "ROTULO": "Código para digitar no WhatsApp",
+          "PASSO_1": "No celular do número {numero}, abra o WhatsApp.",
+          "PASSO_1_SEM_NUMERO": "No celular deste WhatsApp, abra o WhatsApp.",
+          "PASSO_2": "No Android, toque nos três pontinhos, no alto. No iPhone, toque em Configurações, embaixo. Depois, toque em Aparelhos conectados e em Conectar um aparelho.",
+          "PASSO_3": "Toque em Conectar com número de telefone e digite o código acima.",
+          "OUTRO": "Gerar outro código",
+          "VOLTAR_AO_QR": "Ler o QR Code com outro aparelho",
+          "NAO_DEU_TITULO": "Não deu para gerar o código.",
+          "NAO_DEU_CELULAR": "Para ler o QR Code, entre no painel por um computador, abra Canais de atendimento e toque em Conectar no canal {nome}. O canal continua criado.",
+          "NAO_DEU_COMPUTADOR": "Leia o QR Code com o celular. O canal continua criado.",
+          "COPIAR": "Copiar o código",
+          "COPIADO": "Código copiado",
+          "FICA_AQUI": "O código continua nesta tela: volte aqui quantas vezes precisar. Se gerar outro, o anterior para de valer.",
+          "TENTAR_DE_NOVO": "Tentar o código de novo"
+        },
+        "VENCEU": {
+          "TITULO": "O QR Code venceu",
+          "TEXTO": "O tempo para ler acabou. Deixe o WhatsApp do celular aberto em Aparelhos conectados e toque no botão.",
+          "SELO": "Venceu"
+        },
+        "NAO_CONECTADO": {
+          "TITULO": "O WhatsApp ainda não está conectado",
+          "TEXTO": "Deixe o WhatsApp do celular aberto em Aparelhos conectados e toque no botão."
+        },
+        "ERRADO": {
+          "TITULO": "O QR Code foi lido pelo celular errado",
+          "TEXTO": "Aquele celular não ficou conectado aqui, e o WhatsApp dele continua normal. Pegue o celular do número {numero} e toque no botão."
+        },
+        "OUTRO_NUMERO": {
+          "TITULO": "Este não é o número do canal",
+          "TEXTO": "Foi de propósito? Toque em Continuar. Foi sem querer? Pegue o celular do número {numero} e toque em Conectar o celular certo.",
+          "TEXTO_NO_CANAL": "Este canal é do número {numero}. Pegue o celular desse número e toque em Conectar o celular certo. As mensagens do número conectado agora não entram aqui.",
+          "CONECTADO": "Conectado agora",
+          "DO_CANAL": "Número deste canal",
+          "CERTO": "Conectar o celular certo",
+          "DE_PROPOSITO": "Foi de propósito. Continuar",
+          "NAO_DEU": "Não conseguimos preparar o QR Code. A tela continua tentando sozinha a cada minuto."
+        },
+        "VERIFICANDO": "Verificando a conexão",
+        "PREPARANDO_QR": {
+          "TITULO": "Preparando o QR Code",
+          "TEXTO": "Leva alguns segundos. Deixe o WhatsApp do celular aberto em Aparelhos conectados.",
+          "DEMORA": "Já recomeçamos sozinhos e ainda não ficou pronto. A tela continua tentando."
+        },
+        "CONECTANDO": {
+          "TITULO": "Conectando",
+          "TEXTO": "Leva alguns segundos. Deixe o WhatsApp do celular aberto.",
+          "DEMORA": "Está demorando mais que o normal. Deixe o WhatsApp do celular aberto. Já recomeçamos sozinhos uma vez."
+        },
+        "RECOMECAR": "Recomeçar a conexão",
+        "CONTINUA_CRIADO": "O canal continua criado.",
+        "QR_DEMORANDO": {
+          "TITULO": "O QR Code está demorando",
+          "COM_CODIGO": "Conecte com um código, sem precisar do QR Code.",
+          "SEM_CODIGO": "Já pedimos outro QR Code sozinhos e ele não chegou. A tela continua tentando.",
+          "TENTAR": "Tentar o QR Code de novo"
+        },
+        "USAR_CODIGO": "Conectar com um código para digitar",
+        "SISTEMA_FORA": {
+          "TEXTO": "Não é o seu celular nem o seu número: nosso sistema de conexão não respondeu. Pode seguir: depois, toque em Conectar no canal {nome}, em Canais de atendimento. Se ficar aqui, esta tela tenta de novo sozinha a cada minuto."
+        },
+        "NAO_DEU": {
+          "TEXTO": "Não conseguimos preparar o QR Code. Pode seguir: depois, toque em Conectar no canal {nome}, em Canais de atendimento. Se ficar aqui, esta tela tenta de novo sozinha a cada minuto."
+        },
+        "TENTAR_AGORA": "Tentar agora",
+        "ENQUANTO_ISSO": "Continuar para quem atende",
+        "SEM_RESPOSTA": {
+          "TITULO": "Não conseguimos falar com o seu WhatsApp agora",
+          "TEXTO": "Estamos tentando de novo sozinhos. Toque no botão para ver o QR Code, ou siga e conecte depois."
+        },
+        "NOSSO_LADO": {
+          "TITULO": "O problema é do nosso lado",
+          "TEXTO": "Não é o seu celular nem o seu número. Estamos resolvendo. Pode seguir: depois, toque em Conectar no canal {nome}, em Canais de atendimento. Se ficar aqui, esta tela muda sozinha quando estiver pronto."
+        },
+        "PREPARANDO": {
+          "TITULO": "Você não precisa fazer nada agora",
+          "TEXTO": "Seu canal já foi criado. Estamos deixando a conexão pronta, e o nosso suporte já foi avisado. O WhatsApp do seu celular continua funcionando normal. Pode seguir: depois, toque em Conectar no canal {nome}, em Canais de atendimento. Se ficar aqui, esta tela muda sozinha quando estiver pronto."
+        },
+        "OUTRA_PESSOA": {
+          "COM_NOME": "{nome} está conectando este WhatsApp agora",
+          "SEM_NOME": "Outra pessoa está conectando este WhatsApp agora",
+          "TEXTO": "Você não precisa fazer nada. Esta tela mostra quando terminar."
+        },
+        "SEM_ACESSO": {
+          "TITULO": "O canal foi apagado ou tiraram o seu acesso",
+          "TEXTO": "Quem cuida dos canais na sua empresa pode liberar de novo."
+        },
+        "IR_PARA_CANAIS": "Ir para Canais de atendimento",
+        "PRESO": {
+          "OUTRO_CANAL_TITULO": "Este número já está no canal {outro}",
+          "OUTRO_CANAL_TEXTO": "Um número só funciona em um canal por vez, e este já é do canal {outro}. Use o canal {outro}. Se você criou este canal novo por engano, pode apagar.",
+          "OUTRO_CANAL_PEDIR": "Um número só funciona em um canal por vez, e este já é do canal {outro}. Peça a quem cuida dos canais para ver o canal {outro}. Se você criou este canal novo por engano, pode apagar.",
+          "ABRIR": "Abrir o canal {outro}",
+          "OUTRA_CONTA_TITULO": "Este número está em um canal de outra conta",
+          "OUTRA_CONTA_TEXTO": "Um número só funciona em uma conta por vez. Se a outra conta é sua:",
+          "JA_APAGUEI": "Já apaguei, conferir",
+          "OUTRO_SISTEMA_TITULO": "Este número está ligado em outro programa de atendimento",
+          "OUTRO_SISTEMA_TEXTO": "Ele não está só no WhatsApp do celular: outro programa também usa este número, e só o nosso suporte consegue soltar.",
+          "CONFERE_SOZINHA": "Com esta tela aberta, o QR Code aparece aqui sozinho assim que o número for liberado.",
+          "NAO_CONFERE_TITULO": "Não dá para conectar este canal por aqui",
+          "NAO_CONFERE_TEXTO": "O WhatsApp gravado neste canal precisa ser conferido pelo nosso suporte.",
+          "APAGAR_ESTE": "Apagar o canal {nome}",
+          "OUTRA_CONTA_PASSO_1": "Entre na outra conta (o nome da empresa fica no alto do menu).",
+          "OUTRA_CONTA_PASSO_2": "Em Canais de atendimento, apague o canal deste número. As conversas dele somem junto.",
+          "OUTRA_CONTA_PASSO_3": "Volte aqui e toque em Já apaguei, conferir.",
+          "OUTRA_CONTA_NAO_E_SUA": "A outra conta não é sua? Peça ajuda ao nosso suporte."
+        },
+        "TITULO_OUTRO_CONECTOU": "Outro número conectou",
+        "TITULO_BLOQUEADO": "O WhatsApp bloqueou este número",
+        "TITULO_SEM_ACESSO": "Você não pode mais abrir este canal",
+        "CONECTOU_AGORA": "Agora, escolha quem atende"
+      },
+      "BLOQUEIO": {
+        "SOZINHA_COM_PRAZO": "Depois, o canal volta sozinho. Não precisa ler QR Code.",
+        "SOZINHA_SEM_PRAZO": "Não precisa ler QR Code. Quando o WhatsApp liberar, o canal volta sozinho.",
+        "VENCEU": "O WhatsApp disse que o bloqueio acabava {quando}. Já estamos conferindo se ele liberou. O canal volta sozinho.",
+        "PECA_PARA": "Peça para {nomes} conectar outro número neste canal.",
+        "PECA_AO_ADMIN": "Peça para quem cuida do canal conectar outro número nele.",
+        "CONFIRMAR_TITULO": "Conectar outro número neste canal?",
+        "CONFIRMAR_AJUDA": "Você vai ler um QR Code com o WhatsApp do outro celular. Daí em diante, este canal manda e recebe mensagens pelo número novo, e os clientes vão ver esse número.",
+        "CONFIRMAR_ANTIGO": "Ao tocar em \"Sim\", o número {numero} sai deste canal. Quando o bloqueio acabar, ele não volta sozinho, mesmo se você desistir do outro número. Para voltar a ele, conecte ele de novo nesta tela.",
+        "CONFIRMAR_ANTIGO_SEM_NUMERO": "Ao tocar em \"Sim\", o número antigo sai deste canal. Quando o bloqueio acabar, ele não volta sozinho, mesmo se você desistir do outro número. Para voltar a ele, conecte ele de novo nesta tela.",
+        "SAIU_COM_PRAZO": "O número {numero} saiu deste canal e não volta sozinho. Quando o bloqueio acabar, {quando}, esta tela mostra o QR Code para conectar ele de novo.",
+        "SAIU_SEM_PRAZO": "O número {numero} saiu deste canal e não volta sozinho. Quando o WhatsApp liberar o número, toque em \"Conectar o número antigo de novo\".",
+        "SAIU_MEMBRO": "O número {numero} saiu deste canal e não volta sozinho. Peça para {nomes} conectar ele de novo neste canal.",
+        "QUEM_GERENCIA": "quem cuida do canal",
+        "SEGUIR": "Continuar para quem atende",
+        "ATE": "Bloqueado até {quando}"
+      },
+      "QUEM": {
+        "TITULO": "Quem vai atender por este número?",
+        "APOIO": "Só quem você marcar vê e responde as conversas deste WhatsApp.",
+        "TITULO_IA": "Quem da equipe acompanha as conversas?",
+        "APOIO_IA": "O agente de IA responde. Quem você marcar aqui vê as conversas deste número e pode entrar nelas.",
+        "TITULO_SO_EU": "Por enquanto, você atende por este número",
+        "CONECTOU": {
+          "TITULO": "O WhatsApp conectou",
+          "TEXTO": "As mensagens novas já aparecem aqui. As antigas você traz depois, se quiser."
+        },
+        "NAO_CONECTOU": {
+          "TITULO": "O WhatsApp ainda não está conectado",
+          "TEXTO": "Você pode deixar a equipe escolhida agora. Depois é só ler o QR Code.",
+          "TEXTO_PARADA": "Você pode deixar a equipe escolhida agora. No fim, mostramos o que falta para conectar.",
+          "TITULO_BLOQUEADO": "O WhatsApp bloqueou este número",
+          "TEXTO_BLOQUEADO": "Você pode deixar a equipe escolhida agora. No fim, mostramos o que fazer com o bloqueio."
+        },
+        "MARQUE": "Marque as pessoas",
+        "MARQUE_APOIO": "Seu nome já vem marcado.",
+        "TODAS": "Todas as pessoas da equipe",
+        "VOCE": "Você ({nome})",
+        "PAPEL": {
+          "ADMIN": "Vê tudo. Com a marca, pode receber conversas",
+          "ATENDENTE": "Atende"
+        },
+        "FALTA_ALGUEM": "Falta alguém? Depois de convidar a pessoa para a equipe, marque ela nas configurações deste canal.",
+        "SO_VOCE": "A única pessoa da equipe, por enquanto",
+        "SO_EU_DEPOIS": "Quando tiver mais gente na equipe, marque quem atende nas configurações deste canal.",
+        "CONTINUAR": "Continuar",
+        "NINGUEM": "Marque pelo menos uma pessoa para continuar.",
+        "BUSCANDO": "Buscando as pessoas da equipe…",
+        "NAO_BUSCOU": {
+          "TITULO": "Não deu para buscar as pessoas da equipe",
+          "TEXTO": "O canal continua criado. Toque em Tentar de novo. Se não der, você pode escolher depois ou pedir ajuda ao nosso suporte.",
+          "BOTAO": "Tentar de novo",
+          "DEPOIS": "Escolher depois"
+        },
+        "NAO_SALVOU": {
+          "TITULO": "Não deu para salvar quem atende",
+          "TEXTO": "Suas marcações continuam aqui. Toque em Tentar de novo.",
+          "BOTAO": "Tentar de novo"
+        },
+        "OFICIAL": {
+          "CONECTOU": {
+            "TITULO": "WhatsApp oficial conectado",
+            "TEXTO": "O número já está ligado à sua conta. As mensagens novas dos clientes chegam aqui."
+          },
+          "CONFERIU": {
+            "TITULO": "Os dados da Twilio conferem",
+            "TEXTO": "O número foi ligado à sua conta. No fim, mostramos um passo que só dá para fazer no painel da Twilio."
+          },
+          "FALTA_REGISTRO": {
+            "TITULO": "Falta concluir o cadastro do número",
+            "TEXTO": "Você pode deixar a equipe escolhida agora. No fim, mostramos como concluir."
+          }
+        }
+      },
+      "PRONTO": {
+        "TITULO": "Pronto. Seu WhatsApp já atende por aqui",
+        "APOIO": "As próximas mensagens dos clientes chegam em Conversas.",
+        "FALTA": {
+          "TITULO": "Quase lá. Falta ler o QR Code",
+          "APOIO": "O canal está criado. Falta só ler o QR Code.",
+          "AVISO_TITULO": "Leia o QR Code com o celular",
+          "AVISO_TEXTO": "Enquanto isso, as mensagens não chegam aqui. Quando estiver com o celular, toque em Ler o QR Code agora.",
+          "LER_AGORA": "Ler o QR Code agora",
+          "IR_CANAIS": "Ir para Canais de atendimento",
+          "APOIO_DOIS": "O canal está criado. Faltam dois passos: ler o QR Code e escolher quem atende."
+        },
+        "PARADA": {
+          "TITULO": "O WhatsApp deste canal ainda não conectou",
+          "AVISO_TITULO": "Enquanto isso, as mensagens não chegam aqui",
+          "AVISO_TEXTO": "Não precisa ler o QR Code. Toque em Ver o que falta: lá diz se é algo com você ou com a gente, e o que fazer.",
+          "VER": "Ver o que falta",
+          "APOIO": "O canal está criado. O WhatsApp ainda não conectou, e ler o QR Code não resolve.",
+          "APOIO_DOIS": "O canal está criado. Falta o WhatsApp conectar e escolher quem atende."
+        },
+        "RESUMO": {
+          "CANAL": "Canal",
+          "NUMERO": "Número",
+          "QUEM": "Quem atende",
+          "VOCE": "Você",
+          "NINGUEM": "Ninguém marcado ainda"
+        },
+        "VER_CONVERSAS": "Ver as conversas",
+        "OUTRO_CANAL": "Adicionar outro canal",
+        "SE_QUISER": "Se quiser, já dá para",
+        "PROXIMOS": {
+          "TESTE": {
+            "TITULO": "Fazer um teste",
+            "TEXTO": "De outro celular, mande um \"oi\" para {numero} e veja chegar em Conversas."
+          },
+          "ANTIGAS": {
+            "TITULO": "Trazer as conversas antigas",
+            "TEXTO": "Escolha o que vem do celular para cá."
+          },
+          "AJUSTAR": {
+            "TITULO": "Ajustar o canal",
+            "TEXTO": "Horário de atendimento, saudação e nome."
+          },
+          "MODELO": {
+            "TITULO": "Criar uma mensagem pronta",
+            "TEXTO": "Para falar primeiro com um cliente que não escreve há mais de um dia, o WhatsApp pede uma mensagem pronta, aprovada antes."
+          }
+        },
+        "SEM_EQUIPE": {
+          "TITULO": "Quase lá. Falta escolher quem atende",
+          "APOIO": "O WhatsApp está conectado e as mensagens já chegam.",
+          "AVISO_TITULO": "Ninguém da equipe está marcado neste canal",
+          "AVISO_TEXTO": "Enquanto isso, só quem administra a conta vê as conversas dele.",
+          "ESCOLHER": "Escolher quem atende"
+        },
+        "BLOQUEADO": {
+          "TITULO": "O WhatsApp bloqueou este número",
+          "AVISO_TITULO": "Enquanto isso, as mensagens não chegam aqui",
+          "AVISO_TEXTO": "Toque em Ver o que fazer para saber até quando vai o bloqueio e como resolver.",
+          "VER": "Ver o que fazer",
+          "APOIO": "O canal está criado. As mensagens só chegam depois que o bloqueio acabar.",
+          "APOIO_DOIS": "O canal está criado. Falta resolver o bloqueio e escolher quem atende."
+        },
+        "OFICIAL": {
+          "REGISTRO": {
+            "TITULO": "Quase lá. Falta concluir o cadastro do número",
+            "APOIO": "O canal está criado. O Facebook ainda pede para concluir o cadastro do número.",
+            "APOIO_DOIS": "O canal está criado. Faltam dois passos: concluir o cadastro do número e escolher quem atende.",
+            "TITULO_SUPORTE": "Quase lá. Falta a Meta liberar o número",
+            "APOIO_SUPORTE": "O canal está criado. Essa parte não depende de você: o suporte resolve com a Meta.",
+            "APOIO_SUPORTE_DOIS": "O canal está criado. A liberação do número não depende de você: o suporte resolve com a Meta. Falta você escolher quem atende.",
+            "AVISO_TITULO": "Enquanto isso, as mensagens não chegam aqui",
+            "AVISO_TEXTO": "Falta entrar com o Facebook da empresa de novo. Leva um minuto.",
+            "VER": "Concluir o cadastro",
+            "JANELA_TITULO": "Termine na janela do Facebook",
+            "JANELA_TEXTO": "Quando você terminar lá, esta tela segue sozinha.",
+            "CONCLUINDO_TITULO": "Concluindo o cadastro do número",
+            "CONCLUINDO_TEXTO": "O Facebook liberou. Não feche esta tela.",
+            "FECHOU_TITULO": "A janela do Facebook fechou antes do fim",
+            "FECHOU_TEXTO": "Nada mudou no canal. Dá para abrir a janela de novo.",
+            "FALHOU_TITULO": "O cadastro do número não foi concluído",
+            "FALHOU_TEXTO": "O mais comum: o Facebook que entrou não é o de quem cuida da empresa. Tente de novo com o Facebook certo.",
+            "VER_RESPOSTA": "Ver o que o Facebook respondeu",
+            "SUPORTE_TEXTO": "O e-mail para o suporte abre pronto, com os dados do canal. É só enviar.",
+            "SEM_FACEBOOK_TITULO": "A janela do Facebook não carregou",
+            "SEM_FACEBOOK_TEXTO": "Confira a internet e tente de novo. Se não abrir, use outro navegador, como o Google Chrome.",
+            "LISTA_TITULO": "Esta tela não se atualizou sozinha",
+            "LISTA_TEXTO": "Seu cadastro já está salvo.",
+            "ATUALIZAR": "Atualizar a tela",
+            "AINDA_PEDE_TITULO": "O Facebook aceitou, mas a Meta ainda não liberou o número",
+            "AINDA_PEDE_TEXTO": "Entrar de novo não resolve. O e-mail para o suporte abre pronto, com os dados do canal. É só enviar.",
+            "LISTA_TITULO_TELA": "Quase lá. Só falta atualizar a tela",
+            "LISTA_APOIO": "O cadastro do número foi concluído.",
+            "LISTA_ATUALIZANDO_TITULO": "Atualizando a tela",
+            "LISTA_ATUALIZANDO_TEXTO": "Leva poucos segundos. Seu cadastro continua salvo.",
+            "LISTA_TEXTO_DE_NOVO": "Tentamos de novo e a tela não atualizou. Seu cadastro continua salvo. O e-mail para o suporte abre pronto, com os dados do canal. É só enviar."
+          },
+          "DO_APLICATIVO": {
+            "TITULO": "As conversas do WhatsApp Business do celular estão chegando",
+            "TEXTO": "Pode levar alguns minutos. Abra o WhatsApp Business no celular pelo menos a cada 14 dias: parado por mais tempo, ele se desliga daqui."
+          },
+          "TWILIO": {
+            "TITULO": "Falta um passo para receber mensagens",
+            "APOIO": "Você já consegue enviar. As mensagens dos clientes só chegam aqui depois deste passo.",
+            "COLE": {
+              "TITULO": "Cole este endereço no painel da Twilio",
+              "TEXTO": "No número do WhatsApp, no campo \"When a message comes in\". Depois salve lá.",
+              "COPIAR": "Copiar",
+              "COPIADO": "Copiado",
+              "COPIADO_TEXTO": "Endereço copiado. Agora cole no painel da Twilio."
+            },
+            "SEM_ENDERECO": {
+              "TITULO": "Não achamos o endereço para colar na Twilio",
+              "TEXTO": "O canal está criado, mas sem este endereço as mensagens dos clientes não chegam. Peça ajuda ao suporte: eles mandam o endereço certo."
+            },
+            "JA_COLEI": "Já colei. Fazer um teste",
+            "TESTE": {
+              "TITULO": "Vamos ver se as mensagens chegam",
+              "APOIO": "É o jeito de ter certeza de que o passo deu certo.",
+              "PASSO_1": "De outro celular, mande um \"oi\" para {numero}.",
+              "PASSO_2": "Abra Conversas. A mensagem deve aparecer em alguns segundos.",
+              "ABRIR": "Abrir Conversas",
+              "NAO_CHEGOU": "Não chegou. Ver o passo de novo"
+            },
+            "NAO_CHEGOU": {
+              "TITULO": "A mensagem não chegou. Confira o endereço na Twilio",
+              "TEXTO": "No painel da Twilio, o endereço abaixo precisa estar colado em \"When a message comes in\", e salvo. Confira, salve e faça o teste de novo."
+            },
+            "TESTE_DE_NOVO": "Já conferi. Testar de novo"
+          },
+          "ENDERECO": {
+            "TITULO": "Quase lá. Falta a Meta confirmar o endereço das mensagens",
+            "APOIO": "O canal está criado e já envia mensagens.",
+            "APOIO_DOIS": "O canal está criado e já envia mensagens. Faltam dois passos: a Meta confirmar o endereço das mensagens e você escolher quem atende.",
+            "AVISO_TITULO": "Enquanto isso, as mensagens dos clientes não chegam aqui",
+            "AVISO_TEXTO": "Se continuar assim, o e-mail para o suporte abre pronto, com os dados do canal. É só enviar.",
+            "CONFERINDO_TITULO": "Conferindo com a Meta",
+            "CONFERINDO_TEXTO": "Leva poucos segundos. Não feche esta tela.",
+            "CONFERIR": "Conferir de novo",
+            "VER_RESPOSTA": "Ver o que a Meta respondeu",
+            "AVISO_TEXTO_DE_NOVO": "Conferimos agora e a Meta ainda não confirmou. O e-mail para o suporte abre pronto, com os dados do canal. É só enviar."
+          }
+        }
+      },
+      "OFICIAL": {
+        "TITULO": "Conecte o WhatsApp da sua empresa",
+        "VOLTAR_AO_FACEBOOK": "Entrar com o Facebook",
+        "VER_CANAIS": "Ir para Canais de atendimento",
+        "TENTAR_DE_NOVO": "Tentar de novo",
+        "INICIO": {
+          "APOIO": "Você entra com o Facebook e escolhe o número. O resto a gente configura.",
+          "ENTRE": "Entre com o Facebook da empresa",
+          "QUEM": "Use o Facebook de quem cuida da página ou dos anúncios da empresa.",
+          "ABRE": "Abre uma janela do Facebook, aqui mesmo.",
+          "ESCOLHE": "Você escolhe a empresa e o número de WhatsApp.",
+          "VOLTA": "A janela fecha e você volta para cá, já conectado.",
+          "BOTAO": "Continuar com o Facebook"
+        },
+        "ANTES": {
+          "TITULO": "Antes de continuar, veja onde este número está hoje:",
+          "BUSINESS": {
+            "PERGUNTA": "No WhatsApp Business do celular?",
+            "RESPOSTA": "Ele continua funcionando lá, e as conversas dos últimos 6 meses podem vir para cá. Só as listas de transmissão e as mensagens temporárias param."
+          },
+          "COMUM": {
+            "PERGUNTA": "No WhatsApp comum?",
+            "RESPOSTA": "Antes, instale o WhatsApp Business no celular e entre nele com este número. Se o Facebook pedir para apagar a conta do WhatsApp, não apague: as conversas se perdem."
+          },
+          "NOVO": {
+            "PERGUNTA": "Nunca teve WhatsApp?",
+            "RESPOSTA": "Na janela do Facebook, chega um código por SMS ou por ligação."
+          },
+          "USAR_O_DO_CELULAR": "Prefere não mexer no número? Use o WhatsApp do celular"
+        },
+        "JANELA": {
+          "TITULO_DA_TELA": "Termine na janela do Facebook",
+          "APOIO": "Esta tela fica esperando por você.",
+          "AVISO_TITULO": "Esperando você escolher o número",
+          "AVISO_TEXTO": "A janela do Facebook abriu. Escolha o número lá. Quando você terminar, esta tela segue sozinha.",
+          "NAO_VE": "Não está vendo a janela? Ela pode ter ficado atrás desta tela."
+        },
+        "CONECTANDO": {
+          "TITULO_DA_TELA": "Conectando o número",
+          "APOIO": "Leva alguns segundos.",
+          "AVISO_TITULO": "Ligando o número à sua conta",
+          "AVISO_TEXTO": "O Facebook já liberou. Não feche esta tela."
+        },
+        "CONFERINDO": {
+          "APOIO": "Você fez a sua parte. Falta a confirmação chegar.",
+          "AVISO_TITULO": "Conferindo com o Facebook",
+          "AVISO_TEXTO": "Leva até um minuto. Se o número já foi conectado, esta tela segue em frente sem você tocar em nada."
+        },
+        "NAO_CONFIRMOU": {
+          "APOIO": "Você não perdeu nada. Dá para tentar de novo.",
+          "AVISO_TITULO": "O Facebook não confirmou a conexão",
+          "AVISO_TEXTO": "Tente de novo. Se o número já estiver conectado, avisamos em vez de criar outro canal.",
+          "BOTAO": "Tentar de novo"
+        },
+        "FECHOU": {
+          "APOIO": "Nada foi criado. É só abrir de novo.",
+          "AVISO_TITULO": "A janela do Facebook fechou antes do fim",
+          "AVISO_TEXTO": "Se a janela nem apareceu, o navegador pode ter bloqueado. Procure o aviso de janela bloqueada perto do endereço do site e escolha permitir.",
+          "BOTAO": "Abrir a janela de novo",
+          "SEM_FACEBOOK": "Não tem o Facebook da empresa? Peça a quem cuida da página para entrar aqui e fazer este passo."
+        },
+        "FALHOU": {
+          "APOIO": "Nada foi criado. Você pode tentar de novo.",
+          "AVISO_TITULO": "Não deu para conectar este número",
+          "AVISO_TEXTO": "O Facebook não liberou a conexão. O mais comum: o Facebook que entrou não é o de quem cuida da página ou dos anúncios da empresa. Ao tentar de novo, se a janela abrir já no seu Facebook, saia dele lá mesmo e entre com o Facebook certo.",
+          "VER_RESPOSTA": "Ver o que o Facebook respondeu"
+        },
+        "NAO_TERMINOU": {
+          "APOIO": "Nada foi criado. Você pode tentar de novo.",
+          "AVISO_TITULO": "O Facebook liberou, mas a conexão não terminou aqui",
+          "AVISO_TEXTO": "Tente de novo: a janela abre outra vez e você escolhe o mesmo número. Se acontecer de novo, peça ajuda ao suporte.",
+          "VER_RESPOSTA": "Ver o que aconteceu"
+        },
+        "REPETIDO": {
+          "APOIO": "Nada foi criado.",
+          "AVISO_TITULO": "O número {numero} já está conectado em um canal",
+          "AVISO_TITULO_SEM_NUMERO": "Este número já está conectado em um canal",
+          "OUTRO_NUMERO": "Escolher outro número",
+          "ABRIR_O_CANAL": "Abrir o canal {nome}",
+          "AVISO_TEXTO_DESTA_CONTA": "Ele já está no canal {nome}, nesta conta. Abra o canal para usar, ou escolha outro número no Facebook.",
+          "AVISO_TEXTO_OUTRA_CONTA": "Não achamos este número nos canais desta conta: ele deve estar ligado em outra conta. O suporte confere e libera para você."
+        },
+        "SEM_FACEBOOK": {
+          "APOIO": "Falta a janela do Facebook carregar.",
+          "AVISO_TITULO": "A janela do Facebook não carregou",
+          "AVISO_TEXTO": "Confira a internet e toque em Carregar de novo. Se não abrir, tente em outro navegador, como o Google Chrome, ou peça ajuda ao suporte.",
+          "BOTAO": "Carregar de novo"
+        },
+        "FORA_DO_AR": {
+          "APOIO": "O caminho pelo Facebook está fora do ar agora.",
+          "AVISO_TITULO": "Por enquanto, não dá para entrar com o Facebook",
+          "AVISO_TEXTO": "O problema é do lado do Facebook, não do seu. Enquanto ele não volta, dá para começar pelo WhatsApp do celular ou pedir ajuda ao suporte.",
+          "USAR_O_DO_CELULAR": "Usar o WhatsApp do celular por enquanto"
+        },
+        "OUTRO_JEITO": {
+          "BOTAO": "Conectar de outro jeito",
+          "APOIO": "Só para quem já tem os dados em mãos. Na dúvida, use o botão do Facebook.",
+          "META": {
+            "TITULO": "Já tenho os dados da Meta",
+            "TEXTO": "Para quem tem um aplicativo no painel da Meta para desenvolvedores, ou alguém técnico que cuida disso."
+          },
+          "TWILIO": {
+            "TITULO": "Meu número é da Twilio",
+            "TEXTO": "Para quem contratou o WhatsApp pela Twilio."
+          }
+        },
+        "META": {
+          "TITULO": "Conectar com os dados da Meta",
+          "APOIO": "Para quem já criou o aplicativo na Meta, a empresa do Facebook. Os nomes dos campos são os mesmos da tela da Meta.",
+          "FORA_DO_AR": {
+            "TITULO": "O caminho pelo Facebook está fora do ar agora",
+            "TEXTO": "Por aqui só conecta o número que já usa o WhatsApp oficial. Número que está no WhatsApp Business do celular precisa esperar o Facebook voltar."
+          }
+        },
+        "TWILIO": {
+          "TITULO": "Conectar o número da Twilio",
+          "APOIO": "Para quem contratou o WhatsApp pela Twilio. Os dados estão no painel de lá.",
+          "COPIE": "Copie da Twilio e cole aqui",
+          "COPIE_APOIO": "Os nomes abaixo são os mesmos do painel da Twilio.",
+          "NOME": {
+            "ROTULO": "Nome do canal",
+            "EXEMPLO": "Ex.: Vendas",
+            "AJUDA": "Só a sua equipe vê este nome.",
+            "FALTA": "Dê um nome ao canal."
+          },
+          "TELEFONE": {
+            "ROTULO": "Número do WhatsApp na Twilio",
+            "PAIS": "País do número",
+            "AJUDA": "O número que a Twilio deu para o WhatsApp.",
+            "FALTA": "Digite o número completo, com o DDD."
+          },
+          "ACCOUNT_SID": {
+            "ROTULO": "Account SID",
+            "EXEMPLO": "Começa com AC"
+          },
+          "AUTH_TOKEN": {
+            "ROTULO": "Auth Token",
+            "ROTULO_API_KEY": "API Key Secret",
+            "EXEMPLO": "Fica ao lado do Account SID"
+          },
+          "SERVICO": {
+            "TITULO": "Usar um Messaging Service",
+            "TEXTO": "Se a Twilio envia por um Messaging Service, o número fica nele e aqui vai o código do serviço.",
+            "ROTULO": "Messaging Service SID",
+            "EXEMPLO": "Começa com MG"
+          },
+          "API_KEY": {
+            "TITULO": "Entrar com uma API Key",
+            "TEXTO": "Para quem não usa o Auth Token principal da conta da Twilio.",
+            "ROTULO": "API Key SID",
+            "EXEMPLO": "Começa com SK"
+          },
+          "MAIS_OPCOES": "Mais opções da Twilio",
+          "FALTA_CAMPO": "Copie este dado do painel da Twilio.",
+          "FALTA_ALGUM": "Falta preencher os campos marcados.",
+          "NAO_CRIOU": {
+            "TITULO": "A Twilio não aceitou estes dados",
+            "TEXTO": "Confira no painel da Twilio se o Account SID e o Auth Token foram copiados inteiros, e toque em Conferir e continuar de novo.",
+            "VER_RESPOSTA": "Ver o que a Twilio respondeu"
+          },
+          "CONTINUAR": "Conferir e continuar"
+        },
+        "META_PARTE": "Parte {atual} de {total}",
+        "MANUAL": {
+          "DETAILS": {
+            "PHONE_ID_LABEL": "ID do número de telefone",
+            "WABA_PLACEHOLDER": "Cole o ID da conta do WhatsApp Business",
+            "PHONE_ID_PLACEHOLDER": "Cole o ID do número de telefone"
+          },
+          "REVIEW": {
+            "TITLE": "Dê um nome ao canal",
+            "DESCRIPTION": "Confira o número e escolha como sua equipe vai ver este canal.",
+            "PHONE_ID": "ID do número de telefone",
+            "INBOX_NAME": "Nome do canal",
+            "INBOX_NAME_HELP": "Sugerimos o nome da empresa na Meta. Você pode trocar."
+          },
+          "VERIFY": {
+            "TITLE": "Conferindo a conexão",
+            "DESCRIPTION": "Conferimos com a Meta se o número já manda e recebe mensagens. Leva poucos segundos.",
+            "NUMBER_ACCESS": "Número",
+            "TEMPLATE_ACCESS": "Mensagens prontas",
+            "CALLBACK": "Mensagens que chegam",
+            "WEBHOOK_URL": "Endereço que recebe as mensagens da Meta",
+            "COMPLETE": "Certo",
+            "PENDING": "Conferindo…",
+            "MISSING": "Ainda não",
+            "SUCCESS": "O número está conectado. Falta escolher quem atende.",
+            "SUCESSO_TITULO": "O número está conectado",
+            "SUCESSO_APOIO": "Falta só escolher quem atende."
+          },
+          "ACTIONS": {
+            "CONNECT": "Criar o canal",
+            "RETRY_WEBHOOK": "Conferir de novo",
+            "CONTINUE": "Continuar"
+          },
+          "NAO_CHEGAM": {
+            "TITULO": "As mensagens ainda não chegam aqui",
+            "TEXTO": "O número está conectado, mas a Meta ainda não confirmou o endereço que recebe as mensagens. Toque em Conferir de novo. Se continuar assim, peça ajuda ao suporte: ele resolve com você.",
+            "VER_RESPOSTA": "Ver o que a Meta respondeu",
+            "TITULO_DA_TELA": "Falta a Meta confirmar o endereço",
+            "APOIO": "O número já envia. As mensagens dos clientes ainda não chegam aqui.",
+            "CONTINUAR": "Continuar mesmo assim"
+          },
+          "NUMBER": {
+            "ITEM_5": "Confirme o número com o código que chega por SMS ou por ligação."
+          }
+        }
+      }
+    },
+    "CANAL": {
+      "CONVERSAS_CURTO": "Conversas",
+      "MENU": {
+        "ROTULO": "Partes do canal",
+        "TROCAR": "Menu",
+        "OUTRA_VERMELHO": "outra parte precisa de você",
+        "OUTRA_AMBAR": "outra parte tem um aviso para ver",
+        "MOTIVO_VERMELHO": "Precisa de você",
+        "MOTIVO_VERMELHO_SO_VER": "Tem um problema",
+        "MOTIVO_AMBAR": "Tem um aviso para ver"
+      },
+      "QUEM_ATENDE": {
+        "SALVANDO": "Salvando…",
+        "SALVO": "Salvo",
+        "DESFAZER": "Desfazer",
+        "DESFEITO": "Desfeito. Voltou como estava.",
+        "NAO_SALVOU": {
+          "TITULO": "Não deu para salvar",
+          "TEXTO": "O que você mudou continua aqui. Pode ser a internet.",
+          "BOTAO": "Tentar de novo"
+        },
+        "NAO_CARREGOU": {
+          "TEXTO": "Pode ser a internet. Tentamos de novo sozinhos em 10 segundos.",
+          "PARADA": "Toque em Carregar agora. Se não abrir, peça ajuda ao suporte.",
+          "BOTAO": "Carregar agora"
+        },
+        "PRIMEIRO": {
+          "TITULO": "Quem responde aqui?",
+          "CARREGANDO": "Carregando quem responde aqui…",
+          "NAO_CARREGOU": "Não deu para ver quem responde aqui agora",
+          "NAO_TROCOU": "Não deu para trocar para {nome}.",
+          "SO_QUEM_CUIDA": "Para trocar o agente de IA deste canal, fale com quem cuida dos agentes de IA na sua empresa.",
+          "ABRIR": "Abrir {nome}",
+          "SEM_IA": {
+            "TITULO": "Você ainda não tem um agente de IA",
+            "TEXTO": "Enquanto isso, as pessoas marcadas abaixo atendem.",
+            "CRIAR": "Criar um agente de IA",
+            "QUEM_CRIA": "Quem cuida dos agentes de IA na sua empresa pode criar um."
+          },
+          "TAMBEM_RECEBEM": "Quando {agente} passa a conversa, ela também pode ir para: {nomes}.",
+          "RECUSA": {
+            "AGENTE_INTERNO": "{nome} trabalha só dentro do painel e não atende clientes. Escolha outro agente.",
+            "AGENTE_RASCUNHO": "Ainda em criação.",
+            "AGENTE_PARADO": "Está desligado. Ligue o agente e volte aqui para escolher.",
+            "AGENTE_JA_E_DA_EQUIPE": "{nome} já recebe quando outro agente passa a conversa neste canal. Para {nome} responder primeiro, tire esse agente da equipe do canal no CRM.",
+            "MUDOU_AGORA": "Alguém mudou este canal agora. Já mostramos como ficou: escolha de novo."
+          },
+          "TERMINAR": "Terminar de criar",
+          "ABRIR_NO_CRM": "Abrir a equipe do canal no CRM",
+          "CONTINUA": "{nome} continua respondendo aqui.",
+          "CONTINUA_PESSOAS": "A equipe continua respondendo aqui.",
+          "MODO": {
+            "IA": "Agente de IA e equipe",
+            "IA_TEXTO": "{nome} responde na hora e passa para a equipe quando precisa.",
+            "IA_TEXTO_SEM_NOME": "O agente de IA responde na hora e passa para a equipe quando precisa.",
+            "EQUIPE": "Só a equipe",
+            "EQUIPE_TEXTO": "As pessoas que você marcar abaixo respondem.",
+            "FALTA_AGENTE": "Falta escolher qual agente. Até lá, só a equipe responde.",
+            "FALTA_AGENTE_CURTO": "Falta escolher qual agente."
+          },
+          "AGENTE": {
+            "ROTULO": "Agente de IA",
+            "ESCOLHA": "Escolha o agente de IA",
+            "TROCAR": "Trocar",
+            "DETALHES": "Detalhes",
+            "FECHAR": "Fechar"
+          },
+          "NAO_TROCOU_SEM_NOME": "Não deu para trocar.",
+          "SALVO_IA": "Salvo. Agora {nome} responde aqui.",
+          "SALVO_EQUIPE": "Salvo. Agora só a equipe responde aqui."
+        },
+        "PESSOAS": {
+          "TITULO": "Pessoas da equipe neste canal",
+          "APOIO": "Só quem está marcado vê e responde as conversas deste canal. Administradores sempre veem tudo.",
+          "CARREGANDO": "Carregando as pessoas da equipe…",
+          "NAO_CARREGOU": "Não deu para ver as pessoas da equipe agora",
+          "TODAS": "Todas as pessoas da equipe",
+          "VOCE": "você",
+          "PAPEL": {
+            "ADMIN": "Administrador",
+            "ATENDENTE": "Atendente"
+          },
+          "STATUS": {
+            "ONLINE": "Online",
+            "BUSY": "Ocupado",
+            "OFFLINE": "Ausente"
+          },
+          "NINGUEM": {
+            "TITULO": "Sem ninguém marcado, as conversas deste canal ficam sem quem responda.",
+            "TITULO_IA": "Quando {agente} passar a conversa, ninguém da equipe vai receber."
+          },
+          "SALVAR": "Salvar pessoas",
+          "FALTA_SALVAR": "Você mudou quem está marcado. Toque em Salvar pessoas.",
+          "CONVIDAR": "Falta alguém? Convidar para a equipe",
+          "NINGUEM_MOTIVO": "Marque pelo menos uma pessoa para salvar.",
+          "VOLTAR": "Voltar como estava",
+          "CRM": {
+            "LINHA": "O que cada pessoa vê nos funis:",
+            "SEM_LINK": "O que cada pessoa vê nos funis se ajusta em {lugar}, no CRM."
+          },
+          "RESUMO": {
+            "NINGUEM": "Ninguém marcado",
+            "TODAS": "Todas as {n} pessoas da equipe",
+            "DOIS": "{a} e {b}",
+            "MAIS": "{nomes} e mais {n}",
+            "NAO_SALVO": "{quem} · ainda não salvo"
+          },
+          "SAIR": {
+            "TITULO": "Você mudou quem atende neste canal e não salvou.",
+            "TITULO_NINGUEM": "Você desmarcou todo mundo e não salvou.",
+            "APOIO": "Se sair agora, continua valendo o que estava salvo: {quem}.",
+            "APOIO_VAZIO": "Se sair agora, o canal continua sem ninguém da equipe marcado.",
+            "SALVAR": "Salvar e sair",
+            "MARCAR": "Marcar pessoas",
+            "DESCARTAR": "Sair sem salvar",
+            "FICAR": "Continuar aqui",
+            "APOIO_NINGUEM": "Para salvar, marque pelo menos uma pessoa. Se sair, continua valendo: {quem}."
+          },
+          "NAO_SALVOU": {
+            "TEXTO": "Continua valendo o que estava salvo: {quem}. Suas marcações continuam aqui. Pode ser a internet.",
+            "TEXTO_VAZIO": "O canal continua sem ninguém marcado. Suas marcações continuam aqui. Pode ser a internet."
+          }
+        },
+        "DIVISAO": {
+          "TITULO": "Como as conversas são divididas",
+          "SOZINHO": "Dividir as conversas sozinho",
+          "SOZINHO_TEXTO": "Cada conversa nova vai para uma pessoa online, uma de cada vez. Desligado, quem estiver livre pega.",
+          "MAXIMO": "Máximo de conversas abertas por pessoa",
+          "MAXIMO_TEXTO": "Quem chegar no limite para de receber até encerrar alguma.",
+          "SEM_LIMITE": "Sem limite",
+          "MENOS": "Diminuir o máximo de conversas por pessoa",
+          "MAIS": "Aumentar o máximo de conversas por pessoa",
+          "REGRA": {
+            "NOME": "Regra em uso: {nome}",
+            "PADRAO": "Regra em uso: a mesma da conta toda",
+            "PRIORIDADE": {
+              "EARLIEST_CREATED": "As conversas mais antigas são atendidas primeiro",
+              "LONGEST_WAITING": "Quem espera há mais tempo é atendido primeiro"
+            },
+            "ORDEM": {
+              "ROUND_ROBIN": "Uma pessoa de cada vez, em rodízio",
+              "BALANCED": "Vai para quem está com menos conversas"
+            }
+          },
+          "ONDE_FICA": "Regras para várias equipes, limite por pessoa e rodízio valem para a conta toda.",
+          "ATRIBUICAO": "Mudar nas configurações da conta",
+          "ATRIBUICAO_SEM_LINK": "Quem cuida da divisão das conversas na sua empresa muda isso nas configurações da conta.",
+          "RESUMO": {
+            "LIGADA": "Ligado · uma pessoa de cada vez",
+            "LIGADA_LIMITE": "Ligado · até {n} conversas por pessoa",
+            "DESLIGADA": "Desligado · quem estiver livre pega"
+          }
+        },
+        "NAO_ABRIU": "Não deu para abrir quem atende agora",
+        "LIGADA": "Ligado",
+        "DESLIGADA": "Desligado",
+        "AJUSTAR": "Ajustar",
+        "MARCAR_PESSOAS": "Marcar pessoas"
+      },
+      "PARTES": {
+        "visao-geral": {
+          "NOME": "Visão geral",
+          "DESCRICAO": "Como está e o resumo"
+        },
+        "quem-atende": {
+          "NOME": "Quem atende",
+          "DESCRICAO": "Quem responde e quem recebe"
+        },
+        "horario": {
+          "NOME": "Horário e mensagens",
+          "DESCRICAO": "Quando atende e o que responde sozinho"
+        },
+        "ligacoes": {
+          "NOME": "Ligações",
+          "DESCRICAO": "Receber e fazer ligações"
+        },
+        "depois-de-24-horas": {
+          "NOME": "Depois de 24 horas",
+          "DESCRICAO": "Resposta pelo celular",
+          "DESCRICAO_COM_LIGACOES": "Resposta pelo celular e ligações pelo painel"
+        },
+        "no-seu-site": {
+          "NOME": "No seu site",
+          "DESCRICAO": "Aparência e instalação"
+        },
+        "mais-ajustes": {
+          "NOME": "Mais ajustes",
+          "DESCRICAO": "Nome, foto e outros ajustes"
+        }
+      },
+      "SITE": {
+        "SALVANDO": "Salvando…",
+        "SALVO": "Salvo",
+        "DESFEITO": "Desfeito. Voltou como estava.",
+        "DESFAZER": "Desfazer",
+        "NAO_SALVOU": "Não deu para salvar. Pode ser a internet. No site nada mudou. Toque em Tentar de novo.",
+        "TENTAR_DE_NOVO": "Tentar de novo",
+        "CANCELAR": "Cancelar",
+        "TEMPO": {
+          "MINUTOS": "Em poucos minutos",
+          "HORAS": "Em poucas horas",
+          "DIA": "Em até um dia"
+        },
+        "CODIGO": {
+          "TITULO": "Colocar o chat no seu site",
+          "APOIO": "Quem cuida do seu site cola um código e o chat aparece no canto. A mensagem para essa pessoa já vai pronta.",
+          "SEU_SITE": "Seu site:",
+          "SEM_SITE": "ainda sem endereço",
+          "TROCAR_SITE": "Trocar",
+          "ENDERECO": "Endereço do seu site",
+          "ENDERECO_EXEMPLO": "www.suaempresa.com.br",
+          "ENDERECO_VAZIO": "Escreva o endereço do site para salvar.",
+          "SALVAR_SITE": "Salvar endereço",
+          "COPIAR": "Copiar código",
+          "COPIADO": "Copiado",
+          "COPIADO_APOIO": "Código copiado. Agora é colar no site ou mandar para quem cuida dele.",
+          "NAO_COPIOU": "O navegador não deixou copiar. O código está inteiro aqui embaixo: toque nele para selecionar e copie.",
+          "ABRIR_SITE": "Abrir meu site",
+          "CONFERIR": "Para conferir, abra o seu site: o botão do chat aparece no canto.",
+          "AJUSTES": "Ajustes do código",
+          "ENDERECO_NAO_SALVOU": "Não deu para salvar o endereço novo. Continua {antes}. Pode ser a internet."
+        },
+        "BOTAO": {
+          "TITULO": "O botão do chat no site",
+          "APOIO": "O canto e o jeito do botão vão dentro do código. Se mudar aqui, mande o código de novo para quem cuida do site.",
+          "ONDE": "Onde fica o botão",
+          "ESQUERDA": "Canto esquerdo",
+          "DIREITA": "Canto direito",
+          "JEITO": "Jeito do botão",
+          "REDONDO": "Redondo",
+          "REDONDO_APOIO": "Só o ícone do chat.",
+          "COM_TEXTO": "Com texto",
+          "COM_TEXTO_APOIO": "O ícone e uma frase curta.",
+          "TEXTO": "Texto do botão",
+          "TEXTO_EXEMPLO": "Fale com a gente",
+          "COLE_DE_NOVO": "Mudou o botão. No site, ele só muda depois que quem cuida do site colar o código novo.",
+          "APOIO_SO_VER": "O código sai com o botão assim. Se no site está diferente, peça a quem cuida da conta para mandar o código de novo.",
+          "MANDAR_DE_NOVO": "Mandar o código de novo"
+        },
+        "MANDAR": {
+          "EMAIL_DE_QUEM": "E-mail de quem cuida do site",
+          "EMAIL_EXEMPLO": "site{'@'}suaempresa.com.br",
+          "EMAIL_INVALIDO": "Esse e-mail não parece completo. Confira e toque em Abrir o e-mail.",
+          "ASSUNTO": "Código do chat para o site da {empresa}",
+          "MENSAGEM": "Oi! Para o chat da {empresa} aparecer no site {site}, cole o código abaixo no site, logo antes de {fimDaPagina}, em todas as páginas:\n\n{codigo}\n\nDepois, abra o site e veja se o botão do chat aparece no canto. Qualquer dúvida, é só me responder.",
+          "ABRIR_EMAIL": "Abrir o e-mail",
+          "ABRIU_EMAIL": "Abrimos o seu e-mail com a mensagem para {destino}. Falta só tocar em Enviar por lá.",
+          "ABRIU_WHATSAPP": "Abrimos o seu WhatsApp com a mensagem pronta. Escolha quem cuida do site e toque em Enviar.",
+          "SE_NAO_ABRIU": "Não abriu? Copie a mensagem e mande do jeito que preferir.",
+          "COPIAR_MENSAGEM": "Copiar a mensagem",
+          "MENSAGEM_COPIADA": "Mensagem copiada",
+          "NAO_COPIOU": "O navegador não deixou copiar. Selecione a mensagem acima e copie.",
+          "PELO_WHATSAPP": "Mandar pelo WhatsApp",
+          "POR_EMAIL": "Mandar por e-mail",
+          "CODIGO_VAI_AQUI": "[aqui vai o código do chat]",
+          "VER_A_MENSAGEM": "Ver a mensagem que vai"
+        },
+        "APARENCIA": {
+          "TITULO": "Como o chat aparece",
+          "APOIO": "Tudo aqui salva sozinho. O chat que já está no seu site muda junto, sem mexer no código.",
+          "APOIO_SO_VER": "A cor, o título, a frase e o tempo de resposta do chat.",
+          "COR": "Cor",
+          "OUTRA_COR": "Outra cor",
+          "CORES": {
+            "C1F93FF": "Azul",
+            "C0E9F6E": "Verde",
+            "C7C3AED": "Roxo",
+            "CE11D48": "Vermelho",
+            "C111827": "Preto"
+          },
+          "TEMPO": "Em quanto tempo você costuma responder",
+          "TITULO_DO_CHAT": "Título",
+          "TITULO_EXEMPLO": "Oi! Como podemos ajudar?",
+          "FRASE": "Frase embaixo do título",
+          "FRASE_EXEMPLO": "Respondemos em poucos minutos.",
+          "TEXTO_DO_CHAT": "Texto do chat:",
+          "MUDAR_TEXTO": "Mudar o texto",
+          "PRONTO": "Pronto",
+          "O_TEXTO": "o texto do chat",
+          "TEMPO_ROTULO": "Tempo de resposta",
+          "TEMPO_NAO_MUDOU": "Não deu para mudar o tempo de resposta para \"{novo}\". No site, continua \"{antes}\". Pode ser a internet.",
+          "TEXTO_NAO_SALVOU": "Não deu para salvar o texto novo. No site, continua o texto de antes. Pode ser a internet."
+        },
+        "RECURSOS": {
+          "TITULO": "O que o cliente pode fazer no chat",
+          "ARQUIVOS": "Mandar arquivos",
+          "ARQUIVOS_APOIO": "Fotos, PDF e documentos.",
+          "EMOJIS": "Mandar emojis",
+          "ENCERRAR": "Encerrar a conversa",
+          "ENCERRAR_APOIO": "O cliente fecha a conversa quando terminar.",
+          "DEPOIS": "Escrever depois de encerrada",
+          "DEPOIS_APOIO": "Depois de encerrada, o cliente ainda pode escrever.",
+          "PEDIR_EMAIL": "Pedir o e-mail do cliente",
+          "PEDIR_EMAIL_APOIO": "Na primeira conversa, o chat pede o e-mail para a equipe poder responder depois.",
+          "POR_EMAIL": "Continuar por e-mail",
+          "POR_EMAIL_APOIO": "Se o cliente sai do site, a resposta chega no e-mail dele.",
+          "POR_EMAIL_TRAVADA": "Disponível num plano pago. Fale com quem cuida da conta para liberar.",
+          "FOTO_NO_ROBO": "Foto do canal nas respostas automáticas",
+          "FOTO_NO_ROBO_APOIO": "Usa a foto deste canal.",
+          "MAIS": "Mais {n} opções",
+          "ERRO_LIGAR": "Não deu para ligar \"{oQue}\". No site, continua desligado. Pode ser a internet.",
+          "ERRO_DESLIGAR": "Não deu para desligar \"{oQue}\". No site, continua ligado. Pode ser a internet.",
+          "TENTAR_LIGAR": "Tentar ligar de novo",
+          "TENTAR_DESLIGAR": "Tentar desligar de novo"
+        },
+        "PERGUNTAS": {
+          "TITULO": "Perguntar antes de conversar",
+          "APOIO": "O cliente responde antes da primeira mensagem.",
+          "TRADUZIMOS": "No site, as perguntas ainda estão em inglês.",
+          "MENSAGEM": "Mensagem antes das perguntas",
+          "MENSAGEM_PADRAO": "Antes de começar, conte um pouco sobre você.",
+          "NAO_PERGUNTA": "Não pergunta",
+          "OBRIGATORIA": "Obrigatória",
+          "OPCIONAL": "Opcional",
+          "RESPOSTA": "A resposta a {pergunta} é",
+          "MUDAR_TEXTO": "Mudar o texto",
+          "TEXTO_DA_PERGUNTA": "Pergunta",
+          "EXEMPLO": "Exemplo dentro do campo",
+          "SUBIR": "Subir {pergunta}",
+          "DESCER": "Descer {pergunta}",
+          "OUTRA": "Quer perguntar outra coisa? Crie uma pergunta nova na lista de informações do cliente.",
+          "CRIAR_CAMPO": "Criar pergunta nova",
+          "NENHUMA": "Nenhuma pergunta ligada: o chat mostra só a mensagem antes de conversar.",
+          "SALVAR": "Salvar perguntas",
+          "PADRAO": {
+            "fullName": {
+              "ROTULO": "Seu nome",
+              "EXEMPLO": "Como podemos te chamar?"
+            },
+            "emailAddress": {
+              "ROTULO": "Seu e-mail",
+              "EXEMPLO": "nome{'@'}email.com"
+            },
+            "phoneNumber": {
+              "ROTULO": "Seu telefone",
+              "EXEMPLO": "Com DDD"
+            }
+          },
+          "EM_INGLES_SO_VER": "No site, estas perguntas aparecem em inglês. Peça a {quem} para deixar em português: é um toque.",
+          "PENDENTE": "Você mudou as perguntas. Toque em Salvar perguntas para valer no site.",
+          "AJUSTAR": "Ajustar as perguntas",
+          "AJUSTAR_RESUMO": "Mensagem, ordem e o que é obrigatório",
+          "RESPONDE": "O cliente responde:",
+          "NO_RESUMO_OPCIONAL": "{pergunta} (opcional)",
+          "EM_PORTUGUES": "Deixar em português",
+          "SO_A_MENSAGEM": "só a mensagem dele. Nome, e-mail e telefone não são pedidos.",
+          "TRADUZIMOS_MENSAGEM": "No site, a mensagem antes de conversar ainda está em inglês. Com um toque, ela fica: “{mensagem}”",
+          "MENSAGEM_EM_INGLES_SO_VER": "No site, a mensagem antes de conversar aparece em inglês. Peça a {quem} para deixar em português: é um toque.",
+          "QUEM_CUIDA_DA_CONTA": "quem cuida da conta"
+        },
+        "PREVIA": {
+          "TITULO": "Como o cliente vê",
+          "SEM_TITULO": "Oi! Como podemos ajudar?",
+          "COMECAR": "Começar a conversa",
+          "ESCREVA": "Escreva sua mensagem…",
+          "BOTAO_SO_COM_CODIGO": "No site, o botão muda depois do código novo.",
+          "TEXTO_NAO_SALVO": "No site, ainda está o texto de antes."
+        },
+        "LIGADO": "Ligado",
+        "DESLIGADO": "Desligado",
+        "NAO_SALVOU_O_QUE": "Não deu para salvar \"{oQue}\". Pode ser a internet. No site nada mudou. Toque em Tentar de novo.",
+        "SALVO_TEXTOS": "Salvo. O chat do site já mostra o novo título e a frase.",
+        "SAIR": {
+          "TITULO": "Você mudou {oQue} e não salvou.",
+          "APOIO": "Se sair agora, o que você mudou não fica guardado.",
+          "SALVAR": "Salvar e sair",
+          "DESCARTAR": "Sair sem salvar",
+          "FICAR": "Continuar aqui",
+          "TEXTOS": "o título ou a frase",
+          "PERGUNTAS": "as perguntas",
+          "OS_DOIS": "o título, a frase e as perguntas",
+          "TITULO_TRADUCAO": "No site, as perguntas ainda aparecem em inglês.",
+          "APOIO_TRADUCAO": "Aqui elas já estão em português. Toque em Salvar e sair para o cliente ver assim."
+        }
+      },
+      "VISAO": {
+        "TITULO": "Visão geral",
+        "FRASE": "Como este canal está agora e o que ele faz.",
+        "FUNCIONANDO": "Está funcionando",
+        "FUNCIONANDO_APOIO": "As mensagens dos clientes chegam aqui no painel.",
+        "RESUMO": "O que dá para ajustar neste canal",
+        "EMAIL_NEUTRO": {
+          "SENHA": "Para ter certeza de que os e-mails chegam, mande um e-mail de teste de outro endereço para {email}. Ele deve aparecer em Conversas em poucos minutos. Se não aparecer, a senha do e-mail pode ter mudado.",
+          "BOTAO_SENHA": "Conferir a senha do e-mail",
+          "ENCAMINHAMENTO": "Para ter certeza de que os e-mails chegam, mande um e-mail de teste de outro endereço para {email}. Ele deve aparecer em Conversas em poucos minutos. Se não aparecer, confira se o e-mail da empresa encaminha as mensagens para o endereço do painel.",
+          "BOTAO_ENCAMINHAMENTO": "Ver o endereço do painel"
+        }
+      },
+      "CARREGANDO": "Carregando o canal",
+      "NAO_ABRIU": {
+        "TITULO": "Não conseguimos abrir este canal agora",
+        "TEXTO": "Nada foi mexido no canal. Toque em Carregar de novo para ver como ele está.",
+        "BOTAO": "Carregar de novo"
+      },
+      "NAO_EXISTE": {
+        "TITULO": "Este canal não existe mais",
+        "TEXTO": "Ele foi apagado ou o endereço está errado. Seus outros canais continuam na lista.",
+        "BOTAO": "Ver meus canais"
+      },
+      "ABRINDO": "Abrindo a página para entrar…",
+      "CONEXAO": {
+        "LER_QR": "Leia o QR Code com o celular do {numero}",
+        "DIGITAR_CODIGO": "Digite o código no WhatsApp do {numero}",
+        "CONTINUAM_AQUI": "As conversas deste canal continuam aqui. Só a conexão volta.",
+        "CONECTAR_DE_NOVO": "Conecte de novo o WhatsApp do {numero}",
+        "DEMORANDO": "Está demorando? Pedir ajuda ao suporte"
+      },
+      "QUEM_RESOLVE": "Para resolver, fale com {nomes}.",
+      "SO_VER": {
+        "TITULO": "Você pode ver este canal, mas não mudar.",
+        "QUEM": "Para mudar algo, fale com {nomes}.",
+        "QUEM_SEM_NOME": "Para mudar algo, fale com quem cuida da conta na sua empresa.",
+        "E_MAIS": "{nomes} ou mais {mais}",
+        "ESCREVER": "Escrever para {nome}",
+        "ASSUNTO": "Mudar o canal “{canal}”",
+        "CORPO": "Oi, {nome}. Preciso mudar uma coisa no canal “{canal}”. Pode me ajudar?"
+      },
+      "LOGIN": {
+        "APOIO_WHATSAPP": "Entre com a conta do Facebook que cuida deste WhatsApp. Leva 1 minuto.",
+        "ERRO": "Não deu para entrar. Nada mudou no canal. A conta do Facebook que você usou não cuida deste WhatsApp. Entre com a conta que cuida dele. Se não souber qual é, pergunte a quem conectou o canal.",
+        "DE_NOVO": "Entrar de novo com a conta certa",
+        "CANCELOU": "Você fechou a janela de entrar. Nada mudou no canal. Quando quiser, toque no botão de novo.",
+        "OUTRO": "Não deu para entrar agora. Nada mudou no canal. Toque no botão para tentar de novo.",
+        "OUTRO_DE_NOVO": "Não deu para entrar de novo. Nada mudou no canal. Peça ajuda ao suporte aqui embaixo: o pedido já vai com os dados do canal."
+      },
+      "META": {
+        "CARREGANDO": "Perguntando à Meta como está este número…",
+        "BOM_QUALIDADE": "A Meta avalia este número como bom.",
+        "LIMITE": "Você pode começar conversas com até {limite} clientes por dia.",
+        "SEM_LIMITE": "Você pode começar conversas com quantos clientes quiser por dia.",
+        "QUALIDADE": {
+          "TITULO": "Como melhorar a qualidade",
+          "FRASE": "A Meta mede quantos clientes bloqueiam ou denunciam as suas mensagens.",
+          "DICA_1": "Mande campanhas só para quem pediu para receber",
+          "DICA_2": "Diga quem você é logo na primeira mensagem",
+          "DICA_3": "Dê um jeito fácil de parar de receber (por exemplo, \"responda SAIR\")",
+          "SOME_TITULO": "Se melhorar, o alerta some sozinho",
+          "SOME_TEXTO": "A Meta reavalia todos os dias. Esta tela mostra a avaliação mais recente."
+        },
+        "SEM_RESPOSTA": {
+          "TITULO": "A Meta não respondeu agora",
+          "TEXTO": "O canal continua funcionando. Só não sabemos a nota da Meta. Perguntamos de novo sozinhos a cada minuto.",
+          "BOTAO": "Tentar agora",
+          "TENTANDO": "Perguntando à Meta…"
+        },
+        "DETALHES": "Detalhes da Meta",
+        "DETALHES_APOIO": "Número, nome que o cliente vê, limites e a conta da Meta"
+      },
+      "AVISO": {
+        "BANDWIDTH": {
+          "TITULO": "O Bandwidth pediu dados de acesso novos",
+          "TEXTO": "Sem eles, o SMS pode parar. No painel do Bandwidth, copie o Client ID e o Client Secret e cole nos dois campos que vamos mostrar.",
+          "BOTAO": "Colar os dados novos"
+        },
+        "QUALIDADE_ALERTA": {
+          "TITULO": "A Meta marcou este número com qualidade em alerta",
+          "TEXTO": "Muitos clientes bloquearam ou denunciaram mensagens nos últimos dias. Você ainda manda normalmente. Veja abaixo como melhorar."
+        },
+        "QUALIDADE_BAIXA": {
+          "TITULO": "A Meta marcou este número com qualidade baixa",
+          "TEXTO": "Se continuar assim, a Meta pode diminuir quantos clientes você atende por dia. Veja abaixo como melhorar."
+        },
+        "EM_ANALISE": {
+          "TITULO": "A Meta está analisando o nome deste número",
+          "TEXTO": "Você já recebe e responde mensagens. Não precisa fazer nada: quando a Meta terminar, este aviso some sozinho."
+        },
+        "SITE": {
+          "TITULO": "Já colou o código no seu site?",
+          "TEXTO": "Abra o seu site e veja se o chat aparece no canto. Se não aparecer, o código do chat está aqui, pronto para mandar a quem cuida do site.",
+          "BOTAO": "Ver o código do chat"
+        },
+        "ACESSO": {
+          "TITULO": "A Meta pediu para entrar de novo neste canal",
+          "TEXTO": "Até lá, as mensagens podem não chegar nem sair. Leva 1 minuto.",
+          "BOTAO": "Entrar de novo com o Facebook",
+          "BOTAO_MANUAL": "Trocar a chave da Meta",
+          "TITULO_MANUAL": "A Meta parou de aceitar a chave deste canal",
+          "TEXTO_MANUAL": "Até a chave nova entrar, as mensagens podem não chegar nem sair. Pegue a chave nova na Meta e cole aqui.",
+          "TEXTO_SEM_PERMISSAO": "Até alguém resolver, as mensagens podem não chegar nem sair."
+        },
+        "CADASTRO": {
+          "TITULO": "Falta terminar o cadastro deste número na Meta",
+          "TEXTO": "Sem isso, a Meta pode não entregar as mensagens deste número. Leva 1 minuto, com o Facebook de quem cuida do WhatsApp da empresa.",
+          "BOTAO": "Terminar o cadastro"
+        },
+        "META_RESTRINGIU": {
+          "TITULO": "A Meta está com problema no envio pelo Instagram",
+          "TEXTO": "Não é o seu canal: é na Meta, e vale para todo mundo. Algumas mensagens podem atrasar. Quando a Meta resolver, este aviso some sozinho.",
+          "BOTAO": "Ver o aviso da Meta"
+        },
+        "WEBHOOK": {
+          "TITULO": "As mensagens dos clientes não estão chegando aqui",
+          "TEXTO": "A Meta ficou sem o endereço do painel. Registrar de novo leva poucos segundos e não muda mais nada no canal.",
+          "BOTAO": "Registrar agora",
+          "REGISTRANDO": "Registrando…",
+          "SUCESSO": "Pronto. As mensagens dos clientes voltam a chegar aqui.",
+          "ERRO": "Não deu para registrar agora. Nada mudou no canal. Toque em “Registrar agora” de novo daqui a um minuto.",
+          "ERRO_DE_NOVO": "Não deu de novo. Nada mudou no canal. Peça ajuda ao suporte aqui embaixo: o pedido já vai com os dados do canal."
+        },
+        "NUMERO": {
+          "TITULO": "A Meta limitou este número",
+          "TEXTO": "Até a Meta liberar, as mensagens deste número podem não sair. Peça a revisão no Gerenciador do WhatsApp, em Qualidade da conta. Se outra pessoa cuida do WhatsApp da empresa, mande este aviso para ela.",
+          "BOTAO": "Abrir o Gerenciador do WhatsApp"
+        },
+        "EMAIL": {
+          "PROVEDOR": {
+            "GOOGLE": {
+              "O": "o Google",
+              "O_INICIO": "O Google",
+              "NO": "no Google",
+              "COM": "com o Google",
+              "SITE": "no Gmail"
+            },
+            "MICROSOFT": {
+              "O": "a Microsoft",
+              "O_INICIO": "A Microsoft",
+              "NO": "na Microsoft",
+              "COM": "com a Microsoft",
+              "SITE": "no Outlook"
+            }
+          },
+          "ENTRAR": {
+            "TITULO": "{OProvedor} pediu para entrar de novo",
+            "TEXTO": "Os e-mails novos de {email} estão guardados {noProvedor}. Entre de novo com a conta desse e-mail e trazemos todos para cá.",
+            "TEXTO_SEM_PERMISSAO": "Os e-mails novos de {email} estão guardados {noProvedor}. Quando alguém entrar de novo com a conta desse e-mail, trazemos todos para cá.",
+            "BOTAO": "Entrar {comOProvedor}"
+          },
+          "CHAVE": {
+            "RECUSADA": "{OProvedor} não aceita mais a chave deste e-mail",
+            "VENCEU": "A chave da Microsoft venceu em {data}",
+            "TEXTO": "Os e-mails novos de {email} estão guardados {noProvedor}. Renove a chave: leva 2 minutos, no computador, e trazemos todos para cá.",
+            "TEXTO_SEM_PERMISSAO": "Os e-mails novos de {email} estão guardados {noProvedor}. Quando alguém renovar a chave, trazemos todos para cá.",
+            "BOTAO": "Renovar a chave"
+          },
+          "SENHA": {
+            "TITULO": "O e-mail não aceitou a senha salva aqui",
+            "TEXTO": "Se a senha de {email} mudou, coloque a nova aqui. Trazemos tudo o que chegou enquanto estava parado.",
+            "TEXTO_SEM_PERMISSAO": "Se a senha de {email} mudou, alguém precisa colocar a nova aqui. Aí trazemos tudo o que chegou enquanto estava parado.",
+            "BOTAO": "Colocar a senha nova"
+          },
+          "ENVIO": {
+            "TITULO": "As respostas não estão saindo",
+            "TEXTO": "Os e-mails continuam chegando, mas as suas respostas não saem: o e-mail não aceitou a senha de envio. Coloque a senha certa e depois toque em Enviar de novo nas respostas marcadas.",
+            "TEXTO_SEM_PERMISSAO": "Os e-mails para {email} continuam chegando, mas as respostas não saem: o e-mail não aceitou a senha de envio salva aqui.",
+            "BOTAO": "Colocar a senha de envio"
+          },
+          "SERVIDOR": {
+            "TITULO": "Os e-mails pararam",
+            "TEXTO": "O servidor de entrada ou de saída salvo aqui não é aceito. Peça os certos a quem cuida do seu e-mail, ou ao nosso suporte, e coloque aqui. Os e-mails de {email} voltam na hora.",
+            "TEXTO_SEM_PERMISSAO": "O servidor de entrada ou de saída salvo aqui não é aceito e precisa ser corrigido.",
+            "BOTAO": "Corrigir o servidor"
+          },
+          "INSTAVEL": {
+            "TITULO": "{OProvedor} está demorando para responder",
+            "TITULO_SERVIDOR": "O servidor de e-mail está demorando para responder",
+            "TEXTO": "{desde}, tentamos de novo sozinhos. Nenhum e-mail fica para trás, e você não precisa fazer nada.",
+            "DESDE_HOJE": "Desde as {hora}",
+            "DESDE_ONTEM": "Desde ontem, às {hora}",
+            "DESDE_DIA": "Desde {dia}, às {hora}",
+            "LONGO": "{desde}, tentamos de novo sozinhos. Os e-mails ficam guardados {noProvedor}, mas os novos só chegam aqui quando {oProvedor} voltar. Enquanto isso, veja os urgentes direto {noSite}. Se lá abre normal, peça ajuda ao suporte.",
+            "LONGO_SERVIDOR": "{desde}, tentamos de novo sozinhos. Os e-mails ficam guardados no servidor, mas os novos só chegam aqui quando ele voltar. Como está demorando, pode ser o servidor de entrada: confira ou peça ajuda ao suporte.",
+            "LONGO_SERVIDOR_SEM_PERMISSAO": "{desde}, tentamos de novo sozinhos. Os e-mails ficam guardados no servidor, mas os novos só chegam aqui quando ele voltar. Como está demorando, pode ser o servidor de entrada, e é preciso conferir.",
+            "BOTAO_SERVIDOR": "Conferir o servidor"
+          },
+          "VENCE": {
+            "TITULO": "A chave da Microsoft vence em {data}",
+            "TITULO_ESTIMADO": "A chave da Microsoft pode vencer perto de {data}",
+            "TEXTO": "Depois disso, os e-mails param de chegar. Renovar leva 2 minutos, no computador.",
+            "TEXTO_SEM_PERMISSAO": "Depois disso, os e-mails param de chegar. Renovar leva 2 minutos.",
+            "TEXTO_ESTIMADO": "Não sabemos a data exata. Renove agora para os e-mails não pararem: leva 2 minutos, no computador.",
+            "TEXTO_ESTIMADO_SEM_PERMISSAO": "Não sabemos a data exata. Renovar agora evita que os e-mails parem, e leva 2 minutos.",
+            "BOTAO": "Renovar a chave"
+          }
+        }
+      },
+      "CODIGO": {
+        "TITULO": "Este é o código do chat",
+        "TEXTO": "Copie e mande para quem cuida do seu site. A pessoa cola uma vez, e o chat aparece no canto.",
+        "COPIAR": "Copiar o código",
+        "FECHAR": "Fechar",
+        "COPIADO": "Código copiado. Agora é só mandar para quem cuida do site.",
+        "NAO_COPIOU": "Não deu para copiar sozinho. Toque e segure no código e escolha Copiar."
+      },
+      "ENTRAR_DE_NOVO_RECUSADO": "Não deu para entrar de novo neste canal. Tente de novo: na janela do Facebook, entre com a conta que cuida do WhatsApp da empresa e escolha o número deste canal. Se o número não aparecer, peça ajuda a quem cuida do WhatsApp da empresa.",
+      "BANDWIDTH": {
+        "TITULO": "Dados de acesso do Bandwidth",
+        "DESCRICAO": "Para trocar os dados de acesso, cole aqui um Client ID e um Client Secret novos.",
+        "SALVAR": "Conferir e salvar os dados novos",
+        "SALVO": "Dados novos salvos. O SMS continua funcionando."
+      },
+      "MIGRAR": {
+        "TITULO": "Dá para deixar este WhatsApp mais protegido",
+        "TEXTO": "Hoje ele usa um aplicativo da Meta que outros clientes também usam. Com um aplicativo só da sua empresa, uma restrição em outro cliente não afeta você. A troca pede alguém que cuide da tecnologia da empresa.",
+        "BOTAO": "Fazer a troca"
+      },
+      "ABRE_EM_OUTRA_ABA": "(abre em outra aba)",
+      "SUPORTE": {
+        "ASSUNTO": "Ajuda com um canal de atendimento da conta {conta}",
+        "INTRO": "Olá! Preciso de ajuda com um canal de atendimento.",
+        "MOTIVO": {
+          "LOGIN": "não consegui entrar de novo no canal (tentei mais de uma vez)",
+          "SAUDE": "a tela não conseguiu ler a saúde da conta na Meta",
+          "REGISTRO": "não consegui registrar de novo o endereço das mensagens na Meta (tentei mais de uma vez)",
+          "AJUSTE": "um ajuste na tela do canal não salvou (tentei mais de uma vez)",
+          "APAGAR": "não consegui apagar um canal (tentei mais de uma vez)",
+          "PERFIL": "quero mudar o nome ou a foto do perfil do WhatsApp oficial",
+          "EMAIL_INSTAVEL": "a caixa de e-mail não consegue ler os e-mails há mais de 2 horas",
+          "EMAIL_SERVIDOR": "o endereço do servidor da caixa de e-mail não funciona, e preciso do endereço certo",
+          "EMAIL_ENVIO": "as respostas da caixa de e-mail não saem, porque o e-mail não aceita a senha de envio",
+          "EMAIL_ENVIO_SENHA": "o e-mail não aceita a senha de envio que tentei salvar na caixa de e-mail"
+        }
+      },
+      "MAIS_AJUSTES": {
+        "SALVO": {
+          "SALVANDO": "Salvando…",
+          "SALVO": "Salvo",
+          "DESFAZER": "Desfazer",
+          "DESFEITO": "Voltou ao que era",
+          "ERRO_TITULO": "Não deu para salvar",
+          "ERRO_TEXTO": "O que você mudou continua aqui. Pode ser a internet. Toque em Tentar de novo.",
+          "TENTAR": "Tentar de novo",
+          "NAO_SALVOU": "Não salvou “{escolha}”",
+          "CONTINUA": "Continua valendo “{valendo}”.",
+          "CLIENTE_CONTINUA": "O cliente continua vendo “{valendo}”.",
+          "NAO_SALVO": "Não salvo"
+        },
+        "NOME_E_FOTO": {
+          "TITULO": "Nome e foto",
+          "TROCAR_FOTO": "Trocar foto",
+          "POR_FOTO": "Pôr uma foto",
+          "REMOVER_FOTO": "Remover foto",
+          "CONFIRMAR_TIRAR": "A foto não volta depois. Tirar mesmo assim?",
+          "MANTER_FOTO": "Manter a foto",
+          "TIRAR_SEM_VOLTA": "Tirar a foto",
+          "CONFIRMAR_TROCAR": "A foto de agora não volta depois. Trocar mesmo assim?",
+          "TROCAR_SEM_VOLTA": "Trocar a foto",
+          "NOME": "Nome do canal",
+          "NOME_SITE": "Nome no topo do chat",
+          "NOME_VAZIO": "Escreva um nome para o canal.",
+          "SALVAR": "Salvar",
+          "CLIENTE_VE": {
+            "WHATSAPP": "O cliente vê o nome e a foto do perfil do seu WhatsApp. Para mudar, troque no WhatsApp do celular da empresa.",
+            "OFICIAL": "O cliente vê o nome e a foto do perfil do seu WhatsApp. Para mudar, peça à nossa equipe.",
+            "INSTAGRAM": "O cliente vê o seu perfil no Instagram. Para mudar, troque no aplicativo do Instagram.",
+            "FACEBOOK": "O cliente vê a sua página no Facebook. Para mudar, troque na página, pelo Facebook.",
+            "TELEGRAM": "O cliente vê o nome e a foto da sua conta no Telegram. Para mudar, troque no Telegram."
+          },
+          "AJUDA": {
+            "WHATSAPP": "Só a sua equipe vê este nome e esta foto.",
+            "OFICIAL": "Só a sua equipe vê este nome e esta foto.",
+            "SITE": "Aparece no topo do chat do seu site.",
+            "EMAIL": "Só a sua equipe vê este nome, na lista de canais.",
+            "INSTAGRAM": "Só a sua equipe vê este nome e esta foto.",
+            "FACEBOOK": "Só a sua equipe vê este nome e esta foto.",
+            "TELEGRAM": "Só a sua equipe vê este nome e esta foto.",
+            "OUTRO": "Só a sua equipe vê este nome e esta foto, na lista de canais e nas conversas."
+          },
+          "PEDIR_TROCA": "Pedir a troca do nome e da foto"
+        },
+        "ESCREVE_DE_NOVO": {
+          "TITULO": "Quando o cliente escreve de novo",
+          "FRASE": "Depois que a conversa anterior foi resolvida.",
+          "NOVA": "Começar uma conversa nova",
+          "NOVA_APOIO": "Fica mais fácil ver o que é assunto novo.",
+          "MESMA": "Continuar a mesma conversa",
+          "MESMA_APOIO": "Tudo com o cliente fica numa conversa só."
+        },
+        "NOME_NAS_RESPOSTAS": {
+          "TITULO": "Nome que o cliente vê nas respostas",
+          "FRASE": "Como as respostas da sua equipe aparecem para o cliente.",
+          "PESSOA": "O nome de quem respondeu",
+          "PESSOA_EXEMPLO": "{pessoa} de {empresa}",
+          "EMPRESA": "Só o nome da empresa",
+          "EMPRESA_NOME": "Nome da empresa",
+          "EMPRESA_AJUDA": "Se ficar em branco, o cliente vê o nome do canal.",
+          "EMPRESA_VAZIA": "Hoje o cliente vê “{canal}”.",
+          "EMPRESA_VAZIA_SITE": "Hoje o cliente vê “{canal}” no topo do chat e nas respostas.",
+          "USAR_CONTA": "Usar “{conta}”",
+          "SALVAR_EMPRESA": "Salvar nome da empresa",
+          "EMPRESA_PLACEHOLDER": "Ex.: Corretora Silva",
+          "SO_VER_SEM_EMPRESA": "Nenhum. O cliente vê “{canal}”."
+        },
+        "CENTRAL_DE_AJUDA": {
+          "TITULO": "Central de ajuda no chat",
+          "FRASE": "Os artigos aparecem no chat do site, para o cliente achar a resposta sozinho.",
+          "NENHUMA": "Nenhuma",
+          "SEM_CENTRAL": "Você ainda não tem uma central de ajuda.",
+          "CRIAR": "Criar a central de ajuda"
+        },
+        "OPCOES": {
+          "TITULO": "Mais opções",
+          "RESUMO_ESCREVE": "Cliente que volta: {opcao}",
+          "ESCREVE_NOVA": "começa uma conversa nova",
+          "ESCREVE_MESMA": "continua a mesma conversa",
+          "RESUMO_CENTRAL": "Central de ajuda: {central}"
+        },
+        "TECNICO": {
+          "TITULO": "Para quem cuida da tecnologia",
+          "FRASE": "Códigos, endereços e contas conectadas. Não precisa mexer no dia a dia.",
+          "SALVAR_ENDERECO": "Salvar endereço",
+          "SO_ADMINISTRADOR": "Os códigos da conta na Meta só aparecem para o administrador da conta.",
+          "ENDERECO_DA_API": "Endereço que recebe as mensagens",
+          "CODIGO_SECRETO": "Código secreto",
+          "INSTAGRAM": {
+            "ROTULO": "Conta conectada",
+            "POR": "Conectada por {pessoa} em {data}",
+            "POR_QUEM_SAIU": "Conectada em {data} por alguém que saiu da equipe"
+          },
+          "TELEGRAM": {
+            "ROTULO": "Robô do Telegram",
+            "POR": "Conectado por {pessoa} em {data}",
+            "POR_QUEM_SAIU": "Conectado em {data} por alguém que saiu da equipe",
+            "CODIGO_GUARDADO": "O código do robô fica guardado e não aparece aqui."
+          }
+        },
+        "APAGAR": {
+          "FRASE": "As conversas deste canal somem do painel. Os contatos continuam.",
+          "TROCAR": "Trocar de celular ou de número",
+          "BOTAO": "Apagar canal",
+          "MESMO_NUMERO": "Este canal usa o mesmo número de outro canal seu. Se você não usa mais este, apague aqui."
+        }
+      },
+      "VOLTAR": "Voltar para Canais de atendimento"
+    },
+    "AJUDA_DO_CANAL": {
+      "ASSUNTO": "Ajuda com os canais da conta {conta}",
+      "INTRO": "Olá! Preciso de ajuda com os canais de atendimento.",
+      "MOTIVO": {
+        "LISTA_NAO_CARREGA": "a lista de canais não abre, nem tocando em Carregar de novo",
+        "TRAZER_CONVERSAS": "não consegui trazer as conversas antigas do WhatsApp para o painel"
+      }
+    },
+    "CANAL_SUMIU": {
+      "TITULO": "Esse canal não existe mais",
+      "TEXTO": "Ele pode ter sido apagado. Aqui estão os seus canais."
+    }
+  }
+}

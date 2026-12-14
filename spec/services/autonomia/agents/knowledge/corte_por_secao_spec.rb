@@ -183,13 +183,18 @@ RSpec.describe Autonomia::Agents::Knowledge::CortePorSecao do
       expect(de_item.map { |trecho| trecho[:text].split("\n\n", 2).last }).to eq(verbetes.each_slice(2).map { |par| par.join("\n") })
     end
 
-    it 'gives an item crossing two pieces of its section no pointer, so the search keeps the whole item' do
-      longo = "a) #{'O segurado perde o direito se agravar o risco de proposito. ' * 12}".strip
-      blocos = [titulo('2. PERDA DE DIREITOS', 1, 7),
-                { tipo: :paragrafo, texto: [abertura, longo, itens[2]].join("\n"), itens: [abertura, longo, itens[2]], pagina: 7 }]
-      de_item = cortar(blocos, maximo: 500).select { |trecho| trecho[:metadata][:material_type] == 'item' }
+    # #3626 — o item cabe inteiro no próprio trecho e a divisa da seção cai no meio dele. O item maior que o teto é outro
+    # caso: ele é fatiado, e a fatia que cabe num trecho da seção leva o ponteiro.
+    it 'gives an item crossing two pieces of its section no pointer, so the search keeps the whole item', :aggregate_failures do
+      longo = "a) #{'O segurado perde o direito se agravar o risco de proposito. ' * 5}".strip
+      lista = [abertura, itens[2], longo, itens[3], itens[4]]
+      trechos = cortar([titulo('2. PERDA DE DIREITOS', 1, 7), { tipo: :paragrafo, texto: lista.join("\n"), itens: lista, pagina: 7 }],
+                       maximo: 500)
+      de_secao, de_item = trechos.partition { |trecho| trecho[:metadata][:material_type] == 'secao' }
 
       cruza = de_item.find { |trecho| trecho[:text].include?('a) O segurado perde') }
+      expect(cruza[:text]).to end_with(longo)
+      expect(de_secao.pluck(:text)).to all(satisfy { |texto| texto.exclude?(longo) })
       expect(cruza[:metadata]).not_to have_key(:trecho_da_secao)
     end
 
@@ -267,6 +272,166 @@ RSpec.describe Autonomia::Agents::Knowledge::CortePorSecao do
     it 'points every item to the piece of its section that holds it' do
       trechos = cortar([titulo('5.1 Prazo curto', 1, 31), tabela], maximo: 300)
 
+      expect(trechos.select { |trecho| trecho[:metadata][:material_type] == 'item' }).to all(
+        satisfy { |item| trechos[item[:metadata][:trecho_da_secao]][:text].include?(item[:text].split("\n\n", 2).last) }
+      )
+    end
+  end
+
+  # #1431 (PR 2a, #3536) — DOCX, MD e JSON não têm página: o trecho sai sem páginas, em vez de [nil, nil].
+  context 'with blocks without a page' do
+    let(:lista) { (1..8).map { |n| "Documento numero #{n} que o segurado precisa levar no dia da vistoria do carro." } }
+    let(:blocos) do
+      [{ tipo: :titulo, nivel: 1, texto: 'Documentos' },
+       { tipo: :paragrafo, texto: "Leve:\n#{lista.join("\n")}", itens: ['Leve:', *lista] }]
+    end
+
+    it 'leaves the pages out of the section piece and of the item pieces', :aggregate_failures do
+      trechos = described_class.new(blocos, documento: 'manual').trechos
+
+      expect(trechos.size).to be > 1
+      expect(trechos.pluck(:paginas)).to all(be_nil)
+    end
+  end
+
+  # PR 2b (#3536) — o grupo de fileiras da planilha é um trecho só, com as linhas dele, e nada da planilha vira item.
+  context 'with spreadsheet blocks' do
+    let(:fileiras) { (1..4).map { |n| "Plano: Plano #{n} | Valor: #{n}0 | Cobertura: #{'nacional ' * 20}" } }
+    let(:grupos) do
+      fileiras.each_slice(2).with_index.map do |par, indice|
+        { tipo: :tabela, texto: par.join("\n"), itens: par, sozinho: true, sem_item: true, linhas: [2 + (indice * 2), 3 + (indice * 2)] }
+      end
+    end
+    let(:solta) { { tipo: :paragrafo, texto: 'TABELA DE PRECOS - ABRIL/2026', linhas: [1, 1], sem_item: true } }
+    let(:trechos) { cortar([titulo('Planos', 1), solta, *grupos]) }
+
+    it 'makes each group a piece of its own, never joined with the next one', :aggregate_failures do
+      expect(trechos.map { |trecho| trecho[:text].split("\n\n", 2).last }).to eq([solta[:texto], *grupos.pluck(:texto)])
+      expect(trechos.pluck(:metadata).pluck(:material_type)).to all(eq('secao'))
+    end
+
+    it 'keeps the spreadsheet lines of each piece' do
+      expect(trechos.map { |trecho| trecho[:metadata][:linhas] }).to eq([[1, 1], [2, 3], [4, 5]])
+    end
+
+    it 'leaves the lines out of a piece that has none' do
+      expect(cortar([titulo('Planos', 1), paragrafo(franquia)]).first[:metadata]).not_to have_key(:linhas)
+    end
+
+    it 'does not join a small table into the next one, where it would lose its own title' do
+      varejo = { tipo: :tabela, texto: 'Produto: A | Valor: 10', itens: ['Produto: A | Valor: 10'], sozinho: true, sem_item: true, linhas: [2, 2] }
+      atacado = { tipo: :tabela, texto: 'Produto: A | Valor: 8', itens: ['Produto: A | Valor: 8'], sozinho: true, sem_item: true, linhas: [5, 5] }
+      trechos = cortar([titulo('Precos', 1), titulo('Varejo', 2), varejo, titulo('Atacado', 2), atacado])
+      expect(trechos.find { |trecho| trecho[:text].include?('Valor: 10') }[:metadata][:caminho]).to eq(['Condicoes Gerais', 'Precos', 'Varejo'])
+    end
+  end
+
+  context 'with a budget' do
+    let(:blocos) { (1..20).flat_map { |n| [titulo("Secao #{n}", 1), paragrafo(franquia)] } }
+
+    it 'stops as soon as the pieces pass it' do
+      expect { cortar(blocos, orcamento: 1000) }.to raise_error(described_class::AcimaDoOrcamento)
+    end
+
+    it 'cuts everything when the pieces fit' do
+      expect(cortar(blocos, orcamento: 1_000_000).size).to eq(cortar(blocos).size)
+    end
+
+    # #3536 — antes, a seção inteira (os trechos dela e os de cada fileira) era montada antes de conferir o orçamento.
+    it 'stops at the piece that passes it, without cutting the rest of a long table', :aggregate_failures do
+      fileiras = (1..1000).map { |n| "#{'C' * 120}: valor #{n}" }
+      allow(Autonomia::Agents::Knowledge::Chunker).to receive(:keywords_for).and_call_original
+
+      expect { cortar([titulo('Precos', 1), { tipo: :tabela, texto: fileiras.join("\n"), itens: fileiras, pagina: 1 }], orcamento: 50_000) }
+        .to raise_error(described_class::AcimaDoOrcamento) { |erro| expect(erro.message.to_i).to be <= 50_000 + (described_class::MAXIMO * 2) }
+      expect(Autonomia::Agents::Knowledge::Chunker).to have_received(:keywords_for).at_most(fileiras.size / 10).times
+    end
+  end
+
+  # #3536 — a fileira repetida não pode tirar o trecho da seção da fileira única que vem depois dela.
+  it 'links a row that comes after many repeated rows to the piece that holds it', :aggregate_failures do
+    fileiras = (['Plano: Ouro | Valor: 90,00 | Rede: nacional ampla'] * 160) + ['Plano: Unico | Valor: 1,00 | Rede: so esta']
+    trechos = cortar([titulo('Precos', 1), { tipo: :tabela, texto: fileiras.join("\n"), itens: fileiras, pagina: 1 }])
+    unico = trechos.find { |trecho| trecho[:metadata][:material_type] == 'item' && trecho[:text].include?('Unico') }
+
+    expect(trechos[unico[:metadata][:trecho_da_secao]][:text]).to include(fileiras.last)
+    expect(trechos.select { |trecho| trecho[:text].end_with?(fileiras.first) && trecho[:metadata][:material_type] == 'item' })
+      .to all(satisfy { |item| item[:metadata][:trecho_da_secao].zero? })
+  end
+
+  it 'links every row of a table cut in many pieces to the piece of the section that holds it', :aggregate_failures do
+    fileiras = (1..300).map { |n| "Plano: P#{n} | Valor: #{n},00 | Rede: regional #{n}" }
+    trechos = cortar([titulo('Precos', 1), { tipo: :tabela, texto: fileiras.join("\n"), itens: fileiras, pagina: 1 }])
+    itens = trechos.select { |trecho| trecho[:metadata][:material_type] == 'item' }
+
+    expect(itens.size).to eq(300)
+    expect(itens).to all(satisfy { |item| trechos[item[:metadata][:trecho_da_secao]][:text].include?(item[:text].split("\n\n", 2).last) })
+  end
+
+  # #3543 — no site lido inteiro, cada página é uma seção de topo cujos blocos levam o endereço dela.
+  describe 'site with one section per page' do
+    def pagina(nome, texto, endereco)
+      [{ tipo: :titulo, nivel: 0, texto: nome, endereco: endereco }, { tipo: :paragrafo, texto: texto, endereco: endereco }]
+    end
+
+    it 'puts the address of the page in each passage, and a small page does not join the next one' do
+      blocos = pagina('Planos', 'Bolo de cenoura: R$ 40.', 'https://loja.com.br/planos') +
+               pagina('contato', 'WhatsApp 11 99999-0000.', 'https://loja.com.br/contato')
+
+      trechos = described_class.new(blocos, documento: 'loja.com.br').trechos
+
+      expect(trechos.map { |trecho| trecho.dig(:metadata, :endereco) })
+        .to eq(%w[https://loja.com.br/planos https://loja.com.br/contato])
+      expect(trechos.first[:text]).to eq("loja.com.br › Planos\n\nBolo de cenoura: R$ 40.")
+    end
+
+    it 'gives no address to a document that is not a site' do
+      trechos = described_class.new([{ tipo: :paragrafo, texto: 'Texto.' }], documento: 'manual').trechos
+
+      expect(trechos.first[:metadata]).not_to have_key(:endereco)
+    end
+  end
+
+  # #3626 — o teto conta o trecho inteiro (caminho, títulos e corpo), e é o mesmo número que o prompt entrega: nada do fim
+  # do trecho some no prompt.
+  context 'with the cap of the whole piece' do
+    let(:teto) { described_class::MAXIMO }
+    let(:clausulas) { (1..9).map { |n| paragrafo("Clausula #{n}. #{'O segurado cumpre a regra desta clausula do contrato. ' * 5}".strip) } }
+
+    it 'is the size the prompt delivers' do
+      expect(Autonomia::Agents::PromptBuilder::SNIPPET_MAX_CHARS).to eq(teto)
+    end
+
+    it 'keeps a section at the limit, with a long path and the title of a joined sibling, within the cap', :aggregate_failures do
+      trechos = cortar([titulo('CONDICOES ESPECIAIS DA COBERTURA DE DANOS ELETRICOS E OUTROS RISCOS', 1),
+                        titulo('Aviso', 2), paragrafo('Leia antes de contratar.'),
+                        titulo('Regras de indenizacao para equipamentos eletronicos da residencia segurada', 2), *clausulas])
+
+      expect(trechos.pluck(:text)).to all(satisfy { |texto| texto.length <= teto })
+      expect(trechos.pluck(:text).join("\n").split.uniq).to include(*clausulas.pluck(:texto).flat_map(&:split).uniq)
+      expect(trechos.find { |trecho| trecho[:text].include?('Clausula 1.') }[:text]).to include("Aviso\nLeia antes de contratar.")
+    end
+
+    it 'cuts the start of an absurd path, never the body', :aggregate_failures do
+      corpo = 'Frase do corpo que fica inteira. ' * 60
+      trechos = cortar([titulo("Titulo #{'muito ' * 600}longo da secao", 1), paragrafo(corpo)])
+      rotulos, corpos = trechos.map { |trecho| trecho[:text].split("\n\n", 2) }.transpose
+
+      expect(trechos.pluck(:text)).to all(satisfy { |texto| texto.length <= teto })
+      expect(rotulos).to all(start_with(described_class::CORTADO).and(end_with('longo da secao')))
+      expect(corpos).to all(satisfy { |texto| texto.length >= 1 })
+      expect(corpos.join(' ').split).to eq(corpo.split)
+    end
+
+    it 'slices a row longer than the cap, keeping every word and the pointer of each piece of item', :aggregate_failures do
+      gigante = "Produto: Kit completo | Descricao: #{'peca de reposicao original com garantia ' * 60}| Valor: 9,00"
+      fileiras = [gigante, 'Produto: Filtro | Descricao: filtro de ar | Valor: 1,00']
+      trechos = cortar([titulo('Precos', 1), { tipo: :tabela, texto: fileiras.join("\n"), itens: fileiras, pagina: 1 }])
+      de_secao = trechos.select { |trecho| trecho[:metadata][:material_type] == 'secao' }
+
+      expect(trechos.pluck(:text)).to all(satisfy { |texto| texto.length <= teto })
+      expect(de_secao.map { |trecho| trecho[:text].delete_prefix("Condicoes Gerais › Precos\n\n") }.join(' ').split)
+        .to eq(fileiras.join(' ').split)
       expect(trechos.select { |trecho| trecho[:metadata][:material_type] == 'item' }).to all(
         satisfy { |item| trechos[item[:metadata][:trecho_da_secao]][:text].include?(item[:text].split("\n\n", 2).last) }
       )

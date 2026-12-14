@@ -122,6 +122,85 @@ RSpec.describe Call do
       data = call.reload.push_event_data
       expect(data[:from_number]).to be_nil
     end
+
+    context 'with a WAHA call, whose inbox is an API channel without a phone number' do
+      let(:inbox) { create(:channel_api, account: account).inbox }
+      let(:contact) { create(:contact, :with_phone_number, account: account) }
+      let(:call) { create(:call, account: account, inbox: inbox, conversation: conversation, contact: contact, provider: :waha) }
+
+      it 'renders the incoming call without the inbox number' do
+        data = call.push_event_data
+
+        expect(data[:to_number]).to be_nil
+        expect(data[:from_number]).to eq(contact.phone_number).and be_present
+      end
+
+      it 'renders the outgoing call without the inbox number' do
+        call.update!(direction: :outgoing)
+
+        expect(call.push_event_data[:from_number]).to be_nil
+      end
+
+      # A linha como o conector a grava (Waha::RichNative::Inbound::Call): escrita interna, senão o ContractGuard tira o
+      # resumo da ligação na criação.
+      it 'renders the call line of the conversation, which carries this call (#3508)' do
+        linha = build(:message, account: account, inbox: inbox, conversation: conversation, message_type: :activity,
+                                content_attributes: { Waha::Ligacoes::LinhaDaConversa::SUMMARY_KEY => { 'call_id' => call.provider_call_id } })
+        Waha::RichNative::InternalWrite.mark!(linha).save!
+        call.update!(message: linha)
+
+        expect(linha.reload.push_event_data[:call][:id]).to eq(call.id)
+      end
+
+      # #3606 (P6): quem abre a conversa no meio ou depois da ligação da agente de IA vê o que foi dito.
+      it 'carries what the AI agent and the customer said' do
+        falas = [{ 'lado' => 'agente', 'texto' => 'Oi! Aqui é a Bia.', 't' => 1 }, { 'lado' => 'cliente', 'texto' => 'Oi', 't' => 3 }]
+        call.update!(meta: { Waha::Ligacoes::Ia::Atendimento::MARCA => 7, Waha::Ligacoes::Ia::Ligacao::FALAS => falas })
+
+        expect(call.push_event_data[:falas_ao_vivo]).to eq(falas)
+      end
+
+      it 'leaves the live lines out of a call without them' do
+        expect(call.push_event_data).not_to have_key(:falas_ao_vivo)
+      end
+
+      # A linha da ligação feita pelo atendente (Waha::Ligacoes::LinhaDeSaida): o mesmo resumo, com `direcao: 'saida'`.
+      it 'renders the line of a call made from the panel, which carries this outgoing call (#3509)' do
+        feita = create(:call, account: account, inbox: inbox, conversation: conversation, contact: contact, provider: :waha,
+                              direction: :outgoing, provider_call_id: 'M1', status: 'ringing')
+        resumo = { 'call_id' => 'M1', 'outcome' => 'ringing', 'direcao' => 'saida', 'agente' => 'Marina Alves' }
+        linha = build(:message, account: account, inbox: inbox, conversation: conversation, message_type: :activity,
+                                content_attributes: { Waha::Ligacoes::LinhaDaConversa::SUMMARY_KEY => resumo })
+        Waha::RichNative::InternalWrite.mark!(linha).save!
+        feita.update!(message: linha)
+
+        expect(linha.reload.push_event_data[:call]).to include(id: feita.id, direction: 'outgoing', from_number: nil,
+                                                               to_number: contact.phone_number)
+      end
+    end
+
+    # #3759: a ligação da API oficial que a agente de IA atendeu pela porta. O cartão mostra quem atendeu, as falas e o
+    # resumo, como na WAHA; sem a agente (uma pessoa atendeu no navegador), nada muda.
+    context 'with a call of the official API that the AI agent answered through the porta' do
+      let(:inbox) do
+        create(:channel_whatsapp, account: account, provider: 'whatsapp_cloud', sync_templates: false, validate_provider_config: false).inbox
+      end
+      let(:call) { create(:call, account: account, inbox: inbox, conversation: conversation, contact: contact, provider: :whatsapp) }
+      let(:agente) { Autonomia::Agents::Agent.create!(account: account, name: 'Bia', agent_type: 'custom', status: :active, enabled: true) }
+      let(:falas) { [{ 'lado' => 'agente', 'texto' => 'Oi! Aqui é a Bia.', 't' => 1 }] }
+      let(:resumo) { { 'estado' => 'pronto', 'quis' => 'Seguro viagem', 'combinado' => 'Proposta', 'em' => 1 } }
+
+      it 'carries who answered, what was said and the summary' do
+        call.update!(meta: { Waha::Ligacoes::Ia::Atendimento::MARCA => agente.id, Waha::Ligacoes::Ia::Ligacao::FALAS => falas,
+                             Waha::Ligacoes::Resumo::CHAVE => resumo })
+
+        expect(call.push_event_data).to include(agente_ia_nome: 'Bia', falas_ao_vivo: falas, resumo: resumo)
+      end
+
+      it 'leaves a call a person answered as it was' do
+        expect(call.push_event_data.keys).not_to include(:agente_ia_nome, :falas_ao_vivo, :resumo, :gravacao)
+      end
+    end
   end
 
   describe 'agent legs' do

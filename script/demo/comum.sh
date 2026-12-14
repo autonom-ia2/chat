@@ -14,13 +14,36 @@
 # Quem chama costuma estar num `if`, onde o set -e não vale, por isso cada passo é conferido à mão.
 # Sem exceção de PID: os servidores da demo já foram parados e conferidos antes.
 # Tempo medido do lsof +D: ~3 s num snapshot com node_modules (89 mil arquivos) no M2, ~2 s no M4.
+# Leitura em que TODO PID é do indexador do Spotlight (Metadata.framework: mdworker_shared, mdworker, mds,
+# mds_stores, mdbulkimport) não gasta o TETO_LEITURAS: tem teto próprio, TETO_LEITURAS_INDEXADOR. O Spotlight indexa
+# /Users/Shared/maccluster-workspaces apesar do .metadata_never_index (o macOS atual ignora o arquivo; o mdfind acha
+# os snapshots), e num snapshot recém-criado ele leva minutos: em 09/12/2026 o descarte automático do up recusou
+# apagar por isso (#3557). O indexador continua contando como "em uso" (nenhum PID vira exceção); o kit só espera
+# mais por ele: 90 leituras de ~1 s de pausa + ~2–3 s de lsof, uns 5 a 6 min. Excluir a pasta da indexação é do
+# MacCluster (nome .noindex na raiz), não do kit.
 LEITURAS_LIVRE=5
 TETO_LEITURAS=20
+TETO_LEITURAS_INDEXADOR=90
+INDEXADOR=/System/Library/Frameworks/CoreServices.framework/Versions/A/Frameworks/Metadata.framework/Versions/A/Support
+# so_indexador "<pids>": todos os PIDs são do Spotlight? PID que já saiu ou ps que falha: não é (conta no teto normal).
+so_indexador() {
+  local pid comando
+  [ -n "$1" ] || return 1
+  for pid in $1; do
+    comando=$(/bin/ps -p "$pid" -o comm=) || return 1
+    case "$comando" in
+      "$INDEXADOR"/mdworker_shared | "$INDEXADOR"/mdworker | "$INDEXADOR"/mds | "$INDEXADOR"/mds_stores | \
+        "$INDEXADOR"/mdbulkimport) ;;
+      *) return 1 ;;
+    esac
+  done
+  return 0
+}
 em_uso() {
-  local dir=$1 leitura=0 seguidas=0 saida ultima='' erro codigo pid
+  local dir=$1 leitura=0 do_indexador=0 seguidas=0 saida ultima='' erro codigo pid
   erro=$(/usr/bin/mktemp "${TMPDIR:-/tmp}/demo-lsof.XXXXXX") || falha "mktemp falhou; não sei se $dir está em uso, não apago"
   [ -n "$erro" ] && [ -f "$erro" ] || falha "mktemp não criou o arquivo; não sei se $dir está em uso, não apago"
-  while [ "$leitura" -lt "$TETO_LEITURAS" ]; do
+  while [ "$leitura" -lt "$TETO_LEITURAS" ] && [ "$do_indexador" -lt "$TETO_LEITURAS_INDEXADOR" ]; do
     leitura=$((leitura + 1))
     codigo=0
     saida=$(/usr/sbin/lsof -t +D "$dir" 2> "$erro") || codigo=$?
@@ -44,13 +67,29 @@ em_uso() {
     else
       seguidas=0
       ultima=$saida
+      if so_indexador "$saida"; then
+        # Só o Spotlight: esta leitura sai do teto normal e entra no do indexador.
+        leitura=$((leitura - 1))
+        do_indexador=$((do_indexador + 1))
+        [ "$do_indexador" -ne 1 ] ||
+          echo "o Spotlight está lendo $dir; espero ele soltar (até $TETO_LEITURAS_INDEXADOR leituras, uns 5 a 6 min)" >&2
+      fi
     fi
     sleep 1
   done
   /bin/rm -f "$erro"
-  echo "$dir em uso: $TETO_LEITURAS leituras sem $LEITURAS_LIVRE vazias seguidas; última leitura com PID:" >&2
+  echo "$dir em uso: sem $LEITURAS_LIVRE leituras vazias seguidas ($leitura com outro processo, $do_indexador só com o Spotlight); última leitura com PID:" >&2
   for pid in $ultima; do /bin/ps -p "$pid" -o pid=,comm= >&2 || echo "$pid (já saiu)" >&2; done
   return 0
+}
+
+# ruby_valido <versão>: só "X.Y.Z" com dígitos (vira caminho de pasta: ruby-X.Y.Z).
+ruby_valido() {
+  case "$1" in
+    [0-9]*.[0-9]*.[0-9]*) ;;
+    *) falha "versão do Ruby inesperada: '$1' (esperava X.Y.Z)" ;;
+  esac
+  case "$1" in *[!0-9.]* | *..* | .* | *.) falha "versão do Ruby inesperada: '$1' (esperava X.Y.Z)" ;; esac
 }
 
 # snapshot_valido <diretório>: aceita só "$PREFIXO_SNAPSHOT<id>" (quem carrega define PREFIXO_SNAPSHOT), com id não

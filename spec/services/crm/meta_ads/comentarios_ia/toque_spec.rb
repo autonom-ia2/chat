@@ -179,15 +179,15 @@ RSpec.describe Crm::MetaAds::ComentariosIa::Toque do
 
     it 'depois de a Meta aceitar o arquivo: só a mensagem sai, sem repetir o arquivo', :aggregate_failures do
       segue(true)
-      care.file.attach(io: StringIO.new('pdf'), filename: 'guia.pdf', content_type: 'application/pdf')
-      care.file.blob.update!(content_type: 'application/pdf')
+      care.file.attach(io: StringIO.new('foto'), filename: 'guia.png', content_type: 'image/png')
+      care.file.blob.update!(content_type: 'image/png')
       allow(Crm::MetaAds::ComentariosIa::Mensagem).to receive(:com_botoes).and_raise(Sidekiq::Shutdown)
       cair
       allow(Crm::MetaAds::ComentariosIa::Mensagem).to receive(:com_botoes).and_call_original
 
       job.perform_now
 
-      expect(textos).to eq(['Oi! Quer receber?', 'file', 'Aqui está o guia!'])
+      expect(textos).to eq(['Oi! Quer receber?', 'image', 'Aqui está o guia!'])
     end
   end
 
@@ -220,11 +220,19 @@ RSpec.describe Crm::MetaAds::ComentariosIa::Toque do
       tocar
     end
 
-    it 'PDF vai dentro da conversa, antes da mensagem, e a equipe o vê no histórico', :aggregate_failures do
+    it 'foto vai dentro da conversa, antes da mensagem, e a equipe a vê no histórico', :aggregate_failures do
+      com_arquivo('guia.png', 'image/png')
+
+      expect(textos).to eq(['Oi! Quer receber?', 'image', 'Aqui está o guia!'])
+      expect(conversation.messages.outgoing.joins(:attachments).sole.attachments.sole.file.blob).to eq(care.file.blob)
+    end
+
+    it 'PDF vai num botão na mesma mensagem do texto, nunca como anexo (#3480)', :aggregate_failures do
       com_arquivo('guia.pdf', 'application/pdf')
 
-      expect(textos).to eq(['Oi! Quer receber?', 'file', 'Aqui está o guia!'])
-      expect(conversation.messages.outgoing.joins(:attachments).sole.attachments.sole.file.blob).to eq(care.file.blob)
+      expect(textos).to eq(['Oi! Quer receber?', 'Aqui está o guia!'])
+      expect(enviadas.last.dig(:attachment, :payload, :buttons).first).to include(type: 'web_url', title: 'Abrir o arquivo')
+      expect(conversation.messages.outgoing.joins(:attachments)).to be_empty
     end
 
     it 'outro tipo, e o que a Meta recusar, vão num botão que abre o arquivo', :aggregate_failures do
@@ -237,13 +245,13 @@ RSpec.describe Crm::MetaAds::ComentariosIa::Toque do
       respostas = [aceita('a'), recusa(1, http: 500), aceita('b')]
       allow(cliente).to receive(:send_message) { |_id, mensagem| enviadas.push(mensagem) && respostas.shift }
 
-      com_arquivo('guia.pdf', 'application/pdf')
+      com_arquivo('guia.png', 'image/png')
       expect(path.reload).to have_attributes(file_sent_at: be_present, received_at: nil, failed_at: be_present)
       expect(conversation.reload.status).to eq('open')
       expect(na_conversa(:activity)).to include('Não consegui entregar a mensagem. Mande você, se quiser.')
       tocar
 
-      expect(textos).to eq(['Oi! Quer receber?', 'file', 'Aqui está o guia!', 'Aqui está o guia!'])
+      expect(textos).to eq(['Oi! Quer receber?', 'image', 'Aqui está o guia!', 'Aqui está o guia!'])
       expect(path.reload.received_at).to be_present
       expect(entrega).to have_received(:call).once
     end

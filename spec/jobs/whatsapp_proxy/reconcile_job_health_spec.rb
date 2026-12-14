@@ -3,8 +3,8 @@ require 'rails_helper'
 # #1516: IP instável (quarentena e troca) e falha geral, com os caminhos tristes da revisão adversarial.
 RSpec.describe WhatsappProxy::ReconcileJob do
   let(:account) { create(:account) }
-  let(:isp) { instance_double(Webshare::Client, configured?: true, proxies: []) }
-  let(:datacenter) { instance_double(Webshare::Client, configured?: true, proxies: []) }
+  let(:isp) { instance_double(Webshare::Client, configured?: true, proxies: [], replacements: {}) }
+  let(:datacenter) { instance_double(Webshare::Client, configured?: true, proxies: [], replacements: {}) }
   let(:engine) { instance_double(Waha::Client) }
   let(:statuses) { {} }
   let(:extra_sessions) { [] }

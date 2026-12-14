@@ -192,7 +192,8 @@ RSpec.describe Autonomia::Agents::Contratados::Gratis do
       contratar(quando: comeco)
       travel_to(comeco + 4.days) do
         expect(described_class.para_tela(account, chave)).to eq(
-          'dias_gratis' => 7, 'preco_mensal_centavos' => 19_700, 'moeda' => 'BRL', 'situacao' => 'gratis', 'dias_restantes' => 3
+          'dias_gratis' => 7, 'preco_mensal_centavos' => 19_700, 'moeda' => 'BRL', 'situacao' => 'gratis', 'dias_restantes' => 3,
+          'ultimo_dia_gratis' => '2026-11-09', 'aceite' => nil, 'parada' => nil, 'liberado_por' => nil, 'saiu_do_zero' => false
         )
       end
     end
@@ -202,7 +203,191 @@ RSpec.describe Autonomia::Agents::Contratados::Gratis do
       travel_to(comeco + 9.days) do
         expect(described_class.para_tela(account, chave)).to include('situacao' => 'pausado', 'dias_restantes' => nil)
         liberar
-        expect(described_class.para_tela(account.reload, chave)).to include('situacao' => 'liberado', 'dias_restantes' => nil)
+        expect(described_class.para_tela(account.reload, chave)).to include('situacao' => 'liberado', 'dias_restantes' => nil,
+                                                                            'liberado_por' => 'liberacao')
+      end
+    end
+  end
+
+  # #3719: com o plano da conta, valem o preço, os dias, o começo e a liberação gravados nele. A pausa e a contagem das
+  # contas de hoje são as mesmas com e sem o plano que a tarefa das contas atuais grava.
+  describe 'com o plano da conta (#3719)' do
+    let(:config) { Autonomia::PrecosDosAgentes::CONFIG }
+
+    after { GlobalConfig.clear_cache(config) }
+
+    def gravar_plano(**mudancas)
+      Autonomia::PlanoDeAgente.create!({ account: account, agente: chave, preco_mensal_centavos: 19_700, moeda: 'BRL',
+                                         dias_gratis: 7, gratis_desde: comeco, origem: 'legado' }.merge(mudancas))
+    end
+
+    def configurar(valor)
+      InstallationConfig.create!(name: config, value: valor)
+      GlobalConfig.clear_cache(config)
+    end
+
+    it 'o plano das contas de hoje dá a mesma contagem e a mesma pausa, em cada fronteira' do
+      contratar(quando: comeco)
+      momentos = [comeco, sao_paulo.local(2026, 11, 8, 12), sao_paulo.local(2026, 11, 9, 23, 59, 59),
+                  sao_paulo.local(2026, 11, 10, 0, 0, 0), comeco + 30.days]
+      antes = momentos.map { |momento| estado_em(momento) }
+
+      gravar_plano(gratis_desde: described_class.inicio(account, chave))
+
+      expect(momentos.map { |momento| estado_em(momento) }).to eq(antes)
+      expect(antes.map(&:situacao)).to eq(%w[gratis gratis gratis pausado pausado])
+    end
+
+    it 'os dias e o começo gravados no plano mandam, não o agente nem a instalação' do
+      contratar(quando: comeco + 20.days)
+      configurar(chave => { 'dias_gratis' => 30 })
+      gravar_plano(dias_gratis: 3)
+
+      expect(estado_em(sao_paulo.local(2026, 11, 5, 12))).to have_attributes(situacao: 'gratis', dias_restantes: 0)
+      expect(estado_em(sao_paulo.local(2026, 11, 6, 0, 0, 0))).to be_pausado
+    end
+
+    it 'plano sem começo (liberado antes de contratar, depois desligado): cai no primeiro contratado' do
+      contratar(quando: comeco)
+      gravar_plano(gratis_desde: nil)
+
+      expect(estado_em(comeco + 2.days)).to have_attributes(situacao: 'gratis', dias_restantes: 5)
+      expect(estado_em(comeco + 8.days)).to be_pausado
+    end
+
+    it 'plano liberado: nunca pausa, mesmo sem a marca do super admin' do
+      contratar(quando: comeco)
+      gravar_plano(liberado: true)
+
+      expect(estado_em(comeco + 365.days)).to have_attributes(situacao: 'liberado', dias_restantes: nil)
+    end
+
+    it 'a marca do super admin ainda libera a conta com plano não liberado: na dúvida, a conta não pausa' do
+      contratar(quando: comeco)
+      gravar_plano
+      liberar
+
+      expect(estado_em(comeco + 30.days)).to have_attributes(situacao: 'liberado')
+    end
+
+    it 'sem plano e sem contratar: os dias da instalação (os que o plano grava ao contratar)' do
+      configurar(chave => { 'dias_gratis' => 3 })
+
+      expect(estado_em(comeco)).to have_attributes(situacao: 'gratis', dias_restantes: 3)
+    end
+
+    it 'contratou antes do plano: a instalação nova não mexe nos dias dele (vale o padrão do catálogo)' do
+      contratar(quando: comeco)
+      configurar(chave => { 'dias_gratis' => 30, 'preco_mensal_centavos' => 39_900 })
+
+      expect(estado_em(comeco)).to have_attributes(situacao: 'gratis', dias_restantes: 7)
+      expect(estado_em(sao_paulo.local(2026, 11, 10, 0, 0, 0))).to be_pausado
+      travel_to(comeco) { expect(described_class.para_tela(account, chave)).to include('preco_mensal_centavos' => 19_700) }
+    end
+
+    describe '"Zero = sem cobrança" (decisão de 12/12)' do
+      it 'plano com preço 0: liberado, sem contagem e sem pausa' do
+        contratar(quando: comeco)
+        gravar_plano(preco_mensal_centavos: 0)
+
+        expect(estado_em(comeco)).to have_attributes(situacao: 'liberado', dias_restantes: nil)
+        expect(estado_em(comeco + 365.days)).to have_attributes(situacao: 'liberado', dias_restantes: nil)
+      end
+
+      it 'sem plano e com o preço da instalação 0 (quem ainda não contratou): liberado, e a tela recebe liberado' do
+        configurar(chave => { 'preco_mensal_centavos' => 0 })
+
+        expect(estado_em(comeco)).to have_attributes(situacao: 'liberado')
+        travel_to(comeco) do
+          expect(described_class.para_tela(account, chave)).to include('situacao' => 'liberado', 'dias_restantes' => nil,
+                                                                       'preco_mensal_centavos' => 0, 'liberado_por' => 'preco_zero')
+        end
+      end
+
+      it 'contratou antes do plano: o preço 0 da instalação não vale para ele (vale o padrão do catálogo, até o plano)' do
+        contratar(quando: comeco)
+        configurar(chave => { 'preco_mensal_centavos' => 0 })
+
+        expect(estado_em(comeco)).to have_attributes(situacao: 'gratis', dias_restantes: 7)
+        expect(estado_em(sao_paulo.local(2026, 11, 10, 0, 0, 0))).to be_pausado
+      end
+    end
+
+    describe 'zero dias grátis ("No dia seguinte")' do
+      it 'o dia da criação segue grátis até a meia-noite; a pausa começa no dia seguinte' do
+        contratar(quando: comeco)
+        gravar_plano(dias_gratis: 0)
+
+        expect(estado_em(comeco)).to have_attributes(situacao: 'gratis', dias_restantes: 0,
+                                                     ultimo_dia_gratis: Date.new(2026, 11, 2))
+        expect(estado_em(sao_paulo.local(2026, 11, 2, 23, 59, 59))).to have_attributes(situacao: 'gratis', dias_restantes: 0)
+        expect(estado_em(sao_paulo.local(2026, 11, 3, 0, 0, 0))).to be_pausado
+      end
+    end
+
+    it '.para_tela mostra o preço gravado no plano; sem plano, o da instalação' do
+      configurar(chave => { 'preco_mensal_centavos' => 29_900 })
+      travel_to(comeco + 1.day) do
+        expect(described_class.para_tela(account, chave)).to include('preco_mensal_centavos' => 29_900, 'dias_gratis' => 7)
+
+        contratar(quando: comeco)
+        gravar_plano(preco_mensal_centavos: 19_700, dias_gratis: 5)
+        expect(described_class.para_tela(account, chave)).to eq(
+          'dias_gratis' => 5, 'preco_mensal_centavos' => 19_700, 'moeda' => 'BRL', 'situacao' => 'gratis', 'dias_restantes' => 4,
+          'ultimo_dia_gratis' => '2026-11-07', 'aceite' => nil, 'parada' => nil, 'liberado_por' => nil, 'saiu_do_zero' => false
+        )
+      end
+    end
+  end
+
+  # #3719 PR 3c — a Cotação pode começar com um agente antigo na conta: a oferta e o "Começar" do super admin gravam
+  # agora, e o plano das contas atuais grava o agente antigo. Nenhum dos dois é a saída do 0; a saída do 0 depois é.
+  describe 'saiu_do_zero da Cotação com um agente antigo na conta' do
+    let(:cotacao) { Autonomia::PlanoDeAgente::AGENTE_DE_COTACAO }
+    let(:zero) { { cotacao => { 'preco_mensal_centavos' => 0 } } }
+    let(:com_preco) { { cotacao => { 'preco_mensal_centavos' => 29_700 } } }
+
+    before do
+      antigo = Autonomia::Agents::Agent.create!(account: account, name: 'Duda', agent_type: 'insurance_quote')
+      antigo.update_columns(created_at: 60.days.ago) # rubocop:disable Rails/SkipsModelValidations
+    end
+
+    def comecar(origem:, gratis_desde:)
+      Autonomia::PlanosDeAgente.comecar!(account: account, agente: cotacao, origem: origem, gratis_desde: gratis_desde,
+                                         preco: Autonomia::PrecosDosAgentes.de(cotacao, zero))
+    end
+
+    def saiu? = described_class.para_tela(account, cotacao)['saiu_do_zero']
+
+    it 'a oferta (ou o "Começar" do super admin) grava agora: não saiu do zero; a instalação saindo do 0 depois, saiu' do
+      comecar(origem: 'oferta', gratis_desde: Time.current)
+      expect(saiu?).to be(false)
+
+      travel 3.days do
+        Autonomia::PlanosDeAgente::SaidaDoZero.aplicar(antes: zero, depois: com_preco)
+        expect(saiu?).to be(true)
+      end
+    end
+
+    it 'o plano das contas atuais grava o agente antigo: não saiu do zero; a instalação saindo do 0 depois, saiu' do
+      comecar(origem: 'legado', gratis_desde: described_class.inicio(account, cotacao))
+      expect(saiu?).to be(false)
+
+      travel 3.days do
+        Autonomia::PlanosDeAgente::SaidaDoZero.aplicar(antes: zero, depois: com_preco)
+        expect(saiu?).to be(true)
+      end
+    end
+
+    it 'sem o agente na conta, os dias contam do agente criado depois do plano, e a saída do 0 compara com ele' do
+      Autonomia::Agents::Agent.where(account_id: account.id).update_all(deleted_at: 59.days.ago) # rubocop:disable Rails/SkipsModelValidations
+      comecar(origem: 'oferta', gratis_desde: nil)
+      Autonomia::Agents::Agent.create!(account: account, name: 'Duda', agent_type: 'insurance_quote')
+      expect(saiu?).to be(false)
+
+      travel 3.days do
+        Autonomia::PlanosDeAgente::SaidaDoZero.aplicar(antes: zero, depois: com_preco)
+        expect(saiu?).to be(true)
       end
     end
   end

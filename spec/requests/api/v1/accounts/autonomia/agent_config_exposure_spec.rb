@@ -80,6 +80,48 @@ RSpec.describe 'Autonomia agent config exposure', type: :request do
     end
   end
 
+  # #3530: o cartão da lista diz "· atende ligações"; a lista traz as ligações de cada agente, como a página dele.
+  describe 'GET /api/v1/accounts/:account_id/autonomia/agents (ligações)' do
+    def ligacoes_na_lista
+      get "/api/v1/accounts/#{account.id}/autonomia/agents", headers: administrator.create_new_auth_token, as: :json
+      expect(response).to have_http_status(:success)
+      response.parsed_body['payload'].find { |item| item['id'] == agent.id }
+    end
+
+    it 'não traz as ligações sem as flags do agente de voz' do
+      expect(ligacoes_na_lista).not_to have_key('ligacoes')
+    end
+
+    it 'com as flags, traz as ligações no mesmo formato da página do agente' do
+      account.enable_features!('agente_de_voz', Waha::Ligacoes::Chave::FLAG)
+
+      ligacoes = ligacoes_na_lista['ligacoes']
+
+      expect(ligacoes.keys).to match_array(%w[regra canal chave_propria voz atende parada sotaques pronta falta porta_oficial porta_fora])
+      expect(ligacoes).to include('regra' => nil, 'canal' => nil, 'chave_propria' => false, 'sotaques' => nil, 'pronta' => true,
+                                  'falta' => nil, 'porta_oficial' => false)
+    end
+
+    # #3662: a lista dos sotaques só vem com o GPT-Live; sem ele, a gaveta não mostra a escolha do sotaque.
+    it 'com o GPT-Live, traz os sotaques para escolher' do
+      account.enable_features!('agente_de_voz', Waha::Ligacoes::Chave::FLAG, Autonomia::Agents::LigacoesNaTela::FLAG_DO_LIVE)
+
+      expect(ligacoes_na_lista['ligacoes']['sotaques']).to eq(Autonomia::Agents::Voz::Sotaque::ESCOLHIVEIS)
+    end
+
+    it 'lê a chave e a parada da conta uma vez para a lista toda, não uma por agente' do
+      account.enable_features!('agente_de_voz', Waha::Ligacoes::Chave::FLAG)
+      criar_principal(account, nome: 'Outra')
+      allow(Autonomia::Agents::LigacoesNaTela).to receive(:da_conta).and_call_original
+      allow(Autonomia::Agents::Voz::Parada).to receive(:motivo).and_call_original
+
+      ligacoes_na_lista
+
+      expect(Autonomia::Agents::LigacoesNaTela).to have_received(:da_conta).once
+      expect(Autonomia::Agents::Voz::Parada).to have_received(:motivo).once
+    end
+  end
+
   describe 'PATCH /api/v1/accounts/:account_id/autonomia/agents/:id' do
     # #2490: só o Construtor escreve o canal pedido; a API de edição não o troca.
     it 'keeps the channel asked to the Builder when the config is saved through the API' do

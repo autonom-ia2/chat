@@ -1,0 +1,70 @@
+name: Conversores nativos
+description: >-
+  Instala os conversores nativos (libvips, poppler, ffmpeg) a partir dos .deb guardados no cache do Actions, sem rede.
+  Sem cache, ou se o cache nao servir na imagem do runner, instala pelo apt como antes (#3756).
+
+inputs:
+  pacotes:
+    description: Pacotes do apt, separados por espaco
+    default: libvips42 poppler-utils ffmpeg
+  modo:
+    description: "instalar (nos de teste) ou aquecer (baixa os .deb e salva o cache; workflow conversores-cache.yml)"
+    default: instalar
+
+runs:
+  using: composite
+  steps:
+    # A chave leva a versao da imagem do runner: o conjunto de .deb que falta depende do que a imagem ja traz.
+    # O no restaura a chave exata da propria imagem ou, se ela ainda nao existe (imagem nova chegando), a mais recente.
+    - name: Chave do cache dos conversores
+      id: chave
+      shell: bash
+      env:
+        PACOTES: ${{ inputs.pacotes }}
+      run: |
+        lista=$(printf '%s\n' $PACOTES | sort | sha256sum | cut -c1-12)
+        prefixo="conversores-v1-${ImageOS:-linux}-${lista}-"
+        echo "prefixo=${prefixo}" >> "$GITHUB_OUTPUT"
+        echo "chave=${prefixo}${ImageVersion:-sem-versao}" >> "$GITHUB_OUTPUT"
+
+    - name: Restaurar os .deb do cache
+      if: inputs.modo == 'instalar'
+      uses: actions/cache/restore@v4
+      with:
+        path: ${{ runner.temp }}/conversores-debs
+        key: ${{ steps.chave.outputs.chave }}
+        restore-keys: ${{ steps.chave.outputs.prefixo }}
+
+    - name: Instalar os conversores
+      if: inputs.modo == 'instalar'
+      shell: bash
+      env:
+        PACOTES: ${{ inputs.pacotes }}
+        DEBS: ${{ runner.temp }}/conversores-debs
+      run: $GITHUB_ACTION_PATH/../../scripts/apt-install.sh --do-cache "$DEBS" $PACOTES
+
+    - name: Conferir se o cache desta imagem ja existe
+      id: existe
+      if: inputs.modo == 'aquecer'
+      uses: actions/cache/restore@v4
+      with:
+        path: ${{ runner.temp }}/conversores-debs
+        key: ${{ steps.chave.outputs.chave }}
+        lookup-only: true
+
+    - name: Baixar os .deb
+      if: inputs.modo == 'aquecer' && steps.existe.outputs.cache-hit != 'true'
+      shell: bash
+      env:
+        PACOTES: ${{ inputs.pacotes }}
+        DEBS: ${{ runner.temp }}/conversores-debs
+      run: |
+        $GITHUB_ACTION_PATH/../../scripts/apt-install.sh --baixar-para "$DEBS" $PACOTES
+        echo "$(ls "$DEBS"/*.deb | wc -l) .deb, $(du -sh "$DEBS" | cut -f1)"
+
+    - name: Salvar os .deb no cache
+      if: inputs.modo == 'aquecer' && steps.existe.outputs.cache-hit != 'true'
+      uses: actions/cache/save@v4
+      with:
+        path: ${{ runner.temp }}/conversores-debs
+        key: ${{ steps.chave.outputs.chave }}

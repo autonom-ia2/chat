@@ -56,10 +56,12 @@ import ChannelIcon from 'next/icon/ChannelIcon.vue';
 import EmojiIcon from 'next/emoji-icon-picker/EmojiIcon.vue';
 import SidebarAccountSwitcher from './SidebarAccountSwitcher.vue';
 import ForkSidebarNav from './fork/ForkSidebarNav.vue';
+import { useFundoInerte } from './useFundoInerte';
 import ComposeConversation from 'dashboard/components-next/NovaConversa/NovaConversaEntrada.vue';
 import { useListaNova } from 'dashboard/components-next/Conversation/ListaDeConversas/useListaNova';
 import { useAtalhoDaBusca } from 'dashboard/components-next/Conversation/ListaDeConversas/busca/atalhoDaBusca';
 import { useQuemVeNumeros } from 'dashboard/routes/dashboard/crm/components/numeros/useQuemVeNumeros';
+import { cotacaoAbre } from 'dashboard/routes/dashboard/autonomia/insurance/cotacaoAbre';
 import {
   SIDEBAR_SORT_SECTIONS,
   getSidebarSortOptions,
@@ -132,6 +134,14 @@ const captainEnabled = computed(() => {
     FEATURE_FLAGS.CAPTAIN
   );
 });
+
+// #3614: com a lista nova, o item do menu diz "Canais de atendimento", o mesmo nome da tela.
+const canaisDeAtendimento = computed(() =>
+  isFeatureEnabledonAccount.value(
+    accountId.value,
+    FEATURE_FLAGS.CANAIS_DE_ATENDIMENTO
+  )
+);
 
 const hasConversationUnreadCounts = computed(() => {
   return isFeatureEnabledonAccount.value(
@@ -276,14 +286,14 @@ const autonomiaProspectingEnabled = computed(
     currentAccount.value(accountId.value)?.autonomia_prospecting_enabled ===
       true
 );
-// Módulo Cotação (Insurance): ENV master (kill-switch global, via globalConfig) E conta
-// marcada pelo SuperAdmin (`autonomia_insurance_enabled` no payload da conta). Admin ou função com
-// insurance_view/insurance_manage (#452), como no backend.
+// Módulo Cotação (Insurance): ENV master (kill-switch global, via globalConfig) E a página abre na conta, ou a oferta
+// para quem administra (#3719 PR 3c, `cotacaoAbre`). Admin ou função com insurance_view/insurance_manage (#452), como
+// no backend.
 const autonomiaInsuranceEnabled = computed(
   () =>
     globalConfig.value?.insuranceQuotingEnabled === true &&
     (isAdministrator.value || hasAnyPermission(INSURANCE_PERMISSIONS)) &&
-    currentAccount.value(accountId.value)?.autonomia_insurance_enabled === true
+    cotacaoAbre(currentAccount.value(accountId.value), isAdministrator.value)
 );
 
 // LOCKED DECISION: administrators and plain (non-custom-role) agents keep full
@@ -389,9 +399,34 @@ const fetchSidebarSortPreferences = ([currentAccountId, userId]) => {
   store.dispatch('sidebarSortPreferences/initialize');
 };
 
+// #3856: no celular, a gaveta aberta do menu novo é uma janela para o leitor de tela: papel de diálogo, nome e o
+// fundo `inert` (useFundoInerte.js). Só no menu novo, que tem Fechar e Esc; o antigo não tem por onde sair. Fechada,
+// fora da tela, a gaveta é que fica `inert` (no template): o leitor de tela e o Tab não passam pelo menu escondido.
+const gavetaRef = ref(null);
+const gavetaModal = computed(
+  () => forkMenuOn.value && isMobile.value && props.isMobileSidebarOpen
+);
+useFundoInerte(gavetaRef, gavetaModal);
+
+const closeMobileSidebar = () => {
+  if (!props.isMobileSidebarOpen) return;
+  emit('closeMobileSidebar');
+};
+
+// #3856: o que a gaveta abre fora dela (criar conta, atalhos, aparência, suporte) fecha a gaveta antes. Aberta, o
+// aria-modal dela esconderia a janela nova do leitor de tela.
+const abrirCriarConta = () => {
+  closeMobileSidebar();
+  emit('showCreateAccountModal');
+};
+const abrirAtalhos = () => {
+  closeMobileSidebar();
+  emit('openKeyShortcutModal');
+};
+
 const toggleShortcutModalFn = show => {
   if (show) {
-    emit('openKeyShortcutModal');
+    abrirAtalhos();
   } else {
     emit('closeKeyShortcutModal');
   }
@@ -623,11 +658,6 @@ const sortedLabels = computed(() =>
     unreadCountKey: label => getLabelUnreadCount.value(label.id),
   })
 );
-
-const closeMobileSidebar = () => {
-  if (!props.isMobileSidebarOpen) return;
-  emit('closeMobileSidebar');
-};
 
 const newReportRoutes = () => [
   {
@@ -909,7 +939,7 @@ const menuItems = computed(() => {
       ? [
           {
             name: 'Calls',
-            label: t('SIDEBAR.CALLS'),
+            label: t('LIGACAO_NO_PAINEL.PAGINA.MENU'),
             icon: 'i-lucide-phone',
             to: accountScopedRoute('calls_dashboard_index'),
             activeOn: ['calls_dashboard_index'],
@@ -1408,7 +1438,9 @@ const menuItems = computed(() => {
           : []),
         {
           name: 'Settings Inboxes',
-          label: t('SIDEBAR.INBOXES'),
+          label: canaisDeAtendimento.value
+            ? t('CANAIS_DE_ATENDIMENTO.MENU')
+            : t('SIDEBAR.INBOXES'),
           icon: 'i-lucide-inbox',
           activeOn: [
             'settings_inbox_list',
@@ -1558,6 +1590,7 @@ const menuItems = computed(() => {
 
 <template>
   <aside
+    ref="gavetaRef"
     v-on-click-outside="[
       closeMobileSidebar,
       {
@@ -1580,12 +1613,33 @@ const menuItems = computed(() => {
       },
     ]"
     :style="sidebarStyle"
+    :inert="(isMobile && !isMobileSidebarOpen) || undefined"
+    :role="gavetaModal ? 'dialog' : undefined"
+    :aria-modal="gavetaModal ? 'true' : undefined"
+    :aria-label="gavetaModal ? t('FORK_SIDEBAR.GAVETA') : undefined"
   >
     <section
       class="grid"
       :class="isEffectivelyCollapsed ? 'mt-3 mb-6 gap-4' : 'mt-2 mb-4 gap-2'"
     >
+      <!-- #3661: no menu novo o topo é uma linha só, símbolo + nome da conta + Recolher (o botão vem do
+        ForkSidebarNav por Teleport). Recolhido, sobra o símbolo, que abre o menu; trocar de conta fica no
+        nome (aberto) e em "Alterar conta" no menu da foto. -->
       <div
+        v-if="forkMenuOn"
+        class="flex gap-1 items-center min-w-0"
+        :class="isEffectivelyCollapsed ? 'justify-center px-1' : 'ps-3 pe-2'"
+      >
+        <SidebarAccountSwitcher
+          v-if="!isEffectivelyCollapsed"
+          em-linha
+          class="flex-grow min-w-0"
+          @show-create-account-modal="abrirCriarConta"
+        />
+        <div id="fork-menu-topo" class="contents" />
+      </div>
+      <div
+        v-else
         class="flex gap-2 items-center min-w-0"
         :class="{
           'justify-center px-1': isEffectivelyCollapsed,
@@ -1595,13 +1649,13 @@ const menuItems = computed(() => {
         <template v-if="isEffectivelyCollapsed">
           <SidebarAccountSwitcher
             is-collapsed
-            @show-create-account-modal="emit('showCreateAccountModal')"
+            @show-create-account-modal="abrirCriarConta"
           />
         </template>
         <template v-else>
           <SidebarAccountSwitcher
             class="flex-grow min-w-0"
-            @show-create-account-modal="emit('showCreateAccountModal')"
+            @show-create-account-modal="abrirCriarConta"
           />
         </template>
       </div>
@@ -1727,7 +1781,8 @@ const menuItems = computed(() => {
       >
         <SidebarProfileMenu
           :is-collapsed="isEffectivelyCollapsed"
-          @open-key-shortcut-modal="emit('openKeyShortcutModal')"
+          @open-key-shortcut-modal="abrirAtalhos"
+          @abriu-fora="closeMobileSidebar"
         />
       </div>
     </section>

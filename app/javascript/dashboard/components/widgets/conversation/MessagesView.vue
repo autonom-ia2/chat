@@ -16,6 +16,7 @@ import Banner from 'dashboard/components/ui/Banner.vue';
 import Spinner from 'dashboard/components-next/spinner/Spinner.vue';
 import ResizableEditorWrapper from './ResizableEditorWrapper.vue';
 import ReferralBubble from 'dashboard/components-next/Conversation/ReferralBubble.vue';
+import LugarDaLigacaoNaConversa from 'dashboard/components-next/call/waha/LugarDaLigacaoNaConversa.vue';
 
 // stores and apis
 import { mapGetters } from 'vuex';
@@ -51,6 +52,7 @@ import {
 import { useConversaDoInstagram } from 'dashboard/components-next/conversa-canal/instagram/useConversaDoInstagram';
 import { useImpersonation } from 'dashboard/composables/useImpersonation';
 import AvisoJanelaFechada from 'dashboard/components-next/conversa-canal/AvisoJanelaFechada.vue';
+import HistoricoQueNaoAbriu from 'dashboard/components-next/conversa-canal/HistoricoQueNaoAbriu.vue';
 import EncaminharDaConversa from 'dashboard/components-next/conversa-canal/encaminhar/EncaminharDaConversa.vue';
 import { selecao as selecaoParaEncaminhar } from 'dashboard/components-next/conversa-canal/encaminhar/selecaoParaEncaminhar';
 import FaixaDeNaoLidas from 'dashboard/components-next/conversa-canal/FaixaDeNaoLidas.vue';
@@ -67,7 +69,10 @@ import {
   pertoDoFim,
   topoDaFaixa,
 } from 'dashboard/components-next/conversa-canal/rolagemDaPele';
-import { primeiraGravada } from 'dashboard/store/modules/conversations/mensagemAtualizada';
+import {
+  jaGravada,
+  primeiraGravada,
+} from 'dashboard/store/modules/conversations/mensagemAtualizada';
 import { seguirMidia } from 'dashboard/components-next/conversa-canal/midiaNoFim';
 import { pertoDoTrechoQueFalta } from 'dashboard/components-next/conversa-canal/trechoQueFalta';
 import { useAlert } from 'dashboard/composables';
@@ -88,9 +93,11 @@ export default {
     ResizableEditorWrapper,
     ReferralBubble,
     AvisoJanelaFechada,
+    HistoricoQueNaoAbriu,
     EncaminharDaConversa,
     FaixaDeNaoLidas,
     ComentarioNaConversa,
+    LugarDaLigacaoNaConversa,
   },
   mixins: [inboxMixin],
   setup() {
@@ -267,8 +274,17 @@ export default {
     },
     shouldShowSpinner() {
       return (
-        (this.currentChat && this.currentChat.dataFetched === undefined) ||
+        (this.currentChat &&
+          this.currentChat.dataFetched === undefined &&
+          !this.historicoFalhou) ||
         (!this.listLoadingStatus && this.isLoadingPrevious)
+      );
+    },
+    // #3561: o histórico não veio; no lugar do carregando, o aviso com a nova tentativa.
+    historicoFalhou() {
+      return (
+        this.currentChat?.dataFetched !== true &&
+        !!this.currentChat?.historicoFalhou
       );
     },
     // Check there is a instagram inbox exists with the same instagram_id
@@ -515,6 +531,17 @@ export default {
       // #2211: o aviso de abrir com ?messageId= diz de qual conversa é; se outra já está na
       // tela (troca rápida), ele não vale para ela.
       if (conversationId && conversationId !== this.currentChat.id) return;
+      // #3561: o histórico não abriu. O pedido de mensagem (link, busca) fica guardado, e a recuperação, que avisa sem
+      // mensagem, leva até ele (com a pele, pelo rolarNaPele). Buscar agora só daria o alerta de "sem rede".
+      if (this.historicoFalhou) {
+        if (messageId) {
+          this.citadaPendente = {
+            conversaId: this.currentChat.id,
+            id: messageId,
+          };
+        }
+        return;
+      }
       if (voltaDaConexao && !releuDoFim) {
         this.$nextTick(() => this.mostrarOQueChegouNaQueda());
         return;
@@ -530,13 +557,20 @@ export default {
         if (marcarLida) this.makeMessagesRead();
         return;
       }
+      // #3561: sem a pele, a recuperação do histórico vai até o pedido que esperava por ela.
+      const pedida = messageId || this.citadaDestaConversa();
+      if (!messageId) this.citadaPendente = null;
       this.$nextTick(() => {
-        const messageElement = document.getElementById('message' + messageId);
+        const messageElement = document.getElementById('message' + pedida);
         if (messageElement) {
           this.isProgrammaticScroll = true;
           this.seguidorDeMidia?.foiLevada();
           messageElement.scrollIntoView({ behavior: 'smooth' });
+          if (pedida) destacarMensagem(pedida);
           this.fetchPreviousMessages();
+        } else if (pedida) {
+          // #3408: a mensagem pedida (lupa, citação, busca) ainda não veio: busca e vai até ela, como com a pele.
+          this.irParaCitada(pedida);
         } else {
           this.irParaOFim();
         }
@@ -675,36 +709,64 @@ export default {
       this.ultimaDaPele = ultima?.id;
       if (descer) this.$nextTick(() => this.irParaOFim());
     },
-    // Citação de mensagem antiga que ainda não veio: busca as anteriores (com teto),
-    // rola até ela e a destaca, como no app.
+    // Mensagem pedida (citação, lupa #3408, resultado da busca) que ainda não veio: busca, rola até ela e a destaca,
+    // como no app, por mais antiga que seja.
     async irParaCitada(messageId) {
       const id = Number(messageId);
       // #2211: trocou de conversa ou fechou a tela no meio: para sem aviso.
       const conversaId = this.currentChat.id;
       const naMesma = () =>
         !this.desmontada && this.currentChat.id === conversaId;
-      let carregada = false;
-      try {
-        carregada = await buscarAteAchar({
-          achou: () => this.currentChat.messages.some(item => item.id === id),
-          temMais: () => naMesma() && !this.listLoadingStatus,
-          carregarMais: this.carregarAnterioresNaPele,
-        });
-      } catch (error) {
-        carregada = false;
+      const naMemoria = () =>
+        this.currentChat.messages.some(item => item.id === id);
+      let carregada = naMemoria();
+      let semRede = false;
+      if (!carregada) {
+        try {
+          carregada = await this.carregarAPartirDe(id, naMemoria);
+        } catch (error) {
+          carregada = false;
+          semRede = true;
+        }
       }
       if (!naMesma()) return;
       await this.esperarATela();
       if (!naMesma()) return;
       const alvo = carregada && document.getElementById(`message${id}`);
       if (!alvo) {
-        useAlert(this.$t('CONVERSA_CANAL.ROLAGEM.CITADA_NAO_ENCONTRADA'));
+        // A rede falhou: a mensagem existe, e tocar de novo resolve. Não veio na resposta: não está mais na conversa.
+        useAlert(
+          this.$t(
+            semRede
+              ? 'CONVERSA_CANAL.ROLAGEM.MENSAGEM_SEM_REDE'
+              : 'CONVERSA_CANAL.ROLAGEM.MENSAGEM_NAO_ENCONTRADA'
+          )
+        );
         return;
       }
       this.isProgrammaticScroll = true;
       this.seguidorDeMidia?.foiLevada();
       alvo.scrollIntoView({ behavior: 'smooth', block: 'center' });
       destacarMensagem(id);
+    },
+    // #3408: a conversa a partir da mensagem pedida até a mais nova da memória, num pedido só (o mesmo de abrir pelo
+    // link, #3359), em vez de voltar página por página com teto: o teto deixava a mensagem antiga sem caminho. O que vem
+    // antes dela chega ao rolar para cima, como sempre.
+    async carregarAPartirDe(id, naMemoria) {
+      const maisNova = this.currentChat.messages.findLast(jaGravada);
+      if (!maisNova) return false;
+      const conversationId = this.currentChat.id;
+      await this.$store.dispatch('fetchPreviousMessages', {
+        conversationId,
+        after: id,
+        before: maisNova.id,
+      });
+      const outraTela =
+        this.desmontada || this.currentChat.id !== conversationId;
+      if (naMemoria() || outraTela) return naMemoria();
+      // Mais nova que a memória (o aviso em tempo real atrasou): o intervalo vem vazio, e o fim relido a traz.
+      await this.$store.dispatch('relerDoFim', conversationId);
+      return naMemoria();
     },
     addScrollListener() {
       this.conversationPanel = this.$el.querySelector('.conversation-panel');
@@ -980,10 +1042,16 @@ export default {
             class="min-h-[4rem] flex flex-shrink-0 flex-grow-0 items-center flex-auto justify-center max-w-full mt-0 mr-0 mb-1 ml-0 relative first:mt-auto last:mb-0"
             :class="{
               '!mt-0': emailNovo,
-              '!hidden': emailNovo && !shouldShowSpinner,
+              '!hidden': emailNovo && !shouldShowSpinner && !historicoFalhou,
             }"
           >
             <Spinner v-if="shouldShowSpinner" class="text-n-brand" />
+            <HistoricoQueNaoAbriu
+              v-else-if="historicoFalhou"
+              :key="currentChat.id"
+              :conversation-id="currentChat.id"
+              :pode-responder="canOperate"
+            />
           </li>
         </transition>
         <ContactConversationLink
@@ -1026,6 +1094,9 @@ export default {
         />
       </template>
     </MessageList>
+    <!-- #3530: o cartão da ligação desta conversa entra aqui, acima da caixa de escrever, sem cobrir as mensagens,
+    com o mesmo fundo da caixa de escrever (o papel de parede, na pele do WhatsApp). -->
+    <LugarDaLigacaoNaConversa :class="classesDaBarra" />
     <div
       class="flex relative flex-col bg-n-surface-1"
       :class="[

@@ -2,6 +2,8 @@ import { computed, h, nextTick, onMounted, onUnmounted, ref } from 'vue';
 import { createMemoryHistory, createRouter } from 'vue-router';
 import { flushPromises, mount } from '@vue/test-utils';
 import { useTelaDeConversa } from 'dashboard/components-next/sidebar/useTelaDeConversa';
+import { useCallsStore } from 'dashboard/stores/calls';
+import { useLigacoesWahaStore } from 'dashboard/stores/ligacoesWaha';
 import Dashboard from '../Dashboard.vue';
 
 const uiSettingsState = vi.hoisted(() => ({ current: {} }));
@@ -37,9 +39,19 @@ vi.mock('dashboard/composables/useRingingCallsOnLoad', () => ({
   useRingingCallsOnLoad: vi.fn(),
 }));
 
-vi.mock('dashboard/stores/calls', () => ({
-  useCallsStore: () => ({ hasActiveCall: false, hasIncomingCall: false }),
-}));
+vi.mock('dashboard/stores/calls', async () => {
+  const { reactive } = await import('vue');
+  const calls = reactive({ hasActiveCall: false, hasIncomingCall: false });
+  return { useCallsStore: () => calls };
+});
+const calls = useCallsStore();
+
+vi.mock('dashboard/stores/ligacoesWaha', async () => {
+  const { reactive } = await import('vue');
+  const ligacoesWaha = reactive({ ligacoes: [] });
+  return { useLigacoesWahaStore: () => ligacoesWaha };
+});
+const ligacoesWaha = useLigacoesWahaStore();
 
 const RoutedContent = { template: '<div class="routed-content" />' };
 
@@ -123,6 +135,7 @@ describe('Dashboard', () => {
           CopilotLauncher: true,
           CopilotContainer: true,
           FloatingCallWidget: true,
+          JanelaDaLigacaoWaha: true,
           AddAccountModal: true,
           WootKeyShortcutModal: true,
           // Fork-only children that read the Vuex store; the spec mounts
@@ -147,6 +160,9 @@ describe('Dashboard', () => {
   afterEach(() => {
     wrapper?.unmount();
     telaDeConversa.value = false;
+    calls.hasIncomingCall = false;
+    ligacoesWaha.ligacoes = [];
+    window.innerWidth = 1024;
   });
 
   // #2477: abaixo de md, o layout reserva embaixo a faixa do botão flutuante
@@ -163,6 +179,92 @@ describe('Dashboard', () => {
       await mountDashboard();
 
       expect(wrapper.find('main').classes()).not.toContain('max-md:pb-20');
+    });
+  });
+
+  // #3856: com a gaveta do menu aberta no celular, o Sidebar.vue deixa `inert` a camada da página. A ligação, o
+  // lembrete e as janelas que a gaveta abre ficam fora dela, para atender ao toque com o menu aberto.
+  describe('fundo da gaveta do menu', () => {
+    it('a página e o botão do menu ficam na camada que fica inert', async () => {
+      await mountDashboard();
+      const fundo = wrapper.find('main > [data-fundo-da-gaveta]');
+
+      expect(fundo.classes()).toContain('contents');
+      expect(fundo.find('.routed-content').exists()).toBe(true);
+      expect(fundo.find('.upgrade-page').exists()).toBe(true);
+      expect(fundo.find('mobile-sidebar-launcher-stub').exists()).toBe(true);
+    });
+
+    it('ligação, lembrete e janelas ficam fora dela', async () => {
+      await mountDashboard();
+      const fundo = wrapper.find('[data-fundo-da-gaveta]');
+
+      [
+        'janela-da-ligacao-waha-stub',
+        'crm-follow-up-reminder-modal-stub',
+        'add-account-modal-stub',
+        'woot-key-shortcut-modal-stub',
+        '.command-bar',
+      ].forEach(seletor => {
+        expect(wrapper.find(seletor).exists()).toBe(true);
+        expect(fundo.find(seletor).exists()).toBe(false);
+      });
+    });
+  });
+
+  // #3856: a gaveta do menu fecha sozinha quando a tela alarga e quando chega ligação: o cartão da ligação fica fora
+  // da gaveta e precisa atender ao toque e ao leitor de tela, que o aria-modal da gaveta esconderia.
+  describe('gaveta do menu fecha sozinha', () => {
+    const gavetaAberta = () => wrapper.vm.isMobileSidebarOpen;
+
+    it('alargar a tela fecha a gaveta: voltar ao celular não a reabre sozinha', async () => {
+      window.innerWidth = 390;
+      await mountDashboard();
+      wrapper.vm.toggleMobileSidebar();
+      await nextTick();
+      expect(gavetaAberta()).toBe(true);
+
+      window.innerWidth = 1024;
+      window.dispatchEvent(new Event('resize'));
+      await nextTick();
+      expect(gavetaAberta()).toBe(false);
+    });
+
+    it('a ligação do canal fecha a gaveta', async () => {
+      await mountDashboard();
+      wrapper.vm.toggleMobileSidebar();
+      await nextTick();
+      expect(gavetaAberta()).toBe(true);
+
+      calls.hasIncomingCall = true;
+      await nextTick();
+      expect(gavetaAberta()).toBe(false);
+    });
+
+    it('a ligação do WhatsApp fecha a gaveta; uma que termina, não', async () => {
+      ligacoesWaha.ligacoes = [{ id: 1 }];
+      await mountDashboard();
+      wrapper.vm.toggleMobileSidebar();
+      await nextTick();
+
+      ligacoesWaha.ligacoes = [];
+      await nextTick();
+      expect(gavetaAberta()).toBe(true);
+
+      ligacoesWaha.ligacoes = [{ id: 2 }];
+      await nextTick();
+      expect(gavetaAberta()).toBe(false);
+    });
+
+    it('uma ligação do WhatsApp que termina enquanto outra chega também fecha a gaveta', async () => {
+      ligacoesWaha.ligacoes = [{ id: 1 }];
+      await mountDashboard();
+      wrapper.vm.toggleMobileSidebar();
+      await nextTick();
+
+      ligacoesWaha.ligacoes = [{ id: 2 }];
+      await nextTick();
+      expect(gavetaAberta()).toBe(false);
     });
   });
 

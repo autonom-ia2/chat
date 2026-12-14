@@ -13,11 +13,21 @@ const TEXTO_DO_CODIGO = {
     t('AGENTS.CONTRATADOS.ERRO.NOME_CORRETORA', { maximo: MAX_NOME }),
   sobre_corretora: t =>
     t('AGENTS.CONTRATADOS.ERRO.SOBRE_CORRETORA', { maximo: MAX_SOBRE }),
+  // #3505 — o horário da equipe (nenhum dia aberto, ou fecha antes de abrir). O botão é o "Salvar" da gaveta: no
+  // contratar, o formulário troca este texto pelo dele, com "Contratar".
+  horario_equipe: t =>
+    t('AGENTS.CONTRATADOS.HORARIO.ERRO', {
+      acao: t('AGENTS.CONTRATADOS.CORRETORA.SALVAR'),
+    }),
+  // #3505 — o jeito de atender fora dos dois valores.
+  comportamento: t => t('AGENTS.CONTRATADOS.JEITO.ERRO'),
   acesso_incompleto: t => t('AGENTS.CONTRATADOS.ERRO.ACESSO_INCOMPLETO'),
   // #3273 — a comissão da corretora (só no fornecedor que tem comissão, a Justos).
   comissao_fora_da_faixa: t =>
     t('AGENTS.CONTRATADOS.ERRO.COMISSAO_FORA_DA_FAIXA'),
   acesso_pendente: t => t('AGENTS.CONTRATADOS.ERRO.ACESSO_PENDENTE'),
+  // #3505 — a lista de perguntas que a tela mandou não bate mais com o catálogo do modelo (mudou no servidor).
+  perguntas: t => t('AGENTS.CONTRATADOS.ERRO.PERGUNTAS'),
 };
 
 const STATUS_RECUSA = 422;

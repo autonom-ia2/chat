@@ -850,3 +850,14 @@
   value: 'production'
   locked: false
 ## ---- End of mobile incoming-call push ---- ##
+
+## ------ Autonomia: preços dos agentes cobrados (#3719) ------ ##
+# JSON por agente, só com o que muda do padrão do código (Autonomia::PrecosDosAgentes). Editado pela página
+# "Preços dos agentes" do super admin (/super_admin/precos_dos_agentes), que valida os valores e mostra a prévia da
+# saída do 0; vazio = os padrões. O editor de JSON cru continua aberto, mas grava sem validar.
+- name: AUTONOMIA_PRECOS_DOS_AGENTES
+  display_title: 'Preços dos agentes'
+  description: 'Use a página Preços dos agentes (Configurações). Aqui o JSON é gravado sem validação e sem prévia da saída do 0.'
+  value:
+  type: code
+## ---- Fim dos preços dos agentes ---- ##

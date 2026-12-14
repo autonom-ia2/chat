@@ -10,10 +10,16 @@ import BandwidthCallbackAuth from './components/BandwidthCallbackAuth.vue';
 
 const props = defineProps({
   inbox: { type: Object, required: true },
+  // #3669: na tela nova, o formulário fala como o cartão do topo ("dados de acesso"), sem OAuth nem credenciais.
+  telaNova: { type: Boolean, default: false },
 });
 
 const store = useStore();
 const { t } = useI18n();
+const texto = (antiga, nova) =>
+  props.telaNova
+    ? t(`CANAIS_DE_ATENDIMENTO.CANAL.BANDWIDTH.${nova}`)
+    : t(antiga);
 const isUpdating = ref(false);
 const isLoading = ref(true);
 const secretVisible = ref(false);
@@ -87,7 +93,7 @@ const saveCredentials = async () => {
     });
     form.client_secret = '';
     secretVisible.value = false;
-    useAlert(t('INBOX_MGMT.ADD.SMS.BANDWIDTH.OAUTH.SUCCESS'));
+    useAlert(texto('INBOX_MGMT.ADD.SMS.BANDWIDTH.OAUTH.SUCCESS', 'SALVO'));
   } catch (error) {
     useAlert(error.message || t('INBOX_MGMT.ADD.SMS.BANDWIDTH.OAUTH.ERROR'));
   } finally {
@@ -100,14 +106,19 @@ const saveCredentials = async () => {
   <div>
     <SettingsFieldSection
       class="[&>div>label]:self-start"
-      :label="t('INBOX_MGMT.ADD.SMS.BANDWIDTH.OAUTH.TITLE')"
+      :label="texto('INBOX_MGMT.ADD.SMS.BANDWIDTH.OAUTH.TITLE', 'TITULO')"
       :help-text="
         inbox.bandwidth_oauth_enabled
-          ? t('INBOX_MGMT.ADD.SMS.BANDWIDTH.OAUTH.DESCRIPTION')
+          ? texto('INBOX_MGMT.ADD.SMS.BANDWIDTH.OAUTH.DESCRIPTION', 'DESCRICAO')
           : ''
       "
     >
-      <form class="flex flex-col gap-4" @submit.prevent="saveCredentials">
+      <!-- #3669: o aviso do topo desce até aqui, põe o cursor no primeiro campo vazio e contorna até a pessoa digitar. -->
+      <form
+        class="flex flex-col gap-4 scroll-mt-6 rounded-xl data-[destaque]:ring-2 data-[destaque]:ring-n-blue-8 data-[destaque]:ring-offset-4 data-[destaque]:ring-offset-n-background data-[destaque]:p-4 data-[destaque]:-m-4"
+        data-passo-do-aviso
+        @submit.prevent="saveCredentials"
+      >
         <div v-for="field in fields" :key="field.key" class="relative">
           <NextInput
             v-model="form[field.key]"
@@ -151,7 +162,7 @@ const saveCredentials = async () => {
         <NextButton
           type="submit"
           class="self-start"
-          :label="t('INBOX_MGMT.ADD.SMS.BANDWIDTH.OAUTH.SAVE')"
+          :label="texto('INBOX_MGMT.ADD.SMS.BANDWIDTH.OAUTH.SAVE', 'SALVAR')"
           :is-loading="isUpdating"
           :disabled="isDisabled"
         />

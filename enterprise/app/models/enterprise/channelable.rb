@@ -1,27 +1,8 @@
 module Enterprise::Channelable
   extend ActiveSupport::Concern
 
-  AUDIT_EXCLUDED_ATTRIBUTES = %w[
-    updated_at
-    secret
-    hmac_token
-    provider_config
-    access_token
-    refresh_token
-    imap_password
-    smtp_password
-    line_channel_secret
-    line_channel_token
-    page_access_token
-    user_access_token
-    auth_token
-    api_key_sid
-    api_key_secret
-    bot_token
-    business_management_token
-    twitter_access_token
-    twitter_access_token_secret
-  ].freeze
+  # As credenciais do canal são as mesmas que não saem na serialização (Channelable::SENSITIVE_ATTRIBUTES).
+  AUDIT_EXCLUDED_ATTRIBUTES = (%w[updated_at provider_config] + ::Channelable::SENSITIVE_ATTRIBUTES).freeze
 
   PROVIDER_CONFIG_AUDITED_KEYS = %w[inbound_calls_enabled recording_enabled transcription_enabled calling_enabled].freeze
 

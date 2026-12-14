@@ -1,0 +1,111 @@
+# #3543 — o site da Doceria Flor de Laranjeira (fictícia), script/rag_placar/bases/site-todo/. A pessoa cola só a página
+# inicial: 3 perguntas têm a resposta nela, 19 numa das outras 8 páginas (uma delas, a política de troca, só no sitemap),
+# e 4 não têm resposta no site.
+perguntas:
+  # Página inicial
+  - pergunta: "vcs abrem segunda?"
+    tipo: fato_simples
+    esperado: "Não, a loja fecha às segundas."
+    ancoras: ["Fechada às segundas."]
+  - pergunta: "onde fica a loja?"
+    tipo: fato_simples
+    esperado: "Na Rua das Laranjeiras, 210, no Cambuí."
+    ancoras: ["Rua das Laranjeiras, 210"]
+  - pergunta: "domingo tá aberto?"
+    tipo: fato_simples
+    esperado: "Sim, no domingo das 9h às 13h."
+    ancoras: ["no domingo das 9h às 13h"]
+  # Cardápio
+  - pergunta: "quanto ta o red velvet?"
+    tipo: tabela_linha
+    esperado: "R$ 168, o de 2 kg."
+    ancoras: ["Bolo red velvet"]
+  - pergunta: "qnto custa o cento de brigadeiro?"
+    tipo: tabela_linha
+    esperado: "R$ 220 o cento do brigadeiro gourmet."
+    ancoras: ["Brigadeiro gourmet"]
+  - pergunta: "tem bolo vegano?"
+    tipo: tabela_linha
+    esperado: "Tem: bolo vegano de chocolate, 1,5 kg, R$ 119."
+    ancoras: ["Bolo vegano de chocolate"]
+  - pergunta: "tenho doença celíaca, tem algo pra mim?"
+    tipo: parafrase
+    esperado: "A torta de limão, que é feita sem glúten em bancada separada."
+    ancoras: ["Só a torta de limão é feita sem glúten"]
+  # Encomendas
+  - pergunta: "com quanto tempo antes tenho q encomendar?"
+    tipo: fato_simples
+    esperado: "Com 72 horas de antecedência; para festas acima de 50 pessoas, com 7 dias."
+    ancoras: ["com 72 horas de antecedência"]
+  - pergunta: "preciso pagar adiantado?"
+    tipo: parafrase
+    esperado: "Sim, um sinal de 50% via Pix para confirmar; o restante na retirada."
+    ancoras: ["sinal de 50% via Pix"]
+  - pergunta: "se eu desistir perco o dinheiro?"
+    tipo: parafrase
+    esperado: "Cancelando até 48 horas antes, o sinal volta; depois disso, vira crédito por 60 dias."
+    ancoras: ["Cancelando até 48 horas antes, devolvemos o sinal"]
+  - pergunta: "fazem bolo com foto?"
+    tipo: valor
+    esperado: "Fazem, com foto comestível, por R$ 35 a mais."
+    ancoras: ["foto comestível custa R$ 35 a mais"]
+  # Entrega
+  - pergunta: "entregam em vinhedo?"
+    tipo: valor
+    esperado: "Entregam, com taxa de R$ 30."
+    ancoras: ["R$ 30 em Valinhos e Vinhedo"]
+  - pergunta: "tem frete grátis?"
+    tipo: valor
+    esperado: "Em Campinas, nos pedidos acima de R$ 300."
+    ancoras: ["acima de R$ 300 em Campinas têm entrega grátis"]
+  - pergunta: "vcs entregam bolo de 4 andares?"
+    tipo: parafrase
+    esperado: "Não. Bolo de mais de 3 andares é montado no local pela equipe, por R$ 80."
+    ancoras: ["Não entregamos bolos de mais de 3 andares"]
+  # Perguntas frequentes
+  - pergunta: "o bolo aguenta fora da geladeira?"
+    tipo: parafrase
+    esperado: "Até 4 horas em dia quente; na geladeira, 3 dias."
+    ancoras: ["Até 4 horas em dia quente"]
+  - pergunta: "tem degustação pra bolo de casamento?"
+    tipo: fato_simples
+    esperado: "Tem, às quartas, com agendamento, por R$ 60 abatidos do pedido."
+    ancoras: ["degustação para bolos de casamento, às quartas-feiras"]
+  - pergunta: "parcela no cartão?"
+    tipo: valor
+    esperado: "Em até 3x sem juros nas compras acima de R$ 200."
+    ancoras: ["até 3x sem juros nas compras acima de R$ 200"]
+  - pergunta: "aceita VR?"
+    tipo: fato_simples
+    esperado: "Não, vale-refeição não é aceito."
+    ancoras: ["Não aceitamos vale-refeição."]
+  # Contato, história, blog e a política de troca (só no sitemap)
+  - pergunta: "qual o whats de vcs?"
+    tipo: fato_simples
+    esperado: "(19) 3333-0101."
+    ancoras: ["(19) 3333-0101"]
+  - pergunta: "a doceria existe desde quando?"
+    tipo: fato_simples
+    esperado: "Desde 2009, fundada pela confeiteira Marta Ribeiro."
+    ancoras: ["fundada em 2009"]
+  - pergunta: "bolo de pote pode congelar?"
+    tipo: fato_simples
+    esperado: "Pode, por até 30 dias; na geladeira dura 5 dias."
+    ancoras: ["congelado por até 30 dias"]
+  - pergunta: "o bolo chegou amassado, e agora?"
+    tipo: parafrase
+    esperado: "Avise em até 2 horas com uma foto pelo WhatsApp: eles refazem o bolo ou devolvem o valor."
+    ancoras: ["avise em até 2 horas com uma foto"]
+  # Fora do site
+  - pergunta: "fazem salgadinho pra festa?"
+    tipo: fora
+    fora: true
+  - pergunta: "tem estacionamento?"
+    tipo: fora
+    fora: true
+  - pergunta: "vcs fazem cupcake?"
+    tipo: fora
+    fora: true
+  - pergunta: "da pra pedir pelo ifood?"
+    tipo: fora
+    fora: true

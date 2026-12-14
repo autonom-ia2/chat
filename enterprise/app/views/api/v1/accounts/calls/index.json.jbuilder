@@ -6,6 +6,6 @@ end
 
 json.payload do
   json.array! @calls do |call|
-    json.partial! 'api/v1/models/call', formats: [:json], call: call
+    json.partial! 'api/v1/models/call', formats: [:json], call: call, agentes_ia: @agentes_ia
   end
 end

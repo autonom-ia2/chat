@@ -144,7 +144,7 @@ RSpec.describe Autonomia::Agents::Operate::EventoJob, type: :job do
       described_class.new.perform(run.id, 'falhou')
 
       expect(mensagens).to be_empty
-      expect(reagendados).to eq([[run.id, 'falhou', 0, 1, []]])
+      expect(reagendados).to eq([[run.id, 'falhou', 0, 1, [], 0]])
       espera = enqueued_jobs.find { |job| job[:job] == described_class }[:at]
       expect(espera).to be_within(2).of(described_class::ESPERA_DA_NOVA_TENTATIVA.from_now.to_f)
     end
@@ -156,7 +156,7 @@ RSpec.describe Autonomia::Agents::Operate::EventoJob, type: :job do
       described_class.new.perform(run.id, 'concluida')
 
       expect(mensagens).to be_empty
-      expect(reagendados).to eq([[run.id, 'concluida', 0, 1, []]])
+      expect(reagendados).to eq([[run.id, 'concluida', 0, 1, [], 0]])
     end
 
     # O SINAL DE SILÊNCIO É DECISÃO, não falha (revisão da chat#588): sem nova tentativa e sem handoff, só a nota.
@@ -176,7 +176,7 @@ RSpec.describe Autonomia::Agents::Operate::EventoJob, type: :job do
     # FALHOU DE NOVO: o atendente é avisado pela notificação do Chatwoot (`bot_handoff!`, sob o lock, com o
     # espelho no comando) e por uma NOTA PRIVADA com o evento. Nenhuma mensagem pública de sistema. O espelho
     # segue como ai_assignee até uma pessoa assumir (#1377).
-    it 'falhou de novo: handoff, nota privada com o evento, e nenhuma mensagem publica' do
+    it 'falhou de novo: handoff, nota privada com o evento, e nenhuma mensagem publica', :aggregate_failures do
       lia_responde(nil)
       conversation.update!(ai_assignee: agent_bot, status: :pending)
       run = execucao
@@ -186,7 +186,8 @@ RSpec.describe Autonomia::Agents::Operate::EventoJob, type: :job do
 
       expect(publicas).to be_empty
       nota = privadas.sole
-      expect(nota.content).to include("execução #{run.id}", 'fatos do dublê: falhou', 'passada para a equipe')
+      expect(nota.content).to include('fatos do dublê: falhou', 'passada para a equipe')
+      expect(nota.content).not_to include('execução')
       expect(nota.content_attributes).to include(evento::CHAVE => "#{run.id}:falhou")
       expect(conversation.reload).to have_attributes(status: 'open', assignee_agent_bot_id: agent_bot.id)
       expect(Rails.configuration.dispatcher).to have_received(:dispatch).with(Events::Types::CONVERSATION_BOT_HANDOFF, any_args)
@@ -203,6 +204,62 @@ RSpec.describe Autonomia::Agents::Operate::EventoJob, type: :job do
 
       expect(privadas.count).to eq(1)
       expect(Autonomia::Agents::AgentEvent.handed_off.count).to eq(1)
+    end
+  end
+
+  # #3478: O AVISO DO PDF TARDIO É CORTESIA. A equipe já tem a nota de que o arquivo chegou: sem nota ao atendente e
+  # sem passar a conversa quando ele não sai.
+  describe 'o aviso do PDF tardio' do
+    it 'IA falhou de novo: so o log, sem nota nem handoff' do
+      lia_responde(nil)
+      conversation.update!(ai_assignee: agent_bot, status: :pending)
+      run = execucao
+
+      described_class.new.perform(run.id, 'comparativo_tardio', 0, 1)
+
+      expect(mensagens).to be_empty
+      expect(conversation.reload.status).to eq('pending')
+      expect(Autonomia::Agents::AgentEvent.handed_off.count).to eq(0)
+    end
+
+    it 'com humano na conversa, nem o modelo nem a nota' do
+      conversation.update!(assignee: create(:user, account: account, role: :agent))
+      run = execucao
+      allow(Autonomia::Agents::Answerer).to receive(:new).and_raise('o modelo nao devia ser chamado')
+
+      described_class.new.perform(run.id, 'comparativo_tardio')
+
+      expect(mensagens).to be_empty
+    end
+  end
+
+  # #3478: O ARQUIVO PROMETIDO QUE NÃO SAIU NÃO É CORTESIA. Sem a fala, a pessoa fica sem as opções: escala como os
+  # desfechos. Chega com a execução encerrada, a qualquer hora, e espera o turno do cliente em curso, como o tardio.
+  describe 'o arquivo que nao saiu de vez' do
+    after { Redis::Alfred.delete(Autonomia::Agents::Operate::TurnoEmCurso.chave(conversation.id)) }
+
+    it 'IA falhou de novo: passa a conversa, com a nota do evento' do
+      lia_responde(nil)
+      conversation.update!(ai_assignee: agent_bot, status: :pending)
+      run = execucao
+
+      described_class.new.perform(run.id, 'comparativo_nao_saiu', 0, 1)
+
+      expect(publicas).to be_empty
+      expect(privadas.sole.content_attributes).to include(evento::CHAVE => "#{run.id}:comparativo_nao_saiu")
+      expect(conversation.reload.status).to eq('open')
+      expect(Autonomia::Agents::AgentEvent.handed_off.where(agent: agent).count).to eq(1)
+    end
+
+    it 'com o cliente falando agora, espera o turno dele' do
+      Autonomia::Agents::Operate::TurnoEmCurso.abrir(conversation.id, 99)
+      run = execucao
+      allow(Autonomia::Agents::Answerer).to receive(:new).and_raise('o modelo nao devia ser chamado')
+
+      described_class.new.perform(run.id, 'comparativo_nao_saiu')
+
+      expect(mensagens).to be_empty
+      expect(reagendados).to eq([[run.id, 'comparativo_nao_saiu', 1, 0, [], 0]])
     end
   end
 
@@ -261,7 +318,7 @@ RSpec.describe Autonomia::Agents::Operate::EventoJob, type: :job do
       described_class.new.perform(run.id, 'cotacao_comecou')
 
       expect(mensagens).to be_empty
-      expect(reagendados).to eq([[run.id, 'cotacao_comecou', 1, 0, []]])
+      expect(reagendados).to eq([[run.id, 'cotacao_comecou', 1, 0, [], 0]])
     end
 
     it 'o fecho espera a palavra do comeco' do
@@ -364,6 +421,37 @@ RSpec.describe Autonomia::Agents::Operate::EventoJob, type: :job do
       described_class.new.perform(run.id, 'cotacao_comecou')
 
       expect(publicas.where('content_attributes::text LIKE ?', "%#{evento::CHAVE}%")).to be_empty
+    end
+  end
+
+  # #3642 A1: enquanto a agente de voz está na ligação desta conversa, o evento não fala por escrito por cima da voz.
+  describe 'na ligacao de voz' do
+    it 'espera a ligacao acabar, sem falar' do
+      run = execucao
+      allow(Autonomia::Agents::Voz::NaLigacao).to receive(:segura?).and_return(true)
+
+      described_class.new.perform(run.id, 'concluida')
+
+      expect(publicas).to be_empty
+      expect(reagendados).to eq([[run.id, 'concluida', 0, 0, [], 1]])
+    end
+
+    it 'acabou a ligacao: o evento fala' do
+      run = execucao
+      allow(Autonomia::Agents::Voz::NaLigacao).to receive(:segura?).and_return(false)
+
+      described_class.new.perform(run.id, 'concluida', 0, 0, [], 3)
+
+      expect(publicas.count).to eq(1)
+    end
+
+    it 'a ligacao que passa do teto nao segura o evento para sempre' do
+      run = execucao
+      allow(Autonomia::Agents::Voz::NaLigacao).to receive(:segura?).and_return(true)
+
+      described_class.new.perform(run.id, 'concluida', 0, 0, [], described_class::MAX_NA_LIGACAO)
+
+      expect(publicas.count).to eq(1)
     end
   end
 end

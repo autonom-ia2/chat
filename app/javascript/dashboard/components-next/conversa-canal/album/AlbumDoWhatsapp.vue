@@ -15,7 +15,7 @@ import { useEmitter } from 'dashboard/composables/emitter';
 import { BUS_EVENTS } from 'shared/constants/busEvents';
 import FormattedContent from '../../message/bubbles/Text/FormattedContent.vue';
 import BaseBubble from '../../message/bubbles/Base.vue';
-import GalleryView from 'dashboard/components/widgets/conversation/components/GalleryView.vue';
+import GaleriaDaConversa from 'dashboard/components-next/conversa-canal/galeria/GaleriaDaConversa.vue';
 import { useSnakeCase } from 'dashboard/composables/useTransformKeys';
 import {
   provideMessageContext,
@@ -273,7 +273,7 @@ const galeriaAberta = computed({
       />
     </div>
   </BaseBubble>
-  <GalleryView
+  <GaleriaDaConversa
     v-if="aberto"
     v-model:show="galeriaAberta"
     :attachment="useSnakeCase(aberto)"

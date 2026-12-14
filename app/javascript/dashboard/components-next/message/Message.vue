@@ -83,7 +83,7 @@ import BotaoDeEncaminhar from 'dashboard/components-next/conversa-canal/encaminh
 import MarcaDeEncaminhar from 'dashboard/components-next/conversa-canal/encaminhar/MarcaDeEncaminhar.vue';
 import { useEncaminharDaMensagem } from 'dashboard/components-next/conversa-canal/encaminhar/useEncaminharDaMensagem';
 import { useBranding } from 'shared/composables/useBranding';
-import { ehNotaDoConector } from 'dashboard/components-next/conversa-canal/notaDoConector';
+import { avisoDaNotaDoConector } from 'dashboard/components-next/conversa-canal/notaDoConector';
 import { textoDaMensagem } from 'dashboard/components-next/conversa-canal/ecoDoCelular';
 import {
   useTextoDoGrupo,
@@ -198,9 +198,10 @@ const { t } = useI18n();
 const route = useRoute();
 const inboxGetter = useMapGetter('inboxes/getInbox');
 const inbox = computed(() => inboxGetter.value(props.inboxId) || {});
-// #1941: a nota técnica antiga do conector WAHA aparece como a linha de aviso.
+// #1941, #3464: a nota técnica antiga do conector WAHA aparece como a linha de aviso
+// (a chave do texto curto, ou null).
 const notaDoConector = computed(() =>
-  ehNotaDoConector({
+  avisoDaNotaDoConector({
     caixa: inbox.value,
     privada: props.private,
     conteudo: props.content,
@@ -433,14 +434,28 @@ const linhaDoInstagram = computed(
     balaoDoInstagram(props) !== null
 );
 // #1702/#2211: a citação ou o link com ?messageId= levou até aqui: a linha fica destacada
-// 3 s em âmbar (só com a pele).
+// 3 s em âmbar. #3408: sem a pele também (a lupa vale em todos os canais).
 const destacadaPelaCitacao = computed(
-  () => !!pele.value && mensagemDestacada.value === props.id
+  () => mensagemDestacada.value === props.id
 );
 // #1702: o aviso de ligação vira o cartão de ligação do app (só com a pele).
-const ligacao = computed(
-  () => !!pele.value && !!resumoDaLigacao(props.contentAttributes)
+const resumoDaLinhaDeLigacao = computed(() =>
+  pele.value ? resumoDaLigacao(props.contentAttributes) : null
 );
+const ligacao = computed(() => !!resumoDaLinhaDeLigacao.value);
+// #3571: a ligação feita pela empresa (#3509) fica do lado dela, como a bolha enviada:
+// à direita. A recebida, à esquerda. O cartão só existe com a pele, que tira a coluna do
+// avatar (FUNDO_DA_CONVERSA): sem recuo, ele encosta onde encosta a bolha enviada.
+const ladoDaLigacao = computed(() => {
+  if (!ligacao.value) return null;
+  return resumoDaLinhaDeLigacao.value.deSaida
+    ? ORIENTATION.RIGHT
+    : ORIENTATION.LEFT;
+});
+const CLASSE_DO_LADO_DA_LIGACAO = {
+  [ORIENTATION.RIGHT]: 'flex w-full justify-end',
+  [ORIENTATION.LEFT]: 'flex w-full justify-start',
+};
 // #1709: o aviso de mensagens temporárias vira a frase do app (só com a pele).
 const temporarias = computed(
   () => !!pele.value && !!avisoDeTemporarias(props.contentAttributes)
@@ -820,9 +835,7 @@ onMounted(setupHighlightTimer);
 provideMessageContext({
   ...toRefs(props),
   content: computed(() =>
-    notaDoConector.value
-      ? t('CONVERSA_CANAL.NOTA_DO_CONECTOR.AVISO')
-      : conteudo.value
+    notaDoConector.value ? t(notaDoConector.value) : conteudo.value
   ),
   showingOriginal,
   contactSide,
@@ -861,7 +874,8 @@ provideMessageContext({
     />
     <div
       v-if="variant === MESSAGE_VARIANTS.ACTIVITY"
-      :class="{ 'flex w-full justify-start': ligacao }"
+      :class="CLASSE_DO_LADO_DA_LIGACAO[ladoDaLigacao]"
+      :data-lado-da-ligacao="ladoDaLigacao"
     >
       <LigacaoDoWhatsapp v-if="ligacao" />
       <AvisoDeTemporarias v-else-if="temporarias" />

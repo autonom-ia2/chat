@@ -17,14 +17,15 @@ const { t } = useI18n();
 
 // eslint-disable-next-line @intlify/vue-i18n/no-dynamic-keys
 const tHybrid = key => t(`INBOX_MGMT.WHATSAPP_HYBRID.${key}`);
-// Mesmos títulos de QR vencido/desconectado da caixa WhatsApp API.
+// Mesmo título de QR vencido do canal pelo celular.
 // eslint-disable-next-line @intlify/vue-i18n/no-dynamic-keys
 const tWaha = key => t(`INBOX_MGMT.WAHA_CONNECTION.${key}`);
 
+// #3868: desconectado diz "o celular", não "WhatsApp desconectado" (o WhatsApp oficial continua normal).
 const title = computed(() =>
-  props.stoppedKey === 'REMOVED'
-    ? tHybrid('REMOVED_TITLE')
-    : tWaha(`${props.stoppedKey}_TITLE`)
+  props.stoppedKey === 'EXPIRED'
+    ? tWaha('EXPIRED_TITLE')
+    : tHybrid(`${props.stoppedKey}_TITLE`)
 );
 const help = computed(() => tHybrid(`${props.stoppedKey}_HELP`));
 const icon = computed(() =>

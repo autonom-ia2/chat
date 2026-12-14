@@ -31,6 +31,13 @@
 # depois de outro já feito é tratado como a compra que não saiu: o modelo sabe que o link anterior morreu e a equipe
 # recebe nota.
 #
+# A COMPRA SEM RESPOSTA (#3697). Se a compra chegou à Universal e a resposta não voltou (tempo de leitura, 5xx), o
+# carrinho pode existir sem que o número dele chegasse aqui. A tentativa fica marcada na cotação, sob o mesmo lock e na
+# mesma transação (`SeguroViagem::CompraSemResposta`), e o modelo tenta uma vez de novo: se a Universal não criou o
+# carrinho, a compra sai. Se ela recusar a seguinte enquanto a marca vale, a equipe recebe o que fazer (cancelar aquele
+# carrinho no portal), o modelo diz ao cliente que a equipe avisa quando o link puder sair, e a próxima chamada com os
+# mesmos dados compra.
+#
 # O 400 DA COMPRA (#3265). O cliente já confirmou o resumo: a recusa da seguradora deixa nota à equipe e o texto não
 # manda corrigir dado (`SeguroViagem::Falhas.tratar_compra`); o modelo pede um dado só se a resposta da seguradora o
 # apontar claramente.
@@ -219,7 +226,7 @@ class Autonomia::Agents::Tools::Native::GerarPropostaSeguroViagem < Autonomia::A
       proposta = guardada_ou_nova(cotacao, plano, pedido, chave) unless paga
     end
     return recusar('proposta_ja_paga', TEXTO_JA_PAGO) if paga
-    return nao_saiu if proposta.nil?
+    return nao_saiu(@sem_resposta) if proposta.nil?
 
     @anteriores.marcar_outras
     resposta(plano, proposta)
@@ -241,11 +248,11 @@ class Autonomia::Agents::Tools::Native::GerarPropostaSeguroViagem < Autonomia::A
   end
 
   # A compra nova não saiu: o erro da Universal (`erro`) ou a compra sem link (sem `erro`) passam pelas falhas; o 400
-  # da compra cita na nota os carrinhos anteriores (#3265). Se esta chamada cancelou algum carrinho anterior
-  # (`@anteriores`), isso vai junto, com a resposta da compra sem link (`@compra`, nil no erro) (#3263, #3266).
+  # da compra cita na nota os carrinhos anteriores (#3265), e com uma compra sem resposta ainda valendo é o carrinho preso
+  # (#3697). Se esta chamada cancelou algum carrinho anterior (`@anteriores`), isso vai junto, com a resposta da compra
+  # sem link (`@compra`, nil no erro) (#3263, #3266).
   def nao_saiu(erro = nil)
-    quem = { acao: self.class.slug, agent: agent, conversation: conversa }
-    texto = erro ? SeguroViagem::Falhas.tratar_compra(erro, da_compra: @anteriores.da_compra, **quem) : SeguroViagem::Falhas.sem_link(**quem)
+    texto = SeguroViagem::CompraSemResposta.texto_da_falha(erro, @anteriores, acao: self.class.slug, agent: agent, conversation: conversa)
     @anteriores.compra_nao_saiu(texto, compra: @compra)
   end
 
@@ -257,7 +264,8 @@ class Autonomia::Agents::Tools::Native::GerarPropostaSeguroViagem < Autonomia::A
     return cotacao.proposta if guardada?(cotacao, chave)
 
     @anteriores.liberar!(cliente)
-    proposta = SeguroViagem::Compra.proposta(@compra = cliente.comprar(pedido), plano: plano, chave: chave)
+    @compra, @sem_resposta = SeguroViagem::CompraSemResposta.comprar(cliente, pedido, cotacao: cotacao, chave: chave, plano: plano)
+    proposta = SeguroViagem::Compra.proposta(@compra, plano: plano, chave: chave)
     cotacao.update!(proposta: proposta) if proposta
     proposta
   end

@@ -4,7 +4,8 @@
 # - Com ele ligado, o reenvio precisa sair. Da atualização, o conector só lê como reenvio a que traz `external_error`
 #   (Waha::OperacaoInterna.evento_lido?), e o reenvio do Chatwoot apaga essa chave na mesma transação. Aqui ela volta antes do
 #   fim da transação: um toque, uma gravação e um pedido só ao conector. Dois pedidos poderiam repetir uma mídia demorada.
-#   A atualização seguinte não leva a chave de novo ao conector (Waha::Conexoes::SoReenvioPedido).
+#   A atualização seguinte não leva a chave de novo ao conector (Waha::Conexoes::SoReenvioPedido). A marca da falha que o
+#   conector avisou (Waha::NotaDeEnvio::MARCA) sai aqui: com ela, o pedido não chegaria ao conector.
 # - A resposta continua citando a mensagem que citava: é do `in_reply_to` que o conector tira a citação, e o reenvio do Chatwoot
 #   também o apaga (#3373).
 module Waha::Conexoes::Reenvio
@@ -33,7 +34,9 @@ module Waha::Conexoes::Reenvio
 
     message.transaction do
       super.tap do |reenviar|
-        message.update!(content_attributes: message.content_attributes.to_h.merge('external_error' => nil)) if reenviar
+        next unless reenviar
+
+        message.update!(content_attributes: message.content_attributes.to_h.except(Waha::NotaDeEnvio::MARCA).merge('external_error' => nil))
       end
     end
   end

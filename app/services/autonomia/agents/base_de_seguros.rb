@@ -8,7 +8,7 @@
 #               nova, e o botão não aparece);
 #   em_dia      o resto.
 # A linha não aparece (nil) na conta geral com agente sem base, sem a Fase 2, na Lia (instrução mantida), no Guia
-# (system_key) e quando a leitura do tipo da conta falha (SegmentoDoAgente.marca devolve nil).
+# (system_key), no agente criado fora do ramo (#3547) e quando a leitura do tipo da conta falha (SegmentoDoAgente.marca devolve nil).
 #
 # O texto da base é dado nosso: nunca sai daqui, só o segmento, a versão nova (para a guarda do "atualizar") e a data.
 class Autonomia::Agents::BaseDeSeguros
@@ -21,8 +21,11 @@ class Autonomia::Agents::BaseDeSeguros
   # Esta pessoa não terminou o antes e depois desta versão (ou ele passou do prazo): o servidor exige a comparação.
   class NaoComparou < StandardError; end
 
+  # #3547: o agente criado para outro assunto, fora do ramo, não tem a linha (oferecer a base do ramo a ele desfaria a escolha).
   def self.elegivel?(agent)
-    Autonomia::Agents::Fase2.ligada?(agent.account) && !agent.instrucao_mantida? && agent.config.to_h['system_key'].blank?
+    config = agent.config.to_h
+    Autonomia::Agents::Fase2.ligada?(agent.account) && !agent.instrucao_mantida? && config['system_key'].blank? &&
+      config['fora_do_ramo'] != true
   end
 
   def initialize(agent)

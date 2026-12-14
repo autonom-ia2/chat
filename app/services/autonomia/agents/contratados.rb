@@ -30,24 +30,33 @@ module Autonomia::Agents::Contratados
   #   agente procura (`Contratados.sites_da_busca`, lido pelo `Answerer`). Fonte oficial do fornecedor e do regulador.
   # - `contexto_da_cotacao` (opcional; ausente = nada): o nome do módulo que devolve, em todo turno, a cotação em
   #   andamento na conversa como dado do sistema (`texto(conversation:, agent:)`, nil sem cotação), porque o retorno das
-  #   ferramentas não volta ao modelo no turno seguinte (#3281). Lido por `Operate::Responder#contexto_do_turno_com_passagem`.
+  #   ferramentas não volta ao modelo no turno seguinte (#3281). Lido por `Operate::Responder#contexto_do_turno_com_passagem`
+  #   e, na ligação, por `Voz::Instrucao.memoria` (#3759). Com `abertura(conversation:, agent:)`, também a frase com que a
+  #   ligação retoma a cotação (`Voz::Retomada`).
+  # - `voz` (opcional; ausente = o contratado não atende ligação): `{ instrucao: 'voz.md' }`, o texto da pasta do modelo
+  #   que a voz recebe no lugar da instrução do WhatsApp, que não cabe na ligação (#3642). Lido por
+  #   `Contratados::Instrucao.da_voz`; o backend da ligação continua com a instrução inteira (`Voz::Instrucao.do_apoio`).
   MODELOS = {
     'seguro_viagem_universal' => {
       flag: 'agente_seguro_viagem_universal',
       agent_type: 'sdr',
       pasta: Pathname.new(__dir__).join('contratados', 'seguro_viagem_universal'),
       arquivo: 'instrucao.md',
+      voz: { instrucao: 'voz.md' }.freeze,
       # A `reference` da fonte de sistema da base oficial (`Contratados::Base`).
       referencia_da_base: 'Base oficial Universal',
       ferramentas_nativas: %w[cotar_seguro_viagem detalhes_da_cotacao gerar_proposta_seguro_viagem situacao_do_pagamento
                               segunda_via_do_voucher coberturas_dos_planos],
       prontas: %w[cep cpf],
       seguradora: 'universal',
+      # #3759: a cotação em andamento volta em todo turno, no texto e na voz, e a ligação começa retomando por ela.
+      contexto_da_cotacao: 'Autonomia::Agents::Tools::Native::SeguroViagem::CotacaoNoTurno',
       # Para quem o modelo existe (#3269): a conta do nicho seguros com perfil corretora. Cada modelo diz o seu.
       segmento: { nicho: Autonomia::Agents::Nicho::SEGUROS, perfil: 'corretora' }.freeze,
       conversa: CONVERSA_DO_PR1.merge('humanize_delivery' => true, 'voice_reply' => true),
       # O preço (#3270): os dias grátis contam da primeira contratação do modelo na conta (`Contratados::Gratis`); depois,
-      # o valor mensal vai na fatura da Hub2You. O único lugar desses números: a tela os recebe da API.
+      # o valor mensal vai na fatura da Hub2You. #3719: aqui fica só o PADRÃO. Quem lê o preço de hoje lê
+      # `Autonomia::PrecosDosAgentes` (a instalação pode mudar), e a conta que contratou tem o dela gravado no plano.
       dias_gratis: 7,
       preco_mensal_centavos: 19_700,
       moeda: 'BRL'
@@ -59,6 +68,7 @@ module Autonomia::Agents::Contratados
       agent_type: 'sdr',
       pasta: Pathname.new(__dir__).join('contratados', 'seguro_auto_justos'),
       arquivo: 'instrucao.md',
+      voz: { instrucao: 'voz.md' }.freeze,
       referencia_da_base: 'Base oficial Justos',
       ferramentas_nativas: %w[cotar_seguro_auto simular_seguro_auto escolher_plano_seguro_auto gerar_proposta_seguro_auto],
       prontas: [],
@@ -149,6 +159,13 @@ module Autonomia::Agents::Contratados
   def contexto_da_cotacao(agent, conversation)
     modulo = modelo(agent)&.dig(:contexto_da_cotacao)
     modulo&.constantize&.texto(conversation: conversation, agent: agent)
+  end
+
+  # -> a frase com que a ligação retoma a cotação em andamento (#3759), ou nil: sem cotação, ou o módulo do modelo não
+  # monta a frase (o auto, por enquanto).
+  def abertura_da_voz(agent, conversation)
+    modulo = modelo(agent)&.dig(:contexto_da_cotacao)&.constantize
+    modulo.abertura(conversation: conversation, agent: agent) if modulo.respond_to?(:abertura)
   end
 
   # -> os slugs das ferramentas nativas do modelo; nil para quem não é contratado.

@@ -9,6 +9,11 @@ class Imap::BaseFetchEmailService
     # Override this method
   end
 
+  # #3794 (D14): a rodada parou no teto de mensagens; a próxima continua do mesmo ponto.
+  def cortada?
+    @cortada.present?
+  end
+
   def perform
     inbound_emails = fetch_emails
     terminate_imap_connection
@@ -93,6 +98,7 @@ class Imap::BaseFetchEmailService
       end
     end
 
+    @cortada = message_ids_with_seq.length >= MAX_MESSAGES_PER_SYNC
     message_ids_with_seq
   end
 
@@ -137,7 +143,7 @@ class Imap::BaseFetchEmailService
   end
 
   def build_imap_client
-    imap = Net::IMAP.new(channel.imap_address, port: channel.imap_port, ssl: channel.imap_enable_ssl)
+    imap = EmailConexao::ServidorInformado.imap(channel.imap_address, port: channel.imap_port, ssl: channel.imap_enable_ssl)
     Imap::Authentication.authenticate!(imap, authentication_type, channel.imap_login, imap_password)
 
     imap.select('INBOX')

@@ -22,6 +22,7 @@ export const rede = (extra = {}) => ({
   ...extra,
 });
 export const painelDoCuidado = (extra = {}) => ({
+  status: 'ready',
   network: 'instagram',
   private_available: true,
   care: 'off',

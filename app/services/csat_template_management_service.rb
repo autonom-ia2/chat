@@ -118,7 +118,8 @@ class CsatTemplateManagementService
         friendly_name: template['friendly_name'],
         content_sid: template['content_sid'],
         status: status_result[:template][:status],
-        language: template['language']
+        language: template['language'],
+        rejected_reason: status_result[:template][:rejected_reason]
       }
     else
       {
@@ -138,7 +139,8 @@ class CsatTemplateManagementService
         template_exists: true,
         template_name: template_name,
         status: status_result[:template][:status],
-        template_id: status_result[:template][:id]
+        template_id: status_result[:template][:id],
+        rejected_reason: whatsapp_rejected_reason(template_name, status_result[:template])
       }
     else
       {
@@ -146,6 +148,13 @@ class CsatTemplateManagementService
         error: 'Template not found'
       }
     end
+  end
+
+  # #3770: só a pergunta recusada pede o motivo à Meta (uma leitura a mais).
+  def whatsapp_rejected_reason(template_name, template)
+    return unless template[:status].to_s.casecmp?('REJECTED')
+
+    Whatsapp::Templates::MotivoDaRecusa.de(channel: @inbox.channel, name: template_name, id: template[:id])
   end
 
   def delete_existing_template_if_needed

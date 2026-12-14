@@ -155,6 +155,36 @@ describe('Autonomia API clients', () => {
       );
     });
 
+    // #3543 — "Usar só a página que colei" e "Ler o site todo" relêem o site dizendo qual dos dois.
+    it('rereads a site with only the pasted page or the whole site', () => {
+      sources.resync(7, 3, { soAColada: true });
+      expect(axiosMock.post).toHaveBeenCalledWith(
+        '/api/v1/accounts/85/autonomia/agents/7/sources/3/resync',
+        { so_a_colada: true }
+      );
+      sources.resync(7, 3, { soAColada: false });
+      expect(axiosMock.post).toHaveBeenLastCalledWith(
+        '/api/v1/accounts/85/autonomia/agents/7/sources/3/resync',
+        { so_a_colada: false }
+      );
+    });
+
+    // #3543 — "Ler as que faltaram": o site novo diz de qual ele continua.
+    it('creates the continuation of a site with the pages left out', () => {
+      sources.create(7, { url: 'https://hub2you.ai', continuaDe: 12 });
+      expect(axiosMock.post).toHaveBeenCalledWith(
+        '/api/v1/accounts/85/autonomia/agents/7/sources',
+        {
+          source: {
+            source_type: 'link',
+            reference: 'https://hub2you.ai',
+            external_link: 'https://hub2you.ai',
+            continua_de: 12,
+          },
+        }
+      );
+    });
+
     it('wraps a link source under the source key', () => {
       sources.create(7, { url: 'https://example.com' });
       expect(axiosMock.post).toHaveBeenCalledWith(
