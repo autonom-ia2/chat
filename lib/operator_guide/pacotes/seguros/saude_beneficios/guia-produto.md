@@ -2698,13 +2698,13 @@ Cada bloco é um fluxo: intent (perguntas), onde fica, rota e gate (do código),
 - nav_target: `settings_prospecting_index`
 
 ### Entrar na área de Cotação da corretora
-- intent: Onde fica a parte de seguros?; Como abro a cotação?; Por que o menu Cotação não aparece para mim?; O que existe dentro de Cotação?
+- intent: Onde fica a parte de seguros?; Como abro a cotação?; Por que o menu Cotação não aparece para mim?; O que existe dentro de Cotação?; O que quer dizer "4 dias grátis" ou "Em pausa" ao lado de Cotação no menu?; De onde veio o cartão "Cote seguro auto pelo WhatsApp" no fim do menu?; Como escondo esse cartão?
 - onde_fica: Cotação
 - rota: `autonomia_insurance` - `/app/accounts/:accountId/autonomia/insurance`
 - gate: papel `administrator` ou `insurance_view` ou `insurance_manage`
 - pre_requisitos: módulo de Cotação habilitado para a conta
 - passos: 1. Clique em Cotação na barra lateral; 2. Você cai direto em Conexões; 3. Use as abas do topo para alternar entre Conexões e Agente.
-- gotchas: Cotação não é uma tela própria, é a porta de entrada que leva sempre para Conexões; o módulo depende de duas chaves ligadas, a da instalação e a da conta, e com qualquer uma desligada o item some do menu; só existem essas duas abas.
+- gotchas: Cotação não é uma tela própria, é a porta de entrada que leva sempre para Conexões; o módulo depende de duas chaves ligadas, a da instalação e a da conta, e com qualquer uma desligada o item some do menu; só existem essas duas abas; na conta de corretora que ainda não tem o Agente de Cotação, quem administra vê o item com a oferta e, no fim do menu, um cartão com o botão que abre a oferta; o X do cartão esconde só para quem tocou, e o item continua; a pílula ao lado de Cotação segue a faixa da página: "7 dias grátis" na oferta, "4 dias grátis" (os que faltam) nos dias grátis, "Último dia grátis" e "Em pausa" em amarelo quando é preciso tocar em "OK, quero continuar" ou em "Voltar a atender"; com o OK dado, pagando ou com a conta liberada, a pílula some; no último dia grátis e quando os dias grátis acabam sem o OK, quem administra recebe também um aviso no sino, que abre a Cotação; quem parou a cobrança não recebe esse aviso.
 - nav_target: `autonomia_insurance`
 
 ### Ligar a conta da corretora e ver o que dá para cotar

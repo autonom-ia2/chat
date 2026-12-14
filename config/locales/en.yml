@@ -442,6 +442,11 @@ en:
       voice_call_missed: 'Missed call · %{inbox_name}'
       ia_da_conta: 'Account AI'
       ia_da_conta_ligacao: '%{agente} stopped answering calls'
+      cotacao_plano: 'Quote Agent'
+    cotacao_plano:
+      sem_nome: 'your Quote Agent'
+      ultimo_dia: "%{agente}'s last free day. To keep answering tomorrow, tap here and on \"OK, I want to continue\"."
+      pausa: '%{agente} stopped answering: the free days are over. Tap here and on "OK, I want to continue".'
     ia_da_conta:
       chave_invalida: 'The OpenAI key was refused. Call summaries are stopped until the key is changed.'
       sem_credito: 'The OpenAI credit ran out. Call summaries come back on their own once there is credit.'

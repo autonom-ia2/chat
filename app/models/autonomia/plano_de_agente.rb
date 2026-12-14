@@ -42,6 +42,11 @@ class Autonomia::PlanoDeAgente < ApplicationRecord
     [AGENTE_DE_COTACAO, *Autonomia::Agents::Contratados::MODELOS.keys]
   end
 
+  # O aviso do sino da Cotação (Notification `cotacao_plano`, #3719 PR 4) tem esta linha como ator: só o id.
+  def push_event_data
+    { id: id }
+  end
+
   def self.de(account, agente)
     find_by(account_id: account.id, agente: agente.to_s)
   end
