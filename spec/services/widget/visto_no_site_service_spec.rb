@@ -3,84 +3,59 @@ require 'rails_helper'
 describe Widget::VistoNoSiteService do
   let(:web_widget) { create(:channel_widget) }
 
-  def registrar(referer: 'https://loja.example.com/produtos?cliente=ana', botao: 'channel')
-    described_class.new(web_widget: web_widget, pagina: referer, botao: botao).perform
-    web_widget.reload
+  def registrar(pagina: 'https://loja.example.com/produtos?cliente=ana', botao: 'channel')
+    described_class.new(web_widget: web_widget, pagina: pagina, botao: botao).perform
   end
 
-  before do
-    Redis::Alfred.scan_each(match: "WIDGET::VISTO_NO_SITE::#{web_widget.id}::*") { |chave| Redis::Alfred.delete(chave) }
+  def soltar_travas
+    Redis::Alfred.scan_each(match: "WIDGET::VISTO_NO_SITE::#{web_widget.id}*") { |chave| Redis::Alfred.delete(chave) }
   end
 
-  it 'guarda só a origem da página, a hora e o botão do código' do
+  before { soltar_travas }
+
+  it 'manda ao job só a origem da página, o botão do código e a hora' do
     freeze_time do
-      registrar(botao: 'code')
-
-      expect(web_widget.site_last_seen_origin).to eq('https://loja.example.com')
-      expect(web_widget.site_last_seen_at).to eq(Time.current)
-      expect(web_widget.site_bubble_in_code).to be(true)
+      expect { registrar(botao: 'code') }
+        .to have_enqueued_job(Widget::VistoNoSiteJob).with(web_widget.id, 'https://loja.example.com', true, Time.current.to_i)
     end
   end
 
-  it 'avisa o painel para buscar a lista de canais de novo' do
-    conta = web_widget.account
-    allow(conta).to receive(:update_cache_key)
+  it 'mantém a porta que não é a padrão e não sabe o botão sem o parâmetro do SDK' do
+    expect { registrar(pagina: 'http://loja.example.com:8080/', botao: nil) }
+      .to have_enqueued_job(Widget::VistoNoSiteJob).with(web_widget.id, 'http://loja.example.com:8080', nil, anything)
+  end
+
+  it 'deixa passar no máximo um sinal por minuto por canal, venha de que origem vier' do
     registrar
-    expect(conta).to have_received(:update_cache_key).with('inbox')
+    expect { registrar(pagina: 'https://outra.example.com/', botao: 'code') }.not_to have_enqueued_job(Widget::VistoNoSiteJob)
   end
 
-  it 'mantém a porta que não é a padrão' do
-    registrar(referer: 'http://loja.example.com:8080/')
-
-    expect(web_widget.site_last_seen_origin).to eq('http://loja.example.com:8080')
-  end
-
-  it 'grava no máximo uma vez a cada intervalo pela mesma origem e o mesmo código' do
+  it 'não manda de novo a mesma origem e o mesmo código dentro do intervalo' do
     registrar
-    primeira = web_widget.site_last_seen_at
+    Redis::Alfred.delete("WIDGET::VISTO_NO_SITE::#{web_widget.id}")
 
-    travel 1.minute do
-      registrar
-      expect(web_widget.site_last_seen_at).to eq(primeira)
-    end
-  end
-
-  it 'troca o botão na hora quando o código do site muda' do
-    registrar(botao: 'code')
-    registrar(botao: 'channel')
-
-    expect(web_widget.site_bubble_in_code).to be(false)
-  end
-
-  it 'sem o parâmetro do SDK, grava a visita e deixa o botão como estava' do
-    registrar(botao: 'code')
-    registrar(referer: 'https://outra.example.com/', botao: nil)
-
-    expect(web_widget.site_last_seen_origin).to eq('https://outra.example.com')
-    expect(web_widget.site_bubble_in_code).to be(true)
+    expect { registrar }.not_to have_enqueued_job(Widget::VistoNoSiteJob)
+    expect { registrar(botao: 'code') }.to have_enqueued_job(Widget::VistoNoSiteJob)
   end
 
   it 'ignora endereço vazio, inválido ou que não é de página web' do
-    ['', nil, 'nao é url', 'file:///index.html', 'javascript:alert(1)'].each { |referer| registrar(referer: referer) }
-
-    expect(web_widget.site_last_seen_at).to be_nil
+    ['', nil, 'nao é url', 'file:///index.html', 'javascript:alert(1)'].each do |pagina|
+      expect { registrar(pagina: pagina) }.not_to have_enqueued_job(Widget::VistoNoSiteJob)
+    end
   end
 
-  it 'ignora a central de ajuda da plataforma, que carrega o chat sem o botão no código' do
-    create(:portal, account: web_widget.account, custom_domain: 'ajuda.example.com')
-    registrar(referer: 'https://ajuda.example.com/hc/artigos')
+  it 'com domínios permitidos, só conta as visitas onde o navegador abre o chat' do
+    web_widget.update!(allowed_domains: 'loja.example.com, *.parceiro.example.com')
 
-    with_modified_env FRONTEND_URL: 'https://app.example.com' do
-      registrar(referer: 'https://app.example.com/hc/x/pt_BR')
-    end
-
-    expect(web_widget.site_last_seen_at).to be_nil
+    expect { registrar(pagina: 'https://outro.example.com/') }.not_to have_enqueued_job(Widget::VistoNoSiteJob)
+    expect { registrar(pagina: 'https://blog.parceiro.example.com/') }.to have_enqueued_job(Widget::VistoNoSiteJob)
+    soltar_travas
+    expect { registrar(pagina: 'https://loja.example.com/') }.to have_enqueued_job(Widget::VistoNoSiteJob)
   end
 
   it 'não derruba o chat se o Redis falhar' do
     allow(Redis::Alfred).to receive(:set).and_raise(Redis::CannotConnectError)
 
     expect { registrar }.not_to raise_error
-    expect(web_widget.site_last_seen_at).to be_nil
   end
 end

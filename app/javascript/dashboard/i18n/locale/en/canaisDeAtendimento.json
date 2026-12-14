@@ -1228,12 +1228,14 @@
           "ABRIR_SITE": "Open my site",
           "AJUSTES": "Code settings",
           "ENDERECO_NAO_SALVOU": "Couldn't save the new address. It's still {antes}. It may be the internet.",
-          "TITULO_VISTO": "The chat is on your site"
+          "TITULO_VISTO": "The chat is on your site",
+          "TITULO_FAZ_TEMPO": "Has the chat gone from your site?",
+          "MANDAR_DE_NOVO": "Send the code again"
         },
         "VISTO": {
-          "VISTO": "The chat is on {site}. Last seen {quando}.",
-          "FAZ_TEMPO": "The chat hasn't shown up on {site} for {dias} days. Open the site: if the chat shows up, this line turns green. If it doesn't, send the code again.",
-          "NUNCA": "The chat hasn't shown up on your site yet. Once the code is there, open the site once: this line turns green.",
+          "VISTO": "Seen on {site} {quando}.",
+          "FAZ_TEMPO": "Last time on {site}: {quando}. Open the site: if the chat shows up, this line turns green.",
+          "NUNCA": "Open the site once the code is there: this line turns green.",
           "HOJE": "today at {hora}",
           "ONTEM": "yesterday at {hora}",
           "DIA": "on {data} at {hora}"
@@ -1263,10 +1265,10 @@
           "RESUMO_REDONDO": "Round, {canto}",
           "TEXTO_PADRAO": "Chat with us",
           "NO_CODIGO": "Your site still uses the old chat code.",
-          "NO_CODIGO_APOIO": "So the button there does not change with what you choose here. Send the new code once to whoever takes care of the site. After that, what you change here shows up there on its own.",
-          "NO_CODIGO_SO_VER": "So the button on the site does not follow what is chosen here. To fix it, send the new code once to whoever takes care of the site.",
-          "MANDAR_CODIGO_NOVO": "Send the new code on WhatsApp",
-          "SALVO_SO_AQUI": "Saved. On the site, the button changes once the new code is pasted.",
+          "NO_CODIGO_APOIO": "So the button there may not change with what you choose here. Send the new code once to whoever takes care of the site.",
+          "NO_CODIGO_SO_VER": "So the button on the site may not follow what is chosen here. To fix it, send the new code once to whoever takes care of the site.",
+          "MANDAR_CODIGO_NOVO": "Send the new code",
+          "SALVO_SO_AQUI": "Saved. To show up on the site, the new code still needs to be pasted.",
           "CODIGO_NOVO_PRONTO": "Done: the site now uses the new code. The button follows what you choose here."
         },
         "MANDAR": {
@@ -1286,7 +1288,7 @@
           "POR_EMAIL": "Send by email",
           "CODIGO_VAI_AQUI": "[the chat code goes here]",
           "VER_A_MENSAGEM": "See the message that goes",
-          "MENSAGEM_TROCAR": "Hi! The {empresa} chat on {site} has an old code. Delete the chat code that is there today, including the part that starts with window.chatwootSettings, and paste this one in its place, right before {fimDaPagina}, on every page:\n\n{codigo}\n\nThen open the site and check that the chat button shows up in the corner. Any questions, just reply."
+          "MENSAGEM_TROCAR": "Hi! The {empresa} chat on {site} has an old code. Delete the chat code that is there today and paste this one in its place, right before {fimDaPagina}, on every page:\n\n{codigo}\n\nIf the old code has a window.chatwootSettings, remove only position, type and launcherTitle from it; the rest can stay. Then open the site and check that the chat button shows up in the corner. Any questions, just reply."
         },
         "APARENCIA": {
           "TITULO": "How the chat looks",

@@ -532,15 +532,20 @@ export default {
       // dias e leva ao código. Nunca visto: pergunta se o código já está no site.
       if (this.isAWebWidgetInbox) {
         const visita = vistoNoSite(this.inbox);
-        if (visita.estado === 'faz_tempo')
+        // O texto pede para abrir o site: o botão abre o site. O código fica no cartão logo abaixo.
+        const site = this.inbox.website_url || '';
+        if (visita.estado === 'faz_tempo' && site)
           return {
             estado: ESTADOS.COM_ALERTA,
             tom: 'ambar',
             icone: 'i-lucide-clock',
             titulo: texto('SITE_FAZ_TEMPO.TITULO', { dias: visita.dias }),
             texto: texto('SITE_FAZ_TEMPO.TEXTO'),
-            rotulo: texto('SITE.BOTAO'),
-            acao: 'codigo',
+            rotulo: this.$t(
+              'CANAIS_DE_ATENDIMENTO.CANAL.SITE.CODIGO.ABRIR_SITE'
+            ),
+            acao: 'link',
+            link: site.startsWith('http') ? site : `https://${site}`,
           };
         if (visita.estado === 'nunca')
           return {
@@ -1169,6 +1174,10 @@ export default {
     },
   },
   watch: {
+    // #3687: outro canal aberto na mesma tela, ou a lista chegou depois: o sinal do site vem fresco.
+    'inbox.id'() {
+      this.buscarSinalDoSite();
+    },
     // #3763: a flag da tela nova ou a permissão chegou depois da abertura: agora a consulta vale.
     leCelular24h(le) {
       if (le && !this.celular24h) this.checkHybridAvailability();
@@ -1218,6 +1227,10 @@ export default {
     },
   },
   mounted() {
+    document.addEventListener('visibilitychange', this.conferirChatNoSite);
+    // A lista de canais pode vir guardada no navegador (sem avisar as outras telas a cada visita ao site): o sinal do site
+    // vem sempre fresco ao abrir o canal.
+    this.buscarSinalDoSite();
     // Vindo do "Ver o que fazer" de outra parte: desce já e de novo quando a saúde carregar (o que vem antes cresce).
     if (this.$route.hash === '#saude-da-conta') {
       this.descerAoCarregarASaude = true;
@@ -1236,7 +1249,27 @@ export default {
   activated() {
     this.descerSePedido();
   },
+  beforeUnmount() {
+    document.removeEventListener('visibilitychange', this.conferirChatNoSite);
+  },
   methods: {
+    // #3687 e #3753 (A): a pessoa abre o site para conferir e volta para a aba, em qualquer parte do canal. Enquanto o
+    // chat não foi visto, ou o site está com o código antigo, busca o canal de novo: a visita dela já conta, e a tela
+    // fica verde sozinha. Falhou (sem internet)? A próxima volta à aba tenta de novo.
+    conferirChatNoSite() {
+      if (document.visibilityState !== 'visible' || !this.isAWebWidgetInbox)
+        return;
+      const esperando =
+        vistoNoSite(this.inbox).estado !== 'visto' ||
+        this.inbox.site_bubble_in_code === true;
+      if (esperando) this.buscarSinalDoSite();
+    },
+    buscarSinalDoSite() {
+      if (!this.isAWebWidgetInbox || !this.inbox?.id) return;
+      this.$store
+        .dispatch('inboxes/atualizarSinalDoSite', this.inbox.id)
+        .catch(() => {});
+    },
     // chat#1067: a aba "WhatsApp API" só aparece quando o servidor libera o híbrido para a caixa.
     async checkHybridAvailability() {
       this.hybridAvailable = false;

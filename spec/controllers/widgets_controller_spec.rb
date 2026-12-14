@@ -19,19 +19,21 @@ describe '/widget', type: :request do
     end
 
     # #3687 e #3753 (A): o chat avisa o canal de onde carregou e se o código do site traz o botão escrito.
-    it 'records where the widget was seen and whether the site code has the bubble' do
+    it 'signals where the widget was seen and whether the site code has the bubble' do
+      Redis::Alfred.scan_each(match: "WIDGET::VISTO_NO_SITE::#{web_widget.id}*") { |chave| Redis::Alfred.delete(chave) }
       url = widget_url(website_token: web_widget.website_token, cw_bubble: 'code')
 
-      get url, headers: { 'Referer' => 'https://loja.example.com/pagina?x=1' }
-
+      expect { get url, headers: { 'Referer' => 'https://loja.example.com/pagina?x=1' } }
+        .to have_enqueued_job(Widget::VistoNoSiteJob).with(web_widget.id, 'https://loja.example.com', true, anything)
       expect(response).to be_successful
-      expect(web_widget.reload).to have_attributes(site_last_seen_origin: 'https://loja.example.com', site_bubble_in_code: true)
     end
 
     it 'takes the origin the SDK sends when the site sends no Referer' do
-      get widget_url(website_token: web_widget.website_token, cw_bubble: 'channel', cw_origin: 'https://sem-referer.example.com')
+      Redis::Alfred.scan_each(match: "WIDGET::VISTO_NO_SITE::#{web_widget.id}*") { |chave| Redis::Alfred.delete(chave) }
+      url = widget_url(website_token: web_widget.website_token, cw_bubble: 'channel', cw_origin: 'https://sem-referer.example.com')
 
-      expect(web_widget.reload).to have_attributes(site_last_seen_origin: 'https://sem-referer.example.com', site_bubble_in_code: false)
+      expect { get url }
+        .to have_enqueued_job(Widget::VistoNoSiteJob).with(web_widget.id, 'https://sem-referer.example.com', false, anything)
     end
 
     it 'renders the page correctly when called with website_token and cw_conversation' do

@@ -81,6 +81,11 @@ const textoDaVisita = computed(() => {
 });
 // Visto no site: o cartão não pede mais para instalar. O título diz que está lá e o WhatsApp vira secundário.
 const estaNoSite = computed(() => visita.value.estado === 'visto');
+// O título: está lá, sumiu (faz tempo sem visita) ou colocar.
+const titulo = computed(() => {
+  if (estaNoSite.value) return 'TITULO_VISTO';
+  return visita.value.estado === 'faz_tempo' ? 'TITULO_FAZ_TEMPO' : 'TITULO';
+});
 
 // Copiar: '' | 'COPIADO' | 'NAO_COPIOU'. Sem cópia, o código aparece inteiro, para selecionar à mão.
 const copia = ref('');
@@ -178,6 +183,11 @@ const mensagemParaLer = computed(() =>
 
 // '' | 'whatsapp' | 'email': por onde a mensagem foi aberta por último.
 const abriu = ref('');
+// Visto: não há o que mandar; as três ações ficam atrás de "Mandar o código de novo".
+const mandarDeNovo = ref(false);
+const comAcoes = computed(
+  () => !estaNoSite.value || mandarDeNovo.value || Boolean(abriu.value)
+);
 const porEmail = ref(false);
 const verMensagem = ref(false);
 const emailDeQuem = ref('');
@@ -252,27 +262,34 @@ defineExpose({ mandarPeloWhatsapp });
           :id="`${id}-titulo`"
           class="m-0 text-xl font-semibold tracking-tight text-n-slate-12"
         >
-          {{
-            estaNoSite
-              ? $t('CANAIS_DE_ATENDIMENTO.CANAL.SITE.CODIGO.TITULO_VISTO')
-              : $t('CANAIS_DE_ATENDIMENTO.CANAL.SITE.CODIGO.TITULO')
-          }}
+          <!-- eslint-disable-next-line @intlify/vue-i18n/no-dynamic-keys -->
+          {{ $t(`CANAIS_DE_ATENDIMENTO.CANAL.SITE.CODIGO.${titulo}`) }}
         </h3>
-        <p v-if="!estaNoSite" class="m-0 text-base text-n-slate-11">
+        <p v-if="titulo === 'TITULO'" class="m-0 text-base text-n-slate-11">
           {{ $t('CANAIS_DE_ATENDIMENTO.CANAL.SITE.CODIGO.APOIO') }}
         </p>
       </header>
     </div>
 
     <!-- O objetivo da parte, em um toque: o WhatsApp de quem usa abre com a mensagem pronta, e ela escolhe o contato. -->
+    <button
+      v-if="!comAcoes"
+      type="button"
+      class="self-start px-1 -mx-1 text-base font-semibold underline rounded-lg min-h-12 text-n-blue-11 underline-offset-4 focus-visible:outline focus-visible:outline-2 focus-visible:outline-n-blue-11"
+      data-mandar-de-novo-do-cartao
+      @click="mandarDeNovo = true"
+    >
+      {{ $t('CANAIS_DE_ATENDIMENTO.CANAL.SITE.CODIGO.MANDAR_DE_NOVO') }}
+    </button>
     <div
+      v-else
       class="flex flex-col gap-3 sm:flex-row sm:flex-wrap sm:items-center"
       data-acoes-do-codigo
     >
       <!-- Um primário por vez: com o e-mail aberto ou o aviso do botão à vista, o WhatsApp cede o destaque. -->
       <BotaoDaJornada
         ref="botaoWhatsapp"
-        :secundario="porEmail || haErroDeSalvar || estaNoSite"
+        :secundario="porEmail || haErroDeSalvar"
         icone="i-ri-whatsapp-line"
         data-mandar-whatsapp
         :rotulo="$t('CANAIS_DE_ATENDIMENTO.CANAL.SITE.MANDAR.PELO_WHATSAPP')"
