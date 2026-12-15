@@ -13,7 +13,8 @@
     "API": {
       "SUCCESS_MESSAGE": "Survey updated successfully",
       "ERROR_MESSAGE": "Could not connect to Woot Server, Please try again later"
-    }
+    },
+    "EXPIRED": "The {inboxName} survey has closed. Thank you for your time! If you'd like to talk to us, just reply in the conversation."
   },
   "POWERED_BY": "Powered by Chatwoot"
 }

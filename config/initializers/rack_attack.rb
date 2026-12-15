@@ -674,6 +674,10 @@ class Rack::Attack
     req.ip if req.post? && req.path_without_extensions.start_with?(WHATSAPP_HYBRID_WEBHOOK_PREFIX)
   end
 
+  # Fork (upgrade 4.20.3, #3617): upstream #16810 limits POST conversations/filter to 1.000/min per user. Neutralized
+  # like #16701 in 4.20.1 (docs/audit/2026-11-22-3120-neutralizacoes.md): the n8n robots read the conversations through
+  # the API and would be cut. It also relied on `req.api_user_identifier`, which this initializer does not define.
+
   ## ----------------------------------------------- ##
 end
 

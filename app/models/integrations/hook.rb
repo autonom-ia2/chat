@@ -39,6 +39,8 @@ class Integrations::Hook < ApplicationRecord
   validate :validate_openai_api_key, if: :validate_openai_api_key?
   validate :validate_cloudflare_realtimekit_credentials, if: :validate_cloudflare_realtimekit_credentials?
   # Fork (upgrade 4.20.1, #3120): no Google Translate credential check, as in 4.19.1 (#3119, item #36/#37).
+  validate :validate_dialogflow_configuration, if: -> { dialogflow? && settings_changed_or_enabling? }
+  validates_with LeadsquaredEndpointValidator, if: -> { app_id == 'leadsquared' }
   validates :app_id, uniqueness: { scope: [:account_id], unless: -> { app.present? && app.params[:allow_multiple_hooks].present? } }
 
   # TODO: This seems to be only used for slack at the moment
@@ -168,8 +170,6 @@ class Integrations::Hook < ApplicationRecord
     errors.add(:settings, ': Invalid settings data') unless JsonSchemaDraft7.schema(app.params[:settings_json_schema]).valid?(settings)
   end
 
-  # TODO: When adding credential validation for other integrations (dialogflow, dyte, etc.),
-  # extract this into an app-level config flag in apps.yml instead of hardcoding app_id checks.
   def validate_openai_api_key?
     (openai? || crm_kanban_ai?) && enabled? && (new_record? || openai_api_key_changed? || will_save_change_to_status?)
   end
@@ -209,6 +209,16 @@ class Integrations::Hook < ApplicationRecord
     return if result.success?
 
     errors.add(:base, I18n.t("errors.cloudflare.realtimekit.#{result.error}"))
+  end
+
+  def settings_changed_or_enabling?
+    new_record? || will_save_change_to_settings? || will_save_change_to_status?(to: 'enabled')
+  end
+
+  def validate_dialogflow_configuration
+    configuration = Integrations::Dialogflow::Configuration.new(settings)
+    errors.add(:base, I18n.t('errors.dialogflow.invalid_credentials')) unless configuration.valid_credentials?
+    errors.add(:base, I18n.t('errors.dialogflow.invalid_region')) unless configuration.valid_region?
   end
 
   def settings_api_key(value)

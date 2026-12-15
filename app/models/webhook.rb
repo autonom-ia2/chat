@@ -33,7 +33,8 @@ class Webhook < ApplicationRecord
 
   CORE_WEBHOOK_EVENTS = %w[conversation_status_changed conversation_updated conversation_created contact_created contact_updated
                            message_created message_updated webwidget_triggered inbox_created inbox_updated
-                           conversation_typing_on conversation_typing_off].freeze
+                           conversation_typing_on conversation_typing_off
+                           article_created article_updated article_deleted].freeze
 
   # CRM lifecycle events use the canonical DOTTED form everywhere (subscription
   # value, payload[:event], dispatcher constant); the listener method is the
