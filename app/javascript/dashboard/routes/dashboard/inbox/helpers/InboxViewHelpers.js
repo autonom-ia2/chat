@@ -26,6 +26,6 @@ export const NOTIFICATION_TYPES_MAPPING = {
   // #3719 PR 4 — o último dia grátis ou a pausa do Agente de Cotação.
   COTACAO_PLANO: ['i-lucide-shield-check', 'text-n-amber-11'],
   // #3931 — o chat do site apareceu no site.
-  SITE_NO_AR: ['i-lucide-globe', 'text-n-teal-11'],
+  SITE_NO_AR: ['i-lucide-circle-check', 'text-n-teal-11'],
   VOICE_CALL_MISSED: ['i-lucide-phone-missed', 'text-n-ruby-11'],
 };

@@ -231,7 +231,7 @@ onBeforeMount(contextMenuActions.close);
         class="mt-1"
       />
       <p
-        class="mb-0"
+        class="mb-0 [overflow-wrap:anywhere]"
         :class="doCanal || iconeDaConta ? 'line-clamp-3' : 'line-clamp-2'"
       >
         <template v-if="isUnread">
