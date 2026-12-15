@@ -93,5 +93,19 @@ describe('EscolherPagina', () => {
     expect(wrapper.find('[data-pagina]').text()).toBe('Café São João');
     await campo.setValue('padaria');
     expect(wrapper.find('[data-nao-achou-na-busca]').exists()).toBe(true);
+    expect(wrapper.findAll('[data-pagina]')).toHaveLength(0);
+  });
+
+  it('a marcada continua à vista quando a busca não a acha: nada conecta escondido', async () => {
+    const muitas = Array.from({ length: 9 }, (_, i) => pagina(i, `Loja ${i}`));
+    const wrapper = montar(muitas);
+    await wrapper.find('input[value="3"]').setValue();
+    await wrapper.find('[data-procurar]').setValue('loja 5');
+    expect(wrapper.findAll('[data-pagina]').map(linha => linha.text())).toEqual(
+      ['Loja 3', 'Loja 5']
+    );
+    await wrapper.find('[data-procurar]').setValue('padaria');
+    expect(wrapper.findAll('[data-pagina]')).toHaveLength(1);
+    expect(wrapper.find('[data-nao-achou-na-busca]').exists()).toBe(true);
   });
 });

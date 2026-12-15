@@ -46,9 +46,16 @@ const simples = texto =>
     .filter(letra => letra < '̀' || letra > 'ͯ')
     .join('')
     .toLowerCase();
-const naTela = computed(() =>
+const achadas = computed(() =>
   props.paginas.filter(pagina =>
     simples(pagina.name).includes(simples(procurada.value.trim()))
+  )
+);
+// A marcada continua na lista, mesmo fora da busca: o botão nunca conecta uma Página que não está à vista.
+const naTela = computed(() =>
+  props.paginas.filter(
+    pagina =>
+      achadas.value.includes(pagina) || pagina.id === escolhida.value?.id
   )
 );
 
@@ -112,7 +119,7 @@ const conectar = () => {
         data-procurar
         type="search"
         autocomplete="off"
-        class="w-full px-4 m-0 text-base font-normal border-0 h-12 rounded-xl bg-n-solid-1 text-n-slate-12 ring-1 ring-inset ring-n-slate-7 focus:outline focus:outline-2 focus:outline-n-blue-11"
+        class="w-full !mb-0 !px-4 !text-base font-normal border !rounded-xl !h-12 !border-n-slate-7 !bg-n-solid-1 text-n-slate-12 focus:outline-n-brand"
         @keydown.enter.prevent
       />
     </label>
@@ -203,7 +210,7 @@ const conectar = () => {
         </label>
       </template>
       <p
-        v-if="!naTela.length"
+        v-if="!achadas.length"
         data-nao-achou-na-busca
         role="status"
         class="m-0 text-base text-n-slate-11"
@@ -262,7 +269,7 @@ const conectar = () => {
           data-entrar-de-novo
           secundario
           icone="i-ri-facebook-circle-fill"
-          :rotulo="tf('ENTRAR_DE_NOVO')"
+          :rotulo="t('CONECTAR_META.FACEBOOK.ENTRAR_DE_NOVO')"
           @click="emit('entrarDeNovo')"
         />
       </div>

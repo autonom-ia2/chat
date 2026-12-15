@@ -253,8 +253,7 @@
         "ESQUECEU": "Left it unchecked?",
         "ESQUECEU_TEXTO": "Log in again, tap Edit access and check the Page.",
         "DE_OUTRA_PESSOA": "Does someone else manage the Page?",
-        "DE_OUTRA_PESSOA_TEXTO": "Ask them to log in here, or to give you access to the Page on Facebook.",
-        "ENTRAR_DE_NOVO": "Log in again and check the Page"
+        "DE_OUTRA_PESSOA_TEXTO": "Ask them to log in here, or to give you access to the Page on Facebook."
       },
       "CONECTANDO": {
         "TELA": "Connecting {pagina}",
@@ -268,8 +267,10 @@
       },
       "NAO_TERMINOU": {
         "APOIO": "You do not need to log in to Facebook again.",
+        "APOIO_RENOVAR": "Log in again to renew the Facebook authorization.",
         "TITULO": "{pagina} is not connected yet",
         "TEXTO": "Facebook allowed it, but the connection did not finish here. Tap Try again. If it happens again, support solves it with you.",
+        "TEXTO_RENOVAR": "The connection did not finish again. Log in to Facebook again and choose the Page. If it repeats, support solves it with you.",
         "BOTAO": "Try again"
       },
       "FALTA_ABRIR": {

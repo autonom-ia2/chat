@@ -7,6 +7,7 @@
 import {
   computed,
   nextTick,
+  onActivated,
   onBeforeUnmount,
   onMounted,
   ref,
@@ -51,6 +52,8 @@ const estado = ref('inicio');
 const paginas = ref([]);
 const escolhida = ref(null);
 const acabouDeEntrar = ref('');
+// Quantas vezes a mesma Página não conectou: da segunda em diante, a saída é renovar a entrada no Facebook.
+const falhas = ref(0);
 let chaveDoUsuario = '';
 
 const papel = useMapGetter('getCurrentRole');
@@ -100,36 +103,45 @@ const esperar = ms =>
   new Promise(resolve => {
     setTimeout(resolve, ms);
   });
+// Um pedido pode ficar pendurado sem resposta nem erro: passado o prazo, conta como sem resposta.
+const SEM_RESPOSTA = 'SemResposta';
+const comPrazo = (pedido, ms) =>
+  Promise.race([
+    pedido,
+    esperar(ms).then(() => {
+      throw Object.assign(new Error(SEM_RESPOSTA), { name: SEM_RESPOSTA });
+    }),
+  ]);
 
 // O Facebook carregado antes do toque: com ele já na página, o navegador abre a janela sem tratar como propaganda. Um
-// bloqueador pode deixar o pedido sem resposta, então a espera tem fim.
+// bloqueador pode deixar o pedido sem resposta, então a espera tem fim. Devolve o estado da falha, ou '' se carregou.
 const ESPERA_DO_FACEBOOK = 15 * 1000;
+let travou = false;
 const prepararFacebook = async () => {
   try {
-    await Promise.race([
-      preloadSdk(),
-      esperar(ESPERA_DO_FACEBOOK).then(() => {
-        throw new Error('facebook sem resposta');
-      }),
-    ]);
-    return true;
+    await comPrazo(preloadSdk(), ESPERA_DO_FACEBOOK);
+    return '';
   } catch (erro) {
-    estado.value =
-      erro?.name === FACEBOOK_NOT_CONFIGURED ? 'fora' : 'nao-carregou';
-    return false;
+    travou = erro?.name === SEM_RESPOSTA;
+    return erro?.name === FACEBOOK_NOT_CONFIGURED ? 'fora' : 'nao-carregou';
   }
 };
 
+// A Meta às vezes falha uma vez e responde na seguinte: a tela tenta de novo sozinha antes de pedir outro toque.
+const ESPERA_DAS_PAGINAS = 30 * 1000;
+const pedirPaginas = async chave => {
+  try {
+    return await comPrazo(fetchPages(chave), ESPERA_DAS_PAGINAS);
+  } catch (erro) {
+    if (erro?.name === SEM_RESPOSTA) throw erro;
+    await esperar(2000);
+    return comPrazo(fetchPages(chave), ESPERA_DAS_PAGINAS);
+  }
+};
 const buscarPaginas = async chave => {
   estado.value = 'buscando';
-  let resposta = null;
-  for (let vez = 0; vez < 2 && !resposta; vez += 1) {
-    // A Meta às vezes falha uma vez e responde na seguinte: a tela tenta de novo sozinha antes de pedir outro toque.
-    // eslint-disable-next-line no-await-in-loop
-    if (vez) await esperar(2000);
-    // eslint-disable-next-line no-await-in-loop
-    resposta = await fetchPages(chave).catch(() => null);
-  }
+  falhas.value = 0;
+  const resposta = await pedirPaginas(chave).catch(() => null);
   if (!naTela()) {
     voltarAoComeco();
     return;
@@ -191,13 +203,22 @@ const entrar = async ({ deNovo = false } = {}) => {
   if (['abrindo', 'janela'].includes(estado.value)) return;
   pedirDeNovo = deNovo;
   estado.value = 'abrindo';
-  if (!(await prepararFacebook())) return;
+  const falha = await prepararFacebook();
+  if (falha) {
+    estado.value = falha;
+    return;
+  }
   if (naTela()) await abrirJanela();
   else voltarAoComeco();
 };
 const carregarDeNovo = async () => {
+  // O pedido travado continua na página, e outro esperaria por ele: só a página nova começa do zero.
+  if (travou) {
+    window.location.reload();
+    return;
+  }
   estado.value = 'abrindo';
-  if (await prepararFacebook()) estado.value = 'inicio';
+  estado.value = (await prepararFacebook()) || 'inicio';
 };
 
 const quemAtende = id =>
@@ -212,7 +233,9 @@ const seguir = async id => {
   }
   canalCriado.value = id;
   try {
-    await router.replace(quemAtende(id));
+    // O roteador que recusa a ida devolve a recusa, em vez de falhar.
+    const recusa = await router.replace(quemAtende(id));
+    if (recusa) estado.value = 'falta-abrir';
   } catch {
     // O canal existe, e só a próxima tela não abriu (a internet caiu, o painel foi atualizado).
     estado.value = 'falta-abrir';
@@ -229,7 +252,9 @@ const acharCanal = async (pagina, porUmTempo) => {
     // eslint-disable-next-line no-await-in-loop
     if (vez) await esperar(A_CADA);
     // eslint-disable-next-line no-await-in-loop
-    const veio = await store.dispatch('inboxes/get');
+    const veio = await comPrazo(store.dispatch('inboxes/get'), 10000).catch(
+      () => false
+    );
     const caixa = veio && caixaDaPagina(pagina);
     if (caixa) return caixa;
     if (!naTela()) return null;
@@ -264,20 +289,25 @@ const tratarFalha = async (pagina, erro) => {
     estado.value = 'escolher';
     return;
   }
+  falhas.value += 1;
   estado.value = 'nao-terminou';
 };
+const ESPERA_DO_CANAL = 60 * 1000;
 const conectarPagina = async pagina => {
   if (estado.value === 'conectando') return;
   escolhida.value = pagina;
   estado.value = 'conectando';
   let criada;
   try {
-    criada = await store.dispatch('inboxes/createFBChannel', {
-      user_access_token: chaveDoUsuario,
-      page_access_token: pagina.access_token,
-      page_id: pagina.id,
-      inbox_name: pagina.name.trim(),
-    });
+    criada = await comPrazo(
+      store.dispatch('inboxes/createFBChannel', {
+        user_access_token: chaveDoUsuario,
+        page_access_token: pagina.access_token,
+        page_id: pagina.id,
+        inbox_name: pagina.name.trim(),
+      }),
+      ESPERA_DO_CANAL
+    );
     if (!criada?.id) throw new Error('sem canal');
   } catch (erro) {
     await tratarFalha(pagina, erro);
@@ -300,14 +330,22 @@ watch(estado, agora => {
 });
 onBeforeUnmount(() => clearTimeout(relogio));
 
-onMounted(() => {
-  // Lido do endereço de verdade e apagado em seguida: outra montagem da tela não vê o sinal de novo.
-  if (new URL(window.location.href).searchParams.get('de_novo') === '1') {
-    estado.value = 'desfez';
-    tirarDoEndereco(['de_novo']);
-  }
+// "Não é esta Página?" desfez o canal e voltou para cá. O sinal é lido do endereço de verdade e apagado em seguida, só
+// pela cópia que está na tela: as guardadas também montam a etapa nova, e uma delas o apagaria antes.
+const lerVolta = () => {
+  if (!naTela()) return;
+  if (new URL(window.location.href).searchParams.get('de_novo') !== '1') return;
+  estado.value = 'desfez';
+  tirarDoEndereco(['de_novo']);
+};
+onActivated(lerVolta);
+onMounted(async () => {
+  lerVolta();
   if (props.foraDoAr) return;
-  prepararFacebook();
+  const falha = await prepararFacebook();
+  // Quem já tocou no botão espera o preparo do próprio toque.
+  if (falha && ['inicio', 'desfez'].includes(estado.value))
+    estado.value = falha;
 });
 
 const quadro = ref(null);
@@ -344,6 +382,7 @@ const titulo = computed(() => {
       : tf('ESCOLHER.TELA');
   return tf('TITULO');
 });
+const renovar = computed(() => falhas.value > 1);
 const APOIO = {
   desfez: 'TROCA.TELA_APOIO_SAIU',
   janela: 'JANELA.APOIO',
@@ -364,6 +403,8 @@ const apoio = computed(() => {
     return livres.value.length
       ? tf('ESCOLHER.APOIO')
       : tf('ESCOLHER.APOIO_TODAS');
+  if (estado.value === 'nao-terminou' && renovar.value)
+    return tf('NAO_TERMINOU.APOIO_RENOVAR');
   return tf(APOIO[estado.value] || 'INICIO.APOIO');
 });
 </script>
@@ -577,10 +618,20 @@ const apoio = computed(() => {
         data-nao-terminou
         alerta
         :titulo="tf('NAO_TERMINOU.TITULO', { pagina: nomeDaPagina })"
-        :texto="tf('NAO_TERMINOU.TEXTO')"
+        :texto="
+          renovar ? tf('NAO_TERMINOU.TEXTO_RENOVAR') : tf('NAO_TERMINOU.TEXTO')
+        "
       >
         <template #acoes>
           <BotaoDaJornada
+            v-if="renovar"
+            data-entrar-de-novo
+            icone="i-ri-facebook-circle-fill"
+            :rotulo="tf('ENTRAR_DE_NOVO')"
+            @click="entrar()"
+          />
+          <BotaoDaJornada
+            v-else
             data-tentar-de-novo
             icone="i-lucide-refresh-cw"
             :rotulo="tf('NAO_TERMINOU.BOTAO')"

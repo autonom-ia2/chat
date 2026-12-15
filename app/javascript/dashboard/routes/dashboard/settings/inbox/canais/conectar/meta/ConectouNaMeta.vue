@@ -173,7 +173,7 @@ const desfazer = async () => {
         <div class="flex flex-col gap-2 sm:flex-row sm:flex-wrap">
           <BotaoDaJornada
             data-desfazer
-            :icone="canal.icone"
+            :icone="canal.chave === 'instagram' ? canal.icone : ''"
             :carregando="passo === 'desfazendo'"
             :rotulo="
               passo === 'desfazendo'

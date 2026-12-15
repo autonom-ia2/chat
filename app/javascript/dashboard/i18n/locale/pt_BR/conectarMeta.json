@@ -253,8 +253,7 @@
         "ESQUECEU": "Faltou marcar?",
         "ESQUECEU_TEXTO": "Entre de novo, toque em Editar acesso e marque a Página.",
         "DE_OUTRA_PESSOA": "Outra pessoa cuida da Página?",
-        "DE_OUTRA_PESSOA_TEXTO": "Peça a ela para entrar aqui, ou para dar a você acesso à Página no Facebook.",
-        "ENTRAR_DE_NOVO": "Entrar de novo e marcar a Página"
+        "DE_OUTRA_PESSOA_TEXTO": "Peça a ela para entrar aqui, ou para dar a você acesso à Página no Facebook."
       },
       "CONECTANDO": {
         "TELA": "Conectando a Página {pagina}",
@@ -268,8 +267,10 @@
       },
       "NAO_TERMINOU": {
         "APOIO": "Você não precisa entrar no Facebook de novo.",
+        "APOIO_RENOVAR": "Entre de novo para renovar a autorização do Facebook.",
         "TITULO": "A Página {pagina} ainda não conectou",
         "TEXTO": "O Facebook liberou, mas a conexão não terminou aqui. Toque em Tentar de novo. Se repetir, o suporte resolve com você.",
+        "TEXTO_RENOVAR": "A conexão não terminou outra vez. Entre de novo no Facebook e escolha a Página. Se repetir, o suporte resolve com você.",
         "BOTAO": "Tentar de novo"
       },
       "FALTA_ABRIR": {

@@ -1,4 +1,4 @@
-import { reactive } from 'vue';
+import { KeepAlive, h, reactive, ref } from 'vue';
 import { mount, flushPromises, enableAutoUnmount } from '@vue/test-utils';
 import ConectarFacebook from '../ConectarFacebook.vue';
 import { PAGINA, criarLoja, destino, global } from './apoio';
@@ -274,6 +274,46 @@ describe('ConectarFacebook', () => {
     expect(replace).toHaveBeenCalledTimes(1);
   });
 
+  it('não criou de novo: a saída passa a ser renovar a entrada no Facebook', async () => {
+    criar.mockRejectedValue(falha(422, { error_code: 'nao_criou' }));
+    const wrapper = await montar();
+    await entrar(wrapper);
+    await conectar(wrapper);
+    await tocar(wrapper, '[data-tentar-de-novo]');
+    expect(fase(wrapper)).toBe('nao-terminou');
+    expect(wrapper.find('[data-tentar-de-novo]').exists()).toBe(false);
+    expect(wrapper.text()).not.toContain('não precisa entrar no Facebook');
+    await tocar(wrapper, '[data-entrar-de-novo]');
+    expect(login).toHaveBeenCalledTimes(2);
+    expect(fase(wrapper)).toBe('escolher');
+    // Com a entrada renovada, a próxima falha volta a oferecer o tentar de novo.
+    await conectar(wrapper);
+    expect(wrapper.find('[data-tentar-de-novo]').exists()).toBe(true);
+  });
+
+  it('o pedido pendurado, sem resposta nem erro: em 1 min confere a lista e segue com o canal', async () => {
+    vi.useFakeTimers();
+    criar.mockReturnValue(new Promise(() => {}));
+    const wrapper = await montar();
+    await entrar(wrapper);
+    await conectar(wrapper);
+    await vi.advanceTimersByTimeAsync(59000);
+    expect(replace).not.toHaveBeenCalled();
+    estado.caixas = [PAGINA];
+    await vi.advanceTimersByTimeAsync(1000);
+    expect(replace).toHaveBeenCalledTimes(1);
+    expect(criar).toHaveBeenCalledTimes(1);
+  });
+
+  it('a lista de Páginas pendurada: em 30 s diz e dá o entrar de novo', async () => {
+    vi.useFakeTimers();
+    buscar.mockReturnValue(new Promise(() => {}));
+    const wrapper = await montar();
+    await entrar(wrapper);
+    await vi.advanceTimersByTimeAsync(30000);
+    expect(fase(wrapper)).toBe('nao-buscou');
+  });
+
   it('sem resposta, mas o canal nasceu: acha na lista e segue sozinha, sem criar outro', async () => {
     vi.useFakeTimers();
     criar.mockRejectedValue(falha());
@@ -351,6 +391,14 @@ describe('ConectarFacebook', () => {
     expect(wrapper.find('[data-tentar-de-novo]').exists()).toBe(false);
   });
 
+  it('o roteador recusa a ida sem falhar: também dá o Continuar', async () => {
+    replace.mockResolvedValue({ type: 4 });
+    const wrapper = await montar();
+    await entrar(wrapper);
+    await conectar(wrapper);
+    expect(fase(wrapper)).toBe('falta-abrir');
+  });
+
   it('a escolha que fecha a janela no meio pode voltar às Páginas que já vieram', async () => {
     const wrapper = await montar();
     await entrar(wrapper);
@@ -371,6 +419,29 @@ describe('ConectarFacebook', () => {
     expect(login).not.toHaveBeenCalled();
     await tocar(wrapper, '[data-entrar-de-novo]');
     expect(login).toHaveBeenCalledWith({ askAgain: true });
+  });
+
+  it('o segundo "Não é esta Página?": a cópia guardada não gasta o sinal, e a que volta para a tela o lê', async () => {
+    const naVista = ref(true);
+    const wrapper = mount(
+      {
+        render: () =>
+          h(KeepAlive, () => (naVista.value ? h(ConectarFacebook) : h('i'))),
+      },
+      {
+        global: global(criarLoja(estado, { 'inboxes/get': buscarCanais }), {
+          MolduraDaJornada: false,
+        }),
+      }
+    );
+    await flushPromises();
+    expect(fase(wrapper)).toBe('inicio');
+    naVista.value = false;
+    await flushPromises();
+    window.history.replaceState({}, '', '/canal/facebook?de_novo=1');
+    naVista.value = true;
+    await flushPromises();
+    expect(fase(wrapper)).toBe('desfez');
   });
 
   it('quem saiu da tela com o canal sendo criado não é levado a lugar nenhum', async () => {
