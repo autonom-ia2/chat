@@ -1,4 +1,4 @@
-import { mount, flushPromises } from '@vue/test-utils';
+import { mount, flushPromises, enableAutoUnmount } from '@vue/test-utils';
 import ConversationAPI from 'dashboard/api/inbox/conversation';
 import ProntoDoInstagram from '../ProntoDoInstagram.vue';
 import { INSTAGRAM, criarLoja, destino, global } from './apoio';
@@ -33,6 +33,9 @@ const conversas = quantas =>
   ConversationAPI.meta.mockResolvedValue({
     data: { meta: { all_count: quantas } },
   });
+
+// Cada tela escuta a troca de aba: a do teste anterior responderia ao evento do seguinte.
+enableAutoUnmount(afterEach);
 
 const estado = {};
 const montar = async props => {
@@ -105,7 +108,7 @@ describe('ProntoDoInstagram', () => {
     const wrapper = await montar({ quemAtende: 'Ana Souza' });
     expect(wrapper.find('[data-chegou]').exists()).toBe(false);
     conversas(1);
-    await vi.advanceTimersByTimeAsync(5000);
+    await vi.advanceTimersByTimeAsync(10000);
     await flushPromises();
     expect(wrapper.find('[data-chegou]').text()).toContain(
       'Chegou a primeira mensagem do Direct'
@@ -119,10 +122,29 @@ describe('ProntoDoInstagram', () => {
   it('nada chegou em 3 minutos: abre sozinho o caminho no aplicativo', async () => {
     const wrapper = await montar({ quemAtende: 'Ana Souza' });
     expect(wrapper.text()).not.toContain('Ferramentas conectadas');
-    await vi.advanceTimersByTimeAsync(3 * 60 * 1000 + 5000);
+    await vi.advanceTimersByTimeAsync(3 * 60 * 1000 + 15000);
     await flushPromises();
     expect(wrapper.text()).toContain('Ferramentas conectadas');
     expect(wrapper.find('[data-chegou]').exists()).toBe(false);
+  });
+
+  it('para de olhar depois de 15 min, com a aba escondida, e sai junto com a tela', async () => {
+    const wrapper = await montar({ quemAtende: 'Ana Souza' });
+    await vi.advanceTimersByTimeAsync(16 * 60 * 1000);
+    const depoisDaJanela = ConversationAPI.meta.mock.calls.length;
+    await vi.advanceTimersByTimeAsync(60 * 1000);
+    expect(ConversationAPI.meta.mock.calls.length).toBe(depoisDaJanela);
+
+    // Voltar para a aba olha na hora e ganha mais 15 min.
+    document.dispatchEvent(new Event('visibilitychange'));
+    await flushPromises();
+    expect(ConversationAPI.meta.mock.calls.length).toBe(depoisDaJanela + 1);
+    await vi.advanceTimersByTimeAsync(10000);
+    expect(ConversationAPI.meta.mock.calls.length).toBe(depoisDaJanela + 2);
+
+    wrapper.unmount();
+    await vi.advanceTimersByTimeAsync(60 * 1000);
+    expect(ConversationAPI.meta.mock.calls.length).toBe(depoisDaJanela + 2);
   });
 
   it('quem não vê todas as conversas: sem o "avisa sozinha", que ficaria em zero', async () => {

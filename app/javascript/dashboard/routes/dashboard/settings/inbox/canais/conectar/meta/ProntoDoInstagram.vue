@@ -37,10 +37,11 @@ const mostraCanal = computed(
 const naoChegouAberto = ref(false);
 const idNaoChegou = useId();
 
-// Olhar as conversas: a cada 5 s por até 10 min. O número sobe quando nasce uma conversa nova no canal (o primeiro "oi"
-// de alguém). Falhou a leitura: tenta de novo na próxima volta, sem aviso. Aos 3 min sem nada, abre o "não chegou".
-const A_CADA = 5000;
-const ATE = 10 * 60 * 1000;
+// Olhar as conversas, como o sinal do site: a cada 10 s com a aba à vista, por até 15 min. Com a aba escondida, para; ao
+// voltar, olha na hora e ganha mais 15 min. O número sobe quando nasce uma conversa nova no canal (o primeiro "oi" de
+// alguém). Falhou a leitura: tenta de novo na próxima volta, sem aviso. Aos 3 min sem nada, abre o "não chegou".
+const A_CADA = 10 * 1000;
+const JANELA = 15 * 60 * 1000;
 const ABRE_AJUDA = 3 * 60 * 1000;
 const chegou = ref('');
 // A contagem só vale para quem vê todas as conversas (o administrador): para os outros, ela pode ficar em zero com o
@@ -52,6 +53,7 @@ const olhando = computed(
 let antes = null;
 let relogio = null;
 let comeco = 0;
+let ate = 0;
 const contar = async () => {
   const { data } = await ConversationAPI.meta({
     inboxId: props.caixa.id,
@@ -64,12 +66,11 @@ const parar = () => {
   relogio = null;
 };
 const olhar = async () => {
-  const passou = Date.now() - comeco;
-  if (passou > ATE) {
+  if (chegou.value || Date.now() >= ate) {
     parar();
     return;
   }
-  if (passou > ABRE_AJUDA && !chegou.value) naoChegouAberto.value = true;
+  if (Date.now() - comeco > ABRE_AJUDA) naoChegouAberto.value = true;
   try {
     const quantas = await contar();
     if (antes === null) {
@@ -85,13 +86,31 @@ const olhar = async () => {
     // A próxima volta tenta de novo.
   }
 };
+const ligar = () => {
+  ate = Date.now() + JANELA;
+  if (!relogio) relogio = setInterval(olhar, A_CADA);
+};
+const aoMudarDeAba = () => {
+  if (document.visibilityState === 'hidden') {
+    parar();
+    return;
+  }
+  if (chegou.value) return;
+  ligar();
+  olhar();
+};
 onMounted(() => {
   if (!olhando.value) return;
   comeco = Date.now();
+  document.addEventListener('visibilitychange', aoMudarDeAba);
+  ate = Date.now() + JANELA;
   olhar();
-  relogio = setInterval(olhar, A_CADA);
+  if (document.visibilityState !== 'hidden') ligar();
 });
-onUnmounted(parar);
+onUnmounted(() => {
+  parar();
+  document.removeEventListener('visibilitychange', aoMudarDeAba);
+});
 
 const verConversas = computed(() => ({
   name: 'inbox_dashboard',
