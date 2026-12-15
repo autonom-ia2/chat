@@ -25,7 +25,12 @@ import { ondeFoiVisto, vistoNoMesmoSite } from './site/enderecoDoSite';
 import { useSinalDoSite } from './site/useSinalDoSite';
 import ConectouNoInstagram from './meta/ConectouNoInstagram.vue';
 import DesfazendoInstagram from './meta/DesfazendoInstagram.vue';
-import { canalSaindo } from './meta/canalSaindo';
+import {
+  canalSaindo,
+  liberarCanal,
+  ocuparCanal,
+  pedidoNoCanal,
+} from './meta/canalSaindo';
 import { perfilDoInstagram } from './meta/metaDaJornada';
 
 const { t } = useI18n();
@@ -199,18 +204,20 @@ const apoio = computed(() => {
 });
 
 const tentou = ref(false);
-const salvando = ref(false);
+// Salvar ou desfazer em andamento, nesta ou em outra cópia desta tela (keep-alive): um espera o outro.
+const ocupado = computed(() => !!pedidoNoCanal(inboxId.value));
 const naoSalvou = ref(false);
 const ninguem = computed(() => tentou.value && !marcados.value.length);
 const salvar = async () => {
-  if (salvando.value) return;
+  if (ocupado.value) return;
   tentou.value = true;
   if (!marcados.value.length) return;
-  salvando.value = true;
+  const id = inboxId.value;
+  ocuparCanal(id, 'salvando');
   naoSalvou.value = false;
   try {
     await InboxMembersAPI.update({
-      inboxId: inboxId.value,
+      inboxId: id,
       agentList: marcados.value,
     });
     // Outra cópia desta tela (keep-alive) pode ter desfeito o canal enquanto esta salvava.
@@ -218,7 +225,7 @@ const salvar = async () => {
   } catch {
     naoSalvou.value = true;
   } finally {
-    salvando.value = false;
+    liberarCanal(id);
   }
 };
 </script>
@@ -310,7 +317,7 @@ const salvar = async () => {
       <ConectouNoInstagram
         v-else-if="carga !== 'falhou' && instagram"
         :caixa="caixa"
-        :ocupado="salvando || carga !== 'pronta'"
+        :ocupado="ocupado || carga !== 'pronta'"
       />
       <AvisoDaJornada
         v-else-if="carga !== 'falhou' && oficial"
@@ -474,7 +481,7 @@ const salvar = async () => {
               data-salvar-de-novo
               tipo="submit"
               icone="i-lucide-refresh-cw"
-              :carregando="salvando"
+              :carregando="ocupado"
               :rotulo="tk('NAO_SALVOU.BOTAO')"
             />
             <PedirAjudaAEquipe
@@ -508,7 +515,7 @@ const salvar = async () => {
               data-continuar
               tipo="submit"
               seta
-              :carregando="salvando"
+              :carregando="ocupado"
               :rotulo="tk('CONTINUAR')"
             />
           </div>

@@ -85,7 +85,7 @@
         "APOIO": "Só quem você marcar vê e responde as conversas do {perfil}.",
         "APOIO_IA": "O agente de IA responde. Quem você marcar aqui vê as conversas do {perfil} e pode entrar nelas.",
         "CONECTOU": "O {perfil} conectou",
-        "CONECTOU_TEXTO": "As mensagens novas do Direct já aparecem aqui.",
+        "CONECTOU_TEXTO": "No fim, você confere se as mensagens do Direct estão chegando.",
         "NAO_E": "Não é este perfil?"
       },
       "TROCA": {
@@ -109,7 +109,8 @@
         "SAINDO_TEXTO": "Leva alguns segundos. Depois o Instagram abre para você entrar com o perfil certo.",
         "DEMORANDO": "Está demorando mais que o normal. Pode esperar aqui: quando terminar, o Instagram abre.",
         "AINDA": "A conexão do {perfil} ainda está sendo desfeita",
-        "AINDA_TEXTO": "Está levando mais tempo que o normal. Se ficar aqui, esta tela avisa quando terminar. Se quiser sair, tudo bem: o {perfil} some da lista sozinho. Depois, toque em Adicionar canal e escolha Instagram.",
+        "AINDA_TEXTO": "Está levando mais tempo que o normal. Se ficar aqui, esta tela avisa quando terminar.",
+        "AINDA_SAIR": "Se quiser sair, tudo bem: o {perfil} some da lista sozinho. Depois, em Canais de atendimento, conecte o Instagram com o perfil certo.",
         "APAGOU": "Pronto, a conexão do {perfil} foi desfeita",
         "APAGOU_TEXTO": "Agora é só entrar no Instagram com o perfil certo."
       },
@@ -134,7 +135,7 @@
         "CHEGOU": "Chegou a primeira mensagem do Direct",
         "CHEGOU_NOVA": "Chegou uma mensagem nova do Direct",
         "CHEGOU_TEXTO": "Ela já está em Conversas. O Instagram está atendendo por aqui.",
-        "APOIO_FALTA": "O Instagram está conectado e as mensagens do Direct já chegam.",
+        "APOIO_FALTA": "O Instagram já está conectado.",
         "ENTENDI": "Entendi"
       },
       "AJUDA": {

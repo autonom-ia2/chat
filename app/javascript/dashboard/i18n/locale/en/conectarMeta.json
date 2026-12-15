@@ -85,7 +85,7 @@
         "APOIO": "Only the people you check see and reply to {perfil}'s conversations.",
         "APOIO_IA": "The AI agent replies. The people you check here see {perfil}'s conversations and can step in.",
         "CONECTOU": "{perfil} is connected",
-        "CONECTOU_TEXTO": "New Direct messages already show up here.",
+        "CONECTOU_TEXTO": "At the end, you check that Direct messages are arriving.",
         "NAO_E": "Not this profile?"
       },
       "TROCA": {
@@ -109,7 +109,8 @@
         "SAINDO_TEXTO": "It takes a few seconds. Then Instagram opens for you to sign in with the right profile.",
         "DEMORANDO": "This is taking longer than usual. You can wait here: when it is done, Instagram opens.",
         "AINDA": "The connection of {perfil} is still being undone",
-        "AINDA_TEXTO": "This is taking longer than usual. If you stay here, this screen tells you when it is done. If you want to leave, that is fine: {perfil} leaves the list by itself. Then tap Add channel and choose Instagram.",
+        "AINDA_TEXTO": "This is taking longer than usual. If you stay here, this screen tells you when it is done.",
+        "AINDA_SAIR": "If you want to leave, that is fine: {perfil} leaves the list by itself. Then, in Service channels, connect Instagram with the right profile.",
         "APAGOU": "Done, the connection of {perfil} was undone",
         "APAGOU_TEXTO": "Now just log in to Instagram with the right profile."
       },
@@ -134,7 +135,7 @@
         "CHEGOU": "The first Direct message arrived",
         "CHEGOU_NOVA": "A new Direct message arrived",
         "CHEGOU_TEXTO": "It is already in Conversations. Instagram is answering through here.",
-        "APOIO_FALTA": "Instagram is connected and Direct messages already arrive.",
+        "APOIO_FALTA": "Instagram is already connected.",
         "ENTENDI": "Got it"
       },
       "AJUDA": {

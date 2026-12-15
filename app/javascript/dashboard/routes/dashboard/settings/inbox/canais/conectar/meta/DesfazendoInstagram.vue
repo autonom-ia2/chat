@@ -135,8 +135,13 @@ const listaDeCanais = computed(() => ({
         tom="azul"
         girando
         :titulo="ti('TROCA.AINDA', { perfil })"
-        :texto="ti('TROCA.AINDA_TEXTO', { perfil })"
+        :texto="ti('TROCA.AINDA_TEXTO')"
       >
+        <template #anunciado>
+          <p data-se-sair class="m-0 text-base leading-relaxed text-n-slate-12">
+            {{ ti('TROCA.AINDA_SAIR', { perfil }) }}
+          </p>
+        </template>
         <template #acoes>
           <BotaoDaJornada
             data-voltar-aos-canais

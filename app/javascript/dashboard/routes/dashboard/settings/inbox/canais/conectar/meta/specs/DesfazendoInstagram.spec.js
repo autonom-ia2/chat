@@ -110,8 +110,11 @@ describe('DesfazendoInstagram', () => {
     expect(fase(wrapper)).toBe('ainda');
     expect(wrapper.text()).toContain('esta tela avisa quando terminar');
     // Quem sai sabe como retomar a troca.
-    expect(wrapper.text()).toContain('o @lojaexemplo some da lista sozinho');
-    expect(wrapper.text()).toContain('Adicionar canal e escolha Instagram');
+    const seSair = wrapper.find('[data-se-sair]').text();
+    expect(seSair).toContain('o @lojaexemplo some da lista sozinho');
+    // Cita a tela, não o botão: na lista vazia ele se chama "Usar outro canal".
+    expect(seSair).toContain('em Canais de atendimento, conecte');
+    expect(seSair).not.toContain('Adicionar canal');
     expect(destino(wrapper.find('[data-voltar-aos-canais]')).name).toBe(
       'settings_inbox_list'
     );

@@ -218,6 +218,9 @@ describe('ProntoDoInstagram', () => {
 
   it('sem ninguém para atender, leva de volta a Quem atende', async () => {
     const wrapper = await montar({ semEquipe: true });
+    // Só afirma a conexão: sem equipe, esta tela não confere se o Direct está chegando.
+    expect(wrapper.text()).toContain('O Instagram já está conectado.');
+    expect(wrapper.text()).not.toContain('já chegam');
     expect(wrapper.find('[data-sem-equipe]').exists()).toBe(true);
     expect(destino(wrapper.find('[data-escolher-quem-atende]')).name).toBe(
       'settings_inboxes_quem_atende'

@@ -231,6 +231,59 @@ describe('QuemAtende', () => {
       expect(replace).not.toHaveBeenCalled();
     });
 
+    // Duas cópias guardadas da mesma tela (keep-alive): a pessoa pede para desfazer numa, volta e avança, e cai na outra.
+    describe('em duas cópias da tela', () => {
+      const pedirParaDesfazer = async wrapper => {
+        await naoEEste(wrapper).trigger('click');
+        await wrapper.find('[data-desfazer]').trigger('click');
+        await flushPromises();
+      };
+      const apagarSemResposta = () => {
+        let responder;
+        InboxesAPI.delete.mockReturnValueOnce(
+          new Promise((resolve, reject) => {
+            responder = { apagou: resolve, falhou: reject };
+          })
+        );
+        return () => responder;
+      };
+
+      it('desfazendo numa: a outra não salva nem abre o Pronto, e as duas mostram a espera', async () => {
+        const resposta = apagarSemResposta();
+        const uma = await montar({ Dialog: DialogFalso });
+        const outra = await montar({ Dialog: DialogFalso });
+        await pedirParaDesfazer(uma);
+        expect(InboxesAPI.delete).toHaveBeenCalledTimes(1);
+        await salvar(outra);
+        expect(InboxMembersAPI.update).not.toHaveBeenCalled();
+        expect(replace).not.toHaveBeenCalled();
+        resposta().apagou({});
+        await flushPromises();
+        expect(outra.find('[data-desfazendo-instagram]').exists()).toBe(true);
+        expect(uma.find('[data-desfazendo-instagram]').exists()).toBe(true);
+      });
+
+      it('o desfazer falhou numa: a outra volta a salvar', async () => {
+        const resposta = apagarSemResposta();
+        const uma = await montar({ Dialog: DialogFalso });
+        const outra = await montar({ Dialog: DialogFalso });
+        await pedirParaDesfazer(uma);
+        resposta().falhou(new Error('rede'));
+        await flushPromises();
+        await salvar(outra);
+        expect(replace).toHaveBeenCalledTimes(1);
+      });
+
+      it('salvando numa: a outra não desfaz', async () => {
+        const { salvou } = await salvarSemResposta();
+        const outra = await montar({ Dialog: DialogFalso });
+        expect(naoEEste(outra).attributes('disabled')).toBeDefined();
+        salvou({});
+        await flushPromises();
+        expect(naoEEste(outra).attributes('disabled')).toBeUndefined();
+      });
+    });
+
     it('salvar falhou: o "Não é este perfil?" volta a abrir', async () => {
       const { wrapper, falhou } = await salvarSemResposta();
       expect(naoEEste(wrapper).attributes('disabled')).toBeDefined();

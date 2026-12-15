@@ -3,8 +3,8 @@
 // perfil?". A janela explica o que acontece: desfaz o canal que acabou de nascer e abre o Instagram de novo, com a dica
 // de "Trocar de conta" (o login já pede a entrada de novo, mas o aplicativo pode entrar sozinho no último perfil).
 // Só desfaz canal sem conversas, e só o administrador (o único que vê todas): com conversas, o link leva ao suporte em
-// vez de apagar. Com a equipe carregando ou sendo salva (`ocupado`), o link espera: senão a tela seguiria ao Pronto de um
-// canal que está sendo apagado. Pedido aceito, o canal fica marcado como saindo e a espera é de Quem atende
+// vez de apagar. Com a equipe carregando ou com outro pedido no canal (`ocupado`), o link espera: senão a tela seguiria ao
+// Pronto de um canal que está sendo apagado. Pedido aceito, o canal fica marcado como saindo e a espera é de Quem atende
 // (`DesfazendoInstagram`), no lugar desta tela.
 import { computed, onMounted, ref } from 'vue';
 import { useI18n, I18nT } from 'vue-i18n';
@@ -15,7 +15,12 @@ import AvisoDaJornada from '../AvisoDaJornada.vue';
 import BotaoDaJornada from '../BotaoDaJornada.vue';
 import PedirAjudaAEquipe from '../PedirAjudaAEquipe.vue';
 import { useMapGetter } from 'dashboard/composables/store';
-import { marcarCanalSaindo } from './canalSaindo';
+import {
+  liberarCanal,
+  marcarCanalSaindo,
+  ocuparCanal,
+  pedidoNoCanal,
+} from './canalSaindo';
 import { perfilDoInstagram } from './metaDaJornada';
 
 const props = defineProps({
@@ -62,9 +67,10 @@ const abrir = () => {
 const fechar = () => janela.value?.close();
 
 const desfazer = async () => {
-  if (passo.value === 'desfazendo') return;
-  passo.value = 'desfazendo';
   const { caixa } = props;
+  if (pedidoNoCanal(caixa.id)) return;
+  ocuparCanal(caixa.id, 'desfazendo');
+  passo.value = 'desfazendo';
   try {
     // Conferido de novo na hora: uma conversa pode ter chegado depois que a tela abriu.
     if (await contarConversas()) {
@@ -76,11 +82,12 @@ const desfazer = async () => {
     await InboxesAPI.delete(caixa.id).catch(erro => {
       if (erro?.response?.status !== 404) throw erro;
     });
+    marcarCanalSaindo(caixa);
   } catch {
     passo.value = 'nao-desfez';
-    return;
+  } finally {
+    liberarCanal(caixa.id);
   }
-  marcarCanalSaindo(caixa);
 };
 </script>
 
