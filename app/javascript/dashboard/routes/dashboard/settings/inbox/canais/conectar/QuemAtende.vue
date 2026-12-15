@@ -213,8 +213,7 @@ const salvar = async () => {
       inboxId: inboxId.value,
       agentList: marcados.value,
     });
-    // O canal pode ter sido desfeito enquanto salvava.
-    if (!saindo.value) router.replace(rotaDoPasso(route, ROTAS.PRONTO));
+    router.replace(rotaDoPasso(route, ROTAS.PRONTO));
   } catch {
     naoSalvou.value = true;
   } finally {
@@ -308,6 +307,7 @@ const salvar = async () => {
       <ConectouNoInstagram
         v-else-if="carga !== 'falhou' && instagram"
         :caixa="caixa"
+        :ocupado="salvando"
       />
       <AvisoDaJornada
         v-else-if="carga !== 'falhou' && oficial"

@@ -3,8 +3,9 @@
 // perfil?". A janela explica o que acontece: desfaz o canal que acabou de nascer e abre o Instagram de novo, com a dica
 // de "Trocar de conta" (o login já pede a entrada de novo, mas o aplicativo pode entrar sozinho no último perfil).
 // Só desfaz canal sem conversas, e só o administrador (o único que vê todas): com conversas, o link leva ao suporte em
-// vez de apagar. Pedido aceito, o canal fica marcado como saindo e a espera é de Quem atende (`DesfazendoInstagram`), no
-// lugar desta tela.
+// vez de apagar. Com a equipe sendo salva (`ocupado`), o link espera: senão o salvar abriria o Pronto de um canal que
+// está sendo apagado. Pedido aceito, o canal fica marcado como saindo e a espera é de Quem atende
+// (`DesfazendoInstagram`), no lugar desta tela.
 import { computed, onMounted, ref } from 'vue';
 import { useI18n, I18nT } from 'vue-i18n';
 import InboxesAPI from 'dashboard/api/inboxes';
@@ -19,6 +20,7 @@ import { perfilDoInstagram } from './metaDaJornada';
 
 const props = defineProps({
   caixa: { type: Object, required: true },
+  ocupado: { type: Boolean, default: false },
 });
 
 const { t } = useI18n();
@@ -93,7 +95,8 @@ const desfazer = async () => {
       v-if="conversas"
       type="button"
       data-nao-e-este
-      class="inline-flex items-center self-start gap-1.5 px-1 text-base font-semibold underline rounded-lg min-h-11 text-n-blue-11 underline-offset-4 hover:text-n-blue-12 focus-visible:outline focus-visible:outline-2 focus-visible:outline-n-blue-11"
+      :disabled="ocupado"
+      class="inline-flex items-center self-start gap-1.5 px-1 text-base font-semibold underline rounded-lg min-h-11 text-n-blue-11 underline-offset-4 hover:text-n-blue-12 focus-visible:outline focus-visible:outline-2 focus-visible:outline-n-blue-11 disabled:opacity-70"
       @click="abrir"
     >
       {{ ti('QUEM.NAO_E') }}

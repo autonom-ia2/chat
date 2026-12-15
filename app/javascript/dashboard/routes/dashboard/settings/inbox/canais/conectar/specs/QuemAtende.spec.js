@@ -1,6 +1,8 @@
 import { mount, flushPromises } from '@vue/test-utils';
 import QuemAtende from '../QuemAtende.vue';
 import InboxMembersAPI from 'dashboard/api/inboxMembers';
+import InboxesAPI from 'dashboard/api/inboxes';
+import ConversationAPI from 'dashboard/api/inbox/conversation';
 import { esquecerCanalSaindo, marcarCanalSaindo } from '../meta/canalSaindo';
 import { CANAL, EU, criarLoja, destino, global } from './apoio';
 
@@ -8,7 +10,10 @@ import { CANAL, EU, criarLoja, destino, global } from './apoio';
 
 vi.mock('vue-i18n', async () => {
   const { traduzir } = await import('./apoio');
-  return { useI18n: () => ({ t: traduzir, locale: { value: 'pt_BR' } }) };
+  return {
+    useI18n: () => ({ t: traduzir, locale: { value: 'pt_BR' } }),
+    I18nT: { template: '<p><slot /></p>' },
+  };
 });
 
 const { rota, push, replace } = vi.hoisted(() => ({
@@ -28,6 +33,23 @@ vi.mock('dashboard/api/inboxMembers', () => ({
   default: { show: vi.fn(), update: vi.fn() },
 }));
 
+vi.mock('dashboard/api/inboxes', () => ({ default: { delete: vi.fn() } }));
+vi.mock('dashboard/api/inbox/conversation', () => ({
+  default: { meta: vi.fn() },
+}));
+
+const DialogFalso = {
+  data: () => ({ aberto: false }),
+  methods: {
+    open() {
+      this.aberto = true;
+    },
+    close() {
+      this.aberto = false;
+    },
+  },
+  template: '<div v-if="aberto" data-dialog><slot /></div>',
+};
 const BRUNO = { id: 2, name: 'Bruno Lima', role: 'agent' };
 const CARLA = { id: 3, name: 'Carla Dias', role: 'agent' };
 const estado = { flag: true };
@@ -129,20 +151,71 @@ describe('QuemAtende', () => {
     esquecerCanalSaindo(42);
   });
 
-  it('o canal desfeito enquanto a equipe salvava: não segue para o Pronto', async () => {
-    let salvou;
-    InboxMembersAPI.update.mockReturnValueOnce(
-      new Promise(resolve => {
-        salvou = resolve;
-      })
+  // A tela com o aviso e a janela de verdade: salvar e desfazer não podem correr juntos.
+  describe('Instagram: salvar e desfazer ao mesmo tempo', () => {
+    const INSTAGRAM = {
+      id: 42,
+      name: 'lojaexemplo',
+      channel_type: 'Channel::Instagram',
+      provider_name: 'lojaexemplo',
+    };
+    const naoEEste = wrapper => wrapper.find('[data-nao-e-este]');
+    const salvarSemResposta = async () => {
+      let responder;
+      InboxMembersAPI.update.mockReturnValueOnce(
+        new Promise((resolve, reject) => {
+          responder = { salvou: resolve, falhou: reject };
+        })
+      );
+      const wrapper = await montar({ Dialog: DialogFalso });
+      await salvar(wrapper);
+      return { wrapper, ...responder };
+    };
+    beforeEach(() => {
+      estado.caixas = [INSTAGRAM];
+      estado.flagMeta = true;
+      InboxesAPI.delete.mockReset();
+      ConversationAPI.meta.mockResolvedValue({
+        data: { meta: { all_count: 0 } },
+      });
+    });
+    afterEach(() => {
+      estado.flagMeta = false;
+    });
+
+    it.each(['a recontagem', 'o apagar'])(
+      'salvar no ar: não dá para desfazer, e o Pronto não abre durante %s',
+      async momento => {
+        const { wrapper, salvou } = await salvarSemResposta();
+        const semResposta = new Promise(() => {});
+        if (momento === 'a recontagem')
+          ConversationAPI.meta.mockReturnValue(semResposta);
+        InboxesAPI.delete.mockReturnValue(semResposta);
+        await naoEEste(wrapper).trigger('click');
+        const desfazer = wrapper.find('[data-desfazer]');
+        if (desfazer.exists()) await desfazer.trigger('click');
+        await flushPromises();
+        const desfazendo = wrapper
+          .find('[data-trocar-perfil][data-passo="desfazendo"]')
+          .exists();
+        salvou({});
+        await flushPromises();
+        expect({ desfazendo, pronto: replace.mock.calls.length }).toEqual({
+          desfazendo: false,
+          pronto: 1,
+        });
+        expect(InboxesAPI.delete).not.toHaveBeenCalled();
+      }
     );
-    const wrapper = await montar({ DesfazendoInstagram: true });
-    await salvar(wrapper);
-    marcarCanalSaindo({ ...CANAL });
-    salvou({});
-    await flushPromises();
-    expect(replace).not.toHaveBeenCalled();
-    esquecerCanalSaindo(CANAL.id);
+
+    it('salvar falhou: o "Não é este perfil?" volta a abrir', async () => {
+      const { wrapper, falhou } = await salvarSemResposta();
+      expect(naoEEste(wrapper).attributes('disabled')).toBeDefined();
+      falhou(new Error('rede'));
+      await flushPromises();
+      await naoEEste(wrapper).trigger('click');
+      expect(wrapper.find('[data-desfazer]').exists()).toBe(true);
+    });
   });
 
   it('salva quem foi marcado e segue para o Pronto', async () => {

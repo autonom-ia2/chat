@@ -39,7 +39,8 @@ export const criarLoja = (estado, acoes = {}) =>
         ((nome === 'conectar_whatsapp_novo' && estado.flag) ||
           (nome === 'conectar_whatsapp_oficial_novo' && !!estado.flagOficial) ||
           (nome === 'conectar_email_novo' && !!estado.flagEmail) ||
-          (nome === 'conectar_site_novo' && !!estado.flagSite)),
+          (nome === 'conectar_site_novo' && !!estado.flagSite) ||
+          (nome === 'conectar_meta_novo' && !!estado.flagMeta)),
       'accounts/getAccount': () => id =>
         id === 7 && estado.contaCarregada !== false
           ? { id: 7, name: 'Loja', features: {} }
