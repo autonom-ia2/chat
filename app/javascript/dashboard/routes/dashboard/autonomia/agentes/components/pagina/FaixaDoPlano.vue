@@ -196,6 +196,7 @@ const copiar = async () => {
                 class="flex items-center justify-center text-sm font-semibold rounded-full size-7 shrink-0 bg-n-brand text-white"
                 aria-hidden="true"
               >
+                <!-- eslint-disable-next-line @intlify/vue-i18n/no-raw-text -->
                 {{ 1 }}
               </span>
               <span class="flex flex-col items-start min-w-0 gap-2">
@@ -217,6 +218,7 @@ const copiar = async () => {
                 class="flex items-center justify-center text-sm font-semibold rounded-full size-7 shrink-0 bg-n-brand text-white"
                 aria-hidden="true"
               >
+                <!-- eslint-disable-next-line @intlify/vue-i18n/no-raw-text -->
                 {{ 2 }}
               </span>
               <span class="flex flex-col items-start min-w-0 gap-2">
