@@ -518,12 +518,16 @@
     "NAO_LEU_DE_NOVO": "The price still didn't show up. Try again in a little while or talk to us.",
     "TENTAR": "Try again",
     "LINHA_PRECO": "1 free day, starting today. Then {preco} per month, only if you tap OK. | {dias} free days, starting today. Then {preco} per month, only if you tap OK.",
-    "LINHA_PRECO_ZERO": "Free while the price is zero. If it ever gets a price, nothing is billed without your OK.",
+    "LINHA_PRECO_ZERO": "Free for now. If it ever gets a price, nothing is billed without your OK.",
     "ERRO_COMECAR": "Prospecting didn't open. Nothing changed in your account and nothing is billed. Tap \"Try it free\" again.",
     "ERRO_DE_NOVO": "It didn't work again. Nothing changed and nothing is billed. Talk to us and we'll sort it out, or try once more.",
     "ERRO_SEM_RESPOSTA": "I couldn't confirm whether the trial started. Tap again: if it already started, nothing changes and nothing is billed.",
+    "OFERTA_MUDOU": "The price changed: now it's 1 free day and then {preco} per month. Nothing was saved. If you agree, tap \"Try it free\". | The price changed: now it's {dias} free days and then {preco} per month. Nothing was saved. If you agree, tap \"Try it free\".",
+    "OFERTA_MUDOU_ZERO": "The price changed: Prospecting is now free for the time being. Nothing was saved. If you agree, tap \"Try it free\".",
     "PRONTO": "Done! Your free day started today. Tap Open Prospecting to run your first search. | Done! Your {dias} free days started today. Tap Open Prospecting to run your first search.",
+    "PRONTO_ZERO": "Done! Prospecting is now on your account. Tap Open Prospecting to run your first search.",
     "ABRIR": "Open Prospecting",
+    "SAIU": "Prospecting isn't available on your account right now. If you want to use it, talk to us.",
     "COMO": {
       "TITULO": "How it works",
       "SUBTITULO": "Your first search is ready in a few minutes.",
@@ -546,7 +550,7 @@
       "DEPOIS_TEXTO": "On the Hub2You invoice. To stop, it's one tap on the Prospecting page.",
       "GRATIS_COMECOU": "They started today.",
       "DECIDE_ZERO": "If Prospecting ever gets a price, you'll see the \"OK, I want to continue\" button. Without your OK, nothing is billed.",
-      "DEPOIS_ZERO": "Today: free"
+      "DEPOIS_ZERO": "Price: free for now"
     },
     "DUVIDA": {
       "TITULO": "Any questions?",

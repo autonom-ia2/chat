@@ -3,6 +3,7 @@ import { computed, nextTick, onBeforeUnmount, onMounted, ref } from 'vue';
 import { useI18n } from 'vue-i18n';
 import { useRouter } from 'vue-router';
 import { useStore } from 'dashboard/composables/store';
+import { useAlert } from 'dashboard/composables';
 import { useAccount } from 'dashboard/composables/useAccount';
 import { FEATURE_FLAGS } from 'dashboard/featureFlags';
 import AutonomiaProspectingAPI from 'dashboard/api/autonomiaProspecting';
@@ -91,6 +92,8 @@ const ler = async () => {
   } catch (e) {
     if (e?.response?.status === 404) {
       if (await abriuNaConta()) return;
+      // A oferta foi desligada com a página aberta: a pessoa sabe por que voltou ao início.
+      if (naPagina) useAlert(t(`${O}.SAIU`));
       if (naPagina)
         router.replace({
           name: 'home',
@@ -113,24 +116,27 @@ const valor = computed(() =>
 );
 const zero = computed(() => preco.value?.preco_mensal_centavos === 0);
 
-// A recusa que tem frase para a pessoa: a de quem não administra (#3849) e a do preço que mudou. O resto fica com a
-// nossa.
-const FRASE_DO_SERVIDOR = ['somente_administrador', 'oferta_mudou'];
+// O preço mudou com a página aberta (409): não é falha. Um aviso neutro diz o número novo e pede outro toque.
+const mudou = ref(false);
 
 const recusou = async e => {
   const dados = e?.response?.data;
   if (dados?.error === 'oferta_mudou' && dados.payload) {
     preco.value = dados.payload;
-    motivo.value = dados.message || '';
-  } else if (!e?.response) {
+    mudou.value = true;
+    comecando.value = false;
+    focar(botaoComecar);
+    return;
+  }
+  if (!e?.response) {
     // Sem resposta: o plano pode ter sido gravado.
     if (await abriuNaConta()) return;
     motivo.value = t(`${O}.ERRO_SEM_RESPOSTA`);
     falhasAoComecar.value += 1;
   } else {
-    motivo.value = FRASE_DO_SERVIDOR.includes(dados?.error)
-      ? dados.message || ''
-      : '';
+    // Só a recusa de quem não administra tem frase para a pessoa (#3849); o resto fica com a nossa.
+    motivo.value =
+      dados?.error === 'somente_administrador' ? dados.message || '' : '';
     falhasAoComecar.value += 1;
   }
   falhou.value = true;
@@ -141,6 +147,7 @@ const comecar = async () => {
   if (comecando.value) return;
   comecando.value = true;
   falhou.value = false;
+  mudou.value = false;
   try {
     await AutonomiaProspectingAPI.comecarOferta({
       dias_gratis: preco.value?.dias_gratis,
@@ -216,7 +223,11 @@ const PASSOS = ['UM', 'DOIS', 'TRES'];
                 role="status"
                 class="m-0 text-base text-white"
               >
-                {{ t(`${O}.PRONTO`, { dias }, dias) }}
+                {{
+                  zero
+                    ? t(`${O}.PRONTO_ZERO`)
+                    : t(`${O}.PRONTO`, { dias }, dias)
+                }}
               </p>
               <AgenteBotao
                 ref="botaoAbrir"
@@ -242,6 +253,18 @@ const PASSOS = ['UM', 'DOIS', 'TRES'];
               >
                 {{ t(`${O}.BOTAO`) }}
               </AgenteBotao>
+              <p
+                v-if="mudou"
+                data-oferta-mudou
+                role="status"
+                class="px-3 py-2 m-0 text-base text-white rounded-lg bg-white/10 ring-1 ring-inset ring-white/30"
+              >
+                {{
+                  zero
+                    ? t(`${O}.OFERTA_MUDOU_ZERO`)
+                    : t(`${O}.OFERTA_MUDOU`, { dias, preco: valor }, dias)
+                }}
+              </p>
               <p
                 v-if="falhou"
                 data-oferta-erro
@@ -310,7 +333,7 @@ const PASSOS = ['UM', 'DOIS', 'TRES'];
             {{ t(`${O}.PRECO.TITULO`) }}
           </h2>
           <ul class="flex flex-col gap-4 p-0 m-0 list-none">
-            <li class="flex gap-3">
+            <li v-if="!zero" class="flex gap-3">
               <span
                 class="flex items-center justify-center rounded-lg size-9 shrink-0 bg-n-alpha-2 text-n-slate-11"
                 aria-hidden="true"

@@ -11,6 +11,8 @@ vi.mock('dashboard/composables/store', () => ({
   useStore: () => ({ dispatch }),
 }));
 const replace = vi.hoisted(() => vi.fn());
+const alerta = vi.hoisted(() => vi.fn());
+vi.mock('dashboard/composables', () => ({ useAlert: alerta }));
 vi.mock('vue-router', () => ({ useRouter: () => ({ replace }) }));
 
 const conta = vi.hoisted(() => ({ atual: null, nova: false }));
@@ -68,6 +70,7 @@ describe('OfertaDaProspeccao', () => {
     api.comecarOferta.mockReset();
     dispatch.mockReset();
     replace.mockReset();
+    alerta.mockReset();
     conta.atual = SO_A_OFERTA;
     conta.nova = false;
     dispatch.mockImplementation(async () => {
@@ -163,7 +166,7 @@ describe('OfertaDaProspeccao', () => {
     );
   });
 
-  it('o preço mudou com a página aberta: mostra o novo e a frase do servidor, sem contar como falha', async () => {
+  it('o preço mudou com a página aberta: um aviso neutro com o número novo, sem contar como falha', async () => {
     api.oferta.mockResolvedValue({ data: { payload: PRECO } });
     api.comecarOferta.mockRejectedValueOnce({
       response: {
@@ -180,7 +183,10 @@ describe('OfertaDaProspeccao', () => {
     await wrapper.get('[data-oferta-comecar]').trigger('click');
     await flushPromises();
 
-    expect(wrapper.get('[data-oferta-erro]').text()).toBe('O preço mudou.');
+    expect(wrapper.get('[data-oferta-mudou]').text()).toBe(
+      'PROSPECCAO_OFERTA.OFERTA_MUDOU'
+    );
+    expect(wrapper.find('[data-oferta-erro]').exists()).toBe(false);
     expect(wrapper.find('[data-oferta-ajuda]').exists()).toBe(false);
     expect(dispatch).not.toHaveBeenCalled();
   });
@@ -228,6 +234,19 @@ describe('OfertaDaProspeccao', () => {
     });
   });
 
+  it('a oferta foi desligada com a página aberta (404, sem o teste): avisa e volta ao início', async () => {
+    dispatch.mockResolvedValue(undefined);
+    api.oferta.mockRejectedValue({ response: { status: 404 } });
+    montar();
+    await flushPromises();
+
+    expect(alerta).toHaveBeenCalledWith('PROSPECCAO_OFERTA.SAIU');
+    expect(replace).toHaveBeenCalledWith({
+      name: 'home',
+      params: { accountId: 9 },
+    });
+  });
+
   it('a resposta que chega depois de sair da página não leva a pessoa de volta', async () => {
     api.oferta.mockResolvedValue({ data: { payload: PRECO } });
     let responder;
@@ -257,6 +276,9 @@ describe('OfertaDaProspeccao', () => {
       'PROSPECCAO_OFERTA.LINHA_PRECO_ZERO'
     );
     expect(wrapper.text()).toContain('PROSPECCAO_OFERTA.PRECO.DEPOIS_ZERO');
+    expect(wrapper.text()).not.toContain(
+      'PROSPECCAO_OFERTA.PRECO.GRATIS_TITULO'
+    );
     expect(wrapper.text()).not.toContain(
       'PROSPECCAO_OFERTA.PRECO.DEPOIS_TEXTO'
     );
