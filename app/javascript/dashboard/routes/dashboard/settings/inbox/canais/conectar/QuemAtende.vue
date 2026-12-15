@@ -24,6 +24,8 @@ import { esquecerLogin } from './email/emailDaJornada';
 import { ondeFoiVisto, vistoNoMesmoSite } from './site/enderecoDoSite';
 import { useSinalDoSite } from './site/useSinalDoSite';
 import ConectouNoInstagram from './meta/ConectouNoInstagram.vue';
+import DesfazendoInstagram from './meta/DesfazendoInstagram.vue';
+import { canalSaindo } from './meta/canalSaindo';
 import { perfilDoInstagram } from './meta/metaDaJornada';
 
 const { t } = useI18n();
@@ -153,6 +155,8 @@ const ti = (texto, valores) =>
   // eslint-disable-next-line @intlify/vue-i18n/no-dynamic-keys
   t(`CONECTAR_META.INSTAGRAM.QUEM.${texto}`, valores);
 const perfil = computed(() => perfilDoInstagram(caixa.value));
+// O perfil errado que está sendo desfeito: a espera toma o lugar da tela, mesmo depois de o canal sumir da loja.
+const saindo = computed(() => canalSaindo(inboxId.value));
 const prefixoDaAjuda = computed(() =>
   instagram.value ? 'CONECTAR_META.INSTAGRAM.AJUDA' : ''
 );
@@ -219,8 +223,9 @@ const salvar = async () => {
 </script>
 
 <template>
+  <DesfazendoInstagram v-if="saindo" :saindo="saindo" />
   <SemCanal
-    v-if="!caixa"
+    v-else-if="!caixa"
     :passo="2"
     :titulo="tk('TITULO')"
     :buscando="buscando"

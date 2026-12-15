@@ -158,6 +158,7 @@ describe('AgentesPorta', () => {
       params: { accountId: '7', inbox_id: '61' },
     });
     expect(wrapper.find('[data-agentes-de-sempre]').exists()).toBe(false);
+    expect(wrapper.find('[data-abrindo]').text()).toContain('Abrindo o canal');
   });
 
   it('Instagram sem a flag: a tela de sempre', async () => {

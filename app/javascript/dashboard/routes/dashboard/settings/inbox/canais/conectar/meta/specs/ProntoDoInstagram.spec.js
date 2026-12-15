@@ -128,23 +128,58 @@ describe('ProntoDoInstagram', () => {
     expect(wrapper.find('[data-chegou]').exists()).toBe(false);
   });
 
-  it('para de olhar depois de 15 min, com a aba escondida, e sai junto com a tela', async () => {
+  it('quem fecha o "não chegou" não vê a tela abrir de novo sozinha', async () => {
+    const wrapper = await montar({ quemAtende: 'Ana Souza' });
+    await vi.advanceTimersByTimeAsync(3 * 60 * 1000 + 15000);
+    await wrapper.find('[data-nao-chegou]').trigger('click');
+    await vi.advanceTimersByTimeAsync(30000);
+    expect(wrapper.text()).not.toContain('Ferramentas conectadas');
+  });
+
+  it('depois de 15 min olha a cada minuto, e o "oi" atrasado ainda avisa', async () => {
     const wrapper = await montar({ quemAtende: 'Ana Souza' });
     await vi.advanceTimersByTimeAsync(16 * 60 * 1000);
     const depoisDaJanela = ConversationAPI.meta.mock.calls.length;
     await vi.advanceTimersByTimeAsync(60 * 1000);
-    expect(ConversationAPI.meta.mock.calls.length).toBe(depoisDaJanela);
+    expect(ConversationAPI.meta.mock.calls.length).toBe(depoisDaJanela + 1);
 
-    // Voltar para a aba olha na hora e ganha mais 15 min.
+    // Voltar para a aba olha na hora e retoma os 10 s.
     document.dispatchEvent(new Event('visibilitychange'));
     await flushPromises();
-    expect(ConversationAPI.meta.mock.calls.length).toBe(depoisDaJanela + 1);
-    await vi.advanceTimersByTimeAsync(10000);
     expect(ConversationAPI.meta.mock.calls.length).toBe(depoisDaJanela + 2);
+    await vi.advanceTimersByTimeAsync(10000);
+    expect(ConversationAPI.meta.mock.calls.length).toBe(depoisDaJanela + 3);
 
+    await vi.advanceTimersByTimeAsync(20 * 60 * 1000);
+    conversas(1);
+    await vi.advanceTimersByTimeAsync(60 * 1000);
+    expect(wrapper.find('[data-chegou]').exists()).toBe(true);
+  });
+
+  it('sai da tela e para de olhar', async () => {
+    const wrapper = await montar({ quemAtende: 'Ana Souza' });
+    const antes = ConversationAPI.meta.mock.calls.length;
     wrapper.unmount();
     await vi.advanceTimersByTimeAsync(60 * 1000);
-    expect(ConversationAPI.meta.mock.calls.length).toBe(depoisDaJanela + 2);
+    expect(ConversationAPI.meta.mock.calls.length).toBe(antes);
+  });
+
+  it('voltar à aba antes da primeira resposta: o "oi" que chega depois ainda conta', async () => {
+    let responder;
+    ConversationAPI.meta.mockReset();
+    ConversationAPI.meta.mockReturnValueOnce(
+      new Promise(resolve => {
+        responder = resolve;
+      })
+    );
+    const wrapper = await montar({ quemAtende: 'Ana Souza' });
+    conversas(1);
+    document.dispatchEvent(new Event('visibilitychange'));
+    await flushPromises();
+    responder({ data: { meta: { all_count: 0 } } });
+    await flushPromises();
+    await vi.advanceTimersByTimeAsync(10000);
+    expect(wrapper.find('[data-chegou]').exists()).toBe(true);
   });
 
   it('quem não vê todas as conversas: sem o "avisa sozinha", que ficaria em zero', async () => {

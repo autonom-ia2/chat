@@ -4,7 +4,7 @@
 // que libera as mensagens para ferramentas conectadas, e o suporte. Sem ninguém marcado, a tela leva de volta a Quem
 // atende. A tela fica olhando as conversas do canal: quando o "oi" chega, ela avisa sozinha; se nada chega em uns
 // minutos, abre sozinha o "não chegou" com o caminho no aplicativo.
-import { computed, onMounted, onUnmounted, ref, useId } from 'vue';
+import { computed, ref, useId } from 'vue';
 import { useI18n, I18nT } from 'vue-i18n';
 import { useRoute } from 'vue-router';
 import MolduraDaJornada from '../MolduraDaJornada.vue';
@@ -13,6 +13,7 @@ import BotaoDaJornada from '../BotaoDaJornada.vue';
 import PedirAjudaAEquipe from '../PedirAjudaAEquipe.vue';
 import { ROTAS, rotaDoPasso } from '../jornada';
 import { perfilDoInstagram } from './metaDaJornada';
+import { useConsultaNaTela } from './useConsultaNaTela';
 import ConversationAPI from 'dashboard/api/inbox/conversation';
 import { useMapGetter } from 'dashboard/composables/store';
 
@@ -37,11 +38,12 @@ const mostraCanal = computed(
 const naoChegouAberto = ref(false);
 const idNaoChegou = useId();
 
-// Olhar as conversas, como o sinal do site: a cada 10 s com a aba à vista, por até 15 min. Com a aba escondida, para; ao
-// voltar, olha na hora e ganha mais 15 min. O número sobe quando nasce uma conversa nova no canal (o primeiro "oi" de
-// alguém). Falhou a leitura: tenta de novo na próxima volta, sem aviso. Aos 3 min sem nada, abre o "não chegou".
+// Olhar as conversas, como o sinal do site: a cada 10 s por 15 min e depois a cada minuto, porque a tela promete avisar
+// sozinha. O número sobe quando nasce uma conversa nova no canal (o primeiro "oi" de alguém). Aos 3 min sem nada, abre o
+// "não chegou", uma vez só: quem fecha não vê abrir de novo.
 const A_CADA = 10 * 1000;
 const JANELA = 15 * 60 * 1000;
+const DEVAGAR = 60 * 1000;
 const ABRE_AJUDA = 3 * 60 * 1000;
 const chegou = ref('');
 // A contagem só vale para quem vê todas as conversas (o administrador): para os outros, ela pode ficar em zero com o
@@ -51,65 +53,27 @@ const olhando = computed(
   () => !props.semEquipe && papel.value === 'administrator'
 );
 let antes = null;
-let relogio = null;
 let comeco = 0;
-let ate = 0;
-const contar = async () => {
+let abriuAjuda = false;
+const olhar = async () => {
+  comeco = comeco || Date.now();
+  if (!abriuAjuda && Date.now() - comeco > ABRE_AJUDA) {
+    abriuAjuda = true;
+    naoChegouAberto.value = true;
+  }
   const { data } = await ConversationAPI.meta({
     inboxId: props.caixa.id,
     status: 'all',
   });
-  return Number(data?.meta?.all_count || 0);
+  const quantas = Number(data?.meta?.all_count || 0);
+  if (antes === null) antes = quantas;
+  if (quantas <= antes) return;
+  chegou.value = antes === 0 ? 'CHEGOU' : 'CHEGOU_NOVA';
+  naoChegouAberto.value = false;
 };
-const parar = () => {
-  clearInterval(relogio);
-  relogio = null;
-};
-const olhar = async () => {
-  if (chegou.value || Date.now() >= ate) {
-    parar();
-    return;
-  }
-  if (Date.now() - comeco > ABRE_AJUDA) naoChegouAberto.value = true;
-  try {
-    const quantas = await contar();
-    if (antes === null) {
-      antes = quantas;
-      return;
-    }
-    if (quantas > antes) {
-      chegou.value = antes === 0 ? 'CHEGOU' : 'CHEGOU_NOVA';
-      naoChegouAberto.value = false;
-      parar();
-    }
-  } catch {
-    // A próxima volta tenta de novo.
-  }
-};
-const ligar = () => {
-  ate = Date.now() + JANELA;
-  if (!relogio) relogio = setInterval(olhar, A_CADA);
-};
-const aoMudarDeAba = () => {
-  if (document.visibilityState === 'hidden') {
-    parar();
-    return;
-  }
-  if (chegou.value) return;
-  ligar();
-  olhar();
-};
-onMounted(() => {
-  if (!olhando.value) return;
-  comeco = Date.now();
-  document.addEventListener('visibilitychange', aoMudarDeAba);
-  ate = Date.now() + JANELA;
-  olhar();
-  if (document.visibilityState !== 'hidden') ligar();
-});
-onUnmounted(() => {
-  parar();
-  document.removeEventListener('visibilitychange', aoMudarDeAba);
+useConsultaNaTela(olhar, {
+  intervalo: tempo => (tempo < JANELA ? A_CADA : DEVAGAR),
+  vale: () => olhando.value && !chegou.value,
 });
 
 const verConversas = computed(() => ({

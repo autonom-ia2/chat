@@ -1,6 +1,7 @@
 import { mount, flushPromises } from '@vue/test-utils';
 import QuemAtende from '../QuemAtende.vue';
 import InboxMembersAPI from 'dashboard/api/inboxMembers';
+import { esquecerCanalSaindo, marcarCanalSaindo } from '../meta/canalSaindo';
 import { CANAL, EU, criarLoja, destino, global } from './apoio';
 
 // #3651 — Quem atende: caixas de marcar, quem cria já marcada, e a falha ao salvar fica na tela com as marcações.
@@ -100,6 +101,32 @@ describe('QuemAtende', () => {
     );
     expect(wrapper.find('[data-canal-da-jornada]').exists()).toBe(false);
     expect(wrapper.find('[data-passo="falta"]').exists()).toBe(false);
+  });
+
+  it('Instagram saindo: a espera toma o lugar da tela, sem deixar salvar, mesmo depois de o canal sumir da loja', async () => {
+    const instagram = {
+      id: 42,
+      name: 'lojaexemplo',
+      channel_type: 'Channel::Instagram',
+      provider_name: 'lojaexemplo',
+    };
+    estado.caixas = [instagram];
+    marcarCanalSaindo(instagram);
+    const espera = {
+      DesfazendoInstagram: {
+        props: ['saindo'],
+        template: '<p data-espera>{{ saindo.caixa.provider_name }}</p>',
+      },
+    };
+    const wrapper = await montar(espera);
+    expect(wrapper.find('[data-espera]').text()).toBe('lojaexemplo');
+    expect(wrapper.find('[data-quem-atende]').exists()).toBe(false);
+    // O aviso do servidor tirou o canal da loja no meio da espera.
+    estado.caixas = [];
+    const depois = await montar(espera);
+    expect(depois.find('[data-espera]').exists()).toBe(true);
+    expect(depois.find('[data-canal-nao-achado]').exists()).toBe(false);
+    esquecerCanalSaindo(42);
   });
 
   it('salva quem foi marcado e segue para o Pronto', async () => {

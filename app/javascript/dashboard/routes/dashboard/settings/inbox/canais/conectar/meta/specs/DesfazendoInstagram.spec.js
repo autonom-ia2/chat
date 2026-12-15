@@ -1,0 +1,158 @@
+import { mount, flushPromises, enableAutoUnmount } from '@vue/test-utils';
+import InboxesAPI from 'dashboard/api/inboxes';
+import DesfazendoInstagram from '../DesfazendoInstagram.vue';
+import {
+  canalSaindo,
+  esquecerCanalSaindo,
+  marcarCanalSaindo,
+} from '../canalSaindo';
+import { INSTAGRAM, criarLoja, destino, global } from './apoio';
+
+// #3911 — a espera do canal do perfil errado sendo apagado: segue sozinha para o Instagram até 3 min; depois, continua
+// conferindo enquanto a tela está aberta e mostra o botão quando termina.
+
+vi.mock('vue-i18n', async () => {
+  const apoio = await import('./apoio');
+  return {
+    useI18n: () => ({ t: apoio.traduzir, locale: { value: 'pt_BR' } }),
+    I18nT: apoio.I18nT,
+  };
+});
+
+const { rota, replace } = vi.hoisted(() => ({
+  rota: {
+    name: 'settings_inboxes_quem_atende',
+    params: { accountId: '7', inbox_id: '61' },
+    query: {},
+  },
+  replace: vi.fn(),
+}));
+vi.mock('vue-router', () => ({
+  useRoute: () => rota,
+  useRouter: () => ({ push: vi.fn(), replace }),
+}));
+vi.mock('dashboard/api/inboxes', () => ({ default: { get: vi.fn() } }));
+
+enableAutoUnmount(afterEach);
+
+// A ordem importa: a lista da loja só se atualiza depois de sair da tela.
+const ordem = [];
+const lista = caixas =>
+  InboxesAPI.get.mockResolvedValue({ data: { payload: caixas } });
+const montar = async () => {
+  const wrapper = mount(DesfazendoInstagram, {
+    props: { saindo: canalSaindo(INSTAGRAM.id) },
+    global: global(criarLoja({}, { 'inboxes/get': () => ordem.push('loja') }), {
+      MolduraDaJornada: false,
+    }),
+  });
+  await flushPromises();
+  return wrapper;
+};
+const fase = wrapper =>
+  wrapper.find('[data-desfazendo-instagram]').attributes('data-fase');
+
+describe('DesfazendoInstagram', () => {
+  beforeEach(() => {
+    vi.useFakeTimers();
+    ordem.length = 0;
+    replace.mockReset();
+    replace.mockImplementation(() => {
+      ordem.push('saiu');
+      return Promise.resolve();
+    });
+    InboxesAPI.get.mockReset();
+    marcarCanalSaindo(INSTAGRAM);
+  });
+  afterEach(() => {
+    esquecerCanalSaindo(INSTAGRAM.id);
+    vi.useRealTimers();
+  });
+
+  it('diz o que está fazendo, espera o canal sumir e abre o Instagram de novo', async () => {
+    lista([INSTAGRAM]);
+    const wrapper = await montar();
+    expect(fase(wrapper)).toBe('saindo');
+    expect(wrapper.find('h1').text()).toBe('Vamos entrar com o perfil certo');
+    expect(wrapper.text()).toContain('Desfazendo a conexão do @lojaexemplo…');
+    expect(replace).not.toHaveBeenCalled();
+    lista([]);
+    await vi.advanceTimersByTimeAsync(2000);
+    expect(replace).toHaveBeenCalledTimes(1);
+    expect(replace).toHaveBeenCalledWith({
+      name: 'settings_inboxes_page_channel',
+      params: { accountId: '7', sub_page: 'instagram' },
+      query: { de_novo: '1' },
+    });
+    expect(ordem).toEqual(['saiu', 'loja']);
+    expect(canalSaindo(INSTAGRAM.id)).toBeNull();
+  });
+
+  it('a lista que falha ou vem quebrada não conta como canal apagado', async () => {
+    InboxesAPI.get.mockRejectedValueOnce(new Error('rede'));
+    const wrapper = await montar();
+    InboxesAPI.get.mockResolvedValue({ data: {} });
+    await vi.advanceTimersByTimeAsync(2000);
+    expect(fase(wrapper)).toBe('saindo');
+    expect(replace).not.toHaveBeenCalled();
+  });
+
+  it('demora: avisa, continua conferindo e, quando termina, mostra o botão sem abrir o Instagram sozinha', async () => {
+    lista([INSTAGRAM]);
+    const wrapper = await montar();
+    await vi.advanceTimersByTimeAsync(32000);
+    expect(fase(wrapper)).toBe('demorando');
+    expect(wrapper.text()).toContain(
+      'Pode esperar aqui: a tela segue sozinha quando terminar.'
+    );
+    await vi.advanceTimersByTimeAsync(3 * 60 * 1000);
+    expect(fase(wrapper)).toBe('ainda');
+    expect(wrapper.text()).toContain('Esta tela avisa quando terminar');
+    expect(destino(wrapper.find('[data-voltar-aos-canais]')).name).toBe(
+      'settings_inbox_list'
+    );
+    expect(wrapper.find('[data-pedir-ajuda]').attributes('data-motivo')).toBe(
+      'NAO_DESFEZ'
+    );
+
+    // Passou de 18 min: confere a cada minuto, e a promessa de avisar continua valendo.
+    await vi.advanceTimersByTimeAsync(30 * 60 * 1000);
+    const antes = InboxesAPI.get.mock.calls.length;
+    await vi.advanceTimersByTimeAsync(60 * 1000);
+    expect(InboxesAPI.get.mock.calls.length).toBe(antes + 1);
+
+    lista([]);
+    await vi.advanceTimersByTimeAsync(60 * 1000);
+    expect(fase(wrapper)).toBe('saiu');
+    expect(wrapper.text()).toContain('a conexão do @lojaexemplo foi desfeita');
+    expect(wrapper.text()).toContain('Trocar de conta');
+    expect(replace).not.toHaveBeenCalled();
+    const depois = InboxesAPI.get.mock.calls.length;
+    await vi.advanceTimersByTimeAsync(5 * 60 * 1000);
+    expect(InboxesAPI.get.mock.calls.length).toBe(depois);
+    await wrapper.find('[data-entrar-de-novo]').trigger('click');
+    expect(replace).toHaveBeenCalledWith(
+      expect.objectContaining({ query: { de_novo: '1' } })
+    );
+  });
+
+  it('quem sai da tela no meio da consulta não é levado ao Instagram; ao voltar, a espera continua', async () => {
+    let responder;
+    InboxesAPI.get.mockReturnValueOnce(
+      new Promise(resolve => {
+        responder = resolve;
+      })
+    );
+    const wrapper = await montar();
+    wrapper.unmount();
+    responder({ data: { payload: [] } });
+    await flushPromises();
+    await vi.advanceTimersByTimeAsync(60 * 1000);
+    expect(replace).not.toHaveBeenCalled();
+    expect(InboxesAPI.get).toHaveBeenCalledTimes(1);
+
+    lista([INSTAGRAM]);
+    const outra = await montar();
+    expect(fase(outra)).toBe('demorando');
+  });
+});
