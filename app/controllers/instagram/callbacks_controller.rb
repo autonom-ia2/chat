@@ -42,7 +42,7 @@ class Instagram::CallbacksController < ApplicationController
     return redirect_to meta_ads_return_path(inbox) if return_to == 'meta_ads'
 
     if already_exists
-      redirect_to app_instagram_inbox_settings_url(account_id: account_id, inbox_id: inbox.id)
+      redirect_to app_instagram_inbox_settings_url(account_id: account_id, inbox_id: inbox.id, **ja_era_canal)
     else
       redirect_to app_instagram_inbox_agents_url(account_id: account_id, inbox_id: inbox.id)
     end
@@ -203,6 +203,12 @@ class Instagram::CallbacksController < ApplicationController
 
       channel_instagram
     end
+  end
+
+  # Perfil que já era canal desta conta (#3911): a tela diz isso, em vez de parecer que nada aconteceu. A reautorização
+  # da própria caixa (state com inbox_id) volta como antes, sem o aviso.
+  def ja_era_canal
+    @oauth_payload.key?('inbox_id') ? {} : { ja_era_canal: 1 }
   end
 
   def account_id

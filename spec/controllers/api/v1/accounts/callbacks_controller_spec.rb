@@ -128,6 +128,64 @@ RSpec.describe 'Callbacks API', type: :request do
         expect(account.inboxes.find_by(name: 'Test Inbox')).to be_nil
       end
 
+      it 'keeps the same success response (#3911)' do
+        post "/api/v1/accounts/#{account.id}/callbacks/register_facebook_page",
+             headers: admin.create_new_auth_token,
+             params: valid_params,
+             as: :json
+
+        expect(response).to have_http_status(:ok)
+        created = account.inboxes.find_by!(name: 'Test Inbox')
+        body = response.parsed_body
+        expect(body.keys).to match_array(%w[id channel_id name channel_type avatar_url page_id enable_auto_assignment])
+        expect(body.except('avatar_url')).to eq(
+          'id' => created.id, 'channel_id' => created.channel_id, 'name' => 'Test Inbox', 'channel_type' => 'Channel::FacebookPage',
+          'page_id' => valid_params[:page_id], 'enable_auto_assignment' => created.enable_auto_assignment
+        )
+      end
+
+      it 'answers pagina_ja_conectada when the page already is a channel of this account (#3911)' do
+        expect do
+          post "/api/v1/accounts/#{account.id}/callbacks/register_facebook_page",
+               headers: admin.create_new_auth_token,
+               params: valid_params.merge(page_id: facebook_page.page_id),
+               as: :json
+        end.to not_change(Channel::FacebookPage, :count).and not_change(Inbox, :count)
+
+        expect(response).to have_http_status(:unprocessable_entity)
+        expect(response.parsed_body).to eq('error_code' => 'pagina_ja_conectada')
+      end
+
+      # #2781: a mesma Página em outra conta não impede ligar nesta.
+      it 'registers the page when it already is a channel of another account' do
+        other_account = create(:account)
+        create(:channel_facebook_page, page_id: valid_params[:page_id], account: other_account, inbox: create(:inbox, account: other_account))
+
+        post "/api/v1/accounts/#{account.id}/callbacks/register_facebook_page",
+             headers: admin.create_new_auth_token,
+             params: valid_params,
+             as: :json
+
+        expect(response).to have_http_status(:ok)
+        expect(account.facebook_pages.find_by(page_id: valid_params[:page_id])).to be_present
+      end
+
+      it 'answers nao_criou instead of a 500 when creating the channel fails, and still tracks the error (#3911)' do
+        allow(Avatar::AvatarFromUrlJob).to receive(:perform_later).and_raise(StandardError, 'falha ao criar')
+        allow(ChatwootExceptionTracker).to receive(:new).and_call_original
+
+        expect do
+          post "/api/v1/accounts/#{account.id}/callbacks/register_facebook_page",
+               headers: admin.create_new_auth_token,
+               params: valid_params,
+               as: :json
+        end.to not_change(Channel::FacebookPage, :count).and not_change(Inbox, :count)
+
+        expect(response).to have_http_status(:unprocessable_entity)
+        expect(response.parsed_body).to eq('error_code' => 'nao_criou')
+        expect(ChatwootExceptionTracker).to have_received(:new).with(an_instance_of(StandardError))
+      end
+
       it 'registers a new facebook page with avatar on redirect' do
         allow_any_instance_of(URI::HTTP).to receive(:open).and_raise(OpenURI::HTTPRedirect.new(nil, nil, URI.parse('https://example.org'))) # rubocop:disable RSpec/AnyInstance
 

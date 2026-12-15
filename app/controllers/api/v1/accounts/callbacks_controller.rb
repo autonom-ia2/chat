@@ -13,6 +13,8 @@ class Api::V1::Accounts::CallbacksController < Api::V1::Accounts::BaseController
   def register_facebook_page
     page_access_token = params[:page_access_token]
     page_id = params[:page_id]
+    # A mesma Página em outra conta pode (#2781); nesta, ela já é canal e a tela diz isso (#3911).
+    return render_page_error('pagina_ja_conectada') if Current.account.facebook_pages.exists?(page_id: page_id)
 
     ActiveRecord::Base.transaction do
       facebook_channel = create_facebook_inbox
@@ -30,6 +32,7 @@ class Api::V1::Accounts::CallbacksController < Api::V1::Accounts::BaseController
   rescue StandardError => e
     ChatwootExceptionTracker.new(e).capture_exception
     Rails.logger.error "Error in register_facebook_page: #{e.message}"
+    render_page_error('nao_criou')
   end
 
   def facebook_pages
@@ -69,6 +72,11 @@ class Api::V1::Accounts::CallbacksController < Api::V1::Accounts::BaseController
 
   def inbox
     @inbox = Current.account.inboxes.find_by(id: params[:inbox_id])
+  end
+
+  # Sem isto, a falha virava 500 sem motivo (o jbuilder quebrava sem a caixa); a tela da Página diz o porquê (#3911).
+  def render_page_error(error_code)
+    render json: { error_code: error_code }, status: :unprocessable_entity
   end
 
   def update_fb_page(fb_page_id, access_token)
