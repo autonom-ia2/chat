@@ -93,10 +93,12 @@ module Waha::Ligacoes::Ouvintes
     ficam + entradas(call, novos)
   end
 
+  # Na ordem em que o motor diz: sem ela, o banco devolve os nomes em qualquer ordem.
   def entradas(call, ids)
     user_ids = ids.filter_map { |id| id.delete_prefix(PREFIXO).to_i if id.start_with?(PREFIXO) }
     agora = Time.zone.now.to_i
-    call.account.users.where(id: user_ids).map do |user|
+    pessoas = call.account.users.where(id: user_ids).index_by(&:id)
+    pessoas.values_at(*user_ids.uniq).compact.map do |user|
       { 'id' => id_de(user), 'user_id' => user.id, 'nome' => user.available_name, 'desde' => agora }
     end
   end
