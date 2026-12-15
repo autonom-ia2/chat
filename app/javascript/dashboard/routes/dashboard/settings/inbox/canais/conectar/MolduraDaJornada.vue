@@ -45,6 +45,7 @@ const DO_CANAL = {
     tipo: 'WHATSAPP_OFICIAL',
   },
   email: { logo: { channel_type: 'Channel::Email' }, tipo: 'EMAIL' },
+  website: { logo: { channel_type: 'Channel::WebWidget' }, tipo: 'SITE' },
 };
 const doCanal = computed(() => {
   if (DO_CANAL[props.canal]) return DO_CANAL[props.canal];

@@ -11,6 +11,8 @@ export const FLAG_DO_CELULAR = FEATURE_FLAGS.CONECTAR_WHATSAPP_NOVO;
 export const FLAG_DO_OFICIAL = FEATURE_FLAGS.CONECTAR_WHATSAPP_OFICIAL_NOVO;
 // #3793 PR 5: o e-mail entra na mesma jornada, com a flag dele.
 export const FLAG_DO_EMAIL = FEATURE_FLAGS.CONECTAR_EMAIL_NOVO;
+// #3910: o chat do site, com a flag dele.
+export const FLAG_DO_SITE = FEATURE_FLAGS.CONECTAR_SITE_NOVO;
 
 export const ROTAS = {
   CONECTAR: 'settings_inboxes_conectar',
@@ -26,6 +28,7 @@ export const FLAG_POR_CANAL = {
   whatsapp_api: FLAG_DO_CELULAR,
   whatsapp: FLAG_DO_OFICIAL,
   email: FLAG_DO_EMAIL,
+  website: FLAG_DO_SITE,
 };
 
 // As flags que abrem a jornada nesta rota: Quem atende e Pronto são de todos os canais da jornada.
@@ -51,10 +54,14 @@ export const ehDoOficial = caixa =>
   caixa?.channel_type === INBOX_TYPES.WHATSAPP ||
   (caixa?.channel_type === INBOX_TYPES.TWILIO && caixa?.medium === 'whatsapp');
 
-// #3910: a chave do canal (a de `FLAG_POR_CANAL`) de um canal que já existe. O que não é e-mail nem WhatsApp oficial é o
-// WhatsApp do celular, como antes do mapa.
+// #3910: o chat do site.
+export const ehSite = caixa => caixa?.channel_type === INBOX_TYPES.WEB;
+
+// #3910: a chave do canal (a de `FLAG_POR_CANAL`) de um canal que já existe. O que não é e-mail, site nem WhatsApp
+// oficial é o WhatsApp do celular, como antes do mapa.
 export const chaveDoCanal = caixa => {
   if (ehEmail(caixa)) return 'email';
+  if (ehSite(caixa)) return 'website';
   return ehDoOficial(caixa) ? 'whatsapp' : 'whatsapp_api';
 };
 

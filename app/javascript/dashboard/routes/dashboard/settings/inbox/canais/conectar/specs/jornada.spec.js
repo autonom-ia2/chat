@@ -49,6 +49,9 @@ describe('jornada de conectar', () => {
 
   it('acha a chave do canal pelo tipo', () => {
     expect(chaveDoCanal({ channel_type: 'Channel::Email' })).toBe('email');
+    expect(chaveDoCanal({ channel_type: 'Channel::WebWidget' })).toBe(
+      'website'
+    );
     expect(chaveDoCanal({ channel_type: 'Channel::Whatsapp' })).toBe(
       'whatsapp'
     );

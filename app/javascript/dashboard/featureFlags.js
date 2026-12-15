@@ -134,6 +134,8 @@ export const FEATURE_FLAGS = {
   CONECTAR_WHATSAPP_OFICIAL_NOVO: 'conectar_whatsapp_oficial_novo',
   // #3793 PR 5 — a jornada de conectar o e-mail (provedor descoberto, só a senha, o guia da chave).
   CONECTAR_EMAIL_NOVO: 'conectar_email_novo',
+  // #3910 — a jornada de conectar o chat do site (o endereço, mandar o código, a tela que fica verde sozinha).
+  CONECTAR_SITE_NOVO: 'conectar_site_novo',
   // #3703 + #3704 — Cotação no desenho novo: as abas Conexão e Agente de Cotação, juntas.
   COTACAO_TELA_NOVA: 'cotacao_tela_nova',
   CHANNEL_TIKTOK: 'channel_tiktok',

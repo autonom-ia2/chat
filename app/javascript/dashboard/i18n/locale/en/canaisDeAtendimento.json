@@ -1010,6 +1010,63 @@
             "ITEM_5": "Confirm the number with the code that arrives by SMS or phone call."
           }
         }
+      },
+      "SITE": {
+        "TITULO": "Let's put a chat on your website",
+        "APOIO": "It takes about two minutes. Visitors to your website talk to you through a button in the corner of the screen.",
+        "PERGUNTA": "What is your website address?",
+        "PERGUNTA_APOIO": "That's where the chat will show up. You can adjust color, greeting and questions later, seeing how it looks.",
+        "ENDERECO": {
+          "ROTULO": "Your website address",
+          "EXEMPLO": "E.g.: examplestore.com",
+          "AJUDA": "As it shows at the top of the browser. With or without www.",
+          "VAZIO": "Write your website address, for example examplestore.com.",
+          "INVALIDO": "That doesn't look like a website address. Write it as it shows at the top of the browser, for example examplestore.com.",
+          "EMAIL": "That's an email. Is your website {site}?",
+          "USAR": "Yes, use {site}",
+          "EMAIL_GRATUITO": "That's an email. Write the website address, for example examplestore.com.",
+          "REDE_SOCIAL": "That's a social media profile. The chat needs your website address, for example examplestore.com."
+        },
+        "NOME": {
+          "LINHA": "The top of the chat shows",
+          "MUDAR": "Change",
+          "ROTULO": "Name at the top of the chat",
+          "AJUDA": "Website visitors see this name when they open the chat.",
+          "FALTA": "Write the name shown at the top of the chat."
+        },
+        "CONTINUAR": "Continue to the code",
+        "SEM_SITE": {
+          "BOTAO": "I don't have a website yet",
+          "TITULO": "Without a website, the chat has nowhere to show up",
+          "TEXTO": "Start with WhatsApp: your customers are already there. When the website is ready, come back and add the chat in two minutes.",
+          "TEXTO_COM_WHATSAPP": "Your customers already talk to you on WhatsApp. When the website is ready, come back and add the chat in two minutes.",
+          "CONECTAR_WHATSAPP": "Connect WhatsApp",
+          "VOLTAR": "Back to channels",
+          "TENHO_SITE": "I do have a website"
+        },
+        "JA_TEM": {
+          "TITULO": "You already started putting the chat on {site}",
+          "TEXTO": "The chat for this website is already created. The code still needs to reach the website.",
+          "CONTINUAR": "Continue where I left off",
+          "TITULO_VISTO": "{site} already has a working chat",
+          "TEXTO_VISTO": "Website visitors already see the chat. No need to create another one.",
+          "ABRIR": "Open the existing chat",
+          "OUTRO": "Use another address"
+        },
+        "NAO_CRIOU": {
+          "TITULO": "Couldn't create the chat right now",
+          "TEXTO": "What you wrote is still here. It may be the internet. Tap Try again.",
+          "TEXTO_DE_NOVO": "What you wrote is still here. Tap Try again. If it happens again, ask our support for help.",
+          "TENTAR": "Try again"
+        },
+        "AJUDA": {
+          "ASSUNTO": "Help putting the chat on the website for account {conta}",
+          "INTRO": "Hi! I need help putting the chat on my website.",
+          "SITE": "Website: {site}",
+          "MOTIVO": {
+            "NAO_CRIOU": "I couldn't create the website chat (tried more than once)"
+          }
+        }
       }
     },
     "CANAL": {

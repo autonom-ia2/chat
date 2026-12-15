@@ -1010,6 +1010,63 @@
             "ITEM_5": "Confirme o número com o código que chega por SMS ou por ligação."
           }
         }
+      },
+      "SITE": {
+        "TITULO": "Vamos colocar um chat no seu site",
+        "APOIO": "Leva uns dois minutos. Quem visitar o seu site fala com vocês por um botão no canto da tela.",
+        "PERGUNTA": "Qual é o endereço do seu site?",
+        "PERGUNTA_APOIO": "É onde o chat vai aparecer. Cor, saudação e perguntas você ajusta depois, vendo como fica.",
+        "ENDERECO": {
+          "ROTULO": "Endereço do seu site",
+          "EXEMPLO": "Ex.: lojaexemplo.com.br",
+          "AJUDA": "Do jeito que aparece no alto do navegador. Pode ser com ou sem www.",
+          "VAZIO": "Escreva o endereço do seu site, por exemplo lojaexemplo.com.br.",
+          "INVALIDO": "Esse endereço não parece de um site. Escreva como aparece no alto do navegador, por exemplo lojaexemplo.com.br.",
+          "EMAIL": "Isso é um e-mail. O seu site é {site}?",
+          "USAR": "Sim, usar {site}",
+          "EMAIL_GRATUITO": "Isso é um e-mail. Escreva o endereço do site, por exemplo lojaexemplo.com.br.",
+          "REDE_SOCIAL": "Isso é um perfil de rede social. O chat precisa do endereço do seu site, por exemplo lojaexemplo.com.br."
+        },
+        "NOME": {
+          "LINHA": "No alto do chat aparece",
+          "MUDAR": "Mudar",
+          "ROTULO": "Nome no alto do chat",
+          "AJUDA": "Quem visitar o site vê este nome ao abrir o chat.",
+          "FALTA": "Escreva o nome que aparece no alto do chat."
+        },
+        "CONTINUAR": "Continuar para o código",
+        "SEM_SITE": {
+          "BOTAO": "Ainda não tenho site",
+          "TITULO": "Sem site, o chat não tem onde aparecer",
+          "TEXTO": "Comece pelo WhatsApp: seus clientes já estão lá. Quando o site ficar pronto, volte aqui e coloque o chat em dois minutos.",
+          "TEXTO_COM_WHATSAPP": "Seus clientes já falam com vocês pelo WhatsApp. Quando o site ficar pronto, volte aqui e coloque o chat em dois minutos.",
+          "CONECTAR_WHATSAPP": "Conectar o WhatsApp",
+          "VOLTAR": "Voltar para os canais",
+          "TENHO_SITE": "Tenho site, sim"
+        },
+        "JA_TEM": {
+          "TITULO": "Você já começou a colocar o chat em {site}",
+          "TEXTO": "O chat deste site já está criado. Falta o código chegar ao site.",
+          "CONTINUAR": "Continuar de onde parei",
+          "TITULO_VISTO": "{site} já tem um chat funcionando",
+          "TEXTO_VISTO": "Quem visita o site já vê o chat. Não precisa criar outro.",
+          "ABRIR": "Abrir o chat que já existe",
+          "OUTRO": "Usar outro endereço"
+        },
+        "NAO_CRIOU": {
+          "TITULO": "Não deu para criar o chat agora",
+          "TEXTO": "O que você escreveu continua aqui. Pode ser a internet. Toque em Tentar de novo.",
+          "TEXTO_DE_NOVO": "O que você escreveu continua aqui. Toque em Tentar de novo. Se acontecer outra vez, peça ajuda ao nosso suporte.",
+          "TENTAR": "Tentar de novo"
+        },
+        "AJUDA": {
+          "ASSUNTO": "Ajuda para colocar o chat no site na conta {conta}",
+          "INTRO": "Olá! Preciso de ajuda para colocar o chat no meu site.",
+          "SITE": "Site: {site}",
+          "MOTIVO": {
+            "NAO_CRIOU": "não consegui criar o chat do site (tentei mais de uma vez)"
+          }
+        }
       }
     },
     "CANAL": {
