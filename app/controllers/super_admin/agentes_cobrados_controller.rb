@@ -1,6 +1,7 @@
 # As ações da aba "Agentes cobrados" da conta no super admin (#3719 PR 5b): começar o plano de um contratado, ligar e
 # desligar a liberação sem cobrança e parar a cobrança (decisão 11). O preço gravado não muda aqui (decisão 1). O
-# Agente de Cotação entra nas mesmas ações a partir do PR 3a (servidor); o cartão dele ganha os botões no 3b.
+# Agente de Cotação entra nas mesmas ações a partir do PR 3a (servidor); o cartão dele ganha os botões no 3b. A
+# Prospecção (#3912) também, sem o bloqueio.
 #
 # A liberação passa pelo mesmo caminho do formulário da conta (`contratados_liberados=`), que liga a marca e espelha
 # a escolha no plano. Parar usa a janela do administrador da conta (`PlanosDeAgente::Cobranca`) com o nome e o e-mail
@@ -52,6 +53,7 @@ class SuperAdmin::AgentesCobradosController < SuperAdmin::ApplicationController
   # A Cotação (#3719 PR 3a) liga e tira pela marca dela, com o mesmo espelho no plano do botão da conta.
   def mudar_liberacao(ligar)
     return Autonomia::Insurance::Liberacao.mudar!(@account, ligar) if @chave == Autonomia::PlanoDeAgente::AGENTE_DE_COTACAO
+    return Autonomia::Prospecting::Liberacao.mudar!(@account, ligar) if @chave == Autonomia::PlanoDeAgente::PROSPECCAO
 
     @account.with_lock do
       atuais = Autonomia::Agents::Contratados::Liberacao.modelos(@account)
@@ -68,9 +70,11 @@ class SuperAdmin::AgentesCobradosController < SuperAdmin::ApplicationController
   end
 
   # A Cotação de antes do plano nunca contou dias (decisão 4): o plano que começa aqui não pode nascer pausado por um
-  # agente antigo. Com o agente na conta, os dias contam de hoje; sem ele, de quando ela criar (#3719 PR 3b). O
-  # contratado conta, como sempre, do primeiro agente do modelo.
+  # agente antigo. Com o agente na conta, os dias contam de hoje; sem ele, de quando ela criar (#3719 PR 3b). A
+  # Prospecção (#3912) não tem agente: conta de hoje, como a oferta. O contratado conta, como sempre, do primeiro agente
+  # do modelo.
   def comeco_dos_dias(inicio)
+    return Time.current if @chave == Autonomia::PlanoDeAgente::PROSPECCAO
     return inicio unless @chave == Autonomia::PlanoDeAgente::AGENTE_DE_COTACAO
 
     Time.current if Autonomia::PlanosDeAgente::NaConta.agente_do_modelo(@account, @chave)

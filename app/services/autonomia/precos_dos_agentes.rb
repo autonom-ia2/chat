@@ -22,6 +22,10 @@ module Autonomia::PrecosDosAgentes
   CONFIG = 'AUTONOMIA_PRECOS_DOS_AGENTES'.freeze
   AGENTE_DE_COTACAO = Autonomia::PlanoDeAgente::AGENTE_DE_COTACAO
   PADRAO_DA_COTACAO = { preco_mensal_centavos: 49_700, dias_gratis: 7, moeda: 'BRL', oferta_ligada: false }.freeze
+  # #3912 (decisão 5 do Rodrigo, 15/12): R$ 47,00 por mês depois de 7 dias grátis. A oferta nasce desligada, como a da
+  # Cotação: ligar é o interruptor da página "Preços dos agentes".
+  PROSPECCAO = Autonomia::PlanoDeAgente::PROSPECCAO
+  PADRAO_DA_PROSPECCAO = { preco_mensal_centavos: 4_700, dias_gratis: 7, moeda: 'BRL', oferta_ligada: false }.freeze
   # Os limites: o teto da coluna inteira do plano (R$ 21.474.836,47) e dez anos de dias grátis. Acima deles vale o
   # padrão, para nenhum valor lido estourar a gravação do plano.
   TETO_CENTAVOS = 2_147_483_647
@@ -63,9 +67,10 @@ module Autonomia::PrecosDosAgentes
     Preco.new(agente: agente.to_s, **padrao(agente.to_s))
   end
 
-  # O padrão do código: o do Agente de Cotação aqui, o do contratado no catálogo.
+  # O padrão do código: o do Agente de Cotação e o da Prospecção aqui, o do contratado no catálogo.
   def padrao(agente)
     return PADRAO_DA_COTACAO if agente == AGENTE_DE_COTACAO
+    return PADRAO_DA_PROSPECCAO if agente == PROSPECCAO
 
     modelo = Autonomia::Agents::Contratados::MODELOS.fetch(agente)
     { preco_mensal_centavos: modelo.fetch(:preco_mensal_centavos), dias_gratis: modelo.fetch(:dias_gratis),
