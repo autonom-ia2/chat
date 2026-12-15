@@ -69,6 +69,20 @@ RSpec.describe 'Autonomia Prospecting: plano', type: :request do
       expect(buscar.dig('payload', 'search', 'id')).to be_present
       expect(response).to have_http_status(:created)
     end
+
+    # Parar só existe depois do OK: quem aceitou nos dias grátis e parou continua buscando até o último dia.
+    it 'parada nos dias grátis, a pausa chega depois do último dia, e a recusa diz que a cobrança foi parada' do
+      pedir(:post, 'plano/aceitar', admin, versao: janela('aceitar')['versao'])
+      pedir(:post, 'plano/parar', admin, versao: janela('parar')['versao'])
+      expect(response).to have_http_status(:ok)
+      buscar
+      expect(response).to have_http_status(:created)
+
+      travel_to(10.days.from_now) do
+        expect(buscar).to include('code' => 'prospecting.buscas_pausadas',
+                                  'error' => I18n.t('autonomia.prospecting.errors.buscas_pausadas.parou'))
+      end
+    end
   end
 
   describe 'na pausa' do
@@ -104,17 +118,6 @@ RSpec.describe 'Autonomia Prospecting: plano', type: :request do
 
       expect(buscar.dig('payload', 'search', 'id')).to be_present
       expect(response).to have_http_status(:created)
-    end
-
-    it 'parada nos dias grátis, a pausa chega depois do último dia, e a recusa diz que a cobrança foi parada' do
-      pedir(:post, 'plano/parar', admin, versao: janela('parar')['versao'])
-      buscar
-      expect(response).to have_http_status(:created)
-
-      travel_to(10.days.from_now) do
-        expect(buscar).to include('code' => 'prospecting.buscas_pausadas',
-                                  'error' => I18n.t('autonomia.prospecting.errors.buscas_pausadas.parou'))
-      end
     end
 
     it 'a marca do super admin libera: sem pausa' do
