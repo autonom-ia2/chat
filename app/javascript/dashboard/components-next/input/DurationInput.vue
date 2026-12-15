@@ -9,9 +9,19 @@ const props = defineProps({
   min: { type: Number, default: 0 },
   max: { type: Number, default: Infinity },
   disabled: { type: Boolean, default: false },
+  // The units offered; a value stored in whole hours leaves out minutes
+  units: { type: Array, default: () => Object.values(DURATION_UNITS) },
 });
 
 const { t } = useI18n();
+const unitOptions = computed(() => {
+  const labels = {
+    [DURATION_UNITS.MINUTES]: t('DURATION_INPUT.MINUTES'),
+    [DURATION_UNITS.HOURS]: t('DURATION_INPUT.HOURS'),
+    [DURATION_UNITS.DAYS]: t('DURATION_INPUT.DAYS'),
+  };
+  return props.units.map(value => ({ value, label: labels[value] }));
+});
 const duration = defineModel('modelValue', { type: Number, default: null });
 const unit = defineModel('unit', {
   type: String,
@@ -21,11 +31,7 @@ const unit = defineModel('unit', {
   },
 });
 
-const unitChoices = computed(() => [
-  { value: DURATION_UNITS.MINUTES, label: t('DURATION_INPUT.MINUTES') },
-  { value: DURATION_UNITS.HOURS, label: t('DURATION_INPUT.HOURS') },
-  { value: DURATION_UNITS.DAYS, label: t('DURATION_INPUT.DAYS') },
-]);
+let hasTypedValue = false;
 
 const convertToMinutes = newValue => {
   if (unit.value === DURATION_UNITS.MINUTES) {
@@ -49,6 +55,7 @@ const transformedValue = computed({
     return 0;
   },
   set(newValue) {
+    hasTypedValue = true;
     if (newValue == null || newValue === '') {
       duration.value = null;
       return;
@@ -57,9 +64,11 @@ const transformedValue = computed({
   },
 });
 
+// Clamp only what the user typed, so a saved value outside the range survives focus and blur
 const normalizeDuration = () => {
-  if (duration.value == null) return;
+  if (!hasTypedValue || duration.value == null) return;
 
+  hasTypedValue = false;
   duration.value = Math.min(Math.max(duration.value, props.min), props.max);
 };
 
@@ -88,7 +97,7 @@ watch(unit, () => {
   />
   <ChoiceSelect
     v-model="unit"
-    :options="unitChoices"
+    :options="unitOptions"
     :aria-label="t('DURATION_INPUT.UNIT')"
     :disabled="disabled"
     class="shrink-0"

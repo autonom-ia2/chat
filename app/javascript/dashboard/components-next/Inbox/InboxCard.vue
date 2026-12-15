@@ -16,6 +16,7 @@ import { AVISO_DO_PLANO_DA_PROSPECCAO } from 'dashboard/routes/dashboard/autonom
 
 import Icon from 'dashboard/components-next/icon/Icon.vue';
 import Avatar from 'dashboard/components-next/avatar/Avatar.vue';
+import Button from 'dashboard/components-next/button/Button.vue';
 import CardPriorityIcon from 'dashboard/components-next/Conversation/ConversationCard/CardPriorityIcon.vue';
 import SLACardLabel from 'dashboard/components-next/Conversation/ConversationCard/SLACardLabel.vue';
 import InboxContextMenu from 'dashboard/routes/dashboard/inbox/components/InboxContextMenu.vue';
@@ -50,9 +51,14 @@ const getMessageClasses = {
 };
 
 const primaryActor = computed(() => props.inboxItem?.primaryActor);
+const isAvailable = computed(
+  () => props.inboxItem?.available !== false && !!primaryActor.value
+);
 const meta = computed(() => primaryActor.value?.meta);
 // #935 — o aviso do Guia não é de uma conversa: não tem remetente.
 const assigneeMeta = computed(() => meta.value?.sender || {});
+// Fork (#3617): o aviso de conversa que saiu do alcance não abre; o botão de apagar fica à vista (no toque não há o
+// menu do botão direito). Ele continua na contagem, como no upstream (#16895), e some dela ao ser apagado.
 const isUnread = computed(() => !props.inboxItem?.readAt);
 // #3326 — nem o da conexão do WhatsApp: no lugar da foto vai o ícone da caixa, e o texto precisa de uma linha a mais.
 const daConexao = computed(
@@ -97,14 +103,23 @@ const lastActivityAt = computed(() => {
   return timestamp ? shortTimestamp(dynamicTime(timestamp)) : '';
 });
 
-const menuItems = computed(() => [
-  {
-    key: isUnread.value ? 'mark_as_read' : 'mark_as_unread',
-    icon: isUnread.value ? 'mail' : 'mail-unread',
-    label: t(`INBOX.MENU_ITEM.MARK_AS_${isUnread.value ? 'READ' : 'UNREAD'}`),
-  },
-  { key: 'delete', icon: 'delete', label: t('INBOX.MENU_ITEM.DELETE') },
-]);
+const menuItems = computed(() => {
+  const deleteItem = {
+    key: 'delete',
+    icon: 'delete',
+    label: t('INBOX.MENU_ITEM.DELETE'),
+  };
+  if (!isAvailable.value) return [deleteItem];
+
+  return [
+    {
+      key: isUnread.value ? 'mark_as_read' : 'mark_as_unread',
+      icon: isUnread.value ? 'mail' : 'mail-unread',
+      label: t(`INBOX.MENU_ITEM.MARK_AS_${isUnread.value ? 'READ' : 'UNREAD'}`),
+    },
+    deleteItem,
+  ];
+});
 
 const messageClasses = computed(() => ({
   emphasis: isUnread.value
@@ -116,6 +131,13 @@ const messageClasses = computed(() => ({
 }));
 
 const messageParts = computed(() => {
+  if (!isAvailable.value) {
+    return {
+      senderLabel: '',
+      message: t('INBOX.LIST.CONVERSATION_UNAVAILABLE'),
+    };
+  }
+
   const body = props.inboxItem?.pushMessageBody || '';
   // Os avisos da conta não têm remetente: o texto que tem dois-pontos ("…em pausa: os dias grátis acabaram") não vira
   // nome em negrito (#3912 PR 4).
@@ -184,10 +206,11 @@ onBeforeMount(contextMenuActions.close);
 
 <template>
   <div
-    role="button"
-    class="flex flex-col w-full gap-1 p-3 transition-all duration-300 ease-in-out cursor-pointer"
+    :role="isAvailable ? 'button' : undefined"
+    class="flex flex-col w-full gap-1 p-3 transition-all duration-300 ease-in-out"
+    :class="{ 'cursor-pointer': isAvailable }"
     @contextmenu="contextMenuActions.open($event)"
-    @click="emit('click')"
+    @click="isAvailable && emit('click')"
   >
     <div class="flex items-start gap-2">
       <span
@@ -207,8 +230,8 @@ onBeforeMount(contextMenuActions.close);
       </span>
       <Avatar
         v-else
-        :name="assigneeMeta.name"
-        :src="assigneeMeta.thumbnail"
+        :name="assigneeMeta?.name || ''"
+        :src="assigneeMeta?.thumbnail"
         :size="20"
         rounded-full
         class="mt-1"
@@ -274,6 +297,7 @@ onBeforeMount(contextMenuActions.close);
       </div>
       <div class="flex items-center flex-shrink-0 gap-2">
         <SLACardLabel
+          v-if="isAvailable"
           v-show="hasSlaThreshold"
           ref="slaCardLabel"
           :conversation="primaryActor"
@@ -289,7 +313,7 @@ onBeforeMount(contextMenuActions.close);
           class="[&>svg]:size-4"
         />
         <div
-          v-if="inboxIcon && !iconeDaConta"
+          v-if="isAvailable && inboxIcon && !iconeDaConta"
           v-tooltip.left="inbox?.name"
           class="flex items-center justify-center flex-shrink-0 rounded-full bg-n-alpha-2 size-4"
         >
@@ -308,6 +332,17 @@ onBeforeMount(contextMenuActions.close);
           {{ lastActivityAt }}
         </span>
       </div>
+    </div>
+    <div v-if="!isAvailable" class="ltr:ml-7 rtl:mr-7" @click.stop>
+      <Button
+        :label="t('INBOX.LIST.DELETE_UNAVAILABLE')"
+        icon="i-lucide-trash-2"
+        sm
+        slate
+        outline
+        class="min-h-11"
+        @click="emit('deleteNotification', inboxItem)"
+      />
     </div>
     <InboxContextMenu
       v-if="isContextMenuOpen"

@@ -201,7 +201,8 @@ RSpec.describe CampaignJourney::SentMessageRecorder, :aggregate_failures do
       # O link é o assinado do disco (token com validade), da chave do arquivo do perfil.
       caminho = URI.parse(link['link']).path.split('/')
       expect(caminho[1..3]).to eq(%w[rails active_storage disk])
-      expect(ActiveStorage.verifier.verified(caminho[4], purpose: :blob_key)).to include(key: profile.header_file.blob.key)
+      # Assinatura em JSON desde o 4.20.3 (#16861): as chaves voltam como texto.
+      expect(ActiveStorage.verifier.verified(caminho[4], purpose: :blob_key)).to include('key' => profile.header_file.blob.key)
       expect(sent.to_json).not_to include('media_signed_id', profile.header_file.blob.signed_id)
     end
   end

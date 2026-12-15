@@ -1,5 +1,7 @@
 import { shallowMount } from '@vue/test-utils';
 import InboxCard from '../InboxCard.vue';
+import Button from 'dashboard/components-next/button/Button.vue';
+import InboxContextMenu from 'dashboard/routes/dashboard/inbox/components/InboxContextMenu.vue';
 
 const UNREAD_DOT = 'p .bg-n-iris-10';
 const SENDER_NAME = 'p .font-medium';
@@ -121,5 +123,52 @@ describe('InboxCard', () => {
     expect(messageText(card)).toBe(
       'As buscas novas da Prospecção estão em pausa: os dias grátis acabaram.'
     );
+  });
+
+  describe('when the conversation is no longer available', () => {
+    const unavailable = { available: false, primaryActor: undefined };
+    const menuKeys = async wrapper => {
+      await wrapper.trigger('contextmenu');
+      return wrapper
+        .findComponent(InboxContextMenu)
+        .props('menuItems')
+        .map(item => item.key);
+    };
+
+    it('shows a neutral message instead of the notification body', () => {
+      const wrapper = mountCard(unavailable);
+
+      expect(wrapper.find(SENDER_NAME).exists()).toBe(false);
+      expect(messageText(wrapper)).toBe('INBOX.LIST.CONVERSATION_UNAVAILABLE');
+    });
+
+    it('does not open the conversation on click', async () => {
+      const wrapper = mountCard(unavailable);
+      await wrapper.trigger('click');
+
+      expect(wrapper.emitted('click')).toBeUndefined();
+    });
+
+    it('opens the conversation on click when it is available', async () => {
+      const wrapper = mountCard();
+      await wrapper.trigger('click');
+
+      expect(wrapper.emitted('click')).toHaveLength(1);
+    });
+
+    // #3617: traz o apagar à vista (no toque não há botão direito).
+    it('shows a delete button', async () => {
+      const wrapper = mountCard(unavailable);
+
+      expect(wrapper.attributes('role')).toBeUndefined();
+      wrapper.findComponent(Button).vm.$emit('click');
+      expect(wrapper.emitted('deleteNotification')).toHaveLength(1);
+      expect(wrapper.emitted('click')).toBeUndefined();
+    });
+
+    it('only offers delete in the context menu', async () => {
+      expect(await menuKeys(mountCard(unavailable))).toEqual(['delete']);
+      expect(await menuKeys(mountCard())).toEqual(['mark_as_read', 'delete']);
+    });
   });
 });

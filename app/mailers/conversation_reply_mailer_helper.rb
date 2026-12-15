@@ -26,7 +26,7 @@ module ConversationReplyMailerHelper
     # So this check implicitly determines we're handling an email_reply
     # and not one of the other email types (summary, transcript, etc.)
     process_attachments_as_files_for_email_reply if @message&.attachments.present?
-    mail(@options)
+    mail(@options).tap { |message| restrict_smtp_destination(message) }
   end
 
   private
@@ -86,6 +86,10 @@ module ConversationReplyMailerHelper
     # #3836: o servidor que a pessoa informou passa pela mesma régua do cadastro, em cada envio.
     @options[:delivery_method] = :smtp_da_caixa
     @options[:delivery_method_options] = smtp_settings
+  end
+
+  def restrict_smtp_destination(message)
+    message.delivery_method.extend(SafeMailServer::SmtpDelivery) if email_smtp_enabled?
   end
 
   def smtp_timeout_settings

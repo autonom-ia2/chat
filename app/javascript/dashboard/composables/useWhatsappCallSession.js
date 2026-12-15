@@ -39,6 +39,12 @@ let recorderArmed = false;
 // This call's recording decision, snapshotted server-side at call creation and
 // carried on every payload that can start a call in this tab.
 let callRecordingEnabled = true;
+// While the caller is on hold, a looping music track replaces the mic on the outgoing sender
+let holdMusic = null;
+
+const HOLD_MUSIC_URL = '/audio/dashboard/hold-music.mp3';
+// Fork (#3617): com o microfone já calado, a música não pode ficar pendurada; passou disso, o microfone volta.
+const HOLD_MUSIC_TIMEOUT_MS = 8000;
 
 const ensureRemoteAudioElement = () => {
   if (remoteAudioEl) return remoteAudioEl;
@@ -128,8 +134,39 @@ const setupRecorder = () => {
   mediaRecorder.start(RECORDING_TIMESLICE_MS);
 };
 
+// Plays the hold loop into its own audio graph, so it reaches the caller but never the recorder's mix
+const startHoldMusic = async () => {
+  const context = new AudioContext();
+  try {
+    const response = await fetch(HOLD_MUSIC_URL, {
+      signal: AbortSignal.timeout(HOLD_MUSIC_TIMEOUT_MS),
+    });
+    const source = context.createBufferSource();
+    source.buffer = await context.decodeAudioData(await response.arrayBuffer());
+    source.loop = true;
+    const destination = context.createMediaStreamDestination();
+    source.connect(destination);
+    source.start();
+    await context.resume();
+    return { context, track: destination.stream.getAudioTracks()[0] };
+  } catch (error) {
+    context.close().catch(() => {});
+    throw error;
+  }
+};
+
+const stopHoldMusic = () => {
+  if (!holdMusic) return;
+  holdMusic.context.close().catch(() => {});
+  holdMusic = null;
+};
+
+const findAudioSender = () =>
+  pc?.getSenders().find(sender => sender.track?.kind === 'audio');
+
 const cleanup = () => {
   isConnected.value = false;
+  stopHoldMusic();
   if (mediaRecorder && mediaRecorder.state !== 'inactive') {
     try {
       mediaRecorder.stop();
@@ -366,7 +403,7 @@ export function useWhatsappCallSession() {
       return response;
     } catch (e) {
       cleanup();
-      // BE returns 422 when the contact hasn't opted in (permission template
+      // BE returns 422 when the contact hasn't opted in (permission request
       // sent or already pending). Surface it to the caller as a normal
       // response shape so it can render the banner instead of an error toast.
       const data = e?.response?.data;
@@ -457,20 +494,48 @@ export const handleWhatsappRemoteEnd = async callId => {
   }
 };
 
-export const setWhatsappCallMuted = muted => {
-  if (!localStream) return false;
-  localStream.getAudioTracks().forEach(track => {
-    track.enabled = !muted;
-  });
-  return muted;
+// Hold sends music to the caller in place of the mic while the agent keeps hearing them.
+// The mic stays muted meanwhile, and the recorder mixes only the mic and the caller.
+export const setWhatsappCallOnHold = async onHold => {
+  const connection = pc;
+  const sender = findAudioSender();
+  if (!sender) throw new Error('No live WhatsApp call to hold');
+  const micTrack = localStream.getAudioTracks()[0];
+
+  if (!onHold) {
+    await sender.replaceTrack(micTrack);
+    micTrack.enabled = true;
+    stopHoldMusic();
+    return;
+  }
+
+  // Fork (#3617): o microfone cala no clique, antes de a música carregar (rede lenta não deixa o cliente ouvindo).
+  // Se a música não carregar, o microfone volta e a tela continua "falando", com o aviso de falha.
+  micTrack.enabled = false;
+  let music;
+  try {
+    music = holdMusic || (await startHoldMusic());
+  } catch (error) {
+    if (pc === connection) micTrack.enabled = true;
+    throw error;
+  }
+  // The call ended while the music loaded
+  if (pc !== connection) {
+    music.context.close().catch(() => {});
+    return;
+  }
+  holdMusic = music;
+  try {
+    await sender.replaceTrack(music.track);
+  } catch (error) {
+    stopHoldMusic();
+    micTrack.enabled = true;
+    throw error;
+  }
 };
 
 export const sendWhatsappDigits = digit => {
-  if (!pc) return false;
-  const audioSender = pc
-    .getSenders()
-    .find(sender => sender.track?.kind === 'audio');
-  const dtmf = audioSender?.dtmf;
+  const dtmf = findAudioSender()?.dtmf;
   if (!dtmf?.canInsertDTMF) return false;
 
   try {

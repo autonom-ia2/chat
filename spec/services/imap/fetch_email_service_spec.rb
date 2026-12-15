@@ -170,4 +170,26 @@ RSpec.describe Imap::FetchEmailService do
       end
     end
   end
+
+  describe 'connection destination' do
+    let(:private_channel) { create(:channel_email, :imap_email, account: account, imap_address: '127.0.0.1', imap_port: 143) }
+
+    before { allow(Socket).to receive(:tcp).and_raise(Errno::ECONNREFUSED) }
+
+    # Upgrade 4.20.3 (#3617): o upstream só barra a rede interna na nuvem dele. No fork a leitura passa pela régua do
+    # servidor informado (#3793) em qualquer instalação; o loopback é recusado mesmo com a rede privada liberada.
+    it 'does not connect to a private host on cloud' do
+      allow(ChatwootApp).to receive(:chatwoot_cloud?).and_return(true)
+
+      expect { described_class.new(channel: private_channel).perform }.to raise_error(EmailConexao::ServidorInformado::Recusado)
+      expect(Socket).not_to have_received(:tcp)
+    end
+
+    it 'does not connect to a loopback host when self-hosted' do
+      allow(ChatwootApp).to receive(:chatwoot_cloud?).and_return(false)
+
+      expect { described_class.new(channel: private_channel).perform }.to raise_error(EmailConexao::ServidorInformado::Recusado)
+      expect(Socket).not_to have_received(:tcp)
+    end
+  end
 end

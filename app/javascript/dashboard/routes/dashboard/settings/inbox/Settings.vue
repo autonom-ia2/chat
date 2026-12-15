@@ -29,6 +29,7 @@ import GoogleReauthorize from './channels/google/Reauthorize.vue';
 import WhatsappReauthorize from './channels/whatsapp/Reauthorize.vue';
 import WhatsappSwitchAccount from './channels/whatsapp/WhatsappSwitchAccount.vue';
 import InboxHealthAPI from 'dashboard/api/inboxHealth';
+import InboxesAPI from 'dashboard/api/inboxes';
 import PreChatFormSettings from './PreChatForm/Settings.vue';
 import WeeklyAvailability from './components/WeeklyAvailability.vue';
 // #1619: com a flag horario_unico_caixa, o horário do canal do fork no lugar do WeeklyAvailability.
@@ -269,6 +270,7 @@ export default {
       isRegisteringWebhook: false,
       // Falhas seguidas do "Registrar agora": da segunda em diante, o cartão traz o pedido ao suporte.
       falhasDoRegistro: 0,
+      isEnablingCalling: false,
       isTransferringWhatsAppToManual: false,
       widgetBubblePosition: 'right',
       widgetBubbleType: 'standard',
@@ -951,6 +953,22 @@ export default {
     currentInboxId() {
       return this.$route.params.inboxId;
     },
+    // Fork (#3617): a recusa que o canal guardou (PedidoDaMeta), relida depois de cada "Ativar". A passageira, com nova
+    // tentativa marcada, não conta: o servidor pede de novo sozinho (mesma regra da parte Ligações, 10 min de folga). A
+    // falta de resposta e a falha nossa também não: só a recusa da Meta.
+    recusaDasLigacoes() {
+      const { status, retry_at: retryAt } = this.inbox.calling_request || {};
+      if (status !== 'refused') return false;
+      return !retryAt || !this.novaTentativaDasLigacoes;
+    },
+    // A hora em que o servidor pede as ligações de novo sozinho (recusa passageira ou sem resposta), enquanto vale:
+    // o cartão diz para esperar e não oferece "Ativar", que reiniciaria as tentativas. `agora` renova a cada minuto.
+    novaTentativaDasLigacoes() {
+      const { status, retry_at: retryAt } = this.inbox.calling_request || {};
+      if (!['refused', 'no_answer'].includes(status) || !retryAt) return '';
+      const vence = Date.parse(retryAt) + 10 * 60 * 1000;
+      return vence > this.agora * 1000 ? retryAt : '';
+    },
     inbox() {
       return this.$store.getters['inboxes/getInbox'](this.currentInboxId);
     },
@@ -1478,6 +1496,28 @@ export default {
         );
       } finally {
         this.isRegisteringWebhook = false;
+      }
+    },
+    // Upgrade 4.20.3 (#3617): o "ativar ligações" do cartão de saúde do upstream. A caixa é relida nos dois casos, para a
+    // parte Ligações mostrar o estado novo. Deu certo: aviso de pronto. Falhou (422): o cartão lê o que o canal guardou
+    // (recusaDasLigacoes); outra falha leva a mensagem geral. A mensagem crua do servidor não aparece.
+    async enableWhatsappCalling() {
+      const { id } = this.inbox;
+      try {
+        this.isEnablingCalling = true;
+        await InboxesAPI.enableWhatsappCalling(id);
+        useAlert(this.$t('INBOX_MGMT.WHATSAPP_CALLING.ENABLE_SUCCESS'));
+        await this.$store.dispatch('inboxes/getItem', id).catch(() => {});
+        await this.fetchHealthData();
+      } catch (error) {
+        await this.$store.dispatch('inboxes/getItem', id).catch(() => {});
+        useAlert(
+          error.response?.status === 422
+            ? this.$t('INBOX_MGMT.WHATSAPP_CALLING.ENABLE_FAILED')
+            : this.$t('INBOX_MGMT.EDIT.API.ERROR_MESSAGE')
+        );
+      } finally {
+        this.isEnablingCalling = false;
       }
     },
     handleFeatureFlag(e) {
@@ -2913,8 +2953,13 @@ export default {
                     :health-error="healthError"
                     :is-embedded-signup="isEmbeddedSignupWhatsApp"
                     :is-registering-webhook="isRegisteringWebhook"
+                    :is-enabling-calling="isEnablingCalling"
+                    :enable-calling-refused="recusaDasLigacoes"
+                    :enable-calling-retry-at="novaTentativaDasLigacoes"
+                    @refresh="fetchHealthData"
                     @register-webhook="registerWebhook"
                     @go-to-configuration="goToWhatsAppConfiguration"
+                    @enable-calling="enableWhatsappCalling"
                   />
                 </fieldset>
               </component>

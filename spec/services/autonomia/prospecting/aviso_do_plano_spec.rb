@@ -86,7 +86,8 @@ RSpec.describe Autonomia::Prospecting::AvisoDoPlano do
     passada_em(comeco + 7.days)
 
     expect(Notification.where(account: account, notification_type: 'cotacao_plano')).to be_empty
-    expect(Redis::Alfred.scan_each(match: 'autonomia:prospeccao:aviso_do_plano:*').to_a).not_to be_empty
+    # Lida no dia da passada: a marca dura 3 dias, e no relógio real ela já teria vencido.
+    travel_to(comeco + 7.days) { expect(Redis::Alfred.keys_count('autonomia:prospeccao:aviso_do_plano:*')).to eq(1) }
   end
 
   it 'só no painel: não manda push nem e-mail' do
