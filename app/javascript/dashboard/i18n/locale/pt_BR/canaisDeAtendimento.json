@@ -1148,9 +1148,12 @@
             "NA_PAGINA": {
               "TITULO": "O código já está em {site}",
               "TOPO": "Falta pouco: abra o seu site",
+              "TOPO_DE_NOVO": "O chat ainda não apareceu",
               "APOIO": "O código já está em {site}. Falta o chat aparecer.",
               "TEXTO": "Agora abra o site, espere a página carregar e volte aqui.",
-              "TEXTO_DE_NOVO": "O código está no site, mas o chat ainda não apareceu para nós. Se você vê o botão do chat no canto do site, pode seguir. Se não vê, peça ajuda ao nosso suporte."
+              "TEXTO_DE_NOVO": "Se você vê o botão do chat no canto do site, pode seguir. Se não vê, peça ajuda ao nosso suporte.",
+              "ESPERA_TITULO": "Esperando o chat aparecer em {site}",
+              "ESPERA_TEXTO": "Se você já abriu o site, espere um minuto. Esta tela fica verde sozinha."
             },
             "DE_OUTRO_CANAL": {
               "TOPO": "Agora, troque o código do site",

@@ -16,7 +16,7 @@ Quando o chat não aparecia, a tela de conectar o site só dizia "Ainda não vim
 
 ## Validação local
 
-- Vitest dos arquivos da tela: 78 testes passaram. Antes da última correção, com a API e o "No seu site": 109.
+- Vitest dos arquivos da tela: 78 testes passaram. Com a API e o "No seu site", na rodada anterior: 109.
 - ESLint sem erros, RuboCop sem ocorrências, `check-fork-i18n` em dia.
 - A leitura da página foi exercitada em Ruby puro com páginas de exemplo. O RSpec roda na CI.
 - Telas medidas no navegador a 390 e 1440 px: título e botões alinhados, sem rolagem lateral, sem erro no console.

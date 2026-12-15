@@ -448,10 +448,18 @@ describe('ColocarNoSite: o que o servidor viu no site', () => {
     await voltarEEsperar();
     expect(wrapper.find('[data-pedir-ajuda]').exists()).toBe(false);
     expect(wrapper.find('[data-mandar-para-alguem]').exists()).toBe(false);
-    await voltarEEsperar();
-    expect(diagnostico(wrapper).text()).toContain(
-      'o chat ainda não apareceu para nós'
+    // Já colou: os passos de colar saem, e a espera diz só o que falta.
+    expect(wrapper.find('[data-tres-passos]').exists()).toBe(false);
+    expect(wrapper.find('[data-copiar-o-codigo]').exists()).toBe(false);
+    mudarAba('hidden');
+    mudarAba('visible');
+    await flushPromises();
+    expect(wrapper.find('[data-espera]').text()).toContain(
+      'Esperando o chat aparecer em lojaexemplo.com.br'
     );
+    await voltarEEsperar();
+    expect(diagnostico(wrapper).text()).toContain('peça ajuda ao nosso');
+    expect(wrapper.text()).toContain('O chat ainda não apareceu');
     expect(wrapper.find('[data-pedir-ajuda]').exists()).toBe(true);
     expect(destino(wrapper.find('[data-pode-seguir]')).query).toEqual({
       site: 'visto',

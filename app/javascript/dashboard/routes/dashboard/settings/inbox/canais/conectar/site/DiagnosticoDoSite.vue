@@ -109,6 +109,7 @@ const texto = computed(() => {
 <template>
   <AvisoDaJornada
     data-diagnostico
+    class="outline-none"
     :data-estado="estado"
     :tom="vista.tom"
     :girando="estado === 'conferindo'"

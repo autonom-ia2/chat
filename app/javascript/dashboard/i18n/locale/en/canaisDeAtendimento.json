@@ -1148,9 +1148,12 @@
             "NA_PAGINA": {
               "TITULO": "The code is already on {site}",
               "TOPO": "Almost there: open your website",
+              "TOPO_DE_NOVO": "The chat hasn't shown up yet",
               "APOIO": "The code is already on {site}. The chat still needs to show up.",
               "TEXTO": "Now open the website, wait for the page to load and come back here.",
-              "TEXTO_DE_NOVO": "The code is on the website, but the chat hasn't shown up for us yet. If you see the chat button in the corner of the website, you can move on. If you don't, ask our support for help."
+              "TEXTO_DE_NOVO": "If you see the chat button in the corner of the website, you can move on. If you don't, ask our support for help.",
+              "ESPERA_TITULO": "Waiting for the chat to show up on {site}",
+              "ESPERA_TEXTO": "If you have already opened the website, wait a minute. This screen turns green on its own."
             },
             "DE_OUTRO_CANAL": {
               "TOPO": "Now, replace the code on the website",

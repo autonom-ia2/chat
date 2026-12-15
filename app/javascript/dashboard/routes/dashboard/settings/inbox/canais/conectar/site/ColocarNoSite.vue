@@ -298,6 +298,7 @@ const tentouTrocar = ref(false);
 const salvandoTroca = ref(false);
 const falhaDaTroca = ref(false);
 const campoDaTroca = ref(null);
+const diagnostico = ref(null);
 const lidoNaTroca = computed(() => lerEndereco(novoEndereco.value));
 const erroDaTroca = computed(() => {
   if (!tentouTrocar.value) return '';
@@ -333,6 +334,9 @@ const salvarTroca = async () => {
     trocando.value = false;
     // Ela conferiu o endereço e ele está certo: o servidor tenta de novo, em vez de a tela ficar igual e muda.
     if (conferido.value) conferirSite();
+    // O botão tocado saiu da tela: sem isto, quem usa o teclado volta ao começo da página.
+    await nextTick();
+    diagnostico.value?.$el?.focus?.();
     return;
   }
   salvandoTroca.value = true;
@@ -362,16 +366,35 @@ const APOIOS = {
   nao_achamos: 'CONFERENCIA.NAO_ABRIU.APOIO',
   nao_abriu: 'CONFERENCIA.NAO_ABRIU.APOIO',
 };
-const titulo = computed(() =>
-  tk(
-    apareceu.value ? 'APARECEU.TITULO' : TITULOS[ultimoVisto.value] || 'TITULO'
-  )
-);
+const titulo = computed(() => {
+  if (apareceu.value) return tk('APARECEU.TITULO');
+  // Ela já abriu o site: mandar abrir de novo não ajuda.
+  return vezesNaPagina.value > 1
+    ? tk('CONFERENCIA.NA_PAGINA.TOPO_DE_NOVO')
+    : tk(TITULOS[ultimoVisto.value] || 'TITULO');
+});
 const apoio = computed(() =>
   apareceu.value
     ? tk('APARECEU.APOIO', { site: vistoEm.value || site.value })
     : tk(APOIOS[ultimoVisto.value] || 'APOIO', { site: site.value })
 );
+// Copiou, colou e o código está lá: os passos de colar saem, e o aviso fica no lugar deles.
+const jaColou = computed(
+  () => codigoNaPagina.value && copia.value === 'COPIADO'
+);
+// A espera diz só o que falta: com o código já na página, falta o chat aparecer.
+const tituloDaEspera = computed(() =>
+  tk(
+    codigoNaPagina.value
+      ? 'CONFERENCIA.NA_PAGINA.ESPERA_TITULO'
+      : 'ESPERA.TITULO',
+    { site: site.value }
+  )
+);
+const textoDaEspera = computed(() => {
+  if (codigoNaPagina.value) return tk('CONFERENCIA.NA_PAGINA.ESPERA_TEXTO');
+  return tk(modo.value === 'EU' ? 'ESPERA.TEXTO_EU' : 'ESPERA.TEXTO');
+});
 const linhaDoMandado = computed(() => {
   if (mandou.value === 'email')
     return destinoDoEmail.value
@@ -577,7 +600,7 @@ const esperando = computed(() => modo.value === 'MANDAR' && !!mandou.value);
 
         <!-- Os três passos de quem cuida do site sozinho. -->
         <template v-else-if="modo === 'EU'">
-          <div class="flex flex-col gap-1.5">
+          <div v-if="!jaColou" class="flex flex-col gap-1.5">
             <h2
               class="m-0 text-2xl font-semibold tracking-tight text-n-slate-12"
             >
@@ -588,6 +611,7 @@ const esperando = computed(() => modo.value === 'MANDAR' && !!mandou.value);
             </p>
           </div>
           <ol
+            v-if="!jaColou"
             data-tres-passos
             class="flex flex-col gap-3 p-0 m-0 list-none text-base leading-relaxed text-n-slate-12"
           >
@@ -616,7 +640,7 @@ const esperando = computed(() => modo.value === 'MANDAR' && !!mandou.value);
               </span>
             </li>
           </ol>
-          <div class="flex flex-col sm:flex-row">
+          <div v-if="!jaColou" class="flex flex-col sm:flex-row">
             <BotaoDaJornada
               data-copiar-o-codigo
               :secundario="copia === 'NAO_COPIOU' || naoApareceu"
@@ -671,6 +695,8 @@ const esperando = computed(() => modo.value === 'MANDAR' && !!mandou.value);
           <template v-if="copia === 'COPIADO'">
             <DiagnosticoDoSite
               v-if="naoApareceu && conferido"
+              ref="diagnostico"
+              tabindex="-1"
               sozinho
               :estado="conferido"
               :site="site"
@@ -703,8 +729,8 @@ const esperando = computed(() => modo.value === 'MANDAR' && !!mandou.value);
                 data-espera
                 tom="azul"
                 icone="i-lucide-globe"
-                :titulo="tk('ESPERA.TITULO', { site })"
-                :texto="tk('ESPERA.TEXTO_EU')"
+                :titulo="tituloDaEspera"
+                :texto="textoDaEspera"
               />
               <div class="flex flex-col sm:flex-row">
                 <BotaoDaJornada
@@ -790,6 +816,8 @@ const esperando = computed(() => modo.value === 'MANDAR' && !!mandou.value);
           <template v-if="naoApareceu">
             <DiagnosticoDoSite
               v-if="conferido"
+              ref="diagnostico"
+              tabindex="-1"
               :estado="conferido"
               :site="site"
               :inbox="inbox"
@@ -857,8 +885,8 @@ const esperando = computed(() => modo.value === 'MANDAR' && !!mandou.value);
               data-espera
               tom="azul"
               icone="i-lucide-globe"
-              :titulo="tk('ESPERA.TITULO', { site })"
-              :texto="tk('ESPERA.TEXTO')"
+              :titulo="tituloDaEspera"
+              :texto="textoDaEspera"
             />
             <div class="flex flex-col sm:flex-row">
               <BotaoDaJornada
@@ -921,7 +949,7 @@ const esperando = computed(() => modo.value === 'MANDAR' && !!mandou.value);
               type="button"
               data-cancelar-troca
               :class="ELO"
-              class="self-start"
+              class="self-start sm:self-center"
               @click="trocando = false"
             >
               {{ tk('TROCAR.CANCELAR') }}
