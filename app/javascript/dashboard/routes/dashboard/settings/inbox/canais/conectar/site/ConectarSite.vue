@@ -9,6 +9,7 @@ import { useI18n } from 'vue-i18n';
 import { useRoute, useRouter } from 'vue-router';
 import { useStore, useMapGetter } from 'dashboard/composables/store';
 import { INBOX_TYPES } from 'dashboard/helper/inbox';
+import InboxesAPI from 'dashboard/api/inboxes';
 import Input from 'dashboard/components-next/input/Input.vue';
 import MolduraDaJornada from '../MolduraDaJornada.vue';
 import AvisoDaJornada from '../AvisoDaJornada.vue';
@@ -136,17 +137,30 @@ const criar = async () => {
 
   criando.value = true;
   const daqui = route.fullPath;
-  const criarCanal = () =>
-    store.dispatch('inboxes/createWebsiteChannel', {
-      name: nomeDoChat.value || site,
-      channel: { type: 'web_widget', website_url: url },
-    });
+  // O pedido sai igual em todas as tentativas, com o que estava escrito no toque.
+  const pedido = {
+    name: nomeDoChat.value || site,
+    channel: { type: 'web_widget', website_url: url },
+  };
+  // Quem saiu desta tela não cria nada por ela, nem é puxado de volta.
+  const saiu = () => route.fullPath !== daqui;
+  const criarCanal = () => {
+    if (saiu()) throw new Error('saiu');
+    return store.dispatch('inboxes/createWebsiteChannel', pedido);
+  };
   // A resposta de uma falha pode ter se perdido com o canal já criado: antes de pedir de novo, a lista é buscada outra
   // vez, e um chat do mesmo site que apareceu nela é o criado agora. Assim nunca saem dois.
-  // Sem a lista nova, não dá para saber: não cria de novo às cegas, e a tela mostra o aviso.
+  // A lista vem direto do servidor: a guardada no navegador pode ser de antes do pedido. Sem ela, não dá para saber, e
+  // a falha vira o aviso, em vez de um segundo chat às cegas.
   const criadoMesmoAssim = async () => {
-    if (!(await store.dispatch('inboxes/get'))) throw new Error('lista');
-    return doMesmoSite(site);
+    const { data } = await InboxesAPI.get();
+    const criado =
+      (data?.payload || []).find(
+        caixa => ehSite(caixa) && siteDoEndereco(caixa.website_url) === site
+      ) || null;
+    if (criado && !doMesmoSite(site))
+      store.commit('inboxes/ADD_INBOXES', criado);
+    return criado;
   };
   try {
     let caixa = falhas.value ? await criadoMesmoAssim() : null;
@@ -156,24 +170,21 @@ const criar = async () => {
       } catch {
         // A primeira falha quase sempre é a internet piscando: o sistema tenta mais uma vez sozinho, e só mostra o aviso
         // se não der de novo.
+        if (saiu()) return;
         await esperar(ESPERA_DA_NOVA_TENTATIVA);
+        if (saiu()) return;
         caixa = (await criadoMesmoAssim()) || (await criarCanal());
       }
     }
     // Quem saiu da tela enquanto o chat era criado não é puxado de volta: o chat fica na lista de canais.
-    if (route.fullPath !== daqui) return;
+    if (saiu()) return;
     // `replace`: o "voltar" do navegador não cai de novo neste formulário, que criaria outro chat.
     router.replace(paraOConectar(caixa.id));
   } catch {
-    falhas.value += 1;
+    if (!saiu()) falhas.value += 1;
   } finally {
     criando.value = false;
   }
-};
-
-const usarOferta = () => {
-  endereco.value = oferta.value;
-  criar();
 };
 
 const voltarAoFormulario = () => {
@@ -357,11 +368,12 @@ const paraAEscolha = computed(() => ({
           </p>
         </div>
         <div v-if="oferta" class="flex">
+          <!-- Envia o formulário: o Enter aceita a oferta mesmo com o campo do nome aberto. -->
           <BotaoDaJornada
             data-usar-oferta
+            tipo="submit"
             :carregando="criando"
             :rotulo="tk('ENDERECO.USAR', { site: oferta })"
-            @click="usarOferta"
           />
         </div>
 

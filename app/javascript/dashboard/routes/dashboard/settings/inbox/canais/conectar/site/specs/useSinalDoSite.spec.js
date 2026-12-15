@@ -1,4 +1,4 @@
-import { KeepAlive, defineComponent, h } from 'vue';
+import { KeepAlive, defineComponent, h, nextTick, ref } from 'vue';
 import { mount } from '@vue/test-utils';
 import { INTERVALO_DO_SINAL, useSinalDoSite } from '../useSinalDoSite';
 
@@ -68,6 +68,26 @@ describe('useSinalDoSite no keep-alive', () => {
       props: { naJornada: true, comCanal: true },
     });
     await wrapper.vm.$nextTick();
+    expect(dispatch).toHaveBeenCalledTimes(1);
+    vi.advanceTimersByTime(INTERVALO_DO_SINAL);
+    expect(dispatch).toHaveBeenCalledTimes(2);
+    wrapper.unmount();
+  });
+});
+
+describe('useSinalDoSite com o canal chegando depois', () => {
+  it('começa a consultar quando o canal do site chega (F5 em Quem atende)', async () => {
+    const semCanal = ref(true);
+    const Tela = defineComponent({
+      setup() {
+        useSinalDoSite(() => 51, { chegou: () => semCanal.value });
+        return () => h('i');
+      },
+    });
+    const wrapper = mount(Tela);
+    expect(dispatch).not.toHaveBeenCalled();
+    semCanal.value = false;
+    await nextTick();
     expect(dispatch).toHaveBeenCalledTimes(1);
     vi.advanceTimersByTime(INTERVALO_DO_SINAL);
     expect(dispatch).toHaveBeenCalledTimes(2);

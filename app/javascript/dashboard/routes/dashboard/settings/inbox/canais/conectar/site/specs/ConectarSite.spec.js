@@ -30,8 +30,10 @@ vi.mock('../../../../channels/Website.vue', () => ({
   default: { template: '<div data-formulario-antigo />' },
 }));
 
+// A lista conferida depois de uma falha vem direto do servidor, sem a cópia guardada no navegador.
+const { buscarCanais } = vi.hoisted(() => ({ buscarCanais: vi.fn() }));
+vi.mock('dashboard/api/inboxes', () => ({ default: { get: buscarCanais } }));
 const criarCanal = vi.fn();
-const buscarCanais = vi.fn();
 // Reativo: buscar a lista de novo (depois de uma falha) muda os canais que a tela vê.
 const estado = reactive({});
 const montar = (componente = ConectarSite) =>
@@ -40,7 +42,6 @@ const montar = (componente = ConectarSite) =>
     global: global(
       criarLoja(estado, {
         'inboxes/createWebsiteChannel': (_contexto, dados) => criarCanal(dados),
-        'inboxes/get': () => buscarCanais(),
       })
     ),
   });
@@ -61,7 +62,7 @@ const SITE = {
 beforeEach(() => {
   Object.assign(estado, { flagSite: true, caixas: [] });
   criarCanal.mockReset().mockResolvedValue({ id: 88 });
-  buscarCanais.mockReset().mockReturnValue(true);
+  buscarCanais.mockReset().mockResolvedValue({ data: { payload: [] } });
   push.mockReset();
   replace.mockReset();
 });
@@ -241,9 +242,9 @@ describe('ConectarSite', () => {
 
   it('a resposta se perdeu com o chat já criado: acha na lista e não cria outro', async () => {
     vi.useFakeTimers({ toFake: ['setTimeout'] });
-    criarCanal.mockImplementationOnce(async () => {
-      estado.caixas = [{ ...SITE, id: 77 }];
-      throw new Error('rede');
+    criarCanal.mockRejectedValueOnce(new Error('rede'));
+    buscarCanais.mockResolvedValue({
+      data: { payload: [{ ...SITE, id: 77 }] },
     });
     const wrapper = montar();
     await escrever(wrapper, 'lojaexemplo.com.br');
@@ -256,12 +257,29 @@ describe('ConectarSite', () => {
   it('sem conseguir buscar a lista de novo, não cria outro às cegas: mostra o aviso', async () => {
     vi.useFakeTimers({ toFake: ['setTimeout'] });
     criarCanal.mockRejectedValueOnce(new Error('rede'));
-    buscarCanais.mockReturnValue(false);
+    buscarCanais.mockRejectedValue(new Error('rede'));
     const wrapper = montar();
     await escrever(wrapper, 'lojaexemplo.com.br');
     await continuarComEspera(wrapper);
     expect(criarCanal).toHaveBeenCalledTimes(1);
     expect(wrapper.find('[data-nao-criou]').exists()).toBe(true);
+    vi.useRealTimers();
+  });
+
+  it('quem sai da tela durante a nova tentativa não cria nada por ela', async () => {
+    vi.useFakeTimers({ toFake: ['setTimeout'] });
+    criarCanal.mockRejectedValueOnce(new Error('rede'));
+    const wrapper = montar();
+    await escrever(wrapper, 'lojaexemplo.com.br');
+    await wrapper.find('form').trigger('submit');
+    await flushPromises();
+    rota.fullPath = '/outra-tela';
+    await vi.advanceTimersByTimeAsync(2000);
+    await flushPromises();
+    expect(criarCanal).toHaveBeenCalledTimes(1);
+    expect(buscarCanais).not.toHaveBeenCalled();
+    expect(replace).not.toHaveBeenCalled();
+    delete rota.fullPath;
     vi.useRealTimers();
   });
 

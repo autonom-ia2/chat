@@ -70,10 +70,15 @@ const modoInicial = () => {
   return route.query.site === 'email' ? 'EMAIL' : 'MANDAR';
 };
 const modo = ref(modoInicial());
-// '' | 'whatsapp' | 'email' | 'copiado': o que a pessoa já fez com o código. Vindo do Pronto ("Eu mesmo coloco",
-// "Mandar de novo"), o endereço traz o que ela já tinha feito.
+// '' | 'whatsapp' | 'email' | 'copiado': o que a pessoa já fez com o código. Vindo do Pronto ("Eu mesmo coloco"), o
+// endereço traz o que ela já tinha feito. Quem volta para mandar de novo por e-mail recomeça o mandar: se o e-mail não
+// abrir, o WhatsApp continua ali.
 const JA_FEITO = ['whatsapp', 'email', 'copiado'];
-const mandou = ref(JA_FEITO.includes(route.query.site) ? route.query.site : '');
+const mandou = ref(
+  modo.value !== 'EMAIL' && JA_FEITO.includes(route.query.site)
+    ? route.query.site
+    : ''
+);
 const destinoDoEmail = ref('');
 
 // Ela abriu o site (pelo botão ou voltando para a aba) e, meio minuto depois, nada: a tela diz o que conferir.
@@ -262,8 +267,8 @@ const abrirTroca = async () => {
 const salvarTroca = async () => {
   tentouTrocar.value = true;
   if (lidoNaTroca.value.problema) return;
-  // O mesmo site: nada a gravar (o endereço guardado mantém o https, o www e a porta de antes).
-  if (lidoNaTroca.value.site === site.value) {
+  // Nada mudou no campo: nada a gravar (o endereço guardado mantém o https, o www e a porta de antes).
+  if (novoEndereco.value.trim() === site.value) {
     trocando.value = false;
     return;
   }
@@ -285,7 +290,7 @@ const titulo = computed(() =>
 );
 const apoio = computed(() =>
   apareceu.value
-    ? tk('APARECEU.APOIO', { site: site.value })
+    ? tk('APARECEU.APOIO', { site: vistoEm.value || site.value })
     : tk('APOIO', { site: site.value })
 );
 const linhaDoMandado = computed(() => {

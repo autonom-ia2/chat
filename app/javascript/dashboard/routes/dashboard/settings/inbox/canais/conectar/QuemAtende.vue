@@ -21,7 +21,7 @@ import PedirAjudaAEquipe from './PedirAjudaAEquipe.vue';
 import SemCanal from './SemCanal.vue';
 import { ROTAS, rotaDoPasso } from './jornada';
 import { esquecerLogin } from './email/emailDaJornada';
-import { siteDoEndereco, vistoNoMesmoSite } from './site/enderecoDoSite';
+import { ondeFoiVisto, vistoNoMesmoSite } from './site/enderecoDoSite';
 import { useSinalDoSite } from './site/useSinalDoSite';
 
 const { t } = useI18n();
@@ -263,7 +263,7 @@ const salvar = async () => {
           <template v-if="siteVisto">
             <span aria-hidden="true" class="hidden sm:inline">·</span>
             <span class="break-all text-n-slate-11">
-              {{ ts('VISTO_EM', { site: siteDoEndereco(caixa.website_url) }) }}
+              {{ ts('VISTO_EM', { site: ondeFoiVisto(caixa) }) }}
             </span>
           </template>
         </span>

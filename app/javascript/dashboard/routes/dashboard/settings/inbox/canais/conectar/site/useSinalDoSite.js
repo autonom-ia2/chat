@@ -4,7 +4,14 @@
 // rápidos (ela pode ter ido abrir o site). Para de vez quando `chegou()` diz que o chat apareceu, e sai junto com a tela.
 // A tela guardada pelo keep-alive das configurações (outra etapa na frente) também para, e volta quando reaparece.
 // Cada consulta é um GET do canal, que só troca os três campos do sinal (`inboxes/atualizarSinalDoSite`).
-import { onActivated, onBeforeUnmount, onDeactivated, onMounted } from 'vue';
+import {
+  getCurrentInstance,
+  onActivated,
+  onBeforeUnmount,
+  onDeactivated,
+  onMounted,
+  watch,
+} from 'vue';
 import { useStore } from 'dashboard/composables/store';
 
 export const INTERVALO_DO_SINAL = 10 * 1000;
@@ -16,6 +23,16 @@ export const useSinalDoSite = (
   { chegou = () => false, aoVoltar = () => {} } = {}
 ) => {
   const store = useStore();
+  const instancia = getCurrentInstance();
+  // Numa tela guardada pelo keep-alive (outra etapa na frente), nada consulta: a que monta ali dentro espera reaparecer.
+  const naTela = () => {
+    let atual = instancia;
+    while (atual) {
+      if (atual.isDeactivated) return false;
+      atual = atual.parent;
+    }
+    return true;
+  };
   let relogio = null;
   let lento = false;
   let ate = 0;
@@ -29,7 +46,7 @@ export const useSinalDoSite = (
     relogio = null;
   };
   const tique = () => {
-    if (chegou()) {
+    if (chegou() || !naTela()) {
       desligar();
       return;
     }
@@ -62,7 +79,7 @@ export const useSinalDoSite = (
   // guardada, mas não para a que monta depois (o canal chegou da busca, depois de um F5).
   let dentro = false;
   const entrar = () => {
-    if (dentro) return;
+    if (dentro || !naTela()) return;
     dentro = true;
     document.addEventListener('visibilitychange', aoMudarDeAba);
     if (chegou()) return;
@@ -74,6 +91,16 @@ export const useSinalDoSite = (
     desligar();
     document.removeEventListener('visibilitychange', aoMudarDeAba);
   };
+  // O canal pode chegar depois da tela (F5): quando deixa de estar "chegou", a consulta começa.
+  watch(
+    () => chegou(),
+    agora => {
+      if (agora || !dentro || relogio) return;
+      if (document.visibilityState === 'hidden') return;
+      consultar();
+      ligar();
+    }
+  );
   onMounted(entrar);
   onActivated(entrar);
   onDeactivated(sair);

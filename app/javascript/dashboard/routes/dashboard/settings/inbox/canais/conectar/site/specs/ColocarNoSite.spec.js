@@ -312,7 +312,7 @@ describe('ColocarNoSite: o sinal do site', () => {
     expect(wrapper.find('[data-nao-apareceu]').exists()).toBe(false);
   });
 
-  it('volta do Pronto: lembra o que ela já fez, e o "mandar de novo" por e-mail abre o e-mail', () => {
+  it('volta do Pronto: lembra o que ela já fez, e o "mandar de novo" por e-mail abre o e-mail', async () => {
     rota.query = { site: 'whatsapp' };
     const doWhatsapp = montar();
     expect(doWhatsapp.find('[data-mandado]').text()).toContain(
@@ -322,7 +322,11 @@ describe('ColocarNoSite: o sinal do site', () => {
       site: 'whatsapp',
     });
     rota.query = { site: 'email' };
-    expect(montar().find('[data-modo-email]').exists()).toBe(true);
+    const doEmail = montar();
+    expect(doEmail.find('[data-modo-email]').exists()).toBe(true);
+    // Se o e-mail não abrir, o WhatsApp continua ali.
+    await doEmail.find('[data-voltar-ao-mandar]').trigger('click');
+    expect(doEmail.find('[data-mandar-pelo-whatsapp]').exists()).toBe(true);
   });
 });
 
