@@ -1,12 +1,15 @@
 <section class="main-content__body">
   <hr/>
-  <% enabled = Autonomia::Prospecting::Config.enabled?(page.resource) %>
+  <% enabled = Autonomia::Prospecting::Config.marca?(page.resource) %>
   <%= form_for([:toggle_prospecting, namespace, page.resource], method: :post, html: { class: "form" }) do |f| %>
     <div class="form-actions">
       <div class="pb-3">
         <p class="font-medium">Autonomia Prospecting</p>
         <p>
           Controls whether the Prospecção menu and account-scoped prospecting endpoints are enabled for this account.
+          Enabled also means free of charge (#3912). Disabling removes Prospecção from the account, as before, unless the
+          account started a Prospecção plan (the offer or "Começar plano"): then it follows that plan (free days, paused
+          new searches and the OK to pay).
         </p>
         <p>Current status: <strong><%= enabled ? 'Enabled' : 'Disabled' %></strong></p>
       </div>

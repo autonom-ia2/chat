@@ -10,6 +10,8 @@
 #   linha do registro. Só aparece quando a janela existe (há aceite vigente, nos dias grátis ou pagando).
 class Autonomia::PlanosDeAgente::NaConta
   Gratis = Autonomia::Agents::Contratados::Gratis
+  # Os que nunca mostraram preço antes do plano: "Começar plano" grava o preço da instalação (`preco_para_comecar`).
+  PRECO_DA_INSTALACAO = [Autonomia::PlanoDeAgente::AGENTE_DE_COTACAO, Autonomia::PlanoDeAgente::PROSPECCAO].freeze
 
   # `liberado`: a liberação sem cobrança de verdade (plano ou marca). O Estado também diz LIBERADO para o preço 0, que
   # não é liberação: o cartão separa os dois.
@@ -49,21 +51,24 @@ class Autonomia::PlanosDeAgente::NaConta
     @quem = quem
   end
 
-  # Os contratados primeiro; o Agente de Cotação por último.
+  # Os contratados primeiro; depois o Agente de Cotação e a Prospecção (#3912).
   def cartoes
     Autonomia::PlanoDeAgente.agentes.map { |agente| cartao(agente) }.partition(&:contratado).flatten
   end
 
   # -> o preço que "Começar plano" grava hoje. A Cotação nunca mostrou preço antes do plano: grava o da instalação, como
-  # a oferta (#3719 PR 3c), mesmo com um agente antigo na conta. O contratado segue `Gratis.preco_sem_plano`.
+  # a oferta (#3719 PR 3c), mesmo com um agente antigo na conta. A Prospecção (#3912) também. O contratado segue
+  # `Gratis.preco_sem_plano`.
   def self.preco_para_comecar(account, agente)
-    return Autonomia::PrecosDosAgentes.de(agente) if agente == Autonomia::PlanoDeAgente::AGENTE_DE_COTACAO
+    return Autonomia::PrecosDosAgentes.de(agente) if PRECO_DA_INSTALACAO.include?(agente)
 
     Gratis.preco_sem_plano(agente, Gratis.inicio(account, agente))
   end
 
-  # -> o agente contratado mais recente do modelo na conta (o que a janela de parar nomeia), ou nil.
+  # -> o agente contratado mais recente do modelo na conta (o que a janela de parar nomeia), ou nil. A Prospecção não tem
+  # agente (#3912).
   def self.agente_do_modelo(account, chave)
+    return if chave == Autonomia::PlanoDeAgente::PROSPECCAO
     if chave == Autonomia::PlanoDeAgente::AGENTE_DE_COTACAO
       return Autonomia::Agents::Agent.kept.where(account_id: account.id, agent_type: 'insurance_quote').order(:created_at).last
     end

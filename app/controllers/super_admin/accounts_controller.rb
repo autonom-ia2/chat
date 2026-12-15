@@ -68,14 +68,10 @@ class SuperAdmin::AccountsController < SuperAdmin::ApplicationController
     # rubocop:enable Rails/I18nLocaleTexts
   end
 
+  # #3912: a marca da Prospecção é a liberação sem cobrança, espelhada no plano (`Prospecting::Liberacao`).
   def toggle_prospecting
     enabled = ActiveModel::Type::Boolean.new.cast(params[:enabled])
-
-    if enabled
-      Autonomia::Prospecting::Config.enable_for!(requested_resource)
-    else
-      Autonomia::Prospecting::Config.disable_for!(requested_resource)
-    end
+    Autonomia::Prospecting::Liberacao.mudar!(requested_resource, enabled)
 
     redirect_back(
       fallback_location: [namespace, requested_resource],
