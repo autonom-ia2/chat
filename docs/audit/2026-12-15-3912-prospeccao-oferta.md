@@ -120,6 +120,18 @@ Validação local do PR 2: rubocop sem ofensas nos arquivos tocados; `check-fork
   - os prints refeitos, com a tela de conferir.
 - Diretor de arte, rodada 3: 9 em todos os estados. Fica uma nota: a data de hoje no aparelho pode diferir do fuso da conta no último dia, e só muda o botão de cheio para contorno.
 
+### PR 3: revisão sobre a main com o PR 2 (15/12)
+
+- As linhas do PR são as mesmas 1.475 do head revisado (`f7acd88031`); a main só trouxe o que estava em volta.
+- /code-review high: 1 achado, corrigido. O Guia respondia "Quero testar grátis" a quem pedia para continuar ou parar a cobrança; o texto agora cobre os três, como o da Cotação.
+- Codex, rodada 1 (cortada pelo limite de tempo, sem a lista final): simulou duas corridas na troca de conta sem recarregar a página. O trocador de conta do painel recarrega, então elas pedem uma volta de vários passos no histórico do navegador.
+  - A janela aberta numa conta confirmava a cobrança em outra com o mesmo texto. Corrigido no servidor: a versão da janela leva a conta, e a outra recebe 409.
+  - A busca recusada que responde depois da troca pode ser refeita na conta nova. Fica registrada, sem conserto: não mistura dados nem cobrança.
+- O relatório da cobrança do mês lê todos os aceites, e a Prospecção entra sem mudança.
+- Codex, rodada 2, só leitura: nada de permissão, de conta `legado` nem na versão da janela. Quatro achados fora deste PR:
+  - três casos de borda do relatório da cobrança do mês, anteriores ao #3912 e comuns à Cotação: Issue #3942;
+  - sugerir e escolher a cidade continua chamando o Google na pausa. Fica assim: a decisão 3 pausa só a busca nova, e a pessoa precisa do lugar escolhido para o OK refazer a busca.
+
 ## PR 4 — destaque no menu e aviso no sino (#3926)
 
 - O que entrou:

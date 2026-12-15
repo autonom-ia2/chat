@@ -252,13 +252,14 @@ class Autonomia::PlanosDeAgente::Cobranca
     ate <= atual.hoje && Gratis.cobra_desde_do(@account, @chave, atual.aceite).nil? ? 'parar.ate_espera' : 'parar.ate_pago'
   end
 
-  # `conteudo`: título, subtítulo, itens e botão. A versão cobre o que a pessoa lê para decidir e a última linha do
-  # registro: um pedido antigo (a nova tentativa de um aceite que chega depois de outra pessoa parar) não desfaz o que
-  # veio depois dele, mesmo com o texto igual; recebe 409 e a janela de agora. A linha do registro fica de fora: a hora
-  # dela muda a cada minuto, e a gravada é a do toque.
+  # `conteudo`: título, subtítulo, itens e botão. A versão cobre a conta (a janela aberta numa não confirma em outra com
+  # o mesmo texto, #3912), o que a pessoa lê para decidir e a última linha do registro: um pedido antigo (a nova
+  # tentativa de um aceite que chega depois de outra pessoa parar) não desfaz o que veio depois dele, mesmo com o texto
+  # igual; recebe 409 e a janela de agora. A linha do registro fica de fora: a hora dela muda a cada minuto, e a gravada
+  # é a do toque.
   def janela(tipo, conteudo, registro, atual)
     ultima = (atual.aceite || atual.parada)&.id
-    versao = "#{VERSAO}:#{tipo}:#{Digest::SHA256.hexdigest([conteudo, ultima].to_json)[0, 16]}"
+    versao = "#{VERSAO}:#{tipo}:#{Digest::SHA256.hexdigest([@account.id, conteudo, ultima].to_json)[0, 16]}"
     conteudo.merge('versao' => versao, 'registro' => registro.call(Time.current), 'registro_do_toque' => registro)
   end
 

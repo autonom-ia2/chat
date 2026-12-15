@@ -13552,8 +13552,8 @@
       "leitura crua sem tipo: omniauth_token"
     ],
     "origem": [
-      "app/controllers/api/v1/accounts/callbacks_controller.rb:35",
-      "app/controllers/api/v1/accounts/callbacks_controller.rb:116"
+      "app/controllers/api/v1/accounts/callbacks_controller.rb:40",
+      "app/controllers/api/v1/accounts/callbacks_controller.rb:130"
     ],
     "sem_corpo": false
   },
@@ -13572,9 +13572,9 @@
       "leitura crua sem tipo: omniauth_token"
     ],
     "origem": [
-      "app/controllers/api/v1/accounts/callbacks_controller.rb:54",
-      "app/controllers/api/v1/accounts/callbacks_controller.rb:116",
-      "app/controllers/api/v1/accounts/callbacks_controller.rb:71"
+      "app/controllers/api/v1/accounts/callbacks_controller.rb:59",
+      "app/controllers/api/v1/accounts/callbacks_controller.rb:130",
+      "app/controllers/api/v1/accounts/callbacks_controller.rb:76"
     ],
     "sem_corpo": false
   },
@@ -13582,26 +13582,30 @@
     "campos": {
       "inbox_name": {},
       "page_access_token": {
+        "max_caracteres": 4096,
         "tipo": "string"
       },
       "page_id": {
-        "tipo": "string"
+        "tipo": "string",
+        "unico": true
       },
       "user_access_token": {
+        "max_caracteres": 4096,
         "tipo": "string"
       }
     },
     "completo": false,
     "controller": "api/v1/accounts/callbacks#register_facebook_page",
-    "modelo": "Inbox",
+    "modelo": "Channel::FacebookPage",
     "motivos": [
       "leitura crua sem tipo: inbox_name (repassada a Current.account.inboxes.create!)"
     ],
     "origem": [
       "app/controllers/api/v1/accounts/callbacks_controller.rb:13",
-      "app/controllers/api/v1/accounts/callbacks_controller.rb:91",
-      "app/controllers/api/v1/accounts/callbacks_controller.rb:89",
-      "app/controllers/api/v1/accounts/callbacks_controller.rb:88",
+      "app/controllers/api/v1/accounts/callbacks_controller.rb:37",
+      "app/controllers/api/v1/accounts/callbacks_controller.rb:105",
+      "app/controllers/api/v1/accounts/callbacks_controller.rb:103",
+      "app/controllers/api/v1/accounts/callbacks_controller.rb:102",
       "app/controllers/api/v1/accounts/callbacks_controller.rb:15",
       "app/controllers/api/v1/accounts/callbacks_controller.rb:14"
     ],
