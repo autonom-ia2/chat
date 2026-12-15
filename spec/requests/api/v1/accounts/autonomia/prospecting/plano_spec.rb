@@ -52,6 +52,17 @@ RSpec.describe 'Autonomia Prospecting: plano', type: :request do
       expect(pedir(:get, 'plano/historico', admin)['historico'].sole).to include('acao' => 'aceitou', 'por' => 'Ana Souza')
     end
 
+    it 'a janela lida numa conta não confirma a cobrança em outra com o mesmo texto (409)', :aggregate_failures do
+      outra = create(:account)
+      Autonomia::PlanosDeAgente.comecar!(account: outra, agente: chave, origem: 'oferta', gratis_desde: Time.current)
+      da_outra = Autonomia::PlanosDeAgente::Cobranca.da_prospeccao(outra, user: admin).estado(administrador: true)
+
+      pedir(:post, 'plano/aceitar', admin, versao: da_outra.dig('janelas', 'aceitar', 'versao'))
+
+      expect(response).to have_http_status(:conflict)
+      expect(Autonomia::AceiteDeAgente.count).to eq(0)
+    end
+
     it 'a função com a Prospecção lê quem resolve, sem janela, e não aceita, não para nem lê o histórico (403)', :aggregate_failures do
       expect(pedir(:get, 'plano', com_a_prospeccao)['payload'])
         .to include('pode_mudar' => false, 'janelas' => {}, 'quem_resolve' => ['Ana Souza'])
