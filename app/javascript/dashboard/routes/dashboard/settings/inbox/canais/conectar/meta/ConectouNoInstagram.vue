@@ -2,9 +2,9 @@
 // #3911 — em Quem atende, o aviso verde "O @perfil conectou" e, para quem entrou com o perfil errado, "Não é este
 // perfil?". A janela explica o que acontece: desfaz o canal que acabou de nascer e abre o Instagram de novo, com a dica
 // de "Trocar de conta" (o login já pede a entrada de novo, mas o aplicativo pode entrar sozinho no último perfil).
-// Só desfaz canal sem conversas: com conversas, o link leva ao suporte em vez de apagar. O canal sai da lista num
-// trabalho em segundo plano; a página só vai para o Instagram depois de o canal sumir, senão a volta com o mesmo perfil
-// reaproveitaria o canal que está sendo apagado.
+// Só desfaz canal sem conversas, e só o administrador (o único que vê todas): com conversas, o link leva ao suporte em
+// vez de apagar. O canal sai da lista num trabalho em segundo plano; a página só vai para o Instagram depois de o canal
+// sumir, senão a volta com o mesmo perfil reaproveitaria o canal que está sendo apagado.
 import { computed, onMounted, ref } from 'vue';
 import { useI18n, I18nT } from 'vue-i18n';
 import { useRoute, useRouter } from 'vue-router';
@@ -14,6 +14,7 @@ import Dialog from 'dashboard/components-next/dialog/Dialog.vue';
 import AvisoDaJornada from '../AvisoDaJornada.vue';
 import BotaoDaJornada from '../BotaoDaJornada.vue';
 import PedirAjudaAEquipe from '../PedirAjudaAEquipe.vue';
+import { useMapGetter } from 'dashboard/composables/store';
 import { perfilDoInstagram } from './metaDaJornada';
 
 const props = defineProps({
@@ -28,6 +29,10 @@ const ti = (chave, valores) => t(`CONECTAR_META.INSTAGRAM.${chave}`, valores);
 const AJUDA = 'CONECTAR_META.INSTAGRAM.AJUDA';
 
 const perfil = computed(() => perfilDoInstagram(props.caixa));
+// A contagem de conversas só vale para quem vê todas: o administrador. Quem apaga canais por uma função personalizada
+// pode não ver as conversas deste canal, e a conta daria zero; para essa pessoa, o link não aparece.
+const papel = useMapGetter('getCurrentRole');
+const podeDesfazer = computed(() => papel.value === 'administrator');
 
 // '' (ainda não sabe) | 'sem' | 'com': se o canal já recebeu conversas. Sem saber, o link não aparece.
 const conversas = ref('');
@@ -39,6 +44,7 @@ const contarConversas = async () => {
   return Number(data?.meta?.all_count || 0);
 };
 onMounted(async () => {
+  if (!podeDesfazer.value) return;
   try {
     conversas.value = (await contarConversas()) ? 'com' : 'sem';
   } catch {

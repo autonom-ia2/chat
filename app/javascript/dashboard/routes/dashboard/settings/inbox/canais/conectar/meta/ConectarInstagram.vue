@@ -64,7 +64,7 @@ onMounted(() => {
   if (daVolta) estado.value = daVolta;
   // O motivo sai do endereço: no F5 a tela volta ao começo, e não ao erro de antes.
   if (errorType || code || route.query.error_message || deNovo)
-    router.replace({ ...route, query: {} });
+    router.replace({ name: route.name, params: route.params, query: {} });
   // "Não é este perfil?" desfez o canal e veio entrar de novo: a página vai direto para o Instagram.
   if (deNovo === '1' && !daVolta && !props.foraDoAr) conectar();
 });

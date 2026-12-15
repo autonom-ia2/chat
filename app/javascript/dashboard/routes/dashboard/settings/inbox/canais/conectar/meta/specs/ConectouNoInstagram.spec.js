@@ -52,10 +52,11 @@ const conversas = quantas =>
   ConversationAPI.meta.mockResolvedValue({
     data: { meta: { all_count: quantas } },
   });
+const estado = {};
 const montar = async () => {
   const wrapper = mount(ConectouNoInstagram, {
     props: { caixa: INSTAGRAM },
-    global: global(criarLoja({}), { Dialog: DialogFalso }),
+    global: global(criarLoja(estado), { Dialog: DialogFalso }),
   });
   await flushPromises();
   return wrapper;
@@ -72,6 +73,7 @@ const desfazer = async wrapper => {
 describe('ConectouNoInstagram', () => {
   beforeEach(() => {
     vi.useFakeTimers();
+    estado.papel = 'administrator';
     replace.mockClear();
     InboxesAPI.delete.mockReset();
     InboxesAPI.get.mockReset();
@@ -93,6 +95,15 @@ describe('ConectouNoInstagram', () => {
     ConversationAPI.meta.mockRejectedValue(new Error('rede'));
     const wrapper = await montar();
     expect(wrapper.find('[data-nao-e-este]').exists()).toBe(false);
+  });
+
+  it('quem não é administrador não vê o desfazer: a contagem dela pode não ver as conversas', async () => {
+    estado.papel = 'agent';
+    conversas(0);
+    const wrapper = await montar();
+    expect(wrapper.text()).toContain('O @lojaexemplo conectou');
+    expect(wrapper.find('[data-nao-e-este]').exists()).toBe(false);
+    expect(ConversationAPI.meta).not.toHaveBeenCalled();
   });
 
   it('desfaz, espera o canal sumir e abre o Instagram de novo', async () => {

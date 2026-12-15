@@ -2,7 +2,7 @@
 // #3911 — a volta do login do Instagram com o canal novo cai em "agentes" (`settings_inboxes_add_agents`, o endereço
 // que o servidor monta). Com conectar_meta_novo ligada e um canal do Instagram, essa volta segue para Quem atende da
 // jornada nova; o resto (outros canais, flag desligada) fica na tela de sempre. Enquanto a conta e o canal não chegam,
-// a tela não decide: a de sempre piscaria antes de ir para a nova.
+// a tela não decide: a de sempre piscaria antes de ir para a nova. Se a conta não vier, fica a de sempre.
 import { computed, onMounted, ref, watchEffect } from 'vue';
 import { useRoute, useRouter } from 'vue-router';
 import { useStore, useMapGetter } from 'dashboard/composables/store';
@@ -24,9 +24,16 @@ const caixa = computed(() => {
   return achada?.id ? achada : null;
 });
 const buscouCanais = ref(!!caixa.value);
+// A conta que não chega (a busca engole a falha) não pode deixar a tela em branco: tentou e não veio, fica a de sempre.
+const buscouConta = ref(contaCarregada.value);
 onMounted(async () => {
   if (!contaCarregada.value)
-    store.dispatch('accounts/get', { silent: true }).catch(() => {});
+    store
+      .dispatch('accounts/get', { silent: true })
+      .catch(() => {})
+      .finally(() => {
+        buscouConta.value = true;
+      });
   if (!caixa.value) {
     await store.dispatch('inboxes/get');
     buscouCanais.value = true;
@@ -37,7 +44,9 @@ const vaiParaAJornada = computed(
   () => ehInstagram(caixa.value) && ligada(FLAG_DA_META)
 );
 const decidiu = computed(
-  () => contaCarregada.value && (caixa.value || buscouCanais.value)
+  () =>
+    (contaCarregada.value || buscouConta.value) &&
+    (caixa.value || buscouCanais.value)
 );
 watchEffect(() => {
   if (decidiu.value && vaiParaAJornada.value)

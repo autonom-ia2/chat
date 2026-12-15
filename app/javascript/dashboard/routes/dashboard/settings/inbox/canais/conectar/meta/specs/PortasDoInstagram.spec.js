@@ -19,7 +19,7 @@ vi.mock('vue-i18n', async () => {
 const { rota, replace, conta } = vi.hoisted(() => ({
   rota: { name: '', params: {}, query: {} },
   replace: vi.fn(),
-  conta: { pausada: false, liberado: true },
+  conta: { pausada: false, liberado: true, assistido: false },
 }));
 vi.mock('vue-router', () => ({
   useRoute: () => rota,
@@ -30,7 +30,10 @@ vi.mock('dashboard/composables/useAccount', async () => {
   return {
     useAccount: () => ({
       isMetaInboxCreationDisabled: computed(() => conta.pausada),
-      isCloudFeatureEnabled: () => conta.liberado,
+      isCloudFeatureEnabled: nome =>
+        nome === 'instagram_assisted_onboarding'
+          ? conta.assistido
+          : conta.liberado,
     }),
   };
 });
@@ -73,6 +76,7 @@ describe('InstagramPorta', () => {
     estado.contaCarregada = true;
     conta.pausada = false;
     conta.liberado = true;
+    conta.assistido = false;
     buscarConta.mockReset();
   });
 
@@ -90,6 +94,13 @@ describe('InstagramPorta', () => {
     expect(wrapper.find('[data-jornada-nova]').attributes('data-fora')).toBe(
       'true'
     );
+  });
+
+  it('com o cadastro assistido (testadores), a tela de sempre, que tem esse caminho', async () => {
+    conta.assistido = true;
+    const wrapper = await montar(InstagramPorta, { sub_page: 'instagram' });
+    expect(wrapper.find('[data-tela-de-sempre]').exists()).toBe(true);
+    expect(wrapper.find('[data-jornada-nova]').exists()).toBe(false);
   });
 
   it('sem a flag, a tela de sempre', async () => {
@@ -116,6 +127,7 @@ describe('InstagramPorta', () => {
 
 describe('AgentesPorta', () => {
   beforeEach(() => {
+    buscarConta.mockReset();
     estado.flags = ['conectar_meta_novo'];
     estado.contaCarregada = true;
     estado.caixas = [INSTAGRAM, { id: 9, channel_type: 'Channel::Api' }];
@@ -141,6 +153,15 @@ describe('AgentesPorta', () => {
 
   it('outro canal, mesmo com a flag: a tela de sempre', async () => {
     const wrapper = await montar(AgentesPorta, { inbox_id: '9' });
+    expect(replace).not.toHaveBeenCalled();
+    expect(wrapper.find('[data-agentes-de-sempre]').exists()).toBe(true);
+  });
+
+  it('a conta que não chega: a tela de sempre, nunca a tela em branco', async () => {
+    // Sem a conta, a loja não tem as flags dela.
+    estado.contaCarregada = false;
+    estado.flags = [];
+    const wrapper = await montar(AgentesPorta, { inbox_id: '61' });
     expect(replace).not.toHaveBeenCalled();
     expect(wrapper.find('[data-agentes-de-sempre]').exists()).toBe(true);
   });

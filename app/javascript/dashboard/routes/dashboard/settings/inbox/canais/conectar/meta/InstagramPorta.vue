@@ -20,8 +20,14 @@ const contaCarregada = computed(
   () => !!getAccount.value(Number(route.params.accountId))?.features
 );
 const ligada = useFlagLigada();
-const nova = computed(() => ligada(FLAG_DA_META));
 const { isMetaInboxCreationDisabled, isCloudFeatureEnabled } = useAccount();
+// Com o cadastro assistido (instagram_assisted_onboarding), a conta entra como testadora do aplicativo: esse caminho só
+// existe na tela de sempre, que continua sendo a dela.
+const nova = computed(
+  () =>
+    ligada(FLAG_DA_META) &&
+    !isCloudFeatureEnabled(FEATURE_FLAGS.INSTAGRAM_ASSISTED_ONBOARDING)
+);
 // As mesmas condições da tela de sempre (`channels/Instagram.vue`).
 const foraDoAr = computed(
   () =>
