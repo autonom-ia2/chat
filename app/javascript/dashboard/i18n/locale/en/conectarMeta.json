@@ -100,7 +100,7 @@
         "NAO_DESFEZ_TEXTO": "{perfil} is still connected. Try again or ask support for help.",
         "TENTAR": "Try again",
         "TEM_CONVERSAS": "{perfil} already got conversations here",
-        "TEM_CONVERSAS_TEXTO": "It already has conversations here. To keep them, the switch is not done on this screen: support switches it for you.",
+        "TEM_CONVERSAS_TEXTO": "To keep the conversations, support makes the switch for you.",
         "FECHAR": "Close",
         "DEMORANDO": "This is taking longer than usual. You can wait here: the screen moves on by itself when it is done.",
         "AINDA": "The connection is still being undone",

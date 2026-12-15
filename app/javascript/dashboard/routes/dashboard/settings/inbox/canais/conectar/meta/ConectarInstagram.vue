@@ -320,27 +320,6 @@ const apoio = computed(() => {
       </AvisoDaJornada>
 
       <template v-if="!naoConecta && noComeco">
-        <AvisoDaJornada
-          v-if="jaConectados.length"
-          data-ja-tem
-          tom="azul"
-          icone="i-lucide-info"
-          :titulo="
-            jaConectados.length === 1
-              ? ti('INICIO.JA_TEM', { perfil: perfisJaConectados })
-              : ti('INICIO.JA_TEM_VARIOS', { perfis: perfisJaConectados })
-          "
-          :texto="ti('INICIO.JA_TEM_TEXTO')"
-        >
-          <template v-if="jaConectados.length === 1" #acoes>
-            <BotaoDaJornada
-              data-ver-o-canal
-              secundario
-              :para="canalJaConectado"
-              :rotulo="ti('INICIO.VER_CANAL')"
-            />
-          </template>
-        </AvisoDaJornada>
         <p class="m-0 text-lg font-medium leading-relaxed text-n-slate-12">
           {{ ti('INICIO.QUEM') }}
         </p>
@@ -448,6 +427,36 @@ const apoio = computed(() => {
         >
           {{ ti('INICIO.DE_NOVO') }}
         </p>
+        <!-- Já há um Instagram aqui: uma nota depois do botão, e não um aviso antes dele. O servidor não duplica o canal,
+             então ela só informa; o botão continua sendo a única coisa a fazer, como no começo de quem não tem. -->
+        <div
+          v-if="jaConectados.length"
+          data-ja-tem
+          class="flex items-start gap-2 text-base text-n-slate-11"
+        >
+          <span
+            class="i-lucide-info size-5 shrink-0 mt-0.5"
+            aria-hidden="true"
+          />
+          <p class="m-0 leading-relaxed">
+            <strong class="font-semibold text-n-slate-12">
+              {{
+                jaConectados.length === 1
+                  ? ti('INICIO.JA_TEM', { perfil: perfisJaConectados })
+                  : ti('INICIO.JA_TEM_VARIOS', { perfis: perfisJaConectados })
+              }}.
+            </strong>
+            {{ ti('INICIO.JA_TEM_TEXTO') }}
+            <router-link
+              v-if="jaConectados.length === 1"
+              :to="canalJaConectado"
+              data-ver-o-canal
+              class="font-semibold underline rounded text-n-blue-11 underline-offset-4 hover:text-n-blue-12 focus-visible:outline focus-visible:outline-2 focus-visible:outline-n-blue-11"
+            >
+              {{ ti('INICIO.VER_CANAL') }}
+            </router-link>
+          </p>
+        </div>
       </template>
     </section>
   </MolduraDaJornada>

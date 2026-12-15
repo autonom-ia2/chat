@@ -215,5 +215,7 @@ describe('ConectouNoInstagram', () => {
     await desfazer(wrapper);
     expect(passo(wrapper)).toBe('nao-desfez');
     expect(InboxesAPI.get).not.toHaveBeenCalled();
+    // A janela não tem X: "Ficar com este" continua sendo a saída depois do erro.
+    expect(wrapper.find('[data-ficar]').exists()).toBe(true);
   });
 });

@@ -292,8 +292,9 @@ const desfazer = async () => {
             :caixa="caixa"
             discreto
           />
+          <!-- Sem o X na janela: "Ficar com este" é a saída também depois do erro. -->
           <BotaoDaJornada
-            v-else-if="passo !== 'desfazendo'"
+            v-if="passo !== 'desfazendo'"
             data-ficar
             secundario
             :rotulo="ti('TROCA.FICAR')"

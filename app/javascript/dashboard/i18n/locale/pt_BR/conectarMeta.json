@@ -100,7 +100,7 @@
         "NAO_DESFEZ_TEXTO": "O {perfil} continua conectado. Tente de novo ou peça ajuda ao suporte.",
         "TENTAR": "Tentar de novo",
         "TEM_CONVERSAS": "O {perfil} já recebeu conversas aqui",
-        "TEM_CONVERSAS_TEXTO": "Ele já tem conversas aqui. Para elas ficarem guardadas, a troca não é feita por esta tela: o suporte troca para você.",
+        "TEM_CONVERSAS_TEXTO": "Para as conversas ficarem guardadas, o suporte faz a troca para você.",
         "FECHAR": "Fechar",
         "DEMORANDO": "Está demorando mais que o normal. Pode esperar aqui: a tela segue sozinha quando terminar.",
         "AINDA": "A conexão ainda está sendo desfeita",
