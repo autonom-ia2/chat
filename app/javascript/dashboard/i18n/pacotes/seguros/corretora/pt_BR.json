@@ -736,11 +736,7 @@
         }
       },
       "WHATSAPP": {
-        "EMBEDDED_SIGNUP": {
-          "ACCESS_REQUEST": {
-            "USE_CASE_PLACEHOLDER": "Por exemplo: somos uma corretora de seguros e usamos o WhatsApp para mandar cotações, tirar dúvidas de apólice e acompanhar renovações."
-          }
-        }
+        "EMBEDDED_SIGNUP": {}
       },
       "EMAIL_CHANNEL": {
         "EMAIL": {

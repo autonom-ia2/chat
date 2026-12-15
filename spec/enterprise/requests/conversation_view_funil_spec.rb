@@ -68,4 +68,14 @@ RSpec.describe 'conversation_view com acesso por funil', type: :request do
     end.not_to change(Crm::BookingInvite, :count)
     expect(response).to have_http_status(:unauthorized)
   end
+
+  # #3617: o aviso (sino) segue o funil, como a lista e o link.
+  it 'só deixa disponível o aviso da conversa do funil dela' do
+    da_venda = conversa_no_funil(vendas, 'Venda')
+    do_sinistro = conversa_no_funil(sinistro, 'Sinistro')
+
+    ids = NotificationFinder.new(leitora, account).accessible_conversation_ids([da_venda.id, do_sinistro.id])
+
+    expect(ids).to contain_exactly(da_venda.id)
+  end
 end

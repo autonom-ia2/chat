@@ -53,7 +53,11 @@ module Redis::SecureStorage
         # Derive a proper 32-byte key from secret_key_base
         key_generator = ActiveSupport::KeyGenerator.new(Rails.application.secret_key_base)
         key = key_generator.generate_key('redis_secure_storage', 32)
-        ActiveSupport::MessageEncryptor.new(key, cipher: 'aes-256-gcm')
+        # Fork (upgrade 4.20.3, #3617): grava em JSON; o que foi gravado antes (Marshal, até 6 h no Redis) ainda é lido,
+        # pelo mesmo leitor seguro das assinaturas (ActiveStorageLegacyMessageReader, sem Marshal.load).
+        ActiveSupport::MessageEncryptor.new(key, cipher: 'aes-256-gcm').tap do |encryptor|
+          encryptor.rotate(serializer: ActiveStorageLegacyMessageReader)
+        end
       end
     end
 

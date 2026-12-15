@@ -5,7 +5,13 @@ class Public::Api::V1::CsatSurveyController < PublicController
   def show; end
 
   def update
-    render json: { error: 'You cannot update the CSAT survey after 14 days' }, status: :unprocessable_entity and return if check_csat_locked
+    if @message.csat_survey_expired?
+      # Fork (#3617): a página é do cliente; o aviso sai no idioma da conta, não no padrão do servidor.
+      error = I18n.with_locale(@message.account.locale) do
+        I18n.t('errors.csat_survey.expired', count: @message.inbox.csat_response_window_days)
+      end
+      render json: { error: error }, status: :unprocessable_entity and return
+    end
 
     @message.update!(message_update_params[:message])
   end
@@ -24,9 +30,5 @@ class Public::Api::V1::CsatSurveyController < PublicController
 
   def message_update_params
     params.permit(message: [{ submitted_values: [:name, :title, :value, { csat_survey_response: [:feedback_message, :rating] }] }])
-  end
-
-  def check_csat_locked
-    (Time.zone.now.to_date - @message.created_at.to_date).to_i > 14
   end
 end

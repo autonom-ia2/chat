@@ -1516,6 +1516,7 @@
   enabled: false
   premium: true
   column: feature_flags_ext_2
+  deprecated: true
 # Upgrade Chatwoot 4.20.1 (#3120): as 2 flags novas do upstream também vêm na feature_flags_ext_1 (posições 16–17, do
 # fork). Aqui ficam na feature_flags_ext_2, posições 59–60, logo depois das da 4.19.1. Sobram 3 posições na ext_2; a
 # próxima flag do fork que não couber vai para a feature_flags_ext_3 (já criada no #3119).
@@ -1719,11 +1720,20 @@
   display_name: Agentes de IA › consultar o histórico do cliente sob demanda
   enabled: false
   column: feature_flags_ext_3
+# Upgrade Chatwoot 4.20.3 (#3617): ordenar a lista de conversas pela última mensagem (upstream #16805). O upstream põe
+# a flag na feature_flags_ext_1, que no fork está cheia (63, boot com ArgumentError). Aqui fica na posição 17 da
+# feature_flags_ext_3 (1 << 16 = 65536), logo depois da memoria_sob_demanda; a Orquestração confirma a posição antes do
+# merge. Nasce DESLIGADA (o upstream liga): as conversas que já existem têm last_message_at vazio até rodar
+# Migration::BackfillConversationLastMessageAtJob na conta; com a flag ligada antes disso, elas iriam para o fim da lista.
+- name: last_message_sort
+  display_name: Sort conversations by last message
+  enabled: false
+  column: feature_flags_ext_3
 # #3912 PR 2 Prospecção como oferta: com a flag, quem administra a conta sem a Prospecção vê "Quero testar grátis" no
 # menu (7 dias grátis; depois, R$ 47,00 por mês só com o OK, cobrado como a Cotação). Desligada: a Prospecção continua só
 # pela marca do super admin, como antes. Sem migration. Nasce desligada; ligar é decisão do Rodrigo, conta a conta, pela
-# Orquestração, e só depois do PR 3 (a pausa no fim dos dias grátis). Posição 17 da feature_flags_ext_3
-# (1 << 16 = 65536), depois da memoria_sob_demanda; a Orquestração confirma a posição antes do merge.
+# Orquestração, e só depois do PR 3 (a pausa no fim dos dias grátis). Posição 18 da feature_flags_ext_3
+# (1 << 17 = 131072), depois da last_message_sort; a Orquestração confirma a posição antes do merge.
 - name: prospeccao_oferta
   display_name: Prospecção › oferta com dias grátis e aceite
   enabled: false
