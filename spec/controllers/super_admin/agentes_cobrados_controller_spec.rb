@@ -165,7 +165,8 @@ RSpec.describe 'Super Admin Agentes cobrados', type: :request do
         end
       end
 
-      it 'liberar e tirar a liberação mexem na marca e no plano juntos' do
+      it 'liberar e tirar a liberação de um plano começado mexem na marca e no plano juntos' do
+        post "/super_admin/accounts/#{account.id}/agentes_cobrados/prospeccao/comecar"
         post "/super_admin/accounts/#{account.id}/agentes_cobrados/prospeccao/liberar"
         expect(Autonomia::Prospecting::Config.marca?(account.reload)).to be(true)
         expect(Autonomia::PlanoDeAgente.de(account, 'prospeccao')).to have_attributes(liberado: true, origem: 'super_admin')
@@ -175,9 +176,10 @@ RSpec.describe 'Super Admin Agentes cobrados', type: :request do
         expect(Autonomia::PlanoDeAgente.de(account, 'prospeccao').liberado?).to be(false)
       end
 
-      it 'a marca sem plano: tirar a liberação avisa que a Prospecção sai da conta' do
+      it 'a marca sem plano: o selo diz liberada, e tirar a liberação avisa que a Prospecção sai da conta' do
         Autonomia::Prospecting::Config.enable_for!(account)
 
+        expect(cartao('prospeccao').at_css('[data-situacao]').text).to include(I18n.t("#{i18n}.situacoes.liberado"))
         expect(pagina.at_css('dialog#tirar_liberacao-prospeccao').text).to include(I18n.t("#{i18n}.prospeccao.tirar_liberacao.cotacao_sai"))
       end
     end

@@ -7,9 +7,9 @@
         <p class="font-medium">Autonomia Prospecting</p>
         <p>
           Controls whether the Prospecção menu and account-scoped prospecting endpoints are enabled for this account.
-          Enabled also means free of charge (#3912). Disabling an account that has a Prospecção plan keeps the page and
-          makes it follow the plan (free days, paused new searches and the OK to pay); without a plan, Prospecção leaves
-          the account.
+          Enabled also means free of charge (#3912). Disabling removes Prospecção from the account, as before, unless the
+          account started a Prospecção plan (the offer or "Começar plano"): then it follows that plan (free days, paused
+          new searches and the OK to pay).
         </p>
         <p>Current status: <strong><%= enabled ? 'Enabled' : 'Disabled' %></strong></p>
       </div>

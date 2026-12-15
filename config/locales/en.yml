@@ -2390,7 +2390,7 @@ en:
           parou: 'Stopped, searches until %{dia}'
         comecar:
           pausado: 'New searches stay paused until the account administrator accepts.'
-          nao_contratou: 'Prospecting opens for the account now, and the free days count from today. After that, new searches pause until the administrator accepts.'
+          nao_contratou: 'Prospecting opens for the account with the plan, and the free days count from today. After that, new searches pause until the administrator accepts.'
         liberar:
           texto: 'The account stops paying for Prospecting, and new searches never pause. The saved price stays in the plan for when the release ends.'
           volta: 'New searches, paused today, come back right away.'

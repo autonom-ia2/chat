@@ -78,8 +78,8 @@ RSpec.describe Autonomia::PlanoDeAgente do
       # comecar do super admin grava o começo dos dias: Gratis.inicio, ou agora na Cotação que já tem o agente (revisado
       # #3804 e #3719 PR 3c). A oferta da Cotação grava agora só quando a conta já tem o agente; o saiu_do_zero? da
       # Cotação compara com o próprio plano (Gratis.inicio_do_zero), então começar não parece saída do 0 (#3719 PR 3c).
-      # A Prospecção (#3912) não tem agente: a liberação grava sem começo, o "Começar" do super admin grava agora, e o
-      # saiu_do_zero? dela compara com a criação do plano (Gratis.inicio_do_zero).
+      # A Prospecção (#3912) não tem agente: as contas atuais gravam sem começo, o "Começar" do super admin grava agora, e
+      # o saiu_do_zero? dela compara com a criação do plano (Gratis.inicio_do_zero).
       conhecidos = %w[
         app/controllers/api/v1/accounts/autonomia/insurance/oferta_controller.rb
         app/controllers/super_admin/agentes_cobrados_controller.rb
@@ -92,7 +92,6 @@ RSpec.describe Autonomia::PlanoDeAgente do
         app/services/autonomia/planos_de_agente/cobranca.rb
         app/services/autonomia/planos_de_agente/contas_atuais.rb
         app/services/autonomia/planos_de_agente/saida_do_zero.rb
-        app/services/autonomia/prospecting/liberacao.rb
       ]
       falam = Dir.glob(Rails.root.join('{app,lib,enterprise}/**/*.{rb,rake}'))
                  .select { |arquivo| File.read(arquivo).include?('gratis_desde') }
@@ -123,10 +122,11 @@ RSpec.describe Autonomia::PlanoDeAgente do
         expect(saiu?).to be(false)
       end
 
-      # #3912: a Prospecção, sem agente. A liberação grava sem começo; o "Começar" do super admin grava agora.
-      it 'Prospecção: liberação e começar não parecem saída do 0' do
+      # #3912: a Prospecção, sem agente. As contas atuais gravam sem começo; o "Começar" do super admin grava agora.
+      it 'Prospecção: contas atuais e começar não parecem saída do 0' do
         prospeccao = 'prospeccao'
-        Autonomia::Prospecting::Liberacao.mudar!(conta, true)
+        conta.update!(internal_attributes: { 'autonomia_prospecting_enabled' => true })
+        Autonomia::PlanosDeAgente::ContasAtuais.new.aplicar!
         plano = described_class.de(conta, prospeccao)
         expect(plano.gratis_desde).to be_nil
         expect(plano.saiu_do_zero?(gratis.inicio_do_zero(conta, prospeccao, plano), gratis.fuso_da_conta(conta))).to be(false)

@@ -31,7 +31,7 @@ Na página da conta, a aba **Agentes cobrados** mostra o plano de cada agente: p
 - **Começar plano a R$ X:** grava o plano com o preço que vale pela regra de hoje. A conta que nunca contratou pega o da instalação; a que já usava, o padrão.
 - **Liberar sem cobrança / Tirar a liberação:** o mesmo caminho do campo da conta (marca e plano juntos). Liberar uma conta pausada traz o agente de volta na hora. Tirar a liberação pode pausar na hora, se os dias grátis já acabaram sem aceite.
 - **Parar a cobrança:** a mesma janela que o administrador da conta vê. A linha do registro grava "Super admin: nome · e-mail", e o cliente vê esse nome no histórico dele.
-- O Agente de Cotação tem também o bloqueio. A Prospecção (#3912) tem as mesmas ações; liberar e tirar a liberação passam pela marca da Prospecção (`Prospecting::Liberacao`), a mesma do botão da conta.
+- O Agente de Cotação tem também o bloqueio. A Prospecção (#3912) tem as mesmas ações; liberar e tirar a liberação passam pela marca da Prospecção (`Prospecting::Liberacao`), a mesma do botão da conta. Tirar a liberação de uma conta sem plano, ou só com o plano `legado` das contas atuais, tira a Prospecção da conta, como antes; com um plano começado (oferta ou "Começar plano"), a conta passa a seguir o plano.
 
 ## Quando usar o SQL abaixo
 

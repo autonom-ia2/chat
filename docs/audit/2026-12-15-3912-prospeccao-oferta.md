@@ -16,11 +16,12 @@ sistema de plano ou cobrança.
 
 - **PR 1.** A chave do plano é `prospeccao`. Sem agente, o começo dos dias é o do plano (`gratis_desde`, ou a criação
   dele no plano liberado das contas atuais); sem plano, os dias não contam. A marca do super admin
-  (`autonomia_prospecting_enabled`) passa a ser também a liberação sem cobrança, como a da Cotação, e é espelhada no
-  plano por `Prospecting::Liberacao` (botão da conta e aba "Agentes cobrados").
-  - Efeito no super admin: desligar a Prospecção de uma conta que tem plano deixa a conta seguindo o plano (dias grátis,
-    pausa das buscas novas, OK) em vez de tirar a página. Sem plano, ela sai da conta como antes. É o mesmo desenho da
-    Cotação, que tem o bloqueio para tirar na hora; a Prospecção ainda não tem bloqueio (fora deste trabalho).
+  (`autonomia_prospecting_enabled`) passa a ser também a liberação sem cobrança, como a da Cotação; o plano acompanha
+  por `Prospecting::Liberacao` (botão da conta e aba "Agentes cobrados").
+  - Ligar a marca não cria plano (a marca basta). Tirar a marca de uma conta sem plano, ou só com o plano `legado` sem
+    aceite, apaga esse plano e tira a Prospecção da conta, como antes do #3912 (achado do /code-review: senão o
+    "Disable" do super admin deixaria a conta em pausa em vez de tirar a página). Com um plano começado (oferta ou
+    "Começar plano"), só a liberação sai e a conta segue o plano.
   - As contas atuais: a tarefa `autonomia:planos_de_agente:contas_atuais` grava o plano `legado` liberado. Em produção,
     o SQL do runbook `docs/runbooks/cobranca-dos-agentes.md` (prévia só leitura e gravação em `BEGIN` sem `COMMIT`),
     pela Orquestração, com o OK do Rodrigo.

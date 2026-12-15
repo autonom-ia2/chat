@@ -1201,7 +1201,7 @@ pt_BR:
           parou: 'Parou, busca até %{dia}'
         comecar:
           pausado: 'As buscas novas continuam pausadas até o administrador da conta aceitar.'
-          nao_contratou: 'A Prospecção abre para a conta agora, e os dias grátis contam de hoje. Depois, as buscas novas pausam até o administrador aceitar.'
+          nao_contratou: 'A Prospecção abre para a conta com o plano, e os dias grátis contam de hoje. Depois, as buscas novas pausam até o administrador aceitar.'
         liberar:
           texto: 'A conta para de pagar a Prospecção, e as buscas novas nunca pausam. O preço gravado fica no plano para quando a liberação sair.'
           volta: 'As buscas novas, hoje pausadas, voltam na hora.'

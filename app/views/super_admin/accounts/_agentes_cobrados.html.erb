@@ -45,7 +45,7 @@
     <%
       selo, tom = if bloqueada_em
                     [texto.("situacoes.bloqueada", dia: dia.call(bloqueada_em.in_time_zone(fuso))), :danger]
-                  elsif cartao.liberado? && tem_sem_plano
+                  elsif cartao.liberado? && (tem_sem_plano || prospeccao)
                     [texto.("situacoes.liberado"), :accent]
                   elsif tem_sem_plano
                     [texto.("situacoes.tem_sem_plano"), :neutral]
@@ -224,7 +224,7 @@
       end
       efeito_de_tirar = if cartao.sem_liberacao.nil?
                           nil
-                        elsif (cotacao || prospeccao) && plano.nil?
+                        elsif (cotacao && plano.nil?) || (prospeccao && Autonomia::Prospecting::Liberacao.sai_ao_tirar?(account))
                           texto.("tirar_liberacao.cotacao_sai")
                         else
                           efeito_do_estado.call(cartao.sem_liberacao, "tirar_liberacao")
