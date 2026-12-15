@@ -1949,6 +1949,12 @@
     "CANAL_SUMIU": {
       "TITULO": "This channel no longer exists",
       "TEXTO": "It may have been deleted. Here are your channels."
+    },
+    "SO_VER_ADICIONAR": {
+      "TITULO": "Adding or connecting channels is for whoever manages the channels",
+      "TEXTO": "You can see the channels, but not add them. Ask {nomes}: whoever manages connects the channel and gets everything ready.",
+      "TEXTO_SEM_NOMES": "You can see the channels, but not add them. Ask whoever manages the account: they connect the channel and get everything ready.",
+      "FECHAR": "Close the notice"
     }
   }
 }

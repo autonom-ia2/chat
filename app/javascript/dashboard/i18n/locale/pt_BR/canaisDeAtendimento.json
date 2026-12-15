@@ -1949,6 +1949,12 @@
     "CANAL_SUMIU": {
       "TITULO": "Esse canal não existe mais",
       "TEXTO": "Ele pode ter sido apagado. Aqui estão os seus canais."
+    },
+    "SO_VER_ADICIONAR": {
+      "TITULO": "Adicionar ou conectar canais é com quem administra os canais",
+      "TEXTO": "Você pode ver os canais, mas não adicionar. Peça a {nomes}: quem administra conecta o canal e deixa tudo pronto.",
+      "TEXTO_SEM_NOMES": "Você pode ver os canais, mas não adicionar. Peça a quem administra a conta: essa pessoa conecta o canal e deixa tudo pronto.",
+      "FECHAR": "Fechar o aviso"
     }
   }
 }

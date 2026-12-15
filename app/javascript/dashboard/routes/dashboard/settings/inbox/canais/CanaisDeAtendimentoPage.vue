@@ -40,9 +40,11 @@ const router = useRouter();
 const route = useRoute();
 // #3793 PR 7: um link antigo (renovar a chave de uma caixa apagada) traz a pessoa para cá; a lista diz por quê.
 // O aviso fica na tela, e o endereço perde o pedido: recarregar não mostra de novo.
-const canalSumiu = ref(route.query.aviso === 'canal-sumiu');
+// #3910: quem só vê os canais e abriu um endereço de adicionar ou conectar chega com `aviso=so-ver`, e lê a quem pedir.
+const avisoDoEndereco = route.query.aviso;
+const canalSumiu = ref(avisoDoEndereco === 'canal-sumiu');
 onMounted(() => {
-  if (!canalSumiu.value) return;
+  if (!['canal-sumiu', 'so-ver'].includes(avisoDoEndereco)) return;
   const { aviso, ...resto } = route.query;
   router.replace({ query: resto });
 });
@@ -54,6 +56,7 @@ const uiFlags = useMapGetter('inboxes/getUIFlags');
 // Mexer nos canais (adicionar, apagar, reconectar o WhatsApp do celular): o administrador ou inbox_manage. Quem só vê
 // (inbox_view) não tem botão: o cartão diz a quem pedir.
 const podeMexer = useCanManage('inbox_manage');
+const soVer = ref(avisoDoEndereco === 'so-ver' && !podeMexer.value);
 const podeConectar = usePermissionGranted('inbox_manage');
 // Entrar de novo num canal que pediu login, o WhatsApp oficial inclusive: integration_manage, como o servidor pede para
 // reautorizar uma caixa que já existe. Sem o provider_config o login do oficial segue o cadastro incorporado (#3669, C1).
@@ -446,6 +449,31 @@ const pedirApagar = (caixa, conserto) =>
         :titulo="$t('CANAIS_DE_ATENDIMENTO.CANAL_SUMIU.TITULO')"
         :texto="$t('CANAIS_DE_ATENDIMENTO.CANAL_SUMIU.TEXTO')"
       />
+      <div v-if="soVer" class="relative">
+        <AvisoDaJornada
+          data-so-ver
+          tom="azul"
+          icone="i-lucide-lock"
+          class="pe-14"
+          :titulo="$t('CANAIS_DE_ATENDIMENTO.SO_VER_ADICIONAR.TITULO')"
+          :texto="
+            quemResolveNaConta
+              ? $t('CANAIS_DE_ATENDIMENTO.SO_VER_ADICIONAR.TEXTO', {
+                  nomes: quemResolveNaConta,
+                })
+              : $t('CANAIS_DE_ATENDIMENTO.SO_VER_ADICIONAR.TEXTO_SEM_NOMES')
+          "
+        />
+        <button
+          type="button"
+          data-fechar-so-ver
+          class="absolute grid rounded-lg top-2 end-2 place-items-center size-11 text-n-slate-11 hover:bg-n-alpha-2 focus-visible:outline focus-visible:outline-2 focus-visible:outline-n-blue-11"
+          :aria-label="$t('CANAIS_DE_ATENDIMENTO.SO_VER_ADICIONAR.FECHAR')"
+          @click="soVer = false"
+        >
+          <span class="i-lucide-x size-5" aria-hidden="true" />
+        </button>
+      </div>
 
       <section
         data-seus-canais
