@@ -463,6 +463,9 @@ en:
       ia_da_conta: 'Account AI'
       ia_da_conta_ligacao: '%{agente} stopped answering calls'
       cotacao_plano: 'Quote Agent'
+      site_no_ar: 'Your chat is live on %{site}'
+    site_no_ar:
+      corpo: '%{titulo}: tap here and check who will answer.'
     cotacao_plano:
       sem_nome: 'your Quote Agent'
       ultimo_dia: "%{agente}'s last free day. To keep answering tomorrow, tap here and on \"OK, I want to continue\"."

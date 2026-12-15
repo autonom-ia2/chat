@@ -47,6 +47,27 @@ RSpec.describe 'Notifications API', type: :request do
         expect(aviso['push_message_body']).to include('OpenAI')
         expect(response.body).not_to include('sk-da-conta')
       end
+
+      # #3931: o aviso do chat no ar tem o canal como ator; apagar o canal leva o aviso e a lista segue abrindo.
+      it 'lists the website chat live notice, and keeps working after the channel is deleted' do
+        web_widget = create(:channel_widget, account: account)
+        inbox = web_widget.inbox
+        create(:notification, account: account, user: admin, notification_type: :site_no_ar, primary_actor: web_widget,
+                              meta: { 'site' => 'loja.com.br' })
+
+        get "/api/v1/accounts/#{account.id}/notifications", headers: admin.create_new_auth_token, as: :json
+        expect(response.parsed_body['data']['payload'].first).to include(
+          'notification_type' => 'site_no_ar', 'primary_actor_type' => 'Channel::WebWidget',
+          'primary_actor' => { 'id' => web_widget.id, 'inbox_id' => inbox.id },
+          'push_message_title' => 'Your chat is live on loja.com.br',
+          'push_message_body' => 'Your chat is live on loja.com.br: tap here and check who will answer.'
+        )
+
+        inbox.destroy!
+        get "/api/v1/accounts/#{account.id}/notifications", headers: admin.create_new_auth_token, as: :json
+        expect(response).to have_http_status(:success)
+        expect(response.parsed_body['data']['payload'].pluck('id')).to eq([notification2.id, notification1.id])
+      end
     end
 
     context 'when an agent can no longer access a conversation' do

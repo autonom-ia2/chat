@@ -58,6 +58,9 @@ class Channel::WebWidget < ApplicationRecord
   validates :bubble_type, inclusion: { in: BUBBLE_TYPES }
   validates :launcher_title, length: { maximum: LAUNCHER_TITLE_MAX_LENGTH }
   has_many :portals, foreign_key: 'channel_web_widget_id', dependent: :nullify, inverse_of: :channel_web_widget
+  # #3931 — o aviso "o chat está no ar" tem o canal como ator: sem o canal, ele não tem o que abrir, e a lista de avisos da
+  # pessoa dá erro.
+  has_many :notifications, as: :primary_actor, dependent: :delete_all
 
   has_secure_token :website_token
   has_secure_token :hmac_token
@@ -74,6 +77,11 @@ class Channel::WebWidget < ApplicationRecord
 
   def name
     'Website'
+  end
+
+  # O que o aviso do sino precisa para abrir o canal (#3931).
+  def push_event_data
+    { id: id, inbox_id: inbox&.id }
   end
 
   def web_widget_script
