@@ -124,7 +124,10 @@ Validação local do PR 2: rubocop sem ofensas nos arquivos tocados; `check-fork
 
 - As linhas do PR são as mesmas 1.475 do head revisado (`f7acd88031`); a main só trouxe o que estava em volta.
 - /code-review high: 1 achado, corrigido. O Guia respondia "Quero testar grátis" a quem pedia para continuar ou parar a cobrança; o texto agora cobre os três, como o da Cotação.
-- Codex (cortado pelo limite de tempo, sem a lista final): simulou duas corridas na troca de conta sem recarregar a página. O trocador de conta do painel recarrega, então elas pedem uma volta de vários passos no histórico do navegador.
+- Codex, rodada 1 (cortada pelo limite de tempo, sem a lista final): simulou duas corridas na troca de conta sem recarregar a página. O trocador de conta do painel recarrega, então elas pedem uma volta de vários passos no histórico do navegador.
   - A janela aberta numa conta confirmava a cobrança em outra com o mesmo texto. Corrigido no servidor: a versão da janela leva a conta, e a outra recebe 409.
   - A busca recusada que responde depois da troca pode ser refeita na conta nova. Fica registrada, sem conserto: não mistura dados nem cobrança.
 - O relatório da cobrança do mês lê todos os aceites, e a Prospecção entra sem mudança.
+- Codex, rodada 2, só leitura: nada de permissão, de conta `legado` nem na versão da janela. Quatro achados fora deste PR:
+  - três casos de borda do relatório da cobrança do mês, anteriores ao #3912 e comuns à Cotação: Issue #3942;
+  - sugerir e escolher a cidade continua chamando o Google na pausa. Fica assim: a decisão 3 pausa só a busca nova, e a pessoa precisa do lugar escolhido para o OK refazer a busca.
