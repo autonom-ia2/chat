@@ -40,3 +40,12 @@ Cinco achados no commit `f907c456af`, todos tratados antes do primeiro push:
 3. Médio. O spec do formulário de preços esperava três agentes nos erros: entrou a linha da Prospecção.
 4. Baixo. O selo "Ainda não começou" na conta liberada só pela marca: já corrigido no `50c395e937`.
 5. Baixo. Começar o plano com o preço da instalação em 0 prometia pausa: a janela diz agora que nada é cobrado e as buscas nunca pausam.
+
+## PR 1: queda na fila de merge (15/12)
+
+- O PR caiu duas vezes na fila, no `inbox_spec` (contagem de auditorias: 3 em vez de 1). Não era código da Prospecção.
+- Causa: `spec/builders/messages/instagram/message_builder_spec.rb`, que chegou com o Chatwoot 4.20.3, roda sem a transação de
+  teste e apagava as caixas, mas não as 2 auditorias delas. Os testes novos deste PR mudaram a divisão das partes da CI, e ele passou a
+  rodar antes do `inbox_spec`.
+- Conserto: o teste do Instagram apaga as auditorias que criou, e o `inbox_spec` conta só as da própria caixa na criação.
+- Validação: rubocop sem ofensas. rspec só na CI.
