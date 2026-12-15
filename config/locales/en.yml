@@ -1041,6 +1041,7 @@ en:
         seguro_proposta: 'The renewal proposal is only sent to the client on screen, with the Send button of the policy renewal.'
         plano_do_contratado: "Continuing or stopping the charge of a ready-made agent is only done on screen, by whoever manages the account: Agents › open the agent › the banner at the top."
         plano_da_cotacao: 'Trying it free, continuing or stopping billing for the Quote Agent is done only on screen, by whoever manages the account: Quoting › the banner at the top.'
+        plano_da_prospeccao: 'Trying Prospecting for free is done only on screen, by whoever manages the account: Prospecting in the side menu › Try it free.'
         acesso_da_seguradora: "The insurer login of a ready-made agent is only saved on screen, so the password never goes through this chat: Agents › open the agent › insurer login."
         comissao_do_contratado: 'The commission of a ready-made agent is only changed on screen, by the account admin: Agents › open the agent › commission.'
       admin_only: 'Only an account admin can do this.'
@@ -1315,6 +1316,7 @@ en:
         aviso_mudou: 'The price, the dates or the situation changed while the window was open. Check it again before confirming.'
         liberado: 'This account is already released at no charge. There is nothing to confirm.'
         nada_a_parar: 'There is no confirmed charge to stop.'
+        oferta_mudou: 'The price or the free days changed while the page was open. Nothing was saved. Check them and tap again.'
     # #3211 — the ready-made agent hired from the catalog.
     contratados:
       acesso_pendente: 'This agent can only answer after its insurer login is checked. Save the insurer login on the agent page and wait for the check.'

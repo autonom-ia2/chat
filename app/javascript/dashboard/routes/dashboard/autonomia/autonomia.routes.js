@@ -7,13 +7,22 @@ import {
   INSURANCE_PERMISSIONS,
 } from 'dashboard/constants/permissions.js';
 import store from 'dashboard/store';
-import { contaDaRota, ensureProspectingEnabled } from './contaDaRota';
+import {
+  contaDaRota,
+  ensureOfertaDaProspeccao,
+  ensureProspectingEnabled,
+  papelNaConta,
+} from './contaDaRota';
 import { cotacaoAbre } from './insurance/cotacaoAbre';
 import { painelDesempenhoLigado } from './agentes/composables/usePainelDesempenho';
 import { FEATURE_FLAGS } from 'dashboard/featureFlags';
 import { comFlags } from 'dashboard/helper/comFlags';
 // #2692 — Prospecção nova (protótipo), atrás da flag prospeccao_nova.
 import { acharRoutes } from './prospecting/achar/acharRoutes';
+import {
+  ROTA_DA_OFERTA,
+  inicioDaProspeccao,
+} from './prospecting/prospeccaoAbre';
 
 // Lazy-loaded pages (owned by HUB / CONSTRUTOR / PAINEL implementers).
 // Dynamic imports keep this NAV module self-contained and code-split the
@@ -39,6 +48,9 @@ const ProspectingSearchPage = () =>
   import('./prospecting/pages/ProspectingSearchPage.vue');
 const ProspectingListsPage = () =>
   import('./prospecting/pages/ProspectingListsPage.vue');
+// #3912 PR 2 — a oferta da Prospecção, para quem administra a conta sem ela.
+const ProspeccaoOfertaPage = () =>
+  import('./prospecting/pages/ProspeccaoOfertaPage.vue');
 const InviteConnectionPage = () => import('./pages/InviteConnectionPage.vue');
 const InsurancePage = () => import('./insurance/pages/InsurancePage.vue');
 
@@ -103,12 +115,8 @@ const ensureDesempenhoEnabled = async (to, _from, next) => {
 // window.globalConfig) E a página abre na conta (#3719 PR 3c, decisão 15): a marca do super admin ou o plano, inclusive
 // em pausa ou com a Cotação bloqueada (`autonomia_insurance_pagina`), ou a oferta para quem administra a conta
 // (`autonomia_insurance_oferta`). Mesmo contrato do backend.
-// Link direto / F5: espera a conta (contaDaRota), como os outros guardas. O papel vem da conta do endereço (`to`): no
-// guarda, a rota da store ainda é a de antes, e o `getCurrentRole` leria a conta errada (ou nenhuma, no F5).
-const papelNaConta = to =>
-  (store.getters.getCurrentUser?.accounts || []).find(
-    conta => conta.id === Number(to.params.accountId)
-  )?.role;
+// Link direto / F5: espera a conta (contaDaRota), como os outros guardas. O papel vem da conta do endereço (`to`,
+// `papelNaConta`).
 const ensureInsuranceEnabled = async (to, _from, next) => {
   const masterEnabled =
     window.globalConfig?.INSURANCE_QUOTING_ENABLED === 'true';
@@ -235,6 +243,23 @@ export const routes = [
     beforeEnter: ensureDesempenhoEnabled,
     component: DesempenhoPage,
     props: route => ({ agentId: route.params.agentId }),
+  },
+  // #3912 PR 2 — a oferta: só o administrador (começar é plano com a Hub2You). Com a Prospecção já aberta, o guarda
+  // segue para o começo dela; quem administra pode buscar.
+  {
+    path: frontendURL('accounts/:accountId/autonomia/prospecting/oferta'),
+    name: ROTA_DA_OFERTA,
+    meta: { permissions: ['administrator'] },
+    beforeEnter: ensureOfertaDaProspeccao(to =>
+      inicioDaProspeccao({
+        novaOn: store.getters['accounts/isFeatureEnabledonAccount'](
+          Number(to.params.accountId),
+          FEATURE_FLAGS.PROSPECCAO_NOVA
+        ),
+        podeBuscar: true,
+      })
+    ),
+    component: ProspeccaoOfertaPage,
   },
   {
     path: frontendURL('accounts/:accountId/autonomia/prospecting/search'),

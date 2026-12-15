@@ -1,4 +1,4 @@
-# Guia da Plataforma Autonom.ia — base de conhecimento (329 fluxos)
+# Guia da Plataforma Autonom.ia — base de conhecimento (330 fluxos)
 
 > ARQUIVO GERADO por `pnpm guia:build`. Não edite à mão: a rota, o endereço e a
 > permissão saem do roteador do painel, e o texto humano fica em
@@ -2585,6 +2585,17 @@ Cada bloco é um fluxo: intent (perguntas), onde fica, rota e gate (do código),
 - passos: 1. Abra Prospeccao > Listas e clique em Nova Lista; 2. De o Nome e, se quiser, a Descricao, e clique em Criar lista; 3. Em Adicionar leads, busque, marque ou use Selecionar visiveis e clique em Adicionar selecionados; 4. Abra a lista para ver Leads, Prontos, Contatos e CRM, e abra um lead no mesmo painel da busca; 5. Use Enviar lista ao CRM para mandar os leads.
 - gotchas: as listas sao da conta e todos que veem a Prospeccao veem todas; ao entrar na lista, um lead novo ou qualificado fica pronto para campanha; conta como pronto quem esta pronto para campanha e tem WhatsApp verificado; Adicionar leads mostra no maximo os 100 leads mais recentes que voce enxerga, fora os que ja estao na lista, entao use a busca por nome, telefone ou endereco; Enviar lista ao CRM manda os leads visiveis da lista, sem os que ja estao no CRM ou foram descartados; a lista nao cria mais publico de campanha por etiqueta: para mandar mensagem as empresas, guarde-as num Publico pela tela Achar empresas (Continuar > Guardar numa lista para mensagem); o selo Segmento criado aparece na lista que ganhou um segmento por etiqueta antes, e esse segmento continua valendo nas campanhas que ja o usam; descartar um lead de um segmento antigo tira a etiqueta do contato, e a campanha da WhatsApp API (numero por QR code) ja em andamento o tira dos destinatarios que ainda esperam envio; descartar nao e recusa: para parar de vez, use Nao quer ser contatado no painel do lead, ou clique em Abrir contato no card do lead e use Marcar que nao quer receber; Remover tira o lead da lista sem apagar o lead nem o contato; nos filtros da lista Aberto agora so tem Sim; a lista nao tem botao de exportar.
 - nav_target: `autonomia_prospecting_lists`
+
+### Testar a Prospecção grátis
+- intent: Quanto custa a Prospecção?; Como testo a Prospecção grátis?; Quando começam a contar os dias grátis da Prospecção?; Por que não vejo a Prospecção no menu?
+- onde_fica: Barra lateral > Prospecção (na conta que ainda não tem a Prospecção, o item abre a oferta)
+- rota: `autonomia_prospecting_oferta` - `/app/accounts/:accountId/autonomia/prospecting/oferta`
+- gate: papel `administrator`
+- perfil: a oferta e o Quero testar grátis são só do administrador da conta; quem não administra não vê o item enquanto a conta não tem a Prospecção. Se o perfil não puder, diga que quem administra a conta é quem começa o teste.
+- pre_requisitos: conta com a oferta liberada pela Hub2You
+- passos: 1. Abra Prospecção no menu; 2. Leia o preço e os dias grátis e toque em Quero testar grátis; 3. A Prospecção abre na hora: faça a primeira busca.
+- gotchas: a oferta só aparece para o administrador de uma conta que ainda não tem a Prospecção; o preço e os dias são os que a tela mostra, e o preço de quem já começou não muda; tocar em Quero testar grátis não cobra nada, e os dias grátis contam a partir desse toque; continuar depois dos dias grátis só com o OK de quem administra; se o começo falhar, nada muda na conta e nada é cobrado, e o botão Fale com a gente leva à equipe da Hub2You.
+- nav_target: `autonomia_prospecting_oferta`
 
 ### Ajustar funil sugerido, pais da busca, cache e nota da prospeccao
 - intent: Onde coloco a chave do Google?; Por que o mapa nao aparece?; Por que o botao Enriquecer esta desligado?; Como mudo o funil sugerido?; Como mudo o peso da nota dos leads?; Como busco em outro pais?; Onde vejo o consumo?; Por que nao consigo editar os pesos?

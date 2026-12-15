@@ -33,11 +33,13 @@ class Autonomia::PlanosDeAgente::Cobranca
   SO_NA_TELA_DO_GUIA = ['POST autonomia/agents/:agent_id/plano/aceitar', 'POST autonomia/agents/:agent_id/plano/parar']
                        .index_with('plano_do_contratado')
                        .merge(['POST autonomia/insurance/plano/aceitar', 'POST autonomia/insurance/plano/parar',
-                               'POST autonomia/insurance/oferta/comecar'].index_with('plano_da_cotacao')).freeze
+                               'POST autonomia/insurance/oferta/comecar'].index_with('plano_da_cotacao'))
+                       .merge('POST autonomia/prospecting/oferta/comecar' => 'plano_da_prospeccao').freeze
   # Ler o plano e o histórico também fica fora do Guia: dinheiro da conta não entra no catálogo dele (`Guide::Acoes`).
   # A faixa da página do agente já mostra a situação a quem abre a tela.
   FORA_DO_GUIA = ['GET autonomia/agents/:agent_id/plano', 'GET autonomia/agents/:agent_id/plano/historico',
-                  'GET autonomia/insurance/plano', 'GET autonomia/insurance/plano/historico', 'GET autonomia/insurance/oferta'].freeze
+                  'GET autonomia/insurance/plano', 'GET autonomia/insurance/plano/historico', 'GET autonomia/insurance/oferta',
+                  'GET autonomia/prospecting/oferta'].freeze
 
   class Invalida < StandardError
     attr_reader :codigo

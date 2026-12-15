@@ -979,6 +979,8 @@
       "ASSUNTO_OFERTA": "Agente de Cotação: conta {conta}",
       "MENSAGEM_SUSPENSA": "Olá! Sou da conta {conta} na Hub2You. A Cotação da nossa conta está suspensa e queremos voltar a usar.",
       "ASSUNTO_SUSPENSA": "Cotação suspensa: conta {conta}",
+      "MENSAGEM_PROSPECCAO": "Olá! Sou da conta {conta} na Hub2You e quero saber mais sobre a Prospecção.",
+      "ASSUNTO_PROSPECCAO": "Prospecção: conta {conta}",
       "COPIAR": "Copiar",
       "COPIADO": "Copiado",
       "NAO_COPIOU": "Não consegui copiar. Selecione o endereço e copie à mão."

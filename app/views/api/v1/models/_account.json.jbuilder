@@ -37,6 +37,7 @@ json.support_email @account.support_email
 json.status @account.status
 json.autonomia_agents_enabled Autonomia::Agents::Config.enabled?(@account)
 json.autonomia_prospecting_enabled Autonomia::Prospecting::Config.enabled?(@account)
+json.autonomia_prospecting_oferta Autonomia::Prospecting::Config.oferta?(@account)
 json.autonomia_insurance_enabled Autonomia::Insurance::Config.enabled?(@account)
 # #3719 PR 3a (decisão 15): a oferta do Agente de Cotação aparece (quem administra, a tela confere) e a página dele abre
 # (com o plano em pausa também, para o botão de voltar).

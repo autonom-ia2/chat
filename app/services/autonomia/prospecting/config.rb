@@ -4,13 +4,27 @@ module Autonomia::Prospecting::Config
   # Pesquisa de empresa e decisor (enriquecimento por site hoje, pesquisa da E3 depois). Só o superadmin liga (#683).
   RESEARCH_ATTR_KEY = 'autonomia_prospecting_research_enabled'.freeze
 
-  # A Prospecção abre na conta: a marca do super admin OU um plano da Prospecção (#3912), inclusive em pausa: no fim
-  # dos dias grátis sem o OK, só as buscas novas param (decisão 3, PR 3); listas, empresas, funil e exportação
-  # continuam. Boolean estrito (true/false): o payload da conta e os guardas da tela comparam com `=== true`.
+  OFERTA_FLAG = 'prospeccao_oferta'.freeze
+
+  # #3912: duas respostas, como as da Cotação (`Insurance::Config`).
+  # - `enabled?`: a Prospecção abre na conta. A marca do super admin OU um plano da Prospecção, inclusive em pausa: no
+  #   fim dos dias grátis sem o OK, só as buscas novas param (decisão 3, PR 3); listas, empresas, funil e exportação
+  #   continuam.
+  # - `oferta?` (PR 2): a oferta aparece. A flag `prospeccao_oferta` da conta, o interruptor da oferta na página Preços
+  #   dos agentes, e sem marca nem plano. Só quem administra a vê: quem confere é a tela e o `OfertaController`.
+  # Boolean estrito (true/false): o payload da conta e os guardas da tela comparam com `=== true`.
   def self.enabled?(account)
     return false if account.blank?
 
     marca?(account) || plano(account).present?
+  end
+
+  def self.oferta?(account)
+    return false if account.blank?
+
+    account.feature_enabled?(OFERTA_FLAG) &&
+      ::Autonomia::PrecosDosAgentes.de(::Autonomia::PlanoDeAgente::PROSPECCAO).oferta_ligada? &&
+      !marca?(account) && plano(account).nil?
   end
 
   # A MARCA DO SUPER ADMIN (#3912). Liga a Prospecção na conta e, desde o plano da Prospecção, é também a liberação sem

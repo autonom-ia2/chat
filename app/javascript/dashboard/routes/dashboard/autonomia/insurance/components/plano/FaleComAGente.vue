@@ -8,7 +8,8 @@ import { copyTextToClipboard } from 'shared/helpers/clipboard';
 import { faleComAGente } from './faleComAGente';
 
 // #3719 PR 3c — o botão "Fale com a gente": abre o WhatsApp de vendas da Hub2You (ou o e-mail da equipe) com a mensagem
-// pronta, numa aba nova. A linha embaixo diz o que o toque abre. `motivo` escolhe a mensagem: a oferta ou a suspensão.
+// pronta, numa aba nova. A linha embaixo diz o que o toque abre. `motivo` escolhe a mensagem: a oferta, a suspensão ou a
+// oferta da Prospecção (#3912 PR 2).
 // A instalação sem o número e sem o e-mail abre a Central de Ajuda: o texto ao lado manda falar com a gente, e sem o
 // botão seria um beco sem saída. Muita gente no computador não tem aplicativo de e-mail, e o toque não abre nada: o
 // endereço fica escrito embaixo, com "Copiar".
@@ -16,7 +17,7 @@ const props = defineProps({
   motivo: {
     type: String,
     default: 'oferta',
-    validator: v => ['oferta', 'suspensa'].includes(v),
+    validator: v => ['oferta', 'suspensa', 'prospeccao'].includes(v),
   },
   // Sobre o topo escuro, o botão branco.
   noEscuro: { type: Boolean, default: false },
@@ -40,7 +41,9 @@ const aparencia = computed(() => {
 
 const destino = computed(() => {
   const conta = currentAccount.value?.name || '';
-  const M = props.motivo === 'suspensa' ? 'SUSPENSA' : 'OFERTA';
+  const M =
+    { suspensa: 'SUSPENSA', prospeccao: 'PROSPECCAO' }[props.motivo] ||
+    'OFERTA';
   return (
     faleComAGente(globalConfig.value, {
       mensagem: t(`${F}.MENSAGEM_${M}`, { conta }),
