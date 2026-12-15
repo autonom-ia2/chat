@@ -88,6 +88,8 @@
       "FACEBOOK_SELECT_PAGE": "Selecione uma Página para conectar",
       "FACEBOOK_LOADING": "Carregando suas Páginas do Facebook…",
       "FACEBOOK_NO_PAGES": "Nenhuma Página disponível para conexão foi encontrada. Todas as suas Páginas já estão conectadas.",
+      "FACEBOOK_ALREADY_CONNECTED": "Esta Página já está conectada.",
+      "FACEBOOK_NOT_CREATED": "A Página não conectou. Toque em Conectar para tentar de novo. Se repetir, toque em Voltar e entre no Facebook outra vez.",
       "FACEBOOK_ERROR": "Não foi possível conectar ao Facebook. Tente novamente."
     }
   }

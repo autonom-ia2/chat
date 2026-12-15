@@ -14,7 +14,7 @@ vi.mock('vue-i18n', async () => {
   };
 });
 
-const { rota, replace, preparar, login, buscar } = vi.hoisted(() => ({
+const { rota, replace, preparar, login, buscar, equipe } = vi.hoisted(() => ({
   rota: {
     name: 'settings_inboxes_page_channel',
     params: { accountId: '7', sub_page: 'facebook' },
@@ -24,7 +24,9 @@ const { rota, replace, preparar, login, buscar } = vi.hoisted(() => ({
   preparar: vi.fn(),
   login: vi.fn(),
   buscar: vi.fn(),
+  equipe: vi.fn(),
 }));
+vi.mock('dashboard/api/inboxMembers', () => ({ default: { show: equipe } }));
 vi.mock('vue-router', () => ({
   useRoute: () => rota,
   useRouter: () => ({
@@ -95,6 +97,8 @@ describe('ConectarFacebook', () => {
     preparar.mockResolvedValue();
     login.mockResolvedValue({ token: 'curta', granted: TUDO });
     buscarCanais.mockReturnValue(true);
+    equipe.mockReset();
+    equipe.mockResolvedValue({ data: { payload: [{ id: 1 }] } });
     criar.mockResolvedValue({ id: 71 });
     paginas(LOJA);
   });
@@ -377,6 +381,47 @@ describe('ConectarFacebook', () => {
     expect(destino(wrapper.find('[data-abrir-o-canal]')).params.inboxId).toBe(
       71
     );
+  });
+
+  it('a Página já é canal e ninguém atende ainda (o servidor gravou e falhou em seguida): segue para Quem atende', async () => {
+    vi.useFakeTimers();
+    equipe.mockResolvedValue({ data: { payload: [] } });
+    criar.mockRejectedValueOnce(
+      falha(422, { error_code: 'pagina_ja_conectada' })
+    );
+    const wrapper = await montar();
+    await entrar(wrapper);
+    await conectar(wrapper);
+    // A lista ainda não trouxe o canal: a tela busca de novo, sem criar outro.
+    expect(replace).not.toHaveBeenCalled();
+    estado.caixas = [PAGINA];
+    await vi.advanceTimersByTimeAsync(5000);
+    expect(equipe).toHaveBeenCalledWith(71);
+    expect(replace).toHaveBeenCalledTimes(1);
+    expect(criar).toHaveBeenCalledTimes(1);
+  });
+
+  it('o canal nasceu e a lista ficou pendurada: em 10 s segue assim mesmo', async () => {
+    vi.useFakeTimers();
+    const wrapper = await montar();
+    await entrar(wrapper);
+    buscarCanais.mockReturnValue(new Promise(() => {}));
+    await conectar(wrapper);
+    await vi.advanceTimersByTimeAsync(10000);
+    expect(replace).toHaveBeenCalledTimes(1);
+  });
+
+  it('a criação responde depois do prazo e a lista falha: o canal guardado vale', async () => {
+    vi.useFakeTimers();
+    criar.mockReturnValue(new Promise(() => {}));
+    const wrapper = await montar();
+    await entrar(wrapper);
+    buscarCanais.mockReturnValue(false);
+    await conectar(wrapper);
+    await vi.advanceTimersByTimeAsync(61000);
+    estado.caixas = [PAGINA];
+    await vi.advanceTimersByTimeAsync(5000);
+    expect(replace).toHaveBeenCalledTimes(1);
   });
 
   it('o canal nasceu e Quem atende não abriu: não diz que falhou, e dá o Continuar', async () => {

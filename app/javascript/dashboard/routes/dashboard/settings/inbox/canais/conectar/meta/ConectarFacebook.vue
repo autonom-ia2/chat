@@ -15,6 +15,7 @@ import {
 } from 'vue';
 import { useI18n, I18nT } from 'vue-i18n';
 import { useRoute, useRouter } from 'vue-router';
+import InboxMembersAPI from 'dashboard/api/inboxMembers';
 import { useStore, useMapGetter } from 'dashboard/composables/store';
 import {
   useFacebookPageConnect,
@@ -140,7 +141,6 @@ const pedirPaginas = async chave => {
 };
 const buscarPaginas = async chave => {
   estado.value = 'buscando';
-  falhas.value = 0;
   const resposta = await pedirPaginas(chave).catch(() => null);
   if (!naTela()) {
     voltarAoComeco();
@@ -150,6 +150,7 @@ const buscarPaginas = async chave => {
     estado.value = 'nao-buscou';
     return;
   }
+  falhas.value = 0;
   chaveDoUsuario = resposta.userAccessToken;
   paginas.value = resposta.pages || [];
   acabouDeEntrar.value = '';
@@ -226,7 +227,7 @@ const quemAtende = id =>
 const canalCriado = ref(null);
 const seguir = async id => {
   // Quem atende lê o canal inteiro; se a lista não vier, o resumo que a criação devolveu já basta.
-  await store.dispatch('inboxes/get');
+  await comPrazo(store.dispatch('inboxes/get'), 10000).catch(() => {});
   if (!naTela()) {
     voltarAoComeco();
     return;
@@ -252,14 +253,22 @@ const acharCanal = async (pagina, porUmTempo) => {
     // eslint-disable-next-line no-await-in-loop
     if (vez) await esperar(A_CADA);
     // eslint-disable-next-line no-await-in-loop
-    const veio = await comPrazo(store.dispatch('inboxes/get'), 10000).catch(
-      () => false
-    );
-    const caixa = veio && caixaDaPagina(pagina);
+    await comPrazo(store.dispatch('inboxes/get'), 10000).catch(() => {});
+    // Mesmo sem a lista: a resposta da criação pode ter chegado depois do prazo, e aí o canal já está guardado.
+    const caixa = caixaDaPagina(pagina);
     if (caixa) return caixa;
     if (!naTela()) return null;
   }
   return null;
+};
+// Canal sem ninguém na equipe é conexão que parou no meio (o servidor gravou e falhou logo depois): falta Quem atende.
+const semEquipe = async id => {
+  try {
+    const { data } = await comPrazo(InboxMembersAPI.show(id), 10000);
+    return !data.payload.length;
+  } catch {
+    return false;
+  }
 };
 // As Páginas cujo pedido ficou sem resposta: se o canal aparecer depois, foi esta tela que o criou.
 const semResposta = new Set();
@@ -271,17 +280,20 @@ const tratarFalha = async (pagina, erro) => {
   }
   const ficouSemResposta = !status || [502, 504].includes(status);
   if (ficouSemResposta) semResposta.add(pagina.id);
-  const caixa = await acharCanal(pagina, ficouSemResposta);
+  // Se a Página já é canal, ele existe: vale buscar até ele aparecer na lista.
+  const jaEraCanal = data?.error_code === 'pagina_ja_conectada';
+  const caixa = await acharCanal(pagina, ficouSemResposta || jaEraCanal);
+  const faltaEquipe = !!caixa && (await semEquipe(caixa.id));
   if (!naTela()) {
     voltarAoComeco();
     return;
   }
-  if (caixa && semResposta.has(pagina.id)) {
+  if (caixa && (semResposta.has(pagina.id) || faltaEquipe)) {
     await seguir(caixa.id);
     return;
   }
   // Outra pessoa (ou outra aba) conectou a mesma Página enquanto esta escolhia.
-  if (caixa || data?.error_code === 'pagina_ja_conectada') {
+  if (caixa || jaEraCanal) {
     paginas.value = paginas.value.map(cada =>
       cada.id === pagina.id ? { ...cada, exists: true } : cada
     );

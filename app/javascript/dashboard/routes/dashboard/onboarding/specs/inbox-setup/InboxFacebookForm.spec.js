@@ -1,6 +1,8 @@
 import { flushPromises, mount } from '@vue/test-utils';
 import { ref, nextTick } from 'vue';
 import InboxFacebookForm from '../../inbox-setup/InboxFacebookForm.vue';
+import { useAlert } from 'dashboard/composables';
+import { parseAPIErrorResponse } from 'dashboard/store/utils/api';
 import { useFacebookPageConnect } from 'dashboard/composables/useFacebookPageConnect';
 
 vi.mock('vue-i18n', () => ({ useI18n: () => ({ t: key => key }) }));
@@ -104,6 +106,52 @@ describe('InboxFacebookForm', () => {
       inbox_name: 'Page One',
     });
     expect(wrapper.emitted('created')).toBeTruthy();
+  });
+
+  describe('when the Page is not created', () => {
+    const failWith = async data => {
+      loginAndFetchPages.mockResolvedValue({
+        userAccessToken: 'tok',
+        pages: PAGES,
+      });
+      const error = Object.assign(new Error('Request failed'), {
+        response: { status: 422, data },
+      });
+      dispatch.mockRejectedValue(error);
+      // Como a função de verdade: sem frase na resposta, devolve o próprio erro.
+      parseAPIErrorResponse.mockReturnValue(data.error || error);
+      const wrapper = mountForm();
+      await clickButton(wrapper, LAUNCH);
+      await flushPromises();
+      wrapper.findComponent(ComboBoxStub).vm.$emit('update:modelValue', 'p1');
+      await nextTick();
+      await clickButton(wrapper, CONNECT);
+      await flushPromises();
+      return wrapper;
+    };
+
+    it('says how to go on when the server did not create it', async () => {
+      const wrapper = await failWith({ error_code: 'nao_criou' });
+      expect(useAlert).toHaveBeenCalledWith(
+        'ONBOARDING_INBOX_SETUP.CHANNELS_DIALOG.FACEBOOK_NOT_CREATED'
+      );
+      expect(wrapper.emitted('created')).toBeFalsy();
+    });
+
+    it('a Page that is already an inbox counts as connected', async () => {
+      const wrapper = await failWith({ error_code: 'pagina_ja_conectada' });
+      expect(useAlert).toHaveBeenCalledWith(
+        'ONBOARDING_INBOX_SETUP.CHANNELS_DIALOG.FACEBOOK_ALREADY_CONNECTED'
+      );
+      expect(wrapper.emitted('created')).toHaveLength(1);
+    });
+
+    it('never shows the raw error, and keeps the sentence the server sent', async () => {
+      await failWith({});
+      expect(useAlert).toHaveBeenLastCalledWith('ONBOARDING_INBOX_SETUP.ERROR');
+      await failWith({ error: 'Limite de canais' });
+      expect(useAlert).toHaveBeenLastCalledWith('Limite de canais');
+    });
   });
 
   it('shows the empty state when every page is already connected', async () => {

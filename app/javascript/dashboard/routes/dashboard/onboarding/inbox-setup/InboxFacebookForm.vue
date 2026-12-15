@@ -47,6 +47,16 @@ const connect = async () => {
   }
 };
 
+// #3911: o servidor diz o motivo num código; o aviso só recebe texto que a pessoa entende.
+const errorText = error => {
+  if (error?.response?.data?.error_code === 'nao_criou')
+    return t('ONBOARDING_INBOX_SETUP.CHANNELS_DIALOG.FACEBOOK_NOT_CREATED');
+  const message = parseAPIErrorResponse(error);
+  return typeof message === 'string' && message
+    ? message
+    : t('ONBOARDING_INBOX_SETUP.ERROR');
+};
+
 const createInbox = async () => {
   const page = (pages.value || []).find(p => p.id === selectedPageId.value);
   if (!page || isCreating.value) return;
@@ -62,7 +72,15 @@ const createInbox = async () => {
     useAlert(t('ONBOARDING_INBOX_SETUP.FACEBOOK_CONNECTED'));
     emit('created');
   } catch (error) {
-    useAlert(parseAPIErrorResponse(error) || t('ONBOARDING_INBOX_SETUP.ERROR'));
+    // A Página já é canal desta conta: era isso que a pessoa queria, e a lista buscada de novo a mostra conectada.
+    if (error?.response?.data?.error_code === 'pagina_ja_conectada') {
+      useAlert(
+        t('ONBOARDING_INBOX_SETUP.CHANNELS_DIALOG.FACEBOOK_ALREADY_CONNECTED')
+      );
+      emit('created');
+      return;
+    }
+    useAlert(errorText(error));
   } finally {
     isCreating.value = false;
   }
