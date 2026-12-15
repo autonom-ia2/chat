@@ -194,6 +194,9 @@
                             texto.("comecar.pausado")
                           elsif tem_sem_plano
                             texto.("comecar.cotacao_com_agente", count: preco.dias_gratis.to_i)
+                          elsif prospeccao && cartao.nunca_comecou? && preco.preco_mensal_centavos.to_i.zero?
+                            # Plano nascido a 0 nunca pausa (`Gratis.estado_sem_liberacao`): sem promessa de pausa.
+                            texto.("comecar.preco_zero")
                           elsif cartao.nunca_comecou?
                             texto.(cotacao ? "comecar.nao_contratou_cotacao" : "comecar.nao_contratou")
                           elsif estado.situacao == gratis::GRATIS

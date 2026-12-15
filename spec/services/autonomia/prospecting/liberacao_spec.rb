@@ -38,6 +38,7 @@ RSpec.describe Autonomia::Prospecting::Liberacao do
 
     expect(config.marca?(account.reload)).to be(false)
     expect(plano).to be_nil
+    expect(config.enabled?(account)).to be(false)
   end
 
   it 'tirar com o plano que começou de verdade: só a liberação sai, e a conta passa a seguir o plano' do
@@ -48,6 +49,7 @@ RSpec.describe Autonomia::Prospecting::Liberacao do
     described_class.mudar!(account, false)
 
     expect(plano).to have_attributes(liberado: false, origem: 'oferta')
+    expect(config.enabled?(account.reload)).to be(true)
   end
 
   it 'o plano da oferta ganha a liberação, sem mudar o preço gravado' do

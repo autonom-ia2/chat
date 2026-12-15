@@ -2391,6 +2391,7 @@ en:
         comecar:
           pausado: 'New searches stay paused until the account administrator accepts.'
           nao_contratou: 'Prospecting opens for the account with the plan, and the free days count from today. After that, new searches pause until the administrator accepts.'
+          preco_zero: 'Prospecting opens for the account with the plan. The price is 0: nothing is billed and new searches never pause.'
         liberar:
           texto: 'The account stops paying for Prospecting, and new searches never pause. The saved price stays in the plan for when the release ends.'
           volta: 'New searches, paused today, come back right away.'

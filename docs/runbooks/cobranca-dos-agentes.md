@@ -114,17 +114,24 @@ ROLLBACK;
 
 ### 2. Gravar (BEGIN sem COMMIT)
 
-O preço e os dias são os do padrão do código (R$ 47,00 e 7 dias), como a tarefa grava. O arquivo não tem COMMIT: leia o `RETURNING` e a conferência e, se estiverem certos, rode `COMMIT;` na mesma sessão (`psql` interativo, `\i gravar-prospeccao.sql`). Rodar de novo não grava nada: o plano que já existe fica como está.
+Só depois do deploy do PR 1 do #3912: antes dele, o botão do super admin não espelha a marca no plano. O preço e os dias são os do padrão do código (R$ 47,00 e 7 dias), como a tarefa grava. O arquivo não tem COMMIT: leia o `RETURNING` e a conferência e, se estiverem certos, rode `COMMIT;` na mesma sessão (`psql` interativo, `\i gravar-prospeccao.sql`). Rodar de novo não grava nada: o plano que já existe fica como está.
 
 ```sql
 BEGIN;
 
+-- As contas ficam travadas até o COMMIT, como na tarefa (`ContasAtuais` trava a conta e relê a marca): o super admin
+-- que tirar a marca no meio espera, e o plano nunca nasce liberado para uma conta que acabou de perder a marca.
+WITH elegiveis AS (
+  SELECT a.id
+  FROM accounts a
+  WHERE lower(coalesce(a.internal_attributes->>'autonomia_prospecting_enabled', '')) NOT IN ('', 'false', 'f', '0', 'off')
+  FOR UPDATE
+)
 INSERT INTO autonomia_planos_de_agente
   (account_id, agente, preco_mensal_centavos, moeda, dias_gratis, gratis_desde, liberado, liberado_em, origem, created_at, updated_at)
-SELECT a.id, 'prospeccao', 4700, 'BRL', 7, NULL, true, now() AT TIME ZONE 'UTC', 'legado',
+SELECT e.id, 'prospeccao', 4700, 'BRL', 7, NULL, true, now() AT TIME ZONE 'UTC', 'legado',
        now() AT TIME ZONE 'UTC', now() AT TIME ZONE 'UTC'
-FROM accounts a
-WHERE lower(coalesce(a.internal_attributes->>'autonomia_prospecting_enabled', '')) NOT IN ('', 'false', 'f', '0', 'off')
+FROM elegiveis e
 ON CONFLICT (account_id, agente) DO NOTHING
 RETURNING account_id, agente, liberado, origem;
 

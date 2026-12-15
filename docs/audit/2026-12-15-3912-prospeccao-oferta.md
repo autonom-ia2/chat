@@ -30,3 +30,13 @@ sistema de plano ou cobrança.
 
 - rubocop nos arquivos tocados: sem ofensas. rspec só na CI.
 - `node scripts/check-fork-i18n.mjs` e `node scripts/guide-map/check.mjs`: em dia.
+
+## PR 1: revisão do Codex (15/12)
+
+Cinco achados no commit `f907c456af`, todos tratados antes do primeiro push:
+
+1. Alto. O super admin começava um plano, mas a Prospecção só abria pela marca: a conta ficava sem a página nos dias grátis. `Prospecting::Config.enabled?` passa a ser a marca ou o plano (inclusive em pausa: no PR 3 só as buscas novas param).
+2. Médio. O SQL do runbook não travava as contas: trava agora numa CTE com `FOR UPDATE`, como a tarefa; e só roda depois do deploy do PR 1.
+3. Médio. O spec do formulário de preços esperava três agentes nos erros: entrou a linha da Prospecção.
+4. Baixo. O selo "Ainda não começou" na conta liberada só pela marca: já corrigido no `50c395e937`.
+5. Baixo. Começar o plano com o preço da instalação em 0 prometia pausa: a janela diz agora que nada é cobrado e as buscas nunca pausam.
