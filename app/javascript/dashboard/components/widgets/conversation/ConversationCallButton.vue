@@ -1,5 +1,5 @@
 <script setup>
-import { computed } from 'vue';
+import { computed, ref, watch } from 'vue';
 import { useStore } from 'dashboard/composables/store';
 import { useI18n } from 'vue-i18n';
 import {
@@ -14,10 +14,12 @@ import { useWhatsappCallSession } from 'dashboard/composables/useWhatsappCallSes
 import { useCallsStore } from 'dashboard/stores/calls';
 import { useMapGetter } from 'dashboard/composables/store';
 import { useAccount } from 'dashboard/composables/useAccount';
+import { useLocale } from 'shared/composables/useLocale';
 import { FEATURE_FLAGS } from 'dashboard/featureFlags';
 import { useAlert } from 'dashboard/composables';
 import { ExceptionWithMessage } from 'shared/helpers/CustomErrors';
 import NextButton from 'dashboard/components-next/button/Button.vue';
+import Dialog from 'dashboard/components-next/dialog/Dialog.vue';
 
 const props = defineProps({
   inbox: {
@@ -31,6 +33,7 @@ const props = defineProps({
 });
 
 const { t } = useI18n();
+const { resolvedLocale } = useLocale();
 const store = useStore();
 const callsStore = useCallsStore();
 const whatsappCallSession = useWhatsappCallSession();
@@ -62,9 +65,44 @@ const isCallButtonLoading = computed(() =>
     : !!contactsUiFlags.value?.isInitiatingCall
 );
 
+const getContact = useMapGetter('contacts/getContact');
+
+// Saved from the customer's WhatsApp answer; with it, the call connects without a permission request
+const callbackPermission = computed(() => {
+  const sender = props.chat?.meta?.sender;
+  const attributes =
+    getContact.value?.(sender?.id)?.additional_attributes ||
+    sender?.additional_attributes;
+  return attributes?.whatsapp_call_permissions?.[props.inbox?.id];
+});
+
+const permissionExpiresAt = computed(() =>
+  Date.parse(callbackPermission.value?.expires_at)
+);
+// Função, não computed: a validade é conferida na hora do toque (a conversa pode ficar aberta até ela vencer).
+const hasCallbackPermission = () =>
+  !!callbackPermission.value?.permanent ||
+  permissionExpiresAt.value > Date.now();
+
+const whatsappCallTooltip = computed(() => {
+  if (callbackPermission.value?.permanent) {
+    return t('CONVERSATION.HEADER.WHATSAPP_CALL_CAN_CALL_BACK');
+  }
+  if (hasCallbackPermission()) {
+    // Fork (#3617): a data no idioma da conta (o formato fixo do upstream saía com o mês em inglês).
+    return t('CONVERSATION.HEADER.WHATSAPP_CALL_CAN_CALL_BACK_UNTIL', {
+      date: new Intl.DateTimeFormat(resolvedLocale.value, {
+        day: '2-digit',
+        month: '2-digit',
+      }).format(new Date(permissionExpiresAt.value)),
+    });
+  }
+  return t('CONVERSATION.HEADER.WHATSAPP_CALL');
+});
+
 const callButtonTooltip = computed(() =>
   isWhatsappVoiceInbox.value
-    ? t('CONVERSATION.HEADER.WHATSAPP_CALL')
+    ? whatsappCallTooltip.value
     : t('CONVERSATION.HEADER.VOICE_CALL')
 );
 
@@ -100,7 +138,11 @@ const startWhatsappCall = async () => {
       provider: VOICE_CALL_PROVIDERS.WHATSAPP,
     });
   } catch (error) {
-    useAlert(error?.message || t('CONVERSATION.HEADER.WHATSAPP_CALL_FAILED'));
+    useAlert(
+      error?.response?.data?.error ||
+        error?.message ||
+        t('CONVERSATION.HEADER.WHATSAPP_CALL_FAILED')
+    );
   }
 };
 
@@ -129,23 +171,57 @@ const startTwilioCall = async () => {
   }
 };
 
+// Fork (#3617): sem a permissão do cliente, o toque manda a ele um pedido no WhatsApp. Antes disso, a pessoa vê o que
+// vai acontecer e confirma; com a permissão, a ligação sai direto.
+const permissionDialog = ref(null);
+// A conversa mudou com o diálogo aberto: o pedido não pode sair para a conversa nova.
+watch(
+  () => props.chat?.id,
+  () => permissionDialog.value?.close()
+);
+const confirmPermissionRequest = () => {
+  permissionDialog.value?.close();
+  // Entrou uma ligação enquanto o diálogo estava aberto: o botão de ligar já estaria desligado.
+  if (isCallButtonDisabled.value) return;
+  startWhatsappCall();
+};
+
 const startCall = () => {
-  if (isWhatsappVoiceInbox.value) return startWhatsappCall();
+  if (isWhatsappVoiceInbox.value) {
+    if (!hasCallbackPermission()) {
+      permissionDialog.value?.open();
+      return undefined;
+    }
+    return startWhatsappCall();
+  }
   return startTwilioCall();
 };
 </script>
 
 <template>
-  <NextButton
-    v-if="isVoiceCallInbox && !isAnonymousCaller"
-    v-tooltip.bottom="callButtonTooltip"
-    sm
-    ghost
-    slate
-    icon="i-lucide-phone"
-    :is-loading="isCallButtonLoading"
-    :disabled="isCallButtonDisabled"
-    @click="startCall"
-  />
+  <template v-if="isVoiceCallInbox && !isAnonymousCaller">
+    <NextButton
+      v-tooltip.bottom="callButtonTooltip"
+      sm
+      ghost
+      slate
+      icon="i-lucide-phone"
+      class="min-w-11 min-h-11"
+      :aria-label="callButtonTooltip"
+      :is-loading="isCallButtonLoading"
+      :disabled="isCallButtonDisabled"
+      @click="startCall"
+    />
+    <Dialog
+      v-if="isWhatsappVoiceInbox"
+      ref="permissionDialog"
+      type="edit"
+      :title="t('CONVERSATION.HEADER.WHATSAPP_CALL_ASK_TITLE')"
+      :description="t('CONVERSATION.HEADER.WHATSAPP_CALL_ASK_DESCRIPTION')"
+      :confirm-button-label="t('CONVERSATION.HEADER.WHATSAPP_CALL_ASK_CONFIRM')"
+      :cancel-button-label="t('CONVERSATION.HEADER.WHATSAPP_CALL_ASK_CANCEL')"
+      @confirm="confirmPermissionRequest"
+    />
+  </template>
   <template v-else />
 </template>

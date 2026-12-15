@@ -16,7 +16,7 @@ import {
 } from 'dashboard/components-next/conversa-canal/mais/telefoneDoPais';
 
 const props = defineProps({
-  // `other_account` ou `outside`.
+  // `other_account`, `outside`, `ligacoes` ou `ligacoes_recusa` (#3617: ligações do WhatsApp oficial que só a equipe libera).
   caso: { type: String, required: true },
   numero: { type: String, default: '' },
   // A caixa da tela de conexão. Na criação ainda não há caixa.
@@ -55,12 +55,17 @@ const mailto = computed(() => {
   const conta = getAccount.value?.(Number(accountId)) || {};
   const quem =
     currentUser.value?.available_name || currentUser.value?.name || '';
+  const ligacoes = props.caso.startsWith('ligacoes');
+  const casos = {
+    other_account: 'CASO_OUTRA_CONTA',
+    outside: 'CASO_OUTRO_SISTEMA',
+    ligacoes: 'CASO_LIGACOES',
+    ligacoes_recusa: 'CASO_LIGACOES_RECUSA',
+  };
   const linhas = [
-    t('INBOX_MGMT.AJUDA_POR_EMAIL.INTRO'),
+    t(`INBOX_MGMT.AJUDA_POR_EMAIL.${ligacoes ? 'INTRO_LIGACOES' : 'INTRO'}`),
     '',
-    props.caso === 'other_account'
-      ? t('INBOX_MGMT.AJUDA_POR_EMAIL.CASO_OUTRA_CONTA')
-      : t('INBOX_MGMT.AJUDA_POR_EMAIL.CASO_OUTRO_SISTEMA'),
+    t(`INBOX_MGMT.AJUDA_POR_EMAIL.${casos[props.caso]}`),
     t('INBOX_MGMT.AJUDA_POR_EMAIL.CONTA', {
       nome: conta.name || '',
       id: accountId,
@@ -74,10 +79,13 @@ const mailto = computed(() => {
     t('INBOX_MGMT.AJUDA_POR_EMAIL.NUMERO', { numero: numeroDoEmail.value }),
     t('INBOX_MGMT.AJUDA_POR_EMAIL.QUEM', { nome: quem }),
   ];
-  const assunto = t('INBOX_MGMT.AJUDA_POR_EMAIL.ASSUNTO', {
-    numero: numeroDoEmail.value,
-    conta: accountId,
-  });
+  const assunto = t(
+    `INBOX_MGMT.AJUDA_POR_EMAIL.${ligacoes ? 'ASSUNTO_LIGACOES' : 'ASSUNTO'}`,
+    {
+      numero: numeroDoEmail.value,
+      conta: accountId,
+    }
+  );
   // O "+" do número e as quebras de linha só chegam inteiros codificados.
   return `mailto:${endereco.value}?subject=${encodeURIComponent(assunto)}&body=${encodeURIComponent(linhas.join('\r\n'))}`;
 });

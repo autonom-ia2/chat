@@ -38,6 +38,7 @@ export default {
       inboxName: '',
       displayType: CSAT_DISPLAY_TYPES.EMOJI,
       messageContent: '',
+      isExpired: false,
     };
   },
   computed: {
@@ -67,8 +68,14 @@ export default {
     shouldShowBanner() {
       return this.isRatingSubmitted || this.errorMessage;
     },
+    // Fork (#3617): pesquisa vencida e ainda sem nota fecha a página logo ao abrir.
+    isClosedUnanswered() {
+      return this.isExpired && !this.isRatingSubmitted;
+    },
     enableFeedbackForm() {
-      return !this.isFeedbackSubmitted && this.isRatingSubmitted;
+      return (
+        !this.isExpired && !this.isFeedbackSubmitted && this.isRatingSubmitted
+      );
     },
     shouldShowErrorMessage() {
       return !!this.errorMessage;
@@ -109,10 +116,11 @@ export default {
         this.selectedRating = this.surveyDetails?.rating;
         this.feedbackMessage = this.surveyDetails?.feedback_message || '';
         this.displayType = result.data.display_type || CSAT_DISPLAY_TYPES.EMOJI;
+        this.setLocale(result.data.locale);
+        this.isExpired = !!result.data.expired;
         this.messageContent =
           result.data.content ||
           this.$t('SURVEY.DESCRIPTION', { inboxName: this.inboxName });
-        this.setLocale(result.data.locale);
       } catch (error) {
         const errorMessage = error?.response?.data?.message;
         this.errorMessage = errorMessage || this.$t('SURVEY.API.ERROR_MESSAGE');
@@ -153,7 +161,7 @@ export default {
       }
     },
     setLocale(locale) {
-      this.$root.$i18n.locale = locale || 'en';
+      this.$i18n.locale = locale || 'en';
     },
   },
 };
@@ -175,8 +183,14 @@ export default {
     >
       <div class="w-full px-12 pt-12 pb-6 m-auto my-0">
         <img v-if="logo" :src="logo" alt="Chatwoot logo" class="mb-6 logo" />
+        <p
+          v-if="isClosedUnanswered"
+          class="mb-6 text-lg leading-relaxed text-n-slate-12"
+        >
+          {{ $t('SURVEY.EXPIRED', { inboxName }) }}
+        </p>
         <div
-          v-if="!isRatingSubmitted"
+          v-else-if="!isRatingSubmitted"
           v-dompurify-html="formattedMessageContent"
           class="mb-8 text-lg leading-relaxed text-n-slate-12 prose prose-bubble"
         />
@@ -187,21 +201,21 @@ export default {
           :message="message"
         />
         <label
-          v-if="!isRatingSubmitted"
+          v-if="!isRatingSubmitted && !isClosedUnanswered"
           class="mb-4 text-base font-medium text-n-slate-11"
         >
           {{ $t('SURVEY.RATING.LABEL') }}
         </label>
         <Rating
-          v-if="isEmojiType"
+          v-if="isEmojiType && !isClosedUnanswered"
           :selected-rating="selectedRating"
-          :is-disabled="isFeedbackSubmitted || isUpdating"
+          :is-disabled="isFeedbackSubmitted || isUpdating || isExpired"
           @select-rating="selectRating"
         />
         <StarRating
-          v-if="isStarType"
+          v-if="isStarType && !isClosedUnanswered"
           :selected-rating="selectedRating"
-          :is-disabled="isFeedbackSubmitted || isUpdating"
+          :is-disabled="isFeedbackSubmitted || isUpdating || isExpired"
           class="[&>button>span]:text-4xl !justify-start !px-0"
           @select-rating="selectRating"
         />

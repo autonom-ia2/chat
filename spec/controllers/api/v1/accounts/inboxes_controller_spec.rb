@@ -876,6 +876,19 @@ RSpec.describe 'Inboxes API', type: :request do
         json_response = response.parsed_body
         expect(json_response['allow_messages_after_resolved']).to be true
       end
+
+      it 'does not create an inbox linked to a portal from another account' do
+        other_portal = create(:portal)
+
+        expect do
+          post "/api/v1/accounts/#{account.id}/inboxes",
+               headers: admin.create_new_auth_token,
+               params: valid_params.merge(portal_id: other_portal.id),
+               as: :json
+        end.not_to change(Inbox, :count)
+
+        expect(response).to have_http_status(:unprocessable_entity)
+      end
     end
   end
 
@@ -933,6 +946,18 @@ RSpec.describe 'Inboxes API', type: :request do
                                                      launcher_title: 'Fale conosco')
         expect(response.parsed_body).to include('bubble_position' => 'left', 'bubble_type' => 'expanded_bubble',
                                                 'launcher_title' => 'Fale conosco')
+      end
+
+      it 'does not link the inbox to a portal from another account' do
+        other_portal = create(:portal)
+
+        patch "/api/v1/accounts/#{account.id}/inboxes/#{inbox.id}",
+              headers: admin.create_new_auth_token,
+              params: { portal_id: other_portal.id },
+              as: :json
+
+        expect(response).to have_http_status(:unprocessable_entity)
+        expect(inbox.reload.portal_id).to be_nil
       end
 
       it 'updates api inbox when administrator' do
@@ -1431,6 +1456,97 @@ RSpec.describe 'Inboxes API', type: :request do
         expect(email_channel.reload.smtp_port).to eq(587)
         expect(email_channel.reload.smtp_authentication).to eq('plain')
       end
+
+      # Upgrade 4.20.3 (#3617): os exemplos do upstream passam pela régua do servidor informado do fork (#3793), que
+      # resolve o nome antes de conectar.
+      it 'returns a generic error when the imap connection fails unexpectedly' do
+        allow(Resolv).to receive(:getaddresses).with('imap.example.com').and_return(['93.184.216.34'])
+        allow(EmailConexao::ServidorInformado::Imap).to receive(:new).and_raise(Errno::ECONNRESET, 'unexpected server reply')
+
+        patch "/api/v1/accounts/#{account.id}/inboxes/#{email_inbox.id}",
+              headers: admin.create_new_auth_token,
+              params: { channel: { imap_enabled: true, imap_address: 'imap.example.com', imap_port: 993, imap_login: 'user' } },
+              as: :json
+
+        expect(response).to have_http_status(:unprocessable_entity)
+        expect(response.parsed_body['message']).to eq(I18n.t('errors.inboxes.imap.connection_error'))
+      end
+
+      it 'returns a tls error when the imap handshake fails' do
+        allow(Resolv).to receive(:getaddresses).with('imap.example.com').and_return(['93.184.216.34'])
+        allow(EmailConexao::ServidorInformado::Imap).to receive(:new).and_raise(OpenSSL::SSL::SSLError, 'certificate details')
+
+        patch "/api/v1/accounts/#{account.id}/inboxes/#{email_inbox.id}",
+              headers: admin.create_new_auth_token,
+              params: { channel: { imap_enabled: true, imap_address: 'imap.example.com', imap_port: 993, imap_login: 'user' } },
+              as: :json
+
+        expect(response).to have_http_status(:unprocessable_entity)
+        expect(response.parsed_body['message']).to eq(I18n.t('errors.inboxes.imap.ssl_error'))
+      end
+
+      it 'returns a generic error when the smtp server replies unexpectedly' do
+        allow(Resolv).to receive(:getaddresses).with('smtp.example.com').and_return(['93.184.216.34'])
+        smtp_connection = double
+        allow(smtp_connection).to receive(:open_timeout=)
+        allow(smtp_connection).to receive(:start).and_raise(Net::SMTPUnknownError, 'unexpected server reply')
+        allow(EmailConexao::ServidorInformado::Smtp).to receive(:new).and_return(smtp_connection)
+
+        patch "/api/v1/accounts/#{account.id}/inboxes/#{email_inbox.id}",
+              headers: admin.create_new_auth_token,
+              params: { channel: { smtp_enabled: true, smtp_address: 'smtp.example.com', smtp_port: 587 } },
+              as: :json
+
+        expect(response).to have_http_status(:unprocessable_entity)
+        expect(response.parsed_body['message']).to eq(I18n.t('errors.inboxes.smtp.smtp_error'))
+      end
+
+      it 'returns a connection error when the smtp connection is reset' do
+        allow(Resolv).to receive(:getaddresses).with('smtp.example.com').and_return(['93.184.216.34'])
+        smtp_connection = double
+        allow(smtp_connection).to receive(:open_timeout=)
+        allow(smtp_connection).to receive(:start).and_raise(Errno::ECONNRESET, 'unexpected server reply')
+        allow(EmailConexao::ServidorInformado::Smtp).to receive(:new).and_return(smtp_connection)
+
+        patch "/api/v1/accounts/#{account.id}/inboxes/#{email_inbox.id}",
+              headers: admin.create_new_auth_token,
+              params: { channel: { smtp_enabled: true, smtp_address: 'smtp.example.com', smtp_port: 587 } },
+              as: :json
+
+        expect(response).to have_http_status(:unprocessable_entity)
+        expect(response.parsed_body['message']).to eq(I18n.t('errors.inboxes.smtp.connection_error'))
+      end
+
+      # Upgrade 4.20.3 (#3617): o upstream só barra a rede interna na nuvem dele (SafeMailServer). No fork a régua do
+      # servidor informado (#3793) vale em qualquer instalação e recusa antes de qualquer conexão.
+      context 'when the server is on the internal network' do
+        before do
+          allow(Resolv).to receive(:getaddresses).and_call_original
+          allow(Socket).to receive(:tcp).and_call_original
+        end
+
+        it 'does not connect to a private imap host' do
+          patch "/api/v1/accounts/#{account.id}/inboxes/#{email_inbox.id}",
+                headers: admin.create_new_auth_token,
+                params: { channel: { imap_enabled: true, imap_address: '127.0.0.1', imap_port: 143, imap_login: 'user' } },
+                as: :json
+
+          expect(response).to have_http_status(:unprocessable_entity)
+          expect(response.parsed_body['message']).to eq(I18n.t('errors.inboxes.servidor_recusado'))
+          expect(Socket).not_to have_received(:tcp).with('127.0.0.1', any_args)
+        end
+
+        it 'does not connect to a private smtp host' do
+          patch "/api/v1/accounts/#{account.id}/inboxes/#{email_inbox.id}",
+                headers: admin.create_new_auth_token,
+                params: { channel: { smtp_enabled: true, smtp_address: '10.0.0.5', smtp_port: 25 } },
+                as: :json
+
+          expect(response).to have_http_status(:unprocessable_entity)
+          expect(response.parsed_body['message']).to eq(I18n.t('errors.inboxes.servidor_recusado'))
+          expect(Socket).not_to have_received(:tcp).with('10.0.0.5', any_args)
+        end
+      end
     end
 
     context 'when handling CSAT configuration' do
@@ -1457,6 +1573,35 @@ RSpec.describe 'Inboxes API', type: :request do
               as: :json
 
         expect(response).to have_http_status(:success)
+      end
+
+      it 'saves and returns the configured response window' do
+        patch "/api/v1/accounts/#{account.id}/inboxes/#{inbox.id}",
+              params: { csat_config: csat_config.merge('response_window_days' => 1) },
+              headers: admin.create_new_auth_token, as: :json
+
+        expect(response).to have_http_status(:success)
+        expect(inbox.reload.csat_response_window_days).to eq(1)
+        expect(response.parsed_body.dig('csat_config', 'response_window_days')).to eq(1)
+      end
+
+      it 'preserves the response window when older clients update other CSAT settings' do
+        inbox.update!(csat_config: { response_window_days: 2 })
+        patch "/api/v1/accounts/#{account.id}/inboxes/#{inbox.id}",
+              params: { csat_config: csat_config }, headers: admin.create_new_auth_token, as: :json
+
+        expect(response).to have_http_status(:success)
+        expect(inbox.reload.csat_response_window_days).to eq(2)
+      end
+
+      it 'rejects invalid response windows without replacing the saved configuration' do
+        inbox.update!(csat_config: { response_window_days: 3 })
+        patch "/api/v1/accounts/#{account.id}/inboxes/#{inbox.id}",
+              params: { csat_config: csat_config.merge('response_window_days' => 0) },
+              headers: admin.create_new_auth_token, as: :json
+
+        expect(response).to have_http_status(:unprocessable_entity)
+        expect(inbox.reload.csat_response_window_days).to eq(3)
       end
 
       context 'when CSAT is configured' do
@@ -1653,6 +1798,31 @@ RSpec.describe 'Inboxes API', type: :request do
         expect(response).to have_http_status(:success)
         inbox_data = JSON.parse(response.body, symbolize_names: true)
         expect(inbox_data[:agent_bot][:name]).to eq agent_bot.name
+      end
+
+      it 'returns the access token of an account bot to an administrator' do
+        agent_bot = create(:agent_bot, account: account)
+        create(:agent_bot_inbox, agent_bot: agent_bot, inbox: inbox)
+        get "/api/v1/accounts/#{account.id}/inboxes/#{inbox.id}/agent_bot",
+            headers: admin.create_new_auth_token,
+            as: :json
+
+        expect(response).to have_http_status(:success)
+        expect(response.parsed_body['agent_bot']['access_token']).to eq agent_bot.access_token.token
+      end
+
+      it 'does not return the access token of a system bot to an administrator' do
+        system_bot = create(:agent_bot)
+        create(:agent_bot_inbox, agent_bot: system_bot, inbox: inbox)
+        get "/api/v1/accounts/#{account.id}/inboxes/#{inbox.id}/agent_bot",
+            headers: admin.create_new_auth_token,
+            as: :json
+
+        expect(response).to have_http_status(:success)
+        expect(response.parsed_body['agent_bot']['id']).to eq system_bot.id
+        expect(response.parsed_body['agent_bot']['system_bot']).to be(true)
+        expect(response.parsed_body['agent_bot']['access_token']).to be_nil
+        expect(response.body).not_to include(system_bot.access_token.token)
       end
     end
   end

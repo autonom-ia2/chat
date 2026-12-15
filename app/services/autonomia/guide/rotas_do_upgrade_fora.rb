@@ -1,4 +1,4 @@
-# Upgrades 4.19.1 (#3119) e 4.20.1 (#3120): rotas da conta que o Chatwoot trouxe para recursos que esta instalação não usa — monitores
+# Upgrades 4.19.1 (#3119), 4.20.1 (#3120) e 4.20.3 (#3617): rotas da conta que o Chatwoot trouxe para recursos que esta instalação não usa — monitores
 # de conversa, Stripe, ferramentas e execuções do Captain, sugestões de etiqueta e prioridade, histórico de campanha,
 # tradução automática, enriquecimento de empresa e horário de chamadas. Ficam fora do alcance do Guia, para ele ler e
 # fazer o mesmo que antes do upgrade.
@@ -38,6 +38,11 @@ module Autonomia::Guide::RotasDoUpgradeFora
     'GET inboxes/:inbox_id/whatsapp_call_hours', 'PATCH inboxes/:inbox_id/whatsapp_call_hours', 'PUT inboxes/:inbox_id/whatsapp_call_hours',
     'PATCH inboxes/:inbox_id/call_announcements/:kind', 'PUT inboxes/:inbox_id/call_announcements/:kind',
     'PATCH inboxes/:inbox_id/call_routing', 'PUT inboxes/:inbox_id/call_routing',
-    'PATCH inboxes/:inbox_id/conference/hold', 'POST inboxes/:inbox_id/conference/dismiss', 'POST whatsapp_calls/:id/dismiss'
+    'PATCH inboxes/:inbox_id/conference/hold', 'POST inboxes/:inbox_id/conference/dismiss', 'POST whatsapp_calls/:id/dismiss',
+    # Upgrade 4.20.3 (#3617): widget da loja Shopify, sugestão de ferramentas do Captain e permissão de retorno de chamada
+    # na Meta, como as outras rotas de chamada acima.
+    'GET integrations/shopify_storefront_widget', 'PATCH integrations/shopify_storefront_widget',
+    'PUT integrations/shopify_storefront_widget', 'POST captain/assistants/:assistant_id/scenarios/tool_suggestions',
+    'POST inboxes/:id/set_whatsapp_callback_permission'
   ].freeze
 end

@@ -8,6 +8,7 @@ import ButtonV4 from 'next/button/Button.vue';
 import Avatar from 'next/avatar/Avatar.vue';
 import Icon from 'dashboard/components-next/icon/Icon.vue';
 import { useAlert } from 'dashboard/composables';
+import WhatsappCallingHealth from './WhatsappCallingHealth.vue';
 
 const props = defineProps({
   healthData: {
@@ -26,9 +27,26 @@ const props = defineProps({
     type: Boolean,
     default: false,
   },
+  isEnablingCalling: {
+    type: Boolean,
+    default: false,
+  },
+  enableCallingRefused: {
+    type: Boolean,
+    default: false,
+  },
+  enableCallingRetryAt: {
+    type: String,
+    default: '',
+  },
 });
 
-const emit = defineEmits(['registerWebhook', 'goToConfiguration']);
+const emit = defineEmits([
+  'registerWebhook',
+  'goToConfiguration',
+  'enableCalling',
+  'refresh',
+]);
 
 const { t, te } = useI18n();
 const { resolvedLocale } = useLocale();
@@ -460,6 +478,20 @@ const handleCopyWebhookUrl = async url => {
 
 <template>
   <div class="gap-4 mx-6">
+    <!-- Fork (#3617): a resposta "as ligações funcionam?" é um cartão próprio, antes dos dados técnicos da conta. -->
+    <WhatsappCallingHealth
+      v-if="healthData?.calling && !errorState"
+      class="px-5 py-5 mb-4 rounded-xl outline outline-1 -outline-offset-1 outline-n-weak bg-n-solid-2"
+      :calling="healthData.calling"
+      :is-enabling-calling="isEnablingCalling"
+      :is-registering-webhook="isRegisteringWebhook"
+      :enable-refused="enableCallingRefused"
+      :enable-retry-at="enableCallingRetryAt"
+      :phone-number="healthData.display_phone_number || ''"
+      @enable-calling="emit('enableCalling')"
+      @register-webhook="handleRegisterWebhook"
+      @refresh="emit('refresh')"
+    />
     <div
       class="px-5 py-5 space-y-6 rounded-xl outline outline-1 -outline-offset-1 outline-n-weak bg-n-solid-2"
     >

@@ -26,6 +26,17 @@ RSpec.describe Redis::SecureStorage do
     expect(JSON.parse(described_class.get(key))).to eq('access_token' => 'secret-access-token')
   end
 
+  # #3617: o upgrade 4.20.3 grava em JSON; o que estava no Redis antes (Marshal) continua legível, sem Marshal.load.
+  it 'reads data written before the switch to JSON' do
+    secret = ActiveSupport::KeyGenerator.new(Rails.application.secret_key_base).generate_key('redis_secure_storage', 32)
+    legacy = ActiveSupport::MessageEncryptor.new(secret, cipher: 'aes-256-gcm', serializer: Marshal)
+    Redis::Alfred.set(key, legacy.encrypt_and_sign({ access_token: 'old-token' }.to_json))
+    allow(Marshal).to receive(:load).and_call_original
+
+    expect(JSON.parse(described_class.get(key))).to eq('access_token' => 'old-token')
+    expect(Marshal).not_to have_received(:load)
+  end
+
   it 'returns nil for corrupted encrypted data' do
     Redis::Alfred.set(key, 'not-encrypted-data')
 
