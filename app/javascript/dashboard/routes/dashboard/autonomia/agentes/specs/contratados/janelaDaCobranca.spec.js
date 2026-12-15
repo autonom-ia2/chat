@@ -95,6 +95,26 @@ describe('JanelaDaCobranca (#3719)', () => {
     expect(HTMLDialogElement.prototype.close).toHaveBeenCalled();
   });
 
+  // #3912 PR 3: a busca nova recusada pela pausa abre a janela; a primeira linha diz que a busca não foi feita.
+  it('opened by a refused search (Prospecting): says the search was not run and that OK runs it', async () => {
+    api.plano.mockResolvedValue({ data: { payload: payload() } });
+    const fonte = { plano: api.plano, aceitar: api.aceitar, parar: vi.fn() };
+    const wrapper = mount(JanelaDaCobranca, {
+      attachTo: document.body,
+      props: { nome: 'a Prospecção', fonte, proprio: 'PROSPECCAO' },
+    });
+    wrapper.vm.abrir('aceitar', { porBusca: true });
+    await flushPromises();
+
+    expect(achar('[data-janela-por-busca]').textContent).toContain(
+      'Sua busca não foi feita: as buscas novas estão em pausa. Toque em OK e ela começa na hora.'
+    );
+
+    wrapper.vm.abrir('aceitar');
+    await flushPromises();
+    expect(achar('[data-janela-por-busca]')).toBeNull();
+  });
+
   it('one tap only: a second tap while saving does not send again', async () => {
     api.plano.mockResolvedValue({ data: { payload: payload() } });
     api.aceitar.mockReturnValue(new Promise(() => {}));

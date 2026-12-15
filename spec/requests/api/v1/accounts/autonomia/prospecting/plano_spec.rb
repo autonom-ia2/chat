@@ -5,7 +5,8 @@ require 'rails_helper'
 # (decisão 3): o resto da Prospecção continua, e o OK traz a busca de volta na hora.
 RSpec.describe 'Autonomia Prospecting: plano', type: :request do
   let(:account) { create(:account) }
-  let(:admin) { create(:user, :administrator, account: account, name: 'Ana Souza') }
+  # Criada sempre: é ela quem resolve (`quem_resolve`), também nos exemplos em que só a função pede.
+  let!(:admin) { create(:user, :administrator, account: account, name: 'Ana Souza') }
   let(:com_a_prospeccao) do
     pessoa = create(:user, account: account, role: :agent)
     pessoa.account_users.find_by(account: account)
@@ -64,9 +65,9 @@ RSpec.describe 'Autonomia Prospecting: plano', type: :request do
       expect(Autonomia::AceiteDeAgente.count).to eq(0)
     end
 
-    it 'a busca nova não é recusada' do
-      buscar
-      expect(response.parsed_body['code']).not_to eq('prospecting.buscas_pausadas')
+    it 'a busca nova é feita' do
+      expect(buscar.dig('payload', 'search', 'id')).to be_present
+      expect(response).to have_http_status(:created)
     end
   end
 
@@ -75,7 +76,7 @@ RSpec.describe 'Autonomia Prospecting: plano', type: :request do
 
     it 'a busca nova é recusada com a frase que leva ao OK, sem gravar busca; as listas continuam', :aggregate_failures do
       expect(buscar).to include('code' => 'prospecting.buscas_pausadas',
-                                'error' => I18n.t('autonomia.prospecting.errors.buscas_pausadas'))
+                                'error' => I18n.t('autonomia.prospecting.errors.buscas_pausadas.gratis'))
       expect(response).to have_http_status(:payment_required)
       expect(Autonomia::Prospecting::Search.where(account_id: account.id)).to be_empty
 
@@ -94,8 +95,26 @@ RSpec.describe 'Autonomia Prospecting: plano', type: :request do
       pedir(:post, 'plano/aceitar', admin, versao: aceitar['versao'])
       expect(response).to have_http_status(:ok)
       expect(config.buscas_pausadas?(account)).to be(false)
+      expect(buscar.dig('payload', 'search', 'id')).to be_present
+      expect(response).to have_http_status(:created)
+    end
+
+    it 'a marca do super admin libera a conta pausada: a busca nova é feita' do
+      config.enable_for!(account)
+
+      expect(buscar.dig('payload', 'search', 'id')).to be_present
+      expect(response).to have_http_status(:created)
+    end
+
+    it 'parada nos dias grátis, a pausa chega depois do último dia, e a recusa diz que a cobrança foi parada' do
+      pedir(:post, 'plano/parar', admin, versao: janela('parar')['versao'])
       buscar
-      expect(response.parsed_body['code']).not_to eq('prospecting.buscas_pausadas')
+      expect(response).to have_http_status(:created)
+
+      travel_to(10.days.from_now) do
+        expect(buscar).to include('code' => 'prospecting.buscas_pausadas',
+                                  'error' => I18n.t('autonomia.prospecting.errors.buscas_pausadas.parou'))
+      end
     end
 
     it 'a marca do super admin libera: sem pausa' do

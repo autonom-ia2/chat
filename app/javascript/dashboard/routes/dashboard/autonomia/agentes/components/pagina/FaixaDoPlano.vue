@@ -283,6 +283,7 @@ const copiar = async () => {
         data-acao-plano="parar"
         variante="contorno"
         class="shrink-0"
+        :class="{ 'self-start': faixa.pararCurto }"
         @click="emit('acao', faixa.acao)"
       >
         {{ faixa.rotuloAcao }}

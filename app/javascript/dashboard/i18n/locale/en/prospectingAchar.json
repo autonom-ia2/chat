@@ -558,6 +558,7 @@
     }
   },
   "PROSPECCAO_PLANO": {
-    "NOME": "Prospecting"
+    "NOME": "Prospecting",
+    "BUSCA_RECUSADA": "Your search was not run: new searches are paused. See the notice at the top of the page."
   }
 }

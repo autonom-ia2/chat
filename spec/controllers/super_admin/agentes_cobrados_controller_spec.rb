@@ -192,6 +192,14 @@ RSpec.describe 'Super Admin Agentes cobrados', type: :request do
         expect(cobranca.historico.first).to include('acao' => 'parou', 'por' => 'Super admin: Rita Lima · rita@exemplo.com')
       end
 
+      it 'parar a Prospecção numa conta sem plano é recusado e não cria o plano' do
+        post "/super_admin/accounts/#{account.id}/agentes_cobrados/prospeccao/parar", params: { versao: 'qualquer' }
+
+        expect(flash[:alert]).to eq(I18n.t('super_admin.agentes_cobrados.avisos.recusa.sem_agente'))
+        expect(Autonomia::PlanoDeAgente.de(account, 'prospeccao')).to be_nil
+        expect(Autonomia::AceiteDeAgente.where(account_id: account.id, agente: 'prospeccao')).to be_empty
+      end
+
       it 'a marca sem plano: o selo diz liberada, e tirar a liberação avisa que a Prospecção sai da conta' do
         Autonomia::Prospecting::Config.enable_for!(account)
 

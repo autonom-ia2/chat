@@ -215,8 +215,8 @@ const achar = async () => {
     });
     await irPara(ROTAS.NOVA, { params: { searchId }, estado: 'buscando' });
   } catch (e) {
-    // #3912 PR 3: na pausa do plano, a frase leva ao OK da faixa, sem o erro genérico.
-    erro.value = !(await recusadaPelaPausa(e));
+    // #3912 PR 3: na pausa do plano, a faixa leva ao OK, sem o erro genérico, e o OK faz esta busca.
+    erro.value = !(await recusadaPelaPausa(e, { repetir: achar }));
   } finally {
     ocupado.value = false;
   }
@@ -322,7 +322,7 @@ watch(demo, carregar);
         class="flex flex-col w-full max-w-5xl gap-8 px-4 pt-6 mx-auto min-h-full md:px-8 md:pt-10"
         :class="googlePronto ? 'pb-0' : 'pb-6 md:pb-10'"
       >
-        <PlanoDaProspeccao />
+        <PlanoDaProspeccao parte="alto" />
         <AcharEstado
           v-if="emTeste"
           faixa
@@ -471,6 +471,7 @@ watch(demo, carregar);
           </ul>
         </section>
 
+        <PlanoDaProspeccao parte="fim" />
         <AcharRodape
           v-if="googlePronto"
           :rotulo="rotuloDoBotao"

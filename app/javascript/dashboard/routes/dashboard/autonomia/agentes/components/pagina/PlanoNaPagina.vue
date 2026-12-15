@@ -61,8 +61,10 @@ const atualizar = payload => {
   emit('atualizado', payload);
 };
 
-// #3912 PR 3: a busca recusada pela pausa abre o OK daqui (PlanoDaProspeccao).
-defineExpose({ abrir: tipo => janela.value?.abrir(tipo) });
+// #3912 PR 3: a busca recusada pela pausa abre o OK daqui (PlanoDaProspeccao), dizendo que a busca não foi feita.
+defineExpose({
+  abrir: (tipo, opcoes) => janela.value?.abrir(tipo, opcoes),
+});
 
 onMounted(async () => {
   if (isAdmin.value) return;

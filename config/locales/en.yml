@@ -1302,6 +1302,7 @@ en:
             texto: 'On the Prospecting page, in "Stop the charge". New searches keep working until the end of the month already paid.'
         parar:
           titulo: 'Stop the charge for Prospecting?'
+          titulo_gratis: 'Stop the charge at the end of the free days?'
           ate_gratis:
             titulo: 'New searches work until %{atende_ate}, the last free day'
           ate_pago:
@@ -1711,7 +1712,9 @@ en:
           invalid_lead_ids: 'Não foi possível exportar: a seleção de leads veio inválida. Recarregue a página e tente de novo.'
       errors:
         google_unavailable: 'A busca no Google está indisponível no momento. Fale com o suporte.'
-        buscas_pausadas: 'New searches are paused: the Prospecting free days ended without the OK, or billing was stopped. Your lists, the businesses you found, sending to the pipeline and exports keep working. An account administrator taps "OK, I want to continue" on the Prospecting page, and new searches come back right away.'
+        buscas_pausadas:
+          gratis: 'Your search was not run: new searches are paused because the Prospecting free days ended. Your lists and the businesses you found stay. With an account administrator OK, on the Prospecting page, new searches come back right away.'
+          parou: 'Your search was not run: new searches are paused because Prospecting billing was stopped. Your lists and the businesses you found stay. With an account administrator OK, on the Prospecting page, new searches come back right away.'
         score_unavailable: 'A nota da busca está indisponível no momento. Fale com o suporte.'
         google_busy: 'A busca no Google está sobrecarregada agora. Tente de novo em alguns minutos.'
         google_invalid_argument: 'O Google recusou os dados da busca. Confira o termo, o local e a área e tente de novo.'

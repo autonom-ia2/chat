@@ -1,4 +1,4 @@
-import { describe, it, expect, vi, beforeEach } from 'vitest';
+import { describe, it, expect, vi, beforeEach, afterEach } from 'vitest';
 import { flushPromises, mount } from '@vue/test-utils';
 import PlanoDaProspeccao from './PlanoDaProspeccao.vue';
 import {
@@ -18,8 +18,10 @@ vi.mock('dashboard/composables/store', async () => {
 });
 
 const abrir = vi.fn();
-const montar = () =>
-  mount(PlanoDaProspeccao, {
+let montados = [];
+const montar = (props = {}) => {
+  const wrapper = mount(PlanoDaProspeccao, {
+    props,
     attachTo: document.body,
     global: {
       stubs: {
@@ -32,6 +34,15 @@ const montar = () =>
       },
     },
   });
+  montados.push(wrapper);
+  return wrapper;
+};
+
+// A página que se fecha.
+const sair = wrapper => {
+  wrapper.unmount();
+  montados = montados.filter(montado => montado !== wrapper);
+};
 
 const PAUSA = {
   response: {
@@ -49,7 +60,14 @@ describe('PlanoDaProspeccao', () => {
     alerta.mockReset();
     abrir.mockReset();
     papel.atual = 'administrator';
+    api.accountIdFromRoute = '1';
     usePlanoDaProspeccao().plano.value = null;
+  });
+
+  // O plano mora no módulo: cada teste desmonta as faixas que montou (elas contam quem ouve a recusa).
+  afterEach(() => {
+    montados.forEach(wrapper => wrapper.unmount());
+    montados = [];
   });
 
   it('sem plano (a Prospecção liberada pela marca), nada aparece', async () => {
@@ -78,7 +96,7 @@ describe('PlanoDaProspeccao', () => {
     expect(wrapper.find('[data-plano-da-prospeccao]').exists()).toBe(false);
   });
 
-  it('a busca recusada pela pausa: a frase do servidor, o plano relido e o OK aberto para quem administra', async () => {
+  it('a busca recusada pela pausa: o plano relido e o OK aberto para quem administra, dizendo que a busca não foi feita', async () => {
     api.plano.mockResolvedValue({ data: { payload: { situacao: 'gratis' } } });
     const wrapper = montar();
     await flushPromises();
@@ -87,11 +105,70 @@ describe('PlanoDaProspeccao', () => {
     expect(await recusadaPelaPausa(PAUSA)).toBe(true);
     await flushPromises();
 
-    expect(alerta).toHaveBeenCalledWith('As buscas novas estão em pausa.');
     expect(
       wrapper.get('[data-plano-na-pagina]').attributes('data-situacao')
     ).toBe('pausado');
-    expect(abrir).toHaveBeenCalledWith('aceitar');
+    expect(abrir).toHaveBeenCalledWith('aceitar', { porBusca: true });
+    // A janela explica: sem aviso por cima dela.
+    expect(alerta).not.toHaveBeenCalled();
+  });
+
+  it('o OK depois da busca recusada faz a busca na hora, uma vez só', async () => {
+    api.plano.mockResolvedValue({ data: { payload: { situacao: 'pausado' } } });
+    montar();
+    await flushPromises();
+    const repetir = vi.fn();
+    await recusadaPelaPausa(PAUSA, { repetir });
+    const { atualizar } = usePlanoDaProspeccao();
+
+    atualizar({ situacao: 'pausado' });
+    expect(repetir).not.toHaveBeenCalled();
+    atualizar({ situacao: 'pagando' });
+    atualizar({ situacao: 'pagando' });
+
+    expect(repetir).toHaveBeenCalledTimes(1);
+  });
+
+  it('sem faixa na página para levar ao OK, a frase do servidor diz o que fazer', async () => {
+    api.plano.mockResolvedValue({ data: { payload: { situacao: 'pausado' } } });
+
+    expect(await recusadaPelaPausa(PAUSA)).toBe(true);
+
+    expect(alerta).toHaveBeenCalledWith('As buscas novas estão em pausa.');
+  });
+
+  it('a tela de conferir só mostra a faixa depois da busca recusada', async () => {
+    api.plano.mockResolvedValue({ data: { payload: { situacao: 'gratis' } } });
+    const wrapper = montar({ soNaRecusa: true });
+    await flushPromises();
+    expect(wrapper.find('[data-plano-da-prospeccao]').exists()).toBe(false);
+
+    api.plano.mockResolvedValue({ data: { payload: { situacao: 'pausado' } } });
+    await recusadaPelaPausa(PAUSA);
+    await flushPromises();
+
+    expect(wrapper.find('[data-plano-da-prospeccao]').exists()).toBe(true);
+    expect(abrir).toHaveBeenCalledWith('aceitar', { porBusca: true });
+  });
+
+  it('quem já paga vê a linha do preço no fim da página, não no alto; a recusa traz a faixa para o alto', async () => {
+    api.plano.mockResolvedValue({
+      data: { payload: { situacao: 'pagando', aceite: {} } },
+    });
+    const alto = montar({ parte: 'alto' });
+    const fim = montar({ parte: 'fim' });
+    await flushPromises();
+
+    expect(alto.find('[data-plano-da-prospeccao]').exists()).toBe(false);
+    expect(fim.find('[data-plano-da-prospeccao]').exists()).toBe(true);
+    expect(api.plano).toHaveBeenCalledTimes(1);
+
+    api.plano.mockResolvedValue({ data: { payload: { situacao: 'pausado' } } });
+    await recusadaPelaPausa(PAUSA);
+    await flushPromises();
+
+    expect(alto.find('[data-plano-da-prospeccao]').exists()).toBe(true);
+    expect(fim.find('[data-plano-da-prospeccao]').exists()).toBe(false);
   });
 
   it('quem não administra não recebe a janela: a faixa, com o recado, ganha o foco', async () => {
@@ -106,10 +183,54 @@ describe('PlanoDaProspeccao', () => {
     await flushPromises();
 
     expect(abrir).not.toHaveBeenCalled();
-    expect(document.activeElement).toBe(
-      wrapper.get('[data-plano-da-prospeccao]').element
-    );
-    wrapper.unmount();
+    expect(alerta).toHaveBeenCalledWith('PROSPECCAO_PLANO.BUSCA_RECUSADA');
+    const caixa = wrapper.get('[data-plano-da-prospeccao]');
+    expect(document.activeElement).toBe(caixa.element);
+    expect(caixa.attributes('data-destaque')).toBe('true');
+  });
+
+  it('outra página da mesma conta mostra o plano que já tinha enquanto relê, sem a faixa piscar', async () => {
+    api.plano.mockResolvedValue({ data: { payload: { situacao: 'gratis' } } });
+    sair(montar());
+    await flushPromises();
+    api.plano.mockReturnValue(new Promise(() => {}));
+
+    const wrapper = montar();
+    await flushPromises();
+
+    expect(wrapper.find('[data-plano-na-pagina]').exists()).toBe(true);
+  });
+
+  it('o plano de outra conta não sobra na tela', async () => {
+    api.plano.mockResolvedValue({ data: { payload: { situacao: 'gratis' } } });
+    sair(montar());
+    await flushPromises();
+    api.accountIdFromRoute = '2';
+    api.plano.mockReturnValue(new Promise(() => {}));
+
+    const wrapper = montar();
+    await flushPromises();
+
+    expect(wrapper.find('[data-plano-da-prospeccao]').exists()).toBe(false);
+  });
+
+  it('a leitura mais velha que chega depois não fica por cima da nova', async () => {
+    let velha;
+    api.plano
+      .mockReturnValueOnce(
+        new Promise(r => {
+          velha = r;
+        })
+      )
+      .mockResolvedValueOnce({ data: { payload: { situacao: 'pausado' } } });
+    const { carregar, plano } = usePlanoDaProspeccao();
+
+    const primeira = carregar();
+    await carregar();
+    velha({ data: { payload: { situacao: 'gratis' } } });
+    await primeira;
+
+    expect(plano.value.situacao).toBe('pausado');
   });
 
   it('outro erro não é a pausa: quem chamou mostra o dele', async () => {

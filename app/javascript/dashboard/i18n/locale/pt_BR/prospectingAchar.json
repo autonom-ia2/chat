@@ -558,6 +558,7 @@
     }
   },
   "PROSPECCAO_PLANO": {
-    "NOME": "a Prospecção"
+    "NOME": "a Prospecção",
+    "BUSCA_RECUSADA": "Sua busca não foi feita: as buscas novas estão em pausa. Veja o aviso no alto da página."
   }
 }

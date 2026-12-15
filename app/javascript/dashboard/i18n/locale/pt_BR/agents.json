@@ -4767,13 +4767,15 @@
           "PROSPECCAO": {
             "SAIU_TITULO": "A Prospecção agora tem preço: falta 1 dia grátis | A Prospecção agora tem preço: faltam {dias} dias grátis",
             "SAIU_ULTIMO_TITULO": "A Prospecção agora tem preço: hoje é o último dia grátis",
-            "ULTIMO_DIA_TEXTO": "À meia-noite as buscas novas pausam; as listas e as empresas que você achou continuam. Para continuar: {preco} por mês na fatura da Hub2You.",
-            "ULTIMO_DIA_TEXTO_SO_VE": "À meia-noite as buscas novas pausam; as listas e as empresas que você achou continuam. Para continuar, quem administra a conta precisa tocar em OK: {preco} por mês.",
+            "GRATIS_TEXTO": "Para as buscas novas continuarem depois, toque em OK: {preco} por mês na fatura da Hub2You. As listas e as empresas que você achou ficam.",
+            "GRATIS_TEXTO_SO_VE": "Para as buscas novas continuarem depois, quem administra a conta precisa tocar em OK: {preco} por mês na fatura da Hub2You. As listas e as empresas que você achou ficam.",
+            "ULTIMO_DIA_TEXTO": "À meia-noite as buscas novas pausam. As listas e as empresas que você achou continuam. Para as buscas continuarem: {preco} por mês na fatura da Hub2You.",
+            "ULTIMO_DIA_TEXTO_SO_VE": "À meia-noite as buscas novas pausam. As listas e as empresas que você achou continuam. Para as buscas continuarem, quem administra a conta precisa tocar em OK: {preco} por mês.",
             "PAROU_TITULO": "As buscas novas funcionam até {ate} e depois pausam",
             "PAUSADO_TITULO_GRATIS": "As buscas novas estão em pausa: os dias grátis acabaram",
             "PAUSADO_TITULO_PAROU": "As buscas novas estão em pausa: a cobrança foi parada",
             "PAUSADO_TEXTO": "As listas, as empresas que você achou, o envio ao funil e a exportação continuam. Toque em OK e as buscas novas voltam na hora: {preco} por mês.",
-            "PAUSADO_TEXTO_SO_VE": "As listas, as empresas que você achou, o envio ao funil e a exportação continuam. As buscas novas voltam na hora quando quem administra a conta tocar em OK.",
+            "PAUSADO_TEXTO_SO_VE": "As listas, as empresas que você achou, o envio ao funil e a exportação continuam. Falta só um OK para as buscas novas voltarem.",
             "PAGANDO_TEXTO": "Prospecção: {preco} por mês na fatura da Hub2You.",
             "VOLTOU_TITULO": "Pronto: as buscas novas voltaram",
             "VOLTOU_TEXTO": "Já dá para fazer uma busca nova. {preco} por mês a partir de {cobra}.",
@@ -4816,7 +4818,8 @@
             "TITULO_PARAR": "Parar a cobrança da Prospecção?",
             "ERRO_ACEITAR": "Nada foi cobrado, e as buscas novas continuam.",
             "ERRO_ACEITAR_PAUSADO": "Nada foi cobrado. As buscas novas continuam em pausa até o seu OK ficar registrado.",
-            "ERRO_PARAR": "Nada mudou: as buscas novas continuam."
+            "ERRO_PARAR": "Nada mudou: as buscas novas continuam.",
+            "BUSCA_RECUSADA": "Sua busca não foi feita: as buscas novas estão em pausa. Toque em OK e ela começa na hora."
           }
         }
       },

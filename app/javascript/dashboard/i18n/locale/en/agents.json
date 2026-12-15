@@ -4767,13 +4767,15 @@
           "PROSPECCAO": {
             "SAIU_TITULO": "Prospecting now has a price: 1 free day left | Prospecting now has a price: {dias} free days left",
             "SAIU_ULTIMO_TITULO": "Prospecting now has a price: today is the last free day",
-            "ULTIMO_DIA_TEXTO": "At midnight new searches pause; your lists and the businesses you found stay. To continue: {preco} per month on your Hub2You invoice.",
-            "ULTIMO_DIA_TEXTO_SO_VE": "At midnight new searches pause; your lists and the businesses you found stay. To continue, an account administrator needs to tap OK: {preco} per month.",
+            "GRATIS_TEXTO": "For new searches to keep working afterwards, tap OK: {preco} per month on your Hub2You invoice. Your lists and the businesses you found stay.",
+            "GRATIS_TEXTO_SO_VE": "For new searches to keep working afterwards, an account administrator needs to tap OK: {preco} per month on your Hub2You invoice. Your lists and the businesses you found stay.",
+            "ULTIMO_DIA_TEXTO": "At midnight new searches pause. Your lists and the businesses you found stay. For searches to continue: {preco} per month on your Hub2You invoice.",
+            "ULTIMO_DIA_TEXTO_SO_VE": "At midnight new searches pause. Your lists and the businesses you found stay. For searches to continue, an account administrator needs to tap OK: {preco} per month.",
             "PAROU_TITULO": "New searches work until {ate} and then pause",
             "PAUSADO_TITULO_GRATIS": "New searches are paused: the free days ended",
             "PAUSADO_TITULO_PAROU": "New searches are paused: billing was stopped",
             "PAUSADO_TEXTO": "Your lists, the businesses you found, sending to the pipeline and exports keep working. Tap OK and new searches are back right away: {preco} per month.",
-            "PAUSADO_TEXTO_SO_VE": "Your lists, the businesses you found, sending to the pipeline and exports keep working. New searches are back as soon as an account administrator taps OK.",
+            "PAUSADO_TEXTO_SO_VE": "Your lists, the businesses you found, sending to the pipeline and exports keep working. Only an OK is missing for new searches to come back.",
             "PAGANDO_TEXTO": "Prospecting: {preco} per month on your Hub2You invoice.",
             "VOLTOU_TITULO": "Done: new searches are back",
             "VOLTOU_TEXTO": "You can run a new search now. {preco} per month from {cobra}.",
@@ -4816,7 +4818,8 @@
             "TITULO_PARAR": "Stop the charge for Prospecting?",
             "ERRO_ACEITAR": "Nothing was charged, and new searches keep working.",
             "ERRO_ACEITAR_PAUSADO": "Nothing was charged. New searches stay paused until your OK is recorded.",
-            "ERRO_PARAR": "Nothing changed: new searches keep working."
+            "ERRO_PARAR": "Nothing changed: new searches keep working.",
+            "BUSCA_RECUSADA": "Your search was not run: new searches are paused. Tap OK and it starts right away."
           }
         }
       },

@@ -941,8 +941,22 @@ describe('ContratadoCartao with the price (#3270)', () => {
     );
     expect(gratis.titulo).toBe('Faltam 3 dias grátis');
     expect(semNbsp(gratis.texto)).toBe(
-      'Para a Prospecção continuar depois, toque em OK: R$ 197,00 por mês na fatura da Hub2You.'
+      'Para as buscas novas continuarem depois, toque em OK: R$ 197,00 por mês na fatura da Hub2You. As listas e as empresas que você achou ficam.'
     );
+    // Longe do fim, o OK não é o botão cheio acima do trabalho da página; no último dia e na pausa, é.
+    expect(gratis.okEmContorno).toBe(true);
+    expect(pausada.okEmContorno).toBe(false);
+    expect(
+      faixaDoPlano(t, plano({ dias_restantes: 0 }), 'pt_BR', opcoes)
+        .okEmContorno
+    ).toBe(false);
+    expect(
+      faixaDoPlano(t, plano({ aceite: { por: 'Ana' } }), 'pt_BR', opcoes)
+        .pararCurto
+    ).toBe(true);
+    expect(
+      faixaDoPlano(t, plano({ dias_restantes: 3 }), 'pt_BR').okEmContorno
+    ).toBe(false);
 
     const recado = faixaDoPlano(
       t,
@@ -970,5 +984,16 @@ describe('ContratadoCartao with the price (#3270)', () => {
         nome: 'a Prospecção',
       })
     ).toBe('Continuar com a Prospecção?');
+  });
+
+  it('comProprio: a language without its own copy takes the English one, never the common (agent) copy', () => {
+    const chave = 'AGENTS.CONTRATADOS.PLANO.FAIXA.ONDE_AGENTE';
+    const dele = 'AGENTS.CONTRATADOS.PLANO.FAIXA.PROSPECCAO.ONDE_AGENTE';
+    const soNoIngles = (k, locale) => k === dele && locale === 'en';
+    const traduz = vi.fn(k => k);
+
+    comProprio(traduz, soNoIngles, 'PROSPECCAO')(chave);
+
+    expect(traduz).toHaveBeenCalledWith(dele);
   });
 });

@@ -10,7 +10,7 @@ en:
         busca_sumiu: 'The chosen search is no longer in the Prospecting history. Nothing was searched.'
         prospeccao_sem_whatsapp: 'The account has no WhatsApp connected to check the numbers. Nothing was searched.'
         prospeccao_sem_chave_google: 'Google search is not set up in this account''s Prospecting. Nothing was searched.'
-        prospeccao_pausada: 'New Prospecting searches are paused: the free days ended without the OK, or billing was stopped. Nothing was searched. An account administrator taps "OK, I want to continue" on the Prospecting page, and the next run searches again.'
+        prospeccao_pausada: 'New Prospecting searches are paused. Nothing was searched. An account administrator taps "OK, I want to continue" on the Prospecting page, and the next run searches again.'
         busca_falhou_paga: 'This run''s search failed after calling Google. It was not repeated, so it is not paid twice.'
         busca_interrompida: 'This run''s search stopped in the middle of the call to Google. It was not repeated, so it is not paid twice.'
         busca_sem_resposta: 'The company search did not answer. The automation will try again.'

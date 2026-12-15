@@ -69,6 +69,9 @@ const estado = ref('carregando');
 const aviso = ref('');
 // #3849: a recusa é de quem não administra (403): título curto, e a mensagem do servidor (nada mudou, quem decide) embaixo.
 const semPapel = ref(false);
+// #3912 PR 3: a janela abriu porque a busca nova foi recusada pela pausa: a primeira linha diz que a busca não foi feita
+// e que o OK a faz na hora. É texto da tela: o que fica gravado com o toque continua o do servidor.
+const porBusca = ref(false);
 const tentativas = ref(0);
 let relogio = null;
 const botaoTentar = ref(null);
@@ -132,9 +135,10 @@ const carregar = async ({ sozinha = false } = {}) => {
   }
 };
 
-const abrir = novoTipo => {
+const abrir = (novoTipo, { porBusca: dadaPorBusca = false } = {}) => {
   abertura += 1;
   tipo.value = novoTipo;
+  porBusca.value = dadaPorBusca;
   janela.value = null;
   aviso.value = '';
   semPapel.value = false;
@@ -315,6 +319,17 @@ defineExpose({ abrir, fechar });
       :garantia="t(`${J}.NAO_ABRIU`)"
     />
     <template v-else>
+      <p
+        v-if="porBusca && estado !== 'recusada'"
+        data-janela-por-busca
+        class="flex items-start gap-2 p-3 m-0 text-sm rounded-xl bg-n-blue-2 ring-1 ring-inset ring-n-blue-6 text-n-slate-12"
+      >
+        <span
+          class="i-lucide-search-x mt-0.5 size-4 shrink-0 text-n-blue-11"
+          aria-hidden="true"
+        />
+        {{ t(`${J}.BUSCA_RECUSADA`) }}
+      </p>
       <p
         v-if="aviso && estado !== 'recusada'"
         ref="avisoMudou"

@@ -19,8 +19,10 @@ export function useRepetirBusca({ busca, fonte, irPara }) {
       });
       await irPara(ROTAS.NOVA, { params: { searchId }, estado: 'buscando' });
     } catch (e) {
-      // #3912 PR 3: na pausa do plano, a frase leva ao OK da faixa.
-      if (!(await recusadaPelaPausa(e))) {
+      // #3912 PR 3: na pausa do plano, a faixa leva ao OK, e o OK faz esta busca.
+      if (
+        !(await recusadaPelaPausa(e, { repetir: () => repetir({ maisLonge }) }))
+      ) {
         useAlert(t('PROSPECTING_ACHAR.COMUM.ERRO_BUSCAR_DE_NOVO'));
       }
     }

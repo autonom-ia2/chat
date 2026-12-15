@@ -159,8 +159,8 @@ const buscarDeNovo = async busca => {
     const { searchId } = await fonte.value.repetirBusca({ busca });
     await irPara(ROTAS.NOVA, { params: { searchId }, estado: 'buscando' });
   } catch (e) {
-    // #3912 PR 3: na pausa do plano, a frase leva ao OK da faixa.
-    if (!(await recusadaPelaPausa(e))) {
+    // #3912 PR 3: na pausa do plano, a faixa leva ao OK, e o OK faz esta busca.
+    if (!(await recusadaPelaPausa(e, { repetir: () => buscarDeNovo(busca) }))) {
       useAlert(t('PROSPECTING_ACHAR.COMUM.ERRO_BUSCAR_DE_NOVO'));
     }
   }
@@ -216,7 +216,7 @@ watch(demo, carregar);
         class="flex flex-col w-full max-w-4xl gap-6 px-4 pt-6 mx-auto min-h-full md:px-8 md:pt-10"
         :class="temRodape ? 'pb-0' : 'pb-6 md:pb-10'"
       >
-        <PlanoDaProspeccao />
+        <PlanoDaProspeccao parte="alto" />
         <!-- O título depende das buscas (há de outra pessoa?), que chegam
           depois do primeiro desenho: até a primeira leitura, um esqueleto do
           mesmo tamanho, para não aparecer "Suas buscas" e virar "Buscas da
@@ -296,6 +296,7 @@ watch(demo, carregar);
           @click="verMais"
         />
 
+        <PlanoDaProspeccao parte="fim" />
         <AcharRodape
           v-if="temRodape"
           :rotulo="$t('PROSPECTING_ACHAR.PORTA.BOTAO')"

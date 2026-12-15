@@ -66,9 +66,11 @@ class Autonomia::PlanosDeAgente::NaConta
   end
 
   # -> a cobrança do plano para o super admin: a do agente mais recente do modelo, ou a da conta na Prospecção (#3912,
-  # sem agente). nil sem agente.
+  # sem agente). nil sem agente, ou a Prospecção sem plano (nada a parar: parar não pode criar o plano).
   def self.cobranca(account, chave, quem:)
-    return Autonomia::PlanosDeAgente::Cobranca.da_prospeccao(account, quem: quem) if chave == Autonomia::PlanoDeAgente::PROSPECCAO
+    if chave == Autonomia::PlanoDeAgente::PROSPECCAO
+      return Autonomia::Prospecting::Config.plano(account) && Autonomia::PlanosDeAgente::Cobranca.da_prospeccao(account, quem: quem)
+    end
 
     agent = agente_do_modelo(account, chave)
     agent && Autonomia::PlanosDeAgente::Cobranca.new(agent: agent, quem: quem)

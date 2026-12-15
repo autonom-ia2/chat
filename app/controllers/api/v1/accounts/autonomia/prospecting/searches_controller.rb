@@ -102,9 +102,10 @@ class Api::V1::Accounts::Autonomia::Prospecting::SearchesController < Api::V1::A
   private
 
   def buscas_em_pausa
-    return unless ::Autonomia::Prospecting::Config.buscas_pausadas?(Current.account)
+    motivo = ::Autonomia::Prospecting::Config.pausa(Current.account)
+    return if motivo.nil?
 
-    render json: { error: I18n.t('autonomia.prospecting.errors.buscas_pausadas'), code: 'prospecting.buscas_pausadas' },
+    render json: { error: I18n.t("autonomia.prospecting.errors.buscas_pausadas.#{motivo}"), code: 'prospecting.buscas_pausadas' },
            status: :payment_required
   end
 
