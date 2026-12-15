@@ -379,8 +379,8 @@ pt_BR:
       prospeccao_plano: 'Prospecção'
     prospeccao_plano:
       sem_nome: 'a Prospecção'
-      ultimo_dia: 'Hoje é o último dia grátis da Prospecção. Para as buscas novas seguirem amanhã, toque aqui e em "OK, quero continuar".'
-      pausa: 'As buscas novas da Prospecção estão em pausa: os dias grátis acabaram. As listas continuam. Toque aqui e em "OK, quero continuar".'
+      ultimo_dia: 'Hoje é o último dia grátis da Prospecção. Toque aqui para ver o preço e dar o OK para continuar amanhã.'
+      pausa: 'Os dias grátis da Prospecção acabaram. Suas listas estão guardadas. Toque aqui para ver o preço e continuar buscando.'
     cotacao_plano:
       sem_nome: 'seu Agente de Cotação'
       ultimo_dia: 'Último dia grátis de %{agente}. Para seguir atendendo amanhã, toque aqui e em "OK, quero continuar".'

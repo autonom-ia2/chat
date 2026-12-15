@@ -23,24 +23,48 @@ describe('aviso da Prospecção no sino', () => {
     });
   });
 
-  it('marca como lido e vai ao destino; se marcar falhar, abre mesmo assim', async () => {
-    const store = loja(true);
-    store.dispatch.mockRejectedValueOnce(new Error('rede'));
-    const router = { push: vi.fn() };
-    const aviso = {
-      id: 7,
-      notificationType: AVISO_DO_PLANO_DA_PROSPECCAO,
-      primaryActorId: 3,
-      primaryActorType: 'Autonomia::PlanoDeAgente',
-    };
-
-    await abrirAvisoDoPlano(aviso, {
+  const aviso = {
+    id: 7,
+    notificationType: AVISO_DO_PLANO_DA_PROSPECCAO,
+    primaryActorId: 3,
+    primaryActorType: 'Autonomia::PlanoDeAgente',
+  };
+  const abrir = (store, router) =>
+    abrirAvisoDoPlano(aviso, {
       store,
       router,
       meta: { value: { unreadCount: 2 } },
       destino: destinoDoAvisoDaProspeccao(store),
     });
 
+  it('marca aquele aviso como lido e vai à Prospecção', async () => {
+    const store = loja(true);
+    const router = { push: vi.fn() };
+
+    await abrir(store, router);
+
+    expect(store.dispatch).toHaveBeenCalledWith('notifications/read', {
+      id: 7,
+      primaryActorId: 3,
+      primaryActorType: 'Autonomia::PlanoDeAgente',
+      unreadCount: 2,
+    });
+    expect(store.dispatch).toHaveBeenCalledWith('notifications/unReadCount');
+    expect(router.push).toHaveBeenCalledWith({
+      name: 'autonomia_prospecting_achar',
+    });
+  });
+
+  it('se marcar como lido falhar, a Prospecção abre mesmo assim', async () => {
+    const store = loja(true);
+    store.dispatch.mockRejectedValueOnce(new Error('rede'));
+    const router = { push: vi.fn() };
+
+    await abrir(store, router);
+
+    expect(store.dispatch).not.toHaveBeenCalledWith(
+      'notifications/unReadCount'
+    );
     expect(router.push).toHaveBeenCalledWith({
       name: 'autonomia_prospecting_achar',
     });

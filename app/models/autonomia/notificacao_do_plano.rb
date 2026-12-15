@@ -5,6 +5,13 @@
 module Autonomia::NotificacaoDoPlano
   TIPOS_DO_PLANO = %w[cotacao_plano prospeccao_plano].freeze
 
+  # Tira do sino de todos os avisos do plano (o OK foi dado: `AceiteDeAgente`, #3912 PR 4).
+  def self.apagar_do_plano!(plano)
+    return if plano.nil?
+
+    Notification.where(primary_actor: plano, notification_type: TIPOS_DO_PLANO).destroy_all
+  end
+
   def push_message_title
     return super unless aviso_do_plano?
 

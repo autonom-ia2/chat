@@ -929,7 +929,7 @@ describe('ContratadoCartao with the price (#3270)', () => {
       'As buscas novas estão em pausa: os dias grátis acabaram'
     );
     expect(semNbsp(pausada.texto)).toBe(
-      'As listas, as empresas que você achou, o envio ao funil e a exportação continuam. Toque em OK e as buscas novas voltam na hora: R$ 197,00 por mês.'
+      'Suas listas e as empresas que você achou continuam suas. Toque em OK e as buscas novas voltam na hora: R$ 197,00 por mês na fatura da Hub2You.'
     );
     expect(pausada.cartao).toBe(false);
 

@@ -41,11 +41,14 @@ export const destaqueParaMostrar = ({
 export const rotaDoDestaque = destaque =>
   destaque?.agente === PROSPECCAO ? ROTA_DA_OFERTA : 'autonomia_insurance';
 
+// Os dias grátis do destaque (0 quando a página Preços dos agentes não dá dias): a linha curta do cartão compacto.
+export const diasDoDestaque = destaque => Number(destaque?.dias) || 0;
+
 // `{dias}` vira os dias grátis da página Preços dos agentes. Com 0 dias, o texto que fala deles sai e ficam o título e
 // o botão: "0 dias grátis" seria promessa errada.
 export const textoDoDestaque = destaque => {
   const texto = destaque?.banner_message || '';
   if (!texto.includes('{dias}')) return texto;
-  const dias = Number(destaque.dias) || 0;
+  const dias = diasDoDestaque(destaque);
   return dias > 0 ? texto.split('{dias}').join(String(dias)) : '';
 };

@@ -447,8 +447,8 @@ en:
       prospeccao_plano: 'Prospecting'
     prospeccao_plano:
       sem_nome: 'Prospecting'
-      ultimo_dia: 'Today is the last free day of Prospecting. To keep new searches going tomorrow, tap here and on "OK, I want to continue".'
-      pausa: 'New Prospecting searches are paused: the free days are over. Your lists stay. Tap here and on "OK, I want to continue".'
+      ultimo_dia: "Today is Prospecting's last free day. Tap here to see the price and say OK to keep going tomorrow."
+      pausa: "Prospecting's free days are over. Your lists are saved. Tap here to see the price and keep searching."
     cotacao_plano:
       sem_nome: 'your Quote Agent'
       ultimo_dia: "%{agente}'s last free day. To keep answering tomorrow, tap here and on \"OK, I want to continue\"."

@@ -59,6 +59,17 @@ RSpec.describe Autonomia::Prospecting::AvisoDoPlano do
     expect(avisos).to be_empty
   end
 
+  it 'o OK tira do sino o aviso que já tinha saído, de todos que administram' do
+    passada_em(comeco + 8.days)
+    expect(avisos.count).to eq(1)
+
+    travel_to(comeco + 8.days + 3.hours) do
+      cobranca.aceitar(versao: cobranca.estado(administrador: true).dig('janelas', 'aceitar', 'versao'))
+    end
+
+    expect(avisos).to be_empty
+  end
+
   it 'quem parou a cobrança escolheu a pausa: nem o último dia nem a pausa avisam' do
     travel_to(comeco + 2.days) do
       cobranca.aceitar(versao: cobranca.estado(administrador: true).dig('janelas', 'aceitar', 'versao'))

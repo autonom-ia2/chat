@@ -1,5 +1,6 @@
-<%# Stored values read as labels ("feature_announcement" becomes "Feature Announcement"); locale codes stay as they are. %>
-<% options = field.attribute == :locale ? field.selectable_options : field.selectable_options.map { |value| [value.to_s.titleize, value] } %>
+<%# Stored values read as labels ("feature_announcement" becomes "Feature Announcement"); locale codes stay as they are.
+    A collection that already gives [label, value] pairs (the platform banner's agent, #3912) keeps its own labels. %>
+<% options = field.attribute == :locale ? field.selectable_options : field.selectable_options.map { |value| value.is_a?(Array) ? value : [value.to_s.titleize, value] } %>
 <%= render "field", f: f, field: field do %>
   <%= f.select(
         field.attribute,

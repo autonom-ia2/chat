@@ -1,6 +1,7 @@
 import { pilulaDaCotacao } from '../fork/pilulaDaCotacao';
 import {
   destaqueParaMostrar,
+  diasDoDestaque,
   rotaDoDestaque,
   textoDoDestaque,
 } from '../fork/destaqueNoMenu';
@@ -107,6 +108,9 @@ describe('destaqueNoMenu', () => {
       'Cota no Aggilizador. 7 dias grátis.'
     );
     expect(textoDoDestaque({ ...destaque, dias: 0 })).toBe('');
+    // A linha curta do cartão compacto: só com dias.
+    expect(diasDoDestaque(destaque)).toBe(7);
+    expect(diasDoDestaque({ ...destaque, dias: null })).toBe(0);
     expect(textoDoDestaque({ banner_message: 'Sem número.' })).toBe(
       'Sem número.'
     );
