@@ -11,7 +11,8 @@ class Widget::ConferenciaDoSite
 
   # A fila mais o prazo da leitura (Widget::PaginaDoSite::PRAZO).
   ESPERA = 60.seconds
-  VALIDADE_DO_RESULTADO = 30.seconds
+  # A tela consulta a cada 2 s: 10 s bastam para ela ler, e quem pede de novo logo depois ganha uma leitura nova.
+  VALIDADE_DO_RESULTADO = 10.seconds
 
   # Cada conferência faz o servidor abrir uma página de fora.
   JANELA = 10.minutes
@@ -33,15 +34,15 @@ class Widget::ConferenciaDoSite
   # Uma conferência por vez em cada endereço: com uma em andamento, ou um resultado ainda válido, devolve o que há.
   def pedir
     pedido = SecureRandom.uuid
-    return estado unless Redis::Alfred.set(chave, marca(pedido), nx: true, ex: ESPERA.to_i)
+    reservado = Redis::Alfred.set(chave, marca(pedido), nx: true, ex: ESPERA.to_i)
+    return estado unless reservado
+    return LIMITE unless dentro_dos_limites?
 
-    unless dentro_dos_limites?
-      desistir(pedido)
-      return LIMITE
-    end
-
-    Widget::ConferirSiteJob.perform_later(@web_widget.id, pedido)
+    na_fila = Widget::ConferirSiteJob.perform_later(@web_widget.id, pedido)
     CONFERINDO
+  ensure
+    # Sem o job, ninguém soltaria o pedido, e a tela esperaria por nada.
+    desistir(pedido) if reservado && !na_fila
   end
 
   # O pedido ainda é o que a tela espera? Não é se venceu, se outro tomou o lugar ou se o endereço do canal mudou.

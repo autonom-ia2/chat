@@ -1,11 +1,13 @@
 <script setup>
-// #3930 — o que o servidor viu ao abrir a página do site, no lugar do "Ainda não vimos o chat": uma frase e um passo.
+// #3930 — o que o servidor viu ao abrir a página do site, no lugar do "Ainda não vimos o chat": uma frase, um passo e, quando
+// há outra saída, um link ao lado.
 // Não achar o código nunca vira "falta o código": colocado pelo Google Tag Manager, ele não aparece para o servidor.
 // Some quando o chat aparece no navegador de alguém, que vale mais (quem decide é a tela).
 import { computed, ref } from 'vue';
 import { useI18n } from 'vue-i18n';
 import AvisoDaJornada from '../AvisoDaJornada.vue';
 import BotaoDaJornada from '../BotaoDaJornada.vue';
+import PedirAjudaAEquipe from '../PedirAjudaAEquipe.vue';
 
 const props = defineProps({
   // 'conferindo', 'codigo_na_pagina', 'codigo_de_outro_canal', 'nao_achamos' ou 'nao_abriu'.
@@ -14,6 +16,9 @@ const props = defineProps({
   // A própria pessoa coloca o código: o passo é dela, e não de quem cuida do site.
   sozinho: { type: Boolean, default: false },
   porEmail: { type: Boolean, default: false },
+  // O código está na página, ela já abriu o site e o chat não apareceu: repetir "abra o site" seria andar em círculo.
+  deNovo: { type: Boolean, default: false },
+  inbox: { type: Object, default: null },
 });
 
 const emit = defineEmits([
@@ -36,6 +41,9 @@ const copiar = () => {
   emit('copiarCodigo');
 };
 
+const doEnvio = computed(() =>
+  props.porEmail ? 'i-lucide-mail' : 'i-ri-whatsapp-line'
+);
 const abrir = {
   icone: 'i-lucide-external-link',
   rotulo: 'NAO_APARECEU.ABRIR_DE_NOVO',
@@ -56,7 +64,7 @@ const VISTAS = computed(() => ({
           acao: copiar,
         }
       : {
-          icone: props.porEmail ? 'i-lucide-mail' : 'i-ri-whatsapp-line',
+          icone: doEnvio.value,
           rotulo: 'CONFERENCIA.DE_OUTRO_CANAL.MANDAR',
           acao: () => emit('mandarCodigo'),
         },
@@ -67,15 +75,17 @@ const VISTAS = computed(() => ({
     passo: props.sozinho
       ? abrir
       : {
-          icone: 'i-ri-whatsapp-line',
+          icone: doEnvio.value,
           rotulo: 'NAO_APARECEU.PERGUNTAR',
           acao: () => emit('perguntar'),
         },
+    link: props.sozinho ? null : abrir,
   },
   nao_abriu: {
     chave: 'NAO_ABRIU',
     tom: 'ambar',
-    passo: {
+    passo: { ...abrir, rotulo: 'ESPERA.ABRIR_SITE' },
+    link: {
       icone: 'i-lucide-pencil',
       rotulo: 'CONFERENCIA.NAO_ABRIU.CONFERIR',
       acao: () => emit('conferirEndereco'),
@@ -83,12 +93,17 @@ const VISTAS = computed(() => ({
   },
 }));
 const vista = computed(() => VISTAS.value[props.estado]);
-// Só estes dois mudam com quem coloca o código.
-const texto = computed(() =>
-  props.sozinho && ['DE_OUTRO_CANAL', 'NAO_ACHAMOS'].includes(vista.value.chave)
-    ? 'TEXTO_EU'
-    : 'TEXTO'
+const pedeAjuda = computed(
+  () => props.deNovo && props.estado === 'codigo_na_pagina'
 );
+const texto = computed(() => {
+  if (pedeAjuda.value) return 'TEXTO_DE_NOVO';
+  // Só estes dois mudam com quem coloca o código.
+  return props.sozinho &&
+    ['DE_OUTRO_CANAL', 'NAO_ACHAMOS'].includes(vista.value.chave)
+    ? 'TEXTO_EU'
+    : 'TEXTO';
+});
 </script>
 
 <template>
@@ -107,6 +122,25 @@ const texto = computed(() =>
         :icone="vista.passo.icone"
         :rotulo="tk(vista.passo.rotulo)"
         @click="vista.passo.acao"
+      />
+      <button
+        v-if="vista.link"
+        type="button"
+        data-link-do-diagnostico
+        class="inline-flex items-center self-start gap-1.5 px-1 -ms-1 text-base font-semibold underline rounded-lg sm:ms-1 sm:self-center min-h-11 text-n-blue-11 underline-offset-4 hover:text-n-blue-12 focus-visible:outline focus-visible:outline-2 focus-visible:outline-n-blue-11"
+        @click="vista.link.acao"
+      >
+        <span class="size-4" :class="vista.link.icone" aria-hidden="true" />
+        {{ tk(vista.link.rotulo) }}
+      </button>
+      <PedirAjudaAEquipe
+        v-if="pedeAjuda"
+        motivo="NAO_APARECEU"
+        prefixo="CANAIS_DE_ATENDIMENTO.CONECTAR.SITE.AJUDA"
+        :caixa="inbox"
+        :linhas="[
+          t('CANAIS_DE_ATENDIMENTO.CONECTAR.SITE.AJUDA.SITE', { site }),
+        ]"
       />
     </template>
   </AvisoDaJornada>

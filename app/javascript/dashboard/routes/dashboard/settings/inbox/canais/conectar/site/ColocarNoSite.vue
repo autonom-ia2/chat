@@ -19,6 +19,7 @@ import AvisoDaJornada from '../AvisoDaJornada.vue';
 import BotaoDaJornada from '../BotaoDaJornada.vue';
 import { ROTAS, rotaDoPasso } from '../jornada';
 import DiagnosticoDoSite from './DiagnosticoDoSite.vue';
+import EstaVendoOChat from './EstaVendoOChat.vue';
 import { lerEndereco, ondeFoiVisto, vistoNoMesmoSite } from './enderecoDoSite';
 import { FIM_DA_PAGINA, useMensagemDoSite } from './useMensagemDoSite';
 import { useConferenciaDoSite } from './useConferenciaDoSite';
@@ -42,7 +43,7 @@ const {
   mensagemParaLer,
   assunto,
   abrirNoWhatsapp,
-} = useMensagemDoSite(toRef(props, 'inbox'), { trocar: codigoDeOutroCanal });
+} = useMensagemDoSite(toRef(props, 'inbox'), { outroChat: codigoDeOutroCanal });
 
 const CODIGO = 'CANAIS_DE_ATENDIMENTO.CONECTAR.SITE.CODIGO';
 const tk = (chave, valores) =>
@@ -118,15 +119,30 @@ const {
   conferir: conferirSite,
   parar: pararDeConferirSite,
 } = useConferenciaDoSite(() => props.inbox.id);
-watch([naoApareceu, vistoEm], () => {
+watch([naoApareceu, vistoEm, outro], () => {
   if (!naoApareceu.value || apareceu.value || outro.value)
     pararDeConferirSite();
   else conferirSite();
 });
+// Quantas vezes o código estava na página e o chat não apareceu: da segunda em diante, o aviso oferece ajuda.
+const vezesNaPagina = ref(0);
 watch(conferido, resultado => {
-  if (resultado && resultado !== 'conferindo')
-    codigoDeOutroCanal.value = resultado === 'codigo_de_outro_canal';
+  if (!resultado || resultado === 'conferindo') return;
+  codigoDeOutroCanal.value = resultado === 'codigo_de_outro_canal';
+  vezesNaPagina.value =
+    resultado === 'codigo_na_pagina' ? vezesNaPagina.value + 1 : 0;
 });
+// O que se viu é de um endereço só: trocado (aqui ou em outra aba), nada do antigo vale para o novo.
+watch(site, () => {
+  pararDeConferirSite();
+  codigoDeOutroCanal.value = false;
+  vezesNaPagina.value = 0;
+});
+const codigoNaPagina = computed(() => conferido.value === 'codigo_na_pagina');
+// Com o código de outro canal no site, o botão que ela vê é o do outro chat: ver não quer dizer que deu certo.
+const podeSeguirVendo = computed(
+  () => naoApareceu.value && conferido.value !== 'codigo_de_outro_canal'
+);
 
 const abrirSite = () => {
   window.open(linkDoSite.value, '_blank', 'noopener,noreferrer');
@@ -149,8 +165,21 @@ const mandarPeloWhatsapp = () => {
   modo.value = 'MANDAR';
   naoApareceu.value = false;
 };
-const perguntar = () =>
-  abrirNoWhatsapp(tk('NAO_APARECEU.PERGUNTA', { site: site.value }));
+// A pergunta vai por onde o código foi.
+const perguntar = () => {
+  const pergunta = tk('NAO_APARECEU.PERGUNTA', { site: site.value });
+  if (mandou.value !== 'email') {
+    abrirNoWhatsapp(pergunta);
+    return;
+  }
+  abrirEmail(
+    linkDoEmail({
+      para: destinoDoEmail.value,
+      assunto: assunto.value,
+      corpo: pergunta,
+    })
+  );
+};
 
 const emailDeQuem = ref('');
 const erroDoEmail = ref(false);
@@ -289,6 +318,8 @@ const abrirTroca = async () => {
   trocando.value = true;
   await nextTick();
   campoDaTroca.value?.querySelector('input')?.focus();
+  // O "Salvar o endereço" fica abaixo do campo: com o aviso aberto, ele ficava fora da tela.
+  campoDaTroca.value?.closest('form')?.scrollIntoView?.({ block: 'center' });
 };
 const salvarTroca = async () => {
   tentouTrocar.value = true;
@@ -296,6 +327,8 @@ const salvarTroca = async () => {
   // Nada mudou no campo: nada a gravar (o endereço guardado mantém o https, o www e a porta de antes).
   if (novoEndereco.value.trim() === enderecoGuardado.value) {
     trocando.value = false;
+    // Ela conferiu o endereço e ele está certo: o servidor tenta de novo, em vez de a tela ficar igual e muda.
+    if (conferido.value) conferirSite();
     return;
   }
   salvandoTroca.value = true;
@@ -305,7 +338,6 @@ const salvarTroca = async () => {
     await salvarEndereco(lidoNaTroca.value.url);
     trocando.value = false;
     naoApareceu.value = false;
-    codigoDeOutroCanal.value = false;
     // Era o endereço que estava errado: daqui a pouco, o novo também é conferido.
     if (jaConferia) conferirDaquiAPouco();
   } catch {
@@ -315,13 +347,24 @@ const salvarTroca = async () => {
   }
 };
 
+// O topo acompanha o que o servidor viu: com o código já na página, "falta o código chegar" seria mentira.
+const TITULOS = {
+  codigo_na_pagina: 'CONFERENCIA.NA_PAGINA.TOPO',
+  codigo_de_outro_canal: 'CONFERENCIA.DE_OUTRO_CANAL.TOPO',
+};
+const APOIOS = {
+  codigo_na_pagina: 'CONFERENCIA.NA_PAGINA.APOIO',
+  codigo_de_outro_canal: 'CONFERENCIA.DE_OUTRO_CANAL.APOIO',
+  nao_achamos: 'CONFERENCIA.NAO_ABRIU.APOIO',
+  nao_abriu: 'CONFERENCIA.NAO_ABRIU.APOIO',
+};
 const titulo = computed(() =>
-  apareceu.value ? tk('APARECEU.TITULO') : tk('TITULO')
+  tk(apareceu.value ? 'APARECEU.TITULO' : TITULOS[conferido.value] || 'TITULO')
 );
 const apoio = computed(() =>
   apareceu.value
     ? tk('APARECEU.APOIO', { site: vistoEm.value || site.value })
-    : tk('APOIO', { site: site.value })
+    : tk(APOIOS[conferido.value] || 'APOIO', { site: site.value })
 );
 const linhaDoMandado = computed(() => {
   if (mandou.value === 'email')
@@ -570,7 +613,7 @@ const esperando = computed(() => modo.value === 'MANDAR' && !!mandou.value);
           <div class="flex flex-col sm:flex-row">
             <BotaoDaJornada
               data-copiar-o-codigo
-              :secundario="copia === 'NAO_COPIOU'"
+              :secundario="copia === 'NAO_COPIOU' || naoApareceu"
               :icone="copia === 'COPIADO' ? 'i-lucide-check' : 'i-lucide-copy'"
               :rotulo="copia === 'COPIADO' ? tk('EU.COPIADO') : tk('EU.COPIAR')"
               @click="copiarCodigo"
@@ -625,6 +668,8 @@ const esperando = computed(() => modo.value === 'MANDAR' && !!mandou.value);
               sozinho
               :estado="conferido"
               :site="site"
+              :inbox="inbox"
+              :de-novo="vezesNaPagina > 1"
               @abrir-site="abrirSite"
               @copiar-codigo="copiarCodigo"
               @conferir-endereco="abrirTroca"
@@ -646,7 +691,8 @@ const esperando = computed(() => modo.value === 'MANDAR' && !!mandou.value);
                 />
               </template>
             </AvisoDaJornada>
-            <template v-else>
+            <EstaVendoOChat v-if="podeSeguirVendo" :para="paraQuem('visto')" />
+            <template v-if="!naoApareceu">
               <AvisoDaJornada
                 data-espera
                 tom="azul"
@@ -665,7 +711,7 @@ const esperando = computed(() => modo.value === 'MANDAR' && !!mandou.value);
               </div>
             </template>
           </template>
-          <p class="m-0">
+          <p v-if="!codigoNaPagina" class="m-0">
             <button
               type="button"
               data-mandar-para-alguem
@@ -740,6 +786,8 @@ const esperando = computed(() => modo.value === 'MANDAR' && !!mandou.value);
               v-if="conferido"
               :estado="conferido"
               :site="site"
+              :inbox="inbox"
+              :de-novo="vezesNaPagina > 1"
               :sozinho="mandou === 'copiado'"
               :por-email="mandou === 'email'"
               @abrir-site="abrirSite"
@@ -763,7 +811,9 @@ const esperando = computed(() => modo.value === 'MANDAR' && !!mandou.value);
                 <BotaoDaJornada
                   v-if="mandou !== 'copiado'"
                   data-perguntar
-                  icone="i-ri-whatsapp-line"
+                  :icone="
+                    mandou === 'email' ? 'i-lucide-mail' : 'i-ri-whatsapp-line'
+                  "
                   :rotulo="tk('NAO_APARECEU.PERGUNTAR')"
                   @click="perguntar"
                 />
@@ -771,7 +821,7 @@ const esperando = computed(() => modo.value === 'MANDAR' && !!mandou.value);
                   type="button"
                   data-abrir-site
                   :class="ELO"
-                  class="self-start"
+                  class="self-start sm:self-center"
                   @click="abrirSite"
                 >
                   <span
@@ -782,18 +832,7 @@ const esperando = computed(() => modo.value === 'MANDAR' && !!mandou.value);
                 </button>
               </template>
             </AvisoDaJornada>
-            <p
-              class="flex flex-wrap items-center m-0 text-base gap-x-1.5 text-n-slate-11"
-            >
-              <span>{{ tk('NAO_APARECEU.VENDO') }}</span>
-              <router-link
-                data-pode-seguir
-                :to="paraQuem('visto')"
-                :class="ELO"
-              >
-                {{ tk('NAO_APARECEU.PODE_SEGUIR') }}
-              </router-link>
-            </p>
+            <EstaVendoOChat v-if="podeSeguirVendo" :para="paraQuem('visto')" />
             <div class="flex flex-col gap-2 sm:flex-row sm:items-center">
               <BotaoDaJornada
                 data-continuar
@@ -899,7 +938,7 @@ const esperando = computed(() => modo.value === 'MANDAR' && !!mandou.value);
             {{ tk('RODAPE.EU') }}
           </button>
           <button
-            v-if="!trocando"
+            v-if="!trocando && conferido !== 'nao_abriu'"
             type="button"
             data-trocar
             :class="ELO"
@@ -914,7 +953,11 @@ const esperando = computed(() => modo.value === 'MANDAR' && !!mandou.value);
             :to="seguir"
             :class="ELO"
           >
-            {{ tk('RODAPE.SEM_PRESSA') }}
+            {{
+              codigoNaPagina
+                ? tk('NAO_APARECEU.SEM_ESPERAR')
+                : tk('RODAPE.SEM_PRESSA')
+            }}
           </router-link>
         </div>
       </template>

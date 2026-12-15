@@ -2,8 +2,9 @@
 # do que a página traz, nem o IP, nem o erro técnico sai daqui (o log leva o canal, o resultado e a classe do erro).
 #
 # O endereço foi escrito por uma pessoa e quem o abre é o nosso servidor, então tudo passa pelo SafeFetch: endereço interno
-# é recusado em cada salto, e a conexão vai para o IP que foi conferido. Somam-se aqui só as portas 80 e 443, só HTML,
-# poucos saltos, nenhuma repetição, usuário e senha retirados do endereço e um prazo de parede.
+# é recusado em cada salto, e a conexão vai para o IP que foi conferido. Somam-se aqui a régua da rede interna (que vale
+# também com SAFE_FETCH_ALLOW_PRIVATE_NETWORK ligado), só as portas 80 e 443, só HTML, poucos saltos, nenhuma repetição,
+# usuário e senha retirados do endereço e um prazo de parede.
 #
 # Não achar o código não prova que ele falta: posto pelo Google Tag Manager, ele só existe depois que a página roda.
 class Widget::PaginaDoSite
@@ -19,7 +20,15 @@ class Widget::PaginaDoSite
   # parede cobre tudo, como no Autonomia::Prospecting::SafePageFetcher, e só envolve a rede, nunca o banco nem o Redis.
   PRAZO = 15
   PRAZO_DA_LEITURA = 12
+  # Chamado a cada salto, com o filtro do SafeFetch ligado ou não: o endereço de um chat de site é sempre público.
+  SO_REDE_PUBLICA = proc do |nome|
+    ips = SafeFetch::DEFAULT_RESOLVER.call(nome)
+    raise SafeFetch::UnsafeUrlError, 'internal address' if ips.any? { |ip| Rede::EnderecoInterno.ip?(ip) }
+
+    ips
+  end
   OPCOES = {
+    resolver: SO_REDE_PUBLICA,
     max_bytes: MAX_BYTES, truncate_at_max_bytes: true,
     open_timeout: 3, read_timeout: 8, total_timeout: PRAZO_DA_LEITURA,
     max_redirects: 3, max_retries: 0, allowed_ports: [80, 443],
@@ -32,10 +41,11 @@ class Widget::PaginaDoSite
 
   # O que pode sair de um site de fora além do que o SafeFetch já traduz. Erro fora desta lista é defeito nosso e sobe.
   FALHAS = [SafeFetch::Error, PrazoEsgotado, SocketError, SystemCallError, IOError, Timeout::Error, OpenSSL::SSL::SSLError,
-            Net::HTTPBadResponse, Net::HTTPHeaderSyntaxError, Net::ProtocolError, Zlib::Error, IPAddr::Error].freeze
+            Net::HTTPBadResponse, Net::HTTPHeaderSyntaxError, Net::ProtocolError, Zlib::Error, IPAddr::Error, URI::Error].freeze
   NAO_E_ENDERECO = [Addressable::URI::InvalidURIError, *EmailConexao::Descoberta::NAO_CONVERTE].freeze
 
   SDK = '/packs/js/sdk.js'.freeze
+  CHAVE_DO_TOKEN = 'websiteToken'.freeze
 
   def initialize(web_widget)
     @web_widget = web_widget
@@ -71,10 +81,13 @@ class Widget::PaginaDoSite
   # Só os <script> contam: código num comentário ou escrito no texto da página não roda.
   # Página cortada nunca diz "de outro canal": o código certo pode estar na parte que ficou de fora.
   def ler(html)
+    # A maioria das páginas para aqui: sem nenhuma pista do código, não vale montar o documento inteiro na memória.
+    return NAO_ACHAMOS if [@web_widget.website_token, CHAVE_DO_TOKEN].none? { |pista| html.include?(pista) }
+
     scripts = scripts_da(html)
     return NA_PAGINA if scripts.any? { |script| script.include?(@web_widget.website_token) }
 
-    html.bytesize < MAX_BYTES && codigo_nosso?(scripts) ? DE_OUTRO_CANAL : NAO_ACHAMOS
+    html.bytesize < MAX_BYTES && codigo_de_outro?(scripts) ? DE_OUTRO_CANAL : NAO_ACHAMOS
   end
 
   # O que se procura é ASCII. Lida byte a byte (ISO-8859-1), a página não é interrompida por um acento mal codificado.
@@ -82,13 +95,21 @@ class Widget::PaginaDoSite
     Nokogiri::HTML(html, nil, 'ISO-8859-1').css('script').map { |script| "#{script['src']} #{script.text}" }
   end
 
-  # O SDK desta plataforma está na página, e um token também (o de outro canal, porque o deste não está). Só o SDK, com o
-  # token vindo de fora do HTML, não diz de quem é o código.
-  def codigo_nosso?(scripts)
+  # O SDK desta plataforma está na página, e um token escrito ali também (o de outro canal, porque o deste não está). Só o
+  # SDK, com o token vindo de uma variável ou de fora do HTML, não diz de quem é o código: pode ser o certo.
+  def codigo_de_outro?(scripts)
     plataforma = ENV.fetch('FRONTEND_URL', '').delete_suffix('/')
     return false if plataforma.blank?
 
     scripts.any? { |script| script.include?(plataforma) && script.include?(SDK) } &&
-      scripts.any? { |script| script.include?('websiteToken') }
+      scripts.any? { |script| token_escrito?(script) }
+  end
+
+  # `websiteToken: 'abc'`, com a chave entre aspas ou não.
+  def token_escrito?(script)
+    script.split(CHAVE_DO_TOKEN).drop(1).any? do |resto|
+      valor = resto.delete_prefix('"').delete_prefix("'").lstrip
+      valor.start_with?(':') && valor.delete_prefix(':').lstrip.start_with?('"', "'")
+    end
   end
 end

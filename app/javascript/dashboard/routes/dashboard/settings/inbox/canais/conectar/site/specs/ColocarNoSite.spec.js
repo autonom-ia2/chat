@@ -378,6 +378,7 @@ describe('ColocarNoSite: o que o servidor viu no site', () => {
   const voltarEEsperar = async () => {
     mudarAba('hidden');
     mudarAba('visible');
+    await flushPromises();
     vi.advanceTimersByTime(30 * 1000);
     await flushPromises();
   };
@@ -391,6 +392,8 @@ describe('ColocarNoSite: o que o servidor viu no site', () => {
   };
   const diagnostico = wrapper => wrapper.find('[data-diagnostico]');
   const passo = wrapper => wrapper.find('[data-passo-do-diagnostico]');
+  const link = wrapper => wrapper.find('[data-link-do-diagnostico]');
+  const topo = wrapper => wrapper.find('[data-apoio-do-site]').text();
 
   it('não confere nada antes de a pessoa mandar o código', async () => {
     vi.useFakeTimers();
@@ -420,6 +423,10 @@ describe('ColocarNoSite: o que o servidor viu no site', () => {
       'O código já está em lojaexemplo.com.br'
     );
     expect(wrapper.find('[data-nao-apareceu]').exists()).toBe(false);
+    // O topo não desmente o aviso.
+    expect(topo(wrapper)).toBe(
+      'O código já está em lojaexemplo.com.br. Falta o chat aparecer.'
+    );
     await passo(wrapper).trigger('click');
     expect(window.open).toHaveBeenLastCalledWith(
       'https://lojaexemplo.com.br',
@@ -431,16 +438,49 @@ describe('ColocarNoSite: o que o servidor viu no site', () => {
     expect(consultar).toHaveBeenCalledTimes(2);
   });
 
-  it('código de outro canal: manda o certo, com a mensagem que pede para tirar o antigo', async () => {
+  it('código na página pela segunda vez: em vez de repetir, oferece ajuda e deixa seguir', async () => {
+    pedir.mockResolvedValue(responder('codigo_na_pagina'));
+    vi.useFakeTimers();
+    rota.query = { modo: 'eu' };
+    const wrapper = montar();
+    await wrapper.find('[data-copiar-o-codigo]').trigger('click');
+    await flushPromises();
+    await voltarEEsperar();
+    expect(wrapper.find('[data-pedir-ajuda]').exists()).toBe(false);
+    expect(wrapper.find('[data-mandar-para-alguem]').exists()).toBe(false);
+    await voltarEEsperar();
+    expect(diagnostico(wrapper).text()).toContain(
+      'o chat ainda não apareceu para nós'
+    );
+    expect(wrapper.find('[data-pedir-ajuda]').exists()).toBe(true);
+    expect(destino(wrapper.find('[data-pode-seguir]')).query).toEqual({
+      site: 'visto',
+    });
+  });
+
+  it('código de outro canal: manda o certo, com a mensagem que pede para tirar o de lá', async () => {
     pedir.mockResolvedValue(responder('codigo_de_outro_canal'));
     const wrapper = await ateNaoAparecer();
     expect(diagnostico(wrapper).text()).toContain(
-      'O código que está em lojaexemplo.com.br é de outro canal'
+      'lojaexemplo.com.br está com o código de outro chat'
     );
     expect(passo(wrapper).text()).toBe('Mandar o código certo');
+    // O botão que ela vê no site é o do outro chat.
+    expect(wrapper.find('[data-pode-seguir]').exists()).toBe(false);
     await passo(wrapper).trigger('click');
-    expect(abriuNoWhatsapp()).toContain('Apague o código do chat que está lá');
+    expect(abriuNoWhatsapp()).toContain('Apague esse código inteiro');
     expect(abriuNoWhatsapp()).toContain(CODIGO);
+  });
+
+  it('o endereço mudou em outra aba: o que se viu no antigo não vale para o novo', async () => {
+    pedir.mockResolvedValue(responder('codigo_de_outro_canal'));
+    const wrapper = await ateNaoAparecer();
+    await wrapper.setProps({
+      inbox: { ...SITE, website_url: 'https://lojanova.com.br' },
+    });
+    expect(diagnostico(wrapper).exists()).toBe(false);
+    await wrapper.find('[data-perguntar]').trigger('click');
+    expect(abriuNoWhatsapp()).toContain('lojanova.com.br');
   });
 
   it('código de outro canal, para quem coloca sozinho: copia o certo', async () => {
@@ -451,23 +491,53 @@ describe('ColocarNoSite: o que o servidor viu no site', () => {
     await wrapper.find('[data-copiar-o-codigo]').trigger('click');
     await flushPromises();
     await voltarEEsperar();
-    expect(passo(wrapper).text()).toBe('Copiar o código certo');
+    expect(passo(wrapper).text()).toBe('Copiar de novo');
     await passo(wrapper).trigger('click');
     await flushPromises();
     expect(copiar).toHaveBeenLastCalledWith(CODIGO);
-    expect(passo(wrapper).text()).toBe('Código certo copiado');
+    expect(passo(wrapper).text()).toBe('Código copiado');
   });
 
-  it('não achou: não diz que falta, cita o Google Tag Manager e pergunta a quem cuida do site', async () => {
+  it('não achou: não diz que falta, pergunta a quem cuida do site ou abre o site', async () => {
     pedir.mockResolvedValue(responder('nao_achamos'));
     const wrapper = await ateNaoAparecer();
     const texto = diagnostico(wrapper).text();
     expect(texto).toContain('Não achamos o código em lojaexemplo.com.br');
-    expect(texto).toContain('Google Tag Manager');
+    expect(texto).toContain('às vezes só assim o chat aparece para nós');
     await passo(wrapper).trigger('click');
     expect(abriuNoWhatsapp()).toBe(
       'Já colou o código do chat? Ainda não apareceu em lojaexemplo.com.br.'
     );
+  });
+
+  it('não achou, para quem mandou por e-mail: a pergunta vai por e-mail', async () => {
+    vi.useFakeTimers();
+    pedir.mockResolvedValue(responder('nao_achamos'));
+    const wrapper = montar();
+    await wrapper.find('[data-mandar-por-email]').trigger('click');
+    await wrapper
+      .find('[data-email-de-quem] input')
+      .setValue('site@lojaexemplo.com.br');
+    await wrapper.find('[data-modo-email]').trigger('submit');
+    await voltarEEsperar();
+    await passo(wrapper).trigger('click');
+    expect(abrirEmail.mock.calls.at(-1)[0]).toContain(
+      'mailto:site@lojaexemplo.com.br?subject='
+    );
+    expect(window.open).not.toHaveBeenCalled();
+    await link(wrapper).trigger('click');
+    expect(window.open).toHaveBeenCalledTimes(1);
+  });
+
+  it('não abriu o site e o endereço está certo: salvar sem mudar confere de novo', async () => {
+    pedir.mockResolvedValue(responder('nao_abriu'));
+    const wrapper = await ateNaoAparecer();
+    await link(wrapper).trigger('click');
+    await wrapper.find('[data-trocar-endereco]').trigger('submit');
+    await flushPromises();
+    expect(salvar).not.toHaveBeenCalled();
+    expect(pedir).toHaveBeenCalledTimes(2);
+    expect(diagnostico(wrapper).exists()).toBe(true);
   });
 
   it('não abriu o site: leva ao endereço, e o novo também é conferido', async () => {
@@ -477,7 +547,7 @@ describe('ColocarNoSite: o que o servidor viu no site', () => {
       'Não conseguimos abrir lojaexemplo.com.br'
     );
     expect(wrapper.find('[data-continuar]').exists()).toBe(true);
-    await passo(wrapper).trigger('click');
+    await link(wrapper).trigger('click');
     await wrapper
       .find('[data-trocar-endereco] input')
       .setValue('lojanova.com.br');

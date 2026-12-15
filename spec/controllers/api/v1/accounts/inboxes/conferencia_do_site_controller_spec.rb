@@ -92,6 +92,14 @@ RSpec.describe 'Api::V1::Accounts::Inboxes::ConferenciaDoSite', type: :request d
     end
   end
 
+  it 'sem conseguir pôr o job na fila, não deixa a tela esperando' do
+    allow(Widget::ConferirSiteJob).to receive(:perform_later).and_return(false)
+    pedir
+    consultar
+
+    expect(response.parsed_body).to eq('estado' => 'sem_conferencia')
+  end
+
   describe 'os limites' do
     it 'uma conferência por vez no mesmo endereço' do
       pedir

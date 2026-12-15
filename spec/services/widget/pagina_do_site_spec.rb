@@ -59,6 +59,13 @@ describe Widget::PaginaDoSite do
       expect(conferir).to eq('nao_achamos')
     end
 
+    it 'com o token vindo de uma variável, não acusa outro canal: o código pode ser o certo' do
+      outro = create(:channel_widget)
+      servir(pagina(outro.web_widget_script.gsub("'#{outro.website_token}'", 'config.websiteToken')))
+
+      expect(conferir).to eq('nao_achamos')
+    end
+
     it 'com o Google Tag Manager, só não acha' do
       servir(pagina('<script async src="https://www.googletagmanager.com/gtm.js?id=GTM-ABC123"></script>'))
 
@@ -162,6 +169,12 @@ describe Widget::PaginaDoSite do
       expect(pedido).to have_been_requested.once
     end
 
+    it 'com um redirecionamento que não é de página' do
+      stub_request(:get, site).to_return(status: 302, headers: { 'Location' => 'mailto:contato' })
+
+      expect(conferir).to eq('nao_abriu')
+    end
+
     it 'para depois de três redirecionamentos' do
       stub_request(:get, site).to_return(status: 302, headers: { 'Location' => "#{site}/" })
 
@@ -178,6 +191,17 @@ describe Widget::PaginaDoSite do
         # Sem resposta falsa para este endereço: um pedido de verdade faria o WebMock reprovar o teste.
         expect(conferir).to eq('nao_abriu')
       end
+    end
+
+    it 'recusa também na instalação que libera a rede privada, no endereço e no redirecionamento' do
+      with_modified_env(SAFE_FETCH_ALLOW_PRIVATE_NETWORK: 'true') do
+        stub_request(:get, site).to_return(status: 302, headers: { 'Location' => 'http://10.0.0.5/' })
+        expect(conferir).to eq('nao_abriu')
+
+        canal.update!(website_url: 'http://169.254.169.254')
+        expect(conferir).to eq('nao_abriu')
+      end
+      expect(a_request(:get, 'http://10.0.0.5/')).not_to have_been_made
     end
 
     it 'recusa nome que resolve para IP interno' do

@@ -28,7 +28,7 @@ describe Widget::ConferirSiteJob do
     chaves = []
     Redis::Alfred.scan_each(match: "WIDGET::CONFERENCIA_DO_SITE::#{canal.id}::*") { |chave| chaves << chave }
     expect(chaves.size).to eq(4)
-    expect(chaves.map { |chave| Redis::Alfred.ttl(chave) }).to all(be_between(1, 30))
+    expect(chaves.map { |chave| Redis::Alfred.ttl(chave) }).to all(be_between(1, 10))
   end
 
   it 'o endereço trocado durante a leitura não recebe o resultado do antigo' do
