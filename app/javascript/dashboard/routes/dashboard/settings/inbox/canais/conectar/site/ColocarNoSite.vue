@@ -74,11 +74,8 @@ const modo = ref(modoInicial());
 // endereço traz o que ela já tinha feito. Quem volta para mandar de novo por e-mail recomeça o mandar: se o e-mail não
 // abrir, o WhatsApp continua ali.
 const JA_FEITO = ['whatsapp', 'email', 'copiado'];
-const mandou = ref(
-  modo.value !== 'EMAIL' && JA_FEITO.includes(route.query.site)
-    ? route.query.site
-    : ''
-);
+const jaFeito = JA_FEITO.includes(route.query.site) ? route.query.site : '';
+const mandou = ref(modo.value === 'EMAIL' ? '' : jaFeito);
 const destinoDoEmail = ref('');
 
 // Ela abriu o site (pelo botão ou voltando para a aba) e, meio minuto depois, nada: a tela diz o que conferir.
@@ -119,7 +116,8 @@ const paraQuem = valor =>
     { ...route, query: { ia: route.query.ia, site: valor || undefined } },
     ROTAS.QUEM
   );
-const seguir = computed(() => paraQuem(mandou.value));
+// O que ela fez antes (vindo do Pronto) continua valendo enquanto não fizer de novo.
+const seguir = computed(() => paraQuem(mandou.value || jaFeito));
 
 // Mandar.
 const mandarPeloWhatsapp = () => {
@@ -256,8 +254,13 @@ const erroDaTroca = computed(() => {
     : // eslint-disable-next-line @intlify/vue-i18n/no-dynamic-keys
       t(`CANAIS_DE_ATENDIMENTO.CONECTAR.SITE.ENDERECO.${problema}`);
 });
+// O campo abre com o endereço guardado inteiro (https, www, porta): só o que a pessoa mudar muda.
+const enderecoGuardado = computed(() => {
+  const guardado = props.inbox.website_url || site.value;
+  return guardado.endsWith('/') ? guardado.slice(0, -1) : guardado;
+});
 const abrirTroca = async () => {
-  novoEndereco.value = site.value;
+  novoEndereco.value = enderecoGuardado.value;
   tentouTrocar.value = false;
   falhaDaTroca.value = false;
   trocando.value = true;
@@ -268,7 +271,7 @@ const salvarTroca = async () => {
   tentouTrocar.value = true;
   if (lidoNaTroca.value.problema) return;
   // Nada mudou no campo: nada a gravar (o endereço guardado mantém o https, o www e a porta de antes).
-  if (novoEndereco.value.trim() === site.value) {
+  if (novoEndereco.value.trim() === enderecoGuardado.value) {
     trocando.value = false;
     return;
   }

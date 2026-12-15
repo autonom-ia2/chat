@@ -266,7 +266,7 @@ describe('ConectarSite', () => {
     vi.useRealTimers();
   });
 
-  it('quem sai da tela durante a nova tentativa não cria nada por ela', async () => {
+  it('quem sai da tela durante a nova tentativa não cria nada por ela, mas o chat é conferido', async () => {
     vi.useFakeTimers({ toFake: ['setTimeout'] });
     criarCanal.mockRejectedValueOnce(new Error('rede'));
     const wrapper = montar();
@@ -277,7 +277,7 @@ describe('ConectarSite', () => {
     await vi.advanceTimersByTimeAsync(2000);
     await flushPromises();
     expect(criarCanal).toHaveBeenCalledTimes(1);
-    expect(buscarCanais).not.toHaveBeenCalled();
+    expect(buscarCanais).toHaveBeenCalledTimes(1);
     expect(replace).not.toHaveBeenCalled();
     delete rota.fullPath;
     vi.useRealTimers();

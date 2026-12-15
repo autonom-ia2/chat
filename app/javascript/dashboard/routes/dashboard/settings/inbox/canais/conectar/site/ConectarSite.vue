@@ -158,8 +158,15 @@ const criar = async () => {
       (data?.payload || []).find(
         caixa => ehSite(caixa) && siteDoEndereco(caixa.website_url) === site
       ) || null;
-    if (criado && !doMesmoSite(site))
-      store.commit('inboxes/ADD_INBOXES', criado);
+    if (criado) {
+      const jaNaLista = (caixas.value || []).some(
+        caixa => caixa.id === criado.id
+      );
+      store.commit(
+        jaNaLista ? 'inboxes/EDIT_INBOXES' : 'inboxes/ADD_INBOXES',
+        criado
+      );
+    }
     return criado;
   };
   try {
@@ -170,9 +177,9 @@ const criar = async () => {
       } catch {
         // A primeira falha quase sempre é a internet piscando: o sistema tenta mais uma vez sozinho, e só mostra o aviso
         // se não der de novo.
-        if (saiu()) return;
+        // Quem saiu também tem o chat conferido (o que achar entra na lista, e o formulário de novo o encontra), mas
+        // nada é criado por esta tela.
         await esperar(ESPERA_DA_NOVA_TENTATIVA);
-        if (saiu()) return;
         caixa = (await criadoMesmoAssim()) || (await criarCanal());
       }
     }

@@ -264,6 +264,24 @@ describe('ColocarNoSite: o sinal do site', () => {
     expect(wrapper.find('[data-trocar-endereco]').exists()).toBe(false);
   });
 
+  it('trocar o endereço abre com o guardado inteiro: mudar a porta não muda o resto', async () => {
+    const wrapper = montar({
+      ...SITE,
+      website_url: 'http://www.lojaexemplo.com.br:8080',
+    });
+    await wrapper.find('[data-trocar]').trigger('click');
+    const campo = wrapper.find('[data-trocar-endereco] input');
+    expect(campo.element.value).toBe('http://www.lojaexemplo.com.br:8080');
+    await campo.setValue('http://www.lojaexemplo.com.br:8081');
+    await wrapper.find('[data-trocar-endereco]').trigger('submit');
+    await flushPromises();
+    expect(salvar).toHaveBeenCalledWith(
+      expect.objectContaining({
+        channel: { website_url: 'http://www.lojaexemplo.com.br:8081' },
+      })
+    );
+  });
+
   it('com o chat no site, não consulta mais', () => {
     vi.useFakeTimers();
     montar({
@@ -327,6 +345,10 @@ describe('ColocarNoSite: o sinal do site', () => {
     // Se o e-mail não abrir, o WhatsApp continua ali.
     await doEmail.find('[data-voltar-ao-mandar]').trigger('click');
     expect(doEmail.find('[data-mandar-pelo-whatsapp]').exists()).toBe(true);
+    // Sem mandar de novo, o que já tinha feito segue para o Pronto.
+    expect(destino(doEmail.find('[data-sem-pressa]')).query).toEqual({
+      site: 'email',
+    });
   });
 });
 
