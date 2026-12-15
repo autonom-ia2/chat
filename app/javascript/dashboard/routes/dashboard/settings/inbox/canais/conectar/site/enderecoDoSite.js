@@ -93,8 +93,10 @@ export const ondeFoiVisto = caixa => {
   return visita.estado === 'visto' ? siteDoEndereco(visita.site) : '';
 };
 
-// O chat foi visto no mesmo site do canal: está no ar. Visto em outro endereço não conta (a tela pergunta).
+// O chat foi visto no mesmo site do canal, ou numa parte dele (loja.site.com.br): está no ar. Visto em outro endereço
+// não conta (a tela pergunta).
 export const vistoNoMesmoSite = caixa => {
   const onde = ondeFoiVisto(caixa);
-  return !!onde && onde === siteDoEndereco(caixa?.website_url);
+  const dono = siteDoEndereco(caixa?.website_url);
+  return !!onde && !!dono && (onde === dono || onde.endsWith(`.${dono}`));
 };

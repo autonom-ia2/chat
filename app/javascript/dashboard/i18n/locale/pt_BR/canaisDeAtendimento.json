@@ -1040,7 +1040,7 @@
           "TITULO": "Sem site, o chat não tem onde aparecer",
           "TEXTO": "Comece pelo WhatsApp: seus clientes já estão lá. Quando o site ficar pronto, volte aqui e coloque o chat em dois minutos.",
           "TEXTO_COM_WHATSAPP": "Seus clientes já falam com vocês pelo WhatsApp. Quando o site ficar pronto, volte aqui e coloque o chat em dois minutos.",
-          "CONECTAR_WHATSAPP": "Conectar o WhatsApp",
+          "CONECTAR_WHATSAPP": "Escolher o WhatsApp",
           "VOLTAR": "Voltar para os canais",
           "TENHO_SITE": "Tenho site, sim"
         },
@@ -1056,7 +1056,7 @@
         "NAO_CRIOU": {
           "TITULO": "Não deu para criar o chat agora",
           "TEXTO": "O que você escreveu continua aqui. Pode ser a internet. Toque em Tentar de novo.",
-          "TEXTO_DE_NOVO": "O que você escreveu continua aqui. Toque em Tentar de novo. Se acontecer outra vez, peça ajuda ao nosso suporte.",
+          "TEXTO_DE_NOVO": "Foi a segunda vez. O que você escreveu continua aqui. Toque em Tentar de novo ou peça ajuda ao nosso suporte.",
           "TENTAR": "Tentar de novo"
         },
         "AJUDA": {
@@ -1084,7 +1084,7 @@
           },
           "MANDADO": {
             "WHATSAPP": "Mandado pelo WhatsApp",
-            "EMAIL": "Mandado por e-mail para {destino}",
+            "EMAIL": "Abrimos o seu e-mail para {destino}",
             "COPIADO": "Código copiado",
             "NAO_ABRIU": "Não abriu?",
             "MANDAR_DE_NOVO": "Mandar de novo",
@@ -1105,25 +1105,29 @@
           "EU": {
             "TITULO": "Coloque o código no seu site",
             "TEXTO": "Três passos, no painel onde você edita o site.",
-            "PASSO_1": "Copie o código no botão abaixo.",
-            "PASSO_2": "Abra o painel do seu site (WordPress, Wix, Nuvemshop, Shopify ou outro) e procure onde colar um código em todas as páginas.",
-            "PASSO_3": "Cole no fim da página, logo antes de {fimDaPagina}, salve e publique.",
+            "PASSO_1": "{titulo} no botão abaixo.",
+            "PASSO_2": "{titulo} (WordPress, Wix, Nuvemshop, Shopify ou outro) e procure onde colar um código em todas as páginas.",
+            "PASSO_3": "{titulo}, logo antes de {fimDaPagina}, salve e publique.",
             "COPIAR": "Copiar o código",
             "COPIADO": "Copiado",
-            "OUTRA_PESSOA": "Não achei onde colar: mandar para alguém"
+            "OUTRA_PESSOA": "Não achei onde colar: mandar para alguém",
+            "PASSO_1_TITULO": "Copie o código",
+            "PASSO_2_TITULO": "Abra o painel do seu site",
+            "PASSO_3_TITULO": "Cole no fim da página"
           },
           "NAO_COPIOU": {
             "TITULO": "O navegador não deixou copiar",
             "TEXTO": "Mande o código para o seu e-mail e copie de lá, no computador. O seu e-mail abre com a mensagem pronta, endereçada a você.",
-            "PARA_MIM": "Mandar o código para o meu e-mail",
+            "PARA_MIM": "Mandar para o meu e-mail",
             "MOSTRAR": "Mostrar o código",
-            "ROTULO_DO_CODIGO": "O código do chat"
+            "ROTULO_DO_CODIGO": "O código do chat",
+            "ABRIU": "Abrimos o seu e-mail com o código, endereçado a você. Não abriu? Toque em Mostrar o código."
           },
           "APARECEU": {
             "TITULO": "O chat já está no seu site!",
             "APOIO": "Visto agora em {site}.",
             "AVISO": "Agora, escolha quem vai responder",
-            "TEXTO": "Quem visitar o site já vê o botão do chat no canto.",
+            "TEXTO": "Quem visitar o site já vê o botão do chat no canto. As conversas chegam no menu Conversas.",
             "BOTAO": "Escolher quem atende"
           },
           "OUTRO": {
@@ -1135,7 +1139,7 @@
           },
           "NAO_APARECEU": {
             "TITULO": "Ainda não vimos o chat em {site}",
-            "TEXTO": "Quem cuida do site já colou o código? Se ainda não, é só esperar: esta tela muda sozinha. Se acabou de colar, espere alguns minutos e abra o site de novo.",
+            "TEXTO": "Quem cuida do site já colou o código? Se ainda não, é só esperar: esta tela muda sozinha. Se a pessoa já colou, espere alguns minutos e abra o site de novo.",
             "TEXTO_EU": "Confira se salvou e publicou o site depois de colar o código. Depois, espere alguns minutos e abra o site de novo.",
             "PERGUNTAR": "Perguntar a quem cuida do site",
             "PERGUNTA": "Já colou o código do chat? Ainda não apareceu em {site}.",
@@ -1154,7 +1158,7 @@
         "QUEM": {
           "TITULO": "Quem vai atender as conversas do site?",
           "TITULO_SO_EU": "Por enquanto, você atende pelo chat do site",
-          "APOIO": "Só quem você marcar vê e responde as conversas que chegam pelo site.",
+          "APOIO": "As pessoas que você marcar recebem as conversas que chegam pelo site.",
           "NO_SITE": "Chat no site",
           "VISTO_EM": "visto em {site}",
           "FALTA_TITULO": "O chat ainda não apareceu no site",
@@ -1162,14 +1166,14 @@
         },
         "PRONTO": {
           "TITULO": "Pronto! O chat está no seu site",
-          "APOIO": "Quem visitar o seu site já pode falar com vocês.",
-          "TITULO_MANDOU": "Mandamos o código para quem cuida do site",
-          "APOIO_MANDOU": "Está tudo criado. Quando a pessoa colar o código, o chat aparece sozinho.",
+          "APOIO": "Quem visitar o seu site já pode falar com vocês. As conversas do site chegam no menu Conversas.",
+          "TITULO_MANDOU": "Quase lá: agora é com quem cuida do site",
+          "APOIO_MANDOU": "Você mandou o código pelo WhatsApp. Quando a pessoa colar, o chat aparece sozinho.",
           "TITULO_FALTA": "Quase lá: falta o código chegar ao site",
           "APOIO_FALTA": "Está tudo criado. Só falta colar o código no site.",
           "FALTA_AVISO": "O código ainda não foi para o site",
           "FALTA_TEXTO": "Mande para quem cuida do site, ou cole você mesmo. A tela do canal fica verde sozinha quando o chat aparecer.",
-          "MANDAR": "Mandar o código para quem cuida do site",
+          "MANDAR": "Mandar pelo WhatsApp",
           "EU_MESMO": "Eu mesmo coloco",
           "SITE_VISTO": "Chat visto no site",
           "SITE_MANDADO_WHATSAPP": "Código mandado pelo WhatsApp · esperando ser colado",
@@ -1180,7 +1184,8 @@
           "VER_CONVERSAS": "Ver as conversas",
           "SE_QUISER": "Se quiser",
           "TESTAR": "Testar: abra o seu site e mande um oi pelo chat",
-          "APARENCIA": "Deixar o chat com a cara da sua empresa (cor, saudação, perguntas)"
+          "APARENCIA": "Deixar o chat com a cara da sua empresa (cor, saudação, perguntas)",
+          "APOIO_MANDOU_EMAIL": "Você mandou o código por e-mail. Quando a pessoa colar, o chat aparece sozinho."
         }
       }
     },

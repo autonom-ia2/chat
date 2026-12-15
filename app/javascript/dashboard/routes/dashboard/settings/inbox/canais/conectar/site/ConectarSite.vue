@@ -10,13 +10,16 @@ import { useRoute, useRouter } from 'vue-router';
 import { useStore, useMapGetter } from 'dashboard/composables/store';
 import { INBOX_TYPES } from 'dashboard/helper/inbox';
 import Input from 'dashboard/components-next/input/Input.vue';
-import { vistoNoSite } from '../../../canal/noSeuSite/codigoDoSite';
 import MolduraDaJornada from '../MolduraDaJornada.vue';
 import AvisoDaJornada from '../AvisoDaJornada.vue';
 import BotaoDaJornada from '../BotaoDaJornada.vue';
 import PedirAjudaAEquipe from '../PedirAjudaAEquipe.vue';
 import { ROTAS, ehDoOficial, ehSite } from '../jornada';
-import { lerEndereco, siteDoEndereco } from './enderecoDoSite';
+import {
+  lerEndereco,
+  siteDoEndereco,
+  vistoNoMesmoSite,
+} from './enderecoDoSite';
 
 const { t } = useI18n();
 const route = useRoute();
@@ -80,7 +83,7 @@ const mudarNome = async () => {
 // O chat de site desta conta com o mesmo domínio (www não conta).
 const existente = ref(null);
 const existenteVisto = computed(
-  () => !!existente.value && vistoNoSite(existente.value).estado !== 'nunca'
+  () => !!existente.value && vistoNoMesmoSite(existente.value)
 );
 const doMesmoSite = site =>
   (caixas.value || []).find(
@@ -95,6 +98,12 @@ const temWhatsapp = computed(() =>
   )
 );
 
+const ESPERA_DA_NOVA_TENTATIVA = 2000;
+const esperar = ms =>
+  new Promise(pronto => {
+    setTimeout(pronto, ms);
+  });
+
 const paraOConectar = inboxId => ({
   name: ROTAS.CONECTAR,
   params: { accountId: route.params.accountId, inbox_id: inboxId },
@@ -102,9 +111,16 @@ const paraOConectar = inboxId => ({
 
 const criar = async () => {
   if (criando.value) return;
+  // Com a oferta do domínio do e-mail já na tela, Enter aceita a oferta, que é o botão principal.
+  const ofertaNaTela = oferta.value;
   tentou.value = true;
   if (lido.value.problema) {
-    if (!oferta.value) focarNoEndereco();
+    if (!ofertaNaTela) {
+      focarNoEndereco();
+      return;
+    }
+    endereco.value = ofertaNaTela;
+    criar();
     return;
   }
   if (faltaONome.value) {
@@ -119,11 +135,32 @@ const criar = async () => {
   }
 
   criando.value = true;
-  try {
-    const caixa = await store.dispatch('inboxes/createWebsiteChannel', {
+  const daqui = route.fullPath;
+  const criarCanal = () =>
+    store.dispatch('inboxes/createWebsiteChannel', {
       name: nomeDoChat.value || site,
       channel: { type: 'web_widget', website_url: url },
     });
+  // A resposta de uma falha pode ter se perdido com o canal já criado: antes de pedir de novo, a lista é buscada outra
+  // vez, e um chat do mesmo site que apareceu nela é o criado agora. Assim nunca saem dois.
+  const criadoMesmoAssim = async () => {
+    await store.dispatch('inboxes/get');
+    return doMesmoSite(site);
+  };
+  try {
+    let caixa = falhas.value ? await criadoMesmoAssim() : null;
+    if (!caixa) {
+      try {
+        caixa = await criarCanal();
+      } catch {
+        // A primeira falha quase sempre é a internet piscando: o sistema tenta mais uma vez sozinho, e só mostra o aviso
+        // se não der de novo.
+        await esperar(ESPERA_DA_NOVA_TENTATIVA);
+        caixa = (await criadoMesmoAssim()) || (await criarCanal());
+      }
+    }
+    // Quem saiu da tela enquanto o chat era criado não é puxado de volta: o chat fica na lista de canais.
+    if (route.fullPath !== daqui) return;
     // `replace`: o "voltar" do navegador não cai de novo neste formulário, que criaria outro chat.
     router.replace(paraOConectar(caixa.id));
   } catch {
@@ -200,7 +237,6 @@ const paraAEscolha = computed(() => ({
         <BotaoDaJornada
           v-if="temWhatsapp"
           data-voltar-aos-canais
-          seta
           :para="paraOsCanais"
           :rotulo="tk('SEM_SITE.VOLTAR')"
         />
@@ -300,7 +336,7 @@ const paraAEscolha = computed(() => ({
               erroDoEndereco
                 ? 'text-n-ruby-11'
                 : oferta
-                  ? 'text-n-blue-11'
+                  ? 'text-base text-n-slate-12'
                   : 'text-n-slate-11'
             "
           >
@@ -322,7 +358,6 @@ const paraAEscolha = computed(() => ({
         <div v-if="oferta" class="flex">
           <BotaoDaJornada
             data-usar-oferta
-            secundario
             :carregando="criando"
             :rotulo="tk('ENDERECO.USAR', { site: oferta })"
             @click="usarOferta"
@@ -400,6 +435,7 @@ const paraAEscolha = computed(() => ({
         class="flex flex-col gap-3 sm:flex-row sm:items-center"
       >
         <BotaoDaJornada
+          v-if="!oferta"
           data-continuar
           tipo="submit"
           seta
