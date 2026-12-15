@@ -129,6 +129,22 @@ describe('QuemAtende', () => {
     esquecerCanalSaindo(42);
   });
 
+  it('o canal desfeito enquanto a equipe salvava: não segue para o Pronto', async () => {
+    let salvou;
+    InboxMembersAPI.update.mockReturnValueOnce(
+      new Promise(resolve => {
+        salvou = resolve;
+      })
+    );
+    const wrapper = await montar({ DesfazendoInstagram: true });
+    await salvar(wrapper);
+    marcarCanalSaindo({ ...CANAL });
+    salvou({});
+    await flushPromises();
+    expect(replace).not.toHaveBeenCalled();
+    esquecerCanalSaindo(CANAL.id);
+  });
+
   it('salva quem foi marcado e segue para o Pronto', async () => {
     const wrapper = await montar();
     await caixa(wrapper, BRUNO.id).setValue(true);

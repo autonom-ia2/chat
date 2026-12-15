@@ -1,8 +1,9 @@
 // #3911 — consultar de tempos em tempos enquanto a pessoa olha a tela, uma consulta de cada vez: a resposta de uma nunca
 // chega depois da seguinte. Consulta ao chegar e, a cada resposta, marca a próxima pelo `intervalo(tempo olhando)`. Com a
-// aba escondida, para; ao voltar, consulta na hora e o tempo recomeça. As configurações guardam as telas abertas
-// (keep-alive), e cada uma guardada também monta a etapa atual: só a que está na tela consulta. Quando `vale()` diz não,
-// para. A consulta recebe `naTela()`, para saber se a pessoa saiu enquanto a resposta vinha.
+// aba escondida, para (menos a primeira, o ponto de partida); ao voltar, consulta na hora e o tempo recomeça. As
+// configurações guardam as telas abertas (keep-alive), e cada uma guardada também monta a etapa atual: só a que está na
+// tela consulta. Quando `vale()` diz não, para. A consulta recebe `naTela()`, para saber se a pessoa saiu enquanto a
+// resposta vinha.
 import {
   getCurrentInstance,
   onActivated,
@@ -16,10 +17,13 @@ export const useConsultaNaTela = (
   { intervalo, vale = () => true }
 ) => {
   const instancia = getCurrentInstance();
+  // O Vue pode reativar a tela guardada depois de desmontar a etapa de dentro: quem saiu não volta a consultar.
+  let saiuDeVez = false;
   const naTela = () => {
+    if (saiuDeVez) return false;
     let atual = instancia;
     while (atual) {
-      if (atual.isDeactivated || atual.isUnmounted) return false;
+      if (atual.isDeactivated) return false;
       atual = atual.parent;
     }
     return true;
@@ -29,13 +33,15 @@ export const useConsultaNaTela = (
   let desde = 0;
   let emVoo = false;
   let dentro = false;
+  let primeira = true;
   const podeConsultar = () =>
-    dentro && document.visibilityState !== 'hidden' && vale();
+    naTela() && (primeira || document.visibilityState !== 'hidden') && vale();
 
   const rodada = async () => {
     clearTimeout(relogio);
     if (emVoo || !podeConsultar()) return;
     emVoo = true;
+    primeira = false;
     try {
       await consultar({ naTela });
     } catch {
@@ -65,5 +71,8 @@ export const useConsultaNaTela = (
   onMounted(entrar);
   onActivated(entrar);
   onDeactivated(sair);
-  onBeforeUnmount(sair);
+  onBeforeUnmount(() => {
+    saiuDeVez = true;
+    sair();
+  });
 };

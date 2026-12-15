@@ -40,7 +40,7 @@ const idNaoChegou = useId();
 
 // Olhar as conversas, como o sinal do site: a cada 10 s por 15 min e depois a cada minuto, porque a tela promete avisar
 // sozinha. O número sobe quando nasce uma conversa nova no canal (o primeiro "oi" de alguém). Aos 3 min sem nada, abre o
-// "não chegou", uma vez só: quem fecha não vê abrir de novo.
+// "não chegou", uma vez só, e nunca depois de a pessoa abrir ou fechar por conta própria.
 const A_CADA = 10 * 1000;
 const JANELA = 15 * 60 * 1000;
 const DEVAGAR = 60 * 1000;
@@ -55,6 +55,10 @@ const olhando = computed(
 let antes = null;
 let comeco = 0;
 let abriuAjuda = false;
+const alternarAjuda = () => {
+  abriuAjuda = true;
+  naoChegouAberto.value = !naoChegouAberto.value;
+};
 const olhar = async () => {
   comeco = comeco || Date.now();
   const { data } = await ConversationAPI.meta({
@@ -228,7 +232,7 @@ const outroCanal = computed(() => ({
           :aria-expanded="naoChegouAberto"
           :aria-controls="idNaoChegou"
           class="inline-flex items-center self-start gap-1.5 px-1 text-base font-semibold text-start underline rounded-lg min-h-11 text-n-blue-11 underline-offset-4 hover:text-n-blue-12 focus-visible:outline focus-visible:outline-2 focus-visible:outline-n-blue-11"
-          @click="naoChegouAberto = !naoChegouAberto"
+          @click="alternarAjuda"
         >
           {{ ti('PRONTO.NAO_CHEGOU') }}
           <span

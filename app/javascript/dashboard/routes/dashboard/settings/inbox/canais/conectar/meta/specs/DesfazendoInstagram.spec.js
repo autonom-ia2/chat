@@ -138,6 +138,22 @@ describe('DesfazendoInstagram', () => {
     );
   });
 
+  it('a resposta que chega depois dos 3 min não abre o Instagram sozinha', async () => {
+    lista([INSTAGRAM]);
+    const wrapper = await montar();
+    let responder;
+    InboxesAPI.get.mockReturnValueOnce(
+      new Promise(resolve => {
+        responder = resolve;
+      })
+    );
+    await vi.advanceTimersByTimeAsync(3 * 60 * 1000 + 4000);
+    responder({ data: { payload: [] } });
+    await flushPromises();
+    expect(replace).not.toHaveBeenCalled();
+    expect(fase(wrapper)).toBe('saiu');
+  });
+
   it('quem sai da tela no meio da consulta não é levado ao Instagram; ao voltar, a espera continua', async () => {
     let responder;
     InboxesAPI.get.mockReturnValueOnce(

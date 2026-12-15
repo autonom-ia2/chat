@@ -145,6 +145,14 @@ describe('ProntoDoInstagram', () => {
     expect(wrapper.find('[data-chegou]').exists()).toBe(true);
   });
 
+  it('quem abriu e fechou o "não chegou" à mão não vê a tela abrir sozinha', async () => {
+    const wrapper = await montar({ quemAtende: 'Ana Souza' });
+    await wrapper.find('[data-nao-chegou]').trigger('click');
+    await wrapper.find('[data-nao-chegou]').trigger('click');
+    await vi.advanceTimersByTimeAsync(4 * 60 * 1000);
+    expect(wrapper.text()).not.toContain('Ferramentas conectadas');
+  });
+
   it('quem fecha o "não chegou" não vê a tela abrir de novo sozinha', async () => {
     const wrapper = await montar({ quemAtende: 'Ana Souza' });
     await vi.advanceTimersByTimeAsync(3 * 60 * 1000 + 15000);

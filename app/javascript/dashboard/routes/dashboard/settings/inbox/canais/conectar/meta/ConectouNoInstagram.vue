@@ -70,13 +70,13 @@ const desfazer = async () => {
       passo.value = 'tem-conversas';
       return;
     }
-    await InboxesAPI.delete(caixa.id);
-  } catch (erro) {
     // 404: um pedido anterior já apagou o canal, e a resposta dele se perdeu no caminho.
-    if (erro?.response?.status !== 404) {
-      passo.value = 'nao-desfez';
-      return;
-    }
+    await InboxesAPI.delete(caixa.id).catch(erro => {
+      if (erro?.response?.status !== 404) throw erro;
+    });
+  } catch {
+    passo.value = 'nao-desfez';
+    return;
   }
   marcarCanalSaindo(caixa);
 };

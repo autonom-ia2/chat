@@ -213,7 +213,8 @@ const salvar = async () => {
       inboxId: inboxId.value,
       agentList: marcados.value,
     });
-    router.replace(rotaDoPasso(route, ROTAS.PRONTO));
+    // O canal pode ter sido desfeito enquanto salvava.
+    if (!saindo.value) router.replace(rotaDoPasso(route, ROTAS.PRONTO));
   } catch {
     naoSalvou.value = true;
   } finally {

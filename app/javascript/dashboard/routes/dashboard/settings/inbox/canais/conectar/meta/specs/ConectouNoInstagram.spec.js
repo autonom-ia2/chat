@@ -160,4 +160,15 @@ describe('ConectouNoInstagram', () => {
     await desfazer(wrapper);
     expect(canalSaindo(INSTAGRAM.id)).not.toBeNull();
   });
+
+  it('o 404 da contagem não conta como desfeito: nada foi pedido', async () => {
+    conversas(0);
+    const wrapper = await montar();
+    await wrapper.find('[data-nao-e-este]').trigger('click');
+    ConversationAPI.meta.mockRejectedValue({ response: { status: 404 } });
+    await desfazer(wrapper);
+    expect(passo(wrapper)).toBe('nao-desfez');
+    expect(InboxesAPI.delete).not.toHaveBeenCalled();
+    expect(canalSaindo(INSTAGRAM.id)).toBeNull();
+  });
 });

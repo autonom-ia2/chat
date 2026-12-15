@@ -75,4 +75,41 @@ describe('useConsultaNaTela', () => {
     await vi.advanceTimersByTimeAsync(2000);
     expect(consultar).toHaveBeenCalledTimes(7);
   });
+
+  it('aberta com a aba escondida: faz a primeira, que é o ponto de partida, e espera voltar', async () => {
+    const visivel = vi
+      .spyOn(document, 'visibilityState', 'get')
+      .mockReturnValue('hidden');
+    mount(Consulta);
+    await flushPromises();
+    await vi.advanceTimersByTimeAsync(5000);
+    expect(consultar).toHaveBeenCalledTimes(1);
+    visivel.mockReturnValue('visible');
+    document.dispatchEvent(new Event('visibilitychange'));
+    await flushPromises();
+    expect(consultar).toHaveBeenCalledTimes(2);
+    visivel.mockRestore();
+  });
+
+  it('voltar para uma tela guardada que já mostra outra etapa não religa a consulta', async () => {
+    const etapa = ref('quem-atende');
+    const endereco = ref('quem-atende');
+    const Moldura = {
+      setup: () => () => (etapa.value === 'quem-atende' ? h(Consulta) : null),
+    };
+    mount({
+      render: () => h(KeepAlive, () => h(Moldura, { key: endereco.value })),
+    });
+    endereco.value = 'pronto';
+    await flushPromises();
+    // O endereço e a etapa mudam juntos: a guardada volta para a frente no mesmo passo em que a etapa dela sai.
+    endereco.value = 'quem-atende';
+    etapa.value = 'lista';
+    await flushPromises();
+    consultar.mockClear();
+    await vi.advanceTimersByTimeAsync(10000);
+    document.dispatchEvent(new Event('visibilitychange'));
+    await flushPromises();
+    expect(consultar).not.toHaveBeenCalled();
+  });
 });

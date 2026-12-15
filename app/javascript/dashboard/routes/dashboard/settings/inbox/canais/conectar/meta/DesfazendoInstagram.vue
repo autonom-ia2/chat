@@ -72,6 +72,7 @@ const conferir = async ({ naTela }) => {
   // Quem saiu da tela no meio da consulta não é levado ao Instagram.
   if (!naTela() || !Array.isArray(data?.payload)) return;
   if (data.payload.some(caixa => caixa.id === id)) return;
+  passou.value = haQuanto();
   if (fase.value === 'ainda') marcarQueSaiu(id);
   else await entrarDeNovo();
 };
