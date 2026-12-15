@@ -1,3 +1,5 @@
+import { ROTAS } from './achar/utils/acharRotas';
+
 // #3912 PR 2 — a Prospecção na conta, no desenho da Cotação (`insurance/cotacaoAbre.js`): ela abre com a marca do super
 // admin ou o plano (`autonomia_prospecting_enabled`, inclusive com as buscas novas pausadas); sem ela, quem administra a
 // conta vê a oferta (`autonomia_prospecting_oferta`). O menu e os guardas das rotas leem daqui, com o mesmo contrato do
@@ -17,7 +19,5 @@ export const ROTA_DA_OFERTA = 'autonomia_prospecting_oferta';
 // "Suas buscas"), as de sempre sem ela.
 export const inicioDaProspeccao = ({ novaOn, podeBuscar }) => {
   if (!novaOn) return 'autonomia_prospecting_search';
-  return podeBuscar
-    ? 'autonomia_prospecting_achar'
-    : 'autonomia_prospecting_achar_buscas';
+  return podeBuscar ? ROTAS.PORTA : ROTAS.BUSCAS;
 };
