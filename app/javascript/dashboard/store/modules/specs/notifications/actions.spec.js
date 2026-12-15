@@ -102,6 +102,21 @@ describe('#actions', () => {
       expect(axios.patch).toHaveBeenCalledWith('/api/v1/notifications/12');
       expect(axios.post).not.toHaveBeenCalled();
     });
+    it('o aviso do chat no ar (#3931) marca só ele como lido, não todos', async () => {
+      axios.patch.mockResolvedValue({});
+      axios.post.mockClear();
+      await actions.read(
+        { commit },
+        {
+          id: 15,
+          unreadCount: 3,
+          primaryActorId: 6,
+          primaryActorType: 'Channel::WebWidget',
+        }
+      );
+      expect(axios.patch).toHaveBeenCalledWith('/api/v1/notifications/15');
+      expect(axios.post).not.toHaveBeenCalled();
+    });
     it('sends correct actions if API is error', async () => {
       axios.post.mockRejectedValue({ message: 'Incorrect header' });
       await expect(actions.read({ commit })).rejects.toThrow(Error);

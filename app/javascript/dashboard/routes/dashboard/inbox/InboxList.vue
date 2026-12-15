@@ -29,6 +29,10 @@ import {
   AVISO_DO_PLANO,
   abrirAvisoDoPlano,
 } from 'dashboard/routes/dashboard/autonomia/insurance/avisoDoPlano';
+import {
+  AVISO_DO_SITE_NO_AR,
+  abrirAvisoDoSiteNoAr,
+} from 'dashboard/routes/dashboard/settings/inbox/canal/noSeuSite/avisoDoSiteNoAr';
 
 const { t } = useI18n();
 const route = useRoute();
@@ -261,6 +265,16 @@ const openConversation = async notificationItem => {
   // #3719 PR 4 — o último dia grátis e a pausa do Agente de Cotação abrem a Cotação.
   if (notificationItem.notificationType === AVISO_DO_PLANO) {
     await abrirAvisoDoPlano(notificationItem, { store, router, meta });
+    return;
+  }
+  // #3931 — o chat do site apareceu no site: abre o canal, pelo módulo dele.
+  if (notificationItem.notificationType === AVISO_DO_SITE_NO_AR) {
+    await abrirAvisoDoSiteNoAr(notificationItem, {
+      store,
+      router,
+      route,
+      meta,
+    });
     return;
   }
   if (notificationItem.notificationType === 'automacao_aprovacao') {
