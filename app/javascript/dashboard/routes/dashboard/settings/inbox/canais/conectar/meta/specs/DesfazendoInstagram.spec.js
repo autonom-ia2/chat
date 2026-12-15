@@ -45,6 +45,7 @@ const montar = async () => {
     global: global(criarLoja({}, { 'inboxes/get': () => ordem.push('loja') }), {
       MolduraDaJornada: false,
     }),
+    attachTo: document.body,
   });
   await flushPromises();
   return wrapper;
@@ -126,6 +127,7 @@ describe('DesfazendoInstagram', () => {
     expect(fase(wrapper)).toBe('saiu');
     expect(wrapper.text()).toContain('a conexão do @lojaexemplo foi desfeita');
     expect(wrapper.text()).toContain('Trocar de conta');
+    expect(document.activeElement.textContent).toContain('foi desfeita');
     expect(replace).not.toHaveBeenCalled();
     const depois = InboxesAPI.get.mock.calls.length;
     await vi.advanceTimersByTimeAsync(5 * 60 * 1000);
@@ -154,5 +156,14 @@ describe('DesfazendoInstagram', () => {
     lista([INSTAGRAM]);
     const outra = await montar();
     expect(fase(outra)).toBe('demorando');
+  });
+
+  it('recarregar a página no meio da espera não perde a marca', async () => {
+    vi.resetModules();
+    const depoisDoF5 = await import('../canalSaindo');
+    expect(depoisDoF5.canalSaindo(INSTAGRAM.id)).toMatchObject({
+      caixa: { id: 61, provider_name: 'lojaexemplo' },
+      saiu: false,
+    });
   });
 });

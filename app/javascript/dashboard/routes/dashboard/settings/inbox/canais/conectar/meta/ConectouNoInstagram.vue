@@ -71,9 +71,12 @@ const desfazer = async () => {
       return;
     }
     await InboxesAPI.delete(caixa.id);
-  } catch {
-    passo.value = 'nao-desfez';
-    return;
+  } catch (erro) {
+    // 404: um pedido anterior já apagou o canal, e a resposta dele se perdeu no caminho.
+    if (erro?.response?.status !== 404) {
+      passo.value = 'nao-desfez';
+      return;
+    }
   }
   marcarCanalSaindo(caixa);
 };

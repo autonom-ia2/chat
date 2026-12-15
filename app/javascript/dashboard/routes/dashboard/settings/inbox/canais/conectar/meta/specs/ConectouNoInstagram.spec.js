@@ -151,4 +151,13 @@ describe('ConectouNoInstagram', () => {
     // A janela não tem X: "Ficar com este" continua sendo a saída depois do erro.
     expect(wrapper.find('[data-ficar]').exists()).toBe(true);
   });
+
+  it('o canal que já não existe conta como desfeito: a resposta do pedido anterior se perdeu', async () => {
+    conversas(0);
+    InboxesAPI.delete.mockRejectedValue({ response: { status: 404 } });
+    const wrapper = await montar();
+    await wrapper.find('[data-nao-e-este]').trigger('click');
+    await desfazer(wrapper);
+    expect(canalSaindo(INSTAGRAM.id)).not.toBeNull();
+  });
 });

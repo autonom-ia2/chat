@@ -57,19 +57,19 @@ let comeco = 0;
 let abriuAjuda = false;
 const olhar = async () => {
   comeco = comeco || Date.now();
-  if (!abriuAjuda && Date.now() - comeco > ABRE_AJUDA) {
-    abriuAjuda = true;
-    naoChegouAberto.value = true;
-  }
   const { data } = await ConversationAPI.meta({
     inboxId: props.caixa.id,
     status: 'all',
   });
   const quantas = Number(data?.meta?.all_count || 0);
   if (antes === null) antes = quantas;
-  if (quantas <= antes) return;
-  chegou.value = antes === 0 ? 'CHEGOU' : 'CHEGOU_NOVA';
-  naoChegouAberto.value = false;
+  if (quantas > antes) {
+    chegou.value = antes === 0 ? 'CHEGOU' : 'CHEGOU_NOVA';
+    naoChegouAberto.value = false;
+  } else if (!abriuAjuda && Date.now() - comeco > ABRE_AJUDA) {
+    abriuAjuda = true;
+    naoChegouAberto.value = true;
+  }
 };
 useConsultaNaTela(olhar, {
   intervalo: tempo => (tempo < JANELA ? A_CADA : DEVAGAR),

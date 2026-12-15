@@ -128,6 +128,23 @@ describe('ProntoDoInstagram', () => {
     expect(wrapper.find('[data-chegou]').exists()).toBe(false);
   });
 
+  it('voltar à aba minutos depois com o "oi" recebido: fica verde, sem abrir o "não chegou" no meio', async () => {
+    const wrapper = await montar({ quemAtende: 'Ana Souza' });
+    vi.setSystemTime(Date.now() + 5 * 60 * 1000);
+    let responder;
+    ConversationAPI.meta.mockReturnValueOnce(
+      new Promise(resolve => {
+        responder = resolve;
+      })
+    );
+    document.dispatchEvent(new Event('visibilitychange'));
+    await flushPromises();
+    expect(wrapper.text()).not.toContain('Ferramentas conectadas');
+    responder({ data: { meta: { all_count: 1 } } });
+    await flushPromises();
+    expect(wrapper.find('[data-chegou]').exists()).toBe(true);
+  });
+
   it('quem fecha o "não chegou" não vê a tela abrir de novo sozinha', async () => {
     const wrapper = await montar({ quemAtende: 'Ana Souza' });
     await vi.advanceTimersByTimeAsync(3 * 60 * 1000 + 15000);

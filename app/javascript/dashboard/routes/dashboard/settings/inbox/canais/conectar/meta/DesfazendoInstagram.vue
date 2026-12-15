@@ -4,7 +4,7 @@
 // o canal que está saindo. Até 3 min, a tela segue sozinha para o Instagram. Depois, diz que está levando mais tempo,
 // continua conferindo enquanto estiver aberta e, quando termina, mostra o botão: abrir o Instagram sozinha minutos depois
 // assustaria.
-import { computed, ref } from 'vue';
+import { computed, nextTick, ref, watch } from 'vue';
 import { useI18n, I18nT } from 'vue-i18n';
 import { useRoute, useRouter } from 'vue-router';
 import { useStore } from 'dashboard/composables/store';
@@ -40,6 +40,13 @@ const fase = computed(() => {
   if (props.saindo.saiu) return 'saiu';
   if (passou.value >= SEGUE_SOZINHA) return 'ainda';
   return passou.value >= DEMORANDO ? 'demorando' : 'saindo';
+});
+
+// A fase nova é um aviso novo: o foco vai ao título dele, e o leitor de tela lê o que mudou.
+const quadro = ref(null);
+watch(fase, async () => {
+  await nextTick();
+  quadro.value?.querySelector('[data-aviso-titulo]')?.focus();
 });
 
 // Primeiro sai da tela, depois esquece o canal e atualiza a lista: antes disso, esta tela viraria "canal não encontrado".
@@ -86,6 +93,7 @@ const listaDeCanais = computed(() => ({
     </template>
 
     <section
+      ref="quadro"
       data-desfazendo-instagram
       :data-fase="fase"
       class="flex flex-col gap-6 p-5 shadow-sm rounded-3xl bg-n-solid-1 ring-1 ring-inset ring-n-weak sm:p-8"
