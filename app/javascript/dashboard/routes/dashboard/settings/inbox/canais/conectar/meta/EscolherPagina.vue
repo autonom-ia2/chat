@@ -2,20 +2,22 @@
 // #3911 — a escolha da Página do Facebook, em cartões com a bolinha de escolher (o rádio do navegador por baixo: as setas
 // e o espaço já funcionam). A Página que já é canal não some: aparece com "Abrir o canal". Com uma Página livre, ela já vem
 // marcada; com uma Página só, a tela confirma em vez de oferecer uma escolha falsa. Muitas Páginas ganham a busca.
-import { computed, ref, useId } from 'vue';
+import { computed, ref, useId, useTemplateRef } from 'vue';
 import { useI18n } from 'vue-i18n';
 import Avatar from 'dashboard/components-next/avatar/Avatar.vue';
 import AvisoDaJornada from '../AvisoDaJornada.vue';
 import BotaoDaJornada from '../BotaoDaJornada.vue';
 import MostrarMais from './MostrarMais.vue';
+import { useMapGetter } from 'dashboard/composables/store';
 
 const props = defineProps({
   // { id, name, jaCanal, canal }: `canal` é o endereço do canal desta conta, quando a pessoa pode vê-lo.
   paginas: { type: Array, required: true },
-  // A Página que outra pessoa acabou de conectar, enquanto esta escolhia.
+  // O id da Página que outra pessoa acabou de conectar, enquanto esta escolhia: a tela diz isso e leva ao canal, e as
+  // outras Páginas só aparecem se a pessoa quiser mais uma.
   acabouDeEntrar: { type: String, default: '' },
 });
-const emit = defineEmits(['conectar', 'entrarDeNovo']);
+const emit = defineEmits(['conectar', 'entrarDeNovo', 'outra']);
 
 const { t } = useI18n();
 const tf = (chave, valores) =>
@@ -24,6 +26,12 @@ const tf = (chave, valores) =>
 
 const MUITAS = 8;
 const livres = computed(() => props.paginas.filter(pagina => !pagina.jaCanal));
+const recem = computed(() =>
+  props.paginas.find(pagina => pagina.id === props.acabouDeEntrar)
+);
+// O administrador vê todos os canais: sem o endereço, a lista só ainda não veio. Os outros precisam saber quem abre.
+const papel = useMapGetter('getCurrentRole');
+const admin = computed(() => papel.value === 'administrator');
 const soUma = computed(
   () => props.paginas.length === 1 && livres.value.length === 1
 );
@@ -40,6 +48,11 @@ const rotuloDaAjuda = computed(() => {
 });
 
 const procurada = ref('');
+const campo = useTemplateRef('campo');
+const limpar = () => {
+  procurada.value = '';
+  campo.value?.focus();
+};
 // Sem acento e sem maiúscula: "cafe" acha "Café".
 const simples = texto =>
   [...String(texto).normalize('NFD')]
@@ -59,6 +72,10 @@ const naTela = computed(() =>
   )
 );
 
+// Com muitas Páginas, a busca aparece e o botão acompanha a rolagem, como em Quem atende. O `scroll-mb` de cada opção é a
+// altura dele: quem anda pelo teclado não para numa Página escondida atrás do botão.
+const muitas = computed(() => props.paginas.length > MUITAS);
+const idCampo = useId();
 const grupo = useId();
 const idTitulo = useId();
 const tentou = ref(false);
@@ -76,17 +93,34 @@ const conectar = () => {
     @submit.prevent="conectar"
   >
     <AvisoDaJornada
-      v-if="acabouDeEntrar"
+      v-if="recem"
       data-acabou-de-entrar
-      tom="azul"
-      icone="i-lucide-info"
-      :titulo="tf('JA_ATENDE', { pagina: acabouDeEntrar })"
-      :texto="livres.length ? tf('JA_ATENDE_TEXTO') : ''"
-    />
+      tom="verde"
+      :titulo="tf('JA_ATENDE', { pagina: recem.name })"
+      :texto="tf('JA_ATENDE_TEXTO')"
+    >
+      <template v-if="recem.canal || livres.length" #acoes>
+        <BotaoDaJornada
+          v-if="recem.canal"
+          data-abrir-o-canal
+          seta
+          :para="recem.canal"
+          :rotulo="tf('ABRIR_O_CANAL')"
+        />
+        <BotaoDaJornada
+          v-if="livres.length"
+          data-outra
+          :secundario="!!recem.canal"
+          :rotulo="tf('CONECTAR_OUTRA')"
+          @click="emit('outra')"
+        />
+      </template>
+    </AvisoDaJornada>
 
     <AvisoDaJornada
-      v-if="!livres.length && !acabouDeEntrar"
+      v-else-if="!livres.length"
       data-todas
+      class="sm:!items-center"
       tom="azul"
       icone="i-lucide-info"
       :titulo="
@@ -95,7 +129,7 @@ const conectar = () => {
           : tf('TODAS')
       "
     />
-    <div v-else-if="livres.length" class="flex flex-col gap-1.5">
+    <div v-else class="flex flex-col gap-1.5">
       <h2
         :id="idTitulo"
         data-foco
@@ -109,22 +143,36 @@ const conectar = () => {
       </p>
     </div>
 
-    <label
-      v-if="paginas.length > MUITAS"
-      class="flex flex-col gap-1.5 text-base font-semibold text-n-slate-12"
-    >
-      {{ tf('PROCURAR') }}
-      <input
-        v-model="procurada"
-        data-procurar
-        type="search"
-        autocomplete="off"
-        class="w-full !mb-0 !px-4 !text-base font-normal border !rounded-xl !h-12 !border-n-slate-7 !bg-n-solid-1 text-n-slate-12 focus:outline-n-brand"
-        @keydown.enter.prevent
-      />
-    </label>
+    <div v-if="!recem && muitas" class="flex flex-col gap-1.5">
+      <label :for="idCampo" class="text-base font-semibold text-n-slate-12">
+        {{ tf('PROCURAR') }}
+      </label>
+      <div class="relative">
+        <input
+          :id="idCampo"
+          ref="campo"
+          v-model="procurada"
+          data-procurar
+          type="search"
+          autocomplete="off"
+          class="w-full h-12 ps-4 pe-12 m-0 text-base font-normal border border-solid outline-none reset-base rounded-xl border-n-slate-9 bg-n-solid-1 text-n-slate-12 focus:border-n-brand focus:ring-1 focus:ring-n-brand [&::-webkit-search-cancel-button]:hidden"
+          @keydown.enter.prevent
+        />
+        <button
+          v-if="procurada"
+          type="button"
+          data-limpar-a-busca
+          :aria-label="tf('LIMPAR')"
+          class="absolute inset-y-0 grid my-auto rounded-lg end-0.5 place-items-center size-11 text-n-slate-11 hover:text-n-slate-12 focus-visible:outline focus-visible:outline-2 focus-visible:outline-n-blue-11"
+          @click="limpar"
+        >
+          <span class="i-lucide-x size-5" aria-hidden="true" />
+        </button>
+      </div>
+    </div>
 
     <div
+      v-if="!recem"
       data-paginas
       :role="livres.length && !soUma ? 'radiogroup' : undefined"
       :aria-labelledby="livres.length && !soUma ? idTitulo : undefined"
@@ -144,14 +192,26 @@ const conectar = () => {
               <span class="text-base font-semibold break-words text-n-slate-12">
                 {{ pagina.name }}
               </span>
-              <span class="text-sm text-n-slate-11">
+              <!-- Com todas conectadas, o aviso de cima já disse: aqui, só na Página sem o link. -->
+              <span
+                v-if="livres.length || !pagina.canal"
+                class="text-sm text-n-slate-11"
+              >
                 {{ tf('JA_CANAL') }}
+              </span>
+              <span
+                v-if="!pagina.canal && !admin"
+                data-quem-abre
+                class="text-sm text-n-slate-11"
+              >
+                {{ tf('QUEM_ABRE') }}
               </span>
             </span>
             <router-link
               v-if="pagina.canal"
               :to="pagina.canal"
               data-abrir-o-canal
+              :class="muitas && 'scroll-mb-32'"
               :aria-label="tf('ABRIR_O_CANAL_DE', { pagina: pagina.name })"
               class="inline-flex items-center self-start px-1 -ms-1 text-base font-semibold underline rounded-lg sm:self-center min-h-11 text-n-blue-11 underline-offset-4 hover:text-n-blue-12 focus-visible:outline focus-visible:outline-2 focus-visible:outline-n-blue-11"
             >
@@ -171,10 +231,11 @@ const conectar = () => {
             {{ pagina.name }}
           </span>
         </div>
+        <!-- `relative`: prende a bolinha do navegador (sr-only) ao cartão. Solta, o foco rola a moldura, e não a lista. -->
         <label
           v-else
           data-pagina
-          class="flex items-center gap-4 px-4 py-3 cursor-pointer min-h-16 rounded-2xl ring-1 ring-inset has-[:focus-visible]:outline has-[:focus-visible]:outline-2 has-[:focus-visible]:outline-offset-2 has-[:focus-visible]:outline-n-blue-11"
+          class="relative flex items-center gap-4 px-4 py-3 cursor-pointer min-h-16 rounded-2xl ring-1 ring-inset has-[:focus-visible]:outline has-[:focus-visible]:outline-2 has-[:focus-visible]:outline-offset-2 has-[:focus-visible]:outline-n-blue-11"
           :class="
             escolhida?.id === pagina.id
               ? 'bg-n-blue-2 ring-n-blue-7'
@@ -187,6 +248,7 @@ const conectar = () => {
             :value="pagina.id"
             :checked="escolhida?.id === pagina.id"
             class="sr-only"
+            :class="muitas && 'scroll-mb-32'"
             @change="marcada = pagina.id"
           />
           <span
@@ -219,36 +281,50 @@ const conectar = () => {
       </p>
     </div>
 
-    <template v-if="livres.length">
+    <template v-if="livres.length && !recem">
       <p class="m-0 text-base leading-relaxed text-n-slate-11">
         {{ tf('NOME') }}
       </p>
-      <p
-        v-if="tentou && !escolhida"
-        role="alert"
-        data-falta-escolher
-        class="flex items-start gap-2 m-0 text-base font-semibold text-n-ruby-11"
+      <div
+        data-barra-de-conectar
+        class="flex flex-col gap-3"
+        :class="
+          muitas &&
+          'sticky bottom-0 z-10 py-4 border-t border-n-weak bg-n-solid-1'
+        "
       >
-        <span
-          class="i-lucide-circle-alert size-5 shrink-0 mt-0.5"
-          aria-hidden="true"
-        />
-        {{ tf('FALTA_ESCOLHER') }}
-      </p>
-      <div class="flex flex-col sm:flex-row">
-        <BotaoDaJornada
-          data-conectar-a-pagina
-          tipo="submit"
-          :rotulo="
-            escolhida
-              ? tf('CONECTAR', { pagina: escolhida.name })
-              : tf('CONECTAR_SEM_NOME')
-          "
-        />
+        <p
+          v-if="tentou && !escolhida"
+          role="alert"
+          data-falta-escolher
+          class="flex items-start gap-2 m-0 text-base font-semibold text-n-ruby-11"
+        >
+          <span
+            class="i-lucide-circle-alert size-5 shrink-0 mt-0.5"
+            aria-hidden="true"
+          />
+          {{ tf('FALTA_ESCOLHER') }}
+        </p>
+        <div class="flex flex-col sm:flex-row">
+          <BotaoDaJornada
+            data-conectar-a-pagina
+            tipo="submit"
+            :rotulo="
+              escolhida
+                ? tf('CONECTAR', { pagina: escolhida.name })
+                : tf('CONECTAR_SEM_NOME')
+            "
+          />
+        </div>
       </div>
     </template>
 
-    <MostrarMais data-nao-achou :rotulo="rotuloDaAjuda">
+    <MostrarMais
+      v-if="!recem || !livres.length"
+      data-nao-achou
+      :rotulo="rotuloDaAjuda"
+      :aberta="!livres.length"
+    >
       <p class="m-0 text-base leading-relaxed text-n-slate-12">
         {{ tf('SO_APARECEM') }}
       </p>

@@ -1,12 +1,13 @@
 <script setup>
-// #3911 — um assunto que nasce fechado: o rótulo com a seta abre e fecha o que vem no slot.
+// #3911 — um assunto que nasce fechado (ou aberto, com `aberta`): o rótulo com a seta abre e fecha o que vem no slot.
 import { ref, useId } from 'vue';
 
-defineProps({
+const props = defineProps({
   rotulo: { type: String, required: true },
+  aberta: { type: Boolean, default: false },
 });
 
-const aberto = ref(false);
+const aberto = ref(props.aberta);
 const id = useId();
 </script>
 

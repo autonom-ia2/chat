@@ -53,8 +53,12 @@ const estado = ref('inicio');
 const paginas = ref([]);
 const escolhida = ref(null);
 const acabouDeEntrar = ref('');
-// Quantas vezes a mesma Página não conectou: da segunda em diante, a saída é renovar a entrada no Facebook.
-const falhas = ref(0);
+// Quantas vezes cada Página não conectou: na primeira, tentar de novo; na segunda, entrar outra vez no Facebook; da
+// terceira em diante, o suporte.
+const falhas = ref({});
+// A entrada já feita vale para buscar as Páginas outra vez, sem passar pelo Facebook. Se falhar de novo, entra outra vez.
+const buscasSemResposta = ref(0);
+let chaveDaEntrada = '';
 let chaveDoUsuario = '';
 
 const papel = useMapGetter('getCurrentRole');
@@ -140,6 +144,7 @@ const pedirPaginas = async chave => {
   }
 };
 const buscarPaginas = async chave => {
+  chaveDaEntrada = chave;
   estado.value = 'buscando';
   const resposta = await pedirPaginas(chave).catch(() => null);
   if (!naTela()) {
@@ -147,10 +152,11 @@ const buscarPaginas = async chave => {
     return;
   }
   if (!resposta) {
+    buscasSemResposta.value += 1;
     estado.value = 'nao-buscou';
     return;
   }
-  falhas.value = 0;
+  buscasSemResposta.value = 0;
   chaveDoUsuario = resposta.userAccessToken;
   paginas.value = resposta.pages || [];
   acabouDeEntrar.value = '';
@@ -192,6 +198,8 @@ const abrirJanela = async () => {
     estado.value = 'faltou';
     return;
   }
+  // Entrada nova, conta nova: se a lista não vier, dá para buscar outra vez com ela.
+  buscasSemResposta.value = 0;
   await buscarPaginas(entrada.token);
 };
 const { naoVeAJanela, abrirAJanelaDeNovo } = useJanelaEscondida(
@@ -222,12 +230,19 @@ const carregarDeNovo = async () => {
   estado.value = (await prepararFacebook()) || 'inicio';
 };
 
+// A lista de canais, com prazo. Pendurada, ela deixaria a loja em "buscando", e as configurações do canal, abertas pelo
+// Pronto, só girando: vencido o prazo, a tela solta essa marca e segue com o que já está guardado.
+const atualizarCanais = () =>
+  comPrazo(store.dispatch('inboxes/get'), 10000).catch(() =>
+    store.commit('inboxes/SET_INBOXES_UI_FLAG', { isFetching: false })
+  );
+
 const quemAtende = id =>
   rotaDoPasso({ ...route, query: {} }, ROTAS.QUEM, Number(id));
 const canalCriado = ref(null);
 const seguir = async id => {
   // Quem atende lê o canal inteiro; se a lista não vier, o resumo que a criação devolveu já basta.
-  await comPrazo(store.dispatch('inboxes/get'), 10000).catch(() => {});
+  await atualizarCanais();
   if (!naTela()) {
     voltarAoComeco();
     return;
@@ -253,7 +268,7 @@ const acharCanal = async (pagina, porUmTempo) => {
     // eslint-disable-next-line no-await-in-loop
     if (vez) await esperar(A_CADA);
     // eslint-disable-next-line no-await-in-loop
-    await comPrazo(store.dispatch('inboxes/get'), 10000).catch(() => {});
+    await atualizarCanais();
     // Mesmo sem a lista: a resposta da criação pode ter chegado depois do prazo, e aí o canal já está guardado.
     const caixa = caixaDaPagina(pagina);
     if (caixa) return caixa;
@@ -261,17 +276,16 @@ const acharCanal = async (pagina, porUmTempo) => {
   }
   return null;
 };
-// Canal sem ninguém na equipe é conexão que parou no meio (o servidor gravou e falhou logo depois): falta Quem atende.
+// Canal sem ninguém na equipe é conexão que parou no meio (o pedido ficou sem resposta, ou o servidor gravou e falhou logo
+// depois): falta Quem atende. Se a equipe não vier, também: Quem atende busca de novo e mostra quem já está marcado.
 const semEquipe = async id => {
   try {
     const { data } = await comPrazo(InboxMembersAPI.show(id), 10000);
     return !data.payload.length;
   } catch {
-    return false;
+    return true;
   }
 };
-// As Páginas cujo pedido ficou sem resposta: se o canal aparecer depois, foi esta tela que o criou.
-const semResposta = new Set();
 const tratarFalha = async (pagina, erro) => {
   const { status, data } = erro?.response || {};
   if (status === 402) {
@@ -279,7 +293,6 @@ const tratarFalha = async (pagina, erro) => {
     return;
   }
   const ficouSemResposta = !status || [502, 504].includes(status);
-  if (ficouSemResposta) semResposta.add(pagina.id);
   // Se a Página já é canal, ele existe: vale buscar até ele aparecer na lista.
   const jaEraCanal = data?.error_code === 'pagina_ja_conectada';
   const caixa = await acharCanal(pagina, ficouSemResposta || jaEraCanal);
@@ -288,7 +301,7 @@ const tratarFalha = async (pagina, erro) => {
     voltarAoComeco();
     return;
   }
-  if (caixa && (semResposta.has(pagina.id) || faltaEquipe)) {
+  if (faltaEquipe) {
     await seguir(caixa.id);
     return;
   }
@@ -297,11 +310,14 @@ const tratarFalha = async (pagina, erro) => {
     paginas.value = paginas.value.map(cada =>
       cada.id === pagina.id ? { ...cada, exists: true } : cada
     );
-    acabouDeEntrar.value = pagina.name;
+    acabouDeEntrar.value = pagina.id;
     estado.value = 'escolher';
     return;
   }
-  falhas.value += 1;
+  falhas.value = {
+    ...falhas.value,
+    [pagina.id]: (falhas.value[pagina.id] || 0) + 1,
+  };
   estado.value = 'nao-terminou';
 };
 const ESPERA_DO_CANAL = 60 * 1000;
@@ -361,7 +377,7 @@ onMounted(async () => {
 });
 
 const quadro = ref(null);
-watch(estado, async () => {
+watch([estado, acabouDeEntrar], async () => {
   await nextTick();
   // O foco vai ao título do que apareceu: o leitor de tela lê o que aconteceu, e nenhum botão fica destacado sem teclado.
   quadro.value
@@ -388,13 +404,29 @@ const titulo = computed(() => {
   if (estado.value === 'conectando')
     return tf('CONECTANDO.TELA', { pagina: nomeDaPagina.value });
   if (estado.value === 'desfez') return tf('TROCA.TELA');
+  if (estado.value === 'escolher' && acabouDeEntrar.value)
+    return tf('ESCOLHER.TELA_JA');
   if (estado.value === 'escolher' && livres.value.length)
     return paginas.value.length === 1
       ? tf('ESCOLHER.TELA_UMA')
       : tf('ESCOLHER.TELA');
   return tf('TITULO');
 });
-const renovar = computed(() => falhas.value > 1);
+// '' | '_RENOVAR' | '_SUPORTE': o fim da chave dos textos de "não terminou".
+const vezDaFalha = computed(() => {
+  const vezes = falhas.value[escolhida.value?.id] || 0;
+  if (vezes > 2) return '_SUPORTE';
+  return vezes > 1 ? '_RENOVAR' : '';
+});
+const buscarOutraVez = computed(
+  () => estado.value === 'nao-buscou' && buscasSemResposta.value === 1
+);
+const textoDaEntrada = computed(() => {
+  if (estado.value === 'faltou') return tf('FALTOU.TEXTO');
+  return buscarOutraVez.value
+    ? tf('NAO_BUSCOU.TEXTO')
+    : tf('NAO_BUSCOU.TEXTO_ENTRAR');
+});
 const APOIO = {
   desfez: 'TROCA.TELA_APOIO_SAIU',
   janela: 'JANELA.APOIO',
@@ -405,18 +437,19 @@ const APOIO = {
   'nao-buscou': 'NADA_FOI_CRIADO',
   nenhuma: 'NADA_FOI_CRIADO',
   conectando: 'CONECTANDO.APOIO',
-  'nao-terminou': 'NAO_TERMINOU.APOIO',
   'falta-abrir': 'FALTA_ABRIR.APOIO',
   limite: 'NADA_FOI_CRIADO',
 };
 const apoio = computed(() => {
   if (naoConecta.value) return tf('FORA.APOIO');
+  if (estado.value === 'escolher' && acabouDeEntrar.value)
+    return tf('ESCOLHER.APOIO_JA');
   if (estado.value === 'escolher')
     return livres.value.length
       ? tf('ESCOLHER.APOIO')
       : tf('ESCOLHER.APOIO_TODAS');
-  if (estado.value === 'nao-terminou' && renovar.value)
-    return tf('NAO_TERMINOU.APOIO_RENOVAR');
+  if (estado.value === 'nao-terminou')
+    return tf(`NAO_TERMINOU.APOIO${vezDaFalha.value}`);
   return tf(APOIO[estado.value] || 'INICIO.APOIO');
 });
 </script>
@@ -462,7 +495,6 @@ const apoio = computed(() => {
         data-desfez
         tom="verde"
         :titulo="tf('TROCA.DESFEITA')"
-        :texto="tf('TROCA.DESFEITA_TEXTO')"
       >
         <I18nT
           keypath="CONECTAR_META.FACEBOOK.TROCA.DICA"
@@ -566,12 +598,18 @@ const apoio = computed(() => {
         :titulo="
           estado === 'faltou' ? tf('FALTOU.TITULO') : tf('NAO_BUSCOU.TITULO')
         "
-        :texto="
-          estado === 'faltou' ? tf('FALTOU.TEXTO') : tf('NAO_BUSCOU.TEXTO')
-        "
+        :texto="textoDaEntrada"
       >
         <template #acoes>
           <BotaoDaJornada
+            v-if="buscarOutraVez"
+            data-buscar-de-novo
+            icone="i-lucide-refresh-cw"
+            :rotulo="tf('NAO_BUSCOU.BOTAO')"
+            @click="buscarPaginas(chaveDaEntrada)"
+          />
+          <BotaoDaJornada
+            v-else
             data-entrar-de-novo
             icone="i-ri-facebook-circle-fill"
             :rotulo="tf('ENTRAR_DE_NOVO')"
@@ -604,7 +642,7 @@ const apoio = computed(() => {
               target="_blank"
               rel="noopener noreferrer"
               data-criar-pagina
-              class="inline-flex items-center font-semibold underline rounded min-h-11 text-n-blue-11 underline-offset-4 hover:text-n-blue-12 focus-visible:outline focus-visible:outline-2 focus-visible:outline-n-blue-11"
+              class="flex items-center text-base font-semibold underline rounded w-fit min-h-11 text-n-blue-11 underline-offset-4 hover:text-n-blue-12 focus-visible:outline focus-visible:outline-2 focus-visible:outline-n-blue-11"
             >
               {{ tf('NENHUMA.CRIAR') }}
               <span
@@ -630,14 +668,20 @@ const apoio = computed(() => {
         data-nao-terminou
         alerta
         :titulo="tf('NAO_TERMINOU.TITULO', { pagina: nomeDaPagina })"
-        :texto="
-          renovar ? tf('NAO_TERMINOU.TEXTO_RENOVAR') : tf('NAO_TERMINOU.TEXTO')
-        "
+        :texto="tf(`NAO_TERMINOU.TEXTO${vezDaFalha}`)"
       >
         <template #acoes>
+          <PedirAjudaAEquipe
+            v-if="vezDaFalha === '_SUPORTE'"
+            :prefixo="AJUDA"
+            motivo="NAO_TERMINOU"
+            :linhas="[tf('AJUDA.PAGINA', { pagina: nomeDaPagina })]"
+            principal
+          />
           <BotaoDaJornada
-            v-if="renovar"
+            v-if="vezDaFalha"
             data-entrar-de-novo
+            :secundario="vezDaFalha === '_SUPORTE'"
             icone="i-ri-facebook-circle-fill"
             :rotulo="tf('ENTRAR_DE_NOVO')"
             @click="entrar()"
@@ -650,6 +694,7 @@ const apoio = computed(() => {
             @click="conectarPagina(escolhida)"
           />
           <PedirAjudaAEquipe
+            v-if="vezDaFalha !== '_SUPORTE'"
             :prefixo="AJUDA"
             motivo="NAO_TERMINOU"
             :linhas="[tf('AJUDA.PAGINA', { pagina: nomeDaPagina })]"
@@ -703,6 +748,7 @@ const apoio = computed(() => {
         :paginas="paginasNaTela"
         :acabou-de-entrar="acabouDeEntrar"
         @conectar="conectarPagina"
+        @outra="acabouDeEntrar = ''"
         @entrar-de-novo="entrar({ deNovo: true })"
       />
 
@@ -734,9 +780,6 @@ const apoio = computed(() => {
         </ol>
 
         <MostrarMais :rotulo="tf('INICIO.VER_LIBERA')">
-          <p class="m-0 text-base leading-relaxed text-n-slate-12">
-            {{ tf('INICIO.UMA_LINHA') }}
-          </p>
           <template
             v-for="lista in [
               { titulo: 'TITULO', itens: ['LER', 'PAGINAS'] },
@@ -760,14 +803,6 @@ const apoio = computed(() => {
           </template>
         </MostrarMais>
 
-        <p
-          data-outra-pessoa
-          class="p-4 m-0 text-base leading-relaxed rounded-2xl bg-n-alpha-1 ring-1 ring-inset ring-n-weak sm:p-5 text-n-slate-12"
-        >
-          <strong class="font-semibold">{{ tf('INICIO.OUTRA') }}</strong>
-          {{ tf('INICIO.OUTRA_TEXTO') }}
-        </p>
-
         <div class="flex flex-col sm:flex-row">
           <BotaoDaJornada
             data-entrar-no-facebook
@@ -779,6 +814,14 @@ const apoio = computed(() => {
             @click="entrar()"
           />
         </div>
+
+        <p
+          data-outra-pessoa
+          class="p-4 m-0 text-base leading-relaxed rounded-2xl bg-n-alpha-1 ring-1 ring-inset ring-n-weak sm:p-5 text-n-slate-12"
+        >
+          <strong class="font-semibold">{{ tf('INICIO.OUTRA') }}</strong>
+          {{ tf('INICIO.OUTRA_TEXTO') }}
+        </p>
       </template>
     </section>
   </MolduraDaJornada>

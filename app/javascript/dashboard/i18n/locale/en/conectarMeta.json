@@ -160,14 +160,13 @@
       "NADA_FOI_CRIADO": "Nothing was created.",
       "ENTRAR_DE_NOVO": "Log in again",
       "INICIO": {
-        "APOIO": "You log in to Facebook, confirm the Page and come back here. We set up the rest.",
+        "APOIO": "You log in to Facebook and come back here. We set up the rest.",
         "QUEM": "Log in with the Facebook of whoever manages the company Page.",
         "PASSOS_NOME": "How it works",
         "ABRE": "Facebook opens in another window.",
         "MARQUE": "Check the company Page and tap Continue.",
         "VOLTA": "You come back here and confirm the Page.",
         "VER_LIBERA": "See what you allow",
-        "UMA_LINHA": "We only read and reply to the Page's messages. We post nothing and never see your password.",
         "LIBERA": {
           "TITULO": "What you allow",
           "LER": "Read and reply to the messages that arrive on the Page",
@@ -197,7 +196,7 @@
       },
       "NAO_CARREGOU": {
         "TITULO": "Facebook did not load on this screen",
-        "TEXTO": "Tap Load again. If that does not work, an ad blocker may be in the way: open this screen in another browser or on your phone.",
+        "TEXTO": "Tap Load again. If it does not work, an ad blocker may be in the way: open this screen in another browser or on another device.",
         "BOTAO": "Load again"
       },
       "FALTOU": {
@@ -212,7 +211,9 @@
       },
       "NAO_BUSCOU": {
         "TITULO": "We could not see your Pages",
-        "TEXTO": "Facebook did not answer. Check the internet and log in again: it is quicker now."
+        "TEXTO": "Facebook did not answer. Check your internet and tap Try again.",
+        "TEXTO_ENTRAR": "Facebook did not answer again. Log in once more: it is faster now.",
+        "BOTAO": "Try again"
       },
       "NENHUMA": {
         "TITULO": "Facebook did not show any Page",
@@ -222,8 +223,8 @@
         "NAO_CUIDA": "This Facebook does not manage the Page.",
         "NAO_CUIDA_TEXTO": "Ask whoever manages it to log in here.",
         "SEM": "The company has no Page yet.",
-        "SEM_TEXTO": "Creating one is free.",
-        "CRIAR": "Create a Facebook Page"
+        "SEM_TEXTO": "Creating one is free. Then come back here and log in again.",
+        "CRIAR": "Create a Page"
       },
       "ESCOLHER": {
         "TELA": "Choose the Page",
@@ -240,7 +241,7 @@
         "ABRIR_O_CANAL": "Open the channel",
         "ABRIR_O_CANAL_DE": "Open the {pagina} channel",
         "JA_ATENDE": "{pagina} already answers here",
-        "JA_ATENDE_TEXTO": "It was just connected. If you want, connect another Page.",
+        "JA_ATENDE_TEXTO": "It has just been connected.",
         "TODAS": "Your Pages already answer here",
         "NOME": "The channel takes the Page's name. You can change it later.",
         "FALTA_ESCOLHER": "Check the company Page to continue.",
@@ -253,25 +254,32 @@
         "ESQUECEU": "Left it unchecked?",
         "ESQUECEU_TEXTO": "Log in again, tap Edit access and check the Page.",
         "DE_OUTRA_PESSOA": "Does someone else manage the Page?",
-        "DE_OUTRA_PESSOA_TEXTO": "Ask them to log in here, or to give you access to the Page on Facebook."
+        "DE_OUTRA_PESSOA_TEXTO": "Ask them to log in here, or to give you access to the Page on Facebook.",
+        "TELA_JA": "The Page is already connected",
+        "APOIO_JA": "If you want, connect another one.",
+        "LIMPAR": "Clear the search",
+        "QUEM_ABRE": "An account administrator can open it.",
+        "CONECTAR_OUTRA": "Connect another Page"
       },
       "CONECTANDO": {
         "TELA": "Connecting {pagina}",
-        "APOIO": "It takes a few seconds.",
-        "TITULO": "Connecting {pagina}…",
+        "APOIO": "Next, you choose who answers.",
+        "TITULO": "It takes a few seconds",
         "TEXTO": "Do not close this screen. It moves on by itself."
       },
       "DEMORANDO": {
-        "TITULO": "Still connecting {pagina}…",
-        "TEXTO": "This is taking longer than usual. You can wait here: this screen moves on by itself."
+        "TITULO": "It is taking longer than usual",
+        "TEXTO": "You can wait here: the screen goes on by itself."
       },
       "NAO_TERMINOU": {
         "APOIO": "You do not need to log in to Facebook again.",
-        "APOIO_RENOVAR": "Log in again to renew the Facebook authorization.",
+        "APOIO_RENOVAR": "You need to log in to Facebook once more.",
         "TITULO": "{pagina} is not connected yet",
         "TEXTO": "Facebook allowed it, but the connection did not finish here. Tap Try again. If it happens again, support solves it with you.",
-        "TEXTO_RENOVAR": "The connection did not finish again. Log in to Facebook again and choose the Page. If it repeats, support solves it with you.",
-        "BOTAO": "Try again"
+        "TEXTO_RENOVAR": "We tried again and it did not work. Log in to Facebook again and choose the Page. If it repeats, support will fix it with you.",
+        "BOTAO": "Try again",
+        "APOIO_SUPORTE": "Support will fix this with you.",
+        "TEXTO_SUPORTE": "We tried once more and it did not work. Ask support for help. If you prefer, log in to Facebook again and choose the Page."
       },
       "FALTA_ABRIR": {
         "APOIO": "All that is left is to choose who answers.",
@@ -301,8 +309,8 @@
         "NAO_E": "Not this Page?"
       },
       "TROCA": {
-        "TITULO": "Connect another Page?",
-        "TEXTO": "We will undo the connection of {perfil}, which has no conversations here yet. Then you log in to Facebook and check the right Page.",
+        "TITULO": "Swap this Page for another one?",
+        "TEXTO": "The Page {perfil} leaves this account. It has no conversations yet. Then you log in to Facebook and check the right Page.",
         "DICA": "On Facebook, tap {trocar} and check only the right Page.",
         "TROCAR": "Edit access",
         "BOTAO": "Undo the connection",
@@ -323,8 +331,7 @@
         "AINDA": "The connection of {perfil} is still being undone",
         "AINDA_TEXTO": "This is taking longer than usual. If you stay here, this screen moves on by itself when it is done.",
         "AINDA_SAIR": "If you want to leave, that is fine: {perfil} leaves the list by itself. Then, in Service channels, connect the right Page.",
-        "DESFEITA": "Done, the connection was undone",
-        "DESFEITA_TEXTO": "Now log in to Facebook and choose the right Page."
+        "DESFEITA": "Done, the connection was undone"
       },
       "PRONTO": {
         "TITULO": "Done. Your Page now answers here",
@@ -333,9 +340,7 @@
         "CONFERIR": "To check",
         "TESTE": "Ask someone else to open the {perfil} Page on Facebook, tap Send message and send a “hi”. It arrives in Conversations.",
         "NAO_CHEGOU": "The “hi” did not arrive?",
-        "ESPERE": "Wait a minute: this screen tells you when it arrives. If it does not:",
-        "ESPERE_SEM_AVISO": "Wait a minute and look in Conversations. If it does not arrive:",
-        "DE_OUTRA_PESSOA": "Check that the “hi” came from someone else's Facebook, not yours, and ask them to send it again.",
+        "DE_OUTRA_PESSOA": "The “hi” has to come from someone else’s Facebook, not yours. Ask them to send it again and wait a minute.",
         "AINDA_NAO": "Still not there?",
         "ESPERANDO": "This screen tells you on its own when the “hi” arrives.",
         "CHEGOU": "The first Messenger message arrived",
@@ -343,7 +348,8 @@
         "CHEGOU_TEXTO": "It is already in Conversations. The Page is answering through here.",
         "APOIO_FALTA": "The Page is already connected.",
         "INSTAGRAM_TITULO": "Connect Instagram too",
-        "INSTAGRAM_TEXTO": "Direct messages arrive here, along with the Page's."
+        "INSTAGRAM_TEXTO": "Direct messages arrive here, along with the Page's.",
+        "DE_OUTRA_PESSOA_SEM_AVISO": "The “hi” has to come from someone else’s Facebook, not yours. Ask them to send it again, wait a minute and look in Conversations."
       },
       "AJUDA": {
         "ASSUNTO": "Help connecting Facebook on account {conta}",

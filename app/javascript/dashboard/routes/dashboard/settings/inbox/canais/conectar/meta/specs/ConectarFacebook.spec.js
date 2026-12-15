@@ -90,6 +90,7 @@ describe('ConectarFacebook', () => {
     window.history.replaceState({}, '', '/');
     estado.caixas = [];
     estado.papel = 'administrator';
+    estado.marcaDosCanais = null;
     [replace, preparar, login, buscar, criar, buscarCanais].forEach(falsa =>
       falsa.mockReset()
     );
@@ -98,7 +99,7 @@ describe('ConectarFacebook', () => {
     login.mockResolvedValue({ token: 'curta', granted: TUDO });
     buscarCanais.mockReturnValue(true);
     equipe.mockReset();
-    equipe.mockResolvedValue({ data: { payload: [{ id: 1 }] } });
+    equipe.mockResolvedValue({ data: { payload: [] } });
     criar.mockResolvedValue({ id: 71 });
     paginas(LOJA);
   });
@@ -228,14 +229,24 @@ describe('ConectarFacebook', () => {
     expect(fase(wrapper)).toBe('escolher');
   });
 
-  it('a lista não veio nas duas vezes: entrar de novo', async () => {
+  it('a lista não veio: busca outra vez com a entrada já feita, e só depois pede para entrar de novo', async () => {
     vi.useFakeTimers();
     buscar.mockRejectedValue(new Error('meta'));
     const wrapper = await montar();
     await entrar(wrapper);
     await vi.advanceTimersByTimeAsync(2000);
     expect(fase(wrapper)).toBe('nao-buscou');
-    expect(wrapper.find('[data-entrar-de-novo]').exists()).toBe(true);
+    expect(wrapper.find('[data-entrar-de-novo]').exists()).toBe(false);
+    await tocar(wrapper, '[data-buscar-de-novo]');
+    await vi.advanceTimersByTimeAsync(2000);
+    expect(login).toHaveBeenCalledTimes(1);
+    expect(buscar).toHaveBeenLastCalledWith('curta');
+    expect(fase(wrapper)).toBe('nao-buscou');
+    expect(wrapper.find('[data-buscar-de-novo]').exists()).toBe(false);
+    await tocar(wrapper, '[data-entrar-de-novo]');
+    await vi.advanceTimersByTimeAsync(2000);
+    expect(login).toHaveBeenCalledTimes(2);
+    expect(wrapper.find('[data-buscar-de-novo]').exists()).toBe(true);
   });
 
   it('nenhuma Página: os três casos e a entrada que volta a perguntar', async () => {
@@ -278,7 +289,7 @@ describe('ConectarFacebook', () => {
     expect(replace).toHaveBeenCalledTimes(1);
   });
 
-  it('não criou de novo: a saída passa a ser renovar a entrada no Facebook', async () => {
+  it('não criou de novo: entrar outra vez no Facebook; na terceira, o suporte vem na frente', async () => {
     criar.mockRejectedValue(falha(422, { error_code: 'nao_criou' }));
     const wrapper = await montar();
     await entrar(wrapper);
@@ -290,9 +301,11 @@ describe('ConectarFacebook', () => {
     await tocar(wrapper, '[data-entrar-de-novo]');
     expect(login).toHaveBeenCalledTimes(2);
     expect(fase(wrapper)).toBe('escolher');
-    // Com a entrada renovada, a próxima falha volta a oferecer o tentar de novo.
     await conectar(wrapper);
-    expect(wrapper.find('[data-tentar-de-novo]').exists()).toBe(true);
+    expect(wrapper.find('[data-tentar-de-novo]').exists()).toBe(false);
+    expect(wrapper.text()).toContain('O suporte resolve isso com você.');
+    expect(wrapper.text()).not.toContain('não precisa entrar no Facebook');
+    expect(wrapper.find('[data-entrar-de-novo]').exists()).toBe(true);
   });
 
   it('o pedido pendurado, sem resposta nem erro: em 1 min confere a lista e segue com o canal', async () => {
@@ -363,7 +376,8 @@ describe('ConectarFacebook', () => {
     expect(replace).toHaveBeenCalledTimes(1);
   });
 
-  it('outra pessoa conectou a mesma Página: volta à escolha com ela marcada como canal', async () => {
+  it('outra pessoa conectou a mesma Página: diz que já atende, leva ao canal, e as outras só se a pessoa quiser', async () => {
+    equipe.mockResolvedValue({ data: { payload: [{ id: 1 }] } });
     paginas(LOJA, FILIAL);
     const wrapper = await montar();
     await entrar(wrapper);
@@ -378,14 +392,19 @@ describe('ConectarFacebook', () => {
     expect(wrapper.find('[data-acabou-de-entrar]').text()).toContain(
       'A Página Loja Exemplo já atende por aqui'
     );
+    expect(wrapper.find('h1').text()).toBe('A Página já está conectada');
     expect(destino(wrapper.find('[data-abrir-o-canal]')).params.inboxId).toBe(
       71
     );
+    expect(wrapper.find('[data-conectar-a-pagina]').exists()).toBe(false);
+    await tocar(wrapper, '[data-outra]');
+    expect(wrapper.find('h1').text()).toBe('Escolha a Página');
+    expect(wrapper.find('[data-ja-canal]').text()).toContain('Loja Exemplo');
+    expect(wrapper.find('[data-conectar-a-pagina]').text()).toContain('Filial');
   });
 
   it('a Página já é canal e ninguém atende ainda (o servidor gravou e falhou em seguida): segue para Quem atende', async () => {
     vi.useFakeTimers();
-    equipe.mockResolvedValue({ data: { payload: [] } });
     criar.mockRejectedValueOnce(
       falha(422, { error_code: 'pagina_ja_conectada' })
     );
@@ -401,7 +420,19 @@ describe('ConectarFacebook', () => {
     expect(criar).toHaveBeenCalledTimes(1);
   });
 
-  it('o canal nasceu e a lista ficou pendurada: em 10 s segue assim mesmo', async () => {
+  it('a Página já é canal e a equipe não veio: Quem atende busca de novo, em vez de dizer que já atende', async () => {
+    equipe.mockRejectedValue(new Error('sem rede'));
+    const wrapper = await montar();
+    await entrar(wrapper);
+    estado.caixas = [PAGINA];
+    criar.mockRejectedValueOnce(
+      falha(422, { error_code: 'pagina_ja_conectada' })
+    );
+    await conectar(wrapper);
+    expect(replace).toHaveBeenCalledTimes(1);
+  });
+
+  it('o canal nasceu e a lista ficou pendurada: em 10 s segue assim mesmo, e as configurações do canal não ficam só girando', async () => {
     vi.useFakeTimers();
     const wrapper = await montar();
     await entrar(wrapper);
@@ -409,6 +440,7 @@ describe('ConectarFacebook', () => {
     await conectar(wrapper);
     await vi.advanceTimersByTimeAsync(10000);
     expect(replace).toHaveBeenCalledTimes(1);
+    expect(estado.marcaDosCanais).toEqual({ isFetching: false });
   });
 
   it('a criação responde depois do prazo e a lista falha: o canal guardado vale', async () => {

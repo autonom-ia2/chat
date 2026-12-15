@@ -253,7 +253,9 @@ describe('ProntoDaMeta', () => {
         'abrir a Página Loja Exemplo no Facebook'
       );
       await wrapper.find('[data-nao-chegou]').trigger('click');
-      expect(wrapper.text()).toContain('saiu do Facebook de outra pessoa');
+      expect(wrapper.text()).toContain(
+        'precisa sair do Facebook de outra pessoa'
+      );
       expect(wrapper.text()).not.toContain('Ferramentas conectadas');
       expect(
         wrapper.find('[data-pedir-ajuda]').attributes('data-prefixo')

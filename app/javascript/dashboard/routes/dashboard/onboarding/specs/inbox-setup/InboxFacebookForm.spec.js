@@ -2,14 +2,10 @@ import { flushPromises, mount } from '@vue/test-utils';
 import { ref, nextTick } from 'vue';
 import InboxFacebookForm from '../../inbox-setup/InboxFacebookForm.vue';
 import { useAlert } from 'dashboard/composables';
-import { parseAPIErrorResponse } from 'dashboard/store/utils/api';
 import { useFacebookPageConnect } from 'dashboard/composables/useFacebookPageConnect';
 
 vi.mock('vue-i18n', () => ({ useI18n: () => ({ t: key => key }) }));
 vi.mock('dashboard/composables', () => ({ useAlert: vi.fn() }));
-vi.mock('dashboard/store/utils/api', () => ({
-  parseAPIErrorResponse: vi.fn(),
-}));
 vi.mock('dashboard/composables/useFacebookPageConnect', () => ({
   useFacebookPageConnect: vi.fn(),
 }));
@@ -109,17 +105,15 @@ describe('InboxFacebookForm', () => {
   });
 
   describe('when the Page is not created', () => {
-    const failWith = async data => {
+    const failWith = async (data, status = 422) => {
       loginAndFetchPages.mockResolvedValue({
         userAccessToken: 'tok',
         pages: PAGES,
       });
       const error = Object.assign(new Error('Request failed'), {
-        response: { status: 422, data },
+        response: { status, data },
       });
       dispatch.mockRejectedValue(error);
-      // Como a função de verdade: sem frase na resposta, devolve o próprio erro.
-      parseAPIErrorResponse.mockReturnValue(data.error || error);
       const wrapper = mountForm();
       await clickButton(wrapper, LAUNCH);
       await flushPromises();
@@ -132,9 +126,14 @@ describe('InboxFacebookForm', () => {
 
     it('says how to go on when the server did not create it', async () => {
       const wrapper = await failWith({ error_code: 'nao_criou' });
-      expect(useAlert).toHaveBeenCalledWith(
+      expect(wrapper.find('[role="alert"]').text()).toBe(
         'ONBOARDING_INBOX_SETUP.CHANNELS_DIALOG.FACEBOOK_NOT_CREATED'
       );
+      expect(useAlert).not.toHaveBeenCalled();
+      // Another Page does not inherit the reason.
+      wrapper.findComponent(ComboBoxStub).vm.$emit('update:modelValue', 'p3');
+      await nextTick();
+      expect(wrapper.find('[role="alert"]').exists()).toBe(false);
       expect(wrapper.emitted('created')).toBeFalsy();
     });
 
@@ -146,11 +145,21 @@ describe('InboxFacebookForm', () => {
       expect(wrapper.emitted('created')).toHaveLength(1);
     });
 
-    it('never shows the raw error, and keeps the sentence the server sent', async () => {
-      await failWith({});
-      expect(useAlert).toHaveBeenLastCalledWith('ONBOARDING_INBOX_SETUP.ERROR');
-      await failWith({ error: 'Limite de canais' });
-      expect(useAlert).toHaveBeenLastCalledWith('Limite de canais');
+    it('never shows the sentence the server sent, which comes in English', async () => {
+      const wrapper = await failWith(
+        { error: 'Could not reach Facebook. Please try again.' },
+        503
+      );
+      expect(wrapper.find('[role="alert"]').text()).toBe(
+        'ONBOARDING_INBOX_SETUP.CHANNELS_DIALOG.FACEBOOK_NOT_CREATED'
+      );
+    });
+
+    it('tells when the plan has no room for another channel', async () => {
+      const wrapper = await failWith({ message: 'limit' }, 402);
+      expect(wrapper.find('[role="alert"]').text()).toBe(
+        'ONBOARDING_INBOX_SETUP.CHANNELS_DIALOG.FACEBOOK_LIMIT'
+      );
     });
   });
 

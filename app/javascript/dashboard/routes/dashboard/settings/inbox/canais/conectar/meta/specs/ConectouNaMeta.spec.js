@@ -172,13 +172,15 @@ describe('ConectouNaMeta', () => {
     expect(canalSaindo(INSTAGRAM.id)).toBeNull();
   });
 
-  it('Facebook: fala da Página, e a dica é o "Editar acesso"', async () => {
+  it('Facebook: fala da Página, e a dica do "Editar acesso" fica para a tela seguinte', async () => {
     conversas(0);
     const wrapper = await montar(PAGINA);
     expect(wrapper.text()).toContain('A Página Loja Exemplo conectou');
     expect(wrapper.find('[data-nao-e-este]').text()).toBe('Não é esta Página?');
     await wrapper.find('[data-nao-e-este]').trigger('click');
     await flushPromises();
-    expect(wrapper.find('[data-dialog]').text()).toContain('Editar acesso');
+    const janela = wrapper.find('[data-dialog]').text();
+    expect(janela).toContain('A Página Loja Exemplo sai daqui');
+    expect(janela).not.toContain('Editar acesso');
   });
 });

@@ -78,6 +78,11 @@ export const criarLoja = (estado, acoes = {}) =>
       getCurrentUser: () => EU,
       getCurrentRole: () => estado.papel || 'administrator',
     },
+    mutations: {
+      'inboxes/SET_INBOXES_UI_FLAG': (_, marca) => {
+        estado.marcaDosCanais = marca;
+      },
+    },
     actions: {
       'inboxes/get': () => true,
       'accounts/get': () => {},

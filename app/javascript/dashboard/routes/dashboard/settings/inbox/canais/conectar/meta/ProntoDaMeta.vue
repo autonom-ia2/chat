@@ -286,7 +286,10 @@ const seQuiser = computed(() =>
           :id="idNaoChegou"
           class="flex flex-col gap-3 p-4 rounded-2xl bg-n-alpha-1 ring-1 ring-inset ring-n-weak sm:p-5"
         >
-          <p class="m-0 text-base leading-relaxed text-n-slate-12">
+          <p
+            v-if="instagram"
+            class="m-0 text-base leading-relaxed text-n-slate-12"
+          >
             {{ ti(olhando ? 'PRONTO.ESPERE' : 'PRONTO.ESPERE_SEM_AVISO') }}
           </p>
           <ol
@@ -325,7 +328,13 @@ const seQuiser = computed(() =>
             <li>{{ ti('PRONTO.DE_NOVO') }}</li>
           </ol>
           <p v-else class="m-0 text-base leading-relaxed text-n-slate-12">
-            {{ ti('PRONTO.DE_OUTRA_PESSOA') }}
+            {{
+              ti(
+                olhando
+                  ? 'PRONTO.DE_OUTRA_PESSOA'
+                  : 'PRONTO.DE_OUTRA_PESSOA_SEM_AVISO'
+              )
+            }}
           </p>
           <p class="m-0 text-base leading-relaxed text-n-slate-12">
             {{ ti('PRONTO.AINDA_NAO') }}

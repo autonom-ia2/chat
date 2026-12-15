@@ -1,7 +1,8 @@
 <script setup>
 // #3911 — em Quem atende, o aviso verde "O @perfil conectou" (ou "A Página X conectou") e, para quem entrou com o errado,
 // "Não é este perfil?". A janela explica o que acontece: desfaz o canal que acabou de nascer e leva ao Instagram ou ao
-// Facebook de novo, com a dica do que tocar lá para trocar ("Trocar de conta", "Editar acesso").
+// Facebook de novo. No Instagram, já com a dica do que tocar lá ("Trocar de conta"); a do Facebook ("Editar acesso")
+// aparece na tela seguinte, na hora de usar.
 // Só desfaz canal sem conversas, e só o administrador (o único que vê todas): com conversas, o link leva ao suporte em
 // vez de apagar. Com a equipe carregando ou com outro pedido no canal (`ocupado`), o link espera: senão a tela seguiria ao
 // Pronto de um canal que está sendo apagado. Pedido aceito, o canal fica marcado como saindo e a espera é de Quem atende
@@ -153,7 +154,7 @@ const desfazer = async () => {
           {{ ti('TROCA.TEXTO', { perfil }) }}
         </p>
         <I18nT
-          v-if="passo !== 'nao-desfez'"
+          v-if="passo !== 'nao-desfez' && canal.chave === 'instagram'"
           :keypath="`${canal.textos}.TROCA.DICA`"
           tag="p"
           class="m-0 text-base leading-relaxed text-n-slate-12"

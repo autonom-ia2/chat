@@ -160,14 +160,13 @@
       "NADA_FOI_CRIADO": "Nada foi criado.",
       "ENTRAR_DE_NOVO": "Entrar de novo",
       "INICIO": {
-        "APOIO": "Você entra no Facebook, confirma a Página e volta para cá. O resto a gente configura.",
+        "APOIO": "Você entra no Facebook e volta para cá. O resto a gente configura.",
         "QUEM": "Entre com o Facebook de quem cuida da Página da empresa.",
         "PASSOS_NOME": "Como funciona",
         "ABRE": "O Facebook abre em outra janela.",
         "MARQUE": "Marque a Página da empresa e toque em Continuar.",
         "VOLTA": "Você volta para cá e confirma a Página.",
         "VER_LIBERA": "Ver o que você libera",
-        "UMA_LINHA": "Só lemos e respondemos as mensagens da Página. Não publicamos nada e não vemos a sua senha.",
         "LIBERA": {
           "TITULO": "O que você libera",
           "LER": "Ler e responder as mensagens que chegam na Página",
@@ -197,7 +196,7 @@
       },
       "NAO_CARREGOU": {
         "TITULO": "O Facebook não carregou nesta tela",
-        "TEXTO": "Toque em Carregar de novo. Se não der, um bloqueador de anúncios pode estar impedindo: abra esta tela em outro navegador ou no celular.",
+        "TEXTO": "Toque em Carregar de novo. Se não der, um bloqueador de anúncios pode estar impedindo: abra esta tela em outro navegador ou em outro aparelho.",
         "BOTAO": "Carregar de novo"
       },
       "FALTOU": {
@@ -212,7 +211,9 @@
       },
       "NAO_BUSCOU": {
         "TITULO": "Não deu para ver as suas Páginas",
-        "TEXTO": "O Facebook não respondeu. Confira a internet e entre de novo: agora é mais rápido."
+        "TEXTO": "O Facebook não respondeu. Confira a internet e toque em Tentar de novo.",
+        "TEXTO_ENTRAR": "O Facebook não respondeu outra vez. Entre de novo: agora é mais rápido.",
+        "BOTAO": "Tentar de novo"
       },
       "NENHUMA": {
         "TITULO": "O Facebook não mostrou nenhuma Página",
@@ -222,8 +223,8 @@
         "NAO_CUIDA": "Este Facebook não cuida da Página.",
         "NAO_CUIDA_TEXTO": "Peça a quem cuida para entrar aqui.",
         "SEM": "A empresa ainda não tem Página.",
-        "SEM_TEXTO": "Criar é de graça.",
-        "CRIAR": "Criar uma Página no Facebook"
+        "SEM_TEXTO": "Criar é de graça. Depois, volte aqui e entre de novo.",
+        "CRIAR": "Criar uma Página"
       },
       "ESCOLHER": {
         "TELA": "Escolha a Página",
@@ -240,7 +241,7 @@
         "ABRIR_O_CANAL": "Abrir o canal",
         "ABRIR_O_CANAL_DE": "Abrir o canal {pagina}",
         "JA_ATENDE": "A Página {pagina} já atende por aqui",
-        "JA_ATENDE_TEXTO": "Ela acabou de ser conectada. Se quiser, conecte outra Página.",
+        "JA_ATENDE_TEXTO": "Ela acabou de ser conectada.",
         "TODAS": "Suas Páginas já atendem por aqui",
         "NOME": "O canal leva o nome da Página. Dá para mudar depois.",
         "FALTA_ESCOLHER": "Marque a Página da empresa para continuar.",
@@ -253,25 +254,32 @@
         "ESQUECEU": "Faltou marcar?",
         "ESQUECEU_TEXTO": "Entre de novo, toque em Editar acesso e marque a Página.",
         "DE_OUTRA_PESSOA": "Outra pessoa cuida da Página?",
-        "DE_OUTRA_PESSOA_TEXTO": "Peça a ela para entrar aqui, ou para dar a você acesso à Página no Facebook."
+        "DE_OUTRA_PESSOA_TEXTO": "Peça a ela para entrar aqui, ou para dar a você acesso à Página no Facebook.",
+        "TELA_JA": "A Página já está conectada",
+        "APOIO_JA": "Se quiser, conecte outra.",
+        "LIMPAR": "Limpar a busca",
+        "QUEM_ABRE": "Quem administra a conta pode abrir.",
+        "CONECTAR_OUTRA": "Conectar outra Página"
       },
       "CONECTANDO": {
         "TELA": "Conectando a Página {pagina}",
-        "APOIO": "Leva alguns segundos.",
-        "TITULO": "Conectando a Página {pagina}…",
+        "APOIO": "Depois, você escolhe quem atende.",
+        "TITULO": "Leva alguns segundos",
         "TEXTO": "Não feche esta tela. Ela segue sozinha."
       },
       "DEMORANDO": {
-        "TITULO": "Ainda conectando a Página {pagina}…",
-        "TEXTO": "Está demorando mais que o normal. Pode esperar aqui: a tela segue sozinha."
+        "TITULO": "Está demorando mais que o normal",
+        "TEXTO": "Pode esperar aqui: a tela segue sozinha."
       },
       "NAO_TERMINOU": {
         "APOIO": "Você não precisa entrar no Facebook de novo.",
-        "APOIO_RENOVAR": "Entre de novo para renovar a autorização do Facebook.",
+        "APOIO_RENOVAR": "Falta entrar no Facebook mais uma vez.",
         "TITULO": "A Página {pagina} ainda não conectou",
         "TEXTO": "O Facebook liberou, mas a conexão não terminou aqui. Toque em Tentar de novo. Se repetir, o suporte resolve com você.",
-        "TEXTO_RENOVAR": "A conexão não terminou outra vez. Entre de novo no Facebook e escolha a Página. Se repetir, o suporte resolve com você.",
-        "BOTAO": "Tentar de novo"
+        "TEXTO_RENOVAR": "Tentamos de novo e não deu. Entre no Facebook outra vez e escolha a Página. Se repetir, o suporte resolve com você.",
+        "BOTAO": "Tentar de novo",
+        "APOIO_SUPORTE": "O suporte resolve isso com você.",
+        "TEXTO_SUPORTE": "Tentamos mais uma vez e não deu. Peça ajuda ao suporte. Se preferir, entre no Facebook outra vez e escolha a Página."
       },
       "FALTA_ABRIR": {
         "APOIO": "Falta só escolher quem atende.",
@@ -301,8 +309,8 @@
         "NAO_E": "Não é esta Página?"
       },
       "TROCA": {
-        "TITULO": "Conectar outra Página?",
-        "TEXTO": "Vamos desfazer a conexão da Página {perfil}, que ainda não tem conversas aqui. Depois, você entra no Facebook e marca a Página certa.",
+        "TITULO": "Trocar esta Página por outra?",
+        "TEXTO": "A Página {perfil} sai daqui. Ela ainda não tem conversas. Depois, você entra no Facebook e marca a Página certa.",
         "DICA": "No Facebook, toque em {trocar} e marque só a Página certa.",
         "TROCAR": "Editar acesso",
         "BOTAO": "Desfazer a conexão",
@@ -323,8 +331,7 @@
         "AINDA": "A conexão da Página {perfil} ainda está sendo desfeita",
         "AINDA_TEXTO": "Está levando mais tempo que o normal. Se ficar aqui, esta tela segue sozinha quando terminar.",
         "AINDA_SAIR": "Se quiser sair, tudo bem: a Página {perfil} some da lista sozinha. Depois, em Canais de atendimento, conecte a Página certa.",
-        "DESFEITA": "Pronto, a conexão foi desfeita",
-        "DESFEITA_TEXTO": "Agora entre no Facebook e escolha a Página certa."
+        "DESFEITA": "Pronto, a conexão foi desfeita"
       },
       "PRONTO": {
         "TITULO": "Pronto. Sua Página já atende por aqui",
@@ -333,9 +340,7 @@
         "CONFERIR": "Para conferir",
         "TESTE": "Peça a outra pessoa para abrir a Página {perfil} no Facebook, tocar em Enviar mensagem e mandar um “oi”. Ele chega em Conversas.",
         "NAO_CHEGOU": "O “oi” não chegou?",
-        "ESPERE": "Espere um minuto: esta tela avisa quando chegar. Se não chegar:",
-        "ESPERE_SEM_AVISO": "Espere um minuto e olhe em Conversas. Se não chegar:",
-        "DE_OUTRA_PESSOA": "Confira se o “oi” saiu do Facebook de outra pessoa, não do seu, e peça para mandarem de novo.",
+        "DE_OUTRA_PESSOA": "O “oi” precisa sair do Facebook de outra pessoa, não do seu. Peça para mandarem de novo e espere um minuto.",
         "AINDA_NAO": "Ainda não chegou?",
         "ESPERANDO": "Esta tela avisa sozinha quando o “oi” chegar.",
         "CHEGOU": "Chegou a primeira mensagem do Messenger",
@@ -343,7 +348,8 @@
         "CHEGOU_TEXTO": "Ela já está em Conversas. A Página está atendendo por aqui.",
         "APOIO_FALTA": "A Página já está conectada.",
         "INSTAGRAM_TITULO": "Conectar também o Instagram",
-        "INSTAGRAM_TEXTO": "As mensagens do Direct chegam aqui, junto com as da Página."
+        "INSTAGRAM_TEXTO": "As mensagens do Direct chegam aqui, junto com as da Página.",
+        "DE_OUTRA_PESSOA_SEM_AVISO": "O “oi” precisa sair do Facebook de outra pessoa, não do seu. Peça para mandarem de novo, espere um minuto e olhe em Conversas."
       },
       "AJUDA": {
         "ASSUNTO": "Ajuda para conectar o Facebook na conta {conta}",
