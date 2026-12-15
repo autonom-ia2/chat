@@ -1,0 +1,135 @@
+{
+  "CONECTAR_META": {
+    "INSTAGRAM": {
+      "TITULO": "Connect your business Instagram",
+      "INICIO": {
+        "APOIO": "You sign in to your business Instagram and come back here. We set up the rest.",
+        "ENTRE": "Sign in to your business Instagram",
+        "QUEM": "Use the profile your customers follow and message on Direct.",
+        "PASSOS_NOME": "How it works",
+        "ABRE": "The Instagram page opens, right here.",
+        "CONFIRA": "Check that the name at the top is your business profile and tap Allow.",
+        "VOLTA": "You come back here, already connected.",
+        "UMA_LINHA": "We only read and reply to Direct. We never post anything and never see your password.",
+        "VER_LIBERA": "See what you allow",
+        "LIBERA": {
+          "TITULO": "What you allow",
+          "LER": "Read and reply to Direct messages",
+          "PERFIL": "See the profile name and photo",
+          "NAO_TITULO": "What we never do",
+          "SENHA": "We never see your password",
+          "PUBLICAR": "We never post on the profile",
+          "POSTS": "We never touch posts, followers or likes"
+        },
+        "PROFISSIONAL": "The profile must be a professional account",
+        "PROFISSIONAL_QUAL": "(business or creator).",
+        "BOTAO": "Continue with Instagram",
+        "ABRINDO": "Opening Instagram…"
+      },
+      "COMO": {
+        "BOTAO": "How to switch to professional",
+        "GRATIS": "Switching is free, takes a minute and does not change your posts or followers.",
+        "FOTO": "In the Instagram app, tap your photo at the bottom right.",
+        "MENU": "Tap the ☰ menu and then {lugar}.",
+        "MENU_LUGAR": "Account type and tools",
+        "MUDAR": "Tap {lugar} and follow the steps.",
+        "MUDAR_LUGAR": "Switch to professional account"
+      },
+      "NAO_ABRIU": {
+        "APOIO": "Nothing was created. Just try again.",
+        "TITULO": "Instagram did not open",
+        "TEXTO": "It may be the internet or Instagram down for a moment.",
+        "BOTAO": "Try again"
+      },
+      "SAIU": {
+        "APOIO": "Nothing was created. Just sign in again.",
+        "TITULO": "You left Instagram before allowing",
+        "TEXTO": "To connect, sign in again and tap Allow at the end.",
+        "BOTAO": "Sign in to Instagram again",
+        "OUTROS": "Other cases",
+        "PESSOAL": "Is the profile still personal?",
+        "PESSOAL_TEXTO": "Switch to professional and sign in again.",
+        "OUTRA_PESSOA": "Someone else manages the profile?",
+        "OUTRA_PESSOA_TEXTO": "Ask that person to come here and do this step."
+      },
+      "NAO_CONFIRMOU": {
+        "APOIO": "Nothing was created. It is usually one of two things.",
+        "TITULO": "Instagram did not confirm the connection",
+        "TEXTO": "See which one is your case:",
+        "PESSOAL": "The profile is still personal.",
+        "PESSOAL_TEXTO": "Switch to professional and sign in again.",
+        "PERMISSAO": "A permission was left unchecked.",
+        "PERMISSAO_TEXTO": "When you sign in again, leave all of them checked."
+      },
+      "LIMITE": {
+        "APOIO": "Nothing was created.",
+        "TITULO": "Your account reached the plan's channel limit",
+        "TEXTO": "To add another channel, change the plan in Billing.",
+        "TEXTO_SEM_ADMIN": "To add another channel, ask whoever manages the account to change the plan.",
+        "VER_PLANO": "See the plan",
+        "VER_CANAIS": "See channels"
+      },
+      "FORA": {
+        "APOIO": "Nothing was created.",
+        "TITULO": "Connecting Instagram is not available right now",
+        "TEXTO": "Your other channels keep working. Support turns it on for your account or tells you when it is back.",
+        "VOLTAR": "Back to channels"
+      },
+      "QUEM": {
+        "TITULO": "Who will answer on Instagram?",
+        "TITULO_SO_EU": "For now, you answer on Instagram",
+        "APOIO": "Only the people you check see and reply to {perfil}'s conversations.",
+        "APOIO_IA": "The AI agent replies. The people you check here see {perfil}'s conversations and can step in.",
+        "CONECTOU": "{perfil} is connected",
+        "CONECTOU_TEXTO": "New Direct messages already show up here.",
+        "NAO_E": "Not this profile?"
+      },
+      "TROCA": {
+        "TITULO": "Sign in with another profile?",
+        "TEXTO": "We will undo the connection of {perfil}, which has no conversations here yet, and open Instagram so you can sign in with the right profile.",
+        "DICA": "On Instagram, if {perfil} shows up again, tap {trocar} before Allow.",
+        "TROCAR": "Switch accounts",
+        "BOTAO": "Undo and sign in again",
+        "FICAR": "Keep this one",
+        "DESFAZENDO": "Undoing the connection…",
+        "NAO_DESFEZ": "Could not undo the connection",
+        "NAO_DESFEZ_TEXTO": "{perfil} is still connected. Try again or ask support for help.",
+        "TENTAR": "Try again",
+        "TEM_CONVERSAS": "{perfil} already got conversations here",
+        "TEM_CONVERSAS_TEXTO": "To keep the conversations safe, the connection is not undone here. If the profile is wrong, support helps.",
+        "FECHAR": "Close"
+      },
+      "PRONTO": {
+        "TITULO": "Done. Your Instagram now answers here",
+        "APOIO": "The next Direct messages arrive in Conversations.",
+        "PERFIL": "Profile",
+        "CONFERIR": "To check",
+        "TESTE": "Ask someone to send a “hi” to {perfil} on Direct. It arrives in Conversations.",
+        "NAO_CHEGOU": "The test message did not arrive?",
+        "ESPERE": "Wait a minute and check again. If it does not arrive:",
+        "MENSAGENS": "In the Instagram app, tap the ☰ menu and then {lugar}.",
+        "MENSAGENS_LUGAR": "Messages and story replies",
+        "FERRAMENTAS": "Tap {lugar} and turn on {opcao}.",
+        "FERRAMENTAS_LUGAR": "Connected tools",
+        "FERRAMENTAS_OPCAO": "Allow access to messages",
+        "DE_NOVO": "Ask them to send the “hi” again.",
+        "AINDA_NAO": "Still not there?"
+      },
+      "AJUDA": {
+        "ASSUNTO": "Help connecting Instagram on account {conta}",
+        "INTRO": "Hi! I need help connecting Instagram.",
+        "MOTIVO": {
+          "NAO_ABRIU": "Instagram did not open when connecting",
+          "SAIU": "I left Instagram before allowing and could not connect",
+          "NAO_CONFIRMOU": "Instagram did not confirm the connection",
+          "FORA": "connecting Instagram is not available on my account",
+          "EQUIPE_NAO_CARREGOU": "I could not see the team to choose who answers",
+          "QUEM_ATENDE": "I could not save who answers on the channel",
+          "NAO_DESFEZ": "I could not undo the connection to sign in with another profile",
+          "PERFIL_ERRADO": "I connected the wrong Instagram profile, and the channel already has conversations",
+          "TESTE": "the Direct test message did not arrive"
+        }
+      }
+    }
+  }
+}

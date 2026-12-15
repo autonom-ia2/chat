@@ -1,0 +1,168 @@
+import { mount, flushPromises } from '@vue/test-utils';
+import InboxesAPI from 'dashboard/api/inboxes';
+import ConversationAPI from 'dashboard/api/inbox/conversation';
+import ConectouNoInstagram from '../ConectouNoInstagram.vue';
+import { INSTAGRAM, criarLoja, global } from './apoio';
+
+// #3911 — "O @perfil conectou" e o "Não é este perfil?": só desfaz canal sem conversas, espera o canal sumir da lista e
+// abre o Instagram de novo; se não desfaz, a janela diz e dá o tentar de novo.
+
+vi.mock('vue-i18n', async () => {
+  const apoio = await import('./apoio');
+  return {
+    useI18n: () => ({ t: apoio.traduzir, locale: { value: 'pt_BR' } }),
+    I18nT: apoio.I18nT,
+  };
+});
+
+const { rota, replace } = vi.hoisted(() => ({
+  rota: {
+    name: 'settings_inboxes_quem_atende',
+    params: { accountId: '7', inbox_id: '61' },
+    query: {},
+  },
+  replace: vi.fn(),
+}));
+vi.mock('vue-router', () => ({
+  useRoute: () => rota,
+  useRouter: () => ({ push: vi.fn(), replace }),
+}));
+vi.mock('dashboard/api/inboxes', () => ({
+  default: { get: vi.fn(), delete: vi.fn() },
+}));
+vi.mock('dashboard/api/inbox/conversation', () => ({
+  default: { meta: vi.fn() },
+}));
+
+const DialogFalso = {
+  props: ['title'],
+  data: () => ({ aberto: false }),
+  methods: {
+    open() {
+      this.aberto = true;
+    },
+    close() {
+      this.aberto = false;
+    },
+  },
+  template: '<div v-if="aberto" data-dialog><h3>{{ title }}</h3><slot /></div>',
+};
+
+const conversas = quantas =>
+  ConversationAPI.meta.mockResolvedValue({
+    data: { meta: { all_count: quantas } },
+  });
+const montar = async () => {
+  const wrapper = mount(ConectouNoInstagram, {
+    props: { caixa: INSTAGRAM },
+    global: global(criarLoja({}), { Dialog: DialogFalso }),
+  });
+  await flushPromises();
+  return wrapper;
+};
+const passo = wrapper =>
+  wrapper.find('[data-trocar-perfil]').attributes('data-passo');
+// O canal sai da lista na rodada seguinte; o relógio de mentira pula as esperas de 2 s.
+const desfazer = async wrapper => {
+  await wrapper.find('[data-desfazer]').trigger('click');
+  await vi.runAllTimersAsync();
+  await flushPromises();
+};
+
+describe('ConectouNoInstagram', () => {
+  beforeEach(() => {
+    vi.useFakeTimers();
+    replace.mockClear();
+    InboxesAPI.delete.mockReset();
+    InboxesAPI.get.mockReset();
+    ConversationAPI.meta.mockReset();
+  });
+  afterEach(() => {
+    vi.useRealTimers();
+  });
+
+  it('diz qual perfil conectou', async () => {
+    conversas(0);
+    const wrapper = await montar();
+    expect(wrapper.find('[data-conexao="conectou"]').exists()).toBe(true);
+    expect(wrapper.text()).toContain('O @lojaexemplo conectou');
+    expect(wrapper.find('[data-nao-e-este]').text()).toBe('Não é este perfil?');
+  });
+
+  it('sem saber se há conversas, o "Não é este perfil?" não aparece', async () => {
+    ConversationAPI.meta.mockRejectedValue(new Error('rede'));
+    const wrapper = await montar();
+    expect(wrapper.find('[data-nao-e-este]').exists()).toBe(false);
+  });
+
+  it('desfaz, espera o canal sumir e abre o Instagram de novo', async () => {
+    conversas(0);
+    InboxesAPI.delete.mockResolvedValue({});
+    InboxesAPI.get
+      .mockResolvedValueOnce({ data: { payload: [INSTAGRAM] } })
+      .mockResolvedValue({ data: { payload: [] } });
+    const wrapper = await montar();
+    await wrapper.find('[data-nao-e-este]').trigger('click');
+    expect(wrapper.find('[data-dialog] h3').text()).toBe(
+      'Entrar com outro perfil?'
+    );
+    expect(wrapper.find('[data-dialog]').text()).toContain('Trocar de conta');
+    await desfazer(wrapper);
+    expect(InboxesAPI.delete).toHaveBeenCalledWith(61);
+    expect(InboxesAPI.get).toHaveBeenCalledTimes(2);
+    expect(replace).toHaveBeenCalledWith({
+      name: 'settings_inboxes_page_channel',
+      params: { accountId: '7', sub_page: 'instagram' },
+      query: { de_novo: '1' },
+    });
+  });
+
+  it('com conversas, não desfaz: explica e leva ao suporte', async () => {
+    conversas(3);
+    const wrapper = await montar();
+    await wrapper.find('[data-nao-e-este]').trigger('click');
+    expect(passo(wrapper)).toBe('tem-conversas');
+    expect(wrapper.find('[data-dialog] h3').text()).toBe(
+      'O @lojaexemplo já recebeu conversas aqui'
+    );
+    expect(wrapper.find('[data-desfazer]').exists()).toBe(false);
+    expect(wrapper.find('[data-pedir-ajuda]').attributes('data-motivo')).toBe(
+      'PERFIL_ERRADO'
+    );
+  });
+
+  it('a conversa que chega com a janela aberta impede o desfazer', async () => {
+    conversas(0);
+    const wrapper = await montar();
+    await wrapper.find('[data-nao-e-este]').trigger('click');
+    conversas(1);
+    await desfazer(wrapper);
+    expect(InboxesAPI.delete).not.toHaveBeenCalled();
+    expect(passo(wrapper)).toBe('tem-conversas');
+  });
+
+  it('o canal que não sai da lista vira "não deu", com tentar de novo', async () => {
+    conversas(0);
+    InboxesAPI.delete.mockResolvedValue({});
+    InboxesAPI.get.mockResolvedValue({ data: { payload: [INSTAGRAM] } });
+    const wrapper = await montar();
+    await wrapper.find('[data-nao-e-este]').trigger('click');
+    await desfazer(wrapper);
+    expect(passo(wrapper)).toBe('nao-desfez');
+    expect(wrapper.find('[data-nao-desfez]').text()).toContain(
+      'Não deu para desfazer a conexão'
+    );
+    expect(wrapper.find('[data-desfazer]').text()).toBe('Tentar de novo');
+    expect(replace).not.toHaveBeenCalled();
+  });
+
+  it('o apagar recusado também vira "não deu"', async () => {
+    conversas(0);
+    InboxesAPI.delete.mockRejectedValue(new Error('403'));
+    const wrapper = await montar();
+    await wrapper.find('[data-nao-e-este]').trigger('click');
+    await desfazer(wrapper);
+    expect(passo(wrapper)).toBe('nao-desfez');
+    expect(InboxesAPI.get).not.toHaveBeenCalled();
+  });
+});

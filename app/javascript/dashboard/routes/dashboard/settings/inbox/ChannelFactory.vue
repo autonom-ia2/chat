@@ -15,7 +15,8 @@ import WhatsappApi from './canais/conectar/WhatsappDoCelularPorta.vue';
 import WhatsappCall from './channels/WhatsappCall.vue';
 import Line from './channels/Line.vue';
 import Telegram from './channels/Telegram.vue';
-import Instagram from './channels/Instagram.vue';
+// #3911: a porta escolhe a jornada nova do Instagram (flag conectar_meta_novo) ou a tela de sempre.
+import Instagram from './canais/conectar/meta/InstagramPorta.vue';
 import Tiktok from './channels/Tiktok.vue';
 import Voice from './channels/Voice.vue';
 

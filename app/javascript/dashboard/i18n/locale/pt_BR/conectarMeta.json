@@ -1,0 +1,135 @@
+{
+  "CONECTAR_META": {
+    "INSTAGRAM": {
+      "TITULO": "Conecte o Instagram da sua empresa",
+      "INICIO": {
+        "APOIO": "Você entra no Instagram da empresa e volta para cá. O resto a gente configura.",
+        "ENTRE": "Entre no Instagram da empresa",
+        "QUEM": "Use o perfil que os seus clientes seguem e chamam no Direct.",
+        "PASSOS_NOME": "Como funciona",
+        "ABRE": "Abre a página do Instagram, aqui mesmo.",
+        "CONFIRA": "Confira se o nome no alto é o do perfil da empresa e toque em Permitir.",
+        "VOLTA": "Você volta para cá, já conectado.",
+        "UMA_LINHA": "Só lemos e respondemos o Direct. Não publicamos nada e não vemos a sua senha.",
+        "VER_LIBERA": "Ver o que você libera",
+        "LIBERA": {
+          "TITULO": "O que você libera",
+          "LER": "Ler e responder as mensagens do Direct",
+          "PERFIL": "Ver o nome e a foto do perfil",
+          "NAO_TITULO": "O que a gente não faz",
+          "SENHA": "Não vemos a sua senha",
+          "PUBLICAR": "Não publicamos nada no perfil",
+          "POSTS": "Não mexemos em posts, seguidores ou curtidas"
+        },
+        "PROFISSIONAL": "O perfil precisa ser profissional",
+        "PROFISSIONAL_QUAL": "(de empresa ou de criador).",
+        "BOTAO": "Continuar com o Instagram",
+        "ABRINDO": "Abrindo o Instagram…"
+      },
+      "COMO": {
+        "BOTAO": "Como mudar para profissional",
+        "GRATIS": "A troca é de graça, leva um minuto e não muda seus posts nem seus seguidores.",
+        "FOTO": "No aplicativo do Instagram, toque na sua foto, embaixo à direita.",
+        "MENU": "Toque no menu ☰ e em {lugar}.",
+        "MENU_LUGAR": "Tipo de conta e ferramentas",
+        "MUDAR": "Toque em {lugar} e siga os passos.",
+        "MUDAR_LUGAR": "Mudar para conta profissional"
+      },
+      "NAO_ABRIU": {
+        "APOIO": "Nada foi criado. É só tentar de novo.",
+        "TITULO": "O Instagram não abriu",
+        "TEXTO": "Pode ser a internet ou o Instagram fora do ar por um instante.",
+        "BOTAO": "Tentar de novo"
+      },
+      "SAIU": {
+        "APOIO": "Nada foi criado. É só entrar de novo.",
+        "TITULO": "Você saiu do Instagram antes de permitir",
+        "TEXTO": "Para conectar, entre de novo e toque em Permitir no fim.",
+        "BOTAO": "Entrar no Instagram de novo",
+        "OUTROS": "Outros casos",
+        "PESSOAL": "O perfil ainda é pessoal?",
+        "PESSOAL_TEXTO": "Mude para profissional e entre de novo.",
+        "OUTRA_PESSOA": "Não é você quem cuida do perfil?",
+        "OUTRA_PESSOA_TEXTO": "Peça a quem cuida para entrar aqui e fazer este passo."
+      },
+      "NAO_CONFIRMOU": {
+        "APOIO": "Nada foi criado. Costuma ser uma de duas coisas.",
+        "TITULO": "O Instagram não confirmou a conexão",
+        "TEXTO": "Veja qual é o seu caso:",
+        "PESSOAL": "O perfil ainda é pessoal.",
+        "PESSOAL_TEXTO": "Mude para profissional e entre de novo.",
+        "PERMISSAO": "Uma permissão ficou desmarcada.",
+        "PERMISSAO_TEXTO": "Ao entrar de novo, deixe todas marcadas."
+      },
+      "LIMITE": {
+        "APOIO": "Nada foi criado.",
+        "TITULO": "Sua conta chegou ao limite de canais do plano",
+        "TEXTO": "Para ter mais um canal, mude o plano em Financeiro.",
+        "TEXTO_SEM_ADMIN": "Para ter mais um canal, peça a quem administra a conta para mudar o plano.",
+        "VER_PLANO": "Ver o plano",
+        "VER_CANAIS": "Ver os canais"
+      },
+      "FORA": {
+        "APOIO": "Nada foi criado.",
+        "TITULO": "Conectar o Instagram não está disponível agora",
+        "TEXTO": "Seus outros canais continuam funcionando. O suporte libera para a sua conta ou diz quando volta.",
+        "VOLTAR": "Voltar aos canais"
+      },
+      "QUEM": {
+        "TITULO": "Quem vai atender pelo Instagram?",
+        "TITULO_SO_EU": "Por enquanto, você atende pelo Instagram",
+        "APOIO": "Só quem você marcar vê e responde as conversas do {perfil}.",
+        "APOIO_IA": "O agente de IA responde. Quem você marcar aqui vê as conversas do {perfil} e pode entrar nelas.",
+        "CONECTOU": "O {perfil} conectou",
+        "CONECTOU_TEXTO": "As mensagens novas do Direct já aparecem aqui.",
+        "NAO_E": "Não é este perfil?"
+      },
+      "TROCA": {
+        "TITULO": "Entrar com outro perfil?",
+        "TEXTO": "Vamos desfazer a conexão do {perfil}, que ainda não tem conversas aqui, e abrir o Instagram para você entrar com o perfil certo.",
+        "DICA": "No Instagram, se aparecer o {perfil} de novo, toque em {trocar} antes de Permitir.",
+        "TROCAR": "Trocar de conta",
+        "BOTAO": "Desfazer e entrar de novo",
+        "FICAR": "Ficar com este",
+        "DESFAZENDO": "Desfazendo a conexão…",
+        "NAO_DESFEZ": "Não deu para desfazer a conexão",
+        "NAO_DESFEZ_TEXTO": "O {perfil} continua conectado. Tente de novo ou peça ajuda ao suporte.",
+        "TENTAR": "Tentar de novo",
+        "TEM_CONVERSAS": "O {perfil} já recebeu conversas aqui",
+        "TEM_CONVERSAS_TEXTO": "Para as conversas ficarem guardadas, a conexão não é desfeita por aqui. Se o perfil está errado, o suporte ajuda.",
+        "FECHAR": "Fechar"
+      },
+      "PRONTO": {
+        "TITULO": "Pronto. Seu Instagram já atende por aqui",
+        "APOIO": "As próximas mensagens do Direct chegam em Conversas.",
+        "PERFIL": "Perfil",
+        "CONFERIR": "Para conferir",
+        "TESTE": "Peça a alguém para mandar um “oi” no Direct do {perfil}. Ele chega em Conversas.",
+        "NAO_CHEGOU": "A mensagem do teste não chegou?",
+        "ESPERE": "Espere um minuto e confira de novo. Se não chegar:",
+        "MENSAGENS": "No aplicativo do Instagram, toque no menu ☰ e em {lugar}.",
+        "MENSAGENS_LUGAR": "Mensagens e respostas aos stories",
+        "FERRAMENTAS": "Toque em {lugar} e ligue {opcao}.",
+        "FERRAMENTAS_LUGAR": "Ferramentas conectadas",
+        "FERRAMENTAS_OPCAO": "Permitir acesso às mensagens",
+        "DE_NOVO": "Peça para mandarem o “oi” de novo.",
+        "AINDA_NAO": "Ainda não chegou?"
+      },
+      "AJUDA": {
+        "ASSUNTO": "Ajuda para conectar o Instagram na conta {conta}",
+        "INTRO": "Olá! Preciso de ajuda para conectar o Instagram.",
+        "MOTIVO": {
+          "NAO_ABRIU": "o Instagram não abriu na hora de conectar",
+          "SAIU": "saí do Instagram antes de permitir e não consegui conectar",
+          "NAO_CONFIRMOU": "o Instagram não confirmou a conexão",
+          "FORA": "conectar o Instagram não está disponível na minha conta",
+          "EQUIPE_NAO_CARREGOU": "não consegui ver as pessoas da equipe para escolher quem atende",
+          "QUEM_ATENDE": "não consegui salvar quem atende pelo canal",
+          "NAO_DESFEZ": "não consegui desfazer a conexão para entrar com outro perfil",
+          "PERFIL_ERRADO": "conectei o perfil errado do Instagram, e o canal já tem conversas",
+          "TESTE": "a mensagem de teste do Direct não chegou"
+        }
+      }
+    }
+  }
+}

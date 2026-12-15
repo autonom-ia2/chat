@@ -2,8 +2,9 @@
 import { createStore } from 'vuex';
 import canais from 'dashboard/i18n/locale/pt_BR/canaisDeAtendimento.json';
 import email from 'dashboard/i18n/locale/pt_BR/conectarEmail.json';
+import meta from 'dashboard/i18n/locale/pt_BR/conectarMeta.json';
 
-const ptBR = { ...canais, ...email };
+const ptBR = { ...canais, ...email, ...meta };
 
 export const traduzir = (chave, valores = {}) => {
   const achado = chave.split('.').reduce((no, parte) => no?.[parte], ptBR);

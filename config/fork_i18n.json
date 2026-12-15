@@ -185,6 +185,9 @@
     },
     {
       "file": "conectarEmail.json"
+    },
+    {
+      "file": "conectarMeta.json"
     }
   ],
   "pacotes": {

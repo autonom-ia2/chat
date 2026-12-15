@@ -31,6 +31,7 @@ import fidelidade from './fidelidade.json';
 import reenvioHorario from './reenvioHorario.json';
 import canaisDeAtendimento from './canaisDeAtendimento.json';
 import conectarEmail from './conectarEmail.json';
+import conectarMeta from './conectarMeta.json';
 import seusPosts from './seusPosts.json';
 import metaAdsComentariosIa from './metaAdsComentariosIa.json';
 import painelDoContato from './painelDoContato.json';
@@ -140,6 +141,7 @@ export default {
   ...reenvioHorario,
   ...canaisDeAtendimento,
   ...conectarEmail,
+  ...conectarMeta,
   ...seusPosts,
   ...metaAdsComentariosIa,
   ...painelDoContato,

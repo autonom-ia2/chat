@@ -1728,3 +1728,12 @@
   display_name: Canais › conectar o chat do site na jornada nova
   enabled: false
   column: feature_flags_ext_3
+# #3911 Conectar o Instagram e o Messenger da Página: com a flag, Adicionar canal › Instagram abre a jornada nova
+# (o que acontece em três passos, o login do Instagram e cada volta que não conecta explicada na tela, depois Quem
+# atende e Pronto no desenho do WhatsApp, #3651); o Messenger entra no PR seguinte, com a mesma flag. Desligada: as
+# telas de sempre. Sem migration. Nasce desligada; ligar é decisão do Rodrigo, conta a conta, pela Orquestração.
+# Posição 18 da feature_flags_ext_3 (1 << 17 = 131072), depois da conectar_site_novo; reservada pela Orquestração.
+- name: conectar_meta_novo
+  display_name: Canais › conectar o Instagram e o Messenger na jornada nova
+  enabled: false
+  column: feature_flags_ext_3

@@ -22,6 +22,8 @@ import SemCanal from './SemCanal.vue';
 import { ROTAS, rotaDoPasso } from './jornada';
 import { esquecerLogin } from './email/emailDaJornada';
 import { siteDoEndereco, vistoNoMesmoSite } from './site/enderecoDoSite';
+import ConectouNoInstagram from './meta/ConectouNoInstagram.vue';
+import { perfilDoInstagram } from './meta/metaDaJornada';
 
 const { t } = useI18n();
 const route = useRoute();
@@ -144,6 +146,16 @@ const canal = computed(() => nomeEEndereco(caixa.value));
 // #3793 PR 5: no e-mail, os textos falam do e-mail, não do número.
 // eslint-disable-next-line @intlify/vue-i18n/no-dynamic-keys
 const te = chave => t(`CONECTAR_EMAIL.QUEM.${chave}`);
+// #3911: no Instagram, os textos falam do perfil (o @), e o pedido de ajuda é o do Instagram.
+const instagram = computed(() => chaveDoCanal.value === 'instagram');
+const ti = (texto, valores) =>
+  // eslint-disable-next-line @intlify/vue-i18n/no-dynamic-keys
+  t(`CONECTAR_META.INSTAGRAM.QUEM.${texto}`, valores);
+const perfil = computed(() => perfilDoInstagram(caixa.value));
+const prefixoDaAjuda = computed(() =>
+  instagram.value ? 'CONECTAR_META.INSTAGRAM.AJUDA' : ''
+);
+
 // #3910: no chat do site, os textos falam do site; o chat no ar (visto ou, pela pessoa, "estou vendo o botão") vira uma
 // linha, e o que falta colar vira o aviso, com o passo 1 marcado no trilho.
 // eslint-disable-next-line @intlify/vue-i18n/no-dynamic-keys
@@ -156,11 +168,13 @@ const siteNoAr = computed(
 );
 const pendentes = computed(() => {
   if (site.value) return siteNoAr.value ? [] : [1];
+  if (instagram.value) return [];
   return email.value || conexao.value === 'conectado' ? [] : [1];
 });
 
 const titulo = computed(() => {
   if (site.value) return soEu.value ? ts('TITULO_SO_EU') : ts('TITULO');
+  if (instagram.value) return soEu.value ? ti('TITULO_SO_EU') : ti('TITULO');
   if (soEu.value) return email.value ? te('TITULO_SO_EU') : tk('TITULO_SO_EU');
   if (comIa.value) return tk('TITULO_IA');
   return email.value ? te('TITULO') : tk('TITULO');
@@ -169,6 +183,8 @@ const apoio = computed(() => {
   // #3837: sozinha, o título e a linha da pessoa já dizem tudo; o apoio repetia.
   if (soEu.value) return '';
   if (site.value) return ts('APOIO');
+  if (instagram.value)
+    return ti(comIa.value ? 'APOIO_IA' : 'APOIO', { perfil: perfil.value });
   if (email.value) return comIa.value ? te('APOIO_IA') : te('APOIO');
   return comIa.value ? tk('APOIO_IA') : tk('APOIO');
 });
@@ -218,7 +234,7 @@ const salvar = async () => {
   >
     <template #apoio>
       <p v-if="apoio">{{ apoio }}</p>
-      <p data-canal-da-jornada>
+      <p v-if="!instagram" data-canal-da-jornada>
         {{
           $t('CANAIS_DE_ATENDIMENTO.CONECTAR.APOIO_CANAL', { nome: canal.nome })
         }}
@@ -278,6 +294,10 @@ const salvar = async () => {
         :titulo="te('CONECTOU.TITULO')"
         :texto="te('CONECTOU.TEXTO')"
       />
+      <ConectouNoInstagram
+        v-else-if="carga !== 'falhou' && instagram"
+        :caixa="caixa"
+      />
       <AvisoDaJornada
         v-else-if="carga !== 'falhou' && oficial"
         :data-conexao="avisoDoOficial.grupo"
@@ -329,7 +349,11 @@ const salvar = async () => {
             :para="rotaDoPasso(route, ROTAS.PRONTO)"
             :rotulo="tk('NAO_BUSCOU.DEPOIS')"
           />
-          <PedirAjudaAEquipe motivo="EQUIPE_NAO_CARREGOU" :caixa="caixa" />
+          <PedirAjudaAEquipe
+            motivo="EQUIPE_NAO_CARREGOU"
+            :caixa="caixa"
+            :prefixo="prefixoDaAjuda"
+          />
         </template>
       </AvisoDaJornada>
 
@@ -439,7 +463,11 @@ const salvar = async () => {
               :carregando="salvando"
               :rotulo="tk('NAO_SALVOU.BOTAO')"
             />
-            <PedirAjudaAEquipe motivo="QUEM_ATENDE" :caixa="caixa" />
+            <PedirAjudaAEquipe
+              motivo="QUEM_ATENDE"
+              :caixa="caixa"
+              :prefixo="prefixoDaAjuda"
+            />
           </template>
         </AvisoDaJornada>
 

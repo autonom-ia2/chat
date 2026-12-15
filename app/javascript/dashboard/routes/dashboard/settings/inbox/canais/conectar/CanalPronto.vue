@@ -29,12 +29,14 @@ import SemCanal from './SemCanal.vue';
 import ProntoDaTwilio from './ProntoDaTwilio.vue';
 import ProntoDoEmail from './email/ProntoDoEmail.vue';
 import ProntoDoSite from './site/ProntoDoSite.vue';
+import ProntoDoInstagram from './meta/ProntoDoInstagram.vue';
 import { INBOX_TYPES } from 'dashboard/helper/inbox';
 import { ROTAS, rotaDoPasso } from './jornada';
 
 const { t, locale } = useI18n();
 const route = useRoute();
 const {
+  chave: chaveDoCanal,
   accountId,
   inboxId,
   caixa,
@@ -443,6 +445,13 @@ const pendentes = computed(() => [
   <!-- #3910: o chat do site tem o Pronto dele (no site, código mandado ou ainda por mandar). -->
   <ProntoDoSite
     v-else-if="site"
+    :caixa="caixa"
+    :quem-atende="quemAtende"
+    :sem-equipe="semEquipe"
+  />
+  <!-- #3911: o Instagram tem o Pronto dele (o perfil, o teste pelo Direct). -->
+  <ProntoDoInstagram
+    v-else-if="chaveDoCanal === 'instagram'"
     :caixa="caixa"
     :quem-atende="quemAtende"
     :sem-equipe="semEquipe"

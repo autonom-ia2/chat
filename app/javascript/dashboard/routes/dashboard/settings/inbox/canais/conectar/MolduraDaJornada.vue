@@ -46,6 +46,10 @@ const DO_CANAL = {
   },
   email: { logo: { channel_type: 'Channel::Email' }, tipo: 'EMAIL' },
   website: { logo: { channel_type: 'Channel::WebWidget' }, tipo: 'SITE' },
+  instagram: {
+    logo: { channel_type: 'Channel::Instagram' },
+    tipo: 'INSTAGRAM',
+  },
 };
 const doCanal = computed(() => {
   if (DO_CANAL[props.canal]) return DO_CANAL[props.canal];

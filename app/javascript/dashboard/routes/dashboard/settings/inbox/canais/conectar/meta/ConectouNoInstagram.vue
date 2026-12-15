@@ -1,0 +1,213 @@
+<script setup>
+// #3911 — em Quem atende, o aviso verde "O @perfil conectou" e, para quem entrou com o perfil errado, "Não é este
+// perfil?". A janela explica o que acontece: desfaz o canal que acabou de nascer e abre o Instagram de novo, com a dica
+// de "Trocar de conta" (o login já pede a entrada de novo, mas o aplicativo pode entrar sozinho no último perfil).
+// Só desfaz canal sem conversas: com conversas, o link leva ao suporte em vez de apagar. O canal sai da lista num
+// trabalho em segundo plano; a página só vai para o Instagram depois de o canal sumir, senão a volta com o mesmo perfil
+// reaproveitaria o canal que está sendo apagado.
+import { computed, onMounted, ref } from 'vue';
+import { useI18n, I18nT } from 'vue-i18n';
+import { useRoute, useRouter } from 'vue-router';
+import InboxesAPI from 'dashboard/api/inboxes';
+import ConversationAPI from 'dashboard/api/inbox/conversation';
+import Dialog from 'dashboard/components-next/dialog/Dialog.vue';
+import AvisoDaJornada from '../AvisoDaJornada.vue';
+import BotaoDaJornada from '../BotaoDaJornada.vue';
+import PedirAjudaAEquipe from '../PedirAjudaAEquipe.vue';
+import { perfilDoInstagram } from './metaDaJornada';
+
+const props = defineProps({
+  caixa: { type: Object, required: true },
+});
+
+const { t } = useI18n();
+const route = useRoute();
+const router = useRouter();
+// eslint-disable-next-line @intlify/vue-i18n/no-dynamic-keys
+const ti = (chave, valores) => t(`CONECTAR_META.INSTAGRAM.${chave}`, valores);
+const AJUDA = 'CONECTAR_META.INSTAGRAM.AJUDA';
+
+const perfil = computed(() => perfilDoInstagram(props.caixa));
+
+// '' (ainda não sabe) | 'sem' | 'com': se o canal já recebeu conversas. Sem saber, o link não aparece.
+const conversas = ref('');
+const contarConversas = async () => {
+  const { data } = await ConversationAPI.meta({
+    inboxId: props.caixa.id,
+    status: 'all',
+  });
+  return Number(data?.meta?.all_count || 0);
+};
+onMounted(async () => {
+  try {
+    conversas.value = (await contarConversas()) ? 'com' : 'sem';
+  } catch {
+    conversas.value = '';
+  }
+});
+
+const janela = ref(null);
+// 'pergunta' | 'desfazendo' | 'nao-desfez' | 'tem-conversas'
+const passo = ref('pergunta');
+const abrir = () => {
+  passo.value = conversas.value === 'com' ? 'tem-conversas' : 'pergunta';
+  janela.value?.open();
+};
+const fechar = () => janela.value?.close();
+
+const A_CADA = 2000;
+const ATE = 30 * 1000;
+const esperar = ms =>
+  new Promise(resolve => {
+    setTimeout(resolve, ms);
+  });
+const sumiu = async () => {
+  const fim = Date.now() + ATE;
+  while (Date.now() < fim) {
+    // eslint-disable-next-line no-await-in-loop
+    await esperar(A_CADA);
+    try {
+      // eslint-disable-next-line no-await-in-loop
+      const { data } = await InboxesAPI.get();
+      const lista = data?.payload || [];
+      if (!lista.some(cada => cada.id === props.caixa.id)) return true;
+    } catch {
+      // A lista não veio nesta rodada: tenta na próxima.
+    }
+  }
+  return false;
+};
+
+const desfazer = async () => {
+  if (passo.value === 'desfazendo') return;
+  passo.value = 'desfazendo';
+  try {
+    // Conferido de novo na hora: uma conversa pode ter chegado depois que a tela abriu.
+    if (await contarConversas()) {
+      conversas.value = 'com';
+      passo.value = 'tem-conversas';
+      return;
+    }
+    await InboxesAPI.delete(props.caixa.id);
+    if (!(await sumiu())) throw new Error('o canal não saiu da lista');
+  } catch {
+    passo.value = 'nao-desfez';
+    return;
+  }
+  router.replace({
+    name: 'settings_inboxes_page_channel',
+    params: { accountId: route.params.accountId, sub_page: 'instagram' },
+    query: { de_novo: '1' },
+  });
+};
+</script>
+
+<template>
+  <AvisoDaJornada
+    data-conexao="conectou"
+    tom="verde"
+    :titulo="ti('QUEM.CONECTOU', { perfil })"
+    :texto="ti('QUEM.CONECTOU_TEXTO')"
+  >
+    <button
+      v-if="conversas"
+      type="button"
+      data-nao-e-este
+      class="inline-flex items-center self-start gap-1.5 px-1 text-base font-semibold underline rounded-lg min-h-11 text-n-blue-11 underline-offset-4 hover:text-n-blue-12 focus-visible:outline focus-visible:outline-2 focus-visible:outline-n-blue-11"
+      @click="abrir"
+    >
+      {{ ti('QUEM.NAO_E') }}
+    </button>
+  </AvisoDaJornada>
+
+  <Dialog
+    ref="janela"
+    type="edit"
+    width="lg"
+    mobile-margin
+    :close-on-outside-click="passo !== 'desfazendo'"
+    :disable-close="passo === 'desfazendo'"
+    :title="
+      passo === 'tem-conversas'
+        ? ti('TROCA.TEM_CONVERSAS', { perfil })
+        : ti('TROCA.TITULO')
+    "
+    :show-cancel-button="false"
+    :show-confirm-button="false"
+  >
+    <div data-trocar-perfil :data-passo="passo" class="flex flex-col gap-4">
+      <template v-if="passo === 'tem-conversas'">
+        <p class="m-0 text-base leading-relaxed text-n-slate-12">
+          {{ ti('TROCA.TEM_CONVERSAS_TEXTO') }}
+        </p>
+        <div class="flex flex-col gap-2 sm:flex-row sm:flex-wrap">
+          <PedirAjudaAEquipe
+            :prefixo="AJUDA"
+            motivo="PERFIL_ERRADO"
+            :caixa="caixa"
+            principal
+          />
+          <BotaoDaJornada
+            data-fechar
+            secundario
+            :rotulo="ti('TROCA.FECHAR')"
+            @click="fechar"
+          />
+        </div>
+      </template>
+      <template v-else>
+        <p class="m-0 text-base leading-relaxed text-n-slate-12">
+          {{ ti('TROCA.TEXTO', { perfil }) }}
+        </p>
+        <I18nT
+          keypath="CONECTAR_META.INSTAGRAM.TROCA.DICA"
+          tag="p"
+          class="m-0 text-base leading-relaxed text-n-slate-12"
+        >
+          <template #perfil>{{ perfil }}</template>
+          <template #trocar>
+            <strong class="font-semibold">{{ ti('TROCA.TROCAR') }}</strong>
+          </template>
+        </I18nT>
+        <AvisoDaJornada
+          v-if="passo === 'nao-desfez'"
+          data-nao-desfez
+          alerta
+          :titulo="ti('TROCA.NAO_DESFEZ')"
+          :texto="ti('TROCA.NAO_DESFEZ_TEXTO', { perfil })"
+        >
+          <template #acoes>
+            <PedirAjudaAEquipe
+              :prefixo="AJUDA"
+              motivo="NAO_DESFEZ"
+              :caixa="caixa"
+              discreto
+            />
+          </template>
+        </AvisoDaJornada>
+        <div class="flex flex-col gap-2 sm:flex-row sm:flex-wrap">
+          <BotaoDaJornada
+            data-desfazer
+            icone="i-ri-instagram-line"
+            :carregando="passo === 'desfazendo'"
+            :rotulo="
+              passo === 'desfazendo'
+                ? ti('TROCA.DESFAZENDO')
+                : passo === 'nao-desfez'
+                  ? ti('TROCA.TENTAR')
+                  : ti('TROCA.BOTAO')
+            "
+            @click="desfazer"
+          />
+          <BotaoDaJornada
+            v-if="passo !== 'desfazendo'"
+            data-ficar
+            secundario
+            :rotulo="ti('TROCA.FICAR')"
+            @click="fechar"
+          />
+        </div>
+      </template>
+    </div>
+  </Dialog>
+</template>

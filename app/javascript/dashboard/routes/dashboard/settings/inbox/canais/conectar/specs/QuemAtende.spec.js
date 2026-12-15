@@ -32,10 +32,11 @@ const CARLA = { id: 3, name: 'Carla Dias', role: 'agent' };
 const estado = { flag: true };
 const buscarEquipe = vi.fn(() => true);
 
-const montar = async () => {
+const montar = async (stubs = {}) => {
   const wrapper = mount(QuemAtende, {
     global: global(criarLoja(estado, { 'agents/get': buscarEquipe }), {
       Avatar: true,
+      ...stubs,
     }),
   });
   await flushPromises();
@@ -75,6 +76,30 @@ describe('QuemAtende', () => {
     expect(nomes[0]).toContain('Com a marca, pode receber conversas');
     expect(caixa(wrapper, EU.id).element.checked).toBe(true);
     expect(caixa(wrapper, BRUNO.id).element.checked).toBe(false);
+  });
+
+  it('Instagram: fala do perfil, o aviso do Instagram no lugar do número e o passo 1 feito', async () => {
+    estado.caixas = [
+      {
+        id: 42,
+        name: 'lojaexemplo',
+        channel_type: 'Channel::Instagram',
+        provider_name: 'lojaexemplo',
+      },
+    ];
+    const wrapper = await montar({
+      ConectouNoInstagram: {
+        props: ['caixa'],
+        template: '<p data-conectou-no-instagram>{{ caixa.provider_name }}</p>',
+      },
+    });
+    expect(wrapper.find('h1').text()).toBe('Quem vai atender pelo Instagram?');
+    expect(wrapper.text()).toContain('as conversas do @lojaexemplo');
+    expect(wrapper.find('[data-conectou-no-instagram]').text()).toBe(
+      'lojaexemplo'
+    );
+    expect(wrapper.find('[data-canal-da-jornada]').exists()).toBe(false);
+    expect(wrapper.find('[data-passo="falta"]').exists()).toBe(false);
   });
 
   it('salva quem foi marcado e segue para o Pronto', async () => {

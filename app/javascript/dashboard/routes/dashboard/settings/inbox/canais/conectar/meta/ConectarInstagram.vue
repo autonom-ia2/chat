@@ -1,0 +1,365 @@
+<script setup>
+// #3911 — Conectar o Instagram: um botão principal, os três passos do que vai acontecer e o aviso do perfil
+// profissional. O login é o de sempre (o do Instagram, página inteira): o toque pede o endereço ao servidor e a página vai
+// para lá. A volta com erro cai de novo aqui, com o motivo no endereço, e cada caso tem frase e saída: saiu antes de
+// permitir, o Instagram não confirmou, limite do plano e conectar pausado. O pedido do endereço que falha (internet, a
+// Meta fora) também fica na tela, no lugar da notificação que sumia. A volta sem erro vai para Quem atende.
+import { computed, nextTick, onMounted, ref, useId, watch } from 'vue';
+import { useI18n } from 'vue-i18n';
+import { useRoute, useRouter } from 'vue-router';
+import { useMapGetter } from 'dashboard/composables/store';
+import instagramClient from 'dashboard/api/channel/instagramClient';
+import MolduraDaJornada from '../MolduraDaJornada.vue';
+import AvisoDaJornada from '../AvisoDaJornada.vue';
+import BotaoDaJornada from '../BotaoDaJornada.vue';
+import PedirAjudaAEquipe from '../PedirAjudaAEquipe.vue';
+import ComoMudarProfissional from './ComoMudarProfissional.vue';
+import { estadoDaVolta, estadoDoPedido } from './metaDaJornada';
+
+const props = defineProps({
+  // A conta não tem o Instagram liberado, ou a instalação pausou canais novos da Meta: o botão não aparece.
+  foraDoAr: { type: Boolean, default: false },
+});
+
+const { t } = useI18n();
+const route = useRoute();
+const router = useRouter();
+// eslint-disable-next-line @intlify/vue-i18n/no-dynamic-keys
+const ti = (chave, valores) => t(`CONECTAR_META.INSTAGRAM.${chave}`, valores);
+const AJUDA = 'CONECTAR_META.INSTAGRAM.AJUDA';
+
+// 'inicio' | 'abrindo' | 'nao-abriu' | 'saiu' | 'nao-confirmou' | 'limite' | 'fora'
+const estado = ref('inicio');
+const liberaAberto = ref(false);
+const outrosAberto = ref(false);
+const idLibera = useId();
+const idOutros = useId();
+
+const papel = useMapGetter('getCurrentRole');
+const admin = computed(() => papel.value === 'administrator');
+const listaDeCanais = computed(() => ({
+  name: 'settings_inbox_list',
+  params: { accountId: route.params.accountId },
+}));
+const plano = computed(() => ({
+  name: 'billing_settings_index',
+  params: { accountId: route.params.accountId },
+}));
+
+const conectar = async () => {
+  if (estado.value === 'abrindo') return;
+  estado.value = 'abrindo';
+  try {
+    const { data } = await instagramClient.generateAuthorization();
+    if (!data?.url) throw new Error('sem endereço');
+    window.location.href = data.url;
+  } catch (erro) {
+    estado.value = estadoDoPedido(erro);
+  }
+};
+
+onMounted(() => {
+  const { error_type: errorType, code, de_novo: deNovo } = route.query;
+  const daVolta = estadoDaVolta({ errorType, code });
+  if (daVolta) estado.value = daVolta;
+  // O motivo sai do endereço: no F5 a tela volta ao começo, e não ao erro de antes.
+  if (errorType || code || route.query.error_message || deNovo)
+    router.replace({ ...route, query: {} });
+  // "Não é este perfil?" desfez o canal e veio entrar de novo: a página vai direto para o Instagram.
+  if (deNovo === '1' && !daVolta && !props.foraDoAr) conectar();
+});
+
+const quadro = ref(null);
+watch(estado, async () => {
+  await nextTick();
+  quadro.value?.querySelector('[data-aviso] :is(a[href], button)')?.focus();
+});
+
+const naoConecta = computed(() => props.foraDoAr || estado.value === 'fora');
+const noComeco = computed(() => ['inicio', 'abrindo'].includes(estado.value));
+const APOIO = {
+  'nao-abriu': 'NAO_ABRIU.APOIO',
+  saiu: 'SAIU.APOIO',
+  'nao-confirmou': 'NAO_CONFIRMOU.APOIO',
+  limite: 'LIMITE.APOIO',
+};
+const apoio = computed(() => {
+  if (naoConecta.value) return ti('FORA.APOIO');
+  return ti(APOIO[estado.value] || 'INICIO.APOIO');
+});
+</script>
+
+<template>
+  <MolduraDaJornada
+    :passo="1"
+    canal="instagram"
+    :titulo="ti('TITULO')"
+    volta-para-a-escolha
+  >
+    <template #apoio>
+      <p>{{ apoio }}</p>
+    </template>
+
+    <section
+      ref="quadro"
+      data-conectar-instagram
+      :data-estado="naoConecta ? 'fora' : estado"
+      class="flex flex-col gap-6 p-5 shadow-sm rounded-3xl bg-n-solid-1 ring-1 ring-inset ring-n-weak sm:p-8"
+    >
+      <AvisoDaJornada
+        v-if="naoConecta"
+        data-fora
+        alerta
+        :titulo="ti('FORA.TITULO')"
+        :texto="ti('FORA.TEXTO')"
+      >
+        <template #acoes>
+          <PedirAjudaAEquipe :prefixo="AJUDA" motivo="FORA" principal />
+          <BotaoDaJornada
+            data-voltar-aos-canais
+            secundario
+            :para="listaDeCanais"
+            :rotulo="ti('FORA.VOLTAR')"
+          />
+        </template>
+      </AvisoDaJornada>
+
+      <AvisoDaJornada
+        v-else-if="estado === 'nao-abriu'"
+        data-nao-abriu
+        alerta
+        :titulo="ti('NAO_ABRIU.TITULO')"
+        :texto="ti('NAO_ABRIU.TEXTO')"
+      >
+        <template #acoes>
+          <BotaoDaJornada
+            data-tentar-de-novo
+            icone="i-ri-instagram-line"
+            :rotulo="ti('NAO_ABRIU.BOTAO')"
+            @click="conectar"
+          />
+          <PedirAjudaAEquipe :prefixo="AJUDA" motivo="NAO_ABRIU" discreto />
+        </template>
+      </AvisoDaJornada>
+
+      <AvisoDaJornada
+        v-else-if="estado === 'saiu'"
+        data-saiu
+        alerta
+        :titulo="ti('SAIU.TITULO')"
+        :texto="ti('SAIU.TEXTO')"
+      >
+        <template #acoes>
+          <BotaoDaJornada
+            data-entrar-de-novo
+            icone="i-ri-instagram-line"
+            :rotulo="ti('SAIU.BOTAO')"
+            @click="conectar"
+          />
+          <PedirAjudaAEquipe :prefixo="AJUDA" motivo="SAIU" discreto />
+        </template>
+        <template #rodape>
+          <button
+            type="button"
+            data-outros-casos
+            :aria-expanded="outrosAberto"
+            :aria-controls="idOutros"
+            class="inline-flex items-center self-start gap-1.5 px-1 text-base font-semibold rounded-lg min-h-11 text-n-slate-12 hover:text-n-blue-11 focus-visible:outline focus-visible:outline-2 focus-visible:outline-n-blue-11"
+            @click="outrosAberto = !outrosAberto"
+          >
+            {{ ti('SAIU.OUTROS') }}
+            <span
+              class="size-5"
+              :class="
+                outrosAberto ? 'i-lucide-chevron-up' : 'i-lucide-chevron-down'
+              "
+              aria-hidden="true"
+            />
+          </button>
+          <ul
+            v-if="outrosAberto"
+            :id="idOutros"
+            class="flex flex-col gap-2 p-0 m-0 text-base leading-relaxed list-disc ps-6 text-n-slate-12"
+          >
+            <li>
+              <strong class="font-semibold">{{ ti('SAIU.PESSOAL') }}</strong>
+              {{ ti('SAIU.PESSOAL_TEXTO') }}
+            </li>
+            <li>
+              <strong class="font-semibold">
+                {{ ti('SAIU.OUTRA_PESSOA') }}
+              </strong>
+              {{ ti('SAIU.OUTRA_PESSOA_TEXTO') }}
+            </li>
+          </ul>
+          <ComoMudarProfissional v-if="outrosAberto" />
+        </template>
+      </AvisoDaJornada>
+
+      <AvisoDaJornada
+        v-else-if="estado === 'nao-confirmou'"
+        data-nao-confirmou
+        alerta
+        :titulo="ti('NAO_CONFIRMOU.TITULO')"
+        :texto="ti('NAO_CONFIRMOU.TEXTO')"
+      >
+        <ul
+          class="flex flex-col gap-2 p-0 m-0 text-base leading-relaxed list-disc ps-6 text-n-slate-12"
+        >
+          <li>
+            <strong class="font-semibold">
+              {{ ti('NAO_CONFIRMOU.PESSOAL') }}
+            </strong>
+            {{ ti('NAO_CONFIRMOU.PESSOAL_TEXTO') }}
+          </li>
+          <li>
+            <strong class="font-semibold">
+              {{ ti('NAO_CONFIRMOU.PERMISSAO') }}
+            </strong>
+            {{ ti('NAO_CONFIRMOU.PERMISSAO_TEXTO') }}
+          </li>
+        </ul>
+        <ComoMudarProfissional />
+        <template #acoes>
+          <BotaoDaJornada
+            data-entrar-de-novo
+            icone="i-ri-instagram-line"
+            :rotulo="ti('SAIU.BOTAO')"
+            @click="conectar"
+          />
+          <PedirAjudaAEquipe :prefixo="AJUDA" motivo="NAO_CONFIRMOU" discreto />
+        </template>
+      </AvisoDaJornada>
+
+      <AvisoDaJornada
+        v-else-if="estado === 'limite'"
+        data-limite
+        alerta
+        :titulo="ti('LIMITE.TITULO')"
+        :texto="admin ? ti('LIMITE.TEXTO') : ti('LIMITE.TEXTO_SEM_ADMIN')"
+      >
+        <template #acoes>
+          <BotaoDaJornada
+            v-if="admin"
+            data-ver-o-plano
+            :para="plano"
+            :rotulo="ti('LIMITE.VER_PLANO')"
+          />
+          <BotaoDaJornada
+            data-ver-os-canais
+            :secundario="admin"
+            :para="listaDeCanais"
+            :rotulo="ti('LIMITE.VER_CANAIS')"
+          />
+        </template>
+      </AvisoDaJornada>
+
+      <template v-if="!naoConecta && noComeco">
+        <div class="flex flex-col gap-1.5">
+          <h2 class="m-0 text-2xl font-semibold tracking-tight text-n-slate-12">
+            {{ ti('INICIO.ENTRE') }}
+          </h2>
+          <p class="m-0 text-base leading-relaxed text-n-slate-11">
+            {{ ti('INICIO.QUEM') }}
+          </p>
+        </div>
+        <!-- O que vai acontecer, em ordem: números, não ✓, porque nada disso aconteceu ainda. -->
+        <ol
+          data-o-que-acontece
+          :aria-label="ti('INICIO.PASSOS_NOME')"
+          class="flex flex-col gap-3 p-0 m-0 list-none"
+        >
+          <li
+            v-for="(passo, indice) in ['ABRE', 'CONFIRA', 'VOLTA']"
+            :key="passo"
+            class="flex items-start gap-3"
+          >
+            <span
+              class="grid text-sm font-semibold rounded-full shrink-0 place-items-center size-7 bg-n-alpha-2 text-n-slate-12 ring-1 ring-inset ring-n-slate-6"
+              aria-hidden="true"
+            >
+              {{ indice + 1 }}
+            </span>
+            <span class="text-base leading-relaxed text-n-slate-12 pt-0.5">
+              {{ ti(`INICIO.${passo}`) }}
+            </span>
+          </li>
+        </ol>
+
+        <div class="flex flex-col gap-2">
+          <p class="m-0 text-base leading-relaxed text-n-slate-11">
+            {{ ti('INICIO.UMA_LINHA') }}
+          </p>
+          <button
+            type="button"
+            data-ver-o-que-libera
+            :aria-expanded="liberaAberto"
+            :aria-controls="idLibera"
+            class="inline-flex items-center self-start gap-1.5 px-1 text-base font-semibold underline rounded-lg min-h-11 text-n-blue-11 underline-offset-4 hover:text-n-blue-12 focus-visible:outline focus-visible:outline-2 focus-visible:outline-n-blue-11"
+            @click="liberaAberto = !liberaAberto"
+          >
+            {{ ti('INICIO.VER_LIBERA') }}
+            <span
+              class="size-5"
+              :class="
+                liberaAberto ? 'i-lucide-chevron-up' : 'i-lucide-chevron-down'
+              "
+              aria-hidden="true"
+            />
+          </button>
+          <div
+            v-if="liberaAberto"
+            :id="idLibera"
+            data-o-que-libera
+            class="flex flex-col gap-2 p-4 rounded-2xl bg-n-alpha-1 ring-1 ring-inset ring-n-weak sm:p-5"
+          >
+            <p class="m-0 text-base font-semibold text-n-slate-12">
+              {{ ti('INICIO.LIBERA.TITULO') }}
+            </p>
+            <ul
+              class="flex flex-col gap-1 p-0 m-0 text-base leading-relaxed list-disc ps-6 text-n-slate-12"
+            >
+              <li>{{ ti('INICIO.LIBERA.LER') }}</li>
+              <li>{{ ti('INICIO.LIBERA.PERFIL') }}</li>
+            </ul>
+            <p class="m-0 mt-2 text-base font-semibold text-n-slate-12">
+              {{ ti('INICIO.LIBERA.NAO_TITULO') }}
+            </p>
+            <ul
+              class="flex flex-col gap-1 p-0 m-0 text-base leading-relaxed list-disc ps-6 text-n-slate-12"
+            >
+              <li>{{ ti('INICIO.LIBERA.SENHA') }}</li>
+              <li>{{ ti('INICIO.LIBERA.PUBLICAR') }}</li>
+              <li>{{ ti('INICIO.LIBERA.POSTS') }}</li>
+            </ul>
+          </div>
+        </div>
+
+        <div
+          data-profissional
+          class="flex flex-col gap-1 p-4 rounded-2xl bg-n-alpha-1 ring-1 ring-inset ring-n-weak sm:p-5"
+        >
+          <p class="m-0 text-base leading-relaxed text-n-slate-12">
+            <strong class="font-semibold">
+              {{ ti('INICIO.PROFISSIONAL') }}
+            </strong>
+            {{ ti('INICIO.PROFISSIONAL_QUAL') }}
+          </p>
+          <ComoMudarProfissional />
+        </div>
+
+        <div class="flex flex-col sm:flex-row">
+          <BotaoDaJornada
+            data-continuar-com-o-instagram
+            icone="i-ri-instagram-line"
+            :carregando="estado === 'abrindo'"
+            :rotulo="
+              estado === 'abrindo' ? ti('INICIO.ABRINDO') : ti('INICIO.BOTAO')
+            "
+            @click="conectar"
+          />
+        </div>
+      </template>
+    </section>
+  </MolduraDaJornada>
+</template>
