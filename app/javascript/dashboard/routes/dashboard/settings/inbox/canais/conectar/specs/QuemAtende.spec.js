@@ -181,6 +181,7 @@ describe('QuemAtende', () => {
     });
     afterEach(() => {
       estado.flagMeta = false;
+      esquecerCanalSaindo(INSTAGRAM.id);
     });
 
     it.each(['a recontagem', 'o apagar'])(
@@ -207,6 +208,28 @@ describe('QuemAtende', () => {
         expect(InboxesAPI.delete).not.toHaveBeenCalled();
       }
     );
+
+    it('equipe carregando: o "Não é este perfil?" espera, porque a falha da carga fecharia a janela no meio do desfazer', async () => {
+      let chegou;
+      InboxMembersAPI.show.mockReturnValueOnce(
+        new Promise(resolve => {
+          chegou = resolve;
+        })
+      );
+      const wrapper = await montar({ Dialog: DialogFalso });
+      expect(naoEEste(wrapper).attributes('disabled')).toBeDefined();
+      chegou({ data: { payload: [] } });
+      await flushPromises();
+      expect(naoEEste(wrapper).attributes('disabled')).toBeUndefined();
+    });
+
+    it('o canal desfeito em outra cópia da tela enquanto esta salvava: não segue para o Pronto', async () => {
+      const { salvou } = await salvarSemResposta();
+      marcarCanalSaindo(INSTAGRAM);
+      salvou({});
+      await flushPromises();
+      expect(replace).not.toHaveBeenCalled();
+    });
 
     it('salvar falhou: o "Não é este perfil?" volta a abrir', async () => {
       const { wrapper, falhou } = await salvarSemResposta();

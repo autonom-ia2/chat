@@ -3,8 +3,8 @@
 // perfil?". A janela explica o que acontece: desfaz o canal que acabou de nascer e abre o Instagram de novo, com a dica
 // de "Trocar de conta" (o login já pede a entrada de novo, mas o aplicativo pode entrar sozinho no último perfil).
 // Só desfaz canal sem conversas, e só o administrador (o único que vê todas): com conversas, o link leva ao suporte em
-// vez de apagar. Com a equipe sendo salva (`ocupado`), o link espera: senão o salvar abriria o Pronto de um canal que
-// está sendo apagado. Pedido aceito, o canal fica marcado como saindo e a espera é de Quem atende
+// vez de apagar. Com a equipe carregando ou sendo salva (`ocupado`), o link espera: senão a tela seguiria ao Pronto de um
+// canal que está sendo apagado. Pedido aceito, o canal fica marcado como saindo e a espera é de Quem atende
 // (`DesfazendoInstagram`), no lugar desta tela.
 import { computed, onMounted, ref } from 'vue';
 import { useI18n, I18nT } from 'vue-i18n';
