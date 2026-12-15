@@ -31,6 +31,7 @@ const {
   lugar,
   ouvir,
   deixarDeOuvir,
+  esquecerBusca,
   fonte,
 } = usePlanoDaProspeccao();
 
@@ -61,11 +62,12 @@ watch(pedidoDoOk, async () => {
   if (!ouve) return;
   recusou.value = true;
   await nextTick();
-  if (!aparece.value) return;
-  if (isAdmin.value) {
+  if (isAdmin.value && aparece.value) {
     faixa.value?.abrir('aceitar', { porBusca: true });
     return;
   }
+  esquecerBusca();
+  if (!aparece.value) return;
   useAlert(t('PROSPECCAO_PLANO.BUSCA_RECUSADA'));
   caixa.value?.scrollIntoView({ block: 'start', behavior: 'smooth' });
   caixa.value?.focus();
@@ -86,7 +88,7 @@ watch(pedidoDoOk, async () => {
     :aria-label="t('PROSPECCAO_PLANO.NOME')"
     tabindex="-1"
     class="flex flex-col gap-3 rounded-xl transition-shadow focus:outline-none"
-    :class="destaque ? 'ring-2 ring-n-amber-8' : ''"
+    :class="destaque ? 'ring-2 ring-n-amber-9' : ''"
   >
     <PlanoNaPagina
       ref="faixa"
@@ -95,6 +97,7 @@ watch(pedidoDoOk, async () => {
       :fonte="fonte"
       proprio="PROSPECCAO"
       @atualizado="atualizar"
+      @fechada="esquecerBusca"
     />
   </div>
 </template>

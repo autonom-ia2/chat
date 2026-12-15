@@ -32,7 +32,7 @@ const props = defineProps({
 
 // O estado novo também sobe (`atualizado`), para quem divide o plano com outras partes da página (a Cotação).
 // `senha` (#3807): o passo "Digitar a senha nova" do cartão da pausa da Cotação; quem usa a página leva à Conexão.
-const emit = defineEmits(['atualizado', 'senha']);
+const emit = defineEmits(['atualizado', 'senha', 'fechada']);
 
 const { isAdmin } = useAdmin();
 const atual = ref(props.plano);
@@ -103,5 +103,6 @@ onMounted(async () => {
     :fonte="fonte"
     :proprio="proprio"
     @atualizado="atualizar"
+    @fechada="emit('fechada')"
   />
 </template>

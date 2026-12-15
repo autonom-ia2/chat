@@ -95,7 +95,8 @@ describe('JanelaDaCobranca (#3719)', () => {
     expect(HTMLDialogElement.prototype.close).toHaveBeenCalled();
   });
 
-  // #3912 PR 3: a busca nova recusada pela pausa abre a janela; a primeira linha diz que a busca não foi feita.
+  // #3912 PR 3: a busca nova recusada pela pausa abre a janela; logo abaixo do título, a linha diz que a busca não foi
+  // feita, e o subtítulo do servidor desce para cima dos itens.
   it('opened by a refused search (Prospecting): says the search was not run and that OK runs it', async () => {
     api.plano.mockResolvedValue({ data: { payload: payload() } });
     const fonte = { plano: api.plano, aceitar: api.aceitar, parar: vi.fn() };
@@ -106,13 +107,23 @@ describe('JanelaDaCobranca (#3719)', () => {
     wrapper.vm.abrir('aceitar', { porBusca: true });
     await flushPromises();
 
-    expect(achar('[data-janela-por-busca]').textContent).toContain(
+    const dialogo = achar('dialog');
+    expect(dialogo.textContent).toContain(
       'Sua busca não foi feita: as buscas novas estão em pausa. Toque em OK e ela começa na hora.'
+    );
+    expect(dialogo.textContent.indexOf('Sua busca não foi feita')).toBeLessThan(
+      dialogo.textContent.indexOf(payload().janelas.aceitar.subtitulo)
+    );
+    expect(achar('[data-janela-subtitulo]').textContent).toContain(
+      payload().janelas.aceitar.subtitulo
     );
 
     wrapper.vm.abrir('aceitar');
     await flushPromises();
-    expect(achar('[data-janela-por-busca]')).toBeNull();
+    expect(achar('dialog').textContent).not.toContain(
+      'Sua busca não foi feita'
+    );
+    expect(achar('[data-janela-subtitulo]')).toBeNull();
   });
 
   it('one tap only: a second tap while saving does not send again', async () => {

@@ -33,7 +33,8 @@ const props = defineProps({
   proprio: { type: String, default: '' },
 });
 
-const emit = defineEmits(['atualizado']);
+// `fechada` (#3912 PR 3): a janela fechou, com ou sem o toque (a Prospecção esquece a busca recusada que o OK faria).
+const emit = defineEmits(['atualizado', 'fechada']);
 
 const api = computed(
   () =>
@@ -69,8 +70,9 @@ const estado = ref('carregando');
 const aviso = ref('');
 // #3849: a recusa é de quem não administra (403): título curto, e a mensagem do servidor (nada mudou, quem decide) embaixo.
 const semPapel = ref(false);
-// #3912 PR 3: a janela abriu porque a busca nova foi recusada pela pausa: a primeira linha diz que a busca não foi feita
-// e que o OK a faz na hora. É texto da tela: o que fica gravado com o toque continua o do servidor.
+// #3912 PR 3: a janela abriu porque a busca nova foi recusada pela pausa: a linha logo abaixo do título diz que a busca
+// não foi feita e que o OK a faz na hora, e o subtítulo do servidor desce para cima dos itens a que ele se refere. É
+// texto da tela: o que fica gravado com o toque continua o do servidor.
 const porBusca = ref(false);
 const tentativas = ref(0);
 let relogio = null;
@@ -235,6 +237,7 @@ const confirmarAgora = async () => {
 };
 
 const aoFechar = () => {
+  emit('fechada');
   aberta = false;
   abertura += 1;
   pararRelogio();
@@ -251,6 +254,12 @@ const guardando = computed(() => estado.value === 'guardando');
 
 // Enquanto a janela carrega ou não abriu, o título é o da ação, para ninguém ler uma janela sem nome. Recusada, a
 // pergunta sai: quem lê não pode respondê-la (#3896).
+const descricao = computed(() => {
+  if (estado.value === 'recusada') return '';
+  if (porBusca.value) return t(`${J}.BUSCA_RECUSADA`);
+  return janela.value?.subtitulo || '';
+});
+
 const tituloDaJanela = computed(() => {
   if (estado.value === 'recusada') {
     return t(`${J}.TITULO_COBRANCA`, { nome: props.nome });
@@ -294,7 +303,7 @@ defineExpose({ abrir, fechar });
     mobile-margin
     overflow-y-auto
     :title="tituloDaJanela"
-    :description="estado === 'recusada' ? '' : janela?.subtitulo || ''"
+    :description="descricao"
     :close-on-outside-click="!guardando"
     :disable-close="guardando"
     @close="aoFechar"
@@ -320,17 +329,6 @@ defineExpose({ abrir, fechar });
     />
     <template v-else>
       <p
-        v-if="porBusca && estado !== 'recusada'"
-        data-janela-por-busca
-        class="flex items-start gap-2 p-3 m-0 text-sm rounded-xl bg-n-blue-2 ring-1 ring-inset ring-n-blue-6 text-n-slate-12"
-      >
-        <span
-          class="i-lucide-search-x mt-0.5 size-4 shrink-0 text-n-blue-11"
-          aria-hidden="true"
-        />
-        {{ t(`${J}.BUSCA_RECUSADA`) }}
-      </p>
-      <p
         v-if="aviso && estado !== 'recusada'"
         ref="avisoMudou"
         data-janela-mudou
@@ -343,6 +341,13 @@ defineExpose({ abrir, fechar });
           aria-hidden="true"
         />
         {{ aviso }}
+      </p>
+      <p
+        v-if="porBusca && janela?.subtitulo && estado !== 'recusada'"
+        data-janela-subtitulo
+        class="m-0 text-sm text-n-slate-11"
+      >
+        {{ janela.subtitulo }}
       </p>
       <ul
         v-if="janela && estado !== 'recusada'"

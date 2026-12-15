@@ -26,7 +26,9 @@ const montar = (props = {}) => {
     global: {
       stubs: {
         PlanoNaPagina: {
+          name: 'PlanoNaPagina',
           props: ['plano', 'nome', 'fonte', 'proprio'],
+          emits: ['atualizado', 'fechada'],
           methods: { abrir },
           template:
             '<div data-plano-na-pagina :data-situacao="plano.situacao" :data-nome="nome" :data-proprio="proprio" />',
@@ -169,6 +171,35 @@ describe('PlanoDaProspeccao', () => {
 
     expect(alto.find('[data-plano-da-prospeccao]').exists()).toBe(true);
     expect(fim.find('[data-plano-da-prospeccao]').exists()).toBe(false);
+  });
+
+  it('a janela fechada sem o OK esquece a busca: um OK dado depois, pela faixa, não a faz', async () => {
+    api.plano.mockResolvedValue({ data: { payload: { situacao: 'pausado' } } });
+    const wrapper = montar();
+    await flushPromises();
+    const repetir = vi.fn();
+    await recusadaPelaPausa(PAUSA, { repetir });
+    await flushPromises();
+
+    wrapper.findComponent({ name: 'PlanoNaPagina' }).vm.$emit('fechada');
+    usePlanoDaProspeccao().atualizar({ situacao: 'pagando' });
+
+    expect(repetir).not.toHaveBeenCalled();
+  });
+
+  it('quem não administra não guarda a busca recusada para depois', async () => {
+    papel.atual = 'agent';
+    Element.prototype.scrollIntoView = vi.fn();
+    api.plano.mockResolvedValue({ data: { payload: { situacao: 'pausado' } } });
+    montar();
+    await flushPromises();
+    const repetir = vi.fn();
+    await recusadaPelaPausa(PAUSA, { repetir });
+    await flushPromises();
+
+    usePlanoDaProspeccao().atualizar({ situacao: 'pagando' });
+
+    expect(repetir).not.toHaveBeenCalled();
   });
 
   it('quem não administra não recebe a janela: a faixa, com o recado, ganha o foco', async () => {

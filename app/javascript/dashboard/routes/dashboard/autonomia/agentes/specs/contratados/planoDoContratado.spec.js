@@ -957,6 +957,23 @@ describe('ContratadoCartao with the price (#3270)', () => {
     expect(
       faixaDoPlano(t, plano({ dias_restantes: 3 }), 'pt_BR').okEmContorno
     ).toBe(false);
+    // Cobrança parada: o "Continuar" fica em contorno enquanto as buscas funcionam; no último dia, cheio.
+    vi.useFakeTimers();
+    vi.setSystemTime(new Date(2027, 0, 10, 12));
+    const parou = ate =>
+      faixaDoPlano(
+        t,
+        plano({
+          situacao: 'pagando',
+          dias_restantes: null,
+          parada: { por: 'Ana', em: '2027-01-05T09:30:00Z', atende_ate: ate },
+        }),
+        'pt_BR',
+        opcoes
+      ).okEmContorno;
+    expect(parou('2027-01-18')).toBe(true);
+    expect(parou('2027-01-10')).toBe(false);
+    vi.useRealTimers();
 
     const recado = faixaDoPlano(
       t,

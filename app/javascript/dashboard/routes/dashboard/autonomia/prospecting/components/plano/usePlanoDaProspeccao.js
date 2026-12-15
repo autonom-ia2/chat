@@ -101,6 +101,12 @@ export const recusadaPelaPausa = async (erro, { repetir = null } = {}) => {
   return true;
 };
 
+// A busca recusada só sai com o OK dado na janela que a recusa abriu: a janela fechou sem ele, ou quem viu a recusa não
+// pode dar o OK, e a busca guardada é esquecida (um OK dado depois, pela faixa, não faz uma busca que ela não pediu).
+const esquecerBusca = () => {
+  repetirDepois = null;
+};
+
 export const usePlanoDaProspeccao = () => ({
   plano,
   carregar,
@@ -109,5 +115,6 @@ export const usePlanoDaProspeccao = () => ({
   lugar,
   ouvir,
   deixarDeOuvir,
+  esquecerBusca,
   fonte,
 });

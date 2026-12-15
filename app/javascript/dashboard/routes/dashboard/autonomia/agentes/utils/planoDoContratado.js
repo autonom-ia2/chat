@@ -293,6 +293,13 @@ export const okAntesDaSenha = plano =>
 // (`Contratados::Gratis.para_tela`). A pausa e o último dia são alerta (`role="alert"`); o resto, aviso (`status`).
 // `admin`: quem administra a conta toca no botão; quem não administra lê quem resolve e o recado (decisão 6).
 // `naCotacao` (#3719 PR 3c): o botão do Agente de Cotação fica na página Cotação, e o recado manda para lá.
+// O dia de hoje no relógio de quem olha, no formato das datas do plano (`2027-01-18`).
+const hojeNaData = () => {
+  const d = new Date();
+  const doisDigitos = n => String(n).padStart(2, '0');
+  return `${d.getFullYear()}-${doisDigitos(d.getMonth() + 1)}-${doisDigitos(d.getDate())}`;
+};
+
 export const faixaDoPlano = (
   tDeTodos,
   plano,
@@ -369,11 +376,14 @@ export const faixaDoPlano = (
     rotuloAcao: admin ? rotuloAcao : '',
     // #3807: com a senha recusada, o OK cede o destaque ao passo da senha, menos no último dia grátis: sem o OK, o
     // agente pausa à meia-noite mesmo com a senha nova.
-    // #3912 PR 3: no plano sem agente (a Prospecção), os dias grátis ainda longe do fim não põem o botão de pagar acima
-    // do trabalho da página: o OK cheio fica para o último dia e a pausa (diretor de arte).
+    // #3912 PR 3: no plano sem agente (a Prospecção), enquanto as buscas ainda funcionam (dias grátis longe do fim, ou a
+    // cobrança parada antes do último dia de atendimento), o botão de pagar não fica cheio acima do trabalho da página: o
+    // OK cheio é do último dia e da pausa (diretor de arte).
     okEmContorno:
       (Boolean(plano.senha_recusada) && tipo !== 'ultimo_dia') ||
-      (Boolean(proprio) && ['gratis', 'saiu'].includes(tipo)),
+      (Boolean(proprio) &&
+        (['gratis', 'saiu'].includes(tipo) ||
+          (tipo === 'parou' && Boolean(ate) && ate > hojeNaData()))),
     // #3807: esperando voltar a cotar, nada é cobrado: "Parar a cobrança" é um link discreto, não um botão do mesmo
     // peso do OK (a linha discreta da espera já faz assim).
     pararDiscreto: acao === 'parar' && Boolean(plano.aceite?.espera_conexao),

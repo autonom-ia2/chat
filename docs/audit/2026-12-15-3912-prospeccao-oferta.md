@@ -64,3 +64,44 @@ Validação local do PR 2: rubocop sem ofensas nos arquivos tocados; `check-fork
   - o Guia só leva à oferta com a flag.
 - O achado que ficou de fora: `contaDaRota` lê a conta anterior na navegação interna entre contas. É anterior ao #3912 e foi para a Issue #3917.
 - Diretor de arte, quatro rodadas: 7 → 8,5 → 9 nos estados com print → os caminhos do 409, do preço zero e do 404. Os textos saíram de "cards" e "própria tela", e "nada é cobrado" passou a aparecer antes do toque. O sucesso diz que os dias começaram. "Fale com a gente" é a ação principal na segunda falha, e o foco vai para o botão novo. Os prints estão fora do repositório, na pasta de notas da coordenação.
+- CI do PR 2: a trava da Central de Ajuda pediu um artigo para a tela da oferta. Entrou o 16.20 ("Testar a Prospecção grátis e decidir se continua"), no `de8611e8bd`.
+
+## PR 3: faixa, OK, pausa das buscas novas e cobrança (15/12)
+
+- Servidor: `Prospecting::PlanoController` (show, aceitar, parar, historico; mudar e o histórico só o administrador). A cobrança sem agente é `Cobranca.da_prospeccao`, com os textos próprios em `autonomia.planos_de_agente.prospeccao` por cima dos comuns.
+- Pausa (decisão 3): `Prospecting::Config.pausa` diz `gratis` ou `parou`. `SearchesController#create` recusa com 402 `prospecting.buscas_pausadas` e uma frase por motivo. A automação para com `prospeccao_pausada`, depois dos motivos de busca paga interrompida. Listas, leads, funil e exportação continuam.
+- Super admin: parar a Prospecção usa a mesma cobrança, e a conta sem plano é recusada.
+- Tela: `PlanoDaProspeccao` fica no alto da porta, de Suas buscas e da tela antiga. Quem já paga vê a linha discreta no fim da página. Na tela de conferir, a faixa só aparece depois de uma busca recusada.
+- A busca recusada abre a janela do OK com "Sua busca não foi feita", e o OK faz a busca na hora. Quem não administra recebe um aviso curto, e a faixa ganha destaque.
+- Central: o artigo 16.20 ganhou o caso da busca recusada.
+
+### PR 3: revisões (15/12)
+
+- /code-review high: 6 achados, todos corrigidos. Os dois mais sérios eram a tela de conferir sem a faixa (o OK não abria) e o super admin conseguir parar a Prospecção numa conta sem plano.
+- Codex, 11 achados. Corrigidos 9:
+  - corrida entre leituras do plano e na troca de conta;
+  - a tela de conferir;
+  - o OK que agora refaz a busca;
+  - a lista da tela antiga que sumia na recusa;
+  - a ordem dos motivos da automação;
+  - o `admin` preguiçoso no spec;
+  - as linhas do `formatos-das-acoes.json`;
+  - o idioma sem texto próprio, que cai no inglês;
+  - os specs de busca permitida, que agora exigem 201.
+- Os 2 que ficaram de fora, os dois com o mesmo desenho da Cotação:
+  - quem só tem `prospecting_view` recebe 401 ao aceitar, porque a checagem do módulo vem antes;
+  - uma corrida de 500 no aviso do super admin, se outro super admin liberar a conta entre a gravação e a releitura.
+- Diretor de arte: a rodada 1 deu 6. Entraram:
+  - a linha da busca na janela e a busca refeita depois do OK;
+  - o título "Parar a cobrança no fim dos dias grátis?";
+  - o aviso curto para quem não administra;
+  - o OK de contorno longe do fim;
+  - a linha de quem paga no fim da página;
+  - os textos que dizem que as listas ficam.
+- Diretor de arte, rodada 2: 5 dos 12 estados abaixo de 9. Entraram:
+  - a frase da busca logo abaixo do título da janela;
+  - a busca guardada é esquecida quando a janela fecha sem o OK, e também para quem não administra;
+  - o "Continuar" de contorno com a cobrança parada até o último dia;
+  - o botão de parar alinhado ao texto em 390;
+  - os prints refeitos, com a tela de conferir.
+- Diretor de arte, rodada 3: 9 em todos os estados. Fica uma nota: a data de hoje no aparelho pode diferir do fuso da conta no último dia, e só muda o botão de cheio para contorno.
