@@ -50,6 +50,9 @@ const isAnyWhatsAppChannel = computed(
   () => isAWhatsAppChannel.value || isATwilioWhatsAppChannel.value
 );
 
+const DEFAULT_RESPONSE_WINDOW_DAYS = 14;
+const MIN_RESPONSE_WINDOW_DAYS = 1;
+
 const isUpdating = ref(false);
 const utilityAnalysisLoading = ref(false);
 const utilityAnalysisResult = ref(null);
@@ -58,11 +61,23 @@ const currentLabel = ref('');
 
 const state = reactive({
   csatSurveyEnabled: false,
+  responseWindowDays: DEFAULT_RESPONSE_WINDOW_DAYS,
   displayType: 'emoji',
   message: '',
   templateButtonText: defaultButtonText,
   surveyRuleOperator: 'contains',
   templateLanguage: defaultTemplateLanguage,
+});
+
+// Fork (#3617): fechado por padrão; abre sozinho quando o prazo digitado não vale, para o erro não ficar escondido.
+const showMoreOptions = ref(false);
+const isResponseWindowValid = computed(
+  () =>
+    Number.isInteger(state.responseWindowDays) &&
+    state.responseWindowDays >= MIN_RESPONSE_WINDOW_DAYS
+);
+watch(isResponseWindowValid, valid => {
+  if (!valid) showMoreOptions.value = true;
 });
 
 const templateStatus = ref(null);
@@ -162,6 +177,7 @@ const initializeState = () => {
   if (!csat_config) return;
 
   const {
+    response_window_days: responseWindowDays = DEFAULT_RESPONSE_WINDOW_DAYS,
     display_type: displayType = CSAT_DISPLAY_TYPES.EMOJI,
     message = '',
     button_text: buttonText = defaultButtonText,
@@ -170,6 +186,7 @@ const initializeState = () => {
     survey_rules: surveyRules = {},
   } = csat_config;
 
+  state.responseWindowDays = responseWindowDays;
   state.displayType = displayType;
   state.message = message;
   state.templateButtonText = buttonText;
@@ -437,6 +454,7 @@ const performSave = async () => {
     }
 
     const csatConfig = {
+      response_window_days: state.responseWindowDays,
       display_type: state.displayType,
       message: state.message,
       button_text: state.templateButtonText,
@@ -490,6 +508,8 @@ const performSave = async () => {
 };
 
 const saveSettings = async () => {
+  if (!isResponseWindowValid.value) return;
+
   // Check if we need to show confirmation dialog for WhatsApp template changes
   // This applies to both WhatsApp Cloud and Twilio WhatsApp channels
   if (
@@ -737,6 +757,49 @@ const handleConfirmTemplateUpdate = async () => {
                 : $t('INBOX_MGMT.CSAT.NOTE')
             }}
           </p>
+          <!-- Fork (#3617): o prazo da resposta é opção rara; fica em "Mais opções", com os 14 dias já preenchidos. -->
+          <div class="flex flex-col gap-3">
+            <button
+              type="button"
+              class="inline-flex items-center self-start gap-1 min-h-11 text-sm font-medium text-n-blue-11"
+              :aria-expanded="showMoreOptions ? 'true' : 'false'"
+              aria-controls="csat-mais-opcoes"
+              data-mais-opcoes
+              @click="
+                showMoreOptions = !showMoreOptions || !isResponseWindowValid
+              "
+            >
+              {{ $t('INBOX_MGMT.CSAT.MORE_OPTIONS') }}
+              <Icon
+                :icon="
+                  showMoreOptions
+                    ? 'i-lucide-chevron-up'
+                    : 'i-lucide-chevron-down'
+                "
+                class="size-4"
+              />
+            </button>
+            <div v-if="showMoreOptions" id="csat-mais-opcoes">
+              <div class="flex flex-col gap-2">
+                <Input
+                  id="csat-response-window-days"
+                  v-model="state.responseWindowDays"
+                  type="number"
+                  :label="$t('INBOX_MGMT.CSAT.RESPONSE_WINDOW.LABEL')"
+                  :message="
+                    isResponseWindowValid
+                      ? ''
+                      : $t('INBOX_MGMT.CSAT.RESPONSE_WINDOW.ERROR')
+                  "
+                  :message-type="isResponseWindowValid ? 'info' : 'error'"
+                  class="max-w-xs"
+                />
+                <p class="text-sm text-n-slate-11">
+                  {{ $t('INBOX_MGMT.CSAT.RESPONSE_WINDOW.DESCRIPTION') }}
+                </p>
+              </div>
+            </div>
+          </div>
         </div>
       </template>
     </SettingsToggleSection>
@@ -746,6 +809,7 @@ const handleConfirmTemplateUpdate = async () => {
         type="submit"
         :label="$t('INBOX_MGMT.SETTINGS_POPUP.UPDATE')"
         :is-loading="isUpdating"
+        :disabled="!isResponseWindowValid"
         @click="saveSettings"
       />
     </div>

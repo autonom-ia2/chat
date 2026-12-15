@@ -16,6 +16,8 @@ class Public::Api::V1::Portals::CategoriesController < Public::Api::V1::Portals:
   end
 
   def show
+    # Upgrade 4.20.3 (#3617): canonical URL from upstream #16818; the locale switch stays out (#3120).
+    @canonical_url = canonical_url_for(public_portal_category_path(@portal.slug, @category.locale, @category.slug))
     @og_image_url = helpers.set_og_image_url(@portal.name, @category.name)
   end
 

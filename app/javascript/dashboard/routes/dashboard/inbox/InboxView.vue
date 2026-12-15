@@ -157,8 +157,17 @@ const navigateToConversation = (activeIndex, direction) => {
 
   if (!isValidPrev && !isValidNext) return;
 
-  const updatedIndex = direction === 'prev' ? activeIndex - 1 : activeIndex + 1;
-  const targetNotification = notifications.value[updatedIndex];
+  const candidates =
+    direction === 'prev'
+      ? notifications.value.slice(0, activeIndex).reverse()
+      : notifications.value.slice(activeIndex + 1);
+  // Upgrade 4.20.3 (#3617): o aviso do Guia não é conversa; a seta pula para a próxima conversa disponível.
+  const targetNotification = candidates.find(
+    item =>
+      item.primary_actor_type === 'Conversation' &&
+      item.available !== false &&
+      item.primary_actor
+  );
 
   if (targetNotification) {
     openNotification(targetNotification);

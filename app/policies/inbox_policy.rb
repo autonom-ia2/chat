@@ -131,6 +131,11 @@ class InboxPolicy < ApplicationPolicy
     inbox_manage?
   end
 
+  # Upstream #16091: pedir ao cliente permissão para retornar a ligação. Como as outras chaves de ligação da caixa.
+  def set_whatsapp_callback_permission?
+    inbox_manage?
+  end
+
   private
 
   def inbox_manage?

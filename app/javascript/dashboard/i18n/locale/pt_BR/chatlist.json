@@ -81,6 +81,12 @@
       },
       "unread": {
         "TEXT": "Contagem de não lidas: Maior primeiro"
+      },
+      "last_message_at_desc": {
+        "TEXT": "Última mensagem: mais recentes primeiro"
+      },
+      "last_message_at_asc": {
+        "TEXT": "Última mensagem: mais antigas primeiro"
       }
     },
     "ATTACHMENTS": {
