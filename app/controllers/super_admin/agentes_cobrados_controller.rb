@@ -32,10 +32,10 @@ class SuperAdmin::AgentesCobradosController < SuperAdmin::ApplicationController
   end
 
   def parar
-    agent = Autonomia::PlanosDeAgente::NaConta.agente_do_modelo(@account, @chave)
-    return voltar(alert: t("#{I18N}.recusa.sem_agente")) if agent.nil?
+    cobranca = Autonomia::PlanosDeAgente::NaConta.cobranca(@account, @chave, quem: quem)
+    return voltar(alert: t("#{I18N}.recusa.sem_agente")) if cobranca.nil?
 
-    estado = Autonomia::PlanosDeAgente::Cobranca.new(agent: agent, quem: quem).parar(versao: params[:versao])
+    estado = cobranca.parar(versao: params[:versao])
     voltar(notice: t("#{I18N}.parado", ate: Date.iso8601(estado.dig('parada', 'atende_ate')).strftime('%d/%m/%Y')))
   rescue Autonomia::PlanosDeAgente::Cobranca::Invalida => e
     voltar(alert: t("#{I18N}.recusa.#{e.codigo}"))

@@ -1290,6 +1290,25 @@ en:
         voltar:
           titulo: 'Changed your mind?'
           texto: 'After you stop, a "Continue with %{nome}" button shows here.'
+      # #3912 PR 3: Prospecting has no agent. The billing window talks about new searches, not about who answers; any
+      # key not here falls back to the one above (`TextoDaJanela`, `proprio`).
+      prospeccao:
+        nome: 'Prospecting'
+        aceitar:
+          quando:
+            pausa:
+              texto: 'New searches are back right away. First charge: %{preco}, from %{cobra} to %{fim_mes}.'
+          parar:
+            texto: 'On the Prospecting page, in "Stop the charge". New searches keep working until the end of the month already paid.'
+        parar:
+          titulo: 'Stop the charge for Prospecting?'
+          ate_gratis:
+            titulo: 'New searches work until %{atende_ate}, the last free day'
+          ate_pago:
+            titulo: 'New searches work until %{atende_ate}'
+          depois:
+            titulo: 'Then only new searches stop'
+            texto: 'Your lists, the businesses you found, sending to the pipeline and exports keep working. Nothing is deleted.'
       errors:
         somente_administrador: 'Nothing changed. Ask %{quem} to make this change.'
         lista_e: ' and '
@@ -1692,6 +1711,7 @@ en:
           invalid_lead_ids: 'Não foi possível exportar: a seleção de leads veio inválida. Recarregue a página e tente de novo.'
       errors:
         google_unavailable: 'A busca no Google está indisponível no momento. Fale com o suporte.'
+        buscas_pausadas: 'New searches are paused: the Prospecting free days ended without the OK, or billing was stopped. Your lists, the businesses you found, sending to the pipeline and exports keep working. An account administrator taps "OK, I want to continue" on the Prospecting page, and new searches come back right away.'
         score_unavailable: 'A nota da busca está indisponível no momento. Fale com o suporte.'
         google_busy: 'A busca no Google está sobrecarregada agora. Tente de novo em alguns minutos.'
         google_invalid_argument: 'O Google recusou os dados da busca. Confira o termo, o local e a área e tente de novo.'

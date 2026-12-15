@@ -65,6 +65,15 @@ class Autonomia::PlanosDeAgente::NaConta
     Gratis.preco_sem_plano(agente, Gratis.inicio(account, agente))
   end
 
+  # -> a cobrança do plano para o super admin: a do agente mais recente do modelo, ou a da conta na Prospecção (#3912,
+  # sem agente). nil sem agente.
+  def self.cobranca(account, chave, quem:)
+    return Autonomia::PlanosDeAgente::Cobranca.da_prospeccao(account, quem: quem) if chave == Autonomia::PlanoDeAgente::PROSPECCAO
+
+    agent = agente_do_modelo(account, chave)
+    agent && Autonomia::PlanosDeAgente::Cobranca.new(agent: agent, quem: quem)
+  end
+
   # -> o agente contratado mais recente do modelo na conta (o que a janela de parar nomeia), ou nil. A Prospecção não tem
   # agente (#3912).
   def self.agente_do_modelo(account, chave)
@@ -98,9 +107,6 @@ class Autonomia::PlanosDeAgente::NaConta
   def preco_para_comecar(agente) = self.class.preco_para_comecar(@account, agente)
 
   def janela_de_parar(agente)
-    agent = self.class.agente_do_modelo(@account, agente)
-    return if agent.nil?
-
-    Autonomia::PlanosDeAgente::Cobranca.new(agent: agent, quem: @quem).estado(administrador: true).dig('janelas', 'parar')
+    self.class.cobranca(@account, agente, quem: @quem)&.estado(administrador: true)&.dig('janelas', 'parar')
   end
 end

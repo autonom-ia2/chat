@@ -176,6 +176,22 @@ RSpec.describe 'Super Admin Agentes cobrados', type: :request do
         expect(Autonomia::PlanoDeAgente.de(account, 'prospeccao').liberado?).to be(false)
       end
 
+      it 'parar: a janela da Prospecção (sem agente), gravada no histórico com o nome do super admin' do
+        em(2026, 11, 2) { post "/super_admin/accounts/#{account.id}/agentes_cobrados/prospeccao/comecar" }
+        cobranca = Autonomia::PlanosDeAgente::Cobranca.da_prospeccao(account, user: admin)
+        em(2026, 11, 5) do
+          cobranca.aceitar(versao: cobranca.estado(administrador: true).dig('janelas', 'aceitar', 'versao'))
+          janela = cobranca.estado(administrador: true).dig('janelas', 'parar')
+          expect(pagina.text).to include(janela['titulo'])
+
+          post "/super_admin/accounts/#{account.id}/agentes_cobrados/prospeccao/parar", params: { versao: janela['versao'] }
+        end
+
+        ate = Autonomia::AceiteDeAgente.ultima(account, 'prospeccao').atende_ate
+        expect(flash[:notice]).to eq(I18n.t('super_admin.agentes_cobrados.avisos.parado', ate: ate.strftime('%d/%m/%Y')))
+        expect(cobranca.historico.first).to include('acao' => 'parou', 'por' => 'Super admin: Rita Lima · rita@exemplo.com')
+      end
+
       it 'a marca sem plano: o selo diz liberada, e tirar a liberação avisa que a Prospecção sai da conta' do
         Autonomia::Prospecting::Config.enable_for!(account)
 
