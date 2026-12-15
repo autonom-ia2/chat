@@ -122,4 +122,39 @@ RSpec.describe Autonomia::PlanosDeAgente::ContasAtuais do
     expect(tarefa.aplicar!).to eq('gravados' => 3, 'ja_existiam' => 1)
     expect(existente.reload).to have_attributes(preco_mensal_centavos: 24_900, origem: 'contratacao')
   end
+
+  # #3912, decisão 2: quem já usa a Prospecção (a marca do super admin) ganha o plano liberado, sem começo e sem mudar
+  # nada para a conta.
+  describe 'a Prospecção' do
+    let(:com_prospeccao) { create(:account, internal_attributes: { 'autonomia_prospecting_enabled' => true }) }
+    let(:prospeccao_desligada) { create(:account, internal_attributes: { 'autonomia_prospecting_enabled' => false }) }
+
+    before do
+      com_prospeccao
+      prospeccao_desligada
+    end
+
+    it 'a prévia conta a conta com a marca, e gravar dá o plano legado liberado' do
+      expect(tarefa.previa['por_agente']).to include('prospeccao' => 1)
+      expect(Autonomia::Agents::Contratados::Gratis.estado(com_prospeccao, 'prospeccao').situacao).to eq('liberado')
+
+      tarefa.aplicar!
+
+      expect(Autonomia::PlanoDeAgente.where(agente: 'prospeccao').pluck(:account_id)).to eq([com_prospeccao.id])
+      expect(Autonomia::PlanoDeAgente.de(com_prospeccao, 'prospeccao')).to have_attributes(
+        liberado: true, origem: 'legado', preco_mensal_centavos: 4_700, dias_gratis: 7, gratis_desde: nil
+      )
+      expect(Autonomia::Agents::Contratados::Gratis.estado(com_prospeccao.reload, 'prospeccao').situacao).to eq('liberado')
+    end
+
+    it 'relê a marca na hora de gravar: desligada depois da lista, não grava' do
+      lista = tarefa.candidatos
+      allow(tarefa).to receive(:candidatos).and_return(lista)
+      Autonomia::Prospecting::Config.disable_for!(com_prospeccao)
+
+      tarefa.aplicar!
+
+      expect(Autonomia::PlanoDeAgente.de(com_prospeccao, 'prospeccao')).to be_nil
+    end
+  end
 end

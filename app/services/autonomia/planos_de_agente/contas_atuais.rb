@@ -5,7 +5,9 @@
 # - a conta com um contratado liberado pelo super admin (`Contratados::Liberacao`) ganha o plano daquele modelo
 #   liberado;
 # - a conta com um contratado nos dias grátis ou em pausa ganha o plano com o preço e os dias que a tela mostrava
-#   (o padrão do código: R$ 197,00 e 7 dias) e o começo que já tem (o primeiro contratado do modelo, apagados inclusive).
+#   (o padrão do código: R$ 197,00 e 7 dias) e o começo que já tem (o primeiro contratado do modelo, apagados inclusive);
+# - a conta com a Prospecção ligada pelo super admin (`autonomia_prospecting_enabled`, #3912 decisão 2) ganha o plano
+#   da Prospecção liberado sem cobrança, sem começo (ela não tem agente; `Gratis.comeco_de` conta da criação do plano).
 #
 # Origem `legado`, sem aceite: esta tarefa nunca grava um aceite (o registro do aceite é do PR 2) e nunca pausa uma
 # conta. Liberado e começo saem das mesmas leituras que o `Contratados::Gratis` faz sem plano, então o estado de cada
@@ -16,7 +18,7 @@ class Autonomia::PlanosDeAgente::ContasAtuais
 
   # -> os planos que a tarefa grava, um por conta e agente (o liberado vence o grátis da mesma conta e modelo).
   def candidatos
-    (cotacao + contratados_liberados + contratados_no_gratis).uniq { |candidato| [candidato.account_id, candidato.agente] }
+    (cotacao + contratados_liberados + contratados_no_gratis + prospeccao).uniq { |candidato| [candidato.account_id, candidato.agente] }
   end
 
   # -> { 'novos' => n, 'ja_existiam' => n, 'por_agente' => { agente => n } } dos candidatos, sem gravar nada.
@@ -62,6 +64,8 @@ class Autonomia::PlanosDeAgente::ContasAtuais
   def liberado_agora?(account, agente)
     if agente == Autonomia::PlanoDeAgente::AGENTE_DE_COTACAO
       Autonomia::Insurance::Config.account_enabled?(account) || nil
+    elsif agente == Autonomia::PlanoDeAgente::PROSPECCAO
+      Autonomia::Prospecting::Config.marca?(account) || nil
     else
       Autonomia::Agents::Contratados::Liberacao.liberado?(account, agente)
     end
@@ -93,6 +97,14 @@ class Autonomia::PlanosDeAgente::ContasAtuais
                             .group(:account_id, Arel.sql(modelo)).minimum(:created_at)
                             .map do |(account_id, chave), comeco|
       Candidato.new(account_id: account_id, agente: chave, liberado: false, gratis_desde: comeco)
+    end
+  end
+
+  def prospeccao
+    contas_com(Autonomia::Prospecting::Config::INTERNAL_ATTR_KEY).filter_map do |account|
+      next unless Autonomia::Prospecting::Config.marca?(account)
+
+      Candidato.new(account_id: account.id, agente: Autonomia::PlanoDeAgente::PROSPECCAO, liberado: true, gratis_desde: nil)
     end
   end
 
