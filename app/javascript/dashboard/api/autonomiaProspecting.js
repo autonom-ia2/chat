@@ -8,6 +8,15 @@ class AutonomiaProspectingAPI extends ApiClient {
     super('autonomia/prospecting', { accountScoped: true });
   }
 
+  // #3912 PR 2: a oferta (o preço da instalação) e o "Quero testar grátis". Só quem administra a conta.
+  oferta() {
+    return axios.get(`${this.url}/oferta`);
+  }
+
+  comecarOferta() {
+    return axios.post(`${this.url}/oferta/comecar`);
+  }
+
   getSearches(params = {}) {
     return axios.get(`${this.url}/searches`, { params });
   }

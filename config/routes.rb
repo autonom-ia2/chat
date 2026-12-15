@@ -920,6 +920,10 @@ Rails.application.routes.draw do
               resource :measurement, only: [:show], controller: :measurement
             end
             namespace :prospecting do
+              # #3912 PR 2: a oferta da Prospecção (o preço e o "Quero testar grátis"), só para quem administra.
+              resource :oferta, only: [:show], controller: :oferta do
+                post :comecar
+              end
               resources :searches, only: [:index, :show, :create, :update, :destroy] do
                 get :location_suggestions, on: :collection
                 get :location_details, on: :collection

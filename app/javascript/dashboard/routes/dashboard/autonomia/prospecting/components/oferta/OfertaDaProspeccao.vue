@@ -1,0 +1,304 @@
+<script setup>
+import { computed, onMounted, ref } from 'vue';
+import { useI18n } from 'vue-i18n';
+import { useRouter } from 'vue-router';
+import { useStore } from 'dashboard/composables/store';
+import { useAccount } from 'dashboard/composables/useAccount';
+import { FEATURE_FLAGS } from 'dashboard/featureFlags';
+import AutonomiaProspectingAPI from 'dashboard/api/autonomiaProspecting';
+import CanaisHeroi from 'dashboard/routes/dashboard/settings/inbox/canais/CanaisHeroi.vue';
+import AgenteBotao from '../../../agentes/components/AgenteBotao.vue';
+import FaleComAGente from '../../../insurance/components/plano/FaleComAGente.vue';
+import { precoDoPlano } from '../../../agentes/utils/planoDoContratado';
+import { inicioDaProspeccao, prospeccaoAbre } from '../../prospeccaoAbre';
+
+// #3912 PR 2 — a oferta da Prospecção, no desenho da oferta da Cotação (OfertaDaCotacao.vue), para quem administra a
+// conta que ainda não tem a Prospecção (decisões 1 e 5). O preço e os dias vêm do servidor (o da instalação de agora).
+// "Quero testar grátis" grava o plano (os dias contam de agora), lê a conta de novo e leva ao começo da Prospecção.
+// Caminhos tristes: o preço não veio (a oferta mostra "Tentar de novo" no lugar do botão, sem prometer número); o
+// começo falhou (nada foi gravado: a mensagem diz isso e o botão continua; na segunda vez, "Fale com a gente"); a
+// resposta veio e a conta não releu (o plano está gravado: no lugar do começar, "Abrir a Prospecção" recarrega).
+const { t, locale } = useI18n();
+const store = useStore();
+const router = useRouter();
+const { accountId, currentAccount, isCloudFeatureEnabled } = useAccount();
+const O = 'PROSPECCAO_OFERTA';
+
+const preco = ref(null);
+const lendo = ref(true);
+const naoLeu = ref(false);
+const comecando = ref(false);
+const falhou = ref(false);
+const motivo = ref('');
+// Na segunda falha seguida, a frase muda e aponta o "Fale com a gente": tocar de novo no mesmo botão não é caminho.
+const falhasAoComecar = ref(0);
+const erro = computed(
+  () =>
+    motivo.value ||
+    t(`${O}.${falhasAoComecar.value > 1 ? 'ERRO_DE_NOVO' : 'ERRO_COMECAR'}`)
+);
+const comecou = ref(false);
+
+const ler = async () => {
+  lendo.value = true;
+  naoLeu.value = false;
+  try {
+    const { data } = await AutonomiaProspectingAPI.oferta();
+    preco.value = data.payload;
+  } catch {
+    naoLeu.value = true;
+  } finally {
+    lendo.value = false;
+  }
+};
+onMounted(ler);
+
+const dias = computed(() => preco.value?.dias_gratis || 0);
+const valor = computed(() =>
+  preco.value ? precoDoPlano(preco.value, locale.value) : ''
+);
+
+// Quem vê a oferta administra a conta: pode buscar.
+const irParaAProspeccao = () =>
+  router.replace({
+    name: inicioDaProspeccao({
+      novaOn: isCloudFeatureEnabled(FEATURE_FLAGS.PROSPECCAO_NOVA),
+      podeBuscar: true,
+    }),
+    params: { accountId: accountId.value },
+  });
+
+const comecar = async () => {
+  if (comecando.value) return;
+  comecando.value = true;
+  falhou.value = false;
+  try {
+    await AutonomiaProspectingAPI.comecarOferta();
+  } catch (e) {
+    motivo.value = e?.response?.data?.message || '';
+    falhasAoComecar.value += 1;
+    falhou.value = true;
+    comecando.value = false;
+    return;
+  }
+  // A leitura da conta não avisa quando falha: o que diz se deu certo é a conta já abrir a Prospecção. Abrindo, vai
+  // para ela; não abrindo, o botão vira "Abrir a Prospecção", que recarrega.
+  try {
+    await store.dispatch('accounts/get');
+  } catch {
+    // Cai na conferência abaixo.
+  }
+  if (prospeccaoAbre(currentAccount.value)) {
+    await irParaAProspeccao();
+    return;
+  }
+  comecou.value = true;
+  comecando.value = false;
+};
+const recarregar = () => window.location.reload();
+
+const PASSOS = ['UM', 'DOIS', 'TRES'];
+</script>
+
+<template>
+  <div
+    data-oferta-da-prospeccao
+    class="w-full h-full overflow-y-auto bg-n-background"
+  >
+    <div class="flex flex-col w-full max-w-6xl gap-6 px-4 py-6 mx-auto md:px-6">
+      <CanaisHeroi :rotulo="t(`${O}.CONTEXTO`)" :frase="t(`${O}.TITULO`)">
+        <template #logo>
+          <span class="i-lucide-search size-4" aria-hidden="true" />
+        </template>
+        <template #apoio>
+          <p class="m-0 !text-base max-w-3xl">{{ t(`${O}.TEXTO`) }}</p>
+        </template>
+        <template #destaque>
+          <div class="flex flex-col items-start gap-3">
+            <p v-if="lendo" role="status" class="m-0 text-base text-white/80">
+              {{ t(`${O}.LENDO`) }}
+            </p>
+            <template v-else-if="naoLeu">
+              <p role="alert" class="m-0 text-base text-white">
+                {{ t(`${O}.NAO_LEU`) }}
+              </p>
+              <AgenteBotao
+                data-oferta-tentar
+                variante="branco"
+                tamanho="lg"
+                icone="i-lucide-rotate-cw"
+                @click="ler"
+              >
+                {{ t(`${O}.TENTAR`) }}
+              </AgenteBotao>
+            </template>
+            <template v-else-if="comecou">
+              <p
+                data-oferta-recarregar-texto
+                role="status"
+                class="m-0 text-base text-white"
+              >
+                {{ t(`${O}.PRONTO`) }}
+              </p>
+              <AgenteBotao
+                data-oferta-recarregar
+                variante="branco"
+                tamanho="lg"
+                icone="i-lucide-arrow-right"
+                @click="recarregar"
+              >
+                {{ t(`${O}.ABRIR`) }}
+              </AgenteBotao>
+            </template>
+            <template v-else>
+              <AgenteBotao
+                data-oferta-comecar
+                variante="branco"
+                tamanho="lg"
+                icone="i-lucide-gift"
+                :carregando="comecando"
+                :rotulo-carregando="t(`${O}.COMECANDO`)"
+                @click="comecar"
+              >
+                {{ t(`${O}.BOTAO`) }}
+              </AgenteBotao>
+              <p data-oferta-preco class="m-0 text-base text-white/90">
+                {{ t(`${O}.LINHA_PRECO`, { dias, preco: valor }, dias) }}
+              </p>
+              <p
+                v-if="falhou"
+                data-oferta-erro
+                role="alert"
+                class="px-3 py-2 m-0 text-base rounded-lg bg-white dark:bg-n-ruby-3 text-n-ruby-11"
+              >
+                {{ erro }}
+              </p>
+              <FaleComAGente
+                v-if="falhasAoComecar > 1"
+                data-oferta-ajuda
+                motivo="prospeccao"
+                no-escuro
+              />
+            </template>
+          </div>
+        </template>
+      </CanaisHeroi>
+
+      <section
+        class="flex flex-col gap-4 p-5 shadow-sm rounded-2xl bg-n-solid-1 ring-1 ring-inset ring-n-weak md:p-6"
+        :aria-label="t(`${O}.COMO.TITULO`)"
+      >
+        <div class="flex flex-col gap-1">
+          <h2 class="m-0 text-lg font-semibold text-n-slate-12">
+            {{ t(`${O}.COMO.TITULO`) }}
+          </h2>
+          <p class="m-0 text-base text-n-slate-11">
+            {{ t(`${O}.COMO.SUBTITULO`) }}
+          </p>
+        </div>
+        <ol class="grid gap-3 p-0 m-0 list-none md:grid-cols-3">
+          <li
+            v-for="(passo, i) in PASSOS"
+            :key="passo"
+            class="flex flex-col gap-2 p-4 rounded-xl ring-1 ring-inset ring-n-weak"
+          >
+            <span
+              class="flex items-center justify-center text-sm font-semibold rounded-full size-8 bg-n-blue-3 text-n-blue-11"
+              aria-hidden="true"
+            >
+              {{ i + 1 }}
+            </span>
+            <strong class="text-base font-semibold text-n-slate-12">
+              {{ t(`${O}.COMO.${passo}_TITULO`) }}
+            </strong>
+            <span class="text-base text-n-slate-11">
+              {{ t(`${O}.COMO.${passo}_TEXTO`) }}
+            </span>
+          </li>
+        </ol>
+      </section>
+
+      <div class="grid gap-6 md:grid-cols-5">
+        <section
+          class="flex flex-col gap-4 p-5 shadow-sm md:col-span-3 rounded-2xl bg-n-solid-1 ring-1 ring-inset ring-n-weak md:p-6"
+        >
+          <h2 class="m-0 text-lg font-semibold text-n-slate-12">
+            {{ t(`${O}.PRECO.TITULO`) }}
+          </h2>
+          <ul class="flex flex-col gap-4 p-0 m-0 list-none">
+            <li class="flex gap-3">
+              <span
+                class="flex items-center justify-center rounded-lg size-9 shrink-0 bg-n-alpha-2 text-n-slate-11"
+                aria-hidden="true"
+              >
+                <span class="i-lucide-gift size-4" />
+              </span>
+              <span class="flex flex-col gap-0.5">
+                <strong class="text-base font-semibold text-n-slate-12">
+                  {{
+                    preco
+                      ? t(`${O}.PRECO.GRATIS_TITULO`, { dias }, dias)
+                      : t(`${O}.PRECO.GRATIS_SEM_NUMERO`)
+                  }}
+                </strong>
+                <span class="text-base text-n-slate-11">{{
+                  t(`${O}.PRECO.GRATIS_TEXTO`)
+                }}</span>
+              </span>
+            </li>
+            <li class="flex gap-3">
+              <span
+                class="flex items-center justify-center rounded-lg size-9 shrink-0 bg-n-alpha-2 text-n-slate-11"
+                aria-hidden="true"
+              >
+                <span class="i-lucide-circle-check size-4" />
+              </span>
+              <span class="flex flex-col gap-0.5">
+                <strong class="text-base font-semibold text-n-slate-12">{{
+                  t(`${O}.PRECO.DECIDE_TITULO`)
+                }}</strong>
+                <span class="text-base text-n-slate-11">{{
+                  t(`${O}.PRECO.DECIDE_TEXTO`)
+                }}</span>
+              </span>
+            </li>
+            <li class="flex gap-3">
+              <span
+                class="flex items-center justify-center rounded-lg size-9 shrink-0 bg-n-alpha-2 text-n-slate-11"
+                aria-hidden="true"
+              >
+                <span class="i-lucide-tag size-4" />
+              </span>
+              <span class="flex flex-col gap-0.5">
+                <strong class="text-base font-semibold text-n-slate-12">
+                  {{
+                    preco
+                      ? t(`${O}.PRECO.DEPOIS_TITULO`, { preco: valor })
+                      : t(`${O}.PRECO.DEPOIS_SEM_NUMERO`)
+                  }}
+                </strong>
+                <span class="text-base text-n-slate-11">{{
+                  t(`${O}.PRECO.DEPOIS_TEXTO`)
+                }}</span>
+              </span>
+            </li>
+          </ul>
+        </section>
+
+        <section
+          class="flex flex-col gap-4 p-5 shadow-sm md:col-span-2 rounded-2xl bg-n-solid-1 ring-1 ring-inset ring-n-weak md:p-6"
+        >
+          <div class="flex flex-col gap-1">
+            <h2 class="m-0 text-lg font-semibold text-n-slate-12">
+              {{ t(`${O}.DUVIDA.TITULO`) }}
+            </h2>
+            <p class="m-0 text-base text-n-slate-11">
+              {{ t(`${O}.DUVIDA.TEXTO`) }}
+            </p>
+          </div>
+          <FaleComAGente motivo="prospeccao" />
+        </section>
+      </div>
+    </div>
+  </div>
+</template>

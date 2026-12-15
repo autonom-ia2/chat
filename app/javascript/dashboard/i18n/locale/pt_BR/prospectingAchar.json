@@ -506,5 +506,45 @@
       "ERRO_ENVIADA": "Esta lista acabou de ser usada numa campanha enviada e não muda mais. Para mudar, crie uma cópia.",
       "COPIADA_COM_FORA": "Pronto. A cópia foi criada sem {n} empresa que não pode mais receber mensagem. | Pronto. A cópia foi criada sem {n} empresas que não podem mais receber mensagem."
     }
+  },
+  "PROSPECCAO_OFERTA": {
+    "CONTEXTO": "Prospecção",
+    "TITULO": "Ache empresas para vender na sua região",
+    "TEXTO": "A Prospecção busca empresas no Google pelo tipo de negócio e pela cidade, junta tudo numa lista e manda as que você escolher para o seu funil de vendas.",
+    "BOTAO": "Quero testar grátis",
+    "COMECANDO": "Abrindo a Prospecção…",
+    "LENDO": "Lendo o preço…",
+    "NAO_LEU": "Não consegui mostrar o preço agora. Toque em Tentar de novo.",
+    "TENTAR": "Tentar de novo",
+    "LINHA_PRECO": "1 dia grátis, a partir de hoje. Depois, {preco} por mês, só se você tocar em OK. | {dias} dias grátis, a partir de hoje. Depois, {preco} por mês, só se você tocar em OK.",
+    "ERRO_COMECAR": "A Prospecção não abriu. Nada mudou na sua conta e nada é cobrado. Toque em \"Quero testar grátis\" de novo.",
+    "ERRO_DE_NOVO": "A Prospecção não abriu de novo. Nada mudou e nada é cobrado. Toque em Fale com a gente e a gente resolve com você.",
+    "PRONTO": "Pronto, a Prospecção é sua. Falta só abrir.",
+    "ABRIR": "Abrir a Prospecção",
+    "COMO": {
+      "TITULO": "Como funciona",
+      "SUBTITULO": "A primeira busca fica pronta em poucos minutos.",
+      "UM_TITULO": "Diga o que procura",
+      "UM_TEXTO": "O tipo de empresa e a cidade. Por exemplo: padarias em Campinas.",
+      "DOIS_TITULO": "Confira as empresas",
+      "DOIS_TEXTO": "Cada uma vem com telefone, site e a nota no Google.",
+      "TRES_TITULO": "Mande para o funil",
+      "TRES_TEXTO": "Escolha as que interessam: elas viram cards no seu funil de vendas."
+    },
+    "PRECO": {
+      "TITULO": "Preço, sem surpresa",
+      "GRATIS_TITULO": "1 dia grátis | {dias} dias grátis",
+      "GRATIS_SEM_NUMERO": "Dias grátis",
+      "GRATIS_TEXTO": "Começam a contar quando você tocar em \"Quero testar grátis\".",
+      "DECIDE_TITULO": "Você decide se continua",
+      "DECIDE_TEXTO": "Durante os dias grátis aparece o botão \"OK, quero continuar\". Sem o seu OK, só as buscas novas param no fim. As listas e as empresas que você achou continuam suas.",
+      "DEPOIS_TITULO": "Depois: {preco} por mês",
+      "DEPOIS_SEM_NUMERO": "O preço aparece aqui antes de você começar",
+      "DEPOIS_TEXTO": "Na fatura da Hub2You. Para parar, é um toque na própria tela."
+    },
+    "DUVIDA": {
+      "TITULO": "Ficou alguma dúvida?",
+      "TEXTO": "A gente mostra a Prospecção funcionando com o tipo de cliente que você procura."
+    }
   }
 }

@@ -114,6 +114,78 @@ describe('guardas da Autonomia com link direto', () => {
   });
 });
 
+// #3912 PR 2: a oferta da Prospecção. Só quem administra a conta do endereço a vê; um link da Prospecção leva à
+// oferta, e a oferta, com a Prospecção já aberta, leva ao começo dela.
+describe('oferta da Prospecção (#3912)', () => {
+  const OFERTA = { id: 9, autonomia_prospecting_oferta: true };
+  const comPapel = papel => {
+    store.getters.getCurrentUser = { accounts: [{ id: 9, role: papel }] };
+  };
+
+  beforeEach(() => {
+    store.dispatch.mockReset();
+    store.getters['accounts/isFeatureEnabledonAccount'] = () => false;
+  });
+
+  it('o administrador entra na oferta', async () => {
+    comPapel('administrator');
+    contaCarregaDepois(OFERTA);
+    const next = await entrar('autonomia_prospecting_oferta');
+    expect(next).toHaveBeenCalledWith();
+    expect(rota('autonomia_prospecting_oferta').meta).toEqual({
+      permissions: ['administrator'],
+    });
+  });
+
+  it('quem não administra vai para home', async () => {
+    comPapel('agent');
+    contaCarregaDepois(OFERTA);
+    const next = await entrar('autonomia_prospecting_oferta');
+    expect(next).toHaveBeenCalledWith({
+      name: 'home',
+      params: { accountId: '9' },
+    });
+  });
+
+  it('um link da Prospecção leva o administrador à oferta', async () => {
+    comPapel('administrator');
+    contaCarregaDepois(OFERTA);
+    const next = await entrar('autonomia_prospecting_search');
+    expect(next).toHaveBeenCalledWith({
+      name: 'autonomia_prospecting_oferta',
+      params: { accountId: '9' },
+    });
+  });
+
+  it('com a Prospecção já aberta, a oferta leva ao começo dela (as telas novas com a flag)', async () => {
+    comPapel('administrator');
+    contaCarregaDepois({ id: 9, autonomia_prospecting_enabled: true });
+    let next = await entrar('autonomia_prospecting_oferta');
+    expect(next).toHaveBeenCalledWith({
+      name: 'autonomia_prospecting_search',
+      params: { accountId: '9' },
+    });
+
+    store.getters['accounts/isFeatureEnabledonAccount'] = (id, flag) =>
+      id === 9 && flag === 'prospeccao_nova';
+    next = await entrar('autonomia_prospecting_oferta');
+    expect(next).toHaveBeenCalledWith({
+      name: 'autonomia_prospecting_achar',
+      params: { accountId: '9' },
+    });
+  });
+
+  it('sem a Prospecção e sem a oferta, home', async () => {
+    comPapel('administrator');
+    contaCarregaDepois({ id: 9 });
+    const next = await entrar('autonomia_prospecting_oferta');
+    expect(next).toHaveBeenCalledWith({
+      name: 'home',
+      params: { accountId: '9' },
+    });
+  });
+});
+
 // #1181: só os componentes da lista, da criação e da página do agente mudam (seletores);
 // nome, caminho, meta, guarda e props continuam os mesmos.
 describe('entrada da lista de agentes (#1181)', () => {

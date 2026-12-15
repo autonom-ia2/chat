@@ -2392,6 +2392,17 @@
 - gotchas: as listas sao da conta e todos que veem a Prospeccao veem todas; ao entrar na lista, um lead novo ou qualificado fica pronto para campanha; conta como pronto quem esta pronto para campanha e tem WhatsApp verificado; Adicionar leads mostra no maximo os 100 leads mais recentes que voce enxerga, fora os que ja estao na lista, entao use a busca por nome, telefone ou endereco; Enviar lista ao CRM manda os leads visiveis da lista, sem os que ja estao no CRM ou foram descartados; a lista nao cria mais publico de campanha por etiqueta: para mandar mensagem as empresas, guarde-as num Publico pela tela Achar empresas (Continuar > Guardar numa lista para mensagem); o selo Segmento criado aparece na lista que ganhou um segmento por etiqueta antes, e esse segmento continua valendo nas campanhas que ja o usam; descartar um lead de um segmento antigo tira a etiqueta do contato, e a campanha da WhatsApp API (numero por QR code) ja em andamento o tira dos destinatarios que ainda esperam envio; descartar nao e recusa: para parar de vez, use Nao quer ser contatado no painel do lead, ou clique em Abrir contato no card do lead e use Marcar que nao quer receber; Remover tira o lead da lista sem apagar o lead nem o contato; nos filtros da lista Aberto agora so tem Sim; a lista nao tem botao de exportar.
 - nav_target: `autonomia_prospecting_lists`
 
+### testar_a_prospeccao
+- titulo: Testar a Prospecção grátis
+- rota: autonomia_prospecting_oferta
+- intent: Quanto custa a Prospecção?; Como testo a Prospecção grátis?; Quando começam a contar os dias grátis da Prospecção?; Por que não vejo a Prospecção no menu?
+- onde_fica: Barra lateral > Prospecção (na conta que ainda não tem a Prospecção, o item abre a oferta)
+- perfil: a oferta e o Quero testar grátis são só do administrador da conta; quem não administra não vê o item enquanto a conta não tem a Prospecção. Se o perfil não puder, diga que quem administra a conta é quem começa o teste.
+- pre_requisitos: conta com a oferta liberada pela Hub2You
+- passos: 1. Abra Prospecção no menu; 2. Leia o preço e os dias grátis e toque em Quero testar grátis; 3. A Prospecção abre na hora: faça a primeira busca.
+- gotchas: a oferta só aparece para o administrador de uma conta que ainda não tem a Prospecção; o preço e os dias são os que a tela mostra, e o preço de quem já começou não muda; tocar em Quero testar grátis não cobra nada, e os dias grátis contam a partir desse toque; continuar depois dos dias grátis só com o OK de quem administra; se o começo falhar, nada muda na conta e nada é cobrado, e o botão Fale com a gente leva à equipe da Hub2You.
+- nav_target: `autonomia_prospecting_oferta`
+
 ### configurar_prospeccao
 - titulo: Ajustar funil sugerido, pais da busca, cache e nota da prospeccao
 - rota: settings_prospecting_index

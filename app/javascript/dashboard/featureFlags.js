@@ -58,6 +58,8 @@ export const FEATURE_FLAGS = {
   ANUNCIOS_LOGIN_UNICO: 'anuncios_login_unico',
   INSTAGRAM_LOGIN_UNICO: 'instagram_login_unico',
   PROSPECCAO_NOVA: 'prospeccao_nova',
+  // #3912 PR 2: a Prospecção como oferta (dias grátis e aceite), para quem administra a conta sem ela.
+  PROSPECCAO_OFERTA: 'prospeccao_oferta',
   EMAIL_TEMPLATE_IMPORT: 'email_template_import',
   AUTONOMIA_AGENTS_JOURNEY: 'autonomia_agents_journey',
   WHATSAPP_TEMPLATES_JOURNEY: 'whatsapp_templates_journey',

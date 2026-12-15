@@ -40,3 +40,13 @@ Cinco achados no commit `f907c456af`, todos tratados antes do primeiro push:
 3. Médio. O spec do formulário de preços esperava três agentes nos erros: entrou a linha da Prospecção.
 4. Baixo. O selo "Ainda não começou" na conta liberada só pela marca: já corrigido no `50c395e937`.
 5. Baixo. Começar o plano com o preço da instalação em 0 prometia pausa: a janela diz agora que nada é cobrado e as buscas nunca pausam.
+
+## PR 2: a oferta (15/12)
+
+- Flag `prospeccao_oferta`, posição 17 da `feature_flags_ext_3` (1 << 16 = 65536), nasce desligada. Ligar só depois do PR 3 (a pausa), conta a conta, com o OK do Rodrigo.
+- `Prospecting::Config.oferta?`: flag da conta, interruptor da oferta em Preços dos agentes, sem marca e sem plano. O payload da conta ganha `autonomia_prospecting_oferta`.
+- `Prospecting::OfertaController` (show e comecar), só o administrador; começar grava o plano com origem `oferta` e os dias contando de agora. `POST .../oferta/comecar` só na tela (Guia), `GET .../oferta` fora do Guia.
+- Tela: o item Prospecção do menu leva à oferta (só quem administra); um link da Prospecção leva à oferta; a oferta, com a Prospecção já aberta, leva ao começo dela.
+- Fora deste PR: a lista de contas do perfil de nota (super admin) continua só com as contas da marca. Mexer no controller dele traria seis ofensas antigas do rubocop para a CI; vai numa Issue própria.
+
+Validação local do PR 2: rubocop sem ofensas nos arquivos tocados; `check-fork-i18n` ok; Guia em dia (330 fluxos, 0 sem explicação); eslint sem erro; vitest um por vez nos specs tocados (oferta 5, rotas 44, menu 8, achar 5, forkSidebarMenu 14, ForkSidebarNav 26, OfertaDaCotacao 4, prospecting.routes 2). O vitest desta worktree precisa de uma config temporária (fora do repositório) que aponta o `fake-indexeddb/auto` para o `node_modules` da própria worktree: o vite resolvia o arquivo no checkout principal e recusava.

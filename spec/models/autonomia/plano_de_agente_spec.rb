@@ -79,9 +79,11 @@ RSpec.describe Autonomia::PlanoDeAgente do
       # #3804 e #3719 PR 3c). A oferta da Cotação grava agora só quando a conta já tem o agente; o saiu_do_zero? da
       # Cotação compara com o próprio plano (Gratis.inicio_do_zero), então começar não parece saída do 0 (#3719 PR 3c).
       # A Prospecção (#3912) não tem agente: as contas atuais gravam sem começo, o "Começar" do super admin grava agora, e
-      # o saiu_do_zero? dela compara com a criação do plano (Gratis.inicio_do_zero).
+      # o saiu_do_zero? dela compara com a criação do plano (Gratis.inicio_do_zero). A oferta da Prospecção (PR 2) grava
+      # agora, como o "Começar" do super admin.
       conhecidos = %w[
         app/controllers/api/v1/accounts/autonomia/insurance/oferta_controller.rb
+        app/controllers/api/v1/accounts/autonomia/prospecting/oferta_controller.rb
         app/controllers/super_admin/agentes_cobrados_controller.rb
         app/models/autonomia/plano_de_agente.rb
         app/models/concerns/autonomia/contratados_liberados.rb

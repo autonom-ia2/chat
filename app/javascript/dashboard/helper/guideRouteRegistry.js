@@ -49,6 +49,7 @@ export const GUIDE_ROUTE_REGISTRY = new Set([
   'autonomia_prospecting_achar_listas',
   'autonomia_prospecting_achar_nova',
   'autonomia_prospecting_lists',
+  'autonomia_prospecting_oferta',
   'autonomia_prospecting_para_chamar',
   'autonomia_prospecting_search',
   'autonomia_prospecting_settings',

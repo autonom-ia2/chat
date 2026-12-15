@@ -45,6 +45,7 @@ import SidebarChangelogCard from './SidebarChangelogCard.vue';
 import SidebarChangelogButton from './SidebarChangelogButton.vue';
 import GuideSidebarEntry from 'dashboard/components/autonomia/guide/GuideSidebarEntry.vue';
 import { prospectingSidebarItems } from 'dashboard/routes/dashboard/autonomia/prospecting/utils/prospectingSidebar';
+import { soAOfertaDaProspeccao } from 'dashboard/routes/dashboard/autonomia/prospecting/prospeccaoAbre';
 import {
   bookingSidebarGroup,
   crmCalendarSidebarItem,
@@ -984,6 +985,11 @@ const menuItems = computed(() => {
       novaOn: prospeccaoNovaOn.value,
       podeBuscar:
         isAdministrator.value || hasAnyPermission(['prospecting_manage']),
+      // #3912 PR 2: a oferta, só para quem administra a conta sem a Prospecção.
+      oferta: soAOfertaDaProspeccao(
+        currentAccount.value(accountId.value),
+        isAdministrator.value
+      ),
     }),
     ...(autonomiaInsuranceEnabled.value
       ? [
