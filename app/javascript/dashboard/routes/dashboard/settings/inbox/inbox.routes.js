@@ -26,6 +26,10 @@ const CanalPronto = () => import('./canais/conectar/CanalPronto.vue');
 const RenovarAChave = () => import('./canais/conectar/email/RenovarAChave.vue');
 export const ROTA_DE_RENOVAR_A_CHAVE = 'settings_inbox_renovar_chave';
 
+// #3910: quem só vê os canais e abre um endereço de adicionar ou conectar (um link guardado ou repassado) vai para a lista,
+// que diz a quem pedir, em vez da primeira tela que abre, sem explicar.
+const SO_VER = 'settings/inboxes/list?aviso=so-ver';
+
 export default {
   routes: [
     {
@@ -104,6 +108,7 @@ export default {
               meta: {
                 featureFlag: FEATURE_FLAGS.INBOX_MANAGEMENT,
                 permissions: ['administrator', 'inbox_manage'],
+                fallbackPath: SO_VER,
               },
             },
             {
@@ -122,6 +127,7 @@ export default {
               meta: {
                 featureFlag: FEATURE_FLAGS.INBOX_MANAGEMENT,
                 permissions: ['administrator', 'inbox_manage'],
+                fallbackPath: SO_VER,
               },
             },
             {
@@ -131,6 +137,7 @@ export default {
               meta: {
                 featureFlag: FEATURE_FLAGS.INBOX_MANAGEMENT,
                 permissions: ['administrator', 'inbox_manage'],
+                fallbackPath: SO_VER,
               },
             },
             {
@@ -140,6 +147,7 @@ export default {
               meta: {
                 featureFlag: FEATURE_FLAGS.INBOX_MANAGEMENT,
                 permissions: ['administrator', 'inbox_manage'],
+                fallbackPath: SO_VER,
               },
             },
             {
@@ -149,6 +157,7 @@ export default {
               meta: {
                 featureFlag: FEATURE_FLAGS.INBOX_MANAGEMENT,
                 permissions: ['administrator', 'inbox_manage'],
+                fallbackPath: SO_VER,
               },
               props: route => {
                 return { channelName: route.params.sub_page };

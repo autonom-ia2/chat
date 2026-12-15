@@ -22,6 +22,13 @@ describe Waha::Ligacoes::Ouvintes do
       .at_least(:once)
   end
 
+  it 'quem entra junto fica na ordem do motor, não na do banco' do
+    marina
+    described_class.registrar!(call, ["u#{paulo.id}", "u#{marina.id}"])
+
+    expect(described_class.de(call.reload).pluck('nome')).to eq(%w[Paulo Marina])
+  end
+
   it 'quem saiu ganha listen_end no histórico, com quanto ouviu; quem ficou guarda a hora em que entrou' do
     travel_to(Time.zone.at(1_800_000_000)) { described_class.registrar!(call, ["u#{marina.id}", "u#{paulo.id}"]) }
 
