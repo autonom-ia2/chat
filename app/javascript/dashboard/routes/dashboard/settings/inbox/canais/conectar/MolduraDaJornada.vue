@@ -50,6 +50,10 @@ const DO_CANAL = {
     logo: { channel_type: 'Channel::Instagram' },
     tipo: 'INSTAGRAM',
   },
+  facebook: {
+    logo: { channel_type: 'Channel::FacebookPage' },
+    tipo: 'MESSENGER',
+  },
 };
 const doCanal = computed(() => {
   if (DO_CANAL[props.canal]) return DO_CANAL[props.canal];

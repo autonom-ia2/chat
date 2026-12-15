@@ -1,5 +1,6 @@
-// #3911 — o que a jornada do Instagram precisa saber fora das telas: o que a volta do login quer dizer, e o perfil do
-// canal como a pessoa o conhece (o @ do Instagram).
+// #3911 — o que a jornada do Instagram e do Facebook precisa saber fora das telas: o que a volta do login quer dizer, e o
+// perfil do canal como a pessoa o conhece (o @ do Instagram ou o nome da Página).
+import { chaveDoCanal } from '../jornada';
 
 // A volta do login do Instagram com erro chega em Adicionar canal › Instagram com `error_type` e `code` no endereço
 // (`Instagram::CallbacksController#redirect_to_error_page`). Cada caso vira o estado da tela:
@@ -26,6 +27,28 @@ export const perfilDoInstagram = caixa => {
   const usuario = caixa?.provider_name || caixa?.name || '';
   if (!usuario) return '';
   return usuario.startsWith('@') ? usuario : `@${usuario}`;
+};
+
+// O que muda entre o Instagram e o Facebook nas telas que servem aos dois (Quem atende, a troca do perfil errado e o
+// Pronto): de onde vêm os textos, o símbolo e o nome do perfil ou da Página. Nulo nos outros canais.
+const DA_META = {
+  instagram: {
+    textos: 'CONECTAR_META.INSTAGRAM',
+    icone: 'i-ri-instagram-line',
+    nome: perfilDoInstagram,
+  },
+  facebook: {
+    textos: 'CONECTAR_META.FACEBOOK',
+    icone: 'i-ri-facebook-circle-fill',
+    nome: caixa => caixa.name || '',
+  },
+};
+export const canalDaMeta = caixa => {
+  const chave = chaveDoCanal(caixa);
+  const canal = DA_META[chave];
+  if (!canal) return null;
+  const { textos, icone, nome } = canal;
+  return { chave, textos, icone, perfil: nome(caixa) };
 };
 
 // Tira sinais de volta (`error_type`, `ja_era_canal`…) do endereço sem passar pelo roteador: a página de configurações

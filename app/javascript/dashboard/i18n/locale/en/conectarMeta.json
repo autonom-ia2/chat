@@ -154,6 +154,215 @@
           "TESTE": "the Direct test message did not arrive"
         }
       }
+    },
+    "FACEBOOK": {
+      "TITULO": "Connect your Page's messages",
+      "NADA_FOI_CRIADO": "Nothing was created.",
+      "ENTRAR_DE_NOVO": "Log in again",
+      "INICIO": {
+        "APOIO": "You log in to Facebook, confirm the Page and come back here. We set up the rest.",
+        "QUEM": "Log in with the Facebook of whoever manages the company Page.",
+        "PASSOS_NOME": "How it works",
+        "ABRE": "Facebook opens in another window.",
+        "MARQUE": "Check the company Page and tap Continue.",
+        "VOLTA": "You come back here and confirm the Page.",
+        "VER_LIBERA": "See what you allow",
+        "UMA_LINHA": "We only read and reply to the Page's messages. We post nothing and never see your password.",
+        "LIBERA": {
+          "TITULO": "What you allow",
+          "LER": "Read and reply to the messages that arrive on the Page",
+          "PAGINAS": "See the names of the Pages you manage",
+          "NAO_TITULO": "What we do not do",
+          "PESSOAIS": "We do not read your personal messages",
+          "PUBLICAR": "We do not post anything on the Page",
+          "SENHA": "We do not see your password"
+        },
+        "OUTRA": "Does someone else manage the Page?",
+        "OUTRA_TEXTO": "Ask them to log in here and do this step, or to give you access to the Page on Facebook.",
+        "BOTAO": "Log in to Facebook",
+        "ABRINDO": "Opening Facebook…"
+      },
+      "JANELA": {
+        "TELA": "Finish on Facebook",
+        "APOIO": "This screen moves on by itself when you finish there.",
+        "TITULO": "Facebook opened in another window",
+        "TEXTO": "Log in, check the company Page and tap Continue.",
+        "NAO_VE": "Can't see Facebook? It may be behind this window or in another tab."
+      },
+      "FECHOU": {
+        "TITULO": "Facebook closed before the end",
+        "TEXTO": "Open it again and go through to the end. If it never showed up, the browser blocked the window: look for the notice near the site address and choose allow.",
+        "BOTAO": "Open Facebook again",
+        "VOLTAR": "Back to the Pages"
+      },
+      "NAO_CARREGOU": {
+        "TITULO": "Facebook did not load on this screen",
+        "TEXTO": "Tap Load again. If that does not work, an ad blocker may be in the way: open this screen in another browser or on your phone.",
+        "BOTAO": "Load again"
+      },
+      "FALTOU": {
+        "APOIO": "Nothing was created. One option is missing on Facebook.",
+        "TITULO": "Messages were not allowed on Facebook",
+        "TEXTO": "Without it, the Page's messages do not arrive here. Log in again and leave every option on."
+      },
+      "BUSCANDO": {
+        "APOIO": "It takes a few seconds.",
+        "TITULO": "Looking for your Pages…",
+        "TEXTO": "You are already logged in to Facebook. Now just wait."
+      },
+      "NAO_BUSCOU": {
+        "TITULO": "We could not see your Pages",
+        "TEXTO": "Facebook did not answer. Check the internet and log in again: it is quicker now."
+      },
+      "NENHUMA": {
+        "TITULO": "Facebook did not show any Page",
+        "TEXTO": "See which one is your case:",
+        "DESMARCADA": "The Page was left unchecked.",
+        "DESMARCADA_TEXTO": "Log in again, tap Edit access and check the Page.",
+        "NAO_CUIDA": "This Facebook does not manage the Page.",
+        "NAO_CUIDA_TEXTO": "Ask whoever manages it to log in here.",
+        "SEM": "The company has no Page yet.",
+        "SEM_TEXTO": "Creating one is free.",
+        "CRIAR": "Create a Facebook Page"
+      },
+      "ESCOLHER": {
+        "TELA": "Choose the Page",
+        "TELA_UMA": "Confirm the Page",
+        "APOIO": "This is all that is left to connect.",
+        "APOIO_TODAS": "There is no new Page to connect with this Facebook.",
+        "QUAL": "Which Page will answer here?",
+        "QUAL_APOIO": "These are the Pages you allowed on Facebook.",
+        "UMA": "Is this the company Page?",
+        "UMA_APOIO": "It is the one you allowed on Facebook.",
+        "PROCURAR": "Search Pages",
+        "BUSCA_VAZIA": "No Page with that name.",
+        "JA_CANAL": "Already answers here",
+        "ABRIR_O_CANAL": "Open the channel",
+        "ABRIR_O_CANAL_DE": "Open the {pagina} channel",
+        "JA_ATENDE": "{pagina} already answers here",
+        "JA_ATENDE_TEXTO": "It was just connected. If you want, connect another Page.",
+        "TODAS": "Your Pages already answer here",
+        "NOME": "The channel takes the Page's name. You can change it later.",
+        "FALTA_ESCOLHER": "Check the company Page to continue.",
+        "CONECTAR": "Connect {pagina}",
+        "CONECTAR_SEM_NOME": "Connect the Page",
+        "NAO_E_ESTA": "Not this Page?",
+        "NAO_ACHOU": "Can't find the Page?",
+        "QUER_OUTRA": "Want to connect another Page?",
+        "SO_APARECEM": "Only the Pages you checked on Facebook show up here.",
+        "ESQUECEU": "Left it unchecked?",
+        "ESQUECEU_TEXTO": "Log in again, tap Edit access and check the Page.",
+        "DE_OUTRA_PESSOA": "Does someone else manage the Page?",
+        "DE_OUTRA_PESSOA_TEXTO": "Ask them to log in here, or to give you access to the Page on Facebook.",
+        "ENTRAR_DE_NOVO": "Log in again and check the Page"
+      },
+      "CONECTANDO": {
+        "TELA": "Connecting {pagina}",
+        "APOIO": "It takes a few seconds.",
+        "TITULO": "Connecting {pagina}…",
+        "TEXTO": "Do not close this screen. It moves on by itself."
+      },
+      "DEMORANDO": {
+        "TITULO": "Still connecting {pagina}…",
+        "TEXTO": "This is taking longer than usual. You can wait here: this screen moves on by itself."
+      },
+      "NAO_TERMINOU": {
+        "APOIO": "You do not need to log in to Facebook again.",
+        "TITULO": "{pagina} is not connected yet",
+        "TEXTO": "Facebook allowed it, but the connection did not finish here. Tap Try again. If it happens again, support solves it with you.",
+        "BOTAO": "Try again"
+      },
+      "FALTA_ABRIR": {
+        "APOIO": "All that is left is to choose who answers.",
+        "TEXTO": "The next screen did not open by itself. Tap Continue.",
+        "BOTAO": "Continue"
+      },
+      "LIMITE": {
+        "TITULO": "Your account reached the plan's channel limit",
+        "TEXTO": "To add another channel, change the plan in Billing.",
+        "TEXTO_SEM_ADMIN": "To add another channel, ask whoever manages the account to change the plan.",
+        "VER_PLANO": "See the plan",
+        "VER_CANAIS": "See channels"
+      },
+      "FORA": {
+        "APOIO": "Your other channels keep working.",
+        "TITULO": "Connecting Facebook is not available right now",
+        "TEXTO": "Support turns Facebook on for your account or tells you when it is back.",
+        "VOLTAR": "Back to channels"
+      },
+      "QUEM": {
+        "TITULO": "Who will answer for the Page?",
+        "TITULO_SO_EU": "For now, you answer for the Page",
+        "APOIO": "Only the people you check see and reply to {perfil}'s conversations.",
+        "APOIO_IA": "The AI agent replies. The people you check here see {perfil}'s conversations and can step in.",
+        "CONECTOU": "The {perfil} Page is connected",
+        "CONECTOU_TEXTO": "At the end, you check that messages are arriving.",
+        "NAO_E": "Not this Page?"
+      },
+      "TROCA": {
+        "TITULO": "Connect another Page?",
+        "TEXTO": "We will undo the connection of {perfil}, which has no conversations here yet. Then you log in to Facebook and check the right Page.",
+        "DICA": "On Facebook, tap {trocar} and check only the right Page.",
+        "TROCAR": "Edit access",
+        "BOTAO": "Undo the connection",
+        "FICAR": "Keep this one",
+        "DESFAZENDO": "Undoing the connection…",
+        "NAO_DESFEZ": "Could not undo the connection",
+        "NAO_DESFEZ_TEXTO": "{perfil} is still connected. Try again or ask support for help.",
+        "TENTAR": "Try again",
+        "TEM_CONVERSAS": "{perfil} already got conversations here",
+        "TEM_CONVERSAS_TEXTO": "To keep the conversations, support makes the switch for you.",
+        "FECHAR": "Close",
+        "TELA": "Let’s connect the right Page",
+        "TELA_APOIO": "{perfil} has no conversations here yet, so you can switch.",
+        "TELA_APOIO_SAIU": "All that is left is to log in to Facebook and check the Page.",
+        "SAINDO": "Undoing the connection of {perfil}…",
+        "SAINDO_TEXTO": "It takes a few seconds. Then just log in to Facebook.",
+        "DEMORANDO": "This is taking longer than usual. You can wait here: this screen moves on by itself.",
+        "AINDA": "The connection of {perfil} is still being undone",
+        "AINDA_TEXTO": "This is taking longer than usual. If you stay here, this screen moves on by itself when it is done.",
+        "AINDA_SAIR": "If you want to leave, that is fine: {perfil} leaves the list by itself. Then, in Service channels, connect the right Page.",
+        "DESFEITA": "Done, the connection was undone",
+        "DESFEITA_TEXTO": "Now log in to Facebook and choose the right Page."
+      },
+      "PRONTO": {
+        "TITULO": "Done. Your Page now answers here",
+        "APOIO": "The next Messenger messages arrive in Conversations.",
+        "PERFIL": "Page",
+        "CONFERIR": "To check",
+        "TESTE": "Ask someone else to open the {perfil} Page on Facebook, tap Send message and send a “hi”. It arrives in Conversations.",
+        "NAO_CHEGOU": "The “hi” did not arrive?",
+        "ESPERE": "Wait a minute: this screen tells you when it arrives. If it does not:",
+        "ESPERE_SEM_AVISO": "Wait a minute and look in Conversations. If it does not arrive:",
+        "DE_OUTRA_PESSOA": "Check that the “hi” came from someone else's Facebook, not yours, and ask them to send it again.",
+        "AINDA_NAO": "Still not there?",
+        "ESPERANDO": "This screen tells you on its own when the “hi” arrives.",
+        "CHEGOU": "The first Messenger message arrived",
+        "CHEGOU_NOVA": "A new Messenger message arrived",
+        "CHEGOU_TEXTO": "It is already in Conversations. The Page is answering through here.",
+        "APOIO_FALTA": "The Page is already connected.",
+        "INSTAGRAM_TITULO": "Connect Instagram too",
+        "INSTAGRAM_TEXTO": "Direct messages arrive here, along with the Page's."
+      },
+      "AJUDA": {
+        "ASSUNTO": "Help connecting Facebook on account {conta}",
+        "INTRO": "Hi! I need help connecting the Facebook Page.",
+        "PAGINA": "Page: {pagina}",
+        "MOTIVO": {
+          "FECHOU": "the Facebook window closes or does not show up",
+          "NAO_CARREGOU": "Facebook did not load on the screen",
+          "FALTOU": "Facebook did not allow the Page's messages",
+          "NAO_BUSCOU": "Facebook allowed it, but the list of Pages did not come",
+          "NENHUMA": "Facebook did not show any Page",
+          "NAO_TERMINOU": "Facebook allowed it, but the Page connection did not finish",
+          "FORA": "connecting Facebook is not available on my account",
+          "EQUIPE_NAO_CARREGOU": "I could not see the team to choose who answers",
+          "QUEM_ATENDE": "I could not save who answers on the channel",
+          "NAO_DESFEZ": "I could not undo the connection to connect another Page",
+          "PERFIL_ERRADO": "I connected the wrong Page, and the channel already has conversations",
+          "TESTE": "the Messenger test message did not arrive"
+        }
+      }
     }
   }
 }

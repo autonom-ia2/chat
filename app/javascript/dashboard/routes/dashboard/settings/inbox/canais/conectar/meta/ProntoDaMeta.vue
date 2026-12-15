@@ -1,7 +1,7 @@
 <script setup>
-// #3911 — o Pronto do Instagram: o que ficou ligado (o canal, o perfil e quem atende) e um botão principal só, "Ver as
-// conversas". Embaixo, o teste de verdade (alguém manda um "oi" no Direct) e, se ele não chegar, o caminho no aplicativo
-// que libera as mensagens para ferramentas conectadas, e o suporte. Sem ninguém marcado, a tela leva de volta a Quem
+// #3911 — o Pronto do Instagram e do Facebook: o que ficou ligado (o canal, o perfil ou a Página, e quem atende) e um botão
+// principal só, "Ver as conversas". Embaixo, o teste de verdade (alguém manda um "oi") e, se ele não chegar, o que conferir
+// (no Instagram, o caminho no aplicativo que libera as mensagens para ferramentas conectadas) e o suporte. Sem ninguém marcado, a tela leva de volta a Quem
 // atende. A tela fica olhando as conversas do canal: quando o "oi" chega, ela avisa sozinha; se nada chega em uns
 // minutos, abre sozinha o "não chegou" com o caminho no aplicativo.
 import { computed, ref, useId } from 'vue';
@@ -11,11 +11,13 @@ import MolduraDaJornada from '../MolduraDaJornada.vue';
 import AvisoDaJornada from '../AvisoDaJornada.vue';
 import BotaoDaJornada from '../BotaoDaJornada.vue';
 import PedirAjudaAEquipe from '../PedirAjudaAEquipe.vue';
-import { ROTAS, rotaDoPasso } from '../jornada';
-import { perfilDoInstagram } from './metaDaJornada';
+import { ROTAS, ehInstagram, rotaDoPasso } from '../jornada';
+import { canalDaMeta } from './metaDaJornada';
 import { useConsultaNaTela } from './useConsultaNaTela';
 import ConversationAPI from 'dashboard/api/inbox/conversation';
 import { useMapGetter } from 'dashboard/composables/store';
+import { useAccount } from 'dashboard/composables/useAccount';
+import { FEATURE_FLAGS } from 'dashboard/featureFlags';
 
 const props = defineProps({
   caixa: { type: Object, required: true },
@@ -25,15 +27,19 @@ const props = defineProps({
 
 const { t } = useI18n();
 const route = useRoute();
+const canal = computed(() => canalDaMeta(props.caixa));
+const perfil = computed(() => canal.value.perfil);
+const instagram = computed(() => canal.value.chave === 'instagram');
 // eslint-disable-next-line @intlify/vue-i18n/no-dynamic-keys
-const ti = (chave, valores) => t(`CONECTAR_META.INSTAGRAM.${chave}`, valores);
+const ti = (chave, valores) => t(`${canal.value.textos}.${chave}`, valores);
 // eslint-disable-next-line @intlify/vue-i18n/no-dynamic-keys
 const tk = chave => t(`CANAIS_DE_ATENDIMENTO.CONECTAR.PRONTO.${chave}`);
 
-const perfil = computed(() => perfilDoInstagram(props.caixa));
 // O nome do canal nasce do perfil: quando são o mesmo, o resumo mostra só o perfil.
 const mostraCanal = computed(
-  () => props.caixa.name && `@${props.caixa.name}` !== perfil.value
+  () =>
+    props.caixa.name &&
+    ![props.caixa.name, `@${props.caixa.name}`].includes(perfil.value)
 );
 const naoChegouAberto = ref(false);
 const idNaoChegou = useId();
@@ -92,12 +98,44 @@ const outroCanal = computed(() => ({
   name: 'settings_inbox_new',
   params: { accountId: route.params.accountId },
 }));
+// Quem conectou a Página costuma ter o Instagram da mesma empresa: o Pronto do Facebook leva até ele, quando a conta pode
+// conectar e ainda não tem nenhum. Nos outros casos, o passo opcional é ajustar o canal.
+const { isMetaInboxCreationDisabled, isCloudFeatureEnabled } = useAccount();
+const getInboxes = useMapGetter('inboxes/getInboxes');
+const faltaOInstagram = computed(
+  () =>
+    !instagram.value &&
+    !isMetaInboxCreationDisabled.value &&
+    isCloudFeatureEnabled(FEATURE_FLAGS.CHANNEL_INSTAGRAM) &&
+    !!window.chatwootConfig?.instagramAppId &&
+    !(getInboxes.value || []).some(ehInstagram)
+);
+const seQuiser = computed(() =>
+  faltaOInstagram.value
+    ? {
+        chave: 'instagram',
+        icone: 'i-ri-instagram-line',
+        para: {
+          name: 'settings_inboxes_page_channel',
+          params: { accountId: route.params.accountId, sub_page: 'instagram' },
+        },
+        titulo: ti('PRONTO.INSTAGRAM_TITULO'),
+        texto: ti('PRONTO.INSTAGRAM_TEXTO'),
+      }
+    : {
+        chave: 'ajustar',
+        icone: 'i-lucide-sliders-horizontal',
+        para: configuracoes.value,
+        titulo: tk('PROXIMOS.AJUSTAR.TITULO'),
+        texto: tk('PROXIMOS.AJUSTAR.TEXTO'),
+      }
+);
 </script>
 
 <template>
   <MolduraDaJornada
     :passo="semEquipe ? 3 : 4"
-    canal="instagram"
+    :canal="canal.chave"
     :titulo="semEquipe ? tk('SEM_EQUIPE.TITULO') : ti('PRONTO.TITULO')"
     :pendentes="semEquipe ? [2] : []"
   >
@@ -106,7 +144,7 @@ const outroCanal = computed(() => ({
     </template>
 
     <section
-      data-pronto-do-instagram
+      data-pronto-da-meta
       class="flex flex-col gap-6 p-5 shadow-sm rounded-3xl bg-n-solid-1 ring-1 ring-inset ring-n-weak sm:p-8"
     >
       <AvisoDaJornada
@@ -252,6 +290,7 @@ const outroCanal = computed(() => ({
             {{ ti(olhando ? 'PRONTO.ESPERE' : 'PRONTO.ESPERE_SEM_AVISO') }}
           </p>
           <ol
+            v-if="instagram"
             class="flex flex-col gap-2 p-0 m-0 text-base leading-relaxed list-decimal ps-6 text-n-slate-12"
           >
             <li>
@@ -285,11 +324,14 @@ const outroCanal = computed(() => ({
             </li>
             <li>{{ ti('PRONTO.DE_NOVO') }}</li>
           </ol>
+          <p v-else class="m-0 text-base leading-relaxed text-n-slate-12">
+            {{ ti('PRONTO.DE_OUTRA_PESSOA') }}
+          </p>
           <p class="m-0 text-base leading-relaxed text-n-slate-12">
             {{ ti('PRONTO.AINDA_NAO') }}
           </p>
           <PedirAjudaAEquipe
-            prefixo="CONECTAR_META.INSTAGRAM.AJUDA"
+            :prefixo="`${canal.textos}.AJUDA`"
             motivo="TESTE"
             :caixa="caixa"
             discreto
@@ -302,20 +344,21 @@ const outroCanal = computed(() => ({
           {{ tk('SE_QUISER') }}
         </p>
         <router-link
-          :to="configuracoes"
-          data-ajustar
+          :to="seQuiser.para"
+          :data-se-quiser="seQuiser.chave"
           class="flex items-start gap-3 p-4 transition rounded-2xl bg-n-alpha-1 hover:bg-n-alpha-2 focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-n-blue-11 sm:max-w-md"
         >
           <span
-            class="i-lucide-sliders-horizontal size-5 shrink-0 text-n-slate-11 mt-0.5"
+            class="size-5 shrink-0 text-n-slate-11 mt-0.5"
+            :class="seQuiser.icone"
             aria-hidden="true"
           />
           <span class="flex flex-col gap-1">
             <span class="text-base font-semibold text-n-slate-12">
-              {{ tk('PROXIMOS.AJUSTAR.TITULO') }}
+              {{ seQuiser.titulo }}
             </span>
             <span class="text-base text-n-slate-11">
-              {{ tk('PROXIMOS.AJUSTAR.TEXTO') }}
+              {{ seQuiser.texto }}
             </span>
           </span>
           <span

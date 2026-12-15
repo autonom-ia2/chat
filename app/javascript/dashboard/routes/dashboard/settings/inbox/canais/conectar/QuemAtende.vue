@@ -24,15 +24,15 @@ import { ROTAS, rotaDoPasso } from './jornada';
 import { esquecerLogin } from './email/emailDaJornada';
 import { ondeFoiVisto, vistoNoMesmoSite } from './site/enderecoDoSite';
 import { useSinalDoSite } from './site/useSinalDoSite';
-import ConectouNoInstagram from './meta/ConectouNoInstagram.vue';
-import DesfazendoInstagram from './meta/DesfazendoInstagram.vue';
+import ConectouNaMeta from './meta/ConectouNaMeta.vue';
+import DesfazendoNaMeta from './meta/DesfazendoNaMeta.vue';
 import {
   canalSaindo,
   liberarCanal,
   ocuparCanal,
   pedidoNoCanal,
 } from './meta/canalSaindo';
-import { perfilDoInstagram } from './meta/metaDaJornada';
+import { canalDaMeta } from './meta/metaDaJornada';
 
 const { t } = useI18n();
 const route = useRoute();
@@ -155,16 +155,15 @@ const canal = computed(() => nomeEEndereco(caixa.value));
 // #3793 PR 5: no e-mail, os textos falam do e-mail, não do número.
 // eslint-disable-next-line @intlify/vue-i18n/no-dynamic-keys
 const te = chave => t(`CONECTAR_EMAIL.QUEM.${chave}`);
-// #3911: no Instagram, os textos falam do perfil (o @), e o pedido de ajuda é o do Instagram.
-const instagram = computed(() => chaveDoCanal.value === 'instagram');
-const ti = (texto, valores) =>
+// #3911: no Instagram e no Facebook, os textos falam do perfil (o @) ou da Página, e o pedido de ajuda é o deles.
+const daMeta = computed(() => canalDaMeta(caixa.value));
+const tm = (texto, valores) =>
   // eslint-disable-next-line @intlify/vue-i18n/no-dynamic-keys
-  t(`CONECTAR_META.INSTAGRAM.QUEM.${texto}`, valores);
-const perfil = computed(() => perfilDoInstagram(caixa.value));
-// O perfil errado que está sendo desfeito: a espera toma o lugar da tela, mesmo depois de o canal sumir da loja.
+  t(`${daMeta.value.textos}.QUEM.${texto}`, valores);
+// O perfil ou a Página errada que está sendo desfeita: a espera toma o lugar da tela, mesmo depois de o canal sumir da loja.
 const saindo = computed(() => canalSaindo(inboxId.value));
 const prefixoDaAjuda = computed(() =>
-  instagram.value ? 'CONECTAR_META.INSTAGRAM.AJUDA' : ''
+  daMeta.value ? `${daMeta.value.textos}.AJUDA` : ''
 );
 
 // #3910: no chat do site, os textos falam do site; o chat no ar (visto ou, pela pessoa, "estou vendo o botão") vira uma
@@ -183,13 +182,13 @@ useSinalDoSite(() => caixa.value?.id, {
 });
 const pendentes = computed(() => {
   if (site.value) return siteNoAr.value ? [] : [1];
-  if (instagram.value) return [];
+  if (daMeta.value) return [];
   return email.value || conexao.value === 'conectado' ? [] : [1];
 });
 
 const titulo = computed(() => {
   if (site.value) return soEu.value ? ts('TITULO_SO_EU') : ts('TITULO');
-  if (instagram.value) return soEu.value ? ti('TITULO_SO_EU') : ti('TITULO');
+  if (daMeta.value) return soEu.value ? tm('TITULO_SO_EU') : tm('TITULO');
   if (soEu.value) return email.value ? te('TITULO_SO_EU') : tk('TITULO_SO_EU');
   if (comIa.value) return tk('TITULO_IA');
   return email.value ? te('TITULO') : tk('TITULO');
@@ -198,8 +197,10 @@ const apoio = computed(() => {
   // #3837: sozinha, o título e a linha da pessoa já dizem tudo; o apoio repetia.
   if (soEu.value) return '';
   if (site.value) return ts('APOIO');
-  if (instagram.value)
-    return ti(comIa.value ? 'APOIO_IA' : 'APOIO', { perfil: perfil.value });
+  if (daMeta.value)
+    return tm(comIa.value ? 'APOIO_IA' : 'APOIO', {
+      perfil: daMeta.value.perfil,
+    });
   if (email.value) return comIa.value ? te('APOIO_IA') : te('APOIO');
   return comIa.value ? tk('APOIO_IA') : tk('APOIO');
 });
@@ -219,7 +220,7 @@ const faltaSoAbrir = computed(
 );
 const online = useOnline();
 const abrindo = computed(() => pedidoNoCanal(inboxId.value) === 'abrindo');
-// Abrir o Pronto com a página inteira ocupa o canal: nem outro toque, nem o desfazer do Instagram entram no meio. Solta
+// Abrir o Pronto com a página inteira ocupa o canal: nem outro toque, nem o desfazer do Instagram e do Facebook entram no meio. Solta
 // também se a página não sair: a pessoa cancelou a saída (o painel pergunta durante uma ligação) ou parou a carga, e voltar
 // pelo navegador pode devolver esta página como estava.
 const ESPERA_DA_ABERTURA = 10 * 1000;
@@ -279,7 +280,7 @@ const salvar = async () => {
 </script>
 
 <template>
-  <DesfazendoInstagram v-if="saindo" :saindo="saindo" />
+  <DesfazendoNaMeta v-if="saindo" :saindo="saindo" />
   <SemCanal
     v-else-if="!caixa"
     :passo="2"
@@ -300,7 +301,7 @@ const salvar = async () => {
   >
     <template #apoio>
       <p v-if="apoio">{{ apoio }}</p>
-      <p v-if="!instagram" data-canal-da-jornada>
+      <p v-if="!daMeta" data-canal-da-jornada>
         {{
           $t('CANAIS_DE_ATENDIMENTO.CONECTAR.APOIO_CANAL', { nome: canal.nome })
         }}
@@ -362,8 +363,8 @@ const salvar = async () => {
         :titulo="te('CONECTOU.TITULO')"
         :texto="te('CONECTOU.TEXTO')"
       />
-      <ConectouNoInstagram
-        v-else-if="carga !== 'falhou' && instagram"
+      <ConectouNaMeta
+        v-else-if="carga !== 'falhou' && daMeta"
         :caixa="caixa"
         :ocupado="ocupado || carga !== 'pronta'"
       />

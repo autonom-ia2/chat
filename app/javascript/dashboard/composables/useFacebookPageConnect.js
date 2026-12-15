@@ -48,26 +48,58 @@ export function useFacebookPageConnect() {
     return sdkSetupPromise;
   };
 
-  // FB.login never rejects; resolve the user access token on success and null
-  // for any other status (closed popup, not_authorized, unknown). It runs right
-  // in the click, so the popup keeps the gesture; without an app it would never
+  // FB.login never rejects; resolve the auth response on success and null for
+  // any other status (closed popup, not_authorized, unknown). It runs right in
+  // the click, so the popup keeps the gesture; without an app it would never
   // call back, so it refuses first.
-  const login = (extraScopes = []) => {
+  const openLogin = options => {
     if (!window.chatwootConfig?.fbAppId) {
       return Promise.reject(notConfiguredError());
     }
     return new Promise(resolve => {
       window.FB.login(
-        response => {
+        ({ status, authResponse }) =>
           resolve(
-            response.status === 'connected'
-              ? response.authResponse?.accessToken || null
+            status === 'connected' && authResponse?.accessToken
+              ? authResponse
               : null
-          );
-        },
-        { scope: buildFacebookLoginScopes({ extraScopes }) }
+          ),
+        options
       );
     });
+  };
+
+  const login = async (extraScopes = []) => {
+    const auth = await openLogin({
+      scope: buildFacebookLoginScopes({ extraScopes }),
+    });
+    return auth?.accessToken || null;
+  };
+
+  // #3911: also tells which permissions the person granted (null when Facebook
+  // does not say), so the screen can stop before creating a channel that would
+  // never get messages. `askAgain` reopens what was declined or left unchecked.
+  const loginWithPermissions = async ({ askAgain = false } = {}) => {
+    const auth = await openLogin({
+      scope: buildFacebookLoginScopes(),
+      return_scopes: true,
+      ...(askAgain ? { auth_type: 'rerequest' } : {}),
+    });
+    if (!auth) return null;
+    return {
+      token: auth.accessToken,
+      granted: auth.grantedScopes ? auth.grantedScopes.split(',') : null,
+    };
+  };
+
+  const fetchPages = async token => {
+    const response = await ChannelApi.fetchFacebookPages(
+      token,
+      accountId.value
+    );
+    const { page_details: pages, user_access_token: userAccessToken } =
+      response.data.data;
+    return { userAccessToken, pages };
   };
 
   // Resolves { userAccessToken, pages } on success, null when the user cancels,
@@ -81,13 +113,7 @@ export function useFacebookPageConnect() {
       const token = await login();
       if (!token) return null;
 
-      const response = await ChannelApi.fetchFacebookPages(
-        token,
-        accountId.value
-      );
-      const { page_details: pages, user_access_token: userAccessToken } =
-        response.data.data;
-      return { userAccessToken, pages };
+      return await fetchPages(token);
     } finally {
       isAuthenticating.value = false;
     }
@@ -95,5 +121,12 @@ export function useFacebookPageConnect() {
 
   // Reauthorizing a page that already has an inbox only needs the user token
   // (Your posts #2199 asks read_insights on top of the page scopes).
-  return { isAuthenticating, preloadSdk, login, loginAndFetchPages };
+  return {
+    isAuthenticating,
+    preloadSdk,
+    login,
+    loginWithPermissions,
+    fetchPages,
+    loginAndFetchPages,
+  };
 }

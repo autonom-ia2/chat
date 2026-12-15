@@ -1,7 +1,7 @@
 <script setup>
-// #3911 — em Quem atende, o aviso verde "O @perfil conectou" e, para quem entrou com o perfil errado, "Não é este
-// perfil?". A janela explica o que acontece: desfaz o canal que acabou de nascer e abre o Instagram de novo, com a dica
-// de "Trocar de conta" (o login já pede a entrada de novo, mas o aplicativo pode entrar sozinho no último perfil).
+// #3911 — em Quem atende, o aviso verde "O @perfil conectou" (ou "A Página X conectou") e, para quem entrou com o errado,
+// "Não é este perfil?". A janela explica o que acontece: desfaz o canal que acabou de nascer e leva ao Instagram ou ao
+// Facebook de novo, com a dica do que tocar lá para trocar ("Trocar de conta", "Editar acesso").
 // Só desfaz canal sem conversas, e só o administrador (o único que vê todas): com conversas, o link leva ao suporte em
 // vez de apagar. Com a equipe carregando ou com outro pedido no canal (`ocupado`), o link espera: senão a tela seguiria ao
 // Pronto de um canal que está sendo apagado. Pedido aceito, o canal fica marcado como saindo e a espera é de Quem atende
@@ -21,7 +21,7 @@ import {
   ocuparCanal,
   pedidoNoCanal,
 } from './canalSaindo';
-import { perfilDoInstagram } from './metaDaJornada';
+import { canalDaMeta } from './metaDaJornada';
 
 const props = defineProps({
   caixa: { type: Object, required: true },
@@ -29,11 +29,11 @@ const props = defineProps({
 });
 
 const { t } = useI18n();
+const canal = computed(() => canalDaMeta(props.caixa));
+const perfil = computed(() => canal.value.perfil);
 // eslint-disable-next-line @intlify/vue-i18n/no-dynamic-keys
-const ti = (chave, valores) => t(`CONECTAR_META.INSTAGRAM.${chave}`, valores);
-const AJUDA = 'CONECTAR_META.INSTAGRAM.AJUDA';
-
-const perfil = computed(() => perfilDoInstagram(props.caixa));
+const ti = (chave, valores) => t(`${canal.value.textos}.${chave}`, valores);
+const ajuda = computed(() => `${canal.value.textos}.AJUDA`);
 // A contagem de conversas só vale para quem vê todas: o administrador. Quem apaga canais por uma função personalizada
 // pode não ver as conversas deste canal, e a conta daria zero; para essa pessoa, o link não aparece.
 const papel = useMapGetter('getCurrentRole');
@@ -132,7 +132,7 @@ const desfazer = async () => {
         </p>
         <div class="flex flex-col gap-2 sm:flex-row sm:flex-wrap">
           <PedirAjudaAEquipe
-            :prefixo="AJUDA"
+            :prefixo="ajuda"
             motivo="PERFIL_ERRADO"
             :caixa="caixa"
             principal
@@ -154,7 +154,7 @@ const desfazer = async () => {
         </p>
         <I18nT
           v-if="passo !== 'nao-desfez'"
-          keypath="CONECTAR_META.INSTAGRAM.TROCA.DICA"
+          :keypath="`${canal.textos}.TROCA.DICA`"
           tag="p"
           class="m-0 text-base leading-relaxed text-n-slate-12"
         >
@@ -173,7 +173,7 @@ const desfazer = async () => {
         <div class="flex flex-col gap-2 sm:flex-row sm:flex-wrap">
           <BotaoDaJornada
             data-desfazer
-            icone="i-ri-instagram-line"
+            :icone="canal.icone"
             :carregando="passo === 'desfazendo'"
             :rotulo="
               passo === 'desfazendo'
@@ -186,7 +186,7 @@ const desfazer = async () => {
           />
           <PedirAjudaAEquipe
             v-if="passo === 'nao-desfez'"
-            :prefixo="AJUDA"
+            :prefixo="ajuda"
             motivo="NAO_DESFEZ"
             :caixa="caixa"
             discreto

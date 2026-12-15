@@ -118,7 +118,7 @@ describe('QuemAtende', () => {
       },
     ];
     const wrapper = await montar({
-      ConectouNoInstagram: {
+      ConectouNaMeta: {
         props: ['caixa'],
         template: '<p data-conectou-no-instagram>{{ caixa.provider_name }}</p>',
       },
@@ -132,6 +132,16 @@ describe('QuemAtende', () => {
     expect(wrapper.find('[data-passo="falta"]').exists()).toBe(false);
   });
 
+  it('Facebook: fala da Página', async () => {
+    estado.caixas = [
+      { id: 42, name: 'Loja Exemplo', channel_type: 'Channel::FacebookPage' },
+    ];
+    const wrapper = await montar({ ConectouNaMeta: true });
+    expect(wrapper.find('h1').text()).toBe('Quem vai atender pela Página?');
+    expect(wrapper.text()).toContain('as conversas da Página Loja Exemplo');
+    expect(wrapper.find('[data-canal-da-jornada]').exists()).toBe(false);
+  });
+
   it('Instagram saindo: a espera toma o lugar da tela, sem deixar salvar, mesmo depois de o canal sumir da loja', async () => {
     const instagram = {
       id: 42,
@@ -142,7 +152,7 @@ describe('QuemAtende', () => {
     estado.caixas = [instagram];
     marcarCanalSaindo(instagram);
     const espera = {
-      DesfazendoInstagram: {
+      DesfazendoNaMeta: {
         props: ['saindo'],
         template: '<p data-espera>{{ saindo.caixa.provider_name }}</p>',
       },
@@ -266,8 +276,8 @@ describe('QuemAtende', () => {
         expect(replace).not.toHaveBeenCalled();
         resposta().apagou({});
         await flushPromises();
-        expect(outra.find('[data-desfazendo-instagram]').exists()).toBe(true);
-        expect(uma.find('[data-desfazendo-instagram]').exists()).toBe(true);
+        expect(outra.find('[data-desfazendo-na-meta]').exists()).toBe(true);
+        expect(uma.find('[data-desfazendo-na-meta]').exists()).toBe(true);
       });
 
       it('o desfazer falhou numa: a outra volta a salvar', async () => {

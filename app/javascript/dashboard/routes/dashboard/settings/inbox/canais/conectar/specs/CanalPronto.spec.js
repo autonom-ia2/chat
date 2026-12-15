@@ -75,13 +75,13 @@ describe('CanalPronto', () => {
       { id: 42, name: 'lojaexemplo', channel_type: 'Channel::Instagram' },
     ];
     const wrapper = await montar({
-      ProntoDoInstagram: {
+      ProntoDaMeta: {
         props: ['caixa', 'quemAtende', 'semEquipe'],
         template:
-          '<section data-pronto-do-instagram :data-sem-equipe="String(semEquipe)">{{ quemAtende }}</section>',
+          '<section data-pronto-da-meta :data-sem-equipe="String(semEquipe)">{{ quemAtende }}</section>',
       },
     });
-    const pronto = wrapper.find('[data-pronto-do-instagram]');
+    const pronto = wrapper.find('[data-pronto-da-meta]');
     expect(pronto.text()).toBe('Você e Bruno Lima');
     expect(pronto.attributes('data-sem-equipe')).toBe('false');
     expect(wrapper.find('[data-resumo]').exists()).toBe(false);

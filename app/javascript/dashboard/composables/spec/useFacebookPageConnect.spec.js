@@ -178,6 +178,41 @@ describe('useFacebookPageConnect', () => {
     }
   );
 
+  // #3911: the screen needs to know what was granted before it creates a channel.
+  it('tells which permissions were granted, and asks again for the declined ones', async () => {
+    stubLogin({
+      ...connected,
+      authResponse: {
+        accessToken: 'user-token',
+        grantedScopes: 'pages_show_list,pages_messaging',
+      },
+    });
+    const { loginWithPermissions } = useFacebookPageConnect();
+
+    await expect(loginWithPermissions()).resolves.toEqual({
+      token: 'user-token',
+      granted: ['pages_show_list', 'pages_messaging'],
+    });
+    expect(window.FB.login.mock.calls[0][1]).toMatchObject({
+      return_scopes: true,
+    });
+    expect(window.FB.login.mock.calls[0][1].auth_type).toBeUndefined();
+
+    await loginWithPermissions({ askAgain: true });
+    expect(window.FB.login.mock.calls[1][1].auth_type).toBe('rerequest');
+  });
+
+  it('does not guess the permissions when Facebook leaves them out', async () => {
+    const { loginWithPermissions } = useFacebookPageConnect();
+
+    await expect(loginWithPermissions()).resolves.toEqual({
+      token: 'user-token',
+      granted: null,
+    });
+    stubLogin({ status: 'unknown' });
+    await expect(loginWithPermissions()).resolves.toBeNull();
+  });
+
   it('opens the login right away, without waiting for the SDK', async () => {
     const pending = createDeferred();
     setupFacebookSdk.mockReturnValue(pending.promise);
