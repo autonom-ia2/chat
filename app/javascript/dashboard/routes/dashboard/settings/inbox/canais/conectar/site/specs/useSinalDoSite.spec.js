@@ -1,3 +1,4 @@
+/* eslint-disable vue/one-component-per-file -- as telas de mentira do keep-alive vivem aqui */
 import { KeepAlive, defineComponent, h, nextTick, ref } from 'vue';
 import { mount } from '@vue/test-utils';
 import { INTERVALO_DO_SINAL, useSinalDoSite } from '../useSinalDoSite';

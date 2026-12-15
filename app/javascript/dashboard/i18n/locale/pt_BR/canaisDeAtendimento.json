@@ -1012,6 +1012,7 @@
         }
       },
       "SITE": {
+        "SEPARADOR": "·",
         "TITULO": "Vamos colocar um chat no seu site",
         "APOIO": "Leva uns dois minutos. Quem visitar o seu site fala com vocês por um botão no canto da tela.",
         "PERGUNTA": "Qual é o endereço do seu site?",
@@ -1182,7 +1183,6 @@
           "SITE_CRIADO": "Chat criado",
           "MANDAR_DE_NOVO": "Mandar de novo",
           "QUEM": "Quem atende",
-          "VER_CONVERSAS": "Ver as conversas",
           "SE_QUISER": "Se quiser",
           "TESTAR": "Testar: abra o seu site e mande um oi pelo chat",
           "APARENCIA": "Deixar o chat com a cara da sua empresa (cor, saudação, perguntas)",

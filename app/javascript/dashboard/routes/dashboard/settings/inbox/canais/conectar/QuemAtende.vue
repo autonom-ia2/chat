@@ -261,7 +261,9 @@ const salvar = async () => {
         <span class="flex flex-wrap gap-x-1.5">
           <b class="font-semibold">{{ ts('NO_SITE') }}</b>
           <template v-if="siteVisto">
-            <span aria-hidden="true" class="hidden sm:inline">·</span>
+            <span aria-hidden="true" class="hidden sm:inline">{{
+              $t('CANAIS_DE_ATENDIMENTO.CONECTAR.SITE.SEPARADOR')
+            }}</span>
             <span class="break-all text-n-slate-11">
               {{ ts('VISTO_EM', { site: ondeFoiVisto(caixa) }) }}
             </span>

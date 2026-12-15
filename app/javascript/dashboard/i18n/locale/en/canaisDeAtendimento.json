@@ -1012,6 +1012,7 @@
         }
       },
       "SITE": {
+        "SEPARADOR": "·",
         "TITULO": "Let's put a chat on your website",
         "APOIO": "It takes about two minutes. Visitors to your website talk to you through a button in the corner of the screen.",
         "PERGUNTA": "What is your website address?",
@@ -1182,7 +1183,6 @@
           "SITE_CRIADO": "Chat created",
           "MANDAR_DE_NOVO": "Send again",
           "QUEM": "Who answers",
-          "VER_CONVERSAS": "See the conversations",
           "SE_QUISER": "If you want",
           "TESTAR": "Test: open your website and send a hi through the chat",
           "APARENCIA": "Make the chat look like your business (color, greeting, questions)",

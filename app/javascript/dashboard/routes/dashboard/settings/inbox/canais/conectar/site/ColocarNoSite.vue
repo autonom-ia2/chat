@@ -47,6 +47,7 @@ const tm = (chave, valores) =>
   // eslint-disable-next-line @intlify/vue-i18n/no-dynamic-keys
   t(`CANAIS_DE_ATENDIMENTO.CANAL.SITE.MANDAR.${chave}`, valores);
 
+const TRECHO = 'px-1.5 py-0.5 font-mono text-sm rounded-md bg-n-alpha-2';
 // O link: um botão com cara de link, com 44 px para o dedo.
 const ELO =
   'inline-flex items-center gap-1.5 px-1 -mx-1 text-base font-semibold underline rounded-lg text-start min-h-11 underline-offset-4 text-n-blue-11 hover:text-n-blue-12 focus-visible:outline focus-visible:outline-2 focus-visible:outline-n-blue-11';
@@ -405,7 +406,9 @@ const esperando = computed(() => modo.value === 'MANDAR' && !!mandou.value);
             >
               {{ tm('POR_EMAIL') }}
             </button>
-            <span aria-hidden="true">·</span>
+            <span aria-hidden="true">{{
+              $t('CANAIS_DE_ATENDIMENTO.CONECTAR.SITE.SEPARADOR')
+            }}</span>
             <button
               type="button"
               data-copiar-codigo
@@ -532,10 +535,7 @@ const esperando = computed(() => modo.value === 'MANDAR' && !!mandou.value);
                     </b>
                   </template>
                   <template #fimDaPagina>
-                    <code
-                      class="px-1.5 py-0.5 font-mono text-sm rounded-md bg-n-alpha-2"
-                      >{{ FIM_DA_PAGINA }}</code
-                    >
+                    <code :class="TRECHO">{{ FIM_DA_PAGINA }}</code>
                   </template>
                 </I18nT>
               </span>
@@ -592,8 +592,7 @@ const esperando = computed(() => modo.value === 'MANDAR' && !!mandou.value);
             :aria-label="tk('NAO_COPIOU.ROTULO_DO_CODIGO')"
             tabindex="0"
             class="p-4 m-0 overflow-x-auto text-xs leading-relaxed rounded-xl select-all bg-n-alpha-2 text-n-slate-12"
-            >{{ codigo }}</pre
-          >
+          ><code>{{ codigo }}</code></pre>
           <template v-if="copia === 'COPIADO'">
             <AvisoDaJornada
               v-if="naoApareceu"
@@ -679,7 +678,9 @@ const esperando = computed(() => modo.value === 'MANDAR' && !!mandou.value);
                       : tm('COPIAR_MENSAGEM')
                   }}
                 </button>
-                <span aria-hidden="true" class="hidden sm:inline">·</span>
+                <span aria-hidden="true" class="hidden sm:inline">{{
+                  $t('CANAIS_DE_ATENDIMENTO.CONECTAR.SITE.SEPARADOR')
+                }}</span>
                 <button
                   type="button"
                   data-mandar-de-novo

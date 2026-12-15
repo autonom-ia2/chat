@@ -411,7 +411,9 @@ const paraAEscolha = computed(() => ({
           <b class="font-semibold break-words text-n-slate-12">
             {{ nomeDaEmpresa }}
           </b>
-          <span aria-hidden="true">·</span>
+          <span aria-hidden="true">{{
+            $t('CANAIS_DE_ATENDIMENTO.CONECTAR.SITE.SEPARADOR')
+          }}</span>
           <button
             type="button"
             data-mudar-nome
