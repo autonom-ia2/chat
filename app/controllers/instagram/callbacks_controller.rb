@@ -41,11 +41,13 @@ class Instagram::CallbacksController < ApplicationController
     return redirect_to app_onboarding_inbox_setup_url(account_id: account_id) if return_to == 'onboarding'
     return redirect_to meta_ads_return_path(inbox) if return_to == 'meta_ads'
 
-    if already_exists
-      redirect_to app_instagram_inbox_settings_url(account_id: account_id, inbox_id: inbox.id, **ja_era_canal)
-    else
-      redirect_to app_instagram_inbox_agents_url(account_id: account_id, inbox_id: inbox.id)
-    end
+    redirect_to inbox_return_url(inbox, already_exists)
+  end
+
+  def inbox_return_url(inbox, already_exists)
+    return app_instagram_inbox_agents_url(account_id: account_id, inbox_id: inbox.id) unless already_exists
+
+    app_instagram_inbox_settings_url(account_id: account_id, inbox_id: inbox.id, **ja_era_canal)
   end
 
   # Handle all errors that might occur during authorization

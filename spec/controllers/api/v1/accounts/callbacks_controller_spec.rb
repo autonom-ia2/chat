@@ -171,7 +171,7 @@ RSpec.describe 'Callbacks API', type: :request do
       end
 
       it 'answers nao_criou instead of a 500 when creating the channel fails, and still tracks the error (#3911)' do
-        allow(Avatar::AvatarFromUrlJob).to receive(:perform_later).and_raise(StandardError, 'falha ao criar')
+        allow(koala_api).to receive(:get_object).with('me', { fields: 'id' }).and_raise(StandardError, 'falha ao criar')
         allow(ChatwootExceptionTracker).to receive(:new).and_call_original
 
         expect do
@@ -184,6 +184,27 @@ RSpec.describe 'Callbacks API', type: :request do
         expect(response).to have_http_status(:unprocessable_entity)
         expect(response.parsed_body).to eq('error_code' => 'nao_criou')
         expect(ChatwootExceptionTracker).to have_received(:new).with(an_instance_of(StandardError))
+      end
+
+      it 'keeps the channel and the success response when only the page photo fails to enqueue (#3911)' do
+        # A fila que falha ao receber o job da foto (depois do commit), sem mexer nos outros jobs.
+        allow(ActiveJob::Base.queue_adapter).to receive(:enqueue).and_wrap_original do |original, job|
+          raise StandardError, 'fila fora' if job.is_a?(Avatar::AvatarFromUrlJob)
+
+          original.call(job)
+        end
+
+        expect do
+          post "/api/v1/accounts/#{account.id}/callbacks/register_facebook_page",
+               headers: admin.create_new_auth_token,
+               params: valid_params,
+               as: :json
+        end.to change(Channel::FacebookPage, :count).by(1)
+
+        expect(response).to have_http_status(:ok)
+        expect(response.parsed_body['name']).to eq('Test Inbox')
+        expect(ActiveJob::Base.queue_adapter).to have_received(:enqueue)
+          .with(an_instance_of(Avatar::AvatarFromUrlJob))
       end
 
       it 'registers a new facebook page with avatar on redirect' do
