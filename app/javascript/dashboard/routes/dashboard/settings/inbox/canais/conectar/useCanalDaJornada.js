@@ -5,12 +5,11 @@ import { computed, onMounted, ref, watchEffect } from 'vue';
 import { useRoute, useRouter } from 'vue-router';
 import { useStore, useMapGetter } from 'dashboard/composables/store';
 import {
-  FLAG_DO_CELULAR,
-  FLAG_DO_EMAIL,
-  FLAG_DO_OFICIAL,
+  FLAG_POR_CANAL,
+  chaveDoCanal,
   ehDoOficial,
   ehEmail,
-  useConectarWhatsappNovo,
+  useFlagLigada,
 } from './jornada';
 
 export const useCanalDaJornada = () => {
@@ -41,14 +40,11 @@ export const useCanalDaJornada = () => {
   });
 
   const getAccount = useMapGetter('accounts/getAccount');
-  const doCelular = useConectarWhatsappNovo(FLAG_DO_CELULAR);
-  const doOficial = useConectarWhatsappNovo(FLAG_DO_OFICIAL);
-  const doEmail = useConectarWhatsappNovo(FLAG_DO_EMAIL);
-  // A flag do tipo do canal. Enquanto o canal não chega, não decide: a outra flag tiraria a pessoa da tela à toa.
-  const nova = computed(() => {
-    if (ehEmail(caixa.value)) return doEmail.value;
-    return ehDoOficial(caixa.value) ? doOficial.value : doCelular.value;
-  });
+  const ligada = useFlagLigada();
+  // A chave do canal (#3910: o mapa `FLAG_POR_CANAL`) e a flag dela. Enquanto o canal não chega, não decide: a flag de
+  // outro canal tiraria a pessoa da tela à toa.
+  const chave = computed(() => chaveDoCanal(caixa.value));
+  const nova = computed(() => ligada(FLAG_POR_CANAL[chave.value]));
   watchEffect(() => {
     const decide = caixa.value || !buscando.value;
     if (getAccount.value(accountId.value)?.features && decide && !nova.value) {
@@ -70,6 +66,7 @@ export const useCanalDaJornada = () => {
   const email = computed(() => ehEmail(caixa.value));
 
   return {
+    chave,
     accountId,
     inboxId,
     comIa,

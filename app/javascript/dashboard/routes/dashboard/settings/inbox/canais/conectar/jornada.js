@@ -19,20 +19,21 @@ export const ROTAS = {
 };
 const DA_JORNADA = Object.values(ROTAS);
 
-// O formulário de cada WhatsApp na escolha do canal (o `sub_page` da rota) e a flag que o troca pela jornada.
-const FLAG_DO_FORMULARIO = {
+// #3910: a flag de cada canal que tem jornada, pela chave do canal na escolha (o `sub_page` da rota
+// `settings_inboxes_page_channel`, a mesma do catálogo do Adicionar canal). Canal novo na jornada: uma linha aqui e uma
+// em `chaveDoCanal`.
+export const FLAG_POR_CANAL = {
   whatsapp_api: FLAG_DO_CELULAR,
   whatsapp: FLAG_DO_OFICIAL,
   email: FLAG_DO_EMAIL,
 };
 
-// As flags que abrem a jornada nesta rota: Quem atende e Pronto são dos dois WhatsApp e do e-mail.
+// As flags que abrem a jornada nesta rota: Quem atende e Pronto são de todos os canais da jornada.
 const flagsDaRota = rota => {
-  if (DA_JORNADA.includes(rota.name))
-    return [FLAG_DO_CELULAR, FLAG_DO_OFICIAL, FLAG_DO_EMAIL];
+  if (DA_JORNADA.includes(rota.name)) return Object.values(FLAG_POR_CANAL);
   const doFormulario =
     rota.name === 'settings_inboxes_page_channel' &&
-    FLAG_DO_FORMULARIO[rota.params?.sub_page];
+    FLAG_POR_CANAL[rota.params?.sub_page];
   return doFormulario ? [doFormulario] : [];
 };
 
@@ -50,7 +51,14 @@ export const ehDoOficial = caixa =>
   caixa?.channel_type === INBOX_TYPES.WHATSAPP ||
   (caixa?.channel_type === INBOX_TYPES.TWILIO && caixa?.medium === 'whatsapp');
 
-const useFlagLigada = () => {
+// #3910: a chave do canal (a de `FLAG_POR_CANAL`) de um canal que já existe. O que não é e-mail nem WhatsApp oficial é o
+// WhatsApp do celular, como antes do mapa.
+export const chaveDoCanal = caixa => {
+  if (ehEmail(caixa)) return 'email';
+  return ehDoOficial(caixa) ? 'whatsapp' : 'whatsapp_api';
+};
+
+export const useFlagLigada = () => {
   const route = useRoute();
   const ligadaNaConta = useMapGetter('accounts/isFeatureEnabledonAccount');
   return flag => !!ligadaNaConta.value(Number(route.params.accountId), flag);
