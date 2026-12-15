@@ -6,15 +6,21 @@
 // Meta fora) também fica na tela, no lugar da notificação que sumia. A volta sem erro vai para Quem atende.
 import { computed, nextTick, onMounted, ref, useId, watch } from 'vue';
 import { useI18n } from 'vue-i18n';
-import { useRoute, useRouter } from 'vue-router';
+import { useRoute } from 'vue-router';
 import { useMapGetter } from 'dashboard/composables/store';
+import { INBOX_TYPES } from 'dashboard/helper/inbox';
 import instagramClient from 'dashboard/api/channel/instagramClient';
 import MolduraDaJornada from '../MolduraDaJornada.vue';
 import AvisoDaJornada from '../AvisoDaJornada.vue';
 import BotaoDaJornada from '../BotaoDaJornada.vue';
 import PedirAjudaAEquipe from '../PedirAjudaAEquipe.vue';
 import ComoMudarProfissional from './ComoMudarProfissional.vue';
-import { estadoDaVolta, estadoDoPedido } from './metaDaJornada';
+import {
+  estadoDaVolta,
+  estadoDoPedido,
+  perfilDoInstagram,
+  tirarDoEndereco,
+} from './metaDaJornada';
 
 const props = defineProps({
   // A conta não tem o Instagram liberado, ou a instalação pausou canais novos da Meta: o botão não aparece.
@@ -23,7 +29,6 @@ const props = defineProps({
 
 const { t } = useI18n();
 const route = useRoute();
-const router = useRouter();
 // eslint-disable-next-line @intlify/vue-i18n/no-dynamic-keys
 const ti = (chave, valores) => t(`CONECTAR_META.INSTAGRAM.${chave}`, valores);
 const AJUDA = 'CONECTAR_META.INSTAGRAM.AJUDA';
@@ -46,25 +51,69 @@ const plano = computed(() => ({
   params: { accountId: route.params.accountId },
 }));
 
-const conectar = async () => {
-  if (estado.value === 'abrindo') return;
-  estado.value = 'abrindo';
+// Os Instagram que a conta já tem: entrar de novo com o mesmo perfil só renova a ligação (o servidor reaproveita o canal),
+// e a tela diz isso antes, com o atalho para o canal.
+const getInboxes = useMapGetter('inboxes/getInboxes');
+const jaConectados = computed(() =>
+  (getInboxes.value || []).filter(
+    caixa => caixa.channel_type === INBOX_TYPES.INSTAGRAM
+  )
+);
+const perfisJaConectados = computed(() =>
+  jaConectados.value.map(perfilDoInstagram).join(', ')
+);
+const canalJaConectado = computed(() => ({
+  name: 'settings_inbox_show',
+  params: {
+    accountId: route.params.accountId,
+    inboxId: jaConectados.value[0]?.id,
+  },
+}));
+
+// A Meta às vezes demora a responder: o pedido do endereço tenta mais duas vezes sozinho, com uma frase de que está
+// tentando, antes de mostrar "não abriu". O `forbidden` (canal não liberado) não melhora tentando de novo.
+const ESPERAS = [1500, 3000];
+const tentandoDeNovo = ref(false);
+const esperar = ms =>
+  new Promise(resolve => {
+    setTimeout(resolve, ms);
+  });
+const pedirEndereco = async (tentativa = 0) => {
   try {
     const { data } = await instagramClient.generateAuthorization();
     if (!data?.url) throw new Error('sem endereço');
-    window.location.href = data.url;
+    return data.url;
+  } catch (erro) {
+    const final = estadoDoPedido(erro);
+    if (final === 'fora' || tentativa >= ESPERAS.length) throw erro;
+    tentandoDeNovo.value = true;
+    await esperar(ESPERAS[tentativa]);
+    return pedirEndereco(tentativa + 1);
+  }
+};
+const conectar = async () => {
+  if (estado.value === 'abrindo') return;
+  estado.value = 'abrindo';
+  tentandoDeNovo.value = false;
+  try {
+    window.location.href = await pedirEndereco();
   } catch (erro) {
     estado.value = estadoDoPedido(erro);
   }
 };
 
 onMounted(() => {
-  const { error_type: errorType, code, de_novo: deNovo } = route.query;
+  // Lido do endereço de verdade, e não do roteador: depois de limpo, outra montagem da tela (a página guarda as telas
+  // abertas) não vê o sinal de novo nem abre o Instagram duas vezes.
+  const sinais = new URL(window.location.href).searchParams;
+  const errorType = sinais.get('error_type');
+  const code = sinais.get('code');
+  const deNovo = sinais.get('de_novo');
   const daVolta = estadoDaVolta({ errorType, code });
   if (daVolta) estado.value = daVolta;
   // O motivo sai do endereço: no F5 a tela volta ao começo, e não ao erro de antes.
-  if (errorType || code || route.query.error_message || deNovo)
-    router.replace({ name: route.name, params: route.params, query: {} });
+  if (errorType || code || sinais.get('error_message') || deNovo)
+    tirarDoEndereco(['error_type', 'code', 'error_message', 'de_novo']);
   // "Não é este perfil?" desfez o canal e veio entrar de novo: a página vai direto para o Instagram.
   if (deNovo === '1' && !daVolta && !props.foraDoAr) conectar();
 });
@@ -164,7 +213,7 @@ const apoio = computed(() => {
             data-outros-casos
             :aria-expanded="outrosAberto"
             :aria-controls="idOutros"
-            class="inline-flex items-center self-start gap-1.5 px-1 text-base font-semibold rounded-lg min-h-11 text-n-slate-12 hover:text-n-blue-11 focus-visible:outline focus-visible:outline-2 focus-visible:outline-n-blue-11"
+            class="inline-flex items-center self-start gap-1.5 px-1 text-base font-semibold text-start rounded-lg min-h-11 text-n-slate-12 hover:text-n-blue-11 focus-visible:outline focus-visible:outline-2 focus-visible:outline-n-blue-11"
             @click="outrosAberto = !outrosAberto"
           >
             {{ ti('SAIU.OUTROS') }}
@@ -255,14 +304,30 @@ const apoio = computed(() => {
       </AvisoDaJornada>
 
       <template v-if="!naoConecta && noComeco">
-        <div class="flex flex-col gap-1.5">
-          <h2 class="m-0 text-2xl font-semibold tracking-tight text-n-slate-12">
-            {{ ti('INICIO.ENTRE') }}
-          </h2>
-          <p class="m-0 text-base leading-relaxed text-n-slate-11">
-            {{ ti('INICIO.QUEM') }}
-          </p>
-        </div>
+        <AvisoDaJornada
+          v-if="jaConectados.length"
+          data-ja-tem
+          tom="azul"
+          icone="i-lucide-info"
+          :titulo="
+            jaConectados.length === 1
+              ? ti('INICIO.JA_TEM', { perfil: perfisJaConectados })
+              : ti('INICIO.JA_TEM_VARIOS', { perfis: perfisJaConectados })
+          "
+          :texto="ti('INICIO.JA_TEM_TEXTO')"
+        >
+          <template v-if="jaConectados.length === 1" #acoes>
+            <BotaoDaJornada
+              data-ver-o-canal
+              secundario
+              :para="canalJaConectado"
+              :rotulo="ti('INICIO.VER_CANAL')"
+            />
+          </template>
+        </AvisoDaJornada>
+        <p class="m-0 text-lg font-medium leading-relaxed text-n-slate-12">
+          {{ ti('INICIO.QUEM') }}
+        </p>
         <!-- O que vai acontecer, em ordem: números, não ✓, porque nada disso aconteceu ainda. -->
         <ol
           data-o-que-acontece
@@ -287,15 +352,12 @@ const apoio = computed(() => {
         </ol>
 
         <div class="flex flex-col gap-2">
-          <p class="m-0 text-base leading-relaxed text-n-slate-11">
-            {{ ti('INICIO.UMA_LINHA') }}
-          </p>
           <button
             type="button"
             data-ver-o-que-libera
             :aria-expanded="liberaAberto"
             :aria-controls="idLibera"
-            class="inline-flex items-center self-start gap-1.5 px-1 text-base font-semibold underline rounded-lg min-h-11 text-n-blue-11 underline-offset-4 hover:text-n-blue-12 focus-visible:outline focus-visible:outline-2 focus-visible:outline-n-blue-11"
+            class="inline-flex items-center self-start gap-1.5 px-1 text-base font-semibold text-start underline rounded-lg min-h-11 text-n-blue-11 underline-offset-4 hover:text-n-blue-12 focus-visible:outline focus-visible:outline-2 focus-visible:outline-n-blue-11"
             @click="liberaAberto = !liberaAberto"
           >
             {{ ti('INICIO.VER_LIBERA') }}
@@ -313,7 +375,10 @@ const apoio = computed(() => {
             data-o-que-libera
             class="flex flex-col gap-2 p-4 rounded-2xl bg-n-alpha-1 ring-1 ring-inset ring-n-weak sm:p-5"
           >
-            <p class="m-0 text-base font-semibold text-n-slate-12">
+            <p class="m-0 text-base leading-relaxed text-n-slate-12">
+              {{ ti('INICIO.UMA_LINHA') }}
+            </p>
+            <p class="m-0 mt-2 text-base font-semibold text-n-slate-12">
               {{ ti('INICIO.LIBERA.TITULO') }}
             </p>
             <ul
@@ -359,6 +424,14 @@ const apoio = computed(() => {
             @click="conectar"
           />
         </div>
+        <p
+          v-if="estado === 'abrindo' && tentandoDeNovo"
+          data-tentando-de-novo
+          role="status"
+          class="m-0 text-base text-n-slate-11"
+        >
+          {{ ti('INICIO.DE_NOVO') }}
+        </p>
       </template>
     </section>
   </MolduraDaJornada>

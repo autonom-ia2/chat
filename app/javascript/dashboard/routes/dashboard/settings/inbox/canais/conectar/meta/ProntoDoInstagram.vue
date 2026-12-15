@@ -2,8 +2,9 @@
 // #3911 — o Pronto do Instagram: o que ficou ligado (o canal, o perfil e quem atende) e um botão principal só, "Ver as
 // conversas". Embaixo, o teste de verdade (alguém manda um "oi" no Direct) e, se ele não chegar, o caminho no aplicativo
 // que libera as mensagens para ferramentas conectadas, e o suporte. Sem ninguém marcado, a tela leva de volta a Quem
-// atende.
-import { computed, ref, useId } from 'vue';
+// atende. A tela fica olhando as conversas do canal: quando o "oi" chega, ela avisa sozinha; se nada chega em uns
+// minutos, abre sozinha o "não chegou" com o caminho no aplicativo.
+import { computed, onMounted, onUnmounted, ref, useId } from 'vue';
 import { useI18n, I18nT } from 'vue-i18n';
 import { useRoute } from 'vue-router';
 import MolduraDaJornada from '../MolduraDaJornada.vue';
@@ -12,6 +13,7 @@ import BotaoDaJornada from '../BotaoDaJornada.vue';
 import PedirAjudaAEquipe from '../PedirAjudaAEquipe.vue';
 import { ROTAS, rotaDoPasso } from '../jornada';
 import { perfilDoInstagram } from './metaDaJornada';
+import ConversationAPI from 'dashboard/api/inbox/conversation';
 
 const props = defineProps({
   caixa: { type: Object, required: true },
@@ -27,8 +29,62 @@ const ti = (chave, valores) => t(`CONECTAR_META.INSTAGRAM.${chave}`, valores);
 const tk = chave => t(`CANAIS_DE_ATENDIMENTO.CONECTAR.PRONTO.${chave}`);
 
 const perfil = computed(() => perfilDoInstagram(props.caixa));
+// O nome do canal nasce do perfil: quando são o mesmo, o resumo mostra só o perfil.
+const mostraCanal = computed(
+  () => props.caixa.name && `@${props.caixa.name}` !== perfil.value
+);
 const naoChegouAberto = ref(false);
 const idNaoChegou = useId();
+
+// Olhar as conversas: a cada 5 s por até 10 min. O número sobe quando nasce uma conversa nova no canal (o primeiro "oi"
+// de alguém). Falhou a leitura: tenta de novo na próxima volta, sem aviso. Aos 3 min sem nada, abre o "não chegou".
+const A_CADA = 5000;
+const ATE = 10 * 60 * 1000;
+const ABRE_AJUDA = 3 * 60 * 1000;
+const chegou = ref('');
+let antes = null;
+let relogio = null;
+let comeco = 0;
+const contar = async () => {
+  const { data } = await ConversationAPI.meta({
+    inboxId: props.caixa.id,
+    status: 'all',
+  });
+  return Number(data?.meta?.all_count || 0);
+};
+const parar = () => {
+  clearInterval(relogio);
+  relogio = null;
+};
+const olhar = async () => {
+  const passou = Date.now() - comeco;
+  if (passou > ATE) {
+    parar();
+    return;
+  }
+  if (passou > ABRE_AJUDA && !chegou.value) naoChegouAberto.value = true;
+  try {
+    const quantas = await contar();
+    if (antes === null) {
+      antes = quantas;
+      return;
+    }
+    if (quantas > antes) {
+      chegou.value = antes === 0 ? 'CHEGOU' : 'CHEGOU_NOVA';
+      naoChegouAberto.value = false;
+      parar();
+    }
+  } catch {
+    // A próxima volta tenta de novo.
+  }
+};
+onMounted(() => {
+  if (props.semEquipe) return;
+  comeco = Date.now();
+  olhar();
+  relogio = setInterval(olhar, A_CADA);
+});
+onUnmounted(parar);
 
 const verConversas = computed(() => ({
   name: 'inbox_dashboard',
@@ -80,9 +136,15 @@ const outroCanal = computed(() => ({
       <dl
         data-resumo
         class="grid grid-cols-1 p-0 py-1 m-0 rounded-2xl bg-n-alpha-1 sm:gap-3 sm:py-0 sm:bg-transparent"
-        :class="quemAtende ? 'sm:grid-cols-3' : 'sm:grid-cols-2'"
+        :class="
+          [mostraCanal, true, quemAtende].filter(Boolean).length === 3
+            ? 'sm:grid-cols-3'
+            : 'sm:grid-cols-2'
+        "
       >
         <div
+          v-if="mostraCanal"
+          data-canal
           class="flex flex-col gap-0.5 px-4 py-2 sm:gap-1 sm:p-4 sm:rounded-2xl sm:bg-n-alpha-1"
         >
           <dt class="text-sm text-n-slate-11">{{ tk('RESUMO.CANAL') }}</dt>
@@ -141,15 +203,38 @@ const outroCanal = computed(() => ({
         <p class="m-0 text-base font-semibold text-n-slate-12">
           {{ ti('PRONTO.CONFERIR') }}
         </p>
-        <p class="m-0 text-base leading-relaxed text-n-slate-12">
-          {{ ti('PRONTO.TESTE', { perfil }) }}
-        </p>
+        <AvisoDaJornada
+          v-if="chegou"
+          data-chegou
+          tom="verde"
+          icone="i-lucide-check"
+          role="status"
+          :titulo="ti(`PRONTO.${chegou}`)"
+          :texto="ti('PRONTO.CHEGOU_TEXTO')"
+        />
+        <template v-else>
+          <p class="m-0 text-base leading-relaxed text-n-slate-12">
+            {{ ti('PRONTO.TESTE', { perfil }) }}
+          </p>
+          <p
+            v-if="!semEquipe"
+            data-esperando
+            class="flex items-center gap-2 m-0 text-base text-n-slate-11"
+          >
+            <span
+              class="i-lucide-loader-circle size-4 shrink-0 animate-spin motion-reduce:animate-none"
+              aria-hidden="true"
+            />
+            {{ ti('PRONTO.ESPERANDO') }}
+          </p>
+        </template>
         <button
+          v-if="!chegou"
           type="button"
           data-nao-chegou
           :aria-expanded="naoChegouAberto"
           :aria-controls="idNaoChegou"
-          class="inline-flex items-center self-start gap-1.5 px-1 text-base font-semibold underline rounded-lg min-h-11 text-n-blue-11 underline-offset-4 hover:text-n-blue-12 focus-visible:outline focus-visible:outline-2 focus-visible:outline-n-blue-11"
+          class="inline-flex items-center self-start gap-1.5 px-1 text-base font-semibold text-start underline rounded-lg min-h-11 text-n-blue-11 underline-offset-4 hover:text-n-blue-12 focus-visible:outline focus-visible:outline-2 focus-visible:outline-n-blue-11"
           @click="naoChegouAberto = !naoChegouAberto"
         >
           {{ ti('PRONTO.NAO_CHEGOU') }}

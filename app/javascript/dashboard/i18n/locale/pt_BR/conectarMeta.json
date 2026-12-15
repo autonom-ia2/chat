@@ -4,12 +4,11 @@
       "TITULO": "Conecte o Instagram da sua empresa",
       "INICIO": {
         "APOIO": "Você entra no Instagram da empresa e volta para cá. O resto a gente configura.",
-        "ENTRE": "Entre no Instagram da empresa",
         "QUEM": "Use o perfil que os seus clientes seguem e chamam no Direct.",
         "PASSOS_NOME": "Como funciona",
-        "ABRE": "Abre a página do Instagram, aqui mesmo.",
+        "ABRE": "A página do Instagram abre aqui mesmo.",
         "CONFIRA": "Confira se o nome no alto é o do perfil da empresa e toque em Permitir.",
-        "VOLTA": "Você volta para cá, já conectado.",
+        "VOLTA": "Você volta para cá já conectado.",
         "UMA_LINHA": "Só lemos e respondemos o Direct. Não publicamos nada e não vemos a sua senha.",
         "VER_LIBERA": "Ver o que você libera",
         "LIBERA": {
@@ -23,8 +22,13 @@
         },
         "PROFISSIONAL": "O perfil precisa ser profissional",
         "PROFISSIONAL_QUAL": "(de empresa ou de criador).",
-        "BOTAO": "Continuar com o Instagram",
-        "ABRINDO": "Abrindo o Instagram…"
+        "BOTAO": "Entrar no Instagram",
+        "ABRINDO": "Abrindo o Instagram…",
+        "DE_NOVO": "O Instagram demorou. Tentando de novo…",
+        "JA_TEM": "Você já tem o {perfil} conectado aqui",
+        "JA_TEM_VARIOS": "Você já tem {perfis} conectados aqui",
+        "JA_TEM_TEXTO": "Entrar de novo com o mesmo perfil só renova a ligação, sem duplicar nada. Para outro perfil, entre com ele no Instagram.",
+        "VER_CANAL": "Ver o canal"
       },
       "COMO": {
         "BOTAO": "Como mudar para profissional",
@@ -70,9 +74,9 @@
         "VER_CANAIS": "Ver os canais"
       },
       "FORA": {
-        "APOIO": "Nada foi criado.",
+        "APOIO": "Seus outros canais continuam funcionando.",
         "TITULO": "Conectar o Instagram não está disponível agora",
-        "TEXTO": "Seus outros canais continuam funcionando. O suporte libera para a sua conta ou diz quando volta.",
+        "TEXTO": "O suporte libera o Instagram para a sua conta ou diz quando volta.",
         "VOLTAR": "Voltar aos canais"
       },
       "QUEM": {
@@ -97,7 +101,11 @@
         "TENTAR": "Tentar de novo",
         "TEM_CONVERSAS": "O {perfil} já recebeu conversas aqui",
         "TEM_CONVERSAS_TEXTO": "Para as conversas ficarem guardadas, a conexão não é desfeita por aqui. Se o perfil está errado, o suporte ajuda.",
-        "FECHAR": "Fechar"
+        "FECHAR": "Fechar",
+        "DEMORANDO": "Está demorando mais que o normal. Pode esperar aqui: a tela segue sozinha quando terminar.",
+        "AINDA": "A conexão ainda está sendo desfeita",
+        "AINDA_TEXTO": "Hoje está levando alguns minutos a mais. Quando o {perfil} sumir da lista de canais, toque em Adicionar canal e entre de novo com o perfil certo.",
+        "VER_CANAIS": "Ver os canais"
       },
       "PRONTO": {
         "TITULO": "Pronto. Seu Instagram já atende por aqui",
@@ -113,7 +121,13 @@
         "FERRAMENTAS_LUGAR": "Ferramentas conectadas",
         "FERRAMENTAS_OPCAO": "Permitir acesso às mensagens",
         "DE_NOVO": "Peça para mandarem o “oi” de novo.",
-        "AINDA_NAO": "Ainda não chegou?"
+        "AINDA_NAO": "Ainda não chegou?",
+        "JA_ERA_TITULO": "Este Instagram já era um canal daqui",
+        "JA_ERA_APOIO": "O {perfil} já atendia por este canal. Renovamos a ligação com o Instagram. Nada foi duplicado, e as conversas continuam aqui.",
+        "ESPERANDO": "Esta tela avisa sozinha quando o “oi” chegar.",
+        "CHEGOU": "Chegou a primeira mensagem do Direct",
+        "CHEGOU_NOVA": "Chegou uma mensagem nova do Direct",
+        "CHEGOU_TEXTO": "Ela já está em Conversas. O Instagram está atendendo por aqui."
       },
       "AJUDA": {
         "ASSUNTO": "Ajuda para conectar o Instagram na conta {conta}",

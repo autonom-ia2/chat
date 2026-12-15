@@ -65,6 +65,7 @@ export const criarLoja = (estado, acoes = {}) =>
         id === 7 && estado.contaCarregada !== false
           ? { id: 7, name: 'Loja', features: {} }
           : {},
+      'inboxes/getInboxes': () => estado.caixas || [],
       'inboxes/getInbox': () => id =>
         (estado.caixas || []).find(caixa => caixa.id === Number(id)) || {},
       'globalConfig/get': () => ({ whatsappConnectionHelpEmail: '' }),

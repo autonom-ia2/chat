@@ -2,7 +2,7 @@ import { mount, flushPromises } from '@vue/test-utils';
 import InboxesAPI from 'dashboard/api/inboxes';
 import ConversationAPI from 'dashboard/api/inbox/conversation';
 import ConectouNoInstagram from '../ConectouNoInstagram.vue';
-import { INSTAGRAM, criarLoja, global } from './apoio';
+import { INSTAGRAM, criarLoja, destino, global } from './apoio';
 
 // #3911 — "O @perfil conectou" e o "Não é este perfil?": só desfaz canal sem conversas, espera o canal sumir da lista e
 // abre o Instagram de novo; se não desfaz, a janela diz e dá o tentar de novo.
@@ -152,18 +152,31 @@ describe('ConectouNoInstagram', () => {
     expect(passo(wrapper)).toBe('tem-conversas');
   });
 
-  it('o canal que não sai da lista vira "não deu", com tentar de novo', async () => {
+  it('o canal que demora a sair: avisa, não apaga de novo e, passados 3 min, leva à lista', async () => {
     conversas(0);
     InboxesAPI.delete.mockResolvedValue({});
     InboxesAPI.get.mockResolvedValue({ data: { payload: [INSTAGRAM] } });
     const wrapper = await montar();
     await wrapper.find('[data-nao-e-este]').trigger('click');
-    await desfazer(wrapper);
-    expect(passo(wrapper)).toBe('nao-desfez');
-    expect(wrapper.find('[data-nao-desfez]').text()).toContain(
-      'Não deu para desfazer a conexão'
+    await wrapper.find('[data-desfazer]').trigger('click');
+    await vi.advanceTimersByTimeAsync(32000);
+    expect(passo(wrapper)).toBe('desfazendo');
+    expect(wrapper.find('[data-demorando]').text()).toContain(
+      'Pode esperar aqui: a tela segue sozinha quando terminar.'
     );
-    expect(wrapper.find('[data-desfazer]').text()).toBe('Tentar de novo');
+    await vi.runAllTimersAsync();
+    await flushPromises();
+    expect(passo(wrapper)).toBe('ainda-apagando');
+    expect(wrapper.find('[data-ainda-apagando]').text()).toContain(
+      'A conexão ainda está sendo desfeita'
+    );
+    expect(wrapper.find('[data-desfazer]').exists()).toBe(false);
+    expect(wrapper.find('[data-ficar]').exists()).toBe(false);
+    expect(destino(wrapper.find('[data-ver-os-canais]'))).toEqual({
+      name: 'settings_inbox_list',
+      params: { accountId: '7' },
+    });
+    expect(InboxesAPI.delete).toHaveBeenCalledTimes(1);
     expect(replace).not.toHaveBeenCalled();
   });
 

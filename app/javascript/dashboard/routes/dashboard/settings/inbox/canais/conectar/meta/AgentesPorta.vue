@@ -1,20 +1,22 @@
 <script setup>
 // #3911 — a volta do login do Instagram com o canal novo cai em "agentes" (`settings_inboxes_add_agents`, o endereço
 // que o servidor monta). Com conectar_meta_novo ligada e um canal do Instagram, essa volta segue para Quem atende da
-// jornada nova; o resto (outros canais, flag desligada) fica na tela de sempre. Enquanto a conta e o canal não chegam,
-// a tela não decide: a de sempre piscaria antes de ir para a nova. Se a conta não vier, fica a de sempre.
+// jornada nova; o resto (outros canais, flag desligada, cadastro assistido) fica na tela de sempre. Enquanto a conta não
+// chega, a tela não decide: a de sempre piscaria antes de ir para a nova. Com a jornada ligada, espera também o canal.
+// Se a conta não vier, fica a de sempre.
 import { computed, onMounted, ref, watchEffect } from 'vue';
 import { useRoute, useRouter } from 'vue-router';
 import { useStore, useMapGetter } from 'dashboard/composables/store';
 import AddAgents from '../../../AddAgents.vue';
-import { FLAG_DA_META, ROTAS, ehInstagram, useFlagLigada } from '../jornada';
+import { ROTAS, ehInstagram } from '../jornada';
+import { useInstagramNaJornada } from './useInstagramNaJornada';
 
 const route = useRoute();
 const router = useRouter();
 const store = useStore();
 const getAccount = useMapGetter('accounts/getAccount');
 const getInbox = useMapGetter('inboxes/getInbox');
-const ligada = useFlagLigada();
+const nova = useInstagramNaJornada();
 
 const contaCarregada = computed(
   () => !!getAccount.value(Number(route.params.accountId))?.features
@@ -40,13 +42,12 @@ onMounted(async () => {
   }
 });
 
-const vaiParaAJornada = computed(
-  () => ehInstagram(caixa.value) && ligada(FLAG_DA_META)
-);
+const vaiParaAJornada = computed(() => nova.value && ehInstagram(caixa.value));
+// A flag desligada (ou o canal já conhecido) decide na hora: só a jornada ligada espera a lista de canais.
 const decidiu = computed(
   () =>
     (contaCarregada.value || buscouConta.value) &&
-    (caixa.value || buscouCanais.value)
+    (!nova.value || caixa.value || buscouCanais.value)
 );
 watchEffect(() => {
   if (decidiu.value && vaiParaAJornada.value)

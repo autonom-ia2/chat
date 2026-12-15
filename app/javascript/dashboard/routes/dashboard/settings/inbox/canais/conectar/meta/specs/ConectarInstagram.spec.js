@@ -1,7 +1,7 @@
 import { mount, flushPromises } from '@vue/test-utils';
 import instagramClient from 'dashboard/api/channel/instagramClient';
 import ConectarInstagram from '../ConectarInstagram.vue';
-import { criarLoja, destino, global } from './apoio';
+import { INSTAGRAM, criarLoja, destino, global } from './apoio';
 
 // #3911 — Conectar o Instagram: o botão principal, os três passos numerados e cada volta do login que não conecta,
 // com frase e saída na tela.
@@ -14,17 +14,16 @@ vi.mock('vue-i18n', async () => {
   };
 });
 
-const { rota, replace } = vi.hoisted(() => ({
+const { rota } = vi.hoisted(() => ({
   rota: {
     name: 'settings_inboxes_page_channel',
     params: { accountId: '7', sub_page: 'instagram' },
     query: {},
   },
-  replace: vi.fn(),
 }));
 vi.mock('vue-router', () => ({
   useRoute: () => rota,
-  useRouter: () => ({ push: vi.fn(), replace }),
+  useRouter: () => ({ push: vi.fn(), replace: vi.fn() }),
 }));
 vi.mock('dashboard/api/channel/instagramClient', () => ({
   default: { generateAuthorization: vi.fn() },
@@ -39,21 +38,28 @@ const montar = async (props = {}) => {
   await flushPromises();
   return wrapper;
 };
+// A volta do login chega no endereço: a tela lê de lá (e não do roteador), para consumir o sinal uma vez só.
+const voltarCom = sinais => {
+  window.location.href = `http://localhost/?${new URLSearchParams(sinais)}`;
+};
 const estadoDaTela = wrapper =>
   wrapper.find('[data-conectar-instagram]').attributes('data-estado');
 
 describe('ConectarInstagram', () => {
   const localOriginal = window.location;
+  let trocarEndereco;
   beforeEach(() => {
-    rota.query = {};
     estado.papel = 'administrator';
-    replace.mockClear();
+    estado.caixas = [];
+    trocarEndereco = vi.spyOn(window.history, 'replaceState');
     instagramClient.generateAuthorization.mockReset();
     delete window.location;
-    window.location = { href: '' };
+    window.location = { href: 'http://localhost/' };
   });
   afterEach(() => {
     window.location = localOriginal;
+    trocarEndereco.mockRestore();
+    vi.useRealTimers();
   });
 
   it('mostra os passos numerados (nada de ✓ antes de fazer) e o botão', async () => {
@@ -74,8 +80,9 @@ describe('ConectarInstagram', () => {
       wrapper.find('[data-o-que-acontece] .i-lucide-circle-check').exists()
     ).toBe(false);
     expect(wrapper.find('[data-continuar-com-o-instagram]').text()).toBe(
-      'Continuar com o Instagram'
+      'Entrar no Instagram'
     );
+    expect(wrapper.find('[data-ja-tem]').exists()).toBe(false);
     expect(wrapper.find('[data-o-que-libera]').exists()).toBe(false);
     await wrapper.find('[data-ver-o-que-libera]').trigger('click');
     expect(wrapper.find('[data-o-que-libera]').text()).toContain(
@@ -93,11 +100,32 @@ describe('ConectarInstagram', () => {
     expect(window.location.href).toBe('https://instagram.test/oauth');
   });
 
-  it('o pedido que falha fica na tela, com o tentar de novo', async () => {
-    instagramClient.generateAuthorization.mockRejectedValue(new Error('rede'));
+  it('a Meta lenta: tenta de novo sozinho, avisando, e abre na segunda vez', async () => {
+    vi.useFakeTimers();
+    instagramClient.generateAuthorization
+      .mockRejectedValueOnce(new Error('rede'))
+      .mockResolvedValueOnce({ data: { url: 'https://instagram.test/oauth' } });
     const wrapper = await montar();
     await wrapper.find('[data-continuar-com-o-instagram]').trigger('click');
     await flushPromises();
+    expect(estadoDaTela(wrapper)).toBe('abrindo');
+    expect(wrapper.find('[data-tentando-de-novo]').text()).toBe(
+      'O Instagram demorou. Tentando de novo…'
+    );
+    await vi.advanceTimersByTimeAsync(1500);
+    await flushPromises();
+    expect(instagramClient.generateAuthorization).toHaveBeenCalledTimes(2);
+    expect(window.location.href).toBe('https://instagram.test/oauth');
+  });
+
+  it('o pedido que falha três vezes fica na tela, com o tentar de novo', async () => {
+    vi.useFakeTimers();
+    instagramClient.generateAuthorization.mockRejectedValue(new Error('rede'));
+    const wrapper = await montar();
+    await wrapper.find('[data-continuar-com-o-instagram]').trigger('click');
+    await vi.advanceTimersByTimeAsync(5000);
+    await flushPromises();
+    expect(instagramClient.generateAuthorization).toHaveBeenCalledTimes(3);
     expect(estadoDaTela(wrapper)).toBe('nao-abriu');
     expect(wrapper.find('[data-nao-abriu]').text()).toContain(
       'O Instagram não abriu'
@@ -112,6 +140,7 @@ describe('ConectarInstagram', () => {
     const wrapper = await montar();
     await wrapper.find('[data-continuar-com-o-instagram]').trigger('click');
     await flushPromises();
+    expect(instagramClient.generateAuthorization).toHaveBeenCalledTimes(1);
     expect(estadoDaTela(wrapper)).toBe('fora');
     expect(wrapper.find('[data-pedir-ajuda]').attributes('data-motivo')).toBe(
       'FORA'
@@ -119,18 +148,21 @@ describe('ConectarInstagram', () => {
   });
 
   it('volta de quem tocou em Cancelar: frase, botão e o endereço limpo', async () => {
-    rota.query = {
+    voltarCom({
       error_type: 'authorization_error',
       code: '400',
       error_message: 'Authorization was denied',
-    };
+    });
     const wrapper = await montar();
     expect(estadoDaTela(wrapper)).toBe('saiu');
     expect(wrapper.find('[data-saiu]').text()).toContain(
       'Você saiu do Instagram antes de permitir'
     );
-    expect(replace).toHaveBeenCalledWith(
-      expect.objectContaining({ query: {} })
+    // Pela história do navegador, sem o roteador: a página não remonta e a frase fica na tela.
+    expect(trocarEndereco).toHaveBeenCalledWith(
+      expect.objectContaining({ current: '/' }),
+      '',
+      '/'
     );
     await wrapper.find('[data-outros-casos]').trigger('click');
     expect(wrapper.find('[data-saiu]').text()).toContain(
@@ -139,7 +171,7 @@ describe('ConectarInstagram', () => {
   });
 
   it('volta sem confirmação: os dois casos comuns', async () => {
-    rota.query = { error_type: 'OAuthException', code: '400' };
+    voltarCom({ error_type: 'OAuthException', code: '400' });
     const wrapper = await montar();
     expect(estadoDaTela(wrapper)).toBe('nao-confirmou');
     const texto = wrapper.find('[data-nao-confirmou]').text();
@@ -148,7 +180,7 @@ describe('ConectarInstagram', () => {
   });
 
   it('limite do plano: quem administra vê o plano; os outros, a quem pedir', async () => {
-    rota.query = { error_type: 'LimitExceeded', code: '402' };
+    voltarCom({ error_type: 'LimitExceeded', code: '402' });
     let wrapper = await montar();
     expect(estadoDaTela(wrapper)).toBe('limite');
     expect(destino(wrapper.find('[data-ver-o-plano]')).name).toBe(
@@ -156,12 +188,27 @@ describe('ConectarInstagram', () => {
     );
 
     estado.papel = 'agent';
-    rota.query = { error_type: 'LimitExceeded', code: '402' };
+    voltarCom({ error_type: 'LimitExceeded', code: '402' });
     wrapper = await montar();
     expect(wrapper.find('[data-ver-o-plano]').exists()).toBe(false);
     expect(wrapper.find('[data-limite]').text()).toContain(
       'peça a quem administra a conta'
     );
+  });
+
+  it('já tem um Instagram aqui: diz que entrar de novo só renova e leva ao canal', async () => {
+    estado.caixas = [INSTAGRAM, { id: 9, channel_type: 'Channel::Email' }];
+    const wrapper = await montar();
+    expect(wrapper.find('[data-ja-tem]').text()).toContain(
+      'Você já tem o @lojaexemplo conectado aqui'
+    );
+    expect(wrapper.find('[data-ja-tem]').text()).toContain(
+      'só renova a ligação'
+    );
+    expect(destino(wrapper.find('[data-ver-o-canal]'))).toEqual({
+      name: 'settings_inbox_show',
+      params: { accountId: '7', inboxId: 61 },
+    });
   });
 
   it('fora do ar: sem botão do Instagram', async () => {
@@ -176,7 +223,7 @@ describe('ConectarInstagram', () => {
     instagramClient.generateAuthorization.mockResolvedValue({
       data: { url: 'https://instagram.test/oauth' },
     });
-    rota.query = { de_novo: '1' };
+    voltarCom({ de_novo: '1' });
     await montar();
     expect(instagramClient.generateAuthorization).toHaveBeenCalledTimes(1);
     expect(window.location.href).toBe('https://instagram.test/oauth');

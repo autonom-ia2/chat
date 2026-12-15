@@ -27,3 +27,17 @@ export const perfilDoInstagram = caixa => {
   if (!usuario) return '';
   return usuario.startsWith('@') ? usuario : `@${usuario}`;
 };
+
+// Tira sinais de volta (`error_type`, `ja_era_canal`…) do endereço sem passar pelo roteador: a página de configurações
+// remonta a cada mudança no endereço, e a frase sumiria antes de ser lida. O `current` do estado acompanha, para o
+// roteador continuar sabendo onde está.
+export const tirarDoEndereco = nomes => {
+  const endereco = new URL(window.location.href);
+  nomes.forEach(nome => endereco.searchParams.delete(nome));
+  const caminho = `${endereco.pathname}${endereco.search}${endereco.hash}`;
+  window.history.replaceState(
+    { ...window.history.state, current: caminho },
+    '',
+    caminho
+  );
+};

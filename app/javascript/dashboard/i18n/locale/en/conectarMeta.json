@@ -4,12 +4,11 @@
       "TITULO": "Connect your business Instagram",
       "INICIO": {
         "APOIO": "You sign in to your business Instagram and come back here. We set up the rest.",
-        "ENTRE": "Sign in to your business Instagram",
         "QUEM": "Use the profile your customers follow and message on Direct.",
         "PASSOS_NOME": "How it works",
-        "ABRE": "The Instagram page opens, right here.",
+        "ABRE": "The Instagram page opens right here.",
         "CONFIRA": "Check that the name at the top is your business profile and tap Allow.",
-        "VOLTA": "You come back here, already connected.",
+        "VOLTA": "You come back here already connected.",
         "UMA_LINHA": "We only read and reply to Direct. We never post anything and never see your password.",
         "VER_LIBERA": "See what you allow",
         "LIBERA": {
@@ -23,8 +22,13 @@
         },
         "PROFISSIONAL": "The profile must be a professional account",
         "PROFISSIONAL_QUAL": "(business or creator).",
-        "BOTAO": "Continue with Instagram",
-        "ABRINDO": "Opening Instagram…"
+        "BOTAO": "Sign in to Instagram",
+        "ABRINDO": "Opening Instagram…",
+        "DE_NOVO": "Instagram took a while. Trying again…",
+        "JA_TEM": "You already have {perfil} connected here",
+        "JA_TEM_VARIOS": "You already have {perfis} connected here",
+        "JA_TEM_TEXTO": "Signing in again with the same profile only renews the link, nothing is duplicated. For another profile, sign in with it on Instagram.",
+        "VER_CANAL": "See the channel"
       },
       "COMO": {
         "BOTAO": "How to switch to professional",
@@ -70,9 +74,9 @@
         "VER_CANAIS": "See channels"
       },
       "FORA": {
-        "APOIO": "Nothing was created.",
+        "APOIO": "Your other channels keep working.",
         "TITULO": "Connecting Instagram is not available right now",
-        "TEXTO": "Your other channels keep working. Support turns it on for your account or tells you when it is back.",
+        "TEXTO": "Support turns Instagram on for your account or tells you when it is back.",
         "VOLTAR": "Back to channels"
       },
       "QUEM": {
@@ -97,7 +101,11 @@
         "TENTAR": "Try again",
         "TEM_CONVERSAS": "{perfil} already got conversations here",
         "TEM_CONVERSAS_TEXTO": "To keep the conversations safe, the connection is not undone here. If the profile is wrong, support helps.",
-        "FECHAR": "Close"
+        "FECHAR": "Close",
+        "DEMORANDO": "This is taking longer than usual. You can wait here: the screen moves on by itself when it is done.",
+        "AINDA": "The connection is still being undone",
+        "AINDA_TEXTO": "It is taking a few extra minutes today. When {perfil} leaves the channel list, tap Add channel and sign in again with the right profile.",
+        "VER_CANAIS": "See the channels"
       },
       "PRONTO": {
         "TITULO": "Done. Your Instagram now answers here",
@@ -113,7 +121,13 @@
         "FERRAMENTAS_LUGAR": "Connected tools",
         "FERRAMENTAS_OPCAO": "Allow access to messages",
         "DE_NOVO": "Ask them to send the “hi” again.",
-        "AINDA_NAO": "Still not there?"
+        "AINDA_NAO": "Still not there?",
+        "JA_ERA_TITULO": "This Instagram was already a channel here",
+        "JA_ERA_APOIO": "{perfil} was already answering through this channel. We renewed the link with Instagram. Nothing was duplicated, and the conversations are still here.",
+        "ESPERANDO": "This screen tells you on its own when the “hi” arrives.",
+        "CHEGOU": "The first Direct message arrived",
+        "CHEGOU_NOVA": "A new Direct message arrived",
+        "CHEGOU_TEXTO": "It is already in Conversations. Instagram is answering through here."
       },
       "AJUDA": {
         "ASSUNTO": "Help connecting Instagram on account {conta}",

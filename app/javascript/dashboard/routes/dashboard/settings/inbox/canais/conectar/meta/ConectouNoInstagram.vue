@@ -4,7 +4,9 @@
 // de "Trocar de conta" (o login já pede a entrada de novo, mas o aplicativo pode entrar sozinho no último perfil).
 // Só desfaz canal sem conversas, e só o administrador (o único que vê todas): com conversas, o link leva ao suporte em
 // vez de apagar. O canal sai da lista num trabalho em segundo plano; a página só vai para o Instagram depois de o canal
-// sumir, senão a volta com o mesmo perfil reaproveitaria o canal que está sendo apagado.
+// sumir, senão a volta com o mesmo perfil reaproveitaria o canal que está sendo apagado. Pedido aceito, a tela não pede
+// para apagar de novo nem oferece "ficar com este": espera, diz que está demorando e, se passar de 3 min, explica que o
+// canal ainda está saindo e leva à lista.
 import { computed, onMounted, ref } from 'vue';
 import { useI18n, I18nT } from 'vue-i18n';
 import { useRoute, useRouter } from 'vue-router';
@@ -53,23 +55,30 @@ onMounted(async () => {
 });
 
 const janela = ref(null);
-// 'pergunta' | 'desfazendo' | 'nao-desfez' | 'tem-conversas'
+// 'pergunta' | 'desfazendo' | 'nao-desfez' | 'ainda-apagando' | 'tem-conversas'
 const passo = ref('pergunta');
 const abrir = () => {
   passo.value = conversas.value === 'com' ? 'tem-conversas' : 'pergunta';
   janela.value?.open();
 };
 const fechar = () => janela.value?.close();
+const listaDeCanais = computed(() => ({
+  name: 'settings_inbox_list',
+  params: { accountId: route.params.accountId },
+}));
 
 const A_CADA = 2000;
-const ATE = 30 * 1000;
+const DEMORANDO = 30 * 1000;
+const ATE = 3 * 60 * 1000;
+const demorando = ref(false);
 const esperar = ms =>
   new Promise(resolve => {
     setTimeout(resolve, ms);
   });
 const sumiu = async () => {
-  const fim = Date.now() + ATE;
-  while (Date.now() < fim) {
+  const comeco = Date.now();
+  while (Date.now() - comeco < ATE) {
+    if (Date.now() - comeco >= DEMORANDO) demorando.value = true;
     // eslint-disable-next-line no-await-in-loop
     await esperar(A_CADA);
     try {
@@ -95,9 +104,13 @@ const desfazer = async () => {
       return;
     }
     await InboxesAPI.delete(props.caixa.id);
-    if (!(await sumiu())) throw new Error('o canal não saiu da lista');
   } catch {
     passo.value = 'nao-desfez';
+    return;
+  }
+  demorando.value = false;
+  if (!(await sumiu())) {
+    passo.value = 'ainda-apagando';
     return;
   }
   router.replace({
@@ -161,6 +174,28 @@ const desfazer = async () => {
           />
         </div>
       </template>
+      <AvisoDaJornada
+        v-else-if="passo === 'ainda-apagando'"
+        data-ainda-apagando
+        tom="azul"
+        icone="i-lucide-clock"
+        :titulo="ti('TROCA.AINDA')"
+        :texto="ti('TROCA.AINDA_TEXTO', { perfil })"
+      >
+        <template #acoes>
+          <BotaoDaJornada
+            data-ver-os-canais
+            :para="listaDeCanais"
+            :rotulo="ti('TROCA.VER_CANAIS')"
+          />
+          <PedirAjudaAEquipe
+            :prefixo="AJUDA"
+            motivo="NAO_DESFEZ"
+            :caixa="caixa"
+            discreto
+          />
+        </template>
+      </AvisoDaJornada>
       <template v-else>
         <p class="m-0 text-base leading-relaxed text-n-slate-12">
           {{ ti('TROCA.TEXTO', { perfil }) }}
@@ -191,6 +226,14 @@ const desfazer = async () => {
             />
           </template>
         </AvisoDaJornada>
+        <p
+          v-if="passo === 'desfazendo' && demorando"
+          data-demorando
+          role="status"
+          class="m-0 text-base text-n-slate-11"
+        >
+          {{ ti('TROCA.DEMORANDO') }}
+        </p>
         <div class="flex flex-col gap-2 sm:flex-row sm:flex-wrap">
           <BotaoDaJornada
             data-desfazer

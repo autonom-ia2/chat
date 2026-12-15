@@ -11,7 +11,7 @@ import Instagram from '../../../channels/Instagram.vue';
 import AvisoDaJornada from '../AvisoDaJornada.vue';
 import BotaoDaJornada from '../BotaoDaJornada.vue';
 import ConectarInstagram from './ConectarInstagram.vue';
-import { FLAG_DA_META, useFlagLigada } from '../jornada';
+import { useInstagramNaJornada } from './useInstagramNaJornada';
 
 const route = useRoute();
 const store = useStore();
@@ -19,15 +19,8 @@ const getAccount = useMapGetter('accounts/getAccount');
 const contaCarregada = computed(
   () => !!getAccount.value(Number(route.params.accountId))?.features
 );
-const ligada = useFlagLigada();
 const { isMetaInboxCreationDisabled, isCloudFeatureEnabled } = useAccount();
-// Com o cadastro assistido (instagram_assisted_onboarding), a conta entra como testadora do aplicativo: esse caminho só
-// existe na tela de sempre, que continua sendo a dela.
-const nova = computed(
-  () =>
-    ligada(FLAG_DA_META) &&
-    !isCloudFeatureEnabled(FEATURE_FLAGS.INSTAGRAM_ASSISTED_ONBOARDING)
-);
+const nova = useInstagramNaJornada();
 // As mesmas condições da tela de sempre (`channels/Instagram.vue`).
 const foraDoAr = computed(
   () =>

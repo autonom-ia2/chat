@@ -1,4 +1,5 @@
 import { mount, flushPromises } from '@vue/test-utils';
+import ConversationAPI from 'dashboard/api/inbox/conversation';
 import ProntoDoInstagram from '../ProntoDoInstagram.vue';
 import { INSTAGRAM, criarLoja, destino, global } from './apoio';
 
@@ -25,6 +26,14 @@ vi.mock('vue-router', () => ({
   useRouter: () => ({ push: vi.fn(), replace: vi.fn() }),
 }));
 
+vi.mock('dashboard/api/inbox/conversation', () => ({
+  default: { meta: vi.fn() },
+}));
+const conversas = quantas =>
+  ConversationAPI.meta.mockResolvedValue({
+    data: { meta: { all_count: quantas } },
+  });
+
 const montar = async props => {
   const wrapper = mount(ProntoDoInstagram, {
     props: { caixa: INSTAGRAM, ...props },
@@ -35,6 +44,15 @@ const montar = async props => {
 };
 
 describe('ProntoDoInstagram', () => {
+  beforeEach(() => {
+    vi.useFakeTimers();
+    ConversationAPI.meta.mockReset();
+    conversas(0);
+  });
+  afterEach(() => {
+    vi.useRealTimers();
+  });
+
   it('mostra o perfil, quem atende e leva às conversas do canal', async () => {
     const wrapper = await montar({ quemAtende: 'Ana Souza e Bruno Lima' });
     expect(wrapper.find('h1').text()).toBe(
@@ -42,6 +60,11 @@ describe('ProntoDoInstagram', () => {
     );
     const resumo = wrapper.find('[data-resumo]').text();
     expect(resumo).toContain('@lojaexemplo');
+    // O canal leva o nome do perfil: o resumo não repete.
+    expect(wrapper.find('[data-canal]').exists()).toBe(false);
+    expect(wrapper.find('[data-esperando]').text()).toContain(
+      'avisa sozinha quando o “oi” chegar'
+    );
     expect(wrapper.find('[data-quem]').text()).toContain(
       'Ana Souza e Bruno Lima'
     );
@@ -67,6 +90,39 @@ describe('ProntoDoInstagram', () => {
     );
   });
 
+  it('o canal com outro nome aparece no resumo', async () => {
+    const wrapper = await montar({
+      caixa: { ...INSTAGRAM, name: 'Instagram Loja Exemplo' },
+    });
+    expect(wrapper.find('[data-canal]').text()).toContain(
+      'Instagram Loja Exemplo'
+    );
+  });
+
+  it('o primeiro "oi" chega: a tela fica verde sozinha e para de olhar', async () => {
+    const wrapper = await montar({ quemAtende: 'Ana Souza' });
+    expect(wrapper.find('[data-chegou]').exists()).toBe(false);
+    conversas(1);
+    await vi.advanceTimersByTimeAsync(5000);
+    await flushPromises();
+    expect(wrapper.find('[data-chegou]').text()).toContain(
+      'Chegou a primeira mensagem do Direct'
+    );
+    expect(wrapper.find('[data-nao-chegou]').exists()).toBe(false);
+    const chamadas = ConversationAPI.meta.mock.calls.length;
+    await vi.advanceTimersByTimeAsync(20000);
+    expect(ConversationAPI.meta.mock.calls.length).toBe(chamadas);
+  });
+
+  it('nada chegou em 3 minutos: abre sozinho o caminho no aplicativo', async () => {
+    const wrapper = await montar({ quemAtende: 'Ana Souza' });
+    expect(wrapper.text()).not.toContain('Ferramentas conectadas');
+    await vi.advanceTimersByTimeAsync(3 * 60 * 1000 + 5000);
+    await flushPromises();
+    expect(wrapper.text()).toContain('Ferramentas conectadas');
+    expect(wrapper.find('[data-chegou]').exists()).toBe(false);
+  });
+
   it('sem ninguém para atender, leva de volta a Quem atende', async () => {
     const wrapper = await montar({ semEquipe: true });
     expect(wrapper.find('[data-sem-equipe]').exists()).toBe(true);
@@ -74,5 +130,6 @@ describe('ProntoDoInstagram', () => {
       'settings_inboxes_quem_atende'
     );
     expect(wrapper.find('[data-outro-canal]').exists()).toBe(false);
+    expect(ConversationAPI.meta).not.toHaveBeenCalled();
   });
 });

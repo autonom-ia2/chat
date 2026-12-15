@@ -131,8 +131,24 @@ describe('AgentesPorta', () => {
     estado.flags = ['conectar_meta_novo'];
     estado.contaCarregada = true;
     estado.caixas = [INSTAGRAM, { id: 9, channel_type: 'Channel::Api' }];
+    conta.assistido = false;
     replace.mockClear();
     buscarCanais.mockReset();
+  });
+
+  it('com o cadastro assistido, a volta fica na tela de sempre, como a ida', async () => {
+    conta.assistido = true;
+    const wrapper = await montar(AgentesPorta, { inbox_id: '61' });
+    expect(replace).not.toHaveBeenCalled();
+    expect(wrapper.find('[data-agentes-de-sempre]').exists()).toBe(true);
+  });
+
+  it('sem a flag, não espera a lista de canais para mostrar a tela de sempre', async () => {
+    estado.flags = [];
+    estado.caixas = [];
+    buscarCanais.mockImplementation(() => new Promise(() => {}));
+    const wrapper = await montar(AgentesPorta, { inbox_id: '61' });
+    expect(wrapper.find('[data-agentes-de-sempre]').exists()).toBe(true);
   });
 
   it('Instagram com a flag: segue para Quem atende, sem piscar a tela de sempre', async () => {
