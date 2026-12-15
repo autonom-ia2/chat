@@ -103,12 +103,13 @@
         "TEM_CONVERSAS_TEXTO": "To keep the conversations, support makes the switch for you.",
         "FECHAR": "Close",
         "TELA": "Let’s sign in with the right profile",
-        "TELA_APOIO": "{perfil} has no conversations here yet. It is just a switch.",
+        "TELA_APOIO": "{perfil} has no conversations here yet, so you can switch.",
+        "TELA_APOIO_SAIU": "All that is left is to log in to Instagram.",
         "SAINDO": "Undoing the connection of {perfil}…",
         "SAINDO_TEXTO": "It takes a few seconds. Then Instagram opens for you to sign in with the right profile.",
-        "DEMORANDO": "This is taking longer than usual. You can wait here: the screen moves on by itself when it is done.",
+        "DEMORANDO": "This is taking longer than usual. You can wait here: when it is done, Instagram opens.",
         "AINDA": "The connection of {perfil} is still being undone",
-        "AINDA_TEXTO": "It is taking a few more minutes today. This screen tells you when it is done, and then you just log in with the right profile.",
+        "AINDA_TEXTO": "This is taking longer than usual. If you stay here, this screen tells you when it is done. If you want to leave, that is fine: {perfil} leaves the list by itself. Then tap Add channel and choose Instagram.",
         "APAGOU": "Done, the connection of {perfil} was undone",
         "APAGOU_TEXTO": "Now just log in to Instagram with the right profile."
       },
@@ -133,7 +134,7 @@
         "CHEGOU": "The first Direct message arrived",
         "CHEGOU_NOVA": "A new Direct message arrived",
         "CHEGOU_TEXTO": "It is already in Conversations. Instagram is answering through here.",
-        "APOIO_FALTA": "Choose who will answer the Direct messages.",
+        "APOIO_FALTA": "Instagram is connected and Direct messages already arrive.",
         "ENTENDI": "Got it"
       },
       "AJUDA": {

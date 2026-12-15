@@ -104,11 +104,14 @@ describe('DesfazendoInstagram', () => {
     await vi.advanceTimersByTimeAsync(32000);
     expect(fase(wrapper)).toBe('demorando');
     expect(wrapper.text()).toContain(
-      'Pode esperar aqui: a tela segue sozinha quando terminar.'
+      'Pode esperar aqui: quando terminar, o Instagram abre.'
     );
     await vi.advanceTimersByTimeAsync(3 * 60 * 1000);
     expect(fase(wrapper)).toBe('ainda');
-    expect(wrapper.text()).toContain('Esta tela avisa quando terminar');
+    expect(wrapper.text()).toContain('esta tela avisa quando terminar');
+    // Quem sai sabe como retomar a troca.
+    expect(wrapper.text()).toContain('o @lojaexemplo some da lista sozinho');
+    expect(wrapper.text()).toContain('Adicionar canal e escolha Instagram');
     expect(destino(wrapper.find('[data-voltar-aos-canais]')).name).toBe(
       'settings_inbox_list'
     );

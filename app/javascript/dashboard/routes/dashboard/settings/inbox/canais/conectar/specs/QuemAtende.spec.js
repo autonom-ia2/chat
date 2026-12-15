@@ -96,7 +96,7 @@ describe('QuemAtende', () => {
     expect(wrapper.find('[data-conexao="conectou"]').exists()).toBe(true);
     const nomes = wrapper.findAll('[data-pessoa]').map(linha => linha.text());
     expect(nomes[0]).toContain('Você (Ana Souza)');
-    expect(nomes[0]).toContain('Marcado, também recebe conversas');
+    expect(nomes[0]).toContain('Se marcar, também recebe conversas');
     expect(caixa(wrapper, EU.id).element.checked).toBe(true);
     expect(caixa(wrapper, BRUNO.id).element.checked).toBe(false);
   });
@@ -306,6 +306,13 @@ describe('QuemAtende', () => {
     const wrapper = await montar();
     expect(wrapper.find('[data-conexao="falta"]').text()).toContain(
       'O WhatsApp ainda não está conectado'
+    );
+    // No celular, a pessoa continua vendo em que passo está; o que pulou vai embaixo (#3911).
+    expect(wrapper.find('[data-passo-no-celular]').text()).toBe(
+      'Passo 2 de 3 · Quem atende'
+    );
+    expect(wrapper.find('[data-falta-no-celular]').text()).toBe(
+      'Ficou para depois: Conectar'
     );
     await salvar(wrapper);
     expect(replace).toHaveBeenCalled();

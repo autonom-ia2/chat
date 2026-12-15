@@ -90,7 +90,13 @@ const listaDeCanais = computed(() => ({
 <template>
   <MolduraDaJornada :passo="1" canal="instagram" :titulo="ti('TROCA.TELA')">
     <template #apoio>
-      <p>{{ ti('TROCA.TELA_APOIO', { perfil }) }}</p>
+      <p>
+        {{
+          fase === 'saiu'
+            ? ti('TROCA.TELA_APOIO_SAIU')
+            : ti('TROCA.TELA_APOIO', { perfil })
+        }}
+      </p>
     </template>
 
     <section
@@ -129,7 +135,7 @@ const listaDeCanais = computed(() => ({
         tom="azul"
         girando
         :titulo="ti('TROCA.AINDA', { perfil })"
-        :texto="ti('TROCA.AINDA_TEXTO')"
+        :texto="ti('TROCA.AINDA_TEXTO', { perfil })"
       >
         <template #acoes>
           <BotaoDaJornada
