@@ -64,7 +64,7 @@ class Widget::AvisoDeChatNoAr
   def avisar(pessoa)
     Notification.transaction(requires_new: true) do
       Notification.create!(notification_type: TIPO, user: pessoa, account: @conta, primary_actor: @web_widget,
-                           meta: { 'site' => Widget::EnderecoDoSite.site(@origem) })
+                           meta: { 'site' => Widget::EnderecoDoSite.para_ler(@origem) })
     end
     true
   rescue StandardError => e

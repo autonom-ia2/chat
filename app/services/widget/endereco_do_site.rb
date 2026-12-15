@@ -16,6 +16,12 @@ module Widget::EnderecoDoSite
     nil
   end
 
+  # O mesmo, para a pessoa ler: o domínio com acento ("padão.com.br") viaja como "xn--...".
+  def para_ler(endereco)
+    onde = site(endereco)
+    onde && Addressable::IDNA.to_unicode(onde)
+  end
+
   # O mesmo domínio, ou uma parte dele: "blog.loja.com.br" é de "loja.com.br"; "naoeloja.com.br" não é.
   def mesmo_site?(visto, do_canal)
     onde = site(visto)
