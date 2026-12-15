@@ -23,6 +23,12 @@
 # - sem plano, os dias não contam: a conta que chega pela oferta sempre grava o plano antes de criar o agente, e a que
 #   tem agente sem plano e sem marca é de antes da oferta. Ela nunca pausa no deploy (decisão 4).
 #
+# #3912: a Prospecção usa a mesma regra, com a chave `prospeccao`. Ela não tem agente:
+# - o começo é o do plano (`gratis_desde`, gravado no "Quero testar grátis"; sem ele, a criação do plano);
+# - a liberação é o plano liberado OU a marca da Prospecção do super admin (`Prospecting::Config.marca?`);
+# - sem plano, os dias não contam: a conta que chega pela oferta grava o plano, e a que tem a marca é de antes dela;
+# - a pausa (PR 3 do #3912) para só as buscas novas: o que já foi achado continua.
+#
 # #3719 PR 2: o aceite da cobrança (`Autonomia::AceiteDeAgente`, a última linha da conta e do modelo) muda o fim:
 # - com o aceite, o agente não pausa: nos dias grátis segue GRATIS (os dias não se perdem) e depois fica PAGANDO;
 # - com a parada, ele atende até `atende_ate` (o último dia grátis, ou o fim do mês pago) e depois pausa.
@@ -52,6 +58,7 @@ module Autonomia::Agents::Contratados::Gratis
   end
 
   COTACAO = Autonomia::PlanoDeAgente::AGENTE_DE_COTACAO
+  PROSPECCAO = Autonomia::PlanoDeAgente::PROSPECCAO
 
   module_function
 
@@ -110,6 +117,7 @@ module Autonomia::Agents::Contratados::Gratis
   def liberado?(account, chave, plano)
     return true if plano&.liberado?
     return Autonomia::Insurance::Config.account_enabled?(account) if chave == COTACAO
+    return Autonomia::Prospecting::Config.marca?(account) if chave == PROSPECCAO
 
     Autonomia::Agents::Contratados::Liberacao.liberado?(account, chave)
   end
@@ -138,8 +146,10 @@ module Autonomia::Agents::Contratados::Gratis
   end
 
   # -> quando os dias grátis começaram (o primeiro agente do modelo na conta, apagados inclusive), ou nil. Com `desde`, só
-  # os agentes criados a partir dele.
+  # os agentes criados a partir dele. A Prospecção não tem agente: o começo dela é só o do plano (`comeco_de`).
   def inicio(account, chave, desde: nil)
+    return if chave == PROSPECCAO
+
     agentes = Autonomia::Agents::Agent.where(account_id: account.id)
     agentes = agentes.where(created_at: desde..) if desde
     agentes = if chave == COTACAO
@@ -156,14 +166,17 @@ module Autonomia::Agents::Contratados::Gratis
   # régua é o próprio plano: o primeiro agente criado depois dele, ou a criação do plano. Assim, começar não parece
   # saída do 0, e a saída do 0 de verdade, gravada depois, continua aparecendo.
   def inicio_do_zero(account, chave, plano)
+    return plano.created_at if chave == PROSPECCAO
     return inicio(account, chave) unless chave == COTACAO
 
     inicio(account, chave, desde: plano.created_at) || plano.created_at
   end
 
   # -> o começo dos dias grátis: o do plano, ou o primeiro agente do modelo. A Cotação sem plano não tem começo (fica
-  # nos dias grátis, decisão 4): a conta de antes da oferta nunca pausa no deploy.
+  # nos dias grátis, decisão 4): a conta de antes da oferta nunca pausa no deploy. A Prospecção (#3912) conta do plano:
+  # o começo gravado, ou a criação dele (o plano liberado das contas atuais, que não grava começo); sem plano, não conta.
   def comeco_de(account, chave, plano)
+    return plano.gratis_desde || plano.created_at if plano && chave == PROSPECCAO
     return plano.gratis_desde || inicio(account, chave, desde: desde_do_plano(chave, plano)) if plano
 
     inicio(account, chave) unless chave == COTACAO

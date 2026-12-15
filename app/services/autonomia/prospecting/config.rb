@@ -5,7 +5,18 @@ module Autonomia::Prospecting::Config
   RESEARCH_ATTR_KEY = 'autonomia_prospecting_research_enabled'.freeze
 
   def self.enabled?(account)
+    marca?(account)
+  end
+
+  # A MARCA DO SUPER ADMIN (#3912). Liga a Prospecção na conta e, desde o plano da Prospecção, é também a liberação sem
+  # cobrança, como a marca da Cotação (`Insurance::Config.account_enabled?`): só a `Prospecting::Liberacao` escreve
+  # (enable_for!/disable_for!), espelhando no plano.
+  def self.marca?(account)
     flag?(account, INTERNAL_ATTR_KEY)
+  end
+
+  def self.plano(account)
+    ::Autonomia::PlanoDeAgente.de(account, ::Autonomia::PlanoDeAgente::PROSPECCAO)
   end
 
   def self.enable_for!(account)

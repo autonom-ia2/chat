@@ -31,8 +31,16 @@ RSpec.describe Autonomia::PrecosDosAgentes do
       expect(described_class.de('seguro_auto_justos')).to have_attributes(preco_mensal_centavos: 19_700, dias_gratis: 7)
     end
 
-    it '.todos traz os três agentes, na ordem do plano' do
-      expect(described_class.todos.keys).to eq(%w[agente_de_cotacao seguro_viagem_universal seguro_auto_justos])
+    # #3912, decisão 5: R$ 47,00 por mês depois de 7 dias grátis; a oferta nasce desligada, como a da Cotação.
+    it 'a Prospecção: R$ 47,00, 7 dias, oferta desligada' do
+      expect(described_class.de('prospeccao')).to have_attributes(
+        agente: 'prospeccao', preco_mensal_centavos: 4_700, dias_gratis: 7, moeda: 'BRL', oferta_ligada?: false
+      )
+      expect(described_class.padrao_de('prospeccao').preco_mensal_centavos).to eq(4_700)
+    end
+
+    it '.todos traz os quatro agentes, na ordem do plano' do
+      expect(described_class.todos.keys).to eq(%w[agente_de_cotacao seguro_viagem_universal seguro_auto_justos prospeccao])
     end
 
     it 'agente fora da lista: erro, nunca um preço inventado' do

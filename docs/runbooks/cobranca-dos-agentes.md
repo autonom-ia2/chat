@@ -31,7 +31,7 @@ Na página da conta, a aba **Agentes cobrados** mostra o plano de cada agente: p
 - **Começar plano a R$ X:** grava o plano com o preço que vale pela regra de hoje. A conta que nunca contratou pega o da instalação; a que já usava, o padrão.
 - **Liberar sem cobrança / Tirar a liberação:** o mesmo caminho do campo da conta (marca e plano juntos). Liberar uma conta pausada traz o agente de volta na hora. Tirar a liberação pode pausar na hora, se os dias grátis já acabaram sem aceite.
 - **Parar a cobrança:** a mesma janela que o administrador da conta vê. A linha do registro grava "Super admin: nome · e-mail", e o cliente vê esse nome no histórico dele.
-- O Agente de Cotação fica só para leitura até a cobrança dele chegar com a oferta.
+- O Agente de Cotação tem também o bloqueio. A Prospecção (#3912) tem as mesmas ações; liberar e tirar a liberação passam pela marca da Prospecção (`Prospecting::Liberacao`), a mesma do botão da conta.
 
 ## Quando usar o SQL abaixo
 
@@ -90,3 +90,48 @@ WHERE agente = :'agente' AND preco_mensal_centavos = 0;
 ```
 
 Os horários ficam em UTC, como o Rails grava (colunas sem fuso). Rodar de novo não muda nada, porque não sobra plano com preço 0.
+
+## As contas que já usam a Prospecção (#3912)
+
+Decisão 2 do Rodrigo (15/12/2026): a conta que já tem a Prospecção ligada pelo super admin fica liberada sem cobrança. Ela ganha o plano da Prospecção com origem `legado`, liberado, sem começo dos dias grátis. Nada muda para ela: sem faixa, sem pausa e sem cobrança. Sem esse plano a conta já é tratada como liberada (a marca do super admin vale como liberação), então rodar antes ou depois do deploy não muda o que ela vê. O plano só registra a liberação, como na Cotação.
+
+A tarefa `autonomia:planos_de_agente:contas_atuais` faz o mesmo para todos os agentes cobrados. Em produção não se roda tarefa do Rails: use o SQL abaixo, pela Orquestração e com o OK do Rodrigo. A prévia só lê; a escrita é outro passo.
+
+### 1. Prévia (só leitura)
+
+```sql
+-- psql -f previa-prospeccao.sql
+BEGIN READ ONLY;
+
+SELECT count(*) FILTER (WHERE p.id IS NULL) AS novos,
+       count(*) FILTER (WHERE p.id IS NOT NULL) AS ja_existiam
+FROM accounts a
+LEFT JOIN autonomia_planos_de_agente p ON p.account_id = a.id AND p.agente = 'prospeccao'
+WHERE lower(coalesce(a.internal_attributes->>'autonomia_prospecting_enabled', '')) NOT IN ('', 'false', 'f', '0', 'off');
+
+ROLLBACK;
+```
+
+### 2. Gravar (BEGIN sem COMMIT)
+
+O preço e os dias são os do padrão do código (R$ 47,00 e 7 dias), como a tarefa grava. O arquivo não tem COMMIT: leia o `RETURNING` e a conferência e, se estiverem certos, rode `COMMIT;` na mesma sessão (`psql` interativo, `\i gravar-prospeccao.sql`). Rodar de novo não grava nada: o plano que já existe fica como está.
+
+```sql
+BEGIN;
+
+INSERT INTO autonomia_planos_de_agente
+  (account_id, agente, preco_mensal_centavos, moeda, dias_gratis, gratis_desde, liberado, liberado_em, origem, created_at, updated_at)
+SELECT a.id, 'prospeccao', 4700, 'BRL', 7, NULL, true, now() AT TIME ZONE 'UTC', 'legado',
+       now() AT TIME ZONE 'UTC', now() AT TIME ZONE 'UTC'
+FROM accounts a
+WHERE lower(coalesce(a.internal_attributes->>'autonomia_prospecting_enabled', '')) NOT IN ('', 'false', 'f', '0', 'off')
+ON CONFLICT (account_id, agente) DO NOTHING
+RETURNING account_id, agente, liberado, origem;
+
+-- Conferência: tem que dar 0 (toda conta com a marca tem o plano).
+SELECT count(*) AS sem_plano
+FROM accounts a
+LEFT JOIN autonomia_planos_de_agente p ON p.account_id = a.id AND p.agente = 'prospeccao'
+WHERE lower(coalesce(a.internal_attributes->>'autonomia_prospecting_enabled', '')) NOT IN ('', 'false', 'f', '0', 'off')
+  AND p.id IS NULL;
+```

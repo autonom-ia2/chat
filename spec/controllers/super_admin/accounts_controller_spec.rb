@@ -370,6 +370,8 @@ RSpec.describe 'Super Admin accounts API', type: :request do
         expect(response).to have_http_status(:redirect)
         expect(flash[:notice]).to eq('Autonomia Prospecting enabled')
         expect(Autonomia::Prospecting::Config.enabled?(account.reload)).to be true
+        # #3912: a marca é a liberação sem cobrança, espelhada no plano da Prospecção.
+        expect(Autonomia::PlanoDeAgente.de(account, 'prospeccao')).to have_attributes(liberado: true, origem: 'super_admin')
       end
 
       it 'disables prospecting for the account' do

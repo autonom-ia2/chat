@@ -2375,6 +2375,31 @@ en:
           liberado: 'The account is released: there is no billing to stop.'
           nada_a_parar: 'There is no billing to stop: nobody accepted, or the agent is already paused.'
           aviso_mudou: 'The situation changed while the window was open. Check the card and stop again.'
+      # #3912: the Prospecting card texts that the general ones do not fit (it has no agent: the pause stops only new
+      # searches; lists, companies found, sending to the pipeline and export keep working).
+      prospeccao:
+        situacoes:
+          nao_comecou: 'Not started yet'
+          parada: 'Billing stopped, searches until %{dia}'
+          pausado: 'New searches paused'
+        notas:
+          parada: 'Billing stopped by %{quem}. The account searches for new companies until %{dia}; after that, only new searches pause.'
+          pausado_sem_aceite: 'The free days ended on %{dia} and nobody accepted the charge. New searches are paused; lists, companies found, sending to the pipeline and export keep working. They come back when the account administrator accepts, or if you release it free of charge.'
+          pausado_parada: 'Billing stopped by %{quem}. The account searched until %{dia}, and new searches paused; everything else keeps working. They come back when the account administrator accepts again, or if you release it free of charge.'
+        historico:
+          parou: 'Stopped, searches until %{dia}'
+        comecar:
+          pausado: 'New searches stay paused until the account administrator accepts.'
+          nao_contratou: 'Prospecting opens for the account now, and the free days count from today. After that, new searches pause until the administrator accepts.'
+        liberar:
+          texto: 'The account stops paying for Prospecting, and new searches never pause. The saved price stays in the plan for when the release ends.'
+          volta: 'New searches, paused today, come back right away.'
+          cotacao_abre: 'Prospecting opens for the account now.'
+        tirar_liberacao:
+          pausa: 'New searches pause now: the free days ended on %{dia} and nobody accepted. Lists, companies found, sending to the pipeline and export keep working. The account administrator sees the notice to accept.'
+          pausa_parada: 'New searches pause now: billing was stopped and the account searched until %{dia}. They come back when the account administrator accepts again.'
+          parada: 'Billing stays stopped: the account searches until %{dia}, and then new searches pause. They only come back if the account administrator accepts again.'
+          cotacao_sai: 'Prospecting leaves the account: the page disappears from the menu. To bring it back, release it again or start a plan.'
     # Fork (#3719, PR 5a): agents' prices.
     precos_dos_agentes:
       title: "Agents' prices"
@@ -2412,6 +2437,7 @@ en:
         agente_de_cotacao: 'Quote Agent'
         seguro_viagem_universal: 'Universal Travel Insurance'
         seguro_auto_justos: 'Justos Car Insurance'
+        prospeccao: 'Prospecting'
       erros:
         formato: 'Type the price in reais, with a comma before the cents. Example: 297,00.'
         negativo: 'The price cannot be negative. To charge nothing, use 0,00.'

@@ -145,6 +145,43 @@ RSpec.describe 'Super Admin Agentes cobrados', type: :request do
       expect(Autonomia::PlanoDeAgente.de(account, 'agente_de_cotacao').liberado?).to be(false)
     end
 
+    # #3912: a Prospecção tem as mesmas ações, sem o bloqueio. Liberar e tirar passam pela marca dela, espelhada no plano.
+    describe 'a Prospecção' do
+      let(:i18n) { 'super_admin.agentes_cobrados' }
+
+      it 'sem plano: começar a R$ 47,00, sem bloqueio; começar abre a Prospecção com os dias contando de hoje' do
+        texto = cartao('prospeccao').text
+        expect(texto).to include(I18n.t("#{i18n}.prospeccao.situacoes.nao_comecou"), I18n.t("#{i18n}.acoes.comecar", preco: 'R$ 47,00'))
+        expect(texto).not_to include(I18n.t("#{i18n}.acoes.bloquear"))
+        expect(pagina.at_css('dialog#comecar-prospeccao').text).to include(I18n.t("#{i18n}.prospeccao.comecar.nao_contratou"))
+
+        em(2026, 11, 2) { post "/super_admin/accounts/#{account.id}/agentes_cobrados/prospeccao/comecar" }
+
+        plano = Autonomia::PlanoDeAgente.de(account, 'prospeccao')
+        expect(plano).to have_attributes(origem: 'super_admin', liberado: false, preco_mensal_centavos: 4_700)
+        expect(plano.gratis_desde).to be_present
+        em(2026, 11, 10) do
+          expect(cartao('prospeccao').text).to include(I18n.t("#{i18n}.prospeccao.situacoes.pausado"))
+        end
+      end
+
+      it 'liberar e tirar a liberação mexem na marca e no plano juntos' do
+        post "/super_admin/accounts/#{account.id}/agentes_cobrados/prospeccao/liberar"
+        expect(Autonomia::Prospecting::Config.marca?(account.reload)).to be(true)
+        expect(Autonomia::PlanoDeAgente.de(account, 'prospeccao')).to have_attributes(liberado: true, origem: 'super_admin')
+
+        post "/super_admin/accounts/#{account.id}/agentes_cobrados/prospeccao/tirar_liberacao"
+        expect(Autonomia::Prospecting::Config.marca?(account.reload)).to be(false)
+        expect(Autonomia::PlanoDeAgente.de(account, 'prospeccao').liberado?).to be(false)
+      end
+
+      it 'a marca sem plano: tirar a liberação avisa que a Prospecção sai da conta' do
+        Autonomia::Prospecting::Config.enable_for!(account)
+
+        expect(pagina.at_css('dialog#tirar_liberacao-prospeccao').text).to include(I18n.t("#{i18n}.prospeccao.tirar_liberacao.cotacao_sai"))
+      end
+    end
+
     it 'agente fora do catálogo de planos: 404' do
       post "/super_admin/accounts/#{account.id}/agentes_cobrados/outro_agente/liberar"
       expect(response).to have_http_status(:not_found)

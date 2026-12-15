@@ -1186,6 +1186,31 @@ pt_BR:
           liberado: 'A conta está liberada: não há cobrança a parar.'
           nada_a_parar: 'Não há cobrança a parar: ninguém aceitou, ou o agente já está pausado.'
           aviso_mudou: 'A situação mudou enquanto a janela estava aberta. Confira o cartão e pare de novo.'
+      # #3912: os textos do cartão da Prospecção que não servem do geral (ela não tem agente: a pausa para só as buscas
+      # novas; listas, empresas achadas, envio ao funil e exportação continuam).
+      prospeccao:
+        situacoes:
+          nao_comecou: 'Ainda não começou'
+          parada: 'Cobrança parada, busca até %{dia}'
+          pausado: 'Buscas novas pausadas'
+        notas:
+          parada: 'Cobrança parada por %{quem}. A conta busca empresas novas até %{dia}; depois, só as buscas novas pausam.'
+          pausado_sem_aceite: 'Os dias grátis acabaram em %{dia} e ninguém aceitou a cobrança. As buscas novas estão pausadas; listas, empresas achadas, envio ao funil e exportação continuam. Voltam quando o administrador da conta aceitar, ou se você liberar sem cobrança.'
+          pausado_parada: 'Cobrança parada por %{quem}. A conta buscou até %{dia}, e as buscas novas pausaram; o resto continua. Voltam quando o administrador da conta aceitar de novo, ou se você liberar sem cobrança.'
+        historico:
+          parou: 'Parou, busca até %{dia}'
+        comecar:
+          pausado: 'As buscas novas continuam pausadas até o administrador da conta aceitar.'
+          nao_contratou: 'A Prospecção abre para a conta agora, e os dias grátis contam de hoje. Depois, as buscas novas pausam até o administrador aceitar.'
+        liberar:
+          texto: 'A conta para de pagar a Prospecção, e as buscas novas nunca pausam. O preço gravado fica no plano para quando a liberação sair.'
+          volta: 'As buscas novas, hoje pausadas, voltam na hora.'
+          cotacao_abre: 'A Prospecção abre para a conta agora.'
+        tirar_liberacao:
+          pausa: 'As buscas novas pausam agora: os dias grátis acabaram em %{dia} e ninguém aceitou. Listas, empresas achadas, envio ao funil e exportação continuam. O administrador da conta vê o aviso para aceitar.'
+          pausa_parada: 'As buscas novas pausam agora: a cobrança foi parada e a conta buscou até %{dia}. Voltam quando o administrador da conta aceitar de novo.'
+          parada: 'A cobrança continua parada: a conta busca até %{dia}, e depois as buscas novas pausam. Voltam só se o administrador da conta aceitar de novo.'
+          cotacao_sai: 'A Prospecção sai da conta: a página some do menu. Para voltar, libere de novo ou comece um plano.'
     # Fork (#3719, PR 5a): Preços dos agentes.
     precos_dos_agentes:
       title: 'Preços dos agentes'
@@ -1223,6 +1248,7 @@ pt_BR:
         agente_de_cotacao: 'Agente de Cotação'
         seguro_viagem_universal: 'Seguro Viagem Universal'
         seguro_auto_justos: 'Seguro Auto Justos'
+        prospeccao: 'Prospecção'
       erros:
         formato: 'Digite o preço em reais, com vírgula nos centavos. Exemplo: 297,00.'
         negativo: 'O preço não pode ser negativo. Para não cobrar, use 0,00.'
