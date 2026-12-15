@@ -6,6 +6,7 @@
 import { computed, onMounted, ref } from 'vue';
 import { useI18n } from 'vue-i18n';
 import { useRoute, useRouter } from 'vue-router';
+import { useEventListener, useOnline } from '@vueuse/core';
 import { useStore, useMapGetter } from 'dashboard/composables/store';
 import InboxMembersAPI from 'dashboard/api/inboxMembers';
 import Avatar from 'dashboard/components-next/avatar/Avatar.vue';
@@ -207,24 +208,53 @@ const tentou = ref(false);
 // Salvar ou desfazer em andamento, nesta ou em outra cópia desta tela (keep-alive): um espera o outro.
 const ocupado = computed(() => !!pedidoNoCanal(inboxId.value));
 const naoSalvou = ref(false);
+// A equipe que o servidor gravou e cujo Pronto não abriu (a internet caiu, o painel foi atualizado). Com as mesmas pessoas
+// marcadas, Continuar só abre o Pronto: gravar de novo desfaria o que outro administrador tivesse mudado nesse meio-tempo.
+// Abre carregando a página inteira, porque o painel aberto pode ser o antigo, que nunca acharia a tela.
+const gravada = ref(null);
+const faltaSoAbrir = computed(
+  () =>
+    gravada.value?.length === marcados.value.length &&
+    marcados.value.every(id => gravada.value.includes(id))
+);
+const online = useOnline();
+const abrindo = ref(false);
+// Voltar pelo navegador pode devolver esta página como estava, ainda "abrindo".
+useEventListener(window, 'pageshow', () => {
+  abrindo.value = false;
+});
 const ninguem = computed(() => tentou.value && !marcados.value.length);
 const salvar = async () => {
-  if (ocupado.value) return;
+  if (ocupado.value || abrindo.value) return;
   tentou.value = true;
   if (!marcados.value.length) return;
+  const pronto = rotaDoPasso(route, ROTAS.PRONTO);
+  if (faltaSoAbrir.value) {
+    // Sem internet, sair daqui daria na página de erro do navegador: o aviso diz o que esperar.
+    if (!online.value) return;
+    abrindo.value = true;
+    window.location.assign(router.resolve(pronto).href);
+    return;
+  }
   const id = inboxId.value;
   ocuparCanal(id, 'salvando');
   naoSalvou.value = false;
+  // Sem a resposta deste pedido, ninguém sabe qual lista ficou no servidor.
+  gravada.value = null;
+  const lista = [...marcados.value];
   try {
-    await InboxMembersAPI.update({
-      inboxId: id,
-      agentList: marcados.value,
-    });
-    // Outra cópia desta tela (keep-alive) pode ter desfeito o canal enquanto esta salvava. A trava só solta com o Pronto
-    // aberto: na internet lenta ele demora a carregar, e até lá daria para desfazer o canal.
-    if (!saindo.value) await router.replace(rotaDoPasso(route, ROTAS.PRONTO));
+    await InboxMembersAPI.update({ inboxId: id, agentList: lista });
   } catch {
     naoSalvou.value = true;
+    liberarCanal(id);
+    return;
+  }
+  try {
+    // Outra cópia desta tela (keep-alive) pode ter desfeito o canal enquanto esta salvava. A trava só solta com o Pronto
+    // aberto: na internet lenta ele demora a carregar, e até lá daria para desfazer o canal.
+    if (!saindo.value) await router.replace(pronto);
+  } catch {
+    gravada.value = lista;
   } finally {
     liberarCanal(id);
   }
@@ -511,12 +541,33 @@ const salvar = async () => {
             />
             {{ tk('NINGUEM') }}
           </p>
+          <p
+            v-else-if="faltaSoAbrir"
+            role="alert"
+            data-falta-so-abrir
+            class="flex items-start gap-2 m-0 text-base text-n-slate-12"
+          >
+            <span
+              class="i-lucide-circle-check size-5 shrink-0 mt-0.5 text-n-teal-11"
+              aria-hidden="true"
+            />
+            <span>
+              <strong class="font-semibold">{{
+                tk('SO_FALTA_ABRIR.TITULO')
+              }}</strong>
+              {{
+                online
+                  ? tk('SO_FALTA_ABRIR.TEXTO')
+                  : tk('SO_FALTA_ABRIR.SEM_INTERNET')
+              }}
+            </span>
+          </p>
           <div v-if="!naoSalvou" class="flex flex-col sm:flex-row">
             <BotaoDaJornada
               data-continuar
               tipo="submit"
               seta
-              :carregando="ocupado"
+              :carregando="ocupado || abrindo"
               :rotulo="tk('CONTINUAR')"
             />
           </div>

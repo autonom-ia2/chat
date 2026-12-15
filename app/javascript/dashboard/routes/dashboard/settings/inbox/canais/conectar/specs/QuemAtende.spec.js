@@ -16,7 +16,7 @@ vi.mock('vue-i18n', async () => {
   };
 });
 
-const { rota, push, replace } = vi.hoisted(() => ({
+const { rota, push, replace, enderecoDe } = vi.hoisted(() => ({
   rota: {
     name: 'settings_inboxes_quem_atende',
     params: { accountId: '7', inbox_id: '42' },
@@ -24,10 +24,11 @@ const { rota, push, replace } = vi.hoisted(() => ({
   },
   push: vi.fn(),
   replace: vi.fn(),
+  enderecoDe: ({ name }) => ({ href: `/endereco-de/${name}` }),
 }));
 vi.mock('vue-router', () => ({
   useRoute: () => rota,
-  useRouter: () => ({ push, replace }),
+  useRouter: () => ({ push, replace, resolve: enderecoDe }),
 }));
 vi.mock('dashboard/api/inboxMembers', () => ({
   default: { show: vi.fn(), update: vi.fn() },
@@ -57,10 +58,16 @@ const buscarEquipe = vi.fn(() => true);
 
 const montar = async (stubs = {}) => {
   const wrapper = mount(QuemAtende, {
-    global: global(criarLoja(estado, { 'agents/get': buscarEquipe }), {
-      Avatar: true,
-      ...stubs,
-    }),
+    global: global(
+      criarLoja(estado, {
+        'agents/get': buscarEquipe,
+        'inboxes/atualizarSinalDoSite': () => {},
+      }),
+      {
+        Avatar: true,
+        ...stubs,
+      }
+    ),
   });
   await flushPromises();
   return wrapper;
@@ -323,6 +330,125 @@ describe('QuemAtende', () => {
       params: { accountId: '7', inbox_id: '42' },
       query: {},
     });
+  });
+
+  // Salvar e abrir o Pronto são dois passos: o segundo falha quando a tela não carrega (internet, painel atualizado).
+  describe.each([
+    ['WhatsApp do celular', {}],
+    [
+      'WhatsApp oficial',
+      { channel_type: 'Channel::Whatsapp', provider: 'whatsapp_cloud' },
+    ],
+    ['e-mail', { channel_type: 'Channel::Email', email: 'oi@exemplo.com' }],
+    [
+      'chat do site',
+      {
+        channel_type: 'Channel::WebWidget',
+        website_url: 'https://exemplo.com',
+      },
+    ],
+    [
+      'Instagram',
+      { channel_type: 'Channel::Instagram', provider_name: 'lojaexemplo' },
+    ],
+  ])('%s: a equipe salvou e o Pronto não abriu', (_nome, dados) => {
+    const abrirPagina = vi.fn();
+    const FLAGS = ['flagOficial', 'flagEmail', 'flagSite', 'flagMeta'];
+    beforeEach(() => {
+      FLAGS.forEach(flag => {
+        estado[flag] = true;
+      });
+      estado.caixas = [
+        { ...CANAL, waha_provider: !dados.channel_type, ...dados },
+      ];
+      abrirPagina.mockReset();
+      vi.stubGlobal('location', { assign: abrirPagina });
+      replace.mockReset();
+      replace.mockRejectedValueOnce(
+        new TypeError('Failed to fetch dynamically imported module')
+      );
+    });
+
+    afterEach(() => {
+      FLAGS.forEach(flag => {
+        estado[flag] = false;
+      });
+      vi.unstubAllGlobals();
+      replace.mockReset();
+    });
+
+    it('não diz que não salvou, e tocar de novo só abre o Pronto', async () => {
+      const wrapper = await montar();
+      await salvar(wrapper);
+      expect(wrapper.find('[data-nao-salvou]').exists()).toBe(false);
+      expect(wrapper.find('[data-falta-so-abrir]').text()).toContain(
+        'A equipe já está salva'
+      );
+      await salvar(wrapper);
+      expect(InboxMembersAPI.update).toHaveBeenCalledTimes(1);
+      expect(abrirPagina).toHaveBeenCalledWith(
+        '/endereco-de/settings_inboxes_pronto'
+      );
+      const continuar = wrapper.find('[data-continuar]');
+      expect(continuar.attributes('aria-busy')).toBe('true');
+      await salvar(wrapper);
+      expect(abrirPagina).toHaveBeenCalledTimes(1);
+      window.dispatchEvent(new Event('pageshow'));
+      await flushPromises();
+      expect(continuar.attributes('aria-busy')).toBeUndefined();
+    });
+
+    it('sem internet, tocar de novo fica na tela; quando ela volta, abre o Pronto', async () => {
+      const wrapper = await montar();
+      await salvar(wrapper);
+      window.dispatchEvent(new Event('offline'));
+      await salvar(wrapper);
+      expect(abrirPagina).not.toHaveBeenCalled();
+      expect(wrapper.find('[data-falta-so-abrir]').text()).toContain(
+        'Você está sem internet'
+      );
+      window.dispatchEvent(new Event('online'));
+      await salvar(wrapper);
+      expect(abrirPagina).toHaveBeenCalledTimes(1);
+      expect(InboxMembersAPI.update).toHaveBeenCalledTimes(1);
+    });
+
+    it('mudou as marcações antes de tocar de novo: grava a lista nova', async () => {
+      const wrapper = await montar();
+      await salvar(wrapper);
+      await caixa(wrapper, BRUNO.id).setValue(true);
+      expect(wrapper.find('[data-falta-so-abrir]').exists()).toBe(false);
+      await salvar(wrapper);
+      expect(InboxMembersAPI.update).toHaveBeenCalledTimes(2);
+      expect(InboxMembersAPI.update).toHaveBeenLastCalledWith({
+        inboxId: 42,
+        agentList: [EU.id, BRUNO.id],
+      });
+    });
+  });
+
+  it('o Pronto não abriu, a lista nova falhou e a pessoa voltou à de antes: grava, porque a resposta pode ter se perdido', async () => {
+    const wrapper = await montar();
+    replace.mockRejectedValueOnce(new TypeError('Failed to fetch'));
+    await salvar(wrapper);
+    await caixa(wrapper, BRUNO.id).setValue(true);
+    InboxMembersAPI.update.mockRejectedValueOnce(new Error('Network Error'));
+    await salvar(wrapper);
+    expect(wrapper.find('[data-nao-salvou]').exists()).toBe(true);
+    await caixa(wrapper, BRUNO.id).setValue(false);
+    await salvar(wrapper);
+    expect(InboxMembersAPI.update).toHaveBeenCalledTimes(3);
+    expect(InboxMembersAPI.update).toHaveBeenLastCalledWith({
+      inboxId: 42,
+      agentList: [EU.id],
+    });
+  });
+
+  it('abriu o Pronto e voltou: Continuar grava de novo, porque a equipe pode ter mudado', async () => {
+    const wrapper = await montar();
+    await salvar(wrapper);
+    await salvar(wrapper);
+    expect(InboxMembersAPI.update).toHaveBeenCalledTimes(2);
   });
 
   it('"Todas as pessoas" marca e desmarca a lista inteira', async () => {
