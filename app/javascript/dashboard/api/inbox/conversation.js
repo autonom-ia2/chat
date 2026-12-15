@@ -41,6 +41,7 @@ class ConversationApi extends ApiClient {
       ultimaMensagemDe,
       ultimaMensagemAte,
       fuso,
+      semGrupos,
     },
     options = {}
   ) {
@@ -70,6 +71,8 @@ class ConversationApi extends ApiClient {
           ultimaMensagemAte,
           fuso,
         }),
+        // #3943: em "Quem espera", 1 tira os grupos e 0 só conta (ConversaCanal::ConversationFinderSemGrupos).
+        sem_grupos: semGrupos === undefined ? undefined : Number(semGrupos),
         // #3363: as conversas que a pessoa fixou vêm na frente. Sem pedir, a ordem é a de sempre.
         fixadas_primeiro: 1,
       },
@@ -162,6 +165,7 @@ class ConversationApi extends ApiClient {
     ultimaMensagemDe,
     ultimaMensagemAte,
     fuso,
+    semGrupos,
   }) {
     return axios.get(`${this.url}/meta`, {
       params: {
@@ -182,6 +186,7 @@ class ConversationApi extends ApiClient {
           ultimaMensagemAte,
           fuso,
         }),
+        sem_grupos: semGrupos === undefined ? undefined : Number(semGrupos),
       },
     });
   }

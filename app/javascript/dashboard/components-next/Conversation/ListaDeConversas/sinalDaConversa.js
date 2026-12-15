@@ -9,9 +9,9 @@
 // A prioridade vem antes do sinal, só quando é urgente ou alta.
 // Sem regex e sem ler o texto das mensagens: tudo sai dos campos da conversa.
 import { FAIXA, duracaoDaEspera, faixaDaEspera } from './duracaoDaEspera';
-import { horaComDia } from './horaDaLista';
+import { dataCurta, horaComDia, partesDoDia } from './horaDaLista';
 import { diaDaMensagem } from 'dashboard/components-next/conversa-canal/dataDaConversa';
-import { diaAntes, diaCurto } from 'dashboard/helper/periodoDaUltimaMensagem';
+import { diaAntes } from 'dashboard/helper/periodoDaUltimaMensagem';
 import {
   REMETENTE,
   ehRespostaDePessoa,
@@ -57,6 +57,7 @@ const sinal = (familia, texto, faixa, extras = {}) => ({
   icone: extras.icone || '',
   selo: Boolean(extras.selo),
   nome: extras.nome || '',
+  complemento: extras.complemento || '',
 });
 
 const convite = (chat, contexto) => {
@@ -154,7 +155,9 @@ const escreveuDeNovo = (chat, contexto) => {
   const dia = diaDaMensagem(ultimaEm, fuso);
   if (dia < inicioDoPeriodo) return '';
   const hoje = diaDaMensagem(agora, fuso);
-  let quando = t('LISTA_DE_CONVERSAS.SINAL.QUANDO_DIA', { dia: diaCurto(dia) });
+  let quando = t('LISTA_DE_CONVERSAS.SINAL.QUANDO_DIA', {
+    dia: dataCurta(partesDoDia(dia)),
+  });
   if (dia === hoje) quando = t('LISTA_DE_CONVERSAS.SINAL.QUANDO_HOJE');
   else if (dia === diaAntes(hoje, 1)) {
     quando = t('LISTA_DE_CONVERSAS.SINAL.QUANDO_ONTEM');
@@ -174,10 +177,10 @@ const esperando = (chat, contexto) => {
   const texto = t(`LISTA_DE_CONVERSAS.SINAL.${chave}`, { duracao });
   return sinal(
     'espera',
-    deNovo
-      ? `${texto} ${t('LISTA_DE_CONVERSAS.SINAL.SEPARADOR')} ${deNovo}`
-      : texto,
-    faixa
+    texto,
+    faixa,
+    // #3943: numa linha só, as duas frases passam da largura da lista e a data sumia; a segunda vai na linha de baixo.
+    deNovo ? { complemento: deNovo, aria: `${texto}. ${deNovo}` } : {}
   );
 };
 

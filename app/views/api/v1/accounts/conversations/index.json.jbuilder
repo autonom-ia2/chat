@@ -4,6 +4,7 @@ json.data do
     json.assigned_count @conversations_count[:assigned_count]
     json.unassigned_count @conversations_count[:unassigned_count]
     json.all_count @conversations_count[:all_count]
+    json.grupos @conversations_count[:grupos] if @conversations_count[:grupos] # fork #3943
   end
   json.payload do
     crm_funnels = Crm::Conversations::PipelineIds.for_current_user(@conversations)

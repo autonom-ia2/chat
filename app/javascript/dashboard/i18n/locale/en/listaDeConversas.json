@@ -49,7 +49,7 @@
       "SEM_NINGUEM": "No one",
       "SEPARADOR": "·",
       "RESOLVIDA": "Resolved",
-      "ESCREVEU_DE_NOVO": "wrote again {quando}",
+      "ESCREVEU_DE_NOVO": "Wrote again {quando}",
       "QUANDO_HOJE": "today",
       "QUANDO_ONTEM": "yesterday",
       "QUANDO_DIA": "on {dia}"
@@ -236,6 +236,12 @@
       "VER_QUALQUER_DIA": "See conversations from any day",
       "NAO_CARREGOU": "The list didn’t load. Check the internet and tap Try again.",
       "TENTAR_DE_NOVO": "Try again"
+    },
+    "GRUPOS": {
+      "VAZIA_NENHUM_CLIENTE": "No customer wrote {periodo}.",
+      "MOSTRAR": "Show groups",
+      "ESCONDER": "Hide groups",
+      "VER": "See 1 hidden group | See the {n} hidden groups"
     }
   }
 }
