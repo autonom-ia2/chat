@@ -510,16 +510,17 @@
   "PROSPECCAO_OFERTA": {
     "CONTEXTO": "Prospecting",
     "TITULO": "Find businesses to sell to in your area",
-    "TEXTO": "Prospecting searches Google for businesses by type and city, puts them in one list and sends the ones you pick to your sales pipeline.",
+    "TEXTO": "Tell us the type of business and the city. We find the businesses on Google, and you send the ones you want to your sales pipeline.",
     "BOTAO": "Try it free",
     "COMECANDO": "Opening Prospecting…",
-    "LENDO": "Reading the price…",
+    "LENDO": "Getting the price…",
     "NAO_LEU": "I couldn't show the price right now. Tap Try again.",
+    "NAO_LEU_DE_NOVO": "The price still didn't show up. Try again in a little while or talk to us.",
     "TENTAR": "Try again",
     "LINHA_PRECO": "1 free day, starting today. Then {preco} per month, only if you tap OK. | {dias} free days, starting today. Then {preco} per month, only if you tap OK.",
     "ERRO_COMECAR": "Prospecting didn't open. Nothing changed in your account and nothing is billed. Tap \"Try it free\" again.",
-    "ERRO_DE_NOVO": "Prospecting didn't open again. Nothing changed and nothing is billed. Tap Talk to us and we'll sort it out with you.",
-    "PRONTO": "Done, Prospecting is yours. Just open it.",
+    "ERRO_DE_NOVO": "It didn't work again. Nothing changed and nothing is billed. Talk to us and we'll sort it out, or try once more.",
+    "PRONTO": "Done! Your free day started today. Tap Open Prospecting to run your first search. | Done! Your {dias} free days started today. Tap Open Prospecting to run your first search.",
     "ABRIR": "Open Prospecting",
     "COMO": {
       "TITULO": "How it works",
@@ -529,7 +530,7 @@
       "DOIS_TITULO": "Check the businesses",
       "DOIS_TEXTO": "Each one comes with phone, website and Google rating.",
       "TRES_TITULO": "Send them to the pipeline",
-      "TRES_TEXTO": "Pick the ones you want: they become cards in your sales pipeline."
+      "TRES_TEXTO": "Pick the ones you want: they go into your sales pipeline, ready for you to reach out."
     },
     "PRECO": {
       "TITULO": "Price, no surprises",
@@ -537,10 +538,11 @@
       "GRATIS_SEM_NUMERO": "Free days",
       "GRATIS_TEXTO": "They start counting when you tap \"Try it free\".",
       "DECIDE_TITULO": "You decide whether to continue",
-      "DECIDE_TEXTO": "During the free days you'll see the \"OK, I want to continue\" button. Without your OK, only new searches stop at the end. Your lists and the businesses you found stay yours.",
+      "DECIDE_TEXTO": "During the free days you'll see the \"OK, I want to continue\" button. Without your OK, nothing is billed: at the end, only new searches stop. Your lists and the businesses you found stay yours.",
       "DEPOIS_TITULO": "Then: {preco} per month",
       "DEPOIS_SEM_NUMERO": "The price shows here before you start",
-      "DEPOIS_TEXTO": "On the Hub2You invoice. To stop, it's one tap on this screen."
+      "DEPOIS_TEXTO": "On the Hub2You invoice. To stop, it's one tap on the Prospecting page.",
+      "GRATIS_COMECOU": "They started today."
     },
     "DUVIDA": {
       "TITULO": "Any questions?",

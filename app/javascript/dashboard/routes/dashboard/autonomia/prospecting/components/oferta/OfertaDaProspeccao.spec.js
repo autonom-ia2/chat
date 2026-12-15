@@ -134,6 +134,31 @@ describe('OfertaDaProspeccao', () => {
     expect(wrapper.find('[data-oferta-comecar]').exists()).toBe(true);
   });
 
+  it('o preço não veio duas vezes: a frase muda e "Fale com a gente" aparece junto do "Tentar de novo"', async () => {
+    api.oferta.mockRejectedValue(new Error('rede'));
+    const wrapper = montar();
+    await flushPromises();
+    expect(wrapper.find('[data-oferta-ajuda]').exists()).toBe(false);
+
+    await wrapper.get('[data-oferta-tentar]').trigger('click');
+    await flushPromises();
+    expect(wrapper.text()).toContain('PROSPECCAO_OFERTA.NAO_LEU_DE_NOVO');
+    expect(wrapper.get('[data-oferta-ajuda]').attributes('data-motivo')).toBe(
+      'prospeccao'
+    );
+    expect(wrapper.find('[data-oferta-tentar]').exists()).toBe(true);
+  });
+
+  it('depois de começar, o cartão do preço diz que os dias já começaram', async () => {
+    dispatch.mockResolvedValue(undefined);
+    const wrapper = await comecarComPreco();
+
+    expect(wrapper.text()).toContain('PROSPECCAO_OFERTA.PRECO.GRATIS_COMECOU');
+    expect(wrapper.text()).not.toContain(
+      'PROSPECCAO_OFERTA.PRECO.GRATIS_TEXTO'
+    );
+  });
+
   it('o começo falhou: a mensagem do servidor (ou a nossa), o botão continua e, na segunda, "Fale com a gente"', async () => {
     api.oferta.mockResolvedValue({ data: { payload: PRECO } });
     api.comecarOferta.mockRejectedValueOnce({

@@ -1,5 +1,5 @@
 <script setup>
-import { computed, onMounted, ref } from 'vue';
+import { computed, nextTick, onMounted, ref } from 'vue';
 import { useI18n } from 'vue-i18n';
 import { useRouter } from 'vue-router';
 import { useStore } from 'dashboard/composables/store';
@@ -18,6 +18,8 @@ import { inicioDaProspeccao, prospeccaoAbre } from '../../prospeccaoAbre';
 // Caminhos tristes: o preço não veio (a oferta mostra "Tentar de novo" no lugar do botão, sem prometer número); o
 // começo falhou (nada foi gravado: a mensagem diz isso e o botão continua; na segunda vez, "Fale com a gente"); a
 // resposta veio e a conta não releu (o plano está gravado: no lugar do começar, "Abrir a Prospecção" recarrega).
+// Na segunda falha (ao ler o preço ou ao começar), "Fale com a gente" aparece logo abaixo, e o botão de tentar de novo
+// fica em contorno. Quando um botão troca por outro, o foco vai para o novo, para o teclado não voltar ao topo.
 const { t, locale } = useI18n();
 const store = useStore();
 const router = useRouter();
@@ -38,8 +40,16 @@ const erro = computed(
     t(`${O}.${falhasAoComecar.value > 1 ? 'ERRO_DE_NOVO' : 'ERRO_COMECAR'}`)
 );
 const comecou = ref(false);
+const falhasAoLer = ref(0);
+const ajudaNoHeroi = computed(() => falhasAoComecar.value > 1);
+
+const botaoComecar = ref(null);
+const botaoAbrir = ref(null);
+const botaoTentar = ref(null);
+const focar = botao => nextTick(() => botao.value?.$el?.focus());
 
 const ler = async () => {
+  const deNovo = falhasAoLer.value > 0;
   lendo.value = true;
   naoLeu.value = false;
   try {
@@ -47,9 +57,11 @@ const ler = async () => {
     preco.value = data.payload;
   } catch {
     naoLeu.value = true;
+    falhasAoLer.value += 1;
   } finally {
     lendo.value = false;
   }
+  if (deNovo) focar(naoLeu.value ? botaoTentar : botaoComecar);
 };
 onMounted(ler);
 
@@ -94,6 +106,7 @@ const comecar = async () => {
   }
   comecou.value = true;
   comecando.value = false;
+  focar(botaoAbrir);
 };
 const recarregar = () => window.location.reload();
 
@@ -115,22 +128,35 @@ const PASSOS = ['UM', 'DOIS', 'TRES'];
         </template>
         <template #destaque>
           <div class="flex flex-col items-start gap-3">
-            <p v-if="lendo" role="status" class="m-0 text-base text-white/80">
+            <p
+              v-if="lendo"
+              role="status"
+              class="flex items-center m-0 text-base min-h-12 text-white/80"
+            >
               {{ t(`${O}.LENDO`) }}
             </p>
             <template v-else-if="naoLeu">
               <p role="alert" class="m-0 text-base text-white">
-                {{ t(`${O}.NAO_LEU`) }}
+                {{
+                  t(`${O}.${falhasAoLer > 1 ? 'NAO_LEU_DE_NOVO' : 'NAO_LEU'}`)
+                }}
               </p>
               <AgenteBotao
+                ref="botaoTentar"
                 data-oferta-tentar
-                variante="branco"
+                :variante="falhasAoLer > 1 ? 'contorno-branco' : 'branco'"
                 tamanho="lg"
                 icone="i-lucide-rotate-cw"
                 @click="ler"
               >
                 {{ t(`${O}.TENTAR`) }}
               </AgenteBotao>
+              <FaleComAGente
+                v-if="falhasAoLer > 1"
+                data-oferta-ajuda
+                motivo="prospeccao"
+                no-escuro
+              />
             </template>
             <template v-else-if="comecou">
               <p
@@ -138,9 +164,10 @@ const PASSOS = ['UM', 'DOIS', 'TRES'];
                 role="status"
                 class="m-0 text-base text-white"
               >
-                {{ t(`${O}.PRONTO`) }}
+                {{ t(`${O}.PRONTO`, { dias }, dias) }}
               </p>
               <AgenteBotao
+                ref="botaoAbrir"
                 data-oferta-recarregar
                 variante="branco"
                 tamanho="lg"
@@ -152,8 +179,9 @@ const PASSOS = ['UM', 'DOIS', 'TRES'];
             </template>
             <template v-else>
               <AgenteBotao
+                ref="botaoComecar"
                 data-oferta-comecar
-                variante="branco"
+                :variante="ajudaNoHeroi ? 'contorno-branco' : 'branco'"
                 tamanho="lg"
                 icone="i-lucide-gift"
                 :carregando="comecando"
@@ -162,9 +190,6 @@ const PASSOS = ['UM', 'DOIS', 'TRES'];
               >
                 {{ t(`${O}.BOTAO`) }}
               </AgenteBotao>
-              <p data-oferta-preco class="m-0 text-base text-white/90">
-                {{ t(`${O}.LINHA_PRECO`, { dias, preco: valor }, dias) }}
-              </p>
               <p
                 v-if="falhou"
                 data-oferta-erro
@@ -174,11 +199,14 @@ const PASSOS = ['UM', 'DOIS', 'TRES'];
                 {{ erro }}
               </p>
               <FaleComAGente
-                v-if="falhasAoComecar > 1"
+                v-if="ajudaNoHeroi"
                 data-oferta-ajuda
                 motivo="prospeccao"
                 no-escuro
               />
+              <p data-oferta-preco class="m-0 text-base text-white/90">
+                {{ t(`${O}.LINHA_PRECO`, { dias, preco: valor }, dias) }}
+              </p>
             </template>
           </div>
         </template>
@@ -200,7 +228,7 @@ const PASSOS = ['UM', 'DOIS', 'TRES'];
           <li
             v-for="(passo, i) in PASSOS"
             :key="passo"
-            class="flex flex-col gap-2 p-4 rounded-xl ring-1 ring-inset ring-n-weak"
+            class="flex flex-col gap-2 p-4 rounded-xl ring-1 ring-inset ring-n-weak dark:ring-n-slate-6"
           >
             <span
               class="flex items-center justify-center text-sm font-semibold rounded-full size-8 bg-n-blue-3 text-n-blue-11"
@@ -218,7 +246,7 @@ const PASSOS = ['UM', 'DOIS', 'TRES'];
         </ol>
       </section>
 
-      <div class="grid gap-6 md:grid-cols-5">
+      <div class="grid gap-6 md:grid-cols-5 md:items-start">
         <section
           class="flex flex-col gap-4 p-5 shadow-sm md:col-span-3 rounded-2xl bg-n-solid-1 ring-1 ring-inset ring-n-weak md:p-6"
         >
@@ -242,7 +270,7 @@ const PASSOS = ['UM', 'DOIS', 'TRES'];
                   }}
                 </strong>
                 <span class="text-base text-n-slate-11">{{
-                  t(`${O}.PRECO.GRATIS_TEXTO`)
+                  t(`${O}.PRECO.${comecou ? 'GRATIS_COMECOU' : 'GRATIS_TEXTO'}`)
                 }}</span>
               </span>
             </li>
@@ -277,7 +305,7 @@ const PASSOS = ['UM', 'DOIS', 'TRES'];
                       : t(`${O}.PRECO.DEPOIS_SEM_NUMERO`)
                   }}
                 </strong>
-                <span class="text-base text-n-slate-11">{{
+                <span v-if="preco" class="text-base text-n-slate-11">{{
                   t(`${O}.PRECO.DEPOIS_TEXTO`)
                 }}</span>
               </span>
