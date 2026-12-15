@@ -232,7 +232,7 @@ const ELO =
           :secundario="jeito === 'FALTA' || semEquipe"
           :seta="jeito !== 'FALTA' && !semEquipe"
           :para="verConversas"
-          :rotulo="tp('VER_CONVERSAS')"
+          :rotulo="$t('CANAIS_DE_ATENDIMENTO.CONECTAR.PRONTO.VER_CONVERSAS')"
         />
       </div>
 
