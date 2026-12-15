@@ -44,7 +44,7 @@ const select = value => {
       v-for="option in OPTIONS"
       :key="option.value"
       type="button"
-      class="flex items-center justify-center rounded-md size-7"
+      class="p-0 flex items-center justify-center rounded-md size-7"
       :class="
         current === option.value
           ? 'bg-n-solid-3 text-n-slate-12'

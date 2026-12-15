@@ -738,7 +738,7 @@ onMounted(loadPage);
           </h2>
           <button
             type="button"
-            class="flex size-8 items-center justify-center rounded-md text-n-slate-11 hover:bg-n-solid-2"
+            class="p-0 flex size-8 items-center justify-center rounded-md text-n-slate-11 hover:bg-n-solid-2"
             :title="t('PROSPECTING.LISTS.CLOSE')"
             @click="showCreateListModal = false"
           >
@@ -809,7 +809,7 @@ onMounted(loadPage);
           </div>
           <button
             type="button"
-            class="flex size-8 items-center justify-center rounded-md text-n-slate-11 hover:bg-n-solid-2"
+            class="p-0 flex size-8 items-center justify-center rounded-md text-n-slate-11 hover:bg-n-solid-2"
             :title="t('PROSPECTING.LISTS.CLOSE')"
             @click="showAddLeadsModal = false"
           >

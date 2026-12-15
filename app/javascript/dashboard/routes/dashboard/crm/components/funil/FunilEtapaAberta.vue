@@ -171,7 +171,7 @@ const mostraCampo = computed(() => temFrase.value || escrevendo.value);
           :aria-pressed="cor === opcaoCor.valor"
           :aria-label="$t(`CRM_KANBAN.PIPELINE_EDITOR.COLORS.${opcaoCor.nome}`)"
           :title="$t(`CRM_KANBAN.PIPELINE_EDITOR.COLORS.${opcaoCor.nome}`)"
-          class="grid size-11 shrink-0 place-items-center rounded-full focus-visible:outline focus-visible:outline-2 focus-visible:outline-n-brand"
+          class="p-0 grid size-11 shrink-0 place-items-center rounded-full focus-visible:outline focus-visible:outline-2 focus-visible:outline-n-brand"
           :class="
             cor === opcaoCor.valor
               ? 'outline outline-2 -outline-offset-2 outline-n-slate-12'

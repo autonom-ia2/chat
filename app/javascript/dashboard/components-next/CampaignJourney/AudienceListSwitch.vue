@@ -14,7 +14,7 @@ const emit = defineEmits(['toggle']);
     role="switch"
     :aria-checked="on"
     :aria-label="label"
-    class="grid h-11 w-14 shrink-0 place-items-center rounded-xl focus-visible:outline focus-visible:outline-2 focus-visible:outline-n-brand"
+    class="p-0 grid h-11 w-14 shrink-0 place-items-center rounded-xl focus-visible:outline focus-visible:outline-2 focus-visible:outline-n-brand"
     data-test="toggle"
     @click="emit('toggle')"
   >
