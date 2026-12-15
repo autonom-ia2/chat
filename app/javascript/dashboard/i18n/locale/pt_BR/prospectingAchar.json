@@ -527,7 +527,7 @@
     "PRONTO": "Pronto! Seu dia grátis começou hoje. Toque em Abrir a Prospecção para fazer a primeira busca. | Pronto! Seus {dias} dias grátis começaram hoje. Toque em Abrir a Prospecção para fazer a primeira busca.",
     "PRONTO_ZERO": "Pronto! A Prospecção já está na sua conta. Toque em Abrir a Prospecção para fazer a primeira busca.",
     "ABRIR": "Abrir a Prospecção",
-    "SAIU": "A Prospecção não está disponível na sua conta agora. Se quiser usar, fale com a gente.",
+    "SAIU": "A Prospecção não está mais disponível na sua conta. Nada foi cobrado.",
     "COMO": {
       "TITULO": "Como funciona",
       "SUBTITULO": "A primeira busca fica pronta em poucos minutos.",
@@ -550,7 +550,7 @@
       "DEPOIS_TEXTO": "Na fatura da Hub2You. Para parar, é um toque na página da Prospecção.",
       "GRATIS_COMECOU": "Começaram hoje.",
       "DECIDE_ZERO": "Se um dia a Prospecção passar a ter preço, aparece o botão \"OK, quero continuar\". Sem o seu OK, nada é cobrado.",
-      "DEPOIS_ZERO": "Preço: grátis por enquanto"
+      "DEPOIS_ZERO": "Preço: de graça por enquanto"
     },
     "DUVIDA": {
       "TITULO": "Ficou alguma dúvida?",

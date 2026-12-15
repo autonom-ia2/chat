@@ -279,7 +279,11 @@ const PASSOS = ['UM', 'DOIS', 'TRES'];
                 motivo="prospeccao"
                 no-escuro
               />
-              <p data-oferta-preco class="m-0 text-base text-white/90">
+              <p
+                v-if="!mudou"
+                data-oferta-preco
+                class="m-0 text-base text-white/90"
+              >
                 {{
                   zero
                     ? t(`${O}.LINHA_PRECO_ZERO`)
