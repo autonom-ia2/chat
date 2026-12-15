@@ -229,7 +229,7 @@ const apoio = computed(() => {
             data-outros-casos
             :aria-expanded="outrosAberto"
             :aria-controls="idOutros"
-            class="inline-flex items-center self-start gap-1.5 px-1 text-base font-semibold text-start rounded-lg min-h-11 text-n-slate-12 hover:text-n-blue-11 focus-visible:outline focus-visible:outline-2 focus-visible:outline-n-blue-11"
+            class="inline-flex items-center self-start gap-1.5 px-1 -ms-1 text-base font-semibold text-start rounded-lg min-h-11 text-n-slate-12 hover:text-n-blue-11 focus-visible:outline focus-visible:outline-2 focus-visible:outline-n-blue-11"
             @click="outrosAberto = !outrosAberto"
           >
             {{ ti('SAIU.OUTROS') }}
@@ -352,7 +352,7 @@ const apoio = computed(() => {
             data-ver-o-que-libera
             :aria-expanded="liberaAberto"
             :aria-controls="idLibera"
-            class="inline-flex items-center self-start gap-1.5 px-1 text-base font-semibold text-start underline rounded-lg min-h-11 text-n-blue-11 underline-offset-4 hover:text-n-blue-12 focus-visible:outline focus-visible:outline-2 focus-visible:outline-n-blue-11"
+            class="inline-flex items-center self-start gap-1.5 px-1 -ms-1 text-base font-semibold text-start underline rounded-lg min-h-11 text-n-blue-11 underline-offset-4 hover:text-n-blue-12 focus-visible:outline focus-visible:outline-2 focus-visible:outline-n-blue-11"
             @click="liberaAberto = !liberaAberto"
           >
             {{ ti('INICIO.VER_LIBERA') }}
