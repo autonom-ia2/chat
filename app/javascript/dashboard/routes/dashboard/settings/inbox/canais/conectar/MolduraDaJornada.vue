@@ -18,6 +18,9 @@ const props = defineProps({
   voltaParaAEscolha: { type: Boolean, default: false },
   // Passos que a pessoa pulou e ainda faltam (ex.: seguiu sem ler o QR Code): não ganham o ✓, ganham o aviso.
   pendentes: { type: Array, default: () => [] },
+  // #3910: a chave do canal (a de `FLAG_POR_CANAL`, como 'website'), que dá o logo e o nome do topo. Sem ela, valem
+  // `oficial` e `email`, e o WhatsApp do celular.
+  canal: { type: String, default: '' },
   // #3651 PR 2: o WhatsApp oficial (Facebook, dados da Meta ou Twilio) leva o nome e o logo dele no topo.
   oficial: { type: Boolean, default: false },
   // #3793 PR 5: o e-mail, com o logo e o nome dele.
@@ -31,21 +34,29 @@ const props = defineProps({
 const { t } = useI18n();
 const route = useRoute();
 
-// O logo só precisa saber qual dos dois WhatsApp é.
-const LOGO_DO_CELULAR = { channel_type: 'Channel::Api', waha_provider: true };
-const LOGO_DO_OFICIAL = { channel_type: 'Channel::Whatsapp' };
-const LOGO_DO_EMAIL = { channel_type: 'Channel::Email' };
-const canalDoLogo = computed(() => {
-  if (props.caixaDoLogo) return props.caixaDoLogo;
-  if (props.email) return LOGO_DO_EMAIL;
-  return props.oficial ? LOGO_DO_OFICIAL : LOGO_DO_CELULAR;
+// Por canal: uma caixa de mentira com o tipo basta para o `LogoDoCanal` achar o logo, e o nome do tipo vai no topo.
+const DO_CANAL = {
+  whatsapp_api: {
+    logo: { channel_type: 'Channel::Api', waha_provider: true },
+    tipo: 'WHATSAPP_CELULAR',
+  },
+  whatsapp: {
+    logo: { channel_type: 'Channel::Whatsapp' },
+    tipo: 'WHATSAPP_OFICIAL',
+  },
+  email: { logo: { channel_type: 'Channel::Email' }, tipo: 'EMAIL' },
+  website: { logo: { channel_type: 'Channel::WebWidget' }, tipo: 'SITE' },
+};
+const doCanal = computed(() => {
+  if (DO_CANAL[props.canal]) return DO_CANAL[props.canal];
+  if (props.email) return DO_CANAL.email;
+  return props.oficial ? DO_CANAL.whatsapp : DO_CANAL.whatsapp_api;
 });
-const rotuloDoCanal = computed(() => {
-  if (props.email) return t('CANAIS_DE_ATENDIMENTO.TIPO.EMAIL');
-  return props.oficial
-    ? t('CANAIS_DE_ATENDIMENTO.TIPO.WHATSAPP_OFICIAL')
-    : t('CANAIS_DE_ATENDIMENTO.TIPO.WHATSAPP_CELULAR');
-});
+const canalDoLogo = computed(() => props.caixaDoLogo || doCanal.value.logo);
+const rotuloDoCanal = computed(() =>
+  // eslint-disable-next-line @intlify/vue-i18n/no-dynamic-keys
+  t(`CANAIS_DE_ATENDIMENTO.TIPO.${doCanal.value.tipo}`)
+);
 const PASSOS = ['CONECTAR', 'QUEM', 'PRONTO'];
 
 const passos = computed(() =>

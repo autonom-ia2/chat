@@ -28,6 +28,7 @@ import { useJanelaEscondida } from './useJanelaEscondida';
 import SemCanal from './SemCanal.vue';
 import ProntoDaTwilio from './ProntoDaTwilio.vue';
 import ProntoDoEmail from './email/ProntoDoEmail.vue';
+import ProntoDoSite from './site/ProntoDoSite.vue';
 import { INBOX_TYPES } from 'dashboard/helper/inbox';
 import { ROTAS, rotaDoPasso } from './jornada';
 
@@ -39,6 +40,7 @@ const {
   caixa,
   oficial,
   email,
+  site,
   buscando,
   falhou,
   buscarCanais,
@@ -434,6 +436,13 @@ const pendentes = computed(() => [
   <!-- #3793 PR 5: o e-mail tem o Pronto dele (sem QR Code, número nem cadastro da Meta). -->
   <ProntoDoEmail
     v-else-if="email"
+    :caixa="caixa"
+    :quem-atende="quemAtende"
+    :sem-equipe="semEquipe"
+  />
+  <!-- #3910: o chat do site tem o Pronto dele (no site, código mandado ou ainda por mandar). -->
+  <ProntoDoSite
+    v-else-if="site"
     :caixa="caixa"
     :quem-atende="quemAtende"
     :sem-equipe="semEquipe"
