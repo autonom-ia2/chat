@@ -103,7 +103,7 @@ const desfazer = async () => {
       type="button"
       data-nao-e-este
       :disabled="ocupado"
-      class="inline-flex items-center self-start gap-1.5 px-1 text-base font-semibold underline rounded-lg min-h-11 text-n-blue-11 underline-offset-4 hover:text-n-blue-12 focus-visible:outline focus-visible:outline-2 focus-visible:outline-n-blue-11 disabled:opacity-70"
+      class="inline-flex items-center self-start gap-1.5 px-1 -ms-1 text-base font-semibold underline rounded-lg min-h-11 text-n-blue-11 underline-offset-4 hover:text-n-blue-12 focus-visible:outline focus-visible:outline-2 focus-visible:outline-n-blue-11 disabled:opacity-70"
       @click="abrir"
     >
       {{ ti('QUEM.NAO_E') }}

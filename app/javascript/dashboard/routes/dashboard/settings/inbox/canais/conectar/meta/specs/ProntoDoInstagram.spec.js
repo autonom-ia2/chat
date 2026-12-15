@@ -221,6 +221,10 @@ describe('ProntoDoInstagram', () => {
     // Só afirma a conexão: sem equipe, esta tela não confere se o Direct está chegando.
     expect(wrapper.text()).toContain('O Instagram já está conectado.');
     expect(wrapper.text()).not.toContain('já chegam');
+    // Nem promete avisar: sem equipe, ninguém está olhando por ela.
+    await wrapper.find('[data-nao-chegou]').trigger('click');
+    expect(wrapper.text()).toContain('olhe em Conversas');
+    expect(wrapper.text()).not.toContain('esta tela avisa');
     expect(wrapper.find('[data-sem-equipe]').exists()).toBe(true);
     expect(destino(wrapper.find('[data-escolher-quem-atende]')).name).toBe(
       'settings_inboxes_quem_atende'

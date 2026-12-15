@@ -249,7 +249,7 @@ const outroCanal = computed(() => ({
           class="flex flex-col gap-3 p-4 rounded-2xl bg-n-alpha-1 ring-1 ring-inset ring-n-weak sm:p-5"
         >
           <p class="m-0 text-base leading-relaxed text-n-slate-12">
-            {{ ti('PRONTO.ESPERE') }}
+            {{ ti(olhando ? 'PRONTO.ESPERE' : 'PRONTO.ESPERE_SEM_AVISO') }}
           </p>
           <ol
             class="flex flex-col gap-2 p-0 m-0 text-base leading-relaxed list-decimal ps-6 text-n-slate-12"

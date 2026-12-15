@@ -220,8 +220,9 @@ const salvar = async () => {
       inboxId: id,
       agentList: marcados.value,
     });
-    // Outra cópia desta tela (keep-alive) pode ter desfeito o canal enquanto esta salvava.
-    if (!saindo.value) router.replace(rotaDoPasso(route, ROTAS.PRONTO));
+    // Outra cópia desta tela (keep-alive) pode ter desfeito o canal enquanto esta salvava. A trava só solta com o Pronto
+    // aberto: na internet lenta ele demora a carregar, e até lá daria para desfazer o canal.
+    if (!saindo.value) await router.replace(rotaDoPasso(route, ROTAS.PRONTO));
   } catch {
     naoSalvou.value = true;
   } finally {

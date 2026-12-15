@@ -85,7 +85,7 @@
         "APOIO": "Só quem você marcar vê e responde as conversas do {perfil}.",
         "APOIO_IA": "O agente de IA responde. Quem você marcar aqui vê as conversas do {perfil} e pode entrar nelas.",
         "CONECTOU": "O {perfil} conectou",
-        "CONECTOU_TEXTO": "No fim, você confere se as mensagens do Direct estão chegando.",
+        "CONECTOU_TEXTO": "No fim, você confere se as mensagens estão chegando.",
         "NAO_E": "Não é este perfil?"
       },
       "TROCA": {
@@ -122,6 +122,7 @@
         "TESTE": "Peça a alguém para mandar um “oi” no Direct do {perfil}. Ele chega em Conversas.",
         "NAO_CHEGOU": "O “oi” não chegou?",
         "ESPERE": "Espere um minuto: esta tela avisa quando chegar. Se não chegar:",
+        "ESPERE_SEM_AVISO": "Espere um minuto e olhe em Conversas. Se não chegar:",
         "MENSAGENS": "No aplicativo do Instagram, toque no menu ☰ e em {lugar}.",
         "MENSAGENS_LUGAR": "Mensagens e respostas aos stories",
         "FERRAMENTAS": "Toque em {lugar} e ligue {opcao}.",

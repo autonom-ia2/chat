@@ -284,6 +284,22 @@ describe('QuemAtende', () => {
       });
     });
 
+    it('salvou e o Pronto ainda está carregando: o desfazer continua esperando', async () => {
+      let abriu;
+      replace.mockReturnValueOnce(
+        new Promise(resolve => {
+          abriu = resolve;
+        })
+      );
+      const wrapper = await montar({ Dialog: DialogFalso });
+      await salvar(wrapper);
+      expect(replace).toHaveBeenCalledTimes(1);
+      expect(naoEEste(wrapper).attributes('disabled')).toBeDefined();
+      abriu();
+      await flushPromises();
+      expect(naoEEste(wrapper).attributes('disabled')).toBeUndefined();
+    });
+
     it('salvar falhou: o "Não é este perfil?" volta a abrir', async () => {
       const { wrapper, falhou } = await salvarSemResposta();
       expect(naoEEste(wrapper).attributes('disabled')).toBeDefined();
