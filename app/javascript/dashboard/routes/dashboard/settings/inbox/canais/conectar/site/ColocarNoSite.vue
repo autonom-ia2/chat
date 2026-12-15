@@ -33,8 +33,12 @@ const { t } = useI18n();
 const route = useRoute();
 const store = useStore();
 const eu = useMapGetter('getCurrentUser');
-// O servidor viu no site o código de outro canal: a mensagem passa a pedir a troca.
-const codigoDeOutroCanal = ref(false);
+// O último resultado da conferência do servidor (#3930). Fica enquanto ela espera de novo: o que já se sabe do site não some.
+const ultimoVisto = ref('');
+// O código de outro canal está no site: a mensagem passa a pedir a troca.
+const codigoDeOutroCanal = computed(
+  () => ultimoVisto.value === 'codigo_de_outro_canal'
+);
 const {
   site,
   linkDoSite,
@@ -128,20 +132,20 @@ watch([naoApareceu, vistoEm, outro], () => {
 const vezesNaPagina = ref(0);
 watch(conferido, resultado => {
   if (!resultado || resultado === 'conferindo') return;
-  codigoDeOutroCanal.value = resultado === 'codigo_de_outro_canal';
+  ultimoVisto.value = resultado;
   vezesNaPagina.value =
     resultado === 'codigo_na_pagina' ? vezesNaPagina.value + 1 : 0;
 });
 // O que se viu é de um endereço só: trocado (aqui ou em outra aba), nada do antigo vale para o novo.
 watch(site, () => {
   pararDeConferirSite();
-  codigoDeOutroCanal.value = false;
+  ultimoVisto.value = '';
   vezesNaPagina.value = 0;
 });
-const codigoNaPagina = computed(() => conferido.value === 'codigo_na_pagina');
+const codigoNaPagina = computed(() => ultimoVisto.value === 'codigo_na_pagina');
 // Com o código de outro canal no site, o botão que ela vê é o do outro chat: ver não quer dizer que deu certo.
 const podeSeguirVendo = computed(
-  () => naoApareceu.value && conferido.value !== 'codigo_de_outro_canal'
+  () => naoApareceu.value && !codigoDeOutroCanal.value
 );
 
 const abrirSite = () => {
@@ -359,12 +363,14 @@ const APOIOS = {
   nao_abriu: 'CONFERENCIA.NAO_ABRIU.APOIO',
 };
 const titulo = computed(() =>
-  tk(apareceu.value ? 'APARECEU.TITULO' : TITULOS[conferido.value] || 'TITULO')
+  tk(
+    apareceu.value ? 'APARECEU.TITULO' : TITULOS[ultimoVisto.value] || 'TITULO'
+  )
 );
 const apoio = computed(() =>
   apareceu.value
     ? tk('APARECEU.APOIO', { site: vistoEm.value || site.value })
-    : tk(APOIOS[conferido.value] || 'APOIO', { site: site.value })
+    : tk(APOIOS[ultimoVisto.value] || 'APOIO', { site: site.value })
 );
 const linhaDoMandado = computed(() => {
   if (mandou.value === 'email')

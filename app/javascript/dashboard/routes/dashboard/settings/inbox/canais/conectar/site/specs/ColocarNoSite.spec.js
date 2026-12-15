@@ -458,6 +458,23 @@ describe('ColocarNoSite: o que o servidor viu no site', () => {
     });
   });
 
+  it('enquanto espera de novo, o que já se sabe do site continua valendo', async () => {
+    pedir.mockResolvedValueOnce(responder('codigo_de_outro_canal'));
+    const wrapper = await ateNaoAparecer();
+    const sabido = topo(wrapper);
+    mudarAba('hidden');
+    mudarAba('visible');
+    await flushPromises();
+    expect(diagnostico(wrapper).exists()).toBe(false);
+    expect(topo(wrapper)).toBe(sabido);
+
+    pedir.mockResolvedValue(responder('limite'));
+    vi.advanceTimersByTime(30 * 1000);
+    await flushPromises();
+    expect(wrapper.find('[data-nao-apareceu]').exists()).toBe(true);
+    expect(wrapper.find('[data-pode-seguir]').exists()).toBe(false);
+  });
+
   it('código de outro canal: manda o certo, com a mensagem que pede para tirar o de lá', async () => {
     pedir.mockResolvedValue(responder('codigo_de_outro_canal'));
     const wrapper = await ateNaoAparecer();
