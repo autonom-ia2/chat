@@ -17,6 +17,27 @@ class Waha::Conexoes::EstadoDaSessao
     ::Redis::Alfred.delete("#{SEM_LOGIN}:#{inbox_id}")
   end
 
+  def self.sem_login!(inbox_id)
+    ::Redis::Alfred.setex("#{SEM_LOGIN}:#{inbox_id}", 1, SEM_LOGIN_TTL)
+  end
+
+  # O status da conexão do Híbrido. Os outros (`failed`, `connecting`) não dizem nada sozinhos: o login fica como estava.
+  def self.login_do_hibrido!(inbox_id, status)
+    com_login!(inbox_id) if status == 'connected'
+    sem_login!(inbox_id) if status == 'awaiting_scan'
+  rescue Redis::BaseError => e
+    # O aviso da queda, que vem depois, não pode se perder por causa desta marca.
+    Rails.logger.warn("[waha][sem_login] inbox=#{inbox_id} não gravado #{e.class}")
+  end
+
+  # O celular foi desconectado e só um QR Code resolve. Também vale para a caixa do Híbrido (WhatsappHybrid::WebhookEventJob), e é o
+  # que diz à troca de IP que a queda não é do IP (WhatsappProxy::Triage, #3923). Redis fora: não se sabe, e o resto da queda segue.
+  def self.sem_login?(inbox_id)
+    ::Redis::Alfred.exists?("#{SEM_LOGIN}:#{inbox_id}")
+  rescue Redis::BaseError
+    false
+  end
+
   def initialize(inbox)
     @inbox = inbox
   end
@@ -57,7 +78,7 @@ class Waha::Conexoes::EstadoDaSessao
   # sessão. Se o login tiver acabado mesmo, a sessão religada pede QR Code (SCAN_QR_CODE), e a tela volta a ele.
   def sem_motivo_nenhum
     conexao = conexao_aberta
-    return unless conexao&.conectada_em && conexao.outro_numero_em.nil? && !::Redis::Alfred.exists?(sem_login)
+    return unless conexao&.conectada_em && conexao.outro_numero_em.nil? && !self.class.sem_login?(@inbox.id)
 
     { motivo: MotivoDaQueda::NOSSO_LADO }
   end
@@ -69,16 +90,12 @@ class Waha::Conexoes::EstadoDaSessao
   end
 
   def pede_qr_code!
-    ::Redis::Alfred.setex(sem_login, 1, SEM_LOGIN_TTL)
+    self.class.sem_login!(@inbox.id)
     conexao = conexao_aberta
     conexao.sem_motivo! if conexao && conexao.outro_numero_em.nil?
   end
 
   def conexao_aberta
     Waha::Conexao.abertas.find_by(inbox_id: @inbox.id)
-  end
-
-  def sem_login
-    "#{SEM_LOGIN}:#{@inbox.id}"
   end
 end
