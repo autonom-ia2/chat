@@ -130,7 +130,7 @@ const scoreBreakdownEntries = lead => detail.scoreBreakdownEntries(lead, t);
         </div>
         <button
           type="button"
-          class="flex size-8 shrink-0 items-center justify-center rounded-md text-n-slate-11 hover:bg-n-solid-2"
+          class="p-0 flex size-8 shrink-0 items-center justify-center rounded-md text-n-slate-11 hover:bg-n-solid-2"
           :title="t('PROSPECTING.SEARCH.CLOSE_DETAILS')"
           @click="selectedLeadDetailId = null"
         >

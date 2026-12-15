@@ -13,7 +13,7 @@ const selectedColor = defineModel({ type: String, default: '' });
       :key="color.value"
       v-tooltip.top="t(`EMOJI_ICON_PICKER.COLORS.${color.name}`)"
       type="button"
-      class="flex items-center justify-center flex-shrink-0 transition-all rounded-full size-5 ring-offset-2 ring-offset-n-surface-2 hover:ring-2"
+      class="p-0 flex items-center justify-center flex-shrink-0 transition-all rounded-full size-5 ring-offset-2 ring-offset-n-surface-2 hover:ring-2"
       :class="{ 'ring-2': selectedColor === color.value }"
       :style="{ backgroundColor: color.value, '--tw-ring-color': color.value }"
       @click="selectedColor = color.value"
