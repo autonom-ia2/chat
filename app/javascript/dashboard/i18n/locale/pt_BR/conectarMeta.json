@@ -27,7 +27,7 @@
         "DE_NOVO": "O Instagram demorou. Tentando de novo…",
         "JA_TEM": "Você já tem o {perfil} conectado aqui",
         "JA_TEM_VARIOS": "Você já tem {perfis} conectados aqui",
-        "JA_TEM_TEXTO": "Entrar de novo com o mesmo perfil só renova a ligação, sem duplicar nada. Para outro perfil, entre com ele no Instagram.",
+        "JA_TEM_TEXTO": "Para conectar outro perfil, entre com ele no Instagram. Entrar com o mesmo só refaz a conexão, sem duplicar nada.",
         "VER_CANAL": "Ver o canal"
       },
       "COMO": {
@@ -40,16 +40,16 @@
         "MUDAR_LUGAR": "Mudar para conta profissional"
       },
       "NAO_ABRIU": {
-        "APOIO": "Nada foi criado. É só tentar de novo.",
+        "APOIO": "Nada foi criado.",
         "TITULO": "O Instagram não abriu",
-        "TEXTO": "Pode ser a internet ou o Instagram fora do ar por um instante.",
+        "TEXTO": "Tentamos 3 vezes e o Instagram não respondeu. Confira a internet e tente de novo daqui a pouco.",
         "BOTAO": "Tentar de novo"
       },
       "SAIU": {
-        "APOIO": "Nada foi criado. É só entrar de novo.",
+        "APOIO": "Nada foi criado.",
         "TITULO": "Você saiu do Instagram antes de permitir",
         "TEXTO": "Para conectar, entre de novo e toque em Permitir no fim.",
-        "BOTAO": "Entrar no Instagram de novo",
+        "BOTAO": "Entrar de novo",
         "OUTROS": "Outros casos",
         "PESSOAL": "O perfil ainda é pessoal?",
         "PESSOAL_TEXTO": "Mude para profissional e entre de novo.",
@@ -57,7 +57,7 @@
         "OUTRA_PESSOA_TEXTO": "Peça a quem cuida para entrar aqui e fazer este passo."
       },
       "NAO_CONFIRMOU": {
-        "APOIO": "Nada foi criado. Costuma ser uma de duas coisas.",
+        "APOIO": "Nada foi criado.",
         "TITULO": "O Instagram não confirmou a conexão",
         "TEXTO": "Veja qual é o seu caso:",
         "PESSOAL": "O perfil ainda é pessoal.",
@@ -100,12 +100,13 @@
         "NAO_DESFEZ_TEXTO": "O {perfil} continua conectado. Tente de novo ou peça ajuda ao suporte.",
         "TENTAR": "Tentar de novo",
         "TEM_CONVERSAS": "O {perfil} já recebeu conversas aqui",
-        "TEM_CONVERSAS_TEXTO": "Para as conversas ficarem guardadas, a conexão não é desfeita por aqui. Se o perfil está errado, o suporte ajuda.",
+        "TEM_CONVERSAS_TEXTO": "Ele já tem conversas aqui. Para elas ficarem guardadas, a troca não é feita por esta tela: o suporte troca para você.",
         "FECHAR": "Fechar",
         "DEMORANDO": "Está demorando mais que o normal. Pode esperar aqui: a tela segue sozinha quando terminar.",
         "AINDA": "A conexão ainda está sendo desfeita",
-        "AINDA_TEXTO": "Hoje está levando alguns minutos a mais. Quando o {perfil} sumir da lista de canais, toque em Adicionar canal e entre de novo com o perfil certo.",
-        "VER_CANAIS": "Ver os canais"
+        "AINDA_TEXTO": "Hoje está levando alguns minutos a mais. Esta janela avisa quando terminar, e aí é só entrar com o perfil certo.",
+        "APAGOU": "Pronto, a conexão do {perfil} foi desfeita",
+        "APAGOU_TEXTO": "Agora é só entrar no Instagram com o perfil certo."
       },
       "PRONTO": {
         "TITULO": "Pronto. Seu Instagram já atende por aqui",
@@ -113,8 +114,8 @@
         "PERFIL": "Perfil",
         "CONFERIR": "Para conferir",
         "TESTE": "Peça a alguém para mandar um “oi” no Direct do {perfil}. Ele chega em Conversas.",
-        "NAO_CHEGOU": "A mensagem do teste não chegou?",
-        "ESPERE": "Espere um minuto e confira de novo. Se não chegar:",
+        "NAO_CHEGOU": "O “oi” não chegou?",
+        "ESPERE": "Espere um minuto: esta tela avisa quando chegar. Se não chegar:",
         "MENSAGENS": "No aplicativo do Instagram, toque no menu ☰ e em {lugar}.",
         "MENSAGENS_LUGAR": "Mensagens e respostas aos stories",
         "FERRAMENTAS": "Toque em {lugar} e ligue {opcao}.",
@@ -122,12 +123,14 @@
         "FERRAMENTAS_OPCAO": "Permitir acesso às mensagens",
         "DE_NOVO": "Peça para mandarem o “oi” de novo.",
         "AINDA_NAO": "Ainda não chegou?",
-        "JA_ERA_TITULO": "Este Instagram já era um canal daqui",
-        "JA_ERA_APOIO": "O {perfil} já atendia por este canal. Renovamos a ligação com o Instagram. Nada foi duplicado, e as conversas continuam aqui.",
+        "JA_ERA_TITULO": "Este Instagram já estava aqui",
+        "JA_ERA_APOIO": "Refizemos a conexão do {perfil}. Nada foi duplicado e as conversas continuam no lugar.",
         "ESPERANDO": "Esta tela avisa sozinha quando o “oi” chegar.",
         "CHEGOU": "Chegou a primeira mensagem do Direct",
         "CHEGOU_NOVA": "Chegou uma mensagem nova do Direct",
-        "CHEGOU_TEXTO": "Ela já está em Conversas. O Instagram está atendendo por aqui."
+        "CHEGOU_TEXTO": "Ela já está em Conversas. O Instagram está atendendo por aqui.",
+        "APOIO_FALTA": "Marque quem vai responder as mensagens do Direct.",
+        "ENTENDI": "Entendi"
       },
       "AJUDA": {
         "ASSUNTO": "Ajuda para conectar o Instagram na conta {conta}",

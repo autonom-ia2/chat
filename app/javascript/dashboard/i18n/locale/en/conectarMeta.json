@@ -27,7 +27,7 @@
         "DE_NOVO": "Instagram took a while. Trying again…",
         "JA_TEM": "You already have {perfil} connected here",
         "JA_TEM_VARIOS": "You already have {perfis} connected here",
-        "JA_TEM_TEXTO": "Signing in again with the same profile only renews the link, nothing is duplicated. For another profile, sign in with it on Instagram.",
+        "JA_TEM_TEXTO": "To connect another profile, log in with it on Instagram. Logging in with the same one only redoes the connection, without duplicating anything.",
         "VER_CANAL": "See the channel"
       },
       "COMO": {
@@ -40,16 +40,16 @@
         "MUDAR_LUGAR": "Switch to professional account"
       },
       "NAO_ABRIU": {
-        "APOIO": "Nothing was created. Just try again.",
+        "APOIO": "Nothing was created.",
         "TITULO": "Instagram did not open",
-        "TEXTO": "It may be the internet or Instagram down for a moment.",
+        "TEXTO": "We tried 3 times and Instagram did not answer. Check the internet and try again in a little while.",
         "BOTAO": "Try again"
       },
       "SAIU": {
-        "APOIO": "Nothing was created. Just sign in again.",
+        "APOIO": "Nothing was created.",
         "TITULO": "You left Instagram before allowing",
         "TEXTO": "To connect, sign in again and tap Allow at the end.",
-        "BOTAO": "Sign in to Instagram again",
+        "BOTAO": "Log in again",
         "OUTROS": "Other cases",
         "PESSOAL": "Is the profile still personal?",
         "PESSOAL_TEXTO": "Switch to professional and sign in again.",
@@ -57,7 +57,7 @@
         "OUTRA_PESSOA_TEXTO": "Ask that person to come here and do this step."
       },
       "NAO_CONFIRMOU": {
-        "APOIO": "Nothing was created. It is usually one of two things.",
+        "APOIO": "Nothing was created.",
         "TITULO": "Instagram did not confirm the connection",
         "TEXTO": "See which one is your case:",
         "PESSOAL": "The profile is still personal.",
@@ -100,12 +100,13 @@
         "NAO_DESFEZ_TEXTO": "{perfil} is still connected. Try again or ask support for help.",
         "TENTAR": "Try again",
         "TEM_CONVERSAS": "{perfil} already got conversations here",
-        "TEM_CONVERSAS_TEXTO": "To keep the conversations safe, the connection is not undone here. If the profile is wrong, support helps.",
+        "TEM_CONVERSAS_TEXTO": "It already has conversations here. To keep them, the switch is not done on this screen: support switches it for you.",
         "FECHAR": "Close",
         "DEMORANDO": "This is taking longer than usual. You can wait here: the screen moves on by itself when it is done.",
         "AINDA": "The connection is still being undone",
-        "AINDA_TEXTO": "It is taking a few extra minutes today. When {perfil} leaves the channel list, tap Add channel and sign in again with the right profile.",
-        "VER_CANAIS": "See the channels"
+        "AINDA_TEXTO": "It is taking a few more minutes today. This window tells you when it is done, and then you just log in with the right profile.",
+        "APAGOU": "Done, the connection of {perfil} was undone",
+        "APAGOU_TEXTO": "Now just log in to Instagram with the right profile."
       },
       "PRONTO": {
         "TITULO": "Done. Your Instagram now answers here",
@@ -113,8 +114,8 @@
         "PERFIL": "Profile",
         "CONFERIR": "To check",
         "TESTE": "Ask someone to send a “hi” to {perfil} on Direct. It arrives in Conversations.",
-        "NAO_CHEGOU": "The test message did not arrive?",
-        "ESPERE": "Wait a minute and check again. If it does not arrive:",
+        "NAO_CHEGOU": "The “hi” did not arrive?",
+        "ESPERE": "Wait a minute: this screen tells you when it arrives. If it does not:",
         "MENSAGENS": "In the Instagram app, tap the ☰ menu and then {lugar}.",
         "MENSAGENS_LUGAR": "Messages and story replies",
         "FERRAMENTAS": "Tap {lugar} and turn on {opcao}.",
@@ -122,12 +123,14 @@
         "FERRAMENTAS_OPCAO": "Allow access to messages",
         "DE_NOVO": "Ask them to send the “hi” again.",
         "AINDA_NAO": "Still not there?",
-        "JA_ERA_TITULO": "This Instagram was already a channel here",
-        "JA_ERA_APOIO": "{perfil} was already answering through this channel. We renewed the link with Instagram. Nothing was duplicated, and the conversations are still here.",
+        "JA_ERA_TITULO": "This Instagram was already here",
+        "JA_ERA_APOIO": "We redid the connection of {perfil}. Nothing was duplicated and the conversations stay where they were.",
         "ESPERANDO": "This screen tells you on its own when the “hi” arrives.",
         "CHEGOU": "The first Direct message arrived",
         "CHEGOU_NOVA": "A new Direct message arrived",
-        "CHEGOU_TEXTO": "It is already in Conversations. Instagram is answering through here."
+        "CHEGOU_TEXTO": "It is already in Conversations. Instagram is answering through here.",
+        "APOIO_FALTA": "Choose who will answer the Direct messages.",
+        "ENTENDI": "Got it"
       },
       "AJUDA": {
         "ASSUNTO": "Help connecting Instagram on account {conta}",

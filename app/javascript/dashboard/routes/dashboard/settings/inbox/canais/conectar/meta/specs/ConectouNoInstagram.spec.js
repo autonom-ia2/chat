@@ -2,7 +2,7 @@ import { mount, flushPromises } from '@vue/test-utils';
 import InboxesAPI from 'dashboard/api/inboxes';
 import ConversationAPI from 'dashboard/api/inbox/conversation';
 import ConectouNoInstagram from '../ConectouNoInstagram.vue';
-import { INSTAGRAM, criarLoja, destino, global } from './apoio';
+import { INSTAGRAM, criarLoja, global } from './apoio';
 
 // #3911 — "O @perfil conectou" e o "Não é este perfil?": só desfaz canal sem conversas, espera o canal sumir da lista e
 // abre o Instagram de novo; se não desfaz, a janela diz e dá o tentar de novo.
@@ -152,7 +152,7 @@ describe('ConectouNoInstagram', () => {
     expect(passo(wrapper)).toBe('tem-conversas');
   });
 
-  it('o canal que demora a sair: avisa, não apaga de novo e, passados 3 min, leva à lista', async () => {
+  it('o canal que demora a sair: avisa, não apaga de novo e continua conferindo até poder entrar de novo', async () => {
     conversas(0);
     InboxesAPI.delete.mockResolvedValue({});
     InboxesAPI.get.mockResolvedValue({ data: { payload: [INSTAGRAM] } });
@@ -164,7 +164,7 @@ describe('ConectouNoInstagram', () => {
     expect(wrapper.find('[data-demorando]').text()).toContain(
       'Pode esperar aqui: a tela segue sozinha quando terminar.'
     );
-    await vi.runAllTimersAsync();
+    await vi.advanceTimersByTimeAsync(3 * 60 * 1000);
     await flushPromises();
     expect(passo(wrapper)).toBe('ainda-apagando');
     expect(wrapper.find('[data-ainda-apagando]').text()).toContain(
@@ -172,15 +172,25 @@ describe('ConectouNoInstagram', () => {
     );
     expect(wrapper.find('[data-desfazer]').exists()).toBe(false);
     expect(wrapper.find('[data-ficar]').exists()).toBe(false);
-    expect(destino(wrapper.find('[data-ver-os-canais]'))).toEqual({
-      name: 'settings_inbox_list',
-      params: { accountId: '7' },
-    });
     expect(InboxesAPI.delete).toHaveBeenCalledTimes(1);
     expect(replace).not.toHaveBeenCalled();
     // Fechou e abriu de novo: continua dizendo que está saindo, sem apagar outra vez.
     await wrapper.find('[data-nao-e-este]').trigger('click');
     expect(passo(wrapper)).toBe('ainda-apagando');
+
+    // Minutos depois o canal sai: a janela diz que já dá, sem abrir o Instagram sozinha.
+    InboxesAPI.get.mockResolvedValue({ data: { payload: [] } });
+    await vi.advanceTimersByTimeAsync(10000);
+    await flushPromises();
+    expect(passo(wrapper)).toBe('apagou');
+    expect(wrapper.find('[data-apagou]').text()).toContain(
+      'Agora é só entrar no Instagram com o perfil certo.'
+    );
+    expect(replace).not.toHaveBeenCalled();
+    await wrapper.find('[data-entrar-de-novo]').trigger('click');
+    expect(replace).toHaveBeenCalledWith(
+      expect.objectContaining({ query: { de_novo: '1' } })
+    );
   });
 
   it('quem sai da tela no meio da espera não é levado ao Instagram', async () => {

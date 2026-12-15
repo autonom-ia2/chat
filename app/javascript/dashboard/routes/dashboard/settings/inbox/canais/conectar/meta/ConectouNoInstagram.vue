@@ -61,34 +61,32 @@ onMounted(async () => {
 });
 
 const janela = ref(null);
-// 'pergunta' | 'desfazendo' | 'nao-desfez' | 'ainda-apagando' | 'tem-conversas'
+// 'pergunta' | 'desfazendo' | 'nao-desfez' | 'ainda-apagando' | 'apagou' | 'tem-conversas'
 const passo = ref('pergunta');
 const abrir = () => {
-  // Pedido aceito e ainda saindo: a janela volta a dizer isso, sem oferecer apagar de novo.
-  if (passo.value !== 'ainda-apagando')
+  // Pedido aceito e ainda saindo (ou já saiu): a janela volta a dizer isso, sem oferecer apagar de novo.
+  if (!['ainda-apagando', 'apagou'].includes(passo.value))
     passo.value = conversas.value === 'com' ? 'tem-conversas' : 'pergunta';
   janela.value?.open();
 };
 const fechar = () => janela.value?.close();
-const listaDeCanais = computed(() => ({
-  name: 'settings_inbox_list',
-  params: { accountId: route.params.accountId },
-}));
-
 const A_CADA = 2000;
 const DEMORANDO = 30 * 1000;
 const ATE = 3 * 60 * 1000;
+// Passados os 3 min, a tela continua conferindo, mais devagar, e avisa quando terminar.
+const DEPOIS_A_CADA = 10 * 1000;
+const DEPOIS_ATE = 15 * 60 * 1000;
 const demorando = ref(false);
 const esperar = ms =>
   new Promise(resolve => {
     setTimeout(resolve, ms);
   });
-const sumiu = async () => {
+const sumiu = async (ate, intervalo) => {
   const comeco = Date.now();
-  while (ativo && Date.now() - comeco < ATE) {
+  while (ativo && Date.now() - comeco < ate) {
     if (Date.now() - comeco >= DEMORANDO) demorando.value = true;
     // eslint-disable-next-line no-await-in-loop
-    await esperar(A_CADA);
+    await esperar(intervalo);
     try {
       // eslint-disable-next-line no-await-in-loop
       const { data } = await InboxesAPI.get();
@@ -99,6 +97,14 @@ const sumiu = async () => {
     }
   }
   return false;
+};
+
+const entrarDeNovo = () => {
+  router.replace({
+    name: 'settings_inboxes_page_channel',
+    params: { accountId: route.params.accountId, sub_page: 'instagram' },
+    query: { de_novo: '1' },
+  });
 };
 
 const desfazer = async () => {
@@ -117,20 +123,25 @@ const desfazer = async () => {
     return;
   }
   demorando.value = false;
-  const saiu = await sumiu();
+  let saiu = await sumiu(ATE, A_CADA);
   if (!ativo) return;
   if (!saiu) {
     passo.value = 'ainda-apagando';
-    return;
+    saiu = await sumiu(DEPOIS_ATE, DEPOIS_A_CADA);
+    // Nem assim: a janela fica com o pedido ao suporte.
+    if (!ativo || !saiu) return;
   }
   // A lista da loja ainda tem o canal apagado: sem isto, o começo diria "você já tem o @… conectado aqui".
   await store.dispatch('inboxes/get');
   if (!ativo) return;
-  router.replace({
-    name: 'settings_inboxes_page_channel',
-    params: { accountId: route.params.accountId, sub_page: 'instagram' },
-    query: { de_novo: '1' },
-  });
+  if (passo.value === 'ainda-apagando') {
+    // Terminou minutos depois: a pessoa pode ter fechado a janela. Ela volta com o passo seguinte, sem abrir o
+    // Instagram sozinha.
+    passo.value = 'apagou';
+    janela.value?.open();
+    return;
+  }
+  entrarDeNovo();
 };
 </script>
 
@@ -197,9 +208,10 @@ const desfazer = async () => {
       >
         <template #acoes>
           <BotaoDaJornada
-            data-ver-os-canais
-            :para="listaDeCanais"
-            :rotulo="ti('TROCA.VER_CANAIS')"
+            data-fechar
+            secundario
+            :rotulo="ti('TROCA.FECHAR')"
+            @click="fechar"
           />
           <PedirAjudaAEquipe
             :prefixo="AJUDA"
@@ -209,11 +221,32 @@ const desfazer = async () => {
           />
         </template>
       </AvisoDaJornada>
+      <AvisoDaJornada
+        v-else-if="passo === 'apagou'"
+        data-apagou
+        tom="verde"
+        icone="i-lucide-check"
+        :titulo="ti('TROCA.APAGOU', { perfil })"
+        :texto="ti('TROCA.APAGOU_TEXTO')"
+      >
+        <template #acoes>
+          <BotaoDaJornada
+            data-entrar-de-novo
+            icone="i-ri-instagram-line"
+            :rotulo="ti('INICIO.BOTAO')"
+            @click="entrarDeNovo"
+          />
+        </template>
+      </AvisoDaJornada>
       <template v-else>
-        <p class="m-0 text-base leading-relaxed text-n-slate-12">
+        <p
+          v-if="passo !== 'nao-desfez'"
+          class="m-0 text-base leading-relaxed text-n-slate-12"
+        >
           {{ ti('TROCA.TEXTO', { perfil }) }}
         </p>
         <I18nT
+          v-if="passo !== 'nao-desfez'"
           keypath="CONECTAR_META.INSTAGRAM.TROCA.DICA"
           tag="p"
           class="m-0 text-base leading-relaxed text-n-slate-12"
@@ -229,16 +262,7 @@ const desfazer = async () => {
           alerta
           :titulo="ti('TROCA.NAO_DESFEZ')"
           :texto="ti('TROCA.NAO_DESFEZ_TEXTO', { perfil })"
-        >
-          <template #acoes>
-            <PedirAjudaAEquipe
-              :prefixo="AJUDA"
-              motivo="NAO_DESFEZ"
-              :caixa="caixa"
-              discreto
-            />
-          </template>
-        </AvisoDaJornada>
+        />
         <p
           v-if="passo === 'desfazendo' && demorando"
           data-demorando
@@ -261,8 +285,15 @@ const desfazer = async () => {
             "
             @click="desfazer"
           />
+          <PedirAjudaAEquipe
+            v-if="passo === 'nao-desfez'"
+            :prefixo="AJUDA"
+            motivo="NAO_DESFEZ"
+            :caixa="caixa"
+            discreto
+          />
           <BotaoDaJornada
-            v-if="passo !== 'desfazendo'"
+            v-else-if="passo !== 'desfazendo'"
             data-ficar
             secundario
             :rotulo="ti('TROCA.FICAR')"

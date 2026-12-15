@@ -134,7 +134,7 @@ const outroCanal = computed(() => ({
     :pendentes="semEquipe ? [2] : []"
   >
     <template #apoio>
-      <p>{{ ti('PRONTO.APOIO') }}</p>
+      <p>{{ semEquipe ? ti('PRONTO.APOIO_FALTA') : ti('PRONTO.APOIO') }}</p>
     </template>
 
     <section
@@ -229,16 +229,18 @@ const outroCanal = computed(() => ({
         <p class="m-0 text-base font-semibold text-n-slate-12">
           {{ ti('PRONTO.CONFERIR') }}
         </p>
-        <AvisoDaJornada
-          v-if="chegou"
-          data-chegou
-          tom="verde"
-          icone="i-lucide-check"
-          role="status"
-          :titulo="ti(`PRONTO.${chegou}`)"
-          :texto="ti('PRONTO.CHEGOU_TEXTO')"
-        />
-        <template v-else>
+        <!-- A região de anúncio já existe antes do "oi": o leitor de tela lê o aviso quando ele entra. -->
+        <div role="status" class="empty:hidden">
+          <AvisoDaJornada
+            v-if="chegou"
+            data-chegou
+            tom="verde"
+            icone="i-lucide-check"
+            :titulo="ti(`PRONTO.${chegou}`)"
+            :texto="ti('PRONTO.CHEGOU_TEXTO')"
+          />
+        </div>
+        <template v-if="!chegou">
           <p class="m-0 text-base leading-relaxed text-n-slate-12">
             {{ ti('PRONTO.TESTE', { perfil }) }}
           </p>

@@ -136,7 +136,8 @@ onMounted(() => {
 const quadro = ref(null);
 watch(estado, async () => {
   await nextTick();
-  quadro.value?.querySelector('[data-aviso] :is(a[href], button)')?.focus();
+  // O foco vai ao título do aviso: o leitor de tela lê o que aconteceu, e nenhum botão fica destacado sem teclado.
+  quadro.value?.querySelector('[data-aviso] [data-aviso-titulo]')?.focus();
 });
 
 const naoConecta = computed(() => props.foraDoAr || estado.value === 'fora');

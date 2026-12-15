@@ -196,14 +196,14 @@ describe('ConectarInstagram', () => {
     );
   });
 
-  it('já tem um Instagram aqui: diz que entrar de novo só renova e leva ao canal', async () => {
+  it('já tem um Instagram aqui: diz que entrar com o mesmo só refaz a conexão e leva ao canal', async () => {
     estado.caixas = [INSTAGRAM, { id: 9, channel_type: 'Channel::Email' }];
     const wrapper = await montar();
     expect(wrapper.find('[data-ja-tem]').text()).toContain(
       'Você já tem o @lojaexemplo conectado aqui'
     );
     expect(wrapper.find('[data-ja-tem]').text()).toContain(
-      'só renova a ligação'
+      'Entrar com o mesmo só refaz a conexão'
     );
     expect(destino(wrapper.find('[data-ver-o-canal]'))).toEqual({
       name: 'settings_inbox_show',

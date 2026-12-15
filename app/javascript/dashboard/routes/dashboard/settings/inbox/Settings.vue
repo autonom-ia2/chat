@@ -1089,6 +1089,8 @@ export default {
     // API, Telegram, LINE, SMS e e-mail comum não têm sinal, e a tela não afirma nada.
     semFraseDeFuncionando() {
       if (this.isAWhatsAppCloudChannel || this.isATwilioChannel) return true;
+      // #3911: o aviso "Este Instagram já estava aqui" já diz que funciona; o cartão repetiria o recado.
+      if (this.jaEraCanal && this.isAnInstagramChannel) return true;
       return !(
         this.isWahaInbox ||
         this.isAFacebookInbox ||
@@ -2023,6 +2025,7 @@ export default {
             <JaEraCanal
               v-if="jaEraCanal && isAnInstagramChannel"
               :caixa="inbox"
+              @entendi="jaEraCanal = false"
             />
             <AvisoSoVer
               v-if="soPodeVer && !avisoNoTopo?.semPermissao"
