@@ -7,7 +7,7 @@
 // sumir, senão a volta com o mesmo perfil reaproveitaria o canal que está sendo apagado. Pedido aceito, a tela não pede
 // para apagar de novo nem oferece "ficar com este": espera, diz que está demorando e, se passar de 3 min, explica que o
 // canal ainda está saindo e leva à lista.
-import { computed, onMounted, ref } from 'vue';
+import { computed, onMounted, onUnmounted, ref } from 'vue';
 import { useI18n, I18nT } from 'vue-i18n';
 import { useRoute, useRouter } from 'vue-router';
 import InboxesAPI from 'dashboard/api/inboxes';
@@ -16,7 +16,7 @@ import Dialog from 'dashboard/components-next/dialog/Dialog.vue';
 import AvisoDaJornada from '../AvisoDaJornada.vue';
 import BotaoDaJornada from '../BotaoDaJornada.vue';
 import PedirAjudaAEquipe from '../PedirAjudaAEquipe.vue';
-import { useMapGetter } from 'dashboard/composables/store';
+import { useMapGetter, useStore } from 'dashboard/composables/store';
 import { perfilDoInstagram } from './metaDaJornada';
 
 const props = defineProps({
@@ -26,6 +26,12 @@ const props = defineProps({
 const { t } = useI18n();
 const route = useRoute();
 const router = useRouter();
+const store = useStore();
+// Quem sai da tela no meio da espera não é levado de volta ao Instagram depois.
+let ativo = true;
+onUnmounted(() => {
+  ativo = false;
+});
 // eslint-disable-next-line @intlify/vue-i18n/no-dynamic-keys
 const ti = (chave, valores) => t(`CONECTAR_META.INSTAGRAM.${chave}`, valores);
 const AJUDA = 'CONECTAR_META.INSTAGRAM.AJUDA';
@@ -58,7 +64,9 @@ const janela = ref(null);
 // 'pergunta' | 'desfazendo' | 'nao-desfez' | 'ainda-apagando' | 'tem-conversas'
 const passo = ref('pergunta');
 const abrir = () => {
-  passo.value = conversas.value === 'com' ? 'tem-conversas' : 'pergunta';
+  // Pedido aceito e ainda saindo: a janela volta a dizer isso, sem oferecer apagar de novo.
+  if (passo.value !== 'ainda-apagando')
+    passo.value = conversas.value === 'com' ? 'tem-conversas' : 'pergunta';
   janela.value?.open();
 };
 const fechar = () => janela.value?.close();
@@ -77,7 +85,7 @@ const esperar = ms =>
   });
 const sumiu = async () => {
   const comeco = Date.now();
-  while (Date.now() - comeco < ATE) {
+  while (ativo && Date.now() - comeco < ATE) {
     if (Date.now() - comeco >= DEMORANDO) demorando.value = true;
     // eslint-disable-next-line no-await-in-loop
     await esperar(A_CADA);
@@ -109,10 +117,15 @@ const desfazer = async () => {
     return;
   }
   demorando.value = false;
-  if (!(await sumiu())) {
+  const saiu = await sumiu();
+  if (!ativo) return;
+  if (!saiu) {
     passo.value = 'ainda-apagando';
     return;
   }
+  // A lista da loja ainda tem o canal apagado: sem isto, o começo diria "você já tem o @… conectado aqui".
+  await store.dispatch('inboxes/get');
+  if (!ativo) return;
   router.replace({
     name: 'settings_inboxes_page_channel',
     params: { accountId: route.params.accountId, sub_page: 'instagram' },

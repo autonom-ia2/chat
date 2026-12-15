@@ -34,10 +34,11 @@ const conversas = quantas =>
     data: { meta: { all_count: quantas } },
   });
 
+const estado = {};
 const montar = async props => {
   const wrapper = mount(ProntoDoInstagram, {
     props: { caixa: INSTAGRAM, ...props },
-    global: global(criarLoja({}), { MolduraDaJornada: false }),
+    global: global(criarLoja(estado), { MolduraDaJornada: false }),
   });
   await flushPromises();
   return wrapper;
@@ -46,6 +47,7 @@ const montar = async props => {
 describe('ProntoDoInstagram', () => {
   beforeEach(() => {
     vi.useFakeTimers();
+    estado.papel = 'administrator';
     ConversationAPI.meta.mockReset();
     conversas(0);
   });
@@ -121,6 +123,15 @@ describe('ProntoDoInstagram', () => {
     await flushPromises();
     expect(wrapper.text()).toContain('Ferramentas conectadas');
     expect(wrapper.find('[data-chegou]').exists()).toBe(false);
+  });
+
+  it('quem não vê todas as conversas: sem o "avisa sozinha", que ficaria em zero', async () => {
+    estado.papel = 'agent';
+    const wrapper = await montar({ quemAtende: 'Ana Souza' });
+    expect(wrapper.find('[data-esperando]').exists()).toBe(false);
+    await vi.advanceTimersByTimeAsync(4 * 60 * 1000);
+    expect(ConversationAPI.meta).not.toHaveBeenCalled();
+    expect(wrapper.text()).not.toContain('Ferramentas conectadas');
   });
 
   it('sem ninguém para atender, leva de volta a Quem atende', async () => {

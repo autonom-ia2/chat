@@ -4,7 +4,15 @@
 // para lá. A volta com erro cai de novo aqui, com o motivo no endereço, e cada caso tem frase e saída: saiu antes de
 // permitir, o Instagram não confirmou, limite do plano e conectar pausado. O pedido do endereço que falha (internet, a
 // Meta fora) também fica na tela, no lugar da notificação que sumia. A volta sem erro vai para Quem atende.
-import { computed, nextTick, onMounted, ref, useId, watch } from 'vue';
+import {
+  computed,
+  nextTick,
+  onMounted,
+  ref,
+  useId,
+  watch,
+  onUnmounted,
+} from 'vue';
 import { useI18n } from 'vue-i18n';
 import { useRoute } from 'vue-router';
 import { useMapGetter } from 'dashboard/composables/store';
@@ -78,6 +86,11 @@ const esperar = ms =>
   new Promise(resolve => {
     setTimeout(resolve, ms);
   });
+// Quem sai da tela no meio das tentativas não é levado ao Instagram depois.
+let ativo = true;
+onUnmounted(() => {
+  ativo = false;
+});
 const pedirEndereco = async (tentativa = 0) => {
   try {
     const { data } = await instagramClient.generateAuthorization();
@@ -88,6 +101,7 @@ const pedirEndereco = async (tentativa = 0) => {
     if (final === 'fora' || tentativa >= ESPERAS.length) throw erro;
     tentandoDeNovo.value = true;
     await esperar(ESPERAS[tentativa]);
+    if (!ativo) throw erro;
     return pedirEndereco(tentativa + 1);
   }
 };
@@ -96,7 +110,8 @@ const conectar = async () => {
   estado.value = 'abrindo';
   tentandoDeNovo.value = false;
   try {
-    window.location.href = await pedirEndereco();
+    const endereco = await pedirEndereco();
+    if (ativo) window.location.href = endereco;
   } catch (erro) {
     estado.value = estadoDoPedido(erro);
   }

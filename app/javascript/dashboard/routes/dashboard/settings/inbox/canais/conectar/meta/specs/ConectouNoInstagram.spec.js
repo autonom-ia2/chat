@@ -178,6 +178,23 @@ describe('ConectouNoInstagram', () => {
     });
     expect(InboxesAPI.delete).toHaveBeenCalledTimes(1);
     expect(replace).not.toHaveBeenCalled();
+    // Fechou e abriu de novo: continua dizendo que está saindo, sem apagar outra vez.
+    await wrapper.find('[data-nao-e-este]').trigger('click');
+    expect(passo(wrapper)).toBe('ainda-apagando');
+  });
+
+  it('quem sai da tela no meio da espera não é levado ao Instagram', async () => {
+    conversas(0);
+    InboxesAPI.delete.mockResolvedValue({});
+    InboxesAPI.get.mockResolvedValue({ data: { payload: [INSTAGRAM] } });
+    const wrapper = await montar();
+    await wrapper.find('[data-nao-e-este]').trigger('click');
+    await wrapper.find('[data-desfazer]').trigger('click');
+    await vi.advanceTimersByTimeAsync(4000);
+    InboxesAPI.get.mockResolvedValue({ data: { payload: [] } });
+    wrapper.unmount();
+    await vi.runAllTimersAsync();
+    expect(replace).not.toHaveBeenCalled();
   });
 
   it('o apagar recusado também vira "não deu"', async () => {

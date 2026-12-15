@@ -14,6 +14,7 @@ import PedirAjudaAEquipe from '../PedirAjudaAEquipe.vue';
 import { ROTAS, rotaDoPasso } from '../jornada';
 import { perfilDoInstagram } from './metaDaJornada';
 import ConversationAPI from 'dashboard/api/inbox/conversation';
+import { useMapGetter } from 'dashboard/composables/store';
 
 const props = defineProps({
   caixa: { type: Object, required: true },
@@ -42,6 +43,12 @@ const A_CADA = 5000;
 const ATE = 10 * 60 * 1000;
 const ABRE_AJUDA = 3 * 60 * 1000;
 const chegou = ref('');
+// A contagem só vale para quem vê todas as conversas (o administrador): para os outros, ela pode ficar em zero com o
+// "oi" já em Conversas, e a tela diria que não chegou.
+const papel = useMapGetter('getCurrentRole');
+const olhando = computed(
+  () => !props.semEquipe && papel.value === 'administrator'
+);
 let antes = null;
 let relogio = null;
 let comeco = 0;
@@ -79,7 +86,7 @@ const olhar = async () => {
   }
 };
 onMounted(() => {
-  if (props.semEquipe) return;
+  if (!olhando.value) return;
   comeco = Date.now();
   olhar();
   relogio = setInterval(olhar, A_CADA);
@@ -137,9 +144,9 @@ const outroCanal = computed(() => ({
         data-resumo
         class="grid grid-cols-1 p-0 py-1 m-0 rounded-2xl bg-n-alpha-1 sm:gap-3 sm:py-0 sm:bg-transparent"
         :class="
-          [mostraCanal, true, quemAtende].filter(Boolean).length === 3
-            ? 'sm:grid-cols-3'
-            : 'sm:grid-cols-2'
+          ['sm:grid-cols-1', 'sm:grid-cols-2', 'sm:grid-cols-3'][
+            [mostraCanal, quemAtende].filter(Boolean).length
+          ]
         "
       >
         <div
@@ -217,7 +224,7 @@ const outroCanal = computed(() => ({
             {{ ti('PRONTO.TESTE', { perfil }) }}
           </p>
           <p
-            v-if="!semEquipe"
+            v-if="olhando"
             data-esperando
             class="flex items-center gap-2 m-0 text-base text-n-slate-11"
           >
