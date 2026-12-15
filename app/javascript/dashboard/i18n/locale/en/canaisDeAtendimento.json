@@ -1139,6 +1139,34 @@
             "NAO": "No, it's {site}",
             "NAO_SALVOU": "Couldn't change the address right now. Tap Yes, that's it again."
           },
+          "CONFERENCIA": {
+            "CONFERINDO": {
+              "TITULO": "Looking for the code on {site}",
+              "TEXTO": "It takes a few seconds."
+            },
+            "NA_PAGINA": {
+              "TITULO": "The code is already on {site}",
+              "TEXTO": "Just open the website for the chat to show up. Open it, wait for the page to load and come back here."
+            },
+            "DE_OUTRO_CANAL": {
+              "TITULO": "The code on {site} belongs to another channel",
+              "TEXTO": "Send the right code to whoever takes care of the website. The message already asks them to remove the old one.",
+              "TEXTO_EU": "Copy the right code, paste it in place of the old one and publish the website.",
+              "MANDAR": "Send the right code",
+              "COPIAR": "Copy the right code",
+              "COPIADO": "Right code copied"
+            },
+            "NAO_ACHAMOS": {
+              "TITULO": "We couldn't find the code on {site}",
+              "TEXTO": "It may already be there: what is added through Google Tag Manager doesn't show up for us. Ask whoever takes care of the website if they added it.",
+              "TEXTO_EU": "It may already be there: what is added through Google Tag Manager doesn't show up for us. Check that you published the website and open it again."
+            },
+            "NAO_ABRIU": {
+              "TITULO": "We couldn't open {site}",
+              "TEXTO": "Check that the address is right. If it is, you can continue without waiting: some websites block our check, and the chat works just the same.",
+              "CONFERIR": "Check the address"
+            }
+          },
           "NAO_APARECEU": {
             "TITULO": "We haven't seen the chat on {site} yet",
             "TEXTO": "Has whoever takes care of the website pasted the code? If not yet, just wait: this screen changes on its own. If they already pasted it, wait a few minutes and open the website again.",

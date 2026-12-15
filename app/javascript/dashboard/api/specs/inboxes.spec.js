@@ -34,6 +34,17 @@ describe('#InboxesAPI', () => {
       window.axios = originalAxios;
     });
 
+    it('#conferirSite and #conferenciaDoSite', () => {
+      inboxesAPI.conferirSite(2);
+      expect(axiosMock.post).toHaveBeenCalledWith(
+        '/api/v1/inboxes/2/conferencia_do_site'
+      );
+      inboxesAPI.conferenciaDoSite(2);
+      expect(axiosMock.get).toHaveBeenCalledWith(
+        '/api/v1/inboxes/2/conferencia_do_site'
+      );
+    });
+
     it('#getCampaigns', () => {
       inboxesAPI.getCampaigns(2);
       expect(axiosMock.get).toHaveBeenCalledWith('/api/v1/inboxes/2/campaigns');

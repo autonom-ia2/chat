@@ -3,8 +3,9 @@
 // código para quem cuida do site pelo WhatsApp da própria pessoa; e-mail, copiar e os três passos de quem cuida sozinho
 // ficam ao lado. Nada gira antes de mandar, mas a tela consulta o sinal (#3687) o tempo todo: quando o chat carrega no
 // mesmo site, ela fica verde e leva a Quem atende. Apareceu em outro endereço: pergunta se é esse o site. Não apareceu
-// depois de a pessoa abrir o site: diz o que conferir, sem acusar ninguém, e deixa seguir.
-import { computed, nextTick, onBeforeUnmount, ref, toRef } from 'vue';
+// depois de a pessoa abrir o site: o servidor abre a página e a tela diz o que ele viu, com um passo (#3930); sem resposta
+// dele, diz o que conferir, sem acusar ninguém. Sempre deixa seguir.
+import { computed, nextTick, onBeforeUnmount, ref, toRef, watch } from 'vue';
 import { I18nT, useI18n } from 'vue-i18n';
 import { useRoute } from 'vue-router';
 import { email as emailValido } from '@vuelidate/validators';
@@ -17,8 +18,10 @@ import MolduraDaJornada from '../MolduraDaJornada.vue';
 import AvisoDaJornada from '../AvisoDaJornada.vue';
 import BotaoDaJornada from '../BotaoDaJornada.vue';
 import { ROTAS, rotaDoPasso } from '../jornada';
+import DiagnosticoDoSite from './DiagnosticoDoSite.vue';
 import { lerEndereco, ondeFoiVisto, vistoNoMesmoSite } from './enderecoDoSite';
 import { FIM_DA_PAGINA, useMensagemDoSite } from './useMensagemDoSite';
+import { useConferenciaDoSite } from './useConferenciaDoSite';
 import { useSinalDoSite } from './useSinalDoSite';
 
 const props = defineProps({
@@ -29,6 +32,8 @@ const { t } = useI18n();
 const route = useRoute();
 const store = useStore();
 const eu = useMapGetter('getCurrentUser');
+// O servidor viu no site o código de outro canal: a mensagem passa a pedir a troca.
+const codigoDeOutroCanal = ref(false);
 const {
   site,
   linkDoSite,
@@ -37,7 +42,7 @@ const {
   mensagemParaLer,
   assunto,
   abrirNoWhatsapp,
-} = useMensagemDoSite(toRef(props, 'inbox'));
+} = useMensagemDoSite(toRef(props, 'inbox'), { trocar: codigoDeOutroCanal });
 
 const CODIGO = 'CANAIS_DE_ATENDIMENTO.CONECTAR.SITE.CODIGO';
 const tk = (chave, valores) =>
@@ -104,6 +109,23 @@ onBeforeUnmount(() => {
 useSinalDoSite(() => props.inbox.id, {
   chegou: () => apareceu.value,
   aoVoltar: conferirDaquiAPouco,
+});
+
+// O que o servidor vê na página do site (#3930), só quando a tela já ia dizer que o chat não apareceu. O sinal do navegador
+// vale mais: se o chat apareceu, aqui ou em outro endereço, não há diagnóstico.
+const {
+  estado: conferido,
+  conferir: conferirSite,
+  parar: pararDeConferirSite,
+} = useConferenciaDoSite(() => props.inbox.id);
+watch([naoApareceu, vistoEm], () => {
+  if (!naoApareceu.value || apareceu.value || outro.value)
+    pararDeConferirSite();
+  else conferirSite();
+});
+watch(conferido, resultado => {
+  if (resultado && resultado !== 'conferindo')
+    codigoDeOutroCanal.value = resultado === 'codigo_de_outro_canal';
 });
 
 const abrirSite = () => {
@@ -278,10 +300,14 @@ const salvarTroca = async () => {
   }
   salvandoTroca.value = true;
   falhaDaTroca.value = false;
+  const jaConferia = naoApareceu.value;
   try {
     await salvarEndereco(lidoNaTroca.value.url);
     trocando.value = false;
     naoApareceu.value = false;
+    codigoDeOutroCanal.value = false;
+    // Era o endereço que estava errado: daqui a pouco, o novo também é conferido.
+    if (jaConferia) conferirDaquiAPouco();
   } catch {
     falhaDaTroca.value = true;
   } finally {
@@ -594,8 +620,17 @@ const esperando = computed(() => modo.value === 'MANDAR' && !!mandou.value);
             class="p-4 m-0 overflow-x-auto text-xs leading-relaxed rounded-xl select-all bg-n-alpha-2 text-n-slate-12"
           ><code>{{ codigo }}</code></pre>
           <template v-if="copia === 'COPIADO'">
+            <DiagnosticoDoSite
+              v-if="naoApareceu && conferido"
+              sozinho
+              :estado="conferido"
+              :site="site"
+              @abrir-site="abrirSite"
+              @copiar-codigo="copiarCodigo"
+              @conferir-endereco="abrirTroca"
+            />
             <AvisoDaJornada
-              v-if="naoApareceu"
+              v-else-if="naoApareceu"
               data-nao-apareceu
               icone="i-lucide-globe"
               :titulo="tk('NAO_APARECEU.TITULO', { site })"
@@ -701,7 +736,20 @@ const esperando = computed(() => modo.value === 'MANDAR' && !!mandou.value);
           </p>
 
           <template v-if="naoApareceu">
+            <DiagnosticoDoSite
+              v-if="conferido"
+              :estado="conferido"
+              :site="site"
+              :sozinho="mandou === 'copiado'"
+              :por-email="mandou === 'email'"
+              @abrir-site="abrirSite"
+              @mandar-codigo="mandarDeNovo"
+              @copiar-codigo="copiarCodigo"
+              @perguntar="perguntar"
+              @conferir-endereco="abrirTroca"
+            />
             <AvisoDaJornada
+              v-else
               data-nao-apareceu
               icone="i-lucide-globe"
               :titulo="tk('NAO_APARECEU.TITULO', { site })"

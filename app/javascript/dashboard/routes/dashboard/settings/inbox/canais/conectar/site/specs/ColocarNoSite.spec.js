@@ -5,6 +5,10 @@ import {
   INTERVALO_LENTO_DO_SINAL,
   JANELA_DO_SINAL,
 } from '../useSinalDoSite';
+import {
+  INTERVALO_DA_CONFERENCIA,
+  PRAZO_DA_CONFERENCIA,
+} from '../useConferenciaDoSite';
 import { criarLoja, global, destino } from '../../specs/apoio';
 
 // #3910 — Conectar, parte 2 do chat do site: o código chegar ao site. Uma ação principal (mandar pelo WhatsApp), nada
@@ -28,7 +32,7 @@ vi.mock('vue-i18n', async () => {
   };
 });
 
-const { rota, abrirEmail, copiar } = vi.hoisted(() => ({
+const { rota, abrirEmail, copiar, pedir, consultar } = vi.hoisted(() => ({
   rota: {
     name: 'settings_inboxes_conectar',
     params: { accountId: '7', inbox_id: '51' },
@@ -36,6 +40,14 @@ const { rota, abrirEmail, copiar } = vi.hoisted(() => ({
   },
   abrirEmail: vi.fn(),
   copiar: vi.fn(),
+  pedir: vi.fn(),
+  consultar: vi.fn(),
+}));
+vi.mock('dashboard/api/inboxes', () => ({
+  default: {
+    conferirSite: id => pedir(id),
+    conferenciaDoSite: id => consultar(id),
+  },
 }));
 vi.mock('vue-router', () => ({
   useRoute: () => rota,
@@ -102,6 +114,9 @@ beforeEach(() => {
   salvar.mockReset().mockResolvedValue();
   copiar.mockReset().mockResolvedValue();
   abrirEmail.mockReset();
+  // Sem resposta do servidor, a tela fica com o texto de sempre: é assim nos testes que não falam da conferência.
+  pedir.mockReset().mockRejectedValue(new Error('sem rede'));
+  consultar.mockReset().mockRejectedValue(new Error('sem rede'));
 });
 afterEach(() => {
   montadas.forEach(wrapper => wrapper.unmount());
@@ -349,6 +364,188 @@ describe('ColocarNoSite: o sinal do site', () => {
     expect(destino(doEmail.find('[data-sem-pressa]')).query).toEqual({
       site: 'email',
     });
+  });
+});
+
+// #3930 — quando o chat não apareceu, o servidor abre a página e a tela diz o que ele viu, com um passo.
+describe('ColocarNoSite: o que o servidor viu no site', () => {
+  const responder = estado => ({ data: { estado } });
+  const APARECEU = {
+    ...SITE,
+    site_last_seen_at: agora(),
+    site_last_seen_origin: 'https://lojaexemplo.com.br',
+  };
+  const voltarEEsperar = async () => {
+    mudarAba('hidden');
+    mudarAba('visible');
+    vi.advanceTimersByTime(30 * 1000);
+    await flushPromises();
+  };
+  // Mandou pelo WhatsApp, voltou para a aba e meio minuto depois o chat não apareceu.
+  const ateNaoAparecer = async () => {
+    vi.useFakeTimers();
+    const wrapper = montar();
+    await wrapper.find('[data-mandar-pelo-whatsapp]').trigger('click');
+    await voltarEEsperar();
+    return wrapper;
+  };
+  const diagnostico = wrapper => wrapper.find('[data-diagnostico]');
+  const passo = wrapper => wrapper.find('[data-passo-do-diagnostico]');
+
+  it('não confere nada antes de a pessoa mandar o código', async () => {
+    vi.useFakeTimers();
+    montar();
+    await voltarEEsperar();
+    expect(pedir).not.toHaveBeenCalled();
+  });
+
+  it('espera o servidor e diz que o código está lá: falta abrir o site', async () => {
+    pedir.mockResolvedValue(responder('conferindo'));
+    consultar
+      .mockResolvedValueOnce(responder('conferindo'))
+      .mockResolvedValue(responder('codigo_na_pagina'));
+    const wrapper = await ateNaoAparecer();
+    expect(pedir).toHaveBeenCalledWith(51);
+    expect(diagnostico(wrapper).text()).toContain(
+      'Procurando o código em lojaexemplo.com.br'
+    );
+    expect(passo(wrapper).exists()).toBe(false);
+    expect(wrapper.find('[data-continuar]').exists()).toBe(true);
+
+    vi.advanceTimersByTime(INTERVALO_DA_CONFERENCIA);
+    await flushPromises();
+    vi.advanceTimersByTime(INTERVALO_DA_CONFERENCIA);
+    await flushPromises();
+    expect(diagnostico(wrapper).text()).toContain(
+      'O código já está em lojaexemplo.com.br'
+    );
+    expect(wrapper.find('[data-nao-apareceu]').exists()).toBe(false);
+    await passo(wrapper).trigger('click');
+    expect(window.open).toHaveBeenLastCalledWith(
+      'https://lojaexemplo.com.br',
+      '_blank',
+      'noopener,noreferrer'
+    );
+    // Com o resultado na tela, nada mais é consultado.
+    vi.advanceTimersByTime(PRAZO_DA_CONFERENCIA - 1);
+    expect(consultar).toHaveBeenCalledTimes(2);
+  });
+
+  it('código de outro canal: manda o certo, com a mensagem que pede para tirar o antigo', async () => {
+    pedir.mockResolvedValue(responder('codigo_de_outro_canal'));
+    const wrapper = await ateNaoAparecer();
+    expect(diagnostico(wrapper).text()).toContain(
+      'O código que está em lojaexemplo.com.br é de outro canal'
+    );
+    expect(passo(wrapper).text()).toBe('Mandar o código certo');
+    await passo(wrapper).trigger('click');
+    expect(abriuNoWhatsapp()).toContain('Apague o código do chat que está lá');
+    expect(abriuNoWhatsapp()).toContain(CODIGO);
+  });
+
+  it('código de outro canal, para quem coloca sozinho: copia o certo', async () => {
+    vi.useFakeTimers();
+    pedir.mockResolvedValue(responder('codigo_de_outro_canal'));
+    rota.query = { modo: 'eu' };
+    const wrapper = montar();
+    await wrapper.find('[data-copiar-o-codigo]').trigger('click');
+    await flushPromises();
+    await voltarEEsperar();
+    expect(passo(wrapper).text()).toBe('Copiar o código certo');
+    await passo(wrapper).trigger('click');
+    await flushPromises();
+    expect(copiar).toHaveBeenLastCalledWith(CODIGO);
+    expect(passo(wrapper).text()).toBe('Código certo copiado');
+  });
+
+  it('não achou: não diz que falta, cita o Google Tag Manager e pergunta a quem cuida do site', async () => {
+    pedir.mockResolvedValue(responder('nao_achamos'));
+    const wrapper = await ateNaoAparecer();
+    const texto = diagnostico(wrapper).text();
+    expect(texto).toContain('Não achamos o código em lojaexemplo.com.br');
+    expect(texto).toContain('Google Tag Manager');
+    await passo(wrapper).trigger('click');
+    expect(abriuNoWhatsapp()).toBe(
+      'Já colou o código do chat? Ainda não apareceu em lojaexemplo.com.br.'
+    );
+  });
+
+  it('não abriu o site: leva ao endereço, e o novo também é conferido', async () => {
+    pedir.mockResolvedValue(responder('nao_abriu'));
+    const wrapper = await ateNaoAparecer();
+    expect(diagnostico(wrapper).text()).toContain(
+      'Não conseguimos abrir lojaexemplo.com.br'
+    );
+    expect(wrapper.find('[data-continuar]').exists()).toBe(true);
+    await passo(wrapper).trigger('click');
+    await wrapper
+      .find('[data-trocar-endereco] input')
+      .setValue('lojanova.com.br');
+    await wrapper.find('[data-trocar-endereco]').trigger('submit');
+    await flushPromises();
+    expect(diagnostico(wrapper).exists()).toBe(false);
+    vi.advanceTimersByTime(30 * 1000);
+    await flushPromises();
+    expect(pedir).toHaveBeenCalledTimes(2);
+  });
+
+  it('demorou demais: para de procurar e fica com o texto de sempre', async () => {
+    pedir.mockResolvedValue(responder('conferindo'));
+    consultar.mockResolvedValue(responder('conferindo'));
+    const wrapper = await ateNaoAparecer();
+    expect(diagnostico(wrapper).exists()).toBe(true);
+    vi.advanceTimersByTime(PRAZO_DA_CONFERENCIA);
+    await flushPromises();
+    expect(diagnostico(wrapper).exists()).toBe(false);
+    expect(wrapper.find('[data-nao-apareceu]').text()).toContain(
+      'Ainda não vimos o chat em lojaexemplo.com.br'
+    );
+    const consultas = consultar.mock.calls.length;
+    vi.advanceTimersByTime(PRAZO_DA_CONFERENCIA);
+    await flushPromises();
+    expect(consultar).toHaveBeenCalledTimes(consultas);
+  });
+
+  it.each([
+    ['o servidor falhou', () => Promise.reject(new Error('500'))],
+    ['passou do limite', () => Promise.reject(new Error('429'))],
+    ['o pedido venceu', () => Promise.resolve(responder('sem_conferencia'))],
+    ['a resposta é desconhecida', () => Promise.resolve(responder('outra'))],
+  ])('%s: fica com o texto de sempre, sem erro', async (_caso, resposta) => {
+    pedir.mockImplementation(resposta);
+    const wrapper = await ateNaoAparecer();
+    expect(diagnostico(wrapper).exists()).toBe(false);
+    expect(wrapper.find('[data-nao-apareceu]').exists()).toBe(true);
+    expect(wrapper.find('[data-perguntar]').exists()).toBe(true);
+  });
+
+  it('o chat apareceu no navegador: fica verde, e a resposta atrasada do servidor não muda nada', async () => {
+    let chegar;
+    pedir.mockReturnValue(
+      new Promise(resolve => {
+        chegar = resolve;
+      })
+    );
+    const wrapper = await ateNaoAparecer();
+    await wrapper.setProps({ inbox: APARECEU });
+    chegar(responder('nao_achamos'));
+    await flushPromises();
+    expect(wrapper.find('[data-apareceu]').exists()).toBe(true);
+    expect(diagnostico(wrapper).exists()).toBe(false);
+  });
+
+  it('o chat apareceu em outro endereço: a pergunta vale mais que o diagnóstico', async () => {
+    pedir.mockResolvedValue(responder('nao_achamos'));
+    const wrapper = await ateNaoAparecer();
+    expect(diagnostico(wrapper).exists()).toBe(true);
+    await wrapper.setProps({
+      inbox: {
+        ...APARECEU,
+        site_last_seen_origin: 'https://loja-teste.com.br',
+      },
+    });
+    expect(wrapper.find('[data-outro-endereco]').exists()).toBe(true);
+    expect(diagnostico(wrapper).exists()).toBe(false);
   });
 });
 

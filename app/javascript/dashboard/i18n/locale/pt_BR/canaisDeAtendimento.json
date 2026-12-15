@@ -1139,6 +1139,34 @@
             "NAO": "Não, é {site}",
             "NAO_SALVOU": "Não deu para trocar o endereço agora. Toque em Sim, é esse de novo."
           },
+          "CONFERENCIA": {
+            "CONFERINDO": {
+              "TITULO": "Procurando o código em {site}",
+              "TEXTO": "Leva alguns segundos."
+            },
+            "NA_PAGINA": {
+              "TITULO": "O código já está em {site}",
+              "TEXTO": "Falta só abrir o site para o chat aparecer. Abra, espere a página carregar e volte aqui."
+            },
+            "DE_OUTRO_CANAL": {
+              "TITULO": "O código que está em {site} é de outro canal",
+              "TEXTO": "Mande o código certo para quem cuida do site. A mensagem já pede para tirar o antigo.",
+              "TEXTO_EU": "Copie o código certo, cole no lugar do antigo e publique o site.",
+              "MANDAR": "Mandar o código certo",
+              "COPIAR": "Copiar o código certo",
+              "COPIADO": "Código certo copiado"
+            },
+            "NAO_ACHAMOS": {
+              "TITULO": "Não achamos o código em {site}",
+              "TEXTO": "Ele pode já estar lá: o que é colocado pelo Google Tag Manager não aparece para nós. Pergunte a quem cuida do site se já colocou.",
+              "TEXTO_EU": "Ele pode já estar lá: o que é colocado pelo Google Tag Manager não aparece para nós. Confira se você publicou o site e abra de novo."
+            },
+            "NAO_ABRIU": {
+              "TITULO": "Não conseguimos abrir {site}",
+              "TEXTO": "Confira se o endereço está certo. Se estiver, pode continuar sem esperar: alguns sites bloqueiam a nossa conferência, e o chat funciona do mesmo jeito.",
+              "CONFERIR": "Conferir o endereço"
+            }
+          },
           "NAO_APARECEU": {
             "TITULO": "Ainda não vimos o chat em {site}",
             "TEXTO": "Quem cuida do site já colou o código? Se ainda não, é só esperar: esta tela muda sozinha. Se a pessoa já colou, espere alguns minutos e abra o site de novo.",

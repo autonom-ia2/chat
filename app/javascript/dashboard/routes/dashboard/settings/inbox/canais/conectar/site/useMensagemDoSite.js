@@ -1,6 +1,6 @@
 // #3910 — a mensagem que leva o código do chat a quem cuida do site, a mesma do "No seu site" do canal (decisão 2: o que
 // muda nela muda nos dois). Usada na parte 2 da jornada e no Pronto, que manda de novo sem voltar.
-import { computed } from 'vue';
+import { computed, ref } from 'vue';
 import { useI18n } from 'vue-i18n';
 import { useRoute } from 'vue-router';
 import { useMapGetter } from 'dashboard/composables/store';
@@ -10,7 +10,8 @@ import { siteDoEndereco } from './enderecoDoSite';
 // A marca do fim da página vai como valor: escrita no texto traduzido, o i18n a trata como HTML.
 export const FIM_DA_PAGINA = '</body>';
 
-export const useMensagemDoSite = caixa => {
+// `trocar` (#3930): a conferência achou no site o código de outro canal, e a mensagem pede para tirar o de lá.
+export const useMensagemDoSite = (caixa, { trocar = ref(false) } = {}) => {
   const { t } = useI18n();
   const route = useRoute();
   const getAccount = useMapGetter('accounts/getAccount');
@@ -30,7 +31,7 @@ export const useMensagemDoSite = caixa => {
   const codigo = computed(() => (caixa.value?.web_widget_script || '').trim());
   const mensagemCom = trecho =>
     t(
-      caixa.value?.site_bubble_in_code
+      caixa.value?.site_bubble_in_code || trocar.value
         ? 'CANAIS_DE_ATENDIMENTO.CANAL.SITE.MANDAR.MENSAGEM_TROCAR'
         : 'CANAIS_DE_ATENDIMENTO.CANAL.SITE.MANDAR.MENSAGEM',
       {
