@@ -5612,6 +5612,28 @@
      ],
      "revisar": false,
      "nota": null
+    },
+    {
+     "id": "16.20",
+     "titulo": "Testar a Prospecção grátis e decidir se continua",
+     "para_que_serve": "Começar o teste grátis da Prospecção na conta que ainda não a tem, e saber que continuar depois só vale com o OK de quem administra.",
+     "publico": "admin",
+     "prioridade": "P1",
+     "assuntos": [],
+     "rotas": [
+      "autonomia_prospecting_oferta"
+     ],
+     "me_leve_ate_la": {
+      "rota": "autonomia_prospecting_oferta",
+      "destaque": null
+     },
+     "requer": "prospeccao_oferta",
+     "prints": [],
+     "fontes": [
+      "porques: Testar a Prospecção grátis"
+     ],
+     "revisar": false,
+     "nota": null
     }
    ]
   },
