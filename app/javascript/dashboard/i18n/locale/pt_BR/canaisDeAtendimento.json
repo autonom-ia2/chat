@@ -644,6 +644,7 @@
         "SO_FALTA_ABRIR": {
           "TITULO": "A equipe já está salva.",
           "TEXTO": "Falta abrir a próxima tela. Toque em Continuar.",
+          "ABRINDO": "Abrindo a próxima tela…",
           "SEM_INTERNET": "Você está sem internet. Quando ela voltar, toque em Continuar."
         },
         "NAO_SALVOU": {

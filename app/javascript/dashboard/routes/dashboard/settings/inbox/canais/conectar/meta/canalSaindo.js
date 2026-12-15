@@ -42,7 +42,7 @@ export const esquecerCanalSaindo = id => {
   delete saindo[id];
 };
 
-// O pedido em andamento no canal, 'salvando' a equipe ou 'desfazendo', por número do canal. O painel guarda cópias da
+// O pedido em andamento no canal, 'salvando' a equipe, 'abrindo' o Pronto ou 'desfazendo', por número do canal. O painel guarda cópias da
 // mesma tela (keep-alive): quem pede para desfazer, volta e avança pode cair em outra cópia, e ela não pode salvar a
 // equipe de um canal que está sendo apagado, nem o contrário. Só na memória: recarregar a página zera.
 const pedidos = reactive({});

@@ -370,6 +370,7 @@ describe('QuemAtende', () => {
     });
 
     afterEach(() => {
+      window.dispatchEvent(new Event('pageshow'));
       FLAGS.forEach(flag => {
         estado[flag] = false;
       });
@@ -382,7 +383,7 @@ describe('QuemAtende', () => {
       await salvar(wrapper);
       expect(wrapper.find('[data-nao-salvou]').exists()).toBe(false);
       expect(wrapper.find('[data-falta-so-abrir]').text()).toContain(
-        'A equipe já está salva'
+        'A equipe já está salva. Falta abrir a próxima tela.'
       );
       await salvar(wrapper);
       expect(InboxMembersAPI.update).toHaveBeenCalledTimes(1);
@@ -391,6 +392,9 @@ describe('QuemAtende', () => {
       );
       const continuar = wrapper.find('[data-continuar]');
       expect(continuar.attributes('aria-busy')).toBe('true');
+      expect(wrapper.find('[data-falta-so-abrir]').text()).toContain(
+        'Abrindo a próxima tela'
+      );
       await salvar(wrapper);
       expect(abrirPagina).toHaveBeenCalledTimes(1);
       window.dispatchEvent(new Event('pageshow'));
@@ -425,6 +429,34 @@ describe('QuemAtende', () => {
         agentList: [EU.id, BRUNO.id],
       });
     });
+  });
+
+  it('Instagram: abrindo o Pronto, o desfazer espera; a página não saiu, e os dois voltam', async () => {
+    estado.flagMeta = true;
+    estado.caixas = [
+      { id: 42, name: 'loja', channel_type: 'Channel::Instagram' },
+    ];
+    ConversationAPI.meta.mockResolvedValue({
+      data: { meta: { all_count: 0 } },
+    });
+    vi.stubGlobal('location', { assign: vi.fn() });
+    const wrapper = await montar({ Dialog: DialogFalso });
+    replace.mockRejectedValueOnce(new TypeError('Failed to fetch'));
+    await salvar(wrapper);
+    const link = wrapper.find('[data-nao-e-este]');
+    expect(link.attributes('disabled')).toBeUndefined();
+    vi.useFakeTimers();
+    await wrapper.find('form').trigger('submit');
+    expect(link.attributes('disabled')).toBeDefined();
+    vi.advanceTimersByTime(10 * 1000);
+    vi.useRealTimers();
+    await flushPromises();
+    expect(link.attributes('disabled')).toBeUndefined();
+    expect(
+      wrapper.find('[data-continuar]').attributes('aria-busy')
+    ).toBeUndefined();
+    vi.unstubAllGlobals();
+    estado.flagMeta = false;
   });
 
   it('o Pronto não abriu, a lista nova falhou e a pessoa voltou à de antes: grava, porque a resposta pode ter se perdido', async () => {

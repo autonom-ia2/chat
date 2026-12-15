@@ -3,7 +3,7 @@
 // campo de etiquetas; quem está criando já vem marcada, e "Todas as pessoas" marca a lista inteira. O WhatsApp do celular
 // não perguntava isso: o canal nascia sem ninguém, e os atendentes não viam as conversas. Salvar falhou: o aviso fica
 // aqui, com as marcações. Quem ainda não leu o QR Code também passa por esta tela, e o "Pronto" diz o passo que falta.
-import { computed, onMounted, ref } from 'vue';
+import { computed, onBeforeUnmount, onMounted, ref } from 'vue';
 import { useI18n } from 'vue-i18n';
 import { useRoute, useRouter } from 'vue-router';
 import { useEventListener, useOnline } from '@vueuse/core';
@@ -218,22 +218,39 @@ const faltaSoAbrir = computed(
     marcados.value.every(id => gravada.value.includes(id))
 );
 const online = useOnline();
-const abrindo = ref(false);
-// Voltar pelo navegador pode devolver esta página como estava, ainda "abrindo".
-useEventListener(window, 'pageshow', () => {
-  abrindo.value = false;
+const abrindo = computed(() => pedidoNoCanal(inboxId.value) === 'abrindo');
+// Abrir o Pronto com a página inteira ocupa o canal: nem outro toque, nem o desfazer do Instagram entram no meio. Solta
+// também se a página não sair: a pessoa cancelou a saída (o painel pergunta durante uma ligação) ou parou a carga, e voltar
+// pelo navegador pode devolver esta página como estava.
+const ESPERA_DA_ABERTURA = 10 * 1000;
+let soltarAbertura = () => {};
+const abrirPagina = endereco => {
+  const id = inboxId.value;
+  ocuparCanal(id, 'abrindo');
+  const relogio = setTimeout(() => soltarAbertura(), ESPERA_DA_ABERTURA);
+  soltarAbertura = () => {
+    clearTimeout(relogio);
+    if (pedidoNoCanal(id) === 'abrindo') liberarCanal(id);
+  };
+  window.location.assign(endereco);
+};
+const oQueFalta = computed(() => {
+  if (abrindo.value) return tk('SO_FALTA_ABRIR.ABRINDO');
+  return online.value
+    ? tk('SO_FALTA_ABRIR.TEXTO')
+    : tk('SO_FALTA_ABRIR.SEM_INTERNET');
 });
+useEventListener(window, 'pageshow', () => soltarAbertura());
+onBeforeUnmount(() => soltarAbertura());
 const ninguem = computed(() => tentou.value && !marcados.value.length);
 const salvar = async () => {
-  if (ocupado.value || abrindo.value) return;
+  if (ocupado.value) return;
   tentou.value = true;
   if (!marcados.value.length) return;
   const pronto = rotaDoPasso(route, ROTAS.PRONTO);
   if (faltaSoAbrir.value) {
     // Sem internet, sair daqui daria na página de erro do navegador: o aviso diz o que esperar.
-    if (!online.value) return;
-    abrindo.value = true;
-    window.location.assign(router.resolve(pronto).href);
+    if (online.value) abrirPagina(router.resolve(pronto).href);
     return;
   }
   const id = inboxId.value;
@@ -555,11 +572,7 @@ const salvar = async () => {
               <strong class="font-semibold">{{
                 tk('SO_FALTA_ABRIR.TITULO')
               }}</strong>
-              {{
-                online
-                  ? tk('SO_FALTA_ABRIR.TEXTO')
-                  : tk('SO_FALTA_ABRIR.SEM_INTERNET')
-              }}
+              {{ oQueFalta }}
             </span>
           </p>
           <div v-if="!naoSalvou" class="flex flex-col sm:flex-row">
@@ -567,7 +580,7 @@ const salvar = async () => {
               data-continuar
               tipo="submit"
               seta
-              :carregando="ocupado || abrindo"
+              :carregando="ocupado"
               :rotulo="tk('CONTINUAR')"
             />
           </div>

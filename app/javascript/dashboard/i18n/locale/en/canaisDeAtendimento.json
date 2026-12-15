@@ -644,6 +644,7 @@
         "SO_FALTA_ABRIR": {
           "TITULO": "The team is already saved.",
           "TEXTO": "The next screen still needs to open. Tap Continue.",
+          "ABRINDO": "Opening the next screen…",
           "SEM_INTERNET": "You're offline. When the internet is back, tap Continue."
         },
         "NAO_SALVOU": {
