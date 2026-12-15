@@ -9,6 +9,7 @@ import {
   chaveDoCanal,
   ehDoOficial,
   ehEmail,
+  ehSite,
   useFlagLigada,
 } from './jornada';
 
@@ -64,6 +65,8 @@ export const useCanalDaJornada = () => {
   const oficial = computed(() => ehDoOficial(caixa.value));
   // #3793 PR 5: o e-mail, com o logo e os textos dele.
   const email = computed(() => ehEmail(caixa.value));
+  // #3910: o chat do site, com a parte 2 e os textos dele.
+  const site = computed(() => ehSite(caixa.value));
 
   return {
     chave,
@@ -73,6 +76,7 @@ export const useCanalDaJornada = () => {
     caixa,
     oficial,
     email,
+    site,
     buscando,
     falhou,
     buscarCanais,

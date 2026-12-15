@@ -1,6 +1,7 @@
 <script setup>
 // #3651 — Conectar, parte 2: a rota do QR Code. Acha o canal pelo endereço e entrega para a tela da conexão, que só
-// existe com o canal em mãos (ela consulta a conexão dele o tempo todo).
+// existe com o canal em mãos (ela consulta a conexão dele o tempo todo). #3910: o chat do site tem a parte 2 dele, que
+// leva o código ao site e consulta o sinal do chat.
 // O diálogo de apagar mora aqui, e não na tela do QR Code: ela sai da tela assim que o canal sai da lista, antes de o
 // diálogo avisar que apagou, e o aviso de um componente que já saiu se perde (a pessoa ficaria em "Não achamos este canal").
 import { ref } from 'vue';
@@ -10,6 +11,8 @@ import { ESTADOS, estadoDoCanal } from '../estadoDoCanal';
 import { useCanalDaJornada } from './useCanalDaJornada';
 import SemCanal from './SemCanal.vue';
 import TelaDoQr from './TelaDoQr.vue';
+import ColocarNoSite from './site/ColocarNoSite.vue';
+import { ehSite } from './jornada';
 
 const route = useRoute();
 const router = useRouter();
@@ -37,7 +40,13 @@ const recomecar = () => {
 </script>
 
 <template>
-  <TelaDoQr v-if="caixa" :key="caixa.id" :inbox="caixa" @apagar="abrirApagar" />
+  <ColocarNoSite v-if="caixa && ehSite(caixa)" :key="caixa.id" :inbox="caixa" />
+  <TelaDoQr
+    v-else-if="caixa"
+    :key="caixa.id"
+    :inbox="caixa"
+    @apagar="abrirApagar"
+  />
   <SemCanal
     v-else-if="!recomecando"
     :passo="1"

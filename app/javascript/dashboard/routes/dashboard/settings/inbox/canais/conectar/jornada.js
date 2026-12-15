@@ -84,8 +84,13 @@ export const useJornadaNaRota = () => {
 
 // O endereço de um passo da jornada: leva o canal e a escolha da IA de uma tela para a outra. O painel não lê do canal
 // se quem responde é um agente de IA, então a escolha feita no começo segue no endereço.
+// #3910: o que aconteceu com o código do chat do site (`site`: 'whatsapp', 'email', 'copiado' ou 'visto', quando a pessoa
+// diz que vê o botão) também segue até o Pronto, que não pede de novo o que ela já fez.
 export const rotaDoPasso = (rota, nome, inboxId = rota.params.inbox_id) => ({
   name: nome,
   params: { accountId: rota.params.accountId, inbox_id: inboxId },
-  query: rota.query.ia === '1' ? { ia: '1' } : {},
+  query: {
+    ...(rota.query.ia === '1' ? { ia: '1' } : {}),
+    ...(rota.query.site ? { site: rota.query.site } : {}),
+  },
 });

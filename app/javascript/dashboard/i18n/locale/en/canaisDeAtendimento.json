@@ -1066,6 +1066,121 @@
           "MOTIVO": {
             "NAO_CRIOU": "I couldn't create the website chat (tried more than once)"
           }
+        },
+        "CODIGO": {
+          "TITULO": "Now, put the chat on your website",
+          "APOIO": "The chat for {site} is created. The code still needs to reach the website.",
+          "MANDAR": {
+            "TITULO": "Send the code to whoever takes care of the website",
+            "TEXTO": "The message goes ready, with the code. They paste it on the website and the chat shows up in the corner.",
+            "OU": "Or:",
+            "COPIAR": "Copy the code"
+          },
+          "EMAIL": {
+            "TITULO": "Send the code by email",
+            "TEXTO": "We'll open your email with the message ready. Then just tap Send.",
+            "VOLTAR": "Back",
+            "ESCONDER": "Hide the message"
+          },
+          "MANDADO": {
+            "WHATSAPP": "Sent on WhatsApp",
+            "EMAIL": "Sent by email to {destino}",
+            "COPIADO": "Code copied",
+            "NAO_ABRIU": "Didn't open?",
+            "MANDAR_DE_NOVO": "Send again",
+            "MENSAGEM_COPIADA": "Message copied"
+          },
+          "ESPERA": {
+            "TITULO": "The chat hasn't shown up on {site} yet",
+            "TEXTO": "When whoever takes care of the website pastes the code, this screen turns green on its own. No need to wait here.",
+            "TEXTO_EU": "After pasting, open the website. This screen turns green on its own.",
+            "ABRIR_SITE": "Open my website"
+          },
+          "CONTINUAR": "Continue",
+          "RODAPE": {
+            "EU": "Do you take care of the website yourself? See how to add it",
+            "TROCAR": "Wrong address? Change {site}",
+            "SEM_PRESSA": "No rush? Continue and add it to the website later"
+          },
+          "EU": {
+            "TITULO": "Add the code to your website",
+            "TEXTO": "Three steps, in the panel where you edit the website.",
+            "PASSO_1": "Copy the code with the button below.",
+            "PASSO_2": "Open your website panel (WordPress, Wix, Nuvemshop, Shopify or another) and look for where to paste a code on every page.",
+            "PASSO_3": "Paste it at the end of the page, right before {fimDaPagina}, save and publish.",
+            "COPIAR": "Copy the code",
+            "COPIADO": "Copied",
+            "OUTRA_PESSOA": "Couldn't find where to paste it: send it to someone"
+          },
+          "NAO_COPIOU": {
+            "TITULO": "The browser didn't allow copying",
+            "TEXTO": "Send the code to your email and copy it from there, on the computer. Your email opens with the message ready, addressed to you.",
+            "PARA_MIM": "Send the code to my email",
+            "MOSTRAR": "Show the code",
+            "ROTULO_DO_CODIGO": "The chat code"
+          },
+          "APARECEU": {
+            "TITULO": "The chat is already on your website!",
+            "APOIO": "Seen just now on {site}.",
+            "AVISO": "Now, choose who will reply",
+            "TEXTO": "Website visitors already see the chat button in the corner.",
+            "BOTAO": "Choose who answers"
+          },
+          "OUTRO": {
+            "TITULO": "The chat showed up on {outro}. Is that your website?",
+            "TEXTO": "You had written {site}.",
+            "SIM": "Yes, that's it",
+            "NAO": "No, it's {site}",
+            "NAO_SALVOU": "Couldn't change the address right now. Tap Yes, that's it again."
+          },
+          "NAO_APARECEU": {
+            "TITULO": "We haven't seen the chat on {site} yet",
+            "TEXTO": "Has whoever takes care of the website pasted the code? If not yet, just wait: this screen changes on its own. If they just pasted it, wait a few minutes and open the website again.",
+            "TEXTO_EU": "Check that you saved and published the website after pasting the code. Then wait a few minutes and open the website again.",
+            "PERGUNTAR": "Ask whoever takes care of the website",
+            "PERGUNTA": "Did you paste the chat code? It hasn't shown up on {site} yet.",
+            "ABRIR_DE_NOVO": "Open my website again",
+            "VENDO": "Do you see the chat button on your website?",
+            "PODE_SEGUIR": "Then you can move on",
+            "SEM_ESPERAR": "Continue without waiting",
+            "SEM_ESPERAR_AJUDA": "This screen and the channel screen let you know when the chat shows up."
+          },
+          "TROCAR": {
+            "SALVAR": "Save the address",
+            "CANCELAR": "Cancel",
+            "NAO_SALVOU": "Couldn't save the address right now. Tap Save the address again."
+          }
+        },
+        "QUEM": {
+          "TITULO": "Who will answer the website conversations?",
+          "TITULO_SO_EU": "For now, you answer the website chat",
+          "APOIO": "Only the people you check see and reply to conversations that come through the website.",
+          "NO_SITE": "Chat on the website",
+          "VISTO_EM": "seen on {site}",
+          "FALTA_TITULO": "The chat hasn't shown up on the website yet",
+          "FALTA_TEXTO": "You can choose the team now. When the code is pasted, the chat shows up on its own."
+        },
+        "PRONTO": {
+          "TITULO": "Done! The chat is on your website",
+          "APOIO": "Visitors to your website can already talk to you.",
+          "TITULO_MANDOU": "We sent the code to whoever takes care of the website",
+          "APOIO_MANDOU": "Everything is created. When they paste the code, the chat shows up on its own.",
+          "TITULO_FALTA": "Almost there: the code still needs to reach the website",
+          "APOIO_FALTA": "Everything is created. The code just needs to be pasted on the website.",
+          "FALTA_AVISO": "The code hasn't gone to the website yet",
+          "FALTA_TEXTO": "Send it to whoever takes care of the website, or paste it yourself. The channel screen turns green on its own when the chat shows up.",
+          "MANDAR": "Send the code to whoever takes care of the website",
+          "EU_MESMO": "I'll add it myself",
+          "SITE_VISTO": "Chat seen on the website",
+          "SITE_MANDADO_WHATSAPP": "Code sent on WhatsApp · waiting to be pasted",
+          "SITE_MANDADO_EMAIL": "Code sent by email · waiting to be pasted",
+          "SITE_CRIADO": "Chat created",
+          "MANDAR_DE_NOVO": "Send again",
+          "QUEM": "Who answers",
+          "VER_CONVERSAS": "See the conversations",
+          "SE_QUISER": "If you want",
+          "TESTAR": "Test: open your website and send a hi through the chat",
+          "APARENCIA": "Make the chat look like your business (color, greeting, questions)"
         }
       }
     },
@@ -1337,7 +1452,7 @@
           "EMAIL_EXEMPLO": "site{'@'}yourcompany.com",
           "EMAIL_INVALIDO": "This email doesn't look complete. Check it and tap Open e-mail.",
           "ASSUNTO": "Chat code for the {empresa} site",
-          "MENSAGEM": "Hi! For the {empresa} chat to show up on {site}, paste the code below on the site, right before {fimDaPagina}, on every page:\n\n{codigo}\n\nThen open the site and check that the chat button shows up in the corner. Any questions, just reply.",
+          "MENSAGEM": "Hi! For the {empresa} chat to show up on {site}, paste the code below on the site, right before {fimDaPagina}, on every page. If the website already has another chat, remove the old one.\n\n{codigo}\n\nThen open the site and check that the chat button shows up in the corner. Any questions, just reply.",
           "ABRIR_EMAIL": "Open e-mail",
           "ABRIU_EMAIL": "We opened your email with the message to {destino}. Just tap Send there.",
           "ABRIU_WHATSAPP": "We opened your WhatsApp with the message ready. Pick whoever takes care of the site and tap Send.",

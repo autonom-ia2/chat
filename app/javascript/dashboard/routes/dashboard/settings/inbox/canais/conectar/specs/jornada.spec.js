@@ -9,6 +9,7 @@ import {
   chaveDoCanal,
   ehRotaDaJornada,
   jornadaLigadaNaRota,
+  rotaDoPasso,
 } from '../jornada';
 
 const formulario = subPage => ({
@@ -69,5 +70,18 @@ describe('jornada de conectar', () => {
       whatsapp: FLAG_DO_OFICIAL,
       email: FLAG_DO_EMAIL,
     });
+  });
+
+  it('o passo leva a IA e o que aconteceu com o código do site, e mais nada', () => {
+    const rota = {
+      params: { accountId: '7', inbox_id: '51' },
+      query: { ia: '1', site: 'whatsapp', modo: 'eu' },
+    };
+    expect(rotaDoPasso(rota, ROTAS.QUEM)).toEqual({
+      name: ROTAS.QUEM,
+      params: { accountId: '7', inbox_id: '51' },
+      query: { ia: '1', site: 'whatsapp' },
+    });
+    expect(rotaDoPasso({ ...rota, query: {} }, ROTAS.PRONTO).query).toEqual({});
   });
 });

@@ -1,6 +1,7 @@
 // #3910 — o endereço do site que a pessoa escreveu. Lido pelo URL do navegador e por métodos de texto, sem regex: com ou
 // sem https, com ou sem www, com caminho ou não, vale o domínio. O que não é endereço de site (e-mail, perfil de rede
 // social, texto solto) volta com o problema, para a tela dizer o que escrever.
+import { vistoNoSite } from '../../../canal/noSeuSite/codigoDoSite';
 
 // Num e-mail destes, o domínio não é o site de ninguém: a tela só pede o endereço.
 const EMAIL_GRATUITO = [
@@ -83,4 +84,17 @@ export const siteDoEndereco = endereco => {
   } catch {
     return '';
   }
+};
+
+// O site (sem www) onde o chat foi visto nos últimos dias (#3687), ou vazio.
+export const ondeFoiVisto = caixa => {
+  if (!caixa) return '';
+  const visita = vistoNoSite(caixa);
+  return visita.estado === 'visto' ? siteDoEndereco(visita.site) : '';
+};
+
+// O chat foi visto no mesmo site do canal: está no ar. Visto em outro endereço não conta (a tela pergunta).
+export const vistoNoMesmoSite = caixa => {
+  const onde = ondeFoiVisto(caixa);
+  return !!onde && onde === siteDoEndereco(caixa?.website_url);
 };
