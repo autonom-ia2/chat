@@ -1,5 +1,5 @@
-# O PLANO DE UM AGENTE COBRADO NA CONTA (#3719, decisão 1): o Agente de Cotação e cada contratado do catálogo têm no
-# máximo uma linha por conta. Ela guarda:
+# O PLANO DE UM AGENTE COBRADO NA CONTA (#3719, decisão 1): o Agente de Cotação, cada contratado do catálogo e a
+# Prospecção (#3912) têm no máximo uma linha por conta. Ela guarda:
 # - o preço por mês, a moeda e os dias grátis GRAVADOS quando a conta começa (oferta, contratação, contas atuais ou
 #   super admin), lidos de `PrecosDosAgentes` naquele momento. Depois de gravados não mudam: o preço novo da instalação
 #   só vale para quem ainda não começou (decisão 2);
@@ -19,6 +19,9 @@ class Autonomia::PlanoDeAgente < ApplicationRecord
   self.table_name = 'autonomia_planos_de_agente'
 
   AGENTE_DE_COTACAO = 'agente_de_cotacao'.freeze
+  # #3912: a página de Prospecção, cobrada como a Cotação. Não tem agente: os dias grátis contam do "Quero testar
+  # grátis" (o plano grava o começo), e a pausa para só as buscas novas (`Prospecting::Config`).
+  PROSPECCAO = 'prospeccao'.freeze
   # A oferta do Agente de Cotação (PR 3), a contratação de um modelo do catálogo, a tarefa das contas atuais
   # (decisão 4) e a liberação marcada pelo super admin.
   ORIGENS = %w[oferta contratacao legado super_admin].freeze
@@ -37,9 +40,9 @@ class Autonomia::PlanoDeAgente < ApplicationRecord
 
   scope :da_conta, ->(account) { where(account_id: account.id) }
 
-  # -> os agentes que têm plano: o Agente de Cotação e os modelos do catálogo dos contratados.
+  # -> os agentes que têm plano: o Agente de Cotação, os modelos do catálogo dos contratados e a Prospecção (#3912).
   def self.agentes
-    [AGENTE_DE_COTACAO, *Autonomia::Agents::Contratados::MODELOS.keys]
+    [AGENTE_DE_COTACAO, *Autonomia::Agents::Contratados::MODELOS.keys, PROSPECCAO]
   end
 
   # O aviso do sino da Cotação (Notification `cotacao_plano`, #3719 PR 4) tem esta linha como ator: só o id.
