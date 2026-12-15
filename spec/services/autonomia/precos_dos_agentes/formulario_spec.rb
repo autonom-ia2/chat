@@ -118,7 +118,8 @@ RSpec.describe Autonomia::PrecosDosAgentes::Formulario do
 
     expect(formulario.receber(envio(universal => { 'preco' => '-5', 'dias' => '4000' }, justos => { 'preco' => 'abc' }))).to be(false)
     erros = formulario.linhas.to_h { |linha| [linha.agente, linha.erros] }
-    expect(erros).to eq(cotacao => {}, universal => { preco: :negativo, dias: :dias_faixa }, justos => { preco: :formato })
+    expect(erros).to eq(cotacao => {}, universal => { preco: :negativo, dias: :dias_faixa }, justos => { preco: :formato },
+                        'prospeccao' => {})
     expect(formulario.linhas.find { |linha| linha.agente == universal }.preco).to eq('-5')
   end
 
