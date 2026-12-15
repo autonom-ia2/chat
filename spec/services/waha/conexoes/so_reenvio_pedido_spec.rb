@@ -103,7 +103,7 @@ describe Waha::Conexoes::SoReenvioPedido, :aggregate_failures, type: :request do
     allow(SafeFetch).to receive(:fetch).and_raise(SafeFetch::FetchError, 'sem resposta')
 
     reenviar(mensagem)
-    expect(mensagem.reload).to have_attributes(status: 'failed', external_error: 'sem resposta')
+    expect(mensagem.reload).to have_attributes(status: 'failed', external_error: I18n.t('waha.send_failed.other', locale: account.locale))
 
     guardar_saidas
     reenviar(mensagem)
