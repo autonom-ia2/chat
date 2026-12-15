@@ -1,5 +1,5 @@
 <script setup>
-import { computed, nextTick, onMounted, ref } from 'vue';
+import { computed, nextTick, onBeforeUnmount, onMounted, ref } from 'vue';
 import { useI18n } from 'vue-i18n';
 import { useRouter } from 'vue-router';
 import { useStore } from 'dashboard/composables/store';
@@ -20,6 +20,10 @@ import { inicioDaProspeccao, prospeccaoAbre } from '../../prospeccaoAbre';
 // resposta veio e a conta não releu (o plano está gravado: no lugar do começar, "Abrir a Prospecção" recarrega).
 // Na segunda falha (ao ler o preço ou ao começar), "Fale com a gente" aparece logo abaixo, e o botão de tentar de novo
 // fica em contorno. Quando um botão troca por outro, o foco vai para o novo, para o teclado não voltar ao topo.
+// O começo leva o preço e os dias mostrados: se mudaram (409), a tela mostra os novos e pede outro toque. Sem resposta
+// do servidor (a rede caiu no meio), não dá para dizer que nada mudou: a tela relê a conta e, se o teste começou, abre a
+// Prospecção. A oferta que sumiu (404: começou em outra aba, ou foi desligada) também relê a conta e segue.
+// Com o preço em 0, a oferta não fala em pagar: diz que é grátis enquanto estiver assim.
 const { t, locale } = useI18n();
 const store = useStore();
 const router = useRouter();
@@ -48,6 +52,35 @@ const botaoAbrir = ref(null);
 const botaoTentar = ref(null);
 const focar = botao => nextTick(() => botao.value?.$el?.focus());
 
+// A resposta que chega depois de a pessoa sair da página não a leva de volta.
+let naPagina = true;
+onBeforeUnmount(() => {
+  naPagina = false;
+});
+
+// Quem vê a oferta administra a conta: pode buscar.
+const irParaAProspeccao = () =>
+  router.replace({
+    name: inicioDaProspeccao({
+      novaOn: isCloudFeatureEnabled(FEATURE_FLAGS.PROSPECCAO_NOVA),
+      podeBuscar: true,
+    }),
+    params: { accountId: accountId.value },
+  });
+
+// -> true quando a conta relida já abre a Prospecção (e a página foi para ela). A leitura da conta não avisa quando
+// falha: o que diz se deu certo é a conta abrir.
+const abriuNaConta = async () => {
+  try {
+    await store.dispatch('accounts/get');
+  } catch {
+    // Cai na conferência abaixo.
+  }
+  if (!naPagina || !prospeccaoAbre(currentAccount.value)) return false;
+  await irParaAProspeccao();
+  return true;
+};
+
 const ler = async () => {
   const deNovo = falhasAoLer.value > 0;
   lendo.value = true;
@@ -55,7 +88,16 @@ const ler = async () => {
   try {
     const { data } = await AutonomiaProspectingAPI.oferta();
     preco.value = data.payload;
-  } catch {
+  } catch (e) {
+    if (e?.response?.status === 404) {
+      if (await abriuNaConta()) return;
+      if (naPagina)
+        router.replace({
+          name: 'home',
+          params: { accountId: accountId.value },
+        });
+      return;
+    }
     naoLeu.value = true;
     falhasAoLer.value += 1;
   } finally {
@@ -69,41 +111,47 @@ const dias = computed(() => preco.value?.dias_gratis || 0);
 const valor = computed(() =>
   preco.value ? precoDoPlano(preco.value, locale.value) : ''
 );
+const zero = computed(() => preco.value?.preco_mensal_centavos === 0);
 
-// Quem vê a oferta administra a conta: pode buscar.
-const irParaAProspeccao = () =>
-  router.replace({
-    name: inicioDaProspeccao({
-      novaOn: isCloudFeatureEnabled(FEATURE_FLAGS.PROSPECCAO_NOVA),
-      podeBuscar: true,
-    }),
-    params: { accountId: accountId.value },
-  });
+// A recusa que tem frase para a pessoa: a de quem não administra (#3849) e a do preço que mudou. O resto fica com a
+// nossa.
+const FRASE_DO_SERVIDOR = ['somente_administrador', 'oferta_mudou'];
+
+const recusou = async e => {
+  const dados = e?.response?.data;
+  if (dados?.error === 'oferta_mudou' && dados.payload) {
+    preco.value = dados.payload;
+    motivo.value = dados.message || '';
+  } else if (!e?.response) {
+    // Sem resposta: o plano pode ter sido gravado.
+    if (await abriuNaConta()) return;
+    motivo.value = t(`${O}.ERRO_SEM_RESPOSTA`);
+    falhasAoComecar.value += 1;
+  } else {
+    motivo.value = FRASE_DO_SERVIDOR.includes(dados?.error)
+      ? dados.message || ''
+      : '';
+    falhasAoComecar.value += 1;
+  }
+  falhou.value = true;
+  comecando.value = false;
+};
 
 const comecar = async () => {
   if (comecando.value) return;
   comecando.value = true;
   falhou.value = false;
   try {
-    await AutonomiaProspectingAPI.comecarOferta();
+    await AutonomiaProspectingAPI.comecarOferta({
+      dias_gratis: preco.value?.dias_gratis,
+      preco_mensal_centavos: preco.value?.preco_mensal_centavos,
+    });
   } catch (e) {
-    motivo.value = e?.response?.data?.message || '';
-    falhasAoComecar.value += 1;
-    falhou.value = true;
-    comecando.value = false;
+    await recusou(e);
     return;
   }
-  // A leitura da conta não avisa quando falha: o que diz se deu certo é a conta já abrir a Prospecção. Abrindo, vai
-  // para ela; não abrindo, o botão vira "Abrir a Prospecção", que recarrega.
-  try {
-    await store.dispatch('accounts/get');
-  } catch {
-    // Cai na conferência abaixo.
-  }
-  if (prospeccaoAbre(currentAccount.value)) {
-    await irParaAProspeccao();
-    return;
-  }
+  // Abrindo, vai para ela; não abrindo, o botão vira "Abrir a Prospecção", que recarrega.
+  if (await abriuNaConta()) return;
   comecou.value = true;
   comecando.value = false;
   focar(botaoAbrir);
@@ -131,8 +179,12 @@ const PASSOS = ['UM', 'DOIS', 'TRES'];
             <p
               v-if="lendo"
               role="status"
-              class="flex items-center m-0 text-base min-h-12 text-white/80"
+              class="flex items-center gap-2 m-0 text-base min-h-12 text-white/80"
             >
+              <span
+                class="i-lucide-loader-circle size-4 animate-spin"
+                aria-hidden="true"
+              />
               {{ t(`${O}.LENDO`) }}
             </p>
             <template v-else-if="naoLeu">
@@ -205,7 +257,11 @@ const PASSOS = ['UM', 'DOIS', 'TRES'];
                 no-escuro
               />
               <p data-oferta-preco class="m-0 text-base text-white/90">
-                {{ t(`${O}.LINHA_PRECO`, { dias, preco: valor }, dias) }}
+                {{
+                  zero
+                    ? t(`${O}.LINHA_PRECO_ZERO`)
+                    : t(`${O}.LINHA_PRECO`, { dias, preco: valor }, dias)
+                }}
               </p>
             </template>
           </div>
@@ -286,7 +342,7 @@ const PASSOS = ['UM', 'DOIS', 'TRES'];
                   t(`${O}.PRECO.DECIDE_TITULO`)
                 }}</strong>
                 <span class="text-base text-n-slate-11">{{
-                  t(`${O}.PRECO.DECIDE_TEXTO`)
+                  t(`${O}.PRECO.${zero ? 'DECIDE_ZERO' : 'DECIDE_TEXTO'}`)
                 }}</span>
               </span>
             </li>
@@ -300,12 +356,14 @@ const PASSOS = ['UM', 'DOIS', 'TRES'];
               <span class="flex flex-col gap-0.5">
                 <strong class="text-base font-semibold text-n-slate-12">
                   {{
-                    preco
-                      ? t(`${O}.PRECO.DEPOIS_TITULO`, { preco: valor })
-                      : t(`${O}.PRECO.DEPOIS_SEM_NUMERO`)
+                    zero
+                      ? t(`${O}.PRECO.DEPOIS_ZERO`)
+                      : preco
+                        ? t(`${O}.PRECO.DEPOIS_TITULO`, { preco: valor })
+                        : t(`${O}.PRECO.DEPOIS_SEM_NUMERO`)
                   }}
                 </strong>
-                <span v-if="preco" class="text-base text-n-slate-11">{{
+                <span v-if="preco && !zero" class="text-base text-n-slate-11">{{
                   t(`${O}.PRECO.DEPOIS_TEXTO`)
                 }}</span>
               </span>

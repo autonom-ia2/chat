@@ -90,6 +90,10 @@ describe('OfertaDaProspeccao', () => {
     await flushPromises();
 
     expect(api.comecarOferta).toHaveBeenCalledTimes(1);
+    expect(api.comecarOferta).toHaveBeenCalledWith({
+      dias_gratis: 7,
+      preco_mensal_centavos: 4700,
+    });
     expect(dispatch).toHaveBeenCalledWith('accounts/get');
     expect(replace).toHaveBeenCalledWith({
       name: 'autonomia_prospecting_search',
@@ -159,10 +163,115 @@ describe('OfertaDaProspeccao', () => {
     );
   });
 
+  it('o preço mudou com a página aberta: mostra o novo e a frase do servidor, sem contar como falha', async () => {
+    api.oferta.mockResolvedValue({ data: { payload: PRECO } });
+    api.comecarOferta.mockRejectedValueOnce({
+      response: {
+        status: 409,
+        data: {
+          error: 'oferta_mudou',
+          message: 'O preço mudou.',
+          payload: { ...PRECO, preco_mensal_centavos: 5900 },
+        },
+      },
+    });
+    const wrapper = montar();
+    await flushPromises();
+    await wrapper.get('[data-oferta-comecar]').trigger('click');
+    await flushPromises();
+
+    expect(wrapper.get('[data-oferta-erro]').text()).toBe('O preço mudou.');
+    expect(wrapper.find('[data-oferta-ajuda]').exists()).toBe(false);
+    expect(dispatch).not.toHaveBeenCalled();
+  });
+
+  it('sem resposta do servidor ao começar: relê a conta e, se o teste começou, abre a Prospecção', async () => {
+    api.oferta.mockResolvedValue({ data: { payload: PRECO } });
+    api.comecarOferta.mockRejectedValueOnce(new Error('rede'));
+    const wrapper = montar();
+    await flushPromises();
+    await wrapper.get('[data-oferta-comecar]').trigger('click');
+    await flushPromises();
+
+    expect(dispatch).toHaveBeenCalledWith('accounts/get');
+    expect(replace).toHaveBeenCalledWith({
+      name: 'autonomia_prospecting_search',
+      params: { accountId: 9 },
+    });
+    expect(wrapper.find('[data-oferta-erro]').exists()).toBe(false);
+  });
+
+  it('sem resposta e a conta sem o teste: não diz que nada mudou, pede outro toque', async () => {
+    dispatch.mockResolvedValue(undefined);
+    api.oferta.mockResolvedValue({ data: { payload: PRECO } });
+    api.comecarOferta.mockRejectedValueOnce(new Error('rede'));
+    const wrapper = montar();
+    await flushPromises();
+    await wrapper.get('[data-oferta-comecar]').trigger('click');
+    await flushPromises();
+
+    expect(replace).not.toHaveBeenCalled();
+    expect(wrapper.get('[data-oferta-erro]').text()).toBe(
+      'PROSPECCAO_OFERTA.ERRO_SEM_RESPOSTA'
+    );
+  });
+
+  it('a oferta sumiu (404, o teste começou em outra aba): relê a conta e abre a Prospecção', async () => {
+    api.oferta.mockRejectedValue({ response: { status: 404 } });
+    montar();
+    await flushPromises();
+
+    expect(dispatch).toHaveBeenCalledWith('accounts/get');
+    expect(replace).toHaveBeenCalledWith({
+      name: 'autonomia_prospecting_search',
+      params: { accountId: 9 },
+    });
+  });
+
+  it('a resposta que chega depois de sair da página não leva a pessoa de volta', async () => {
+    api.oferta.mockResolvedValue({ data: { payload: PRECO } });
+    let responder;
+    api.comecarOferta.mockReturnValue(
+      new Promise(resolve => {
+        responder = resolve;
+      })
+    );
+    const wrapper = montar();
+    await flushPromises();
+    await wrapper.get('[data-oferta-comecar]').trigger('click');
+    wrapper.unmount();
+    responder({ data: { payload: { pagina: true } } });
+    await flushPromises();
+
+    expect(replace).not.toHaveBeenCalled();
+  });
+
+  it('com o preço em zero, a oferta não fala em pagar', async () => {
+    api.oferta.mockResolvedValue({
+      data: { payload: { ...PRECO, preco_mensal_centavos: 0 } },
+    });
+    const wrapper = montar();
+    await flushPromises();
+
+    expect(wrapper.get('[data-oferta-preco]').text()).toBe(
+      'PROSPECCAO_OFERTA.LINHA_PRECO_ZERO'
+    );
+    expect(wrapper.text()).toContain('PROSPECCAO_OFERTA.PRECO.DEPOIS_ZERO');
+    expect(wrapper.text()).not.toContain(
+      'PROSPECCAO_OFERTA.PRECO.DEPOIS_TEXTO'
+    );
+  });
+
   it('o começo falhou: a mensagem do servidor (ou a nossa), o botão continua e, na segunda, "Fale com a gente"', async () => {
     api.oferta.mockResolvedValue({ data: { payload: PRECO } });
     api.comecarOferta.mockRejectedValueOnce({
-      response: { status: 403, data: { message: 'Só quem administra.' } },
+      response: {
+        status: 403,
+        data: {
+          error: 'somente_administrador',
+          message: 'Só quem administra.',
+        },
+      },
     });
     const wrapper = montar();
     await flushPromises();
@@ -175,7 +284,9 @@ describe('OfertaDaProspeccao', () => {
     expect(dispatch).not.toHaveBeenCalled();
     expect(wrapper.find('[data-oferta-ajuda]').exists()).toBe(false);
 
-    api.comecarOferta.mockRejectedValueOnce(new Error('rede'));
+    api.comecarOferta.mockRejectedValueOnce({
+      response: { status: 500, data: {} },
+    });
     await wrapper.get('[data-oferta-comecar]').trigger('click');
     await flushPromises();
     expect(wrapper.get('[data-oferta-erro]').text()).toBe(

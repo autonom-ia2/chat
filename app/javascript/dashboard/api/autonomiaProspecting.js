@@ -13,8 +13,9 @@ class AutonomiaProspectingAPI extends ApiClient {
     return axios.get(`${this.url}/oferta`);
   }
 
-  comecarOferta() {
-    return axios.post(`${this.url}/oferta/comecar`);
+  // O preço e os dias que a tela mostrou: se mudaram, o servidor não grava (409 oferta_mudou).
+  comecarOferta(condicoes) {
+    return axios.post(`${this.url}/oferta/comecar`, condicoes);
   }
 
   getSearches(params = {}) {

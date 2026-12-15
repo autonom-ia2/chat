@@ -299,6 +299,7 @@ export const GUIDE_ROUTE_FEATURES = {
   autonomia_prospecting_achar_lista: 'prospeccao_nova',
   autonomia_prospecting_achar_listas: 'prospeccao_nova',
   autonomia_prospecting_achar_nova: 'prospeccao_nova',
+  autonomia_prospecting_oferta: 'prospeccao_oferta',
   autonomia_prospecting_para_chamar: 'prospeccao_nova',
   bot_reports: 'reports',
   campaigns_email_builder: 'campaigns',

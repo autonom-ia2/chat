@@ -518,8 +518,10 @@
     "NAO_LEU_DE_NOVO": "O preço ainda não apareceu. Tente de novo daqui a pouco ou fale com a gente.",
     "TENTAR": "Tentar de novo",
     "LINHA_PRECO": "1 dia grátis, a partir de hoje. Depois, {preco} por mês, só se você tocar em OK. | {dias} dias grátis, a partir de hoje. Depois, {preco} por mês, só se você tocar em OK.",
+    "LINHA_PRECO_ZERO": "Grátis enquanto o preço estiver em zero. Se um dia passar a ter preço, nada é cobrado sem o seu OK.",
     "ERRO_COMECAR": "A Prospecção não abriu. Nada mudou na sua conta e nada é cobrado. Toque em \"Quero testar grátis\" de novo.",
     "ERRO_DE_NOVO": "Não deu certo de novo. Nada mudou e nada é cobrado. Fale com a gente que a gente resolve, ou tente mais uma vez.",
+    "ERRO_SEM_RESPOSTA": "Não consegui confirmar se o teste começou. Toque de novo: se já começou, nada muda e nada é cobrado.",
     "PRONTO": "Pronto! Seu dia grátis começou hoje. Toque em Abrir a Prospecção para fazer a primeira busca. | Pronto! Seus {dias} dias grátis começaram hoje. Toque em Abrir a Prospecção para fazer a primeira busca.",
     "ABRIR": "Abrir a Prospecção",
     "COMO": {
@@ -536,13 +538,15 @@
       "TITULO": "Preço, sem surpresa",
       "GRATIS_TITULO": "1 dia grátis | {dias} dias grátis",
       "GRATIS_SEM_NUMERO": "Dias grátis",
-      "GRATIS_TEXTO": "Começam a contar quando você tocar em \"Quero testar grátis\".",
+      "GRATIS_TEXTO": "Só começam a contar quando você começar o teste.",
       "DECIDE_TITULO": "Você decide se continua",
       "DECIDE_TEXTO": "Durante os dias grátis aparece o botão \"OK, quero continuar\". Sem o seu OK, nada é cobrado: no fim, só as buscas novas param. As listas e as empresas que você achou continuam suas.",
       "DEPOIS_TITULO": "Depois: {preco} por mês",
       "DEPOIS_SEM_NUMERO": "O preço aparece aqui antes de você começar",
       "DEPOIS_TEXTO": "Na fatura da Hub2You. Para parar, é um toque na página da Prospecção.",
-      "GRATIS_COMECOU": "Começaram hoje."
+      "GRATIS_COMECOU": "Começaram hoje.",
+      "DECIDE_ZERO": "Se um dia a Prospecção passar a ter preço, aparece o botão \"OK, quero continuar\". Sem o seu OK, nada é cobrado.",
+      "DEPOIS_ZERO": "Hoje: grátis"
     },
     "DUVIDA": {
       "TITULO": "Ficou alguma dúvida?",

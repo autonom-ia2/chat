@@ -11,7 +11,9 @@ RSpec.describe 'Autonomia Prospecting: oferta', type: :request do
           .update!(custom_role: create(:custom_role, account: account, permissions: %w[prospecting_view prospecting_manage]))
     pessoa
   end
+  let(:agente_comum) { create(:user, account: account, role: :agent) }
   let(:chave) { Autonomia::PlanoDeAgente::PROSPECCAO }
+  let(:mostrado) { { dias_gratis: 7, preco_mensal_centavos: 4_700 } }
   let(:config) { Autonomia::Prospecting::Config }
   let(:base) { "/api/v1/accounts/#{account.id}/autonomia/prospecting" }
 
@@ -22,17 +24,19 @@ RSpec.describe 'Autonomia Prospecting: oferta', type: :request do
     allow(Autonomia::PrecosDosAgentes).to receive(:de).with(chave).and_return(preco)
   end
 
-  def pedir(verbo, caminho, quem)
-    send(verbo, "#{base}/#{caminho}", headers: quem.create_new_auth_token, as: :json)
+  def pedir(verbo, caminho, quem, params = nil)
+    send(verbo, "#{base}/#{caminho}", params: params, headers: quem.create_new_auth_token, as: :json)
     response.parsed_body
   end
+
+  def comecar(quem = admin, condicoes = mostrado) = pedir(:post, 'oferta/comecar', quem, condicoes)
 
   it 'o administrador lê o preço e começa: o plano nasce da oferta, os dias contam de agora e a Prospecção abre' do
     expect(config.oferta?(account)).to be(true)
     expect(pedir(:get, 'oferta', admin)['payload']).to eq('dias_gratis' => 7, 'preco_mensal_centavos' => 4_700, 'moeda' => 'BRL')
 
     freeze_time do
-      expect(pedir(:post, 'oferta/comecar', admin)['payload']).to eq('pagina' => true)
+      expect(comecar['payload']).to eq('pagina' => true)
       expect(config.plano(account)).to have_attributes(origem: 'oferta', liberado: false, gratis_desde: Time.current,
                                                        preco_mensal_centavos: 4_700, dias_gratis: 7)
     end
@@ -41,12 +45,31 @@ RSpec.describe 'Autonomia Prospecting: oferta', type: :request do
     expect(Autonomia::Agents::Contratados::Gratis.estado(account, chave).situacao).to eq('gratis')
   end
 
+  it 'o preço ou os dias mudaram com a página aberta: nada é gravado, e a resposta traz as condições de agora (409)' do
+    expect(comecar(admin, mostrado.merge(preco_mensal_centavos: 3_900)))
+      .to include('error' => 'oferta_mudou', 'payload' => { 'dias_gratis' => 7, 'preco_mensal_centavos' => 4_700, 'moeda' => 'BRL' })
+    expect(response).to have_http_status(:conflict)
+    expect(config.plano(account)).to be_nil
+
+    comecar(admin, mostrado.merge(dias_gratis: 14))
+    expect(response).to have_http_status(:conflict)
+    expect(config.plano(account)).to be_nil
+  end
+
+  it 'com o plano já gravado, ver a oferta dá 404 (a tela relê a conta) e começar de novo responde como antes' do
+    comecar
+
+    pedir(:get, 'oferta', admin)
+    expect(response).to have_http_status(:not_found)
+    expect(comecar(admin, {})['payload']).to eq('pagina' => true)
+  end
+
   it 'tocar de novo responde igual e não mexe no começo dos dias' do
-    pedir(:post, 'oferta/comecar', admin)
+    comecar
     comeco = config.plano(account).gratis_desde
 
     travel 2.days do
-      expect(pedir(:post, 'oferta/comecar', admin)['payload']).to eq('pagina' => true)
+      expect(comecar['payload']).to eq('pagina' => true)
     end
     expect(config.plano(account).reload.gratis_desde).to eq(comeco)
     expect(Autonomia::PlanoDeAgente.where(account: account, agente: chave).count).to eq(1)
@@ -56,7 +79,16 @@ RSpec.describe 'Autonomia Prospecting: oferta', type: :request do
     expect(pedir(:get, 'oferta', com_a_prospeccao)).to include('error' => 'somente_administrador')
     expect(response).to have_http_status(:forbidden)
 
-    expect(pedir(:post, 'oferta/comecar', com_a_prospeccao)).to include('error' => 'somente_administrador')
+    expect(comecar(com_a_prospeccao)).to include('error' => 'somente_administrador')
+    expect(response).to have_http_status(:forbidden)
+    expect(config.plano(account)).to be_nil
+  end
+
+  it 'quem não administra e nem usa a Prospecção recebe 403 com quem decide, não 401' do
+    expect(pedir(:get, 'oferta', agente_comum)).to include('error' => 'somente_administrador')
+    expect(response).to have_http_status(:forbidden)
+
+    comecar(agente_comum)
     expect(response).to have_http_status(:forbidden)
     expect(config.plano(account)).to be_nil
   end
@@ -64,7 +96,7 @@ RSpec.describe 'Autonomia Prospecting: oferta', type: :request do
   it 'sem a oferta para a conta (flag desligada): 404 para todos, e nada é gravado' do
     account.disable_features!('prospeccao_oferta')
     [admin, com_a_prospeccao].each do |quem|
-      pedir(:post, 'oferta/comecar', quem)
+      comecar(quem)
       expect(response).to have_http_status(:not_found)
     end
     expect(config.plano(account)).to be_nil
@@ -82,7 +114,7 @@ RSpec.describe 'Autonomia Prospecting: oferta', type: :request do
     allow(Autonomia::PrecosDosAgentes).to receive(:de).with(chave).and_call_original
 
     expect(config.oferta?(account)).to be(false)
-    pedir(:post, 'oferta/comecar', admin)
+    comecar
     expect(response).to have_http_status(:not_found)
   end
 

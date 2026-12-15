@@ -2395,6 +2395,7 @@
 ### testar_a_prospeccao
 - titulo: Testar a Prospecção grátis
 - rota: autonomia_prospecting_oferta
+- feature: prospeccao_oferta
 - intent: Quanto custa a Prospecção?; Como testo a Prospecção grátis?; Quando começam a contar os dias grátis da Prospecção?; Por que não vejo a Prospecção no menu?
 - onde_fica: Barra lateral > Prospecção (na conta que ainda não tem a Prospecção, o item abre a oferta)
 - perfil: a oferta e o Quero testar grátis são só do administrador da conta; quem não administra não vê o item enquanto a conta não tem a Prospecção. Se o perfil não puder, diga que quem administra a conta é quem começa o teste.
