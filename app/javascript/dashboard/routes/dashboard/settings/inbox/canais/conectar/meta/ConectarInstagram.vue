@@ -451,7 +451,7 @@ const apoio = computed(() => {
               v-if="jaConectados.length === 1"
               :to="canalJaConectado"
               data-ver-o-canal
-              class="font-semibold underline rounded text-n-blue-11 underline-offset-4 hover:text-n-blue-12 focus-visible:outline focus-visible:outline-2 focus-visible:outline-n-blue-11"
+              class="inline-flex items-center font-semibold underline rounded min-h-11 text-n-blue-11 underline-offset-4 hover:text-n-blue-12 focus-visible:outline focus-visible:outline-2 focus-visible:outline-n-blue-11"
             >
               {{ ti('INICIO.VER_CANAL') }}
             </router-link>
