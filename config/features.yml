@@ -1738,11 +1738,20 @@
   display_name: Canais › conectar o chat do site na jornada nova
   enabled: false
   column: feature_flags_ext_3
+# #3912 PR 2 Prospecção como oferta: com a flag, quem administra a conta sem a Prospecção vê "Quero testar grátis" no
+# menu (7 dias grátis; depois, R$ 47,00 por mês só com o OK, cobrado como a Cotação). Desligada: a Prospecção continua só
+# pela marca do super admin, como antes. Sem migration. Nasce desligada; ligar é decisão do Rodrigo, conta a conta, pela
+# Orquestração, e só depois do PR 3 (a pausa no fim dos dias grátis). Posição 19 da feature_flags_ext_3
+# (1 << 18 = 262144), depois da conectar_site_novo; a Orquestração confirma a posição antes do merge.
+- name: prospeccao_oferta
+  display_name: Prospecção › oferta com dias grátis e aceite
+  enabled: false
+  column: feature_flags_ext_3
 # #3911 Conectar o Instagram e o Messenger da Página: com a flag, Adicionar canal › Instagram abre a jornada nova
 # (o que acontece em três passos, o login do Instagram e cada volta que não conecta explicada na tela, depois Quem
 # atende e Pronto no desenho do WhatsApp, #3651); o Messenger entra no PR seguinte, com a mesma flag. Desligada: as
 # telas de sempre. Sem migration. Nasce desligada; ligar é decisão do Rodrigo, conta a conta, pela Orquestração.
-# Posição 19 da feature_flags_ext_3 (1 << 18 = 262144), depois da conectar_site_novo; a Orquestração confere a
+# Posição 20 da feature_flags_ext_3 (1 << 19 = 524288), depois da prospeccao_oferta; a Orquestração confere a
 # posição no merge.
 - name: conectar_meta_novo
   display_name: Canais › conectar o Instagram e o Messenger na jornada nova

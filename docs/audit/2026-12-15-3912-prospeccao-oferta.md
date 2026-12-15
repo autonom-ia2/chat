@@ -49,3 +49,32 @@ Cinco achados no commit `f907c456af`, todos tratados antes do primeiro push:
   rodar antes do `inbox_spec`.
 - Conserto: o teste do Instagram apaga as auditorias que criou, e o `inbox_spec` conta só as da própria caixa na criação.
 - Validação: rubocop sem ofensas. rspec só na CI.
+
+## PR 2: a oferta (15/12)
+
+- Flag `prospeccao_oferta`, posição 19 da `feature_flags_ext_3` (1 << 18 = 262144), nasce desligada. Ligar só depois do PR 3 (a pausa), conta a conta, com o OK do Rodrigo.
+- `Prospecting::Config.oferta?`: flag da conta, interruptor da oferta em Preços dos agentes, sem marca e sem plano. O payload da conta ganha `autonomia_prospecting_oferta`.
+- `Prospecting::OfertaController` (show e comecar), só o administrador; começar grava o plano com origem `oferta` e os dias contando de agora. `POST .../oferta/comecar` só na tela (Guia), `GET .../oferta` fora do Guia.
+- Tela: o item Prospecção do menu leva à oferta (só quem administra); um link da Prospecção leva à oferta; a oferta, com a Prospecção já aberta, leva ao começo dela.
+- Fora deste PR: a lista de contas do perfil de nota (super admin) continua só com as contas da marca. Mexer no controller dele traria seis ofensas antigas do rubocop para a CI: Issue #3916.
+
+Validação local do PR 2: rubocop sem ofensas nos arquivos tocados; `check-fork-i18n` ok; Guia em dia (330 fluxos, 0 sem explicação); eslint sem erro; vitest um por vez nos specs tocados (oferta 5, rotas 44, menu 8, achar 5, forkSidebarMenu 14, ForkSidebarNav 26, OfertaDaCotacao 4, prospecting.routes 2). O vitest desta worktree precisa de uma config temporária (fora do repositório) que aponta o `fake-indexeddb/auto` para o `node_modules` da própria worktree: o vite resolvia o arquivo no checkout principal e recusava.
+
+### PR 2: main com o PR 1 e o #3925 (15/12)
+
+- A posição 18 ficou com a `conectar_site_novo` (#3910); a `prospeccao_oferta` foi para a 19. Nenhum código de produto do PR mudou.
+- Guia regerado e em dia; `check-fork-i18n` ok; eslint sem erro; rubocop sem ofensas; vitest dos specs tocados ok. Os formatos das ações só rodam com o Rails: conferidos pela CI (`formatos_spec`). rspec só na CI.
+
+### PR 2: revisões (15/12)
+
+- /code-review high: 2 achados leves. Os nomes das rotas agora vêm de `ROTAS` (corrigido). A lista do perfil de nota foi para a Issue #3916.
+- Codex, 8 achados. Corrigidos 7:
+  - a oferta não aparece com o plano já gravado (GET 404; a tela relê a conta e abre);
+  - quem não administra recebe 403 com quem decide, não 401 (saiu a checagem do módulo);
+  - sem resposta ao começar, a tela relê a conta antes de dizer que nada mudou;
+  - preço em zero não fala em pagar;
+  - começar leva o preço e os dias mostrados, e se mudaram responde 409 `oferta_mudou` sem gravar;
+  - a resposta tardia não leva de volta quem saiu;
+  - o Guia só leva à oferta com a flag.
+- O achado que ficou de fora: `contaDaRota` lê a conta anterior na navegação interna entre contas. É anterior ao #3912 e foi para a Issue #3917.
+- Diretor de arte, quatro rodadas: 7 → 8,5 → 9 nos estados com print → os caminhos do 409, do preço zero e do 404. Os textos saíram de "cards" e "própria tela", e "nada é cobrado" passou a aparecer antes do toque. O sucesso diz que os dias começaram. "Fale com a gente" é a ação principal na segunda falha, e o foco vai para o botão novo. Os prints estão fora do repositório, na pasta de notas da coordenação.

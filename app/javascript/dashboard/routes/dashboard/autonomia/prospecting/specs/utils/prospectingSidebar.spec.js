@@ -107,6 +107,32 @@ describe('menu Prospecção da barra lateral', () => {
     expect(items(false)).toEqual([]);
   });
 
+  // #3912 PR 2: sem a Prospecção, a oferta (só quem administra) é o mesmo item, sem filhos, que leva à oferta.
+  it('sem a Prospecção e com a oferta, o item leva à oferta', () => {
+    const [item] = prospectingSidebarItems({
+      isVisible: false,
+      oferta: true,
+      t,
+      accountScopedRoute,
+    });
+    expect(item).toMatchObject({
+      name: 'Prospecting',
+      to: { name: 'autonomia_prospecting_oferta' },
+      activeOn: ['autonomia_prospecting_oferta'],
+    });
+    expect(item.children).toBeUndefined();
+  });
+
+  it('com a Prospecção aberta, a oferta não muda o menu', () => {
+    const comOferta = prospectingSidebarItems({
+      isVisible: true,
+      oferta: true,
+      t,
+      accountScopedRoute,
+    });
+    expect(comOferta).toEqual(items(true));
+  });
+
   it('tem Buscar leads, Listas e Configurações, nesta ordem', () => {
     const [menu] = items(true);
 

@@ -979,6 +979,8 @@
       "ASSUNTO_OFERTA": "Quote Agent: account {conta}",
       "MENSAGEM_SUSPENSA": "Hi! I'm from the {conta} account on Hub2You. Our account's Quoting is suspended and we want to use it again.",
       "ASSUNTO_SUSPENSA": "Quoting suspended: account {conta}",
+      "MENSAGEM_PROSPECCAO": "Hi! I'm from the {conta} account on Hub2You and I'd like to know more about Prospecting.",
+      "ASSUNTO_PROSPECCAO": "Prospecting: {conta} account",
       "COPIAR": "Copy",
       "COPIADO": "Copied",
       "NAO_COPIOU": "Couldn't copy. Select the address and copy it by hand."

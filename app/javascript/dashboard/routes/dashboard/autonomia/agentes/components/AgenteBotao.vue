@@ -17,6 +17,7 @@ const props = defineProps({
         'contorno',
         'fantasma',
         'branco',
+        'contorno-branco',
         'perigo',
         'aviso',
       ].includes(v),
@@ -53,6 +54,9 @@ const VARIANTES = {
     'bg-[#8A4F00] text-white hover:bg-[#723F00] dark:hover:bg-[#A35E00] focus-visible:outline-[#8A4F00]',
   branco:
     'bg-white text-[#0D2344] hover:bg-white/90 focus-visible:outline-white',
+  // Sobre o herói azul-escuro, quando outra ação é a principal (#3912): branco no fundo do herói, borda branca 60%.
+  'contorno-branco':
+    'bg-transparent text-white ring-1 ring-inset ring-white/60 hover:bg-white/10 focus-visible:outline-white',
 };
 
 const TAMANHOS = {
