@@ -5,6 +5,7 @@ import { useI18n } from 'vue-i18n';
 import AutonomiaProspectingAPI from 'dashboard/api/autonomiaProspecting';
 import { useAlert } from 'dashboard/composables';
 import { alertError } from './searchAlerts';
+import { recusadaPelaPausa } from '../components/plano/usePlanoDaProspeccao';
 import { buildSearchRequest, resetSlices } from './searchSlices';
 
 export const useSearchForm = (
@@ -57,7 +58,10 @@ export const useSearchForm = (
         useAlert(t('PROSPECTING.SEARCH.PARTIAL_RESULTS'));
       }
     } catch (e) {
-      alertError(e, t('PROSPECTING.ERRORS.CREATE_SEARCH'));
+      // #3912 PR 3: na pausa do plano, a frase leva ao OK da faixa.
+      if (!(await recusadaPelaPausa(e))) {
+        alertError(e, t('PROSPECTING.ERRORS.CREATE_SEARCH'));
+      }
     } finally {
       isSearching.value = false;
     }

@@ -556,5 +556,8 @@
       "TITULO": "Ficou alguma dúvida?",
       "TEXTO": "A gente mostra a Prospecção funcionando com o tipo de cliente que você procura."
     }
+  },
+  "PROSPECCAO_PLANO": {
+    "NOME": "a Prospecção"
   }
 }

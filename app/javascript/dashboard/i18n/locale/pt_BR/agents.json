@@ -4763,7 +4763,27 @@
           "COTACAO_BOTAO_SENHA": "Digitar a senha nova",
           "COTACAO_NOTA_SENHA": "Não sabe a senha nova? Quem cuida do Aggilizador na sua corretora sabe.",
           "COTACAO_PAUSADO_TEXTO_SO_VE_ESPERA": "Agora sua equipe atende quem chama no WhatsApp. Nada foi apagado. Para {nome} voltar, quem administra a conta toca em OK e digita a senha nova do Aggilizador.",
-          "COTACAO_PAUSADO_PRECO_ESPERA": "Você só paga quando {nome} voltar a cotar: {preco} por mês na fatura da Hub2You."
+          "COTACAO_PAUSADO_PRECO_ESPERA": "Você só paga quando {nome} voltar a cotar: {preco} por mês na fatura da Hub2You.",
+          "PROSPECCAO": {
+            "SAIU_TITULO": "A Prospecção agora tem preço: falta 1 dia grátis | A Prospecção agora tem preço: faltam {dias} dias grátis",
+            "SAIU_ULTIMO_TITULO": "A Prospecção agora tem preço: hoje é o último dia grátis",
+            "ULTIMO_DIA_TEXTO": "À meia-noite as buscas novas pausam; as listas e as empresas que você achou continuam. Para continuar: {preco} por mês na fatura da Hub2You.",
+            "ULTIMO_DIA_TEXTO_SO_VE": "À meia-noite as buscas novas pausam; as listas e as empresas que você achou continuam. Para continuar, quem administra a conta precisa tocar em OK: {preco} por mês.",
+            "PAROU_TITULO": "As buscas novas funcionam até {ate} e depois pausam",
+            "PAUSADO_TITULO_GRATIS": "As buscas novas estão em pausa: os dias grátis acabaram",
+            "PAUSADO_TITULO_PAROU": "As buscas novas estão em pausa: a cobrança foi parada",
+            "PAUSADO_TEXTO": "As listas, as empresas que você achou, o envio ao funil e a exportação continuam. Toque em OK e as buscas novas voltam na hora: {preco} por mês.",
+            "PAUSADO_TEXTO_SO_VE": "As listas, as empresas que você achou, o envio ao funil e a exportação continuam. As buscas novas voltam na hora quando quem administra a conta tocar em OK.",
+            "PAGANDO_TEXTO": "Prospecção: {preco} por mês na fatura da Hub2You.",
+            "VOLTOU_TITULO": "Pronto: as buscas novas voltaram",
+            "VOLTOU_TEXTO": "Já dá para fazer uma busca nova. {preco} por mês a partir de {cobra}.",
+            "ONDE_AGENTE": "na página Prospecção",
+            "RECADO_GRATIS": "Oi! Hoje é o último dia grátis da Prospecção. Para ela continuar, é só tocar em \"OK, quero continuar\" {onde}. | Oi! Falta 1 dia grátis da Prospecção. Para ela continuar depois, é só tocar em \"OK, quero continuar\" {onde}. | Oi! Faltam {dias} dias grátis da Prospecção. Para ela continuar depois, é só tocar em \"OK, quero continuar\" {onde}.",
+            "RECADO_SAIU": "Oi! A Prospecção agora tem preço e hoje é o último dia grátis. Para ela continuar, é só tocar em \"OK, quero continuar\" {onde}. | Oi! A Prospecção agora tem preço e falta 1 dia grátis. Para ela continuar, é só tocar em \"OK, quero continuar\" {onde}. | Oi! A Prospecção agora tem preço e faltam {dias} dias grátis. Para ela continuar, é só tocar em \"OK, quero continuar\" {onde}.",
+            "RECADO_ULTIMO": "Oi! Hoje é o último dia grátis da Prospecção. Para ela continuar, é só tocar em \"OK, quero continuar\" {onde}.",
+            "RECADO_PAUSADO": "Oi! As buscas novas da Prospecção estão em pausa. Para elas voltarem, é só tocar em \"OK, quero continuar\" {onde}.",
+            "RECADO_PAROU": "Oi! A cobrança da Prospecção foi parada, e as buscas novas pausam depois de {ate}. Para continuar, é só tocar em \"Continuar com a Prospecção\" {onde}."
+          }
         },
         "JANELA": {
           "CARREGANDO": "Abrindo a confirmação",
@@ -4790,7 +4810,14 @@
           "TITULO_ACEITAR": "Continuar com {nome}?",
           "TITULO_PARAR": "Parar a cobrança de {nome}?",
           "TITULO_COBRANCA": "Cobrança de {nome}",
-          "TENTANDO_BOTAO": "Tentando de novo…"
+          "TENTANDO_BOTAO": "Tentando de novo…",
+          "PROSPECCAO": {
+            "TITULO_COBRANCA": "Cobrança da Prospecção",
+            "TITULO_PARAR": "Parar a cobrança da Prospecção?",
+            "ERRO_ACEITAR": "Nada foi cobrado, e as buscas novas continuam.",
+            "ERRO_ACEITAR_PAUSADO": "Nada foi cobrado. As buscas novas continuam em pausa até o seu OK ficar registrado.",
+            "ERRO_PARAR": "Nada mudou: as buscas novas continuam."
+          }
         }
       },
       "CARTAO": {

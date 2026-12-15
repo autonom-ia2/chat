@@ -6,6 +6,7 @@ import ProspectingMockProviderNotice from '../components/ProspectingMockProvider
 import SearchForm from '../components/search/SearchForm.vue';
 import SearchHistory from '../components/search/SearchHistory.vue';
 import SearchModeBadge from '../components/search/SearchModeBadge.vue';
+import PlanoDaProspeccao from '../components/plano/PlanoDaProspeccao.vue';
 import SearchResults from '../components/search/SearchResults.vue';
 import SearchConfigModal from '../components/search/SearchConfigModal.vue';
 import SearchTour from '../components/search/SearchTour.vue';
@@ -71,6 +72,7 @@ const {
     <section
       class="flex min-h-0 w-full flex-1 flex-col overflow-hidden px-6 py-5"
     >
+      <PlanoDaProspeccao class="mb-4" />
       <ProspectingMockProviderNotice
         v-if="settings?.mock_provider"
         class="mb-4"

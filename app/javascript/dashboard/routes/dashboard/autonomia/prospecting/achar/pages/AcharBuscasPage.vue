@@ -5,6 +5,8 @@ import { useAlert } from 'dashboard/composables';
 import Button from 'dashboard/components-next/button/Button.vue';
 import AcharBuscaCartao from '../components/AcharBuscaCartao.vue';
 import AcharEstado from '../components/AcharEstado.vue';
+import PlanoDaProspeccao from '../../components/plano/PlanoDaProspeccao.vue';
+import { recusadaPelaPausa } from '../../components/plano/usePlanoDaProspeccao';
 import AcharRodape from '../components/AcharRodape.vue';
 import AcharAbasDasBuscas from '../components/AcharAbasDasBuscas.vue';
 import { useAcharTela } from '../composables/useAcharTela';
@@ -156,8 +158,11 @@ const buscarDeNovo = async busca => {
   try {
     const { searchId } = await fonte.value.repetirBusca({ busca });
     await irPara(ROTAS.NOVA, { params: { searchId }, estado: 'buscando' });
-  } catch {
-    useAlert(t('PROSPECTING_ACHAR.COMUM.ERRO_BUSCAR_DE_NOVO'));
+  } catch (e) {
+    // #3912 PR 3: na pausa do plano, a frase leva ao OK da faixa.
+    if (!(await recusadaPelaPausa(e))) {
+      useAlert(t('PROSPECTING_ACHAR.COMUM.ERRO_BUSCAR_DE_NOVO'));
+    }
   }
 };
 
@@ -211,6 +216,7 @@ watch(demo, carregar);
         class="flex flex-col w-full max-w-4xl gap-6 px-4 pt-6 mx-auto min-h-full md:px-8 md:pt-10"
         :class="temRodape ? 'pb-0' : 'pb-6 md:pb-10'"
       >
+        <PlanoDaProspeccao />
         <!-- O título depende das buscas (há de outra pessoa?), que chegam
           depois do primeiro desenho: até a primeira leitura, um esqueleto do
           mesmo tamanho, para não aparecer "Suas buscas" e virar "Buscas da

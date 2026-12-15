@@ -2404,6 +2404,17 @@
 - gotchas: a oferta só aparece para o administrador de uma conta que ainda não tem a Prospecção; o preço e os dias são os que a tela mostra, e o preço de quem já começou não muda; tocar em Quero testar grátis não cobra nada, e os dias grátis contam a partir desse toque; continuar depois dos dias grátis só com o OK de quem administra; se o começo falhar, nada muda na conta e nada é cobrado, e o botão Fale com a gente leva à equipe da Hub2You.
 - nav_target: `autonomia_prospecting_oferta`
 
+### manter_ou_parar_a_prospeccao
+- titulo: Continuar, pausar ou parar a cobrança da Prospecção
+- rota: autonomia_prospecting_search
+- intent: O que é o botão "OK, quero continuar" da Prospecção?; Por que as buscas novas estão em pausa?; Por que não consigo fazer uma busca nova?; Como paro de pagar a Prospecção?; Perco as minhas listas se não pagar a Prospecção?
+- onde_fica: Prospecção (a faixa no alto da página de buscas)
+- perfil: aceitar e parar a cobrança são só do administrador da conta; quem não administra vê a mesma faixa, com o nome de quem administra e um recado pronto para mandar. Se o perfil não puder, diga quem administra a conta e que o recado está na faixa.
+- pre_requisitos: conta que começou o teste grátis da Prospecção
+- passos: 1. Abra Prospecção no menu; 2. Na faixa do alto, toque em OK, quero continuar; 3. Confira o valor e a partir de quando cobra e confirme; 4. Para parar depois, toque em Parar a cobrança na mesma faixa e confirme.
+- gotchas: sem o OK, no fim dos dias grátis só as buscas novas param, e nada é cobrado; as listas, as empresas achadas, o envio ao funil e a exportação continuam; a busca nova recusada pela pausa abre o OK para quem administra; com o OK, as buscas novas voltam na hora; parar a cobrança mantém as buscas novas até o fim do mês já pago ou do último dia grátis, e depois elas pausam; a busca da automação também para na pausa, com o motivo na execução, e volta a rodar depois do OK; a conta que já tinha a Prospecção antes da oferta continua liberada, sem faixa e sem cobrança.
+- nav_target: `autonomia_prospecting_search`
+
 ### configurar_prospeccao
 - titulo: Ajustar funil sugerido, pais da busca, cache e nota da prospeccao
 - rota: settings_prospecting_index

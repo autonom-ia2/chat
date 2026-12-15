@@ -27,12 +27,14 @@ const props = defineProps({
   senhaAbaixo: { type: Boolean, default: false },
   // #3807: o cartão está na aba Conexão: o passo 2 fica sem o botão que traria a pessoa para onde ela já está.
   naConexao: { type: Boolean, default: false },
+  // #3912 PR 3: o plano sem agente (a Prospecção) fala das buscas novas, não de quem atende (`comProprio`).
+  proprio: { type: String, default: '' },
 });
 
 // `senha` (#3807): o passo 2 do cartão da pausa, digitar a senha nova do Aggilizador (a página da Cotação leva à Conexão).
 const emit = defineEmits(['acao', 'senha']);
 
-const { t, locale } = useI18n();
+const { t, te, locale } = useI18n();
 
 const faixa = computed(() =>
   faixaDoPlano(t, props.plano, locale.value, {
@@ -44,6 +46,8 @@ const faixa = computed(() =>
     comPassos: props.comPassos,
     senhaAbaixo: props.senhaAbaixo,
     naConexao: props.naConexao,
+    te,
+    proprio: props.proprio,
   })
 );
 

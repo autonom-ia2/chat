@@ -10,6 +10,8 @@ import AcharLinhaFrase from '../components/AcharLinhaFrase.vue';
 import AcharBuscaCartao from '../components/AcharBuscaCartao.vue';
 import AcharRodape from '../components/AcharRodape.vue';
 import AcharEstado from '../components/AcharEstado.vue';
+import PlanoDaProspeccao from '../../components/plano/PlanoDaProspeccao.vue';
+import { recusadaPelaPausa } from '../../components/plano/usePlanoDaProspeccao';
 import AcharComoProcurarPainel from '../components/AcharComoProcurarPainel.vue';
 import AcharMaisAjustesPainel from '../components/AcharMaisAjustesPainel.vue';
 import { useAcharTela } from '../composables/useAcharTela';
@@ -212,8 +214,9 @@ const achar = async () => {
       como: como.value,
     });
     await irPara(ROTAS.NOVA, { params: { searchId }, estado: 'buscando' });
-  } catch {
-    erro.value = true;
+  } catch (e) {
+    // #3912 PR 3: na pausa do plano, a frase leva ao OK da faixa, sem o erro genérico.
+    erro.value = !(await recusadaPelaPausa(e));
   } finally {
     ocupado.value = false;
   }
@@ -319,6 +322,7 @@ watch(demo, carregar);
         class="flex flex-col w-full max-w-5xl gap-8 px-4 pt-6 mx-auto min-h-full md:px-8 md:pt-10"
         :class="googlePronto ? 'pb-0' : 'pb-6 md:pb-10'"
       >
+        <PlanoDaProspeccao />
         <AcharEstado
           v-if="emTeste"
           faixa

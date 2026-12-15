@@ -5,6 +5,7 @@ import ProntosParaContratar from '../../components/ProntosParaContratar.vue';
 import FaixaDoPlano from '../../components/pagina/FaixaDoPlano.vue';
 import ContratadoNaPagina from '../../components/pagina/ContratadoNaPagina.vue';
 import {
+  comProprio,
   faixaDoPlano,
   iconeDoPreco,
   linhaDoPreco,
@@ -35,7 +36,7 @@ vi.mock('dashboard/composables/useAdmin', async () => {
 // #3270 — o preço e o período grátis do agente contratado, como o servidor manda (Contratados::Gratis.para_tela). A
 // tela não guarda número nenhum: os dias, o valor e a moeda vêm do plano, e o valor sai pelo Intl. Cópia real (pt_BR).
 const i18n = withFullI18n('pt_BR');
-const { t } = i18n.global;
+const { t, te } = i18n.global;
 
 const UNIVERSAL = 'seguro_viagem_universal';
 const plano = (extra = {}) => ({
@@ -908,5 +909,66 @@ describe('ContratadoCartao with the price (#3270)', () => {
     expect(semNbsp(wrapper.get('[data-preco]').text())).toBe(
       '7 dias grátis, depois R$ 197,00 por mês'
     );
+  });
+
+  // #3912 PR 3: a Prospecção não tem agente. A faixa fala das buscas novas, e o que ela não troca é o de todos.
+  it('Prospecção: the paused banner talks about new searches, the rest falls back to the common copy', () => {
+    const opcoes = {
+      nome: 'a Prospecção',
+      admin: true,
+      te,
+      proprio: 'PROSPECCAO',
+    };
+    const pausada = faixaDoPlano(
+      t,
+      plano({ situacao: 'pausado', dias_restantes: 0 }),
+      'pt_BR',
+      opcoes
+    );
+    expect(pausada.titulo).toBe(
+      'As buscas novas estão em pausa: os dias grátis acabaram'
+    );
+    expect(semNbsp(pausada.texto)).toBe(
+      'As listas, as empresas que você achou, o envio ao funil e a exportação continuam. Toque em OK e as buscas novas voltam na hora: R$ 197,00 por mês.'
+    );
+    expect(pausada.cartao).toBe(false);
+
+    const gratis = faixaDoPlano(
+      t,
+      plano({ dias_restantes: 3 }),
+      'pt_BR',
+      opcoes
+    );
+    expect(gratis.titulo).toBe('Faltam 3 dias grátis');
+    expect(semNbsp(gratis.texto)).toBe(
+      'Para a Prospecção continuar depois, toque em OK: R$ 197,00 por mês na fatura da Hub2You.'
+    );
+
+    const recado = faixaDoPlano(
+      t,
+      plano({ situacao: 'pausado', dias_restantes: 0 }),
+      'pt_BR',
+      {
+        ...opcoes,
+        admin: false,
+      }
+    ).recado;
+    expect(recado).toBe(
+      'Oi! As buscas novas da Prospecção estão em pausa. Para elas voltarem, é só tocar em "OK, quero continuar" na página Prospecção.'
+    );
+  });
+
+  it('comProprio: without a plan of its own, the common copy as is', () => {
+    expect(comProprio(t, te, '')).toBe(t);
+    expect(comProprio(t, null, 'PROSPECCAO')).toBe(t);
+    const dele = comProprio(t, te, 'PROSPECCAO');
+    expect(
+      dele('AGENTS.CONTRATADOS.PLANO.JANELA.TITULO_COBRANCA', { nome: 'x' })
+    ).toBe('Cobrança da Prospecção');
+    expect(
+      dele('AGENTS.CONTRATADOS.PLANO.JANELA.TITULO_ACEITAR', {
+        nome: 'a Prospecção',
+      })
+    ).toBe('Continuar com a Prospecção?');
   });
 });

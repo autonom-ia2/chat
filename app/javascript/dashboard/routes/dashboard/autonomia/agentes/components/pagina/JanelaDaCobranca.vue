@@ -5,7 +5,7 @@ import Dialog from 'dashboard/components-next/dialog/Dialog.vue';
 import ContratadosAPI from 'dashboard/api/autonomia/contratados';
 import AgenteBotao from '../AgenteBotao.vue';
 import AgenteErro from '../AgenteErro.vue';
-import { SITUACAO } from '../../utils/planoDoContratado';
+import { SITUACAO, comProprio } from '../../utils/planoDoContratado';
 
 // #3719 PR 2 — a confirmação antes de aceitar ou parar a cobrança do agente contratado (decisões 5 e 11). O texto é o
 // do servidor (`Planos::Cobranca`), o mesmo que fica gravado com o toque: título, os itens (preço, a partir de quando
@@ -29,6 +29,8 @@ const props = defineProps({
   agenteId: { type: [Number, String], default: null },
   nome: { type: String, required: true },
   fonte: { type: Object, default: null },
+  // #3912 PR 3: o plano sem agente (a Prospecção) tem os seus textos (`comProprio`).
+  proprio: { type: String, default: '' },
 });
 
 const emit = defineEmits(['atualizado']);
@@ -42,7 +44,8 @@ const api = computed(
     }
 );
 
-const { t } = useI18n();
+const { t: tDeTodos, te } = useI18n();
+const t = comProprio(tDeTodos, te, props.proprio);
 const J = 'AGENTS.CONTRATADOS.PLANO.JANELA';
 const ESPERAS = [5000, 15000, 30000];
 // #3896: a busca da janela que falha tenta mais uma vez sozinha antes de mostrar o erro.

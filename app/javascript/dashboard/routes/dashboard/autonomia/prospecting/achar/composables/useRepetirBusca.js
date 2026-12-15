@@ -3,6 +3,7 @@ import { useI18n } from 'vue-i18n';
 import { useAlert } from 'dashboard/composables';
 import { ROTAS } from '../utils/acharRotas';
 import { podeIrMaisLonge } from '../utils/acharPedido';
+import { recusadaPelaPausa } from '../../components/plano/usePlanoDaProspeccao';
 
 // #2693 — "Buscar de novo" (o Google parou) e "Procurar mais longe" (nada
 // achado): uma busca nova no servidor, sem cache, montada da busca salva, e a
@@ -17,8 +18,11 @@ export function useRepetirBusca({ busca, fonte, irPara }) {
         maisLonge,
       });
       await irPara(ROTAS.NOVA, { params: { searchId }, estado: 'buscando' });
-    } catch {
-      useAlert(t('PROSPECTING_ACHAR.COMUM.ERRO_BUSCAR_DE_NOVO'));
+    } catch (e) {
+      // #3912 PR 3: na pausa do plano, a frase leva ao OK da faixa.
+      if (!(await recusadaPelaPausa(e))) {
+        useAlert(t('PROSPECTING_ACHAR.COMUM.ERRO_BUSCAR_DE_NOVO'));
+      }
     }
   };
 

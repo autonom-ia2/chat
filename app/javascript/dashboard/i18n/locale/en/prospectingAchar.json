@@ -556,5 +556,8 @@
       "TITULO": "Any questions?",
       "TEXTO": "We'll show you Prospecting working with the kind of customer you're looking for."
     }
+  },
+  "PROSPECCAO_PLANO": {
+    "NOME": "Prospecting"
   }
 }
