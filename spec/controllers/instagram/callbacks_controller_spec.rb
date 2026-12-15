@@ -214,6 +214,33 @@ RSpec.describe Instagram::CallbacksController do
         expect(existing_channel.inbox.reload.name).to eq('Custom Inbox Name')
         expect(existing_channel.reauthorization_required?).to be false
       end
+
+      # #3911: a volta diz à tela que o perfil já era canal desta conta.
+      it 'volta para a caixa que já existia com ja_era_canal=1' do
+        existing_channel = create(:channel_instagram, account: account, instagram_id: '12345', access_token: 'old_token')
+
+        get :show, params: valid_params
+
+        expect(response).to redirect_to(
+          app_instagram_inbox_settings_url(account_id: account.id, inbox_id: existing_channel.inbox.id, ja_era_canal: 1)
+        )
+      end
+
+      it 'canal novo continua indo para os agentes, sem ja_era_canal (#3911)' do
+        get :show, params: valid_params
+
+        expect(response).to redirect_to(app_instagram_inbox_agents_url(account_id: account.id, inbox_id: Inbox.last.id))
+        expect(response.location).not_to include('ja_era_canal')
+      end
+
+      it 'na volta para o onboarding, o perfil que já era canal não muda o caminho (#3911)' do
+        create(:channel_instagram, account: account, instagram_id: '12345', access_token: 'old_token')
+        onboarding_state = controller.generate_instagram_token(account.id, 'onboarding', actor_id: actor.id)
+
+        get :show, params: { code: 'valid_code', state: onboarding_state }
+
+        expect(response).to redirect_to(app_onboarding_inbox_setup_url(account_id: account.id))
+      end
     end
 
     context 'when user denies authorization' do

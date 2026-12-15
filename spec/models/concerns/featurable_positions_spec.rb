@@ -77,7 +77,8 @@ RSpec.describe Featurable do
     # a nona; #3669: canal_conectado_novo, a décima; #3704: cotacao_tela_nova, a décima primeira; #3759: voz_porta_oficial,
     # a décima segunda; #3748: ligar_pelo_hibrido, a décima terceira; #3719 PR 3a: cotacao_oferta, a décima quarta;
     # #3793: conectar_email_novo, a décima quinta; #3824: memoria_sob_demanda, a décima sexta; #3617: last_message_sort,
-    # a décima sétima; #3910: conectar_site_novo, a décima oitava; #3911: conectar_meta_novo, a décima nona.
+    # a décima sétima; #3910: conectar_site_novo, a décima oitava; #3912: prospeccao_oferta, a décima nona;
+    # #3911: conectar_meta_novo, a vigésima.
     expect(described_class.feature_flag_mappings_for(described_class::FEATURE_LIST)['feature_flags_ext_3'])
       .to eq({ 1 => :feature_ligacoes_no_painel, 2 => :feature_agente_de_voz, 3 => :feature_rag_corte_formatos,
                4 => :feature_canais_de_atendimento, 5 => :feature_rag_site_todo, 6 => :feature_adicionar_canal_novo,
@@ -87,7 +88,7 @@ RSpec.describe Featurable do
                13 => :feature_ligar_pelo_hibrido, 14 => :feature_cotacao_oferta,
                15 => :feature_conectar_email_novo, 16 => :feature_memoria_sob_demanda,
                17 => :feature_last_message_sort, 18 => :feature_conectar_site_novo,
-               19 => :feature_conectar_meta_novo })
+               19 => :feature_prospeccao_oferta, 20 => :feature_conectar_meta_novo })
   end
 
   it 'brings the flags of the upstream 4.19.1 and 4.20.1 turned off' do

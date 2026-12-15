@@ -506,5 +506,55 @@
       "ERRO_ENVIADA": "Esta lista acabou de ser usada numa campanha enviada e não muda mais. Para mudar, crie uma cópia.",
       "COPIADA_COM_FORA": "Pronto. A cópia foi criada sem {n} empresa que não pode mais receber mensagem. | Pronto. A cópia foi criada sem {n} empresas que não podem mais receber mensagem."
     }
+  },
+  "PROSPECCAO_OFERTA": {
+    "CONTEXTO": "Prospecção",
+    "TITULO": "Ache empresas para vender na sua região",
+    "TEXTO": "Diga o tipo de negócio e a cidade. A gente acha as empresas no Google, e você manda as que quiser para o seu funil de vendas.",
+    "BOTAO": "Quero testar grátis",
+    "COMECANDO": "Abrindo a Prospecção…",
+    "LENDO": "Buscando o preço…",
+    "NAO_LEU": "Não consegui mostrar o preço agora. Toque em Tentar de novo.",
+    "NAO_LEU_DE_NOVO": "O preço ainda não apareceu. Tente de novo daqui a pouco ou fale com a gente.",
+    "TENTAR": "Tentar de novo",
+    "LINHA_PRECO": "1 dia grátis, a partir de hoje. Depois, {preco} por mês, só se você tocar em OK. | {dias} dias grátis, a partir de hoje. Depois, {preco} por mês, só se você tocar em OK.",
+    "LINHA_PRECO_ZERO": "De graça por enquanto. Se um dia passar a ter preço, nada é cobrado sem o seu OK.",
+    "ERRO_COMECAR": "A Prospecção não abriu. Nada mudou na sua conta e nada é cobrado. Toque em \"Quero testar grátis\" de novo.",
+    "ERRO_DE_NOVO": "Não deu certo de novo. Nada mudou e nada é cobrado. Fale com a gente que a gente resolve, ou tente mais uma vez.",
+    "ERRO_SEM_RESPOSTA": "Não consegui confirmar se o teste começou. Toque de novo: se já começou, nada muda e nada é cobrado.",
+    "OFERTA_MUDOU": "O preço mudou: agora é 1 dia grátis e, depois, {preco} por mês. Nada foi gravado. Se estiver de acordo, toque em \"Quero testar grátis\". | O preço mudou: agora são {dias} dias grátis e, depois, {preco} por mês. Nada foi gravado. Se estiver de acordo, toque em \"Quero testar grátis\".",
+    "OFERTA_MUDOU_ZERO": "O preço mudou: agora a Prospecção é de graça por enquanto. Nada foi gravado. Se estiver de acordo, toque em \"Quero testar grátis\".",
+    "PRONTO": "Pronto! Seu dia grátis começou hoje. Toque em Abrir a Prospecção para fazer a primeira busca. | Pronto! Seus {dias} dias grátis começaram hoje. Toque em Abrir a Prospecção para fazer a primeira busca.",
+    "PRONTO_ZERO": "Pronto! A Prospecção já está na sua conta. Toque em Abrir a Prospecção para fazer a primeira busca.",
+    "ABRIR": "Abrir a Prospecção",
+    "SAIU": "A Prospecção não está mais disponível na sua conta. Nada foi cobrado.",
+    "COMO": {
+      "TITULO": "Como funciona",
+      "SUBTITULO": "A primeira busca fica pronta em poucos minutos.",
+      "UM_TITULO": "Diga o que procura",
+      "UM_TEXTO": "O tipo de empresa e a cidade. Por exemplo: padarias em Campinas.",
+      "DOIS_TITULO": "Confira as empresas",
+      "DOIS_TEXTO": "Cada uma vem com telefone, site e a nota no Google.",
+      "TRES_TITULO": "Mande para o funil",
+      "TRES_TEXTO": "Escolha as que interessam: elas entram no seu funil de vendas, prontas para você chamar."
+    },
+    "PRECO": {
+      "TITULO": "Preço, sem surpresa",
+      "GRATIS_TITULO": "1 dia grátis | {dias} dias grátis",
+      "GRATIS_SEM_NUMERO": "Dias grátis",
+      "GRATIS_TEXTO": "Só começam a contar quando você começar o teste.",
+      "DECIDE_TITULO": "Você decide se continua",
+      "DECIDE_TEXTO": "Durante os dias grátis aparece o botão \"OK, quero continuar\". Sem o seu OK, nada é cobrado: no fim, só as buscas novas param. As listas e as empresas que você achou continuam suas.",
+      "DEPOIS_TITULO": "Depois: {preco} por mês",
+      "DEPOIS_SEM_NUMERO": "O preço aparece aqui antes de você começar",
+      "DEPOIS_TEXTO": "Na fatura da Hub2You. Para parar, é um toque na página da Prospecção.",
+      "GRATIS_COMECOU": "Começaram hoje.",
+      "DECIDE_ZERO": "Se um dia a Prospecção passar a ter preço, aparece o botão \"OK, quero continuar\". Sem o seu OK, nada é cobrado.",
+      "DEPOIS_ZERO": "Preço: de graça por enquanto"
+    },
+    "DUVIDA": {
+      "TITULO": "Ficou alguma dúvida?",
+      "TEXTO": "A gente mostra a Prospecção funcionando com o tipo de cliente que você procura."
+    }
   }
 }

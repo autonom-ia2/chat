@@ -72,14 +72,27 @@ const acharItems = ({ podeBuscar, t, accountScopedRoute }) => [
   },
 ];
 
+// #3912 PR 2: sem a Prospecção e com a oferta (só quem administra, `soAOfertaDaProspeccao`), o mesmo item leva à
+// oferta, sem filhos: a pessoa acha a Prospecção onde ela vai ficar.
+const ofertaItems = ({ t, accountScopedRoute }) => [
+  {
+    name: 'Prospecting',
+    label: t('SIDEBAR.PROSPECTING'),
+    icon: 'i-lucide-search',
+    to: accountScopedRoute('autonomia_prospecting_oferta'),
+    activeOn: ['autonomia_prospecting_oferta'],
+  },
+];
+
 export const prospectingSidebarItems = ({
   isVisible,
   t,
   accountScopedRoute,
   novaOn = false,
   podeBuscar = false,
+  oferta = false,
 }) => {
-  if (!isVisible) return [];
+  if (!isVisible) return oferta ? ofertaItems({ t, accountScopedRoute }) : [];
   if (novaOn) return acharItems({ podeBuscar, t, accountScopedRoute });
 
   return [
