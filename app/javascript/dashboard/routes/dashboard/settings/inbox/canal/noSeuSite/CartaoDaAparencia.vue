@@ -281,7 +281,7 @@ defineExpose({ pendente, salvarPendente, esperarSalvar: () => emCurso });
           :aria-disabled="travada || undefined"
           :aria-label="nomeDaCor($t, opcao)"
           :title="nomeDaCor($t, opcao)"
-          class="grid transition rounded-xl size-12 place-items-center focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-n-blue-11"
+          class="grid p-0 transition rounded-xl size-12 place-items-center focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-n-blue-11"
           :class="[
             cor.toUpperCase() === opcao
               ? 'ring-2 ring-offset-2 ring-n-blue-9 ring-offset-n-solid-1'
