@@ -73,7 +73,7 @@ describe('QuemAtende', () => {
     expect(wrapper.find('[data-conexao="conectou"]').exists()).toBe(true);
     const nomes = wrapper.findAll('[data-pessoa]').map(linha => linha.text());
     expect(nomes[0]).toContain('Você (Ana Souza)');
-    expect(nomes[0]).toContain('Com a marca, pode receber conversas');
+    expect(nomes[0]).toContain('Marcado, também recebe conversas');
     expect(caixa(wrapper, EU.id).element.checked).toBe(true);
     expect(caixa(wrapper, BRUNO.id).element.checked).toBe(false);
   });

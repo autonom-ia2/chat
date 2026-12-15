@@ -112,8 +112,10 @@ describe('CanalPronto', () => {
     expect(wrapper.findAll('[data-passo="feito"]')).toHaveLength(1);
     expect(wrapper.findAll('[data-passo="falta"]')).toHaveLength(1);
     expect(wrapper.find('[data-falta-no-celular]').text()).toContain(
-      'Falta: Conectar'
+      'Falta 1 passo: Conectar'
     );
+    // Com um passo para trás, o celular diz só o que falta, sem "Passo 3 de 3 · Pronto" junto.
+    expect(wrapper.find('[data-passo-no-celular]').exists()).toBe(false);
     expect(wrapper.find('[data-falta-o-qr]').text()).toContain(
       'toque em Ler o QR Code agora'
     );

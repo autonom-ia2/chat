@@ -321,7 +321,8 @@
         "PASSO": "Passo {n} de 3 · {nome}",
         "TUDO_FEITO": "Os 3 passos estão feitos",
         "FALTA": "falta",
-        "FALTA_PASSO": "Falta: {nomes}"
+        "FALTA_PASSO": "Falta 1 passo: {nomes}",
+        "FALTAM_PASSOS": "Faltam {n} passos: {nomes}"
       },
       "APOIO_CANAL": "Canal {nome}",
       "ABRINDO": "Abrindo o canal…",
@@ -624,7 +625,7 @@
         "TODAS": "Todas as pessoas da equipe",
         "VOCE": "Você ({nome})",
         "PAPEL": {
-          "ADMIN": "Vê tudo. Com a marca, pode receber conversas",
+          "ADMIN": "Vê tudo. Marcado, também recebe conversas",
           "ATENDENTE": "Atende"
         },
         "FALTA_ALGUEM": "Falta alguém? Depois de convidar a pessoa para a equipe, marque ela nas configurações deste canal.",
