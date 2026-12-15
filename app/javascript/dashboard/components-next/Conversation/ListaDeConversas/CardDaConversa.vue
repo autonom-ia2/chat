@@ -431,11 +431,13 @@ const selecionada = computed({
           data-linha="3"
         >
           <span
-            class="flex items-center flex-shrink-0 gap-1.5 whitespace-nowrap"
+            class="flex items-center max-w-full gap-1.5"
+            :class="linha3.sinal?.complemento && 'w-full'"
+            data-linha-do-sinal
           >
             <span
               v-if="linha3.prioridade"
-              class="flex items-center gap-1 font-medium text-n-slate-12"
+              class="flex items-center flex-shrink-0 gap-1 font-medium whitespace-nowrap text-n-slate-12"
               data-prioridade
             >
               <span class="i-lucide-flag size-3.5" />
@@ -449,7 +451,7 @@ const selecionada = computed({
             </span>
             <span
               v-if="linha3.sinal"
-              class="flex items-center gap-1.5"
+              class="flex items-center min-w-0 gap-1.5"
               :class="cor.texto"
               :data-sinal="linha3.sinal.familia"
               :data-faixa="linha3.sinal.faixa"
@@ -467,6 +469,13 @@ const selecionada = computed({
               <span>{{ linha3.sinal.texto }}</span>
               <SeloIA v-if="linha3.sinal.selo" />
             </span>
+          </span>
+          <span
+            v-if="linha3.sinal?.complemento"
+            :class="cor.texto"
+            data-complemento-do-sinal
+          >
+            {{ linha3.sinal.complemento }}
           </span>
           <span
             v-if="textoDaEtapa"

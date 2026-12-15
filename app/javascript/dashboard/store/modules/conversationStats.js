@@ -11,6 +11,8 @@ const state = {
   atual: false,
   // #3901: a última página da lista falhou (não só a contagem): a tela diz "A lista não carregou".
   listaFalhou: false,
+  // #3943: quantos grupos há em cada aba ({ me, unassigned, all }), na última resposta de "Quem espera".
+  grupos: null,
 };
 const CONTAGEM_DESATUALIZADA = 'CONTAGEM_DESATUALIZADA';
 const CONTAGEM_FALHOU = 'CONTAGEM_FALHOU';
@@ -36,6 +38,7 @@ const getViewKey = ({
   ultimaMensagemDe,
   ultimaMensagemAte,
   fuso,
+  semGrupos,
 }) =>
   JSON.stringify([
     ConversationApi.url,
@@ -54,6 +57,8 @@ const getViewKey = ({
       ultimaMensagemDe,
       ultimaMensagemAte,
       fuso,
+      // #3943: sem os grupos, as contagens são outras.
+      semGrupos,
     },
   ]);
 
@@ -148,11 +153,13 @@ export const mutations = {
       mine_count: mineCount,
       unassigned_count: unAssignedCount,
       all_count: allCount,
+      grupos,
     } = {}
   ) {
     $state.mineCount = mineCount;
     $state.allCount = allCount;
     $state.unAssignedCount = unAssignedCount;
+    if (grupos) $state.grupos = grupos;
     $state.atual = true;
     $state.updatedOn = new Date();
   },

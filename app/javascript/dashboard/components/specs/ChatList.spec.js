@@ -15,6 +15,8 @@ const montar = async ({
   filtros = [],
   conversationType = '',
   participando = [],
+  stats = {},
+  filtrosGuardados = undefined,
 }) => {
   const router = createRouter({
     history: createMemoryHistory(),
@@ -35,7 +37,7 @@ const montar = async ({
     getParticipatingChats: () => () => participando,
     getChatListLoadingStatus: () => false,
     getSelectedInbox: () => null,
-    'conversationStats/getStats': () => ({}),
+    'conversationStats/getStats': () => stats,
     getAppliedConversationFiltersV2: () => filtros,
     getAppliedContactFilter: () => null,
     'customViews/getConversationCustomViews': () => [],
@@ -57,13 +59,17 @@ const montar = async ({
     'conversationPage/getCurrentPageFilter': () => () => 0,
     'conversationPage/getHasEndReached': () => () => false,
     'attributes/getAttributesByModel': () => () => [],
-    getUISettings: () => ({}),
+    getUISettings: () =>
+      filtrosGuardados ? { conversations_filter_by: filtrosGuardados } : {},
     'bulkActions/getSelectedConversationIds': () => [],
     'attributes/getConversationAttributes': () => [],
     'accounts/isFeatureEnabledonAccount': () => (_conta, chave) =>
       chaveLigada && chave === FEATURE_FLAGS.LISTA_QUEM_ESPERA,
     // Upgrade 4.20.3 (#3617): a lista lê as ordenações da conta e espera a conta carregar (upstream #16805).
-    getConversationSortOptions: () => ['last_activity_at_desc'],
+    getConversationSortOptions: () => [
+      'last_activity_at_desc',
+      'waiting_since_asc',
+    ],
     'accounts/getUIFlags': () => ({ isFetchingItem: false }),
   };
   const store = createStore({ getters });
@@ -216,5 +222,84 @@ describe('ChatList: aba Minhas de Participando (#2249)', () => {
 
     const lista = wrapper.findComponent({ name: 'ConversationList' });
     expect(lista.props('conversationList').map(c => c.id)).toEqual([2]);
+  });
+});
+
+// #3943 — "Quem espera" esconde os grupos e mostra o botão que os traz de volta.
+describe('ChatList: "Quem espera" sem grupos (#3943)', () => {
+  const ESPERA = { order_by: 'waiting_since_asc' };
+  const stats = {
+    atual: true,
+    allCount: 2,
+    grupos: { me: 0, unassigned: 3, all: 4 },
+  };
+  const botao = wrapper => wrapper.findComponent({ name: 'BotaoDeGrupos' });
+  const pedidos = wrapper =>
+    wrapper.vm.$store.dispatch.mock.calls
+      .filter(([acao]) => acao === 'updateChatListFilters')
+      .map(([, filtros]) => filtros.semGrupos);
+
+  it('pede a lista sem grupos e mostra o botão; o toque traz os grupos e o segundo esconde', async () => {
+    const wrapper = await montar({
+      chaveLigada: true,
+      filtrosGuardados: ESPERA,
+      stats,
+    });
+    expect(pedidos(wrapper).at(-1)).toBe(true);
+    expect(botao(wrapper).props('mostrando')).toBe(false);
+
+    botao(wrapper).vm.$emit('alternar');
+    await flushPromises();
+    expect(pedidos(wrapper).at(-1)).toBe(false);
+    expect(botao(wrapper).props('mostrando')).toBe(true);
+
+    botao(wrapper).vm.$emit('alternar');
+    await flushPromises();
+    expect(pedidos(wrapper).at(-1)).toBe(true);
+  });
+
+  it('quem escolheu mostrar os grupos volta com eles', async () => {
+    const wrapper = await montar({
+      chaveLigada: true,
+      filtrosGuardados: { ...ESPERA, mostrar_grupos: true },
+      stats,
+    });
+    expect(pedidos(wrapper).at(-1)).toBe(false);
+    expect(botao(wrapper).props('mostrando')).toBe(true);
+  });
+
+  it.each([
+    ['sem grupo escondido', { filtrosGuardados: ESPERA }],
+    ['em "Recentes"', { stats }],
+  ])('%s: sem botão', async (_nome, extras) => {
+    const wrapper = await montar({ chaveLigada: true, ...extras });
+    expect(botao(wrapper).exists()).toBe(false);
+  });
+
+  it('na lista antiga e em "Recentes", os grupos continuam', async () => {
+    const antiga = await montar({
+      chaveLigada: false,
+      filtrosGuardados: ESPERA,
+      stats,
+    });
+    expect(pedidos(antiga).at(-1)).toBeUndefined();
+    const recentes = await montar({ chaveLigada: true, stats });
+    expect(pedidos(recentes).at(-1)).toBeUndefined();
+  });
+
+  it('a aba vazia só leva aos grupos quando há grupo escondido nela', async () => {
+    const wrapper = await montar({
+      chaveLigada: true,
+      filtrosGuardados: ESPERA,
+      stats,
+    });
+    expect(wrapper.find('[data-ver-grupos]').exists()).toBe(false);
+    wrapper
+      .findComponent({ name: 'ListaAbas' })
+      .vm.$emit('chatTabChange', 'unassigned');
+    await flushPromises();
+    await wrapper.find('[data-ver-grupos]').trigger('click');
+    await flushPromises();
+    expect(pedidos(wrapper).at(-1)).toBe(false);
   });
 });

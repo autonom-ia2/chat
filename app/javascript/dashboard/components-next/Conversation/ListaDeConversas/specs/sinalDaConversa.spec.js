@@ -128,24 +128,36 @@ describe('sinalDaConversa (#2202, linha 3)', () => {
       sinal(antiga, {
         inicioDoPeriodo: '2026-10-25',
         ultimaEm: antiga.timestamp,
-      }).sinal.texto
-    ).toBe('Sem resposta há 5 meses · escreveu de novo hoje');
+      }).sinal
+    ).toMatchObject({
+      texto: 'Sem resposta há 5 meses',
+      complemento: 'Escreveu de novo hoje',
+      aria: 'Sem resposta há 5 meses. Escreveu de novo hoje',
+    });
     const ontem = conversa({
       waiting_since: AGORA - 150 * DIA,
       timestamp: AGORA - DIA,
     });
     expect(
       sinal(ontem, { inicioDoPeriodo: '2026-10-19', ultimaEm: ontem.timestamp })
-        .sinal.texto
-    ).toBe('Sem resposta há 5 meses · escreveu de novo ontem');
+        .sinal
+    ).toMatchObject({
+      texto: 'Sem resposta há 5 meses',
+      complemento: 'Escreveu de novo ontem',
+      aria: 'Sem resposta há 5 meses. Escreveu de novo ontem',
+    });
     const antes = conversa({
       waiting_since: AGORA - 150 * DIA,
       timestamp: AGORA - 3 * DIA,
     });
     expect(
       sinal(antes, { inicioDoPeriodo: '2026-10-19', ultimaEm: antes.timestamp })
-        .sinal.texto
-    ).toBe('Sem resposta há 5 meses · escreveu de novo em 22/10');
+        .sinal
+    ).toMatchObject({
+      texto: 'Sem resposta há 5 meses',
+      complemento: 'Escreveu de novo em 22/10',
+      aria: 'Sem resposta há 5 meses. Escreveu de novo em 22/10',
+    });
     // Espera dentro do período, ou sem filtro: a linha de sempre.
     const nova = conversa({
       waiting_since: AGORA - 10 * MIN,

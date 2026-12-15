@@ -18,6 +18,15 @@ describe('#mutations', () => {
         updatedOn: expect.any(Date),
       });
     });
+
+    // #3943: só "Quem espera" traz o número.
+    it('guarda quantos grupos há, e a resposta sem o número não apaga', () => {
+      const state = {};
+      const grupos = { me: 0, unassigned: 3, all: 4 };
+      mutations[types.SET_CONV_TAB_META](state, { grupos });
+      mutations[types.SET_CONV_TAB_META](state, { all_count: 6 });
+      expect(state).toMatchObject({ allCount: 6, grupos });
+    });
   });
 
   // #3901: contagem que falhou ou de outra visão fica com atual false (a aba nova mostra "—"); o número fica

@@ -5,7 +5,7 @@
 // "Sem assunto" é a triagem: conversa sem card.
 // #2202 (com `listaNova`, chave lista_quem_espera): "Todos" no lugar de "Sem filtro de funil", as pílulas
 // rolam de lado numa linha só, o erro aparece com "Tentar de novo" e o slot `antes` põe o
-// chip do status ("Adiadas ✕") no começo da linha. Quando sobra pílula para a direita, a borda direita
+// chip do status ("Adiadas ✕") na linha de cima. Quando sobra pílula para a direita, a borda direita
 // esmaece, para a pílula cortada não parecer erro. Sem `listaNova`, o filtro de sempre.
 import { computed, nextTick, onMounted, ref } from 'vue';
 import { useI18n } from 'vue-i18n';
@@ -108,6 +108,11 @@ const usesButtons = computed(
     data-funnel-filter
     :class="listaNova ? 'px-4 pb-2' : 'px-3 pb-2'"
   >
+    <!-- #3901 e #3943: os chips (status, período) e o botão de grupos numa linha própria, que quebra, acima dos funis. Na
+      fileira que rola, o ✕ do filtro saía da tela. -->
+    <div v-if="$slots.antes" class="flex flex-wrap gap-2 mb-2">
+      <slot name="antes" />
+    </div>
     <div
       v-if="usesButtons"
       ref="fileira"
@@ -124,14 +129,13 @@ const usesButtons = computed(
           : 'flex-wrap gap-2'
       "
     >
-      <slot name="antes" />
       <button
         v-for="option in options"
         :key="option.value"
         type="button"
         data-funnel-chip
         :aria-pressed="modelValue === option.value"
-        class="relative shrink-0 rounded-full border px-3 h-8 text-sm whitespace-nowrap transition after:absolute after:-inset-y-1.5 after:inset-x-0 after:content-['']"
+        class="relative shrink-0 rounded-full border border-solid px-3 h-8 text-sm whitespace-nowrap transition after:absolute after:-inset-y-1.5 after:inset-x-0 after:content-['']"
         :class="
           modelValue === option.value
             ? 'border-n-brand bg-n-brand text-white font-medium'
@@ -141,10 +145,6 @@ const usesButtons = computed(
       >
         {{ option.label }}
       </button>
-    </div>
-    <!-- #3901: os chips (status, período) numa linha própria, que quebra, acima do seletor do funil. -->
-    <div v-if="!usesButtons && $slots.antes" class="flex flex-wrap gap-2 mb-2">
-      <slot name="antes" />
     </div>
     <div v-if="!usesButtons" class="flex items-center gap-2">
       <span class="text-sm font-medium text-n-slate-11 shrink-0">

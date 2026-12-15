@@ -10,8 +10,10 @@ defineProps({
   // { aba: 'unassigned' | 'all', nome: 'Para pegar', n, periodo: 'de hoje' } ou null.
   destino: { type: Object, default: null },
   falhou: { type: Boolean, default: false },
+  // #3943: quantos grupos desta aba estão escondidos no período.
+  gruposEscondidos: { type: Number, default: 0 },
 });
-const emit = defineEmits(['irPara', 'qualquerDia', 'tentar']);
+const emit = defineEmits(['irPara', 'qualquerDia', 'tentar', 'mostrarGrupos']);
 const { t } = useI18n();
 </script>
 
@@ -72,6 +74,21 @@ const { t } = useI18n();
         @click="emit('qualquerDia')"
       >
         {{ t('LISTA_DE_CONVERSAS.PERIODO.VER_QUALQUER_DIA') }}
+      </button>
+      <button
+        v-if="gruposEscondidos"
+        type="button"
+        data-ver-grupos
+        class="px-4 text-sm font-medium underline bg-transparent border-0 rounded-lg min-h-11 text-n-blue-11 underline-offset-4"
+        @click="emit('mostrarGrupos')"
+      >
+        {{
+          t(
+            'LISTA_DE_CONVERSAS.GRUPOS.VER',
+            { n: gruposEscondidos },
+            gruposEscondidos
+          )
+        }}
       </button>
     </div>
   </div>
