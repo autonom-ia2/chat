@@ -25,8 +25,8 @@
         "BOTAO": "Sign in to Instagram",
         "ABRINDO": "Opening Instagram…",
         "DE_NOVO": "Instagram took a while. Trying again…",
-        "JA_TEM": "You already have {perfil} connected here",
-        "JA_TEM_VARIOS": "You already have {perfis} connected here",
+        "JA_TEM": "You already have {perfil} connected here.",
+        "JA_TEM_VARIOS": "You already have {perfis} connected here.",
         "JA_TEM_TEXTO": "To connect another profile, log in with it on Instagram. Logging in with the same one only redoes the connection, without duplicating anything.",
         "VER_CANAL": "See the channel"
       },

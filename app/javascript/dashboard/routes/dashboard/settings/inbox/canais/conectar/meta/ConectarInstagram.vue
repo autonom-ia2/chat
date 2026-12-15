@@ -444,7 +444,7 @@ const apoio = computed(() => {
                 jaConectados.length === 1
                   ? ti('INICIO.JA_TEM', { perfil: perfisJaConectados })
                   : ti('INICIO.JA_TEM_VARIOS', { perfis: perfisJaConectados })
-              }}.
+              }}
             </strong>
             {{ ti('INICIO.JA_TEM_TEXTO') }}
             <router-link

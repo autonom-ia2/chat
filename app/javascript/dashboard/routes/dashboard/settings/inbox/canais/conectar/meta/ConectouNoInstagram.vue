@@ -63,11 +63,14 @@ onMounted(async () => {
 const janela = ref(null);
 // 'pergunta' | 'desfazendo' | 'nao-desfez' | 'ainda-apagando' | 'apagou' | 'tem-conversas'
 const passo = ref('pergunta');
+// O Dialog não diz se está aberto: a tela guarda, para não chamar showModal() em cima de uma janela aberta.
+const aberta = ref(false);
 const abrir = () => {
   // Pedido aceito e ainda saindo (ou já saiu): a janela volta a dizer isso, sem oferecer apagar de novo.
   if (!['ainda-apagando', 'apagou'].includes(passo.value))
     passo.value = conversas.value === 'com' ? 'tem-conversas' : 'pergunta';
-  janela.value?.open();
+  if (!aberta.value) janela.value?.open();
+  aberta.value = true;
 };
 const fechar = () => janela.value?.close();
 const A_CADA = 2000;
@@ -138,7 +141,7 @@ const desfazer = async () => {
     // Terminou minutos depois: a pessoa pode ter fechado a janela. Ela volta com o passo seguinte, sem abrir o
     // Instagram sozinha.
     passo.value = 'apagou';
-    janela.value?.open();
+    abrir();
     return;
   }
   entrarDeNovo();
@@ -168,8 +171,8 @@ const desfazer = async () => {
     type="edit"
     width="lg"
     mobile-margin
-    :close-on-outside-click="passo !== 'desfazendo'"
-    :disable-close="passo === 'desfazendo'"
+    :close-on-outside-click="!['desfazendo', 'apagou'].includes(passo)"
+    :disable-close="['desfazendo', 'apagou'].includes(passo)"
     :title="
       passo === 'tem-conversas'
         ? ti('TROCA.TEM_CONVERSAS', { perfil })
@@ -177,6 +180,7 @@ const desfazer = async () => {
     "
     :show-cancel-button="false"
     :show-confirm-button="false"
+    @close="aberta = false"
   >
     <div data-trocar-perfil :data-passo="passo" class="flex flex-col gap-4">
       <template v-if="passo === 'tem-conversas'">

@@ -25,8 +25,8 @@
         "BOTAO": "Entrar no Instagram",
         "ABRINDO": "Abrindo o Instagram…",
         "DE_NOVO": "O Instagram demorou. Tentando de novo…",
-        "JA_TEM": "Você já tem o {perfil} conectado aqui",
-        "JA_TEM_VARIOS": "Você já tem {perfis} conectados aqui",
+        "JA_TEM": "Você já tem o {perfil} conectado aqui.",
+        "JA_TEM_VARIOS": "Você já tem {perfis} conectados aqui.",
         "JA_TEM_TEXTO": "Para conectar outro perfil, entre com ele no Instagram. Entrar com o mesmo só refaz a conexão, sem duplicar nada.",
         "VER_CANAL": "Ver o canal"
       },

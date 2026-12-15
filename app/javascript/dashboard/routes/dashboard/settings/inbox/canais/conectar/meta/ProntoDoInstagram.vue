@@ -229,8 +229,9 @@ const outroCanal = computed(() => ({
         <p class="m-0 text-base font-semibold text-n-slate-12">
           {{ ti('PRONTO.CONFERIR') }}
         </p>
-        <!-- A região de anúncio já existe antes do "oi": o leitor de tela lê o aviso quando ele entra. -->
-        <div role="status" class="empty:hidden">
+        <!-- A região de anúncio existe e está à vista antes do "oi", com o texto do teste: quando o aviso verde entra no
+             lugar dele, o leitor de tela lê a mudança. -->
+        <div role="status" class="flex flex-col gap-3">
           <AvisoDaJornada
             v-if="chegou"
             data-chegou
@@ -239,23 +240,23 @@ const outroCanal = computed(() => ({
             :titulo="ti(`PRONTO.${chegou}`)"
             :texto="ti('PRONTO.CHEGOU_TEXTO')"
           />
+          <template v-else>
+            <p class="m-0 text-base leading-relaxed text-n-slate-12">
+              {{ ti('PRONTO.TESTE', { perfil }) }}
+            </p>
+            <p
+              v-if="olhando"
+              data-esperando
+              class="flex items-center gap-2 m-0 text-base text-n-slate-11"
+            >
+              <span
+                class="i-lucide-loader-circle size-4 shrink-0 animate-spin motion-reduce:animate-none"
+                aria-hidden="true"
+              />
+              {{ ti('PRONTO.ESPERANDO') }}
+            </p>
+          </template>
         </div>
-        <template v-if="!chegou">
-          <p class="m-0 text-base leading-relaxed text-n-slate-12">
-            {{ ti('PRONTO.TESTE', { perfil }) }}
-          </p>
-          <p
-            v-if="olhando"
-            data-esperando
-            class="flex items-center gap-2 m-0 text-base text-n-slate-11"
-          >
-            <span
-              class="i-lucide-loader-circle size-4 shrink-0 animate-spin motion-reduce:animate-none"
-              aria-hidden="true"
-            />
-            {{ ti('PRONTO.ESPERANDO') }}
-          </p>
-        </template>
         <button
           v-if="!chegou"
           type="button"
