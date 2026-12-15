@@ -12,6 +12,9 @@
 #
 # Conta sem a jornada nova (`conectar_site_novo`): marca sem avisar, para não chegar aviso velho quando ligarem. Conta
 # suspensa: nem marca, porque o chat não abre no site dela; quando ela voltar, a primeira visita é a que vale.
+#
+# Deploy: a versão anterior a esta não sabe ler o aviso (a lista do sino de quem recebeu dá erro). A flag é o que separa as
+# duas etapas: sem ela nenhum aviso é gravado. Ligar em mais contas só quando voltar a versão não leve a uma anterior a esta.
 class Widget::AvisoDeChatNoAr
   TIPO = 'site_no_ar'.freeze
   FLAG = 'conectar_site_novo'.freeze

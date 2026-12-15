@@ -1,6 +1,7 @@
-# #3931 — os canais que não podem receber "o chat está no ar" como novidade: os que o sinal do site (#3687) já viu e os
-# criados antes de 15/12/2026. O sinal só existe desde 14/12, então um canal antigo pode estar no ar há meses sem ter sido
-# visto ainda, e o aviso dele seria falso. Só a data do aviso muda; updated_at fica como está. Rodar de novo não muda nada.
+# #3931 — os canais que não podem receber "o chat está no ar" como novidade: os criados antes de 15/12/2026. O sinal do site
+# (#3687) só existe desde 14/12, então um canal antigo pode estar no ar há meses sem ter sido visto ainda, e o aviso dele
+# seria falso. Dos novos, nem o que o sinal já viu é marcado: pode ter sido no site de teste de quem montou, e o aviso do site
+# de verdade se perderia. Só a data do aviso muda; updated_at fica como está. Rodar de novo não muda nada.
 class MarcarCanaisDeSiteQueJaEstavamNoAr < ActiveRecord::Migration[7.2]
   def up
     # Seguro: um UPDATE só de dados, sem DDL, numa tabela pequena (uma linha por chat de site). Trava só as linhas marcadas,
@@ -9,8 +10,7 @@ class MarcarCanaisDeSiteQueJaEstavamNoAr < ActiveRecord::Migration[7.2]
       execute <<~SQL.squish
         UPDATE channel_web_widgets
         SET site_aviso_no_ar_em = CURRENT_TIMESTAMP AT TIME ZONE 'UTC'
-        WHERE site_aviso_no_ar_em IS NULL
-          AND (site_last_seen_at IS NOT NULL OR created_at < '2026-12-15 00:00:00')
+        WHERE site_aviso_no_ar_em IS NULL AND created_at < '2026-12-15 00:00:00'
       SQL
     end
   end

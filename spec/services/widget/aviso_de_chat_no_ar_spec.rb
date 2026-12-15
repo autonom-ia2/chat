@@ -160,4 +160,18 @@ RSpec.describe Widget::AvisoDeChatNoAr do
 
     expect(avisos).to be_empty
   end
+
+  it 'o canal apagado enquanto o aviso saía leva também o aviso que acabou de entrar' do
+    nascido_no_meio = nil
+    apagando = Channel::WebWidget.find(web_widget.id)
+    allow(apagando).to receive(:destroy_row).and_wrap_original do |original|
+      nascido_no_meio = create(:notification, account: account, user: admin, notification_type: 'site_no_ar', primary_actor: web_widget,
+                                              meta: { 'site' => 'loja.com.br' })
+      original.call
+    end
+    apagando.destroy!
+
+    expect(nascido_no_meio).to be_present
+    expect(avisos).to be_empty
+  end
 end

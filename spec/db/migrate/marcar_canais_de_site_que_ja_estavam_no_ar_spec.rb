@@ -20,14 +20,14 @@ RSpec.describe MarcarCanaisDeSiteQueJaEstavamNoAr do
     described_class.new.up
   end
 
-  it 'marca os criados antes de 15/12 e os que o sinal já viu; o novo, ainda não visto, fica sem marca', :aggregate_failures do
+  it 'marca só os criados antes de 15/12; o novo fica sem marca, mesmo já visto (pode ter sido no site de teste)', :aggregate_failures do
     antigo = canal('2026-12-14 23:59:59')
     visto = canal('2026-12-15 10:00:00', site_last_seen_at: Time.find_zone('UTC').parse('2026-12-15 11:00:00'))
     novo = canal('2026-12-15 00:00:00')
     rodar
 
     expect(antigo.reload.site_aviso_no_ar_em).to be_within(1.minute).of(Time.current)
-    expect(visto.reload.site_aviso_no_ar_em).to be_within(1.minute).of(Time.current)
+    expect(visto.reload.site_aviso_no_ar_em).to be_nil
     expect(novo.reload.site_aviso_no_ar_em).to be_nil
   end
 
