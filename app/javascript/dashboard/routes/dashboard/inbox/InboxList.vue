@@ -29,6 +29,10 @@ import {
   AVISO_DO_PLANO,
   abrirAvisoDoPlano,
 } from 'dashboard/routes/dashboard/autonomia/insurance/avisoDoPlano';
+import {
+  AVISO_DO_PLANO_DA_PROSPECCAO,
+  destinoDoAvisoDaProspeccao,
+} from 'dashboard/routes/dashboard/autonomia/prospecting/avisoDoPlano';
 
 const { t } = useI18n();
 const route = useRoute();
@@ -261,6 +265,16 @@ const openConversation = async notificationItem => {
   // #3719 PR 4 — o último dia grátis e a pausa do Agente de Cotação abrem a Cotação.
   if (notificationItem.notificationType === AVISO_DO_PLANO) {
     await abrirAvisoDoPlano(notificationItem, { store, router, meta });
+    return;
+  }
+  // #3912 PR 4 — o da Prospecção abre o começo da Prospecção, com a faixa do plano.
+  if (notificationItem.notificationType === AVISO_DO_PLANO_DA_PROSPECCAO) {
+    await abrirAvisoDoPlano(notificationItem, {
+      store,
+      router,
+      meta,
+      destino: destinoDoAvisoDaProspeccao(store),
+    });
     return;
   }
   if (notificationItem.notificationType === 'automacao_aprovacao') {

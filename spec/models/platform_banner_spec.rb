@@ -19,6 +19,15 @@ RSpec.describe PlatformBanner do
     expect(destaque(banner_message: 'x' * 121)).not_to be_valid
   end
 
+  it 'a Prospecção também tem oferta pelo menu, com os dias grátis da página de preços dela (#3912 PR 4)' do
+    prospeccao = Autonomia::PlanoDeAgente::PROSPECCAO
+    destaque(agente: prospeccao, title: 'Ache empresas para vender', banner_message: '{dias} dias grátis.').save!
+
+    expect(described_class.destaques_no_menu).to contain_exactly(
+      include('agente' => prospeccao, 'dias' => Autonomia::PrecosDosAgentes.de(prospeccao).dias_gratis)
+    )
+  end
+
   it 'leva ao painel os destaques ativos, com os dias grátis da página de preços no lugar de {dias}' do
     destaque.save!
     destaque(active: false).save!

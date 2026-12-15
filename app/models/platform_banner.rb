@@ -20,8 +20,9 @@ class PlatformBanner < ApplicationRecord
   # #3719 PR 4 (decisão 8): `destaque_no_menu` é o cartão no fim do menu para a conta que ainda não tem o agente
   # (`agente`). Fica fora da faixa da nuvem e dos anúncios de novidade (DashboardController).
   enum :banner_type, { info: 0, warning: 1, error: 2, feature_announcement: 3, destaque_no_menu: 4 }
-  # Os agentes que têm oferta pelo menu. `{dias}` no texto vira os dias grátis da página Preços dos agentes.
-  AGENTES_DO_DESTAQUE = [Autonomia::PlanoDeAgente::AGENTE_DE_COTACAO].freeze
+  # Os agentes que têm oferta pelo menu (a Prospecção desde o #3912 PR 4). `{dias}` no texto vira os dias grátis da
+  # página Preços dos agentes.
+  AGENTES_DO_DESTAQUE = [Autonomia::PlanoDeAgente::AGENTE_DE_COTACAO, Autonomia::PlanoDeAgente::PROSPECCAO].freeze
 
   validates :banner_message, presence: true
   with_options if: :destaque_no_menu? do

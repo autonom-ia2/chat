@@ -3,8 +3,21 @@
 // agente e vê a oferta dele (`autonomia_insurance_oferta`: a flag `cotacao_oferta`, o interruptor da oferta, conta de
 // seguros, sem plano). Fechar esconde só para aquela pessoa (`ui_settings`, vale em todo aparelho). Com a oferta
 // aceita ("Quero testar grátis"), a conta ganha o plano e o cartão some para todos.
+//
+// #3912 PR 4: a Prospecção tem o cartão dela, do mesmo jeito: aparece para quem administra a conta que vê a oferta da
+// Prospecção (`autonomia_prospecting_oferta`), e o botão leva à página da oferta. Com os dois, o mais novo aparece.
+import { ROTA_DA_OFERTA } from 'dashboard/routes/dashboard/autonomia/prospecting/prospeccaoAbre';
+
 export const AGENTE_DE_COTACAO = 'agente_de_cotacao';
+export const PROSPECCAO = 'prospeccao';
 export const CHAVE_DOS_FECHADOS = 'destaques_no_menu_fechados';
+
+const comOferta = (agente, { conta, cotacaoNoAr }) => {
+  if (agente === AGENTE_DE_COTACAO) {
+    return cotacaoNoAr && conta?.autonomia_insurance_oferta === true;
+  }
+  return agente === PROSPECCAO && conta?.autonomia_prospecting_oferta === true;
+};
 
 export const destaqueParaMostrar = ({
   destaques,
@@ -13,17 +26,20 @@ export const destaqueParaMostrar = ({
   cotacaoNoAr,
   fechados,
 }) => {
-  if (!cotacaoNoAr || !administrador) return null;
-  if (conta?.autonomia_insurance_oferta !== true) return null;
+  if (!administrador) return null;
   const jaFechados = Array.isArray(fechados) ? fechados : [];
   return (
     (destaques || []).find(
       destaque =>
-        destaque.agente === AGENTE_DE_COTACAO &&
+        comOferta(destaque.agente, { conta, cotacaoNoAr }) &&
         !jaFechados.includes(destaque.id)
     ) || null
   );
 };
+
+// -> o nome da rota que o botão do cartão abre: a Cotação (que leva à oferta dela) ou a oferta da Prospecção.
+export const rotaDoDestaque = destaque =>
+  destaque?.agente === PROSPECCAO ? ROTA_DA_OFERTA : 'autonomia_insurance';
 
 // `{dias}` vira os dias grátis da página Preços dos agentes. Com 0 dias, o texto que fala deles sai e ficam o título e
 // o botão: "0 dias grátis" seria promessa errada.

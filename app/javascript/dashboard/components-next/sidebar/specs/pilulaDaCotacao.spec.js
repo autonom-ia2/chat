@@ -1,5 +1,9 @@
 import { pilulaDaCotacao } from '../fork/pilulaDaCotacao';
-import { destaqueParaMostrar, textoDoDestaque } from '../fork/destaqueNoMenu';
+import {
+  destaqueParaMostrar,
+  rotaDoDestaque,
+  textoDoDestaque,
+} from '../fork/destaqueNoMenu';
 
 // #3719 PR 4 — o texto e o tom da pílula do item Cotação, e quem vê o cartão "Destaque no menu".
 const t = (chave, valores) =>
@@ -62,6 +66,40 @@ describe('destaqueNoMenu', () => {
         destaques: [{ ...destaque, agente: 'outro' }],
       })
     ).toBeNull();
+  });
+
+  // #3912 PR 4: o cartão da Prospecção, para quem administra a conta que vê a oferta dela; o botão abre a oferta.
+  it('a Prospecção tem o cartão dela, com a oferta da Prospecção, mesmo sem a Cotação no ar', () => {
+    const daProspeccao = { ...destaque, id: 4, agente: 'prospeccao' };
+    const comAProspeccao = {
+      ...base,
+      destaques: [daProspeccao, destaque],
+      conta: { autonomia_prospecting_oferta: true },
+      cotacaoNoAr: false,
+    };
+
+    expect(destaqueParaMostrar(comAProspeccao)).toBe(daProspeccao);
+    expect(destaqueParaMostrar({ ...comAProspeccao, conta: {} })).toBeNull();
+    expect(
+      destaqueParaMostrar({ ...comAProspeccao, administrador: false })
+    ).toBeNull();
+    // Fechado o da Prospecção, o da Cotação só aparece se a conta tiver a oferta dela.
+    expect(
+      destaqueParaMostrar({ ...comAProspeccao, fechados: [4] })
+    ).toBeNull();
+    expect(
+      destaqueParaMostrar({
+        ...comAProspeccao,
+        fechados: [4],
+        cotacaoNoAr: true,
+        conta: {
+          autonomia_prospecting_oferta: true,
+          autonomia_insurance_oferta: true,
+        },
+      })
+    ).toBe(destaque);
+    expect(rotaDoDestaque(daProspeccao)).toBe('autonomia_prospecting_oferta');
+    expect(rotaDoDestaque(destaque)).toBe('autonomia_insurance');
   });
 
   it('troca {dias} pelos dias grátis; com 0 dias, o texto sai', () => {

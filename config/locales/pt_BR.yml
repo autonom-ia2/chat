@@ -376,6 +376,11 @@ pt_BR:
       ia_da_conta: 'IA da conta'
       ia_da_conta_ligacao: '%{agente} parou de atender ligações'
       cotacao_plano: 'Agente de Cotação'
+      prospeccao_plano: 'Prospecção'
+    prospeccao_plano:
+      sem_nome: 'a Prospecção'
+      ultimo_dia: 'Hoje é o último dia grátis da Prospecção. Para as buscas novas seguirem amanhã, toque aqui e em "OK, quero continuar".'
+      pausa: 'As buscas novas da Prospecção estão em pausa: os dias grátis acabaram. As listas continuam. Toque aqui e em "OK, quero continuar".'
     cotacao_plano:
       sem_nome: 'seu Agente de Cotação'
       ultimo_dia: 'Último dia grátis de %{agente}. Para seguir atendendo amanhã, toque aqui e em "OK, quero continuar".'

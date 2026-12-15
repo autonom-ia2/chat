@@ -25,5 +25,7 @@ export const NOTIFICATION_TYPES_MAPPING = {
   IA_DA_CONTA: ['i-lucide-key-round', 'text-n-amber-11'],
   // #3719 PR 4 — o último dia grátis ou a pausa do Agente de Cotação.
   COTACAO_PLANO: ['i-lucide-shield-check', 'text-n-amber-11'],
+  // #3912 PR 4 — o último dia grátis ou a pausa das buscas novas da Prospecção.
+  PROSPECCAO_PLANO: ['i-lucide-search', 'text-n-amber-11'],
   VOICE_CALL_MISSED: ['i-lucide-phone-missed', 'text-n-ruby-11'],
 };

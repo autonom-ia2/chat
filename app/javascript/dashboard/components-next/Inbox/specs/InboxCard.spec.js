@@ -104,4 +104,22 @@ describe('InboxCard', () => {
     expect(card.findComponent({ name: 'Avatar' }).exists()).toBe(false);
     expect(messageText(card)).toBe('Hoje é o último dia grátis de Duda.');
   });
+
+  it('#3912: o aviso da Prospecção mostra a lupa da Prospecção no lugar da foto', () => {
+    const card = mountCard({
+      notificationType: 'prospeccao_plano',
+      pushMessageBody:
+        'As buscas novas da Prospecção estão em pausa: os dias grátis acabaram.',
+      primaryActor: { id: 5 },
+    });
+
+    expect(card.find('[data-aviso-da-prospeccao]').exists()).toBe(true);
+    expect(card.find('[data-aviso-da-cotacao]').exists()).toBe(false);
+    expect(card.findComponent({ name: 'Avatar' }).exists()).toBe(false);
+    // Aviso da conta não tem remetente: o trecho antes dos dois-pontos não vira nome em negrito.
+    expect(card.find(SENDER_NAME).exists()).toBe(false);
+    expect(messageText(card)).toBe(
+      'As buscas novas da Prospecção estão em pausa: os dias grátis acabaram.'
+    );
+  });
 });

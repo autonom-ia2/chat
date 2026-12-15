@@ -444,6 +444,11 @@ en:
       ia_da_conta: 'Account AI'
       ia_da_conta_ligacao: '%{agente} stopped answering calls'
       cotacao_plano: 'Quote Agent'
+      prospeccao_plano: 'Prospecting'
+    prospeccao_plano:
+      sem_nome: 'Prospecting'
+      ultimo_dia: 'Today is the last free day of Prospecting. To keep new searches going tomorrow, tap here and on "OK, I want to continue".'
+      pausa: 'New Prospecting searches are paused: the free days are over. Your lists stay. Tap here and on "OK, I want to continue".'
     cotacao_plano:
       sem_nome: 'your Quote Agent'
       ultimo_dia: "%{agente}'s last free day. To keep answering tomorrow, tap here and on \"OK, I want to continue\"."

@@ -14,6 +14,9 @@
 # Só no painel, sem e-mail nem push (`Autonomia::NotificacaoDoPlano`), e só para os administradores: aceitar e voltar
 # é só deles (decisão 6). O aviso leva só a situação, o dia e o nome que a conta deu ao agente; nenhum dado de cliente.
 # A Cotação suspensa pelo super admin não avisa: a página explica com quem falar, e quem resolve é a plataforma.
+#
+# A Prospecção (#3912 PR 4) avisa do mesmo jeito, com o tipo, o agente e a marca dela (`Autonomia::Prospecting::
+# AvisoDoPlano`): o que muda de um para o outro são os métodos de classe abaixo de `avisar_todos`.
 class Autonomia::Insurance::AvisoDoPlano
   TIPO = 'cotacao_plano'.freeze
   ULTIMO_DIA = 'ultimo_dia'.freeze
@@ -24,13 +27,25 @@ class Autonomia::Insurance::AvisoDoPlano
 
   # A passada de hora em hora (Autonomia::Insurance::AvisoDoPlanoJob): os planos cobrados do Agente de Cotação.
   def self.avisar_todos(agora: Time.current)
-    return unless Autonomia::Insurance::Config.master_enabled?
+    return unless no_ar?
 
-    Autonomia::PlanoDeAgente.where(agente: AGENTE, liberado: false).includes(:account).find_each do |plano|
+    Autonomia::PlanoDeAgente.where(agente: agente, liberado: false).includes(:account).find_each do |plano|
       new(plano, agora: agora).avisar
     rescue StandardError => e
-      Rails.logger.error("[cotacao][aviso_do_plano] plano=#{plano.id} #{e.class}")
+      Rails.logger.error("[#{marca}][aviso_do_plano] plano=#{plano.id} #{e.class}")
     end
+  end
+
+  def self.no_ar? = Autonomia::Insurance::Config.master_enabled?
+  def self.agente = AGENTE
+  def self.tipo = TIPO
+  # O prefixo da marca no Redis e do log.
+  def self.marca = 'cotacao'
+  def self.bloqueada?(account) = Autonomia::Insurance::Config.bloqueada?(account)
+
+  # -> o nome que a conta deu ao agente, que vai no texto do aviso.
+  def self.nome_do_agente(account)
+    Autonomia::PlanosDeAgente::NaConta.agente_do_modelo(account, AGENTE)&.name
   end
 
   def initialize(plano, agora: Time.current)
@@ -53,9 +68,9 @@ class Autonomia::Insurance::AvisoDoPlano
   # -> { 'situacao', 'dia' } da virada de hoje, ou nil.
   def virada_de_hoje
     return unless @account.active?
-    return if Autonomia::Insurance::Config.bloqueada?(@account)
+    return if self.class.bloqueada?(@account)
 
-    estado = GRATIS.estado(@account, AGENTE, agora: @agora, plano: @plano)
+    estado = GRATIS.estado(@account, self.class.agente, agora: @agora, plano: @plano)
     return ultimo_dia(estado) if estado.situacao == GRATIS::GRATIS
 
     pausa(estado) if estado.pausado?
@@ -79,10 +94,9 @@ class Autonomia::Insurance::AvisoDoPlano
   # A marca sai quando a entrega falha: a passada da hora seguinte tenta de novo. Quem já tinha recebido ganha o aviso
   # outra vez, e o `RemoveDuplicateNotificationJob` deixa só o último.
   def entregar(virada)
-    agente = Autonomia::PlanosDeAgente::NaConta.agente_do_modelo(@account, AGENTE)
-    meta = virada.merge('agente' => agente&.name)
+    meta = virada.merge('agente' => self.class.nome_do_agente(@account))
     @account.administrators.each do |pessoa|
-      Notification.create!(notification_type: TIPO, user: pessoa, account: @account, primary_actor: @plano, meta: meta)
+      Notification.create!(notification_type: self.class.tipo, user: pessoa, account: @account, primary_actor: @plano, meta: meta)
     end
   rescue StandardError
     Redis::Alfred.delete(chave_da_marca(virada))
@@ -94,6 +108,6 @@ class Autonomia::Insurance::AvisoDoPlano
   end
 
   def chave_da_marca(virada)
-    "autonomia:cotacao:aviso_do_plano:#{@plano.id}:#{virada['situacao']}:#{virada['dia']}"
+    "autonomia:#{self.class.marca}:aviso_do_plano:#{@plano.id}:#{virada['situacao']}:#{virada['dia']}"
   end
 end
