@@ -29,7 +29,7 @@ const handleChange = event => {
 </script>
 
 <template>
-  <div class="relative" :class="grande ? 'size-5' : 'w-4 h-4'">
+  <div class="relative isolate" :class="grande ? 'size-5' : 'w-4 h-4'">
     <input
       :checked="modelValue"
       :indeterminate="indeterminate"

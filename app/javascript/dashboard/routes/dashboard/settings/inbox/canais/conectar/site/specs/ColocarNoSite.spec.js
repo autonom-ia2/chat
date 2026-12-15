@@ -1,0 +1,376 @@
+import { mount, flushPromises } from '@vue/test-utils';
+import ColocarNoSite from '../ColocarNoSite.vue';
+import {
+  INTERVALO_DO_SINAL,
+  INTERVALO_LENTO_DO_SINAL,
+  JANELA_DO_SINAL,
+} from '../useSinalDoSite';
+import { criarLoja, global, destino } from '../../specs/apoio';
+
+// #3910 — Conectar, parte 2 do chat do site: o código chegar ao site. Uma ação principal (mandar pelo WhatsApp), nada
+// gira antes de mandar, e a tela consulta o sinal do chat (#3687): a cada 10 s com a aba à vista, por 15 minutos, de novo
+// ao voltar para a aba, e nada depois de sair. Visto no mesmo site, fica verde; em outro, pergunta.
+
+vi.mock('vue-i18n', async () => {
+  const { traduzir } = await import('../../specs/apoio');
+  return {
+    useI18n: () => ({ t: traduzir, locale: { value: 'pt_BR' } }),
+    I18nT: {
+      props: ['keypath'],
+      setup:
+        (props, { slots }) =>
+        () => [
+          traduzir(props.keypath, { titulo: '', fimDaPagina: '' }),
+          slots.titulo?.(),
+          slots.fimDaPagina?.(),
+        ],
+    },
+  };
+});
+
+const { rota, abrirEmail, copiar } = vi.hoisted(() => ({
+  rota: {
+    name: 'settings_inboxes_conectar',
+    params: { accountId: '7', inbox_id: '51' },
+    query: {},
+  },
+  abrirEmail: vi.fn(),
+  copiar: vi.fn(),
+}));
+vi.mock('vue-router', () => ({
+  useRoute: () => rota,
+  useRouter: () => ({ push: vi.fn(), replace: vi.fn() }),
+}));
+vi.mock('../../../adicionar/abrirEmail', () => ({
+  abrirEmail: endereco => abrirEmail(endereco),
+}));
+vi.mock('shared/helpers/clipboard', () => ({
+  copyTextToClipboard: texto => copiar(texto),
+}));
+
+const CODIGO = '<script>chat()</script>';
+const SITE = {
+  id: 51,
+  name: 'Loja',
+  channel_type: 'Channel::WebWidget',
+  website_url: 'https://lojaexemplo.com.br',
+  web_widget_script: CODIGO,
+};
+const agora = () => Math.floor(Date.now() / 1000);
+
+const sinal = vi.fn();
+const salvar = vi.fn();
+// Montada no documento, a tela ouve a troca de aba: cada teste desmonta as suas.
+let montadas = [];
+const montar = (inbox = SITE) => {
+  const wrapper = mount(ColocarNoSite, {
+    attachTo: document.body,
+    props: { inbox },
+    global: global(
+      criarLoja(
+        {},
+        {
+          'inboxes/atualizarSinalDoSite': (_contexto, id) => sinal(id),
+          'inboxes/updateInbox': (_contexto, dados) => salvar(dados),
+        }
+      )
+    ),
+  });
+  montadas.push(wrapper);
+  return wrapper;
+};
+
+let aba = 'visible';
+const mudarAba = estado => {
+  aba = estado;
+  document.dispatchEvent(new Event('visibilitychange'));
+};
+const abriuNoWhatsapp = () =>
+  decodeURIComponent(window.open.mock.calls.at(-1)[0].split('text=')[1]);
+
+beforeAll(() => {
+  Object.defineProperty(document, 'visibilityState', {
+    configurable: true,
+    get: () => aba,
+  });
+});
+beforeEach(() => {
+  aba = 'visible';
+  rota.query = {};
+  window.open = vi.fn();
+  sinal.mockReset().mockResolvedValue();
+  salvar.mockReset().mockResolvedValue();
+  copiar.mockReset().mockResolvedValue();
+  abrirEmail.mockReset();
+});
+afterEach(() => {
+  montadas.forEach(wrapper => wrapper.unmount());
+  montadas = [];
+  vi.useRealTimers();
+});
+
+describe('ColocarNoSite: mandar o código', () => {
+  it('começa com uma ação principal, sem espera, e manda pelo WhatsApp a mensagem com o código', async () => {
+    const wrapper = montar();
+    expect(wrapper.find('[data-mandar-pelo-whatsapp]').exists()).toBe(true);
+    expect(wrapper.find('[data-espera]').exists()).toBe(false);
+    expect(wrapper.find('[data-continuar]').exists()).toBe(false);
+
+    await wrapper.find('[data-mandar-pelo-whatsapp]').trigger('click');
+    const mensagem = abriuNoWhatsapp();
+    expect(mensagem).toContain(CODIGO);
+    expect(mensagem).toContain('Se o site já tiver outro chat, tire o antigo.');
+    expect(wrapper.find('[data-mandado]').text()).toContain(
+      'Mandado pelo WhatsApp'
+    );
+    expect(wrapper.find('[data-espera]').text()).toContain(
+      'O chat ainda não apareceu em lojaexemplo.com.br'
+    );
+    expect(destino(wrapper.find('[data-continuar]'))).toEqual({
+      name: 'settings_inboxes_quem_atende',
+      params: { accountId: '7', inbox_id: '51' },
+      query: { site: 'whatsapp' },
+    });
+  });
+
+  it('por e-mail: confere o endereço e abre o e-mail da pessoa com a mensagem', async () => {
+    const wrapper = montar();
+    await wrapper.find('[data-mandar-por-email]').trigger('click');
+    await wrapper.find('[data-email-de-quem] input').setValue('site@');
+    await wrapper.find('[data-modo-email]').trigger('submit');
+    expect(wrapper.find('[data-email-de-quem] [role="alert"]').exists()).toBe(
+      true
+    );
+    expect(abrirEmail).not.toHaveBeenCalled();
+
+    await wrapper
+      .find('[data-email-de-quem] input')
+      .setValue('site@lojaexemplo.com.br');
+    await wrapper.find('[data-modo-email]').trigger('submit');
+    expect(abrirEmail.mock.calls[0][0]).toContain(
+      'mailto:site@lojaexemplo.com.br?subject='
+    );
+    expect(wrapper.find('[data-mandado]').text()).toContain(
+      'Abrimos o seu e-mail para site@lojaexemplo.com.br'
+    );
+  });
+
+  it('copiar bloqueado: o aviso entra abaixo do botão e leva o código ao e-mail da própria pessoa', async () => {
+    copiar.mockRejectedValue(new Error('bloqueado'));
+    const rolou = vi.fn();
+    Element.prototype.scrollIntoView = rolou;
+    const wrapper = montar();
+    await wrapper.find('[data-copiar-codigo]').trigger('click');
+    await flushPromises();
+    const aviso = wrapper.find('[data-nao-copiou]');
+    expect(aviso.find('[role="alert"]').exists()).toBe(true);
+    expect(rolou).toHaveBeenCalled();
+    await wrapper.find('[data-mandar-para-mim]').trigger('click');
+    expect(abrirEmail.mock.calls[0][0]).toContain('mailto:?subject=');
+    await wrapper.find('[data-mostrar-codigo]').trigger('click');
+    expect(wrapper.find('[data-codigo-inteiro]').text()).toBe(CODIGO);
+  });
+
+  it('do Pronto, "Eu mesmo coloco" chega nos três passos', () => {
+    rota.query = { modo: 'eu' };
+    const wrapper = montar();
+    expect(wrapper.find('[data-tres-passos]').exists()).toBe(true);
+  });
+});
+
+describe('ColocarNoSite: o sinal do site', () => {
+  it('visto no mesmo site (www não conta): fica verde e leva a Quem atende', () => {
+    const wrapper = montar({
+      ...SITE,
+      site_last_seen_at: agora(),
+      site_last_seen_origin: 'https://www.lojaexemplo.com.br',
+    });
+    expect(wrapper.find('[data-apareceu]').exists()).toBe(true);
+    expect(destino(wrapper.find('[data-escolher-quem-atende]')).name).toBe(
+      'settings_inboxes_quem_atende'
+    );
+    expect(wrapper.find('[data-mandar-pelo-whatsapp]').exists()).toBe(false);
+  });
+
+  it('visto em outro endereço: "Sim" troca o endereço do canal; "Não" tira a pergunta', async () => {
+    const outro = {
+      ...SITE,
+      site_last_seen_at: agora(),
+      site_last_seen_origin: 'https://loja-teste.com.br',
+    };
+    const wrapper = montar(outro);
+    expect(wrapper.find('[data-outro-endereco]').text()).toContain(
+      'O chat apareceu em loja-teste.com.br'
+    );
+    await wrapper.find('[data-usar-outro-endereco]').trigger('click');
+    expect(salvar).toHaveBeenCalledWith({
+      id: 51,
+      formData: false,
+      channel: { website_url: 'https://loja-teste.com.br' },
+    });
+    await wrapper.find('[data-manter-endereco]').trigger('click');
+    expect(wrapper.find('[data-outro-endereco]').exists()).toBe(false);
+  });
+
+  it('consulta a cada 10 s com a aba à vista, passa a cada minuto depois de 15 e volta ao voltar para a aba', async () => {
+    vi.useFakeTimers();
+    const wrapper = montar();
+    expect(sinal).toHaveBeenCalledTimes(1);
+    expect(sinal).toHaveBeenCalledWith(51);
+    vi.advanceTimersByTime(INTERVALO_DO_SINAL * 3);
+    expect(sinal).toHaveBeenCalledTimes(4);
+
+    mudarAba('hidden');
+    vi.advanceTimersByTime(INTERVALO_DO_SINAL * 3);
+    expect(sinal).toHaveBeenCalledTimes(4);
+
+    mudarAba('visible');
+    expect(sinal).toHaveBeenCalledTimes(5);
+    vi.advanceTimersByTime(JANELA_DO_SINAL);
+    const depoisDaJanela = sinal.mock.calls.length;
+    // Depois da janela, a tela continua prometendo ficar verde sozinha: uma consulta por minuto.
+    vi.advanceTimersByTime(INTERVALO_LENTO_DO_SINAL - 1);
+    expect(sinal).toHaveBeenCalledTimes(depoisDaJanela);
+    vi.advanceTimersByTime(1);
+    expect(sinal).toHaveBeenCalledTimes(depoisDaJanela + 1);
+
+    mudarAba('visible');
+    expect(sinal).toHaveBeenCalledTimes(depoisDaJanela + 2);
+    vi.advanceTimersByTime(INTERVALO_DO_SINAL);
+    expect(sinal).toHaveBeenCalledTimes(depoisDaJanela + 3);
+    wrapper.unmount();
+    montadas = [];
+    vi.advanceTimersByTime(INTERVALO_LENTO_DO_SINAL * 2);
+    mudarAba('visible');
+    expect(sinal).toHaveBeenCalledTimes(depoisDaJanela + 3);
+  });
+
+  it('copiou e não achou onde colar: volta a mandar para alguém, com o WhatsApp na tela', async () => {
+    rota.query = { modo: 'eu' };
+    const wrapper = montar();
+    rota.query = {};
+    await wrapper.find('[data-copiar-o-codigo]').trigger('click');
+    await flushPromises();
+    await wrapper.find('[data-mandar-para-alguem]').trigger('click');
+    expect(wrapper.find('[data-mandar-pelo-whatsapp]').exists()).toBe(true);
+  });
+
+  it('trocar o endereço sem mudar o site não regrava o endereço guardado', async () => {
+    const wrapper = montar();
+    await wrapper.find('[data-trocar]').trigger('click');
+    await wrapper.find('[data-trocar-endereco]').trigger('submit');
+    await flushPromises();
+    expect(salvar).not.toHaveBeenCalled();
+    expect(wrapper.find('[data-trocar-endereco]').exists()).toBe(false);
+  });
+
+  it('trocar o endereço abre com o guardado inteiro: mudar a porta não muda o resto', async () => {
+    const wrapper = montar({
+      ...SITE,
+      website_url: 'http://www.lojaexemplo.com.br:8080',
+    });
+    await wrapper.find('[data-trocar]').trigger('click');
+    const campo = wrapper.find('[data-trocar-endereco] input');
+    expect(campo.element.value).toBe('http://www.lojaexemplo.com.br:8080');
+    await campo.setValue('http://www.lojaexemplo.com.br:8081');
+    await wrapper.find('[data-trocar-endereco]').trigger('submit');
+    await flushPromises();
+    expect(salvar).toHaveBeenCalledWith(
+      expect.objectContaining({
+        channel: { website_url: 'http://www.lojaexemplo.com.br:8081' },
+      })
+    );
+  });
+
+  it('com o chat no site, não consulta mais', () => {
+    vi.useFakeTimers();
+    montar({
+      ...SITE,
+      site_last_seen_at: agora(),
+      site_last_seen_origin: 'https://lojaexemplo.com.br',
+    });
+    vi.advanceTimersByTime(INTERVALO_DO_SINAL * 5);
+    expect(sinal).not.toHaveBeenCalled();
+  });
+
+  it('mandou, abriu o site e nada: diz o que conferir, sem acusar, e deixa seguir', async () => {
+    vi.useFakeTimers();
+    const wrapper = montar();
+    await wrapper.find('[data-mandar-pelo-whatsapp]').trigger('click');
+    mudarAba('hidden');
+    mudarAba('visible');
+    vi.advanceTimersByTime(30 * 1000);
+    await flushPromises();
+    expect(wrapper.find('[data-nao-apareceu]').text()).toContain(
+      'Ainda não vimos o chat em lojaexemplo.com.br'
+    );
+    await wrapper.find('[data-perguntar]').trigger('click');
+    expect(abriuNoWhatsapp()).toBe(
+      'Já colou o código do chat? Ainda não apareceu em lojaexemplo.com.br.'
+    );
+    expect(destino(wrapper.find('[data-pode-seguir]')).query).toEqual({
+      site: 'visto',
+    });
+    expect(destino(wrapper.find('[data-continuar]')).query).toEqual({
+      site: 'whatsapp',
+    });
+  });
+
+  it('longe da aba, a espera da conferência não corre', async () => {
+    vi.useFakeTimers();
+    const wrapper = montar();
+    await wrapper.find('[data-mandar-pelo-whatsapp]').trigger('click');
+    mudarAba('hidden');
+    mudarAba('visible');
+    vi.advanceTimersByTime(5 * 1000);
+    mudarAba('hidden');
+    vi.advanceTimersByTime(60 * 1000);
+    mudarAba('visible');
+    await flushPromises();
+    expect(wrapper.find('[data-nao-apareceu]').exists()).toBe(false);
+  });
+
+  it('volta do Pronto: lembra o que ela já fez, e o "mandar de novo" por e-mail abre o e-mail', async () => {
+    rota.query = { site: 'whatsapp' };
+    const doWhatsapp = montar();
+    expect(doWhatsapp.find('[data-mandado]').text()).toContain(
+      'Mandado pelo WhatsApp'
+    );
+    expect(destino(doWhatsapp.find('[data-continuar]')).query).toEqual({
+      site: 'whatsapp',
+    });
+    rota.query = { site: 'email' };
+    const doEmail = montar();
+    expect(doEmail.find('[data-modo-email]').exists()).toBe(true);
+    // Se o e-mail não abrir, o WhatsApp continua ali.
+    await doEmail.find('[data-voltar-ao-mandar]').trigger('click');
+    expect(doEmail.find('[data-mandar-pelo-whatsapp]').exists()).toBe(true);
+    // Sem mandar de novo, o que já tinha feito segue para o Pronto.
+    expect(destino(doEmail.find('[data-sem-pressa]')).query).toEqual({
+      site: 'email',
+    });
+  });
+});
+
+describe('ColocarNoSite: trocar o endereço', () => {
+  it('confere como na parte 1 e salva o endereço lido', async () => {
+    const wrapper = montar();
+    await wrapper.find('[data-trocar]').trigger('click');
+    const campo = wrapper.find('[data-trocar-endereco] input');
+    await campo.setValue('loja@gmail.com');
+    await wrapper.find('[data-trocar-endereco]').trigger('submit');
+    expect(salvar).not.toHaveBeenCalled();
+    expect(wrapper.find('[data-trocar-endereco] [role="alert"]').text()).toBe(
+      'Isso é um e-mail. Escreva o endereço do site, por exemplo lojaexemplo.com.br.'
+    );
+    await campo.setValue('www.lojanova.com.br/');
+    await wrapper.find('[data-trocar-endereco]').trigger('submit');
+    await flushPromises();
+    expect(salvar).toHaveBeenCalledWith({
+      id: 51,
+      formData: false,
+      channel: { website_url: 'https://www.lojanova.com.br' },
+    });
+    expect(wrapper.find('[data-trocar-endereco]').exists()).toBe(false);
+  });
+});

@@ -21,17 +21,21 @@ import PedirAjudaAEquipe from './PedirAjudaAEquipe.vue';
 import SemCanal from './SemCanal.vue';
 import { ROTAS, rotaDoPasso } from './jornada';
 import { esquecerLogin } from './email/emailDaJornada';
+import { ondeFoiVisto, vistoNoMesmoSite } from './site/enderecoDoSite';
+import { useSinalDoSite } from './site/useSinalDoSite';
 
 const { t } = useI18n();
 const route = useRoute();
 const router = useRouter();
 const store = useStore();
 const {
+  chave: chaveDoCanal,
   inboxId,
   comIa,
   caixa,
   oficial,
   email,
+  site,
   buscando,
   falhou,
   buscarCanais,
@@ -141,7 +145,27 @@ const canal = computed(() => nomeEEndereco(caixa.value));
 // #3793 PR 5: no e-mail, os textos falam do e-mail, não do número.
 // eslint-disable-next-line @intlify/vue-i18n/no-dynamic-keys
 const te = chave => t(`CONECTAR_EMAIL.QUEM.${chave}`);
+// #3910: no chat do site, os textos falam do site; o chat no ar (visto ou, pela pessoa, "estou vendo o botão") vira uma
+// linha, e o que falta colar vira o aviso, com o passo 1 marcado no trilho.
+// eslint-disable-next-line @intlify/vue-i18n/no-dynamic-keys
+const ts = (chave, valores) =>
+  // eslint-disable-next-line @intlify/vue-i18n/no-dynamic-keys
+  t(`CANAIS_DE_ATENDIMENTO.CONECTAR.SITE.QUEM.${chave}`, valores);
+const siteVisto = computed(() => site.value && vistoNoMesmoSite(caixa.value));
+const siteNoAr = computed(
+  () => siteVisto.value || (site.value && route.query.site === 'visto')
+);
+// Quem cuida do site pode colar o código com a pessoa nesta tela: a linha fica verde sozinha. Fora do site, nada consulta.
+useSinalDoSite(() => caixa.value?.id, {
+  chegou: () => !site.value || siteNoAr.value,
+});
+const pendentes = computed(() => {
+  if (site.value) return siteNoAr.value ? [] : [1];
+  return email.value || conexao.value === 'conectado' ? [] : [1];
+});
+
 const titulo = computed(() => {
+  if (site.value) return soEu.value ? ts('TITULO_SO_EU') : ts('TITULO');
   if (soEu.value) return email.value ? te('TITULO_SO_EU') : tk('TITULO_SO_EU');
   if (comIa.value) return tk('TITULO_IA');
   return email.value ? te('TITULO') : tk('TITULO');
@@ -149,6 +173,7 @@ const titulo = computed(() => {
 const apoio = computed(() => {
   // #3837: sozinha, o título e a linha da pessoa já dizem tudo; o apoio repetia.
   if (soEu.value) return '';
+  if (site.value) return ts('APOIO');
   if (email.value) return comIa.value ? te('APOIO_IA') : te('APOIO');
   return comIa.value ? tk('APOIO_IA') : tk('APOIO');
 });
@@ -191,9 +216,10 @@ const salvar = async () => {
     v-else
     :passo="2"
     :titulo="titulo"
+    :canal="chaveDoCanal"
     :oficial="oficial"
     :email="email"
-    :pendentes="email || conexao === 'conectado' ? [] : [1]"
+    :pendentes="pendentes"
   >
     <template #apoio>
       <p v-if="apoio">{{ apoio }}</p>
@@ -222,8 +248,38 @@ const salvar = async () => {
     >
       <!-- Sem a lista de pessoas, o aviso da conexão sai: ele fala em escolher a equipe, e aqui não dá. -->
       <!-- #3793 PR 5: o e-mail só chega aqui depois de entrar e conferir: está recebendo. -->
+      <p
+        v-if="carga !== 'falhou' && siteNoAr"
+        data-conexao="no-site"
+        role="status"
+        class="flex items-start gap-2 m-0 text-base text-n-slate-12"
+      >
+        <span
+          class="i-lucide-circle-check size-5 mt-0.5 shrink-0 text-n-teal-11"
+          aria-hidden="true"
+        />
+        <span class="flex flex-wrap gap-x-1.5">
+          <b class="font-semibold">{{ ts('NO_SITE') }}</b>
+          <template v-if="siteVisto">
+            <span aria-hidden="true" class="hidden sm:inline">{{
+              $t('CANAIS_DE_ATENDIMENTO.CONECTAR.SITE.SEPARADOR')
+            }}</span>
+            <span class="break-all text-n-slate-11">
+              {{ ts('VISTO_EM', { site: ondeFoiVisto(caixa) }) }}
+            </span>
+          </template>
+        </span>
+      </p>
       <AvisoDaJornada
-        v-if="carga !== 'falhou' && email"
+        v-else-if="carga !== 'falhou' && site"
+        data-conexao="falta-site"
+        tom="azul"
+        icone="i-lucide-globe"
+        :titulo="ts('FALTA_TITULO')"
+        :texto="ts('FALTA_TEXTO')"
+      />
+      <AvisoDaJornada
+        v-else-if="carga !== 'falhou' && email"
         data-conexao="conectou"
         tom="verde"
         :titulo="te('CONECTOU.TITULO')"

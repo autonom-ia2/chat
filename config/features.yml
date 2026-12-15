@@ -1729,3 +1729,12 @@
   display_name: Sort conversations by last message
   enabled: false
   column: feature_flags_ext_3
+# #3910 Conectar o chat do site: com a flag, Adicionar canal › Chat do site abre a jornada nova (só o endereço do site,
+# depois "Mande o código para quem cuida do site" pelo WhatsApp ou e-mail, a tela que fica verde sozinha quando o chat
+# aparece no site, e Quem atende e Pronto no desenho do WhatsApp, #3651). Desligada: o formulário de sempre. Sem
+# migration. Nasce desligada; ligar é decisão do Rodrigo, conta a conta, pela Orquestração. Posição 18 da
+# feature_flags_ext_3 (1 << 17 = 131072), depois da last_message_sort; a Orquestração confere a posição no merge.
+- name: conectar_site_novo
+  display_name: Canais › conectar o chat do site na jornada nova
+  enabled: false
+  column: feature_flags_ext_3

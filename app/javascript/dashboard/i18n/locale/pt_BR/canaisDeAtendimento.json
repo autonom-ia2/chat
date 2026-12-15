@@ -1010,6 +1010,184 @@
             "ITEM_5": "Confirme o número com o código que chega por SMS ou por ligação."
           }
         }
+      },
+      "SITE": {
+        "SEPARADOR": "·",
+        "TITULO": "Vamos colocar um chat no seu site",
+        "APOIO": "Leva uns dois minutos. Quem visitar o seu site fala com vocês por um botão no canto da tela.",
+        "PERGUNTA": "Qual é o endereço do seu site?",
+        "PERGUNTA_APOIO": "É onde o chat vai aparecer. Cor, saudação e perguntas você ajusta depois, vendo como fica.",
+        "ENDERECO": {
+          "ROTULO": "Endereço do seu site",
+          "EXEMPLO": "Ex.: lojaexemplo.com.br",
+          "AJUDA": "Do jeito que aparece no alto do navegador. Pode ser com ou sem www.",
+          "VAZIO": "Escreva o endereço do seu site, por exemplo lojaexemplo.com.br.",
+          "INVALIDO": "Esse endereço não parece de um site. Escreva como aparece no alto do navegador, por exemplo lojaexemplo.com.br.",
+          "EMAIL": "Isso é um e-mail. O seu site é {site}?",
+          "USAR": "Sim, usar {site}",
+          "EMAIL_GRATUITO": "Isso é um e-mail. Escreva o endereço do site, por exemplo lojaexemplo.com.br.",
+          "REDE_SOCIAL": "Isso é um perfil de rede social. O chat precisa do endereço do seu site, por exemplo lojaexemplo.com.br."
+        },
+        "NOME": {
+          "LINHA": "No alto do chat aparece",
+          "MUDAR": "Mudar",
+          "ROTULO": "Nome no alto do chat",
+          "AJUDA": "Quem visitar o site vê este nome ao abrir o chat.",
+          "FALTA": "Escreva o nome que aparece no alto do chat."
+        },
+        "CONTINUAR": "Continuar para o código",
+        "SEM_SITE": {
+          "BOTAO": "Ainda não tenho site",
+          "TITULO": "Sem site, o chat não tem onde aparecer",
+          "TEXTO": "Comece pelo WhatsApp: seus clientes já estão lá. Quando o site ficar pronto, volte aqui e coloque o chat em dois minutos.",
+          "TEXTO_COM_WHATSAPP": "Seus clientes já falam com vocês pelo WhatsApp. Quando o site ficar pronto, volte aqui e coloque o chat em dois minutos.",
+          "CONECTAR_WHATSAPP": "Escolher o WhatsApp",
+          "VOLTAR": "Voltar para os canais",
+          "TENHO_SITE": "Tenho site, sim"
+        },
+        "JA_TEM": {
+          "TITULO": "Você já começou a colocar o chat em {site}",
+          "TEXTO": "O chat deste site já está criado. Falta o código chegar ao site.",
+          "CONTINUAR": "Continuar de onde parei",
+          "TITULO_VISTO": "{site} já tem um chat funcionando",
+          "TEXTO_VISTO": "Quem visita o site já vê o chat. Não precisa criar outro.",
+          "ABRIR": "Abrir o chat que já existe",
+          "OUTRO": "Usar outro endereço"
+        },
+        "NAO_CRIOU": {
+          "TITULO": "Não deu para criar o chat agora",
+          "TEXTO": "O que você escreveu continua aqui. Pode ser a internet. Toque em Tentar de novo.",
+          "TEXTO_DE_NOVO": "Foi a segunda vez. O que você escreveu continua aqui. Toque em Tentar de novo ou peça ajuda ao nosso suporte.",
+          "TENTAR": "Tentar de novo"
+        },
+        "AJUDA": {
+          "ASSUNTO": "Ajuda para colocar o chat no site na conta {conta}",
+          "INTRO": "Olá! Preciso de ajuda para colocar o chat no meu site.",
+          "SITE": "Site: {site}",
+          "MOTIVO": {
+            "NAO_CRIOU": "não consegui criar o chat do site (tentei mais de uma vez)"
+          }
+        },
+        "CODIGO": {
+          "TITULO": "Agora, coloque o chat no seu site",
+          "APOIO": "O chat de {site} está criado. Falta o código chegar ao site.",
+          "MANDAR": {
+            "TITULO": "Mande o código para quem cuida do site",
+            "TEXTO": "A mensagem já vai pronta, com o código. A pessoa cola no site e o chat aparece no canto.",
+            "OU": "Ou:",
+            "COPIAR": "Copiar o código"
+          },
+          "EMAIL": {
+            "TITULO": "Mande o código por e-mail",
+            "TEXTO": "Vamos abrir o seu e-mail com a mensagem pronta. Depois é só tocar em Enviar.",
+            "VOLTAR": "Voltar",
+            "ESCONDER": "Esconder a mensagem"
+          },
+          "MANDADO": {
+            "WHATSAPP": "Mandado pelo WhatsApp",
+            "EMAIL": "Abrimos o seu e-mail para {destino}",
+            "EMAIL_SEM_DESTINO": "Abrimos o seu e-mail com o código",
+            "COPIADO": "Código copiado",
+            "NAO_ABRIU": "Não abriu?",
+            "MANDAR_DE_NOVO": "Mandar de novo",
+            "MENSAGEM_COPIADA": "Mensagem copiada"
+          },
+          "ESPERA": {
+            "TITULO": "O chat ainda não apareceu em {site}",
+            "TEXTO": "Quando quem cuida do site colar o código, esta tela fica verde sozinha. Não precisa esperar aqui.",
+            "TEXTO_EU": "Depois de colar, abra o site. Esta tela fica verde sozinha.",
+            "ABRIR_SITE": "Abrir meu site"
+          },
+          "CONTINUAR": "Continuar",
+          "RODAPE": {
+            "EU": "Você mesmo cuida do site? Ver como colocar",
+            "TROCAR": "Endereço errado? Trocar {site}",
+            "SEM_PRESSA": "Sem pressa? Continuar e colocar no site depois"
+          },
+          "EU": {
+            "TITULO": "Coloque o código no seu site",
+            "TEXTO": "Três passos, no painel onde você edita o site.",
+            "PASSO_1": "{titulo} no botão abaixo.",
+            "PASSO_2": "{titulo} (WordPress, Wix, Nuvemshop, Shopify ou outro) e procure onde colar um código em todas as páginas.",
+            "PASSO_3": "{titulo}, logo antes de {fimDaPagina}, salve e publique.",
+            "COPIAR": "Copiar o código",
+            "COPIADO": "Copiado",
+            "OUTRA_PESSOA": "Não achei onde colar: mandar para alguém",
+            "PASSO_1_TITULO": "Copie o código",
+            "PASSO_2_TITULO": "Abra o painel do seu site",
+            "PASSO_3_TITULO": "Cole no fim da página"
+          },
+          "NAO_COPIOU": {
+            "TITULO": "O navegador não deixou copiar",
+            "TEXTO": "Mande o código para o seu e-mail e copie de lá, no computador. O seu e-mail abre com a mensagem pronta, endereçada a você.",
+            "PARA_MIM": "Mandar para o meu e-mail",
+            "MOSTRAR": "Mostrar o código",
+            "ROTULO_DO_CODIGO": "O código do chat",
+            "ABRIU": "Abrimos o seu e-mail com o código, endereçado a você. Não abriu? Toque em Mostrar o código."
+          },
+          "APARECEU": {
+            "TITULO": "O chat já está no seu site!",
+            "APOIO": "Visto agora em {site}.",
+            "AVISO": "Agora, escolha quem vai responder",
+            "TEXTO": "Quem visitar o site já vê o botão do chat no canto. As conversas chegam no menu Conversas.",
+            "BOTAO": "Escolher quem atende"
+          },
+          "OUTRO": {
+            "TITULO": "O chat apareceu em {outro}. Esse é o seu site?",
+            "TEXTO": "Você tinha escrito {site}.",
+            "SIM": "Sim, é esse",
+            "NAO": "Não, é {site}",
+            "NAO_SALVOU": "Não deu para trocar o endereço agora. Toque em Sim, é esse de novo."
+          },
+          "NAO_APARECEU": {
+            "TITULO": "Ainda não vimos o chat em {site}",
+            "TEXTO": "Quem cuida do site já colou o código? Se ainda não, é só esperar: esta tela muda sozinha. Se a pessoa já colou, espere alguns minutos e abra o site de novo.",
+            "TEXTO_EU": "Confira se salvou e publicou o site depois de colar o código. Depois, espere alguns minutos e abra o site de novo.",
+            "PERGUNTAR": "Perguntar a quem cuida do site",
+            "PERGUNTA": "Já colou o código do chat? Ainda não apareceu em {site}.",
+            "ABRIR_DE_NOVO": "Abrir meu site de novo",
+            "VENDO": "Está vendo o botão do chat no seu site?",
+            "PODE_SEGUIR": "Então pode seguir",
+            "SEM_ESPERAR": "Continuar sem esperar",
+            "SEM_ESPERAR_AJUDA": "Esta tela e a do canal avisam quando o chat aparecer."
+          },
+          "TROCAR": {
+            "SALVAR": "Salvar o endereço",
+            "CANCELAR": "Cancelar",
+            "NAO_SALVOU": "Não deu para salvar o endereço agora. Toque em Salvar o endereço de novo."
+          }
+        },
+        "QUEM": {
+          "TITULO": "Quem vai atender as conversas do site?",
+          "TITULO_SO_EU": "Por enquanto, você atende pelo chat do site",
+          "APOIO": "As pessoas que você marcar recebem as conversas que chegam pelo site.",
+          "NO_SITE": "Chat no site",
+          "VISTO_EM": "visto em {site}",
+          "FALTA_TITULO": "O chat ainda não apareceu no site",
+          "FALTA_TEXTO": "Pode escolher a equipe agora. Quando o código for colado, o chat aparece sozinho."
+        },
+        "PRONTO": {
+          "TITULO": "Pronto! O chat está no seu site",
+          "APOIO": "Quem visitar o seu site já pode falar com vocês. As conversas do site chegam no menu Conversas.",
+          "TITULO_MANDOU": "Quase lá: agora é com quem cuida do site",
+          "APOIO_MANDOU": "Você mandou o código pelo WhatsApp. Quando a pessoa colar, o chat aparece sozinho.",
+          "TITULO_FALTA": "Quase lá: falta o código chegar ao site",
+          "APOIO_FALTA": "Está tudo criado. Só falta colar o código no site.",
+          "FALTA_AVISO": "O código ainda não foi para o site",
+          "FALTA_TEXTO": "Mande para quem cuida do site, ou cole você mesmo. A tela do canal fica verde sozinha quando o chat aparecer.",
+          "MANDAR": "Mandar pelo WhatsApp",
+          "EU_MESMO": "Eu mesmo coloco",
+          "SITE_VISTO": "Chat visto no site",
+          "SITE_MANDADO_WHATSAPP": "Código mandado pelo WhatsApp · esperando ser colado",
+          "SITE_MANDADO_EMAIL": "Código mandado por e-mail · esperando ser colado",
+          "SITE_CRIADO": "Chat criado",
+          "MANDAR_DE_NOVO": "Mandar de novo",
+          "QUEM": "Quem atende",
+          "SE_QUISER": "Se quiser",
+          "TESTAR": "Testar: abra o seu site e mande um oi pelo chat",
+          "APARENCIA": "Deixar o chat com a cara da sua empresa (cor, saudação, perguntas)",
+          "APOIO_MANDOU_EMAIL": "Você mandou o código por e-mail. Quando a pessoa colar, o chat aparece sozinho."
+        }
       }
     },
     "CANAL": {
@@ -1280,7 +1458,7 @@
           "EMAIL_EXEMPLO": "site{'@'}suaempresa.com.br",
           "EMAIL_INVALIDO": "Esse e-mail não parece completo. Confira e toque em Abrir o e-mail.",
           "ASSUNTO": "Código do chat para o site da {empresa}",
-          "MENSAGEM": "Oi! Para o chat da {empresa} aparecer no site {site}, cole o código abaixo no site, logo antes de {fimDaPagina}, em todas as páginas:\n\n{codigo}\n\nDepois, abra o site e veja se o botão do chat aparece no canto. Qualquer dúvida, é só me responder.",
+          "MENSAGEM": "Oi! Para o chat da {empresa} aparecer no site {site}, cole o código abaixo no site, logo antes de {fimDaPagina}, em todas as páginas. Se o site já tiver outro chat, tire o antigo.\n\n{codigo}\n\nDepois, abra o site e veja se o botão do chat aparece no canto. Qualquer dúvida, é só me responder.",
           "ABRIR_EMAIL": "Abrir o e-mail",
           "ABRIU_EMAIL": "Abrimos o seu e-mail com a mensagem para {destino}. Falta só tocar em Enviar por lá.",
           "ABRIU_WHATSAPP": "Abrimos o seu WhatsApp com a mensagem pronta. Escolha quem cuida do site e toque em Enviar.",
@@ -1777,6 +1955,12 @@
     "CANAL_SUMIU": {
       "TITULO": "Esse canal não existe mais",
       "TEXTO": "Ele pode ter sido apagado. Aqui estão os seus canais."
+    },
+    "SO_VER_ADICIONAR": {
+      "TITULO": "Adicionar ou conectar canais é com quem administra os canais",
+      "TEXTO": "Você pode ver os canais, mas não adicionar. Peça a {nomes}: quem administra conecta o canal e deixa tudo pronto.",
+      "TEXTO_SEM_NOMES": "Você pode ver os canais, mas não adicionar. Peça a quem administra a conta: essa pessoa conecta o canal e deixa tudo pronto.",
+      "FECHAR": "Fechar o aviso"
     }
   }
 }

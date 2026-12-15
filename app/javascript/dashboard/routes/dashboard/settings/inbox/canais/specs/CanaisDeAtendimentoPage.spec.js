@@ -211,6 +211,31 @@ describe('CanaisDeAtendimentoPage', () => {
     expect(replace).toHaveBeenCalledWith({ query: { outra: '1' } });
   });
 
+  // #3910: quem só vê os canais e abriu um endereço de adicionar ou conectar chega aqui e lê a quem pedir.
+  it('só ver, vindo de um endereço da jornada: o aviso diz a quem pedir e fecha no X', async () => {
+    estado.funcao = 9;
+    estado.permissoes = ['inbox_view'];
+    estado.pessoas = [
+      { id: 1, role: 'administrator', available_name: 'Ana Souza' },
+    ];
+    rota.query = { aviso: 'so-ver' };
+    const wrapper = await montar();
+    rota.query = {};
+    expect(wrapper.find('[data-so-ver]').text()).toContain(
+      'Peça a Ana Souza: quem administra conecta o canal'
+    );
+    expect(replace).toHaveBeenCalledWith({ query: {} });
+    await wrapper.find('[data-fechar-so-ver]').trigger('click');
+    expect(wrapper.find('[data-so-ver]').exists()).toBe(false);
+  });
+
+  it('quem pode adicionar não vê o aviso de só ver', async () => {
+    rota.query = { aviso: 'so-ver' };
+    const wrapper = await montar();
+    rota.query = {};
+    expect(wrapper.find('[data-so-ver]').exists()).toBe(false);
+  });
+
   it('tudo funcionando: o topo diz só isso e o Adicionar canal é a ação principal', async () => {
     estado.caixas = [OK, EMAIL];
     const wrapper = await montar();
