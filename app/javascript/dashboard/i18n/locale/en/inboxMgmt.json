@@ -521,16 +521,6 @@
           "SUCCESS_FALLBACK": "WhatsApp Business Account has been successfully configured",
           "MANUAL_FALLBACK": "If your number is already connected to the WhatsApp Business Platform (API), or if you’re a tech provider onboarding your own number, please use the {link} flow",
           "MANUAL_LINK_TEXT": "manual setup flow",
-          "ACCESS_REQUEST": {
-            "TITLE": "Quick setup with Meta",
-            "DESCRIPTION": "Connect a new number or an existing number from the WhatsApp Business app without manual configuration. Tell us what your business does and how you’ll use WhatsApp to enable this option.",
-            "BUTTON": "Request access",
-            "FORM_DESCRIPTION": "Tell us about your business and how you plan to use WhatsApp. Submit your use case to enable quick setup for your account.",
-            "USE_CASE_LABEL": "Business use case",
-            "USE_CASE_PLACEHOLDER": "For example, we sell home furnishings and use WhatsApp to answer product questions and help customers with their orders.",
-            "SUBMIT": "Submit",
-            "ERROR": "We couldn’t enable access. Please try again."
-          },
           "RESTRICTED_WARNING": "WhatsApp Embedded Signup is temporarily unavailable due to an API-level issue on Meta’s side, not a problem with Chatwoot. You can use manual setup for eligible Cloud API numbers. We’re working closely with Meta to resolve it as quickly as possible.",
           "STATUS_LINK": "View status updates",
           "CALLING_ENABLE_FAILED": "Your WhatsApp inbox is ready, but voice calling couldn't be turned on — this number isn't enrolled in the WhatsApp Business Calling API yet. Reach out to Meta or your WhatsApp Business Solution Provider to onboard it, then turn calling on from the inbox's Calls settings.",
@@ -764,7 +754,8 @@
           },
           "VOICE": {
             "TITLE": "Voice",
-            "DESCRIPTION": "Integrate with Twilio Voice"
+            "DESCRIPTION": "Connect your phone number",
+            "NOT_ENABLED": "Voice is not enabled for this account."
           }
         }
       },
@@ -1221,7 +1212,10 @@
         "WHATSAPP_ENABLE_HELP": "Customers can call this number from WhatsApp. Agents answer in the browser, which needs microphone access.",
         "META_ON": "Calling on at Meta",
         "META_HELP": "Calls ring on this WhatsApp number",
-        "TURN_OFF": "Turn off calling"
+        "TURN_OFF": "Turn off calling",
+        "WHATSAPP": "WhatsApp calling",
+        "WHATSAPP_HELP": "Make and receive WhatsApp calls from this inbox. Agents need microphone access.",
+        "WHATSAPP_ACCEPT_INCOMING": "Accept incoming calls"
       },
       "INCOMING": {
         "TITLE": "When a call comes in",
@@ -1247,7 +1241,12 @@
         "WAIT": "Wait",
         "THEN": "then play the message and hang up",
         "MESSAGE": "Missed-call message",
-        "MESSAGE_HELP": "Read out to the caller."
+        "MESSAGE_HELP": "Read out to the caller.",
+        "WHATSAPP_DESCRIPTION": "When a call ends without being answered, including when no agent is available.",
+        "WHATSAPP_SEND": "Send a WhatsApp message",
+        "WHATSAPP_SEND_HELP": "Sent after each missed call, in the call's conversation, so the caller can reply there.",
+        "WHATSAPP_PLACEHOLDER": "Sorry we missed your call. Reply here and we'll get back to you as soon as we can.",
+        "WHATSAPP_MESSAGE_HELP": "Leave empty to send the text shown. Only sent within WhatsApp's 24-hour messaging window."
       },
       "OUT_OF_HOURS": {
         "TITLE": "Outside business hours",
@@ -1289,13 +1288,16 @@
       "CALLING_CUSTOMERS": {
         "TITLE": "Calling customers",
         "DESCRIPTION": "WhatsApp needs the customer's permission before you call them.",
+        "CALLBACK_PERMISSION": "Ask callers for permission to call back",
+        "CALLBACK_PERMISSION_HELP": "After a customer calls, WhatsApp asks if you can call them back. If they allow it, agents can call them without sending a permission request.",
         "PERMISSION_MESSAGE": "Permission request message",
         "PERMISSION_PLACEHOLDER": "We would like to call you regarding your conversation.",
         "PERMISSION_HELP": "Sent when an agent calls a customer who hasn't allowed calls yet. Leave empty to use the default."
       }
     },
     "WHATSAPP_CALLING": {
-      "ENABLE_FAILED": "Voice calling couldn't be turned on for this number — it isn't enrolled in the WhatsApp Business Calling API yet. Reach out to Meta or your WhatsApp Business Solution Provider to onboard it, then try again."
+      "ENABLE_FAILED": "WhatsApp hasn't released calls for this number yet. In the inbox's Calls tab you can follow the request and see what's missing.",
+      "ENABLE_SUCCESS": "Done: calls are on. Your customers can now call this number."
     },
     "CHANNEL_PREFERENCES": "Channel Preferences",
     "WIDGET_FEATURES": "Widget features",
@@ -1601,6 +1603,54 @@
         "EXPECTED_URL": "Expected URL",
         "COPY_URL": "Copy webhook URL",
         "COPY_SUCCESS": "Webhook URL copied to clipboard"
+      },
+      "CALLING": {
+        "TITLE": "WhatsApp calling",
+        "DESCRIPTION": "Checks that Meta has this number set up to make and receive calls through this inbox.",
+        "UNVERIFIED_HINT": "WhatsApp didn't answer this check right now. We'll check again on our own.",
+        "STATUSES": {
+          "ENABLED": "Enabled",
+          "DISABLED": "Disabled",
+          "CONFIGURED": "Configured",
+          "MISSING": "Missing",
+          "ELIGIBLE": "No restrictions",
+          "RESTRICTED": "Restricted",
+          "UNVERIFIED": "Unable to verify"
+        },
+        "META_STATUS": {
+          "LABEL": "Calling at Meta",
+          "DISABLED_HINT": "Calling is turned off for this number at Meta, so customers can't call it and agents can't place calls.",
+          "FIX_BUTTON": "Enable calling at Meta"
+        },
+        "WEBHOOK_SUBSCRIPTION": {
+          "LABEL": "Call webhook subscription",
+          "APP_NOT_SUBSCRIBED": "WhatsApp stopped sending this number's calls and messages here. Tap Start receiving again to fix it.",
+          "CALLS_FIELD_MISSING": "Calls need an adjustment on our side to reach the panel. Our team takes care of it.",
+          "REGISTER_BUTTON": "Start receiving again"
+        },
+        "ELIGIBILITY": {
+          "LABEL": "Calling eligibility",
+          "RESTRICTED_BUSINESS_INITIATED_CALLING": "Meta has paused outgoing calls and call permission requests until {date} because too many customers blocked or reported calls. It lifts on its own.",
+          "RESTRICTED_USER_INITIATED_CALLING": "Meta has paused incoming calls and hidden the call button until {date} because too many customers blocked or reported calls. It lifts on its own."
+        },
+        "CHECK_NOW": "Check now",
+        "ASK_FOR_HELP": "Ask for help",
+        "SHOW_DETAILS": "See details",
+        "HIDE_DETAILS": "Hide details",
+        "SUMMARY": {
+          "OK": "Calls are working: customers can call you and your team can call them.",
+          "NO_ANSWER": "WhatsApp didn't answer right now. We'll check again on our own.",
+          "PARTIAL": "WhatsApp didn't answer part of the check. We'll check again on our own.",
+          "DISABLED": "Calls are off for this number. Once you turn them on, your customers see the call button on WhatsApp.",
+          "PAUSED": "WhatsApp paused calls until {date}. They come back on their own.",
+          "PAUSED_NO_DATE": "WhatsApp paused calls for this number for a few days. They come back on their own.",
+          "NOT_ARRIVING": "WhatsApp stopped sending this number's calls here. Tap Start receiving again.",
+          "NEEDS_OUR_TEAM": "Calls don't reach the panel yet. This adjustment is on our team: tap Ask for help and we'll sort it out.",
+          "REFUSED": "WhatsApp hasn't released calls for this number yet. This step is on our team: tap Ask for help.",
+          "NO_ANSWER_GAVE_UP": "WhatsApp still isn't answering. Tap Check now in a little while. If nothing changes, tap Ask for help.",
+          "RETRYING": "WhatsApp hasn't released calls yet. We'll ask again on our own at {time}; there's nothing for you to do."
+        },
+        "DATE_AT": "{day} at {time}"
       }
     },
     "SETTINGS": "Settings",
@@ -1900,6 +1950,11 @@
       }
     },
     "CSAT": {
+      "RESPONSE_WINDOW": {
+        "LABEL": "Survey response window (days)",
+        "DESCRIPTION": "Customers can submit or change their rating within this many days after the survey is sent. Changes also apply to surveys already sent.",
+        "ERROR": "Enter a whole number of days greater than zero."
+      },
       "TITLE": "Enable CSAT",
       "SUBTITLE": "Automatically trigger CSAT surveys at the end of conversations to understand how customers feel about their support experience. Track satisfaction trends and identify areas for improvement over time.",
       "DISPLAY_TYPE": {
@@ -1968,7 +2023,8 @@
       "API": {
         "SUCCESS_MESSAGE": "CSAT settings updated successfully",
         "ERROR_MESSAGE": "We couldn't update CSAT settings. Please try again later."
-      }
+      },
+      "MORE_OPTIONS": "More options"
     },
     "BUSINESS_HOURS": {
       "TITLE": "Set your availability",
@@ -2343,7 +2399,11 @@
       "COPIADO": "Copied",
       "NAO_COPIOU": "Could not copy. Write down the address on the screen and send the email to it.",
       "BOTAO": "Ask for help by email",
-      "DEPOIS_DO_TOQUE": "We opened your email with the message ready. Just tap Send. Nothing opened? Copy the address below and write the number {numero} in your email."
+      "DEPOIS_DO_TOQUE": "We opened your email with the message ready. Just tap Send. Nothing opened? Copy the address below and write the number {numero} in your email.",
+      "ASSUNTO_LIGACOES": "Turn on WhatsApp calls for number {numero} (account {conta})",
+      "INTRO_LIGACOES": "Hi! I need help so WhatsApp calls reach the panel.",
+      "CASO_LIGACOES": "What the screen says: calls need an adjustment by your team.",
+      "CASO_LIGACOES_RECUSA": "I need help: WhatsApp didn't release calls for this number when I tapped Turn on calls."
     }
   }
 }

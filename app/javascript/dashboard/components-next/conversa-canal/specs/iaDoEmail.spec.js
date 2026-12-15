@@ -1,3 +1,4 @@
+/* eslint-disable vue/one-component-per-file -- o embrulho do composable e o editor de mentira vivem no teste */
 // #1872 — o ✨ do e-mail com a IA do cliente (copiloto da Autonom.ia), nunca o Captain.
 import { defineComponent, h, nextTick, ref } from 'vue';
 import { flushPromises, mount } from '@vue/test-utils';
@@ -326,6 +327,19 @@ describe('pedir, aceitar e descartar', () => {
     ia.setContentReady();
     expect(ia.accept()).toBe('Olá, tudo certo.\n\n--\n\nAna');
     expect(ia.isActive.value).toBe(false);
+  });
+
+  // #3617: a ação cujo texto entrou no editor vai para a métrica do envio, como no useCopilotReply (#16800).
+  it('aceitar guarda a ação usada (acceptedAction)', async () => {
+    estado.api.runText.mockReturnValue(
+      resposta({ text: 'Melhor', available: true })
+    );
+    const ia = usar();
+    await ia.execute('improve', 'texto meu');
+    expect(ia.acceptedAction.value).toBeNull();
+    ia.setContentReady();
+    ia.accept();
+    expect(ia.acceptedAction.value).toBe('improve');
   });
 
   it('sem texto, avisa para escrever antes', async () => {

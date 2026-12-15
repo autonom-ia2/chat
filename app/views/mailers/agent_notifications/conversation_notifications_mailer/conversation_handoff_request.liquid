@@ -1,4 +1,4 @@
-<p>Hi {{user.available_name}},</p>
+<p>Hi {{ user.available_name | escape }},</p>
 
 <p>A customer is asking for a human in this conversation. The AI is holding the line until you pick it up.</p>
 
@@ -8,7 +8,7 @@
       {% if chat_message.sender == user.available_name %}
         You
       {% else %}
-        {{chat_message.sender}}
+        {{ chat_message.sender | escape }}
       {% endif %}
     </h4>
   </div>

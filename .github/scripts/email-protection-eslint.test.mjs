@@ -57,6 +57,17 @@ test('checks each standalone app against its own catalog only', () => {
     },
   ]);
 });
+test('checks a shared file only the widget renders against the widget catalog', () => {
+  const [widget] = localeConfig(['widget']).overrides;
+  assert.deepEqual(widget.files, [
+    'app/javascript/widget/**',
+    'app/javascript/shared/components/CustomerSatisfaction.vue',
+  ]);
+  assert.equal(
+    widget.settings['vue-i18n'].localeDir,
+    './app/javascript/widget/i18n/locale/en.json'
+  );
+});
 test('finds the standalone apps that carry their own catalog', () => {
   const apps = standaloneApps();
   assert.ok(apps.includes('public_booking_v2'));

@@ -13,6 +13,7 @@
       "REPLIED_BELOW": "Customer replied below"
     },
     "SELECT_A_CONVERSATION": "Please select a conversation from left pane",
+    "SELECT_OR_ASK_COPILOT": "Select a conversation, or ask Copilot",
     "CSAT_REPLY_MESSAGE": "Please rate the conversation",
     "404": "Sorry, we cannot find the conversation. Please try again",
     "SWITCH_VIEW_LAYOUT": "Switch the layout",
@@ -173,6 +174,8 @@
       "SNOOZED_UNTIL_NEXT_WEEK": "Snoozed until next week",
       "SNOOZED_UNTIL_NEXT_REPLY": "Snoozed until next reply",
       "WHATSAPP_CALL": "Start WhatsApp call",
+      "WHATSAPP_CALL_CAN_CALL_BACK": "Can call back",
+      "WHATSAPP_CALL_CAN_CALL_BACK_UNTIL": "Can call back until {date}",
       "WHATSAPP_CALL_FAILED": "Could not start the WhatsApp call.",
       "VOICE_CALL": "Start call",
       "VOICE_CALL_FAILED": "Could not start the call.",
@@ -191,7 +194,11 @@
         "RT": "RT {status}",
         "MISSED": "missed",
         "DUE": "due"
-      }
+      },
+      "WHATSAPP_CALL_ASK_TITLE": "Ask to call?",
+      "WHATSAPP_CALL_ASK_DESCRIPTION": "If the customer hasn't received it yet, they get a request on WhatsApp to accept your call. Once they accept, you call from here.",
+      "WHATSAPP_CALL_ASK_CONFIRM": "Send request",
+      "WHATSAPP_CALL_ASK_CANCEL": "Not now"
     },
     "RESOLVE_DROPDOWN": {
       "MARK_PENDING": "Mark as pending",
@@ -223,16 +230,7 @@
         "ACTION_COUNT": "1 action | {count} actions"
       },
       "MENTION": {
-        "SEARCH_PLACEHOLDER": "Search agents and teams",
-        "FILTER": {
-          "ALL": "All"
-        },
-        "AVAILABILITY": "Availability",
-        "ROLE": "Role",
-        "AUTO_ASSIGN": "Auto assign",
-        "ENABLED": "Enabled",
-        "DISABLED": "Disabled",
-        "YOU_ARE_A_MEMBER": "You are a member of this team"
+        "SEARCH_PLACEHOLDER": "Search agents and teams"
       }
     },
     "CUSTOM_SNOOZE": {
@@ -457,7 +455,9 @@
       "ON_HOLD": "On hold",
       "HOLD_FAILED": "Couldn't update the hold. Please try again.",
       "VIEW_CHAT_HISTORY": "View chat history",
-      "GO_TO_CONVERSATION": "Go to conversation thread"
+      "GO_TO_CONVERSATION": "Go to conversation thread",
+      "HOLD": "Hold",
+      "RESUME": "Resume"
     },
     "SO_LEITURA": {
       "TEXTO": "You can read this conversation, but not reply. To reply, ask whoever manages your team.",
@@ -550,11 +550,13 @@
         "PAID": "Paid",
         "PARTIALLY_REFUNDED": "Partially Refunded",
         "REFUNDED": "Refunded",
-        "VOIDED": "Voided"
+        "VOIDED": "Voided",
+        "EXPIRED": "Expired"
       },
       "FULFILLMENT_STATUS": {
         "FULFILLED": "Fulfilled",
         "PARTIALLY_FULFILLED": "Partially Fulfilled",
+        "RESTOCKED": "Restocked",
         "UNFULFILLED": "Unfulfilled"
       }
     }

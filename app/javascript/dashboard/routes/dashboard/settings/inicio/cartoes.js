@@ -12,10 +12,13 @@
 //
 // O que saiu daqui por redundância (decisão do Rodrigo, 15/10): Prospecção (fica em Prospecção ›
 // Configurações), Modelos (Campanhas › Modelos WhatsApp) e Cobrança (coberta por Plano e faturas).
+// Upgrade 4.20.3 (#3617): o Copilot do upstream é do Captain, que a plataforma não usa; o copiloto da conversa é o
+// nosso (Autonomia::Copilot). Fica fora da página para não virar cartão solto em "Outros".
 export const SAIRAM_DAS_CONFIGURACOES = [
   'Settings Prospecting',
   'Settings Templates',
   'Settings Billing',
+  'Settings Copilot',
 ];
 
 export const GRUPOS_DE_CARTOES = [
