@@ -22,6 +22,13 @@ describe Messages::Instagram::MessageBuilder do
     # The second connection needs to see the conversation before the builder starts.
     self.use_transactional_tests = false
 
+    # Sem a transação, apagar a conta não apaga as auditorias das caixas, e outros arquivos contam a tabela inteira.
+    around do |example|
+      ultima_auditoria = Audited::Audit.maximum(:id).to_i
+      example.run
+      Audited::Audit.where('id > ?', ultima_auditoria).delete_all
+    end
+
     let(:conversation) { create(:conversation, account: account, inbox: instagram_inbox) }
     let(:other_connection) { Conversation.connection_pool.checkout }
 

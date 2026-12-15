@@ -13,6 +13,18 @@ RSpec.describe Autonomia::Prospecting::Config do
 
       expect(described_class.enabled?(account.reload)).to be true
     end
+
+    # #3912: o plano também abre a Prospecção, sem a marca (o super admin começou o plano, ou a oferta no PR 2).
+    it 'abre com um plano da Prospecção, sem a marca' do
+      Autonomia::PlanosDeAgente.comecar!(account: account, agente: 'prospeccao', origem: 'super_admin', gratis_desde: Time.current)
+
+      expect(described_class.marca?(account)).to be false
+      expect(described_class.enabled?(account)).to be true
+    end
+
+    it 'sem conta, fechada' do
+      expect(described_class.enabled?(nil)).to be false
+    end
   end
 
   describe '.enable_for!' do
