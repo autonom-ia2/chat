@@ -85,7 +85,7 @@ const isOutgoing = computed(
 const isWhatsapp = computed(
   () => props.call?.provider === VOICE_CALL_PROVIDERS.WHATSAPP
 );
-// A muted Twilio call plays hold music to the caller, who the agent still hears
+// A muted call plays hold music to the caller, who the agent still hears
 const isOnHold = computed(() => isOngoing.value && !!props.call?.onHold);
 // A Twilio caller can be held only once connected; an outbound call still rings before that
 const canMute = computed(
@@ -146,7 +146,9 @@ const channelIcon = computed(() =>
         </div>
 
         <!-- Caller location (city, country) or fallback to channel + inbox name -->
-        <div class="flex items-center gap-1.5 min-w-0 flex-1">
+        <!-- Fork (#3617): em espera o estado é longo; a caixa sai da linha para o estado caber no celular. -->
+        <div v-if="isOnHold" class="flex-1" />
+        <div v-else class="flex items-center gap-1.5 min-w-0 flex-1">
           <span
             v-if="callInfo.hasLocation && callInfo.countryFlag"
             class="text-sm leading-none shrink-0"
@@ -219,7 +221,7 @@ const channelIcon = computed(() =>
 
         <!-- Actions -->
         <div class="flex items-center gap-2 shrink-0">
-          <!-- Mute toggle: WhatsApp mutes the mic, Twilio also plays hold music to the caller -->
+          <!-- Mute toggle: holds the caller with music while the agent still hears them -->
           <NextButton
             v-if="canMute"
             v-tooltip.top="
@@ -227,12 +229,16 @@ const channelIcon = computed(() =>
                 ? $t('CONVERSATION.VOICE_WIDGET.UNMUTE')
                 : $t('CONVERSATION.VOICE_WIDGET.MUTE')
             "
-            :icon="
-              isMuted ? 'i-ph-microphone-slash-bold' : 'i-ph-microphone-bold'
+            :icon="isMuted ? 'i-ph-play-bold' : 'i-ph-pause-bold'"
+            :label="
+              isMuted
+                ? $t('CONVERSATION.VOICE_WIDGET.RESUME')
+                : $t('CONVERSATION.VOICE_WIDGET.HOLD')
             "
-            :variant="isMuted ? 'solid' : 'faded'"
+            :aria-pressed="isMuted ? 'true' : 'false'"
+            variant="solid"
             :color="isMuted ? 'amber' : 'teal'"
-            class="!rounded-full"
+            class="!rounded-full min-h-11"
             @click="$emit('toggleMute')"
           />
 
@@ -240,9 +246,10 @@ const channelIcon = computed(() =>
           <NextButton
             v-if="isIncoming"
             v-tooltip.top="$t('CONVERSATION.VOICE_WIDGET.JOIN_CALL')"
+            :aria-label="$t('CONVERSATION.VOICE_WIDGET.JOIN_CALL')"
             icon="i-ph-phone-bold"
             teal
-            class="!rounded-full"
+            class="!rounded-full min-h-11 min-w-11"
             @click="$emit('accept')"
           />
 
@@ -256,7 +263,7 @@ const channelIcon = computed(() =>
             icon="i-ph-dots-nine-bold"
             :variant="isKeypadOpen ? 'solid' : 'faded'"
             color="teal"
-            class="!rounded-full"
+            class="!rounded-full min-h-11 min-w-11"
             aria-controls="voice-call-keypad"
             :aria-expanded="isKeypadOpen"
             :aria-label="
@@ -275,9 +282,14 @@ const channelIcon = computed(() =>
                 ? $t('CONVERSATION.VOICE_WIDGET.END_CALL')
                 : $t('CONVERSATION.VOICE_WIDGET.REJECT_CALL')
             "
+            :aria-label="
+              isOngoing
+                ? $t('CONVERSATION.VOICE_WIDGET.END_CALL')
+                : $t('CONVERSATION.VOICE_WIDGET.REJECT_CALL')
+            "
             icon="i-ph-phone-bold"
             ruby
-            class="!rounded-full rotate-[135deg]"
+            class="!rounded-full rotate-[135deg] min-h-11 min-w-11"
             @click="isOngoing ? $emit('end') : $emit('reject')"
           />
         </div>

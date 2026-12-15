@@ -1,3 +1,4 @@
+import { reactive } from 'vue';
 import { mount, flushPromises } from '@vue/test-utils';
 import ConectarSite from '../ConectarSite.vue';
 import ConectarSitePorta from '../ConectarSitePorta.vue';
@@ -29,8 +30,12 @@ vi.mock('../../../../channels/Website.vue', () => ({
   default: { template: '<div data-formulario-antigo />' },
 }));
 
+// A lista conferida depois de uma falha vem direto do servidor, sem a cópia guardada no navegador.
+const { buscarCanais } = vi.hoisted(() => ({ buscarCanais: vi.fn() }));
+vi.mock('dashboard/api/inboxes', () => ({ default: { get: buscarCanais } }));
 const criarCanal = vi.fn();
-const estado = {};
+// Reativo: buscar a lista de novo (depois de uma falha) muda os canais que a tela vê.
+const estado = reactive({});
 const montar = (componente = ConectarSite) =>
   mount(componente, {
     attachTo: document.body,
@@ -57,6 +62,7 @@ const SITE = {
 beforeEach(() => {
   Object.assign(estado, { flagSite: true, caixas: [] });
   criarCanal.mockReset().mockResolvedValue({ id: 88 });
+  buscarCanais.mockReset().mockResolvedValue({ data: { payload: [] } });
   push.mockReset();
   replace.mockReset();
 });
@@ -125,8 +131,21 @@ describe('ConectarSite', () => {
     expect(wrapper.find('[data-ajuda-do-endereco]').text()).toContain(
       'O seu site é lojaexemplo.com.br?'
     );
+    // A oferta vira o botão principal: o Continuar sai, para não haver um botão que não faz nada.
+    expect(wrapper.find('[data-continuar]').exists()).toBe(false);
     await wrapper.find('[data-usar-oferta]').trigger('click');
     await flushPromises();
+    expect(criarCanal.mock.calls[0][0].channel.website_url).toBe(
+      'https://lojaexemplo.com.br'
+    );
+  });
+
+  it('com a oferta na tela, o Enter aceita a oferta', async () => {
+    const wrapper = montar();
+    await escrever(wrapper, 'contato@lojaexemplo.com.br');
+    await continuar(wrapper);
+    expect(criarCanal).not.toHaveBeenCalled();
+    await continuar(wrapper);
     expect(criarCanal.mock.calls[0][0].channel.website_url).toBe(
       'https://lojaexemplo.com.br'
     );
@@ -159,9 +178,30 @@ describe('ConectarSite', () => {
     });
   });
 
+  it('o mesmo site, visto há dias ou em outro domínio: continua a instalar, sem dizer que funciona', async () => {
+    const diasAtras = Math.floor(Date.now() / 1000) - 9 * 24 * 60 * 60;
+    estado.caixas = [
+      {
+        ...SITE,
+        site_last_seen_at: diasAtras,
+        site_last_seen_origin: 'https://www.lojaexemplo.com.br',
+      },
+    ];
+    const wrapper = montar();
+    await escrever(wrapper, 'lojaexemplo.com.br');
+    await continuar(wrapper);
+    expect(wrapper.find('[data-ja-tem]').text()).not.toContain(
+      'já tem um chat funcionando'
+    );
+  });
+
   it('o mesmo site, já visto: abre o chat que existe', async () => {
     estado.caixas = [
-      { ...SITE, site_last_seen_at: Math.floor(Date.now() / 1000) },
+      {
+        ...SITE,
+        site_last_seen_at: Math.floor(Date.now() / 1000),
+        site_last_seen_origin: 'https://www.lojaexemplo.com.br',
+      },
     ];
     const wrapper = montar();
     await escrever(wrapper, 'https://lojaexemplo.com.br');
@@ -178,11 +218,78 @@ describe('ConectarSite', () => {
     expect(wrapper.find('[data-conectar-site]').exists()).toBe(true);
   });
 
+  // A primeira falha o sistema tenta de novo sozinho, depois de 2 s; o aviso só aparece se falhar outra vez.
+  const continuarComEspera = async wrapper => {
+    await wrapper.find('form').trigger('submit');
+    await flushPromises();
+    await vi.advanceTimersByTimeAsync(2000);
+    await flushPromises();
+  };
+
+  it('a internet piscou: tenta de novo sozinho e segue, sem aviso', async () => {
+    vi.useFakeTimers({ toFake: ['setTimeout'] });
+    criarCanal
+      .mockRejectedValueOnce(new Error('rede'))
+      .mockResolvedValueOnce({ id: 88 });
+    const wrapper = montar();
+    await escrever(wrapper, 'lojaexemplo.com.br');
+    await continuarComEspera(wrapper);
+    expect(criarCanal).toHaveBeenCalledTimes(2);
+    expect(wrapper.find('[data-nao-criou]').exists()).toBe(false);
+    expect(replace).toHaveBeenCalled();
+    vi.useRealTimers();
+  });
+
+  it('a resposta se perdeu com o chat já criado: acha na lista e não cria outro', async () => {
+    vi.useFakeTimers({ toFake: ['setTimeout'] });
+    criarCanal.mockRejectedValueOnce(new Error('rede'));
+    buscarCanais.mockResolvedValue({
+      data: { payload: [{ ...SITE, id: 77 }] },
+    });
+    const wrapper = montar();
+    await escrever(wrapper, 'lojaexemplo.com.br');
+    await continuarComEspera(wrapper);
+    expect(criarCanal).toHaveBeenCalledTimes(1);
+    expect(replace.mock.calls[0][0].params.inbox_id).toBe(77);
+    vi.useRealTimers();
+  });
+
+  it('sem conseguir buscar a lista de novo, não cria outro às cegas: mostra o aviso', async () => {
+    vi.useFakeTimers({ toFake: ['setTimeout'] });
+    criarCanal.mockRejectedValueOnce(new Error('rede'));
+    buscarCanais.mockRejectedValue(new Error('rede'));
+    const wrapper = montar();
+    await escrever(wrapper, 'lojaexemplo.com.br');
+    await continuarComEspera(wrapper);
+    expect(criarCanal).toHaveBeenCalledTimes(1);
+    expect(wrapper.find('[data-nao-criou]').exists()).toBe(true);
+    vi.useRealTimers();
+  });
+
+  it('quem sai da tela durante a nova tentativa não cria nada por ela, mas o chat é conferido', async () => {
+    vi.useFakeTimers({ toFake: ['setTimeout'] });
+    criarCanal.mockRejectedValueOnce(new Error('rede'));
+    const wrapper = montar();
+    await escrever(wrapper, 'lojaexemplo.com.br');
+    await wrapper.find('form').trigger('submit');
+    await flushPromises();
+    rota.fullPath = '/outra-tela';
+    await vi.advanceTimersByTimeAsync(2000);
+    await flushPromises();
+    expect(criarCanal).toHaveBeenCalledTimes(1);
+    expect(buscarCanais).toHaveBeenCalledTimes(1);
+    expect(replace).not.toHaveBeenCalled();
+    delete rota.fullPath;
+    vi.useRealTimers();
+  });
+
   it('não criou: primeiro só "Tentar de novo"; na segunda, o pedido de ajuda', async () => {
+    vi.useFakeTimers({ toFake: ['setTimeout'] });
     criarCanal.mockRejectedValue(new Error('rede'));
     const wrapper = montar();
     await escrever(wrapper, 'lojaexemplo.com.br');
-    await continuar(wrapper);
+    await continuarComEspera(wrapper);
+    expect(criarCanal).toHaveBeenCalledTimes(2);
     expect(wrapper.find('[data-nao-criou]').exists()).toBe(true);
     expect(wrapper.find('[data-continuar]').exists()).toBe(false);
     expect(wrapper.find('[data-pedir-ajuda-a-equipe]').exists()).toBe(false);
@@ -191,11 +298,14 @@ describe('ConectarSite', () => {
     );
     await wrapper.find('[data-tentar-de-novo]').trigger('click');
     await flushPromises();
+    await vi.advanceTimersByTimeAsync(2000);
+    await flushPromises();
     expect(wrapper.find('[data-pedir-ajuda-a-equipe]').exists()).toBe(true);
     criarCanal.mockResolvedValue({ id: 88 });
     await wrapper.find('[data-tentar-de-novo]').trigger('click');
     await flushPromises();
     expect(replace).toHaveBeenCalled();
+    vi.useRealTimers();
   });
 
   it('sem site e sem WhatsApp: leva a conectar o WhatsApp', async () => {

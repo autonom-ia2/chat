@@ -21,7 +21,8 @@ import PedirAjudaAEquipe from './PedirAjudaAEquipe.vue';
 import SemCanal from './SemCanal.vue';
 import { ROTAS, rotaDoPasso } from './jornada';
 import { esquecerLogin } from './email/emailDaJornada';
-import { siteDoEndereco, vistoNoMesmoSite } from './site/enderecoDoSite';
+import { ondeFoiVisto, vistoNoMesmoSite } from './site/enderecoDoSite';
+import { useSinalDoSite } from './site/useSinalDoSite';
 import ConectouNoInstagram from './meta/ConectouNoInstagram.vue';
 import { perfilDoInstagram } from './meta/metaDaJornada';
 
@@ -166,6 +167,10 @@ const siteVisto = computed(() => site.value && vistoNoMesmoSite(caixa.value));
 const siteNoAr = computed(
   () => siteVisto.value || (site.value && route.query.site === 'visto')
 );
+// Quem cuida do site pode colar o código com a pessoa nesta tela: a linha fica verde sozinha. Fora do site, nada consulta.
+useSinalDoSite(() => caixa.value?.id, {
+  chegou: () => !site.value || siteNoAr.value,
+});
 const pendentes = computed(() => {
   if (site.value) return siteNoAr.value ? [] : [1];
   if (instagram.value) return [];
@@ -274,7 +279,7 @@ const salvar = async () => {
           <template v-if="siteVisto">
             <span aria-hidden="true" class="hidden sm:inline">·</span>
             <span class="break-all text-n-slate-11">
-              {{ ts('VISTO_EM', { site: siteDoEndereco(caixa.website_url) }) }}
+              {{ ts('VISTO_EM', { site: ondeFoiVisto(caixa) }) }}
             </span>
           </template>
         </span>

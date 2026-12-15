@@ -9,14 +9,18 @@ import { useI18n } from 'vue-i18n';
 import { useRoute, useRouter } from 'vue-router';
 import { useStore, useMapGetter } from 'dashboard/composables/store';
 import { INBOX_TYPES } from 'dashboard/helper/inbox';
+import InboxesAPI from 'dashboard/api/inboxes';
 import Input from 'dashboard/components-next/input/Input.vue';
-import { vistoNoSite } from '../../../canal/noSeuSite/codigoDoSite';
 import MolduraDaJornada from '../MolduraDaJornada.vue';
 import AvisoDaJornada from '../AvisoDaJornada.vue';
 import BotaoDaJornada from '../BotaoDaJornada.vue';
 import PedirAjudaAEquipe from '../PedirAjudaAEquipe.vue';
 import { ROTAS, ehDoOficial, ehSite } from '../jornada';
-import { lerEndereco, siteDoEndereco } from './enderecoDoSite';
+import {
+  lerEndereco,
+  siteDoEndereco,
+  vistoNoMesmoSite,
+} from './enderecoDoSite';
 
 const { t } = useI18n();
 const route = useRoute();
@@ -80,7 +84,7 @@ const mudarNome = async () => {
 // O chat de site desta conta com o mesmo domínio (www não conta).
 const existente = ref(null);
 const existenteVisto = computed(
-  () => !!existente.value && vistoNoSite(existente.value).estado !== 'nunca'
+  () => !!existente.value && vistoNoMesmoSite(existente.value)
 );
 const doMesmoSite = site =>
   (caixas.value || []).find(
@@ -95,6 +99,12 @@ const temWhatsapp = computed(() =>
   )
 );
 
+const ESPERA_DA_NOVA_TENTATIVA = 2000;
+const esperar = ms =>
+  new Promise(pronto => {
+    setTimeout(pronto, ms);
+  });
+
 const paraOConectar = inboxId => ({
   name: ROTAS.CONECTAR,
   params: { accountId: route.params.accountId, inbox_id: inboxId },
@@ -102,9 +112,16 @@ const paraOConectar = inboxId => ({
 
 const criar = async () => {
   if (criando.value) return;
+  // Com a oferta do domínio do e-mail já na tela, Enter aceita a oferta, que é o botão principal.
+  const ofertaNaTela = oferta.value;
   tentou.value = true;
   if (lido.value.problema) {
-    if (!oferta.value) focarNoEndereco();
+    if (!ofertaNaTela) {
+      focarNoEndereco();
+      return;
+    }
+    endereco.value = ofertaNaTela;
+    criar();
     return;
   }
   if (faltaONome.value) {
@@ -119,23 +136,62 @@ const criar = async () => {
   }
 
   criando.value = true;
+  const daqui = route.fullPath;
+  // O pedido sai igual em todas as tentativas, com o que estava escrito no toque.
+  const pedido = {
+    name: nomeDoChat.value || site,
+    channel: { type: 'web_widget', website_url: url },
+  };
+  // Quem saiu desta tela não cria nada por ela, nem é puxado de volta.
+  const saiu = () => route.fullPath !== daqui;
+  const criarCanal = () => {
+    if (saiu()) throw new Error('saiu');
+    return store.dispatch('inboxes/createWebsiteChannel', pedido);
+  };
+  // A resposta de uma falha pode ter se perdido com o canal já criado: antes de pedir de novo, a lista é buscada outra
+  // vez, e um chat do mesmo site que apareceu nela é o criado agora. Assim nunca saem dois.
+  // A lista vem direto do servidor: a guardada no navegador pode ser de antes do pedido. Sem ela, não dá para saber, e
+  // a falha vira o aviso, em vez de um segundo chat às cegas.
+  const criadoMesmoAssim = async () => {
+    const { data } = await InboxesAPI.get();
+    const criado =
+      (data?.payload || []).find(
+        caixa => ehSite(caixa) && siteDoEndereco(caixa.website_url) === site
+      ) || null;
+    if (criado) {
+      const jaNaLista = (caixas.value || []).some(
+        caixa => caixa.id === criado.id
+      );
+      store.commit(
+        jaNaLista ? 'inboxes/EDIT_INBOXES' : 'inboxes/ADD_INBOXES',
+        criado
+      );
+    }
+    return criado;
+  };
   try {
-    const caixa = await store.dispatch('inboxes/createWebsiteChannel', {
-      name: nomeDoChat.value || site,
-      channel: { type: 'web_widget', website_url: url },
-    });
+    let caixa = falhas.value ? await criadoMesmoAssim() : null;
+    if (!caixa) {
+      try {
+        caixa = await criarCanal();
+      } catch {
+        // A primeira falha quase sempre é a internet piscando: o sistema tenta mais uma vez sozinho, e só mostra o aviso
+        // se não der de novo.
+        // Quem saiu também tem o chat conferido (o que achar entra na lista, e o formulário de novo o encontra), mas
+        // nada é criado por esta tela.
+        await esperar(ESPERA_DA_NOVA_TENTATIVA);
+        caixa = (await criadoMesmoAssim()) || (await criarCanal());
+      }
+    }
+    // Quem saiu da tela enquanto o chat era criado não é puxado de volta: o chat fica na lista de canais.
+    if (saiu()) return;
     // `replace`: o "voltar" do navegador não cai de novo neste formulário, que criaria outro chat.
     router.replace(paraOConectar(caixa.id));
   } catch {
-    falhas.value += 1;
+    if (!saiu()) falhas.value += 1;
   } finally {
     criando.value = false;
   }
-};
-
-const usarOferta = () => {
-  endereco.value = oferta.value;
-  criar();
 };
 
 const voltarAoFormulario = () => {
@@ -200,7 +256,6 @@ const paraAEscolha = computed(() => ({
         <BotaoDaJornada
           v-if="temWhatsapp"
           data-voltar-aos-canais
-          seta
           :para="paraOsCanais"
           :rotulo="tk('SEM_SITE.VOLTAR')"
         />
@@ -300,7 +355,7 @@ const paraAEscolha = computed(() => ({
               erroDoEndereco
                 ? 'text-n-ruby-11'
                 : oferta
-                  ? 'text-n-blue-11'
+                  ? 'text-base text-n-slate-12'
                   : 'text-n-slate-11'
             "
           >
@@ -320,12 +375,12 @@ const paraAEscolha = computed(() => ({
           </p>
         </div>
         <div v-if="oferta" class="flex">
+          <!-- Envia o formulário: o Enter aceita a oferta mesmo com o campo do nome aberto. -->
           <BotaoDaJornada
             data-usar-oferta
-            secundario
+            tipo="submit"
             :carregando="criando"
             :rotulo="tk('ENDERECO.USAR', { site: oferta })"
-            @click="usarOferta"
           />
         </div>
 
@@ -400,6 +455,7 @@ const paraAEscolha = computed(() => ({
         class="flex flex-col gap-3 sm:flex-row sm:items-center"
       >
         <BotaoDaJornada
+          v-if="!oferta"
           data-continuar
           tipo="submit"
           seta

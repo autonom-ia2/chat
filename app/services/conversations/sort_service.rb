@@ -3,6 +3,8 @@ class Conversations::SortService
   SORT_OPTIONS = {
     'last_activity_at_asc' => %w[sort_on_last_activity_at asc],
     'last_activity_at_desc' => %w[sort_on_last_activity_at desc],
+    'last_message_at_asc' => %w[sort_on_last_message_at asc],
+    'last_message_at_desc' => %w[sort_on_last_message_at desc],
     'created_at_asc' => %w[sort_on_created_at asc],
     'created_at_desc' => %w[sort_on_created_at desc],
     'priority_asc' => %w[sort_on_priority asc],
@@ -21,8 +23,13 @@ class Conversations::SortService
 
   # fixadas: os ids que a pessoa fixou (#3363). Vêm antes de tudo; entre elas vale a mesma ordenação. Sem nenhum, a
   # consulta é a de sempre.
-  def self.apply(scope, sort_by, fixadas: [])
+  # account: a ordenação por última mensagem só vale com a flag `last_message_sort` da conta (#3617). Sem conta, fica a
+  # ordenação padrão.
+  def self.apply(scope, sort_by, account: nil, fixadas: [])
     sort_method, sort_order = SORT_OPTIONS[sort_by] || SORT_OPTIONS[DEFAULT_SORT]
+    if sort_method == 'sort_on_last_message_at' && !account&.feature_enabled?(:last_message_sort)
+      sort_method, sort_order = SORT_OPTIONS.fetch(DEFAULT_SORT)
+    end
     scope = scope.order(Arel::Nodes::Descending.new(Conversation.arel_table[:id].in(fixadas))) if fixadas.any?
     # Desempate por id na mesma direção: sem ele, conversas com o mesmo valor (mesma última atividade)
     # trocam de lugar entre consultas e a paginação repete ou pula conversas.

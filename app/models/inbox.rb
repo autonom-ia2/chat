@@ -47,6 +47,7 @@ class Inbox < ApplicationRecord
   include InboxAgentAvailability
   include InboxBrandedEmailLayoutable
   include InboxBotStatus
+  include InboxCsat
 
   # Not allowing characters:
   validates :name, presence: true
@@ -55,6 +56,7 @@ class Inbox < ApplicationRecord
   validates :out_of_office_message, length: { maximum: Limits::OUT_OF_OFFICE_MESSAGE_MAX_LENGTH }
   validates :greeting_message, length: { maximum: Limits::GREETING_MESSAGE_MAX_LENGTH }
   validate :ensure_valid_max_assignment_limit
+  validate -> { errors.add(:portal_id, :invalid) if portal_id.present? && portal&.account_id != account_id }, if: :will_save_change_to_portal_id?
 
   belongs_to :account
   belongs_to :portal, optional: true
@@ -62,11 +64,7 @@ class Inbox < ApplicationRecord
   belongs_to :channel, polymorphic: true, dependent: :destroy
 
   has_many :campaigns, dependent: :destroy_async
-  has_many :crm_pipeline_inboxes, class_name: 'Crm::PipelineInbox', dependent: :destroy_async
-  has_one :crm_inbox_setting, class_name: 'Crm::InboxSetting', dependent: :destroy_async
-  has_many :crm_cards, class_name: 'Crm::Card', dependent: :nullify
-  has_many :whatsapp_api_campaigns, dependent: :destroy_async
-  has_many :whatsapp_api_message_templates, dependent: :destroy_async
+  include InboxRelacoesDoFork
   has_many :contact_inboxes, dependent: :destroy_async
   has_many :contacts, through: :contact_inboxes
 

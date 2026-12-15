@@ -24,6 +24,9 @@ const SUPPORTED_WEBHOOK_EVENTS = [
   'conversation_typing_off',
   // #3637: o resumo da ligação do WhatsApp; opcional, só vai a quem marcar.
   'call_summary_ready',
+  'article_created',
+  'article_updated',
+  'article_deleted',
 ];
 
 export default {

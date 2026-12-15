@@ -46,9 +46,13 @@ export const useCanalDaJornada = () => {
   // outro canal tiraria a pessoa da tela à toa.
   const chave = computed(() => chaveDoCanal(caixa.value));
   const nova = computed(() => ligada(FLAG_POR_CANAL[chave.value]));
+  // Sem o canal (a busca falhou ou ele não existe), a tela mostra o "tentar de novo": nunca decide pela flag de outro canal.
   watchEffect(() => {
-    const decide = caixa.value || !buscando.value;
-    if (getAccount.value(accountId.value)?.features && decide && !nova.value) {
+    if (
+      getAccount.value(accountId.value)?.features &&
+      caixa.value &&
+      !nova.value
+    ) {
       router.replace({
         name: 'settings_inbox_show',
         params: { accountId: accountId.value, inboxId: inboxId.value },

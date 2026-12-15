@@ -91,7 +91,7 @@ const pendentes = computed(() => [
 ]);
 
 const ELO =
-  'inline-flex items-start gap-2 px-1 text-base font-semibold underline rounded-lg text-start min-h-11 underline-offset-4 text-n-blue-11 hover:text-n-blue-12 focus-visible:outline focus-visible:outline-2 focus-visible:outline-n-blue-11';
+  'inline-flex items-start gap-2 px-1 -mx-1 text-base font-semibold underline rounded-lg text-start min-h-11 underline-offset-4 text-n-blue-11 hover:text-n-blue-12 focus-visible:outline focus-visible:outline-2 focus-visible:outline-n-blue-11';
 </script>
 
 <template>
@@ -103,7 +103,15 @@ const ELO =
     :pendentes="pendentes"
   >
     <template #apoio>
-      <p>{{ tp(TEXTOS[jeito].apoio) }}</p>
+      <p>
+        {{
+          tp(
+            jeito === 'MANDOU' && mandouPor === 'email'
+              ? 'APOIO_MANDOU_EMAIL'
+              : TEXTOS[jeito].apoio
+          )
+        }}
+      </p>
     </template>
 
     <section
@@ -177,7 +185,7 @@ const ELO =
             />
           </span>
           <span class="flex flex-col min-w-0">
-            <b class="text-base font-semibold break-all text-n-slate-12">
+            <b class="text-base font-semibold break-words text-n-slate-12">
               {{ site }}
             </b>
             <span class="text-sm text-n-slate-11">{{ linhaDoSite }}</span>

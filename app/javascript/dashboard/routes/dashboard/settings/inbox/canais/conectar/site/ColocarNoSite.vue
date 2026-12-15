@@ -5,7 +5,7 @@
 // mesmo site, ela fica verde e leva a Quem atende. Apareceu em outro endereço: pergunta se é esse o site. Não apareceu
 // depois de a pessoa abrir o site: diz o que conferir, sem acusar ninguém, e deixa seguir.
 import { computed, nextTick, onBeforeUnmount, ref, toRef } from 'vue';
-import { useI18n } from 'vue-i18n';
+import { I18nT, useI18n } from 'vue-i18n';
 import { useRoute } from 'vue-router';
 import { email as emailValido } from '@vuelidate/validators';
 import { useStore, useMapGetter } from 'dashboard/composables/store';
@@ -39,16 +39,17 @@ const {
   abrirNoWhatsapp,
 } = useMensagemDoSite(toRef(props, 'inbox'));
 
-// eslint-disable-next-line @intlify/vue-i18n/no-dynamic-keys
+const CODIGO = 'CANAIS_DE_ATENDIMENTO.CONECTAR.SITE.CODIGO';
 const tk = (chave, valores) =>
-  t(`CANAIS_DE_ATENDIMENTO.CONECTAR.SITE.CODIGO.${chave}`, valores);
+  // eslint-disable-next-line @intlify/vue-i18n/no-dynamic-keys
+  t(`${CODIGO}.${chave}`, valores);
 const tm = (chave, valores) =>
   // eslint-disable-next-line @intlify/vue-i18n/no-dynamic-keys
   t(`CANAIS_DE_ATENDIMENTO.CANAL.SITE.MANDAR.${chave}`, valores);
 
 // O link: um botão com cara de link, com 44 px para o dedo.
 const ELO =
-  'inline-flex items-center gap-1.5 px-1 text-base font-semibold underline rounded-lg text-start min-h-11 underline-offset-4 text-n-blue-11 hover:text-n-blue-12 focus-visible:outline focus-visible:outline-2 focus-visible:outline-n-blue-11';
+  'inline-flex items-center gap-1.5 px-1 -mx-1 text-base font-semibold underline rounded-lg text-start min-h-11 underline-offset-4 text-n-blue-11 hover:text-n-blue-12 focus-visible:outline focus-visible:outline-2 focus-visible:outline-n-blue-11';
 
 // O sinal: onde o chat foi visto. No mesmo site (www não conta), apareceu; em outro, a tela pergunta.
 const vistoEm = computed(() => ondeFoiVisto(props.inbox));
@@ -63,22 +64,41 @@ const outro = computed(() =>
 
 // 'MANDAR' (para quem cuida do site), 'EMAIL' (o e-mail dessa pessoa) ou 'EU' (os três passos de quem cuida sozinho).
 // Do Pronto, "Eu mesmo coloco" chega aqui com `modo=eu`.
-const modo = ref(route.query.modo === 'eu' ? 'EU' : 'MANDAR');
-// '' | 'whatsapp' | 'email' | 'copiado': o que a pessoa já fez com o código.
-const mandou = ref('');
+// O "Mandar de novo" por e-mail do Pronto volta direto para o e-mail de quem cuida do site.
+const modoInicial = () => {
+  if (route.query.modo === 'eu') return 'EU';
+  return route.query.site === 'email' ? 'EMAIL' : 'MANDAR';
+};
+const modo = ref(modoInicial());
+// '' | 'whatsapp' | 'email' | 'copiado': o que a pessoa já fez com o código. Vindo do Pronto ("Eu mesmo coloco"), o
+// endereço traz o que ela já tinha feito. Quem volta para mandar de novo por e-mail recomeça o mandar: se o e-mail não
+// abrir, o WhatsApp continua ali.
+const JA_FEITO = ['whatsapp', 'email', 'copiado'];
+const jaFeito = JA_FEITO.includes(route.query.site) ? route.query.site : '';
+const mandou = ref(modo.value === 'EMAIL' ? '' : jaFeito);
 const destinoDoEmail = ref('');
 
 // Ela abriu o site (pelo botão ou voltando para a aba) e, meio minuto depois, nada: a tela diz o que conferir.
 const naoApareceu = ref(false);
 let conferencia = null;
+// Conta só com a aba à vista: longe da aba, a espera não corre, e quem volta ganha a conferência de novo.
 const conferirDaquiAPouco = () => {
   if (!mandou.value || apareceu.value) return;
   clearTimeout(conferencia);
+  naoApareceu.value = false;
   conferencia = setTimeout(() => {
-    if (!apareceu.value) naoApareceu.value = true;
+    if (!apareceu.value && document.visibilityState !== 'hidden')
+      naoApareceu.value = true;
   }, 30 * 1000);
 };
-onBeforeUnmount(() => clearTimeout(conferencia));
+const pararConferencia = () => {
+  if (document.visibilityState === 'hidden') clearTimeout(conferencia);
+};
+document.addEventListener('visibilitychange', pararConferencia);
+onBeforeUnmount(() => {
+  clearTimeout(conferencia);
+  document.removeEventListener('visibilitychange', pararConferencia);
+});
 
 useSinalDoSite(() => props.inbox.id, {
   chegou: () => apareceu.value,
@@ -96,7 +116,8 @@ const paraQuem = valor =>
     { ...route, query: { ia: route.query.ia, site: valor || undefined } },
     ROTAS.QUEM
   );
-const seguir = computed(() => paraQuem(mandou.value));
+// O que ela fez antes (vindo do Pronto) continua valendo enquanto não fizer de novo.
+const seguir = computed(() => paraQuem(mandou.value || jaFeito));
 
 // Mandar.
 const mandarPeloWhatsapp = () => {
@@ -157,6 +178,11 @@ const copiarCodigo = async () => {
     avisoDaCopia.value?.$el?.scrollIntoView?.({ block: 'center' });
   }
 };
+// Copiou e não achou onde colar: volta a mandar para alguém, com o WhatsApp e o e-mail na tela.
+const mandarParaAlguem = () => {
+  if (mandou.value === 'copiado') mandou.value = '';
+  modo.value = 'MANDAR';
+};
 const copiarMensagem = async () => {
   try {
     await copyTextToClipboard(mensagem.value);
@@ -166,7 +192,9 @@ const copiarMensagem = async () => {
     verMensagem.value = true;
   }
 };
-const mandarParaMim = () =>
+// Depois do toque, a tela diz o que aconteceu: sem programa de e-mail, o "Mostrar o código" é a saída.
+const mandouParaMim = ref(false);
+const mandarParaMim = () => {
   abrirEmail(
     linkDoEmail({
       para: eu.value?.email || '',
@@ -174,6 +202,8 @@ const mandarParaMim = () =>
       corpo: mensagem.value,
     })
   );
+  mandouParaMim.value = true;
+};
 
 const comoColocar = () => {
   modo.value = 'EU';
@@ -224,8 +254,13 @@ const erroDaTroca = computed(() => {
     : // eslint-disable-next-line @intlify/vue-i18n/no-dynamic-keys
       t(`CANAIS_DE_ATENDIMENTO.CONECTAR.SITE.ENDERECO.${problema}`);
 });
+// O campo abre com o endereço guardado inteiro (https, www, porta): só o que a pessoa mudar muda.
+const enderecoGuardado = computed(() => {
+  const guardado = props.inbox.website_url || site.value;
+  return guardado.endsWith('/') ? guardado.slice(0, -1) : guardado;
+});
 const abrirTroca = async () => {
-  novoEndereco.value = site.value;
+  novoEndereco.value = enderecoGuardado.value;
   tentouTrocar.value = false;
   falhaDaTroca.value = false;
   trocando.value = true;
@@ -235,6 +270,11 @@ const abrirTroca = async () => {
 const salvarTroca = async () => {
   tentouTrocar.value = true;
   if (lidoNaTroca.value.problema) return;
+  // Nada mudou no campo: nada a gravar (o endereço guardado mantém o https, o www e a porta de antes).
+  if (novoEndereco.value.trim() === enderecoGuardado.value) {
+    trocando.value = false;
+    return;
+  }
   salvandoTroca.value = true;
   falhaDaTroca.value = false;
   try {
@@ -253,12 +293,14 @@ const titulo = computed(() =>
 );
 const apoio = computed(() =>
   apareceu.value
-    ? tk('APARECEU.APOIO', { site: site.value })
+    ? tk('APARECEU.APOIO', { site: vistoEm.value || site.value })
     : tk('APOIO', { site: site.value })
 );
 const linhaDoMandado = computed(() => {
   if (mandou.value === 'email')
-    return tk('MANDADO.EMAIL', { destino: destinoDoEmail.value });
+    return destinoDoEmail.value
+      ? tk('MANDADO.EMAIL', { destino: destinoDoEmail.value })
+      : tk('MANDADO.EMAIL_SEM_DESTINO');
   return mandou.value === 'whatsapp'
     ? tk('MANDADO.WHATSAPP')
     : tk('MANDADO.COPIADO');
@@ -331,7 +373,8 @@ const esperando = computed(() => modo.value === 'MANDAR' && !!mandou.value);
         </AvisoDaJornada>
 
         <!-- Mandar: a ação principal, antes de qualquer espera. -->
-        <template v-if="modo === 'MANDAR' && !mandou">
+        <!-- Com a pergunta do outro endereço aberta, ela é o único foco: o "Mande o código" volta depois do "Não". -->
+        <template v-if="modo === 'MANDAR' && !mandou && !outro">
           <div class="flex flex-col gap-1.5">
             <h2
               class="m-0 text-2xl font-semibold tracking-tight text-n-slate-12"
@@ -351,7 +394,7 @@ const esperando = computed(() => modo.value === 'MANDAR' && !!mandou.value);
             />
           </div>
           <p
-            class="flex flex-wrap items-center m-0 text-base gap-x-1 text-n-slate-11"
+            class="flex flex-wrap items-center m-0 text-base gap-x-3 text-n-slate-11"
           >
             <span class="hidden sm:inline">{{ tk('MANDAR.OU') }}</span>
             <button
@@ -482,7 +525,19 @@ const esperando = computed(() => modo.value === 'MANDAR' && !!mandou.value);
                 {{ passo }}
               </span>
               <span class="pt-0.5 min-w-0 break-words">
-                {{ tk(`EU.PASSO_${passo}`, { fimDaPagina: FIM_DA_PAGINA }) }}
+                <I18nT :keypath="`${CODIGO}.EU.PASSO_${passo}`" tag="span">
+                  <template #titulo>
+                    <b class="font-semibold">
+                      {{ tk(`EU.PASSO_${passo}_TITULO`) }}
+                    </b>
+                  </template>
+                  <template #fimDaPagina>
+                    <code
+                      class="px-1.5 py-0.5 font-mono text-sm rounded-md bg-n-alpha-2"
+                      >{{ FIM_DA_PAGINA }}</code
+                    >
+                  </template>
+                </I18nT>
               </span>
             </li>
           </ol>
@@ -521,6 +576,14 @@ const esperando = computed(() => modo.value === 'MANDAR' && !!mandou.value);
               >
                 {{ tk('NAO_COPIOU.MOSTRAR') }}
               </button>
+              <p
+                v-if="mandouParaMim"
+                data-abriu-o-email
+                role="status"
+                class="m-0 text-sm text-n-slate-11"
+              >
+                {{ tk('NAO_COPIOU.ABRIU') }}
+              </p>
             </template>
           </AvisoDaJornada>
           <pre
@@ -573,7 +636,7 @@ const esperando = computed(() => modo.value === 'MANDAR' && !!mandou.value);
               type="button"
               data-mandar-para-alguem
               :class="ELO"
-              @click="modo = 'MANDAR'"
+              @click="mandarParaAlguem"
             >
               {{ tk('EU.OUTRA_PESSOA') }}
             </button>
@@ -582,22 +645,28 @@ const esperando = computed(() => modo.value === 'MANDAR' && !!mandou.value);
 
         <!-- Depois de mandar: o que foi feito vira uma linha, e a espera fica parada (nada gira). -->
         <template v-if="esperando">
-          <p
+          <!-- O ✓ fica na altura do texto, e os links de "Não abriu?" vão logo abaixo: no celular, nenhum ponto sobra no
+          fim de uma linha. -->
+          <div
             data-mandado
             role="status"
-            class="flex items-start gap-2 m-0 text-base text-n-slate-12"
+            class="flex flex-col m-0 text-base text-n-slate-12"
           >
-            <span
-              class="i-lucide-check size-5 mt-0.5 shrink-0 text-n-teal-11"
-              aria-hidden="true"
-            />
-            <span class="flex flex-wrap items-center gap-x-1.5">
+            <p class="flex items-center gap-2 m-0 text-base">
+              <span
+                class="i-lucide-check size-5 shrink-0 text-n-teal-11"
+                aria-hidden="true"
+              />
               <b class="font-semibold">{{ linhaDoMandado }}</b>
-              <template v-if="mandou !== 'copiado' && !naoApareceu">
-                <span aria-hidden="true">·</span>
-                <span class="text-n-slate-11">
-                  {{ tk('MANDADO.NAO_ABRIU') }}
-                </span>
+            </p>
+            <p
+              v-if="mandou !== 'copiado' && !naoApareceu"
+              class="flex flex-col items-start m-0 text-base sm:flex-row sm:items-center sm:gap-x-1.5 ps-7"
+            >
+              <span class="text-n-slate-11">
+                {{ tk('MANDADO.NAO_ABRIU') }}
+              </span>
+              <span class="flex flex-wrap items-center gap-x-5 sm:gap-x-3">
                 <button
                   type="button"
                   data-copiar-mensagem
@@ -610,7 +679,7 @@ const esperando = computed(() => modo.value === 'MANDAR' && !!mandou.value);
                       : tm('COPIAR_MENSAGEM')
                   }}
                 </button>
-                <span aria-hidden="true">·</span>
+                <span aria-hidden="true" class="hidden sm:inline">·</span>
                 <button
                   type="button"
                   data-mandar-de-novo
@@ -619,9 +688,9 @@ const esperando = computed(() => modo.value === 'MANDAR' && !!mandou.value);
                 >
                   {{ tk('MANDADO.MANDAR_DE_NOVO') }}
                 </button>
-              </template>
-            </span>
-          </p>
+              </span>
+            </p>
+          </div>
           <p
             v-if="copiaDaMensagem === 'NAO_COPIOU'"
             data-mensagem-para-selecionar
@@ -767,6 +836,7 @@ const esperando = computed(() => modo.value === 'MANDAR' && !!mandou.value);
         </form>
 
         <div
+          v-if="modo !== 'EMAIL'"
           data-rodape-do-site
           class="flex flex-col items-start gap-1 pt-5 border-t border-n-weak"
         >
@@ -784,7 +854,7 @@ const esperando = computed(() => modo.value === 'MANDAR' && !!mandou.value);
             type="button"
             data-trocar
             :class="ELO"
-            class="break-all"
+            class="break-words"
             @click="abrirTroca"
           >
             {{ tk('RODAPE.TROCAR', { site }) }}

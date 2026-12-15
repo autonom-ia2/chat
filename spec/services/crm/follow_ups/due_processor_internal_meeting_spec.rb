@@ -24,7 +24,8 @@ RSpec.describe Crm::FollowUps::DueProcessor do
     world.host.update!(confirmed_at: Time.current)
     world.host.notification_settings.find_by(account_id: account.id)
          .update!(email_crm_followup_reminder: true, push_crm_followup_reminder: true)
-    create(:notification_subscription, user: world.host, subscription_attributes: { endpoint: 'https://push.example', p256dh: 'p', auth: 'a' })
+    create(:notification_subscription, user: world.host,
+                                       subscription_attributes: { endpoint: 'https://fcm.googleapis.com/fcm/send/lembrete', p256dh: 'p', auth: 'a' })
     allow(VapidService).to receive_messages(public_key: 'public', private_key: 'private')
     allow(WebPush).to receive(:payload_send)
   end

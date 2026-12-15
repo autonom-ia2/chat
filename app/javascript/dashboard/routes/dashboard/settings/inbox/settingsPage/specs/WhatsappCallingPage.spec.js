@@ -2,6 +2,7 @@ import { mount, flushPromises } from '@vue/test-utils';
 import WhatsappCallingPage from '../WhatsappCallingPage.vue';
 import CallBusinessHours from '../calls/CallBusinessHours.vue';
 import CallAfterCall from '../calls/CallAfterCall.vue';
+import CallSettingsOption from '../calls/CallSettingsOption.vue';
 import InboxesAPI from 'dashboard/api/inboxes';
 
 const { dispatch, alert, rota, push } = vi.hoisted(() => ({
@@ -26,6 +27,7 @@ vi.mock('dashboard/api/inboxes', () => ({
     setInboundCalls: vi.fn(),
     setCallRouting: vi.fn(),
     setCallRecording: vi.fn(),
+    setWhatsappCallbackPermission: vi.fn(),
     enableWhatsappCalling: vi.fn(),
     disableWhatsappCalling: vi.fn(),
     getWhatsappCallHours: vi.fn(),
@@ -75,11 +77,61 @@ describe('WhatsappCallingPage', () => {
     dispatch.mockResolvedValue({});
   });
 
+  // Fork (upgrade 4.20.3, #3617): the missed-call message of upstream #16716 stays off this page.
   it('shows no greeting or missed-call message, which WhatsApp calls cannot play', () => {
-    const wrapper = mountPage();
+    const wrapper = mountPage({
+      provider_config: {
+        calling_enabled: true,
+        missed_call_message_enabled: true,
+        missed_call_message: 'Reply here',
+      },
+    });
 
     expect(wrapper.find('#call-greeting-52').exists()).toBe(false);
     expect(wrapper.find('#call-missed-message-52').exists()).toBe(false);
+    expect(wrapper.text()).not.toContain(
+      'INBOX_MGMT.CALL_SETTINGS.UNANSWERED.WHATSAPP_SEND'
+    );
+  });
+
+  it('saves asking callers for permission to call back after the other settings, so they cannot undo it', async () => {
+    const order = [];
+    dispatch.mockImplementation(async () => order.push('updateInbox'));
+    InboxesAPI.setWhatsappCallbackPermission.mockImplementation(async () =>
+      order.push('callbackPermission')
+    );
+    const wrapper = mountPage({
+      provider_config: {
+        calling_enabled: true,
+        callback_permission_enabled: true,
+      },
+    });
+    const option = label =>
+      wrapper
+        .findAllComponents(CallSettingsOption)
+        .find(
+          component =>
+            component.props('label') === `INBOX_MGMT.CALL_SETTINGS.${label}`
+        );
+
+    expect(
+      option('CALLING_CUSTOMERS.CALLBACK_PERMISSION').find('input').element
+        .checked
+    ).toBe(true);
+
+    await option('CALLING_CUSTOMERS.CALLBACK_PERMISSION')
+      .find('input')
+      .setValue(false);
+    // Fork (#3617): the missed-call message is off this page, so the permission message changes provider_config.
+    await wrapper.find('#call-permission-request-52').setValue('Can we call?');
+    await saveButton(wrapper).trigger('click');
+    await flushPromises();
+
+    expect(InboxesAPI.setWhatsappCallbackPermission).toHaveBeenCalledWith(
+      52,
+      false
+    );
+    expect(order.slice(0, 2)).toEqual(['updateInbox', 'callbackPermission']);
   });
 
   it('keeps calling off once turned off, even if refreshing the inbox fails', async () => {
@@ -108,6 +160,8 @@ describe('WhatsappCallingPage', () => {
         provider_config: {
           ...inbox.provider_config,
           call_permission_request_body: 'Can we call?',
+          missed_call_message_enabled: false,
+          missed_call_message: null,
         },
       },
     });

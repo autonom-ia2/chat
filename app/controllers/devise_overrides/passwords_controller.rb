@@ -25,6 +25,7 @@ class DeviseOverrides::PasswordsController < Devise::PasswordsController
       # Fork (upgrade 4.19.1, #3119): the upstream sends MFA users back to sign in after a reset
       # (render_mfa_sign_in_required). Neutralized like the other flow-changing security fixes; see the Issue in the PR.
       send_auth_headers(@recoverable)
+      track_user_session(@recoverable)
       render partial: 'devise/auth', formats: [:json], locals: { resource: @recoverable }
     else
       render json: { message: 'Invalid token', redirect_url: '/' }, status: :unprocessable_entity
@@ -48,9 +49,16 @@ class DeviseOverrides::PasswordsController < Devise::PasswordsController
     recoverable.reset_password_token = nil
     recoverable.confirmation_token = nil
     recoverable.reset_password_sent_at = nil
+    recoverable.tokens = {}
     recoverable.save!
     recoverable.confirm unless recoverable.confirmed? # confirm if user resets password without confirming anytime before
     true
+  end
+
+  def track_user_session(user)
+    UserSessionTrackingService.new(user: user, request: request, client_id: response.headers['client']).create_or_update!
+  rescue StandardError => e
+    Rails.logger.warn "Session tracking failed: #{e.message}"
   end
 
   def build_response(message, status)

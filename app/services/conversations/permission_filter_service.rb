@@ -3,12 +3,16 @@ class Conversations::PermissionFilterService
 
   # for_reading: a lista que só mostra conversas. Com ela, o EE inclui quem só lê (conversation_view); sem ela, o
   # resultado é o que a pessoa pode operar — o padrão, para quem alimenta escrita (ações em massa, encaminhar) (#1800).
-  def initialize(conversations, user, account, plan_hint_selective_filter: false, for_reading: false)
+  # com_participacao: só a busca passa (#3617). Com "sem responsável" e "participando" juntas, o EE soma a conversa de
+  # outra pessoa em que ela participa, que a ConversationPolicy#show? deixa abrir e a busca da main achava. A lista não
+  # passa: o painel filtra a lista sem saber quem participa e descartaria essas conversas.
+  def initialize(conversations, user, account, plan_hint_selective_filter: false, for_reading: false, com_participacao: false) # rubocop:disable Metrics/ParameterLists
     @conversations = conversations
     @user = user
     @account = account
     @plan_hint_selective_filter = plan_hint_selective_filter
     @for_reading = for_reading
+    @com_participacao = com_participacao
   end
 
   def perform

@@ -1516,6 +1516,7 @@
   enabled: false
   premium: true
   column: feature_flags_ext_2
+  deprecated: true
 # Upgrade Chatwoot 4.20.1 (#3120): as 2 flags novas do upstream também vêm na feature_flags_ext_1 (posições 16–17, do
 # fork). Aqui ficam na feature_flags_ext_2, posições 59–60, logo depois das da 4.19.1. Sobram 3 posições na ext_2; a
 # próxima flag do fork que não couber vai para a feature_flags_ext_3 (já criada no #3119).
@@ -1719,11 +1720,20 @@
   display_name: Agentes de IA › consultar o histórico do cliente sob demanda
   enabled: false
   column: feature_flags_ext_3
+# Upgrade Chatwoot 4.20.3 (#3617): ordenar a lista de conversas pela última mensagem (upstream #16805). O upstream põe
+# a flag na feature_flags_ext_1, que no fork está cheia (63, boot com ArgumentError). Aqui fica na posição 17 da
+# feature_flags_ext_3 (1 << 16 = 65536), logo depois da memoria_sob_demanda; a Orquestração confirma a posição antes do
+# merge. Nasce DESLIGADA (o upstream liga): as conversas que já existem têm last_message_at vazio até rodar
+# Migration::BackfillConversationLastMessageAtJob na conta; com a flag ligada antes disso, elas iriam para o fim da lista.
+- name: last_message_sort
+  display_name: Sort conversations by last message
+  enabled: false
+  column: feature_flags_ext_3
 # #3910 Conectar o chat do site: com a flag, Adicionar canal › Chat do site abre a jornada nova (só o endereço do site,
 # depois "Mande o código para quem cuida do site" pelo WhatsApp ou e-mail, a tela que fica verde sozinha quando o chat
 # aparece no site, e Quem atende e Pronto no desenho do WhatsApp, #3651). Desligada: o formulário de sempre. Sem
-# migration. Nasce desligada; ligar é decisão do Rodrigo, conta a conta, pela Orquestração. Posição 17 da
-# feature_flags_ext_3 (1 << 16 = 65536), depois da memoria_sob_demanda; a Orquestração confirma a posição antes do merge.
+# migration. Nasce desligada; ligar é decisão do Rodrigo, conta a conta, pela Orquestração. Posição 18 da
+# feature_flags_ext_3 (1 << 17 = 131072), depois da last_message_sort; a Orquestração confere a posição no merge.
 - name: conectar_site_novo
   display_name: Canais › conectar o chat do site na jornada nova
   enabled: false
@@ -1732,7 +1742,8 @@
 # (o que acontece em três passos, o login do Instagram e cada volta que não conecta explicada na tela, depois Quem
 # atende e Pronto no desenho do WhatsApp, #3651); o Messenger entra no PR seguinte, com a mesma flag. Desligada: as
 # telas de sempre. Sem migration. Nasce desligada; ligar é decisão do Rodrigo, conta a conta, pela Orquestração.
-# Posição 18 da feature_flags_ext_3 (1 << 17 = 131072), depois da conectar_site_novo; reservada pela Orquestração.
+# Posição 19 da feature_flags_ext_3 (1 << 18 = 262144), depois da conectar_site_novo; a Orquestração confere a
+# posição no merge.
 - name: conectar_meta_novo
   display_name: Canais › conectar o Instagram e o Messenger na jornada nova
   enabled: false
