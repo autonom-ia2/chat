@@ -11,6 +11,8 @@ export const FLAG_DO_CELULAR = FEATURE_FLAGS.CONECTAR_WHATSAPP_NOVO;
 export const FLAG_DO_OFICIAL = FEATURE_FLAGS.CONECTAR_WHATSAPP_OFICIAL_NOVO;
 // #3793 PR 5: o e-mail entra na mesma jornada, com a flag dele.
 export const FLAG_DO_EMAIL = FEATURE_FLAGS.CONECTAR_EMAIL_NOVO;
+// #3910: o chat do site, com a flag dele.
+export const FLAG_DO_SITE = FEATURE_FLAGS.CONECTAR_SITE_NOVO;
 
 export const ROTAS = {
   CONECTAR: 'settings_inboxes_conectar',
@@ -19,20 +21,22 @@ export const ROTAS = {
 };
 const DA_JORNADA = Object.values(ROTAS);
 
-// O formulário de cada WhatsApp na escolha do canal (o `sub_page` da rota) e a flag que o troca pela jornada.
-const FLAG_DO_FORMULARIO = {
+// #3910: a flag de cada canal que tem jornada, pela chave do canal na escolha (o `sub_page` da rota
+// `settings_inboxes_page_channel`, a mesma do catálogo do Adicionar canal). Canal novo na jornada: uma linha aqui e uma
+// em `chaveDoCanal`.
+export const FLAG_POR_CANAL = {
   whatsapp_api: FLAG_DO_CELULAR,
   whatsapp: FLAG_DO_OFICIAL,
   email: FLAG_DO_EMAIL,
+  website: FLAG_DO_SITE,
 };
 
-// As flags que abrem a jornada nesta rota: Quem atende e Pronto são dos dois WhatsApp e do e-mail.
+// As flags que abrem a jornada nesta rota: Quem atende e Pronto são de todos os canais da jornada.
 const flagsDaRota = rota => {
-  if (DA_JORNADA.includes(rota.name))
-    return [FLAG_DO_CELULAR, FLAG_DO_OFICIAL, FLAG_DO_EMAIL];
+  if (DA_JORNADA.includes(rota.name)) return Object.values(FLAG_POR_CANAL);
   const doFormulario =
     rota.name === 'settings_inboxes_page_channel' &&
-    FLAG_DO_FORMULARIO[rota.params?.sub_page];
+    FLAG_POR_CANAL[rota.params?.sub_page];
   return doFormulario ? [doFormulario] : [];
 };
 
@@ -50,7 +54,18 @@ export const ehDoOficial = caixa =>
   caixa?.channel_type === INBOX_TYPES.WHATSAPP ||
   (caixa?.channel_type === INBOX_TYPES.TWILIO && caixa?.medium === 'whatsapp');
 
-const useFlagLigada = () => {
+// #3910: o chat do site.
+export const ehSite = caixa => caixa?.channel_type === INBOX_TYPES.WEB;
+
+// #3910: a chave do canal (a de `FLAG_POR_CANAL`) de um canal que já existe. O que não é e-mail, site nem WhatsApp
+// oficial é o WhatsApp do celular, como antes do mapa.
+export const chaveDoCanal = caixa => {
+  if (ehEmail(caixa)) return 'email';
+  if (ehSite(caixa)) return 'website';
+  return ehDoOficial(caixa) ? 'whatsapp' : 'whatsapp_api';
+};
+
+export const useFlagLigada = () => {
   const route = useRoute();
   const ligadaNaConta = useMapGetter('accounts/isFeatureEnabledonAccount');
   return flag => !!ligadaNaConta.value(Number(route.params.accountId), flag);
@@ -69,8 +84,13 @@ export const useJornadaNaRota = () => {
 
 // O endereço de um passo da jornada: leva o canal e a escolha da IA de uma tela para a outra. O painel não lê do canal
 // se quem responde é um agente de IA, então a escolha feita no começo segue no endereço.
+// #3910: o que aconteceu com o código do chat do site (`site`: 'whatsapp', 'email', 'copiado' ou 'visto', quando a pessoa
+// diz que vê o botão) também segue até o Pronto, que não pede de novo o que ela já fez.
 export const rotaDoPasso = (rota, nome, inboxId = rota.params.inbox_id) => ({
   name: nome,
   params: { accountId: rota.params.accountId, inbox_id: inboxId },
-  query: rota.query.ia === '1' ? { ia: '1' } : {},
+  query: {
+    ...(rota.query.ia === '1' ? { ia: '1' } : {}),
+    ...(rota.query.site ? { site: rota.query.site } : {}),
+  },
 });

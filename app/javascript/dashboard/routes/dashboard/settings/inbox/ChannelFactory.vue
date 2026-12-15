@@ -1,7 +1,8 @@
 <script>
 import { defineComponent, h } from 'vue';
 import Facebook from './channels/Facebook.vue';
-import Website from './channels/Website.vue';
+// #3910: a porta escolhe a jornada nova do chat do site (flag conectar_site_novo) ou o formulário de sempre.
+import Website from './canais/conectar/site/ConectarSitePorta.vue';
 import Twitter from './channels/Twitter.vue';
 import Api from './channels/Api.vue';
 // #3793 PR 5: a porta escolhe a jornada nova do e-mail (flag conectar_email_novo) ou a escolha de sempre.
