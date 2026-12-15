@@ -297,6 +297,33 @@ describe('ColocarNoSite: o sinal do site', () => {
       site: 'whatsapp',
     });
   });
+
+  it('longe da aba, a espera da conferência não corre', async () => {
+    vi.useFakeTimers();
+    const wrapper = montar();
+    await wrapper.find('[data-mandar-pelo-whatsapp]').trigger('click');
+    mudarAba('hidden');
+    mudarAba('visible');
+    vi.advanceTimersByTime(5 * 1000);
+    mudarAba('hidden');
+    vi.advanceTimersByTime(60 * 1000);
+    mudarAba('visible');
+    await flushPromises();
+    expect(wrapper.find('[data-nao-apareceu]').exists()).toBe(false);
+  });
+
+  it('volta do Pronto: lembra o que ela já fez, e o "mandar de novo" por e-mail abre o e-mail', () => {
+    rota.query = { site: 'whatsapp' };
+    const doWhatsapp = montar();
+    expect(doWhatsapp.find('[data-mandado]').text()).toContain(
+      'Mandado pelo WhatsApp'
+    );
+    expect(destino(doWhatsapp.find('[data-continuar]')).query).toEqual({
+      site: 'whatsapp',
+    });
+    rota.query = { site: 'email' };
+    expect(montar().find('[data-modo-email]').exists()).toBe(true);
+  });
 });
 
 describe('ColocarNoSite: trocar o endereço', () => {

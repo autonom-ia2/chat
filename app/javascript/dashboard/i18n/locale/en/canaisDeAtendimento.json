@@ -1085,6 +1085,7 @@
           "MANDADO": {
             "WHATSAPP": "Sent on WhatsApp",
             "EMAIL": "We opened your email to {destino}",
+            "EMAIL_SEM_DESTINO": "We opened your e-mail with the code",
             "COPIADO": "Code copied",
             "NAO_ABRIU": "Didn't open?",
             "MANDAR_DE_NOVO": "Send again",

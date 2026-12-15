@@ -64,22 +64,39 @@ const outro = computed(() =>
 
 // 'MANDAR' (para quem cuida do site), 'EMAIL' (o e-mail dessa pessoa) ou 'EU' (os três passos de quem cuida sozinho).
 // Do Pronto, "Eu mesmo coloco" chega aqui com `modo=eu`.
-const modo = ref(route.query.modo === 'eu' ? 'EU' : 'MANDAR');
-// '' | 'whatsapp' | 'email' | 'copiado': o que a pessoa já fez com o código.
-const mandou = ref('');
+// O "Mandar de novo" por e-mail do Pronto volta direto para o e-mail de quem cuida do site.
+const modoInicial = () => {
+  if (route.query.modo === 'eu') return 'EU';
+  return route.query.site === 'email' ? 'EMAIL' : 'MANDAR';
+};
+const modo = ref(modoInicial());
+// '' | 'whatsapp' | 'email' | 'copiado': o que a pessoa já fez com o código. Vindo do Pronto ("Eu mesmo coloco",
+// "Mandar de novo"), o endereço traz o que ela já tinha feito.
+const JA_FEITO = ['whatsapp', 'email', 'copiado'];
+const mandou = ref(JA_FEITO.includes(route.query.site) ? route.query.site : '');
 const destinoDoEmail = ref('');
 
 // Ela abriu o site (pelo botão ou voltando para a aba) e, meio minuto depois, nada: a tela diz o que conferir.
 const naoApareceu = ref(false);
 let conferencia = null;
+// Conta só com a aba à vista: longe da aba, a espera não corre, e quem volta ganha a conferência de novo.
 const conferirDaquiAPouco = () => {
   if (!mandou.value || apareceu.value) return;
   clearTimeout(conferencia);
+  naoApareceu.value = false;
   conferencia = setTimeout(() => {
-    if (!apareceu.value) naoApareceu.value = true;
+    if (!apareceu.value && document.visibilityState !== 'hidden')
+      naoApareceu.value = true;
   }, 30 * 1000);
 };
-onBeforeUnmount(() => clearTimeout(conferencia));
+const pararConferencia = () => {
+  if (document.visibilityState === 'hidden') clearTimeout(conferencia);
+};
+document.addEventListener('visibilitychange', pararConferencia);
+onBeforeUnmount(() => {
+  clearTimeout(conferencia);
+  document.removeEventListener('visibilitychange', pararConferencia);
+});
 
 useSinalDoSite(() => props.inbox.id, {
   chegou: () => apareceu.value,
@@ -273,7 +290,9 @@ const apoio = computed(() =>
 );
 const linhaDoMandado = computed(() => {
   if (mandou.value === 'email')
-    return tk('MANDADO.EMAIL', { destino: destinoDoEmail.value });
+    return destinoDoEmail.value
+      ? tk('MANDADO.EMAIL', { destino: destinoDoEmail.value })
+      : tk('MANDADO.EMAIL_SEM_DESTINO');
   return mandou.value === 'whatsapp'
     ? tk('MANDADO.WHATSAPP')
     : tk('MANDADO.COPIADO');

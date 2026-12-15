@@ -59,6 +59,14 @@ describe('siteDoEndereco', () => {
   });
 });
 
+describe('o e-mail de uma rede social', () => {
+  it('não vira oferta de site: só pede o endereço', () => {
+    expect(lerEndereco('contato@instagram.com')).toEqual({
+      problema: 'EMAIL_GRATUITO',
+    });
+  });
+});
+
 describe('vistoNoMesmoSite', () => {
   const caixa = origem => ({
     website_url: 'https://www.lojaexemplo.com.br',

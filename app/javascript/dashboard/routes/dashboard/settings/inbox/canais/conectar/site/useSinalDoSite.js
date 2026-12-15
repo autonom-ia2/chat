@@ -58,29 +58,24 @@ export const useSinalDoSite = (
     aoVoltar();
   };
 
+  // Entrar e sair valem uma vez cada: o onActivated roda logo depois do onMounted para a tela que monta junto com a
+  // guardada, mas não para a que monta depois (o canal chegou da busca, depois de um F5).
+  let dentro = false;
   const entrar = () => {
+    if (dentro) return;
+    dentro = true;
     document.addEventListener('visibilitychange', aoMudarDeAba);
     if (chegou()) return;
     consultar();
     if (document.visibilityState !== 'hidden') ligar();
   };
   const sair = () => {
+    dentro = false;
     desligar();
     document.removeEventListener('visibilitychange', aoMudarDeAba);
   };
-  let montada = false;
-  onMounted(() => {
-    montada = true;
-    entrar();
-  });
-  // O onActivated também roda logo depois do onMounted: só a volta de uma tela guardada entra de novo.
-  onActivated(() => {
-    if (montada) {
-      montada = false;
-      return;
-    }
-    entrar();
-  });
+  onMounted(entrar);
+  onActivated(entrar);
   onDeactivated(sair);
   onBeforeUnmount(sair);
 

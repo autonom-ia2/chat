@@ -143,8 +143,9 @@ const criar = async () => {
     });
   // A resposta de uma falha pode ter se perdido com o canal já criado: antes de pedir de novo, a lista é buscada outra
   // vez, e um chat do mesmo site que apareceu nela é o criado agora. Assim nunca saem dois.
+  // Sem a lista nova, não dá para saber: não cria de novo às cegas, e a tela mostra o aviso.
   const criadoMesmoAssim = async () => {
-    await store.dispatch('inboxes/get');
+    if (!(await store.dispatch('inboxes/get'))) throw new Error('lista');
     return doMesmoSite(site);
   };
   try {

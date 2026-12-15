@@ -54,7 +54,12 @@ export const lerEndereco = texto => {
   if (escrito.startsWith('@')) return { problema: 'REDE_SOCIAL' };
   if (escrito.includes('@') && !escrito.includes('/')) {
     const dominio = semWww(escrito.split('@').pop().toLowerCase());
-    if (!dominioDe(dominio) || EMAIL_GRATUITO.includes(dominio))
+    // O e-mail de uma rede social também não diz qual é o site: só pede o endereço.
+    if (
+      !dominioDe(dominio) ||
+      EMAIL_GRATUITO.includes(dominio) ||
+      daRede(dominio)
+    )
       return { problema: 'EMAIL_GRATUITO' };
     return { problema: 'EMAIL', site: dominio };
   }

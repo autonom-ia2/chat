@@ -31,6 +31,7 @@ vi.mock('../../../../channels/Website.vue', () => ({
 }));
 
 const criarCanal = vi.fn();
+const buscarCanais = vi.fn();
 // Reativo: buscar a lista de novo (depois de uma falha) muda os canais que a tela vê.
 const estado = reactive({});
 const montar = (componente = ConectarSite) =>
@@ -39,6 +40,7 @@ const montar = (componente = ConectarSite) =>
     global: global(
       criarLoja(estado, {
         'inboxes/createWebsiteChannel': (_contexto, dados) => criarCanal(dados),
+        'inboxes/get': () => buscarCanais(),
       })
     ),
   });
@@ -59,6 +61,7 @@ const SITE = {
 beforeEach(() => {
   Object.assign(estado, { flagSite: true, caixas: [] });
   criarCanal.mockReset().mockResolvedValue({ id: 88 });
+  buscarCanais.mockReset().mockReturnValue(true);
   push.mockReset();
   replace.mockReset();
 });
@@ -247,6 +250,18 @@ describe('ConectarSite', () => {
     await continuarComEspera(wrapper);
     expect(criarCanal).toHaveBeenCalledTimes(1);
     expect(replace.mock.calls[0][0].params.inbox_id).toBe(77);
+    vi.useRealTimers();
+  });
+
+  it('sem conseguir buscar a lista de novo, não cria outro às cegas: mostra o aviso', async () => {
+    vi.useFakeTimers({ toFake: ['setTimeout'] });
+    criarCanal.mockRejectedValueOnce(new Error('rede'));
+    buscarCanais.mockReturnValue(false);
+    const wrapper = montar();
+    await escrever(wrapper, 'lojaexemplo.com.br');
+    await continuarComEspera(wrapper);
+    expect(criarCanal).toHaveBeenCalledTimes(1);
+    expect(wrapper.find('[data-nao-criou]').exists()).toBe(true);
     vi.useRealTimers();
   });
 

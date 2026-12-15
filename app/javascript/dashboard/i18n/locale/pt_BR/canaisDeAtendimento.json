@@ -1085,6 +1085,7 @@
           "MANDADO": {
             "WHATSAPP": "Mandado pelo WhatsApp",
             "EMAIL": "Abrimos o seu e-mail para {destino}",
+            "EMAIL_SEM_DESTINO": "Abrimos o seu e-mail com o código",
             "COPIADO": "Código copiado",
             "NAO_ABRIU": "Não abriu?",
             "MANDAR_DE_NOVO": "Mandar de novo",

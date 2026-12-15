@@ -22,6 +22,7 @@ import SemCanal from './SemCanal.vue';
 import { ROTAS, rotaDoPasso } from './jornada';
 import { esquecerLogin } from './email/emailDaJornada';
 import { siteDoEndereco, vistoNoMesmoSite } from './site/enderecoDoSite';
+import { useSinalDoSite } from './site/useSinalDoSite';
 
 const { t } = useI18n();
 const route = useRoute();
@@ -154,6 +155,10 @@ const siteVisto = computed(() => site.value && vistoNoMesmoSite(caixa.value));
 const siteNoAr = computed(
   () => siteVisto.value || (site.value && route.query.site === 'visto')
 );
+// Quem cuida do site pode colar o código com a pessoa nesta tela: a linha fica verde sozinha. Fora do site, nada consulta.
+useSinalDoSite(() => caixa.value?.id, {
+  chegou: () => !site.value || siteNoAr.value,
+});
 const pendentes = computed(() => {
   if (site.value) return siteNoAr.value ? [] : [1];
   return email.value || conexao.value === 'conectado' ? [] : [1];
