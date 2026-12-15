@@ -53,10 +53,15 @@ const conversas = quantas =>
     data: { meta: { all_count: quantas } },
   });
 const estado = {};
+// A ordem importa: a lista da loja só se atualiza depois de sair da tela (sem o canal, a tela viraria "não encontrado").
+const ordem = [];
 const montar = async () => {
   const wrapper = mount(ConectouNoInstagram, {
     props: { caixa: INSTAGRAM },
-    global: global(criarLoja(estado), { Dialog: DialogFalso }),
+    global: global(
+      criarLoja(estado, { 'inboxes/get': () => ordem.push('loja') }),
+      { Dialog: DialogFalso }
+    ),
   });
   await flushPromises();
   return wrapper;
@@ -75,6 +80,11 @@ describe('ConectouNoInstagram', () => {
     vi.useFakeTimers();
     estado.papel = 'administrator';
     replace.mockClear();
+    replace.mockImplementation(() => {
+      ordem.push('saiu');
+      return Promise.resolve();
+    });
+    ordem.length = 0;
     InboxesAPI.delete.mockReset();
     InboxesAPI.get.mockReset();
     ConversationAPI.meta.mockReset();
@@ -126,6 +136,8 @@ describe('ConectouNoInstagram', () => {
       params: { accountId: '7', sub_page: 'instagram' },
       query: { de_novo: '1' },
     });
+    await flushPromises();
+    expect(ordem).toEqual(['saiu', 'loja']);
   });
 
   it('com conversas, não desfaz: explica e leva ao suporte', async () => {

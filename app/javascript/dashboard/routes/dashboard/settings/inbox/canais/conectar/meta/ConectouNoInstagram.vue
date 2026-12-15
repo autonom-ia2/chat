@@ -102,12 +102,15 @@ const sumiu = async (ate, intervalo) => {
   return false;
 };
 
-const entrarDeNovo = () => {
-  router.replace({
+// Primeiro sai da tela, depois atualiza a lista da loja: sem o canal na loja, esta tela viraria "canal não encontrado"
+// antes de navegar. A lista nova chega no começo da jornada, que deixa de dizer "você já tem o @… conectado aqui".
+const entrarDeNovo = async () => {
+  await router.replace({
     name: 'settings_inboxes_page_channel',
     params: { accountId: route.params.accountId, sub_page: 'instagram' },
     query: { de_novo: '1' },
   });
+  store.dispatch('inboxes/get');
 };
 
 const desfazer = async () => {
@@ -134,9 +137,6 @@ const desfazer = async () => {
     // Nem assim: a janela fica com o pedido ao suporte.
     if (!ativo || !saiu) return;
   }
-  // A lista da loja ainda tem o canal apagado: sem isto, o começo diria "você já tem o @… conectado aqui".
-  await store.dispatch('inboxes/get');
-  if (!ativo) return;
   if (passo.value === 'ainda-apagando') {
     // Terminou minutos depois: a pessoa pode ter fechado a janela. Ela volta com o passo seguinte, sem abrir o
     // Instagram sozinha.
