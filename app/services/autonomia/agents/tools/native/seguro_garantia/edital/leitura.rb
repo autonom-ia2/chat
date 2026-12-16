@@ -1,0 +1,85 @@
+# A LEITURA DO EDITAL PELO MODELO (#3967): o documento inteiro, em partes quando passa de PARTE caracteres, com a saída num esquema
+# fechado (`Formato`), e depois a conferência que não depende da IA (`Conferencia`). Paga com a chave da conta e contada no teto de
+# leituras de mídia do dia (`Crm::Ai::TetoDaMidia`). O log leva só o tipo e o status do erro: a mensagem pode ecoar o documento.
+class Autonomia::Agents::Tools::Native::SeguroGarantia::Edital::Leitura
+  Edital = Autonomia::Agents::Tools::Native::SeguroGarantia::Edital
+
+  # A conta sem chave de IA, ou no teto de leituras do dia.
+  class SemLeitura < StandardError; end
+
+  MODELO = Autonomia::Agents::Config::DOCUMENT_CLASSIFIER_MODEL
+  ESFORCO = 'low'.freeze
+  # ~75 mil tokens por parte: um edital com os anexos costuma caber em uma.
+  PARTE = 300_000
+  MAX_PARTES = 3
+  # Segundos para todas as partes. Na ligação, o que passa da espera da Ponte chega depois, na conversa.
+  PRAZO = 60
+  MINIMO = 5
+
+  # `oficial`: o que o portal das licitações já informa (`Pncp#dados`); vale mais que a leitura.
+  def initialize(account:, arquivos:, oficial: {})
+    @account = account
+    @arquivos = arquivos
+    @oficial = oficial
+  end
+
+  # -> o Hash conferido, com os nomes dos parâmetros da cotação.
+  def ler
+    raise SemLeitura, 'sem_chave' if credencial.blank?
+
+    ate_em = PRAZO.seconds.from_now
+    lidas = perguntas.first(MAX_PARTES).filter_map { |conteudo| perguntar(conteudo, ate_em) }
+    incompleta = lidas.size < perguntas.size || @arquivos.any?(&:cortado?)
+    Edital::Conferencia.new(lidas, arquivos: @arquivos, oficial: @oficial, incompleta: incompleta).dados
+  end
+
+  private
+
+  def perguntas
+    @perguntas ||= partes.map { |texto| [{ type: 'input_text', text: "#{Edital::Formato::PEDIDO}\n\n#{texto}" }] } +
+                   @arquivos.each_with_index.select { |arquivo, _| arquivo.escaneado? }.map { |arquivo, indice| da_imagem(arquivo, indice) }
+  end
+
+  def partes
+    blocos.each_with_object([]) do |bloco, partes|
+      partes << +'' if partes.empty? || partes.last.length + bloco.length > PARTE
+      partes.last << bloco
+    end
+  end
+
+  def blocos
+    @arquivos.each_with_index.reject { |arquivo, _| arquivo.escaneado? }.flat_map do |arquivo, indice|
+      arquivo.paginas.each_with_index.map { |texto, pagina| "[[arquivo #{indice + 1}, página #{pagina + 1}]]\n#{texto}\n" }
+    end
+  end
+
+  def da_imagem(arquivo, indice)
+    [{ type: 'input_text', text: "#{Edital::Formato::PEDIDO}\n\nEste é o arquivo #{indice + 1}, escaneado: conte as páginas a partir de 1." },
+     { type: 'input_file', filename: "arquivo-#{indice + 1}.pdf", file_data: arquivo.data_url }]
+  end
+
+  # A primeira parte é obrigatória: sem ela não há leitura. As outras, só com prazo e cabendo no teto do dia.
+  def perguntar(conteudo, ate_em)
+    primeira = conteudo.equal?(perguntas.first)
+    resta = (ate_em - Time.current).floor
+    return if !primeira && (resta < MINIMO || !cabe_no_dia?)
+    raise SemLeitura, 'teto_do_dia' if primeira && !cabe_no_dia?
+
+    resposta = cliente.create(model: MODELO, instructions: Edital::Formato::INSTRUCOES, input: [{ role: 'user', content: conteudo }],
+                              schema: Edital::Formato::SCHEMA, reasoning_effort: ESFORCO, timeout: resta, total_timeout: resta)
+    JSON.parse(resposta[:text].to_s)
+  end
+
+  def cabe_no_dia?
+    Crm::Ai::TetoDaMidia.new(@account).somar <= Crm::Ai::LeitorDeMidia::MAX_LEITURAS_POR_DIA
+  end
+
+  def credencial
+    @credencial ||= Crm::Ai::CredentialResolver.new(account: @account).resolve
+  end
+
+  def cliente
+    @cliente ||= Crm::Ai::ResponsesClient.new(credential: credencial, feature: 'documento', account: @account, max_retries: 1,
+                                              log_so_tipo_e_status: true)
+  end
+end

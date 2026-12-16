@@ -94,7 +94,7 @@ module Autonomia::Agents::Contratados
       arquivo: 'instrucao.md',
       voz: { instrucao: 'voz.md' }.freeze,
       referencia_da_base: 'Base oficial Akad',
-      ferramentas_nativas: %w[conferir_empresa_garantia cotar_seguro_garantia emitir_seguro_garantia],
+      ferramentas_nativas: %w[ler_edital_garantia conferir_empresa_garantia cotar_seguro_garantia emitir_seguro_garantia],
       prontas: %w[cnpj cpf cep feriados compras_governo],
       usar_quando: {
         'cnpj' => 'para saber o nome da empresa ou do órgão de um CNPJ que o cliente falou ou digitou',

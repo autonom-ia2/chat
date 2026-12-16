@@ -1,0 +1,86 @@
+# UM PDF DO EDITAL, DO CONTRATO OU DA DECISÃO (#3967), aberto página a página, sem IA. O texto sai pelo `pdftotext` (poppler, já na
+# imagem de produção): o edital de 400 páginas abre em segundos, enquanto o leitor da base (pdf-reader) leva ~0,1 s por página, e o
+# cliente está esperando. Escaneado (sem camada de texto): o PDF inteiro vai ao modelo, que lê a imagem, até MAX_ESCANEADAS páginas.
+#
+# O programa é chamado direto, sem shell, num grupo de processos próprio, com tempo máximo e teto de saída (o mesmo cuidado do
+# tesseract, `Processors::Ocr`). O conteúdo é do cliente: nunca vai a log nem a mensagem de erro.
+class Autonomia::Agents::Tools::Native::SeguroGarantia::Edital::Arquivo
+  Ocr = Autonomia::Agents::Knowledge::Processors::Ocr
+  Rasterizacao = Autonomia::Agents::Knowledge::Processors::Rasterizacao
+
+  # Não dá para ler: não é PDF, tem senha, está quebrado, é grande demais ou é um escaneado comprido.
+  class Ilegivel < StandardError; end
+
+  MAX_BYTES = 25.megabytes
+  MAX_PAGINAS = 600
+  TETO_DO_TEXTO = 8.megabytes
+  TEMPO = 20
+  # Menos que isto no arquivo inteiro é PDF escaneado (um carimbo ou o número da página ainda podem ter texto).
+  MINIMO_DE_TEXTO = 200
+  MAX_ESCANEADAS = 60
+  MAX_BYTES_ESCANEADO = 15.megabytes
+  TIPO = 'application/pdf'.freeze
+  FIM_DA_PAGINA = "\f".freeze
+
+  # `paginas`: o texto de cada uma, na ordem. `data_url`: só no escaneado.
+  attr_reader :nome, :paginas, :data_url
+
+  def initialize(caminho, nome)
+    @nome = nome.to_s.dup.force_encoding('UTF-8').scrub('').squish.first(120)
+    raise Ilegivel, 'grande_demais' if File.size(caminho) > MAX_BYTES
+    raise Ilegivel, 'nao_e_pdf' unless Rasterizacao.pdf?(caminho)
+
+    @paginas = separar(texto(caminho))
+    @data_url = escaneado(caminho) if @paginas.sum(&:length) < MINIMO_DE_TEXTO
+  end
+
+  def escaneado?
+    !data_url.nil?
+  end
+
+  # O arquivo passou do teto de páginas: o resto ficou de fora.
+  def cortado?
+    paginas.size >= MAX_PAGINAS
+  end
+
+  def inspect
+    "#<#{self.class.name} paginas=#{paginas&.size}>"
+  end
+
+  private
+
+  def separar(texto)
+    texto.force_encoding('UTF-8').scrub('').unicode_normalize(:nfc).split(FIM_DA_PAGINA).map do |pagina|
+      pagina.lines.map(&:squish).reject(&:empty?).join("\n")
+    end
+  end
+
+  def escaneado(caminho)
+    raise Ilegivel, 'escaneado_grande' if File.size(caminho) > MAX_BYTES_ESCANEADO || paginas.size > MAX_ESCANEADAS
+
+    "data:#{TIPO};base64,#{Base64.strict_encode64(File.binread(caminho))}"
+  end
+
+  def texto(caminho)
+    comando = ['pdftotext', '-enc', 'UTF-8', '-l', MAX_PAGINAS.to_s, caminho.to_s, '-']
+    Open3.popen2(*comando, err: File::NULL, pgroup: true) do |entrada, saida, espera|
+      entrada.close
+      leitura = Thread.new { Ocr.ler_com_teto(saida, espera.pid, TETO_DO_TEXTO) }
+      encerrar!(espera, leitura) unless espera.join(TEMPO)
+      lido = leitura.value
+      raise Ilegivel, 'texto_grande_demais' if lido.bytesize > TETO_DO_TEXTO
+      raise Ilegivel, 'nao_abriu' unless espera.value.success?
+
+      lido
+    end
+  rescue Errno::ENOENT
+    raise Ilegivel, 'sem_pdftotext'
+  end
+
+  def encerrar!(espera, leitura)
+    Ocr.matar(espera.pid)
+    espera.join
+    leitura.join
+    raise Ilegivel, 'demorou'
+  end
+end
