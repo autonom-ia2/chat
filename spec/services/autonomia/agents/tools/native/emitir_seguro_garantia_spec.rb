@@ -102,6 +102,20 @@ RSpec.describe Autonomia::Agents::Tools::Native::EmitirSeguroGarantia do
       expect(emissoes.count).to eq(0)
     end
 
+    it 'alguém da equipe assume a conversa enquanto a proposta vai: não emite, e a equipe conclui', :aggregate_failures do
+      pedidos = stub_akad
+      minuta_na_conversa(cotacao)
+      pessoa = create(:user, account: account)
+      stub_request(:post, "#{AkadGarantia::API}/quotation/api/proposal").to_return do
+        conversa.update_columns(assignee_id: pessoa.id) # rubocop:disable Rails/SkipsModelValidations
+        { status: 200, body: akad_fixture('cotacao').to_json }
+      end
+
+      expect(emitir).to eq(described_class::TEXTO_DA_EQUIPE)
+      expect(pedidos[:emissao]).not_to have_been_requested
+      expect(emissoes.count).to eq(0)
+    end
+
     it 'a mensagem nova que o turno leu volta ao modelo uma vez; a chamada seguinte emite', :aggregate_failures do
       stub_akad
       minuta_na_conversa(cotacao)
@@ -124,6 +138,29 @@ RSpec.describe Autonomia::Agents::Tools::Native::EmitirSeguroGarantia do
       expect(emissoes.sole.aceite).to include('ligacao' => 42, 'preco' => 250.0)
       expect(emissoes.sole.aceite).not_to have_key('mensagem')
     end
+
+    it 'na ligação, o "espere" escrito no WhatsApp enquanto a proposta vai também segura a emissão', :aggregate_failures do
+      pedidos = stub_akad
+      minuta_na_conversa(cotacao)
+      turno = Autonomia::Agents::Tools::Delivery.new(conversation: conversa, agent_inbox: nil)
+      turno.na_ligacao!(instance_double(Call, id: 42))
+      stub_request(:post, "#{AkadGarantia::API}/quotation/api/proposal").to_return do
+        cliente_escreve(conversa, 'Espere')
+        { status: 200, body: akad_fixture('cotacao').to_json }
+      end
+
+      expect(emitir(turno: turno)).to eq(described_class::TEXTO_CLIENTE_ESCREVEU)
+      expect(pedidos[:emissao]).not_to have_been_requested
+    end
+  end
+
+  it 'com responsável na conversa, a minuta não chega ao cliente: a equipe conclui, sem chamar a Akad', :aggregate_failures do
+    pedidos = stub_akad
+    cotacao
+    conversa.update!(assignee: create(:user, account: account))
+
+    expect(emitir).to eq(described_class::TEXTO_DA_EQUIPE)
+    expect(pedidos[:login]).not_to have_been_requested
   end
 
   it 'já emitida, e cotada de novo com outro valor: responde e conta no contexto o valor da apólice', :aggregate_failures do

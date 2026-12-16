@@ -7,7 +7,8 @@
 #
 # AS ETAPAS:
 # 1. Confere sem chamar a Akad: validade, pendência e parcelas.
-# 2. `preparando`: toma a vez. Outra chamada da mesma garantia, nesta cotação ou noutra, para aqui.
+# 2. `preparando`: toma a vez. Outra chamada da mesma garantia, nesta cotação ou noutra, para aqui. Outra garantia do MESMO documento
+#    também, se houver uma ainda sem confirmação: pode ser a mesma, com outro nome.
 # 3. A proposta, que ainda não contrata nada. Preço ou parcela diferente do que o cliente aceitou, pendência, erro ou a
 #    cotação que venceu nesse meio-tempo: devolve a vez.
 # 4. Pergunta a quem chamou se o cliente ainda quer (`ainda_quer`): a proposta leva segundos, e ele pode ter escrito "espere".
@@ -21,6 +22,7 @@
 #
 # Não monta texto: devolve o `Resultado`, e a ferramenta decide o que dizer.
 class Autonomia::Agents::Tools::Native::SeguroGarantia::Emissao
+  SeguroGarantia = Autonomia::Agents::Tools::Native::SeguroGarantia
   Registro = Autonomia::Agents::EmissaoDeGarantia
   Akad = Autonomia::Seguradoras::Akad
   EM_CURSO = 3.minutes
@@ -30,7 +32,7 @@ class Autonomia::Agents::Tools::Native::SeguroGarantia::Emissao
   # O que a equipe usa para achar a emissão no portal da Akad, e nós, na consulta. Fica na linha porque a cotação pode sumir.
   DA_PROPOSTA = %w[numero identificador operacao].freeze
 
-  # `estado`: `:emitida`, `:ja_emitida`, `:de_outra_conversa`, `:cliente_mudou`, `:em_andamento`, `:em_conferencia`, `:vencida`,
+  # `estado`: `:emitida`, `:ja_emitida`, `:de_outra_conversa`, `:irma_em_duvida`, `:cliente_mudou`, `:em_andamento`, `:em_conferencia`, `:vencida`,
   # `:pendente`, `:parcelas_invalidas`, `:preco_mudou` ou `:recusada` (`erro`: o `Akad::Erro`). `certificado`: na emitida e na
   # já emitida DESTA conversa. `cotacao`: na já emitida, a que deu origem a ela, que pode não ser a de agora (nil se foi apagada).
   # O CNPJ e o número do edital são públicos: quem os informa noutra conversa não fica sabendo em que pé a emissão está.
@@ -72,7 +74,7 @@ class Autonomia::Agents::Tools::Native::SeguroGarantia::Emissao
     resultado(:parcelas_invalidas) unless @cotacao.parcela?(parcelas)
   end
 
-  # -> nil com a vez tomada. A transação própria deixa o erro do índice único sem derrubar a de fora (a dos specs). Outra
+  # -> nil com a vez tomada e nenhuma irmã em dúvida. A transação própria deixa o erro do índice único sem derrubar a de fora (a dos specs). Outra
   # chamada passou na frente e já devolveu a vez: o cliente tenta de novo.
   def tomar_a_vez(parcelas)
     Registro.transaction(requires_new: true) do
@@ -80,9 +82,19 @@ class Autonomia::Agents::Tools::Native::SeguroGarantia::Emissao
                           conversation_id: @cotacao.conversation_id, cotacao_id: @cotacao.id,
                           proposta: @cotacao.cotacao.slice(*DA_PROPOSTA), aceite: @aceite)
     end
-    nil
+    irma_em_duvida
   rescue ActiveRecord::RecordNotUnique
     ja_existente || resultado(:em_andamento)
+  end
+
+  # Depois de tomar a vez, e só as de antes dela: de duas ao mesmo tempo, uma passa.
+  def irma_em_duvida
+    irmas = do_documento.where.not(estado: Registro::EMITIDA).where(id: ...da_garantia.pick(:id))
+    irma = irmas.reject { |registro| registro.estado == Registro::PREPARANDO && !registro.em_curso?(EM_CURSO) }.first
+    return if irma.nil?
+
+    devolver_a_vez(Registro::PREPARANDO)
+    resultado(irma.em_curso?(EM_CURSO) && irma.conversation_id == @cotacao.conversation_id ? :em_andamento : :irma_em_duvida)
   end
 
   def propor(parcelas, email)
@@ -169,6 +181,12 @@ class Autonomia::Agents::Tools::Native::SeguroGarantia::Emissao
 
   def da_garantia
     Registro.where(account_id: @cotacao.account_id, chave_da_garantia: @cotacao.chave_da_garantia)
+  end
+
+  def do_documento
+    documento = SeguroGarantia::ChavesDaGarantia.do_documento(@cotacao.chave_da_garantia)
+    outras = Registro.sanitize_sql_like("#{documento}#{SeguroGarantia::ChavesDaGarantia::SEPARADOR}")
+    Registro.where(account_id: @cotacao.account_id).where('chave_da_garantia = ? OR chave_da_garantia LIKE ?', documento, "#{outras}%")
   end
 
   def da_linha(registro)

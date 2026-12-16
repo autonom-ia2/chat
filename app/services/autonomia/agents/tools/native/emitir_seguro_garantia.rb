@@ -15,7 +15,8 @@ class Autonomia::Agents::Tools::Native::EmitirSeguroGarantia < Autonomia::Agents
 
   # O estado da emissão que não saiu -> quem responde.
   NAO_EMITIU = { em_andamento: :em_andamento, em_conferencia: :incerta, vencida: :vencida, preco_mudou: :vencida,
-                 cliente_mudou: :cliente_escreveu, de_outra_conversa: :com_a_equipe, pendente: :com_a_equipe }.freeze
+                 cliente_mudou: :interrompida, de_outra_conversa: :com_a_equipe, irma_em_duvida: :com_a_equipe,
+                 pendente: :com_a_equipe }.freeze
 
   TEXTO_SEM_COTACAO = 'Não há cotação com esse número de minuta nesta conversa, ou já existe uma mais nova desta garantia. Use o ' \
                       'numero_da_minuta da última cotação. Se não houver, cote primeiro.'.freeze
@@ -105,10 +106,12 @@ class Autonomia::Agents::Tools::Native::EmitirSeguroGarantia < Autonomia::Agents
     cliente_escreveu if sim.mensagem_nova?
   end
 
-  # Na conversa e ainda saindo, a minuta não é marcada de novo: o cliente a receberia duas vezes.
+  # Na conversa e ainda saindo, a minuta não é marcada de novo: o cliente a receberia duas vezes. Com responsável na conversa ela sai
+  # como nota privada e nunca chega ao cliente: quem conclui é a equipe.
   def recusa_da_minuta
     return recusa_do_sim if Minuta.saiu?(cotacao)
     return recusar('minuta_nao_entregue', TEXTO_SEM_MINUTA) if Minuta.mensagem(cotacao)
+    return com_a_equipe if responsavel
 
     unless Minuta.garantir(cliente, cotacao)
       nota('minuta_nao_saiu', cotacao.id, numero: cotacao.cotacao['numero'])
@@ -131,8 +134,22 @@ class Autonomia::Agents::Tools::Native::EmitirSeguroGarantia < Autonomia::Agents
   end
 
   def emitir
+    @responsavel = responsavel
     SeguroGarantia::Emissao.new(cotacao: cotacao, cliente: cliente)
-                           .emitir(parcelas: parcelas, email: email, aceite: aceite, ainda_quer: -> { !sim.mensagem_nova? })
+                           .emitir(parcelas: parcelas, email: email, aceite: aceite, ainda_quer: -> { !equipe_assumiu? && !sim.mensagem_nova? })
+  end
+
+  def interrompida
+    equipe_assumiu? ? com_a_equipe : cliente_escreveu
+  end
+
+  # A proposta leva até um minuto, e nele alguém da equipe pode ter entrado na conversa.
+  def equipe_assumiu?
+    responsavel.present? && responsavel != @responsavel
+  end
+
+  def responsavel
+    Conversation.where(id: conversa.id).pick(:assignee_id)
   end
 
   # O registro do sim, com o preço que o cliente aceitou. Sem o e-mail.
