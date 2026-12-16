@@ -50,7 +50,8 @@ class Autonomia::Seguradoras::Akad::Cliente
 
   # -> a empresa que contrata a garantia, como está no cadastro da corretora na Akad (`Recortes.empresa`), ou nil.
   def empresa(cnpj)
-    Recortes.empresa(autenticada(:empresas, :get, EMPRESAS), documento!(cnpj))
+    documento = documento!(cnpj)
+    Recortes.empresa(autenticada(:empresas, :get, EMPRESAS), documento)
   end
 
   # Cadastra a empresa e pede a análise de crédito. -> `{ 'nome', 'situacao', 'motivos' }` (`Recortes.analise`).
