@@ -617,6 +617,24 @@ describe('CustomRoleEditor', () => {
       expect(permissions).not.toContain('insurance_view');
     });
 
+    it('keeps the key when the same ready-made profile is applied again', async () => {
+      route.params = { roleId: '5' };
+      const { store } = build([READ_ONLY], { insuranceQuotingEnabled: false });
+      const wrapper = await mountEditor(store);
+      await buttonWith(wrapper, 'CUSTOM_ROLE.EDITOR.APPLY_PROFILE').trigger(
+        'click'
+      );
+      wrapper.findComponent(ProfilePicker).vm.$emit('choose', 'READ_ONLY');
+      await flushPromises();
+      await wrapper.find('.dialog-confirm').trigger('click');
+      await flushPromises();
+
+      const keys = wrapper.findComponent(PermissionGroup).props('permissions');
+      expect(keys).toEqual(
+        expect.arrayContaining(['insurance_view', 'crm_view_reports'])
+      );
+    });
+
     it('keeps the area on the role that already has the key, even after clearing it', async () => {
       route.params = { roleId: '5' };
       const { store } = build([READ_ONLY], { insuranceQuotingEnabled: false });

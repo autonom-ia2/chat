@@ -47,6 +47,14 @@ RSpec.describe Autonomia::CentralDeAjuda::Leitura do
       expect(vistos).to eq([1, 0])
     end
 
+    it 'só usa chaves que existem nos artigos do repositório' do
+      nomes = Autonomia::CentralDeAjuda::Publicador::FONTE.glob('*/*.md').filter_map do |caminho|
+        YAML.safe_load(caminho.read.split("\n---\n").first)['depende_de']
+      end
+
+      expect(nomes.uniq).to match_array(Autonomia::ChavesDaInstalacao::RECURSOS.keys)
+    end
+
     it 'segue o conector do Agger' do
       artigo('09.28', 'Trazer seguros do Agger', 'depende_de' => 'agger')
       allow(Carteira::Conector).to receive(:conector_de_verdade?).and_return(false)

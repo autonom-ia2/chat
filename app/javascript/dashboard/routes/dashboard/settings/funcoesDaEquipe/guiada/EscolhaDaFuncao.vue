@@ -2,6 +2,7 @@
 import { computed } from 'vue';
 import { useMapGetter } from 'dashboard/composables/store';
 import { usePeopleAccess } from 'dashboard/composables/usePeopleAccess';
+import { isInstalled } from '../../customRoles/permissionMatrix';
 import { DESTAQUES, cartoesProntos } from '../cartaoPronto';
 import { nomeEmUso } from '../nomeDisponivel';
 import { useCartao } from './useCartao';
@@ -16,10 +17,13 @@ const emit = defineEmits(['criar', 'zero', 'porPessoa']);
 const { giver, canManagePeople, roleLockReason } = usePeopleAccess();
 const funcoes = useMapGetter('customRole/getCustomRoles');
 const agentes = useMapGetter('agents/getAgents');
+const instalacao = useMapGetter('globalConfig/get');
 const { nome } = useCartao();
 const { lista } = useTextos();
 
-const cartoes = computed(() => cartoesProntos(giver.value));
+const cartoes = computed(() =>
+  cartoesProntos(giver.value, area => isInstalled(area, instalacao.value))
+);
 const visiveis = computed(() => cartoes.value.filter(cartao => !cartao.fora));
 const destaques = computed(() =>
   visiveis.value.filter(cartao => DESTAQUES.includes(cartao.chave))

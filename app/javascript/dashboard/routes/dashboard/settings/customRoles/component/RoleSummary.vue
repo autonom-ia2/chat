@@ -59,9 +59,7 @@ const menuItems = computed(() =>
   allModules
     // Uma área sem item próprio no menu (`menu: false`) não entra na prévia.
     .filter(module => !module.settings && module.menu !== false)
-    .filter(
-      module => props.installed(module) || hasAccess(module, props.permissions)
-    )
+    .filter(module => props.installed(module))
     .map(module => ({
       key: module.key,
       icon: module.icon,

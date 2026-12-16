@@ -1,4 +1,4 @@
-import { PRESETS } from '../customRoles/permissionMatrix';
+import { profilePermissions } from '../customRoles/permissionMatrix';
 import { LOCK_REASONS } from 'dashboard/helper/peopleAccess';
 import { cuidadosDaFuncao } from './fraseDaFuncao';
 import { podeCurto } from './podeCurto';
@@ -75,8 +75,9 @@ const agrupar = (preset, motivos) =>
     }))
     .filter(trava => trava.chaves.length);
 
-export const cartaoPronto = (pronta, giver) => {
-  const preset = PRESETS[pronta.chave]();
+// `instalada`: a área existe nesta instalação (#3960)? A que não existe fica fora do cartão e da função.
+export const cartaoPronto = (pronta, giver, instalada) => {
+  const preset = profilePermissions(pronta.chave, instalada);
   const motivos = new Map(
     preset.map(chave => [chave, motivoDaTrava(giver, chave)])
   );
@@ -91,5 +92,5 @@ export const cartaoPronto = (pronta, giver) => {
   };
 };
 
-export const cartoesProntos = giver =>
-  PRONTAS.map(pronta => cartaoPronto(pronta, giver));
+export const cartoesProntos = (giver, instalada) =>
+  PRONTAS.map(pronta => cartaoPronto(pronta, giver, instalada));

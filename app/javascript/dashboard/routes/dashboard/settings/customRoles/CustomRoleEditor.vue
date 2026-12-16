@@ -50,7 +50,7 @@ const step = ref('edit');
 const name = ref('');
 const description = ref('');
 const permissions = ref([]);
-// As chaves com que a função abriu: uma área desligada na instalação só aparece para a função que já a tinha.
+// As chaves com que a função abriu: uma área desligada na instalação só vale para a função que já a tinha (#3960).
 const openedWith = ref([]);
 const baseProfile = ref(null);
 const search = ref('');
@@ -85,7 +85,9 @@ const isFeatureEnabledOnAccount = useMapGetter(
 const getAccount = useMapGetter('accounts/getAccount');
 const currentAccountId = useMapGetter('getCurrentAccountId');
 const globalConfig = useMapGetter('globalConfig/get');
-const installed = module => isInstalled(module, globalConfig.value);
+const installed = module =>
+  isInstalled(module, globalConfig.value) ||
+  hasAccess(module, openedWith.value);
 
 // On a fresh page load the account arrives after the editor mounts; until then its
 // features read as off. Decide only once the account is there, or a direct link to
@@ -194,9 +196,7 @@ const hasFeature = flag =>
 const listedGroups = computed(() =>
   MODULE_GROUPS.map(group => ({
     ...group,
-    modules: listedModules(group.modules, hasFeature).filter(
-      module => installed(module) || hasAccess(module, openedWith.value)
-    ),
+    modules: listedModules(group.modules, hasFeature).filter(installed),
   }))
 );
 

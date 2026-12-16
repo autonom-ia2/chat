@@ -391,7 +391,7 @@ export const keysOf = module => [
   ...(module.extras || []),
 ];
 
-export const withoutKeys = (permissions, keys) =>
+const withoutKeys = (permissions, keys) =>
   permissions.filter(permission => !keys.includes(permission));
 
 const unique = permissions => [...new Set(permissions)];
