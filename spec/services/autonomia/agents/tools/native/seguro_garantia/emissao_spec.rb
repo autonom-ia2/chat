@@ -7,10 +7,12 @@ RSpec.describe Autonomia::Agents::Tools::Native::SeguroGarantia::Emissao do
   let(:conversa) { create(:conversation, account: account) }
   let(:cliente) { instance_double(Autonomia::Seguradoras::Akad::Cliente) }
   let(:para_emitir) { { 'identificador' => 'abc', 'segurado' => { 'identity' => '11222333000181' } } }
+  let(:emissoes) { Autonomia::Agents::EmissaoDeGarantia }
   let(:cotacao) { criar }
 
   before do
     enable_test_encryption!
+    stub_const("#{described_class}::ESPERAS", [0, 0, 0])
     allow(cliente).to receive_messages(propor: { 'preco' => 250.0, 'situacao' => 9, 'pendente' => false }, emitir: '0001')
   end
 
@@ -22,6 +24,10 @@ RSpec.describe Autonomia::Agents::Tools::Native::SeguroGarantia::Emissao do
     )
   end
 
+  def registro(estado, tentada_em: Time.current, chave: 'g-1')
+    emissoes.create!(account: account, chave_da_garantia: chave, estado: estado, tentativa: 'outra', tentada_em: tentada_em, parcelas: 1)
+  end
+
   def emitir(qual = cotacao, parcelas: 2)
     described_class.new(cotacao: qual, cliente: cliente).emitir(parcelas: parcelas, email: 'cliente@exemplo.test')
   end
@@ -31,11 +37,11 @@ RSpec.describe Autonomia::Agents::Tools::Native::SeguroGarantia::Emissao do
   end
 
   it 'proposta, emissão e o certificado guardado', :aggregate_failures do
-    expect(emitir.estado).to eq(:emitida)
+    expect(emitir).to have_attributes(estado: :emitida, certificado: '0001')
 
     expect(cliente).to have_received(:propor).with(para_emitir, email: 'cliente@exemplo.test').ordered
     expect(cliente).to have_received(:emitir).with(para_emitir, parcelas: 2).ordered
-    expect(cotacao.reload).to have_attributes(emissao_estado: 'emitida', emissao: a_hash_including('certificado' => '0001', 'parcelas' => 2))
+    expect(emissoes.sole).to have_attributes(estado: 'emitida', certificado: '0001', parcelas: 2, conversation: conversa, cotacao: cotacao)
   end
 
   it 'a mesma garantia de novo, nesta cotação, vencida ou noutra conversa: não emite', :aggregate_failures do
@@ -43,8 +49,17 @@ RSpec.describe Autonomia::Agents::Tools::Native::SeguroGarantia::Emissao do
     cotacao.update!(expira_em: 1.day.ago)
     outra = criar(conversation: create(:conversation, account: account))
 
-    expect(emitir.estado).to eq(:ja_emitida)
-    expect(emitir(outra)).to have_attributes(estado: :ja_emitida, cotacao: cotacao)
+    expect([emitir, emitir(outra)]).to all(have_attributes(estado: :ja_emitida, certificado: '0001'))
+    expect(cliente).to have_received(:emitir).once
+  end
+
+  it 'a conversa foi apagada: o certificado fica, e a mesma garantia não sai de novo', :aggregate_failures do
+    emitir
+    conversa.delete
+    outra = criar(conversation: create(:conversation, account: account))
+
+    expect(Autonomia::Agents::CotacaoDeGarantia.where(id: cotacao.id)).to be_empty
+    expect(emitir(outra)).to have_attributes(estado: :ja_emitida, certificado: '0001')
     expect(cliente).to have_received(:emitir).once
   end
 
@@ -67,20 +82,18 @@ RSpec.describe Autonomia::Agents::Tools::Native::SeguroGarantia::Emissao do
     end
 
     expect(emitir.estado).to eq(:emitida)
-    expect(segunda).to have_attributes(estado: :em_andamento, cotacao: cotacao)
+    expect(segunda.estado).to eq(:em_andamento)
     expect(cliente).to have_received(:emitir).once
   end
 
-  # O índice único do banco, sem a leitura que vem antes dele.
+  # O índice único do banco, sem a leitura que vem antes dele: a outra chamada entra depois da leitura.
   it 'se a leitura não vê a outra, o banco recusa a segunda', :aggregate_failures do
-    criar(emissao_estado: 'emitindo', emissao_em: Time.current)
-    emissao = described_class.new(cotacao: cotacao, cliente: cliente)
-    respostas = [nil]
-    allow(emissao).to receive(:com_emissao).and_wrap_original do |original|
-      respostas.empty? ? original.call : respostas.shift
+    allow(cotacao).to receive(:vencida?) do
+      registro('emitindo')
+      false
     end
 
-    expect(emissao.emitir(parcelas: 1, email: 'cliente@exemplo.test').estado).to eq(:em_andamento)
+    expect(emitir.estado).to eq(:em_andamento)
     expect(cliente).not_to have_received(:propor)
   end
 
@@ -88,21 +101,22 @@ RSpec.describe Autonomia::Agents::Tools::Native::SeguroGarantia::Emissao do
     allow(cliente).to receive(:emitir).and_raise(erro('indisponivel', pode_ter_feito: true))
 
     expect([emitir.estado, emitir.estado]).to eq(%i[em_conferencia em_conferencia])
-    expect(cotacao.reload.emissao_estado).to eq('incerta')
+    expect(emissoes.sole).to have_attributes(estado: 'incerta', erro: 'indisponivel')
     expect(cliente).to have_received(:emitir).once
   end
 
-  it 'a Akad diz que já emitiu: em conferência, porque o certificado não veio' do
+  it 'a Akad diz que já emitiu: em conferência, porque o certificado não veio', :aggregate_failures do
     allow(cliente).to receive(:emitir).and_raise(erro('ja_emitida'))
 
     expect(emitir.estado).to eq(:em_conferencia)
+    expect(emissoes.sole.erro).to eq('ja_emitida')
   end
 
   it 'recusa clara da Akad: nada fica marcado e dá para tentar de novo', :aggregate_failures do
     allow(cliente).to receive(:emitir).and_raise(erro('sem_permissao'))
 
     expect(emitir).to have_attributes(estado: :recusada, erro: have_attributes(codigo: 'sem_permissao'))
-    expect(cotacao.reload).to have_attributes(emissao_estado: nil, emissao_em: nil, emissao: {})
+    expect(emissoes.count).to eq(0)
   end
 
   it 'proposta com outro preço, pendente ou com erro: não emite e devolve a vez', :aggregate_failures do
@@ -111,29 +125,29 @@ RSpec.describe Autonomia::Agents::Tools::Native::SeguroGarantia::Emissao do
     allow(cliente).to receive(:propor).and_raise(erro('indisponivel', pode_ter_feito: true))
 
     expect(estados + [emitir.estado]).to eq(%i[preco_mudou pendente recusada])
-    expect(cotacao.reload.emissao_estado).to be_nil
+    expect(emissoes.count).to eq(0)
     expect(cliente).not_to have_received(:emitir)
   end
 
   it 'vencida, pendente ou parcela que não existe: nem chama a Akad', :aggregate_failures do
-    estados = [emitir(criar(expira_em: nil)), emitir(criar(cotacao: { 'pendente' => true })), emitir(parcelas: 7)].map(&:estado)
+    respostas = [emitir(criar(expira_em: nil)), emitir(criar(cotacao: { 'pendente' => true })), emitir(parcelas: 7), emitir(parcelas: 2.0)]
 
-    expect(estados).to eq(%i[vencida pendente parcelas_invalidas])
+    expect(respostas.map(&:estado)).to eq(%i[vencida pendente parcelas_invalidas parcelas_invalidas])
     expect(cliente).not_to have_received(:propor)
   end
 
   it 'o processo morreu: antes da emissão, retoma; depois, vira conferência', :aggregate_failures do
-    cotacao.update!(emissao_estado: 'preparando', emissao_em: 5.minutes.ago)
-    outra = criar(chave_da_garantia: 'g-2', emissao_estado: 'emitindo', emissao_em: 5.minutes.ago)
+    registro('preparando', tentada_em: 5.minutes.ago)
+    registro('emitindo', tentada_em: 5.minutes.ago, chave: 'g-2')
 
-    expect(emitir(outra).estado).to eq(:em_conferencia)
+    expect(emitir(criar(chave_da_garantia: 'g-2')).estado).to eq(:em_conferencia)
     expect(cliente).not_to have_received(:emitir)
     expect(emitir.estado).to eq(:emitida)
   end
 
   it 'perdeu a vez enquanto a proposta ia: não emite' do
     allow(cliente).to receive(:propor) do
-      cotacao.update!(emissao: { 'tentativa' => 'de-outra-chamada' })
+      emissoes.sole.update!(tentativa: 'de-outra-chamada')
       { 'preco' => 250.0, 'pendente' => false }
     end
 
@@ -141,14 +155,34 @@ RSpec.describe Autonomia::Agents::Tools::Native::SeguroGarantia::Emissao do
     expect(cliente).not_to have_received(:emitir)
   end
 
-  it 'emitiu e o banco falhou: em conferência, com o certificado no log', :aggregate_failures do
-    allow(Rails.logger).to receive(:error)
-    allow(cliente).to receive(:emitir) do
-      cotacao.update!(emissao: { 'tentativa' => 'de-outra-chamada' })
-      '0001'
+  describe 'emitiu e o banco falhou' do
+    let(:servico) { described_class.new(cotacao: cotacao, cliente: cliente) }
+
+    # A falha só começa depois de a Akad emitir.
+    def com_falhas(vezes)
+      allow(cliente).to receive(:emitir) do
+        allow(servico).to receive(:mudar).and_wrap_original do |original, *args, **novo|
+          raise ActiveRecord::ConnectionNotEstablished if (vezes -= 1) >= 0
+
+          original.call(*args, **novo)
+        end
+        '0001'
+      end
+      servico.emitir(parcelas: 1, email: 'cliente@exemplo.test')
     end
 
-    expect(emitir.estado).to eq(:em_conferencia)
-    expect(Rails.logger).to have_received(:error).with(a_string_including('emitida_sem_registro', 'certificado=0001'))
+    it 'volta logo: guarda o certificado', :aggregate_failures do
+      expect(com_falhas(2)).to have_attributes(estado: :emitida, certificado: '0001')
+      expect(emissoes.sole.certificado).to eq('0001')
+    end
+
+    it 'não volta: em conferência, com o certificado no log, e não emite de novo', :aggregate_failures do
+      allow(Rails.logger).to receive(:error)
+
+      expect(com_falhas(3).estado).to eq(:em_conferencia)
+      expect(Rails.logger).to have_received(:error).with(a_string_including('emitida_sem_registro', 'certificado=0001'))
+      expect(emitir.estado).to eq(:em_andamento)
+      expect(cliente).to have_received(:emitir).once
+    end
   end
 end

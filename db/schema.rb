@@ -837,13 +837,9 @@ ActiveRecord::Schema[8.0].define(version: 2026_12_16_220843) do
     t.string "chave_da_garantia", null: false
     t.text "dados_pessoais"
     t.jsonb "cotacao", default: {}, null: false
-    t.string "emissao_estado"
-    t.datetime "emissao_em"
-    t.jsonb "emissao", default: {}, null: false
     t.datetime "expira_em"
     t.datetime "created_at", null: false
     t.datetime "updated_at", null: false
-    t.index ["account_id", "chave_da_garantia"], name: "idx_autonomia_cotacoes_de_garantia_uma_emissao", unique: true, where: "(emissao_estado IS NOT NULL)"
     t.index ["account_id"], name: "index_autonomia_cotacoes_de_garantia_on_account_id"
     t.index ["autonomia_agent_id"], name: "index_autonomia_cotacoes_de_garantia_on_autonomia_agent_id"
     t.index ["conversation_id", "chave_do_pedido"], name: "idx_autonomia_cotacoes_de_garantia_pedido"
@@ -1018,6 +1014,24 @@ ActiveRecord::Schema[8.0].define(version: 2026_12_16_220843) do
     t.index ["account_id", "sujeito_id", "iniciada_em"], name: "idx_autonomia_desempenho_rodadas_inicio"
     t.check_constraint "status::text = ANY ('{rodando,ok,teto,sem_ia,chave_recusada,erro}'::text[])", name: "autonomia_desempenho_rodadas_status"
     t.check_constraint "sujeito_type::text = ANY ('{agente,robo}'::text[])", name: "autonomia_desempenho_rodadas_sujeito"
+  end
+
+  create_table "autonomia_emissoes_de_garantia", force: :cascade do |t|
+    t.bigint "account_id", null: false
+    t.bigint "conversation_id"
+    t.bigint "cotacao_id"
+    t.string "chave_da_garantia", null: false
+    t.string "estado", null: false
+    t.string "tentativa", null: false
+    t.datetime "tentada_em", null: false
+    t.integer "parcelas", null: false
+    t.string "certificado"
+    t.string "erro"
+    t.datetime "created_at", null: false
+    t.datetime "updated_at", null: false
+    t.index ["account_id", "chave_da_garantia"], name: "idx_autonomia_emissoes_de_garantia_unica", unique: true
+    t.index ["conversation_id"], name: "index_autonomia_emissoes_de_garantia_on_conversation_id"
+    t.index ["cotacao_id"], name: "index_autonomia_emissoes_de_garantia_on_cotacao_id"
   end
 
   create_table "autonomia_ferramentas_premium_consultas", force: :cascade do |t|
@@ -5974,6 +5988,9 @@ ActiveRecord::Schema[8.0].define(version: 2026_12_16_220843) do
   add_foreign_key "autonomia_desempenho_procuras", "conversations", on_delete: :cascade
   add_foreign_key "autonomia_desempenho_recomendacoes", "accounts", on_delete: :cascade
   add_foreign_key "autonomia_desempenho_rodadas", "accounts", on_delete: :cascade
+  add_foreign_key "autonomia_emissoes_de_garantia", "accounts"
+  add_foreign_key "autonomia_emissoes_de_garantia", "autonomia_cotacoes_de_garantia", column: "cotacao_id", on_delete: :nullify
+  add_foreign_key "autonomia_emissoes_de_garantia", "conversations", on_delete: :nullify
   add_foreign_key "autonomia_ferramentas_premium_consultas", "accounts", on_delete: :cascade
   add_foreign_key "autonomia_ferramentas_premium_saldos", "accounts", on_delete: :cascade
   add_foreign_key "autonomia_ferramentas_prontas_acessos", "accounts", on_delete: :cascade

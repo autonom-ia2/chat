@@ -7,9 +7,6 @@
 #  chave_do_pedido    :string           not null
 #  cotacao            :jsonb            not null
 #  dados_pessoais     :text
-#  emissao            :jsonb            not null
-#  emissao_em         :datetime
-#  emissao_estado     :string
 #  expira_em          :datetime
 #  created_at         :datetime         not null
 #  updated_at         :datetime         not null
@@ -20,7 +17,6 @@
 # Indexes
 #
 #  idx_autonomia_cotacoes_de_garantia_pedido                      (conversation_id,chave_do_pedido)
-#  idx_autonomia_cotacoes_de_garantia_uma_emissao                 (account_id,chave_da_garantia) UNIQUE WHERE (emissao_estado IS NOT NULL)
 #  index_autonomia_cotacoes_de_garantia_on_account_id             (account_id)
 #  index_autonomia_cotacoes_de_garantia_on_autonomia_agent_id     (autonomia_agent_id)
 #  index_autonomia_cotacoes_de_garantia_on_conversation_id_and_id (conversation_id,id)
@@ -33,22 +29,9 @@
 #
 # A cotação de seguro garantia da Akad numa conversa (#3967). `cotacao` é o recorte da Akad (`Akad::Recortes.cotacao`) sem o
 # nome nem o documento de quem recebe a garantia, que pode ser uma pessoa: esses e o `para_emitir` (o que a emissão devolve à
-# Akad) ficam só em `dados_pessoais`, um JSON cifrado. Sem callbacks.
-#
-# A EMISSÃO (`emissao_estado`), escrita só por `SeguroGarantia::Emissao`:
-# - nulo: nada saiu;
-# - `preparando`: a proposta está indo; ainda não emitiu nada;
-# - `emitindo`: o pedido de emissão saiu ou vai sair;
-# - `incerta`: a Akad não confirmou; pode existir apólice e dívida, e a equipe confere;
-# - `emitida`: `emissao` tem o certificado.
+# Akad) ficam só em `dados_pessoais`, um JSON cifrado. Sem callbacks. A emissão fica em `EmissaoDeGarantia`.
 class Autonomia::Agents::CotacaoDeGarantia < ApplicationRecord
   self.table_name = 'autonomia_cotacoes_de_garantia'
-
-  PREPARANDO = 'preparando'.freeze
-  EMITINDO = 'emitindo'.freeze
-  INCERTA = 'incerta'.freeze
-  EMITIDA = 'emitida'.freeze
-  ESTADOS = [PREPARANDO, EMITINDO, INCERTA, EMITIDA].freeze
 
   belongs_to :account
   belongs_to :conversation
@@ -58,7 +41,6 @@ class Autonomia::Agents::CotacaoDeGarantia < ApplicationRecord
   serialize :dados_pessoais, coder: JSON, type: Hash
   encrypts :dados_pessoais
 
-  validates :emissao_estado, inclusion: { in: ESTADOS }, allow_nil: true
   validate :dados_exigem_cofre
   validate :mesma_conta
 
@@ -72,9 +54,9 @@ class Autonomia::Agents::CotacaoDeGarantia < ApplicationRecord
     expira_em.nil? || expira_em <= agora
   end
 
-  # As quantidades de parcelas que a Akad ofereceu nesta cotação.
+  # As quantidades de parcelas que a Akad ofereceu nesta cotação. Só número inteiro: 2.0 é igual a 2, mas a emissão o recusa.
   def parcela?(vezes)
-    cotacao['parcelas'].to_a.any? { |parcela| parcela['vezes'] == vezes }
+    vezes.is_a?(Integer) && cotacao['parcelas'].to_a.any? { |parcela| parcela['vezes'] == vezes }
   end
 
   def para_emitir

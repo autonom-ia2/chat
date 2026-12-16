@@ -142,7 +142,8 @@ class Autonomia::ExclusaoDaConta # rubocop:disable Metrics/ClassLength
     ['Autonomia::Agents::CotacaoDeViagem', :por_conta],
     # Seguro Auto Justos (#3273): a cotação de auto aponta para o agente e a conversa; ninguém aponta para ela.
     ['Autonomia::Agents::CotacaoDeAuto', :por_conta],
-    # Seguro Garantia (#3967): igual à de auto.
+    # Seguro Garantia (#3967): a emissão aponta para a cotação, então sai antes dela.
+    ['Autonomia::Agents::EmissaoDeGarantia', :por_conta],
     ['Autonomia::Agents::CotacaoDeGarantia', :por_conta],
     ['Autonomia::Agents::AcessoDaSeguradora', :por_conta],
     ['Autonomia::Agents::AgentInbox', :por_conta],

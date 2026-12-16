@@ -19,20 +19,19 @@ RSpec.describe Autonomia::Agents::CotacaoDeGarantia do
     expect(described_class.find(cotacao.id).para_emitir.dig('segurado', 'email')).to eq('pessoa@exemplo.test')
   end
 
-  it 'recusa dado pessoal sem cofre, conversa ou agente de outra conta e estado desconhecido', :aggregate_failures do
+  it 'recusa dado pessoal sem cofre e conversa ou agente de outra conta', :aggregate_failures do
     expect(nova(conversation: create(:conversation))).not_to be_valid
     expect(nova(agent: Autonomia::Agents::Agent.create!(account: create(:account), name: 'Alheio', agent_type: 'custom'))).not_to be_valid
-    expect(nova(emissao_estado: 'outro')).not_to be_valid
     expect(nova).to be_valid
 
     allow(Chatwoot).to receive(:encryption_configured?).and_return(false)
     expect(nova(dados_pessoais: { 'nome' => 'x' })).not_to be_valid
   end
 
-  it 'sem validade vale como vencida, e só parcela que a Akad ofereceu', :aggregate_failures do
+  it 'sem validade vale como vencida, e só parcela inteira que a Akad ofereceu', :aggregate_failures do
+    parcelas = { 'parcelas' => [{ 'vezes' => 1 }, { 'vezes' => nil }] }
     expect(nova(expira_em: nil)).to be_vencida
     expect(nova(expira_em: 1.day.from_now)).not_to be_vencida
-    expect(nova(cotacao: { 'parcelas' => [{ 'vezes' => 1 }] }).parcela?(1)).to be(true)
-    expect(nova(cotacao: { 'parcelas' => [{ 'vezes' => 1 }] }).parcela?(2)).to be(false)
+    expect([1, 2, 1.0, '1', nil].map { |vezes| nova(cotacao: parcelas).parcela?(vezes) }).to eq([true, false, false, false, false])
   end
 end
