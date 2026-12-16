@@ -31,7 +31,7 @@ module Autonomia::Agents::Tools::Native::SeguroGarantia::CotacaoNoTurno
   # -> a frase com que a ligação retoma a garantia, ou nil. A cotação em análise não é retomada: a equipe está com ela.
   def abertura(conversation:, agent:)
     cotacao = vigentes(conversation, agent).first
-    return if cotacao.nil? || cotacao.cotacao['pendente']
+    return if cotacao.nil? || (cotacao.cotacao['pendente'] && emissao_da(cotacao).nil?)
 
     format(frase(cotacao), empresa: cotacao.cotacao.fetch('empresa'))
   rescue *FALHAS => e
@@ -51,11 +51,11 @@ module Autonomia::Agents::Tools::Native::SeguroGarantia::CotacaoNoTurno
   end
 
   def resumo(cotacao, conversation)
+    emissao = emissao_da(cotacao)
+    # O que vale é o que foi à emissão, e não uma cotação da mesma garantia feita depois.
+    cotacao = emissao.cotacao if emissao&.cotacao
     return em_analise(cotacao) if cotacao.cotacao['pendente']
 
-    emissao = emissao_da(cotacao)
-    # O que vale é o que foi emitido, e não uma cotação da mesma garantia feita depois.
-    cotacao = emissao.cotacao if emissao&.estado == Emissao::EMITIDA && emissao.cotacao
     fuso = Crm::Timezone::Resolver.new(account: conversation.account).zone_or_default
     SeguroGarantia::ResumoDaGarantia.da_cotacao(cotacao, fuso)
                                     .merge(vencida: cotacao.vencida?, minuta_enviada: SeguroGarantia::EntregaDaMinuta.saiu?(cotacao),

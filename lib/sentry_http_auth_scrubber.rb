@@ -16,7 +16,8 @@ module SentryHttpAuthScrubber
   # o texto buscado na lista, que o log do Rails já filtra.
   # `login` e `senha` (#3211): o login do corretor na seguradora do agente contratado, que o log do Rails já filtra.
   # `broker_id` (#3273): o acesso da corretora na Justos (o CNPJ já sai pelo `cnpj`), que o log do Rails já filtra.
-  # `bynumber` e `number` (#3967): o certificado da garantia nas consultas de apólice e de boleto da Akad.
+  # `bynumber` e `number` (#3967): o certificado da garantia nas consultas de apólice e de boleto da Akad. `sig`: a assinatura do link
+  # do PDF, que abre o arquivo sem login.
   SECRET_KEYS = %w[
     access_token refresh_token id_token client_secret app_secret appsecret_proof
     password token secret authorization proxy_authorization cookie set_cookie x_api_key
@@ -24,7 +25,7 @@ module SentryHttpAuthScrubber
     images content frase valor termo
     cpf cnpj documento busca
     login senha broker_id
-    bynumber number
+    bynumber number sig
   ].freeze
   OAUTH_KEYS = %w[code state].freeze
   QUERY_KEYS = %w[query query_string http.query].freeze

@@ -25,9 +25,12 @@ class Autonomia::Agents::Tools::Native::SeguroGarantia::EntregaDosDocumentos
   end
 
   def entregar
+    # Lidas uma vez: sob o lock a emissão é relida, e outra passada pode já ter mandado o próximo documento.
+    @anteriores = @emissao.entregas.dup
     @falharam = @emissao.saidas.select { |_documento, estado| estado == :falhou }.keys
-    entregues = prontos.filter_map { |documento, endereco, nome| isolar(documento) { enviar(documento, endereco, nome) } }
-    SeguroGarantia::FalhasDaGarantia.nota(@conversa, 'documentos_com_a_equipe', @emissao.id) if entregues.any?(&:private?)
+    prontos.each { |documento, endereco, nome| isolar(documento) { enviar(documento, endereco, nome) } }
+    # Pelo que está na conversa, e não pelo que saiu nesta passada: se a nota falhou, a próxima tenta de novo. Ela não se repete.
+    SeguroGarantia::FalhasDaGarantia.nota(@conversa, 'documentos_com_a_equipe', @emissao.id) if @emissao.saidas.value?(:com_a_equipe)
     @emissao.update!(concluida_em: Time.current) if concluida?
   end
 
@@ -68,20 +71,18 @@ class Autonomia::Agents::Tools::Native::SeguroGarantia::EntregaDosDocumentos
     ["boleto-#{boleto['parcela']}-de-#{@emissao.parcelas}", ("vence-#{vence}" if vence.present?)].compact.join('-').concat('.pdf')
   end
 
-  # -> a mensagem, ou nil (outra passada já mandou).
+  # Se outra passada já mandou, o arquivo baixado é descartado.
   def enviar(documento, endereco, nome)
-    anterior = @emissao.entregas[documento]
     blob = SeguroGarantia::EntregaDaMinuta.gravar(@cliente.arquivo(endereco), nome)
     mensagem = nil
     @conversa.with_lock do
       @emissao.with_lock do
-        if @emissao.entregas[documento] == anterior
+        if @emissao.entregas[documento] == @anteriores[documento]
           mensagem = criar(blob, documento)
           @emissao.update!(entregas: @emissao.entregas.merge(documento => mensagem.id))
         end
       end
     end
-    mensagem
   ensure
     Autonomia::Agents::Tools::EntregaDeArquivo.agendar_limpeza(blob, contexto: 'documento_garantia') if blob && mensagem.nil?
   end

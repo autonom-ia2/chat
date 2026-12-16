@@ -85,6 +85,24 @@ RSpec.describe Autonomia::Agents::Contratados::VarreduraDaGarantiaJob, type: :jo
     expect(arquivos.size).to eq(2)
   end
 
+  it 'outra passada manda os documentos enquanto esta baixa o PDF: cada um sai uma vez' do
+    alvo = emissao
+    acompanhamento = Autonomia::Agents::Tools::Native::SeguroGarantia::Acompanhamento
+    minuta = Autonomia::Agents::Tools::Native::SeguroGarantia::EntregaDaMinuta
+    outra_ja_foi = false
+    allow(minuta).to receive(:gravar).and_wrap_original do |gravar, *argumentos|
+      unless outra_ja_foi
+        outra_ja_foi = true
+        acompanhamento.new(emissoes.find(alvo.id)).conferir
+      end
+      gravar.call(*argumentos)
+    end
+
+    acompanhamento.new(alvo).conferir
+
+    expect(arquivos).to eq(%w[apolice-seguro-garantia.pdf boleto-1-de-2-vence-01-02-2030.pdf])
+  end
+
   it 'com responsável na conversa: nota privada e o aviso à equipe', :aggregate_failures do
     conversa.update!(assignee: create(:user, account: account))
     emissao
@@ -178,6 +196,14 @@ RSpec.describe Autonomia::Agents::Contratados::VarreduraDaGarantiaJob, type: :jo
     varrer
     expect(alvo.reload.avisada_em).to be_present
     expect(notas.size).to eq(1)
+  end
+
+  it 'o armazenamento recusa o PDF: o erro sobe, e um dia depois a equipe é avisada assim mesmo', :aggregate_failures do
+    alvo = emissao(tentada_em: 25.hours.ago)
+    allow(Autonomia::Agents::Tools::Native::SeguroGarantia::EntregaDaMinuta).to receive(:gravar).and_raise(IOError)
+
+    expect { Autonomia::Agents::Tools::Native::SeguroGarantia::Acompanhamento.new(alvo).conferir }.to raise_error(IOError)
+    expect(notas.sole).to include(AkadGarantia::CERTIFICADO)
   end
 
   it 'um dia depois e ainda falta boleto: uma nota só', :aggregate_failures do
