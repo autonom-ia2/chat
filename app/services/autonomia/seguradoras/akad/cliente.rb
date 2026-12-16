@@ -117,11 +117,11 @@ class Autonomia::Seguradoras::Akad::Cliente
   end
 
   # -> o número do certificado da cotação que já virou apólice, ou nil. É a saída para a emissão que a Akad não confirmou: a lista
-  # não filtra pelo identificador, então lê as cotações da modalidade naqueles dias.
-  def certificado_da_cotacao(identificador, operacao:, dia:)
+  # não filtra pelo identificador, então lê as cotações da modalidade entre as duas datas, com um dia de folga de cada lado.
+  def certificado_da_cotacao(identificador, operacao:, desde:, ate:)
     raise ArgumentError, 'identificador precisa ser texto preenchido' unless identificador.is_a?(String) && identificador.present?
 
-    filtro = { operationCode: operacao, startDate: dia - 1, endDate: dia + 1, take: COTACOES_POR_PAGINA }
+    filtro = { operationCode: operacao, startDate: desde - 1, endDate: ate + 1, take: COTACOES_POR_PAGINA }
     PAGINAS_MAXIMAS.times do |pagina|
       consulta = URI.encode_www_form(filtro.merge(skip: pagina * COTACOES_POR_PAGINA))
       lista = Recortes.lista(autenticada(:garantias, :get, "#{COTACOES}?#{consulta}", tipo: Requisicao::JSON_V3))
