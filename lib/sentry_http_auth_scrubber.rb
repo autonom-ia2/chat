@@ -6,6 +6,7 @@ require 'json'
 # and HTTP URL/query fields before either event type reaches its transport.
 module SentryHttpAuthScrubber
   FILTERED = '[FILTERED]'.freeze
+  CAMINHO_FILTRADO = 'FILTERED'.freeze
   # `images` (#1427): as fotos do Testar do agente, em data-url, no corpo JSON que o Sentry lê cru.
   # `content` (#2327): texto de mensagem e de resposta a comentário, que o log do Rails já filtra (#2103).
   # `frase` (#2696): o pedido em uma frase da Prospecção (POST searches/interpret), texto livre de quem busca.
@@ -31,6 +32,8 @@ module SentryHttpAuthScrubber
   AUTH_CONTAINER_KEYS = (QUERY_KEYS + %w[request body http.request.body]).freeze
   HTTP_URL_KEYS = %w[url uri http.url http.target].freeze
   URL_KEYS = (HTTP_URL_KEYS + %w[description message value]).freeze
+  # O endereço do PDF da Akad (#3967) traz o certificado da garantia no caminho, e abre sem login.
+  HOST_DE_PDF = '.blob.core.windows.net'.freeze
   REQUEST_FIELDS = %w[url data query_string cookies headers env].freeze
 
   module_function
@@ -166,6 +169,7 @@ module SentryHttpAuthScrubber
       uri.password = nil
       uri.user = nil
     end
+    uri.path = "/#{CAMINHO_FILTRADO}" if uri.host.to_s.downcase.end_with?(HOST_DE_PDF)
     uri.query = scrub_query(uri.query) if uri.query
     uri.fragment = scrub_query(uri.fragment) if uri.fragment&.include?('=')
     uri.to_s
