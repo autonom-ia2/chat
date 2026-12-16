@@ -78,7 +78,8 @@
         "REQUEST_INVALID": "The request we sent to AGGER was invalid. It is our problem and has been logged.",
         "NOT_SUPPORTED": "This operation is not supported by the integration yet.",
         "MISCONFIGURED": "The integration is missing a required setting. The {installationName} team needs to fix it.",
-        "UNKNOWN": "The connection is not healthy and the reason was not recorded — it was probably checked by an earlier version. Click Reconnect so the reason can be identified."
+        "UNKNOWN": "The connection is not healthy and the reason was not recorded — it was probably checked by an earlier version. Click Reconnect so the reason can be identified.",
+        "ACCESS_BLOCKED": "AGGER isn't letting the platform in. It is not your password, and reconnecting won't fix it. The {installationName} team is sorting it out with AGGER and has no date yet. Until then, quote on the AGGER website."
       },
       "LAYERS": {
         "SUBTITLE": "Each layer has its own proof. What nobody checked shows as not verified.",
@@ -355,7 +356,8 @@
           "ESPERANDO": "Waiting for Aggilizador",
           "ENTRANDO": "Signing in again",
           "SUPORTE": "Needs support",
-          "SEM_CONFIRMACAO": "Not confirmed"
+          "SEM_CONFIRMACAO": "Not confirmed",
+          "COM_O_SUPORTE": "With support"
         },
         "FRASE": {
           "SEM_CANAL": "{agente} is not answering anyone yet",
@@ -445,7 +447,12 @@
             "CONFERINDO": "Checking…",
             "DE_NOVO": "Did not work again?"
           },
-          "ULTIMA": "Last check: {quando}."
+          "ULTIMA": "Last check: {quando}.",
+          "BLOQUEADO": {
+            "TITULO": "Aggilizador isn't letting our platform in",
+            "TEXTO": "It's nothing you did, and there's no need to change the password. We're sorting it out with Aggilizador and don't have a date yet. Once they allow it, {agente} starts quoting again. Until then, quote on the Aggilizador website with your usual login.",
+            "BOTAO": "Talk to support"
+          }
         },
         "SEM_PRODUTO": {
           "TITULO": "Our support team enables them",
@@ -802,7 +809,10 @@
           "AVISADA_TITULO": "The connection stopped because of a problem on our side",
           "AVISADA_TEXTO": "It's nothing you did. We've already logged the problem for support to fix. Once it's fixed, Quoting comes back on its own. If you need it sooner, talk to support.",
           "AVISADA_RODAPE": "Since {quando}.",
-          "FALAR": "Talk to support"
+          "FALAR": "Talk to support",
+          "RECUSA_TITULO": "Aggilizador isn't letting our platform in",
+          "RECUSA_TEXTO": "It's not your password: no need to change it or connect again. We're sorting it out with Aggilizador and don't have a date yet. Once they allow it, Quoting comes back on its own. Until then, quote on the Aggilizador website with your usual login.",
+          "RECUSA_TEXTO_PRIMEIRA": "We saved the user and password. We're sorting it out with Aggilizador and don't have a date yet. Once they allow it, the connection finishes on its own. If the password is wrong, this screen tells you."
         },
         "RECUSADO": {
           "TITULO": "Aggilizador refused access and didn't say why",

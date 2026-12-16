@@ -11,6 +11,7 @@ const DA_CONEXAO = {
   recusou: { frase: 'PAROU', selo: 'PARADO', tom: 'mal' },
   caiu: { frase: 'CAIU', selo: 'ENTRANDO', tom: 'esp' },
   fora: { frase: 'FORA', selo: 'ESPERANDO', tom: 'esp' },
+  bloqueado: { frase: 'PAROU', selo: 'COM_O_SUPORTE', tom: 'esp' },
   suporte: { frase: 'PAROU', selo: 'SUPORTE', tom: 'esp' },
   nao_lida: { frase: 'NAO_LIDA', selo: 'SEM_CONFIRMACAO', tom: 'neutro' },
 };

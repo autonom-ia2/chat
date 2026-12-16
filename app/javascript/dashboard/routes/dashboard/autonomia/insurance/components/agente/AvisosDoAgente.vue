@@ -56,6 +56,7 @@ const TITULO_DA_CONEXAO = {
   recusou: 'RECUSOU',
   caiu: 'CAIU',
   fora: 'FORA',
+  bloqueado: 'BLOQUEADO',
   suporte: 'SUPORTE',
 };
 

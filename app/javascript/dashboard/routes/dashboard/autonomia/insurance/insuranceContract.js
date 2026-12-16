@@ -105,6 +105,9 @@ export const FAILURE_CAUSES = Object.freeze({
   SESSION_LOST: 'session_lost',
   PORTAL_UNAVAILABLE: 'portal_unavailable',
   PORTAL_TIMEOUT: 'portal_timeout',
+  // A proteção na frente do portal recusa o acesso da PLATAFORMA, antes de olhar usuário e senha (#3955). O portal está
+  // no ar, e quem resolve somos nós.
+  ACCESS_BLOCKED: 'access_blocked',
   INTEGRATION_OUTDATED: 'integration_outdated',
   REQUEST_INVALID: 'request_invalid',
   NOT_SUPPORTED: 'not_supported',

@@ -126,6 +126,7 @@ describe('situacaoDaConexao: a causa decide antes do status', () => {
     [{ status: 'offline', failure: { cause: 'sessions_full' } }, 'vagas'],
     [{ status: 'offline', failure: { cause: 'session_lost' } }, 'caiu'],
     [{ status: 'offline', failure: { cause: 'portal_timeout' } }, 'fora'],
+    [{ status: 'offline', failure: { cause: 'access_blocked' } }, 'bloqueado'],
     [{ status: 'offline' }, 'fora'],
     [{ status: 'auth_required' }, 'recusou'],
     [{ status: 'human_required' }, 'suporte'],

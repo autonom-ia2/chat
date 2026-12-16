@@ -78,7 +78,8 @@
         "REQUEST_INVALID": "A consulta que enviamos ao AGGER estava incorreta. É problema nosso e já foi registrado.",
         "NOT_SUPPORTED": "Esta operação ainda não é suportada pela integração.",
         "MISCONFIGURED": "A integração está sem uma configuração obrigatória. O time da {installationName} precisa ajustar.",
-        "UNKNOWN": "A conexão não está saudável e o motivo não foi registrado — provavelmente ela foi verificada por uma versão anterior. Clique em Reconectar para que o motivo seja identificado."
+        "UNKNOWN": "A conexão não está saudável e o motivo não foi registrado — provavelmente ela foi verificada por uma versão anterior. Clique em Reconectar para que o motivo seja identificado.",
+        "ACCESS_BLOCKED": "O AGGER não está deixando a plataforma entrar. Não é a sua senha, e reconectar não resolve. O time da {installationName} está resolvendo com o AGGER e ainda não tem uma data. Até lá, cote no site do AGGER."
       },
       "LAYERS": {
         "SUBTITLE": "Cada camada tem prova própria. O que ninguém olhou aparece como não verificado.",
@@ -355,7 +356,8 @@
           "ESPERANDO": "Esperando o Aggilizador",
           "ENTRANDO": "Entrando de novo",
           "SUPORTE": "Precisa do suporte",
-          "SEM_CONFIRMACAO": "Sem confirmação"
+          "SEM_CONFIRMACAO": "Sem confirmação",
+          "COM_O_SUPORTE": "Com o suporte"
         },
         "FRASE": {
           "SEM_CANAL": "{agente} ainda não atende ninguém",
@@ -445,7 +447,12 @@
             "CONFERINDO": "Conferindo…",
             "DE_NOVO": "Não deu de novo?"
           },
-          "ULTIMA": "Última verificação: {quando}."
+          "ULTIMA": "Última verificação: {quando}.",
+          "BLOQUEADO": {
+            "TITULO": "O Aggilizador não está deixando a nossa plataforma entrar",
+            "TEXTO": "Não é nada que você fez, e não precisa trocar a senha. A gente está resolvendo com o Aggilizador e ainda não tem uma data. Quando ele liberar, {agente} volta a cotar. Até lá, cote no site do Aggilizador, com o seu acesso de sempre.",
+            "BOTAO": "Falar com o suporte"
+          }
         },
         "SEM_PRODUTO": {
           "TITULO": "Quem libera é o nosso suporte",
@@ -802,7 +809,10 @@
           "AVISADA_TITULO": "A conexão parou por um problema do nosso lado",
           "AVISADA_TEXTO": "Não é nada que você fez. A gente já registrou o problema para o suporte consertar. Quando estiver consertado, a Cotação volta sozinha. Se precisar dela antes, fale com o suporte.",
           "AVISADA_RODAPE": "Desde {quando}.",
-          "FALAR": "Falar com o suporte"
+          "FALAR": "Falar com o suporte",
+          "RECUSA_TITULO": "O Aggilizador não está deixando a nossa plataforma entrar",
+          "RECUSA_TEXTO": "Não é a sua senha: não precisa trocar nem conectar de novo. A gente está resolvendo com o Aggilizador e ainda não tem uma data. Quando ele liberar, a Cotação volta sozinha. Até lá, cote no site do Aggilizador, com o seu acesso de sempre.",
+          "RECUSA_TEXTO_PRIMEIRA": "Guardamos o usuário e a senha. A gente está resolvendo com o Aggilizador e ainda não tem uma data. Quando ele liberar, a conexão termina sozinha. Se a senha estiver errada, esta tela avisa."
         },
         "RECUSADO": {
           "TITULO": "O Aggilizador recusou o acesso e não disse por quê",
