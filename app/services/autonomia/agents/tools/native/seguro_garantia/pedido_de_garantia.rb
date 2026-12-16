@@ -20,6 +20,7 @@ class Autonomia::Agents::Tools::Native::SeguroGarantia::PedidoDeGarantia
   DA_PESSOA = %w[nome_de_quem_pede cep_de_quem_pede numero_de_quem_pede].freeze
   # O que cada modalidade exige além do que todas exigem, na ordem em que o cliente encontra no documento.
   DE_TODAS = %w[cnpj_da_empresa documento_de_quem_pede numero_do_documento valor_da_garantia inicio].freeze
+  OPCIONAIS = %w[outra_garantia].freeze
   DE_CADA = {
     'licitante' => %w[valor_do_documento data_do_documento objeto fim],
     'executante' => %w[valor_do_documento data_do_documento objeto tipo_de_contrato cobertura_trabalhista fim],
@@ -62,7 +63,7 @@ class Autonomia::Agents::Tools::Native::SeguroGarantia::PedidoDeGarantia
 
   # Quem pede é uma pessoa? Só no recursal: órgão e empresa têm CNPJ.
   def pessoa?
-    modalidade == 'recursal' && garantia_lida['documento_de_quem_pede'].to_s.length == CPF
+    garantia_lida['documento_de_quem_pede'].present? && documento_de_pessoa?
   end
 
   # Os dados conferidos, com datas e números de verdade. A licitação com prazo menor que o mínimo sai com o mínimo.
@@ -100,7 +101,13 @@ class Autonomia::Agents::Tools::Native::SeguroGarantia::PedidoDeGarantia
                          'numero_de_quem_pede' => texto('numero_de_quem_pede'), 'nome_de_quem_pede' => texto('nome_de_quem_pede'),
                          'numero_do_documento' => texto('numero_do_documento'), 'objeto' => texto('objeto'), 'tribunal' => texto('tribunal'),
                          'outra_garantia' => texto('outra_garantia') }
-                       .merge(valores, datas, escolhas)
+                       .merge(valores, datas, escolhas).to_h { |campo, valor| [campo, (valor if da_modalidade.include?(campo))] }
+  end
+
+  # O campo de outra modalidade que o modelo mandou a mais não vale: ele mudaria a identidade da garantia, e com ela a trava que
+  # impede a segunda apólice.
+  def da_modalidade
+    @da_modalidade ||= %w[modalidade] + DE_TODAS + OPCIONAIS + DE_CADA.fetch(modalidade, []) + (documento_de_pessoa? ? DA_PESSOA : [])
   end
 
   def valores
@@ -130,10 +137,18 @@ class Autonomia::Agents::Tools::Native::SeguroGarantia::PedidoDeGarantia
   end
 
   def documento_de_quem_pede
-    digitos = @params['documento_de_quem_pede'].to_s.delete('^0-9')
-    return digitos if modalidade == 'recursal' && digitos.length == CPF && Cpf.valido?(digitos)
+    digitos = digitos_de_quem_pede
+    return digitos if documento_de_pessoa? && Cpf.valido?(digitos)
 
     Parametro.cnpj(@params['documento_de_quem_pede'])
+  end
+
+  def documento_de_pessoa?
+    modalidade == 'recursal' && digitos_de_quem_pede.length == CPF
+  end
+
+  def digitos_de_quem_pede
+    @params['documento_de_quem_pede'].to_s.delete('^0-9')
   end
 
   def cep

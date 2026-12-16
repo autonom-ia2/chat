@@ -7,6 +7,7 @@
 class Autonomia::Agents::Tools::Native::SeguroGarantia::EntregaDaMinuta
   Arquivo = Autonomia::Agents::Tools::EntregaDeArquivo
   Cotacao = Autonomia::Agents::CotacaoDeGarantia
+  Saida = Autonomia::Agents::Operate::SaidaDaMensagem
   TIPO_DO_CARTAO = 'minuta_garantia'.freeze
   CHAVE = 'autonomia_minuta_garantia'.freeze
   FINALIDADE = 'minuta_garantia_do_turno'.freeze
@@ -36,11 +37,18 @@ class Autonomia::Agents::Tools::Native::SeguroGarantia::EntregaDaMinuta
       'pdf_sumiu' unless ActiveStorage::Blob.exists?(id: cotacao.cotacao['minuta'])
     end
 
-    # A minuta desta cotação já chegou ao cliente? Nem a nota privada nem a que falhou contam.
+    # A mensagem com a minuta desta cotação, de preferência a que o canal já aceitou. Nem a nota privada nem a que falhou contam.
+    def mensagem(cotacao)
+      minutas = cotacao.conversation.messages.outgoing.where(sender_type: 'AgentBot', private: false).where.not(status: :failed)
+                       .where('content_attributes::text LIKE ?', "%#{CHAVE}%")
+                       .select { |message| message.content_attributes.to_h[CHAVE].to_s == cotacao.id.to_s }
+      minutas.find { |message| Saida.saiu?(message) } || minutas.first
+    end
+
+    # O canal aceitou a minuta? Na conversa e ainda na fila não conta: o envio pode falhar.
     def saiu?(cotacao)
-      cotacao.conversation.messages.outgoing.where(sender_type: 'AgentBot', private: false).where.not(status: :failed)
-             .where('content_attributes::text LIKE ?', "%#{CHAVE}%")
-             .any? { |message| message.content_attributes.to_h[CHAVE].to_s == cotacao.id.to_s }
+      message = mensagem(cotacao)
+      message.present? && Saida.saiu?(message)
     end
 
     # A minuta guardada, ou baixada agora: a que falhou antes é pedida de novo. -> tem minuta?

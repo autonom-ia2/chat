@@ -94,9 +94,15 @@ class Autonomia::Agents::Tools::Native::SeguroGarantia::QuemPede
   end
 
   def endereco(dado)
-    { 'cep' => dado['cep'].to_s.delete('^0-9').rjust(8, '0'), 'numero' => dado['numero'].to_s.squish,
+    { 'cep' => cep(dado['cep']), 'numero' => dado['numero'].to_s.squish,
       'complemento' => dado['complemento'].to_s.squish, 'bairro' => dado['bairro'].to_s.squish,
       'cidade' => dado['municipio'].to_s.squish, 'uf' => dado['uf'].to_s }
+  end
+
+  # A BrasilAPI às vezes manda número, sem o zero da frente. Sem CEP, fica vazio: a Akad não pode receber um inventado.
+  def cep(valor)
+    digitos = valor.to_s.delete('^0-9')
+    digitos.empty? ? '' : digitos.rjust(8, '0')
   end
 
   # "1131133000" -> "(11) 3113 3000", como a Akad documenta.

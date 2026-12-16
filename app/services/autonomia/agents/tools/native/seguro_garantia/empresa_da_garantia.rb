@@ -14,15 +14,17 @@ class Autonomia::Agents::Tools::Native::SeguroGarantia::EmpresaDaGarantia
   FATURAMENTO = 'estimatedInvoicing'.freeze
   EMPRESAS_POR_CONVERSA = 3
   VISTAS = 'autonomia:garantia:empresas_da_conversa:'.freeze
+  LEMBRA_POR = 30.days
 
-  # Passou de três empresas diferentes nesta conversa? Cada consulta nova cadastra a empresa na seguradora.
+  # Passou de três empresas diferentes nesta conversa? Cada consulta nova cadastra a empresa na seguradora. Sob o lock da
+  # conversa: duas chamadas ao mesmo tempo não contam a mesma vaga. Numa cópia, porque a do turno pode ter mudança não gravada.
   def self.demais?(conversa, cnpj)
     chave = "#{VISTAS}#{conversa.id}"
-    vistas = Rails.cache.read(chave).to_a | [cnpj]
-    return true if vistas.size > EMPRESAS_POR_CONVERSA
-
-    Rails.cache.write(chave, vistas, expires_in: 1.day)
-    false
+    Conversation.find(conversa.id).with_lock do
+      vistas = Rails.cache.read(chave).to_a | [cnpj]
+      Rails.cache.write(chave, vistas, expires_in: LEMBRA_POR) if vistas.size <= EMPRESAS_POR_CONVERSA
+      vistas.size > EMPRESAS_POR_CONVERSA
+    end
   end
 
   def initialize(cliente:, acesso:, cnpj:)
@@ -33,11 +35,7 @@ class Autonomia::Agents::Tools::Native::SeguroGarantia::EmpresaDaGarantia
 
   # `:pode_cotar`, `:em_analise` ou `:precisa_da_equipe`.
   def situacao
-    case dados['situacao']
-    when APROVADA then dados['grupo_id'] ? :pode_cotar : :em_analise
-    when EM_ANALISE then :em_analise
-    else :precisa_da_equipe
-    end
+    situacao_de(dados)
   end
 
   # O cadastro recortado (`Akad::Recortes.empresa`), com o CNPJ e os motivos da recusa.
@@ -59,6 +57,15 @@ class Autonomia::Agents::Tools::Native::SeguroGarantia::EmpresaDaGarantia
 
   private
 
+  # Aprovada e ainda sem o grupo econômico, a Akad não cota: vale como em análise.
+  def situacao_de(lidos)
+    case lidos['situacao']
+    when APROVADA then lidos['grupo_id'] ? :pode_cotar : :em_analise
+    when EM_ANALISE then :em_analise
+    else :precisa_da_equipe
+    end
+  end
+
   def consultar
     achada = @cliente.empresa(@cnpj)
     return achada if achada && achada['situacao'] != RECUSADA && em_dia?(achada)
@@ -78,7 +85,7 @@ class Autonomia::Agents::Tools::Native::SeguroGarantia::EmpresaDaGarantia
 
   # Em análise muda a qualquer momento: não fica guardada.
   def guardar(lidos)
-    Rails.cache.write(chave, lidos, expires_in: VALIDADE) unless lidos['situacao'] == EM_ANALISE
+    Rails.cache.write(chave, lidos, expires_in: VALIDADE) unless situacao_de(lidos) == :em_analise
   end
 
   def guardados

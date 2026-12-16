@@ -13,12 +13,18 @@ class Autonomia::Agents::Tools::Native::EmitirSeguroGarantia < Autonomia::Agents
   # O erro da proposta em que nada foi emitido e o caminho é o mesmo da cotação.
   FALHAS_COMUNS = [Codigos::ACESSO_RECUSADO, Codigos::SEM_PERMISSAO, Codigos::INDISPONIVEL].freeze
 
+  # O estado da emissão que não saiu -> quem responde.
+  NAO_EMITIU = { em_andamento: :em_andamento, em_conferencia: :incerta, vencida: :vencida, preco_mudou: :vencida,
+                 cliente_mudou: :cliente_escreveu, de_outra_conversa: :com_a_equipe, pendente: :com_a_equipe }.freeze
+
   TEXTO_SEM_COTACAO = 'Não há cotação com esse número de minuta nesta conversa, ou já existe uma mais nova desta garantia. Use o ' \
                       'numero_da_minuta da última cotação. Se não houver, cote primeiro.'.freeze
   TEXTO_SEM_SIM = 'Nada foi emitido. Antes, diga ao cliente o resumo (empresa, quem pede, valor garantido, datas, parcelas e ' \
                   'preço), espere o sim e chame de novo com resumo_confirmado true.'.freeze
-  TEXTO_SEM_MINUTA = 'Nada foi emitido: a minuta desta cotação ainda não chegou ao cliente. Ela sai agora, antes da sua resposta. ' \
-                     'Peça para ele conferir e, com o sim, chame de novo.'.freeze
+  TEXTO_SEM_MINUTA = 'Nada foi emitido: a minuta desta cotação ainda não chegou ao cliente, e está saindo agora. Peça para ele ' \
+                     'conferir e, com o sim, chame de novo.'.freeze
+  TEXTO_CLIENTE_ESCREVEU = 'O cliente escreveu de novo antes de a emissão sair, e nada foi emitido. Se a mensagem dele vier a seguir, ' \
+                           'leia, e só chame de novo se ele ainda quiser emitir. Se não vier, não responda por este turno.'.freeze
   TEXTO_MINUTA_FALHOU = 'Nada foi emitido: a minuta não saiu da seguradora, e sem ela o cliente não tem como conferir. Diga que a ' \
                         'equipe manda a minuta e conclui, e passe a conversa. A nota para a equipe já foi deixada.'.freeze
   TEXTO_DOS_DADOS = 'Nada foi emitido. Falta, ou não vale: %<campos>s. As parcelas são uma das opções da cotação. Peça só isso e ' \
@@ -96,11 +102,13 @@ class Autonomia::Agents::Tools::Native::EmitirSeguroGarantia < Autonomia::Agents
   def recusa_da_cotacao
     return com_a_equipe if cotacao.cotacao['pendente'] || cotacao.cotacao['garantia'].to_h.values_at('contragarantia', 'pessoa').any?
 
-    recusar('turno_superado', TURNO_SUPERADO) if turno_superado?
+    cliente_escreveu if sim.mensagem_nova?
   end
 
+  # Na conversa e ainda saindo, a minuta não é marcada de novo: o cliente a receberia duas vezes.
   def recusa_da_minuta
-    return if Minuta.saiu?(cotacao)
+    return recusa_do_sim if Minuta.saiu?(cotacao)
+    return recusar('minuta_nao_entregue', TEXTO_SEM_MINUTA) if Minuta.mensagem(cotacao)
 
     unless Minuta.garantir(cliente, cotacao)
       nota('minuta_nao_saiu', cotacao.id, numero: cotacao.cotacao['numero'])
@@ -110,32 +118,46 @@ class Autonomia::Agents::Tools::Native::EmitirSeguroGarantia < Autonomia::Agents
     recusar('minuta_nao_entregue', TEXTO_SEM_MINUTA)
   end
 
-  def emitir
-    SeguroGarantia::Emissao.new(cotacao: cotacao, cliente: cliente).emitir(parcelas: parcelas, email: email, aceite: aceite)
+  def recusa_do_sim
+    recusar('emissao_sem_confirmacao', TEXTO_SEM_SIM) unless sim.depois_de?(Minuta.mensagem(cotacao))
   end
 
-  # O registro do sim: qual mensagem, quando, e o preço que o cliente aceitou. Sem o e-mail.
+  def sim
+    @sim ||= SeguroGarantia::SimDoCliente.new(delivery)
+  end
+
+  def cliente_escreveu
+    recusar('turno_superado', TEXTO_CLIENTE_ESCREVEU)
+  end
+
+  def emitir
+    SeguroGarantia::Emissao.new(cotacao: cotacao, cliente: cliente)
+                           .emitir(parcelas: parcelas, email: email, aceite: aceite, ainda_quer: -> { !sim.mensagem_nova? })
+  end
+
+  # O registro do sim, com o preço que o cliente aceitou. Sem o e-mail.
   def aceite
-    { 'mensagem' => delivery.origin_message_id, 'em' => Time.current.iso8601, 'preco' => cotacao.cotacao['preco'],
-      'parcela' => cotacao.cotacao['parcelas'].find { |parcela| parcela['vezes'] == parcelas } }
+    sim.registro.merge('preco' => cotacao.cotacao['preco'],
+                       'parcela' => cotacao.cotacao['parcelas'].find { |parcela| parcela['vezes'] == parcelas })
   end
 
   def responder(resultado)
     return emitida(resultado) if %i[emitida ja_emitida].include?(resultado.estado)
 
-    case resultado.estado
-    when :em_andamento then recusar('emissao_em_andamento', TEXTO_EM_ANDAMENTO)
-    when :em_conferencia then incerta
-    when :vencida, :preco_mudou then vencida
-    when :emitida_em_outra_conversa, :pendente then com_a_equipe
-    when :recusada then recusada(resultado.erro)
-    else raise ArgumentError, "estado desconhecido: #{resultado.estado}"
-    end
+    return recusada(resultado.erro) if resultado.estado == :recusada
+
+    send(NAO_EMITIU.fetch(resultado.estado))
   end
 
+  def em_andamento
+    recusar('emissao_em_andamento', TEXTO_EM_ANDAMENTO)
+  end
+
+  # Na já emitida, o valor é o da cotação que deu origem à apólice, e não o de uma cotação mais nova.
   def emitida(resultado)
+    origem = resultado.estado == :ja_emitida ? resultado.cotacao : cotacao
     JSON.generate({ situacao: 'emitida', ja_estava_emitida: (true if resultado.estado == :ja_emitida), certificado: resultado.certificado,
-                    valor_garantido: SeguroGarantia::ResumoDaGarantia.da_cotacao(cotacao, fuso)[:valor_garantido],
+                    valor_garantido: (SeguroGarantia::ResumoDaGarantia.da_cotacao(origem, fuso)[:valor_garantido] if origem),
                     primeiro_vencimento: primeiro_vencimento(resultado.certificado) }.compact)
   end
 
