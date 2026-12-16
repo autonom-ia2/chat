@@ -13,6 +13,8 @@ import {
 
 const props = defineProps({
   permissions: { type: Array, required: true },
+  // A área existe nesta instalação (#3960)?
+  installed: { type: Function, default: () => true },
 });
 
 const { t } = useI18n();
@@ -57,6 +59,9 @@ const menuItems = computed(() =>
   allModules
     // Uma área sem item próprio no menu (`menu: false`) não entra na prévia.
     .filter(module => !module.settings && module.menu !== false)
+    .filter(
+      module => props.installed(module) || hasAccess(module, props.permissions)
+    )
     .map(module => ({
       key: module.key,
       icon: module.icon,

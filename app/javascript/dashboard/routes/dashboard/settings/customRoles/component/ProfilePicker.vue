@@ -16,6 +16,8 @@ const props = defineProps({
   initialProfile: { type: String, default: 'AGENT' },
   // O filtro de alcance do editor (#2115): a prévia conta só o que o modelo vai mesmo aplicar.
   reach: { type: Function, default: keys => keys },
+  // A área existe nesta instalação (#3960)?
+  installed: { type: Function, default: () => true },
 });
 
 const emit = defineEmits(['choose', 'back']);
@@ -26,15 +28,16 @@ const options = [...PROFILES.map(profile => profile.key), BLANK_PROFILE];
 const profile = computed(() =>
   PROFILES.find(item => item.key === selected.value)
 );
-const applied = computed(() => props.reach(profilePermissions(selected.value)));
+const full = computed(() =>
+  profilePermissions(selected.value, props.installed)
+);
+const applied = computed(() => props.reach(full.value));
 const areaCount = computed(
   () => MODULES.filter(module => hasAccess(module, applied.value)).length
 );
 const sensitiveCount = computed(() => sensitiveExtrasOn(applied.value).length);
 // As frases "Pode" vêm do modelo inteiro; quando o alcance tira chaves, a prévia avisa (#2115).
-const isPartial = computed(
-  () => applied.value.length < profilePermissions(selected.value).length
-);
+const isPartial = computed(() => applied.value.length < full.value.length);
 const profileName = key => `CUSTOM_ROLE.PROFILES.${key}.NAME`;
 
 const listRef = ref(null);

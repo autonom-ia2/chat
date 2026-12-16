@@ -34,6 +34,27 @@ RSpec.describe Autonomia::CentralDeAjuda::Leitura do
     end
   end
 
+  # #3960: o artigo da tela que a instalação desligou some, e volta com a chave.
+  describe 'artigo que depende de uma chave da instalação' do
+    it 'segue a chave da Cotação' do
+      artigo('09.29', 'Cotação da renovação', 'depende_de' => 'cotacao')
+
+      vistos = %w[true false].map do |ligada|
+        with_modified_env(INSURANCE_QUOTING_ENABLED: ligada) do
+          described_class.new(account: conta, account_user: conta.account_users.first).artigos.size
+        end
+      end
+      expect(vistos).to eq([1, 0])
+    end
+
+    it 'segue o conector do Agger' do
+      artigo('09.28', 'Trazer seguros do Agger', 'depende_de' => 'agger')
+      allow(Carteira::Conector).to receive(:conector_de_verdade?).and_return(false)
+
+      expect(leitura.artigos).to be_empty
+    end
+  end
+
   # #2897: o artigo da carteira de seguros segue o mesmo portão da tela (Carteira::Acesso): toda conta de seguros, sem
   # chave desde a E9 (#2902), de qualquer perfil desde o #3053.
   describe 'artigo que pede a carteira de seguros' do

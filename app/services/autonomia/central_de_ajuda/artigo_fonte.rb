@@ -11,7 +11,7 @@ class Autonomia::CentralDeAjuda::ArtigoFonte
   URL_PRINTS = '/central-de-ajuda/prints/'.freeze
   MARCA_PRINT = '![PRINT '.freeze
   PASTA_VIDEOS = Autonomia::CentralDeAjuda::VideoDoArtigo::PASTA
-  CAMPOS_META = %w[id capitulo publico prioridade requer me_leve_ate_la assuntos conferido_em].freeze
+  CAMPOS_META = %w[id capitulo publico prioridade requer depende_de me_leve_ate_la assuntos conferido_em].freeze
 
   class FormatoInvalido < StandardError; end
 
