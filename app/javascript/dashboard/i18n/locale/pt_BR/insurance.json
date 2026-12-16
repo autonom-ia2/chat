@@ -79,7 +79,7 @@
         "NOT_SUPPORTED": "Esta operação ainda não é suportada pela integração.",
         "MISCONFIGURED": "A integração está sem uma configuração obrigatória. O time da {installationName} precisa ajustar.",
         "UNKNOWN": "A conexão não está saudável e o motivo não foi registrado — provavelmente ela foi verificada por uma versão anterior. Clique em Reconectar para que o motivo seja identificado.",
-        "ACCESS_BLOCKED": "O AGGER não está deixando a plataforma entrar. Não é a sua senha, e reconectar não resolve. O time da {installationName} está resolvendo com o AGGER e ainda não tem uma data. Até lá, cote no site do AGGER."
+        "ACCESS_BLOCKED": "O AGGER não está deixando a plataforma entrar. Não é a sua senha, e reconectar não resolve. Por enquanto a Cotação não funciona por aqui, e ainda não há previsão. Enquanto isso, cote no site do AGGER."
       },
       "LAYERS": {
         "SUBTITLE": "Cada camada tem prova própria. O que ninguém olhou aparece como não verificado.",
@@ -451,7 +451,7 @@
           "ULTIMA": "Última verificação: {quando}.",
           "BLOQUEADO": {
             "TITULO": "O Aggilizador não está deixando a nossa plataforma entrar",
-            "TEXTO": "Não é nada que você fez, e não precisa trocar a senha. A gente está resolvendo com o Aggilizador e ainda não tem uma data. Quando ele liberar, {agente} cota sem você fazer nada. Até lá, cote no site do Aggilizador, com o seu acesso de sempre.",
+            "TEXTO": "Não é nada que você fez, e não precisa trocar a senha. Por enquanto {agente} não cota, e ainda não há previsão. Enquanto isso, cote no site do Aggilizador, com o seu acesso de sempre.",
             "BOTAO": "Falar com o suporte"
           }
         },
@@ -475,8 +475,8 @@
           "SENHA_SEM_CANAL": "Mesmo começando a atender, {agente} só cota depois que alguém digitar a senha nova do Aggilizador.",
           "ACAO_PAUSA": "Mesmo voltando a atender, {agente} só cota depois que isso for resolvido na Conexão com o Aggilizador.",
           "ACAO_SEM_CANAL": "Mesmo começando a atender, {agente} só cota depois que isso for resolvido na Conexão com o Aggilizador.",
-          "BLOQUEADO_PAUSA": "A gente já está resolvendo. Quando {agente} voltar a atender, só cota depois que o Aggilizador liberar.",
-          "BLOQUEADO_SEM_CANAL": "A gente já está resolvendo. Quando {agente} começar a atender, só cota depois que o Aggilizador liberar."
+          "BLOQUEADO_PAUSA": "Mesmo voltando a atender, {agente} só cota se o Aggilizador liberar a entrada. Ainda não há previsão.",
+          "BLOQUEADO_SEM_CANAL": "Mesmo começando a atender, {agente} só cota se o Aggilizador liberar a entrada. Ainda não há previsão."
         },
         "COTA": {
           "VAI": "O que {agente} vai cotar",
@@ -814,8 +814,8 @@
           "AVISADA_RODAPE": "Desde {quando}.",
           "FALAR": "Falar com o suporte",
           "RECUSA_TITULO": "O Aggilizador não está deixando a nossa plataforma entrar",
-          "RECUSA_TEXTO": "Não é a sua senha: não precisa trocar nem conectar de novo. A gente está resolvendo com o Aggilizador e ainda não tem uma data. Quando ele liberar, a Cotação volta sozinha. Até lá, cote no site do Aggilizador, com o seu acesso de sempre.",
-          "RECUSA_TEXTO_PRIMEIRA": "Guardamos o usuário e a senha. A gente está resolvendo com o Aggilizador e ainda não tem uma data. Quando ele liberar, a conexão termina sozinha. Se a senha estiver errada, esta tela avisa."
+          "RECUSA_TEXTO": "Não é a sua senha: não precisa trocar nem conectar de novo. Por enquanto a Cotação não funciona por aqui, e ainda não há previsão. Enquanto isso, cote no site do Aggilizador, com o seu acesso de sempre.",
+          "RECUSA_TEXTO_PRIMEIRA": "Guardamos o usuário e a senha, mas não deu para conferir se estão certos. Por enquanto a Cotação não funciona por aqui, e ainda não há previsão. Enquanto isso, cote no site do Aggilizador, com o seu acesso de sempre."
         },
         "RECUSADO": {
           "TITULO": "O Aggilizador recusou o acesso e não disse por quê",

@@ -109,11 +109,13 @@ const avisos = computed(() => {
     estado.value === 'sem_canal' &&
     conexao === 'sem_conexao' &&
     canManageAgents.value;
+  // Cotação suspensa e plataforma barrada pelo Aggilizador: o topo já diz que não cota e com quem falar.
   if (
     antesDaConexao &&
     problemas.value.includes('conexao') &&
     TITULO_DA_CONEXAO[conexao] &&
     !jaNoTopo &&
+    !(bloqueada.value && conexao === 'bloqueado') &&
     !(SENHA.includes(conexao) && senhaNoCartao.value)
   ) {
     lista.push({

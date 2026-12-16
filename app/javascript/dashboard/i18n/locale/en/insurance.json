@@ -79,7 +79,7 @@
         "NOT_SUPPORTED": "This operation is not supported by the integration yet.",
         "MISCONFIGURED": "The integration is missing a required setting. The {installationName} team needs to fix it.",
         "UNKNOWN": "The connection is not healthy and the reason was not recorded — it was probably checked by an earlier version. Click Reconnect so the reason can be identified.",
-        "ACCESS_BLOCKED": "AGGER isn't letting the platform in. It is not your password, and reconnecting won't fix it. The {installationName} team is sorting it out with AGGER and has no date yet. Until then, quote on the AGGER website."
+        "ACCESS_BLOCKED": "AGGER isn't letting the platform in. It is not your password, and reconnecting won't fix it. For now, Quoting doesn't work here, and there's no date yet. Meanwhile, quote on the AGGER website."
       },
       "LAYERS": {
         "SUBTITLE": "Each layer has its own proof. What nobody checked shows as not verified.",
@@ -451,7 +451,7 @@
           "ULTIMA": "Last check: {quando}.",
           "BLOQUEADO": {
             "TITULO": "Our platform is blocked by Aggilizador",
-            "TEXTO": "It's nothing you did, and there's no need to change the password. We're sorting it out with Aggilizador and don't have a date yet. Once they allow it, {agente} quotes without you doing anything. Until then, quote on the Aggilizador website with your usual login.",
+            "TEXTO": "It's nothing you did, and there's no need to change the password. For now, {agente} doesn't quote, and there's no date yet. Meanwhile, quote on the Aggilizador website with your usual login.",
             "BOTAO": "Talk to support"
           }
         },
@@ -475,8 +475,8 @@
           "SENHA_SEM_CANAL": "Even after it starts answering, {agente} only quotes once someone types the new Aggilizador password.",
           "ACAO_PAUSA": "Even after answering again, {agente} only quotes once this is sorted out in the Aggilizador connection.",
           "ACAO_SEM_CANAL": "Even after it starts answering, {agente} only quotes once this is sorted out in the Aggilizador connection.",
-          "BLOQUEADO_PAUSA": "We're already sorting it out. When {agente} answers again, it only quotes once Aggilizador allows it.",
-          "BLOQUEADO_SEM_CANAL": "We're already sorting it out. When {agente} starts answering, it only quotes once Aggilizador allows it."
+          "BLOQUEADO_PAUSA": "Even after answering again, {agente} only quotes if Aggilizador lets our platform in. There's no date yet.",
+          "BLOQUEADO_SEM_CANAL": "Even after it starts answering, {agente} only quotes if Aggilizador lets our platform in. There's no date yet."
         },
         "COTA": {
           "VAI": "What {agente} will quote",
@@ -814,8 +814,8 @@
           "AVISADA_RODAPE": "Since {quando}.",
           "FALAR": "Talk to support",
           "RECUSA_TITULO": "Our platform is blocked by Aggilizador",
-          "RECUSA_TEXTO": "It's not your password: no need to change it or connect again. We're sorting it out with Aggilizador and don't have a date yet. Once they allow it, Quoting comes back on its own. Until then, quote on the Aggilizador website with your usual login.",
-          "RECUSA_TEXTO_PRIMEIRA": "We saved the user and password. We're sorting it out with Aggilizador and don't have a date yet. Once they allow it, the connection finishes on its own. If the password is wrong, this screen tells you."
+          "RECUSA_TEXTO": "It's not your password: no need to change it or connect again. For now, Quoting doesn't work here, and there's no date yet. Meanwhile, quote on the Aggilizador website with your usual login.",
+          "RECUSA_TEXTO_PRIMEIRA": "We saved the user and password, but couldn't check if they are right. For now, Quoting doesn't work here, and there's no date yet. Meanwhile, quote on the Aggilizador website with your usual login."
         },
         "RECUSADO": {
           "TITULO": "Aggilizador refused access and didn't say why",
