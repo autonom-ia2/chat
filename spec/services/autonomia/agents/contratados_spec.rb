@@ -234,12 +234,12 @@ RSpec.describe Autonomia::Agents::Contratados do
       expect(described_class.liberado?(account, garantia)).to be(false)
     end
 
-    it 'o modelo é da Akad, com as três ferramentas, 3 rodadas, e relê o edital mandado antes', :aggregate_failures do
+    it 'o modelo é da Akad, com as quatro ferramentas, 3 rodadas, e relê o edital mandado antes', :aggregate_failures do
       modelo = described_class::MODELOS.fetch(garantia)
 
       expect(Autonomia::Seguradoras::Fornecedores.do_modelo(garantia)).to eq('akad')
       expect(modelo.slice(:agent_type, :rele_anexos, :rodadas)).to eq(agent_type: 'sdr', rele_anexos: true, rodadas: 3)
-      expect(modelo[:ferramentas_nativas]).to eq(%w[conferir_empresa_garantia cotar_seguro_garantia emitir_seguro_garantia])
+      expect(modelo[:ferramentas_nativas]).to eq(%w[ler_edital_garantia conferir_empresa_garantia cotar_seguro_garantia emitir_seguro_garantia])
       expect(modelo[:pasta].join(modelo[:arquivo])).to be_file
     end
 

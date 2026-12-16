@@ -1,7 +1,7 @@
 require 'rails_helper'
 
 # #3967: a instrução e a voz do Seguro Garantia Akad, renderizadas como o turno as lê. Cada nome entre crases da instrução é um
-# nome real que o modelo vê: um parâmetro (ou valor de enum) das três ferramentas, uma chave do retorno delas ou do contexto do
+# nome real que o modelo vê: um parâmetro (ou valor de enum) das ferramentas, uma chave do retorno delas ou do contexto do
 # turno, ou o nome de uma ferramenta. Sem regex: o texto é cortado nas crases.
 RSpec.describe Autonomia::Agents::Contratados::Instrucao do
   let(:modelo) { Autonomia::Agents::Contratados::MODELOS.fetch('seguro_garantia_akad') }
@@ -14,10 +14,11 @@ RSpec.describe Autonomia::Agents::Contratados::Instrucao do
   let(:ferramentas) do
     modelo[:ferramentas_nativas].map { |slug| Autonomia::Agents::Tools::Registry.all.find { |ferramenta| ferramenta.slug == slug } }
   end
-  # O retorno das três ferramentas e o contexto do turno, com a origem: `CotarSeguroGarantia#entrega` e `#avisos`,
-  # `ResumoDaGarantia`, `ConferirEmpresaGarantia`, `EmitirSeguroGarantia#emitida` e `CotacaoNoTurno#situacao`.
+  # O retorno das ferramentas e o contexto do turno, com a origem: `Edital::Conferencia`, `CotarSeguroGarantia#entrega` e
+  # `#avisos`, `ResumoDaGarantia`, `ConferirEmpresaGarantia`, `EmitirSeguroGarantia#emitida` e `CotacaoNoTurno#situacao`.
   let(:retornos) do
-    %w[numero_da_minuta pdf_vai_junto ja_enviado emissao prazo_minimo_de_90_dias valor_cabe peca faltando pode_cotar em_analise
+    %w[conferido observacao exigida lotes
+       numero_da_minuta pdf_vai_junto ja_enviado emissao prazo_minimo_de_90_dias valor_cabe peca faltando pode_cotar em_analise
        precisa_da_equipe em_conferencia emitida ja_estava_emitida primeiro_vencimento vencida apolice_na_conversa boletos_na_conversa]
   end
 

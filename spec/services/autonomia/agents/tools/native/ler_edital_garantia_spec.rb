@@ -1,0 +1,210 @@
+require 'rails_helper'
+
+# #3967 — ler o edital inteiro. O PDF é de verdade (Prawn e `pdftotext`); o modelo e o PNCP são de mentira, e tudo é fictício.
+RSpec.describe Autonomia::Agents::Tools::Native::LerEditalGarantia do
+  include AkadGarantia
+
+  let(:account) { create(:account, locale: 'pt_BR') }
+  let(:conversa) { create(:conversation, account: account, assignee: nil) }
+  let(:agente) { Autonomia::Agents::Agent.create!(account: account, name: 'Garantia', agent_type: 'custom') }
+  let(:modelo) { instance_double(Crm::Ai::ResponsesClient) }
+  let(:frase) { 'A garantia de proposta será de 1% do valor estimado da contratação, com validade de 90 dias.' }
+  let(:capa) { 'Pregão Eletrônico 012/2026 do Município de Vale Sereno. Objeto: reforma da escola municipal, com material e mão de obra. ' * 3 }
+  let(:item) do
+    { 'para' => 'participar_da_licitacao', 'exigida' => true, 'percentual' => 1, 'percentual_sobre' => 'valor_estimado', 'valor' => nil,
+      'validade' => '90 dias', 'aceita_seguro' => true, 'arquivo' => 1, 'pagina' => 1, 'trecho' => frase }
+  end
+  let(:lido) do
+    { 'tipo' => 'edital', 'quem_pede' => 'Município de Vale Sereno', 'documento_de_quem_pede' => '11.222.333/0001-81',
+      'numero_do_documento' => 'Pregão 012/2026', 'valor_do_documento' => 240_000.55, 'garantias' => [item], 'lotes' => [] }
+  end
+
+  around { |exemplo| no_ambiente_da_akad { exemplo.run } }
+
+  before do
+    limpar_redis_do_leitor
+    resolver_hosts_das_prontas
+    allow(Crm::Ai::CredentialResolver).to receive(:new)
+      .and_return(instance_double(Crm::Ai::CredentialResolver, resolve: { api_key: 'k', source: 'teste' }))
+    allow(Crm::Ai::ResponsesClient).to receive(:new).and_return(modelo)
+    modelo_le(lido)
+  end
+
+  def modelo_le(*respostas)
+    allow(modelo).to receive(:create).and_return(*respostas.map { |resposta| { text: resposta.to_json } })
+  end
+
+  def ler(**argumentos)
+    turno = Autonomia::Agents::Tools::Delivery.new(conversation: conversa, agent_inbox: nil)
+    saida = described_class.new(agent: agente, params: argumentos.transform_keys(&:to_s), delivery: turno).call
+    saida.start_with?('{') ? JSON.parse(saida) : saida
+  end
+
+  def pdf(*paginas)
+    Prawn::Fonts::AFM.hide_m17n_warning = true
+    Prawn::Document.new.tap do |documento|
+      paginas.each_with_index do |texto, indice|
+        documento.start_new_page if indice.positive?
+        texto.present? ? documento.text(texto) : documento.stroke_horizontal_rule
+      end
+    end.render
+  end
+
+  def cliente_manda(conteudo, nome: 'edital.pdf')
+    mensagem = create(:message, account: account, inbox: conversa.inbox, conversation: conversa, message_type: :incoming)
+    arquivo = Rack::Test::UploadedFile.new(StringIO.new(conteudo), 'application/pdf', original_filename: nome)
+    mensagem.attachments.create!(account: account, file_type: :file, file: arquivo)
+  end
+
+  describe 'o PDF que o cliente mandou' do
+    it 'acha a frase na página certa, faz a conta do percentual e não paga duas vezes', :aggregate_failures do
+      anexo = cliente_manda(pdf(capa, frase))
+
+      primeira = ler
+      segunda = ler
+
+      expect(primeira['garantias'].sole).to include('pagina' => 2, 'conferido' => true, 'arquivo' => 'edital.pdf', 'valor_da_garantia' => 2400.01)
+      expect(primeira).to include('documento_de_quem_pede' => AkadGarantia::ORGAO, 'arquivo_lido' => 'edital.pdf')
+      expect(primeira).not_to include('observacao', 'outros_arquivos')
+      expect(segunda).to eq(primeira)
+      expect(anexo.reload.meta).to have_key('edital_lido')
+      expect(modelo).to have_received(:create).once.with(hash_including(schema: described_class::Edital::Formato::SCHEMA))
+    end
+
+    it 'a frase que não está no documento sai sem conferir, e o agente confirma com o cliente', :aggregate_failures do
+      modelo_le(lido.merge('garantias' => [item.merge('trecho' => 'A garantia será de 5% do valor do contrato, em dinheiro.')]))
+      cliente_manda(pdf(capa, frase))
+
+      resposta = ler
+
+      expect(resposta['garantias'].sole).to include('conferido' => false)
+      expect(resposta['observacao']).to eq(described_class::Edital::Conferencia::A_CONFIRMAR)
+    end
+
+    it 'nenhuma garantia exigida: diz isso, em vez de inventar' do
+      modelo_le(lido.merge('garantias' => []))
+      cliente_manda(pdf(capa))
+
+      expect(ler).to include('garantias' => [], 'observacao' => described_class::Edital::Conferencia::SEM_GARANTIA)
+    end
+
+    it 'em lotes, a conta vai em cada lote, arredondada para cima', :aggregate_failures do
+      modelo_le(lido.merge('lotes' => [{ 'nome' => 'Lote 1', 'valor' => 333.33 }, { 'nome' => 'Lote 2', 'valor' => nil }]))
+      cliente_manda(pdf(capa, frase))
+
+      resposta = ler
+
+      expect(resposta['lotes']).to eq([{ 'nome' => 'Lote 1', 'valor' => 333.33, 'valor_da_garantia' => 3.34 }, { 'nome' => 'Lote 2' }])
+      expect(resposta['garantias'].sole).not_to have_key('valor_da_garantia')
+    end
+
+    it 'lê o mais novo e conta dos outros; com o nome, lê o que foi pedido', :aggregate_failures do
+      cliente_manda(pdf(capa, frase), nome: 'contrato.pdf')
+      cliente_manda(pdf(capa, frase), nome: 'edital.pdf')
+
+      expect(ler).to include('arquivo_lido' => 'edital.pdf', 'outros_arquivos' => ['contrato.pdf'])
+      expect(ler(nome_do_arquivo: 'Contrato.pdf')).to include('arquivo_lido' => 'contrato.pdf', 'outros_arquivos' => ['edital.pdf'])
+    end
+
+    it 'escaneado: o PDF vai ao modelo, que lê a imagem, e nada sai conferido', :aggregate_failures do
+      cliente_manda(pdf(nil))
+
+      expect(ler['garantias'].sole).to include('conferido' => false, 'pagina' => 1)
+      expect(modelo).to have_received(:create) do |pedido|
+        expect(pedido[:input].sole[:content].last).to include(type: 'input_file', file_data: start_with('data:application/pdf;base64,'))
+      end
+    end
+
+    it 'sem PDF na conversa, pede o arquivo; o que não é PDF, pede só as páginas', :aggregate_failures do
+      expect(ler).to include(described_class::TEXTO_NAO_VEIO)
+
+      cliente_manda('isto não é um PDF')
+      expect(ler).to include(described_class::TEXTO_ILEGIVEL)
+      expect(modelo).not_to have_received(:create)
+    end
+
+    it 'sem chave de IA, ou com o provedor fora, segue sem falar de erro e não guarda nada', :aggregate_failures do
+      anexo = cliente_manda(pdf(capa, frase))
+      allow(modelo).to receive(:create).and_raise(Crm::Ai::ResponsesClient::Error.new('lento', status: 503))
+      expect(ler).to include(described_class::TEXTO_INDISPONIVEL)
+
+      allow(Crm::Ai::CredentialResolver).to receive(:new).and_return(instance_double(Crm::Ai::CredentialResolver, resolve: nil))
+      expect(ler).to include(described_class::TEXTO_INDISPONIVEL)
+      expect(anexo.reload.meta.to_h).not_to have_key('edital_lido')
+    end
+  end
+
+  describe 'o link da licitação no PNCP' do
+    let(:link) { "https://pncp.gov.br/app/editais/#{AkadGarantia::ORGAO}/2026/12" }
+    let(:compra) { "orgaos/#{AkadGarantia::ORGAO}/compras/2026/12" }
+    let(:no_portal) do
+      { orgaoEntidade: { razaoSocial: 'MUNICIPIO DE VALE SERENO' }, modalidadeNome: 'Pregão - Eletrônico', numeroCompra: '012', anoCompra: 2026,
+        objetoCompra: 'Reforma da escola', valorTotalEstimado: 500_000.0, situacaoCompraNome: 'Divulgada no PNCP',
+        dataPublicacaoPncp: '2026-12-01T10:00:00', dataEncerramentoProposta: '2026-12-28T09:30:00' }
+    end
+    let(:do_pdf) { "https://pncp.gov.br/pncp-api/v1/#{compra}/arquivos/1" }
+    let(:edital) { { statusAtivo: true, tipoDocumentoId: 2, sequencialDocumento: 1, titulo: 'Edital' } }
+
+    def pncp_responde(arquivos: [edital], conteudo: pdf(capa, frase))
+      fonte_responde("https://pncp.gov.br/api/consulta/v1/#{compra}", no_portal)
+      fonte_responde("https://pncp.gov.br/api/pncp/v1/#{compra}/arquivos", arquivos)
+      stub_request(:get, do_pdf).to_return(status: 200, body: conteudo)
+    end
+
+    it 'lê o edital, o dado do portal vale mais que a leitura, e a segunda vez sai do cache', :aggregate_failures do
+      pncp_responde(arquivos: [{ statusAtivo: true, tipoDocumentoId: 7, sequencialDocumento: 9, titulo: 'Estudo técnico' }, edital])
+
+      primeira = ler(link_do_edital: link)
+      segunda = ler(link_do_edital: link)
+
+      expect(primeira).to include('quem_pede' => 'MUNICIPIO DE VALE SERENO', 'valor_do_documento' => 500_000.0,
+                                  'data_do_documento' => '2026-12-01', 'entrega_ate' => '2026-12-28 09:30')
+      expect(primeira['garantias'].sole).to include('valor_da_garantia' => 5000.0, 'pagina' => 2, 'conferido' => true)
+      expect(segunda).to eq(primeira)
+      expect(a_request(:get, do_pdf)).to have_been_made.once
+      expect(modelo).to have_received(:create).once
+    end
+
+    it 'os arquivos vieram num zip: abre os PDFs de dentro' do
+      zip = Zip::OutputStream.write_buffer do |saida|
+        saida.put_next_entry('anexos/edital.pdf')
+        saida.write(pdf(capa, frase))
+        saida.put_next_entry('planilha.xlsx')
+        saida.write('nada')
+      end
+      pncp_responde(conteudo: zip.string)
+
+      expect(ler(link_do_edital: link)['garantias'].sole).to include('arquivo' => 'edital.pdf', 'conferido' => true)
+    end
+
+    it 'sem arquivo que abra: conta o que o órgão informou e pede o edital', :aggregate_failures do
+      pncp_responde(conteudo: 'não é PDF')
+
+      expect(ler(link_do_edital: link)).to include('objeto' => 'Reforma da escola', 'garantias' => [], 'observacao' => described_class::SO_O_PORTAL)
+      expect(modelo).not_to have_received(:create)
+    end
+
+    it 'a licitação não existe, ou o link é de outro site: pede o PDF, e o link do cliente nunca é aberto', :aggregate_failures do
+      stub_request(:get, "https://pncp.gov.br/api/consulta/v1/#{compra}").to_return(status: 404, body: '{}')
+      expect(ler(link_do_edital: link)).to include(described_class::TEXTO_DO_LINK)
+
+      de_outro = 'https://pncp.gov.br.exemplo.test/app/editais/11222333000181/2026/12'
+      expect(ler(link_do_edital: de_outro)).to include(described_class::TEXTO_DO_LINK)
+      expect(a_request(:get, de_outro)).not_to have_been_made
+    end
+
+    it 'o portal fora do ar não vira "não existe"' do
+      fonte_fora("https://pncp.gov.br/api/consulta/v1/#{compra}")
+
+      expect(ler(link_do_edital: link)).to include(described_class::TEXTO_INDISPONIVEL)
+    end
+
+    it 'aceita o link com e sem https, e o número de controle', :aggregate_failures do
+      pncp = described_class::Edital::Pncp
+      [link, link.delete_prefix('https://'), "#{link}?pagina=1", "#{AkadGarantia::ORGAO}-1-000012/2026"].each do |texto|
+        expect(pncp.compra(texto)&.chave).to eq("#{AkadGarantia::ORGAO}-2026-12"), texto
+      end
+      ['', 'edital 12', 'https://pncp.gov.br/app/contratos/1'].each { |texto| expect(pncp.compra(texto)).to be_nil, texto }
+    end
+  end
+end

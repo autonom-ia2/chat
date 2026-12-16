@@ -97,6 +97,11 @@ onde=#{e[:onde]} motivo=#{motivo} faltando=#{campos} detalhe=#{Regexp.escape(e[:
     conversation.update!(additional_attributes: { Autonomia::Agents::Operate::ReplyJob::DEBOUNCE_KEY => { 'pending_message_id' => 78 } })
   end
 
+  def edital_do_cliente
+    mensagem = create(:message, account: account, inbox: inbox, conversation: conversation, message_type: :incoming)
+    anexar_pdf(mensagem, 'Edital de teste', nome: 'edital.pdf')
+  end
+
   def tres_empresas_conferidas
     allow(Autonomia::Agents::Tools::Native::SeguroGarantia::EmpresaDaGarantia).to receive(:demais?).and_return(true)
   end
@@ -1018,6 +1023,43 @@ onde=#{e[:onde]} motivo=#{motivo} faltando=#{campos} detalhe=#{Regexp.escape(e[:
       'falhas_da_garantia.rb#nao_aceito#1' => {
         espera: { motivo: 'quem_pede_nao_aceito', slug: 'cotar_seguro_garantia' },
         dispara: -> { falha_da_akad('segurado_nao_aceito') }
+      },
+      'ler_edital_garantia.rb#call#1' => {
+        espera: { motivo: 'garantia_sem_conversa', slug: 'ler_edital_garantia', conversa: '-' },
+        dispara: -> { garantia_por(:LerEditalGarantia, {}, entrega: nil) }
+      },
+      'ler_edital_garantia.rb#call#2' => {
+        espera: { motivo: 'turno_superado', slug: 'ler_edital_garantia' },
+        dispara: lambda {
+          turno_do_cliente_superado
+          garantia_por(:LerEditalGarantia, {})
+        }
+      },
+      'ler_edital_garantia.rb#do_link#1' => {
+        espera: { motivo: 'link_sem_edital', slug: 'ler_edital_garantia' },
+        dispara: -> { garantia_por(:LerEditalGarantia, { 'link_do_edital' => 'https://exemplo.invalid/edital' }) }
+      },
+      'ler_edital_garantia.rb#do_arquivo#1' => {
+        espera: { motivo: 'edital_nao_veio', slug: 'ler_edital_garantia' },
+        dispara: -> { garantia_por(:LerEditalGarantia, {}) }
+      },
+      'ler_edital_garantia.rb#ilegivel#1' => {
+        espera: { motivo: 'edital_ilegivel', slug: 'ler_edital_garantia' },
+        dispara: lambda {
+          edital_do_cliente
+          ilegivel = Autonomia::Agents::Tools::Native::SeguroGarantia::Edital::Arquivo::Ilegivel
+          allow(Autonomia::Agents::Tools::Native::SeguroGarantia::Edital::Arquivo).to receive(:new).and_raise(ilegivel, 'nao_abriu')
+          garantia_por(:LerEditalGarantia, {})
+        }
+      },
+      'ler_edital_garantia.rb#indisponivel#1' => {
+        espera: { motivo: 'leitura_indisponivel', slug: 'ler_edital_garantia' },
+        dispara: lambda {
+          edital_do_cliente
+          sem_leitura = Autonomia::Agents::Tools::Native::SeguroGarantia::Edital::Leitura::SemLeitura
+          allow(Autonomia::Agents::Tools::Native::SeguroGarantia::Edital::Leitura).to receive(:new).and_raise(sem_leitura)
+          garantia_por(:LerEditalGarantia, {})
+        }
       },
       'conferir_empresa_garantia.rb#call#1' => {
         espera: { motivo: 'garantia_sem_conversa', slug: 'conferir_empresa_garantia', conversa: '-' },
