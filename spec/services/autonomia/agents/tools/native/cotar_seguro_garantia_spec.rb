@@ -125,7 +125,8 @@ RSpec.describe Autonomia::Agents::Tools::Native::CotarSeguroGarantia do
     end
 
     it 'a corretora trocou a senha no meio: a recusa da antiga não derruba o acesso novo' do
-      stub_akad(login: 401)
+      stub_akad
+      stub_request(:post, "#{AkadGarantia::API}/security/connect/token").to_return(status: 400, body: { error: 'invalid_grant' }.to_json)
       agente.acesso_da_seguradora
       Autonomia::Agents::AcessoDaSeguradora.find(agente.acesso_da_seguradora.id).update!(senha: 'outra-senha', updated_at: 1.minute.from_now)
 
@@ -297,6 +298,10 @@ RSpec.describe Autonomia::Agents::Tools::Native::CotarSeguroGarantia do
                 licitacao(modalidade: 'executante', tipo_de_contrato: 'servico', cobertura_trabalhista: false), licitacao(outra_garantia: 'lote 2')]
 
       expect(outras.map { |argumentos| chave(argumentos) }.uniq.size).to eq(5)
+    end
+
+    it 'o mesmo lote escrito de outro jeito é a mesma garantia' do
+      expect(chave(licitacao(outra_garantia: 'Lote 02'))).to eq(chave(licitacao(outra_garantia: 'lote 2')))
     end
 
     it 'a outra garantia do mesmo documento é reconhecida como irmã da primeira' do

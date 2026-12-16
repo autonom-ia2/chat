@@ -72,12 +72,15 @@ module Autonomia::Agents::Tools::Native::SeguroGarantia::FalhasDaGarantia
   end
 
   # O login recusado não guarda o que ele podia antes. Se o acesso mudou depois que este turno o leu (a corretora trocou a
-  # senha), a recusa é do antigo e não derruba o novo. Melhor esforço dentro de uma falha: só o erro do banco é resgatado.
+  # senha), a recusa é do antigo e não derruba o novo: por isso um UPDATE só, condicionado ao que foi lido.
+  # Melhor esforço dentro de uma falha: só o erro do banco é resgatado.
   def marcar_recusado(agent, conversation)
     acesso = agent.acesso_da_seguradora
-    return if acesso.nil? || acesso.class.where(id: acesso.id, updated_at: acesso.updated_at).empty?
+    return if acesso.nil?
 
-    acesso.update!(estado: 'recusado', motivo: Codigos::ACESSO_RECUSADO, capacidades: {})
+    novo = { estado: 'recusado', motivo: Codigos::ACESSO_RECUSADO, capacidades: {}, updated_at: Time.current }
+    acesso.class.where(id: acesso.id, updated_at: acesso.updated_at).update_all(novo) # rubocop:disable Rails/SkipsModelValidations
+    acesso.reload
   rescue ActiveRecord::ActiveRecordError => e
     Rails.logger.warn("[autonomia][seguro_garantia] acesso_nao_marcado agente=#{agent&.id} conv=#{conversation&.id} #{e.class}")
   end
