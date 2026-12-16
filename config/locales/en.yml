@@ -463,7 +463,12 @@ en:
       ia_da_conta: 'Account AI'
       ia_da_conta_ligacao: '%{agente} stopped answering calls'
       cotacao_plano: 'Quote Agent'
+      prospeccao_plano: 'Prospecting'
       site_no_ar: 'Your chat is live on %{site}'
+    prospeccao_plano:
+      sem_nome: 'Prospecting'
+      ultimo_dia: "Today is Prospecting's last free day. Tap here to see the price and say OK to keep going tomorrow."
+      pausa: "Prospecting's free days are over. Your lists are saved. Tap here to see the price and keep searching."
     site_no_ar:
       corpo: '%{titulo}: tap here and check who will answer.'
     cotacao_plano:

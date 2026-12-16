@@ -259,19 +259,21 @@ const initializeAccountSuspensionForm = () => {
   updateFields();
 };
 
-// Platform banners: a title and a video only apply to feature announcements.
+// Platform banners: a title applies to feature announcements and to the menu highlight (where it is required); a
+// video only to feature announcements.
 const initializeBannerForm = () => {
   const type = document.getElementById('platform_banner_banner_type');
   if (!type) return;
 
-  const inputs = ['platform_banner_title', 'platform_banner_video_url'].map(
-    id => document.getElementById(id)
-  );
+  const fields = [
+    ['platform_banner_title', ['feature_announcement', 'destaque_no_menu']],
+    ['platform_banner_video_url', ['feature_announcement']],
+  ].map(([id, types]) => [document.getElementById(id), types]);
   const updateFields = () => {
-    const isAnnouncement = type.value === 'feature_announcement';
-    inputs.forEach(input => {
-      input.disabled = !isAnnouncement;
-      input.closest('[data-field]').classList.toggle('hidden', !isAnnouncement);
+    fields.forEach(([input, types]) => {
+      const applies = types.includes(type.value);
+      input.disabled = !applies;
+      input.closest('[data-field]').classList.toggle('hidden', !applies);
     });
   };
 

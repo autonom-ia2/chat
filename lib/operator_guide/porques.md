@@ -2401,7 +2401,7 @@
 - perfil: a oferta e o Quero testar grátis são só do administrador da conta; quem não administra não vê o item enquanto a conta não tem a Prospecção. Se o perfil não puder, diga que quem administra a conta é quem começa o teste.
 - pre_requisitos: conta com a oferta liberada pela Hub2You
 - passos: 1. Abra Prospecção no menu; 2. Leia o preço e os dias grátis e toque em Quero testar grátis; 3. A Prospecção abre na hora: faça a primeira busca.
-- gotchas: a oferta só aparece para o administrador de uma conta que ainda não tem a Prospecção; o preço e os dias são os que a tela mostra, e o preço de quem já começou não muda; tocar em Quero testar grátis não cobra nada, e os dias grátis contam a partir desse toque; continuar depois dos dias grátis só com o OK de quem administra; se o começo falhar, nada muda na conta e nada é cobrado, e o botão Fale com a gente leva à equipe da Hub2You.
+- gotchas: a oferta só aparece para o administrador de uma conta que ainda não tem a Prospecção; o preço e os dias são os que a tela mostra, e o preço de quem já começou não muda; tocar em Quero testar grátis não cobra nada, e os dias grátis contam a partir desse toque; continuar depois dos dias grátis só com o OK de quem administra; se o começo falhar, nada muda na conta e nada é cobrado, e o botão Fale com a gente leva à equipe da Hub2You; quem administra pode ver também um cartão no fim do menu, com o botão que abre esta oferta; o X do cartão esconde só para quem tocou, e o item do menu continua.
 - nav_target: `autonomia_prospecting_oferta`
 
 ### manter_ou_parar_a_prospeccao
@@ -2412,7 +2412,7 @@
 - perfil: aceitar e parar a cobrança são só do administrador da conta; quem não administra vê a mesma faixa, com o nome de quem administra e um recado pronto para mandar. Se o perfil não puder, diga quem administra a conta e que o recado está na faixa.
 - pre_requisitos: conta que começou o teste grátis da Prospecção
 - passos: 1. Abra Prospecção no menu; 2. Na faixa do alto, toque em OK, quero continuar; 3. Confira o valor e a partir de quando cobra e confirme; 4. Para parar depois, toque em Parar a cobrança na mesma faixa e confirme.
-- gotchas: sem o OK, no fim dos dias grátis só as buscas novas param, e nada é cobrado; as listas, as empresas achadas, o envio ao funil e a exportação continuam; a busca nova recusada pela pausa abre o OK para quem administra; com o OK, as buscas novas voltam na hora; parar a cobrança mantém as buscas novas até o fim do mês já pago ou do último dia grátis, e depois elas pausam; a busca da automação também para na pausa, com o motivo na execução, e volta a rodar depois do OK; a conta que já tinha a Prospecção antes da oferta continua liberada, sem faixa e sem cobrança.
+- gotchas: sem o OK, no fim dos dias grátis só as buscas novas param, e nada é cobrado; as listas, as empresas achadas, o envio ao funil e a exportação continuam; a busca nova recusada pela pausa abre o OK para quem administra; com o OK, as buscas novas voltam na hora; parar a cobrança mantém as buscas novas até o fim do mês já pago ou do último dia grátis, e depois elas pausam; a busca da automação também para na pausa, com o motivo na execução, e volta a rodar depois do OK; a conta que já tinha a Prospecção antes da oferta continua liberada, sem faixa e sem cobrança; no último dia grátis sem o OK e quando as buscas novas pausam, quem administra recebe também um aviso no sino, que abre a Prospecção; quem parou a cobrança não recebe esse aviso.
 - nav_target: `autonomia_prospecting_search`
 
 ### configurar_prospeccao

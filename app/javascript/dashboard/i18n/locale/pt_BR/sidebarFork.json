@@ -58,6 +58,7 @@
     },
     "DESTAQUE": {
       "NOVO": "Novo",
+      "DIAS_GRATIS": "1 dia grátis | {dias} dias grátis",
       "FECHAR": "Esconder este destaque"
     }
   },

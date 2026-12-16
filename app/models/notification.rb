@@ -62,7 +62,8 @@ class Notification < ApplicationRecord
     ia_da_conta: 17,
     # #3719 PR 4 — the quote agent's last free day or pause (the actor is the account's `Autonomia::PlanoDeAgente`). In-app only.
     cotacao_plano: 18,
-    # 19 is taken by prospeccao_plano (#3912 PR 4, PR #3926).
+    # #3912 PR 4 — the same for Prospecting: its last free day or the pause of new searches. In-app only.
+    prospeccao_plano: 19,
     # #3931 — the website chat showed up on the client's own site (the actor is the `Channel::WebWidget`). In-app only.
     site_no_ar: 20
   }.freeze
@@ -73,7 +74,7 @@ class Notification < ApplicationRecord
   prepend Carteira::NotificacaoDaRenovacao
   # #3326 — the same for the WhatsApp connection of a WAHA inbox.
   prepend Waha::NotificacaoDaConexao
-  # #3719 PR 4 — the same for the quote agent's plan.
+  # #3719 PR 4 — the same for the quote agent's plan (and Prospecting's, #3912 PR 4).
   prepend Autonomia::NotificacaoDoPlano
   # #3931 — the same for the website chat that went live.
   prepend Widget::NotificacaoDoSiteNoAr

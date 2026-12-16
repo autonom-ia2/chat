@@ -280,6 +280,23 @@ describe('ForkSidebarNav', () => {
       );
     });
 
+    // #3912 PR 4: o cartão da Prospecção abre a oferta da Prospecção, mesmo com a Cotação fora do ar.
+    it('o cartão da Prospecção leva à oferta da Prospecção', () => {
+      cotacao.conta = { autonomia_prospecting_oferta: true };
+      cotacao.config = {
+        insuranceQuotingEnabled: false,
+        menuHighlights: [
+          { ...DESTAQUE, id: 10, agente: 'prospeccao', title: 'Ache empresas' },
+        ],
+      };
+      const { wrapper } = montar({ itens: [COTACAO] });
+      const cartao = wrapper.find('[data-destaque-no-menu]');
+      expect(cartao.text()).toContain('Ache empresas');
+      expect(cartao.find('[data-destaque-botao]').attributes('href')).toBe(
+        '/autonomia_prospecting_oferta'
+      );
+    });
+
     it('fechar o cartão guarda o aviso só para esta pessoa', async () => {
       comOferta();
       const { wrapper } = montar({ itens: [COTACAO] });

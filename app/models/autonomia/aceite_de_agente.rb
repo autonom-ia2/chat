@@ -46,6 +46,8 @@ class Autonomia::AceiteDeAgente < ApplicationRecord
   end
 
   before_create :copiar_nome_de_quem_tocou
+  # Com o OK, o aviso do sino do último dia ou da pausa não vale mais para ninguém que administra a conta (#3912 PR 4).
+  after_create_commit -> { Autonomia::NotificacaoDoPlano.apagar_do_plano!(plano) }, if: :aceitou?
 
   def self.ultima(account, agente)
     where(account_id: account.id, agente: agente.to_s).ordem_de_gravacao.last

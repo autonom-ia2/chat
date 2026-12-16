@@ -15,7 +15,9 @@ class PlatformBannerDashboard < Administrate::BaseDashboard
     video_url: Field::String,
     # Só no "Destaque no menu": o agente da oferta e o texto do botão. `{dias}` no texto vira os dias grátis da página
     # Preços dos agentes.
-    agente: Field::Select.with_options(collection: [nil, ['Agente de Cotação', Autonomia::PlanoDeAgente::AGENTE_DE_COTACAO]]),
+    agente: Field::Select.with_options(
+      collection: [nil, ['Agente de Cotação', Autonomia::PlanoDeAgente::AGENTE_DE_COTACAO], ['Prospecção', Autonomia::PlanoDeAgente::PROSPECCAO]]
+    ),
     botao: Field::String,
     active: Field::Boolean,
     created_at: Field::DateTime,

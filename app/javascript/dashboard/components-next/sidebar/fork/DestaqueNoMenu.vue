@@ -1,7 +1,7 @@
 <script setup>
 import { computed, useId } from 'vue';
 import { useI18n } from 'vue-i18n';
-import { textoDoDestaque } from './destaqueNoMenu';
+import { diasDoDestaque, textoDoDestaque } from './destaqueNoMenu';
 
 // #3719 PR 4 — o cartão "Destaque no menu" (ver destaqueNoMenu.js). O título, o texto e o botão são os que o Rodrigo
 // escreveu no aviso da plataforma; o botão leva à oferta do agente, e o X esconde só para esta pessoa.
@@ -16,6 +16,8 @@ const emit = defineEmits(['fechar', 'navegou']);
 const { t } = useI18n();
 const idDoTitulo = `destaque-${useId()}`;
 const texto = computed(() => textoDoDestaque(props.destaque));
+// Na linha compacta (tela baixa), o "grátis" é o que puxa o toque: aparece debaixo do título (#3912 PR 4).
+const dias = computed(() => diasDoDestaque(props.destaque));
 </script>
 
 <!-- Tela baixa (até 960 px de altura, inclusive a gaveta do celular): o cartão vira uma linha só, "Novo · título ›",
@@ -92,11 +94,21 @@ const texto = computed(() => textoDoDestaque(props.destaque));
             aria-hidden="true"
           />
           <span class="sr-only">{{ t('FORK_SIDEBAR.DESTAQUE.NOVO') }}</span>
-          <span
-            class="flex-1 min-w-0 py-1.5 line-clamp-2 text-sm font-semibold leading-5"
-            :class="tema.cartaoTitulo"
-          >
-            {{ destaque.title }}
+          <span class="flex flex-col flex-1 min-w-0 py-1.5">
+            <span
+              class="line-clamp-2 text-sm font-semibold leading-5"
+              :class="tema.cartaoTitulo"
+            >
+              {{ destaque.title }}
+            </span>
+            <span
+              v-if="dias > 0"
+              data-destaque-dias
+              class="text-xs leading-4"
+              :class="tema.cartaoTexto"
+            >
+              {{ t('FORK_SIDEBAR.DESTAQUE.DIAS_GRATIS', { dias }, dias) }}
+            </span>
           </span>
           <span
             class="i-lucide-chevron-right size-4 shrink-0"

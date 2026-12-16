@@ -131,3 +131,39 @@ Validação local do PR 2: rubocop sem ofensas nos arquivos tocados; `check-fork
 - Codex, rodada 2, só leitura: nada de permissão, de conta `legado` nem na versão da janela. Quatro achados fora deste PR:
   - três casos de borda do relatório da cobrança do mês, anteriores ao #3912 e comuns à Cotação: Issue #3942;
   - sugerir e escolher a cidade continua chamando o Google na pausa. Fica assim: a decisão 3 pausa só a busca nova, e a pessoa precisa do lugar escolhido para o OK refazer a busca.
+
+## PR 4 — destaque no menu e aviso no sino (#3926)
+
+- O que entrou:
+  - o "Destaque no menu" aceita a Prospecção e mostra os dias grátis também no cartão compacto;
+  - a notificação `prospeccao_plano` (19), só no painel;
+  - o `Autonomia::Prospecting::AvisoDoPlano`, herdado do da Cotação, com um job de hora em hora;
+  - o OK tira do sino os avisos do plano;
+  - o formulário do Super Admin passa a salvar o agente e o título.
+- Validação local:
+  - rubocop sem ofensas;
+  - eslint sem erro;
+  - i18n, Guia e Central em dia;
+  - vitest um por vez: pilulaDaCotacao 6, ForkSidebarNav 27, avisoDoPlano 3, InboxCard 10, planoDoContratado 54 e PlanoDaProspeccao 15.
+- /code-review high: 2 achados leves.
+  - O `<select>` do Administrate ficou, porque o Super Admin é interno.
+  - A mudança do negrito no aviso da Cotação foi registrada no PR.
+- Diretor de arte:
+  - na rodada 1, 8 (o aviso cortado em 390, o preço não dito, o aviso que ficava depois do OK e o compacto sem o "grátis");
+  - na rodada 2, 9 em todos os estados do PR;
+  - entrou o texto da faixa da pausa, do PR 3.
+- Codex: 11 achados.
+  - Consertados:
+    - o seletor do Super Admin, que salvava o par como texto;
+    - o título escondido no destaque;
+    - o aviso que ficava depois do OK;
+    - o spec da marcação como lido.
+  - Ficaram para acompanhamento, todos já existiam na Cotação:
+    - as setas da caixa de entrada nos avisos da conta;
+    - a entrega a vários administradores;
+    - o idioma do evento em tempo real;
+    - o diagnóstico de push;
+    - o custo da passada;
+    - os specs de isolamento e do formulário.
+- CI do PR 3: 1 spec falhou, a parada nos dias grátis, porque estava no bloco da pausa e sem o OK. Consertado no `f7acd88031` e trazido ao PR 4.
+- 15/12, com a main do Chatwoot 4.20.3: o teste da marca no Redis lia no relógio real uma marca de 3 dias gravada em 08/12 e falhou na CI em 15/12. Agora lê no dia da passada.

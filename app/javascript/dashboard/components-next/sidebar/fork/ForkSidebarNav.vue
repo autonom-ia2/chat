@@ -27,7 +27,11 @@ import ForkSidebarRecolher from './ForkSidebarRecolher.vue';
 import ForkSidebarSeta from './ForkSidebarSeta.vue';
 import DestaqueNoMenu from './DestaqueNoMenu.vue';
 import { pilulaDaCotacao } from './pilulaDaCotacao';
-import { CHAVE_DOS_FECHADOS, destaqueParaMostrar } from './destaqueNoMenu';
+import {
+  CHAVE_DOS_FECHADOS,
+  destaqueParaMostrar,
+  rotaDoDestaque,
+} from './destaqueNoMenu';
 import { useAdmin } from 'dashboard/composables/useAdmin';
 import { LocalStorage } from 'shared/helpers/localStorage';
 import { TELA_MEDIA_DE, useLarguraDoMenu } from './useLarguraDoMenu';
@@ -489,7 +493,7 @@ const navegou = () => {
     <DestaqueNoMenu
       v-if="destaque && !isCollapsed"
       :destaque="destaque"
-      :destino="accountScopedRoute('autonomia_insurance')"
+      :destino="accountScopedRoute(rotaDoDestaque(destaque))"
       :tema="tema"
       @fechar="fecharDestaque"
       @navegou="navegou"
