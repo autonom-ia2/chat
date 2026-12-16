@@ -11,7 +11,9 @@ import {
   linhaDoPreco,
   mostraFaixa,
   precoDoPlano,
+  notaAntesDeCriar,
   okAntesDaSenha,
+  testeGratis,
 } from '../../utils/planoDoContratado';
 
 // #3719: a página do admin monta a confirmação da cobrança (o Dialog lê a direção do texto na store).
@@ -65,13 +67,13 @@ describe('planoDoContratado (#3270)', () => {
     });
 
     expect(semNbsp(linhaDoPreco(t, outro, 'pt_BR'))).toBe(
-      '14 dias grátis, depois R$ 250,50 por mês'
+      '14 dias grátis. Depois, R$ 250,50 por mês, só com o seu OK.'
     );
   });
 
   it('price line: free days, then the price', () => {
     expect(semNbsp(linhaDoPreco(t, plano(), 'pt_BR'))).toBe(
-      '7 dias grátis, depois R$ 197,00 por mês'
+      '7 dias grátis. Depois, R$ 197,00 por mês, só com o seu OK.'
     );
   });
 
@@ -90,31 +92,27 @@ describe('planoDoContratado (#3270)', () => {
     expect(iconeDoPreco(plano({ situacao: 'pagando' }))).toBe('i-lucide-tag');
   });
 
-  it('price line for an account in the middle of the free days: the days left, with the banner texts', () => {
+  it('price line for an account in the middle of the free days: the days left, only with the OK', () => {
     expect(
       semNbsp(linhaDoPreco(t, plano({ dias_restantes: 3 }), 'pt_BR'))
-    ).toBe(
-      'Faltam 3 dias grátis. Depois, R$ 197,00 por mês na fatura da Hub2You.'
-    );
+    ).toBe('Faltam 3 dias grátis. Depois, R$ 197,00 por mês, só com o seu OK.');
     expect(
       semNbsp(linhaDoPreco(t, plano({ dias_restantes: 1 }), 'pt_BR'))
-    ).toBe(
-      'Falta 1 dia grátis. Depois, R$ 197,00 por mês na fatura da Hub2You.'
-    );
+    ).toBe('Falta 1 dia grátis. Depois, R$ 197,00 por mês, só com o seu OK.');
   });
 
   it('price line on the last free day: today is the last one', () => {
     expect(
       semNbsp(linhaDoPreco(t, plano({ dias_restantes: 0 }), 'pt_BR'))
     ).toBe(
-      'Hoje é o último dia grátis. Depois, R$ 197,00 por mês na fatura da Hub2You.'
+      'Hoje é o último dia grátis. Depois, R$ 197,00 por mês, só com o seu OK.'
     );
   });
 
   it('price line for an account that never hired (all the free days left): the full offer', () => {
     expect(
       semNbsp(linhaDoPreco(t, plano({ dias_restantes: 7 }), 'pt_BR'))
-    ).toBe('7 dias grátis, depois R$ 197,00 por mês');
+    ).toBe('7 dias grátis. Depois, R$ 197,00 por mês, só com o seu OK.');
   });
 
   it('no plan, no line', () => {
@@ -846,7 +844,7 @@ describe('ContratadoCartao with the price (#3270)', () => {
 
     const linha = wrapper.get('[data-preco]');
     expect(semNbsp(linha.text())).toBe(
-      '7 dias grátis, depois R$ 197,00 por mês'
+      '7 dias grátis. Depois, R$ 197,00 por mês, só com o seu OK.'
     );
     expect(linha.classes()).toEqual(
       expect.arrayContaining(['text-base', 'font-semibold'])
@@ -875,7 +873,7 @@ describe('ContratadoCartao with the price (#3270)', () => {
 
     const linha = wrapper.get('[data-preco]');
     expect(semNbsp(linha.text())).toBe(
-      'Faltam 4 dias grátis. Depois, R$ 197,00 por mês na fatura da Hub2You.'
+      'Faltam 4 dias grátis. Depois, R$ 197,00 por mês, só com o seu OK.'
     );
     expect(linha.find('.i-lucide-gift').exists()).toBe(true);
   });
@@ -907,7 +905,7 @@ describe('ContratadoCartao with the price (#3270)', () => {
     });
 
     expect(semNbsp(wrapper.get('[data-preco]').text())).toBe(
-      '7 dias grátis, depois R$ 197,00 por mês'
+      '7 dias grátis. Depois, R$ 197,00 por mês, só com o seu OK.'
     );
   });
 
@@ -1012,5 +1010,83 @@ describe('ContratadoCartao with the price (#3270)', () => {
     comProprio(traduz, soNoIngles, 'PROSPECCAO')(chave);
 
     expect(traduz).toHaveBeenCalledWith(dele);
+  });
+});
+
+// #3947 — o botão da página do modelo fala de teste só com dias grátis pela frente; os dias vêm do plano.
+describe('testeGratis (#3947)', () => {
+  it('offers the whole free days to whoever has not started them', () => {
+    expect(testeGratis(plano())).toEqual({ comecou: false, dias: 7 });
+    expect(testeGratis(plano({ dias_gratis: 14, dias_restantes: 14 }))).toEqual(
+      { comecou: false, dias: 14 }
+    );
+    expect(t('AGENTS.CONTRATADOS.TESTAR.BOTAO', { dias: 7 }, 7)).toBe(
+      'Testar grátis por 7 dias'
+    );
+  });
+
+  it('counts only the days left once they started: hiring again does not restart them', () => {
+    expect(testeGratis(plano({ dias_restantes: 3 }))).toEqual({
+      comecou: true,
+      dias: 3,
+    });
+    expect(testeGratis(plano({ dias_restantes: 0 }))).toEqual({
+      comecou: true,
+      dias: 0,
+    });
+    expect(
+      t('AGENTS.CONTRATADOS.TESTAR.BOTAO_JA_COMECOU', { dias: 1 }, 1)
+    ).toBe('Testar grátis por mais 1 dia');
+  });
+
+  it.each([
+    ['paused', { situacao: 'pausado', dias_restantes: null }],
+    ['paying', { situacao: 'pagando', dias_restantes: null }],
+    ['released', { situacao: 'liberado', dias_restantes: null }],
+    ['no free days', { dias_gratis: 0, dias_restantes: 0 }],
+  ])('is off when %s', (_caso, extra) => {
+    expect(testeGratis(plano(extra))).toBeNull();
+  });
+
+  it('is off without a plan', () => {
+    expect(testeGratis(null)).toBeNull();
+    expect(notaAntesDeCriar(t, null)).toBe('');
+  });
+});
+
+describe('notaAntesDeCriar (#3947)', () => {
+  it('says that nothing is charged without the OK, and when the days start', () => {
+    expect(notaAntesDeCriar(t, plano())).toBe(
+      'Nada é cobrado agora. Os 7 dias grátis começam hoje. Depois, sem o seu OK, o agente para de atender e nada é cobrado.'
+    );
+    expect(notaAntesDeCriar(t, plano({ dias_restantes: 3 }))).toContain(
+      'Faltam 3 dias grátis. Depois, sem o seu OK, o agente para de atender'
+    );
+    expect(notaAntesDeCriar(t, plano({ dias_restantes: 0 }))).toContain(
+      'à meia-noite, sem o seu OK, o agente para de atender.'
+    );
+    expect(
+      notaAntesDeCriar(t, plano({ situacao: 'pausado', dias_restantes: null }))
+    ).toContain('só atende depois que você tocar em "OK, quero continuar"');
+  });
+
+  it('is empty for whoever gave the OK, pays or is released', () => {
+    const aceite = { por: 'Ana', em: '2026-12-12T01:30:00Z' };
+    expect(notaAntesDeCriar(t, plano({ aceite }))).toBe('');
+    expect(notaAntesDeCriar(t, plano({ aceite, dias_restantes: 3 }))).toBe('');
+    expect(notaAntesDeCriar(t, plano({ situacao: 'pagando' }))).toBe('');
+    expect(notaAntesDeCriar(t, plano({ situacao: 'liberado' }))).toBe('');
+  });
+
+  it('drops "only with your OK" from the price line once the OK was given', () => {
+    const aceite = { por: 'Ana', em: '2026-12-12T01:30:00Z' };
+    [7, 3, 0].forEach(dias => {
+      expect(
+        linhaDoPreco(t, plano({ dias_restantes: dias }), 'pt_BR')
+      ).toContain('só com o seu OK');
+      expect(
+        linhaDoPreco(t, plano({ aceite, dias_restantes: dias }), 'pt_BR')
+      ).not.toContain('OK');
+    });
   });
 });

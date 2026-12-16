@@ -370,7 +370,7 @@ const naoPerderOQueDigitou = () => false;
                 tamanho="xl"
                 class="w-full md:w-auto"
               >
-                {{ t('AGENTS.CONTRATADOS.MODELO.CONTRATAR') }}
+                {{ t('AGENTS.CONTRATADOS.TESTAR.BOTAO', { dias: 7 }, 7) }}
               </AgenteBotao>
             </template>
           </AgentesHeroi>
@@ -448,12 +448,12 @@ const naoPerderOQueDigitou = () => false;
             </section>
           </div>
           <AgenteBotao tamanho="xl" bloco class="md:hidden">
-            {{ t('AGENTS.CONTRATADOS.MODELO.CONTRATAR') }}
+            {{ t('AGENTS.CONTRATADOS.TESTAR.BOTAO', { dias: 7 }, 7) }}
           </AgenteBotao>
 
           <AgenteGaveta
             v-if="variante.dados"
-            :titulo="t('AGENTS.CONTRATADOS.CONTRATAR.TITULO')"
+            :titulo="t('AGENTS.CONTRATADOS.TESTAR.TITULO')"
             :pode-fechar="naoPerderOQueDigitou"
           >
             <div class="flex flex-col gap-5">
@@ -533,7 +533,7 @@ const naoPerderOQueDigitou = () => false;
             </div>
             <template #rodape>
               <AgenteBotao data-contratar-enviar tamanho="xl" bloco>
-                {{ t('AGENTS.CONTRATADOS.CONTRATAR.ENVIAR') }}
+                {{ t('AGENTS.CONTRATADOS.TESTAR.ENVIAR') }}
               </AgenteBotao>
             </template>
           </AgenteGaveta>

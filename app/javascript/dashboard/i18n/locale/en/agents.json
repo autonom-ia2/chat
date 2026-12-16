@@ -4694,12 +4694,18 @@
         "TEXTO": "They quote, write the proposal and send the link for the customer to close. You only fill in your brokerage's details."
       },
       "PLANO": {
-        "PRECO_COM_GRATIS": "1 free day, then {preco} per month | {dias} free days, then {preco} per month",
+        "PRECO_COM_GRATIS": "1 free day. After that, {preco} per month, only with your OK. | {dias} free days. After that, {preco} per month, only with your OK.",
+        "PRECO_COM_GRATIS_ACEITO": "1 free day, then {preco} per month | {dias} free days, then {preco} per month",
+        "PRECO_FALTAM": "1 free day left. After that, {preco} per month, only with your OK. | {dias} free days left. After that, {preco} per month, only with your OK.",
+        "PRECO_ULTIMO_DIA": "Today is the last free day. After that, {preco} per month, only with your OK.",
         "PRECO_SEM_GRATIS": "{preco} per month. The free days were already used.",
         "PRECO_LIBERADO": "No charge for you",
         "PRECO_POR_ENQUANTO": "No charge for now. You only pay after your OK.",
-        "PRECO_FALHOU": "I could not show the price right now. Try again in a moment.",
+        "PRECO_FALHOU": "I couldn't show the price right now. Nothing was charged.",
+        "PRECO_FALHOU_DE_NOVO": "The price still hasn't loaded. Wait a minute and tap again. If it doesn't work, contact support.",
         "PRECO_CARREGANDO": "Loading the price",
+        "AGUARDE": "Just a moment…",
+        "TENTAR": "Try again",
         "FAIXA_GRATIS": "1 free day left. After that, {preco} per month on the Hub2You invoice. | {dias} free days left. After that, {preco} per month on the Hub2You invoice.",
         "FAIXA_ULTIMO_DIA": "Today is the last free day. After that, {preco} per month on the Hub2You invoice.",
         "FAIXA": {
@@ -4891,7 +4897,21 @@
           "EXEMPLO": "E.g.: Brokerage in Campinas since 2010. We serve families and companies. Until the end of December, we have a special offer for families.",
           "AJUDA": "The agent uses this text to introduce the brokerage and mention promotions and notices. It only says what is written here. The quoted price doesn't change.",
           "CONTADOR": "{atual} of {maximo}"
-        }
+        },
+        "NOTA_PAUSADO": "Nothing is charged now. The agent only answers after you tap \"OK, I want to continue\" on its page."
+      },
+      "TESTAR": {
+        "BOTAO": "Try free for 1 day | Try free for {dias} days",
+        "BOTAO_JA_COMECOU": "Try free for 1 more day | Try free for {dias} more days",
+        "BOTAO_ULTIMO_DIA": "Try free, today only",
+        "TITULO": "Start the free trial",
+        "ENVIAR": "Start the trial",
+        "ENVIANDO": "Starting…",
+        "CRIAR": "Create the agent",
+        "CRIANDO": "Creating…",
+        "NOTA": "Nothing is charged now. The free day starts today. After that, without your OK, the agent stops answering and nothing is charged. | Nothing is charged now. The {dias} free days start today. After that, without your OK, the agent stops answering and nothing is charged.",
+        "NOTA_JA_COMECOU": "Nothing is charged now. 1 free day left. After that, without your OK, the agent stops answering and nothing is charged. | Nothing is charged now. {dias} free days left. After that, without your OK, the agent stops answering and nothing is charged.",
+        "NOTA_ULTIMO_DIA": "Nothing is charged now. Today is the last free day: at midnight, without your OK, the agent stops answering."
       },
       "ERRO": {
         "MARCADOR": "This text has a reserved code (a piece of text with $). Remove that part and try again.",

@@ -120,7 +120,7 @@ const iconeDoHeroi = iconeDoPreco(plano());
                 tamanho="xl"
                 class="w-full md:w-auto"
               >
-                {{ t('AGENTS.CONTRATADOS.MODELO.CONTRATAR') }}
+                {{ t('AGENTS.CONTRATADOS.TESTAR.BOTAO', { dias: 7 }, 7) }}
               </AgenteBotao>
             </template>
           </AgentesHeroi>
