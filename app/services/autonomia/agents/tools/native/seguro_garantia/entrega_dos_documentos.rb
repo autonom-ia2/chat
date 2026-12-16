@@ -4,13 +4,18 @@
 # O PDF é baixado sem lock. Sob o lock da conversa, e depois o da emissão, confere de novo se ele já saiu, cria a mensagem e marca a
 # entrega, tudo na mesma transação: duas passadas ao mesmo tempo não mandam dois boletos iguais.
 #
-# Vira nota privada, com um aviso à equipe, quando o agente não pode escrever ao cliente: há responsável na conversa, a janela de 24
-# horas do WhatsApp fechou ou o agente foi pausado.
+# Estar na conversa não basta: a emissão só é concluída quando o canal aceitou todos. O que falhou no canal não é reenviado ao cliente:
+# vira nota privada, e a equipe manda.
+#
+# Também vira nota privada, com um aviso à equipe, quando o agente não pode escrever ao cliente: há responsável na conversa, a janela de
+# 24 horas do WhatsApp fechou, ou o agente foi pausado, desligado ou tirado da caixa. A pausa do plano posterior à emissão não conta: o
+# que começou antes dela termina (#3719). A autorização é lida sob o lock, porque o PDF leva segundos para baixar.
 class Autonomia::Agents::Tools::Native::SeguroGarantia::EntregaDosDocumentos
   SeguroGarantia = Autonomia::Agents::Tools::Native::SeguroGarantia
   Registro = Autonomia::Agents::EmissaoDeGarantia
   CHAVE = 'autonomia_documento_garantia'.freeze
   NOME_DA_APOLICE = 'apolice-seguro-garantia.pdf'.freeze
+  FALHAS = [Autonomia::Seguradoras::Akad::Erro, ActiveStorage::Error].freeze
 
   def initialize(emissao:, agente:, cliente:)
     @emissao = emissao
@@ -20,20 +25,33 @@ class Autonomia::Agents::Tools::Native::SeguroGarantia::EntregaDosDocumentos
   end
 
   def entregar
-    entregues = prontos.filter_map { |documento, endereco, nome| enviar(documento, endereco, nome) }
+    @falharam = @emissao.saidas.select { |_documento, estado| estado == :falhou }.keys
+    entregues = prontos.filter_map { |documento, endereco, nome| isolar(documento) { enviar(documento, endereco, nome) } }
     SeguroGarantia::FalhasDaGarantia.nota(@conversa, 'documentos_com_a_equipe', @emissao.id) if entregues.any?(&:private?)
-    @emissao.update!(concluida_em: Time.current) if @emissao.faltam.empty?
+    @emissao.update!(concluida_em: Time.current) if concluida?
   end
 
   private
 
+  def concluida?
+    @emissao.faltam.empty? && @emissao.saidas.values.all? { |estado| %i[saiu com_a_equipe].include?(estado) }
+  end
+
+  # A falha de um documento, ou de uma das consultas, não segura os outros: a próxima passada tenta de novo.
+  def isolar(documento)
+    yield
+  rescue *FALHAS => e
+    Rails.logger.warn("[autonomia][seguro_garantia] documento_falhou emissao=#{@emissao.id} documento=#{documento} #{e.class.name}")
+    nil
+  end
+
   # -> [[documento, endereço do PDF, nome do arquivo], …]: só o que falta e a Akad já gerou, a apólice primeiro.
   def prontos
-    faltam = @emissao.faltam
+    faltam = @emissao.faltam + @falharam
     todos = []
-    todos << apolice if faltam.include?(Registro::APOLICE)
-    todos.concat(boletos) if faltam.any? { |documento| documento != Registro::APOLICE }
-    todos.select { |documento, endereco, _nome| endereco && faltam.include?(documento) }
+    todos << isolar(Registro::APOLICE) { apolice } if faltam.include?(Registro::APOLICE)
+    todos.concat(isolar('boletos') { boletos }.to_a) if faltam.any? { |documento| documento != Registro::APOLICE }
+    todos.compact.select { |documento, endereco, _nome| endereco && faltam.include?(documento) }
   end
 
   def apolice
@@ -50,13 +68,14 @@ class Autonomia::Agents::Tools::Native::SeguroGarantia::EntregaDosDocumentos
     ["boleto-#{boleto['parcela']}-de-#{@emissao.parcelas}", ("vence-#{vence}" if vence.present?)].compact.join('-').concat('.pdf')
   end
 
-  # -> a mensagem, ou nil (já tinha saído).
+  # -> a mensagem, ou nil (outra passada já mandou).
   def enviar(documento, endereco, nome)
+    anterior = @emissao.entregas[documento]
     blob = SeguroGarantia::EntregaDaMinuta.gravar(@cliente.arquivo(endereco), nome)
     mensagem = nil
     @conversa.with_lock do
       @emissao.with_lock do
-        unless @emissao.entregas.key?(documento)
+        if @emissao.entregas[documento] == anterior
           mensagem = criar(blob, documento)
           @emissao.update!(entregas: @emissao.entregas.merge(documento => mensagem.id))
         end
@@ -72,13 +91,17 @@ class Autonomia::Agents::Tools::Native::SeguroGarantia::EntregaDosDocumentos
       nil, @conversa,
       ActionController::Parameters.new(
         content: nil, attachments: [blob.signed_id], message_type: 'outgoing', sender_type: 'AgentBot',
-        sender_id: Autonomia::Agents::QuemResponde.agent_inbox(@conversa)&.agent_bot_id, private: com_a_equipe?,
+        sender_id: Autonomia::Agents::QuemResponde.agent_inbox(@conversa)&.agent_bot_id, private: com_a_equipe?(documento),
         content_attributes: { 'autonomia_agent_id' => @agente.id, CHAVE => documento }
       )
     ).perform
   end
 
-  def com_a_equipe?
-    @conversa.assignee_id.present? || !@conversa.can_reply_automatically? || !@agente.atende_cliente?
+  def com_a_equipe?(documento)
+    @falharam.include?(documento) || @conversa.assignee_id.present? || !@conversa.can_reply_automatically? || !autorizado?
+  end
+
+  def autorizado?
+    ::Autonomia::Agents::Operate.authorized_agent_inbox(@conversa, iniciado_em: @emissao.tentada_em)&.agent == @agente
   end
 end

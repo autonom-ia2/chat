@@ -62,9 +62,13 @@ module Autonomia::Agents::Tools::Native::SeguroGarantia::FalhasDaGarantia
     TEXTO_NAO_ACEITO
   end
 
-  # O login recusado não guarda o que ele podia antes. Melhor esforço dentro de uma falha: só o erro do banco é resgatado.
+  # O login recusado não guarda o que ele podia antes. Se o acesso mudou depois que este turno o leu (a corretora trocou a
+  # senha), a recusa é do antigo e não derruba o novo. Melhor esforço dentro de uma falha: só o erro do banco é resgatado.
   def marcar_recusado(agent, conversation)
-    agent.acesso_da_seguradora&.update!(estado: 'recusado', motivo: Codigos::ACESSO_RECUSADO, capacidades: {})
+    acesso = agent.acesso_da_seguradora
+    return if acesso.nil? || acesso.class.where(id: acesso.id, updated_at: acesso.updated_at).empty?
+
+    acesso.update!(estado: 'recusado', motivo: Codigos::ACESSO_RECUSADO, capacidades: {})
   rescue ActiveRecord::ActiveRecordError => e
     Rails.logger.warn("[autonomia][seguro_garantia] acesso_nao_marcado agente=#{agent&.id} conv=#{conversation&.id} #{e.class}")
   end
