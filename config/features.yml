@@ -1761,10 +1761,11 @@
   column: feature_flags_ext_3
 # #3911 Conectar o Messenger da Página do Facebook: com a flag, Adicionar canal › Messenger do Facebook abre a jornada
 # nova (o login do Facebook, a escolha da Página e cada volta que não conecta explicada na tela, depois Quem atende e
-# Pronto). Separada da conectar_meta_novo para o Instagram poder ser ligado antes. Desligada: a tela de sempre. Sem
-# migration. Nasce desligada; ligar é decisão do Rodrigo, conta a conta, pela Orquestração. Posição 21 da
-# feature_flags_ext_3 (1 << 20 = 1048576), depois da conectar_meta_novo; a Orquestração confere a posição no merge.
+# Pronto). Separada da conectar_meta_novo para o Instagram poder ser ligado antes. Desligada: a tela de sempre. Posição
+# 21 da feature_flags_ext_3 (1 << 20 = 1048576), depois da conectar_meta_novo. As contas que já existem são ligadas pela
+# Orquestração, com o OK do Rodrigo. Conta nova nasce ligada pela migration 20261216134000 (#3957; Rodrigo, 16/12), pelo
+# mesmo motivo da conectar_meta_novo; o rollback é o down dessa migration.
 - name: conectar_facebook_novo
   display_name: Canais › conectar o Messenger do Facebook na jornada nova
-  enabled: false
+  enabled: true
   column: feature_flags_ext_3
