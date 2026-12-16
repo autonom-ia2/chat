@@ -12,6 +12,7 @@ import { NOTIFICATION_TYPES_MAPPING } from 'dashboard/routes/dashboard/inbox/hel
 import { AVISO_DA_CONEXAO } from 'dashboard/components-next/conversa-canal/faixa-whatsapp/avisoDaConexao';
 import { AVISO_DA_IA_DA_CONTA } from 'dashboard/components-next/conversa-canal/ligacao/avisoDaIaDaConta';
 import { AVISO_DO_PLANO } from 'dashboard/routes/dashboard/autonomia/insurance/avisoDoPlano';
+import { AVISO_DO_SITE_NO_AR } from 'dashboard/routes/dashboard/settings/inbox/canal/noSeuSite/avisoDoSiteNoAr';
 
 import Icon from 'dashboard/components-next/icon/Icon.vue';
 import Avatar from 'dashboard/components-next/avatar/Avatar.vue';
@@ -59,9 +60,12 @@ const assigneeMeta = computed(() => meta.value?.sender || {});
 // Fork (#3617): o aviso de conversa que saiu do alcance não abre; o botão de apagar fica à vista (no toque não há o
 // menu do botão direito). Ele continua na contagem, como no upstream (#16895), e some dela ao ser apagado.
 const isUnread = computed(() => !props.inboxItem?.readAt);
-// #3326 — nem o da conexão do WhatsApp: no lugar da foto vai o ícone da caixa, e o texto precisa de uma linha a mais.
-const daConexao = computed(
-  () => props.inboxItem?.notificationType === AVISO_DA_CONEXAO
+// #3326 e #3931 — nem os do canal (a conexão do WhatsApp, o chat que apareceu no site): no lugar da foto vai o ícone da
+// caixa, e o texto precisa de uma linha a mais.
+const doCanal = computed(() =>
+  [AVISO_DA_CONEXAO, AVISO_DO_SITE_NO_AR].includes(
+    props.inboxItem?.notificationType
+  )
 );
 // #3508 — nem o da chave da OpenAI da conta: no lugar da foto vai o ícone da chave.
 const daIaDaConta = computed(
@@ -205,7 +209,7 @@ onBeforeMount(contextMenuActions.close);
   >
     <div class="flex items-start gap-2">
       <span
-        v-if="daConexao"
+        v-if="doCanal"
         class="grid mt-1 rounded-full shrink-0 place-content-center size-5 bg-n-alpha-2"
       >
         <Icon :icon="inboxIcon" class="size-3 text-n-slate-11" />
@@ -227,8 +231,8 @@ onBeforeMount(contextMenuActions.close);
         class="mt-1"
       />
       <p
-        class="mb-0"
-        :class="daConexao || iconeDaConta ? 'line-clamp-3' : 'line-clamp-2'"
+        class="mb-0 [overflow-wrap:anywhere]"
+        :class="doCanal || iconeDaConta ? 'line-clamp-3' : 'line-clamp-2'"
       >
         <template v-if="isUnread">
           <span

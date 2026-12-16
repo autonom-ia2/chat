@@ -8,6 +8,8 @@ class Widget::VistoNoSiteJob < ApplicationJob
     return if web_widget.nil? || central_de_ajuda?(web_widget, origem)
 
     gravar(web_widget, origem, botao_no_codigo, Time.zone.at(visto_em))
+    # #3931: só depois de gravar. Se o aviso falhar, o sinal já está no banco, e o job tenta de novo.
+    Widget::AvisoDeChatNoAr.new(web_widget, origem).perform
   end
 
   private

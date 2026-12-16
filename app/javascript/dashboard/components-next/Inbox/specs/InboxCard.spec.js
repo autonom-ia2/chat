@@ -83,6 +83,24 @@ describe('InboxCard', () => {
     expect(messageText(card)).toBe('Vendas: desconectado desde ontem');
   });
 
+  it('#3931: o aviso do chat no ar mostra o ícone da caixa, o site em destaque e o que fazer', () => {
+    const body =
+      'O chat está no ar em loja.com.br: toque aqui e confira quem vai responder.';
+    const card = mountCard({
+      notificationType: 'site_no_ar',
+      pushMessageBody: body,
+      primaryActor: { id: 5, inboxId: 3 },
+    });
+
+    expect(card.findComponent({ name: 'Avatar' }).exists()).toBe(false);
+    expect(card.get(SENDER_NAME).text()).toBe(
+      'O chat está no ar em loja.com.br:'
+    );
+    expect(messageText(card)).toBe(body);
+    expect(card.get('p').classes()).toContain('line-clamp-3');
+    expect(card.text()).toContain('INBOX.TYPES_NEXT.SITE_NO_AR');
+  });
+
   it('#3508: o aviso da chave da OpenAI mostra o ícone da chave no lugar da foto', () => {
     const card = mountCard({
       notificationType: 'ia_da_conta',
