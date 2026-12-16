@@ -250,8 +250,11 @@ jobs:
               # no painel Meta).
               "WHATSAPP_HISTORY_SYNC_ENABLED": "true",
               "SIDEBAR_BACKGROUND_COLOR": "#0b1e3f",
-              # Modulo Cotacao (Insurance): ligado so na hub2you por enquanto (piloto conta 16).
-              "INSURANCE_QUOTING_ENABLED": "true",
+              # Modulo Cotacao (Insurance) e conexao com o Agger fora do ar em todas as contas, ate nova decisao do
+              # Rodrigo (#3958). Com "desligado", a Carteira tambem nao oferece o Agger e nenhuma rotina tenta o login.
+              # Religar: "true" e "http".
+              "INSURANCE_QUOTING_ENABLED": "false",
+              "INSURANCE_CONNECTOR_MODE": "desligado",
               # Reunioes do CRM (agendador com Meet/Teams + pagina publica de agendamento).
               # A flag existia so na VPS legada e nao veio na migracao para a AWS: sem ela a
               # agenda perde o "+ Novo > Reuniao" e o botao "Pagina de agendamento".
