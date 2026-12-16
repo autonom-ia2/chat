@@ -32,8 +32,6 @@ module Autonomia::Seguradoras::Akad::Recortes
     { 'nome' => corpo['name'], 'situacao' => corpo['status'], 'motivos' => motivos.filter_map { |motivo| motivo['field'].presence } }
   end
 
-  # `para_emitir`: o que a emissão devolve à Akad do jeito que veio (dados de quem pede e do corretor). Tem dado pessoal: só
-  # para coluna cifrada, nunca para o modelo nem para o cliente.
   # `pendente`: a Akad pôs alguma análise ou erro na cotação, e o preço não é firme.
   def cotacao(corpo)
     corpo = hash!(corpo)
@@ -42,18 +40,32 @@ module Autonomia::Seguradoras::Akad::Recortes
     { 'id' => corpo['id'], 'identificador' => corpo['identifier'], 'numero' => corpo['proposalNumber'],
       'operacao' => corpo['operationCode'], 'preco' => corpo['totalAmount'], 'valor_garantido' => corpo['is'],
       'parcelas' => parcelas(corpo['installments']), 'vale_ate' => corpo['validThrough'],
-      'situacao' => corpo['status'], 'pendente' => PENDENCIAS.any? { |campo| corpo[campo].present? } }.merge(partes(corpo))
+      'situacao' => corpo['status'], 'pendente' => pendente?(corpo) }.merge(partes(corpo))
   end
 
+  def pendente?(corpo)
+    PENDENCIAS.any? { |campo| corpo[campo].present? }
+  end
+
+  # A proposta devolve a cotação inteira de novo.
+  def proposta(corpo)
+    corpo = hash!(corpo)
+    indisponivel! unless corpo['totalAmount'].is_a?(Numeric)
+
+    { 'preco' => corpo['totalAmount'], 'situacao' => corpo['status'], 'pendente' => pendente?(corpo) }
+  end
+
+  # O que a proposta e a emissão devolvem à Akad do jeito que veio (dados de quem pede e do corretor). Tem dado pessoal: só
+  # para coluna cifrada, nunca para o modelo nem para o cliente. O que faltar é barrado em `Akad::PedidoDeEmissao`.
   def para_emitir(corpo)
     { 'identificador' => corpo['identifier'], 'operacao_id' => corpo['operationId'], 'operacao' => corpo['operationCode'],
-      'segurado' => hash!(corpo['personalData']), 'corretor' => hash!(corpo['brokerInfo']) }
+      'segurado' => corpo['personalData'], 'corretor' => corpo['brokerInfo'] }
   end
 
   def partes(corpo)
     empresa = corpo['takerData'].is_a?(Hash) ? corpo['takerData'] : {}
     { 'quem_pede' => corpo['name'], 'cnpj_de_quem_pede' => corpo['identity'],
-      'empresa' => empresa['name'], 'cnpj_da_empresa' => empresa['cnpj'], 'para_emitir' => para_emitir(corpo) }
+      'empresa' => empresa['name'], 'cnpj_da_empresa' => empresa['cnpj'] }
   end
 
   def endereco_da_minuta(corpo)

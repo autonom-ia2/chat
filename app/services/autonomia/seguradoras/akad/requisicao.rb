@@ -31,7 +31,10 @@ class Autonomia::Seguradoras::Akad::Requisicao
   CAMPO_DO_CNPJ = 'PersonalData.Identity'.freeze
   CODIGO_DO_SEGURADO = 202
   CODIGO_JA_EMITIDA = 14
-  CAMPO_DA_COTACAO = 'Quotation'.freeze
+  CONFLITO = 409
+  # Toda falha que a rede ou a leitura da resposta pode dar. Escapar daqui esconderia de quem chama que o pedido pode ter sido feito.
+  FALHAS = [*Universal::FALHAS_DE_REDE, SystemCallError, IOError, OpenSSL::SSL::SSLError, Zlib::Error, Net::WriteTimeout,
+            Net::ProtocolError, Net::HTTPBadResponse, Net::HTTPHeaderSyntaxError].uniq.freeze
   # Onde a Akad guarda os PDFs. Outro endereço não é baixado.
   ARMAZENAMENTO = '.blob.core.windows.net'.freeze
   ARQUIVO_MAXIMO = 10.megabytes
@@ -56,7 +59,8 @@ class Autonomia::Seguradoras::Akad::Requisicao
   end
 
   # -> o corpo do login. A recusa do usuário ou da senha é `ACESSO_RECUSADO`; qualquer outra é `INDISPONIVEL`, para a tela
-  # nunca dizer à corretora que a senha dela está errada por causa da nossa configuração.
+  # nunca dizer à corretora que a senha dela está errada por causa da nossa configuração. Nunca sai `pode_ter_feito?`: o login
+  # acontece no meio de outra chamada, e a falha dele quer dizer que ela nem saiu.
   def login(usuario, senha)
     requisicao = Net::HTTP::Post.new(self.class.da_api('/security/connect/token'))
     requisicao[CHAVE_DA_ASSINATURA] = self.class.variavel!('AKAD_CHAVE_DE_ASSINATURA')
@@ -68,6 +72,8 @@ class Autonomia::Seguradoras::Akad::Requisicao
     raise Erro, Codigos::ACESSO_RECUSADO if corpo_do(resposta.body)['error'] == LOGIN_RECUSADO
 
     raise Erro, Codigos::INDISPONIVEL
+  rescue Erro => e
+    raise Erro, e.codigo
   end
 
   # `opcoes`: `corpo` (vai como JSON) e `tipo` (o Content-Type; sem ele, `JSON_SIMPLES`).
@@ -82,7 +88,7 @@ class Autonomia::Seguradoras::Akad::Requisicao
       requisicao.body = JSON.generate(opcoes[:corpo])
     end
     resposta = executar(nome, requisicao)
-    conferir!(resposta)
+    conferir!(nome, resposta)
     lido(resposta.body)
   end
 
@@ -113,15 +119,20 @@ class Autonomia::Seguradoras::Akad::Requisicao
     raise Erro, Codigos::INDISPONIVEL
   end
 
+  # Quem diz se o pedido pode ter chegado é a FASE, não o tipo do erro: o TLS também falha na leitura, com o pedido já
+  # entregue. Com a conexão aberta, qualquer falha é `pode_ter_feito`.
   def executar(nome, requisicao, &)
     inicio = Process.clock_gettime(Process::CLOCK_MONOTONIC)
-    resposta = http(nome, requisicao.uri).request(requisicao, &)
+    aberta = false
+    resposta = http(nome, requisicao.uri).start do |conexao|
+      aberta = true
+      conexao.request(requisicao, &)
+    end
     anotar(nome, resposta.code, inicio)
     resposta
-  rescue *Universal::FALHAS_DE_REDE => e
+  rescue *FALHAS
     anotar(nome, 'sem_resposta', inicio)
-    chegou = Universal::CONEXAO_NAO_ABERTA.none? { |nao_abriu| e.is_a?(nao_abriu) }
-    raise Erro.new(Codigos::INDISPONIVEL, pode_ter_feito: chegou)
+    raise Erro.new(Codigos::INDISPONIVEL, pode_ter_feito: aberta)
   end
 
   def http(nome, uri)
@@ -137,29 +148,33 @@ class Autonomia::Seguradoras::Akad::Requisicao
     resposta.code.to_i.between?(200, 299)
   end
 
-  def conferir!(resposta)
+  def conferir!(nome, resposta)
     return if sucesso?(resposta)
 
     status = resposta.code.to_i
     raise Erro, Codigos::SEM_PERMISSAO if STATUS_SEM_PERMISSAO.include?(status)
-    raise recusa(resposta.body) if STATUS_INVALIDO.include?(status)
+    raise recusa(nome, status, resposta.body) if STATUS_INVALIDO.include?(status)
 
     raise Erro.new(Codigos::INDISPONIVEL, pode_ter_feito: true)
   end
 
-  # O 4xx de pedido inválido, decidido pelo campo e pelo código que a Akad aponta, nunca pelo texto da mensagem.
-  def recusa(texto)
+  # O 4xx de pedido inválido, decidido pelo campo e pelo código que a Akad aponta, nunca pelo texto da mensagem. O 409 e o
+  # 4xx sem motivo legível não provam que nada foi feito.
+  def recusa(nome, status, texto)
     erros = corpo_do(texto)['errors']
     erros = erros.is_a?(Array) ? erros.grep(Hash) : []
-    codigo = erros.filter_map { |erro| codigo_do_erro(erro) }.first || Codigos::PEDIDO_INVALIDO
-    Erro.new(codigo, campos: erros.filter_map { |erro| erro['field'].presence })
+    Erro.new(codigo_da_recusa(nome, erros), campos: erros.filter_map { |erro| erro['field'].presence },
+                                            pode_ter_feito: status == CONFLITO || erros.empty?)
   end
 
-  def codigo_do_erro(erro)
-    return Codigos::SEGURADO_NAO_ACEITO if erro['code'] == CODIGO_DO_SEGURADO
-    return Codigos::CNPJ_NAO_ENCONTRADO if erro['field'] == CAMPO_DO_CNPJ
+  # O código 14 só foi visto na emissão; em outra chamada ele pode querer dizer outra coisa.
+  def codigo_da_recusa(nome, erros)
+    codigos = erros.pluck('code')
+    return Codigos::JA_EMITIDA if nome == :emitir && codigos.include?(CODIGO_JA_EMITIDA)
+    return Codigos::SEGURADO_NAO_ACEITO if codigos.include?(CODIGO_DO_SEGURADO)
+    return Codigos::CNPJ_NAO_ENCONTRADO if erros.pluck('field').include?(CAMPO_DO_CNPJ)
 
-    Codigos::JA_EMITIDA if erro['code'] == CODIGO_JA_EMITIDA && erro['field'] == CAMPO_DA_COTACAO
+    Codigos::PEDIDO_INVALIDO
   end
 
   def lido(texto)

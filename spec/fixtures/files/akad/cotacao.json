@@ -42,7 +42,8 @@
     "email": "corretora@exemplo.test",
     "identity": "00000000191",
     "brokerageFirmName": "Corretora Exemplo",
-    "brokerageFirmId": 1
+    "brokerageFirmId": 1,
+    "percentage": 44.44
   },
   "takerData": {
     "name": "CONSTRUTORA EXEMPLO LTDA",
