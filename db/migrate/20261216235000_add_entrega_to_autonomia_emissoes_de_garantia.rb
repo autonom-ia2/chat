@@ -3,11 +3,9 @@
 # `concluida_em`, tudo entregue. Colunas novas numa tabela nova e vazia.
 class AddEntregaToAutonomiaEmissoesDeGarantia < ActiveRecord::Migration[7.2]
   def change
-    change_table :autonomia_emissoes_de_garantia, bulk: true do |t|
-      t.jsonb :entregas, null: false, default: {}
-      t.datetime :conferida_em
-      t.datetime :avisada_em
-      t.datetime :concluida_em
-    end
+    add_column :autonomia_emissoes_de_garantia, :entregas, :jsonb, null: false, default: {}
+    add_column :autonomia_emissoes_de_garantia, :conferida_em, :datetime
+    add_column :autonomia_emissoes_de_garantia, :avisada_em, :datetime
+    add_column :autonomia_emissoes_de_garantia, :concluida_em, :datetime
   end
 end
