@@ -58,17 +58,23 @@ const faltaChaveDeIa = ref(false);
 const plano = ref(null);
 const LEITURA = { LENDO: 'lendo', PRONTA: 'pronta', FALHOU: 'falhou' };
 const leitura = ref(LEITURA.LENDO);
+const falhas = ref(0);
+// O servidor respondeu sem este modelo na lista: a conta não o tem, e ler de novo não muda nada.
+const naoLiberado = ref(false);
 
 const ler = async () => {
   leitura.value = LEITURA.LENDO;
   try {
     const { data } = await ContratadosAPI.lista();
     faltaChaveDeIa.value = data?.falta_chave_de_ia === true;
+    naoLiberado.value =
+      Array.isArray(data?.modelos) && !data.modelos.includes(props.modelo);
     plano.value = data?.planos?.[props.modelo] || null;
     leitura.value = plano.value ? LEITURA.PRONTA : LEITURA.FALHOU;
   } catch {
     leitura.value = LEITURA.FALHOU;
   }
+  if (leitura.value === LEITURA.FALHOU) falhas.value += 1;
 };
 
 onMounted(ler);
@@ -77,6 +83,12 @@ const preco = computed(() => linhaDoPreco(t, plano.value, locale.value));
 const iconePreco = computed(() => iconeDoPreco(plano.value));
 const lendo = computed(() => leitura.value === LEITURA.LENDO);
 const precoFalhou = computed(() => leitura.value === LEITURA.FALHOU);
+
+const avisoDoPreco = computed(() =>
+  falhas.value > 1
+    ? t('AGENTS.CONTRATADOS.PLANO.PRECO_FALHOU_DE_NOVO')
+    : t('AGENTS.CONTRATADOS.PLANO.PRECO_FALHOU')
+);
 
 const teste = computed(() => testeGratis(plano.value));
 const nota = computed(() => notaAntesDeCriar(t, plano.value));
@@ -241,7 +253,7 @@ const contratar = async campos => {
       </button>
 
       <AgenteErro
-        v-if="!conhecido"
+        v-if="!conhecido || naoLiberado"
         data-modelo-desconhecido
         tom="ambar"
         :titulo="t('AGENTS.CONTRATADOS.ERRO.INDISPONIVEL')"
@@ -278,18 +290,18 @@ const contratar = async campos => {
               v-else-if="precoFalhou"
               data-preco-falhou
               role="alert"
-              class="flex items-center gap-2 m-0 text-base font-semibold text-white"
+              class="flex items-start gap-2 m-0 text-base font-semibold text-white text-balance"
             >
               <span
-                class="i-lucide-circle-alert size-5 shrink-0"
+                class="i-lucide-circle-alert size-5 mt-0.5 shrink-0"
                 aria-hidden="true"
               />
-              {{ t('AGENTS.CONTRATADOS.PLANO.PRECO_FALHOU') }}
+              {{ avisoDoPreco }}
             </p>
             <p
               v-else
               data-preco
-              class="flex items-start gap-2 m-0 text-base font-semibold text-white"
+              class="flex items-start gap-2 m-0 text-base font-semibold text-white text-balance"
             >
               <span
                 class="size-5 mt-0.5 shrink-0"
@@ -390,11 +402,9 @@ const contratar = async campos => {
           <p
             v-if="!lendo"
             data-preco-celular
-            class="m-0 text-base font-semibold text-center text-n-slate-12"
+            class="m-0 text-base font-semibold text-center text-balance text-n-slate-12"
           >
-            {{
-              precoFalhou ? t('AGENTS.CONTRATADOS.PLANO.PRECO_FALHOU') : preco
-            }}
+            {{ precoFalhou ? avisoDoPreco : preco }}
           </p>
           <AgenteBotao
             data-contratar-celular

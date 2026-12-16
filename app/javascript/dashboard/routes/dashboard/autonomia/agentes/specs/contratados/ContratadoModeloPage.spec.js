@@ -449,6 +449,28 @@ describe('ContratadoModeloPage (#3211)', () => {
     wrapper.unmount();
   });
 
+  it('changes the text when the price fails again', async () => {
+    api.lista.mockRejectedValue(new Error('Network Error'));
+    const wrapper = await montar();
+    await abrirFormulario(wrapper);
+
+    expect(wrapper.get('[data-heroi] [data-preco-falhou]').text()).toBe(
+      'AGENTS.CONTRATADOS.PLANO.PRECO_FALHOU_DE_NOVO'
+    );
+    wrapper.unmount();
+  });
+
+  it('a model the account does not have: says it is not available, without "try again"', async () => {
+    api.lista.mockResolvedValue({
+      data: { modelos: [], falta_chave_de_ia: false, planos: {} },
+    });
+    const wrapper = await montar();
+
+    expect(wrapper.find('[data-contratar]').exists()).toBe(false);
+    expect(wrapper.text()).toContain('AGENTS.CONTRATADOS.ERRO.INDISPONIVEL');
+    wrapper.unmount();
+  });
+
   // #3947: com dias grátis pela frente, o botão e o formulário falam de teste; sem eles, segue "Contratar".
   const comPlano = extra =>
     api.lista.mockResolvedValue({

@@ -1060,10 +1060,10 @@ describe('notaAntesDeCriar (#3947)', () => {
       'Nada é cobrado agora. Os 7 dias grátis começam hoje. Depois, sem o seu OK, o agente para de atender e nada é cobrado.'
     );
     expect(notaAntesDeCriar(t, plano({ dias_restantes: 3 }))).toContain(
-      'já estão contando: faltam 3.'
+      'Faltam 3 dias grátis. Depois, sem o seu OK, o agente para de atender'
     );
     expect(notaAntesDeCriar(t, plano({ dias_restantes: 0 }))).toContain(
-      'Hoje é o último dia grátis.'
+      'à meia-noite, sem o seu OK, o agente para de atender.'
     );
     expect(
       notaAntesDeCriar(t, plano({ situacao: 'pausado', dias_restantes: null }))

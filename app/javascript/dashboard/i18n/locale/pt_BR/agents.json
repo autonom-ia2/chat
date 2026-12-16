@@ -4702,6 +4702,7 @@
         "PRECO_LIBERADO": "Sem cobrança para você",
         "PRECO_POR_ENQUANTO": "Sem cobrança por enquanto. Só cobra com o seu OK.",
         "PRECO_FALHOU": "Não consegui mostrar o preço agora. Nada foi cobrado.",
+        "PRECO_FALHOU_DE_NOVO": "O preço ainda não apareceu. Espere um minuto e toque de novo. Se não der, fale com o suporte da Autonom.ia.",
         "PRECO_CARREGANDO": "Carregando o preço",
         "AGUARDE": "Só um instante…",
         "TENTAR": "Tentar de novo",
@@ -4909,8 +4910,8 @@
         "CRIAR": "Criar o agente",
         "CRIANDO": "Criando…",
         "NOTA": "Nada é cobrado agora. O dia grátis começa hoje. Depois, sem o seu OK, o agente para de atender e nada é cobrado. | Nada é cobrado agora. Os {dias} dias grátis começam hoje. Depois, sem o seu OK, o agente para de atender e nada é cobrado.",
-        "NOTA_JA_COMECOU": "Nada é cobrado agora. Os dias grátis já estão contando: falta 1. Sem o seu OK, nada é cobrado. | Nada é cobrado agora. Os dias grátis já estão contando: faltam {dias}. Sem o seu OK, nada é cobrado.",
-        "NOTA_ULTIMO_DIA": "Nada é cobrado agora. Hoje é o último dia grátis. Sem o seu OK, nada é cobrado."
+        "NOTA_JA_COMECOU": "Nada é cobrado agora. Falta 1 dia grátis. Depois, sem o seu OK, o agente para de atender e nada é cobrado. | Nada é cobrado agora. Faltam {dias} dias grátis. Depois, sem o seu OK, o agente para de atender e nada é cobrado.",
+        "NOTA_ULTIMO_DIA": "Nada é cobrado agora. Hoje é o último dia grátis: à meia-noite, sem o seu OK, o agente para de atender."
       },
       "ERRO": {
         "MARCADOR": "Este texto tem um código reservado (um trecho com $). Tire esse trecho e tente de novo.",

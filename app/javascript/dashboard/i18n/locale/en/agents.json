@@ -4702,6 +4702,7 @@
         "PRECO_LIBERADO": "No charge for you",
         "PRECO_POR_ENQUANTO": "No charge for now. You only pay after your OK.",
         "PRECO_FALHOU": "I couldn't show the price right now. Nothing was charged.",
+        "PRECO_FALHOU_DE_NOVO": "The price still hasn't loaded. Wait a minute and tap again. If it doesn't work, contact Autonom.ia support.",
         "PRECO_CARREGANDO": "Loading the price",
         "AGUARDE": "Just a moment…",
         "TENTAR": "Try again",
@@ -4909,8 +4910,8 @@
         "CRIAR": "Create the agent",
         "CRIANDO": "Creating…",
         "NOTA": "Nothing is charged now. The free day starts today. After that, without your OK, the agent stops answering and nothing is charged. | Nothing is charged now. The {dias} free days start today. After that, without your OK, the agent stops answering and nothing is charged.",
-        "NOTA_JA_COMECOU": "Nothing is charged now. The free days are already counting: 1 left. Without your OK, nothing is charged. | Nothing is charged now. The free days are already counting: {dias} left. Without your OK, nothing is charged.",
-        "NOTA_ULTIMO_DIA": "Nothing is charged now. Today is the last free day. Without your OK, nothing is charged."
+        "NOTA_JA_COMECOU": "Nothing is charged now. 1 free day left. After that, without your OK, the agent stops answering and nothing is charged. | Nothing is charged now. {dias} free days left. After that, without your OK, the agent stops answering and nothing is charged.",
+        "NOTA_ULTIMO_DIA": "Nothing is charged now. Today is the last free day: at midnight, without your OK, the agent stops answering."
       },
       "ERRO": {
         "MARCADOR": "This text has a reserved code (a piece of text with $). Remove that part and try again.",
