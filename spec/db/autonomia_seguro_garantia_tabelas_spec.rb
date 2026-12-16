@@ -11,7 +11,7 @@ RSpec.describe 'Tabelas do agente Seguro Garantia', type: :model do
   it 'só uma emissão por garantia na conta' do
     indice = conexao.indexes('autonomia_emissoes_de_garantia').find { |item| item.columns == %w[account_id chave_da_garantia] }
 
-    expect(indice).to be_unique
+    expect(indice.unique).to be(true)
   end
 
   it 'a cotação sai com a conversa e o agente; a emissão fica', :aggregate_failures do

@@ -106,7 +106,7 @@ class Autonomia::Agents::Tools::Native::SeguroGarantia::Emissao
 
   # Só o erro da Akad é tratado. Qualquer outro sobe com a linha em `emitindo`, que depois vale como incerta.
   def contratar(parcelas)
-    registrar(sem_banco { @cliente.emitir(@cotacao.para_emitir, parcelas: parcelas) })
+    guardar(sem_banco { @cliente.emitir(@cotacao.para_emitir, parcelas: parcelas) })
   rescue Akad::Erro => e
     if e.pode_ter_feito? || e.codigo == Akad::Codigos::JA_EMITIDA
       insistir { mudar(Registro::EMITINDO, estado: Registro::INCERTA, erro: e.codigo) }
@@ -119,7 +119,7 @@ class Autonomia::Agents::Tools::Native::SeguroGarantia::Emissao
 
   # A apólice já existe. Se o banco não gravar, a linha fica em `emitindo`, que não emite de novo, e tem o número da proposta
   # para achar a apólice na Akad. Aceita a linha já `emitida`: a resposta do banco pode se perder depois de ele gravar.
-  def registrar(certificado)
+  def guardar(certificado)
     gravou = insistir { mudar([Registro::EMITINDO, Registro::EMITIDA], estado: Registro::EMITIDA, certificado: certificado) }
     return resultado(:emitida, certificado: certificado) if gravou
 
