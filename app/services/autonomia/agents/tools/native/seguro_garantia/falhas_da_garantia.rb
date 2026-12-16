@@ -25,6 +25,7 @@ module Autonomia::Agents::Tools::Native::SeguroGarantia::FalhasDaGarantia
   def tratar(erro, acao:, agent:, conversation:)
     case erro.codigo
     when Codigos::ACESSO_RECUSADO then recusado(acao, agent, conversation)
+    when Codigos::SEM_PERMISSAO then sem_permissao(acao, agent, conversation)
     when Codigos::PEDIDO_INVALIDO then invalido(acao, agent, conversation)
     when Codigos::CNPJ_NAO_ENCONTRADO then nao_encontrado(acao, agent, conversation)
     when Codigos::SEGURADO_NAO_ACEITO then nao_aceito(acao, agent, conversation)
@@ -35,6 +36,14 @@ module Autonomia::Agents::Tools::Native::SeguroGarantia::FalhasDaGarantia
   def recusado(acao, agent, conversation)
     marcar_recusado(agent, conversation)
     nota(conversation, 'acesso_recusado', acao)
+    Recusa.registrar('acesso_recusado', slug: acao, agente: agent, conversa: conversation&.id)
+    TEXTO_PASSAR
+  end
+
+  # O login passou, e a Akad não deixa este acesso cotar ou emitir. O acesso não é marcado como recusado, porque trocar a senha não
+  # resolve: quem libera é a Akad, e a nota diz à corretora o que pedir.
+  def sem_permissao(acao, agent, conversation)
+    nota(conversation, 'sem_permissao', acao)
     Recusa.registrar('acesso_recusado', slug: acao, agente: agent, conversa: conversation&.id)
     TEXTO_PASSAR
   end
@@ -80,5 +89,5 @@ module Autonomia::Agents::Tools::Native::SeguroGarantia::FalhasDaGarantia
     end
   end
 
-  private_class_method :recusado, :indisponivel, :invalido, :nao_encontrado, :nao_aceito, :marcar_recusado
+  private_class_method :recusado, :sem_permissao, :indisponivel, :invalido, :nao_encontrado, :nao_aceito, :marcar_recusado
 end

@@ -107,6 +107,28 @@ RSpec.describe Autonomia::Agents::Tools::Native::SeguroGarantia::Emissao do
     expect([emitir(criar(chave_da_garantia: 'g-2')).estado, emitir(de_la).estado]).to eq(%i[emitida emitida])
   end
 
+  # `outra_garantia` é texto do modelo: com a primeira em dúvida, a "outra" pode ser a mesma.
+  describe 'duas garantias do mesmo documento' do
+    it 'com a primeira em dúvida, a outra espera a equipe conferir, e vice-versa', :aggregate_failures do
+      { 'a' => 'a:lote2', 'b:lote2' => 'b', 'c:lote1' => 'c:lote2' }.each do |em_duvida, nova|
+        registro('incerta', chave: em_duvida)
+
+        expect(emitir(criar(chave_da_garantia: nova)).estado).to eq(:irma_em_duvida)
+        expect(emissoes.where(chave_da_garantia: nova)).to be_empty
+      end
+      expect(cliente).not_to have_received(:emitir)
+    end
+
+    it 'com a primeira saindo agora, a outra aguarda; emitida ou parada antes de emitir, não segura', :aggregate_failures do
+      registro('emitindo', chave: 'a')
+      registro('emitida', chave: 'b')
+      registro('preparando', chave: 'c', tentada_em: 10.minutes.ago)
+
+      estados = %w[a:2 b:2 c:2].map { |chave| emitir(criar(chave_da_garantia: chave)).estado }
+      expect(estados).to eq(%i[em_andamento emitida emitida])
+    end
+  end
+
   # A segunda chamada entra no meio da primeira, com a proposta no ar: é o caso em que só a conferência não basta.
   it 'duas chamadas no mesmo instante: a segunda espera, e sai uma emissão só', :aggregate_failures do
     outra = criar
