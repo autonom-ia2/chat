@@ -263,8 +263,13 @@ describe('NoSeuSite', () => {
     expect(wrapper.find('[data-trocar-site]').exists()).toBe(false);
     expect(wrapper.find('[data-copiar-codigo]').exists()).toBe(true);
     expect(wrapper.find('[data-mandar-whatsapp]').exists()).toBe(true);
-    // As cores aparecem esmaecidas e sem toque, com a escolhida ainda marcada.
-    expect(wrapper.find('[data-cores]').classes()).toContain('opacity-60');
+    // As outras cores aparecem esmaecidas e sem toque; a escolhida fica inteira, com a cor de verdade.
+    expect(wrapper.find('[data-cor="#111827"]').classes()).toContain(
+      'opacity-60'
+    );
+    expect(wrapper.find('[data-cor="#1F93FF"]').classes()).not.toContain(
+      'opacity-60'
+    );
     await wrapper.find('[data-cor="#1F93FF"]').trigger('click');
     expect(dispatch).not.toHaveBeenCalled();
   });

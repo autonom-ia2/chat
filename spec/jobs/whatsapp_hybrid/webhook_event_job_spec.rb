@@ -63,6 +63,30 @@ RSpec.describe WhatsappHybrid::WebhookEventJob do
       expect(timelock.active?).to be(true)
     end
 
+    it 'guarda que o celular foi desconectado até ele conectar de novo (#3923)' do
+      estado = Waha::Conexoes::EstadoDaSessao
+      described_class.perform_now(connection.id, 'session.status', { 'status' => 'FAILED' })
+      expect(estado.sem_login?(inbox.id)).to be(false)
+
+      described_class.perform_now(connection.id, 'session.status', { 'status' => 'FAILED', 'login_perdido' => true })
+      described_class.perform_now(connection.id, 'session.status', { 'status' => 'STARTING' })
+      expect(estado.sem_login?(inbox.id)).to be(true)
+
+      described_class.perform_now(connection.id, 'session.status', { 'status' => 'WORKING' })
+      expect(estado.sem_login?(inbox.id)).to be(false)
+    end
+
+    it 'o celular desconectado não conta como queda do IP; a falha sem motivo conta (#3923)' do
+      allow(WhatsappProxy::Health).to receive(:record_drop!)
+
+      described_class.perform_now(connection.id, 'session.status', { 'status' => 'FAILED', 'login_perdido' => true })
+      expect(WhatsappProxy::Health).not_to have_received(:record_drop!)
+
+      described_class.perform_now(connection.id, 'session.status', { 'status' => 'WORKING' })
+      described_class.perform_now(connection.id, 'session.status', { 'status' => 'FAILED' })
+      expect(WhatsappProxy::Health).to have_received(:record_drop!).once
+    end
+
     it 'does not warn when the connection was never in use' do
       connection.update!(risk_accepted_at: nil)
 

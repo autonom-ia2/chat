@@ -133,6 +133,19 @@ describe('estadoDoCanal', () => {
 });
 
 describe('nomeEEndereco', () => {
+  it('Instagram com o nome do perfil aparece com @; nome trocado fica como está (#3911)', () => {
+    const instagram = name => ({
+      channel_type: 'Channel::Instagram',
+      provider_name: 'lojaexemplo',
+      name,
+    });
+    expect(nomeEEndereco(instagram('lojaexemplo')).nome).toBe('@lojaexemplo');
+    expect(nomeEEndereco(instagram('@LojaExemplo')).nome).toBe('@lojaexemplo');
+    expect(nomeEEndereco(instagram('Loja do Centro')).nome).toBe(
+      'Loja do Centro'
+    );
+  });
+
   it('nome como foi escrito, com o endereço ao lado', () => {
     expect(nomeEEndereco(celular({ name: 'vendas SP' }))).toEqual({
       nome: 'vendas SP',

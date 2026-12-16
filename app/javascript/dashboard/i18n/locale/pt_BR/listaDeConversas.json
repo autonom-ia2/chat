@@ -49,7 +49,7 @@
       "SEM_NINGUEM": "Sem ninguém",
       "SEPARADOR": "·",
       "RESOLVIDA": "Resolvida",
-      "ESCREVEU_DE_NOVO": "escreveu de novo {quando}",
+      "ESCREVEU_DE_NOVO": "Escreveu de novo {quando}",
       "QUANDO_HOJE": "hoje",
       "QUANDO_ONTEM": "ontem",
       "QUANDO_DIA": "em {dia}"
@@ -236,6 +236,12 @@
       "VER_QUALQUER_DIA": "Ver conversas de qualquer dia",
       "NAO_CARREGOU": "A lista não carregou. Confira a internet e toque em Tentar de novo.",
       "TENTAR_DE_NOVO": "Tentar de novo"
+    },
+    "GRUPOS": {
+      "VAZIA_NENHUM_CLIENTE": "Nenhum cliente escreveu {periodo}.",
+      "MOSTRAR": "Mostrar grupos",
+      "ESCONDER": "Esconder grupos",
+      "VER": "Ver 1 grupo escondido | Ver os {n} grupos escondidos"
     }
   }
 }

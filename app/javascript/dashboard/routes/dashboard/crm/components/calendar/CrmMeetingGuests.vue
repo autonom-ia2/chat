@@ -132,7 +132,7 @@ const message = computed(() => emailError.value || props.requiredError);
         </span>
         <button
           type="button"
-          class="relative grid size-5 flex-shrink-0 place-items-center rounded-md text-n-slate-10 before:absolute before:-inset-3 hover:text-n-ruby-10 focus-visible:outline focus-visible:outline-2 focus-visible:outline-n-brand"
+          class="p-0 relative grid size-5 flex-shrink-0 place-items-center rounded-md text-n-slate-10 before:absolute before:-inset-3 hover:text-n-ruby-10 focus-visible:outline focus-visible:outline-2 focus-visible:outline-n-brand"
           :aria-label="t(`${S}.REMOVE_GUEST`, { email: guest.email })"
           @click="removeGuest(guest.email)"
         >

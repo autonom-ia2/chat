@@ -13,6 +13,8 @@ export const FLAG_DO_OFICIAL = FEATURE_FLAGS.CONECTAR_WHATSAPP_OFICIAL_NOVO;
 export const FLAG_DO_EMAIL = FEATURE_FLAGS.CONECTAR_EMAIL_NOVO;
 // #3910: o chat do site, com a flag dele.
 export const FLAG_DO_SITE = FEATURE_FLAGS.CONECTAR_SITE_NOVO;
+// #3911: o Instagram (e, no PR seguinte, o Messenger do Facebook) entram com uma flag só.
+export const FLAG_DA_META = FEATURE_FLAGS.CONECTAR_META_NOVO;
 
 export const ROTAS = {
   CONECTAR: 'settings_inboxes_conectar',
@@ -29,6 +31,7 @@ export const FLAG_POR_CANAL = {
   whatsapp: FLAG_DO_OFICIAL,
   email: FLAG_DO_EMAIL,
   website: FLAG_DO_SITE,
+  instagram: FLAG_DA_META,
 };
 
 // As flags que abrem a jornada nesta rota: Quem atende e Pronto são de todos os canais da jornada.
@@ -57,11 +60,16 @@ export const ehDoOficial = caixa =>
 // #3910: o chat do site.
 export const ehSite = caixa => caixa?.channel_type === INBOX_TYPES.WEB;
 
-// #3910: a chave do canal (a de `FLAG_POR_CANAL`) de um canal que já existe. O que não é e-mail, site nem WhatsApp
-// oficial é o WhatsApp do celular, como antes do mapa.
+// #3911: o canal do Instagram.
+export const ehInstagram = caixa =>
+  caixa?.channel_type === INBOX_TYPES.INSTAGRAM;
+
+// #3910: a chave do canal (a de `FLAG_POR_CANAL`) de um canal que já existe. O que não é e-mail, site, Instagram nem
+// WhatsApp oficial é o WhatsApp do celular, como antes do mapa.
 export const chaveDoCanal = caixa => {
   if (ehEmail(caixa)) return 'email';
   if (ehSite(caixa)) return 'website';
+  if (ehInstagram(caixa)) return 'instagram';
   return ehDoOficial(caixa) ? 'whatsapp' : 'whatsapp_api';
 };
 

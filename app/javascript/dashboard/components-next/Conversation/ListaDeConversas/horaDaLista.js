@@ -12,7 +12,7 @@ const DIA_EM_MS = 86400000;
 const SEMANA = 7;
 
 // "aaaa-mm-dd" (diaDaMensagem) → { ano, mes, dia, semana }.
-const partesDoDia = chave => {
+export const partesDoDia = chave => {
   const [ano, mes, dia] = chave.split('-').map(Number);
   const semana = new Date(Date.UTC(ano, mes - 1, dia)).getUTCDay();
   return { ano, mes, dia, semana };
@@ -23,7 +23,9 @@ const diasEntre = (chaveA, chaveB) =>
 
 const doisDigitos = numero => String(numero).padStart(2, '0');
 
-const dataCurta = ({ dia, mes }) => `${doisDigitos(dia)}/${doisDigitos(mes)}`;
+// "02/12".
+export const dataCurta = ({ dia, mes }) =>
+  `${doisDigitos(dia)}/${doisDigitos(mes)}`;
 
 const formatadores = new Map();
 const horaSemZero = (quando, fuso) => {

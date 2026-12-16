@@ -72,7 +72,7 @@ const toggleStrike = () =>
   >
     <button
       type="button"
-      class="flex items-center justify-center rounded-md size-7"
+      class="p-0 flex items-center justify-center rounded-md size-7"
       :class="
         isBold
           ? 'bg-n-alpha-2 text-n-slate-12'
@@ -84,7 +84,7 @@ const toggleStrike = () =>
     </button>
     <button
       type="button"
-      class="flex items-center justify-center rounded-md size-7"
+      class="p-0 flex items-center justify-center rounded-md size-7"
       :class="
         isItalic
           ? 'bg-n-alpha-2 text-n-slate-12'
@@ -96,7 +96,7 @@ const toggleStrike = () =>
     </button>
     <button
       type="button"
-      class="flex items-center justify-center rounded-md size-7"
+      class="p-0 flex items-center justify-center rounded-md size-7"
       :class="
         isUnderline
           ? 'bg-n-alpha-2 text-n-slate-12'
@@ -108,7 +108,7 @@ const toggleStrike = () =>
     </button>
     <button
       type="button"
-      class="flex items-center justify-center rounded-md size-7"
+      class="p-0 flex items-center justify-center rounded-md size-7"
       :class="
         isStrike
           ? 'bg-n-alpha-2 text-n-slate-12'

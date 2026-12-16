@@ -53,6 +53,9 @@ describe('jornada de conectar', () => {
     expect(chaveDoCanal({ channel_type: 'Channel::WebWidget' })).toBe(
       'website'
     );
+    expect(chaveDoCanal({ channel_type: 'Channel::Instagram' })).toBe(
+      'instagram'
+    );
     expect(chaveDoCanal({ channel_type: 'Channel::Whatsapp' })).toBe(
       'whatsapp'
     );

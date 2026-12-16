@@ -30,6 +30,14 @@ module Waha::Conexoes::MotivoDaQueda
     end
   end
 
+  # O celular desconectou a sessão: só um QR Code novo resolve (#3923).
+  def login_perdido?(reason)
+    return false unless reason.is_a?(Hash)
+    return true if reason['event'] == 'LoggedOut'
+
+    reason['event'] == 'ConnectFailure' && LOGIN_PERDIDO.include?(numero(reason, 'reason', 'Reason'))
+  end
+
   def bloqueio(reason, recebido_em)
     segundos = numero(reason, 'expireSeconds') || numero(reason, 'Expire')&.fdiv(NANOSSEGUNDOS)
     ate = recebido_em + segundos.round.seconds if segundos&.positive?

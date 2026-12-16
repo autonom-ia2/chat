@@ -44,6 +44,7 @@ import ListaCabecalho from 'dashboard/components-next/Conversation/ListaDeConver
 import ListaAbas from 'dashboard/components-next/Conversation/ListaDeConversas/ListaAbas.vue';
 import ChipDoStatus from 'dashboard/components-next/Conversation/ListaDeConversas/ChipDoStatus.vue';
 import ChipDoPeriodo from 'dashboard/components-next/Conversation/ListaDeConversas/periodo/ChipDoPeriodo.vue';
+import BotaoDeGrupos from 'dashboard/components-next/Conversation/ListaDeConversas/BotaoDeGrupos.vue';
 import EscolherAsDatas from 'dashboard/components-next/Conversation/ListaDeConversas/periodo/EscolherAsDatas.vue';
 import ListaVaziaDoPeriodo from 'dashboard/components-next/Conversation/ListaDeConversas/periodo/ListaVaziaDoPeriodo.vue';
 import { rotuloDoPeriodo } from 'dashboard/components-next/Conversation/ListaDeConversas/periodo/rotuloDoPeriodo';
@@ -525,8 +526,32 @@ provide(
 const mostraChipDoPeriodo = computed(
   () => usaCabecalhoNovo.value && periodoLigado(periodo.value)
 );
+// #3943: em "Quem espera", grupo, lista de transmissão e canal do WhatsApp ficam de fora (o servidor filtra e conta, e
+// a lista ao vivo segue a mesma regra). "Mostrar grupos" traz de volta e fica guardado por pessoa. O servidor conta os
+// grupos nos dois casos, e o botão só aparece quando há algum. Nas outras ordens, semGrupos é undefined: nada é pedido.
+const mostrarGrupos = ref(false);
+const naOrdemDeEspera = computed(
+  () =>
+    usaCabecalhoNovo.value &&
+    activeSortBy.value === wootConstants.SORT_BY_TYPE.WAITING_SINCE_ASC
+);
+const semGrupos = computed(() =>
+  naOrdemDeEspera.value ? !mostrarGrupos.value : undefined
+);
+const mostraBotaoDeGrupos = computed(
+  () => naOrdemDeEspera.value && conversationStats.value.grupos?.all > 0
+);
+// Os desta aba, só com a contagem da visão que está na tela.
+const gruposEscondidosNaAba = computed(() =>
+  semGrupos.value && conversationStats.value.atual
+    ? conversationStats.value.grupos?.[abaDaLista.value] || 0
+    : 0
+);
 const mostraLinhaDeChips = computed(
-  () => mostraChipDoStatus.value || mostraChipDoPeriodo.value
+  () =>
+    mostraChipDoStatus.value ||
+    mostraChipDoPeriodo.value ||
+    mostraBotaoDeGrupos.value
 );
 
 const conversationFilters = computed(() => {
@@ -544,6 +569,8 @@ const conversationFilters = computed(() => {
     pasta: pastaDoEmail.value || undefined,
     ...filtroDoLink.value,
     ...filtroDoPeriodo.value,
+    // Sempre presente: o filtro da lista no store é somado, não trocado.
+    semGrupos: semGrupos.value,
   };
 });
 
@@ -698,6 +725,7 @@ function setFiltersFromUISettings() {
   periodo.value = PERIODOS_GUARDADOS.includes(filterBy.ultima_mensagem)
     ? filterBy.ultima_mensagem
     : PERIODO.QUALQUER;
+  mostrarGrupos.value = filterBy.mostrar_grupos === true;
 }
 
 function emitConversationLoaded() {
@@ -908,9 +936,11 @@ function onToggleAdvanceFiltersModal() {
   showAdvancedFilters.value = true;
 }
 
-// #3901: o período que foi ao servidor na última leitura da lista.
+// #3901: o período (e, na #3943, se os grupos ficam de fora) que foi ao servidor na última leitura da lista.
 let periodoPedido = null;
-const chaveDoPeriodo = computed(() => JSON.stringify(filtroDoPeriodo.value));
+const chaveDoPeriodo = computed(() =>
+  JSON.stringify([filtroDoPeriodo.value, semGrupos.value])
+);
 
 function fetchConversations() {
   periodoPedido = chaveDoPeriodo.value;
@@ -979,7 +1009,12 @@ const limparPeriodo = () => mudarPeriodo(PERIODO.QUALQUER);
 // O período mudou sem a pessoa tocar (virou o dia com "Hoje", 7 ou 30 dias; a conta e o fuso chegaram depois da
 // primeira leitura; o fuso mudou): a lista e as contagens vêm de novo. Quando a pessoa escolhe, a leitura já saiu
 // com o período novo e aqui nada acontece.
+// Com filtro avançado, pasta ou histórico do contato por cima, a lista é de outro pedido: reler aqui apagaria o filtro
+// que a pessoa acabou de aplicar.
 watch(chaveDoPeriodo, chave => {
+  if (hasAppliedFiltersOrActiveFolders.value || appliedContactFilter.value) {
+    return;
+  }
   if (periodoPedido !== null && chave !== periodoPedido) resetAndFetchData();
 });
 
@@ -1048,6 +1083,21 @@ const irParaAbaDaListaVazia = aba => {
   updateAssigneeTab(aba);
   focarNaAbaAtiva();
 };
+// #3943: o botão "Mostrar grupos" / "Esconder grupos".
+const alternarGrupos = () => {
+  mostrarGrupos.value = !mostrarGrupos.value;
+  updateUISettings({
+    conversations_filter_by: {
+      ...(uiSettings.value.conversations_filter_by || {}),
+      mostrar_grupos: mostrarGrupos.value,
+    },
+  });
+  resetAndFetchData();
+};
+const mostrarGruposDaListaVazia = () => {
+  alternarGrupos();
+  focarNaAbaAtiva();
+};
 const verQualquerDia = () => {
   limparPeriodo();
   focarNaAbaAtiva();
@@ -1077,9 +1127,12 @@ const tituloDaListaVaziaDoPeriodo = computed(() => {
       periodo: nome,
     });
   }
-  const { atual, allCount } = conversationStats.value;
+  const { atual, allCount, grupos } = conversationStats.value;
   if (atual && allCount === 0) {
-    return t('LISTA_DE_CONVERSAS.PERIODO.VAZIA_NINGUEM', { periodo: nome });
+    // #3943: com grupo escondido em qualquer aba, alguém escreveu: só não foi um cliente.
+    return semGrupos.value && grupos?.all > 0
+      ? t('LISTA_DE_CONVERSAS.GRUPOS.VAZIA_NENHUM_CLIENTE', { periodo: nome })
+      : t('LISTA_DE_CONVERSAS.PERIODO.VAZIA_NINGUEM', { periodo: nome });
   }
   const chave = VAZIA_DO_PERIODO_POR_ABA[abaDaLista.value] || 'VAZIA_TODAS';
   return t(`LISTA_DE_CONVERSAS.PERIODO.${chave}`, { periodo: nome });
@@ -1536,6 +1589,11 @@ watch(appliedFilters, () => resetBulkActions());
       :lista-nova="listaNova"
     >
       <template v-if="mostraLinhaDeChips" #antes>
+        <BotaoDeGrupos
+          v-if="mostraBotaoDeGrupos"
+          :mostrando="mostrarGrupos"
+          @alternar="alternarGrupos"
+        />
         <ChipDoStatus
           v-if="mostraChipDoStatus"
           :status="activeStatus"
@@ -1553,6 +1611,11 @@ watch(appliedFilters, () => resetBulkActions());
       v-show="!buscaAtiva"
       class="flex flex-wrap gap-2 px-4 pb-2"
     >
+      <BotaoDeGrupos
+        v-if="mostraBotaoDeGrupos"
+        :mostrando="mostrarGrupos"
+        @alternar="alternarGrupos"
+      />
       <ChipDoStatus
         v-if="mostraChipDoStatus"
         :status="activeStatus"
@@ -1602,17 +1665,42 @@ watch(appliedFilters, () => resetBulkActions());
       v-else-if="mostraListaVaziaDoPeriodo && !buscaAtiva"
       :titulo="tituloDaListaVaziaDoPeriodo"
       :destino="destinoDaListaVazia"
+      :grupos-escondidos="gruposEscondidosNaAba"
+      @mostrar-grupos="mostrarGruposDaListaVazia"
       @ir-para="irParaAbaDaListaVazia"
       @qualquer-dia="verQualquerDia"
     />
-    <p
+    <div
       v-else-if="!buscaAtiva && !chatListLoading && !conversationList.length"
-      class="flex overflow-auto justify-center items-center p-4"
-      :class="usaCabecalhoNovo && 'text-center text-sm text-n-slate-11'"
-      :data-lista-vazia="usaCabecalhoNovo || undefined"
+      class="flex flex-col"
     >
-      {{ textoDaListaVazia }}
-    </p>
+      <p
+        class="flex overflow-auto justify-center items-center p-4"
+        :class="[
+          usaCabecalhoNovo && 'text-center text-sm text-n-slate-11',
+          gruposEscondidosNaAba && '!pb-0 !mb-0',
+        ]"
+        :data-lista-vazia="usaCabecalhoNovo || undefined"
+      >
+        {{ textoDaListaVazia }}
+      </p>
+      <!-- #3943: a aba ficou vazia porque os grupos saíram: o caminho até eles, aqui mesmo. -->
+      <button
+        v-if="gruposEscondidosNaAba"
+        type="button"
+        data-ver-grupos
+        class="self-center px-4 text-sm font-medium underline bg-transparent border-0 rounded-lg min-h-11 text-n-blue-11 underline-offset-4"
+        @click="mostrarGruposDaListaVazia"
+      >
+        {{
+          t(
+            'LISTA_DE_CONVERSAS.GRUPOS.VER',
+            { n: gruposEscondidosNaAba },
+            gruposEscondidosNaAba
+          )
+        }}
+      </button>
+    </div>
     <ConversationBulkActions
       v-show="!buscaAtiva"
       :conversations="selectedConversations"
