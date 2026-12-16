@@ -2,25 +2,26 @@
 # os "Detalhes para o suporte" ficavam todos em "Ainda não conferido", ou mostravam as camadas da checagem anterior.
 #
 # A falha classificada prova duas coisas: o serviço respondeu, e em que camada quebrou. Quebrou no acesso? As
-# seguintes ninguém olhou. Quebrou depois dele? O que a checagem já provou continua valendo. Sem classificação não se
-# sabe nada, e o retrato anterior não vale mais.
+# seguintes ninguém olhou. Quebrou depois dele? Vale o que ESTA checagem já tinha provado (`provadas`), nunca o que
+# está gravado na linha: outra sincronização pode ter escrito ali no meio.
 module Autonomia::Insurance::Connections::CamadasDaFalha
   # As que o adapter separa (`autonomia-adapters`, `src/core/failure.ts`), na ordem em que dependem uma da outra.
   CAMADAS = %w[runtime platform_auth insurer_auth product_support risk].freeze
-  # Falha até aqui: as camadas seguintes ninguém olhou nesta checagem.
+  # Falha até aqui: as camadas seguintes ninguém olhou.
   ATE_O_ACESSO = %w[runtime platform_auth].freeze
 
-  # O que vai para `metadata`: a falha (já sanitizada) e as camadas que ela prova. Só Hash é diagnóstico: um adapter
-  # que mandasse texto no lugar viraria `last_failure` String, e a tela e o healthcheck leem chaves dele.
-  def self.diagnostico(metadata, falha)
+  # O que vai para `metadata`: a falha (já sanitizada) e as camadas. Só Hash é diagnóstico: um adapter que mandasse
+  # texto no lugar viraria `last_failure` String, e a tela e o healthcheck leem chaves dele.
+  def self.diagnostico(falha, provadas)
     falha = nil unless falha.is_a?(Hash) && falha.present?
-    { 'last_failure' => falha, 'layers' => de(metadata['layers'].to_h, falha.to_h['layer']) }
+    { 'last_failure' => falha, 'layers' => de(falha.to_h['layer'], provadas) }
   end
 
-  def self.de(anteriores, camada)
-    return nil unless CAMADAS.include?(camada)
+  # Sem classificação (um tempo esgotado, por exemplo), ficam só as que esta checagem provou.
+  def self.de(camada, provadas)
+    return provadas unless CAMADAS.include?(camada)
 
-    provadas = ATE_O_ACESSO.include?(camada) ? {} : anteriores
-    CAMADAS.index_with('unknown').merge(provadas, 'runtime' => 'ok', camada => 'failed')
+    antes = ATE_O_ACESSO.exclude?(camada) && provadas.is_a?(Hash) ? provadas : {}
+    CAMADAS.index_with('unknown').merge(antes, 'runtime' => 'ok', camada => 'failed')
   end
 end

@@ -186,7 +186,7 @@ class Autonomia::Insurance::Connections::Sync
     {
       'last_failure' => saudavel ? nil : sanitize_deep(payload['failure']),
       'last_evidence' => sanitize_deep(payload['evidence']),
-      'layers' => sanitize_deep(payload['layers'])
+      'layers' => @camadas = sanitize_deep(payload['layers'])
     }
   end
 
@@ -272,7 +272,7 @@ class Autonomia::Insurance::Connections::Sync
     @connection.with_lock do
       metadata = @connection.metadata.to_h
       unless failure == :manter
-        metadata = metadata.merge(::Autonomia::Insurance::Connections::CamadasDaFalha.diagnostico(metadata, sanitize_deep(failure)))
+        metadata = metadata.merge(::Autonomia::Insurance::Connections::CamadasDaFalha.diagnostico(sanitize_deep(failure), @camadas))
       end
       contada = failure == :manter || !recusa_nova ? nil : failure
       @connection.update!(atributos.merge(metadata: com_acompanhamento(metadata, status, contada)))
