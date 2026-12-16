@@ -1,0 +1,12 @@
+{
+  "message": "Error when requesting POST /api/quotation",
+  "errors": [
+    {
+      "message": "CNPJ não encontrado na Receita Federal.",
+      "type": "internal_error",
+      "code": 0,
+      "field": "PersonalData.Identity"
+    }
+  ],
+  "notifications": []
+}

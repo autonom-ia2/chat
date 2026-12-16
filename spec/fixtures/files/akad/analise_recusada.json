@@ -1,0 +1,19 @@
+{
+  "id": 2,
+  "name": "CONSTRUTORA EXEMPLO LTDA",
+  "creditData": null,
+  "status": "DENIED",
+  "businessClassification": "PME",
+  "deniedReasons": [
+    {
+      "field": "estimatedInvoicing",
+      "message": "O faturamento deve ser igual ou superior a 1M",
+      "value": null
+    },
+    {
+      "field": "foundationValidation",
+      "message": "Empresa fundada em 01/01/2020.",
+      "value": null
+    }
+  ]
+}

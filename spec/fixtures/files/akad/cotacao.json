@@ -1,0 +1,46 @@
+{
+  "id": 100001,
+  "identifier": "00000000-0000-4000-8000-000000000001",
+  "proposalNumber": "1000010000020260001",
+  "name": "MUNICIPIO DE VALE SERENO",
+  "email": "pessoa@exemplo.test",
+  "identity": "11222333000181",
+  "validThrough": "2030-01-01T00:00:00-03:00",
+  "status": 7,
+  "is": 12000.0,
+  "netValue": 250.0,
+  "commission": 33.33,
+  "selectedCommission": 11.1,
+  "totalAmount": 250.0,
+  "installments": [
+    {
+      "installmentNumber": 1,
+      "totalInstallment": 250.0,
+      "insterestValue": 0.0,
+      "iof": 0.0,
+      "totalValue": 250.0
+    },
+    {
+      "installmentNumber": 2,
+      "totalInstallment": 125.0,
+      "insterestValue": 0.0,
+      "iof": 0.0,
+      "totalValue": 250.0
+    }
+  ],
+  "operationId": 1,
+  "operationCode": "PROTECTOR_LICITANTE",
+  "allowedCommissionRange": {
+    "min": 1.0,
+    "max": 99.0
+  },
+  "brokerInfo": {
+    "name": "Corretora Exemplo",
+    "email": "corretora@exemplo.test"
+  },
+  "takerData": {
+    "name": "CONSTRUTORA EXEMPLO LTDA",
+    "cnpj": "12345678000195",
+    "email": "pessoa@exemplo.test"
+  }
+}

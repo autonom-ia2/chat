@@ -1,0 +1,12 @@
+{
+  "message": "Error when requesting POST /api/quotation",
+  "errors": [
+    {
+      "message": "Não foi possível realizar cotação para o segurado informado.",
+      "type": null,
+      "code": 202,
+      "field": "Insured"
+    }
+  ],
+  "notifications": []
+}

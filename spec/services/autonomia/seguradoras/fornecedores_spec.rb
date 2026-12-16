@@ -20,8 +20,15 @@ RSpec.describe Autonomia::Seguradoras::Fornecedores do
     expect(described_class.codigos('universal')).to eq(Autonomia::Seguradoras::Universal::Codigos::TODOS)
   end
 
-  it 'a Universal e a Justos (#3273)' do
-    expect(described_class.chaves).to eq(%w[universal justos])
+  it 'a Universal, a Justos (#3273) e a Akad (#3967)' do
+    expect(described_class.chaves).to eq(%w[universal justos akad])
+  end
+
+  it 'a Akad: login e senha nas colunas cifradas, só a senha como segredo, e sem comissão', :aggregate_failures do
+    expect(described_class.campos('akad')).to eq([{ nome: 'login', coluna: :login }, { nome: 'senha', coluna: :senha, segredo: true }])
+    expect(described_class.codigos('akad')).to eq(Autonomia::Seguradoras::Akad::Codigos::TODOS)
+    expect(described_class.conferencia('akad')).to eq(Autonomia::Seguradoras::Akad::Conferencia)
+    expect(described_class.comissao('akad')).to be_nil
   end
 
   # #3273: o broker_id e o CNPJ da corretora nas mesmas colunas cifradas; nenhum dos dois é segredo digitado, e o CNPJ
