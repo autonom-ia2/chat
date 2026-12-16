@@ -1,6 +1,6 @@
 # Cliente HTTP do seguro garantia da Akad (#3967). Só transporte: entra com o usuário e a senha da corretora, faz a chamada
 # (`Akad::Requisicao`) e devolve só os campos que o agente usa (`Akad::Recortes`). Quem decide o que fazer com o erro
-# (`Akad::Erro`) é quem chama. Proposta e emissão ainda não estão aqui.
+# (`Akad::Erro`) é quem chama.
 #
 # O Bearer do login fica guardado por conta até um minuto antes de vencer (`expires_in` do login; sem esse prazo, não é
 # guardado). O 401/403 com o Bearer guardado não processou nada: o cliente entra de novo uma vez e repete a chamada.
@@ -9,11 +9,17 @@ class Autonomia::Seguradoras::Akad::Cliente
   Erro = Autonomia::Seguradoras::Akad::Erro
   Requisicao = Autonomia::Seguradoras::Akad::Requisicao
   Recortes = Autonomia::Seguradoras::Akad::Recortes
+  PedidoDeEmissao = Autonomia::Seguradoras::Akad::PedidoDeEmissao
 
   FORNECEDOR = 'akad'.freeze
   EMPRESAS = '/partyAdmin/api/obligee/listTakerByUserLogged'.freeze
   ANALISE = '/rating/api/enterprise-legal-data/brokerage-firm-taker-analysis'.freeze
   COTACAO = '/quotation/api/quotation'.freeze
+  PROPOSTA = '/quotation/api/proposal'.freeze
+  EMISSAO = '/checkout/api/checkout'.freeze
+  APOLICES = '/reports/api/policies/getall'.freeze
+  BOLETOS = '/reports/api/policies/installments/NoAut'.freeze
+  PARCELAS_MAXIMAS = 12
   # Separação de domínio do resumo do acesso na chave do Bearer: a chave do HMAC é derivada só para isto.
   DOMINIO_DO_ACESSO = 'akad/acesso'.freeze
   CHAVE_DO_BEARER = 'autonomia:akad:bearer:v1:'.freeze
@@ -68,6 +74,36 @@ class Autonomia::Seguradoras::Akad::Cliente
     raise ArgumentError, 'id da cotação precisa ser inteiro' unless id.is_a?(Integer)
 
     @requisicao.pdf(Recortes.endereco_da_minuta(autenticada(:minuta, :get, "#{COTACAO}/#{id}/quotation-document")))
+  end
+
+  # O passo antes da emissão: ainda não contrata nada. `dados`: o `para_emitir` da cotação.
+  def propor(dados, email:)
+    autenticada(:propor, :post, PROPOSTA, corpo: PedidoDeEmissao.proposta(dados, email))
+    true
+  end
+
+  # EMITE a apólice e gera a dívida do boleto; a Akad não documenta como desfazer. -> o número do certificado. Chamada uma
+  # vez só: com `Erro#pode_ter_feito?`, a apólice pode existir e quem chama confere antes de qualquer outra coisa. A cotação
+  # já emitida volta como `JA_EMITIDA`.
+  def emitir(dados, parcelas:)
+    raise ArgumentError, 'parcelas precisa ser inteiro' unless parcelas.is_a?(Integer) && parcelas.positive?
+
+    Recortes.certificado!(autenticada(:emitir, :post, EMISSAO, corpo: PedidoDeEmissao.emissao(dados, parcelas), tipo: Requisicao::JSON_V2))
+  end
+
+  # -> `{ 'numero', 'situacao', 'arquivo' }` ou nil (`Recortes.apolice`).
+  def apolice(certificado)
+    Recortes.apolice(autenticada(:apolice, :get, "#{APOLICES}?#{URI.encode_www_form('ByNumber' => certificado)}"), certificado)
+  end
+
+  # -> `[{ 'parcela', 'valor', 'vencimento', 'situacao', 'arquivo' }]` (`Recortes.boletos`).
+  def boletos(certificado)
+    Recortes.boletos(autenticada(:boletos, :get, "#{BOLETOS}?#{URI.encode_www_form('number' => certificado, 'take' => PARCELAS_MAXIMAS)}"))
+  end
+
+  # -> os bytes do PDF da apólice ou do boleto, pelo `arquivo` de uma das duas consultas acima.
+  def arquivo(endereco)
+    @requisicao.pdf(endereco)
   end
 
   private

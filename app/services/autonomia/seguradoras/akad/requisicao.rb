@@ -14,11 +14,13 @@ class Autonomia::Seguradoras::Akad::Requisicao
   Universal = Autonomia::Seguradoras::Universal::Cliente
 
   ABERTURA = 2
-  # Em homologação (16/12/2026): login 1 s, lista de empresas e análise 6 a 7 s, cotação 2 a 5 s, minuta 4 s.
-  LEITURA = { login: 8, empresas: 25, analise: 30, cotar: 30, minuta: 20, arquivo: 20 }.freeze
+  # Em homologação (16/12/2026): login 1 s, lista de empresas e análise 6 a 7 s, cotação 2 a 5 s, minuta 4 s,
+  # emissão 10 a 11 s. A emissão espera bem mais que isso: desistir cedo deixa sem saber se a apólice saiu.
+  LEITURA = { login: 8, empresas: 25, analise: 30, cotar: 30, minuta: 20, arquivo: 20,
+              propor: 20, emitir: 60, apolice: 15, boletos: 15 }.freeze
   METODOS = { get: Net::HTTP::Get, post: Net::HTTP::Post }.freeze
   JSON_SIMPLES = 'application/json; charset=UTF-8'.freeze
-  # A cotação só aceita a versão 2.0; o cadastro da empresa recusa essa mesma versão.
+  # A cotação e a emissão pedem a versão 2.0; o cadastro da empresa recusa essa mesma versão.
   JSON_V2 = 'application/json;v=2.0'.freeze
   CHAVE_DA_ASSINATURA = 'Ocp-Apim-Subscription-Key'.freeze
   CLIENTE_DA_AKAD = 'digital_argo'.freeze
@@ -28,6 +30,8 @@ class Autonomia::Seguradoras::Akad::Requisicao
   LOGIN_RECUSADO = 'invalid_grant'.freeze
   CAMPO_DO_CNPJ = 'PersonalData.Identity'.freeze
   CODIGO_DO_SEGURADO = 202
+  CODIGO_JA_EMITIDA = 14
+  CAMPO_DA_COTACAO = 'Quotation'.freeze
   # Onde a Akad guarda os PDFs. Outro endereço não é baixado.
   ARMAZENAMENTO = '.blob.core.windows.net'.freeze
   ARQUIVO_MAXIMO = 10.megabytes
@@ -147,14 +151,15 @@ class Autonomia::Seguradoras::Akad::Requisicao
   def recusa(texto)
     erros = corpo_do(texto)['errors']
     erros = erros.is_a?(Array) ? erros.grep(Hash) : []
-    codigo = if erros.any? { |erro| erro['code'] == CODIGO_DO_SEGURADO }
-               Codigos::SEGURADO_NAO_ACEITO
-             elsif erros.any? { |erro| erro['field'] == CAMPO_DO_CNPJ }
-               Codigos::CNPJ_NAO_ENCONTRADO
-             else
-               Codigos::PEDIDO_INVALIDO
-             end
+    codigo = erros.filter_map { |erro| codigo_do_erro(erro) }.first || Codigos::PEDIDO_INVALIDO
     Erro.new(codigo, campos: erros.filter_map { |erro| erro['field'].presence })
+  end
+
+  def codigo_do_erro(erro)
+    return Codigos::SEGURADO_NAO_ACEITO if erro['code'] == CODIGO_DO_SEGURADO
+    return Codigos::CNPJ_NAO_ENCONTRADO if erro['field'] == CAMPO_DO_CNPJ
+
+    Codigos::JA_EMITIDA if erro['code'] == CODIGO_JA_EMITIDA && erro['field'] == CAMPO_DA_COTACAO
   end
 
   def lido(texto)

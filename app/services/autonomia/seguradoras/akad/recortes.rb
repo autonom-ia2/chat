@@ -32,6 +32,8 @@ module Autonomia::Seguradoras::Akad::Recortes
     { 'nome' => corpo['name'], 'situacao' => corpo['status'], 'motivos' => motivos.filter_map { |motivo| motivo['field'].presence } }
   end
 
+  # `para_emitir`: o que a emissão devolve à Akad do jeito que veio (dados de quem pede e do corretor). Tem dado pessoal: só
+  # para coluna cifrada, nunca para o modelo nem para o cliente.
   # `pendente`: a Akad pôs alguma análise ou erro na cotação, e o preço não é firme.
   def cotacao(corpo)
     corpo = hash!(corpo)
@@ -43,15 +45,48 @@ module Autonomia::Seguradoras::Akad::Recortes
       'situacao' => corpo['status'], 'pendente' => PENDENCIAS.any? { |campo| corpo[campo].present? } }.merge(partes(corpo))
   end
 
+  def para_emitir(corpo)
+    { 'identificador' => corpo['identifier'], 'operacao_id' => corpo['operationId'], 'operacao' => corpo['operationCode'],
+      'segurado' => hash!(corpo['personalData']), 'corretor' => hash!(corpo['brokerInfo']) }
+  end
+
   def partes(corpo)
     empresa = corpo['takerData'].is_a?(Hash) ? corpo['takerData'] : {}
     { 'quem_pede' => corpo['name'], 'cnpj_de_quem_pede' => corpo['identity'],
-      'empresa' => empresa['name'], 'cnpj_da_empresa' => empresa['cnpj'] }
+      'empresa' => empresa['name'], 'cnpj_da_empresa' => empresa['cnpj'], 'para_emitir' => para_emitir(corpo) }
   end
 
   def endereco_da_minuta(corpo)
     corpo = hash!(corpo)
     corpo['success'] == true && corpo['url'].present? ? corpo['url'] : indisponivel!
+  end
+
+  # -> o número do certificado, que identifica a garantia emitida. O 2xx sem ele pode ter emitido: quem chama confere, nunca
+  # emite de novo.
+  def certificado!(corpo)
+    numero = corpo.is_a?(Hash) ? corpo['certificateNumber'] : nil
+    return numero if numero.is_a?(String) && numero.present?
+
+    raise Autonomia::Seguradoras::Akad::Erro.new(Autonomia::Seguradoras::Akad::Codigos::INDISPONIVEL, pode_ter_feito: true)
+  end
+
+  # -> a apólice do certificado, ou nil. O número e o arquivo chegam depois da emissão: até lá vêm nulos.
+  def apolice(lista, certificado)
+    indisponivel! unless lista.is_a?(Array)
+
+    achada = lista.grep(Hash).find { |item| item['certificateNumber'] == certificado }
+    achada && { 'numero' => achada['policyNumber'].presence, 'situacao' => achada['status'], 'arquivo' => achada['url'].presence }
+  end
+
+  # -> um item por parcela, na ordem. O `vencimento` vem no campo `inssuenceDate` da Akad, só a data. O `arquivo` é nulo
+  # enquanto a Akad gera o boleto.
+  def boletos(lista)
+    indisponivel! unless lista.is_a?(Array)
+
+    lista.grep(Hash).sort_by { |item| item['installmentNumber'].to_i }.map do |item|
+      { 'parcela' => item['installmentNumber'], 'valor' => item['value'], 'vencimento' => item['inssuenceDate'].to_s.first(10).presence,
+        'situacao' => item['status'], 'arquivo' => item['urlBillet'].presence }
+    end
   end
 
   def parcelas(lista)

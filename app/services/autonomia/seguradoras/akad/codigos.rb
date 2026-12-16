@@ -3,7 +3,8 @@
 # - ACESSO_RECUSADO: o usuário ou a senha da corretora, só no login;
 # - SEM_PERMISSAO: o login passou e a Akad recusou a chamada; não é a senha da corretora;
 # - CNPJ_NAO_ENCONTRADO: o CNPJ de quem pede a garantia não existe na Receita, segundo a Akad;
-# - SEGURADO_NAO_ACEITO: a Akad não cota para quem pede a garantia.
+# - SEGURADO_NAO_ACEITO: a Akad não cota para quem pede a garantia;
+# - JA_EMITIDA: a cotação já virou apólice. A Akad recusa a segunda emissão.
 module Autonomia::Seguradoras::Akad::Codigos
   ACESSO_RECUSADO = 'acesso_recusado'.freeze
   SEM_PERMISSAO = 'sem_permissao'.freeze
@@ -11,5 +12,7 @@ module Autonomia::Seguradoras::Akad::Codigos
   INDISPONIVEL = 'indisponivel'.freeze
   CNPJ_NAO_ENCONTRADO = 'cnpj_nao_encontrado'.freeze
   SEGURADO_NAO_ACEITO = 'segurado_nao_aceito'.freeze
-  TODOS = [ACESSO_RECUSADO, SEM_PERMISSAO, PEDIDO_INVALIDO, INDISPONIVEL, CNPJ_NAO_ENCONTRADO, SEGURADO_NAO_ACEITO].freeze
+  JA_EMITIDA = 'ja_emitida'.freeze
+  TODOS = [ACESSO_RECUSADO, SEM_PERMISSAO, PEDIDO_INVALIDO, INDISPONIVEL, CNPJ_NAO_ENCONTRADO, SEGURADO_NAO_ACEITO,
+           JA_EMITIDA].freeze
 end

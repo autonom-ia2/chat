@@ -1,0 +1,14 @@
+{
+  "documents": [
+    {
+      "type": 1,
+      "hasGenerated": true,
+      "success": true,
+      "id": 2,
+      "name": "1.pdf",
+      "url": "https://exemploakad.blob.core.windows.net/minutas/1/1.pdf"
+    }
+  ],
+  "certificateNumber": "0001202600000000001",
+  "identifier": null
+}
