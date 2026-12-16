@@ -10,7 +10,7 @@
 #
 # It's strongly recommended that you check this file into your version control system.
 
-ActiveRecord::Schema[8.0].define(version: 2026_12_16_134000) do
+ActiveRecord::Schema[8.0].define(version: 2026_12_16_220843) do
   # These extensions should be enabled to support this database
   enable_extension "pg_catalog.plpgsql"
   enable_extension "pg_stat_statements"
@@ -827,6 +827,27 @@ ActiveRecord::Schema[8.0].define(version: 2026_12_16_134000) do
     t.index ["autonomia_agent_id"], name: "index_autonomia_cotacoes_de_auto_on_autonomia_agent_id"
     t.index ["conversation_id", "chave_do_pedido"], name: "idx_autonomia_cotacoes_de_auto_pedido"
     t.index ["conversation_id", "id"], name: "index_autonomia_cotacoes_de_auto_on_conversation_id_and_id"
+  end
+
+  create_table "autonomia_cotacoes_de_garantia", force: :cascade do |t|
+    t.bigint "account_id", null: false
+    t.bigint "conversation_id", null: false
+    t.bigint "autonomia_agent_id", null: false
+    t.string "chave_do_pedido", null: false
+    t.string "chave_da_garantia", null: false
+    t.text "dados_pessoais"
+    t.jsonb "cotacao", default: {}, null: false
+    t.string "emissao_estado"
+    t.datetime "emissao_em"
+    t.jsonb "emissao", default: {}, null: false
+    t.datetime "expira_em"
+    t.datetime "created_at", null: false
+    t.datetime "updated_at", null: false
+    t.index ["account_id", "chave_da_garantia"], name: "idx_autonomia_cotacoes_de_garantia_uma_emissao", unique: true, where: "(emissao_estado IS NOT NULL)"
+    t.index ["account_id"], name: "index_autonomia_cotacoes_de_garantia_on_account_id"
+    t.index ["autonomia_agent_id"], name: "index_autonomia_cotacoes_de_garantia_on_autonomia_agent_id"
+    t.index ["conversation_id", "chave_do_pedido"], name: "idx_autonomia_cotacoes_de_garantia_pedido"
+    t.index ["conversation_id", "id"], name: "index_autonomia_cotacoes_de_garantia_on_conversation_id_and_id"
   end
 
   create_table "autonomia_cotacoes_de_viagem", force: :cascade do |t|
@@ -5932,6 +5953,9 @@ ActiveRecord::Schema[8.0].define(version: 2026_12_16_134000) do
   add_foreign_key "autonomia_cotacoes_de_auto", "accounts"
   add_foreign_key "autonomia_cotacoes_de_auto", "autonomia_agents", on_delete: :cascade
   add_foreign_key "autonomia_cotacoes_de_auto", "conversations", on_delete: :cascade
+  add_foreign_key "autonomia_cotacoes_de_garantia", "accounts"
+  add_foreign_key "autonomia_cotacoes_de_garantia", "autonomia_agents", on_delete: :cascade
+  add_foreign_key "autonomia_cotacoes_de_garantia", "conversations", on_delete: :cascade
   add_foreign_key "autonomia_cotacoes_de_viagem", "accounts"
   add_foreign_key "autonomia_cotacoes_de_viagem", "autonomia_agents", on_delete: :cascade
   add_foreign_key "autonomia_cotacoes_de_viagem", "conversations", on_delete: :cascade
