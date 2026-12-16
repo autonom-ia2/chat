@@ -73,7 +73,8 @@ const buildStore = (
   roles = [],
   account = { features: { custom_roles: true } },
   seat = ADMIN_SEAT,
-  agents = []
+  agents = [],
+  config = { insuranceQuotingEnabled: true }
 ) => {
   const actions = {
     getCustomRole: vi.fn(),
@@ -101,6 +102,7 @@ const buildStore = (
       'customRole/getCustomRoles': () => roles,
       'customRole/getUIFlags': () => ({}),
       'agents/getAgents': () => agents,
+      'globalConfig/get': () => config,
     },
     actions: {
       'customRole/getCustomRole': actions.getCustomRole,
@@ -564,5 +566,112 @@ describe('CustomRoleEditor', () => {
 
     expect(router.replace).toHaveBeenCalledWith({ name: 'custom_roles_list' });
     expect(actions.getCustomRole).not.toHaveBeenCalled();
+  });
+
+  // #3960: com a Cotação desligada na instalação, a área some de quem não a tem e fica na função que já a tinha.
+  describe('with quoting off in the installation', () => {
+    const QUOTING = 'CUSTOM_ROLE.MATRIX.MODULES.INSURANCE.NAME';
+    const READ_ONLY = {
+      id: 5,
+      name: 'Leitura',
+      permissions: ['insurance_view', 'contact_view'],
+    };
+    const build = (roles, config) =>
+      buildStore(roles, undefined, undefined, undefined, config);
+    const hasRow = wrapper =>
+      wrapper
+        .findAllComponents(PermissionGroup)
+        .some(group =>
+          group.props('modules').some(module => module.key === 'INSURANCE')
+        );
+
+    it('lists the area only while the installation has it', async () => {
+      const seen = [];
+      // eslint-disable-next-line no-restricted-syntax
+      for (const on of [true, false]) {
+        const { store } = build([], { insuranceQuotingEnabled: on });
+        // eslint-disable-next-line no-await-in-loop
+        const wrapper = await mountEditor(store);
+        wrapper.findComponent(ProfilePicker).vm.$emit('choose', 'AGENT');
+        // eslint-disable-next-line no-await-in-loop
+        await flushPromises();
+        seen.push([hasRow(wrapper), wrapper.text().includes(QUOTING)]);
+      }
+      expect(seen).toEqual([
+        [true, true],
+        [false, false],
+      ]);
+    });
+
+    it('leaves the key out of the ready-made profile', async () => {
+      const { store, actions } = build([], { insuranceQuotingEnabled: false });
+      const wrapper = await mountEditor(store);
+      wrapper.findComponent(ProfilePicker).vm.$emit('choose', 'READ_ONLY');
+      await flushPromises();
+      expect(wrapper.text()).not.toContain(QUOTING);
+
+      await buttonWith(wrapper, 'CUSTOM_ROLE.ADD.SUBMIT').trigger('click');
+      await flushPromises();
+      const { permissions } = actions.createCustomRole.mock.calls[0][1];
+      expect(permissions).toContain('contact_view');
+      expect(permissions).not.toContain('insurance_view');
+    });
+
+    it('saves an existing role with its quoting keys, after editing only the name', async () => {
+      route.params = { roleId: '5' };
+      const role = {
+        id: 5,
+        name: 'Cotador',
+        permissions: ['insurance_view', 'insurance_manage', 'contact_view'],
+      };
+      const { store, actions } = build([role], {
+        insuranceQuotingEnabled: false,
+      });
+      const wrapper = await mountEditor(store);
+      await wrapper.find('input').setValue('Cotador da loja');
+      await buttonWith(wrapper, 'CUSTOM_ROLE.EDIT.SUBMIT').trigger('click');
+      await flushPromises();
+
+      expect(actions.updateCustomRole.mock.calls[0][1]).toEqual(
+        expect.objectContaining({
+          name: 'Cotador da loja',
+          permissions: role.permissions,
+        })
+      );
+    });
+
+    it('keeps the key when the same ready-made profile is applied again', async () => {
+      route.params = { roleId: '5' };
+      const { store } = build([READ_ONLY], { insuranceQuotingEnabled: false });
+      const wrapper = await mountEditor(store);
+      await buttonWith(wrapper, 'CUSTOM_ROLE.EDITOR.APPLY_PROFILE').trigger(
+        'click'
+      );
+      wrapper.findComponent(ProfilePicker).vm.$emit('choose', 'READ_ONLY');
+      await flushPromises();
+      await wrapper.find('.dialog-confirm').trigger('click');
+      await flushPromises();
+
+      const keys = wrapper.findComponent(PermissionGroup).props('permissions');
+      expect(keys).toEqual(
+        expect.arrayContaining(['insurance_view', 'crm_view_reports'])
+      );
+    });
+
+    it('keeps the area on the role that already has the key, even after clearing it', async () => {
+      route.params = { roleId: '5' };
+      const { store } = build([READ_ONLY], { insuranceQuotingEnabled: false });
+      const wrapper = await mountEditor(store);
+      expect(hasRow(wrapper)).toBe(true);
+
+      wrapper
+        .findAllComponents(PermissionGroup)
+        .find(group =>
+          group.props('modules').some(module => module.key === 'INSURANCE')
+        )
+        .vm.$emit('clear');
+      await flushPromises();
+      expect(hasRow(wrapper)).toBe(true);
+    });
   });
 });

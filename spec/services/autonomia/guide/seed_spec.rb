@@ -111,8 +111,56 @@ RSpec.describe Autonomia::Guide::Seed do
     end
   end
 
+  # #3960: o Guia não ensina a abrir o que a instalação desligou, e se atualiza sozinho quando a chave muda.
+  describe 'fluxos do que está desligado na instalação' do
+    let(:cotacao) { 'Entrar na área de Cotação da corretora' }
+    let(:agger) { 'Trazer seguros do Agger, com a busca de todo dia' }
+
+    def conteudo_de(guia)
+      guia.reload.knowledge_entries.pluck(:content).join("\n")
+    end
+
+    it 'keeps the file byte for byte with everything on' do
+      with_modified_env(INSURANCE_QUOTING_ENABLED: 'true') do
+        expect(Autonomia::Guide::FluxosLigados.do_arquivo(described_class::KB_PATH)).to eq(File.read(described_class::KB_PATH))
+      end
+    end
+
+    it 'drops only the quoting flows with quoting off, and brings them back on the next seed', :aggregate_failures do
+      guia = with_modified_env(INSURANCE_QUOTING_ENABLED: 'true') { described_class.ensure_for(conta) }
+      expect(conteudo_de(guia)).to include(cotacao, agger)
+
+      with_modified_env(INSURANCE_QUOTING_ENABLED: 'false') do
+        expect(described_class.ready_agent_for(conta)).to be_nil
+        described_class.ensure_for(conta)
+        expect(conteudo_de(guia)).to include(agger, 'Criar caixa de entrada')
+        expect(conteudo_de(guia)).not_to include(cotacao)
+        expect(conteudo_de(guia)).not_to include('`autonomia_insurance')
+      end
+
+      with_modified_env(INSURANCE_QUOTING_ENABLED: 'true') { described_class.ensure_for(conta) }
+      expect(conteudo_de(guia)).to include(cotacao)
+    end
+
+    it 'drops the Agger flow when the connector is off' do
+      allow(Carteira::Conector).to receive(:conector_de_verdade?).and_return(false)
+
+      expect(Autonomia::Guide::FluxosLigados.do_arquivo(described_class::KB_PATH)).not_to include(agger)
+    end
+
+    it 'only names keys that exist' do
+      linhas = described_class::KB_PATH.readlines.select { |linha| linha.start_with?(Autonomia::Guide::FluxosLigados::CAMPO) }
+      nomes = linhas.map { |linha| linha.delete_prefix(Autonomia::Guide::FluxosLigados::CAMPO).strip }.uniq
+
+      expect(nomes).to match_array(Autonomia::ChavesDaInstalacao::RECURSOS.keys)
+    end
+  end
+
   # #1802, 6.B: a instrução do Guia ganha o vocabulário da camada mais específica que tiver guia-instrucao.md.
   describe 'instrução por pacote' do
+    # A versão esperada aqui é a do arquivo inteiro: com a Cotação ligada, nenhum fluxo sai (#3960).
+    around { |exemplo| with_modified_env(INSURANCE_QUOTING_ENABLED: 'true') { exemplo.run } }
+
     let(:nicho) { Autonomia::Agents::Nicho }
     let(:pasta) { Autonomia::Guide::BaseDoPacote::PASTA }
     let(:geral) { File.read(described_class::INSTRUCTION_PATH) }

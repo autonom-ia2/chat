@@ -200,6 +200,9 @@ const montarFluxo = (chave, humano, rota) => {
   // As outras telas que este fluxo também atende. O Guia recebe sempre os
   // fluxos da tela em que a pessoa está, e esta linha é como ele os acha.
   campo('cobre', humano.cobre);
+  // O que a instalação pode desligar: sem isso ligado, o servidor tira o fluxo do Guia
+  // (Autonomia::Guide::FluxosLigados).
+  campo('depende_de', humano.depende_de);
   campo('perfil', humano.perfil);
   campo('pre_requisitos', humano.pre_requisitos);
   campo('passos', humano.passos);

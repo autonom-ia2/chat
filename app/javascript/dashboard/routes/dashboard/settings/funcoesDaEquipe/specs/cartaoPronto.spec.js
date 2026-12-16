@@ -147,4 +147,16 @@ describe('cartões prontos', () => {
       expect.arrayContaining(['crm_view', 'crm_manage_cards'])
     );
   });
+
+  // #3960: com a Cotação desligada na instalação, a função pronta nasce sem a chave dela.
+  it('sem a área na instalação, a chave dela não entra no cartão', () => {
+    const chaves = instalada =>
+      cartoesProntos(ADMIN, instalada).find(
+        cartao => cartao.chave === 'READ_ONLY'
+      ).corte;
+    expect(chaves()).toContain('insurance_view');
+    expect(chaves(area => area.key !== 'INSURANCE')).toEqual(
+      chaves().filter(chave => chave !== 'insurance_view')
+    );
+  });
 });

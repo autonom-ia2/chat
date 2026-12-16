@@ -20,6 +20,7 @@ import {
   MODULE_GROUPS,
   SENSITIVE_EXTRAS,
   hasAccess,
+  isInstalled,
   listedModules,
   modulesWithKeys,
   profilePermissions,
@@ -49,6 +50,8 @@ const step = ref('edit');
 const name = ref('');
 const description = ref('');
 const permissions = ref([]);
+// As chaves com que a função abriu: uma área desligada na instalação só vale para a função que já a tinha (#3960).
+const openedWith = ref([]);
 const baseProfile = ref(null);
 const search = ref('');
 const openGroups = ref([]);
@@ -73,6 +76,7 @@ const load = role => {
   name.value = role.name;
   description.value = role.description || '';
   permissions.value = [...role.permissions];
+  openedWith.value = [...role.permissions];
 };
 
 const isFeatureEnabledOnAccount = useMapGetter(
@@ -80,6 +84,10 @@ const isFeatureEnabledOnAccount = useMapGetter(
 );
 const getAccount = useMapGetter('accounts/getAccount');
 const currentAccountId = useMapGetter('getCurrentAccountId');
+const globalConfig = useMapGetter('globalConfig/get');
+const installed = module =>
+  isInstalled(module, globalConfig.value) ||
+  hasAccess(module, openedWith.value);
 
 // On a fresh page load the account arrives after the editor mounts; until then its
 // features read as off. Decide only once the account is there, or a direct link to
@@ -126,7 +134,7 @@ const backToList = () => router.push({ name: 'custom_roles_list' });
 
 // Step 1 -----------------------------------------------------------------
 const applyProfile = key => {
-  const full = profilePermissions(key);
+  const full = profilePermissions(key, installed);
   permissions.value = withinReach(full);
   leftOut.value = full.filter(item => !permissions.value.includes(item));
   baseProfile.value = key === BLANK_PROFILE ? null : key;
@@ -188,7 +196,7 @@ const hasFeature = flag =>
 const listedGroups = computed(() =>
   MODULE_GROUPS.map(group => ({
     ...group,
-    modules: listedModules(group.modules, hasFeature),
+    modules: listedModules(group.modules, hasFeature).filter(installed),
   }))
 );
 
@@ -389,6 +397,7 @@ const save = async () => {
       :is-new-role="isNewRole"
       :initial-profile="baseProfile || 'AGENT'"
       :reach="withinReach"
+      :installed="installed"
       @choose="chooseProfile"
       @back="isNewRole ? backToList() : (step = 'edit')"
     />
@@ -572,7 +581,11 @@ const save = async () => {
             </div>
           </section>
         </div>
-        <RoleSummary :permissions="permissions" class="lg:sticky lg:top-4" />
+        <RoleSummary
+          :permissions="permissions"
+          :installed="installed"
+          class="lg:sticky lg:top-4"
+        />
       </div>
 
       <div

@@ -2539,6 +2539,7 @@
 
 ### area_de_cotacao
 - titulo: Entrar na área de Cotação da corretora
+- depende_de: cotacao
 - rota: autonomia_insurance
 - intent: Onde fica a parte de seguros?; Como abro a cotação?; Por que o menu Cotação não aparece para mim?; O que existe dentro de Cotação?; O que quer dizer "4 dias grátis" ou "Em pausa" ao lado de Cotação no menu?; De onde veio o cartão "Cote seguro auto pelo WhatsApp" no fim do menu?; Como escondo esse cartão?
 - onde_fica: Cotação
@@ -2549,6 +2550,7 @@
 
 ### conexao_com_a_seguradora
 - titulo: Ligar a conta da corretora e ver o que dá para cotar
+- depende_de: cotacao
 - rota: autonomia_insurance_connections
 - intent: Como conecto a corretora?; Por que a cotação não está funcionando?; Quais produtos a minha conta cota hoje?; Por que uma seguradora não está cotando?; A senha fica guardada onde?
 - onde_fica: Cotação > Conexões
@@ -2559,6 +2561,7 @@
 
 ### agente_de_cotacao
 - titulo: Criar o agente que cota com o cliente no WhatsApp
+- depende_de: cotacao
 - rota: autonomia_insurance_agent
 - intent: Como crio o agente de cotação?; Dá para mudar o nome e o tom do agente?; O agente já sabe cotar sozinho?; Posso ter mais de um agente de cotação?; Onde edito o agente depois de criado?; Como mudo o horário da equipe ou a apresentação da corretora?
 - onde_fica: Cotação > Agente; depois de criado, também na página do agente, no bloco Corretora e equipe
@@ -2569,6 +2572,7 @@
 
 ### testar_e_manter_o_agente_de_cotacao
 - titulo: Testar grátis, manter ou parar o Agente de Cotação
+- depende_de: cotacao
 - rota: autonomia_insurance
 - intent: Quanto custa o Agente de Cotação?; Como testo o Agente de Cotação grátis?; Quando começam a contar os dias grátis da Cotação?; O que é o botão "OK, quero continuar"?; Por que o Agente de Cotação está em pausa?; Como paro de pagar a Cotação?; Por que a Cotação da minha conta está suspensa?
 - onde_fica: Cotação
@@ -2579,6 +2583,7 @@
 
 ### perguntas_do_agente_de_cotacao
 - titulo: Escolher o que o agente de cotação pergunta ao cliente
+- depende_de: cotacao
 - rota: autonomia_insurance_agent
 - intent: Dá para o agente de cotação perguntar mais coisas ao cliente?; Como faço o agente perguntar se o carro tem garagem?; Quero que o agente pergunte quem dirige o carro; Por que não consigo desligar a pergunta da placa?; Posso escrever uma pergunta minha para o agente de cotação?; O que o agente pergunta antes de cotar seguro de carro?
 - onde_fica: Cotação > Agente, no bloco Corretora e equipe, linha O que (nome do agente) pergunta; também na página do agente, no mesmo bloco
@@ -2850,6 +2855,7 @@
 
 ### como_o_cliente_recebe_a_cotacao
 - titulo: Como o cliente recebe os valores da cotação
+- depende_de: cotacao
 - rota: autonomia_insurance_agent
 - intent: Como o cliente recebe os preços?; O agente manda os valores conforme as seguradoras respondem?; O cliente recebe link ou arquivo?; Como envio a proposta de uma seguradora só?; E se uma seguradora não responder?; Quanto tempo demora a cotação?
 - onde_fica: acontece na conversa do WhatsApp, não numa tela do painel
@@ -3214,6 +3220,7 @@
 
 ### trazer_seguros_do_agger
 - titulo: Trazer seguros do Agger, com a busca de todo dia (carteira de seguros)
+- depende_de: agger
 - rota: relacionamentos_trazer
 - intent: Como trago meus seguros do Agger?; Dá para puxar a carteira do Agger sozinha?; A busca no Agger pediu meu login, o que faço?; Por que uma seguradora não veio na busca do Agger?; Por que alguns seguros do Agger não deram para trazer?; Trouxe do Agger e nenhum seguro entrou, o que faço?; A busca do Agger está demorando, o que faço?; Como desligo a busca de todo dia do Agger?; Trouxe do Agger sem querer, como desfaço?
 - onde_fica: Relacionamentos > aba Seguros > botão Trazer seguros (ou Trazer minha lista) > Meus seguros no Agger. Esse caminho só aparece na conta que pode trazer do Agger, e aí vem marcado como O jeito mais fácil. No topo da tela, Voltar e escolher outro jeito leva de volta à pergunta Como você quer trazer seus clientes?.
@@ -3241,6 +3248,7 @@
 
 ### ajustar_a_cotacao_da_renovacao
 - titulo: Cotação da renovação: quem cota, como a proposta sai e quem responde o cliente (carteira de seguros)
+- depende_de: cotacao
 - rota: relacionamentos_renovacoes
 - intent: O robô pode cotar a renovação sozinho?; Como ligo a cotação da renovação?; A proposta da renovação sai sozinha?; Quem responde o cliente depois da proposta?; Por qual WhatsApp sai a proposta de renovação?; Quantas cotações a conta fez neste mês?; Por que só aparece Ninguém, cotação manual?; Como envio a proposta de renovação ao cliente?; Por que a renovação não foi cotada?
 - onde_fica: Relacionamentos > aba Seguros > Renovações > Ajustar renovações > cartão Cotação da renovação, abaixo de Quantos dias antes do fim?. A situação da cotação de cada seguro fica no seguro aberto (pela aba Seguros, pela ficha da pessoa ou pelo painel da conversa), na parte Cotação, logo abaixo de Renovação; com a proposta pronta, Enviar proposta é o botão azul do rodapé do seguro, com Cliente renovou ao lado e Não renovou nos três pontinhos.

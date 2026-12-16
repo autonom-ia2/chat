@@ -51,6 +51,7 @@ export const loja = ({
       'customRole/getCustomRoles': () => funcoesVivas,
       'agents/getAgents': () => agentesVivos,
       'inboxes/getInboxes': () => caixas,
+      'globalConfig/get': () => ({ insuranceQuotingEnabled: false }),
     },
     actions: {
       'customRole/getCustomRole': vi.fn(),

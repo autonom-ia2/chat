@@ -198,8 +198,10 @@ export const MODULE_GROUPS = [
         suggests: { level: LEVELS.MANAGE, module: 'CAMPAIGNS' },
       },
       {
+        // #3960: com a Cotação desligada na instalação, a área só aparece na função que já tem a chave dela.
         key: 'INSURANCE',
         icon: 'i-lucide-calculator',
+        installation: 'insuranceQuotingEnabled',
         levels: { view: 'insurance_view', manage: 'insurance_manage' },
       },
     ],
@@ -369,6 +371,10 @@ export const MODULE_GROUPS = [
 export const MODULES = MODULE_GROUPS.flatMap(group => group.modules);
 
 export const moduleByKey = key => MODULES.find(module => module.key === key);
+
+// Uma área com `installation` só existe com essa chave ligada na instalação (`globalConfig/get`).
+export const isInstalled = (module, config) =>
+  !module.installation || config?.[module.installation] === true;
 
 // As áreas que a conta mostra: uma área com `featureFlag` só aparece com a flag ligada. Com uma lista, qualquer item
 // basta; um item que é lista pede todas as flags dele.
@@ -825,5 +831,9 @@ export const BLANK_PROFILE = 'BLANK';
 
 export const PROFILES = PROFILE_GROUPS.flatMap(group => group.profiles);
 
-export const profilePermissions = key =>
-  key === BLANK_PROFILE ? [] : PRESETS[key]();
+// O modelo pronto não dá a chave de uma área que a instalação não tem.
+export const profilePermissions = (key, installed = () => true) =>
+  withoutKeys(
+    key === BLANK_PROFILE ? [] : PRESETS[key](),
+    MODULES.filter(module => !installed(module)).flatMap(keysOf)
+  );

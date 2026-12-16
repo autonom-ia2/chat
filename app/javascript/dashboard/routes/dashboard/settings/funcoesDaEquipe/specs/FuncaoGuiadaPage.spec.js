@@ -598,4 +598,31 @@ describe('FuncaoGuiadaPage', () => {
     await flushPromises();
     expect(wrapper.find('[data-sucesso]').exists()).toBe(true);
   });
+
+  // #3960: com a Cotação desligada na instalação (o padrão da loja destes testes), alterar outra área não tira a chave.
+  it('alterar os contatos de quem já tem a Cotação salva com a Cotação', async () => {
+    const cotador = {
+      id: 1,
+      name: 'Cotador',
+      permissions: [...PRESETS.SDR(), 'insurance_view', 'insurance_manage'],
+    };
+    const { wrapper, alterar } = await montar({
+      name: 'funcoes_equipe_edit',
+      params: { roleId: '1' },
+      giver: ADMIN,
+      funcoes: [cotador],
+      agentes: [],
+    });
+    await clicar(wrapper, '[data-linha="contatos"] [data-alterar-area]');
+    await clicar(wrapper, '[data-nivel="view"]');
+    await clicar(wrapper, '[data-botao-grande]');
+    await clicar(wrapper, '[data-botao-grande]');
+    await clicar(wrapper, '[data-botao-grande]');
+
+    const { permissions } = alterar.mock.calls[0][1];
+    expect(permissions).not.toContain('contact_manage');
+    expect(permissions).toEqual(
+      expect.arrayContaining(['insurance_view', 'insurance_manage'])
+    );
+  });
 });

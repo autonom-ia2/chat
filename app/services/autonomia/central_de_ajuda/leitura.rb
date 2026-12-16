@@ -1,8 +1,9 @@
 # O que uma pessoa pode ler na Central de Ajuda, a partir do portal "plataforma" que o Publicador mantém.
 #
 # O portal é um só na instalação e mora numa conta qualquer; quem lê é gente de todas as contas. Cada
-# artigo aparece só se a conta de quem lê tem o recurso do `requer` e se o `publico` vale para o papel
-# dela: artigo de administrador (configuração) não aparece para quem só atende.
+# artigo aparece só se a conta de quem lê tem o recurso do `requer`, se a instalação tem o do `depende_de`
+# (Autonomia::ChavesDaInstalacao) e se o `publico` vale para o papel dela: artigo de administrador (configuração) não
+# aparece para quem só atende.
 class Autonomia::CentralDeAjuda::Leitura
   PESOS_DA_BUSCA = { titulo: 5, descricao: 2, conteudo: 1 }.freeze
   LIMITE_DA_BUSCA = 8
@@ -87,7 +88,7 @@ class Autonomia::CentralDeAjuda::Leitura
     meta = central(artigo)
     return false if meta['publico'] == 'admin' && !@administrador
 
-    recurso_liberado?(meta['requer'])
+    ::Autonomia::ChavesDaInstalacao.ligada?(meta['depende_de']) && recurso_liberado?(meta['requer'])
   end
 
   # A conta de um pacote lê o artigo com as palavras dele (#1802). Variante com defeito não derruba a Central:

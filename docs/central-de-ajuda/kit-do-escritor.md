@@ -34,6 +34,7 @@ me_leve_ate_la:           # omita se o artigo não tem uma tela
   rota: profile_settings_index
   destaque: null          # só um valor que existe como `highlight` no guia-produto.md
 requer: null              # recurso que a conta precisa ter; vem do mapa, não invente
+depende_de: cotacao       # só quando a instalação pode desligar a tela: cotacao | agger (Autonomia::ChavesDaInstalacao)
 assuntos: ["01.2-definir-disponibilidade", "01.3-marcar-offline-automaticamente"]
 conferido_em: "2026-09-22"
 evidencias:                # caminho | trecho de CADA fato do texto (#614, #2606)

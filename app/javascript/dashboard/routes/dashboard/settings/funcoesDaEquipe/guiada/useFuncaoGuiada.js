@@ -4,7 +4,10 @@ import { useI18n } from 'vue-i18n';
 import { useAlert } from 'dashboard/composables';
 import { useMapGetter, useStore } from 'dashboard/composables/store';
 import { usePeopleAccess } from 'dashboard/composables/usePeopleAccess';
-import { KEYS_OUTSIDE_MATRIX } from '../../customRoles/permissionMatrix';
+import {
+  KEYS_OUTSIDE_MATRIX,
+  isInstalled,
+} from '../../customRoles/permissionMatrix';
 import { PRONTAS, cartaoPronto } from '../cartaoPronto';
 import { ALTERAR_NOVA, DUPLICAR_NOVA, LISTA_NOVA } from '../listaPelaFlag';
 import { motivoDaTrava } from '../motivoDaTrava';
@@ -28,6 +31,7 @@ export function useFuncaoGuiada() {
   const uiFlags = useMapGetter('customRole/getUIFlags');
   const ligadaNaConta = useMapGetter('accounts/isFeatureEnabledonAccount');
   const accountId = useMapGetter('getCurrentAccountId');
+  const instalacao = useMapGetter('globalConfig/get');
 
   const modo = computed(() => MODO[route.name] || 'criar');
   const idDaFuncao = computed(() => Number(route.params.roleId) || null);
@@ -74,7 +78,9 @@ export function useFuncaoGuiada() {
     pronta.value = chave;
     base.value = nomeDaPronta(chave);
     comecar({
-      chaves: cartaoPronto({ chave }, giver.value).corte,
+      chaves: cartaoPronto({ chave }, giver.value, area =>
+        isInstalled(area, instalacao.value)
+      ).corte,
       nomeNovo: primeiroNomeLivre(base.value, funcoes.value),
       descricaoNova: t(`FUNCOES_EQUIPE.PRONTAS.${chave}.DESCRICAO`),
       proxima: 'ajustes',
