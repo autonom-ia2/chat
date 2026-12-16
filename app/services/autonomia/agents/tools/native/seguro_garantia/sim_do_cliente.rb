@@ -1,9 +1,11 @@
 # O "SIM" DO CLIENTE À EMISSÃO (#3967): a emissão não se desfaz, então não basta o modelo dizer que ele confirmou. Na conversa por
 # texto, a última mensagem que o modelo leu precisa ser de depois da minuta, e nenhuma pode ter chegado desde então: pode ser
-# "espere". Na ligação não há mensagem, e vale o que o modelo ouviu; a ligação fica no registro.
+# "espere". Na ligação vale o que o modelo ouviu, e a ligação fica no registro; o que ele escrever no WhatsApp depois que a ferramenta
+# começou também segura a emissão.
 class Autonomia::Agents::Tools::Native::SeguroGarantia::SimDoCliente
   def initialize(delivery)
     @delivery = delivery
+    @desde = origem || recebidas.maximum(:id).to_i
   end
 
   def depois_de?(minuta)
@@ -16,10 +18,8 @@ class Autonomia::Agents::Tools::Native::SeguroGarantia::SimDoCliente
   # Chegou mensagem que o modelo ainda não leu? Com a leitura do turno, ela vai ao modelo na volta, e a chamada seguinte não
   # para por ela; sem a leitura, quem responde é o turno dela.
   def mensagem_nova?
-    return false if origem.nil?
-
     @delivery.leitura&.ler_agora
-    novas = recebidas - @delivery.ja_avisadas
+    novas = recebidas.where('id > ?', @desde).reorder(:id).pluck(:id) - @delivery.ja_avisadas
     @delivery.ja_avisadas.concat(novas & @delivery.lidas_no_turno)
     novas.any?
   end
@@ -38,6 +38,6 @@ class Autonomia::Agents::Tools::Native::SeguroGarantia::SimDoCliente
   # Sem o cartão da ligação da API oficial, que não é fala do cliente.
   def recebidas
     mensagens = @delivery.conversation.messages.sem_importadas.chat.incoming
-    ::Crm::Ai::Ligacoes.sem_cartoes(mensagens).where('id > ?', origem).reorder(:id).pluck(:id)
+    ::Crm::Ai::Ligacoes.sem_cartoes(mensagens)
   end
 end

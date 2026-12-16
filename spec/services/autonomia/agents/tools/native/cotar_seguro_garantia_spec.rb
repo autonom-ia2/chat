@@ -212,6 +212,14 @@ RSpec.describe Autonomia::Agents::Tools::Native::CotarSeguroGarantia do
       expect(agente.acesso_da_seguradora.reload).to have_attributes(estado: 'recusado', motivo: 'acesso_recusado')
       expect(notas.sole).to include('Akad recusou o login')
     end
+
+    it 'o login entra e a Akad não deixa cotar: a nota diz o que pedir a ela, e o acesso continua conferido', :aggregate_failures do
+      stub_akad(cotacao: 403)
+
+      expect(cotar).to eq(described_class::Falhas::TEXTO_PASSAR)
+      expect(agente.acesso_da_seguradora.reload).to be_ok
+      expect(notas.sole).to include('Peça à Akad para liberar')
+    end
   end
 
   describe 'conferir a empresa' do
@@ -289,6 +297,12 @@ RSpec.describe Autonomia::Agents::Tools::Native::CotarSeguroGarantia do
                 licitacao(modalidade: 'executante', tipo_de_contrato: 'servico', cobertura_trabalhista: false), licitacao(outra_garantia: 'lote 2')]
 
       expect(outras.map { |argumentos| chave(argumentos) }.uniq.size).to eq(5)
+    end
+
+    it 'a outra garantia do mesmo documento é reconhecida como irmã da primeira' do
+      do_documento = Autonomia::Agents::Tools::Native::SeguroGarantia::ChavesDaGarantia.method(:do_documento)
+
+      expect(do_documento.call(chave(licitacao(outra_garantia: 'lote 2')))).to eq(chave(licitacao))
     end
   end
 end

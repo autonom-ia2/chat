@@ -158,6 +158,15 @@ RSpec.describe Autonomia::Agents::Contratados::VarreduraDaGarantiaJob, type: :jo
     expect(arquivos).to eq(%w[boleto-1-de-2-vence-01-02-2030.pdf])
   end
 
+  it 'a lista mistura garantias: nenhum boleto sai, para não ir o de outro cliente' do
+    emissao
+    stub_documentos(boletos: akad_fixture('boletos') + akad_fixture('boletos'))
+
+    varrer
+
+    expect(arquivos).to eq(%w[apolice-seguro-garantia.pdf])
+  end
+
   it 'um dia depois, e a nota falhou: a próxima rodada tenta de novo', :aggregate_failures do
     alvo = emissao(tentada_em: 25.hours.ago)
     allow(Autonomia::Insurance::NotaNaHora).to receive(:postar).and_return(nil)
@@ -207,6 +216,19 @@ RSpec.describe Autonomia::Agents::Contratados::VarreduraDaGarantiaJob, type: :jo
 
       expect(alvo.reload).to have_attributes(estado: 'emitida', certificado: AkadGarantia::CERTIFICADO, erro: nil)
       expect(arquivos.size).to eq(2)
+    end
+
+    it 'cotada dias antes: acha também pela data da cotação' do
+      alvo = emissao(estado: 'incerta', certificado: nil)
+      alvo.cotacao.update!(created_at: 6.days.ago)
+      stub_lista(cotada.merge(identifier: 'outra'))
+      stub_request(:get, "#{AkadGarantia::API}/quotation/api/quotation/all-limited")
+        .with(query: hash_including('startDate' => '2026-12-09', 'endDate' => '2026-12-17'))
+        .to_return(status: 200, body: { data: [cotada.merge(status: 5, certificateNumber: AkadGarantia::CERTIFICADO)] }.to_json)
+
+      varrer
+
+      expect(alvo.reload.estado).to eq('emitida')
     end
 
     it 'a que parou no meio da emissão também é conferida' do

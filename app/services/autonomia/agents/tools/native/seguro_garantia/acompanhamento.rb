@@ -42,12 +42,23 @@ class Autonomia::Agents::Tools::Native::SeguroGarantia::Acompanhamento
   # Um UPDATE condicionado ao estado: a emissão que respondeu nesse meio-tempo não é sobrescrita.
   def confirmar
     proposta = @emissao.proposta
-    certificado = cliente.certificado_da_cotacao(proposta['identificador'], operacao: proposta['operacao'], dia: @emissao.tentada_em.to_date)
+    certificado = procurar(proposta)
     return if certificado.nil?
 
     Registro.where(id: @emissao.id, estado: [Registro::EMITINDO, Registro::INCERTA])
             .update_all(estado: Registro::EMITIDA, certificado: certificado, erro: nil, updated_at: Time.current) # rubocop:disable Rails/SkipsModelValidations
     @emissao.reload
+  end
+
+  # Primeiro no dia da emissão. Quem aceitou dias depois de cotar pode estar na lista pelo dia da cotação.
+  def procurar(proposta)
+    emitida_em = @emissao.tentada_em.to_date
+    cotada_em = @emissao.cotacao.created_at.to_date
+    [emitida_em, cotada_em].uniq.each do |desde|
+      certificado = cliente.certificado_da_cotacao(proposta['identificador'], operacao: proposta['operacao'], desde: desde, ate: emitida_em)
+      return certificado if certificado
+    end
+    nil
   end
 
   # `avisada_em` só depois de a nota existir: se ela falhar, a próxima passada tenta de novo. A nota não se repete (`NotaNaHora`).
