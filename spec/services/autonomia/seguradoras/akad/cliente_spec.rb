@@ -249,6 +249,14 @@ RSpec.describe Autonomia::Seguradoras::Akad::Cliente do
       expect(Array.new(6) { erro_de { cliente.emitir(dados, parcelas: 1) }.pode_ter_feito? }).to eq([true] * 6)
     end
 
+    it 'erro interno da Akad embrulhado em 400: pode ter emitido' do
+      stub_request(:post, emissao_url).to_return(status: 400, body: { errors: [{ type: 'internal_error', code: 0, field: 'X' }] }.to_json)
+
+      erro = erro_de { cliente.emitir(dados, parcelas: 1) }
+
+      expect([erro.codigo, erro.pode_ter_feito?]).to eq(['pedido_invalido', true])
+    end
+
     it 'a conexão nem abriu: não emitiu' do
       dados
       allow(Net::HTTP).to receive(:new).and_wrap_original do |original, *args|
@@ -268,12 +276,14 @@ RSpec.describe Autonomia::Seguradoras::Akad::Cliente do
       expect(erro_de { cliente.propor(dados, email: 'cliente@exemplo.test') }.codigo).to eq('pedido_invalido')
     end
 
-    it 'Bearer guardado e recusado na emissão: não repete' do
+    it 'Bearer guardado e recusado na emissão: não repete, e o próximo pedido entra de novo', :aggregate_failures do
       dados
       pedido = stub_request(:post, emissao_url).to_return(status: 401)
 
       expect(erro_de { novo_cliente.emitir(dados, parcelas: 1) }.codigo).to eq('sem_permissao')
       expect(pedido).to have_been_requested.once
+      stub_login('novo')
+      expect(novo_cliente.entrar).to eq('novo')
     end
 
     it 'o login falhou antes da emissão: não emitiu', :aggregate_failures do
@@ -289,7 +299,8 @@ RSpec.describe Autonomia::Seguradoras::Akad::Cliente do
       pedido = stub_request(:post, emissao_url)
       pessoa = dados.merge('segurado' => dados['segurado'].merge('identity' => '000.000.001-91'))
 
-      [pessoa, dados.merge('corretor' => nil), dados.except('operacao')].zip(%w[segurado corretor operacao]).each do |incompleto, parte|
+      expect(erro_de { cliente.emitir(pessoa, parcelas: 1) }.codigo).to eq('pessoa_fisica')
+      [dados.merge('corretor' => nil), dados.except('operacao')].zip(%w[corretor operacao]).each do |incompleto, parte|
         erro = erro_de { cliente.emitir(incompleto, parcelas: 1) }
         expect([erro.codigo, erro.campos]).to eq(['pedido_invalido', [parte]])
       end

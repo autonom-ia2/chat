@@ -159,12 +159,15 @@ class Autonomia::Seguradoras::Akad::Requisicao
   end
 
   # O 4xx de pedido inválido, decidido pelo campo e pelo código que a Akad aponta, nunca pelo texto da mensagem. O 409 e o
-  # 4xx sem motivo legível não provam que nada foi feito.
+  # 4xx sem motivo legível não provam que nada foi feito. Na emissão, nem o motivo desconhecido prova: a Akad também manda
+  # erro interno dela como 400 com `errors` preenchido.
   def recusa(nome, status, texto)
     erros = corpo_do(texto)['errors']
     erros = erros.is_a?(Array) ? erros.grep(Hash) : []
-    Erro.new(codigo_da_recusa(nome, erros), campos: erros.filter_map { |erro| erro['field'].presence },
-                                            pode_ter_feito: status == CONFLITO || erros.empty?)
+    codigo = codigo_da_recusa(nome, erros)
+    desconhecido = nome == :emitir && codigo == Codigos::PEDIDO_INVALIDO
+    Erro.new(codigo, campos: erros.filter_map { |erro| erro['field'].presence },
+                     pode_ter_feito: status == CONFLITO || erros.empty? || desconhecido)
   end
 
   # O código 14 só foi visto na emissão; em outra chamada ele pode querer dizer outra coisa.

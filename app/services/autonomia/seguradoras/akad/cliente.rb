@@ -95,6 +95,9 @@ class Autonomia::Seguradoras::Akad::Cliente
     corpo = PedidoDeEmissao.emissao(dados, parcelas)
     entrar if @bearer.nil?
     Recortes.certificado!(@requisicao.pedir(:emitir, :post, EMISSAO, @bearer, { corpo: corpo, tipo: Requisicao::JSON_V2 }))
+  rescue Erro => e
+    esquecer_bearer if e.codigo == Codigos::SEM_PERMISSAO
+    raise
   end
 
   # -> `{ 'numero', 'situacao', 'arquivo' }` ou nil (`Recortes.apolice`).
@@ -127,9 +130,14 @@ class Autonomia::Seguradoras::Akad::Cliente
   rescue Erro => e
     raise unless e.codigo == Codigos::SEM_PERMISSAO && @bearer_do_cache
 
-    Rails.cache.delete(chave_do_bearer)
+    esquecer_bearer
     entrar
     @requisicao.pedir(nome, metodo, caminho, @bearer, opcoes)
+  end
+
+  def esquecer_bearer
+    Rails.cache.delete(chave_do_bearer)
+    @bearer = nil
   end
 
   # Só letras maiúsculas e dígitos: desde julho de 2026 a Receita emite CNPJ com letras. A empresa de teste da Akad em

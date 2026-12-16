@@ -73,8 +73,8 @@ module Autonomia::Seguradoras::Akad::Recortes
     corpo['success'] == true && corpo['url'].present? ? corpo['url'] : indisponivel!
   end
 
-  # -> o número do certificado, que identifica a garantia emitida. O 2xx sem ele pode ter emitido: quem chama confere, nunca
-  # emite de novo.
+  # -> o número do certificado, que identifica a garantia emitida. O 2xx sem ele pode ter emitido: a equipe confere, e
+  # ninguém emite de novo.
   def certificado!(corpo)
     numero = corpo.is_a?(Hash) ? corpo['certificateNumber'] : nil
     return numero if numero.is_a?(String) && numero.present?

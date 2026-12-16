@@ -33,7 +33,8 @@ module Autonomia::Seguradoras::Akad::PedidoDeEmissao
 
   def segurado!(dados)
     segurado = parte!(dados, 'segurado')
-    recusar!('segurado') if segurado['identity'].to_s.upcase.delete('^A-Z0-9').length <= CPF
+    pessoa_fisica = segurado['identity'].to_s.upcase.delete('^A-Z0-9').length <= CPF
+    recusar!('segurado', Autonomia::Seguradoras::Akad::Codigos::PESSOA_FISICA) if pessoa_fisica
 
     segurado.merge(SEM_MOTORISTA)
   end
@@ -42,7 +43,7 @@ module Autonomia::Seguradoras::Akad::PedidoDeEmissao
     dados[nome].presence || recusar!(nome)
   end
 
-  def recusar!(nome)
-    raise Autonomia::Seguradoras::Akad::Erro.new(Autonomia::Seguradoras::Akad::Codigos::PEDIDO_INVALIDO, campos: [nome])
+  def recusar!(nome, codigo = Autonomia::Seguradoras::Akad::Codigos::PEDIDO_INVALIDO)
+    raise Autonomia::Seguradoras::Akad::Erro.new(codigo, campos: [nome])
   end
 end
