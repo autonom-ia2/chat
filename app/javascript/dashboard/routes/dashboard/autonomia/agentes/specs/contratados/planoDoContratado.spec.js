@@ -12,6 +12,7 @@ import {
   mostraFaixa,
   precoDoPlano,
   okAntesDaSenha,
+  testeGratis,
 } from '../../utils/planoDoContratado';
 
 // #3719: a página do admin monta a confirmação da cobrança (o Dialog lê a direção do texto na store).
@@ -1012,5 +1013,42 @@ describe('ContratadoCartao with the price (#3270)', () => {
     comProprio(traduz, soNoIngles, 'PROSPECCAO')(chave);
 
     expect(traduz).toHaveBeenCalledWith(dele);
+  });
+});
+
+// #3947 — o botão da página do modelo fala de teste só com dias grátis pela frente; os dias vêm do plano.
+describe('testeGratis (#3947)', () => {
+  it('offers the whole free days to whoever has not started them', () => {
+    expect(testeGratis(plano())).toEqual({ dias: 7 });
+    expect(testeGratis(plano({ dias_gratis: 14, dias_restantes: 14 }))).toEqual(
+      { dias: 14 }
+    );
+    expect(t('AGENTS.CONTRATADOS.TESTAR.BOTAO', { dias: 7 }, 7)).toBe(
+      'Testar grátis por 7 dias'
+    );
+    expect(t('AGENTS.CONTRATADOS.TESTAR.BOTAO', { dias: 1 }, 1)).toBe(
+      'Testar grátis por 1 dia'
+    );
+  });
+
+  it('drops the number once the free days started: hiring again does not restart them', () => {
+    expect(testeGratis(plano({ dias_restantes: 3 }))).toEqual({ dias: null });
+    expect(testeGratis(plano({ dias_restantes: 0 }))).toEqual({ dias: null });
+  });
+
+  it('is off without free days ahead: paused, paying, released, no free days or no plan', () => {
+    expect(
+      testeGratis(plano({ situacao: 'pausado', dias_restantes: null }))
+    ).toBeNull();
+    expect(
+      testeGratis(plano({ situacao: 'pagando', dias_restantes: null }))
+    ).toBeNull();
+    expect(
+      testeGratis(plano({ situacao: 'liberado', dias_restantes: null }))
+    ).toBeNull();
+    expect(
+      testeGratis(plano({ dias_gratis: 0, dias_restantes: 0 }))
+    ).toBeNull();
+    expect(testeGratis(null)).toBeNull();
   });
 });

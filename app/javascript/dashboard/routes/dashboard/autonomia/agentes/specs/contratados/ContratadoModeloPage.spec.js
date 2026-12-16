@@ -433,6 +433,95 @@ describe('ContratadoModeloPage (#3211)', () => {
     wrapper.unmount();
   });
 
+  // #3947: com dias grátis pela frente, o botão e o formulário falam de teste; sem eles, segue "Contratar".
+  const comPlano = extra =>
+    api.lista.mockResolvedValue({
+      data: {
+        modelos: [UNIVERSAL],
+        falta_chave_de_ia: false,
+        planos: { [UNIVERSAL]: { ...PLANO, ...extra } },
+      },
+    });
+  const rotulo = seletor => no(seletor).textContent.trim();
+
+  it('offers the free trial, not "Contratar", while the free days are ahead', async () => {
+    const wrapper = await montar();
+
+    expect(rotulo('[data-contratar]')).toBe('AGENTS.CONTRATADOS.TESTAR.BOTAO');
+    expect(rotulo('[data-contratar-celular]')).toBe(
+      'AGENTS.CONTRATADOS.TESTAR.BOTAO'
+    );
+    await abrirFormulario(wrapper);
+    expect(document.body.textContent).toContain(
+      'AGENTS.CONTRATADOS.TESTAR.TITULO'
+    );
+    expect(document.body.textContent).not.toContain(
+      'AGENTS.CONTRATADOS.CONTRATAR.TITULO'
+    );
+    expect(rotulo('[data-contratar-enviar]')).toBe(
+      'AGENTS.CONTRATADOS.TESTAR.ENVIAR'
+    );
+    wrapper.unmount();
+  });
+
+  it('keeps the trial without the number once the free days started', async () => {
+    comPlano({ dias_restantes: 3 });
+    const wrapper = await montar();
+
+    expect(rotulo('[data-contratar]')).toBe(
+      'AGENTS.CONTRATADOS.TESTAR.BOTAO_JA_COMECOU'
+    );
+    await abrirFormulario(wrapper);
+    expect(rotulo('[data-contratar-enviar]')).toBe(
+      'AGENTS.CONTRATADOS.TESTAR.ENVIAR'
+    );
+    wrapper.unmount();
+  });
+
+  it.each([
+    ['paused', { situacao: 'pausado', dias_restantes: null }],
+    ['paying', { situacao: 'pagando', dias_restantes: null }],
+    ['released', { situacao: 'liberado', dias_restantes: null }],
+    ['a model without free days', { dias_gratis: 0, dias_restantes: 0 }],
+  ])('says "Contratar" when %s', async (_caso, extra) => {
+    comPlano(extra);
+    const wrapper = await montar();
+
+    expect(rotulo('[data-contratar]')).toBe(
+      'AGENTS.CONTRATADOS.MODELO.CONTRATAR'
+    );
+    expect(rotulo('[data-contratar-celular]')).toBe(
+      'AGENTS.CONTRATADOS.MODELO.CONTRATAR'
+    );
+    await abrirFormulario(wrapper);
+    expect(document.body.textContent).toContain(
+      'AGENTS.CONTRATADOS.CONTRATAR.TITULO'
+    );
+    expect(rotulo('[data-contratar-enviar]')).toBe(
+      'AGENTS.CONTRATADOS.CONTRATAR.ENVIAR'
+    );
+    wrapper.unmount();
+  });
+
+  it('holds the button while the price reads, so its text does not change on screen', async () => {
+    api.lista.mockReturnValue(new Promise(() => {}));
+    const wrapper = mount(ContratadoModeloPage, {
+      attachTo: document.body,
+      props: { modelo: UNIVERSAL },
+    });
+    await nextTick();
+
+    const botao = no('[data-contratar]');
+    expect(botao.getAttribute('aria-busy')).toBe('true');
+    expect(botao.textContent).toContain(
+      'AGENTS.CONTRATADOS.PLANO.PRECO_CARREGANDO'
+    );
+    await wrapper.get('[data-contratar]').trigger('click');
+    await flushPromises();
+    expect(no('[data-contratar-enviar]')).toBeNull();
+    wrapper.unmount();
+  });
+
   it('does not offer "Contratar" for a model the screen does not know', async () => {
     const wrapper = await montar('outro_modelo');
 

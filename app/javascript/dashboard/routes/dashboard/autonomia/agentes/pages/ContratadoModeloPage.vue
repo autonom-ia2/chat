@@ -12,7 +12,11 @@ import CelularConversa from '../components/CelularConversa.vue';
 import DadosDaCorretoraForm from '../components/DadosDaCorretoraForm.vue';
 import { MODELOS_CONTRATADOS, descritorDe } from '../constants/contratados';
 import { erroDoContratado } from '../utils/contratado';
-import { iconeDoPreco, linhaDoPreco } from '../utils/planoDoContratado';
+import {
+  iconeDoPreco,
+  linhaDoPreco,
+  testeGratis,
+} from '../utils/planoDoContratado';
 import { GAVETA } from '../utils/pagina';
 
 // #3211 (Tarefa 27) — a página de um agente pronto que a corretora contrata (rota autonomia_contratado_modelo;
@@ -29,6 +33,9 @@ import { GAVETA } from '../utils/pagina';
 // vai pagar.
 // #3273: os textos do modelo (`MODELO.*`) vêm do prefixo do descritor dele, com os mesmos sufixos para todo modelo. Só o
 // "Voltar" fica fixo, porque aparece também para o modelo que a tela não conhece (sem descritor).
+// #3947: com dias grátis pela frente, "Contratar" vira "Testar grátis por 7 dias" (os dias vêm do plano), e o formulário
+// diz "Começar o teste grátis" e "Começar o teste". Sem eles, segue "Contratar". Enquanto o preço carrega, o botão
+// espera, para não trocar de texto na frente da pessoa.
 const props = defineProps({
   modelo: { type: String, required: true },
 });
@@ -67,6 +74,28 @@ const lendo = computed(() => leitura.value === LEITURA.LENDO);
 const precoFalhou = computed(() => leitura.value === LEITURA.FALHOU);
 const naoPodeContratar = computed(
   () => faltaChaveDeIa.value || precoFalhou.value
+);
+
+const teste = computed(() => testeGratis(plano.value));
+const rotuloDoBotao = computed(() => {
+  if (!teste.value) return tModelo('CONTRATAR');
+  const { dias } = teste.value;
+  return dias
+    ? t('AGENTS.CONTRATADOS.TESTAR.BOTAO', { dias }, dias)
+    : t('AGENTS.CONTRATADOS.TESTAR.BOTAO_JA_COMECOU');
+});
+const textos = computed(() =>
+  teste.value
+    ? {
+        titulo: t('AGENTS.CONTRATADOS.TESTAR.TITULO'),
+        enviar: t('AGENTS.CONTRATADOS.TESTAR.ENVIAR'),
+        enviando: t('AGENTS.CONTRATADOS.TESTAR.ENVIANDO'),
+      }
+    : {
+        titulo: t('AGENTS.CONTRATADOS.CONTRATAR.TITULO'),
+        enviar: t('AGENTS.CONTRATADOS.CONTRATAR.ENVIAR'),
+        enviando: t('AGENTS.CONTRATADOS.CONTRATAR.ENVIANDO'),
+      }
 );
 
 // A conta vem da rota atual (o roteador repete o `accountId` na rota pelo nome).
@@ -143,7 +172,7 @@ const conversa = computed(() => {
 const voltar = () => router.push({ name: 'autonomia_agents_builder' });
 
 const abrir = () => {
-  if (naoPodeContratar.value) return;
+  if (naoPodeContratar.value || lendo.value) return;
   erro.value = null;
   aberto.value = true;
 };
@@ -261,9 +290,13 @@ const contratar = async campos => {
               tamanho="xl"
               class="w-full md:w-auto"
               :desabilitado="naoPodeContratar"
+              :carregando="lendo"
+              :rotulo-carregando="
+                t('AGENTS.CONTRATADOS.PLANO.PRECO_CARREGANDO')
+              "
               @click="abrir"
             >
-              {{ tModelo('CONTRATAR') }}
+              {{ rotuloDoBotao }}
             </AgenteBotao>
           </template>
         </AgentesHeroi>
@@ -345,22 +378,25 @@ const contratar = async campos => {
           bloco
           class="md:hidden"
           :desabilitado="naoPodeContratar"
+          :carregando="lendo"
+          :rotulo-carregando="t('AGENTS.CONTRATADOS.PLANO.PRECO_CARREGANDO')"
           @click="abrir"
         >
-          {{ tModelo('CONTRATAR') }}
+          {{ rotuloDoBotao }}
         </AgenteBotao>
       </template>
     </div>
 
     <AgenteGaveta
       v-if="aberto"
-      :titulo="t('AGENTS.CONTRATADOS.CONTRATAR.TITULO')"
+      :titulo="textos.titulo"
       :pode-fechar="podeFechar"
       @fechar="fechar"
     >
       <DadosDaCorretoraForm
         ref="formulario"
         modo="contratar"
+        :acao="textos.enviar"
         :ocupado="enviando"
         :erro="erro"
         @enviar="contratar"
@@ -371,10 +407,10 @@ const contratar = async campos => {
           tamanho="xl"
           bloco
           :carregando="enviando"
-          :rotulo-carregando="t('AGENTS.CONTRATADOS.CONTRATAR.ENVIANDO')"
+          :rotulo-carregando="textos.enviando"
           @click="formulario?.enviar()"
         >
-          {{ t('AGENTS.CONTRATADOS.CONTRATAR.ENVIAR') }}
+          {{ textos.enviar }}
         </AgenteBotao>
       </template>
     </AgenteGaveta>

@@ -4893,6 +4893,13 @@
           "CONTADOR": "{atual} de {maximo}"
         }
       },
+      "TESTAR": {
+        "BOTAO": "Testar grátis por 1 dia | Testar grátis por {dias} dias",
+        "BOTAO_JA_COMECOU": "Testar grátis",
+        "TITULO": "Começar o teste grátis",
+        "ENVIAR": "Começar o teste",
+        "ENVIANDO": "Começando…"
+      },
       "ERRO": {
         "MARCADOR": "Este texto tem um código reservado (um trecho com $). Tire esse trecho e tente de novo.",
         "INDISPONIVEL": "Este agente pronto não está disponível para esta conta agora. Fale com o suporte da Autonom.ia.",

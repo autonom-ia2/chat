@@ -4893,6 +4893,13 @@
           "CONTADOR": "{atual} of {maximo}"
         }
       },
+      "TESTAR": {
+        "BOTAO": "Try free for 1 day | Try free for {dias} days",
+        "BOTAO_JA_COMECOU": "Try free",
+        "TITULO": "Start the free trial",
+        "ENVIAR": "Start the trial",
+        "ENVIANDO": "Starting…"
+      },
       "ERRO": {
         "MARCADOR": "This text has a reserved code (a piece of text with $). Remove that part and try again.",
         "INDISPONIVEL": "This ready-made agent is not available for this account right now. Contact Autonom.ia support.",

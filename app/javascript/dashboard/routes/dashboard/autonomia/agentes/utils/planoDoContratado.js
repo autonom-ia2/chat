@@ -64,6 +64,17 @@ export const linhaDoPreco = (t, plano, locale) => {
   return t('AGENTS.CONTRATADOS.PLANO.PRECO_COM_GRATIS', { dias, preco }, dias);
 };
 
+// #3947 — o teste grátis na página do modelo: o botão diz "Testar grátis" em vez de "Contratar" quando há dias grátis
+// pela frente. null sem eles: pausado ou pagando (já usados), liberado, modelo sem dias grátis ou sem plano; aí o botão
+// segue "Contratar", e o valor fica para o fim do teste, com a faixa e o "OK, quero continuar". `dias`: os dias inteiros
+// do modelo para quem ainda não começou; null para quem já começou, porque contratar de novo não reinicia os dias.
+export const testeGratis = plano => {
+  if (plano?.situacao !== SITUACAO.GRATIS || !(plano.dias_gratis > 0)) {
+    return null;
+  }
+  return { dias: comecouOsDiasGratis(plano) ? null : plano.dias_gratis };
+};
+
 // O ícone da linha do preço: o presente (o mesmo da faixa) quando há dias grátis; a etiqueta quando é só o preço.
 export const iconeDoPreco = plano =>
   plano && !semGratis(plano) ? ICONE_GRATIS : ICONE_PRECO;
