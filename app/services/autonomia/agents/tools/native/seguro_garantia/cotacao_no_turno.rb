@@ -73,9 +73,10 @@ module Autonomia::Agents::Tools::Native::SeguroGarantia::CotacaoNoTurno
 
     return { situacao: 'em_conferencia' } unless emissao.estado == Emissao::EMITIDA
 
-    chegaram = emissao.saidas.select { |_documento, estado| estado == :saiu }.keys
+    saidas = emissao.saidas
+    chegaram = saidas.select { |_documento, estado| estado == :saiu }.keys
     { situacao: 'emitida', certificado: emissao.certificado, apolice_na_conversa: chegaram.include?(Emissao::APOLICE),
-      boletos_na_conversa: chegaram - [Emissao::APOLICE] }
+      boletos_na_conversa: chegaram - [Emissao::APOLICE], equipe_vai_mandar: (true if saidas.value?(:com_a_equipe)) }.compact
   end
 
   # Só a desta conversa: a mesma garantia emitida noutra não é contada a quem fala nesta. Em `preparando`, nada foi emitido.

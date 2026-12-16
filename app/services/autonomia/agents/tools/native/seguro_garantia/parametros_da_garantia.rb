@@ -30,7 +30,7 @@ module Autonomia::Agents::Tools::Native::SeguroGarantia::ParametrosDaGarantia
     opcional('recurso', 'string', 'Só no recursal: qual é o recurso.', enum: PedidoDeGarantia::RECURSOS),
     opcional('tribunal', 'string', 'Só no recursal: o tribunal ou a vara, com a cidade e o estado.'),
     opcional('anos', 'integer', 'Só no recursal: 3, 4 ou 5 anos. Sem pedido do cliente, null (vale 3).'),
-    opcional('outra_garantia', 'string', 'Só quando já foi emitida uma garantia para este mesmo número e o cliente quer OUTRA além ' \
-                                         'dela: o que a diferencia (lote 2, aditivo 1). Senão, null.')
+    opcional('outra_garantia', 'string', 'Só quando há mais de uma garantia para este mesmo número: o que diferencia esta (lote 2, ' \
+                                         'aditivo 1), igual em todas as cotações dela. Com uma só, null.')
   ].freeze
 end

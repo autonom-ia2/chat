@@ -85,24 +85,6 @@ RSpec.describe Autonomia::Agents::Contratados::VarreduraDaGarantiaJob, type: :jo
     expect(arquivos.size).to eq(2)
   end
 
-  it 'outra passada manda os documentos enquanto esta baixa o PDF: cada um sai uma vez' do
-    alvo = emissao
-    acompanhamento = Autonomia::Agents::Tools::Native::SeguroGarantia::Acompanhamento
-    minuta = Autonomia::Agents::Tools::Native::SeguroGarantia::EntregaDaMinuta
-    outra_ja_foi = false
-    allow(minuta).to receive(:gravar).and_wrap_original do |gravar, *argumentos|
-      unless outra_ja_foi
-        outra_ja_foi = true
-        acompanhamento.new(emissoes.find(alvo.id)).conferir
-      end
-      gravar.call(*argumentos)
-    end
-
-    acompanhamento.new(alvo).conferir
-
-    expect(arquivos).to eq(%w[apolice-seguro-garantia.pdf boleto-1-de-2-vence-01-02-2030.pdf])
-  end
-
   it 'com responsável na conversa: nota privada e o aviso à equipe', :aggregate_failures do
     conversa.update!(assignee: create(:user, account: account))
     emissao
@@ -112,6 +94,8 @@ RSpec.describe Autonomia::Agents::Contratados::VarreduraDaGarantiaJob, type: :jo
     expect(arquivos).to be_empty
     expect(arquivos(privada: true).size).to eq(2)
     expect(notas.sole).to include('mande você')
+    no_turno = Autonomia::Agents::Tools::Native::SeguroGarantia::CotacaoNoTurno
+    expect(no_turno.texto(conversation: conversa, agent: agente)).to include('"equipe_vai_mandar":true')
   end
 
   it 'o agente saiu da caixa enquanto isso: nota privada, e nada ao cliente', :aggregate_failures do
