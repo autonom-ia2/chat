@@ -71,6 +71,33 @@ RSpec.describe Crm::MetaAds::AdImages do
     expect(second).not_to have_been_requested
   end
 
+  it 'limite de uso numa miniatura pausa a conta e para de pedir as outras' do
+    allow(Rails.logger).to receive(:warn)
+    stub_ads([ad('120254710067050416', { id: '9002' }), ad('120254710067050417', { id: '9003' })])
+    stub_request(:get, meta_graph_url('9002')).with(query: hash_including('fields' => 'thumbnail_url'))
+                                              .to_return(status: 400, body: meta_graph_error(17, 'Limite').to_json,
+                                                         headers: { 'Content-Type' => 'application/json' })
+    second = stub_video('9003', url: 'https://scontent/v2.jpg')
+
+    expect(described_class.new(connection).refresh!).to eq(0)
+    expect(second).not_to have_been_requested
+    expect(Crm::MetaAds::Insights::Usage.paused?(connection.ad_account_id)).to be(true)
+  ensure
+    Redis::Alfred.delete(Crm::MetaAds::Insights::Usage.key(connection.ad_account_id))
+  end
+
+  it 'only_missing: o limite de vídeos fica para o anúncio sem imagem (#3963)' do
+    stub_const("#{described_class}::MAX_VIDEO_THUMBNAILS", 1)
+    known_ad('120254710067050416')
+    stub_ads([ad('120254710067050416', { id: '9002' }), ad('120254710067050417', { id: '9003' })])
+    known = stub_video('9002', url: 'https://scontent/v1.jpg')
+    stub_video('9003', url: 'https://scontent/v2.jpg')
+
+    expect(described_class.new(connection, only_missing: true).refresh!).to eq(1)
+    expect(known).not_to have_been_requested
+    expect(Crm::MetaAdObject.find_by!(meta_object_id: '120254710067050417').thumbnail_url).to eq('https://scontent/v2.jpg')
+  end
+
   it 'conta de anúncios sem acesso segue a regra da coleta' do
     allow(Rails.logger).to receive(:warn)
     stub_ads([], status: 400)

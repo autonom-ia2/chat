@@ -8,6 +8,9 @@
 # Só escreve o que veio: valor que a Meta não mandou (nome, imagem) mantém o que já estava na linha. A miniatura
 # pequena e a prévia continuam com o NameResolver; por isso esta carga não mexe em `fetched_at`, que diz ao
 # NameResolver que a linha já está completa.
+#
+# `only_missing` (#3963): só os anúncios ainda sem imagem, para o anúncio novo não disputar o limite de vídeos da rodada
+# com os que já têm.
 class Crm::MetaAds::AdImages
   MAX_VIDEO_THUMBNAILS = 30
   KEPT_COLUMNS = %i[name campaign_id adset_id thumbnail_url].freeze
@@ -16,8 +19,9 @@ class Crm::MetaAds::AdImages
       ['object_type = EXCLUDED.object_type', 'updated_at = EXCLUDED.updated_at']).join(', ')
   )
 
-  def initialize(connection)
+  def initialize(connection, only_missing: false)
     @connection = connection
+    @only_missing = only_missing
   end
 
   # Quantos anúncios ficaram com imagem. nil quando a Meta recusou (o motivo vai para Insights::Failure).
@@ -30,7 +34,7 @@ class Crm::MetaAds::AdImages
       return
     end
 
-    records = Array(result.data.to_h['data']).filter_map { |row| record(row) }.uniq { |row| row[:meta_object_id] }
+    records = wanted(Array(result.data.to_h['data'])).filter_map { |row| record(row) }.uniq { |row| row[:meta_object_id] }
     return 0 if records.empty?
 
     # Lote já normalizado aqui; o índice único (conta, objeto) é a garantia de uma linha por anúncio.
@@ -39,6 +43,14 @@ class Crm::MetaAds::AdImages
   end
 
   private
+
+  def wanted(rows)
+    return rows unless @only_missing
+
+    with_image = Crm::MetaAdObject.where(account_id: @connection.account_id, object_type: 'ad').where.not(thumbnail_url: nil)
+                                  .pluck(:meta_object_id).to_set
+    rows.reject { |row| row.is_a?(Hash) && with_image.include?(row['id'].to_s) }
+  end
 
   def record(row)
     return unless row.is_a?(Hash) && Crm::MetaAds::NameResolver.meta_id?(row['id'])
@@ -63,7 +75,11 @@ class Crm::MetaAds::AdImages
 
     @video_calls += 1
     result = client.creative_thumbnail(creative_id)
-    result.ok ? https(result.data.to_h['thumbnail_url']) : nil
+    return https(result.data.to_h['thumbnail_url']) if result.ok
+
+    # Limite de uso: pausa a conta e não pede as outras miniaturas desta rodada.
+    @video_calls = MAX_VIDEO_THUMBNAILS if Crm::MetaAds::Insights::Usage.track!(@connection.ad_account_id, result)
+    nil
   end
 
   def https(value)

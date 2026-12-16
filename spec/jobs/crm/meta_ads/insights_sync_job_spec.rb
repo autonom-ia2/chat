@@ -35,12 +35,14 @@ RSpec.describe Crm::MetaAds::InsightsSyncJob do
     expect(Crm::MetaAds::Insights::Refresh.running?(connection.id)).to be(false)
   end
 
-  it 'pede a imagem do anúncio que a leitura de hoje acabou de trazer (#3963)' do
+  it 'pede a imagem do anúncio que a leitura de hoje acabou de trazer, com a rodada do dia já feita (#3963)' do
+    Crm::MetaAds::AdImagesJob.start(connection)
     stub_meta_insights(ad_account_id, date_preset: 'today', rows: [meta_insights_row(date: Time.zone.today.iso8601, spend: '0.24')])
 
     expect { described_class.perform_now(connection.id, 'today') }
-      .to have_enqueued_job(Crm::MetaAds::AdImagesJob).with(connection.id).exactly(:once)
+      .to have_enqueued_job(Crm::MetaAds::AdImagesJob).with(connection.id, only_missing: true).exactly(:once)
   ensure
+    Redis::Alfred.delete(Crm::MetaAds::AdImagesJob.key(connection.id))
     Redis::Alfred.delete(Crm::MetaAds::AdImagesJob.new_ads_key(connection.id))
   end
 
