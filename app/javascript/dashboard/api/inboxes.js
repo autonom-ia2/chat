@@ -117,6 +117,15 @@ class Inboxes extends CacheEnabledApiClient {
     );
   }
 
+  // #3930: o servidor abre a página do site do canal e diz se o código do chat está lá. Pedir e consultar devolvem `estado`.
+  conferirSite(inboxId) {
+    return axios.post(`${this.url}/${inboxId}/conferencia_do_site`);
+  }
+
+  conferenciaDoSite(inboxId) {
+    return axios.get(`${this.url}/${inboxId}/conferencia_do_site`);
+  }
+
   setCallRecording(inboxId, { recordingEnabled, transcriptionEnabled }) {
     return axios.post(`${this.url}/${inboxId}/set_call_recording`, {
       recording_enabled: recordingEnabled,

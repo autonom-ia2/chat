@@ -27,5 +27,7 @@ export const NOTIFICATION_TYPES_MAPPING = {
   COTACAO_PLANO: ['i-lucide-shield-check', 'text-n-amber-11'],
   // #3912 PR 4 — o último dia grátis ou a pausa das buscas novas da Prospecção.
   PROSPECCAO_PLANO: ['i-lucide-search', 'text-n-amber-11'],
+  // #3931 — o chat do site apareceu no site.
+  SITE_NO_AR: ['i-lucide-circle-check', 'text-n-teal-11'],
   VOICE_CALL_MISSED: ['i-lucide-phone-missed', 'text-n-ruby-11'],
 };

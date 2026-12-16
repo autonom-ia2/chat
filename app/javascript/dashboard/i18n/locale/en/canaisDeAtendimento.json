@@ -1073,7 +1073,8 @@
           "INTRO": "Hi! I need help putting the chat on my website.",
           "SITE": "Website: {site}",
           "MOTIVO": {
-            "NAO_CRIOU": "I couldn't create the website chat (tried more than once)"
+            "NAO_CRIOU": "I couldn't create the website chat (tried more than once)",
+            "NAO_APARECEU": "the code is on the website, but the chat does not show up"
           }
         },
         "CODIGO": {
@@ -1147,11 +1148,48 @@
             "NAO": "No, it's {site}",
             "NAO_SALVOU": "Couldn't change the address right now. Tap Yes, that's it again."
           },
+          "CONFERENCIA": {
+            "CONFERINDO": {
+              "TITULO": "Looking for the code on {site}",
+              "TEXTO": "It takes a few seconds."
+            },
+            "NA_PAGINA": {
+              "TITULO": "The code is already on {site}",
+              "TOPO": "Almost there: open your website",
+              "TOPO_DE_NOVO": "The chat hasn't shown up yet",
+              "APOIO": "The code is already on {site}. The chat still needs to show up.",
+              "TEXTO": "Now open the website, wait for the page to load and come back here.",
+              "TEXTO_DE_NOVO": "If you see the chat button in the corner of the website, you can move on. If you don't, ask our support for help.",
+              "ESPERA_TITULO": "Waiting for the chat to show up on {site}",
+              "ESPERA_TEXTO": "If you have already opened the website, wait a minute. This screen turns green on its own."
+            },
+            "DE_OUTRO_CANAL": {
+              "TOPO": "Now, replace the code on the website",
+              "APOIO": "The chat for {site} is created. The code that is there still needs to be replaced.",
+              "TITULO": "{site} has the code of another chat",
+              "TEXTO": "For the website conversations to reach this channel, the code needs to be replaced. Send the right one: the message already asks them to remove the other.",
+              "TEXTO_EU": "For the website conversations to reach this channel, delete the code that is there, paste this one in its place and publish.",
+              "MANDAR": "Send the right code",
+              "COPIAR": "Copy again",
+              "COPIADO": "Code copied"
+            },
+            "NAO_ACHAMOS": {
+              "TITULO": "We couldn't find the code on {site}",
+              "TEXTO": "They may not have pasted it yet. Ask whoever takes care of the website. If they already did, open the website: sometimes that is the only way the chat shows up for us.",
+              "TEXTO_EU": "Check that you saved and published the website after pasting. Then open the website: sometimes that is the only way the chat shows up for us."
+            },
+            "NAO_ABRIU": {
+              "TITULO": "We couldn't open {site}",
+              "APOIO": "The chat for {site} is created. It still needs to show up on the website.",
+              "TEXTO": "Open the website yourself. If it opens and the chat button is in the corner, all is well: some websites don't let us check from here. If it doesn't open, check the address.",
+              "CONFERIR": "Check the address"
+            }
+          },
           "NAO_APARECEU": {
             "TITULO": "We haven't seen the chat on {site} yet",
             "TEXTO": "Has whoever takes care of the website pasted the code? If not yet, just wait: this screen changes on its own. If they already pasted it, wait a few minutes and open the website again.",
             "TEXTO_EU": "Check that you saved and published the website after pasting the code. Then wait a few minutes and open the website again.",
-            "PERGUNTAR": "Ask whoever takes care of the website",
+            "PERGUNTAR": "Ask if they pasted it",
             "PERGUNTA": "Did you paste the chat code? It hasn't shown up on {site} yet.",
             "ABRIR_DE_NOVO": "Open my website again",
             "VENDO": "Do you see the chat button on your website?",
@@ -1478,6 +1516,7 @@
           "POR_EMAIL": "Send by email",
           "CODIGO_VAI_AQUI": "[the chat code goes here]",
           "VER_A_MENSAGEM": "See the message that goes",
+          "MENSAGEM_OUTRO_CHAT": "Hi! {site} has the code of another chat. Delete that whole code and paste this one in its place, right before {fimDaPagina}, on every page:\n\n{codigo}\n\nThen open the site and check that the {empresa} chat button shows up in the corner. Any questions, just reply.",
           "MENSAGEM_TROCAR": "Hi! The {empresa} chat on {site} has an old code. Delete the chat code that is there today and paste this one in its place, right before {fimDaPagina}, on every page:\n\n{codigo}\n\nIf the old code has a window.chatwootSettings, remove only position, type and launcherTitle from it; the rest can stay. Then open the site and check that the chat button shows up in the corner. Any questions, just reply."
         },
         "APARENCIA": {

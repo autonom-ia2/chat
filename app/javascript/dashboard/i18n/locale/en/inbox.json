@@ -47,6 +47,7 @@
       "IA_DA_CONTA": "Account AI",
       "COTACAO_PLANO": "Quote Agent",
       "PROSPECCAO_PLANO": "Prospecting",
+      "SITE_NO_AR": "Website chat",
       "SNOOZED_UNTIL": "Snoozed for {time}",
       "SNOOZED_ENDS": "Snooze ended",
       "VOICE_CALL_MISSED": "Missed call"

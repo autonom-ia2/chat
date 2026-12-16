@@ -58,4 +58,41 @@ describe Widget::VistoNoSiteJob do
 
     expect(conta).not_to have_received(:update_cache_key)
   end
+
+  # #3931
+  describe 'o aviso de que o chat está no ar' do
+    let(:conta) { web_widget.account }
+    let!(:admin) { create(:user, :administrator, account: conta) }
+    let(:avisos) { Notification.where(notification_type: 'site_no_ar') }
+
+    before do
+      conta.enable_features!('conectar_site_novo')
+      web_widget.update!(website_url: 'https://loja.example.com')
+    end
+
+    it 'sai depois de gravar o sinal do próprio site, uma vez só' do
+      2.times { |vez| gravar(quando: agora + vez.hours) }
+
+      expect(avisos.map(&:user)).to eq([admin])
+      expect(web_widget.site_last_seen_at).to eq(agora + 1.hour)
+    end
+
+    it 'não sai na central de ajuda, mesmo que ela seja uma parte do site' do
+      create(:portal, account: conta, channel_web_widget: web_widget, custom_domain: 'ajuda.loja.example.com')
+      gravar(origem: 'https://ajuda.loja.example.com')
+
+      expect(avisos).to be_empty
+      expect(web_widget.site_aviso_no_ar_em).to be_nil
+    end
+
+    it 'falhou: o sinal já está gravado, e a nova tentativa do job avisa' do
+      allow(Notification).to receive(:create!).and_raise(ActiveRecord::StatementInvalid, 'recusado')
+      expect { gravar }.to raise_error(Widget::AvisoDeChatNoAr::NinguemRecebeu)
+      expect(web_widget.reload.site_last_seen_at).to eq(agora)
+
+      allow(Notification).to receive(:create!).and_call_original
+      gravar
+      expect(avisos.count).to eq(1)
+    end
+  end
 end

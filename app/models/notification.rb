@@ -63,7 +63,9 @@ class Notification < ApplicationRecord
     # #3719 PR 4 — the quote agent's last free day or pause (the actor is the account's `Autonomia::PlanoDeAgente`). In-app only.
     cotacao_plano: 18,
     # #3912 PR 4 — the same for Prospecting: its last free day or the pause of new searches. In-app only.
-    prospeccao_plano: 19
+    prospeccao_plano: 19,
+    # #3931 — the website chat showed up on the client's own site (the actor is the `Channel::WebWidget`). In-app only.
+    site_no_ar: 20
   }.freeze
 
   enum :notification_type, NOTIFICATION_TYPES
@@ -74,6 +76,8 @@ class Notification < ApplicationRecord
   prepend Waha::NotificacaoDaConexao
   # #3719 PR 4 — the same for the quote agent's plan (and Prospecting's, #3912 PR 4).
   prepend Autonomia::NotificacaoDoPlano
+  # #3931 — the same for the website chat that went live.
+  prepend Widget::NotificacaoDoSiteNoAr
 
   before_create :set_last_activity_at
   after_create_commit :process_notification_delivery, :dispatch_create_event

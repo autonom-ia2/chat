@@ -12,6 +12,8 @@ const LIDOS_PELO_ID = [
   'Autonomia::Agents::Agent',
   // #3719 PR 4: o último dia grátis e a pausa do Agente de Cotação (o ator é o plano da conta).
   'Autonomia::PlanoDeAgente',
+  // #3931: o chat do site apareceu no site (o ator é o canal).
+  'Channel::WebWidget',
 ];
 
 export const actions = {
