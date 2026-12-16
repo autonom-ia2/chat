@@ -210,6 +210,15 @@ RSpec.describe Autonomia::Agents::Voz::Instrucao do
             expect(apoio).to include('Não peça confirmação dos dados antes de cotar').or include('não confirme os dados antes')
           end
 
+          # #3965: num teste de voz, o GPT-Live disse ao cliente o preço do exemplo da instrução, sem cotar.
+          it 'sem preço de exemplo para falar: o preço só existe depois que o backend devolve', :aggregate_failures do
+            expect(voz_md).to include('Enquanto o backend não devolver o preço nesta ligação, não existe preço',
+                                      'A exceção é a cotação que já está na conversa')
+            expect(voz_md).to include('com os centavos', 'que não veio do backend nem da cotação que já está na conversa')
+            ['dois mil cento e oitenta e quatro', 'cento e vinte e quatro reais', 'sessenta mil dólares', 'trezentos e setenta e nove',
+             'seiscentos e oitenta e três', 'quinhentos e vinte e quatro'].each { |valor| expect(voz_md).not_to include(valor) }
+          end
+
           it 'a voz nunca pede cartão: o pagamento é só pelo link ou pelo app da seguradora' do
             expect(voz_md).to include('você nunca pede senha nem cartão', pagamento.fetch(modelo),
                                       'Cartão por telefone: por segurança, não passa por aqui')
