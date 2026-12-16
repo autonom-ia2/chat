@@ -17,11 +17,13 @@ module Autonomia::Insurance::Connections::CamadasDaFalha
     { 'last_failure' => falha, 'layers' => de(falha.to_h['layer'], provadas) }
   end
 
-  # Sem classificação (um tempo esgotado, por exemplo), ficam só as que esta checagem provou.
+  # Sem classificação (um tempo esgotado, por exemplo), ficam só as que esta checagem provou. Sem nenhuma, todas "não
+  # conferidas", e nunca `nil`: a tela antiga esconde o painel inteiro quando não há camadas.
   def self.de(camada, provadas)
-    return provadas unless CAMADAS.include?(camada)
+    desta = CAMADAS.index_with('unknown').merge(provadas.is_a?(Hash) ? provadas : {})
+    return desta unless CAMADAS.include?(camada)
 
-    antes = ATE_O_ACESSO.exclude?(camada) && provadas.is_a?(Hash) ? provadas : {}
-    CAMADAS.index_with('unknown').merge(antes, 'runtime' => 'ok', camada => 'failed')
+    desta = CAMADAS.index_with('unknown') if ATE_O_ACESSO.include?(camada)
+    desta.merge('runtime' => 'ok', camada => 'failed')
   end
 end

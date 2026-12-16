@@ -42,6 +42,7 @@ const ROTULO_DA_CAUSA = ['sem_conexao', 'senha', 'vagas', 'recusou'];
 const textoDoAlem = (conexao, pausado) => {
   const quando = pausado ? 'PAUSA' : 'SEM_CANAL';
   if (SENHA.includes(conexao)) return `SENHA_${quando}`;
+  if (conexao === 'bloqueado') return `BLOQUEADO_${quando}`;
   if (PRECISA_DE_ACAO.includes(conexao)) return `ACAO_${quando}`;
   return pausado ? 'CONEXAO_PAUSA' : 'CONEXAO_SEM_CANAL';
 };

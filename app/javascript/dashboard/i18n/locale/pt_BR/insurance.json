@@ -368,7 +368,8 @@
           "FORA": "{agente} volta a cotar quando o Aggilizador voltar",
           "CAIU": "{agente} volta a cotar quando a conexão voltar",
           "NAO_LIDA": "Não deu para conferir se {agente} está cotando",
-          "SEM_PRODUTO": "{agente} ainda não tem seguros liberados para cotar"
+          "SEM_PRODUTO": "{agente} ainda não tem seguros liberados para cotar",
+          "BLOQUEADO": "{agente} não está cotando agora"
         },
         "SEM_CANAL": {
           "TITULO": "Falta escolher onde {agente} atende",
@@ -450,7 +451,7 @@
           "ULTIMA": "Última verificação: {quando}.",
           "BLOQUEADO": {
             "TITULO": "O Aggilizador não está deixando a nossa plataforma entrar",
-            "TEXTO": "Não é nada que você fez, e não precisa trocar a senha. A gente está resolvendo com o Aggilizador e ainda não tem uma data. Quando ele liberar, {agente} volta a cotar. Até lá, cote no site do Aggilizador, com o seu acesso de sempre.",
+            "TEXTO": "Não é nada que você fez, e não precisa trocar a senha. A gente está resolvendo com o Aggilizador e ainda não tem uma data. Quando ele liberar, {agente} cota sem você fazer nada. Até lá, cote no site do Aggilizador, com o seu acesso de sempre.",
             "BOTAO": "Falar com o suporte"
           }
         },
@@ -473,7 +474,9 @@
           "SENHA_PAUSA": "Mesmo voltando a atender, {agente} só cota depois que alguém digitar a senha nova do Aggilizador.",
           "SENHA_SEM_CANAL": "Mesmo começando a atender, {agente} só cota depois que alguém digitar a senha nova do Aggilizador.",
           "ACAO_PAUSA": "Mesmo voltando a atender, {agente} só cota depois que isso for resolvido na Conexão com o Aggilizador.",
-          "ACAO_SEM_CANAL": "Mesmo começando a atender, {agente} só cota depois que isso for resolvido na Conexão com o Aggilizador."
+          "ACAO_SEM_CANAL": "Mesmo começando a atender, {agente} só cota depois que isso for resolvido na Conexão com o Aggilizador.",
+          "BLOQUEADO_PAUSA": "A gente já está resolvendo. Quando {agente} voltar a atender, só cota depois que o Aggilizador liberar.",
+          "BLOQUEADO_SEM_CANAL": "A gente já está resolvendo. Quando {agente} começar a atender, só cota depois que o Aggilizador liberar."
         },
         "COTA": {
           "VAI": "O que {agente} vai cotar",

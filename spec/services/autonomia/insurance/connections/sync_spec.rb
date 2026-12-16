@@ -321,7 +321,7 @@ RSpec.describe Autonomia::Insurance::Connections::Sync do
     it 'varredura que falha sem classificação não apaga o acesso provado' do
       result = described_class.new(connection, connector: varredura_que_falha({})).call
 
-      expect(result.reload.layers).to eq('runtime' => 'ok', 'platform_auth' => 'ok')
+      expect(result.reload.layers).to include('runtime' => 'ok', 'platform_auth' => 'ok', 'insurer_auth' => 'unknown')
     end
 
     it 'login que falha sem classificação não afirma camada nenhuma' do
@@ -330,7 +330,7 @@ RSpec.describe Autonomia::Insurance::Connections::Sync do
 
       result = described_class.new(record, connector: recusando('texto solto')).call
 
-      expect(result.reload.layers).to be_nil
+      expect(result.reload.layers.values.uniq).to eq(['unknown'])
     end
 
     it 'registra no log a mudança de estado, com a causa e sem texto do portal' do

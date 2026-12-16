@@ -369,6 +369,26 @@ describe('Agente de Cotação: nenhum estado na tela antiga', () => {
     ).toBe('voltar');
   });
 
+  it('plataforma barrada pelo Aggilizador: não diz que parou, e o suporte já está com o caso', async () => {
+    const wrapper = await montar({
+      conexao: { status: 'offline', failure: { cause: 'access_blocked' } },
+    });
+
+    expect(titulo(wrapper)).toBe(`${P}.FRASE.BLOQUEADO`);
+    expect(selo(wrapper).text()).toBe(`${P}.SELO.COM_O_SUPORTE`);
+    expect(destaque(wrapper).text()).toContain(`${P}.CONEXAO.BLOQUEADO.TEXTO`);
+  });
+
+  it('em pausa e com a plataforma barrada pelo Aggilizador: o aviso diz que já está sendo resolvido', async () => {
+    const wrapper = await montar({
+      agente: pausada,
+      conexao: { status: 'offline', failure: { cause: 'access_blocked' } },
+    });
+
+    const aviso = wrapper.get('[data-aviso="conexao-bloqueado"]');
+    expect(aviso.text()).toContain(`${P}.ALEM.BLOQUEADO_PAUSA`);
+  });
+
   it('em pausa e com a senha recusada: a pausa no topo, a conexão como aviso (sem o "continua conversando")', async () => {
     const wrapper = await montar({
       agente: pausada,
