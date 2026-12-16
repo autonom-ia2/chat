@@ -665,7 +665,7 @@ RSpec.describe Autonomia::Agents::Tools::Native::GerarPropostaSeguroViagem do
       antiga_intacta
     end
 
-    # O cancelamento não volta atrás: a compra que falha desfaz a transação dela, mas a antiga fica marcada.
+    # O cancelamento não volta atrás: a antiga fica marcada. Na nova fica só a marca da compra sem resposta (#3697).
     it 'cancelou a antiga e a compra não saiu (timeout): aviso do link anterior, nota e antiga marcada' do
       nova = cotacao_nova
       antiga_responde({ 'statusPagamento' => '' })
@@ -675,7 +675,7 @@ RSpec.describe Autonomia::Agents::Tools::Native::GerarPropostaSeguroViagem do
 
       expect(notas).to include(nota('anterior_cancelado_sem_nova'))
       expect(cotacao.reload.proposta).to include({ 'codigo_carrinho' => 987_654, 'situacao' => 'cancelado' })
-      expect(nova.reload.proposta).to be_nil
+      expect(nova.reload.proposta.keys).to eq([Autonomia::Agents::Tools::Native::SeguroViagem::CompraSemResposta::CHAVE])
     end
 
     it 'cancelou a antiga e a seguradora recusou a compra (400): a nota da compra recusada cita o carrinho da antiga' do
@@ -1055,11 +1055,24 @@ RSpec.describe Autonomia::Agents::Tools::Native::GerarPropostaSeguroViagem do
       expect(ferramenta(params).call).to start_with(falhas::TEXTO_COMPRA_RECUSADA_COM_RESPOSTA)
     end
 
+    # #3971: o TLS também falha na leitura, com a compra já entregue. Antes, isso contava como "nem chegou".
+    it 'a Universal corta o TLS depois de receber a compra: a tentativa fica marcada e a recusa seguinte é o carrinho preso' do
+      stub_request(:post, compras).to_raise(OpenSSL::SSL::SSLError).then.to_return(recusa)
+
+      expect(ferramenta(params).call).to eq(falhas::TEXTO_INDISPONIVEL)
+      expect(marca).to include('codigo_do_plano' => 'P1')
+      expect(ferramenta(params).call).to eq(sem_resposta::TEXTO_PRESA)
+    end
+
+    # A única chamada HTTP deste caminho é a compra: não há carrinho anterior, e o CEP é simulado.
     it 'a conexão que nem abriu não deixa marca' do
-      stub_request(:post, compras).to_raise(Net::OpenTimeout)
+      allow(Net::HTTP).to receive(:new).and_wrap_original do |original, *args|
+        original.call(*args).tap { |http| allow(http).to receive(:start).and_raise(OpenSSL::SSL::SSLError) }
+      end
 
       expect(ferramenta(params).call).to eq(falhas::TEXTO_INDISPONIVEL)
       expect(cotacao.reload.proposta).to be_nil
+      expect(a_request(:post, compras)).not_to have_been_made
     end
   end
 end

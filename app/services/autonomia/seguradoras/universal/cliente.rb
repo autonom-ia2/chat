@@ -18,13 +18,11 @@ class Autonomia::Seguradoras::Universal::Cliente
   MENSAGEM_MAXIMA = 200
   STATUS_RECUSADO = [401, 403].freeze
   STATUS_INVALIDO = [400, 404, 409, 422].freeze
-  FALHAS_DE_REDE = [Net::OpenTimeout, Net::ReadTimeout, SocketError, Errno::ECONNREFUSED, Errno::ECONNRESET,
-                    Errno::EHOSTUNREACH, Errno::ENETUNREACH, Errno::ETIMEDOUT, EOFError, IOError,
-                    OpenSSL::SSL::SSLError, Net::HTTPBadResponse].freeze
-  # #3697: as falhas em que o pedido nem chegou à Universal (a conexão ou o TLS não abriu). Qualquer outra falha de rede,
-  # o 5xx e o 2xx ilegível podem ter chegado depois de ela fazer o que o pedido pedia (`Erro#pode_ter_feito?`).
-  CONEXAO_NAO_ABERTA = [Net::OpenTimeout, SocketError, Errno::ECONNREFUSED, Errno::EHOSTUNREACH, Errno::ENETUNREACH,
-                        Errno::ETIMEDOUT, OpenSSL::SSL::SSLError].freeze
+  # Toda falha que a rede ou a leitura da resposta pode dar (`SystemCallError` são os `Errno`). A que escapar daqui
+  # esconde de quem chama que o pedido pode ter sido feito (#3971). O cliente da Justos usa a mesma lista.
+  FALHAS_DE_REDE = [SystemCallError, SocketError, IOError, OpenSSL::SSL::SSLError, Zlib::Error, Net::OpenTimeout,
+                    Net::ReadTimeout, Net::WriteTimeout, Net::ProtocolError, Net::HTTPBadResponse,
+                    Net::HTTPHeaderSyntaxError].freeze
   # O voucher pedido pelo carrinho, em português, no formato que a Universal imprime (`b`) (#3246).
   CONSULTA_DO_VOUCHER = 'tipoParametro=idCarrinho&tipoImpressao=b&idioma=portugues'.freeze
   DIGITOS = ('0'..'9')
@@ -36,8 +34,8 @@ class Autonomia::Seguradoras::Universal::Cliente
   CHAVE_DOS_BENEFICIOS = 'autonomia:universal:beneficios:v1:'.freeze
   VALIDADE_DOS_BENEFICIOS = 1.day
 
-  # `pode_ter_feito?` (#3697): sem resposta legível depois de o pedido chegar (tempo de leitura, conexão cortada, 5xx,
-  # 2xx ilegível). Numa compra, o carrinho pode existir na Universal sem que o número dele tenha chegado aqui.
+  # `pode_ter_feito?` (#3697): sem resposta legível com a conexão já aberta (tempo de leitura, conexão cortada, 5xx, 2xx
+  # ilegível). Numa compra, o carrinho pode existir na Universal sem que o número dele tenha chegado aqui.
   class Erro < StandardError
     attr_reader :codigo, :mensagem_da_seguradora
 
@@ -133,14 +131,7 @@ class Autonomia::Seguradoras::Universal::Cliente
   end
 
   def chamar(nome, metodo, caminho, corpo = nil)
-    inicio = Process.clock_gettime(Process::CLOCK_MONOTONIC)
-    resposta = executar(nome, montar(metodo, caminho, corpo))
-    registrar(nome, resposta.code, inicio)
-    interpretar(resposta)
-  rescue *FALHAS_DE_REDE => e
-    registrar(nome, 'sem_resposta', inicio)
-    chegou = CONEXAO_NAO_ABERTA.none? { |nao_abriu| e.is_a?(nao_abriu) }
-    raise Erro.new(Autonomia::Seguradoras::Universal::Codigos::INDISPONIVEL, pode_ter_feito: chegou)
+    interpretar(executar(nome, montar(metodo, caminho, corpo)))
   end
 
   def montar(metodo, caminho, corpo)
@@ -149,18 +140,35 @@ class Autonomia::Seguradoras::Universal::Cliente
     requisicao['Senha'] = @senha
     requisicao['Content-Type'] = 'application/json'
     requisicao['Accept'] = 'application/json'
+    # Uma chamada por conexão. O Net::HTTP só manda este cabeçalho sozinho quando é ele que abre a conexão (`executar`).
+    requisicao['Connection'] = 'close'
     requisicao.body = JSON.generate(corpo) unless corpo.nil?
     requisicao
   end
 
+  # Quem diz se o pedido pode ter chegado é a FASE, não o tipo do erro (#3971): o TLS, por exemplo, falha ao abrir e
+  # também na leitura, com o pedido já entregue. Com a conexão aberta, qualquer falha é `pode_ter_feito`.
   def executar(nome, requisicao)
-    uri = requisicao.uri
+    inicio = Process.clock_gettime(Process::CLOCK_MONOTONIC)
+    aberta = false
+    resposta = http(nome, requisicao.uri).start do |conexao|
+      aberta = true
+      conexao.request(requisicao)
+    end
+    registrar(nome, resposta.code, inicio)
+    resposta
+  rescue *FALHAS_DE_REDE
+    registrar(nome, 'sem_resposta', inicio)
+    raise Erro.new(Autonomia::Seguradoras::Universal::Codigos::INDISPONIVEL, pode_ter_feito: aberta)
+  end
+
+  def http(nome, uri)
     http = Net::HTTP.new(uri.host, uri.port)
     http.use_ssl = uri.scheme == 'https'
     http.open_timeout = ABERTURA
     http.read_timeout = LEITURA.fetch(nome)
     http.max_retries = 0
-    http.request(requisicao)
+    http
   end
 
   def interpretar(resposta)
