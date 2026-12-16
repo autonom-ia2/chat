@@ -127,7 +127,7 @@ describe('descritores dos agentes contratados (#3273)', () => {
     const garantia = descritorDe(MODELO_GARANTIA);
     expect(garantia).toEqual(
       expect.objectContaining({
-        icone: 'i-lucide-shield-check',
+        icone: 'i-lucide-file-check-2',
         prefixo: 'AGENTS.CONTRATADOS.GARANTIA',
         acesso: ACESSO_USUARIO_E_SENHA,
       })

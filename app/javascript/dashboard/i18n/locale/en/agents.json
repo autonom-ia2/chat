@@ -4691,7 +4691,7 @@
     "CONTRATADOS": {
       "AREA": {
         "TITULO": "They sell on their own",
-        "TEXTO": "They quote, write the proposal and send the link for the customer to close. You only fill in your brokerage's details."
+        "TEXTO": "They answer, quote and take the customer all the way to buying. You only fill in your brokerage's details."
       },
       "PLANO": {
         "PRECO_COM_GRATIS": "1 free day. After that, {preco} per month, only with your OK. | {dias} free days. After that, {preco} per month, only with your OK.",
@@ -5136,7 +5136,7 @@
         "CARTAO": {
           "TITULO": "Akad Surety Bond",
           "TEXTO": "Sells Akad surety bonds from start to finish: reads the tender, quotes, sends the draft, issues the policy and sends the payment slip.",
-          "PRECISA": "Needs your brokerage's Akad access."
+          "PRECISA": "Needs the system (API) access that Akad enables for your brokerage."
         },
         "MODELO": {
           "TITULO": "Akad Surety Bond",
@@ -5153,13 +5153,13 @@
             "DUVIDAS": "Answers the customer's questions with the Akad policy terms",
             "COTA": "Reads the tender or the contract, checks the company by its CNPJ and quotes right away",
             "ESCOLHE": "Sends the draft as a PDF for the customer to check and fixes what they ask",
-            "PROPOSTA": "With the customer's yes, issues the policy and sends the payment slip in the conversation"
+            "PROPOSTA": "With the customer's yes, issues the policy and sends the payment slip. In an appeal against a person, your team finishes issuing it"
           },
           "PRECISA_TITULO": "What you will need",
           "PRECISA": {
             "DADOS": "A name for the agent and a sentence about your brokerage",
             "LOGIN": "Your brokerage's Akad login and password",
-            "LOGIN_DETALHE": "Don't have them? Ask your Akad sales contact for the access to quote and issue by system (API).",
+            "LOGIN_DETALHE": "It is the access to quote and issue by system (API), which Akad has to enable. Ask your sales contact before you start: the free days count from day one.",
             "CANAL": "A channel to answer on, like WhatsApp"
           },
           "PRONTO": "You write nothing: the way to answer comes ready and improves on its own.",
@@ -5171,9 +5171,9 @@
             "CLIENTE_1": "Hi, I'm bidding on this tender and it asks for a bond. I sent the PDF.",
             "AGENTE_1": "Hi! I'm {nome}, from {corretora}. I see it here: an R$ 18,000.00 bond for the City of Example. What is your company's CNPJ?",
             "CLIENTE_2": "00.000.000/0001-00",
-            "AGENTE_2": "The bond costs R$ 250.00, in a single payment slip. I sent the draft as a PDF: can you check the city, the amount and the dates?",
-            "CLIENTE_3": "I checked, it's right. You can send it to finance{'@'}example.com",
-            "AGENTE_3": "An R$ 18,000.00 bond for the City of Example, for R$ 250.00 upfront. Once issued, the payment slip is due. Can I issue it?",
+            "AGENTE_2": "The bond costs R$ 250.00, in a single payment slip. I sent the draft as a PDF. If the city, the amount and the dates are right, tell me the email that gets the policy.",
+            "CLIENTE_3": "I checked, it's right. The email is finance{'@'}example.com",
+            "AGENTE_3": "An R$ 18,000.00 bond for the City of Example, for R$ 250.00 upfront. Once issued, the payment slip has to be paid, and to cancel you talk to our team. Can I issue it?",
             "CLIENTE_4": "Yes",
             "AGENTE_4": "Issued! The policy and the payment slip arrive here as soon as Akad generates them. Good luck with the tender!"
           }
@@ -5186,11 +5186,11 @@
           "SO_ADMIN": "Only the account administrators register the Akad login and password. Let them know.",
           "CONFERIDO": {
             "TITULO": "Access checked",
-            "TEXTO": "{nome} can now quote and issue."
+            "TEXTO": "{nome} can now quote and issue the policy."
           },
           "LOGIN": {
             "ROTULO": "Akad login",
-            "AJUDA": "It is the access to quote and issue by system (API). Don't have one? Ask your Akad sales contact.",
+            "AJUDA": "It must be enabled to quote and issue by system (API). Don't have it or not sure? Ask your Akad sales contact. You can close this: the agent is kept until you come back.",
             "ERRO": "Write the Akad login."
           },
           "SENHA": {
@@ -5204,7 +5204,7 @@
           },
           "RECUSADO": {
             "TITULO": "Akad did not accept this login and password.",
-            "GARANTIA": "Check both and type them again. Nothing was stored."
+            "GARANTIA": "Check both and type the password again. If they are right, the system (API) access may not be enabled: ask your Akad sales contact. Nothing was stored."
           },
           "INDISPONIVEL": {
             "TITULO": "Akad did not answer right now.",

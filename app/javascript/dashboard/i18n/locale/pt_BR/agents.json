@@ -4691,7 +4691,7 @@
     "CONTRATADOS": {
       "AREA": {
         "TITULO": "Vendem sozinhos",
-        "TEXTO": "Cotam, fazem a proposta e mandam o link para o cliente fechar. Você só informa os dados da sua corretora."
+        "TEXTO": "Atendem, cotam e levam o cliente até a contratação. Você só informa os dados da sua corretora."
       },
       "PLANO": {
         "PRECO_COM_GRATIS": "1 dia grátis. Depois, {preco} por mês, só com o seu OK. | {dias} dias grátis. Depois, {preco} por mês, só com o seu OK.",
@@ -5135,8 +5135,8 @@
       "GARANTIA": {
         "CARTAO": {
           "TITULO": "Seguro Garantia Akad",
-          "TEXTO": "Vende o seguro garantia da Akad do começo ao fim: lê o edital, cota, manda a minuta, emite e manda o boleto.",
-          "PRECISA": "Precisa do acesso da sua corretora à Akad."
+          "TEXTO": "Vende o seguro garantia da Akad do começo ao fim: lê o edital, cota, manda a minuta, emite a apólice e manda o boleto.",
+          "PRECISA": "Precisa do acesso por sistema (API) que a Akad libera para a sua corretora."
         },
         "MODELO": {
           "TITULO": "Seguro Garantia Akad",
@@ -5153,13 +5153,13 @@
             "DUVIDAS": "Tira as dúvidas do cliente com as condições da apólice da Akad",
             "COTA": "Lê o edital ou o contrato, confere a empresa pelo CNPJ e cota na hora",
             "ESCOLHE": "Manda a minuta em PDF para o cliente conferir e corrige o que ele pedir",
-            "PROPOSTA": "Com o sim do cliente, emite a apólice e manda o boleto na conversa"
+            "PROPOSTA": "Com o sim do cliente, emite a apólice e manda o boleto. No recurso contra uma pessoa, a sua equipe conclui a emissão"
           },
           "PRECISA_TITULO": "O que você vai precisar",
           "PRECISA": {
             "DADOS": "Um nome para o agente e uma frase sobre a sua corretora",
             "LOGIN": "O login e a senha da sua corretora na Akad",
-            "LOGIN_DETALHE": "Não tem? Peça ao seu contato comercial na Akad o acesso para cotar e emitir por sistema (API).",
+            "LOGIN_DETALHE": "É o acesso para cotar e emitir por sistema (API), que a Akad precisa liberar. Peça ao seu contato comercial antes de começar: os dias grátis contam desde o primeiro dia.",
             "CANAL": "Um canal para atender, como o WhatsApp"
           },
           "PRONTO": "Você não escreve nada: o jeito de atender já vem pronto e melhora sozinho.",
@@ -5171,9 +5171,9 @@
             "CLIENTE_1": "Oi, vou participar dessa licitação e o edital pede garantia. Mandei o PDF.",
             "AGENTE_1": "Oi! Sou a {nome}, da {corretora}. Vi aqui: garantia de R$ 18.000,00 para a Prefeitura de Exemplo. Qual é o CNPJ da sua empresa?",
             "CLIENTE_2": "00.000.000/0001-00",
-            "AGENTE_2": "O seguro fica em R$ 250,00 no boleto, à vista. Mandei a minuta em PDF: confere o órgão, o valor e as datas?",
-            "CLIENTE_3": "Conferi, está certo. Pode mandar para financeiro{'@'}exemplo.com.br",
-            "AGENTE_3": "Garantia de R$ 18.000,00 para a Prefeitura de Exemplo, por R$ 250,00 à vista. Depois de emitida, o boleto é devido. Posso emitir?",
+            "AGENTE_2": "O seguro fica em R$ 250,00 no boleto, à vista. Mandei a minuta em PDF. Se o órgão, o valor e as datas estiverem certos, me diga o e-mail que recebe a apólice.",
+            "CLIENTE_3": "Conferi, está certo. O e-mail é financeiro{'@'}exemplo.com.br",
+            "AGENTE_3": "Garantia de R$ 18.000,00 para a Prefeitura de Exemplo, por R$ 250,00 à vista. Depois de emitida, o boleto precisa ser pago, e para cancelar é com a nossa equipe. Posso emitir?",
             "CLIENTE_4": "Sim",
             "AGENTE_4": "Emitida! A apólice e o boleto chegam aqui assim que a Akad gerar. Boa sorte na licitação!"
           }
@@ -5186,11 +5186,11 @@
           "SO_ADMIN": "Só quem administra a conta cadastra o login e a senha da Akad. Avise essa pessoa.",
           "CONFERIDO": {
             "TITULO": "Acesso conferido",
-            "TEXTO": "{nome} já pode cotar e emitir."
+            "TEXTO": "{nome} já pode cotar e emitir a apólice."
           },
           "LOGIN": {
             "ROTULO": "Login da Akad",
-            "AJUDA": "É o acesso para cotar e emitir por sistema (API). Não tem? Peça ao seu contato comercial na Akad.",
+            "AJUDA": "Precisa estar liberado para cotar e emitir por sistema (API). Não tem ou não sabe? Pergunte ao seu contato comercial na Akad. Pode fechar: o agente fica guardado até você voltar.",
             "ERRO": "Escreva o login da Akad."
           },
           "SENHA": {
@@ -5204,7 +5204,7 @@
           },
           "RECUSADO": {
             "TITULO": "A Akad não aceitou esse login e senha.",
-            "GARANTIA": "Confira os dois e digite de novo. Nada foi guardado."
+            "GARANTIA": "Confira os dois e digite a senha de novo. Se estiver certo, o acesso por sistema (API) pode não estar liberado: peça ao seu contato comercial na Akad. Nada foi guardado."
           },
           "INDISPONIVEL": {
             "TITULO": "A Akad não respondeu agora.",
@@ -5217,7 +5217,7 @@
           "CONFERIR": "Conferir acesso",
           "CONFERINDO": "Conferindo com a Akad…",
           "ESCOLHER_CANAL": "Escolher o canal",
-          "ULTIMO_PASSO": "Último passo: escolher onde {nome} atende.",
+          "ULTIMO_PASSO": "Falta um passo: onde {nome} atende os clientes.",
           "ALTERAR": "Alterar",
           "ALTERAR_ARIA": "Alterar o login e a senha da Akad"
         },
@@ -5231,7 +5231,7 @@
             "TITULO": "A Akad recusou o acesso de {nome}.",
             "GARANTIA": "A senha pode ter mudado. Até você trocar, quem quiser cotar passa para a sua equipe.",
             "GARANTIA_SEM_ACESSO": "A senha pode ter mudado. Até ela ser trocada, quem quiser cotar passa para a sua equipe. Avise quem administra a conta para cadastrar a nova.",
-            "ACAO": "Cadastrar a nova senha"
+            "ACAO": "Cadastrar senha nova"
           }
         }
       },

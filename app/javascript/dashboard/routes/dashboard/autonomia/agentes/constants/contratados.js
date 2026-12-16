@@ -35,7 +35,7 @@ export const DESCRITORES = {
   },
   // #3967 — o Seguro Garantia Akad: login e senha, como a Universal, com os textos dele e a rota da própria flag.
   [MODELO_GARANTIA]: {
-    icone: 'i-lucide-shield-check',
+    icone: 'i-lucide-file-check-2',
     prefixo: 'AGENTS.CONTRATADOS.GARANTIA',
     acesso: ACESSO_USUARIO_E_SENHA,
     destino: () => ({ name: 'autonomia_contratado_garantia' }),
