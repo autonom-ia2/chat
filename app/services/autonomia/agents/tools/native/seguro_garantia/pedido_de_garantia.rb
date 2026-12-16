@@ -90,7 +90,7 @@ class Autonomia::Agents::Tools::Native::SeguroGarantia::PedidoDeGarantia
   def identidade
     { 'modalidade' => modalidade, 'empresa' => garantia['cnpj_da_empresa'], 'quem_pede' => garantia['documento_de_quem_pede'],
       'numero' => numero_comparavel(garantia['numero_do_documento']), 'recurso' => garantia['recurso'].to_s,
-      'outra' => garantia['outra_garantia'].to_s.upcase.delete('^A-Z0-9') }
+      'outra' => numero_comparavel(garantia['outra_garantia']) }
   end
 
   private
@@ -144,7 +144,8 @@ class Autonomia::Agents::Tools::Native::SeguroGarantia::PedidoDeGarantia
   end
 
   def documento_de_pessoa?
-    modalidade == 'recursal' && digitos_de_quem_pede.length == CPF
+    documento = @params['documento_de_quem_pede'].to_s.upcase.delete('^A-Z0-9')
+    modalidade == 'recursal' && documento == digitos_de_quem_pede && documento.length == CPF
   end
 
   def digitos_de_quem_pede
@@ -190,7 +191,7 @@ class Autonomia::Agents::Tools::Native::SeguroGarantia::PedidoDeGarantia
     @params[campo].to_s.squish.presence
   end
 
-  # "Pregão 012/2026" e "12/2026" são o mesmo documento: havendo números, só eles contam.
+  # "Pregão 012/2026" e "12/2026" são o mesmo documento, e "lote 2" e "Lote 02", o mesmo lote: havendo números, só eles contam.
   def numero_comparavel(valor)
     digitos = valor.to_s.delete('^0-9').each_char.drop_while { |digito| digito == '0' }.join
     digitos.presence || valor.to_s.upcase.delete('^A-Z')

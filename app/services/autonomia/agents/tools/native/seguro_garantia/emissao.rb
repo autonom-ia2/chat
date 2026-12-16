@@ -34,7 +34,7 @@ class Autonomia::Agents::Tools::Native::SeguroGarantia::Emissao
 
   # `estado`: `:emitida`, `:ja_emitida`, `:de_outra_conversa`, `:irma_em_duvida`, `:cliente_mudou`, `:em_andamento`, `:em_conferencia`, `:vencida`,
   # `:pendente`, `:parcelas_invalidas`, `:preco_mudou` ou `:recusada` (`erro`: o `Akad::Erro`). `certificado`: na emitida e na
-  # já emitida DESTA conversa. `cotacao`: na já emitida, a que deu origem a ela, que pode não ser a de agora (nil se foi apagada).
+  # já emitida DESTA conversa. `cotacao`: na já emitida e na em conferência, a que foi à emissão, que pode não ser a de agora (nil se foi apagada).
   # O CNPJ e o número do edital são públicos: quem os informa noutra conversa não fica sabendo em que pé a emissão está.
   Resultado = Struct.new(:estado, :certificado, :cotacao, :erro, keyword_init: true)
 
@@ -191,7 +191,8 @@ class Autonomia::Agents::Tools::Native::SeguroGarantia::Emissao
 
   def da_linha(registro)
     return resultado(:de_outra_conversa) if registro.conversation_id != @cotacao.conversation_id
-    return resultado(registro.em_curso?(EM_CURSO) ? :em_andamento : :em_conferencia) unless registro.estado == Registro::EMITIDA
+    return resultado(:em_andamento) if registro.em_curso?(EM_CURSO)
+    return resultado(:em_conferencia, cotacao: registro.cotacao) unless registro.estado == Registro::EMITIDA
 
     resultado(:ja_emitida, certificado: registro.certificado, cotacao: registro.cotacao)
   end

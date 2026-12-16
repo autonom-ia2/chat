@@ -5,14 +5,16 @@
 class Autonomia::Agents::Tools::Native::SeguroGarantia::SimDoCliente
   def initialize(delivery)
     @delivery = delivery
-    @desde = origem || recebidas.maximum(:id).to_i
+    @desde = origem || ultima_mensagem
   end
 
-  def depois_de?(minuta)
-    return true if @delivery.na_ligacao?
+  # `marcos`: as mensagens que o "sim" precisa ter vindo depois.
+  def depois_de?(*marcos)
+    @delivery.na_ligacao? || ultima_lida.to_i > marcos.max
+  end
 
-    ultima_lida = [origem, *@delivery.lidas_no_turno].compact.max
-    ultima_lida.present? && ultima_lida > minuta.id
+  def ultima_mensagem
+    recebidas.maximum(:id).to_i
   end
 
   # Chegou mensagem que o modelo ainda não leu? Com a leitura do turno, ela vai ao modelo na volta, e a chamada seguinte não
@@ -26,10 +28,14 @@ class Autonomia::Agents::Tools::Native::SeguroGarantia::SimDoCliente
 
   # -> o que fica guardado na emissão: qual mensagem, ou qual ligação, e quando.
   def registro
-    { 'mensagem' => origem, 'ligacao' => @delivery.ligacao&.id, 'em' => Time.current.iso8601 }.compact
+    { 'mensagem' => ultima_lida, 'ligacao' => @delivery.ligacao&.id, 'em' => Time.current.iso8601 }.compact
   end
 
   private
+
+  def ultima_lida
+    [origem, *@delivery.lidas_no_turno].compact.max
+  end
 
   def origem
     @delivery.origin_message_id.presence&.to_i

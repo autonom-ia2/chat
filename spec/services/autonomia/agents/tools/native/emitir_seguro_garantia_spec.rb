@@ -54,6 +54,7 @@ RSpec.describe Autonomia::Agents::Tools::Native::EmitirSeguroGarantia do
     expect(emitir(resumo_confirmado: false)).to eq(described_class::TEXTO_SEM_SIM)
     expect(emitir(email: 'sem-arroba', parcelas: 9)).to include('parcelas, email')
     expect(emitir(numero_da_minuta: '999')).to eq(described_class::TEXTO_SEM_COTACAO)
+    expect(emitir(valor_garantido: 99_000)).to eq(described_class::TEXTO_OUTRO_VALOR)
     expect(pedidos[:login]).not_to have_been_requested
   end
 
@@ -77,7 +78,19 @@ RSpec.describe Autonomia::Agents::Tools::Native::EmitirSeguroGarantia do
     expect(emitir(turno: turno)).to eq(described_class::TEXTO_SEM_MINUTA)
     expect(turno.cartoes).to be_empty
     minuta.update!(source_id: 'wamid.teste')
-    expect(emitir(turno: turno)).to include('situacao' => 'emitida')
+    # O "sim" de antes de a minuta chegar não vale: ele ainda não tinha visto o PDF.
+    expect(emitir(turno: turno)).to eq(described_class::TEXTO_SEM_SIM)
+    expect(emitir(turno: turno_do_sim(no_whatsapp))).to include('situacao' => 'emitida')
+  end
+
+  it 'a minuta parada há mais de dez minutos: avisa a equipe, em vez de repetir que está saindo', :aggregate_failures do
+    stub_akad
+    canal = create(:channel_whatsapp, account: account, sync_templates: false, validate_provider_config: false)
+    no_whatsapp = create(:conversation, account: account, inbox: canal.inbox, assignee: nil)
+    minuta_na_conversa(cotacao_de_garantia(no_whatsapp, agente), created_at: 11.minutes.ago)
+
+    expect(emitir(turno: turno_do_sim(no_whatsapp))).to eq(described_class::TEXTO_MINUTA_FALHOU)
+    expect(no_whatsapp.messages.where(private: true).sole.content).to include(AkadGarantia::MINUTA)
   end
 
   describe 'o sim do cliente' do
@@ -170,7 +183,7 @@ RSpec.describe Autonomia::Agents::Tools::Native::EmitirSeguroGarantia do
     emitir
     minuta_na_conversa(cotacao_de_garantia(conversa, agente, numero: '444', valor_garantido: 99_000.0))
 
-    expect(emitir(numero_da_minuta: '444')).to include('ja_estava_emitida' => true, 'valor_garantido' => 'R$ 12.000,00')
+    expect(emitir(numero_da_minuta: '444', valor_garantido: 99_000)).to include('ja_estava_emitida' => true, 'valor_garantido' => 'R$ 12.000,00')
     expect(no_turno.texto(conversation: conversa, agent: agente)).to include('R$ 12.000,00')
     expect(no_turno.texto(conversation: conversa, agent: agente)).not_to include('99.000')
   end

@@ -5,6 +5,7 @@
 # de cada garantia.
 class Autonomia::Agents::Tools::Native::EmitirSeguroGarantia < Autonomia::Agents::Tools::Native::Base
   include Autonomia::Agents::Tools::Native::SeguroGarantia::Ferramenta
+  include Autonomia::Agents::Tools::Native::SeguroGarantia::TextosDaEmissao
 
   SeguroGarantia = Autonomia::Agents::Tools::Native::SeguroGarantia
   Minuta = SeguroGarantia::EntregaDaMinuta
@@ -12,35 +13,13 @@ class Autonomia::Agents::Tools::Native::EmitirSeguroGarantia < Autonomia::Agents
   Codigos = Autonomia::Seguradoras::Akad::Codigos
   # O erro da proposta em que nada foi emitido e o caminho é o mesmo da cotação.
   FALHAS_COMUNS = [Codigos::ACESSO_RECUSADO, Codigos::SEM_PERMISSAO, Codigos::INDISPONIVEL].freeze
+  # A minuta que o canal não aceitou até aqui não vai mais sozinha.
+  ESPERA_DA_MINUTA = 10.minutes
 
   # O estado da emissão que não saiu -> quem responde.
-  NAO_EMITIU = { em_andamento: :em_andamento, em_conferencia: :incerta, vencida: :vencida, preco_mudou: :vencida,
+  NAO_EMITIU = { em_andamento: :em_andamento, vencida: :vencida, preco_mudou: :vencida,
                  cliente_mudou: :interrompida, de_outra_conversa: :com_a_equipe, irma_em_duvida: :com_a_equipe,
                  pendente: :com_a_equipe }.freeze
-
-  TEXTO_SEM_COTACAO = 'Não há cotação com esse número de minuta nesta conversa, ou já existe uma mais nova desta garantia. Use o ' \
-                      'numero_da_minuta da última cotação. Se não houver, cote primeiro.'.freeze
-  TEXTO_SEM_SIM = 'Nada foi emitido. Antes, diga ao cliente o resumo (empresa, quem pede, valor garantido, datas, parcelas e ' \
-                  'preço), espere o sim e chame de novo com resumo_confirmado true.'.freeze
-  TEXTO_SEM_MINUTA = 'Nada foi emitido: a minuta desta cotação ainda não chegou ao cliente, e está saindo agora. Peça para ele ' \
-                     'conferir e, com o sim, chame de novo.'.freeze
-  TEXTO_CLIENTE_ESCREVEU = 'O cliente escreveu de novo antes de a emissão sair, e nada foi emitido. Se a mensagem dele vier a seguir, ' \
-                           'leia, e só chame de novo se ele ainda quiser emitir. Se não vier, não responda por este turno.'.freeze
-  TEXTO_MINUTA_FALHOU = 'Nada foi emitido: a minuta não saiu da seguradora, e sem ela o cliente não tem como conferir. Diga que a ' \
-                        'equipe manda a minuta e conclui, e passe a conversa. A nota para a equipe já foi deixada.'.freeze
-  TEXTO_DOS_DADOS = 'Nada foi emitido. Falta, ou não vale: %<campos>s. As parcelas são uma das opções da cotação. Peça só isso e ' \
-                    'chame de novo.'.freeze
-  TEXTO_DA_EQUIPE = 'situacao: precisa_da_equipe. Nada foi emitido agora. Diga ao cliente em uma frase que a equipe conclui essa ' \
-                    'parte com ele e passe a conversa. Não diga o motivo. A nota para a equipe já foi deixada.'.freeze
-  TEXTO_VENCIDA = 'Nada foi emitido: a cotação venceu ou o preço mudou. Cote de novo com os mesmos dados, diga o preço novo e peça ' \
-                  'o sim de novo.'.freeze
-  TEXTO_EM_ANDAMENTO = 'A emissão desta garantia já está em andamento. Não chame de novo neste turno. Diga ao cliente que está ' \
-                       'saindo e que você avisa.'.freeze
-  TEXTO_INCERTA = 'situacao: em_conferencia. A seguradora não confirmou a emissão, e ela pode ter saído. NÃO chame de novo e não ' \
-                  'diga que emitiu nem que falhou. Diga ao cliente que a seguradora está confirmando e que ele recebe por aqui. A ' \
-                  'nota para a equipe já foi deixada.'.freeze
-  TEXTO_RECUSADA = 'A seguradora não concluiu a emissão, e nada foi emitido. Não tente de novo. Diga ao cliente em uma frase que a ' \
-                   'equipe conclui com ele e passe a conversa. A nota para a equipe já foi deixada.'.freeze
 
   class << self
     include Autonomia::Agents::Tools::Native::PortaDoContratado
@@ -67,6 +46,8 @@ class Autonomia::Agents::Tools::Native::EmitirSeguroGarantia < Autonomia::Agents
     def params
       [{ 'name' => 'numero_da_minuta', 'type' => 'string', 'required' => true,
          'description' => 'O numero_da_minuta da cotação que o cliente aceitou.' },
+       { 'name' => 'valor_garantido', 'type' => 'number', 'required' => true,
+         'description' => 'O valor garantido do resumo a que o cliente disse sim, em reais, só o número.' },
        { 'name' => 'parcelas', 'type' => 'integer', 'required' => true,
          'description' => 'Em quantas vezes o cliente quer pagar, entre as opções da cotação. À vista é 1.' },
        { 'name' => 'email', 'type' => 'string', 'required' => true,
@@ -92,11 +73,17 @@ class Autonomia::Agents::Tools::Native::EmitirSeguroGarantia < Autonomia::Agents
 
   def recusa_dos_dados
     return recusar('emissao_sem_confirmacao', TEXTO_SEM_SIM) unless params['resumo_confirmado'] == true
+    return recusar('emissao_sem_confirmacao', TEXTO_OUTRO_VALOR) unless mesmo_valor?
 
     faltando = []
     faltando << 'parcelas' unless cotacao.parcela?(parcelas)
     faltando << 'email' unless ValidEmail2::Address.new(email).valid?
     sem_os_dados(faltando) if faltando.any?
+  end
+
+  # Com duas garantias na conversa, o número trocado pelo modelo emitiria a que o cliente não aceitou.
+  def mesmo_valor?
+    BigDecimal(params['valor_garantido'].to_s, exception: false) == BigDecimal(cotacao.cotacao['valor_garantido'].to_s, exception: false)
   end
 
   # O que já se sabia na cotação: a Akad não emitiria, ou não emitiria por aqui.
@@ -110,19 +97,31 @@ class Autonomia::Agents::Tools::Native::EmitirSeguroGarantia < Autonomia::Agents
   # como nota privada e nunca chega ao cliente: quem conclui é a equipe.
   def recusa_da_minuta
     return recusa_do_sim if Minuta.saiu?(cotacao)
-    return recusar('minuta_nao_entregue', TEXTO_SEM_MINUTA) if Minuta.mensagem(cotacao)
-    return com_a_equipe if responsavel
 
-    unless Minuta.garantir(cliente, cotacao)
-      nota('minuta_nao_saiu', cotacao.id, numero: cotacao.cotacao['numero'])
-      return recusar('minuta_nao_entregue', TEXTO_MINUTA_FALHOU)
-    end
+    saindo = Minuta.mensagem(cotacao)
+    return minuta_saindo(saindo) if saindo
+    return com_a_equipe if responsavel
+    return minuta_falhou unless Minuta.garantir(cliente, cotacao)
+
     delivery.trocar_cartao(Minuta.cartao(cotacao))
     recusar('minuta_nao_entregue', TEXTO_SEM_MINUTA)
   end
 
+  # O "sim" de agora é de antes de ele ver o PDF: quando a minuta chegar, só vale outro.
+  def minuta_saindo(saindo)
+    return minuta_falhou if saindo.created_at < ESPERA_DA_MINUTA.ago
+
+    cotacao.update!(cotacao: cotacao.cotacao.merge('sim_depois_de' => sim.ultima_mensagem))
+    recusar('minuta_nao_entregue', TEXTO_SEM_MINUTA)
+  end
+
+  def minuta_falhou
+    nota('minuta_nao_saiu', cotacao.id, numero: cotacao.cotacao['numero'])
+    recusar('minuta_nao_entregue', TEXTO_MINUTA_FALHOU)
+  end
+
   def recusa_do_sim
-    recusar('emissao_sem_confirmacao', TEXTO_SEM_SIM) unless sim.depois_de?(Minuta.mensagem(cotacao))
+    recusar('emissao_sem_confirmacao', TEXTO_SEM_SIM) unless sim.depois_de?(Minuta.mensagem(cotacao).id, cotacao.cotacao['sim_depois_de'].to_i)
   end
 
   def sim
@@ -162,6 +161,7 @@ class Autonomia::Agents::Tools::Native::EmitirSeguroGarantia < Autonomia::Agents
     return emitida(resultado) if %i[emitida ja_emitida].include?(resultado.estado)
 
     return recusada(resultado.erro) if resultado.estado == :recusada
+    return incerta(resultado.cotacao || cotacao) if resultado.estado == :em_conferencia
 
     send(NAO_EMITIU.fetch(resultado.estado))
   end
@@ -187,8 +187,9 @@ class Autonomia::Agents::Tools::Native::EmitirSeguroGarantia < Autonomia::Agents
     nil
   end
 
-  def incerta
-    nota('emissao_incerta', cotacao.id, numero: cotacao.cotacao['numero'])
+  # `origem`: a cotação que foi à emissão, e não uma mais nova da mesma garantia. É ela que a equipe procura na Akad.
+  def incerta(origem)
+    nota('emissao_incerta', origem.id, numero: origem.cotacao['numero'])
     recusar('emissao_incerta', TEXTO_INCERTA)
   end
 
