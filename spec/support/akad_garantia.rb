@@ -108,6 +108,17 @@ module AkadGarantia
                      content_attributes: { 'autonomia_minuta_garantia' => cotacao.id }, **atributos)
   end
 
+  # O turno aberto pelo "sim" do cliente, depois de tudo o que já está na conversa.
+  def turno_do_sim(conversa, agent_inbox: nil)
+    Autonomia::Agents::Tools::Delivery.new(conversation: conversa, agent_inbox: agent_inbox,
+                                           origin_message_id: cliente_escreve(conversa, 'Pode emitir').id)
+  end
+
+  def cliente_escreve(conversa, texto)
+    create(:message, account: conversa.account, inbox: conversa.inbox, conversation: conversa, message_type: :incoming, sender: conversa.contact,
+                     content: texto)
+  end
+
   def aceite_da_garantia(**troca)
     { 'numero_da_minuta' => MINUTA, 'parcelas' => 2, 'email' => 'cliente@exemplo.test', 'resumo_confirmado' => true }
       .merge(troca.transform_keys(&:to_s))
