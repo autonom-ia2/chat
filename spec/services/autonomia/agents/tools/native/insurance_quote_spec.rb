@@ -548,12 +548,13 @@ RSpec.describe Autonomia::Agents::Tools::Native::InsuranceQuote do
     # #3211: o catálogo passou a ter a cotação do agente contratado (`cotar_seguro_viagem`), que fica
     # em `DO_CONTRATADO` (só o contratado a recebe) e nunca ao lado desta: a lista de ferramentas do
     # contratado vem do modelo dele, sem `cotar_seguro`. #3273: o mesmo vale para a cotação do Seguro Auto Justos
-    # (`cotar_seguro_auto`).
+    # (`cotar_seguro_auto`), e #3967, para a do Seguro Garantia Akad (`cotar_seguro_garantia`).
     it 'e a unica ferramenta de cotacao de um agente que nao e o contratado' do
       registro = Autonomia::Agents::Tools::Registry
       cotam = ->(slugs) { slugs.select { |slug| slug.include?('cotar') } }
 
-      expect(cotam.call(registro.slugs)).to contain_exactly('cotar_seguro', 'cotar_seguro_viagem', 'cotar_seguro_auto')
+      expect(cotam.call(registro.slugs)).to contain_exactly('cotar_seguro', 'cotar_seguro_viagem', 'cotar_seguro_auto',
+                                                            'cotar_seguro_garantia')
       expect(cotam.call(registro::DE_ATENDIMENTO.map(&:slug))).to eq(['cotar_seguro'])
       expect(cotam.call(registro::DO_CONTRATADO.map(&:slug))).to eq(%w[cotar_seguro_viagem cotar_seguro_auto cotar_seguro_garantia])
       Autonomia::Agents::Contratados::MODELOS.each_value do |modelo|
