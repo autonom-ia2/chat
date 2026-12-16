@@ -39,24 +39,26 @@ if (!globais.$store) {
   };
 }
 
+const PLANO = {
+  dias_gratis: 7,
+  preco_mensal_centavos: 19700,
+  moeda: 'BRL',
+  situacao: 'gratis',
+  dias_restantes: 7,
+  ultimo_dia_gratis: null,
+  aceite: null,
+  parada: null,
+  liberado_por: null,
+  saiu_do_zero: false,
+};
+const CONTRATADOS = [MODELO_UNIVERSAL, MODELO_JUSTOS, MODELO_GARANTIA];
+const PLANOS = Object.fromEntries(CONTRATADOS.map(modelo => [modelo, PLANO]));
+
 ContratadosAPI.lista = async () => ({
   data: {
     modelos: [MODELO_GARANTIA],
     falta_chave_de_ia: false,
-    planos: {
-      [MODELO_GARANTIA]: {
-        dias_gratis: 7,
-        preco_mensal_centavos: 19700,
-        moeda: 'BRL',
-        situacao: 'gratis',
-        dias_restantes: 7,
-        ultimo_dia_gratis: null,
-        aceite: null,
-        parada: null,
-        liberado_por: null,
-        saiu_do_zero: false,
-      },
-    },
+    planos: PLANOS,
   },
 });
 
@@ -127,7 +129,8 @@ const VARIANTES = [
             <ComoComecar
               papel="atender"
               :ramos="MODELOS_DE_RAMO"
-              :contratados="[MODELO_UNIVERSAL, MODELO_JUSTOS, MODELO_GARANTIA]"
+              :contratados="CONTRATADOS"
+              :planos-contratados="PLANOS"
               pode-usar
             />
           </AgentesHeroi>

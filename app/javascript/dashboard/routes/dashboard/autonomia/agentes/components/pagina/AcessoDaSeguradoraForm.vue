@@ -55,14 +55,16 @@ const conferido = computed(() => acesso.value?.estado === 'ok');
 const mostraConferido = computed(() => conferido.value && !editando.value);
 const recemCriado = computed(() => props.emConfiguracao && !acesso.value);
 
-// O que a última conferência gravada diz quando não deu certo: o login recusado (a Universal julgou), a Universal
-// fora do ar ou o pedido que ela não aceitou (não julgou o login).
+// O que a última conferência gravada diz quando não deu certo: o login recusado (a seguradora julgou), ela fora do ar ou o
+// pedido que ela não aceitou (não julgou o login). Só a recusa é vermelha: o resto não é erro de quem digitou.
 const FALHA_DO_MOTIVO = {
   indisponivel: () => ({
+    tom: 'ambar',
     titulo: tAcesso('INDISPONIVEL.TITULO'),
     garantia: tAcesso('INDISPONIVEL.GARANTIA'),
   }),
   pedido_invalido: () => ({
+    tom: 'ambar',
     titulo: tAcesso('PEDIDO_INVALIDO.TITULO'),
     garantia: tAcesso('PEDIDO_INVALIDO.GARANTIA'),
   }),
@@ -270,6 +272,7 @@ const anel = anelDoCampo;
           data-acesso-erro
           :titulo="falha.titulo"
           :garantia="falha.garantia"
+          :tom="falha.tom"
         />
         <p v-else class="m-0 text-base text-n-slate-12">
           {{ tAcesso('EXPLICA', { nome }) }}
