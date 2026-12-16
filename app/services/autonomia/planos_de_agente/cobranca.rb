@@ -3,6 +3,7 @@
 #
 #   cobranca = Autonomia::PlanosDeAgente::Cobranca.new(agent:, user:)
 #   cobranca = Autonomia::PlanosDeAgente::Cobranca.new(agent:, quem: 'Super admin: Nome · e-mail') # o super admin (PR 5b)
+#   cobranca = Autonomia::PlanosDeAgente::Cobranca.da_prospeccao(account, user:)                   # sem agente (#3912)
 #   cobranca.estado                     # => o plano para a tela, quem resolve e as janelas que valem agora
 #   cobranca.aceitar(versao: '...')     # => o estado depois | levanta Invalida(codigo)
 #   cobranca.parar(versao: '...')       # => idem
@@ -22,24 +23,27 @@
 # Uma trava na conta (linha de `accounts`) evita que dois toques ao mesmo tempo gravem fora de ordem. Quem pode
 # aceitar e parar é só o administrador da conta (decisão 6): o controller confere. O super admin também para (decisão
 # 11, PR 5b): ele não é usuário da conta, então chega sem `user` e com `quem`, o nome que vai na linha do registro.
+# A Prospecção (#3912) não tem agente: a cobrança é da conta, com o nome e os textos dela (`TextoDaJanela`, `proprio`).
 class Autonomia::PlanosDeAgente::Cobranca
   Gratis = Autonomia::Agents::Contratados::Gratis
   VERSAO = 'v1'.freeze
   # O texto da janela (itens com ícone, datas e preço): `TextoDaJanela` (#3896).
   Texto = Autonomia::PlanosDeAgente::TextoDaJanela
-  delegate :t, :item, :data, to: :Texto, private: true
+  delegate :data, to: :Texto, private: true
   # Aceitar e parar a cobrança é dinheiro da conta: só o administrador, tocando na janela que leu na tela. O Guia não
   # faz por ninguém (`Guide::SoNaTelaDosModulos`), como o consentimento de cobranças da Meta.
   SO_NA_TELA_DO_GUIA = ['POST autonomia/agents/:agent_id/plano/aceitar', 'POST autonomia/agents/:agent_id/plano/parar']
                        .index_with('plano_do_contratado')
                        .merge(['POST autonomia/insurance/plano/aceitar', 'POST autonomia/insurance/plano/parar',
                                'POST autonomia/insurance/oferta/comecar'].index_with('plano_da_cotacao'))
-                       .merge('POST autonomia/prospecting/oferta/comecar' => 'plano_da_prospeccao').freeze
+                       .merge(['POST autonomia/prospecting/oferta/comecar', 'POST autonomia/prospecting/plano/aceitar',
+                               'POST autonomia/prospecting/plano/parar'].index_with('plano_da_prospeccao')).freeze
   # Ler o plano e o histórico também fica fora do Guia: dinheiro da conta não entra no catálogo dele (`Guide::Acoes`).
   # A faixa da página do agente já mostra a situação a quem abre a tela.
   FORA_DO_GUIA = ['GET autonomia/agents/:agent_id/plano', 'GET autonomia/agents/:agent_id/plano/historico',
                   'GET autonomia/insurance/plano', 'GET autonomia/insurance/plano/historico', 'GET autonomia/insurance/oferta',
-                  'GET autonomia/prospecting/oferta'].freeze
+                  'GET autonomia/prospecting/oferta', 'GET autonomia/prospecting/plano',
+                  'GET autonomia/prospecting/plano/historico'].freeze
 
   class Invalida < StandardError
     attr_reader :codigo
@@ -55,10 +59,13 @@ class Autonomia::PlanosDeAgente::Cobranca
     account.administrators.where(account_users: { integration: false }).order(:name).pluck(:name)
   end
 
-  def initialize(agent:, user: nil, quem: nil)
-    @agent = agent
-    @account = agent.account
-    @chave = Gratis.chave_do(agent) || raise(ArgumentError, 'agente sem plano de cobrança')
+  def self.da_prospeccao(account, user: nil, quem: nil)
+    new(account: account, chave: Gratis::PROSPECCAO, user: user, quem: quem)
+  end
+
+  # Com `agent`, a chave é a do agente. Sem agente, só a Prospecção (`da_prospeccao`).
+  def initialize(agent: nil, account: nil, chave: nil, user: nil, quem: nil)
+    @account, @chave, @nome = agent ? do_agente(agent) : sem_agente(account, chave)
     @user = user
     @quem = quem || user&.name
   end
@@ -201,7 +208,7 @@ class Autonomia::PlanosDeAgente::Cobranca
   # O que a janela de aceitar preenche: o nome, o preço e as datas.
   def valores_de_aceitar(atual)
     cobra = cobra_desde(atual)
-    { nome: @agent.name, preco: Texto.preco(preco), cobra: data(cobra), fim_mes: data((cobra >> 1) - 1),
+    { nome: @nome, preco: Texto.preco(preco), cobra: data(cobra), fim_mes: data((cobra >> 1) - 1),
       fim_gratis: data(atual.ultimo_dia_gratis), atende_ate: atual.parada && data(atual.parada.atende_ate) }
   end
 
@@ -230,7 +237,7 @@ class Autonomia::PlanosDeAgente::Cobranca
 
     gratis = atual.situacao == Gratis::GRATIS
     ate = atende_ate(atual)
-    valores = { nome: @agent.name, atende_ate: data(ate) }
+    valores = { nome: @nome, atende_ate: data(ate) }
     janela('parar', { 'titulo' => t(gratis ? 'parar.titulo_gratis' : 'parar.titulo', **valores), 'subtitulo' => nil,
                       'itens' => [item(chave_do_ate(atual, gratis, ate), **valores), item('parar.depois', **valores),
                                   item('parar.voltar', **valores)],
@@ -245,13 +252,14 @@ class Autonomia::PlanosDeAgente::Cobranca
     ate <= atual.hoje && Gratis.cobra_desde_do(@account, @chave, atual.aceite).nil? ? 'parar.ate_espera' : 'parar.ate_pago'
   end
 
-  # `conteudo`: título, subtítulo, itens e botão. A versão cobre o que a pessoa lê para decidir e a última linha do
-  # registro: um pedido antigo (a nova tentativa de um aceite que chega depois de outra pessoa parar) não desfaz o que
-  # veio depois dele, mesmo com o texto igual; recebe 409 e a janela de agora. A linha do registro fica de fora: a hora
-  # dela muda a cada minuto, e a gravada é a do toque.
+  # `conteudo`: título, subtítulo, itens e botão. A versão cobre a conta (a janela aberta numa não confirma em outra com
+  # o mesmo texto, #3912), o que a pessoa lê para decidir e a última linha do registro: um pedido antigo (a nova
+  # tentativa de um aceite que chega depois de outra pessoa parar) não desfaz o que veio depois dele, mesmo com o texto
+  # igual; recebe 409 e a janela de agora. A linha do registro fica de fora: a hora dela muda a cada minuto, e a gravada
+  # é a do toque.
   def janela(tipo, conteudo, registro, atual)
     ultima = (atual.aceite || atual.parada)&.id
-    versao = "#{VERSAO}:#{tipo}:#{Digest::SHA256.hexdigest([conteudo, ultima].to_json)[0, 16]}"
+    versao = "#{VERSAO}:#{tipo}:#{Digest::SHA256.hexdigest([@account.id, conteudo, ultima].to_json)[0, 16]}"
     conteudo.merge('versao' => versao, 'registro' => registro.call(Time.current), 'registro_do_toque' => registro)
   end
 
@@ -270,4 +278,17 @@ class Autonomia::PlanosDeAgente::Cobranca
   # Quem pode tocar em OK: os administradores da conta (sem os usuários de integração), para quem não administra saber
   # a quem pedir.
   def quem_resolve = self.class.quem_resolve(@account)
+
+  def do_agente(agent) = [agent.account, Gratis.chave_do(agent) || raise(ArgumentError, 'agente sem plano de cobrança'), agent.name]
+
+  def sem_agente(account, chave)
+    raise ArgumentError, 'sem agente, só a Prospecção' unless chave == Gratis::PROSPECCAO
+
+    [account, chave, Texto.t('nome', proprio: chave)]
+  end
+
+  # O texto da janela, com o da Prospecção quando é ela (#3912).
+  def t(chave, **valores) = Texto.t(chave, proprio: proprio, **valores)
+  def item(chave, **valores) = Texto.item(chave, proprio: proprio, **valores)
+  def proprio = (@chave if @chave == Gratis::PROSPECCAO)
 end

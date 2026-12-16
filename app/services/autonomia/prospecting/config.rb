@@ -38,6 +38,21 @@ module Autonomia::Prospecting::Config
     ::Autonomia::PlanoDeAgente.de(account, ::Autonomia::PlanoDeAgente::PROSPECCAO)
   end
 
+  # #3912 PR 3 (decisão 3): por que o plano está em pausa: 'gratis' (os dias grátis acabaram sem o OK) ou 'parou' (a
+  # cobrança parada chegou ao fim); nil sem pausa. Só as buscas novas param: a da tela (`SearchesController#create`) e
+  # a do passo da automação. A marca libera (`Gratis.estado` diz LIBERADO), e sem plano não há o que pausar.
+  def self.pausa(account)
+    plano = plano(account)
+    return if plano.nil?
+
+    estado = ::Autonomia::Agents::Contratados::Gratis.estado(account, ::Autonomia::PlanoDeAgente::PROSPECCAO, plano: plano)
+    return unless estado.pausado?
+
+    estado.parada ? 'parou' : 'gratis'
+  end
+
+  def self.buscas_pausadas?(account) = pausa(account).present?
+
   def self.enable_for!(account)
     update_internal_attribute!(account, INTERNAL_ATTR_KEY, true)
   end

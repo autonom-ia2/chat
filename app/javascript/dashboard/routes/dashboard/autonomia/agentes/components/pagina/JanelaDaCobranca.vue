@@ -5,7 +5,7 @@ import Dialog from 'dashboard/components-next/dialog/Dialog.vue';
 import ContratadosAPI from 'dashboard/api/autonomia/contratados';
 import AgenteBotao from '../AgenteBotao.vue';
 import AgenteErro from '../AgenteErro.vue';
-import { SITUACAO } from '../../utils/planoDoContratado';
+import { SITUACAO, comProprio } from '../../utils/planoDoContratado';
 
 // #3719 PR 2 — a confirmação antes de aceitar ou parar a cobrança do agente contratado (decisões 5 e 11). O texto é o
 // do servidor (`Planos::Cobranca`), o mesmo que fica gravado com o toque: título, os itens (preço, a partir de quando
@@ -29,9 +29,12 @@ const props = defineProps({
   agenteId: { type: [Number, String], default: null },
   nome: { type: String, required: true },
   fonte: { type: Object, default: null },
+  // #3912 PR 3: o plano sem agente (a Prospecção) tem os seus textos (`comProprio`).
+  proprio: { type: String, default: '' },
 });
 
-const emit = defineEmits(['atualizado']);
+// `fechada` (#3912 PR 3): a janela fechou, com ou sem o toque (a Prospecção esquece a busca recusada que o OK faria).
+const emit = defineEmits(['atualizado', 'fechada']);
 
 const api = computed(
   () =>
@@ -42,7 +45,8 @@ const api = computed(
     }
 );
 
-const { t } = useI18n();
+const { t: tDeTodos, te } = useI18n();
+const t = comProprio(tDeTodos, te, props.proprio);
 const J = 'AGENTS.CONTRATADOS.PLANO.JANELA';
 const ESPERAS = [5000, 15000, 30000];
 // #3896: a busca da janela que falha tenta mais uma vez sozinha antes de mostrar o erro.
@@ -66,6 +70,10 @@ const estado = ref('carregando');
 const aviso = ref('');
 // #3849: a recusa é de quem não administra (403): título curto, e a mensagem do servidor (nada mudou, quem decide) embaixo.
 const semPapel = ref(false);
+// #3912 PR 3: a janela abriu porque a busca nova foi recusada pela pausa: a linha logo abaixo do título diz que a busca
+// não foi feita e que o OK a faz na hora, e o subtítulo do servidor desce para cima dos itens a que ele se refere. É
+// texto da tela: o que fica gravado com o toque continua o do servidor.
+const porBusca = ref(false);
 const tentativas = ref(0);
 let relogio = null;
 const botaoTentar = ref(null);
@@ -129,9 +137,10 @@ const carregar = async ({ sozinha = false } = {}) => {
   }
 };
 
-const abrir = novoTipo => {
+const abrir = (novoTipo, { porBusca: dadaPorBusca = false } = {}) => {
   abertura += 1;
   tipo.value = novoTipo;
+  porBusca.value = dadaPorBusca;
   janela.value = null;
   aviso.value = '';
   semPapel.value = false;
@@ -228,6 +237,7 @@ const confirmarAgora = async () => {
 };
 
 const aoFechar = () => {
+  emit('fechada');
   aberta = false;
   abertura += 1;
   pararRelogio();
@@ -244,6 +254,12 @@ const guardando = computed(() => estado.value === 'guardando');
 
 // Enquanto a janela carrega ou não abriu, o título é o da ação, para ninguém ler uma janela sem nome. Recusada, a
 // pergunta sai: quem lê não pode respondê-la (#3896).
+const descricao = computed(() => {
+  if (estado.value === 'recusada') return '';
+  if (porBusca.value) return t(`${J}.BUSCA_RECUSADA`);
+  return janela.value?.subtitulo || '';
+});
+
 const tituloDaJanela = computed(() => {
   if (estado.value === 'recusada') {
     return t(`${J}.TITULO_COBRANCA`, { nome: props.nome });
@@ -287,7 +303,7 @@ defineExpose({ abrir, fechar });
     mobile-margin
     overflow-y-auto
     :title="tituloDaJanela"
-    :description="estado === 'recusada' ? '' : janela?.subtitulo || ''"
+    :description="descricao"
     :close-on-outside-click="!guardando"
     :disable-close="guardando"
     @close="aoFechar"
@@ -325,6 +341,13 @@ defineExpose({ abrir, fechar });
           aria-hidden="true"
         />
         {{ aviso }}
+      </p>
+      <p
+        v-if="porBusca && janela?.subtitulo && estado !== 'recusada'"
+        data-janela-subtitulo
+        class="m-0 text-sm text-n-slate-11"
+      >
+        {{ janela.subtitulo }}
       </p>
       <ul
         v-if="janela && estado !== 'recusada'"

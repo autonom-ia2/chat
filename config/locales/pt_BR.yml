@@ -2308,7 +2308,7 @@ pt_BR:
         seguro_proposta: 'A proposta de renovação só se manda ao cliente na tela, no botão Enviar da renovação do seguro.'
         plano_do_contratado: 'Continuar ou parar a cobrança de um agente pronto só se faz na tela, por quem administra a conta: Agentes › abra o agente › a faixa no topo.'
         plano_da_cotacao: 'Testar grátis, continuar ou parar a cobrança do Agente de Cotação só se faz na tela, por quem administra a conta: Cotação › a faixa no topo.'
-        plano_da_prospeccao: 'Testar a Prospecção grátis só se faz na tela, por quem administra a conta: Prospecção, no menu ao lado › Quero testar grátis.'
+        plano_da_prospeccao: 'Testar grátis, continuar ou parar a cobrança da Prospecção só se faz na tela, por quem administra a conta: Prospecção, no menu ao lado › o botão está na própria página.'
         acesso_da_seguradora: 'O login da seguradora de um agente pronto só se cadastra na tela, para a senha não passar por esta conversa: Agentes › abra o agente › login da seguradora.'
         comissao_do_contratado: 'A comissão de um agente pronto só se troca na tela, por quem administra a conta: Agentes › abra o agente › comissão.'
       admin_only: 'Só quem administra a conta pode fazer isso.'
@@ -2724,6 +2724,9 @@ pt_BR:
           invalid_lead_ids: 'Não foi possível exportar: a seleção de leads veio inválida. Recarregue a página e tente de novo.'
       errors:
         google_unavailable: 'A busca no Google está indisponível no momento. Fale com o suporte.'
+        buscas_pausadas:
+          gratis: 'Sua busca não foi feita: as buscas novas estão em pausa, porque os dias grátis da Prospecção acabaram. As listas e as empresas que você achou continuam. Com o OK de quem administra a conta, na página Prospecção, as buscas novas voltam na hora.'
+          parou: 'Sua busca não foi feita: as buscas novas estão em pausa, porque a cobrança da Prospecção foi parada. As listas e as empresas que você achou continuam. Com o OK de quem administra a conta, na página Prospecção, as buscas novas voltam na hora.'
         score_unavailable: 'A nota da busca está indisponível no momento. Fale com o suporte.'
         google_busy: 'A busca no Google está sobrecarregada agora. Tente de novo em alguns minutos.'
         google_invalid_argument: 'O Google recusou os dados da busca. Confira o termo, o local e a área e tente de novo.'
@@ -2878,6 +2881,26 @@ pt_BR:
         voltar:
           titulo: 'Mudou de ideia?'
           texto: 'Depois de parar, aparece aqui o botão "Continuar com %{nome}".'
+      # #3912 PR 3: a Prospecção não tem agente. A janela da cobrança fala das buscas novas, não de quem atende; a chave
+      # que não está aqui vale a de cima (`TextoDaJanela`, `proprio`).
+      prospeccao:
+        nome: 'a Prospecção'
+        aceitar:
+          quando:
+            pausa:
+              texto: 'As buscas novas voltam na hora. Primeira cobrança: %{preco}, de %{cobra} a %{fim_mes}.'
+          parar:
+            texto: 'Na página Prospecção, em "Parar a cobrança". As buscas novas continuam até o fim do mês já pago.'
+        parar:
+          titulo: 'Parar a cobrança da Prospecção?'
+          titulo_gratis: 'Parar a cobrança no fim dos dias grátis?'
+          ate_gratis:
+            titulo: 'As buscas novas funcionam até %{atende_ate}, o último dia grátis'
+          ate_pago:
+            titulo: 'As buscas novas funcionam até %{atende_ate}'
+          depois:
+            titulo: 'Depois, só as buscas novas param'
+            texto: 'As listas, as empresas que você achou, o envio ao funil e a exportação continuam. Nada é apagado.'
       errors:
         somente_administrador: 'Nada mudou. Peça para %{quem} fazer essa mudança.'
         lista_e: ' e '

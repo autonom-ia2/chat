@@ -556,5 +556,9 @@
       "TITULO": "Any questions?",
       "TEXTO": "We'll show you Prospecting working with the kind of customer you're looking for."
     }
+  },
+  "PROSPECCAO_PLANO": {
+    "NOME": "Prospecting",
+    "BUSCA_RECUSADA": "Your search was not run: new searches are paused. See the notice at the top of the page."
   }
 }

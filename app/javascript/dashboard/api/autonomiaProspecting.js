@@ -18,6 +18,19 @@ class AutonomiaProspectingAPI extends ApiClient {
     return axios.post(`${this.url}/oferta/comecar`, condicoes);
   }
 
+  // #3912 PR 3: a cobrança da Prospecção na página dela (a faixa, o OK e o parar), como a da Cotação.
+  plano() {
+    return axios.get(`${this.url}/plano`);
+  }
+
+  aceitarPlano(versao) {
+    return axios.post(`${this.url}/plano/aceitar`, { versao });
+  }
+
+  pararPlano(versao) {
+    return axios.post(`${this.url}/plano/parar`, { versao });
+  }
+
   getSearches(params = {}) {
     return axios.get(`${this.url}/searches`, { params });
   }

@@ -926,6 +926,12 @@ Rails.application.routes.draw do
               resource :oferta, only: [:show], controller: :oferta do
                 post :comecar
               end
+              # #3912 PR 3: a faixa e a janela da cobrança da Prospecção (aceitar e parar, só quem administra).
+              resource :plano, only: [:show], controller: :plano do
+                post :aceitar
+                post :parar
+                get :historico
+              end
               resources :searches, only: [:index, :show, :create, :update, :destroy] do
                 get :location_suggestions, on: :collection
                 get :location_details, on: :collection
