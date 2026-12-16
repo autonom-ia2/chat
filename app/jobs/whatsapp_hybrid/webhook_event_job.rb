@@ -23,6 +23,7 @@ class WhatsappHybrid::WebhookEventJob < ApplicationJob
   def apply_session_status(connection, payload)
     status = WhatsappHybrid::SessionManager::STATUS_MAP.fetch(payload['status'].to_s, 'connecting')
     phone = WhatsappHybrid::Connection.phone_of(payload['me'])
+    Waha::Conexoes::EstadoDaSessao.login_do_hibrido!(connection.inbox_id, 'awaiting_scan') if payload['login_perdido']
     WhatsappHybrid::SessionManager.new(connection).apply_status!(status, phone: phone)
     WhatsappHybrid::Capping.new(connection).apply!(payload['capping']) if payload['capping'].is_a?(Hash)
     WhatsappHybrid::Timelock.new(connection).apply!(payload['timelock']) if payload['timelock'].is_a?(Hash)

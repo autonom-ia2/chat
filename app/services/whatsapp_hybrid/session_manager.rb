@@ -91,6 +91,7 @@ class WhatsappHybrid::SessionManager
     paired = status == 'connected' && fresh_pairing?
     connection.update!(status: status, connected_phone: phone || connection.connected_phone, status_checked_at: Time.current)
     WhatsappHybrid::ReachOut.paired!(connection) if paired
+    Waha::Conexoes::EstadoDaSessao.login_do_hibrido!(connection.inbox_id, status)
     status == 'connected' ? clear_down_alert! : schedule_down_alert!(was_connected)
   end
 

@@ -216,6 +216,58 @@ RSpec.describe WhatsappProxy::ReconcileJob do
     end
   end
 
+  # #3923: o celular desconectou. O motor mostra FAILED, como no IP ruim, mas diz o motivo no evento.
+  describe 'celular desconectado' do
+    let(:session) { '5511900000001' }
+    let(:caixa) { Inbox.find(WhatsappProxy::SessionOwner.find(session).inbox_id) }
+
+    before do
+      session!(session, webshare_proxy(id: 1, address: '10.0.0.1'))
+      allow(datacenter).to receive(:proxies).and_return([1, 2].map { |i| webshare_proxy(id: i, address: "10.0.0.#{i}") })
+    end
+
+    def evento(status, motivo = nil)
+      Waha::Conexoes::EstadoDaSessao.new(caixa).aplicar!(status, motivo)
+    end
+
+    it 'não troca o IP, não o põe em quarentena e não avisa instabilidade' do
+      round(session => 'WORKING')
+      evento('FAILED', { 'event' => 'LoggedOut' })
+
+      log = capture_log { [%w[STARTING], %w[FAILED], %w[FAILED]].each { |(status)| round(session => status) } }
+
+      expect(scheduled_sessions).to be_empty
+      expect(WhatsappProxy::Quarantine.count).to eq(0)
+      expect(log).not_to include('sessao_instavel')
+    end
+
+    it 'com o celular conectado de novo, o IP ruim volta a ser trocado' do
+      evento('FAILED', { 'event' => 'LoggedOut' })
+      evento('WORKING')
+
+      %w[WORKING STARTING FAILED].each { |status| round(session => status) }
+
+      expect(scheduled_sessions).to eq([session])
+    end
+
+    it 'mesmo sem o evento da volta, a rodada que vê WORKING libera a troca' do
+      evento('FAILED', { 'event' => 'LoggedOut' })
+
+      %w[WORKING STARTING FAILED].each { |status| round(session => status) }
+
+      expect(scheduled_sessions).to eq([session])
+    end
+
+    it 'a queda por problema de conexão continua contando' do
+      round(session => 'WORKING')
+      evento('FAILED', { 'event' => 'ConnectFailure', 'reason' => 503 })
+
+      2.times { round(session => 'FAILED') }
+
+      expect(scheduled_sessions).to eq([session])
+    end
+  end
+
   describe 'general outage (M1, L4)' do
     before do
       (1..4).each { |i| session!("551190000010#{i}", webshare_proxy(id: i, address: "10.0.0.#{i}"), owner: create(:account)) }
