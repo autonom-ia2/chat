@@ -7,6 +7,7 @@ import {
   ACESSO_BROKER_E_CNPJ,
   ACESSO_USUARIO_E_SENHA,
   DESCRITORES,
+  MODELO_GARANTIA,
   MODELO_JUSTOS,
   MODELO_UNIVERSAL,
   MODELOS_CONTRATADOS,
@@ -121,6 +122,22 @@ describe('descritores dos agentes contratados (#3273)', () => {
     );
   });
 
+  // #3967 — login e senha como a Universal, com os textos e a rota dele.
+  it('o Seguro Garantia Akad tem ícone, prefixo, rota e formulário', () => {
+    const garantia = descritorDe(MODELO_GARANTIA);
+    expect(garantia).toEqual(
+      expect.objectContaining({
+        icone: 'i-lucide-shield-check',
+        prefixo: 'AGENTS.CONTRATADOS.GARANTIA',
+        acesso: ACESSO_USUARIO_E_SENHA,
+      })
+    );
+    expect(
+      roteador.resolve({ ...garantia.destino(), params: { accountId: '9' } })
+        .path
+    ).toBe('/app/accounts/9/agents/prontos/seguro_garantia_akad');
+  });
+
   it('modelo que a tela não conhece não tem descritor', () => {
     expect(descritorDe('modelo_que_nao_existe')).toBeNull();
   });
@@ -168,6 +185,23 @@ describe('descritores dos agentes contratados (#3273)', () => {
       }
     );
   });
+
+  // O formulário de login e senha lê tudo pelo prefixo do modelo (#3967): o modelo novo tem as mesmas chaves da Universal, e
+  // nenhum texto dele fala da Universal.
+  it.each(Object.keys(CATALOGOS))(
+    'em %s, o acesso da Akad tem todas as chaves do acesso da Universal, sem o nome dela',
+    locale => {
+      const chaves = (no, caminho = '') =>
+        typeof no === 'string'
+          ? [caminho]
+          : Object.entries(no).flatMap(([chave, dentro]) =>
+              chaves(dentro, `${caminho}.${chave}`)
+            );
+      const { ACESSO, GARANTIA } = CATALOGOS[locale].AGENTS.CONTRATADOS;
+      expect(chaves(GARANTIA.ACESSO).sort()).toEqual(chaves(ACESSO).sort());
+      expect(JSON.stringify(GARANTIA)).not.toContain('Universal');
+    }
+  );
 
   it('o acesso de login e senha abre o formulário do portal (AcessoDaSeguradoraForm)', () => {
     expect(FORMULARIOS_DO_ACESSO[ACESSO_USUARIO_E_SENHA]).toBe(

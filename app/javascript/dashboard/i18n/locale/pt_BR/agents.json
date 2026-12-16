@@ -5132,6 +5132,109 @@
           }
         }
       },
+      "GARANTIA": {
+        "CARTAO": {
+          "TITULO": "Seguro Garantia Akad",
+          "TEXTO": "Vende o seguro garantia da Akad do começo ao fim: lê o edital, cota, manda a minuta, emite e manda o boleto.",
+          "PRECISA": "Precisa do acesso da sua corretora à Akad."
+        },
+        "MODELO": {
+          "TITULO": "Seguro Garantia Akad",
+          "TEXTO": "Um agente que vende o seguro garantia da Akad para empresas que vão disputar uma licitação, assinar um contrato ou entrar com um recurso trabalhista.",
+          "CONTRATAR": "Contratar",
+          "SEM_CHAVE_DE_IA": {
+            "TITULO": "Falta conectar a IA da conta.",
+            "TEXTO": "É ela que faz o agente conversar com os clientes. Conecte em Configurações › Integrações › IA da conta. Se precisar, o suporte da Autonom.ia ajuda.",
+            "TEXTO_SEM_ADMIN": "É ela que faz o agente conversar com os clientes. Quem administra a conta conecta em Configurações › Integrações › IA da conta. Avise essa pessoa.",
+            "ACAO": "Abrir Integrações"
+          },
+          "FAZ_TITULO": "O que ele faz",
+          "FAZ": {
+            "DUVIDAS": "Tira as dúvidas do cliente com as condições da apólice da Akad",
+            "COTA": "Lê o edital ou o contrato, confere a empresa pelo CNPJ e cota na hora",
+            "ESCOLHE": "Manda a minuta em PDF para o cliente conferir e corrige o que ele pedir",
+            "PROPOSTA": "Com o sim do cliente, emite a apólice e manda o boleto na conversa"
+          },
+          "PRECISA_TITULO": "O que você vai precisar",
+          "PRECISA": {
+            "DADOS": "Um nome para o agente e uma frase sobre a sua corretora",
+            "LOGIN": "O login e a senha da sua corretora na Akad",
+            "LOGIN_DETALHE": "Não tem? Peça ao seu contato comercial na Akad o acesso para cotar e emitir por sistema (API).",
+            "CANAL": "Um canal para atender, como o WhatsApp"
+          },
+          "PRONTO": "Você não escreve nada: o jeito de atender já vem pronto e melhora sozinho.",
+          "EXEMPLO_TITULO": "Exemplo de conversa",
+          "EXEMPLO_SR": "Exemplo de conversa, não é um agente de verdade",
+          "EXEMPLO_NOME": "Helena",
+          "EXEMPLO_CORRETORA": "Corretora Exemplo",
+          "CONVERSA": {
+            "CLIENTE_1": "Oi, vou participar dessa licitação e o edital pede garantia. Mandei o PDF.",
+            "AGENTE_1": "Oi! Sou a {nome}, da {corretora}. Vi aqui: garantia de R$ 18.000,00 para a Prefeitura de Exemplo. Qual é o CNPJ da sua empresa?",
+            "CLIENTE_2": "00.000.000/0001-00",
+            "AGENTE_2": "O seguro fica em R$ 250,00 no boleto, à vista. Mandei a minuta em PDF: confere o órgão, o valor e as datas?",
+            "CLIENTE_3": "Conferi, está certo. Pode mandar para financeiro{'@'}exemplo.com.br",
+            "AGENTE_3": "Garantia de R$ 18.000,00 para a Prefeitura de Exemplo, por R$ 250,00 à vista. Depois de emitida, o boleto é devido. Posso emitir?",
+            "CLIENTE_4": "Sim",
+            "AGENTE_4": "Emitida! A apólice e o boleto chegam aqui assim que a Akad gerar. Boa sorte na licitação!"
+          }
+        },
+        "ACESSO": {
+          "TITULO": "Acesso à Akad",
+          "CRIADA": "O agente {nome} foi criado. Ele começa parado. Falta o acesso à Akad e o canal.",
+          "PASSO": "Passo 2 de 3: acesso à Akad.",
+          "EXPLICA": "{nome} entra na Akad com o acesso da sua corretora para cotar e emitir a apólice.",
+          "SO_ADMIN": "Só quem administra a conta cadastra o login e a senha da Akad. Avise essa pessoa.",
+          "CONFERIDO": {
+            "TITULO": "Acesso conferido",
+            "TEXTO": "{nome} já pode cotar e emitir."
+          },
+          "LOGIN": {
+            "ROTULO": "Login da Akad",
+            "AJUDA": "É o acesso para cotar e emitir por sistema (API). Não tem? Peça ao seu contato comercial na Akad.",
+            "ERRO": "Escreva o login da Akad."
+          },
+          "SENHA": {
+            "ROTULO": "Senha da Akad",
+            "AJUDA": "Depois de conferida, a senha fica guardada e não aparece mais na tela.",
+            "ESQUECEU": "Esqueceu a senha? Peça uma nova ao seu contato comercial na Akad.",
+            "ERRO": "Escreva a senha da Akad.",
+            "GUARDADA": "Senha guardada com segurança",
+            "MOSTRAR": "Mostrar senha",
+            "ESCONDER": "Esconder senha"
+          },
+          "RECUSADO": {
+            "TITULO": "A Akad não aceitou esse login e senha.",
+            "GARANTIA": "Confira os dois e digite de novo. Nada foi guardado."
+          },
+          "INDISPONIVEL": {
+            "TITULO": "A Akad não respondeu agora.",
+            "GARANTIA": "Nada foi guardado. Espere alguns minutos, digite a senha de novo e aperte Conferir acesso."
+          },
+          "PEDIDO_INVALIDO": {
+            "TITULO": "A Akad não aceitou a conferência agora.",
+            "GARANTIA": "Nada foi guardado. Espere alguns minutos, digite a senha de novo e aperte Conferir acesso. Se continuar, fale com o suporte da Autonom.ia."
+          },
+          "CONFERIR": "Conferir acesso",
+          "CONFERINDO": "Conferindo com a Akad…",
+          "ESCOLHER_CANAL": "Escolher o canal",
+          "ULTIMO_PASSO": "Último passo: escolher onde {nome} atende.",
+          "ALTERAR": "Alterar",
+          "ALTERAR_ARIA": "Alterar o login e a senha da Akad"
+        },
+        "PAGINA": {
+          "ACESSO_TITULO": "Acesso à Akad",
+          "BASE_OFICIAL": "Feita com as condições da apólice da Akad e mantida por nós. Não precisa atualizar.",
+          "SABE_OFICIAL": "Este material vem das condições da apólice da Akad e nós o mantemos em dia. Para contar uma promoção ou um aviso da sua corretora, use Nome e jeito de falar, na página de {nome}.",
+          "CADASTRAR_ACESSO_ARIA": "Cadastrar o acesso à Akad",
+          "ALTERAR_ACESSO_ARIA": "Alterar o acesso à Akad",
+          "AVISO_RECUSADO": {
+            "TITULO": "A Akad recusou o acesso de {nome}.",
+            "GARANTIA": "A senha pode ter mudado. Até você trocar, quem quiser cotar passa para a sua equipe.",
+            "GARANTIA_SEM_ACESSO": "A senha pode ter mudado. Até ela ser trocada, quem quiser cotar passa para a sua equipe. Avise quem administra a conta para cadastrar a nova.",
+            "ACAO": "Cadastrar a nova senha"
+          }
+        }
+      },
       "HORARIO": {
         "ROTULO": "Horário da equipe",
         "AJUDA": "Os dias e as horas em que alguém da corretora responde o cliente. Fora desse horário, quando o agente chamar a equipe, ele conta ao cliente quando vocês voltam. Isso não muda quando o agente atende.",

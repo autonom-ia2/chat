@@ -1400,6 +1400,7 @@ pt_BR:
         agente_de_cotacao: 'Agente de Cotação'
         seguro_viagem_universal: 'Seguro Viagem Universal'
         seguro_auto_justos: 'Seguro Auto Justos'
+        seguro_garantia_akad: 'Seguro Garantia Akad'
         prospeccao: 'Prospecção'
       erros:
         formato: 'Digite o preço em reais, com vírgula nos centavos. Exemplo: 297,00.'

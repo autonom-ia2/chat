@@ -8,6 +8,7 @@
 // dela mudou de lugar.
 export const MODELO_UNIVERSAL = 'seguro_viagem_universal';
 export const MODELO_JUSTOS = 'seguro_auto_justos';
+export const MODELO_GARANTIA = 'seguro_garantia_akad';
 
 // Login e senha do portal do fornecedor (AcessoDaSeguradoraForm). O formulário de cada jeito fica no mapa da gaveta
 // (components/pagina/formulariosDoAcesso.js).
@@ -31,6 +32,13 @@ export const DESCRITORES = {
     prefixo: 'AGENTS.CONTRATADOS.JUSTOS',
     acesso: ACESSO_BROKER_E_CNPJ,
     destino: () => ({ name: 'autonomia_contratado_justos' }),
+  },
+  // #3967 — o Seguro Garantia Akad: login e senha, como a Universal, com os textos dele e a rota da própria flag.
+  [MODELO_GARANTIA]: {
+    icone: 'i-lucide-shield-check',
+    prefixo: 'AGENTS.CONTRATADOS.GARANTIA',
+    acesso: ACESSO_USUARIO_E_SENHA,
+    destino: () => ({ name: 'autonomia_contratado_garantia' }),
   },
 };
 

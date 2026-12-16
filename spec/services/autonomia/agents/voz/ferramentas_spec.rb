@@ -496,7 +496,8 @@ RSpec.describe Autonomia::Agents::Voz::Ferramentas do
 
     {
       'seguro_viagem_universal' => %w[cotar_seguro_viagem gerar_proposta_seguro_viagem situacao_do_pagamento],
-      'seguro_auto_justos' => %w[cotar_seguro_auto gerar_proposta_seguro_auto]
+      'seguro_auto_justos' => %w[cotar_seguro_auto gerar_proposta_seguro_auto],
+      'seguro_garantia_akad' => %w[cotar_seguro_garantia emitir_seguro_garantia]
     }.each do |modelo, do_modelo|
       it "o contratado #{modelo} sem voz.md: tira as do modelo e deixa a do dono e a agenda", :aggregate_failures do
         agente = contratado(modelo)
@@ -517,7 +518,8 @@ RSpec.describe Autonomia::Agents::Voz::Ferramentas do
     # #3642: com o voz.md, o contratado atende só no GPT-Live, e o backend cota e emite como no texto.
     {
       'seguro_viagem_universal' => %w[cotar_seguro_viagem gerar_proposta_seguro_viagem],
-      'seguro_auto_justos' => %w[cotar_seguro_auto gerar_proposta_seguro_auto]
+      'seguro_auto_justos' => %w[cotar_seguro_auto gerar_proposta_seguro_auto],
+      'seguro_garantia_akad' => %w[cotar_seguro_garantia emitir_seguro_garantia]
     }.each do |modelo, (cotar, proposta)|
       it "o contratado #{modelo} com voz.md: fica com as do modelo, com a espera medida, e a proposta nunca roda duas vezes",
          :aggregate_failures do

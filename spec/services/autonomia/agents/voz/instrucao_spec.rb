@@ -84,7 +84,7 @@ RSpec.describe Autonomia::Agents::Voz::Instrucao do
       allow(Autonomia::Agents::Contratados::Instrucao).to receive(:da_voz).and_return(nil)
     end
 
-    %w[seguro_viagem_universal seguro_auto_justos].each do |modelo|
+    %w[seguro_viagem_universal seguro_auto_justos seguro_garantia_akad].each do |modelo|
       it "o contratado #{modelo} sem voz.md: a instrução do modelo e, no fim, o que vale na ligação", :aggregate_failures do
         sem_voz_md
         agente = contratado(modelo)
@@ -110,7 +110,7 @@ RSpec.describe Autonomia::Agents::Voz::Instrucao do
     # #3642 — o contratado só atende com a instrução de voz dele (#3723): a do WhatsApp fica fechada, mesmo que coubesse
     # (decisão do Rodrigo, 11/12/2026). O agente comum mede em tokens do Live.
     describe '.cabe?' do
-      %w[seguro_viagem_universal seguro_auto_justos].each do |modelo|
+      %w[seguro_viagem_universal seguro_auto_justos seguro_garantia_akad].each do |modelo|
         it "o contratado #{modelo} sem voz.md fica fechado" do
           sem_voz_md
           expect(described_class.cabe?(contratado(modelo))).to be(false)
@@ -159,8 +159,10 @@ RSpec.describe Autonomia::Agents::Voz::Instrucao do
     # #3642 — com o voz.md no catálogo, a voz recebe o voz.md no lugar da instrução do WhatsApp, sem o MANTIDA; o backend
     # do Live recebe a do WhatsApp inteira e o ADENDO no fim. Esse contratado atende só no GPT-Live (Ligacao).
     describe 'o contratado com voz.md' do
-      pagamento = { 'seguro_viagem_universal' => 'o pagamento é só no link da seguradora',
-                    'seguro_auto_justos' => 'o pagamento é só no app da Justos' }.freeze
+      cartao = ['você nunca pede senha nem cartão', 'Cartão por telefone: por segurança, não passa por aqui']
+      pagamento = { 'seguro_viagem_universal' => [*cartao, 'o pagamento é só no link da seguradora'],
+                    'seguro_auto_justos' => [*cartao, 'o pagamento é só no app da Justos'],
+                    'seguro_garantia_akad' => ['você nunca pede senha, cartão nem certificado digital', 'o pagamento é por boleto'] }.freeze
 
       pagamento.each_key do |modelo|
         context "with #{modelo}" do
@@ -210,9 +212,8 @@ RSpec.describe Autonomia::Agents::Voz::Instrucao do
             expect(apoio).to include('Não peça confirmação dos dados antes de cotar').or include('não confirme os dados antes')
           end
 
-          it 'a voz nunca pede cartão: o pagamento é só pelo link ou pelo app da seguradora' do
-            expect(voz_md).to include('você nunca pede senha nem cartão', pagamento.fetch(modelo),
-                                      'Cartão por telefone: por segurança, não passa por aqui')
+          it 'a voz nunca pede cartão: o pagamento é pelo link, pelo app ou pelo boleto da seguradora' do
+            expect(voz_md).to include(*pagamento.fetch(modelo))
           end
         end
       end

@@ -7,10 +7,11 @@ import AgenteGaveta from '../AgenteGaveta.vue';
 import AgenteBotao from '../AgenteBotao.vue';
 import AgenteErro from '../AgenteErro.vue';
 import CampoErro from '../CampoErro.vue';
+import { descritorDe } from '../../constants/contratados';
 import { erroDoContratado } from '../../utils/contratado';
 import { CLASSE_DO_CAMPO, anelDoCampo } from '../../utils/campo';
 
-// #3211 (Tarefa 28) — o passo 2 do agente contratado: o login e a senha do portal da Universal (mockup aprovado,
+// #3211 (Tarefa 28) — o passo 2 do agente contratado: o login e a senha da seguradora (mockup aprovado,
 // estados 05 a 11 e 16). Monta a própria gaveta, porque o botão do rodapé muda com o estado: "Conferir acesso" com
 // os campos; "Escolher o canal" depois de conferido, enquanto o agente ainda está sendo montado (`emConfiguracao`).
 // - Gravar o acesso é só do administrador (Tarefa 21: credencial não se delega por função). Quem gerencia sem ser
@@ -31,6 +32,9 @@ const emit = defineEmits(['fechar', 'escolherCanal', 'conferido']);
 const { t } = useI18n();
 const { isAdmin } = useAdmin();
 const base = `acesso-${useId()}`;
+// #3967: os textos são os do modelo (a Universal guarda os de sempre), porque cada um diz o nome da seguradora.
+const prefixo = descritorDe(props.agente.contratado?.modelo)?.prefixo;
+const tAcesso = (chave, valores) => t(`${prefixo}.ACESSO.${chave}`, valores);
 
 const acesso = ref(props.agente.contratado?.acesso || null);
 const editando = ref(false);
@@ -55,12 +59,12 @@ const recemCriado = computed(() => props.emConfiguracao && !acesso.value);
 // fora do ar ou o pedido que ela não aceitou (não julgou o login).
 const FALHA_DO_MOTIVO = {
   indisponivel: () => ({
-    titulo: t('AGENTS.CONTRATADOS.ACESSO.INDISPONIVEL.TITULO'),
-    garantia: t('AGENTS.CONTRATADOS.ACESSO.INDISPONIVEL.GARANTIA'),
+    titulo: tAcesso('INDISPONIVEL.TITULO'),
+    garantia: tAcesso('INDISPONIVEL.GARANTIA'),
   }),
   pedido_invalido: () => ({
-    titulo: t('AGENTS.CONTRATADOS.ACESSO.PEDIDO_INVALIDO.TITULO'),
-    garantia: t('AGENTS.CONTRATADOS.ACESSO.PEDIDO_INVALIDO.GARANTIA'),
+    titulo: tAcesso('PEDIDO_INVALIDO.TITULO'),
+    garantia: tAcesso('PEDIDO_INVALIDO.GARANTIA'),
   }),
 };
 const recusado = computed(() => acesso.value?.estado === 'recusado');
@@ -71,16 +75,16 @@ const falha = computed(() => {
   if (!acesso.value || conferido.value) return null;
   if (recusado.value) {
     return {
-      titulo: t('AGENTS.CONTRATADOS.ACESSO.RECUSADO.TITULO'),
-      garantia: t('AGENTS.CONTRATADOS.ACESSO.RECUSADO.GARANTIA'),
+      titulo: tAcesso('RECUSADO.TITULO'),
+      garantia: tAcesso('RECUSADO.GARANTIA'),
     };
   }
   return FALHA_DO_MOTIVO[acesso.value.motivo]?.() || null;
 });
 
 const ERRO_LOCAL = {
-  login: () => t('AGENTS.CONTRATADOS.ACESSO.LOGIN.ERRO'),
-  senha: () => t('AGENTS.CONTRATADOS.ACESSO.SENHA.ERRO'),
+  login: () => tAcesso('LOGIN.ERRO'),
+  senha: () => tAcesso('SENHA.ERRO'),
 };
 const erroDe = campo => {
   if (faltando.value.includes(campo)) return ERRO_LOCAL[campo]();
@@ -183,7 +187,7 @@ const anel = anelDoCampo;
 
 <template>
   <AgenteGaveta
-    :titulo="t('AGENTS.CONTRATADOS.ACESSO.TITULO')"
+    :titulo="tAcesso('TITULO')"
     :pode-fechar="podeFechar"
     @fechar="emit('fechar')"
   >
@@ -201,14 +205,14 @@ const anel = anelDoCampo;
           class="i-lucide-circle-check size-5 shrink-0 text-n-teal-11"
           aria-hidden="true"
         />
-        {{ t('AGENTS.CONTRATADOS.ACESSO.CRIADA', { nome }) }}
+        {{ tAcesso('CRIADA', { nome }) }}
       </p>
       <p
         v-if="emConfiguracao"
         data-passo
         class="m-0 text-base font-semibold text-n-blue-11"
       >
-        {{ t('AGENTS.CONTRATADOS.ACESSO.PASSO') }}
+        {{ tAcesso('PASSO') }}
       </p>
 
       <!-- Conferido: o resultado e a dica do login; a senha nunca volta para a tela. -->
@@ -224,10 +228,10 @@ const anel = anelDoCampo;
           />
           <div class="flex flex-col gap-1">
             <p class="m-0 text-base font-semibold text-n-slate-12">
-              {{ t('AGENTS.CONTRATADOS.ACESSO.CONFERIDO.TITULO') }}
+              {{ tAcesso('CONFERIDO.TITULO') }}
             </p>
             <p class="m-0 text-sm text-n-slate-12">
-              {{ t('AGENTS.CONTRATADOS.ACESSO.CONFERIDO.TEXTO', { nome }) }}
+              {{ tAcesso('CONFERIDO.TEXTO', { nome }) }}
             </p>
           </div>
         </div>
@@ -236,7 +240,7 @@ const anel = anelDoCampo;
         >
           <div class="flex flex-col min-w-0 gap-0.5">
             <span class="text-sm text-n-slate-11">
-              {{ t('AGENTS.CONTRATADOS.ACESSO.LOGIN.ROTULO') }}
+              {{ tAcesso('LOGIN.ROTULO') }}
             </span>
             <span
               data-login-dica
@@ -245,17 +249,17 @@ const anel = anelDoCampo;
               {{ acesso.login_dica }}
             </span>
             <span class="text-sm text-n-slate-11">
-              {{ t('AGENTS.CONTRATADOS.ACESSO.SENHA.GUARDADA') }}
+              {{ tAcesso('SENHA.GUARDADA') }}
             </span>
           </div>
           <AgenteBotao
             v-if="isAdmin"
             data-alterar-acesso
             variante="contorno"
-            :aria-label="t('AGENTS.CONTRATADOS.ACESSO.ALTERAR_ARIA')"
+            :aria-label="tAcesso('ALTERAR_ARIA')"
             @click="alterar"
           >
-            {{ t('AGENTS.CONTRATADOS.ACESSO.ALTERAR') }}
+            {{ tAcesso('ALTERAR') }}
           </AgenteBotao>
         </div>
       </template>
@@ -268,7 +272,7 @@ const anel = anelDoCampo;
           :garantia="falha.garantia"
         />
         <p v-else class="m-0 text-base text-n-slate-12">
-          {{ t('AGENTS.CONTRATADOS.ACESSO.EXPLICA', { nome }) }}
+          {{ tAcesso('EXPLICA', { nome }) }}
         </p>
 
         <template v-if="isAdmin">
@@ -277,7 +281,7 @@ const anel = anelDoCampo;
               :for="`${base}-login`"
               class="text-sm font-medium text-n-slate-12"
             >
-              {{ t('AGENTS.CONTRATADOS.ACESSO.LOGIN.ROTULO') }}
+              {{ tAcesso('LOGIN.ROTULO') }}
             </label>
             <input
               :id="`${base}-login`"
@@ -300,7 +304,7 @@ const anel = anelDoCampo;
               :texto="erroDe('login')"
             />
             <p :id="`${base}-login-ajuda`" class="m-0 text-sm text-n-slate-11">
-              {{ t('AGENTS.CONTRATADOS.ACESSO.LOGIN.AJUDA') }}
+              {{ tAcesso('LOGIN.AJUDA') }}
             </p>
           </div>
 
@@ -309,7 +313,7 @@ const anel = anelDoCampo;
               :for="`${base}-senha`"
               class="text-sm font-medium text-n-slate-12"
             >
-              {{ t('AGENTS.CONTRATADOS.ACESSO.SENHA.ROTULO') }}
+              {{ tAcesso('SENHA.ROTULO') }}
             </label>
             <div class="relative">
               <input
@@ -334,8 +338,8 @@ const anel = anelDoCampo;
                 data-mostrar-senha
                 :aria-label="
                   mostrarSenha
-                    ? t('AGENTS.CONTRATADOS.ACESSO.SENHA.ESCONDER')
-                    : t('AGENTS.CONTRATADOS.ACESSO.SENHA.MOSTRAR')
+                    ? tAcesso('SENHA.ESCONDER')
+                    : tAcesso('SENHA.MOSTRAR')
                 "
                 :aria-pressed="mostrarSenha ? 'true' : 'false'"
                 :aria-controls="`${base}-senha`"
@@ -357,9 +361,7 @@ const anel = anelDoCampo;
             />
             <p :id="`${base}-senha-ajuda`" class="m-0 text-sm text-n-slate-11">
               {{
-                recusado
-                  ? t('AGENTS.CONTRATADOS.ACESSO.SENHA.ESQUECEU')
-                  : t('AGENTS.CONTRATADOS.ACESSO.SENHA.AJUDA')
+                recusado ? tAcesso('SENHA.ESQUECEU') : tAcesso('SENHA.AJUDA')
               }}
             </p>
           </div>
@@ -373,7 +375,7 @@ const anel = anelDoCampo;
             class="i-lucide-lock size-5 shrink-0 text-n-blue-11"
             aria-hidden="true"
           />
-          {{ t('AGENTS.CONTRATADOS.ACESSO.SO_ADMIN') }}
+          {{ tAcesso('SO_ADMIN') }}
         </p>
       </template>
     </div>
@@ -388,13 +390,13 @@ const anel = anelDoCampo;
           :aria-describedby="`${base}-ultimo-passo`"
           @click="emit('escolherCanal')"
         >
-          {{ t('AGENTS.CONTRATADOS.ACESSO.ESCOLHER_CANAL') }}
+          {{ tAcesso('ESCOLHER_CANAL') }}
         </AgenteBotao>
         <p
           :id="`${base}-ultimo-passo`"
           class="m-0 text-sm text-center text-n-slate-11"
         >
-          {{ t('AGENTS.CONTRATADOS.ACESSO.ULTIMO_PASSO', { nome }) }}
+          {{ tAcesso('ULTIMO_PASSO', { nome }) }}
         </p>
       </template>
       <AgenteBotao
@@ -403,10 +405,10 @@ const anel = anelDoCampo;
         tamanho="xl"
         bloco
         :carregando="conferindo"
-        :rotulo-carregando="t('AGENTS.CONTRATADOS.ACESSO.CONFERINDO')"
+        :rotulo-carregando="tAcesso('CONFERINDO')"
         @click="conferir"
       >
-        {{ t('AGENTS.CONTRATADOS.ACESSO.CONFERIR') }}
+        {{ tAcesso('CONFERIR') }}
       </AgenteBotao>
     </template>
   </AgenteGaveta>

@@ -84,6 +84,17 @@ describe('AcessoDaSeguradoraForm (#3211)', () => {
     document.body.innerHTML = '';
   });
 
+  // #3967 — o mesmo formulário serve a Akad: cada texto sai do prefixo do modelo.
+  it('reads every text from the model prefix', () => {
+    const daAkad = agente(null);
+    daAkad.contratado.modelo = 'seguro_garantia_akad';
+    const wrapper = montar(null, { agente: daAkad });
+
+    expect(texto()).toContain('AGENTS.CONTRATADOS.GARANTIA.ACESSO.PASSO');
+    expect(texto()).not.toContain('AGENTS.CONTRATADOS.ACESSO.');
+    wrapper.unmount();
+  });
+
   it('starts empty right after hiring: created notice, step 2 and the two fields', () => {
     const wrapper = montar();
 

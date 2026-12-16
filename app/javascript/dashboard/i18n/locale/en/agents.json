@@ -5132,6 +5132,109 @@
           }
         }
       },
+      "GARANTIA": {
+        "CARTAO": {
+          "TITULO": "Akad Surety Bond",
+          "TEXTO": "Sells Akad surety bonds from start to finish: reads the tender, quotes, sends the draft, issues the policy and sends the payment slip.",
+          "PRECISA": "Needs your brokerage's Akad access."
+        },
+        "MODELO": {
+          "TITULO": "Akad Surety Bond",
+          "TEXTO": "An agent that sells Akad surety bonds to companies that will bid on a tender, sign a contract or file a labor court appeal.",
+          "CONTRATAR": "Hire",
+          "SEM_CHAVE_DE_IA": {
+            "TITULO": "The account's AI isn't connected yet.",
+            "TEXTO": "It is what makes the agent talk to customers. Connect it in Settings › Integrations › Account AI. Autonom.ia support can help if needed.",
+            "TEXTO_SEM_ADMIN": "It is what makes the agent talk to customers. The account administrators connect it in Settings › Integrations › Account AI. Let them know.",
+            "ACAO": "Open Integrations"
+          },
+          "FAZ_TITULO": "What it does",
+          "FAZ": {
+            "DUVIDAS": "Answers the customer's questions with the Akad policy terms",
+            "COTA": "Reads the tender or the contract, checks the company by its CNPJ and quotes right away",
+            "ESCOLHE": "Sends the draft as a PDF for the customer to check and fixes what they ask",
+            "PROPOSTA": "With the customer's yes, issues the policy and sends the payment slip in the conversation"
+          },
+          "PRECISA_TITULO": "What you will need",
+          "PRECISA": {
+            "DADOS": "A name for the agent and a sentence about your brokerage",
+            "LOGIN": "Your brokerage's Akad login and password",
+            "LOGIN_DETALHE": "Don't have them? Ask your Akad sales contact for the access to quote and issue by system (API).",
+            "CANAL": "A channel to answer on, like WhatsApp"
+          },
+          "PRONTO": "You write nothing: the way to answer comes ready and improves on its own.",
+          "EXEMPLO_TITULO": "Sample conversation",
+          "EXEMPLO_SR": "Sample conversation, not a real agent",
+          "EXEMPLO_NOME": "Helena",
+          "EXEMPLO_CORRETORA": "Example Brokerage",
+          "CONVERSA": {
+            "CLIENTE_1": "Hi, I'm bidding on this tender and it asks for a bond. I sent the PDF.",
+            "AGENTE_1": "Hi! I'm {nome}, from {corretora}. I see it here: an R$ 18,000.00 bond for the City of Example. What is your company's CNPJ?",
+            "CLIENTE_2": "00.000.000/0001-00",
+            "AGENTE_2": "The bond costs R$ 250.00, in a single payment slip. I sent the draft as a PDF: can you check the city, the amount and the dates?",
+            "CLIENTE_3": "I checked, it's right. You can send it to finance{'@'}example.com",
+            "AGENTE_3": "An R$ 18,000.00 bond for the City of Example, for R$ 250.00 upfront. Once issued, the payment slip is due. Can I issue it?",
+            "CLIENTE_4": "Yes",
+            "AGENTE_4": "Issued! The policy and the payment slip arrive here as soon as Akad generates them. Good luck with the tender!"
+          }
+        },
+        "ACESSO": {
+          "TITULO": "Akad access",
+          "CRIADA": "The agent {nome} was created. It starts paused. It still needs the Akad access and the channel.",
+          "PASSO": "Step 2 of 3: Akad access.",
+          "EXPLICA": "{nome} signs in to Akad with your brokerage's access to quote and issue the policy.",
+          "SO_ADMIN": "Only the account administrators register the Akad login and password. Let them know.",
+          "CONFERIDO": {
+            "TITULO": "Access checked",
+            "TEXTO": "{nome} can now quote and issue."
+          },
+          "LOGIN": {
+            "ROTULO": "Akad login",
+            "AJUDA": "It is the access to quote and issue by system (API). Don't have one? Ask your Akad sales contact.",
+            "ERRO": "Write the Akad login."
+          },
+          "SENHA": {
+            "ROTULO": "Akad password",
+            "AJUDA": "Once checked, the password is stored and never shown on screen again.",
+            "ESQUECEU": "Forgot the password? Ask your Akad sales contact for a new one.",
+            "ERRO": "Write the Akad password.",
+            "GUARDADA": "Password stored securely",
+            "MOSTRAR": "Show password",
+            "ESCONDER": "Hide password"
+          },
+          "RECUSADO": {
+            "TITULO": "Akad did not accept this login and password.",
+            "GARANTIA": "Check both and type them again. Nothing was stored."
+          },
+          "INDISPONIVEL": {
+            "TITULO": "Akad did not answer right now.",
+            "GARANTIA": "Nothing was stored. Wait a few minutes, type the password again and press Check access."
+          },
+          "PEDIDO_INVALIDO": {
+            "TITULO": "Akad did not accept the check right now.",
+            "GARANTIA": "Nothing was stored. Wait a few minutes, type the password again and press Check access. If it keeps happening, contact Autonom.ia support."
+          },
+          "CONFERIR": "Check access",
+          "CONFERINDO": "Checking with Akad…",
+          "ESCOLHER_CANAL": "Choose the channel",
+          "ULTIMO_PASSO": "Last step: choose where {nome} answers.",
+          "ALTERAR": "Change",
+          "ALTERAR_ARIA": "Change the Akad login and password"
+        },
+        "PAGINA": {
+          "ACESSO_TITULO": "Akad access",
+          "BASE_OFICIAL": "Written from the Akad policy terms and maintained by us. No need to update.",
+          "SABE_OFICIAL": "This material comes from the Akad policy terms and we keep it up to date. To tell a promotion or a notice from your brokerage, use Name and way of talking, on {nome}'s page.",
+          "CADASTRAR_ACESSO_ARIA": "Register the Akad access",
+          "ALTERAR_ACESSO_ARIA": "Change the Akad access",
+          "AVISO_RECUSADO": {
+            "TITULO": "Akad refused the access of {nome}.",
+            "GARANTIA": "The password may have changed. Until you change it here, anyone who wants a quote goes to your team.",
+            "GARANTIA_SEM_ACESSO": "The password may have changed. Until it is changed here, anyone who wants a quote goes to your team. Ask an account administrator to register the new one.",
+            "ACAO": "Register the new password"
+          }
+        }
+      },
       "HORARIO": {
         "ROTULO": "Team hours",
         "AJUDA": "The days and hours when someone at the brokerage answers the customer. Outside these hours, when the agent calls the team, it tells the customer when you're back. This doesn't change when the agent works.",

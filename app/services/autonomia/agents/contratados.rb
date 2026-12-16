@@ -20,7 +20,7 @@ module Autonomia::Agents::Contratados
   # - `referencia_da_base` (obrigatória): a `reference` da fonte de sistema da base oficial do modelo
   #   (`Contratados::Base`), que também exige a pasta `base/` do modelo. Ausente quebra a semeadura.
   # - `prontas` (obrigatória): as ferramentas prontas que o modelo usa; `[]` = o modelo não usa prontas e não exige as
-  #   duas flags delas para ser liberado (`prontas_ligadas?`). Ausente quebra a liberação e o `Contratar`, de propósito.
+  #   flags delas para ser liberado (`prontas_ligadas?`). Ausente quebra a liberação e o `Contratar`, de propósito.
   # - `seguradora` (obrigatória): o fornecedor do modelo, uma das chaves de `Seguradoras::Fornecedores`.
   # - `rele_anexos` (opcional; ausente = false): o agente relê os anexos anteriores da conversa; lido por
   #   `Operate::Responder#media`, que chama `Contratados::AnexosAnteriores`.
@@ -36,6 +36,7 @@ module Autonomia::Agents::Contratados
   # - `voz` (opcional; ausente = o contratado não atende ligação): `{ instrucao: 'voz.md' }`, o texto da pasta do modelo
   #   que a voz recebe no lugar da instrução do WhatsApp, que não cabe na ligação (#3642). Lido por
   #   `Contratados::Instrucao.da_voz`; o backend da ligação continua com a instrução inteira (`Voz::Instrucao.do_apoio`).
+  # - `usar_quando` (opcional; ausente = a frase de `Contratar::USAR_QUANDO`): quando o agente usa cada pronta, por fonte.
   MODELOS = {
     'seguro_viagem_universal' => {
       flag: 'agente_seguro_viagem_universal',
@@ -83,6 +84,35 @@ module Autonomia::Agents::Contratados
       dias_gratis: 7,
       preco_mensal_centavos: 19_700,
       moeda: 'BRL'
+    }.freeze,
+    # Seguro Garantia Akad (#3967): licitação, contrato e recurso trabalhista, do pedido à apólice e ao boleto. Relê o edital
+    # mandado em turnos anteriores, e o turno tem 3 rodadas para conferir a empresa e cotar na mesma resposta.
+    'seguro_garantia_akad' => {
+      flag: 'agente_seguro_garantia_akad',
+      agent_type: 'sdr',
+      pasta: Pathname.new(__dir__).join('contratados', 'seguro_garantia_akad'),
+      arquivo: 'instrucao.md',
+      voz: { instrucao: 'voz.md' }.freeze,
+      referencia_da_base: 'Base oficial Akad',
+      ferramentas_nativas: %w[conferir_empresa_garantia cotar_seguro_garantia emitir_seguro_garantia],
+      prontas: %w[cnpj cpf cep feriados compras_governo],
+      usar_quando: {
+        'cnpj' => 'para saber o nome da empresa ou do órgão de um CNPJ que o cliente falou ou digitou',
+        'cpf' => 'no recurso trabalhista, para conferir o CPF de quem moveu a ação',
+        'cep' => 'no recurso trabalhista, para conferir o CEP de quem moveu a ação',
+        'feriados' => 'para contar os dias úteis até a data em que a garantia precisa ser entregue',
+        'compras_governo' => 'quando o cliente não tem o edital nem o link, para achar a licitação pela cidade e pelo assunto'
+      }.freeze,
+      seguradora: 'akad',
+      rele_anexos: true,
+      rodadas: 3,
+      sites_da_busca: %w[akadseguros.com.br susep.gov.br pncp.gov.br].freeze,
+      contexto_da_cotacao: 'Autonomia::Agents::Tools::Native::SeguroGarantia::CotacaoNoTurno',
+      segmento: { nicho: Autonomia::Agents::Nicho::SEGUROS, perfil: 'corretora' }.freeze,
+      conversa: CONVERSA_DO_PR1.merge('humanize_delivery' => true, 'voice_reply' => true),
+      dias_gratis: 7,
+      preco_mensal_centavos: 19_700,
+      moeda: 'BRL'
     }.freeze
   }.freeze
 
@@ -114,7 +144,7 @@ module Autonomia::Agents::Contratados
     escolha.nicho == modelo[:segmento][:nicho] && escolha.perfil == modelo[:segmento][:perfil]
   end
 
-  # O segmento do modelo, a flag, as duas das prontas (se o modelo usa prontas) e o cofre: o modelo existe para a conta.
+  # O segmento do modelo, a flag, as das prontas (se o modelo usa prontas) e o cofre: o modelo existe para a conta.
   def liberado?(account, chave)
     modelo = MODELOS[chave]
     return false if modelo.nil? || account.nil?
@@ -125,13 +155,13 @@ module Autonomia::Agents::Contratados
       Chatwoot.encryption_configured?
   end
 
-  # As duas flags das prontas só contam para o modelo que usa prontas (`modelo[:prontas]`); a Universal usa, e segue
-  # exigindo as duas. Modelo sem prontas não depende delas (#3273).
+  # As flags das prontas só contam para o modelo que usa prontas (`modelo[:prontas]`; #3273): a das prontas e a da fase de
+  # cada fonte que ele usa (#3967: a compra do governo é de outra fase). Sem uma delas, o "Contratar" recusaria no fim, então
+  # o modelo nem é oferecido.
   def prontas_ligadas?(account, modelo)
-    return true if modelo.fetch(:prontas).empty?
-
-    Autonomia::FerramentasProntas.ligada?(account) &&
-      account.feature_enabled?(Autonomia::FerramentasProntas::FLAG_CONSULTAS)
+    modelo.fetch(:prontas).all? do |fonte|
+      Autonomia::FerramentasProntas.disponivel?(account, Autonomia::FerramentasProntas::Catalogo.buscar(fonte))
+    end
   end
 
   # Liberado E com a chave de IA da PRÓPRIA conta (`Base.chave_da_conta`). O contratado conversa, busca na base e fala
