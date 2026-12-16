@@ -31,7 +31,8 @@ RSpec.describe Autonomia::Agents::Tools::Native::SeguroGarantia::Emissao do
   end
 
   def registro(estado, tentada_em: Time.current, chave: 'g-1')
-    emissoes.create!(account: account, chave_da_garantia: chave, estado: estado, tentativa: 'outra', tentada_em: tentada_em, parcelas: 1)
+    emissoes.create!(account: account, conversation: conversa, chave_da_garantia: chave, estado: estado, tentativa: 'outra',
+                     tentada_em: tentada_em, parcelas: 1)
   end
 
   def emitir(qual = cotacao, parcelas: 2)
@@ -55,7 +56,7 @@ RSpec.describe Autonomia::Agents::Tools::Native::SeguroGarantia::Emissao do
     emitir
     cotacao.update!(expira_em: 1.day.ago)
 
-    expect([emitir, emitir(criar)]).to all(have_attributes(estado: :ja_emitida, certificado: '0001'))
+    expect([emitir, emitir(criar)]).to all(have_attributes(estado: :ja_emitida, certificado: '0001', cotacao: cotacao))
     expect(cliente).to have_received(:emitir).once
   end
 
@@ -64,7 +65,7 @@ RSpec.describe Autonomia::Agents::Tools::Native::SeguroGarantia::Emissao do
     emitir
 
     de_outra = emitir(criar(conversation: create(:conversation, account: account)))
-    expect(de_outra).to have_attributes(estado: :emitida_em_outra_conversa, certificado: nil)
+    expect(de_outra).to have_attributes(estado: :de_outra_conversa, certificado: nil)
     expect(cliente).to have_received(:emitir).once
   end
 
@@ -74,9 +75,27 @@ RSpec.describe Autonomia::Agents::Tools::Native::SeguroGarantia::Emissao do
     outra = criar(conversation: create(:conversation, account: account))
 
     expect(Autonomia::Agents::CotacaoDeGarantia.where(id: cotacao.id)).to be_empty
-    expect(emitir(outra).estado).to eq(:emitida_em_outra_conversa)
+    expect(emitir(outra).estado).to eq(:de_outra_conversa)
     expect(emissoes.sole).to have_attributes(certificado: '0001', proposta: include('numero' => 'P-1'))
     expect(cliente).to have_received(:emitir).once
+  end
+
+  it 'a outra conversa não sabe nem que há uma emissão em curso ou em dúvida' do
+    estados = %w[emitindo incerta].map do |estado|
+      registro(estado, chave: estado)
+      emitir(criar(conversation: create(:conversation, account: account), chave_da_garantia: estado)).estado
+    end
+
+    expect(estados).to all(eq(:de_outra_conversa))
+  end
+
+  it 'o cliente mudou de ideia enquanto a proposta ia: não emite e devolve a vez', :aggregate_failures do
+    servico = described_class.new(cotacao: cotacao, cliente: cliente)
+
+    expect(servico.emitir(parcelas: 1, email: 'cliente@exemplo.test', ainda_quer: -> { false }).estado).to eq(:cliente_mudou)
+    expect(cliente).to have_received(:propor)
+    expect(cliente).not_to have_received(:emitir)
+    expect(emissoes.count).to eq(0)
   end
 
   it 'outra garantia, ou a mesma em outra conta, emite' do

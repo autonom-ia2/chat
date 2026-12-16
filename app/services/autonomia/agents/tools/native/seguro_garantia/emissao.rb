@@ -10,8 +10,10 @@
 # 2. `preparando`: toma a vez. Outra chamada da mesma garantia, nesta cotação ou noutra, para aqui.
 # 3. A proposta, que ainda não contrata nada. Preço ou parcela diferente do que o cliente aceitou, pendência, erro ou a
 #    cotação que venceu nesse meio-tempo: devolve a vez.
-# 4. `emitindo`, e só então o pedido de emissão, uma vez.
-# 5. Certificado: `emitida`. Recusa clara da Akad: devolve a vez. Qualquer dúvida: `incerta`, e fica assim até a equipe conferir.
+# 4. Pergunta a quem chamou se o cliente ainda quer (`ainda_quer`): a proposta leva segundos, e ele pode ter escrito "espere".
+#    Mudou: devolve a vez.
+# 5. `emitindo`, e só então o pedido de emissão, uma vez.
+# 6. Certificado: `emitida`. Recusa clara da Akad: devolve a vez. Qualquer dúvida: `incerta`, e fica assim até a equipe conferir.
 #
 # SE O PROCESSO MORRER: em `preparando`, nada foi emitido, e passado `EM_CURSO` a vez é retomada. Em `emitindo`, pode ter
 # emitido, e passado `EM_CURSO` vale como incerta. `EM_CURSO` cobre o pior caso de uma etapa: login (12 s), chamada, outro
@@ -28,10 +30,11 @@ class Autonomia::Agents::Tools::Native::SeguroGarantia::Emissao
   # O que a equipe usa para achar a emissão no portal da Akad, e nós, na consulta. Fica na linha porque a cotação pode sumir.
   DA_PROPOSTA = %w[numero identificador operacao].freeze
 
-  # `estado`: `:emitida`, `:ja_emitida`, `:emitida_em_outra_conversa`, `:em_andamento`, `:em_conferencia`, `:vencida`,
+  # `estado`: `:emitida`, `:ja_emitida`, `:de_outra_conversa`, `:cliente_mudou`, `:em_andamento`, `:em_conferencia`, `:vencida`,
   # `:pendente`, `:parcelas_invalidas`, `:preco_mudou` ou `:recusada` (`erro`: o `Akad::Erro`). `certificado`: na emitida e na
-  # já emitida DESTA conversa. O CNPJ e o número do edital são públicos: quem os informa noutra conversa não recebe a apólice.
-  Resultado = Struct.new(:estado, :certificado, :erro, keyword_init: true)
+  # já emitida DESTA conversa. `cotacao`: na já emitida, a que deu origem a ela, que pode não ser a de agora (nil se foi apagada).
+  # O CNPJ e o número do edital são públicos: quem os informa noutra conversa não fica sabendo em que pé a emissão está.
+  Resultado = Struct.new(:estado, :certificado, :cotacao, :erro, keyword_init: true)
 
   def initialize(cotacao:, cliente:)
     @cotacao = cotacao
@@ -39,10 +42,11 @@ class Autonomia::Agents::Tools::Native::SeguroGarantia::Emissao
     @tentativa = SecureRandom.uuid
   end
 
-  # `parcelas`: em quantas vezes. `email`: quem a Akad avisa.
-  def emitir(parcelas:, email:)
+  # `parcelas`: em quantas vezes. `email`: quem a Akad avisa. `ainda_quer`: responde se o "sim" do cliente continua valendo.
+  def emitir(parcelas:, email:, ainda_quer: -> { true })
     raise ArgumentError, 'a emissão roda fora de transação' if em_transacao?
 
+    @ainda_quer = ainda_quer
     impedida = ja_existente || impedimento(parcelas) || tomar_a_vez(parcelas) || propor(parcelas, email)
     return impedida if impedida
     return resultado(:em_andamento) unless mudar(Registro::PREPARANDO, estado: Registro::EMITINDO)
@@ -81,7 +85,7 @@ class Autonomia::Agents::Tools::Native::SeguroGarantia::Emissao
 
   def propor(parcelas, email)
     proposta = sem_banco { @cliente.propor(@cotacao.para_emitir, email: email) }
-    impedida = motivo_da_proposta(proposta, parcelas)
+    impedida = motivo_da_proposta(proposta, parcelas) || (:cliente_mudou unless @ainda_quer.call)
     return if impedida.nil?
 
     devolver_a_vez(Registro::PREPARANDO)
@@ -166,13 +170,13 @@ class Autonomia::Agents::Tools::Native::SeguroGarantia::Emissao
   end
 
   def da_linha(registro)
+    return resultado(:de_outra_conversa) if registro.conversation_id != @cotacao.conversation_id
     return resultado(registro.em_curso?(EM_CURSO) ? :em_andamento : :em_conferencia) unless registro.estado == Registro::EMITIDA
-    return resultado(:emitida_em_outra_conversa) if registro.conversation_id != @cotacao.conversation_id
 
-    resultado(:ja_emitida, certificado: registro.certificado)
+    resultado(:ja_emitida, certificado: registro.certificado, cotacao: registro.cotacao)
   end
 
-  def resultado(estado, certificado: nil, erro: nil)
-    Resultado.new(estado: estado, certificado: certificado, erro: erro)
+  def resultado(estado, **dados)
+    Resultado.new(estado: estado, **dados)
   end
 end
