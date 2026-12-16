@@ -4702,7 +4702,7 @@
         "PRECO_LIBERADO": "No charge for you",
         "PRECO_POR_ENQUANTO": "No charge for now. You only pay after your OK.",
         "PRECO_FALHOU": "I couldn't show the price right now. Nothing was charged.",
-        "PRECO_FALHOU_DE_NOVO": "The price still hasn't loaded. Wait a minute and tap again. If it doesn't work, contact Autonom.ia support.",
+        "PRECO_FALHOU_DE_NOVO": "The price still hasn't loaded. Wait a minute and tap again. If it doesn't work, contact support.",
         "PRECO_CARREGANDO": "Loading the price",
         "AGUARDE": "Just a moment…",
         "TENTAR": "Try again",

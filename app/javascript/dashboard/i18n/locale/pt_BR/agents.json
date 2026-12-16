@@ -4702,7 +4702,7 @@
         "PRECO_LIBERADO": "Sem cobrança para você",
         "PRECO_POR_ENQUANTO": "Sem cobrança por enquanto. Só cobra com o seu OK.",
         "PRECO_FALHOU": "Não consegui mostrar o preço agora. Nada foi cobrado.",
-        "PRECO_FALHOU_DE_NOVO": "O preço ainda não apareceu. Espere um minuto e toque de novo. Se não der, fale com o suporte da Autonom.ia.",
+        "PRECO_FALHOU_DE_NOVO": "O preço ainda não apareceu. Espere um minuto e toque de novo. Se não der, fale com o suporte.",
         "PRECO_CARREGANDO": "Carregando o preço",
         "AGUARDE": "Só um instante…",
         "TENTAR": "Tentar de novo",
