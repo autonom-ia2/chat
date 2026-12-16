@@ -8,6 +8,7 @@
 #  erro              :string
 #  estado            :string           not null
 #  parcelas          :integer          not null
+#  proposta          :jsonb            not null
 #  tentada_em        :datetime         not null
 #  tentativa         :string           not null
 #  created_at        :datetime         not null
@@ -29,8 +30,8 @@
 #  fk_rails_...  (cotacao_id => autonomia_cotacoes_de_garantia.id) ON DELETE => nullify
 #
 # A emissão de um seguro garantia na Akad (#3967), no máximo uma por garantia na conta. Existir a linha é o que impede a
-# segunda emissão; por isso ela fica quando a conversa, a cotação ou o agente são apagados. Não guarda dado pessoal. Escrita só
-# por `SeguroGarantia::Emissao`.
+# segunda emissão; por isso ela fica quando a conversa, a cotação ou o agente são apagados. Não guarda dado pessoal. `proposta`:
+# o número, o identificador e o código da modalidade na Akad, para a equipe achar a emissão mesmo sem a cotação.
 #
 # `estado`:
 # - `preparando`: a proposta está indo; ainda não emitiu nada;
@@ -51,4 +52,9 @@ class Autonomia::Agents::EmissaoDeGarantia < ApplicationRecord
   belongs_to :cotacao, class_name: 'Autonomia::Agents::CotacaoDeGarantia', optional: true, inverse_of: false
 
   validates :estado, inclusion: { in: ESTADOS }
+
+  # Uma chamada está emitindo agora? Passado o `prazo`, o processo morreu no meio.
+  def em_curso?(prazo)
+    [PREPARANDO, EMITINDO].include?(estado) && tentada_em > prazo.ago
+  end
 end

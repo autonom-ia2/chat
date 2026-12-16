@@ -1025,6 +1025,7 @@ ActiveRecord::Schema[8.0].define(version: 2026_12_16_220843) do
     t.string "tentativa", null: false
     t.datetime "tentada_em", null: false
     t.integer "parcelas", null: false
+    t.jsonb "proposta", default: {}, null: false
     t.string "certificado"
     t.string "erro"
     t.datetime "created_at", null: false

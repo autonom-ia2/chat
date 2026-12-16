@@ -20,7 +20,8 @@ RSpec.describe Autonomia::Agents::Tools::Native::SeguroGarantia::Emissao do
     Autonomia::Agents::CotacaoDeGarantia.create!(
       { account: account, conversation: conversa, agent: agente, chave_do_pedido: SecureRandom.hex(4), chave_da_garantia: 'g-1',
         dados_pessoais: { 'para_emitir' => para_emitir }, expira_em: 1.day.from_now,
-        cotacao: { 'preco' => 250.0, 'pendente' => false, 'parcelas' => [{ 'vezes' => 1 }, { 'vezes' => 2 }] } }.merge(atributos)
+        cotacao: { 'preco' => 250.0, 'pendente' => false, 'numero' => 'P-1', 'identificador' => 'abc', 'operacao' => 'OP',
+                   'parcelas' => [{ 'vezes' => 1 }, { 'vezes' => 2 }] } }.merge(atributos)
     )
   end
 
@@ -41,25 +42,35 @@ RSpec.describe Autonomia::Agents::Tools::Native::SeguroGarantia::Emissao do
 
     expect(cliente).to have_received(:propor).with(para_emitir, email: 'cliente@exemplo.test').ordered
     expect(cliente).to have_received(:emitir).with(para_emitir, parcelas: 2).ordered
-    expect(emissoes.sole).to have_attributes(estado: 'emitida', certificado: '0001', parcelas: 2, conversation: conversa, cotacao: cotacao)
+    expect(emissoes.sole).to have_attributes(estado: 'emitida', certificado: '0001', parcelas: 2, conversation: conversa, cotacao: cotacao,
+                                             proposta: { 'numero' => 'P-1', 'identificador' => 'abc', 'operacao' => 'OP' })
   end
 
-  it 'a mesma garantia de novo, nesta cotação, vencida ou noutra conversa: não emite', :aggregate_failures do
+  it 'a mesma garantia de novo, nesta cotação vencida ou noutra da conversa: não emite', :aggregate_failures do
     emitir
     cotacao.update!(expira_em: 1.day.ago)
-    outra = criar(conversation: create(:conversation, account: account))
 
-    expect([emitir, emitir(outra)]).to all(have_attributes(estado: :ja_emitida, certificado: '0001'))
+    expect([emitir, emitir(criar)]).to all(have_attributes(estado: :ja_emitida, certificado: '0001'))
     expect(cliente).to have_received(:emitir).once
   end
 
-  it 'a conversa foi apagada: o certificado fica, e a mesma garantia não sai de novo', :aggregate_failures do
+  # O CNPJ e o número do edital são públicos: um concorrente pode informá-los.
+  it 'a mesma garantia noutra conversa: não emite e não entrega o certificado', :aggregate_failures do
+    emitir
+
+    de_outra = emitir(criar(conversation: create(:conversation, account: account)))
+    expect(de_outra).to have_attributes(estado: :emitida_em_outra_conversa, certificado: nil)
+    expect(cliente).to have_received(:emitir).once
+  end
+
+  it 'a conversa foi apagada: o certificado e o número da proposta ficam, e a garantia não sai de novo', :aggregate_failures do
     emitir
     conversa.delete
     outra = criar(conversation: create(:conversation, account: account))
 
     expect(Autonomia::Agents::CotacaoDeGarantia.where(id: cotacao.id)).to be_empty
-    expect(emitir(outra)).to have_attributes(estado: :ja_emitida, certificado: '0001')
+    expect(emitir(outra).estado).to eq(:emitida_em_outra_conversa)
+    expect(emissoes.sole).to have_attributes(certificado: '0001', proposta: include('numero' => 'P-1'))
     expect(cliente).to have_received(:emitir).once
   end
 
@@ -158,15 +169,15 @@ RSpec.describe Autonomia::Agents::Tools::Native::SeguroGarantia::Emissao do
   describe 'emitiu e o banco falhou' do
     let(:servico) { described_class.new(cotacao: cotacao, cliente: cliente) }
 
-    # A falha só começa depois de a Akad emitir.
-    def com_falhas(vezes)
+    # A falha só começa depois de a Akad responder à emissão.
+    def com_falhas(vezes, falha_da_akad: nil)
       allow(cliente).to receive(:emitir) do
         allow(servico).to receive(:mudar).and_wrap_original do |original, *args, **novo|
           raise ActiveRecord::ConnectionNotEstablished if (vezes -= 1) >= 0
 
           original.call(*args, **novo)
         end
-        '0001'
+        falha_da_akad ? raise(falha_da_akad) : '0001'
       end
       servico.emitir(parcelas: 1, email: 'cliente@exemplo.test')
     end
@@ -183,6 +194,10 @@ RSpec.describe Autonomia::Agents::Tools::Native::SeguroGarantia::Emissao do
       expect(Rails.logger).to have_received(:error).with(a_string_including('emitida_sem_registro', 'certificado=0001'))
       expect(emitir.estado).to eq(:em_andamento)
       expect(cliente).to have_received(:emitir).once
+    end
+
+    it 'a Akad não confirmou e o banco falhou: em conferência, sem levantar' do
+      expect(com_falhas(3, falha_da_akad: erro('indisponivel', pode_ter_feito: true)).estado).to eq(:em_conferencia)
     end
   end
 end

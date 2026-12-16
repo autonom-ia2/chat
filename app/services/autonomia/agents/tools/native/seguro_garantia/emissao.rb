@@ -21,11 +21,15 @@ class Autonomia::Agents::Tools::Native::SeguroGarantia::Emissao
   Registro = Autonomia::Agents::EmissaoDeGarantia
   Akad = Autonomia::Seguradoras::Akad
   EM_CURSO = 3.minutes
-  # As esperas, em segundos, entre as tentativas de guardar o certificado.
+  # As esperas, em segundos, entre as tentativas de guardar o que a Akad respondeu.
   ESPERAS = [0, 1, 3].freeze
 
-  # `estado`: `:emitida`, `:ja_emitida`, `:em_andamento`, `:em_conferencia`, `:vencida`, `:pendente`, `:parcelas_invalidas`,
-  # `:preco_mudou` ou `:recusada` (`erro`: o `Akad::Erro`). `certificado`: na emitida e na já emitida.
+  # O que a equipe usa para achar a emissão no portal da Akad, e nós, na consulta. Fica na linha porque a cotação pode sumir.
+  DA_PROPOSTA = %w[numero identificador operacao].freeze
+
+  # `estado`: `:emitida`, `:ja_emitida`, `:emitida_em_outra_conversa`, `:em_andamento`, `:em_conferencia`, `:vencida`,
+  # `:pendente`, `:parcelas_invalidas`, `:preco_mudou` ou `:recusada` (`erro`: o `Akad::Erro`). `certificado`: na emitida e na
+  # já emitida DESTA conversa. O CNPJ e o número do edital são públicos: quem os informa noutra conversa não recebe a apólice.
   Resultado = Struct.new(:estado, :certificado, :erro, keyword_init: true)
 
   def initialize(cotacao:, cliente:)
@@ -51,7 +55,7 @@ class Autonomia::Agents::Tools::Native::SeguroGarantia::Emissao
   def ja_existente
     da_garantia.where(estado: Registro::PREPARANDO, tentada_em: ...EM_CURSO.ago).delete_all
     registro = da_garantia.first
-    registro && resultado(situacao(registro), certificado: registro.certificado)
+    registro && da_linha(registro)
   end
 
   def impedimento(parcelas)
@@ -66,7 +70,8 @@ class Autonomia::Agents::Tools::Native::SeguroGarantia::Emissao
   def tomar_a_vez(parcelas)
     Registro.transaction(requires_new: true) do
       da_garantia.create!(estado: Registro::PREPARANDO, tentativa: @tentativa, tentada_em: Time.current, parcelas: parcelas,
-                          conversation_id: @cotacao.conversation_id, cotacao_id: @cotacao.id)
+                          conversation_id: @cotacao.conversation_id, cotacao_id: @cotacao.id,
+                          proposta: @cotacao.cotacao.slice(*DA_PROPOSTA))
     end
     nil
   rescue ActiveRecord::RecordNotUnique
@@ -89,7 +94,7 @@ class Autonomia::Agents::Tools::Native::SeguroGarantia::Emissao
     registrar(@cliente.emitir(@cotacao.para_emitir, parcelas: parcelas))
   rescue Akad::Erro => e
     if e.pode_ter_feito? || e.codigo == Akad::Codigos::JA_EMITIDA
-      mudar(Registro::EMITINDO, estado: Registro::INCERTA, erro: e.codigo)
+      insistir { mudar(Registro::EMITINDO, estado: Registro::INCERTA, erro: e.codigo) }
       return resultado(:em_conferencia, erro: e)
     end
 
@@ -97,26 +102,26 @@ class Autonomia::Agents::Tools::Native::SeguroGarantia::Emissao
     resultado(:recusada, erro: e)
   end
 
-  # A apólice já existe. Se o banco falhar, insiste; se não voltar, o certificado vai ao log para a equipe achar, e a linha fica
-  # em `emitindo`, que não emite de novo. Aceita a linha já `emitida`: a resposta do banco pode se perder depois de ele gravar.
+  # A apólice já existe. Se o banco não gravar, o certificado vai ao log para a equipe achar, e a linha fica em `emitindo`, que
+  # não emite de novo. Aceita a linha já `emitida`: a resposta do banco pode se perder depois de ele gravar.
   def registrar(certificado)
-    motivo = 'linha_mudou'
-    ESPERAS.each do |espera|
-      sleep(espera)
-      gravou = mudar([Registro::EMITINDO, Registro::EMITIDA], estado: Registro::EMITIDA, certificado: certificado)
-      return resultado(:emitida, certificado: certificado) if gravou
+    gravou = insistir { mudar([Registro::EMITINDO, Registro::EMITIDA], estado: Registro::EMITIDA, certificado: certificado) }
+    return resultado(:emitida, certificado: certificado) if gravou
 
-      break
-    rescue ActiveRecord::ActiveRecordError => e
-      motivo = e.class
-    end
-    sem_registro(certificado, motivo)
+    Rails.logger.error("[autonomia][seguro_garantia] emitida_sem_registro conv=#{@cotacao.conversation_id} cotacao=#{@cotacao.id} " \
+                       "certificado=#{certificado}")
+    resultado(:em_conferencia)
   end
 
-  def sem_registro(certificado, motivo)
-    Rails.logger.error("[autonomia][seguro_garantia] emitida_sem_registro conv=#{@cotacao.conversation_id} cotacao=#{@cotacao.id} " \
-                       "certificado=#{certificado} motivo=#{motivo}")
-    resultado(:em_conferencia)
+  # Depois do pedido de emissão, o banco que falha não pode virar erro para quem chamou: repete, e desiste com `false`.
+  def insistir
+    ESPERAS.each do |espera|
+      sleep(espera)
+      return yield
+    rescue ActiveRecord::ActiveRecordError => e
+      Rails.logger.warn("[autonomia][seguro_garantia] banco_falhou cotacao=#{@cotacao.id} #{e.class}")
+    end
+    false
   end
 
   # Um UPDATE só, condicionado ao que a linha é agora: é o que impede duas chamadas de mudarem a mesma linha. -> mudou?
@@ -136,11 +141,11 @@ class Autonomia::Agents::Tools::Native::SeguroGarantia::Emissao
     Registro.where(account_id: @cotacao.account_id, chave_da_garantia: @cotacao.chave_da_garantia)
   end
 
-  def situacao(registro)
-    return :ja_emitida if registro.estado == Registro::EMITIDA
-    return :em_conferencia if registro.estado == Registro::INCERTA
+  def da_linha(registro)
+    return resultado(registro.em_curso?(EM_CURSO) ? :em_andamento : :em_conferencia) unless registro.estado == Registro::EMITIDA
+    return resultado(:emitida_em_outra_conversa) if registro.conversation_id != @cotacao.conversation_id
 
-    registro.tentada_em > EM_CURSO.ago ? :em_andamento : :em_conferencia
+    resultado(:ja_emitida, certificado: registro.certificado)
   end
 
   def resultado(estado, certificado: nil, erro: nil)

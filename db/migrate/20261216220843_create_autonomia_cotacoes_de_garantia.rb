@@ -9,7 +9,7 @@
 # `autonomia_emissoes_de_garantia`: A TRAVA CONTRA EMISSÃO DUPLA é o índice único (conta, `chave_da_garantia`): quem decide é o
 # banco, mesmo com duas chamadas no mesmo instante, em conversas diferentes. Fica em tabela própria, sem dado pessoal, porque
 # precisa sobreviver à conversa: apagar a conversa não desfaz a apólice, e sem o registro o mesmo cliente emitiria de novo e o
-# certificado se perderia. Só sai com a conta (`Autonomia::ExclusaoDaConta`).
+# certificado se perderia. `proposta` é o que acha a emissão no portal da Akad. Só sai com a conta (`Autonomia::ExclusaoDaConta`).
 class CreateAutonomiaCotacoesDeGarantia < ActiveRecord::Migration[7.2]
   def change
     criar_cotacoes
@@ -46,6 +46,7 @@ class CreateAutonomiaCotacoesDeGarantia < ActiveRecord::Migration[7.2]
       t.string :tentativa, null: false
       t.datetime :tentada_em, null: false
       t.integer :parcelas, null: false
+      t.jsonb :proposta, null: false, default: {}
       t.string :certificado
       t.string :erro
       t.timestamps
