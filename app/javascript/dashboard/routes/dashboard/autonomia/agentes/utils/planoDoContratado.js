@@ -34,17 +34,22 @@ const comecouOsDiasGratis = plano =>
   Number.isInteger(plano.dias_restantes) &&
   plano.dias_restantes < plano.dias_gratis;
 
+// #3947: sem o OK da pessoa nada é cobrado, e a linha diz isso. Quem já deu o OK lê o valor na fatura, sem essa ressalva.
 const textoDosDiasGratis = (t, plano, locale) => {
   const preco = precoDoPlano(plano, locale);
   const dias = plano.dias_restantes;
   if (dias === 0) {
-    return t('AGENTS.CONTRATADOS.PLANO.FAIXA_ULTIMO_DIA', { preco });
+    return plano.aceite
+      ? t('AGENTS.CONTRATADOS.PLANO.FAIXA_ULTIMO_DIA', { preco })
+      : t('AGENTS.CONTRATADOS.PLANO.PRECO_ULTIMO_DIA', { preco });
   }
-  return t('AGENTS.CONTRATADOS.PLANO.FAIXA_GRATIS', { dias, preco }, dias);
+  return plano.aceite
+    ? t('AGENTS.CONTRATADOS.PLANO.FAIXA_GRATIS', { dias, preco }, dias)
+    : t('AGENTS.CONTRATADOS.PLANO.PRECO_FALTAM', { dias, preco }, dias);
 };
 
-// A linha do cartão e da página do modelo. Quem nunca contratou: "7 dias grátis, depois R$ 197,00 por mês". Quem já
-// começou os dias grátis: os que faltam, com os textos da faixa ("Faltam 3 dias grátis. Depois…", ou o último dia).
+// A linha do cartão e da página do modelo. Quem nunca contratou: "7 dias grátis. Depois, R$ 197,00 por mês, só com o
+// seu OK.". Quem já começou os dias grátis: os que faltam ("Faltam 3 dias grátis. Depois…", ou o último dia).
 // Quem já usou os dias grátis: "R$ 197,00 por mês. Os dias grátis já foram usados.". Sem plano: nada.
 // Conta liberada: sem preço nem dias, nunca "R$ 0,00". Pelo super admin, "Sem cobrança para você"; com o preço 0 da
 // instalação (`liberado_por: 'preco_zero'`, que vale só enquanto zerado, #3719), "Sem cobrança por enquanto".
@@ -61,18 +66,40 @@ export const linhaDoPreco = (t, plano, locale) => {
   }
   if (comecouOsDiasGratis(plano)) return textoDosDiasGratis(t, plano, locale);
   const dias = plano.dias_gratis;
-  return t('AGENTS.CONTRATADOS.PLANO.PRECO_COM_GRATIS', { dias, preco }, dias);
+  return plano.aceite
+    ? t(
+        'AGENTS.CONTRATADOS.PLANO.PRECO_COM_GRATIS_ACEITO',
+        { dias, preco },
+        dias
+      )
+    : t('AGENTS.CONTRATADOS.PLANO.PRECO_COM_GRATIS', { dias, preco }, dias);
 };
 
 // #3947 — o teste grátis na página do modelo: o botão diz "Testar grátis" em vez de "Contratar" quando há dias grátis
 // pela frente. null sem eles: pausado ou pagando (já usados), liberado, modelo sem dias grátis ou sem plano; aí o botão
-// segue "Contratar", e o valor fica para o fim do teste, com a faixa e o "OK, quero continuar". `dias`: os dias inteiros
-// do modelo para quem ainda não começou; null para quem já começou, porque contratar de novo não reinicia os dias.
+// segue "Contratar", e o valor fica para o fim do teste, com a faixa e o "OK, quero continuar". `comecou`: já faltam
+// menos dias que os do modelo, e criar outro agente não os reinicia. `dias`: os que a conta ainda tem (0 = só hoje).
 export const testeGratis = plano => {
   if (plano?.situacao !== SITUACAO.GRATIS || !(plano.dias_gratis > 0)) {
     return null;
   }
-  return { dias: comecouOsDiasGratis(plano) ? null : plano.dias_gratis };
+  const comecou = comecouOsDiasGratis(plano);
+  return { comecou, dias: comecou ? plano.dias_restantes : plano.dias_gratis };
+};
+
+// #3947 — a linha acima do botão que cria o agente: o que acontece com o dinheiro e com os dias. Vazia para quem já deu
+// o OK da cobrança, paga ou está liberado.
+export const notaAntesDeCriar = (t, plano) => {
+  if (plano?.situacao === SITUACAO.PAUSADO) {
+    return t('AGENTS.CONTRATADOS.CONTRATAR.NOTA_PAUSADO');
+  }
+  const teste = testeGratis(plano);
+  if (!teste || plano.aceite) return '';
+  const { comecou, dias } = teste;
+  if (!comecou) return t('AGENTS.CONTRATADOS.TESTAR.NOTA', { dias }, dias);
+  return dias === 0
+    ? t('AGENTS.CONTRATADOS.TESTAR.NOTA_ULTIMO_DIA')
+    : t('AGENTS.CONTRATADOS.TESTAR.NOTA_JA_COMECOU', { dias }, dias);
 };
 
 // O ícone da linha do preço: o presente (o mesmo da faixa) quando há dias grátis; a etiqueta quando é só o preço.

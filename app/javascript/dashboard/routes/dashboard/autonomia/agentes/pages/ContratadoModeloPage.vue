@@ -15,6 +15,7 @@ import { erroDoContratado } from '../utils/contratado';
 import {
   iconeDoPreco,
   linhaDoPreco,
+  notaAntesDeCriar,
   testeGratis,
 } from '../utils/planoDoContratado';
 import { GAVETA } from '../utils/pagina';
@@ -34,8 +35,9 @@ import { GAVETA } from '../utils/pagina';
 // #3273: os textos do modelo (`MODELO.*`) vêm do prefixo do descritor dele, com os mesmos sufixos para todo modelo. Só o
 // "Voltar" fica fixo, porque aparece também para o modelo que a tela não conhece (sem descritor).
 // #3947: com dias grátis pela frente, "Contratar" vira "Testar grátis por 7 dias" (os dias vêm do plano), e o formulário
-// diz "Começar o teste grátis" e "Começar o teste". Sem eles, segue "Contratar". Enquanto o preço carrega, o botão
-// espera, para não trocar de texto na frente da pessoa.
+// diz "Começar o teste". Quem já começou os dias vê os que faltam e "Criar o agente". Sem eles, segue "Contratar". A
+// linha acima do botão do formulário diz que nada é cobrado sem o OK. Enquanto o preço carrega, o botão espera, para não
+// trocar de texto na frente da pessoa; se o preço falha, ele vira "Tentar de novo".
 const props = defineProps({
   modelo: { type: String, required: true },
 });
@@ -57,7 +59,8 @@ const plano = ref(null);
 const LEITURA = { LENDO: 'lendo', PRONTA: 'pronta', FALHOU: 'falhou' };
 const leitura = ref(LEITURA.LENDO);
 
-onMounted(async () => {
+const ler = async () => {
+  leitura.value = LEITURA.LENDO;
   try {
     const { data } = await ContratadosAPI.lista();
     faltaChaveDeIa.value = data?.falta_chave_de_ia === true;
@@ -66,37 +69,47 @@ onMounted(async () => {
   } catch {
     leitura.value = LEITURA.FALHOU;
   }
-});
+};
+
+onMounted(ler);
 
 const preco = computed(() => linhaDoPreco(t, plano.value, locale.value));
 const iconePreco = computed(() => iconeDoPreco(plano.value));
 const lendo = computed(() => leitura.value === LEITURA.LENDO);
 const precoFalhou = computed(() => leitura.value === LEITURA.FALHOU);
-const naoPodeContratar = computed(
-  () => faltaChaveDeIa.value || precoFalhou.value
-);
 
 const teste = computed(() => testeGratis(plano.value));
+const nota = computed(() => notaAntesDeCriar(t, plano.value));
 const rotuloDoBotao = computed(() => {
+  if (precoFalhou.value) return t('AGENTS.CONTRATADOS.PLANO.TENTAR');
   if (!teste.value) return tModelo('CONTRATAR');
-  const { dias } = teste.value;
-  return dias
-    ? t('AGENTS.CONTRATADOS.TESTAR.BOTAO', { dias }, dias)
-    : t('AGENTS.CONTRATADOS.TESTAR.BOTAO_JA_COMECOU');
+  const { comecou, dias } = teste.value;
+  if (!comecou) return t('AGENTS.CONTRATADOS.TESTAR.BOTAO', { dias }, dias);
+  return dias === 0
+    ? t('AGENTS.CONTRATADOS.TESTAR.BOTAO_ULTIMO_DIA')
+    : t('AGENTS.CONTRATADOS.TESTAR.BOTAO_JA_COMECOU', { dias }, dias);
 });
-const textos = computed(() =>
-  teste.value
-    ? {
-        titulo: t('AGENTS.CONTRATADOS.TESTAR.TITULO'),
-        enviar: t('AGENTS.CONTRATADOS.TESTAR.ENVIAR'),
-        enviando: t('AGENTS.CONTRATADOS.TESTAR.ENVIANDO'),
-      }
-    : {
-        titulo: t('AGENTS.CONTRATADOS.CONTRATAR.TITULO'),
-        enviar: t('AGENTS.CONTRATADOS.CONTRATAR.ENVIAR'),
-        enviando: t('AGENTS.CONTRATADOS.CONTRATAR.ENVIANDO'),
-      }
-);
+const textos = computed(() => {
+  if (!teste.value) {
+    return {
+      titulo: t('AGENTS.CONTRATADOS.CONTRATAR.TITULO'),
+      enviar: t('AGENTS.CONTRATADOS.CONTRATAR.ENVIAR'),
+      enviando: t('AGENTS.CONTRATADOS.CONTRATAR.ENVIANDO'),
+    };
+  }
+  if (teste.value.comecou) {
+    return {
+      titulo: t('AGENTS.CONTRATADOS.TESTAR.CRIAR'),
+      enviar: t('AGENTS.CONTRATADOS.TESTAR.CRIAR'),
+      enviando: t('AGENTS.CONTRATADOS.TESTAR.CRIANDO'),
+    };
+  }
+  return {
+    titulo: t('AGENTS.CONTRATADOS.TESTAR.TITULO'),
+    enviar: t('AGENTS.CONTRATADOS.TESTAR.ENVIAR'),
+    enviando: t('AGENTS.CONTRATADOS.TESTAR.ENVIANDO'),
+  };
+});
 
 // A conta vem da rota atual (o roteador repete o `accountId` na rota pelo nome).
 const abrirIntegracoes = () => router.push({ name: 'settings_applications' });
@@ -172,10 +185,13 @@ const conversa = computed(() => {
 const voltar = () => router.push({ name: 'autonomia_agents_builder' });
 
 const abrir = () => {
-  if (naoPodeContratar.value || lendo.value) return;
+  if (faltaChaveDeIa.value || lendo.value) return;
   erro.value = null;
   aberto.value = true;
 };
+
+// Sem o preço ninguém contrata às cegas: o botão lê de novo.
+const tocar = () => (precoFalhou.value ? ler() : abrir());
 
 // Esc e o clique fora não fecham com o que a pessoa escreveu (o X continua fechando), nem enquanto contrata.
 const podeFechar = () => !enviando.value && !formulario.value?.temMudanca();
@@ -289,12 +305,10 @@ const contratar = async campos => {
               variante="branco"
               tamanho="xl"
               class="w-full md:w-auto"
-              :desabilitado="naoPodeContratar"
+              :desabilitado="faltaChaveDeIa"
               :carregando="lendo"
-              :rotulo-carregando="
-                t('AGENTS.CONTRATADOS.PLANO.PRECO_CARREGANDO')
-              "
-              @click="abrir"
+              :rotulo-carregando="t('AGENTS.CONTRATADOS.PLANO.AGUARDE')"
+              @click="tocar"
             >
               {{ rotuloDoBotao }}
             </AgenteBotao>
@@ -372,18 +386,28 @@ const contratar = async campos => {
             />
           </section>
         </div>
-        <AgenteBotao
-          data-contratar-celular
-          tamanho="xl"
-          bloco
-          class="md:hidden"
-          :desabilitado="naoPodeContratar"
-          :carregando="lendo"
-          :rotulo-carregando="t('AGENTS.CONTRATADOS.PLANO.PRECO_CARREGANDO')"
-          @click="abrir"
-        >
-          {{ rotuloDoBotao }}
-        </AgenteBotao>
+        <div class="flex flex-col gap-3 md:hidden">
+          <p
+            v-if="!lendo"
+            data-preco-celular
+            class="m-0 text-base font-semibold text-center text-n-slate-12"
+          >
+            {{
+              precoFalhou ? t('AGENTS.CONTRATADOS.PLANO.PRECO_FALHOU') : preco
+            }}
+          </p>
+          <AgenteBotao
+            data-contratar-celular
+            tamanho="xl"
+            bloco
+            :desabilitado="faltaChaveDeIa"
+            :carregando="lendo"
+            :rotulo-carregando="t('AGENTS.CONTRATADOS.PLANO.AGUARDE')"
+            @click="tocar"
+          >
+            {{ rotuloDoBotao }}
+          </AgenteBotao>
+        </div>
       </template>
     </div>
 
@@ -402,6 +426,13 @@ const contratar = async campos => {
         @enviar="contratar"
       />
       <template #rodape>
+        <p
+          v-if="nota"
+          data-nota-antes-de-criar
+          class="m-0 text-sm text-n-slate-12"
+        >
+          {{ nota }}
+        </p>
         <AgenteBotao
           data-contratar-enviar
           tamanho="xl"

@@ -4694,12 +4694,17 @@
         "TEXTO": "Cotam, fazem a proposta e mandam o link para o cliente fechar. Você só informa os dados da sua corretora."
       },
       "PLANO": {
-        "PRECO_COM_GRATIS": "1 dia grátis, depois {preco} por mês | {dias} dias grátis, depois {preco} por mês",
+        "PRECO_COM_GRATIS": "1 dia grátis. Depois, {preco} por mês, só com o seu OK. | {dias} dias grátis. Depois, {preco} por mês, só com o seu OK.",
+        "PRECO_COM_GRATIS_ACEITO": "1 dia grátis, depois {preco} por mês | {dias} dias grátis, depois {preco} por mês",
+        "PRECO_FALTAM": "Falta 1 dia grátis. Depois, {preco} por mês, só com o seu OK. | Faltam {dias} dias grátis. Depois, {preco} por mês, só com o seu OK.",
+        "PRECO_ULTIMO_DIA": "Hoje é o último dia grátis. Depois, {preco} por mês, só com o seu OK.",
         "PRECO_SEM_GRATIS": "{preco} por mês. Os dias grátis já foram usados.",
         "PRECO_LIBERADO": "Sem cobrança para você",
         "PRECO_POR_ENQUANTO": "Sem cobrança por enquanto. Só cobra com o seu OK.",
-        "PRECO_FALHOU": "Não consegui mostrar o preço agora. Tente de novo em instantes.",
+        "PRECO_FALHOU": "Não consegui mostrar o preço agora. Nada foi cobrado.",
         "PRECO_CARREGANDO": "Carregando o preço",
+        "AGUARDE": "Só um instante…",
+        "TENTAR": "Tentar de novo",
         "FAIXA_GRATIS": "Falta 1 dia grátis. Depois, {preco} por mês na fatura da Hub2You. | Faltam {dias} dias grátis. Depois, {preco} por mês na fatura da Hub2You.",
         "FAIXA_ULTIMO_DIA": "Hoje é o último dia grátis. Depois, {preco} por mês na fatura da Hub2You.",
         "FAIXA": {
@@ -4891,14 +4896,21 @@
           "EXEMPLO": "Ex.: Corretora em Campinas desde 2010. Atendemos famílias e empresas. Até o fim de dezembro, temos condição especial para famílias.",
           "AJUDA": "O agente usa este texto para apresentar a corretora e contar promoções e avisos. Só diz o que está escrito aqui. O preço da cotação não muda.",
           "CONTADOR": "{atual} de {maximo}"
-        }
+        },
+        "NOTA_PAUSADO": "Nada é cobrado agora. O agente só atende depois que você tocar em \"OK, quero continuar\", na página dele."
       },
       "TESTAR": {
         "BOTAO": "Testar grátis por 1 dia | Testar grátis por {dias} dias",
-        "BOTAO_JA_COMECOU": "Testar grátis",
+        "BOTAO_JA_COMECOU": "Testar grátis por mais 1 dia | Testar grátis por mais {dias} dias",
+        "BOTAO_ULTIMO_DIA": "Testar grátis só hoje",
         "TITULO": "Começar o teste grátis",
         "ENVIAR": "Começar o teste",
-        "ENVIANDO": "Começando…"
+        "ENVIANDO": "Começando…",
+        "CRIAR": "Criar o agente",
+        "CRIANDO": "Criando…",
+        "NOTA": "Nada é cobrado agora. O dia grátis começa hoje. Depois, sem o seu OK, o agente para de atender e nada é cobrado. | Nada é cobrado agora. Os {dias} dias grátis começam hoje. Depois, sem o seu OK, o agente para de atender e nada é cobrado.",
+        "NOTA_JA_COMECOU": "Nada é cobrado agora. Os dias grátis já estão contando: falta 1. Sem o seu OK, nada é cobrado. | Nada é cobrado agora. Os dias grátis já estão contando: faltam {dias}. Sem o seu OK, nada é cobrado.",
+        "NOTA_ULTIMO_DIA": "Nada é cobrado agora. Hoje é o último dia grátis. Sem o seu OK, nada é cobrado."
       },
       "ERRO": {
         "MARCADOR": "Este texto tem um código reservado (um trecho com $). Tire esse trecho e tente de novo.",
