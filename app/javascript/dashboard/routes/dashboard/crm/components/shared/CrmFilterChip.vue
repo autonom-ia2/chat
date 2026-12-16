@@ -50,7 +50,7 @@ defineEmits(['remove', 'click']);
     <button
       v-if="removable"
       type="button"
-      class="flex size-4 shrink-0 items-center justify-center rounded text-n-slate-11 transition-colors hover:bg-n-alpha-2 hover:text-n-slate-12"
+      class="p-0 flex size-4 shrink-0 items-center justify-center rounded text-n-slate-11 transition-colors hover:bg-n-alpha-2 hover:text-n-slate-12"
       @click="$emit('remove')"
     >
       <Icon icon="i-lucide-x" class="size-3" />

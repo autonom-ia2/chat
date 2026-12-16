@@ -278,6 +278,19 @@ RSpec.describe Autonomia::Automacao::PassoDeProspeccao, :automacao_motor do
       expect(buscas_da(execucao)).to be_empty
     end
 
+    it 'com o plano da Prospecção em pausa (#3912), para antes de pagar a busca, com o motivo que leva ao OK', :aggregate_failures do
+      Autonomia::Prospecting::Config.disable_for!(account)
+      Autonomia::PlanosDeAgente.comecar!(account: account, agente: Autonomia::PlanoDeAgente::PROSPECCAO, origem: 'oferta',
+                                         gratis_desde: 10.days.ago)
+      origem
+      execucao = execucao_da_conta
+
+      resultado = rodar(execucao)
+
+      expect([resultado.tipo, resultado.motivo]).to eq([:permanente, 'prospeccao_pausada'])
+      expect(buscas_da(execucao)).to be_empty
+    end
+
     it 'sem a chave do Google configurada, para sem tentar de novo' do
       origem
       configuracao = Autonomia::Prospecting::Setting.for_account(account)

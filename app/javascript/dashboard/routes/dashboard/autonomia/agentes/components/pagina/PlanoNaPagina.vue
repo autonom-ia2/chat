@@ -26,11 +26,13 @@ const props = defineProps({
   senhaAbaixo: { type: Boolean, default: false },
   // O cartão está na aba Conexão (#3807): o passo 2 fica sem o botão que leva até ela.
   naConexao: { type: Boolean, default: false },
+  // #3912 PR 3: o plano sem agente (a Prospecção), com os seus textos na faixa e na janela.
+  proprio: { type: String, default: '' },
 });
 
 // O estado novo também sobe (`atualizado`), para quem divide o plano com outras partes da página (a Cotação).
 // `senha` (#3807): o passo "Digitar a senha nova" do cartão da pausa da Cotação; quem usa a página leva à Conexão.
-const emit = defineEmits(['atualizado', 'senha']);
+const emit = defineEmits(['atualizado', 'senha', 'fechada']);
 
 const { isAdmin } = useAdmin();
 const atual = ref(props.plano);
@@ -59,6 +61,11 @@ const atualizar = payload => {
   emit('atualizado', payload);
 };
 
+// #3912 PR 3: a busca recusada pela pausa abre o OK daqui (PlanoDaProspeccao), dizendo que a busca não foi feita.
+defineExpose({
+  abrir: (tipo, opcoes) => janela.value?.abrir(tipo, opcoes),
+});
+
 onMounted(async () => {
   if (isAdmin.value) return;
   try {
@@ -84,6 +91,7 @@ onMounted(async () => {
     :com-passos="comPassos"
     :senha-abaixo="senhaAbaixo"
     :na-conexao="naConexao"
+    :proprio="proprio"
     @acao="tipo => janela?.abrir(tipo)"
     @senha="emit('senha')"
   />
@@ -93,6 +101,8 @@ onMounted(async () => {
     :agente-id="agenteId"
     :nome="nome"
     :fonte="fonte"
+    :proprio="proprio"
     @atualizado="atualizar"
+    @fechada="emit('fechada')"
   />
 </template>

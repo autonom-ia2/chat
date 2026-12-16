@@ -11,7 +11,9 @@
 # - IP que sumiu da lista: urgente se a sessão também está fora de WORKING; se está WORKING, só depois de duas leituras
 #   seguidas (GONE_CONFIRM) e sem urgência;
 # - número irmão num IP em quarentena: troca se ele próprio está fora; WORKING, troca sem urgência (a rodada limita);
-# - instável (WhatsappProxy::Health, só quem caiu de WORKING; nunca em falha geral; nunca sem a rodada anterior).
+# - instável (WhatsappProxy::Health, só quem caiu de WORKING; nunca em falha geral; nunca sem a rodada anterior);
+# - celular desconectado (#3923): o motor mostra FAILED, igual a IP ruim, e só pede QR depois de reiniciar. Com a caixa sem login
+#   (Waha::Conexoes::EstadoDaSessao), a queda não conta como instável: entra no resumo do dia, como a de QR.
 class WhatsappProxy::Triage
   OFF = WhatsappProxy::Health::UNSTABLE_STATUSES
   GONE_CONFIRM_TTL = 30.minutes.to_i
@@ -75,11 +77,23 @@ class WhatsappProxy::Triage
       WhatsappProxy::Health.reset!(assignment.session_name)
       return
     end
+    return WhatsappProxy::Health.unlinked!(assignment.session_name) if sem_login?(assignment, status)
 
     health = WhatsappProxy::Health.observe!(assignment.session_name, status,
                                             previous: @outage.previous_status(assignment.session_name))
     warn_long_off(assignment)
     health if @outage.known?
+  end
+
+  # WORKING apaga a marca, para o evento de volta que se perdeu não esconder a próxima queda por IP.
+  def sem_login?(assignment, status)
+    inbox_id = WhatsappProxy::SessionOwner.find(assignment.session_name)&.inbox_id
+    return false if inbox_id.nil?
+
+    Waha::Conexoes::EstadoDaSessao.com_login!(inbox_id) if status == 'WORKING'
+    OFF.include?(status) && Waha::Conexoes::EstadoDaSessao.sem_login?(inbox_id)
+  rescue Redis::BaseError
+    false
   end
 
   # Fora de WORKING há mais de 24 h (e sem virar "instável": não caiu de WORKING): só avisa, uma vez por dia.

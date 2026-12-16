@@ -8,6 +8,9 @@ class Api::V1::Accounts::Autonomia::Prospecting::SearchesController < Api::V1::A
 
   # Baixar a planilha de leads é exportar: pede prospecting_manage, não só ver (#2147).
   before_action -> { check_permission_granted!('prospecting_manage') }, only: [:export]
+  # #3912 PR 3 (decisão 3): na pausa do plano, só a busca nova para. A recusa diz o que fazer (`code` para a tela abrir
+  # o OK de quem administra) e nada é chamado no Google.
+  before_action :buscas_em_pausa, only: [:create]
 
   def index
     ordered_scope = visible_searches_scope.includes(:user).order(created_at: :desc)
@@ -97,6 +100,14 @@ class Api::V1::Accounts::Autonomia::Prospecting::SearchesController < Api::V1::A
   end
 
   private
+
+  def buscas_em_pausa
+    motivo = ::Autonomia::Prospecting::Config.pausa(Current.account)
+    return if motivo.nil?
+
+    render json: { error: I18n.t("autonomia.prospecting.errors.buscas_pausadas.#{motivo}"), code: 'prospecting.buscas_pausadas' },
+           status: :payment_required
+  end
 
   # Conta virada para a nota do Orth (#681) com a nota fora do ar: o detalhe vai para o log, a tela recebe a frase. Aqui,
   # fora da ação, Current já foi limpo: a conta vem da rota.

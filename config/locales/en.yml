@@ -1041,7 +1041,7 @@ en:
         seguro_proposta: 'The renewal proposal is only sent to the client on screen, with the Send button of the policy renewal.'
         plano_do_contratado: "Continuing or stopping the charge of a ready-made agent is only done on screen, by whoever manages the account: Agents › open the agent › the banner at the top."
         plano_da_cotacao: 'Trying it free, continuing or stopping billing for the Quote Agent is done only on screen, by whoever manages the account: Quoting › the banner at the top.'
-        plano_da_prospeccao: 'Trying Prospecting for free is done only on screen, by whoever manages the account: Prospecting in the side menu › Try it free.'
+        plano_da_prospeccao: 'Trying it free, continuing or stopping billing for Prospecting is done only on screen, by whoever manages the account: Prospecting in the side menu › the button is on the page itself.'
         acesso_da_seguradora: "The insurer login of a ready-made agent is only saved on screen, so the password never goes through this chat: Agents › open the agent › insurer login."
         comissao_do_contratado: 'The commission of a ready-made agent is only changed on screen, by the account admin: Agents › open the agent › commission.'
       admin_only: 'Only an account admin can do this.'
@@ -1309,6 +1309,26 @@ en:
         voltar:
           titulo: 'Changed your mind?'
           texto: 'After you stop, a "Continue with %{nome}" button shows here.'
+      # #3912 PR 3: Prospecting has no agent. The billing window talks about new searches, not about who answers; any
+      # key not here falls back to the one above (`TextoDaJanela`, `proprio`).
+      prospeccao:
+        nome: 'Prospecting'
+        aceitar:
+          quando:
+            pausa:
+              texto: 'New searches are back right away. First charge: %{preco}, from %{cobra} to %{fim_mes}.'
+          parar:
+            texto: 'On the Prospecting page, in "Stop the charge". New searches keep working until the end of the month already paid.'
+        parar:
+          titulo: 'Stop the charge for Prospecting?'
+          titulo_gratis: 'Stop the charge at the end of the free days?'
+          ate_gratis:
+            titulo: 'New searches work until %{atende_ate}, the last free day'
+          ate_pago:
+            titulo: 'New searches work until %{atende_ate}'
+          depois:
+            titulo: 'Then only new searches stop'
+            texto: 'Your lists, the businesses you found, sending to the pipeline and exports keep working. Nothing is deleted.'
       errors:
         somente_administrador: 'Nothing changed. Ask %{quem} to make this change.'
         lista_e: ' and '
@@ -1711,6 +1731,9 @@ en:
           invalid_lead_ids: 'Não foi possível exportar: a seleção de leads veio inválida. Recarregue a página e tente de novo.'
       errors:
         google_unavailable: 'A busca no Google está indisponível no momento. Fale com o suporte.'
+        buscas_pausadas:
+          gratis: 'Your search was not run: new searches are paused because the Prospecting free days ended. Your lists and the businesses you found stay. With an account administrator OK, on the Prospecting page, new searches come back right away.'
+          parou: 'Your search was not run: new searches are paused because Prospecting billing was stopped. Your lists and the businesses you found stay. With an account administrator OK, on the Prospecting page, new searches come back right away.'
         score_unavailable: 'A nota da busca está indisponível no momento. Fale com o suporte.'
         google_busy: 'A busca no Google está sobrecarregada agora. Tente de novo em alguns minutos.'
         google_invalid_argument: 'O Google recusou os dados da busca. Confira o termo, o local e a área e tente de novo.'

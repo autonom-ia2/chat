@@ -100,7 +100,7 @@ describe('FunnelFilter na lista nova (#2202, chave lista_quem_espera)', () => {
     );
   });
 
-  it('com a lista nova: "Todos", uma linha só que rola de lado e o chip antes', async () => {
+  it('com a lista nova: "Todos", uma linha só que rola de lado e o chip na linha de cima', async () => {
     const wrapper = await montar({
       pipelines: funis(2),
       listaNova: true,
@@ -112,9 +112,10 @@ describe('FunnelFilter na lista nova (#2202, chave lista_quem_espera)', () => {
       expect.arrayContaining(['flex-nowrap', 'overflow-x-auto'])
     );
     expect(fileira.classes()).not.toContain('flex-wrap');
+    expect(fileira.find('[data-chip-antes]').exists()).toBe(false);
     expect(
-      fileira.element.firstElementChild.hasAttribute('data-chip-antes')
-    ).toBe(true);
+      fileira.element.previousElementSibling.querySelector('[data-chip-antes]')
+    ).not.toBeNull();
     expect(wrapper.findAll('[data-funnel-chip]')[0].text()).toBe(
       'LISTA_DE_CONVERSAS.FUNIS.TODOS'
     );

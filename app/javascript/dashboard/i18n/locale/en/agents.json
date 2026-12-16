@@ -4763,7 +4763,29 @@
           "COTACAO_BOTAO_SENHA": "Type the new password",
           "COTACAO_NOTA_SENHA": "Don't know the new password? Whoever handles the Aggilizador at your brokerage does.",
           "COTACAO_PAUSADO_TEXTO_SO_VE_ESPERA": "Your team now answers whoever writes on WhatsApp. Nothing was deleted. For {nome} to come back, whoever manages the account taps OK and types the new Aggilizador password.",
-          "COTACAO_PAUSADO_PRECO_ESPERA": "You only pay when {nome} quotes again: {preco} per month on the Hub2You invoice."
+          "COTACAO_PAUSADO_PRECO_ESPERA": "You only pay when {nome} quotes again: {preco} per month on the Hub2You invoice.",
+          "PROSPECCAO": {
+            "SAIU_TITULO": "Prospecting now has a price: 1 free day left | Prospecting now has a price: {dias} free days left",
+            "SAIU_ULTIMO_TITULO": "Prospecting now has a price: today is the last free day",
+            "GRATIS_TEXTO": "For new searches to keep working afterwards, tap OK: {preco} per month on your Hub2You invoice. Your lists and the businesses you found stay.",
+            "GRATIS_TEXTO_SO_VE": "For new searches to keep working afterwards, an account administrator needs to tap OK: {preco} per month on your Hub2You invoice. Your lists and the businesses you found stay.",
+            "ULTIMO_DIA_TEXTO": "At midnight new searches pause. Your lists and the businesses you found stay. For searches to continue: {preco} per month on your Hub2You invoice.",
+            "ULTIMO_DIA_TEXTO_SO_VE": "At midnight new searches pause. Your lists and the businesses you found stay. For searches to continue, an account administrator needs to tap OK: {preco} per month.",
+            "PAROU_TITULO": "New searches work until {ate} and then pause",
+            "PAUSADO_TITULO_GRATIS": "New searches are paused: the free days ended",
+            "PAUSADO_TITULO_PAROU": "New searches are paused: billing was stopped",
+            "PAUSADO_TEXTO": "Your lists, the businesses you found, sending to the pipeline and exports keep working. Tap OK and new searches are back right away: {preco} per month.",
+            "PAUSADO_TEXTO_SO_VE": "Your lists, the businesses you found, sending to the pipeline and exports keep working. Only an OK is missing for new searches to come back.",
+            "PAGANDO_TEXTO": "Prospecting: {preco} per month on your Hub2You invoice.",
+            "VOLTOU_TITULO": "Done: new searches are back",
+            "VOLTOU_TEXTO": "You can run a new search now. {preco} per month from {cobra}.",
+            "ONDE_AGENTE": "on the Prospecting page",
+            "RECADO_GRATIS": "Hi! Today is the last free day of Prospecting. To keep it, just tap \"OK, I want to continue\" {onde}. | Hi! 1 free day of Prospecting left. To keep it afterwards, just tap \"OK, I want to continue\" {onde}. | Hi! {dias} free days of Prospecting left. To keep it afterwards, just tap \"OK, I want to continue\" {onde}.",
+            "RECADO_SAIU": "Hi! Prospecting now has a price and today is the last free day. To keep it, just tap \"OK, I want to continue\" {onde}. | Hi! Prospecting now has a price and 1 free day is left. To keep it, just tap \"OK, I want to continue\" {onde}. | Hi! Prospecting now has a price and {dias} free days are left. To keep it, just tap \"OK, I want to continue\" {onde}.",
+            "RECADO_ULTIMO": "Hi! Today is the last free day of Prospecting. To keep it, just tap \"OK, I want to continue\" {onde}.",
+            "RECADO_PAUSADO": "Hi! New Prospecting searches are paused. To bring them back, just tap \"OK, I want to continue\" {onde}.",
+            "RECADO_PAROU": "Hi! Billing for Prospecting was stopped, and new searches pause after {ate}. To continue, just tap \"Continue with Prospecting\" {onde}."
+          }
         },
         "JANELA": {
           "CARREGANDO": "Opening the confirmation",
@@ -4790,7 +4812,15 @@
           "TITULO_ACEITAR": "Keep {nome}?",
           "TITULO_PARAR": "Stop the charge for {nome}?",
           "TITULO_COBRANCA": "Charge for {nome}",
-          "TENTANDO_BOTAO": "Trying again…"
+          "TENTANDO_BOTAO": "Trying again…",
+          "PROSPECCAO": {
+            "TITULO_COBRANCA": "Charge for Prospecting",
+            "TITULO_PARAR": "Stop the charge for Prospecting?",
+            "ERRO_ACEITAR": "Nothing was charged, and new searches keep working.",
+            "ERRO_ACEITAR_PAUSADO": "Nothing was charged. New searches stay paused until your OK is recorded.",
+            "ERRO_PARAR": "Nothing changed: new searches keep working.",
+            "BUSCA_RECUSADA": "Your search was not run: new searches are paused. Tap OK and it starts right away."
+          }
         }
       },
       "CARTAO": {

@@ -77,6 +77,22 @@ export const mostraFaixa = plano =>
 
 const FAIXA = 'AGENTS.CONTRATADOS.PLANO.FAIXA';
 
+// #3912 PR 3 — o plano sem agente (a Prospecção): o texto que fala de quem atende ganha o seu, numa chave irmã com o
+// nome do plano (`FAIXA.PROSPECCAO.PAUSADO_TEXTO` por cima de `FAIXA.PAUSADO_TEXTO`). O que ela não troca é o de todos.
+// O idioma sem o texto próprio usa o do inglês (o de reserva do painel), não o de todos: o de todos fala de agente e
+// de WhatsApp, e estaria errado em qualquer idioma.
+const IDIOMA_DE_RESERVA = 'en';
+export const comProprio = (t, te, proprio) => {
+  if (!proprio || !te) return t;
+  return (chave, ...resto) => {
+    const ponto = chave.lastIndexOf('.');
+    const dele = `${chave.slice(0, ponto)}.${proprio}.${chave.slice(ponto + 1)}`;
+    return te(dele) || te(dele, IDIOMA_DE_RESERVA)
+      ? t(dele, ...resto)
+      : t(chave, ...resto);
+  };
+};
+
 // "19/12" (pt-BR) ou "Dec 19" (en). Data ISO do servidor ("2026-12-19": o dia do calendário no fuso da conta) sai
 // como veio; um momento ("2026-12-12T01:30:00Z": quando alguém tocou) sai no dia de quem lê, não no do UTC.
 export const diaDoPlano = (iso, locale) => {
@@ -277,8 +293,15 @@ export const okAntesDaSenha = plano =>
 // (`Contratados::Gratis.para_tela`). A pausa e o último dia são alerta (`role="alert"`); o resto, aviso (`status`).
 // `admin`: quem administra a conta toca no botão; quem não administra lê quem resolve e o recado (decisão 6).
 // `naCotacao` (#3719 PR 3c): o botão do Agente de Cotação fica na página Cotação, e o recado manda para lá.
+// O dia de hoje no relógio de quem olha, no formato das datas do plano (`2027-01-18`).
+const hojeNaData = () => {
+  const d = new Date();
+  const doisDigitos = n => String(n).padStart(2, '0');
+  return `${d.getFullYear()}-${doisDigitos(d.getMonth() + 1)}-${doisDigitos(d.getDate())}`;
+};
+
 export const faixaDoPlano = (
-  t,
+  tDeTodos,
   plano,
   locale,
   {
@@ -293,9 +316,13 @@ export const faixaDoPlano = (
     senhaAbaixo = false,
     // #3807: o cartão da pausa está na aba Conexão (o passo 2 sem botão).
     naConexao = false,
+    // #3912 PR 3: os textos próprios do plano sem agente (`comProprio`).
+    te = null,
+    proprio = '',
   } = {}
 ) => {
   if (!mostraFaixa(plano)) return null;
+  const t = comProprio(tDeTodos, te, proprio);
   const tipo = tipoDaFaixa(plano, voltou);
   const ate = plano.parada?.atende_ate;
   const valores = {
@@ -349,10 +376,19 @@ export const faixaDoPlano = (
     rotuloAcao: admin ? rotuloAcao : '',
     // #3807: com a senha recusada, o OK cede o destaque ao passo da senha, menos no último dia grátis: sem o OK, o
     // agente pausa à meia-noite mesmo com a senha nova.
-    okEmContorno: Boolean(plano.senha_recusada) && tipo !== 'ultimo_dia',
+    // #3912 PR 3: no plano sem agente (a Prospecção), enquanto as buscas ainda funcionam (dias grátis longe do fim, ou a
+    // cobrança parada antes do último dia de atendimento), o botão de pagar não fica cheio acima do trabalho da página: o
+    // OK cheio é do último dia e da pausa (diretor de arte).
+    okEmContorno:
+      (Boolean(plano.senha_recusada) && tipo !== 'ultimo_dia') ||
+      (Boolean(proprio) &&
+        (['gratis', 'saiu'].includes(tipo) ||
+          (tipo === 'parou' && Boolean(ate) && ate > hojeNaData()))),
     // #3807: esperando voltar a cotar, nada é cobrado: "Parar a cobrança" é um link discreto, não um botão do mesmo
     // peso do OK (a linha discreta da espera já faz assim).
     pararDiscreto: acao === 'parar' && Boolean(plano.aceite?.espera_conexao),
+    // #3912 PR 3: "Parar a cobrança" da Prospecção, no celular, na largura do texto: ação rara, sem o peso da principal.
+    pararCurto: Boolean(proprio),
     discreta: ['pagando', 'espera'].includes(tipo),
     pedido:
       !admin && acao === 'aceitar'

@@ -27,12 +27,14 @@ const props = defineProps({
   senhaAbaixo: { type: Boolean, default: false },
   // #3807: o cartão está na aba Conexão: o passo 2 fica sem o botão que traria a pessoa para onde ela já está.
   naConexao: { type: Boolean, default: false },
+  // #3912 PR 3: o plano sem agente (a Prospecção) fala das buscas novas, não de quem atende (`comProprio`).
+  proprio: { type: String, default: '' },
 });
 
 // `senha` (#3807): o passo 2 do cartão da pausa, digitar a senha nova do Aggilizador (a página da Cotação leva à Conexão).
 const emit = defineEmits(['acao', 'senha']);
 
-const { t, locale } = useI18n();
+const { t, te, locale } = useI18n();
 
 const faixa = computed(() =>
   faixaDoPlano(t, props.plano, locale.value, {
@@ -44,6 +46,8 @@ const faixa = computed(() =>
     comPassos: props.comPassos,
     senhaAbaixo: props.senhaAbaixo,
     naConexao: props.naConexao,
+    te,
+    proprio: props.proprio,
   })
 );
 
@@ -192,6 +196,7 @@ const copiar = async () => {
                 class="flex items-center justify-center text-sm font-semibold rounded-full size-7 shrink-0 bg-n-brand text-white"
                 aria-hidden="true"
               >
+                <!-- eslint-disable-next-line @intlify/vue-i18n/no-raw-text -->
                 {{ 1 }}
               </span>
               <span class="flex flex-col items-start min-w-0 gap-2">
@@ -213,6 +218,7 @@ const copiar = async () => {
                 class="flex items-center justify-center text-sm font-semibold rounded-full size-7 shrink-0 bg-n-brand text-white"
                 aria-hidden="true"
               >
+                <!-- eslint-disable-next-line @intlify/vue-i18n/no-raw-text -->
                 {{ 2 }}
               </span>
               <span class="flex flex-col items-start min-w-0 gap-2">
@@ -279,6 +285,7 @@ const copiar = async () => {
         data-acao-plano="parar"
         variante="contorno"
         class="shrink-0"
+        :class="{ 'self-start max-sm:ms-7': faixa.pararCurto }"
         @click="emit('acao', faixa.acao)"
       >
         {{ faixa.rotuloAcao }}

@@ -8,6 +8,7 @@ import {
 } from 'shared/constants/messages';
 import { CONTENT_TYPES } from 'dashboard/components-next/message/constants.js';
 import { isAssignedToUser } from 'dashboard/helper/assigneeHelper';
+import { conversaDeGrupo } from 'dashboard/helper/conversaDeGrupo';
 
 export const languageCode = locale => locale?.split(/[-_]/)[0];
 
@@ -126,7 +127,10 @@ export const applyPageFilters = (conversation, filters) => {
     ultimaMensagemDe,
     ultimaMensagemAte,
     fuso,
+    semGrupos,
   } = filters;
+  // #3943: "Quem espera" sem grupos; a mensagem nova de um grupo não o traz de volta.
+  if (semGrupos && conversaDeGrupo(conversation)) return false;
   const {
     status: chatStatus,
     inbox_id: chatInboxId,

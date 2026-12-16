@@ -266,13 +266,9 @@ defineExpose({ pendente, salvarPendente, esperarSalvar: () => emCurso });
       <legend class="p-0 mb-2 text-sm font-semibold text-n-slate-12">
         {{ $t('CANAIS_DE_ATENDIMENTO.CANAL.SITE.APARENCIA.COR') }}
       </legend>
-      <!-- Quem só vê: as cores esmaecidas, como no Horário, e o toque não faz nada; a escolhida continua marcada e o nome
-           da cor aparece ao parar o mouse. -->
-      <div
-        class="flex flex-wrap items-center gap-2"
-        :class="{ 'opacity-60': travada }"
-        data-cores
-      >
+      <!-- Quem só vê: as outras cores esmaecidas, como no Horário, e o toque não faz nada; a escolhida fica inteira, com a
+           cor de verdade, e o nome dela aparece ao parar o mouse. -->
+      <div class="flex flex-wrap items-center gap-2" data-cores>
         <button
           v-for="opcao in CORES"
           :key="opcao"
@@ -281,14 +277,15 @@ defineExpose({ pendente, salvarPendente, esperarSalvar: () => emCurso });
           :aria-disabled="travada || undefined"
           :aria-label="nomeDaCor($t, opcao)"
           :title="nomeDaCor($t, opcao)"
-          class="grid transition rounded-xl size-12 place-items-center focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-n-blue-11"
+          class="grid p-0 transition rounded-xl size-12 place-items-center focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-4 focus-visible:outline-n-blue-11"
           :class="[
             cor.toUpperCase() === opcao
               ? 'ring-2 ring-offset-2 ring-n-blue-9 ring-offset-n-solid-1'
-              : 'ring-1 ring-inset ring-n-weak',
+              : 'ring-1 ring-inset ring-n-weak dark:ring-n-slate-6',
             travada
               ? 'cursor-default'
               : 'hover:scale-105 motion-reduce:hover:scale-100',
+            travada && cor.toUpperCase() !== opcao && 'opacity-60',
           ]"
           :data-cor="opcao"
           @click="escolherCor(opcao)"
@@ -301,29 +298,31 @@ defineExpose({ pendente, salvarPendente, esperarSalvar: () => emCurso });
         </button>
         <div
           v-if="!travada"
-          class="flex items-center gap-2 ms-1"
-          :class="{
-            'rounded-xl ring-2 ring-offset-2 ring-n-blue-9 ring-offset-n-solid-1':
-              !corPronta,
-          }"
+          class="flex items-center gap-3 sm:ms-3"
           data-outra-cor
         >
-          <span class="text-sm text-n-slate-11 ps-2">
+          <span class="text-sm text-n-slate-11" aria-hidden="true">
             {{ $t('CANAIS_DE_ATENDIMENTO.CANAL.SITE.APARENCIA.OUTRA_COR') }}
           </span>
-          <!-- O código da cor (#1F93FF) fica dentro do seletor: na frente, só a bolinha. -->
+          <!-- O código da cor (#1F93FF) fica dentro do seletor: na frente, só a bolinha. O botão tem a altura, o canto e o
+               anel das cores ao lado. -->
           <ColorPicker
             :model-value="cor"
-            class="[&_.truncate]:sr-only"
+            :rotulo="$t('CANAIS_DE_ATENDIMENTO.CANAL.SITE.APARENCIA.OUTRA_COR')"
+            class="[&_.truncate]:sr-only [&_button]:h-12 [&_button]:rounded-xl [&_button]:-outline-offset-1 [&_.vc-chrome-toggle-btn]:hidden [&_.vc-input\_\_label]:sr-only"
+            :class="{
+              '[&_button]:ring-2 [&_button]:ring-offset-2 [&_button]:ring-n-blue-9 [&_button]:ring-offset-n-solid-1':
+                !corPronta,
+            }"
             @update:model-value="mexerNaCor"
           />
         </div>
         <span
           v-else-if="!corPronta"
-          class="inline-flex items-center gap-2 px-3 text-sm rounded-xl min-h-12 ring-2 ring-n-blue-9 text-n-slate-12"
+          class="inline-flex items-center gap-2 px-3 text-sm rounded-xl min-h-12 ring-2 ring-offset-2 ring-n-blue-9 ring-offset-n-solid-1 text-n-slate-12"
         >
           <span
-            class="rounded-md size-5"
+            class="rounded-md size-5 ring-1 ring-inset ring-n-alpha-black2 dark:ring-white/40"
             :style="{ backgroundColor: cor }"
             aria-hidden="true"
           />

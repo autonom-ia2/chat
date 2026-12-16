@@ -5,6 +5,7 @@ import { useI18n } from 'vue-i18n';
 import AutonomiaProspectingAPI from 'dashboard/api/autonomiaProspecting';
 import { useAlert } from 'dashboard/composables';
 import { alertError } from './searchAlerts';
+import { recusadaPelaPausa } from '../components/plano/usePlanoDaProspeccao';
 import { buildSearchRequest, resetSlices } from './searchSlices';
 
 export const useSearchForm = (
@@ -40,6 +41,8 @@ export const useSearchForm = (
     if (!canSearch.value) return;
 
     isSearching.value = true;
+    // #3912 PR 3: a busca recusada pela pausa devolve a lista que estava na tela (nada foi buscado).
+    const anteriores = leads.value;
     leads.value = [];
 
     try {
@@ -57,7 +60,14 @@ export const useSearchForm = (
         useAlert(t('PROSPECTING.SEARCH.PARTIAL_RESULTS'));
       }
     } catch (e) {
-      alertError(e, t('PROSPECTING.ERRORS.CREATE_SEARCH'));
+      // #3912 PR 3: na pausa do plano, a faixa leva ao OK, e o OK faz esta busca.
+      if (
+        await recusadaPelaPausa(e, { repetir: () => submitSearch({ fresh }) })
+      ) {
+        leads.value = anteriores;
+      } else {
+        alertError(e, t('PROSPECTING.ERRORS.CREATE_SEARCH'));
+      }
     } finally {
       isSearching.value = false;
     }

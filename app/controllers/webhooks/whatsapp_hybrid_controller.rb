@@ -69,7 +69,15 @@ class Webhooks::WhatsappHybridController < ActionController::API
     capping = payload.dig('data', 'messageCapping')
     capping = capping.slice(*CAPPING_FIELDS) if capping.is_a?(Hash)
     { 'status' => payload['status'], 'ack' => payload['ack'], 'id' => ack_id(payload), 'me' => me, 'capping' => capping,
-      'timelock' => reachout_timelock(body), 'from_me' => payload['fromMe'], 'aparelho' => reading_device(payload) }.compact
+      'timelock' => reachout_timelock(body), 'from_me' => payload['fromMe'], 'aparelho' => reading_device(payload),
+      'login_perdido' => login_perdido(payload) }.compact
+  end
+
+  # Só o fato, nunca o motivo do motor (#3923). Ele vem em `payload.data.reason` ou em `payload.reason`.
+  def login_perdido(payload)
+    data = payload['data']
+    reason = (data['reason'] if data.is_a?(Hash)) || payload['reason']
+    true if Waha::Conexoes::MotivoDaQueda.login_perdido?(reason)
   end
 
   def ack_id(payload)

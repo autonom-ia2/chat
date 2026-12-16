@@ -88,9 +88,9 @@ class WhatsappHybrid::Connection < ApplicationRecord
   end
 
   # Sinal rápido de IP ruim para a saúde do proxy (#1516): estava conectada e caiu. Aparelho desvinculado (QR) e pausa
-  # (#1487) não contam, nem o reinício que nós pedimos (queda?).
+  # (#1487) não contam, nem o reinício que nós pedimos (queda?), nem o celular que desconectou (#3923).
   def queda_do_proxy?(estava_conectada, novo)
-    estava_conectada && !paused? && queda?(novo)
+    estava_conectada && !paused? && queda?(novo) && !Waha::Conexoes::EstadoDaSessao.sem_login?(inbox_id)
   end
 
   # Pronta para o roteador escolher o transporte Web.

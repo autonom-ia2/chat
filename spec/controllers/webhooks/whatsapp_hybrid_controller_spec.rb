@@ -26,6 +26,14 @@ RSpec.describe 'WhatsApp Híbrido engine webhook', type: :request do
     expect(response).to have_http_status(:ok)
   end
 
+  it 'passes only the fact that the phone was disconnected, never the reason of the engine (#3923)' do
+    saiu = JSON.parse(body).merge('payload' => { 'status' => 'FAILED', 'data' => { 'reason' => { 'event' => 'LoggedOut', 'JID' => 'x' } } }).to_json
+
+    expect { post_signed(saiu, OpenSSL::HMAC.hexdigest('SHA512', 'segredo-de-teste', saiu)) }
+      .to have_enqueued_job(WhatsappHybrid::WebhookEventJob)
+      .with(connection.id, 'session.status', { 'status' => 'FAILED', 'me' => { 'id' => '5511999993846@c.us' }, 'login_perdido' => true })
+  end
+
   it 'passes only the WhatsApp limit fields of the status event' do
     capped = JSON.parse(body).merge('payload' => { 'status' => 'WORKING', 'data' => { 'messageCapping' => {
                                       'cappingStatus' => 'CAPPED', 'totalQuota' => 1000, 'usedQuota' => 1000, 'mvStatus' => 'X'

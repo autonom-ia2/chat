@@ -20,6 +20,7 @@ import { useSobreDaLista } from '../composables/useSobreDaLista';
 import { useGavetaDaLista } from '../composables/useGavetaDaLista';
 import { useDonoDaLista } from '../composables/useDonoDaLista';
 import { useRepetirBusca } from '../composables/useRepetirBusca';
+import PlanoDaProspeccao from '../../components/plano/PlanoDaProspeccao.vue';
 import { useNomeDaLista } from '../composables/useNomeDaLista';
 import { ROTAS } from '../utils/acharRotas';
 import {
@@ -388,6 +389,9 @@ watch(estado, async (novo, antigo) => {
         </template>
 
         <template v-else>
+          <!-- #3912 PR 3: "Buscar de novo" e "Procurar mais longe" são buscas
+            novas; recusadas pela pausa, a faixa aparece e traz o OK. -->
+          <PlanoDaProspeccao so-na-recusa />
           <AcharConfiraCabecalho
             v-if="busca"
             :busca="busca"

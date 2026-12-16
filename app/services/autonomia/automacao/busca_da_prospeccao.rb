@@ -78,15 +78,17 @@ class Autonomia::Automacao::BuscaDaProspeccao
     permanente('busca_recusada')
   end
 
-  # O que impede a busca antes de pagar: sem WhatsApp para conferir, sem a chave do Google, ou a busca desta execução já
-  # ficou no meio ou falhou depois de pagar.
+  # O que impede a busca antes de pagar: sem WhatsApp para conferir, sem a chave do Google, a busca desta execução já
+  # ficou no meio ou falhou depois de pagar, ou o plano da Prospecção em pausa (#3912, decisão 3: só as buscas novas
+  # param). A pausa vem por último: a busca paga que se perdeu continua dita no histórico.
   def impedimento_da_busca
     return 'prospeccao_sem_whatsapp' unless Prospecting::WhatsappVerifier.available_for?(@conta)
     return 'prospeccao_sem_chave_google' unless provedor_pronto?
 
     return 'busca_interrompida' if interrompida?
+    return 'busca_falhou_paga' if falhou_paga?
 
-    'busca_falhou_paga' if falhou_paga?
+    'prospeccao_pausada' if Prospecting::Config.buscas_pausadas?(@conta)
   end
 
   # A busca desta execução que ficou no meio (o processo caiu durante a chamada ao Google: deploy, falta de memória). O

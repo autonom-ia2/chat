@@ -228,3 +228,28 @@ describe('#applyPageFilters com o período da última mensagem', () => {
     ).toBe(true);
   });
 });
+
+// #3943: "Quem espera" sem grupos, na lista ao vivo.
+describe('#applyPageFilters sem grupos', () => {
+  const grupo = {
+    status: 'open',
+    meta: {
+      channel: 'Channel::Api',
+      sender: { custom_attributes: { waha_whatsapp_chat_id: '1203@g.us' } },
+    },
+  };
+
+  it('esconde o grupo só quando a lista pede', () => {
+    expect(applyPageFilters(grupo, { status: 'open', semGrupos: true })).toBe(
+      false
+    );
+    expect(applyPageFilters(grupo, { status: 'open' })).toBe(true);
+  });
+
+  it('o cliente fica', () => {
+    const cliente = { status: 'open', meta: { channel: 'Channel::Api' } };
+    expect(applyPageFilters(cliente, { status: 'open', semGrupos: true })).toBe(
+      true
+    );
+  });
+});

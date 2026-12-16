@@ -210,7 +210,7 @@ onBeforeUnmount(clearPendingImages);
           type="button"
           :aria-label="t('AGENTS.BUILDER.ATTACH.IMAGE_REMOVE')"
           :title="t('AGENTS.BUILDER.ATTACH.IMAGE_REMOVE')"
-          class="flex items-center justify-center transition-colors rounded outline-none size-5 text-n-slate-11 hover:bg-n-alpha-2 hover:text-n-slate-12 focus-visible:outline-1 focus-visible:outline focus-visible:outline-n-brand"
+          class="p-0 flex items-center justify-center transition-colors rounded outline-none size-5 text-n-slate-11 hover:bg-n-alpha-2 hover:text-n-slate-12 focus-visible:outline-1 focus-visible:outline focus-visible:outline-n-brand"
           @click="removePendingImage(index)"
         >
           <i class="i-lucide-x size-3.5" />
@@ -264,7 +264,7 @@ onBeforeUnmount(clearPendingImages);
         :disabled="!canSend"
         :aria-label="t('AGENTS.BUILDER.SEND')"
         :title="t('AGENTS.BUILDER.SEND')"
-        class="flex items-center justify-center transition rounded-lg outline-none shrink-0 size-9 bg-n-brand text-white hover:enabled:brightness-110 focus-visible:outline-1 focus-visible:outline focus-visible:outline-n-brand disabled:opacity-40 disabled:cursor-not-allowed"
+        class="p-0 flex items-center justify-center transition rounded-lg outline-none shrink-0 size-9 bg-n-brand text-white hover:enabled:brightness-110 focus-visible:outline-1 focus-visible:outline focus-visible:outline-n-brand disabled:opacity-40 disabled:cursor-not-allowed"
         @click="send"
       >
         <Spinner v-if="isSending" :size="18" class="text-white" />

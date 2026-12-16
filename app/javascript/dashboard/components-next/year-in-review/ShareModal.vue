@@ -200,7 +200,7 @@ defineExpose({ handleOpen });
             {{ t('YEAR_IN_REVIEW.SHARE_MODAL.TITLE') }}
           </h3>
           <button
-            class="w-10 h-10 flex items-center justify-center rounded-full text-white hover:bg-white hover:bg-opacity-20 transition-colors"
+            class="p-0 w-10 h-10 flex items-center justify-center rounded-full text-white hover:bg-white hover:bg-opacity-20 transition-colors"
             @click="close"
           >
             <i class="i-lucide-x w-6 h-6" />

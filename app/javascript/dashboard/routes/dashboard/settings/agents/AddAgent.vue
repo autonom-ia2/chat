@@ -288,7 +288,7 @@ const addAgent = async () => {
               <span class="max-w-[11rem] truncate">{{ inbox.name }}</span>
               <button
                 type="button"
-                class="flex items-center justify-center rounded size-4 text-n-slate-11 hover:text-n-slate-12"
+                class="p-0 flex items-center justify-center rounded size-4 text-n-slate-11 hover:text-n-slate-12"
                 :aria-label="
                   $t('AGENT_MGMT.ADD.FORM.INBOXES.REMOVE', {
                     name: inbox.name,
