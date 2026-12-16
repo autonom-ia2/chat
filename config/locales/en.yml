@@ -1448,6 +1448,9 @@ en:
           emissao_com_a_equipe: 'The customer wants to close the surety of proposal %{numero}, and this one needs the team: a counter-guarantee to sign, a surety in favor of a person, a review at Akad, or a surety already issued in another conversation. The agent did not issue it. Check the Akad portal and take over this conversation.'
           emissao_incerta: 'Akad did not confirm the surety of proposal %{numero}, and the policy may have been issued anyway. The agent did not try again. Check the Akad portal before doing it again.'
           emissao_recusada: 'Akad refused to issue the surety of proposal %{numero} after the customer confirmed. Nothing was issued. Check the Akad portal and take over this conversation.'
+          documentos_nao_sairam: "The surety bond with certificate %{certificado} was issued, but Akad has not generated everything yet. Check this conversation for what was already sent, download the rest from the Akad portal and send it to the customer."
+          emissao_sem_confirmacao: "One day later, Akad still has not confirmed the issuance of the surety bond for proposal %{numero}. Check the Akad portal and talk to the customer."
+          documentos_com_a_equipe: "The surety bond documents are ready and are in this conversation as a private note. The agent could not send them to the customer: please send them."
       # #3273: the private notes to the team from the Justos auto insurance hired agent.
       justos:
         notas:

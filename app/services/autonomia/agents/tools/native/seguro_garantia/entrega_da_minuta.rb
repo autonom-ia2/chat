@@ -50,16 +50,24 @@ class Autonomia::Agents::Tools::Native::SeguroGarantia::EntregaDaMinuta
 
     # Baixa a minuta e a guarda na cotação. -> guardou? O PDF que falhou não para a venda: só ids, a classe e o código no log.
     def guardar(cliente, cotacao)
-      io = StringIO.new(cliente.minuta(cotacao.cotacao['id']))
-      blob = ActiveStorage::Blob.build_after_unfurling(io: io, filename: NOME_DO_ARQUIVO, content_type: 'application/pdf',
-                                                       identify: false, metadata: Arquivo.marca(run_id: nil, finalidade: FINALIDADE))
-      blob.save!
-      blob.upload_without_unfurling(io)
+      blob = gravar(cliente.minuta(cotacao.cotacao['id']), NOME_DO_ARQUIVO)
       cotacao.update!(cotacao: cotacao.cotacao.merge('minuta' => blob.id))
     rescue *FALHAS_DO_PDF => e
-      Arquivo.agendar_limpeza(blob, contexto: 'minuta_garantia') if blob&.persisted?
       Rails.logger.warn("[autonomia][seguro_garantia] minuta_nao_saiu conv=#{cotacao.conversation_id} cotacao=#{cotacao.id} #{e.class.name}")
       false
+    end
+
+    # -> o blob do PDF, já no armazenamento e sem mensagem. O que falhou na subida vai para a limpeza, e o erro sobe.
+    def gravar(bytes, nome)
+      io = StringIO.new(bytes)
+      blob = ActiveStorage::Blob.build_after_unfurling(io: io, filename: nome, content_type: 'application/pdf', identify: false,
+                                                       metadata: Arquivo.marca(run_id: nil, finalidade: FINALIDADE))
+      blob.save!
+      blob.upload_without_unfurling(io)
+      blob
+    rescue ActiveStorage::Error
+      Arquivo.agendar_limpeza(blob, contexto: 'garantia') if blob.persisted?
+      raise
     end
 
     def blobs_sem_mensagem(antes_de:, limite:)

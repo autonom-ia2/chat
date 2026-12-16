@@ -42,6 +42,7 @@ RSpec.describe Autonomia::Agents::Tools::Native::EmitirSeguroGarantia do
     expect(pedidos[:emissao]).to have_been_requested.once
     expect(emissoes.sole.aceite).to include('preco' => 250.0, 'parcela' => include('vezes' => 2, 'valor' => 125.0))
     expect(emissoes.sole.to_json).not_to include('cliente@exemplo.test')
+    expect(Autonomia::Agents::Contratados::AcompanharGarantiaJob).to have_been_enqueued.with(emissoes.sole.id).at_least(:once)
     expect(no_turno.texto(conversation: conversa, agent: agente)).to include('"situacao":"emitida"')
   end
 

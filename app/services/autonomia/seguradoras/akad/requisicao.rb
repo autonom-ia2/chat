@@ -21,11 +21,13 @@ class Autonomia::Seguradoras::Akad::Requisicao
   # Em homologação (16/12/2026): login 1 s, lista de empresas e análise 6 a 7 s, cotação 2 a 5 s, minuta 4 s,
   # emissão 10 a 11 s. A emissão espera bem mais que isso: desistir cedo deixa sem saber se a apólice saiu.
   LEITURA = { login: 8, corretora: 15, empresas: 25, analise: 30, cotar: 30, minuta: 20, arquivo: 20,
-              propor: 20, emitir: 60, apolice: 15, boletos: 15 }.freeze
+              propor: 20, emitir: 60, apolice: 15, boletos: 15, garantias: 25 }.freeze
   METODOS = { get: Net::HTTP::Get, post: Net::HTTP::Post }.freeze
   JSON_SIMPLES = 'application/json; charset=UTF-8'.freeze
   # A cotação e a emissão pedem a versão 2.0; o cadastro da empresa recusa essa mesma versão.
   JSON_V2 = 'application/json;v=2.0'.freeze
+  # A lista de cotações, que é uma consulta sem corpo, também pede a versão no Content-Type.
+  JSON_V3 = 'application/json;v=3.0'.freeze
   CHAVE_DA_ASSINATURA = 'Ocp-Apim-Subscription-Key'.freeze
   CLIENTE_DA_AKAD = 'digital_argo'.freeze
   STATUS_SEM_PERMISSAO = [401, 403].freeze
@@ -93,10 +95,8 @@ class Autonomia::Seguradoras::Akad::Requisicao
     requisicao['Authorization'] = "Bearer #{bearer}"
     requisicao['Client-Id'] = CLIENTE_DA_AKAD
     requisicao['Accept'] = 'application/json'
-    if opcoes.key?(:corpo)
-      requisicao['Content-Type'] = opcoes.fetch(:tipo, JSON_SIMPLES)
-      requisicao.body = JSON.generate(opcoes[:corpo])
-    end
+    requisicao['Content-Type'] = opcoes.fetch(:tipo, JSON_SIMPLES) if opcoes.any?
+    requisicao.body = JSON.generate(opcoes[:corpo]) if opcoes.key?(:corpo)
     resposta = executar(nome, requisicao)
     conferir!(nome, resposta)
     lido(resposta.body)

@@ -134,6 +134,7 @@ class Autonomia::Agents::Tools::Native::EmitirSeguroGarantia < Autonomia::Agents
   end
 
   def emitida(resultado)
+    Autonomia::Agents::Contratados::AcompanharGarantiaJob.depois_de_emitir(cotacao)
     JSON.generate({ situacao: 'emitida', ja_estava_emitida: (true if resultado.estado == :ja_emitida), certificado: resultado.certificado,
                     valor_garantido: SeguroGarantia::ResumoDaGarantia.da_cotacao(cotacao, fuso)[:valor_garantido],
                     primeiro_vencimento: primeiro_vencimento(resultado.certificado) }.compact)
