@@ -1,0 +1,26 @@
+# Os motivos de recusa das ferramentas do Seguro Garantia (#3967), fora de `Tools::Recusa` só pelo tamanho, como os do Seguro
+# Viagem e do Seguro Auto. As falhas comuns (`acesso_recusado`, `indisponivel`, `pedido_invalido`, `turno_superado`) são as do
+# Seguro Viagem e não se repetem aqui.
+module Autonomia::Agents::Tools::MotivosDoSeguroGarantia
+  MOTIVOS = {
+    'garantia_sem_conversa' => 'não há conversa para receber a garantia (Testar, Copiloto, playground)',
+    'dados_da_garantia' => 'falta dado para conferir a empresa ou cotar a garantia, ou ele veio fora do formato; o modelo pede só isso',
+    'empresas_demais' => 'a conversa já consultou três empresas diferentes; o modelo passa o resto para a equipe',
+    'empresa_com_a_equipe' => 'a empresa não está liberada na seguradora, ou ainda está em análise; nada foi cotado e a equipe continua',
+    'valor_com_a_equipe' => 'o valor passa do teto ou do que a empresa tem liberado na seguradora; nada foi cotado e a equipe continua',
+    'deposito_acima_do_teto' => 'o depósito informado passa do máximo deste recurso; nada foi cotado e o modelo confere com o cliente',
+    'quem_pede_nao_encontrado' => 'o CNPJ ou o endereço de quem pede a garantia não foi achado; nada foi cotado e o modelo pede para conferir',
+    'quem_pede_nao_aceito' => 'a seguradora não cota para quem pede a garantia; nada foi cotado e a equipe continua',
+    'garantia_em_analise' => 'a seguradora pôs uma análise na cotação e o preço não é firme; a equipe continua',
+    # As recusas de `emitir_seguro_garantia`; em todas, nada foi emitido, menos na `emissao_incerta`, em que pode ter saído.
+    'sem_cotacao_de_garantia' => 'a conversa ainda não tem cotação de garantia deste agente; o modelo cota primeiro',
+    'minuta_nao_entregue' => 'o cliente ainda não recebeu a minuta desta cotação; nada foi emitido',
+    'emissao_sem_confirmacao' => 'o modelo pediu a emissão sem o cliente ter dito sim ao resumo; nada foi emitido',
+    'dados_da_emissao' => 'a emissão veio sem um e-mail válido ou com um número de parcelas que a cotação não tem; nada foi emitido',
+    'emissao_com_a_equipe' => 'a emissão depende da equipe (contragarantia, pessoa física, ou emitida noutra conversa); nada foi emitido agora',
+    'cotacao_de_garantia_vencida' => 'a cotação venceu ou o preço mudou na seguradora; nada foi emitido e o modelo cota de novo',
+    'emissao_em_andamento' => 'outra chamada está emitindo esta garantia agora; nada foi repetido',
+    'emissao_incerta' => 'a seguradora não confirmou a emissão, e ela pode ter saído; nada é repetido e a equipe confere',
+    'emissao_recusada' => 'a seguradora recusou a emissão depois do sim do cliente; nada foi emitido e a equipe confere'
+  }.freeze
+end

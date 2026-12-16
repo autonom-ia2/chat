@@ -1,0 +1,26 @@
+# O QUE O MODELO VÊ de uma cotação de garantia (#3967): no retorno da ferramenta e no contexto dos turnos seguintes. Dinheiro e
+# datas já escritos como vão ao cliente. Nunca CPF, endereço, limite da empresa nem comissão.
+module Autonomia::Agents::Tools::Native::SeguroGarantia::ResumoDaGarantia
+  Dinheiro = Autonomia::Agents::Tools::Native::SeguroViagem::Dinheiro
+
+  module_function
+
+  def da_cotacao(cotacao, fuso)
+    dados = cotacao.cotacao
+    garantia = dados['garantia']
+    { modalidade: garantia['modalidade'], empresa: dados['empresa'], quem_pede: cotacao.dados_pessoais['quem_pede'],
+      numero_do_documento: garantia['numero_do_documento'], valor_garantido: Dinheiro.brl(dados['valor_garantido']),
+      comeca_em: dia(garantia['inicio']), termina_em: dia(garantia['fim']), preco_a_vista: Dinheiro.brl(dados['preco']),
+      parcelas: dados['parcelas'].map { |parcela| { vezes: parcela['vezes'], valor_de_cada: Dinheiro.brl(parcela['valor']) } },
+      pagamento: 'boleto', cotacao_vale_ate: validade(cotacao, fuso), numero_da_minuta: dados['numero'] }
+  end
+
+  # A hora do vencimento fica de fora: o último dia inteiro é o que dá para prometer.
+  def validade(cotacao, fuso)
+    (cotacao.expira_em.in_time_zone(fuso).to_date - 1).strftime('%d/%m/%Y') if cotacao.expira_em
+  end
+
+  def dia(iso)
+    Date.iso8601(iso).strftime('%d/%m/%Y')
+  end
+end

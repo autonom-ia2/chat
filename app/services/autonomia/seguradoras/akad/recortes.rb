@@ -11,6 +11,13 @@ module Autonomia::Seguradoras::Akad::Recortes
     token.is_a?(String) && token.present? ? token : indisponivel!
   end
 
+  def corretora(corpo)
+    corpo = hash!(corpo)
+    indisponivel! if corpo.values_at('id', 'name', 'susepNumber').any?(&:blank?)
+
+    { 'id' => corpo['id'], 'nome' => corpo['name'], 'susep' => corpo['susepNumber'] }
+  end
+
   # -> a empresa do CNPJ, ou nil. O limite é só para a corretora: quem fala com o cliente nunca o recebe.
   def empresa(lista, cnpj)
     indisponivel! unless lista.is_a?(Array)

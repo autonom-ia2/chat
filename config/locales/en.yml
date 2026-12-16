@@ -1433,6 +1433,21 @@ en:
               inelegivel: 'The AI did not remind the customer about the payment: a team member is handling the conversation, or the agent cannot reply right now.'
               silencio: 'The AI decided not to remind the customer about the payment now.'
               ia_falhou: 'The AI tried to remind the customer about the payment twice and failed. Nothing was sent to the customer.'
+      # #3967: the private notes to the team from the Akad surety hired agent.
+      akad:
+        notas:
+          acesso_recusado: 'Akad refused the brokerage login, so the agent cannot quote or issue. Check the Akad access on the agent page and take over this conversation.'
+          indisponivel: 'The Akad system did not answer. The agent could not finish this step. Take over this conversation or try again later.'
+          quem_pede_nao_aceito: 'Akad does not offer surety insurance to the party asking for it in this conversation. Nothing was quoted. Look for another insurer and take over this conversation.'
+          empresa_em_analise: 'The company %{empresa} (CNPJ %{cnpj}) is under review at Akad and cannot quote surety insurance yet. Follow it in the Akad portal and tell the customer when it is done.'
+          empresa_precisa_da_equipe: 'Akad did not clear the company %{empresa} (CNPJ %{cnpj}) for surety insurance. The customer was not told why. Check the reason in the Akad portal and take over this conversation.'
+          empresa_pede_balanco: 'Akad did not clear the company %{empresa} (CNPJ %{cnpj}) because of its estimated revenue. The latest balance sheet may change the review: ask the customer for it, send it to Akad and take over this conversation.'
+          valor_com_a_equipe: 'The customer asked for a %{valor} surety for the company with CNPJ %{cnpj}. It is above the limit cleared at Akad or above 30% of the document value. Nothing was quoted. Ask Akad for an increase and take over this conversation.'
+          cotacao_em_analise: 'Akad put the surety quote %{numero} under review, so the price may still change. The customer was not given the price. Follow it in the Akad portal and take over this conversation.'
+          minuta_nao_saiu: 'The customer wants to close the surety of proposal %{numero}, but Akad did not return the draft policy. Nothing was issued. Download the draft from the Akad portal, send it to the customer and take over this conversation.'
+          emissao_com_a_equipe: 'The customer wants to close the surety of proposal %{numero}, and this one needs the team: a counter-guarantee to sign, a surety in favor of a person, a review at Akad, or a surety already issued in another conversation. The agent did not issue it. Check the Akad portal and take over this conversation.'
+          emissao_incerta: 'Akad did not confirm the surety of proposal %{numero}, and the policy may have been issued anyway. The agent did not try again. Check the Akad portal before doing it again.'
+          emissao_recusada: 'Akad refused to issue the surety of proposal %{numero} after the customer confirmed. Nothing was issued. Check the Akad portal and take over this conversation.'
       # #3273: the private notes to the team from the Justos auto insurance hired agent.
       justos:
         notas:

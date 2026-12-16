@@ -555,7 +555,7 @@ RSpec.describe Autonomia::Agents::Tools::Native::InsuranceQuote do
 
       expect(cotam.call(registro.slugs)).to contain_exactly('cotar_seguro', 'cotar_seguro_viagem', 'cotar_seguro_auto')
       expect(cotam.call(registro::DE_ATENDIMENTO.map(&:slug))).to eq(['cotar_seguro'])
-      expect(cotam.call(registro::DO_CONTRATADO.map(&:slug))).to eq(%w[cotar_seguro_viagem cotar_seguro_auto])
+      expect(cotam.call(registro::DO_CONTRATADO.map(&:slug))).to eq(%w[cotar_seguro_viagem cotar_seguro_auto cotar_seguro_garantia])
       Autonomia::Agents::Contratados::MODELOS.each_value do |modelo|
         expect(cotam.call(modelo[:ferramentas_nativas])).not_to include('cotar_seguro')
       end

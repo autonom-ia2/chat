@@ -56,10 +56,11 @@ RSpec.describe Autonomia::Agents::Tools::Recusa do
       expect(fora).to be_empty, "código de recusa fora de MOTIVOS (sem frase e sem exemplo):\n#{fora.join("\n")}"
     end
 
-    it 'regra 4: os catalogos do nucleo, do Seguro Viagem e do Seguro Auto nao repetem codigo' do
+    it 'regra 4: os catalogos do nucleo e dos seguros contratados nao repetem codigo' do
       catalogos = { 'núcleo' => described_class::MOTIVOS_DO_NUCLEO.keys,
                     'Seguro Viagem' => Autonomia::Agents::Tools::MotivosDoSeguroViagem::MOTIVOS.keys,
-                    'Seguro Auto' => Autonomia::Agents::Tools::MotivosDoSeguroAuto::MOTIVOS.keys }
+                    'Seguro Auto' => Autonomia::Agents::Tools::MotivosDoSeguroAuto::MOTIVOS.keys,
+                    'Seguro Garantia' => Autonomia::Agents::Tools::MotivosDoSeguroGarantia::MOTIVOS.keys }
 
       repetidos = catalogos.values.flatten.tally.select { |_, vezes| vezes > 1 }.keys
       expect(repetidos).to be_empty, "código em mais de um catálogo (o merge trocaria a frase em silêncio): #{repetidos}"

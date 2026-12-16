@@ -1,0 +1,109 @@
+# QUEM PEDE A GARANTIA (#3967): o nome e o endereço que a Akad exige de quem vai receber a apólice. De órgão e empresa, os
+# dados públicos do CNPJ (BrasilAPI, depois OpenCNPJ), que também dizem se é do setor público. De pessoa, só no recursal, o
+# nome e o CEP que o cliente informou. Nada disto vai ao modelo, fora o nome.
+class Autonomia::Agents::Tools::Native::SeguroGarantia::QuemPede
+  ClienteHttp = Autonomia::FerramentasProntas::ClienteHttp
+  Provedor = Autonomia::FerramentasProntas::Provedor
+  EnderecoDoCep = Autonomia::Agents::Tools::Native::SeguroViagem::EnderecoDoCep
+
+  BRASIL_API = 'brasilapi.com.br'.freeze
+  OPEN_CNPJ = 'api.opencnpj.org'.freeze
+  PRAZO = 5
+  PRAZO_TOTAL = 11
+  VALIDADE = 1.day
+  CACHE = 'autonomia:garantia:quem_pede:v1:'.freeze
+  SEM_NUMERO = 'SN'.freeze
+  # A tabela de natureza jurídica da Receita: o grupo 1 é a administração pública; empresa pública e sociedade de economia
+  # mista contratam por licitação.
+  ADMINISTRACAO_PUBLICA = '1'.freeze
+  ESTATAIS = %w[2011 2038].freeze
+  OBRIGATORIOS = %w[nome cep logradouro bairro cidade uf].freeze
+
+  # O CNPJ não existe nas fontes, ou veio sem o endereço.
+  class NaoEncontrado < StandardError; end
+  # As fontes não responderam.
+  class Indisponivel < StandardError; end
+
+  def initialize(agent:, garantia:)
+    @agent = agent
+    @garantia = garantia
+  end
+
+  # -> Hash: 'documento', 'nome', 'publico', 'cep', 'logradouro', 'numero', 'complemento', 'bairro', 'cidade', 'uf',
+  # 'telefone'. Sem e-mail, de propósito: com ele, a Akad poderia escrever ao órgão.
+  def buscar(pessoa:)
+    dados = pessoa ? da_pessoa : do_cnpj
+    raise NaoEncontrado if dados.values_at(*OBRIGATORIOS).any?(&:blank?)
+
+    dados.merge('documento' => documento, 'cep' => "#{dados['cep'][0, 5]}-#{dados['cep'][5, 3]}",
+                'numero' => dados['numero'].presence || SEM_NUMERO)
+  end
+
+  private
+
+  def documento
+    @garantia.fetch('documento_de_quem_pede')
+  end
+
+  def da_pessoa
+    endereco = EnderecoDoCep.buscar(agent: @agent, cep: @garantia['cep_de_quem_pede'])
+    raise NaoEncontrado if endereco.nil?
+
+    # Cidade de CEP único vem sem rua nem bairro: a Akad exige os dois, e o nome da cidade é o que se sabe.
+    { 'nome' => @garantia['nome_de_quem_pede'], 'publico' => false, 'cep' => @garantia['cep_de_quem_pede'],
+      'logradouro' => endereco['logradouro'] || endereco['cidade'], 'bairro' => endereco['bairro'] || endereco['cidade'],
+      'numero' => @garantia['numero_de_quem_pede'], 'cidade' => endereco['cidade'], 'uf' => endereco['uf'] }
+  end
+
+  def do_cnpj
+    Rails.cache.fetch("#{CACHE}#{documento}", expires_in: VALIDADE) { consultar }
+  end
+
+  # A reserva também responde depois do "não encontrado": a primeira fonte pode estar atrasada.
+  def consultar
+    cliente = ClienteHttp.new(hosts: [BRASIL_API, OPEN_CNPJ], prazo_final: ClienteHttp.agora + PRAZO_TOTAL, conta: @agent.account_id)
+    achado, erro = tentar { da_brasil_api(cliente.get_json(BRASIL_API, "/api/cnpj/v1/#{documento}", prazo: PRAZO)) }
+    achado, reserva = tentar { da_open_cnpj(cliente.get_json(OPEN_CNPJ, "/#{documento}", prazo: PRAZO)) } if achado.nil?
+    return achado if achado
+
+    raise [erro, reserva].any?(Provedor::NaoEncontrado) ? NaoEncontrado : Indisponivel
+  end
+
+  def tentar
+    [yield, nil]
+  rescue Provedor::Falha, Provedor::NaoEncontrado => e
+    [nil, e]
+  end
+
+  def da_brasil_api(dado)
+    comum(dado, tipo_da_rua: 'descricao_tipo_de_logradouro').merge('telefone' => telefone(dado['ddd_telefone_1']))
+  end
+
+  def da_open_cnpj(dado)
+    comum(dado, tipo_da_rua: 'tipo_logradouro')
+  end
+
+  def comum(dado, tipo_da_rua:)
+    raise Provedor::Falha, 'resposta_invalida' unless dado.is_a?(Hash) && dado['razao_social'].present?
+
+    natureza = dado['codigo_natureza_juridica'].to_s.delete('^0-9')
+    raise Provedor::Falha, 'resposta_invalida' if natureza.blank?
+
+    { 'nome' => dado['razao_social'].squish, 'publico' => natureza.start_with?(ADMINISTRACAO_PUBLICA) || ESTATAIS.include?(natureza),
+      'logradouro' => [dado[tipo_da_rua], dado['logradouro']].compact_blank.join(' ') }.merge(endereco(dado))
+  end
+
+  def endereco(dado)
+    { 'cep' => dado['cep'].to_s.delete('^0-9').rjust(8, '0'), 'numero' => dado['numero'].to_s.squish,
+      'complemento' => dado['complemento'].to_s.squish, 'bairro' => dado['bairro'].to_s.squish,
+      'cidade' => dado['municipio'].to_s.squish, 'uf' => dado['uf'].to_s }
+  end
+
+  # "1131133000" -> "(11) 3113 3000", como a Akad documenta.
+  def telefone(valor)
+    digitos = valor.to_s.delete('^0-9')
+    return '' unless [10, 11].include?(digitos.length)
+
+    "(#{digitos[0, 2]}) #{digitos[2..-5]} #{digitos[-4..]}"
+  end
+end

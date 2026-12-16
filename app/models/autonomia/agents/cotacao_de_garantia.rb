@@ -49,6 +49,12 @@ class Autonomia::Agents::CotacaoDeGarantia < ApplicationRecord
     where(conversation_id: conversation_id, autonomia_agent_id: agent_id).order(:id).last
   end
 
+  # A cotação mais nova de cada garantia DESTE agente na conversa, da mais nova para a mais antiga. Quem corrige um dado ganha
+  # outra cotação da mesma garantia, e a anterior deixa de valer.
+  def self.vigentes_da_conversa(conversation_id, agent_id)
+    where(conversation_id: conversation_id, autonomia_agent_id: agent_id).order(id: :desc).to_a.uniq(&:chave_da_garantia)
+  end
+
   # Sem `expira_em` não há como garantir o preço: vale como vencida.
   def vencida?(agora = Time.current)
     expira_em.nil? || expira_em <= agora

@@ -1,0 +1,252 @@
+require 'rails_helper'
+
+# #3967 — conferir a empresa e cotar a garantia. A Akad e as fontes públicas são de mentira (`AkadGarantia`).
+RSpec.describe Autonomia::Agents::Tools::Native::CotarSeguroGarantia do
+  include AkadGarantia
+
+  let(:account) { create(:account, locale: 'pt_BR') }
+  let(:conversa) { create(:conversation, account: account, assignee: nil) }
+  let(:agente) { Autonomia::Agents::Agent.create!(account: account, name: 'Garantia', agent_type: 'custom') }
+  let(:ordem) { [] }
+  let(:turno) { novo_turno }
+  let(:cotacoes) { Autonomia::Agents::CotacaoDeGarantia }
+
+  around { |exemplo| no_ambiente_da_akad { exemplo.run } }
+
+  before do
+    enable_test_encryption!
+    travel_to Time.utc(2026, 12, 16, 15, 0, 0)
+    acesso_akad(agente)
+  end
+
+  def novo_turno
+    Autonomia::Agents::Tools::Delivery.new(conversation: conversa, agent_inbox: nil)
+  end
+
+  def cotar(argumentos = licitacao, entrega: turno)
+    saida = described_class.new(agent: agente, params: argumentos, delivery: entrega).call
+    saida.start_with?('{') ? JSON.parse(saida) : saida
+  end
+
+  def conferir(**argumentos)
+    saida = Autonomia::Agents::Tools::Native::ConferirEmpresaGarantia
+            .new(agent: agente, params: { 'cnpj_da_empresa' => AkadGarantia::EMPRESA }.merge(argumentos.transform_keys(&:to_s)), delivery: turno).call
+    saida.start_with?('{') ? JSON.parse(saida) : saida
+  end
+
+  def empresa(**troca)
+    grupo = troca.delete(:grupo).to_h.transform_keys(&:to_s)
+    akad_fixture('empresas').map do |item|
+      item.merge(troca.transform_keys(&:to_s)).merge('businessGroupFirm' => item['businessGroupFirm'].merge(grupo))
+    end
+  end
+
+  def notas
+    conversa.messages.where(private: true).pluck(:content)
+  end
+
+  describe 'cotar' do
+    it 'devolve o preço e as datas prontos, marca a minuta e guarda a cotação sem dado de pessoa em claro', :aggregate_failures do
+      stub_akad(ordem: ordem)
+
+      saida = cotar
+
+      expect(ordem).to eq(%i[login empresas corretora cotacao minuta])
+      expect(saida).to include('modalidade' => 'licitante', 'preco_a_vista' => 'R$ 250,00', 'valor_garantido' => 'R$ 12.000,00',
+                               'comeca_em' => '20/12/2026', 'termina_em' => '20/06/2027', 'numero_da_minuta' => AkadGarantia::MINUTA,
+                               'pdf_vai_junto' => true, 'quem_pede' => 'MUNICIPIO DE VALE SERENO')
+      expect(saida['parcelas'].last).to eq('vezes' => 2, 'valor_de_cada' => 'R$ 125,00')
+      expect(saida.keys).not_to include('emissao', 'prazo_minimo_de_90_dias')
+      expect(turno.cartoes).to eq([described_class::Minuta.cartao(cotacoes.sole)])
+      expect(cotacoes.sole.cotacao.to_json).not_to include('VALE SERENO', '33.33', '1000000.0')
+    end
+
+    it 'manda à Akad a corretora, o órgão com o endereço e a garantia', :aggregate_failures do
+      pedidos = stub_akad
+
+      cotar
+
+      corpo = nil
+      expect(pedidos[:cotacao].with { |pedido| corpo = JSON.parse(pedido.body) }).to have_been_requested.once
+      expect(corpo).to include('OperationCode' => 'PROTECTOR_LICITANTE', 'TakerData' => { 'Cnpj' => AkadGarantia::EMPRESA }, 'EconomicGroupId' => 502,
+                               'BrokerIdentityPartyAdmin' => 'corretora-teste',
+                               'BrokerageFirmList' => [{ 'id' => 1, 'name' => 'Corretora Exemplo', 'susepNumber' => '000000001',
+                                                         'percentage' => '100' }])
+      expect(corpo['PersonalData']).to include('Identity' => AkadGarantia::ORGAO, 'ZipCode' => '01000-000', 'Address' => 'RUA DAS ACACIAS',
+                                               'City' => 'VALE SERENO', 'PhoneNumber' => '(11) 3000 0000', 'Email' => '')
+      expect(corpo['RiskAnalysis'].pluck('answer')).to eq(['12000.0', '1', '2026-12-20T03:00:00.000Z', '2027-06-20T03:00:00.000Z'])
+    end
+
+    it 'o contrato com empresa privada e o contrato com estatal vão por modalidades diferentes', :aggregate_failures do
+      contrato = { modalidade: 'executante', tipo_de_contrato: 'servico', cobertura_trabalhista: false }
+      pedidos = stub_akad
+      codigos = []
+      pedidos[:cotacao].with { |pedido| codigos << JSON.parse(pedido.body)['OperationCode'] }
+
+      stub_orgao(codigo_natureza_juridica: 2062)
+      cotar(licitacao(**contrato))
+      Rails.cache.clear
+      stub_orgao(codigo_natureza_juridica: 2038)
+      cotar(licitacao(**contrato, cobertura_trabalhista: true), entrega: novo_turno)
+
+      expect(codigos.uniq).to eq(%w[PROTECTOR_EXECUTANTE_PR PROTECTOR_EXECUTANTE])
+    end
+
+    it 'o mesmo pedido de novo não cota outra vez; com a minuta já na conversa, não manda de novo', :aggregate_failures do
+      stub_akad(ordem: ordem)
+      cotar
+      ordem.clear
+
+      expect(cotar(entrega: novo_turno)).to include('pdf_vai_junto' => true)
+      minuta_na_conversa(cotacoes.sole)
+      outro = novo_turno
+      expect(cotar(entrega: outro)).to include('pdf_vai_junto' => false, 'ja_enviado' => true)
+      expect(outro.cartoes).to be_empty
+      expect(ordem).to be_empty
+    end
+
+    it 'a minuta falhou: o preço sai assim mesmo, e o mesmo pedido tenta a minuta de novo', :aggregate_failures do
+      stub_akad(minuta: 500)
+      expect(cotar).to include('preco_a_vista' => 'R$ 250,00', 'pdf_vai_junto' => false)
+
+      stub_akad(ordem: ordem)
+      expect(cotar(entrega: novo_turno)).to include('pdf_vai_junto' => true)
+      expect(ordem).to eq(%i[minuta])
+    end
+
+    it 'recursal a favor de uma pessoa: cota com o endereço pelo CEP, soma os 30%, e avisa que a emissão é com a equipe', :aggregate_failures do
+      endereco = { 'logradouro' => 'Avenida Paulista', 'bairro' => 'Bela Vista', 'cidade' => 'São Paulo', 'uf' => 'SP' }
+      allow(Autonomia::Agents::Tools::Native::SeguroViagem::EnderecoDoCep).to receive(:buscar).and_return(endereco)
+      pedidos = stub_akad
+
+      saida = cotar(recursal)
+
+      corpo = nil
+      expect(pedidos[:cotacao].with { |pedido| corpo = JSON.parse(pedido.body) }).to have_been_requested.once
+      expect(corpo['PersonalData']).to include('Identity' => AkadGarantia::CPF, 'Number' => '10', 'ZipCode' => '01310-100', 'State' => 'SP')
+      expect(corpo['RiskAnalysis'].pluck('answer')).to eq(['10000.0', '1', '30', '2026-12-20T03:00:00.000Z', '1'])
+      expect(saida).to include('emissao' => 'precisa_da_equipe', 'termina_em' => '20/12/2029')
+      expect(cotacoes.sole.cotacao.to_json).not_to include(AkadGarantia::CPF, 'Fulana')
+    end
+
+    it 'licitação por menos de 90 dias sai com 90, e o agente fica sabendo' do
+      stub_akad
+
+      expect(cotar(licitacao(fim: '2027-01-20'))).to include('termina_em' => '20/03/2027', 'prazo_minimo_de_90_dias' => true)
+    end
+
+    it 'acima de 30% do documento: nada é chamado, e a equipe é avisada', :aggregate_failures do
+      stub_akad(ordem: ordem)
+
+      expect(cotar(licitacao(valor_do_documento: 30_000))).to eq(described_class::TEXTO_DO_TETO)
+      expect(ordem).to be_empty
+      expect(notas.sole).to include('R$ 12.000,00', AkadGarantia::EMPRESA)
+    end
+
+    it 'acima do que a empresa tem liberado: não cota, e o modelo não vê o limite', :aggregate_failures do
+      stub_akad(ordem: ordem, empresas: empresa(grupo: { balance: 11_999.0 }))
+
+      expect(cotar).to eq(described_class::TEXTO_DO_VALOR)
+      expect(ordem).not_to include(:cotacao)
+    end
+
+    it 'a cotação em análise na Akad não leva o preço ao modelo', :aggregate_failures do
+      stub_akad(cotacao: akad_fixture('cotacao').merge('moderationReasons' => ['limite']))
+
+      expect(cotar).to eq(described_class::TEXTO_EM_ANALISE)
+      expect(turno.cartoes).to be_empty
+      expect(notas.sole).to include(AkadGarantia::MINUTA)
+    end
+
+    it 'cada dado que falta ou não confere é pedido pelo nome, sem chamar nada', :aggregate_failures do
+      stub_akad(ordem: ordem)
+
+      expect(cotar({ 'modalidade' => 'outra' })).to include('modalidade')
+      expect(cotar(licitacao(objeto: nil, fim: '2026-12-01', cnpj_da_empresa: '123'))).to include('cnpj_da_empresa, objeto, fim')
+      expect(cotar(recursal(nome_de_quem_pede: '', cep_de_quem_pede: '123', anos: 7))).to include('anos, nome_de_quem_pede, cep_de_quem_pede')
+      expect(ordem).to be_empty
+    end
+
+    it 'as fontes do CNPJ fora do ar: não cota e não inventa endereço', :aggregate_failures do
+      pedidos = stub_akad
+      stub_orgao(status: 500)
+
+      expect(cotar).to eq(described_class::Falhas::TEXTO_INDISPONIVEL)
+      expect(pedidos[:cotacao]).not_to have_been_requested
+    end
+
+    it 'o login recusado marca o acesso e avisa a equipe', :aggregate_failures do
+      stub_akad
+      stub_request(:post, "#{AkadGarantia::API}/security/connect/token").to_return(status: 400, body: { error: 'invalid_grant' }.to_json)
+
+      expect(cotar).to eq(described_class::Falhas::TEXTO_PASSAR)
+      expect(agente.acesso_da_seguradora.reload).to have_attributes(estado: 'recusado', motivo: 'acesso_recusado')
+      expect(notas.sole).to include('Akad recusou o login')
+    end
+  end
+
+  describe 'conferir a empresa' do
+    it 'aprovada: pode cotar, e diz só se o valor cabe', :aggregate_failures do
+      stub_akad(ordem: ordem)
+
+      expect(conferir).to eq('situacao' => 'pode_cotar', 'empresa' => 'CONSTRUTORA EXEMPLO LTDA')
+      expect(conferir(valor_da_garantia: 750_000)).to include('valor_cabe' => true)
+      expect(conferir(valor_da_garantia: 750_001)).to include('valor_cabe' => false)
+      expect(ordem).to eq(%i[login empresas])
+    end
+
+    it 'fora do cadastro ou com ele vencido: pede a análise', :aggregate_failures do
+      stub_akad(ordem: ordem, empresas: empresa(expirationDate: '2026-01-01T00:00:00'))
+
+      expect(conferir).to include('situacao' => 'pode_cotar')
+      expect(ordem).to eq(%i[login empresas analise empresas])
+    end
+
+    it 'recusada: a equipe sabe, o modelo não; o balanço só quando ele pode mudar a resposta', :aggregate_failures do
+      stub_akad(empresas: empresa(status: 'DENIED'), analise: akad_fixture('analise_recusada'))
+      expect(conferir).to eq('situacao' => 'precisa_da_equipe', 'empresa' => 'CONSTRUTORA EXEMPLO LTDA')
+
+      Rails.cache.clear
+      motivo = akad_fixture('analise_recusada')['deniedReasons'].first(1)
+      stub_akad(empresas: empresa(status: 'DENIED'), analise: akad_fixture('analise_recusada').merge('deniedReasons' => motivo))
+      expect(conferir['peca']).to eq(['o último balanço da empresa'])
+      expect(notas.size).to eq(2)
+    end
+
+    it 'a quarta empresa da conversa vai para a equipe', :aggregate_failures do
+      stub_akad
+      %w[11444777000161 11222333000181 00000000000191].each { |cnpj| conferir(cnpj_da_empresa: cnpj) }
+
+      expect(conferir).to eq(Autonomia::Agents::Tools::Native::ConferirEmpresaGarantia::TEXTO_DEMAIS)
+      expect(conferir(cnpj_da_empresa: '11444777000161')).to include('situacao' => 'pode_cotar')
+    end
+
+    it 'o documento da empresa de teste só passa onde o ambiente o informa', :aggregate_failures do
+      pedido = Autonomia::Agents::Tools::Native::SeguroGarantia::PedidoDeGarantia
+
+      expect(pedido.documento_da_empresa('000.000.001-91')).to be_nil
+      with_modified_env(AKAD_EMPRESA_DE_TESTE: '00000000191') { expect(pedido.documento_da_empresa('000.000.001-91')).to eq('00000000191') }
+    end
+  end
+
+  # O que faz duas cotações serem a mesma garantia é o que impede a segunda apólice.
+  describe 'a identidade da garantia' do
+    def chave(argumentos)
+      seguro_garantia = Autonomia::Agents::Tools::Native::SeguroGarantia
+      seguro_garantia::ChavesDaGarantia.da_garantia(seguro_garantia::PedidoDeGarantia.new(argumentos))
+    end
+
+    it 'a mesma com outro valor, outro prazo ou o número escrito de outro jeito' do
+      iguais = [licitacao, licitacao(valor_da_garantia: 9_000, fim: '2027-09-20'), licitacao(numero_do_documento: '12/2026')]
+
+      expect(iguais.map { |argumentos| chave(argumentos) }.uniq.size).to eq(1)
+    end
+
+    it 'outra com outro órgão, outro número, outra modalidade ou quando o cliente pede outra' do
+      outras = [licitacao, licitacao(documento_de_quem_pede: '11444777000161'), licitacao(numero_do_documento: '13/2026'),
+                licitacao(modalidade: 'executante', tipo_de_contrato: 'servico', cobertura_trabalhista: false), licitacao(outra_garantia: 'lote 2')]
+
+      expect(outras.map { |argumentos| chave(argumentos) }.uniq.size).to eq(5)
+    end
+  end
+end

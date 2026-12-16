@@ -13,6 +13,7 @@ class Autonomia::Seguradoras::Akad::Cliente
   PedidoDeEmissao = Autonomia::Seguradoras::Akad::PedidoDeEmissao
 
   FORNECEDOR = 'akad'.freeze
+  CORRETORA = '/partyadmin/api/brokeragefirm'.freeze
   EMPRESAS = '/partyAdmin/api/obligee/listTakerByUserLogged'.freeze
   ANALISE = '/rating/api/enterprise-legal-data/brokerage-firm-taker-analysis'.freeze
   COTACAO = '/quotation/api/quotation'.freeze
@@ -26,6 +27,8 @@ class Autonomia::Seguradoras::Akad::Cliente
   CHAVE_DO_BEARER = 'autonomia:akad:bearer:v1:'.freeze
   FOLGA_DO_BEARER = 1.minute
   VALIDADE_MAXIMA = 50.minutes
+  # Quem entrou, escrito no próprio Bearer.
+  USUARIO_NO_BEARER = %w[partyAdminIdentity preferred_username].freeze
 
   def self.do_acesso(acesso)
     raise ArgumentError, 'acesso de outro fornecedor' unless acesso.seguradora == FORNECEDOR
@@ -54,6 +57,14 @@ class Autonomia::Seguradoras::Akad::Cliente
     validade = validade_do_bearer(corpo['expires_in'])
     Rails.cache.write(chave_do_bearer, @bearer, expires_in: validade) if guardar && validade.positive?
     @bearer
+  end
+
+  # -> a corretora da cotação: `{ 'id', 'nome', 'susep', 'usuario' }`. O número dela na Akad vem do ambiente
+  # (`AKAD_CORRETORA_ID`): em homologação só existe a de teste. Antes da produção, com mais de uma corretora, precisa vir do
+  # acesso de cada uma (#3967).
+  def corretora
+    numero = Requisicao.variavel!('AKAD_CORRETORA_ID')
+    Recortes.corretora(autenticada(:corretora, :get, "#{CORRETORA}/#{ERB::Util.url_encode(numero)}")).merge('usuario' => usuario_do_bearer)
   end
 
   # -> a empresa que contrata a garantia, como está no cadastro da corretora na Akad (`Recortes.empresa`), ou nil.
@@ -135,6 +146,14 @@ class Autonomia::Seguradoras::Akad::Cliente
     esquecer_bearer
     entrar
     @requisicao.pedir(nome, metodo, caminho, @bearer, opcoes)
+  end
+
+  # A assinatura não é conferida: o Bearer veio do login, por TLS, e daqui só sai quem a Akad diz que entrou.
+  def usuario_do_bearer
+    dados = JWT.decode(@bearer, nil, false).first
+    dados.values_at(*USUARIO_NO_BEARER).find(&:present?) || Recortes.indisponivel!
+  rescue JWT::DecodeError
+    Recortes.indisponivel!
   end
 
   def esquecer_bearer

@@ -39,10 +39,11 @@ class Autonomia::Agents::Tools::Native::SeguroGarantia::Emissao
     @tentativa = SecureRandom.uuid
   end
 
-  # `parcelas`: em quantas vezes. `email`: quem a Akad avisa.
-  def emitir(parcelas:, email:)
+  # `parcelas`: em quantas vezes. `email`: quem a Akad avisa. `aceite`: o registro do "sim" do cliente, sem dado pessoal.
+  def emitir(parcelas:, email:, aceite: {})
     raise ArgumentError, 'a emissão roda fora de transação' if em_transacao?
 
+    @aceite = aceite
     impedida = ja_existente || impedimento(parcelas) || tomar_a_vez(parcelas) || propor(parcelas, email)
     return impedida if impedida
     return resultado(:em_andamento) unless mudar(Registro::PREPARANDO, estado: Registro::EMITINDO)
@@ -72,7 +73,7 @@ class Autonomia::Agents::Tools::Native::SeguroGarantia::Emissao
     Registro.transaction(requires_new: true) do
       da_garantia.create!(estado: Registro::PREPARANDO, tentativa: @tentativa, tentada_em: Time.current, parcelas: parcelas,
                           conversation_id: @cotacao.conversation_id, cotacao_id: @cotacao.id,
-                          proposta: @cotacao.cotacao.slice(*DA_PROPOSTA))
+                          proposta: @cotacao.cotacao.slice(*DA_PROPOSTA), aceite: @aceite)
     end
     nil
   rescue ActiveRecord::RecordNotUnique
