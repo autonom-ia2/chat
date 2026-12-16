@@ -122,7 +122,7 @@ const copiar = async () => {
   >
     <div
       class="flex flex-col w-full gap-3"
-      :class="faixa.cartao ? '' : 'sm:flex-row sm:items-start'"
+      :class="faixa.cartao ? '' : 'sm:flex-row sm:items-center'"
     >
       <span
         class="flex items-start flex-1 text-base"
@@ -285,7 +285,7 @@ const copiar = async () => {
         data-acao-plano="parar"
         variante="contorno"
         class="shrink-0"
-        :class="{ 'self-start max-sm:ms-7': faixa.pararCurto }"
+        :class="{ 'max-sm:self-start max-sm:ms-7': faixa.pararCurto }"
         @click="emit('acao', faixa.acao)"
       >
         {{ faixa.rotuloAcao }}
