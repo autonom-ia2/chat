@@ -4,14 +4,14 @@
 import { computed } from 'vue';
 import { useAccount } from 'dashboard/composables/useAccount';
 import { FEATURE_FLAGS } from 'dashboard/featureFlags';
-import { FLAG_DA_META, useFlagLigada } from '../jornada';
+import { FLAG_DO_INSTAGRAM, useFlagLigada } from '../jornada';
 
 export const useInstagramNaJornada = () => {
   const ligada = useFlagLigada();
   const { isCloudFeatureEnabled } = useAccount();
   return computed(
     () =>
-      ligada(FLAG_DA_META) &&
+      ligada(FLAG_DO_INSTAGRAM) &&
       !isCloudFeatureEnabled(FEATURE_FLAGS.INSTAGRAM_ASSISTED_ONBOARDING)
   );
 };

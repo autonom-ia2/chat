@@ -88,6 +88,9 @@
       "FACEBOOK_SELECT_PAGE": "Selecione uma Página para conectar",
       "FACEBOOK_LOADING": "Carregando suas Páginas do Facebook…",
       "FACEBOOK_NO_PAGES": "Nenhuma Página disponível para conexão foi encontrada. Todas as suas Páginas já estão conectadas.",
+      "FACEBOOK_ALREADY_CONNECTED": "Esta Página já atende por aqui. Pode seguir.",
+      "FACEBOOK_NOT_CREATED": "A Página não conectou. Toque em Conectar de novo. Se repetir, toque em Voltar e entre no Facebook outra vez.",
+      "FACEBOOK_LIMIT": "Sua conta chegou ao limite de canais do plano. Toque em Voltar: dá para seguir com os canais que você já tem e mudar o plano depois, em Financeiro.",
       "FACEBOOK_ERROR": "Não foi possível conectar ao Facebook. Tente novamente."
     }
   }

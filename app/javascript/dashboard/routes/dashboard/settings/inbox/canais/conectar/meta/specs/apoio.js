@@ -1,4 +1,4 @@
-// #3911 — o que os testes da jornada do Instagram têm em comum: os textos de verdade (pt_BR), a loja com as flags da
+// #3911 — o que os testes da jornada do Instagram e do Facebook têm em comum: os textos de verdade (pt_BR), a loja com as flags da
 // conta e os componentes que só mostram o que receberam.
 import { h } from 'vue';
 import { createStore } from 'vuex';
@@ -53,6 +53,12 @@ export const INSTAGRAM = {
   channel_type: 'Channel::Instagram',
   provider_name: 'lojaexemplo',
 };
+export const PAGINA = {
+  id: 71,
+  name: 'Loja Exemplo',
+  channel_type: 'Channel::FacebookPage',
+  page_id: '900',
+};
 export const EU = { id: 1, name: 'Ana Souza', role: 'administrator' };
 
 // `estado` é lido a cada consulta: o teste muda a conta, as flags e os canais sem montar outra loja.
@@ -63,7 +69,7 @@ export const criarLoja = (estado, acoes = {}) =>
         conta === 7 && (estado.flags || []).includes(nome),
       'accounts/getAccount': () => id =>
         id === 7 && estado.contaCarregada !== false
-          ? { id: 7, name: 'Loja', features: {} }
+          ? { id: 7, name: 'Loja', features: estado.funcoes || {} }
           : {},
       'inboxes/getInboxes': () => estado.caixas || [],
       'inboxes/getInbox': () => id =>
@@ -71,6 +77,11 @@ export const criarLoja = (estado, acoes = {}) =>
       'globalConfig/get': () => ({ whatsappConnectionHelpEmail: '' }),
       getCurrentUser: () => EU,
       getCurrentRole: () => estado.papel || 'administrator',
+    },
+    mutations: {
+      'inboxes/SET_INBOXES_UI_FLAG': (_, marca) => {
+        estado.marcaDosCanais = marca;
+      },
     },
     actions: {
       'inboxes/get': () => true,
@@ -85,8 +96,9 @@ export const global = (loja, stubs = {}) => ({
   stubs: {
     RouterLink,
     LogoDoCanal: true,
+    Avatar: true,
     PedirAjudaAEquipe: {
-      props: ['motivo', 'prefixo'],
+      props: ['motivo', 'prefixo', 'linhas'],
       template:
         '<button data-pedir-ajuda :data-motivo="motivo" :data-prefixo="prefixo" />',
     },

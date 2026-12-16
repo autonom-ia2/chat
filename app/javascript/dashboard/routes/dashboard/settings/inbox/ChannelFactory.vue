@@ -1,6 +1,7 @@
 <script>
 import { defineComponent, h } from 'vue';
-import Facebook from './channels/Facebook.vue';
+// #3911: a porta escolhe a jornada nova do Facebook (flag conectar_facebook_novo) ou a tela de sempre.
+import Facebook from './canais/conectar/meta/FacebookPorta.vue';
 // #3910: a porta escolhe a jornada nova do chat do site (flag conectar_site_novo) ou o formulário de sempre.
 import Website from './canais/conectar/site/ConectarSitePorta.vue';
 import Twitter from './channels/Twitter.vue';

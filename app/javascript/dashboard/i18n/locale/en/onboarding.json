@@ -88,6 +88,9 @@
       "FACEBOOK_SELECT_PAGE": "Select a Page to connect",
       "FACEBOOK_LOADING": "Loading your Facebook Pages…",
       "FACEBOOK_NO_PAGES": "No connectable Pages found. All your Pages are already connected.",
+      "FACEBOOK_ALREADY_CONNECTED": "This Page is already connected. You can go on.",
+      "FACEBOOK_NOT_CREATED": "The Page did not connect. Tap Connect again. If it repeats, tap Back and log in to Facebook again.",
+      "FACEBOOK_LIMIT": "Your account reached the channel limit of its plan. Tap Back: you can go on with the channels you already have and change the plan later, in Billing.",
       "FACEBOOK_ERROR": "Couldn't connect to Facebook. Please try again."
     }
   }

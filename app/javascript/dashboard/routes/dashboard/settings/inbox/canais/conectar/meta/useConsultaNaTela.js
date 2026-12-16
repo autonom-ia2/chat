@@ -4,30 +4,14 @@
 // configurações guardam as telas abertas (keep-alive), e cada uma guardada também monta a etapa atual: só a que está na
 // tela consulta. Quando `vale()` diz não, para. A consulta recebe `naTela()`, para saber se a pessoa saiu enquanto a
 // resposta vinha.
-import {
-  getCurrentInstance,
-  onActivated,
-  onBeforeUnmount,
-  onDeactivated,
-  onMounted,
-} from 'vue';
+import { onActivated, onBeforeUnmount, onDeactivated, onMounted } from 'vue';
+import { useNaTela } from './useNaTela';
 
 export const useConsultaNaTela = (
   consultar,
   { intervalo, vale = () => true }
 ) => {
-  const instancia = getCurrentInstance();
-  // O Vue pode reativar a tela guardada depois de desmontar a etapa de dentro: quem saiu não volta a consultar.
-  let saiuDeVez = false;
-  const naTela = () => {
-    if (saiuDeVez) return false;
-    let atual = instancia;
-    while (atual) {
-      if (atual.isDeactivated) return false;
-      atual = atual.parent;
-    }
-    return true;
-  };
+  const naTela = useNaTela();
 
   let relogio = null;
   let desde = 0;
@@ -71,8 +55,5 @@ export const useConsultaNaTela = (
   onMounted(entrar);
   onActivated(entrar);
   onDeactivated(sair);
-  onBeforeUnmount(() => {
-    saiuDeVez = true;
-    sair();
-  });
+  onBeforeUnmount(sair);
 };

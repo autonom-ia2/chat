@@ -154,6 +154,222 @@
           "TESTE": "a mensagem de teste do Direct não chegou"
         }
       }
+    },
+    "FACEBOOK": {
+      "TITULO": "Conecte as mensagens da sua Página",
+      "NADA_FOI_CRIADO": "Nada foi criado.",
+      "ENTRAR_DE_NOVO": "Entrar de novo",
+      "INICIO": {
+        "APOIO": "Você entra no Facebook e volta para cá. O resto a gente configura.",
+        "QUEM": "Entre com o Facebook de quem cuida da Página da empresa.",
+        "PASSOS_NOME": "Como funciona",
+        "ABRE": "O Facebook abre em outra janela.",
+        "MARQUE": "Marque a Página da empresa e toque em Continuar.",
+        "VOLTA": "Você volta para cá e confirma a Página.",
+        "VER_LIBERA": "Ver o que você libera",
+        "LIBERA": {
+          "TITULO": "O que você libera",
+          "LER": "Ler e responder as mensagens que chegam na Página",
+          "PAGINAS": "Ver o nome das Páginas de que você cuida",
+          "NAO_TITULO": "O que a gente não faz",
+          "PESSOAIS": "Não lemos as suas mensagens pessoais",
+          "PUBLICAR": "Não publicamos nada na Página",
+          "SENHA": "Não vemos a sua senha"
+        },
+        "OUTRA": "Não é você quem cuida da Página?",
+        "OUTRA_TEXTO": "Peça a quem cuida para entrar aqui e fazer este passo, ou para dar a você acesso à Página no Facebook.",
+        "BOTAO": "Entrar no Facebook",
+        "ABRINDO": "Abrindo o Facebook…"
+      },
+      "JANELA": {
+        "TELA": "Termine no Facebook",
+        "APOIO": "Esta tela segue sozinha quando você terminar lá.",
+        "TITULO": "O Facebook abriu em outra janela",
+        "TEXTO": "Entre, marque a Página da empresa e toque em Continuar.",
+        "NAO_VE": "Não vê o Facebook? Ele pode estar atrás desta janela ou em outra aba."
+      },
+      "FECHOU": {
+        "TITULO": "O Facebook fechou antes do fim",
+        "TEXTO": "Abra de novo e vá até o fim. Se ele nem apareceu, o navegador bloqueou a janela: procure o aviso perto do endereço do site e escolha permitir.",
+        "BOTAO": "Abrir o Facebook de novo",
+        "VOLTAR": "Voltar às Páginas"
+      },
+      "NAO_CARREGOU": {
+        "TITULO": "O Facebook não carregou nesta tela",
+        "TEXTO": "Toque em Carregar de novo. Se não der, um bloqueador de anúncios pode estar impedindo: abra esta tela em outro navegador ou em outro aparelho.",
+        "BOTAO": "Carregar de novo"
+      },
+      "FALTOU": {
+        "APOIO": "Nada foi criado. Falta uma opção no Facebook.",
+        "TITULO": "Faltou liberar as mensagens no Facebook",
+        "TEXTO": "Sem isso, as mensagens da Página não chegam aqui. Entre de novo e deixe todas as opções ligadas."
+      },
+      "BUSCANDO": {
+        "APOIO": "Leva alguns segundos.",
+        "TITULO": "Buscando as suas Páginas…",
+        "TEXTO": "Você já entrou no Facebook. Agora é só esperar."
+      },
+      "NAO_BUSCOU": {
+        "TITULO": "Não deu para ver as suas Páginas",
+        "TEXTO": "O Facebook não respondeu. Confira a internet e toque em Tentar de novo.",
+        "TEXTO_ENTRAR": "O Facebook não respondeu outra vez. Entre de novo: agora é mais rápido.",
+        "BOTAO": "Tentar de novo"
+      },
+      "NENHUMA": {
+        "TITULO": "O Facebook não mostrou nenhuma Página",
+        "TEXTO": "Veja qual é o seu caso:",
+        "DESMARCADA": "A Página ficou desmarcada.",
+        "DESMARCADA_TEXTO": "Entre de novo, toque em Editar acesso e marque a Página.",
+        "NAO_CUIDA": "Este Facebook não cuida da Página.",
+        "NAO_CUIDA_TEXTO": "Peça a quem cuida para entrar aqui.",
+        "SEM": "A empresa ainda não tem Página.",
+        "SEM_TEXTO": "Criar é de graça. Depois, volte aqui e entre de novo.",
+        "CRIAR": "Criar uma Página"
+      },
+      "ESCOLHER": {
+        "TELA": "Escolha a Página",
+        "TELA_UMA": "Confirme a Página",
+        "APOIO": "Falta só isso para conectar.",
+        "APOIO_TODAS": "Não há Página nova para conectar com este Facebook.",
+        "QUAL": "Qual Página vai atender por aqui?",
+        "QUAL_APOIO": "Estas são as Páginas que você liberou no Facebook.",
+        "UMA": "É esta a Página da empresa?",
+        "UMA_APOIO": "É a que você liberou no Facebook.",
+        "PROCURAR": "Procurar Página",
+        "BUSCA_VAZIA": "Nenhuma Página com esse nome.",
+        "JA_CANAL": "Já atende por aqui",
+        "ABRIR_O_CANAL": "Abrir o canal",
+        "ABRIR_O_CANAL_DE": "Abrir o canal {pagina}",
+        "JA_ATENDE": "A Página {pagina} já atende por aqui",
+        "JA_ATENDE_TEXTO": "Ela acabou de ser conectada.",
+        "TODAS": "Suas Páginas já atendem por aqui",
+        "NOME": "O canal leva o nome da Página. Dá para mudar depois.",
+        "FALTA_ESCOLHER": "Marque a Página da empresa para continuar.",
+        "CONECTAR": "Conectar {pagina}",
+        "CONECTAR_SEM_NOME": "Conectar a Página",
+        "NAO_E_ESTA": "Não é esta a Página?",
+        "NAO_ACHOU": "Não achou a Página?",
+        "QUER_OUTRA": "Quer conectar outra Página?",
+        "SO_APARECEM": "Aqui só aparecem as Páginas que você marcou no Facebook.",
+        "ESQUECEU": "Faltou marcar?",
+        "ESQUECEU_TEXTO": "Entre de novo, toque em Editar acesso e marque a Página.",
+        "DE_OUTRA_PESSOA": "Outra pessoa cuida da Página?",
+        "DE_OUTRA_PESSOA_TEXTO": "Peça a ela para entrar aqui, ou para dar a você acesso à Página no Facebook.",
+        "TELA_JA": "A Página já está conectada",
+        "APOIO_JA": "Se quiser, conecte outra.",
+        "LIMPAR": "Limpar a busca",
+        "QUEM_ABRE": "Quem administra a conta pode abrir.",
+        "CONECTAR_OUTRA": "Conectar outra Página"
+      },
+      "CONECTANDO": {
+        "TELA": "Conectando a Página {pagina}",
+        "APOIO": "Depois, você escolhe quem atende.",
+        "TITULO": "Leva alguns segundos",
+        "TEXTO": "Não feche esta tela. Ela segue sozinha."
+      },
+      "DEMORANDO": {
+        "TITULO": "Está demorando mais que o normal",
+        "TEXTO": "Pode esperar aqui: a tela segue sozinha."
+      },
+      "NAO_TERMINOU": {
+        "APOIO": "Você não precisa entrar no Facebook de novo.",
+        "APOIO_RENOVAR": "Falta entrar no Facebook mais uma vez.",
+        "TITULO": "A Página {pagina} ainda não conectou",
+        "TEXTO": "O Facebook liberou, mas a conexão não terminou aqui. Toque em Tentar de novo. Se repetir, o suporte resolve com você.",
+        "TEXTO_RENOVAR": "Tentamos de novo e não deu. Entre no Facebook outra vez e escolha a Página. Se repetir, o suporte resolve com você.",
+        "BOTAO": "Tentar de novo",
+        "APOIO_SUPORTE": "O suporte resolve isso com você.",
+        "TEXTO_SUPORTE": "Tentamos mais uma vez e não deu. Peça ajuda ao suporte. Se preferir, entre no Facebook outra vez e escolha a Página."
+      },
+      "FALTA_ABRIR": {
+        "APOIO": "Falta só escolher quem atende.",
+        "TEXTO": "A próxima tela não abriu sozinha. Toque em Continuar.",
+        "BOTAO": "Continuar"
+      },
+      "LIMITE": {
+        "TITULO": "Sua conta chegou ao limite de canais do plano",
+        "TEXTO": "Para ter mais um canal, mude o plano em Financeiro.",
+        "TEXTO_SEM_ADMIN": "Para ter mais um canal, peça a quem administra a conta para mudar o plano.",
+        "VER_PLANO": "Ver o plano",
+        "VER_CANAIS": "Ver os canais"
+      },
+      "FORA": {
+        "APOIO": "Seus outros canais continuam funcionando.",
+        "TITULO": "Conectar o Facebook não está disponível agora",
+        "TEXTO": "O suporte libera o Facebook para a sua conta ou diz quando volta.",
+        "VOLTAR": "Voltar aos canais"
+      },
+      "QUEM": {
+        "TITULO": "Quem vai atender pela Página?",
+        "TITULO_SO_EU": "Por enquanto, você atende pela Página",
+        "APOIO": "Só quem você marcar vê e responde as conversas da Página {perfil}.",
+        "APOIO_IA": "O agente de IA responde. Quem você marcar aqui vê as conversas da Página {perfil} e pode entrar nelas.",
+        "CONECTOU": "A Página {perfil} conectou",
+        "CONECTOU_TEXTO": "No fim, você confere se as mensagens estão chegando.",
+        "NAO_E": "Não é esta Página?"
+      },
+      "TROCA": {
+        "TITULO": "Trocar esta Página por outra?",
+        "TEXTO": "A Página {perfil} sai daqui. Ela ainda não tem conversas. Depois, você entra no Facebook e marca a Página certa.",
+        "DICA": "No Facebook, toque em {trocar} e marque só a Página certa.",
+        "TROCAR": "Editar acesso",
+        "BOTAO": "Desfazer a conexão",
+        "FICAR": "Ficar com esta",
+        "DESFAZENDO": "Desfazendo a conexão…",
+        "NAO_DESFEZ": "Não deu para desfazer a conexão",
+        "NAO_DESFEZ_TEXTO": "A Página {perfil} continua conectada. Tente de novo ou peça ajuda ao suporte.",
+        "TENTAR": "Tentar de novo",
+        "TEM_CONVERSAS": "A Página {perfil} já recebeu conversas aqui",
+        "TEM_CONVERSAS_TEXTO": "Para as conversas ficarem guardadas, o suporte faz a troca para você.",
+        "FECHAR": "Fechar",
+        "TELA": "Vamos conectar a Página certa",
+        "TELA_APOIO": "A Página {perfil} ainda não tem conversas aqui, então dá para trocar.",
+        "TELA_APOIO_SAIU": "Falta só entrar no Facebook e marcar a Página.",
+        "SAINDO": "Desfazendo a conexão da Página {perfil}…",
+        "SAINDO_TEXTO": "Leva alguns segundos. Depois é só entrar no Facebook.",
+        "DEMORANDO": "Está demorando mais que o normal. Pode esperar aqui: esta tela segue sozinha.",
+        "AINDA": "A conexão da Página {perfil} ainda está sendo desfeita",
+        "AINDA_TEXTO": "Está levando mais tempo que o normal. Se ficar aqui, esta tela segue sozinha quando terminar.",
+        "AINDA_SAIR": "Se quiser sair, tudo bem: a Página {perfil} some da lista sozinha. Depois, em Canais de atendimento, conecte a Página certa.",
+        "DESFEITA": "Pronto, a conexão foi desfeita"
+      },
+      "PRONTO": {
+        "TITULO": "Pronto. Sua Página já atende por aqui",
+        "APOIO": "As próximas mensagens do Messenger chegam em Conversas.",
+        "PERFIL": "Página",
+        "CONFERIR": "Para conferir",
+        "TESTE": "Peça a outra pessoa para abrir a Página {perfil} no Facebook, tocar em Enviar mensagem e mandar um “oi”. Ele chega em Conversas.",
+        "NAO_CHEGOU": "O “oi” não chegou?",
+        "DE_OUTRA_PESSOA": "O “oi” precisa sair do Facebook de outra pessoa, não do seu. Peça para mandarem de novo e espere um minuto.",
+        "AINDA_NAO": "Ainda não chegou?",
+        "ESPERANDO": "Esta tela avisa sozinha quando o “oi” chegar.",
+        "CHEGOU": "Chegou a primeira mensagem do Messenger",
+        "CHEGOU_NOVA": "Chegou uma mensagem nova do Messenger",
+        "CHEGOU_TEXTO": "Ela já está em Conversas. A Página está atendendo por aqui.",
+        "APOIO_FALTA": "A Página já está conectada.",
+        "INSTAGRAM_TITULO": "Conectar também o Instagram",
+        "INSTAGRAM_TEXTO": "As mensagens do Direct chegam aqui, junto com as da Página.",
+        "DE_OUTRA_PESSOA_SEM_AVISO": "O “oi” precisa sair do Facebook de outra pessoa, não do seu. Peça para mandarem de novo, espere um minuto e olhe em Conversas."
+      },
+      "AJUDA": {
+        "ASSUNTO": "Ajuda para conectar o Facebook na conta {conta}",
+        "INTRO": "Olá! Preciso de ajuda para conectar a Página do Facebook.",
+        "PAGINA": "Página: {pagina}",
+        "MOTIVO": {
+          "FECHOU": "a janela do Facebook fecha ou não aparece",
+          "NAO_CARREGOU": "o Facebook não carregou na tela",
+          "FALTOU": "o Facebook não liberou as mensagens da Página",
+          "NAO_BUSCOU": "o Facebook liberou, mas a lista de Páginas não veio",
+          "NENHUMA": "o Facebook não mostrou nenhuma Página",
+          "NAO_TERMINOU": "o Facebook liberou, mas a conexão da Página não terminou",
+          "FORA": "conectar o Facebook não está disponível na minha conta",
+          "EQUIPE_NAO_CARREGOU": "não consegui ver as pessoas da equipe para escolher quem atende",
+          "QUEM_ATENDE": "não consegui salvar quem atende pelo canal",
+          "NAO_DESFEZ": "não consegui desfazer a conexão para conectar outra Página",
+          "PERFIL_ERRADO": "conectei a Página errada, e o canal já tem conversas",
+          "TESTE": "a mensagem de teste do Messenger não chegou"
+        }
+      }
     }
   }
 }

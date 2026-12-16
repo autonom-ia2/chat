@@ -1,5 +1,5 @@
 <script setup>
-import { computed, onMounted, ref } from 'vue';
+import { computed, onMounted, ref, watch } from 'vue';
 import { useI18n } from 'vue-i18n';
 import { useStore } from 'dashboard/composables/store';
 import { useAlert } from 'dashboard/composables';
@@ -8,6 +8,11 @@ import { useFacebookPageConnect } from 'dashboard/composables/useFacebookPageCon
 import ComboBox from 'dashboard/components-next/combobox/ComboBox.vue';
 import NextButton from 'dashboard/components-next/button/Button.vue';
 import Spinner from 'dashboard/components-next/spinner/Spinner.vue';
+
+// #3911: conectar_facebook_novo. Off, the form behaves as before the flag: the server's error in a toast.
+const props = defineProps({
+  newFlow: { type: Boolean, default: false },
+});
 
 const emit = defineEmits(['back', 'created']);
 
@@ -21,6 +26,12 @@ const pages = ref(null);
 const userAccessToken = ref('');
 const selectedPageId = ref('');
 const errored = ref(false);
+// Stays on the form: the toast is gone before anyone can read how to go on.
+const createError = ref('');
+// The reason belongs to the Page that failed, not to the next one picked.
+watch(selectedPageId, () => {
+  createError.value = '';
+});
 const isCreating = ref(false);
 
 const hasFetched = computed(() => pages.value !== null);
@@ -47,11 +58,18 @@ const connect = async () => {
   }
 };
 
+// #3911: as frases do servidor vêm em inglês e falam de chave de acesso. A tela diz o que aconteceu e o que fazer.
+const errorText = error =>
+  error?.response?.status === 402
+    ? t('ONBOARDING_INBOX_SETUP.CHANNELS_DIALOG.FACEBOOK_LIMIT')
+    : t('ONBOARDING_INBOX_SETUP.CHANNELS_DIALOG.FACEBOOK_NOT_CREATED');
+
 const createInbox = async () => {
   const page = (pages.value || []).find(p => p.id === selectedPageId.value);
   if (!page || isCreating.value) return;
 
   isCreating.value = true;
+  createError.value = '';
   try {
     await store.dispatch('inboxes/createFBChannel', {
       user_access_token: userAccessToken.value,
@@ -62,7 +80,21 @@ const createInbox = async () => {
     useAlert(t('ONBOARDING_INBOX_SETUP.FACEBOOK_CONNECTED'));
     emit('created');
   } catch (error) {
-    useAlert(parseAPIErrorResponse(error) || t('ONBOARDING_INBOX_SETUP.ERROR'));
+    if (!props.newFlow) {
+      useAlert(
+        parseAPIErrorResponse(error) || t('ONBOARDING_INBOX_SETUP.ERROR')
+      );
+      return;
+    }
+    // A Página já é canal desta conta: era isso que a pessoa queria, e a lista buscada de novo a mostra conectada.
+    if (error?.response?.data?.error_code === 'pagina_ja_conectada') {
+      useAlert(
+        t('ONBOARDING_INBOX_SETUP.CHANNELS_DIALOG.FACEBOOK_ALREADY_CONNECTED')
+      );
+      emit('created');
+      return;
+    }
+    createError.value = errorText(error);
   } finally {
     isCreating.value = false;
   }
@@ -89,11 +121,15 @@ const createInbox = async () => {
         <ComboBox
           v-model="selectedPageId"
           :options="pageOptions"
+          :disabled="newFlow && isCreating"
           :placeholder="
             t('ONBOARDING_INBOX_SETUP.CHANNELS_DIALOG.FACEBOOK_SELECT_PAGE')
           "
         />
       </div>
+      <p v-if="createError" role="alert" class="text-sm text-n-ruby-11">
+        {{ createError }}
+      </p>
       <div class="flex items-center gap-3">
         <NextButton
           type="button"

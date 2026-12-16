@@ -6,6 +6,7 @@ import Icon from 'dashboard/components-next/icon/Icon.vue';
 import ChannelIcon from 'dashboard/components-next/icon/ChannelIcon.vue';
 import { CHANNEL_TYPES } from 'dashboard/helper/inbox';
 import { useAccount } from 'dashboard/composables/useAccount';
+import { FEATURE_FLAGS } from 'dashboard/featureFlags';
 import TesterOnboarding from '../../settings/inbox/channels/instagram/TesterOnboarding.vue';
 import { useChannelConnect } from './useChannelConnect';
 import { useChannelConfig } from './useChannelConfig';
@@ -21,7 +22,8 @@ const props = defineProps({
 const emit = defineEmits(['connected']);
 
 const { t } = useI18n();
-const { accountId, isMetaInboxCreationDisabled } = useAccount();
+const { accountId, isMetaInboxCreationDisabled, isCloudFeatureEnabled } =
+  useAccount();
 const { isConfigured, isEnabled } = useChannelConfig();
 
 // Maps the dialog's display types to the OAuth client key the flow expects.
@@ -162,6 +164,7 @@ defineExpose({ open, close });
   >
     <InboxFacebookForm
       v-if="selectedChannel?.type === CHANNEL_TYPES.FACEBOOK"
+      :new-flow="isCloudFeatureEnabled(FEATURE_FLAGS.CONECTAR_FACEBOOK_NOVO)"
       @back="selectedChannel = null"
       @created="onCreated"
     />

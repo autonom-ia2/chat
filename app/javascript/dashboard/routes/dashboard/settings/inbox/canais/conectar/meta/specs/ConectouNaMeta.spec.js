@@ -1,9 +1,9 @@
 import { mount, flushPromises } from '@vue/test-utils';
 import InboxesAPI from 'dashboard/api/inboxes';
 import ConversationAPI from 'dashboard/api/inbox/conversation';
-import ConectouNoInstagram from '../ConectouNoInstagram.vue';
+import ConectouNaMeta from '../ConectouNaMeta.vue';
 import { canalSaindo, esquecerCanalSaindo } from '../canalSaindo';
-import { INSTAGRAM, criarLoja, global } from './apoio';
+import { INSTAGRAM, PAGINA, criarLoja, global } from './apoio';
 
 // #3911 — "O @perfil conectou" e o "Não é este perfil?": só desfaz canal sem conversas e entrega a espera a Quem
 // atende (`canalSaindo`); se não desfaz, a janela diz e dá o tentar de novo.
@@ -42,9 +42,9 @@ const conversas = quantas =>
     data: { meta: { all_count: quantas } },
   });
 const estado = {};
-const montar = async () => {
-  const wrapper = mount(ConectouNoInstagram, {
-    props: { caixa: INSTAGRAM },
+const montar = async (caixa = INSTAGRAM) => {
+  const wrapper = mount(ConectouNaMeta, {
+    props: { caixa },
     global: global(criarLoja(estado), { Dialog: DialogFalso }),
   });
   await flushPromises();
@@ -57,7 +57,7 @@ const desfazer = async wrapper => {
   await flushPromises();
 };
 
-describe('ConectouNoInstagram', () => {
+describe('ConectouNaMeta', () => {
   beforeEach(() => {
     estado.papel = 'administrator';
     esquecerCanalSaindo(INSTAGRAM.id);
@@ -170,5 +170,17 @@ describe('ConectouNoInstagram', () => {
     expect(passo(wrapper)).toBe('nao-desfez');
     expect(InboxesAPI.delete).not.toHaveBeenCalled();
     expect(canalSaindo(INSTAGRAM.id)).toBeNull();
+  });
+
+  it('Facebook: fala da Página, e a dica do "Editar acesso" fica para a tela seguinte', async () => {
+    conversas(0);
+    const wrapper = await montar(PAGINA);
+    expect(wrapper.text()).toContain('A Página Loja Exemplo conectou');
+    expect(wrapper.find('[data-nao-e-este]').text()).toBe('Não é esta Página?');
+    await wrapper.find('[data-nao-e-este]').trigger('click');
+    await flushPromises();
+    const janela = wrapper.find('[data-dialog]').text();
+    expect(janela).toContain('A Página Loja Exemplo sai daqui');
+    expect(janela).not.toContain('Editar acesso');
   });
 });

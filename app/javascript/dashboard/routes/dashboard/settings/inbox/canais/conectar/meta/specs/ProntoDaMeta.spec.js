@@ -1,7 +1,7 @@
 import { mount, flushPromises, enableAutoUnmount } from '@vue/test-utils';
 import ConversationAPI from 'dashboard/api/inbox/conversation';
-import ProntoDoInstagram from '../ProntoDoInstagram.vue';
-import { INSTAGRAM, criarLoja, destino, global } from './apoio';
+import ProntoDaMeta from '../ProntoDaMeta.vue';
+import { INSTAGRAM, PAGINA, criarLoja, destino, global } from './apoio';
 
 // #3911 — o Pronto do Instagram: o perfil, quem atende, um botão principal, o teste pelo Direct e o caminho no
 // aplicativo quando o "oi" não chega.
@@ -39,7 +39,7 @@ enableAutoUnmount(afterEach);
 
 const estado = {};
 const montar = async props => {
-  const wrapper = mount(ProntoDoInstagram, {
+  const wrapper = mount(ProntoDaMeta, {
     props: { caixa: INSTAGRAM, ...props },
     global: global(criarLoja(estado), { MolduraDaJornada: false }),
   });
@@ -47,10 +47,13 @@ const montar = async props => {
   return wrapper;
 };
 
-describe('ProntoDoInstagram', () => {
+describe('ProntoDaMeta', () => {
   beforeEach(() => {
     vi.useFakeTimers();
     estado.papel = 'administrator';
+    estado.caixas = [];
+    estado.flags = [];
+    window.chatwootConfig = { instagramAppId: 'app' };
     ConversationAPI.meta.mockReset();
     conversas(0);
   });
@@ -231,5 +234,49 @@ describe('ProntoDoInstagram', () => {
     );
     expect(wrapper.find('[data-outro-canal]').exists()).toBe(false);
     expect(ConversationAPI.meta).not.toHaveBeenCalled();
+  });
+
+  describe('Facebook', () => {
+    const montarPagina = () =>
+      montar({ caixa: PAGINA, quemAtende: 'Ana Souza' });
+    const seQuiser = wrapper =>
+      wrapper.find('[data-se-quiser]').attributes('data-se-quiser');
+
+    it('fala da Página e do Messenger, e o "oi" que não chegou pede outra pessoa, não o aplicativo', async () => {
+      const wrapper = await montarPagina();
+      expect(wrapper.find('h1').text()).toBe(
+        'Pronto. Sua Página já atende por aqui'
+      );
+      expect(wrapper.find('[data-resumo]').text()).toContain('Loja Exemplo');
+      expect(wrapper.find('[data-canal]').exists()).toBe(false);
+      expect(wrapper.find('[data-conferir]').text()).toContain(
+        'abrir a Página Loja Exemplo no Facebook'
+      );
+      await wrapper.find('[data-nao-chegou]').trigger('click');
+      expect(wrapper.text()).toContain(
+        'precisa sair do Facebook de outra pessoa'
+      );
+      expect(wrapper.text()).not.toContain('Ferramentas conectadas');
+      expect(
+        wrapper.find('[data-pedir-ajuda]').attributes('data-prefixo')
+      ).toBe('CONECTAR_META.FACEBOOK.AJUDA');
+    });
+
+    it('leva ao Instagram só se a conta pode conectar e ainda não tem', async () => {
+      estado.flags = ['channel_instagram'];
+      const wrapper = await montarPagina();
+      expect(seQuiser(wrapper)).toBe('instagram');
+      expect(destino(wrapper.find('[data-se-quiser]')).params.sub_page).toBe(
+        'instagram'
+      );
+      estado.caixas = [INSTAGRAM];
+      expect(seQuiser(await montarPagina())).toBe('ajustar');
+      estado.caixas = [];
+      estado.flags = [];
+      expect(seQuiser(await montarPagina())).toBe('ajustar');
+      estado.flags = ['channel_instagram'];
+      window.chatwootConfig = {};
+      expect(seQuiser(await montarPagina())).toBe('ajustar');
+    });
   });
 });

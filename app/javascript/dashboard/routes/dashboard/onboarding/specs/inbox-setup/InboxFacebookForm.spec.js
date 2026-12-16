@@ -2,6 +2,7 @@ import { flushPromises, mount } from '@vue/test-utils';
 import { ref, nextTick } from 'vue';
 import InboxFacebookForm from '../../inbox-setup/InboxFacebookForm.vue';
 import { useFacebookPageConnect } from 'dashboard/composables/useFacebookPageConnect';
+import { useAlert } from 'dashboard/composables';
 
 vi.mock('vue-i18n', () => ({ useI18n: () => ({ t: key => key }) }));
 vi.mock('dashboard/composables', () => ({ useAlert: vi.fn() }));
@@ -154,5 +155,102 @@ describe('InboxFacebookForm', () => {
     expect(
       wrapper.findAll('button').some(button => button.text() === LAUNCH)
     ).toBe(true);
+  });
+});
+
+// #3911: conectar_facebook_novo. The cases above run with the flag off, as on main.
+describe('InboxFacebookForm with conectar_facebook_novo', () => {
+  const mountWith = props =>
+    mount(InboxFacebookForm, {
+      props,
+      global: {
+        stubs: {
+          NextButton: NextButtonStub,
+          ComboBox: ComboBoxStub,
+          Spinner: true,
+        },
+      },
+    });
+  describe('when the Page is not created', () => {
+    const failWith = async (data, status = 422, props = { newFlow: true }) => {
+      loginAndFetchPages.mockResolvedValue({
+        userAccessToken: 'tok',
+        pages: PAGES,
+      });
+      const error = Object.assign(new Error('Request failed'), {
+        response: { status, data },
+      });
+      dispatch.mockRejectedValue(error);
+      const wrapper = mountWith(props);
+      await clickButton(wrapper, LAUNCH);
+      await flushPromises();
+      wrapper.findComponent(ComboBoxStub).vm.$emit('update:modelValue', 'p1');
+      await nextTick();
+      await clickButton(wrapper, CONNECT);
+      await flushPromises();
+      return wrapper;
+    };
+
+    it('says how to go on when the server did not create it', async () => {
+      const wrapper = await failWith({ error_code: 'nao_criou' });
+      expect(wrapper.find('[role="alert"]').text()).toBe(
+        'ONBOARDING_INBOX_SETUP.CHANNELS_DIALOG.FACEBOOK_NOT_CREATED'
+      );
+      expect(useAlert).not.toHaveBeenCalled();
+      // Another Page does not inherit the reason.
+      wrapper.findComponent(ComboBoxStub).vm.$emit('update:modelValue', 'p3');
+      await nextTick();
+      expect(wrapper.find('[role="alert"]').exists()).toBe(false);
+      expect(wrapper.emitted('created')).toBeFalsy();
+    });
+
+    it('a Page that is already an inbox counts as connected', async () => {
+      const wrapper = await failWith({ error_code: 'pagina_ja_conectada' });
+      expect(useAlert).toHaveBeenCalledWith(
+        'ONBOARDING_INBOX_SETUP.CHANNELS_DIALOG.FACEBOOK_ALREADY_CONNECTED'
+      );
+      expect(wrapper.emitted('created')).toHaveLength(1);
+    });
+
+    it('never shows the sentence the server sent, which comes in English', async () => {
+      const wrapper = await failWith(
+        { error: 'Could not reach Facebook. Please try again.' },
+        503
+      );
+      expect(wrapper.find('[role="alert"]').text()).toBe(
+        'ONBOARDING_INBOX_SETUP.CHANNELS_DIALOG.FACEBOOK_NOT_CREATED'
+      );
+    });
+
+    it('tells when the plan has no room for another channel', async () => {
+      const wrapper = await failWith({ message: 'limit' }, 402);
+      expect(wrapper.find('[role="alert"]').text()).toBe(
+        'ONBOARDING_INBOX_SETUP.CHANNELS_DIALOG.FACEBOOK_LIMIT'
+      );
+    });
+  });
+
+  it('with the flag off, a failure is the toast from before and nothing else', async () => {
+    const { parseAPIErrorResponse } = await import('dashboard/store/utils/api');
+    parseAPIErrorResponse.mockReturnValueOnce('Server sentence');
+    loginAndFetchPages.mockResolvedValue({
+      userAccessToken: 'tok',
+      pages: PAGES,
+    });
+    dispatch.mockRejectedValue(
+      Object.assign(new Error('Request failed'), {
+        response: { status: 422, data: { error_code: 'pagina_ja_conectada' } },
+      })
+    );
+    const wrapper = mountForm();
+    await clickButton(wrapper, LAUNCH);
+    await flushPromises();
+    wrapper.findComponent(ComboBoxStub).vm.$emit('update:modelValue', 'p1');
+    await nextTick();
+    await clickButton(wrapper, CONNECT);
+    await flushPromises();
+    expect(useAlert).toHaveBeenCalledWith('Server sentence');
+    expect(wrapper.find('[role="alert"]').exists()).toBe(false);
+    expect(wrapper.emitted('created')).toBeFalsy();
   });
 });

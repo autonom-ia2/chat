@@ -1,7 +1,7 @@
 // #3911 — os canais que a pessoa mandou desfazer ("Não é este perfil?") e o servidor ainda está apagando, por número do
 // canal. Fica fora das telas de propósito: o canal some da loja no meio da espera (o aviso do servidor atualiza a lista),
 // e a tela pode ser trocada, guardada ou recarregada (por isso também fica na sessão da aba). Enquanto o canal está aqui,
-// Quem atende mostra a espera (`DesfazendoInstagram`) e não deixa apagar de novo nem salvar a equipe.
+// Quem atende mostra a espera (`DesfazendoNaMeta`) e não deixa apagar de novo nem salvar a equipe.
 import { reactive, watch } from 'vue';
 
 const CHAVE = 'conectarInstagram:saindo';

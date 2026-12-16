@@ -29,14 +29,14 @@ import SemCanal from './SemCanal.vue';
 import ProntoDaTwilio from './ProntoDaTwilio.vue';
 import ProntoDoEmail from './email/ProntoDoEmail.vue';
 import ProntoDoSite from './site/ProntoDoSite.vue';
-import ProntoDoInstagram from './meta/ProntoDoInstagram.vue';
+import ProntoDaMeta from './meta/ProntoDaMeta.vue';
 import { INBOX_TYPES } from 'dashboard/helper/inbox';
 import { ROTAS, rotaDoPasso } from './jornada';
+import { canalDaMeta } from './meta/metaDaJornada';
 
 const { t, locale } = useI18n();
 const route = useRoute();
 const {
-  chave: chaveDoCanal,
   accountId,
   inboxId,
   caixa,
@@ -449,9 +449,9 @@ const pendentes = computed(() => [
     :quem-atende="quemAtende"
     :sem-equipe="semEquipe"
   />
-  <!-- #3911: o Instagram tem o Pronto dele (o perfil, o teste pelo Direct). -->
-  <ProntoDoInstagram
-    v-else-if="chaveDoCanal === 'instagram'"
+  <!-- #3911: o Instagram e o Messenger do Facebook têm o Pronto deles (o perfil ou a Página, e o teste do "oi"). -->
+  <ProntoDaMeta
+    v-else-if="canalDaMeta(caixa)"
     :caixa="caixa"
     :quem-atende="quemAtende"
     :sem-equipe="semEquipe"

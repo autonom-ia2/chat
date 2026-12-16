@@ -1,12 +1,12 @@
 import { mount, flushPromises, enableAutoUnmount } from '@vue/test-utils';
 import InboxesAPI from 'dashboard/api/inboxes';
-import DesfazendoInstagram from '../DesfazendoInstagram.vue';
+import DesfazendoNaMeta from '../DesfazendoNaMeta.vue';
 import {
   canalSaindo,
   esquecerCanalSaindo,
   marcarCanalSaindo,
 } from '../canalSaindo';
-import { INSTAGRAM, criarLoja, destino, global } from './apoio';
+import { INSTAGRAM, PAGINA, criarLoja, destino, global } from './apoio';
 
 // #3911 — a espera do canal do perfil errado sendo apagado: segue sozinha para o Instagram até 3 min; depois, continua
 // conferindo enquanto a tela está aberta e mostra o botão quando termina.
@@ -39,9 +39,9 @@ enableAutoUnmount(afterEach);
 const ordem = [];
 const lista = caixas =>
   InboxesAPI.get.mockResolvedValue({ data: { payload: caixas } });
-const montar = async () => {
-  const wrapper = mount(DesfazendoInstagram, {
-    props: { saindo: canalSaindo(INSTAGRAM.id) },
+const montar = async (caixa = INSTAGRAM) => {
+  const wrapper = mount(DesfazendoNaMeta, {
+    props: { saindo: canalSaindo(caixa.id) },
     global: global(criarLoja({}, { 'inboxes/get': () => ordem.push('loja') }), {
       MolduraDaJornada: false,
     }),
@@ -51,9 +51,9 @@ const montar = async () => {
   return wrapper;
 };
 const fase = wrapper =>
-  wrapper.find('[data-desfazendo-instagram]').attributes('data-fase');
+  wrapper.find('[data-desfazendo-na-meta]').attributes('data-fase');
 
-describe('DesfazendoInstagram', () => {
+describe('DesfazendoNaMeta', () => {
   beforeEach(() => {
     vi.useFakeTimers();
     ordem.length = 0;
@@ -187,5 +187,23 @@ describe('DesfazendoInstagram', () => {
       caixa: { id: 61, provider_name: 'lojaexemplo' },
       saiu: false,
     });
+  });
+
+  it('Facebook: a conexão desfeita volta ao começo, mesmo depois de 3 min (nenhuma janela abre sozinha)', async () => {
+    marcarCanalSaindo(PAGINA);
+    lista([PAGINA]);
+    const wrapper = await montar(PAGINA);
+    expect(wrapper.text()).toContain('Desfazendo a conexão da Página Loja');
+    await vi.advanceTimersByTimeAsync(4 * 60 * 1000);
+    expect(fase(wrapper)).toBe('ainda');
+    expect(replace).not.toHaveBeenCalled();
+    lista([]);
+    await vi.advanceTimersByTimeAsync(60 * 1000);
+    expect(replace).toHaveBeenCalledWith({
+      name: 'settings_inboxes_page_channel',
+      params: { accountId: '7', sub_page: 'facebook' },
+      query: { de_novo: '1' },
+    });
+    esquecerCanalSaindo(PAGINA.id);
   });
 });

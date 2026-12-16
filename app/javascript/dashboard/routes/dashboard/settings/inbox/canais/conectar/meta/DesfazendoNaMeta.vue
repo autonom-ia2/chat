@@ -1,9 +1,10 @@
 <script setup>
-// #3911 — Quem atende enquanto o canal do perfil errado está sendo apagado. O servidor apaga num trabalho em segundo
+// #3911 — Quem atende enquanto o canal do perfil (ou da Página) errado está sendo apagado. O servidor apaga num trabalho em segundo
 // plano, e a página só vai para o Instagram depois de o canal sumir: antes disso, a volta com o mesmo perfil reaproveitaria
 // o canal que está saindo. Até 3 min, a tela segue sozinha para o Instagram. Depois, diz que está levando mais tempo,
 // continua conferindo enquanto estiver aberta e, quando termina, mostra o botão: abrir o Instagram sozinha minutos depois
-// assustaria.
+// assustaria. No Facebook, quem abre a janela é sempre a pessoa (o navegador bloqueia a que abre sozinha): a tela só volta
+// ao começo, que já diz o que tocar.
 import { computed, nextTick, ref, watch } from 'vue';
 import { useI18n, I18nT } from 'vue-i18n';
 import { useRoute, useRouter } from 'vue-router';
@@ -14,7 +15,7 @@ import AvisoDaJornada from '../AvisoDaJornada.vue';
 import BotaoDaJornada from '../BotaoDaJornada.vue';
 import PedirAjudaAEquipe from '../PedirAjudaAEquipe.vue';
 import { esquecerCanalSaindo, marcarQueSaiu } from './canalSaindo';
-import { perfilDoInstagram } from './metaDaJornada';
+import { canalDaMeta } from './metaDaJornada';
 import { useConsultaNaTela } from './useConsultaNaTela';
 
 const props = defineProps({
@@ -26,9 +27,10 @@ const { t } = useI18n();
 const route = useRoute();
 const router = useRouter();
 const store = useStore();
+const canal = computed(() => canalDaMeta(props.saindo.caixa));
+const perfil = computed(() => canal.value.perfil);
 // eslint-disable-next-line @intlify/vue-i18n/no-dynamic-keys
-const ti = (chave, valores) => t(`CONECTAR_META.INSTAGRAM.${chave}`, valores);
-const perfil = computed(() => perfilDoInstagram(props.saindo.caixa));
+const ti = (chave, valores) => t(`${canal.value.textos}.${chave}`, valores);
 
 const DEMORANDO = 30 * 1000;
 const SEGUE_SOZINHA = 3 * 60 * 1000;
@@ -54,7 +56,7 @@ const entrarDeNovo = async () => {
   const { id } = props.saindo.caixa;
   await router.replace({
     name: 'settings_inboxes_page_channel',
-    params: { accountId: route.params.accountId, sub_page: 'instagram' },
+    params: { accountId: route.params.accountId, sub_page: canal.value.chave },
     query: { de_novo: '1' },
   });
   esquecerCanalSaindo(id);
@@ -73,7 +75,8 @@ const conferir = async ({ naTela }) => {
   if (!naTela() || !Array.isArray(data?.payload)) return;
   if (data.payload.some(caixa => caixa.id === id)) return;
   passou.value = haQuanto();
-  if (fase.value === 'ainda') marcarQueSaiu(id);
+  if (fase.value === 'ainda' && canal.value.chave === 'instagram')
+    marcarQueSaiu(id);
   else await entrarDeNovo();
 };
 useConsultaNaTela(conferir, {
@@ -88,7 +91,7 @@ const listaDeCanais = computed(() => ({
 </script>
 
 <template>
-  <MolduraDaJornada :passo="1" canal="instagram" :titulo="ti('TROCA.TELA')">
+  <MolduraDaJornada :passo="1" :canal="canal.chave" :titulo="ti('TROCA.TELA')">
     <template #apoio>
       <p>
         {{
@@ -101,7 +104,7 @@ const listaDeCanais = computed(() => ({
 
     <section
       ref="quadro"
-      data-desfazendo-instagram
+      data-desfazendo-na-meta
       :data-fase="fase"
       class="flex flex-col gap-6 p-5 shadow-sm rounded-3xl bg-n-solid-1 ring-1 ring-inset ring-n-weak sm:p-8"
     >
@@ -112,7 +115,7 @@ const listaDeCanais = computed(() => ({
         :texto="ti('TROCA.APAGOU_TEXTO')"
       >
         <I18nT
-          keypath="CONECTAR_META.INSTAGRAM.TROCA.DICA"
+          :keypath="`${canal.textos}.TROCA.DICA`"
           tag="p"
           class="m-0 text-base leading-relaxed text-n-slate-12"
         >
@@ -124,7 +127,7 @@ const listaDeCanais = computed(() => ({
         <template #acoes>
           <BotaoDaJornada
             data-entrar-de-novo
-            icone="i-ri-instagram-line"
+            :icone="canal.icone"
             :rotulo="ti('INICIO.BOTAO')"
             @click="entrarDeNovo"
           />
@@ -150,7 +153,7 @@ const listaDeCanais = computed(() => ({
             :rotulo="ti('FORA.VOLTAR')"
           />
           <PedirAjudaAEquipe
-            prefixo="CONECTAR_META.INSTAGRAM.AJUDA"
+            :prefixo="`${canal.textos}.AJUDA`"
             motivo="NAO_DESFEZ"
             :caixa="saindo.caixa"
             discreto

@@ -1,4 +1,5 @@
 import {
+  canalDaMeta,
   estadoDaVolta,
   estadoDoPedido,
   perfilDoInstagram,
@@ -57,5 +58,22 @@ describe('perfilDoInstagram', () => {
     );
     expect(perfilDoInstagram({ name: '@loja' })).toBe('@loja');
     expect(perfilDoInstagram(null)).toBe('');
+  });
+});
+
+describe('canalDaMeta', () => {
+  it('o Instagram pelo @, a Página pelo nome, e nada nos outros canais', () => {
+    expect(
+      canalDaMeta({ channel_type: 'Channel::Instagram', provider_name: 'loja' })
+    ).toMatchObject({ chave: 'instagram', perfil: '@loja' });
+    expect(
+      canalDaMeta({ channel_type: 'Channel::FacebookPage', name: 'Loja' })
+    ).toMatchObject({
+      chave: 'facebook',
+      perfil: 'Loja',
+      textos: 'CONECTAR_META.FACEBOOK',
+    });
+    expect(canalDaMeta({ channel_type: 'Channel::Email' })).toBeNull();
+    expect(canalDaMeta(undefined)).toBeNull();
   });
 });

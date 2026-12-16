@@ -1748,14 +1748,23 @@
   display_name: Prospecção › oferta com dias grátis e aceite
   enabled: false
   column: feature_flags_ext_3
-# #3911 Conectar o Instagram e o Messenger da Página: com a flag, Adicionar canal › Instagram abre a jornada nova
-# (o que acontece em três passos, o login do Instagram e cada volta que não conecta explicada na tela, depois Quem
-# atende e Pronto no desenho do WhatsApp, #3651); o Messenger entra no PR seguinte, com a mesma flag. Desligada: as
-# telas de sempre. Posição 20 da feature_flags_ext_3 (1 << 19 = 524288), depois da prospeccao_oferta.
+# #3911 Conectar o Instagram: com a flag, Adicionar canal › Instagram abre a jornada nova (o que acontece em três passos,
+# o login do Instagram e cada volta que não conecta explicada na tela, depois Quem atende e Pronto no desenho do WhatsApp,
+# #3651). Só o Instagram: o Facebook tem a flag dele, logo abaixo. Desligada: a tela de sempre. Posição 20 da
+# feature_flags_ext_3 (1 << 19 = 524288), depois da prospeccao_oferta.
 # As contas que já existem são ligadas pela Orquestração, com o OK do Rodrigo. Conta nova nasce ligada pela migration
 # 20261216122900 (#3948; Rodrigo, 16/12): só este arquivo não basta, porque o ConfigLoader do deploy preserva o `enabled`
 # já gravado. Rollback: desligar a flag na conta; para a conta nova voltar a nascer desligada, o down da migration.
 - name: conectar_meta_novo
-  display_name: Canais › conectar o Instagram e o Messenger na jornada nova
+  display_name: Canais › conectar o Instagram na jornada nova
   enabled: true
+  column: feature_flags_ext_3
+# #3911 Conectar o Messenger da Página do Facebook: com a flag, Adicionar canal › Messenger do Facebook abre a jornada
+# nova (o login do Facebook, a escolha da Página e cada volta que não conecta explicada na tela, depois Quem atende e
+# Pronto). Separada da conectar_meta_novo para o Instagram poder ser ligado antes. Desligada: a tela de sempre. Sem
+# migration. Nasce desligada; ligar é decisão do Rodrigo, conta a conta, pela Orquestração. Posição 21 da
+# feature_flags_ext_3 (1 << 20 = 1048576), depois da conectar_meta_novo; a Orquestração confere a posição no merge.
+- name: conectar_facebook_novo
+  display_name: Canais › conectar o Messenger do Facebook na jornada nova
+  enabled: false
   column: feature_flags_ext_3
