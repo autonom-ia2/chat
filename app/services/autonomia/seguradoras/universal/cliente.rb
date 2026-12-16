@@ -153,13 +153,20 @@ class Autonomia::Seguradoras::Universal::Cliente
     aberta = false
     resposta = http(nome, requisicao.uri).start do |conexao|
       aberta = true
-      conexao.request(requisicao)
+      pedir(conexao, requisicao)
     end
     registrar(nome, resposta.code, inicio)
     resposta
   rescue *FALHAS_DE_REDE
     registrar(nome, 'sem_resposta', inicio)
     raise Erro.new(Autonomia::Seguradoras::Universal::Codigos::INDISPONIVEL, pode_ter_feito: aberta)
+  end
+
+  # O cabeçalho de resposta malformado (um CR solto) sai do Net::HTTP como `ArgumentError`, com o pedido já entregue.
+  def pedir(conexao, requisicao)
+    conexao.request(requisicao)
+  rescue ArgumentError
+    raise Net::HTTPBadResponse
   end
 
   def http(nome, uri)
