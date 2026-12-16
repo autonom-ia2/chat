@@ -216,10 +216,17 @@ describe('AcessoDaSeguradoraForm (#3211)', () => {
     api.conferirAcesso.mockResolvedValue({
       data: { ...OK, estado: 'nao_conferido', motivo: 'indisponivel' },
     });
-    const wrapper = montar();
+    const wrapper = montar({
+      ...OK,
+      estado: 'recusado',
+      motivo: 'acesso_recusado',
+    });
+    expect(no('[data-acesso-erro]').className).toContain('ruby');
     await preencher();
     await conferir();
 
+    // Não é erro de quem digitou: o aviso deixa de ser vermelho.
+    expect(no('[data-acesso-erro]').className).toContain('amber');
     expect(no('[data-acesso-erro]').textContent).toContain(
       'AGENTS.CONTRATADOS.ACESSO.INDISPONIVEL.TITULO'
     );

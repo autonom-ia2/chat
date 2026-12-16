@@ -1,4 +1,5 @@
 <script setup>
+import { computed } from 'vue';
 import AgenteBotao from './AgenteBotao.vue';
 
 // #1181 (protótipo T17) — o erro padrão do módulo: o que houve, o que continua igual (a garantia)
@@ -20,7 +21,7 @@ const props = defineProps({
 
 const emit = defineEmits(['acao']);
 
-const ambar = props.tom === 'ambar';
+const ambar = computed(() => props.tom === 'ambar');
 </script>
 
 <template>

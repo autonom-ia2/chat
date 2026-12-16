@@ -5136,11 +5136,11 @@
         "CARTAO": {
           "TITULO": "Akad Surety Bond",
           "TEXTO": "Sells Akad surety bonds from start to finish: reads the tender, quotes, sends the draft, issues the policy and sends the payment slip.",
-          "PRECISA": "Needs the system (API) access that Akad enables for your brokerage."
+          "PRECISA": "Needs the login that Akad enables for your brokerage."
         },
         "MODELO": {
           "TITULO": "Akad Surety Bond",
-          "TEXTO": "An agent that sells Akad surety bonds to companies that will bid on a tender, sign a contract or file a labor court appeal.",
+          "TEXTO": "Sells Akad surety bonds to companies in a tender, a contract or a labor court appeal. Before you start, have at hand the login that Akad enables for your brokerage.",
           "CONTRATAR": "Hire",
           "SEM_CHAVE_DE_IA": {
             "TITULO": "The account's AI isn't connected yet.",
@@ -5153,13 +5153,13 @@
             "DUVIDAS": "Answers the customer's questions with the Akad policy terms",
             "COTA": "Reads the tender or the contract, checks the company by its CNPJ and quotes right away",
             "ESCOLHE": "Sends the draft as a PDF for the customer to check and fixes what they ask",
-            "PROPOSTA": "With the customer's yes, issues the policy and sends the payment slip. In an appeal against a person, your team finishes issuing it"
+            "PROPOSTA": "With the customer's yes, issues the policy and sends the payment slip. If the person who filed the lawsuit is an individual, your team issues it"
           },
           "PRECISA_TITULO": "What you will need",
           "PRECISA": {
             "DADOS": "A name for the agent and a sentence about your brokerage",
             "LOGIN": "Your brokerage's Akad login and password",
-            "LOGIN_DETALHE": "It is the access to quote and issue by system (API), which Akad has to enable. Ask your sales contact before you start: the free days count from day one.",
+            "LOGIN_DETALHE": "Don't have it? Ask your Akad sales contact: “I want API access to the Surety Bond”. Ask first: the free days count from the day you create the agent.",
             "CANAL": "A channel to answer on, like WhatsApp"
           },
           "PRONTO": "You write nothing: the way to answer comes ready and improves on its own.",
@@ -5182,21 +5182,21 @@
           "TITULO": "Akad access",
           "CRIADA": "The agent {nome} was created. It starts paused. It still needs the Akad access and the channel.",
           "PASSO": "Step 2 of 3: Akad access.",
-          "EXPLICA": "{nome} signs in to Akad with your brokerage's access to quote and issue the policy.",
+          "EXPLICA": "Use the login that Akad enabled for {nome} to quote and issue. It may not be the same as the one for the Akad website.",
           "SO_ADMIN": "Only the account administrators register the Akad login and password. Let them know.",
           "CONFERIDO": {
             "TITULO": "Access checked",
-            "TEXTO": "{nome} can now quote and issue the policy."
+            "TEXTO": "Akad accepted the login and the password. {nome} uses this access to quote and issue."
           },
           "LOGIN": {
             "ROTULO": "Akad login",
-            "AJUDA": "It must be enabled to quote and issue by system (API). Don't have it or not sure? Ask your Akad sales contact. You can close this: the agent is kept until you come back.",
+            "AJUDA": "Don't have it? Ask your Akad sales contact: “I want API access to the Surety Bond”. You can close this: the agent is kept.",
             "ERRO": "Write the Akad login."
           },
           "SENHA": {
             "ROTULO": "Akad password",
             "AJUDA": "Once checked, the password is stored and never shown on screen again.",
-            "ESQUECEU": "Forgot the password? Ask your Akad sales contact for a new one.",
+            "ESQUECEU": "Forgot the password? Ask Akad for a new one.",
             "ERRO": "Write the Akad password.",
             "GUARDADA": "Password stored securely",
             "MOSTRAR": "Show password",
@@ -5204,11 +5204,11 @@
           },
           "RECUSADO": {
             "TITULO": "Akad did not accept this login and password.",
-            "GARANTIA": "Check both and type the password again. If they are right, the system (API) access may not be enabled: ask your Akad sales contact. Nothing was stored."
+            "GARANTIA": "Check both and type the password again. If they are right, Akad may not have enabled this login for the agent yet. Nothing was stored."
           },
           "INDISPONIVEL": {
             "TITULO": "Akad did not answer right now.",
-            "GARANTIA": "Nothing was stored. Wait a few minutes, type the password again and press Check access."
+            "GARANTIA": "Akad did not get to check the login and the password, and nothing was stored. Wait a few minutes, type the password again and press Check access. If it keeps happening, contact Autonom.ia support."
           },
           "PEDIDO_INVALIDO": {
             "TITULO": "Akad did not accept the check right now.",
