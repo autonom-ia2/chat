@@ -12,6 +12,7 @@ RSpec.describe Crm::MetaAds::AdImagesJob do
 
   after do
     Redis::Alfred.delete(described_class.key(connection.id))
+    Redis::Alfred.delete(described_class.new_ads_key(connection.id))
     Redis::Alfred.delete(pause_key)
   end
 
@@ -52,5 +53,44 @@ RSpec.describe Crm::MetaAds::AdImagesJob do
 
     expect { described_class.new.perform(connection.id) }.to raise_error(ArgumentError)
     expect(ttl).to be_between(1, described_class::RETRY_AFTER.to_i)
+  end
+
+  # Anúncio que entra no painel depois da rodada do dia (#3963).
+  describe '.start_for_new_ads' do
+    def ad(**attributes)
+      Crm::MetaAdObject.create!(account: account, meta_object_id: '120254710067060999', object_type: 'ad', **attributes)
+    end
+
+    it 'busca a imagem mesmo com a rodada do dia já feita, uma vez a cada RETRY_AFTER' do
+      described_class.start(connection)
+      ad
+
+      expect { described_class.start_for_new_ads(connection) }.to have_enqueued_job(described_class).with(connection.id)
+      expect { described_class.start_for_new_ads(connection) }.not_to have_enqueued_job(described_class)
+    end
+
+    it 'não busca quando o anúncio já tem imagem, da Meta ou guardada do clique' do
+      ad(thumbnail_url: 'https://scontent.test/capa.jpg')
+      guardada = Crm::MetaAdObject.create!(account: account, meta_object_id: '120254710067061000', object_type: 'ad')
+      guardada.image.attach(io: StringIO.new('foto'), filename: 'foto.png', content_type: 'image/png')
+
+      expect { described_class.start_for_new_ads(connection) }.not_to have_enqueued_job(described_class)
+    end
+
+    it 'não busca por conjunto, campanha, anúncio de outra conta nem anúncio com mais de um dia' do
+      ad(created_at: (described_class::NEW_AD_WINDOW + 1.hour).ago)
+      Crm::MetaAdObject.create!(account: account, meta_object_id: '120254710067062000', object_type: 'adset')
+      Crm::MetaAdObject.create!(account: account, meta_object_id: '120254710067063000', object_type: 'campaign')
+      Crm::MetaAdObject.create!(account: create(:account), meta_object_id: '120254710067061001', object_type: 'ad')
+
+      expect { described_class.start_for_new_ads(connection) }.not_to have_enqueued_job(described_class)
+    end
+
+    it 'conta pausada por limite de uso não busca' do
+      ad
+      Redis::Alfred.set(pause_key, 1, ex: 60)
+
+      expect { described_class.start_for_new_ads(connection) }.not_to have_enqueued_job(described_class)
+    end
   end
 end

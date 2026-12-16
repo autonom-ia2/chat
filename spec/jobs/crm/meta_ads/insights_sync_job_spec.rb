@@ -35,6 +35,15 @@ RSpec.describe Crm::MetaAds::InsightsSyncJob do
     expect(Crm::MetaAds::Insights::Refresh.running?(connection.id)).to be(false)
   end
 
+  it 'pede a imagem do anúncio que a leitura de hoje acabou de trazer (#3963)' do
+    stub_meta_insights(ad_account_id, date_preset: 'today', rows: [meta_insights_row(date: Time.zone.today.iso8601, spend: '0.24')])
+
+    expect { described_class.perform_now(connection.id, 'today') }
+      .to have_enqueued_job(Crm::MetaAds::AdImagesJob).with(connection.id).exactly(:once)
+  ensure
+    Redis::Alfred.delete(Crm::MetaAds::AdImagesJob.new_ads_key(connection.id))
+  end
+
   it 'leitura dos 3 dias não avisa a tela' do
     admin
     stub_meta_insights(ad_account_id, date_preset: 'last_3d', rows: [])

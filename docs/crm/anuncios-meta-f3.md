@@ -48,6 +48,9 @@ um quadrado neutro. A imagem fica em `crm_meta_ad_objects.thumbnail_url`.
   das 4h (`recent`) e na primeira abertura da tela no dia. Se a Meta recusa ou o job quebra, tenta de novo depois de
   30 min. Conta pausada por limite de uso não enfileira; token recusado ou acesso perdido seguem a regra da coleta
   (`Insights::Failure`).
+- **Anúncio novo (#3963):** o que entra depois da rodada do dia não espera a seguinte. A leitura do gasto de hoje
+  (`InsightsSyncJob`) chama `AdImagesJob.start_for_new_ads`: havendo anúncio das últimas 24 h sem imagem, busca na
+  hora, no máximo uma vez a cada 30 min por conexão.
 
 ## F3b: o anúncio por dentro
 
