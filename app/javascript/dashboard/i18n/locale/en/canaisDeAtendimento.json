@@ -321,7 +321,9 @@
         "PASSO": "Step {n} of 3 · {nome}",
         "TUDO_FEITO": "All 3 steps are done",
         "FALTA": "not done yet",
-        "FALTA_PASSO": "Not done yet: {nomes}"
+        "FALTA_PASSO": "1 step left: {nomes}",
+        "FALTAM_PASSOS": "{n} steps left: {nomes}",
+        "FICOU_PARA_DEPOIS": "Left for later: {nomes}"
       },
       "APOIO_CANAL": "Channel {nome}",
       "ABRINDO": "Opening the channel…",
@@ -624,7 +626,7 @@
         "TODAS": "Everyone on the team",
         "VOCE": "You ({nome})",
         "PAPEL": {
-          "ADMIN": "Sees everything. When checked, can get conversations",
+          "ADMIN": "Sees everything. If checked, also gets conversations",
           "ATENDENTE": "Answers"
         },
         "FALTA_ALGUEM": "Someone missing? After inviting the person to the team, check them in this channel's settings.",
@@ -638,6 +640,12 @@
           "TEXTO": "The channel is still created. Tap Try again. If it still fails, you can choose later or ask our support for help.",
           "BOTAO": "Try again",
           "DEPOIS": "Choose later"
+        },
+        "SO_FALTA_ABRIR": {
+          "TITULO": "The team is already saved.",
+          "TEXTO": "The next screen still needs to open. Tap Continue.",
+          "ABRINDO": "Opening the next screen…",
+          "SEM_INTERNET": "You're offline. When the internet is back, tap Continue."
         },
         "NAO_SALVOU": {
           "TITULO": "We couldn't save who answers",

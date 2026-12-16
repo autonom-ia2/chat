@@ -46,6 +46,10 @@ const DO_CANAL = {
   },
   email: { logo: { channel_type: 'Channel::Email' }, tipo: 'EMAIL' },
   website: { logo: { channel_type: 'Channel::WebWidget' }, tipo: 'SITE' },
+  instagram: {
+    logo: { channel_type: 'Channel::Instagram' },
+    tipo: 'INSTAGRAM',
+  },
 };
 const doCanal = computed(() => {
   if (DO_CANAL[props.canal]) return DO_CANAL[props.canal];
@@ -84,16 +88,27 @@ const passoNoCelular = computed(() => {
     : t('CANAIS_DE_ATENDIMENTO.CONECTAR.TRILHO.TUDO_FEITO');
 });
 
-// No celular os passos viram uma linha só: o que ficou para trás aparece numa segunda linha.
+// No celular os passos viram uma linha só. No último, com um passo para trás, a linha diz só o que falta ("Falta 1 passo:
+// Quem atende"), no lugar de "Passo 3 de 3 · Pronto": as duas juntas diziam "pronto" e "falta" ao mesmo tempo (#3911).
+// Antes do último, a pessoa ainda está no meio do caminho: a linha do passo fica, e a de baixo diz o que ela deixou.
+const noUltimo = computed(() => props.passo >= PASSOS.length);
 const faltaNoCelular = computed(() => {
   const nomes = passos.value
     .filter(passo => passo.estado === 'falta')
     .map(passo => passo.nome);
-  return nomes.length
+  if (!nomes.length) return '';
+  if (!noUltimo.value)
+    return t('CANAIS_DE_ATENDIMENTO.CONECTAR.TRILHO.FICOU_PARA_DEPOIS', {
+      nomes: nomes.join(', '),
+    });
+  return nomes.length === 1
     ? t('CANAIS_DE_ATENDIMENTO.CONECTAR.TRILHO.FALTA_PASSO', {
-        nomes: nomes.join(', '),
+        nomes: nomes[0],
       })
-    : '';
+    : t('CANAIS_DE_ATENDIMENTO.CONECTAR.TRILHO.FALTAM_PASSOS', {
+        n: nomes.length,
+        nomes: nomes.join(', '),
+      });
 });
 
 const destinoDoVoltar = computed(
@@ -201,6 +216,7 @@ onMounted(() => {
             </li>
           </ol>
           <p
+            v-if="!faltaNoCelular || !noUltimo"
             data-passo-no-celular
             class="flex items-center gap-2 m-0 text-base font-semibold text-white sm:hidden"
           >
@@ -214,7 +230,8 @@ onMounted(() => {
           <p
             v-if="faltaNoCelular"
             data-falta-no-celular
-            class="flex items-center gap-2 m-0 mt-1 text-sm font-semibold text-n-amber-9 sm:hidden"
+            class="flex items-center gap-2 m-0 font-semibold text-n-amber-9 sm:hidden"
+            :class="noUltimo ? 'text-base' : 'mt-1 text-sm'"
           >
             <span
               class="i-lucide-triangle-alert size-4 shrink-0"

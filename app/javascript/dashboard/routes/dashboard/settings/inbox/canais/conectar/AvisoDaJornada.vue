@@ -62,7 +62,13 @@ const visual = computed(() => TONS[props.tom] || TONS.ambar);
       />
     </span>
     <div class="flex flex-col flex-1 min-w-0 gap-3">
-      <div class="flex flex-col gap-1" :role="alerta ? 'alert' : 'status'">
+      <!-- tabindex -1: a tela pode levar o foco ao que aconteceu (o leitor lê o título), sem destacar um botão. -->
+      <div
+        data-aviso-titulo
+        tabindex="-1"
+        class="flex flex-col gap-1 outline-none"
+        :role="alerta ? 'alert' : 'status'"
+      >
         <p class="m-0 text-base font-semibold text-n-slate-12 text-balance">
           {{ titulo }}
         </p>

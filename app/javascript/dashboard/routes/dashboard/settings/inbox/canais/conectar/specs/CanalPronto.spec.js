@@ -27,8 +27,10 @@ vi.mock('dashboard/api/inboxMembers', () => ({
 }));
 
 const estado = { flag: true };
-const montar = async () => {
-  const wrapper = mount(CanalPronto, { global: global(criarLoja(estado)) });
+const montar = async (stubs = {}) => {
+  const wrapper = mount(CanalPronto, {
+    global: global(criarLoja(estado), stubs),
+  });
   await flushPromises();
   return wrapper;
 };
@@ -68,6 +70,23 @@ describe('CanalPronto', () => {
     expect(wrapper.text()).not.toContain('aixa de entrada');
   });
 
+  it('Instagram: o Pronto do Instagram, com quem atende', async () => {
+    estado.caixas = [
+      { id: 42, name: 'lojaexemplo', channel_type: 'Channel::Instagram' },
+    ];
+    const wrapper = await montar({
+      ProntoDoInstagram: {
+        props: ['caixa', 'quemAtende', 'semEquipe'],
+        template:
+          '<section data-pronto-do-instagram :data-sem-equipe="String(semEquipe)">{{ quemAtende }}</section>',
+      },
+    });
+    const pronto = wrapper.find('[data-pronto-do-instagram]');
+    expect(pronto.text()).toBe('Você e Bruno Lima');
+    expect(pronto.attributes('data-sem-equipe')).toBe('false');
+    expect(wrapper.find('[data-resumo]').exists()).toBe(false);
+  });
+
   it('conectado sem ninguém marcado: não diz que está pronto, e o botão principal leva a "Quem atende"', async () => {
     InboxMembersAPI.show.mockResolvedValue({ data: { payload: [] } });
     const wrapper = await montar();
@@ -93,8 +112,10 @@ describe('CanalPronto', () => {
     expect(wrapper.findAll('[data-passo="feito"]')).toHaveLength(1);
     expect(wrapper.findAll('[data-passo="falta"]')).toHaveLength(1);
     expect(wrapper.find('[data-falta-no-celular]').text()).toContain(
-      'Falta: Conectar'
+      'Falta 1 passo: Conectar'
     );
+    // Com um passo para trás, o celular diz só o que falta, sem "Passo 3 de 3 · Pronto" junto.
+    expect(wrapper.find('[data-passo-no-celular]').exists()).toBe(false);
     expect(wrapper.find('[data-falta-o-qr]').text()).toContain(
       'toque em Ler o QR Code agora'
     );

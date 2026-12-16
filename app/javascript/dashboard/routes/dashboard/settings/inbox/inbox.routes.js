@@ -16,7 +16,8 @@ const Settings = () => import('./Settings.vue');
 const InboxChannel = () => import('./InboxChannels.vue');
 // #3649: a porta escolhe a escolha nova do canal (flag adicionar_canal_novo) ou a grade de sempre.
 const ChannelList = () => import('./canais/adicionar/EscolhaDoCanalPorta.vue');
-const AddAgents = () => import('./AddAgents.vue');
+// #3911: a volta do login do Instagram passa por aqui; com a flag, segue para Quem atende da jornada nova.
+const AddAgents = () => import('./canais/conectar/meta/AgentesPorta.vue');
 const FinishSetup = () => import('./FinishSetup.vue');
 // #3651: a jornada de conectar o WhatsApp do celular (flag conectar_whatsapp_novo): QR Code, quem atende e pronto.
 const ConectarPeloQr = () => import('./canais/conectar/ConectarPeloQr.vue');

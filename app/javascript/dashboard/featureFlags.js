@@ -139,6 +139,8 @@ export const FEATURE_FLAGS = {
   CONECTAR_EMAIL_NOVO: 'conectar_email_novo',
   // #3910 — a jornada de conectar o chat do site (o endereço, mandar o código, a tela que fica verde sozinha).
   CONECTAR_SITE_NOVO: 'conectar_site_novo',
+  // #3911 — a jornada de conectar o Instagram e o Messenger do Facebook (uma flag para os dois).
+  CONECTAR_META_NOVO: 'conectar_meta_novo',
   // #3703 + #3704 — Cotação no desenho novo: as abas Conexão e Agente de Cotação, juntas.
   COTACAO_TELA_NOVA: 'cotacao_tela_nova',
   CHANNEL_TIKTOK: 'channel_tiktok',

@@ -3,9 +3,10 @@
 // campo de etiquetas; quem está criando já vem marcada, e "Todas as pessoas" marca a lista inteira. O WhatsApp do celular
 // não perguntava isso: o canal nascia sem ninguém, e os atendentes não viam as conversas. Salvar falhou: o aviso fica
 // aqui, com as marcações. Quem ainda não leu o QR Code também passa por esta tela, e o "Pronto" diz o passo que falta.
-import { computed, onMounted, ref } from 'vue';
+import { computed, onBeforeUnmount, onMounted, ref } from 'vue';
 import { useI18n } from 'vue-i18n';
 import { useRoute, useRouter } from 'vue-router';
+import { useEventListener, useOnline } from '@vueuse/core';
 import { useStore, useMapGetter } from 'dashboard/composables/store';
 import InboxMembersAPI from 'dashboard/api/inboxMembers';
 import Avatar from 'dashboard/components-next/avatar/Avatar.vue';
@@ -23,6 +24,15 @@ import { ROTAS, rotaDoPasso } from './jornada';
 import { esquecerLogin } from './email/emailDaJornada';
 import { ondeFoiVisto, vistoNoMesmoSite } from './site/enderecoDoSite';
 import { useSinalDoSite } from './site/useSinalDoSite';
+import ConectouNoInstagram from './meta/ConectouNoInstagram.vue';
+import DesfazendoInstagram from './meta/DesfazendoInstagram.vue';
+import {
+  canalSaindo,
+  liberarCanal,
+  ocuparCanal,
+  pedidoNoCanal,
+} from './meta/canalSaindo';
+import { perfilDoInstagram } from './meta/metaDaJornada';
 
 const { t } = useI18n();
 const route = useRoute();
@@ -145,6 +155,18 @@ const canal = computed(() => nomeEEndereco(caixa.value));
 // #3793 PR 5: no e-mail, os textos falam do e-mail, não do número.
 // eslint-disable-next-line @intlify/vue-i18n/no-dynamic-keys
 const te = chave => t(`CONECTAR_EMAIL.QUEM.${chave}`);
+// #3911: no Instagram, os textos falam do perfil (o @), e o pedido de ajuda é o do Instagram.
+const instagram = computed(() => chaveDoCanal.value === 'instagram');
+const ti = (texto, valores) =>
+  // eslint-disable-next-line @intlify/vue-i18n/no-dynamic-keys
+  t(`CONECTAR_META.INSTAGRAM.QUEM.${texto}`, valores);
+const perfil = computed(() => perfilDoInstagram(caixa.value));
+// O perfil errado que está sendo desfeito: a espera toma o lugar da tela, mesmo depois de o canal sumir da loja.
+const saindo = computed(() => canalSaindo(inboxId.value));
+const prefixoDaAjuda = computed(() =>
+  instagram.value ? 'CONECTAR_META.INSTAGRAM.AJUDA' : ''
+);
+
 // #3910: no chat do site, os textos falam do site; o chat no ar (visto ou, pela pessoa, "estou vendo o botão") vira uma
 // linha, e o que falta colar vira o aviso, com o passo 1 marcado no trilho.
 // eslint-disable-next-line @intlify/vue-i18n/no-dynamic-keys
@@ -161,11 +183,13 @@ useSinalDoSite(() => caixa.value?.id, {
 });
 const pendentes = computed(() => {
   if (site.value) return siteNoAr.value ? [] : [1];
+  if (instagram.value) return [];
   return email.value || conexao.value === 'conectado' ? [] : [1];
 });
 
 const titulo = computed(() => {
   if (site.value) return soEu.value ? ts('TITULO_SO_EU') : ts('TITULO');
+  if (instagram.value) return soEu.value ? ti('TITULO_SO_EU') : ti('TITULO');
   if (soEu.value) return email.value ? te('TITULO_SO_EU') : tk('TITULO_SO_EU');
   if (comIa.value) return tk('TITULO_IA');
   return email.value ? te('TITULO') : tk('TITULO');
@@ -174,37 +198,90 @@ const apoio = computed(() => {
   // #3837: sozinha, o título e a linha da pessoa já dizem tudo; o apoio repetia.
   if (soEu.value) return '';
   if (site.value) return ts('APOIO');
+  if (instagram.value)
+    return ti(comIa.value ? 'APOIO_IA' : 'APOIO', { perfil: perfil.value });
   if (email.value) return comIa.value ? te('APOIO_IA') : te('APOIO');
   return comIa.value ? tk('APOIO_IA') : tk('APOIO');
 });
 
 const tentou = ref(false);
-const salvando = ref(false);
+// Salvar ou desfazer em andamento, nesta ou em outra cópia desta tela (keep-alive): um espera o outro.
+const ocupado = computed(() => !!pedidoNoCanal(inboxId.value));
 const naoSalvou = ref(false);
+// A equipe que o servidor gravou e cujo Pronto não abriu (a internet caiu, o painel foi atualizado). Com as mesmas pessoas
+// marcadas, Continuar só abre o Pronto: gravar de novo desfaria o que outro administrador tivesse mudado nesse meio-tempo.
+// Abre carregando a página inteira, porque o painel aberto pode ser o antigo, que nunca acharia a tela.
+const gravada = ref(null);
+const faltaSoAbrir = computed(
+  () =>
+    gravada.value?.length === marcados.value.length &&
+    marcados.value.every(id => gravada.value.includes(id))
+);
+const online = useOnline();
+const abrindo = computed(() => pedidoNoCanal(inboxId.value) === 'abrindo');
+// Abrir o Pronto com a página inteira ocupa o canal: nem outro toque, nem o desfazer do Instagram entram no meio. Solta
+// também se a página não sair: a pessoa cancelou a saída (o painel pergunta durante uma ligação) ou parou a carga, e voltar
+// pelo navegador pode devolver esta página como estava.
+const ESPERA_DA_ABERTURA = 10 * 1000;
+let soltarAbertura = () => {};
+const abrirPagina = endereco => {
+  const id = inboxId.value;
+  ocuparCanal(id, 'abrindo');
+  const relogio = setTimeout(() => soltarAbertura(), ESPERA_DA_ABERTURA);
+  soltarAbertura = () => {
+    clearTimeout(relogio);
+    if (pedidoNoCanal(id) === 'abrindo') liberarCanal(id);
+  };
+  window.location.assign(endereco);
+};
+const oQueFalta = computed(() => {
+  if (abrindo.value) return tk('SO_FALTA_ABRIR.ABRINDO');
+  return online.value
+    ? tk('SO_FALTA_ABRIR.TEXTO')
+    : tk('SO_FALTA_ABRIR.SEM_INTERNET');
+});
+useEventListener(window, 'pageshow', () => soltarAbertura());
+onBeforeUnmount(() => soltarAbertura());
 const ninguem = computed(() => tentou.value && !marcados.value.length);
 const salvar = async () => {
-  if (salvando.value) return;
+  if (ocupado.value) return;
   tentou.value = true;
   if (!marcados.value.length) return;
-  salvando.value = true;
+  const pronto = rotaDoPasso(route, ROTAS.PRONTO);
+  if (faltaSoAbrir.value) {
+    // Sem internet, sair daqui daria na página de erro do navegador: o aviso diz o que esperar.
+    if (online.value) abrirPagina(router.resolve(pronto).href);
+    return;
+  }
+  const id = inboxId.value;
+  ocuparCanal(id, 'salvando');
   naoSalvou.value = false;
+  // Sem a resposta deste pedido, ninguém sabe qual lista ficou no servidor.
+  gravada.value = null;
+  const lista = [...marcados.value];
   try {
-    await InboxMembersAPI.update({
-      inboxId: inboxId.value,
-      agentList: marcados.value,
-    });
-    router.replace(rotaDoPasso(route, ROTAS.PRONTO));
+    await InboxMembersAPI.update({ inboxId: id, agentList: lista });
   } catch {
     naoSalvou.value = true;
+    liberarCanal(id);
+    return;
+  }
+  try {
+    // Outra cópia desta tela (keep-alive) pode ter desfeito o canal enquanto esta salvava. A trava só solta com o Pronto
+    // aberto: na internet lenta ele demora a carregar, e até lá daria para desfazer o canal.
+    if (!saindo.value) await router.replace(pronto);
+  } catch {
+    gravada.value = lista;
   } finally {
-    salvando.value = false;
+    liberarCanal(id);
   }
 };
 </script>
 
 <template>
+  <DesfazendoInstagram v-if="saindo" :saindo="saindo" />
   <SemCanal
-    v-if="!caixa"
+    v-else-if="!caixa"
     :passo="2"
     :titulo="tk('TITULO')"
     :buscando="buscando"
@@ -223,7 +300,7 @@ const salvar = async () => {
   >
     <template #apoio>
       <p v-if="apoio">{{ apoio }}</p>
-      <p data-canal-da-jornada>
+      <p v-if="!instagram" data-canal-da-jornada>
         {{
           $t('CANAIS_DE_ATENDIMENTO.CONECTAR.APOIO_CANAL', { nome: canal.nome })
         }}
@@ -285,6 +362,11 @@ const salvar = async () => {
         :titulo="te('CONECTOU.TITULO')"
         :texto="te('CONECTOU.TEXTO')"
       />
+      <ConectouNoInstagram
+        v-else-if="carga !== 'falhou' && instagram"
+        :caixa="caixa"
+        :ocupado="ocupado || carga !== 'pronta'"
+      />
       <AvisoDaJornada
         v-else-if="carga !== 'falhou' && oficial"
         :data-conexao="avisoDoOficial.grupo"
@@ -336,7 +418,11 @@ const salvar = async () => {
             :para="rotaDoPasso(route, ROTAS.PRONTO)"
             :rotulo="tk('NAO_BUSCOU.DEPOIS')"
           />
-          <PedirAjudaAEquipe motivo="EQUIPE_NAO_CARREGOU" :caixa="caixa" />
+          <PedirAjudaAEquipe
+            motivo="EQUIPE_NAO_CARREGOU"
+            :caixa="caixa"
+            :prefixo="prefixoDaAjuda"
+          />
         </template>
       </AvisoDaJornada>
 
@@ -443,10 +529,14 @@ const salvar = async () => {
               data-salvar-de-novo
               tipo="submit"
               icone="i-lucide-refresh-cw"
-              :carregando="salvando"
+              :carregando="ocupado"
               :rotulo="tk('NAO_SALVOU.BOTAO')"
             />
-            <PedirAjudaAEquipe motivo="QUEM_ATENDE" :caixa="caixa" />
+            <PedirAjudaAEquipe
+              motivo="QUEM_ATENDE"
+              :caixa="caixa"
+              :prefixo="prefixoDaAjuda"
+            />
           </template>
         </AvisoDaJornada>
 
@@ -468,12 +558,29 @@ const salvar = async () => {
             />
             {{ tk('NINGUEM') }}
           </p>
+          <p
+            v-else-if="faltaSoAbrir"
+            role="alert"
+            data-falta-so-abrir
+            class="flex items-start gap-2 m-0 text-base text-n-slate-12"
+          >
+            <span
+              class="i-lucide-circle-check size-5 shrink-0 mt-0.5 text-n-teal-11"
+              aria-hidden="true"
+            />
+            <span>
+              <strong class="font-semibold">{{
+                tk('SO_FALTA_ABRIR.TITULO')
+              }}</strong>
+              {{ oQueFalta }}
+            </span>
+          </p>
           <div v-if="!naoSalvou" class="flex flex-col sm:flex-row">
             <BotaoDaJornada
               data-continuar
               tipo="submit"
               seta
-              :carregando="salvando"
+              :carregando="ocupado"
               :rotulo="tk('CONTINUAR')"
             />
           </div>

@@ -72,6 +72,8 @@ import { vistoNoSite } from './canal/noSeuSite/codigoDoSite';
 import ConexaoDoCelular from './canal/ConexaoDoCelular.vue';
 import SaudeDaMeta from './canal/SaudeDaMeta.vue';
 import AvisoSoVer from './canal/AvisoSoVer.vue';
+import JaEraCanal from './canais/conectar/meta/JaEraCanal.vue';
+import { tirarDoEndereco } from './canais/conectar/meta/metaDaJornada';
 import CodigoDoChat from './canal/CodigoDoChat.vue';
 import MaisAjustes from './canal/MaisAjustes.vue';
 import {
@@ -165,6 +167,7 @@ export default {
     CodigoDoChat,
     MaisAjustes,
     AvisoSoVer,
+    JaEraCanal,
     SettingsToggleSection,
     SettingsFieldSection,
     SettingsAccordion,
@@ -224,6 +227,9 @@ export default {
   },
   data() {
     return {
+      // #3911 (S2): a volta do Instagram de um perfil que já era canal daqui. Lido uma vez: o sinal sai do endereço.
+      jaEraCanal:
+        new URL(window.location.href).searchParams.get('ja_era_canal') === '1',
       // #3763: quantos "Peça a…" a parte aberta mostra (PecaAQuemMuda soma ao montar e tira ao sair).
       pecasNaParte: 0,
       hybridAvailable: false,
@@ -1101,6 +1107,8 @@ export default {
     // API, Telegram, LINE, SMS e e-mail comum não têm sinal, e a tela não afirma nada.
     semFraseDeFuncionando() {
       if (this.isAWhatsAppCloudChannel || this.isATwilioChannel) return true;
+      // #3911: o aviso "Este Instagram já estava aqui" já diz que funciona; o cartão repetiria o recado.
+      if (this.jaEraCanal && this.isAnInstagramChannel) return true;
       return !(
         this.isWahaInbox ||
         this.isAFacebookInbox ||
@@ -1248,6 +1256,8 @@ export default {
     },
   },
   mounted() {
+    // #3911: o ?ja_era_canal=1 sai do endereço sem remontar a página; no F5 o aviso não volta.
+    if (this.jaEraCanal) tirarDoEndereco(['ja_era_canal']);
     document.addEventListener('visibilitychange', this.conferirChatNoSite);
     // Vindo do "Ver o que fazer" de outra parte: desce já e de novo quando a saúde carregar (o que vem antes cresce).
     if (this.$route.hash === '#saude-da-conta') {
@@ -2047,12 +2057,18 @@ export default {
             v-if="
               canalConectadoNovo &&
               ehVisaoGeral &&
-              soPodeVer &&
-              !avisoNoTopo?.semPermissao
+              ((jaEraCanal && isAnInstagramChannel) ||
+                (soPodeVer && !avisoNoTopo?.semPermissao))
             "
             #aviso
           >
+            <JaEraCanal
+              v-if="jaEraCanal && isAnInstagramChannel"
+              :caixa="inbox"
+              @entendi="jaEraCanal = false"
+            />
             <AvisoSoVer
+              v-if="soPodeVer && !avisoNoTopo?.semPermissao"
               :quem-muda="quemMuda"
               :pedido="pedidoAoAdmin"
               :sem-quem="topoDizQuemResolve"

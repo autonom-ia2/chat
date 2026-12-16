@@ -186,8 +186,19 @@ const variantesDoNumero = digitos => {
 
 // Nome e endereço para a linha. Nome que é só o número do próprio canal aparece uma vez, formatado, e o subtítulo
 // fica só com o tipo. O nome digitado aparece como foi escrito (sem mudar maiúsculas).
+// #3911: o canal do Instagram nasce com o nome do perfil; quando o nome ainda é ele, aparece como no resto da jornada,
+// com @ ("@lojaexemplo"). Nome trocado pela pessoa fica como ela escreveu.
+const nomeDoInstagram = (caixa, nome) => {
+  const perfil = (caixa?.provider_name || '').trim();
+  const semArroba = texto => (texto.startsWith('@') ? texto.slice(1) : texto);
+  if (caixa?.channel_type !== INBOX_TYPES.INSTAGRAM || !perfil) return nome;
+  return semArroba(nome).toLowerCase() === semArroba(perfil).toLowerCase()
+    ? `@${semArroba(perfil)}`
+    : nome;
+};
+
 export const nomeEEndereco = caixa => {
-  const nome = (caixa?.name || '').trim();
+  const nome = nomeDoInstagram(caixa, (caixa?.name || '').trim());
   const endereco = enderecoDoCanal(caixa);
   const digitosDoEndereco = soDigitosDoTelefone(endereco);
   const nomeEhOEndereco =
