@@ -1086,6 +1086,13 @@ onde=#{e[:onde]} motivo=#{motivo} faltando=#{campos} detalhe=#{Regexp.escape(e[:
         espera: { motivo: 'indisponivel', slug: 'cotar_seguro_garantia' },
         dispara: -> { garantia_por(:CotarSeguroGarantia, licitacao, orgao: 500) }
       },
+      'cotar_seguro_garantia.rb#ja_cotando#1' => {
+        espera: { motivo: 'garantia_em_andamento', slug: 'cotar_seguro_garantia' },
+        dispara: lambda {
+          allow(Redis::LockManager).to receive(:new).and_return(instance_double(Redis::LockManager, with_lock: false))
+          garantia_por(:CotarSeguroGarantia, licitacao)
+        }
+      },
       'cotar_seguro_garantia.rb#responder#1' => {
         espera: { motivo: 'garantia_em_analise', slug: 'cotar_seguro_garantia' },
         dispara: lambda {
@@ -1108,56 +1115,73 @@ onde=#{e[:onde]} motivo=#{motivo} faltando=#{campos} detalhe=#{Regexp.escape(e[:
           garantia_por(:EmitirSeguroGarantia, aceite_da_garantia(resumo_confirmado: false))
         }
       },
-      'emitir_seguro_garantia.rb#recusa_da_cotacao#1' => {
+      'emitir_seguro_garantia.rb#cliente_escreveu#1' => {
         espera: { motivo: 'turno_superado', slug: 'emitir_seguro_garantia' },
         dispara: lambda {
           cotacao_de_garantia(conversation, agent)
-          turno_do_cliente_superado
-          garantia_por(:EmitirSeguroGarantia, aceite_da_garantia)
+          do_sim = turno_do_sim(conversation, agent_inbox: agent_inbox)
+          cliente_escreve(conversation, 'Espere')
+          garantia_por(:EmitirSeguroGarantia, aceite_da_garantia, entrega: do_sim)
+        }
+      },
+      'emitir_seguro_garantia.rb#recusa_do_sim#1' => {
+        espera: { motivo: 'emissao_sem_confirmacao', slug: 'emitir_seguro_garantia' },
+        dispara: lambda {
+          do_sim = turno_do_sim(conversation, agent_inbox: agent_inbox)
+          minuta_na_conversa(cotacao_de_garantia(conversation, agent))
+          garantia_por(:EmitirSeguroGarantia, aceite_da_garantia, entrega: do_sim)
         }
       },
       'emitir_seguro_garantia.rb#recusa_da_minuta#1' => {
         espera: { motivo: 'minuta_nao_entregue', slug: 'emitir_seguro_garantia' },
         dispara: lambda {
-          cotacao_de_garantia(conversation, agent)
-          garantia_por(:EmitirSeguroGarantia, aceite_da_garantia, minuta: 500)
+          minuta_na_conversa(cotacao_de_garantia(conversation, agent))
+          allow(Autonomia::Agents::Operate::SaidaDaMensagem).to receive(:saiu?).and_return(false)
+          garantia_por(:EmitirSeguroGarantia, aceite_da_garantia)
         }
       },
       'emitir_seguro_garantia.rb#recusa_da_minuta#2' => {
         espera: { motivo: 'minuta_nao_entregue', slug: 'emitir_seguro_garantia' },
         dispara: lambda {
           cotacao_de_garantia(conversation, agent)
+          garantia_por(:EmitirSeguroGarantia, aceite_da_garantia, minuta: 500)
+        }
+      },
+      'emitir_seguro_garantia.rb#recusa_da_minuta#3' => {
+        espera: { motivo: 'minuta_nao_entregue', slug: 'emitir_seguro_garantia' },
+        dispara: lambda {
+          cotacao_de_garantia(conversation, agent)
           garantia_por(:EmitirSeguroGarantia, aceite_da_garantia)
         }
       },
-      'emitir_seguro_garantia.rb#responder#1' => {
+      'emitir_seguro_garantia.rb#em_andamento#1' => {
         espera: { motivo: 'emissao_em_andamento', slug: 'emitir_seguro_garantia' },
         dispara: lambda {
           minuta_na_conversa(cotacao_de_garantia(conversation, agent))
-          Autonomia::Agents::EmissaoDeGarantia.create!(account: account, chave_da_garantia: 'g-1', estado: 'emitindo', tentativa: 'outra',
-                                                       tentada_em: Time.current, parcelas: 1)
-          garantia_por(:EmitirSeguroGarantia, aceite_da_garantia)
+          Autonomia::Agents::EmissaoDeGarantia.create!(account: account, conversation: conversation, chave_da_garantia: 'g-1',
+                                                       estado: 'emitindo', tentativa: 'outra', tentada_em: Time.current, parcelas: 1)
+          garantia_por(:EmitirSeguroGarantia, aceite_da_garantia, entrega: turno_do_sim(conversation, agent_inbox: agent_inbox))
         }
       },
       'emitir_seguro_garantia.rb#incerta#1' => {
         espera: { motivo: 'emissao_incerta', slug: 'emitir_seguro_garantia' },
         dispara: lambda {
           minuta_na_conversa(cotacao_de_garantia(conversation, agent))
-          garantia_por(:EmitirSeguroGarantia, aceite_da_garantia, emissao: 502)
+          garantia_por(:EmitirSeguroGarantia, aceite_da_garantia, entrega: turno_do_sim(conversation, agent_inbox: agent_inbox), emissao: 502)
         }
       },
       'emitir_seguro_garantia.rb#vencida#1' => {
         espera: { motivo: 'cotacao_de_garantia_vencida', slug: 'emitir_seguro_garantia' },
         dispara: lambda {
           minuta_na_conversa(cotacao_de_garantia(conversation, agent, expira_em: 1.hour.ago))
-          garantia_por(:EmitirSeguroGarantia, aceite_da_garantia)
+          garantia_por(:EmitirSeguroGarantia, aceite_da_garantia, entrega: turno_do_sim(conversation, agent_inbox: agent_inbox))
         }
       },
       'emitir_seguro_garantia.rb#recusada#1' => {
         espera: { motivo: 'emissao_recusada', slug: 'emitir_seguro_garantia' },
         dispara: lambda {
           minuta_na_conversa(cotacao_de_garantia(conversation, agent))
-          garantia_por(:EmitirSeguroGarantia, aceite_da_garantia, proposta: 422)
+          garantia_por(:EmitirSeguroGarantia, aceite_da_garantia, entrega: turno_do_sim(conversation, agent_inbox: agent_inbox), proposta: 422)
         }
       },
       'emitir_seguro_garantia.rb#com_a_equipe#1' => {

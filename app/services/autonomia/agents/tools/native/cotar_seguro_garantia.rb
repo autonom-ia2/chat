@@ -24,6 +24,7 @@ class Autonomia::Agents::Tools::Native::CotarSeguroGarantia < Autonomia::Agents:
   TEXTO_DEMAIS = Autonomia::Agents::Tools::Native::ConferirEmpresaGarantia::TEXTO_DEMAIS
   TEXTO_EM_ANALISE = 'A seguradora pôs uma análise nesta cotação, e o preço não é firme. Não diga o preço. Diga ao cliente em uma ' \
                      'frase que a equipe confirma o preço com ele e passe a conversa. A nota para a equipe já foi deixada.'.freeze
+  TEXTO_EM_ANDAMENTO = 'Esta mesma cotação já está sendo feita. Não chame de novo neste turno: o preço vem na primeira chamada.'.freeze
 
   class << self
     include Autonomia::Agents::Tools::Native::PortaDoContratado
@@ -104,12 +105,16 @@ class Autonomia::Agents::Tools::Native::CotarSeguroGarantia < Autonomia::Agents:
   end
 
   def cotar_agora
-    responder(cotacao.nova(da_empresa))
+    responder(cotacao.nova(da_empresa)) || ja_cotando
   rescue QuemPede::NaoEncontrado
     campo = pedido_da_garantia.pessoa? ? 'cep_de_quem_pede' : 'documento_de_quem_pede'
     recusar('quem_pede_nao_encontrado', Falhas::TEXTO_NAO_ENCONTRADO, faltando: [campo])
   rescue QuemPede::Indisponivel
     recusar('indisponivel', Falhas::TEXTO_INDISPONIVEL)
+  end
+
+  def ja_cotando
+    recusar('garantia_em_andamento', TEXTO_EM_ANDAMENTO)
   end
 
   # -> nil sem cotação (o pedido ainda não foi cotado).
@@ -125,7 +130,7 @@ class Autonomia::Agents::Tools::Native::CotarSeguroGarantia < Autonomia::Agents:
   end
 
   def entrega(feita, tem_minuta)
-    return { pdf_vai_junto: false, ja_enviado: true } if Minuta.saiu?(feita)
+    return { pdf_vai_junto: false, ja_enviado: true } if Minuta.mensagem(feita)
     return { pdf_vai_junto: false } unless tem_minuta
 
     delivery.trocar_cartao(Minuta.cartao(feita))

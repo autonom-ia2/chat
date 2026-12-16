@@ -53,10 +53,13 @@ module Autonomia::Agents::Tools::Native::SeguroGarantia::CotacaoNoTurno
   def resumo(cotacao, conversation)
     return em_analise(cotacao) if cotacao.cotacao['pendente']
 
+    emissao = emissao_da(cotacao)
+    # O que vale é o que foi emitido, e não uma cotação da mesma garantia feita depois.
+    cotacao = emissao.cotacao if emissao&.estado == Emissao::EMITIDA && emissao.cotacao
     fuso = Crm::Timezone::Resolver.new(account: conversation.account).zone_or_default
     SeguroGarantia::ResumoDaGarantia.da_cotacao(cotacao, fuso)
                                     .merge(vencida: cotacao.vencida?, minuta_enviada: SeguroGarantia::EntregaDaMinuta.saiu?(cotacao),
-                                           emissao: situacao(cotacao)).compact
+                                           emissao: situacao(emissao)).compact
   end
 
   # Sem o preço: ele não é firme, e o agente não pode dizê-lo.
@@ -65,14 +68,14 @@ module Autonomia::Agents::Tools::Native::SeguroGarantia::CotacaoNoTurno
       situacao: 'em análise na seguradora, com a equipe' }
   end
 
-  def situacao(cotacao)
-    emissao = emissao_da(cotacao)
+  def situacao(emissao)
     return if emissao.nil?
 
     return { situacao: 'em_conferencia' } unless emissao.estado == Emissao::EMITIDA
 
-    { situacao: 'emitida', certificado: emissao.certificado, apolice_na_conversa: emissao.entregas.key?(Emissao::APOLICE),
-      boletos_na_conversa: emissao.entregas.keys - [Emissao::APOLICE] }
+    chegaram = emissao.saidas.select { |_documento, estado| estado == :saiu }.keys
+    { situacao: 'emitida', certificado: emissao.certificado, apolice_na_conversa: chegaram.include?(Emissao::APOLICE),
+      boletos_na_conversa: chegaram - [Emissao::APOLICE] }
   end
 
   # Só a desta conversa: a mesma garantia emitida noutra não é contada a quem fala nesta. Em `preparando`, nada foi emitido.

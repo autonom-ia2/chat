@@ -45,7 +45,8 @@
 # - `incerta`: a Akad não confirmou; pode existir apólice e dívida, e a equipe confere (`erro` diz o código da Akad);
 # - `emitida`: tem o `certificado`.
 #
-# `entregas`: a mensagem de cada PDF que já foi para a conversa, por documento (`apolice` ou o número da parcela do boleto).
+# `entregas`: a mensagem de cada PDF que já foi para a conversa, por documento (`apolice` ou o número da parcela do boleto). Estar
+# aqui não prova que o cliente recebeu: isso é `saidas`.
 class Autonomia::Agents::EmissaoDeGarantia < ApplicationRecord
   self.table_name = 'autonomia_emissoes_de_garantia'
 
@@ -70,6 +71,16 @@ class Autonomia::Agents::EmissaoDeGarantia < ApplicationRecord
   # Pode existir apólice e o certificado não veio: a incerta, e a que parou no meio da emissão.
   def sem_confirmacao?(prazo)
     estado == INCERTA || (estado == EMITINDO && !em_curso?(prazo))
+  end
+
+  # O que aconteceu com cada PDF que foi para a conversa: `:saiu`, `:pendente` ou `:falhou`, pelo canal
+  # (`Operate::SaidaDaMensagem`), ou `:com_a_equipe`, quando virou nota privada ou foi apagado.
+  def saidas
+    mensagens = Message.where(id: entregas.values).index_by(&:id)
+    entregas.transform_values do |id|
+      mensagem = mensagens[id]
+      mensagem.nil? || mensagem.private? ? :com_a_equipe : ::Autonomia::Agents::Operate::SaidaDaMensagem.estado(mensagem)
+    end
   end
 
   # Os documentos que ainda não foram para a conversa, a apólice primeiro.

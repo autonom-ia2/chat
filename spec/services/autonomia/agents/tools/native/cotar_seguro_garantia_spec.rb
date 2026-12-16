@@ -105,6 +105,35 @@ RSpec.describe Autonomia::Agents::Tools::Native::CotarSeguroGarantia do
       expect(ordem).to be_empty
     end
 
+    # A emissão só aceita a última cotação de cada garantia: devolver a antiga deixaria o cliente sem como fechar.
+    it 'mudou o valor e voltou atrás: cota de novo, e a nova é a que vale', :aggregate_failures do
+      stub_akad
+      cotar
+      cotar(licitacao(valor_da_garantia: 9_000))
+      cotar
+
+      expect(cotacoes.count).to eq(3)
+      expect(cotacoes.pluck(:chave_da_garantia).uniq.size).to eq(1)
+    end
+
+    it 'o CNPJ sem CEP na fonte: não manda um endereço inventado', :aggregate_failures do
+      pedidos = stub_akad
+      stub_orgao(cep: nil)
+
+      expect(cotar).to eq(Autonomia::Agents::Tools::Native::SeguroGarantia::FalhasDaGarantia::TEXTO_NAO_ENCONTRADO)
+      expect(pedidos[:cotacao]).not_to have_been_requested
+    end
+
+    it 'a corretora trocou a senha no meio: a recusa da antiga não derruba o acesso novo' do
+      stub_akad(login: 401)
+      agente.acesso_da_seguradora
+      Autonomia::Agents::AcessoDaSeguradora.find(agente.acesso_da_seguradora.id).update!(senha: 'outra-senha', updated_at: 1.minute.from_now)
+
+      cotar
+
+      expect(Autonomia::Agents::AcessoDaSeguradora.sole.estado).to eq('ok')
+    end
+
     it 'a minuta falhou: o preço sai assim mesmo, e o mesmo pedido tenta a minuta de novo', :aggregate_failures do
       stub_akad(minuta: 500)
       expect(cotar).to include('preco_a_vista' => 'R$ 250,00', 'pdf_vai_junto' => false)
@@ -202,6 +231,15 @@ RSpec.describe Autonomia::Agents::Tools::Native::CotarSeguroGarantia do
       expect(ordem).to eq(%i[login empresas analise empresas])
     end
 
+    it 'aprovada e ainda sem grupo econômico: em análise, e a próxima consulta pergunta de novo', :aggregate_failures do
+      sem_grupo = akad_fixture('empresas').map { |item| item.merge('businessGroupFirmId' => nil) }
+      stub_akad(empresas: sem_grupo)
+      expect(conferir).to include('situacao' => 'em_analise')
+
+      stub_akad
+      expect(conferir).to include('situacao' => 'pode_cotar')
+    end
+
     it 'recusada: a equipe sabe, o modelo não; o balanço só quando ele pode mudar a resposta', :aggregate_failures do
       stub_akad(empresas: empresa(status: 'DENIED'), analise: akad_fixture('analise_recusada'))
       expect(conferir).to eq('situacao' => 'precisa_da_equipe', 'empresa' => 'CONSTRUTORA EXEMPLO LTDA')
@@ -240,6 +278,10 @@ RSpec.describe Autonomia::Agents::Tools::Native::CotarSeguroGarantia do
       iguais = [licitacao, licitacao(valor_da_garantia: 9_000, fim: '2027-09-20'), licitacao(numero_do_documento: '12/2026')]
 
       expect(iguais.map { |argumentos| chave(argumentos) }.uniq.size).to eq(1)
+    end
+
+    it 'a mesma quando o modelo manda a mais um campo de outra modalidade' do
+      expect(chave(licitacao(recurso: 'ordinario', tribunal: 'TRT', anos: 5))).to eq(chave(licitacao))
     end
 
     it 'outra com outro órgão, outro número, outra modalidade ou quando o cliente pede outra' do

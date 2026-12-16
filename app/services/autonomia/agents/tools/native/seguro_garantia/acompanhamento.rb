@@ -50,15 +50,16 @@ class Autonomia::Agents::Tools::Native::SeguroGarantia::Acompanhamento
     @emissao.reload
   end
 
-  # `avisada_em` é gravado antes da nota: duas passadas ao mesmo tempo não a repetem.
+  # `avisada_em` só depois de a nota existir: se ela falhar, a próxima passada tenta de novo. A nota não se repete (`NotaNaHora`).
   def avisar_a_equipe
-    return unless Registro.where(id: @emissao.id, avisada_em: nil).update_all(avisada_em: Time.current) == 1 # rubocop:disable Rails/SkipsModelValidations
+    return if @emissao.avisada_em
 
-    if @emissao.estado == Registro::EMITIDA
-      nota('documentos_nao_sairam', certificado: @emissao.certificado)
-    else
-      nota('emissao_sem_confirmacao', numero: @emissao.proposta['numero'])
-    end
+    feita = if @emissao.estado == Registro::EMITIDA
+              nota('documentos_nao_sairam', certificado: @emissao.certificado)
+            else
+              nota('emissao_sem_confirmacao', numero: @emissao.proposta['numero'])
+            end
+    @emissao.update!(avisada_em: Time.current) if feita
   end
 
   def nota(falha, **dados)
