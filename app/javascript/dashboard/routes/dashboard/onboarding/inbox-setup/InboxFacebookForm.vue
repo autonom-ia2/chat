@@ -3,10 +3,16 @@ import { computed, onMounted, ref, watch } from 'vue';
 import { useI18n } from 'vue-i18n';
 import { useStore } from 'dashboard/composables/store';
 import { useAlert } from 'dashboard/composables';
+import { parseAPIErrorResponse } from 'dashboard/store/utils/api';
 import { useFacebookPageConnect } from 'dashboard/composables/useFacebookPageConnect';
 import ComboBox from 'dashboard/components-next/combobox/ComboBox.vue';
 import NextButton from 'dashboard/components-next/button/Button.vue';
 import Spinner from 'dashboard/components-next/spinner/Spinner.vue';
+
+// #3911: conectar_facebook_novo. Off, the form behaves as before the flag: the server's error in a toast.
+const props = defineProps({
+  newFlow: { type: Boolean, default: false },
+});
 
 const emit = defineEmits(['back', 'created']);
 
@@ -74,6 +80,12 @@ const createInbox = async () => {
     useAlert(t('ONBOARDING_INBOX_SETUP.FACEBOOK_CONNECTED'));
     emit('created');
   } catch (error) {
+    if (!props.newFlow) {
+      useAlert(
+        parseAPIErrorResponse(error) || t('ONBOARDING_INBOX_SETUP.ERROR')
+      );
+      return;
+    }
     // A Página já é canal desta conta: era isso que a pessoa queria, e a lista buscada de novo a mostra conectada.
     if (error?.response?.data?.error_code === 'pagina_ja_conectada') {
       useAlert(
@@ -109,7 +121,7 @@ const createInbox = async () => {
         <ComboBox
           v-model="selectedPageId"
           :options="pageOptions"
-          :disabled="isCreating"
+          :disabled="newFlow && isCreating"
           :placeholder="
             t('ONBOARDING_INBOX_SETUP.CHANNELS_DIALOG.FACEBOOK_SELECT_PAGE')
           "

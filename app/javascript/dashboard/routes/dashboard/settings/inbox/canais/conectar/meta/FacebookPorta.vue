@@ -1,5 +1,5 @@
 <script setup>
-// #3911 — a porta do Facebook: com conectar_meta_novo ligada, a jornada nova (Conectar › Quem atende › Pronto);
+// #3911 — a porta do Facebook: com conectar_facebook_novo ligada, a jornada nova (Conectar › Quem atende › Pronto);
 // desligada, a tela de sempre. Como a porta do Instagram, nada aparece antes de a conta chegar, e se ela não chega a tela
 // diz isso e busca de novo.
 import { computed, onMounted, ref } from 'vue';
@@ -10,7 +10,7 @@ import { FEATURE_FLAGS } from 'dashboard/featureFlags';
 import Facebook from '../../../channels/Facebook.vue';
 import AvisoDaJornada from '../AvisoDaJornada.vue';
 import BotaoDaJornada from '../BotaoDaJornada.vue';
-import { FLAG_DA_META, useFlagLigada } from '../jornada';
+import { FLAG_DO_FACEBOOK, useFlagLigada } from '../jornada';
 import ConectarFacebook from './ConectarFacebook.vue';
 
 const route = useRoute();
@@ -21,7 +21,7 @@ const contaCarregada = computed(
 );
 const { isMetaInboxCreationDisabled, isCloudFeatureEnabled } = useAccount();
 const ligada = useFlagLigada();
-const nova = computed(() => ligada(FLAG_DA_META));
+const nova = computed(() => ligada(FLAG_DO_FACEBOOK));
 // As mesmas condições da escolha do canal (`catalogoDeCanais`), mais a pausa de canais novos da Meta.
 const foraDoAr = computed(
   () =>

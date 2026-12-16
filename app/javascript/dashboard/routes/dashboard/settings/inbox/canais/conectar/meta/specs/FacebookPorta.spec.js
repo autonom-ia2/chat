@@ -3,7 +3,7 @@ import { mount, flushPromises, enableAutoUnmount } from '@vue/test-utils';
 import FacebookPorta from '../FacebookPorta.vue';
 import { criarLoja, global } from './apoio';
 
-// #3911 — a porta do Facebook com conectar_meta_novo: a jornada nova, ou a tela de sempre com a flag desligada.
+// #3911 — a porta do Facebook com conectar_facebook_novo: a jornada nova, ou a tela de sempre com a flag desligada.
 
 vi.mock('vue-i18n', async () => {
   const apoio = await import('./apoio');
@@ -54,7 +54,7 @@ const fora = wrapper =>
 
 describe('FacebookPorta', () => {
   beforeEach(() => {
-    estado.flags = ['conectar_meta_novo'];
+    estado.flags = ['conectar_facebook_novo'];
     estado.contaCarregada = true;
     conta.pausada = false;
     conta.liberado = true;

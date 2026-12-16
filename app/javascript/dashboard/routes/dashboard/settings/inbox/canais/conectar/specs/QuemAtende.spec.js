@@ -361,9 +361,16 @@ describe('QuemAtende', () => {
       'Instagram',
       { channel_type: 'Channel::Instagram', provider_name: 'lojaexemplo' },
     ],
+    ['Facebook', { channel_type: 'Channel::FacebookPage', page_id: '900' }],
   ])('%s: a equipe salvou e o Pronto não abriu', (_nome, dados) => {
     const abrirPagina = vi.fn();
-    const FLAGS = ['flagOficial', 'flagEmail', 'flagSite', 'flagMeta'];
+    const FLAGS = [
+      'flagOficial',
+      'flagEmail',
+      'flagSite',
+      'flagMeta',
+      'flagFacebook',
+    ];
     beforeEach(() => {
       FLAGS.forEach(flag => {
         estado[flag] = true;
