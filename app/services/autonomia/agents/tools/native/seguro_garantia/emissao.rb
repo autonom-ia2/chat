@@ -3,12 +3,13 @@
 #
 # A TRAVA é do banco: `autonomia_emissoes_de_garantia` tem uma linha por garantia (`chave_da_garantia`) na conta. Quem insere a
 # linha tem a vez; devolver a vez é apagá-la. Cada mudança de estado é um UPDATE que só vale se a linha ainda está no estado
-# anterior E com a `tentativa` desta chamada. Nenhuma rede roda dentro de transação.
+# anterior E com a `tentativa` desta chamada. Nenhuma rede roda dentro de transação nem segura conexão do banco.
 #
 # AS ETAPAS:
 # 1. Confere sem chamar a Akad: validade, pendência e parcelas.
 # 2. `preparando`: toma a vez. Outra chamada da mesma garantia, nesta cotação ou noutra, para aqui.
-# 3. A proposta, que ainda não contrata nada. Preço diferente do que o cliente aceitou, pendência ou erro: devolve a vez.
+# 3. A proposta, que ainda não contrata nada. Preço ou parcela diferente do que o cliente aceitou, pendência, erro ou a
+#    cotação que venceu nesse meio-tempo: devolve a vez.
 # 4. `emitindo`, e só então o pedido de emissão, uma vez.
 # 5. Certificado: `emitida`. Recusa clara da Akad: devolve a vez. Qualquer dúvida: `incerta`, e fica assim até a equipe conferir.
 #
@@ -40,9 +41,9 @@ class Autonomia::Agents::Tools::Native::SeguroGarantia::Emissao
 
   # `parcelas`: em quantas vezes. `email`: quem a Akad avisa.
   def emitir(parcelas:, email:)
-    raise ArgumentError, 'a emissão roda fora de transação' if ActiveRecord::Base.connection.current_transaction.joinable?
+    raise ArgumentError, 'a emissão roda fora de transação' if em_transacao?
 
-    impedida = ja_existente || impedimento(parcelas) || tomar_a_vez(parcelas) || propor(email)
+    impedida = ja_existente || impedimento(parcelas) || tomar_a_vez(parcelas) || propor(parcelas, email)
     return impedida if impedida
     return resultado(:em_andamento) unless mudar(Registro::PREPARANDO, estado: Registro::EMITINDO)
 
@@ -78,39 +79,62 @@ class Autonomia::Agents::Tools::Native::SeguroGarantia::Emissao
     ja_existente || resultado(:em_andamento)
   end
 
-  def propor(email)
-    proposta = @cliente.propor(@cotacao.para_emitir, email: email)
-    return if !proposta['pendente'] && proposta['preco'] == @cotacao.cotacao['preco']
+  def propor(parcelas, email)
+    proposta = sem_banco { @cliente.propor(@cotacao.para_emitir, email: email) }
+    impedida = motivo_da_proposta(proposta, parcelas)
+    return if impedida.nil?
 
     devolver_a_vez(Registro::PREPARANDO)
-    resultado(proposta['pendente'] ? :pendente : :preco_mudou)
+    resultado(impedida)
   rescue Akad::Erro => e
     devolver_a_vez(Registro::PREPARANDO)
     resultado(:recusada, erro: e)
   end
 
+  def motivo_da_proposta(proposta, parcelas)
+    return :pendente if proposta['pendente']
+    return :preco_mudou unless proposta['preco'] == @cotacao.cotacao['preco'] && condicao(proposta, parcelas) == condicao(@cotacao.cotacao, parcelas)
+
+    :vencida if @cotacao.vencida?
+  end
+
+  # A parcela aceita: quantas vezes, o valor de cada uma e o total.
+  def condicao(origem, parcelas)
+    origem['parcelas'].to_a.find { |parcela| parcela['vezes'] == parcelas }
+  end
+
   # Só o erro da Akad é tratado. Qualquer outro sobe com a linha em `emitindo`, que depois vale como incerta.
   def contratar(parcelas)
-    registrar(@cliente.emitir(@cotacao.para_emitir, parcelas: parcelas))
+    registrar(sem_banco { @cliente.emitir(@cotacao.para_emitir, parcelas: parcelas) })
   rescue Akad::Erro => e
     if e.pode_ter_feito? || e.codigo == Akad::Codigos::JA_EMITIDA
       insistir { mudar(Registro::EMITINDO, estado: Registro::INCERTA, erro: e.codigo) }
       return resultado(:em_conferencia, erro: e)
     end
 
-    devolver_a_vez(Registro::EMITINDO)
+    insistir { devolver_a_vez(Registro::EMITINDO) }
     resultado(:recusada, erro: e)
   end
 
-  # A apólice já existe. Se o banco não gravar, o certificado vai ao log para a equipe achar, e a linha fica em `emitindo`, que
-  # não emite de novo. Aceita a linha já `emitida`: a resposta do banco pode se perder depois de ele gravar.
+  # A apólice já existe. Se o banco não gravar, a linha fica em `emitindo`, que não emite de novo, e tem o número da proposta
+  # para achar a apólice na Akad. Aceita a linha já `emitida`: a resposta do banco pode se perder depois de ele gravar.
   def registrar(certificado)
     gravou = insistir { mudar([Registro::EMITINDO, Registro::EMITIDA], estado: Registro::EMITIDA, certificado: certificado) }
     return resultado(:emitida, certificado: certificado) if gravou
 
-    Rails.logger.error("[autonomia][seguro_garantia] emitida_sem_registro conv=#{@cotacao.conversation_id} cotacao=#{@cotacao.id} " \
-                       "certificado=#{certificado}")
+    Rails.logger.error("[autonomia][seguro_garantia] emitida_sem_registro conv=#{@cotacao.conversation_id} cotacao=#{@cotacao.id}")
     resultado(:em_conferencia)
+  end
+
+  # A chamada à Akad leva até um minuto: a conexão do banco volta para o pool antes dela.
+  def sem_banco
+    Autonomia::Agents::Tools::ConexaoDoBanco.soltar
+    yield
+  end
+
+  def em_transacao?
+    conexao = ActiveRecord::Base.connection_pool.active_connection?
+    conexao.present? && conexao.current_transaction.joinable?
   end
 
   # Depois do pedido de emissão, o banco que falha não pode virar erro para quem chamou: repete, e desiste com `false`.

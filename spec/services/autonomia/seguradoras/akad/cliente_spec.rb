@@ -53,6 +53,18 @@ RSpec.describe Autonomia::Seguradoras::Akad::Cliente do
       expect(login).to have_been_requested.times(3)
     end
 
+    it 'o Bearer guardado não vale sem as chaves da instalação nem em outro endereço', :aggregate_failures do
+      login = stub_login('um')
+      cliente.entrar
+      outra = stub_request(:post, 'https://producao.exemplo.test/security/connect/token')
+              .to_return(status: 200, body: { access_token: 'de-la', expires_in: 3600 }.to_json)
+
+      with_modified_env(AKAD_CLIENT_SECRET: '') { expect(erro_de { novo_cliente.entrar }.codigo).to eq('indisponivel') }
+      with_modified_env(AKAD_API_URL: 'https://producao.exemplo.test') { expect(novo_cliente.entrar).to eq('de-la') }
+      expect(login).to have_been_requested.once
+      expect(outra).to have_been_requested.once
+    end
+
     it 'não guarda sem conta nem quando a Akad não diz o prazo' do
       login = stub_login(expires_in: nil)
 
@@ -131,7 +143,8 @@ RSpec.describe Autonomia::Seguradoras::Akad::Cliente do
       expect(cotacao).to include('id' => 100_001, 'preco' => 250.0, 'valor_garantido' => 12_000.0, 'cnpj_da_empresa' => '12345678000195')
       expect(cotacao).to include('situacao' => 7, 'pendente' => false)
       expect(cotacao['parcelas'].last).to eq('vezes' => 2, 'valor' => 125.0, 'total' => 250.0)
-      expect(cotacao.to_json).not_to include('33.33', '44.44', 'omission', '@exemplo.test')
+      # Quem pede pode ser uma pessoa: o nome e o documento só no `para_emitir`, que vai para a coluna cifrada.
+      expect(cotacao.to_json).not_to include('33.33', '44.44', 'omission', '@exemplo.test', para_emitir['segurado']['identity'])
       expect(para_emitir.to_json).not_to include('33.33', 'omission')
     end
 
@@ -207,7 +220,8 @@ RSpec.describe Autonomia::Seguradoras::Akad::Cliente do
                                           'PersonalData' => hash_including('identity' => '11222333000181', 'secondaryDriverCPF' => nil)))
                .to_return(status: 200, body: fixture('cotacao'))
 
-      expect(cliente.propor(dados, email: 'cliente@exemplo.test')).to eq('preco' => 250.0, 'situacao' => 7, 'pendente' => false)
+      expect(cliente.propor(dados, email: 'cliente@exemplo.test'))
+        .to include('preco' => 250.0, 'situacao' => 7, 'pendente' => false, 'parcelas' => include('vezes' => 2, 'valor' => 125.0, 'total' => 250.0))
       expect(pedido).to have_been_requested.once
     end
 
@@ -249,12 +263,14 @@ RSpec.describe Autonomia::Seguradoras::Akad::Cliente do
       expect(Array.new(6) { erro_de { cliente.emitir(dados, parcelas: 1) }.pode_ter_feito? }).to eq([true] * 6)
     end
 
-    it 'erro interno da Akad embrulhado em 400: pode ter emitido' do
-      stub_request(:post, emissao_url).to_return(status: 400, body: { errors: [{ type: 'internal_error', code: 0, field: 'X' }] }.to_json)
+    # A recusa de quem pede a garantia só prova quando vem sozinha.
+    it 'erro interno da Akad embrulhado em 400, em qualquer campo: pode ter emitido' do
+      interno = { type: 'internal_error', code: 0 }
+      stub_request(:post, emissao_url).to_return(*[[interno.merge(field: 'X')], [interno.merge(field: 'PersonalData.Identity')],
+                                                   [{ code: 202, field: 'Insured' }, interno.merge(field: 'X')]]
+                                                   .map { |erros| { status: 400, body: { errors: erros }.to_json } })
 
-      erro = erro_de { cliente.emitir(dados, parcelas: 1) }
-
-      expect([erro.codigo, erro.pode_ter_feito?]).to eq(['pedido_invalido', true])
+      expect(Array.new(3) { erro_de { cliente.emitir(dados, parcelas: 1) }.pode_ter_feito? }).to eq([true] * 3)
     end
 
     it 'a conexão nem abriu: não emitiu' do
@@ -333,6 +349,15 @@ RSpec.describe Autonomia::Seguradoras::Akad::Cliente do
         [a_hash_including('parcela' => 1, 'valor' => 125.0, 'vencimento' => '2030-02-01', 'arquivo' => a_string_ending_with('1.pdf')),
          a_hash_including('parcela' => 2, 'vencimento' => '2030-03-01', 'arquivo' => nil)]
       )
+    end
+
+    it 'boletos: a linha de outro certificado fica de fora' do
+      de_outro, deste = JSON.parse(fixture('boletos'))
+      lista = [de_outro.merge('certificateNumber' => 'outro'), deste.merge('certificateNumber' => certificado)]
+      stub_request(:get, "#{api}/reports/api/policies/installments/NoAut").with(query: hash_including('number' => certificado))
+                                                                          .to_return(status: 200, body: lista.to_json)
+
+      expect(cliente.boletos(certificado).pluck('parcela')).to eq([1])
     end
 
     it 'arquivo: baixa o PDF da apólice ou do boleto' do

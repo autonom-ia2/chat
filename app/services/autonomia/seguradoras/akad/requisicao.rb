@@ -6,14 +6,18 @@
 # da exceção.
 #
 # A conferência do acesso roda dentro da requisição da tela (Rack::Timeout de 15 s) e só faz o login: no pior caso,
-# 2 x ABERTURA + login (2 + 2 + 8 = 12 s: o `open_timeout` vale uma vez para o TCP e outra para o TLS). `max_retries = 0`:
+# 2 x ABERTURA + ENVIO + login (2 + 2 + 2 + 8 = 14 s: o `open_timeout` vale uma vez para o TCP e outra para o TLS). `max_retries = 0`:
 # o Net::HTTP repetiria sozinho um GET que estourou a leitura.
 class Autonomia::Seguradoras::Akad::Requisicao
   Codigos = Autonomia::Seguradoras::Akad::Codigos
   Erro = Autonomia::Seguradoras::Akad::Erro
   Universal = Autonomia::Seguradoras::Universal::Cliente
 
+  # As duas primeiras distinguem a instalação (`instalacao`).
+  CONFIGURACAO = %w[AKAD_API_URL AKAD_CLIENT_ID AKAD_CLIENT_SECRET AKAD_CHAVE_DE_ASSINATURA].freeze
+
   ABERTURA = 2
+  ENVIO = 2
   # Em homologação (16/12/2026): login 1 s, lista de empresas e análise 6 a 7 s, cotação 2 a 5 s, minuta 4 s,
   # emissão 10 a 11 s. A emissão espera bem mais que isso: desistir cedo deixa sem saber se a apólice saiu.
   LEITURA = { login: 8, empresas: 25, analise: 30, cotar: 30, minuta: 20, arquivo: 20,
@@ -45,6 +49,12 @@ class Autonomia::Seguradoras::Akad::Requisicao
 
     Rails.logger.warn("[autonomia][akad] configuracao_ausente nome=#{nome}")
     raise Erro, Codigos::INDISPONIVEL
+  end
+
+  # Confere tudo o que a instalação precisa ter, mesmo com o Bearer guardado: sem as chaves, nada é chamado. -> o que distingue
+  # esta instalação de outra, para o Bearer da homologação nunca ir para a produção.
+  def self.instalacao
+    CONFIGURACAO.map { |nome| variavel!(nome) }.first(2)
   end
 
   def self.da_api(caminho)
@@ -122,7 +132,7 @@ class Autonomia::Seguradoras::Akad::Requisicao
   # Quem diz se o pedido pode ter chegado é a FASE, não o tipo do erro: o TLS também falha na leitura, com o pedido já
   # entregue. Com a conexão aberta, qualquer falha é `pode_ter_feito`.
   def executar(nome, requisicao, &)
-    inicio = Process.clock_gettime(Process::CLOCK_MONOTONIC)
+    inicio = Time.current
     aberta = false
     resposta = http(nome, requisicao.uri).start do |conexao|
       aberta = true
@@ -139,8 +149,11 @@ class Autonomia::Seguradoras::Akad::Requisicao
     http = Net::HTTP.new(uri.host, uri.port)
     http.use_ssl = true
     http.open_timeout = ABERTURA
+    http.write_timeout = ENVIO
     http.read_timeout = LEITURA.fetch(nome)
     http.max_retries = 0
+    # O padrão aceita a resposta cortada no meio, e o cliente receberia uma apólice ou um boleto pela metade.
+    http.ignore_eof = false
     http
   end
 
@@ -159,15 +172,15 @@ class Autonomia::Seguradoras::Akad::Requisicao
   end
 
   # O 4xx de pedido inválido, decidido pelo campo e pelo código que a Akad aponta, nunca pelo texto da mensagem. O 409 e o
-  # 4xx sem motivo legível não provam que nada foi feito. Na emissão, nem o motivo desconhecido prova: a Akad também manda
-  # erro interno dela como 400 com `errors` preenchido.
+  # 4xx sem motivo legível não provam que nada foi feito. Na emissão só prova a recusa de quem pede a garantia, sozinha: a Akad
+  # também manda erro interno dela como 400 com `errors` preenchido, até no campo do CNPJ.
   def recusa(nome, status, texto)
     erros = corpo_do(texto)['errors']
     erros = erros.is_a?(Array) ? erros.grep(Hash) : []
     codigo = codigo_da_recusa(nome, erros)
-    desconhecido = nome == :emitir && codigo == Codigos::PEDIDO_INVALIDO
+    duvidosa = nome == :emitir && erros.pluck('code').uniq != [CODIGO_DO_SEGURADO]
     Erro.new(codigo, campos: erros.filter_map { |erro| erro['field'].presence },
-                     pode_ter_feito: status == CONFLITO || erros.empty? || desconhecido)
+                     pode_ter_feito: status == CONFLITO || erros.empty? || duvidosa)
   end
 
   # O código 14 só foi visto na emissão; em outra chamada ele pode querer dizer outra coisa.
@@ -194,7 +207,7 @@ class Autonomia::Seguradoras::Akad::Requisicao
   end
 
   def anotar(nome, status, inicio)
-    ms = ((Process.clock_gettime(Process::CLOCK_MONOTONIC) - inicio) * 1000).round
+    ms = ((Time.current - inicio) * 1000).round
     Rails.logger.info("[autonomia][akad] chamada=#{nome} status=#{status} ms=#{ms}")
   end
 end
