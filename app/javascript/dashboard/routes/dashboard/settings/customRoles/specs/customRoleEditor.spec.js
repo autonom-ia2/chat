@@ -617,6 +617,29 @@ describe('CustomRoleEditor', () => {
       expect(permissions).not.toContain('insurance_view');
     });
 
+    it('saves an existing role with its quoting keys, after editing only the name', async () => {
+      route.params = { roleId: '5' };
+      const role = {
+        id: 5,
+        name: 'Cotador',
+        permissions: ['insurance_view', 'insurance_manage', 'contact_view'],
+      };
+      const { store, actions } = build([role], {
+        insuranceQuotingEnabled: false,
+      });
+      const wrapper = await mountEditor(store);
+      await wrapper.find('input').setValue('Cotador da loja');
+      await buttonWith(wrapper, 'CUSTOM_ROLE.EDIT.SUBMIT').trigger('click');
+      await flushPromises();
+
+      expect(actions.updateCustomRole.mock.calls[0][1]).toEqual(
+        expect.objectContaining({
+          name: 'Cotador da loja',
+          permissions: role.permissions,
+        })
+      );
+    });
+
     it('keeps the key when the same ready-made profile is applied again', async () => {
       route.params = { roleId: '5' };
       const { store } = build([READ_ONLY], { insuranceQuotingEnabled: false });
