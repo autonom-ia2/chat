@@ -1,9 +1,9 @@
 require 'rails_helper'
-require Rails.root.join('db/migrate/20261216122900_conta_nova_nasce_com_a_tela_nova_do_instagram.rb')
+require Rails.root.join('db/migrate/20261216122900_conta_nova_nasce_com_as_telas_novas_de_conectar.rb')
 
-# #3948 — conta nova nasce com a tela nova de conectar o Instagram (decisão do Rodrigo, 16/12/2026). Só o padrão das
-# contas novas (ACCOUNT_LEVEL_FEATURE_DEFAULTS) muda; as contas existentes não são tocadas aqui.
-RSpec.describe ContaNovaNasceComATelaNovaDoInstagram do
+# #3948 — conta nova nasce com as telas novas de conectar o Instagram e o chat do site (Rodrigo, 16/12/2026).
+# Só o padrão das contas novas (ACCOUNT_LEVEL_FEATURE_DEFAULTS) muda; as contas existentes não são tocadas aqui.
+RSpec.describe ContaNovaNasceComAsTelasNovasDeConectar do
   let(:features) { described_class::FEATURES }
   let(:config) { InstallationConfig.find_or_initialize_by(name: 'ACCOUNT_LEVEL_FEATURE_DEFAULTS') }
   let(:validation_service) { instance_double(Account::SignUpEmailValidationService, perform: true) }
@@ -16,7 +16,7 @@ RSpec.describe ContaNovaNasceComATelaNovaDoInstagram do
     ActiveRecord::Migration.verbose = verbose
   end
 
-  # Como está em produção antes da migration: a lista do features.yml gravada com a flag desligada.
+  # Como está em produção antes da migration: a lista do features.yml gravada com as flags desligadas.
   before do
     config.value = Featurable::FEATURE_LIST.map do |feature|
       feature.merge('enabled' => features.exclude?(feature['name']) && feature['enabled'])
@@ -46,15 +46,15 @@ RSpec.describe ContaNovaNasceComATelaNovaDoInstagram do
     end
   end
 
-  it 'é a conectar_meta_novo, na coluna ext_3, ligada no features.yml', :aggregate_failures do
-    expect(features).to contain_exactly('conectar_meta_novo')
+  it 'são as do Instagram e do chat do site, na coluna ext_3, ligadas no features.yml', :aggregate_failures do
+    expect(features).to contain_exactly('conectar_meta_novo', 'conectar_site_novo')
     yml = Featurable::FEATURE_LIST.select { |f| features.include?(f['name']) }
-    expect(yml.size).to eq(1)
+    expect(yml.size).to eq(2)
     expect(yml.pluck('column')).to all(eq('feature_flags_ext_3'))
     expect(yml.pluck('enabled')).to all(be(true))
   end
 
-  it 'liga a flag e preserva os outros padrões e campos', :aggregate_failures do
+  it 'liga as flags e preserva os outros padrões e campos', :aggregate_failures do
     antes = outros(padroes)
     expect(features.map { |feature| padrao_de(feature) }).to all(be(false))
 
@@ -62,19 +62,20 @@ RSpec.describe ContaNovaNasceComATelaNovaDoInstagram do
 
     expect(features.map { |feature| padrao_de(feature) }).to all(be(true))
     expect(outros(padroes)).to eq(antes)
-    expect(padroes.find { |f| f['name'] == 'conectar_meta_novo' }['display_name']).to be_present
+    expect(padroes.select { |f| features.include?(f['name']) }.pluck('display_name')).to all(be_present)
   end
 
-  it 'acrescenta a que faltar com os dados do features.yml', :aggregate_failures do
-    config.value = config.value.reject { |f| f['name'] == 'conectar_meta_novo' }
+  it 'acrescenta as que faltarem com os dados do features.yml', :aggregate_failures do
+    config.value = config.value.reject { |f| features.include?(f['name']) }
     config.save!
 
     described_class.new.up
 
-    item = padroes.find { |f| f['name'] == 'conectar_meta_novo' }
-    yml = Featurable::FEATURE_LIST.find { |f| f['name'] == 'conectar_meta_novo' }
-    expect(item.to_h).to eq(yml.merge('enabled' => true))
-    expect(padroes.count { |f| f['name'] == 'conectar_meta_novo' }).to eq(1)
+    features.each do |feature|
+      itens = padroes.select { |f| f['name'] == feature }
+      yml = Featurable::FEATURE_LIST.find { |f| f['name'] == feature }
+      expect(itens.map(&:to_h)).to eq([yml.merge('enabled' => true).to_h])
+    end
   end
 
   it 'é idempotente' do
@@ -86,7 +87,7 @@ RSpec.describe ContaNovaNasceComATelaNovaDoInstagram do
     expect(padroes.map(&:to_h)).to eq(depois_da_primeira)
   end
 
-  it 'conta criada depois nasce com a flag e a existente não muda', :aggregate_failures do
+  it 'conta criada depois nasce com as flags e a existente não muda', :aggregate_failures do
     existente = create(:account)
     antes = existente.reload.attributes.slice('feature_flags', 'feature_flags_ext_3')
     expect(features.map { |feature| existente.feature_enabled?(feature) }).to all(be(false))
@@ -98,7 +99,7 @@ RSpec.describe ContaNovaNasceComATelaNovaDoInstagram do
     features.each { |feature| expect(nova.feature_enabled?(feature)).to be(true), "#{feature} desligada na conta nova" }
   end
 
-  it 'conta criada pelo cadastro nasce com a flag' do
+  it 'conta criada pelo cadastro nasce com as flags' do
     expect(features.map { |feature| conta_pelo_cadastro.feature_enabled?(feature) }).to all(be(false))
 
     described_class.new.up
@@ -107,7 +108,7 @@ RSpec.describe ContaNovaNasceComATelaNovaDoInstagram do
     features.each { |feature| expect(conta.feature_enabled?(feature)).to be(true), "#{feature} desligada na conta nova" }
   end
 
-  it 'down volta a flag para desligado, preserva os outros e não desliga conta nenhuma', :aggregate_failures do
+  it 'down volta as flags para desligado, preserva os outros e não desliga conta nenhuma', :aggregate_failures do
     antes = outros(padroes)
     described_class.new.up
     conta = create(:account)
