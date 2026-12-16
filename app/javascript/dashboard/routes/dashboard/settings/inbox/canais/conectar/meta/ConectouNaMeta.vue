@@ -6,7 +6,7 @@
 // Só desfaz canal sem conversas, e só o administrador (o único que vê todas): com conversas, o link leva ao suporte em
 // vez de apagar. Com a equipe carregando ou com outro pedido no canal (`ocupado`), o link espera: senão a tela seguiria ao
 // Pronto de um canal que está sendo apagado. Pedido aceito, o canal fica marcado como saindo e a espera é de Quem atende
-// (`DesfazendoInstagram`), no lugar desta tela.
+// (`DesfazendoNaMeta`), no lugar desta tela.
 import { computed, onMounted, ref } from 'vue';
 import { useI18n, I18nT } from 'vue-i18n';
 import InboxesAPI from 'dashboard/api/inboxes';

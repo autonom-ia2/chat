@@ -1731,12 +1731,13 @@
   column: feature_flags_ext_3
 # #3910 Conectar o chat do site: com a flag, Adicionar canal › Chat do site abre a jornada nova (só o endereço do site,
 # depois "Mande o código para quem cuida do site" pelo WhatsApp ou e-mail, a tela que fica verde sozinha quando o chat
-# aparece no site, e Quem atende e Pronto no desenho do WhatsApp, #3651). Desligada: o formulário de sempre. Sem
-# migration. Nasce desligada; ligar é decisão do Rodrigo, conta a conta, pela Orquestração. Posição 18 da
-# feature_flags_ext_3 (1 << 17 = 131072), depois da last_message_sort; a Orquestração confere a posição no merge.
+# aparece no site, e Quem atende e Pronto no desenho do WhatsApp, #3651). Desligada: o formulário de sempre. Posição 18
+# da feature_flags_ext_3 (1 << 17 = 131072), depois da last_message_sort. Contas que já existem: ligadas pela
+# Orquestração, com o OK do Rodrigo. Conta nova nasce ligada pela migration 20261216122900 (#3948; Rodrigo, 16/12), como
+# a conectar_meta_novo; o rollback também é o dela.
 - name: conectar_site_novo
   display_name: Canais › conectar o chat do site na jornada nova
-  enabled: false
+  enabled: true
   column: feature_flags_ext_3
 # #3912 PR 2 Prospecção como oferta: com a flag, quem administra a conta sem a Prospecção vê "Quero testar grátis" no
 # menu (7 dias grátis; depois, R$ 47,00 por mês só com o OK, cobrado como a Cotação). Desligada: a Prospecção continua só
@@ -1749,12 +1750,14 @@
   column: feature_flags_ext_3
 # #3911 Conectar o Instagram: com a flag, Adicionar canal › Instagram abre a jornada nova (o que acontece em três passos,
 # o login do Instagram e cada volta que não conecta explicada na tela, depois Quem atende e Pronto no desenho do WhatsApp,
-# #3651). Só o Instagram: o Facebook tem a flag dele, logo abaixo. Desligada: a tela de sempre. Sem migration. Nasce
-# desligada; ligar é decisão do Rodrigo, conta a conta, pela Orquestração. Posição 20 da feature_flags_ext_3
-# (1 << 19 = 524288), depois da prospeccao_oferta; a Orquestração confere a posição no merge.
+# #3651). Só o Instagram: o Facebook tem a flag dele, logo abaixo. Desligada: a tela de sempre. Posição 20 da
+# feature_flags_ext_3 (1 << 19 = 524288), depois da prospeccao_oferta.
+# As contas que já existem são ligadas pela Orquestração, com o OK do Rodrigo. Conta nova nasce ligada pela migration
+# 20261216122900 (#3948; Rodrigo, 16/12): só este arquivo não basta, porque o ConfigLoader do deploy preserva o `enabled`
+# já gravado. Rollback: desligar a flag na conta; para a conta nova voltar a nascer desligada, o down da migration.
 - name: conectar_meta_novo
   display_name: Canais › conectar o Instagram na jornada nova
-  enabled: false
+  enabled: true
   column: feature_flags_ext_3
 # #3911 Conectar o Messenger da Página do Facebook: com a flag, Adicionar canal › Messenger do Facebook abre a jornada
 # nova (o login do Facebook, a escolha da Página e cada volta que não conecta explicada na tela, depois Quem atende e

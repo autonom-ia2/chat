@@ -1073,7 +1073,8 @@
           "INTRO": "Olá! Preciso de ajuda para colocar o chat no meu site.",
           "SITE": "Site: {site}",
           "MOTIVO": {
-            "NAO_CRIOU": "não consegui criar o chat do site (tentei mais de uma vez)"
+            "NAO_CRIOU": "não consegui criar o chat do site (tentei mais de uma vez)",
+            "NAO_APARECEU": "o código está no site, mas o chat não aparece"
           }
         },
         "CODIGO": {
@@ -1147,11 +1148,48 @@
             "NAO": "Não, é {site}",
             "NAO_SALVOU": "Não deu para trocar o endereço agora. Toque em Sim, é esse de novo."
           },
+          "CONFERENCIA": {
+            "CONFERINDO": {
+              "TITULO": "Procurando o código em {site}",
+              "TEXTO": "Leva alguns segundos."
+            },
+            "NA_PAGINA": {
+              "TITULO": "O código já está em {site}",
+              "TOPO": "Falta pouco: abra o seu site",
+              "TOPO_DE_NOVO": "O chat ainda não apareceu",
+              "APOIO": "O código já está em {site}. Falta o chat aparecer.",
+              "TEXTO": "Agora abra o site, espere a página carregar e volte aqui.",
+              "TEXTO_DE_NOVO": "Se você vê o botão do chat no canto do site, pode seguir. Se não vê, peça ajuda ao nosso suporte.",
+              "ESPERA_TITULO": "Esperando o chat aparecer em {site}",
+              "ESPERA_TEXTO": "Se você já abriu o site, espere um minuto. Esta tela fica verde sozinha."
+            },
+            "DE_OUTRO_CANAL": {
+              "TOPO": "Agora, troque o código do site",
+              "APOIO": "O chat de {site} está criado. Falta trocar o código que está lá.",
+              "TITULO": "{site} está com o código de outro chat",
+              "TEXTO": "Para as conversas do site chegarem neste canal, o código precisa ser trocado. Mande o certo: a mensagem já pede para tirar o outro.",
+              "TEXTO_EU": "Para as conversas do site chegarem neste canal, apague o código que está lá, cole este no lugar e publique.",
+              "MANDAR": "Mandar o código certo",
+              "COPIAR": "Copiar de novo",
+              "COPIADO": "Código copiado"
+            },
+            "NAO_ACHAMOS": {
+              "TITULO": "Não achamos o código em {site}",
+              "TEXTO": "Pode ser que ainda não tenham colado. Pergunte a quem cuida do site. Se a pessoa já colou, abra o site: às vezes só assim o chat aparece para nós.",
+              "TEXTO_EU": "Confira se você salvou e publicou o site depois de colar. Depois, abra o site: às vezes só assim o chat aparece para nós."
+            },
+            "NAO_ABRIU": {
+              "TITULO": "Não conseguimos abrir {site}",
+              "APOIO": "O chat de {site} está criado. Falta ele aparecer no site.",
+              "TEXTO": "Abra o site você mesmo. Se ele abrir e o botão do chat estiver no canto, está tudo certo: alguns sites não deixam a gente conferir daqui. Se não abrir, confira o endereço.",
+              "CONFERIR": "Conferir o endereço"
+            }
+          },
           "NAO_APARECEU": {
             "TITULO": "Ainda não vimos o chat em {site}",
             "TEXTO": "Quem cuida do site já colou o código? Se ainda não, é só esperar: esta tela muda sozinha. Se a pessoa já colou, espere alguns minutos e abra o site de novo.",
             "TEXTO_EU": "Confira se salvou e publicou o site depois de colar o código. Depois, espere alguns minutos e abra o site de novo.",
-            "PERGUNTAR": "Perguntar a quem cuida do site",
+            "PERGUNTAR": "Perguntar se já colou",
             "PERGUNTA": "Já colou o código do chat? Ainda não apareceu em {site}.",
             "ABRIR_DE_NOVO": "Abrir meu site de novo",
             "VENDO": "Está vendo o botão do chat no seu site?",
@@ -1478,6 +1516,7 @@
           "POR_EMAIL": "Mandar por e-mail",
           "CODIGO_VAI_AQUI": "[aqui vai o código do chat]",
           "VER_A_MENSAGEM": "Ver a mensagem que vai",
+          "MENSAGEM_OUTRO_CHAT": "Oi! O site {site} está com o código de outro chat. Apague esse código inteiro e cole este no lugar, logo antes de {fimDaPagina}, em todas as páginas:\n\n{codigo}\n\nDepois, abra o site e veja se o botão do chat da {empresa} aparece no canto. Qualquer dúvida, é só me responder.",
           "MENSAGEM_TROCAR": "Oi! O chat da {empresa} no site {site} está com um código antigo. Apague o código do chat que está lá hoje e cole este no lugar, logo antes de {fimDaPagina}, em todas as páginas:\n\n{codigo}\n\nSe o código antigo tiver um window.chatwootSettings, tire dele só position, type e launcherTitle; o resto pode ficar. Depois, abra o site e veja se o botão do chat aparece no canto. Qualquer dúvida, é só me responder."
         },
         "APARENCIA": {

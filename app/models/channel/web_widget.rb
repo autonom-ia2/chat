@@ -14,6 +14,7 @@
 #  pre_chat_form_enabled :boolean          default(FALSE)
 #  pre_chat_form_options :jsonb
 #  reply_time            :integer          default("in_a_few_minutes")
+#  site_aviso_no_ar_em   :datetime
 #  site_bubble_in_code   :boolean
 #  site_last_seen_at     :datetime
 #  site_last_seen_origin :string
@@ -57,6 +58,11 @@ class Channel::WebWidget < ApplicationRecord
   validates :bubble_type, inclusion: { in: BUBBLE_TYPES }
   validates :launcher_title, length: { maximum: LAUNCHER_TITLE_MAX_LENGTH }
   has_many :portals, foreign_key: 'channel_web_widget_id', dependent: :nullify, inverse_of: :channel_web_widget
+  # #3931 — o aviso "o chat está no ar" tem o canal como ator: sem o canal, ele não tem o que abrir, e a lista de avisos da
+  # pessoa dá erro. Apagados depois do canal, na mesma transação, e não antes (`dependent:`): o DELETE do canal espera o
+  # Widget::AvisoDeChatNoAr que esteja no meio, e só então os avisos dele aparecem para serem apagados.
+  has_many :notifications, as: :primary_actor # rubocop:disable Rails/HasManyOrHasOneDependent
+  after_destroy { Notification.where(primary_actor_type: self.class.polymorphic_name, primary_actor_id: id).delete_all }
 
   has_secure_token :website_token
   has_secure_token :hmac_token
@@ -73,6 +79,11 @@ class Channel::WebWidget < ApplicationRecord
 
   def name
     'Website'
+  end
+
+  # O que o aviso do sino precisa para abrir o canal (#3931).
+  def push_event_data
+    { id: id, inbox_id: inbox&.id }
   end
 
   def web_widget_script
