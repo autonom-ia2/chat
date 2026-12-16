@@ -5,8 +5,8 @@ module Autonomia::Guide::FluxosLigados
   CABECALHO = '### '.freeze
 
   # Com tudo ligado, devolve o texto igual, byte a byte.
-  def self.de(texto)
-    blocos = texto.lines.slice_before { |linha| linha.start_with?(CABECALHO) }
+  def self.do_arquivo(caminho)
+    blocos = File.read(caminho).lines.slice_before { |linha| linha.start_with?(CABECALHO) }
     blocos.select { |bloco| ::Autonomia::ChavesDaInstalacao.ligada?(dependencia(bloco)) }.flatten.join
   end
 

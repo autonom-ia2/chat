@@ -113,7 +113,8 @@ module Autonomia
       # Com a conta, o KB é o do pacote dela (kb_path_for); conta geral, ou interruptor desligado, tem o mesmo
       # arquivo e o mesmo hash de antes, e o Guia dela não é re-semeado.
       def self.kb_version(account = nil)
-        Digest::SHA256.hexdigest(texto_da_base(account) + instrucao_para(account))[0, 16]
+        caminho = account ? kb_path_for(account) : KB_PATH
+        Digest::SHA256.hexdigest(::Autonomia::Guide::FluxosLigados.do_arquivo(caminho) + instrucao_para(account))[0, 16]
       rescue StandardError
         'unknown'
       end
@@ -126,11 +127,6 @@ module Autonomia
 
       def self.kb_path_for(account)
         ::Autonomia::Guide::BaseDoPacote.caminho(account) || KB_PATH
-      end
-
-      # A base da conta, sem os fluxos do que a instalação desligou (#3960).
-      def self.texto_da_base(account = nil)
-        ::Autonomia::Guide::FluxosLigados.de(File.read(account ? kb_path_for(account) : KB_PATH))
       end
 
       # Uma versão para a instalação inteira, base e pacotes juntos (o WarmUpJob reaquece uma vez quando qualquer
@@ -215,7 +211,7 @@ module Autonomia
       # Chunking POR FLUXO: divide o KB nos blocos `### ` (cada fluxo é autocontido) e cria uma
       # KnowledgeEntry por fluxo → o retrieval devolve o fluxo INTEIRO, não pedaços.
       def ensure_knowledge(agent)
-        flows = split_flows(self.class.texto_da_base(@account))
+        flows = split_flows(::Autonomia::Guide::FluxosLigados.do_arquivo(self.class.kb_path_for(@account)))
         return if flows.empty?
 
         # B1 — o Guia grava na MESMA tabela e é lido pelo MESMO Retriever (que usa o modelo GLOBAL).

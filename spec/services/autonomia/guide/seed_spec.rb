@@ -122,7 +122,7 @@ RSpec.describe Autonomia::Guide::Seed do
 
     it 'keeps the file byte for byte with everything on' do
       with_modified_env(INSURANCE_QUOTING_ENABLED: 'true') do
-        expect(described_class.texto_da_base).to eq(File.read(described_class::KB_PATH))
+        expect(Autonomia::Guide::FluxosLigados.do_arquivo(described_class::KB_PATH)).to eq(File.read(described_class::KB_PATH))
       end
     end
 
@@ -145,7 +145,7 @@ RSpec.describe Autonomia::Guide::Seed do
     it 'drops the Agger flow when the connector is off' do
       allow(Carteira::Conector).to receive(:conector_de_verdade?).and_return(false)
 
-      expect(described_class.texto_da_base).not_to include(agger)
+      expect(Autonomia::Guide::FluxosLigados.do_arquivo(described_class::KB_PATH)).not_to include(agger)
     end
 
     it 'only names keys that exist' do
