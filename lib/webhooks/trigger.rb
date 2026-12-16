@@ -34,6 +34,8 @@ class Webhooks::Trigger
     # dedicated Webhooks::CrmDeliveryJob can retry. Core webhook types still fall
     # through to handle_failure (at-most-once, unchanged).
     raise RetryableError.new(status: http_status(e), message: e.message) if retryable_crm_error?(e)
+    # A resposta ao cliente numa caixa WAHA: o WebhookJob tenta de novo antes de marcar a falha (#3924).
+    raise RetryableError.new(status: http_status(e), message: e.message) if Waha::NovaTentativa.cabe?(@payload, @webhook_type, e)
 
     handle_failure(e)
   end
