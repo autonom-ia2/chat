@@ -3,6 +3,14 @@ class SafeFetch::Fetcher
   # corpo em memória depois dele (ver `stream_response`). Nunca sai do Fetcher.
   class Truncated < StandardError; end
 
+  # O corpo de um 3xx que vai ser seguido não serve para nada. Depois do bloco, o Net::HTTP lê o corpo com `body`, já
+  # descompactado e sem teto; com este módulo na resposta, não há o que ler. A conexão é de um pedido só e fecha em
+  # seguida, então o que sobrou nela não atrapalha o próximo salto.
+  module UnreadBody
+    def read_body(*) = nil
+    def body = nil
+  end
+
   def initialize(options)
     @options = options
   end
@@ -36,7 +44,7 @@ class SafeFetch::Fetcher
     tempfile&.close!
   end
 
-  # O 3xx que o ssrf_filter vai seguir passa (o corpo dele é pequeno, e o salto seguinte é revalidado).
+  # O 3xx que vai ser seguido passa SEM o corpo ser lido (`UnreadBody`), e o salto seguinte é revalidado.
   # QUALQUER outra resposta que não é 2xx é recusada AQUI, dentro do bloco: depois do bloco o Net::HTTP
   # lê o corpo inteiro em memória (`reading_body` → `body`), a menos que o bloco levante — é o que
   # impede um 404 (ou um 302 não seguido) de tamanho arbitrário de ser materializado antes da recusa.
@@ -44,7 +52,7 @@ class SafeFetch::Fetcher
     bytes_written = 0
 
     perform_request do |res|
-      next if redirect_to_follow?(res)
+      next res.extend(UnreadBody) if redirect_to_follow?(res)
       raise http_error(res, error_excerpt(res)) unless res.is_a?(Net::HTTPSuccess)
 
       validate_content_type!(res['content-type'])
