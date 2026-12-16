@@ -18,14 +18,19 @@ RSpec.describe Autonomia::Agents::Contratados::VarreduraDaGarantiaJob, type: :jo
     travel_to agora
     acesso_akad(agente)
     allow(Autonomia::Agents::Config).to receive(:enabled?).and_return(true)
+    por_na_caixa(conversa)
     allow_any_instance_of(Autonomia::Agents::Agent).to receive(:atende_cliente?).and_return(true) # rubocop:disable RSpec/AnyInstance
     stub_akad
     stub_documentos
   end
 
-  def emissao(**troca)
-    cotacao = cotacao_de_garantia(conversa, agente)
-    emissoes.create!({ account: account, conversation: conversa, cotacao: cotacao, chave_da_garantia: 'g-1', estado: 'emitida', tentativa: 't',
+  def por_na_caixa(na_conversa)
+    Autonomia::Agents::AgentInbox.create!(agent: agente, inbox: na_conversa.inbox, account: account, agent_bot: create(:agent_bot, account: account))
+  end
+
+  def emissao(na_conversa: conversa, **troca)
+    cotacao = cotacao_de_garantia(na_conversa, agente)
+    emissoes.create!({ account: account, conversation: na_conversa, cotacao: cotacao, chave_da_garantia: 'g-1', estado: 'emitida', tentativa: 't',
                        tentada_em: 10.minutes.ago, parcelas: 2, certificado: AkadGarantia::CERTIFICADO,
                        proposta: cotacao.cotacao.slice('numero', 'identificador', 'operacao') }.merge(troca))
   end
@@ -91,6 +96,81 @@ RSpec.describe Autonomia::Agents::Contratados::VarreduraDaGarantiaJob, type: :jo
     expect(notas.sole).to include('mande você')
   end
 
+  it 'o agente saiu da caixa enquanto isso: nota privada, e nada ao cliente', :aggregate_failures do
+    emissao
+    Autonomia::Agents::AgentInbox.find_by(agent: agente).destroy!
+
+    varrer
+
+    expect(arquivos).to be_empty
+    expect(arquivos(privada: true).size).to eq(2)
+  end
+
+  describe 'no WhatsApp, entregue é o que o canal aceitou' do
+    let(:canal) { create(:channel_whatsapp, account: account, sync_templates: false, validate_provider_config: false) }
+    let(:conversa) { create(:conversation, account: account, inbox: canal.inbox, assignee: nil) }
+    let(:do_agente) { conversa.messages.outgoing.where(private: false) }
+
+    before do
+      create(:message, account: account, inbox: canal.inbox, conversation: conversa, message_type: :incoming, sender: conversa.contact)
+      segundo, primeiro = akad_fixture('boletos')
+      stub_documentos(boletos: [segundo.merge('urlBillet' => 'https://exemploakad.blob.core.windows.net/public/files/2.pdf'), primeiro])
+    end
+
+    it 'na fila não conclui; com os três aceitos, conclui sem mandar de novo', :aggregate_failures do
+      alvo = emissao
+      varrer
+      expect(do_agente.count).to eq(3)
+      expect(alvo.reload.concluida_em).to be_nil
+
+      do_agente.each { |mensagem| mensagem.update!(source_id: "wamid.#{mensagem.id}") }
+      travel_to agora + 5.minutes
+      varrer
+      expect(do_agente.count).to eq(3)
+      expect(alvo.reload.concluida_em).to be_present
+    end
+
+    it 'o que falhou no canal vai para a equipe, uma vez, e só então conclui', :aggregate_failures do
+      alvo = emissao
+      varrer
+      falhou, *outras = do_agente.order(:id).to_a
+      falhou.update!(status: :failed)
+      outras.each { |mensagem| mensagem.update!(source_id: "wamid.#{mensagem.id}") }
+
+      [5, 10].each do |minutos|
+        travel_to agora + minutos.minutes
+        varrer
+      end
+
+      expect(do_agente.count).to eq(3)
+      expect(arquivos(privada: true)).to eq(%w[apolice-seguro-garantia.pdf])
+      expect(notas.sole).to include('mande você')
+      expect(alvo.reload.concluida_em).to be_present
+    end
+  end
+
+  it 'a consulta da apólice falha: os boletos saem assim mesmo' do
+    emissao
+    stub_request(:get, "#{AkadGarantia::API}/reports/api/policies/getall").with(query: hash_including({})).to_return(status: 500)
+
+    varrer
+
+    expect(arquivos).to eq(%w[boleto-1-de-2-vence-01-02-2030.pdf])
+  end
+
+  it 'um dia depois, e a nota falhou: a próxima rodada tenta de novo', :aggregate_failures do
+    alvo = emissao(tentada_em: 25.hours.ago)
+    allow(Autonomia::Insurance::NotaNaHora).to receive(:postar).and_return(nil)
+    varrer
+    expect(alvo.reload.avisada_em).to be_nil
+
+    allow(Autonomia::Insurance::NotaNaHora).to receive(:postar).and_call_original
+    travel_to agora + 30.minutes
+    varrer
+    expect(alvo.reload.avisada_em).to be_present
+    expect(notas.size).to eq(1)
+  end
+
   it 'um dia depois e ainda falta boleto: uma nota só', :aggregate_failures do
     emissao(tentada_em: 25.hours.ago)
 
@@ -103,7 +183,9 @@ RSpec.describe Autonomia::Agents::Contratados::VarreduraDaGarantiaJob, type: :jo
 
   it 'a Akad fora do ar: nada é dito, e a próxima rodada tenta de novo', :aggregate_failures do
     emissao
-    stub_request(:get, "#{AkadGarantia::API}/reports/api/policies/getall").with(query: hash_including({})).to_return(status: 500)
+    %w[getall installments/NoAut].each do |rota|
+      stub_request(:get, "#{AkadGarantia::API}/reports/api/policies/#{rota}").with(query: hash_including({})).to_return(status: 500)
+    end
     varrer
     expect(conversa.messages).to be_empty
 
