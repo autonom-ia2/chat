@@ -1,5 +1,5 @@
 # A COMPRA SEM RESPOSTA do Seguro Viagem (#3697): o que `gerar_proposta_seguro_viagem` faz quando o `POST /v1/Compras`
-# chegou à Universal e a resposta não voltou (tempo de leitura de 40 s, conexão cortada, 5xx, 2xx ilegível:
+# pode ter chegado à Universal e a resposta não voltou (tempo de leitura de 40 s, conexão cortada, 5xx, 2xx ilegível:
 # `Universal::Cliente::Erro#pode_ter_feito?`).
 #
 # POR QUÊ. A Universal pode ter criado o carrinho sem que o número dele chegasse aqui. Sem o número, ninguém o consulta

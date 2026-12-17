@@ -57,6 +57,8 @@ RSpec.describe Autonomia::Seguradoras::Universal::Cliente do
   end
 
   # #3697: a compra que chegou à Universal e ficou sem resposta pode ter criado o carrinho; a que nem abriu a conexão, não.
+  # Quem decide é a fase, não o tipo do erro (#3971): por isso a mesma falha aparece nos dois casos. O WebMock levanta
+  # dentro do `request`, com a conexão aberta; a falha ao abrir é simulada no `start`.
   describe 'pode_ter_feito?' do
     def erro_da_compra
       cliente.comprar({})
@@ -64,21 +66,36 @@ RSpec.describe Autonomia::Seguradoras::Universal::Cliente do
       e
     end
 
-    it 'tempo de leitura, conexão cortada, 5xx e 2xx ilegível: pode ter feito' do
-      [Net::ReadTimeout, Errno::ECONNRESET, EOFError].each do |falha|
-        stub_request(:post, "#{base}/v1/Compras").to_raise(falha)
-        expect([erro_da_compra.codigo, erro_da_compra.pode_ter_feito?]).to eq(['indisponivel', true])
+    def conexao_nao_abre(falha)
+      allow(Net::HTTP).to receive(:new).and_wrap_original do |original, *args|
+        original.call(*args).tap { |http| allow(http).to receive(:start).and_raise(falha) }
       end
+    end
+
+    [Net::ReadTimeout, Net::WriteTimeout, OpenSSL::SSL::SSLError, Errno::ECONNRESET, Errno::EPIPE, Errno::ETIMEDOUT, EOFError,
+     Zlib::BufError, Net::ProtocolError, Net::HTTPBadResponse, Net::HTTPHeaderSyntaxError, ArgumentError].each do |falha|
+      it "#{falha} com a conexão aberta: pode ter feito" do
+        stub_request(:post, "#{base}/v1/Compras").to_raise(falha)
+        erro = erro_da_compra
+        expect([erro.codigo, erro.pode_ter_feito?]).to eq(['indisponivel', true])
+      end
+    end
+
+    it '5xx e 2xx ilegível: pode ter feito' do
       [{ status: 500, body: '' }, { status: 200, body: '<html>' }].each do |resposta|
         stub_request(:post, "#{base}/v1/Compras").to_return(resposta)
         expect([erro_da_compra.codigo, erro_da_compra.pode_ter_feito?]).to eq(['indisponivel', true])
       end
     end
 
-    it 'conexão que não abriu: não fez' do
-      [Net::OpenTimeout, Errno::ECONNREFUSED, Errno::EHOSTUNREACH, SocketError, OpenSSL::SSL::SSLError].each do |falha|
-        stub_request(:post, "#{base}/v1/Compras").to_raise(falha)
-        expect([erro_da_compra.codigo, erro_da_compra.pode_ter_feito?]).to eq(['indisponivel', false])
+    [Net::OpenTimeout, Errno::ECONNREFUSED, Errno::EHOSTUNREACH, Errno::ETIMEDOUT, Errno::ECONNRESET, SocketError,
+     OpenSSL::SSL::SSLError].each do |falha|
+      it "#{falha} ao abrir a conexão: não fez, e nada foi enviado", :aggregate_failures do
+        compra = stub_request(:post, "#{base}/v1/Compras")
+        conexao_nao_abre(falha)
+        erro = erro_da_compra
+        expect([erro.codigo, erro.pode_ter_feito?]).to eq(['indisponivel', false])
+        expect(compra).not_to have_been_requested
       end
     end
 

@@ -403,7 +403,7 @@ RSpec.describe Autonomia::Seguradoras::Justos::Cliente do
     end
 
     it 'queda de conexão, timeout e 500: indisponivel' do
-      [Errno::ECONNRESET, Net::ReadTimeout, OpenSSL::SSL::SSLError].each do |falha|
+      [Errno::ECONNRESET, Errno::EPIPE, Net::ReadTimeout, Net::WriteTimeout, OpenSSL::SSL::SSLError, Zlib::BufError].each do |falha|
         stub_request(:post, "#{api}/brokers/quote").to_raise(falha)
         expect(codigo_do_erro { cliente.cotar(pedido) }).to eq('indisponivel')
       end
