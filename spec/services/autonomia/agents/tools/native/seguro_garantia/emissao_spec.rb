@@ -99,6 +99,20 @@ RSpec.describe Autonomia::Agents::Tools::Native::SeguroGarantia::Emissao do
     expect(emissoes.count).to eq(0)
   end
 
+  it 'pergunta sem o cache de consultas: o "espere" gravado por outro processo durante a proposta é visto' do
+    com_cache = []
+    ainda_quer = lambda do
+      com_cache << ActiveRecord::Base.connection.query_cache_enabled
+      true
+    end
+
+    ActiveRecord::Base.cache do
+      described_class.new(cotacao: cotacao, cliente: cliente).emitir(parcelas: 1, email: 'cliente@exemplo.test', ainda_quer: ainda_quer)
+    end
+
+    expect(com_cache).to eq([false, false])
+  end
+
   it 'o sim já não valia antes da proposta: nem propõe, mesmo que volte a valer depois', :aggregate_failures do
     respostas = [false, true]
     servico = described_class.new(cotacao: cotacao, cliente: cliente)

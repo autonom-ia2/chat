@@ -138,6 +138,16 @@ RSpec.describe Autonomia::Agents::Tools::Native::EmitirSeguroGarantia do
       expect(emitir).to include('situacao' => 'emitida')
     end
 
+    it 'com o segundo pedaço da nossa resposta entre as duas, continua não valendo: o turno lê as duas juntas' do
+      stub_akad
+      minuta_na_conversa(cotacao, created_at: 11.seconds.ago)
+      cliente_escreve(conversa, 'Sim').update!(created_at: 3.seconds.ago)
+      create(:message, account: account, inbox: conversa.inbox, conversation: conversa, message_type: :outgoing, content: 'Posso emitir?',
+                       content_attributes: { 'autonomia_chunk_index' => 1 })
+
+      expect(emitir).to eq(described_class::TEXTO_SEM_SIM)
+    end
+
     it 'ele escreve "espere" enquanto a proposta vai: não emite, e a garantia fica livre', :aggregate_failures do
       pedidos = stub_akad
       minuta_na_conversa(cotacao)
