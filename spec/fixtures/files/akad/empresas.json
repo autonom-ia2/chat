@@ -1,0 +1,54 @@
+[
+  {
+    "id": 1,
+    "name": "OUTRA EMPRESA LTDA",
+    "identity": "11444777000161",
+    "email": "pessoa@exemplo.test",
+    "commercialPhone": "(11) 90000 0000",
+    "businessGroupFirmId": 501,
+    "businessGroupFirm": {
+      "id": 501,
+      "name": "OUTRA EMPRESA LTDA",
+      "creditLimit": 1000000.0,
+      "limitUtilized": 250000.0,
+      "balance": 750000.0,
+      "resourceTypes": [
+        {
+          "id": 1,
+          "name": "Recurso Ordinário",
+          "is": 14411.57,
+          "premiumMin": 100.0
+        }
+      ]
+    },
+    "isCcgSigned": false,
+    "status": "APPROVED",
+    "expirationDate": "2030-01-01T00:00:00"
+  },
+  {
+    "id": 2,
+    "name": "CONSTRUTORA EXEMPLO LTDA",
+    "identity": "12345678000195",
+    "email": "pessoa@exemplo.test",
+    "commercialPhone": "(11) 90000 0000",
+    "businessGroupFirmId": 502,
+    "businessGroupFirm": {
+      "id": 502,
+      "name": "CONSTRUTORA EXEMPLO LTDA",
+      "creditLimit": 1000000.0,
+      "limitUtilized": 250000.0,
+      "balance": 750000.0,
+      "resourceTypes": [
+        {
+          "id": 1,
+          "name": "Recurso Ordinário",
+          "is": 14411.57,
+          "premiumMin": 100.0
+        }
+      ]
+    },
+    "isCcgSigned": false,
+    "status": "APPROVED",
+    "expirationDate": "2030-01-01T00:00:00"
+  }
+]

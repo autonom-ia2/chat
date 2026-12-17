@@ -28,6 +28,12 @@ module Autonomia::Seguradoras::Fornecedores
       codigos: Autonomia::Seguradoras::Justos::Codigos::TODOS,
       conferencia: 'Autonomia::Seguradoras::Justos::Conferencia',
       comissao: { faixa: 10..25, padrao: 10 }.freeze
+    }.freeze,
+    # A Akad (#3967): o usuário e a senha da corretora no portal.
+    'akad' => {
+      campos: [{ nome: 'login', coluna: :login }.freeze, { nome: 'senha', coluna: :senha, segredo: true }.freeze].freeze,
+      codigos: Autonomia::Seguradoras::Akad::Codigos::TODOS,
+      conferencia: 'Autonomia::Seguradoras::Akad::Conferencia'
     }.freeze
   }.freeze
 

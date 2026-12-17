@@ -1,0 +1,181 @@
+# O transporte do `Akad::Cliente` (#3967): monta e executa a requisição, traduz a resposta em um dos códigos de
+# `Akad::Codigos::TODOS` e escreve a linha de log. Não conhece o que cada chamada devolve (o `Cliente` recorta).
+#
+# O endereço (homologação ou produção) e as chaves da integração são da instalação e vêm só do ambiente; sem eles nada é
+# chamado. O usuário e a senha são da corretora. O log leva nome, status e ms: nunca URL, corpo, cabeçalho nem a mensagem
+# da exceção.
+#
+# A conferência do acesso roda dentro da requisição da tela (Rack::Timeout de 15 s) e só faz o login: no pior caso,
+# 2 x ABERTURA + login (2 + 2 + 8 = 12 s: o `open_timeout` vale uma vez para o TCP e outra para o TLS). `max_retries = 0`:
+# o Net::HTTP repetiria sozinho um GET que estourou a leitura.
+class Autonomia::Seguradoras::Akad::Requisicao
+  Codigos = Autonomia::Seguradoras::Akad::Codigos
+  Erro = Autonomia::Seguradoras::Akad::Erro
+  Universal = Autonomia::Seguradoras::Universal::Cliente
+
+  ABERTURA = 2
+  # Em homologação (16/12/2026): login 1 s, lista de empresas e análise 6 a 7 s, cotação 2 a 5 s, minuta 4 s.
+  LEITURA = { login: 8, empresas: 25, analise: 30, cotar: 30, minuta: 20, arquivo: 20 }.freeze
+  METODOS = { get: Net::HTTP::Get, post: Net::HTTP::Post }.freeze
+  JSON_SIMPLES = 'application/json; charset=UTF-8'.freeze
+  # A cotação só aceita a versão 2.0; o cadastro da empresa recusa essa mesma versão.
+  JSON_V2 = 'application/json;v=2.0'.freeze
+  CHAVE_DA_ASSINATURA = 'Ocp-Apim-Subscription-Key'.freeze
+  CLIENTE_DA_AKAD = 'digital_argo'.freeze
+  STATUS_SEM_PERMISSAO = [401, 403].freeze
+  STATUS_INVALIDO = [400, 404, 409, 422].freeze
+  # O `error` do 400 do login (OAuth 2.0): usuário ou senha errados. Os outros são configuração nossa.
+  LOGIN_RECUSADO = 'invalid_grant'.freeze
+  CAMPO_DO_CNPJ = 'PersonalData.Identity'.freeze
+  CODIGO_DO_SEGURADO = 202
+  # Onde a Akad guarda os PDFs. Outro endereço não é baixado.
+  ARMAZENAMENTO = '.blob.core.windows.net'.freeze
+  ARQUIVO_MAXIMO = 10.megabytes
+
+  def self.variavel!(nome)
+    valor = ENV.fetch(nome, '').strip
+    return valor unless valor.empty?
+
+    Rails.logger.warn("[autonomia][akad] configuracao_ausente nome=#{nome}")
+    raise Erro, Codigos::INDISPONIVEL
+  end
+
+  def self.da_api(caminho)
+    uri = URI.parse("#{variavel!('AKAD_API_URL').delete_suffix('/')}#{caminho}")
+    return uri if uri.is_a?(URI::HTTPS) && uri.host.present?
+
+    Rails.logger.warn('[autonomia][akad] configuracao_invalida nome=AKAD_API_URL')
+    raise Erro, Codigos::INDISPONIVEL
+  rescue URI::InvalidURIError
+    Rails.logger.warn('[autonomia][akad] configuracao_invalida nome=AKAD_API_URL')
+    raise Erro, Codigos::INDISPONIVEL
+  end
+
+  # -> o corpo do login. A recusa do usuário ou da senha é `ACESSO_RECUSADO`; qualquer outra é `INDISPONIVEL`, para a tela
+  # nunca dizer à corretora que a senha dela está errada por causa da nossa configuração.
+  def login(usuario, senha)
+    requisicao = Net::HTTP::Post.new(self.class.da_api('/security/connect/token'))
+    requisicao[CHAVE_DA_ASSINATURA] = self.class.variavel!('AKAD_CHAVE_DE_ASSINATURA')
+    requisicao.set_form_data('grant_type' => 'password', 'username' => usuario, 'password' => senha,
+                             'client_id' => self.class.variavel!('AKAD_CLIENT_ID'),
+                             'client_secret' => self.class.variavel!('AKAD_CLIENT_SECRET'))
+    resposta = executar(:login, requisicao)
+    return lido(resposta.body) if sucesso?(resposta)
+    raise Erro, Codigos::ACESSO_RECUSADO if corpo_do(resposta.body)['error'] == LOGIN_RECUSADO
+
+    raise Erro, Codigos::INDISPONIVEL
+  end
+
+  # `opcoes`: `corpo` (vai como JSON) e `tipo` (o Content-Type; sem ele, `JSON_SIMPLES`).
+  def pedir(nome, metodo, caminho, bearer, opcoes = {})
+    requisicao = METODOS.fetch(metodo).new(self.class.da_api(caminho))
+    requisicao[CHAVE_DA_ASSINATURA] = self.class.variavel!('AKAD_CHAVE_DE_ASSINATURA')
+    requisicao['Authorization'] = "Bearer #{bearer}"
+    requisicao['Client-Id'] = CLIENTE_DA_AKAD
+    requisicao['Accept'] = 'application/json'
+    if opcoes.key?(:corpo)
+      requisicao['Content-Type'] = opcoes.fetch(:tipo, JSON_SIMPLES)
+      requisicao.body = JSON.generate(opcoes[:corpo])
+    end
+    resposta = executar(nome, requisicao)
+    conferir!(resposta)
+    lido(resposta.body)
+  end
+
+  # -> os bytes do PDF. O endereço vem na resposta da Akad: só https no armazenamento dela, sem levar o login junto. Lê em
+  # pedaços e para no teto, para um arquivo enorme não ocupar a memória do worker.
+  def pdf(endereco)
+    uri = do_armazenamento!(endereco)
+    bytes = ''.b
+    resposta = executar(:arquivo, Net::HTTP::Get.new(uri)) do |chegando|
+      chegando.read_body do |pedaco|
+        bytes << pedaco
+        raise Erro, Codigos::INDISPONIVEL if bytes.bytesize > ARQUIVO_MAXIMO
+      end
+    end
+    return bytes if sucesso?(resposta) && bytes.start_with?('%PDF-'.b)
+
+    raise Erro, Codigos::INDISPONIVEL
+  end
+
+  private
+
+  def do_armazenamento!(endereco)
+    uri = URI.parse(endereco.to_s)
+    return uri if uri.is_a?(URI::HTTPS) && uri.host.to_s.end_with?(ARMAZENAMENTO)
+
+    raise Erro, Codigos::INDISPONIVEL
+  rescue URI::InvalidURIError
+    raise Erro.new(Codigos::INDISPONIVEL), cause: nil
+  end
+
+  def executar(nome, requisicao, &)
+    inicio = Process.clock_gettime(Process::CLOCK_MONOTONIC)
+    resposta = http(nome, requisicao.uri).request(requisicao, &)
+    anotar(nome, resposta.code, inicio)
+    resposta
+  rescue *Universal::FALHAS_DE_REDE => e
+    anotar(nome, 'sem_resposta', inicio)
+    chegou = Universal::CONEXAO_NAO_ABERTA.none? { |nao_abriu| e.is_a?(nao_abriu) }
+    raise Erro.new(Codigos::INDISPONIVEL, pode_ter_feito: chegou)
+  end
+
+  def http(nome, uri)
+    http = Net::HTTP.new(uri.host, uri.port)
+    http.use_ssl = true
+    http.open_timeout = ABERTURA
+    http.read_timeout = LEITURA.fetch(nome)
+    http.max_retries = 0
+    http
+  end
+
+  def sucesso?(resposta)
+    resposta.code.to_i.between?(200, 299)
+  end
+
+  def conferir!(resposta)
+    return if sucesso?(resposta)
+
+    status = resposta.code.to_i
+    raise Erro, Codigos::SEM_PERMISSAO if STATUS_SEM_PERMISSAO.include?(status)
+    raise recusa(resposta.body) if STATUS_INVALIDO.include?(status)
+
+    raise Erro.new(Codigos::INDISPONIVEL, pode_ter_feito: true)
+  end
+
+  # O 4xx de pedido inválido, decidido pelo campo e pelo código que a Akad aponta, nunca pelo texto da mensagem.
+  def recusa(texto)
+    erros = corpo_do(texto)['errors']
+    erros = erros.is_a?(Array) ? erros.grep(Hash) : []
+    codigo = if erros.any? { |erro| erro['code'] == CODIGO_DO_SEGURADO }
+               Codigos::SEGURADO_NAO_ACEITO
+             elsif erros.any? { |erro| erro['field'] == CAMPO_DO_CNPJ }
+               Codigos::CNPJ_NAO_ENCONTRADO
+             else
+               Codigos::PEDIDO_INVALIDO
+             end
+    Erro.new(codigo, campos: erros.filter_map { |erro| erro['field'].presence })
+  end
+
+  # `cause: nil`: a mensagem do parser traz um pedaço da resposta, e a causa de um erro vai junto para o Sentry.
+  def lido(texto)
+    corpo = texto.to_s.dup.force_encoding(Encoding::UTF_8)
+    raise JSON::ParserError unless corpo.valid_encoding?
+
+    JSON.parse(corpo)
+  rescue JSON::ParserError
+    raise Erro.new(Codigos::INDISPONIVEL, pode_ter_feito: true), cause: nil
+  end
+
+  def corpo_do(texto)
+    corpo = JSON.parse(texto.to_s)
+    corpo.is_a?(Hash) ? corpo : {}
+  rescue JSON::ParserError
+    {}
+  end
+
+  def anotar(nome, status, inicio)
+    ms = ((Process.clock_gettime(Process::CLOCK_MONOTONIC) - inicio) * 1000).round
+    Rails.logger.info("[autonomia][akad] chamada=#{nome} status=#{status} ms=#{ms}")
+  end
+end

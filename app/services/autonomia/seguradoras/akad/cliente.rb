@@ -1,0 +1,106 @@
+# Cliente HTTP do seguro garantia da Akad (#3967). Só transporte: entra com o usuário e a senha da corretora, faz a chamada
+# (`Akad::Requisicao`) e devolve só os campos que o agente usa (`Akad::Recortes`). Quem decide o que fazer com o erro
+# (`Akad::Erro`) é quem chama. Proposta e emissão ainda não estão aqui.
+#
+# O Bearer do login fica guardado por conta até um minuto antes de vencer (`expires_in` do login; sem esse prazo, não é
+# guardado). O 401/403 com o Bearer guardado não processou nada: o cliente entra de novo uma vez e repete a chamada.
+class Autonomia::Seguradoras::Akad::Cliente
+  Codigos = Autonomia::Seguradoras::Akad::Codigos
+  Erro = Autonomia::Seguradoras::Akad::Erro
+  Requisicao = Autonomia::Seguradoras::Akad::Requisicao
+  Recortes = Autonomia::Seguradoras::Akad::Recortes
+
+  FORNECEDOR = 'akad'.freeze
+  EMPRESAS = '/partyAdmin/api/obligee/listTakerByUserLogged'.freeze
+  ANALISE = '/rating/api/enterprise-legal-data/brokerage-firm-taker-analysis'.freeze
+  COTACAO = '/quotation/api/quotation'.freeze
+  # Separação de domínio do resumo do acesso na chave do Bearer: a chave do HMAC é derivada só para isto.
+  DOMINIO_DO_ACESSO = 'akad/acesso'.freeze
+  CHAVE_DO_BEARER = 'autonomia:akad:bearer:v1:'.freeze
+  FOLGA_DO_BEARER = 1.minute
+  VALIDADE_MAXIMA = 50.minutes
+
+  def self.do_acesso(acesso)
+    raise ArgumentError, 'acesso de outro fornecedor' unless acesso.seguradora == FORNECEDOR
+
+    new(account_id: acesso.account_id, usuario: acesso.login, senha: acesso.senha)
+  end
+
+  # Sem `account_id` (a conferência do acesso na tela), o Bearer nunca é guardado.
+  def initialize(usuario:, senha:, account_id: nil)
+    @usuario = usuario.to_s.strip
+    @senha = senha.to_s
+    @account_id = account_id
+    @requisicao = Requisicao.new
+  end
+
+  # -> o Bearer. `cache: false` força o login real (a conferência do acesso).
+  def entrar(cache: true)
+    guardar = cache && @account_id.present?
+    guardado = guardar ? Rails.cache.read(chave_do_bearer) : nil
+    @bearer_do_cache = guardado.present?
+    return @bearer = guardado if @bearer_do_cache
+
+    corpo = @requisicao.login(@usuario, @senha)
+    @bearer = Recortes.token!(corpo)
+    validade = validade_do_bearer(corpo['expires_in'])
+    Rails.cache.write(chave_do_bearer, @bearer, expires_in: validade) if guardar && validade.positive?
+    @bearer
+  end
+
+  # -> a empresa que contrata a garantia, como está no cadastro da corretora na Akad (`Recortes.empresa`), ou nil.
+  def empresa(cnpj)
+    documento = documento!(cnpj)
+    Recortes.empresa(autenticada(:empresas, :get, EMPRESAS), documento)
+  end
+
+  # Cadastra a empresa e pede a análise de crédito. -> `{ 'nome', 'situacao', 'motivos' }` (`Recortes.analise`).
+  def analisar(cnpj)
+    Recortes.analise(autenticada(:analise, :post, ANALISE, corpo: { 'takerIdentity' => documento!(cnpj) }))
+  end
+
+  # `corpo`: o pedido no formato da Akad. -> a cotação recortada, sem a comissão (`Recortes.cotacao`).
+  def cotar(corpo)
+    Recortes.cotacao(autenticada(:cotar, :post, COTACAO, corpo: corpo, tipo: Requisicao::JSON_V2))
+  end
+
+  # -> os bytes do PDF da minuta, o rascunho da apólice. `id`: o número inteiro da cotação.
+  def minuta(id)
+    raise ArgumentError, 'id da cotação precisa ser inteiro' unless id.is_a?(Integer)
+
+    @requisicao.pdf(Recortes.endereco_da_minuta(autenticada(:minuta, :get, "#{COTACAO}/#{id}/quotation-document")))
+  end
+
+  private
+
+  def autenticada(nome, metodo, caminho, **opcoes)
+    entrar if @bearer.nil?
+    @requisicao.pedir(nome, metodo, caminho, @bearer, opcoes)
+  rescue Erro => e
+    raise unless e.codigo == Codigos::SEM_PERMISSAO && @bearer_do_cache
+
+    Rails.cache.delete(chave_do_bearer)
+    entrar
+    @requisicao.pedir(nome, metodo, caminho, @bearer, opcoes)
+  end
+
+  # Só letras maiúsculas e dígitos: desde julho de 2026 a Receita emite CNPJ com letras. A empresa de teste da Akad em
+  # homologação tem CPF, então os dois tamanhos valem.
+  def documento!(valor)
+    texto = valor.to_s.upcase.delete('^A-Z0-9')
+    raise Erro.new(Codigos::PEDIDO_INVALIDO, campos: ['cnpj']) unless [11, 14].include?(texto.length)
+
+    texto
+  end
+
+  def validade_do_bearer(segundos)
+    return 0.seconds unless segundos.is_a?(Integer)
+
+    [segundos.seconds - FOLGA_DO_BEARER, VALIDADE_MAXIMA].min
+  end
+
+  def chave_do_bearer
+    chave = Rails.application.key_generator.generate_key(DOMINIO_DO_ACESSO)
+    "#{CHAVE_DO_BEARER}#{@account_id}:#{OpenSSL::HMAC.hexdigest('SHA256', chave, JSON.generate([@usuario, @senha])).first(32)}"
+  end
+end
