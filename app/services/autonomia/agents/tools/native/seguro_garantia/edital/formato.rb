@@ -22,10 +22,11 @@ module Autonomia::Agents::Tools::Native::SeguroGarantia::Edital::Formato
     copiada palavra por palavra, com até 300 caracteres, e arquivo e pagina são os da marca da página em que ela está. percentual só
     quando está escrito, e percentual_sobre diz sobre qual valor ele incide. valor só quando a garantia está escrita em reais.
     validade é o prazo da garantia como está escrito. valor_do_documento é o valor total estimado da licitação, ou o valor do contrato.
+    No recurso trabalhista, valor é o do depósito, sem o acréscimo de 30% que a garantia leva.
     data_do_documento é a da publicação do edital ou a da assinatura do contrato. entrega_ate é a data e a hora limite para entregar a
     proposta. lotes só quando a licitação é dividida em lotes ou grupos com valor próprio. proposta_baixa é a regra da garantia
-    adicional para quem oferece preço muito abaixo do estimado, se houver. Havendo mais de uma versão do mesmo arquivo, vale a mais
-    nova. Se dois pontos do documento se contradizem no valor ou no prazo da garantia, ponha um item para cada.
+    adicional para quem oferece preço muito abaixo do estimado, se houver. Os arquivos do mesmo tipo vêm do mais novo ao mais antigo:
+    havendo mais de uma versão, vale a primeira. Se dois pontos do documento se contradizem no valor ou no prazo da garantia, ponha um item para cada.
   TEXTO
 
   NO_PROCESSO = 'no processo trabalhista, o de quem moveu a ação.'.freeze

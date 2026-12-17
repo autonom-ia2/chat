@@ -10,6 +10,9 @@ class Autonomia::Agents::Tools::Native::LerEditalGarantia < Autonomia::Agents::T
 
   CHAVE = 'edital_lido'.freeze
   VALIDADE_DO_PNCP = 6.hours
+  # A leitura em que faltou uma parte (o prazo acabou, um arquivo não veio): evita pagar duas vezes na mesma conversa e deixa tentar de
+  # novo depois.
+  VALIDADE_DA_INCOMPLETA = 10.minutes
   # Quantos anexos do cliente olhar, do mais novo ao mais antigo, e quantos nomes de outros PDFs contar ao modelo.
   JANELA = 32
   MAX_OUTROS = 5
@@ -57,6 +60,7 @@ class Autonomia::Agents::Tools::Native::LerEditalGarantia < Autonomia::Agents::T
   def call
     return error('garantia_sem_conversa') if conversa.nil?
     return recusar('turno_superado', TURNO_SUPERADO) if turno_superado?
+    raise Edital::Leitura::SemLeitura, 'midia_desligada' unless Autonomia::Agents::Config.operate_media_enabled?(agent)
 
     params['link_do_edital'].present? ? do_link : do_arquivo
   rescue Edital::Arquivo::Ilegivel => e
@@ -75,25 +79,27 @@ class Autonomia::Agents::Tools::Native::LerEditalGarantia < Autonomia::Agents::T
     JSON.generate(lido)
   end
 
-  # Por conta: a leitura foi paga com a chave dela. Só a leitura completa fica guardada.
   def da_compra(compra)
-    chave = "autonomia:garantia:edital:v1:#{account.id}:#{compra.chave}"
-    guardado = Rails.cache.read(chave)
+    guardado = Edital::Guardado.abrir(Rails.cache.read(chave(compra.chave)))
     return guardado if guardado
 
     pncp = Edital::Pncp.new(compra, conta: account)
     oficial = pncp.dados
     return if oficial.nil?
 
-    lido = dos_arquivos_da_compra(pncp, oficial)
-    Rails.cache.write(chave, lido, expires_in: VALIDADE_DO_PNCP) if lido
-    lido || oficial.merge('garantias' => [], 'observacao' => SO_O_PORTAL)
+    dos_arquivos_da_compra(compra, pncp, oficial) || oficial.merge('garantias' => [], 'observacao' => SO_O_PORTAL)
   end
 
   # A licitação existe: sem os arquivos ou sem a leitura, o agente segue com o que o portal informa.
-  def dos_arquivos_da_compra(pncp, oficial)
+  def dos_arquivos_da_compra(compra, pncp, oficial)
     arquivos = pncp.arquivos
-    Edital::Leitura.new(account: account, arquivos: arquivos, oficial: oficial).ler if arquivos.any?
+    return if arquivos.empty?
+
+    leitura = Edital::Leitura.new(account: account, arquivos: arquivos, oficial: oficial, incompleta: pncp.faltou?)
+    leitura.ler.tap do |lido|
+      validade = leitura.incompleta? ? VALIDADE_DA_INCOMPLETA : VALIDADE_DO_PNCP
+      Rails.cache.write(chave(compra.chave), Edital::Guardado.cifrar(lido), expires_in: validade)
+    end
   rescue Falha, *SEM_LEITURA => e
     avisar_no_log(e)
     nil
@@ -108,20 +114,28 @@ class Autonomia::Agents::Tools::Native::LerEditalGarantia < Autonomia::Agents::T
   end
 
   def do_anexo(anexo)
-    guardado = anexo.meta.to_h[CHAVE]
-    return guardado if guardado.present?
+    guardado = Edital::Guardado.abrir(anexo.meta.to_h[CHAVE] || Rails.cache.read(chave("anexo-#{anexo.id}")))
+    return guardado if guardado
 
     blob = anexo.file.blob
     raise Edital::Arquivo::Ilegivel, 'grande_demais' if blob.byte_size > Edital::Arquivo::MAX_BYTES
 
     arquivo = blob.open { |aberto| Edital::Arquivo.new(aberto.path, nome(anexo)) }
-    guardar(anexo, Edital::Leitura.new(account: account, arquivos: [arquivo]).ler)
+    leitura = Edital::Leitura.new(account: account, arquivos: [arquivo])
+    leitura.ler.tap { |lido| guardar(anexo, lido, incompleta: leitura.incompleta?) }
   end
 
-  # Com a trava e o meta relido: o leitor de mídia pode ter gravado o texto enquanto o modelo respondia.
-  def guardar(anexo, lido)
-    anexo.with_lock { anexo.update!(meta: anexo.meta.to_h.merge(CHAVE => lido)) }
-    lido
+  # A completa, no anexo, com a trava e o meta relido: o leitor de mídia pode ter gravado o texto enquanto o modelo respondia.
+  def guardar(anexo, lido, incompleta:)
+    cifrado = Edital::Guardado.cifrar(lido)
+    return Rails.cache.write(chave("anexo-#{anexo.id}"), cifrado, expires_in: VALIDADE_DA_INCOMPLETA) if incompleta
+
+    anexo.with_lock { anexo.update!(meta: anexo.meta.to_h.merge(CHAVE => cifrado)) }
+  end
+
+  # Por conta: a leitura foi paga com a chave dela.
+  def chave(documento)
+    "autonomia:garantia:edital:v1:#{account.id}:#{documento}"
   end
 
   # Os PDFs do cliente nesta conversa, do mais novo ao mais antigo.

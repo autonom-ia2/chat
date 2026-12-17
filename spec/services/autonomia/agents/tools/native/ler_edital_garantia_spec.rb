@@ -25,7 +25,7 @@ RSpec.describe Autonomia::Agents::Tools::Native::LerEditalGarantia do
     limpar_redis_do_leitor
     resolver_hosts_das_prontas
     allow(Crm::Ai::CredentialResolver).to receive(:new)
-      .and_return(instance_double(Crm::Ai::CredentialResolver, resolve: { api_key: 'k', source: 'teste' }))
+      .and_return(instance_double(Crm::Ai::CredentialResolver, resolve: { api_key: 'k', source: :hook }))
     allow(Crm::Ai::ResponsesClient).to receive(:new).and_return(modelo)
     modelo_le(lido)
   end
@@ -67,8 +67,12 @@ RSpec.describe Autonomia::Agents::Tools::Native::LerEditalGarantia do
       expect(primeira).to include('documento_de_quem_pede' => AkadGarantia::ORGAO, 'arquivo_lido' => 'edital.pdf')
       expect(primeira).not_to include('observacao', 'outros_arquivos')
       expect(segunda).to eq(primeira)
-      expect(anexo.reload.meta).to have_key('edital_lido')
-      expect(modelo).to have_received(:create).once.with(hash_including(schema: described_class::Edital::Formato::SCHEMA))
+      expect(anexo.reload.meta['edital_lido']).to be_a(String)
+      expect(anexo.meta.to_json).not_to include(AkadGarantia::ORGAO, 'Vale Sereno')
+      expect(modelo).to have_received(:create).once do |pedido|
+        expect(pedido[:schema]).to eq(described_class::Edital::Formato::SCHEMA)
+        expect(pedido[:input].sole[:content].sole[:text]).to include('[[arquivo 1, página 2]]', frase)
+      end
     end
 
     it 'a frase que não está no documento sai sem conferir, e o agente confirma com o cliente', :aggregate_failures do
@@ -98,6 +102,32 @@ RSpec.describe Autonomia::Agents::Tools::Native::LerEditalGarantia do
       expect(resposta['garantias'].sole).not_to have_key('valor_da_garantia')
     end
 
+    it 'o número da resposta não está na frase citada: sai sem conferir', :aggregate_failures do
+      modelo_le(lido.merge('garantias' => [item.merge('percentual' => 10)]))
+      cliente_manda(pdf(capa, frase))
+      expect(ler['garantias'].sole).to include('conferido' => false)
+
+      virgula = 'A garantia de proposta será de 1,0% do valor estimado da contratação.'
+      modelo_le(lido.merge('garantias' => [item.merge('percentual' => 10, 'trecho' => virgula.sub('1,0', '10'))]))
+      cliente_manda(pdf(capa, virgula))
+      expect(ler['garantias'].sole).to include('conferido' => false)
+    end
+
+    it 'partes do documento que discordam, e lotes demais: avisa antes da cotação', :aggregate_failures do
+      stub_const("#{described_class::Edital::Leitura}::PARTE", 100)
+      lotes = Array.new(12) { |indice| { 'nome' => "Lote #{indice + 1}", 'valor' => 100 } }
+      modelo_le(lido, lido.merge('valor_do_documento' => 500_000, 'lotes' => lotes))
+      cliente_manda(pdf(frase + capa, capa))
+
+      resposta = ler
+
+      conferencia = described_class::Edital::Conferencia
+      expect(resposta['observacao']).to include(format(conferencia::DIVERGE, campos: 'o valor do edital ou do contrato'),
+                                                format(conferencia::MAIS_LOTES, total: 12))
+      expect(resposta['lotes'].size).to eq(10)
+      expect(resposta.keys.first).to eq('observacao')
+    end
+
     it 'lê o mais novo e conta dos outros; com o nome, lê o que foi pedido', :aggregate_failures do
       cliente_manda(pdf(capa, frase), nome: 'contrato.pdf')
       cliente_manda(pdf(capa, frase), nome: 'edital.pdf')
@@ -113,6 +143,37 @@ RSpec.describe Autonomia::Agents::Tools::Native::LerEditalGarantia do
       expect(modelo).to have_received(:create) do |pedido|
         expect(pedido[:input].sole[:content].last).to include(type: 'input_file', file_data: start_with('data:application/pdf;base64,'))
       end
+    end
+
+    it 'escaneado em parte: o PDF vai inteiro como imagem; comprido demais, segue com o texto e avisa que faltou', :aggregate_failures do
+      cliente_manda(pdf(capa, nil))
+      ler
+      expect(modelo).to have_received(:create) { |pedido| expect(pedido[:input].sole[:content].last).to include(type: 'input_file') }
+
+      modelo_le(lido.merge('garantias' => []))
+      cliente_manda(pdf(capa, *[nil] * 61))
+      expect(ler).to include('garantias' => [], 'observacao' => described_class::Edital::Conferencia::INCOMPLETA)
+    end
+
+    it 'escaneado comprido: pede só as páginas da garantia, sem gastar leitura', :aggregate_failures do
+      cliente_manda(pdf(*[nil] * 61))
+
+      expect(ler).to include(described_class::TEXTO_ILEGIVEL)
+      expect(modelo).not_to have_received(:create)
+    end
+
+    it 'a segunda parte falha: fica com a primeira, avisa que faltou e não guarda no anexo', :aggregate_failures do
+      stub_const("#{described_class::Edital::Leitura}::PARTE", 100)
+      anexo = cliente_manda(pdf(frase + capa, capa))
+      fila = [-> { { text: lido.to_json } }, -> { raise Crm::Ai::ResponsesClient::Error.new('lento', status: 503) }]
+      allow(modelo).to receive(:create) { fila.shift.call }
+
+      primeira = ler
+
+      expect(primeira['garantias'].sole).to include('conferido' => true)
+      expect(primeira['observacao']).to eq(described_class::Edital::Conferencia::INCOMPLETA)
+      expect(ler).to eq(primeira)
+      expect(anexo.reload.meta.to_h).not_to have_key('edital_lido')
     end
 
     it 'sem PDF na conversa, pede o arquivo; o que não é PDF, pede só as páginas', :aggregate_failures do
@@ -131,6 +192,17 @@ RSpec.describe Autonomia::Agents::Tools::Native::LerEditalGarantia do
       allow(Crm::Ai::CredentialResolver).to receive(:new).and_return(instance_double(Crm::Ai::CredentialResolver, resolve: nil))
       expect(ler).to include(described_class::TEXTO_INDISPONIVEL)
       expect(anexo.reload.meta.to_h).not_to have_key('edital_lido')
+    end
+
+    it 'a chave da instalação não paga a leitura, e o agente com a leitura de arquivos desligada não lê', :aggregate_failures do
+      cliente_manda(pdf(capa, frase))
+      allow(Crm::Ai::CredentialResolver).to receive(:new)
+        .and_return(instance_double(Crm::Ai::CredentialResolver, resolve: { api_key: 'k', source: :system }))
+      expect(ler).to include(described_class::TEXTO_INDISPONIVEL)
+
+      allow(Autonomia::Agents::Config).to receive(:operate_media_enabled?).and_return(false)
+      expect(ler).to include(described_class::TEXTO_INDISPONIVEL)
+      expect(modelo).not_to have_received(:create)
     end
   end
 
@@ -177,6 +249,16 @@ RSpec.describe Autonomia::Agents::Tools::Native::LerEditalGarantia do
       expect(ler(link_do_edital: link)['garantias'].sole).to include('arquivo' => 'edital.pdf', 'conferido' => true)
     end
 
+    it 'um dos arquivos não abre: lê o outro, não diz que não há garantia e tenta de novo depois', :aggregate_failures do
+      modelo_le(lido.merge('garantias' => []))
+      pncp_responde(arquivos: [edital, edital.merge(sequencialDocumento: 2, tipoDocumentoId: 4)])
+      stub_request(:get, "https://pncp.gov.br/pncp-api/v1/#{compra}/arquivos/2").to_return(status: 200, body: 'não é PDF')
+
+      expect(ler(link_do_edital: link)).to include('observacao' => described_class::Edital::Conferencia::INCOMPLETA)
+      travel_to(11.minutes.from_now) { ler(link_do_edital: link) }
+      expect(a_request(:get, do_pdf)).to have_been_made.twice
+    end
+
     it 'sem arquivo que abra: conta o que o órgão informou e pede o edital', :aggregate_failures do
       pncp_responde(conteudo: 'não é PDF')
 
@@ -193,6 +275,17 @@ RSpec.describe Autonomia::Agents::Tools::Native::LerEditalGarantia do
       expect(a_request(:get, de_outro)).not_to have_been_made
     end
 
+    it 'a retificação vem antes do edital, e a resposta em outro formato não derruba o turno', :aggregate_failures do
+      retificado = { tipoDocumentoId: 2, sequencialDocumento: 5, titulo: 'Edital retificado' }
+      pncp_responde(arquivos: [edital, retificado])
+      stub_request(:get, do_pdf.sub('arquivos/1', 'arquivos/5')).to_return(status: 200, body: pdf(capa, frase))
+      expect(ler(link_do_edital: link)['garantias'].sole).to include('arquivo' => 'Edital retificado')
+
+      Rails.cache.clear
+      fonte_responde("https://pncp.gov.br/api/consulta/v1/#{compra}", [])
+      expect(ler(link_do_edital: link)).to include(described_class::TEXTO_INDISPONIVEL)
+    end
+
     it 'o portal fora do ar não vira "não existe"' do
       fonte_fora("https://pncp.gov.br/api/consulta/v1/#{compra}")
 
@@ -204,7 +297,7 @@ RSpec.describe Autonomia::Agents::Tools::Native::LerEditalGarantia do
       [link, link.delete_prefix('https://'), "#{link}?pagina=1", "#{AkadGarantia::ORGAO}-1-000012/2026"].each do |texto|
         expect(pncp.compra(texto)&.chave).to eq("#{AkadGarantia::ORGAO}-2026-12"), texto
       end
-      ['', 'edital 12', 'https://pncp.gov.br/app/contratos/1'].each { |texto| expect(pncp.compra(texto)).to be_nil, texto }
+      ['', 'edital 12', 'https://pncp.gov.br/app/contratos/1', "#{AkadGarantia::ORGAO}-2-000012/2026"].each { |texto| expect(pncp.compra(texto)).to be_nil, texto }
     end
   end
 end
