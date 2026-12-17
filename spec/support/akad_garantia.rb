@@ -101,11 +101,11 @@ module AkadGarantia
                                                  cotacao: dados.merge(troca.except(*colunas.keys).transform_keys(&:to_s)), **colunas)
   end
 
-  # A minuta desta cotação já na conversa.
+  # A minuta desta cotação já na conversa, há tempo de o cliente ter visto.
   def minuta_na_conversa(cotacao, **atributos)
     create(:message, account: cotacao.account, inbox: cotacao.conversation.inbox, conversation: cotacao.conversation, message_type: :outgoing,
                      sender: create(:agent_bot, account: cotacao.account), content: nil,
-                     content_attributes: { 'autonomia_minuta_garantia' => cotacao.id }, **atributos)
+                     content_attributes: { 'autonomia_minuta_garantia' => cotacao.id }, created_at: 1.minute.ago, **atributos)
   end
 
   # O turno aberto pelo "sim" do cliente, depois de tudo o que já está na conversa.

@@ -102,6 +102,14 @@ RSpec.describe Autonomia::Agents::Tools::Native::EmitirSeguroGarantia do
       expect(pedidos[:login]).not_to have_been_requested
     end
 
+    it 'escrito nos segundos em que a minuta ainda estava saindo não vale: ele não tinha visto o PDF', :aggregate_failures do
+      pedidos = stub_akad
+      minuta_na_conversa(cotacao, created_at: 3.seconds.ago)
+
+      expect(emitir(turno: turno_do_sim(conversa))).to eq(described_class::TEXTO_SEM_SIM)
+      expect(pedidos[:login]).not_to have_been_requested
+    end
+
     it 'ele escreve "espere" enquanto a proposta vai: não emite, e a garantia fica livre', :aggregate_failures do
       pedidos = stub_akad
       minuta_na_conversa(cotacao)
