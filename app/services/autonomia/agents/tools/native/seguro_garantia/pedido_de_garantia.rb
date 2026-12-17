@@ -90,7 +90,7 @@ class Autonomia::Agents::Tools::Native::SeguroGarantia::PedidoDeGarantia
   def identidade
     { 'modalidade' => modalidade, 'empresa' => garantia['cnpj_da_empresa'], 'quem_pede' => garantia['documento_de_quem_pede'],
       'numero' => numero_comparavel(garantia['numero_do_documento']), 'recurso' => garantia['recurso'].to_s,
-      'outra' => outra_comparavel }
+      'outra' => Autonomia::Agents::Tools::Native::SeguroGarantia::OutraGarantia.comparavel(garantia['outra_garantia']) }
   end
 
   # O que vai escrito na apólice. Dois lotes do mesmo edital podem ter todos os outros dados iguais: o lote precisa estar no objeto,
@@ -203,27 +203,6 @@ class Autonomia::Agents::Tools::Native::SeguroGarantia::PedidoDeGarantia
   # " lote 2 pintura ": os espaços das pontas deixam "lote 1" fora de "lote 10".
   def palavras(valor)
     " #{valor.to_s.downcase.tr('^a-z0-9à-ÿ', ' ').squish} "
-  end
-
-  # "lote 2", "Lote 02" e "Lote nº 2" são o mesmo; "lote 1A" e "lote 1 B", não. Contam os pedaços com número e as letras soltas; sem
-  # nenhum, tudo.
-  def outra_comparavel
-    pedacos = garantia['outra_garantia'].to_s.upcase.tr('ºª°.:,/-', ' ').split.map { |pedaco| pedaco.delete('^A-Z0-9') }.compact_blank
-    (marcas(pedacos).presence || pedacos).map { |pedaco| pedaco.each_char.drop_while { |letra| letra == '0' }.join }.join
-  end
-
-  # O "N" logo antes de um número é o de "nº"; depois dele, é do nome ("1 N").
-  def marcas(pedacos)
-    pedacos.each_cons(2).filter_map { |pedaco, seguinte| pedaco if marca?(pedaco) && !(pedaco == 'N' && com_numero?(seguinte)) } +
-      pedacos.last(1).select { |pedaco| marca?(pedaco) }
-  end
-
-  def marca?(pedaco)
-    pedaco.length == 1 || com_numero?(pedaco)
-  end
-
-  def com_numero?(pedaco)
-    pedaco.count('0-9').positive?
   end
 
   # "Pregão 012/2026" e "12/2026" são o mesmo documento: havendo números, só eles contam.
