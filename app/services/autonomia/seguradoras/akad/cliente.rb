@@ -43,6 +43,7 @@ class Autonomia::Seguradoras::Akad::Cliente
 
   # -> o Bearer. `cache: false` força o login real (a conferência do acesso).
   def entrar(cache: true)
+    @instalacao = Requisicao.instalacao
     guardar = cache && @account_id.present?
     guardado = guardar ? Rails.cache.read(chave_do_bearer) : nil
     @bearer_do_cache = guardado.present?
@@ -80,8 +81,8 @@ class Autonomia::Seguradoras::Akad::Cliente
     @requisicao.pdf(Recortes.endereco_da_minuta(autenticada(:minuta, :get, "#{COTACAO}/#{id}/quotation-document")))
   end
 
-  # O passo antes da emissão: ainda não contrata nada. `dados`: o `para_emitir` da cotação. -> `{ 'preco', 'situacao',
-  # 'pendente' }`: preço que mudou ou `pendente` não pode seguir para a emissão.
+  # O passo antes da emissão: ainda não contrata nada. `dados`: o `para_emitir` da cotação. -> `{ 'preco', 'parcelas',
+  # 'situacao', 'pendente' }`: preço ou parcela que mudou, ou `pendente`, não pode seguir para a emissão.
   def propor(dados, email:)
     Recortes.proposta(autenticada(:propor, :post, PROPOSTA, corpo: PedidoDeEmissao.proposta(dados, email)))
   end
@@ -108,7 +109,7 @@ class Autonomia::Seguradoras::Akad::Cliente
 
   # -> `[{ 'parcela', 'valor', 'vencimento', 'situacao', 'arquivo' }]` (`Recortes.boletos`).
   def boletos(certificado)
-    Recortes.boletos(autenticada(:boletos, :get, "#{BOLETOS}?#{filtro('number', certificado)}&take=#{PARCELAS_MAXIMAS}"))
+    Recortes.boletos(autenticada(:boletos, :get, "#{BOLETOS}?#{filtro('number', certificado)}&take=#{PARCELAS_MAXIMAS}"), certificado)
   end
 
   # -> os bytes do PDF da apólice ou do boleto, pelo `arquivo` de uma das duas consultas acima.
@@ -158,6 +159,6 @@ class Autonomia::Seguradoras::Akad::Cliente
 
   def chave_do_bearer
     chave = Rails.application.key_generator.generate_key(DOMINIO_DO_ACESSO)
-    "#{CHAVE_DO_BEARER}#{@account_id}:#{OpenSSL::HMAC.hexdigest('SHA256', chave, JSON.generate([@usuario, @senha])).first(32)}"
+    "#{CHAVE_DO_BEARER}#{@account_id}:#{OpenSSL::HMAC.hexdigest('SHA256', chave, JSON.generate([*@instalacao, @usuario, @senha])).first(32)}"
   end
 end

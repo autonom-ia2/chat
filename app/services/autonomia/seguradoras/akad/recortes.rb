@@ -52,7 +52,7 @@ module Autonomia::Seguradoras::Akad::Recortes
     corpo = hash!(corpo)
     indisponivel! unless corpo['totalAmount'].is_a?(Numeric)
 
-    { 'preco' => corpo['totalAmount'], 'situacao' => corpo['status'], 'pendente' => pendente?(corpo) }
+    { 'preco' => corpo['totalAmount'], 'parcelas' => parcelas(corpo['installments']), 'situacao' => corpo['status'], 'pendente' => pendente?(corpo) }
   end
 
   # O que a proposta e a emissão devolvem à Akad do jeito que veio (dados de quem pede e do corretor). Tem dado pessoal: só
@@ -62,10 +62,10 @@ module Autonomia::Seguradoras::Akad::Recortes
       'segurado' => corpo['personalData'], 'corretor' => corpo['brokerInfo'] }
   end
 
+  # Quem pede a garantia pode ser uma pessoa: o nome e o documento dela ficam só no `para_emitir`, que é cifrado.
   def partes(corpo)
     empresa = corpo['takerData'].is_a?(Hash) ? corpo['takerData'] : {}
-    { 'quem_pede' => corpo['name'], 'cnpj_de_quem_pede' => corpo['identity'],
-      'empresa' => empresa['name'], 'cnpj_da_empresa' => empresa['cnpj'] }
+    { 'empresa' => empresa['name'], 'cnpj_da_empresa' => empresa['cnpj'] }
   end
 
   def endereco_da_minuta(corpo)
@@ -91,11 +91,12 @@ module Autonomia::Seguradoras::Akad::Recortes
   end
 
   # -> um item por parcela, na ordem. O `vencimento` vem no campo `inssuenceDate` da Akad, só a data. O `arquivo` é nulo
-  # enquanto a Akad gera o boleto.
-  def boletos(lista)
+  # enquanto a Akad gera o boleto. A linha que traz outro certificado é de outro cliente; em homologação o campo vem nulo.
+  def boletos(lista, certificado)
     indisponivel! unless lista.is_a?(Array)
 
-    lista.grep(Hash).sort_by { |item| item['installmentNumber'].to_i }.map do |item|
+    desta = lista.grep(Hash).select { |item| [nil, certificado].include?(item['certificateNumber']) }
+    desta.sort_by { |item| item['installmentNumber'].to_i }.map do |item|
       { 'parcela' => item['installmentNumber'], 'valor' => item['value'], 'vencimento' => item['inssuenceDate'].to_s.first(10).presence,
         'situacao' => item['status'], 'arquivo' => item['urlBillet'].presence }
     end
