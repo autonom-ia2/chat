@@ -2510,6 +2510,7 @@ en:
         agente_de_cotacao: 'Quote Agent'
         seguro_viagem_universal: 'Universal Travel Insurance'
         seguro_auto_justos: 'Justos Car Insurance'
+        seguro_garantia_akad: 'Akad Surety Bond'
         prospeccao: 'Prospecting'
       erros:
         formato: 'Type the price in reais, with a comma before the cents. Example: 297,00.'

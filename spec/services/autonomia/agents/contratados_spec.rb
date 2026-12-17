@@ -216,6 +216,41 @@ RSpec.describe Autonomia::Agents::Contratados do
     end
   end
 
+  describe 'Seguro Garantia Akad (#3967)' do
+    let(:garantia) { 'seguro_garantia_akad' }
+    let(:das_prontas) { %w[agente_ferramentas_prontas agente_ferramentas_prontas_consultas agente_ferramentas_prontas_lote2] }
+
+    it 'só aparece para a corretora com a flag do agente e as de todas as prontas que ele usa', :aggregate_failures do
+      marcar_corretora!(account)
+      account.enable_features!('agente_seguro_garantia_akad', *das_prontas)
+      expect(described_class.liberado?(account, garantia)).to be(true)
+
+      das_prontas.each do |flag|
+        account.disable_features!(flag)
+        expect(described_class.liberado?(account, garantia)).to be(false), flag
+        account.enable_features!(flag)
+      end
+      account.disable_features!('agente_seguro_garantia_akad')
+      expect(described_class.liberado?(account, garantia)).to be(false)
+    end
+
+    it 'o modelo é da Akad, com as três ferramentas, 3 rodadas, e relê o edital mandado antes', :aggregate_failures do
+      modelo = described_class::MODELOS.fetch(garantia)
+
+      expect(Autonomia::Seguradoras::Fornecedores.do_modelo(garantia)).to eq('akad')
+      expect(modelo.slice(:agent_type, :rele_anexos, :rodadas)).to eq(agent_type: 'sdr', rele_anexos: true, rodadas: 3)
+      expect(modelo[:ferramentas_nativas]).to eq(%w[conferir_empresa_garantia cotar_seguro_garantia emitir_seguro_garantia])
+      expect(modelo[:pasta].join(modelo[:arquivo])).to be_file
+    end
+
+    it 'cada pronta do modelo existe no catálogo e tem a frase de quando usar' do
+      modelo = described_class::MODELOS.fetch(garantia)
+
+      expect(modelo[:prontas].map { |fonte| Autonomia::FerramentasProntas::Catalogo.buscar(fonte) }).to all(be_present)
+      expect(modelo[:usar_quando].keys).to match_array(modelo[:prontas])
+    end
+  end
+
   it 'os slugs do catálogo existem no Registry' do
     slugs = described_class::MODELOS.values.flat_map { |m| m[:ferramentas_nativas] }
     expect(slugs - Autonomia::Agents::Tools::Registry.slugs).to eq([])

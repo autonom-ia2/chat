@@ -1769,3 +1769,12 @@
   display_name: Canais › conectar o Messenger do Facebook na jornada nova
   enabled: true
   column: feature_flags_ext_3
+# #3967 Seguro Garantia Akad: com a flag, a conta de corretora de seguros vê o agente pronto em "Vendem sozinhos" e pode
+# contratar. Ele também usa as ferramentas prontas (agente_ferramentas_prontas, _consultas e _lote2): sem elas, não aparece.
+# Nasce desligada; ligar é conta a conta, pela Orquestração, com o OK do Rodrigo. Posição 22 da feature_flags_ext_3
+# (1 << 21 = 2097152), depois da conectar_facebook_novo; a Orquestração confirma a posição antes do merge.
+# Rollback: desligar a flag na conta.
+- name: agente_seguro_garantia_akad
+  display_name: Agente pronto › Seguro Garantia Akad
+  enabled: false
+  column: feature_flags_ext_3
