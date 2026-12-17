@@ -3,17 +3,19 @@
 # duas apólices, e o mesmo nome para dois lotes daria ao segundo o certificado do primeiro.
 #
 # Com número, contam os números, o nome logo antes deles ("UBS 01"), as letras soltas e as siglas de duas letras: o resto é descrição. Sem
-# número, contam as letras soltas ("lote A") ou, sem elas, o nome todo.
+# número, conta o nome todo.
 module Autonomia::Agents::Tools::Native::SeguroGarantia::OutraGarantia
   # Não dizem qual é a garantia.
-  COMUNS = %w[DE DO DA DOS DAS EM NA NO AO OS AS UM UMA COM PARA LOTE LOTES ITEM ITENS GRUPO NUM NUMERO].freeze
+  COMUNS = %w[DE DO DA DOS DAS EM NA NO AO OS AS UM UMA COM PARA LOTE LOTES ITEM ITENS GRUPO].freeze
+  # Antes do número, só o anunciam: "UBS nº 01" é "UBS 01".
+  NUMERAIS = %w[N NO NUM NUMERO].freeze
 
   module_function
 
   # -> "SP-1", para "Lote SP-01"
   def comparavel(texto)
     pedacos = pedacos_de(texto)
-    contam = pedacos.any? { |pedaco| numero?(pedaco) } ? com_numero(pedacos) : sem_numero(pedacos)
+    contam = pedacos.any? { |pedaco| numero?(pedaco) } ? com_numero(pedacos) : pedacos - COMUNS
     (contam.presence || pedacos).map { |pedaco| sem_zeros(pedaco) }.join('-')
   end
 
@@ -24,30 +26,18 @@ module Autonomia::Agents::Tools::Native::SeguroGarantia::OutraGarantia
   end
 
   def com_numero(pedacos)
-    vizinhos(pedacos).filter_map do |antes, pedaco, depois|
+    [nil, *sem_numerais(pedacos), nil].each_cons(3).filter_map do |antes, pedaco, depois|
       pedaco if numero?(pedaco) || ((pedaco.length <= 2 || numero?(depois)) && !solta?(antes, pedaco, depois))
     end
   end
 
-  # O "N" antes de um número é o de "nº", e o "E" entre dois números é o de "1 e 2".
+  def sem_numerais(pedacos)
+    [*pedacos, nil].each_cons(2).filter_map { |pedaco, depois| pedaco unless NUMERAIS.include?(pedaco) && numero?(depois) }
+  end
+
+  # O "E" entre dois números é o de "1 e 2".
   def solta?(antes, pedaco, depois)
-    return true if COMUNS.include?(pedaco)
-
-    numero?(depois) && (pedaco == 'N' || (pedaco == 'E' && numero?(antes)))
-  end
-
-  def sem_numero(pedacos)
-    letras = vizinhos(pedacos).select { |antes, pedaco, depois| pedaco.length == 1 && !entre_palavras?(antes, pedaco, depois) }
-    letras.pluck(1).presence || (pedacos - COMUNS)
-  end
-
-  # O "E" de "obras e serviços"; em "lote E", é a letra.
-  def entre_palavras?(antes, pedaco, depois)
-    pedaco == 'E' && antes.present? && depois.present? && COMUNS.exclude?(antes)
-  end
-
-  def vizinhos(pedacos)
-    [nil, *pedacos, nil].each_cons(3)
+    COMUNS.include?(pedaco) || (pedaco == 'E' && numero?(antes) && numero?(depois))
   end
 
   def numero?(pedaco)
