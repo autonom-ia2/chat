@@ -110,11 +110,13 @@ RSpec.describe Autonomia::Agents::Contratados::VarreduraDaGarantiaJob, type: :jo
 
   it 'conversa resolvida: o cliente recebe os documentos, e ela continua resolvida', :aggregate_failures do
     conversa.update!(status: :resolved)
+    segundo, primeiro = akad_fixture('boletos')
+    stub_documentos(boletos: [segundo.merge('urlBillet' => 'https://exemploakad.blob.core.windows.net/public/files/2.pdf'), primeiro])
     alvo = emissao
 
     varrer
 
-    expect(arquivos.size).to eq(2)
+    expect(arquivos.size).to eq(3)
     expect(alvo.reload.concluida_em).to be_present
     expect(conversa.reload).to be_resolved
   end
