@@ -290,6 +290,49 @@ RSpec.describe Autonomia::Insurance::Connections::Sync do
       expect(result.metadata['commission_percent']).to eq(12)
     end
 
+    # #3955: a recusa no login deixava os "Detalhes para o suporte" todos em "Ainda não conferido", ou com as
+    # camadas da checagem anterior.
+    it 'grava as camadas da falha no acesso, sem guardar o retrato anterior' do
+      record = connection
+      record.update!(metadata: { 'layers' => { 'runtime' => 'ok', 'platform_auth' => 'ok', 'insurer_auth' => 'ok' } })
+      failure = { 'cause' => 'access_blocked', 'actor' => 'autonomia', 'layer' => 'platform_auth', 'retryable' => true }
+
+      result = described_class.new(record, connector: recusando(failure)).call
+
+      expect(result.reload.layers).to eq('runtime' => 'ok', 'platform_auth' => 'failed', 'insurer_auth' => 'unknown',
+                                         'product_support' => 'unknown', 'risk' => 'unknown')
+    end
+
+    def varredura_que_falha(details)
+      connector = connector_answering({ 'status' => 'ready', 'layers' => { 'runtime' => 'ok', 'platform_auth' => 'ok' } })
+      allow(connector).to receive(:capabilities)
+        .and_raise(Autonomia::Insurance::Connector::Error.new(:timeout, 'lento', details))
+      connector
+    end
+
+    it 'falha na varredura mantém o acesso que a mesma checagem provou' do
+      failure = { 'cause' => 'integration_outdated', 'actor' => 'autonomia', 'layer' => 'product_support' }
+
+      result = described_class.new(connection, connector: varredura_que_falha({ 'failure' => failure })).call
+
+      expect(result.reload.layers).to include('platform_auth' => 'ok', 'product_support' => 'failed', 'risk' => 'unknown')
+    end
+
+    it 'varredura que falha sem classificação não apaga o acesso provado' do
+      result = described_class.new(connection, connector: varredura_que_falha({})).call
+
+      expect(result.reload.layers).to include('runtime' => 'ok', 'platform_auth' => 'ok', 'insurer_auth' => 'unknown')
+    end
+
+    it 'login que falha sem classificação não afirma camada nenhuma' do
+      record = connection
+      record.update!(metadata: { 'layers' => { 'runtime' => 'ok', 'platform_auth' => 'ok' } })
+
+      result = described_class.new(record, connector: recusando('texto solto')).call
+
+      expect(result.reload.layers.values.uniq).to eq(['unknown'])
+    end
+
     it 'registra no log a mudança de estado, com a causa e sem texto do portal' do
       failure = { 'cause' => 'credential_rejected', 'actor' => 'broker', 'retryable' => false }
       record = connection

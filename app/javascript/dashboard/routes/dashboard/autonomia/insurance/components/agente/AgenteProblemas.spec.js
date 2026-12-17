@@ -126,6 +126,7 @@ describe('situacaoDaConexao: a causa decide antes do status', () => {
     [{ status: 'offline', failure: { cause: 'sessions_full' } }, 'vagas'],
     [{ status: 'offline', failure: { cause: 'session_lost' } }, 'caiu'],
     [{ status: 'offline', failure: { cause: 'portal_timeout' } }, 'fora'],
+    [{ status: 'offline', failure: { cause: 'access_blocked' } }, 'bloqueado'],
     [{ status: 'offline' }, 'fora'],
     [{ status: 'auth_required' }, 'recusou'],
     [{ status: 'human_required' }, 'suporte'],
@@ -366,6 +367,42 @@ describe('Agente de Cotação: nenhum estado na tela antiga', () => {
     expect(
       wrapper.get('[data-onde-atende-na-cotacao]').attributes('data-modo')
     ).toBe('voltar');
+  });
+
+  it('plataforma barrada pelo Aggilizador: não diz que parou, e o suporte já está com o caso', async () => {
+    const wrapper = await montar({
+      conexao: { status: 'offline', failure: { cause: 'access_blocked' } },
+    });
+
+    expect(titulo(wrapper)).toBe(`${P}.FRASE.BLOQUEADO`);
+    expect(selo(wrapper).text()).toBe(`${P}.SELO.COM_O_SUPORTE`);
+    expect(destaque(wrapper).text()).toContain(`${P}.CONEXAO.BLOQUEADO.TEXTO`);
+  });
+
+  it('em pausa e com a plataforma barrada pelo Aggilizador: o aviso diz que depende do Aggilizador', async () => {
+    const wrapper = await montar({
+      agente: pausada,
+      conexao: { status: 'offline', failure: { cause: 'access_blocked' } },
+    });
+
+    const aviso = wrapper.get('[data-aviso="conexao-bloqueado"]');
+    expect(aviso.text()).toContain(`${P}.ALEM.BLOQUEADO_PAUSA`);
+  });
+
+  it('com a Cotação suspensa, a plataforma barrada não vira aviso: o topo já diz que não cota e com quem falar', async () => {
+    const { marcarBloqueada } = usePlanoDaCotacao();
+    marcarBloqueada(true);
+    try {
+      const wrapper = await montar({
+        conexao: { status: 'offline', failure: { cause: 'access_blocked' } },
+      });
+      expect(wrapper.find('[data-aviso="conexao-bloqueado"]').exists()).toBe(
+        false
+      );
+      expect(wrapper.find('[data-aviso="enquanto"]').exists()).toBe(false);
+    } finally {
+      marcarBloqueada(false);
+    }
   });
 
   it('em pausa e com a senha recusada: a pausa no topo, a conexão como aviso (sem o "continua conversando")', async () => {

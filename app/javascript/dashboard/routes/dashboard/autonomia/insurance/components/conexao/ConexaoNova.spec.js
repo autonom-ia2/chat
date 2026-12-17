@@ -1759,6 +1759,34 @@ describe('Conexão: as falhas, o Desconectar e os detalhes (#3703 PR 3 e 5)', ()
     ).toBe('conserto_nosso');
   });
 
+  const bloqueada = extra =>
+    com({
+      status: 'offline',
+      failure: { cause: 'access_blocked', actor: 'autonomia' },
+      fora_desde: haHoras(1),
+      ...extra,
+    });
+
+  it('o Aggilizador não deixa a plataforma entrar: já está com o suporte, mesmo sem o aviso automático', async () => {
+    api.getConnection.mockResolvedValue(bloqueada({ equipe_avisada: false }));
+    await montar();
+    expect(wrapper.get('[data-titulo-da-falha]').text()).toBe(
+      'INSURANCE.CONEXAO_NOVA.FALHA.SUPORTE.RECUSA_TITULO'
+    );
+    expect(wrapper.text()).toContain('FALHA.SUPORTE.RECUSA_TEXTO');
+    expect(wrapper.text()).toContain('FALHA.SELO.COM_O_SUPORTE');
+    expect(wrapper.text()).not.toContain('FALHA.SUPORTE.RODAPE_CENTRAL');
+  });
+
+  it('quem nunca conectou não lê que parou, nem que a senha está certa', async () => {
+    api.getConnection.mockResolvedValue(
+      bloqueada({ last_capability_scan_at: null })
+    );
+    await montar();
+    expect(wrapper.text()).toContain('FALHA.SUPORTE.RECUSA_TEXTO_PRIMEIRA');
+    expect(wrapper.text()).toContain('FALHA.TOPO.SO_VE_PRIMEIRA');
+  });
+
   it('recusou sem motivo: o formulário fechado, com "Digitar o acesso de novo" e o suporte ao lado', async () => {
     api.getConnection.mockResolvedValue(com({ status: 'auth_required' }));
     await montar();
