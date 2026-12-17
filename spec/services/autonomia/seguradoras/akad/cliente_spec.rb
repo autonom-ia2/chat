@@ -367,6 +367,17 @@ RSpec.describe Autonomia::Seguradoras::Akad::Cliente do
     end
   end
 
+  it 'resposta cortada ou mal codificada: indisponível, e o erro não carrega um pedaço dela', :aggregate_failures do
+    stub_login
+    ['{"email":"pessoa@exemplo.test"', "{\"nome\":\"\xFF\"}".b].each do |corpo|
+      stub_request(:get, empresas_url).to_return(status: 200, body: corpo)
+
+      erro = erro_de { cliente.empresa('12345678000195') }
+
+      expect(erro).to have_attributes(codigo: 'indisponivel', pode_ter_feito?: true, cause: nil)
+    end
+  end
+
   it 'arquivo acima do teto: indisponível' do
     stub_login
     stub_const('Autonomia::Seguradoras::Akad::Requisicao::ARQUIVO_MAXIMO', 8)

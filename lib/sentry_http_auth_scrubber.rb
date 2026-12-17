@@ -34,6 +34,9 @@ module SentryHttpAuthScrubber
   URL_KEYS = (HTTP_URL_KEYS + %w[description message value]).freeze
   # O endereço do PDF da Akad (#3967) traz o certificado da garantia no caminho, e abre sem login.
   HOST_DE_PDF = '.blob.core.windows.net'.freeze
+  # O span do Redis leva os argumentos do comando quando o envio de dados pessoais está ligado (`Sentry::Redis#parsed_commands`), e com
+  # eles o que foi guardado no cache, como o Bearer de uma seguradora (#3967). Fica só o nome do comando.
+  SPAN_DO_REDIS = 'db.redis'.freeze
   REQUEST_FIELDS = %w[url data query_string cookies headers env].freeze
 
   module_function
@@ -66,7 +69,9 @@ module SentryHttpAuthScrubber
   def scrub_value(value, key, oauth:)
     case value
     when Hash
-      value.to_h { |child_key, child| [child_key, scrub(child, child_key, oauth: oauth)] }
+      filtered = value.to_h { |child_key, child| [child_key, scrub(child, child_key, oauth: oauth)] }
+      filtered[:description] = command_only(filtered[:description]) if filtered[:op] == SPAN_DO_REDIS
+      filtered
     when Array
       value.map { |child| scrub(child, key, oauth: oauth) }
     when String
@@ -97,10 +102,14 @@ module SentryHttpAuthScrubber
   end
 
   def scrub_span(span)
-    span.set_description(scrub(span.description, :description))
+    span.set_description(span.op == SPAN_DO_REDIS ? command_only(span.description) : scrub(span.description, :description))
     span.data.replace(scrub(span.data))
     span.tags.replace(scrub(span.tags))
     span
+  end
+
+  def command_only(description)
+    description.to_s.split.first
   end
 
   def scrub_event(event)
