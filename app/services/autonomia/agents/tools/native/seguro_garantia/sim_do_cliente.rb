@@ -48,7 +48,8 @@ class Autonomia::Agents::Tools::Native::SeguroGarantia::SimDoCliente
 
   # As mensagens do cliente depois da minuta, pela mesma regra com que o turno as junta para o modelo.
   def rajada(minuta)
-    trocadas = @delivery.conversation.messages.where(private: false, message_type: %i[incoming outgoing], id: (minuta.id + 1)..ultima_lida)
+    trocadas = @delivery.conversation.messages.sem_importadas.where(private: false, message_type: %i[incoming outgoing],
+                                                                    id: (minuta.id + 1)..ultima_lida)
     ::Autonomia::Agents::Operate::RajadaDoCliente.mensagens(::Crm::Ai::Ligacoes.sem_cartoes(trocadas).reorder(:id).to_a)
   end
 
