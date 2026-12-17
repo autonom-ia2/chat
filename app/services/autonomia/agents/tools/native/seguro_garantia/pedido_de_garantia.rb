@@ -212,12 +212,18 @@ class Autonomia::Agents::Tools::Native::SeguroGarantia::PedidoDeGarantia
     (marcas(pedacos).presence || pedacos).map { |pedaco| pedaco.each_char.drop_while { |letra| letra == '0' }.join }.join
   end
 
-  # O "N" junto de um número é o de "nº".
+  # O "N" logo antes de um número é o de "nº"; depois dele, é do nome ("1 N").
   def marcas(pedacos)
-    com_numero, sem_numero = pedacos.partition { |pedaco| pedaco.count('0-9').positive? }
-    letras = sem_numero.select { |pedaco| pedaco.length == 1 }
-    letras -= ['N'] if com_numero.any?
-    pedacos.select { |pedaco| (com_numero + letras).include?(pedaco) }
+    pedacos.each_cons(2).filter_map { |pedaco, seguinte| pedaco if marca?(pedaco) && !(pedaco == 'N' && com_numero?(seguinte)) } +
+      pedacos.last(1).select { |pedaco| marca?(pedaco) }
+  end
+
+  def marca?(pedaco)
+    pedaco.length == 1 || com_numero?(pedaco)
+  end
+
+  def com_numero?(pedaco)
+    pedaco.count('0-9').positive?
   end
 
   # "Pregão 012/2026" e "12/2026" são o mesmo documento: havendo números, só eles contam.
