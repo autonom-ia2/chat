@@ -44,5 +44,6 @@ module Whatsapp::AccessLoss::GuideAlert
     super
     ::Redis::Alfred.delete(format(MARCA, channel_id: id))
     ::Redis::Alfred.delete(format(PELA_META, channel_id: id))
+    ::Redis::Alfred.delete(format(Whatsapp::AccessLoss::HealthCheck::FORA_DO_AR, channel_id: id))
   end
 end

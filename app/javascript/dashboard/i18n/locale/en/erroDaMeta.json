@@ -47,9 +47,20 @@
       "O_QUE": "Too many messages to the same customer in a short time.",
       "FAZER": "Wait a few minutes and try again."
     },
-    "LIGACAO_VENCEU": {
-      "O_QUE": "The WhatsApp connection expired.",
-      "FAZER": "The account admin needs to reconnect it in Inboxes."
+    "CANAL_DESCONECTADO": {
+      "O_QUE": "This channel's WhatsApp is disconnected.",
+      "FAZER": "Ask whoever takes care of the account to reconnect WhatsApp. Then come back here and send it again."
+    },
+    "RECONEXAO": {
+      "ESTAVA": "This channel's WhatsApp was disconnected.",
+      "QUEM_PODE": "Reconnect the channel's WhatsApp. Then come back here and send it again.",
+      "VOLTOU": "Tap Send again. If you get the same error, ask whoever takes care of the account to reconnect WhatsApp.",
+      "VOLTOU_QUEM_PODE": "Tap Send again. If you get the same error, open the channel and reconnect WhatsApp.",
+      "ANTIGA": "This message is old and can't be sent again. If you still need it, write a new one.",
+      "RECONECTAR": "Reconnect WhatsApp",
+      "VER_CANAL": "View channel",
+      "ANTIGA_QUEM_PODE": "Reconnect the channel's WhatsApp. Then write the message again.",
+      "ANTIGA_PECA": "Ask whoever takes care of the account to reconnect WhatsApp. Then write the message again."
     },
     "MODELO_CAMPOS_VAZIOS": {
       "O_QUE": "The template has empty fields.",

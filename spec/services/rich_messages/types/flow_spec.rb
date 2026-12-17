@@ -91,7 +91,7 @@ describe RichMessages::Types::Flow do
         deliver(message)
 
         expect(message.status).to eq('failed')
-        expect(message.external_error).to eq('Flow not published')
+        expect(message.external_error).to eq('(#100) Flow not published')
         expect(log.string).to include('Flow not published')
         expect(log.string).not_to include('01001000')
         expect(log.string).not_to include('sessao-1739999999-123456')
