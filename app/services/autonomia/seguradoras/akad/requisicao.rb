@@ -131,7 +131,8 @@ class Autonomia::Seguradoras::Akad::Requisicao
   end
 
   # Quem diz se o pedido pode ter chegado é a FASE, não o tipo do erro: o TLS também falha na leitura, com o pedido já
-  # entregue. Com a conexão aberta, qualquer falha é `pode_ter_feito`.
+  # entregue. Com a conexão aberta, qualquer falha é `pode_ter_feito`. `cause: nil`: a mensagem de uma resposta ou de um cabeçalho
+  # malformado cita a linha recebida, e a causa de um erro vai junto para o Sentry.
   def executar(nome, requisicao, &)
     inicio = Time.current
     aberta = false
@@ -143,7 +144,7 @@ class Autonomia::Seguradoras::Akad::Requisicao
     resposta
   rescue *FALHAS
     anotar(nome, 'sem_resposta', inicio)
-    raise Erro.new(Codigos::INDISPONIVEL, pode_ter_feito: aberta)
+    raise Erro.new(Codigos::INDISPONIVEL, pode_ter_feito: aberta), cause: nil
   end
 
   def http(nome, uri)
@@ -196,19 +197,22 @@ class Autonomia::Seguradoras::Akad::Requisicao
 
   # `cause: nil`: a mensagem do parser traz um pedaço da resposta, e a causa de um erro vai junto para o Sentry.
   def lido(texto)
-    corpo = texto.to_s.dup.force_encoding(Encoding::UTF_8)
-    raise JSON::ParserError unless corpo.valid_encoding?
-
-    JSON.parse(corpo)
+    JSON.parse(em_utf8!(texto))
   rescue JSON::ParserError
     raise Erro.new(Codigos::INDISPONIVEL, pode_ter_feito: true), cause: nil
   end
 
   def corpo_do(texto)
-    corpo = JSON.parse(texto.to_s)
+    corpo = JSON.parse(em_utf8!(texto))
     corpo.is_a?(Hash) ? corpo : {}
   rescue JSON::ParserError
     {}
+  end
+
+  # O byte inválido passaria pelo parser e estouraria depois, longe daqui.
+  def em_utf8!(texto)
+    corpo = texto.to_s.dup.force_encoding(Encoding::UTF_8)
+    corpo.valid_encoding? ? corpo : raise(JSON::ParserError)
   end
 
   def anotar(nome, status, inicio)

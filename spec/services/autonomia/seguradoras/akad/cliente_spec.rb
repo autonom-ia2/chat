@@ -252,9 +252,16 @@ RSpec.describe Autonomia::Seguradoras::Akad::Cliente do
 
         erro = erro_de { cliente.emitir(dados, parcelas: 1) }
 
-        expect([erro.codigo, erro.pode_ter_feito?]).to eq(['indisponivel', true])
+        # A causa iria ao Sentry com a linha que a Akad mandou.
+        expect(erro).to have_attributes(codigo: 'indisponivel', pode_ter_feito?: true, cause: nil)
         expect(pedido).to have_been_requested.once
       end
+    end
+
+    it 'recusa com bytes inválidos no nome do campo: pode ter emitido, e nada estoura' do
+      stub_request(:post, emissao_url).to_return(status: 400, body: "{\"errors\":[{\"code\":202,\"field\":\"\xFF\"}]}".b)
+
+      expect(erro_de { cliente.emitir(dados, parcelas: 1) }).to have_attributes(codigo: 'pedido_invalido', pode_ter_feito?: true, campos: [])
     end
 
     it 'resposta que não prova nada: pode ter emitido' do
@@ -317,7 +324,8 @@ RSpec.describe Autonomia::Seguradoras::Akad::Cliente do
       pessoa = dados.merge('segurado' => dados['segurado'].merge('identity' => '000.000.001-91'))
 
       expect(erro_de { cliente.emitir(pessoa, parcelas: 1) }.codigo).to eq('pessoa_fisica')
-      [dados.merge('corretor' => nil), dados.except('operacao')].zip(%w[corretor operacao]).each do |incompleto, parte|
+      sem_documento = dados.merge('segurado' => dados['segurado'].merge('identity' => ' '))
+      [dados.merge('corretor' => nil), dados.except('operacao'), sem_documento].zip(%w[corretor operacao segurado]).each do |incompleto, parte|
         erro = erro_de { cliente.emitir(incompleto, parcelas: 1) }
         expect([erro.codigo, erro.campos]).to eq(['pedido_invalido', [parte]])
       end
