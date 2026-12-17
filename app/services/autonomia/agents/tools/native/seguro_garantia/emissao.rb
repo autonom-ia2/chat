@@ -74,17 +74,26 @@ class Autonomia::Agents::Tools::Native::SeguroGarantia::Emissao
     resultado(:parcelas_invalidas) unless @cotacao.parcela?(parcelas)
   end
 
-  # -> nil com a vez tomada e nenhuma irmã em dúvida. A transação própria deixa o erro do índice único sem derrubar a de fora (a dos specs). Outra
-  # chamada passou na frente e já devolveu a vez: o cliente tenta de novo.
+  # -> nil com a vez tomada e nenhuma irmã em dúvida. A trava do documento faz duas garantias dele tomarem a vez uma depois da outra: sem
+  # ela, nenhuma veria a outra, ainda não gravada, e as duas sairiam. A transação própria deixa o erro do índice único sem derrubar a de
+  # fora (a dos specs). Outra chamada passou na frente e já devolveu a vez: o cliente tenta de novo.
   def tomar_a_vez(parcelas)
     Registro.transaction(requires_new: true) do
+      travar_o_documento
       da_garantia.create!(estado: Registro::PREPARANDO, tentativa: @tentativa, tentada_em: Time.current, parcelas: parcelas,
                           conversation_id: @cotacao.conversation_id, cotacao_id: @cotacao.id,
                           proposta: @cotacao.cotacao.slice(*DA_PROPOSTA), aceite: @aceite)
+      irma_em_duvida
     end
-    irma_em_duvida
   rescue ActiveRecord::RecordNotUnique
     ja_existente || resultado(:em_andamento)
+  end
+
+  # Sai sozinha no fim da transação, como em `ToolRun.travar!`.
+  def travar_o_documento
+    documento = "#{@cotacao.account_id}:#{SeguroGarantia::ChavesDaGarantia.do_documento(@cotacao.chave_da_garantia)}"
+    chave = Digest::SHA256.digest(documento)[0, 8].unpack1('q>')
+    Registro.connection.execute(Registro.sanitize_sql_array(['SELECT pg_advisory_xact_lock(?)', chave]))
   end
 
   # Depois de tomar a vez, e só as de antes dela: de duas ao mesmo tempo, uma passa.

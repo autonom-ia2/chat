@@ -133,7 +133,6 @@ class Autonomia::Agents::Tools::Native::EmitirSeguroGarantia < Autonomia::Agents
   end
 
   def emitir
-    @responsavel = responsavel
     SeguroGarantia::Emissao.new(cotacao: cotacao, cliente: cliente)
                            .emitir(parcelas: parcelas, email: email, aceite: aceite, ainda_quer: -> { !equipe_assumiu? && !sim.mensagem_nova? })
   end
@@ -142,9 +141,9 @@ class Autonomia::Agents::Tools::Native::EmitirSeguroGarantia < Autonomia::Agents
     equipe_assumiu? ? com_a_equipe : cliente_escreveu
   end
 
-  # A proposta leva até um minuto, e nele alguém da equipe pode ter entrado na conversa.
+  # Alguém da equipe pode ter entrado na conversa enquanto o modelo respondia, ou no minuto que a proposta leva.
   def equipe_assumiu?
-    responsavel.present? && responsavel != @responsavel
+    responsavel.present?
   end
 
   def responsavel

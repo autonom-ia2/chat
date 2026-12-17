@@ -129,6 +129,16 @@ RSpec.describe Autonomia::Agents::Tools::Native::EmitirSeguroGarantia do
       expect(emissoes.count).to eq(0)
     end
 
+    it 'alguém da equipe já estava na conversa quando a emissão começou: também não emite', :aggregate_failures do
+      pedidos = stub_akad
+      minuta_na_conversa(cotacao)
+      turno = turno_do_sim(conversa)
+      conversa.update!(assignee: create(:user, account: account))
+
+      expect(emitir(turno: turno)).to eq(described_class::TEXTO_DA_EQUIPE)
+      expect(pedidos[:emissao]).not_to have_been_requested
+    end
+
     it 'a mensagem nova que o turno leu volta ao modelo uma vez; a chamada seguinte emite', :aggregate_failures do
       stub_akad
       minuta_na_conversa(cotacao)
