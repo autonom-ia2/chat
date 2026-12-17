@@ -106,7 +106,7 @@ class Autonomia::Seguradoras::Akad::Requisicao
 
     raise Erro, Codigos::INDISPONIVEL
   rescue URI::InvalidURIError
-    raise Erro, Codigos::INDISPONIVEL
+    raise Erro.new(Codigos::INDISPONIVEL), cause: nil
   end
 
   def executar(nome, requisicao, &)
@@ -157,10 +157,14 @@ class Autonomia::Seguradoras::Akad::Requisicao
     Erro.new(codigo, campos: erros.filter_map { |erro| erro['field'].presence })
   end
 
+  # `cause: nil`: a mensagem do parser traz um pedaço da resposta, e a causa de um erro vai junto para o Sentry.
   def lido(texto)
-    JSON.parse(texto.to_s)
+    corpo = texto.to_s.dup.force_encoding(Encoding::UTF_8)
+    raise JSON::ParserError unless corpo.valid_encoding?
+
+    JSON.parse(corpo)
   rescue JSON::ParserError
-    raise Erro.new(Codigos::INDISPONIVEL, pode_ter_feito: true)
+    raise Erro.new(Codigos::INDISPONIVEL, pode_ter_feito: true), cause: nil
   end
 
   def corpo_do(texto)
