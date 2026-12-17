@@ -10,7 +10,8 @@ class Autonomia::Agents::Tools::Native::LerEditalGarantia < Autonomia::Agents::T
   Falha = Autonomia::FerramentasProntas::Bases::Falha
 
   # O número muda quando o formato da leitura muda: a guardada no formato antigo é lida de novo.
-  CHAVE = 'edital_lido_2'.freeze
+  # Muda quando muda o que a leitura guardada traz (#3984: as datas a confirmar, os outros contratantes, o prazo mais longo).
+  CHAVE = 'edital_lido_3'.freeze
   VALIDADE_DO_PNCP = 6.hours
   # A leitura em que faltou uma parte (o prazo acabou, um arquivo não veio): evita pagar duas vezes na mesma conversa e deixa tentar de
   # novo depois.
@@ -67,8 +68,9 @@ class Autonomia::Agents::Tools::Native::LerEditalGarantia < Autonomia::Agents::T
        { 'name' => 'nome_do_arquivo', 'type' => 'string', 'required' => false,
          'description' => 'Só quando há mais de um PDF na conversa e o certo não é o último: o nome dele, como veio em outros_arquivos.' },
        { 'name' => 'inicio_do_contrato', 'type' => 'string', 'required' => false,
-         'description' => 'AAAA-MM-DD. Só quando o cliente disse ou corrigiu essa data: chame de novo com ela, e a conta da data final é ' \
-                          'refeita. O documento não é lido outra vez. Senão, null.' },
+         'description' => 'AAAA-MM-DD. Só quando o cliente disse ou corrigiu essa data, ou quando ele não sabe e você supõe a data ' \
+                          'escrita no documento ou hoje (4.4): chame de novo com ela, e a conta da data final é refeita. A suposta vai ' \
+                          'em supostos na cotação. O documento não é lido outra vez. Senão, null.' },
        { 'name' => 'fim_do_contrato', 'type' => 'string', 'required' => false,
          'description' => 'AAAA-MM-DD. O mesmo, quando o cliente disse até quando o contrato vale. Senão, null.' },
        { 'name' => 'entrega_da_proposta', 'type' => 'string', 'required' => false,

@@ -8,6 +8,8 @@ module Autonomia::Agents::Tools::Native::SeguroGarantia::Edital::AvisosDoPrazo
   DATA_A_CONFIRMAR = 'Não achei no texto %<data>s: confirme com o cliente antes de usar.'.freeze
   SO_EXECUCAO = 'O documento traz só o prazo de execução, e a garantia acompanha a vigência do contrato, que costuma ser maior: pergunte a ' \
                 'vigência ao cliente.'.freeze
+  # Só para comparar prazos de unidades diferentes; a conta da data é do `Edital::Prazo`.
+  DIAS_POR = { 'dias' => 1, 'dias_uteis' => 1.4, 'meses' => 30, 'anos' => 365 }.freeze
   # As datas que entram na conta da data final da garantia (`Edital::Prazo`).
   DATAS = { 'inicio' => 'o início do contrato', 'fim' => 'o fim do contrato', 'data_do_documento' => 'a data do documento',
             'entrega_ate' => 'a entrega da proposta' }.freeze
@@ -36,6 +38,11 @@ module Autonomia::Agents::Tools::Native::SeguroGarantia::Edital::AvisosDoPrazo
   def do_contrato
     prazos = @partes.pluck('prazo_do_contrato').compact
     prazos.reject { |prazo| prazo['so_execucao'] }.presence || prazos
+  end
+
+  # Partes que discordam: a conta usa o mais longo, que cobre os dois, e o aviso de que discordam continua indo ao cliente.
+  def mais_longo(prazos)
+    prazos.max_by { |prazo| prazo['quantidade'].to_i * DIAS_POR.fetch(prazo['unidade'], 0) }
   end
 
   def prazos_que_discordam

@@ -46,7 +46,7 @@ class Autonomia::Agents::Tools::Native::SeguroGarantia::Edital::Conferencia
     lido = campos.merge(@oficial)
     lido['garantias'] = garantias(lido).first(MAX_ITENS['garantias']).map { |item| garantia(com_o_prazo(item), lido) }
     lido['lotes'] = lotes(lido)
-    lido.merge!(listas, 'prazo_do_contrato' => prazo_lido(do_contrato.first))
+    lido.merge!(listas, 'prazo_do_contrato' => prazo_lido(mais_longo(do_contrato)))
     lido['a_confirmar'] = a_confirmar(lido)
     { 'observacao' => observacao(lido), **lido.slice(*NA_FRENTE), **lido }
       .reject { |campo, valor| valor.nil? || (valor == [] && campo != 'garantias') }

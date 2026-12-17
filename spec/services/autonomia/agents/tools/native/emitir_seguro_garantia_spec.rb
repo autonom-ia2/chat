@@ -300,6 +300,24 @@ RSpec.describe Autonomia::Agents::Tools::Native::EmitirSeguroGarantia do
     expect(pedidos[:login]).not_to have_been_requested
   end
 
+  # #3984: o que o cliente não soube dizer, o agente supôs; o "sim" ao resumo não basta.
+  it 'cotação com dado suposto: só emite com cada um confirmado', :aggregate_failures do
+    pedidos = stub_akad
+    minuta_na_conversa(cotacao_de_garantia(conversa, agente, garantia: { supostos: %w[inicio] }))
+
+    expect(emitir).to eq(format(described_class::TEXTO_SUPOSTOS, supostos: 'inicio'))
+    expect(pedidos[:login]).not_to have_been_requested
+    expect(emitir(supostos_confirmados: true)).to include('situacao' => 'emitida')
+  end
+
+  it 'a minuta trocada por outra, que nunca chegou ao cliente, não sai: a emissão diz que venceu', :aggregate_failures do
+    stub_akad
+    cotacao_de_garantia(conversa, agente, expira_em: 1.minute.ago)
+
+    expect(emitir).to eq(described_class::TEXTO_VENCIDA)
+    expect(conversa.messages.where("content_attributes ->> 'autonomia_minuta_garantia' IS NOT NULL")).to be_empty
+  end
+
   it 'o preço mudou na proposta: não emite, e a cotação antiga não volta como repetida', :aggregate_failures do
     pedidos = stub_akad(proposta: akad_fixture('cotacao').merge('totalAmount' => 300.0))
     minuta_na_conversa(cotacao)

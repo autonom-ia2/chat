@@ -15,13 +15,13 @@ RSpec.describe Autonomia::Agents::Contratados::Instrucao do
     modelo[:ferramentas_nativas].map { |slug| Autonomia::Agents::Tools::Registry.all.find { |ferramenta| ferramenta.slug == slug } }
   end
   # O retorno das ferramentas e o contexto do turno, com a origem: `Edital::Conferencia`, `Edital::Prazo`, `CotarSeguroGarantia#entrega` e
-  # `#avisos`, `ResumoDaGarantia`, `ConferirEmpresaGarantia`, `EmitirSeguroGarantia#emitida` e `CotacaoNoTurno#situacao`.
+  # `#avisos`, `ResumoDaGarantia` (com `emissao_com_a_equipe`), `ConferirEmpresaGarantia`, `EmitirSeguroGarantia#emitida` e `CotacaoNoTurno#situacao`.
   let(:retornos) do
     %w[conferido observacao exigida lotes aceita_seguro tipo contratada garantia_ate conta_do_prazo falta_para_a_data_final atencao trecho
        uma_por_contratante entregar proposta_baixa
        numero_da_minuta pdf_vai_junto ja_enviado emissao prazo_minimo_de_90_dias valor_cabe peca faltando pode_cotar em_analise
        precisa_da_equipe em_conferencia emitida ja_estava_emitida primeiro_vencimento vencida apolice_na_conversa boletos_na_conversa
-       equipe_vai_mandar para prazo quem_pede outros_contratantes]
+       equipe_vai_mandar para prazo quem_pede outros_contratantes emissao_com_a_equipe]
   end
 
   def agente(marca)

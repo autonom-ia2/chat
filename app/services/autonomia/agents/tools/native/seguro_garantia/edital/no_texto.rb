@@ -6,7 +6,8 @@ class Autonomia::Agents::Tools::Native::SeguroGarantia::Edital::NoTexto
   MINIMO_DO_TRECHO = 15
   NO_NUMERO = '0123456789.,'.freeze
   MAIOR_NUMERO = 20
-  # Dois números separados por espaço continuam dois: em "Lei 14.133/2021. 22. Do foro", o 22 é o da cláusula seguinte.
+  # O número que fecha a frase e o que abre a seguinte continuam dois: em "Lei 14.133/2021. 22. Do foro", o 22 é o da cláusula seguinte.
+  # Sem o ponto, "1 200 dias" é um número só: o trecho "200 dias" não confere.
   ENTRE_NUMEROS = '|'.freeze
 
   def initialize(arquivos)
@@ -126,8 +127,12 @@ class Autonomia::Agents::Tools::Native::SeguroGarantia::Edital::NoTexto
     palavras = texto.to_s.unicode_normalize(:nfd).downcase.split
     palavras.each_with_index.map do |palavra, indice|
       junto = palavra.delete('^a-z0-9.,%')
-      numero?(palavra.delete('.,').last) && numero?(palavras[indice + 1].to_s.first) ? junto + ENTRE_NUMEROS : junto
+      fim_de_frase?(palavra) && numero?(palavras[indice + 1].to_s.first) ? junto + ENTRE_NUMEROS : junto
     end.join
+  end
+
+  def fim_de_frase?(palavra)
+    palavra.end_with?('.') && numero?(palavra.delete_suffix('.').last)
   end
 
   def numero?(letra)

@@ -29,16 +29,24 @@ module Autonomia::Agents::Tools::Native::SeguroGarantia::ParametrosDaGarantia
                                  'contratação (contrato, licitação, processo, aditivo).'),
     opcional('tipo_de_contrato', 'string', 'Só no executante: o que a empresa vai fazer.', enum: PedidoDeGarantia::TIPOS_DE_CONTRATO),
     opcional('cobertura_trabalhista', 'boolean', 'Só no executante: true quando o documento ou o cliente diz que o contrato pede ' \
-                                                 'cobertura de ações trabalhistas. O documento lido não fala dela, ou ele não sabe: false.'),
+                                                 'cobertura de ações trabalhistas. O documento lido não fala dela: false. Sem documento e ' \
+                                                 'ele não sabe: false, com cobertura_trabalhista em supostos.'),
     opcional('cobertura_de_multas', 'boolean', 'Só no executante: se o contrato pede que a garantia cubra multas. Não diz nada: null.'),
     opcional('exigencia_a_conferir', 'boolean', 'true quando a leitura trouxe em atencao uma exigência desta garantia, menos ' \
-                                                'uma_por_contratante: a emissão fica com a equipe. Senão, null.'),
+                                                'uma_por_contratante, ou quando a foto ou o cliente mostra uma: retomada, primeira ' \
+                                                'demanda, nota da seguradora ou outra cláusula que a apólice comum pode não atender. A ' \
+                                                'emissão fica com a equipe. Senão, null.'),
     opcional('inicio', 'string', 'AAAA-MM-DD. O dia em que a garantia começa a valer: o começo do contrato, quando o documento o traz.'),
     opcional('fim', 'string', 'AAAA-MM-DD. O último dia da garantia, com o tempo a mais que o documento pede depois do contrato (garantia_ate, ' \
                               'na leitura). No recursal vai null.'),
     opcional('dias_depois_do_fim', 'integer', 'Só sem PDF lido, quando o cliente disse ou a foto mostra que a garantia vale alguns dias ' \
-                                              'a mais depois do contrato: quantos dias. Aí fim é o último dia do contrato, e a conta é da ' \
-                                              'ferramenta. Com garantia_ate da leitura: null.'),
+                                              'corridos a mais depois do contrato: quantos dias. Aí fim é o último dia do contrato, e a ' \
+                                              'conta é da ferramenta. Em dias úteis, null: pergunte a data final da garantia. Com ' \
+                                              'garantia_ate da leitura: null.'),
+    opcional('supostos', 'array', 'Os campos que o cliente não soube dizer e você supôs pela 4.4 da instrução: ' \
+                                  "#{PedidoDeGarantia::SUPOSICOES.join(', ')}. Antes de emitir, cada um vira pergunta. O que ele disse ou " \
+                                  'o documento traz não entra. Senão, null.',
+             items: 'string'),
     opcional('recurso', 'string', 'Só no recursal: qual é o recurso.', enum: PedidoDeGarantia::RECURSOS),
     opcional('tribunal', 'string', 'Só no recursal: o tribunal ou a vara, com a cidade e o estado.'),
     opcional('anos', 'integer', 'Só no recursal: 3, 4 ou 5 anos. Sem pedido do cliente, null (vale 3).'),

@@ -52,6 +52,15 @@ RSpec.describe Autonomia::Agents::Tools::Native::SeguroGarantia::Emissao do
                                              proposta: { 'numero' => 'P-1', 'identificador' => 'abc', 'operacao' => 'OP' })
   end
 
+  # #3984: o número do contrato saiu depois que a garantia foi emitida com o da licitação; é a mesma garantia.
+  it 'a garantia emitida com o número provisório vale para a cotação com o número do contrato', :aggregate_failures do
+    registro(Autonomia::Agents::EmissaoDeGarantia::EMITIDA, chave: 'g-provisoria')
+    nova = criar(chave_da_garantia: 'g-2', cotacao: cotacao.cotacao.merge('chave_anterior' => 'g-provisoria'))
+
+    expect(emitir(nova).estado).to eq(:ja_emitida)
+    expect(cliente).not_to have_received(:propor)
+  end
+
   it 'a mesma garantia de novo, nesta cotação vencida ou noutra da conversa: não emite', :aggregate_failures do
     emitir
     cotacao.update!(expira_em: 1.day.ago)

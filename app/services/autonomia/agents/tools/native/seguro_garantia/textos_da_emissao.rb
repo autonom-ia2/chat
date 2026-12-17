@@ -4,6 +4,9 @@ module Autonomia::Agents::Tools::Native::SeguroGarantia::TextosDaEmissao
                       'numero_da_minuta da última cotação. Se não houver, cote primeiro.'.freeze
   TEXTO_SEM_SIM = 'Nada foi emitido. Antes, diga ao cliente o resumo (empresa, quem pede, valor garantido, datas, parcelas e ' \
                   'preço), espere o sim e chame de novo com resumo_confirmado true.'.freeze
+  TEXTO_SUPOSTOS = 'Nada foi emitido: esta cotação usou o que o cliente não soube dizer (%<supostos>s). Diga o que você usou em cada ' \
+                   'um, pergunte se está certo e, com o sim, chame de novo com supostos_confirmados true. Algum mudou: cote de novo ' \
+                   'com o dado certo. Ele ainda não sabe: não emita; o preço e a minuta continuam com ele.'.freeze
   TEXTO_OUTRO_VALOR = 'Nada foi emitido: o valor garantido não é o desta minuta. Confira qual das garantias o cliente aceitou, e use o ' \
                       'numero_da_minuta e o valor dela. Na dúvida, diga o resumo de novo e espere o sim.'.freeze
   TEXTO_SEM_MINUTA = 'Nada foi emitido: a minuta desta cotação ainda não chegou ao cliente, e está saindo agora. Peça para ele ' \

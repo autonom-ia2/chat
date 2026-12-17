@@ -18,9 +18,8 @@ class Autonomia::Agents::Tools::Native::SeguroGarantia::Edital::Prazo
   FALTA_A_DATA = 'a data final da garantia: o documento conta o prazo de outro jeito, descrito em validade'.freeze
   # Ela não pode acabar antes do contrato sem o cliente saber: com órgão público, a garantia vale pelo menos até o fim dele.
   ANTES_DO_FIM = 'a data final da garantia: pelo que o documento conta, ela acabaria em %<ate>s, antes do fim do contrato, em %<fim>s'.freeze
-  # O aviso da leitura -> as datas do cliente que o respondem.
-  RESPONDEM = { 'prazo_do_contrato' => %w[fim], 'fim' => %w[fim inicio], 'inicio' => %w[inicio fim], 'data_do_documento' => %w[inicio fim],
-                'entrega_ate' => %w[entrega] }.freeze
+  # O aviso da leitura -> a data do cliente que o responde. O fim tem regra própria (`respondido?`).
+  RESPONDEM = { 'prazo_do_contrato' => 'fim', 'inicio' => 'inicio', 'data_do_documento' => 'inicio', 'entrega_ate' => 'entrega' }.freeze
 
   def initialize(lido, inicio: nil, fim: nil, entrega: nil)
     @lido = lido
@@ -36,8 +35,15 @@ class Autonomia::Agents::Tools::Native::SeguroGarantia::Edital::Prazo
 
   # A leitura fica guardada: o que o cliente já respondeu sai dos avisos aqui, a cada chamada.
   def observacao
-    abertos = @lido['a_confirmar'].to_a.reject { |aberto| @do_cliente.values_at(*RESPONDEM.fetch(aberto['campo'])).any? }
+    abertos = @lido['a_confirmar'].to_a.reject { |aberto| respondido?(aberto['campo']) }
     [*abertos.pluck('aviso'), @lido['observacao']].compact.join(' ').presence
+  end
+
+  # O fim do documento só sai da conta quando o cliente diz o fim, ou diz o início e a vigência refaz o fim a partir dele.
+  def respondido?(campo)
+    return @do_cliente['fim'].present? || (@do_cliente['inicio'].present? && do_prazo.present?) if campo == 'fim'
+
+    @do_cliente[RESPONDEM.fetch(campo)].present?
   end
 
   def ate_o_fim(garantia, conta)

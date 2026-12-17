@@ -24,8 +24,10 @@ class Autonomia::Agents::Tools::Native::SeguroGarantia::PedidoDeGarantia
   DE_TODAS = %w[cnpj_da_empresa documento_de_quem_pede numero_do_documento valor_da_garantia inicio].freeze
   OPCIONAIS = %w[outra_garantia exigencia_a_conferir].freeze
   OPCIONAIS_DO_CONTRATO = [*OPCIONAIS, 'cobertura_de_multas'].freeze
-  # Só o true muda o pedido. O resto fica fora da chave, para a cotação feita antes destes campos (#3984) continuar valendo.
-  SO_O_SIM = %w[exigencia_a_conferir cobertura_de_multas].freeze
+  # Só o true muda o pedido: fora dele, a chave fica a de antes deste campo (#3984), e a cotação já feita continua valendo.
+  SO_O_SIM = %w[exigencia_a_conferir].freeze
+  # O que o modelo pode supor quando o cliente não sabe (instrução, 4.4). Nunca o CNPJ, quem pede, o valor nem o número.
+  SUPOSICOES = %w[inicio fim data_do_documento cobertura_trabalhista recurso tipo_de_contrato].freeze
   DE_CADA = {
     'licitante' => %w[valor_do_documento data_do_documento objeto fim],
     'executante' => %w[valor_do_documento data_do_documento objeto tipo_de_contrato cobertura_trabalhista fim],
@@ -99,10 +101,16 @@ class Autonomia::Agents::Tools::Native::SeguroGarantia::PedidoDeGarantia
       'outra' => Autonomia::Agents::Tools::Native::SeguroGarantia::OutraGarantia.comparavel(garantia['outra_garantia']) }
   end
 
-  # A mesma garantia com o número de antes, quando ela já foi cotada com o da licitação e o do contrato saiu; nil sem ele.
+  # A mesma garantia do contrato com o número de antes, quando ela já foi cotada com o da licitação ou do processo e o do contrato saiu;
+  # nil sem ele. Só no executante: na licitação, outro número é outro edital.
   def identidade_anterior
     anterior = texto('numero_anterior')
-    identidade.merge('numero' => numero_comparavel(anterior)) if anterior
+    identidade.merge('numero' => numero_comparavel(anterior)) if anterior && modalidade == 'executante'
+  end
+
+  # Os dados que o cliente não soube dizer e o modelo supôs: antes de emitir, viram pergunta.
+  def supostos
+    Array(@params['supostos']).map { |campo| campo.to_s.strip } & SUPOSICOES & da_modalidade
   end
 
   # O que vai escrito na apólice. Dois lotes do mesmo edital podem ter todos os outros dados iguais: o lote precisa estar no objeto,
@@ -170,9 +178,9 @@ class Autonomia::Agents::Tools::Native::SeguroGarantia::PedidoDeGarantia
     empresa.present? && empresa == garantia_lida['documento_de_quem_pede']
   end
 
+  # O fim do contrato, antes dos dias a mais: somados, eles esconderiam o período ao contrário.
   def periodo_invertido?
-    inicio, fim = garantia_lida.values_at('inicio', 'fim')
-    modalidade != 'recursal' && inicio && fim && fim <= inicio
+    modalidade != 'recursal' && garantia_lida['inicio'] && garantia_lida['fim'] && data('fim') <= garantia_lida['inicio']
   end
 
   def documento_de_quem_pede

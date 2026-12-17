@@ -53,7 +53,9 @@ class Autonomia::Agents::Tools::Native::EmitirSeguroGarantia < Autonomia::Agents
        { 'name' => 'email', 'type' => 'string', 'required' => true,
          'description' => 'E-mail do cliente, para a seguradora avisar da apólice e dos boletos.' },
        { 'name' => 'resumo_confirmado', 'type' => 'boolean', 'required' => true,
-         'description' => 'true só se o cliente disse sim ao resumo depois de ele ser dito nesta conversa.' }]
+         'description' => 'true só se o cliente disse sim ao resumo depois de ele ser dito nesta conversa.' },
+       { 'name' => 'supostos_confirmados', 'type' => 'boolean', 'required' => false,
+         'description' => 'Só quando a cotação tem supostos: true se o resumo disse cada um deles e o cliente confirmou. Senão, null.' }]
     end
   end
 
@@ -61,7 +63,7 @@ class Autonomia::Agents::Tools::Native::EmitirSeguroGarantia < Autonomia::Agents
     return error('garantia_sem_conversa') if conversa.nil?
     return recusar('sem_cotacao_de_garantia', TEXTO_SEM_COTACAO, faltando: %w[numero_da_minuta]) if cotacao.nil?
 
-    recusa_dos_dados || recusa_da_cotacao || recusa_da_minuta || responder(emitir)
+    recusa_dos_dados || supostos_abertos || recusa_da_cotacao || recusa_da_minuta || responder(emitir)
   end
 
   private
@@ -81,6 +83,17 @@ class Autonomia::Agents::Tools::Native::EmitirSeguroGarantia < Autonomia::Agents
     sem_os_dados(faltando) if faltando.any?
   end
 
+  # O que o cliente não soube e o modelo supôs: o "sim" ao resumo não basta, ele confirma cada um.
+  def supostos
+    Array(cotacao.cotacao.dig('garantia', 'supostos'))
+  end
+
+  def supostos_abertos
+    return if supostos.empty? || params['supostos_confirmados'] == true
+
+    recusar('emissao_sem_confirmacao', format(TEXTO_SUPOSTOS, supostos: supostos.join(', ')))
+  end
+
   # Com duas garantias na conversa, o número trocado pelo modelo emitiria a que o cliente não aceitou.
   def mesmo_valor?
     BigDecimal(params['valor_garantido'].to_s, exception: false) == BigDecimal(cotacao.cotacao['valor_garantido'].to_s, exception: false)
@@ -97,6 +110,8 @@ class Autonomia::Agents::Tools::Native::EmitirSeguroGarantia < Autonomia::Agents
   # como nota privada e nunca chega ao cliente: quem conclui é a equipe.
   def recusa_da_minuta
     return recusa_do_sim if Minuta.saiu?(cotacao)
+    # A minuta vencida ou trocada por outra não sai: a emissão responde se a garantia já saiu ou se cota de novo.
+    return if cotacao.vencida?
 
     saindo = Minuta.mensagem(cotacao)
     return minuta_saindo(saindo) if saindo

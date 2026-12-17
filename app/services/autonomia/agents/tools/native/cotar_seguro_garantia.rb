@@ -12,8 +12,8 @@ class Autonomia::Agents::Tools::Native::CotarSeguroGarantia < Autonomia::Agents:
   Falhas = SeguroGarantia::FalhasDaGarantia
 
   TEXTO_DOS_DADOS = 'Para cotar ainda falta, ou veio fora do formato: %<campos>s. Peça ao cliente só isso, sem repetir o que ele já ' \
-                    'disse, e chame de novo com tudo o que já tem. Ele já disse que não sabe: use a suposição da sua instrução (4.4). O resto ' \
-                    'que ele não disse vai como null, nunca inventado.'.freeze
+                    'disse, e chame de novo com tudo o que já tem. Ele já disse que não sabe: use a suposição da sua instrução (4.4) e ' \
+                    'ponha o campo em supostos. O resto que ele não disse vai como null, nunca inventado.'.freeze
   TEXTO_DO_TETO = 'A garantia passa de 30% do valor do documento, e esta seguradora não cobre mais que isso. Diga ao cliente em uma ' \
                   'frase que esse valor precisa da equipe e passe a conversa. A nota para a equipe já foi deixada.'.freeze
   TEXTO_DO_VALOR = 'Para esse valor a equipe precisa pedir um aumento à seguradora. Diga isso ao cliente em uma frase, sem falar de ' \
@@ -47,7 +47,8 @@ class Autonomia::Agents::Tools::Native::CotarSeguroGarantia < Autonomia::Agents:
     def description
       'Cota o seguro garantia e devolve o preço à vista, as parcelas e até quando vale. A minuta em PDF, o rascunho da apólice, sai ' \
         'antes da sua resposta quando pdf_vai_junto é true. Chame assim que tiver os dados: a ferramenta diz o que ainda falta ' \
-        '(`faltando`). O que o cliente não disse vai como null. Nunca invente preço, prazo nem valor.'
+        '(`faltando`). O que o cliente não disse vai como null, menos o que a 4.4 da instrução manda supor, que vai com o nome em ' \
+        'supostos. Nunca invente preço, valor, CNPJ nem número.'
     end
 
     def args_registraveis

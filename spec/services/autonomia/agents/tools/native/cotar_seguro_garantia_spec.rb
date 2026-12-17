@@ -126,20 +126,50 @@ RSpec.describe Autonomia::Agents::Tools::Native::CotarSeguroGarantia do
       expect(cotacoes.sole).to be_vencida
     end
 
-    it 'o número do contrato saiu: a minuta com o da licitação deixa de valer', :aggregate_failures do
+    it 'o número do contrato saiu: a minuta com o da licitação deixa de valer, e a emissão confere as duas', :aggregate_failures do
+      contrato = licitacao(modalidade: 'executante', tipo_de_contrato: 'servico', cobertura_trabalhista: false)
       stub_akad
-      cotar
-      cotar(licitacao(numero_do_documento: 'Contrato 57/2026', numero_anterior: licitacao['numero_do_documento']))
+      cotar(contrato)
+      cotar(contrato.merge('numero_do_documento' => 'Contrato 57/2026', 'numero_anterior' => contrato['numero_do_documento']))
 
-      expect(cotacoes.order(:id).map(&:vencida?)).to eq([true, false])
+      antiga, nova = cotacoes.order(:id).to_a
+      expect([antiga, nova].map(&:vencida?)).to eq([true, false])
+      expect(nova.cotacao['chave_anterior']).to eq(antiga.chave_da_garantia)
     end
 
-    it 'a exigência a conferir muda a cotação e deixa a emissão com a equipe', :aggregate_failures do
+    it 'na licitação, outro número é outro edital: a minuta de antes continua valendo', :aggregate_failures do
+      stub_akad
+      cotar
+      cotar(licitacao(numero_do_documento: 'Pregão 99/2026', numero_anterior: licitacao['numero_do_documento']), entrega: novo_turno)
+
+      expect(cotacoes.order(:id).map(&:vencida?)).to eq([false, false])
+      expect(cotacoes.order(:id).last.cotacao).not_to have_key('chave_anterior')
+    end
+
+    it 'a exigência a conferir muda a cotação, deixa a emissão com a equipe e não some na cotação refeita', :aggregate_failures do
       stub_akad
       expect(cotar).not_to have_key('emissao')
 
       expect(cotar(licitacao(exigencia_a_conferir: true))).to include('emissao' => 'precisa_da_equipe')
       expect(cotacoes.order(:id).last.cotacao['garantia']).to include('exigencia' => true)
+
+      expect(cotar(licitacao(valor_da_garantia: 11_000), entrega: novo_turno)).to include('emissao' => 'precisa_da_equipe')
+      expect(cotacoes.order(:id).last.cotacao['garantia']).to include('exigencia' => true)
+    end
+
+    it 'o que o cliente não soube fica guardado para virar pergunta antes de emitir; o que não se supõe é ignorado', :aggregate_failures do
+      stub_akad
+
+      expect(cotar(licitacao(supostos: %w[inicio cnpj_da_empresa]))).to include('supostos' => %w[inicio])
+      expect(cotacoes.sole.cotacao['garantia']).to include('supostos' => %w[inicio])
+    end
+
+    it 'o fim antes do início não se esconde atrás dos dias a mais' do
+      contrato = licitacao(modalidade: 'executante', tipo_de_contrato: 'servico', cobertura_trabalhista: false,
+                           inicio: '2027-02-01', fim: '2027-01-31', dias_depois_do_fim: 90)
+      stub_akad
+
+      expect(cotar(contrato)).to include('fim').and(be_a(String))
     end
 
     it 'o mesmo CNPJ dos dois lados é troca na leitura: pede o de quem exige a garantia' do

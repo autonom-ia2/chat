@@ -31,6 +31,7 @@ class Autonomia::Agents::Tools::Native::SeguroGarantia::CotacaoDaGarantia
   def nova(empresa)
     feita = nil
     Redis::LockManager.new.with_lock("#{TRAVA}#{chave}", PRAZO_DA_TRAVA) { feita = repetida || cotar(empresa) }
+    aposentar_a_anterior if feita
     feita
   end
 
@@ -45,9 +46,10 @@ class Autonomia::Agents::Tools::Native::SeguroGarantia::CotacaoDaGarantia
     guardar(*@cliente.cotar(corpo), quem_pede['nome'], empresa.contragarantia?(@pedido.valor_segurado))
   end
 
-  # A minuta de antes, sem a multa, não serve mais: se ela ficasse valendo, a emissão a aceitaria.
+  # A minuta de antes, sem a multa, não serve mais: se ela ficasse valendo, a emissão a aceitaria. A do número provisório também não.
   def multa_entre_empresas
     aposentar(chave_da_garantia)
+    aposentar_a_anterior
     raise MultaEntreEmpresas
   end
 
@@ -60,16 +62,32 @@ class Autonomia::Agents::Tools::Native::SeguroGarantia::CotacaoDaGarantia
   def guardar(recorte, para_emitir, quem_pede, contragarantia)
     garantia = @pedido.garantia.slice(*DA_GARANTIA).transform_values(&:to_s)
                       .merge('contragarantia' => contragarantia, 'pessoa' => @pedido.pessoa?, 'estendida' => @pedido.estendida?,
-                             'exigencia' => @pedido.garantia['exigencia_a_conferir'].present?)
+                             'exigencia' => exigencia?, 'supostos' => @pedido.supostos.presence).compact
     Cotacao.create!(account_id: @conversa.account_id, conversation: @conversa, agent: @agent, chave_do_pedido: chave,
                     chave_da_garantia: chave_da_garantia,
-                    cotacao: recorte.merge('garantia' => garantia), expira_em: vencimento(recorte['vale_ate']),
-                    dados_pessoais: { 'para_emitir' => para_emitir, 'quem_pede' => quem_pede }).tap { aposentar_a_anterior }
+                    cotacao: recorte.merge('garantia' => garantia, 'chave_anterior' => chave_anterior).compact,
+                    expira_em: vencimento(recorte['vale_ate']), dados_pessoais: { 'para_emitir' => para_emitir, 'quem_pede' => quem_pede })
   end
 
+  # A exigência que a equipe confere não some na cotação refeita com outro valor ou com o número do contrato: só a equipe a resolve.
+  def exigencia?
+    return true if @pedido.garantia['exigencia_a_conferir'].present?
+
+    Cotacao.where(conversation_id: @conversa.id, autonomia_agent_id: @agent.id, chave_da_garantia: [chave_da_garantia, chave_anterior].compact)
+           .exists?(["cotacao -> 'garantia' ->> 'exigencia' = 'true'"])
+  end
+
+  # Roda de novo a cada chamada: se o processo cair entre gravar a nova e aposentar a de antes, a repetição termina o serviço.
   def aposentar_a_anterior
+    aposentar(chave_anterior) if chave_anterior
+  end
+
+  # A emissão confere também esta chave: a garantia com o número provisório pode já ter saído, noutra conversa.
+  def chave_anterior
+    return @chave_anterior if defined?(@chave_anterior)
+
     anterior = @pedido.identidade_anterior
-    aposentar(SeguroGarantia::ChavesDaGarantia.da_garantia(anterior)) if anterior && anterior != @pedido.identidade
+    @chave_anterior = (SeguroGarantia::ChavesDaGarantia.da_garantia(anterior) if anterior && anterior != @pedido.identidade)
   end
 
   def vencimento(texto)
