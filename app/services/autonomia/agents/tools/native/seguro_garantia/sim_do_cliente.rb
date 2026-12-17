@@ -5,6 +5,8 @@
 class Autonomia::Agents::Tools::Native::SeguroGarantia::SimDoCliente
   # O canal aceita o PDF segundos depois de a mensagem nascer, e o "sim" escrito nesse meio-tempo é de quem ainda não o viu.
   CHEGADA = 10.seconds
+  SAEM_SOZINHOS = [Autonomia::Agents::Tools::Native::SeguroGarantia::EntregaDaMinuta::CHAVE,
+                   Autonomia::Agents::Tools::Native::SeguroGarantia::EntregaDosDocumentos::CHAVE].freeze
 
   def initialize(delivery)
     @delivery = delivery
@@ -48,8 +50,15 @@ class Autonomia::Agents::Tools::Native::SeguroGarantia::SimDoCliente
   def respondeu_depois_de?(marco)
     return marco.key?('falas') && respondeu_na_ligacao?(marco['falas'].to_i) if @delivery.na_ligacao?
 
-    pergunta = perguntas.where('messages.id > ?', marco['mensagem'].to_i).maximum(:id)
+    pergunta = pergunta_depois_de(marco)
     pergunta.present? && ultima_lida.to_i > pergunta
+  end
+
+  # O último bloco que o agente mandou depois do `marco`, por texto. O que o canal recusou não chegou ao cliente: se foi o último, a
+  # pergunta pode estar nele, e os de antes não valem por ela.
+  def pergunta_depois_de(marco)
+    id, estado = perguntas.where('messages.id > ?', marco['mensagem'].to_i).reorder(id: :desc).pick(:id, :status)
+    id unless estado == 'failed'
   end
 
   # -> o que fica guardado na emissão: qual mensagem, ou qual ligação, e quando.
@@ -88,12 +97,12 @@ class Autonomia::Agents::Tools::Native::SeguroGarantia::SimDoCliente
     Array(meta[Waha::Ligacoes::Ia::Ligacao::FALAS])
   end
 
-  # O que o agente respondeu, em texto ou só em áudio, e o canal não recusou: sem a minuta e os cartões da ligação, que saem sozinhos.
+  # O que o agente respondeu, em texto ou só em áudio: sem a minuta, a apólice, os boletos e os cartões da ligação, que saem sozinhos.
   def perguntas
-    minuta = "%#{Autonomia::Agents::Tools::Native::SeguroGarantia::EntregaDaMinuta::CHAVE}%"
+    atributos = Autonomia::Agents::Tools::PendenciaDeEnvio::OBJETO_SQL
     do_agente = @delivery.conversation.messages.where(message_type: :outgoing, private: false, sender_type: 'AgentBot')
-                         .where("((messages.content_attributes #>> '{}')::jsonb ->> 'autonomia_agent_id') IS NOT NULL")
-                         .where.not(status: :failed).where.not('content_attributes::text LIKE ?', minuta)
+                         .where("#{atributos} ->> 'autonomia_agent_id' IS NOT NULL")
+                         .where("#{atributos} ->> ? IS NULL AND #{atributos} ->> ? IS NULL", *SAEM_SOZINHOS)
     ::Crm::Ai::Ligacoes.sem_cartoes(do_agente)
   end
 

@@ -9,6 +9,8 @@ class Autonomia::Agents::Tools::Native::SeguroGarantia::Edital::NoTexto
   # O número que fecha a frase e o que abre a seguinte continuam dois: em "Lei 14.133/2021. 22. Do foro", o 22 é o da cláusula seguinte.
   # Sem o ponto, "1 200 dias" é um número só: o trecho "200 dias" não confere.
   ENTRE_NUMEROS = '|'.freeze
+  # Sem acento, como o texto em que são procurados.
+  MESES = %w[janeiro fevereiro marco abril maio junho julho agosto setembro outubro novembro dezembro].freeze
 
   def initialize(arquivos)
     @arquivos = arquivos
@@ -62,7 +64,7 @@ class Autonomia::Agents::Tools::Native::SeguroGarantia::Edital::NoTexto
   # A data AAAA-MM-DD está escrita em alguma página, em número (31/01/2026, 31.1.26) ou por extenso (31 de janeiro de 2026)?
   def data?(texto)
     data = Date.iso8601(texto.to_s.first(10))
-    mes = [data.month.to_s, format('%02d', data.month), sem_acento(I18n.t('date.month_names', locale: :pt_BR)[data.month])]
+    mes = [data.month.to_s, format('%02d', data.month), MESES[data.month - 1]]
     ano = [data.year.to_s, data.strftime('%y')]
     palavras.any? do |pagina|
       pagina.each_cons(3).any? { |dia, do_mes, do_ano| dia.to_i == data.day && mes.include?(do_mes) && ano.include?(do_ano) }

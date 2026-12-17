@@ -566,7 +566,11 @@ RSpec.describe Autonomia::Agents::Tools::Native::LerEditalGarantia do
       cliente_manda(pdf(capa + datas, vigencia + exigencia))
 
       expect(ler['garantias'].sole).to include('falta_para_a_data_final' => described_class::Edital::Prazo::FALTA_O_FIM)
-      expect(ler(fim_do_contrato: '2027-02-28')['garantias'].sole).to include('falta_para_a_data_final')
+      # O fim do cliente não diz de qual das duas partidas a garantia conta: antes, saía a conta da assinatura.
+      %w[2027-02-28 2026-03-31].each do |fim|
+        expect(ler(fim_do_contrato: fim)['garantias'].sole).to include('falta_para_a_data_final' => described_class::Edital::Prazo::FALTA_O_INICIO)
+      end
+      expect(ler(fim_do_contrato: '2026-03-31', inicio_do_contrato: '2026-02-10')['garantias'].sole).to include('garantia_ate' => '2026-05-11')
     end
 
     it 'a frase que acaba em número, com o número da cláusula seguinte logo depois, confere' do

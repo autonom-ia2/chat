@@ -345,13 +345,43 @@ RSpec.describe Autonomia::Agents::Tools::Native::EmitirSeguroGarantia do
       expect(emitir(supostos_confirmados: true)).to eq(texto_dos_supostos)
     end
 
-    it 'a tentativa de emissão parada ou em curso não dispensa a pergunta' do
+    it 'o preço que chegou não vale pela pergunta que o canal recusou depois dele', :aggregate_failures do
       stub_akad
       minuta_na_conversa(suposta)
-      emissoes.create!(account: account, conversation: conversa, chave_da_garantia: suposta.chave_da_garantia, estado: emissoes::EMITINDO,
-                       tentativa: 'outra', tentada_em: 10.minutes.ago, parcelas: 1)
+
+      expect(emitir).to eq(texto_dos_supostos)
+      agente_pergunta(content: 'O preço é R$ 250,00.')
+      agente_pergunta.update!(status: :failed)
+      expect(emitir(supostos_confirmados: true)).to eq(texto_dos_supostos)
+      agente_pergunta
+      expect(emitir(supostos_confirmados: true)).to include('situacao' => 'emitida')
+    end
+
+    it 'o boleto de outra garantia, que sai sozinho, não é a pergunta nem anula o sim', :aggregate_failures do
+      stub_akad
+      minuta_na_conversa(suposta)
+      boleto = lambda do
+        agente_pergunta(content: nil).update!(content_attributes: { 'autonomia_agent_id' => agente.id, 'autonomia_documento_garantia' => '1' })
+      end
+
+      expect(emitir).to eq(texto_dos_supostos)
+      boleto.call
+      expect(emitir(supostos_confirmados: true)).to eq(texto_dos_supostos)
+      agente_pergunta
+      turno = turno_do_sim(conversa)
+      boleto.call
+      expect(emitir(turno: turno, supostos_confirmados: true)).to include('situacao' => 'emitida')
+    end
+
+    it 'a emissão em curso não dispensa a pergunta; a que parou no meio pode ter saído e responde em conferência', :aggregate_failures do
+      stub_akad
+      minuta_na_conversa(suposta)
+      outra = emissoes.create!(account: account, conversation: conversa, chave_da_garantia: suposta.chave_da_garantia, tentativa: 'outra',
+                               estado: emissoes::EMITINDO, tentada_em: 10.seconds.ago, parcelas: 1)
 
       expect(emitir(supostos_confirmados: true)).to eq(texto_dos_supostos)
+      outra.update!(tentada_em: 10.minutes.ago)
+      expect(emitir).to eq(described_class::TEXTO_INCERTA)
     end
 
     it 'o sim ao primeiro bloco do resumo, antes do bloco que pergunta o suposto, não vale', :aggregate_failures do

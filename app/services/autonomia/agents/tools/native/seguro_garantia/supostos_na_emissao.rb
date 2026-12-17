@@ -9,19 +9,31 @@ module Autonomia::Agents::Tools::Native::SeguroGarantia::SupostosNaEmissao
     supostos = cotacao.cotacao.dig('garantia', 'supostos').to_h
     return if supostos.empty? || cotacao.vencida? || ja_saiu? || confirmados?
 
-    cotacao.update!(cotacao: cotacao.cotacao.merge('supostos_perguntados' => sim.marco))
+    cotacao.update!(cotacao: cotacao.cotacao.merge('supostos_perguntados' => sim.marco)) unless ja_perguntado?
     recusar('emissao_sem_confirmacao',
             format(self.class::TEXTO_SUPOSTOS, supostos: supostos.map { |campo, valor| "#{campo}: #{valor}" }.join('; ')))
   end
 
   def confirmados?
-    perguntados = cotacao.cotacao['supostos_perguntados']
     params['supostos_confirmados'] == true && perguntados.present? && sim.respondeu_depois_de?(perguntados)
   end
 
-  # Só a que já saiu ou pode ter saído: a que está em curso pode devolver a vez e deixar esta chamada emitir sem a pergunta.
+  # Por texto, a pergunta já saiu e a resposta ainda vem: um marco novo, depois dela, recusaria o "sim" seguinte. Na ligação, o marco
+  # sempre anda: a fala da agente que veio depois dele pode não ser a pergunta.
+  def ja_perguntado?
+    !delivery.na_ligacao? && perguntados.present? && sim.pergunta_depois_de(perguntados).present?
+  end
+
+  def perguntados
+    cotacao.cotacao['supostos_perguntados']
+  end
+
+  # Só a que já saiu ou pode ter saído, como a que parou no meio da emissão: a que está em curso pode devolver a vez e deixar esta
+  # chamada emitir sem a pergunta.
   def ja_saiu?
     registro = Autonomia::Agents::EmissaoDeGarantia
-    registro.exists?(account_id: cotacao.account_id, chave_da_garantia: cotacao.chave_da_garantia, estado: [registro::INCERTA, registro::EMITIDA])
+    da_garantia = registro.where(account_id: cotacao.account_id, chave_da_garantia: cotacao.chave_da_garantia)
+    parada = Autonomia::Agents::Tools::Native::SeguroGarantia::Emissao::EM_CURSO.ago
+    da_garantia.exists?(estado: [registro::INCERTA, registro::EMITIDA]) || da_garantia.exists?(estado: registro::EMITINDO, tentada_em: ..parada)
   end
 end
