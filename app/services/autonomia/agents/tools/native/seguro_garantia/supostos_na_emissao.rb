@@ -18,10 +18,13 @@ module Autonomia::Agents::Tools::Native::SeguroGarantia::SupostosNaEmissao
     params['supostos_confirmados'] == true && perguntados.present? && sim.respondeu_depois_de?(perguntados)
   end
 
-  # Por texto, a pergunta já saiu e a resposta ainda vem: um marco novo, depois dela, recusaria o "sim" seguinte. Na ligação, o marco
-  # sempre anda: a fala da agente que veio depois dele pode não ser a pergunta.
+  # Por texto, a pergunta já saiu e a resposta ainda vem: um marco novo, depois dela, recusaria o "sim" seguinte. Com a resposta já
+  # lida, o marco anda: sem isso, a chamada repetida no mesmo turno, só trocando o parâmetro, emitiria. Na ligação, ele sempre anda: a
+  # fala da agente que veio depois dele pode não ser a pergunta.
   def ja_perguntado?
-    !delivery.na_ligacao? && perguntados.present? && sim.pergunta_depois_de(perguntados).present?
+    return false if delivery.na_ligacao? || perguntados.blank?
+
+    sim.pergunta_depois_de(perguntados).present? && !sim.respondeu_depois_de?(perguntados)
   end
 
   def perguntados

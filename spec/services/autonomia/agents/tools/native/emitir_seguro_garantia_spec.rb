@@ -357,6 +357,19 @@ RSpec.describe Autonomia::Agents::Tools::Native::EmitirSeguroGarantia do
       expect(emitir(supostos_confirmados: true)).to include('situacao' => 'emitida')
     end
 
+    it 'recusada, a chamada repetida no mesmo turno só com o parâmetro trocado não emite', :aggregate_failures do
+      stub_akad
+      minuta_na_conversa(suposta)
+
+      expect(emitir).to eq(texto_dos_supostos)
+      agente_pergunta(content: 'O boleto vence em 30 dias.')
+      turno = turno_do_sim(conversa)
+      expect(emitir(turno: turno)).to eq(texto_dos_supostos)
+      expect(emitir(turno: turno, supostos_confirmados: true)).to eq(texto_dos_supostos)
+      agente_pergunta
+      expect(emitir(supostos_confirmados: true)).to include('situacao' => 'emitida')
+    end
+
     it 'o boleto de outra garantia, que sai sozinho, não é a pergunta nem anula o sim', :aggregate_failures do
       stub_akad
       minuta_na_conversa(suposta)
