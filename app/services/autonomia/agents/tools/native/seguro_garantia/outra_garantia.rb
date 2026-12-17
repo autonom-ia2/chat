@@ -3,7 +3,7 @@
 # duas apólices, e o mesmo nome para dois lotes daria ao segundo o certificado do primeiro.
 #
 # Com número, contam os números, o nome logo antes deles ("UBS 01"), as letras soltas e as siglas de duas letras: o resto é descrição. Sem
-# número, conta o nome todo.
+# número, conta o nome todo, sem o que só liga as palavras.
 module Autonomia::Agents::Tools::Native::SeguroGarantia::OutraGarantia
   # Não dizem qual é a garantia.
   COMUNS = %w[DE DO DA DOS DAS EM NA NO AO OS AS OU UM UMA COM PARA LOTE LOTES ITEM ITENS GRUPO].freeze
@@ -16,7 +16,7 @@ module Autonomia::Agents::Tools::Native::SeguroGarantia::OutraGarantia
   # -> "SP-1", para "Lote SP-01"
   def comparavel(texto)
     pedacos = pedacos_de(texto)
-    contam = pedacos.any? { |pedaco| numero?(pedaco) } ? com_numero(pedacos) : pedacos - COMUNS
+    contam = pedacos.any? { |pedaco| numero?(pedaco) } ? com_numero(pedacos) : sem_numero(pedacos)
     (contam.presence || pedacos).map { |pedaco| sem_zeros(pedaco) }.join('-')
   end
 
@@ -35,6 +35,11 @@ module Autonomia::Agents::Tools::Native::SeguroGarantia::OutraGarantia
     [nil, *sem_numerais(pedacos), nil].each_cons(3).filter_map do |antes, pedaco, depois|
       pedaco if numero?(pedaco) || ((pedaco.length <= 2 || numero?(depois)) && !solta?(antes, pedaco, depois))
     end
+  end
+
+  # "Pintura e reforma" é "pintura/reforma". A letra sozinha é o nome: "lote A".
+  def sem_numero(pedacos)
+    (pedacos - COMUNS - LIGACAO).presence || (pedacos - COMUNS)
   end
 
   def sem_numerais(pedacos)
