@@ -54,6 +54,7 @@ RSpec.describe Autonomia::Agents::Tools::Native::EmitirSeguroGarantia do
     expect(emitir(resumo_confirmado: false)).to eq(described_class::TEXTO_SEM_SIM)
     expect(emitir(email: 'sem-arroba', parcelas: 9)).to include('parcelas, email')
     expect(emitir(numero_da_minuta: '999')).to eq(described_class::TEXTO_SEM_COTACAO)
+    expect(emitir(valor_garantido: 99_000)).to eq(described_class::TEXTO_OUTRO_VALOR)
     expect(pedidos[:login]).not_to have_been_requested
   end
 
@@ -77,7 +78,19 @@ RSpec.describe Autonomia::Agents::Tools::Native::EmitirSeguroGarantia do
     expect(emitir(turno: turno)).to eq(described_class::TEXTO_SEM_MINUTA)
     expect(turno.cartoes).to be_empty
     minuta.update!(source_id: 'wamid.teste')
-    expect(emitir(turno: turno)).to include('situacao' => 'emitida')
+    # O "sim" de antes de a minuta chegar não vale: ele ainda não tinha visto o PDF.
+    expect(emitir(turno: turno)).to eq(described_class::TEXTO_SEM_SIM)
+    expect(emitir(turno: turno_do_sim(no_whatsapp))).to include('situacao' => 'emitida')
+  end
+
+  it 'a minuta parada há mais de dez minutos: avisa a equipe, em vez de repetir que está saindo', :aggregate_failures do
+    stub_akad
+    canal = create(:channel_whatsapp, account: account, sync_templates: false, validate_provider_config: false)
+    no_whatsapp = create(:conversation, account: account, inbox: canal.inbox, assignee: nil)
+    minuta_na_conversa(cotacao_de_garantia(no_whatsapp, agente), created_at: 11.minutes.ago)
+
+    expect(emitir(turno: turno_do_sim(no_whatsapp))).to eq(described_class::TEXTO_MINUTA_FALHOU)
+    expect(no_whatsapp.messages.where(private: true).sole.content).to include(AkadGarantia::MINUTA)
   end
 
   describe 'o sim do cliente' do
@@ -99,6 +112,20 @@ RSpec.describe Autonomia::Agents::Tools::Native::EmitirSeguroGarantia do
       end
 
       expect(emitir).to eq(described_class::TEXTO_CLIENTE_ESCREVEU)
+      expect(pedidos[:emissao]).not_to have_been_requested
+      expect(emissoes.count).to eq(0)
+    end
+
+    it 'alguém da equipe assume a conversa enquanto a proposta vai: não emite, e a equipe conclui', :aggregate_failures do
+      pedidos = stub_akad
+      minuta_na_conversa(cotacao)
+      pessoa = create(:user, account: account)
+      stub_request(:post, "#{AkadGarantia::API}/quotation/api/proposal").to_return do
+        conversa.update_columns(assignee_id: pessoa.id) # rubocop:disable Rails/SkipsModelValidations
+        { status: 200, body: akad_fixture('cotacao').to_json }
+      end
+
+      expect(emitir).to eq(described_class::TEXTO_DA_EQUIPE)
       expect(pedidos[:emissao]).not_to have_been_requested
       expect(emissoes.count).to eq(0)
     end
@@ -125,6 +152,29 @@ RSpec.describe Autonomia::Agents::Tools::Native::EmitirSeguroGarantia do
       expect(emissoes.sole.aceite).to include('ligacao' => 42, 'preco' => 250.0)
       expect(emissoes.sole.aceite).not_to have_key('mensagem')
     end
+
+    it 'na ligação, o "espere" escrito no WhatsApp enquanto a proposta vai também segura a emissão', :aggregate_failures do
+      pedidos = stub_akad
+      minuta_na_conversa(cotacao)
+      turno = Autonomia::Agents::Tools::Delivery.new(conversation: conversa, agent_inbox: nil)
+      turno.na_ligacao!(instance_double(Call, id: 42))
+      stub_request(:post, "#{AkadGarantia::API}/quotation/api/proposal").to_return do
+        cliente_escreve(conversa, 'Espere')
+        { status: 200, body: akad_fixture('cotacao').to_json }
+      end
+
+      expect(emitir(turno: turno)).to eq(described_class::TEXTO_CLIENTE_ESCREVEU)
+      expect(pedidos[:emissao]).not_to have_been_requested
+    end
+  end
+
+  it 'com responsável na conversa, a minuta não chega ao cliente: a equipe conclui, sem chamar a Akad', :aggregate_failures do
+    pedidos = stub_akad
+    cotacao
+    conversa.update!(assignee: create(:user, account: account))
+
+    expect(emitir).to eq(described_class::TEXTO_DA_EQUIPE)
+    expect(pedidos[:login]).not_to have_been_requested
   end
 
   it 'já emitida, e cotada de novo com outro valor: responde e conta no contexto o valor da apólice', :aggregate_failures do
@@ -133,7 +183,7 @@ RSpec.describe Autonomia::Agents::Tools::Native::EmitirSeguroGarantia do
     emitir
     minuta_na_conversa(cotacao_de_garantia(conversa, agente, numero: '444', valor_garantido: 99_000.0))
 
-    expect(emitir(numero_da_minuta: '444')).to include('ja_estava_emitida' => true, 'valor_garantido' => 'R$ 12.000,00')
+    expect(emitir(numero_da_minuta: '444', valor_garantido: 99_000)).to include('ja_estava_emitida' => true, 'valor_garantido' => 'R$ 12.000,00')
     expect(no_turno.texto(conversation: conversa, agent: agente)).to include('R$ 12.000,00')
     expect(no_turno.texto(conversation: conversa, agent: agente)).not_to include('99.000')
   end

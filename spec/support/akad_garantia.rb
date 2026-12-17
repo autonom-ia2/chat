@@ -120,7 +120,7 @@ module AkadGarantia
   end
 
   def aceite_da_garantia(**troca)
-    { 'numero_da_minuta' => MINUTA, 'parcelas' => 2, 'email' => 'cliente@exemplo.test', 'resumo_confirmado' => true }
+    { 'numero_da_minuta' => MINUTA, 'valor_garantido' => 12_000, 'parcelas' => 2, 'email' => 'cliente@exemplo.test', 'resumo_confirmado' => true }
       .merge(troca.transform_keys(&:to_s))
   end
 end

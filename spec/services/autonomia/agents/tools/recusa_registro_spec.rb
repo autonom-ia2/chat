@@ -1008,6 +1008,10 @@ onde=#{e[:onde]} motivo=#{motivo} faltando=#{campos} detalhe=#{Regexp.escape(e[:
         espera: { motivo: 'acesso_recusado', slug: 'cotar_seguro_garantia' },
         dispara: -> { falha_da_akad('acesso_recusado') }
       },
+      'falhas_da_garantia.rb#sem_permissao#1' => {
+        espera: { motivo: 'acesso_recusado', slug: 'cotar_seguro_garantia' },
+        dispara: -> { falha_da_akad('sem_permissao') }
+      },
       'falhas_da_garantia.rb#indisponivel#1' => {
         espera: { motivo: 'indisponivel', slug: 'cotar_seguro_garantia' },
         dispara: -> { falha_da_akad('indisponivel') }
@@ -1157,6 +1161,13 @@ onde=#{e[:onde]} motivo=#{motivo} faltando=#{campos} detalhe=#{Regexp.escape(e[:
           garantia_por(:EmitirSeguroGarantia, aceite_da_garantia(resumo_confirmado: false))
         }
       },
+      'emitir_seguro_garantia.rb#recusa_dos_dados#2' => {
+        espera: { motivo: 'emissao_sem_confirmacao', slug: 'emitir_seguro_garantia' },
+        dispara: lambda {
+          cotacao_de_garantia(conversation, agent)
+          garantia_por(:EmitirSeguroGarantia, aceite_da_garantia(valor_garantido: 1))
+        }
+      },
       'emitir_seguro_garantia.rb#cliente_escreveu#1' => {
         espera: { motivo: 'turno_superado', slug: 'emitir_seguro_garantia' },
         dispara: lambda {
@@ -1174,7 +1185,7 @@ onde=#{e[:onde]} motivo=#{motivo} faltando=#{campos} detalhe=#{Regexp.escape(e[:
           garantia_por(:EmitirSeguroGarantia, aceite_da_garantia, entrega: do_sim)
         }
       },
-      'emitir_seguro_garantia.rb#recusa_da_minuta#1' => {
+      'emitir_seguro_garantia.rb#minuta_saindo#1' => {
         espera: { motivo: 'minuta_nao_entregue', slug: 'emitir_seguro_garantia' },
         dispara: lambda {
           minuta_na_conversa(cotacao_de_garantia(conversation, agent))
@@ -1182,14 +1193,14 @@ onde=#{e[:onde]} motivo=#{motivo} faltando=#{campos} detalhe=#{Regexp.escape(e[:
           garantia_por(:EmitirSeguroGarantia, aceite_da_garantia)
         }
       },
-      'emitir_seguro_garantia.rb#recusa_da_minuta#2' => {
+      'emitir_seguro_garantia.rb#minuta_falhou#1' => {
         espera: { motivo: 'minuta_nao_entregue', slug: 'emitir_seguro_garantia' },
         dispara: lambda {
           cotacao_de_garantia(conversation, agent)
           garantia_por(:EmitirSeguroGarantia, aceite_da_garantia, minuta: 500)
         }
       },
-      'emitir_seguro_garantia.rb#recusa_da_minuta#3' => {
+      'emitir_seguro_garantia.rb#recusa_da_minuta#1' => {
         espera: { motivo: 'minuta_nao_entregue', slug: 'emitir_seguro_garantia' },
         dispara: lambda {
           cotacao_de_garantia(conversation, agent)

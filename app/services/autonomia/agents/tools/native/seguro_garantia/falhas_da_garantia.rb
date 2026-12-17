@@ -25,6 +25,7 @@ module Autonomia::Agents::Tools::Native::SeguroGarantia::FalhasDaGarantia
   def tratar(erro, acao:, agent:, conversation:)
     case erro.codigo
     when Codigos::ACESSO_RECUSADO then recusado(acao, agent, conversation)
+    when Codigos::SEM_PERMISSAO then sem_permissao(acao, agent, conversation)
     when Codigos::PEDIDO_INVALIDO then invalido(acao, agent, conversation)
     when Codigos::CNPJ_NAO_ENCONTRADO then nao_encontrado(acao, agent, conversation)
     when Codigos::SEGURADO_NAO_ACEITO then nao_aceito(acao, agent, conversation)
@@ -35,6 +36,14 @@ module Autonomia::Agents::Tools::Native::SeguroGarantia::FalhasDaGarantia
   def recusado(acao, agent, conversation)
     marcar_recusado(agent, conversation)
     nota(conversation, 'acesso_recusado', acao)
+    Recusa.registrar('acesso_recusado', slug: acao, agente: agent, conversa: conversation&.id)
+    TEXTO_PASSAR
+  end
+
+  # O login passou, e a Akad não deixa este acesso cotar ou emitir. O acesso não é marcado como recusado, porque trocar a senha não
+  # resolve: quem libera é a Akad, e a nota diz à corretora o que pedir.
+  def sem_permissao(acao, agent, conversation)
+    nota(conversation, 'sem_permissao', acao)
     Recusa.registrar('acesso_recusado', slug: acao, agente: agent, conversa: conversation&.id)
     TEXTO_PASSAR
   end
@@ -63,12 +72,15 @@ module Autonomia::Agents::Tools::Native::SeguroGarantia::FalhasDaGarantia
   end
 
   # O login recusado não guarda o que ele podia antes. Se o acesso mudou depois que este turno o leu (a corretora trocou a
-  # senha), a recusa é do antigo e não derruba o novo. Melhor esforço dentro de uma falha: só o erro do banco é resgatado.
+  # senha), a recusa é do antigo e não derruba o novo: por isso um UPDATE só, condicionado ao que foi lido.
+  # Melhor esforço dentro de uma falha: só o erro do banco é resgatado.
   def marcar_recusado(agent, conversation)
     acesso = agent.acesso_da_seguradora
-    return if acesso.nil? || acesso.class.where(id: acesso.id, updated_at: acesso.updated_at).empty?
+    return if acesso.nil?
 
-    acesso.update!(estado: 'recusado', motivo: Codigos::ACESSO_RECUSADO, capacidades: {})
+    novo = { estado: 'recusado', motivo: Codigos::ACESSO_RECUSADO, capacidades: {}, updated_at: Time.current }
+    acesso.class.where(id: acesso.id, updated_at: acesso.updated_at).update_all(novo) # rubocop:disable Rails/SkipsModelValidations
+    acesso.reload
   rescue ActiveRecord::ActiveRecordError => e
     Rails.logger.warn("[autonomia][seguro_garantia] acesso_nao_marcado agente=#{agent&.id} conv=#{conversation&.id} #{e.class}")
   end
@@ -80,5 +92,5 @@ module Autonomia::Agents::Tools::Native::SeguroGarantia::FalhasDaGarantia
     end
   end
 
-  private_class_method :recusado, :indisponivel, :invalido, :nao_encontrado, :nao_aceito, :marcar_recusado
+  private_class_method :recusado, :sem_permissao, :indisponivel, :invalido, :nao_encontrado, :nao_aceito, :marcar_recusado
 end

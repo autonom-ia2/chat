@@ -61,11 +61,11 @@ RSpec.describe Autonomia::PrecosDosAgentes::Formulario do
     end
   end
 
-  it 'sem configuração: as quatro linhas no padrão do código, com o campo cheio do valor em vigor' do
+  it 'sem configuração: as cinco linhas no padrão do código, com o campo cheio do valor em vigor' do
     linhas = described_class.new.linhas
 
-    expect(linhas.map(&:agente)).to eq([cotacao, universal, justos, 'prospeccao'])
-    expect(linhas.map(&:preco)).to eq(%w[497,00 197,00 197,00 47,00])
+    expect(linhas.map(&:agente)).to eq([cotacao, universal, justos, 'seguro_garantia_akad', 'prospeccao'])
+    expect(linhas.map(&:preco)).to eq(%w[497,00 197,00 197,00 197,00 47,00])
     expect(linhas).to all(have_attributes(dias: '7', erros: {}, preco_padrao?: true, sem_cobranca?: false))
     expect(linhas.map { |linha| linha.fora_do_padrao?(:preco) }).to all(be_falsey)
     expect(linhas.first.oferta).to be(false)
@@ -119,7 +119,7 @@ RSpec.describe Autonomia::PrecosDosAgentes::Formulario do
     expect(formulario.receber(envio(universal => { 'preco' => '-5', 'dias' => '4000' }, justos => { 'preco' => 'abc' }))).to be(false)
     erros = formulario.linhas.to_h { |linha| [linha.agente, linha.erros] }
     expect(erros).to eq(cotacao => {}, universal => { preco: :negativo, dias: :dias_faixa }, justos => { preco: :formato },
-                        'prospeccao' => {})
+                        'seguro_garantia_akad' => {}, 'prospeccao' => {})
     expect(formulario.linhas.find { |linha| linha.agente == universal }.preco).to eq('-5')
   end
 
