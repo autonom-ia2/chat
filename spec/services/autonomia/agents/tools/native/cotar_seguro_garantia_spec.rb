@@ -309,6 +309,7 @@ RSpec.describe Autonomia::Agents::Tools::Native::CotarSeguroGarantia do
     it 'lotes com letra são garantias diferentes', :aggregate_failures do
       expect(['lote 1A', 'lote 1B', 'lote 1', 'lote A', 'lote B'].map { |lote| chave(licitacao(outra_garantia: lote)) }.uniq.size).to eq(5)
       expect(chave(licitacao(outra_garantia: 'Lote 1 A'))).to eq(chave(licitacao(outra_garantia: 'lote 1a')))
+      expect(['Lote nº: 01', 'Lote nº - 1', 'lote n:1', 'Lote 1'].map { |lote| chave(licitacao(outra_garantia: lote)) }.uniq.size).to eq(1)
       expect(chave(licitacao(outra_garantia: 'Lote 1 N'))).to eq(chave(licitacao(outra_garantia: 'lote nº 1N')))
       expect(chave(licitacao(outra_garantia: 'Lote 1 N'))).not_to eq(chave(licitacao(outra_garantia: 'lote 1')))
     end
