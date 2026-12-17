@@ -87,9 +87,20 @@ module Autonomia::Agents::Tools::Native::SeguroGarantia::FalhasDaGarantia
 
   # Uma nota por conversa, falha e assunto (a ação, ou a cotação).
   def nota(conversation, falha, assunto, **dados)
-    Autonomia::Insurance::NotaNaHora.postar(conversation, chave: "akad:#{falha}:#{assunto}:#{conversation&.id}") do
+    Autonomia::Insurance::NotaNaHora.postar(conversation, chave: chave_da_nota(conversation, falha, assunto)) do
       I18n.t("#{NOTAS}.#{falha}", **dados)
     end
+  end
+
+  # A nota já está na conversa? `nota` devolve nil tanto para a repetida quanto para a que falhou.
+  def avisada?(conversation, falha, assunto)
+    chave = chave_da_nota(conversation, falha, assunto)
+    conversation.messages.where(private: true).where('content_attributes::text LIKE ?', "%#{Autonomia::Insurance::NotaNaHora::CHAVE}%")
+                .any? { |message| message.content_attributes.to_h[Autonomia::Insurance::NotaNaHora::CHAVE].to_s == chave }
+  end
+
+  def chave_da_nota(conversation, falha, assunto)
+    "akad:#{falha}:#{assunto}:#{conversation&.id}"
   end
 
   private_class_method :recusado, :sem_permissao, :indisponivel, :invalido, :nao_encontrado, :nao_aceito, :marcar_recusado

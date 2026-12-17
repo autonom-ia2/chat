@@ -175,6 +175,7 @@ class Autonomia::Agents::Tools::Native::EmitirSeguroGarantia < Autonomia::Agents
   # Na já emitida, o valor é o da cotação que deu origem à apólice, e não o de uma cotação mais nova. Com outro nome, pode ser outra
   # garantia: o cliente ficaria sem ela achando que já tem.
   def emitida(resultado)
+    Autonomia::Agents::Contratados::AcompanharGarantiaJob.depois_de_emitir(cotacao)
     origem = resultado.estado == :ja_emitida ? resultado.cotacao : cotacao
     return com_a_equipe if origem && !mesmo_nome?(origem)
 

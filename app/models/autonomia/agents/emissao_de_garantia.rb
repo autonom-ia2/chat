@@ -4,8 +4,12 @@
 #
 #  id                :bigint           not null, primary key
 #  aceite            :jsonb            not null
+#  avisada_em        :datetime
 #  certificado       :string
 #  chave_da_garantia :string           not null
+#  concluida_em      :datetime
+#  conferida_em      :datetime
+#  entregas          :jsonb            not null
 #  erro              :string
 #  estado            :string           not null
 #  parcelas          :integer          not null
@@ -40,6 +44,9 @@
 # - `emitindo`: o pedido de emissão saiu ou vai sair;
 # - `incerta`: a Akad não confirmou; pode existir apólice e dívida, e a equipe confere (`erro` diz o código da Akad);
 # - `emitida`: tem o `certificado`.
+#
+# `entregas`: a mensagem de cada PDF que já foi para a conversa, por documento (`apolice` ou o número da parcela do boleto). Estar
+# aqui não prova que o cliente recebeu: isso é `saidas`.
 class Autonomia::Agents::EmissaoDeGarantia < ApplicationRecord
   self.table_name = 'autonomia_emissoes_de_garantia'
 
@@ -47,6 +54,7 @@ class Autonomia::Agents::EmissaoDeGarantia < ApplicationRecord
   EMITINDO = 'emitindo'.freeze
   INCERTA = 'incerta'.freeze
   EMITIDA = 'emitida'.freeze
+  APOLICE = 'apolice'.freeze
   ESTADOS = [PREPARANDO, EMITINDO, INCERTA, EMITIDA].freeze
 
   belongs_to :account
@@ -58,5 +66,25 @@ class Autonomia::Agents::EmissaoDeGarantia < ApplicationRecord
   # Uma chamada está emitindo agora? Passado o `prazo`, o processo morreu no meio.
   def em_curso?(prazo)
     [PREPARANDO, EMITINDO].include?(estado) && tentada_em > prazo.ago
+  end
+
+  # Pode existir apólice e o certificado não veio: a incerta, e a que parou no meio da emissão.
+  def sem_confirmacao?(prazo)
+    estado == INCERTA || (estado == EMITINDO && !em_curso?(prazo))
+  end
+
+  # O que aconteceu com cada PDF que foi para a conversa: `:saiu`, `:pendente` ou `:falhou`, pelo canal
+  # (`Operate::SaidaDaMensagem`), ou `:com_a_equipe`, quando virou nota privada ou foi apagado.
+  def saidas
+    mensagens = Message.where(id: entregas.values).index_by(&:id)
+    entregas.transform_values do |id|
+      mensagem = mensagens[id]
+      mensagem.nil? || mensagem.private? ? :com_a_equipe : ::Autonomia::Agents::Operate::SaidaDaMensagem.estado(mensagem)
+    end
+  end
+
+  # Os documentos que ainda não foram para a conversa, a apólice primeiro.
+  def faltam
+    [APOLICE, *(1..parcelas).map(&:to_s)] - entregas.keys
   end
 end

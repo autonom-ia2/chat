@@ -356,10 +356,11 @@ RSpec.describe SentryHttpAuthScrubber do
   end
 
   it 'filters the path of a Akad policy PDF, which carries the certificate and opens without login' do
-    pdf = 'https://exemploakad.blob.core.windows.net/public/files/0001202600000000001.pdf?sig=abc'
-    result = described_class.scrub({ url: pdf, description: "GET #{pdf}" })
+    pdf = 'https://exemploakad.blob.core.windows.net/public/files/0001202600000000001.pdf?sig=assinatura-do-link'
+    result = described_class.scrub({ :url => pdf, :description => "GET #{pdf}", 'http.query' => 'sv=2024&sig=assinatura-do-link' })
 
     expect(JSON.generate(result)).not_to include('0001202600000000001')
+    expect(JSON.generate(result)).not_to include('assinatura-do-link')
     expect(result[:url]).to start_with('https://exemploakad.blob.core.windows.net/FILTERED')
   end
 

@@ -14,6 +14,7 @@ class Autonomia::Seguradoras::Akad::Cliente
 
   FORNECEDOR = 'akad'.freeze
   CORRETORA = '/partyadmin/api/brokeragefirm'.freeze
+  COTACOES = '/quotation/api/quotation/all-limited'.freeze
   EMPRESAS = '/partyAdmin/api/obligee/listTakerByUserLogged'.freeze
   ANALISE = '/rating/api/enterprise-legal-data/brokerage-firm-taker-analysis'.freeze
   COTACAO = '/quotation/api/quotation'.freeze
@@ -22,6 +23,8 @@ class Autonomia::Seguradoras::Akad::Cliente
   APOLICES = '/reports/api/policies/getall'.freeze
   BOLETOS = '/reports/api/policies/installments/NoAut'.freeze
   PARCELAS_MAXIMAS = 12
+  COTACOES_POR_PAGINA = 45
+  PAGINAS_MAXIMAS = 5
   # Separação de domínio do resumo do acesso na chave do Bearer: a chave do HMAC é derivada só para isto.
   DOMINIO_DO_ACESSO = 'akad/acesso'.freeze
   CHAVE_DO_BEARER = 'autonomia:akad:bearer:v1:'.freeze
@@ -111,6 +114,22 @@ class Autonomia::Seguradoras::Akad::Cliente
   rescue Erro => e
     esquecer_bearer if e.codigo == Codigos::SEM_PERMISSAO
     raise
+  end
+
+  # -> o número do certificado da cotação que já virou apólice, ou nil. É a saída para a emissão que a Akad não confirmou: a lista
+  # não filtra pelo identificador, então lê as cotações da modalidade entre as duas datas, com um dia de folga de cada lado.
+  def certificado_da_cotacao(identificador, operacao:, desde:, ate:)
+    raise ArgumentError, 'identificador precisa ser texto preenchido' unless identificador.is_a?(String) && identificador.present?
+
+    filtro = { operationCode: operacao, startDate: desde - 1, endDate: ate + 1, take: COTACOES_POR_PAGINA }
+    PAGINAS_MAXIMAS.times do |pagina|
+      consulta = URI.encode_www_form(filtro.merge(skip: pagina * COTACOES_POR_PAGINA))
+      lista = Recortes.lista(autenticada(:garantias, :get, "#{COTACOES}?#{consulta}", tipo: Requisicao::JSON_V3))
+      achada = lista.find { |item| item['identifier'] == identificador }
+      return Recortes.certificado_emitido(achada) if achada
+      return nil if lista.size < COTACOES_POR_PAGINA
+    end
+    nil
   end
 
   # -> `{ 'numero', 'situacao', 'arquivo' }` ou nil (`Recortes.apolice`).

@@ -31,7 +31,7 @@ module Autonomia::Agents::Tools::Native::SeguroGarantia::CotacaoNoTurno
   # -> a frase com que a ligação retoma a garantia, ou nil. A cotação em análise não é retomada: a equipe está com ela.
   def abertura(conversation:, agent:)
     cotacao = vigentes(conversation, agent).first
-    return if cotacao.nil? || cotacao.cotacao['pendente']
+    return if cotacao.nil? || (cotacao.cotacao['pendente'] && emissao_da(cotacao).nil?)
 
     format(frase(cotacao), empresa: cotacao.cotacao.fetch('empresa'))
   rescue *FALHAS => e
@@ -51,11 +51,11 @@ module Autonomia::Agents::Tools::Native::SeguroGarantia::CotacaoNoTurno
   end
 
   def resumo(cotacao, conversation)
+    emissao = emissao_da(cotacao)
+    # O que vale é o que foi à emissão, e não uma cotação da mesma garantia feita depois.
+    cotacao = emissao.cotacao if emissao&.cotacao
     return em_analise(cotacao) if cotacao.cotacao['pendente']
 
-    emissao = emissao_da(cotacao)
-    # O que vale é o que foi emitido, e não uma cotação da mesma garantia feita depois.
-    cotacao = emissao.cotacao if emissao&.estado == Emissao::EMITIDA && emissao.cotacao
     fuso = Crm::Timezone::Resolver.new(account: conversation.account).zone_or_default
     SeguroGarantia::ResumoDaGarantia.da_cotacao(cotacao, fuso)
                                     .merge(vencida: cotacao.vencida?, minuta_enviada: SeguroGarantia::EntregaDaMinuta.saiu?(cotacao),
@@ -71,7 +71,12 @@ module Autonomia::Agents::Tools::Native::SeguroGarantia::CotacaoNoTurno
   def situacao(emissao)
     return if emissao.nil?
 
-    emissao.estado == Emissao::EMITIDA ? { situacao: 'emitida', certificado: emissao.certificado } : { situacao: 'em_conferencia' }
+    return { situacao: 'em_conferencia' } unless emissao.estado == Emissao::EMITIDA
+
+    saidas = emissao.saidas
+    chegaram = saidas.select { |_documento, estado| estado == :saiu }.keys
+    { situacao: 'emitida', certificado: emissao.certificado, apolice_na_conversa: chegaram.include?(Emissao::APOLICE),
+      boletos_na_conversa: chegaram - [Emissao::APOLICE], equipe_vai_mandar: (true if saidas.value?(:com_a_equipe)) }.compact
   end
 
   # Só a desta conversa: a mesma garantia emitida noutra não é contada a quem fala nesta. Em `preparando`, nada foi emitido.

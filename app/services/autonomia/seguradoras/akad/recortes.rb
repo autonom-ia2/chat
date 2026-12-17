@@ -2,6 +2,8 @@
 # comissão da corretora, e a lista de empresas traz e-mail, telefone e as empresas de outras pessoas: nada disso passa
 # daqui. Resposta sem a forma esperada é `INDISPONIVEL`.
 module Autonomia::Seguradoras::Akad::Recortes
+  # A cotação que virou apólice, na lista do portal.
+  EMITIDA = 5
   PENDENCIAS = %w[requiredModerations moderationReasons validationErrors].freeze
 
   module_function
@@ -87,6 +89,16 @@ module Autonomia::Seguradoras::Akad::Recortes
     return numero if numero.is_a?(String) && numero.present?
 
     raise Autonomia::Seguradoras::Akad::Erro.new(Autonomia::Seguradoras::Akad::Codigos::INDISPONIVEL, pode_ter_feito: true)
+  end
+
+  # A lista de cotações vem solta ou dentro de `data`.
+  def lista(corpo)
+    itens = corpo.is_a?(Hash) ? corpo['data'] : corpo
+    itens.is_a?(Array) ? itens.grep(Hash) : indisponivel!
+  end
+
+  def certificado_emitido(cotacao)
+    cotacao['certificateNumber'].presence&.to_s if cotacao['status'].to_i == EMITIDA
   end
 
   # -> a apólice do certificado, ou nil. O número e o arquivo chegam depois da emissão: até lá vêm nulos.
