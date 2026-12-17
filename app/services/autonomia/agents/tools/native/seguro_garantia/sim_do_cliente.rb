@@ -16,10 +16,10 @@ class Autonomia::Agents::Tools::Native::SeguroGarantia::SimDoCliente
     @delivery.na_ligacao? || ultima_lida.to_i > marcos.max
   end
 
-  # O "sim" veio depois de a minuta ter tempo de chegar? Vale para todas as que ele mandou desde a nossa última fala: com "sim" e
-  # "obrigado" lidos juntos, o aceite é o da primeira.
+  # O "sim" veio depois de a minuta ter tempo de chegar? Vale para todas as que o modelo leu juntas: com "sim" e "obrigado", o
+  # aceite é o da primeira.
   def depois_de_chegar?(minuta)
-    @delivery.na_ligacao? || seguidas.where(created_at: ...(minuta.created_at + CHEGADA)).none?
+    @delivery.na_ligacao? || rajada(minuta).none? { |mensagem| mensagem.created_at < minuta.created_at + CHEGADA }
   end
 
   def ultima_mensagem
@@ -46,9 +46,10 @@ class Autonomia::Agents::Tools::Native::SeguroGarantia::SimDoCliente
     [origem, *@delivery.lidas_no_turno].compact.max
   end
 
-  def seguidas
-    nossa = @delivery.conversation.messages.where(private: false, message_type: :outgoing, id: ...ultima_lida).maximum(:id)
-    recebidas.where(id: (nossa.to_i + 1)..ultima_lida)
+  # As mensagens do cliente depois da minuta, pela mesma regra com que o turno as junta para o modelo.
+  def rajada(minuta)
+    trocadas = @delivery.conversation.messages.where(private: false, message_type: %i[incoming outgoing], id: (minuta.id + 1)..ultima_lida)
+    ::Autonomia::Agents::Operate::RajadaDoCliente.mensagens(::Crm::Ai::Ligacoes.sem_cartoes(trocadas).reorder(:id).to_a)
   end
 
   def origem
