@@ -6,9 +6,10 @@
 # número, conta o nome todo.
 module Autonomia::Agents::Tools::Native::SeguroGarantia::OutraGarantia
   # Não dizem qual é a garantia.
-  COMUNS = %w[DE DO DA DOS DAS EM NA NO AO OS AS UM UMA COM PARA LOTE LOTES ITEM ITENS GRUPO].freeze
+  COMUNS = %w[DE DO DA DOS DAS EM NA NO AO OS AS OU UM UMA COM PARA LOTE LOTES ITEM ITENS GRUPO].freeze
   # Antes do número, só o anunciam: "UBS nº 01" é "UBS 01".
   NUMERAIS = %w[N NO NUM NUMERO].freeze
+  LIGACAO = %w[A E O].freeze
 
   module_function
 
@@ -40,9 +41,10 @@ module Autonomia::Agents::Tools::Native::SeguroGarantia::OutraGarantia
     [*pedacos, nil].each_cons(2).filter_map { |pedaco, depois| pedaco unless NUMERAIS.include?(pedaco) && numero?(depois) }
   end
 
-  # O "E" entre dois números é o de "1 e 2".
+  # "A", "E" e "O" só são nome encostados num número só ("lote 1 A"): em "1 e 2" e "pintura e reforma" ligam as palavras. Na dúvida, fora da
+  # chave: nome diferente com a mesma chave vai à equipe, e chave diferente para o mesmo lote deixaria emitir duas vezes.
   def solta?(antes, pedaco, depois)
-    COMUNS.include?(pedaco) || (pedaco == 'E' && numero?(antes) && numero?(depois))
+    COMUNS.include?(pedaco) || (LIGACAO.include?(pedaco) && numero?(antes) == numero?(depois))
   end
 
   def numero?(pedaco)
