@@ -49,6 +49,8 @@ RSpec.describe Conversations::MessageSummary do
 
   describe '#unread_count' do
     it 'counts the incoming messages created after the agent last saw the conversation' do
+      # #3982: the reply marks the conversation as seen up to the start of its own second (ConversaCanal::VistaAoResponder).
+      freeze_time
       create_message(:incoming, created_at: 2.hours.ago)
       create_message(:incoming)
       create_message(:outgoing)
