@@ -134,7 +134,35 @@ RSpec.describe Autonomia::Agents::Tools::Native::CotarSeguroGarantia do
 
       antiga, nova = cotacoes.order(:id).to_a
       expect([antiga, nova].map(&:vencida?)).to eq([true, false])
-      expect(nova.cotacao['chave_anterior']).to eq(antiga.chave_da_garantia)
+      expect(nova.cotacao).to include('chave_anterior' => antiga.chave_da_garantia, 'garantia' => include('numero_trocado' => true))
+
+      # O processo caiu antes de aposentar a antiga: a repetição do mesmo pedido termina o serviço.
+      antiga.update!(expira_em: 1.day.from_now)
+      expect(cotar(contrato.merge('numero_do_documento' => 'Contrato 57/2026', 'numero_anterior' => contrato['numero_do_documento']),
+                   entrega: novo_turno)).to include('emissao' => 'precisa_da_equipe')
+      expect(antiga.reload).to be_vencida
+
+      # Refeita com outro valor e sem o número de antes, continua com a equipe.
+      cotar(contrato.merge('numero_do_documento' => 'Contrato 57/2026', 'valor_da_garantia' => 11_000), entrega: novo_turno)
+      expect(cotacoes.order(:id).last.cotacao['garantia']).to include('numero_trocado' => true)
+    end
+
+    it 'a multa que chega junto com o número do contrato aposenta também a minuta do número de antes', :aggregate_failures do
+      contrato = licitacao(modalidade: 'executante', tipo_de_contrato: 'servico', cobertura_trabalhista: false)
+      stub_akad
+      stub_orgao(codigo_natureza_juridica: 2062)
+      cotar(contrato)
+
+      definitivo = contrato.merge('numero_do_documento' => 'Contrato 57/2026', 'numero_anterior' => contrato['numero_do_documento'],
+                                  'cobertura_de_multas' => true)
+      expect(cotar(definitivo)).to eq(described_class::TEXTO_DA_MULTA)
+      expect(cotacoes.sole).to be_vencida
+    end
+
+    it 'campos novos ausentes não mudam a chave do pedido feita antes deles' do
+      canonico = Autonomia::Agents::Tools::Native::SeguroGarantia::PedidoDeGarantia.new(licitacao).canonico
+
+      expect(canonico.keys).not_to include('cobertura_de_multas', 'exigencia_a_conferir', 'supostos', 'numero_anterior')
     end
 
     it 'na licitação, outro número é outro edital: a minuta de antes continua valendo', :aggregate_failures do
@@ -157,11 +185,17 @@ RSpec.describe Autonomia::Agents::Tools::Native::CotarSeguroGarantia do
       expect(cotacoes.order(:id).last.cotacao['garantia']).to include('exigencia' => true)
     end
 
-    it 'o que o cliente não soube fica guardado para virar pergunta antes de emitir; o que não se supõe é ignorado', :aggregate_failures do
+    it 'o que o cliente não soube fica guardado, com o valor usado, até a emissão; o que nunca se supõe volta para perguntar', :aggregate_failures do
       stub_akad
+      expect(cotar(licitacao(supostos: %w[inicio cnpj_da_empresa]))).to include('cnpj_da_empresa').and(be_a(String))
+      expect(cotacoes.count).to eq(0)
 
-      expect(cotar(licitacao(supostos: %w[inicio cnpj_da_empresa]))).to include('supostos' => %w[inicio])
-      expect(cotacoes.sole.cotacao['garantia']).to include('supostos' => %w[inicio])
+      cotar
+      expect(cotar(licitacao(supostos: %w[inicio]), entrega: novo_turno)).to include('supostos' => { 'inicio' => '2026-12-20' })
+      expect(cotacoes.count).to eq(2)
+
+      cotar(licitacao(valor_da_garantia: 11_000), entrega: novo_turno)
+      expect(cotacoes.order(:id).last.cotacao['garantia']).to include('supostos' => { 'inicio' => '2026-12-20' })
     end
 
     it 'o fim antes do início não se esconde atrás dos dias a mais' do

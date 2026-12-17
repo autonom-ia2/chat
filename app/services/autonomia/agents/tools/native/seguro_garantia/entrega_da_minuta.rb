@@ -33,6 +33,8 @@ class Autonomia::Agents::Tools::Native::SeguroGarantia::EntregaDaMinuta
       cotacao = cotacao_do(cartao, conversation)
       return 'cotacao_sumiu' if cotacao.nil?
       return 'cotacao_trocada' unless Cotacao.vigentes_da_conversa(conversation.id, cotacao.autonomia_agent_id).include?(cotacao)
+      # Vencida ou aposentada depois de marcada: o cliente conferiria um rascunho que não emite mais.
+      return 'cotacao_vencida' if cotacao.vencida?
 
       'pdf_sumiu' unless ActiveStorage::Blob.exists?(id: cotacao.cotacao['minuta'])
     end

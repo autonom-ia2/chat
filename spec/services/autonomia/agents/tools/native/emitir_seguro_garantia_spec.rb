@@ -301,21 +301,34 @@ RSpec.describe Autonomia::Agents::Tools::Native::EmitirSeguroGarantia do
   end
 
   # #3984: o que o cliente não soube dizer, o agente supôs; o "sim" ao resumo não basta.
-  it 'cotação com dado suposto: só emite com cada um confirmado', :aggregate_failures do
+  it 'cotação com dado suposto: só emite com cada um confirmado, num sim depois da pergunta', :aggregate_failures do
     pedidos = stub_akad
-    minuta_na_conversa(cotacao_de_garantia(conversa, agente, garantia: { supostos: %w[inicio] }))
+    minuta_na_conversa(cotacao_de_garantia(conversa, agente, garantia: { supostos: { 'inicio' => '2026-12-20' } }))
+    turno = turno_do_sim(conversa)
 
-    expect(emitir).to eq(format(described_class::TEXTO_SUPOSTOS, supostos: 'inicio'))
+    expect(emitir(turno: turno)).to eq(format(described_class::TEXTO_SUPOSTOS, supostos: 'inicio: 2026-12-20'))
+    expect(emitir(turno: turno, supostos_confirmados: true)).to eq(format(described_class::TEXTO_SUPOSTOS, supostos: 'inicio: 2026-12-20'))
     expect(pedidos[:login]).not_to have_been_requested
+
     expect(emitir(supostos_confirmados: true)).to include('situacao' => 'emitida')
+    expect(emissoes.sole.aceite).to include('supostos' => { 'inicio' => '2026-12-20' })
+  end
+
+  it 'com a equipe e dado suposto: vai para a equipe, sem pedir a confirmação à toa' do
+    stub_akad
+    cotacao_de_garantia(conversa, agente, garantia: { exigencia: true, supostos: { 'inicio' => '2026-12-20' } })
+
+    expect(emitir).to eq(described_class::TEXTO_DA_EQUIPE)
   end
 
   it 'a minuta trocada por outra, que nunca chegou ao cliente, não sai: a emissão diz que venceu', :aggregate_failures do
-    stub_akad
+    pedidos = stub_akad
     cotacao_de_garantia(conversa, agente, expira_em: 1.minute.ago)
+    turno = turno_do_sim(conversa)
 
-    expect(emitir).to eq(described_class::TEXTO_VENCIDA)
-    expect(conversa.messages.where("content_attributes ->> 'autonomia_minuta_garantia' IS NOT NULL")).to be_empty
+    expect(emitir(turno: turno)).to eq(described_class::TEXTO_VENCIDA)
+    expect(turno.cartoes).to be_empty
+    expect(pedidos[:proposta]).not_to have_been_requested
   end
 
   it 'o preço mudou na proposta: não emite, e a cotação antiga não volta como repetida', :aggregate_failures do

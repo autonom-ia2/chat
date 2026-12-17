@@ -22,9 +22,13 @@ class Autonomia::Agents::Tools::Native::SeguroGarantia::CotacaoDaGarantia
 
   # A cotação deste mesmo pedido nesta conversa, ainda na validade. Só serve a mais nova desta garantia: quem mudou um dado e
   # voltou atrás precisa de outra, porque a emissão só aceita a última.
+  # Aposenta a minuta do número de antes também aqui: se o processo caiu entre gravar a nova e aposentar a antiga, a repetição termina.
   def repetida
     ultima = Cotacao.where(conversation_id: @conversa.id, autonomia_agent_id: @agent.id, chave_da_garantia: chave_da_garantia).order(:id).last
-    ultima if ultima && ultima.chave_do_pedido == chave && !ultima.vencida?
+    return unless ultima && ultima.chave_do_pedido == chave && !ultima.vencida?
+
+    aposentar_a_anterior
+    ultima
   end
 
   # -> a cotação guardada, ou nil quando outra chamada está cotando este mesmo pedido agora.
@@ -62,19 +66,30 @@ class Autonomia::Agents::Tools::Native::SeguroGarantia::CotacaoDaGarantia
   def guardar(recorte, para_emitir, quem_pede, contragarantia)
     garantia = @pedido.garantia.slice(*DA_GARANTIA).transform_values(&:to_s)
                       .merge('contragarantia' => contragarantia, 'pessoa' => @pedido.pessoa?, 'estendida' => @pedido.estendida?,
-                             'exigencia' => exigencia?, 'supostos' => @pedido.supostos.presence).compact
+                             'exigencia' => herdada?('exigencia') || @pedido.garantia['exigencia_a_conferir'].present?,
+                             'numero_trocado' => (true if chave_anterior || herdada?('numero_trocado')),
+                             'supostos' => supostos.presence).compact
     Cotacao.create!(account_id: @conversa.account_id, conversation: @conversa, agent: @agent, chave_do_pedido: chave,
                     chave_da_garantia: chave_da_garantia,
                     cotacao: recorte.merge('garantia' => garantia, 'chave_anterior' => chave_anterior).compact,
                     expira_em: vencimento(recorte['vale_ate']), dados_pessoais: { 'para_emitir' => para_emitir, 'quem_pede' => quem_pede })
   end
 
-  # A exigência que a equipe confere não some na cotação refeita com outro valor ou com o número do contrato: só a equipe a resolve.
-  def exigencia?
-    return true if @pedido.garantia['exigencia_a_conferir'].present?
+  # As cotações de antes desta garantia nesta conversa, com o número de agora ou o de antes. O que elas marcaram não some na cotação
+  # refeita com outro valor: a exigência e o número trocado só a equipe resolve, e o suposto só o cliente confirma, ao emitir.
+  def de_antes
+    @de_antes ||= Cotacao.where(conversation_id: @conversa.id, autonomia_agent_id: @agent.id,
+                                chave_da_garantia: [chave_da_garantia, chave_anterior].compact).to_a
+  end
 
-    Cotacao.where(conversation_id: @conversa.id, autonomia_agent_id: @agent.id, chave_da_garantia: [chave_da_garantia, chave_anterior].compact)
-           .exists?(["cotacao -> 'garantia' ->> 'exigencia' = 'true'"])
+  def herdada?(marca)
+    de_antes.any? { |cotacao| cotacao.cotacao.dig('garantia', marca) == true }
+  end
+
+  # Com o valor de agora: o campo suposto antes continua a confirmar, mesmo que o modelo não o repita.
+  def supostos
+    antes = de_antes.flat_map { |cotacao| cotacao.cotacao.dig('garantia', 'supostos').to_h.keys }
+    antes.index_with { |campo| @pedido.garantia[campo].to_s }.merge(@pedido.supostos)
   end
 
   # Roda de novo a cada chamada: se o processo cair entre gravar a nova e aposentar a de antes, a repetição termina o serviço.
@@ -82,7 +97,8 @@ class Autonomia::Agents::Tools::Native::SeguroGarantia::CotacaoDaGarantia
     aposentar(chave_anterior) if chave_anterior
   end
 
-  # A emissão confere também esta chave: a garantia com o número provisório pode já ter saído, noutra conversa.
+  # O número trocou depois da cotação: a garantia com o número de antes pode ter saído noutra conversa, e só a equipe confere no
+  # portal. A emissão desta fica com ela (`numero_trocado`).
   def chave_anterior
     return @chave_anterior if defined?(@chave_anterior)
 

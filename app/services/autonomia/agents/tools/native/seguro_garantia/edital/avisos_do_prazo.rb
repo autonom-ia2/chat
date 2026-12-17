@@ -8,8 +8,6 @@ module Autonomia::Agents::Tools::Native::SeguroGarantia::Edital::AvisosDoPrazo
   DATA_A_CONFIRMAR = 'Não achei no texto %<data>s: confirme com o cliente antes de usar.'.freeze
   SO_EXECUCAO = 'O documento traz só o prazo de execução, e a garantia acompanha a vigência do contrato, que costuma ser maior: pergunte a ' \
                 'vigência ao cliente.'.freeze
-  # Só para comparar prazos de unidades diferentes; a conta da data é do `Edital::Prazo`.
-  DIAS_POR = { 'dias' => 1, 'dias_uteis' => 1.4, 'meses' => 30, 'anos' => 365 }.freeze
   # As datas que entram na conta da data final da garantia (`Edital::Prazo`).
   DATAS = { 'inicio' => 'o início do contrato', 'fim' => 'o fim do contrato', 'data_do_documento' => 'a data do documento',
             'entrega_ate' => 'a entrega da proposta' }.freeze
@@ -40,9 +38,30 @@ module Autonomia::Agents::Tools::Native::SeguroGarantia::Edital::AvisosDoPrazo
     prazos.reject { |prazo| prazo['so_execucao'] }.presence || prazos
   end
 
-  # Partes que discordam: a conta usa o mais longo, que cobre os dois, e o aviso de que discordam continua indo ao cliente.
-  def mais_longo(prazos)
-    prazos.max_by { |prazo| prazo['quantidade'].to_i * DIAS_POR.fetch(prazo['unidade'], 0) }
+  # Partes que discordam: a conta usa o que acaba mais tarde, contado do mesmo dia, e o aviso de que discordam continua indo ao
+  # cliente, com os dois (`prazos_do_contrato`). Dia útil conta como 7 por 5: só para comparar.
+  def mais_longo(prazos, data_do_documento)
+    partida = partida_da_comparacao(data_do_documento)
+    prazos.max_by do |prazo|
+      quantidade = prazo['quantidade'].to_i
+      case prazo['unidade']
+      when 'meses' then partida >> quantidade
+      when 'anos' then partida >> (quantidade * 12)
+      when 'dias_uteis' then partida + (quantidade * 7 / 5.0).ceil
+      else partida + quantidade
+      end
+    end
+  end
+
+  def partida_da_comparacao(data)
+    Date.iso8601(data.to_s.first(10))
+  rescue Date::Error
+    Date.current
+  end
+
+  def prazos_que_valem
+    lista = do_contrato.map { |prazo| prazo.slice('quantidade', 'unidade', 'trecho') }.uniq { |prazo| prazo.values_at('quantidade', 'unidade') }
+    lista if lista.many?
   end
 
   def prazos_que_discordam

@@ -2,6 +2,8 @@
 # nada de fora. Texto vazio vale como ausente. Nada aqui interpreta o que o cliente escreveu: o modelo preenche campos, e o
 # servidor confere contra listas, datas e números.
 class Autonomia::Agents::Tools::Native::SeguroGarantia::PedidoDeGarantia
+  include Autonomia::Agents::Tools::Native::SeguroGarantia::SupostosDoPedido
+
   SeguroGarantia = Autonomia::Agents::Tools::Native::SeguroGarantia
   Parametro = Autonomia::FerramentasProntas::Parametro
   Cpf = Autonomia::FerramentasProntas::Fontes::Cpf
@@ -24,10 +26,8 @@ class Autonomia::Agents::Tools::Native::SeguroGarantia::PedidoDeGarantia
   DE_TODAS = %w[cnpj_da_empresa documento_de_quem_pede numero_do_documento valor_da_garantia inicio].freeze
   OPCIONAIS = %w[outra_garantia exigencia_a_conferir].freeze
   OPCIONAIS_DO_CONTRATO = [*OPCIONAIS, 'cobertura_de_multas'].freeze
-  # Só o true muda o pedido: fora dele, a chave fica a de antes deste campo (#3984), e a cotação já feita continua valendo.
-  SO_O_SIM = %w[exigencia_a_conferir].freeze
-  # O que o modelo pode supor quando o cliente não sabe (instrução, 4.4). Nunca o CNPJ, quem pede, o valor nem o número.
-  SUPOSICOES = %w[inicio fim data_do_documento cobertura_trabalhista recurso tipo_de_contrato].freeze
+  # Campos novos (#3984): só o true muda o pedido. Nulos, ficam fora da chave, e a cotação feita antes deles continua valendo.
+  SO_O_SIM = %w[exigencia_a_conferir cobertura_de_multas].freeze
   DE_CADA = {
     'licitante' => %w[valor_do_documento data_do_documento objeto fim],
     'executante' => %w[valor_do_documento data_do_documento objeto tipo_de_contrato cobertura_trabalhista fim],
@@ -60,7 +60,7 @@ class Autonomia::Agents::Tools::Native::SeguroGarantia::PedidoDeGarantia
     faltam = exigidos.select { |campo| garantia_lida[campo].nil? }
     faltam << 'fim' if periodo_invertido?
     faltam << 'documento_de_quem_pede' if mesma_empresa?
-    faltam
+    faltam + supostos_proibidos
   end
 
   # Passou do teto da seguradora sobre o valor do edital ou do contrato? Só com os dois valores.
@@ -89,9 +89,11 @@ class Autonomia::Agents::Tools::Native::SeguroGarantia::PedidoDeGarantia
     garantia['valor_da_garantia'] * (1 + acrescimo)
   end
 
-  # O que muda a cotação, para o mesmo pedido não cotar de novo.
+  # O que muda a cotação, para o mesmo pedido não cotar de novo. Os supostos e o número de antes também: a cotação repetida sem eles
+  # emitiria sem a pergunta, ou sem ir para a equipe. Ausentes, ficam fora, como antes deles.
   def canonico
-    garantia.reject { |campo, valor| SO_O_SIM.include?(campo) && valor.nil? }.transform_values(&:to_s)
+    marcas = { 'supostos' => supostos.keys.sort.join(',').presence, 'numero_anterior' => (texto('numero_anterior') if identidade_anterior) }
+    garantia.reject { |campo, valor| SO_O_SIM.include?(campo) && valor.nil? }.transform_values(&:to_s).merge(marcas.compact)
   end
 
   # O que faz duas cotações serem a MESMA garantia, mesmo com preço, prazo ou valor diferentes.
@@ -106,11 +108,6 @@ class Autonomia::Agents::Tools::Native::SeguroGarantia::PedidoDeGarantia
   def identidade_anterior
     anterior = texto('numero_anterior')
     identidade.merge('numero' => numero_comparavel(anterior)) if anterior && modalidade == 'executante'
-  end
-
-  # Os dados que o cliente não soube dizer e o modelo supôs: antes de emitir, viram pergunta.
-  def supostos
-    Array(@params['supostos']).map { |campo| campo.to_s.strip } & SUPOSICOES & da_modalidade
   end
 
   # O que vai escrito na apólice. Dois lotes do mesmo edital podem ter todos os outros dados iguais: o lote precisa estar no objeto,

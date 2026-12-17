@@ -156,7 +156,7 @@ class Autonomia::Agents::Tools::Native::CotarSeguroGarantia < Autonomia::Agents:
   # A emissão que vai precisar da equipe é dita já aqui, para o agente não pedir o "sim" à toa.
   def avisos(feita)
     garantia = feita.cotacao['garantia']
-    { emissao: ('precisa_da_equipe' if garantia.values_at('contragarantia', 'pessoa', 'exigencia').any?),
+    { emissao: ('precisa_da_equipe' if garantia.values_at(*SeguroGarantia::ResumoDaGarantia::COM_A_EQUIPE).any?),
       prazo_minimo_de_90_dias: (true if garantia['estendida']) }
   end
 

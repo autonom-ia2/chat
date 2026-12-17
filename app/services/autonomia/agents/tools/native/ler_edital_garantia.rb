@@ -161,7 +161,7 @@ class Autonomia::Agents::Tools::Native::LerEditalGarantia < Autonomia::Agents::T
 
   # Por conta: a leitura foi paga com a chave dela.
   def chave(documento)
-    "autonomia:garantia:edital:v2:#{account.id}:#{documento}"
+    "autonomia:garantia:edital:v3:#{account.id}:#{documento}"
   end
 
   # Os PDFs do cliente nesta conversa, do mais novo ao mais antigo. A mensagem que ele apagou guarda o anexo, e fica de fora.

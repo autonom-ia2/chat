@@ -63,17 +63,8 @@ class Autonomia::Agents::Tools::Native::SeguroGarantia::Emissao
   # A garantia que já tem emissão (desta cotação ou de outra) responde antes da validade: emitida ontem, a cotação já venceu.
   def ja_existente
     da_garantia.where(estado: Registro::PREPARANDO, tentada_em: ...EM_CURSO.ago).delete_all
-    registro = da_garantia.first || da_anterior
+    registro = da_garantia.first
     registro && da_linha(registro)
-  end
-
-  # A mesma garantia cotada antes com o número provisório (`chave_anterior`): a emissão dela, saída ou em dúvida, vale para esta.
-  def da_anterior
-    anterior = @cotacao.cotacao['chave_anterior']
-    return if anterior.blank?
-
-    Registro.where(account_id: @cotacao.account_id, chave_da_garantia: anterior).to_a
-            .find { |registro| registro.estado != Registro::PREPARANDO || registro.em_curso?(EM_CURSO) }
   end
 
   def impedimento(parcelas)

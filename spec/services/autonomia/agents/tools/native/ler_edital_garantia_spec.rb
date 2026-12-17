@@ -475,13 +475,21 @@ RSpec.describe Autonomia::Agents::Tools::Native::LerEditalGarantia do
       expect(resposta['outros_contratantes']).to eq([{ 'nome' => 'Agro Modelo S.A.', 'documento' => AkadGarantia::EMPRESA }, { 'nome' => 'Filial' }])
     end
 
-    it '"1 200 dias" é um número só: o trecho "200 dias" não confere' do
+    it '"1 200 dias" é um número só: nem o trecho cortado nem a frase inteira conferem 200', :aggregate_failures do
+      frase = 'A vigência será de 1 200 dias contados da assinatura do contrato.'
       prazo = { 'quantidade' => 200, 'unidade' => 'dias', 'conta_de' => 'assinatura', 'so_execucao' => false,
                 'trecho' => '200 dias contados da assinatura do contrato' }
 
-      resposta = ler_o_contrato(contrato.merge('prazo_do_contrato' => prazo), 'A vigência será de 1 200 dias contados da assinatura do contrato.')
+      expect(ler_o_contrato(contrato.merge('prazo_do_contrato' => prazo), frase)['prazo_do_contrato']).to include('conferido' => false)
+      expect(ler_o_contrato(contrato.merge('prazo_do_contrato' => prazo.merge('trecho' => frase)), frase)['prazo_do_contrato'])
+        .to include('conferido' => false)
+    end
 
-      expect(resposta['prazo_do_contrato']).to include('conferido' => false)
+    it 'o fim lido antes do início não some na soma do tempo a mais' do
+      resposta = ler_o_contrato(contrato.merge('inicio' => '2026-02-01', 'fim' => '2026-01-31'))
+
+      expect(resposta['garantias'].sole)
+        .to include('falta_para_a_data_final' => format(described_class::Edital::Prazo::FIM_ANTES_DO_INICIO, fim: '31/01/2026', inicio: '01/02/2026'))
     end
 
     it 'o início que o cliente disse não apaga o aviso do fim que não está no texto, se a conta ainda usa esse fim', :aggregate_failures do
@@ -499,7 +507,18 @@ RSpec.describe Autonomia::Agents::Tools::Native::LerEditalGarantia do
       cliente_manda(pdf(capa + datas, vigencia + exigencia))
 
       expect(ler['prazo_do_contrato']).to include('quantidade' => 18)
+      expect(ler['prazos_do_contrato'].pluck('quantidade')).to contain_exactly(12, 18)
       expect(ler['observacao']).to include(described_class::Edital::AvisosDoPrazo::PRAZO_DO_CONTRATO)
+    end
+
+    it 'três meses e 91 dias: vale o que acaba mais tarde pelo calendário, não pela média' do
+      stub_const("#{described_class::Edital::Leitura}::PARTE", 100)
+      meses = contrato['prazo_do_contrato'].merge('quantidade' => 3)
+      modelo_le(contrato.merge('data_do_documento' => '2027-03-01', 'prazo_do_contrato' => meses),
+                contrato.merge('data_do_documento' => '2027-03-01', 'prazo_do_contrato' => meses.merge('quantidade' => 91, 'unidade' => 'dias')))
+      cliente_manda(pdf(capa + datas, vigencia + exigencia))
+
+      expect(ler['prazo_do_contrato']).to include('quantidade' => 3, 'unidade' => 'meses')
     end
 
     it 'a frase que acaba em número, com o número da cláusula seguinte logo depois, confere' do

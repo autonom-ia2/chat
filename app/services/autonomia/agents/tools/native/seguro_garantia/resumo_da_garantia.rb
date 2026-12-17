@@ -2,6 +2,8 @@
 # datas já escritos como vão ao cliente. Nunca CPF, endereço, limite da empresa nem comissão.
 module Autonomia::Agents::Tools::Native::SeguroGarantia::ResumoDaGarantia
   Dinheiro = Autonomia::Agents::Tools::Native::SeguroViagem::Dinheiro
+  # O que, na cotação, já diz que a emissão não sai por aqui.
+  COM_A_EQUIPE = %w[contragarantia pessoa exigencia numero_trocado].freeze
 
   module_function
 
@@ -18,7 +20,7 @@ module Autonomia::Agents::Tools::Native::SeguroGarantia::ResumoDaGarantia
 
   # O que a emissão vai pedir além do "sim": a equipe, ou a confirmação do que o cliente não soube (#3984).
   def pendencias(garantia)
-    { emissao_com_a_equipe: (true if garantia.values_at('contragarantia', 'pessoa', 'exigencia').any?),
+    { emissao_com_a_equipe: (true if garantia.values_at(*COM_A_EQUIPE).any?),
       supostos: garantia['supostos'].presence }.compact
   end
 

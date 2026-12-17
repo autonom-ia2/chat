@@ -39,9 +39,19 @@ class Autonomia::Agents::Tools::Native::SeguroGarantia::Edital::NoTexto
     end
   end
 
-  # A frase traz a quantidade do prazo?
+  # A frase traz a quantidade do prazo? "1 200 dias" é 1200, não 200; "2021. 22." são dois.
   def quantidade?(item)
-    item['trecho'].to_s.tr('^0-9', ' ').split.map(&:to_i).include?(item['quantidade'])
+    numeros_da_frase(item['trecho']).include?(item['quantidade'])
+  end
+
+  def numeros_da_frase(frase)
+    emenda = false
+    frase.to_s.split.each_with_object([]) do |palavra, numeros|
+      partes = palavra.tr('^0-9', ' ').split
+      numeros[-1] += partes.shift if emenda && palavra.first.between?('0', '9') && partes.any?
+      numeros.concat(partes)
+      emenda = palavra.last.to_s.between?('0', '9')
+    end.map(&:to_i)
   end
 
   # O valor está escrito em reais em alguma página? Sem valor, não há o que conferir.

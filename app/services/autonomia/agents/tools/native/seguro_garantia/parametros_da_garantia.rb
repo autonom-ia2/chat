@@ -20,8 +20,9 @@ module Autonomia::Agents::Tools::Native::SeguroGarantia::ParametrosDaGarantia
     opcional('cep_de_quem_pede', 'string', 'Só quando quem moveu a ação é uma pessoa: o CEP dela, que está na petição inicial.'),
     opcional('numero_de_quem_pede', 'string', 'Só quando quem moveu a ação é uma pessoa: o número da casa dela; sem número, "SN".'),
     opcional('numero_do_documento', 'string', 'O número do edital, do contrato ou do processo.'),
-    opcional('numero_anterior', 'string', 'Só quando esta mesma garantia já foi cotada com outro número (o da licitação) e agora saiu o ' \
-                                          'certo (o do contrato): o número usado antes. Aquela minuta deixa de valer. Senão, null.'),
+    opcional('numero_anterior', 'string', 'Só no executante, quando esta mesma garantia já foi cotada com outro número (o da licitação ' \
+                                          'ou do processo) e agora saiu o do contrato: o número usado antes. Aquela minuta deixa de ' \
+                                          'valer, e a emissão fica com a equipe. Senão, null.'),
     opcional('valor_do_documento', 'number', 'Licitação: o valor estimado no edital. Contrato: o valor do contrato.'),
     opcional('data_do_documento', 'string', 'AAAA-MM-DD. Licitação: a publicação do edital. Contrato: a data dele; ainda sem ' \
                                             'assinatura, a do ofício, da homologação ou, sem nenhuma, a do dia em que o contrato começa.'),
@@ -44,8 +45,9 @@ module Autonomia::Agents::Tools::Native::SeguroGarantia::ParametrosDaGarantia
                                               'conta é da ferramenta. Em dias úteis, null: pergunte a data final da garantia. Com ' \
                                               'garantia_ate da leitura: null.'),
     opcional('supostos', 'array', 'Os campos que o cliente não soube dizer e você supôs pela 4.4 da instrução: ' \
-                                  "#{PedidoDeGarantia::SUPOSICOES.join(', ')}. Antes de emitir, cada um vira pergunta. O que ele disse ou " \
-                                  'o documento traz não entra. Senão, null.',
+                                  "#{PedidoDeGarantia::SUPOSICOES.join(', ')}; no recursal, também valor_da_garantia. Entra também a " \
+                                  'data do documento ou o prazo que você escolheu porque ele não soube qual vale. O que ele disse não ' \
+                                  'entra. Antes de emitir, cada um vira pergunta. Senão, null.',
              items: 'string'),
     opcional('recurso', 'string', 'Só no recursal: qual é o recurso.', enum: PedidoDeGarantia::RECURSOS),
     opcional('tribunal', 'string', 'Só no recursal: o tribunal ou a vara, com a cidade e o estado.'),

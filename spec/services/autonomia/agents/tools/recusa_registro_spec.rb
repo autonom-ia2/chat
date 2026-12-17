@@ -1175,6 +1175,13 @@ onde=#{e[:onde]} motivo=#{motivo} faltando=#{campos} detalhe=#{Regexp.escape(e[:
           garantia_por(:EmitirSeguroGarantia, aceite_da_garantia(valor_garantido: 1))
         }
       },
+      'supostos_na_emissao.rb#supostos_abertos#1' => {
+        espera: { motivo: 'emissao_sem_confirmacao', slug: 'emitir_seguro_garantia' },
+        dispara: lambda {
+          cotacao_de_garantia(conversation, agent, garantia: { supostos: { 'inicio' => '2026-12-20' } })
+          garantia_por(:EmitirSeguroGarantia, aceite_da_garantia)
+        }
+      },
       'emitir_seguro_garantia.rb#cliente_escreveu#1' => {
         espera: { motivo: 'turno_superado', slug: 'emitir_seguro_garantia' },
         dispara: lambda {

@@ -18,6 +18,8 @@ class Autonomia::Agents::Tools::Native::SeguroGarantia::Edital::Prazo
   FALTA_A_DATA = 'a data final da garantia: o documento conta o prazo de outro jeito, descrito em validade'.freeze
   # Ela não pode acabar antes do contrato sem o cliente saber: com órgão público, a garantia vale pelo menos até o fim dele.
   ANTES_DO_FIM = 'a data final da garantia: pelo que o documento conta, ela acabaria em %<ate>s, antes do fim do contrato, em %<fim>s'.freeze
+  # O fim lido antes do início: somar o tempo a mais esconderia o erro, e a garantia sairia curta.
+  FIM_ANTES_DO_INICIO = 'até quando o contrato vale: o fim que achei (%<fim>s) vem antes do início (%<inicio>s)'.freeze
   # O aviso da leitura -> a data do cliente que o responde. O fim tem regra própria (`respondido?`).
   RESPONDEM = { 'prazo_do_contrato' => 'fim', 'inicio' => 'inicio', 'data_do_documento' => 'inicio', 'entrega_ate' => 'entrega' }.freeze
 
@@ -48,7 +50,7 @@ class Autonomia::Agents::Tools::Native::SeguroGarantia::Edital::Prazo
 
   def ate_o_fim(garantia, conta)
     ate = dia(conta['garantia_ate'])
-    return conta unless ate && fim && DO_CONTRATO.include?(garantia['para'])
+    return conta unless ate && fim && !fim_invertido? && DO_CONTRATO.include?(garantia['para'])
     return { 'falta_para_a_data_final' => format(ANTES_DO_FIM, ate: escrito(ate), fim: escrito(fim)) } if ate < fim
 
     fim_sem_conferir? ? conta.merge('conferido' => false) : conta
@@ -80,7 +82,7 @@ class Autonomia::Agents::Tools::Native::SeguroGarantia::Edital::Prazo
   # -> [a data de onde conta, o nome dela, o que perguntar sem ela]
   def de_onde_conta(para, prazo)
     case prazo ? prazo['conta_de'] : 'fim_do_contrato'
-    when 'fim_do_contrato' then [fim, 'fim do contrato', falta_para_o_fim]
+    when 'fim_do_contrato' then fim_invertido? ? [nil, nil, fim_antes_do_inicio] : [fim, 'fim do contrato', falta_para_o_fim]
     when 'inicio_do_contrato' then [inicio, 'início do contrato', falta_o_inicio]
     when ENTREGA then [entrega(para), 'entrega da proposta', FALTA_A_PROPOSTA]
     else [nil, nil, FALTA_A_DATA]
@@ -102,6 +104,14 @@ class Autonomia::Agents::Tools::Native::SeguroGarantia::Edital::Prazo
 
   def do_prazo
     somar(inicio, vigencia) if inicio && vigencia
+  end
+
+  def fim_invertido?
+    fim && inicio && fim <= inicio
+  end
+
+  def fim_antes_do_inicio
+    format(FIM_ANTES_DO_INICIO, fim: escrito(fim), inicio: escrito(inicio))
   end
 
   # O prazo só da execução acaba antes do contrato, e o do aditivo conta do fim anterior: com eles a garantia sairia curta.
