@@ -82,10 +82,11 @@ class Autonomia::Agents::Tools::Native::SeguroGarantia::Edital::Conferencia
   end
 
   # As que entram na conta dos lotes vêm primeiro: a que fica fora da resposta não seria conferida. Antes delas, uma das que dispensam
-  # o que outra exige (numa retificação, ela desfaz as outras) e uma das que não aceitam seguro, que impede a cotação.
+  # o que outra exige (numa retificação, ela desfaz as outras), uma das que não aceitam seguro, que impede a cotação, e uma dispensada.
   def garantias(lido)
     impede = todos('garantias').select { |item| item['aceita_seguro'] == false }
-    dispensas.first(1) | impede.first(1) | todos('garantias').partition { |item| do_lote?(item, lido) }.flatten(1)
+    livre = todos('garantias').reject { |item| item['exigida'] }
+    dispensas.first(1) | impede.first(1) | livre.first(1) | todos('garantias').partition { |item| do_lote?(item, lido) }.flatten(1)
   end
 
   # A garantia dispensada num ponto do documento e exigida em outro.
