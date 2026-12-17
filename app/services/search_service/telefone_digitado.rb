@@ -33,7 +33,8 @@ class SearchService::TelefoneDigitado
   # qualquer lugar. Número inteiro do Brasil vale também com e sem o nono dígito (#variantes).
   def condicao
     padrao = internacional? ? "+#{como_like}%" : "%#{como_like}%"
-    ['(contacts.phone_number LIKE ? OR contacts.phone_number IN (?))', padrao, variantes]
+    numero = Contact.arel_table[:phone_number]
+    numero.matches(padrao, nil, true).or(numero.in(variantes))
   end
 
   # 0 = o número é o digitado (com ou sem o nono dígito) ou termina nos dígitos digitados (quem digita "11 97862-2068"

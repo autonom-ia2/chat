@@ -45,6 +45,21 @@ RSpec.describe 'Busca da lista de conversas', type: :request do
     expect(response).to have_http_status(:success)
   end
 
+  it 'busca números no nome e identificador sem deixar de buscar no telefone' do
+    pelo_nome = create(:contact, account: account, name: '2390 - Cliente Exemplo')
+    pelo_telefone = create(:contact, account: account, name: 'Telefone Coincidente', phone_number: '+5511999923900')
+    pelo_identificador = create(:contact, account: account, name: 'Pessoa Sem Conversa', identifier: 'cliente-2390')
+    [pelo_nome, pelo_telefone].each { |pessoa| create(:conversation, account: account, inbox: inbox, contact: pessoa) }
+
+    get url, params: { q: '2390' }, headers: agent.create_new_auth_token, as: :json
+
+    expect(response).to have_http_status(:success)
+    payload = response.parsed_body['payload']
+    expect(payload['conversations'].pluck('meta').map { |meta| meta['sender']['id'] }).to contain_exactly(pelo_nome.id, pelo_telefone.id)
+    expect(payload['contacts'].pluck('id')).to eq([pelo_identificador.id])
+    expect(payload['parcial']).to be_empty
+  end
+
   it 'com um telefone que ninguém tem, oferece o número' do
     get url, params: { q: '21 99999-0000' }, headers: agent.create_new_auth_token, as: :json
     expect(response.parsed_body['payload']['telefone_novo']).to eq('+5521999990000')
