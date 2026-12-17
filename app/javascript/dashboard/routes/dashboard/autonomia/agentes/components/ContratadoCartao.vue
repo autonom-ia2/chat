@@ -44,7 +44,7 @@ const iconePreco = computed(() => iconeDoPreco(props.plano));
         data-marca
         :src="textos.marca"
         alt=""
-        class="rounded-xl size-12 shrink-0 ring-1 ring-n-weak"
+        class="rounded-xl size-12 shrink-0 outline outline-1 -outline-offset-1 outline-n-weak dark:outline-transparent"
       />
       <div class="flex flex-col min-w-0 gap-1">
         <h3 class="m-0 text-lg font-semibold leading-snug text-n-slate-12">
