@@ -301,7 +301,9 @@ RSpec.describe Autonomia::Agents::Tools::Native::CotarSeguroGarantia do
     end
 
     it 'o mesmo lote escrito de outro jeito é a mesma garantia' do
-      expect(chave(licitacao(outra_garantia: 'Lote 02'))).to eq(chave(licitacao(outra_garantia: 'lote 2')))
+      ['Lote 02', 'Lote nº 2', 'lote n. 2', 'LOTE N° 02', 'lote nº2'].each do |outro|
+        expect(chave(licitacao(outra_garantia: outro))).to eq(chave(licitacao(outra_garantia: 'lote 2'))), outro
+      end
     end
 
     it 'lotes com letra são garantias diferentes', :aggregate_failures do
@@ -312,9 +314,11 @@ RSpec.describe Autonomia::Agents::Tools::Native::CotarSeguroGarantia do
     it 'o lote vai escrito no objeto da apólice, uma vez só' do
       pedido = Autonomia::Agents::Tools::Native::SeguroGarantia::PedidoDeGarantia
 
-      objetos = [{}, { outra_garantia: 'lote 2' }, { outra_garantia: 'lote 2', objeto: 'Lote 2: pintura' }]
+      objetos = [{}, { outra_garantia: 'lote 2' }, { outra_garantia: 'lote 2', objeto: 'Lote 2: pintura' },
+                 { outra_garantia: 'lote 1', objeto: 'Pintura do lote 10' }, { outra_garantia: 'A' }]
                 .map { |troca| pedido.new(licitacao(**troca)).objeto }
-      expect(objetos).to eq(['Reforma da escola', 'lote 2: Reforma da escola', 'Lote 2: pintura'])
+      expect(objetos).to eq(['Reforma da escola', 'lote 2: Reforma da escola', 'Lote 2: pintura', 'lote 1: Pintura do lote 10',
+                             'A: Reforma da escola'])
     end
 
     it 'a outra garantia do mesmo documento é reconhecida como irmã da primeira' do
