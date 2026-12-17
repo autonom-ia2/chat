@@ -5153,7 +5153,7 @@
             "DUVIDAS": "Answers the customer's questions with the Akad policy terms",
             "COTA": "Reads the tender or the contract, checks the company by its CNPJ and quotes right away",
             "ESCOLHE": "Sends the draft as a PDF for the customer to check and fixes what they ask",
-            "PROPOSTA": "With the customer's yes, issues the policy and sends the payment slip. If the person who filed the lawsuit is an individual, your team issues it"
+            "PROPOSTA": "With the customer's yes, issues the policy and sends the payment slip. If Akad asks for one more signature, or if an individual filed the lawsuit, your team issues it"
           },
           "PRECISA_TITULO": "What you will need",
           "PRECISA": {
@@ -5208,7 +5208,7 @@
           },
           "INDISPONIVEL": {
             "TITULO": "Akad did not answer right now.",
-            "GARANTIA": "Akad did not get to check the login and the password, and nothing was stored. Wait a few minutes, type the password again and press Check access. If it keeps happening, contact Autonom.ia support."
+            "GARANTIA": "The login and the password could not be confirmed, and nothing was stored. Wait a few minutes, type the password again and press Check access. If it keeps happening, contact Autonom.ia support."
           },
           "PEDIDO_INVALIDO": {
             "TITULO": "Akad did not accept the check right now.",

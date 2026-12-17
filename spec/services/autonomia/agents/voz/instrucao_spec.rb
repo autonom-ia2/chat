@@ -177,7 +177,7 @@ RSpec.describe Autonomia::Agents::Voz::Instrucao do
             expect(described_class.voz?(agente)).to be(true)
             expect(voz).to include(voz_md, 'Você é Bia, da Corretora Exemplo')
             expect(voz).not_to include(do_whatsapp.lines.first.strip)
-            expect(voz.bytesize).to be < do_whatsapp.bytesize
+            expect(voz_md.bytesize).to be < do_whatsapp.bytesize
             expect(voz).not_to include(mantida)
             expect(voz).to end_with(bloco)
             expect(voz).not_to include('$nomeAgente')

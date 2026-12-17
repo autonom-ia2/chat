@@ -5153,7 +5153,7 @@
             "DUVIDAS": "Tira as dúvidas do cliente com as condições da apólice da Akad",
             "COTA": "Lê o edital ou o contrato, confere a empresa pelo CNPJ e cota na hora",
             "ESCOLHE": "Manda a minuta em PDF para o cliente conferir e corrige o que ele pedir",
-            "PROPOSTA": "Com o sim do cliente, emite a apólice e manda o boleto. Se quem moveu a ação é uma pessoa, a sua equipe emite"
+            "PROPOSTA": "Com o sim do cliente, emite a apólice e manda o boleto. Se a Akad pedir mais uma assinatura, ou se quem moveu a ação é uma pessoa, a sua equipe emite"
           },
           "PRECISA_TITULO": "O que você vai precisar",
           "PRECISA": {
@@ -5208,7 +5208,7 @@
           },
           "INDISPONIVEL": {
             "TITULO": "A Akad não respondeu agora.",
-            "GARANTIA": "A Akad nem chegou a conferir o login e a senha, e nada foi guardado. Espere alguns minutos, digite a senha de novo e aperte Conferir acesso. Se continuar, fale com o suporte da Autonom.ia."
+            "GARANTIA": "Não deu para confirmar o login e a senha, e nada foi guardado. Espere alguns minutos, digite a senha de novo e aperte Conferir acesso. Se continuar, fale com o suporte da Autonom.ia."
           },
           "PEDIDO_INVALIDO": {
             "TITULO": "A Akad não aceitou a conferência agora.",
