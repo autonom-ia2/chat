@@ -18,14 +18,24 @@ RSpec.describe Autonomia::Agents::Contratados::PdfSemLeitura do
     end
   end
 
-  it 'conta do PDF que não abriu, e só dele', :aggregate_failures do
-    mensagens = [mensagem_com('edital.pdf', 'application/pdf'), mensagem_com('planilha.csv', 'text/csv')]
+  it 'conta do PDF que não abriu', :aggregate_failures do
+    mensagens = [mensagem_com('edital.pdf', 'application/pdf')]
 
     avisos = described_class.completar(vazio, agent: agente('seguro_garantia_akad'), messages: mensagens).documents
     expect(avisos.sole).to include(name: 'edital.pdf', text: described_class::AVISO)
 
     lido = Autonomia::Agents::Operate::MessageMedia::Result.new(images: [], transcripts: [], documents: avisos)
     expect(described_class.completar(lido, agent: agente('seguro_garantia_akad'), messages: mensagens)).to be(lido)
+  end
+
+  it 'o contrato em Word aparece, para o agente pedir em PDF; a foto tem leitor próprio', :aggregate_failures do
+    word = mensagem_com('minuta.docx', 'application/vnd.openxmlformats-officedocument.wordprocessingml.document')
+    foto = mensagem_com('foto.png', 'image/png')
+    foto.attachments.sole.update!(file_type: :image)
+
+    avisos = described_class.completar(vazio, agent: agente('seguro_garantia_akad'), messages: [word, foto.reload]).documents
+
+    expect(avisos.sole).to include(name: 'minuta.docx', text: described_class::AVISO_DE_OUTRO)
   end
 
   it 'o que o cliente apagou não volta como pedido de leitura' do
