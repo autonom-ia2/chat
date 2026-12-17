@@ -111,17 +111,21 @@ module Autonomia::Seguradoras::Akad::Recortes
 
   # -> um item por parcela, na ordem. O `vencimento` vem no campo `inssuenceDate` da Akad, só a data. O `arquivo` é nulo
   # enquanto a Akad gera o boleto. A linha que traz outro certificado é de outro cliente; em homologação o campo vem nulo, e aí a
-  # parcela repetida mostra que a lista misturou garantias: nada sai.
+  # parcela repetida, ou o total de parcelas que muda ("1/2" e "2/3"), mostra que a lista misturou garantias: nada sai.
   def boletos(lista, certificado)
     indisponivel! unless lista.is_a?(Array)
 
     desta = lista.grep(Hash).select { |item| [nil, certificado].include?(item['certificateNumber']) }
-    indisponivel! if desta.pluck('installmentNumber').tally.values.any? { |vezes| vezes > 1 }
+    boletos = desta.sort_by { |item| item['installmentNumber'].to_i }.map { |item| boleto(item) }
+    indisponivel! if boletos.pluck('de').uniq.many? || boletos.pluck('parcela').uniq.size < boletos.size
 
-    desta.sort_by { |item| item['installmentNumber'].to_i }.map do |item|
-      { 'parcela' => item['installmentNumber'], 'valor' => item['value'], 'vencimento' => item['inssuenceDate'].to_s.first(10).presence,
-        'situacao' => item['status'], 'arquivo' => item['urlBillet'].presence }
-    end
+    boletos
+  end
+
+  # `de`: o total de parcelas, que a Akad escreve em "1/2".
+  def boleto(item)
+    { 'parcela' => item['installmentNumber'], 'de' => item['number'].to_s.split('/').last.to_i, 'valor' => item['value'],
+      'vencimento' => item['inssuenceDate'].to_s.first(10).presence, 'situacao' => item['status'], 'arquivo' => item['urlBillet'].presence }
   end
 
   def parcelas(lista)
