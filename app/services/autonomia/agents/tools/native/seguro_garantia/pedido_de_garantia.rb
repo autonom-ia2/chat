@@ -60,7 +60,7 @@ class Autonomia::Agents::Tools::Native::SeguroGarantia::PedidoDeGarantia
     faltam = exigidos.select { |campo| garantia_lida[campo].nil? }
     faltam << 'fim' if periodo_invertido?
     faltam << 'documento_de_quem_pede' if mesma_empresa?
-    faltam + supostos_proibidos
+    faltam | supostos_proibidos
   end
 
   # Passou do teto da seguradora sobre o valor do edital ou do contrato? Só com os dois valores.
@@ -92,7 +92,7 @@ class Autonomia::Agents::Tools::Native::SeguroGarantia::PedidoDeGarantia
   # O que muda a cotação, para o mesmo pedido não cotar de novo. Os supostos e o número de antes também: a cotação repetida sem eles
   # emitiria sem a pergunta, ou sem ir para a equipe. Ausentes, ficam fora, como antes deles.
   def canonico
-    marcas = { 'supostos' => supostos.keys.sort.join(',').presence, 'numero_anterior' => (texto('numero_anterior') if identidade_anterior) }
+    marcas = { 'supostos' => supostos.keys.sort.join(',').presence, 'numero_anterior' => numero_anterior }
     garantia.reject { |campo, valor| SO_O_SIM.include?(campo) && valor.nil? }.transform_values(&:to_s).merge(marcas.compact)
   end
 
@@ -109,6 +109,8 @@ class Autonomia::Agents::Tools::Native::SeguroGarantia::PedidoDeGarantia
     anterior = texto('numero_anterior')
     identidade.merge('numero' => numero_comparavel(anterior)) if anterior && modalidade == 'executante'
   end
+
+  def numero_anterior = (texto('numero_anterior') if identidade_anterior)
 
   # O que vai escrito na apólice. Dois lotes do mesmo edital podem ter todos os outros dados iguais: o lote precisa estar no objeto,
   # para o cliente e quem recebe a garantia saberem de qual ela é. Uma palavra só ("A") não conta como escrita: ela pode ser outra coisa.

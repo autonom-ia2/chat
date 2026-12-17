@@ -13,7 +13,7 @@ module Autonomia::Agents::Tools::Native::SeguroGarantia::SupostosDoPedido
   private
 
   def pedidos_como_supostos
-    Array(@params['supostos']).map { |campo| campo.to_s.strip }
+    Array(@params['supostos']).map { |campo| campo.to_s.strip }.compact_blank.uniq
   end
 
   def suposicoes

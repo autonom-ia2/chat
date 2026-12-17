@@ -301,17 +301,77 @@ RSpec.describe Autonomia::Agents::Tools::Native::EmitirSeguroGarantia do
   end
 
   # #3984: o que o cliente não soube dizer, o agente supôs; o "sim" ao resumo não basta.
-  it 'cotação com dado suposto: só emite com cada um confirmado, num sim depois da pergunta', :aggregate_failures do
+  describe 'cotação com dado suposto' do
+    let(:texto_dos_supostos) { format(described_class::TEXTO_SUPOSTOS, supostos: 'inicio: 2026-12-20') }
+    let(:suposta) { cotacao_de_garantia(conversa, agente, garantia: { supostos: { 'inicio' => '2026-12-20' } }) }
+
+    def agente_pergunta
+      create(:message, account: account, inbox: conversa.inbox, conversation: conversa, message_type: :outgoing,
+                       sender: create(:agent_bot, account: account), content: 'O início do contrato é 20/12/2026?')
+    end
+
+    it 'só emite com a resposta do cliente à pergunta: o sim de antes dela não vale, nem o "obrigado" que chegou antes', :aggregate_failures do
+      pedidos = stub_akad
+      minuta_na_conversa(suposta)
+      turno = turno_do_sim(conversa)
+
+      expect(emitir(turno: turno)).to eq(texto_dos_supostos)
+      expect(emitir(turno: turno, supostos_confirmados: true)).to eq(texto_dos_supostos)
+      expect(emitir(supostos_confirmados: true)).to eq(texto_dos_supostos)
+      expect(pedidos[:login]).not_to have_been_requested
+
+      agente_pergunta
+      expect(emitir(supostos_confirmados: true)).to include('situacao' => 'emitida')
+      expect(emissoes.sole.aceite).to include('supostos' => { 'inicio' => '2026-12-20' })
+      # A que já saiu responde sem perguntar de novo.
+      expect(emitir).to include('situacao' => 'emitida', 'ja_estava_emitida' => true)
+    end
+
+    it 'a tentativa de emissão parada não dispensa a pergunta' do
+      stub_akad
+      minuta_na_conversa(suposta)
+      emissoes.create!(account: account, conversation: conversa, chave_da_garantia: suposta.chave_da_garantia, estado: emissoes::PREPARANDO,
+                       tentativa: 'outra', tentada_em: 10.minutes.ago, parcelas: 1)
+
+      expect(emitir(supostos_confirmados: true)).to eq(texto_dos_supostos)
+    end
+
+    it 'na ligação, só vale uma fala nova do cliente depois da recusa', :aggregate_failures do
+      stub_akad
+      minuta_na_conversa(suposta)
+      fala = ->(lado, texto) { { 'lado' => lado, 'texto' => texto } }
+      ligacao = create(:call, conversation: conversa, status: 'in_progress', meta: { 'falas_ao_vivo' => [fala.call('cliente', 'Pode emitir')] })
+      turno = Autonomia::Agents::Tools::Delivery.new(conversation: conversa, agent_inbox: nil)
+      turno.na_ligacao!(ligacao)
+
+      expect(emitir(turno: turno, supostos_confirmados: true)).to eq(texto_dos_supostos)
+      expect(emitir(turno: turno, supostos_confirmados: true)).to eq(texto_dos_supostos)
+      ligacao.update!(meta: { 'falas_ao_vivo' => [fala.call('cliente', 'Pode emitir'), fala.call('agente', 'O início é 20/12?'),
+                                                  fala.call('cliente', 'Isso')] })
+      expect(emitir(turno: turno, supostos_confirmados: true)).to include('situacao' => 'emitida')
+    end
+
+    it 'vencida, responde que venceu, sem perguntar antes' do
+      stub_akad
+      cotacao_de_garantia(conversa, agente, expira_em: 1.minute.ago, garantia: { supostos: { 'inicio' => '2026-12-20' } })
+
+      expect(emitir).to eq(described_class::TEXTO_VENCIDA)
+    end
+  end
+
+  it 'o número do documento trocou depois da cotação: a equipe emite, e a nota diz os dois números', :aggregate_failures do
     pedidos = stub_akad
-    minuta_na_conversa(cotacao_de_garantia(conversa, agente, garantia: { supostos: { 'inicio' => '2026-12-20' } }))
-    turno = turno_do_sim(conversa)
+    cotacao_de_garantia(conversa, agente, garantia: { numero_trocado: true, numero_anterior: '012/2026', numero_do_documento: 'CT-45/2027' })
 
-    expect(emitir(turno: turno)).to eq(format(described_class::TEXTO_SUPOSTOS, supostos: 'inicio: 2026-12-20'))
-    expect(emitir(turno: turno, supostos_confirmados: true)).to eq(format(described_class::TEXTO_SUPOSTOS, supostos: 'inicio: 2026-12-20'))
+    expect(emitir).to eq(described_class::TEXTO_DA_EQUIPE)
+    expect(notas.sole).to include('012/2026', 'CT-45/2027')
     expect(pedidos[:login]).not_to have_been_requested
+  end
 
-    expect(emitir(supostos_confirmados: true)).to include('situacao' => 'emitida')
-    expect(emissoes.sole.aceite).to include('supostos' => { 'inicio' => '2026-12-20' })
+  it 'a minuta vencida não sai mais para o cliente' do
+    vencida = cotacao_de_garantia(conversa, agente, expira_em: 1.minute.ago)
+
+    expect(described_class::Minuta.motivo_para_nao_postar(described_class::Minuta.cartao(vencida), conversa)).to eq('cotacao_vencida')
   end
 
   it 'com a equipe e dado suposto: vai para a equipe, sem pedir a confirmação à toa' do

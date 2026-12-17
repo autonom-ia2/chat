@@ -521,6 +521,42 @@ RSpec.describe Autonomia::Agents::Tools::Native::LerEditalGarantia do
       expect(ler['prazo_do_contrato']).to include('quantidade' => 3, 'unidade' => 'meses')
     end
 
+    it 'um mês e 28 dias, do dia 31: o mês acaba no dia 1º seguinte, pela mesma regra da conta' do
+      stub_const("#{described_class::Edital::Leitura}::PARTE", 100)
+      dias = contrato['prazo_do_contrato'].merge('quantidade' => 28, 'unidade' => 'dias')
+      modelo_le(contrato.merge('data_do_documento' => '2027-01-31', 'prazo_do_contrato' => dias),
+                contrato.merge('data_do_documento' => '2027-01-31', 'prazo_do_contrato' => dias.merge('quantidade' => 1, 'unidade' => 'meses')))
+      cliente_manda(pdf(capa + datas, vigencia + exigencia))
+
+      expect(ler['prazo_do_contrato']).to include('quantidade' => 1, 'unidade' => 'meses')
+    end
+
+    it 'o início que o cliente disse compara os prazos de novo', :aggregate_failures do
+      stub_const("#{described_class::Edital::Leitura}::PARTE", 100)
+      mes = contrato['prazo_do_contrato'].merge('quantidade' => 1)
+      modelo_le(contrato.merge('data_do_documento' => '2027-02-01', 'prazo_do_contrato' => mes),
+                contrato.merge('data_do_documento' => '2027-02-01', 'prazo_do_contrato' => mes.merge('quantidade' => 29, 'unidade' => 'dias')))
+      cliente_manda(pdf(capa + datas, vigencia + exigencia))
+
+      expect(ler['prazo_do_contrato']).to include('quantidade' => 29, 'unidade' => 'dias')
+      expect(ler(inicio_do_contrato: '2027-03-01')['garantias'].sole).to include('garantia_ate' => '2027-06-30')
+    end
+
+    { 'da assinatura e da ordem de serviço' => { 'conta_de' => 'ordem_de_servico' },
+      'em dias úteis' => { 'quantidade' => 250, 'unidade' => 'dias_uteis' } }.each do |como, troca|
+      it "prazos que não se comparam (#{como}): o cliente diz até quando o contrato vale", :aggregate_failures do
+        stub_const("#{described_class::Edital::Leitura}::PARTE", 100)
+        modelo_le(contrato, contrato.merge('prazo_do_contrato' => contrato['prazo_do_contrato'].merge(troca)))
+        cliente_manda(pdf(capa + datas, vigencia + exigencia))
+        resposta = ler
+
+        expect(resposta['prazo_do_contrato']).to include('sem_comparar' => true)
+        expect(resposta['prazos_do_contrato'].size).to eq(2)
+        expect(resposta['garantias'].sole).to include('falta_para_a_data_final' => described_class::Edital::Prazo::FALTA_O_FIM)
+        expect(ler(fim_do_contrato: '2027-02-28')['garantias'].sole).to include('garantia_ate' => '2027-05-29')
+      end
+    end
+
     it 'a frase que acaba em número, com o número da cláusula seguinte logo depois, confere' do
       clausula = 'O seguro de execução preverá a retomada da obra, na forma da Lei nº 14.133/2021.'
       atencao = [{ 'o_que' => 'retomada', 'para' => 'assinar_o_contrato', 'arquivo' => 1, 'pagina' => 4, 'trecho' => clausula }]

@@ -8,6 +8,9 @@ module Autonomia::Agents::Tools::Native::SeguroGarantia::Edital::AvisosDoPrazo
   DATA_A_CONFIRMAR = 'Não achei no texto %<data>s: confirme com o cliente antes de usar.'.freeze
   SO_EXECUCAO = 'O documento traz só o prazo de execução, e a garantia acompanha a vigência do contrato, que costuma ser maior: pergunte a ' \
                 'vigência ao cliente.'.freeze
+  # O que faz dois prazos do contrato serem o mesmo: doze meses da assinatura e doze da ordem de serviço acabam em dias diferentes.
+  MESMO_PRAZO = %w[quantidade unidade conta_de].freeze
+  Prazo = Autonomia::Agents::Tools::Native::SeguroGarantia::Edital::Prazo
   # As datas que entram na conta da data final da garantia (`Edital::Prazo`).
   DATAS = { 'inicio' => 'o início do contrato', 'fim' => 'o fim do contrato', 'data_do_documento' => 'a data do documento',
             'entrega_ate' => 'a entrega da proposta' }.freeze
@@ -38,19 +41,21 @@ module Autonomia::Agents::Tools::Native::SeguroGarantia::Edital::AvisosDoPrazo
     prazos.reject { |prazo| prazo['so_execucao'] }.presence || prazos
   end
 
-  # Partes que discordam: a conta usa o que acaba mais tarde, contado do mesmo dia, e o aviso de que discordam continua indo ao
-  # cliente, com os dois (`prazos_do_contrato`). Dia útil conta como 7 por 5: só para comparar.
+  # Partes que discordam: a conta usa o que acaba mais tarde, contado do mesmo dia pela regra do `Edital::Prazo`, e o aviso de que
+  # discordam continua indo ao cliente, com todos (`prazos_do_contrato`). O `Edital::Prazo` compara de novo com o início de agora.
+  # Dia útil (que depende do calendário da cidade) e partidas diferentes (a assinatura e a ordem de serviço) não se comparam: o cliente
+  # diz até quando o contrato vale (`sem_comparar`).
   def mais_longo(prazos, data_do_documento)
+    diferentes = prazos.uniq { |prazo| prazo.values_at(*MESMO_PRAZO) }
+    return diferentes.first unless diferentes.many?
+    return diferentes.first.merge('sem_comparar' => true) unless comparaveis?(diferentes)
+
     partida = partida_da_comparacao(data_do_documento)
-    prazos.max_by do |prazo|
-      quantidade = prazo['quantidade'].to_i
-      case prazo['unidade']
-      when 'meses' then partida >> quantidade
-      when 'anos' then partida >> (quantidade * 12)
-      when 'dias_uteis' then partida + (quantidade * 7 / 5.0).ceil
-      else partida + quantidade
-      end
-    end
+    diferentes.max_by { |prazo| Prazo.somar(partida, prazo) || partida }
+  end
+
+  def comparaveis?(prazos)
+    prazos.none? { |prazo| prazo['unidade'] == 'dias_uteis' } && prazos.pluck('conta_de').uniq.one?
   end
 
   def partida_da_comparacao(data)
@@ -60,7 +65,7 @@ module Autonomia::Agents::Tools::Native::SeguroGarantia::Edital::AvisosDoPrazo
   end
 
   def prazos_que_valem
-    lista = do_contrato.map { |prazo| prazo.slice('quantidade', 'unidade', 'trecho') }.uniq { |prazo| prazo.values_at('quantidade', 'unidade') }
+    lista = do_contrato.uniq { |prazo| prazo.values_at(*MESMO_PRAZO) }.map { |prazo| prazo_lido(prazo.slice(*MESMO_PRAZO, 'trecho')) }
     lista if lista.many?
   end
 
@@ -77,6 +82,6 @@ module Autonomia::Agents::Tools::Native::SeguroGarantia::Edital::AvisosDoPrazo
   end
 
   def tamanhos(prazos)
-    prazos.map { |prazo| prazo&.slice('quantidade', 'unidade') }.uniq
+    prazos.map { |prazo| prazo&.slice(*MESMO_PRAZO) }.uniq
   end
 end

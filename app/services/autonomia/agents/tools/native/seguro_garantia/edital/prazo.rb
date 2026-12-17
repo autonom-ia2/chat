@@ -33,6 +33,20 @@ class Autonomia::Agents::Tools::Native::SeguroGarantia::Edital::Prazo
     { 'observacao' => observacao }.compact.merge(@lido.except('a_confirmar', 'observacao'), 'garantias' => garantias)
   end
 
+  # Mês e ano acabam no dia de mesmo número do começo ou, sem ele no mês, no seguinte (Código Civil, art. 132, § 3º).
+  # Dia útil depende do calendário da cidade: sem conta. A leitura compara os prazos que discordam por aqui (`AvisosDoPrazo`).
+  def self.somar(data, prazo)
+    quantidade = prazo['quantidade'].to_i
+    return unless quantidade.between?(1, MAIOR)
+    return data + quantidade if prazo['unidade'] == 'dias'
+
+    meses = EM_MESES[prazo['unidade']]
+    return unless meses && quantidade * meses <= MAIOR / 30
+
+    final = data >> (quantidade * meses)
+    final.day == data.day ? final : final + 1
+  end
+
   private
 
   # A leitura fica guardada: o que o cliente já respondeu sai dos avisos aqui, a cada chamada.
@@ -114,10 +128,18 @@ class Autonomia::Agents::Tools::Native::SeguroGarantia::Edital::Prazo
     format(FIM_ANTES_DO_INICIO, fim: escrito(fim), inicio: escrito(inicio))
   end
 
-  # O prazo só da execução acaba antes do contrato, e o do aditivo conta do fim anterior: com eles a garantia sairia curta.
+  # O prazo só da execução acaba antes do contrato, e o do aditivo conta do fim anterior: com eles a garantia sairia curta. Com prazos
+  # que discordam e não se comparam (`sem_comparar`), só o cliente diz o fim. Os que se comparam: vale o que acaba mais tarde, contado
+  # do início de agora, que pode ser o que o cliente disse.
   def vigencia
-    prazo = @lido['prazo_do_contrato']
-    prazo unless prazo.to_h['so_execucao'] || @lido['tipo'] == 'aditivo'
+    return @vigencia if defined?(@vigencia)
+
+    prazo = @lido['prazo_do_contrato'].to_h
+    @vigencia = (mais_longo || prazo if prazo.present? && !prazo['so_execucao'] && !prazo['sem_comparar'] && @lido['tipo'] != 'aditivo')
+  end
+
+  def mais_longo
+    @lido['prazos_do_contrato']&.max_by { |prazo| somar(inicio, prazo) || inicio } if inicio
   end
 
   # A data do contrato assinado, quando o prazo conta da assinatura.
@@ -136,18 +158,8 @@ class Autonomia::Agents::Tools::Native::SeguroGarantia::Edital::Prazo
     vigencia && NOMES.key?(vigencia['unidade']) && inicio.nil? ? FALTA_O_INICIO : FALTA_O_FIM
   end
 
-  # Mês e ano acabam no dia de mesmo número do começo ou, sem ele no mês, no seguinte (Código Civil, art. 132, § 3º).
-  # Dia útil depende do calendário da cidade: sem conta.
   def somar(data, prazo)
-    quantidade = prazo['quantidade'].to_i
-    return unless quantidade.between?(1, MAIOR)
-    return data + quantidade if prazo['unidade'] == 'dias'
-
-    meses = EM_MESES[prazo['unidade']]
-    return unless meses && quantidade * meses <= MAIOR / 30
-
-    final = data >> (quantidade * meses)
-    final.day == data.day ? final : final + 1
+    self.class.somar(data, prazo)
   end
 
   def conta(nome, partida, prazo, ate)

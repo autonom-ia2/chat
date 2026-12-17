@@ -67,7 +67,7 @@ class Autonomia::Agents::Tools::Native::SeguroGarantia::CotacaoDaGarantia
     garantia = @pedido.garantia.slice(*DA_GARANTIA).transform_values(&:to_s)
                       .merge('contragarantia' => contragarantia, 'pessoa' => @pedido.pessoa?, 'estendida' => @pedido.estendida?,
                              'exigencia' => herdada?('exigencia') || @pedido.garantia['exigencia_a_conferir'].present?,
-                             'numero_trocado' => (true if chave_anterior || herdada?('numero_trocado')),
+                             'numero_trocado' => (true if numero_anterior), 'numero_anterior' => numero_anterior,
                              'supostos' => supostos.presence).compact
     Cotacao.create!(account_id: @conversa.account_id, conversation: @conversa, agent: @agent, chave_do_pedido: chave,
                     chave_da_garantia: chave_da_garantia,
@@ -76,7 +76,7 @@ class Autonomia::Agents::Tools::Native::SeguroGarantia::CotacaoDaGarantia
   end
 
   # As cotações de antes desta garantia nesta conversa, com o número de agora ou o de antes. O que elas marcaram não some na cotação
-  # refeita com outro valor: a exigência e o número trocado só a equipe resolve, e o suposto só o cliente confirma, ao emitir.
+  # refeita com outro valor: a exigência só a equipe resolve, e o suposto só o cliente confirma, ao emitir.
   def de_antes
     @de_antes ||= Cotacao.where(conversation_id: @conversa.id, autonomia_agent_id: @agent.id,
                                 chave_da_garantia: [chave_da_garantia, chave_anterior].compact).to_a
@@ -86,10 +86,11 @@ class Autonomia::Agents::Tools::Native::SeguroGarantia::CotacaoDaGarantia
     de_antes.any? { |cotacao| cotacao.cotacao.dig('garantia', marca) == true }
   end
 
-  # Com o valor de agora: o campo suposto antes continua a confirmar, mesmo que o modelo não o repita.
+  # O campo suposto antes continua a confirmar, mesmo que o modelo não o repita, enquanto o valor for o mesmo: outro valor veio do
+  # cliente, ou o modelo o marca de novo.
   def supostos
-    antes = de_antes.flat_map { |cotacao| cotacao.cotacao.dig('garantia', 'supostos').to_h.keys }
-    antes.index_with { |campo| @pedido.garantia[campo].to_s }.merge(@pedido.supostos)
+    antes = de_antes.flat_map { |cotacao| cotacao.cotacao.dig('garantia', 'supostos').to_h.to_a }
+    antes.select { |campo, valor| @pedido.garantia[campo].to_s == valor }.to_h.merge(@pedido.supostos)
   end
 
   # Roda de novo a cada chamada: se o processo cair entre gravar a nova e aposentar a de antes, a repetição termina o serviço.
@@ -97,8 +98,26 @@ class Autonomia::Agents::Tools::Native::SeguroGarantia::CotacaoDaGarantia
     aposentar(chave_anterior) if chave_anterior
   end
 
-  # O número trocou depois da cotação: a garantia com o número de antes pode ter saído noutra conversa, e só a equipe confere no
-  # portal. A emissão desta fica com ela (`numero_trocado`).
+  # O número de antes, quando a garantia trocou de número depois de cotada nesta conta: agora, ou numa cotação de antes deste
+  # número, até noutra conversa. A garantia com o número de antes pode ter saído, e só a equipe confere no portal: a emissão desta
+  # fica com ela (`numero_trocado`). Sem cotação do número de antes, o modelo só repetiu o número: nada trocou.
+  def numero_anterior
+    return @numero_anterior if defined?(@numero_anterior)
+
+    @numero_anterior = (@pedido.numero_anterior if chave_anterior && na_conta?(chave_anterior)) || anterior_de_antes
+  end
+
+  def na_conta?(chave)
+    Cotacao.exists?(account_id: @conversa.account_id, chave_da_garantia: chave) ||
+      Autonomia::Agents::EmissaoDeGarantia.exists?(account_id: @conversa.account_id, chave_da_garantia: chave)
+  end
+
+  def anterior_de_antes
+    trocadas = Cotacao.where(account_id: @conversa.account_id, chave_da_garantia: chave_da_garantia)
+                      .where("cotacao -> 'garantia' ->> 'numero_trocado' = 'true'")
+    trocadas.order(:id).last&.cotacao&.dig('garantia', 'numero_anterior')
+  end
+
   def chave_anterior
     return @chave_anterior if defined?(@chave_anterior)
 

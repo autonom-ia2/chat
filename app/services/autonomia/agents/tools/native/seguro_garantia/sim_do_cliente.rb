@@ -35,6 +35,21 @@ class Autonomia::Agents::Tools::Native::SeguroGarantia::SimDoCliente
     novas.any?
   end
 
+  # -> onde a conversa está agora (#3984): a mensagem mais nova dela e, na ligação, quantas vezes o cliente falou. A pergunta que o
+  # agente vai fazer vem depois disto.
+  def marco
+    { 'mensagem' => @delivery.conversation.messages.maximum(:id).to_i, 'falas' => falas_do_cliente }.compact
+  end
+
+  # O cliente respondeu à pergunta feita depois do `marco`? Por texto, a pergunta saiu e o modelo leu uma mensagem dele de depois dela:
+  # um "obrigado" que chegou antes de ela sair não conta. Na ligação não há mensagem: vale uma fala nova dele, transcrita.
+  def respondeu_depois_de?(marco)
+    return falas_do_cliente.to_i > marco['falas'].to_i if @delivery.na_ligacao?
+
+    pergunta = @delivery.conversation.messages.where(message_type: :outgoing, private: false).where('id > ?', marco['mensagem'].to_i).minimum(:id)
+    pergunta.present? && ultima_lida.to_i > pergunta
+  end
+
   # -> o que fica guardado na emissão: qual mensagem, ou qual ligação, e quando.
   def registro
     { 'mensagem' => ultima_lida, 'ligacao' => @delivery.ligacao&.id, 'em' => Time.current.iso8601 }.compact
@@ -55,6 +70,14 @@ class Autonomia::Agents::Tools::Native::SeguroGarantia::SimDoCliente
 
   def origem
     @delivery.origin_message_id.presence&.to_i
+  end
+
+  # As falas da ligação são gravadas de outro lugar enquanto ela corre (`Waha::Ligacoes::Ia::Ligacao#fala`): lidas do banco a cada vez.
+  def falas_do_cliente
+    return unless @delivery.na_ligacao? && @delivery.ligacao
+
+    meta = @delivery.ligacao.class.where(id: @delivery.ligacao.id).pick(:meta).to_h
+    Array(meta[Waha::Ligacoes::Ia::Ligacao::FALAS]).count { |fala| fala['lado'] == 'cliente' }
   end
 
   # Sem o cartão da ligação da API oficial, que não é fala do cliente.

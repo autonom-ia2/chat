@@ -227,8 +227,11 @@ class Autonomia::Agents::Tools::Native::EmitirSeguroGarantia < Autonomia::Agents
     recusar('emissao_recusada', TEXTO_RECUSADA)
   end
 
+  # Com o número trocado, a nota diz os dois: a equipe procura no portal a garantia do número de antes.
   def com_a_equipe
-    nota('emissao_com_a_equipe', cotacao.id, numero: cotacao.cotacao['numero'])
+    garantia = cotacao.cotacao['garantia'].to_h
+    falha = garantia['numero_anterior'] ? 'emissao_numero_trocado' : 'emissao_com_a_equipe'
+    nota(falha, cotacao.id, numero: cotacao.cotacao['numero'], anterior: garantia['numero_anterior'], documento: garantia['numero_do_documento'])
     recusar('emissao_com_a_equipe', TEXTO_DA_EQUIPE)
   end
 
