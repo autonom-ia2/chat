@@ -1,0 +1,28 @@
+[
+  {
+    "inssuenceDate": "2030-03-01T00:00:00-03:00",
+    "value": 125.0,
+    "number": "2/2",
+    "statusId": 4,
+    "status": "Em emissão",
+    "urlBillet": null,
+    "installmentNumber": 2,
+    "paymentMethod": 1,
+    "interestValue": 2.5,
+    "certificateNumber": null,
+    "pixCopyAndPaste": null
+  },
+  {
+    "inssuenceDate": "2030-02-01T00:00:00-03:00",
+    "value": 125.0,
+    "number": "1/2",
+    "statusId": 4,
+    "status": "Em emissão",
+    "urlBillet": "https://exemploakad.blob.core.windows.net/public/files/1.pdf",
+    "installmentNumber": 1,
+    "paymentMethod": 1,
+    "interestValue": 2.5,
+    "certificateNumber": null,
+    "pixCopyAndPaste": null
+  }
+]

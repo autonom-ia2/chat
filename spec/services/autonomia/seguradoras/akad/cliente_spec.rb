@@ -126,12 +126,13 @@ RSpec.describe Autonomia::Seguradoras::Akad::Cliente do
         .with(body: { 'OperationCode' => 'PROTECTOR_LICITANTE' }, headers: { 'Content-Type' => 'application/json;v=2.0' })
         .to_return(status: 200, body: fixture('cotacao'))
 
-      cotacao = cliente.cotar({ 'OperationCode' => 'PROTECTOR_LICITANTE' })
+      cotacao, para_emitir = cliente.cotar({ 'OperationCode' => 'PROTECTOR_LICITANTE' })
 
       expect(cotacao).to include('id' => 100_001, 'preco' => 250.0, 'valor_garantido' => 12_000.0, 'cnpj_da_empresa' => '12345678000195')
       expect(cotacao).to include('situacao' => 7, 'pendente' => false)
       expect(cotacao['parcelas'].last).to eq('vezes' => 2, 'valor' => 125.0, 'total' => 250.0)
-      expect(cotacao.to_json).not_to include('33.33', 'omission', '@exemplo.test')
+      expect(cotacao.to_json).not_to include('33.33', '44.44', 'omission', '@exemplo.test')
+      expect(para_emitir.to_json).not_to include('33.33', 'omission')
     end
 
     it 'cotação em análise na Akad sai como pendente, e a resposta fora da forma é indisponível', :aggregate_failures do
@@ -140,8 +141,8 @@ RSpec.describe Autonomia::Seguradoras::Akad::Cliente do
                                                  { status: 200, body: base.merge('takerData' => 'texto').to_json },
                                                  { status: 200, body: base.except('totalAmount').to_json })
 
-      expect(cliente.cotar({})['pendente']).to be(true)
-      expect(cliente.cotar({})['empresa']).to be_nil
+      expect(cliente.cotar({}).first['pendente']).to be(true)
+      expect(cliente.cotar({}).first['empresa']).to be_nil
       expect(erro_de { cliente.cotar({}) }.codigo).to eq('indisponivel')
     end
 
@@ -157,13 +158,13 @@ RSpec.describe Autonomia::Seguradoras::Akad::Cliente do
       expect(erros.map(&:message).join).not_to include('Receita')
     end
 
-    it 'sem resposta depois do envio pode ter feito; sem conexão, não', :aggregate_failures do
-      stub_request(:post, cotacao_url).to_raise(Net::ReadTimeout).then.to_raise(Errno::ECONNREFUSED).then.to_return(status: 503)
+    it 'sem resposta depois do envio: indisponível, e pode ter feito', :aggregate_failures do
+      stub_request(:post, cotacao_url).to_raise(Net::ReadTimeout).then.to_return(status: 503)
 
-      erros = Array.new(3) { erro_de { cliente.cotar({}) } }
+      erros = Array.new(2) { erro_de { cliente.cotar({}) } }
 
       expect(erros.map(&:codigo).uniq).to eq(['indisponivel'])
-      expect(erros.map(&:pode_ter_feito?)).to eq([true, false, true])
+      expect(erros.map(&:pode_ter_feito?)).to eq([true, true])
     end
   end
 
@@ -186,6 +187,158 @@ RSpec.describe Autonomia::Seguradoras::Akad::Cliente do
       stub_request(:get, pdf_url).to_return(status: 200, body: '<html>')
 
       2.times { expect(erro_de { cliente.minuta(100_001) }.codigo).to eq('indisponivel') }
+    end
+  end
+
+  describe 'emissão' do
+    let(:proposta_url) { "#{api}/quotation/api/proposal" }
+    let(:emissao_url) { "#{api}/checkout/api/checkout" }
+    let(:certificado) { '0001202600000000001' }
+    let(:dados) do
+      stub_request(:post, cotacao_url).to_return(status: 200, body: fixture('cotacao'))
+      cliente.cotar({}).last
+    end
+
+    before { stub_login }
+
+    it 'propor: devolve à Akad os dados da cotação, com o e-mail de quem recebe' do
+      pedido = stub_request(:post, proposta_url)
+               .with(body: hash_including('Identifier' => dados['identificador'], 'EmailsToNofify' => ['cliente@exemplo.test'], 'operationCode' => 1,
+                                          'PersonalData' => hash_including('identity' => '11222333000181', 'secondaryDriverCPF' => nil)))
+               .to_return(status: 200, body: fixture('cotacao'))
+
+      expect(cliente.propor(dados, email: 'cliente@exemplo.test')).to eq('preco' => 250.0, 'situacao' => 7, 'pendente' => false)
+      expect(pedido).to have_been_requested.once
+    end
+
+    it 'emitir: boleto, nas parcelas pedidas, uma vez só, e devolve o certificado', :aggregate_failures do
+      pedido = stub_request(:post, emissao_url)
+               .with(headers: { 'Content-Type' => 'application/json;v=2.0' },
+                     body: hash_including('quotationCode' => dados['identificador'], 'GeneralConditionsAgreed' => true,
+                                          'policyData' => { 'operationCode' => 'PROTECTOR_LICITANTE' },
+                                          'paymentOption' => hash_including('paymentMethodId' => 1, 'installmentNumber' => 2)))
+               .to_return(status: 200, body: fixture('emissao'))
+
+      expect(cliente.emitir(dados, parcelas: 2)).to eq(certificado)
+      expect(pedido).to have_been_requested.once
+      expect { cliente.emitir(dados, parcelas: '2') }.to raise_error(ArgumentError)
+    end
+
+    it 'a segunda emissão da mesma cotação é recusada como já emitida' do
+      stub_request(:post, emissao_url).to_return(status: 400, body: fixture('emissao_repetida'))
+
+      expect(erro_de { cliente.emitir(dados, parcelas: 1) }.codigo).to eq('ja_emitida')
+    end
+
+    # A conexão abriu e a resposta não veio inteira, ou veio sem o certificado: a apólice pode existir. Nada é repetido.
+    [Net::ReadTimeout, Net::WriteTimeout, OpenSSL::SSL::SSLError, Zlib::BufError, Errno::ECONNRESET, EOFError, Net::HTTPBadResponse].each do |falha|
+      it "#{falha} depois do envio: pode ter emitido, e uma chamada só", :aggregate_failures do
+        pedido = stub_request(:post, emissao_url).to_raise(falha)
+
+        erro = erro_de { cliente.emitir(dados, parcelas: 1) }
+
+        expect([erro.codigo, erro.pode_ter_feito?]).to eq(['indisponivel', true])
+        expect(pedido).to have_been_requested.once
+      end
+    end
+
+    it 'resposta que não prova nada: pode ter emitido' do
+      stub_request(:post, emissao_url).to_return({ status: 502 }, { status: 302 }, { status: 200, body: '{}' }, { status: 200, body: '{"cert' },
+                                                 { status: 409, body: fixture('cotacao_segurado_nao_aceito') }, { status: 400, body: 'texto' })
+
+      expect(Array.new(6) { erro_de { cliente.emitir(dados, parcelas: 1) }.pode_ter_feito? }).to eq([true] * 6)
+    end
+
+    it 'erro interno da Akad embrulhado em 400: pode ter emitido' do
+      stub_request(:post, emissao_url).to_return(status: 400, body: { errors: [{ type: 'internal_error', code: 0, field: 'X' }] }.to_json)
+
+      erro = erro_de { cliente.emitir(dados, parcelas: 1) }
+
+      expect([erro.codigo, erro.pode_ter_feito?]).to eq(['pedido_invalido', true])
+    end
+
+    it 'a conexão nem abriu: não emitiu' do
+      dados
+      allow(Net::HTTP).to receive(:new).and_wrap_original do |original, *args|
+        original.call(*args).tap { |http| allow(http).to receive(:start).and_raise(OpenSSL::SSL::SSLError) }
+      end
+
+      erro = erro_de { cliente.emitir(dados, parcelas: 1) }
+
+      expect([erro.codigo, erro.pode_ter_feito?]).to eq(['indisponivel', false])
+    end
+
+    it 'recusa com o motivo: não emitiu, e o código da chamada anterior não vale aqui', :aggregate_failures do
+      stub_request(:post, emissao_url).to_return(status: 400, body: fixture('cotacao_segurado_nao_aceito'))
+      stub_request(:post, proposta_url).to_return(status: 400, body: fixture('emissao_repetida'))
+
+      expect(erro_de { cliente.emitir(dados, parcelas: 1) }.pode_ter_feito?).to be(false)
+      expect(erro_de { cliente.propor(dados, email: 'cliente@exemplo.test') }.codigo).to eq('pedido_invalido')
+    end
+
+    it 'Bearer guardado e recusado na emissão: não repete, e o próximo pedido entra de novo', :aggregate_failures do
+      dados
+      pedido = stub_request(:post, emissao_url).to_return(status: 401)
+
+      expect(erro_de { novo_cliente.emitir(dados, parcelas: 1) }.codigo).to eq('sem_permissao')
+      expect(pedido).to have_been_requested.once
+      stub_login('novo')
+      expect(novo_cliente.entrar).to eq('novo')
+    end
+
+    it 'o login falhou antes da emissão: não emitiu', :aggregate_failures do
+      dados
+      pedido = stub_request(:post, emissao_url)
+      stub_request(:post, "#{api}/security/connect/token").to_raise(Net::ReadTimeout)
+
+      expect(erro_de { novo_cliente(account_id: nil).emitir(dados, parcelas: 1) }.pode_ter_feito?).to be(false)
+      expect(pedido).not_to have_been_requested
+    end
+
+    it 'pessoa física, ou parte que falta na cotação: recusa sem chamar', :aggregate_failures do
+      pedido = stub_request(:post, emissao_url)
+      pessoa = dados.merge('segurado' => dados['segurado'].merge('identity' => '000.000.001-91'))
+
+      expect(erro_de { cliente.emitir(pessoa, parcelas: 1) }.codigo).to eq('pessoa_fisica')
+      [dados.merge('corretor' => nil), dados.except('operacao')].zip(%w[corretor operacao]).each do |incompleto, parte|
+        erro = erro_de { cliente.emitir(incompleto, parcelas: 1) }
+        expect([erro.codigo, erro.campos]).to eq(['pedido_invalido', [parte]])
+      end
+      expect(pedido).not_to have_been_requested
+    end
+
+    it 'sem o certificado não consulta: a lista viria de outros clientes', :aggregate_failures do
+      [nil, '', 123].each do |certificado|
+        expect { cliente.apolice(certificado) }.to raise_error(ArgumentError)
+        expect { cliente.boletos(certificado) }.to raise_error(ArgumentError)
+      end
+    end
+
+    it 'apolice: só a do certificado, com número e arquivo nulos enquanto a Akad gera', :aggregate_failures do
+      gerando = JSON.parse(fixture('apolice')).map { |item| item.merge('policyNumber' => nil, 'url' => '') }.to_json
+      stub_request(:get, "#{api}/reports/api/policies/getall").with(query: { 'ByNumber' => certificado })
+                                                              .to_return({ status: 200, body: gerando }, { status: 200, body: fixture('apolice') })
+      stub_request(:get, "#{api}/reports/api/policies/getall").with(query: { 'ByNumber' => 'outro' }).to_return(status: 200, body: fixture('apolice'))
+
+      expect(cliente.apolice(certificado)).to eq('numero' => nil, 'situacao' => 'Em Vigência', 'arquivo' => nil)
+      expect(cliente.apolice(certificado)).to include('numero' => '000002026000000000001', 'arquivo' => a_string_including('/documents/'))
+      expect(cliente.apolice('outro')).to be_nil
+    end
+
+    it 'boletos: um por parcela, na ordem, com o vencimento só em data' do
+      stub_request(:get, "#{api}/reports/api/policies/installments/NoAut").with(query: { 'number' => certificado, 'take' => '12' })
+                                                                          .to_return(status: 200, body: fixture('boletos'))
+
+      expect(cliente.boletos(certificado)).to match(
+        [a_hash_including('parcela' => 1, 'valor' => 125.0, 'vencimento' => '2030-02-01', 'arquivo' => a_string_ending_with('1.pdf')),
+         a_hash_including('parcela' => 2, 'vencimento' => '2030-03-01', 'arquivo' => nil)]
+      )
+    end
+
+    it 'arquivo: baixa o PDF da apólice ou do boleto' do
+      stub_request(:get, pdf_url).to_return(status: 200, body: '%PDF-1.7 teste')
+
+      expect(cliente.arquivo(pdf_url)).to eq('%PDF-1.7 teste'.b)
     end
   end
 

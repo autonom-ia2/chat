@@ -35,12 +35,32 @@
     "max": 99.0
   },
   "brokerInfo": {
+    "id": 1,
+    "cnpj": "11444777000161",
+    "susepNumber": "000000001",
     "name": "Corretora Exemplo",
-    "email": "corretora@exemplo.test"
+    "email": "corretora@exemplo.test",
+    "identity": "00000000191",
+    "brokerageFirmName": "Corretora Exemplo",
+    "brokerageFirmId": 1,
+    "percentage": 44.44
   },
   "takerData": {
     "name": "CONSTRUTORA EXEMPLO LTDA",
     "cnpj": "12345678000195",
     "email": "pessoa@exemplo.test"
+  },
+  "personalData": {
+    "name": "MUNICIPIO DE VALE SERENO",
+    "identity": "11222333000181",
+    "email": "pessoa@exemplo.test",
+    "phoneNumber": "(11) 90000 0000",
+    "zipCode": "01000-000",
+    "address": "RUA DAS ACACIAS",
+    "neighborhood": "CENTRO",
+    "number": "1",
+    "state": "SP",
+    "city": "VALE SERENO",
+    "complement": ""
   }
 }

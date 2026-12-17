@@ -40,7 +40,26 @@ module Autonomia::Seguradoras::Akad::Recortes
     { 'id' => corpo['id'], 'identificador' => corpo['identifier'], 'numero' => corpo['proposalNumber'],
       'operacao' => corpo['operationCode'], 'preco' => corpo['totalAmount'], 'valor_garantido' => corpo['is'],
       'parcelas' => parcelas(corpo['installments']), 'vale_ate' => corpo['validThrough'],
-      'situacao' => corpo['status'], 'pendente' => PENDENCIAS.any? { |campo| corpo[campo].present? } }.merge(partes(corpo))
+      'situacao' => corpo['status'], 'pendente' => pendente?(corpo) }.merge(partes(corpo))
+  end
+
+  def pendente?(corpo)
+    PENDENCIAS.any? { |campo| corpo[campo].present? }
+  end
+
+  # A proposta devolve a cotação inteira de novo.
+  def proposta(corpo)
+    corpo = hash!(corpo)
+    indisponivel! unless corpo['totalAmount'].is_a?(Numeric)
+
+    { 'preco' => corpo['totalAmount'], 'situacao' => corpo['status'], 'pendente' => pendente?(corpo) }
+  end
+
+  # O que a proposta e a emissão devolvem à Akad do jeito que veio (dados de quem pede e do corretor). Tem dado pessoal: só
+  # para coluna cifrada, nunca para o modelo nem para o cliente. O que faltar é barrado em `Akad::PedidoDeEmissao`.
+  def para_emitir(corpo)
+    { 'identificador' => corpo['identifier'], 'operacao_id' => corpo['operationId'], 'operacao' => corpo['operationCode'],
+      'segurado' => corpo['personalData'], 'corretor' => corpo['brokerInfo'] }
   end
 
   def partes(corpo)
@@ -52,6 +71,34 @@ module Autonomia::Seguradoras::Akad::Recortes
   def endereco_da_minuta(corpo)
     corpo = hash!(corpo)
     corpo['success'] == true && corpo['url'].present? ? corpo['url'] : indisponivel!
+  end
+
+  # -> o número do certificado, que identifica a garantia emitida. O 2xx sem ele pode ter emitido: a equipe confere, e
+  # ninguém emite de novo.
+  def certificado!(corpo)
+    numero = corpo.is_a?(Hash) ? corpo['certificateNumber'] : nil
+    return numero if numero.is_a?(String) && numero.present?
+
+    raise Autonomia::Seguradoras::Akad::Erro.new(Autonomia::Seguradoras::Akad::Codigos::INDISPONIVEL, pode_ter_feito: true)
+  end
+
+  # -> a apólice do certificado, ou nil. O número e o arquivo chegam depois da emissão: até lá vêm nulos.
+  def apolice(lista, certificado)
+    indisponivel! unless lista.is_a?(Array)
+
+    achada = lista.grep(Hash).find { |item| item['certificateNumber'] == certificado }
+    achada && { 'numero' => achada['policyNumber'].presence, 'situacao' => achada['status'], 'arquivo' => achada['url'].presence }
+  end
+
+  # -> um item por parcela, na ordem. O `vencimento` vem no campo `inssuenceDate` da Akad, só a data. O `arquivo` é nulo
+  # enquanto a Akad gera o boleto.
+  def boletos(lista)
+    indisponivel! unless lista.is_a?(Array)
+
+    lista.grep(Hash).sort_by { |item| item['installmentNumber'].to_i }.map do |item|
+      { 'parcela' => item['installmentNumber'], 'valor' => item['value'], 'vencimento' => item['inssuenceDate'].to_s.first(10).presence,
+        'situacao' => item['status'], 'arquivo' => item['urlBillet'].presence }
+    end
   end
 
   def parcelas(lista)

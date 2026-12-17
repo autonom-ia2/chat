@@ -14,11 +14,13 @@ class Autonomia::Seguradoras::Akad::Requisicao
   Universal = Autonomia::Seguradoras::Universal::Cliente
 
   ABERTURA = 2
-  # Em homologação (16/12/2026): login 1 s, lista de empresas e análise 6 a 7 s, cotação 2 a 5 s, minuta 4 s.
-  LEITURA = { login: 8, empresas: 25, analise: 30, cotar: 30, minuta: 20, arquivo: 20 }.freeze
+  # Em homologação (16/12/2026): login 1 s, lista de empresas e análise 6 a 7 s, cotação 2 a 5 s, minuta 4 s,
+  # emissão 10 a 11 s. A emissão espera bem mais que isso: desistir cedo deixa sem saber se a apólice saiu.
+  LEITURA = { login: 8, empresas: 25, analise: 30, cotar: 30, minuta: 20, arquivo: 20,
+              propor: 20, emitir: 60, apolice: 15, boletos: 15 }.freeze
   METODOS = { get: Net::HTTP::Get, post: Net::HTTP::Post }.freeze
   JSON_SIMPLES = 'application/json; charset=UTF-8'.freeze
-  # A cotação só aceita a versão 2.0; o cadastro da empresa recusa essa mesma versão.
+  # A cotação e a emissão pedem a versão 2.0; o cadastro da empresa recusa essa mesma versão.
   JSON_V2 = 'application/json;v=2.0'.freeze
   CHAVE_DA_ASSINATURA = 'Ocp-Apim-Subscription-Key'.freeze
   CLIENTE_DA_AKAD = 'digital_argo'.freeze
@@ -28,6 +30,11 @@ class Autonomia::Seguradoras::Akad::Requisicao
   LOGIN_RECUSADO = 'invalid_grant'.freeze
   CAMPO_DO_CNPJ = 'PersonalData.Identity'.freeze
   CODIGO_DO_SEGURADO = 202
+  CODIGO_JA_EMITIDA = 14
+  CONFLITO = 409
+  # Toda falha que a rede ou a leitura da resposta pode dar. Escapar daqui esconderia de quem chama que o pedido pode ter sido feito.
+  FALHAS = [*Universal::FALHAS_DE_REDE, SystemCallError, IOError, OpenSSL::SSL::SSLError, Zlib::Error, Net::WriteTimeout,
+            Net::ProtocolError, Net::HTTPBadResponse, Net::HTTPHeaderSyntaxError].uniq.freeze
   # Onde a Akad guarda os PDFs. Outro endereço não é baixado.
   ARMAZENAMENTO = '.blob.core.windows.net'.freeze
   ARQUIVO_MAXIMO = 10.megabytes
@@ -52,7 +59,8 @@ class Autonomia::Seguradoras::Akad::Requisicao
   end
 
   # -> o corpo do login. A recusa do usuário ou da senha é `ACESSO_RECUSADO`; qualquer outra é `INDISPONIVEL`, para a tela
-  # nunca dizer à corretora que a senha dela está errada por causa da nossa configuração.
+  # nunca dizer à corretora que a senha dela está errada por causa da nossa configuração. Nunca sai `pode_ter_feito?`: o login
+  # acontece no meio de outra chamada, e a falha dele quer dizer que ela nem saiu.
   def login(usuario, senha)
     requisicao = Net::HTTP::Post.new(self.class.da_api('/security/connect/token'))
     requisicao[CHAVE_DA_ASSINATURA] = self.class.variavel!('AKAD_CHAVE_DE_ASSINATURA')
@@ -64,6 +72,8 @@ class Autonomia::Seguradoras::Akad::Requisicao
     raise Erro, Codigos::ACESSO_RECUSADO if corpo_do(resposta.body)['error'] == LOGIN_RECUSADO
 
     raise Erro, Codigos::INDISPONIVEL
+  rescue Erro => e
+    raise Erro, e.codigo
   end
 
   # `opcoes`: `corpo` (vai como JSON) e `tipo` (o Content-Type; sem ele, `JSON_SIMPLES`).
@@ -78,7 +88,7 @@ class Autonomia::Seguradoras::Akad::Requisicao
       requisicao.body = JSON.generate(opcoes[:corpo])
     end
     resposta = executar(nome, requisicao)
-    conferir!(resposta)
+    conferir!(nome, resposta)
     lido(resposta.body)
   end
 
@@ -109,15 +119,20 @@ class Autonomia::Seguradoras::Akad::Requisicao
     raise Erro.new(Codigos::INDISPONIVEL), cause: nil
   end
 
+  # Quem diz se o pedido pode ter chegado é a FASE, não o tipo do erro: o TLS também falha na leitura, com o pedido já
+  # entregue. Com a conexão aberta, qualquer falha é `pode_ter_feito`.
   def executar(nome, requisicao, &)
     inicio = Process.clock_gettime(Process::CLOCK_MONOTONIC)
-    resposta = http(nome, requisicao.uri).request(requisicao, &)
+    aberta = false
+    resposta = http(nome, requisicao.uri).start do |conexao|
+      aberta = true
+      conexao.request(requisicao, &)
+    end
     anotar(nome, resposta.code, inicio)
     resposta
-  rescue *Universal::FALHAS_DE_REDE => e
+  rescue *FALHAS
     anotar(nome, 'sem_resposta', inicio)
-    chegou = Universal::CONEXAO_NAO_ABERTA.none? { |nao_abriu| e.is_a?(nao_abriu) }
-    raise Erro.new(Codigos::INDISPONIVEL, pode_ter_feito: chegou)
+    raise Erro.new(Codigos::INDISPONIVEL, pode_ter_feito: aberta)
   end
 
   def http(nome, uri)
@@ -133,28 +148,36 @@ class Autonomia::Seguradoras::Akad::Requisicao
     resposta.code.to_i.between?(200, 299)
   end
 
-  def conferir!(resposta)
+  def conferir!(nome, resposta)
     return if sucesso?(resposta)
 
     status = resposta.code.to_i
     raise Erro, Codigos::SEM_PERMISSAO if STATUS_SEM_PERMISSAO.include?(status)
-    raise recusa(resposta.body) if STATUS_INVALIDO.include?(status)
+    raise recusa(nome, status, resposta.body) if STATUS_INVALIDO.include?(status)
 
     raise Erro.new(Codigos::INDISPONIVEL, pode_ter_feito: true)
   end
 
-  # O 4xx de pedido inválido, decidido pelo campo e pelo código que a Akad aponta, nunca pelo texto da mensagem.
-  def recusa(texto)
+  # O 4xx de pedido inválido, decidido pelo campo e pelo código que a Akad aponta, nunca pelo texto da mensagem. O 409 e o
+  # 4xx sem motivo legível não provam que nada foi feito. Na emissão, nem o motivo desconhecido prova: a Akad também manda
+  # erro interno dela como 400 com `errors` preenchido.
+  def recusa(nome, status, texto)
     erros = corpo_do(texto)['errors']
     erros = erros.is_a?(Array) ? erros.grep(Hash) : []
-    codigo = if erros.any? { |erro| erro['code'] == CODIGO_DO_SEGURADO }
-               Codigos::SEGURADO_NAO_ACEITO
-             elsif erros.any? { |erro| erro['field'] == CAMPO_DO_CNPJ }
-               Codigos::CNPJ_NAO_ENCONTRADO
-             else
-               Codigos::PEDIDO_INVALIDO
-             end
-    Erro.new(codigo, campos: erros.filter_map { |erro| erro['field'].presence })
+    codigo = codigo_da_recusa(nome, erros)
+    desconhecido = nome == :emitir && codigo == Codigos::PEDIDO_INVALIDO
+    Erro.new(codigo, campos: erros.filter_map { |erro| erro['field'].presence },
+                     pode_ter_feito: status == CONFLITO || erros.empty? || desconhecido)
+  end
+
+  # O código 14 só foi visto na emissão; em outra chamada ele pode querer dizer outra coisa.
+  def codigo_da_recusa(nome, erros)
+    codigos = erros.pluck('code')
+    return Codigos::JA_EMITIDA if nome == :emitir && codigos.include?(CODIGO_JA_EMITIDA)
+    return Codigos::SEGURADO_NAO_ACEITO if codigos.include?(CODIGO_DO_SEGURADO)
+    return Codigos::CNPJ_NAO_ENCONTRADO if erros.pluck('field').include?(CAMPO_DO_CNPJ)
+
+    Codigos::PEDIDO_INVALIDO
   end
 
   # `cause: nil`: a mensagem do parser traz um pedaço da resposta, e a causa de um erro vai junto para o Sentry.
