@@ -6,6 +6,8 @@ class Autonomia::Agents::Tools::Native::SeguroGarantia::Edital::NoTexto
   MINIMO_DO_TRECHO = 15
   NO_NUMERO = '0123456789.,'.freeze
   MAIOR_NUMERO = 20
+  # Dois números separados por espaço continuam dois: em "Lei 14.133/2021. 22. Do foro", o 22 é o da cláusula seguinte.
+  ENTRE_NUMEROS = '|'.freeze
 
   def initialize(arquivos)
     @arquivos = arquivos
@@ -36,9 +38,9 @@ class Autonomia::Agents::Tools::Native::SeguroGarantia::Edital::NoTexto
     end
   end
 
-  # A frase está no documento e traz a quantidade do prazo?
-  def prazo?(item)
-    item['trecho'].to_s.tr('^0-9', ' ').split.map(&:to_i).include?(item['quantidade']) && !onde(item).nil?
+  # A frase traz a quantidade do prazo?
+  def quantidade?(item)
+    item['trecho'].to_s.tr('^0-9', ' ').split.map(&:to_i).include?(item['quantidade'])
   end
 
   # O valor está escrito em reais em alguma página? Sem valor, não há o que conferir.
@@ -121,6 +123,14 @@ class Autonomia::Agents::Tools::Native::SeguroGarantia::Edital::NoTexto
 
   # Letras, números, a vírgula ou o ponto deles e o "%" ("1,0%" não é "10%"), sem acento: a quebra de linha e o hífen do PDF não contam.
   def comparavel(texto)
-    texto.to_s.unicode_normalize(:nfd).downcase.delete('^a-z0-9.,%')
+    palavras = texto.to_s.unicode_normalize(:nfd).downcase.split
+    palavras.each_with_index.map do |palavra, indice|
+      junto = palavra.delete('^a-z0-9.,%')
+      numero?(palavra.delete('.,').last) && numero?(palavras[indice + 1].to_s.first) ? junto + ENTRE_NUMEROS : junto
+    end.join
+  end
+
+  def numero?(letra)
+    letra.present? && NO_NUMERO.include?(letra)
   end
 end

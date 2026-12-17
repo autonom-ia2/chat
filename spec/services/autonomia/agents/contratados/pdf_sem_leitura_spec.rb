@@ -38,6 +38,15 @@ RSpec.describe Autonomia::Agents::Contratados::PdfSemLeitura do
     expect(avisos.sole).to include(name: 'minuta.docx', text: described_class::AVISO_DE_OUTRO)
   end
 
+  it 'cinco planilhas não escondem o contrato, nem o PDF que chega com tipo genérico' do
+    planilhas = Array.new(5) { |indice| mensagem_com("conta#{indice}.xlsx", 'application/vnd.ms-excel') }
+    contrato = mensagem_com('contrato.pdf', 'application/octet-stream')
+
+    avisos = described_class.completar(vazio, agent: agente('seguro_garantia_akad'), messages: [*planilhas, contrato]).documents
+
+    expect(avisos.first).to include(name: 'contrato.pdf', text: described_class::AVISO)
+  end
+
   it 'o que o cliente apagou não volta como pedido de leitura' do
     apagada = mensagem_com('edital.pdf', 'application/pdf')
     apagada.update!(content_attributes: { 'deleted_by_contact_at' => Time.current.iso8601 })

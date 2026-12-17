@@ -15,9 +15,9 @@ module Autonomia::Agents::Tools::Native::SeguroGarantia::ChavesDaGarantia
     Chaves.hmac(DOMINIO_DO_PEDIDO, { 'conversa' => conversation_id, 'pedido' => pedido.canonico })
   end
 
-  def da_garantia(pedido)
-    outra = pedido.identidade['outra']
-    documento = Chaves.hmac(DOMINIO_DA_GARANTIA, pedido.identidade.except('outra'))
+  def da_garantia(identidade)
+    outra = identidade['outra']
+    documento = Chaves.hmac(DOMINIO_DA_GARANTIA, identidade.except('outra'))
     outra.present? ? [documento, Chaves.hmac(DOMINIO_DA_GARANTIA, outra)].join(SEPARADOR) : documento
   end
 

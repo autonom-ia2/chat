@@ -12,7 +12,8 @@ class Autonomia::Agents::Tools::Native::CotarSeguroGarantia < Autonomia::Agents:
   Falhas = SeguroGarantia::FalhasDaGarantia
 
   TEXTO_DOS_DADOS = 'Para cotar ainda falta, ou veio fora do formato: %<campos>s. Peça ao cliente só isso, sem repetir o que ele já ' \
-                    'disse, e chame de novo com tudo o que já tem. O que ele não disse vai como null, nunca inventado.'.freeze
+                    'disse, e chame de novo com tudo o que já tem. Ele já disse que não sabe: use a suposição da sua instrução (4.4). O resto ' \
+                    'que ele não disse vai como null, nunca inventado.'.freeze
   TEXTO_DO_TETO = 'A garantia passa de 30% do valor do documento, e esta seguradora não cobre mais que isso. Diga ao cliente em uma ' \
                   'frase que esse valor precisa da equipe e passe a conversa. A nota para a equipe já foi deixada.'.freeze
   TEXTO_DO_VALOR = 'Para esse valor a equipe precisa pedir um aumento à seguradora. Diga isso ao cliente em uma frase, sem falar de ' \
@@ -106,9 +107,9 @@ class Autonomia::Agents::Tools::Native::CotarSeguroGarantia < Autonomia::Agents:
     recusar('valor_com_a_equipe', texto)
   end
 
-  def nota_do_valor(falha)
+  def nota_do_valor(falha, assunto: garantia['cnpj_da_empresa'])
     cnpj = garantia['cnpj_da_empresa']
-    nota(falha, cnpj, valor: SeguroGarantia::ResumoDaGarantia::Dinheiro.brl(garantia['valor_da_garantia']), cnpj: cnpj)
+    nota(falha, assunto, valor: SeguroGarantia::ResumoDaGarantia::Dinheiro.brl(garantia['valor_da_garantia']), cnpj: cnpj)
   end
 
   def cotar_agora
@@ -123,7 +124,7 @@ class Autonomia::Agents::Tools::Native::CotarSeguroGarantia < Autonomia::Agents:
   end
 
   def multa_com_a_equipe
-    nota_do_valor('multa_com_a_equipe')
+    nota_do_valor('multa_com_a_equipe', assunto: garantia.values_at('cnpj_da_empresa', 'numero_do_documento').join(':'))
     recusar('multa_com_a_equipe', TEXTO_DA_MULTA)
   end
 
@@ -154,7 +155,7 @@ class Autonomia::Agents::Tools::Native::CotarSeguroGarantia < Autonomia::Agents:
   # A emissão que vai precisar da equipe é dita já aqui, para o agente não pedir o "sim" à toa.
   def avisos(feita)
     garantia = feita.cotacao['garantia']
-    { emissao: ('precisa_da_equipe' if garantia['contragarantia'] || garantia['pessoa']),
+    { emissao: ('precisa_da_equipe' if garantia.values_at('contragarantia', 'pessoa', 'exigencia').any?),
       prazo_minimo_de_90_dias: (true if garantia['estendida']) }
   end
 

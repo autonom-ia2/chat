@@ -338,10 +338,12 @@ RSpec.describe Autonomia::Agents::Tools::Native::LerEditalGarantia do
       expect(modelo).to have_received(:create).once
     end
 
-    it 'a data que não está escrita no contrato é confirmada com o cliente' do
+    it 'a data que não está escrita no contrato é confirmada com o cliente, e a resposta dele tira o aviso', :aggregate_failures do
       resposta = ler_o_contrato(contrato.merge('fim' => '2026-11-30'))
 
-      expect(resposta['observacao']).to eq(format(described_class::Edital::Conferencia::DATA_A_CONFIRMAR, datas: 'o fim do contrato: 2026-11-30'))
+      expect(resposta['observacao']).to eq(format(described_class::Edital::Conferencia::DATA_A_CONFIRMAR, data: 'o fim do contrato (2026-11-30)'))
+      expect(resposta).not_to have_key('a_confirmar')
+      expect(ler(fim_do_contrato: '2026-12-31')).not_to have_key('observacao')
     end
 
     it 'o aditivo sem a data final pergunta até quando o contrato vale, em vez de somar ao início antigo' do
@@ -356,9 +358,9 @@ RSpec.describe Autonomia::Agents::Tools::Native::LerEditalGarantia do
     end
 
     it 'prazo que não é número: usa a data escrita, ou pergunta, e nunca o fim do contrato em silêncio', :aggregate_failures do
-      escrita = do_contrato.merge('prazo' => nil, 'validade' => 'até 31.12.2026', 'valida_ate' => '2026-12-31')
-      expect(ler_o_contrato(contrato.merge('garantias' => [escrita]))['garantias'].sole)
-        .to include('garantia_ate' => '2026-12-31', 'conferido' => true)
+      escrita = do_contrato.merge('prazo' => nil, 'validade' => 'até 31 de março de 2027', 'valida_ate' => '2027-03-31')
+      expect(ler_o_contrato(contrato.merge('garantias' => [escrita]), 'Garantia válida até 31 de março de 2027.')['garantias'].sole)
+        .to include('garantia_ate' => '2027-03-31', 'conferido' => true)
 
       solta = do_contrato.merge('prazo' => nil, 'validade' => 'até o recebimento definitivo')
       expect(ler_o_contrato(contrato.merge('garantias' => [solta]))['garantias'].sole)
@@ -440,6 +442,52 @@ RSpec.describe Autonomia::Agents::Tools::Native::LerEditalGarantia do
         expect(resposta['garantias'].sole).to include('valor_da_garantia' => 12_000.03)
         expect(resposta['atencao'].sole).to include('o_que' => 'primeira_demanda', 'pagina' => 4, 'conferido' => true)
       end
+    end
+
+    it 'a garantia que acabaria antes do contrato não sai como certa' do
+      curta = do_contrato.merge('prazo' => do_contrato['prazo'].merge('quantidade' => 90, 'conta_de' => 'inicio_do_contrato'))
+
+      expect(ler_o_contrato(contrato.merge('garantias' => [curta]))['garantias'].sole)
+        .to include('falta_para_a_data_final' => format(described_class::Edital::Prazo::ANTES_DO_FIM, ate: '01/05/2026', fim: '31/01/2027'))
+    end
+
+    it 'a conta sobre um prazo de contrato que não está no texto sai sem conferir', :aggregate_failures do
+      trocado = contrato['prazo_do_contrato'].merge('quantidade' => 24)
+
+      expect(ler_o_contrato(contrato.merge('prazo_do_contrato' => trocado))['garantias'].sole).to include('conferido' => false)
+      expect(ler(fim_do_contrato: '2027-01-31')['garantias'].sole).to include('garantia_ate' => '2027-05-01', 'conferido' => true)
+    end
+
+    it 'em partes: a cobertura de multas que só o anexo pede não some, e vem na frente', :aggregate_failures do
+      stub_const("#{described_class::Edital::Leitura}::PARTE", 100)
+      modelo_le(contrato.merge('cobertura_de_multas' => false), contrato.merge('cobertura_de_multas' => true))
+      cliente_manda(pdf(capa + datas, vigencia + exigencia))
+
+      expect(ler).to include('cobertura_de_multas' => true)
+      expect(ler.keys.first).to eq('cobertura_de_multas')
+    end
+
+    it 'dois contratantes: o primeiro é quem pede, e o outro vem com o CNPJ conferido', :aggregate_failures do
+      outros = [{ 'nome' => 'Agro Modelo S.A.', 'documento' => '12.345.678/0001-95' }, { 'nome' => 'Filial', 'documento' => '00.000.000/0000-00' }]
+      resposta = ler_o_contrato(contrato.merge('outros_contratantes' => outros))
+
+      expect(resposta['documento_de_quem_pede']).to eq(AkadGarantia::ORGAO)
+      expect(resposta['outros_contratantes']).to eq([{ 'nome' => 'Agro Modelo S.A.', 'documento' => AkadGarantia::EMPRESA }, { 'nome' => 'Filial' }])
+    end
+
+    it 'a frase que acaba em número, com o número da cláusula seguinte logo depois, confere' do
+      clausula = 'O seguro de execução preverá a retomada da obra, na forma da Lei nº 14.133/2021.'
+      atencao = [{ 'o_que' => 'retomada', 'para' => 'assinar_o_contrato', 'arquivo' => 1, 'pagina' => 4, 'trecho' => clausula }]
+
+      expect(ler_o_contrato(contrato.merge('atencao' => atencao), "#{clausula}\n22. Do foro.")['atencao'].sole)
+        .to include('para' => 'assinar_o_contrato', 'conferido' => true)
+    end
+
+    it 'sem garantia exigida, não pergunta a vigência' do
+      entrega = contrato['prazo_do_contrato'].merge('so_execucao' => true)
+
+      expect(ler_o_contrato(contrato.merge('garantias' => [], 'prazo_do_contrato' => entrega))['observacao'])
+        .to eq(described_class::Edital::Conferencia::SEM_GARANTIA)
     end
 
     it 'a garantia da licitação conta da entrega da proposta, a do documento ou a que o cliente disser', :aggregate_failures do

@@ -16,6 +16,11 @@ class Autonomia::Agents::Tools::Native::SeguroGarantia::Edital::Prazo
   FALTA_A_PROPOSTA = 'a data da entrega da proposta'.freeze
   # A resposta a esta vai direto para o `fim` da cotação, sem conta.
   FALTA_A_DATA = 'a data final da garantia: o documento conta o prazo de outro jeito, descrito em validade'.freeze
+  # Ela não pode acabar antes do contrato sem o cliente saber: com órgão público, a garantia vale pelo menos até o fim dele.
+  ANTES_DO_FIM = 'a data final da garantia: pelo que o documento conta, ela acabaria em %<ate>s, antes do fim do contrato, em %<fim>s'.freeze
+  # O aviso da leitura -> as datas do cliente que o respondem.
+  RESPONDEM = { 'prazo_do_contrato' => %w[fim], 'fim' => %w[fim inicio], 'inicio' => %w[inicio fim], 'data_do_documento' => %w[inicio fim],
+                'entrega_ate' => %w[entrega] }.freeze
 
   def initialize(lido, inicio: nil, fim: nil, entrega: nil)
     @lido = lido
@@ -23,10 +28,30 @@ class Autonomia::Agents::Tools::Native::SeguroGarantia::Edital::Prazo
   end
 
   def dados
-    @lido.merge('garantias' => @lido['garantias'].to_a.map { |garantia| garantia.merge(da_garantia(garantia)) })
+    garantias = @lido['garantias'].to_a.map { |garantia| garantia.merge(ate_o_fim(garantia, da_garantia(garantia))) }
+    { 'observacao' => observacao }.compact.merge(@lido.except('a_confirmar', 'observacao'), 'garantias' => garantias)
   end
 
   private
+
+  # A leitura fica guardada: o que o cliente já respondeu sai dos avisos aqui, a cada chamada.
+  def observacao
+    abertos = @lido['a_confirmar'].to_a.reject { |aberto| @do_cliente.values_at(*RESPONDEM.fetch(aberto['campo'])).any? }
+    [*abertos.pluck('aviso'), @lido['observacao']].compact.join(' ').presence
+  end
+
+  def ate_o_fim(garantia, conta)
+    ate = dia(conta['garantia_ate'])
+    return conta unless ate && fim && DO_CONTRATO.include?(garantia['para'])
+    return { 'falta_para_a_data_final' => format(ANTES_DO_FIM, ate: escrito(ate), fim: escrito(fim)) } if ate < fim
+
+    fim_sem_conferir? ? conta.merge('conferido' => false) : conta
+  end
+
+  # O fim saiu de um prazo que não foi achado no texto.
+  def fim_sem_conferir?
+    vigencia.to_h['conferido'] == false && @do_cliente['fim'].nil? && fim == do_prazo
+  end
 
   def da_garantia(garantia)
     return {} if !garantia['exigida'] || FORA.include?(garantia['para'])

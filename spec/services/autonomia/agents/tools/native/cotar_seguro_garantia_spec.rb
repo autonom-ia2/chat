@@ -107,6 +107,41 @@ RSpec.describe Autonomia::Agents::Tools::Native::CotarSeguroGarantia do
       expect(cotar(contrato)).to include('modalidade' => 'executante')
     end
 
+    it 'sem arquivo, a soma dos dias depois do contrato é do servidor', :aggregate_failures do
+      contrato = licitacao(modalidade: 'executante', tipo_de_contrato: 'servico', cobertura_trabalhista: false, fim: '2027-12-31')
+      stub_akad
+
+      expect(cotar(contrato.merge('dias_depois_do_fim' => 90))).to include('termina_em' => '30/03/2028')
+      expect(cotar(contrato.merge('dias_depois_do_fim' => 9_000), entrega: novo_turno)).to include('fim').and(be_a(String))
+    end
+
+    it 'a multa que aparece depois tira de circulação a minuta de antes', :aggregate_failures do
+      contrato = licitacao(modalidade: 'executante', tipo_de_contrato: 'servico', cobertura_trabalhista: false)
+      stub_akad
+      stub_orgao(codigo_natureza_juridica: 2062)
+      cotar(contrato)
+      expect(cotacoes.sole).not_to be_vencida
+
+      expect(cotar(contrato.merge('cobertura_de_multas' => true))).to eq(described_class::TEXTO_DA_MULTA)
+      expect(cotacoes.sole).to be_vencida
+    end
+
+    it 'o número do contrato saiu: a minuta com o da licitação deixa de valer', :aggregate_failures do
+      stub_akad
+      cotar
+      cotar(licitacao(numero_do_documento: 'Contrato 57/2026', numero_anterior: licitacao['numero_do_documento']))
+
+      expect(cotacoes.order(:id).map(&:vencida?)).to eq([true, false])
+    end
+
+    it 'a exigência a conferir muda a cotação e deixa a emissão com a equipe', :aggregate_failures do
+      stub_akad
+      expect(cotar).not_to have_key('emissao')
+
+      expect(cotar(licitacao(exigencia_a_conferir: true))).to include('emissao' => 'precisa_da_equipe')
+      expect(cotacoes.order(:id).last.cotacao['garantia']).to include('exigencia' => true)
+    end
+
     it 'o mesmo CNPJ dos dois lados é troca na leitura: pede o de quem exige a garantia' do
       stub_akad(ordem: ordem)
 
@@ -302,7 +337,7 @@ RSpec.describe Autonomia::Agents::Tools::Native::CotarSeguroGarantia do
   describe 'a identidade da garantia' do
     def chave(argumentos)
       seguro_garantia = Autonomia::Agents::Tools::Native::SeguroGarantia
-      seguro_garantia::ChavesDaGarantia.da_garantia(seguro_garantia::PedidoDeGarantia.new(argumentos))
+      seguro_garantia::ChavesDaGarantia.da_garantia(seguro_garantia::PedidoDeGarantia.new(argumentos).identidade)
     end
 
     it 'a mesma com outro valor, outro prazo ou o número escrito de outro jeito' do

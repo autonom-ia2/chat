@@ -38,10 +38,12 @@ module Autonomia::Agents::Tools::Native::SeguroGarantia::Edital::Formato
     está, e conta_de diz de quando ele conta: em "90 dias após o término do contrato", 90, dias e fim_do_contrato. valida_ate é a data
     final da garantia, só quando o documento escreve essa data. acompanha_o_contrato é true quando o documento diz que a garantia vale
     durante o contrato e não pede tempo a mais; prazo que não é número nem data, como "até o recebimento definitivo", vai só em validade.
-    entregar é até quando, ou em quantos dias, a garantia precisa ser entregue, como está escrito. valor_do_documento é o valor total estimado da licitação, ou o valor total do contrato, nunca o mensal.
+    entregar é até quando, ou em quantos dias, a garantia precisa ser entregue, como está escrito. valor_do_documento é o valor total
+    estimado da licitação, ou o valor total do contrato, nunca o mensal.
     prazo_do_contrato é a vigência do contrato quando ela está em dias, meses ou anos; inicio e fim, só quando as datas estão escritas. O
     prazo de execução da obra ou do serviço não é a vigência: use-o só quando o documento não traz a vigência, com so_execucao true.
-    quem_pede é quem contrata e recebe a garantia; contratada é a empresa que vai executar e precisa apresentar a garantia. No recurso
+    quem_pede é quem contrata e recebe a garantia; contratada é a empresa que vai executar e precisa apresentar a garantia.
+    Com mais de um contratante, quem_pede é o primeiro, com o CNPJ dele, e os outros vão em outros_contratantes. No recurso
     trabalhista, valor é o do depósito, sem o acréscimo de 30% que a garantia leva. data_do_documento é a da publicação do edital ou a da
     assinatura do contrato. outros_numeros são os números que identificam a contratação além do numero_do_documento. entrega_ate é a data
     e a hora limite para entregar a proposta. lotes só quando a licitação é dividida em lotes ou grupos com valor próprio. proposta_baixa
@@ -101,6 +103,7 @@ module Autonomia::Agents::Tools::Native::SeguroGarantia::Edital::Formato
   LISTAS = {
     garantias: GARANTIA,
     lotes: objeto({ nome: { type: 'string' }, valor: nulo('number') }),
+    outros_contratantes: objeto({ nome: { type: 'string' }, documento: nulo('string', description: 'O CNPJ.') }),
     outros_numeros: objeto({ de: { type: 'string', enum: NUMEROS }, numero: { type: 'string' } }),
     atencao: objeto({ o_que: { type: 'string', enum: ATENCAO }, para: nulo('string', enum: [*PARA, nil]), arquivo: { type: 'integer' },
                       pagina: { type: 'integer' }, trecho: { type: 'string' } })

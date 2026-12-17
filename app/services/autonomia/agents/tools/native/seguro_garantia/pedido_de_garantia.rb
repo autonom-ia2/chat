@@ -17,11 +17,15 @@ class Autonomia::Agents::Tools::Native::SeguroGarantia::PedidoDeGarantia
   TETO_DO_DOCUMENTO = BigDecimal('0.3')
   # A garantia de licitação vale no mínimo 90 dias nesta seguradora.
   DIAS_DA_LICITACAO = 90
+  # Dois anos: o maior tempo a mais que um contrato costuma pedir.
+  MAX_DIAS_A_MAIS = 730
   DA_PESSOA = %w[nome_de_quem_pede cep_de_quem_pede numero_de_quem_pede].freeze
   # O que cada modalidade exige além do que todas exigem, na ordem em que o cliente encontra no documento.
   DE_TODAS = %w[cnpj_da_empresa documento_de_quem_pede numero_do_documento valor_da_garantia inicio].freeze
-  OPCIONAIS = %w[outra_garantia].freeze
+  OPCIONAIS = %w[outra_garantia exigencia_a_conferir].freeze
   OPCIONAIS_DO_CONTRATO = [*OPCIONAIS, 'cobertura_de_multas'].freeze
+  # Só o true muda o pedido. O resto fica fora da chave, para a cotação feita antes destes campos (#3984) continuar valendo.
+  SO_O_SIM = %w[exigencia_a_conferir cobertura_de_multas].freeze
   DE_CADA = {
     'licitante' => %w[valor_do_documento data_do_documento objeto fim],
     'executante' => %w[valor_do_documento data_do_documento objeto tipo_de_contrato cobertura_trabalhista fim],
@@ -85,7 +89,7 @@ class Autonomia::Agents::Tools::Native::SeguroGarantia::PedidoDeGarantia
 
   # O que muda a cotação, para o mesmo pedido não cotar de novo.
   def canonico
-    garantia.transform_values(&:to_s)
+    garantia.reject { |campo, valor| SO_O_SIM.include?(campo) && valor.nil? }.transform_values(&:to_s)
   end
 
   # O que faz duas cotações serem a MESMA garantia, mesmo com preço, prazo ou valor diferentes.
@@ -93,6 +97,12 @@ class Autonomia::Agents::Tools::Native::SeguroGarantia::PedidoDeGarantia
     { 'modalidade' => modalidade, 'empresa' => garantia['cnpj_da_empresa'], 'quem_pede' => garantia['documento_de_quem_pede'],
       'numero' => numero_comparavel(garantia['numero_do_documento']), 'recurso' => garantia['recurso'].to_s,
       'outra' => Autonomia::Agents::Tools::Native::SeguroGarantia::OutraGarantia.comparavel(garantia['outra_garantia']) }
+  end
+
+  # A mesma garantia com o número de antes, quando ela já foi cotada com o da licitação e o do contrato saiu; nil sem ele.
+  def identidade_anterior
+    anterior = texto('numero_anterior')
+    identidade.merge('numero' => numero_comparavel(anterior)) if anterior
   end
 
   # O que vai escrito na apólice. Dois lotes do mesmo edital podem ter todos os outros dados iguais: o lote precisa estar no objeto,
@@ -127,13 +137,23 @@ class Autonomia::Agents::Tools::Native::SeguroGarantia::PedidoDeGarantia
   end
 
   def datas
-    %w[data_do_documento inicio fim].index_with { |campo| data(campo) }
+    %w[data_do_documento inicio].index_with { |campo| data(campo) }.merge('fim' => fim_com_os_dias)
+  end
+
+  # Sem o arquivo, o cliente diz "acaba em 31/12 e mais 90 dias": a soma é do servidor, nunca do modelo. Um tempo a mais que não dá para
+  # somar deixa o fim faltando: ignorado, ele faria uma apólice curta.
+  def fim_com_os_dias
+    fim = data('fim')
+    return fim if fim.nil? || @params['dias_depois_do_fim'].blank?
+
+    dias = Integer(@params['dias_depois_do_fim'].to_s, 10, exception: false)
+    fim + dias if dias&.between?(0, MAX_DIAS_A_MAIS)
   end
 
   def escolhas
     { 'tipo_de_contrato' => da_lista('tipo_de_contrato', TIPOS_DE_CONTRATO), 'recurso' => da_lista('recurso', RECURSOS),
       'cobertura_trabalhista' => booleano('cobertura_trabalhista'), 'cobertura_de_multas' => booleano('cobertura_de_multas').presence,
-      'anos' => anos }
+      'exigencia_a_conferir' => booleano('exigencia_a_conferir').presence, 'anos' => anos }
   end
 
   def fim_da_vigencia

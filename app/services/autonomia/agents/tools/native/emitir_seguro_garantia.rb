@@ -88,7 +88,7 @@ class Autonomia::Agents::Tools::Native::EmitirSeguroGarantia < Autonomia::Agents
 
   # O que já se sabia na cotação: a Akad não emitiria, ou não emitiria por aqui.
   def recusa_da_cotacao
-    return com_a_equipe if cotacao.cotacao['pendente'] || cotacao.cotacao['garantia'].to_h.values_at('contragarantia', 'pessoa').any?
+    return com_a_equipe if cotacao.cotacao['pendente'] || cotacao.cotacao['garantia'].to_h.values_at('contragarantia', 'pessoa', 'exigencia').any?
 
     cliente_escreveu if sim.mensagem_nova?
   end

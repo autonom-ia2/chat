@@ -23,7 +23,7 @@ module Autonomia::Agents::Tools::MotivosDoSeguroGarantia
     'minuta_nao_entregue' => 'o cliente ainda não recebeu a minuta desta cotação; nada foi emitido',
     'emissao_sem_confirmacao' => 'o modelo pediu a emissão sem o sim do cliente ao resumo, ou com um sim de antes da minuta; nada foi emitido',
     'dados_da_emissao' => 'a emissão veio sem um e-mail válido ou com um número de parcelas que a cotação não tem; nada foi emitido',
-    'emissao_com_a_equipe' => 'a emissão depende da equipe (contragarantia, pessoa física, ou emitida noutra conversa); nada foi emitido agora',
+    'emissao_com_a_equipe' => 'a emissão depende da equipe (contragarantia, pessoa, exigência a conferir ou outra conversa); nada foi emitido agora',
     'cotacao_de_garantia_vencida' => 'a cotação venceu ou o preço mudou na seguradora; nada foi emitido e o modelo cota de novo',
     'emissao_em_andamento' => 'outra chamada está emitindo esta garantia agora; nada foi repetido',
     'emissao_incerta' => 'a seguradora não confirmou a emissão, e ela pode ter saído; nada é repetido e a equipe confere',

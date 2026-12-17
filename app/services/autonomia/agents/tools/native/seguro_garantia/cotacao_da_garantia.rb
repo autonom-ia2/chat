@@ -38,20 +38,38 @@ class Autonomia::Agents::Tools::Native::SeguroGarantia::CotacaoDaGarantia
 
   def cotar(empresa)
     quem_pede = SeguroGarantia::QuemPede.new(agent: @agent, garantia: @pedido.garantia).buscar(pessoa: @pedido.pessoa?)
-    raise MultaEntreEmpresas if @pedido.garantia['cobertura_de_multas'] && !quem_pede['publico']
+    multa_entre_empresas if @pedido.garantia['cobertura_de_multas'] && !quem_pede['publico']
 
     corpo = Autonomia::Seguradoras::Akad::PedidoDeCotacao.montar(garantia: @pedido.garantia.merge('objeto' => @pedido.objeto), empresa: empresa.dados,
                                                                  corretora: @cliente.corretora, quem_pede: quem_pede)
     guardar(*@cliente.cotar(corpo), quem_pede['nome'], empresa.contragarantia?(@pedido.valor_segurado))
   end
 
+  # A minuta de antes, sem a multa, não serve mais: se ela ficasse valendo, a emissão a aceitaria.
+  def multa_entre_empresas
+    aposentar(chave_da_garantia)
+    raise MultaEntreEmpresas
+  end
+
+  # A emissão recusa a cotação vencida.
+  def aposentar(chave)
+    Cotacao.where(conversation_id: @conversa.id, autonomia_agent_id: @agent.id, chave_da_garantia: chave)
+           .where('expira_em > ?', Time.current).find_each { |cotacao| cotacao.update!(expira_em: Time.current) }
+  end
+
   def guardar(recorte, para_emitir, quem_pede, contragarantia)
     garantia = @pedido.garantia.slice(*DA_GARANTIA).transform_values(&:to_s)
-                      .merge('contragarantia' => contragarantia, 'pessoa' => @pedido.pessoa?, 'estendida' => @pedido.estendida?)
+                      .merge('contragarantia' => contragarantia, 'pessoa' => @pedido.pessoa?, 'estendida' => @pedido.estendida?,
+                             'exigencia' => @pedido.garantia['exigencia_a_conferir'].present?)
     Cotacao.create!(account_id: @conversa.account_id, conversation: @conversa, agent: @agent, chave_do_pedido: chave,
                     chave_da_garantia: chave_da_garantia,
                     cotacao: recorte.merge('garantia' => garantia), expira_em: vencimento(recorte['vale_ate']),
-                    dados_pessoais: { 'para_emitir' => para_emitir, 'quem_pede' => quem_pede })
+                    dados_pessoais: { 'para_emitir' => para_emitir, 'quem_pede' => quem_pede }).tap { aposentar_a_anterior }
+  end
+
+  def aposentar_a_anterior
+    anterior = @pedido.identidade_anterior
+    aposentar(SeguroGarantia::ChavesDaGarantia.da_garantia(anterior)) if anterior && anterior != @pedido.identidade
   end
 
   def vencimento(texto)
@@ -61,7 +79,7 @@ class Autonomia::Agents::Tools::Native::SeguroGarantia::CotacaoDaGarantia
   end
 
   def chave_da_garantia
-    @chave_da_garantia ||= SeguroGarantia::ChavesDaGarantia.da_garantia(@pedido)
+    @chave_da_garantia ||= SeguroGarantia::ChavesDaGarantia.da_garantia(@pedido.identidade)
   end
 
   def chave
