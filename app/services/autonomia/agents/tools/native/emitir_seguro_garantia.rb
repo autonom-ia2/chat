@@ -180,11 +180,13 @@ class Autonomia::Agents::Tools::Native::EmitirSeguroGarantia < Autonomia::Agents
                     primeiro_vencimento: primeiro_vencimento(resultado.certificado) }.compact)
   end
 
-  # Só informa: a apólice já saiu, e a Akad sem resposta aqui não muda nada.
+  # Só informa: a apólice já saiu, e a Akad sem resposta aqui não muda nada. A lista pode vir incompleta ou trazer outro parcelamento:
+  # só vale a parcela 1 do que foi emitido.
   def primeiro_vencimento(certificado)
-    vencimento = cliente.boletos(certificado).first&.fetch('vencimento')
+    vezes = Autonomia::Agents::EmissaoDeGarantia.where(account_id: account.id, certificado: certificado).pick(:parcelas)
+    vencimento = cliente.boletos(certificado).find { |boleto| boleto.values_at('parcela', 'de') == [1, vezes] }&.fetch('vencimento')
     SeguroGarantia::ResumoDaGarantia.dia(vencimento) if vencimento
-  rescue Autonomia::Seguradoras::Akad::Erro, Date::Error
+  rescue Autonomia::Seguradoras::Akad::Erro, ActiveRecord::ActiveRecordError, Date::Error
     nil
   end
 

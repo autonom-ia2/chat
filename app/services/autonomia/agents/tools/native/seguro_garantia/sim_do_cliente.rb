@@ -16,9 +16,10 @@ class Autonomia::Agents::Tools::Native::SeguroGarantia::SimDoCliente
     @delivery.na_ligacao? || ultima_lida.to_i > marcos.max
   end
 
-  # O "sim" veio depois de a minuta ter tempo de chegar?
+  # O "sim" veio depois de a minuta ter tempo de chegar? Vale para todas as que ele mandou desde a nossa última fala: com "sim" e
+  # "obrigado" lidos juntos, o aceite é o da primeira.
   def depois_de_chegar?(minuta)
-    @delivery.na_ligacao? || recebidas.exists?(id: ultima_lida, created_at: (minuta.created_at + CHEGADA)..)
+    @delivery.na_ligacao? || seguidas.where(created_at: ...(minuta.created_at + CHEGADA)).none?
   end
 
   def ultima_mensagem
@@ -43,6 +44,11 @@ class Autonomia::Agents::Tools::Native::SeguroGarantia::SimDoCliente
 
   def ultima_lida
     [origem, *@delivery.lidas_no_turno].compact.max
+  end
+
+  def seguidas
+    nossa = @delivery.conversation.messages.where(private: false, message_type: :outgoing, id: ...ultima_lida).maximum(:id)
+    recebidas.where(id: (nossa.to_i + 1)..ultima_lida)
   end
 
   def origem
