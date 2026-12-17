@@ -30,11 +30,18 @@ class Autonomia::Agents::Tools::Native::SeguroGarantia::EntregaDosDocumentos
     @falharam = @emissao.saidas.select { |_documento, estado| estado == :falhou }.keys
     prontos.each { |documento, endereco, nome| isolar(documento) { enviar(documento, endereco, nome) } }
     # Pelo que está na conversa, e não pelo que saiu nesta passada: se a nota falhou, a próxima tenta de novo. Ela não se repete.
-    SeguroGarantia::FalhasDaGarantia.nota(@conversa, 'documentos_com_a_equipe', @emissao.id) if @emissao.saidas.value?(:com_a_equipe)
-    @emissao.update!(concluida_em: Time.current) if concluida?
+    @emissao.update!(concluida_em: Time.current) if equipe_avisada? && concluida?
   end
 
   private
+
+  # A nota que falhou, sem ninguém ter avisado a equipe, segura a conclusão: a próxima passada tenta de novo.
+  def equipe_avisada?
+    return true unless @emissao.saidas.value?(:com_a_equipe)
+
+    assunto = [@conversa, 'documentos_com_a_equipe', @emissao.id]
+    SeguroGarantia::FalhasDaGarantia.nota(*assunto).present? || SeguroGarantia::FalhasDaGarantia.avisada?(*assunto)
+  end
 
   def concluida?
     @emissao.faltam.empty? && @emissao.saidas.values.all? { |estado| %i[saiu com_a_equipe].include?(estado) }
@@ -61,8 +68,10 @@ class Autonomia::Agents::Tools::Native::SeguroGarantia::EntregaDosDocumentos
     [Registro::APOLICE, @cliente.apolice(@emissao.certificado)&.fetch('arquivo'), NOME_DA_APOLICE]
   end
 
+  # O boleto de um parcelamento que não é o desta emissão é de outra garantia.
   def boletos
-    @cliente.boletos(@emissao.certificado).map { |boleto| [boleto['parcela'].to_s, boleto['arquivo'], nome_do_boleto(boleto)] }
+    desta = @cliente.boletos(@emissao.certificado).select { |boleto| boleto['de'] == @emissao.parcelas }
+    desta.map { |boleto| [boleto['parcela'].to_s, boleto['arquivo'], nome_do_boleto(boleto)] }
   end
 
   # A Akad escreve a data ao contrário do que o cliente lê.
