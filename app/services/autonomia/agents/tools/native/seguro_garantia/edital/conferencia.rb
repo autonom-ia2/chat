@@ -11,6 +11,7 @@ class Autonomia::Agents::Tools::Native::SeguroGarantia::Edital::Conferencia
   # O que muda a cotação: partes do documento que discordam nisto vão para o cliente decidir.
   DECISIVOS = { 'valor_do_documento' => 'o valor do edital ou do contrato', 'documento_de_quem_pede' => 'o CNPJ de quem pede',
                 'numero_do_documento' => 'o número do documento', 'data_do_documento' => 'a data do documento' }.freeze
+  SE_EXIGE = 'se a garantia é mesmo exigida'.freeze
   MAX_TRECHO = 300
   CPF = 11
   MAX_TEXTO = 600
@@ -80,9 +81,16 @@ class Autonomia::Agents::Tools::Native::SeguroGarantia::Edital::Conferencia
     @partes.flat_map { |parte| Array(parte[lista]) }.uniq
   end
 
-  # As que entram na conta dos lotes vêm primeiro: a que fica fora da resposta não seria conferida.
+  # As que entram na conta dos lotes vêm primeiro: a que fica fora da resposta não seria conferida. Antes delas, uma das que dizem que
+  # a garantia não é exigida: numa retificação, ela desfaz as outras.
   def garantias(lido)
-    todos('garantias').partition { |item| do_lote?(item, lido) }.flatten(1)
+    dispensa = todos('garantias').reject { |item| item['exigida'] }.first(1)
+    dispensa | todos('garantias').partition { |item| do_lote?(item, lido) }.flatten(1)
+  end
+
+  # A mesma garantia, exigida num ponto do documento e dispensada em outro.
+  def discordam_da_exigencia?
+    todos('garantias').group_by { |item| item['para'] }.values.any? { |grupo| grupo.map { |item| item['exigida'] ? true : false }.uniq.many? }
   end
 
   def do_lote?(item, lido)
@@ -93,9 +101,13 @@ class Autonomia::Agents::Tools::Native::SeguroGarantia::Edital::Conferencia
     arquivo, pagina = onde(item)
     limpo = item.except('arquivo', 'trecho', 'valor').transform_values { |valor| curto(valor) }
     limpo.merge('trecho' => item['trecho'].to_s.squish.first(MAX_TRECHO), 'pagina' => pagina || item['pagina'],
-                'conferido' => !pagina.nil? && no_trecho?(item),
+                'conferido' => conferido?(item, arquivo, pagina),
                 'arquivo' => (arquivo || @arquivos[item['arquivo'].to_i - 1])&.nome,
                 'valor_da_garantia' => item['valor'] || do_percentual(item, lido)).compact
+  end
+
+  def conferido?(item, arquivo, pagina)
+    !pagina.nil? && escrito?(item, item['trecho']) && escrito?(item, arquivo.paginas[pagina - 1])
   end
 
   # O percentual sobre o valor do próprio documento, arredondado para cima no centavo. A garantia do contrato num edital é sobre o
@@ -135,7 +147,8 @@ class Autonomia::Agents::Tools::Native::SeguroGarantia::Edital::Conferencia
 
   def das_partes
     total = todos('lotes').size
-    [(format(DIVERGE, campos: divergentes.join('; ')) if divergentes.any?),
+    discordam = [*divergentes, *(SE_EXIGE if discordam_da_exigencia?)]
+    [(format(DIVERGE, campos: discordam.join('; ')) if discordam.any?),
      (format(MAIS_LOTES, total: total) if total > MAX_ITENS['lotes'])].compact
   end
 
@@ -168,18 +181,29 @@ class Autonomia::Agents::Tools::Native::SeguroGarantia::Edital::Conferencia
     end
   end
 
-  # O percentual e o valor estão escritos na própria frase, cada um como o que é? Em "5% em 10 dias", 10 não é percentual nem reais.
-  def no_trecho?(item)
-    escritos = numeros(item['trecho'])
+  # O percentual e o valor estão escritos no texto, cada um como o que é? Em "5% em 10 dias", 10 não é percentual nem reais. Vale na
+  # frase que o modelo citou e na página: ele pode copiar "0,5%" como "0, 5%".
+  def escrito?(item, texto)
+    escritos = numeros(texto)
     DINHEIRO.all? { |campo| item[campo].nil? || escritos[campo].include?(item[campo].to_f) }
   end
 
   # -> os números da frase: com "%" ou "por cento" é percentual; com "R$" ou "reais", dinheiro. O "1,00" solto não é nenhum dos dois.
   def numeros(trecho)
-    frase = trecho.to_s.downcase.squish.gsub('por cento', '%').gsub(' %', '%').gsub('%', '% ').gsub('r$', ' $').gsub('$ ', '$').gsub(' reais', '$ ')
+    frase = sem_espaco_no_numero(trecho.to_s.downcase.squish).gsub('por cento', '%').gsub(' %', '%').gsub('%', '% ')
+    frase = frase.gsub('r$', ' $').gsub('$ ', '$').gsub(' reais', '$ ')
     escritos = frase.tr('^0-9.,%$', ' ').split.group_by { |numero| numero.include?('%') ? 'percentual' : 'valor' }
     { 'percentual' => escritos['percentual'].to_a.map { |numero| em_reais(numero) },
       'valor' => escritos['valor'].to_a.select { |numero| numero.include?('$') }.map { |numero| em_reais(numero) } }
+  end
+
+  # "0, 5%" é "0,5%": o espaço depois da vírgula ou do ponto, entre dois números, não separa.
+  def sem_espaco_no_numero(frase)
+    palavras = frase.split
+    palavras.each_cons(2).with_object(+palavras.first.to_s) do |(antes, depois), junta|
+      colado = antes.end_with?(',', '.') && antes[-2].to_s.between?('0', '9') && depois[0].between?('0', '9')
+      junta << (colado ? depois : " #{depois}")
+    end
   end
 
   # "1.234,50", "2.500" e "2.5": o ponto separa milhar quando há vírgula ou três números depois dele.

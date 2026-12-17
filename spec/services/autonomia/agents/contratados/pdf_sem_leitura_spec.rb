@@ -28,6 +28,13 @@ RSpec.describe Autonomia::Agents::Contratados::PdfSemLeitura do
     expect(described_class.completar(lido, agent: agente('seguro_garantia_akad'), messages: mensagens)).to be(lido)
   end
 
+  it 'o que o cliente apagou não volta como pedido de leitura' do
+    apagada = mensagem_com('edital.pdf', 'application/pdf')
+    apagada.update!(content_attributes: { 'deleted_by_contact_at' => Time.current.iso8601 })
+
+    expect(described_class.completar(vazio, agent: agente('seguro_garantia_akad'), messages: [apagada])).to be(vazio)
+  end
+
   it 'para os outros agentes nada muda' do
     mensagens = [mensagem_com('edital.pdf', 'application/pdf')]
 

@@ -21,8 +21,13 @@ module Autonomia::Agents::Contratados::PdfSemLeitura
 
   def faltam(resultado, messages)
     lidos = resultado.documents.pluck(:checksum)
-    blobs = messages.flat_map { |message| message.attachments.to_a }.filter_map { |anexo| anexo.file&.blob }
-    blobs.select { |blob| pdf?(blob) && lidos.exclude?(blob.checksum) }.uniq(&:checksum).first(MAX)
+    arquivos(messages).select { |blob| pdf?(blob) && lidos.exclude?(blob.checksum) }.uniq(&:checksum).first(MAX)
+  end
+
+  # A mensagem que o cliente apagou guarda o anexo, e a ferramenta não o lê.
+  def arquivos(messages)
+    messages.reject { |message| message.content_attributes.to_h['deleted_by_contact_at'] }
+            .flat_map { |message| message.attachments.to_a }.filter_map { |anexo| anexo.file&.blob }
   end
 
   def pdf?(blob)

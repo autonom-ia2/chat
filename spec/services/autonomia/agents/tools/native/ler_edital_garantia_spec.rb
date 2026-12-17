@@ -118,6 +118,8 @@ RSpec.describe Autonomia::Agents::Tools::Native::LerEditalGarantia do
     it 'o número cortado no meio, ou que é de outra coisa na frase, não confere', :aggregate_failures do
       { [1, 'A garantia de proposta será de 1'] => 'A garantia de proposta será de 10% do valor estimado.',
         [5, '5% do valor estimado da contratação'] => 'A garantia de proposta será de 0,5% do valor estimado da contratação.',
+        [5, 'A garantia de proposta será de 0, 5% do valor estimado.'] => 'A garantia de proposta será de 0,5% do valor estimado.',
+        [5, 'A garantia de proposta será de 1 5% do valor estimado.'] => 'A garantia de proposta será de 15% do valor estimado.',
         [10, 'A garantia será de 5% em até 10 dias.'] => 'A garantia será de 5% em até 10 dias.' }.each do |(percentual, trecho), pagina|
         modelo_le(lido.merge('garantias' => [item.merge('percentual' => percentual, 'trecho' => trecho)]))
         cliente_manda(pdf(capa, pagina))
@@ -152,6 +154,19 @@ RSpec.describe Autonomia::Agents::Tools::Native::LerEditalGarantia do
       expect(resposta['garantias'].first).to include('percentual' => 5, 'conferido' => false)
       expect(resposta['garantias'].size).to eq(6)
       expect(resposta['observacao']).to include(described_class::Edital::Conferencia::A_CONFIRMAR)
+    end
+
+    it 'a retificação que dispensa a garantia aparece, mesmo com seis exigências antes, e o agente pergunta qual vale', :aggregate_failures do
+      dispensa = item.merge('exigida' => false, 'percentual' => nil, 'percentual_sobre' => nil, 'trecho' => 'Fica dispensada a garantia de proposta.')
+      garantias = Array.new(6) { |indice| item.merge('pagina' => indice + 1) } + [dispensa]
+      modelo_le(lido.merge('garantias' => garantias, 'lotes' => [{ 'nome' => 'Lote 1', 'valor' => 100 }]))
+      cliente_manda(pdf(capa, frase))
+
+      resposta = ler
+
+      conferencia = described_class::Edital::Conferencia
+      expect(resposta['garantias'].first).to include('exigida' => false)
+      expect(resposta['observacao']).to include(format(conferencia::DIVERGE, campos: conferencia::SE_EXIGE))
     end
 
     it 'lotes com percentuais diferentes, mesmo depois da sexta garantia: sem conta' do
