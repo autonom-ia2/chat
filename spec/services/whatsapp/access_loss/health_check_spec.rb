@@ -101,4 +101,88 @@ RSpec.describe Whatsapp::AccessLoss::HealthCheck do
 
     expect(channel.reauthorization_required?).to be(false)
   end
+
+  it 'leitura antiga, que começou antes de um sinal novo, não apaga o sinal' do
+    stub_phone(ok('id' => 'pnid', 'status' => 'CONNECTED'))
+    stub_request(:get, "#{graph}/waba").with(query: hash_including({})).to_return do
+      channel.authorization_error!
+      ok('id' => 'waba', 'name' => 'WABA')
+    end
+
+    sync
+
+    expect(channel.authorization_error_count).to eq(1)
+  end
+
+  # #3980: a Graph responde 200, mas o número está fora do ar.
+  describe 'número lido como DISCONNECTED' do
+    before do
+      stub_phone(ok('id' => 'pnid', 'status' => 'DISCONNECTED'))
+      stub_waba(ok('id' => 'waba', 'name' => 'WABA'))
+    end
+
+    after { liberar_releitura }
+
+    def liberar_releitura = Redis::Alfred.delete(format(described_class::RELENDO, channel_id: channel.id))
+
+    it 'conta como perda: o segundo sinal seguido marca a caixa' do
+      sync
+      expect(channel.reauthorization_required?).to be(false)
+
+      sync
+      expect(channel.reauthorization_required?).to be(true)
+    end
+
+    it 'pede uma releitura por vez, e continua pedindo com a caixa marcada' do
+      expect { 2.times { sync } }.to have_enqueued_job(Channels::Whatsapp::HealthSyncJob).with(channel).exactly(:once)
+      expect(channel.reauthorization_required?).to be(true)
+
+      liberar_releitura
+      expect { sync }.to have_enqueued_job(Channels::Whatsapp::HealthSyncJob).with(channel).exactly(:once)
+    end
+
+    it 'caixa já marcada não manda o e-mail de novo a cada releitura' do
+      2.times { sync }
+      allow(channel).to receive(:prompt_reauthorization!)
+
+      2.times { sync }
+
+      expect(channel).not_to have_received(:prompt_reauthorization!)
+    end
+
+    it 'conta mesmo quando a leitura da WABA falha' do
+      stub_waba(graph_error(code: 1))
+
+      2.times { sync }
+
+      expect(channel.reauthorization_required?).to be(true)
+    end
+
+    it 'o número volta: a checagem boa apaga a marca' do
+      2.times { sync }
+      expect(described_class.fora_do_ar?(channel)).to be(true)
+
+      stub_phone(ok('id' => 'pnid', 'status' => 'CONNECTED'))
+      sync
+
+      expect(channel.reauthorization_required?).to be(false)
+      expect(described_class.fora_do_ar?(channel)).to be(false)
+    end
+
+    it 'caixa que a Meta já marcou continua sendo marca da Meta, não de número fora do ar' do
+      channel.prompt_reauthorization!
+
+      sync
+
+      expect(described_class.fora_do_ar?(channel)).to be(false)
+    end
+
+    it 'a leitura do cadastro não conta nem pede releitura' do
+      expect { 2.times { Whatsapp::HealthService.new(channel).fetch_health_status } }
+        .not_to have_enqueued_job(Channels::Whatsapp::HealthSyncJob)
+
+      expect(channel.authorization_error_count).to eq(0)
+      expect(channel.reauthorization_required?).to be(false)
+    end
+  end
 end

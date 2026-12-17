@@ -15,6 +15,7 @@ describe('erroDaMeta', () => {
       chave: 'ERRO_DA_META.SEM_PAGAMENTO',
       detalhe: texto,
       podeReenviar: true,
+      canalDesconectado: false,
     });
   });
 
@@ -25,6 +26,29 @@ describe('erroDaMeta', () => {
       'ERRO_DA_META.MODELO_NAO_EXISTE'
     );
     expect(erroDaMeta(texto, true).detalhe).toBe(texto);
+  });
+
+  // #3980: a recusa na hora do envio traz o código curto ou o par código/subcódigo, entre parênteses.
+  it.each(['(#190) x', '(#100/33) x', '(#133010) x', '190: x'])(
+    'perda de conexão com a Meta: %s',
+    texto => {
+      expect(erroDaMeta(texto, true)).toEqual({
+        chave: 'ERRO_DA_META.CANAL_DESCONECTADO',
+        detalhe: texto,
+        podeReenviar: true,
+        canalDesconectado: true,
+      });
+    }
+  );
+
+  it('código curto entre parênteses vira a frase genérica, nunca o texto cru', () => {
+    ['(#2) Service temporarily unavailable', '(#100) Invalid'].forEach(
+      texto => {
+        expect(erroDaMeta(texto, true).chave).toBe('ERRO_DA_META.DESCONHECIDO');
+      }
+    );
+    expect(codigoDoErro('(#100/) x')).toBe(null);
+    expect(codigoDoErro('(#) x')).toBe(null);
   });
 
   it('368 e 131031 usam a mesma frase', () => {
@@ -43,6 +67,7 @@ describe('erroDaMeta', () => {
       chave: null,
       detalhe: texto,
       podeReenviar: true,
+      canalDesconectado: false,
     });
   });
 
@@ -60,6 +85,7 @@ describe('erroDaMeta', () => {
       chave: 'ERRO_DA_META.DESCONHECIDO',
       detalhe: '131999: Something went wrong',
       podeReenviar: true,
+      canalDesconectado: false,
     });
   });
 
@@ -70,6 +96,7 @@ describe('erroDaMeta', () => {
           chave: null,
           detalhe: texto,
           podeReenviar: true,
+          canalDesconectado: false,
         });
       }
     );
@@ -80,6 +107,7 @@ describe('erroDaMeta', () => {
       chave: null,
       detalhe: '131042: Business eligibility',
       podeReenviar: true,
+      canalDesconectado: false,
     });
   });
 
@@ -88,6 +116,7 @@ describe('erroDaMeta', () => {
       chave: null,
       detalhe: '',
       podeReenviar: true,
+      canalDesconectado: false,
     });
     expect(erroDaMeta(undefined, true).chave).toBe(null);
     expect(codigoDoErro(null)).toBe(null);
@@ -95,7 +124,7 @@ describe('erroDaMeta', () => {
 
   it('esconde o reenvio só em 131047, 131050 e 132016', () => {
     const semReenvio = CODIGOS_CONHECIDOS.filter(
-      codigo => !erroDaMeta(`${codigo}: x`, true).podeReenviar
+      codigo => !erroDaMeta(`(#${codigo}) x`, true).podeReenviar
     );
 
     expect(semReenvio.sort()).toEqual(['131047', '131050', '132016']);
@@ -104,7 +133,7 @@ describe('erroDaMeta', () => {
     );
   });
 
-  it('a tabela tem os 20 códigos aprovados', () => {
+  it('a tabela tem os códigos aprovados', () => {
     expect([...CODIGOS_CONHECIDOS].sort()).toEqual(
       [
         '131042',
@@ -120,6 +149,8 @@ describe('erroDaMeta', () => {
         '131048',
         '131056',
         '190',
+        '100/33',
+        '133010',
         '132000',
         '132001',
         '132005',
@@ -138,13 +169,24 @@ describe('erroDaMeta', () => {
     const textos = catalogo.ERRO_DA_META;
 
     CODIGOS_CONHECIDOS.forEach(codigo => {
-      const nome = erroDaMeta(`${codigo}: x`, true).chave.split('.')[1];
+      const nome = erroDaMeta(`(#${codigo}) x`, true).chave.split('.')[1];
       expect(textos[nome].O_QUE).toBeTruthy();
       expect(textos[nome].FAZER).toBeTruthy();
     });
     CHAVES.forEach(nome => {
       expect(Object.keys(textos[nome]).sort()).toEqual(['FAZER', 'O_QUE']);
     });
+    expect(Object.keys(textos.RECONEXAO).sort()).toEqual([
+      'ANTIGA',
+      'ANTIGA_PECA',
+      'ANTIGA_QUEM_PODE',
+      'ESTAVA',
+      'QUEM_PODE',
+      'RECONECTAR',
+      'VER_CANAL',
+      'VOLTOU',
+      'VOLTOU_QUEM_PODE',
+    ]);
     expect(textos.NAO_SAIU).toBeTruthy();
     expect(textos.O_QUE_FAZER).toBeTruthy();
     expect(textos.DETALHE).toBeTruthy();

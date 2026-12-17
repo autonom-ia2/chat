@@ -47,9 +47,20 @@
       "O_QUE": "Muitas mensagens para o mesmo cliente em pouco tempo.",
       "FAZER": "Espere alguns minutos e tente de novo."
     },
-    "LIGACAO_VENCEU": {
-      "O_QUE": "A ligação com o WhatsApp venceu.",
-      "FAZER": "Quem cuida da conta precisa conectar o WhatsApp de novo em Caixas de Entrada."
+    "CANAL_DESCONECTADO": {
+      "O_QUE": "O WhatsApp deste canal está desconectado.",
+      "FAZER": "Peça a quem cuida da conta para reconectar o WhatsApp. Depois, volte aqui e envie de novo."
+    },
+    "RECONEXAO": {
+      "ESTAVA": "O WhatsApp deste canal estava desconectado.",
+      "QUEM_PODE": "Reconecte o WhatsApp do canal. Depois, volte aqui e envie de novo.",
+      "VOLTOU": "Toque em Enviar de novo. Se der o mesmo erro, peça a quem cuida da conta para reconectar o WhatsApp.",
+      "VOLTOU_QUEM_PODE": "Toque em Enviar de novo. Se der o mesmo erro, abra o canal e reconecte o WhatsApp.",
+      "ANTIGA": "Esta mensagem é antiga e não dá para enviar de novo. Se ainda precisar, escreva outra.",
+      "RECONECTAR": "Reconectar o WhatsApp",
+      "VER_CANAL": "Ver o canal",
+      "ANTIGA_QUEM_PODE": "Reconecte o WhatsApp do canal. Depois, escreva a mensagem de novo.",
+      "ANTIGA_PECA": "Peça a quem cuida da conta para reconectar o WhatsApp. Depois, escreva a mensagem de novo."
     },
     "MODELO_CAMPOS_VAZIOS": {
       "O_QUE": "O modelo tem campos que ficaram sem preencher.",

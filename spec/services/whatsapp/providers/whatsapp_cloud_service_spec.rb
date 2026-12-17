@@ -580,7 +580,7 @@ describe Whatsapp::Providers::WhatsappCloudService do
         service.send(:handle_error, error_response_object, message)
 
         expect(message.reload.status).to eq('failed')
-        expect(message.reload.external_error).to eq(error_message)
+        expect(message.reload.external_error).to eq("(#100) #{error_message}")
       end
     end
 

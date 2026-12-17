@@ -39,7 +39,7 @@ class Whatsapp::SendOnWhatsappService < Base::SendOnChannelService
     name, namespace, lang_code, processed_parameters = processor.call
 
     if name.blank?
-      message.update!(status: :failed, external_error: 'Template not found or invalid template name')
+      message.update!(status: :failed, external_error: '(#132001) Template not found or invalid template name')
       return
     end
 
