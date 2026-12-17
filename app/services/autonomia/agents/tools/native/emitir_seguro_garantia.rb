@@ -172,12 +172,19 @@ class Autonomia::Agents::Tools::Native::EmitirSeguroGarantia < Autonomia::Agents
     recusar('emissao_em_andamento', TEXTO_EM_ANDAMENTO)
   end
 
-  # Na já emitida, o valor é o da cotação que deu origem à apólice, e não o de uma cotação mais nova.
+  # Na já emitida, o valor é o da cotação que deu origem à apólice, e não o de uma cotação mais nova. Com outro nome, pode ser outra
+  # garantia: o cliente ficaria sem ela achando que já tem.
   def emitida(resultado)
     origem = resultado.estado == :ja_emitida ? resultado.cotacao : cotacao
+    return com_a_equipe if origem && !mesmo_nome?(origem)
+
     JSON.generate({ situacao: 'emitida', ja_estava_emitida: (true if resultado.estado == :ja_emitida), certificado: resultado.certificado,
                     valor_garantido: (SeguroGarantia::ResumoDaGarantia.da_cotacao(origem, fuso)[:valor_garantido] if origem),
                     primeiro_vencimento: primeiro_vencimento(resultado.certificado) }.compact)
+  end
+
+  def mesmo_nome?(origem)
+    SeguroGarantia::OutraGarantia.mesmo_nome?(*[cotacao, origem].map { |uma| uma.cotacao['garantia'].to_h['outra_garantia'] })
   end
 
   # Só informa: a apólice já saiu, e a Akad sem resposta aqui não muda nada. A lista pode vir incompleta ou trazer outro parcelamento:

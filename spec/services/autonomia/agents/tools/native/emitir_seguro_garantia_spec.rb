@@ -253,6 +253,20 @@ RSpec.describe Autonomia::Agents::Tools::Native::EmitirSeguroGarantia do
     expect(no_turno.texto(conversation: conversa, agent: agente)).not_to include('99.000')
   end
 
+  it 'já emitida, e o pedido de agora tem outro nome: a equipe confere, e o cliente não ouve que já tem', :aggregate_failures do
+    pedidos = stub_akad
+    minuta_na_conversa(cotacao_de_garantia(conversa, agente, garantia: { outra_garantia: 'lote 1' }))
+    emitir
+
+    minuta_na_conversa(cotacao_de_garantia(conversa, agente, numero: '444', garantia: { outra_garantia: 'Lote nº 01' }))
+    expect(emitir(numero_da_minuta: '444')).to include('ja_estava_emitida' => true)
+
+    minuta_na_conversa(cotacao_de_garantia(conversa, agente, numero: '555', garantia: { outra_garantia: 'garantia adicional do lote 1' }))
+    expect(emitir(numero_da_minuta: '555')).to eq(described_class::TEXTO_DA_EQUIPE)
+    expect(notas.sole).to include('555')
+    expect(pedidos[:emissao]).to have_been_requested.once
+  end
+
   it 'a minuta não sai da Akad: passa à equipe, sem emitir', :aggregate_failures do
     stub_akad(minuta: 500)
     cotacao

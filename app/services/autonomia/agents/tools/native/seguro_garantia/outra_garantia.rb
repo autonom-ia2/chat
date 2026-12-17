@@ -19,6 +19,11 @@ module Autonomia::Agents::Tools::Native::SeguroGarantia::OutraGarantia
     (contam.presence || pedacos).map { |pedaco| sem_zeros(pedaco) }.join('-')
   end
 
+  # O nome inteiro, com a descrição que a chave deixa de fora: "lote 1" e "garantia adicional do lote 1" têm a mesma chave.
+  def mesmo_nome?(*textos)
+    textos.map { |texto| (pedacos_de(texto) - COMUNS - NUMERAIS).map { |pedaco| sem_zeros(pedaco) } }.uniq.one?
+  end
+
   # "Lote SP-01" -> ["LOTE", "SP", "01"]: sem acento nem pontuação, e as letras separadas dos números.
   def pedacos_de(texto)
     limpo = texto.to_s.unicode_normalize(:nfd).delete("\u0300-\u036f'’").upcase.tr('^A-Z0-9', ' ')
