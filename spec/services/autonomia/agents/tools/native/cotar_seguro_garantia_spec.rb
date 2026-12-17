@@ -308,9 +308,11 @@ RSpec.describe Autonomia::Agents::Tools::Native::CotarSeguroGarantia do
 
     it 'lotes com letra são garantias diferentes', :aggregate_failures do
       expect(['lote 1A', 'lote 1B', 'lote 1', 'lote A', 'lote B'].map { |lote| chave(licitacao(outra_garantia: lote)) }.uniq.size).to eq(5)
-      diferentes = ['lote SP-01', 'lote RJ-01', 'ABC-01', 'XYZ-01', 'lote 1', 'São Paulo', 'São Pedro']
-      expect(diferentes.map { |lote| chave(licitacao(outra_garantia: lote)) }.uniq.size).to eq(7)
-      expect(['SP-01', 'SP01', 'Lote SP 1'].map { |lote| chave(licitacao(outra_garantia: lote)) }.uniq.size).to eq(1)
+      diferentes = ['lote SP-01', 'lote RJ-01', 'ABC-01', 'XYZ-01', 'lote 1', 'Campinas/SP', 'Santos/SP', 'obras e muros', 'obras e cercas']
+      expect(diferentes.map { |lote| chave(licitacao(outra_garantia: lote)) }.uniq.size).to eq(9)
+      [['SP-01', 'SP01', 'Lote SP 1'], ['UBS-01', 'UBS 01', 'lote UBS 1'], ['Campinas/SP', 'lote Campinas - SP']].each do |iguais|
+        expect(iguais.map { |lote| chave(licitacao(outra_garantia: lote)) }.uniq.size).to eq(1)
+      end
       expect(chave(licitacao(outra_garantia: 'Lote 1 A'))).to eq(chave(licitacao(outra_garantia: 'lote 1a')))
       expect(['Lote nº: 01', 'Lote nº - 1', 'lote n:1', 'Lote 1'].map { |lote| chave(licitacao(outra_garantia: lote)) }.uniq.size).to eq(1)
       expect(chave(licitacao(outra_garantia: 'Lote 1 N'))).to eq(chave(licitacao(outra_garantia: 'lote nº 1N')))
