@@ -82,12 +82,12 @@ onde=#{e[:onde]} motivo=#{motivo} faltando=#{campos} detalhe=#{Regexp.escape(e[:
 
   # #3967: uma ferramenta do Seguro Garantia pelo `Bound`, com o acesso à Akad conferido. `respostas` troca a de uma rota da
   # Akad, e `orgao`, o status das fontes do CNPJ de quem pede.
-  def garantia_por(ferramenta, argumentos, entrega: delivery, orgao: 200, **respostas)
+  def garantia_por(ferramenta, argumentos, entrega: delivery, orgao: {}, **respostas)
     acesso_akad(agent)
     nativa = Autonomia::Agents::Tools::Native.const_get(ferramenta)
     with_modified_env(AkadGarantia::AMBIENTE) do
       stub_akad(**respostas)
-      stub_orgao(status: orgao)
+      stub_orgao(**orgao)
       bound_para(nativa).execute({ 'name' => nativa.slug, 'arguments' => argumentos.to_json }, delivery: entrega)
     end
   end
@@ -1126,11 +1126,18 @@ onde=#{e[:onde]} motivo=#{motivo} faltando=#{campos} detalhe=#{Regexp.escape(e[:
       },
       'cotar_seguro_garantia.rb#cotar_agora#1' => {
         espera: { motivo: 'quem_pede_nao_encontrado', slug: 'cotar_seguro_garantia', faltando: 'documento_de_quem_pede' },
-        dispara: -> { garantia_por(:CotarSeguroGarantia, licitacao, orgao: 404) }
+        dispara: -> { garantia_por(:CotarSeguroGarantia, licitacao, orgao: { status: 404 }) }
       },
       'cotar_seguro_garantia.rb#cotar_agora#2' => {
         espera: { motivo: 'indisponivel', slug: 'cotar_seguro_garantia' },
-        dispara: -> { garantia_por(:CotarSeguroGarantia, licitacao, orgao: 500) }
+        dispara: -> { garantia_por(:CotarSeguroGarantia, licitacao, orgao: { status: 500 }) }
+      },
+      'cotar_seguro_garantia.rb#multa_com_a_equipe#1' => {
+        espera: { motivo: 'multa_com_a_equipe', slug: 'cotar_seguro_garantia' },
+        dispara: lambda {
+          multa = { modalidade: 'executante', tipo_de_contrato: 'servico', cobertura_trabalhista: false, cobertura_de_multas: true }
+          garantia_por(:CotarSeguroGarantia, licitacao(**multa), orgao: { codigo_natureza_juridica: 2062 })
+        }
       },
       'cotar_seguro_garantia.rb#ja_cotando#1' => {
         espera: { motivo: 'garantia_em_andamento', slug: 'cotar_seguro_garantia' },
@@ -1166,6 +1173,13 @@ onde=#{e[:onde]} motivo=#{motivo} faltando=#{campos} detalhe=#{Regexp.escape(e[:
         dispara: lambda {
           cotacao_de_garantia(conversation, agent)
           garantia_por(:EmitirSeguroGarantia, aceite_da_garantia(valor_garantido: 1))
+        }
+      },
+      'supostos_na_emissao.rb#supostos_abertos#1' => {
+        espera: { motivo: 'emissao_sem_confirmacao', slug: 'emitir_seguro_garantia' },
+        dispara: lambda {
+          cotacao_de_garantia(conversation, agent, garantia: { supostos: { 'inicio' => '2026-12-20' } })
+          garantia_por(:EmitirSeguroGarantia, aceite_da_garantia)
         }
       },
       'emitir_seguro_garantia.rb#cliente_escreveu#1' => {

@@ -2,6 +2,8 @@
 # datas já escritos como vão ao cliente. Nunca CPF, endereço, limite da empresa nem comissão.
 module Autonomia::Agents::Tools::Native::SeguroGarantia::ResumoDaGarantia
   Dinheiro = Autonomia::Agents::Tools::Native::SeguroViagem::Dinheiro
+  # O que, na cotação, já diz que a emissão não sai por aqui.
+  COM_A_EQUIPE = %w[contragarantia pessoa exigencia numero_trocado].freeze
 
   module_function
 
@@ -13,7 +15,13 @@ module Autonomia::Agents::Tools::Native::SeguroGarantia::ResumoDaGarantia
       valor_garantido: Dinheiro.brl(dados['valor_garantido']),
       comeca_em: dia(garantia['inicio']), termina_em: dia(garantia['fim']), preco_a_vista: Dinheiro.brl(dados['preco']),
       parcelas: dados['parcelas'].map { |parcela| { vezes: parcela['vezes'], valor_de_cada: Dinheiro.brl(parcela['valor']) } },
-      pagamento: 'boleto', cotacao_vale_ate: validade(cotacao, fuso), numero_da_minuta: dados['numero'] }
+      pagamento: 'boleto', cotacao_vale_ate: validade(cotacao, fuso), numero_da_minuta: dados['numero'], **pendencias(garantia) }
+  end
+
+  # O que a emissão vai pedir além do "sim": a equipe, ou a confirmação do que o cliente não soube (#3984).
+  def pendencias(garantia)
+    { emissao_com_a_equipe: (true if garantia.values_at(*COM_A_EQUIPE).any?),
+      supostos: garantia['supostos'].presence }.compact
   end
 
   # A hora do vencimento fica de fora: o último dia inteiro é o que dá para prometer.

@@ -12,11 +12,15 @@ class Autonomia::Agents::Tools::Native::CotarSeguroGarantia < Autonomia::Agents:
   Falhas = SeguroGarantia::FalhasDaGarantia
 
   TEXTO_DOS_DADOS = 'Para cotar ainda falta, ou veio fora do formato: %<campos>s. Peça ao cliente só isso, sem repetir o que ele já ' \
-                    'disse, e chame de novo com tudo o que já tem. O que ele não disse vai como null, nunca inventado.'.freeze
+                    'disse, e chame de novo com tudo o que já tem. Ele já disse que não sabe: use a suposição da sua instrução (4.4) e ' \
+                    'ponha o campo em supostos. O resto que ele não disse vai como null, nunca inventado.'.freeze
   TEXTO_DO_TETO = 'A garantia passa de 30% do valor do documento, e esta seguradora não cobre mais que isso. Diga ao cliente em uma ' \
                   'frase que esse valor precisa da equipe e passe a conversa. A nota para a equipe já foi deixada.'.freeze
   TEXTO_DO_VALOR = 'Para esse valor a equipe precisa pedir um aumento à seguradora. Diga isso ao cliente em uma frase, sem falar de ' \
                    'limite, e passe a conversa. A nota para a equipe já foi deixada.'.freeze
+  TEXTO_DA_MULTA = 'O contrato é entre empresas e pede cobertura de multas, que nesta seguradora precisa ser incluída pela equipe. Nada foi ' \
+                   'cotado. Diga ao cliente em uma frase que a equipe inclui essa cobertura e cota com ele, e passe a conversa. A nota para ' \
+                   'a equipe já foi deixada.'.freeze
   TEXTO_DO_DEPOSITO = 'O depósito deste recurso vai até %<maximo>s. Peça ao cliente para conferir o valor e qual é o recurso, e ' \
                       'chame de novo.'.freeze
   TEXTO_DA_EMPRESA = 'situacao: %<situacao>s. Nada foi cotado. Diga ao cliente em uma frase que quem finaliza essa parte é a equipe, ' \
@@ -43,7 +47,8 @@ class Autonomia::Agents::Tools::Native::CotarSeguroGarantia < Autonomia::Agents:
     def description
       'Cota o seguro garantia e devolve o preço à vista, as parcelas e até quando vale. A minuta em PDF, o rascunho da apólice, sai ' \
         'antes da sua resposta quando pdf_vai_junto é true. Chame assim que tiver os dados: a ferramenta diz o que ainda falta ' \
-        '(`faltando`). O que o cliente não disse vai como null. Nunca invente preço, prazo nem valor.'
+        '(`faltando`). O que o cliente não disse vai como null, menos o que a 4.4 da instrução manda supor, que vai com o nome em ' \
+        'supostos. Nunca invente preço, valor, CNPJ nem número.'
     end
 
     def args_registraveis
@@ -99,9 +104,13 @@ class Autonomia::Agents::Tools::Native::CotarSeguroGarantia < Autonomia::Agents:
   end
 
   def com_a_equipe(texto)
-    nota('valor_com_a_equipe', garantia['cnpj_da_empresa'],
-         valor: SeguroGarantia::ResumoDaGarantia::Dinheiro.brl(garantia['valor_da_garantia']), cnpj: garantia['cnpj_da_empresa'])
+    nota_do_valor('valor_com_a_equipe')
     recusar('valor_com_a_equipe', texto)
+  end
+
+  def nota_do_valor(falha, assunto: garantia['cnpj_da_empresa'])
+    cnpj = garantia['cnpj_da_empresa']
+    nota(falha, assunto, valor: SeguroGarantia::ResumoDaGarantia::Dinheiro.brl(garantia['valor_da_garantia']), cnpj: cnpj)
   end
 
   def cotar_agora
@@ -111,6 +120,13 @@ class Autonomia::Agents::Tools::Native::CotarSeguroGarantia < Autonomia::Agents:
     recusar('quem_pede_nao_encontrado', Falhas::TEXTO_NAO_ENCONTRADO, faltando: [campo])
   rescue QuemPede::Indisponivel
     recusar('indisponivel', Falhas::TEXTO_INDISPONIVEL)
+  rescue SeguroGarantia::CotacaoDaGarantia::MultaEntreEmpresas
+    multa_com_a_equipe
+  end
+
+  def multa_com_a_equipe
+    nota_do_valor('multa_com_a_equipe', assunto: garantia.values_at('cnpj_da_empresa', 'numero_do_documento').join(':'))
+    recusar('multa_com_a_equipe', TEXTO_DA_MULTA)
   end
 
   def ja_cotando
@@ -140,7 +156,7 @@ class Autonomia::Agents::Tools::Native::CotarSeguroGarantia < Autonomia::Agents:
   # A emissão que vai precisar da equipe é dita já aqui, para o agente não pedir o "sim" à toa.
   def avisos(feita)
     garantia = feita.cotacao['garantia']
-    { emissao: ('precisa_da_equipe' if garantia['contragarantia'] || garantia['pessoa']),
+    { emissao: ('precisa_da_equipe' if garantia.values_at(*SeguroGarantia::ResumoDaGarantia::COM_A_EQUIPE).any?),
       prazo_minimo_de_90_dias: (true if garantia['estendida']) }
   end
 

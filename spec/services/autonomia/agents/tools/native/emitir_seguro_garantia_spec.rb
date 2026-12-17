@@ -288,15 +288,198 @@ RSpec.describe Autonomia::Agents::Tools::Native::EmitirSeguroGarantia do
     expect(emitir(numero_da_minuta: '222')).to eq(described_class::TEXTO_SEM_COTACAO)
   end
 
-  it 'contragarantia a assinar, pessoa, ou cotação em análise: é com a equipe, sem chamar a Akad', :aggregate_failures do
+  it 'contragarantia a assinar, pessoa, exigência a conferir ou cotação em análise: é com a equipe, sem chamar a Akad', :aggregate_failures do
     pedidos = stub_akad
-    [{ garantia: { contragarantia: true } }, { garantia: { pessoa: true } }, { pendente: true }].each_with_index do |caso, indice|
+    [{ garantia: { contragarantia: true } }, { garantia: { pessoa: true } }, { garantia: { exigencia: true } },
+     { pendente: true }].each_with_index do |caso, indice|
       cotacao_de_garantia(conversa, agente, numero: "n#{indice}", chave_da_garantia: "c#{indice}", **caso)
 
       expect(emitir(numero_da_minuta: "n#{indice}")).to eq(described_class::TEXTO_DA_EQUIPE)
     end
-    expect(notas.size).to eq(3)
+    expect(notas.size).to eq(4)
     expect(pedidos[:login]).not_to have_been_requested
+  end
+
+  # #3984: o que o cliente não soube dizer, o agente supôs; o "sim" ao resumo não basta.
+  describe 'cotação com dado suposto' do
+    let(:texto_dos_supostos) { format(described_class::TEXTO_SUPOSTOS, supostos: 'inicio: 2026-12-20') }
+    let(:suposta) { cotacao_de_garantia(conversa, agente, garantia: { supostos: { 'inicio' => '2026-12-20' } }) }
+
+    def agente_pergunta(content: 'O início do contrato é 20/12/2026?')
+      create(:message, account: account, inbox: conversa.inbox, conversation: conversa, message_type: :outgoing, content: content,
+                       sender: create(:agent_bot, account: account), content_attributes: { 'autonomia_agent_id' => agente.id })
+    end
+
+    it 'só emite com a resposta do cliente à pergunta: o sim de antes dela não vale, nem o "obrigado" que chegou antes', :aggregate_failures do
+      pedidos = stub_akad
+      minuta_na_conversa(suposta)
+      turno = turno_do_sim(conversa)
+
+      expect(emitir(turno: turno)).to eq(texto_dos_supostos)
+      expect(emitir(turno: turno, supostos_confirmados: true)).to eq(texto_dos_supostos)
+      expect(emitir(supostos_confirmados: true)).to eq(texto_dos_supostos)
+      expect(pedidos[:login]).not_to have_been_requested
+
+      agente_pergunta
+      expect(emitir(supostos_confirmados: true)).to include('situacao' => 'emitida')
+      expect(emissoes.sole.aceite).to include('supostos' => { 'inicio' => '2026-12-20' })
+      # A que já saiu responde sem perguntar de novo.
+      expect(emitir).to include('situacao' => 'emitida', 'ja_estava_emitida' => true)
+    end
+
+    it 'a pergunta feita só em áudio conta: quem fala por áudio também fecha' do
+      stub_akad
+      minuta_na_conversa(suposta)
+
+      expect(emitir).to eq(texto_dos_supostos)
+      agente_pergunta(content: '')
+      expect(emitir(supostos_confirmados: true)).to include('situacao' => 'emitida')
+    end
+
+    it 'a pergunta que o canal recusou não conta' do
+      stub_akad
+      minuta_na_conversa(suposta)
+
+      expect(emitir).to eq(texto_dos_supostos)
+      agente_pergunta.update!(status: :failed)
+      expect(emitir(supostos_confirmados: true)).to eq(texto_dos_supostos)
+    end
+
+    it 'o preço que chegou não vale pela pergunta que o canal recusou depois dele', :aggregate_failures do
+      stub_akad
+      minuta_na_conversa(suposta)
+
+      expect(emitir).to eq(texto_dos_supostos)
+      agente_pergunta(content: 'O preço é R$ 250,00.')
+      agente_pergunta.update!(status: :failed)
+      expect(emitir(supostos_confirmados: true)).to eq(texto_dos_supostos)
+      agente_pergunta
+      expect(emitir(supostos_confirmados: true)).to include('situacao' => 'emitida')
+    end
+
+    it 'recusada, a chamada repetida no mesmo turno só com o parâmetro trocado não emite', :aggregate_failures do
+      stub_akad
+      minuta_na_conversa(suposta)
+
+      expect(emitir).to eq(texto_dos_supostos)
+      agente_pergunta(content: 'O boleto vence em 30 dias.')
+      turno = turno_do_sim(conversa)
+      expect(emitir(turno: turno)).to eq(texto_dos_supostos)
+      expect(emitir(turno: turno, supostos_confirmados: true)).to eq(texto_dos_supostos)
+      agente_pergunta
+      expect(emitir(supostos_confirmados: true)).to include('situacao' => 'emitida')
+    end
+
+    it 'o boleto de outra garantia, que sai sozinho, não é a pergunta nem anula o sim', :aggregate_failures do
+      stub_akad
+      minuta_na_conversa(suposta)
+      boleto = lambda do
+        agente_pergunta(content: nil).update!(content_attributes: { 'autonomia_agent_id' => agente.id, 'autonomia_documento_garantia' => '1' })
+      end
+
+      expect(emitir).to eq(texto_dos_supostos)
+      boleto.call
+      expect(emitir(supostos_confirmados: true)).to eq(texto_dos_supostos)
+      agente_pergunta
+      turno = turno_do_sim(conversa)
+      boleto.call
+      expect(emitir(turno: turno, supostos_confirmados: true)).to include('situacao' => 'emitida')
+    end
+
+    it 'a emissão em curso não dispensa a pergunta; a que parou no meio pode ter saído e responde em conferência', :aggregate_failures do
+      stub_akad
+      minuta_na_conversa(suposta)
+      outra = emissoes.create!(account: account, conversation: conversa, chave_da_garantia: suposta.chave_da_garantia, tentativa: 'outra',
+                               estado: emissoes::EMITINDO, tentada_em: 10.seconds.ago, parcelas: 1)
+
+      expect(emitir(supostos_confirmados: true)).to eq(texto_dos_supostos)
+      outra.update!(tentada_em: 10.minutes.ago)
+      expect(emitir).to eq(described_class::TEXTO_INCERTA)
+    end
+
+    it 'o sim ao primeiro bloco do resumo, antes do bloco que pergunta o suposto, não vale', :aggregate_failures do
+      stub_akad
+      minuta_na_conversa(suposta)
+
+      expect(emitir).to eq(texto_dos_supostos)
+      agente_pergunta(content: 'O preço é R$ 250,00.')
+      fechado = cliente_escreve(conversa, 'Fechado')
+      agente_pergunta
+      no_fechado = Autonomia::Agents::Tools::Delivery.new(conversation: conversa, agent_inbox: nil, origin_message_id: fechado.id)
+      expect(emitir(turno: no_fechado, supostos_confirmados: true)).to eq(texto_dos_supostos)
+      expect(emitir(turno: turno_do_sim(conversa), supostos_confirmados: true)).to include('situacao' => 'emitida')
+    end
+
+    it 'na ligação, só vale uma fala nova do cliente depois da recusa', :aggregate_failures do
+      stub_akad
+      minuta_na_conversa(suposta)
+      fala = ->(lado, texto) { { 'lado' => lado, 'texto' => texto } }
+      ligacao = create(:call, conversation: conversa, status: 'in_progress', meta: { 'falas_ao_vivo' => [fala.call('cliente', 'Pode emitir')] })
+      turno = Autonomia::Agents::Tools::Delivery.new(conversation: conversa, agent_inbox: nil)
+      turno.na_ligacao!(ligacao)
+
+      expect(emitir(turno: turno, supostos_confirmados: true)).to eq(texto_dos_supostos)
+      expect(emitir(turno: turno, supostos_confirmados: true)).to eq(texto_dos_supostos)
+      # O "pode emitir" de antes, transcrito com atraso, entra antes da fala da agente: não é resposta.
+      atrasada = [fala.call('cliente', 'Pode emitir'), fala.call('cliente', 'pode emitir já')]
+      ligacao.update!(meta: { 'falas_ao_vivo' => atrasada })
+      expect(emitir(turno: turno, supostos_confirmados: true)).to eq(texto_dos_supostos)
+      ligacao.update!(meta: { 'falas_ao_vivo' => atrasada + [fala.call('agente', 'O início é 20/12?'), fala.call('cliente', 'Isso')] })
+      expect(emitir(turno: turno, supostos_confirmados: true)).to include('situacao' => 'emitida')
+    end
+
+    it 'vencida, responde que venceu, sem perguntar antes' do
+      stub_akad
+      cotacao_de_garantia(conversa, agente, expira_em: 1.minute.ago, garantia: { supostos: { 'inicio' => '2026-12-20' } })
+
+      expect(emitir).to eq(described_class::TEXTO_VENCIDA)
+    end
+  end
+
+  it 'o número do documento trocou depois da cotação: a equipe emite, e a nota diz os dois números', :aggregate_failures do
+    pedidos = stub_akad
+    cotacao_de_garantia(conversa, agente, garantia: { numero_trocado: true, numero_anterior: '012/2026', numero_do_documento: 'CT-45/2027' })
+
+    expect(emitir).to eq(described_class::TEXTO_DA_EQUIPE)
+    expect(notas.sole).to include('012/2026', 'CT-45/2027')
+    expect(pedidos[:login]).not_to have_been_requested
+  end
+
+  it 'a troca do número registrada depois, noutra conversa, também leva a emissão para a equipe', :aggregate_failures do
+    pedidos = stub_akad
+    outra = create(:conversation, account: account, assignee: nil)
+    minuta_na_conversa(cotacao)
+    cotacao_de_garantia(outra, agente, numero: '222', chave_da_garantia: 'g-2', chave_anterior: 'g-1')
+    expect(emitir).to eq(described_class::TEXTO_DA_EQUIPE)
+
+    nova = cotacao_de_garantia(conversa, agente, numero: '333', chave_da_garantia: 'g-3')
+    cotacao_de_garantia(outra, agente, numero: '444', chave_da_garantia: 'g-3', garantia: { numero_trocado: true })
+    minuta_na_conversa(nova)
+    expect(emitir(numero_da_minuta: '333')).to eq(described_class::TEXTO_DA_EQUIPE)
+    expect(pedidos[:login]).not_to have_been_requested
+  end
+
+  it 'a minuta vencida não sai mais para o cliente' do
+    vencida = cotacao_de_garantia(conversa, agente, expira_em: 1.minute.ago)
+
+    expect(described_class::Minuta.motivo_para_nao_postar(described_class::Minuta.cartao(vencida), conversa)).to eq('cotacao_vencida')
+  end
+
+  it 'com a equipe e dado suposto: vai para a equipe, sem pedir a confirmação à toa' do
+    stub_akad
+    cotacao_de_garantia(conversa, agente, garantia: { exigencia: true, supostos: { 'inicio' => '2026-12-20' } })
+
+    expect(emitir).to eq(described_class::TEXTO_DA_EQUIPE)
+  end
+
+  it 'a minuta trocada por outra, que nunca chegou ao cliente, não sai: a emissão diz que venceu', :aggregate_failures do
+    pedidos = stub_akad
+    cotacao_de_garantia(conversa, agente, expira_em: 1.minute.ago)
+    turno = turno_do_sim(conversa)
+
+    expect(emitir(turno: turno)).to eq(described_class::TEXTO_VENCIDA)
+    expect(turno.cartoes).to be_empty
+    expect(pedidos[:proposta]).not_to have_been_requested
   end
 
   it 'o preço mudou na proposta: não emite, e a cotação antiga não volta como repetida', :aggregate_failures do

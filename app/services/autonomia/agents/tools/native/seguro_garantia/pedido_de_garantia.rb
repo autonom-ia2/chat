@@ -2,6 +2,8 @@
 # nada de fora. Texto vazio vale como ausente. Nada aqui interpreta o que o cliente escreveu: o modelo preenche campos, e o
 # servidor confere contra listas, datas e números.
 class Autonomia::Agents::Tools::Native::SeguroGarantia::PedidoDeGarantia
+  include Autonomia::Agents::Tools::Native::SeguroGarantia::SupostosDoPedido
+
   SeguroGarantia = Autonomia::Agents::Tools::Native::SeguroGarantia
   Parametro = Autonomia::FerramentasProntas::Parametro
   Cpf = Autonomia::FerramentasProntas::Fontes::Cpf
@@ -17,10 +19,15 @@ class Autonomia::Agents::Tools::Native::SeguroGarantia::PedidoDeGarantia
   TETO_DO_DOCUMENTO = BigDecimal('0.3')
   # A garantia de licitação vale no mínimo 90 dias nesta seguradora.
   DIAS_DA_LICITACAO = 90
+  # Dois anos: o maior tempo a mais que um contrato costuma pedir.
+  MAX_DIAS_A_MAIS = 730
   DA_PESSOA = %w[nome_de_quem_pede cep_de_quem_pede numero_de_quem_pede].freeze
   # O que cada modalidade exige além do que todas exigem, na ordem em que o cliente encontra no documento.
   DE_TODAS = %w[cnpj_da_empresa documento_de_quem_pede numero_do_documento valor_da_garantia inicio].freeze
-  OPCIONAIS = %w[outra_garantia].freeze
+  OPCIONAIS = %w[outra_garantia exigencia_a_conferir].freeze
+  OPCIONAIS_DO_CONTRATO = [*OPCIONAIS, 'cobertura_de_multas'].freeze
+  # Campos novos (#3984): só o true muda o pedido. Nulos, ficam fora da chave, e a cotação feita antes deles continua valendo.
+  SO_O_SIM = %w[exigencia_a_conferir cobertura_de_multas].freeze
   DE_CADA = {
     'licitante' => %w[valor_do_documento data_do_documento objeto fim],
     'executante' => %w[valor_do_documento data_do_documento objeto tipo_de_contrato cobertura_trabalhista fim],
@@ -52,7 +59,8 @@ class Autonomia::Agents::Tools::Native::SeguroGarantia::PedidoDeGarantia
     exigidos += DA_PESSOA if pessoa?
     faltam = exigidos.select { |campo| garantia_lida[campo].nil? }
     faltam << 'fim' if periodo_invertido?
-    faltam
+    faltam << 'documento_de_quem_pede' if mesma_empresa?
+    faltam | supostos_proibidos
   end
 
   # Passou do teto da seguradora sobre o valor do edital ou do contrato? Só com os dois valores.
@@ -81,9 +89,11 @@ class Autonomia::Agents::Tools::Native::SeguroGarantia::PedidoDeGarantia
     garantia['valor_da_garantia'] * (1 + acrescimo)
   end
 
-  # O que muda a cotação, para o mesmo pedido não cotar de novo.
+  # O que muda a cotação, para o mesmo pedido não cotar de novo. Os supostos e o número de antes também: a cotação repetida sem eles
+  # emitiria sem a pergunta, ou sem ir para a equipe. Ausentes, ficam fora, como antes deles.
   def canonico
-    garantia.transform_values(&:to_s)
+    marcas = { 'supostos' => supostos.keys.sort.join(',').presence, 'numero_anterior' => numero_anterior }
+    garantia.reject { |campo, valor| SO_O_SIM.include?(campo) && valor.nil? }.transform_values(&:to_s).merge(marcas.compact)
   end
 
   # O que faz duas cotações serem a MESMA garantia, mesmo com preço, prazo ou valor diferentes.
@@ -92,6 +102,15 @@ class Autonomia::Agents::Tools::Native::SeguroGarantia::PedidoDeGarantia
       'numero' => numero_comparavel(garantia['numero_do_documento']), 'recurso' => garantia['recurso'].to_s,
       'outra' => Autonomia::Agents::Tools::Native::SeguroGarantia::OutraGarantia.comparavel(garantia['outra_garantia']) }
   end
+
+  # A mesma garantia do contrato com o número de antes, quando ela já foi cotada com o da licitação ou do processo e o do contrato saiu;
+  # nil sem ele. Só no executante: na licitação, outro número é outro edital.
+  def identidade_anterior
+    anterior = texto('numero_anterior')
+    identidade.merge('numero' => numero_comparavel(anterior)) if anterior && modalidade == 'executante'
+  end
+
+  def numero_anterior = (texto('numero_anterior') if identidade_anterior)
 
   # O que vai escrito na apólice. Dois lotes do mesmo edital podem ter todos os outros dados iguais: o lote precisa estar no objeto,
   # para o cliente e quem recebe a garantia saberem de qual ela é. Uma palavra só ("A") não conta como escrita: ela pode ser outra coisa.
@@ -116,7 +135,8 @@ class Autonomia::Agents::Tools::Native::SeguroGarantia::PedidoDeGarantia
   # O campo de outra modalidade que o modelo mandou a mais não vale: ele mudaria a identidade da garantia, e com ela a trava que
   # impede a segunda apólice.
   def da_modalidade
-    @da_modalidade ||= %w[modalidade] + DE_TODAS + OPCIONAIS + DE_CADA.fetch(modalidade, []) + (documento_de_pessoa? ? DA_PESSOA : [])
+    @da_modalidade ||= %w[modalidade] + DE_TODAS + (modalidade == 'executante' ? OPCIONAIS_DO_CONTRATO : OPCIONAIS) +
+                       DE_CADA.fetch(modalidade, []) + (documento_de_pessoa? ? DA_PESSOA : [])
   end
 
   def valores
@@ -124,12 +144,23 @@ class Autonomia::Agents::Tools::Native::SeguroGarantia::PedidoDeGarantia
   end
 
   def datas
-    %w[data_do_documento inicio fim].index_with { |campo| data(campo) }
+    %w[data_do_documento inicio].index_with { |campo| data(campo) }.merge('fim' => fim_com_os_dias)
+  end
+
+  # Sem o arquivo, o cliente diz "acaba em 31/12 e mais 90 dias": a soma é do servidor, nunca do modelo. Um tempo a mais que não dá para
+  # somar deixa o fim faltando: ignorado, ele faria uma apólice curta.
+  def fim_com_os_dias
+    fim = data('fim')
+    return fim if fim.nil? || @params['dias_depois_do_fim'].blank?
+
+    dias = Integer(@params['dias_depois_do_fim'].to_s, 10, exception: false)
+    fim + dias if dias&.between?(0, MAX_DIAS_A_MAIS)
   end
 
   def escolhas
     { 'tipo_de_contrato' => da_lista('tipo_de_contrato', TIPOS_DE_CONTRATO), 'recurso' => da_lista('recurso', RECURSOS),
-      'cobertura_trabalhista' => booleano('cobertura_trabalhista'), 'anos' => anos }
+      'cobertura_trabalhista' => booleano('cobertura_trabalhista'), 'cobertura_de_multas' => booleano('cobertura_de_multas').presence,
+      'exigencia_a_conferir' => booleano('exigencia_a_conferir').presence, 'anos' => anos }
   end
 
   def fim_da_vigencia
@@ -140,9 +171,15 @@ class Autonomia::Agents::Tools::Native::SeguroGarantia::PedidoDeGarantia
     [garantia_lida['fim'], inicio + DIAS_DA_LICITACAO].max
   end
 
+  # A empresa não pede garantia a ela mesma: o mesmo CNPJ dos dois lados é troca na leitura do documento.
+  def mesma_empresa?
+    empresa = garantia_lida['cnpj_da_empresa']
+    empresa.present? && empresa == garantia_lida['documento_de_quem_pede']
+  end
+
+  # O fim do contrato, antes dos dias a mais: somados, eles esconderiam o período ao contrário.
   def periodo_invertido?
-    inicio, fim = garantia_lida.values_at('inicio', 'fim')
-    modalidade != 'recursal' && inicio && fim && fim <= inicio
+    modalidade != 'recursal' && garantia_lida['inicio'] && garantia_lida['fim'] && data('fim') <= garantia_lida['inicio']
   end
 
   def documento_de_quem_pede

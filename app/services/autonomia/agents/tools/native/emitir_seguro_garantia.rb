@@ -6,6 +6,7 @@
 class Autonomia::Agents::Tools::Native::EmitirSeguroGarantia < Autonomia::Agents::Tools::Native::Base
   include Autonomia::Agents::Tools::Native::SeguroGarantia::Ferramenta
   include Autonomia::Agents::Tools::Native::SeguroGarantia::TextosDaEmissao
+  include Autonomia::Agents::Tools::Native::SeguroGarantia::SupostosNaEmissao
 
   SeguroGarantia = Autonomia::Agents::Tools::Native::SeguroGarantia
   Minuta = SeguroGarantia::EntregaDaMinuta
@@ -40,7 +41,7 @@ class Autonomia::Agents::Tools::Native::EmitirSeguroGarantia < Autonomia::Agents
     end
 
     def args_registraveis
-      %w[parcelas resumo_confirmado]
+      %w[parcelas resumo_confirmado supostos_confirmados]
     end
 
     def params
@@ -53,7 +54,9 @@ class Autonomia::Agents::Tools::Native::EmitirSeguroGarantia < Autonomia::Agents
        { 'name' => 'email', 'type' => 'string', 'required' => true,
          'description' => 'E-mail do cliente, para a seguradora avisar da apólice e dos boletos.' },
        { 'name' => 'resumo_confirmado', 'type' => 'boolean', 'required' => true,
-         'description' => 'true só se o cliente disse sim ao resumo depois de ele ser dito nesta conversa.' }]
+         'description' => 'true só se o cliente disse sim ao resumo depois de ele ser dito nesta conversa.' },
+       { 'name' => 'supostos_confirmados', 'type' => 'boolean', 'required' => false,
+         'description' => 'Só quando a cotação tem supostos: true se o resumo disse cada um deles e o cliente confirmou. Senão, null.' }]
     end
   end
 
@@ -61,7 +64,7 @@ class Autonomia::Agents::Tools::Native::EmitirSeguroGarantia < Autonomia::Agents
     return error('garantia_sem_conversa') if conversa.nil?
     return recusar('sem_cotacao_de_garantia', TEXTO_SEM_COTACAO, faltando: %w[numero_da_minuta]) if cotacao.nil?
 
-    recusa_dos_dados || recusa_da_cotacao || recusa_da_minuta || responder(emitir)
+    recusa_dos_dados || recusa_da_cotacao || supostos_abertos || recusa_da_minuta || responder(emitir)
   end
 
   private
@@ -81,6 +84,11 @@ class Autonomia::Agents::Tools::Native::EmitirSeguroGarantia < Autonomia::Agents
     sem_os_dados(faltando) if faltando.any?
   end
 
+  def com_a_equipe?
+    cotacao.cotacao['garantia'].to_h.values_at(*SeguroGarantia::ResumoDaGarantia::COM_A_EQUIPE).any? ||
+      SeguroGarantia::CotacaoDaGarantia.trocada?(cotacao)
+  end
+
   # Com duas garantias na conversa, o número trocado pelo modelo emitiria a que o cliente não aceitou.
   def mesmo_valor?
     BigDecimal(params['valor_garantido'].to_s, exception: false) == BigDecimal(cotacao.cotacao['valor_garantido'].to_s, exception: false)
@@ -88,7 +96,7 @@ class Autonomia::Agents::Tools::Native::EmitirSeguroGarantia < Autonomia::Agents
 
   # O que já se sabia na cotação: a Akad não emitiria, ou não emitiria por aqui.
   def recusa_da_cotacao
-    return com_a_equipe if cotacao.cotacao['pendente'] || cotacao.cotacao['garantia'].to_h.values_at('contragarantia', 'pessoa').any?
+    return com_a_equipe if cotacao.cotacao['pendente'] || com_a_equipe?
 
     cliente_escreveu if sim.mensagem_nova?
   end
@@ -97,6 +105,8 @@ class Autonomia::Agents::Tools::Native::EmitirSeguroGarantia < Autonomia::Agents
   # como nota privada e nunca chega ao cliente: quem conclui é a equipe.
   def recusa_da_minuta
     return recusa_do_sim if Minuta.saiu?(cotacao)
+    # A minuta vencida ou trocada por outra não sai: a emissão responde se a garantia já saiu ou se cota de novo.
+    return if cotacao.vencida?
 
     saindo = Minuta.mensagem(cotacao)
     return minuta_saindo(saindo) if saindo
@@ -155,7 +165,7 @@ class Autonomia::Agents::Tools::Native::EmitirSeguroGarantia < Autonomia::Agents
 
   # O registro do sim, com o preço que o cliente aceitou. Sem o e-mail.
   def aceite
-    sim.registro.merge('preco' => cotacao.cotacao['preco'],
+    sim.registro.merge('preco' => cotacao.cotacao['preco'], 'supostos' => cotacao.cotacao.dig('garantia', 'supostos').presence,
                        'parcela' => cotacao.cotacao['parcelas'].find { |parcela| parcela['vezes'] == parcelas })
   end
 
@@ -218,8 +228,11 @@ class Autonomia::Agents::Tools::Native::EmitirSeguroGarantia < Autonomia::Agents
     recusar('emissao_recusada', TEXTO_RECUSADA)
   end
 
+  # Com o número trocado, a nota diz os dois: a equipe procura no portal a garantia do número de antes.
   def com_a_equipe
-    nota('emissao_com_a_equipe', cotacao.id, numero: cotacao.cotacao['numero'])
+    garantia = cotacao.cotacao['garantia'].to_h
+    falha = garantia['numero_anterior'] ? 'emissao_numero_trocado' : 'emissao_com_a_equipe'
+    nota(falha, cotacao.id, numero: cotacao.cotacao['numero'], anterior: garantia['numero_anterior'], documento: garantia['numero_do_documento'])
     recusar('emissao_com_a_equipe', TEXTO_DA_EQUIPE)
   end
 
