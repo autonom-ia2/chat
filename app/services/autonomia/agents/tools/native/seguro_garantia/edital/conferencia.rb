@@ -81,16 +81,17 @@ class Autonomia::Agents::Tools::Native::SeguroGarantia::Edital::Conferencia
     @partes.flat_map { |parte| Array(parte[lista]) }.uniq
   end
 
-  # As que entram na conta dos lotes vêm primeiro: a que fica fora da resposta não seria conferida. Antes delas, uma das que dizem que
-  # a garantia não é exigida: numa retificação, ela desfaz as outras.
+  # As que entram na conta dos lotes vêm primeiro: a que fica fora da resposta não seria conferida. Antes delas, uma das que dispensam
+  # o que outra exige (numa retificação, ela desfaz as outras) e uma das que não aceitam seguro, que impede a cotação.
   def garantias(lido)
-    dispensa = todos('garantias').reject { |item| item['exigida'] }.first(1)
-    dispensa | todos('garantias').partition { |item| do_lote?(item, lido) }.flatten(1)
+    impede = todos('garantias').select { |item| item['aceita_seguro'] == false }
+    dispensas.first(1) | impede.first(1) | todos('garantias').partition { |item| do_lote?(item, lido) }.flatten(1)
   end
 
-  # A mesma garantia, exigida num ponto do documento e dispensada em outro.
-  def discordam_da_exigencia?
-    todos('garantias').group_by { |item| item['para'] }.values.any? { |grupo| grupo.map { |item| item['exigida'] ? true : false }.uniq.many? }
+  # A garantia dispensada num ponto do documento e exigida em outro.
+  def dispensas
+    exigidas, dispensadas = todos('garantias').partition { |item| item['exigida'] }
+    dispensadas.select { |item| exigidas.pluck('para').include?(item['para']) }
   end
 
   def do_lote?(item, lido)
@@ -147,7 +148,7 @@ class Autonomia::Agents::Tools::Native::SeguroGarantia::Edital::Conferencia
 
   def das_partes
     total = todos('lotes').size
-    discordam = [*divergentes, *(SE_EXIGE if discordam_da_exigencia?)]
+    discordam = [*divergentes, *(SE_EXIGE if dispensas.any?)]
     [(format(DIVERGE, campos: discordam.join('; ')) if discordam.any?),
      (format(MAIS_LOTES, total: total) if total > MAX_ITENS['lotes'])].compact
   end
@@ -182,22 +183,25 @@ class Autonomia::Agents::Tools::Native::SeguroGarantia::Edital::Conferencia
   end
 
   # O percentual e o valor estão escritos no texto, cada um como o que é? Em "5% em 10 dias", 10 não é percentual nem reais. Vale na
-  # frase que o modelo citou e na página: ele pode copiar "0,5%" como "0, 5%".
+  # frase que o modelo citou e na página: ele pode copiar "0,5%" como "0, 5%". Com o espaço, o número vale só se for o mesmo lido junto e
+  # separado: "cláusula 1, 5% do valor" não diz se é 1,5% ou 5%, e o cliente confirma.
   def escrito?(item, texto)
-    escritos = numeros(texto)
-    DINHEIRO.all? { |campo| item[campo].nil? || escritos[campo].include?(item[campo].to_f) }
+    frase = texto.to_s.downcase.squish
+    [frase, sem_espaco_no_numero(frase)].map { |leitura| numeros(leitura) }.all? do |escritos|
+      DINHEIRO.all? { |campo| item[campo].nil? || escritos[campo].include?(item[campo].to_f) }
+    end
   end
 
   # -> os números da frase: com "%" ou "por cento" é percentual; com "R$" ou "reais", dinheiro. O "1,00" solto não é nenhum dos dois.
-  def numeros(trecho)
-    frase = sem_espaco_no_numero(trecho.to_s.downcase.squish).gsub('por cento', '%').gsub(' %', '%').gsub('%', '% ')
+  def numeros(frase)
+    frase = frase.gsub('por cento', '%').gsub(' %', '%').gsub('%', '% ')
     frase = frase.gsub('r$', ' $').gsub('$ ', '$').gsub(' reais', '$ ')
     escritos = frase.tr('^0-9.,%$', ' ').split.group_by { |numero| numero.include?('%') ? 'percentual' : 'valor' }
     { 'percentual' => escritos['percentual'].to_a.map { |numero| em_reais(numero) },
       'valor' => escritos['valor'].to_a.select { |numero| numero.include?('$') }.map { |numero| em_reais(numero) } }
   end
 
-  # "0, 5%" é "0,5%": o espaço depois da vírgula ou do ponto, entre dois números, não separa.
+  # "0, 5%" vira "0,5%": junta o espaço depois da vírgula ou do ponto, entre dois números.
   def sem_espaco_no_numero(frase)
     palavras = frase.split
     palavras.each_cons(2).with_object(+palavras.first.to_s) do |(antes, depois), junta|

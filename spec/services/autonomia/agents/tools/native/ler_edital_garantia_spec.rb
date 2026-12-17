@@ -119,6 +119,7 @@ RSpec.describe Autonomia::Agents::Tools::Native::LerEditalGarantia do
       { [1, 'A garantia de proposta será de 1'] => 'A garantia de proposta será de 10% do valor estimado.',
         [5, '5% do valor estimado da contratação'] => 'A garantia de proposta será de 0,5% do valor estimado da contratação.',
         [5, 'A garantia de proposta será de 0, 5% do valor estimado.'] => 'A garantia de proposta será de 0,5% do valor estimado.',
+        [1.5, 'Conforme a cláusula 1, 5% do valor serão exigidos.'] => 'Conforme a cláusula 1, 5% do valor serão exigidos.',
         [5, 'A garantia de proposta será de 1 5% do valor estimado.'] => 'A garantia de proposta será de 15% do valor estimado.',
         [10, 'A garantia será de 5% em até 10 dias.'] => 'A garantia será de 5% em até 10 dias.' }.each do |(percentual, trecho), pagina|
         modelo_le(lido.merge('garantias' => [item.merge('percentual' => percentual, 'trecho' => trecho)]))
@@ -167,6 +168,18 @@ RSpec.describe Autonomia::Agents::Tools::Native::LerEditalGarantia do
       conferencia = described_class::Edital::Conferencia
       expect(resposta['garantias'].first).to include('exigida' => false)
       expect(resposta['observacao']).to include(format(conferencia::DIVERGE, campos: conferencia::SE_EXIGE))
+    end
+
+    it 'a que não aceita seguro aparece, mesmo depois da sexta e com outra garantia dispensada', :aggregate_failures do
+      garantias = Array.new(6) { |indice| item.merge('pagina' => indice + 1) } +
+                  [item.merge('aceita_seguro' => false), item.merge('para' => 'assinar_o_contrato', 'exigida' => false)]
+      modelo_le(lido.merge('garantias' => garantias))
+      cliente_manda(pdf(capa, frase))
+
+      resposta = ler
+
+      expect(resposta['garantias'].first).to include('aceita_seguro' => false)
+      expect(resposta).not_to have_key('observacao')
     end
 
     it 'lotes com percentuais diferentes, mesmo depois da sexta garantia: sem conta' do
