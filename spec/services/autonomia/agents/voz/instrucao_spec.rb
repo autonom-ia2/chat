@@ -163,6 +163,13 @@ RSpec.describe Autonomia::Agents::Voz::Instrucao do
       pagamento = { 'seguro_viagem_universal' => [*cartao, 'o pagamento é só no link da seguradora'],
                     'seguro_auto_justos' => [*cartao, 'o pagamento é só no app da Justos'],
                     'seguro_garantia_akad' => ['você nunca pede senha, cartão nem certificado digital', 'o pagamento é por boleto'] }.freeze
+      contratado_com_retomada = ['Enquanto o backend não devolver o preço nesta ligação, não existe preço',
+                                 'A exceção é a cotação que já está na conversa',
+                                 'que não veio do backend nem da cotação que já está na conversa']
+      sem_cotacao = { 'seguro_viagem_universal' => contratado_com_retomada,
+                      'seguro_auto_justos' => contratado_com_retomada,
+                      'seguro_garantia_akad' => ['Enquanto ele não devolver o preço nesta ligação, não existe preço',
+                                                 'só o que o backend devolveu nesta ligação'] }.freeze
 
       pagamento.each_key do |modelo|
         context "with #{modelo}" do
@@ -210,6 +217,13 @@ RSpec.describe Autonomia::Agents::Voz::Instrucao do
             expect(voz_md).not_to include('É isso?')
             expect(apoio).to include('cote na hora, sem pedir confirmação ao cliente')
             expect(apoio).to include('Não peça confirmação dos dados antes de cotar').or include('não confirme os dados antes')
+          end
+
+          # #3965: num teste de voz, o GPT-Live disse ao cliente o preço do exemplo da instrução, sem cotar.
+          it 'sem preço de exemplo para falar: o preço só existe depois que o backend devolve', :aggregate_failures do
+            expect(voz_md).to include('com os centavos', *sem_cotacao.fetch(modelo))
+            ['dois mil cento e oitenta e quatro', 'cento e vinte e quatro reais', 'sessenta mil dólares', 'trezentos e setenta e nove',
+             'seiscentos e oitenta e três', 'quinhentos e vinte e quatro'].each { |valor| expect(voz_md).not_to include(valor) }
           end
 
           it 'a voz nunca pede cartão: o pagamento é pelo link, pelo app ou pelo boleto da seguradora' do
