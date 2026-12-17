@@ -311,7 +311,8 @@ RSpec.describe Autonomia::Agents::Tools::Native::CotarSeguroGarantia do
       diferentes = ['lote SP-01', 'lote RJ-01', 'ABC-01', 'XYZ-01', 'lote 1',
                     'Campinas/SP', 'Santos/SP', 'São Paulo a Curitiba', 'São Paulo a Santos']
       expect(diferentes.map { |lote| chave(licitacao(outra_garantia: lote)) }.uniq.size).to eq(9)
-      [['SP-01', 'SP01', 'Lote SP 1'], ['UBS-01', 'UBS 01', 'lote UBS nº 1'], ['Campinas/SP', 'lote Campinas - SP']].each do |iguais|
+      [['SP-01', 'SP01', 'Lote SP 1'], ['UBS-01', 'UBS 01', 'lote UBS nº 1'], ['Campinas/SP', 'lote Campinas - SP'],
+       ['lote 1 - pintura e reforma', 'lote 1 - pintura/reforma', 'lote 1 (entregue a Campinas)', 'lote 1']].each do |iguais|
         expect(iguais.map { |lote| chave(licitacao(outra_garantia: lote)) }.uniq.size).to eq(1)
       end
       expect(chave(licitacao(outra_garantia: 'Lote 1 A'))).to eq(chave(licitacao(outra_garantia: 'lote 1a')))
