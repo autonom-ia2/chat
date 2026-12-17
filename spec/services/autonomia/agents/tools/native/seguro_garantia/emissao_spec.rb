@@ -90,11 +90,21 @@ RSpec.describe Autonomia::Agents::Tools::Native::SeguroGarantia::Emissao do
   end
 
   it 'o cliente mudou de ideia enquanto a proposta ia: não emite e devolve a vez', :aggregate_failures do
+    respostas = [true, false]
     servico = described_class.new(cotacao: cotacao, cliente: cliente)
 
-    expect(servico.emitir(parcelas: 1, email: 'cliente@exemplo.test', ainda_quer: -> { false }).estado).to eq(:cliente_mudou)
+    expect(servico.emitir(parcelas: 1, email: 'cliente@exemplo.test', ainda_quer: -> { respostas.shift }).estado).to eq(:cliente_mudou)
     expect(cliente).to have_received(:propor)
     expect(cliente).not_to have_received(:emitir)
+    expect(emissoes.count).to eq(0)
+  end
+
+  it 'o sim já não valia antes da proposta: nem propõe, mesmo que volte a valer depois', :aggregate_failures do
+    respostas = [false, true]
+    servico = described_class.new(cotacao: cotacao, cliente: cliente)
+
+    expect(servico.emitir(parcelas: 1, email: 'cliente@exemplo.test', ainda_quer: -> { respostas.shift }).estado).to eq(:cliente_mudou)
+    expect(cliente).not_to have_received(:propor)
     expect(emissoes.count).to eq(0)
   end
 

@@ -47,6 +47,20 @@ RSpec.describe Autonomia::Agents::Tools::Native::EmitirSeguroGarantia do
     expect(no_turno.texto(conversation: conversa, agent: agente)).to include('"situacao":"emitida"')
   end
 
+  it 'a lista sem a primeira parcela desta emissão: não diz vencimento nenhum', :aggregate_failures do
+    stub_akad
+    minuta_na_conversa(cotacao)
+    segundo, primeiro = akad_fixture('boletos')
+
+    [[segundo], [segundo.merge('number' => '2/3')], [primeiro.merge('number' => '1/3')]].each do |lista|
+      stub_request(:get, "#{AkadGarantia::API}/reports/api/policies/installments/NoAut")
+        .with(query: hash_including('number' => AkadGarantia::CERTIFICADO)).to_return(status: 200, body: lista.to_json)
+
+      expect(emitir).to include('situacao' => 'emitida', 'valor_garantido' => 'R$ 12.000,00')
+      expect(emitir).not_to have_key('primeiro_vencimento')
+    end
+  end
+
   it 'sem o sim, sem e-mail válido, com parcela que não existe ou com a minuta errada: nada é chamado', :aggregate_failures do
     pedidos = stub_akad
     minuta_na_conversa(cotacao)
@@ -111,6 +125,20 @@ RSpec.describe Autonomia::Agents::Tools::Native::EmitirSeguroGarantia do
       expect(pedidos[:login]).not_to have_been_requested
     end
 
+    it 'seguido de "obrigado" depois que a minuta chegou: o sim continua sendo o de antes, e não vale', :aggregate_failures do
+      pedidos = stub_akad
+      minuta_na_conversa(cotacao, created_at: 11.seconds.ago)
+      cliente_escreve(conversa, 'Sim').update!(created_at: 2.seconds.ago)
+      juntas = Autonomia::Agents::Tools::Delivery.new(conversation: conversa, agent_inbox: nil,
+                                                      origin_message_id: cliente_escreve(conversa, 'Obrigado').id)
+
+      expect(emitir(turno: juntas)).to eq(described_class::TEXTO_SEM_SIM)
+      expect(pedidos[:login]).not_to have_been_requested
+
+      create(:message, account: account, inbox: conversa.inbox, conversation: conversa, message_type: :outgoing, content: 'Viu a minuta?')
+      expect(emitir).to include('situacao' => 'emitida')
+    end
+
     it 'ele escreve "espere" enquanto a proposta vai: não emite, e a garantia fica livre', :aggregate_failures do
       pedidos = stub_akad
       minuta_na_conversa(cotacao)
@@ -145,7 +173,8 @@ RSpec.describe Autonomia::Agents::Tools::Native::EmitirSeguroGarantia do
       conversa.update!(assignee: create(:user, account: account))
 
       expect(emitir(turno: turno)).to eq(described_class::TEXTO_DA_EQUIPE)
-      expect(pedidos[:emissao]).not_to have_been_requested
+      expect(pedidos[:proposta]).not_to have_been_requested
+      expect(emissoes.count).to eq(0)
     end
 
     it 'a mensagem nova que o turno leu volta ao modelo uma vez; a chamada seguinte emite', :aggregate_failures do

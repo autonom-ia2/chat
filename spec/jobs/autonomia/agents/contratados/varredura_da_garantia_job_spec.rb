@@ -108,6 +108,19 @@ RSpec.describe Autonomia::Agents::Contratados::VarreduraDaGarantiaJob, type: :jo
     expect(arquivos(privada: true).size).to eq(2)
   end
 
+  it 'conversa resolvida: o cliente recebe os documentos, e ela continua resolvida', :aggregate_failures do
+    conversa.update!(status: :resolved)
+    segundo, primeiro = akad_fixture('boletos')
+    stub_documentos(boletos: [segundo.merge('urlBillet' => 'https://exemploakad.blob.core.windows.net/public/files/2.pdf'), primeiro])
+    alvo = emissao
+
+    varrer
+
+    expect(arquivos.size).to eq(3)
+    expect(alvo.reload.concluida_em).to be_present
+    expect(conversa.reload).to be_resolved
+  end
+
   describe 'no WhatsApp, entregue é o que o canal aceitou' do
     let(:canal) { create(:channel_whatsapp, account: account, sync_templates: false, validate_provider_config: false) }
     let(:conversa) { create(:conversation, account: account, inbox: canal.inbox, assignee: nil) }
@@ -129,6 +142,20 @@ RSpec.describe Autonomia::Agents::Contratados::VarreduraDaGarantiaJob, type: :jo
       travel_to agora + 5.minutes
       varrer
       expect(do_agente.count).to eq(3)
+      expect(alvo.reload.concluida_em).to be_present
+    end
+
+    it 'a janela de 24 horas fechou: nota privada, e a conversa resolvida volta para a fila da equipe', :aggregate_failures do
+      conversa.messages.incoming.update_all(created_at: 25.hours.ago) # rubocop:disable Rails/SkipsModelValidations
+      conversa.update!(status: :resolved)
+      alvo = emissao
+
+      varrer
+
+      expect(do_agente.where.not(message_type: :activity).count).to eq(0)
+      expect(arquivos(privada: true).size).to eq(3)
+      expect(notas.sole).to include('mande você')
+      expect(conversa.reload).to be_open
       expect(alvo.reload.concluida_em).to be_present
     end
 
@@ -227,6 +254,31 @@ RSpec.describe Autonomia::Agents::Contratados::VarreduraDaGarantiaJob, type: :jo
     varrer
 
     expect(notas.sole).to include(AkadGarantia::CERTIFICADO)
+  end
+
+  it 'um dia depois, na conversa resolvida: ela abre para a equipe uma vez, e a que a equipe resolver fica resolvida', :aggregate_failures do
+    conversa.update!(status: :resolved)
+    emissao(tentada_em: 25.hours.ago)
+    varrer
+    expect(conversa.reload).to be_open
+    expect(notas.sole).to include('mande ao cliente')
+
+    conversa.update!(status: :resolved)
+    travel_to agora + 30.minutes
+    varrer
+    expect(conversa.reload).to be_resolved
+    expect(notas.size).to eq(1)
+  end
+
+  it 'um dia depois, com uma pessoa na conversa aberta: a nota sai e a conversa continua com ela', :aggregate_failures do
+    pessoa = create(:user, account: account)
+    conversa.update!(assignee: pessoa)
+    emissao(tentada_em: 25.hours.ago)
+
+    varrer
+
+    expect(conversa.reload.assignee).to eq(pessoa)
+    expect(notas).to include(a_string_including(AkadGarantia::CERTIFICADO))
   end
 
   it 'a Akad fora do ar: nada é dito, e a próxima rodada tenta de novo', :aggregate_failures do

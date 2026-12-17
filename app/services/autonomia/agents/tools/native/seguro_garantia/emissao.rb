@@ -106,16 +106,21 @@ class Autonomia::Agents::Tools::Native::SeguroGarantia::Emissao
     resultado(irma.em_curso?(EM_CURSO) && irma.conversation_id == @cotacao.conversation_id ? :em_andamento : :irma_em_duvida)
   end
 
+  # Pergunta antes e depois: quem assumiu a conversa pode sair dela enquanto a proposta vai.
   def propor(parcelas, email)
+    return desistir(:cliente_mudou) unless @ainda_quer.call
+
     proposta = sem_banco { @cliente.propor(@cotacao.para_emitir, email: email) }
     impedida = motivo_da_proposta(proposta, parcelas) || (:cliente_mudou unless @ainda_quer.call)
-    return if impedida.nil?
-
-    devolver_a_vez(Registro::PREPARANDO)
-    resultado(impedida)
+    desistir(impedida) if impedida
   rescue Akad::Erro => e
     devolver_a_vez(Registro::PREPARANDO)
     resultado(:recusada, erro: e)
+  end
+
+  def desistir(motivo)
+    devolver_a_vez(Registro::PREPARANDO)
+    resultado(motivo)
   end
 
   def motivo_da_proposta(proposta, parcelas)

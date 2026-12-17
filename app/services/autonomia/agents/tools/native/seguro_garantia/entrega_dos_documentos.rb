@@ -39,8 +39,7 @@ class Autonomia::Agents::Tools::Native::SeguroGarantia::EntregaDosDocumentos
   def equipe_avisada?
     return true unless @emissao.saidas.value?(:com_a_equipe)
 
-    assunto = [@conversa, 'documentos_com_a_equipe', @emissao.id]
-    SeguroGarantia::FalhasDaGarantia.nota(*assunto).present? || SeguroGarantia::FalhasDaGarantia.avisada?(*assunto)
+    SeguroGarantia::AvisoAEquipe.avisar(@conversa, 'documentos_com_a_equipe', @emissao.id)
   end
 
   def concluida?
