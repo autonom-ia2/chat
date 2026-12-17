@@ -121,7 +121,10 @@ class Autonomia::Agents::Tools::Native::EmitirSeguroGarantia < Autonomia::Agents
   end
 
   def recusa_do_sim
-    recusar('emissao_sem_confirmacao', TEXTO_SEM_SIM) unless sim.depois_de?(Minuta.mensagem(cotacao).id, cotacao.cotacao['sim_depois_de'].to_i)
+    minuta = Minuta.mensagem(cotacao)
+    return if sim.depois_de?(minuta.id, cotacao.cotacao['sim_depois_de'].to_i) && sim.depois_de_chegar?(minuta)
+
+    recusar('emissao_sem_confirmacao', TEXTO_SEM_SIM)
   end
 
   def sim

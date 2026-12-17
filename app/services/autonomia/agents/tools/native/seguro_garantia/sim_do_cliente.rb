@@ -3,6 +3,9 @@
 # "espere". Na ligação vale o que o modelo ouviu, e a ligação fica no registro; o que ele escrever no WhatsApp depois que a ferramenta
 # começou também segura a emissão.
 class Autonomia::Agents::Tools::Native::SeguroGarantia::SimDoCliente
+  # O canal aceita o PDF segundos depois de a mensagem nascer, e o "sim" escrito nesse meio-tempo é de quem ainda não o viu.
+  CHEGADA = 10.seconds
+
   def initialize(delivery)
     @delivery = delivery
     @desde = origem || ultima_mensagem
@@ -11,6 +14,11 @@ class Autonomia::Agents::Tools::Native::SeguroGarantia::SimDoCliente
   # `marcos`: as mensagens que o "sim" precisa ter vindo depois.
   def depois_de?(*marcos)
     @delivery.na_ligacao? || ultima_lida.to_i > marcos.max
+  end
+
+  # O "sim" veio depois de a minuta ter tempo de chegar?
+  def depois_de_chegar?(minuta)
+    @delivery.na_ligacao? || recebidas.exists?(id: ultima_lida, created_at: (minuta.created_at + CHEGADA)..)
   end
 
   def ultima_mensagem
