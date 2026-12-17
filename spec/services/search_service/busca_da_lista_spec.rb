@@ -174,6 +174,60 @@ RSpec.describe SearchService::BuscaDaLista do
     end
   end
 
+  describe 'números no nome e no identificador' do
+    let!(:pelo_nome) { contato('2390 - Cliente Exemplo') }
+    let!(:pelo_identificador) { account.contacts.create!(name: 'Outra Pessoa', identifier: 'cliente-2390') }
+    let!(:pelo_telefone) { contato('Telefone Coincidente', telefone: '+5511999923900') }
+
+    it 'acha as conversas pelo nome, identificador e telefone na mesma busca' do
+      [pelo_nome, pelo_identificador, pelo_telefone].each { |pessoa| conversa(pessoa) }
+
+      resultado = buscar('2390')
+
+      expect(resultado[:conversations].map(&:contact)).to contain_exactly(pelo_nome, pelo_identificador, pelo_telefone)
+      expect(resultado[:contacts]).to be_empty
+      expect(resultado[:parcial]).to be_empty
+    end
+
+    it 'acha também as pessoas que ainda não têm conversa' do
+      resultado = buscar('2390')
+
+      expect(resultado[:contacts]).to contain_exactly(pelo_nome, pelo_identificador, pelo_telefone)
+      expect(resultado[:conversations]).to be_empty
+    end
+
+    it 'não inclui contatos nem conversas de outra conta' do
+      outra_conta = create(:account)
+      pessoa = create(:contact, account: outra_conta, name: '2390 - Outra Conta', identifier: 'cliente-2390')
+      create(:conversation, account: outra_conta, contact: pessoa)
+
+      resultado = buscar('2390', quem: admin)
+
+      expect(resultado[:contacts]).to contain_exactly(pelo_nome, pelo_identificador, pelo_telefone)
+      expect(resultado[:conversations]).to be_empty
+    end
+
+    it 'não revela as conversas de uma caixa sem acesso' do
+      conversa(pelo_nome, caixa: outra_caixa)
+      conversa(pelo_identificador, caixa: outra_caixa)
+
+      resultado = buscar('2390')
+
+      expect(resultado[:conversations]).to be_empty
+      expect(resultado[:contacts]).to contain_exactly(pelo_nome, pelo_identificador, pelo_telefone)
+    end
+
+    it 'não mostra pessoas sem conversa para quem não pode ver contatos' do
+      com_funcao(%w[conversation_view])
+      alvo = conversa(pelo_nome)
+
+      resultado = buscar('2390')
+
+      expect(resultado[:conversations]).to eq([alvo])
+      expect(resultado[:contacts]).to be_empty
+    end
+  end
+
   describe 'e-mail' do
     let!(:com_conversa) { account.contacts.create!(name: 'Marta Reis', email: 'marta@example.test') }
     let!(:sem_conversa) { account.contacts.create!(name: 'Caio Prates', email: 'caio@example.test') }

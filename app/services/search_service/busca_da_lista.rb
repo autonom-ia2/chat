@@ -9,6 +9,7 @@
 #
 # - telefone pelos dígitos (SearchService::TelefoneDigitado): "11 97862-2068" acha "+5511978622068", com e sem o nono
 #   dígito; com "+" na frente, o número precisa começar com o que foi digitado (número estrangeiro);
+# - números também encontram o trecho no nome ou identificador do contato, sem substituir a busca por telefone;
 # - "#1234" acha a conversa 1234;
 # - sem diferença de acento: lower(translate(...)) de SearchService::SemAcento, a mesma expressão dos índices trigram da
 #   migration 20261108520000;
@@ -94,11 +95,18 @@ module SearchService::BuscaDaLista
   end
 
   def condicao_do_contato
-    return telefone.condicao if telefone.telefone?
+    return [condicao_numerica_do_contato.to_sql] if telefone.telefone?
 
     nome_sql, *nome_valores = todas_as_palavras('contacts.name')
     parecido = "%#{como_like(consulta)}%"
     ["(#{nome_sql}) OR contacts.email ILIKE ? OR contacts.identifier ILIKE ?", *nome_valores, parecido, parecido]
+  end
+
+  def condicao_numerica_do_contato
+    contatos = Contact.arel_table
+    parecido = "%#{como_like(consulta)}%"
+    texto = contatos[:name].matches(parecido).or(contatos[:identifier].matches(parecido))
+    Contact.where(telefone.condicao).or(Contact.where(texto)).where_clause.ast
   end
 
   # 0 = exato, 1 = começa com, 2 = contém (no telefone, SearchService::TelefoneDigitado#ordem). O texto digitado passa
