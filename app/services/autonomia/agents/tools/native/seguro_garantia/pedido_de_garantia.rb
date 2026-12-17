@@ -208,7 +208,7 @@ class Autonomia::Agents::Tools::Native::SeguroGarantia::PedidoDeGarantia
   # "lote 2", "Lote 02" e "Lote nº 2" são o mesmo; "lote 1A" e "lote 1 B", não. Contam os pedaços com número e as letras soltas; sem
   # nenhum, tudo.
   def outra_comparavel
-    pedacos = garantia['outra_garantia'].to_s.upcase.tr('ºª°.', ' ').split.map { |pedaco| pedaco.delete('^A-Z0-9') }
+    pedacos = garantia['outra_garantia'].to_s.upcase.tr('ºª°.:,/-', ' ').split.map { |pedaco| pedaco.delete('^A-Z0-9') }.compact_blank
     (marcas(pedacos).presence || pedacos).map { |pedaco| pedaco.each_char.drop_while { |letra| letra == '0' }.join }.join
   end
 

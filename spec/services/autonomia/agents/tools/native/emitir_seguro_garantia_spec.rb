@@ -138,6 +138,15 @@ RSpec.describe Autonomia::Agents::Tools::Native::EmitirSeguroGarantia do
       expect(emitir).to include('situacao' => 'emitida')
     end
 
+    it 'mensagem antiga importada do WhatsApp depois da minuta não anula o sim' do
+      stub_akad
+      minuta_na_conversa(cotacao)
+      cliente_escreve(conversa, 'Bom dia').update!(created_at: 3.days.ago, additional_attributes: { 'trazida_id' => '7' })
+      cliente_escreve(conversa, 'Sim')
+
+      expect(emitir).to include('situacao' => 'emitida')
+    end
+
     it 'com o segundo pedaço da nossa resposta entre as duas, continua não valendo: o turno lê as duas juntas' do
       stub_akad
       minuta_na_conversa(cotacao, created_at: 11.seconds.ago)
