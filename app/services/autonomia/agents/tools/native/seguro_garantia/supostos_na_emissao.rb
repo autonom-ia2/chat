@@ -19,10 +19,9 @@ module Autonomia::Agents::Tools::Native::SeguroGarantia::SupostosNaEmissao
     params['supostos_confirmados'] == true && perguntados.present? && sim.respondeu_depois_de?(perguntados)
   end
 
-  # Só a que passou da preparação: a que está se preparando pode devolver a vez e deixar outra chamada emitir sem a pergunta.
+  # Só a que já saiu ou pode ter saído: a que está em curso pode devolver a vez e deixar esta chamada emitir sem a pergunta.
   def ja_saiu?
     registro = Autonomia::Agents::EmissaoDeGarantia
-    registro.exists?(account_id: cotacao.account_id, chave_da_garantia: cotacao.chave_da_garantia,
-                     estado: [registro::EMITINDO, registro::INCERTA, registro::EMITIDA])
+    registro.exists?(account_id: cotacao.account_id, chave_da_garantia: cotacao.chave_da_garantia, estado: [registro::INCERTA, registro::EMITIDA])
   end
 end

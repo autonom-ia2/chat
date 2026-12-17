@@ -42,13 +42,13 @@ class Autonomia::Agents::Tools::Native::SeguroGarantia::SimDoCliente
   end
 
   # O cliente respondeu à pergunta feita depois do `marco`? Por texto, a pergunta do agente saiu e o modelo leu uma mensagem dele de
-  # depois dela: um "obrigado" que chegou antes não conta. Na ligação, uma fala dele depois de uma fala da agente, as duas depois do
-  # marco: a fala de antes da pergunta, transcrita com atraso, é gravada antes da fala da agente. O marco do texto não serve na
-  # ligação: a pergunta é feita de novo nela.
+  # depois do último bloco dela: um "obrigado" que chegou antes não conta, nem o sim ao primeiro bloco do resumo. Na ligação, uma
+  # fala dele depois de uma fala da agente, as duas depois do marco: a fala de antes da pergunta, transcrita com atraso, é gravada
+  # antes da fala da agente. O marco do texto não serve na ligação: a pergunta é feita de novo nela.
   def respondeu_depois_de?(marco)
     return marco.key?('falas') && respondeu_na_ligacao?(marco['falas'].to_i) if @delivery.na_ligacao?
 
-    pergunta = perguntas.where('messages.id > ?', marco['mensagem'].to_i).minimum(:id)
+    pergunta = perguntas.where('messages.id > ?', marco['mensagem'].to_i).maximum(:id)
     pergunta.present? && ultima_lida.to_i > pergunta
   end
 

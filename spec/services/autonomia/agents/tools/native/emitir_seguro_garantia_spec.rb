@@ -345,13 +345,26 @@ RSpec.describe Autonomia::Agents::Tools::Native::EmitirSeguroGarantia do
       expect(emitir(supostos_confirmados: true)).to eq(texto_dos_supostos)
     end
 
-    it 'a tentativa de emissão parada não dispensa a pergunta' do
+    it 'a tentativa de emissão parada ou em curso não dispensa a pergunta' do
       stub_akad
       minuta_na_conversa(suposta)
-      emissoes.create!(account: account, conversation: conversa, chave_da_garantia: suposta.chave_da_garantia, estado: emissoes::PREPARANDO,
+      emissoes.create!(account: account, conversation: conversa, chave_da_garantia: suposta.chave_da_garantia, estado: emissoes::EMITINDO,
                        tentativa: 'outra', tentada_em: 10.minutes.ago, parcelas: 1)
 
       expect(emitir(supostos_confirmados: true)).to eq(texto_dos_supostos)
+    end
+
+    it 'o sim ao primeiro bloco do resumo, antes do bloco que pergunta o suposto, não vale', :aggregate_failures do
+      stub_akad
+      minuta_na_conversa(suposta)
+
+      expect(emitir).to eq(texto_dos_supostos)
+      agente_pergunta(content: 'O preço é R$ 250,00.')
+      fechado = cliente_escreve(conversa, 'Fechado')
+      agente_pergunta
+      no_fechado = Autonomia::Agents::Tools::Delivery.new(conversation: conversa, agent_inbox: nil, origin_message_id: fechado.id)
+      expect(emitir(turno: no_fechado, supostos_confirmados: true)).to eq(texto_dos_supostos)
+      expect(emitir(turno: turno_do_sim(conversa), supostos_confirmados: true)).to include('situacao' => 'emitida')
     end
 
     it 'na ligação, só vale uma fala nova do cliente depois da recusa', :aggregate_failures do

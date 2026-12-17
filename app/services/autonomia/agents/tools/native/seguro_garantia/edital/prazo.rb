@@ -114,8 +114,15 @@ class Autonomia::Agents::Tools::Native::SeguroGarantia::Edital::Prazo
     @do_cliente['entrega'] || dia(@lido['entrega_ate']) if para == PARTICIPAR
   end
 
+  # Com prazos que contam de partidas diferentes (a assinatura e a ordem de serviço), só o início que o cliente disser vale.
   def inicio
+    return @do_cliente['inicio'] if partidas_diferentes?
+
     @inicio ||= @do_cliente['inicio'] || dia(@lido['inicio']) || assinatura
+  end
+
+  def partidas_diferentes?
+    @lido['prazos_do_contrato'].to_a.pluck('conta_de').uniq.many?
   end
 
   # O início que o cliente disse refaz o fim: o do documento partia de outra data. Com prazos que não se comparam, a data escrita numa
