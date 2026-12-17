@@ -19,10 +19,10 @@ module Autonomia::Agents::Tools::Native::SeguroGarantia::SupostosNaEmissao
     params['supostos_confirmados'] == true && perguntados.present? && sim.respondeu_depois_de?(perguntados)
   end
 
-  # A tentativa parada há mais de `Emissao::EM_CURSO` não conta: a `Emissao` a apaga e começa outra.
+  # Só a que passou da preparação: a que está se preparando pode devolver a vez e deixar outra chamada emitir sem a pergunta.
   def ja_saiu?
-    emissao = Autonomia::Agents::Tools::Native::SeguroGarantia::Emissao
-    registros = emissao::Registro.where(account_id: cotacao.account_id, chave_da_garantia: cotacao.chave_da_garantia)
-    registros.any? { |registro| registro.estado != emissao::Registro::PREPARANDO || registro.em_curso?(emissao::EM_CURSO) }
+    registro = Autonomia::Agents::EmissaoDeGarantia
+    registro.exists?(account_id: cotacao.account_id, chave_da_garantia: cotacao.chave_da_garantia,
+                     estado: [registro::EMITINDO, registro::INCERTA, registro::EMITIDA])
   end
 end

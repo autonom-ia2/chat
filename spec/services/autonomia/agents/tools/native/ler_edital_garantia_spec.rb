@@ -546,7 +546,8 @@ RSpec.describe Autonomia::Agents::Tools::Native::LerEditalGarantia do
       'em dias úteis' => { 'quantidade' => 250, 'unidade' => 'dias_uteis' } }.each do |como, troca|
       it "prazos que não se comparam (#{como}): o cliente diz até quando o contrato vale", :aggregate_failures do
         stub_const("#{described_class::Edital::Leitura}::PARTE", 100)
-        modelo_le(contrato, contrato.merge('prazo_do_contrato' => contrato['prazo_do_contrato'].merge(troca)))
+        # A data escrita numa parte pode ser a do prazo mais curto: não vale.
+        modelo_le(contrato.merge('fim' => '2027-01-31'), contrato.merge('prazo_do_contrato' => contrato['prazo_do_contrato'].merge(troca)))
         cliente_manda(pdf(capa + datas, vigencia + exigencia))
         resposta = ler
 
@@ -555,6 +556,17 @@ RSpec.describe Autonomia::Agents::Tools::Native::LerEditalGarantia do
         expect(resposta['garantias'].sole).to include('falta_para_a_data_final' => described_class::Edital::Prazo::FALTA_O_FIM)
         expect(ler(fim_do_contrato: '2027-02-28')['garantias'].sole).to include('garantia_ate' => '2027-05-29')
       end
+    end
+
+    it 'com prazos que não se comparam, a garantia contada do início também espera o fim do cliente', :aggregate_failures do
+      stub_const("#{described_class::Edital::Leitura}::PARTE", 100)
+      do_inicio = do_contrato.merge('prazo' => do_contrato['prazo'].merge('conta_de' => 'inicio_do_contrato'))
+      da_ordem = contrato['prazo_do_contrato'].merge('conta_de' => 'ordem_de_servico')
+      modelo_le(contrato.merge('garantias' => [do_inicio]), contrato.merge('garantias' => [do_inicio], 'prazo_do_contrato' => da_ordem))
+      cliente_manda(pdf(capa + datas, vigencia + exigencia))
+
+      expect(ler['garantias'].sole).to include('falta_para_a_data_final' => described_class::Edital::Prazo::FALTA_O_FIM)
+      expect(ler(fim_do_contrato: '2027-02-28')['garantias'].sole).to include('falta_para_a_data_final')
     end
 
     it 'a frase que acaba em número, com o número da cláusula seguinte logo depois, confere' do

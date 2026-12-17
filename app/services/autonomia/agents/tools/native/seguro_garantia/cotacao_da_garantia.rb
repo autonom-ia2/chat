@@ -39,6 +39,22 @@ class Autonomia::Agents::Tools::Native::SeguroGarantia::CotacaoDaGarantia
     feita
   end
 
+  # A garantia com este número já foi cotada ou emitida na conta? A emissão pergunta de novo: o número de antes pode ter sido cotado
+  # depois desta cotação, noutra conversa.
+  def self.na_conta?(account_id, chave)
+    chave.present? && (Cotacao.exists?(account_id: account_id, chave_da_garantia: chave) ||
+                       Autonomia::Agents::EmissaoDeGarantia.exists?(account_id: account_id, chave_da_garantia: chave))
+  end
+
+  # O número desta garantia trocou na conta, nos dois sentidos? A emissão confere de novo: a troca pode ter sido registrada depois
+  # desta cotação, noutra conversa. Com ela, a emissão fica com a equipe.
+  def self.trocada?(cotacao)
+    outras = Cotacao.where(account_id: cotacao.account_id).where.not(id: cotacao.id)
+    na_conta?(cotacao.account_id, cotacao.cotacao['chave_anterior']) ||
+      outras.where(chave_da_garantia: cotacao.chave_da_garantia).exists?(["cotacao -> 'garantia' ->> 'numero_trocado' = 'true'"]) ||
+      outras.exists?(["cotacao ->> 'chave_anterior' = ?", cotacao.chave_da_garantia])
+  end
+
   private
 
   def cotar(empresa)
@@ -90,7 +106,7 @@ class Autonomia::Agents::Tools::Native::SeguroGarantia::CotacaoDaGarantia
   # cliente, ou o modelo o marca de novo.
   def supostos
     antes = de_antes.flat_map { |cotacao| cotacao.cotacao.dig('garantia', 'supostos').to_h.to_a }
-    antes.select { |campo, valor| @pedido.garantia[campo].to_s == valor }.to_h.merge(@pedido.supostos)
+    antes.select { |campo, valor| @pedido.valor_suposto(campo) == valor }.to_h.merge(@pedido.supostos)
   end
 
   # Roda de novo a cada chamada: se o processo cair entre gravar a nova e aposentar a de antes, a repetição termina o serviço.
@@ -108,8 +124,7 @@ class Autonomia::Agents::Tools::Native::SeguroGarantia::CotacaoDaGarantia
   end
 
   def na_conta?(chave)
-    Cotacao.exists?(account_id: @conversa.account_id, chave_da_garantia: chave) ||
-      Autonomia::Agents::EmissaoDeGarantia.exists?(account_id: @conversa.account_id, chave_da_garantia: chave)
+    self.class.na_conta?(@conversa.account_id, chave)
   end
 
   def anterior_de_antes

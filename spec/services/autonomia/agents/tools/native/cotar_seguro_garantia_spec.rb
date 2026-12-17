@@ -115,6 +115,15 @@ RSpec.describe Autonomia::Agents::Tools::Native::CotarSeguroGarantia do
       expect(cotar(contrato.merge('dias_depois_do_fim' => 9_000), entrega: novo_turno)).to include('fim').and(be_a(String))
     end
 
+    it 'o fim suposto continua a confirmar quando o cliente muda só os dias depois dele' do
+      contrato = licitacao(modalidade: 'executante', tipo_de_contrato: 'servico', cobertura_trabalhista: false, fim: '2027-12-31')
+      stub_akad
+      cotar(contrato.merge('dias_depois_do_fim' => 90, 'supostos' => %w[fim]))
+      cotar(contrato.merge('dias_depois_do_fim' => 60), entrega: novo_turno)
+
+      expect(cotacoes.order(:id).last.cotacao['garantia']).to include('supostos' => { 'fim' => '2027-12-31' })
+    end
+
     it 'a multa que aparece depois tira de circulação a minuta de antes', :aggregate_failures do
       contrato = licitacao(modalidade: 'executante', tipo_de_contrato: 'servico', cobertura_trabalhista: false)
       stub_akad

@@ -327,6 +327,15 @@ RSpec.describe Autonomia::Agents::Tools::Native::EmitirSeguroGarantia do
       expect(emitir).to include('situacao' => 'emitida', 'ja_estava_emitida' => true)
     end
 
+    it 'a pergunta que o canal recusou não conta' do
+      stub_akad
+      minuta_na_conversa(suposta)
+
+      expect(emitir).to eq(texto_dos_supostos)
+      agente_pergunta.update!(status: :failed)
+      expect(emitir(supostos_confirmados: true)).to eq(texto_dos_supostos)
+    end
+
     it 'a tentativa de emissão parada não dispensa a pergunta' do
       stub_akad
       minuta_na_conversa(suposta)
@@ -346,8 +355,11 @@ RSpec.describe Autonomia::Agents::Tools::Native::EmitirSeguroGarantia do
 
       expect(emitir(turno: turno, supostos_confirmados: true)).to eq(texto_dos_supostos)
       expect(emitir(turno: turno, supostos_confirmados: true)).to eq(texto_dos_supostos)
-      ligacao.update!(meta: { 'falas_ao_vivo' => [fala.call('cliente', 'Pode emitir'), fala.call('agente', 'O início é 20/12?'),
-                                                  fala.call('cliente', 'Isso')] })
+      # O "pode emitir" de antes, transcrito com atraso, entra antes da fala da agente: não é resposta.
+      atrasada = [fala.call('cliente', 'Pode emitir'), fala.call('cliente', 'pode emitir já')]
+      ligacao.update!(meta: { 'falas_ao_vivo' => atrasada })
+      expect(emitir(turno: turno, supostos_confirmados: true)).to eq(texto_dos_supostos)
+      ligacao.update!(meta: { 'falas_ao_vivo' => atrasada + [fala.call('agente', 'O início é 20/12?'), fala.call('cliente', 'Isso')] })
       expect(emitir(turno: turno, supostos_confirmados: true)).to include('situacao' => 'emitida')
     end
 
@@ -365,6 +377,20 @@ RSpec.describe Autonomia::Agents::Tools::Native::EmitirSeguroGarantia do
 
     expect(emitir).to eq(described_class::TEXTO_DA_EQUIPE)
     expect(notas.sole).to include('012/2026', 'CT-45/2027')
+    expect(pedidos[:login]).not_to have_been_requested
+  end
+
+  it 'a troca do número registrada depois, noutra conversa, também leva a emissão para a equipe', :aggregate_failures do
+    pedidos = stub_akad
+    outra = create(:conversation, account: account, assignee: nil)
+    minuta_na_conversa(cotacao)
+    cotacao_de_garantia(outra, agente, numero: '222', chave_da_garantia: 'g-2', chave_anterior: 'g-1')
+    expect(emitir).to eq(described_class::TEXTO_DA_EQUIPE)
+
+    nova = cotacao_de_garantia(conversa, agente, numero: '333', chave_da_garantia: 'g-3')
+    cotacao_de_garantia(outra, agente, numero: '444', chave_da_garantia: 'g-3', garantia: { numero_trocado: true })
+    minuta_na_conversa(nova)
+    expect(emitir(numero_da_minuta: '333')).to eq(described_class::TEXTO_DA_EQUIPE)
     expect(pedidos[:login]).not_to have_been_requested
   end
 

@@ -85,7 +85,8 @@ class Autonomia::Agents::Tools::Native::EmitirSeguroGarantia < Autonomia::Agents
   end
 
   def com_a_equipe?
-    cotacao.cotacao['garantia'].to_h.values_at(*SeguroGarantia::ResumoDaGarantia::COM_A_EQUIPE).any?
+    cotacao.cotacao['garantia'].to_h.values_at(*SeguroGarantia::ResumoDaGarantia::COM_A_EQUIPE).any? ||
+      SeguroGarantia::CotacaoDaGarantia.trocada?(cotacao)
   end
 
   # Com duas garantias na conversa, o número trocado pelo modelo emitiria a que o cliente não aceitou.

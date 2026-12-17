@@ -11,7 +11,7 @@ class Autonomia::Agents::Tools::Native::LerEditalGarantia < Autonomia::Agents::T
 
   # O número muda quando o formato da leitura muda: a guardada no formato antigo é lida de novo.
   # Muda quando muda o que a leitura guardada traz (#3984: as datas a confirmar, os outros contratantes, o prazo mais longo).
-  CHAVE = 'edital_lido_3'.freeze
+  CHAVE = 'edital_lido_4'.freeze
   VALIDADE_DO_PNCP = 6.hours
   # A leitura em que faltou uma parte (o prazo acabou, um arquivo não veio): evita pagar duas vezes na mesma conversa e deixa tentar de
   # novo depois.
@@ -161,7 +161,7 @@ class Autonomia::Agents::Tools::Native::LerEditalGarantia < Autonomia::Agents::T
 
   # Por conta: a leitura foi paga com a chave dela.
   def chave(documento)
-    "autonomia:garantia:edital:v3:#{account.id}:#{documento}"
+    "autonomia:garantia:edital:v4:#{account.id}:#{documento}"
   end
 
   # Os PDFs do cliente nesta conversa, do mais novo ao mais antigo. A mensagem que ele apagou guarda o anexo, e fica de fora.

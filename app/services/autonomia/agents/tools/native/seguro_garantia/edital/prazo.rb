@@ -29,7 +29,7 @@ class Autonomia::Agents::Tools::Native::SeguroGarantia::Edital::Prazo
   end
 
   def dados
-    garantias = @lido['garantias'].to_a.map { |garantia| garantia.merge(ate_o_fim(garantia, da_garantia(garantia))) }
+    garantias = @lido['garantias'].to_a.map { |garantia| garantia.merge(cobre_o_contrato(garantia, da_garantia(garantia))) }
     { 'observacao' => observacao }.compact.merge(@lido.except('a_confirmar', 'observacao'), 'garantias' => garantias)
   end
 
@@ -60,6 +60,13 @@ class Autonomia::Agents::Tools::Native::SeguroGarantia::Edital::Prazo
     return @do_cliente['fim'].present? || (@do_cliente['inicio'].present? && do_prazo.present?) if campo == 'fim'
 
     @do_cliente[RESPONDEM.fetch(campo)].present?
+  end
+
+  # Com prazos do contrato que não se comparam, só o fim que o cliente disser mostra se a garantia cobre o contrato.
+  def cobre_o_contrato(garantia, conta)
+    return ate_o_fim(garantia, conta) unless conta.present? && fim.nil? && sem_comparar? && DO_CONTRATO.include?(garantia['para'])
+
+    { 'falta_para_a_data_final' => FALTA_O_FIM }
   end
 
   def ate_o_fim(garantia, conta)
@@ -111,9 +118,16 @@ class Autonomia::Agents::Tools::Native::SeguroGarantia::Edital::Prazo
     @inicio ||= @do_cliente['inicio'] || dia(@lido['inicio']) || assinatura
   end
 
-  # O início que o cliente disse refaz o fim: o do documento partia de outra data.
+  # O início que o cliente disse refaz o fim: o do documento partia de outra data. Com prazos que não se comparam, a data escrita numa
+  # parte pode ser a do mais curto: vale só a do cliente.
   def fim
+    return @do_cliente['fim'] if sem_comparar?
+
     @fim ||= @do_cliente['fim'] || (do_prazo if @do_cliente['inicio']) || dia(@lido['fim']) || do_prazo
+  end
+
+  def sem_comparar?
+    @lido['prazo_do_contrato'].to_h['sem_comparar'] == true
   end
 
   def do_prazo
@@ -135,7 +149,7 @@ class Autonomia::Agents::Tools::Native::SeguroGarantia::Edital::Prazo
     return @vigencia if defined?(@vigencia)
 
     prazo = @lido['prazo_do_contrato'].to_h
-    @vigencia = (mais_longo || prazo if prazo.present? && !prazo['so_execucao'] && !prazo['sem_comparar'] && @lido['tipo'] != 'aditivo')
+    @vigencia = (mais_longo || prazo if prazo.present? && !prazo['so_execucao'] && !sem_comparar? && @lido['tipo'] != 'aditivo')
   end
 
   def mais_longo

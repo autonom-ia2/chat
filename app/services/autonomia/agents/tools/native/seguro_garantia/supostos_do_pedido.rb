@@ -7,7 +7,12 @@ module Autonomia::Agents::Tools::Native::SeguroGarantia::SupostosDoPedido
 
   # -> { campo => o valor usado }.
   def supostos
-    (pedidos_como_supostos & suposicoes & da_modalidade).index_with { |campo| garantia[campo].to_s }
+    (pedidos_como_supostos & suposicoes & da_modalidade).index_with { |campo| valor_suposto(campo) }
+  end
+
+  # O valor que o modelo deu, antes das contas do servidor: o fim suposto é o mesmo quando o cliente muda só os dias depois dele.
+  def valor_suposto(campo)
+    (@params[campo].nil? ? garantia[campo] : @params[campo]).to_s
   end
 
   private

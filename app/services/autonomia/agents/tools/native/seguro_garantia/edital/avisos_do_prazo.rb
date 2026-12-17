@@ -43,19 +43,20 @@ module Autonomia::Agents::Tools::Native::SeguroGarantia::Edital::AvisosDoPrazo
 
   # Partes que discordam: a conta usa o que acaba mais tarde, contado do mesmo dia pela regra do `Edital::Prazo`, e o aviso de que
   # discordam continua indo ao cliente, com todos (`prazos_do_contrato`). O `Edital::Prazo` compara de novo com o início de agora.
-  # Dia útil (que depende do calendário da cidade) e partidas diferentes (a assinatura e a ordem de serviço) não se comparam: o cliente
-  # diz até quando o contrato vale (`sem_comparar`).
+  # Partidas diferentes (a assinatura e a ordem de serviço) e o que não se soma (dia útil, que depende do calendário da cidade, ou um
+  # prazo fora do razoável) não se comparam: o cliente diz até quando o contrato vale (`sem_comparar`).
   def mais_longo(prazos, data_do_documento)
     diferentes = prazos.uniq { |prazo| prazo.values_at(*MESMO_PRAZO) }
     return diferentes.first unless diferentes.many?
-    return diferentes.first.merge('sem_comparar' => true) unless comparaveis?(diferentes)
 
     partida = partida_da_comparacao(data_do_documento)
-    diferentes.max_by { |prazo| Prazo.somar(partida, prazo) || partida }
+    return diferentes.first.merge('sem_comparar' => true) unless comparaveis?(diferentes, partida)
+
+    diferentes.max_by { |prazo| Prazo.somar(partida, prazo) }
   end
 
-  def comparaveis?(prazos)
-    prazos.none? { |prazo| prazo['unidade'] == 'dias_uteis' } && prazos.pluck('conta_de').uniq.one?
+  def comparaveis?(prazos, partida)
+    prazos.pluck('conta_de').uniq.one? && prazos.all? { |prazo| Prazo.somar(partida, prazo) }
   end
 
   def partida_da_comparacao(data)

@@ -35,18 +35,20 @@ class Autonomia::Agents::Tools::Native::SeguroGarantia::SimDoCliente
     novas.any?
   end
 
-  # -> onde a conversa está agora (#3984): a mensagem mais nova dela e, na ligação, quantas vezes o cliente falou. A pergunta que o
+  # -> onde a conversa está agora (#3984): a mensagem mais nova dela e, na ligação, quantas falas já foram gravadas. A pergunta que o
   # agente vai fazer vem depois disto.
   def marco
-    { 'mensagem' => @delivery.conversation.messages.maximum(:id).to_i, 'falas' => falas_do_cliente }.compact
+    { 'mensagem' => @delivery.conversation.messages.maximum(:id).to_i, 'falas' => falas&.size }.compact
   end
 
-  # O cliente respondeu à pergunta feita depois do `marco`? Por texto, a pergunta saiu e o modelo leu uma mensagem dele de depois dela:
-  # um "obrigado" que chegou antes de ela sair não conta. Na ligação não há mensagem: vale uma fala nova dele, transcrita.
+  # O cliente respondeu à pergunta feita depois do `marco`? Por texto, a pergunta do agente saiu e o modelo leu uma mensagem dele de
+  # depois dela: um "obrigado" que chegou antes não conta. Na ligação, uma fala dele depois de uma fala da agente, as duas depois do
+  # marco: a fala de antes da pergunta, transcrita com atraso, é gravada antes da fala da agente. O marco do texto não serve na
+  # ligação: a pergunta é feita de novo nela.
   def respondeu_depois_de?(marco)
-    return falas_do_cliente.to_i > marco['falas'].to_i if @delivery.na_ligacao?
+    return marco.key?('falas') && respondeu_na_ligacao?(marco['falas'].to_i) if @delivery.na_ligacao?
 
-    pergunta = @delivery.conversation.messages.where(message_type: :outgoing, private: false).where('id > ?', marco['mensagem'].to_i).minimum(:id)
+    pergunta = perguntas.where('messages.id > ?', marco['mensagem'].to_i).minimum(:id)
     pergunta.present? && ultima_lida.to_i > pergunta
   end
 
@@ -72,12 +74,26 @@ class Autonomia::Agents::Tools::Native::SeguroGarantia::SimDoCliente
     @delivery.origin_message_id.presence&.to_i
   end
 
+  def respondeu_na_ligacao?(posicao)
+    depois = falas.to_a.drop(posicao)
+    pergunta = depois.index { |fala| fala['lado'] == 'agente' }
+    pergunta.present? && depois.drop(pergunta + 1).any? { |fala| fala['lado'] == 'cliente' }
+  end
+
   # As falas da ligação são gravadas de outro lugar enquanto ela corre (`Waha::Ligacoes::Ia::Ligacao#fala`): lidas do banco a cada vez.
-  def falas_do_cliente
+  def falas
     return unless @delivery.na_ligacao? && @delivery.ligacao
 
     meta = @delivery.ligacao.class.where(id: @delivery.ligacao.id).pick(:meta).to_h
-    Array(meta[Waha::Ligacoes::Ia::Ligacao::FALAS]).count { |fala| fala['lado'] == 'cliente' }
+    Array(meta[Waha::Ligacoes::Ia::Ligacao::FALAS])
+  end
+
+  # O que o agente escreveu e o canal não recusou: sem a minuta e os cartões da ligação, que saem sozinhos.
+  def perguntas
+    minuta = "%#{Autonomia::Agents::Tools::Native::SeguroGarantia::EntregaDaMinuta::CHAVE}%"
+    escritas = @delivery.conversation.messages.where(message_type: :outgoing, private: false, sender_type: 'AgentBot')
+                        .where.not(content: [nil, '']).where.not(status: :failed).where.not('content_attributes::text LIKE ?', minuta)
+    ::Crm::Ai::Ligacoes.sem_cartoes(escritas)
   end
 
   # Sem o cartão da ligação da API oficial, que não é fala do cliente.
