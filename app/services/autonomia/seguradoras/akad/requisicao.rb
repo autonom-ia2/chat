@@ -116,7 +116,7 @@ class Autonomia::Seguradoras::Akad::Requisicao
 
     raise Erro, Codigos::INDISPONIVEL
   rescue URI::InvalidURIError
-    raise Erro, Codigos::INDISPONIVEL
+    raise Erro.new(Codigos::INDISPONIVEL), cause: nil
   end
 
   # Quem diz se o pedido pode ter chegado é a FASE, não o tipo do erro: o TLS também falha na leitura, com o pedido já
@@ -180,10 +180,14 @@ class Autonomia::Seguradoras::Akad::Requisicao
     Codigos::PEDIDO_INVALIDO
   end
 
+  # `cause: nil`: a mensagem do parser traz um pedaço da resposta, e a causa de um erro vai junto para o Sentry.
   def lido(texto)
-    JSON.parse(texto.to_s)
+    corpo = texto.to_s.dup.force_encoding(Encoding::UTF_8)
+    raise JSON::ParserError unless corpo.valid_encoding?
+
+    JSON.parse(corpo)
   rescue JSON::ParserError
-    raise Erro.new(Codigos::INDISPONIVEL, pode_ter_feito: true)
+    raise Erro.new(Codigos::INDISPONIVEL, pode_ter_feito: true), cause: nil
   end
 
   def corpo_do(texto)
