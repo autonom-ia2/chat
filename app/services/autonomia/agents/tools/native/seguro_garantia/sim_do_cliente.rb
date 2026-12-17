@@ -88,12 +88,13 @@ class Autonomia::Agents::Tools::Native::SeguroGarantia::SimDoCliente
     Array(meta[Waha::Ligacoes::Ia::Ligacao::FALAS])
   end
 
-  # O que o agente escreveu e o canal não recusou: sem a minuta e os cartões da ligação, que saem sozinhos.
+  # O que o agente respondeu, em texto ou só em áudio, e o canal não recusou: sem a minuta e os cartões da ligação, que saem sozinhos.
   def perguntas
     minuta = "%#{Autonomia::Agents::Tools::Native::SeguroGarantia::EntregaDaMinuta::CHAVE}%"
-    escritas = @delivery.conversation.messages.where(message_type: :outgoing, private: false, sender_type: 'AgentBot')
-                        .where.not(content: [nil, '']).where.not(status: :failed).where.not('content_attributes::text LIKE ?', minuta)
-    ::Crm::Ai::Ligacoes.sem_cartoes(escritas)
+    do_agente = @delivery.conversation.messages.where(message_type: :outgoing, private: false, sender_type: 'AgentBot')
+                         .where("((messages.content_attributes #>> '{}')::jsonb ->> 'autonomia_agent_id') IS NOT NULL")
+                         .where.not(status: :failed).where.not('content_attributes::text LIKE ?', minuta)
+    ::Crm::Ai::Ligacoes.sem_cartoes(do_agente)
   end
 
   # Sem o cartão da ligação da API oficial, que não é fala do cliente.

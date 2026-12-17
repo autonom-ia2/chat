@@ -305,9 +305,9 @@ RSpec.describe Autonomia::Agents::Tools::Native::EmitirSeguroGarantia do
     let(:texto_dos_supostos) { format(described_class::TEXTO_SUPOSTOS, supostos: 'inicio: 2026-12-20') }
     let(:suposta) { cotacao_de_garantia(conversa, agente, garantia: { supostos: { 'inicio' => '2026-12-20' } }) }
 
-    def agente_pergunta
-      create(:message, account: account, inbox: conversa.inbox, conversation: conversa, message_type: :outgoing,
-                       sender: create(:agent_bot, account: account), content: 'O início do contrato é 20/12/2026?')
+    def agente_pergunta(content: 'O início do contrato é 20/12/2026?')
+      create(:message, account: account, inbox: conversa.inbox, conversation: conversa, message_type: :outgoing, content: content,
+                       sender: create(:agent_bot, account: account), content_attributes: { 'autonomia_agent_id' => agente.id })
     end
 
     it 'só emite com a resposta do cliente à pergunta: o sim de antes dela não vale, nem o "obrigado" que chegou antes', :aggregate_failures do
@@ -325,6 +325,15 @@ RSpec.describe Autonomia::Agents::Tools::Native::EmitirSeguroGarantia do
       expect(emissoes.sole.aceite).to include('supostos' => { 'inicio' => '2026-12-20' })
       # A que já saiu responde sem perguntar de novo.
       expect(emitir).to include('situacao' => 'emitida', 'ja_estava_emitida' => true)
+    end
+
+    it 'a pergunta feita só em áudio conta: quem fala por áudio também fecha' do
+      stub_akad
+      minuta_na_conversa(suposta)
+
+      expect(emitir).to eq(texto_dos_supostos)
+      agente_pergunta(content: '')
+      expect(emitir(supostos_confirmados: true)).to include('situacao' => 'emitida')
     end
 
     it 'a pergunta que o canal recusou não conta' do
