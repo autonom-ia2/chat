@@ -35,8 +35,8 @@ module Autonomia::Agents::Tools::Native::SeguroGarantia::AvisoAEquipe
     false
   end
 
-  # Com uma pessoa, à espera de uma, ou com o convite que a Atribuição já mandou.
+  # Com uma pessoa, à espera de uma, ou com o convite que a Atribuição mandou e ainda vale.
   def com_pessoa?(conversa)
-    conversa.open? && (conversa.assignee_id.present? || conversa.bot_handoff_waiting? || conversa.crm_delivery_pending?)
+    conversa.open? && (conversa.assignee_id.present? || conversa.bot_handoff_waiting? || ::Crm::Entrega::Marca.convite_aberto?(conversa))
   end
 end
