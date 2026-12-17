@@ -4,6 +4,7 @@
 # leitura. O aviso e as garantias vêm na frente: na ligação, a resposta que demora chega cortada.
 class Autonomia::Agents::Tools::Native::SeguroGarantia::Edital::Conferencia
   Parametro = Autonomia::FerramentasProntas::Parametro
+  Dinheiro = Autonomia::Agents::Tools::Native::SeguroViagem::Dinheiro
 
   LISTAS = %w[garantias lotes].freeze
   MAX_ITENS = { 'garantias' => 6, 'lotes' => 10 }.freeze
@@ -22,7 +23,7 @@ class Autonomia::Agents::Tools::Native::SeguroGarantia::Edital::Conferencia
   SEM_GARANTIA = 'Não achei no documento nenhuma exigência de garantia. Diga isso ao cliente e pergunte se a exigência veio em outro ' \
                  'arquivo.'.freeze
   A_CONFIRMAR = 'A garantia com conferido false não foi achada palavra por palavra no texto: confirme o valor e o prazo com o cliente.'.freeze
-  DIVERGE = 'O documento traz mais de uma informação para %<campos>s: confirme com o cliente qual vale antes de cotar.'.freeze
+  DIVERGE = 'O documento traz mais de uma informação, e o cliente precisa dizer qual vale antes de cotar: %<campos>s.'.freeze
   MAIS_LOTES = 'A licitação tem %<total>d lotes e aqui estão os dez primeiros: pergunte de quais ele vai participar e o valor do que faltar.'.freeze
 
   def initialize(partes, arquivos:, oficial: {}, incompleta: false)
@@ -51,8 +52,12 @@ class Autonomia::Agents::Tools::Native::SeguroGarantia::Edital::Conferencia
     @partes.map { |parte| campo == 'documento_de_quem_pede' ? documento(parte[campo]) : curto(parte[campo]) }.uniq.compact
   end
 
+  # -> ["o valor do edital ou do contrato (R$ 240.000,00 ou R$ 500.000,00)", …]
   def divergentes
-    DECISIVOS.except(*@oficial.keys).select { |campo, _nome| lidos(campo).many? }.values
+    DECISIVOS.except(*@oficial.keys).filter_map do |campo, nome|
+      valores = lidos(campo).map { |valor| campo == 'valor_do_documento' ? Dinheiro.brl(valor) : valor }
+      "#{nome} (#{valores.join(' ou ')})" if valores.many?
+    end
   end
 
   # O CNPJ; no processo trabalhista, quem moveu a ação pode ser uma pessoa (CPF). O que não confere sai.
@@ -102,7 +107,7 @@ class Autonomia::Agents::Tools::Native::SeguroGarantia::Edital::Conferencia
 
   # Cada lote pode ter o seu percentual: com mais de um no documento, não há conta.
   def lotes(lido)
-    percentuais = itens('garantias').select { |item| item['para'] == PARTICIPAR && sobre_o_documento?(item, lido) }.pluck('percentual').uniq
+    percentuais = todos('garantias').select { |item| item['para'] == PARTICIPAR && sobre_o_documento?(item, lido) }.pluck('percentual').uniq
     itens('lotes').map do |lote|
       { 'nome' => curto(lote['nome']), 'valor' => lote['valor'],
         'valor_da_garantia' => (conta(percentuais.first, lote['valor']) if percentuais.one?) }.compact
@@ -119,7 +124,7 @@ class Autonomia::Agents::Tools::Native::SeguroGarantia::Edital::Conferencia
 
   def das_partes
     total = todos('lotes').size
-    [(format(DIVERGE, campos: divergentes.join(', ')) if divergentes.any?),
+    [(format(DIVERGE, campos: divergentes.join('; ')) if divergentes.any?),
      (format(MAIS_LOTES, total: total) if total > MAX_ITENS['lotes'])].compact
   end
 
@@ -129,19 +134,43 @@ class Autonomia::Agents::Tools::Native::SeguroGarantia::Edital::Conferencia
     return if trecho.length < MINIMO_DO_TRECHO
 
     dita = [item['arquivo'].to_i - 1, item['pagina'].to_i - 1]
-    achada = textos.key?(dita) && textos[dita].include?(trecho) ? dita : textos.find { |_onde, texto| texto.include?(trecho) }&.first
+    achada = textos.key?(dita) && tem?(textos[dita], trecho) ? dita : textos.find { |_onde, texto| tem?(texto, trecho) }&.first
     achada && [@arquivos[achada.first], achada.last + 1]
   end
 
-  # O percentual e o valor estão escritos na própria frase? Ela pode existir e o número ser outro.
+  # O trecho que começa ou acaba no meio de um número é outro número: "será de 1" não está em "será de 10%".
+  def tem?(texto, trecho)
+    inicio = texto.index(trecho)
+    while inicio
+      fim = inicio + trecho.length
+      return true unless numero_cortado?(texto, inicio) || numero_cortado?(texto, fim)
+
+      inicio = texto.index(trecho, inicio + 1)
+    end
+    false
+  end
+
+  def numero_cortado?(texto, corte)
+    corte.positive? && corte < texto.length && texto[corte - 1, 2].delete('0-9').empty?
+  end
+
+  # O percentual e o valor estão escritos na própria frase, cada um como o que é? Em "5% em 10 dias", 10 não é percentual nem reais.
   def no_trecho?(item)
-    escritos = item['trecho'].to_s.tr('^0-9.,', ' ').split.map { |numero| em_reais(numero) }
-    DINHEIRO.all? { |campo| item[campo].nil? || escritos.include?(item[campo].to_f) }
+    escritos = numeros(item['trecho'])
+    DINHEIRO.all? { |campo| item[campo].nil? || escritos[campo].include?(item[campo].to_f) }
+  end
+
+  # -> os números da frase: com "%" ou "por cento" é percentual; com "R$", "reais" ou centavos, dinheiro.
+  def numeros(trecho)
+    frase = trecho.to_s.downcase.squish.gsub('por cento', '%').gsub(' %', '%').gsub('%', '% ').gsub('r$', ' $').gsub('$ ', '$').gsub(' reais', '$ ')
+    escritos = frase.tr('^0-9.,%$', ' ').split.group_by { |numero| numero.include?('%') ? 'percentual' : 'valor' }
+    { 'percentual' => escritos['percentual'].to_a.map { |numero| em_reais(numero) },
+      'valor' => escritos['valor'].to_a.select { |numero| numero.include?('$') || numero[-3] == ',' }.map { |numero| em_reais(numero) } }
   end
 
   # "1.234,50", "2.500" e "2.5": o ponto separa milhar quando há vírgula ou três números depois dele.
   def em_reais(numero)
-    numero = numero.delete_suffix('.').delete_suffix(',')
+    numero = numero.delete('%$').delete_suffix('.').delete_suffix(',')
     milhar = numero.include?(',') || numero.split('.').last.to_s.length == 3
     (milhar ? numero.delete('.').tr(',', '.') : numero).to_f
   end
@@ -152,8 +181,8 @@ class Autonomia::Agents::Tools::Native::SeguroGarantia::Edital::Conferencia
     end.to_h
   end
 
-  # Letras, números e a vírgula ou o ponto deles ("1,0%" não é "10%"), sem acento: a quebra de linha e o hífen do PDF não contam.
+  # Letras, números, a vírgula ou o ponto deles e o "%" ("1,0%" não é "10%"), sem acento: a quebra de linha e o hífen do PDF não contam.
   def comparavel(texto)
-    texto.to_s.unicode_normalize(:nfd).downcase.delete('^a-z0-9.,')
+    texto.to_s.unicode_normalize(:nfd).downcase.delete('^a-z0-9.,%')
   end
 end

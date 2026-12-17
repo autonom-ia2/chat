@@ -17,7 +17,7 @@ RSpec.describe Autonomia::Agents::Contratados::Instrucao do
   # O retorno das ferramentas e o contexto do turno, com a origem: `Edital::Conferencia`, `CotarSeguroGarantia#entrega` e
   # `#avisos`, `ResumoDaGarantia`, `ConferirEmpresaGarantia`, `EmitirSeguroGarantia#emitida` e `CotacaoNoTurno#situacao`.
   let(:retornos) do
-    %w[conferido observacao exigida lotes
+    %w[conferido observacao exigida lotes aceita_seguro
        numero_da_minuta pdf_vai_junto ja_enviado emissao prazo_minimo_de_90_dias valor_cabe peca faltando pode_cotar em_analise
        precisa_da_equipe em_conferencia emitida ja_estava_emitida primeiro_vencimento vencida apolice_na_conversa boletos_na_conversa
        equipe_vai_mandar]

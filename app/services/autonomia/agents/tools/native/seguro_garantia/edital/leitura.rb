@@ -44,20 +44,24 @@ class Autonomia::Agents::Tools::Native::SeguroGarantia::Edital::Leitura
 
   private
 
+  # Na ordem dos arquivos, que é a do que vale mais: a retificação escaneada vem antes do edital em texto que ela corrige.
   def perguntas
-    @perguntas ||= partes.map { |texto| [{ type: 'input_text', text: "#{Edital::Formato::PEDIDO}\n\n#{texto}" }] } +
-                   @arquivos.each_with_index.select { |arquivo, _| arquivo.escaneado? }.map { |arquivo, indice| da_imagem(arquivo, indice) }
+    @perguntas ||= @arquivos.each_with_index.slice_when { |(um, _), (outro, _)| um.escaneado? || outro.escaneado? }.flat_map do |grupo|
+      next [da_imagem(*grupo.first)] if grupo.first.first.escaneado?
+
+      partes(grupo).map { |texto| [{ type: 'input_text', text: "#{Edital::Formato::PEDIDO}\n\n#{texto}" }] }
+    end
   end
 
-  def partes
-    blocos.each_with_object([]) do |bloco, partes|
+  def partes(grupo)
+    blocos(grupo).each_with_object([]) do |bloco, partes|
       partes << +'' if partes.empty? || partes.last.length + bloco.length > PARTE
       partes.last << bloco
     end
   end
 
-  def blocos
-    @arquivos.each_with_index.reject { |arquivo, _| arquivo.escaneado? }.flat_map do |arquivo, indice|
+  def blocos(grupo)
+    grupo.flat_map do |arquivo, indice|
       arquivo.paginas.each_with_index.map { |texto, pagina| "[[arquivo #{indice + 1}, página #{pagina + 1}]]\n#{texto}\n" }
     end
   end

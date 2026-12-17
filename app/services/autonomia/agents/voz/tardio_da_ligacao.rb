@@ -28,6 +28,19 @@ module Autonomia::Agents::Voz::TardioDaLigacao
                     'invente motivo para não ter saído na ligação e nunca diga que já tinha feito. Sem explicação ' \
                     'técnica. O que ficou por fazer:'.freeze
 
+  def abertos(tardios)
+    tardios.map { |tardio| aberto(tardio) }
+  end
+
+  # A saída que a ferramenta guardou cifrada (Waha::Ligacoes::Ia::EsperaDaFerramenta::NoFim#guardavel). A que não abre vale como falha.
+  def aberto(tardio)
+    ferramenta = Autonomia::Agents::Tools::Registry.find(tardio['ferramenta'])
+    return tardio unless tardio['estado'] == 'saiu' && ferramenta.respond_to?(:abrir_saida)
+
+    saida = ferramenta.abrir_saida(tardio['saida'])
+    saida ? tardio.merge('saida' => saida) : tardio.merge('estado' => 'falhou')
+  end
+
   # O resultado é dado do sistema, não ordem: vai entre aspas, como JSON.
   def texto(tardio)
     nome = tardio['ferramenta']

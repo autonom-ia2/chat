@@ -118,7 +118,7 @@ class Autonomia::Agents::Voz::DepoisDaLigacao
   # O pedido que a voz não fez (NAO_FEITA) é o mesmo que o resumo descreve em `ficou_por_fazer`, com os dados: ao modelo
   # vai uma ordem só (DA, 13/12).
   def tardios_ao_modelo
-    ficou_por_fazer ? tardios.reject { |tardio| tardio['estado'] == 'nao_feita' } : tardios
+    Autonomia::Agents::Voz::TardioDaLigacao.abertos(tardios.reject { |tardio| ficou_por_fazer && tardio['estado'] == 'nao_feita' })
   end
 
   def pedidos_incertos = ferramentas_em('incerta')

@@ -354,5 +354,17 @@ describe Waha::Ligacoes::Ia::EsperaDaFerramenta do
       expect(ligacao).to have_received(:guardar_tardios)
         .with([{ 'ferramenta' => 'consultar_pedido', 'estado' => 'saiu', 'saida' => '{"status":"enviado"}' }])
     end
+
+    it 'a leitura do edital, que pode trazer CPF, fica cifrada no registro, e o turno de depois a abre', :aggregate_failures do
+      guardado = nil
+      allow(ligacao).to receive(:guardar_tardios) { |tardios| guardado = tardios.sole }
+      pendente('c1', 'ler_edital_garantia', Thread.new { ['{"documento_de_quem_pede":"52998224725"}', nil] })
+
+      host.send(:depois_das_ferramentas) { ligacao.depois }
+
+      expect(guardado.to_json).not_to include('52998224725')
+      expect(Autonomia::Agents::Voz::TardioDaLigacao.aberto(guardado)).to include('estado' => 'saiu', 'saida' => include('52998224725'))
+      expect(Autonomia::Agents::Voz::TardioDaLigacao.aberto(guardado.merge('saida' => 'x'))).to include('estado' => 'falhou')
+    end
   end
 end
