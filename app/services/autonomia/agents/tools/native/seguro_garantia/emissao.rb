@@ -108,14 +108,19 @@ class Autonomia::Agents::Tools::Native::SeguroGarantia::Emissao
 
   # Pergunta antes e depois: quem assumiu a conversa pode sair dela enquanto a proposta vai.
   def propor(parcelas, email)
-    return desistir(:cliente_mudou) unless @ainda_quer.call
+    return desistir(:cliente_mudou) unless ainda_quer?
 
     proposta = sem_banco { @cliente.propor(@cotacao.para_emitir, email: email) }
-    impedida = motivo_da_proposta(proposta, parcelas) || (:cliente_mudou unless @ainda_quer.call)
+    impedida = motivo_da_proposta(proposta, parcelas) || (:cliente_mudou unless ainda_quer?)
     desistir(impedida) if impedida
   rescue Akad::Erro => e
     devolver_a_vez(Registro::PREPARANDO)
     resultado(:recusada, erro: e)
+  end
+
+  # Sem o cache de consultas do job: ele devolveria, depois da proposta, o que o banco respondeu antes dela.
+  def ainda_quer?
+    Registro.uncached { @ainda_quer.call }
   end
 
   def desistir(motivo)

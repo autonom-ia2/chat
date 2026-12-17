@@ -33,8 +33,9 @@ module Autonomia::Seguradoras::Akad::PedidoDeEmissao
 
   def segurado!(dados)
     segurado = parte!(dados, 'segurado')
-    pessoa_fisica = segurado['identity'].to_s.upcase.delete('^A-Z0-9').length <= CPF
-    recusar!('segurado', Autonomia::Seguradoras::Akad::Codigos::PESSOA_FISICA) if pessoa_fisica
+    documento = segurado['identity'].to_s.upcase.delete('^A-Z0-9')
+    recusar!('segurado') if documento.empty?
+    recusar!('segurado', Autonomia::Seguradoras::Akad::Codigos::PESSOA_FISICA) if documento.length <= CPF
 
     segurado.merge(SEM_MOTORISTA)
   end
