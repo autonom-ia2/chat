@@ -1,11 +1,17 @@
+import marcaDaAkad from 'dashboard/assets/images/contratados/akad-seguros.svg';
+import marcaDaJustos from 'dashboard/assets/images/contratados/justos.svg';
+import marcaDaUniversal from 'dashboard/assets/images/contratados/universal-assistance.svg';
+
 // #3211 — os agentes prontos que a corretora contrata (Api::V1::Accounts::Autonomia::ContratadosController). A chave
 // é a do catálogo do servidor (Autonomia::Agents::Contratados::MODELOS); a tela só mostra os modelos que conhece,
 // porque os textos de cada um moram no i18n.
-// #3273 — cada modelo tem um descritor: o ícone, o prefixo dos textos dele no i18n, o jeito de cadastrar o acesso ao
-// fornecedor e para onde a tela navega para ver o modelo. Os textos que mudam de um modelo para outro moram sob o
-// prefixo, com a mesma forma (`CARTAO.*`, `MODELO.*`, `ACESSO.*` e a parte do portal em `PAGINA.*`); os genéricos
+// #3273 — cada modelo tem um descritor: a marca da seguradora, o prefixo dos textos dele no i18n, o jeito de cadastrar o
+// acesso ao fornecedor e para onde a tela navega para ver o modelo. Os textos que mudam de um modelo para outro moram
+// sob o prefixo, com a mesma forma (`CARTAO.*`, `MODELO.*`, `ACESSO.*` e a parte do portal em `PAGINA.*`); os genéricos
 // (`CONTRATAR.*`, `PLANO.*`, `ERRO.*`) ficam em AGENTS.CONTRATADOS. O prefixo da Universal é o de sempre: nenhuma chave
 // dela mudou de lugar.
+// #3978 — a marca vem do site da própria seguradora, com o traço e a cor dela; só o enquadramento no quadrado é nosso. O
+// SVG traz o fundo junto, para ficar igual no claro e no escuro.
 export const MODELO_UNIVERSAL = 'seguro_viagem_universal';
 export const MODELO_JUSTOS = 'seguro_auto_justos';
 export const MODELO_GARANTIA = 'seguro_garantia_akad';
@@ -18,7 +24,7 @@ export const ACESSO_BROKER_E_CNPJ = 'broker_e_cnpj';
 
 export const DESCRITORES = {
   [MODELO_UNIVERSAL]: {
-    icone: 'i-lucide-plane',
+    marca: marcaDaUniversal,
     prefixo: 'AGENTS.CONTRATADOS',
     acesso: ACESSO_USUARIO_E_SENHA,
     destino: modelo => ({
@@ -28,14 +34,14 @@ export const DESCRITORES = {
   },
   // A rota do Justos é própria (sem `:modelo`), guardada pela flag dele (R-P30).
   [MODELO_JUSTOS]: {
-    icone: 'i-lucide-car',
+    marca: marcaDaJustos,
     prefixo: 'AGENTS.CONTRATADOS.JUSTOS',
     acesso: ACESSO_BROKER_E_CNPJ,
     destino: () => ({ name: 'autonomia_contratado_justos' }),
   },
   // #3967 — o Seguro Garantia Akad: login e senha, como a Universal, com os textos dele e a rota da própria flag.
   [MODELO_GARANTIA]: {
-    icone: 'i-lucide-file-check-2',
+    marca: marcaDaAkad,
     prefixo: 'AGENTS.CONTRATADOS.GARANTIA',
     acesso: ACESSO_USUARIO_E_SENHA,
     destino: () => ({ name: 'autonomia_contratado_garantia' }),

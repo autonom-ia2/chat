@@ -1,7 +1,6 @@
 <script setup>
 import { computed } from 'vue';
 import { useI18n } from 'vue-i18n';
-import { TOM_DO_RAMO } from '../constants/modelosDeRamo';
 import { descritorDe } from '../constants/contratados';
 import { iconeDoPreco, linhaDoPreco } from '../utils/planoDoContratado';
 
@@ -22,12 +21,12 @@ const emit = defineEmits(['abrir']);
 const { t, locale } = useI18n();
 
 const textos = computed(() => {
-  const { prefixo, icone } = descritorDe(props.modelo);
+  const { prefixo, marca } = descritorDe(props.modelo);
   return {
     titulo: t(`${prefixo}.CARTAO.TITULO`),
     texto: t(`${prefixo}.CARTAO.TEXTO`),
     precisa: t(`${prefixo}.CARTAO.PRECISA`),
-    icone,
+    marca,
   };
 });
 const preco = computed(() => linhaDoPreco(t, props.plano, locale.value));
@@ -41,13 +40,12 @@ const iconePreco = computed(() => iconeDoPreco(props.plano));
     :class="podeUsar ? 'hover:ring-n-blue-11 hover:shadow-md' : ''"
   >
     <div class="flex items-start gap-3 grow">
-      <span
-        aria-hidden="true"
-        class="grid rounded-xl place-items-center size-12 shrink-0"
-        :class="TOM_DO_RAMO.azul"
-      >
-        <span class="size-6" :class="textos.icone" />
-      </span>
+      <img
+        data-marca
+        :src="textos.marca"
+        alt=""
+        class="rounded-xl size-12 shrink-0 outline outline-1 -outline-offset-1 outline-n-weak dark:outline-transparent"
+      />
       <div class="flex flex-col min-w-0 gap-1">
         <h3 class="m-0 text-lg font-semibold leading-snug text-n-slate-12">
           {{ textos.titulo }}

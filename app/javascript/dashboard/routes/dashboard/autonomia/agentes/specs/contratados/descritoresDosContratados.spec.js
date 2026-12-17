@@ -2,6 +2,9 @@ import { createMemoryHistory, createRouter } from 'vue-router';
 import { FEATURE_FLAGS } from 'dashboard/featureFlags';
 import en from 'dashboard/i18n/locale/en/agents.json';
 import ptBR from 'dashboard/i18n/locale/pt_BR/agents.json';
+import marcaDaAkad from 'dashboard/assets/images/contratados/akad-seguros.svg';
+import marcaDaJustos from 'dashboard/assets/images/contratados/justos.svg';
+import marcaDaUniversal from 'dashboard/assets/images/contratados/universal-assistance.svg';
 import { routes } from '../../../autonomia.routes';
 import {
   ACESSO_BROKER_E_CNPJ,
@@ -17,7 +20,7 @@ import { FORMULARIOS_DO_ACESSO } from '../../components/pagina/formulariosDoAces
 import AcessoDaSeguradoraForm from '../../components/pagina/AcessoDaSeguradoraForm.vue';
 import AcessoDaCorretoraJustosForm from '../../components/pagina/AcessoDaCorretoraJustosForm.vue';
 
-// #3273 — cada agente pronto que a tela conhece tem um descritor (constants/contratados.js): o ícone, o prefixo dos
+// #3273 — cada agente pronto que a tela conhece tem um descritor (constants/contratados.js): a marca, o prefixo dos
 // textos dele no i18n, o jeito de cadastrar o acesso e para onde a tela navega. Um modelo novo que esqueça uma peça
 // quebra aqui, e não na tela de quem contrata.
 const store = vi.hoisted(() => ({ getters: {}, dispatch: vi.fn() }));
@@ -86,10 +89,10 @@ describe('descritores dos agentes contratados (#3273)', () => {
     expect(MODELOS_CONTRATADOS).toContain(MODELO_UNIVERSAL);
   });
 
-  it('a Universal guarda o prefixo, o ícone e o acesso de sempre (nenhuma chave mudou de lugar)', () => {
+  it('a Universal tem a marca e guarda o prefixo e o acesso de sempre (nenhuma chave mudou de lugar)', () => {
     expect(descritorDe(MODELO_UNIVERSAL)).toEqual(
       expect.objectContaining({
-        icone: 'i-lucide-plane',
+        marca: marcaDaUniversal,
         prefixo: 'AGENTS.CONTRATADOS',
         acesso: ACESSO_USUARIO_E_SENHA,
       })
@@ -101,12 +104,12 @@ describe('descritores dos agentes contratados (#3273)', () => {
   });
 
   // #3273 (T18) — o segundo modelo: rota própria, sem `:modelo` (R-P30), e o formulário do ID e do CNPJ.
-  it('Justos tem ícone, prefixo, rota e formulário', () => {
+  it('Justos tem marca, prefixo, rota e formulário', () => {
     const justos = descritorDe(MODELO_JUSTOS);
     expect(MODELOS_CONTRATADOS).toContain(MODELO_JUSTOS);
     expect(justos).toEqual(
       expect.objectContaining({
-        icone: 'i-lucide-car',
+        marca: marcaDaJustos,
         prefixo: 'AGENTS.CONTRATADOS.JUSTOS',
         acesso: ACESSO_BROKER_E_CNPJ,
       })
@@ -123,11 +126,11 @@ describe('descritores dos agentes contratados (#3273)', () => {
   });
 
   // #3967 — login e senha como a Universal, com os textos e a rota dele.
-  it('o Seguro Garantia Akad tem ícone, prefixo, rota e formulário', () => {
+  it('o Seguro Garantia Akad tem marca, prefixo, rota e formulário', () => {
     const garantia = descritorDe(MODELO_GARANTIA);
     expect(garantia).toEqual(
       expect.objectContaining({
-        icone: 'i-lucide-file-check-2',
+        marca: marcaDaAkad,
         prefixo: 'AGENTS.CONTRATADOS.GARANTIA',
         acesso: ACESSO_USUARIO_E_SENHA,
       })
@@ -145,8 +148,8 @@ describe('descritores dos agentes contratados (#3273)', () => {
   describe.each(MODELOS_CONTRATADOS)('%s', modelo => {
     const descritor = descritorDe(modelo);
 
-    it('todo modelo de MODELOS_CONTRATADOS tem ícone, prefixo, destino com nome de rota registrada e formulário de acesso conhecido', () => {
-      expect(descritor.icone.startsWith('i-lucide-')).toBe(true);
+    it('todo modelo de MODELOS_CONTRATADOS tem marca, prefixo, destino com nome de rota registrada e formulário de acesso conhecido', () => {
+      expect(descritor.marca).toBeTruthy();
       expect(descritor.prefixo.startsWith('AGENTS.')).toBe(true);
 
       const { name, params = {} } = descritor.destino(modelo);

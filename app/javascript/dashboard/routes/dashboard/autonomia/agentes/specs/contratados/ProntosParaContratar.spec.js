@@ -1,5 +1,6 @@
 import { reactive } from 'vue';
 import { mount, flushPromises } from '@vue/test-utils';
+import marcaDaUniversal from 'dashboard/assets/images/contratados/universal-assistance.svg';
 import ProntosParaContratar from '../../components/ProntosParaContratar.vue';
 import CriarEmPassos from '../../components/CriarEmPassos.vue';
 
@@ -88,6 +89,11 @@ describe('ProntosParaContratar (#3211)', () => {
       'AGENTS.CONTRATADOS.CARTAO.TITULO'
     );
     expect(cartoes[0].text()).toContain('AGENTS.CONTRATADOS.CARTAO.PRECISA');
+    // #3978: a marca é decorativa, porque o nome está ao lado.
+    expect(cartoes[0].get('[data-marca]').attributes()).toMatchObject({
+      src: marcaDaUniversal,
+      alt: '',
+    });
 
     const botao = wrapper.get('[data-ver-contratado]');
     expect(botao.text()).toContain('AGENTS.CONTRATADOS.CARTAO.VER');
