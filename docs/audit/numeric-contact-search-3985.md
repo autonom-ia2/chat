@@ -31,4 +31,14 @@ Branch: `codex/fix-numeric-contact-search`, a partir de `origin/main` em `c4513f
 
 ## Operacao
 
-Somente branch/PR em rascunho. Nao executar merge, deploy, Rails em producao ou operacoes no banco de producao nesta entrega.
+Somente branch/PR, sem auto-merge. A PR foi inicialmente aberta em rascunho e depois marcada pronta pelo usuario. Nao executar merge, deploy, Rails em producao ou operacoes no banco de producao nesta entrega.
+
+## Correcao Da Consulta Apos A Primeira CI
+
+- PR #3986, head anterior `2eefeddb327b2745f02f9e45399e02b0e5ae6b98`. Workflow `50143674828`: 29 falhas no servico e quatro falhas de request; demais grupos RSpec e Vitest passaram. RuboCop: tres arquivos inspecionados, sem ofensas.
+- Defeito introduzido nesta PR: `Contact.where(telefone.condicao)` produz um fragmento SQL com binds. Renderizar apenas `where_clause.ast.to_sql` e depois interpolar esse fragmento na consulta externa descartou seus binds, permitindo que o parametro de conta fosse interpretado como argumento do LIKE. PostgreSQL rejeitou `character varying ~~ integer`, e a API respondeu 500.
+- Correcao: `TelefoneDigitado#condicao` passa a montar um predicado Arel completo com `matches` case-sensitive (LIKE) e `in`, usando os mesmos padrao e variantes de antes. A busca combina esse predicado diretamente com os de nome e identificador, sem criar uma relation intermediaria nem extrair SQL com binds.
+- Conferidos todos os usos de TelefoneDigitado em app/spec/enterprise: a busca da lista e o unico consumidor do predicado. Ordenacao, normalizacao, limites, ofertas de conversa e acesso nao mudam.
+- Os seis testes adicionados e os testes existentes que falharam exercitam o caminho completo, incluindo a subconsulta de conversas e o request HTTP. Nao substituir testes comportamentais por verificacao apenas do texto SQL.
+- `git diff --check` e limite de linhas conferidos antes do envio. RSpec e lint da nova rodada devem ser conferidos no commit corrigido antes de qualquer liberacao; nenhum resultado verde presumido e nenhuma tentativa de merge/deploy.
+- Revisao automatica Codex anterior nao foi concluida por limite de uso; esse comentario nao e um achado tecnico nem uma aprovacao. A revisao da correcao deve ser feita aqui e registrada separadamente da CI.

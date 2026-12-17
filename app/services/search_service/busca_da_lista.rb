@@ -99,7 +99,7 @@ module SearchService::BuscaDaLista
     if telefone.telefone?
       contatos = Contact.arel_table
       texto = contatos[:name].matches(parecido).or(contatos[:identifier].matches(parecido))
-      return [Contact.where(telefone.condicao).or(Contact.where(texto)).where_clause.ast.to_sql]
+      return [telefone.condicao.or(texto).to_sql]
     end
 
     nome_sql, *nome_valores = todas_as_palavras('contacts.name')
