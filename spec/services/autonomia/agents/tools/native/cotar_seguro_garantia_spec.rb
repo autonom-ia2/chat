@@ -304,6 +304,19 @@ RSpec.describe Autonomia::Agents::Tools::Native::CotarSeguroGarantia do
       expect(chave(licitacao(outra_garantia: 'Lote 02'))).to eq(chave(licitacao(outra_garantia: 'lote 2')))
     end
 
+    it 'lotes com letra são garantias diferentes', :aggregate_failures do
+      expect(['lote 1A', 'lote 1B', 'lote 1', 'lote A', 'lote B'].map { |lote| chave(licitacao(outra_garantia: lote)) }.uniq.size).to eq(5)
+      expect(chave(licitacao(outra_garantia: 'Lote 1 A'))).to eq(chave(licitacao(outra_garantia: 'lote 1a')))
+    end
+
+    it 'o lote vai escrito no objeto da apólice, uma vez só' do
+      pedido = Autonomia::Agents::Tools::Native::SeguroGarantia::PedidoDeGarantia
+
+      objetos = [{}, { outra_garantia: 'lote 2' }, { outra_garantia: 'lote 2', objeto: 'Lote 2: pintura' }]
+                .map { |troca| pedido.new(licitacao(**troca)).objeto }
+      expect(objetos).to eq(['Reforma da escola', 'lote 2: Reforma da escola', 'Lote 2: pintura'])
+    end
+
     it 'a outra garantia do mesmo documento é reconhecida como irmã da primeira' do
       do_documento = Autonomia::Agents::Tools::Native::SeguroGarantia::ChavesDaGarantia.method(:do_documento)
 

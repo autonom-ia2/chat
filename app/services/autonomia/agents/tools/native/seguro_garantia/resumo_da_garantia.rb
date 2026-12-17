@@ -9,7 +9,8 @@ module Autonomia::Agents::Tools::Native::SeguroGarantia::ResumoDaGarantia
     dados = cotacao.cotacao
     garantia = dados['garantia']
     { modalidade: garantia['modalidade'], empresa: dados['empresa'], quem_pede: cotacao.dados_pessoais['quem_pede'],
-      numero_do_documento: garantia['numero_do_documento'], valor_garantido: Dinheiro.brl(dados['valor_garantido']),
+      numero_do_documento: garantia['numero_do_documento'], outra_garantia: garantia['outra_garantia'].presence,
+      valor_garantido: Dinheiro.brl(dados['valor_garantido']),
       comeca_em: dia(garantia['inicio']), termina_em: dia(garantia['fim']), preco_a_vista: Dinheiro.brl(dados['preco']),
       parcelas: dados['parcelas'].map { |parcela| { vezes: parcela['vezes'], valor_de_cada: Dinheiro.brl(parcela['valor']) } },
       pagamento: 'boleto', cotacao_vale_ate: validade(cotacao, fuso), numero_da_minuta: dados['numero'] }

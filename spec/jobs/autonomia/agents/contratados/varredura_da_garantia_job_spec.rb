@@ -169,6 +169,35 @@ RSpec.describe Autonomia::Agents::Contratados::VarreduraDaGarantiaJob, type: :jo
     expect(arquivos).to eq(%w[apolice-seguro-garantia.pdf])
   end
 
+  it 'boletos de dois parcelamentos na mesma lista, ou de um que não é o desta emissão: nenhum boleto sai', :aggregate_failures do
+    emissao
+    segundo, primeiro = akad_fixture('boletos')
+    de_tres = segundo.merge('number' => '2/3', 'urlBillet' => 'https://exemploakad.blob.core.windows.net/public/files/2.pdf')
+
+    [[de_tres, primeiro], [de_tres]].each_with_index do |lista, rodada|
+      travel_to agora + (rodada * 5).minutes
+      stub_documentos(boletos: lista)
+      varrer
+      expect(arquivos).to eq(%w[apolice-seguro-garantia.pdf])
+    end
+  end
+
+  it 'documentos com a equipe, e a nota falhou: só conclui depois de avisar', :aggregate_failures do
+    conversa.update!(assignee: create(:user, account: account))
+    segundo, primeiro = akad_fixture('boletos')
+    stub_documentos(boletos: [segundo.merge('urlBillet' => 'https://exemploakad.blob.core.windows.net/public/files/2.pdf'), primeiro])
+    alvo = emissao
+    allow(Autonomia::Insurance::NotaNaHora).to receive(:postar).and_return(nil)
+    varrer
+    expect(alvo.reload.concluida_em).to be_nil
+
+    allow(Autonomia::Insurance::NotaNaHora).to receive(:postar).and_call_original
+    travel_to agora + 5.minutes
+    varrer
+    expect(alvo.reload.concluida_em).to be_present
+    expect(notas.size).to eq(1)
+  end
+
   it 'um dia depois, e a nota falhou: a próxima rodada tenta de novo', :aggregate_failures do
     alvo = emissao(tentada_em: 25.hours.ago)
     allow(Autonomia::Insurance::NotaNaHora).to receive(:postar).and_return(nil)

@@ -4,7 +4,7 @@ class Autonomia::Agents::Tools::Native::SeguroGarantia::CotacaoDaGarantia
   SeguroGarantia = Autonomia::Agents::Tools::Native::SeguroGarantia
   Cotacao = Autonomia::Agents::CotacaoDeGarantia
   # O que fica em texto puro na cotação: nada de CPF, nome nem endereço de pessoa.
-  DA_GARANTIA = %w[modalidade numero_do_documento inicio fim].freeze
+  DA_GARANTIA = %w[modalidade numero_do_documento outra_garantia inicio fim].freeze
   TRAVA = 'AUTONOMIA::GARANTIA::COTANDO::'.freeze
   # Cobre o cadastro de quem pede, a corretora e a cotação na Akad, cada um com a repetição do login.
   PRAZO_DA_TRAVA = 240
@@ -34,7 +34,7 @@ class Autonomia::Agents::Tools::Native::SeguroGarantia::CotacaoDaGarantia
 
   def cotar(empresa)
     quem_pede = SeguroGarantia::QuemPede.new(agent: @agent, garantia: @pedido.garantia).buscar(pessoa: @pedido.pessoa?)
-    corpo = Autonomia::Seguradoras::Akad::PedidoDeCotacao.montar(garantia: @pedido.garantia, empresa: empresa.dados,
+    corpo = Autonomia::Seguradoras::Akad::PedidoDeCotacao.montar(garantia: @pedido.garantia.merge('objeto' => @pedido.objeto), empresa: empresa.dados,
                                                                  corretora: @cliente.corretora, quem_pede: quem_pede)
     guardar(*@cliente.cotar(corpo), quem_pede['nome'], empresa.contragarantia?(@pedido.valor_segurado))
   end
