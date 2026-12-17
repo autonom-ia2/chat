@@ -6,6 +6,7 @@ require 'json'
 # and HTTP URL/query fields before either event type reaches its transport.
 module SentryHttpAuthScrubber
   FILTERED = '[FILTERED]'.freeze
+  CAMINHO_FILTRADO = 'FILTERED'.freeze
   # `images` (#1427): as fotos do Testar do agente, em data-url, no corpo JSON que o Sentry lê cru.
   # `content` (#2327): texto de mensagem e de resposta a comentário, que o log do Rails já filtra (#2103).
   # `frase` (#2696): o pedido em uma frase da Prospecção (POST searches/interpret), texto livre de quem busca.
@@ -15,6 +16,8 @@ module SentryHttpAuthScrubber
   # o texto buscado na lista, que o log do Rails já filtra.
   # `login` e `senha` (#3211): o login do corretor na seguradora do agente contratado, que o log do Rails já filtra.
   # `broker_id` (#3273): o acesso da corretora na Justos (o CNPJ já sai pelo `cnpj`), que o log do Rails já filtra.
+  # `bynumber` e `number` (#3967): o certificado da garantia nas consultas de apólice e de boleto da Akad. `sig`: a assinatura do link
+  # do PDF, que abre o arquivo sem login.
   SECRET_KEYS = %w[
     access_token refresh_token id_token client_secret app_secret appsecret_proof
     password token secret authorization proxy_authorization cookie set_cookie x_api_key
@@ -22,6 +25,7 @@ module SentryHttpAuthScrubber
     images content frase valor termo
     cpf cnpj documento busca
     login senha broker_id
+    bynumber number sig
   ].freeze
   OAUTH_KEYS = %w[code state].freeze
   QUERY_KEYS = %w[query query_string http.query].freeze
@@ -29,6 +33,11 @@ module SentryHttpAuthScrubber
   AUTH_CONTAINER_KEYS = (QUERY_KEYS + %w[request body http.request.body]).freeze
   HTTP_URL_KEYS = %w[url uri http.url http.target].freeze
   URL_KEYS = (HTTP_URL_KEYS + %w[description message value]).freeze
+  # O endereço do PDF da Akad (#3967) traz o certificado da garantia no caminho, e abre sem login.
+  HOST_DE_PDF = '.blob.core.windows.net'.freeze
+  # O span do Redis leva os argumentos do comando quando o envio de dados pessoais está ligado (`Sentry::Redis#parsed_commands`), e com
+  # eles o que foi guardado no cache, como o Bearer de uma seguradora (#3967). Fica só o nome do comando.
+  SPAN_DO_REDIS = 'db.redis'.freeze
   REQUEST_FIELDS = %w[url data query_string cookies headers env].freeze
 
   module_function
@@ -61,7 +70,9 @@ module SentryHttpAuthScrubber
   def scrub_value(value, key, oauth:)
     case value
     when Hash
-      value.to_h { |child_key, child| [child_key, scrub(child, child_key, oauth: oauth)] }
+      filtered = value.to_h { |child_key, child| [child_key, scrub(child, child_key, oauth: oauth)] }
+      filtered[:description] = command_only(filtered[:description]) if filtered[:op] == SPAN_DO_REDIS
+      filtered
     when Array
       value.map { |child| scrub(child, key, oauth: oauth) }
     when String
@@ -92,10 +103,14 @@ module SentryHttpAuthScrubber
   end
 
   def scrub_span(span)
-    span.set_description(scrub(span.description, :description))
+    span.set_description(span.op == SPAN_DO_REDIS ? command_only(span.description) : scrub(span.description, :description))
     span.data.replace(scrub(span.data))
     span.tags.replace(scrub(span.tags))
     span
+  end
+
+  def command_only(description)
+    description.to_s.split.first
   end
 
   def scrub_event(event)
@@ -164,6 +179,7 @@ module SentryHttpAuthScrubber
       uri.password = nil
       uri.user = nil
     end
+    uri.path = "/#{CAMINHO_FILTRADO}" if uri.host.to_s.downcase.end_with?(HOST_DE_PDF)
     uri.query = scrub_query(uri.query) if uri.query
     uri.fragment = scrub_query(uri.fragment) if uri.fragment&.include?('=')
     uri.to_s

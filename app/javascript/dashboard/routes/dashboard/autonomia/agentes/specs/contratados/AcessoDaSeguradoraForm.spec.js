@@ -84,6 +84,17 @@ describe('AcessoDaSeguradoraForm (#3211)', () => {
     document.body.innerHTML = '';
   });
 
+  // #3967 — o mesmo formulário serve a Akad: cada texto sai do prefixo do modelo.
+  it('reads every text from the model prefix', () => {
+    const daAkad = agente(null);
+    daAkad.contratado.modelo = 'seguro_garantia_akad';
+    const wrapper = montar(null, { agente: daAkad });
+
+    expect(texto()).toContain('AGENTS.CONTRATADOS.GARANTIA.ACESSO.PASSO');
+    expect(texto()).not.toContain('AGENTS.CONTRATADOS.ACESSO.');
+    wrapper.unmount();
+  });
+
   it('starts empty right after hiring: created notice, step 2 and the two fields', () => {
     const wrapper = montar();
 
@@ -205,10 +216,17 @@ describe('AcessoDaSeguradoraForm (#3211)', () => {
     api.conferirAcesso.mockResolvedValue({
       data: { ...OK, estado: 'nao_conferido', motivo: 'indisponivel' },
     });
-    const wrapper = montar();
+    const wrapper = montar({
+      ...OK,
+      estado: 'recusado',
+      motivo: 'acesso_recusado',
+    });
+    expect(no('[data-acesso-erro]').className).toContain('ruby');
     await preencher();
     await conferir();
 
+    // Não é erro de quem digitou: o aviso deixa de ser vermelho.
+    expect(no('[data-acesso-erro]').className).toContain('amber');
     expect(no('[data-acesso-erro]').textContent).toContain(
       'AGENTS.CONTRATADOS.ACESSO.INDISPONIVEL.TITULO'
     );

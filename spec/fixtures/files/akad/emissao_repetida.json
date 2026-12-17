@@ -1,0 +1,12 @@
+{
+  "message": "Error when requesting POST /api/checkout",
+  "errors": [
+    {
+      "message": "Esta cotação já foi contratada.",
+      "type": "invalid_parameter",
+      "code": 14,
+      "field": "Quotation"
+    }
+  ],
+  "notifications": []
+}

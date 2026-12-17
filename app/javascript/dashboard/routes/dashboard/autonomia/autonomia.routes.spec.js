@@ -515,3 +515,87 @@ describe('página do Seguro Auto Justos (#3273)', () => {
     expect(chamadas).toEqual([[{ name: 'home', params: { accountId: '9' } }]]);
   });
 });
+
+// #3967 — a página do Seguro Garantia Akad: como a da Akad, com a própria flag.
+describe('página do Seguro Garantia Akad (#3967)', () => {
+  const FLAG = 'agente_seguro_garantia_akad';
+  const ligadaNa = (_contaId, flag) => store.getters.flags.includes(flag);
+  // Roda os guardas da rota em fila, como o vue-router, parando no primeiro que desvia.
+  const entrarEmFila = async name => {
+    const guardas = [].concat(rota(name).beforeEnter);
+    const chamadas = [];
+    let desviou = false;
+    for (let i = 0; i < guardas.length && !desviou; i += 1) {
+      const next = vi.fn();
+      // eslint-disable-next-line no-await-in-loop
+      await guardas[i]({ params: { accountId: '9' } }, {}, next);
+      chamadas.push(next.mock.calls[0]);
+      desviou = next.mock.calls[0].length > 0;
+    }
+    return chamadas;
+  };
+
+  beforeEach(() => {
+    store.dispatch.mockReset();
+    window.globalConfig = { AUTONOMIA_AGENTS_ENABLED: 'true' };
+    store.getters.flags = [FLAG];
+    store.getters['accounts/isFeatureEnabledonAccount'] = ligadaNa;
+    store.getters['accounts/getAccount'] = () => ({
+      id: 9,
+      autonomia_agents_enabled: true,
+    });
+  });
+
+  it('tem o caminho fixo, o modelo pelo props e a chave de gerenciar com a flag da Akad', () => {
+    const garantia = rota('autonomia_contratado_garantia');
+    expect(garantia.path).toBe(
+      '/app/accounts/:accountId/agents/prontos/seguro_garantia_akad'
+    );
+    expect(garantia.meta).toEqual({
+      permissions: ['administrator', 'autonomia_manage'],
+      featureFlag: FLAG,
+    });
+    expect(garantia.props).toEqual({ modelo: 'seguro_garantia_akad' });
+    const nomes = routes.map(route => route.name);
+    expect(nomes.indexOf('autonomia_contratado_garantia')).toBeLessThan(
+      nomes.indexOf('autonomia_contratado_modelo')
+    );
+  });
+
+  it('prontos/seguro_garantia_akad casa a rota da Akad, não :modelo', () => {
+    const roteador = createRouter({
+      history: createMemoryHistory(),
+      routes,
+    });
+    expect(
+      roteador.resolve('/app/accounts/9/agents/prontos/seguro_garantia_akad')
+        .name
+    ).toBe('autonomia_contratado_garantia');
+    expect(
+      roteador.resolve('/app/accounts/9/agents/prontos/seguro_viagem_universal')
+        .name
+    ).toBe('autonomia_contratado_modelo');
+  });
+
+  it('entra com Agentes ligado e a flag da Akad ligada na conta', async () => {
+    const chamadas = await entrarEmFila('autonomia_contratado_garantia');
+    expect(chamadas).toEqual([[], []]);
+  });
+
+  it('sem a flag da Akad vai para home', async () => {
+    store.getters.flags = ['agente_seguro_viagem_universal'];
+    const chamadas = await entrarEmFila('autonomia_contratado_garantia');
+    expect(chamadas.at(-1)).toEqual([
+      { name: 'home', params: { accountId: '9' } },
+    ]);
+  });
+
+  it('com Agentes desligado na conta vai para home, antes de olhar a flag', async () => {
+    store.getters['accounts/getAccount'] = () => ({
+      id: 9,
+      autonomia_agents_enabled: false,
+    });
+    const chamadas = await entrarEmFila('autonomia_contratado_garantia');
+    expect(chamadas).toEqual([[{ name: 'home', params: { accountId: '9' } }]]);
+  });
+});

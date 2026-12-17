@@ -34,6 +34,7 @@ class Autonomia::Agents::Contratados::Contratar
   # #3505: as perguntas que a corretora ligou, além do mínimo do modelo (`Contratados::Perguntas`).
   PERGUNTAS = Autonomia::Agents::Contratados::Perguntas::CHAVE
 
+  # A frase de sempre; o modelo pode ter a dele (`usar_quando` no catálogo).
   USAR_QUANDO = {
     'cep' => 'na proposta, para achar o endereço do titular pelo CEP',
     'cpf' => 'na proposta, para conferir cada CPF assim que chegar'
@@ -150,12 +151,16 @@ class Autonomia::Agents::Contratados::Contratar
     )
   end
 
+  def usar_quando(fonte)
+    modelo.dig(:usar_quando, fonte) || USAR_QUANDO.fetch(fonte)
+  end
+
   # A pronta recusada aqui só acontece com a fonte desligada na conta entre a conferência e o "Incluir": a contratação
   # volta inteira e a tela recebe `indisponivel`. O motivo da recusa vai para o log, que não leva dado da corretora.
   def incluir_prontas!(agente)
     modelo[:prontas].each do |fonte|
       Autonomia::FerramentasProntas::Incluir.new(account: @account, agent: agente, fonte: fonte, user: @user,
-                                                 pelo_contratar: true, usar_quando: USAR_QUANDO.fetch(fonte)).call
+                                                 pelo_contratar: true, usar_quando: usar_quando(fonte)).call
     end
   rescue Autonomia::FerramentasProntas::Incluir::Recusado => e
     Rails.logger.warn("[autonomia][contratados] pronta recusada no contratar conta=#{@account.id} motivo=#{e.motivo}")

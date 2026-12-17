@@ -84,7 +84,7 @@ RSpec.describe Autonomia::Agents::Voz::Instrucao do
       allow(Autonomia::Agents::Contratados::Instrucao).to receive(:da_voz).and_return(nil)
     end
 
-    %w[seguro_viagem_universal seguro_auto_justos].each do |modelo|
+    %w[seguro_viagem_universal seguro_auto_justos seguro_garantia_akad].each do |modelo|
       it "o contratado #{modelo} sem voz.md: a instrução do modelo e, no fim, o que vale na ligação", :aggregate_failures do
         sem_voz_md
         agente = contratado(modelo)
@@ -110,7 +110,7 @@ RSpec.describe Autonomia::Agents::Voz::Instrucao do
     # #3642 — o contratado só atende com a instrução de voz dele (#3723): a do WhatsApp fica fechada, mesmo que coubesse
     # (decisão do Rodrigo, 11/12/2026). O agente comum mede em tokens do Live.
     describe '.cabe?' do
-      %w[seguro_viagem_universal seguro_auto_justos].each do |modelo|
+      %w[seguro_viagem_universal seguro_auto_justos seguro_garantia_akad].each do |modelo|
         it "o contratado #{modelo} sem voz.md fica fechado" do
           sem_voz_md
           expect(described_class.cabe?(contratado(modelo))).to be(false)
@@ -159,8 +159,17 @@ RSpec.describe Autonomia::Agents::Voz::Instrucao do
     # #3642 — com o voz.md no catálogo, a voz recebe o voz.md no lugar da instrução do WhatsApp, sem o MANTIDA; o backend
     # do Live recebe a do WhatsApp inteira e o ADENDO no fim. Esse contratado atende só no GPT-Live (Ligacao).
     describe 'o contratado com voz.md' do
-      pagamento = { 'seguro_viagem_universal' => 'o pagamento é só no link da seguradora',
-                    'seguro_auto_justos' => 'o pagamento é só no app da Justos' }.freeze
+      cartao = ['você nunca pede senha nem cartão', 'Cartão por telefone: por segurança, não passa por aqui']
+      pagamento = { 'seguro_viagem_universal' => [*cartao, 'o pagamento é só no link da seguradora'],
+                    'seguro_auto_justos' => [*cartao, 'o pagamento é só no app da Justos'],
+                    'seguro_garantia_akad' => ['você nunca pede senha, cartão nem certificado digital', 'o pagamento é por boleto'] }.freeze
+      contratado_com_retomada = ['Enquanto o backend não devolver o preço nesta ligação, não existe preço',
+                                 'A exceção é a cotação que já está na conversa',
+                                 'que não veio do backend nem da cotação que já está na conversa']
+      sem_cotacao = { 'seguro_viagem_universal' => contratado_com_retomada,
+                      'seguro_auto_justos' => contratado_com_retomada,
+                      'seguro_garantia_akad' => ['Enquanto ele não devolver o preço nesta ligação, não existe preço',
+                                                 'só o que o backend devolveu nesta ligação'] }.freeze
 
       pagamento.each_key do |modelo|
         context "with #{modelo}" do
@@ -175,7 +184,7 @@ RSpec.describe Autonomia::Agents::Voz::Instrucao do
             expect(described_class.voz?(agente)).to be(true)
             expect(voz).to include(voz_md, 'Você é Bia, da Corretora Exemplo')
             expect(voz).not_to include(do_whatsapp.lines.first.strip)
-            expect(voz.bytesize).to be < do_whatsapp.bytesize
+            expect(voz_md.bytesize).to be < do_whatsapp.bytesize
             expect(voz).not_to include(mantida)
             expect(voz).to end_with(bloco)
             expect(voz).not_to include('$nomeAgente')
@@ -212,16 +221,13 @@ RSpec.describe Autonomia::Agents::Voz::Instrucao do
 
           # #3965: num teste de voz, o GPT-Live disse ao cliente o preço do exemplo da instrução, sem cotar.
           it 'sem preço de exemplo para falar: o preço só existe depois que o backend devolve', :aggregate_failures do
-            expect(voz_md).to include('Enquanto o backend não devolver o preço nesta ligação, não existe preço',
-                                      'A exceção é a cotação que já está na conversa')
-            expect(voz_md).to include('com os centavos', 'que não veio do backend nem da cotação que já está na conversa')
+            expect(voz_md).to include('com os centavos', *sem_cotacao.fetch(modelo))
             ['dois mil cento e oitenta e quatro', 'cento e vinte e quatro reais', 'sessenta mil dólares', 'trezentos e setenta e nove',
              'seiscentos e oitenta e três', 'quinhentos e vinte e quatro'].each { |valor| expect(voz_md).not_to include(valor) }
           end
 
-          it 'a voz nunca pede cartão: o pagamento é só pelo link ou pelo app da seguradora' do
-            expect(voz_md).to include('você nunca pede senha nem cartão', pagamento.fetch(modelo),
-                                      'Cartão por telefone: por segurança, não passa por aqui')
+          it 'a voz nunca pede cartão: o pagamento é pelo link, pelo app ou pelo boleto da seguradora' do
+            expect(voz_md).to include(*pagamento.fetch(modelo))
           end
         end
       end

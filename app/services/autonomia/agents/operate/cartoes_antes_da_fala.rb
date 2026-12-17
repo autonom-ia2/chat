@@ -34,7 +34,8 @@
 class Autonomia::Agents::Operate::CartoesAntesDaFala
   CartoesDoTurno = ::Autonomia::Agents::Operate::CartoesDoTurno
   # As entregas dos cartões `antes`, pelo tipo. Cartão `antes` de outro tipo é descartado (`tipo_desconhecido`).
-  ENTREGAS = [::Autonomia::Agents::Tools::Native::SeguroAuto::EntregaDaCotacao].freeze
+  ENTREGAS = [::Autonomia::Agents::Tools::Native::SeguroAuto::EntregaDaCotacao,
+              ::Autonomia::Agents::Tools::Native::SeguroGarantia::EntregaDaMinuta].freeze
   ANTES = 'antes'.freeze
   # A chave do meta da cadeia de pedaços com as referências dos cartões `antes`, e a marca de que já foram postados
   # (o pedaço 0 reagendado só espera o canal).

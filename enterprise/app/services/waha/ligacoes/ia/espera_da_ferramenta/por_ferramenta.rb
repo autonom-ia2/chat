@@ -16,6 +16,10 @@ module Waha::Ligacoes::Ia::EsperaDaFerramenta::PorFerramenta
     'gerar_proposta_seguro_auto' => { janela: 20 },
     # ~5 s no p90, mas o PDF da Justos chega a 13 s.
     'escolher_plano_seguro_auto' => { janela: 15 },
+    # Akad, medido na homologação: cadastro e análise ~13 s; cotação com tudo ~20 s; emissão ~12 s.
+    'conferir_empresa_garantia' => { janela: 15 },
+    'cotar_seguro_garantia' => { janela: 25 },
+    'emitir_seguro_garantia' => { janela: 25 },
     # perguntar de novo só lê de novo; pedir de novo só manda o PDF de novo.
     'situacao_do_pagamento' => { repete: true },
     'segunda_via_do_voucher' => { repete: true }

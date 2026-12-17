@@ -1,0 +1,364 @@
+require 'rails_helper'
+
+# #3967 — a emissão pela ferramenta: só com a minuta na conversa e o sim do cliente. A trava contra a segunda emissão tem spec
+# própria (`seguro_garantia/emissao_spec`). A Akad é de mentira (`AkadGarantia`).
+RSpec.describe Autonomia::Agents::Tools::Native::EmitirSeguroGarantia do
+  include AkadGarantia
+
+  let(:account) { create(:account, locale: 'pt_BR') }
+  let(:conversa) { create(:conversation, account: account, assignee: nil) }
+  let(:agente) { Autonomia::Agents::Agent.create!(account: account, name: 'Garantia', agent_type: 'custom') }
+  let(:emissoes) { Autonomia::Agents::EmissaoDeGarantia }
+  let(:cotacao) { cotacao_de_garantia(conversa, agente) }
+  let(:no_turno) { Autonomia::Agents::Tools::Native::SeguroGarantia::CotacaoNoTurno }
+
+  around { |exemplo| no_ambiente_da_akad { exemplo.run } }
+
+  before do
+    enable_test_encryption!
+    travel_to Time.utc(2026, 12, 16, 15, 0, 0)
+    acesso_akad(agente)
+    stub_request(:get, "#{AkadGarantia::API}/reports/api/policies/installments/NoAut")
+      .with(query: hash_including('number' => AkadGarantia::CERTIFICADO)).to_return(status: 200, body: akad_fixture('boletos').to_json)
+  end
+
+  # Cada chamada é o turno de um "sim" novo, a não ser que o exemplo passe o turno.
+  def emitir(turno: turno_do_sim(conversa), **troca)
+    saida = described_class.new(agent: agente, params: aceite_da_garantia(**troca), delivery: turno).call
+    saida.start_with?('{') ? JSON.parse(saida) : saida
+  end
+
+  def notas
+    conversa.messages.where(private: true).pluck(:content)
+  end
+
+  it 'emite, guarda o sim do cliente sem o e-mail, e a segunda chamada não emite de novo', :aggregate_failures do
+    pedidos = stub_akad
+    minuta_na_conversa(cotacao)
+
+    expect(emitir).to include('situacao' => 'emitida', 'certificado' => AkadGarantia::CERTIFICADO, 'valor_garantido' => 'R$ 12.000,00',
+                              'primeiro_vencimento' => '01/02/2030')
+    expect(emitir).to include('situacao' => 'emitida', 'ja_estava_emitida' => true)
+    expect(pedidos[:emissao]).to have_been_requested.once
+    expect(emissoes.sole.aceite).to include('preco' => 250.0, 'parcela' => include('vezes' => 2, 'valor' => 125.0))
+    expect(emissoes.sole.aceite).to have_key('mensagem')
+    expect(emissoes.sole.to_json).not_to include('cliente@exemplo.test')
+    expect(Autonomia::Agents::Contratados::AcompanharGarantiaJob).to have_been_enqueued.with(emissoes.sole.id).at_least(:once)
+    expect(no_turno.texto(conversation: conversa, agent: agente)).to include('"situacao":"emitida"')
+  end
+
+  it 'a lista sem a primeira parcela desta emissão: não diz vencimento nenhum', :aggregate_failures do
+    stub_akad
+    minuta_na_conversa(cotacao)
+    segundo, primeiro = akad_fixture('boletos')
+
+    [[segundo], [segundo.merge('number' => '2/3')], [primeiro.merge('number' => '1/3')]].each do |lista|
+      stub_request(:get, "#{AkadGarantia::API}/reports/api/policies/installments/NoAut")
+        .with(query: hash_including('number' => AkadGarantia::CERTIFICADO)).to_return(status: 200, body: lista.to_json)
+
+      expect(emitir).to include('situacao' => 'emitida', 'valor_garantido' => 'R$ 12.000,00')
+      expect(emitir).not_to have_key('primeiro_vencimento')
+    end
+  end
+
+  it 'sem o sim, sem e-mail válido, com parcela que não existe ou com a minuta errada: nada é chamado', :aggregate_failures do
+    pedidos = stub_akad
+    minuta_na_conversa(cotacao)
+
+    expect(emitir(resumo_confirmado: false)).to eq(described_class::TEXTO_SEM_SIM)
+    expect(emitir(email: 'sem-arroba', parcelas: 9)).to include('parcelas, email')
+    expect(emitir(numero_da_minuta: '999')).to eq(described_class::TEXTO_SEM_COTACAO)
+    expect(emitir(valor_garantido: 99_000)).to eq(described_class::TEXTO_OUTRO_VALOR)
+    expect(pedidos[:login]).not_to have_been_requested
+  end
+
+  it 'a minuta não chegou ao cliente: marca a minuta e não emite', :aggregate_failures do
+    pedidos = stub_akad
+    minuta_na_conversa(cotacao, status: :failed)
+    turno = turno_do_sim(conversa)
+
+    expect(emitir(turno: turno)).to eq(described_class::TEXTO_SEM_MINUTA)
+    expect(turno.cartoes).to eq([described_class::Minuta.cartao(cotacao)])
+    expect(pedidos[:proposta]).not_to have_been_requested
+  end
+
+  it 'a minuta ainda está na fila do WhatsApp: espera, sem mandar outra; aceita pelo canal, emite', :aggregate_failures do
+    stub_akad
+    canal = create(:channel_whatsapp, account: account, sync_templates: false, validate_provider_config: false)
+    no_whatsapp = create(:conversation, account: account, inbox: canal.inbox, assignee: nil)
+    minuta = minuta_na_conversa(cotacao_de_garantia(no_whatsapp, agente))
+    turno = turno_do_sim(no_whatsapp)
+
+    expect(emitir(turno: turno)).to eq(described_class::TEXTO_SEM_MINUTA)
+    expect(turno.cartoes).to be_empty
+    minuta.update!(source_id: 'wamid.teste')
+    # O "sim" de antes de a minuta chegar não vale: ele ainda não tinha visto o PDF.
+    expect(emitir(turno: turno)).to eq(described_class::TEXTO_SEM_SIM)
+    expect(emitir(turno: turno_do_sim(no_whatsapp))).to include('situacao' => 'emitida')
+  end
+
+  it 'a minuta parada há mais de dez minutos: avisa a equipe, em vez de repetir que está saindo', :aggregate_failures do
+    stub_akad
+    canal = create(:channel_whatsapp, account: account, sync_templates: false, validate_provider_config: false)
+    no_whatsapp = create(:conversation, account: account, inbox: canal.inbox, assignee: nil)
+    minuta_na_conversa(cotacao_de_garantia(no_whatsapp, agente), created_at: 11.minutes.ago)
+
+    expect(emitir(turno: turno_do_sim(no_whatsapp))).to eq(described_class::TEXTO_MINUTA_FALHOU)
+    expect(no_whatsapp.messages.where(private: true).sole.content).to include(AkadGarantia::MINUTA)
+  end
+
+  describe 'o sim do cliente' do
+    it 'de antes da minuta não vale', :aggregate_failures do
+      pedidos = stub_akad
+      turno = turno_do_sim(conversa)
+      minuta_na_conversa(cotacao)
+
+      expect(emitir(turno: turno)).to eq(described_class::TEXTO_SEM_SIM)
+      expect(pedidos[:login]).not_to have_been_requested
+    end
+
+    it 'escrito nos segundos em que a minuta ainda estava saindo não vale: ele não tinha visto o PDF', :aggregate_failures do
+      pedidos = stub_akad
+      minuta_na_conversa(cotacao, created_at: 3.seconds.ago)
+
+      expect(emitir(turno: turno_do_sim(conversa))).to eq(described_class::TEXTO_SEM_SIM)
+      expect(pedidos[:login]).not_to have_been_requested
+    end
+
+    it 'seguido de "obrigado" depois que a minuta chegou: o sim continua sendo o de antes, e não vale', :aggregate_failures do
+      pedidos = stub_akad
+      minuta_na_conversa(cotacao, created_at: 11.seconds.ago)
+      cliente_escreve(conversa, 'Sim').update!(created_at: 2.seconds.ago)
+      juntas = Autonomia::Agents::Tools::Delivery.new(conversation: conversa, agent_inbox: nil,
+                                                      origin_message_id: cliente_escreve(conversa, 'Obrigado').id)
+
+      expect(emitir(turno: juntas)).to eq(described_class::TEXTO_SEM_SIM)
+      expect(pedidos[:login]).not_to have_been_requested
+
+      create(:message, account: account, inbox: conversa.inbox, conversation: conversa, message_type: :outgoing, content: 'Viu a minuta?')
+      expect(emitir).to include('situacao' => 'emitida')
+    end
+
+    it 'mensagem antiga importada do WhatsApp depois da minuta não anula o sim' do
+      stub_akad
+      minuta_na_conversa(cotacao)
+      cliente_escreve(conversa, 'Bom dia').update!(created_at: 3.days.ago, additional_attributes: { 'trazida_id' => '7' })
+      cliente_escreve(conversa, 'Sim')
+
+      expect(emitir).to include('situacao' => 'emitida')
+    end
+
+    it 'com o segundo pedaço da nossa resposta entre as duas, continua não valendo: o turno lê as duas juntas' do
+      stub_akad
+      minuta_na_conversa(cotacao, created_at: 11.seconds.ago)
+      cliente_escreve(conversa, 'Sim').update!(created_at: 3.seconds.ago)
+      create(:message, account: account, inbox: conversa.inbox, conversation: conversa, message_type: :outgoing, content: 'Posso emitir?',
+                       content_attributes: { 'autonomia_chunk_index' => 1 })
+
+      expect(emitir).to eq(described_class::TEXTO_SEM_SIM)
+    end
+
+    it 'ele escreve "espere" enquanto a proposta vai: não emite, e a garantia fica livre', :aggregate_failures do
+      pedidos = stub_akad
+      minuta_na_conversa(cotacao)
+      stub_request(:post, "#{AkadGarantia::API}/quotation/api/proposal").to_return do
+        cliente_escreve(conversa, 'Espere')
+        { status: 200, body: akad_fixture('cotacao').to_json }
+      end
+
+      expect(emitir).to eq(described_class::TEXTO_CLIENTE_ESCREVEU)
+      expect(pedidos[:emissao]).not_to have_been_requested
+      expect(emissoes.count).to eq(0)
+    end
+
+    it 'alguém da equipe assume a conversa enquanto a proposta vai: não emite, e a equipe conclui', :aggregate_failures do
+      pedidos = stub_akad
+      minuta_na_conversa(cotacao)
+      pessoa = create(:user, account: account)
+      stub_request(:post, "#{AkadGarantia::API}/quotation/api/proposal").to_return do
+        conversa.update_columns(assignee_id: pessoa.id) # rubocop:disable Rails/SkipsModelValidations
+        { status: 200, body: akad_fixture('cotacao').to_json }
+      end
+
+      expect(emitir).to eq(described_class::TEXTO_DA_EQUIPE)
+      expect(pedidos[:emissao]).not_to have_been_requested
+      expect(emissoes.count).to eq(0)
+    end
+
+    it 'alguém da equipe já estava na conversa quando a emissão começou: também não emite', :aggregate_failures do
+      pedidos = stub_akad
+      minuta_na_conversa(cotacao)
+      turno = turno_do_sim(conversa)
+      conversa.update!(assignee: create(:user, account: account))
+
+      expect(emitir(turno: turno)).to eq(described_class::TEXTO_DA_EQUIPE)
+      expect(pedidos[:proposta]).not_to have_been_requested
+      expect(emissoes.count).to eq(0)
+    end
+
+    it 'a mensagem nova que o turno leu volta ao modelo uma vez; a chamada seguinte emite', :aggregate_failures do
+      stub_akad
+      minuta_na_conversa(cotacao)
+      turno = turno_do_sim(conversa)
+      nova = cliente_escreve(conversa, 'Em duas vezes mesmo')
+      turno.leitura = instance_double(Autonomia::Agents::Operate::LeituraNoTurno, ler_agora: nil)
+      turno.ler_no_turno([nova.id])
+
+      expect(emitir(turno: turno)).to eq(described_class::TEXTO_CLIENTE_ESCREVEU)
+      expect(emitir(turno: turno)).to include('situacao' => 'emitida')
+    end
+
+    it 'na ligação não há mensagem: vale o que foi dito, e a ligação fica no registro', :aggregate_failures do
+      stub_akad
+      minuta_na_conversa(cotacao)
+      turno = Autonomia::Agents::Tools::Delivery.new(conversation: conversa, agent_inbox: nil)
+      turno.na_ligacao!(instance_double(Call, id: 42))
+
+      expect(emitir(turno: turno)).to include('situacao' => 'emitida')
+      expect(emissoes.sole.aceite).to include('ligacao' => 42, 'preco' => 250.0)
+      expect(emissoes.sole.aceite).not_to have_key('mensagem')
+    end
+
+    it 'na ligação, o "espere" escrito no WhatsApp enquanto a proposta vai também segura a emissão', :aggregate_failures do
+      pedidos = stub_akad
+      minuta_na_conversa(cotacao)
+      turno = Autonomia::Agents::Tools::Delivery.new(conversation: conversa, agent_inbox: nil)
+      turno.na_ligacao!(instance_double(Call, id: 42))
+      stub_request(:post, "#{AkadGarantia::API}/quotation/api/proposal").to_return do
+        cliente_escreve(conversa, 'Espere')
+        { status: 200, body: akad_fixture('cotacao').to_json }
+      end
+
+      expect(emitir(turno: turno)).to eq(described_class::TEXTO_CLIENTE_ESCREVEU)
+      expect(pedidos[:emissao]).not_to have_been_requested
+    end
+  end
+
+  it 'com responsável na conversa, a minuta não chega ao cliente: a equipe conclui, sem chamar a Akad', :aggregate_failures do
+    pedidos = stub_akad
+    cotacao
+    conversa.update!(assignee: create(:user, account: account))
+
+    expect(emitir).to eq(described_class::TEXTO_DA_EQUIPE)
+    expect(pedidos[:login]).not_to have_been_requested
+  end
+
+  it 'já emitida, e cotada de novo com outro valor: responde e conta no contexto o valor da apólice', :aggregate_failures do
+    stub_akad
+    minuta_na_conversa(cotacao)
+    emitir
+    minuta_na_conversa(cotacao_de_garantia(conversa, agente, numero: '444', valor_garantido: 99_000.0))
+
+    expect(emitir(numero_da_minuta: '444', valor_garantido: 99_000)).to include('ja_estava_emitida' => true, 'valor_garantido' => 'R$ 12.000,00')
+    expect(no_turno.texto(conversation: conversa, agent: agente)).to include('R$ 12.000,00')
+    expect(no_turno.texto(conversation: conversa, agent: agente)).not_to include('99.000')
+  end
+
+  it 'já emitida, e o pedido de agora tem outro nome: a equipe confere, e o cliente não ouve que já tem', :aggregate_failures do
+    pedidos = stub_akad
+    minuta_na_conversa(cotacao_de_garantia(conversa, agente, garantia: { outra_garantia: 'lote 1' }))
+    emitir
+
+    minuta_na_conversa(cotacao_de_garantia(conversa, agente, numero: '444', garantia: { outra_garantia: 'Lote nº 01' }))
+    expect(emitir(numero_da_minuta: '444')).to include('ja_estava_emitida' => true)
+
+    minuta_na_conversa(cotacao_de_garantia(conversa, agente, numero: '555', garantia: { outra_garantia: 'garantia adicional do lote 1' }))
+    expect(emitir(numero_da_minuta: '555')).to eq(described_class::TEXTO_DA_EQUIPE)
+    expect(notas.sole).to include('555')
+    expect(pedidos[:emissao]).to have_been_requested.once
+  end
+
+  it 'a minuta não sai da Akad: passa à equipe, sem emitir', :aggregate_failures do
+    stub_akad(minuta: 500)
+    cotacao
+
+    expect(emitir).to eq(described_class::TEXTO_MINUTA_FALHOU)
+    expect(notas.sole).to include(AkadGarantia::MINUTA)
+  end
+
+  # Duas garantias na mesma conversa: a última cotada não pode sair no lugar da que o cliente aceitou.
+  it 'emite a garantia da minuta aceita, e não a última cotada; a corrigida não vale mais', :aggregate_failures do
+    stub_akad
+    minuta_na_conversa(cotacao)
+    cotacao_de_garantia(conversa, agente, numero: '222', chave_da_garantia: 'g-2')
+
+    expect(emitir).to include('situacao' => 'emitida')
+    expect(emissoes.sole.cotacao).to eq(cotacao)
+    cotacao_de_garantia(conversa, agente, numero: '333', chave_da_garantia: 'g-2')
+    expect(emitir(numero_da_minuta: '222')).to eq(described_class::TEXTO_SEM_COTACAO)
+  end
+
+  it 'contragarantia a assinar, pessoa, ou cotação em análise: é com a equipe, sem chamar a Akad', :aggregate_failures do
+    pedidos = stub_akad
+    [{ garantia: { contragarantia: true } }, { garantia: { pessoa: true } }, { pendente: true }].each_with_index do |caso, indice|
+      cotacao_de_garantia(conversa, agente, numero: "n#{indice}", chave_da_garantia: "c#{indice}", **caso)
+
+      expect(emitir(numero_da_minuta: "n#{indice}")).to eq(described_class::TEXTO_DA_EQUIPE)
+    end
+    expect(notas.size).to eq(3)
+    expect(pedidos[:login]).not_to have_been_requested
+  end
+
+  it 'o preço mudou na proposta: não emite, e a cotação antiga não volta como repetida', :aggregate_failures do
+    pedidos = stub_akad(proposta: akad_fixture('cotacao').merge('totalAmount' => 300.0))
+    minuta_na_conversa(cotacao)
+
+    expect(emitir).to eq(described_class::TEXTO_VENCIDA)
+    expect(cotacao.reload).to be_vencida
+    expect(pedidos[:emissao]).not_to have_been_requested
+  end
+
+  it 'a Akad não confirmou: a equipe confere, e chamar de novo não emite', :aggregate_failures do
+    pedidos = stub_akad(emissao: 502)
+    minuta_na_conversa(cotacao)
+
+    2.times { expect(emitir).to eq(described_class::TEXTO_INCERTA) }
+    expect(pedidos[:emissao]).to have_been_requested.once
+    expect(notas.sole).to include('pode ter sido emitida', AkadGarantia::MINUTA)
+    expect(no_turno.texto(conversation: conversa, agent: agente)).to include('em_conferencia')
+  end
+
+  it 'a Akad recusou a emissão: nada saiu, e a equipe fica sabendo', :aggregate_failures do
+    stub_akad
+    stub_request(:post, "#{AkadGarantia::API}/checkout/api/checkout")
+      .to_return(status: 400, body: akad_fixture('cotacao_segurado_nao_aceito').to_json)
+    minuta_na_conversa(cotacao)
+
+    expect(emitir).to eq(described_class::TEXTO_RECUSADA)
+    expect(emissoes.count).to eq(0)
+    expect(notas.size).to eq(1)
+  end
+
+  describe 'o contexto do turno seguinte' do
+    it 'leva cada garantia uma vez, a mais nova primeiro, sem documento de ninguém', :aggregate_failures do
+      minuta_na_conversa(cotacao)
+      cotacao_de_garantia(conversa, agente, numero: '222', chave_da_garantia: 'g-2', expira_em: 1.hour.ago)
+
+      texto = no_turno.texto(conversation: conversa, agent: agente)
+
+      expect(texto.index('222')).to be < texto.index(AkadGarantia::MINUTA)
+      expect(texto).to include('"vencida":true', '"minuta_enviada":true', 'R$ 250,00')
+      expect(texto).not_to include(AkadGarantia::ORGAO, 'ACACIAS', '44.44')
+    end
+
+    it 'a cotação em análise vai sem o preço, e a ligação não a retoma', :aggregate_failures do
+      cotacao_de_garantia(conversa, agente, pendente: true)
+
+      expect(no_turno.texto(conversation: conversa, agent: agente)).not_to include('R$')
+      expect(no_turno.abertura(conversation: conversa, agent: agente)).to be_nil
+    end
+
+    it 'a primeira frase da ligação acompanha em que pé a garantia está', :aggregate_failures do
+      cotacao
+      expect(no_turno.abertura(conversation: conversa, agent: agente)).to include('já tinha cotado')
+      minuta_na_conversa(cotacao)
+      expect(no_turno.abertura(conversation: conversa, agent: agente)).to include('te mandei pelo WhatsApp a minuta')
+      cotacao.update!(expira_em: 1.hour.ago)
+      expect(no_turno.abertura(conversation: conversa, agent: agente)).to include('o preço já venceu')
+    end
+
+    it 'sem cotação, nada' do
+      expect(no_turno.texto(conversation: conversa, agent: agente)).to be_nil
+    end
+  end
+end

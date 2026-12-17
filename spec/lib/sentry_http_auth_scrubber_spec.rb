@@ -220,6 +220,13 @@ RSpec.describe SentryHttpAuthScrubber do
     expect(exported['spans']).to contain_exactly(include('span_id' => span.span_id))
   end
 
+  it 'keeps only the command of a Redis span, never what was stored in the cache', :aggregate_failures do
+    redis = transaction.start_child(op: 'db.redis', description: 'SET autonomia:akad:bearer:v1:1 bearer-guardado EX 3000')
+
+    expect(described_class.scrub({ spans: [redis.to_hash] })[:spans].sole).to include(op: 'db.redis', description: 'SET')
+    expect(described_class.scrub(redis).description).to eq('SET')
+  end
+
   it 'leaves non-sensitive queries and diagnostic values unchanged' do
     data = { :url => 'https://example.invalid/me?fields=id%2Cusername&page=2', 'http.query' => 'fields=id%2Cusername&page=2',
              :description => 'GET https://example.invalid/me?fields=id%2Cusername&page=2', :status => 200, :duration => 0.1,
@@ -346,6 +353,15 @@ RSpec.describe SentryHttpAuthScrubber do
       expect(client.transport.payloads).to be_nil
       expect(logs.string).not_to include(*secrets.values)
     end
+  end
+
+  it 'filters the path of a Akad policy PDF, which carries the certificate and opens without login' do
+    pdf = 'https://exemploakad.blob.core.windows.net/public/files/0001202600000000001.pdf?sig=assinatura-do-link'
+    result = described_class.scrub({ :url => pdf, :description => "GET #{pdf}", 'http.query' => 'sv=2024&sig=assinatura-do-link' })
+
+    expect(JSON.generate(result)).not_to include('0001202600000000001')
+    expect(JSON.generate(result)).not_to include('assinatura-do-link')
+    expect(result[:url]).to start_with('https://exemploakad.blob.core.windows.net/FILTERED')
   end
 
   it 'replaces malformed URL/query fields without forwarding raw parser errors' do

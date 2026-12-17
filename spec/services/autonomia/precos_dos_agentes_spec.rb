@@ -39,8 +39,9 @@ RSpec.describe Autonomia::PrecosDosAgentes do
       expect(described_class.padrao_de('prospeccao').preco_mensal_centavos).to eq(4_700)
     end
 
-    it '.todos traz os quatro agentes, na ordem do plano' do
-      expect(described_class.todos.keys).to eq(%w[agente_de_cotacao seguro_viagem_universal seguro_auto_justos prospeccao])
+    it '.todos traz os cinco agentes, na ordem do plano' do
+      expect(described_class.todos.keys)
+        .to eq(%w[agente_de_cotacao seguro_viagem_universal seguro_auto_justos seguro_garantia_akad prospeccao])
     end
 
     it 'agente fora da lista: erro, nunca um preço inventado' do

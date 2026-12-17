@@ -207,6 +207,23 @@ export const routes = [
     props: { modelo: 'seguro_auto_justos' },
   },
   {
+    // #3967 — a página do Seguro Garantia Akad, atrás da flag dela e, como a do Justos, antes de `prontos/:modelo`.
+    path: frontendURL(
+      'accounts/:accountId/agents/prontos/seguro_garantia_akad'
+    ),
+    name: 'autonomia_contratado_garantia',
+    meta: {
+      ...agentsManageMeta,
+      featureFlag: FEATURE_FLAGS.AGENTE_SEGURO_GARANTIA_AKAD,
+    },
+    beforeEnter: [
+      ensureAutonomiaEnabled,
+      comFlags(FEATURE_FLAGS.AGENTE_SEGURO_GARANTIA_AKAD),
+    ],
+    component: ContratadoModeloPage,
+    props: { modelo: 'seguro_garantia_akad' },
+  },
+  {
     // #3211 — atrás da flag agente_seguro_viagem_universal. Vem ANTES da página do agente: `prontos` não pode casar
     // como `:agentId`. Contratar é escrever: quem pode é quem gerencia os agentes (o servidor confere de novo).
     path: frontendURL('accounts/:accountId/agents/prontos/:modelo'),

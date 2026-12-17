@@ -267,6 +267,19 @@ RSpec.describe Autonomia::Agents::Tools::ReapStaleRunsJob, type: :job do
       expect(ActiveStorage::Blob.where(id: [recente.id, anexado.id]).count).to eq(2)
     end
 
+    # #3967: a minuta do seguro garantia tem o nome e o documento de quem pede a garantia.
+    it 'a minuta do seguro garantia sem mensagem há 31 min é purgada; há 10 min fica' do
+      finalidade = Autonomia::Agents::Tools::Native::SeguroGarantia::EntregaDaMinuta::FINALIDADE
+      marca_da_minuta = Autonomia::Agents::Tools::EntregaDeArquivo.marca(run_id: nil, finalidade: finalidade)
+      sem_mensagem = blob(criado_ha: 31.minutes, metadata: marca_da_minuta)
+      recente = blob(criado_ha: 10.minutes, metadata: marca_da_minuta)
+
+      described_class.new.perform
+
+      perform_enqueued_jobs(only: ActiveStorage::PurgeJob)
+      expect(ActiveStorage::Blob.where(id: [sem_mensagem.id, recente.id]).ids).to eq([recente.id])
+    end
+
     # A limpeza é cortesia (rodadas 4 e 5): o Redis fora no agendamento fica registrado, com o id do
     # blob, e não derruba o resto da varredura.
     it 'registra o blob que a fila nao aceitou, sem derrubar a varredura' do

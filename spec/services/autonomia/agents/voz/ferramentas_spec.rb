@@ -496,7 +496,8 @@ RSpec.describe Autonomia::Agents::Voz::Ferramentas do
 
     {
       'seguro_viagem_universal' => %w[cotar_seguro_viagem gerar_proposta_seguro_viagem situacao_do_pagamento],
-      'seguro_auto_justos' => %w[cotar_seguro_auto gerar_proposta_seguro_auto]
+      'seguro_auto_justos' => %w[cotar_seguro_auto gerar_proposta_seguro_auto],
+      'seguro_garantia_akad' => %w[cotar_seguro_garantia emitir_seguro_garantia]
     }.each do |modelo, do_modelo|
       it "o contratado #{modelo} sem voz.md: tira as do modelo e deixa a do dono e a agenda", :aggregate_failures do
         agente = contratado(modelo)
@@ -516,9 +517,10 @@ RSpec.describe Autonomia::Agents::Voz::Ferramentas do
 
     # #3642: com o voz.md, o contratado atende só no GPT-Live, e o backend cota e emite como no texto.
     {
-      'seguro_viagem_universal' => %w[cotar_seguro_viagem gerar_proposta_seguro_viagem],
-      'seguro_auto_justos' => %w[cotar_seguro_auto gerar_proposta_seguro_auto]
-    }.each do |modelo, (cotar, proposta)|
+      'seguro_viagem_universal' => [%w[cotar_seguro_viagem gerar_proposta_seguro_viagem], 20],
+      'seguro_auto_justos' => [%w[cotar_seguro_auto gerar_proposta_seguro_auto], 20],
+      'seguro_garantia_akad' => [%w[cotar_seguro_garantia emitir_seguro_garantia], 25]
+    }.each do |modelo, ((cotar, proposta), janela)|
       it "o contratado #{modelo} com voz.md: fica com as do modelo, com a espera medida, e a proposta nunca roda duas vezes",
          :aggregate_failures do
         lista = nomes(contratado(modelo), [ferramenta(cotar), ferramenta(proposta), ferramenta('agendar_reuniao')])
@@ -526,7 +528,7 @@ RSpec.describe Autonomia::Agents::Voz::Ferramentas do
         expect(lista[:apoio]).to include(cotar, proposta, 'agendar_reuniao')
         expect(lista[:realtime]).to include(cotar, proposta)
         [cotar, proposta].each do |nome|
-          expect(lista[:ferramentas].espera(nome)).to eq(janela: 20, prazo: Waha::Ligacoes::Ia::EsperaDaFerramenta::PRAZO, escreve: true)
+          expect(lista[:ferramentas].espera(nome)).to eq(janela: janela, prazo: Waha::Ligacoes::Ia::EsperaDaFerramenta::PRAZO, escreve: true)
         end
       end
     end
