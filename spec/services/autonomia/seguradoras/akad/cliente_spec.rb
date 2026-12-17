@@ -245,7 +245,8 @@ RSpec.describe Autonomia::Seguradoras::Akad::Cliente do
     end
 
     # A conexão abriu e a resposta não veio inteira, ou veio sem o certificado: a apólice pode existir. Nada é repetido.
-    [Net::ReadTimeout, Net::WriteTimeout, OpenSSL::SSL::SSLError, Zlib::BufError, Errno::ECONNRESET, EOFError, Net::HTTPBadResponse].each do |falha|
+    [Net::ReadTimeout, Net::WriteTimeout, OpenSSL::SSL::SSLError, Zlib::BufError, Errno::ECONNRESET, EOFError, Net::HTTPBadResponse,
+     ArgumentError].each do |falha|
       it "#{falha} depois do envio: pode ter emitido, e uma chamada só", :aggregate_failures do
         pedido = stub_request(:post, emissao_url).to_raise(falha)
 

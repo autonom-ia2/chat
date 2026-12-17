@@ -3,7 +3,7 @@
 # 1. A emissão que a Akad não confirmou é procurada pelo identificador da cotação. Achou a apólice: vale como emitida. Não achou:
 #    continua como está. A trava da emissão nunca é solta aqui.
 # 2. Na emitida, o que já tem PDF e ainda não saiu vai para a conversa (`EntregaDosDocumentos`).
-# 3. Passou `PRAZO` e ainda falta alguma coisa: uma nota à equipe, uma vez.
+# 3. Passou `PRAZO` e ainda falta alguma coisa: um aviso à equipe, uma vez (`AvisoAEquipe`).
 #
 # A falha da Akad não fala com ninguém: a próxima passada tenta de novo, e a nota do `PRAZO` cobre a que não volta. Qualquer outro erro
 # sobe, depois da nota.
@@ -68,15 +68,15 @@ class Autonomia::Agents::Tools::Native::SeguroGarantia::Acompanhamento
     return if @emissao.avisada_em
 
     feita = if @emissao.estado == Registro::EMITIDA
-              nota('documentos_nao_sairam', certificado: @emissao.certificado)
+              avisar('documentos_nao_sairam', certificado: @emissao.certificado)
             else
-              nota('emissao_sem_confirmacao', numero: @emissao.proposta['numero'])
+              avisar('emissao_sem_confirmacao', numero: @emissao.proposta['numero'])
             end
     @emissao.update!(avisada_em: Time.current) if feita
   end
 
-  def nota(falha, **dados)
-    SeguroGarantia::FalhasDaGarantia.nota(@conversa, falha, @emissao.id, **dados)
+  def avisar(falha, **dados)
+    SeguroGarantia::AvisoAEquipe.avisar(@conversa, falha, @emissao.id, **dados)
   end
 
   def cliente

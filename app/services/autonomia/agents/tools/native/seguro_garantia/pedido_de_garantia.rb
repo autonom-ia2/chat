@@ -94,10 +94,10 @@ class Autonomia::Agents::Tools::Native::SeguroGarantia::PedidoDeGarantia
   end
 
   # O que vai escrito na apólice. Dois lotes do mesmo edital podem ter todos os outros dados iguais: o lote precisa estar no objeto,
-  # para o cliente e quem recebe a garantia saberem de qual ela é.
+  # para o cliente e quem recebe a garantia saberem de qual ela é. Uma palavra só ("A") não conta como escrita: ela pode ser outra coisa.
   def objeto
     outra = garantia['outra_garantia']
-    return garantia['objeto'] if outra.nil? || garantia['objeto'].to_s.downcase.include?(outra.downcase)
+    return garantia['objeto'] if outra.nil? || (outra.include?(' ') && palavras(garantia['objeto']).include?(palavras(outra)))
 
     "#{outra}: #{garantia['objeto']}"
   end
@@ -200,11 +200,24 @@ class Autonomia::Agents::Tools::Native::SeguroGarantia::PedidoDeGarantia
     @params[campo].to_s.squish.presence
   end
 
-  # "lote 2" e "Lote 02" são o mesmo; "lote 1A" e "lote 1 B", não. Contam os pedaços com número e as letras soltas; sem nenhum, tudo.
+  # " lote 2 pintura ": os espaços das pontas deixam "lote 1" fora de "lote 10".
+  def palavras(valor)
+    " #{valor.to_s.downcase.tr('^a-z0-9à-ÿ', ' ').squish} "
+  end
+
+  # "lote 2", "Lote 02" e "Lote nº 2" são o mesmo; "lote 1A" e "lote 1 B", não. Contam os pedaços com número e as letras soltas; sem
+  # nenhum, tudo.
   def outra_comparavel
-    pedacos = garantia['outra_garantia'].to_s.upcase.split.map { |pedaco| pedaco.delete('^A-Z0-9') }
-    marcas = pedacos.select { |pedaco| pedaco.length == 1 || pedaco.count('0-9').positive? }
-    (marcas.presence || pedacos).map { |pedaco| pedaco.each_char.drop_while { |letra| letra == '0' }.join }.join
+    pedacos = garantia['outra_garantia'].to_s.upcase.tr('ºª°.', ' ').split.map { |pedaco| pedaco.delete('^A-Z0-9') }
+    (marcas(pedacos).presence || pedacos).map { |pedaco| pedaco.each_char.drop_while { |letra| letra == '0' }.join }.join
+  end
+
+  # O "N" junto de um número é o de "nº".
+  def marcas(pedacos)
+    com_numero, sem_numero = pedacos.partition { |pedaco| pedaco.count('0-9').positive? }
+    letras = sem_numero.select { |pedaco| pedaco.length == 1 }
+    letras -= ['N'] if com_numero.any?
+    pedacos.select { |pedaco| (com_numero + letras).include?(pedaco) }
   end
 
   # "Pregão 012/2026" e "12/2026" são o mesmo documento: havendo números, só eles contam.
