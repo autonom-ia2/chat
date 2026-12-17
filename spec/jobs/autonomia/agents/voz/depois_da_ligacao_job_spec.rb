@@ -197,6 +197,19 @@ RSpec.describe Autonomia::Agents::Voz::DepoisDaLigacaoJob, type: :job do
     expect(estado).to eq('nada_a_dizer')
   end
 
+  # #3967: sem isto, o PDF sem legenda que o leitor não abriu some no turno de depois.
+  it 'o PDF que o leitor não abriu, mandado durante a ligação, chega ao agente como aviso' do
+    call
+    escreveu('segue')
+    aviso = { name: 'edital.pdf', text: 'não abriu', checksum: 'c' }
+    com_aviso = Autonomia::Agents::Operate::MessageMedia::Result.new(images: [], transcripts: [], documents: [aviso])
+    allow(Autonomia::Agents::Contratados::PdfSemLeitura).to receive(:completar).and_return(com_aviso)
+
+    with_modified_env(AI_AGENT_MEDIA: 'true') { rodar }
+
+    expect(Autonomia::Agents::Answerer).to have_received(:new).with(hash_including(documents: [aviso]))
+  end
+
   it 'a busca na base procura o que o cliente escreveu na ligação, não o aviso do sistema' do
     call
     escreveu('qual o endereço da unidade Centro?')
@@ -550,6 +563,20 @@ RSpec.describe Autonomia::Agents::Voz::DepoisDaLigacaoJob, type: :job do
         expect(Autonomia::Agents::Voz::AvisoAEquipe).to have_received(:avisar_e_anotar)
           .with(hash_including(nota: nota_da_ferramenta('Consultar pedido', 'ferramenta_sem_retorno')))
         expect(estado).to eq('inelegivel')
+      end
+    end
+
+    describe 'que saiu cifrado e não abre mais' do
+      let(:meta) { { tardios => [{ 'ferramenta' => 'ler_edital_garantia', 'estado' => 'saiu', 'saida' => 'x' }] } }
+
+      it 'vale como falha para o modelo e para a equipe, que é chamada para responder', :aggregate_failures do
+        allow(Autonomia::Agents::Voz::AvisoAEquipe).to receive(:avisar_e_anotar).and_return([true, true])
+
+        rodar
+
+        expect(queries_da_lia.sole).to include('ler_edital_garantia', 'não deu certo')
+        expect(Autonomia::Agents::Voz::AvisoAEquipe).to have_received(:avisar_e_anotar)
+          .with(hash_including(nota: nota_da_ferramenta('Ler o edital ou o contrato', 'ferramenta_sem_retorno')))
       end
     end
 

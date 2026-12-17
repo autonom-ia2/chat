@@ -40,6 +40,14 @@ module Waha::Ligacoes::Ia::EsperaDaFerramenta::NoFim
     saida = saida_de(pendente)
     return { 'ferramenta' => nome, 'estado' => pendente.escreve ? 'incerta' : 'falhou' } if saida.nil?
 
-    { 'ferramenta' => nome, 'estado' => 'saiu', 'saida' => saida.to_s.truncate(Waha::Ligacoes::Ia::EsperaDaFerramenta::SAIDA_MAX) }
+    { 'ferramenta' => nome, 'estado' => 'saiu',
+      'saida' => guardavel(nome, saida.to_s.truncate(Waha::Ligacoes::Ia::EsperaDaFerramenta::SAIDA_MAX)) }
+  end
+
+  # O registro da ligação é texto aberto: a ferramenta que devolve dado de uma pessoa (`cifrar_saida`) guarda a saída cifrada, e o
+  # turno de depois a abre (Voz::TardioDaLigacao).
+  def guardavel(nome, saida)
+    ferramenta = Autonomia::Agents::Tools::Registry.find(nome)
+    ferramenta.respond_to?(:cifrar_saida) ? ferramenta.cifrar_saida(saida) : saida
   end
 end

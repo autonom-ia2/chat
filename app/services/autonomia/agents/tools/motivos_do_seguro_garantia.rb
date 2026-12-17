@@ -4,6 +4,10 @@
 module Autonomia::Agents::Tools::MotivosDoSeguroGarantia
   MOTIVOS = {
     'garantia_sem_conversa' => 'não há conversa para receber a garantia (Testar, Copiloto, playground)',
+    'edital_nao_veio' => 'o cliente ainda não mandou nenhum PDF nesta conversa; o modelo pede o arquivo ou o link',
+    'link_sem_edital' => 'o link não é do PNCP, ou a licitação não existe lá; o modelo pede o PDF',
+    'edital_ilegivel' => 'o arquivo tem senha, está quebrado, é grande demais ou é um escaneado longo; o modelo pede só as páginas da garantia',
+    'leitura_indisponivel' => 'a leitura do documento falhou agora (fonte, chave de IA ou teto do dia); o modelo pede o valor e o prazo',
     'dados_da_garantia' => 'falta dado para conferir a empresa ou cotar a garantia, ou ele veio fora do formato; o modelo pede só isso',
     'empresas_demais' => 'a conversa já consultou três empresas diferentes; o modelo passa o resto para a equipe',
     'empresa_com_a_equipe' => 'a empresa não está liberada na seguradora, ou ainda está em análise; nada foi cotado e a equipe continua',

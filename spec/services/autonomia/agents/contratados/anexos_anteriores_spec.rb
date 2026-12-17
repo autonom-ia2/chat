@@ -67,6 +67,13 @@ RSpec.describe Autonomia::Agents::Contratados::AnexosAnteriores do
   end
 
   describe 'PDFs anteriores' do
+    it 'o PDF que o cliente apagou não volta ao agente' do
+      anexar('apagado.pdf').message.update!(content_attributes: { 'deleted_by_contact_at' => '2026-12-16T12:00:00Z' })
+      anexar('apolice.pdf', variante: 'b')
+
+      expect(nomes(completar)).to eq(['apolice.pdf'])
+    end
+
     it 'PDF da apólice mandado 3 mensagens antes entra com enviado_em' do
       anexar('apolice.pdf').message.update!(created_at: Time.zone.parse('2026-11-20 13:00'))
       mensagem('quero cotar meu carro')

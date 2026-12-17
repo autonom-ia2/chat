@@ -1,4 +1,4 @@
-# O que as três ferramentas do Seguro Garantia têm em comum (#3967): a conversa, o turno que já foi superado, o cliente da Akad, o
+# O que as ferramentas do Seguro Garantia têm em comum (#3967): a conversa, o turno que já foi superado, o cliente da Akad, o
 # fuso da conta e a nota à equipe. Incluído na instância de cada uma.
 module Autonomia::Agents::Tools::Native::SeguroGarantia::Ferramenta
   SeguroGarantia = Autonomia::Agents::Tools::Native::SeguroGarantia

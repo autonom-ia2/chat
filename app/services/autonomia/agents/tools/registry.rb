@@ -84,7 +84,8 @@ module Autonomia::Agents::Tools::Registry
     Autonomia::Agents::Tools::Native::SimularSeguroAuto,
     Autonomia::Agents::Tools::Native::EscolherPlanoSeguroAuto,
     Autonomia::Agents::Tools::Native::GerarPropostaSeguroAuto,
-    # #3967 — o agente contratado Seguro Garantia: a empresa pode contratar, a cotação com a minuta, e a emissão.
+    # #3967 — o agente contratado Seguro Garantia: o edital lido, a empresa pode contratar, a cotação com a minuta, e a emissão.
+    Autonomia::Agents::Tools::Native::LerEditalGarantia,
     Autonomia::Agents::Tools::Native::ConferirEmpresaGarantia,
     Autonomia::Agents::Tools::Native::CotarSeguroGarantia,
     Autonomia::Agents::Tools::Native::EmitirSeguroGarantia

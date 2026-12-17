@@ -3,8 +3,8 @@
 # chegou (classe de bônus, seguradora anterior e coberturas viravam perguntas de novo).
 #
 # Mesmo mecanismo da leitura do especialista da Lia (`Specialists::Materia#anteriores`), em arquivo próprio: a Lia não é
-# tocada. Só mensagens PÚBLICAS do CLIENTE (`incoming`) anteriores à que abriu o turno, nunca nota privada nem outra
-# conversa, sob o MESMO desligamento de mídia do turno (`Config.operate_media_enabled?`):
+# tocada. Só mensagens PÚBLICAS do CLIENTE (`incoming`) anteriores à que abriu o turno, nunca nota privada, outra
+# conversa nem a que ele apagou (ela guarda o anexo), sob o MESMO desligamento de mídia do turno (`Config.operate_media_enabled?`):
 # - PDFs: até MAX_DOCUMENTOS legíveis em até TENTATIVAS extrações, sem repetir o conteúdo que o turno já leu, cada um com
 #   a data em que o cliente o mandou (`enviado_em`), somando no máximo TETO_DE_CARACTERES. Antes E depois da cotação: a
 #   apólice segue valendo para recotar e para responder sobre a cobertura anterior;
@@ -64,6 +64,7 @@ class Autonomia::Agents::Contratados::AnexosAnteriores
   # CONTEÚDO (o checksum do upload): a mesma apólice mandada duas vezes é uma; dois "documento.pdf" diferentes são dois.
   def anteriores(conversation)
     do_cliente = conversation.messages.sem_importadas.chat.incoming.where(id: ...@delivery.origin_message_id)
+                             .where("((messages.content_attributes #>> '{}')::jsonb ->> 'deleted_by_contact_at') IS NULL")
     ::Attachment.where(account_id: conversation.account_id, message_id: do_cliente.select(:id))
                 .includes(:message, file_attachment: :blob)
                 .order(message_id: :desc, id: :asc).limit(JANELA).to_a
