@@ -52,7 +52,7 @@ RSpec.describe Autonomia::Agents::Contratados::VarreduraDaGarantiaJob, type: :jo
   end
 
   def arquivos(privada: false)
-    conversa.messages.where(private: privada).flat_map { |mensagem| mensagem.attachments.map { |anexo| anexo.file.filename.to_s } }
+    conversa.messages.where(private: privada).order(:id).flat_map { |mensagem| mensagem.attachments.map { |anexo| anexo.file.filename.to_s } }
   end
 
   def notas

@@ -23,6 +23,7 @@ module Autonomia::Agents::Tools::Native::SeguroGarantia::AvisoAEquipe
     com_pessoa?(::Conversation.find(conversa.id)) || Autonomia::Agents::Voz::AvisoAEquipe.avisar_administradores(conversa) || passou
   rescue StandardError => e
     Rails.logger.warn("[autonomia][seguro_garantia] aviso_falhou conv=#{conversa.id} #{e.class}")
+    ChatwootExceptionTracker.new(e, account: conversa.account).capture_exception
     false
   end
 
@@ -32,6 +33,7 @@ module Autonomia::Agents::Tools::Native::SeguroGarantia::AvisoAEquipe
     true
   rescue StandardError => e
     Rails.logger.warn("[autonomia][seguro_garantia] passagem_falhou conv=#{conversa.id} #{e.class}")
+    ChatwootExceptionTracker.new(e, account: conversa.account).capture_exception
     false
   end
 
