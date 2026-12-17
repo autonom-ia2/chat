@@ -117,6 +117,7 @@ RSpec.describe Autonomia::Agents::Tools::Native::LerEditalGarantia do
 
     it 'o número cortado no meio, ou que é de outra coisa na frase, não confere', :aggregate_failures do
       { [1, 'A garantia de proposta será de 1'] => 'A garantia de proposta será de 10% do valor estimado.',
+        [5, '5% do valor estimado da contratação'] => 'A garantia de proposta será de 0,5% do valor estimado da contratação.',
         [10, 'A garantia será de 5% em até 10 dias.'] => 'A garantia será de 5% em até 10 dias.' }.each do |(percentual, trecho), pagina|
         modelo_le(lido.merge('garantias' => [item.merge('percentual' => percentual, 'trecho' => trecho)]))
         cliente_manda(pdf(capa, pagina))
@@ -131,6 +132,26 @@ RSpec.describe Autonomia::Agents::Tools::Native::LerEditalGarantia do
         cliente_manda(pdf(capa, escrito))
         expect(ler['garantias'].sole).to include('conferido' => conferido)
       end
+    end
+
+    it 'o "1,00" que é por cento não confere como um real' do
+      escrito = 'A garantia será de 1,00 (um por cento) do valor estimado.'
+      modelo_le(lido.merge('garantias' => [item.merge('percentual' => nil, 'valor' => 1, 'trecho' => escrito)]))
+      cliente_manda(pdf(capa, escrito))
+
+      expect(ler['garantias'].sole).to include('conferido' => false)
+    end
+
+    it 'a garantia que entra na conta dos lotes vem primeiro, para o cliente confirmar a que não confere', :aggregate_failures do
+      garantias = Array.new(6) { |indice| item.merge('para' => 'assinar_o_contrato', 'pagina' => indice + 1) } + [item.merge('percentual' => 5)]
+      modelo_le(lido.merge('garantias' => garantias, 'lotes' => [{ 'nome' => 'Lote 1', 'valor' => 100 }]))
+      cliente_manda(pdf(capa, frase))
+
+      resposta = ler
+
+      expect(resposta['garantias'].first).to include('percentual' => 5, 'conferido' => false)
+      expect(resposta['garantias'].size).to eq(6)
+      expect(resposta['observacao']).to include(described_class::Edital::Conferencia::A_CONFIRMAR)
     end
 
     it 'lotes com percentuais diferentes, mesmo depois da sexta garantia: sem conta' do

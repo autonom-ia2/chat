@@ -118,8 +118,11 @@ class Autonomia::Agents::Voz::DepoisDaLigacao
   # O pedido que a voz não fez (NAO_FEITA) é o mesmo que o resumo descreve em `ficou_por_fazer`, com os dados: ao modelo
   # vai uma ordem só (DA, 13/12).
   def tardios_ao_modelo
-    Autonomia::Agents::Voz::TardioDaLigacao.abertos(tardios.reject { |tardio| ficou_por_fazer && tardio['estado'] == 'nao_feita' })
+    abertos.reject { |tardio| ficou_por_fazer && tardio['estado'] == 'nao_feita' }
   end
+
+  # A saída guardada que não abre vale como falha para os dois: o que o modelo diz e o que a equipe recebe.
+  def abertos = Autonomia::Agents::Voz::TardioDaLigacao.abertos(tardios)
 
   def pedidos_incertos = ferramentas_em('incerta')
 
@@ -129,9 +132,7 @@ class Autonomia::Agents::Voz::DepoisDaLigacao
     ferramentas_em('sem_resposta', 'falhou', *(%w[saiu nao_feita] if calou))
   end
 
-  def ferramentas_em(*estados)
-    tardios.select { |tardio| estados.include?(tardio['estado']) }.pluck('ferramenta').uniq
-  end
+  def ferramentas_em(*estados) = abertos.select { |tardio| estados.include?(tardio['estado']) }.pluck('ferramenta').uniq
 
   # O que a agente disse na ligação que mandou por escrito e não saiu (o resumo, #3759).
   def falta_enviar

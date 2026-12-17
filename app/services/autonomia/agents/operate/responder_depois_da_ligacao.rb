@@ -37,7 +37,8 @@ class Autonomia::Agents::Operate::ResponderDepoisDaLigacao < Autonomia::Agents::
 
   def media
     @media ||= if @evento.pendentes.any? && ::Autonomia::Agents::Config.operate_media_enabled?(@agent)
-                 ::Autonomia::Agents::Operate::MessageMedia.new(messages: @evento.pendentes, agent: @agent).extract
+                 lida = ::Autonomia::Agents::Operate::MessageMedia.new(messages: @evento.pendentes, agent: @agent).extract
+                 ::Autonomia::Agents::Contratados::PdfSemLeitura.completar(lida, agent: @agent, messages: @evento.pendentes)
                else
                  ::Autonomia::Agents::Operate::MessageMedia::EMPTY
                end

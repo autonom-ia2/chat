@@ -17,6 +17,8 @@ class Autonomia::Agents::Tools::Native::SeguroGarantia::Edital::Conferencia
   DINHEIRO = %w[percentual valor].freeze
   # Menos letras que isto casaria com qualquer página.
   MINIMO_DO_TRECHO = 15
+  NO_NUMERO = '0123456789.,'.freeze
+  MAIOR_NUMERO = 20
   PARTICIPAR = 'participar_da_licitacao'.freeze
   INCOMPLETA = 'Uma parte do documento ficou sem leitura: não diga que ele não pede garantia. Antes de cotar, confirme com o cliente o ' \
                'valor e o prazo da garantia, ou peça só a página que fala dela.'.freeze
@@ -35,7 +37,7 @@ class Autonomia::Agents::Tools::Native::SeguroGarantia::Edital::Conferencia
 
   def dados
     lido = campos.merge(@oficial)
-    lido['garantias'] = itens('garantias').map { |item| garantia(item, lido) }
+    lido['garantias'] = garantias(lido).first(MAX_ITENS['garantias']).map { |item| garantia(item, lido) }
     lido['lotes'] = lotes(lido)
     { 'observacao' => observacao(lido['garantias']), **lido.slice('garantias', 'lotes'), **lido }
       .reject { |campo, valor| valor.nil? || (valor == [] && campo != 'garantias') }
@@ -78,6 +80,15 @@ class Autonomia::Agents::Tools::Native::SeguroGarantia::Edital::Conferencia
     @partes.flat_map { |parte| Array(parte[lista]) }.uniq
   end
 
+  # As que entram na conta dos lotes vêm primeiro: a que fica fora da resposta não seria conferida.
+  def garantias(lido)
+    todos('garantias').partition { |item| do_lote?(item, lido) }.flatten(1)
+  end
+
+  def do_lote?(item, lido)
+    item['para'] == PARTICIPAR && sobre_o_documento?(item, lido)
+  end
+
   def garantia(item, lido)
     arquivo, pagina = onde(item)
     limpo = item.except('arquivo', 'trecho', 'valor').transform_values { |valor| curto(valor) }
@@ -107,7 +118,7 @@ class Autonomia::Agents::Tools::Native::SeguroGarantia::Edital::Conferencia
 
   # Cada lote pode ter o seu percentual: com mais de um no documento, não há conta.
   def lotes(lido)
-    percentuais = todos('garantias').select { |item| item['para'] == PARTICIPAR && sobre_o_documento?(item, lido) }.pluck('percentual').uniq
+    percentuais = todos('garantias').select { |item| do_lote?(item, lido) }.pluck('percentual').uniq
     itens('lotes').map do |lote|
       { 'nome' => curto(lote['nome']), 'valor' => lote['valor'],
         'valor_da_garantia' => (conta(percentuais.first, lote['valor']) if percentuais.one?) }.compact
@@ -138,7 +149,7 @@ class Autonomia::Agents::Tools::Native::SeguroGarantia::Edital::Conferencia
     achada && [@arquivos[achada.first], achada.last + 1]
   end
 
-  # O trecho que começa ou acaba no meio de um número é outro número: "será de 1" não está em "será de 10%".
+  # O trecho que começa ou acaba no meio de um número é outro número: "será de 1" não está em "será de 10%", nem "5% do" em "0,5% do".
   def tem?(texto, trecho)
     inicio = texto.index(trecho)
     while inicio
@@ -151,7 +162,10 @@ class Autonomia::Agents::Tools::Native::SeguroGarantia::Edital::Conferencia
   end
 
   def numero_cortado?(texto, corte)
-    corte.positive? && corte < texto.length && texto[corte - 1, 2].delete('0-9').empty?
+    antes = texto[[corte - MAIOR_NUMERO, 0].max...corte].reverse
+    [antes, texto[corte, MAIOR_NUMERO]].all? do |lado|
+      lado.each_char.take_while { |letra| NO_NUMERO.include?(letra) }.any? { |letra| ',.'.exclude?(letra) }
+    end
   end
 
   # O percentual e o valor estão escritos na própria frase, cada um como o que é? Em "5% em 10 dias", 10 não é percentual nem reais.
@@ -160,12 +174,12 @@ class Autonomia::Agents::Tools::Native::SeguroGarantia::Edital::Conferencia
     DINHEIRO.all? { |campo| item[campo].nil? || escritos[campo].include?(item[campo].to_f) }
   end
 
-  # -> os números da frase: com "%" ou "por cento" é percentual; com "R$", "reais" ou centavos, dinheiro.
+  # -> os números da frase: com "%" ou "por cento" é percentual; com "R$" ou "reais", dinheiro. O "1,00" solto não é nenhum dos dois.
   def numeros(trecho)
     frase = trecho.to_s.downcase.squish.gsub('por cento', '%').gsub(' %', '%').gsub('%', '% ').gsub('r$', ' $').gsub('$ ', '$').gsub(' reais', '$ ')
     escritos = frase.tr('^0-9.,%$', ' ').split.group_by { |numero| numero.include?('%') ? 'percentual' : 'valor' }
     { 'percentual' => escritos['percentual'].to_a.map { |numero| em_reais(numero) },
-      'valor' => escritos['valor'].to_a.select { |numero| numero.include?('$') || numero[-3] == ',' }.map { |numero| em_reais(numero) } }
+      'valor' => escritos['valor'].to_a.select { |numero| numero.include?('$') }.map { |numero| em_reais(numero) } }
   end
 
   # "1.234,50", "2.500" e "2.5": o ponto separa milhar quando há vírgula ou três números depois dele.
