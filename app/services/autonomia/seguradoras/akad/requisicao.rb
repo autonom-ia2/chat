@@ -39,8 +39,9 @@ class Autonomia::Seguradoras::Akad::Requisicao
   CODIGO_JA_EMITIDA = 14
   CONFLITO = 409
   # Toda falha que a rede ou a leitura da resposta pode dar. Escapar daqui esconderia de quem chama que o pedido pode ter sido feito.
+  # `ArgumentError` é o cabeçalho de resposta malformado (um CR solto), que sai assim do Net::HTTP.
   FALHAS = [*Universal::FALHAS_DE_REDE, SystemCallError, IOError, OpenSSL::SSL::SSLError, Zlib::Error, Net::WriteTimeout,
-            Net::ProtocolError, Net::HTTPBadResponse, Net::HTTPHeaderSyntaxError].uniq.freeze
+            Net::ProtocolError, Net::HTTPBadResponse, Net::HTTPHeaderSyntaxError, ArgumentError].uniq.freeze
   # Onde a Akad guarda os PDFs. Outro endereço não é baixado.
   ARMAZENAMENTO = '.blob.core.windows.net'.freeze
   ARQUIVO_MAXIMO = 10.megabytes
