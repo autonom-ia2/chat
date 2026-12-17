@@ -35,9 +35,10 @@ module Autonomia::Agents::Tools::Native::SeguroGarantia::Edital::Formato
     está. percentual só quando está escrito, e percentual_sobre diz sobre qual valor ele incide. valor_da_base só quando o percentual
     incide sobre um valor que não é o valor_do_documento, como o anual ou o mensal, e esse valor está escrito. valor só quando a garantia
     está escrita em reais. validade é o prazo da garantia como está escrito; prazo é esse mesmo prazo em número, com a frase em que ele
-    está, e conta_de diz de quando ele conta: em "90 dias após o término do contrato", 90, dias e fim_do_contrato. Garantia que só
-    acompanha o contrato, sem tempo a mais, vai com prazo null. entregar é até quando, ou em quantos dias, a garantia precisa ser
-    entregue, como está escrito. valor_do_documento é o valor total estimado da licitação, ou o valor total do contrato, nunca o mensal.
+    está, e conta_de diz de quando ele conta: em "90 dias após o término do contrato", 90, dias e fim_do_contrato. valida_ate é a data
+    final da garantia, só quando o documento escreve essa data. acompanha_o_contrato é true quando o documento diz que a garantia vale
+    durante o contrato e não pede tempo a mais; prazo que não é número nem data, como "até o recebimento definitivo", vai só em validade.
+    entregar é até quando, ou em quantos dias, a garantia precisa ser entregue, como está escrito. valor_do_documento é o valor total estimado da licitação, ou o valor total do contrato, nunca o mensal.
     prazo_do_contrato é a vigência do contrato quando ela está em dias, meses ou anos; inicio e fim, só quando as datas estão escritas. O
     prazo de execução da obra ou do serviço não é a vigência: use-o só quando o documento não traz a vigência, com so_execucao true.
     quem_pede é quem contrata e recebe a garantia; contratada é a empresa que vai executar e precisa apresentar a garantia. No recurso
@@ -50,6 +51,7 @@ module Autonomia::Agents::Tools::Native::SeguroGarantia::Edital::Formato
     um texto do contratante; uma_por_contratante quando cada contratante precisa receber a sua; consorcio quando quem contrata a garantia
     é um consórcio. Os arquivos do mesmo tipo vêm do mais novo ao mais antigo: havendo mais de uma versão, vale a primeira. Se dois pontos
     do documento se contradizem no valor ou no prazo da garantia, ponha um item para cada.
+    Em atencao, para é a garantia a que a exigência se refere, ou null quando vale para todas.
   TEXTO
 
   NO_PROCESSO = 'no processo trabalhista, o de quem moveu a ação.'.freeze
@@ -70,6 +72,7 @@ module Autonomia::Agents::Tools::Native::SeguroGarantia::Edital::Formato
   GARANTIA = objeto(
     { para: { type: 'string', enum: PARA }, exigida: { type: 'boolean' }, percentual: nulo('number'),
       percentual_sobre: nulo('string', enum: [*SOBRE, nil]), valor_da_base: nulo('number'), valor: nulo('number'), validade: nulo('string'),
+      valida_ate: nulo('string', description: 'AAAA-MM-DD'), acompanha_o_contrato: nulo('boolean'),
       prazo: prazo(COMECO_DA_GARANTIA), entregar: nulo('string'),
       aceita_seguro: nulo('boolean', description: 'Se o documento diz que aceita seguro garantia.'),
       arquivo: { type: 'integer' }, pagina: { type: 'integer' }, trecho: { type: 'string' } }
@@ -99,8 +102,8 @@ module Autonomia::Agents::Tools::Native::SeguroGarantia::Edital::Formato
     garantias: GARANTIA,
     lotes: objeto({ nome: { type: 'string' }, valor: nulo('number') }),
     outros_numeros: objeto({ de: { type: 'string', enum: NUMEROS }, numero: { type: 'string' } }),
-    atencao: objeto({ o_que: { type: 'string', enum: ATENCAO }, arquivo: { type: 'integer' }, pagina: { type: 'integer' },
-                      trecho: { type: 'string' } })
+    atencao: objeto({ o_que: { type: 'string', enum: ATENCAO }, para: nulo('string', enum: [*PARA, nil]), arquivo: { type: 'integer' },
+                      pagina: { type: 'integer' }, trecho: { type: 'string' } })
   }.freeze
 
   SCHEMA = {

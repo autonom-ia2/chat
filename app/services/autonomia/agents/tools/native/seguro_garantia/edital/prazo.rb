@@ -3,6 +3,7 @@
 # só ela e chama a ferramenta de novo. A data que o cliente disse vale mais que a do documento.
 class Autonomia::Agents::Tools::Native::SeguroGarantia::Edital::Prazo
   PARTICIPAR = 'participar_da_licitacao'.freeze
+  ENTREGA = 'entrega_da_proposta'.freeze
   # As que acompanham o contrato mesmo quando o documento não diz até quando valem. O adiantamento e a manutenção têm prazo próprio.
   DO_CONTRATO = %w[assinar_o_contrato adicional_por_preco_baixo].freeze
   FORA = %w[recurso_trabalhista outra].freeze
@@ -13,11 +14,12 @@ class Autonomia::Agents::Tools::Native::SeguroGarantia::Edital::Prazo
   FALTA_O_INICIO = 'a data de início do contrato (a da assinatura, ou a que o documento manda contar)'.freeze
   FALTA_O_FIM = 'até quando o contrato vale'.freeze
   FALTA_A_PROPOSTA = 'a data da entrega da proposta'.freeze
+  # A resposta a esta vai direto para o `fim` da cotação, sem conta.
   FALTA_A_DATA = 'a data final da garantia: o documento conta o prazo de outro jeito, descrito em validade'.freeze
 
-  def initialize(lido, inicio: nil, fim: nil)
+  def initialize(lido, inicio: nil, fim: nil, entrega: nil)
     @lido = lido
-    @do_cliente = { 'inicio' => dia(inicio), 'fim' => dia(fim) }
+    @do_cliente = { 'inicio' => dia(inicio), 'fim' => dia(fim), 'entrega' => dia(entrega) }
   end
 
   def dados
@@ -27,16 +29,21 @@ class Autonomia::Agents::Tools::Native::SeguroGarantia::Edital::Prazo
   private
 
   def da_garantia(garantia)
+    return {} if !garantia['exigida'] || FORA.include?(garantia['para'])
+
+    escrita = dia(garantia['valida_ate'])
+    return { 'garantia_ate' => escrita.iso8601, 'conta_do_prazo' => "data escrita no documento: #{escrito(escrita)}" } if escrita
+
+    garantia['prazo'] || DO_CONTRATO.include?(garantia['para']) ? da_conta(garantia) : {}
+  end
+
+  def da_conta(garantia)
     prazo = garantia['prazo']
-    return {} unless garantia['exigida'] && com_conta?(garantia['para'], prazo)
+    return { 'falta_para_a_data_final' => FALTA_A_DATA } if prazo.nil? && garantia['validade'].present? && !garantia['acompanha_o_contrato']
 
     partida, nome, falta = de_onde_conta(garantia['para'], prazo)
     ate = partida && (prazo ? somar(partida, prazo) : partida)
     ate ? { 'garantia_ate' => ate.iso8601, 'conta_do_prazo' => conta(nome, partida, prazo, ate) } : { 'falta_para_a_data_final' => falta }
-  end
-
-  def com_conta?(para, prazo)
-    prazo ? FORA.exclude?(para) : DO_CONTRATO.include?(para)
   end
 
   # -> [a data de onde conta, o nome dela, o que perguntar sem ela]
@@ -44,9 +51,13 @@ class Autonomia::Agents::Tools::Native::SeguroGarantia::Edital::Prazo
     case prazo ? prazo['conta_de'] : 'fim_do_contrato'
     when 'fim_do_contrato' then [fim, 'fim do contrato', falta_para_o_fim]
     when 'inicio_do_contrato' then [inicio, 'início do contrato', falta_o_inicio]
-    when 'entrega_da_proposta' then [(dia(@lido['entrega_ate']) if para == PARTICIPAR), 'entrega da proposta', FALTA_A_PROPOSTA]
+    when ENTREGA then [entrega(para), 'entrega da proposta', FALTA_A_PROPOSTA]
     else [nil, nil, FALTA_A_DATA]
     end
+  end
+
+  def entrega(para)
+    @do_cliente['entrega'] || dia(@lido['entrega_ate']) if para == PARTICIPAR
   end
 
   def inicio
@@ -62,10 +73,10 @@ class Autonomia::Agents::Tools::Native::SeguroGarantia::Edital::Prazo
     somar(inicio, vigencia) if inicio && vigencia
   end
 
-  # O prazo só da execução acaba antes do contrato: a garantia sairia curta.
+  # O prazo só da execução acaba antes do contrato, e o do aditivo conta do fim anterior: com eles a garantia sairia curta.
   def vigencia
     prazo = @lido['prazo_do_contrato']
-    prazo unless prazo.to_h['so_execucao']
+    prazo unless prazo.to_h['so_execucao'] || @lido['tipo'] == 'aditivo'
   end
 
   # A data do contrato assinado, quando o prazo conta da assinatura.
@@ -84,14 +95,18 @@ class Autonomia::Agents::Tools::Native::SeguroGarantia::Edital::Prazo
     vigencia && NOMES.key?(vigencia['unidade']) && inicio.nil? ? FALTA_O_INICIO : FALTA_O_FIM
   end
 
-  # Mês e ano acabam no dia de mesmo número do começo (Código Civil, art. 132, § 3º). Dia útil depende do calendário da cidade: sem conta.
+  # Mês e ano acabam no dia de mesmo número do começo ou, sem ele no mês, no seguinte (Código Civil, art. 132, § 3º).
+  # Dia útil depende do calendário da cidade: sem conta.
   def somar(data, prazo)
     quantidade = prazo['quantidade'].to_i
     return unless quantidade.between?(1, MAIOR)
     return data + quantidade if prazo['unidade'] == 'dias'
 
     meses = EM_MESES[prazo['unidade']]
-    data >> (quantidade * meses) if meses && quantidade * meses <= MAIOR / 30
+    return unless meses && quantidade * meses <= MAIOR / 30
+
+    final = data >> (quantidade * meses)
+    final.day == data.day ? final : final + 1
   end
 
   def conta(nome, partida, prazo, ate)

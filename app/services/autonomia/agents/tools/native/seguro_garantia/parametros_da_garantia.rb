@@ -21,7 +21,8 @@ module Autonomia::Agents::Tools::Native::SeguroGarantia::ParametrosDaGarantia
     opcional('numero_de_quem_pede', 'string', 'Só quando quem moveu a ação é uma pessoa: o número da casa dela; sem número, "SN".'),
     opcional('numero_do_documento', 'string', 'O número do edital, do contrato ou do processo.'),
     opcional('valor_do_documento', 'number', 'Licitação: o valor estimado no edital. Contrato: o valor do contrato.'),
-    opcional('data_do_documento', 'string', 'AAAA-MM-DD. Licitação: a publicação do edital. Contrato: a data do contrato.'),
+    opcional('data_do_documento', 'string', 'AAAA-MM-DD. Licitação: a publicação do edital. Contrato: a data dele; ainda sem ' \
+                                            'assinatura, a do ofício, da homologação ou, sem nenhuma, a do dia em que o contrato começa.'),
     opcional('objeto', 'string', 'O que está sendo contratado, como está no documento, com os outros números que identificam a ' \
                                  'contratação (contrato, licitação, processo, aditivo).'),
     opcional('tipo_de_contrato', 'string', 'Só no executante: o que a empresa vai fazer.', enum: PedidoDeGarantia::TIPOS_DE_CONTRATO),

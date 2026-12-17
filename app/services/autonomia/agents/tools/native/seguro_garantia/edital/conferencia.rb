@@ -12,7 +12,13 @@ class Autonomia::Agents::Tools::Native::SeguroGarantia::Edital::Conferencia
   DOCUMENTOS = %w[documento_de_quem_pede documento_da_contratada].freeze
   # O que muda a cotação: partes do documento que discordam nisto vão para o cliente decidir.
   DECISIVOS = { 'valor_do_documento' => 'o valor do edital ou do contrato', 'documento_de_quem_pede' => 'o CNPJ de quem pede',
-                'numero_do_documento' => 'o número do documento', 'data_do_documento' => 'a data do documento' }.freeze
+                'numero_do_documento' => 'o número do documento', 'data_do_documento' => 'a data do documento',
+                'inicio' => 'o início do contrato', 'fim' => 'o fim do contrato' }.freeze
+  PRAZO_DO_CONTRATO = 'o prazo do contrato'.freeze
+  PRAZO_DA_GARANTIA = 'até quando a garantia precisa valer'.freeze
+  # As datas que entram na conta da data final da garantia (`Edital::Prazo`).
+  DATAS = { 'inicio' => 'o início do contrato', 'fim' => 'o fim do contrato', 'data_do_documento' => 'a data do documento',
+            'entrega_ate' => 'a entrega da proposta' }.freeze
   SE_EXIGE = 'se a garantia é mesmo exigida'.freeze
   MAX_TRECHO = 300
   CPF = 11
@@ -23,6 +29,7 @@ class Autonomia::Agents::Tools::Native::SeguroGarantia::Edital::Conferencia
   SEM_GARANTIA = 'Não achei no documento nenhuma exigência de garantia. Diga isso ao cliente e pergunte se a exigência veio em outro ' \
                  'arquivo.'.freeze
   PRAZO_A_CONFIRMAR = 'O prazo do contrato não foi achado palavra por palavra no texto: confirme com o cliente até quando o contrato vale.'.freeze
+  DATA_A_CONFIRMAR = 'Não achei estas datas escritas no texto: confirme com o cliente antes de usar (%<datas>s).'.freeze
   SO_EXECUCAO = 'O documento traz só o prazo de execução, e a garantia acompanha a vigência do contrato, que costuma ser maior: pergunte a ' \
                 'vigência ao cliente.'.freeze
   A_CONFIRMAR = 'A garantia com conferido false não foi achada palavra por palavra no texto: confirme o valor e o prazo com o cliente.'.freeze
@@ -39,10 +46,10 @@ class Autonomia::Agents::Tools::Native::SeguroGarantia::Edital::Conferencia
 
   def dados
     lido = campos.merge(@oficial)
-    lido['garantias'] = garantias(lido).first(MAX_ITENS['garantias']).map { |item| garantia(item, lido) }
+    lido['garantias'] = garantias(lido).first(MAX_ITENS['garantias']).map { |item| garantia(com_o_prazo(item), lido) }
     lido['lotes'] = lotes(lido)
     lido.merge!('outros_numeros' => itens('outros_numeros'), 'atencao' => itens('atencao').map { |item| atencao(item) },
-                'prazo_do_contrato' => prazo_lido(lido['prazo_do_contrato']))
+                'prazo_do_contrato' => prazo_lido(do_contrato.first))
     { 'observacao' => observacao(lido), **lido.slice('garantias', 'atencao', 'lotes'), **lido }
       .reject { |campo, valor| valor.nil? || (valor == [] && campo != 'garantias') }
   end
@@ -109,12 +116,25 @@ class Autonomia::Agents::Tools::Native::SeguroGarantia::Edital::Conferencia
                               'valor_da_garantia' => item['valor'] || do_percentual(item, lido)).compact
   end
 
+  # O quadro-resumo diz o valor e a cláusula diz até quando: a mesma garantia em dois pontos do documento leva o prazo nos dois.
+  def com_o_prazo(item)
+    return item unless sem_prazo?(item)
+
+    outra = todos('garantias').find { |candidata| candidata['exigida'] && candidata['para'] == item['para'] && !sem_prazo?(candidata) }
+    item.merge(outra.to_h.slice('prazo', 'validade', 'valida_ate', 'acompanha_o_contrato'))
+  end
+
+  def sem_prazo?(item)
+    item.values_at('prazo', 'valida_ate').none? && item['validade'].blank?
+  end
+
   def conferida?(item, prazo)
-    prazo.to_h['conferido'] != false && @texto.em_reais?(item['valor_da_base']) && @texto.conferido?(item)
+    data = item['valida_ate']
+    prazo.to_h['conferido'] != false && (data.nil? || @texto.data?(data)) && @texto.em_reais?(item['valor_da_base']) && @texto.conferido?(item)
   end
 
   def atencao(item)
-    { 'o_que' => item['o_que'], **citado(item), 'conferido' => !@texto.onde(item).nil? }.compact
+    { 'o_que' => item['o_que'], 'para' => item['para'], **citado(item), 'conferido' => !@texto.onde(item).nil? }.compact
   end
 
   def citado(item)
@@ -139,7 +159,8 @@ class Autonomia::Agents::Tools::Native::SeguroGarantia::Edital::Conferencia
   end
 
   def sobre_o_documento?(item, lido)
-    item['exigida'] && item['percentual_sobre'] == (antes_do_contrato?(lido) ? 'valor_estimado' : 'valor_do_contrato')
+    esperado = antes_do_contrato?(lido) ? 'valor_estimado' : 'valor_do_contrato'
+    item['exigida'] && (item['percentual_sobre'] == esperado || (lido['tipo'] == 'outro' && item['percentual_sobre'] == 'valor_estimado'))
   end
 
   def antes_do_contrato?(lido)
@@ -163,7 +184,7 @@ class Autonomia::Agents::Tools::Native::SeguroGarantia::Edital::Conferencia
 
   def observacao(lido)
     garantias = lido['garantias']
-    avisos = do_prazo(lido)
+    avisos = [*do_prazo(lido), *das_datas(lido)]
     avisos << INCOMPLETA if @incompleta
     avisos << SEM_GARANTIA if garantias.empty? && !@incompleta
     avisos << A_CONFIRMAR if garantias.any? { |item| !item['conferido'] }
@@ -178,9 +199,39 @@ class Autonomia::Agents::Tools::Native::SeguroGarantia::Edital::Conferencia
     [(PRAZO_A_CONFIRMAR unless prazo['conferido']), (SO_EXECUCAO if prazo['so_execucao'])].compact
   end
 
+  # A do portal das licitações não precisa estar no texto.
+  def das_datas(lido)
+    soltas = DATAS.except(*@oficial.keys).select { |campo, _nome| lido[campo] && !@texto.data?(lido[campo]) }
+    return [] if soltas.empty?
+
+    [format(DATA_A_CONFIRMAR, datas: soltas.map { |campo, nome| "#{nome}: #{lido[campo]}" }.join('; '))]
+  end
+
+  # Os prazos de contrato que as partes trouxeram: a vigência, e o só de execução quando nenhuma a trouxe.
+  def do_contrato
+    prazos = @partes.pluck('prazo_do_contrato').compact
+    prazos.reject { |prazo| prazo['so_execucao'] }.presence || prazos
+  end
+
+  def prazos_que_discordam
+    [(PRAZO_DO_CONTRATO if tamanhos(do_contrato).many?),
+     (PRAZO_DA_GARANTIA if prazos_das_garantias.each_value.any? { |prazos| prazos.uniq.many? })].compact
+  end
+
+  # -> { 'assinar_o_contrato' => [[o prazo, a data final], …] }, só das exigidas que dizem até quando valem.
+  def prazos_das_garantias
+    com_prazo = todos('garantias').select { |item| item['exigida'] && item['para'] != 'outra' }
+    com_prazo.reject { |item| sem_prazo?(item) }.group_by { |item| item['para'] }
+             .transform_values { |itens| itens.map { |item| [item['prazo'].to_h.slice('quantidade', 'unidade'), item['valida_ate']] } }
+  end
+
+  def tamanhos(prazos)
+    prazos.map { |prazo| prazo&.slice('quantidade', 'unidade') }.uniq
+  end
+
   def das_partes
     total = todos('lotes').size
-    discordam = [*divergentes, *(SE_EXIGE if dispensas.any?)]
+    discordam = [*divergentes, *prazos_que_discordam, *(SE_EXIGE if dispensas.any?)]
     [(format(DIVERGE, campos: discordam.join('; ')) if discordam.any?),
      (format(MAIS_LOTES, total: total) if total > MAX_ITENS['lotes'])].compact
   end

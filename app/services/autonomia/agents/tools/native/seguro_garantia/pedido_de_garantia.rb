@@ -132,7 +132,8 @@ class Autonomia::Agents::Tools::Native::SeguroGarantia::PedidoDeGarantia
 
   def escolhas
     { 'tipo_de_contrato' => da_lista('tipo_de_contrato', TIPOS_DE_CONTRATO), 'recurso' => da_lista('recurso', RECURSOS),
-      'cobertura_trabalhista' => booleano('cobertura_trabalhista'), 'cobertura_de_multas' => booleano('cobertura_de_multas'), 'anos' => anos }
+      'cobertura_trabalhista' => booleano('cobertura_trabalhista'), 'cobertura_de_multas' => booleano('cobertura_de_multas').presence,
+      'anos' => anos }
   end
 
   def fim_da_vigencia

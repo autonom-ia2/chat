@@ -46,7 +46,28 @@ class Autonomia::Agents::Tools::Native::SeguroGarantia::Edital::NoTexto
     valor.nil? || @arquivos.any? { |arquivo| arquivo.paginas.any? { |pagina| numeros(pagina.downcase.squish)['valor'].include?(valor.to_f) } }
   end
 
+  # A data AAAA-MM-DD está escrita em alguma página, em número (31/01/2026, 31.1.26) ou por extenso (31 de janeiro de 2026)?
+  def data?(texto)
+    data = Date.iso8601(texto.to_s.first(10))
+    mes = [data.month.to_s, format('%02d', data.month), sem_acento(I18n.t('date.month_names', locale: :pt_BR)[data.month])]
+    ano = [data.year.to_s, data.strftime('%y')]
+    palavras.any? do |pagina|
+      pagina.each_cons(3).any? { |dia, do_mes, do_ano| dia.to_i == data.day && mes.include?(do_mes) && ano.include?(do_ano) }
+    end
+  rescue Date::Error
+    false
+  end
+
   private
+
+  # As palavras de cada página, sem acento, pontuação nem o "de" das datas.
+  def palavras
+    @palavras ||= @arquivos.flat_map(&:paginas).map { |pagina| sem_acento(pagina).tr('^a-z0-9', ' ').split - ['de'] }
+  end
+
+  def sem_acento(texto)
+    I18n.transliterate(texto.to_s).downcase
+  end
 
   # O trecho que começa ou acaba no meio de um número é outro número: "será de 1" não está em "será de 10%", nem "5% do" em "0,5% do".
   def tem?(texto, trecho)

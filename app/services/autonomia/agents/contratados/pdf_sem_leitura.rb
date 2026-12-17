@@ -6,7 +6,6 @@ module Autonomia::Agents::Contratados::PdfSemLeitura
   FERRAMENTA = 'ler_edital_garantia'.freeze
   AVISO = "(O cliente mandou este PDF, e ele não abriu aqui. Leia agora com #{FERRAMENTA}.)".freeze
   AVISO_DE_OUTRO = '(O cliente mandou este arquivo, e só PDF e foto abrem aqui. Peça o mesmo documento em PDF.)'.freeze
-  COM_LEITOR = %w[image audio video].freeze
   MAX = 5
 
   module_function
@@ -34,7 +33,7 @@ module Autonomia::Agents::Contratados::PdfSemLeitura
   # Foto, áudio e vídeo têm leitor próprio. A mensagem que o cliente apagou guarda o anexo, e a ferramenta não o lê.
   def arquivos(messages)
     messages.reject { |message| message.content_attributes.to_h['deleted_by_contact_at'] }
-            .flat_map { |message| message.attachments.to_a }.reject { |anexo| COM_LEITOR.include?(anexo.file_type.to_s) }
+            .flat_map { |message| message.attachments.to_a }.select { |anexo| anexo.file_type.to_s == 'file' }
             .filter_map { |anexo| anexo.file&.blob }
   end
 
