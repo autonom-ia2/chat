@@ -8,7 +8,8 @@ require 'rails_helper'
 #     mensagem é conhecido, e cada um só cria o que pode — o publicador, anexo com `content: nil`; o aviso ao
 #     atendente e a nota interna da ferramenta para a equipe (chat#612), nota com `private: true`; o turno de evento, o
 #     texto que o modelo devolveu; a entrega do comparativo do seguro viagem (#3211) e a do voucher (#3246), o PDF sem legenda;
-#     a entrega da cotação de auto (#3273), o PDF da Justos sem legenda. Um oitavo ponto, ou um desses mudando o que grava,
+#     a entrega da cotação de auto (#3273), o PDF da Justos sem legenda; a entrega da
+#     minuta do seguro garantia (#3967), o PDF da Akad sem legenda. Um nono ponto, ou um desses mudando o que grava,
 #     reprova aqui: é assim que a frase pronta voltaria.
 #   - DINÂMICA: os caminhos reais do motor (começo, recusa, conclusão, falha, prazo, varredor, a execução que
 #     atravessou o deploy com as frases do especialista nos argumentos) rodam, e toda mensagem pública do bot na
@@ -50,7 +51,7 @@ RSpec.describe 'Fluxo assíncrono sem texto pronto' do # rubocop:disable RSpec/D
       parametros.arguments.arguments.select { |arg| arg.respond_to?(:elements) }.flat_map(&:elements)
     end
 
-    it 'so sete arquivos do fluxo criam mensagem' do
+    it 'so oito arquivos do fluxo criam mensagem' do
       criam = arquivos_do_fluxo.select { |caminho| criadores.any? { |criador| File.read(Rails.root.join(caminho)).include?(criador) } }
 
       expect(criam).to contain_exactly('app/services/autonomia/agents/tools/async_publisher.rb',
@@ -59,7 +60,8 @@ RSpec.describe 'Fluxo assíncrono sem texto pronto' do # rubocop:disable RSpec/D
                                        'app/services/autonomia/agents/operate/responder_ao_evento.rb',
                                        'app/services/autonomia/agents/tools/native/seguro_viagem/entrega_do_comparativo.rb',
                                        'app/services/autonomia/agents/tools/native/seguro_viagem/entrega_do_voucher.rb',
-                                       'app/services/autonomia/agents/tools/native/seguro_auto/entrega_da_cotacao.rb')
+                                       'app/services/autonomia/agents/tools/native/seguro_auto/entrega_da_cotacao.rb',
+                                       'app/services/autonomia/agents/tools/native/seguro_garantia/entrega_da_minuta.rb')
     end
 
     it 'o publicador so cria anexo, sem texto' do
@@ -88,6 +90,14 @@ RSpec.describe 'Fluxo assíncrono sem texto pronto' do # rubocop:disable RSpec/D
     # #3273: o PDF da cotação de auto também sai sem legenda; quem fala depois dele é o modelo.
     it 'a entrega da cotacao de auto so cria anexo, sem texto' do
       chamada = chamadas_ao_builder('app/services/autonomia/agents/tools/native/seguro_auto/entrega_da_cotacao.rb').sole
+
+      expect(parametro(chamada, :content)).to eq('nil')
+      expect(parametro(chamada, :attachments)).to eq('[blob.signed_id]')
+    end
+
+    # #3967: o PDF da minuta da garantia também sai sem legenda; quem fala depois dele é o modelo.
+    it 'a entrega da minuta da garantia so cria anexo, sem texto' do
+      chamada = chamadas_ao_builder('app/services/autonomia/agents/tools/native/seguro_garantia/entrega_da_minuta.rb').sole
 
       expect(parametro(chamada, :content)).to eq('nil')
       expect(parametro(chamada, :attachments)).to eq('[blob.signed_id]')

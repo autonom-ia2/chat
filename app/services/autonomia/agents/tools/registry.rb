@@ -83,7 +83,11 @@ module Autonomia::Agents::Tools::Registry
     Autonomia::Agents::Tools::Native::CotarSeguroAuto,
     Autonomia::Agents::Tools::Native::SimularSeguroAuto,
     Autonomia::Agents::Tools::Native::EscolherPlanoSeguroAuto,
-    Autonomia::Agents::Tools::Native::GerarPropostaSeguroAuto
+    Autonomia::Agents::Tools::Native::GerarPropostaSeguroAuto,
+    # #3967 — o agente contratado Seguro Garantia: a empresa pode contratar, a cotação com a minuta, e a emissão.
+    Autonomia::Agents::Tools::Native::ConferirEmpresaGarantia,
+    Autonomia::Agents::Tools::Native::CotarSeguroGarantia,
+    Autonomia::Agents::Tools::Native::EmitirSeguroGarantia
   ].freeze
 
   # As que entram só pela flag da conta (`Agent#ferramentas_nativas`), nunca pela escolha na tela: ficam fora de

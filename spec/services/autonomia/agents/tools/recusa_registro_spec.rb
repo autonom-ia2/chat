@@ -13,6 +13,7 @@ require 'rails_helper'
 # PROVA POR MUTAÇÃO (10/09/2026): `Rails.logger.debug` no lugar de `info` no registrador derruba
 # todos os exemplos; apagar uma entrada da tabela reprova "saída sem gatilho".
 RSpec.describe Autonomia::Agents::Tools::Recusa do
+  include AkadGarantia
   include JustosCotacaoAuto
 
   let(:account) do
@@ -71,6 +72,33 @@ onde=#{e[:onde]} motivo=#{motivo} faltando=#{campos} detalhe=#{Regexp.escape(e[:
     erro = Autonomia::Seguradoras::Justos::Cliente::Erro.new(codigo)
     Autonomia::Agents::Tools::Native::SeguroAuto::FalhasDoAuto
       .tratar(erro, acao: 'cotar_seguro_auto', agent: agent, conversation: conversation)
+  end
+
+  def falha_da_akad(codigo)
+    erro = Autonomia::Seguradoras::Akad::Erro.new(codigo)
+    Autonomia::Agents::Tools::Native::SeguroGarantia::FalhasDaGarantia
+      .tratar(erro, acao: 'cotar_seguro_garantia', agent: agent, conversation: conversation)
+  end
+
+  # #3967: uma ferramenta do Seguro Garantia pelo `Bound`, com o acesso à Akad conferido. `respostas` troca a de uma rota da
+  # Akad, e `orgao`, o status das fontes do CNPJ de quem pede.
+  def garantia_por(ferramenta, argumentos, entrega: delivery, orgao: 200, **respostas)
+    acesso_akad(agent)
+    nativa = Autonomia::Agents::Tools::Native.const_get(ferramenta)
+    with_modified_env(AkadGarantia::AMBIENTE) do
+      stub_akad(**respostas)
+      stub_orgao(status: orgao)
+      bound_para(nativa).execute({ 'name' => nativa.slug, 'arguments' => argumentos.to_json }, delivery: entrega)
+    end
+  end
+
+  def turno_do_cliente_superado
+    Autonomia::Agents::Fase2.ligar!(account)
+    conversation.update!(additional_attributes: { Autonomia::Agents::Operate::ReplyJob::DEBOUNCE_KEY => { 'pending_message_id' => 78 } })
+  end
+
+  def tres_empresas_conferidas
+    allow(Autonomia::Agents::Tools::Native::SeguroGarantia::EmpresaDaGarantia).to receive(:demais?).and_return(true)
   end
 
   def ready_connection
@@ -968,6 +996,217 @@ onde=#{e[:onde]} motivo=#{motivo} faltando=#{campos} detalhe=#{Regexp.escape(e[:
         dispara: lambda {
           Autonomia::Agents::Tools::Native::SeguroAuto::FalhasDoConvert
             .proposta_sem_registro(acao: 'gerar_proposta_seguro_auto', agent: agent, conversation: conversation, cotacao_id: 1)
+        }
+      },
+      # #3967: as recusas do Seguro Garantia, pelo `Bound` e com a Akad por WebMock (`AkadGarantia`).
+      'falhas_da_garantia.rb#recusado#1' => {
+        espera: { motivo: 'acesso_recusado', slug: 'cotar_seguro_garantia' },
+        dispara: -> { falha_da_akad('acesso_recusado') }
+      },
+      'falhas_da_garantia.rb#sem_permissao#1' => {
+        espera: { motivo: 'acesso_recusado', slug: 'cotar_seguro_garantia' },
+        dispara: -> { falha_da_akad('sem_permissao') }
+      },
+      'falhas_da_garantia.rb#indisponivel#1' => {
+        espera: { motivo: 'indisponivel', slug: 'cotar_seguro_garantia' },
+        dispara: -> { falha_da_akad('indisponivel') }
+      },
+      'falhas_da_garantia.rb#invalido#1' => {
+        espera: { motivo: 'pedido_invalido', slug: 'cotar_seguro_garantia' },
+        dispara: -> { falha_da_akad('pedido_invalido') }
+      },
+      'falhas_da_garantia.rb#nao_encontrado#1' => {
+        espera: { motivo: 'quem_pede_nao_encontrado', slug: 'cotar_seguro_garantia', faltando: 'documento_de_quem_pede' },
+        dispara: -> { falha_da_akad('cnpj_nao_encontrado') }
+      },
+      'falhas_da_garantia.rb#nao_aceito#1' => {
+        espera: { motivo: 'quem_pede_nao_aceito', slug: 'cotar_seguro_garantia' },
+        dispara: -> { falha_da_akad('segurado_nao_aceito') }
+      },
+      'conferir_empresa_garantia.rb#call#1' => {
+        espera: { motivo: 'garantia_sem_conversa', slug: 'conferir_empresa_garantia', conversa: '-' },
+        dispara: -> { garantia_por(:ConferirEmpresaGarantia, { 'cnpj_da_empresa' => AkadGarantia::EMPRESA }, entrega: nil) }
+      },
+      'conferir_empresa_garantia.rb#call#2' => {
+        espera: { motivo: 'dados_da_garantia', slug: 'conferir_empresa_garantia', faltando: 'cnpj_da_empresa' },
+        dispara: -> { garantia_por(:ConferirEmpresaGarantia, { 'cnpj_da_empresa' => '1' }) }
+      },
+      'conferir_empresa_garantia.rb#call#3' => {
+        espera: { motivo: 'turno_superado', slug: 'conferir_empresa_garantia' },
+        dispara: lambda {
+          turno_do_cliente_superado
+          garantia_por(:ConferirEmpresaGarantia, { 'cnpj_da_empresa' => AkadGarantia::EMPRESA })
+        }
+      },
+      'conferir_empresa_garantia.rb#call#4' => {
+        espera: { motivo: 'empresas_demais', slug: 'conferir_empresa_garantia' },
+        dispara: lambda {
+          tres_empresas_conferidas
+          garantia_por(:ConferirEmpresaGarantia, { 'cnpj_da_empresa' => AkadGarantia::EMPRESA })
+        }
+      },
+      'cotar_seguro_garantia.rb#call#1' => {
+        espera: { motivo: 'garantia_sem_conversa', slug: 'cotar_seguro_garantia', conversa: '-' },
+        dispara: -> { garantia_por(:CotarSeguroGarantia, licitacao, entrega: nil) }
+      },
+      'cotar_seguro_garantia.rb#recusa_do_pedido#1' => {
+        espera: { motivo: 'dados_da_garantia', slug: 'cotar_seguro_garantia', faltando: 'objeto' },
+        dispara: -> { garantia_por(:CotarSeguroGarantia, licitacao(objeto: nil)) }
+      },
+      'cotar_seguro_garantia.rb#recusa_do_turno#1' => {
+        espera: { motivo: 'turno_superado', slug: 'cotar_seguro_garantia' },
+        dispara: lambda {
+          turno_do_cliente_superado
+          garantia_por(:CotarSeguroGarantia, licitacao)
+        }
+      },
+      'cotar_seguro_garantia.rb#recusa_da_empresa#1' => {
+        espera: { motivo: 'empresas_demais', slug: 'cotar_seguro_garantia' },
+        dispara: lambda {
+          tres_empresas_conferidas
+          garantia_por(:CotarSeguroGarantia, licitacao)
+        }
+      },
+      'cotar_seguro_garantia.rb#recusa_da_empresa#2' => {
+        espera: { motivo: 'empresa_com_a_equipe', slug: 'cotar_seguro_garantia' },
+        dispara: lambda {
+          recusada = akad_fixture('empresas').map { |item| item.merge('status' => 'DENIED') }
+          garantia_por(:CotarSeguroGarantia, licitacao, empresas: recusada, analise: akad_fixture('analise_recusada'))
+        }
+      },
+      'cotar_seguro_garantia.rb#recusa_do_deposito#1' => {
+        espera: { motivo: 'deposito_acima_do_teto', slug: 'cotar_seguro_garantia', faltando: 'valor_da_garantia' },
+        dispara: -> { garantia_por(:CotarSeguroGarantia, recursal(valor_da_garantia: 14_411.58)) }
+      },
+      'cotar_seguro_garantia.rb#com_a_equipe#1' => {
+        espera: { motivo: 'valor_com_a_equipe', slug: 'cotar_seguro_garantia' },
+        dispara: -> { garantia_por(:CotarSeguroGarantia, licitacao(valor_do_documento: 20_000)) }
+      },
+      'cotar_seguro_garantia.rb#cotar_agora#1' => {
+        espera: { motivo: 'quem_pede_nao_encontrado', slug: 'cotar_seguro_garantia', faltando: 'documento_de_quem_pede' },
+        dispara: -> { garantia_por(:CotarSeguroGarantia, licitacao, orgao: 404) }
+      },
+      'cotar_seguro_garantia.rb#cotar_agora#2' => {
+        espera: { motivo: 'indisponivel', slug: 'cotar_seguro_garantia' },
+        dispara: -> { garantia_por(:CotarSeguroGarantia, licitacao, orgao: 500) }
+      },
+      'cotar_seguro_garantia.rb#ja_cotando#1' => {
+        espera: { motivo: 'garantia_em_andamento', slug: 'cotar_seguro_garantia' },
+        dispara: lambda {
+          allow(Redis::LockManager).to receive(:new).and_return(instance_double(Redis::LockManager, with_lock: false))
+          garantia_por(:CotarSeguroGarantia, licitacao)
+        }
+      },
+      'cotar_seguro_garantia.rb#responder#1' => {
+        espera: { motivo: 'garantia_em_analise', slug: 'cotar_seguro_garantia' },
+        dispara: lambda {
+          em_analise = akad_fixture('cotacao').merge('moderationReasons' => ['limite'])
+          garantia_por(:CotarSeguroGarantia, licitacao, cotacao: em_analise)
+        }
+      },
+      'emitir_seguro_garantia.rb#call#1' => {
+        espera: { motivo: 'garantia_sem_conversa', slug: 'emitir_seguro_garantia', conversa: '-' },
+        dispara: -> { garantia_por(:EmitirSeguroGarantia, aceite_da_garantia, entrega: nil) }
+      },
+      'emitir_seguro_garantia.rb#call#2' => {
+        espera: { motivo: 'sem_cotacao_de_garantia', slug: 'emitir_seguro_garantia', faltando: 'numero_da_minuta' },
+        dispara: -> { garantia_por(:EmitirSeguroGarantia, aceite_da_garantia) }
+      },
+      'emitir_seguro_garantia.rb#recusa_dos_dados#1' => {
+        espera: { motivo: 'emissao_sem_confirmacao', slug: 'emitir_seguro_garantia' },
+        dispara: lambda {
+          cotacao_de_garantia(conversation, agent)
+          garantia_por(:EmitirSeguroGarantia, aceite_da_garantia(resumo_confirmado: false))
+        }
+      },
+      'emitir_seguro_garantia.rb#recusa_dos_dados#2' => {
+        espera: { motivo: 'emissao_sem_confirmacao', slug: 'emitir_seguro_garantia' },
+        dispara: lambda {
+          cotacao_de_garantia(conversation, agent)
+          garantia_por(:EmitirSeguroGarantia, aceite_da_garantia(valor_garantido: 1))
+        }
+      },
+      'emitir_seguro_garantia.rb#cliente_escreveu#1' => {
+        espera: { motivo: 'turno_superado', slug: 'emitir_seguro_garantia' },
+        dispara: lambda {
+          cotacao_de_garantia(conversation, agent)
+          do_sim = turno_do_sim(conversation, agent_inbox: agent_inbox)
+          cliente_escreve(conversation, 'Espere')
+          garantia_por(:EmitirSeguroGarantia, aceite_da_garantia, entrega: do_sim)
+        }
+      },
+      'emitir_seguro_garantia.rb#recusa_do_sim#1' => {
+        espera: { motivo: 'emissao_sem_confirmacao', slug: 'emitir_seguro_garantia' },
+        dispara: lambda {
+          do_sim = turno_do_sim(conversation, agent_inbox: agent_inbox)
+          minuta_na_conversa(cotacao_de_garantia(conversation, agent))
+          garantia_por(:EmitirSeguroGarantia, aceite_da_garantia, entrega: do_sim)
+        }
+      },
+      'emitir_seguro_garantia.rb#minuta_saindo#1' => {
+        espera: { motivo: 'minuta_nao_entregue', slug: 'emitir_seguro_garantia' },
+        dispara: lambda {
+          minuta_na_conversa(cotacao_de_garantia(conversation, agent))
+          allow(Autonomia::Agents::Operate::SaidaDaMensagem).to receive(:saiu?).and_return(false)
+          garantia_por(:EmitirSeguroGarantia, aceite_da_garantia)
+        }
+      },
+      'emitir_seguro_garantia.rb#minuta_falhou#1' => {
+        espera: { motivo: 'minuta_nao_entregue', slug: 'emitir_seguro_garantia' },
+        dispara: lambda {
+          cotacao_de_garantia(conversation, agent)
+          garantia_por(:EmitirSeguroGarantia, aceite_da_garantia, minuta: 500)
+        }
+      },
+      'emitir_seguro_garantia.rb#recusa_da_minuta#1' => {
+        espera: { motivo: 'minuta_nao_entregue', slug: 'emitir_seguro_garantia' },
+        dispara: lambda {
+          cotacao_de_garantia(conversation, agent)
+          garantia_por(:EmitirSeguroGarantia, aceite_da_garantia)
+        }
+      },
+      'emitir_seguro_garantia.rb#em_andamento#1' => {
+        espera: { motivo: 'emissao_em_andamento', slug: 'emitir_seguro_garantia' },
+        dispara: lambda {
+          minuta_na_conversa(cotacao_de_garantia(conversation, agent))
+          Autonomia::Agents::EmissaoDeGarantia.create!(account: account, conversation: conversation, chave_da_garantia: 'g-1',
+                                                       estado: 'emitindo', tentativa: 'outra', tentada_em: Time.current, parcelas: 1)
+          garantia_por(:EmitirSeguroGarantia, aceite_da_garantia, entrega: turno_do_sim(conversation, agent_inbox: agent_inbox))
+        }
+      },
+      'emitir_seguro_garantia.rb#incerta#1' => {
+        espera: { motivo: 'emissao_incerta', slug: 'emitir_seguro_garantia' },
+        dispara: lambda {
+          minuta_na_conversa(cotacao_de_garantia(conversation, agent))
+          garantia_por(:EmitirSeguroGarantia, aceite_da_garantia, entrega: turno_do_sim(conversation, agent_inbox: agent_inbox), emissao: 502)
+        }
+      },
+      'emitir_seguro_garantia.rb#vencida#1' => {
+        espera: { motivo: 'cotacao_de_garantia_vencida', slug: 'emitir_seguro_garantia' },
+        dispara: lambda {
+          minuta_na_conversa(cotacao_de_garantia(conversation, agent, expira_em: 1.hour.ago))
+          garantia_por(:EmitirSeguroGarantia, aceite_da_garantia, entrega: turno_do_sim(conversation, agent_inbox: agent_inbox))
+        }
+      },
+      'emitir_seguro_garantia.rb#recusada#1' => {
+        espera: { motivo: 'emissao_recusada', slug: 'emitir_seguro_garantia' },
+        dispara: lambda {
+          minuta_na_conversa(cotacao_de_garantia(conversation, agent))
+          garantia_por(:EmitirSeguroGarantia, aceite_da_garantia, entrega: turno_do_sim(conversation, agent_inbox: agent_inbox), proposta: 422)
+        }
+      },
+      'emitir_seguro_garantia.rb#com_a_equipe#1' => {
+        espera: { motivo: 'emissao_com_a_equipe', slug: 'emitir_seguro_garantia' },
+        dispara: lambda {
+          cotacao_de_garantia(conversation, agent, garantia: { pessoa: true })
+          garantia_por(:EmitirSeguroGarantia, aceite_da_garantia)
+        }
+      },
+      'emitir_seguro_garantia.rb#sem_os_dados#1' => {
+        espera: { motivo: 'dados_da_emissao', slug: 'emitir_seguro_garantia', faltando: 'email' },
+        dispara: lambda {
+          cotacao_de_garantia(conversation, agent)
+          garantia_por(:EmitirSeguroGarantia, aceite_da_garantia(email: 'sem-arroba'))
         }
       },
       # #3273 (T12): as recusas da cotação do Seguro Auto Justos, pelo `Bound` e com a Justos por WebMock. A `Falta` das

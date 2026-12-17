@@ -80,6 +80,9 @@ module TextoAoCliente
     'app/services/autonomia/agents/tools/native/seguro_auto/entrega_da_cotacao.rb::' \
     'Autonomia::Agents::Tools::Native::SeguroAuto::EntregaDaCotacao#criar' =>
       { tipo: :anexo_sem_texto, motivo: 'o PDF da cotação de seguro auto da Justos, sem legenda, antes da fala (#3273)' },
+    'app/services/autonomia/agents/tools/native/seguro_garantia/entrega_da_minuta.rb::' \
+    'Autonomia::Agents::Tools::Native::SeguroGarantia::EntregaDaMinuta#postar!' =>
+      { tipo: :anexo_sem_texto, motivo: 'a minuta do seguro garantia da Akad, em PDF, sem legenda, antes da fala (#3967)' },
     'app/services/autonomia/agents/tools/nota_interna.rb::Autonomia::Agents::Tools::NotaInterna#criar' =>
       { tipo: :nota_privada, motivo: 'a nota da equipe no fecho da cotação' },
     'app/services/autonomia/agents/voz/aviso_a_equipe.rb::Autonomia::Agents::Voz::AvisoAEquipe#anotar' =>

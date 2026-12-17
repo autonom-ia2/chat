@@ -90,11 +90,35 @@ RSpec.describe Autonomia::Agents::Tools::Native::SeguroGarantia::Emissao do
   end
 
   it 'o cliente mudou de ideia enquanto a proposta ia: não emite e devolve a vez', :aggregate_failures do
+    respostas = [true, false]
     servico = described_class.new(cotacao: cotacao, cliente: cliente)
 
-    expect(servico.emitir(parcelas: 1, email: 'cliente@exemplo.test', ainda_quer: -> { false }).estado).to eq(:cliente_mudou)
+    expect(servico.emitir(parcelas: 1, email: 'cliente@exemplo.test', ainda_quer: -> { respostas.shift }).estado).to eq(:cliente_mudou)
     expect(cliente).to have_received(:propor)
     expect(cliente).not_to have_received(:emitir)
+    expect(emissoes.count).to eq(0)
+  end
+
+  it 'pergunta sem o cache de consultas: o "espere" gravado por outro processo durante a proposta é visto' do
+    com_cache = []
+    ainda_quer = lambda do
+      com_cache << ActiveRecord::Base.connection.query_cache_enabled
+      true
+    end
+
+    ActiveRecord::Base.cache do
+      described_class.new(cotacao: cotacao, cliente: cliente).emitir(parcelas: 1, email: 'cliente@exemplo.test', ainda_quer: ainda_quer)
+    end
+
+    expect(com_cache).to eq([false, false])
+  end
+
+  it 'o sim já não valia antes da proposta: nem propõe, mesmo que volte a valer depois', :aggregate_failures do
+    respostas = [false, true]
+    servico = described_class.new(cotacao: cotacao, cliente: cliente)
+
+    expect(servico.emitir(parcelas: 1, email: 'cliente@exemplo.test', ainda_quer: -> { respostas.shift }).estado).to eq(:cliente_mudou)
+    expect(cliente).not_to have_received(:propor)
     expect(emissoes.count).to eq(0)
   end
 
@@ -105,6 +129,28 @@ RSpec.describe Autonomia::Agents::Tools::Native::SeguroGarantia::Emissao do
     de_la = criar(account: conta, conversation: create(:conversation, account: conta), agent: agente_de_la)
 
     expect([emitir(criar(chave_da_garantia: 'g-2')).estado, emitir(de_la).estado]).to eq(%i[emitida emitida])
+  end
+
+  # `outra_garantia` é texto do modelo: com a primeira em dúvida, a "outra" pode ser a mesma.
+  describe 'duas garantias do mesmo documento' do
+    it 'com a primeira em dúvida, a outra espera a equipe conferir, e vice-versa', :aggregate_failures do
+      { 'a' => 'a:lote2', 'b:lote2' => 'b', 'c:lote1' => 'c:lote2' }.each do |em_duvida, nova|
+        registro('incerta', chave: em_duvida)
+
+        expect(emitir(criar(chave_da_garantia: nova)).estado).to eq(:irma_em_duvida)
+        expect(emissoes.where(chave_da_garantia: nova)).to be_empty
+      end
+      expect(cliente).not_to have_received(:emitir)
+    end
+
+    it 'com a primeira saindo agora, a outra aguarda; emitida ou parada antes de emitir, não segura', :aggregate_failures do
+      registro('emitindo', chave: 'a')
+      registro('emitida', chave: 'b')
+      registro('preparando', chave: 'c', tentada_em: 10.minutes.ago)
+
+      estados = %w[a:2 b:2 c:2].map { |chave| emitir(criar(chave_da_garantia: chave)).estado }
+      expect(estados).to eq(%i[em_andamento emitida emitida])
+    end
   end
 
   # A segunda chamada entra no meio da primeira, com a proposta no ar: é o caso em que só a conferência não basta.

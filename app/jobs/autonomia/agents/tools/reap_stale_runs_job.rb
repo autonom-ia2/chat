@@ -34,6 +34,8 @@ class Autonomia::Agents::Tools::ReapStaleRunsJob < ApplicationJob
   # resposta (`SeguroAuto::EntregaDaCotacao::FINALIDADE`); o turno descartado o deixa sem mensagem. O turno inteiro cabe
   # em poucos minutos: meia hora é folga para nunca apagar um PDF que ainda vai sair.
   COTACAO_AUTO_SEM_MENSAGEM_IDADE = 30.minutes
+  # A MINUTA DO SEGURO GARANTIA SEM MENSAGEM (#3967): o mesmo caso, com o nome e o documento de quem pede a garantia.
+  MINUTA_SEM_MENSAGEM_IDADE = 30.minutes
   # A pendência de envio (rodada 9) é procurada nas mensagens dos últimos dois dias: a marca nasce
   # segundos depois da mensagem, e o varredor passa a cada 10 min — dois dias é folga para um Redis
   # que ficou fora um fim de semana, e é o que mantém a leitura pelo índice de `created_at` curta.
@@ -46,6 +48,7 @@ class Autonomia::Agents::Tools::ReapStaleRunsJob < ApplicationJob
     recolher_blobs_sem_dono
     recolher_vouchers_sem_mensagem
     recolher_cotacoes_de_auto_sem_mensagem
+    recolher_minutas_sem_mensagem
     retomar_envios_pendentes
   end
 
@@ -99,6 +102,13 @@ class Autonomia::Agents::Tools::ReapStaleRunsJob < ApplicationJob
     ::Autonomia::Agents::Tools::Native::SeguroAuto::EntregaDaCotacao
       .blobs_sem_mensagem(antes_de: COTACAO_AUTO_SEM_MENSAGEM_IDADE.ago, limite: BATCH_LIMIT)
       .each { |blob| ::Autonomia::Agents::Tools::EntregaDeArquivo.agendar_limpeza(blob, contexto: 'varredor_cotacao_auto') }
+  end
+
+  # Só os blobs com a finalidade da minuta do seguro garantia (`EntregaDaMinuta.blobs_sem_mensagem`).
+  def recolher_minutas_sem_mensagem
+    ::Autonomia::Agents::Tools::Native::SeguroGarantia::EntregaDaMinuta
+      .blobs_sem_mensagem(antes_de: MINUTA_SEM_MENSAGEM_IDADE.ago, limite: BATCH_LIMIT)
+      .each { |blob| ::Autonomia::Agents::Tools::EntregaDeArquivo.agendar_limpeza(blob, contexto: 'varredor_minuta') }
   end
 
   def reap_running

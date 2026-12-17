@@ -187,6 +187,12 @@ class Autonomia::Agents::Tools::Delivery
     @lidas_no_turno.to_a
   end
 
+  # As mensagens novas do cliente por causa das quais a emissão de uma garantia já parou neste turno (#3967): o modelo as leu
+  # na volta, e a chamada seguinte não para por elas de novo.
+  def ja_avisadas
+    @ja_avisadas ||= []
+  end
+
   # O leitor do turno (`Operate::LeituraNoTurno`), que o Responder deixa aqui para o `Answerer` passar ao laço. nil sem a
   # leitura (a flag desligada, o turno sem âncora, o Testar, o Copiloto).
   attr_accessor :leitura

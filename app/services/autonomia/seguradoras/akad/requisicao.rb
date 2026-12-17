@@ -20,7 +20,7 @@ class Autonomia::Seguradoras::Akad::Requisicao
   ENVIO = 2
   # Em homologação (16/12/2026): login 1 s, lista de empresas e análise 6 a 7 s, cotação 2 a 5 s, minuta 4 s,
   # emissão 10 a 11 s. A emissão espera bem mais que isso: desistir cedo deixa sem saber se a apólice saiu.
-  LEITURA = { login: 8, empresas: 25, analise: 30, cotar: 30, minuta: 20, arquivo: 20,
+  LEITURA = { login: 8, corretora: 15, empresas: 25, analise: 30, cotar: 30, minuta: 20, arquivo: 20,
               propor: 20, emitir: 60, apolice: 15, boletos: 15 }.freeze
   METODOS = { get: Net::HTTP::Get, post: Net::HTTP::Post }.freeze
   JSON_SIMPLES = 'application/json; charset=UTF-8'.freeze
@@ -37,8 +37,9 @@ class Autonomia::Seguradoras::Akad::Requisicao
   CODIGO_JA_EMITIDA = 14
   CONFLITO = 409
   # Toda falha que a rede ou a leitura da resposta pode dar. Escapar daqui esconderia de quem chama que o pedido pode ter sido feito.
+  # `ArgumentError` é o cabeçalho de resposta malformado (um CR solto), que sai assim do Net::HTTP.
   FALHAS = [*Universal::FALHAS_DE_REDE, SystemCallError, IOError, OpenSSL::SSL::SSLError, Zlib::Error, Net::WriteTimeout,
-            Net::ProtocolError, Net::HTTPBadResponse, Net::HTTPHeaderSyntaxError].uniq.freeze
+            Net::ProtocolError, Net::HTTPBadResponse, Net::HTTPHeaderSyntaxError, ArgumentError].uniq.freeze
   # Onde a Akad guarda os PDFs. Outro endereço não é baixado.
   ARMAZENAMENTO = '.blob.core.windows.net'.freeze
   ARQUIVO_MAXIMO = 10.megabytes
@@ -130,7 +131,8 @@ class Autonomia::Seguradoras::Akad::Requisicao
   end
 
   # Quem diz se o pedido pode ter chegado é a FASE, não o tipo do erro: o TLS também falha na leitura, com o pedido já
-  # entregue. Com a conexão aberta, qualquer falha é `pode_ter_feito`.
+  # entregue. Com a conexão aberta, qualquer falha é `pode_ter_feito`. `cause: nil`: a mensagem de uma resposta ou de um cabeçalho
+  # malformado cita a linha recebida, e a causa de um erro vai junto para o Sentry.
   def executar(nome, requisicao, &)
     inicio = Time.current
     aberta = false
@@ -142,7 +144,7 @@ class Autonomia::Seguradoras::Akad::Requisicao
     resposta
   rescue *FALHAS
     anotar(nome, 'sem_resposta', inicio)
-    raise Erro.new(Codigos::INDISPONIVEL, pode_ter_feito: aberta)
+    raise Erro.new(Codigos::INDISPONIVEL, pode_ter_feito: aberta), cause: nil
   end
 
   def http(nome, uri)
@@ -195,19 +197,22 @@ class Autonomia::Seguradoras::Akad::Requisicao
 
   # `cause: nil`: a mensagem do parser traz um pedaço da resposta, e a causa de um erro vai junto para o Sentry.
   def lido(texto)
-    corpo = texto.to_s.dup.force_encoding(Encoding::UTF_8)
-    raise JSON::ParserError unless corpo.valid_encoding?
-
-    JSON.parse(corpo)
+    JSON.parse(em_utf8!(texto))
   rescue JSON::ParserError
     raise Erro.new(Codigos::INDISPONIVEL, pode_ter_feito: true), cause: nil
   end
 
   def corpo_do(texto)
-    corpo = JSON.parse(texto.to_s)
+    corpo = JSON.parse(em_utf8!(texto))
     corpo.is_a?(Hash) ? corpo : {}
   rescue JSON::ParserError
     {}
+  end
+
+  # O byte inválido passaria pelo parser e estouraria depois, longe daqui.
+  def em_utf8!(texto)
+    corpo = texto.to_s.dup.force_encoding(Encoding::UTF_8)
+    corpo.valid_encoding? ? corpo : raise(JSON::ParserError)
   end
 
   def anotar(nome, status, inicio)

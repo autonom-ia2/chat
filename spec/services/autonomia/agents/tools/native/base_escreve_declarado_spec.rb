@@ -10,7 +10,8 @@ RSpec.describe Autonomia::Agents::Tools::Native::Base do
      nativas::EnviarContato, nativas::GuiaAcao, nativas::GuiaExecucao, nativas::GuiaLembrar, nativas::GuiaEsquecer,
      nativas::GuiaTarefa, nativas::CotarSeguroViagem, nativas::GerarPropostaSeguroViagem, nativas::SituacaoDoPagamento,
      nativas::SegundaViaDoVoucher, nativas::CotarSeguroAuto, nativas::EscolherPlanoSeguroAuto,
-     nativas::GerarPropostaSeguroAuto]
+     nativas::GerarPropostaSeguroAuto, nativas::ConferirEmpresaGarantia, nativas::CotarSeguroGarantia,
+     nativas::EmitirSeguroGarantia]
   end
 
   it 'toda nativa do catálogo declara escreve? na própria ferramenta' do

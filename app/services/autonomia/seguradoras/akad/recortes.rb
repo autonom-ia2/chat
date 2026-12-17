@@ -11,6 +11,13 @@ module Autonomia::Seguradoras::Akad::Recortes
     token.is_a?(String) && token.present? ? token : indisponivel!
   end
 
+  def corretora(corpo)
+    corpo = hash!(corpo)
+    indisponivel! if corpo.values_at('id', 'name', 'susepNumber').any?(&:blank?)
+
+    { 'id' => corpo['id'], 'nome' => corpo['name'], 'susep' => corpo['susepNumber'] }
+  end
+
   # -> a empresa do CNPJ, ou nil. O limite é só para a corretora: quem fala com o cliente nunca o recebe.
   def empresa(lista, cnpj)
     indisponivel! unless lista.is_a?(Array)
@@ -91,15 +98,22 @@ module Autonomia::Seguradoras::Akad::Recortes
   end
 
   # -> um item por parcela, na ordem. O `vencimento` vem no campo `inssuenceDate` da Akad, só a data. O `arquivo` é nulo
-  # enquanto a Akad gera o boleto. A linha que traz outro certificado é de outro cliente; em homologação o campo vem nulo.
+  # enquanto a Akad gera o boleto. A linha que traz outro certificado é de outro cliente; em homologação o campo vem nulo, e aí a
+  # parcela repetida, ou o total de parcelas que muda ("1/2" e "2/3"), mostra que a lista misturou garantias: nada sai.
   def boletos(lista, certificado)
     indisponivel! unless lista.is_a?(Array)
 
     desta = lista.grep(Hash).select { |item| [nil, certificado].include?(item['certificateNumber']) }
-    desta.sort_by { |item| item['installmentNumber'].to_i }.map do |item|
-      { 'parcela' => item['installmentNumber'], 'valor' => item['value'], 'vencimento' => item['inssuenceDate'].to_s.first(10).presence,
-        'situacao' => item['status'], 'arquivo' => item['urlBillet'].presence }
-    end
+    boletos = desta.sort_by { |item| item['installmentNumber'].to_i }.map { |item| boleto(item) }
+    indisponivel! if boletos.pluck('de').uniq.many? || boletos.pluck('parcela').uniq.size < boletos.size
+
+    boletos
+  end
+
+  # `de`: o total de parcelas, que a Akad escreve em "1/2".
+  def boleto(item)
+    { 'parcela' => item['installmentNumber'], 'de' => item['number'].to_s.split('/').last.to_i, 'valor' => item['value'],
+      'vencimento' => item['inssuenceDate'].to_s.first(10).presence, 'situacao' => item['status'], 'arquivo' => item['urlBillet'].presence }
   end
 
   def parcelas(lista)

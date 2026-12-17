@@ -7,7 +7,8 @@
 #
 # AS ETAPAS:
 # 1. Confere sem chamar a Akad: validade, pendência e parcelas.
-# 2. `preparando`: toma a vez. Outra chamada da mesma garantia, nesta cotação ou noutra, para aqui.
+# 2. `preparando`: toma a vez. Outra chamada da mesma garantia, nesta cotação ou noutra, para aqui. Outra garantia do MESMO documento
+#    também, se houver uma ainda sem confirmação: pode ser a mesma, com outro nome.
 # 3. A proposta, que ainda não contrata nada. Preço ou parcela diferente do que o cliente aceitou, pendência, erro ou a
 #    cotação que venceu nesse meio-tempo: devolve a vez.
 # 4. Pergunta a quem chamou se o cliente ainda quer (`ainda_quer`): a proposta leva segundos, e ele pode ter escrito "espere".
@@ -21,6 +22,7 @@
 #
 # Não monta texto: devolve o `Resultado`, e a ferramenta decide o que dizer.
 class Autonomia::Agents::Tools::Native::SeguroGarantia::Emissao
+  SeguroGarantia = Autonomia::Agents::Tools::Native::SeguroGarantia
   Registro = Autonomia::Agents::EmissaoDeGarantia
   Akad = Autonomia::Seguradoras::Akad
   EM_CURSO = 3.minutes
@@ -30,9 +32,9 @@ class Autonomia::Agents::Tools::Native::SeguroGarantia::Emissao
   # O que a equipe usa para achar a emissão no portal da Akad, e nós, na consulta. Fica na linha porque a cotação pode sumir.
   DA_PROPOSTA = %w[numero identificador operacao].freeze
 
-  # `estado`: `:emitida`, `:ja_emitida`, `:de_outra_conversa`, `:cliente_mudou`, `:em_andamento`, `:em_conferencia`, `:vencida`,
+  # `estado`: `:emitida`, `:ja_emitida`, `:de_outra_conversa`, `:irma_em_duvida`, `:cliente_mudou`, `:em_andamento`, `:em_conferencia`, `:vencida`,
   # `:pendente`, `:parcelas_invalidas`, `:preco_mudou` ou `:recusada` (`erro`: o `Akad::Erro`). `certificado`: na emitida e na
-  # já emitida DESTA conversa. `cotacao`: na já emitida, a que deu origem a ela, que pode não ser a de agora (nil se foi apagada).
+  # já emitida DESTA conversa. `cotacao`: na já emitida e na em conferência, a que foi à emissão, que pode não ser a de agora (nil se foi apagada).
   # O CNPJ e o número do edital são públicos: quem os informa noutra conversa não fica sabendo em que pé a emissão está.
   Resultado = Struct.new(:estado, :certificado, :cotacao, :erro, keyword_init: true)
 
@@ -42,10 +44,12 @@ class Autonomia::Agents::Tools::Native::SeguroGarantia::Emissao
     @tentativa = SecureRandom.uuid
   end
 
-  # `parcelas`: em quantas vezes. `email`: quem a Akad avisa. `ainda_quer`: responde se o "sim" do cliente continua valendo.
-  def emitir(parcelas:, email:, ainda_quer: -> { true })
+  # `parcelas`: em quantas vezes. `email`: quem a Akad avisa. `aceite`: o registro do "sim" do cliente, sem dado pessoal.
+  # `ainda_quer`: responde se esse "sim" continua valendo.
+  def emitir(parcelas:, email:, aceite: {}, ainda_quer: -> { true })
     raise ArgumentError, 'a emissão roda fora de transação' if em_transacao?
 
+    @aceite = aceite
     @ainda_quer = ainda_quer
     impedida = ja_existente || impedimento(parcelas) || tomar_a_vez(parcelas) || propor(parcelas, email)
     return impedida if impedida
@@ -70,29 +74,58 @@ class Autonomia::Agents::Tools::Native::SeguroGarantia::Emissao
     resultado(:parcelas_invalidas) unless @cotacao.parcela?(parcelas)
   end
 
-  # -> nil com a vez tomada. A transação própria deixa o erro do índice único sem derrubar a de fora (a dos specs). Outra
-  # chamada passou na frente e já devolveu a vez: o cliente tenta de novo.
+  # -> nil com a vez tomada e nenhuma irmã em dúvida. A trava do documento faz duas garantias dele tomarem a vez uma depois da outra: sem
+  # ela, nenhuma veria a outra, ainda não gravada, e as duas sairiam. A transação própria deixa o erro do índice único sem derrubar a de
+  # fora (a dos specs). Outra chamada passou na frente e já devolveu a vez: o cliente tenta de novo.
   def tomar_a_vez(parcelas)
     Registro.transaction(requires_new: true) do
+      travar_o_documento
       da_garantia.create!(estado: Registro::PREPARANDO, tentativa: @tentativa, tentada_em: Time.current, parcelas: parcelas,
                           conversation_id: @cotacao.conversation_id, cotacao_id: @cotacao.id,
-                          proposta: @cotacao.cotacao.slice(*DA_PROPOSTA))
+                          proposta: @cotacao.cotacao.slice(*DA_PROPOSTA), aceite: @aceite)
+      irma_em_duvida
     end
-    nil
   rescue ActiveRecord::RecordNotUnique
     ja_existente || resultado(:em_andamento)
   end
 
-  def propor(parcelas, email)
-    proposta = sem_banco { @cliente.propor(@cotacao.para_emitir, email: email) }
-    impedida = motivo_da_proposta(proposta, parcelas) || (:cliente_mudou unless @ainda_quer.call)
-    return if impedida.nil?
+  # Sai sozinha no fim da transação, como em `ToolRun.travar!`.
+  def travar_o_documento
+    documento = "#{@cotacao.account_id}:#{SeguroGarantia::ChavesDaGarantia.do_documento(@cotacao.chave_da_garantia)}"
+    chave = Digest::SHA256.digest(documento)[0, 8].unpack1('q>')
+    Registro.connection.execute(Registro.sanitize_sql_array(['SELECT pg_advisory_xact_lock(?)', chave]))
+  end
+
+  # Depois de tomar a vez, e só as de antes dela: de duas ao mesmo tempo, uma passa.
+  def irma_em_duvida
+    irmas = do_documento.where.not(estado: Registro::EMITIDA).where(id: ...da_garantia.pick(:id))
+    irma = irmas.reject { |registro| registro.estado == Registro::PREPARANDO && !registro.em_curso?(EM_CURSO) }.first
+    return if irma.nil?
 
     devolver_a_vez(Registro::PREPARANDO)
-    resultado(impedida)
+    resultado(irma.em_curso?(EM_CURSO) && irma.conversation_id == @cotacao.conversation_id ? :em_andamento : :irma_em_duvida)
+  end
+
+  # Pergunta antes e depois: quem assumiu a conversa pode sair dela enquanto a proposta vai.
+  def propor(parcelas, email)
+    return desistir(:cliente_mudou) unless ainda_quer?
+
+    proposta = sem_banco { @cliente.propor(@cotacao.para_emitir, email: email) }
+    impedida = motivo_da_proposta(proposta, parcelas) || (:cliente_mudou unless ainda_quer?)
+    desistir(impedida) if impedida
   rescue Akad::Erro => e
     devolver_a_vez(Registro::PREPARANDO)
     resultado(:recusada, erro: e)
+  end
+
+  # Sem o cache de consultas do job: ele devolveria, depois da proposta, o que o banco respondeu antes dela.
+  def ainda_quer?
+    Registro.uncached { @ainda_quer.call }
+  end
+
+  def desistir(motivo)
+    devolver_a_vez(Registro::PREPARANDO)
+    resultado(motivo)
   end
 
   def motivo_da_proposta(proposta, parcelas)
@@ -169,9 +202,16 @@ class Autonomia::Agents::Tools::Native::SeguroGarantia::Emissao
     Registro.where(account_id: @cotacao.account_id, chave_da_garantia: @cotacao.chave_da_garantia)
   end
 
+  def do_documento
+    documento = SeguroGarantia::ChavesDaGarantia.do_documento(@cotacao.chave_da_garantia)
+    outras = Registro.sanitize_sql_like("#{documento}#{SeguroGarantia::ChavesDaGarantia::SEPARADOR}")
+    Registro.where(account_id: @cotacao.account_id).where('chave_da_garantia = ? OR chave_da_garantia LIKE ?', documento, "#{outras}%")
+  end
+
   def da_linha(registro)
     return resultado(:de_outra_conversa) if registro.conversation_id != @cotacao.conversation_id
-    return resultado(registro.em_curso?(EM_CURSO) ? :em_andamento : :em_conferencia) unless registro.estado == Registro::EMITIDA
+    return resultado(:em_andamento) if registro.em_curso?(EM_CURSO)
+    return resultado(:em_conferencia, cotacao: registro.cotacao) unless registro.estado == Registro::EMITIDA
 
     resultado(:ja_emitida, certificado: registro.certificado, cotacao: registro.cotacao)
   end
