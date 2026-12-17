@@ -21,6 +21,7 @@ class Autonomia::Agents::Tools::Native::SeguroGarantia::PedidoDeGarantia
   # O que cada modalidade exige além do que todas exigem, na ordem em que o cliente encontra no documento.
   DE_TODAS = %w[cnpj_da_empresa documento_de_quem_pede numero_do_documento valor_da_garantia inicio].freeze
   OPCIONAIS = %w[outra_garantia].freeze
+  OPCIONAIS_DO_CONTRATO = [*OPCIONAIS, 'cobertura_de_multas'].freeze
   DE_CADA = {
     'licitante' => %w[valor_do_documento data_do_documento objeto fim],
     'executante' => %w[valor_do_documento data_do_documento objeto tipo_de_contrato cobertura_trabalhista fim],
@@ -52,6 +53,7 @@ class Autonomia::Agents::Tools::Native::SeguroGarantia::PedidoDeGarantia
     exigidos += DA_PESSOA if pessoa?
     faltam = exigidos.select { |campo| garantia_lida[campo].nil? }
     faltam << 'fim' if periodo_invertido?
+    faltam << 'documento_de_quem_pede' if mesma_empresa?
     faltam
   end
 
@@ -116,7 +118,8 @@ class Autonomia::Agents::Tools::Native::SeguroGarantia::PedidoDeGarantia
   # O campo de outra modalidade que o modelo mandou a mais não vale: ele mudaria a identidade da garantia, e com ela a trava que
   # impede a segunda apólice.
   def da_modalidade
-    @da_modalidade ||= %w[modalidade] + DE_TODAS + OPCIONAIS + DE_CADA.fetch(modalidade, []) + (documento_de_pessoa? ? DA_PESSOA : [])
+    @da_modalidade ||= %w[modalidade] + DE_TODAS + (modalidade == 'executante' ? OPCIONAIS_DO_CONTRATO : OPCIONAIS) +
+                       DE_CADA.fetch(modalidade, []) + (documento_de_pessoa? ? DA_PESSOA : [])
   end
 
   def valores
@@ -129,7 +132,7 @@ class Autonomia::Agents::Tools::Native::SeguroGarantia::PedidoDeGarantia
 
   def escolhas
     { 'tipo_de_contrato' => da_lista('tipo_de_contrato', TIPOS_DE_CONTRATO), 'recurso' => da_lista('recurso', RECURSOS),
-      'cobertura_trabalhista' => booleano('cobertura_trabalhista'), 'anos' => anos }
+      'cobertura_trabalhista' => booleano('cobertura_trabalhista'), 'cobertura_de_multas' => booleano('cobertura_de_multas'), 'anos' => anos }
   end
 
   def fim_da_vigencia
@@ -138,6 +141,12 @@ class Autonomia::Agents::Tools::Native::SeguroGarantia::PedidoDeGarantia
     return garantia_lida['fim'] unless modalidade == 'licitante'
 
     [garantia_lida['fim'], inicio + DIAS_DA_LICITACAO].max
+  end
+
+  # A empresa não pede garantia a ela mesma: o mesmo CNPJ dos dois lados é troca na leitura do documento.
+  def mesma_empresa?
+    empresa = garantia_lida['cnpj_da_empresa']
+    empresa.present? && empresa == garantia_lida['documento_de_quem_pede']
   end
 
   def periodo_invertido?

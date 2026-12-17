@@ -92,6 +92,28 @@ RSpec.describe Autonomia::Agents::Tools::Native::CotarSeguroGarantia do
       expect(codigos.uniq).to eq(%w[PROTECTOR_EXECUTANTE_PR PROTECTOR_EXECUTANTE])
     end
 
+    # #3984: a multa já faz parte da garantia de órgão público; entre empresas, quem inclui é a equipe.
+    it 'multa entre empresas não cota e avisa a equipe; com órgão público, cota', :aggregate_failures do
+      contrato = licitacao(modalidade: 'executante', tipo_de_contrato: 'servico', cobertura_trabalhista: false, cobertura_de_multas: true)
+      pedidos = stub_akad
+      stub_orgao(codigo_natureza_juridica: 2062)
+
+      expect(cotar(contrato)).to eq(described_class::TEXTO_DA_MULTA)
+      expect(pedidos[:cotacao]).not_to have_been_requested
+      expect(notas.sole).to include('cobertura de multas', 'R$ 12.000,00')
+
+      Rails.cache.clear
+      stub_orgao
+      expect(cotar(contrato)).to include('modalidade' => 'executante')
+    end
+
+    it 'o mesmo CNPJ dos dois lados é troca na leitura: pede o de quem exige a garantia' do
+      stub_akad(ordem: ordem)
+
+      expect(cotar(licitacao(documento_de_quem_pede: AkadGarantia::EMPRESA))).to include('documento_de_quem_pede')
+      expect(ordem).to be_empty
+    end
+
     it 'o mesmo pedido de novo não cota outra vez; com a minuta já na conversa, não manda de novo', :aggregate_failures do
       stub_akad(ordem: ordem)
       cotar

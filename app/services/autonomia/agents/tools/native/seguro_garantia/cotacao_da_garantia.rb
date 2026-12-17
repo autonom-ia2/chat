@@ -1,5 +1,5 @@
 # A COTAÇÃO NA AKAD (#3967): monta o pedido com o cadastro da empresa, a corretora e quem pede, cota e guarda. Quem chama já
-# conferiu a empresa e o valor, e baixa a minuta (`EntregaDaMinuta.garantir`). O erro da Akad e os de `QuemPede` sobem.
+# conferiu a empresa e o valor, e baixa a minuta (`EntregaDaMinuta.garantir`). O erro da Akad, os de `QuemPede` e o da multa sobem.
 class Autonomia::Agents::Tools::Native::SeguroGarantia::CotacaoDaGarantia
   SeguroGarantia = Autonomia::Agents::Tools::Native::SeguroGarantia
   Cotacao = Autonomia::Agents::CotacaoDeGarantia
@@ -8,6 +8,10 @@ class Autonomia::Agents::Tools::Native::SeguroGarantia::CotacaoDaGarantia
   TRAVA = 'AUTONOMIA::GARANTIA::COTANDO::'.freeze
   # Cobre o cadastro de quem pede, a corretora e a cotação na Akad, cada um com a repetição do login.
   PRAZO_DA_TRAVA = 240
+
+  # O contrato entre empresas pede cobertura de multas, que esta modalidade não traz sozinha (a de órgão público traz), e a cotação da
+  # Akad não tem onde pedir: sem a equipe, a apólice sairia sem o que o contrato exige.
+  class MultaEntreEmpresas < StandardError; end
 
   def initialize(cliente:, agent:, conversa:, pedido:)
     @cliente = cliente
@@ -34,6 +38,8 @@ class Autonomia::Agents::Tools::Native::SeguroGarantia::CotacaoDaGarantia
 
   def cotar(empresa)
     quem_pede = SeguroGarantia::QuemPede.new(agent: @agent, garantia: @pedido.garantia).buscar(pessoa: @pedido.pessoa?)
+    raise MultaEntreEmpresas if @pedido.garantia['cobertura_de_multas'] && !quem_pede['publico']
+
     corpo = Autonomia::Seguradoras::Akad::PedidoDeCotacao.montar(garantia: @pedido.garantia.merge('objeto' => @pedido.objeto), empresa: empresa.dados,
                                                                  corretora: @cliente.corretora, quem_pede: quem_pede)
     guardar(*@cliente.cotar(corpo), quem_pede['nome'], empresa.contragarantia?(@pedido.valor_segurado))

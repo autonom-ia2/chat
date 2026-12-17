@@ -12,6 +12,7 @@ module Autonomia::Agents::Tools::MotivosDoSeguroGarantia
     'empresas_demais' => 'a conversa já consultou três empresas diferentes; o modelo passa o resto para a equipe',
     'empresa_com_a_equipe' => 'a empresa não está liberada na seguradora, ou ainda está em análise; nada foi cotado e a equipe continua',
     'valor_com_a_equipe' => 'o valor passa do teto ou do que a empresa tem liberado na seguradora; nada foi cotado e a equipe continua',
+    'multa_com_a_equipe' => 'contrato entre empresas que exige cobertura de multas, que a cotação não inclui; nada foi cotado e a equipe continua',
     'deposito_acima_do_teto' => 'o depósito informado passa do máximo deste recurso; nada foi cotado e o modelo confere com o cliente',
     'quem_pede_nao_encontrado' => 'o CNPJ ou o endereço de quem pede a garantia não foi achado; nada foi cotado e o modelo pede para conferir',
     'quem_pede_nao_aceito' => 'a seguradora não cota para quem pede a garantia; nada foi cotado e a equipe continua',

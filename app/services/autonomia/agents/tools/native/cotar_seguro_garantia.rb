@@ -17,6 +17,9 @@ class Autonomia::Agents::Tools::Native::CotarSeguroGarantia < Autonomia::Agents:
                   'frase que esse valor precisa da equipe e passe a conversa. A nota para a equipe já foi deixada.'.freeze
   TEXTO_DO_VALOR = 'Para esse valor a equipe precisa pedir um aumento à seguradora. Diga isso ao cliente em uma frase, sem falar de ' \
                    'limite, e passe a conversa. A nota para a equipe já foi deixada.'.freeze
+  TEXTO_DA_MULTA = 'O contrato é entre empresas e pede cobertura de multas, que nesta seguradora precisa ser incluída pela equipe. Nada foi ' \
+                   'cotado. Diga ao cliente em uma frase que a equipe inclui essa cobertura e cota com ele, e passe a conversa. A nota para ' \
+                   'a equipe já foi deixada.'.freeze
   TEXTO_DO_DEPOSITO = 'O depósito deste recurso vai até %<maximo>s. Peça ao cliente para conferir o valor e qual é o recurso, e ' \
                       'chame de novo.'.freeze
   TEXTO_DA_EMPRESA = 'situacao: %<situacao>s. Nada foi cotado. Diga ao cliente em uma frase que quem finaliza essa parte é a equipe, ' \
@@ -99,9 +102,13 @@ class Autonomia::Agents::Tools::Native::CotarSeguroGarantia < Autonomia::Agents:
   end
 
   def com_a_equipe(texto)
-    nota('valor_com_a_equipe', garantia['cnpj_da_empresa'],
-         valor: SeguroGarantia::ResumoDaGarantia::Dinheiro.brl(garantia['valor_da_garantia']), cnpj: garantia['cnpj_da_empresa'])
+    nota_do_valor('valor_com_a_equipe')
     recusar('valor_com_a_equipe', texto)
+  end
+
+  def nota_do_valor(falha)
+    cnpj = garantia['cnpj_da_empresa']
+    nota(falha, cnpj, valor: SeguroGarantia::ResumoDaGarantia::Dinheiro.brl(garantia['valor_da_garantia']), cnpj: cnpj)
   end
 
   def cotar_agora
@@ -111,6 +118,13 @@ class Autonomia::Agents::Tools::Native::CotarSeguroGarantia < Autonomia::Agents:
     recusar('quem_pede_nao_encontrado', Falhas::TEXTO_NAO_ENCONTRADO, faltando: [campo])
   rescue QuemPede::Indisponivel
     recusar('indisponivel', Falhas::TEXTO_INDISPONIVEL)
+  rescue SeguroGarantia::CotacaoDaGarantia::MultaEntreEmpresas
+    multa_com_a_equipe
+  end
+
+  def multa_com_a_equipe
+    nota_do_valor('multa_com_a_equipe')
+    recusar('multa_com_a_equipe', TEXTO_DA_MULTA)
   end
 
   def ja_cotando

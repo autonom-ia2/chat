@@ -69,7 +69,7 @@ RSpec.describe Autonomia::Agents::Tools::Native::LerEditalGarantia do
       expect(primeira).to include('documento_de_quem_pede' => AkadGarantia::ORGAO, 'arquivo_lido' => 'edital.pdf')
       expect(primeira).not_to include('observacao', 'outros_arquivos')
       expect(segunda).to eq(primeira)
-      expect(anexo.reload.meta['edital_lido']).to be_a(String)
+      expect(anexo.reload.meta[described_class::CHAVE]).to be_a(String)
       expect(anexo.meta.to_json).not_to include(AkadGarantia::ORGAO, 'Vale Sereno')
       expect(modelo).to have_received(:create).once do |pedido|
         expect(pedido[:schema]).to eq(described_class::Edital::Formato::SCHEMA)
@@ -265,7 +265,7 @@ RSpec.describe Autonomia::Agents::Tools::Native::LerEditalGarantia do
       expect(primeira['garantias'].sole).to include('conferido' => true)
       expect(primeira['observacao']).to eq(described_class::Edital::Conferencia::INCOMPLETA)
       expect(ler).to eq(primeira)
-      expect(anexo.reload.meta.to_h).not_to have_key('edital_lido')
+      expect(anexo.reload.meta.to_h).not_to have_key(described_class::CHAVE)
     end
 
     it 'sem PDF na conversa, pede o arquivo; o que não é PDF, pede só as páginas', :aggregate_failures do
@@ -283,7 +283,7 @@ RSpec.describe Autonomia::Agents::Tools::Native::LerEditalGarantia do
 
       allow(Crm::Ai::CredentialResolver).to receive(:new).and_return(instance_double(Crm::Ai::CredentialResolver, resolve: nil))
       expect(ler).to include(described_class::TEXTO_INDISPONIVEL)
-      expect(anexo.reload.meta.to_h).not_to have_key('edital_lido')
+      expect(anexo.reload.meta.to_h).not_to have_key(described_class::CHAVE)
     end
 
     it 'a chave da instalação não paga a leitura, e o agente com a leitura de arquivos desligada não lê', :aggregate_failures do
@@ -295,6 +295,106 @@ RSpec.describe Autonomia::Agents::Tools::Native::LerEditalGarantia do
       allow(Autonomia::Agents::Config).to receive(:operate_media_enabled?).and_return(false)
       expect(ler).to include(described_class::TEXTO_INDISPONIVEL)
       expect(modelo).not_to have_received(:create)
+    end
+  end
+
+  # #3984: o papel que mais chega é o contrato, e quem faz a conta da data final é o servidor.
+  describe 'o contrato, o ofício e o aditivo' do
+    let(:vigencia) { 'O prazo de vigência do contrato é de 12 (doze) meses, contados da data da assinatura.' }
+    let(:exigencia) { 'A CONTRATADA prestará garantia de 5% do valor do contrato, com validade de 90 dias após o término da vigência.' }
+    let(:do_contrato) do
+      item.merge('para' => 'assinar_o_contrato', 'percentual' => 5, 'percentual_sobre' => 'valor_do_contrato', 'trecho' => exigencia,
+                 'prazo' => { 'quantidade' => 90, 'unidade' => 'dias', 'conta_de' => 'fim_do_contrato', 'trecho' => exigencia })
+    end
+    let(:contrato) do
+      lido.merge('tipo' => 'contrato', 'contratada' => 'Construtora Exemplo Ltda', 'documento_da_contratada' => '12.345.678/0001-95',
+                 'data_do_documento' => '2026-01-31', 'garantias' => [do_contrato],
+                 'prazo_do_contrato' => { 'quantidade' => 12, 'unidade' => 'meses', 'conta_de' => 'assinatura', 'so_execucao' => false,
+                                          'trecho' => vigencia })
+    end
+
+    def ler_o_contrato(papel = contrato, *paginas, **argumentos)
+      modelo_le(papel)
+      cliente_manda(pdf(capa, vigencia, exigencia, *paginas), nome: 'contrato.pdf')
+      ler(**argumentos)
+    end
+
+    it 'soma o tempo depois do contrato, mostra a conta e separa as duas empresas', :aggregate_failures do
+      resposta = ler_o_contrato
+
+      expect(resposta['garantias'].sole).to include('garantia_ate' => '2027-05-01', 'conferido' => true, 'valor_da_garantia' => 12_000.03,
+                                                    'conta_do_prazo' => 'fim do contrato em 31/01/2027 + 90 dias = garantia até 01/05/2027')
+      expect(resposta).to include('documento_de_quem_pede' => AkadGarantia::ORGAO, 'documento_da_contratada' => AkadGarantia::EMPRESA)
+      expect(resposta).not_to have_key('observacao')
+    end
+
+    it 'sem a data da assinatura, pede só ela; com ela, refaz a conta sem ler de novo', :aggregate_failures do
+      faltando = ler_o_contrato(contrato.merge('data_do_documento' => nil))
+      expect(faltando['garantias'].sole).to include('falta_para_a_data_final' => described_class::Edital::Prazo::FALTA_O_INICIO)
+
+      expect(ler(inicio_do_contrato: '2026-03-10')['garantias'].sole).to include('garantia_ate' => '2027-06-08')
+      expect(ler(fim_do_contrato: '2027-12-31')['garantias'].sole).to include('garantia_ate' => '2028-03-30')
+      expect(modelo).to have_received(:create).once
+    end
+
+    it 'a ordem de serviço não é a assinatura: pergunta a data', :aggregate_failures do
+      ordem = contrato['prazo_do_contrato'].merge('conta_de' => 'ordem_de_servico')
+
+      expect(ler_o_contrato(contrato.merge('prazo_do_contrato' => ordem))['garantias'].sole).not_to have_key('garantia_ate')
+    end
+
+    it 'o prazo só da execução não vira o fim do contrato: avisa e pergunta', :aggregate_failures do
+      resposta = ler_o_contrato(contrato.merge('prazo_do_contrato' => contrato['prazo_do_contrato'].merge('so_execucao' => true)))
+
+      expect(resposta['garantias'].sole).to include('falta_para_a_data_final' => described_class::Edital::Prazo::FALTA_O_FIM)
+      expect(resposta['observacao']).to eq(described_class::Edital::Conferencia::SO_EXECUCAO)
+    end
+
+    it 'o prazo que não está na frase sai sem conferir', :aggregate_failures do
+      errado = do_contrato.merge('prazo' => do_contrato['prazo'].merge('quantidade' => 60))
+      resposta = ler_o_contrato(contrato.merge('garantias' => [errado]))
+
+      expect(resposta['garantias'].sole).to include('conferido' => false)
+      expect(resposta['observacao']).to eq(described_class::Edital::Conferencia::A_CONFIRMAR)
+    end
+
+    it 'sem tempo a mais, vai até o fim do contrato; dia útil e adiantamento sem prazo ficam sem conta', :aggregate_failures do
+      uteis = do_contrato['prazo'].merge('unidade' => 'dias_uteis')
+      garantias = [{ 'prazo' => nil }, { 'prazo' => uteis }, { 'para' => 'adiantamento', 'prazo' => nil }].map { |troca| do_contrato.merge(troca) }
+      datas = ler_o_contrato(contrato.merge('inicio' => '2026-02-01', 'fim' => '2026-12-31', 'garantias' => garantias))['garantias']
+
+      expect(datas.pluck('garantia_ate')).to eq(['2026-12-31', nil, nil])
+      expect(datas.first['conta_do_prazo']).to eq('fim do contrato em 31/12/2026, sem tempo a mais')
+      expect(datas.second['falta_para_a_data_final']).to eq(described_class::Edital::Prazo::FALTA_A_DATA)
+      expect(datas.third).not_to have_key('falta_para_a_data_final')
+    end
+
+    it 'o percentual sobre o valor anual usa a base escrita; a que não está no documento não confere', :aggregate_failures do
+      anual = do_contrato.merge('percentual_sobre' => 'valor_anual', 'valor_da_base' => 80_000)
+      expect(ler_o_contrato(contrato.merge('garantias' => [anual]), 'O valor anual do contrato é de R$ 80.000,00.')['garantias'].sole)
+        .to include('valor_da_garantia' => 4000.0, 'conferido' => true)
+
+      inventada = anual.merge('valor_da_base' => 90_000)
+      expect(ler_o_contrato(contrato.merge('garantias' => [inventada]))['garantias'].sole).to include('conferido' => false)
+    end
+
+    it 'o ofício e o aditivo contam sobre o contrato; a exigência fora do comum vem com a página', :aggregate_failures do
+      clausula = 'O pagamento da garantia será feito à primeira demanda do CONTRATANTE, sem discussão.'
+      atencao = [{ 'o_que' => 'primeira_demanda', 'arquivo' => 1, 'pagina' => 1, 'trecho' => clausula }]
+      %w[oficio aditivo].each do |tipo|
+        resposta = ler_o_contrato(contrato.merge('tipo' => tipo, 'atencao' => atencao), clausula)
+
+        expect(resposta['garantias'].sole).to include('valor_da_garantia' => 12_000.03)
+        expect(resposta['atencao'].sole).to include('o_que' => 'primeira_demanda', 'pagina' => 4, 'conferido' => true)
+      end
+    end
+
+    it 'a garantia da licitação conta da entrega da proposta' do
+      prazo = { 'quantidade' => 90, 'unidade' => 'dias', 'conta_de' => 'entrega_da_proposta', 'trecho' => frase }
+      modelo_le(lido.merge('entrega_ate' => '2026-12-28 09:30', 'garantias' => [item.merge('prazo' => prazo)]))
+      cliente_manda(pdf(capa, frase))
+
+      expect(ler['garantias'].sole).to include('garantia_ate' => '2027-03-28', 'conferido' => true)
     end
   end
 
