@@ -95,18 +95,15 @@ module SearchService::BuscaDaLista
   end
 
   def condicao_do_contato
-    return [condicao_numerica_do_contato.to_sql] if telefone.telefone?
+    parecido = "%#{como_like(consulta)}%"
+    if telefone.telefone?
+      contatos = Contact.arel_table
+      texto = contatos[:name].matches(parecido).or(contatos[:identifier].matches(parecido))
+      return [Contact.where(telefone.condicao).or(Contact.where(texto)).where_clause.ast.to_sql]
+    end
 
     nome_sql, *nome_valores = todas_as_palavras('contacts.name')
-    parecido = "%#{como_like(consulta)}%"
     ["(#{nome_sql}) OR contacts.email ILIKE ? OR contacts.identifier ILIKE ?", *nome_valores, parecido, parecido]
-  end
-
-  def condicao_numerica_do_contato
-    contatos = Contact.arel_table
-    parecido = "%#{como_like(consulta)}%"
-    texto = contatos[:name].matches(parecido).or(contatos[:identifier].matches(parecido))
-    Contact.where(telefone.condicao).or(Contact.where(texto)).where_clause.ast
   end
 
   # 0 = exato, 1 = começa com, 2 = contém (no telefone, SearchService::TelefoneDigitado#ordem). O texto digitado passa
