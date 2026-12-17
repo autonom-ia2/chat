@@ -159,6 +159,25 @@ RSpec.describe Autonomia::Agents::Contratados::VarreduraDaGarantiaJob, type: :jo
       expect(alvo.reload.concluida_em).to be_present
     end
 
+    it 'o boleto que chega depois de a equipe mandar os primeiros também abre a conversa', :aggregate_failures do
+      conversa.messages.incoming.update_all(created_at: 25.hours.ago) # rubocop:disable Rails/SkipsModelValidations
+      stub_documentos
+      alvo = emissao
+      varrer
+      expect(arquivos(privada: true).size).to eq(2)
+      conversa.reload.update!(status: :resolved)
+
+      segundo, primeiro = akad_fixture('boletos')
+      stub_documentos(boletos: [segundo.merge('urlBillet' => 'https://exemploakad.blob.core.windows.net/public/files/2.pdf'), primeiro])
+      travel_to agora + 5.minutes
+      varrer
+
+      expect(arquivos(privada: true).size).to eq(3)
+      expect(conversa.reload).to be_open
+      expect(notas.size).to eq(2)
+      expect(alvo.reload.concluida_em).to be_present
+    end
+
     it 'o que falhou no canal vai para a equipe, uma vez, e só então conclui', :aggregate_failures do
       alvo = emissao
       varrer
@@ -268,6 +287,42 @@ RSpec.describe Autonomia::Agents::Contratados::VarreduraDaGarantiaJob, type: :jo
     varrer
     expect(conversa.reload).to be_resolved
     expect(notas.size).to eq(1)
+  end
+
+  describe 'a passagem que não chega a uma pessoa' do
+    let!(:admin) { create(:user, account: account, role: :administrator) }
+    let(:avisos) { Notification.where(user: admin, notification_type: :conversation_handoff_request, primary_actor: conversa) }
+
+    it 'o banco falha na passagem: o administrador é avisado e a nota sai', :aggregate_failures do
+      alvo = emissao(tentada_em: 25.hours.ago)
+      allow_any_instance_of(Conversation).to receive(:bot_handoff!).and_raise(ActiveRecord::Deadlocked) # rubocop:disable RSpec/AnyInstance
+
+      varrer
+
+      expect(avisos.count).to eq(1)
+      expect(notas.size).to eq(1)
+      expect(alvo.reload.avisada_em).to be_present
+    end
+
+    it 'a regra entrega a outro agente de IA, sem ninguém à espera: o administrador é avisado' do
+      emissao(tentada_em: 25.hours.ago)
+      allow_any_instance_of(Conversation).to receive(:bot_handoff!).and_return(nil) # rubocop:disable RSpec/AnyInstance
+
+      varrer
+
+      expect(avisos.count).to eq(1)
+    end
+
+    it 'nem a passagem nem o aviso: sem nota, e a próxima rodada tenta de novo', :aggregate_failures do
+      alvo = emissao(tentada_em: 25.hours.ago)
+      allow(Autonomia::Agents::Voz::AvisoAEquipe).to receive(:avisar_administradores).and_raise(ActiveRecord::Deadlocked)
+      allow_any_instance_of(Conversation).to receive(:bot_handoff!).and_raise(ActiveRecord::Deadlocked) # rubocop:disable RSpec/AnyInstance
+
+      varrer
+
+      expect(notas).to be_empty
+      expect(alvo.reload.avisada_em).to be_nil
+    end
   end
 
   it 'um dia depois, com uma pessoa na conversa aberta: a nota sai e a conversa continua com ela', :aggregate_failures do

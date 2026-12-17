@@ -35,11 +35,13 @@ class Autonomia::Agents::Tools::Native::SeguroGarantia::EntregaDosDocumentos
 
   private
 
-  # A nota que falhou, sem ninguém ter avisado a equipe, segura a conclusão: a próxima passada tenta de novo.
+  # A nota que falhou, sem ninguém ter avisado a equipe, segura a conclusão: a próxima passada tenta de novo. Um aviso por conjunto de
+  # documentos: o boleto que chega depois de a equipe mandar os primeiros também precisa de alguém.
   def equipe_avisada?
-    return true unless @emissao.saidas.value?(:com_a_equipe)
+    com_a_equipe = @emissao.saidas.select { |_documento, estado| estado == :com_a_equipe }.keys
+    return true if com_a_equipe.empty?
 
-    SeguroGarantia::AvisoAEquipe.avisar(@conversa, 'documentos_com_a_equipe', @emissao.id)
+    SeguroGarantia::AvisoAEquipe.avisar(@conversa, 'documentos_com_a_equipe', [@emissao.id, *com_a_equipe.sort].join('-'))
   end
 
   def concluida?
