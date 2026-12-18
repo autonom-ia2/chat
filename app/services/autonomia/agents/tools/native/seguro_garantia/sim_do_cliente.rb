@@ -61,7 +61,7 @@ class Autonomia::Agents::Tools::Native::SeguroGarantia::SimDoCliente
   # (`SupostosNaEmissao#ja_perguntado?`), e a recusa de antes não volta a contar.
   def pergunta_depois_de(marco)
     depois = perguntas.where('messages.id > ?', marco['mensagem'].to_i)
-    depois.reorder(id: :desc).pick(:id) unless depois.exists?(status: :failed)
+    depois.reorder(id: :desc).pick(:id) unless recusada_depois_de?(marco)
   end
 
   # -> o que fica guardado na emissão: qual mensagem, ou qual ligação, e quando.
@@ -86,25 +86,51 @@ class Autonomia::Agents::Tools::Native::SeguroGarantia::SimDoCliente
     @delivery.origin_message_id.presence&.to_i
   end
 
+  # Qualquer mensagem da conversa que o canal recusou depois do marco, também a que a equipe reenviou pelo painel (que perde a marca do
+  # agente).
+  def recusada_depois_de?(marco)
+    @delivery.conversation.messages.where(message_type: :outgoing, private: false, status: :failed)
+             .exists?(['messages.id > ?', marco['mensagem'].to_i])
+  end
+
+  # A resposta é a fala do cliente que terminou depois da pergunta, pelo relógio da sessão (`fim_ms`, no Live): a transcrição chega fora
+  # de ordem, e o "sim" dito antes da pergunta pode ser gravado depois dela, e a resposta, antes. Sem esse relógio, vale a ordem.
   def respondeu_na_ligacao?(marco)
-    depois = falas.to_a.drop(marco['falas'].to_i)
-    pergunta = depois.index { |fala| pergunta_na_ligacao?(fala, marco) }
-    pergunta.present? && depois.drop(pergunta + 1).any? { |fala| fala['lado'] == 'cliente' }
+    return false if marco['em'].blank?
+
+    meta = meta_da_ligacao
+    depois = Array(meta[Waha::Ligacoes::Ia::Ligacao::FALAS]).drop(marco['falas'].to_i)
+    desde = [marco['em'].to_f, meta[Waha::Ligacoes::Ia::Ligacao::AUDIO_PERDIDO_ATE].to_f].max
+    indice = depois.index { |fala| pergunta_na_ligacao?(fala, desde) }
+    indice.present? && depois.each_with_index.any? { |fala, outro| resposta?(fala, outro, depois[indice], indice) }
+  end
+
+  def resposta?(fala, indice, pergunta, da_pergunta)
+    return false unless fala['lado'] == 'cliente'
+    return fala['fim_ms'].to_f > pergunta['fim_ms'].to_f if fala['fim_ms'] && pergunta['fim_ms']
+
+    indice > da_pergunta
   end
 
   # A fala é gravada quando acaba de ser transcrita, e a que já estava saindo na hora da recusa ("vou emitir, um instante") seria
-  # gravada depois do marco (#3988). A pergunta é a fala da agente que começou depois dele, fora da espera do sistema: a frase dita
-  # enquanto a ferramenta ou o backend ainda trabalha não é a pergunta. A fala sem `comecou` não conta.
-  def pergunta_na_ligacao?(fala, marco)
-    marco['em'].present? && fala['lado'] == 'agente' && !fala['espera'] && fala['comecou'].to_f > marco['em'].to_f
+  # gravada depois do marco (#3988). A pergunta é a fala da agente que começou depois dele e depois da última vez que o áudio se perdeu
+  # (`desde`), fora da espera do sistema (a frase dita enquanto a ferramenta ou o backend ainda trabalha não é a pergunta) e que o
+  # cliente não cortou falando por cima: o "pode emitir" dito por cima seria gravado depois dela. A fala sem `comecou` não conta.
+  def pergunta_na_ligacao?(fala, desde)
+    fala['lado'] == 'agente' && !fala['espera'] && !fala['cortada'] && fala['comecou'].to_f > desde
   end
 
   # As falas da ligação são gravadas de outro lugar enquanto ela corre (`Waha::Ligacoes::Ia::Ligacao#fala`): lidas do banco a cada vez.
   def falas
     return unless @delivery.na_ligacao? && @delivery.ligacao
 
-    meta = @delivery.ligacao.class.where(id: @delivery.ligacao.id).pick(:meta).to_h
-    Array(meta[Waha::Ligacoes::Ia::Ligacao::FALAS])
+    Array(meta_da_ligacao[Waha::Ligacoes::Ia::Ligacao::FALAS])
+  end
+
+  def meta_da_ligacao
+    return {} unless @delivery.ligacao
+
+    @delivery.ligacao.class.where(id: @delivery.ligacao.id).pick(:meta).to_h
   end
 
   # O que o agente respondeu, em texto ou só em áudio: sem a minuta, a apólice, os boletos e os cartões da ligação, que saem sozinhos.

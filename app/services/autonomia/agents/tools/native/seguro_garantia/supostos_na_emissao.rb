@@ -19,6 +19,11 @@ module Autonomia::Agents::Tools::Native::SeguroGarantia::SupostosNaEmissao
     params['supostos_confirmados'] == true && perguntados.present? && sim.respondeu_depois_de?(perguntados)
   end
 
+  # Conferido de novo antes e depois da proposta (`Emissao#ainda_quer?`): o canal pode recusar um bloco da pergunta só depois do "sim".
+  def supostos_caiu?
+    cotacao.cotacao.dig('garantia', 'supostos').present? && !confirmados?
+  end
+
   # Por texto, a pergunta já saiu e a resposta ainda vem: um marco novo, depois dela, recusaria o "sim" seguinte. Com a resposta já
   # lida, o marco anda: sem isso, a chamada repetida no mesmo turno, só trocando o parâmetro, emitiria. Na ligação, ele sempre anda: a
   # fala da agente que veio depois dele pode não ser a pergunta.

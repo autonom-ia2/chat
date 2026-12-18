@@ -351,9 +351,31 @@ describe Waha::Ligacoes::Ia::EventosDaVoz do
     chega({ 'type' => 'response.output_audio_transcript.done', 'item_id' => 'item_2', 'transcript' => 'Só um instante' })
     ponte.send(:tratar, :fala, 'cliente', 'Está')
 
-    expect(gravadas).to eq([['agente', 'Está certo?', 0, { comecou: 1_000.0 }],
-                            ['agente', 'Só um instante', 0, { comecou: 1_005.0, espera: true }],
+    expect(gravadas).to eq([['agente', 'Está certo?', 0, { fala: 'item_1', comecou: 1_000.0 }],
+                            ['agente', 'Só um instante', 0, { fala: 'item_2', comecou: 1_005.0, espera: true }],
                             ['cliente', 'Está', 0, {}]])
+  end
+
+  # #3988: o "pode emitir" dito por cima da pergunta não responde a ela.
+  it 'a fala cortada pelo cliente vai marcada: antes da transcrição, junto dela; depois, na fala já gravada' do
+    gravadas = []
+    ligacao = Object.new
+    ligacao.define_singleton_method(:fala) { |*dados| gravadas << dados }
+    ligacao.define_singleton_method(:fala_cortada) { |id| gravadas << [:cortada, id] }
+    ponte.instance_variable_set(:@ligacao, ligacao)
+    ponte.define_singleton_method(:fora_do_laco) { |&bloco| bloco.call }
+    allow(voz).to receive(:interrompeu)
+
+    ponte.send(:tratar, :falou, 'ab' * 960, 'item_1')
+    chega({ 'type' => 'input_audio_buffer.speech_started' })
+    chega({ 'type' => 'response.output_audio_transcript.done', 'item_id' => 'item_1', 'transcript' => 'Está certo?' })
+    ponte.send(:tratar, :falou, 'ab' * 960, 'item_2')
+    chega({ 'type' => 'response.output_audio_transcript.done', 'item_id' => 'item_2', 'transcript' => 'Usei o dia 20.' })
+    chega({ 'type' => 'input_audio_buffer.speech_started' })
+
+    expect(gravadas.first.last).to include(fala: 'item_1', cortada: true)
+    expect(gravadas.second.last).not_to have_key(:cortada)
+    expect(gravadas.last).to eq([:cortada, 'item_2'])
   end
 
   it 'a detecção de voz ouviu o cliente: a ponte guarda que ele falou, mesmo sem transcrição' do

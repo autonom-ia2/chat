@@ -33,6 +33,8 @@ require 'async'
 #
 # O uso: o Live cobra por segundo de sessão (UsoDoLive); o backend, por token (ApoioDoLive).
 class Waha::Ligacoes::Ia::MotorDeVoz::Live
+  include Waha::Ligacoes::Ia::MotorDeVoz::FalasDoLive
+
   Sessao = Autonomia::Agents::Voz::SessaoLive
   FalaContinua = Waha::Ligacoes::Ia::MotorDeVoz::FalaContinua
   ApoioDoLive = Waha::Ligacoes::Ia::MotorDeVoz::ApoioDoLive
@@ -180,7 +182,7 @@ class Waha::Ligacoes::Ia::MotorDeVoz::Live
     pcm, marco = @fala.passar(pcm)
     @tempo.agente_falou if marco == :comecou
     eventos = marco == :comecou ? cliente_calou + fala_do_cliente : []
-    eventos << [:falou, pcm, "live-#{@fala.numero}"] if pcm
+    eventos << [:falou, pcm, @fala.id] if pcm
     marco == :terminou ? eventos + fala_terminou : eventos
   end
 
@@ -199,6 +201,7 @@ class Waha::Ligacoes::Ia::MotorDeVoz::Live
 
   def texto_do_cliente(evento)
     @do_cliente << evento['delta'].to_s
+    @fim_do_cliente = [@fim_do_cliente.to_i, evento['end_ms']].max if evento['end_ms'].is_a?(Numeric)
     return [] if @tempo.atrasada?(evento['end_ms'])
 
     @despedida = nil
@@ -224,32 +227,21 @@ class Waha::Ligacoes::Ia::MotorDeVoz::Live
     [[:parou_de_falar]]
   end
 
-  def fala_do_cliente
-    fala_inteira('cliente', @do_cliente)
-  end
-
-  # A fala transcrita leva o id dos pedaços dela (`falou`): a Ponte sabe quando ela começou (EventosDaVoz#fala).
-  def fala_da_agente
-    fala_inteira('agente', @da_agente, "live-#{@fala.numero}")
-  end
-
-  def fala_inteira(lado, texto, id = nil)
-    return [] if texto.blank?
-
-    dita = texto.squish
-    texto.clear
-    [[:fala, lado, dita, id].compact]
-  end
-
   # O id da delegação (#3848): cada uma tem a sua, e as respostas do backend vêm com ele (`delegation_id`).
   def delegou(evento)
     @tempo.agente_delegou(evento['offset_ms'])
     @apoio.delegou
-    cliente_calou + [[:delegou, evento.dig('delegation', 'id')]]
+    cliente_calou + fala_do_cliente + [[:delegou, evento.dig('delegation', 'id')]]
   end
 
+  # A resposta final do backend, no meio de uma fala, fecha o que já foi dito e parte a fala (FalaContinua#partir).
   def do_apoio(evento)
-    @apoio.chegou(evento['event'].to_h, evento['delegation_id'])
+    eventos = @apoio.chegou(evento['event'].to_h, evento['delegation_id'])
+    return eventos unless eventos.assoc(:apoio_voltou) && @fala.falando?
+
+    dita = fala_da_agente
+    @fala.partir
+    eventos + dita
   end
 
   def errou(evento)

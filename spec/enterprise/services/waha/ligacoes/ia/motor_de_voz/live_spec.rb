@@ -150,7 +150,21 @@ describe Waha::Ligacoes::Ia::MotorDeVoz::Live do
     chega('session.output_transcript.delta', 'delta' => ' Oi,')
     chega('session.output_transcript.delta', 'delta' => ' Carla!')
 
-    expect(agente_fala_e_cala).to include([:fala, 'agente', 'Oi, Carla!', 'live-1'])
+    expect(agente_fala_e_cala).to include([:fala, 'agente', 'Oi, Carla!', 'live-1', { fim_ms: 100 }])
+  end
+
+  # #3988: o que a agente diz depois da resposta do backend é dito sabendo dela, mesmo emendado sem pausa na fala de antes.
+  it 'a resposta do backend no meio da fala parte a fala: o que vem depois tem outro id, nos pedaços e na transcrição' do
+    chega('session.delegation.created')
+    chega('session.output_transcript.delta', 'delta' => ' Só um instante.')
+    expect(audio(2000).last.last).to eq('live-1')
+    expect(do_apoio('response.completed', 'response' => { 'usage' => {} }).last)
+      .to eq([:fala, 'agente', 'Só um instante.', 'live-1', { fim_ms: 100 }])
+    chega('session.output_transcript.delta', 'delta' => ' Usei o início em 20/12. Está certo?')
+
+    expect(audio(2000).last.last).to eq('live-1.1')
+    expect(agente_fala_e_cala).to include([:fala, 'agente', 'Usei o início em 20/12. Está certo?', 'live-1.1', { fim_ms: 300 }])
+    expect(audio(2000).last.last).to eq('live-2')
   end
 
   it 'a transcrição do cliente é o sinal de que ele fala: começa a vez dele, sem cortar a fila da agente' do
@@ -172,10 +186,12 @@ describe Waha::Ligacoes::Ia::MotorDeVoz::Live do
     expect(audio(2000).first(3).map(&:first)).to eq(%i[parou_de_falar fala falou])
   end
 
-  it 'a delegação ao backend também encerra a fala do cliente, e a Ponte passa a esperar o backend (#3759)' do
+  # A fala do cliente é gravada antes da ferramenta que o backend pedir: a emissão lê nela o "sim" (#3988).
+  it 'a delegação ao backend também encerra e grava a fala do cliente, e a Ponte passa a esperar o backend (#3759)' do
     cliente_diz(' Vocês atendem sábado?')
 
-    expect(chega('session.delegation.created', 'delegation' => { 'id' => 'item_d1' })).to eq([[:parou_de_falar], [:delegou, 'item_d1']])
+    expect(chega('session.delegation.created', 'delegation' => { 'id' => 'item_d1' }))
+      .to eq([[:parou_de_falar], [:fala, 'cliente', 'Vocês atendem sábado?'], [:delegou, 'item_d1']])
   end
 
   it 'com a agente na vez, a transcrição do cliente sai como começo e fim juntos e não deixa a fala dele em aberto' do
@@ -195,7 +211,7 @@ describe Waha::Ligacoes::Ia::MotorDeVoz::Live do
 
     expect(cliente_diz_em(' sábado', 900)).to be_empty
     expect(cliente_diz_em(' espera', 1_300)).to eq([[:comecou_a_falar, :sem_cortar], [:parou_de_falar]])
-    expect(agente_fala_e_cala).to include([:fala, 'cliente', 'sábado espera'])
+    expect(agente_fala_e_cala).to include([:fala, 'cliente', 'sábado espera', nil, { fim_ms: 1_300 }])
   end
 
   it 'a transcrição atrasada não desarma a despedida que a agente já está dizendo' do
@@ -309,7 +325,7 @@ describe Waha::Ligacoes::Ia::MotorDeVoz::Live do
     chega('session.input_transcript.delta', 'delta' => ' Tchau')
     chega('session.output_transcript.delta', 'delta' => ' Até logo!')
 
-    expect(voz.fechar).to eq([[:fala, 'cliente', 'Tchau'], [:fala, 'agente', 'Até logo!', 'live-0']])
+    expect(voz.fechar).to eq([[:fala, 'cliente', 'Tchau'], [:fala, 'agente', 'Até logo!', 'live-0', { fim_ms: 0 }]])
     expect(tipos_enviados).to eq(['session.close'])
   end
 

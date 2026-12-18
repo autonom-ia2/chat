@@ -27,6 +27,8 @@ module Waha::Ligacoes::Ia::EventosDaVoz
                           'chega aqui no WhatsApp.'.freeze
   # A agente pediu para desligar sem ter falado nada: a despedida vem antes (a prova de 09/12 desligou calada).
   MENSAGEM_NO_LOG = 300
+  # As falas da agente com o começo guardado e a transcrição ainda por chegar.
+  MAX_FALAS_ABERTAS = 20
   DESPEDIDA = 'Agradeça ao cliente pelo nome e se despeça em uma frase. Não chame nenhuma ferramenta.'.freeze
 
   private
@@ -64,14 +66,30 @@ module Waha::Ligacoes::Ia::EventosDaVoz
   def falou(pcm, fala)
     @falou_na_resposta = true
     @agente_agiu_em = relogio
-    inicio_das_falas[fala] ||= { comecou: Time.current.to_f.round(3), espera: esperando_o_sistema? || nil }.compact
+    guardar_o_inicio(fala)
     @saida.acrescentar(pcm, fala)
   end
 
-  # O primeiro pedaço de cada fala da agente, pelo id que o motor dá a ela: quando chegou e se a agente esperava o sistema. Sai
-  # quando a fala chega transcrita (`fala`).
+  # O primeiro pedaço de cada fala da agente, pelo id que o motor dá a ela: quando chegou, se a agente esperava o sistema e, se o
+  # cliente falou por cima, que foi cortada. Sai quando a fala chega transcrita (`fala`); a que nunca chega não fica para sempre.
   def inicio_das_falas
     @inicio_das_falas ||= {}
+  end
+
+  def guardar_o_inicio(fala)
+    return if inicio_das_falas.key?(fala)
+
+    inicio_das_falas.shift if inicio_das_falas.size >= MAX_FALAS_ABERTAS
+    inicio_das_falas[fala] = { fala: fala, comecou: Time.current.to_f.round(3), espera: esperando_o_sistema? || nil }.compact
+  end
+
+  # A fala cortada pelo cliente não foi ouvida inteira, e não vale como a pergunta da emissão (#3988). Já transcrita, a marca vai
+  # para a fala gravada.
+  def marcar_cortada(fala)
+    return if fala.nil?
+    return inicio_das_falas[fala][:cortada] = true if inicio_das_falas.key?(fala)
+
+    fora_do_laco { @ligacao.fala_cortada(fala) }
   end
 
   # O motor de voz ouviu o cliente: o áudio dele chega (#3606 V6, "sem som" é nunca ter ouvido). `modo`: o motor em que
@@ -108,7 +126,11 @@ module Waha::Ligacoes::Ia::EventosDaVoz
     @perguntou_do_silencio = false
     @despedir = false
     @encerrar = false
-    para_a_voz { |voz| voz.interrompeu(*@saida.interromper) } if interrompe
+    return unless interrompe
+
+    cortada = @saida.interromper
+    marcar_cortada(cortada&.first)
+    para_a_voz { |voz| voz.interrompeu(*cortada) }
   end
 
   def respondeu(resposta)
@@ -193,13 +215,14 @@ module Waha::Ligacoes::Ia::EventosDaVoz
   # A fala transcrita do cliente também prova que a voz dele chegou (#3673): no GPT-Live, o pedaço que chega depois de a
   # agente tomar a vez não vira `comecou_a_falar`, para não desfazer o encerrar, mas a fala sai antes do fim da ligação.
   # `id`: o da fala da agente, o mesmo dos pedaços dela (`falou`).
-  def fala(lado, texto, id = nil)
+  # `tempo`: o fim da fala no relógio da sessão, quando o motor tem um (`fim_ms`, no Live).
+  def fala(lado, texto, id = nil, tempo = nil)
     return if texto.blank?
 
     @cliente_falou = true if lado == 'cliente'
     segundos = segundos_de_ligacao
-    inicio = inicio_das_falas.delete(id) if id
-    fora_do_laco { @ligacao.fala(lado, texto, segundos, inicio.to_h) }
+    inicio = (inicio_das_falas.delete(id) if id).to_h.merge(tempo.to_h)
+    fora_do_laco { @ligacao.fala(lado, texto, segundos, inicio) }
   end
 
   def custo(modelo, usage)

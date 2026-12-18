@@ -141,6 +141,7 @@ class Waha::Ligacoes::Ia::Ponte
       next repassar_ouvintes(dado) if dado.is_a?(Hash)
 
       volta = voltar_ao_motor
+      fora_do_laco { @ligacao.audio_perdido_ate(Time.current.to_f.round(3)) }
       # Só o motor dizendo que a ligação acabou é "o cliente desligou". Sem resposta dele, a agente desliga e avisa a
       # equipe: senão o registro ficaria "em andamento" esperando um aviso que pode não vir.
       return terminar(volta == :encerrada ? :cliente : :motor_sumiu) unless volta == true

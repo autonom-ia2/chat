@@ -376,6 +376,32 @@ RSpec.describe Autonomia::Agents::Tools::Native::EmitirSeguroGarantia do
       expect(emitir(supostos_confirmados: true)).to include('situacao' => 'emitida')
     end
 
+    it 'a pergunta que o canal recusa só durante a proposta à Akad não emite: a pergunta volta', :aggregate_failures do
+      pedidos = stub_akad
+      minuta_na_conversa(suposta)
+      expect(emitir).to eq(texto_dos_supostos)
+      pergunta = agente_pergunta
+      metodo, caminho = AkadGarantia::ROTAS[:proposta]
+      stub_request(metodo, "#{AkadGarantia::API}#{caminho}").to_return do
+        pergunta.update!(status: :failed)
+        { status: 200, body: akad_fixture('cotacao').to_json }
+      end
+
+      expect(emitir(supostos_confirmados: true)).to eq(texto_dos_supostos)
+      expect(pedidos[:emissao]).not_to have_been_requested
+    end
+
+    it 'o bloco que a equipe reenviou pelo painel e o canal recusou de novo também anula a pergunta' do
+      stub_akad
+      minuta_na_conversa(suposta)
+      expect(emitir).to eq(texto_dos_supostos)
+      create(:message, account: account, inbox: conversa.inbox, conversation: conversa, message_type: :outgoing, status: :failed,
+                       content: 'Usei o início em 20/12/2026.', sender: create(:agent_bot, account: account))
+      agente_pergunta(content: 'Está certo?')
+
+      expect(emitir(supostos_confirmados: true)).to eq(texto_dos_supostos)
+    end
+
     it 'recusada, a chamada repetida no mesmo turno só com o parâmetro trocado não emite', :aggregate_failures do
       stub_akad
       minuta_na_conversa(suposta)
@@ -461,13 +487,50 @@ RSpec.describe Autonomia::Agents::Tools::Native::EmitirSeguroGarantia do
       recusa = perguntado_em
       falas = [fala.call('agente', 'Vou emitir, um instante', 'comecou' => recusa - 2), fala.call('cliente', 'Tá'),
                fala.call('agente', 'Só mais um instante', 'comecou' => recusa + 1, 'espera' => true), fala.call('cliente', 'Tá bom'),
-               fala.call('agente', 'Uma fala de antes desta versão'), fala.call('cliente', 'Pode')]
+               fala.call('agente', 'Uma fala de antes desta versão'), fala.call('cliente', 'Pode'),
+               fala.call('agente', 'Está certo?', 'comecou' => recusa + 2, 'cortada' => true), fala.call('cliente', 'Pode emitir')]
       ligacao.update!(meta: { 'falas_ao_vivo' => falas })
       expect(emitir(turno: turno, supostos_confirmados: true)).to eq(texto_dos_supostos)
 
       pergunta = fala.call('agente', 'Usei o início em 20/12. Está certo?', 'comecou' => perguntado_em + 1)
       ligacao.update!(meta: { 'falas_ao_vivo' => falas + [pergunta, fala.call('cliente', 'Está')] })
       expect(emitir(turno: turno, supostos_confirmados: true)).to include('situacao' => 'emitida')
+    end
+
+    # #3988: no Live, a transcrição chega fora de ordem; o fim de cada fala no relógio da sessão (`fim_ms`) diz quem veio antes.
+    it 'na ligação pelo Live, a resposta é a fala que terminou depois da pergunta, em qualquer ordem de gravação', :aggregate_failures do
+      stub_akad
+      minuta_na_conversa(suposta)
+      fala = ->(lado, texto, inicio = {}) { { 'lado' => lado, 'texto' => texto, **inicio } }
+      ligacao = create(:call, conversation: conversa, status: 'in_progress', meta: { 'falas_ao_vivo' => [] })
+      turno = Autonomia::Agents::Tools::Delivery.new(conversation: conversa, agent_inbox: nil)
+      turno.na_ligacao!(ligacao)
+
+      expect(emitir(turno: turno, supostos_confirmados: true)).to eq(texto_dos_supostos)
+      pergunta = fala.call('agente', 'Usei o início em 20/12. Está certo?', 'comecou' => perguntado_em + 1, 'fim_ms' => 50_000)
+      # O "sim" dito antes da pergunta, transcrito depois dela.
+      antes = [pergunta, fala.call('cliente', 'Sim', 'fim_ms' => 47_000)]
+      ligacao.update!(meta: { 'falas_ao_vivo' => antes })
+      expect(emitir(turno: turno, supostos_confirmados: true)).to eq(texto_dos_supostos)
+
+      # A resposta, gravada antes da pergunta que terminou de transcrever depois.
+      refeita = pergunta.merge('comecou' => perguntado_em + 1, 'fim_ms' => 60_000)
+      ligacao.update!(meta: { 'falas_ao_vivo' => antes + [fala.call('cliente', 'Está', 'fim_ms' => 62_000), refeita] })
+      expect(emitir(turno: turno, supostos_confirmados: true)).to include('situacao' => 'emitida')
+    end
+
+    it 'na ligação, a pergunta dita enquanto o áudio se perdeu na volta do motor não vale' do
+      stub_akad
+      minuta_na_conversa(suposta)
+      ligacao = create(:call, conversation: conversa, status: 'in_progress', meta: { 'falas_ao_vivo' => [] })
+      turno = Autonomia::Agents::Tools::Delivery.new(conversation: conversa, agent_inbox: nil)
+      turno.na_ligacao!(ligacao)
+
+      expect(emitir(turno: turno, supostos_confirmados: true)).to eq(texto_dos_supostos)
+      falas = [{ 'lado' => 'agente', 'texto' => 'Usei o dia 20. Está certo?', 'comecou' => perguntado_em + 1 },
+               { 'lado' => 'cliente', 'texto' => 'Sim' }]
+      ligacao.update!(meta: { 'falas_ao_vivo' => falas, 'audio_perdido_ate' => perguntado_em + 3 })
+      expect(emitir(turno: turno, supostos_confirmados: true)).to eq(texto_dos_supostos)
     end
 
     it 'vencida, responde que venceu, sem perguntar antes' do

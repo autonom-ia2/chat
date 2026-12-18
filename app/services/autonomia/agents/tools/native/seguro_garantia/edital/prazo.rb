@@ -64,7 +64,7 @@ class Autonomia::Agents::Tools::Native::SeguroGarantia::Edital::Prazo
   def respondido?(campo)
     return @do_cliente['fim'].present? || (@do_cliente['inicio'].present? && do_prazo.present?) if campo == 'fim'
 
-    @do_cliente[RESPONDEM.fetch(campo)].present?
+    RESPONDEM.key?(campo) && @do_cliente[RESPONDEM[campo]].present?
   end
 
   # Com prazos do contrato que não se comparam, só o fim que o cliente disser mostra se a garantia cobre o contrato.
