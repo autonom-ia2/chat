@@ -1,11 +1,12 @@
 pt_BR:
   arquivo_do_privado:
     download: "Baixar o arquivo"
-    where: "Ele fica na pasta Downloads do celular. No iPhone, abra o app Arquivos e toque em Downloads."
     view: "Só ver, sem baixar"
+    big: "Arquivo grande. No 4G pode demorar um pouco; se puder, use o Wi-Fi."
+    where: "Quando baixar, toque em “Abrir” no aviso que aparece. Para achar depois: no iPhone, app Arquivos › Downloads. No Android, app Arquivos ou Meus arquivos › Downloads."
     help_title: "Tocou e não baixou?"
-    help_menu: "Toque nos três pontinhos (⋯) no alto da tela."
-    help_browser: "Escolha abrir no navegador (Safari ou Chrome)."
+    help_menu: "Toque nos três pontinhos no canto de cima, à direita (⋯ ou ⋮)."
+    help_browser: "Toque na opção que abre no Safari, no Chrome ou no navegador."
     help_again: "Na página que abrir, toque em “Baixar o arquivo” de novo."
     gone_title: "Este arquivo não está mais aqui"
-    gone_hint: "Quem mandou trocou ou tirou o arquivo. Responda a mensagem no direct e peça de novo."
+    gone_hint: "Quem mandou trocou ou tirou este arquivo. Volte para a conversa e peça de novo."

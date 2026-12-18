@@ -1,4 +1,4 @@
-# Arquivo do privado (#4001): a página que o botão "Abrir o arquivo" do Cuidar dos comentários abre.
+# Arquivo do privado (#4001): a página que o botão "Baixar o arquivo" do Cuidar dos comentários abre.
 #
 # O navegador de dentro do Instagram e do Messenger mostra o PDF, mas não deixa guardar. Aqui a pessoa vê o nome, baixa
 # com um toque (o arquivo vai como anexo) e, se o navegador de dentro não baixar, tem o passo para abrir no navegador do

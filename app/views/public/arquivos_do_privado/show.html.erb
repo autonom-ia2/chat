@@ -15,10 +15,13 @@
       <p><%= number_to_human_size(@blob.byte_size) %></p>
     </div>
     <a class="acao baixar" href="<%= rails_blob_url(@blob, disposition: 'attachment') %>"><%= t('arquivo_do_privado.download') %></a>
-    <p><%= t('arquivo_do_privado.where') %></p>
+    <% if @blob.byte_size > 20.megabytes %>
+      <p><%= t('arquivo_do_privado.big') %></p>
+    <% end %>
     <% if ActiveStorage.content_types_allowed_inline.include?(@blob.content_type) %>
       <a class="acao ver" href="<%= rails_blob_url(@blob) %>"><%= t('arquivo_do_privado.view') %></a>
     <% end %>
+    <p><%= t('arquivo_do_privado.where') %></p>
     <section class="ajuda">
       <h2><%= t('arquivo_do_privado.help_title') %></h2>
       <ol>

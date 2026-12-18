@@ -1,6 +1,6 @@
 require 'rails_helper'
 
-# Arquivo do privado (#4001): a página que o botão "Abrir o arquivo" do Cuidar dos comentários abre, para baixar fora do
+# Arquivo do privado (#4001): a página que o botão "Baixar o arquivo" do Cuidar dos comentários abre, para baixar fora do
 # navegador de dentro do Instagram.
 RSpec.describe 'Public arquivo do privado', type: :request do
   def blob(nome, tipo)
