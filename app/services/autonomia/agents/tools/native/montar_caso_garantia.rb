@@ -40,13 +40,18 @@ class Autonomia::Agents::Tools::Native::MontarCasoGarantia < Autonomia::Agents::
   PARAMETROS = [
     { 'name' => 'caso', 'type' => 'string', 'required' => true, 'enum' => Caso::CASOS,
       'description' => 'Que garantia é. judicial_civel e judicial_fiscal: a garantia num processo cível ou fiscal; execucao_trabalhista: ' \
-                       'a da execução na Justiça do Trabalho (o recurso trabalhista você cota). outra: nenhuma das anteriores.' },
+                       'a da execução na Justiça do Trabalho (o recurso trabalhista você cota). contrato_em_andamento: a do contrato que ' \
+                       'começou há mais de dois meses, quando a leitura ou a cotação avisam. outra: nenhuma das anteriores.' },
     { 'name' => 'quem_fala', 'type' => 'string', 'required' => false, 'enum' => Caso::QUEM_FALA,
       'description' => 'Quem está na conversa: a própria empresa, ou quem cuida dela.' },
-    { 'name' => 'empresa', 'type' => 'string', 'required' => false, 'description' => 'O nome da empresa que precisa da garantia.' },
+    { 'name' => 'empresa', 'type' => 'string', 'required' => false,
+      'description' => 'O nome da empresa que precisa da garantia, só quando nenhum documento lido traz a empresa ou o cliente disse ' \
+                       'que é outra. Escrito de outro jeito, o mesmo nome sai duas vezes na nota.' },
     { 'name' => 'cnpj_da_empresa', 'type' => 'string', 'required' => false, 'description' => 'O CNPJ dela, como o cliente disse.' },
     { 'name' => 'quem_pede', 'type' => 'string', 'required' => false,
-      'description' => 'Quem exige a garantia: o órgão, a empresa contratante, o juízo ou a parte do processo.' },
+      'description' => 'Quem exige a garantia (o órgão, a empresa contratante, o juízo ou a parte do processo), só quando nenhum ' \
+                       'documento lido traz quem pede ou o cliente disse que é outro. Escrito de outro jeito, o mesmo nome sai duas vezes ' \
+                       'na nota.' },
     { 'name' => 'cnpj_de_quem_pede', 'type' => 'string', 'required' => false, 'description' => 'O CNPJ de quem exige, se o cliente disse.' },
     { 'name' => 'valor', 'type' => 'number', 'required' => false,
       'description' => 'Quanto a garantia precisa cobrir, em reais, se o cliente disse. O que está nos documentos lidos não precisa vir aqui.' },
@@ -99,9 +104,10 @@ class Autonomia::Agents::Tools::Native::MontarCasoGarantia < Autonomia::Agents::
 
     def description
       'Para a garantia que você não cota (aditivo de contrato que já tem garantia, adiantamento, manutenção, adicional, Justiça cível, ' \
-        'fiscal ou execução trabalhista, consórcio, imóvel na planta ou outra): diz o próximo dado a pedir, um por vez, e, com o caso ' \
-        'completo, deixa para a equipe uma nota com os documentos, os números, as partes, os valores, os prazos e o que falta. Lê ' \
-        'sozinha os PDFs e Words que já passaram por ler_edital_garantia. Chame de novo a cada dado ou documento novo.'
+        'fiscal ou execução trabalhista, consórcio, imóvel na planta, contrato que começou há mais de dois meses ou outra): diz o ' \
+        'próximo dado a pedir, um por vez, e, com o caso completo, deixa para a equipe uma nota com os documentos, os números, as ' \
+        'partes, os valores, os prazos e o que falta. Lê sozinha os PDFs e Words que já passaram por ler_edital_garantia. Chame de ' \
+        'novo a cada dado ou documento novo.'
     end
 
     def params

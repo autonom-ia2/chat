@@ -403,7 +403,7 @@ RSpec.describe Autonomia::Agents::Tools::Native::LerEditalGarantia do
     # #3991: contrato assinado há meses é com a equipe, e o agente diz isso logo.
     it 'o contrato que começou há mais de dois meses avisa na frente; o início certo, dito pelo cliente, tira o aviso', :aggregate_failures do
       travel_to Time.zone.local(2026, 12, 16, 12)
-      aviso = format(described_class::Edital::Prazo::JA_COMECOU, inicio: '31/01/2026')
+      aviso = format(described_class::Edital::Prazo::JA_COMECOU, inicio: '31/01/2026', inicio_iso: '2026-01-31')
 
       expect(ler_o_contrato['observacao']).to eq(aviso)
       expect(ler(inicio_do_contrato: '2026-12-20')).not_to have_key('observacao')

@@ -71,6 +71,16 @@ RSpec.describe Autonomia::Agents::Contratados::Instrucao do
                            'aqui é só para empresa')
   end
 
+  # #3998: o contrato começado vai com o caso montado, a empresa do documento é confirmada antes de cotar, e depois de passar o agente
+  # para de pedir dados.
+  it 'monta o caso do contrato começado, confirma a empresa do documento e para depois de passar', :aggregate_failures do
+    expect(texto).to include('o `caso` é `contrato_em_andamento`', '**O CNPJ veio do documento, não dele**', 'antes de conferir e cotar',
+                             '**Depois de passar, pare.**', 'Nunca pergunte nada só para completar a passagem')
+    expect(texto).not_to include('Não é caso de `montar_caso_garantia`: a leitura')
+    expect(voz).to include('O CNPJ veio só do documento', 'o backend monta o caso para a equipe (seção 8)',
+                           '**Depois de chamar a equipe, pare:**')
+  end
+
   it 'limite e motivo da análise nunca são ditos', :aggregate_failures do
     expect(texto).to include('Nunca diga o número do limite', 'Nunca diga "negada", "recusada", "sem crédito" ou "sem limite"')
     expect(voz).to include('Nunca diga o número do limite', 'Nunca diga "negada", "recusada", "sem crédito" nem o motivo')
