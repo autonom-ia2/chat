@@ -43,6 +43,9 @@ module Autonomia
             end
           end
 
+          # O texto devolvido é só uma parte do Word (#3991): o XML quebrou no meio, ou a leitura parou no teto.
+          def parcial? = @cortado.present?
+
           private
 
           # #1431 (PR 2a) — com a flag, os blocos pela estrutura do Word (DocxBlocos) saem na mesma leitura do texto, e o

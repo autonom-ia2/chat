@@ -43,6 +43,7 @@ module AkadGarantia
   # Integer, só o status. -> os pedidos, pelo nome da rota.
   def stub_akad(ordem: [], **respostas)
     stub_request(:get, PDF_DA_MINUTA).to_return(status: 200, body: '%PDF-1.7 teste')
+    stub_empresas_privadas
     stub_orgao
     ROTAS.to_h do |nome, (metodo, caminho)|
       resposta = respostas.fetch(nome) { resposta_padrao(nome) }
@@ -61,6 +62,15 @@ module AkadGarantia
     when :proposta then akad_fixture('cotacao')
     else akad_fixture(nome)
     end
+  end
+
+  # #3991: a ferramenta confere se o CNPJ dado como o da empresa é de um órgão. Qualquer outro CNPJ é de empresa privada; o do órgão
+  # (`stub_orgao`), declarado depois, vale mais.
+  def stub_empresas_privadas
+    dados = { razao_social: 'CONSTRUTORA EXEMPLO LTDA', codigo_natureza_juridica: 2062, descricao_tipo_de_logradouro: 'RUA', logradouro: 'UM',
+              numero: '1', bairro: 'CENTRO', cep: 1_000_000, municipio: 'VALE SERENO', uf: 'SP' }
+    stub_request(:get, ->(uri) { uri.host == 'brasilapi.com.br' && uri.path.start_with?('/api/cnpj/v1/') })
+      .to_return(status: 200, body: dados.to_json, headers: { 'Content-Type' => 'application/json' })
   end
 
   def stub_orgao(status: 200, **troca)

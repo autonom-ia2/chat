@@ -74,7 +74,9 @@ class Autonomia::Agents::Tools::Native::EmitirSeguroGarantia < Autonomia::Agents
                         .find { |vigente| vigente.cotacao['numero'].to_s == params['numero_da_minuta'].to_s.strip }
   end
 
+  # Aviso do sistema (o lembrete de vencimento, #3991) nunca vira emissão, como a proposta da viagem: nada vai à Akad.
   def recusa_dos_dados
+    return recusar('emissao_turno_de_evento', TEXTO_TURNO_DE_EVENTO) if delivery.try(:turno_de_evento?)
     return recusar('emissao_sem_confirmacao', TEXTO_SEM_SIM) unless params['resumo_confirmado'] == true
     return recusar('emissao_sem_confirmacao', TEXTO_OUTRO_VALOR) unless mesmo_valor?
 

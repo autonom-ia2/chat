@@ -1,35 +1,39 @@
-# O PDF QUE O CLIENTE MANDOU E O TURNO NÃO LEU (#3967): escaneado, acima do limite do turno ou além dos primeiros da mensagem; e o
-# arquivo que ninguém abre aqui, como o contrato em Word (#3984), que o agente pede em PDF. Sem isto, o arquivo sem legenda não aparece
-# para o agente de texto, que segue como se nada tivesse chegado. Só para o contratado que tem a ferramenta que lê o documento inteiro;
-# os outros continuam como eram.
+# O DOCUMENTO QUE O CLIENTE MANDOU E O TURNO NÃO LEU INTEIRO (#3967): o PDF ou o Word (#3991) escaneado, acima do limite do turno ou
+# além dos primeiros da mensagem. Só para o contratado que tem a ferramenta que lê o documento inteiro: o aviso manda chamá-la, no
+# lugar do aviso comum do turno (`Operate::MessageMedia::AVISOS`), que pede o arquivo de novo ao cliente. O arquivo que nem a
+# ferramenta abre (o Word antigo, o compactado) fica com o aviso comum, que todo agente recebe. Os outros agentes continuam como eram.
 module Autonomia::Agents::Contratados::PdfSemLeitura
+  Arquivo = Autonomia::Agents::Tools::Native::SeguroGarantia::Edital::Arquivo
+  ArquivoDoWord = Autonomia::Agents::Tools::Native::SeguroGarantia::Edital::ArquivoDoWord
+
   FERRAMENTA = 'ler_edital_garantia'.freeze
-  AVISO = "(O cliente mandou este PDF, e ele não abriu aqui. Leia agora com #{FERRAMENTA}.)".freeze
-  AVISO_DE_OUTRO = '(O cliente mandou este arquivo, e só PDF e foto abrem aqui. Peça o mesmo documento em PDF.)'.freeze
+  AVISO = "(O cliente mandou este documento, e ele não abriu inteiro aqui. Leia agora com #{FERRAMENTA}.)".freeze
   MAX = 5
 
   module_function
 
-  # -> o resultado da mídia do turno com os arquivos que faltaram, ou como veio.
+  # -> o resultado da mídia do turno com os documentos que faltaram, ou como veio.
   def completar(resultado, agent:, messages:)
     return resultado unless ::Autonomia::Agents::Contratados.modelo(agent).to_h[:ferramentas_nativas].to_a.include?(FERRAMENTA)
 
     avisos = faltam(resultado, messages).map { |blob| aviso(blob) }
     return resultado if avisos.empty?
 
+    cobertos = avisos.pluck(:checksum)
+    comuns = resultado.documents.reject { |doc| doc[:aviso] && cobertos.include?(doc[:checksum]) }
     ::Autonomia::Agents::Operate::MessageMedia::Result.new(images: resultado.images, transcripts: resultado.transcripts,
-                                                           documents: resultado.documents + avisos)
+                                                           documents: comuns + avisos)
   end
 
   def aviso(blob)
-    { name: blob.filename.to_s, text: pdf?(blob) ? AVISO : AVISO_DE_OUTRO, checksum: blob.checksum }
+    { name: blob.filename.to_s, text: AVISO, checksum: blob.checksum, aviso: true }
   end
 
-  # Os PDFs primeiro: cinco planilhas não podem esconder o contrato.
+  # Os documentos que a ferramenta lê e o turno não leu: o aviso comum do turno não conta como lido; o deste módulo, sim.
   def faltam(resultado, messages)
-    lidos = resultado.documents.pluck(:checksum)
-    faltando = arquivos(messages).reject { |blob| lidos.include?(blob.checksum) }.uniq(&:checksum)
-    faltando.partition { |blob| pdf?(blob) }.flatten(1).first(MAX)
+    lidos = resultado.documents.reject { |doc| doc[:aviso] && doc[:text] != AVISO }.pluck(:checksum)
+    arquivos(messages).select { |blob| da_ferramenta?(blob) }.reject { |blob| lidos.include?(blob.checksum) }
+                      .uniq(&:checksum).first(MAX)
   end
 
   # Foto, áudio e vídeo têm leitor próprio. A mensagem que o cliente apagou guarda o anexo, e a ferramenta não o lê.
@@ -40,8 +44,7 @@ module Autonomia::Agents::Contratados::PdfSemLeitura
   end
 
   # O mesmo critério da ferramenta que lê.
-  def pdf?(blob)
-    blob.content_type.to_s.downcase.start_with?(Autonomia::Agents::Tools::Native::SeguroGarantia::Edital::Arquivo::TIPO) ||
-      blob.filename.to_s.downcase.end_with?('.pdf')
+  def da_ferramenta?(blob)
+    Arquivo.do_tipo?(blob) || ArquivoDoWord.do_tipo?(blob)
   end
 end

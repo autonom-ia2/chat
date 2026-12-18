@@ -16,6 +16,7 @@ module Autonomia
           def extract
             raw = download_bytes.to_s.force_encoding('UTF-8')
             data = JSON.parse(raw)
+            @gerado = 0
             # #1431 (PR 2a) — com a flag, os blocos pelas chaves (JsonBlocos); o texto é o de antes.
             texto = lines(data).reject(&:empty?).join("\n")
             # #3540 — o texto para em MAX_CARACTERES; cortado, os blocos (do JSON inteiro) passariam do teto, e o corte vai
@@ -29,8 +30,12 @@ module Autonomia
 
           private
 
-          # Array<String>: uma linha por ENTRADA (objeto) ou por escalar de topo.
+          # Array<String>: uma linha por ENTRADA (objeto) ou por escalar de topo. Para de gerar quando o texto já passou do
+          # teto (#3991): o nome da chave se repete em cada item da lista, e um JSON pequeno com uma chave longa e uma lista
+          # grande viraria gigabytes antes do corte. O que passa do teto o corte jogaria fora; o texto lido é o mesmo.
           def lines(node, label = nil)
+            return [] if @gerado.to_i > MAX_CARACTERES
+
             case node
             when Hash then hash_lines(node, label)
             when Array then array_lines(node, label)
@@ -57,7 +62,9 @@ module Autonomia
           end
 
           def prefixed(label, text)
-            label.to_s.empty? ? text : "#{label}: #{text}"
+            linha = label.to_s.empty? ? text : "#{label}: #{text}"
+            @gerado = @gerado.to_i + linha.length + 1 unless linha.empty?
+            linha
           end
 
           def scalar?(value)

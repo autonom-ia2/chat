@@ -17,6 +17,9 @@ module Autonomia
           # próprio (MAX_EXTRAIDO_BYTES), contra a foto-bomba (um zip pequeno com uma "foto" de centenas de MB).
           MAX_DECOMPRESSED_BYTES = 50_000_000
           MAX_EXTRAIDO_BYTES = 200_000_000
+          # A grade de uma aba (linhas × colunas, da primeira à última célula): 10 milhões passa de qualquer planilha que
+          # caiba no teto de caracteres.
+          MAX_CELULAS = 10_000_000
           LIDOS_PELO_ROO = %w[.xml .rels].freeze
           FOTOS_DO_ROO = 'media/image'.freeze
           FORMATO_DA_DATA = '%d/%m/%Y'.freeze
@@ -64,12 +67,17 @@ module Autonomia
             ["## #{sheet}", *rows]
           end
 
+          # Uma linha por vez, e a grade conferida antes (#3991): o Roo monta cada linha da primeira à última coluna, e a
+          # planilha de poucos KB com uma célula em A1 e outra em XFD1048576 seriam bilhões de células.
           def rows_for(book, sheet)
             aba = book.sheet(sheet)
             return [] if aba.last_row.nil?
 
-            aba.to_a.filter_map do |row|
-              cells = row.map { |cell| cell.to_s.strip }.reject(&:empty?)
+            area = (aba.last_row - aba.first_row + 1) * (aba.last_column - aba.first_column + 1)
+            raise ExtractionError, 'xlsx_too_large' if area > MAX_CELULAS
+
+            (aba.first_row..aba.last_row).filter_map do |numero|
+              cells = aba.row(numero).map { |cell| cell.to_s.strip }.reject(&:empty?)
               cells.join(' | ') if cells.any?
             end
           end

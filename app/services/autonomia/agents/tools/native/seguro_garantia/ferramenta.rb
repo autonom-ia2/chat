@@ -3,6 +3,10 @@
 module Autonomia::Agents::Tools::Native::SeguroGarantia::Ferramenta
   SeguroGarantia = Autonomia::Agents::Tools::Native::SeguroGarantia
   TURNO_SUPERADO = 'O cliente escreveu de novo enquanto isto rodava. Nada foi feito. Não responda por este turno.'.freeze
+  TEXTO_DA_TROCA = 'O CNPJ mandado como o da empresa que contrata a garantia é de um órgão público (%<nome>s), que costuma ser quem ' \
+                   'pede a garantia. Nada foi feito. Diga ao cliente em uma frase que esse CNPJ parece ser de quem pede, e peça o CNPJ ' \
+                   'da empresa dele (ou do cliente dele). Ele confirma que é esse mesmo: passe a conversa para a equipe.'.freeze
+  CNPJ = 14
 
   private
 
@@ -25,6 +29,15 @@ module Autonomia::Agents::Tools::Native::SeguroGarantia::Ferramenta
 
   def empresa(cnpj)
     @empresa ||= SeguroGarantia::EmpresaDaGarantia.new(cliente: cliente, acesso: agent.acesso_da_seguradora, cnpj: cnpj)
+  end
+
+  # O CNPJ de quem pede no lugar do da empresa (#3991): a seguradora cadastraria o órgão como quem contrata. Antes de contar a empresa
+  # da conversa e antes de ir à seguradora.
+  def recusa_da_troca(cnpj)
+    return if cnpj.to_s.length != CNPJ
+
+    orgao = SeguroGarantia::QuemPede.orgao_publico(agent: agent, cnpj: cnpj)
+    recusar('cnpj_de_quem_pede', format(TEXTO_DA_TROCA, nome: orgao)) if orgao
   end
 
   def fuso

@@ -10,7 +10,8 @@ require 'rails_helper'
 #     texto que o modelo devolveu; a entrega do comparativo do seguro viagem (#3211) e a do voucher (#3246), o PDF sem legenda;
 #     a entrega da cotação de auto (#3273), o PDF da Justos sem legenda; a entrega da
 #     minuta do seguro garantia (#3967), o PDF da Akad sem legenda, e a da apólice e dos
-#     boletos, também. Um décimo ponto, ou um desses mudando o que grava,
+#     boletos, também; o lembrete de vencimento da garantia (#3991), só o modelo aprovado pela Meta, fora da janela
+#     (dentro dela quem fala é o turno de evento). Um 11º ponto, ou um desses mudando o que grava,
 #     reprova aqui: é assim que a frase pronta voltaria.
 #   - DINÂMICA: os caminhos reais do motor (começo, recusa, conclusão, falha, prazo, varredor, a execução que
 #     atravessou o deploy com as frases do especialista nos argumentos) rodam, e toda mensagem pública do bot na
@@ -52,7 +53,7 @@ RSpec.describe 'Fluxo assíncrono sem texto pronto' do # rubocop:disable RSpec/D
       parametros.arguments.arguments.select { |arg| arg.respond_to?(:elements) }.flat_map(&:elements)
     end
 
-    it 'so nove arquivos do fluxo criam mensagem' do
+    it 'so dez arquivos do fluxo criam mensagem' do
       criam = arquivos_do_fluxo.select { |caminho| criadores.any? { |criador| File.read(Rails.root.join(caminho)).include?(criador) } }
 
       expect(criam).to contain_exactly('app/services/autonomia/agents/tools/async_publisher.rb',
@@ -63,7 +64,8 @@ RSpec.describe 'Fluxo assíncrono sem texto pronto' do # rubocop:disable RSpec/D
                                        'app/services/autonomia/agents/tools/native/seguro_viagem/entrega_do_voucher.rb',
                                        'app/services/autonomia/agents/tools/native/seguro_auto/entrega_da_cotacao.rb',
                                        'app/services/autonomia/agents/tools/native/seguro_garantia/entrega_da_minuta.rb',
-                                       'app/services/autonomia/agents/tools/native/seguro_garantia/entrega_dos_documentos.rb')
+                                       'app/services/autonomia/agents/tools/native/seguro_garantia/entrega_dos_documentos.rb',
+                                       'app/services/autonomia/agents/tools/native/seguro_garantia/lembrete_de_vencimento.rb')
     end
 
     it 'o publicador so cria anexo, sem texto' do
@@ -111,6 +113,23 @@ RSpec.describe 'Fluxo assíncrono sem texto pronto' do # rubocop:disable RSpec/D
 
       expect(parametro(chamada, :content)).to eq('nil')
       expect(parametro(chamada, :attachments)).to eq('[blob.signed_id]')
+    end
+
+    # #3991: o texto do lembrete é o corpo do modelo que a Meta aprovou; o envio leva o modelo (`template_params`).
+    it 'o lembrete de vencimento so cria o modelo aprovado' do
+      arvore = Prism.parse_file(Rails.root.join('app/services/autonomia/agents/tools/native/seguro_garantia/lembrete_de_vencimento.rb').to_s).value
+      nos = []
+      visitar = lambda do |no|
+        nos << no
+        no.compact_child_nodes.each { |filho| visitar.call(filho) }
+      end
+      visitar.call(arvore)
+      chamada = nos.select { |no| no.is_a?(Prism::CallNode) && no.name == :new && no.receiver&.slice == 'Autonomia::LiteralMessageBuilder' }.sole
+      escrita = nos.find { |no| no.is_a?(Prism::LocalVariableWriteNode) && no.name == :params }
+      params = escrita.value.elements.to_h { |par| [par.key.unescaped, par.value.slice] }
+
+      expect(chamada.arguments.slice).to include('literal_template_params: true')
+      expect(params).to include('template_params' => 'template_params', 'message_type' => "'outgoing'")
     end
 
     it 'o aviso ao atendente so cria nota privada' do

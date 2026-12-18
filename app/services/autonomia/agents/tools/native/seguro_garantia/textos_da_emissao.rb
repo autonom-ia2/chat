@@ -2,6 +2,8 @@
 module Autonomia::Agents::Tools::Native::SeguroGarantia::TextosDaEmissao
   TEXTO_SEM_COTACAO = 'Não há cotação com esse número de minuta nesta conversa, ou já existe uma mais nova desta garantia. Use o ' \
                       'numero_da_minuta da última cotação. Se não houver, cote primeiro.'.freeze
+  TEXTO_TURNO_DE_EVENTO = 'Nada foi emitido. Este turno é um aviso do sistema, não um pedido do cliente: não emita agora. Se o ' \
+                          'cliente quiser emitir, ele vai dizer na próxima mensagem.'.freeze
   TEXTO_SEM_SIM = 'Nada foi emitido. Antes, diga ao cliente o resumo (empresa, quem pede, valor garantido, datas, parcelas e ' \
                   'preço), espere o sim e chame de novo com resumo_confirmado true.'.freeze
   TEXTO_SUPOSTOS = 'Nada foi emitido: esta cotação usou o que o cliente não soube dizer (%<supostos>s). Diga o que você usou em cada ' \

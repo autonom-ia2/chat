@@ -28,17 +28,33 @@ RSpec.describe Autonomia::Agents::Contratados::PdfSemLeitura do
     expect(described_class.completar(lido, agent: agente('seguro_garantia_akad'), messages: mensagens)).to be(lido)
   end
 
-  it 'o contrato em Word aparece, para o agente pedir em PDF; a foto tem leitor próprio', :aggregate_failures do
+  it 'o contrato em Word também vai à ferramenta (#3991); a foto tem leitor próprio', :aggregate_failures do
     word = mensagem_com('minuta.docx', 'application/vnd.openxmlformats-officedocument.wordprocessingml.document')
     foto = mensagem_com('foto.png', 'image/png')
     foto.attachments.sole.update!(file_type: :image)
 
     avisos = described_class.completar(vazio, agent: agente('seguro_garantia_akad'), messages: [word, foto.reload]).documents
 
-    expect(avisos.sole).to include(name: 'minuta.docx', text: described_class::AVISO_DE_OUTRO)
+    expect(avisos.sole).to include(name: 'minuta.docx', text: described_class::AVISO, aviso: true)
   end
 
-  it 'cinco planilhas não escondem o contrato, nem o PDF que chega com tipo genérico' do
+  it 'troca o aviso comum do turno pelo da ferramenta, e o arquivo que nem ela abre fica com o comum (#3991)', :aggregate_failures do
+    escaneado = mensagem_com('edital.pdf', 'application/pdf')
+    velho = mensagem_com('contrato.doc', 'application/msword')
+    comuns = Autonomia::Agents::Operate::FormatosDaConversa::AVISOS
+    do_turno = [escaneado, velho].map do |mensagem|
+      blob = mensagem.attachments.sole.file.blob
+      motivo = blob.filename.to_s.end_with?('.pdf') ? :sem_texto : :formato
+      { name: blob.filename.to_s, text: comuns[motivo], checksum: blob.checksum, aviso: true }
+    end
+    lido = Autonomia::Agents::Operate::MessageMedia::Result.new(images: [], transcripts: [], documents: do_turno)
+
+    docs = described_class.completar(lido, agent: agente('seguro_garantia_akad'), messages: [escaneado, velho]).documents
+
+    expect(docs.map { |doc| [doc[:name], doc[:text]] }).to eq([['contrato.doc', comuns[:formato]], ['edital.pdf', described_class::AVISO]])
+  end
+
+  it 'as planilhas não escondem o contrato, nem o PDF que chega com tipo genérico' do
     planilhas = Array.new(5) { |indice| mensagem_com("conta#{indice}.xlsx", 'application/vnd.ms-excel') }
     contrato = mensagem_com('contrato.pdf', 'application/octet-stream')
 

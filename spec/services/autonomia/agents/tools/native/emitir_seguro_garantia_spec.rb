@@ -208,6 +208,16 @@ RSpec.describe Autonomia::Agents::Tools::Native::EmitirSeguroGarantia do
       expect(emitir(turno: turno)).to include('situacao' => 'emitida')
     end
 
+    it 'o turno do aviso do sistema (o lembrete de vencimento) não emite', :aggregate_failures do
+      pedidos = stub_akad
+      minuta_na_conversa(cotacao)
+      turno = Autonomia::Agents::Tools::Delivery.new(conversation: conversa, agent_inbox: nil, evento: 'lembrete_de_vencimento')
+
+      expect(emitir(turno: turno)).to eq(described_class::TEXTO_TURNO_DE_EVENTO)
+      expect(pedidos[:emissao]).not_to have_been_requested
+      expect(emissoes.count).to eq(0)
+    end
+
     it 'na ligação não há mensagem: vale o que foi dito, e a ligação fica no registro', :aggregate_failures do
       stub_akad
       minuta_na_conversa(cotacao)

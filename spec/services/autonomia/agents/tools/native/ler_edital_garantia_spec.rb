@@ -5,7 +5,8 @@ RSpec.describe Autonomia::Agents::Tools::Native::LerEditalGarantia do
   include AkadGarantia
 
   let(:account) { create(:account, locale: 'pt_BR') }
-  let(:conversa) { create(:conversation, account: account, assignee: nil) }
+  # Um canal de cliente (a API): o widget do site recusa o Word com o tipo genérico (#3991).
+  let(:conversa) { create(:conversation, account: account, assignee: nil, inbox: create(:channel_api, account: account).inbox) }
   let(:agente) { Autonomia::Agents::Agent.create!(account: account, name: 'Garantia', agent_type: 'custom') }
   let(:modelo) { instance_double(Crm::Ai::ResponsesClient) }
   let(:frase) { 'A garantia de proposta será de 1% do valor estimado da contratação, com validade de 90 dias.' }
@@ -52,10 +53,60 @@ RSpec.describe Autonomia::Agents::Tools::Native::LerEditalGarantia do
     end.render
   end
 
-  def cliente_manda(conteudo, nome: 'edital.pdf')
+  def cliente_manda(conteudo, nome: 'edital.pdf', tipo: 'application/pdf')
     mensagem = create(:message, account: account, inbox: conversa.inbox, conversation: conversa, message_type: :incoming)
-    arquivo = Rack::Test::UploadedFile.new(StringIO.new(conteudo), 'application/pdf', original_filename: nome)
+    arquivo = Rack::Test::UploadedFile.new(StringIO.new(conteudo), tipo, original_filename: nome)
     mensagem.attachments.create!(account: account, file_type: :file, file: arquivo)
+  end
+
+  # Um .docx de verdade: o zip com o word/document.xml, um parágrafo por texto.
+  def word(*paragrafos)
+    corpo = paragrafos.map { |texto| "<w:p><w:r><w:t>#{texto}</w:t></w:r></w:p>" }.join
+    xml = '<?xml version="1.0" encoding="UTF-8"?><w:document xmlns:w="http://schemas.openxmlformats.org/wordprocessingml/2006/main">' \
+          "<w:body>#{corpo}</w:body></w:document>"
+    Zip::OutputStream.write_buffer do |saida|
+      saida.put_next_entry('word/document.xml')
+      saida.write(xml)
+    end.string
+  end
+
+  describe 'o Word que o cliente mandou (#3991)' do
+    let(:docx) { 'application/vnd.openxmlformats-officedocument.wordprocessingml.document' }
+
+    it 'lê inteiro e confere a frase, sem dizer uma página que o Word não tem', :aggregate_failures do
+      anexo = cliente_manda(word(capa, frase), nome: 'edital.docx', tipo: docx)
+
+      lido_do_word = ler
+
+      expect(lido_do_word['garantias'].sole).to include('conferido' => true, 'arquivo' => 'edital.docx', 'valor_da_garantia' => 2400.01)
+      expect(lido_do_word['garantias'].sole).not_to have_key('pagina')
+      expect(lido_do_word).to include('arquivo_lido' => 'edital.docx')
+      expect(anexo.reload.meta[described_class::CHAVE]).to be_a(String)
+      expect(modelo).to have_received(:create).once do |pedido|
+        expect(pedido[:input].sole[:content].sole[:text]).to include('[[arquivo 1, página 1]]', frase)
+      end
+    end
+
+    it 'o Word que chega como "arquivo qualquer" também é lido' do
+      cliente_manda(word(capa, frase), nome: 'contrato.docx', tipo: 'application/octet-stream')
+
+      expect(ler).to include('arquivo_lido' => 'contrato.docx')
+    end
+
+    it 'o Word quebrado ou sem texto pede só as páginas, sem gastar leitura', :aggregate_failures do
+      cliente_manda('isto não é um Word', nome: 'edital.docx', tipo: docx)
+      expect(ler).to include(described_class::TEXTO_ILEGIVEL)
+
+      cliente_manda(word(''), nome: 'scan.docx', tipo: docx)
+      expect(ler).to include(described_class::TEXTO_ILEGIVEL)
+      expect(modelo).not_to have_received(:create)
+    end
+
+    it 'o Word antigo (.doc) não é escolhido: a ferramenta diz que não há documento' do
+      cliente_manda("\xD0\xCF\x11\xE0".b, nome: 'edital.doc', tipo: 'application/msword')
+
+      expect(ler).to include(described_class::TEXTO_NAO_VEIO)
+    end
   end
 
   describe 'o PDF que o cliente mandou' do
@@ -179,7 +230,7 @@ RSpec.describe Autonomia::Agents::Tools::Native::LerEditalGarantia do
       resposta = ler
 
       expect(resposta['garantias'].first).to include('aceita_seguro' => false)
-      expect(resposta).not_to have_key('observacao')
+      expect(resposta['observacao']).to eq(format(described_class::Edital::Conferencia::SEM_SEGURO, garantias: 'a garantia da licitação'))
     end
 
     it 'lotes com percentuais diferentes, mesmo depois da sexta garantia: sem conta' do
@@ -314,6 +365,9 @@ RSpec.describe Autonomia::Agents::Tools::Native::LerEditalGarantia do
                                           'trecho' => vigencia })
     end
 
+    # As datas dos contratos de teste são de janeiro de 2026: lidos em fevereiro, eles ainda não começaram há meses (#3991).
+    before { travel_to Time.zone.local(2026, 2, 10, 12) }
+
     def ler_o_contrato(papel = contrato, *paginas, **argumentos)
       modelo_le(papel)
       cliente_manda(pdf(capa + datas, vigencia, exigencia, *paginas), nome: 'contrato.pdf')
@@ -344,6 +398,24 @@ RSpec.describe Autonomia::Agents::Tools::Native::LerEditalGarantia do
       expect(resposta['observacao']).to eq(format(described_class::Edital::Conferencia::DATA_A_CONFIRMAR, data: 'o fim do contrato (2026-11-30)'))
       expect(resposta).not_to have_key('a_confirmar')
       expect(ler(fim_do_contrato: '2026-12-31')).not_to have_key('observacao')
+    end
+
+    # #3991: contrato assinado há meses é com a equipe, e o agente diz isso logo.
+    it 'o contrato que começou há mais de dois meses avisa na frente; o início certo, dito pelo cliente, tira o aviso', :aggregate_failures do
+      travel_to Time.zone.local(2026, 12, 16, 12)
+      aviso = format(described_class::Edital::Prazo::JA_COMECOU, inicio: '31/01/2026')
+
+      expect(ler_o_contrato['observacao']).to eq(aviso)
+      expect(ler(inicio_do_contrato: '2026-12-20')).not_to have_key('observacao')
+      %w[edital aditivo].each { |tipo| expect(ler_o_contrato(contrato.merge('tipo' => tipo))['observacao'].to_s).not_to include(aviso) }
+    end
+
+    it 'o documento que só aceita fiança ou caução: diz isso na frente e não pede para confirmar o valor', :aggregate_failures do
+      fianca = do_contrato.merge('aceita_seguro' => false, 'trecho' => 'A garantia será prestada somente por fiança bancária.')
+      resposta = ler_o_contrato(contrato.merge('garantias' => [fianca]))
+
+      expect(resposta['observacao']).to eq(format(described_class::Edital::Conferencia::SEM_SEGURO, garantias: 'a garantia do contrato'))
+      expect(resposta['garantias'].sole).to include('aceita_seguro' => false, 'conferido' => false)
     end
 
     it 'o aditivo sem a data final pergunta até quando o contrato vale, em vez de somar ao início antigo' do

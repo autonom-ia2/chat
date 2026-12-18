@@ -105,11 +105,12 @@ module Autonomia::Agents::Voz::ChegouNaLigacao
     DOCUMENTO.regras(mensagem, sem_leitura: sem_como_ler(sem_leitura, lido).any?).map { |texto| sistema(texto) }
   end
 
-  # O agente que não lê mídia no texto (`operate_media` desligado) também não lê na voz.
+  # O agente que não lê mídia no texto (`operate_media` desligado) também não lê na voz. O vídeo fica sem a fala (#3991): a
+  # ligação não espera o transcritor, e ele segue como arquivo que a voz não vê.
   def ler_agora(sem_leitura, agent)
     return if sem_leitura.empty? || !Autonomia::Agents::Config.operate_media_enabled?(agent)
 
-    Autonomia::Agents::Operate::MessageMedia.new(agent: agent, attachments: sem_leitura).extract
+    Autonomia::Agents::Operate::MessageMedia.new(agent: agent, attachments: sem_leitura).extract(videos: false)
   end
 
   def leitura_guardada(anexo)
@@ -131,16 +132,20 @@ module Autonomia::Agents::Voz::ChegouNaLigacao
     return [] if lido.nil?
 
     lido.transcripts.map { |texto| "[áudio: #{texto.to_s.squish}]" } +
-      lido.documents.map { |documento| "[arquivo #{documento[:name]}: #{documento[:text].to_s.squish}]" }
+      lidos(lido).map { |documento| "[arquivo #{documento[:name]}: #{documento[:text].to_s.squish}]" }
   end
 
-  # O anexo que nem a leitura guardada nem o leitor de agora explicam (um arquivo que não é PDF, um vídeo): a voz sabe
+  # O anexo que nem a leitura guardada nem o leitor de agora explicam (um arquivo que não abre, um vídeo): a voz sabe
   # que chegou, para não fingir que não viu.
   def sem_como_ler(sem_leitura, lido)
     restantes = sem_leitura.size
-    restantes -= lido.images.size + lido.transcripts.size + lido.documents.size if lido
+    restantes -= lido.images.size + lido.transcripts.size + lidos(lido).size if lido
     restantes.positive? ? ["[#{restantes} arquivo(s) que você não consegue ver na ligação]"] : []
   end
+
+  # O aviso do texto (#3991) pede o arquivo de novo; na ligação vale a regra dela (`DocumentoNaLigacao.regras`): o arquivo
+  # que não abriu conta como não visto.
+  def lidos(lido) = lido.documents.reject { |documento| documento[:aviso] }
 
   def sistema(texto)
     { type: 'message', role: 'system', content: [{ type: 'input_text', text: texto }] }

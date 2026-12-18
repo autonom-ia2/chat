@@ -61,6 +61,9 @@ module TextoAoCliente
       { tipo: :fala_do_modelo, motivo: 'a resposta do modelo no turno aberto pela passagem de uma pessoa (#1630)' },
     'app/services/autonomia/agents/operate/responder_ao_evento.rb::Autonomia::Agents::Operate::ResponderAoEvento#post_reply!' =>
       { tipo: :fala_do_modelo, motivo: 'a resposta do modelo no turno acionado por um evento da cotação' },
+    'app/services/autonomia/agents/operate/responder_ao_evento_da_garantia.rb::' \
+    'Autonomia::Agents::Operate::ResponderAoEventoDaGarantia#post_reply!' =>
+      { tipo: :fala_do_modelo, motivo: 'a resposta do modelo no turno acionado pelo lembrete de vencimento do seguro garantia (#3991)' },
     'app/services/autonomia/agents/operate/responder_depois_da_ligacao.rb::' \
     'Autonomia::Agents::Operate::ResponderDepoisDaLigacao#post_reply!' =>
       { tipo: :fala_do_modelo, motivo: 'a resposta do modelo no turno de depois da ligação com a agente de voz (#3606)' },
@@ -86,6 +89,10 @@ module TextoAoCliente
     'app/services/autonomia/agents/tools/native/seguro_garantia/entrega_dos_documentos.rb::' \
     'Autonomia::Agents::Tools::Native::SeguroGarantia::EntregaDosDocumentos#criar' =>
       { tipo: :anexo_sem_texto, motivo: 'a apólice e os boletos do seguro garantia, em PDF, sem legenda, quando a Akad os gera (#3967)' },
+    'app/services/autonomia/agents/tools/native/seguro_garantia/lembrete_de_vencimento.rb::' \
+    'Autonomia::Agents::Tools::Native::SeguroGarantia::LembreteDeVencimento#criar' =>
+      { tipo: :outro, motivo: 'o lembrete de vencimento do seguro garantia FORA da janela de 24 h do WhatsApp oficial: a Meta só ' \
+                              'aceita modelo aprovado, de texto fixo, de utilidade; dentro da janela quem escreve é o modelo (#3991)' },
     'app/services/autonomia/agents/tools/nota_interna.rb::Autonomia::Agents::Tools::NotaInterna#criar' =>
       { tipo: :nota_privada, motivo: 'a nota da equipe no fecho da cotação' },
     'app/services/autonomia/agents/voz/aviso_a_equipe.rb::Autonomia::Agents::Voz::AvisoAEquipe#anotar' =>

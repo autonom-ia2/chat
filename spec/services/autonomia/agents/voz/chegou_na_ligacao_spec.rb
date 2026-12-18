@@ -249,6 +249,21 @@ RSpec.describe Autonomia::Agents::Voz::ChegouNaLigacao do
     expect(itens.last[:content].first[:text]).to eq(Autonomia::Agents::Voz::DocumentoNaLigacao::REGRAS[:sem_leitura])
   end
 
+  # #3991 — o aviso do texto pede o arquivo de novo; na ligação, o arquivo que não abriu segue como não visto, com a regra dela.
+  it 'o aviso do arquivo que não abriu não conta como lido na ligação', :aggregate_failures do
+    msg = anexar(mensagem, :file)
+    aviso = { name: 'velho.doc', text: Autonomia::Agents::Operate::FormatosDaConversa::AVISOS[:formato], checksum: 'x', aviso: true }
+    lido = Autonomia::Agents::Operate::MessageMedia::Result.new(images: [], transcripts: [], documents: [aviso])
+    allow(Autonomia::Agents::Operate::MessageMedia).to receive(:new)
+      .and_return(instance_double(Autonomia::Agents::Operate::MessageMedia, extract: lido))
+
+    itens = described_class.itens(msg, agent: agent)
+
+    expect(texto_do_aviso(itens)).to include('1 arquivo(s) que você não consegue ver na ligação')
+    expect(texto_do_aviso(itens)).not_to include('velho.doc')
+    expect(itens.last[:content].first[:text]).to eq(Autonomia::Agents::Voz::DocumentoNaLigacao::REGRAS[:sem_leitura])
+  end
+
   # #3711 — o que vai ser aberto, para a ponte avisar a voz antes da leitura.
   describe '.a_abrir' do
     it 'conta a foto, o arquivo e o áudio sem leitura, no jeito de falar; o texto e o que já foi lido ficam de fora' do

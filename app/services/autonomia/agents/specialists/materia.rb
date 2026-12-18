@@ -73,10 +73,11 @@ class Autonomia::Agents::Specialists::Materia
     partes
   end
 
-  # Os PDFs deste turno primeiro (já extraídos pelo principal); os das mensagens anteriores do
-  # cliente preenchem só as vagas que sobram, do mais recente ao mais antigo.
+  # Os documentos deste turno primeiro (já extraídos pelo principal); os das mensagens anteriores do
+  # cliente preenchem só as vagas que sobram, do mais recente ao mais antigo. O aviso do arquivo que o
+  # principal não leu (#3991) é conversa do principal com o cliente, não dado do pedido: não ocupa vaga.
   def documentos
-    deste_turno = distintos(@documents).first(MAX_DOCUMENTOS)
+    deste_turno = distintos(@documents.reject { |doc| doc[:aviso] }).first(MAX_DOCUMENTOS)
     vagas = MAX_DOCUMENTOS - deste_turno.size
     vagas.positive? ? deste_turno + anteriores(vagas) : deste_turno
   end
@@ -174,7 +175,7 @@ class Autonomia::Agents::Specialists::Materia
     anexos = ::Attachment.where(account_id: conversation.account_id, message_id: do_cliente.select(:id))
                          .includes(:message, file_attachment: :blob)
                          .order(message_id: :desc, id: :asc).limit(JANELA).to_a
-    ja_lidos = @documents.filter_map { |doc| doc[:checksum] }
+    ja_lidos = @documents.reject { |doc| doc[:aviso] }.filter_map { |doc| doc[:checksum] }
     anexos.reject { |anexo| ja_lidos.include?(conteudo(anexo)) }.uniq { |anexo| conteudo(anexo) }
   end
 
