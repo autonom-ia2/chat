@@ -125,12 +125,7 @@ class Api::V1::Accounts::Conversations::MessagesController < Api::V1::Accounts::
     end
   end
 
-  # #3989: o reenvio fica marcado: a confirmação dada antes dele não vale pelo que só chegou depois (SimDoCliente).
   def retry_content_attributes
-    kept_content_attributes.merge('reenviada_em' => Time.current.to_i)
-  end
-
-  def kept_content_attributes
     return message.content_attributes if message.content_attributes.dig('whatsapp_contact_info', 'type') == 'request'
     # #3715: no e-mail, os destinatários (to/cc/bcc), o assunto e o encaminhamento ficam. Sem eles, a resposta reenviada
     # iria ao contato da conversa, e um encaminhamento ao destinatário errado. Só o erro sai.

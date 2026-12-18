@@ -286,21 +286,23 @@ describe Waha::Ligacoes::Ia::EventosDaVoz do
     end
 
     # #3673 — a única fala do cliente chega transcrita depois de a agente tomar a vez: não desfaz o encerrar, e a fala
-    # dele, que sai ao fechar (antes de a Ponte decidir como desligar), diz que a voz chegou. Desliga como despedida.
+    # dele diz que a voz chegou. Desliga como despedida. Com o backend trabalhando, ela sai na hora (#3988): pode ser o "sim"
+    # que a ferramenta pedida vai ler.
     it 'liguei errado, pode encerrar: a transcrição atrasada não desfaz o encerrar e a ligação não termina como sem som' do
+      eventos = []
       Sync do
         10.times { do_live('session.output_audio.delta', 'delta' => Base64.strict_encode64("\x00".b * 3200)) }
         do_live('session.delegation.created', 'offset_ms' => 900)
         agente_fala
         backend_pede_para_encerrar
-        do_live('session.input_transcript.delta', 'delta' => ' Liguei errado, pode encerrar', 'start_ms' => 200, 'end_ms' => 900)
+        conexao.a_ler << { 'type' => 'session.input_transcript.delta', 'delta' => ' Liguei errado, pode encerrar', 'start_ms' => 200,
+                           'end_ms' => 900 }
+        eventos = voz.ler
+        eventos.each { |evento| ponte.send(:tratar, *evento) }
       end
 
+      expect(eventos.assoc(:fala)).to include('cliente', 'Liguei errado, pode encerrar')
       expect(ponte.estado(:@encerrar)).to be(true)
-      expect(ponte.estado(:@cliente_falou)).to be_falsey
-
-      voz.fechar.each { |evento| ponte.send(:tratar, *evento) }
-
       expect(ponte.estado(:@cliente_falou)).to be(true)
     end
 

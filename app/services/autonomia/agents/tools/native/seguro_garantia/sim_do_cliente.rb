@@ -8,6 +8,23 @@ class Autonomia::Agents::Tools::Native::SeguroGarantia::SimDoCliente
   SAEM_SOZINHOS = [Autonomia::Agents::Tools::Native::SeguroGarantia::EntregaDaMinuta::CHAVE,
                    Autonomia::Agents::Tools::Native::SeguroGarantia::EntregaDosDocumentos::CHAVE].freeze
 
+  # A mensagem que o canal recusou depois da pergunta dos supostos fica no marco da pergunta (#3989): o reenvio pelo painel apaga a
+  # recusa da mensagem, e a confirmação dada antes dele não vale pelo que só chegou depois. A mensagem e o que sai para o canal não
+  # mudam. Chamado pela RecusaNaGarantiaListener.
+  def self.recusa_do_canal(mensagem)
+    return unless mensagem.outgoing? && !mensagem.private?
+
+    cotacoes = Autonomia::Agents::CotacaoDeGarantia.where(conversation_id: mensagem.conversation_id)
+    cotacoes.where("cotacao -> 'supostos_perguntados' IS NOT NULL").find_each do |cotacao|
+      cotacao.with_lock do
+        marco = cotacao.cotacao['supostos_perguntados'].to_h
+        next if mensagem.id <= marco['mensagem'].to_i || marco['recusada']
+
+        cotacao.update!(cotacao: cotacao.cotacao.merge('supostos_perguntados' => marco.merge('recusada' => true)))
+      end
+    end
+  end
+
   def initialize(delivery)
     @delivery = delivery
     @desde = origem || ultima_mensagem
@@ -86,12 +103,13 @@ class Autonomia::Agents::Tools::Native::SeguroGarantia::SimDoCliente
     @delivery.origin_message_id.presence&.to_i
   end
 
-  # Qualquer mensagem da conversa que o canal recusou depois do marco, ou que a equipe reenviou pelo painel (o reenvio apaga a marca
-  # do agente): a reenviada pode ter chegado só depois do "sim".
+  # Qualquer mensagem da conversa que o canal recusou depois do marco: a que está recusada agora, ou a que já foi e a equipe reenviou
+  # pelo painel (`recusada`, gravada no marco por `SimDoCliente.recusa_do_canal`): a reenviada pode ter chegado só depois do "sim".
   def recusada_depois_de?(marco)
-    atributos = Autonomia::Agents::Tools::PendenciaDeEnvio::OBJETO_SQL
-    @delivery.conversation.messages.where(message_type: :outgoing, private: false).where('messages.id > ?', marco['mensagem'].to_i)
-             .exists?(["messages.status = ? OR #{atributos} ->> 'reenviada_em' IS NOT NULL", Message.statuses[:failed]])
+    return true if marco['recusada']
+
+    @delivery.conversation.messages.where(message_type: :outgoing, private: false, status: :failed)
+             .exists?(['messages.id > ?', marco['mensagem'].to_i])
   end
 
   # A resposta é a fala do cliente que terminou depois da pergunta, pelo relógio da sessão (`fim_ms`, no Live): a transcrição chega fora
