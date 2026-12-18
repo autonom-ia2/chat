@@ -3129,7 +3129,7 @@ pt_BR:
             quem_pede: "quem pede a garantia"
             valor: "o valor da garantia"
             entregar_ate: "até quando entregar a garantia"
-          com_o_cliente: "com o cliente, ainda não pedido"
+          com_o_cliente: "com o cliente, ainda sem resposta"
           com_o_cliente_sem: "com o cliente, que disse não ter agora"
       # #3273: as notas privadas à equipe do agente contratado Seguro Auto Justos.
       justos:

@@ -129,12 +129,53 @@ RSpec.describe Autonomia::Agents::Tools::Native::MontarCasoGarantia do
       expect(notas.sole).to include('12.345.678/0001-95. Não bate: o documento traz 98.765.432/0001-10.')
     end
 
-    it 'ele pede uma pessoa: o caso vai com o que tem, e o resto como ainda não pedido', :aggregate_failures do
+    it 'ele pede uma pessoa: o caso vai com o que tem, e o resto como ainda sem resposta', :aggregate_failures do
       resposta = montar(caso: 'adiantamento', entregar_agora: true)
 
       expect(resposta['pronto']).to be(true)
-      expect(notas.sole).to include('Nenhum documento chegou.', '- o pedido de compra ou o contrato: com o cliente, ainda não pedido',
-                                    '- o CNPJ da empresa: com o cliente, ainda não pedido')
+      expect(notas.sole).to include('Nenhum documento chegou.', '- o pedido de compra ou o contrato: com o cliente, ainda sem resposta',
+                                    '- o CNPJ da empresa: com o cliente, ainda sem resposta')
+    end
+
+    it 'o prazo de entrega que o documento conta da assinatura não dispensa a data: o agente pergunta' do
+      cliente_manda('contrato.pdf', lido: contrato.merge('documento_da_contratada' => '12.345.678/0001-95', 'quem_pede' => 'Empresa X'))
+
+      expect(montar(caso: 'manutencao')).to include('pronto' => false, 'falta' => 'entregar_ate')
+    end
+
+    it 'com arquivos de outra garantia na conversa, só os deste caso entram', :aggregate_failures do
+      cliente_manda('edital-antigo.pdf', lido: contrato.merge('tipo' => 'edital', 'quem_pede' => 'Órgão Antigo'))
+      cliente_manda('aditivo.pdf', lido: aditivo)
+
+      montar(caso: 'aditivo', arquivos_do_caso: ['aditivo.pdf'], nao_tem: %w[contrato_original apolice_atual], entregar_ate: '2026-12-22')
+
+      expect(notas.sole).to include('- aditivo.pdf: aditivo')
+      expect(notas.sole).not_to include('edital-antigo.pdf', 'Órgão Antigo')
+    end
+
+    it 'pelo caminho do turno, o que ele não tem chega no formato do esquema e vira pendente', :aggregate_failures do
+      turno = Autonomia::Agents::Tools::Delivery.new(conversation: conversa, agent_inbox: nil)
+      argumentos = described_class.openai_schema[:parameters][:properties].keys.index_with(nil)
+                                  .merge('caso' => 'judicial_fiscal', 'nao_tem' => %w[decisao cnpj_da_empresa quem_pede valor entregar_ate])
+      chamada = { 'name' => described_class.slug, 'arguments' => argumentos.to_json, 'call_id' => 'c1' }
+
+      resposta = JSON.parse(Autonomia::Agents::Tools::Bound.new(agent: agente, native: described_class).execute(chamada, delivery: turno))
+
+      expect(resposta).to include('pronto' => true)
+      expect(notas.sole).to include('- a decisão que pede a garantia: com o cliente, que disse não ter agora')
+    end
+
+    it 'o modelo consegue mandar o que ele não tem: a lista é de textos', :aggregate_failures do
+      parametro = described_class.openai_schema[:parameters][:properties]['nao_tem']
+
+      expect(parametro['items']).to eq('type' => 'string')
+      expect(montar(caso: 'judicial_fiscal', nao_tem: %w[decisao])).to include('falta' => 'cnpj_da_empresa')
+    end
+
+    it 'um PDF que a leitura chamou de outro não vale como a decisão' do
+      cliente_manda('procuracao.pdf', lido: { 'tipo' => 'outro', 'garantias' => [] })
+
+      expect(montar(caso: 'judicial_civel')).to include('pronto' => false, 'falta' => 'decisao')
     end
 
     it 'a outra garantia não pede papel: só os dados, na ordem' do

@@ -9,7 +9,8 @@ class Autonomia::Agents::Tools::Native::SeguroGarantia::CasoParaAEquipe
 
   CASOS = %w[aditivo adiantamento manutencao adicional_por_preco_baixo judicial_civel judicial_fiscal execucao_trabalhista consorcio
              imovel_na_planta outra].freeze
-  JUDICIAL = %w[decisao processo_trabalhista outro].freeze
+  # Um PDF que a leitura chamou de `outro` não conta: pode ser a procuração. A decisão lida como outro vem em `documentos_vistos`.
+  JUDICIAL = %w[decisao processo_trabalhista].freeze
   # Os papéis de cada caso, na ordem em que o agente pede: o nome do que falta e os tipos de documento que o resolvem. No aditivo, o
   # aditivo sozinho não basta: a apólice refeita sem o número do contrato original volta (estudo das conversas, camada 5).
   PAPEIS = {
@@ -69,8 +70,13 @@ class Autonomia::Agents::Tools::Native::SeguroGarantia::CasoParaAEquipe
 
   # --- os documentos
 
+  # Com arquivos de outra garantia na conversa, o modelo diz quais são deste caso.
   def anexos
-    @anexos ||= Edital::AnexosDoCliente.documentos(@conversa)
+    @anexos ||= begin
+      todos = Edital::AnexosDoCliente.documentos(@conversa)
+      nomes = Array(@dados['arquivos_do_caso']).map { |nome| nome.to_s.strip.downcase }.compact_blank
+      nomes.empty? ? todos : todos.select { |anexo| nomes.include?(Edital::AnexosDoCliente.nome(anexo).downcase) }
+    end
   end
 
   # [anexo, leitura] dos PDFs já lidos, com a data final da garantia refeita como na leitura. O que não foi lido fica de fora.
@@ -140,8 +146,17 @@ class Autonomia::Agents::Tools::Native::SeguroGarantia::CasoParaAEquipe
     when 'cnpj_da_empresa' then empresa[:documento].present?
     when 'quem_pede' then quem_pede.values_at(:nome, :documento).any?(&:present?)
     when 'valor' then @dados['valor'].present? || valor_nos_documentos?
-    when 'entregar_ate' then entregar_ate.present?
+    when 'entregar_ate' then data_de_entrega?
     end
+  end
+
+  # "Em até 10 dias da assinatura" vai na nota, mas não diz o dia: o agente pergunta.
+  def data_de_entrega?
+    return true if @dados['entregar_ate'].present?
+
+    Date.iso8601(entregar_ate.to_s.first(10)).present?
+  rescue Date::Error
+    false
   end
 
   # O que o cliente disse vale mais; o documento completa. Se os dois CNPJs não batem, `outro` traz o do documento.

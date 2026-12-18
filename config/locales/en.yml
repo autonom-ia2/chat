@@ -1556,7 +1556,7 @@ en:
             quem_pede: "who asks for the surety"
             valor: "the surety amount"
             entregar_ate: "the surety delivery deadline"
-          com_o_cliente: "with the customer, not asked yet"
+          com_o_cliente: "with the customer, no answer yet"
           com_o_cliente_sem: "with the customer, who said they do not have it now"
       # #3273: the private notes to the team from the Justos auto insurance hired agent.
       justos:

@@ -55,20 +55,26 @@ class Autonomia::Agents::Tools::Native::MontarCasoGarantia < Autonomia::Agents::
     { 'name' => 'entregar_ate', 'type' => 'string', 'required' => false,
       'description' => 'AAAA-MM-DD. Até quando ele precisa entregar a garantia a quem pediu.' },
     { 'name' => 'numeros', 'type' => 'array', 'required' => false,
-      'description' => 'Os números que o cliente disse ou que você viu numa foto: contrato, licitação, processo, aditivo, apólice anterior.',
+      'description' => 'Os números que o cliente disse ou que você viu numa foto: contrato, licitação, processo, aditivo, apólice ' \
+                       'anterior. Nunca CPF de pessoa.',
       'items' => { 'properties' => [{ 'name' => 'de', 'type' => 'string', 'enum' => Caso::NUMEROS },
                                     { 'name' => 'numero', 'type' => 'string' }] } },
     { 'name' => 'coberturas_exigidas', 'type' => 'array', 'items' => 'string', 'required' => false,
       'description' => 'O que a garantia precisa cobrir, pelo que o cliente disse ou a foto mostra: ações trabalhistas, multas.' },
     { 'name' => 'documentos_vistos', 'type' => 'array', 'required' => false,
       'description' => 'Os documentos que você viu em foto, ou o PDF que não deu para ler e que o cliente disse o que é. Os PDFs lidos ' \
-                       'por ler_edital_garantia não precisam vir aqui.',
+                       'por ler_edital_garantia não precisam vir aqui. Na descrição, nunca CPF de pessoa.',
       'items' => { 'properties' => [{ 'name' => 'tipo', 'type' => 'string', 'enum' => Caso::TIPOS },
                                     { 'name' => 'descricao', 'type' => 'string' }] } },
     { 'name' => 'o_que_o_cliente_contou', 'type' => 'string', 'required' => false,
-      'description' => 'Em até duas frases, o que ele precisa e o que mudou (valor, prazo, os dois), pelo que ele disse ou você leu.' },
-    { 'name' => 'nao_tem', 'type' => 'array', 'required' => false, 'items' => { 'type' => 'string', 'enum' => Caso::FALTAS },
-      'description' => 'O que você já pediu e ele disse que não tem ou não sabe. Vai à equipe como pendente, e não é pedido de novo.' },
+      'description' => 'Em até duas frases, o que ele precisa e o que mudou (valor, prazo, os dois), pelo que ele disse ou você leu. ' \
+                       'Nunca CPF de pessoa.' },
+    { 'name' => 'nao_tem', 'type' => 'array', 'required' => false, 'items' => 'string',
+      'description' => 'O que você já pediu e ele disse que não tem ou não sabe, pelo nome que veio em falta. Vai à equipe como ' \
+                       'pendente, e não é pedido de novo.' },
+    { 'name' => 'arquivos_do_caso', 'type' => 'array', 'required' => false, 'items' => 'string',
+      'description' => 'Só quando a conversa tem arquivos de outra garantia: os nomes dos arquivos deste caso, como vieram em ' \
+                       'arquivo_lido ou outros_arquivos. Senão, null, e todos os arquivos do cliente entram.' },
     { 'name' => 'entregar_agora', 'type' => 'boolean', 'required' => false,
       'description' => 'true quando ele pede uma pessoa ou não pode esperar: o caso vai à equipe com o que já tem.' }
   ].freeze
@@ -125,10 +131,12 @@ class Autonomia::Agents::Tools::Native::MontarCasoGarantia < Autonomia::Agents::
     JSON.generate(pronto: true, o_que_fazer: format(TEXTO_PRONTO, pendente: pendente.to_s))
   end
 
-  # No idioma da conta (`NotaNaHora`), uma vez por versão do caso.
+  # No idioma da conta, uma vez por versão do caso. O texto é montado fora do `NotaNaHora`, que engole qualquer erro: um defeito
+  # na montagem estoura aqui, e não vira em silêncio "a nota não foi salva".
   def deixar_nota(caso)
-    Autonomia::Insurance::NotaNaHora.postar(conversa, chave: Falhas.chave_da_nota(conversa, 'caso', caso.assunto)) do
+    texto = I18n.with_locale(conversa.account.locale.presence || I18n.default_locale) do
       Autonomia::Agents::Tools::Native::SeguroGarantia::NotaDoCaso.new(caso).texto
     end
+    Autonomia::Insurance::NotaNaHora.postar(conversa, texto, chave: Falhas.chave_da_nota(conversa, 'caso', caso.assunto))
   end
 end
