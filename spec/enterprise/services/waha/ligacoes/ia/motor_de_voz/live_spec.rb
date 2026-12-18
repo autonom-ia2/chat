@@ -156,12 +156,20 @@ describe Waha::Ligacoes::Ia::MotorDeVoz::Live do
   end
 
   # #3988: no Live quem para é o modelo; a fala com o cliente falando por cima não foi ouvida inteira.
-  it 'o cliente que fala por cima da agente deixa a fala dela marcada como cortada' do
+  it 'o cliente que fala por cima da agente deixa a fala dela marcada como cortada; o que fala depois de ela calar, não', :aggregate_failures do
+    voz.enviar_audio("\x00".b * 32_000)
     audio(2000)
-    cliente_diz(' Pode')
+    cliente_diz_em(' Pode', 900)
     chega('session.output_transcript.delta', 'delta' => ' Está certo?')
+    expect(agente_fala_e_cala).to include([:fala, 'agente', 'Está certo?', 'live-1', { fim_ms: 1_000, cortada: true }])
 
-    expect(agente_fala_e_cala).to include([:fala, 'agente', 'Está certo?', 'live-1', { fim_ms: 0, cortada: true }])
+    voz.enviar_audio("\x00".b * 32_000)
+    audio(2000)
+    chega('session.output_transcript.delta', 'delta' => ' Está certo?')
+    sessao_anda(500)
+    voz.enviar_audio("\x00".b * 16_000)
+    cliente_diz_em(' Sim', 2_400)
+    expect(sessao_anda(1_000).flatten(1)).to include([:fala, 'agente', 'Está certo?', 'live-2', { fim_ms: 2_000 }])
   end
 
   # #3988: o que a agente diz depois da resposta do backend é dito sabendo dela, mesmo emendado sem pausa na fala de antes.

@@ -97,7 +97,7 @@ class Waha::Ligacoes::Ia::MotorDeVoz::Live
   # O áudio do cliente, PCM 16 kHz como vem do motor WAHA (a taxa da sessão: nada é reamostrado).
   def enviar_audio(pcm)
     @entrada_da_ponte = true
-    @entrada_ms = @entrada_ms.to_i + Waha::Ligacoes::Ia::Audio.ms(pcm.bytesize)
+    contar_a_entrada(pcm)
     @conexao.enviar_json(Sessao.audio(@saudando ? "\x00".b * pcm.bytesize : pcm))
   end
 
@@ -169,6 +169,7 @@ class Waha::Ligacoes::Ia::MotorDeVoz::Live
     Async::Task.current?&.async do
       until @entrada_da_ponte
         @conexao.enviar_json(Sessao.audio(Sessao::MUDO))
+        contar_a_entrada(Sessao::MUDO)
         sleep 0.1
       end
     rescue Waha::Ligacoes::Ia::Conexao::Fechada, IOError, SystemCallError
@@ -208,7 +209,7 @@ class Waha::Ligacoes::Ia::MotorDeVoz::Live
     return @apoio.ocupado? ? fala_do_cliente : [] if @tempo.atrasada?(evento['end_ms'])
 
     @despedida = nil
-    cliente_por_cima
+    cliente_por_cima(evento['start_ms'])
     return [[:comecou_a_falar, SEM_CORTAR], [:parou_de_falar]] if @fala.falando? || @apoio.ocupado?
 
     @ouviu_em = @relogio.call

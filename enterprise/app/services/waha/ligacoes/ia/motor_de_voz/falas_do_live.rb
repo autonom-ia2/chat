@@ -18,12 +18,19 @@ module Waha::Ligacoes::Ia::MotorDeVoz::FalasDoLive
     fala_inteira('agente', @da_agente, @fala.id, tempo)
   end
 
+  # Todo áudio mandado ao Live anda o relógio da entrada, também o silêncio enquanto a ligação toca (`manter_a_entrada`).
+  def contar_a_entrada(pcm)
+    @entrada_ms = @entrada_ms.to_i + Waha::Ligacoes::Ia::Audio.ms(pcm.bytesize)
+  end
+
   def marcar_a_voz(pcm)
     @entrada_da_voz = @entrada_ms.to_i if pcm && @fala.quieto_ms.zero?
   end
 
-  def cliente_por_cima
-    @agente_cortada = true if @fala.falando?
+  # Por cima é o pedaço do cliente que começou antes de a voz dela parar, no mesmo relógio (`start_ms`): a transcrição que chega na
+  # cauda de silêncio da fala, dita depois de ela calar, é a resposta, não um corte.
+  def cliente_por_cima(inicio_ms)
+    @agente_cortada = true if @fala.falando? && inicio_ms.is_a?(Numeric) && inicio_ms < @entrada_da_voz.to_i
   end
 
   def fala_inteira(lado, texto, id, tempo)
