@@ -3,6 +3,8 @@ require 'rails_helper'
 # #3991 — o Word do edital, com a cara do PDF para a leitura: partes de ~uma página, sem página que o cliente veja.
 RSpec.describe Autonomia::Agents::Tools::Native::SeguroGarantia::Edital::ArquivoDoWord do
   let(:account) { create(:account) }
+  # Um canal de cliente (a API): o widget do site recusa o Word com o tipo genérico.
+  let(:inbox) { create(:channel_api, account: account).inbox }
   let(:tipo) { described_class::TIPO }
   let(:paragrafo) { "Cláusula sobre a garantia contratual de cinco por cento do valor do contrato. #{'Texto. ' * 20}" }
 
@@ -17,7 +19,7 @@ RSpec.describe Autonomia::Agents::Tools::Native::SeguroGarantia::Edital::Arquivo
   end
 
   def anexo(bytes, nome: 'edital.docx', tipo_do_anexo: tipo)
-    mensagem = create(:message, account: account)
+    mensagem = create(:message, account: account, inbox: inbox, conversation: create(:conversation, account: account, inbox: inbox))
     mensagem.attachments.new(account_id: account.id, file_type: :file).tap do |anexo|
       anexo.file.attach(io: StringIO.new(bytes), filename: nome, content_type: tipo_do_anexo, identify: false)
       anexo.save!

@@ -5,7 +5,8 @@ require 'rails_helper'
 # planilha do Axlsx): exercitam o leitor da base de cada formato.
 RSpec.describe Autonomia::Agents::Operate::MessageMedia do
   let(:account) { create(:account) }
-  let(:inbox) { create(:inbox, account: account) }
+  # Um canal de cliente (a API): o widget do site só aceita os tipos da lista dele, e o .md e o Word genérico não passariam.
+  let(:inbox) { create(:channel_api, account: account).inbox }
   let(:conversation) { create(:conversation, account: account, inbox: inbox) }
   let(:agent) do
     Autonomia::Agents::Agent.create!(account: account, name: 'Bot', agent_type: 'custom', status: :active, enabled: true, instruction: 'Atenda.')

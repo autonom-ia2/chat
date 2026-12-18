@@ -5,7 +5,8 @@ RSpec.describe Autonomia::Agents::Tools::Native::LerEditalGarantia do
   include AkadGarantia
 
   let(:account) { create(:account, locale: 'pt_BR') }
-  let(:conversa) { create(:conversation, account: account, assignee: nil) }
+  # Um canal de cliente (a API): o widget do site recusa o Word com o tipo genérico (#3991).
+  let(:conversa) { create(:conversation, account: account, assignee: nil, inbox: create(:channel_api, account: account).inbox) }
   let(:agente) { Autonomia::Agents::Agent.create!(account: account, name: 'Garantia', agent_type: 'custom') }
   let(:modelo) { instance_double(Crm::Ai::ResponsesClient) }
   let(:frase) { 'A garantia de proposta será de 1% do valor estimado da contratação, com validade de 90 dias.' }
