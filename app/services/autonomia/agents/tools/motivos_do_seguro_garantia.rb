@@ -8,7 +8,8 @@ module Autonomia::Agents::Tools::MotivosDoSeguroGarantia
     'link_sem_edital' => 'o link não é do PNCP, ou a licitação não existe lá; o modelo pede o PDF',
     'edital_ilegivel' => 'o arquivo tem senha, está quebrado, é grande demais ou é um escaneado longo; o modelo pede só as páginas da garantia',
     'leitura_indisponivel' => 'a leitura do documento falhou agora (fonte, chave de IA ou teto do dia); o modelo pede o valor e o prazo',
-    'dados_da_garantia' => 'falta dado para conferir a empresa ou cotar a garantia, ou ele veio fora do formato; o modelo pede só isso',
+    'dados_da_garantia' => 'falta dado para conferir a empresa, cotar a garantia ou montar o caso para a equipe, ou ele veio fora do ' \
+                           'formato; o modelo pede só isso',
     'cpf_no_lugar_do_cnpj' => 'veio um CPF no lugar do CNPJ da empresa: o seguro garantia é só para empresa; o modelo pergunta pela empresa',
     'cnpj_de_quem_pede' => 'o CNPJ dado como o da empresa é de um órgão público, que costuma ser quem pede; nada foi feito e o modelo confere',
     'contrato_ja_comecou' => 'a garantia é de um contrato que começou há mais de dois meses; nada foi cotado e a equipe continua',

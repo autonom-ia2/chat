@@ -1028,6 +1028,19 @@ onde=#{e[:onde]} motivo=#{motivo} faltando=#{campos} detalhe=#{Regexp.escape(e[:
         espera: { motivo: 'quem_pede_nao_aceito', slug: 'cotar_seguro_garantia' },
         dispara: -> { falha_da_akad('segurado_nao_aceito') }
       },
+      # #3991: o caso que ele não cota vai montado à equipe.
+      'montar_caso_garantia.rb#call#1' => {
+        espera: { motivo: 'garantia_sem_conversa', slug: 'montar_caso_garantia', conversa: '-' },
+        dispara: -> { garantia_por(:MontarCasoGarantia, { 'caso' => 'aditivo' }, entrega: nil) }
+      },
+      'montar_caso_garantia.rb#call#2' => {
+        espera: { motivo: 'dados_da_garantia', slug: 'montar_caso_garantia', faltando: 'caso' },
+        dispara: -> { garantia_por(:MontarCasoGarantia, { 'caso' => 'licitante' }) }
+      },
+      'montar_caso_garantia.rb#call#3' => {
+        espera: { motivo: 'dados_da_garantia', slug: 'montar_caso_garantia', faltando: 'nao_tem' },
+        dispara: -> { garantia_por(:MontarCasoGarantia, { 'caso' => 'aditivo', 'nao_tem' => %w[apolice_anterior] }) }
+      },
       'ler_edital_garantia.rb#call#1' => {
         espera: { motivo: 'garantia_sem_conversa', slug: 'ler_edital_garantia', conversa: '-' },
         dispara: -> { garantia_por(:LerEditalGarantia, {}, entrega: nil) }
