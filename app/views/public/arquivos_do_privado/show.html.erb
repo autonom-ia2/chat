@@ -1,0 +1,32 @@
+<!DOCTYPE html>
+<html lang="<%= I18n.locale.to_s.tr('_', '-') %>">
+<head>
+<%= render 'cabeca', titulo: @blob.filename.to_s %>
+</head>
+<body>
+  <main>
+    <div class="arquivo">
+      <% if @blob.variable? %>
+        <img src="<%= rails_representation_url(@blob.variant(resize_to_limit: [640, 640])) %>" alt="">
+      <% else %>
+        <div class="tipo" aria-hidden="true"><%= @blob.filename.extension_without_delimiter.upcase.first(4) %></div>
+      <% end %>
+      <h1><%= @blob.filename %></h1>
+      <p><%= number_to_human_size(@blob.byte_size) %></p>
+    </div>
+    <a class="acao baixar" href="<%= rails_blob_url(@blob, disposition: 'attachment') %>"><%= t('arquivo_do_privado.download') %></a>
+    <p><%= t('arquivo_do_privado.where') %></p>
+    <% if ActiveStorage.content_types_allowed_inline.include?(@blob.content_type) %>
+      <a class="acao ver" href="<%= rails_blob_url(@blob) %>"><%= t('arquivo_do_privado.view') %></a>
+    <% end %>
+    <section class="ajuda">
+      <h2><%= t('arquivo_do_privado.help_title') %></h2>
+      <ol>
+        <li><%= t('arquivo_do_privado.help_menu') %></li>
+        <li><%= t('arquivo_do_privado.help_browser') %></li>
+        <li><%= t('arquivo_do_privado.help_again') %></li>
+      </ol>
+    </section>
+  </main>
+</body>
+</html>

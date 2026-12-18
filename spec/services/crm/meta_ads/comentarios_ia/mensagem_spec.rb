@@ -27,7 +27,7 @@ RSpec.describe Crm::MetaAds::ComentariosIa::Mensagem do
     care.file.attach(io: StringIO.new('PK'), filename: 'tabela.xlsx', content_type: 'application/zip')
     pronta = direta('Oi, Carla!')
 
-    expect(botoes(pronta)).to match([{ type: 'web_url', title: 'Abrir o arquivo', url: include('/rails/active_storage/') },
+    expect(botoes(pronta)).to match([{ type: 'web_url', title: 'Abrir o arquivo', url: include('/arquivo/', 'lang=pt_BR') },
                                      { type: 'web_url', title: 'Ver o catálogo', url: 'https://loja.com/catalogo' },
                                      { type: 'web_url', title: 'Ver o perfil', url: 'https://www.instagram.com/loja/' }])
     expect(pronta[:modelo][:message].dig(:attachment, :payload, :text)).to eq("Oi, Carla!\n\nSegue a gente!")
