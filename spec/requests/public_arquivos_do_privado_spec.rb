@@ -4,7 +4,7 @@ require 'rails_helper'
 # navegador de dentro do Instagram.
 RSpec.describe 'Public arquivo do privado', type: :request do
   def blob(nome, tipo)
-    ActiveStorage::Blob.create_and_upload!(io: StringIO.new('%PDF-1.4'), filename: nome, content_type: tipo)
+    ActiveStorage::Blob.create_and_upload!(io: StringIO.new('conteúdo'), filename: nome, content_type: tipo, identify: false)
   end
 
   def endereco(arquivo, lang: 'pt_BR')
