@@ -78,6 +78,21 @@ RSpec.describe Autonomia::Agents::Knowledge::Processors::Xlsx do
       expect(ler.last.last).to eq(tipo: :paragrafo, texto: 'Atendimento em todo o Brasil', linhas: [1, 1], sem_item: true)
     end
 
+    # #3998 — a grade com o vazio entre as células passou do teto (a célula em A e outra em XFD em cada linha): a planilha vai
+    # pelo texto, como a que passa do orçamento dos blocos.
+    it 'goes by the text, with no blocks, when the grid it would build passes the cap' do
+      stub_const("#{described_class}::MAX_CELULAS", 5)
+
+      expect(ler).to eq([texto_de_antes, nil])
+    end
+
+    # #3998 — o texto cortado no teto de caracteres: os blocos da planilha inteira passariam dele, e o corte vai pelo texto.
+    it 'gives no blocks when the text was cut at the character cap' do
+      stub_const('Autonomia::Agents::Knowledge::Processors::Base::MAX_CARACTERES', 60)
+
+      expect(ler).to eq(["## Preços 2026\nTABELA DE PLANOS", nil])
+    end
+
     it 'cuts each group of rows into one piece, and each row into a piece of item that brings the group back', :aggregate_failures do
       trechos = Autonomia::Agents::Knowledge::CortePorSecao.new(ler.last, documento: 'planos').trechos
       grupo = trechos.index { |trecho| trecho.dig(:metadata, :material_type) == 'secao' && trecho[:text].include?('Plano: Ouro') }
