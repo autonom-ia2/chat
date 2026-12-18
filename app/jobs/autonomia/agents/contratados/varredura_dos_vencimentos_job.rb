@@ -17,10 +17,11 @@ class Autonomia::Agents::Contratados::VarreduraDosVencimentosJob < ApplicationJo
 
   private
 
+  # Só a data, sem as validações: uma emissão antiga torta não pode parar a varredura de todas as contas.
   def preencher_os_vencimentos
     Emissao.where(estado: Emissao::EMITIDA, vence_em: nil).where.not(cotacao_id: nil).includes(:cotacao).find_each do |emissao|
       fim = emissao.cotacao&.cotacao.to_h.dig('garantia', 'fim').presence
-      emissao.update!(vence_em: fim) if fim
+      emissao.update_column(:vence_em, fim) if fim # rubocop:disable Rails/SkipsModelValidations
     end
   end
 

@@ -138,7 +138,7 @@ RSpec.describe Autonomia::Agents::Tools::Native::SeguroGarantia::LembreteDeVenci
 
     describe 'a passada que morreu no meio do envio' do
       def no_meio(registro, desde:)
-        registro.update!(lembrete: { 'para' => '2027-06-20', 'estado' => 'mandando', 'em' => desde.ago.iso8601 })
+        registro.update!(lembrete: { 'para' => registro.vence_em.iso8601, 'estado' => 'mandando', 'em' => desde.ago.iso8601 })
       end
 
       it 'recente: espera, porque ela ainda pode estar falando' do
@@ -156,6 +156,14 @@ RSpec.describe Autonomia::Agents::Tools::Native::SeguroGarantia::LembreteDeVenci
 
         expect { lembrar(registro) }.to change(publicas, :count).by(1)
         expect(registro.lembrete).to include('estado' => 'enviado')
+      end
+
+      it 'sem mensagem e passada a data do lembrete, a equipe sabe que ele não saiu', :aggregate_failures do
+        registro = emissao(vence_em: hoje)
+        no_meio(registro, desde: 11.minutes)
+
+        expect(lembrar(registro).lembrete).to include('estado' => 'equipe', 'motivo' => 'interrompido')
+        expect(publicas).to be_empty
       end
 
       it 'com a mensagem dela na conversa, fica como enviado, sem falar de novo', :aggregate_failures do
@@ -234,7 +242,9 @@ RSpec.describe Autonomia::Agents::Tools::Native::SeguroGarantia::LembreteDeVenci
       aprovar_modelos(caixa, 'garantia_vencimento')
       registro = emissao(na_conversa: oficial)
       allow(Whatsapp::Templates::Garantir).to receive(:call).and_wrap_original do |original, **argumentos|
-        registro.update_columns(lembrete: { 'para' => '2027-06-20', 'estado' => 'enviado', 'em' => Time.current.iso8601, 'mensagem' => 0 }) # rubocop:disable Rails/SkipsModelValidations
+        # Pela tabela, não pelo objeto: o serviço guarda o lembrete que leu antes, e é contra ele que compara.
+        de_outra = { 'para' => '2027-06-20', 'estado' => 'enviado', 'em' => Time.current.iso8601, 'mensagem' => 0 }
+        emissoes.where(id: registro.id).update_all(lembrete: de_outra) # rubocop:disable Rails/SkipsModelValidations
         original.call(**argumentos)
       end
 
@@ -242,6 +252,17 @@ RSpec.describe Autonomia::Agents::Tools::Native::SeguroGarantia::LembreteDeVenci
 
       expect(publicas(oficial)).to be_empty
       expect(registro.lembrete).to include('estado' => 'enviado', 'mensagem' => 0)
+    end
+
+    it 'a passada que morreu depois de mandar o modelo: ele vale, e não sai outro', :aggregate_failures do
+      aprovar_modelos(caixa, 'garantia_vencimento')
+      registro = emissao(na_conversa: oficial)
+      lembrar(registro)
+      modelo = publicas(oficial).last
+      registro.update!(lembrete: { 'para' => registro.vence_em.iso8601, 'estado' => 'mandando', 'em' => 11.minutes.ago.iso8601 })
+
+      expect { lembrar(registro) }.not_to change(publicas(oficial), :count)
+      expect(registro.lembrete).to include('estado' => 'enviado', 'mensagem' => modelo.id)
     end
 
     it 'a caixa desconectada vai para a equipe, sem tentar' do

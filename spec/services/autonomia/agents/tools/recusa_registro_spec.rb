@@ -1162,13 +1162,21 @@ onde=#{e[:onde]} motivo=#{motivo} faltando=#{campos} detalhe=#{Regexp.escape(e[:
         dispara: -> { garantia_por(:EmitirSeguroGarantia, aceite_da_garantia) }
       },
       'emitir_seguro_garantia.rb#recusa_dos_dados#1' => {
+        espera: { motivo: 'emissao_turno_de_evento', slug: 'emitir_seguro_garantia' },
+        dispara: lambda {
+          cotacao_de_garantia(conversation, agent)
+          lembrete = Autonomia::Agents::Tools::Delivery.new(conversation: conversation, agent_inbox: agent_inbox, evento: 'lembrete_de_vencimento')
+          garantia_por(:EmitirSeguroGarantia, aceite_da_garantia, entrega: lembrete)
+        }
+      },
+      'emitir_seguro_garantia.rb#recusa_dos_dados#2' => {
         espera: { motivo: 'emissao_sem_confirmacao', slug: 'emitir_seguro_garantia' },
         dispara: lambda {
           cotacao_de_garantia(conversation, agent)
           garantia_por(:EmitirSeguroGarantia, aceite_da_garantia(resumo_confirmado: false))
         }
       },
-      'emitir_seguro_garantia.rb#recusa_dos_dados#2' => {
+      'emitir_seguro_garantia.rb#recusa_dos_dados#3' => {
         espera: { motivo: 'emissao_sem_confirmacao', slug: 'emitir_seguro_garantia' },
         dispara: lambda {
           cotacao_de_garantia(conversation, agent)

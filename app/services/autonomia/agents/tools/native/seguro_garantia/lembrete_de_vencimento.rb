@@ -156,7 +156,8 @@ class Autonomia::Agents::Tools::Native::SeguroGarantia::LembreteDeVencimento
     gravar(@emissao.lembrete_da_data.merge('para' => vence, 'estado' => Registro::LEMBRETE_MANDANDO, 'em' => Time.current.iso8601))
   end
 
-  # A passada que tomou a vez morreu no meio: a mensagem que ela deixou na conversa vale; sem mensagem, a vez volta e tenta de novo.
+  # A passada que tomou a vez morreu no meio: a mensagem que ela deixou na conversa vale; sem mensagem, a vez volta e tenta de novo,
+  # ou, passado o prazo do lembrete, a equipe sabe que ele não saiu.
   def retomar_a_vez
     return if Time.zone.parse(@emissao.lembrete_da_data['em'].to_s) > PRAZO_DA_VEZ.ago
     return marcar(Registro::LEMBRETE_DISPENSADO, motivo: 'sem_conversa') if @conversa.nil?
@@ -165,7 +166,7 @@ class Autonomia::Agents::Tools::Native::SeguroGarantia::LembreteDeVencimento
     return enviado(mensagem) if mensagem
     return unless gravar(@emissao.lembrete_da_data.except('estado', 'em'))
 
-    avisar if self.class.devida?(@emissao, @hoje)
+    self.class.devida?(@emissao, @hoje) ? avisar : com_a_equipe('interrompido')
   end
 
   def do_modelo_aprovado

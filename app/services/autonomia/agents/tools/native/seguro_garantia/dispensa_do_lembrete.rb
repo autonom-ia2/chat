@@ -13,8 +13,14 @@ module Autonomia::Agents::Tools::Native::SeguroGarantia::DispensaDoLembrete
 
   module_function
 
-  # -> o motivo, ou nil quando o lembrete cabe.
+  # -> o motivo, ou nil quando o lembrete cabe. O log leva só a emissão e o motivo, sem dado do cliente.
   def motivo(emissao)
+    qual = motivo_de(emissao)
+    Rails.logger.info("[autonomia][seguro_garantia] lembrete_dispensado emissao=#{emissao.id} motivo=#{qual}") if qual
+    qual
+  end
+
+  def motivo_de(emissao)
     conversa = emissao.conversation
     return 'sem_conversa' if conversa.nil?
     return 'contato_recusou' if Contact.campaign_refusal_now(conversa.contact_id)
