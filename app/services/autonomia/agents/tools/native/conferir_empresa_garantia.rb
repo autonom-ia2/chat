@@ -5,6 +5,9 @@ class Autonomia::Agents::Tools::Native::ConferirEmpresaGarantia < Autonomia::Age
 
   SeguroGarantia = Autonomia::Agents::Tools::Native::SeguroGarantia
   TEXTO_DO_CNPJ = 'O CNPJ não confere ou não veio. Peça ao cliente para conferir só esse número.'.freeze
+  TEXTO_DO_CPF = 'Esse número é um CPF: o seguro garantia aqui é só para empresa. Nada foi feito. Diga isso ao cliente em uma frase e ' \
+                 'pergunte se a garantia é para uma empresa dele, com o CNPJ dela. Não tem empresa: passe a conversa para a equipe, que ' \
+                 'fala com ele sobre outra saída.'.freeze
   TEXTO_DEMAIS = 'Esta conversa já conferiu três empresas. Diga ao cliente que a equipe continua com as outras e passe a conversa.'.freeze
 
   class << self
@@ -43,16 +46,33 @@ class Autonomia::Agents::Tools::Native::ConferirEmpresaGarantia < Autonomia::Age
     return error('garantia_sem_conversa') if conversa.nil?
 
     cnpj = SeguroGarantia::PedidoDeGarantia.documento_da_empresa(params['cnpj_da_empresa'])
-    return recusar('dados_da_garantia', TEXTO_DO_CNPJ, faltando: %w[cnpj_da_empresa]) if cnpj.nil?
+    return recusa_do_numero if cnpj.nil?
     return recusar('turno_superado', TURNO_SUPERADO) if turno_superado?
-    return recusar('empresas_demais', TEXTO_DEMAIS) if SeguroGarantia::EmpresaDaGarantia.demais?(conversa, cnpj)
 
-    JSON.generate(resposta(empresa(cnpj)))
+    recusa_da_troca(cnpj) || conferir(cnpj)
   rescue Autonomia::Seguradoras::Akad::Erro => e
     falhou(e)
   end
 
   private
+
+  def conferir(cnpj)
+    return recusar('empresas_demais', TEXTO_DEMAIS) if SeguroGarantia::EmpresaDaGarantia.demais?(conversa, cnpj)
+
+    JSON.generate(resposta(empresa(cnpj)))
+  end
+
+  # A pessoa física que chega pedindo seguro garantia (#3991): aqui é só para empresa.
+  def recusa_do_numero
+    return recusar('cpf_no_lugar_do_cnpj', TEXTO_DO_CPF, faltando: %w[cnpj_da_empresa]) if cpf?
+
+    recusar('dados_da_garantia', TEXTO_DO_CNPJ, faltando: %w[cnpj_da_empresa])
+  end
+
+  def cpf?
+    digitos = params['cnpj_da_empresa'].to_s.delete('^0-9')
+    digitos.length == SeguroGarantia::PedidoDeGarantia::CPF && Autonomia::FerramentasProntas::Fontes::Cpf.valido?(digitos)
+  end
 
   def resposta(conferida)
     nota_da_empresa(conferida) unless conferida.situacao == :pode_cotar

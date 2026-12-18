@@ -21,6 +21,11 @@ class Autonomia::Agents::Tools::Native::CotarSeguroGarantia < Autonomia::Agents:
   TEXTO_DA_MULTA = 'O contrato é entre empresas e pede cobertura de multas, que nesta seguradora precisa ser incluída pela equipe. Nada foi ' \
                    'cotado. Diga ao cliente em uma frase que a equipe inclui essa cobertura e cota com ele, e passe a conversa. A nota para ' \
                    'a equipe já foi deixada.'.freeze
+  TEXTO_DO_COMECADO = 'O contrato começou em %<inicio>s, há mais de dois meses. Nada foi cotado: a garantia de contrato já em ' \
+                      'andamento passa pela equipe, que confere com a seguradora. Se essa data é só a do papel e o contrato ainda não ' \
+                      'começou, pergunte ao cliente o dia em que ele começa e cote de novo com ele. Se já começou, diga em uma frase ' \
+                      'que a equipe confere esse caso com a seguradora, sem prometer que sai, e passe a conversa. A nota para a equipe ' \
+                      'já foi deixada.'.freeze
   TEXTO_DO_DEPOSITO = 'O depósito deste recurso vai até %<maximo>s. Peça ao cliente para conferir o valor e qual é o recurso, e ' \
                       'chame de novo.'.freeze
   TEXTO_DA_EMPRESA = 'situacao: %<situacao>s. Nada foi cotado. Diga ao cliente em uma frase que quem finaliza essa parte é a equipe, ' \
@@ -63,7 +68,7 @@ class Autonomia::Agents::Tools::Native::CotarSeguroGarantia < Autonomia::Agents:
   def call
     return error('garantia_sem_conversa') if conversa.nil?
 
-    recusa_do_pedido || recusa_do_turno || responder(cotacao.repetida) || recusa_da_empresa || cotar_agora
+    recusa_do_pedido || recusa_do_turno || responder(cotacao.repetida) || recusa_das_partes || cotar_agora
   rescue Autonomia::Seguradoras::Akad::Erro => e
     falhou(e)
   end
@@ -74,7 +79,28 @@ class Autonomia::Agents::Tools::Native::CotarSeguroGarantia < Autonomia::Agents:
     faltando = pedido_da_garantia.faltando
     return recusar('dados_da_garantia', format(TEXTO_DOS_DADOS, campos: faltando.join(', ')), faltando: faltando) if faltando.any?
 
-    com_a_equipe(TEXTO_DO_TETO) if pedido_da_garantia.acima_do_teto?
+    return com_a_equipe(TEXTO_DO_TETO) if pedido_da_garantia.acima_do_teto?
+
+    ja_comecou if contrato_ja_comecou?
+  end
+
+  # A garantia de um contrato que já começou há meses (#3991).
+  def contrato_ja_comecou?
+    pedido_da_garantia.modalidade == 'executante' &&
+      garantia['inicio'] < Date.current - SeguroGarantia::PedidoDeGarantia::DIAS_DE_CONTRATO_COMECADO
+  end
+
+  def ja_comecou
+    inicio = garantia['inicio'].strftime('%d/%m/%Y')
+    valor = SeguroGarantia::ResumoDaGarantia::Dinheiro.brl(garantia['valor_da_garantia'])
+    nota('contrato_ja_comecou', garantia.values_at('cnpj_da_empresa', 'numero_do_documento').join(':'),
+         inicio: inicio, cnpj: garantia['cnpj_da_empresa'], valor: valor)
+    recusar('contrato_ja_comecou', format(TEXTO_DO_COMECADO, inicio: inicio))
+  end
+
+  # O CNPJ trocado vem antes da empresa: ela seria cadastrada na seguradora.
+  def recusa_das_partes
+    recusa_da_troca(garantia['cnpj_da_empresa']) || recusa_da_empresa
   end
 
   def recusa_do_turno
@@ -153,11 +179,13 @@ class Autonomia::Agents::Tools::Native::CotarSeguroGarantia < Autonomia::Agents:
     { pdf_vai_junto: true }
   end
 
-  # A emissão que vai precisar da equipe é dita já aqui, para o agente não pedir o "sim" à toa.
+  # A emissão que vai precisar da equipe é dita já aqui, para o agente não pedir o "sim" à toa. Na licitação, quem ganha precisa de outra
+  # garantia, maior, para assinar o contrato: o aviso vai em toda cotação dela, não só quando o agente lembra (#3991).
   def avisos(feita)
     garantia = feita.cotacao['garantia']
     { emissao: ('precisa_da_equipe' if garantia.values_at(*SeguroGarantia::ResumoDaGarantia::COM_A_EQUIPE).any?),
-      prazo_minimo_de_90_dias: (true if garantia['estendida']) }
+      prazo_minimo_de_90_dias: (true if garantia['estendida']),
+      se_ganhar_pede_outra_garantia: (true if garantia['modalidade'] == 'licitante') }
   end
 
   # Nunca `pedido`: esse é o público do `Native::Base`.

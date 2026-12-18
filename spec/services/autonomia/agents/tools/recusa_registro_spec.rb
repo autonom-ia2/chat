@@ -1069,18 +1069,26 @@ onde=#{e[:onde]} motivo=#{motivo} faltando=#{campos} detalhe=#{Regexp.escape(e[:
         espera: { motivo: 'garantia_sem_conversa', slug: 'conferir_empresa_garantia', conversa: '-' },
         dispara: -> { garantia_por(:ConferirEmpresaGarantia, { 'cnpj_da_empresa' => AkadGarantia::EMPRESA }, entrega: nil) }
       },
-      'conferir_empresa_garantia.rb#call#2' => {
+      'conferir_empresa_garantia.rb#recusa_do_numero#1' => {
+        espera: { motivo: 'cpf_no_lugar_do_cnpj', slug: 'conferir_empresa_garantia', faltando: 'cnpj_da_empresa' },
+        dispara: -> { garantia_por(:ConferirEmpresaGarantia, { 'cnpj_da_empresa' => AkadGarantia::CPF }) }
+      },
+      'conferir_empresa_garantia.rb#recusa_do_numero#2' => {
         espera: { motivo: 'dados_da_garantia', slug: 'conferir_empresa_garantia', faltando: 'cnpj_da_empresa' },
         dispara: -> { garantia_por(:ConferirEmpresaGarantia, { 'cnpj_da_empresa' => '1' }) }
       },
-      'conferir_empresa_garantia.rb#call#3' => {
+      'conferir_empresa_garantia.rb#call#2' => {
         espera: { motivo: 'turno_superado', slug: 'conferir_empresa_garantia' },
         dispara: lambda {
           turno_do_cliente_superado
           garantia_por(:ConferirEmpresaGarantia, { 'cnpj_da_empresa' => AkadGarantia::EMPRESA })
         }
       },
-      'conferir_empresa_garantia.rb#call#4' => {
+      'ferramenta.rb#recusa_da_troca#1' => {
+        espera: { motivo: 'cnpj_de_quem_pede', slug: 'conferir_empresa_garantia' },
+        dispara: -> { garantia_por(:ConferirEmpresaGarantia, { 'cnpj_da_empresa' => AkadGarantia::ORGAO }) }
+      },
+      'conferir_empresa_garantia.rb#conferir#1' => {
         espera: { motivo: 'empresas_demais', slug: 'conferir_empresa_garantia' },
         dispara: lambda {
           tres_empresas_conferidas
@@ -1094,6 +1102,13 @@ onde=#{e[:onde]} motivo=#{motivo} faltando=#{campos} detalhe=#{Regexp.escape(e[:
       'cotar_seguro_garantia.rb#recusa_do_pedido#1' => {
         espera: { motivo: 'dados_da_garantia', slug: 'cotar_seguro_garantia', faltando: 'objeto' },
         dispara: -> { garantia_por(:CotarSeguroGarantia, licitacao(objeto: nil)) }
+      },
+      'cotar_seguro_garantia.rb#ja_comecou#1' => {
+        espera: { motivo: 'contrato_ja_comecou', slug: 'cotar_seguro_garantia' },
+        dispara: lambda {
+          contrato = { modalidade: 'executante', tipo_de_contrato: 'servico', cobertura_trabalhista: false }
+          garantia_por(:CotarSeguroGarantia, licitacao(**contrato, inicio: 1.year.ago.to_date.iso8601, fim: 1.year.from_now.to_date.iso8601))
+        }
       },
       'cotar_seguro_garantia.rb#recusa_do_turno#1' => {
         espera: { motivo: 'turno_superado', slug: 'cotar_seguro_garantia' },

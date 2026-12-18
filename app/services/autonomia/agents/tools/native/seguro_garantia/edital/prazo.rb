@@ -20,6 +20,13 @@ class Autonomia::Agents::Tools::Native::SeguroGarantia::Edital::Prazo
   ANTES_DO_FIM = 'a data final da garantia: pelo que o documento conta, ela acabaria em %<ate>s, antes do fim do contrato, em %<fim>s'.freeze
   # O fim lido antes do início: somar o tempo a mais esconderia o erro, e a garantia sairia curta.
   FIM_ANTES_DO_INICIO = 'até quando o contrato vale: o fim que achei (%<fim>s) vem antes do início (%<inicio>s)'.freeze
+  # O contrato já em andamento (#3991): dito logo, antes de pedir o resto, porque a cotação dele vai para a equipe.
+  JA_COMECOU = 'O contrato começou em %<inicio>s, há mais de dois meses. A garantia de contrato já em andamento passa pela equipe, que ' \
+               'confere com a seguradora: diga isso ao cliente logo, em uma frase, sem prometer que sai, e passe a conversa. Se essa data ' \
+               'é só a do papel e o contrato ainda não começou, pergunte o dia em que ele começa e chame a leitura de novo com ' \
+               'inicio_do_contrato.'.freeze
+  ANTES_DO_CONTRATO = [*Autonomia::Agents::Tools::Native::SeguroGarantia::Edital::Formato::ANTES_DO_CONTRATO, 'processo_trabalhista'].freeze
+  DIAS_DE_CONTRATO_COMECADO = Autonomia::Agents::Tools::Native::SeguroGarantia::PedidoDeGarantia::DIAS_DE_CONTRATO_COMECADO
   # O aviso da leitura -> a data do cliente que o responde. O fim tem regra própria (`respondido?`).
   RESPONDEM = { 'prazo_do_contrato' => 'fim', 'inicio' => 'inicio', 'data_do_documento' => 'inicio', 'entrega_ate' => 'entrega',
                 'data_da_cotacao' => 'documento' }.freeze
@@ -58,7 +65,15 @@ class Autonomia::Agents::Tools::Native::SeguroGarantia::Edital::Prazo
   # A leitura fica guardada: o que o cliente já respondeu sai dos avisos aqui, a cada chamada.
   def observacao
     abertos = @lido['a_confirmar'].to_a.reject { |aberto| respondido?(aberto['campo']) }
-    [*abertos.pluck('aviso'), @lido['observacao']].compact.join(' ').presence
+    [ja_comecou, *abertos.pluck('aviso'), @lido['observacao']].compact.join(' ').presence
+  end
+
+  # Só quando a garantia que o documento pede é a do contrato (não a da licitação nem a do recurso).
+  def ja_comecou
+    return if ANTES_DO_CONTRATO.include?(@lido['tipo']) || inicio.nil? || inicio >= Date.current - DIAS_DE_CONTRATO_COMECADO
+    return unless @lido['garantias'].to_a.any? { |garantia| garantia['exigida'] && [PARTICIPAR, *FORA].exclude?(garantia['para']) }
+
+    format(JA_COMECOU, inicio: escrito(inicio))
   end
 
   # O fim do documento só sai da conta quando o cliente diz o fim, ou diz o início e a vigência refaz o fim a partir dele.
