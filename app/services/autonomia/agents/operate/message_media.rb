@@ -14,8 +14,9 @@ module Autonomia
       #     resposta por voz é só para quem mandou áudio). A imagem do vídeo não é lida (`FormatosDaConversa`).
       #
       # NENHUM ARQUIVO SOME (#3991): o que chegou e não foi lido (formato que não abre, grande demais, escaneado, com senha,
-      # além do teto da mensagem, vídeo sem fala) entra nos documentos como AVISO (`aviso: true`), com o caminho que o
-      # agente oferece ao cliente em uma frase. Fora da Lia: lá, o que não é lido continua de fora, como antes.
+      # além do teto da mensagem, vídeo sem fala; e a foto que o modelo não vê, #3998) entra nos documentos como AVISO
+      # (`aviso: true`), com o caminho que o agente oferece ao cliente em uma frase. Fora da Lia: lá, o que não é lido
+      # continua de fora, como antes.
       #
       # Fail-safe: erro em um anexo é engolido (o turno segue com o que deu certo). NUNCA loga base64 nem
       # o texto transcrito. Stickers do WhatsApp chegam como file_type:image (webp) -> cobertos pelo path de imagem.
@@ -53,8 +54,9 @@ module Autonomia
         def extract(videos: true)
           return EMPTY if attachments.empty?
 
-          Result.new(images: collect_images(attachments), transcripts: collect_transcripts(attachments),
-                     documents: collect_documents(attachments) + (videos ? collect_videos(attachments) : []))
+          images, avisos_das_fotos = collect_images(attachments)
+          Result.new(images: images, transcripts: collect_transcripts(attachments),
+                     documents: collect_documents(attachments) + avisos_das_fotos + (videos ? collect_videos(attachments) : []))
         rescue StandardError => e
           Rails.logger.warn("[autonomia][operate] media_extract_failed agent=#{@agent.id} #{e.class}")
           EMPTY
@@ -84,11 +86,31 @@ module Autonomia
                                     .flat_map { |message| message.attachments.to_a }
         end
 
+        # -> [data-urls, avisos]. Capa ANTES de baixar: limita blob.download a MAX_IMAGES_PER_MESSAGE. A foto que não chega ao
+        # modelo (além do teto, grande demais, num formato que ele não vê, que não baixou) vira aviso, como o documento (#3998);
+        # na Lia, como antes, fica de fora calada.
         def collect_images(attachments)
-          attachments
-            .select { |attachment| attachment.file_type.to_s == 'image' || foto_em_arquivo?(attachment) }
-            .first(Config::MAX_IMAGES_PER_MESSAGE) # capa ANTES de baixar: limita blob.download a <=4
-            .filter_map { |attachment| image_data_url(attachment) }
+          fotos = attachments.select { |attachment| attachment.file_type.to_s == 'image' || foto_em_arquivo?(attachment) }
+          vistas = fotos.first(Config::MAX_IMAGES_PER_MESSAGE).map { |attachment| [attachment, image_data_url(attachment)] }
+          avisos = vistas.reject(&:last).map { |attachment, _| aviso_da_foto(attachment) } +
+                   fotos.drop(Config::MAX_IMAGES_PER_MESSAGE).map { |attachment| aviso_da_foto(attachment, :foto_alem_do_teto) }
+          [vistas.filter_map(&:last), avisos.compact]
+        end
+
+        # Sem `motivo`, o da foto que não chegou ao modelo. A foto sem arquivo (só o link do canal) não tem nome para o aviso:
+        # fica de fora, como antes.
+        def aviso_da_foto(attachment, motivo = nil)
+          blob = attachment.file&.blob
+          return if blob.blank?
+
+          aviso(attachment, motivo || motivo_da_foto(blob))
+        end
+
+        # O formato primeiro: a foto num formato que o modelo não vê não abre menor.
+        def motivo_da_foto(blob)
+          return :foto_formato unless Config::IMAGE_CONTENT_TYPES.include?(Formatos.tipo(blob))
+
+          blob.byte_size > Config::MAX_IMAGE_BYTES ? :foto_grande : :foto_nao_vista
         end
 
         # Blob -> data-url base64. Checa byte_size ANTES de baixar (evita carregar um anexo gigante na
@@ -105,8 +127,10 @@ module Autonomia
           return if data.blank? || data.bytesize > Config::MAX_IMAGE_BYTES
 
           "data:#{content_type};base64,#{Base64.strict_encode64(data)}"
-        rescue StandardError
-          nil # anexo ilegível -> descarta a imagem, mantém o turno. NUNCA loga o conteúdo.
+        rescue StandardError => e
+          # Anexo ilegível ou storage fora: a foto vira aviso (#3998), e o turno segue. NUNCA loga o conteúdo.
+          Rails.logger.warn("[autonomia][operate] image_read_failed attachment=#{attachment.id} #{e.class}")
+          nil
         end
 
         # Arquivo anexado -> texto. Na renovação é a apólice, e é ela que traz classe de bônus, sinistros, seguradora

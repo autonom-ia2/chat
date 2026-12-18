@@ -169,6 +169,69 @@ RSpec.describe Autonomia::Agents::Operate::MessageMedia do
     end
   end
 
+  # #3998 — a foto que não chega ao modelo vira aviso, no mesmo molde dos documentos; na Lia, como antes, fica de fora calada.
+  describe 'a foto que o modelo não vê: aviso com o caminho, nunca silêncio' do
+    let(:png) { File.binread(Rails.root.join('spec/assets/sample.png')) }
+
+    it 'a foto mandada como documento acima do teto pede a foto de novo, menor', :aggregate_failures do
+      stub_const('Autonomia::Agents::Config::MAX_IMAGE_BYTES', png.bytesize - 1)
+
+      resultado = described_class.new(messages: [mensagem_com([png, 'IMG_2031.png', 'image/png'])], agent: agent).extract
+
+      expect(resultado.images).to eq([])
+      expect(resultado.documents.sole).to include(name: 'IMG_2031.png', aviso: true, text: avisos[:foto_grande])
+    end
+
+    it 'a foto além do teto de cada vez pede que o cliente mande de novo, sozinha', :aggregate_failures do
+      fotos = Array.new(Autonomia::Agents::Config::MAX_IMAGES_PER_MESSAGE + 1) { |indice| [png, "foto#{indice + 1}.png", 'image/png', :image] }
+
+      resultado = described_class.new(messages: [mensagem_com(*fotos)], agent: agent).extract
+
+      expect(resultado.images.size).to eq(Autonomia::Agents::Config::MAX_IMAGES_PER_MESSAGE)
+      expect(resultado.documents.sole).to include(name: "foto#{fotos.size}.png", aviso: true, text: avisos[:foto_alem_do_teto])
+    end
+
+    it 'a foto num formato que o modelo não vê pede uma foto comum, mesmo grande (menor não abriria)', :aggregate_failures do
+      stub_const('Autonomia::Agents::Config::MAX_IMAGE_BYTES', png.bytesize - 1)
+
+      documento = documentos(mensagem_com([png, 'foto.heic', 'image/heic', :image])).sole
+
+      expect(documento).to include(name: 'foto.heic', aviso: true, text: avisos[:foto_formato])
+    end
+
+    it 'a foto que não baixou agora pede a foto de novo, e o turno segue', :aggregate_failures do
+      anexos = mensagem_com([png, 'foto.png', 'image/png', :image]).attachments.to_a
+      allow(anexos.sole.file.blob).to receive(:download).and_raise(ActiveStorage::FileNotFoundError)
+
+      resultado = described_class.new(attachments: anexos, agent: agent).extract
+
+      expect(resultado.images).to eq([])
+      expect(resultado.documents.sole).to include(name: 'foto.png', aviso: true, text: avisos[:foto_nao_vista])
+    end
+
+    it 'a foto vista não traz aviso' do
+      resultado = described_class.new(messages: [mensagem_com([png, 'foto.png', 'image/png', :image])], agent: agent).extract
+
+      expect([resultado.images.size, resultado.documents]).to eq([1, []])
+    end
+
+    it 'na Lia, a foto grande segue de fora sem aviso, como antes' do
+      stub_const('Autonomia::Agents::Config::MAX_IMAGE_BYTES', png.bytesize - 1)
+
+      resultado = described_class.new(messages: [mensagem_com([png, 'foto.png', 'image/png', :image])], agent: lia).extract
+
+      expect([resultado.images, resultado.documents]).to eq([[], []])
+    end
+
+    it 'na Lia, a foto além do teto também segue de fora sem aviso' do
+      fotos = Array.new(Autonomia::Agents::Config::MAX_IMAGES_PER_MESSAGE + 1) { |indice| [png, "foto#{indice + 1}.png", 'image/png', :image] }
+
+      resultado = described_class.new(messages: [mensagem_com(*fotos)], agent: lia).extract
+
+      expect([resultado.images.size, resultado.documents]).to eq([Autonomia::Agents::Config::MAX_IMAGES_PER_MESSAGE, []])
+    end
+  end
+
   describe 'o que fica para os próximos turnos e o que não se lê' do
     it 'o texto do Word fica no anexo, para o histórico; o do PDF segue com o leitor do CRM', :aggregate_failures do
       mensagem = mensagem_com([docx('Apólice 123'), 'apolice.docx', docx_tipo],
