@@ -1032,22 +1032,6 @@
         }
       },
       "PAGINA": {
-        "TESTE": {
-          "CHIPS": {
-            "SUPPORT": {
-              "A": "Quanto fica o seguro?",
-              "B": "Como peço a segunda via do boleto?"
-            },
-            "SDR": {
-              "A": "Quero fazer um seguro",
-              "B": "Quanto fica, mais ou menos?"
-            },
-            "RECEPTION": {
-              "B": "Mudei de endereço. Como atualizo no seguro?",
-              "A": "Oi, preciso abrir um sinistro"
-            }
-          }
-        },
         "SABE": {
           "ENVIAR_ARQUIVO_TEXTO": "Condições gerais, lista de documentos, perguntas comuns. Até 50 MB.",
           "SITE_ERRO": "Confira o endereço do site. Ex.: www.suacorretora.com.br"
@@ -1083,19 +1067,6 @@
         }
       },
       "CRIAR": {
-        "CONFIRA": {
-          "PERGUNTAS": {
-            "QUANTO_CUSTA": "Quanto fica o seguro?",
-            "SABADO": "O que o meu seguro cobre?",
-            "PEDIDO": "Quero fazer um seguro",
-            "DESCONTO": "Quanto fica, mais ou menos?",
-            "TROCAR": "Mudei de endereço. Como atualizo no seguro?",
-            "COMO_RESPONDO": "A pessoa achou a cotação cara. Como respondo?",
-            "PROXIMO_PASSO": "Mandei as opções da cotação e a pessoa sumiu. Qual o próximo passo?",
-            "RASCUNHO": "Escreva uma mensagem pedindo os documentos para a cotação",
-            "AJUDA": "Oi, preciso abrir um sinistro"
-          }
-        },
         "CONTE": {
           "EXEMPLO_DO_MEU_JEITO": "Ex.: tirar dúvidas sobre o seguro do carro e passar para a equipe",
           "EXEMPLO_COPILOTO": "Ex.: resumir a conversa e dizer o que falta para cotar",

@@ -1537,17 +1537,17 @@
           "CHIPS": {
             "SUPPORT": {
               "A": "Quanto custa?",
-              "B": "Vocês abrem no sábado?",
+              "B": "Qual o horário de atendimento?",
               "C": "Quero falar com uma pessoa"
             },
             "SDR": {
-              "A": "Quero fazer um pedido",
+              "A": "Tenho interesse. Como funciona?",
               "B": "Tem desconto?",
               "C": "Quero falar com uma pessoa"
             },
             "RECEPTION": {
               "A": "Oi, preciso de ajuda",
-              "B": "Quero trocar um produto",
+              "B": "O que vocês oferecem?",
               "C": "Quero falar com uma pessoa"
             }
           },
@@ -2615,15 +2615,15 @@
           "VOLTAR_CONVERSA": "Voltar à conversa",
           "PERGUNTAS": {
             "QUANTO_CUSTA": "Quanto custa?",
-            "SABADO": "Vocês abrem no sábado?",
+            "SABADO": "Qual o horário de atendimento?",
             "PESSOA": "Quero falar com uma pessoa",
-            "PEDIDO": "Quero fazer um pedido",
+            "PEDIDO": "Tenho interesse. Como funciona?",
             "DESCONTO": "Tem desconto?",
             "AJUDA": "Oi, preciso de ajuda",
-            "TROCAR": "Quero trocar um produto",
+            "TROCAR": "O que vocês oferecem?",
             "COMO_RESPONDO": "Um cliente pediu desconto. Como respondo?",
             "PROXIMO_PASSO": "O cliente parou de responder. Qual o próximo passo?",
-            "RASCUNHO": "Rascunhe uma resposta sobre o prazo de entrega",
+            "RASCUNHO": "Rascunhe uma resposta para quem perguntou o preço",
             "AJUDANTE_O_QUE_SABE": "Em que você pode me ajudar?",
             "AJUDANTE_CLIENTE": "Um cliente fez uma pergunta sobre o seu assunto. O que devo responder?",
             "AJUDANTE_NAO_SABE": "Se você não souber a resposta, o que me devolve?"
