@@ -391,14 +391,17 @@ RSpec.describe Autonomia::Agents::Tools::Native::EmitirSeguroGarantia do
       expect(pedidos[:emissao]).not_to have_been_requested
     end
 
-    it 'o bloco que a equipe reenviou pelo painel e o canal recusou de novo também anula a pergunta' do
+    it 'o bloco que a equipe reenviou pelo painel anula a pergunta, tenha ele chegado ou não', :aggregate_failures do
       stub_akad
       minuta_na_conversa(suposta)
       expect(emitir).to eq(texto_dos_supostos)
-      create(:message, account: account, inbox: conversa.inbox, conversation: conversa, message_type: :outgoing, status: :failed,
-                       content: 'Usei o início em 20/12/2026.', sender: create(:agent_bot, account: account))
+      reenviado = create(:message, account: account, inbox: conversa.inbox, conversation: conversa, message_type: :outgoing, status: :failed,
+                                   content: 'Usei o início em 20/12/2026.', sender: create(:agent_bot, account: account))
       agente_pergunta(content: 'Está certo?')
 
+      expect(emitir(supostos_confirmados: true)).to eq(texto_dos_supostos)
+      reenviado.update!(status: :sent, content_attributes: { 'reenviada_em' => Time.current.to_i })
+      agente_pergunta(content: 'Está certo?')
       expect(emitir(supostos_confirmados: true)).to eq(texto_dos_supostos)
     end
 
@@ -519,7 +522,7 @@ RSpec.describe Autonomia::Agents::Tools::Native::EmitirSeguroGarantia do
       expect(emitir(turno: turno, supostos_confirmados: true)).to include('situacao' => 'emitida')
     end
 
-    it 'na ligação, a pergunta dita enquanto o áudio se perdeu na volta do motor não vale' do
+    it 'na ligação, a pergunta dita enquanto o áudio se perdeu na volta do motor não vale', :aggregate_failures do
       stub_akad
       minuta_na_conversa(suposta)
       ligacao = create(:call, conversation: conversa, status: 'in_progress', meta: { 'falas_ao_vivo' => [] })
@@ -530,6 +533,10 @@ RSpec.describe Autonomia::Agents::Tools::Native::EmitirSeguroGarantia do
       falas = [{ 'lado' => 'agente', 'texto' => 'Usei o dia 20. Está certo?', 'comecou' => perguntado_em + 1 },
                { 'lado' => 'cliente', 'texto' => 'Sim' }]
       ligacao.update!(meta: { 'falas_ao_vivo' => falas, 'audio_perdido_ate' => perguntado_em + 3 })
+      expect(emitir(turno: turno, supostos_confirmados: true)).to eq(texto_dos_supostos)
+      # Enquanto o áudio ainda volta, nem a pergunta de depois vale.
+      falas += [{ 'lado' => 'agente', 'texto' => 'Está certo?', 'comecou' => perguntado_em + 1 }, { 'lado' => 'cliente', 'texto' => 'Sim' }]
+      ligacao.update!(meta: { 'falas_ao_vivo' => falas, 'audio_caido' => true })
       expect(emitir(turno: turno, supostos_confirmados: true)).to eq(texto_dos_supostos)
     end
 

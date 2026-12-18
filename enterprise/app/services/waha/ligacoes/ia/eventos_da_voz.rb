@@ -83,13 +83,12 @@ module Waha::Ligacoes::Ia::EventosDaVoz
     inicio_das_falas[fala] = { fala: fala, comecou: Time.current.to_f.round(3), espera: esperando_o_sistema? || nil }.compact
   end
 
-  # A fala cortada pelo cliente não foi ouvida inteira, e não vale como a pergunta da emissão (#3988). Já transcrita, a marca vai
-  # para a fala gravada.
-  def marcar_cortada(fala)
-    return if fala.nil?
-    return inicio_das_falas[fala][:cortada] = true if inicio_das_falas.key?(fala)
-
-    fora_do_laco { @ligacao.fala_cortada(fala) }
+  # A fala cortada pelo cliente não foi ouvida inteira, e não vale como a pergunta da emissão (#3988): a que tocava, as da fila e as
+  # que ainda chegam do motor (as que não têm transcrição). Já transcrita, a marca vai para a fala gravada.
+  def marcar_cortadas(da_fila)
+    inicio_das_falas.each_value { |inicio| inicio[:cortada] = true }
+    gravadas = da_fila - inicio_das_falas.keys
+    fora_do_laco { gravadas.each { |fala| @ligacao.fala_cortada(fala) } } if gravadas.any?
   end
 
   # O motor de voz ouviu o cliente: o áudio dele chega (#3606 V6, "sem som" é nunca ter ouvido). `modo`: o motor em que
@@ -128,8 +127,9 @@ module Waha::Ligacoes::Ia::EventosDaVoz
     @encerrar = false
     return unless interrompe
 
+    descartadas = @saida.falas_na_fila
     cortada = @saida.interromper
-    marcar_cortada(cortada&.first)
+    marcar_cortadas(descartadas)
     para_a_voz { |voz| voz.interrompeu(*cortada) }
   end
 

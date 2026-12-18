@@ -225,11 +225,13 @@ describe Waha::Ligacoes::Ia::MotorDeVoz::Live do
     expect(sessao_anda(1_500).flatten(1).last).to eq([:respondeu, { despedida: true, chamadas: [] }])
   end
 
+  # O pedaço atrasado com o backend trabalhando sai gravado na hora, sem abrir a vez do cliente: pode ser o "sim" que a ferramenta
+  # pedida vai ler (#3988).
   it 'a delegação marca a vez da agente no instante que o Live informa' do
     cliente_diz_em(' alô', 300)
     chega('session.delegation.created', 'offset_ms' => 2_000)
 
-    expect(cliente_diz_em(' sábado', 1_800)).to be_empty
+    expect(cliente_diz_em(' sábado', 1_800)).to eq([[:fala, 'cliente', 'sábado', nil, { fim_ms: 1_800 }]])
     expect(nomes(cliente_diz_em(' e domingo?', 2_400))).to eq(%i[comecou_a_falar parou_de_falar])
   end
 

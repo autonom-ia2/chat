@@ -86,19 +86,20 @@ class Autonomia::Agents::Tools::Native::SeguroGarantia::SimDoCliente
     @delivery.origin_message_id.presence&.to_i
   end
 
-  # Qualquer mensagem da conversa que o canal recusou depois do marco, também a que a equipe reenviou pelo painel (que perde a marca do
-  # agente).
+  # Qualquer mensagem da conversa que o canal recusou depois do marco, ou que a equipe reenviou pelo painel (o reenvio apaga a marca
+  # do agente): a reenviada pode ter chegado só depois do "sim".
   def recusada_depois_de?(marco)
-    @delivery.conversation.messages.where(message_type: :outgoing, private: false, status: :failed)
-             .exists?(['messages.id > ?', marco['mensagem'].to_i])
+    atributos = Autonomia::Agents::Tools::PendenciaDeEnvio::OBJETO_SQL
+    @delivery.conversation.messages.where(message_type: :outgoing, private: false).where('messages.id > ?', marco['mensagem'].to_i)
+             .exists?(["messages.status = ? OR #{atributos} ->> 'reenviada_em' IS NOT NULL", Message.statuses[:failed]])
   end
 
   # A resposta é a fala do cliente que terminou depois da pergunta, pelo relógio da sessão (`fim_ms`, no Live): a transcrição chega fora
   # de ordem, e o "sim" dito antes da pergunta pode ser gravado depois dela, e a resposta, antes. Sem esse relógio, vale a ordem.
   def respondeu_na_ligacao?(marco)
-    return false if marco['em'].blank?
-
     meta = meta_da_ligacao
+    return false if marco['em'].blank? || meta[Waha::Ligacoes::Ia::Ligacao::AUDIO_CAIDO]
+
     depois = Array(meta[Waha::Ligacoes::Ia::Ligacao::FALAS]).drop(marco['falas'].to_i)
     desde = [marco['em'].to_f, meta[Waha::Ligacoes::Ia::Ligacao::AUDIO_PERDIDO_ATE].to_f].max
     indice = depois.index { |fala| pergunta_na_ligacao?(fala, desde) }

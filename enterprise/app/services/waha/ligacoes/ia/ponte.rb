@@ -140,6 +140,7 @@ class Waha::Ligacoes::Ia::Ponte
       next para_a_voz { |voz| voz.enviar_audio(dado) } if dado.is_a?(String)
       next repassar_ouvintes(dado) if dado.is_a?(Hash)
 
+      fora_do_laco { @ligacao.audio_caiu }
       volta = voltar_ao_motor
       fora_do_laco { @ligacao.audio_perdido_ate(Time.current.to_f.round(3)) }
       # Só o motor dizendo que a ligação acabou é "o cliente desligou". Sem resposta dele, a agente desliga e avisa a

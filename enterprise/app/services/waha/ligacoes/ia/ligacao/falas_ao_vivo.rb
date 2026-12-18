@@ -2,6 +2,7 @@
 module Waha::Ligacoes::Ia::Ligacao::FalasAoVivo
   FALAS = 'falas_ao_vivo'.freeze
   AUDIO_PERDIDO_ATE = 'audio_perdido_ate'.freeze
+  AUDIO_CAIDO = 'audio_caido'.freeze
 
   # O que o cliente e a agente disseram, para o cartão "ao vivo" da ligação (contrato §5). Não vira nota na conversa. Da fala da
   # agente, `inicio` traz o id dela (`fala`), quando ela começou a sair do modelo (`comecou`, segundos desde 1970), se foi dita
@@ -21,11 +22,16 @@ module Waha::Ligacoes::Ia::Ligacao::FalasAoVivo
 
   # Enquanto o áudio do motor voltava (Ponte#voltar_ao_motor), o que a agente dizia se perdeu: a fala que começou antes disso não vale
   # como a pergunta da emissão (#3988).
-  def audio_perdido_ate(momento)
-    @call.with_lock { @call.update!(meta: @call.meta.to_h.merge(AUDIO_PERDIDO_ATE => momento)) }
+  # Enquanto ele volta (`audio_caiu`), nenhuma pergunta vale.
+  def audio_caiu
+    @call.with_lock { @call.update!(meta: @call.meta.to_h.merge(AUDIO_CAIDO => true)) }
   end
 
-  # A fala da agente que o cliente cortou depois de transcrita (EventosDaVoz#marcar_cortada): não vale como a pergunta da emissão.
+  def audio_perdido_ate(momento)
+    @call.with_lock { @call.update!(meta: @call.meta.to_h.except(AUDIO_CAIDO).merge(AUDIO_PERDIDO_ATE => momento)) }
+  end
+
+  # A fala da agente que o cliente cortou depois de transcrita (EventosDaVoz#marcar_cortadas): não vale como a pergunta da emissão.
   def fala_cortada(id)
     @call.with_lock do
       falas = Array(@call.meta.to_h[FALAS])

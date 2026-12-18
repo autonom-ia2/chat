@@ -202,7 +202,8 @@ class Waha::Ligacoes::Ia::MotorDeVoz::Live
   def texto_do_cliente(evento)
     @do_cliente << evento['delta'].to_s
     @fim_do_cliente = [@fim_do_cliente.to_i, evento['end_ms']].max if evento['end_ms'].is_a?(Numeric)
-    return [] if @tempo.atrasada?(evento['end_ms'])
+    # O atrasado com o backend trabalhando vai gravado já: pode ser o "sim" que a ferramenta pedida vai ler (#3988).
+    return @apoio.ocupado? ? fala_do_cliente : [] if @tempo.atrasada?(evento['end_ms'])
 
     @despedida = nil
     return [[:comecou_a_falar, SEM_CORTAR], [:parou_de_falar]] if @fala.falando? || @apoio.ocupado?

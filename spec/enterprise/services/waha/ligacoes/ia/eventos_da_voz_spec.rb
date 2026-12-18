@@ -376,6 +376,15 @@ describe Waha::Ligacoes::Ia::EventosDaVoz do
     expect(gravadas.first.last).to include(fala: 'item_1', cortada: true)
     expect(gravadas.second.last).not_to have_key(:cortada)
     expect(gravadas.last).to eq([:cortada, 'item_2'])
+
+    # Duas falas na fila: a que tocava e a que vinha depois, já transcrita. O corte descarta as duas.
+    ponte.send(:tratar, :falou, 'ab' * 960, 'item_3')
+    ponte.send(:tratar, :falou, 'ab' * 960, 'item_4')
+    chega({ 'type' => 'response.output_audio_transcript.done', 'item_id' => 'item_4', 'transcript' => 'Está certo?' })
+    chega({ 'type' => 'input_audio_buffer.speech_started' })
+    chega({ 'type' => 'response.output_audio_transcript.done', 'item_id' => 'item_3', 'transcript' => 'Usei o dia 20.' })
+    expect(gravadas[-2]).to eq([:cortada, 'item_4'])
+    expect(gravadas.last.last).to include(fala: 'item_3', cortada: true)
   end
 
   it 'a detecção de voz ouviu o cliente: a ponte guarda que ele falou, mesmo sem transcrição' do
