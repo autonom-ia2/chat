@@ -1037,6 +1037,10 @@ onde=#{e[:onde]} motivo=#{motivo} faltando=#{campos} detalhe=#{Regexp.escape(e[:
         espera: { motivo: 'dados_da_garantia', slug: 'montar_caso_garantia', faltando: 'caso' },
         dispara: -> { garantia_por(:MontarCasoGarantia, { 'caso' => 'licitante' }) }
       },
+      'montar_caso_garantia.rb#call#3' => {
+        espera: { motivo: 'dados_da_garantia', slug: 'montar_caso_garantia', faltando: 'nao_tem' },
+        dispara: -> { garantia_por(:MontarCasoGarantia, { 'caso' => 'aditivo', 'nao_tem' => %w[apolice_anterior] }) }
+      },
       'ler_edital_garantia.rb#call#1' => {
         espera: { motivo: 'garantia_sem_conversa', slug: 'ler_edital_garantia', conversa: '-' },
         dispara: -> { garantia_por(:LerEditalGarantia, {}, entrega: nil) }

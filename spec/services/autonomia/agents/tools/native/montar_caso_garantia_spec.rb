@@ -120,7 +120,62 @@ RSpec.describe Autonomia::Agents::Tools::Native::MontarCasoGarantia do
     end
   end
 
+  describe 'as chamadas de um mesmo caso' do
+    around do |exemplo|
+      original = Rails.cache
+      Rails.cache = ActiveSupport::Cache::MemoryStore.new
+      exemplo.run
+    ensure
+      Rails.cache = original
+    end
+
+    it 'a apólice que o agente viu numa foto chega à nota, mesmo que a última chamada não a traga', :aggregate_failures do
+      cliente_manda('aditivo.pdf', lido: aditivo)
+      cliente_manda('contrato.pdf', lido: contrato)
+
+      antes = montar(caso: 'aditivo', documentos_vistos: [{ tipo: 'apolice', descricao: 'apólice atual, número 077.000.123' }],
+                     numeros: [{ de: 'apolice_anterior', numero: '077.000.123' }], nao_tem: %w[contrato_original])
+      depois = montar(caso: 'aditivo', entregar_ate: '2026-12-22',
+                      documentos_vistos: [{ tipo: 'apolice', descricao: 'apólice atual, número 077.000.123' }])
+
+      expect(antes).to include('pronto' => false, 'falta' => 'entregar_ate')
+      expect(depois['pronto']).to be(true)
+      expect(notas.sole).to include('apólice anterior 077.000.123', '- apólice: apólice atual, número 077.000.123 (visto pelo agente)',
+                                    'entregar até 22/12/2026')
+      expect(notas.sole.scan('apólice atual, número 077.000.123').size).to eq(1)
+    end
+
+    it 'o que ele não tem soma de uma chamada para a outra, e o valor novo vence o antigo', :aggregate_failures do
+      montar(caso: 'outra', cnpj_da_empresa: '12.345.678/0001-95', quem_pede: 'Órgão Antigo', nao_tem: %w[valor])
+      montar(caso: 'outra', quem_pede: 'Município de Vale Sereno', nao_tem: %w[entregar_ate])
+
+      expect(notas.sole).to include('Quem pede a garantia: Município de Vale Sereno', '- o valor da garantia: com o cliente, que disse não ter agora',
+                                    '- até quando entregar a garantia: com o cliente, que disse não ter agora')
+      expect(notas.sole).not_to include('Órgão Antigo')
+    end
+
+    it 'o pedido de uma pessoa vale só para a chamada em que veio' do
+      montar(caso: 'outra', entregar_agora: true)
+
+      expect(montar(caso: 'outra', quem_pede: 'Município de Vale Sereno')).to include('pronto' => false, 'falta' => 'cnpj_da_empresa')
+    end
+  end
+
   describe 'o resto' do
+    it 'sem o cache, segue com o que veio na chamada' do
+      montar(caso: 'outra', cnpj_da_empresa: '12.345.678/0001-95')
+
+      expect(montar(caso: 'outra', quem_pede: 'Município de Vale Sereno')).to include('pronto' => false, 'falta' => 'cnpj_da_empresa')
+    end
+
+    it 'o nome errado em nao_tem volta ao modelo com os nomes certos, e nada é feito', :aggregate_failures do
+      turno = Autonomia::Agents::Tools::Delivery.new(conversation: conversa, agent_inbox: nil)
+      resposta = described_class.new(agent: agente, params: { 'caso' => 'aditivo', 'nao_tem' => %w[apolice_anterior] }, delivery: turno).call
+
+      expect(resposta).to include('apolice_anterior não é um deles', 'apolice_atual', 'contrato_original')
+      expect(notas).to be_empty
+    end
+
     it 'o CNPJ que o cliente disse e o do documento não batem: a nota mostra os dois' do
       cliente_manda('contrato.pdf', lido: contrato.merge('documento_da_contratada' => '98.765.432/0001-10'))
 

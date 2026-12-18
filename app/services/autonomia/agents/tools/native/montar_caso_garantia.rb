@@ -7,8 +7,12 @@ class Autonomia::Agents::Tools::Native::MontarCasoGarantia < Autonomia::Agents::
 
   Caso = Autonomia::Agents::Tools::Native::SeguroGarantia::CasoParaAEquipe
   Falhas = Autonomia::Agents::Tools::Native::SeguroGarantia::FalhasDaGarantia
+  CasoGuardado = Autonomia::Agents::Tools::Native::SeguroGarantia::CasoGuardado
 
   TEXTO_DO_CASO = 'Diga qual é o caso, por um dos nomes da lista. Se nenhum serve, use outra.'.freeze
+  # O nome errado em nao_tem sumia em silêncio, e o agente pedia de novo o que o cliente disse não ter (teste com IA, 18/12/2026).
+  TEXTO_DO_NAO_TEM = 'Nada foi feito: em nao_tem vale só o nome que veio em falta, e %<errados>s não é um deles. Os nomes: %<aceitos>s. ' \
+                     'Chame de novo com o nome certo.'.freeze
   # O que pedir, uma coisa por vez. O cliente não tem: chame de novo com o item em nao_tem, e ele vai à equipe como pendente.
   PEDIR = {
     'aditivo' => 'o aditivo (ou o apostilamento) que mudou o contrato',
@@ -110,14 +114,23 @@ class Autonomia::Agents::Tools::Native::MontarCasoGarantia < Autonomia::Agents::
 
     dados = params
     return recusar('dados_da_garantia', TEXTO_DO_CASO, faltando: %w[caso]) unless Caso::CASOS.include?(dados['caso'])
+    return recusar('dados_da_garantia', texto_do_nao_tem(dados), faltando: %w[nao_tem]) if nao_tem_errado(dados).any?
 
-    caso = Caso.new(conversa: conversa, dados: dados)
+    caso = Caso.new(conversa: conversa, dados: CasoGuardado.juntar(conversa, dados))
     return pedir(caso.a_pedir.first) if caso.a_pedir.any? && dados['entregar_agora'] != true
 
     entregar(caso)
   end
 
   private
+
+  def nao_tem_errado(dados)
+    Array(dados['nao_tem']).map(&:to_s) - Caso::FALTAS
+  end
+
+  def texto_do_nao_tem(dados)
+    format(TEXTO_DO_NAO_TEM, errados: nao_tem_errado(dados).join(', '), aceitos: Caso::FALTAS.join(', '))
+  end
 
   def pedir(falta)
     JSON.generate(pronto: false, falta: falta, o_que_fazer: format(TEXTO_PEDIR, o_que: PEDIR.fetch(falta), falta: falta))
