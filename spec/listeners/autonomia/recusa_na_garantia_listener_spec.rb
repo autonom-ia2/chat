@@ -16,15 +16,14 @@ describe Autonomia::RecusaNaGarantiaListener do
     expect(sim).not_to have_received(:recusa_do_canal)
 
     described_class.instance.message_updated(evento('message.updated', previous_changes: { 'status' => %w[sent failed] }))
-    expect(sim).to have_received(:recusa_do_canal).with(message)
+    expect(sim).to have_received(:recusa_do_canal).with(message).once
   end
 
-  it 'a mensagem que já nasce recusada também', :aggregate_failures do
+  it 'a mensagem que já nasce recusada também, pelo despacho síncrono', :aggregate_failures do
     described_class.instance.message_created(evento('message.created'))
     expect(sim).not_to have_received(:recusa_do_canal)
 
-    message.update!(status: :failed)
-    described_class.instance.message_created(evento('message.created'))
-    expect(sim).to have_received(:recusa_do_canal).with(message)
+    recusada = create(:message, message_type: :outgoing, status: :failed)
+    expect(sim).to have_received(:recusa_do_canal).with(recusada).once
   end
 end

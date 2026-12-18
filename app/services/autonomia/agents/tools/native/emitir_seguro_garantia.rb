@@ -121,7 +121,8 @@ class Autonomia::Agents::Tools::Native::EmitirSeguroGarantia < Autonomia::Agents
   def minuta_saindo(saindo)
     return minuta_falhou if saindo.created_at < ESPERA_DA_MINUTA.ago
 
-    cotacao.update!(cotacao: cotacao.cotacao.merge('sim_depois_de' => sim.ultima_mensagem))
+    # Relida sob o lock: a recusa do canal gravada no marco dos supostos (SimDoCliente.recusa_do_canal) não se perde.
+    cotacao.with_lock { cotacao.update!(cotacao: cotacao.cotacao.merge('sim_depois_de' => sim.ultima_mensagem)) }
     recusar('minuta_nao_entregue', TEXTO_SEM_MINUTA)
   end
 
