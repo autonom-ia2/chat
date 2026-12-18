@@ -22,7 +22,8 @@
 class Autonomia::Agents::Voz::EntregaNaLigacao
   MARCA = Autonomia::Agents::Voz::Ferramentas::MARCA_DO_ENVIO
   MATERIAL = [Autonomia::Agents::Tools::EntregaPublicada::CHAVE, Autonomia::Agents::Tools::EntregaDeArquivo::EXECUCAO_CHAVE].freeze
-  EVENTOS = [Autonomia::Agents::Tools::Evento::CHAVE, Autonomia::Agents::Tools::EventoDaViagem::CHAVE].freeze
+  EVENTOS = [Autonomia::Agents::Tools::Evento::CHAVE, Autonomia::Agents::Tools::EventoDaViagem::CHAVE,
+             Autonomia::Agents::Tools::EventoDaGarantia::CHAVE].freeze
   ESPERA = 15.seconds
   ORDEM = %i[ainda_nao nao_saiu entregue visto].freeze
   # Só o que não saiu pede fala: o cliente precisa de outro caminho. O resto vira contexto, que ela usa quando o assunto

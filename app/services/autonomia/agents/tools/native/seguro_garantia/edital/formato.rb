@@ -38,7 +38,9 @@ module Autonomia::Agents::Tools::Native::SeguroGarantia::Edital::Formato
     está, e conta_de diz de quando ele conta: em "90 dias após o término do contrato", 90, dias e fim_do_contrato. valida_ate é a data
     final da garantia, só quando o documento escreve essa data. acompanha_o_contrato é true quando o documento diz que a garantia vale
     durante o contrato e não pede tempo a mais; prazo que não é número nem data, como "até o recebimento definitivo", vai só em validade.
-    entregar é até quando, ou em quantos dias, a garantia precisa ser entregue, como está escrito. valor_do_documento é o valor total
+    entregar é até quando, ou em quantos dias, a garantia precisa ser entregue, como está escrito. aceita_seguro é false quando o
+    documento só aceita outras formas de garantia, como fiança bancária, caução em dinheiro ou títulos, e não o seguro garantia; true
+    quando o seguro garantia está entre as formas aceitas; null quando o documento não diz as formas. valor_do_documento é o valor total
     estimado da licitação, ou o valor total do contrato, nunca o mensal.
     prazo_do_contrato é a vigência do contrato quando ela está em dias, meses ou anos; inicio e fim, só quando as datas estão escritas. O
     prazo de execução da obra ou do serviço não é a vigência: use-o só quando o documento não traz a vigência, com so_execucao true.

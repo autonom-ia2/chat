@@ -10,8 +10,13 @@ class Autonomia::Agents::Tools::Native::SeguroGarantia::QuemPede
   OPEN_CNPJ = 'api.opencnpj.org'.freeze
   PRAZO = 5
   PRAZO_TOTAL = 11
+  # A checagem do órgão (#3991) é só um aviso, antes da seguradora: com as fontes lentas, desiste logo, e a cotação ainda tem a janela
+  # da voz para buscar quem pede.
+  PRAZO_DO_AVISO = 2
+  PRAZO_TOTAL_DO_AVISO = 4
   VALIDADE = 1.day
-  CACHE = 'autonomia:garantia:quem_pede:v1:'.freeze
+  # v2 (#3991): com `administracao_publica`.
+  CACHE = 'autonomia:garantia:quem_pede:v2:'.freeze
   SEM_NUMERO = 'SN'.freeze
   # A tabela de natureza jurídica da Receita: o grupo 1 é a administração pública; empresa pública e sociedade de economia
   # mista contratam por licitação.
@@ -23,6 +28,13 @@ class Autonomia::Agents::Tools::Native::SeguroGarantia::QuemPede
   class NaoEncontrado < StandardError; end
   # As fontes não responderam.
   class Indisponivel < StandardError; end
+
+  # O CNPJ é de um órgão da administração pública (grupo 1 da natureza jurídica)? -> o nome dele, ou nil. Serve para perceber o CNPJ de
+  # quem pede dado no lugar do da empresa que contrata (#3991): estatal não conta, porque ela também é contratada. É só um aviso: sem
+  # resposta das fontes, nil, e a conversa segue sem ele.
+  def self.orgao_publico(agent:, cnpj:)
+    new(agent: agent, garantia: { 'documento_de_quem_pede' => cnpj }).orgao_publico
+  end
 
   def initialize(agent:, garantia:)
     @agent = agent
@@ -37,6 +49,13 @@ class Autonomia::Agents::Tools::Native::SeguroGarantia::QuemPede
 
     dados.merge('documento' => documento, 'cep' => "#{dados['cep'][0, 5]}-#{dados['cep'][5, 3]}",
                 'numero' => dados['numero'].presence || SEM_NUMERO)
+  end
+
+  def orgao_publico
+    dados = do_cnpj(prazo: PRAZO_DO_AVISO, total: PRAZO_TOTAL_DO_AVISO)
+    dados['nome'] if dados['administracao_publica']
+  rescue NaoEncontrado, Indisponivel
+    nil
   end
 
   private
@@ -55,15 +74,15 @@ class Autonomia::Agents::Tools::Native::SeguroGarantia::QuemPede
       'numero' => @garantia['numero_de_quem_pede'], 'cidade' => endereco['cidade'], 'uf' => endereco['uf'] }
   end
 
-  def do_cnpj
-    Rails.cache.fetch("#{CACHE}#{documento}", expires_in: VALIDADE) { consultar }
+  def do_cnpj(prazo: PRAZO, total: PRAZO_TOTAL)
+    Rails.cache.fetch("#{CACHE}#{documento}", expires_in: VALIDADE) { consultar(prazo, total) }
   end
 
   # A reserva também responde depois do "não encontrado": a primeira fonte pode estar atrasada.
-  def consultar
-    cliente = ClienteHttp.new(hosts: [BRASIL_API, OPEN_CNPJ], prazo_final: ClienteHttp.agora + PRAZO_TOTAL, conta: @agent.account_id)
-    achado, erro = tentar { da_brasil_api(cliente.get_json(BRASIL_API, "/api/cnpj/v1/#{documento}", prazo: PRAZO)) }
-    achado, reserva = tentar { da_open_cnpj(cliente.get_json(OPEN_CNPJ, "/#{documento}", prazo: PRAZO)) } if achado.nil?
+  def consultar(prazo, total)
+    cliente = ClienteHttp.new(hosts: [BRASIL_API, OPEN_CNPJ], prazo_final: ClienteHttp.agora + total, conta: @agent.account_id)
+    achado, erro = tentar { da_brasil_api(cliente.get_json(BRASIL_API, "/api/cnpj/v1/#{documento}", prazo: prazo)) }
+    achado, reserva = tentar { da_open_cnpj(cliente.get_json(OPEN_CNPJ, "/#{documento}", prazo: prazo)) } if achado.nil?
     return achado if achado
 
     raise [erro, reserva].any?(Provedor::NaoEncontrado) ? NaoEncontrado : Indisponivel
@@ -89,7 +108,8 @@ class Autonomia::Agents::Tools::Native::SeguroGarantia::QuemPede
     natureza = dado['codigo_natureza_juridica'].to_s.delete('^0-9')
     raise Provedor::Falha, 'resposta_invalida' if natureza.blank?
 
-    { 'nome' => dado['razao_social'].squish, 'publico' => natureza.start_with?(ADMINISTRACAO_PUBLICA) || ESTATAIS.include?(natureza),
+    orgao = natureza.start_with?(ADMINISTRACAO_PUBLICA)
+    { 'nome' => dado['razao_social'].squish, 'publico' => orgao || ESTATAIS.include?(natureza), 'administracao_publica' => orgao,
       'logradouro' => [dado[tipo_da_rua], dado['logradouro']].compact_blank.join(' ') }.merge(endereco(dado))
   end
 

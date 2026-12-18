@@ -17,8 +17,7 @@ class Autonomia::Agents::Tools::Native::LerEditalGarantia < Autonomia::Agents::T
   # A leitura em que faltou uma parte (o prazo acabou, um arquivo não veio): evita pagar duas vezes na mesma conversa e deixa tentar de
   # novo depois.
   VALIDADE_DA_INCOMPLETA = 10.minutes
-  # Quantos anexos do cliente olhar, do mais novo ao mais antigo, e quantos nomes de outros documentos contar ao modelo.
-  JANELA = 32
+  # Quantos nomes de outros documentos contar ao modelo.
   MAX_OUTROS = 5
   SEM_LEITURA = [Edital::Leitura::SemLeitura, Crm::Ai::ResponsesClient::Error, JSON::ParserError].freeze
 
@@ -60,6 +59,17 @@ class Autonomia::Agents::Tools::Native::LerEditalGarantia < Autonomia::Agents::T
 
     def abrir_saida(saida)
       Edital::Guardado.abrir(saida)
+    end
+
+    # A leitura guardada deste anexo: a completa fica no anexo, a que faltou uma parte no cache. Nil se nunca foi lido, ou se foi
+    # num formato antigo. Quem monta o caso para a equipe também lê daqui (#3991).
+    def guardado(anexo)
+      Edital::Guardado.abrir(anexo.meta.to_h[CHAVE] || Rails.cache.read(chave(anexo.account_id, "anexo-#{anexo.id}")))
+    end
+
+    # Por conta: a leitura foi paga com a chave dela.
+    def chave(conta_id, documento)
+      "autonomia:garantia:edital:v4:#{conta_id}:#{documento}"
     end
 
     def params
@@ -145,7 +155,7 @@ class Autonomia::Agents::Tools::Native::LerEditalGarantia < Autonomia::Agents::T
   end
 
   def do_anexo(anexo)
-    guardado = Edital::Guardado.abrir(anexo.meta.to_h[CHAVE] || Rails.cache.read(chave("anexo-#{anexo.id}")))
+    guardado = self.class.guardado(anexo)
     return guardado if guardado
 
     arquivo = aberto(anexo)
@@ -171,25 +181,13 @@ class Autonomia::Agents::Tools::Native::LerEditalGarantia < Autonomia::Agents::T
     anexo.with_lock { anexo.update!(meta: anexo.meta.to_h.merge(CHAVE => cifrado)) }
   end
 
-  # Por conta: a leitura foi paga com a chave dela.
   def chave(documento)
-    "autonomia:garantia:edital:v4:#{account.id}:#{documento}"
+    self.class.chave(account.id, documento)
   end
 
-  # Os PDFs e os Words do cliente nesta conversa, do mais novo ao mais antigo. A mensagem que ele apagou guarda o anexo, e fica de fora.
+  # Os PDFs e os Words do cliente nesta conversa, do mais novo ao mais antigo.
   def anexos
-    @anexos ||= begin
-      do_cliente = conversa.messages.sem_importadas.chat.incoming
-                           .where("((messages.content_attributes #>> '{}')::jsonb ->> 'deleted_by_contact_at') IS NULL")
-      Attachment.where(account_id: conversa.account_id, message_id: do_cliente.select(:id)).includes(file_attachment: :blob)
-                .order(message_id: :desc, id: :desc).limit(JANELA).select { |anexo| legivel?(anexo) }
-    end
-  end
-
-  def legivel?(anexo)
-    return false unless anexo.file.attached?
-
-    Edital::Arquivo.do_tipo?(anexo.file.blob) || Edital::ArquivoDoWord.do_tipo?(anexo.file.blob)
+    @anexos ||= Edital::AnexosDoCliente.legiveis(conversa)
   end
 
   def escolhido
@@ -198,7 +196,7 @@ class Autonomia::Agents::Tools::Native::LerEditalGarantia < Autonomia::Agents::T
   end
 
   def nome(anexo)
-    anexo.file.filename.to_s
+    Edital::AnexosDoCliente.nome(anexo)
   end
 
   def ilegivel(erro)

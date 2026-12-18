@@ -230,7 +230,7 @@ RSpec.describe Autonomia::Agents::Tools::Native::LerEditalGarantia do
       resposta = ler
 
       expect(resposta['garantias'].first).to include('aceita_seguro' => false)
-      expect(resposta).not_to have_key('observacao')
+      expect(resposta['observacao']).to eq(format(described_class::Edital::Conferencia::SEM_SEGURO, garantias: 'a garantia da licitação'))
     end
 
     it 'lotes com percentuais diferentes, mesmo depois da sexta garantia: sem conta' do
@@ -365,6 +365,9 @@ RSpec.describe Autonomia::Agents::Tools::Native::LerEditalGarantia do
                                           'trecho' => vigencia })
     end
 
+    # As datas dos contratos de teste são de janeiro de 2026: lidos em fevereiro, eles ainda não começaram há meses (#3991).
+    before { travel_to Time.zone.local(2026, 2, 10, 12) }
+
     def ler_o_contrato(papel = contrato, *paginas, **argumentos)
       modelo_le(papel)
       cliente_manda(pdf(capa + datas, vigencia, exigencia, *paginas), nome: 'contrato.pdf')
@@ -395,6 +398,24 @@ RSpec.describe Autonomia::Agents::Tools::Native::LerEditalGarantia do
       expect(resposta['observacao']).to eq(format(described_class::Edital::Conferencia::DATA_A_CONFIRMAR, data: 'o fim do contrato (2026-11-30)'))
       expect(resposta).not_to have_key('a_confirmar')
       expect(ler(fim_do_contrato: '2026-12-31')).not_to have_key('observacao')
+    end
+
+    # #3991: contrato assinado há meses é com a equipe, e o agente diz isso logo.
+    it 'o contrato que começou há mais de dois meses avisa na frente; o início certo, dito pelo cliente, tira o aviso', :aggregate_failures do
+      travel_to Time.zone.local(2026, 12, 16, 12)
+      aviso = format(described_class::Edital::Prazo::JA_COMECOU, inicio: '31/01/2026')
+
+      expect(ler_o_contrato['observacao']).to eq(aviso)
+      expect(ler(inicio_do_contrato: '2026-12-20')).not_to have_key('observacao')
+      %w[edital aditivo].each { |tipo| expect(ler_o_contrato(contrato.merge('tipo' => tipo))['observacao'].to_s).not_to include(aviso) }
+    end
+
+    it 'o documento que só aceita fiança ou caução: diz isso na frente e não pede para confirmar o valor', :aggregate_failures do
+      fianca = do_contrato.merge('aceita_seguro' => false, 'trecho' => 'A garantia será prestada somente por fiança bancária.')
+      resposta = ler_o_contrato(contrato.merge('garantias' => [fianca]))
+
+      expect(resposta['observacao']).to eq(format(described_class::Edital::Conferencia::SEM_SEGURO, garantias: 'a garantia do contrato'))
+      expect(resposta['garantias'].sole).to include('aceita_seguro' => false, 'conferido' => false)
     end
 
     it 'o aditivo sem a data final pergunta até quando o contrato vale, em vez de somar ao início antigo' do

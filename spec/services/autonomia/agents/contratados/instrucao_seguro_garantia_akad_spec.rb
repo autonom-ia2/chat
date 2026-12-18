@@ -15,13 +15,15 @@ RSpec.describe Autonomia::Agents::Contratados::Instrucao do
     modelo[:ferramentas_nativas].map { |slug| Autonomia::Agents::Tools::Registry.all.find { |ferramenta| ferramenta.slug == slug } }
   end
   # O retorno das ferramentas e o contexto do turno, com a origem: `Edital::Conferencia`, `Edital::Prazo`, `CotarSeguroGarantia#entrega` e
-  # `#avisos`, `ResumoDaGarantia` (com `emissao_com_a_equipe`), `ConferirEmpresaGarantia`, `EmitirSeguroGarantia#emitida` e `CotacaoNoTurno#situacao`.
+  # `#avisos`, `ResumoDaGarantia` (com `emissao_com_a_equipe`), `ConferirEmpresaGarantia`, `EmitirSeguroGarantia#emitida`, `CotacaoNoTurno#situacao`
+  # e `MontarCasoGarantia` (#3991).
   let(:retornos) do
     %w[conferido observacao exigida lotes aceita_seguro tipo contratada garantia_ate conta_do_prazo falta_para_a_data_final atencao trecho
        uma_por_contratante entregar proposta_baixa
        numero_da_minuta pdf_vai_junto ja_enviado emissao prazo_minimo_de_90_dias valor_cabe peca faltando pode_cotar em_analise
        precisa_da_equipe em_conferencia emitida ja_estava_emitida primeiro_vencimento vencida apolice_na_conversa boletos_na_conversa
-       equipe_vai_mandar para prazo quem_pede outros_contratantes emissao_com_a_equipe prazos_do_contrato]
+       equipe_vai_mandar para prazo quem_pede outros_contratantes emissao_com_a_equipe prazos_do_contrato se_ganhar_pede_outra_garantia
+       assinar_o_contrato pronto o_que_fazer]
   end
 
   def agente(marca)
@@ -58,6 +60,15 @@ RSpec.describe Autonomia::Agents::Contratados::Instrucao do
     expect(texto).to include('Só um "sim" escrito ou falado a esse resumo emite', '`resumo_confirmado: true`',
                              'Não chame de novo, não diga que saiu nem que falhou', 'nunca diga que já mandou')
     expect(voz).to include('**Só um sim claro a essa pergunta vale.**', 'não diga que já foram nem prometa prazo')
+  end
+
+  # #3991: o que as conversas reais ensinaram, nos dois textos.
+  it 'pergunta o momento junto com o prazo de entrega, avisa da segunda garantia e responde o que não é seguro garantia', :aggregate_failures do
+    expect(texto).to include('até quando ele precisa entregar a garantia', '`se_ganhar_pede_outra_garantia`', 'CNPJ trocado',
+                             'Contrato que já começou há meses', 'aqui o seguro garantia é só para empresa', 'a fiança locatícia',
+                             '"garantia de pagamento"')
+    expect(voz).to include('e até quando precisa entregar?', 'ganhando, o contrato pede outra garantia, maior', 'parece trocado',
+                           'aqui é só para empresa')
   end
 
   it 'limite e motivo da análise nunca são ditos', :aggregate_failures do

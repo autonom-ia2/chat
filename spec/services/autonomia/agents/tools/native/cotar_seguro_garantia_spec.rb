@@ -419,7 +419,7 @@ RSpec.describe Autonomia::Agents::Tools::Native::CotarSeguroGarantia do
 
     it 'a quarta empresa da conversa vai para a equipe', :aggregate_failures do
       stub_akad
-      %w[11444777000161 11222333000181 00000000000191].each { |cnpj| conferir(cnpj_da_empresa: cnpj) }
+      %w[11444777000161 44556677000186 00000000000191].each { |cnpj| conferir(cnpj_da_empresa: cnpj) }
 
       expect(conferir).to eq(Autonomia::Agents::Tools::Native::ConferirEmpresaGarantia::TEXTO_DEMAIS)
       expect(conferir(cnpj_da_empresa: '11444777000161')).to include('situacao' => 'pode_cotar')
@@ -493,6 +493,58 @@ RSpec.describe Autonomia::Agents::Tools::Native::CotarSeguroGarantia do
       do_documento = Autonomia::Agents::Tools::Native::SeguroGarantia::ChavesDaGarantia.method(:do_documento)
 
       expect(do_documento.call(chave(licitacao(outra_garantia: 'lote 2')))).to eq(chave(licitacao))
+    end
+  end
+
+  # #3991: o que as conversas reais com corretores ensinaram.
+  describe 'o que parece garantia e não é, e o que vai para a equipe' do
+    let(:troca) { format(Autonomia::Agents::Tools::Native::SeguroGarantia::Ferramenta::TEXTO_DA_TROCA, nome: 'MUNICIPIO DE VALE SERENO') }
+    let(:contrato) { licitacao(modalidade: 'executante', tipo_de_contrato: 'servico', cobertura_trabalhista: false, fim: '2027-12-31') }
+
+    it 'um CPF no lugar do CNPJ: aqui é só para empresa, sem ir à seguradora', :aggregate_failures do
+      pedidos = stub_akad
+
+      expect(conferir(cnpj_da_empresa: AkadGarantia::CPF)).to eq(Autonomia::Agents::Tools::Native::ConferirEmpresaGarantia::TEXTO_DO_CPF)
+      expect(conferir(cnpj_da_empresa: '1')).to eq(Autonomia::Agents::Tools::Native::ConferirEmpresaGarantia::TEXTO_DO_CNPJ)
+      expect(pedidos[:empresas]).not_to have_been_requested
+    end
+
+    it 'o CNPJ do órgão no lugar do da empresa: pede para conferir, e o órgão não é cadastrado na seguradora', :aggregate_failures do
+      pedidos = stub_akad
+
+      expect(conferir(cnpj_da_empresa: AkadGarantia::ORGAO)).to eq(troca)
+      expect(cotar(licitacao(cnpj_da_empresa: AkadGarantia::ORGAO, documento_de_quem_pede: AkadGarantia::EMPRESA))).to eq(troca)
+      expect(pedidos[:empresas]).not_to have_been_requested
+      expect(pedidos[:analise]).not_to have_been_requested
+      expect(pedidos[:cotacao]).not_to have_been_requested
+    end
+
+    it 'a estatal e a empresa privada seguem; sem resposta das fontes públicas, também', :aggregate_failures do
+      stub_akad
+      stub_orgao(codigo_natureza_juridica: 2038)
+      expect(conferir(cnpj_da_empresa: AkadGarantia::ORGAO)).to include('situacao')
+
+      Rails.cache.clear
+      stub_orgao(status: 500)
+      expect(conferir(cnpj_da_empresa: AkadGarantia::ORGAO)).to include('situacao')
+      expect(conferir).to include('situacao' => 'pode_cotar')
+    end
+
+    it 'o contrato que começou há mais de dois meses não cota e vai para a equipe; o recente cota', :aggregate_failures do
+      pedidos = stub_akad
+
+      expect(cotar(contrato.merge('inicio' => '2026-10-16'))).to eq(format(described_class::TEXTO_DO_COMECADO, inicio: '16/10/2026'))
+      expect(pedidos[:cotacao]).not_to have_been_requested
+      expect(notas).to be_empty
+
+      expect(cotar(contrato.merge('inicio' => '2026-10-17'), entrega: novo_turno)).to include('modalidade' => 'executante')
+    end
+
+    it 'na licitação, toda cotação avisa que ganhar pede outra garantia; no contrato, não', :aggregate_failures do
+      stub_akad
+
+      expect(cotar).to include('se_ganhar_pede_outra_garantia' => true)
+      expect(cotar(contrato, entrega: novo_turno)).not_to have_key('se_ganhar_pede_outra_garantia')
     end
   end
 end
