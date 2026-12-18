@@ -58,6 +58,8 @@ module Autonomia::Agents::Operate::FormatosDaConversa
 
   module_function
 
+  # O PONTO ÚNICO DA LIA (#3991): ela segue com PDF, foto e áudio, sem avisos e sem vídeo, até o Rodrigo decidir. Os formatos,
+  # a foto mandada como documento, os avisos e o vídeo perguntam só aqui: para a Lia ganhar tudo, este método devolve false.
   def lia?(agent)
     agent&.agent_type.to_s == TIPO_DA_LIA
   end
