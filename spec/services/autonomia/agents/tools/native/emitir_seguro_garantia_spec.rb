@@ -408,9 +408,6 @@ RSpec.describe Autonomia::Agents::Tools::Native::EmitirSeguroGarantia do
       expect(emitir).to eq(texto_dos_supostos)
       bloco = agente_pergunta(content: 'Usei o início em 20/12/2026.')
       bloco.update!(status: :failed)
-      Autonomia::RecusaNaGarantiaListener.instance.message_updated(
-        Events::Base.new('message.updated', Time.zone.now, message: bloco, previous_changes: bloco.previous_changes)
-      )
       agente_pergunta(content: 'Está certo?')
       sim = turno_do_sim(conversa)
       bloco.update!(status: :sent)

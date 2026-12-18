@@ -37,8 +37,6 @@ class AsyncDispatcher < BaseDispatcher
       Autonomia::ContatoPeloEmailListener.instance,
       # #3606: a nota interna da equipe é neutralizada para o agente; só enfileira, nas contas com a Fase 2 e os Agentes.
       Autonomia::NotaParaOAgenteListener.instance,
-      # #3989: a recusa do canal depois da pergunta dos supostos da garantia fica no marco dela; o reenvio pelo painel a apaga.
-      Autonomia::RecusaNaGarantiaListener.instance,
       # #2212: a IA cuida dos comentários; só enfileira, atrás da flag `meta_ads_comentarios_ia`.
       Crm::MetaAdsComentariosIaListener.instance,
       # #2521: a resposta da pessoa ao privado de um comentário de anúncio liga a conversa ao anúncio; só enfileira.

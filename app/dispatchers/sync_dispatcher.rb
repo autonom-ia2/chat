@@ -10,8 +10,10 @@ class SyncDispatcher < BaseDispatcher
     # that closed the card answers.
     # Crm::MetaAdsCommentReplyListener (#3306): first, so the mark it leaves on the message is there before the inbox bot
     # (AgentBotListener) and every async listener see it.
+    # Autonomia::RecusaNaGarantiaListener (#3989): the channel's refusal is on the guarantee question before the panel's retry can
+    # clear it from the message, and before the next emission check reads it.
     [Crm::MetaAdsCommentReplyListener.instance, ActionCableListener.instance, AgentBotListener.instance, Crm::PassagensListener.instance,
-     Carteira::RenovacaoListener.instance]
+     Carteira::RenovacaoListener.instance, Autonomia::RecusaNaGarantiaListener.instance]
   end
 end
 
