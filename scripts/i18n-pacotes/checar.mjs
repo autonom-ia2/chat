@@ -184,6 +184,9 @@ export function camadasEncontradas(raiz) {
 export const SEM_PACOTE = [
   'AGENTS.JORNADA.PAGINA.TESTE.CHIPS.',
   'AGENTS.JORNADA.CRIAR.CONFIRA.PERGUNTAS.',
+  'AGENTS.CONTRATADOS.PAGINA.TESTE_CHIPS.',
+  'AGENTS.CONTRATADOS.JUSTOS.PAGINA.TESTE_CHIPS.',
+  'AGENTS.CONTRATADOS.GARANTIA.PAGINA.TESTE_CHIPS.',
 ];
 
 function erroDaMensagem({ onde, chave, valor, catalogo, idioma, params }) {

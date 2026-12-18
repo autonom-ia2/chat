@@ -134,22 +134,64 @@ describe('GavetaTestar (T08)', () => {
     wrapper.unmount();
   });
 
-  // #4005 — o agente pronto pergunta do próprio produto, não as perguntas do tipo (que o pacote da corretora faz de carro).
-  it('asks the ready-made agent product questions instead of the type ones', async () => {
+  // #4005 — o agente pronto pergunta do próprio produto, não as perguntas do tipo (que o pacote da corretora fazia de carro).
+  it.each([
+    ['seguro_garantia_akad', 'AGENTS.CONTRATADOS.GARANTIA.PAGINA.TESTE_CHIPS'],
+    ['seguro_auto_justos', 'AGENTS.CONTRATADOS.JUSTOS.PAGINA.TESTE_CHIPS'],
+    ['seguro_viagem_universal', 'AGENTS.CONTRATADOS.PAGINA.TESTE_CHIPS'],
+  ])(
+    'asks the %s product questions instead of the type ones',
+    async (modelo, chave) => {
+      const wrapper = montar({
+        agente: {
+          ...AGENTE,
+          agent_type: 'sdr',
+          starter_questions: ['Pergunta do Construtor'],
+          contratado: { modelo },
+        },
+      });
+      await flushPromises();
+      expect(
+        todos('[role="group"] button').map(chip => chip.textContent.trim())
+      ).toEqual([`${chave}.A`, `${chave}.B`, `${chave}.C`]);
+      wrapper.unmount();
+    }
+  );
+
+  // #4005 — o agente criado pela conta testa com as perguntas que o Construtor escreveu para ele (o produto dele).
+  it('asks the questions the builder wrote for this agent', async () => {
     const wrapper = montar({
       agente: {
         ...AGENTE,
-        agent_type: 'sdr',
-        contratado: { modelo: 'seguro_garantia_akad' },
+        starter_questions: [
+          ' Quanto custa a consulta? ',
+          '',
+          'Atende convênio?',
+        ],
+      },
+    });
+    await flushPromises();
+    expect(
+      todos('[role="group"] button').map(chip => chip.textContent.trim())
+    ).toEqual(['Quanto custa a consulta?', 'Atende convênio?']);
+    wrapper.unmount();
+  });
+
+  it('keeps the type questions for a helper agent', async () => {
+    const wrapper = montar({
+      agente: {
+        ...AGENTE,
+        ajudante: true,
+        starter_questions: ['Pergunta do Construtor'],
       },
     });
     await flushPromises();
     expect(
       todos('[role="group"] button').map(chip => chip.textContent.trim())
     ).toEqual([
-      'AGENTS.CONTRATADOS.GARANTIA.PAGINA.TESTE_CHIPS.A',
-      'AGENTS.CONTRATADOS.GARANTIA.PAGINA.TESTE_CHIPS.B',
-      'AGENTS.CONTRATADOS.GARANTIA.PAGINA.TESTE_CHIPS.C',
+      'AGENTS.JORNADA.PAGINA.TESTE.CHIPS.SUPPORT.A',
+      'AGENTS.JORNADA.PAGINA.TESTE.CHIPS.SUPPORT.B',
+      'AGENTS.JORNADA.PAGINA.TESTE.CHIPS.SUPPORT.C',
     ]);
     wrapper.unmount();
   });

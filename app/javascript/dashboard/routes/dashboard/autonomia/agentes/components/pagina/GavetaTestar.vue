@@ -5,6 +5,7 @@ import AgenteGaveta from '../AgenteGaveta.vue';
 import TesteDoAgente from './TesteDoAgente.vue';
 import { useTesteDoAgente } from '../../composables/useTesteDoAgente';
 import { ehCotacao, MAX_FOTO } from '../../utils/pagina';
+import { perguntasDoAgente } from '../../constants/criacao';
 
 // #1181 PR3 (protótipo T08) — gaveta Testar: "Ninguém recebe estas mensagens", a faixa âmbar quando
 // o agente está parado e o celular de teste. A pergunta escrita no bloco Testar da página chega em
@@ -35,6 +36,10 @@ const teste = useTesteDoAgente(toRef(props, 'agente'), {
   tetoDaFoto: () => (clipe.value ? MAX_FOTO : 0),
 });
 const celular = ref(null);
+// #4005 — as perguntas próprias do agente (o ajudante fica com as do tipo, como na criação).
+const perguntasProprias = computed(() =>
+  perguntasDoAgente(props.agente, props.agente.ajudante)
+);
 
 onMounted(() => {
   if (props.pergunta) teste.enviar(props.pergunta);
@@ -69,6 +74,7 @@ onBeforeUnmount(() => teste.parar());
       :nome="nome"
       :tipo="agente.agent_type"
       :modelo="agente.contratado?.modelo || ''"
+      :perguntas-do-agente="perguntasProprias"
       :pode-mudar="podeMudar"
       :clipe="clipe"
       :agente-id="agente.id"

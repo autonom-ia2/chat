@@ -36,6 +36,9 @@ const props = defineProps({
   agenteId: { type: Number, default: 0 },
   // #4005 — o modelo do agente pronto (agente.contratado.modelo): as perguntas prontas são do produto dele.
   modelo: { type: String, default: '' },
+  // #4005 — as perguntas que o Construtor escreveu para ESTE agente (starter_questions, já filtradas por
+  // `perguntasDoAgente`): vêm antes das do tipo, que são neutras e iguais para todo negócio.
+  perguntasDoAgente: { type: Array, default: () => [] },
 });
 
 const emit = defineEmits(['errado', 'verSabe']);
@@ -80,6 +83,7 @@ const perguntasDoContratado = () => {
 const perguntasProntas = computed(() => {
   const doContratado = perguntasDoContratado();
   if (doContratado) return doContratado;
+  if (props.perguntasDoAgente.length) return props.perguntasDoAgente;
   if (props.tipo === 'sdr') {
     return [
       t('AGENTS.JORNADA.PAGINA.TESTE.CHIPS.SDR.A'),

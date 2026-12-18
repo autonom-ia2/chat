@@ -1537,7 +1537,7 @@
           "CHIPS": {
             "SUPPORT": {
               "A": "How much is it?",
-              "B": "What are your opening hours?",
+              "B": "When can I reach you?",
               "C": "I want to talk to a person"
             },
             "SDR": {
@@ -2615,7 +2615,7 @@
           "VOLTAR_CONVERSA": "Back to the conversation",
           "PERGUNTAS": {
             "QUANTO_CUSTA": "How much is it?",
-            "SABADO": "What are your opening hours?",
+            "SABADO": "When can I reach you?",
             "PESSOA": "I want to talk to a person",
             "PEDIDO": "I'm interested. How does it work?",
             "DESCONTO": "Is there a discount?",

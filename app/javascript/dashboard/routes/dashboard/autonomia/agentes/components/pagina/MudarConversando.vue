@@ -17,6 +17,7 @@ import ResultadoDoAjuste from './ResultadoDoAjuste.vue';
 import UltimaMudanca from './UltimaMudanca.vue';
 import { useTesteDoAgente } from '../../composables/useTesteDoAgente';
 import { fecharFrase } from '../../utils/pagina';
+import { perguntasDoAgente } from '../../constants/criacao';
 
 // #1181 PR3 (protótipo T11) — "Mudar {nome}": a mesma conversa do Construtor, sem etapas, com o
 // celular de teste ao lado. Usa a store autonomiaBuildThreads como está: ela guarda uma conversa só,
@@ -51,6 +52,10 @@ const fase = useMapGetter('autonomiaBuildThreads/getPhase');
 const estadoDaConversa = useMapGetter('autonomiaBuildThreads/getThreadState');
 
 const teste = useTesteDoAgente(toRef(props, 'agente'));
+// #4005 — as perguntas próprias do agente no celular de teste (o ajudante fica com as do tipo).
+const perguntasProprias = computed(() =>
+  perguntasDoAgente(props.agente, props.agente.ajudante)
+);
 const rascunho = ref('');
 const feito = ref(null);
 const ultimoEnvio = ref(null);
@@ -686,6 +691,7 @@ onBeforeUnmount(() => {
           :nome="nome"
           :tipo="agente.agent_type"
           :modelo="agente.contratado?.modelo || ''"
+          :perguntas-do-agente="perguntasProprias"
           pode-mudar
           @errado="respondeuErrado"
         />
@@ -702,6 +708,7 @@ onBeforeUnmount(() => {
         :nome="nome"
         :tipo="agente.agent_type"
         :modelo="agente.contratado?.modelo || ''"
+        :perguntas-do-agente="perguntasProprias"
         pode-mudar
         @errado="respondeuErrado"
       />
