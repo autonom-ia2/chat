@@ -535,7 +535,7 @@ RSpec.describe Autonomia::Agents::Tools::Native::CotarSeguroGarantia do
 
       expect(cotar(contrato.merge('inicio' => '2026-10-16'))).to eq(format(described_class::TEXTO_DO_COMECADO, inicio: '16/10/2026'))
       expect(pedidos[:cotacao]).not_to have_been_requested
-      expect(notas.sole).to include('16/10/2026', 'R$ 12.000,00')
+      expect(notas).to be_empty
 
       expect(cotar(contrato.merge('inicio' => '2026-10-17'), entrega: novo_turno)).to include('modalidade' => 'executante')
     end

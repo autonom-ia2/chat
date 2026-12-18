@@ -24,8 +24,7 @@ class Autonomia::Agents::Tools::Native::CotarSeguroGarantia < Autonomia::Agents:
   TEXTO_DO_COMECADO = 'O contrato começou em %<inicio>s, há mais de dois meses. Nada foi cotado: a garantia de contrato já em ' \
                       'andamento passa pela equipe, que confere com a seguradora. Se essa data é só a do papel e o contrato ainda não ' \
                       'começou, pergunte ao cliente o dia em que ele começa e cote de novo com ele. Se já começou, diga em uma frase ' \
-                      'que a equipe confere esse caso com a seguradora, sem prometer que sai, e passe a conversa. A nota para a equipe ' \
-                      'já foi deixada.'.freeze
+                      'que a equipe confere esse caso com a seguradora, sem prometer que sai, e passe a conversa com a data.'.freeze
   TEXTO_DO_DEPOSITO = 'O depósito deste recurso vai até %<maximo>s. Peça ao cliente para conferir o valor e qual é o recurso, e ' \
                       'chame de novo.'.freeze
   TEXTO_DA_EMPRESA = 'situacao: %<situacao>s. Nada foi cotado. Diga ao cliente em uma frase que quem finaliza essa parte é a equipe, ' \
@@ -79,9 +78,7 @@ class Autonomia::Agents::Tools::Native::CotarSeguroGarantia < Autonomia::Agents:
     faltando = pedido_da_garantia.faltando
     return recusar('dados_da_garantia', format(TEXTO_DOS_DADOS, campos: faltando.join(', ')), faltando: faltando) if faltando.any?
 
-    return com_a_equipe(TEXTO_DO_TETO) if pedido_da_garantia.acima_do_teto?
-
-    ja_comecou if contrato_ja_comecou?
+    com_a_equipe(TEXTO_DO_TETO) if pedido_da_garantia.acima_do_teto?
   end
 
   # A garantia de um contrato que já começou há meses (#3991).
@@ -90,12 +87,9 @@ class Autonomia::Agents::Tools::Native::CotarSeguroGarantia < Autonomia::Agents:
       garantia['inicio'] < Date.current - SeguroGarantia::PedidoDeGarantia::DIAS_DE_CONTRATO_COMECADO
   end
 
+  # Sem nota: a data pode ser só a do papel, e quem passa a conversa, com a data, é o agente depois de o cliente confirmar.
   def ja_comecou
-    inicio = garantia['inicio'].strftime('%d/%m/%Y')
-    valor = SeguroGarantia::ResumoDaGarantia::Dinheiro.brl(garantia['valor_da_garantia'])
-    nota('contrato_ja_comecou', garantia.values_at('cnpj_da_empresa', 'numero_do_documento').join(':'),
-         inicio: inicio, cnpj: garantia['cnpj_da_empresa'], valor: valor)
-    recusar('contrato_ja_comecou', format(TEXTO_DO_COMECADO, inicio: inicio))
+    recusar('contrato_ja_comecou', format(TEXTO_DO_COMECADO, inicio: garantia['inicio'].strftime('%d/%m/%Y')))
   end
 
   # O CNPJ trocado vem antes da empresa: ela seria cadastrada na seguradora.
@@ -103,8 +97,11 @@ class Autonomia::Agents::Tools::Native::CotarSeguroGarantia < Autonomia::Agents:
     recusa_da_troca(garantia['cnpj_da_empresa']) || recusa_da_empresa
   end
 
+  # O contrato começado vem depois do turno: o cliente pode já ter corrigido a data.
   def recusa_do_turno
-    recusar('turno_superado', TURNO_SUPERADO) if turno_superado?
+    return recusar('turno_superado', TURNO_SUPERADO) if turno_superado?
+
+    ja_comecou if contrato_ja_comecou?
   end
 
   def recusa_da_empresa

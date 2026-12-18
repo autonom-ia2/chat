@@ -25,7 +25,10 @@ class Autonomia::Agents::Tools::Native::SeguroGarantia::Edital::Prazo
                'confere com a seguradora: diga isso ao cliente logo, em uma frase, sem prometer que sai, e passe a conversa. Se essa data ' \
                'é só a do papel e o contrato ainda não começou, pergunte o dia em que ele começa e chame a leitura de novo com ' \
                'inicio_do_contrato.'.freeze
-  ANTES_DO_CONTRATO = [*Autonomia::Agents::Tools::Native::SeguroGarantia::Edital::Formato::ANTES_DO_CONTRATO, 'processo_trabalhista'].freeze
+  # O aditivo e a apólice de outra seguradora falam de um contrato que já existe: o início lido neles é o do contrato antigo, não o da
+  # garantia de agora. Para eles, quem decide é a cotação, pelo início que ela usar.
+  SEM_O_AVISO = [*Autonomia::Agents::Tools::Native::SeguroGarantia::Edital::Formato::ANTES_DO_CONTRATO, 'processo_trabalhista', 'aditivo',
+                 'apolice'].freeze
   DIAS_DE_CONTRATO_COMECADO = Autonomia::Agents::Tools::Native::SeguroGarantia::PedidoDeGarantia::DIAS_DE_CONTRATO_COMECADO
   # O aviso da leitura -> a data do cliente que o responde. O fim tem regra própria (`respondido?`).
   RESPONDEM = { 'prazo_do_contrato' => 'fim', 'inicio' => 'inicio', 'data_do_documento' => 'inicio', 'entrega_ate' => 'entrega',
@@ -70,7 +73,7 @@ class Autonomia::Agents::Tools::Native::SeguroGarantia::Edital::Prazo
 
   # Só quando a garantia que o documento pede é a do contrato (não a da licitação nem a do recurso).
   def ja_comecou
-    return if ANTES_DO_CONTRATO.include?(@lido['tipo']) || inicio.nil? || inicio >= Date.current - DIAS_DE_CONTRATO_COMECADO
+    return if SEM_O_AVISO.include?(@lido['tipo']) || inicio.nil? || inicio >= Date.current - DIAS_DE_CONTRATO_COMECADO
     return unless @lido['garantias'].to_a.any? { |garantia| garantia['exigida'] && [PARTICIPAR, *FORA].exclude?(garantia['para']) }
 
     format(JA_COMECOU, inicio: escrito(inicio))

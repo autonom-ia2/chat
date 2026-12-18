@@ -356,7 +356,7 @@ RSpec.describe Autonomia::Agents::Tools::Native::LerEditalGarantia do
 
       expect(ler_o_contrato['observacao']).to eq(aviso)
       expect(ler(inicio_do_contrato: '2026-12-20')).not_to have_key('observacao')
-      expect(ler_o_contrato(contrato.merge('tipo' => 'edital'))['observacao'].to_s).not_to include(aviso)
+      %w[edital aditivo].each { |tipo| expect(ler_o_contrato(contrato.merge('tipo' => tipo))['observacao'].to_s).not_to include(aviso) }
     end
 
     it 'o documento que só aceita fiança ou caução: diz isso na frente e não pede para confirmar o valor', :aggregate_failures do

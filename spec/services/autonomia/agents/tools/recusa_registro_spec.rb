@@ -1150,7 +1150,9 @@ onde=#{e[:onde]} motivo=#{motivo} faltando=#{campos} detalhe=#{Regexp.escape(e[:
       'cotar_seguro_garantia.rb#multa_com_a_equipe#1' => {
         espera: { motivo: 'multa_com_a_equipe', slug: 'cotar_seguro_garantia' },
         dispara: lambda {
-          multa = { modalidade: 'executante', tipo_de_contrato: 'servico', cobertura_trabalhista: false, cobertura_de_multas: true }
+          # O início depois de hoje: um contrato que já começou há meses iria para a equipe antes da multa (#3991).
+          multa = { modalidade: 'executante', tipo_de_contrato: 'servico', cobertura_trabalhista: false, cobertura_de_multas: true,
+                    inicio: 2.days.from_now.to_date.iso8601, fim: 1.year.from_now.to_date.iso8601 }
           garantia_por(:CotarSeguroGarantia, licitacao(**multa), orgao: { codigo_natureza_juridica: 2062 })
         }
       },
