@@ -3,9 +3,10 @@
 # Todo agente Autonomia, fora a Lia (a regra da casa: o comportamento dela não muda; ela segue só com PDF), lê os mesmos formatos da
 # base de conhecimento, pelo leitor da base de cada um (`Knowledge::Processors::Dispatcher::MAP`), sob os tetos do PDF
 # (`Config::MAX_DOCUMENT_BYTES`, `MAX_DOCUMENTS_PER_MESSAGE`, `MAX_DOCUMENT_CHARS`). O content-type diz o formato; o genérico
-# (`GENERICOS`: o "arquivo qualquer", o tipo da planilha antiga que o Windows usa também para CSV, o texto puro) cede à extensão do
-# nome, quando ela é de um formato desta lista. O leitor confere os bytes: o arquivo que não é o que diz ser não abre, e o agente
-# recebe o aviso. `Config::DOCUMENT_CONTENT_TYPES` (só PDF) continua sendo o do leitor de mídia do CRM.
+# (`GENERICOS`: o "arquivo qualquer", o tipo da planilha antiga que o Windows usa também para CSV, os tipos do Office antigo e do
+# zip que alguns celulares e e-mails põem no .docx, o texto puro) cede à extensão do nome, quando ela é de um formato desta lista.
+# O leitor confere os bytes: o arquivo que não é o que diz ser não abre, e o agente recebe o aviso. `Config::DOCUMENT_CONTENT_TYPES`
+# (só PDF) continua sendo o do leitor de mídia do CRM.
 #
 # O vídeo: a fala é transcrita pelo mesmo transcritor do áudio, que aceita mp4, webm e mpeg até
 # `Crm::Ai::Config::TRANSCRIPTION_BYTE_LIMIT`, um por mensagem (cada um custa o mesmo que um áudio do tamanho dele). O .mov do iPhone
@@ -26,7 +27,8 @@ module Autonomia::Agents::Operate::FormatosDaConversa
     'application/json' => 'json'
   }.freeze
   SO_PDF = { 'application/pdf' => 'pdf' }.freeze
-  GENERICOS = %w[application/octet-stream application/vnd.ms-excel application/zip text/plain].freeze
+  GENERICOS = %w[application/octet-stream application/vnd.ms-excel application/msword application/vnd.ms-powerpoint
+                 application/zip application/x-zip-compressed text/plain].freeze
   VIDEOS = %w[video/mp4 video/webm video/mpeg].freeze
   MAX_VIDEOS = 1
   TIPO_DA_LIA = 'insurance_quote'.freeze
@@ -43,6 +45,8 @@ module Autonomia::Agents::Operate::FormatosDaConversa
                'em uma frase uma foto nítida das páginas que importam.)',
     nao_abriu: '(Este arquivo chegou, mas não abriu: pode ter senha ou estar corrompido. Se precisar do que está nele, peça em uma ' \
                'frase que o cliente mande de novo, sem senha, ou uma foto da parte que importa.)',
+    nao_leu_agora: '(Este arquivo chegou, mas não deu para ler agora. Se precisar do que está nele, peça em uma frase uma foto da ' \
+                   'parte que importa, ou que o cliente conte o que é.)',
     alem_do_teto: "(Este arquivo chegou junto com outros, e só os #{Autonomia::Agents::Config::MAX_DOCUMENTS_PER_MESSAGE} primeiros " \
                   'de cada mensagem abrem aqui. Se precisar do que está nele, peça em uma frase que o cliente mande este de novo, sozinho.)',
     video_sem_fala: '(O cliente mandou este vídeo. Aqui só dá para ouvir a fala do vídeo, e neste não deu para ouvir nenhuma. Se ' \
@@ -66,6 +70,11 @@ module Autonomia::Agents::Operate::FormatosDaConversa
     return extensao if GENERICOS.include?(tipo(blob)) && FORMATOS.value?(extensao)
 
     FORMATOS[tipo(blob)]
+  end
+
+  # A foto mandada como documento (o WhatsApp a entrega como arquivo): o leitor de foto a vê. A Lia, como antes, não.
+  def foto?(blob, agent)
+    !lia?(agent) && Autonomia::Agents::Config::IMAGE_CONTENT_TYPES.include?(tipo(blob))
   end
 
   # O transcritor abre este vídeo, e ele cabe no teto?

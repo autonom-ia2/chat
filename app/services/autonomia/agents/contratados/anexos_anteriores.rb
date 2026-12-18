@@ -73,9 +73,10 @@ class Autonomia::Agents::Contratados::AnexosAnteriores
   end
 
   # Os documentos que este turno ainda não leu (o extrator só lê documento; foto, áudio e vídeo da lista ficam de fora sozinhos).
-  # O aviso do arquivo que o turno não abriu conta como lido: o anterior que não abre agora também não abriria.
+  # O aviso do arquivo que o turno não abriu não conta como lido (#3991): a cópia anterior do mesmo conteúdo pode ter aberto
+  # (o teto da mensagem, uma falha passageira), e o que não abre o extrator pula sem baixar.
   def documentos(anexos)
-    ja_lidos = @resultado.documents.filter_map { |doc| doc[:checksum] }
+    ja_lidos = @resultado.documents.reject { |doc| doc[:aviso] }.filter_map { |doc| doc[:checksum] }
     ineditos = anexos.reject { |anexo| ja_lidos.include?(conteudo(anexo)) }
     return [] if ineditos.empty?
 

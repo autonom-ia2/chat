@@ -10,8 +10,10 @@ module Autonomia::Agents::LinhaDoTempo::Escritas
   MAX_LEITURA = 400
   # A leitura do arquivo que saiu de nós: é a proposta, e o preço raramente está nas primeiras linhas.
   MAX_LEITURA_NOSSA = 1_500
-  # A leitura que o leitor de mídia e os agentes guardam no anexo (Crm::Ai::LeitorDeMidia::CHAVE), por tipo.
-  LEITURA = { 'audio' => %w[áudio transcribed_text], 'image' => %w[imagem ai_caption], 'file' => %w[arquivo ai_text] }.freeze
+  # A leitura que o leitor de mídia e os agentes guardam no anexo (Crm::Ai::LeitorDeMidia::CHAVE), por tipo. O vídeo e o
+  # arquivo além do PDF (#3991): a fala e o texto que o turno leu (`Operate::MessageMedia`).
+  LEITURA = { 'audio' => %w[áudio transcribed_text], 'image' => %w[imagem ai_caption], 'file' => %w[arquivo ai_text],
+              'video' => %w[vídeo transcribed_text] }.freeze
 
   module_function
 

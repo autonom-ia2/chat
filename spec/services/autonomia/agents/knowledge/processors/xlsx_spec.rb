@@ -15,8 +15,14 @@ RSpec.describe Autonomia::Agents::Knowledge::Processors::Xlsx do
     allow(Roo::Spreadsheet).to receive(:open).and_return(book)
     allow(book).to receive(:sheets).and_return(sheets.keys)
     sheets.each do |name, rows|
-      sheet = instance_double(Roo::Excelx, to_a: rows, last_row: rows.size.nonzero?)
-      allow(book).to receive(:sheet).with(name).and_return(sheet)
+      allow(book).to receive(:sheet).with(name).and_return(aba_com(rows))
+    end
+  end
+
+  def aba_com(rows)
+    instance_double(Roo::Excelx, last_row: rows.size.nonzero?, first_row: 1, first_column: 1,
+                                 last_column: rows.map(&:size).max.to_i.nonzero? || 1).tap do |aba|
+      allow(aba).to receive(:row) { |numero| rows[numero - 1] }
     end
   end
 
@@ -61,6 +67,18 @@ RSpec.describe Autonomia::Agents::Knowledge::Processors::Xlsx do
 
       expect { processor.extract }.to raise_error(described_class::ExtractionError, 'xlsx_too_large')
       expect(Roo::Spreadsheet).not_to have_received(:open)
+    end
+
+    # #3991 — a planilha de poucos KB com uma célula em A1 e outra em XFD1048576: a grade é conferida antes de montar linha.
+    it 'refuses a sheet whose grid is too large, without building its rows', :aggregate_failures do
+      allow(Roo::Spreadsheet).to receive(:open).and_return(book)
+      allow(book).to receive(:sheets).and_return(['Aba'])
+      aba = instance_double(Roo::Excelx, first_row: 1, last_row: 1_048_576, first_column: 1, last_column: 16_384)
+      allow(aba).to receive(:row)
+      allow(book).to receive(:sheet).with('Aba').and_return(aba)
+
+      expect { processor.extract }.to raise_error(described_class::ExtractionError, 'xlsx_too_large')
+      expect(aba).not_to have_received(:row)
     end
 
     it 'says a file that is not a zip did not open' do

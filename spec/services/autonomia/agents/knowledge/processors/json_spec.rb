@@ -63,6 +63,19 @@ RSpec.describe Autonomia::Agents::Knowledge::Processors::Json do
       expect(processor.extract).to eq('tags frete, troca, garantia')
     end
 
+    # #3991 — o JSON do cliente na conversa: o nome da chave se repete em cada item, e a geração para no teto.
+    it 'stops building lines once the text is past the cap (a long key over a long list)', :aggregate_failures do
+      stub_const('Autonomia::Agents::Knowledge::Processors::Base::MAX_CARACTERES', 100)
+      stub_json(('k' * 50) => Array.new(10_000) { |indice| { 'a' => indice } })
+      allow(processor).to receive(:prefixed).and_call_original # rubocop:disable RSpec/SubjectStub
+
+      texto = processor.extract
+
+      expect(texto.length).to be <= 100
+      expect(texto).to start_with("#{'k' * 50}: a 0")
+      expect(processor).to have_received(:prefixed).at_most(3).times # rubocop:disable RSpec/SubjectStub
+    end
+
     it 'raises ExtractionError on invalid JSON' do
       # Arrange
       allow(file).to receive(:download).and_return('{ not json')

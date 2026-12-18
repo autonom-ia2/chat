@@ -10,8 +10,9 @@ class Autonomia::Agents::Tools::Native::SeguroGarantia::Edital::ArquivoDoWord
   TIPO = 'application/vnd.openxmlformats-officedocument.wordprocessingml.document'.freeze
   # ~ uma página impressa.
   PAGINA = 3_000
-  # `paginas_de_fora`: o leitor anota ali quando para no teto de caracteres dele (Processors::Base#registrar_parte_lida).
-  FONTE = Struct.new(:file, :reference, :source_type, :paginas_de_fora)
+  FONTE = Struct.new(:file, :reference, :source_type)
+  # O leitor que parou no teto dele: o Word é grande demais, não quebrado.
+  GRANDE_DEMAIS = 'docx_too_large'.freeze
 
   attr_reader :nome, :paginas
 
@@ -48,12 +49,14 @@ class Autonomia::Agents::Tools::Native::SeguroGarantia::Edital::ArquivoDoWord
   private
 
   def ler(file)
-    fonte = FONTE.new(file, nome, 'docx')
-    texto = Processors::Docx.new(fonte).extract.to_s.dup.force_encoding('UTF-8').scrub('').unicode_normalize(:nfc)
-    # O leitor parou no teto de caracteres dele: o resto do Word ficou de fora.
-    @incompleto = true if fonte.paginas_de_fora.present?
+    leitor = Processors::Docx.new(FONTE.new(file, nome, 'docx'))
+    texto = leitor.extract.to_s.dup.force_encoding('UTF-8').scrub('').unicode_normalize(:nfc)
+    # O XML quebrou no meio: o que veio é só o começo do Word.
+    @incompleto = true if leitor.parcial?
     texto.lines.map(&:squish).reject(&:empty?).join("\n")
-  rescue Processors::Base::ExtractionError, Processors::Base::UnsupportedFormat, Nokogiri::XML::SyntaxError
+  rescue Processors::Base::ExtractionError => e
+    raise Arquivo::Ilegivel, (e.message == GRANDE_DEMAIS ? 'grande_demais' : 'nao_abriu')
+  rescue Processors::Base::UnsupportedFormat, Nokogiri::XML::SyntaxError
     raise Arquivo::Ilegivel, 'nao_abriu'
   end
 

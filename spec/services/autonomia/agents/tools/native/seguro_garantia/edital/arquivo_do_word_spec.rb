@@ -52,6 +52,22 @@ RSpec.describe Autonomia::Agents::Tools::Native::SeguroGarantia::Edital::Arquivo
     expect { described_class.new(anexo(word(paragrafo)).file, 'x.docx') }.to raise_error(ilegivel, 'grande_demais')
   end
 
+  it 'o Word que o leitor leu só em parte (o XML quebrou no meio) sai incompleto' do
+    leitor = instance_double(Autonomia::Agents::Knowledge::Processors::Docx, extract: paragrafo, parcial?: true)
+    allow(Autonomia::Agents::Knowledge::Processors::Docx).to receive(:new).and_return(leitor)
+
+    expect(described_class.new(anexo(word(paragrafo)).file, 'edital.docx')).to be_incompleto
+  end
+
+  it 'o Word que passa do teto do leitor é grande demais, não quebrado' do
+    leitor = instance_double(Autonomia::Agents::Knowledge::Processors::Docx)
+    allow(leitor).to receive(:extract).and_raise(Autonomia::Agents::Knowledge::Processors::Base::ExtractionError, 'docx_too_large')
+    allow(Autonomia::Agents::Knowledge::Processors::Docx).to receive(:new).and_return(leitor)
+
+    expect { described_class.new(anexo(word(paragrafo)).file, 'x.docx') }
+      .to raise_error(Autonomia::Agents::Tools::Native::SeguroGarantia::Edital::Arquivo::Ilegivel, 'grande_demais')
+  end
+
   it 'reconhece o Word pelo tipo ou, no tipo genérico, pelo nome', :aggregate_failures do
     expect(described_class.do_tipo?(anexo(word(paragrafo)).file.blob)).to be(true)
     expect(described_class.do_tipo?(anexo('x', nome: 'contrato.docx', tipo_do_anexo: 'application/octet-stream').file.blob)).to be(true)

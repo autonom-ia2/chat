@@ -49,11 +49,12 @@ module Autonomia
         end
 
         # -> Result (images: [data-url], transcripts: [String], documents: [{name:, text:, checksum:}])
-        def extract
+        # `videos: false`: sem transcrever a fala do vídeo (a ligação ao vivo, que não espera o transcritor).
+        def extract(videos: true)
           return EMPTY if attachments.empty?
 
           Result.new(images: collect_images(attachments), transcripts: collect_transcripts(attachments),
-                     documents: collect_documents(attachments) + collect_videos(attachments))
+                     documents: collect_documents(attachments) + (videos ? collect_videos(attachments) : []))
         rescue StandardError => e
           Rails.logger.warn("[autonomia][operate] media_extract_failed agent=#{@agent.id} #{e.class}")
           EMPTY
@@ -65,8 +66,10 @@ module Autonomia
         # tentativas que limita a espera. Sem pagar transcrição de áudio nem baixar imagem: nada disso
         # serve ao formulário. (O turno do principal continua em `extract`, com o teto por mensagem
         # contado ANTES de extrair — `attempts` igual a `limit` é exatamente isso.)
+        # Os PDFs primeiro (#3991): três planilhas recentes não escondem a apólice.
         def documents(limit: Config::MAX_DOCUMENTS_PER_MESSAGE, attempts: limit)
-          elegiveis = attachments.lazy.select { |attachment| document?(attachment) }.first(attempts)
+          elegiveis = attachments.select { |attachment| document?(attachment) }
+                                 .partition { |attachment| formato(attachment.file.blob) == 'pdf' }.flatten(1).first(attempts)
           elegiveis.lazy.map { |attachment| ler_documento(attachment) }.reject { |doc| doc.nil? || doc[:aviso] }.first(limit)
         rescue StandardError => e
           Rails.logger.warn("[autonomia][operate] media_extract_failed agent=#{@agent&.id} #{e.class}")
@@ -75,13 +78,15 @@ module Autonomia
 
         private
 
+        # A mensagem que o cliente apagou guarda o anexo, e ele não é lido (#3991).
         def attachments
-          @attachments ||= @messages.flat_map { |message| message.attachments.to_a }
+          @attachments ||= @messages.reject { |message| message.content_attributes.to_h['deleted_by_contact_at'] }
+                                    .flat_map { |message| message.attachments.to_a }
         end
 
         def collect_images(attachments)
           attachments
-            .select { |attachment| attachment.file_type.to_s == 'image' }
+            .select { |attachment| attachment.file_type.to_s == 'image' || foto_em_arquivo?(attachment) }
             .first(Config::MAX_IMAGES_PER_MESSAGE) # capa ANTES de baixar: limita blob.download a <=4
             .filter_map { |attachment| image_data_url(attachment) }
         end
@@ -109,7 +114,7 @@ module Autonomia
         # imagens: só os primeiros MAX_DOCUMENTS_PER_MESSAGE que se podem ler são baixados; o resto vira aviso (#3991).
         def collect_documents(attachments)
           vagas = Config::MAX_DOCUMENTS_PER_MESSAGE
-          attachments.select { |attachment| arquivo?(attachment) }.filter_map do |attachment|
+          attachments.select { |attachment| arquivo?(attachment) && !foto_em_arquivo?(attachment) }.filter_map do |attachment|
             motivo = sem_leitura(attachment) || (:alem_do_teto unless vagas.positive?)
             next aviso(attachment, motivo) if motivo
 
@@ -121,6 +126,11 @@ module Autonomia
         # `file_type` do Chatwoot para PDF, Word e planilha é `:file` — genérico. Quem decide é o formato do blob.
         def arquivo?(attachment)
           attachment.file_type.to_s == 'file' && attachment.file&.blob.present?
+        end
+
+        # A foto que o WhatsApp manda "como documento" chega como arquivo: vai para o leitor de foto (#3991). A Lia, como antes.
+        def foto_em_arquivo?(attachment)
+          arquivo?(attachment) && Formatos.foto?(attachment.file.blob, @agent)
         end
 
         def document?(attachment)
@@ -144,41 +154,18 @@ module Autonomia
           Formatos.lia?(@agent)
         end
 
-        # O aviso no lugar do arquivo que não foi lido, com a identidade do conteúdo; nil na Lia (lá, como antes, nada).
+        # O aviso no lugar do arquivo que não foi lido; nil na Lia.
         def aviso(attachment, motivo)
-          return if lia?
-
-          blob = attachment.file.blob
-          { name: blob.filename.to_s, text: Formatos::AVISOS.fetch(motivo), checksum: blob.checksum, aviso: true }
+          leitor.aviso(attachment, motivo)
         end
 
-        # -> { name:, text:, checksum: }, o aviso, ou nil (na Lia). Reusa o processor da base de conhecimento do formato
-        # (o PDF pelo pdf-reader, sem OCR). NFC porque o texto sai decomposto: o `ô` de "bônus" vem como `o` + acento, e uma
-        # busca por "bônus" não casa — medido na apólice real de 04/09. `checksum` é a identidade do CONTEÚDO (calculada no
-        # upload): quem lê depois — o especialista — sabe o que já entrou neste turno sem comparar nome de arquivo.
+        # -> { name:, text:, checksum: }, o aviso, ou nil (na Lia). `ArquivoDaConversa`.
         def ler_documento(attachment)
-          blob = attachment.file.blob
-          text = processor(attachment, formato(blob)).extract.to_s.unicode_normalize(:nfc).strip
-          return aviso(attachment, :sem_texto) if text.blank?
-
-          { name: blob.filename.to_s, text: Config.truncate_text(text, Config::MAX_DOCUMENT_CHARS), checksum: blob.checksum }
-        rescue StandardError => e
-          # Documento ilegível não derruba o turno: o agente recebe o aviso e pede o caminho. NUNCA loga o conteúdo — é a
-          # apólice de uma pessoa.
-          Rails.logger.warn("[autonomia][operate] document_extract_failed agent=#{@agent&.id} #{e.class}")
-          aviso(attachment, :nao_abriu)
+          leitor.ler(attachment)
         end
 
-        # `ocr: false` é o que separa o PDF deste caminho do da base de conhecimento. O OCR rasteriza página por página a
-        # 300 DPI: um escaneado de 5 MB são dezenas de páginas e centenas de segundos, dentro de um turno que tem 120s de
-        # teto e um cliente esperando. Sem camada de texto, o documento não é lido e o agente pede uma foto, que ele vê.
-        # Os outros formatos não têm OCR. Fora da base (sem `blocos=`), nenhum leitor monta blocos.
-        def processor(attachment, tipo)
-          source = SourceLike.new(attachment.file, attachment.file.blob.filename.to_s, tipo)
-          processors = ::Autonomia::Agents::Knowledge::Processors
-          return processors::Pdf.new(source, ocr: false) if tipo == 'pdf'
-
-          processors::Dispatcher::MAP.fetch(tipo).new(source)
+        def leitor
+          @leitor ||= ::Autonomia::Agents::Operate::ArquivoDaConversa.new(@agent)
         end
 
         # A fala do vídeo, pelo transcritor do áudio (o mesmo cache e a mesma reserva), como documento. Vídeo além do teto, sem

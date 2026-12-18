@@ -55,17 +55,16 @@ RSpec.describe Autonomia::Agents::Operate::MessageMedia do
     expect(result).not_to be_empty
   end
 
-  it 'does not read a format it cannot open, and tells the agent what to ask for (#3991)', :aggregate_failures do
-    # Arrange — o Chatwoot marca planilha, zip e PDF todos como `file`; quem decide é o formato do blob
-    message = message_with(file_type: :file, path: Rails.root.join('spec/assets/sample.png'),
-                           content_type: 'image/png')
+  it 'sends a photo sent "as a document" to the image reader, not to the document one (#3991)', :aggregate_failures do
+    # Arrange — o WhatsApp entrega a foto mandada como documento com `file_type: file`; quem decide é o formato do blob
+    message = message_with(file_type: :file, path: Rails.root.join('spec/assets/sample.png'), content_type: 'image/png')
 
     # Act
-    doc = extract_for(message).documents.sole
+    result = extract_for(message)
 
     # Assert
-    expect(doc).to include(name: 'sample.png', aviso: true, text: avisos[:formato])
-    expect(doc[:text]).to include('PDF', '.docx')
+    expect(result.documents).to eq([])
+    expect(result.images.sole).to start_with('data:image/png;base64,')
   end
 
   it 'refuses an oversized PDF before downloading the blob, and says so to the agent' do
@@ -82,7 +81,7 @@ RSpec.describe Autonomia::Agents::Operate::MessageMedia do
     # Arrange — PDF corrompido é o caso comum; o agente segue e pergunta os dados na conversa
     message = message_with(file_type: :file)
     quebrado = instance_double(processor)
-    allow(quebrado).to receive(:extract).and_raise(StandardError, 'pdf_parse_failed')
+    allow(quebrado).to receive(:extract).and_raise(Autonomia::Agents::Knowledge::Processors::Base::ExtractionError, 'pdf_parse_failed')
     allow(processor).to receive(:new).and_return(quebrado)
 
     # Act
@@ -91,6 +90,15 @@ RSpec.describe Autonomia::Agents::Operate::MessageMedia do
     # Assert — sem o erro técnico: o aviso diz o caminho
     expect(result.documents.sole).to include(name: 'sample.pdf', aviso: true, text: avisos[:nao_abriu])
     expect(result.documents.sole[:text]).not_to include('pdf_parse_failed')
+  end
+
+  it 'does not blame the file for an error of ours (#3991)' do
+    # Arrange — um erro do código ou do storage não é "arquivo com senha ou corrompido"
+    message = message_with(file_type: :file)
+    allow(processor).to receive(:new).and_raise(NoMethodError)
+
+    # Act / Assert
+    expect(extract_for(message).documents.sole).to include(aviso: true, text: avisos[:nao_leu_agora])
   end
 
   it 'normalises the text, because a decomposed accent breaks every field search' do

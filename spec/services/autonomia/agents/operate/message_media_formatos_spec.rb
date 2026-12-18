@@ -151,10 +151,60 @@ RSpec.describe Autonomia::Agents::Operate::MessageMedia do
       expect(Autonomia::Agents::Knowledge::Processors::Docx).not_to have_received(:new)
     end
 
+    it 'o Word que passa do teto do leitor é grande, não "com senha"' do
+      leitor = instance_double(Autonomia::Agents::Knowledge::Processors::Docx)
+      allow(leitor).to receive(:extract).and_raise(Autonomia::Agents::Knowledge::Processors::Base::ExtractionError, 'docx_too_large')
+      allow(Autonomia::Agents::Knowledge::Processors::Docx).to receive(:new).and_return(leitor)
+
+      doc = documentos(mensagem_com([docx('Contrato'), 'contrato.docx', docx_tipo])).sole
+
+      expect(doc).to include(aviso: true, text: avisos[:grande])
+    end
+
     it 'o arquivo sem texto (o Word só de imagem) pede uma foto' do
       doc = documentos(mensagem_com([docx(''), 'scan.docx', docx_tipo])).sole
 
       expect(doc).to include(aviso: true, text: avisos[:sem_texto])
+    end
+  end
+
+  describe 'o que fica para os próximos turnos e o que não se lê' do
+    it 'o texto do Word fica no anexo, para o histórico; o do PDF segue com o leitor do CRM', :aggregate_failures do
+      mensagem = mensagem_com([docx('Apólice 123'), 'apolice.docx', docx_tipo],
+                              [File.binread(Rails.root.join('spec/assets/sample.pdf')), 'apolice.pdf', 'application/pdf'])
+
+      documentos(mensagem)
+
+      word, pdf = mensagem.attachments.order(:id).map(&:reload)
+      expect(word.meta['ai_text']).to include('Apólice 123')
+      expect(pdf.meta.to_h).not_to have_key('ai_text')
+    end
+
+    it 'o turno seguinte usa o que ficou no anexo, sem baixar de novo: o texto e o motivo do que não abriu', :aggregate_failures do
+      lido = mensagem_com([docx('Apólice 123'), 'apolice.docx', docx_tipo])
+      quebrado = mensagem_com(['isto não é um Word', 'quebrado.docx', docx_tipo])
+      documentos(lido)
+      documentos(quebrado)
+      allow(Autonomia::Agents::Knowledge::Processors::Docx).to receive(:new)
+
+      expect(documentos(lido).sole[:text]).to include('Apólice 123')
+      expect(documentos(quebrado).sole).to include(aviso: true, text: avisos[:nao_abriu])
+      expect(Autonomia::Agents::Knowledge::Processors::Docx).not_to have_received(:new)
+    end
+
+    it 'a mensagem que o cliente apagou não é lida' do
+      mensagem = mensagem_com([docx('Apólice 123'), 'apolice.docx', docx_tipo])
+      mensagem.update!(content_attributes: { 'deleted_by_contact_at' => Time.current.iso8601 })
+
+      expect(documentos(mensagem)).to eq([])
+    end
+
+    it 'na ligação (`videos: false`) o vídeo não vai ao transcritor', :aggregate_failures do
+      allow(Crm::Ai::TranscriptionClient).to receive(:new)
+      mensagem = mensagem_com([File.binread(Rails.root.join('spec/assets/sample.mp4')), 'batida.mp4', 'video/mp4', :video])
+
+      expect(described_class.new(messages: [mensagem], agent: agent).extract(videos: false).documents).to eq([])
+      expect(Crm::Ai::TranscriptionClient).not_to have_received(:new)
     end
   end
 

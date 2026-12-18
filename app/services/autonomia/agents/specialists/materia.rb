@@ -175,7 +175,7 @@ class Autonomia::Agents::Specialists::Materia
     anexos = ::Attachment.where(account_id: conversation.account_id, message_id: do_cliente.select(:id))
                          .includes(:message, file_attachment: :blob)
                          .order(message_id: :desc, id: :asc).limit(JANELA).to_a
-    ja_lidos = @documents.filter_map { |doc| doc[:checksum] }
+    ja_lidos = @documents.reject { |doc| doc[:aviso] }.filter_map { |doc| doc[:checksum] }
     anexos.reject { |anexo| ja_lidos.include?(conteudo(anexo)) }.uniq { |anexo| conteudo(anexo) }
   end
 
