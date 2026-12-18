@@ -23,10 +23,10 @@ class Autonomia::Agents::Tools::Native::SeguroGarantia::Edital::Prazo
   # O contrato já em andamento (#3991): dito logo, antes de pedir o resto, porque a cotação dele vai para a equipe. Vai com o caso
   # montado (#3998), para a equipe não recomeçar do zero.
   JA_COMECOU = 'O contrato começou em %<inicio>s, há mais de dois meses. A garantia de contrato já em andamento passa pela equipe, que ' \
-               'confere com a seguradora: diga isso ao cliente logo, em uma frase, sem prometer que sai, e chame montar_caso_garantia ' \
-               'com caso contrato_em_andamento e inicio %<inicio_iso>s, que leva o caso à equipe e diz se falta algo. Se essa data ' \
-               'é só a do papel e o contrato ainda não começou, pergunte o dia em que ele começa e chame a leitura de novo com ' \
-               'inicio_do_contrato.'.freeze
+               'confere com a seguradora. Se essa data é só a do papel e o contrato ainda não começou, pergunte o dia em que ele ' \
+               'começa e chame a leitura de novo com inicio_do_contrato. Se já começou, diga isso ao cliente logo, em uma frase, sem ' \
+               'prometer que sai, e chame montar_caso_garantia com caso contrato_em_andamento e inicio %<inicio_iso>s, que leva o caso ' \
+               'à equipe e diz se falta algo.'.freeze
   # O aditivo e a apólice de outra seguradora falam de um contrato que já existe: o início lido neles é o do contrato antigo, não o da
   # garantia de agora. Para eles, quem decide é a cotação, pelo início que ela usar.
   SEM_O_AVISO = [*Autonomia::Agents::Tools::Native::SeguroGarantia::Edital::Formato::ANTES_DO_CONTRATO, 'processo_trabalhista', 'aditivo',

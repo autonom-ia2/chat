@@ -185,6 +185,18 @@ RSpec.describe Autonomia::Agents::Tools::Native::MontarCasoGarantia do
       expect(notas.sole).not_to include('dito antes', 'Inventado', 'divergem')
     end
 
+    it 'a parte trocada vai com o CNPJ dela, e o número de outra coisa com os mesmos dígitos não some', :aggregate_failures do
+      montar(caso: 'outra', cnpj_da_empresa: '12.345.678/0001-95', quem_pede: 'Órgão A', cnpj_de_quem_pede: '11.222.333/0001-81',
+             numeros: [{ de: 'processo', numero: '45/2026' }])
+      montar(caso: 'outra', quem_pede: 'Órgão B', cnpj_de_quem_pede: '98.765.432/0001-10', valor: 1000, entregar_ate: '2026-12-22',
+             numeros: [{ de: 'contrato', numero: 'Contrato 45/2026' }])
+
+      expect(notas.sole).to include('Quem pede a garantia: Órgão B, 98.765.432/0001-10 (dito pelo cliente). Confira, as fontes ' \
+                                    'divergem: Órgão A, 11.222.333/0001-81 (dito antes pelo cliente).',
+                                    'Números: processo 45/2026 · contrato Contrato 45/2026.')
+      expect(notas.sole).not_to include('Também citado como', 'sem nome, 11.222.333')
+    end
+
     it 'o pedido de uma pessoa vale só para a chamada em que veio' do
       montar(caso: 'outra', entregar_agora: true)
 
@@ -229,23 +241,34 @@ RSpec.describe Autonomia::Agents::Tools::Native::MontarCasoGarantia do
       expect(nota).to include('Empresa que precisa da garantia: Construtora Exemplo, 12345678000195.',
                               'Quem pede a garantia: Município de Vale Sereno, 11.222.333/0001-81.',
                               'Números: contrato 15/2025 · aditivo 2º Termo Aditivo 02/2026.',
-                              'R$ 250.000,00, valor do documento em contrato.pdf, aditivo.pdf',
+                              'R$ 250.000,00, valor do documento em aditivo.pdf, contrato.pdf',
                               'garantia do contrato: R$ 12.500,00 5% sobre valor do contrato ' \
-                              '(contrato.pdf, p. 4; aditivo.pdf, p. 4; dito pelo cliente)',
+                              '(aditivo.pdf, p. 4; contrato.pdf, p. 4; dito pelo cliente)',
                               'início 01/02/2026, dito pelo cliente (contrato.pdf traz 10/01/2026)',
                               'Coberturas e exigências: Ações trabalhistas.')
       expect(nota).not_to include('divergem', 'R$ 12.500,00, dito pelo cliente', 'Contrato 15/2025')
       expect(nota.scan('R$ 250.000,00').size).to eq(1)
     end
 
-    # #3998: o nome sem CNPJ que o cliente disse não tira a parte que o documento traz com CNPJ: vai junto, com a origem.
-    it 'o nome que o cliente disse sem CNPJ fica abaixo da parte que o documento traz com CNPJ' do
+    # #3998: o que o cliente disse vale, mesmo sem CNPJ: a correção dele não cai para baixo, e o documento vai junto, para conferir.
+    it 'o nome que o cliente disse sem CNPJ vale, com a parte que o documento traz para conferir' do
       cliente_manda('aditivo.pdf', lido: aditivo)
 
       montar(caso: 'aditivo', quem_pede: 'Prefeitura de Vale Sereno', entregar_ate: '2026-12-22', nao_tem: %w[contrato_original apolice_atual])
 
-      expect(notas.sole).to include('Quem pede a garantia: Município de Vale Sereno, 11.222.333/0001-81 (em aditivo.pdf). Também citado ' \
-                                    'como: Prefeitura de Vale Sereno (dito pelo cliente).')
+      expect(notas.sole).to include('Quem pede a garantia: Prefeitura de Vale Sereno, sem CNPJ (dito pelo cliente). Confira, as fontes ' \
+                                    'divergem: Município de Vale Sereno, 11.222.333/0001-81 (em aditivo.pdf).')
+    end
+
+    # #3998: o nome do cliente sem CNPJ entra na parte que tem o mesmo nome, e o mesmo CNPJ escrito com outro nome é a mesma parte.
+    it 'o mesmo CNPJ com dois nomes nos documentos e o nome do cliente sem CNPJ é uma parte só', :aggregate_failures do
+      cliente_manda('contrato.pdf', lido: com_as_partes.merge('quem_pede' => 'Prefeitura Municipal de Vale Sereno'))
+      cliente_manda('aditivo.pdf', lido: aditivo)
+
+      montar(caso: 'aditivo', quem_pede: 'Município de Vale Sereno', entregar_ate: '2026-12-22', nao_tem: %w[apolice_atual])
+
+      expect(notas.sole).to include('Quem pede a garantia: Município de Vale Sereno, 11.222.333/0001-81.')
+      expect(notas.sole).not_to include('divergem', 'Também citado como')
     end
 
     # #3998: o contrato que começou há mais de dois meses vai à equipe com o caso montado, não só com a data.

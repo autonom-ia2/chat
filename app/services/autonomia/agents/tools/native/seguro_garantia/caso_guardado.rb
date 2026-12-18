@@ -15,8 +15,10 @@ module Autonomia::Agents::Tools::Native::SeguroGarantia::CasoGuardado
   # Vale só para a chamada em que veio.
   DESTA_CHAMADA = %w[entregar_agora].freeze
   # As partes e o valor não somem quando o cliente diz outro (#3998): o novo vale, e o anterior vai à nota como "dito antes", para a
-  # equipe ver a troca. Só daqui: o que vier com este nome do modelo é ignorado.
-  TROCAS = %w[empresa cnpj_da_empresa quem_pede cnpj_de_quem_pede valor].freeze
+  # equipe ver a troca. A parte vai como o par [nome, CNPJ] de antes (o CNPJ só quando foi ele que mudou), para o nome antigo não se
+  # separar do CNPJ dele.
+  PARTES = { 'empresa' => %w[empresa cnpj_da_empresa], 'quem_pede' => %w[quem_pede cnpj_de_quem_pede] }.freeze
+  # Só daqui: o que vier com este nome do modelo é ignorado.
   DITOS_ANTES = 'ditos_antes'.freeze
 
   module_function
@@ -33,11 +35,19 @@ module Autonomia::Agents::Tools::Native::SeguroGarantia::CasoGuardado
     juntos = antes.merge(agora) do |campo, anterior, novo|
       LISTAS.include?(campo) ? (Array(anterior) + Array(novo)).uniq : (novo.presence || anterior)
     end
-    trocados = TROCAS.select { |campo| trocou?(campo, antes[campo], agora[campo]) }
+    trocados = trocas(antes, agora)
     return juntos if trocados.empty?
 
-    ditos = antes[DITOS_ANTES].to_h
-    juntos.merge(DITOS_ANTES => ditos.merge(trocados.index_with { |campo| (Array(ditos[campo]) + [antes[campo]]).uniq }))
+    juntos.merge(DITOS_ANTES => antes[DITOS_ANTES].to_h.merge(trocados) { |_, velhos, novos| (Array(velhos) + novos).uniq })
+  end
+
+  # { 'empresa' => [[nome, cnpj]], 'valor' => [valor] }: o que esta chamada trocou, como era antes.
+  def trocas(antes, agora)
+    partes = PARTES.filter_map do |parte, (nome, cnpj)|
+      cnpj_mudou = trocou?(cnpj, antes[cnpj], agora[cnpj])
+      [parte, [[antes[nome], (antes[cnpj] if cnpj_mudou)]]] if cnpj_mudou || trocou?(nome, antes[nome], agora[nome])
+    end
+    partes.to_h.merge(trocou?('valor', antes['valor'], agora['valor']) ? { 'valor' => [antes['valor']] } : {})
   end
 
   # O mesmo dado escrito de outro jeito (o CNPJ com ou sem pontos, 12500 e 12500.0) não é troca.

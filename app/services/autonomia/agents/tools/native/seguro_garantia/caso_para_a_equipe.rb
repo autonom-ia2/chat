@@ -106,24 +106,25 @@ class Autonomia::Agents::Tools::Native::SeguroGarantia::CasoParaAEquipe
 
   # --- os dados, do que o cliente disse ou do que o documento traz
 
-  # Cada versão da parte uma vez (#3998), com de onde veio: { nome:, documento:, origens: }. A primeira é a que vale: a que o
-  # cliente disse, senão a do primeiro documento. Mesmo CNPJ é a mesma parte, escrita de dois jeitos; sem CNPJ, o mesmo nome. A
-  # origem é :cliente, :antes (o que ele disse e depois trocou) ou o nome do arquivo.
+  # Cada versão da parte uma vez (#3998), com de onde veio: { nome:, documento:, origens: }, na ordem em que vieram: a que o
+  # cliente disse, a que ele trocou, a de cada documento. Mesmo CNPJ é a mesma parte, escrita de dois jeitos, e o nome sem CNPJ
+  # vai com a que tem o mesmo nome. A origem é :cliente, :antes (o que ele disse e depois trocou) ou o nome do arquivo.
   def versoes(qual)
     (@versoes ||= {})[qual] ||= begin
       do_cliente, da_leitura = PARTES.fetch(qual)
-      ditas = [[*@dados.values_at(*do_cliente), :cliente]] + ditas_antes(do_cliente)
+      ditas = [[*@dados.values_at(*do_cliente), :cliente]] + ditas_antes(do_cliente.first)
       lidas = lidos.map { |anexo, lido| [*lido.values_at(*da_leitura), Edital::AnexosDoCliente.nome(anexo)] }
-      (ditas + lidas).each_with_object([]) { |(nome, documento, origem), grupos| agrupar(grupos, nome.presence, documento.presence, origem) }
+      agrupar(ditas + lidas).map { |grupo| versao(grupo) }
     end
   end
 
   # [de, número], cada um uma vez, primeiro os que o cliente disse. O mesmo número escrito de outro jeito ("Contrato 15/2025" e
-  # "15/2025") é um só, com o nome mais certo que veio.
+  # "15/2025") é um só, com o nome mais certo que veio; o de outra coisa com os mesmos dígitos (o processo 45/2026 e o contrato
+  # 45/2026) fica.
   def numeros
     do_cliente = Array(@dados['numeros']).map { |numero| numero.values_at('de', 'numero') }
     todos = (do_cliente + leituras.flat_map { |lido| numeros_do_documento(lido) }).select { |_, numero| numero.present? }
-    todos.group_by { |_, numero| chave_do_numero(numero) }.values.map { |iguais| [de_qual(iguais), iguais.first.last] }
+    todos.each_with_object([]) { |(de, numero), unicos| juntar_numero(unicos, de, numero) }
   end
 
   def inicio = prazo('inicio')
@@ -175,34 +176,49 @@ class Autonomia::Agents::Tools::Native::SeguroGarantia::CasoParaAEquipe
     false
   end
 
-  # O que o cliente disse e trocou depois, guardado pelo `CasoGuardado`: cada nome e cada CNPJ antigo, como veio.
-  def ditas_antes((campo_nome, campo_documento))
-    antes = @dados[CasoGuardado::DITOS_ANTES].to_h
-    Array(antes[campo_nome]).map { |nome| [nome, nil, :antes] } + Array(antes[campo_documento]).map { |documento| [nil, documento, :antes] }
+  # O que o cliente disse e trocou depois, guardado pelo `CasoGuardado`: o [nome, CNPJ] de cada versão antiga da parte.
+  def ditas_antes(parte)
+    Array(@dados[CasoGuardado::DITOS_ANTES].to_h[parte]).map { |nome, documento| [nome, documento, :antes] }
   end
 
-  def agrupar(grupos, nome, documento, origem)
-    return grupos if nome.nil? && documento.nil?
-
-    grupo = grupos.find { |outro| mesma_parte?(outro, nome, documento) }
-    return grupos << { nome: nome, documento: documento, origens: [origem] } if grupo.nil?
-
-    grupo[:nome] ||= nome
-    grupo[:documento] ||= documento
-    grupo[:origens] |= [origem]
-    grupos
+  # Primeiro pelo CNPJ; depois o que não tem CNPJ entra no grupo com o mesmo nome. Os grupos ficam na ordem da primeira versão.
+  def agrupar(entradas)
+    com_cnpj, sem_cnpj = numeradas(entradas).partition { |versao| versao[:documento] }
+    grupos = com_cnpj.group_by { |versao| versao[:documento].to_s.delete('^0-9A-Za-z').upcase }.values
+    sem_cnpj.each { |versao| (grupos.find { |grupo| mesmo_nome?(grupo, versao[:nome]) } || (grupos << []).last) << versao }
+    grupos.sort_by { |grupo| grupo.pluck(:ordem).min }
   end
 
-  def mesma_parte?(grupo, nome, documento)
-    documentos = [grupo[:documento], documento].map { |numero| numero.to_s.delete('^0-9A-Za-z').upcase.presence }
-    return documentos.first == documentos.last if documentos.all?
-
-    nome.present? && grupo[:nome].to_s.squish.downcase == nome.to_s.squish.downcase
+  # Cada versão com a ordem em que veio; a vazia fica de fora.
+  def numeradas(entradas)
+    entradas.each_with_index.filter_map do |(nome, documento, origem), ordem|
+      { nome: nome.presence, documento: documento.presence, origem: origem, ordem: ordem } if nome.present? || documento.present?
+    end
   end
 
-  # O nome do número: o primeiro que diz de quê, senão o primeiro que veio.
-  def de_qual(iguais)
-    iguais.map(&:first).find { |de| de.present? && de != 'outro' } || iguais.first.first
+  def mesmo_nome?(grupo, nome)
+    grupo.any? { |versao| versao[:nome].to_s.squish.downcase == nome.to_s.squish.downcase }
+  end
+
+  # O nome e o CNPJ que vieram primeiro, com todas as origens.
+  def versao(grupo)
+    em_ordem = grupo.sort_by { |versao| versao[:ordem] }
+    { nome: em_ordem.pluck(:nome).compact.first, documento: em_ordem.pluck(:documento).compact.first, origens: em_ordem.pluck(:origem).uniq }
+  end
+
+  # Os mesmos dígitos são o mesmo número quando um dos dois não diz de quê, ou os dois dizem o mesmo. O que diz de quê dá o nome.
+  def juntar_numero(unicos, de_que, numero)
+    igual = unicos.find do |de_dele, dele|
+      chave_do_numero(dele) == chave_do_numero(numero) && (vago?(de_que) || vago?(de_dele) || de_que == de_dele)
+    end
+    return unicos << [de_que, numero] if igual.nil?
+
+    igual[0] = de_que if vago?(igual.first)
+    unicos
+  end
+
+  def vago?(de_que)
+    de_que.blank? || de_que == 'outro'
   end
 
   def chave_do_numero(numero)

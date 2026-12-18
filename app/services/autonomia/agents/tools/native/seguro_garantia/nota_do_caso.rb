@@ -42,11 +42,12 @@ class Autonomia::Agents::Tools::Native::SeguroGarantia::NotaDoCaso
     t('o_que_contou', texto: @dados['o_que_o_cliente_contou'].to_s.squish) if @dados['o_que_o_cliente_contou'].present?
   end
 
-  # A versão que vale na linha da parte: a primeira com CNPJ, senão a primeira. Depois, com a origem de cada uma, o CNPJ diferente
-  # ("fontes divergem") e o nome sem CNPJ ("também citado como"): sem o CNPJ, nada diz se é a mesma parte escrita de outro jeito.
+  # A versão que vale na linha da parte: a que o cliente disse, senão a do primeiro documento (a correção dele não cai para baixo).
+  # Depois, com a origem de cada uma, a outra com CNPJ ("fontes divergem") e o nome sem CNPJ ("também citado como"): sem o CNPJ,
+  # nada diz se é a mesma parte escrita de outro jeito.
   def parte(chave)
     versoes = @caso.versoes(chave.to_sym)
-    principal = versoes.find { |versao| versao[:documento] } || versoes.first
+    principal = versoes.first
     return if principal.nil?
 
     com_cnpj, sem_cnpj = (versoes - [principal]).partition { |versao| versao[:documento] }
