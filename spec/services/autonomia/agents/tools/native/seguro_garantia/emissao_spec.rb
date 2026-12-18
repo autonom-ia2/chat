@@ -44,7 +44,8 @@ RSpec.describe Autonomia::Agents::Tools::Native::SeguroGarantia::Emissao do
   end
 
   it 'guarda o último dia da garantia, para o lembrete de vencimento (#3991)' do
-    cotada = criar(cotacao: cotacao.cotacao.merge('garantia' => { 'modalidade' => 'executante', 'fim' => '2027-06-20' }))
+    cotada = criar(cotacao: { 'preco' => 250.0, 'pendente' => false, 'numero' => 'P-1', 'identificador' => 'abc', 'operacao' => 'OP',
+                              'parcelas' => opcoes, 'garantia' => { 'modalidade' => 'executante', 'fim' => '2027-06-20' } })
 
     emitir(cotada)
 

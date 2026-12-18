@@ -9,6 +9,7 @@ module Autonomia::Agents::Tools::Native::SeguroGarantia::DispensaDoLembrete
   Akad = Autonomia::Seguradoras::Akad
   # A situação da apólice na Akad: em homologação, "Em Vigência". A do cancelamento não está documentada; vale o começo da palavra.
   CANCELADA = 'cancel'.freeze
+  VIGENTE = 'Em Vigência'.freeze
 
   module_function
 
@@ -33,10 +34,16 @@ module Autonomia::Agents::Tools::Native::SeguroGarantia::DispensaDoLembrete
     acesso = emissao.cotacao&.agent&.acesso_da_seguradora
     return false unless acesso&.ok?
 
-    situacao = Akad::Cliente.do_acesso(acesso).apolice(emissao.certificado)&.dig('situacao')
-    situacao.to_s.downcase.start_with?(CANCELADA)
+    situacao(emissao, acesso).downcase.start_with?(CANCELADA)
   rescue Akad::Erro => e
     Rails.logger.warn("[autonomia][seguro_garantia] lembrete_sem_situacao emissao=#{emissao.id} codigo=#{e.codigo}")
     false
+  end
+
+  # As outras situações fora de vigência ("baixada", "substituída") ainda não estão confirmadas com a Akad: ficam no log.
+  def situacao(emissao, acesso)
+    situacao = Akad::Cliente.do_acesso(acesso).apolice(emissao.certificado)&.dig('situacao').to_s
+    Rails.logger.info("[autonomia][seguro_garantia] lembrete_situacao emissao=#{emissao.id} situacao=#{situacao}") unless situacao == VIGENTE
+    situacao
   end
 end

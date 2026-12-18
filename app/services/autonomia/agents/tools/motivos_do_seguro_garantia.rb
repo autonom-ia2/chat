@@ -27,6 +27,7 @@ module Autonomia::Agents::Tools::MotivosDoSeguroGarantia
     'cotacao_de_garantia_vencida' => 'a cotação venceu ou o preço mudou na seguradora; nada foi emitido e o modelo cota de novo',
     'emissao_em_andamento' => 'outra chamada está emitindo esta garantia agora; nada foi repetido',
     'emissao_incerta' => 'a seguradora não confirmou a emissão, e ela pode ter saído; nada é repetido e a equipe confere',
-    'emissao_recusada' => 'a seguradora recusou a emissão depois do sim do cliente; nada foi emitido e a equipe confere'
+    'emissao_recusada' => 'a seguradora recusou a emissão depois do sim do cliente; nada foi emitido e a equipe confere',
+    'emissao_turno_de_evento' => 'o turno foi acionado por um aviso do sistema (o lembrete de vencimento), e não emite; nada foi emitido'
   }.freeze
 end

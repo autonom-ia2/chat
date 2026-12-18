@@ -1471,6 +1471,7 @@ en:
             nao_saiu: "the channel did not deliver the message."
             sem_confirmacao: "the channel did not confirm the delivery within a day."
             ia_falhou: "the AI could not write the reminder now."
+            chat_do_site: "the conversation is from the website chat, and the customer only sees the message if they come back to the website."
             outro: "WhatsApp did not accept the reminder now."
       # #3273: the private notes to the team from the Justos auto insurance hired agent.
       justos:

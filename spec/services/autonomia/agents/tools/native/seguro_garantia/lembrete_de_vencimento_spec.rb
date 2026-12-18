@@ -8,7 +8,9 @@ RSpec.describe Autonomia::Agents::Tools::Native::SeguroGarantia::LembreteDeVenci
 
   let(:account) { create(:account, locale: 'pt_BR') }
   let(:contato) { create(:contact, account: account, name: 'Ana Souza') }
-  let(:conversa) { create(:conversation, account: account, contact: contato, assignee: nil) }
+  # Um canal sem janela e sem envio de fora (`Channel::Api`): a fala do modelo sai na hora.
+  let(:caixa_api) { create(:inbox, account: account, channel: create(:channel_api, account: account)) }
+  let(:conversa) { create(:conversation, account: account, inbox: caixa_api, contact: contato, assignee: nil) }
   let(:agente) { Autonomia::Agents::Agent.create!(account: account, name: 'Garantia', agent_type: 'custom') }
   let(:hoje) { Date.new(2027, 5, 31) }
   let(:emissoes) { Autonomia::Agents::EmissaoDeGarantia }
@@ -134,6 +136,40 @@ RSpec.describe Autonomia::Agents::Tools::Native::SeguroGarantia::LembreteDeVenci
       expect(publicas).to be_empty
     end
 
+    describe 'a passada que morreu no meio do envio' do
+      def no_meio(registro, desde:)
+        registro.update!(lembrete: { 'para' => '2027-06-20', 'estado' => 'mandando', 'em' => desde.ago.iso8601 })
+      end
+
+      it 'recente: espera, porque ela ainda pode estar falando' do
+        registro = emissao
+        modelo_fala(registro)
+        no_meio(registro, desde: 1.minute)
+
+        expect { lembrar(registro) }.not_to change(publicas, :count)
+      end
+
+      it 'sem mensagem na conversa, tenta de novo' do
+        registro = emissao
+        modelo_fala(registro)
+        no_meio(registro, desde: 11.minutes)
+
+        expect { lembrar(registro) }.to change(publicas, :count).by(1)
+        expect(registro.lembrete).to include('estado' => 'enviado')
+      end
+
+      it 'com a mensagem dela na conversa, fica como enviado, sem falar de novo', :aggregate_failures do
+        registro = emissao
+        modelo_fala(registro)
+        lembrar(registro)
+        fala = publicas.last
+        no_meio(registro, desde: 11.minutes)
+
+        expect { lembrar(registro) }.not_to change(publicas, :count)
+        expect(registro.lembrete).to include('estado' => 'enviado', 'mensagem' => fala.id)
+      end
+    end
+
     it 'o cliente no meio de um turno faz esperar, sem falar' do
       registro = emissao
       allow(Autonomia::Agents::Operate::TurnoEmCurso).to receive(:em_curso?).and_return(true)
@@ -176,6 +212,14 @@ RSpec.describe Autonomia::Agents::Tools::Native::SeguroGarantia::LembreteDeVenci
       expect(notas(oficial).last).to include('está em análise no WhatsApp')
     end
 
+    it 'o modelo em análise na véspera do vencimento vai para a equipe, sem esperar a varredura que não vem' do
+      aprovar_modelos(caixa, 'garantia_vencimento')
+      caixa.channel.update_columns(message_templates: caixa.channel.message_templates.map { |modelo| modelo.merge('status' => 'PENDING') }) # rubocop:disable Rails/SkipsModelValidations
+      registro = emissao(na_conversa: oficial, vence_em: hoje + 1)
+
+      expect(lembrar(registro).lembrete).to include('estado' => 'equipe', 'motivo' => 'em_analise')
+    end
+
     it 'sem a autorização do dono para criar o modelo, a equipe recebe a nota com o motivo', :aggregate_failures do
       registro = emissao(na_conversa: oficial)
 
@@ -184,6 +228,20 @@ RSpec.describe Autonomia::Agents::Tools::Native::SeguroGarantia::LembreteDeVenci
       expect(registro.lembrete).to include('estado' => 'equipe', 'motivo' => 'sem_consentimento')
       expect(notas(oficial).last).to include('não autorizou o sistema a criar modelos')
       expect(publicas(oficial)).to be_empty
+    end
+
+    it 'a outra passada que mandou no meio desta ganha: esta não manda de novo', :aggregate_failures do
+      aprovar_modelos(caixa, 'garantia_vencimento')
+      registro = emissao(na_conversa: oficial)
+      allow(Whatsapp::Templates::Garantir).to receive(:call).and_wrap_original do |original, **argumentos|
+        registro.update_columns(lembrete: { 'para' => '2027-06-20', 'estado' => 'enviado', 'em' => Time.current.iso8601, 'mensagem' => 0 }) # rubocop:disable Rails/SkipsModelValidations
+        original.call(**argumentos)
+      end
+
+      lembrar(registro)
+
+      expect(publicas(oficial)).to be_empty
+      expect(registro.lembrete).to include('estado' => 'enviado', 'mensagem' => 0)
     end
 
     it 'a caixa desconectada vai para a equipe, sem tentar' do
@@ -204,6 +262,17 @@ RSpec.describe Autonomia::Agents::Tools::Native::SeguroGarantia::LembreteDeVenci
     lembrar(registro)
 
     expect(registro.lembrete).to include('estado' => 'equipe', 'motivo' => 'janela_fechada')
+  end
+
+  it 'a conversa do chat do site vai para a equipe: o cliente só veria a mensagem se voltasse ao site', :aggregate_failures do
+    do_site = create(:conversation, account: account, contact: contato, assignee: nil)
+    registro = emissao(na_conversa: do_site)
+
+    lembrar(registro)
+
+    expect(registro.lembrete).to include('estado' => 'equipe', 'motivo' => 'chat_do_site')
+    expect(notas(do_site).last).to include('chat do site')
+    expect(publicas(do_site)).to be_empty
   end
 
   it 'a conversa com uma pessoa da equipe vai para ela, e o agente não escreve' do
@@ -252,11 +321,46 @@ RSpec.describe Autonomia::Agents::Tools::Native::SeguroGarantia::LembreteDeVenci
       fala
     end
 
-    it 'o canal confirmou: entregue' do
+    it 'o canal confirmou a entrega: entregue' do
       registro = emissao
-      enviado(registro)
+      enviado(registro, status: :delivered)
 
       expect(lembrar(registro).lembrete).to include('estado' => 'entregue')
+    end
+
+    describe 'no WhatsApp oficial, com o id da Meta e sem a confirmação da entrega' do
+      let(:oficial) { create(:conversation, account: account, inbox: caixa_oficial(account), contact: contato, assignee: nil) }
+
+      def mandado(registro, **mensagem)
+        fala = create(:message, account: account, inbox: oficial.inbox, conversation: oficial, message_type: :outgoing, content: 'Oi',
+                                source_id: 'wamid.1', **mensagem)
+        registro.update!(lembrete: { 'para' => registro.vence_em.iso8601, 'estado' => 'enviado', 'em' => Time.current.iso8601,
+                                     'mensagem' => fala.id })
+        fala
+      end
+
+      it 'espera: a Meta ainda pode recusar o modelo' do
+        registro = emissao(na_conversa: oficial)
+        mandado(registro)
+
+        expect(lembrar(registro).lembrete).to include('estado' => 'enviado')
+      end
+
+      it 'a recusa que chega depois vai para a equipe' do
+        registro = emissao(na_conversa: oficial)
+        mandado(registro).update!(status: :failed)
+        travel 2.hours
+
+        expect(lembrar(registro).lembrete).to include('estado' => 'equipe', 'motivo' => 'nao_saiu')
+      end
+
+      it 'passada a espera sem falha, entregue' do
+        registro = emissao(na_conversa: oficial)
+        mandado(registro)
+        travel 21.hours
+
+        expect(lembrar(registro).lembrete).to include('estado' => 'entregue')
+      end
     end
 
     it 'o canal recusou: a equipe manda', :aggregate_failures do

@@ -10,7 +10,7 @@
 #
 # It's strongly recommended that you check this file into your version control system.
 
-ActiveRecord::Schema[8.0].define(version: 2026_12_18_130000) do
+ActiveRecord::Schema[8.0].define(version: 2026_12_18_114203) do
   # These extensions should be enabled to support this database
   enable_extension "pg_catalog.plpgsql"
   enable_extension "pg_stat_statements"
@@ -1038,7 +1038,6 @@ ActiveRecord::Schema[8.0].define(version: 2026_12_18_130000) do
     t.date "vence_em"
     t.jsonb "lembrete", default: {}, null: false
     t.index ["account_id", "chave_da_garantia"], name: "idx_autonomia_emissoes_de_garantia_unica", unique: true
-    t.index ["vence_em"], name: "idx_autonomia_emissoes_de_garantia_vencimento", where: "((estado)::text = 'emitida'::text)"
     t.index ["conversation_id"], name: "index_autonomia_emissoes_de_garantia_on_conversation_id"
     t.index ["cotacao_id"], name: "index_autonomia_emissoes_de_garantia_on_cotacao_id"
   end

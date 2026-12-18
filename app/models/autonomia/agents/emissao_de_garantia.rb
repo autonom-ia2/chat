@@ -29,7 +29,6 @@
 #  idx_autonomia_emissoes_de_garantia_unica                 (account_id,chave_da_garantia) UNIQUE
 #  index_autonomia_emissoes_de_garantia_on_conversation_id  (conversation_id)
 #  index_autonomia_emissoes_de_garantia_on_cotacao_id       (cotacao_id)
-#  idx_autonomia_emissoes_de_garantia_vencimento            (vence_em) WHERE ((estado)::text = 'emitida'::text)
 #
 # Foreign Keys
 #
@@ -63,8 +62,10 @@ class Autonomia::Agents::EmissaoDeGarantia < ApplicationRecord
   EMITIDA = 'emitida'.freeze
   APOLICE = 'apolice'.freeze
   ESTADOS = [PREPARANDO, EMITINDO, INCERTA, EMITIDA].freeze
-  # O lembrete de vencimento: a mensagem foi para a conversa e o canal ainda não confirmou; o canal confirmou; foi para a equipe; não
-  # cabia avisar (garantia cancelada, já cotada de novo, cliente que recusou mensagens, conversa apagada).
+  # O lembrete de vencimento: uma passada está mandando; a mensagem foi para a conversa e o canal ainda não confirmou; o canal
+  # confirmou; foi para a equipe; não cabia avisar (garantia cancelada, já cotada de novo, cliente que recusou mensagens, conversa
+  # apagada).
+  LEMBRETE_MANDANDO = 'mandando'.freeze
   LEMBRETE_ENVIADO = 'enviado'.freeze
   LEMBRETE_ENTREGUE = 'entregue'.freeze
   LEMBRETE_COM_A_EQUIPE = 'equipe'.freeze

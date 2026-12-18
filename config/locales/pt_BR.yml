@@ -3044,6 +3044,7 @@ pt_BR:
             nao_saiu: "o canal não entregou a mensagem."
             sem_confirmacao: "o canal não confirmou a entrega em um dia."
             ia_falhou: "a IA não conseguiu escrever o lembrete agora."
+            chat_do_site: "a conversa é do chat do site, e o cliente só vê a mensagem se voltar ao site."
             outro: "o WhatsApp não aceitou o aviso agora."
       # #3273: as notas privadas à equipe do agente contratado Seguro Auto Justos.
       justos:
