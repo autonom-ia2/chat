@@ -43,6 +43,14 @@ RSpec.describe Autonomia::Agents::Tools::Native::SeguroGarantia::Emissao do
     Autonomia::Seguradoras::Akad::Erro.new(codigo, **opcoes)
   end
 
+  it 'guarda o último dia da garantia, para o lembrete de vencimento (#3991)' do
+    cotada = criar(cotacao: cotacao.cotacao.merge('garantia' => { 'modalidade' => 'executante', 'fim' => '2027-06-20' }))
+
+    emitir(cotada)
+
+    expect(emissoes.sole.vence_em).to eq(Date.new(2027, 6, 20))
+  end
+
   it 'proposta, emissão e o certificado guardado', :aggregate_failures do
     expect(emitir).to have_attributes(estado: :emitida, certificado: '0001')
 

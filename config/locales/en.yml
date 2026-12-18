@@ -1454,6 +1454,24 @@ en:
           documentos_nao_sairam: "The surety bond with certificate %{certificado} was issued, but Akad has not generated everything yet. Check this conversation for what was already sent, download the rest from the Akad portal and send it to the customer."
           emissao_sem_confirmacao: "One day later, Akad still has not confirmed the issuance of the surety bond for proposal %{numero}. Check the Akad portal and talk to the customer."
           documentos_com_a_equipe: "The surety bond documents are ready and are in this conversation as a private note. The agent could not send them to the customer: please send them."
+          lembrete_com_a_equipe: "Expiration reminder: the surety bond %{garantia} is valid until %{data}, and the reminder could not reach the customer on its own: %{motivo} Please send this message, or a similar one: “%{texto}”"
+        # #3991: the expiration reminder of a surety bond issued by the agent (LembreteDeVencimento).
+        lembrete:
+          garantia:
+            licitante: "for bid %{numero}"
+            executante: "for contract %{numero}"
+            recursal: "for lawsuit %{numero}"
+            certificado: "with certificate %{certificado}"
+          motivos:
+            caixa_desconectada: "the inbox of this conversation is disconnected and needs to be connected again."
+            com_pessoa: "the conversation is with a person from the team, and the agent does not write over them."
+            agente_fora: "the agent is paused, turned off or no longer in this inbox."
+            janela_fechada: "this channel only accepts messages up to 24 hours after the customer's last one."
+            sem_nome: "the contact has no name, and the WhatsApp template needs it."
+            nao_saiu: "the channel did not deliver the message."
+            sem_confirmacao: "the channel did not confirm the delivery within a day."
+            ia_falhou: "the AI could not write the reminder now."
+            outro: "WhatsApp did not accept the reminder now."
       # #3273: the private notes to the team from the Justos auto insurance hired agent.
       justos:
         notas:

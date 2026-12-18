@@ -71,6 +71,13 @@ RSpec.describe Whatsapp::Templates::Finalidades do
     )
   end
 
+  it 'o lembrete do seguro garantia mostra à Meta exemplos dele, e não os gerais do card (#3991)' do
+    pronto = described_class.pronto(:garantia_vencimento)
+
+    expect(body_of(pronto)[:example]).to eq(body_text: [['Ana', 'do contrato 45/2026', '20/01/2027']])
+    expect(pronto.dono).to eq('garantia')
+  end
+
   it 'o catálogo junta as finalidades de cada arquivo de finalidades/' do
     expect(described_class::CATALOGO['cobranca_vencimento']).to eq(described_class::Cobranca::FINALIDADES['cobranca_vencimento'])
     expect(described_class::CATALOGO).to be_frozen

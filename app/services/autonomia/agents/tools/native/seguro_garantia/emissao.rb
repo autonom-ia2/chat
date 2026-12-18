@@ -82,7 +82,8 @@ class Autonomia::Agents::Tools::Native::SeguroGarantia::Emissao
       travar_o_documento
       da_garantia.create!(estado: Registro::PREPARANDO, tentativa: @tentativa, tentada_em: Time.current, parcelas: parcelas,
                           conversation_id: @cotacao.conversation_id, cotacao_id: @cotacao.id,
-                          proposta: @cotacao.cotacao.slice(*DA_PROPOSTA), aceite: @aceite)
+                          proposta: @cotacao.cotacao.slice(*DA_PROPOSTA), aceite: @aceite,
+                          vence_em: @cotacao.cotacao.dig('garantia', 'fim').presence)
       irma_em_duvida
     end
   rescue ActiveRecord::RecordNotUnique

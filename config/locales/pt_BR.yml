@@ -3027,6 +3027,24 @@ pt_BR:
           documentos_nao_sairam: "O seguro garantia de certificado %{certificado} foi emitido, mas a Akad ainda não gerou tudo. Veja nesta conversa o que já saiu, baixe o que falta no portal da Akad e mande ao cliente."
           emissao_sem_confirmacao: "Um dia depois, a Akad ainda não confirmou a emissão do seguro garantia da proposta %{numero}. Confira no portal da Akad e fale com o cliente."
           documentos_com_a_equipe: "Os documentos do seguro garantia saíram e estão aqui na conversa como nota privada. O agente não pôde enviar ao cliente: mande você."
+          lembrete_com_a_equipe: "Lembrete de vencimento: o seguro garantia %{garantia} vale até %{data}, e o aviso não chegou sozinho ao cliente: %{motivo} Mande você esta mensagem, ou uma parecida: “%{texto}”"
+        # #3991: o lembrete de vencimento da garantia emitida pelo agente (LembreteDeVencimento).
+        lembrete:
+          garantia:
+            licitante: "da licitação %{numero}"
+            executante: "do contrato %{numero}"
+            recursal: "do processo %{numero}"
+            certificado: "de certificado %{certificado}"
+          motivos:
+            caixa_desconectada: "a caixa desta conversa está desconectada e precisa ser conectada de novo."
+            com_pessoa: "a conversa está com uma pessoa da equipe, e o agente não escreve por cima."
+            agente_fora: "o agente está pausado, desligado ou fora desta caixa."
+            janela_fechada: "este canal só aceita mensagem até 24 horas depois da última do cliente."
+            sem_nome: "o contato não tem nome, e o modelo do WhatsApp precisa dele."
+            nao_saiu: "o canal não entregou a mensagem."
+            sem_confirmacao: "o canal não confirmou a entrega em um dia."
+            ia_falhou: "a IA não conseguiu escrever o lembrete agora."
+            outro: "o WhatsApp não aceitou o aviso agora."
       # #3273: as notas privadas à equipe do agente contratado Seguro Auto Justos.
       justos:
         notas:

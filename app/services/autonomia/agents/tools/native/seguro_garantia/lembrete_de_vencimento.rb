@@ -1,0 +1,239 @@
+# O LEMBRETE DE VENCIMENTO (#3991): a garantia emitida pelo agente vence, e o cliente só lembra quando o pagamento do contrato trava.
+# `ANTECEDENCIA` dias antes do último dia (`vence_em`), o agente pergunta na mesma conversa se o contrato foi prorrogado ou mudou. A
+# resposta segue a jornada de sempre (instrução, 5.9): o que mudou vai à equipe com o caso pronto, e o contrato novo é cotado de novo.
+#
+# Uma vez por garantia e por data (`lembrete`, em `EmissaoDeGarantia`). Cada chamada de `lembrar` faz uma passada:
+# 1. Não cabe avisar (`DispensaDoLembrete`): fica `dispensado`, e ninguém recebe nada.
+# 2. O agente não pode escrever: a caixa pede reconexão, a conversa está com uma pessoa, ou o agente está pausado ou fora da caixa.
+# 3. Dentro da janela do canal, quem escreve é o modelo, num turno de evento (`ResponderAoEventoDaGarantia`): nunca frase pronta ao
+#    cliente. O cliente no meio de um turno faz esperar; a IA que falha tem uma nova tentativa, e na segunda vai para a equipe.
+# 4. Fora da janela, só o WhatsApp oficial manda, e só modelo aprovado de utilidade (`Finalidades::GarantiaVencimento`, pelo `Garantir`,
+#    que o cria com a autorização do dono): é o único texto fixo, porque a Meta não aceita outro. O modelo em análise espera a próxima
+#    varredura, até `TENTATIVAS` vezes.
+# 5. Saiu para a conversa: `enviado`. A passada seguinte confere no canal (`SaidaDaMensagem`): `entregue`, ou a equipe.
+#
+# Nada fica em silêncio: o que não chega ao cliente vira nota para a equipe com uma sugestão de mensagem, e a conversa vai para a fila
+# dela (`AvisoAEquipe`). Se a nota não sair, a próxima passada tenta de novo.
+class Autonomia::Agents::Tools::Native::SeguroGarantia::LembreteDeVencimento
+  SeguroGarantia = Autonomia::Agents::Tools::Native::SeguroGarantia
+  Registro = Autonomia::Agents::EmissaoDeGarantia
+  Operate = Autonomia::Agents::Operate
+
+  # Prorrogar exige o aditivo do contrato e o ajuste da apólice pela equipe com a seguradora, e o órgão costuma pedir a apólice nova
+  # antes de o contrato vencer: um mês dá tempo para isso sem lembrar cedo demais.
+  ANTECEDENCIA = 30
+  FINALIDADE = 'garantia_vencimento'.freeze
+  CHAVE = 'autonomia_lembrete_garantia'.freeze
+  OFICIAL = 'Channel::Whatsapp'.freeze
+  UTILIDADE = 'UTILITY'.freeze
+  # O modelo em análise (uma por varredura) e a IA que falhou (uma nova tentativa): na última, a equipe.
+  TENTATIVAS = 3
+  TENTATIVAS_DA_IA = 2
+  ESPERA_DA_IA = 30.seconds
+  ESPERA_DO_TURNO = 2.minutes
+  # O canal que não confirmou a mensagem nesse tempo: a equipe confere.
+  ESPERA_DA_SAIDA = 1.day
+  SAUDACAO = 'Olá, {{1}}! '.freeze
+  I18N = 'autonomia.contratados.akad.lembrete'.freeze
+  IDIOMA = :pt_BR
+
+  def initialize(emissao, hoje: Date.current)
+    @emissao = emissao
+    @hoje = hoje
+    @conversa = emissao.conversation
+    @agente = emissao.cotacao&.agent
+  end
+
+  def self.devida?(emissao, hoje)
+    emissao.estado == Registro::EMITIDA && emissao.vence_em.present? && hoje < emissao.vence_em && hoje >= emissao.vence_em - ANTECEDENCIA
+  end
+
+  def lembrar
+    case @emissao.lembrete_da_data['estado']
+    when Registro::LEMBRETE_ENVIADO then conferir_a_saida
+    when nil then avisar if self.class.devida?(@emissao, @hoje)
+    end
+  end
+
+  # O texto do modelo aprovado, com os valores no lugar: o que sai fora da janela e a sugestão da nota à equipe.
+  def texto
+    corpo = pronto.texto
+    corpo = "Olá! #{corpo.delete_prefix(SAUDACAO)}" if primeiro_nome.nil?
+    Whatsapp::Templates::EnvioForaDaJanela.preencher(corpo, valores)
+  end
+
+  private
+
+  def avisar
+    motivo = SeguroGarantia::DispensaDoLembrete.motivo(@emissao)
+    return marcar(Registro::LEMBRETE_DISPENSADO, motivo: motivo) if motivo
+
+    impedimento = impedimento_do_agente
+    return com_a_equipe(impedimento) if impedimento
+    return pelo_modelo_da_ia if @conversa.can_reply_automatically?
+    return com_a_equipe('janela_fechada') unless @conversa.inbox.channel_type == OFICIAL
+
+    pelo_modelo_aprovado
+  end
+
+  def impedimento_do_agente
+    return 'caixa_desconectada' if @conversa.inbox.channel.try(:reauthorization_required?)
+    return 'com_pessoa' if @conversa.assignee_id.present?
+
+    'agente_fora' if vinculo.nil?
+  end
+
+  # O vínculo que pode falar agora (o contrato inteiro do atendimento) e que é do agente da emissão.
+  def vinculo
+    return @vinculo if defined?(@vinculo)
+
+    agent_inbox = Operate.eligible_agent_inbox(@conversa.reload)
+    @vinculo = (agent_inbox if @agente && agent_inbox&.autonomia_agent_id == @agente.id)
+  end
+
+  def pelo_modelo_da_ia
+    return esperar(ESPERA_DO_TURNO) if turno_do_cliente_em_curso?
+
+    resultado = Operate::ResponderAoEventoDaGarantia.new(conversation: @conversa, agent_inbox: vinculo, evento: evento).perform
+    return depois_da_fala(resultado) if resultado.status == :replied
+    return com_a_equipe('agente_fora') if resultado.error == 'nao_elegivel'
+
+    ia_falhou(resultado.error)
+  end
+
+  # `replied` sem mensagem: a fala já estava lá (outra passada chegou antes).
+  def depois_da_fala(resultado)
+    mensagem = resultado.message || evento.mensagem(@conversa)
+    return com_a_equipe('nao_saiu') if mensagem.nil?
+
+    enviado(mensagem)
+  end
+
+  # O sinal de silêncio também cai aqui: o lembrete é para sair, e a equipe precisa saber que não saiu.
+  def ia_falhou(motivo)
+    falhas = @emissao.lembrete_da_data['falhas_da_ia'].to_i + 1
+    Rails.logger.info("[autonomia][seguro_garantia] lembrete_ia_falhou emissao=#{@emissao.id} causa=#{motivo.presence || '-'}")
+    return com_a_equipe('ia_falhou') if falhas >= TENTATIVAS_DA_IA
+
+    pendente('falhas_da_ia' => falhas)
+    esperar(ESPERA_DA_IA)
+  end
+
+  def turno_do_cliente_em_curso?
+    Operate::TurnoEmCurso.em_curso?(@conversa.id) || Operate::FalaEmCurso.ocupada_por_outro?(@conversa.id, nil)
+  end
+
+  # O modelo que a Meta reclassificou como propaganda não sai: lembrete é utilidade.
+  def pelo_modelo_aprovado
+    modelo = Whatsapp::Templates::Garantir.call(inbox: @conversa.inbox, finalidade: FINALIDADE)
+    return esperar_o_modelo if modelo[:status] == :em_analise
+    return com_a_equipe(modelo[:motivo]) unless modelo[:status] == :pronto
+    return com_a_equipe('categoria_propaganda') unless modelo[:categoria].to_s.upcase == UTILIDADE
+    return com_a_equipe('sem_nome') if primeiro_nome.nil?
+
+    mandar_o_modelo(name: modelo[:nome], language: modelo[:idioma], processed_params: { body: valores })
+  end
+
+  def esperar_o_modelo
+    tentativas = @emissao.lembrete_da_data['tentativas'].to_i + 1
+    return com_a_equipe('em_analise') if tentativas >= TENTATIVAS
+
+    pendente('tentativas' => tentativas)
+  end
+
+  # Sob o lock da emissão: duas passadas ao mesmo tempo não mandam dois lembretes.
+  def mandar_o_modelo(template_params)
+    @emissao.with_lock do
+      next if @emissao.lembrete_da_data['estado'].present?
+
+      enviado(criar(template_params))
+    end
+  end
+
+  def criar(template_params)
+    params = { content: texto, message_type: 'outgoing', private: false, sender_type: 'AgentBot', sender_id: vinculo.agent_bot_id,
+               template_params: template_params, content_attributes: { 'autonomia_agent_id' => @agente.id, CHAVE => @emissao.id } }
+    parametros = ActionController::Parameters.new(params)
+    Autonomia::LiteralMessageBuilder.new(nil, @conversa, parametros, literal_content: true, literal_template_params: true).perform
+  end
+
+  def enviado(mensagem)
+    marcar(Registro::LEMBRETE_ENVIADO, mensagem: mensagem.id)
+    Autonomia::Agents::Contratados::LembrarVencimentoJob.conferir_depois(@emissao)
+  end
+
+  # A mensagem apagada, que virou nota ou que o canal recusou: a equipe manda. A que o canal não confirmou em um dia também.
+  def conferir_a_saida
+    return marcar(Registro::LEMBRETE_DISPENSADO, motivo: 'sem_conversa') if @conversa.nil?
+
+    mensagem = Message.find_by(id: @emissao.lembrete_da_data['mensagem'])
+    estado = mensagem.nil? || mensagem.private? ? :falhou : Operate::SaidaDaMensagem.estado(mensagem)
+    return marcar(Registro::LEMBRETE_ENTREGUE, mensagem: mensagem.id) if estado == :saiu
+    return com_a_equipe('nao_saiu') if estado == :falhou
+
+    com_a_equipe('sem_confirmacao') if Time.zone.parse(@emissao.lembrete_da_data['em'].to_s) <= ESPERA_DA_SAIDA.ago
+  end
+
+  # A nota sai no idioma da conta (`NotaNaHora`): o que vai dentro dela também.
+  def com_a_equipe(motivo)
+    dados = I18n.with_locale(@conversa.account.locale.presence || I18n.default_locale) do
+      { garantia: garantia, data: data, motivo: motivo_em_texto(motivo), texto: texto }
+    end
+    avisou = SeguroGarantia::AvisoAEquipe.avisar(@conversa, 'lembrete_com_a_equipe', "#{@emissao.id}-#{vence}", **dados)
+    marcar(Registro::LEMBRETE_COM_A_EQUIPE, motivo: motivo) if avisou
+  end
+
+  # Os motivos do modelo aprovado são os do ponto único fora da janela, com o texto que a equipe já lê nos lembretes do funil.
+  def motivo_em_texto(motivo)
+    I18n.t("#{I18N}.motivos.#{motivo}", default: I18n.t("crm.service_reminders.aviso.#{motivo}", default: I18n.t("#{I18N}.motivos.outro")))
+  end
+
+  def marcar(estado, **dados)
+    @emissao.update!(lembrete: { 'para' => vence, 'estado' => estado, 'em' => Time.current.iso8601 }.merge(dados.stringify_keys))
+  end
+
+  # Ainda sem desfecho: o que conta para a próxima passada.
+  def pendente(contagem)
+    @emissao.update!(lembrete: @emissao.lembrete_da_data.merge('para' => vence).merge(contagem))
+  end
+
+  def esperar(espera)
+    Autonomia::Agents::Contratados::LembrarVencimentoJob.set(wait: espera).perform_later(@emissao.id)
+  end
+
+  def evento
+    @evento ||= Autonomia::Agents::Tools::EventoDaGarantia.new(emissao: @emissao, garantia: I18n.with_locale(IDIOMA) { garantia },
+                                                               data: data)
+  end
+
+  def valores
+    { '1' => primeiro_nome, '2' => I18n.with_locale(IDIOMA) { garantia }, '3' => data }.compact
+  end
+
+  # "do contrato 45/2026", "da licitação 12/2026 (lote 2)"; sem a cotação, o certificado.
+  def garantia
+    dados = @emissao.cotacao&.cotacao.to_h['garantia'].to_h
+    return I18n.t("#{I18N}.garantia.certificado", certificado: @emissao.certificado) if dados['numero_do_documento'].blank?
+
+    texto = I18n.t("#{I18N}.garantia.#{dados['modalidade']}", numero: dados['numero_do_documento'])
+    dados['outra_garantia'].present? ? "#{texto} (#{dados['outra_garantia']})" : texto
+  end
+
+  def data
+    @emissao.vence_em.strftime('%d/%m/%Y')
+  end
+
+  def vence
+    @emissao.vence_em.iso8601
+  end
+
+  def primeiro_nome
+    return @primeiro_nome if defined?(@primeiro_nome)
+
+    @primeiro_nome = (TemplateFields::ContactResolver.first_name(@conversa.contact) if @conversa&.contact)
+  end
+
+  def pronto
+    Whatsapp::Templates::Finalidades.pronto(FINALIDADE)
+  end
+end

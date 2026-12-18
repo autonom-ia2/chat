@@ -12,10 +12,12 @@
 #  entregas          :jsonb            not null
 #  erro              :string
 #  estado            :string           not null
+#  lembrete          :jsonb            not null
 #  parcelas          :integer          not null
 #  proposta          :jsonb            not null
 #  tentada_em        :datetime         not null
 #  tentativa         :string           not null
+#  vence_em          :date
 #  created_at        :datetime         not null
 #  updated_at        :datetime         not null
 #  account_id        :bigint           not null
@@ -27,6 +29,7 @@
 #  idx_autonomia_emissoes_de_garantia_unica                 (account_id,chave_da_garantia) UNIQUE
 #  index_autonomia_emissoes_de_garantia_on_conversation_id  (conversation_id)
 #  index_autonomia_emissoes_de_garantia_on_cotacao_id       (cotacao_id)
+#  idx_autonomia_emissoes_de_garantia_vencimento            (vence_em) WHERE ((estado)::text = 'emitida'::text)
 #
 # Foreign Keys
 #
@@ -47,6 +50,10 @@
 #
 # `entregas`: a mensagem de cada PDF que já foi para a conversa, por documento (`apolice` ou o número da parcela do boleto). Estar
 # aqui não prova que o cliente recebeu: isso é `saidas`.
+#
+# `vence_em`: o último dia da garantia, da cotação (#3991). `lembrete`: o aviso de vencimento daquela data
+# (`SeguroGarantia::LembreteDeVencimento`): `para` (a data a que ele se refere), `estado`, `em`, e conforme o estado a `mensagem`, o
+# `motivo` e as `tentativas`. Um por data: a garantia que ganha outra data ganha outro aviso.
 class Autonomia::Agents::EmissaoDeGarantia < ApplicationRecord
   self.table_name = 'autonomia_emissoes_de_garantia'
 
@@ -56,6 +63,12 @@ class Autonomia::Agents::EmissaoDeGarantia < ApplicationRecord
   EMITIDA = 'emitida'.freeze
   APOLICE = 'apolice'.freeze
   ESTADOS = [PREPARANDO, EMITINDO, INCERTA, EMITIDA].freeze
+  # O lembrete de vencimento: a mensagem foi para a conversa e o canal ainda não confirmou; o canal confirmou; foi para a equipe; não
+  # cabia avisar (garantia cancelada, já cotada de novo, cliente que recusou mensagens, conversa apagada).
+  LEMBRETE_ENVIADO = 'enviado'.freeze
+  LEMBRETE_ENTREGUE = 'entregue'.freeze
+  LEMBRETE_COM_A_EQUIPE = 'equipe'.freeze
+  LEMBRETE_DISPENSADO = 'dispensado'.freeze
 
   belongs_to :account
   belongs_to :conversation, optional: true
@@ -81,6 +94,11 @@ class Autonomia::Agents::EmissaoDeGarantia < ApplicationRecord
       mensagem = mensagens[id]
       mensagem.nil? || mensagem.private? ? :com_a_equipe : ::Autonomia::Agents::Operate::SaidaDaMensagem.estado(mensagem)
     end
+  end
+
+  # O lembrete desta data, ou {} quando ainda não houve nenhum para ela.
+  def lembrete_da_data
+    lembrete.to_h['para'] == vence_em&.iso8601 ? lembrete.to_h : {}
   end
 
   # Os documentos que ainda não foram para a conversa, a apólice primeiro.

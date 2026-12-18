@@ -317,6 +317,14 @@ autonomia_contratados_varredura_da_garantia_job:
   class: 'Autonomia::Agents::Contratados::VarreduraDaGarantiaJob'
   queue: scheduled_jobs
 
+# executed once a day at 13:00 UTC, 10:00 in Brasília (#3991); surety bonds issued by the hired agent that expire within 30 days: the
+# agent asks the customer, once per bond and end date, whether the contract was extended or changed; what cannot reach the customer
+# goes to the team.
+autonomia_contratados_varredura_dos_vencimentos_job:
+  cron: '0 13 * * *'
+  class: 'Autonomia::Agents::Contratados::VarreduraDosVencimentosJob'
+  queue: scheduled_jobs
+
 email_campaign_recipient_import_maintenance_job:
   cron: '*/5 * * * *'
   class: 'EmailCampaigns::RecipientImportMaintenanceJob'
