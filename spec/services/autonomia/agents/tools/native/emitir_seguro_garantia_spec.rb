@@ -391,18 +391,30 @@ RSpec.describe Autonomia::Agents::Tools::Native::EmitirSeguroGarantia do
       expect(pedidos[:emissao]).not_to have_been_requested
     end
 
-    it 'o bloco que a equipe reenviou pelo painel anula a pergunta, tenha ele chegado ou não', :aggregate_failures do
+    it 'o bloco que a equipe reenviou pelo painel anula a pergunta: recusado de novo (sem a marca do agente) ou entregue' do
       stub_akad
       minuta_na_conversa(suposta)
       expect(emitir).to eq(texto_dos_supostos)
-      reenviado = create(:message, account: account, inbox: conversa.inbox, conversation: conversa, message_type: :outgoing, status: :failed,
-                                   content: 'Usei o início em 20/12/2026.', sender: create(:agent_bot, account: account))
+      create(:message, account: account, inbox: conversa.inbox, conversation: conversa, message_type: :outgoing, status: :failed,
+                       content: 'Usei o início em 20/12/2026.', sender: create(:agent_bot, account: account))
       agente_pergunta(content: 'Está certo?')
 
       expect(emitir(supostos_confirmados: true)).to eq(texto_dos_supostos)
-      reenviado.update!(status: :sent, content_attributes: { 'reenviada_em' => Time.current.to_i })
+    end
+
+    it 'o bloco reenviado pelo painel que chegou depois do sim não vale pelo sim de antes; a pergunta refeita vale', :aggregate_failures do
+      stub_akad
+      minuta_na_conversa(suposta)
+      expect(emitir).to eq(texto_dos_supostos)
+      bloco = agente_pergunta(content: 'Usei o início em 20/12/2026.')
+      bloco.update!(status: :failed)
       agente_pergunta(content: 'Está certo?')
-      expect(emitir(supostos_confirmados: true)).to eq(texto_dos_supostos)
+      sim = turno_do_sim(conversa)
+      bloco.update!(status: :sent, content_attributes: { 'reenviada_em' => Time.current.to_i })
+
+      expect(emitir(turno: sim, supostos_confirmados: true)).to eq(texto_dos_supostos)
+      agente_pergunta
+      expect(emitir(supostos_confirmados: true)).to include('situacao' => 'emitida')
     end
 
     it 'recusada, a chamada repetida no mesmo turno só com o parâmetro trocado não emite', :aggregate_failures do

@@ -149,8 +149,19 @@ describe Waha::Ligacoes::Ia::MotorDeVoz::Live do
   it 'a fala da agente transcrita sai inteira quando a fala termina, com o número dos pedaços dela' do
     chega('session.output_transcript.delta', 'delta' => ' Oi,')
     chega('session.output_transcript.delta', 'delta' => ' Carla!')
+    # O fim vai no relógio da entrada: 100 ms do cliente já mandados ao Live quando a voz dela parou.
+    voz.enviar_audio("\x00".b * 3200)
 
     expect(agente_fala_e_cala).to include([:fala, 'agente', 'Oi, Carla!', 'live-1', { fim_ms: 100 }])
+  end
+
+  # #3988: no Live quem para é o modelo; a fala com o cliente falando por cima não foi ouvida inteira.
+  it 'o cliente que fala por cima da agente deixa a fala dela marcada como cortada' do
+    audio(2000)
+    cliente_diz(' Pode')
+    chega('session.output_transcript.delta', 'delta' => ' Está certo?')
+
+    expect(agente_fala_e_cala).to include([:fala, 'agente', 'Está certo?', 'live-1', { fim_ms: 0, cortada: true }])
   end
 
   # #3988: o que a agente diz depois da resposta do backend é dito sabendo dela, mesmo emendado sem pausa na fala de antes.
@@ -159,11 +170,11 @@ describe Waha::Ligacoes::Ia::MotorDeVoz::Live do
     chega('session.output_transcript.delta', 'delta' => ' Só um instante.')
     expect(audio(2000).last.last).to eq('live-1')
     expect(do_apoio('response.completed', 'response' => { 'usage' => {} }).last)
-      .to eq([:fala, 'agente', 'Só um instante.', 'live-1', { fim_ms: 100 }])
+      .to eq([:fala, 'agente', 'Só um instante.', 'live-1', { fim_ms: 0 }])
     chega('session.output_transcript.delta', 'delta' => ' Usei o início em 20/12. Está certo?')
 
     expect(audio(2000).last.last).to eq('live-1.1')
-    expect(agente_fala_e_cala).to include([:fala, 'agente', 'Usei o início em 20/12. Está certo?', 'live-1.1', { fim_ms: 300 }])
+    expect(agente_fala_e_cala).to include([:fala, 'agente', 'Usei o início em 20/12. Está certo?', 'live-1.1', { fim_ms: 0 }])
     expect(audio(2000).last.last).to eq('live-2')
   end
 

@@ -97,6 +97,7 @@ class Waha::Ligacoes::Ia::MotorDeVoz::Live
   # O áudio do cliente, PCM 16 kHz como vem do motor WAHA (a taxa da sessão: nada é reamostrado).
   def enviar_audio(pcm)
     @entrada_da_ponte = true
+    @entrada_ms = @entrada_ms.to_i + Waha::Ligacoes::Ia::Audio.ms(pcm.bytesize)
     @conexao.enviar_json(Sessao.audio(@saudando ? "\x00".b * pcm.bytesize : pcm))
   end
 
@@ -180,6 +181,7 @@ class Waha::Ligacoes::Ia::MotorDeVoz::Live
     return [] if @saudando
 
     pcm, marco = @fala.passar(pcm)
+    marcar_a_voz(pcm)
     @tempo.agente_falou if marco == :comecou
     eventos = marco == :comecou ? cliente_calou + fala_do_cliente : []
     eventos << [:falou, pcm, @fala.id] if pcm
@@ -206,6 +208,7 @@ class Waha::Ligacoes::Ia::MotorDeVoz::Live
     return @apoio.ocupado? ? fala_do_cliente : [] if @tempo.atrasada?(evento['end_ms'])
 
     @despedida = nil
+    cliente_por_cima
     return [[:comecou_a_falar, SEM_CORTAR], [:parou_de_falar]] if @fala.falando? || @apoio.ocupado?
 
     @ouviu_em = @relogio.call

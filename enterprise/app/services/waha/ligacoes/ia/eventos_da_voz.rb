@@ -83,11 +83,11 @@ module Waha::Ligacoes::Ia::EventosDaVoz
     inicio_das_falas[fala] = { fala: fala, comecou: Time.current.to_f.round(3), espera: esperando_o_sistema? || nil }.compact
   end
 
-  # A fala cortada pelo cliente não foi ouvida inteira, e não vale como a pergunta da emissão (#3988): a que tocava, as da fila e as
-  # que ainda chegam do motor (as que não têm transcrição). Já transcrita, a marca vai para a fala gravada.
+  # A fala cortada pelo cliente não foi ouvida inteira, e não vale como a pergunta da emissão (#3988): a que tocava e as da fila. A que
+  # já tocou inteira não é marcada, mesmo com a transcrição ainda por chegar. Já transcrita, a marca vai para a fala gravada.
   def marcar_cortadas(da_fila)
-    inicio_das_falas.each_value { |inicio| inicio[:cortada] = true }
-    gravadas = da_fila - inicio_das_falas.keys
+    abertas, gravadas = da_fila.partition { |fala| inicio_das_falas.key?(fala) }
+    abertas.each { |fala| inicio_das_falas[fala][:cortada] = true }
     fora_do_laco { gravadas.each { |fala| @ligacao.fala_cortada(fala) } } if gravadas.any?
   end
 

@@ -385,6 +385,13 @@ describe Waha::Ligacoes::Ia::EventosDaVoz do
     chega({ 'type' => 'response.output_audio_transcript.done', 'item_id' => 'item_3', 'transcript' => 'Usei o dia 20.' })
     expect(gravadas[-2]).to eq([:cortada, 'item_4'])
     expect(gravadas.last.last).to include(fala: 'item_3', cortada: true)
+
+    # A que já tocou inteira, com a transcrição atrasada, não é cortada pelo "sim" do cliente.
+    ponte.send(:tratar, :falou, 'ab' * 960, 'item_5')
+    ponte.estado(:@saida).quadro
+    chega({ 'type' => 'input_audio_buffer.speech_started' })
+    chega({ 'type' => 'response.output_audio_transcript.done', 'item_id' => 'item_5', 'transcript' => 'Está certo?' })
+    expect(gravadas.last.last).not_to have_key(:cortada)
   end
 
   it 'a detecção de voz ouviu o cliente: a ponte guarda que ele falou, mesmo sem transcrição' do
