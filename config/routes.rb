@@ -67,9 +67,11 @@ Rails.application.routes.draw do
     get '/l/:code', to: 'public/tracked_links#show', as: :public_tracked_link
     # Kit do desenvolvedor do link de site (CA-1.6, #1068).
     get '/l/:code/kit', to: 'public/tracked_link_kits#show', as: :public_tracked_link_kit
-    # Arquivo do privado do Cuidar dos comentários (#4001): ver e baixar fora do navegador de dentro do Instagram.
-    get '/arquivo/:signed_id', to: 'public/arquivos_do_privado#show', as: :public_arquivo_do_privado
   end
+
+  # Arquivo do privado do Cuidar dos comentários (#4001): ver e baixar fora do navegador de dentro do Instagram. Fora do
+  # bloco do painel: o privado monta este endereço em qualquer servidor.
+  get '/arquivo/:signed_id', to: 'public/arquivos_do_privado#show', as: :public_arquivo_do_privado
 
   # Aviso de clique de uma página (modo site do link, #1011): sendBeacon + preflight.
   post '/l/:code/clicks', to: 'public/tracked_link_signals#create', as: :public_tracked_link_signals, format: false
