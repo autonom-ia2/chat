@@ -179,7 +179,7 @@ RSpec.describe Autonomia::Agents::Tools::Native::LerEditalGarantia do
       resposta = ler
 
       expect(resposta['garantias'].first).to include('aceita_seguro' => false)
-      expect(resposta).not_to have_key('observacao')
+      expect(resposta['observacao']).to eq(format(described_class::Edital::Conferencia::SEM_SEGURO, garantias: 'a garantia da licitação'))
     end
 
     it 'lotes com percentuais diferentes, mesmo depois da sexta garantia: sem conta' do
