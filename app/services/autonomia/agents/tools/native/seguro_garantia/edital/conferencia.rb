@@ -30,6 +30,12 @@ class Autonomia::Agents::Tools::Native::SeguroGarantia::Edital::Conferencia
                'valor e o prazo da garantia, ou peça só a página que fala dela.'.freeze
   SEM_GARANTIA = 'Não achei no documento nenhuma exigência de garantia. Diga isso ao cliente e pergunte se a exigência veio em outro ' \
                  'arquivo.'.freeze
+  # Na frente de tudo (#3991): a garantia que o documento só aceita em fiança bancária, caução ou título não se cota.
+  SEM_SEGURO = 'O documento não aceita seguro garantia para %<garantias>s: só outra forma, como fiança bancária ou caução. Diga isso ao ' \
+               'cliente em uma frase, com a página, não cote essa garantia e passe para a equipe.'.freeze
+  NOMES = { 'participar_da_licitacao' => 'a garantia da licitação', 'assinar_o_contrato' => 'a garantia do contrato',
+            'adiantamento' => 'a garantia do adiantamento', 'adicional_por_preco_baixo' => 'a garantia adicional',
+            'manutencao' => 'a garantia de manutenção', 'recurso_trabalhista' => 'o depósito do recurso', 'outra' => 'uma das garantias' }.freeze
   A_CONFIRMAR = 'A garantia com conferido false não foi achada palavra por palavra no texto: confirme o valor e o prazo com o cliente.'.freeze
   DIVERGE = 'O documento traz mais de uma informação, e o cliente precisa dizer qual vale: %<campos>s. Ele não sabe: siga a 4.4 da instrução.'.freeze
   MAIS_LOTES = 'A licitação tem %<total>d lotes e aqui estão os dez primeiros: pergunte de quais ele vai participar e o valor do que faltar.'.freeze
@@ -196,8 +202,22 @@ class Autonomia::Agents::Tools::Native::SeguroGarantia::Edital::Conferencia
     avisos = []
     avisos << INCOMPLETA if @incompleta
     avisos << SEM_GARANTIA if garantias.empty? && !@incompleta
-    avisos << A_CONFIRMAR if garantias.any? { |item| !item['conferido'] }
-    [*avisos, *das_partes].join(' ').presence
+    avisos << A_CONFIRMAR if garantias.reject { |item| sem_seguro?(item) }.any? { |item| !item['conferido'] }
+    [*sem_seguro(garantias), *avisos, *das_partes].join(' ').presence
+  end
+
+  # A que não se cota não tem valor a confirmar com o cliente.
+  def sem_seguro?(item)
+    item['exigida'] && item['aceita_seguro'] == false
+  end
+
+  def sem_seguro(garantias)
+    impedidas = garantias.select { |item| sem_seguro?(item) }
+    format(SEM_SEGURO, garantias: nomes(impedidas)) if impedidas.any?
+  end
+
+  def nomes(garantias)
+    garantias.map { |item| NOMES.fetch(item['para'], NOMES['outra']) }.uniq.to_sentence(two_words_connector: ' e ', last_word_connector: ' e ')
   end
 
   # Quem ainda vai participar da licitação não precisa saber até quando vai o contrato.

@@ -88,7 +88,9 @@ module Autonomia::Agents::Tools::Registry
     Autonomia::Agents::Tools::Native::LerEditalGarantia,
     Autonomia::Agents::Tools::Native::ConferirEmpresaGarantia,
     Autonomia::Agents::Tools::Native::CotarSeguroGarantia,
-    Autonomia::Agents::Tools::Native::EmitirSeguroGarantia
+    Autonomia::Agents::Tools::Native::EmitirSeguroGarantia,
+    # #3991 — o que ele não cota (aditivo, adiantamento, Justiça, consórcio) vai à equipe com o caso montado.
+    Autonomia::Agents::Tools::Native::MontarCasoGarantia
   ].freeze
 
   # As que entram só pela flag da conta (`Agent#ferramentas_nativas`), nunca pela escolha na tela: ficam fora de

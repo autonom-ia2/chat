@@ -19,6 +19,8 @@ class Autonomia::Agents::Tools::Native::SeguroGarantia::PedidoDeGarantia
   TETO_DO_DOCUMENTO = BigDecimal('0.3')
   # A garantia de licitação vale no mínimo 90 dias nesta seguradora.
   DIAS_DA_LICITACAO = 90
+  # O contrato que começou há mais que isto já está em andamento: a seguradora analisa a garantia caso a caso, e a equipe conduz (#3991).
+  DIAS_DE_CONTRATO_COMECADO = 60
   # Dois anos: o maior tempo a mais que um contrato costuma pedir.
   MAX_DIAS_A_MAIS = 730
   DA_PESSOA = %w[nome_de_quem_pede cep_de_quem_pede numero_de_quem_pede].freeze
