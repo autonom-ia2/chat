@@ -61,7 +61,8 @@ class Autonomia::Agents::Tools::Native::SeguroGarantia::EntregaDaMinuta
     # Baixa a minuta e a guarda na cotação. -> guardou? O PDF que falhou não para a venda: só ids, a classe e o código no log.
     def guardar(cliente, cotacao)
       blob = gravar(cliente.minuta(cotacao.cotacao['id']), NOME_DO_ARQUIVO)
-      cotacao.update!(cotacao: cotacao.cotacao.merge('minuta' => blob.id))
+      # Relida sob o lock: o download leva segundos, e a recusa do canal gravada no marco dos supostos (#3989) não se perde.
+      cotacao.with_lock { cotacao.update!(cotacao: cotacao.cotacao.merge('minuta' => blob.id)) }
     rescue *FALHAS_DO_PDF => e
       Rails.logger.warn("[autonomia][seguro_garantia] minuta_nao_saiu conv=#{cotacao.conversation_id} cotacao=#{cotacao.id} #{e.class.name}")
       false
