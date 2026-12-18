@@ -33,6 +33,11 @@ class Autonomia::Agents::Tools::Native::SeguroGarantia::Edital::Prazo
     { 'observacao' => observacao }.compact.merge(@lido.except('a_confirmar', 'observacao'), 'garantias' => garantias)
   end
 
+  # A data do documento é o começo do contrato: o assinado, com o prazo contado da assinatura.
+  def self.da_assinatura?(lido)
+    lido['tipo'] == 'contrato' && lido['prazo_do_contrato'].to_h['conta_de'] == 'assinatura'
+  end
+
   # Mês e ano acabam no dia de mesmo número do começo ou, sem ele no mês, no seguinte (Código Civil, art. 132, § 3º).
   # Dia útil depende do calendário da cidade: sem conta. A leitura compara os prazos que discordam por aqui (`AvisosDoPrazo`).
   def self.somar(data, prazo)
@@ -165,7 +170,7 @@ class Autonomia::Agents::Tools::Native::SeguroGarantia::Edital::Prazo
 
   # A data do contrato assinado, quando o prazo conta da assinatura.
   def assinatura
-    dia(@lido['data_do_documento']) if @lido['tipo'] == 'contrato' && @lido['prazo_do_contrato'].to_h['conta_de'] == 'assinatura'
+    dia(@lido['data_do_documento']) if self.class.da_assinatura?(@lido)
   end
 
   # Com a data de partida, a conta só não sai pelo prazo: dia útil, por exemplo.

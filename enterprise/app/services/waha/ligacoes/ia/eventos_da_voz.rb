@@ -64,7 +64,14 @@ module Waha::Ligacoes::Ia::EventosDaVoz
   def falou(pcm, fala)
     @falou_na_resposta = true
     @agente_agiu_em = relogio
+    inicio_das_falas[fala] ||= { comecou: Time.current.to_f.round(3), espera: esperando_o_sistema? || nil }.compact
     @saida.acrescentar(pcm, fala)
+  end
+
+  # O primeiro pedaço de cada fala da agente, pelo id que o motor dá a ela: quando chegou e se a agente esperava o sistema. Sai
+  # quando a fala chega transcrita (`fala`).
+  def inicio_das_falas
+    @inicio_das_falas ||= {}
   end
 
   # O motor de voz ouviu o cliente: o áudio dele chega (#3606 V6, "sem som" é nunca ter ouvido). `modo`: o motor em que
@@ -185,12 +192,14 @@ module Waha::Ligacoes::Ia::EventosDaVoz
 
   # A fala transcrita do cliente também prova que a voz dele chegou (#3673): no GPT-Live, o pedaço que chega depois de a
   # agente tomar a vez não vira `comecou_a_falar`, para não desfazer o encerrar, mas a fala sai antes do fim da ligação.
-  def fala(lado, texto)
+  # `id`: o da fala da agente, o mesmo dos pedaços dela (`falou`).
+  def fala(lado, texto, id = nil)
     return if texto.blank?
 
     @cliente_falou = true if lado == 'cliente'
     segundos = segundos_de_ligacao
-    fora_do_laco { @ligacao.fala(lado, texto, segundos) }
+    inicio = inicio_das_falas.delete(id) if id
+    fora_do_laco { @ligacao.fala(lado, texto, segundos, inicio.to_h) }
   end
 
   def custo(modelo, usage)

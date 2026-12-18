@@ -305,6 +305,11 @@ RSpec.describe Autonomia::Agents::Tools::Native::EmitirSeguroGarantia do
     let(:texto_dos_supostos) { format(described_class::TEXTO_SUPOSTOS, supostos: 'inicio: 2026-12-20') }
     let(:suposta) { cotacao_de_garantia(conversa, agente, garantia: { supostos: { 'inicio' => '2026-12-20' } }) }
 
+    # A hora da última recusa, que a pergunta na ligação precisa ter começado depois.
+    def perguntado_em
+      suposta.reload.cotacao.dig('supostos_perguntados', 'em')
+    end
+
     def agente_pergunta(content: 'O início do contrato é 20/12/2026?')
       create(:message, account: account, inbox: conversa.inbox, conversation: conversa, message_type: :outgoing, content: content,
                        sender: create(:agent_bot, account: account), content_attributes: { 'autonomia_agent_id' => agente.id })
@@ -353,6 +358,20 @@ RSpec.describe Autonomia::Agents::Tools::Native::EmitirSeguroGarantia do
       agente_pergunta(content: 'O preço é R$ 250,00.')
       agente_pergunta.update!(status: :failed)
       expect(emitir(supostos_confirmados: true)).to eq(texto_dos_supostos)
+      agente_pergunta
+      expect(emitir(supostos_confirmados: true)).to include('situacao' => 'emitida')
+    end
+
+    # #3989: o bloco recusado pode ser o que dizia a data suposta, e o "está certo?" que chegou não basta.
+    it 'o bloco com o dado suposto recusado pelo canal e o seguinte entregue: o sim não vale; a pergunta refeita vale', :aggregate_failures do
+      stub_akad
+      minuta_na_conversa(suposta)
+
+      expect(emitir).to eq(texto_dos_supostos)
+      agente_pergunta(content: 'Usei o início em 20/12/2026.').update!(status: :failed)
+      agente_pergunta(content: 'Está certo?')
+      expect(emitir(supostos_confirmados: true)).to eq(texto_dos_supostos)
+      # A falha de antes da pergunta refeita não trava o cliente.
       agente_pergunta
       expect(emitir(supostos_confirmados: true)).to include('situacao' => 'emitida')
     end
@@ -424,7 +443,30 @@ RSpec.describe Autonomia::Agents::Tools::Native::EmitirSeguroGarantia do
       atrasada = [fala.call('cliente', 'Pode emitir'), fala.call('cliente', 'pode emitir já')]
       ligacao.update!(meta: { 'falas_ao_vivo' => atrasada })
       expect(emitir(turno: turno, supostos_confirmados: true)).to eq(texto_dos_supostos)
-      ligacao.update!(meta: { 'falas_ao_vivo' => atrasada + [fala.call('agente', 'O início é 20/12?'), fala.call('cliente', 'Isso')] })
+      pergunta = fala.call('agente', 'O início é 20/12?').merge('comecou' => perguntado_em + 1)
+      ligacao.update!(meta: { 'falas_ao_vivo' => atrasada + [pergunta, fala.call('cliente', 'Isso')] })
+      expect(emitir(turno: turno, supostos_confirmados: true)).to include('situacao' => 'emitida')
+    end
+
+    # #3988: a fala é gravada quando acaba de ser transcrita.
+    it 'na ligação, a fala que já saía na hora da recusa e a frase da espera não são a pergunta', :aggregate_failures do
+      stub_akad
+      minuta_na_conversa(suposta)
+      fala = ->(lado, texto, inicio = {}) { { 'lado' => lado, 'texto' => texto, **inicio } }
+      ligacao = create(:call, conversation: conversa, status: 'in_progress', meta: { 'falas_ao_vivo' => [] })
+      turno = Autonomia::Agents::Tools::Delivery.new(conversation: conversa, agent_inbox: nil)
+      turno.na_ligacao!(ligacao)
+
+      expect(emitir(turno: turno, supostos_confirmados: true)).to eq(texto_dos_supostos)
+      recusa = perguntado_em
+      falas = [fala.call('agente', 'Vou emitir, um instante', 'comecou' => recusa - 2), fala.call('cliente', 'Tá'),
+               fala.call('agente', 'Só mais um instante', 'comecou' => recusa + 1, 'espera' => true), fala.call('cliente', 'Tá bom'),
+               fala.call('agente', 'Uma fala de antes desta versão'), fala.call('cliente', 'Pode')]
+      ligacao.update!(meta: { 'falas_ao_vivo' => falas })
+      expect(emitir(turno: turno, supostos_confirmados: true)).to eq(texto_dos_supostos)
+
+      pergunta = fala.call('agente', 'Usei o início em 20/12. Está certo?', 'comecou' => perguntado_em + 1)
+      ligacao.update!(meta: { 'falas_ao_vivo' => falas + [pergunta, fala.call('cliente', 'Está')] })
       expect(emitir(turno: turno, supostos_confirmados: true)).to include('situacao' => 'emitida')
     end
 

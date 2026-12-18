@@ -6,6 +6,9 @@ module Autonomia::Agents::Tools::Native::SeguroGarantia::Edital::AvisosDoPrazo
   PRAZO_DA_GARANTIA = 'até quando a garantia precisa valer'.freeze
   PRAZO_A_CONFIRMAR = 'O prazo do contrato não foi achado palavra por palavra no texto: confirme com o cliente até quando o contrato vale.'.freeze
   DATA_A_CONFIRMAR = 'Não achei no texto %<data>s: confirme com o cliente antes de usar.'.freeze
+  # A data do documento fora da conta da data final: a resposta vai direto para a cotação, e a leitura não volta a ser chamada por ela.
+  DATA_DA_COTACAO = 'Não achei no texto a data do documento (%<data>s): confirme com o cliente e mande a certa em data_do_documento ' \
+                    'na cotação. A data final da garantia não depende dela: não chame a leitura de novo por isso.'.freeze
   SO_EXECUCAO = 'O documento traz só o prazo de execução, e a garantia acompanha a vigência do contrato, que costuma ser maior: pergunte a ' \
                 'vigência ao cliente.'.freeze
   # O que faz dois prazos do contrato serem o mesmo: doze meses da assinatura e doze da ordem de serviço acabam em dias diferentes.
@@ -29,10 +32,19 @@ module Autonomia::Agents::Tools::Native::SeguroGarantia::Edital::AvisosDoPrazo
     [(PRAZO_A_CONFIRMAR unless prazo['conferido']), (SO_EXECUCAO if prazo['so_execucao'])].compact
   end
 
-  # A do portal das licitações não precisa estar no texto.
+  # A do portal das licitações não precisa estar no texto. A data do documento só entra na conta quando o contrato conta da
+  # assinatura; fora dela, o cliente confirma direto para a cotação, e responder pela leitura não tiraria o aviso.
   def das_datas(lido)
     soltas = DATAS.except(*@oficial.keys).select { |campo, _nome| lido[campo] && !@texto.data?(lido[campo]) }
-    soltas.map { |campo, nome| { 'campo' => campo, 'aviso' => format(DATA_A_CONFIRMAR, data: "#{nome} (#{lido[campo]})") } }
+    soltas.map do |campo, nome|
+      next { 'campo' => campo, 'aviso' => format(DATA_A_CONFIRMAR, data: "#{nome} (#{lido[campo]})") } unless fora_da_conta?(campo, lido)
+
+      { 'campo' => 'data_da_cotacao', 'aviso' => format(DATA_DA_COTACAO, data: lido[campo]) }
+    end
+  end
+
+  def fora_da_conta?(campo, lido)
+    campo == 'data_do_documento' && !Prazo.da_assinatura?(lido)
   end
 
   # Os prazos de contrato que as partes trouxeram: a vigência, e o só de execução quando nenhuma a trouxe.

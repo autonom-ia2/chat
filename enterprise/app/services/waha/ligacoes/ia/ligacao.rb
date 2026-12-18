@@ -123,13 +123,15 @@ class Waha::Ligacoes::Ia::Ligacao
   # porta oficial). `nao_falou`: atendeu no registro, mas o áudio não abriu, e a ligação fecha como não atendida.
   delegate :atender, :endereco_do_audio, :em_curso_no_motor?, :desligar, :nao_falou, to: :atendimento
 
-  # O que o cliente e a agente disseram, para o cartão "ao vivo" da ligação (contrato §5). Não vira nota na conversa.
-  def fala(lado, texto, segundos)
+  # O que o cliente e a agente disseram, para o cartão "ao vivo" da ligação (contrato §5). Não vira nota na conversa. Da fala da
+  # agente, `inicio` diz quando ela começou a sair do modelo (`comecou`, segundos desde 1970) e se foi dita enquanto ela esperava o
+  # sistema (`espera`): a pergunta que a emissão pede é a que começou depois da recusa, fora da espera (#3988).
+  def fala(lado, texto, segundos, inicio = {})
     texto = texto.to_s.squish
     return if texto.empty?
 
     @call.with_lock do
-      falas = Array(@call.meta.to_h[FALAS]) + [{ 'lado' => lado, 'texto' => texto, 't' => segundos }]
+      falas = Array(@call.meta.to_h[FALAS]) + [{ 'lado' => lado, 'texto' => texto, 't' => segundos, **inicio.to_h.stringify_keys }]
       @call.update!(meta: (@call.meta || {}).merge(FALAS => falas))
     end
     @call.broadcast_voice_call_event('fala', streams: Crm::Access::CallStreams.do_conteudo(@call.conversation),

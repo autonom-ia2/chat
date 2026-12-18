@@ -12,7 +12,8 @@
 # O que a Ponte recebe de `ler`: os eventos já traduzidos, cada um `[nome, *dados]` (o que ela faz com cada um está em
 # EventosDaVoz):
 #   [:falou, pcm, fala]                       um pedaço da fala da agente, PCM 16 kHz; `fala` identifica a fala no corte
-#   [:fala, lado, texto]                      uma fala inteira, transcrita ('agente' ou 'cliente')
+#   [:fala, lado, texto, fala]                uma fala inteira, transcrita ('agente' ou 'cliente'); da agente, com o mesmo
+#                                             `fala` dos pedaços dela
 #   [:custo, modelo, usage]                   o uso a cobrar
 #   [:comecou_a_falar] e [:parou_de_falar]    o cliente; com [:comecou_a_falar, :sem_cortar] a fila da agente não esvazia
 #   [:respondeu, { despedida:, chamadas: }]   a agente terminou uma resposta; chamadas: [{ nome:, argumentos:, id: }]
@@ -193,7 +194,7 @@ class Waha::Ligacoes::Ia::MotorDeVoz::Realtime
   end
 
   def falou_tudo(evento)
-    [[:fala, 'agente', evento['transcript']]]
+    [[:fala, 'agente', evento['transcript'], evento['item_id']]]
   end
 
   def ouviu(evento)

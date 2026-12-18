@@ -146,11 +146,11 @@ describe Waha::Ligacoes::Ia::MotorDeVoz::Live do
     expect(audio(0)).to eq([[:falou, "\x00".b * 3200, 'live-1']])
   end
 
-  it 'a fala da agente transcrita sai inteira quando a fala termina' do
+  it 'a fala da agente transcrita sai inteira quando a fala termina, com o número dos pedaços dela' do
     chega('session.output_transcript.delta', 'delta' => ' Oi,')
     chega('session.output_transcript.delta', 'delta' => ' Carla!')
 
-    expect(agente_fala_e_cala).to include([:fala, 'agente', 'Oi, Carla!'])
+    expect(agente_fala_e_cala).to include([:fala, 'agente', 'Oi, Carla!', 'live-1'])
   end
 
   it 'a transcrição do cliente é o sinal de que ele fala: começa a vez dele, sem cortar a fila da agente' do
@@ -309,7 +309,7 @@ describe Waha::Ligacoes::Ia::MotorDeVoz::Live do
     chega('session.input_transcript.delta', 'delta' => ' Tchau')
     chega('session.output_transcript.delta', 'delta' => ' Até logo!')
 
-    expect(voz.fechar).to eq([[:fala, 'cliente', 'Tchau'], [:fala, 'agente', 'Até logo!']])
+    expect(voz.fechar).to eq([[:fala, 'cliente', 'Tchau'], [:fala, 'agente', 'Até logo!', 'live-0']])
     expect(tipos_enviados).to eq(['session.close'])
   end
 

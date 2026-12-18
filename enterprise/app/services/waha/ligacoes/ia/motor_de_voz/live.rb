@@ -228,16 +228,17 @@ class Waha::Ligacoes::Ia::MotorDeVoz::Live
     fala_inteira('cliente', @do_cliente)
   end
 
+  # A fala transcrita leva o id dos pedaços dela (`falou`): a Ponte sabe quando ela começou (EventosDaVoz#fala).
   def fala_da_agente
-    fala_inteira('agente', @da_agente)
+    fala_inteira('agente', @da_agente, "live-#{@fala.numero}")
   end
 
-  def fala_inteira(lado, texto)
+  def fala_inteira(lado, texto, id = nil)
     return [] if texto.blank?
 
     dita = texto.squish
     texto.clear
-    [[:fala, lado, dita]]
+    [[:fala, lado, dita, id].compact]
   end
 
   # O id da delegação (#3848): cada uma tem a sua, e as respostas do backend vêm com ele (`delegation_id`).

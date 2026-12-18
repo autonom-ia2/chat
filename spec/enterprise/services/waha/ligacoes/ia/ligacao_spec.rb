@@ -31,6 +31,15 @@ describe Waha::Ligacoes::Ia::Ligacao do
     expect(call.reload.meta['falas_ao_vivo']).to eq([{ 'lado' => 'cliente', 'texto' => 'Quero cotar', 't' => 3 }])
   end
 
+  # #3988: a emissão sabe se a fala da agente começou depois da recusa (SeguroGarantia::SimDoCliente).
+  it 'a fala da agente guarda quando começou e se era espera' do
+    ligacao = described_class.new(call, criar_principal(account, nome: 'Bia'), 'chave-de-teste')
+    ligacao.fala('agente', 'Está certo?', 5, { comecou: 1_000.5, espera: true })
+
+    expect(call.reload.meta['falas_ao_vivo'])
+      .to eq([{ 'lado' => 'agente', 'texto' => 'Está certo?', 't' => 5, 'comecou' => 1_000.5, 'espera' => true }])
+  end
+
   # #3606 C4: a instrução lê a conversa até a abertura da sessão; o que o cliente manda depois vai para a voz, uma vez.
   # #3642 A1: o que as ferramentas devolveram depois que a agente deixou de esperar fica no registro, sem apagar o resto.
   it 'marca até quando a Ponte espera as ferramentas no fim, para a varredura não pedir o turno antes' do

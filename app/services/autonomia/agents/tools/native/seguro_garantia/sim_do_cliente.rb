@@ -37,28 +37,31 @@ class Autonomia::Agents::Tools::Native::SeguroGarantia::SimDoCliente
     novas.any?
   end
 
-  # -> onde a conversa está agora (#3984): a mensagem mais nova dela e, na ligação, quantas falas já foram gravadas. A pergunta que o
-  # agente vai fazer vem depois disto.
+  # -> onde a conversa está agora (#3984): a mensagem mais nova dela e, na ligação, quantas falas já foram gravadas e a hora (`em`,
+  # segundos desde 1970, como o `comecou` das falas da agente). A pergunta que o agente vai fazer vem depois disto.
   def marco
-    { 'mensagem' => @delivery.conversation.messages.maximum(:id).to_i, 'falas' => falas&.size }.compact
+    gravadas = falas
+    { 'mensagem' => @delivery.conversation.messages.maximum(:id).to_i, 'falas' => gravadas&.size,
+      'em' => (Time.current.to_f.round(3) if gravadas) }.compact
   end
 
   # O cliente respondeu à pergunta feita depois do `marco`? Por texto, a pergunta do agente saiu e o modelo leu uma mensagem dele de
   # depois do último bloco dela: um "obrigado" que chegou antes não conta, nem o sim ao primeiro bloco do resumo. Na ligação, uma
-  # fala dele depois de uma fala da agente, as duas depois do marco: a fala de antes da pergunta, transcrita com atraso, é gravada
-  # antes da fala da agente. O marco do texto não serve na ligação: a pergunta é feita de novo nela.
+  # fala dele depois da pergunta da agente (`pergunta_na_ligacao`): a fala de antes da pergunta, transcrita com atraso, é gravada
+  # antes dela. O marco do texto não serve na ligação: a pergunta é feita de novo nela.
   def respondeu_depois_de?(marco)
-    return marco.key?('falas') && respondeu_na_ligacao?(marco['falas'].to_i) if @delivery.na_ligacao?
+    return marco.key?('falas') && respondeu_na_ligacao?(marco) if @delivery.na_ligacao?
 
     pergunta = pergunta_depois_de(marco)
     pergunta.present? && ultima_lida.to_i > pergunta
   end
 
-  # O último bloco que o agente mandou depois do `marco`, por texto. O que o canal recusou não chegou ao cliente: se foi o último, a
-  # pergunta pode estar nele, e os de antes não valem por ela.
+  # O último bloco que o agente mandou depois do `marco`, por texto. O que o canal recusou não chegou ao cliente, e pode ser o que dizia
+  # o dado suposto (#3989): com qualquer bloco recusado depois do marco, a pergunta não vale e é feita de novo. O marco anda com ela
+  # (`SupostosNaEmissao#ja_perguntado?`), e a recusa de antes não volta a contar.
   def pergunta_depois_de(marco)
-    id, estado = perguntas.where('messages.id > ?', marco['mensagem'].to_i).reorder(id: :desc).pick(:id, :status)
-    id unless estado == 'failed'
+    depois = perguntas.where('messages.id > ?', marco['mensagem'].to_i)
+    depois.reorder(id: :desc).pick(:id) unless depois.exists?(status: :failed)
   end
 
   # -> o que fica guardado na emissão: qual mensagem, ou qual ligação, e quando.
@@ -83,10 +86,17 @@ class Autonomia::Agents::Tools::Native::SeguroGarantia::SimDoCliente
     @delivery.origin_message_id.presence&.to_i
   end
 
-  def respondeu_na_ligacao?(posicao)
-    depois = falas.to_a.drop(posicao)
-    pergunta = depois.index { |fala| fala['lado'] == 'agente' }
+  def respondeu_na_ligacao?(marco)
+    depois = falas.to_a.drop(marco['falas'].to_i)
+    pergunta = depois.index { |fala| pergunta_na_ligacao?(fala, marco) }
     pergunta.present? && depois.drop(pergunta + 1).any? { |fala| fala['lado'] == 'cliente' }
+  end
+
+  # A fala é gravada quando acaba de ser transcrita, e a que já estava saindo na hora da recusa ("vou emitir, um instante") seria
+  # gravada depois do marco (#3988). A pergunta é a fala da agente que começou depois dele, fora da espera do sistema: a frase dita
+  # enquanto a ferramenta ou o backend ainda trabalha não é a pergunta. A fala sem `comecou` não conta.
+  def pergunta_na_ligacao?(fala, marco)
+    marco['em'].present? && fala['lado'] == 'agente' && !fala['espera'] && fala['comecou'].to_f > marco['em'].to_f
   end
 
   # As falas da ligação são gravadas de outro lugar enquanto ela corre (`Waha::Ligacoes::Ia::Ligacao#fala`): lidas do banco a cada vez.

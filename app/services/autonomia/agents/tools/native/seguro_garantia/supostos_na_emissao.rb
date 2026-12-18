@@ -4,7 +4,8 @@ module Autonomia::Agents::Tools::Native::SeguroGarantia::SupostosNaEmissao
   private
 
   # A garantia que já saiu e a cotação vencida respondem antes (`Emissao`). Recusado, só vale a resposta do cliente à pergunta: por
-  # texto, uma mensagem dele depois da que o agente mandou; na ligação, uma fala nova dele (`SimDoCliente#respondeu_depois_de?`).
+  # texto, uma mensagem dele depois da que o agente mandou; na ligação, uma fala dele depois da pergunta que a agente começou depois da
+  # recusa (`SimDoCliente#respondeu_depois_de?`).
   def supostos_abertos
     supostos = cotacao.cotacao.dig('garantia', 'supostos').to_h
     return if supostos.empty? || cotacao.vencida? || ja_saiu? || confirmados?

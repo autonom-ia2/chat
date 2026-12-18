@@ -333,6 +333,29 @@ describe Waha::Ligacoes::Ia::EventosDaVoz do
     expect(ponte.estado(:@cliente_falou)).to be(true)
   end
 
+  # #3988: a pergunta que a emissão pede é a fala que começou depois da recusa, fora da espera do sistema.
+  it 'a fala transcrita da agente vai com a hora do primeiro pedaço dela e se ela esperava o sistema' do
+    gravadas = []
+    ligacao = Object.new
+    ligacao.define_singleton_method(:fala) { |*dados| gravadas << dados }
+    ponte.instance_variable_set(:@ligacao, ligacao)
+    ponte.define_singleton_method(:fora_do_laco) { |&bloco| bloco.call }
+
+    travel_to(Time.zone.at(1_000)) { ponte.send(:tratar, :falou, 'ab' * 960, 'item_1') }
+    ponte.send(:pendentes)['c1'] = Waha::Ligacoes::Ia::EsperaDaFerramenta::Pendente.new(tardia: false)
+    travel_to(Time.zone.at(1_005)) do
+      ponte.send(:tratar, :falou, 'ab' * 960, 'item_2')
+      ponte.send(:tratar, :falou, 'ab' * 960, 'item_1')
+    end
+    chega({ 'type' => 'response.output_audio_transcript.done', 'item_id' => 'item_1', 'transcript' => 'Está certo?' })
+    chega({ 'type' => 'response.output_audio_transcript.done', 'item_id' => 'item_2', 'transcript' => 'Só um instante' })
+    ponte.send(:tratar, :fala, 'cliente', 'Está')
+
+    expect(gravadas).to eq([['agente', 'Está certo?', 0, { comecou: 1_000.0 }],
+                            ['agente', 'Só um instante', 0, { comecou: 1_005.0, espera: true }],
+                            ['cliente', 'Está', 0, {}]])
+  end
+
   it 'a detecção de voz ouviu o cliente: a ponte guarda que ele falou, mesmo sem transcrição' do
     expect(ponte.estado(:@cliente_falou)).to be_falsey
 
