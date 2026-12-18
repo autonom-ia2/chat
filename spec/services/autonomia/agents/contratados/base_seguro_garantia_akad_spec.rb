@@ -11,7 +11,7 @@ RSpec.describe Autonomia::Agents::Contratados::Base do
   end
 
   it 'a 1ª linha de cada arquivo é o comentário de fonte, e depois dela só há blocos' do
-    expect(textos.keys).to eq(%w[como_funciona.md condicoes_da_apolice.md])
+    expect(textos.keys).to eq(%w[como_funciona.md condicoes_da_apolice.md condicoes_gerais.md])
     textos.each do |nome, texto|
       primeira, *resto = texto.split("\n### ", 2).first.lines
       expect(primeira.start_with?('<!-- fonte:') && primeira.strip.end_with?('-->')).to be(true), nome
@@ -22,8 +22,37 @@ RSpec.describe Autonomia::Agents::Contratados::Base do
   it 'cada bloco tem título, a fonte dele, corpo e até 6000 caracteres' do
     expect(blocos).to all(start_with('### '))
     expect(blocos).to all(include("\nFonte: "))
-    expect(blocos).to all(include("\n- "))
     expect(blocos.map(&:size)).to all(be <= 6000)
+  end
+
+  # Os resumos explicam em tópicos; o texto da CG reproduz a cláusula como a Akad escreveu.
+  it 'os resumos vêm em tópicos' do
+    resumos = textos.except('condicoes_gerais.md').values.flat_map { |texto| described_class.blocos(texto) }
+    expect(resumos).to all(include("\n- "))
+  end
+
+  # #4003: a base tinha só o resumo; Universal e Justos têm o texto integral das condições, cláusula por cláusula.
+  it 'traz o texto integral das Condições Gerais dos dois setores e das modalidades que o agente vende', :aggregate_failures do
+    gerais = described_class.blocos(textos['condicoes_gerais.md'])
+    expect(gerais).to all(start_with('### Texto da CG: '))
+    {
+      'setor público, Condições Gerais' => 26,
+      'setor privado, Condições Gerais' => 25,
+      'setor público, licitação (Licitante)' => 8,
+      'setor público, contrato com órgão público' => 7,
+      'setor público, recurso trabalhista (Substituição a Depósito Recursal)' => 10,
+      'setor privado, contrato entre empresas' => 6
+    }.each do |parte, clausulas|
+      numeros = gerais.filter_map do |texto|
+        titulo = texto.lines.first
+        titulo.split(', cláusula ', 2).last.split('.', 2).first.to_i if titulo.include?("Texto da CG: #{parte}")
+      end
+      expect(numeros.uniq).to eq((1..clausulas).to_a), parte
+    end
+    prescricao = bloco('Texto da CG: setor público, Condições Gerais, cláusula 22. Prescrição')
+    expect(prescricao).to include('Os prazos prescricionais são aqueles determinados pela lei.')
+    licitante = bloco('Texto da CG: setor público, licitação (Licitante), cláusula 6.')
+    expect(licitante).to include('Recusa injustificada do TOMADOR adjudicatário em assinar o Contrato Principal')
   end
 
   # Quem decide é a seguradora, e o critério dela não sai na conversa: a base também não pode trazer.
