@@ -1,10 +1,14 @@
 # O TEXTO DA NOTA DO CASO PRONTO (#3991, PR 3): o que a equipe lê, na nota privada da conversa, para cotar ou ajustar sem recomeçar.
 # Os dados vêm de `CasoParaAEquipe`; aqui só a forma, no idioma de quem chama (a `NotaNaHora` põe o da conta). O CPF de quem moveu a
 # ação fica no documento, não na nota.
+#
+# Cada dado sai uma vez (#3998): o mesmo valor, número ou parte, vindo do cliente e de um ou mais documentos, vira uma linha com
+# todas as origens. Quando as fontes divergem, a nota mostra cada versão e de onde ela veio, para a equipe conferir.
 class Autonomia::Agents::Tools::Native::SeguroGarantia::NotaDoCaso
   Caso = Autonomia::Agents::Tools::Native::SeguroGarantia::CasoParaAEquipe
   TEXTOS = 'autonomia.contratados.akad.caso'.freeze
   CPF = 11
+  PRAZOS = %w[inicio fim garantia_ate entregar_ate].freeze
 
   def initialize(caso)
     @caso = caso
@@ -22,8 +26,8 @@ class Autonomia::Agents::Tools::Native::SeguroGarantia::NotaDoCaso
   end
 
   def resumo
-    [quem_fala, parte('empresa', @caso.empresa), parte('quem_pede', @caso.quem_pede), lista('numeros', numeros),
-     lista('valores', valores), lista('prazos', prazos), lista('coberturas', coberturas), o_que_contou].compact
+    [quem_fala, parte('empresa'), parte('quem_pede'), lista('numeros', numeros), lista('valores', valores), lista('prazos', prazos),
+     lista('coberturas', coberturas), o_que_contou].compact
   end
 
   def lista(chave, itens)
@@ -38,11 +42,32 @@ class Autonomia::Agents::Tools::Native::SeguroGarantia::NotaDoCaso
     t('o_que_contou', texto: @dados['o_que_o_cliente_contou'].to_s.squish) if @dados['o_que_o_cliente_contou'].present?
   end
 
-  def parte(chave, parte)
-    return if parte[:nome].blank? && parte[:documento].blank?
+  # A versão que vale na linha da parte: a primeira com CNPJ, senão a primeira. Depois, com a origem de cada uma, o CNPJ diferente
+  # ("fontes divergem") e o nome sem CNPJ ("também citado como"): sem o CNPJ, nada diz se é a mesma parte escrita de outro jeito.
+  def parte(chave)
+    versoes = @caso.versoes(chave.to_sym)
+    principal = versoes.find { |versao| versao[:documento] } || versoes.first
+    return if principal.nil?
 
-    linha = t(chave, nome: parte[:nome].presence || t('sem_nome'), documento: documento(parte[:documento]))
-    parte[:outro] ? "#{linha} #{t('nao_bate', documento: documento(parte[:outro]))}" : linha
+    com_cnpj, sem_cnpj = (versoes - [principal]).partition { |versao| versao[:documento] }
+    origem = versoes.size > 1 ? " (#{origens(principal[:origens])})" : ''
+    [t(chave, nome: principal[:nome] || t('sem_nome'), documento: documento(principal[:documento]), origem: origem),
+     outras('divergem', com_cnpj), outras('citado_como', sem_cnpj)].compact.join(' ')
+  end
+
+  def outras(chave, versoes)
+    t(chave, lista: versoes.map { |versao| versao_da_parte(versao) }.join(' · ')) if versoes.any?
+  end
+
+  # O nome sem CNPJ vai só com o nome.
+  def versao_da_parte(versao)
+    nome = versao[:documento] ? "#{versao[:nome] || t('sem_nome')}, #{documento(versao[:documento])}" : versao[:nome]
+    "#{nome} (#{origens(versao[:origens])})"
+  end
+
+  # :cliente, :antes ou o nome do arquivo.
+  def origens(lista)
+    lista.map { |origem| origem.is_a?(Symbol) ? t("origem.#{origem}") : t('origem.arquivo', arquivo: origem) }.join(', ')
   end
 
   def documento(numero)
@@ -55,30 +80,74 @@ class Autonomia::Agents::Tools::Native::SeguroGarantia::NotaDoCaso
     @caso.numeros.map { |de, numero| "#{t("numero_de.#{Caso::NUMEROS.include?(de) ? de : 'outro'}")} #{numero}" }
   end
 
+  # O valor que o cliente disse e é o de uma garantia lida vai na linha dela; diferente, sai na própria linha. O mesmo valor em dois
+  # documentos sai uma vez, com os dois.
   def valores
-    do_cliente = (do_cliente_valor if @dados['valor'].present?)
-    dos_documentos = @caso.lidos.filter_map do |anexo, lido|
-      t('valor_do_documento', valor: dinheiro(lido['valor_do_documento']), arquivo: nome(anexo)) if lido['valor_do_documento']
-    end
-    [do_cliente, *dos_documentos, *@caso.garantias_por_anexo.filter_map { |anexo, garantia| da_garantia(anexo, garantia) }].compact
+    garantias = garantias_agrupadas
+    [valor_do_cliente(garantias), *valores_dos_documentos, *garantias.map { |garantia| linha_da_garantia(garantia) },
+     *ditos_antes('valor').map { |valor| t('valor_dito_antes', valor: dinheiro(valor)) }].compact
   end
 
-  def do_cliente_valor
+  # nil quando não disse, ou quando o valor é o de uma garantia lida: aí a origem entra na linha dela.
+  def valor_do_cliente(garantias)
+    dito = decimal(@dados['valor'])
+    return if dito.nil?
+
+    igual = garantias.find { |garantia| decimal(garantia[:valor]) == dito }
+    if igual
+      igual[:fontes] << t('origem.cliente')
+      return
+    end
+
     t('valor_do_cliente', valor: dinheiro(@dados['valor']), base: @dados['base_do_valor'].presence || t('sem_base'))
   end
 
-  def da_garantia(anexo, garantia)
-    valor = garantia['valor_da_garantia'] || garantia['valor']
-    base = (t('percentual', percentual: garantia['percentual'], sobre: garantia['percentual_sobre'].to_s.tr('_', ' ')) if garantia['percentual'])
-    return if valor.nil? && base.nil?
-
-    t('valor_da_garantia', para: t("para.#{garantia['para']}", default: garantia['para'].to_s), valor: (dinheiro(valor) if valor),
-                           base: base, arquivo: nome(anexo), pagina: garantia['pagina']).squish
+  def valores_dos_documentos
+    com_valor = @caso.lidos.select { |_, lido| lido['valor_do_documento'] }
+    com_valor.group_by { |_, lido| decimal(lido['valor_do_documento']) || lido['valor_do_documento'] }.values.map do |iguais|
+      t('valor_do_documento', valor: dinheiro(iguais.first.last['valor_do_documento']), arquivo: iguais.map { |anexo, _| nome(anexo) }.join(', '))
+    end
   end
 
+  # { para:, valor:, base:, fontes: }, uma por garantia diferente.
+  def garantias_agrupadas
+    @caso.garantias_por_anexo.each_with_object({}) do |(anexo, garantia), grupos|
+      valor = garantia['valor_da_garantia'] || garantia['valor']
+      base = base_da_garantia(garantia)
+      next if valor.nil? && base.nil?
+
+      grupo = grupos[[garantia['para'], decimal(valor) || valor, base]] ||= { para: garantia['para'], valor: valor, base: base, fontes: [] }
+      grupo[:fontes] |= [fonte(anexo, garantia['pagina'])]
+    end.values
+  end
+
+  def base_da_garantia(garantia)
+    t('percentual', percentual: garantia['percentual'], sobre: garantia['percentual_sobre'].to_s.tr('_', ' ')) if garantia['percentual']
+  end
+
+  def linha_da_garantia(garantia)
+    t('valor_da_garantia', para: t("para.#{garantia[:para]}", default: garantia[:para].to_s), valor: (dinheiro(garantia[:valor]) if garantia[:valor]),
+                           base: garantia[:base], fontes: garantia[:fontes].join('; ')).squish
+  end
+
+  def fonte(anexo, pagina)
+    pagina.present? ? t('fonte_com_pagina', arquivo: nome(anexo), pagina: pagina) : nome(anexo)
+  end
+
+  # A data que vale; se o cliente disse uma e o documento traz outra, a do documento vai junto, com o arquivo.
   def prazos
-    { 'inicio' => @caso.inicio, 'fim' => @caso.fim, 'garantia_ate' => @caso.garantia_ate, 'entregar_ate' => @caso.entregar_ate }
-      .compact_blank.map { |chave, data| "#{t("prazo.#{chave}")} #{dia(data)}" }
+    PRAZOS.filter_map do |campo|
+      data = @caso.public_send(campo)
+      "#{t("prazo.#{campo}")} #{dia(data)}#{prazo_divergente(campo)}" if data.present?
+    end
+  end
+
+  def prazo_divergente(campo)
+    dito = @dados[campo].presence
+    lido, anexo = @caso.prazo_lido(campo)
+    return if dito.nil? || lido.blank? || dia(dito) == dia(lido)
+
+    t('prazo_diverge', data: dia(lido), arquivo: nome(anexo))
   end
 
   def coberturas
@@ -86,7 +155,11 @@ class Autonomia::Agents::Tools::Native::SeguroGarantia::NotaDoCaso
       [(t('cobertura.trabalhista') if lido['cobertura_trabalhista']), (t('cobertura.multas') if lido['cobertura_de_multas']),
        *lido['atencao'].to_a.map { |atencao| t("atencao.#{atencao['o_que']}", default: atencao['o_que'].to_s) }]
     end
-    (Array(@dados['coberturas_exigidas']) + dos_documentos).compact_blank.uniq
+    (Array(@dados['coberturas_exigidas']) + dos_documentos).compact_blank.uniq { |cobertura| cobertura.to_s.squish.downcase }
+  end
+
+  def ditos_antes(campo)
+    Array(@dados[Caso::CasoGuardado::DITOS_ANTES].to_h[campo])
   end
 
   def documentos
@@ -115,6 +188,10 @@ class Autonomia::Agents::Tools::Native::SeguroGarantia::NotaDoCaso
 
   def nome(anexo)
     Caso::Edital::AnexosDoCliente.nome(anexo)
+  end
+
+  def decimal(valor)
+    BigDecimal(valor.to_s, exception: false) if valor.present?
   end
 
   def dinheiro(valor)

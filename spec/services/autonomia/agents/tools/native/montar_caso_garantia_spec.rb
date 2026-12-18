@@ -20,6 +20,11 @@ RSpec.describe Autonomia::Agents::Tools::Native::MontarCasoGarantia do
                         'trecho' => 'A garantia será de 5% do valor do contrato.' }] }
   end
 
+  let(:com_as_partes) do
+    contrato.merge('contratada' => 'Construtora Exemplo Ltda', 'documento_da_contratada' => '12.345.678/0001-95',
+                   'quem_pede' => 'Município de Vale Sereno', 'documento_de_quem_pede' => '11.222.333/0001-81')
+  end
+
   def montar(**argumentos)
     turno = Autonomia::Agents::Tools::Delivery.new(conversation: conversa, agent_inbox: nil)
     JSON.parse(described_class.new(agent: agente, params: JSON.parse(argumentos.to_json), delivery: turno).call)
@@ -160,13 +165,24 @@ RSpec.describe Autonomia::Agents::Tools::Native::MontarCasoGarantia do
       expect(notas.sole.scan('apólice atual, número 077.000.123').size).to eq(1)
     end
 
-    it 'o que ele não tem soma de uma chamada para a outra, e o valor novo vence o antigo', :aggregate_failures do
+    # #3998: o valor novo vale, mas o antigo não some em silêncio: a equipe vê a troca.
+    it 'o que ele não tem soma de uma chamada para a outra, e o valor novo vale, com o antigo como dito antes', :aggregate_failures do
       montar(caso: 'outra', cnpj_da_empresa: '12.345.678/0001-95', quem_pede: 'Órgão Antigo', nao_tem: %w[valor])
       montar(caso: 'outra', quem_pede: 'Município de Vale Sereno', nao_tem: %w[entregar_ate])
 
-      expect(notas.sole).to include('Quem pede a garantia: Município de Vale Sereno', '- o valor da garantia: com o cliente, que disse não ter agora',
+      expect(notas.sole).to include('Quem pede a garantia: Município de Vale Sereno, sem CNPJ (dito pelo cliente). Também citado como: ' \
+                                    'Órgão Antigo (dito antes pelo cliente).',
+                                    '- o valor da garantia: com o cliente, que disse não ter agora',
                                     '- até quando entregar a garantia: com o cliente, que disse não ter agora')
-      expect(notas.sole).not_to include('Órgão Antigo')
+    end
+
+    it 'o mesmo CNPJ escrito de outro jeito não é troca, e o que o modelo mandar como dito antes não conta', :aggregate_failures do
+      montar(caso: 'outra', cnpj_da_empresa: '12.345.678/0001-95', quem_pede: 'Município de Vale Sereno', valor: 12_500)
+      montar(caso: 'outra', cnpj_da_empresa: '12345678000195', valor: 12_500.0, entregar_ate: '2026-12-22',
+             ditos_antes: { 'quem_pede' => ['Inventado'] })
+
+      expect(notas.sole).to include('Empresa que precisa da garantia: sem nome, 12345678000195.', 'R$ 12.500,00, dito pelo cliente')
+      expect(notas.sole).not_to include('dito antes', 'Inventado', 'divergem')
     end
 
     it 'o pedido de uma pessoa vale só para a chamada em que veio' do
@@ -191,12 +207,59 @@ RSpec.describe Autonomia::Agents::Tools::Native::MontarCasoGarantia do
       expect(notas).to be_empty
     end
 
-    it 'o CNPJ que o cliente disse e o do documento não batem: a nota mostra os dois' do
+    it 'o CNPJ que o cliente disse e o do documento não batem: a nota mostra os dois, com de onde veio cada um' do
       cliente_manda('contrato.pdf', lido: contrato.merge('documento_da_contratada' => '98.765.432/0001-10'))
 
       montar(caso: 'manutencao', cnpj_da_empresa: '12.345.678/0001-95', quem_pede: 'Empresa Contratante', entregar_ate: '2026-12-22')
 
-      expect(notas.sole).to include('12.345.678/0001-95. Não bate: o documento traz 98.765.432/0001-10.')
+      expect(notas.sole).to include('Empresa que precisa da garantia: sem nome, 12.345.678/0001-95 (dito pelo cliente). Confira, as ' \
+                                    'fontes divergem: sem nome, 98.765.432/0001-10 (em contrato.pdf).')
+    end
+
+    # #3998: cada dado uma vez. O que o cliente disse e o documento traz igual vira uma linha só, com as duas origens.
+    it 'o mesmo dado dito pelo cliente e lido em dois documentos sai uma vez; o prazo que diverge mostra os dois', :aggregate_failures do
+      cliente_manda('contrato.pdf', lido: com_as_partes.merge('valor_do_documento' => 250_000))
+      cliente_manda('aditivo.pdf', lido: aditivo.merge('valor_do_documento' => 250_000, 'garantias' => contrato['garantias']))
+
+      montar(caso: 'aditivo', empresa: 'Construtora Exemplo', cnpj_da_empresa: '12345678000195', quem_pede: 'Município de Vale Sereno',
+             valor: 12_500, inicio: '2026-02-01', entregar_ate: '2026-12-22', numeros: [{ de: 'outro', numero: '15/2025' }],
+             coberturas_exigidas: ['Ações trabalhistas'], nao_tem: %w[apolice_atual])
+
+      nota = notas.sole
+      expect(nota).to include('Empresa que precisa da garantia: Construtora Exemplo, 12345678000195.',
+                              'Quem pede a garantia: Município de Vale Sereno, 11.222.333/0001-81.',
+                              'Números: contrato 15/2025 · aditivo 2º Termo Aditivo 02/2026.',
+                              'R$ 250.000,00, valor do documento em contrato.pdf, aditivo.pdf',
+                              'garantia do contrato: R$ 12.500,00 5% sobre valor do contrato ' \
+                              '(contrato.pdf, p. 4; aditivo.pdf, p. 4; dito pelo cliente)',
+                              'início 01/02/2026, dito pelo cliente (contrato.pdf traz 10/01/2026)',
+                              'Coberturas e exigências: Ações trabalhistas.')
+      expect(nota).not_to include('divergem', 'R$ 12.500,00, dito pelo cliente', 'Contrato 15/2025')
+      expect(nota.scan('R$ 250.000,00').size).to eq(1)
+    end
+
+    # #3998: o nome sem CNPJ que o cliente disse não tira a parte que o documento traz com CNPJ: vai junto, com a origem.
+    it 'o nome que o cliente disse sem CNPJ fica abaixo da parte que o documento traz com CNPJ' do
+      cliente_manda('aditivo.pdf', lido: aditivo)
+
+      montar(caso: 'aditivo', quem_pede: 'Prefeitura de Vale Sereno', entregar_ate: '2026-12-22', nao_tem: %w[contrato_original apolice_atual])
+
+      expect(notas.sole).to include('Quem pede a garantia: Município de Vale Sereno, 11.222.333/0001-81 (em aditivo.pdf). Também citado ' \
+                                    'como: Prefeitura de Vale Sereno (dito pelo cliente).')
+    end
+
+    # #3998: o contrato que começou há mais de dois meses vai à equipe com o caso montado, não só com a data.
+    it 'o contrato em andamento pede o contrato e, com ele, vai à equipe com os papéis e os dados', :aggregate_failures do
+      sem_contrato = montar(caso: 'contrato_em_andamento')
+      cliente_manda('contrato.pdf', lido: com_as_partes)
+      resposta = montar(caso: 'contrato_em_andamento', entregar_ate: '2026-12-22')
+
+      expect(sem_contrato).to include('pronto' => false, 'falta' => 'contrato')
+      expect(resposta['pronto']).to be(true)
+      expect(notas.sole).to include('Caso pronto para a equipe: garantia de contrato que começou há mais de dois meses.',
+                                    'Empresa que precisa da garantia: Construtora Exemplo Ltda, 12.345.678/0001-95.',
+                                    'Quem pede a garantia: Município de Vale Sereno, 11.222.333/0001-81.', 'início 10/01/2026',
+                                    'garantia do contrato: R$ 12.500,00', '- contrato.pdf: contrato', 'Nada falta')
     end
 
     it 'ele pede uma pessoa: o caso vai com o que tem, e o resto como ainda sem resposta', :aggregate_failures do

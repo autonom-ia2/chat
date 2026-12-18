@@ -7,8 +7,10 @@
 class Autonomia::Agents::Tools::Native::SeguroGarantia::CasoParaAEquipe
   Edital = Autonomia::Agents::Tools::Native::SeguroGarantia::Edital
 
+  # `contrato_em_andamento` (#3998): a garantia que o agente cotaria, mas de um contrato que começou há mais de dois meses
+  # (`PedidoDeGarantia::DIAS_DE_CONTRATO_COMECADO`). A seguradora confere antes, e a equipe precisa do caso inteiro, não só da data.
   CASOS = %w[aditivo adiantamento manutencao adicional_por_preco_baixo judicial_civel judicial_fiscal execucao_trabalhista consorcio
-             imovel_na_planta outra].freeze
+             imovel_na_planta contrato_em_andamento outra].freeze
   # Um PDF que a leitura chamou de `outro` não conta: pode ser a procuração. A decisão lida como outro vem em `documentos_vistos`.
   JUDICIAL = %w[decisao processo_trabalhista].freeze
   # Os papéis de cada caso, na ordem em que o agente pede: o nome do que falta e os tipos de documento que o resolvem. No aditivo, o
@@ -23,6 +25,7 @@ class Autonomia::Agents::Tools::Native::SeguroGarantia::CasoParaAEquipe
     'execucao_trabalhista' => { 'decisao' => JUDICIAL },
     'consorcio' => { 'edital_ou_contrato' => %w[edital termo_de_referencia contrato] },
     'imovel_na_planta' => { 'contrato' => %w[contrato] },
+    'contrato_em_andamento' => { 'contrato' => %w[contrato pedido_de_compra] },
     'outra' => {}
   }.freeze
   # Os dados de todo caso, pedidos depois dos papéis, que costumam trazê-los.
@@ -36,6 +39,10 @@ class Autonomia::Agents::Tools::Native::SeguroGarantia::CasoParaAEquipe
                      'apolice' => 'apolice_anterior', 'processo_trabalhista' => 'processo', 'decisao' => 'processo',
                      'pedido_de_compra' => 'pedido_de_compra', 'oficio' => 'oficio' }.freeze
   NUMEROS = (Edital::Formato::NUMEROS + %w[apolice_anterior pedido_de_compra oficio]).freeze
+  # As partes (#3998): [nome, documento] do que o cliente disse e [nome, documento] do que a leitura trouxe.
+  PARTES = { empresa: [%w[empresa cnpj_da_empresa], %w[contratada documento_da_contratada]],
+             quem_pede: [%w[quem_pede cnpj_de_quem_pede], %w[quem_pede documento_de_quem_pede]] }.freeze
+  CasoGuardado = Autonomia::Agents::Tools::Native::SeguroGarantia::CasoGuardado
 
   attr_reader :dados
 
@@ -99,36 +106,43 @@ class Autonomia::Agents::Tools::Native::SeguroGarantia::CasoParaAEquipe
 
   # --- os dados, do que o cliente disse ou do que o documento traz
 
-  def empresa
-    @empresa ||= parte(@dados['empresa'], @dados['cnpj_da_empresa'], %w[contratada documento_da_contratada])
+  # Cada versão da parte uma vez (#3998), com de onde veio: { nome:, documento:, origens: }. A primeira é a que vale: a que o
+  # cliente disse, senão a do primeiro documento. Mesmo CNPJ é a mesma parte, escrita de dois jeitos; sem CNPJ, o mesmo nome. A
+  # origem é :cliente, :antes (o que ele disse e depois trocou) ou o nome do arquivo.
+  def versoes(qual)
+    (@versoes ||= {})[qual] ||= begin
+      do_cliente, da_leitura = PARTES.fetch(qual)
+      ditas = [[*@dados.values_at(*do_cliente), :cliente]] + ditas_antes(do_cliente)
+      lidas = lidos.map { |anexo, lido| [*lido.values_at(*da_leitura), Edital::AnexosDoCliente.nome(anexo)] }
+      (ditas + lidas).each_with_object([]) { |(nome, documento, origem), grupos| agrupar(grupos, nome.presence, documento.presence, origem) }
+    end
   end
 
-  def quem_pede
-    @quem_pede ||= parte(@dados['quem_pede'], @dados['cnpj_de_quem_pede'], %w[quem_pede documento_de_quem_pede])
-  end
-
-  # [de, número], sem repetir, primeiro os que o cliente disse.
+  # [de, número], cada um uma vez, primeiro os que o cliente disse. O mesmo número escrito de outro jeito ("Contrato 15/2025" e
+  # "15/2025") é um só, com o nome mais certo que veio.
   def numeros
     do_cliente = Array(@dados['numeros']).map { |numero| numero.values_at('de', 'numero') }
-    todos = do_cliente + leituras.flat_map { |lido| numeros_do_documento(lido) }
-    todos.select { |_, numero| numero.present? }.uniq { |_, numero| numero.to_s.strip }
+    todos = (do_cliente + leituras.flat_map { |lido| numeros_do_documento(lido) }).select { |_, numero| numero.present? }
+    todos.group_by { |_, numero| chave_do_numero(numero) }.values.map { |iguais| [de_qual(iguais), iguais.first.last] }
   end
 
-  # O aditivo prorroga: entre os documentos, vale o começo mais cedo e o fim mais longe. AAAA-MM-DD se compara como texto.
-  def inicio
-    @dados['inicio'].presence || datas('inicio').min
+  def inicio = prazo('inicio')
+  def fim = prazo('fim')
+  def garantia_ate = prazo('garantia_ate')
+  def entregar_ate = prazo('entregar_ate')
+
+  # O que o cliente disse vale; o documento completa.
+  def prazo(campo)
+    @dados[campo].presence || prazo_lido(campo)&.first
   end
 
-  def fim
-    @dados['fim'].presence || datas('fim').max
-  end
+  # [data, anexo] do documento, sem o que o cliente disse. O aditivo prorroga: entre os documentos, vale o começo mais cedo e o fim
+  # mais longe; a entrega, a primeira que veio. AAAA-MM-DD se compara como texto.
+  def prazo_lido(campo)
+    return garantias_com('entregar').first if campo == 'entregar_ate'
 
-  def garantia_ate
-    @dados['garantia_ate'].presence || garantias.filter_map { |garantia| garantia['garantia_ate'].presence }.max
-  end
-
-  def entregar_ate
-    @dados['entregar_ate'].presence || garantias.filter_map { |garantia| garantia['entregar'].presence }.first
+    pares = campo == 'garantia_ate' ? garantias_com(campo) : datas_lidas(campo)
+    campo == 'inicio' ? pares.min_by(&:first) : pares.max_by(&:first)
   end
 
   # [anexo, garantia] de cada garantia que os documentos trazem.
@@ -145,8 +159,8 @@ class Autonomia::Agents::Tools::Native::SeguroGarantia::CasoParaAEquipe
 
   def dado?(dado)
     case dado
-    when 'cnpj_da_empresa' then empresa[:documento].present?
-    when 'quem_pede' then quem_pede.values_at(:nome, :documento).any?(&:present?)
+    when 'cnpj_da_empresa' then versoes(:empresa).any? { |versao| versao[:documento].present? }
+    when 'quem_pede' then versoes(:quem_pede).any?
     when 'valor' then @dados['valor'].present? || valor_nos_documentos?
     when 'entregar_ate' then data_de_entrega?
     end
@@ -161,15 +175,39 @@ class Autonomia::Agents::Tools::Native::SeguroGarantia::CasoParaAEquipe
     false
   end
 
-  # O que o cliente disse vale mais; o documento completa. Se os dois CNPJs não batem, `outro` traz o do documento.
-  def parte(nome, documento, (campo_nome, campo_documento))
-    lido = leituras.find { |leitura| leitura.values_at(campo_nome, campo_documento).any?(&:present?) }.to_h
-    { nome: nome.presence || lido[campo_nome], documento: documento.presence || lido[campo_documento],
-      outro: (lido[campo_documento] if diferentes?(documento, lido[campo_documento])) }
+  # O que o cliente disse e trocou depois, guardado pelo `CasoGuardado`: cada nome e cada CNPJ antigo, como veio.
+  def ditas_antes((campo_nome, campo_documento))
+    antes = @dados[CasoGuardado::DITOS_ANTES].to_h
+    Array(antes[campo_nome]).map { |nome| [nome, nil, :antes] } + Array(antes[campo_documento]).map { |documento| [nil, documento, :antes] }
   end
 
-  def diferentes?(do_cliente, do_documento)
-    do_cliente.present? && do_documento.present? && do_cliente.to_s.delete('^0-9') != do_documento.to_s.delete('^0-9')
+  def agrupar(grupos, nome, documento, origem)
+    return grupos if nome.nil? && documento.nil?
+
+    grupo = grupos.find { |outro| mesma_parte?(outro, nome, documento) }
+    return grupos << { nome: nome, documento: documento, origens: [origem] } if grupo.nil?
+
+    grupo[:nome] ||= nome
+    grupo[:documento] ||= documento
+    grupo[:origens] |= [origem]
+    grupos
+  end
+
+  def mesma_parte?(grupo, nome, documento)
+    documentos = [grupo[:documento], documento].map { |numero| numero.to_s.delete('^0-9A-Za-z').upcase.presence }
+    return documentos.first == documentos.last if documentos.all?
+
+    nome.present? && grupo[:nome].to_s.squish.downcase == nome.to_s.squish.downcase
+  end
+
+  # O nome do número: o primeiro que diz de quê, senão o primeiro que veio.
+  def de_qual(iguais)
+    iguais.map(&:first).find { |de| de.present? && de != 'outro' } || iguais.first.first
+  end
+
+  def chave_do_numero(numero)
+    texto = numero.to_s.squish
+    texto.delete('^0-9').presence || texto.downcase
   end
 
   def numeros_do_documento(lido)
@@ -181,11 +219,15 @@ class Autonomia::Agents::Tools::Native::SeguroGarantia::CasoParaAEquipe
     leituras.any? { |lido| lido['valor_do_documento'] } || garantias.any? { |garantia| garantia['valor_da_garantia'] || garantia['valor'] }
   end
 
-  def datas(campo)
-    leituras.filter_map { |lido| lido[campo].presence }
-  end
-
   def garantias
     garantias_por_anexo.map(&:last)
+  end
+
+  def datas_lidas(campo)
+    lidos.filter_map { |anexo, lido| [lido[campo], anexo] if lido[campo].present? }
+  end
+
+  def garantias_com(chave)
+    garantias_por_anexo.filter_map { |anexo, garantia| [garantia[chave], anexo] if garantia[chave].present? }
   end
 end

@@ -24,7 +24,9 @@ class Autonomia::Agents::Tools::Native::CotarSeguroGarantia < Autonomia::Agents:
   TEXTO_DO_COMECADO = 'O contrato começou em %<inicio>s, há mais de dois meses. Nada foi cotado: a garantia de contrato já em ' \
                       'andamento passa pela equipe, que confere com a seguradora. Se essa data é só a do papel e o contrato ainda não ' \
                       'começou, pergunte ao cliente o dia em que ele começa e cote de novo com ele. Se já começou, diga em uma frase ' \
-                      'que a equipe confere esse caso com a seguradora, sem prometer que sai, e passe a conversa com a data.'.freeze
+                      'que a equipe confere esse caso com a seguradora, sem prometer que sai, e chame montar_caso_garantia com caso ' \
+                      'contrato_em_andamento, inicio %<inicio_iso>s e o que você já sabe: ele leva o caso à equipe e diz se falta ' \
+                      'algo.'.freeze
   TEXTO_DO_DEPOSITO = 'O depósito deste recurso vai até %<maximo>s. Peça ao cliente para conferir o valor e qual é o recurso, e ' \
                       'chame de novo.'.freeze
   TEXTO_DA_EMPRESA = 'situacao: %<situacao>s. Nada foi cotado. Diga ao cliente em uma frase que quem finaliza essa parte é a equipe, ' \
@@ -87,9 +89,10 @@ class Autonomia::Agents::Tools::Native::CotarSeguroGarantia < Autonomia::Agents:
       garantia['inicio'] < Date.current - SeguroGarantia::PedidoDeGarantia::DIAS_DE_CONTRATO_COMECADO
   end
 
-  # Sem nota: a data pode ser só a do papel, e quem passa a conversa, com a data, é o agente depois de o cliente confirmar.
+  # Sem nota daqui: a data pode ser só a do papel. Com o contrato começado de verdade, o agente monta o caso (`montar_caso_garantia`,
+  # caso contrato_em_andamento, #3998), e a nota sai de lá.
   def ja_comecou
-    recusar('contrato_ja_comecou', format(TEXTO_DO_COMECADO, inicio: garantia['inicio'].strftime('%d/%m/%Y')))
+    recusar('contrato_ja_comecou', format(TEXTO_DO_COMECADO, inicio: garantia['inicio'].strftime('%d/%m/%Y'), inicio_iso: garantia['inicio'].iso8601))
   end
 
   # O CNPJ trocado vem antes da empresa: ela seria cadastrada na seguradora.

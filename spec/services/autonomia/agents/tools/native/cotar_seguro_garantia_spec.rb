@@ -533,7 +533,8 @@ RSpec.describe Autonomia::Agents::Tools::Native::CotarSeguroGarantia do
     it 'o contrato que começou há mais de dois meses não cota e vai para a equipe; o recente cota', :aggregate_failures do
       pedidos = stub_akad
 
-      expect(cotar(contrato.merge('inicio' => '2026-10-16'))).to eq(format(described_class::TEXTO_DO_COMECADO, inicio: '16/10/2026'))
+      comecado = format(described_class::TEXTO_DO_COMECADO, inicio: '16/10/2026', inicio_iso: '2026-10-16')
+      expect(cotar(contrato.merge('inicio' => '2026-10-16'))).to eq(comecado)
       expect(pedidos[:cotacao]).not_to have_been_requested
       expect(notas).to be_empty
 
