@@ -172,6 +172,17 @@ describe Waha::Ligacoes::Ia::MotorDeVoz::Live do
     expect(sessao_anda(1_000).flatten(1)).to include([:fala, 'agente', 'Está certo?', 'live-2', { fim_ms: 2_000 }])
   end
 
+  it 'o "uhum" no meio da fala, com ela seguindo, não corta; o pedaço por cima do fim que chega depois de gravada, sim', :aggregate_failures do
+    voz.enviar_audio("\x00".b * 32_000)
+    audio(2000)
+    cliente_diz_em(' uhum', 600)
+    voz.enviar_audio("\x00".b * 32_000)
+    chega('session.output_transcript.delta', 'delta' => ' Usei o dia 20. Está certo?')
+    expect(agente_fala_e_cala).to include([:fala, 'agente', 'Usei o dia 20. Está certo?', 'live-1', { fim_ms: 2_000 }])
+
+    expect(cliente_diz_em(' pode emitir', 2_100).first).to eq([:cortou, 'live-1'])
+  end
+
   # #3988: o que a agente diz depois da resposta do backend é dito sabendo dela, mesmo emendado sem pausa na fala de antes.
   it 'a resposta do backend no meio da fala parte a fala: o que vem depois tem outro id, nos pedaços e na transcrição' do
     chega('session.delegation.created')

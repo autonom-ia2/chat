@@ -8,10 +8,11 @@
 module Waha::Ligacoes::Ia::EventosDaVoz
   include Waha::Ligacoes::Ia::EsperaDaFerramenta
   include Waha::Ligacoes::Ia::EsperaDoApoio
+  include Waha::Ligacoes::Ia::InicioDasFalas
 
   # Os eventos do motor de voz; cada um é tratado pelo método de mesmo nome. Os do backend (delegou, apoio_voltou,
   # apoio_falhou) só o GPT-Live manda (EsperaDoApoio).
-  EVENTOS = %i[falou fala custo comecou_a_falar parou_de_falar respondeu errou sem_credito delegou apoio_voltou
+  EVENTOS = %i[falou fala cortou custo comecou_a_falar parou_de_falar respondeu errou sem_credito delegou apoio_voltou
                apoio_falhou].freeze
   SEM_CORTAR = :sem_cortar
   SILENCIO = 10
@@ -27,8 +28,6 @@ module Waha::Ligacoes::Ia::EventosDaVoz
                           'chega aqui no WhatsApp.'.freeze
   # A agente pediu para desligar sem ter falado nada: a despedida vem antes (a prova de 09/12 desligou calada).
   MENSAGEM_NO_LOG = 300
-  # As falas da agente com o começo guardado e a transcrição ainda por chegar.
-  MAX_FALAS_ABERTAS = 20
   DESPEDIDA = 'Agradeça ao cliente pelo nome e se despeça em uma frase. Não chame nenhuma ferramenta.'.freeze
 
   private
@@ -68,27 +67,6 @@ module Waha::Ligacoes::Ia::EventosDaVoz
     @agente_agiu_em = relogio
     guardar_o_inicio(fala)
     @saida.acrescentar(pcm, fala)
-  end
-
-  # O primeiro pedaço de cada fala da agente, pelo id que o motor dá a ela: quando chegou, se a agente esperava o sistema e, se o
-  # cliente falou por cima, que foi cortada. Sai quando a fala chega transcrita (`fala`); a que nunca chega não fica para sempre.
-  def inicio_das_falas
-    @inicio_das_falas ||= {}
-  end
-
-  def guardar_o_inicio(fala)
-    return if inicio_das_falas.key?(fala)
-
-    inicio_das_falas.shift if inicio_das_falas.size >= MAX_FALAS_ABERTAS
-    inicio_das_falas[fala] = { fala: fala, comecou: Time.current.to_f.round(3), espera: esperando_o_sistema? || nil }.compact
-  end
-
-  # A fala cortada pelo cliente não foi ouvida inteira, e não vale como a pergunta da emissão (#3988): a que tocava e as da fila. A que
-  # já tocou inteira não é marcada, mesmo com a transcrição ainda por chegar. Já transcrita, a marca vai para a fala gravada.
-  def marcar_cortadas(da_fila)
-    abertas, gravadas = da_fila.partition { |fala| inicio_das_falas.key?(fala) }
-    abertas.each { |fala| inicio_das_falas[fala][:cortada] = true }
-    fora_do_laco { gravadas.each { |fala| @ligacao.fala_cortada(fala) } } if gravadas.any?
   end
 
   # O motor de voz ouviu o cliente: o áudio dele chega (#3606 V6, "sem som" é nunca ter ouvido). `modo`: o motor em que

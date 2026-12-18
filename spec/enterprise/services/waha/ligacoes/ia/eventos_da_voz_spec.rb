@@ -394,6 +394,16 @@ describe Waha::Ligacoes::Ia::EventosDaVoz do
     expect(gravadas.last.last).not_to have_key(:cortada)
   end
 
+  it 'o corte que o Live conta depois de gravada a fala vai para a fala gravada' do
+    ligacao = instance_double(Waha::Ligacoes::Ia::Ligacao, fala_cortada: nil)
+    ponte.instance_variable_set(:@ligacao, ligacao)
+    ponte.define_singleton_method(:fora_do_laco) { |&bloco| bloco.call }
+
+    ponte.send(:tratar, :cortou, 'live-3')
+
+    expect(ligacao).to have_received(:fala_cortada).with('live-3')
+  end
+
   it 'a detecção de voz ouviu o cliente: a ponte guarda que ele falou, mesmo sem transcrição' do
     expect(ponte.estado(:@cliente_falou)).to be_falsey
 
