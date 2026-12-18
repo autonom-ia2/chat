@@ -165,6 +165,12 @@ RSpec.describe Autonomia::Agents::Tools::Native::MontarCasoGarantia do
       expect(notas.sole).to include('- a decisão que pede a garantia: com o cliente, que disse não ter agora')
     end
 
+    it 'nome de arquivo que não bate com nenhum não apaga os documentos que chegaram' do
+      cliente_manda('aditivo.pdf', lido: aditivo)
+
+      expect(montar(caso: 'aditivo', arquivos_do_caso: ['aditivo-2.pdf'])).to include('falta' => 'contrato_original')
+    end
+
     it 'o modelo consegue mandar o que ele não tem: a lista é de textos', :aggregate_failures do
       parametro = described_class.openai_schema[:parameters][:properties]['nao_tem']
 

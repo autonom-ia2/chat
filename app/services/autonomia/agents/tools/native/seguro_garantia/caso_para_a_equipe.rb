@@ -70,12 +70,14 @@ class Autonomia::Agents::Tools::Native::SeguroGarantia::CasoParaAEquipe
 
   # --- os documentos
 
-  # Com arquivos de outra garantia na conversa, o modelo diz quais são deste caso.
+  # Com arquivos de outra garantia na conversa, o modelo diz quais são deste caso. Nome que não bate com nenhum arquivo não apaga
+  # o que chegou: sem nenhum que bata, entram todos, e o agente não pede de novo o que o cliente já mandou.
   def anexos
     @anexos ||= begin
       todos = Edital::AnexosDoCliente.documentos(@conversa)
-      nomes = Array(@dados['arquivos_do_caso']).map { |nome| nome.to_s.strip.downcase }.compact_blank
-      nomes.empty? ? todos : todos.select { |anexo| nomes.include?(Edital::AnexosDoCliente.nome(anexo).downcase) }
+      nomes = Array(@dados['arquivos_do_caso']).map { |nome| nome.to_s.strip.downcase }
+      deste_caso = todos.select { |anexo| nomes.include?(Edital::AnexosDoCliente.nome(anexo).downcase) }
+      deste_caso.presence || todos
     end
   end
 
