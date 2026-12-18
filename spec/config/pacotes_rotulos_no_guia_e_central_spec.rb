@@ -12,8 +12,6 @@ RSpec.describe 'rótulos trocados pelo pacote no Guia e na Central' do
 
   # [perfil, rótulo da base, onde aparece ('guia: <fluxo>' ou id do artigo)] => motivo
   excecoes = {
-    ['corretora', 'Quanto custa?', '13.29'] => 'título de pergunta frequente do artigo, não o chip do teste',
-    ['saude_beneficios', 'Quanto custa?', '13.29'] => 'título de pergunta frequente do artigo, não o chip do teste',
     ['corretora', 'Nome da empresa', '09.10'] => 'campo company_name do contato, que o pacote não troca',
     ['saude_beneficios', 'Nome da empresa', '09.10'] => 'campo company_name do contato, que o pacote não troca',
     ['corretora', 'Nome da empresa', '09.03'] => 'campo company_name do contato, que o pacote não troca',
