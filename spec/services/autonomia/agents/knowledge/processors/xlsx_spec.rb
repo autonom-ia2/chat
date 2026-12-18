@@ -19,8 +19,11 @@ RSpec.describe Autonomia::Agents::Knowledge::Processors::Xlsx do
 
   # A planilha com o XML da aba escrito à mão: a célula em qualquer coluna e linha (o Axlsx só escreve em sequência).
   def planilha_com_xml(linhas)
-    xml = '<?xml version="1.0" encoding="UTF-8"?><worksheet xmlns="http://schemas.openxmlformats.org/spreadsheetml/2006/main">' \
-          "<sheetData>#{linhas}</sheetData></worksheet>"
+    planilha_com_aba('<?xml version="1.0" encoding="UTF-8"?><worksheet xmlns="http://schemas.openxmlformats.org/spreadsheetml/2006/main">' \
+                     "<sheetData>#{linhas}</sheetData></worksheet>")
+  end
+
+  def planilha_com_aba(xml)
     molde = Zip::InputStream.open(StringIO.new(planilha)) do |entrada|
       [].tap { |entradas| while (entry = entrada.get_next_entry) do entradas << [entry.name, entrada.read] end }
     end
@@ -82,6 +85,35 @@ RSpec.describe Autonomia::Agents::Knowledge::Processors::Xlsx do
 
       expect(texto).to eq("## Planos\nOuro | 90\nPrata | 60")
       expect(fonte.paginas_de_fora).to eq('unidade' => 'parte', 'ate' => 'Prata, 60')
+    end
+
+    # O texto que chega exatamente ao teto, com mais linhas depois: a leitura continua, e o corte e o aviso acontecem.
+    it 'still tells the owner when the text read so far is exactly at the cap and more rows follow' do
+      stub_const('Autonomia::Agents::Knowledge::Processors::Base::MAX_CARACTERES', 40)
+      fonte = Struct.new(:reference, :source_type, :file, :paginas_de_fora, keyword_init: true)
+                    .new(reference: 'planilha.xlsx', source_type: 'xlsx', file: file)
+      entregar_no_anexo(file, planilha_de('Planos' => [%w[Ouro 90], ['Prata', 600_000_000_000], %w[Bronze 30]]))
+
+      expect([described_class.new(fonte).extract, fonte.paginas_de_fora])
+        .to eq(["## Planos\nOuro | 90\nPrata | 600000000000", { 'unidade' => 'parte', 'ate' => 'Prata, 600000000000' }])
+    end
+
+    # #3998 — o XML que a leitura em fluxo do Roo não lê (o prefixo de alguns sistemas, a célula sem `r`): a aba é montada pelo
+    # Roo, como antes, e o texto sai o mesmo.
+    {
+      'with a prefix on every element' =>
+        '<x:worksheet xmlns:x="http://schemas.openxmlformats.org/spreadsheetml/2006/main"><x:sheetData>' \
+        '<x:row r="1"><x:c r="A1" t="inlineStr"><x:is><x:t>placa</x:t></x:is></x:c><x:c r="B1"><x:v>2024</x:v></x:c></x:row>' \
+        '</x:sheetData></x:worksheet>',
+      'with cells without their reference' =>
+        '<worksheet xmlns="http://schemas.openxmlformats.org/spreadsheetml/2006/main"><sheetData>' \
+        '<row><c t="inlineStr"><is><t>placa</t></is></c><c><v>2024</v></c></row></sheetData></worksheet>'
+    }.each do |como, xml|
+      it "reads the sheet written #{como}" do
+        entregar_no_anexo(file, planilha_com_aba(%(<?xml version="1.0" encoding="UTF-8"?>#{xml})))
+
+        expect(processor.extract).to eq("## Sheet1\nplaca | 2024")
+      end
     end
 
     it 'says a file that is not a zip did not open' do

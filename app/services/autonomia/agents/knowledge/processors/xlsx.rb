@@ -24,6 +24,10 @@ module Autonomia
           ENTRE_AS_CELULAS = ' | '.freeze
           VAZIA = ''.freeze
           LIDOS_PELO_ROO = %w[.xml .rels].freeze
+          # #3998 — o XML de cada aba, conferido antes de abrir (#em_fluxo?).
+          ABAS_NO_ZIP = 'xl/worksheets/'.freeze
+          ELEMENTO = Nokogiri::XML::Reader::TYPE_ELEMENT
+          LINHA_E_CELULA = %w[row c].freeze
           FOTOS_DO_ROO = 'media/image'.freeze
           FORMATO_DA_DATA = '%d/%m/%Y'.freeze
           FORMATO_DA_DATA_E_HORA = '%d/%m/%Y %H:%M'.freeze
@@ -36,13 +40,14 @@ module Autonomia
             # UnsupportedFormat e as constantes `Roo`/`Zip` (indefinidas) não são avaliadas.
             begin
               with_tempfile do |path|
-                conferir_tamanho!(path)
-                book = Roo::Spreadsheet.open(path, extension: :xlsx)
-                texto = texto_das_abas(book)
+                fluxo = conferir!(path)
+                # O link de uma célula não muda o texto dela; sem ele, o Roo não monta a aba inteira para achar os links.
+                book = Roo::Spreadsheet.open(path, extension: :xlsx, no_hyperlinks: true)
+                texto = texto_das_abas(book, fluxo)
                 # #3998 — o texto para em MAX_CARACTERES, com o aviso ao dono; cortado, os blocos (da planilha inteira) passariam
-                # do teto, e o corte vai pelo texto lido, como no CSV.
+                # do teto, e o corte vai pelo texto lido, como no CSV. A planilha lida pela aba montada vai pelo texto.
                 lido = no_teto_de_caracteres(texto)
-                entregar_blocos(referencia: texto) { blocos_da_planilha(abas(book)) } if lido.equal?(texto)
+                entregar_blocos(referencia: texto) { blocos_da_planilha(abas(book)) } if fluxo && lido.equal?(texto)
                 lido
               end
             rescue Roo::Error, Zip::Error => e
@@ -52,37 +57,67 @@ module Autonomia
 
           private
 
-          def conferir_tamanho!(path)
+          # O tamanho, antes de o Roo abrir; e se as abas se leem em fluxo (#em_fluxo?).
+          def conferir!(path)
             Zip::File.open(path) do |zip|
-              lidas = zip.entries.select { |entry| entry.name.end_with?(*LIDOS_PELO_ROO) }.sum(&:size)
-              fotos = zip.entries.select { |entry| entry.name.include?(FOTOS_DO_ROO) }.sum(&:size)
-              raise ExtractionError, 'xlsx_too_large' if lidas > MAX_DECOMPRESSED_BYTES || lidas + fotos > MAX_EXTRAIDO_BYTES
+              conferir_tamanho!(zip)
+              zip.entries.select { |entry| entry.name.start_with?(ABAS_NO_ZIP) && entry.name.end_with?('.xml') }.all? { |entry| em_fluxo?(entry) }
             end
+          end
+
+          def conferir_tamanho!(zip)
+            lidas = zip.entries.select { |entry| entry.name.end_with?(*LIDOS_PELO_ROO) }.sum(&:size)
+            fotos = zip.entries.select { |entry| entry.name.include?(FOTOS_DO_ROO) }.sum(&:size)
+            raise ExtractionError, 'xlsx_too_large' if lidas > MAX_DECOMPRESSED_BYTES || lidas + fotos > MAX_EXTRAIDO_BYTES
+          end
+
+          # #3998 — a leitura em fluxo do Roo acha a linha pelo nome exato (`row`) e a coluna pelo `r` de cada célula. O Excel, o
+          # LibreOffice e o Google escrevem assim; há sistemas que põem prefixo (`x:row`, que a leitura em fluxo não vê: a aba
+          # sairia vazia) ou deixam a célula sem `r` (que ela não lê). Lê o começo da aba, até a primeira célula, e responde se
+          # a leitura em fluxo serve. Não servindo, a aba é montada pelo Roo, como antes do #3998.
+          def em_fluxo?(entry)
+            Nokogiri::XML::Reader(entry.get_input_stream).each do |no|
+              next unless no.node_type == ELEMENTO && LINHA_E_CELULA.include?(no.local_name)
+              return false if no.prefix.present?
+              return no.attribute('r').present? if no.local_name == 'c'
+            end
+            true
           end
 
           # Cada aba com o NOME DELA num cabeçalho markdown (o Chunker reconhece "## x" como heading e o herda em cada chunk do
           # corpo -> preserva o contexto da aba), seguido das linhas, as células separadas por " | ". A aba e a linha sem nada
           # escrito ficam de fora.
-          # #3998 — em fluxo, uma linha por vez e só as células que estão no arquivo: o Roo não monta a aba inteira na memória
-          # (a planilha de 46 MB de XML com uma célula perdida em A1048576 levava 18 s e 1,2 GB, e falhava pela grade), e a
-          # leitura para assim que passa do teto de caracteres. O texto é o de antes: o valor de cada célula, como o Roo o dá.
-          def texto_das_abas(book)
+          # #3998 — uma linha por vez e só as células que estão no arquivo, e a leitura para assim que passa do teto de caracteres.
+          # Em fluxo, o Roo nem monta a aba na memória (a planilha de 46 MB de XML com uma célula perdida em A1048576 levava 18 s
+          # e 1,2 GB, e falhava pela grade). O texto é o de antes: o valor de cada célula, como o Roo o dá.
+          def texto_das_abas(book, fluxo)
             linhas = []
             tamanho = 0
             book.sheets.each do |sheet|
               cabecalho = "## #{sheet}"
-              book.each_row_streaming(sheet: sheet) do |celulas|
-                linha = celulas.filter_map { |celula| celula.value.to_s.strip.presence }.join(ENTRE_AS_CELULAS)
+              cada_linha(book, sheet, fluxo) do |celulas|
+                linha = celulas.map { |celula| celula.value.to_s.strip }.reject(&:empty?).join(ENTRE_AS_CELULAS)
                 next if linha.empty?
 
                 novas = [cabecalho, linha].compact
                 linhas.concat(novas)
                 tamanho += novas.sum { |texto| texto.length + 1 }
                 cabecalho = nil
-                return linhas.join("\n") if tamanho > MAX_CARACTERES
+                # `tamanho` conta a quebra depois da última linha, que o texto juntado não tem: para só quando ele passa do teto,
+                # e o corte (#no_teto_de_caracteres) sempre acontece, com o aviso.
+                return linhas.join("\n") if tamanho - 1 > MAX_CARACTERES
               end
             end
             linhas.join("\n")
+          end
+
+          # As células de cada linha, na ordem: em fluxo, como estão no arquivo; senão, da aba montada pelo Roo (sem o prefixo e
+          # com a coluna deduzida), só as que existem, sem a grade da primeira à última.
+          def cada_linha(book, sheet, fluxo, &)
+            return book.each_row_streaming(sheet: sheet, &) if fluxo
+
+            book.sheet_for(sheet).cells.sort_by(&:first).chunk_while { |(antes, _), (depois, _)| antes.row == depois.row }
+                .each { |linha| yield linha.map(&:last) }
           end
 
           # [[aba, [[número da linha, [texto de cada célula]], ...]], ...]: a célula na coluna dela (pad_cells), a vazia ''.

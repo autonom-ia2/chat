@@ -191,10 +191,22 @@ RSpec.describe Autonomia::Agents::Operate::MessageMedia do
       expect(resultado.documents.sole).to include(name: "foto#{fotos.size}.png", aviso: true, text: avisos[:foto_alem_do_teto])
     end
 
-    it 'a foto num formato que o modelo não vê também avisa' do
+    it 'a foto num formato que o modelo não vê pede uma foto comum, mesmo grande (menor não abriria)', :aggregate_failures do
+      stub_const('Autonomia::Agents::Config::MAX_IMAGE_BYTES', png.bytesize - 1)
+
       documento = documentos(mensagem_com([png, 'foto.heic', 'image/heic', :image])).sole
 
-      expect(documento).to include(name: 'foto.heic', aviso: true, text: avisos[:foto_nao_vista])
+      expect(documento).to include(name: 'foto.heic', aviso: true, text: avisos[:foto_formato])
+    end
+
+    it 'a foto que não baixou agora pede a foto de novo, e o turno segue', :aggregate_failures do
+      anexos = mensagem_com([png, 'foto.png', 'image/png', :image]).attachments.to_a
+      allow(anexos.sole.file.blob).to receive(:download).and_raise(ActiveStorage::FileNotFoundError)
+
+      resultado = described_class.new(attachments: anexos, agent: agent).extract
+
+      expect(resultado.images).to eq([])
+      expect(resultado.documents.sole).to include(name: 'foto.png', aviso: true, text: avisos[:foto_nao_vista])
     end
 
     it 'a foto vista não traz aviso' do
@@ -209,6 +221,14 @@ RSpec.describe Autonomia::Agents::Operate::MessageMedia do
       resultado = described_class.new(messages: [mensagem_com([png, 'foto.png', 'image/png', :image])], agent: lia).extract
 
       expect([resultado.images, resultado.documents]).to eq([[], []])
+    end
+
+    it 'na Lia, a foto além do teto também segue de fora sem aviso' do
+      fotos = Array.new(Autonomia::Agents::Config::MAX_IMAGES_PER_MESSAGE + 1) { |indice| [png, "foto#{indice + 1}.png", 'image/png', :image] }
+
+      resultado = described_class.new(messages: [mensagem_com(*fotos)], agent: lia).extract
+
+      expect([resultado.images.size, resultado.documents]).to eq([Autonomia::Agents::Config::MAX_IMAGES_PER_MESSAGE, []])
     end
   end
 

@@ -103,7 +103,14 @@ module Autonomia
           blob = attachment.file&.blob
           return if blob.blank?
 
-          aviso(attachment, motivo || (blob.byte_size > Config::MAX_IMAGE_BYTES ? :foto_grande : :foto_nao_vista))
+          aviso(attachment, motivo || motivo_da_foto(blob))
+        end
+
+        # O formato primeiro: a foto num formato que o modelo não vê não abre menor.
+        def motivo_da_foto(blob)
+          return :foto_formato unless Config::IMAGE_CONTENT_TYPES.include?(Formatos.tipo(blob))
+
+          blob.byte_size > Config::MAX_IMAGE_BYTES ? :foto_grande : :foto_nao_vista
         end
 
         # Blob -> data-url base64. Checa byte_size ANTES de baixar (evita carregar um anexo gigante na
@@ -120,8 +127,10 @@ module Autonomia
           return if data.blank? || data.bytesize > Config::MAX_IMAGE_BYTES
 
           "data:#{content_type};base64,#{Base64.strict_encode64(data)}"
-        rescue StandardError
-          nil # anexo ilegível -> descarta a imagem, mantém o turno. NUNCA loga o conteúdo.
+        rescue StandardError => e
+          # Anexo ilegível ou storage fora: a foto vira aviso (#3998), e o turno segue. NUNCA loga o conteúdo.
+          Rails.logger.warn("[autonomia][operate] image_read_failed attachment=#{attachment.id} #{e.class}")
+          nil
         end
 
         # Arquivo anexado -> texto. Na renovação é a apólice, e é ela que traz classe de bônus, sinistros, seguradora

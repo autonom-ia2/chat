@@ -62,11 +62,14 @@ module Autonomia::Agents::Operate::FormatosDaConversa
     # #3998 — a foto que não chega ao modelo (grande demais, além do teto, num formato que ele não vê, ou que não baixou).
     foto_grande: '(O cliente mandou esta foto, mas ela passa do tamanho que dá para ver aqui. Se precisar do que ela mostra, peça em ' \
                  'uma frase a foto de novo, menor, ou só da parte que importa.)',
-    foto_alem_do_teto: "(O cliente mandou esta foto junto com outras, e só as #{Autonomia::Agents::Config::MAX_IMAGES_PER_MESSAGE} " \
-                       'primeiras de cada vez são vistas aqui. Se precisar do que ela mostra, peça em uma frase que o cliente mande ' \
-                       'esta de novo, sozinha.)',
-    foto_nao_vista: '(O cliente mandou esta foto, mas não deu para vê-la aqui. Se precisar do que ela mostra, peça em uma frase a foto ' \
-                    'de novo, ou que o cliente conte o que ela mostra.)'
+    foto_alem_do_teto: "(O cliente mandou mais de #{Autonomia::Agents::Config::MAX_IMAGES_PER_MESSAGE} fotos de uma vez, e só as " \
+                       "#{Autonomia::Agents::Config::MAX_IMAGES_PER_MESSAGE} primeiras são vistas aqui; esta veio depois delas. Se " \
+                       'precisar do que ela mostra, peça em uma frase que o cliente mande de novo, em outra mensagem, as fotos que ' \
+                       "passaram das #{Autonomia::Agents::Config::MAX_IMAGES_PER_MESSAGE} primeiras.)",
+    foto_formato: '(O cliente mandou esta foto num formato que não abre aqui. Se precisar do que ela mostra, peça em uma frase que ' \
+                  'o cliente mande de novo como foto comum, ou um print da tela.)',
+    foto_nao_vista: '(O cliente mandou esta foto, mas não deu para vê-la aqui agora. Se precisar do que ela mostra, peça em uma ' \
+                    'frase a foto de novo, ou que o cliente conte o que ela mostra.)'
   }.freeze
   FALA_DO_VIDEO = "Fala do vídeo que o cliente mandou, transcrita (a imagem do vídeo não chega aqui):\n%<texto>s".freeze
 
