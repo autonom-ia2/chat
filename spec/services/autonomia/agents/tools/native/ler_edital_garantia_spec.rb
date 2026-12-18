@@ -512,6 +512,15 @@ RSpec.describe Autonomia::Agents::Tools::Native::LerEditalGarantia do
       expect(resposta['observacao']).not_to include(na_conta)
     end
 
+    it 'a data do documento confirmada para a cotação não volta como aviso na chamada seguinte da leitura', :aggregate_failures do
+      fora = format(described_class::Edital::AvisosDoPrazo::DATA_DA_COTACAO, data: '2026-03-15')
+      da_ordem = contrato['prazo_do_contrato'].merge('conta_de' => 'ordem_de_servico')
+      ler_o_contrato(contrato.merge('data_do_documento' => '2026-03-15', 'prazo_do_contrato' => da_ordem))
+
+      expect(ler(fim_do_contrato: '2027-03-15')['observacao'].to_s).to include(fora)
+      expect(ler(fim_do_contrato: '2027-03-15', data_do_documento: '2026-03-16')['observacao'].to_s).not_to include(fora)
+    end
+
     it 'em partes que discordam do prazo do contrato: a conta usa o mais longo, e o cliente fica sabendo', :aggregate_failures do
       stub_const("#{described_class::Edital::Leitura}::PARTE", 100)
       longo = contrato['prazo_do_contrato'].merge('quantidade' => 18)

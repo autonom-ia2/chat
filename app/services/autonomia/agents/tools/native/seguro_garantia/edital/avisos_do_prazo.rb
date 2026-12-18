@@ -8,7 +8,8 @@ module Autonomia::Agents::Tools::Native::SeguroGarantia::Edital::AvisosDoPrazo
   DATA_A_CONFIRMAR = 'Não achei no texto %<data>s: confirme com o cliente antes de usar.'.freeze
   # A data do documento fora da conta da data final: a resposta vai direto para a cotação, e a leitura não volta a ser chamada por ela.
   DATA_DA_COTACAO = 'Não achei no texto a data do documento (%<data>s): confirme com o cliente e mande a certa em data_do_documento ' \
-                    'na cotação. A data final da garantia não depende dela: não chame a leitura de novo por isso.'.freeze
+                    'na cotação. A data final da garantia não depende dela: não chame a leitura de novo por isso; chamando por outro motivo, mande ' \
+                    'a mesma em data_do_documento.'.freeze
   SO_EXECUCAO = 'O documento traz só o prazo de execução, e a garantia acompanha a vigência do contrato, que costuma ser maior: pergunte a ' \
                 'vigência ao cliente.'.freeze
   # O que faz dois prazos do contrato serem o mesmo: doze meses da assinatura e doze da ordem de serviço acabam em dias diferentes.
