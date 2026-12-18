@@ -42,7 +42,7 @@ RSpec.describe 'Public arquivo do privado', type: :request do
     get Rails.application.routes.url_helpers.public_arquivo_do_privado_path(blob('outro.pdf', 'application/pdf').signed_id, lang: 'pt_BR')
 
     expect(response).to have_http_status(:not_found)
-    expect(response.body).to include('Este arquivo não está mais aqui', 'Responda a mensagem no direct')
+    expect(response.body).to include('Este arquivo não está mais aqui', 'Volte para a conversa e peça de novo')
     expect(response.body).not_to include('outro.pdf')
   end
 end
