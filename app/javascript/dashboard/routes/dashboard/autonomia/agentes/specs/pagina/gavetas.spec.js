@@ -134,6 +134,26 @@ describe('GavetaTestar (T08)', () => {
     wrapper.unmount();
   });
 
+  // #4005 — o agente pronto pergunta do próprio produto, não as perguntas do tipo (que o pacote da corretora faz de carro).
+  it('asks the ready-made agent product questions instead of the type ones', async () => {
+    const wrapper = montar({
+      agente: {
+        ...AGENTE,
+        agent_type: 'sdr',
+        contratado: { modelo: 'seguro_garantia_akad' },
+      },
+    });
+    await flushPromises();
+    expect(
+      todos('[role="group"] button').map(chip => chip.textContent.trim())
+    ).toEqual([
+      'AGENTS.CONTRATADOS.GARANTIA.PAGINA.TESTE_CHIPS.A',
+      'AGENTS.CONTRATADOS.GARANTIA.PAGINA.TESTE_CHIPS.B',
+      'AGENTS.CONTRATADOS.GARANTIA.PAGINA.TESTE_CHIPS.C',
+    ]);
+    wrapper.unmount();
+  });
+
   it('shows the failure, says it does not affect customers and retries', async () => {
     store.dispatch
       .mockRejectedValueOnce(new Error('500'))

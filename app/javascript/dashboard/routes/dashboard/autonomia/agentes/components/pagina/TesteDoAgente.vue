@@ -9,6 +9,11 @@ import RespostasRapidas from '../RespostasRapidas.vue';
 import CompositorAA from '../CompositorAA.vue';
 import AprenderComArquivo from './AprenderComArquivo.vue';
 import { AVISO_TESTE } from '../../composables/useTesteDoAgente';
+import {
+  MODELO_GARANTIA,
+  MODELO_JUSTOS,
+  MODELO_UNIVERSAL,
+} from '../../constants/contratados';
 
 // #1181 PR3 (protótipo testPhone, T08 e a coluna de T11) — o celular de teste: perguntas prontas do
 // modelo, campo para escrever, "Limpar teste", o aviso de que o agente passaria para a equipe e, para
@@ -29,6 +34,8 @@ const props = defineProps({
     validator: v => ['', 'fotos', 'tudo'].includes(v),
   },
   agenteId: { type: Number, default: 0 },
+  // #4005 — o modelo do agente pronto (agente.contratado.modelo): as perguntas prontas são do produto dele.
+  modelo: { type: String, default: '' },
 });
 
 const emit = defineEmits(['errado', 'verSabe']);
@@ -43,7 +50,36 @@ const conta = useMapGetter('getCurrentAccount');
 const nomeNoCelular = computed(() => conta.value?.name || props.nome);
 
 // As perguntas prontas de cada tipo, com as chaves escritas por inteiro (o gate do i18n não aceita chave montada).
+// #4005 — o agente pronto pergunta do próprio produto: sem isso, a Helena (garantia) e a Bia (viagem) herdavam as
+// perguntas de carro que o pacote da corretora põe no tipo.
+const perguntasDoContratado = () => {
+  if (props.modelo === MODELO_GARANTIA) {
+    return [
+      t('AGENTS.CONTRATADOS.GARANTIA.PAGINA.TESTE_CHIPS.A'),
+      t('AGENTS.CONTRATADOS.GARANTIA.PAGINA.TESTE_CHIPS.B'),
+      t('AGENTS.CONTRATADOS.GARANTIA.PAGINA.TESTE_CHIPS.C'),
+    ];
+  }
+  if (props.modelo === MODELO_JUSTOS) {
+    return [
+      t('AGENTS.CONTRATADOS.JUSTOS.PAGINA.TESTE_CHIPS.A'),
+      t('AGENTS.CONTRATADOS.JUSTOS.PAGINA.TESTE_CHIPS.B'),
+      t('AGENTS.CONTRATADOS.JUSTOS.PAGINA.TESTE_CHIPS.C'),
+    ];
+  }
+  if (props.modelo === MODELO_UNIVERSAL) {
+    return [
+      t('AGENTS.CONTRATADOS.PAGINA.TESTE_CHIPS.A'),
+      t('AGENTS.CONTRATADOS.PAGINA.TESTE_CHIPS.B'),
+      t('AGENTS.CONTRATADOS.PAGINA.TESTE_CHIPS.C'),
+    ];
+  }
+  return null;
+};
+
 const perguntasProntas = computed(() => {
+  const doContratado = perguntasDoContratado();
+  if (doContratado) return doContratado;
   if (props.tipo === 'sdr') {
     return [
       t('AGENTS.JORNADA.PAGINA.TESTE.CHIPS.SDR.A'),

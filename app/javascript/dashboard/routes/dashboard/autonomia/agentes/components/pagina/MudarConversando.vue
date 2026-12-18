@@ -685,6 +685,7 @@ onBeforeUnmount(() => {
           :teste="teste"
           :nome="nome"
           :tipo="agente.agent_type"
+          :modelo="agente.contratado?.modelo || ''"
           pode-mudar
           @errado="respondeuErrado"
         />
@@ -700,6 +701,7 @@ onBeforeUnmount(() => {
         :teste="teste"
         :nome="nome"
         :tipo="agente.agent_type"
+        :modelo="agente.contratado?.modelo || ''"
         pode-mudar
         @errado="respondeuErrado"
       />

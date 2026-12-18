@@ -5001,7 +5001,12 @@
         "BASE_TITULO": "Base de seguros",
         "SABE_TEXTO": "{nome} sabe as regras oficiais do seguro e o que você escreveu sobre a corretora.",
         "BASE_OFICIAL": "Oficial da Universal, mantida por nós. Não precisa atualizar.",
-        "SABE_OFICIAL": "Este material é oficial da Universal e nós o mantemos em dia. Para contar uma promoção ou um aviso da sua corretora, use Nome e jeito de falar, na página de {nome}."
+        "SABE_OFICIAL": "Este material é oficial da Universal e nós o mantemos em dia. Para contar uma promoção ou um aviso da sua corretora, use Nome e jeito de falar, na página de {nome}.",
+        "TESTE_CHIPS": {
+          "A": "Vou viajar para a Europa. Quanto fica o seguro?",
+          "B": "O seguro cobre se a minha mala extraviar?",
+          "C": "Quero falar com uma pessoa"
+        }
       },
       "ONDE": {
         "PASSO": "Passo 3 de 3: onde {nome} atende."
@@ -5129,6 +5134,11 @@
             "GARANTIA": "O ID ou o CNPJ pode ter mudado. Enquanto isso, quem quiser cotar passa para a sua equipe.",
             "GARANTIA_SEM_ACESSO": "O ID ou o CNPJ pode ter mudado. Enquanto isso, quem quiser cotar passa para a sua equipe. Avise quem administra a conta para cadastrar de novo.",
             "ACAO": "Cadastrar de novo"
+          },
+          "TESTE_CHIPS": {
+            "A": "Quero cotar o seguro do meu carro",
+            "B": "O seguro tem carro reserva?",
+            "C": "Quero falar com uma pessoa"
           }
         }
       },
@@ -5232,6 +5242,11 @@
             "GARANTIA": "A senha pode ter mudado. Até você trocar, quem quiser cotar passa para a sua equipe.",
             "GARANTIA_SEM_ACESSO": "A senha pode ter mudado. Até ela ser trocada, quem quiser cotar passa para a sua equipe. Avise quem administra a conta para cadastrar a nova.",
             "ACAO": "Cadastrar senha nova"
+          },
+          "TESTE_CHIPS": {
+            "A": "Preciso de um seguro garantia para uma licitação",
+            "B": "Quanto custa o seguro garantia?",
+            "C": "Quero falar com uma pessoa"
           }
         }
       },

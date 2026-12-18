@@ -1035,16 +1035,16 @@
         "TESTE": {
           "CHIPS": {
             "SUPPORT": {
-              "A": "Quanto fica o seguro do meu carro?",
-              "B": "Meu seguro cobre carro reserva?"
+              "A": "Quanto fica o seguro?",
+              "B": "Como peço a segunda via do boleto?"
             },
             "SDR": {
-              "A": "Quero fazer o seguro do meu carro",
+              "A": "Quero fazer um seguro",
               "B": "Quanto fica, mais ou menos?"
             },
             "RECEPTION": {
-              "B": "Troquei de carro. Como mudo no seguro?",
-              "A": "Oi, bati o carro"
+              "B": "Mudei de endereço. Como atualizo no seguro?",
+              "A": "Oi, preciso abrir um sinistro"
             }
           }
         },
@@ -1085,15 +1085,15 @@
       "CRIAR": {
         "CONFIRA": {
           "PERGUNTAS": {
-            "QUANTO_CUSTA": "Quanto fica o seguro do meu carro?",
-            "SABADO": "Meu seguro cobre carro reserva?",
-            "PEDIDO": "Quero fazer o seguro do meu carro",
+            "QUANTO_CUSTA": "Quanto fica o seguro?",
+            "SABADO": "O que o meu seguro cobre?",
+            "PEDIDO": "Quero fazer um seguro",
             "DESCONTO": "Quanto fica, mais ou menos?",
-            "TROCAR": "Troquei de carro. Como mudo no seguro?",
+            "TROCAR": "Mudei de endereço. Como atualizo no seguro?",
             "COMO_RESPONDO": "A pessoa achou a cotação cara. Como respondo?",
             "PROXIMO_PASSO": "Mandei as opções da cotação e a pessoa sumiu. Qual o próximo passo?",
-            "RASCUNHO": "Escreva uma mensagem pedindo a CNH e o documento do carro",
-            "AJUDA": "Oi, bati o carro"
+            "RASCUNHO": "Escreva uma mensagem pedindo os documentos para a cotação",
+            "AJUDA": "Oi, preciso abrir um sinistro"
           }
         },
         "CONTE": {

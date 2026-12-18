@@ -68,6 +68,7 @@ onBeforeUnmount(() => teste.parar());
       :teste="teste"
       :nome="nome"
       :tipo="agente.agent_type"
+      :modelo="agente.contratado?.modelo || ''"
       :pode-mudar="podeMudar"
       :clipe="clipe"
       :agente-id="agente.id"

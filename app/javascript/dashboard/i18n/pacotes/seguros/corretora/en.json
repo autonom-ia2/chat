@@ -1035,16 +1035,16 @@
         "TESTE": {
           "CHIPS": {
             "SUPPORT": {
-              "A": "How much is insurance for my car?",
-              "B": "Does my policy include a rental car?"
+              "A": "How much is the insurance?",
+              "B": "How do I get a copy of my payment slip?"
             },
             "SDR": {
-              "A": "I want to get insurance for my car",
+              "A": "I want to get insurance",
               "B": "Roughly how much would it be?"
             },
             "RECEPTION": {
-              "B": "I changed cars. How do I update my policy?",
-              "A": "Hi, I had a car accident"
+              "B": "I moved. How do I update my policy?",
+              "A": "Hi, I need to file a claim"
             }
           }
         },
@@ -1085,15 +1085,15 @@
       "CRIAR": {
         "CONFIRA": {
           "PERGUNTAS": {
-            "QUANTO_CUSTA": "How much is insurance for my car?",
-            "SABADO": "Does my policy include a rental car?",
-            "PEDIDO": "I want to get insurance for my car",
+            "QUANTO_CUSTA": "How much is the insurance?",
+            "SABADO": "What does my policy cover?",
+            "PEDIDO": "I want to get insurance",
             "DESCONTO": "Roughly how much would it be?",
-            "TROCAR": "I changed cars. How do I update my policy?",
+            "TROCAR": "I moved. How do I update my policy?",
             "COMO_RESPONDO": "The person thought the quote was too expensive. How do I reply?",
             "PROXIMO_PASSO": "I sent the quote options and the person went quiet. What is the next step?",
-            "RASCUNHO": "Write a message asking for the driver's license and the car document",
-            "AJUDA": "Hi, I had a car accident"
+            "RASCUNHO": "Write a message asking for the documents for the quote",
+            "AJUDA": "Hi, I need to file a claim"
           }
         },
         "CONTE": {
