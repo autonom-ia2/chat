@@ -1,0 +1,12 @@
+en:
+  arquivo_do_privado:
+    download: "Download the file"
+    view: "Just view, don't download"
+    big: "Large file. It may take a while on mobile data; use Wi-Fi if you can."
+    where: "When it downloads, tap “Open” on the notice that shows up. To find it later: on iPhone, Files app › Downloads. On Android, Files or My Files app › Downloads."
+    help_title: "Tapped and nothing downloaded?"
+    help_menu: "Tap the three dots in the top right corner (⋯ or ⋮)."
+    help_browser: "Tap the option that opens in Safari, Chrome or your browser."
+    help_again: "On the page that opens, tap “Download the file” again."
+    gone_title: "This file is no longer here"
+    gone_hint: "The sender replaced or removed this file. Go back to the chat and ask for it again."

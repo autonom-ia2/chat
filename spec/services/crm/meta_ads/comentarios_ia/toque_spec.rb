@@ -231,14 +231,14 @@ RSpec.describe Crm::MetaAds::ComentariosIa::Toque do
       com_arquivo('guia.pdf', 'application/pdf')
 
       expect(textos).to eq(['Oi! Quer receber?', 'Aqui está o guia!'])
-      expect(enviadas.last.dig(:attachment, :payload, :buttons).first).to include(type: 'web_url', title: 'Abrir o arquivo')
+      expect(enviadas.last.dig(:attachment, :payload, :buttons).first).to include(type: 'web_url', title: 'Baixar o arquivo')
       expect(conversation.messages.outgoing.joins(:attachments)).to be_empty
     end
 
     it 'outro tipo, e o que a Meta recusar, vão num botão que abre o arquivo', :aggregate_failures do
       com_arquivo('tabela.xlsx', 'application/vnd.ms-excel')
       expect(textos).to eq(['Oi! Quer receber?', 'Aqui está o guia!'])
-      expect(enviadas.last.dig(:attachment, :payload, :buttons).first).to include(title: 'Abrir o arquivo')
+      expect(enviadas.last.dig(:attachment, :payload, :buttons).first).to include(title: 'Baixar o arquivo')
     end
 
     it 'a mensagem que faltou sai no próximo toque, sem repetir o arquivo', :aggregate_failures do

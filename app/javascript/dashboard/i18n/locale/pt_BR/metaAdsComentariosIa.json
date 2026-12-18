@@ -608,7 +608,7 @@
       "REMOVE": "Tirar",
       "ARRIVES_CHAT": "Aparece na conversa",
       "ARRIVES_BUTTON": "Abre por um botão",
-      "OPEN": "Abrir o arquivo",
+      "OPEN": "Baixar o arquivo",
       "TOO_BIG": "Este arquivo é grande demais. Escolha um de até {max} MB.",
       "NONE": "Se você prometeu um arquivo ou um link, coloque aqui.",
       "ONLY_TEXT": "Prometeu um arquivo ou um link? Ainda falta colocar.",

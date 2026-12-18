@@ -507,7 +507,7 @@ en:
       instagram_shared_post_content: 'Shared post'
       deleted: This message was deleted
       meta_ads_comment:
-        open_file: 'Open the file'
+        open_file: 'Download the file'
         see_profile: 'See the profile'
         unknown: "I couldn't check right now if you already follow our profile. Please try again in a moment."
         reply_to_get: 'To get it, just reply to this message.'
