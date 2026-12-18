@@ -286,21 +286,23 @@ describe Waha::Ligacoes::Ia::EventosDaVoz do
     end
 
     # #3673 — a única fala do cliente chega transcrita depois de a agente tomar a vez: não desfaz o encerrar, e a fala
-    # dele, que sai ao fechar (antes de a Ponte decidir como desligar), diz que a voz chegou. Desliga como despedida.
+    # dele diz que a voz chegou. Desliga como despedida. Com o backend trabalhando, ela sai na hora (#3988): pode ser o "sim"
+    # que a ferramenta pedida vai ler.
     it 'liguei errado, pode encerrar: a transcrição atrasada não desfaz o encerrar e a ligação não termina como sem som' do
+      eventos = []
       Sync do
         10.times { do_live('session.output_audio.delta', 'delta' => Base64.strict_encode64("\x00".b * 3200)) }
         do_live('session.delegation.created', 'offset_ms' => 900)
         agente_fala
         backend_pede_para_encerrar
-        do_live('session.input_transcript.delta', 'delta' => ' Liguei errado, pode encerrar', 'start_ms' => 200, 'end_ms' => 900)
+        conexao.a_ler << { 'type' => 'session.input_transcript.delta', 'delta' => ' Liguei errado, pode encerrar', 'start_ms' => 200,
+                           'end_ms' => 900 }
+        eventos = voz.ler
+        eventos.each { |evento| ponte.send(:tratar, *evento) }
       end
 
+      expect(eventos.assoc(:fala)).to include('cliente', 'Liguei errado, pode encerrar')
       expect(ponte.estado(:@encerrar)).to be(true)
-      expect(ponte.estado(:@cliente_falou)).to be_falsey
-
-      voz.fechar.each { |evento| ponte.send(:tratar, *evento) }
-
       expect(ponte.estado(:@cliente_falou)).to be(true)
     end
 
@@ -331,6 +333,77 @@ describe Waha::Ligacoes::Ia::EventosDaVoz do
     ponte.send(:tratar, :fala, 'cliente', 'Oi')
 
     expect(ponte.estado(:@cliente_falou)).to be(true)
+  end
+
+  # #3988: a pergunta que a emissão pede é a fala que começou depois da recusa, fora da espera do sistema.
+  it 'a fala transcrita da agente vai com a hora do primeiro pedaço dela e se ela esperava o sistema' do
+    gravadas = []
+    ligacao = Object.new
+    ligacao.define_singleton_method(:fala) { |*dados| gravadas << dados }
+    ponte.instance_variable_set(:@ligacao, ligacao)
+    ponte.define_singleton_method(:fora_do_laco) { |&bloco| bloco.call }
+
+    travel_to(Time.zone.at(1_000)) { ponte.send(:tratar, :falou, 'ab' * 960, 'item_1') }
+    ponte.send(:pendentes)['c1'] = Waha::Ligacoes::Ia::EsperaDaFerramenta::Pendente.new(tardia: false)
+    travel_to(Time.zone.at(1_005)) do
+      ponte.send(:tratar, :falou, 'ab' * 960, 'item_2')
+      ponte.send(:tratar, :falou, 'ab' * 960, 'item_1')
+    end
+    chega({ 'type' => 'response.output_audio_transcript.done', 'item_id' => 'item_1', 'transcript' => 'Está certo?' })
+    chega({ 'type' => 'response.output_audio_transcript.done', 'item_id' => 'item_2', 'transcript' => 'Só um instante' })
+    ponte.send(:tratar, :fala, 'cliente', 'Está')
+
+    expect(gravadas).to eq([['agente', 'Está certo?', 0, { fala: 'item_1', comecou: 1_000.0 }],
+                            ['agente', 'Só um instante', 0, { fala: 'item_2', comecou: 1_005.0, espera: true }],
+                            ['cliente', 'Está', 0, {}]])
+  end
+
+  # #3988: o "pode emitir" dito por cima da pergunta não responde a ela.
+  it 'a fala cortada pelo cliente vai marcada: antes da transcrição, junto dela; depois, na fala já gravada' do
+    gravadas = []
+    ligacao = Object.new
+    ligacao.define_singleton_method(:fala) { |*dados| gravadas << dados }
+    ligacao.define_singleton_method(:fala_cortada) { |id| gravadas << [:cortada, id] }
+    ponte.instance_variable_set(:@ligacao, ligacao)
+    ponte.define_singleton_method(:fora_do_laco) { |&bloco| bloco.call }
+    allow(voz).to receive(:interrompeu)
+
+    ponte.send(:tratar, :falou, 'ab' * 960, 'item_1')
+    chega({ 'type' => 'input_audio_buffer.speech_started' })
+    chega({ 'type' => 'response.output_audio_transcript.done', 'item_id' => 'item_1', 'transcript' => 'Está certo?' })
+    ponte.send(:tratar, :falou, 'ab' * 960, 'item_2')
+    chega({ 'type' => 'response.output_audio_transcript.done', 'item_id' => 'item_2', 'transcript' => 'Usei o dia 20.' })
+    chega({ 'type' => 'input_audio_buffer.speech_started' })
+
+    expect(gravadas.first.last).to include(fala: 'item_1', cortada: true)
+    expect(gravadas.second.last).not_to have_key(:cortada)
+    expect(gravadas.last).to eq([:cortada, 'item_2'])
+
+    # Duas falas na fila: a que tocava e a que vinha depois, já transcrita. O corte descarta as duas.
+    ponte.send(:tratar, :falou, 'ab' * 960, 'item_3')
+    ponte.send(:tratar, :falou, 'ab' * 960, 'item_4')
+    chega({ 'type' => 'response.output_audio_transcript.done', 'item_id' => 'item_4', 'transcript' => 'Está certo?' })
+    chega({ 'type' => 'input_audio_buffer.speech_started' })
+    chega({ 'type' => 'response.output_audio_transcript.done', 'item_id' => 'item_3', 'transcript' => 'Usei o dia 20.' })
+    expect(gravadas[-2]).to eq([:cortada, 'item_4'])
+    expect(gravadas.last.last).to include(fala: 'item_3', cortada: true)
+
+    # A que já tocou inteira, com a transcrição atrasada, não é cortada pelo "sim" do cliente.
+    ponte.send(:tratar, :falou, 'ab' * 960, 'item_5')
+    ponte.estado(:@saida).quadro
+    chega({ 'type' => 'input_audio_buffer.speech_started' })
+    chega({ 'type' => 'response.output_audio_transcript.done', 'item_id' => 'item_5', 'transcript' => 'Está certo?' })
+    expect(gravadas.last.last).not_to have_key(:cortada)
+  end
+
+  it 'o corte que o Live conta depois de gravada a fala vai para a fala gravada' do
+    ligacao = instance_double(Waha::Ligacoes::Ia::Ligacao, fala_cortada: nil)
+    ponte.instance_variable_set(:@ligacao, ligacao)
+    ponte.define_singleton_method(:fora_do_laco) { |&bloco| bloco.call }
+
+    ponte.send(:tratar, :cortou, 'live-3')
+
+    expect(ligacao).to have_received(:fala_cortada).with('live-3')
   end
 
   it 'a detecção de voz ouviu o cliente: a ponte guarda que ele falou, mesmo sem transcrição' do

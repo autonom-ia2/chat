@@ -2,10 +2,10 @@
 # daqui fora do laço de eventos, numa thread (as conexões do ActiveRecord são por thread). Nada aqui fala com a OpenAI.
 class Waha::Ligacoes::Ia::Ligacao
   include Waha::Ligacoes::Ia::Ligacao::NoMeio
+  include Waha::Ligacoes::Ia::Ligacao::FalasAoVivo
 
   Sessao = Autonomia::Agents::Voz::Sessao
   FEATURE = 'agente_voz'.freeze
-  FALAS = 'falas_ao_vivo'.freeze
   # A ponte chegou ao fim da ligação (#3606): sem esta marca no registro encerrado, a ponte morreu antes (SemPonte).
   PONTE_FIM = 'ponte_fim'.freeze
   # Até quando a Ponte ainda espera as ferramentas no fim (#3642 A1); a margem cobre a gravação.
@@ -122,19 +122,6 @@ class Waha::Ligacoes::Ia::Ligacao
   # Atender, o endereço do áudio, se o motor ainda tem a ligação e desligar são do Waha::Ligacoes::Ia::Atendimento (WAHA ou
   # porta oficial). `nao_falou`: atendeu no registro, mas o áudio não abriu, e a ligação fecha como não atendida.
   delegate :atender, :endereco_do_audio, :em_curso_no_motor?, :desligar, :nao_falou, to: :atendimento
-
-  # O que o cliente e a agente disseram, para o cartão "ao vivo" da ligação (contrato §5). Não vira nota na conversa.
-  def fala(lado, texto, segundos)
-    texto = texto.to_s.squish
-    return if texto.empty?
-
-    @call.with_lock do
-      falas = Array(@call.meta.to_h[FALAS]) + [{ 'lado' => lado, 'texto' => texto, 't' => segundos }]
-      @call.update!(meta: (@call.meta || {}).merge(FALAS => falas))
-    end
-    @call.broadcast_voice_call_event('fala', streams: Crm::Access::CallStreams.do_conteudo(@call.conversation),
-                                             lado: lado, texto: texto, t: segundos)
-  end
 
   # As mensagens que o cliente mandou desde a última olhada, ainda sem ler: uma consulta pelo índice da conversa. Junto,
   # o que delas vai ser aberto agora (Voz::ChegouNaLigacao.a_abrir): a Ponte avisa a voz antes da leitura, que pode

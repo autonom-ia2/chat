@@ -70,11 +70,14 @@ class Autonomia::Agents::Tools::Native::LerEditalGarantia < Autonomia::Agents::T
        { 'name' => 'inicio_do_contrato', 'type' => 'string', 'required' => false,
          'description' => 'AAAA-MM-DD. Só quando o cliente disse ou corrigiu essa data, ou quando ele não sabe e você supõe a data ' \
                           'escrita no documento ou hoje (4.4): chame de novo com ela, e a conta da data final é refeita. A suposta vai ' \
-                          'em supostos na cotação. O documento não é lido outra vez. Senão, null.' },
+                          'em supostos na cotação com o nome inicio. O documento não é lido outra vez. Senão, null.' },
        { 'name' => 'fim_do_contrato', 'type' => 'string', 'required' => false,
          'description' => 'AAAA-MM-DD. O mesmo, quando o cliente disse até quando o contrato vale. Senão, null.' },
        { 'name' => 'entrega_da_proposta', 'type' => 'string', 'required' => false,
-         'description' => 'AAAA-MM-DD. O mesmo, para a data da entrega da proposta na licitação. Senão, null.' }]
+         'description' => 'AAAA-MM-DD. O mesmo, para a data da entrega da proposta na licitação. Senão, null.' },
+       { 'name' => 'data_do_documento', 'type' => 'string', 'required' => false,
+         'description' => 'AAAA-MM-DD. A data do documento que o cliente confirmou depois de a leitura avisar que não a achou no ' \
+                          'texto, quando chamar a leitura de novo por outro motivo. Senão, null.' }]
     end
   end
 
@@ -102,7 +105,7 @@ class Autonomia::Agents::Tools::Native::LerEditalGarantia < Autonomia::Agents::T
 
   def com_a_data_final(lido)
     Edital::Prazo.new(lido, inicio: params['inicio_do_contrato'], fim: params['fim_do_contrato'],
-                            entrega: params['entrega_da_proposta']).dados
+                            entrega: params['entrega_da_proposta'], documento: params['data_do_documento']).dados
   end
 
   def da_compra(compra)

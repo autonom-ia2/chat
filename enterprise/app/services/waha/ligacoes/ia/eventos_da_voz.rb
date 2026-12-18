@@ -8,10 +8,11 @@
 module Waha::Ligacoes::Ia::EventosDaVoz
   include Waha::Ligacoes::Ia::EsperaDaFerramenta
   include Waha::Ligacoes::Ia::EsperaDoApoio
+  include Waha::Ligacoes::Ia::InicioDasFalas
 
   # Os eventos do motor de voz; cada um é tratado pelo método de mesmo nome. Os do backend (delegou, apoio_voltou,
   # apoio_falhou) só o GPT-Live manda (EsperaDoApoio).
-  EVENTOS = %i[falou fala custo comecou_a_falar parou_de_falar respondeu errou sem_credito delegou apoio_voltou
+  EVENTOS = %i[falou fala cortou custo comecou_a_falar parou_de_falar respondeu errou sem_credito delegou apoio_voltou
                apoio_falhou].freeze
   SEM_CORTAR = :sem_cortar
   SILENCIO = 10
@@ -64,6 +65,7 @@ module Waha::Ligacoes::Ia::EventosDaVoz
   def falou(pcm, fala)
     @falou_na_resposta = true
     @agente_agiu_em = relogio
+    guardar_o_inicio(fala)
     @saida.acrescentar(pcm, fala)
   end
 
@@ -101,7 +103,12 @@ module Waha::Ligacoes::Ia::EventosDaVoz
     @perguntou_do_silencio = false
     @despedir = false
     @encerrar = false
-    para_a_voz { |voz| voz.interrompeu(*@saida.interromper) } if interrompe
+    return unless interrompe
+
+    descartadas = @saida.falas_na_fila
+    cortada = @saida.interromper
+    marcar_cortadas(descartadas)
+    para_a_voz { |voz| voz.interrompeu(*cortada) }
   end
 
   def respondeu(resposta)
@@ -185,12 +192,15 @@ module Waha::Ligacoes::Ia::EventosDaVoz
 
   # A fala transcrita do cliente também prova que a voz dele chegou (#3673): no GPT-Live, o pedaço que chega depois de a
   # agente tomar a vez não vira `comecou_a_falar`, para não desfazer o encerrar, mas a fala sai antes do fim da ligação.
-  def fala(lado, texto)
+  # `id`: o da fala da agente, o mesmo dos pedaços dela (`falou`).
+  # `tempo`: o fim da fala no relógio da sessão, quando o motor tem um (`fim_ms`, no Live).
+  def fala(lado, texto, id = nil, tempo = nil)
     return if texto.blank?
 
     @cliente_falou = true if lado == 'cliente'
     segundos = segundos_de_ligacao
-    fora_do_laco { @ligacao.fala(lado, texto, segundos) }
+    inicio = (inicio_das_falas.delete(id) if id).to_h.merge(tempo.to_h)
+    fora_do_laco { @ligacao.fala(lado, texto, segundos, inicio) }
   end
 
   def custo(modelo, usage)

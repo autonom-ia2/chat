@@ -5,8 +5,9 @@ require 'rails_helper'
 describe Waha::Ligacoes::Ia::MotorDeVoz do
   let(:conexao) { instance_double(Waha::Ligacoes::Ia::Conexao, enviar_json: nil, fechar: nil) }
   let(:conhecidos) { Waha::Ligacoes::Ia::EventosDaVoz::EVENTOS }
-  # A delegação ao backend das ferramentas é só do GPT-Live (#3759): a Realtime chama as ferramentas ela mesma.
-  let(:so_do_live) { %i[delegou apoio_voltou apoio_falhou] }
+  # A delegação ao backend das ferramentas é só do GPT-Live (#3759): a Realtime chama as ferramentas ela mesma. O corte que chega
+  # depois de gravada a fala também (#3988): na Realtime, o corte é marcado na hora em que o cliente fala.
+  let(:so_do_live) { %i[delegou apoio_voltou apoio_falhou cortou] }
   let(:audio) { Base64.strict_encode64(([2000] * 1600).pack('s<*')) }
   let(:silencio) { Base64.strict_encode64("\x00".b * 3200) }
   let(:chamada) { { 'type' => 'function_call', 'name' => 'consultar_base', 'arguments' => '{}', 'call_id' => 'c1' } }
@@ -56,7 +57,10 @@ describe Waha::Ligacoes::Ia::MotorDeVoz do
       { 'type' => 'error', 'error' => { 'code' => 'invalid_event' } }
     ]
     chegam = antes + silencios + depois
-    allow(conexao).to receive(:ler).and_return(*chegam, { 'type' => 'session.input_transcript.delta', 'delta' => ' Tchau' })
+    # A entrada anda 1 s antes da voz dela: o "Tchau" por cima do fim da fala já gravada corta (`:cortou`).
+    voz.enviar_audio("\x00".b * 32_000)
+    tchau = { 'type' => 'session.input_transcript.delta', 'delta' => ' Tchau', 'start_ms' => 900, 'end_ms' => 1_100 }
+    allow(conexao).to receive(:ler).and_return(*chegam, tchau)
 
     emitidos = Array.new(chegam.size + 1) { voz.ler }.flatten(1) + voz.fechar
 

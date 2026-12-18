@@ -4,7 +4,8 @@ module Autonomia::Agents::Tools::Native::SeguroGarantia::SupostosNaEmissao
   private
 
   # A garantia que já saiu e a cotação vencida respondem antes (`Emissao`). Recusado, só vale a resposta do cliente à pergunta: por
-  # texto, uma mensagem dele depois da que o agente mandou; na ligação, uma fala nova dele (`SimDoCliente#respondeu_depois_de?`).
+  # texto, uma mensagem dele depois da que o agente mandou; na ligação, uma fala dele depois da pergunta que a agente começou depois da
+  # recusa (`SimDoCliente#respondeu_depois_de?`).
   def supostos_abertos
     supostos = cotacao.cotacao.dig('garantia', 'supostos').to_h
     return if supostos.empty? || cotacao.vencida? || ja_saiu? || confirmados?
@@ -14,8 +15,16 @@ module Autonomia::Agents::Tools::Native::SeguroGarantia::SupostosNaEmissao
             format(self.class::TEXTO_SUPOSTOS, supostos: supostos.map { |campo, valor| "#{campo}: #{valor}" }.join('; ')))
   end
 
-  def confirmados?
-    params['supostos_confirmados'] == true && perguntados.present? && sim.respondeu_depois_de?(perguntados)
+  def confirmados?(marco = perguntados)
+    params['supostos_confirmados'] == true && marco.present? && sim.respondeu_depois_de?(marco)
+  end
+
+  # Conferido de novo antes e depois da proposta (`Emissao#ainda_quer?`): o canal pode recusar um bloco da pergunta só depois do "sim".
+  # O marco é relido do banco: a recusa (SimDoCliente.recusa_do_canal) pode ter chegado depois de a cotação ser lida.
+  def supostos_caiu?
+    return false if cotacao.cotacao.dig('garantia', 'supostos').blank?
+
+    !confirmados?(cotacao.class.where(id: cotacao.id).pick(:cotacao).to_h['supostos_perguntados'])
   end
 
   # Por texto, a pergunta já saiu e a resposta ainda vem: um marco novo, depois dela, recusaria o "sim" seguinte. Com a resposta já

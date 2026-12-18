@@ -20,6 +20,7 @@ class Waha::Ligacoes::Ia::MotorDeVoz::FalaContinua
     @cauda_ms = cauda_ms
     @colchao = colchao_ms * Audio::MOTOR * 2 / 1000
     @numero = 0
+    @parte = 0
     @falando = false
     @quieto = 0
     @anterior = ''.b
@@ -27,6 +28,21 @@ class Waha::Ligacoes::Ia::MotorDeVoz::FalaContinua
 
   def falando?
     @falando
+  end
+
+  # O id da fala, o mesmo nos pedaços e na transcrição dela (#3988). A resposta do backend emendada na fala de antes, sem a pausa
+  # que a termina, é outra parte, com outro id: o que veio depois da resposta é dito sabendo dela (`partir`).
+  def id
+    @parte.zero? ? "live-#{@numero}" : "live-#{@numero}.#{@parte}"
+  end
+
+  def partir
+    @parte += 1
+  end
+
+  # Há quanto tempo, dentro da fala, a voz parou: o fim dela no relógio da sessão é o agora menos isso.
+  def quieto_ms
+    @quieto
   end
 
   # Um pedaço da saída, PCM 16 kHz. Devolve [o que tocar (ou nil), :comecou | :terminou | nil].
@@ -46,6 +62,7 @@ class Waha::Ligacoes::Ia::MotorDeVoz::FalaContinua
 
     @falando = true
     @numero += 1
+    @parte = 0
     inicio = colchao + pcm
     @anterior = ''.b
     [inicio, :comecou]

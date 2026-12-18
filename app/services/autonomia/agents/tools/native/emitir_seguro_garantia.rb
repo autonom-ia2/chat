@@ -121,7 +121,8 @@ class Autonomia::Agents::Tools::Native::EmitirSeguroGarantia < Autonomia::Agents
   def minuta_saindo(saindo)
     return minuta_falhou if saindo.created_at < ESPERA_DA_MINUTA.ago
 
-    cotacao.update!(cotacao: cotacao.cotacao.merge('sim_depois_de' => sim.ultima_mensagem))
+    # Relida sob o lock: a recusa do canal gravada no marco dos supostos (SimDoCliente.recusa_do_canal) não se perde.
+    cotacao.with_lock { cotacao.update!(cotacao: cotacao.cotacao.merge('sim_depois_de' => sim.ultima_mensagem)) }
     recusar('minuta_nao_entregue', TEXTO_SEM_MINUTA)
   end
 
@@ -147,12 +148,12 @@ class Autonomia::Agents::Tools::Native::EmitirSeguroGarantia < Autonomia::Agents
 
   def emitir
     SeguroGarantia::Emissao.new(cotacao: cotacao, cliente: cliente)
-                           .emitir(parcelas: parcelas, email: email, aceite: aceite, ainda_quer: -> { !equipe_assumiu? && !sim.mensagem_nova? })
+                           .emitir(parcelas: parcelas, email: email, aceite: aceite,
+                                   ainda_quer: -> { !equipe_assumiu? && !sim.mensagem_nova? && !supostos_caiu? })
   end
 
-  def interrompida
-    equipe_assumiu? ? com_a_equipe : cliente_escreveu
-  end
+  # Com a pergunta dos supostos que deixou de valer no meio (o canal recusou um bloco dela depois), a pergunta volta.
+  def interrompida = equipe_assumiu? ? com_a_equipe : (supostos_abertos || cliente_escreveu)
 
   # Alguém da equipe pode ter entrado na conversa enquanto o modelo respondia, ou no minuto que a proposta leva.
   def equipe_assumiu?

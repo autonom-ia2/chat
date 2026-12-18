@@ -500,6 +500,27 @@ RSpec.describe Autonomia::Agents::Tools::Native::LerEditalGarantia do
       expect(ler(fim_do_contrato: '2026-12-31')).not_to have_key('observacao')
     end
 
+    it 'a data do documento fora do texto: na conta da assinatura, o início responde; fora dela, vai direto para a cotação', :aggregate_failures do
+      na_conta = format(described_class::Edital::AvisosDoPrazo::DATA_A_CONFIRMAR, data: 'a data do documento (2026-03-15)')
+      fora = format(described_class::Edital::AvisosDoPrazo::DATA_DA_COTACAO, data: '2026-03-15')
+      da_ordem = contrato['prazo_do_contrato'].merge('conta_de' => 'ordem_de_servico')
+
+      expect(ler_o_contrato(contrato.merge('data_do_documento' => '2026-03-15'))['observacao']).to include(na_conta)
+      expect(ler(inicio_do_contrato: '2026-03-15')['observacao'].to_s).not_to include(na_conta)
+      resposta = ler_o_contrato(contrato.merge('data_do_documento' => '2026-03-15', 'prazo_do_contrato' => da_ordem))
+      expect(resposta['observacao']).to include(fora)
+      expect(resposta['observacao']).not_to include(na_conta)
+    end
+
+    it 'a data do documento confirmada para a cotação não volta como aviso na chamada seguinte da leitura', :aggregate_failures do
+      fora = format(described_class::Edital::AvisosDoPrazo::DATA_DA_COTACAO, data: '2026-03-15')
+      da_ordem = contrato['prazo_do_contrato'].merge('conta_de' => 'ordem_de_servico')
+      ler_o_contrato(contrato.merge('data_do_documento' => '2026-03-15', 'prazo_do_contrato' => da_ordem))
+
+      expect(ler(fim_do_contrato: '2027-03-15')['observacao'].to_s).to include(fora)
+      expect(ler(fim_do_contrato: '2027-03-15', data_do_documento: '2026-03-16')['observacao'].to_s).not_to include(fora)
+    end
+
     it 'em partes que discordam do prazo do contrato: a conta usa o mais longo, e o cliente fica sabendo', :aggregate_failures do
       stub_const("#{described_class::Edital::Leitura}::PARTE", 100)
       longo = contrato['prazo_do_contrato'].merge('quantidade' => 18)

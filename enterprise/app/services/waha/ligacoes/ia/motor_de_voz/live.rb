@@ -33,6 +33,8 @@ require 'async'
 #
 # O uso: o Live cobra por segundo de sessão (UsoDoLive); o backend, por token (ApoioDoLive).
 class Waha::Ligacoes::Ia::MotorDeVoz::Live
+  include Waha::Ligacoes::Ia::MotorDeVoz::FalasDoLive
+
   Sessao = Autonomia::Agents::Voz::SessaoLive
   FalaContinua = Waha::Ligacoes::Ia::MotorDeVoz::FalaContinua
   ApoioDoLive = Waha::Ligacoes::Ia::MotorDeVoz::ApoioDoLive
@@ -95,6 +97,7 @@ class Waha::Ligacoes::Ia::MotorDeVoz::Live
   # O áudio do cliente, PCM 16 kHz como vem do motor WAHA (a taxa da sessão: nada é reamostrado).
   def enviar_audio(pcm)
     @entrada_da_ponte = true
+    contar_a_entrada(pcm)
     @conexao.enviar_json(Sessao.audio(@saudando ? "\x00".b * pcm.bytesize : pcm))
   end
 
@@ -166,6 +169,7 @@ class Waha::Ligacoes::Ia::MotorDeVoz::Live
     Async::Task.current?&.async do
       until @entrada_da_ponte
         @conexao.enviar_json(Sessao.audio(Sessao::MUDO))
+        contar_a_entrada(Sessao::MUDO)
         sleep 0.1
       end
     rescue Waha::Ligacoes::Ia::Conexao::Fechada, IOError, SystemCallError
@@ -178,9 +182,10 @@ class Waha::Ligacoes::Ia::MotorDeVoz::Live
     return [] if @saudando
 
     pcm, marco = @fala.passar(pcm)
+    marcar_a_voz(pcm)
     @tempo.agente_falou if marco == :comecou
     eventos = marco == :comecou ? cliente_calou + fala_do_cliente : []
-    eventos << [:falou, pcm, "live-#{@fala.numero}"] if pcm
+    eventos << [:falou, pcm, @fala.id] if pcm
     marco == :terminou ? eventos + fala_terminou : eventos
   end
 
@@ -198,8 +203,14 @@ class Waha::Ligacoes::Ia::MotorDeVoz::Live
   end
 
   def texto_do_cliente(evento)
+    cliente_por_cima(evento) + vez_do_cliente(evento)
+  end
+
+  def vez_do_cliente(evento)
     @do_cliente << evento['delta'].to_s
-    return [] if @tempo.atrasada?(evento['end_ms'])
+    @fim_do_cliente = [@fim_do_cliente.to_i, evento['end_ms']].max if evento['end_ms'].is_a?(Numeric)
+    # O atrasado com o backend trabalhando vai gravado já: pode ser o "sim" que a ferramenta pedida vai ler (#3988).
+    return @apoio.ocupado? ? fala_do_cliente : [] if @tempo.atrasada?(evento['end_ms'])
 
     @despedida = nil
     return [[:comecou_a_falar, SEM_CORTAR], [:parou_de_falar]] if @fala.falando? || @apoio.ocupado?
@@ -224,31 +235,21 @@ class Waha::Ligacoes::Ia::MotorDeVoz::Live
     [[:parou_de_falar]]
   end
 
-  def fala_do_cliente
-    fala_inteira('cliente', @do_cliente)
-  end
-
-  def fala_da_agente
-    fala_inteira('agente', @da_agente)
-  end
-
-  def fala_inteira(lado, texto)
-    return [] if texto.blank?
-
-    dita = texto.squish
-    texto.clear
-    [[:fala, lado, dita]]
-  end
-
   # O id da delegação (#3848): cada uma tem a sua, e as respostas do backend vêm com ele (`delegation_id`).
   def delegou(evento)
     @tempo.agente_delegou(evento['offset_ms'])
     @apoio.delegou
-    cliente_calou + [[:delegou, evento.dig('delegation', 'id')]]
+    cliente_calou + fala_do_cliente + [[:delegou, evento.dig('delegation', 'id')]]
   end
 
+  # A resposta final do backend, no meio de uma fala, fecha o que já foi dito e parte a fala (FalaContinua#partir).
   def do_apoio(evento)
-    @apoio.chegou(evento['event'].to_h, evento['delegation_id'])
+    eventos = @apoio.chegou(evento['event'].to_h, evento['delegation_id'])
+    return eventos unless eventos.assoc(:apoio_voltou) && @fala.falando?
+
+    dita = fala_da_agente
+    @fala.partir
+    eventos + dita
   end
 
   def errou(evento)

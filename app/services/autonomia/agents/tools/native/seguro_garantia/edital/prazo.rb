@@ -21,16 +21,22 @@ class Autonomia::Agents::Tools::Native::SeguroGarantia::Edital::Prazo
   # O fim lido antes do início: somar o tempo a mais esconderia o erro, e a garantia sairia curta.
   FIM_ANTES_DO_INICIO = 'até quando o contrato vale: o fim que achei (%<fim>s) vem antes do início (%<inicio>s)'.freeze
   # O aviso da leitura -> a data do cliente que o responde. O fim tem regra própria (`respondido?`).
-  RESPONDEM = { 'prazo_do_contrato' => 'fim', 'inicio' => 'inicio', 'data_do_documento' => 'inicio', 'entrega_ate' => 'entrega' }.freeze
+  RESPONDEM = { 'prazo_do_contrato' => 'fim', 'inicio' => 'inicio', 'data_do_documento' => 'inicio', 'entrega_ate' => 'entrega',
+                'data_da_cotacao' => 'documento' }.freeze
 
-  def initialize(lido, inicio: nil, fim: nil, entrega: nil)
+  def initialize(lido, inicio: nil, fim: nil, entrega: nil, documento: nil)
     @lido = lido
-    @do_cliente = { 'inicio' => dia(inicio), 'fim' => dia(fim), 'entrega' => dia(entrega) }
+    @do_cliente = { 'inicio' => dia(inicio), 'fim' => dia(fim), 'entrega' => dia(entrega), 'documento' => dia(documento) }
   end
 
   def dados
     garantias = @lido['garantias'].to_a.map { |garantia| garantia.merge(cobre_o_contrato(garantia, da_garantia(garantia))) }
     { 'observacao' => observacao }.compact.merge(@lido.except('a_confirmar', 'observacao'), 'garantias' => garantias)
+  end
+
+  # A data do documento é o começo do contrato: o assinado, com o prazo contado da assinatura.
+  def self.da_assinatura?(lido)
+    lido['tipo'] == 'contrato' && lido['prazo_do_contrato'].to_h['conta_de'] == 'assinatura'
   end
 
   # Mês e ano acabam no dia de mesmo número do começo ou, sem ele no mês, no seguinte (Código Civil, art. 132, § 3º).
@@ -59,7 +65,7 @@ class Autonomia::Agents::Tools::Native::SeguroGarantia::Edital::Prazo
   def respondido?(campo)
     return @do_cliente['fim'].present? || (@do_cliente['inicio'].present? && do_prazo.present?) if campo == 'fim'
 
-    @do_cliente[RESPONDEM.fetch(campo)].present?
+    RESPONDEM.key?(campo) && @do_cliente[RESPONDEM[campo]].present?
   end
 
   # Com prazos do contrato que não se comparam, só o fim que o cliente disser mostra se a garantia cobre o contrato.
@@ -165,7 +171,7 @@ class Autonomia::Agents::Tools::Native::SeguroGarantia::Edital::Prazo
 
   # A data do contrato assinado, quando o prazo conta da assinatura.
   def assinatura
-    dia(@lido['data_do_documento']) if @lido['tipo'] == 'contrato' && @lido['prazo_do_contrato'].to_h['conta_de'] == 'assinatura'
+    dia(@lido['data_do_documento']) if self.class.da_assinatura?(@lido)
   end
 
   # Com a data de partida, a conta só não sai pelo prazo: dia útil, por exemplo.

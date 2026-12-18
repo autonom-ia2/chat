@@ -39,6 +39,11 @@ class Waha::Ligacoes::Ia::Saida
     pedaco + ("\x00".b * (Audio::QUADRO - pedaco.bytesize))
   end
 
+  # As falas na fila, que um corte descarta.
+  def falas_na_fila
+    @trechos.filter_map(&:first).uniq
+  end
+
   def tocando?
     @trechos.any?
   end
