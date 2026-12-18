@@ -145,8 +145,14 @@ class Autonomia::Agents::Tools::Native::SeguroGarantia::Edital::Conferencia
 
   def citado(item)
     arquivo, pagina = @texto.onde(item)
-    { 'trecho' => item['trecho'].to_s.squish.first(MAX_TRECHO), 'pagina' => pagina || item['pagina'],
-      'arquivo' => (arquivo || @arquivos[item['arquivo'].to_i - 1])&.nome }
+    arquivo ||= @arquivos[item['arquivo'].to_i - 1]
+    { 'trecho' => item['trecho'].to_s.squish.first(MAX_TRECHO), 'pagina' => sem_paginas?(arquivo) ? nil : pagina || item['pagina'],
+      'arquivo' => arquivo&.nome }
+  end
+
+  # O Word não tem página no arquivo (#3991): a parte em que a frase está não é a página que o cliente vê.
+  def sem_paginas?(arquivo)
+    arquivo.respond_to?(:sem_paginas?) && arquivo.sem_paginas?
   end
 
   # O prazo em número, com a página em que ele está, conferido quando a frase está no documento e traz esse número. A conta da data final
@@ -154,8 +160,8 @@ class Autonomia::Agents::Tools::Native::SeguroGarantia::Edital::Conferencia
   def prazo_lido(item)
     return if item.nil?
 
-    pagina = @texto.onde(item)&.last
-    item.merge('trecho' => item['trecho'].to_s.squish.first(MAX_TRECHO), 'pagina' => pagina,
+    arquivo, pagina = @texto.onde(item)
+    item.merge('trecho' => item['trecho'].to_s.squish.first(MAX_TRECHO), 'pagina' => (pagina unless sem_paginas?(arquivo)),
                'conferido' => !pagina.nil? && @texto.quantidade?(item)).compact
   end
 

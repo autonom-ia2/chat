@@ -52,10 +52,60 @@ RSpec.describe Autonomia::Agents::Tools::Native::LerEditalGarantia do
     end.render
   end
 
-  def cliente_manda(conteudo, nome: 'edital.pdf')
+  def cliente_manda(conteudo, nome: 'edital.pdf', tipo: 'application/pdf')
     mensagem = create(:message, account: account, inbox: conversa.inbox, conversation: conversa, message_type: :incoming)
-    arquivo = Rack::Test::UploadedFile.new(StringIO.new(conteudo), 'application/pdf', original_filename: nome)
+    arquivo = Rack::Test::UploadedFile.new(StringIO.new(conteudo), tipo, original_filename: nome)
     mensagem.attachments.create!(account: account, file_type: :file, file: arquivo)
+  end
+
+  # Um .docx de verdade: o zip com o word/document.xml, um parágrafo por texto.
+  def word(*paragrafos)
+    corpo = paragrafos.map { |texto| "<w:p><w:r><w:t>#{texto}</w:t></w:r></w:p>" }.join
+    xml = '<?xml version="1.0" encoding="UTF-8"?><w:document xmlns:w="http://schemas.openxmlformats.org/wordprocessingml/2006/main">' \
+          "<w:body>#{corpo}</w:body></w:document>"
+    Zip::OutputStream.write_buffer do |saida|
+      saida.put_next_entry('word/document.xml')
+      saida.write(xml)
+    end.string
+  end
+
+  describe 'o Word que o cliente mandou (#3991)' do
+    let(:docx) { 'application/vnd.openxmlformats-officedocument.wordprocessingml.document' }
+
+    it 'lê inteiro e confere a frase, sem dizer uma página que o Word não tem', :aggregate_failures do
+      anexo = cliente_manda(word(capa, frase), nome: 'edital.docx', tipo: docx)
+
+      lido_do_word = ler
+
+      expect(lido_do_word['garantias'].sole).to include('conferido' => true, 'arquivo' => 'edital.docx', 'valor_da_garantia' => 2400.01)
+      expect(lido_do_word['garantias'].sole).not_to have_key('pagina')
+      expect(lido_do_word).to include('arquivo_lido' => 'edital.docx')
+      expect(anexo.reload.meta[described_class::CHAVE]).to be_a(String)
+      expect(modelo).to have_received(:create).once do |pedido|
+        expect(pedido[:input].sole[:content].sole[:text]).to include('[[arquivo 1, página 1]]', frase)
+      end
+    end
+
+    it 'o Word que chega como "arquivo qualquer" também é lido' do
+      cliente_manda(word(capa, frase), nome: 'contrato.docx', tipo: 'application/octet-stream')
+
+      expect(ler).to include('arquivo_lido' => 'contrato.docx')
+    end
+
+    it 'o Word quebrado ou sem texto pede só as páginas, sem gastar leitura', :aggregate_failures do
+      cliente_manda('isto não é um Word', nome: 'edital.docx', tipo: docx)
+      expect(ler).to include(described_class::TEXTO_ILEGIVEL)
+
+      cliente_manda(word(''), nome: 'scan.docx', tipo: docx)
+      expect(ler).to include(described_class::TEXTO_ILEGIVEL)
+      expect(modelo).not_to have_received(:create)
+    end
+
+    it 'o Word antigo (.doc) não é escolhido: a ferramenta diz que não há documento' do
+      cliente_manda("\xD0\xCF\x11\xE0".b, nome: 'edital.doc', tipo: 'application/msword')
+
+      expect(ler).to include(described_class::TEXTO_NAO_VEIO)
+    end
   end
 
   describe 'o PDF que o cliente mandou' do

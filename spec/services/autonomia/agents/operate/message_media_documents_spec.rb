@@ -13,6 +13,7 @@ RSpec.describe Autonomia::Agents::Operate::MessageMedia do
                                      status: :active, enabled: true, instruction: 'Atenda.')
   end
   let(:processor) { Autonomia::Agents::Knowledge::Processors::Pdf }
+  let(:avisos) { Autonomia::Agents::Operate::FormatosDaConversa::AVISOS }
 
   def message_with(file_type:, path: Rails.root.join('spec/assets/sample.pdf'), content_type: 'application/pdf')
     message = create(:message, account: account, conversation: conversation, inbox: inbox)
@@ -54,23 +55,27 @@ RSpec.describe Autonomia::Agents::Operate::MessageMedia do
     expect(result).not_to be_empty
   end
 
-  it 'ignores a non-PDF attachment, because file_type :file is generic' do
-    # Arrange — o Chatwoot marca planilha, zip e PDF todos como `file`; quem decide é o content-type
+  it 'does not read a format it cannot open, and tells the agent what to ask for (#3991)', :aggregate_failures do
+    # Arrange — o Chatwoot marca planilha, zip e PDF todos como `file`; quem decide é o formato do blob
     message = message_with(file_type: :file, path: Rails.root.join('spec/assets/sample.png'),
                            content_type: 'image/png')
 
-    # Act / Assert
-    expect(extract_for(message).documents).to be_empty
+    # Act
+    doc = extract_for(message).documents.sole
+
+    # Assert
+    expect(doc).to include(name: 'sample.png', aviso: true, text: avisos[:formato])
+    expect(doc[:text]).to include('PDF', '.docx')
   end
 
-  it 'refuses an oversized PDF before downloading the blob' do
+  it 'refuses an oversized PDF before downloading the blob, and says so to the agent' do
     # Arrange
     stub_const('Autonomia::Agents::Config::MAX_DOCUMENT_BYTES', 1)
     message = message_with(file_type: :file)
 
     # Act / Assert — o processor nem chega a ser construído
     expect(processor).not_to receive(:new)
-    expect(extract_for(message).documents).to be_empty
+    expect(extract_for(message).documents.sole).to include(aviso: true, text: avisos[:grande])
   end
 
   it 'keeps the turn alive when the PDF cannot be read' do
@@ -83,9 +88,9 @@ RSpec.describe Autonomia::Agents::Operate::MessageMedia do
     # Act
     result = extract_for(message)
 
-    # Assert
-    expect(result.documents).to be_empty
-    expect(result).to be_empty
+    # Assert — sem o erro técnico: o aviso diz o caminho
+    expect(result.documents.sole).to include(name: 'sample.pdf', aviso: true, text: avisos[:nao_abriu])
+    expect(result.documents.sole[:text]).not_to include('pdf_parse_failed')
   end
 
   it 'normalises the text, because a decomposed accent breaks every field search' do
@@ -119,14 +124,13 @@ RSpec.describe Autonomia::Agents::Operate::MessageMedia do
     expect(processor).to have_received(:new).with(anything, ocr: false)
   end
 
-  it 'gives up on a scanned PDF instead of holding the turn' do
-    # Arrange — sem camada de texto e sem OCR, a extração volta vazia. O agente pede os dados,
-    # que é exatamente o que ele fazia antes de existir leitura de PDF: zero regressão.
+  it 'gives up on a scanned PDF instead of holding the turn, and the agent asks for a photo' do
+    # Arrange — sem camada de texto e sem OCR, a extração volta vazia. O agente pede uma foto, que ele vê.
     allow(processor).to receive(:new).and_return(instance_double(processor, extract: '   '))
     message = message_with(file_type: :file)
 
     # Act / Assert
-    expect(extract_for(message).documents).to be_empty
+    expect(extract_for(message).documents.sole).to include(aviso: true, text: avisos[:sem_texto])
   end
 
   # ENTREGA 1: o especialista lê os PDFs das mensagens anteriores por `documents`, e só por eles —
@@ -155,7 +159,7 @@ RSpec.describe Autonomia::Agents::Operate::MessageMedia do
     expect(Crm::Ai::CredentialResolver).not_to have_received(:new)
   end
 
-  it 'caps how many documents one turn carries' do
+  it 'caps how many documents one turn reads, and the one left out is not silent', :aggregate_failures do
     # Arrange
     message = create(:message, account: account, conversation: conversation, inbox: inbox)
     (Autonomia::Agents::Config::MAX_DOCUMENTS_PER_MESSAGE + 1).times do
@@ -164,8 +168,14 @@ RSpec.describe Autonomia::Agents::Operate::MessageMedia do
                              filename: 'apolice.pdf', content_type: 'application/pdf')
       attachment.save!
     end
+    allow(processor).to receive(:new).and_call_original
 
-    # Act / Assert
-    expect(extract_for(message).documents.size).to eq(Autonomia::Agents::Config::MAX_DOCUMENTS_PER_MESSAGE)
+    # Act
+    docs = extract_for(message).documents
+
+    # Assert — o terceiro nem é baixado
+    expect(docs.count { |doc| !doc[:aviso] }).to eq(Autonomia::Agents::Config::MAX_DOCUMENTS_PER_MESSAGE)
+    expect(docs.last).to include(aviso: true, text: avisos[:alem_do_teto])
+    expect(processor).to have_received(:new).exactly(Autonomia::Agents::Config::MAX_DOCUMENTS_PER_MESSAGE).times
   end
 end

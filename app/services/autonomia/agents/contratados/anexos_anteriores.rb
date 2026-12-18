@@ -5,7 +5,8 @@
 # Mesmo mecanismo da leitura do especialista da Lia (`Specialists::Materia#anteriores`), em arquivo próprio: a Lia não é
 # tocada. Só mensagens PÚBLICAS do CLIENTE (`incoming`) anteriores à que abriu o turno, nunca nota privada, outra
 # conversa nem a que ele apagou (ela guarda o anexo), sob o MESMO desligamento de mídia do turno (`Config.operate_media_enabled?`):
-# - PDFs: até MAX_DOCUMENTOS legíveis em até TENTATIVAS extrações, sem repetir o conteúdo que o turno já leu, cada um com
+# - documentos (PDF, Word, planilha e os outros que o turno lê, #3991): até MAX_DOCUMENTOS legíveis em até TENTATIVAS
+#   extrações, sem repetir o conteúdo que o turno já leu, cada um com
 #   a data em que o cliente o mandou (`enviado_em`), somando no máximo TETO_DE_CARACTERES. Antes E depois da cotação: a
 #   apólice segue valendo para recotar e para responder sobre a cobertura anterior;
 # - fotos: até MAX_FOTOS, só enquanto a conversa não tem cotação de auto DESTE agente. Depois da cotação, o que a foto da
@@ -71,7 +72,8 @@ class Autonomia::Agents::Contratados::AnexosAnteriores
                 .uniq { |anexo| conteudo(anexo) }
   end
 
-  # Os PDFs que este turno ainda não leu (o extrator só aceita PDF; foto e áudio da lista ficam de fora sozinhos).
+  # Os documentos que este turno ainda não leu (o extrator só lê documento; foto, áudio e vídeo da lista ficam de fora sozinhos).
+  # O aviso do arquivo que o turno não abriu conta como lido: o anterior que não abre agora também não abriria.
   def documentos(anexos)
     ja_lidos = @resultado.documents.filter_map { |doc| doc[:checksum] }
     ineditos = anexos.reject { |anexo| ja_lidos.include?(conteudo(anexo)) }

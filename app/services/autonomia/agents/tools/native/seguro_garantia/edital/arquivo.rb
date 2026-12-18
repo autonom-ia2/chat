@@ -34,6 +34,11 @@ class Autonomia::Agents::Tools::Native::SeguroGarantia::Edital::Arquivo
   # `paginas`: o texto de cada uma, na ordem (vazio na escaneada). `data_url`: só no que vai como imagem.
   attr_reader :nome, :paginas, :data_url
 
+  # O blob do anexo é um PDF? Pelo tipo ou, quando ele chega genérico, pelo nome. O conteúdo é conferido ao abrir.
+  def self.do_tipo?(blob)
+    blob.content_type.to_s.downcase.start_with?(TIPO) || blob.filename.to_s.downcase.end_with?('.pdf')
+  end
+
   def initialize(caminho, nome)
     @nome = nome.to_s.dup.force_encoding('UTF-8').scrub('').squish.first(120)
     raise Ilegivel, 'grande_demais' if File.size(caminho) > MAX_BYTES
