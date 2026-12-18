@@ -125,7 +125,7 @@ module Autonomia
 
         # `file_type` do Chatwoot para PDF, Word e planilha é `:file` — genérico. Quem decide é o formato do blob.
         def arquivo?(attachment)
-          attachment.file_type.to_s == 'file' && attachment.file&.blob.present?
+          attachment.file_type.to_s == 'file' && attachment.file&.blob.present? && !Formatos.ignorado?(attachment.file.blob)
         end
 
         # A foto que o WhatsApp manda "como documento" chega como arquivo: vai para o leitor de foto (#3991). A Lia, como antes.
@@ -168,29 +168,31 @@ module Autonomia
           @leitor ||= ::Autonomia::Agents::Operate::ArquivoDaConversa.new(@agent)
         end
 
-        # A fala do vídeo, pelo transcritor do áudio (o mesmo cache e a mesma reserva), como documento. Vídeo além do teto, sem
-        # fala, grande demais, num formato que o transcritor não abre, ou sem chave de IA: o aviso. A Lia não lê vídeo.
+        # A fala do vídeo, pelo transcritor do áudio (o mesmo cache e a mesma reserva), como documento. Vídeo além do teto: o aviso
+        # do teto. Grande demais, num formato que o transcritor não abre, ou sem chave de IA na conta: o vídeo não é ouvido, e o
+        # aviso diz isso, não que ele não tem fala. A Lia não lê vídeo.
         def collect_videos(attachments)
           return [] if lia?
 
           videos = attachments.select { |attachment| attachment.file_type.to_s == 'video' && attachment.file&.blob.present? }
           videos.each_with_index.map do |attachment, indice|
-            next aviso(attachment, :video_alem_do_teto) if indice >= Formatos::MAX_VIDEOS
-
-            fala = fala_do_video(attachment)
-            next aviso(attachment, :video_sem_fala) if fala.blank?
-
-            blob = attachment.file.blob
-            { name: blob.filename.to_s, checksum: blob.checksum,
-              text: format(Formatos::FALA_DO_VIDEO, texto: Config.truncate_text(fala, Config::MAX_DOCUMENT_CHARS)) }
+            indice >= Formatos::MAX_VIDEOS ? aviso(attachment, :video_alem_do_teto) : do_video(attachment)
           end
         end
 
-        def fala_do_video(attachment)
-          return unless Formatos.video_que_se_ouve?(attachment.file.blob)
-          return if credencial.blank?
+        def do_video(attachment)
+          return aviso(attachment, :video_nao_ouvido) unless se_ouve?(attachment)
 
-          transcript_for(attachment, credencial, ate_em)
+          fala = transcript_for(attachment, credencial, ate_em)
+          return aviso(attachment, :video_sem_fala) if fala.blank?
+
+          blob = attachment.file.blob
+          { name: blob.filename.to_s, checksum: blob.checksum,
+            text: format(Formatos::FALA_DO_VIDEO, texto: Config.truncate_text(fala, Config::MAX_DOCUMENT_CHARS)) }
+        end
+
+        def se_ouve?(attachment)
+          Formatos.video_que_se_ouve?(attachment.file.blob) && credencial.present?
         end
 
         # Uma credencial e um só prazo no turno para esperar o leitor do CRM, em todos os áudios e vídeos: no máximo

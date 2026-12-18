@@ -28,7 +28,10 @@ module Autonomia::Agents::Operate::LeituraDoArquivo
     Crm::Ai::ReservaDaMidia.gravar(attachment, dono: nil) do |meta|
       next meta if meta[TEXTO].present? || meta[SEM_LEITURA].present?
 
-      texto.present? ? meta.merge(TEXTO => texto.first(Autonomia::Agents::Config::MAX_DOCUMENT_CHARS)) : meta.merge(SEM_LEITURA => motivo.to_s)
+      next meta.merge(SEM_LEITURA => motivo.to_s) if texto.blank?
+
+      # Com a marca de corte: o turno seguinte sabe, como este, que o arquivo continuava.
+      meta.merge(TEXTO => Autonomia::Agents::Config.truncate_text(texto, Autonomia::Agents::Config::MAX_DOCUMENT_CHARS))
     end
   rescue StandardError => e
     Rails.logger.warn("[autonomia][operate] document_cache_failed attachment=#{attachment.id} #{e.class}")

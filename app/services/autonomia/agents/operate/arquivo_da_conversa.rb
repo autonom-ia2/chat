@@ -9,9 +9,12 @@ class Autonomia::Agents::Operate::ArquivoDaConversa
 
   # O fim da mensagem do leitor que parou no teto dele ('docx_too_large', 'xlsx_too_large', ...): o arquivo é grande, não quebrado.
   GRANDE_DEMAIS = '_too_large'.freeze
-  # O que é do arquivo (não abriu, não é o que diz ser). O resto é nosso, e o aviso não culpa o arquivo.
-  ILEGIVEL = [Processors::Base::ExtractionError, Processors::Base::UnsupportedFormat, Zip::Error,
-              ActiveStorage::FileNotFoundError].freeze
+  # O que é do arquivo (não abriu, não é o que diz ser): fica gravado, e o turno seguinte dá o mesmo aviso sem baixar de novo.
+  ILEGIVEL = [Processors::Base::ExtractionError, Zip::Error].freeze
+  # O que passa ou é nosso: o arquivo ainda subindo para o storage quando o turno roda, e o leitor que falta no servidor (o
+  # `UnsupportedFormat` dos processors é sempre `*_unavailable`, a gem ausente). Não culpa o arquivo nem fica gravado: o turno
+  # seguinte tenta de novo, como no leitor de mídia do CRM.
+  PASSAGEIRA = [ActiveStorage::FileNotFoundError, Processors::Base::UnsupportedFormat].freeze
 
   def initialize(agent)
     @agent = agent
@@ -27,6 +30,9 @@ class Autonomia::Agents::Operate::ArquivoDaConversa
     # uma pessoa.
     Rails.logger.warn("[autonomia][operate] document_extract_failed agent=#{@agent&.id} #{e.class}")
     nao_leu(attachment, e.message.to_s.end_with?(GRANDE_DEMAIS) ? :grande : :nao_abriu)
+  rescue *PASSAGEIRA => e
+    Rails.logger.warn("[autonomia][operate] document_extract_later agent=#{@agent&.id} #{e.class}")
+    aviso(attachment, :nao_leu_agora)
   rescue StandardError => e
     # O que não é do arquivo (o código, o storage fora do ar) não vira "arquivo corrompido" para o cliente.
     Rails.logger.error("[autonomia][operate] document_extract_error agent=#{@agent&.id} #{e.class}")

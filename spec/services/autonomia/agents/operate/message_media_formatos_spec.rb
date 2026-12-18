@@ -193,6 +193,41 @@ RSpec.describe Autonomia::Agents::Operate::MessageMedia do
       expect(Autonomia::Agents::Knowledge::Processors::Docx).not_to have_received(:new)
     end
 
+    it 'o arquivo que ainda não chegou ao storage, ou o leitor que falta no servidor, não fica gravado como quebrado', :aggregate_failures do
+      word = mensagem_com([docx('Apólice 123'), 'apolice.docx', docx_tipo])
+      planilha = mensagem_com([xlsx(%w[placa], %w[ABC1D23]), 'frota.xlsx', 'application/vnd.openxmlformats-officedocument.spreadsheetml.sheet'])
+      allow(Autonomia::Agents::Knowledge::Processors::Docx).to receive(:new).and_raise(ActiveStorage::FileNotFoundError)
+      allow(Autonomia::Agents::Knowledge::Processors::Xlsx).to receive(:new)
+        .and_raise(Autonomia::Agents::Knowledge::Processors::Base::UnsupportedFormat, 'xlsx_support_unavailable')
+
+      expect(documentos(word).sole).to include(aviso: true, text: avisos[:nao_leu_agora])
+      expect(documentos(planilha).sole).to include(aviso: true, text: avisos[:nao_leu_agora])
+      gravado = [word, planilha].map { |mensagem| mensagem.attachments.sole.reload.meta.to_h }
+      expect(gravado.map { |meta| meta.key?(Autonomia::Agents::Operate::LeituraDoArquivo::SEM_LEITURA) }).to eq([false, false])
+
+      allow(Autonomia::Agents::Knowledge::Processors::Docx).to receive(:new).and_call_original
+      expect(documentos(word).sole[:text]).to include('Apólice 123')
+    end
+
+    it 'o texto guardado para os próximos turnos leva a marca de corte', :aggregate_failures do
+      stub_const('Autonomia::Agents::Config::MAX_DOCUMENT_CHARS', 60)
+      mensagem = mensagem_com([docx('Cláusula longa ' * 20), 'contrato.docx', docx_tipo])
+
+      documentos(mensagem)
+
+      guardado = mensagem.attachments.sole.reload.meta['ai_text']
+      expect(guardado.length).to eq(60)
+      expect(guardado).to end_with(Autonomia::Agents::Config::TRUNCATION_SUFFIX)
+    end
+
+    it 'a assinatura do e-mail e o convite de calendário ficam de fora, sem aviso' do
+      mensagem = mensagem_com([docx('Apólice 123'), 'apolice.docx', docx_tipo], ['assinatura', 'smime.p7s', 'application/pkcs7-signature'],
+                              ['assinatura', 'smime.p7s', 'application/x-pkcs7-signature'], ['BEGIN:VCALENDAR', 'convite.ics', 'text/calendar'],
+                              ['BEGIN:VCALENDAR', 'reuniao.ics', 'application/octet-stream'])
+
+      expect(documentos(mensagem).map { |doc| doc[:name] }).to eq(['apolice.docx'])
+    end
+
     it 'a mensagem que o cliente apagou não é lida' do
       mensagem = mensagem_com([docx('Apólice 123'), 'apolice.docx', docx_tipo])
       mensagem.update!(content_attributes: { 'deleted_by_contact_at' => Time.current.iso8601 })
@@ -277,15 +312,17 @@ RSpec.describe Autonomia::Agents::Operate::MessageMedia do
       expect(doc).to include(aviso: true, text: avisos[:video_sem_fala])
     end
 
-    it 'o .mov do iPhone e o vídeo sem chave de IA não são enviados ao transcritor', :aggregate_failures do
+    it 'o .mov do iPhone e o vídeo da conta sem chave de IA não vão ao transcritor, e o aviso não diz que não há fala',
+       :aggregate_failures do
       allow(transcricoes).to receive(:transcribe)
 
       mov = documentos(mensagem_com([video, 'batida.mov', 'video/quicktime', :video])).sole
-      expect(mov).to include(aviso: true, text: avisos[:video_sem_fala])
+      expect(mov).to include(aviso: true, text: avisos[:video_nao_ouvido])
 
       allow(Crm::Ai::CredentialResolver).to receive(:new).and_return(instance_double(Crm::Ai::CredentialResolver, resolve: nil))
       sem_chave = documentos(mensagem_com([video, 'batida.mp4', 'video/mp4', :video])).sole
-      expect(sem_chave).to include(aviso: true, text: avisos[:video_sem_fala])
+      expect(sem_chave).to include(aviso: true, text: avisos[:video_nao_ouvido])
+      expect(sem_chave[:text]).not_to include('nenhuma', 'chave', 'credencial')
       expect(transcricoes).not_to have_received(:transcribe)
     end
 

@@ -30,6 +30,10 @@ module Autonomia::Agents::Operate::FormatosDaConversa
   GENERICOS = %w[application/octet-stream application/vnd.ms-excel application/msword application/vnd.ms-powerpoint
                  application/zip application/x-zip-compressed text/plain].freeze
   VIDEOS = %w[video/mp4 video/webm video/mpeg].freeze
+  # O que vem junto e não é documento do cliente: a assinatura do e-mail (smime.p7s) e o convite de calendário. Fica de fora, sem
+  # aviso: senão o agente pede para reenviar em PDF uma assinatura digital.
+  IGNORADOS = %w[application/pkcs7-signature application/x-pkcs7-signature text/calendar].freeze
+  EXTENSOES_IGNORADAS = %w[p7s ics].freeze
   MAX_VIDEOS = 1
   TIPO_DA_LIA = 'insurance_quote'.freeze
 
@@ -51,6 +55,8 @@ module Autonomia::Agents::Operate::FormatosDaConversa
                   'de cada mensagem abrem aqui. Se precisar do que está nele, peça em uma frase que o cliente mande este de novo, sozinho.)',
     video_sem_fala: '(O cliente mandou este vídeo. Aqui só dá para ouvir a fala do vídeo, e neste não deu para ouvir nenhuma. Se ' \
                     'precisar do que ele mostra, peça em uma frase uma foto ou que o cliente conte, em texto ou áudio, o que é.)',
+    video_nao_ouvido: '(O cliente mandou este vídeo, e aqui não dá para ouvi-lo agora. Se precisar do que ele diz ou mostra, peça em ' \
+                      'uma frase que o cliente conte, em texto ou áudio, o que é.)',
     video_alem_do_teto: '(O cliente mandou este vídeo junto com outro, e só um vídeo por mensagem é ouvido aqui. Se precisar do que ' \
                         'ele mostra, peça em uma frase que o cliente conte, em texto ou áudio, o que é.)'
   }.freeze
@@ -77,6 +83,11 @@ module Autonomia::Agents::Operate::FormatosDaConversa
   # A foto mandada como documento (o WhatsApp a entrega como arquivo): o leitor de foto a vê. A Lia, como antes, não.
   def foto?(blob, agent)
     !lia?(agent) && Autonomia::Agents::Config::IMAGE_CONTENT_TYPES.include?(tipo(blob))
+  end
+
+  # A assinatura do e-mail e o convite de calendário: nem documento, nem aviso.
+  def ignorado?(blob)
+    IGNORADOS.include?(tipo(blob)) || EXTENSOES_IGNORADAS.include?(blob.filename.extension_without_delimiter.to_s.downcase)
   end
 
   # O transcritor abre este vídeo, e ele cabe no teto?
