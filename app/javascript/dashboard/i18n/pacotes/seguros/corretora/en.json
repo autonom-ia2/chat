@@ -1032,22 +1032,6 @@
         }
       },
       "PAGINA": {
-        "TESTE": {
-          "CHIPS": {
-            "SUPPORT": {
-              "A": "How much is insurance for my car?",
-              "B": "Does my policy include a rental car?"
-            },
-            "SDR": {
-              "A": "I want to get insurance for my car",
-              "B": "Roughly how much would it be?"
-            },
-            "RECEPTION": {
-              "B": "I changed cars. How do I update my policy?",
-              "A": "Hi, I had a car accident"
-            }
-          }
-        },
         "SABE": {
           "ENVIAR_ARQUIVO_TEXTO": "Policy terms, document list, common questions. Up to 50 MB.",
           "SITE_ERRO": "Check the website address. E.g.: www.yourbrokerage.com"
@@ -1083,19 +1067,6 @@
         }
       },
       "CRIAR": {
-        "CONFIRA": {
-          "PERGUNTAS": {
-            "QUANTO_CUSTA": "How much is insurance for my car?",
-            "SABADO": "Does my policy include a rental car?",
-            "PEDIDO": "I want to get insurance for my car",
-            "DESCONTO": "Roughly how much would it be?",
-            "TROCAR": "I changed cars. How do I update my policy?",
-            "COMO_RESPONDO": "The person thought the quote was too expensive. How do I reply?",
-            "PROXIMO_PASSO": "I sent the quote options and the person went quiet. What is the next step?",
-            "RASCUNHO": "Write a message asking for the driver's license and the car document",
-            "AJUDA": "Hi, I had a car accident"
-          }
-        },
         "CONTE": {
           "EXEMPLO_DO_MEU_JEITO": "E.g.: answer questions about car insurance and hand over to the team",
           "EXEMPLO_COPILOTO": "E.g.: summarize the conversation and say what is still missing to quote",

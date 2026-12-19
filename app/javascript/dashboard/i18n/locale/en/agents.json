@@ -1537,17 +1537,17 @@
           "CHIPS": {
             "SUPPORT": {
               "A": "How much is it?",
-              "B": "Are you open on Saturday?",
+              "B": "When can I reach you?",
               "C": "I want to talk to a person"
             },
             "SDR": {
-              "A": "I want to place an order",
+              "A": "I'm interested. How does it work?",
               "B": "Is there a discount?",
               "C": "I want to talk to a person"
             },
             "RECEPTION": {
               "A": "Hi, I need help",
-              "B": "I want to exchange a product",
+              "B": "What do you offer?",
               "C": "I want to talk to a person"
             }
           },
@@ -2615,15 +2615,15 @@
           "VOLTAR_CONVERSA": "Back to the conversation",
           "PERGUNTAS": {
             "QUANTO_CUSTA": "How much is it?",
-            "SABADO": "Are you open on Saturday?",
+            "SABADO": "When can I reach you?",
             "PESSOA": "I want to talk to a person",
-            "PEDIDO": "I want to place an order",
+            "PEDIDO": "I'm interested. How does it work?",
             "DESCONTO": "Is there a discount?",
             "AJUDA": "Hi, I need help",
-            "TROCAR": "I want to exchange a product",
+            "TROCAR": "What do you offer?",
             "COMO_RESPONDO": "A customer asked for a discount. How do I reply?",
             "PROXIMO_PASSO": "The customer stopped replying. What is the next step?",
-            "RASCUNHO": "Draft a reply about the delivery time",
+            "RASCUNHO": "Draft a reply for someone who asked about the price",
             "AJUDANTE_O_QUE_SABE": "What can you help me with?",
             "AJUDANTE_CLIENTE": "A customer asked something about your subject. What should I answer?",
             "AJUDANTE_NAO_SABE": "If you do not know the answer, what do you send back?"
@@ -5001,7 +5001,12 @@
         "BASE_TITULO": "Insurance base",
         "SABE_TEXTO": "{nome} knows the official insurance rules and what you wrote about the brokerage.",
         "BASE_OFICIAL": "Official from Universal, maintained by us. No need to update.",
-        "SABE_OFICIAL": "This material is official from Universal and we keep it up to date. To tell a promotion or a notice from your brokerage, use Name and way of talking, on {nome}'s page."
+        "SABE_OFICIAL": "This material is official from Universal and we keep it up to date. To tell a promotion or a notice from your brokerage, use Name and way of talking, on {nome}'s page.",
+        "TESTE_CHIPS": {
+          "A": "I'm traveling to Europe. How much is the insurance?",
+          "B": "Does the insurance cover luggage that goes missing?",
+          "C": "I want to talk to a person"
+        }
       },
       "ONDE": {
         "PASSO": "Step 3 of 3: where {nome} answers."
@@ -5129,6 +5134,11 @@
             "GARANTIA": "The ID or the CNPJ may have changed. Meanwhile, anyone who wants a quote goes to your team.",
             "GARANTIA_SEM_ACESSO": "The ID or the CNPJ may have changed. Meanwhile, anyone who wants a quote goes to your team. Ask an account administrator to register it again.",
             "ACAO": "Register again"
+          },
+          "TESTE_CHIPS": {
+            "A": "I want a quote for my car insurance",
+            "B": "Does the policy include a rental car?",
+            "C": "I want to talk to a person"
           }
         }
       },
@@ -5232,6 +5242,11 @@
             "GARANTIA": "The password may have changed. Until you change it here, anyone who wants a quote goes to your team.",
             "GARANTIA_SEM_ACESSO": "The password may have changed. Until it is changed here, anyone who wants a quote goes to your team. Ask an account administrator to register the new one.",
             "ACAO": "Register the new password"
+          },
+          "TESTE_CHIPS": {
+            "A": "I need a surety bond for a public tender",
+            "B": "How much does a surety bond cost?",
+            "C": "I want to talk to a person"
           }
         }
       },

@@ -1032,22 +1032,6 @@
         }
       },
       "PAGINA": {
-        "TESTE": {
-          "CHIPS": {
-            "SUPPORT": {
-              "A": "Quanto fica o seguro do meu carro?",
-              "B": "Meu seguro cobre carro reserva?"
-            },
-            "SDR": {
-              "A": "Quero fazer o seguro do meu carro",
-              "B": "Quanto fica, mais ou menos?"
-            },
-            "RECEPTION": {
-              "B": "Troquei de carro. Como mudo no seguro?",
-              "A": "Oi, bati o carro"
-            }
-          }
-        },
         "SABE": {
           "ENVIAR_ARQUIVO_TEXTO": "Condições gerais, lista de documentos, perguntas comuns. Até 50 MB.",
           "SITE_ERRO": "Confira o endereço do site. Ex.: www.suacorretora.com.br"
@@ -1083,19 +1067,6 @@
         }
       },
       "CRIAR": {
-        "CONFIRA": {
-          "PERGUNTAS": {
-            "QUANTO_CUSTA": "Quanto fica o seguro do meu carro?",
-            "SABADO": "Meu seguro cobre carro reserva?",
-            "PEDIDO": "Quero fazer o seguro do meu carro",
-            "DESCONTO": "Quanto fica, mais ou menos?",
-            "TROCAR": "Troquei de carro. Como mudo no seguro?",
-            "COMO_RESPONDO": "A pessoa achou a cotação cara. Como respondo?",
-            "PROXIMO_PASSO": "Mandei as opções da cotação e a pessoa sumiu. Qual o próximo passo?",
-            "RASCUNHO": "Escreva uma mensagem pedindo a CNH e o documento do carro",
-            "AJUDA": "Oi, bati o carro"
-          }
-        },
         "CONTE": {
           "EXEMPLO_DO_MEU_JEITO": "Ex.: tirar dúvidas sobre o seguro do carro e passar para a equipe",
           "EXEMPLO_COPILOTO": "Ex.: resumir a conversa e dizer o que falta para cotar",

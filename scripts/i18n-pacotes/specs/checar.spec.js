@@ -147,6 +147,37 @@ describe('pacote do painel', () => {
     ).toBe(true);
   });
 
+  it('(e) reprova pergunta pronta de teste do agente no pacote (#4005)', () => {
+    const raiz = copiaDoValido();
+    const chips =
+      '{ "AGENTS": { "JORNADA": { "PAGINA": { "TESTE": { "CHIPS": { "SDR": { "A": "Quero o seguro do meu carro" } } } } } } }';
+    escrever(raiz, 'painel/seguros/en.json', chips);
+    escrever(raiz, 'painel/seguros/pt_BR.json', chips);
+
+    const erros = painel(raiz);
+    expect(
+      erros.some(
+        e =>
+          e.includes('AGENTS.JORNADA.PAGINA.TESTE.CHIPS.SDR.A') &&
+          e.includes('#4005')
+      )
+    ).toBe(true);
+  });
+
+  it('(e) reprova também as perguntas do agente pronto no pacote (#4005)', () => {
+    const raiz = copiaDoValido();
+    const chips =
+      '{ "AGENTS": { "CONTRATADOS": { "GARANTIA": { "PAGINA": { "TESTE_CHIPS": { "A": "Quero o seguro do meu carro" } } } } } }';
+    escrever(raiz, 'painel/seguros/en.json', chips);
+    escrever(raiz, 'painel/seguros/pt_BR.json', chips);
+
+    expect(
+      painel(raiz).some(e =>
+        e.includes('AGENTS.CONTRATADOS.GARANTIA.PAGINA.TESTE_CHIPS.A')
+      )
+    ).toBe(true);
+  });
+
   it('(c) reprova parâmetro diferente do base', () => {
     const raiz = copiaDoValido();
     escrever(

@@ -8,7 +8,9 @@
 //  (b) idiomas da mesma camada com chaves diferentes, idioma faltando ou fora da lista;
 //  (c) parâmetros diferentes do base ({x} no painel, %{x} no servidor);
 //  (d) pasta fora de seguros e seguros/<tipo>, raiz do yml diferente do nome do
-//      arquivo, mensagem vazia, arquivo que não é <idioma>.json / <idioma>.yml.
+//      arquivo, mensagem vazia, arquivo que não é <idioma>.json / <idioma>.yml;
+//  (e) pergunta pronta de teste do agente (#4005): o segmento não diz o que cada
+//      agente vende, e a pergunta que cita um produto erra para quem não o vende.
 // E confere que nenhuma fonte do crowdin.yml cobre as pastas de pacote.
 import { existsSync, readFileSync, readdirSync } from 'node:fs';
 import { createRequire } from 'node:module';
@@ -178,7 +180,19 @@ export function camadasEncontradas(raiz) {
 }
 
 // Uma mensagem do pacote contra a do base: texto não vazio, folha de texto no base e mesmos parâmetros.
+// #4005 — as perguntas prontas do Testar e da etapa Confira valem para qualquer agente da conta: ficam neutras no base.
+export const SEM_PACOTE = [
+  'AGENTS.JORNADA.PAGINA.TESTE.CHIPS.',
+  'AGENTS.JORNADA.CRIAR.CONFIRA.PERGUNTAS.',
+  'AGENTS.CONTRATADOS.PAGINA.TESTE_CHIPS.',
+  'AGENTS.CONTRATADOS.JUSTOS.PAGINA.TESTE_CHIPS.',
+  'AGENTS.CONTRATADOS.GARANTIA.PAGINA.TESTE_CHIPS.',
+];
+
 function erroDaMensagem({ onde, chave, valor, catalogo, idioma, params }) {
+  if (SEM_PACOTE.some(prefixo => chave.startsWith(prefixo))) {
+    return `${onde}: pergunta pronta de teste não entra em pacote; fica neutra no catálogo base (#4005)`;
+  }
   if (typeof valor !== 'string' || !valor.trim()) {
     return `${onde}: mensagem vazia ou não é texto`;
   }
