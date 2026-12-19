@@ -80,11 +80,10 @@ class Crm::MetaAds::ComentariosIa::Mensagem
     @care.button.presence && { type: 'web_url', title: @care.button['title'], url: @care.button['url'] }
   end
 
-  # A página do arquivo (#4001), não o arquivo solto: no navegador de dentro do Instagram o PDF abre e não baixa. O endereço
-  # não vence: a pessoa pode abrir dias depois.
+  # O endereço não vence: a pessoa pode abrir dias depois.
   def botao_do_arquivo
     { type: 'web_url', title: self.class.traduzir(@care.account, 'open_file'),
-      url: Public::ArquivosDoPrivadoController.url(@care.file.blob, @care.account.locale) }
+      url: Rails.application.routes.url_helpers.rails_blob_url(@care.file.blob) }
   end
 
   def botao_do_perfil

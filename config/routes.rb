@@ -69,8 +69,8 @@ Rails.application.routes.draw do
     get '/l/:code/kit', to: 'public/tracked_link_kits#show', as: :public_tracked_link_kit
   end
 
-  # Arquivo do privado do Cuidar dos comentários (#4001): ver e baixar fora do navegador de dentro do Instagram. Fora do
-  # bloco do painel: o privado monta este endereço em qualquer servidor.
+  # Links do privado de 18 e 19/12/2026 (#4001): levam direto ao arquivo. Fora do
+  # bloco do painel, porque o link vale em qualquer servidor.
   get '/arquivo/:signed_id', to: 'public/arquivos_do_privado#show', as: :public_arquivo_do_privado
 
   # Aviso de clique de uma página (modo site do link, #1011): sendBeacon + preflight.
