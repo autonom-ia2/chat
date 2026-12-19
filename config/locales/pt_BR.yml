@@ -489,7 +489,7 @@ pt_BR:
       instagram_shared_post_content: 'Post compartilhado'
       deleted: Esta mensagem foi excluída
       meta_ads_comment:
-        open_file: 'Baixar o arquivo'
+        open_file: 'Abrir o arquivo'
         see_profile: 'Ver o perfil'
         unknown: 'Não consegui conferir agora se você já segue o nosso perfil. Tente de novo em instantes.'
         reply_to_get: 'Para receber, é só responder esta mensagem.'
