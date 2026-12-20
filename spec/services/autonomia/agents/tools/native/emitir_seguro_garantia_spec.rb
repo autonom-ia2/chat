@@ -58,9 +58,22 @@ RSpec.describe Autonomia::Agents::Tools::Native::EmitirSeguroGarantia do
     minuta_na_conversa(cotacao)
 
     expect(emitir).to include('situacao' => 'emitida')
+    expect(a_request(:post, "#{AkadGarantia::API}/quotation/api/proposal")
+      .with(body: hash_including('PersonalData' => hash_including('phoneNumber' => '(11) 93701 0000')))).to have_been_made.once
     expect(a_request(:post, "#{AkadGarantia::API}/checkout/api/checkout")
       .with(body: hash_including('insuredData' => hash_including('phoneNumber' => '(11) 93701 0000')))).to have_been_made.once
     expect(pedidos[:proposta]).to have_been_requested.once
+  end
+
+  it 'o número da conversa só vale do Brasil: outro sai vazio, sem virar um DDD falso', :aggregate_failures do
+    conversa = Struct.new(:contact)
+    contato = Struct.new(:phone_number)
+    numeros = ['+5511937010000', '+551131133000', '+14155552671', '+351912345678', nil].map do |numero|
+      Autonomia::Agents::Tools::Native::SeguroGarantia::QuemPede.da_conversa(conversa.new(contato.new(numero)))
+    end
+
+    expect(numeros).to eq(['(11) 93701 0000', '(11) 3113 3000', '', '', ''])
+    expect(Autonomia::Agents::Tools::Native::SeguroGarantia::QuemPede.da_conversa(conversa.new(nil))).to eq('')
   end
 
   it 'a lista sem a primeira parcela desta emissão: não diz vencimento nenhum', :aggregate_failures do

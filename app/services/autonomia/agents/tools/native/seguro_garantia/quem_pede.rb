@@ -37,6 +37,13 @@ class Autonomia::Agents::Tools::Native::SeguroGarantia::QuemPede
     "(#{digitos[0, 2]}) #{digitos[2..-5]} #{digitos[-4..]}"
   end
 
+  # O número do WhatsApp da conversa, para o segurado sem telefone na Receita (#4017). Só o do Brasil (+55); outro sai vazio, e a
+  # Akad recusa a emissão como antes.
+  def self.da_conversa(conversa)
+    digitos = conversa.contact&.phone_number.to_s.delete('^0-9')
+    digitos.start_with?('55') && [12, 13].include?(digitos.length) ? telefone(digitos[2..]) : ''
+  end
+
   # O CNPJ é de um órgão da administração pública (grupo 1 da natureza jurídica)? -> o nome dele, ou nil. Serve para perceber o CNPJ de
   # quem pede dado no lugar do da empresa que contrata (#3991): estatal não conta, porque ela também é contratada. É só um aviso: sem
   # resposta das fontes, nil, e a conversa segue sem ele.

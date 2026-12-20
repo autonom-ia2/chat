@@ -150,14 +150,8 @@ class Autonomia::Agents::Tools::Native::EmitirSeguroGarantia < Autonomia::Agents
 
   def emitir
     SeguroGarantia::Emissao.new(cotacao: cotacao, cliente: cliente)
-                           .emitir(parcelas: parcelas, email: email, telefone: telefone, aceite: aceite,
+                           .emitir(parcelas: parcelas, email: email, telefone: SeguroGarantia::QuemPede.da_conversa(conversa), aceite: aceite,
                                    ainda_quer: -> { !equipe_assumiu? && !sim.mensagem_nova? && !supostos_caiu? })
-  end
-
-  # O número do WhatsApp da conversa, para o segurado sem telefone na Receita (#4017). Sem DDI do Brasil, sai vazio e a Akad recusa.
-  def telefone
-    digitos = conversa.contact&.phone_number.to_s.delete('^0-9')
-    SeguroGarantia::QuemPede.telefone(digitos.length > 11 ? digitos.delete_prefix('55') : digitos)
   end
 
   # Com a pergunta dos supostos que deixou de valer no meio (o canal recusou um bloco dela depois), a pergunta volta.

@@ -221,9 +221,14 @@ class Autonomia::Seguradoras::Akad::Requisicao
   end
 
   def anotar_recusa(nome, status, rastro, erros)
-    motivos = erros.map { |erro| "#{erro['code']}/#{erro['field']}: #{erro['message'].to_s.tr('0-9', '#').squish.truncate(MOTIVO)}" }
-    Rails.logger.warn("[autonomia][akad] recusa chamada=#{nome} status=#{status} trace=#{rastro.to_s.first(64)} " \
+    motivos = erros.map { |erro| "#{limpo(erro['code'])}/#{limpo(erro['field'])}: #{limpo(erro['message'].to_s.tr('0-9', '#'))}" }
+    Rails.logger.warn("[autonomia][akad] recusa chamada=#{nome} status=#{status} trace=#{limpo(rastro)} " \
                       "erros=#{motivos.join(' | ').presence || 'nenhum'}")
+  end
+
+  # Numa linha só e curto: o que vem da Akad não abre linha nova no log.
+  def limpo(valor)
+    valor.to_s.squish.truncate(MOTIVO)
   end
 
   def anotar(nome, status, inicio)
