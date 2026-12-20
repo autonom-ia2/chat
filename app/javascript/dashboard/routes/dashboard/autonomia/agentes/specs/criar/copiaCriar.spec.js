@@ -103,7 +103,9 @@ describe('cópia da criação em pt_BR', () => {
     expect(vazio.get('[data-comecar]').text()).toContain(
       'Começar a atender no WhatsApp'
     );
-    expect(vazio.get('[data-perguntas]').text()).toBe('Vocês abrem no sábado?');
+    expect(vazio.get('[data-perguntas]').text()).toBe(
+      'Qual o horário de atendimento?'
+    );
 
     const respondida = mount(EtapaConfira, {
       props: {
@@ -174,7 +176,7 @@ describe('cópia da criação em pt_BR', () => {
       'Um cliente pediu desconto. Como respondo?'
     );
     expect(confira.get('[data-perguntas]').text()).toContain(
-      'Rascunhe uma resposta sobre o prazo de entrega'
+      'Rascunhe uma resposta para quem perguntou o preço'
     );
     expect(confira.get('[data-comecar]').text()).toContain(
       'Duda passa a ajudar a equipe dentro das conversas. Nunca fala com cliente.'

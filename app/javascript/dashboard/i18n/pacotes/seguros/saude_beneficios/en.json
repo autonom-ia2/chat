@@ -628,19 +628,6 @@
           "SITE_EXEMPLO": "www.yourbrokerage.com",
           "VAZIO": "Nothing here yet. Send the plan price list, the list of documents or your website address."
         },
-        "CONFIRA": {
-          "PERGUNTAS": {
-            "COMO_RESPONDO": "The client thought the quote was too expensive. How do I reply?",
-            "DESCONTO": "Roughly how much would it be?",
-            "PEDIDO": "I want to get a health plan",
-            "PROXIMO_PASSO": "I sent the quote options and the client went quiet. What is the next step?",
-            "QUANTO_CUSTA": "How much is a health plan for my family?",
-            "RASCUNHO": "Write a message asking for the documents of the main member and the dependents",
-            "TROCAR": "I want to add a dependent to my plan",
-            "AJUDA": "Hi, I need a copy of my bill",
-            "SABADO": "How do I get reimbursed for an appointment?"
-          }
-        },
         "CONTE": {
           "ANEXO_FRASE": "Do you have the plan price list, a list of common questions or your website? {acao} It is optional.",
           "EXEMPLO_AJUDANTE": "E.g.: explain waiting periods and networks based on the plan provider's material, for the other agents",
@@ -694,22 +681,6 @@
         "SABE": {
           "ENVIAR_ARQUIVO_TEXTO": "Plan price list, document list, common questions. Up to 50 MB.",
           "SITE_ERRO": "Check the website address. E.g.: www.yourbrokerage.com"
-        },
-        "TESTE": {
-          "CHIPS": {
-            "RECEPTION": {
-              "B": "I want to add a dependent to my plan",
-              "A": "Hi, I want a health plan quote"
-            },
-            "SDR": {
-              "A": "I want to get a health plan",
-              "B": "Roughly how much would it be?"
-            },
-            "SUPPORT": {
-              "A": "How do I get a copy of my bill?",
-              "B": "How do I get reimbursed for an appointment?"
-            }
-          }
         },
         "GAVETA_AGENDA": {
           "EXEMPLO": {

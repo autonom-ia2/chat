@@ -88,6 +88,15 @@ trecho que a camada sobrepõe precisa ser repetida nela.
 4. **Reiniciar o servidor** depois de editar um yml: o catálogo do servidor é
    carregado uma vez por processo. O painel pega o json novo no próximo build.
 
+**Pergunta pronta de teste não entra em pacote (#4005).** As perguntas do
+Testar (`AGENTS.JORNADA.PAGINA.TESTE.CHIPS`) e da etapa Confira
+(`AGENTS.JORNADA.CRIAR.CONFIRA.PERGUNTAS`) aparecem para qualquer agente da
+conta, e o segmento não diz o que cada agente vende: "Quero fazer o seguro do
+meu carro" errava para o agente de garantia, de viagem ou de RC Profissional.
+Elas ficam neutras no catálogo base, sem citar produto, e o checador reprova o
+pacote que as troca. O agente pronto (contratado) tem as perguntas do próprio
+produto em `AGENTS.CONTRATADOS[.JUSTOS|.GARANTIA].PAGINA.TESTE_CHIPS`.
+
 Tipo novo de segmento entra em três lugares juntos:
 `Autonomia::Agents::Nicho::PERFIS`, `pacotes.segmentos` em
 `config/fork_i18n.json` e os textos do super admin

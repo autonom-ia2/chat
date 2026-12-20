@@ -628,19 +628,6 @@
           "SITE_EXEMPLO": "www.suacorretora.com.br",
           "VAZIO": "Ainda não tem nada aqui. Mande a tabela de preços dos planos, a lista de documentos ou o endereço do seu site."
         },
-        "CONFIRA": {
-          "PERGUNTAS": {
-            "COMO_RESPONDO": "O cliente achou a cotação cara. Como respondo?",
-            "DESCONTO": "Quanto fica, mais ou menos?",
-            "PEDIDO": "Quero fazer um plano de saúde",
-            "PROXIMO_PASSO": "Mandei as opções da cotação e o cliente sumiu. Qual o próximo passo?",
-            "QUANTO_CUSTA": "Quanto fica um plano de saúde para a minha família?",
-            "RASCUNHO": "Escreva uma mensagem pedindo os documentos do titular e dos dependentes",
-            "TROCAR": "Quero incluir um dependente no plano",
-            "AJUDA": "Oi, preciso da segunda via do boleto",
-            "SABADO": "Como faço o reembolso de uma consulta?"
-          }
-        },
         "CONTE": {
           "ANEXO_FRASE": "Tem a tabela de preços dos planos, uma lista de perguntas comuns ou o seu site? {acao} Não é obrigatório.",
           "EXEMPLO_AJUDANTE": "Ex.: explicar carência e rede com base no material da operadora, para os outros agentes",
@@ -694,22 +681,6 @@
         "SABE": {
           "ENVIAR_ARQUIVO_TEXTO": "Tabela de preços dos planos, lista de documentos, perguntas comuns. Até 50 MB.",
           "SITE_ERRO": "Confira o endereço do site. Ex.: www.suacorretora.com.br"
-        },
-        "TESTE": {
-          "CHIPS": {
-            "RECEPTION": {
-              "B": "Quero incluir um dependente no plano",
-              "A": "Oi, quero cotar um plano de saúde"
-            },
-            "SDR": {
-              "A": "Quero fazer um plano de saúde",
-              "B": "Quanto fica, mais ou menos?"
-            },
-            "SUPPORT": {
-              "A": "Como peço a segunda via do boleto?",
-              "B": "Como faço o reembolso de uma consulta?"
-            }
-          }
         },
         "GAVETA_AGENDA": {
           "EXEMPLO": {
