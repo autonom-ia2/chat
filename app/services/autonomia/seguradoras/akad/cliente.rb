@@ -97,18 +97,18 @@ class Autonomia::Seguradoras::Akad::Cliente
 
   # O passo antes da emissão: ainda não contrata nada. `dados`: o `para_emitir` da cotação. -> `{ 'preco', 'parcelas',
   # 'situacao', 'pendente' }`: preço ou parcela que mudou, ou `pendente`, não pode seguir para a emissão.
-  def propor(dados, email:)
-    Recortes.proposta(autenticada(:propor, :post, PROPOSTA, corpo: PedidoDeEmissao.proposta(dados, email)))
+  def propor(dados, email:, telefone:)
+    Recortes.proposta(autenticada(:propor, :post, PROPOSTA, corpo: PedidoDeEmissao.proposta(dados, { email: email, telefone: telefone })))
   end
 
   # EMITE a apólice e gera a dívida do boleto; a Akad não documenta como desfazer. -> o número do certificado. Uma
   # chamada só, sem nova tentativa nem com o Bearer recusado (o `propor`, logo antes, já o renovou). Com
   # `Erro#pode_ter_feito?` ou `JA_EMITIDA`, a apólice pode existir e o certificado não veio: as consultas abaixo precisam
   # dele, então é a equipe que confere na Akad. Nunca cotar e emitir de novo por cima.
-  def emitir(dados, parcelas:)
+  def emitir(dados, parcelas:, email:, telefone:)
     raise ArgumentError, 'parcelas precisa ser inteiro' unless parcelas.is_a?(Integer) && parcelas.positive?
 
-    corpo = PedidoDeEmissao.emissao(dados, parcelas)
+    corpo = PedidoDeEmissao.emissao(dados, parcelas, { email: email, telefone: telefone })
     entrar if @bearer.nil?
     Recortes.certificado!(@requisicao.pedir(:emitir, :post, EMISSAO, @bearer, { corpo: corpo, tipo: Requisicao::JSON_V2 }))
   rescue Erro => e

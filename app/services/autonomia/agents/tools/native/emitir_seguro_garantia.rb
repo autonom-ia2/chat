@@ -150,7 +150,7 @@ class Autonomia::Agents::Tools::Native::EmitirSeguroGarantia < Autonomia::Agents
 
   def emitir
     SeguroGarantia::Emissao.new(cotacao: cotacao, cliente: cliente)
-                           .emitir(parcelas: parcelas, email: email, aceite: aceite,
+                           .emitir(parcelas: parcelas, email: email, telefone: SeguroGarantia::QuemPede.da_conversa(conversa), aceite: aceite,
                                    ainda_quer: -> { !equipe_assumiu? && !sim.mensagem_nova? && !supostos_caiu? })
   end
 

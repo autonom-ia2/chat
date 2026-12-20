@@ -47,6 +47,35 @@ RSpec.describe Autonomia::Agents::Tools::Native::EmitirSeguroGarantia do
     expect(no_turno.texto(conversation: conversa, agent: agente)).to include('"situacao":"emitida"')
   end
 
+  # #4017: o órgão sem telefone na Receita. A Akad recusa sem ele, e o número da conversa vai no lugar.
+  it 'segurado sem telefone: a emissão leva o número do WhatsApp da conversa', :aggregate_failures do
+    pedidos = stub_akad
+    pessoais = cotacao.dados_pessoais
+    cotacao.update!(dados_pessoais: pessoais.merge('para_emitir' => pessoais['para_emitir'].merge(
+      'segurado' => pessoais.dig('para_emitir', 'segurado').merge('phoneNumber' => '')
+    )))
+    conversa.contact.update!(phone_number: '+5511937010000')
+    minuta_na_conversa(cotacao)
+
+    expect(emitir).to include('situacao' => 'emitida')
+    expect(a_request(:post, "#{AkadGarantia::API}/quotation/api/proposal")
+      .with(body: hash_including('PersonalData' => hash_including('phoneNumber' => '(11) 93701 0000')))).to have_been_made.once
+    expect(a_request(:post, "#{AkadGarantia::API}/checkout/api/checkout")
+      .with(body: hash_including('insuredData' => hash_including('phoneNumber' => '(11) 93701 0000')))).to have_been_made.once
+    expect(pedidos[:proposta]).to have_been_requested.once
+  end
+
+  it 'o número da conversa só vale do Brasil: outro sai vazio, sem virar um DDD falso', :aggregate_failures do
+    conversa = Struct.new(:contact)
+    contato = Struct.new(:phone_number)
+    numeros = ['+5511937010000', '+551131133000', '+14155552671', '+351912345678', nil].map do |numero|
+      Autonomia::Agents::Tools::Native::SeguroGarantia::QuemPede.da_conversa(conversa.new(contato.new(numero)))
+    end
+
+    expect(numeros).to eq(['(11) 93701 0000', '(11) 3113 3000', '', '', ''])
+    expect(Autonomia::Agents::Tools::Native::SeguroGarantia::QuemPede.da_conversa(conversa.new(nil))).to eq('')
+  end
+
   it 'a lista sem a primeira parcela desta emissão: não diz vencimento nenhum', :aggregate_failures do
     stub_akad
     minuta_na_conversa(cotacao)

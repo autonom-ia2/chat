@@ -10,6 +10,7 @@ RSpec.describe Autonomia::Agents::Tools::Native::SeguroGarantia::Emissao do
   let(:opcoes) { [{ 'vezes' => 1, 'valor' => 250.0, 'total' => 250.0 }, { 'vezes' => 2, 'valor' => 125.0, 'total' => 250.0 }] }
   let(:emissoes) { Autonomia::Agents::EmissaoDeGarantia }
   let(:cotacao) { criar }
+  let(:contato) { { email: 'cliente@exemplo.test', telefone: '(11) 93701 0000' } }
 
   before do
     enable_test_encryption!
@@ -36,7 +37,7 @@ RSpec.describe Autonomia::Agents::Tools::Native::SeguroGarantia::Emissao do
   end
 
   def emitir(qual = cotacao, parcelas: 2)
-    described_class.new(cotacao: qual, cliente: cliente).emitir(parcelas: parcelas, email: 'cliente@exemplo.test')
+    described_class.new(cotacao: qual, cliente: cliente).emitir(parcelas: parcelas, **contato)
   end
 
   def erro(codigo, **opcoes)
@@ -55,8 +56,8 @@ RSpec.describe Autonomia::Agents::Tools::Native::SeguroGarantia::Emissao do
   it 'proposta, emissão e o certificado guardado', :aggregate_failures do
     expect(emitir).to have_attributes(estado: :emitida, certificado: '0001')
 
-    expect(cliente).to have_received(:propor).with(para_emitir, email: 'cliente@exemplo.test').ordered
-    expect(cliente).to have_received(:emitir).with(para_emitir, parcelas: 2).ordered
+    expect(cliente).to have_received(:propor).with(para_emitir, **contato).ordered
+    expect(cliente).to have_received(:emitir).with(para_emitir, parcelas: 2, **contato).ordered
     expect(emissoes.sole).to have_attributes(estado: 'emitida', certificado: '0001', parcelas: 2, conversation: conversa, cotacao: cotacao,
                                              proposta: { 'numero' => 'P-1', 'identificador' => 'abc', 'operacao' => 'OP' })
   end
@@ -102,7 +103,7 @@ RSpec.describe Autonomia::Agents::Tools::Native::SeguroGarantia::Emissao do
     respostas = [true, false]
     servico = described_class.new(cotacao: cotacao, cliente: cliente)
 
-    expect(servico.emitir(parcelas: 1, email: 'cliente@exemplo.test', ainda_quer: -> { respostas.shift }).estado).to eq(:cliente_mudou)
+    expect(servico.emitir(parcelas: 1, **contato, ainda_quer: -> { respostas.shift }).estado).to eq(:cliente_mudou)
     expect(cliente).to have_received(:propor)
     expect(cliente).not_to have_received(:emitir)
     expect(emissoes.count).to eq(0)
@@ -116,7 +117,7 @@ RSpec.describe Autonomia::Agents::Tools::Native::SeguroGarantia::Emissao do
     end
 
     ActiveRecord::Base.cache do
-      described_class.new(cotacao: cotacao, cliente: cliente).emitir(parcelas: 1, email: 'cliente@exemplo.test', ainda_quer: ainda_quer)
+      described_class.new(cotacao: cotacao, cliente: cliente).emitir(parcelas: 1, **contato, ainda_quer: ainda_quer)
     end
 
     expect(com_cache).to eq([false, false])
@@ -126,7 +127,7 @@ RSpec.describe Autonomia::Agents::Tools::Native::SeguroGarantia::Emissao do
     respostas = [false, true]
     servico = described_class.new(cotacao: cotacao, cliente: cliente)
 
-    expect(servico.emitir(parcelas: 1, email: 'cliente@exemplo.test', ainda_quer: -> { respostas.shift }).estado).to eq(:cliente_mudou)
+    expect(servico.emitir(parcelas: 1, **contato, ainda_quer: -> { respostas.shift }).estado).to eq(:cliente_mudou)
     expect(cliente).not_to have_received(:propor)
     expect(emissoes.count).to eq(0)
   end
@@ -271,7 +272,7 @@ RSpec.describe Autonomia::Agents::Tools::Native::SeguroGarantia::Emissao do
         end
         falha_da_akad ? raise(falha_da_akad) : '0001'
       end
-      servico.emitir(parcelas: 1, email: 'cliente@exemplo.test')
+      servico.emitir(parcelas: 1, **contato)
     end
 
     it 'volta logo: guarda o certificado', :aggregate_failures do
@@ -300,7 +301,7 @@ RSpec.describe Autonomia::Agents::Tools::Native::SeguroGarantia::Emissao do
         raise erro('segurado_nao_aceito')
       end
 
-      expect(servico.emitir(parcelas: 1, email: 'cliente@exemplo.test').estado).to eq(:recusada)
+      expect(servico.emitir(parcelas: 1, **contato).estado).to eq(:recusada)
       expect(emissoes.count).to eq(0)
     end
 

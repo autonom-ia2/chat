@@ -3,7 +3,8 @@
 #
 # O endereço (homologação ou produção) e as chaves da integração são da instalação e vêm só do ambiente; sem eles nada é
 # chamado. O usuário e a senha são da corretora. O log leva nome, status e ms: nunca URL, corpo, cabeçalho nem a mensagem
-# da exceção.
+# da exceção. A recusa (4xx) leva também o `traceId` e o código, o campo e a mensagem de cada erro, com os dígitos mascarados e
+# o texto cortado (#4017): sem isso, o 400 da emissão não diz o que faltou.
 #
 # A conferência do acesso roda dentro da requisição da tela (Rack::Timeout de 15 s) e só faz o login: no pior caso,
 # 2 x ABERTURA + ENVIO + login (2 + 2 + 2 + 8 = 14 s: o `open_timeout` vale uma vez para o TCP e outra para o TLS). `max_retries = 0`:
@@ -37,6 +38,8 @@ class Autonomia::Seguradoras::Akad::Requisicao
   CAMPO_DO_CNPJ = 'PersonalData.Identity'.freeze
   CODIGO_DO_SEGURADO = 202
   CODIGO_JA_EMITIDA = 14
+  # O tamanho máximo de cada mensagem de erro no log da recusa.
+  MOTIVO = 160
   CONFLITO = 409
   # Toda falha que a rede ou a leitura da resposta pode dar. Escapar daqui esconderia de quem chama que o pedido pode ter sido feito.
   # `ArgumentError` é o cabeçalho de resposta malformado (um CR solto), que sai assim do Net::HTTP.
@@ -177,8 +180,10 @@ class Autonomia::Seguradoras::Akad::Requisicao
   # 4xx sem motivo legível não provam que nada foi feito. Na emissão só prova a recusa de quem pede a garantia, sozinha: a Akad
   # também manda erro interno dela como 400 com `errors` preenchido, até no campo do CNPJ.
   def recusa(nome, status, texto)
-    erros = corpo_do(texto)['errors']
+    corpo = corpo_do(texto)
+    erros = corpo['errors']
     erros = erros.is_a?(Array) ? erros.grep(Hash) : []
+    anotar_recusa(nome, status, corpo['traceId'], erros)
     codigo = codigo_da_recusa(nome, erros)
     duvidosa = nome == :emitir && erros.pluck('code').uniq != [CODIGO_DO_SEGURADO]
     Erro.new(codigo, campos: erros.filter_map { |erro| erro['field'].presence },
@@ -213,6 +218,17 @@ class Autonomia::Seguradoras::Akad::Requisicao
   def em_utf8!(texto)
     corpo = texto.to_s.dup.force_encoding(Encoding::UTF_8)
     corpo.valid_encoding? ? corpo : raise(JSON::ParserError)
+  end
+
+  def anotar_recusa(nome, status, rastro, erros)
+    motivos = erros.map { |erro| "#{limpo(erro['code'])}/#{limpo(erro['field'])}: #{limpo(erro['message'].to_s.tr('0-9', '#'))}" }
+    Rails.logger.warn("[autonomia][akad] recusa chamada=#{nome} status=#{status} trace=#{limpo(rastro)} " \
+                      "erros=#{motivos.join(' | ').presence || 'nenhum'}")
+  end
+
+  # Numa linha só e curto: o que vem da Akad não abre linha nova no log.
+  def limpo(valor)
+    valor.to_s.squish.truncate(MOTIVO)
   end
 
   def anotar(nome, status, inicio)

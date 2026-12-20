@@ -1,6 +1,10 @@
 # Os corpos da proposta e da emissão da Akad (#3967), montados com o que a própria cotação devolveu (`para_emitir`, em
 # `Akad::Recortes`). Nada aqui é inventado: sem uma das partes, recusa antes da chamada (`PEDIDO_INVALIDO`, com o nome dela).
 #
+# O CONTATO DO SEGURADO (#4017): a Akad recusa a proposta e a emissão sem um e-mail e um telefone válidos de quem recebe a
+# garantia. O e-mail é sempre o de quem conversa, o mesmo que recebe a apólice: com o do órgão, a Akad escreveria a ele. O
+# telefone é o da Receita, que a cotação já levou; sem ele, o de quem conversa.
+#
 # CPF NÃO PASSA: no depósito recursal quem recebe a garantia pode ser uma pessoa, e os campos de pessoa politicamente exposta
 # seriam uma declaração sobre ela que ninguém perguntou. Até a Akad dizer o que mandar nesse caso, é com a equipe.
 module Autonomia::Seguradoras::Akad::PedidoDeEmissao
@@ -17,27 +21,28 @@ module Autonomia::Seguradoras::Akad::PedidoDeEmissao
 
   module_function
 
-  # `email`: quem a Akad avisa. `EmailsToNofify` é o nome do campo na API, escrito assim.
-  def proposta(dados, email)
-    { 'Identifier' => parte!(dados, 'identificador'), 'EmailsToNofify' => [email],
-      'PersonalData' => segurado!(dados), 'brokerInfo' => parte!(dados, 'corretor'), 'PEPData' => SEM_PEP,
+  # `contato`: `email` (quem a Akad avisa) e `telefone` de quem conversa. `EmailsToNofify` é o nome do campo na API, escrito assim.
+  def proposta(dados, contato)
+    { 'Identifier' => parte!(dados, 'identificador'), 'EmailsToNofify' => [contato.fetch(:email)],
+      'PersonalData' => segurado!(dados, contato), 'brokerInfo' => parte!(dados, 'corretor'), 'PEPData' => SEM_PEP,
       'operationCode' => parte!(dados, 'operacao_id') }
   end
 
-  def emissao(dados, parcelas)
+  def emissao(dados, parcelas, contato)
     { 'quotationCode' => parte!(dados, 'identificador'),
       'paymentOption' => { 'paymentMethodId' => BOLETO, 'installmentNumber' => parcelas }.merge(SEM_CARTAO),
-      'insuredData' => segurado!(dados), 'policyData' => { 'operationCode' => parte!(dados, 'operacao') },
+      'insuredData' => segurado!(dados, contato), 'policyData' => { 'operationCode' => parte!(dados, 'operacao') },
       'brokerInfo' => parte!(dados, 'corretor'), 'PEPData' => SEM_PEP, 'GeneralConditionsAgreed' => true }
   end
 
-  def segurado!(dados)
+  def segurado!(dados, contato)
     segurado = parte!(dados, 'segurado')
     documento = segurado['identity'].to_s.upcase.delete('^A-Z0-9')
     recusar!('segurado') if documento.empty?
     recusar!('segurado', Autonomia::Seguradoras::Akad::Codigos::PESSOA_FISICA) if documento.length <= CPF
 
-    segurado.merge(SEM_MOTORISTA)
+    segurado.merge(SEM_MOTORISTA).merge('email' => contato.fetch(:email),
+                                        'phoneNumber' => segurado['phoneNumber'].presence || contato.fetch(:telefone).to_s)
   end
 
   def parte!(dados, nome)

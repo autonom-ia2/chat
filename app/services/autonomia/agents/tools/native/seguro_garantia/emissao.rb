@@ -44,14 +44,16 @@ class Autonomia::Agents::Tools::Native::SeguroGarantia::Emissao
     @tentativa = SecureRandom.uuid
   end
 
-  # `parcelas`: em quantas vezes. `email`: quem a Akad avisa. `aceite`: o registro do "sim" do cliente, sem dado pessoal.
+  # `parcelas`: em quantas vezes. `email`: quem a Akad avisa. `telefone`: o de quem conversa, para o segurado que não tem o dele.
+  # `aceite`: o registro do "sim" do cliente, sem dado pessoal.
   # `ainda_quer`: responde se esse "sim" continua valendo.
-  def emitir(parcelas:, email:, aceite: {}, ainda_quer: -> { true })
+  def emitir(parcelas:, email:, telefone:, aceite: {}, ainda_quer: -> { true })
     raise ArgumentError, 'a emissão roda fora de transação' if em_transacao?
 
     @aceite = aceite
+    @contato = { email: email, telefone: telefone }
     @ainda_quer = ainda_quer
-    impedida = ja_existente || impedimento(parcelas) || tomar_a_vez(parcelas) || propor(parcelas, email)
+    impedida = ja_existente || impedimento(parcelas) || tomar_a_vez(parcelas) || propor(parcelas)
     return impedida if impedida
     return resultado(:em_andamento) unless mudar(Registro::PREPARANDO, estado: Registro::EMITINDO)
 
@@ -108,10 +110,10 @@ class Autonomia::Agents::Tools::Native::SeguroGarantia::Emissao
   end
 
   # Pergunta antes e depois: quem assumiu a conversa pode sair dela enquanto a proposta vai.
-  def propor(parcelas, email)
+  def propor(parcelas)
     return desistir(:cliente_mudou) unless ainda_quer?
 
-    proposta = sem_banco { @cliente.propor(@cotacao.para_emitir, email: email) }
+    proposta = sem_banco { @cliente.propor(@cotacao.para_emitir, **@contato) }
     impedida = motivo_da_proposta(proposta, parcelas) || (:cliente_mudou unless ainda_quer?)
     desistir(impedida) if impedida
   rescue Akad::Erro => e
@@ -143,7 +145,7 @@ class Autonomia::Agents::Tools::Native::SeguroGarantia::Emissao
 
   # Só o erro da Akad é tratado. Qualquer outro sobe com a linha em `emitindo`, que depois vale como incerta.
   def contratar(parcelas)
-    guardar(sem_banco { @cliente.emitir(@cotacao.para_emitir, parcelas: parcelas) })
+    guardar(sem_banco { @cliente.emitir(@cotacao.para_emitir, parcelas: parcelas, **@contato) })
   rescue Akad::Erro => e
     if e.pode_ter_feito? || e.codigo == Akad::Codigos::JA_EMITIDA
       insistir { mudar(Registro::EMITINDO, estado: Registro::INCERTA, erro: e.codigo) }
