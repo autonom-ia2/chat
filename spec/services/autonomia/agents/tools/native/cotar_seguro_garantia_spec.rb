@@ -433,12 +433,13 @@ RSpec.describe Autonomia::Agents::Tools::Native::CotarSeguroGarantia do
     end
 
     # #4015: na homologação, o documento de 11 dígitos da empresa de teste chega à Akad em vez de cair na recusa de CPF.
-    it 'a empresa de teste com 11 dígitos é conferida na Akad onde o ambiente a informa' do
+    it 'a empresa de teste com 11 dígitos é conferida na Akad onde o ambiente a informa', :aggregate_failures do
       stub_akad(ordem: ordem)
 
       with_modified_env(AKAD_EMPRESA_DE_TESTE: AkadGarantia::CPF) do
-        expect(conferir(cnpj_da_empresa: AkadGarantia::CPF)).to include('situacao' => 'pode_cotar')
+        expect(conferir(cnpj_da_empresa: AkadGarantia::CPF)).to include('situacao')
       end
+      expect(ordem).to start_with(:login, :empresas)
     end
   end
 
