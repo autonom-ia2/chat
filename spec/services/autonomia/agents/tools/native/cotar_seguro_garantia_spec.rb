@@ -431,6 +431,15 @@ RSpec.describe Autonomia::Agents::Tools::Native::CotarSeguroGarantia do
       expect(pedido.documento_da_empresa('000.000.001-91')).to be_nil
       with_modified_env(AKAD_EMPRESA_DE_TESTE: '00000000191') { expect(pedido.documento_da_empresa('000.000.001-91')).to eq('00000000191') }
     end
+
+    # #4015: na homologação, o documento de 11 dígitos da empresa de teste chega à Akad em vez de cair na recusa de CPF.
+    it 'a empresa de teste com 11 dígitos é conferida na Akad onde o ambiente a informa' do
+      stub_akad(ordem: ordem)
+
+      with_modified_env(AKAD_EMPRESA_DE_TESTE: AkadGarantia::CPF) do
+        expect(conferir(cnpj_da_empresa: AkadGarantia::CPF)).to include('situacao' => 'pode_cotar')
+      end
+    end
   end
 
   # O que faz duas cotações serem a mesma garantia é o que impede a segunda apólice.

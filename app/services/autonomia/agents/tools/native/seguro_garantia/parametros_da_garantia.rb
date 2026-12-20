@@ -11,7 +11,8 @@ module Autonomia::Agents::Tools::Native::SeguroGarantia::ParametrosDaGarantia
     { 'name' => 'modalidade', 'type' => 'string', 'required' => true, 'enum' => PedidoDeGarantia::MODALIDADES,
       'description' => 'licitante: para participar de uma licitação. executante: para assinar ou manter um contrato, com órgão ' \
                        'público ou com empresa. recursal: no lugar do depósito de um recurso trabalhista.' },
-    opcional('cnpj_da_empresa', 'string', 'CNPJ da empresa que contrata a garantia.'),
+    opcional('cnpj_da_empresa', 'string', 'CNPJ da empresa que contrata a garantia, como o cliente mandou, mesmo com 11 dígitos: ' \
+                                          'quem diz se é CPF de pessoa é a ferramenta.'),
     opcional('valor_da_garantia', 'number', 'Quanto a garantia precisa cobrir, em reais, como está no documento. No recursal, o ' \
                                             'valor do depósito, sem os 30% (a ferramenta soma).'),
     opcional('documento_de_quem_pede', 'string', 'CNPJ do órgão ou da empresa que exige a garantia, nunca o da contratada. No recursal, ' \

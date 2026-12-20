@@ -81,6 +81,15 @@ RSpec.describe Autonomia::Agents::Contratados::Instrucao do
                            '**Depois de chamar a equipe, pare:**')
   end
 
+  # #4015: a empresa de teste da Akad tem 11 dígitos, e quem decide se o número é de uma pessoa é a ferramenta, não o modelo.
+  it 'manda à conferência o número com 11 dígitos em vez de recusar sozinha', :aggregate_failures do
+    expect(texto).to include('não o tamanho do número', 'mesmo com 11 dígitos ou com cara de CPF',
+                             'Nunca recuse o número da empresa sem chamar a ferramenta', 'não passa por ela')
+    expect(voz).to include('Ele disse onze números: delegue assim mesmo', 'não o tamanho do número')
+    descricao = Autonomia::Agents::Tools::Native::ConferirEmpresaGarantia.params.first['description']
+    expect(descricao).to include('mesmo com 11 dígitos', 'quem diz se é CPF de pessoa é esta ferramenta')
+  end
+
   it 'limite e motivo da análise nunca são ditos', :aggregate_failures do
     expect(texto).to include('Nunca diga o número do limite', 'Nunca diga "negada", "recusada", "sem crédito" ou "sem limite"')
     expect(voz).to include('Nunca diga o número do limite', 'Nunca diga "negada", "recusada", "sem crédito" nem o motivo')

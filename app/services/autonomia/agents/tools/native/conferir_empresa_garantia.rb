@@ -35,7 +35,9 @@ class Autonomia::Agents::Tools::Native::ConferirEmpresaGarantia < Autonomia::Age
     end
 
     def params
-      [{ 'name' => 'cnpj_da_empresa', 'type' => 'string', 'required' => true, 'description' => 'CNPJ da empresa que contrata a garantia.' },
+      [{ 'name' => 'cnpj_da_empresa', 'type' => 'string', 'required' => true,
+         'description' => 'CNPJ da empresa que contrata a garantia, como o cliente mandou, mesmo com 11 dígitos: quem diz se é CPF ' \
+                          'de pessoa é esta ferramenta.' },
        { 'name' => 'valor_da_garantia', 'type' => 'number', 'required' => false,
          'description' => 'Quanto a garantia precisa cobrir, em reais, se o cliente já disse. Só com o valor da licitação ou do ' \
                           'contrato, mande null e pergunte quanto a garantia precisa cobrir.' }]
