@@ -207,6 +207,7 @@ RSpec.describe Autonomia::Seguradoras::Akad::Cliente do
     let(:proposta_url) { "#{api}/quotation/api/proposal" }
     let(:emissao_url) { "#{api}/checkout/api/checkout" }
     let(:certificado) { '0001202600000000001' }
+    let(:contato) { { email: 'cliente@exemplo.test', telefone: '(11) 93701 0000' } }
     let(:dados) do
       stub_request(:post, cotacao_url).to_return(status: 200, body: fixture('cotacao'))
       cliente.cotar({}).last
@@ -217,10 +218,11 @@ RSpec.describe Autonomia::Seguradoras::Akad::Cliente do
     it 'propor: devolve à Akad os dados da cotação, com o e-mail de quem recebe' do
       pedido = stub_request(:post, proposta_url)
                .with(body: hash_including('Identifier' => dados['identificador'], 'EmailsToNofify' => ['cliente@exemplo.test'], 'operationCode' => 1,
-                                          'PersonalData' => hash_including('identity' => '11222333000181', 'secondaryDriverCPF' => nil)))
+                                          'PersonalData' => hash_including('identity' => '11222333000181', 'secondaryDriverCPF' => nil,
+                                                                           'email' => 'cliente@exemplo.test', 'phoneNumber' => '(11) 90000 0000')))
                .to_return(status: 200, body: fixture('cotacao'))
 
-      expect(cliente.propor(dados, email: 'cliente@exemplo.test'))
+      expect(cliente.propor(dados, **contato))
         .to include('preco' => 250.0, 'situacao' => 7, 'pendente' => false, 'parcelas' => include('vezes' => 2, 'valor' => 125.0, 'total' => 250.0))
       expect(pedido).to have_been_requested.once
     end
@@ -233,15 +235,43 @@ RSpec.describe Autonomia::Seguradoras::Akad::Cliente do
                                           'paymentOption' => hash_including('paymentMethodId' => 1, 'installmentNumber' => 2)))
                .to_return(status: 200, body: fixture('emissao'))
 
-      expect(cliente.emitir(dados, parcelas: 2)).to eq(certificado)
+      expect(cliente.emitir(dados, parcelas: 2, **contato)).to eq(certificado)
       expect(pedido).to have_been_requested.once
-      expect { cliente.emitir(dados, parcelas: '2') }.to raise_error(ArgumentError)
+      expect { cliente.emitir(dados, parcelas: '2', **contato) }.to raise_error(ArgumentError)
+    end
+
+    # #4017: sem e-mail e telefone válidos do segurado, a Akad recusa as duas chamadas. O e-mail é sempre o de quem conversa.
+    it 'segurado sem telefone: proposta e emissão levam o contato de quem conversa', :aggregate_failures do
+      sem_contato = dados.merge('segurado' => dados['segurado'].merge('email' => '', 'phoneNumber' => ''))
+      de_quem_conversa = hash_including('email' => 'cliente@exemplo.test', 'phoneNumber' => '(11) 93701 0000')
+      proposta = stub_request(:post, proposta_url).with(body: hash_including('PersonalData' => de_quem_conversa))
+                                                  .to_return(status: 200, body: fixture('cotacao'))
+      emissao = stub_request(:post, emissao_url).with(body: hash_including('insuredData' => de_quem_conversa))
+                                                .to_return(status: 200, body: fixture('emissao'))
+
+      cliente.propor(sem_contato, **contato)
+      cliente.emitir(sem_contato, parcelas: 1, **contato)
+
+      expect([proposta, emissao]).to all(have_been_requested.once)
+    end
+
+    it 'a recusa vai ao log com o motivo da Akad, sem os dígitos', :aggregate_failures do
+      linhas = []
+      allow(Rails.logger).to receive(:warn) { |linha| linhas << linha }
+      erro = { errors: [{ type: 'invalid_parameter', code: 1, field: 'InsuredData', message: 'Informe o e-mail 11222333000181 válido.' }],
+               traceId: 'abc123' }
+      stub_request(:post, proposta_url).to_return(status: 400, body: erro.to_json)
+
+      erro_de { cliente.propor(dados, **contato) }
+
+      expect(linhas.sole).to include('recusa chamada=propor status=400 trace=abc123', '1/InsuredData: Informe o e-mail ############## válido.')
+      expect(linhas.sole).not_to include('11222333000181')
     end
 
     it 'a segunda emissão da mesma cotação é recusada como já emitida' do
       stub_request(:post, emissao_url).to_return(status: 400, body: fixture('emissao_repetida'))
 
-      expect(erro_de { cliente.emitir(dados, parcelas: 1) }.codigo).to eq('ja_emitida')
+      expect(erro_de { cliente.emitir(dados, parcelas: 1, **contato) }.codigo).to eq('ja_emitida')
     end
 
     # A conexão abriu e a resposta não veio inteira, ou veio sem o certificado: a apólice pode existir. Nada é repetido.
@@ -250,7 +280,7 @@ RSpec.describe Autonomia::Seguradoras::Akad::Cliente do
       it "#{falha} depois do envio: pode ter emitido, e uma chamada só", :aggregate_failures do
         pedido = stub_request(:post, emissao_url).to_raise(falha)
 
-        erro = erro_de { cliente.emitir(dados, parcelas: 1) }
+        erro = erro_de { cliente.emitir(dados, parcelas: 1, **contato) }
 
         # A causa iria ao Sentry com a linha que a Akad mandou.
         expect(erro).to have_attributes(codigo: 'indisponivel', pode_ter_feito?: true, cause: nil)
@@ -261,14 +291,15 @@ RSpec.describe Autonomia::Seguradoras::Akad::Cliente do
     it 'recusa com bytes inválidos no nome do campo: pode ter emitido, e nada estoura' do
       stub_request(:post, emissao_url).to_return(status: 400, body: "{\"errors\":[{\"code\":202,\"field\":\"\xFF\"}]}".b)
 
-      expect(erro_de { cliente.emitir(dados, parcelas: 1) }).to have_attributes(codigo: 'pedido_invalido', pode_ter_feito?: true, campos: [])
+      expect(erro_de { cliente.emitir(dados, parcelas: 1, **contato) })
+        .to have_attributes(codigo: 'pedido_invalido', pode_ter_feito?: true, campos: [])
     end
 
     it 'resposta que não prova nada: pode ter emitido' do
       stub_request(:post, emissao_url).to_return({ status: 502 }, { status: 302 }, { status: 200, body: '{}' }, { status: 200, body: '{"cert' },
                                                  { status: 409, body: fixture('cotacao_segurado_nao_aceito') }, { status: 400, body: 'texto' })
 
-      expect(Array.new(6) { erro_de { cliente.emitir(dados, parcelas: 1) }.pode_ter_feito? }).to eq([true] * 6)
+      expect(Array.new(6) { erro_de { cliente.emitir(dados, parcelas: 1, **contato) }.pode_ter_feito? }).to eq([true] * 6)
     end
 
     # A recusa de quem pede a garantia só prova quando vem sozinha.
@@ -278,7 +309,7 @@ RSpec.describe Autonomia::Seguradoras::Akad::Cliente do
                                                    [{ code: 202, field: 'Insured' }, interno.merge(field: 'X')]]
                                                    .map { |erros| { status: 400, body: { errors: erros }.to_json } })
 
-      expect(Array.new(3) { erro_de { cliente.emitir(dados, parcelas: 1) }.pode_ter_feito? }).to eq([true] * 3)
+      expect(Array.new(3) { erro_de { cliente.emitir(dados, parcelas: 1, **contato) }.pode_ter_feito? }).to eq([true] * 3)
     end
 
     it 'a conexão nem abriu: não emitiu' do
@@ -287,7 +318,7 @@ RSpec.describe Autonomia::Seguradoras::Akad::Cliente do
         original.call(*args).tap { |http| allow(http).to receive(:start).and_raise(OpenSSL::SSL::SSLError) }
       end
 
-      erro = erro_de { cliente.emitir(dados, parcelas: 1) }
+      erro = erro_de { cliente.emitir(dados, parcelas: 1, **contato) }
 
       expect([erro.codigo, erro.pode_ter_feito?]).to eq(['indisponivel', false])
     end
@@ -296,15 +327,15 @@ RSpec.describe Autonomia::Seguradoras::Akad::Cliente do
       stub_request(:post, emissao_url).to_return(status: 400, body: fixture('cotacao_segurado_nao_aceito'))
       stub_request(:post, proposta_url).to_return(status: 400, body: fixture('emissao_repetida'))
 
-      expect(erro_de { cliente.emitir(dados, parcelas: 1) }.pode_ter_feito?).to be(false)
-      expect(erro_de { cliente.propor(dados, email: 'cliente@exemplo.test') }.codigo).to eq('pedido_invalido')
+      expect(erro_de { cliente.emitir(dados, parcelas: 1, **contato) }.pode_ter_feito?).to be(false)
+      expect(erro_de { cliente.propor(dados, **contato) }.codigo).to eq('pedido_invalido')
     end
 
     it 'Bearer guardado e recusado na emissão: não repete, e o próximo pedido entra de novo', :aggregate_failures do
       dados
       pedido = stub_request(:post, emissao_url).to_return(status: 401)
 
-      expect(erro_de { novo_cliente.emitir(dados, parcelas: 1) }.codigo).to eq('sem_permissao')
+      expect(erro_de { novo_cliente.emitir(dados, parcelas: 1, **contato) }.codigo).to eq('sem_permissao')
       expect(pedido).to have_been_requested.once
       stub_login('novo')
       expect(novo_cliente.entrar).to eq('novo')
@@ -315,7 +346,7 @@ RSpec.describe Autonomia::Seguradoras::Akad::Cliente do
       pedido = stub_request(:post, emissao_url)
       stub_request(:post, "#{api}/security/connect/token").to_raise(Net::ReadTimeout)
 
-      expect(erro_de { novo_cliente(account_id: nil).emitir(dados, parcelas: 1) }.pode_ter_feito?).to be(false)
+      expect(erro_de { novo_cliente(account_id: nil).emitir(dados, parcelas: 1, **contato) }.pode_ter_feito?).to be(false)
       expect(pedido).not_to have_been_requested
     end
 
@@ -323,10 +354,10 @@ RSpec.describe Autonomia::Seguradoras::Akad::Cliente do
       pedido = stub_request(:post, emissao_url)
       pessoa = dados.merge('segurado' => dados['segurado'].merge('identity' => '000.000.001-91'))
 
-      expect(erro_de { cliente.emitir(pessoa, parcelas: 1) }.codigo).to eq('pessoa_fisica')
+      expect(erro_de { cliente.emitir(pessoa, parcelas: 1, **contato) }.codigo).to eq('pessoa_fisica')
       sem_documento = dados.merge('segurado' => dados['segurado'].merge('identity' => ' '))
       [dados.merge('corretor' => nil), dados.except('operacao'), sem_documento].zip(%w[corretor operacao segurado]).each do |incompleto, parte|
-        erro = erro_de { cliente.emitir(incompleto, parcelas: 1) }
+        erro = erro_de { cliente.emitir(incompleto, parcelas: 1, **contato) }
         expect([erro.codigo, erro.campos]).to eq(['pedido_invalido', [parte]])
       end
       expect(pedido).not_to have_been_requested

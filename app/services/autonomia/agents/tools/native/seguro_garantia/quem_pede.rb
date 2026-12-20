@@ -29,6 +29,14 @@ class Autonomia::Agents::Tools::Native::SeguroGarantia::QuemPede
   # As fontes não responderam.
   class Indisponivel < StandardError; end
 
+  # "1131133000" -> "(11) 3113 3000", como a Akad documenta. Também é o formato do telefone de quem conversa na emissão (#4017).
+  def self.telefone(valor)
+    digitos = valor.to_s.delete('^0-9')
+    return '' unless [10, 11].include?(digitos.length)
+
+    "(#{digitos[0, 2]}) #{digitos[2..-5]} #{digitos[-4..]}"
+  end
+
   # O CNPJ é de um órgão da administração pública (grupo 1 da natureza jurídica)? -> o nome dele, ou nil. Serve para perceber o CNPJ de
   # quem pede dado no lugar do da empresa que contrata (#3991): estatal não conta, porque ela também é contratada. É só um aviso: sem
   # resposta das fontes, nil, e a conversa segue sem ele.
@@ -95,7 +103,7 @@ class Autonomia::Agents::Tools::Native::SeguroGarantia::QuemPede
   end
 
   def da_brasil_api(dado)
-    comum(dado, tipo_da_rua: 'descricao_tipo_de_logradouro').merge('telefone' => telefone(dado['ddd_telefone_1']))
+    comum(dado, tipo_da_rua: 'descricao_tipo_de_logradouro').merge('telefone' => self.class.telefone(dado['ddd_telefone_1']))
   end
 
   def da_open_cnpj(dado)
@@ -123,13 +131,5 @@ class Autonomia::Agents::Tools::Native::SeguroGarantia::QuemPede
   def cep(valor)
     digitos = valor.to_s.delete('^0-9')
     digitos.empty? ? '' : digitos.rjust(8, '0')
-  end
-
-  # "1131133000" -> "(11) 3113 3000", como a Akad documenta.
-  def telefone(valor)
-    digitos = valor.to_s.delete('^0-9')
-    return '' unless [10, 11].include?(digitos.length)
-
-    "(#{digitos[0, 2]}) #{digitos[2..-5]} #{digitos[-4..]}"
   end
 end
