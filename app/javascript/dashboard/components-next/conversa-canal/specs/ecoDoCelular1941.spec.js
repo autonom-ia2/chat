@@ -40,8 +40,10 @@ const COM_PREFIXO = `${PREFIXO_DO_CELULAR}\n\nBom dia, segue a cotação`;
 
 // #4025: a chave da conta, por teste.
 let ecoSemAutor = false;
+let caixaDoTeste = {};
 afterEach(() => {
   ecoSemAutor = false;
+  caixaDoTeste = {};
 });
 
 const loja = () =>
@@ -51,6 +53,7 @@ const loja = () =>
       'inboxes/getInbox': () => id => ({
         id,
         channel_type: 'Channel::Whatsapp',
+        ...caixaDoTeste,
       }),
       'agents/getAgentById': () => id =>
         AGENTES.find(agente => agente.id === Number(id)) || {},
@@ -277,6 +280,19 @@ describe('eco do celular no balão sem a pele (#1941)', () => {
     expect(avatar.element.parentElement.dataset.dica).toBe('Sent via WhatsApp');
     expect(balao.text()).not.toContain('Enviado do WhatsApp');
     expect(celular(balao).exists()).toBe(true);
+  });
+
+  it('chave ligada, caixa com foto e sem nome: o avatar leva o texto da dica', () => {
+    ecoSemAutor = true;
+    caixaDoTeste = { avatar_url: 'https://x.test/caixa.png' };
+    const balao = montar(
+      { contentAttributes: { externalEcho: true, c2yPhoneAuthorId: JOAO.id } },
+      { pele: null }
+    );
+
+    const avatar = balao.find('avatar-stub');
+    expect(avatar.attributes('name')).toBe('Sent via WhatsApp');
+    expect(avatar.element.parentElement.dataset.dica).toBe('Sent via WhatsApp');
   });
 
   it('sem autor: nunca o remetente (fica a caixa, como antes)', () => {
