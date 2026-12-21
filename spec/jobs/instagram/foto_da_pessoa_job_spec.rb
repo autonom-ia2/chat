@@ -24,7 +24,7 @@ RSpec.describe Instagram::FotoDaPessoaJob do
     expect(WebMock).not_to have_requested(:get, url)
   end
 
-  it 'não troca a que a equipe pôs enquanto o arquivo baixava' do
+  it 'não troca a que a equipe pôs enquanto o arquivo baixava', :aggregate_failures do
     contact = create(:contact)
     foto = Rails.root.join('spec/assets/avatar.png')
     stub_request(:get, url).to_return do
@@ -35,6 +35,17 @@ RSpec.describe Instagram::FotoDaPessoaJob do
     described_class.perform_now(contact, url)
 
     expect(contact.reload.avatar.filename.to_s).to eq('da-equipe.png')
+    expect(ActiveStorage::Attachment.where(record: contact, name: 'avatar').count).to eq(1)
+  end
+
+  it 'com o contato apagado enquanto o arquivo baixava, termina sem erro' do
+    contact = create(:contact)
+    stub_request(:get, url).to_return do
+      Contact.find(contact.id).destroy!
+      { status: 200, body: Rails.root.join('spec/assets/avatar.png').read, headers: { 'Content-Type' => 'image/png' } }
+    end
+
+    expect { described_class.perform_now(contact, url) }.not_to raise_error
   end
 
   it 'tenta de novo o mesmo endereço quando o download tinha falhado' do
