@@ -1,6 +1,6 @@
 require 'rails_helper'
 
-# #4019: a nota "o sistema da Akad não respondeu" só quando o agente desiste (a segunda falha seguida da mesma ação).
+# #4019: a nota "o sistema da Akad não respondeu" só quando o agente desiste (a segunda falha da Akad na conversa, na janela).
 RSpec.describe Autonomia::Agents::Tools::Native::SeguroGarantia::FalhasDaGarantia do
   let(:account) { create(:account) }
   let(:inbox) { create(:inbox, account: account) }

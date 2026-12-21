@@ -1157,7 +1157,7 @@ onde=#{e[:onde]} motivo=#{motivo} faltando=#{campos} detalhe=#{Regexp.escape(e[:
         dispara: -> { garantia_por(:CotarSeguroGarantia, licitacao, orgao: { status: 404 }) }
       },
       'cotar_seguro_garantia.rb#cotar_agora#2' => {
-        espera: { motivo: 'indisponivel', slug: 'cotar_seguro_garantia' },
+        espera: { motivo: 'consulta_de_cnpj_indisponivel', slug: 'cotar_seguro_garantia' },
         dispara: -> { garantia_por(:CotarSeguroGarantia, licitacao, orgao: { status: 500 }) }
       },
       'cotar_seguro_garantia.rb#multa_com_a_equipe#1' => {
