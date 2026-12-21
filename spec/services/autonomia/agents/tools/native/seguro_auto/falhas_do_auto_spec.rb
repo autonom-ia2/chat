@@ -100,11 +100,11 @@ RSpec.describe Autonomia::Agents::Tools::Native::SeguroAuto::FalhasDoAuto do
       expect(notas.count).to eq(0)
     end
 
-    it 'uma falha em cada ação não soma: nenhuma nota' do
+    it 'a Justos fora em duas ações seguidas também é desistência: a conta é da conversa' do
       tratar('indisponivel')
       tratar('indisponivel', acao: 'simular_seguro_auto')
 
-      expect(notas.count).to eq(0)
+      expect(notas.count).to eq(1)
     end
 
     it 'pedido inválido não vai à nota: a mensagem da Justos vai só ao modelo, rotulada como dado' do

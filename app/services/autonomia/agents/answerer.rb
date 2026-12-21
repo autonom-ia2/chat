@@ -544,9 +544,17 @@ module Autonomia
         output = dispatch_tool_call(call, tools_by_slug, specialists_by_function)
         situacao = ler_saida_pronta(tool, output) if ferramenta_do_sistema?(call, tools_by_slug, specialists_by_function)
         recusou = Tools::Recusa.registradas > recusas_antes
+        seguradora_respondeu(call, tools_by_slug, specialists_by_function) unless recusou
         anotar_leitura(tool, output, recusou: recusou, situacao: situacao)
         @uma_escrita&.concluir(call, tools_by_slug, specialists_by_function, recusou: recusou)
         output
+      end
+
+      # #4019: a ferramenta do agente pronto que voltou sem recusa zera a conta das falhas da seguradora na conversa.
+      def seguradora_respondeu(call, tools_by_slug, specialists_by_function)
+        return unless @delivery && @agent.try(:contratado?) && ferramenta_do_sistema?(call, tools_by_slug, specialists_by_function)
+
+        Tools::SeguradoraSemResposta.respondeu(Tools::Recusa.conversa_de(@delivery))
       end
 
       # A chamada foi a uma ferramenta do agente, e não a um especialista ou ajudante (que tem a precedência no despacho).

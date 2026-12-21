@@ -3,6 +3,9 @@
 # Seguro Viagem e não se repetem aqui.
 module Autonomia::Agents::Tools::MotivosDoSeguroGarantia
   MOTIVOS = {
+    # #4019: a consulta de quem pede a garantia (BrasilAPI, OpenCNPJ) fora do ar; não é a Akad.
+    'consulta_de_cnpj_indisponivel' => 'a consulta do CNPJ de quem pede a garantia não respondeu (não é a seguradora); o agente ' \
+                                       'tenta uma vez e passa a conversa para a equipe',
     'garantia_sem_conversa' => 'não há conversa para receber a garantia (Testar, Copiloto, playground)',
     'edital_nao_veio' => 'o cliente ainda não mandou nenhum PDF nesta conversa; o modelo pede o arquivo ou o link',
     'link_sem_edital' => 'o link não é do PNCP, ou a licitação não existe lá; o modelo pede o PDF',

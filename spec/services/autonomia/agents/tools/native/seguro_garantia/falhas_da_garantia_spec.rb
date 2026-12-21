@@ -31,9 +31,17 @@ RSpec.describe Autonomia::Agents::Tools::Native::SeguroGarantia::FalhasDaGaranti
     expect(notas.pluck(:content)).to eq([I18n.t('autonomia.contratados.akad.notas.indisponivel')])
   end
 
-  it 'uma falha em cada ação não soma' do
-    tratar
+  it 'a Akad fora em duas ações seguidas também é desistência: a conta é da conversa' do
     tratar(acao: 'conferir_empresa_garantia')
+    tratar
+
+    expect(notas.count).to eq(1)
+  end
+
+  it 'falha, a Akad responde a outra ferramenta, falha de novo: sem nota' do
+    tratar
+    Autonomia::Agents::Tools::SeguradoraSemResposta.respondeu(conversa.id)
+    tratar
 
     expect(notas.count).to eq(0)
   end

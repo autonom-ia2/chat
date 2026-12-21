@@ -145,7 +145,7 @@ class Autonomia::Agents::Tools::Native::CotarSeguroGarantia < Autonomia::Agents:
     campo = pedido_da_garantia.pessoa? ? 'cep_de_quem_pede' : 'documento_de_quem_pede'
     recusar('quem_pede_nao_encontrado', Falhas::TEXTO_NAO_ENCONTRADO, faltando: [campo])
   rescue QuemPede::Indisponivel
-    recusar('indisponivel', Falhas::TEXTO_INDISPONIVEL)
+    recusar('consulta_de_cnpj_indisponivel', Falhas::TEXTO_INDISPONIVEL)
   rescue SeguroGarantia::CotacaoDaGarantia::MultaEntreEmpresas
     multa_com_a_equipe
   end
