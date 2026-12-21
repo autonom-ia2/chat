@@ -16,7 +16,7 @@ module Autonomia::Agents::Tools::RecusasRecentes
   NA_NOTA = %w[tool_execution_error tool_http_error capabilities_unavailable async_desligado conexao_indisponivel
                formulario_indisponivel especialista_sem_credencial especialista_sem_resposta especialista_falhou
                especialista_nao_concluiu consulta_de_placa_indisponivel consulta_de_cep_indisponivel
-               busca_de_atividade_indisponivel].freeze
+               busca_de_atividade_indisponivel indisponivel consulta_de_cnpj_indisponivel].freeze
 
   # O RAMO QUE A PESSOA PEDIU E A IA NÃO COTA (conversa 7150, 26/09/2026): a Lia encaminha para a equipe, e a equipe
   # precisa saber qual seguro a pessoa quer. Guardado como `ramo_pedido:<ramo>`, na mesma lista, para sair na mesma nota.

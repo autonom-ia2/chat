@@ -86,10 +86,25 @@ RSpec.describe Autonomia::Agents::Tools::Native::SeguroAuto::FalhasDoAuto do
     end
 
     it 'a mesma falha em outra ação da mesma conversa vira outra nota' do
+      2.times { tratar('indisponivel') }
+      2.times { tratar('indisponivel', acao: 'simular_seguro_auto') }
+
+      expect(notas.count).to eq(2)
+    end
+
+    # #4019: a primeira falha manda tentar de novo; a nota só vem quando o agente desiste.
+    it 'indisponível uma vez só (a nova tentativa deu certo): sem nota, recusa registrada' do
+      expect(Autonomia::Agents::Tools::Recusa).to receive(:registrar).with('indisponivel', hash_including(slug: 'cotar_seguro_auto'))
+
+      expect(tratar('indisponivel')).to eq(described_class::TEXTO_INDISPONIVEL)
+      expect(notas.count).to eq(0)
+    end
+
+    it 'a Justos fora em duas ações seguidas também é desistência: a conta é da conversa' do
       tratar('indisponivel')
       tratar('indisponivel', acao: 'simular_seguro_auto')
 
-      expect(notas.count).to eq(2)
+      expect(notas.count).to eq(1)
     end
 
     it 'pedido inválido não vai à nota: a mensagem da Justos vai só ao modelo, rotulada como dado' do

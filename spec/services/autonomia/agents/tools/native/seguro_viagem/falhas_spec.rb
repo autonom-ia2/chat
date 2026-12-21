@@ -73,10 +73,17 @@ RSpec.describe Autonomia::Agents::Tools::Native::SeguroViagem::Falhas do
   end
 
   it 'a mesma falha em outra ação da mesma conversa vira outra nota' do
-    tratar('indisponivel')
+    2.times { tratar('indisponivel') }
     erro = Autonomia::Seguradoras::Universal::Cliente::Erro.new('indisponivel')
-    described_class.tratar(erro, acao: 'gerar_proposta_seguro_viagem', agent: contratado, conversation: conversa)
+    2.times { described_class.tratar(erro, acao: 'gerar_proposta_seguro_viagem', agent: contratado, conversation: conversa) }
     expect(notas.count).to eq(2)
+  end
+
+  # #4019: a primeira falha manda tentar de novo; a nota só vem quando o agente desiste.
+  it 'indisponível uma vez só (a nova tentativa deu certo): sem nota, recusa registrada' do
+    expect(Autonomia::Agents::Tools::Recusa).to receive(:registrar).with('indisponivel', hash_including(slug: 'cotar_seguro_viagem'))
+    expect(tratar('indisponivel')).to eq(described_class::TEXTO_INDISPONIVEL)
+    expect(notas.count).to eq(0)
   end
 
   it 'pedido inválido: repassa a mensagem curta da seguradora rotulada como dado, sem nota' do

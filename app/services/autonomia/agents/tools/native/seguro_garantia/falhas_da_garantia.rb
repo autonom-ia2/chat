@@ -48,8 +48,10 @@ module Autonomia::Agents::Tools::Native::SeguroGarantia::FalhasDaGarantia
     TEXTO_PASSAR
   end
 
+  # A nota só na segunda falha da seguradora na conversa (#4019): a primeira manda tentar de novo, e a nova
+  # tentativa costuma dar certo.
   def indisponivel(acao, agent, conversation)
-    nota(conversation, 'indisponivel', acao)
+    nota(conversation, 'indisponivel', acao) if Autonomia::Agents::Tools::SeguradoraSemResposta.desistiu?(conversation&.id)
     Recusa.registrar('indisponivel', slug: acao, agente: agent, conversa: conversation&.id)
     TEXTO_INDISPONIVEL
   end

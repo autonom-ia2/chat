@@ -39,6 +39,13 @@ RSpec.describe Autonomia::Agents::NotaDoEncaminhamento do
       expect(recentes.retirar(conversation.id)).to eq([])
     end
 
+    # #4019: a seguradora que não respondeu (agentes prontos) explica a passagem quando o agente desiste depois de uma falha.
+    it 'guarda a seguradora que não respondeu' do
+      recusar('indisponivel')
+
+      expect(recentes.retirar(conversation.id)).to eq(%w[indisponivel])
+    end
+
     # Revisão da chat#665: recusa do fluxo normal acontece em cotação que deu certo, e na nota enganaria a equipe.
     it 'recusa do fluxo normal não entra: faltam dados, pedido repetido, termo curto' do
       %w[faltam_dados pedido_repetido atividade_sem_termos conferencia_recusou].each { |codigo| recusar(codigo) }
