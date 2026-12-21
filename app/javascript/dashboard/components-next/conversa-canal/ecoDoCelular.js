@@ -6,10 +6,13 @@
 // - o nome é o de quem estava atribuído quando a mensagem chegou (`c2y_phone_author_id`,
 //   congelado no servidor). Sem atribuição, nenhum nome. Nunca o remetente: no WAHA é o
 //   dono da chave de conexão.
+// Com a chave da conta `eco_do_whatsapp_sem_autor` (#4025), o eco numa caixa de WhatsApp
+// mostra a origem ("Enviado pelo WhatsApp") e nunca a pessoa responsável pela conversa.
 // Mensagem sem a marca não muda. Vale para objetos em camelCase (balão) e snake_case
 // (prévia da lista).
 
 import { semOpcoesNoTexto } from './opcoesRecebidas';
+import { PELES, peleDaCaixa } from './pele';
 
 export const PREFIXO_DO_CELULAR = '*📱 Enviado do WhatsApp*';
 const QUEBRAS = ['\r\n', '\n'];
@@ -17,6 +20,9 @@ const quebraNoComeco = texto => QUEBRAS.find(q => texto.startsWith(q));
 
 export const ehEcoDoCelular = atributos =>
   Boolean(atributos?.externalEcho ?? atributos?.external_echo);
+
+export const ehEcoDoWhatsapp = (atributos, caixa) =>
+  ehEcoDoCelular(atributos) && peleDaCaixa(caixa, true) === PELES.WHATSAPP;
 
 export const idDoAutorDoEco = atributos => {
   if (!ehEcoDoCelular(atributos)) return null;

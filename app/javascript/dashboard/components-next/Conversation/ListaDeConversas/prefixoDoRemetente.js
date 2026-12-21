@@ -3,13 +3,16 @@
 // - cliente (incoming): sem prefixo;
 // - eu: "Você:"; outra pessoa da equipe: o primeiro nome ("Ana:");
 // - eco do celular: o autor congelado (c2y_phone_author_id) — eu, outra pessoa ou, sem
-//   autor, "Equipe:" (decisão 4);
+//   autor, "Equipe:" (decisão 4). Com a chave `eco_do_whatsapp_sem_autor` (#4025,
+//   `semAutor` no contexto), o eco numa caixa de WhatsApp diz a origem ("Enviado pelo
+//   WhatsApp:"), nunca o responsável nem o dono da chave de conexão;
 // - robô (AgentBot ou Captain::Assistant): o nome do robô + o selo "IA" (decisão 3);
 // - nota privada: "Nota:";
 // - modelo, automação ou campanha sem remetente: "Equipe:".
 import {
   autorDoEco,
   ehEcoDoCelular,
+  ehEcoDoWhatsapp,
   nomeDoAgente,
 } from 'dashboard/components-next/conversa-canal/ecoDoCelular';
 
@@ -20,6 +23,7 @@ export const REMETENTE = {
   ROBO: 'robo',
   NOTA: 'nota',
   EQUIPE: 'equipe',
+  WHATSAPP: 'whatsapp',
   NENHUM: 'nenhum',
 };
 
@@ -50,10 +54,13 @@ const daPessoa = (pessoa, euId) => {
     : { tipo: REMETENTE.EQUIPE };
 };
 
-const nossa = (mensagem, { euId, agentePorId }) => {
+const nossa = (mensagem, { euId, agentePorId, caixa, semAutor }) => {
   const atributos = mensagem.content_attributes;
+  if (semAutor && ehEcoDoWhatsapp(atributos, caixa)) {
+    return { tipo: REMETENTE.WHATSAPP };
+  }
   if (ehEcoDoCelular(atributos)) {
-    const autor = autorDoEco(atributos, agentePorId);
+    const autor = semAutor ? null : autorDoEco(atributos, agentePorId);
     return autor ? daPessoa(autor, euId) : { tipo: REMETENTE.EQUIPE };
   }
   if (ehRobo(mensagem)) {

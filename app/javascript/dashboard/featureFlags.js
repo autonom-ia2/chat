@@ -146,6 +146,8 @@ export const FEATURE_FLAGS = {
   CONECTAR_FACEBOOK_NOVO: 'conectar_facebook_novo',
   // #3703 + #3704 — Cotação no desenho novo: as abas Conexão e Agente de Cotação, juntas.
   COTACAO_TELA_NOVA: 'cotacao_tela_nova',
+  // #4025 — o eco do WhatsApp (mandado pelo app do celular) mostra "Enviado pelo WhatsApp", sem autor.
+  ECO_DO_WHATSAPP_SEM_AUTOR: 'eco_do_whatsapp_sem_autor',
   CHANNEL_TIKTOK: 'channel_tiktok',
   CHANNEL_VOICE: 'channel_voice',
   MOBILE_VOICE_PUSH: 'mobile_voice_push',

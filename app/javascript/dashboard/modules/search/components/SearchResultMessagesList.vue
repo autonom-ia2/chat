@@ -4,9 +4,11 @@ import { useMapGetter } from 'dashboard/composables/store.js';
 import {
   autorDoEco,
   ehEcoDoCelular,
+  ehEcoDoWhatsapp,
   nomeDoAgente,
 } from 'dashboard/components-next/conversa-canal/ecoDoCelular';
 import { useCaixaDoConector } from 'dashboard/components-next/conversa-canal/useCaixaDoConector';
+import { useEcoSemAutor } from 'dashboard/components-next/conversa-canal/useEcoDoCelular';
 
 import SearchResultMessageItem from './SearchResultMessageItem.vue';
 import SearchResultSection from './SearchResultSection.vue';
@@ -35,7 +37,9 @@ const { t } = useI18n();
 const accountId = useMapGetter('getCurrentAccountId');
 
 const agentePorId = useMapGetter('agents/getAgentById');
+const caixaPorId = useMapGetter('inboxes/getInbox');
 const ehDoConector = useCaixaDoConector();
+const semAutor = useEcoSemAutor();
 
 // Mandada pelo celular numa caixa WAHA (#1941): quem atendia na hora, nunca o remetente, que é
 // o dono da chave de conexão. Sem ninguém atribuído, "Equipe", como na lista de conversas.
@@ -44,6 +48,17 @@ const nomeDoEco = message =>
   t('LISTA_DE_CONVERSAS.PREFIXO.EQUIPE');
 
 const getName = message => {
+  // #4025: com a chave `eco_do_whatsapp_sem_autor`, o eco do WhatsApp mostra só a origem.
+  if (
+    ehEcoDoCelular(message?.contentAttributes) &&
+    semAutor.value &&
+    ehEcoDoWhatsapp(
+      message?.contentAttributes,
+      caixaPorId.value(message?.inboxId)
+    )
+  ) {
+    return t('CONVERSA_CANAL.ECO_DO_CELULAR.ENVIADA_PELO_WHATSAPP');
+  }
   if (
     ehEcoDoCelular(message?.contentAttributes) &&
     ehDoConector(message.inboxId)

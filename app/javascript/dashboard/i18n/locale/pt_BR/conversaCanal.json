@@ -27,7 +27,8 @@
     },
     "ECO_DO_CELULAR": {
       "ENVIADA_PELO_CELULAR": "Enviada pelo celular",
-      "ENVIADA_POR": "Enviada por {nome} pelo celular"
+      "ENVIADA_POR": "Enviada por {nome} pelo celular",
+      "ENVIADA_PELO_WHATSAPP": "Enviado pelo WhatsApp"
     },
     "MAIS": {
       "ABRIR": "Mais jeitos de enviar",

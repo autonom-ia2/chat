@@ -217,8 +217,12 @@ const contactSide = computed(() =>
 );
 
 // #1941: mandada pelo app do celular (eco). O texto sai sem o prefixo do conector WAHA
-// (inclusive no histórico) e o nome é o de quem estava atribuído quando chegou.
-const eco = useEcoDoCelular(computed(() => props.contentAttributes));
+// (inclusive no histórico) e o nome é o de quem estava atribuído quando chegou. Com a chave
+// `eco_do_whatsapp_sem_autor` (#4025), a origem ("Enviado pelo WhatsApp"), sem autor.
+const eco = useEcoDoCelular(
+  () => props.contentAttributes,
+  () => props.inboxId
+);
 // #3327: a lista que chegou só perde as opções no texto onde os botões aparecem (com a pele).
 const pele = usePele();
 const comOpcoes = computed(() => !!opcoesRecebidas(props.contentAttributes));
@@ -774,7 +778,14 @@ const avatarInfo = computed(() => {
       src: eco.autor.value.thumbnail || '',
     };
   }
-  if (props.contentAttributes?.externalEcho) {
+  // #4025: o mesmo nome da dica, para o leitor de tela e as iniciais baterem.
+  if (eco.mostraOrigem.value) {
+    return rostoDaCaixa(
+      inbox.value,
+      t('CONVERSA_CANAL.ECO_DO_CELULAR.ENVIADA_PELO_WHATSAPP')
+    );
+  }
+  if (eco.ehEco.value) {
     return rostoDaCaixa(inbox.value, t('CONVERSATION.NATIVE_APP'));
   }
 
@@ -811,7 +822,10 @@ const avatarTooltip = computed(() => {
       nome: eco.nomeDoAutor.value,
     });
   }
-  if (props.contentAttributes?.externalEcho) {
+  if (eco.mostraOrigem.value) {
+    return t('CONVERSA_CANAL.ECO_DO_CELULAR.ENVIADA_PELO_WHATSAPP');
+  }
+  if (eco.ehEco.value) {
     return replaceInstallationName(t('CONVERSATION.NATIVE_APP_ADVISORY'));
   }
   if (avatarInfo.value.name === '') return '';

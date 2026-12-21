@@ -18,6 +18,7 @@ import { nomeOuTelefone } from 'dashboard/components-next/conversa-canal/mais/te
 import { iconeDaCaixa } from './iconeDaCaixa';
 import { dataEHoraDaMensagem } from 'dashboard/components-next/conversa-canal/dataDaConversa';
 import { textoDaMensagem } from 'dashboard/components-next/conversa-canal/ecoDoCelular';
+import { useEcoSemAutor } from 'dashboard/components-next/conversa-canal/useEcoDoCelular';
 import { useTextoDoGrupo } from 'dashboard/components-next/conversa-canal/nomeNoGrupo';
 import Avatar from 'next/avatar/Avatar.vue';
 import Icon from 'dashboard/components-next/icon/Icon.vue';
@@ -73,6 +74,8 @@ const naBusca = inject('cardNaBusca', false);
 // #3901: primeiro dia do filtro "Última mensagem" (aaaa-mm-dd), ou null sem filtro.
 const inicioDoPeriodo = inject('inicioDoPeriodo', null);
 const agentePorId = id => store.getters['agents/getAgentById'](id);
+// #4025: com a chave `eco_do_whatsapp_sem_autor`, o eco do WhatsApp diz a origem, sem autor.
+const ecoSemAutor = useEcoSemAutor();
 const nomeDoAgente = id => {
   const agente = agentePorId(id);
   return agente?.available_name || agente?.name || '';
@@ -113,6 +116,8 @@ const prefixo = computed(() =>
   prefixoDoRemetente(ultima.value, {
     euId: eu.value?.id,
     agentePorId,
+    caixa: props.inbox,
+    semAutor: ecoSemAutor.value,
   })
 );
 const nomeDoUltimoRobo = computed(() =>
@@ -243,6 +248,9 @@ const prefixoNaTela = computed(() => {
   if (tipo === REMETENTE.VOCE) return t('LISTA_DE_CONVERSAS.PREFIXO.VOCE');
   if (tipo === REMETENTE.NOTA) return t('LISTA_DE_CONVERSAS.PREFIXO.NOTA');
   if (tipo === REMETENTE.EQUIPE) return t('LISTA_DE_CONVERSAS.PREFIXO.EQUIPE');
+  if (tipo === REMETENTE.WHATSAPP) {
+    return t('CONVERSA_CANAL.ECO_DO_CELULAR.ENVIADA_PELO_WHATSAPP');
+  }
   if (tipo === REMETENTE.PESSOA || tipo === REMETENTE.ROBO) return quem;
   return '';
 });
@@ -256,6 +264,9 @@ const textoDaUltima = computed(() =>
 );
 const quemEscreveu = computed(() => {
   const { tipo, nome: quem } = prefixo.value;
+  if (tipo === REMETENTE.WHATSAPP) {
+    return `${prefixoNaTela.value}${t('LISTA_DE_CONVERSAS.PREFIXO.SEPARADOR')}`;
+  }
   if (tipo === REMETENTE.ROBO) {
     return t('LISTA_DE_CONVERSAS.ARIA.ROBO_ESCREVEU', { nome: quem });
   }
