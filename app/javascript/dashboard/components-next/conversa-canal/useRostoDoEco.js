@@ -17,6 +17,7 @@ export const useRostoDoEco = (atributos, inboxId) => {
     inboxId
   );
   return computed(() => {
+    if (!ehEco.value) return null;
     if (semAutor.value) {
       if (!mostraOrigem.value) return null;
       return rostoDaCaixa(
@@ -24,7 +25,7 @@ export const useRostoDoEco = (atributos, inboxId) => {
         t('CONVERSA_CANAL.ECO_DO_CELULAR.ENVIADA_PELO_WHATSAPP')
       );
     }
-    if (!ehEco.value || !toValue(inboxId)) return null;
+    if (!toValue(inboxId)) return null;
     const caixa = caixaPorId.value(toValue(inboxId));
     if (!caixaDoConector(caixa)) return null;
     return autor.value

@@ -78,7 +78,7 @@ const nomeDaMensagem = computed(() => {
 const nome = computed(() => {
   if (!props.solta) return nomeDaMensagem.value;
   if (naoConferida.value) return '';
-  if (eco.semAutor.value && props.solta.daEmpresa && props.solta.doCelular) {
+  if (props.solta.daEmpresa && props.solta.doCelular && eco.semAutor.value) {
     return t('CONVERSA_CANAL.ECO_DO_CELULAR.ENVIADA_PELO_WHATSAPP');
   }
   return props.solta.daEmpresa

@@ -50,6 +50,7 @@ const nomeDoEco = message =>
 const getName = message => {
   // #4025: com a chave `eco_do_whatsapp_sem_autor`, o eco do WhatsApp mostra só a origem.
   if (
+    ehEcoDoCelular(message?.contentAttributes) &&
     semAutor.value &&
     ehEcoDoWhatsapp(
       message?.contentAttributes,

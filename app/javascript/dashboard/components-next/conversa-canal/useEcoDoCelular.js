@@ -29,16 +29,17 @@ export const useEcoDoCelular = (atributos, inboxId) => {
   const caixaPorId = useMapGetter('inboxes/getInbox');
   const semAutor = useEcoSemAutor();
   const ehEco = computed(() => ehEcoDoCelular(toValue(atributos)));
+  // A chave só é lida no eco: sem eco, nada do store é tocado (como antes do #4025).
   // Chave ligada e eco numa caixa de WhatsApp: "Enviado pelo WhatsApp", sem autor.
   const mostraOrigem = computed(
     () =>
-      semAutor.value &&
       ehEco.value &&
+      semAutor.value &&
       ehEcoDoWhatsapp(toValue(atributos), caixaPorId.value?.(toValue(inboxId)))
   );
   // Chave desligada: quem estava atribuído quando chegou (#1941).
   const autor = computed(() =>
-    semAutor.value
+    !ehEco.value || semAutor.value
       ? null
       : autorDoEco(toValue(atributos), id => agentePorId.value?.(id))
   );

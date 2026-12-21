@@ -69,14 +69,18 @@ export const useSequenciaDaConversa = mensagens => {
   const primeiras = computed(() => {
     if (!pele.value) return new Set();
     const lista = mensagens.value;
+    // A chave só é lida quando há eco na lista.
+    const opcoes = {
+      semAutor:
+        lista.some(mensagem => ehEcoDoCelular(mensagem.contentAttributes)) &&
+        semAutor.value,
+    };
     return new Set(
       lista
         .filter(
           (mensagem, i) =>
             i === 0 ||
-            !continuaASequencia(lista[i - 1], mensagem, fuso.value, {
-              semAutor: semAutor.value,
-            })
+            !continuaASequencia(lista[i - 1], mensagem, fuso.value, opcoes)
         )
         .map(mensagem => mensagem.id)
     );
