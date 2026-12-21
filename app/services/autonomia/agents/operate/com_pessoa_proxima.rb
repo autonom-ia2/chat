@@ -5,8 +5,8 @@
 # receber, vale a regra da Atribuição (Crm::Entrega, `dono`). Sem ninguém online, o robô segue no nome: a próxima mensagem
 # passa pela mesma pergunta, e a que for da empresa é respondida; a pessoal segue calada, sem nota repetida.
 #
-# A regra da Atribuição pode levar a conversa a outro agente de IA: ele faz a mesma pergunta no turno dele, e a nota é
-# dele; aqui, só o evento.
+# A regra da Atribuição pode levar a conversa a outro agente de IA: ele faz a mesma pergunta no turno da passagem e, sendo
+# pessoal, cala sem devolver (Operate::ResponderAPassagem). Por isso a nota sai daqui também nesse caso.
 module Autonomia::Agents::Operate::ComPessoaProxima
   MOTIVO = 'pessoa_proxima'.freeze
   NOTAS = 'conversations.messages.close_person'.freeze
@@ -52,8 +52,6 @@ module Autonomia::Agents::Operate::ComPessoaProxima
 
   def nota_da_pessoa_proxima
     @conversation.reload
-    return if outro_agente_assumiu?
-
     Messages::MessageBuilder.new(
       nil, @conversation,
       ActionController::Parameters.new(
@@ -61,11 +59,6 @@ module Autonomia::Agents::Operate::ComPessoaProxima
         sender_id: @agent_inbox.agent_bot_id, content_attributes: { 'autonomia_agent_id' => @agent.id }
       )
     ).perform
-  end
-
-  def outro_agente_assumiu?
-    @conversation.assignee_id.nil? && @conversation.assignee_agent_bot_id.present? &&
-      @conversation.assignee_agent_bot_id != @agent_inbox.agent_bot_id
   end
 
   # Quem lê é a equipe inteira: a nota diz de quem a pessoa é próxima e de quem é a vez.

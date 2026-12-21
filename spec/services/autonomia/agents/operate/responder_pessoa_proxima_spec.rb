@@ -73,6 +73,15 @@ RSpec.describe Autonomia::Agents::Operate::Responder do
     expect(notas).to eq(['Ana é uma pessoa próxima, então não respondi. Bruno, agora é com você.'])
   end
 
+  it 'a regra leva a outro agente de IA: a nota sai mesmo assim, para alguém da equipe ver' do
+    outro = create(:agent_bot, account: account)
+    allow(conversation).to receive(:bot_handoff!) { conversation.update!(ai_assignee: outro) }
+
+    perform
+
+    expect(notas).to eq(['Ana é uma pessoa próxima de Marina, então não respondi. Quem puder, responda por aqui.'])
+  end
+
   it 'a equipe já respondeu esta mensagem: cala por isso, sem passar nada nem perguntar ao modelo', :aggregate_failures do
     Autonomia::Agents::Fase2.ligar!(account)
     pergunta = conversation.messages.incoming.last
