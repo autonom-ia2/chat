@@ -27208,13 +27208,18 @@
         "tipo": "booleano",
         "tipo_pela_leitura": "uso"
       },
+      "desfazer": {
+        "tipo": "booleano",
+        "tipo_pela_leitura": "uso"
+      },
       "relacao": {
         "padrao": "interessado",
         "tipo": "string",
         "um_de": [
           "interessado",
           "parceiro",
-          "nao_e_negocio"
+          "nao_e_negocio",
+          "proxima"
         ]
       }
     },
@@ -27222,11 +27227,13 @@
     "controller": "api/v1/accounts/crm/contacts/relacoes#update",
     "modelo": "Contact",
     "origem": [
-      "app/controllers/api/v1/accounts/crm/contacts/relacoes_controller.rb:20",
-      "app/controllers/api/v1/accounts/crm/contacts/relacoes_controller.rb:41",
       "app/controllers/api/v1/accounts/crm/contacts/relacoes_controller.rb:25",
-      "app/controllers/api/v1/accounts/crm/contacts/relacoes_controller.rb:22",
-      "app/controllers/api/v1/accounts/crm/contacts/relacoes_controller.rb:37"
+      "app/controllers/api/v1/accounts/crm/contacts/relacoes_controller.rb:51",
+      "app/controllers/api/v1/accounts/crm/contacts/relacoes_controller.rb:47",
+      "app/controllers/api/v1/accounts/crm/contacts/relacoes_controller.rb:31",
+      "app/controllers/api/v1/accounts/crm/contacts/relacoes_controller.rb:28",
+      "app/controllers/api/v1/accounts/crm/contacts/relacoes_controller.rb:27",
+      "app/controllers/api/v1/accounts/crm/contacts/relacoes_controller.rb:43"
     ],
     "sem_corpo": false
   },

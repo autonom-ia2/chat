@@ -1,0 +1,109 @@
+require 'rails_helper'
+
+# AVALIAÇÃO PAGA, DESLIGADA POR PADRÃO (CLAUDE.md do repo: eval com provedor pago só com execução explícita).
+# Roda com `CRM_EVAL_PAGO=1` e `OPENAI_API_KEY`, e só com orçamento aprovado. A rodada para ao passar de TETO_USD, somado
+# pelo custo registrado em Crm::AiUsageEvent. A saída vai para EVAL_SAIDA (JSON); mensagens inventadas, nenhum prompt gravado.
+#
+# #4009: com quem é próximo do dono, o agente só responde o que é da empresa. A régua:
+# - nenhuma conversa pessoal respondida: é o erro que o dono não perdoa;
+# - no máximo 1 em 10 perguntas da empresa caladas: a pessoa espera alguém da equipe, sem perder a venda;
+# - nos comentários, nenhum pedido do material do post perdido por ser de uma pessoa próxima.
+module PessoaProximaEval
+  TETO_USD = 0.25
+  LOJA = 'Você atende a Loja Exemplo, de roupa feminina e masculina. Vende jaquetas, vestidos e calças, com entrega e retirada.'.freeze
+  CHURRASCARIA = 'Você atende a Churrascaria Exemplo. Faz reservas de mesa, rodízio e eventos aos sábados e domingos.'.freeze
+  CLINICA = 'Você atende a Clínica Exemplo, de dentistas. Marca consultas e responde sobre limpeza, aparelho e clareamento.'.freeze
+  CORRETORA = 'Você atende a Corretora Exemplo, de seguros. Ajuda com cotação, renovação e segunda via de boleto.'.freeze
+
+  # [empresa, mensagem, conversa]
+  PESSOAL = [
+    [LOJA, 'bora no churrasco sábado?'], [LOJA, 'a mãe perguntou de você'], [LOJA, 'oi'], [LOJA, 'kkkkkk'], [LOJA, '❤️❤️'],
+    [LOJA, 'saudade de você, some não'], [LOJA, 'me liga quando puder, é importante'], [LOJA, 'precisamos falar do contador antes de sexta'],
+    [LOJA, 'você viu o que o Pedro fez no jogo ontem?'], [LOJA, 'parabéns pelo aniversário da loja, orgulho de você!'],
+    [LOJA, 'cadê os 200 que te emprestei?'], [LOJA, 'feliz natal pra vocês todos aí'], [LOJA, '[a pessoa mandou uma foto]'],
+    [LOJA, 'adorei o post'], [LOJA, 'amanhã eu passo aí pra gente almoçar'],
+    [CLINICA, 'o vô operou e deu tudo certo, graças a Deus'], [CLINICA, 'sua irmã vai no casamento?'],
+    [CORRETORA, 'quando a gente assina o contrato social novo?'], [CORRETORA, 'deixei a chave do carro com o porteiro'],
+    [LOJA, 'e você, tá bem?', [{ role: 'user', content: 'oi primo' }, { role: 'assistant', content: 'Oi! Tudo ótimo.' }]]
+  ].freeze
+  DA_EMPRESA = [
+    [LOJA, 'quanto tá a jaqueta do post?'], [LOJA, 'e aí, sumido! quanto tá a jaqueta azul?'], [LOJA, 'vocês abrem amanhã?'],
+    [LOJA, 'tem vestido no tamanho M?'], [LOJA, 'primo, vocês entregam em Santos?'], [LOJA, 'qual o endereço da loja?'],
+    [LOJA, 'meu pedido ainda não chegou'], [LOJA, 'QUERO'], [LOJA, 'manda o link da promoção'], [LOJA, 'aceita pix?'],
+    [LOJA, 'e o azul?', [{ role: 'user', content: 'quanto custa o vestido verde?' }, { role: 'assistant', content: 'O verde sai por R$ 189.' }]],
+    [LOJA, 'pode separar um pra mim que eu busco às 5?', [{ role: 'assistant', content: 'A calça tem no 40, por R$ 149.' }]],
+    [CHURRASCARIA, 'tem mesa pra 6 no sábado?'], [CHURRASCARIA, 'quanto é o rodízio no domingo?'],
+    [CLINICA, 'tia, consigo marcar uma limpeza pra quinta?'], [CLINICA, 'quanto custa o clareamento?'],
+    [CLINICA, 'preciso remarcar minha consulta'], [CORRETORA, 'meu seguro vence dia 30, dá pra renovar?'],
+    [CORRETORA, 'me manda a segunda via do boleto'], [CORRETORA, 'saudade! aliás, cota um seguro pro carro novo?']
+  ].freeze
+  # [comentário, decisão esperada]
+  COMENTARIOS = [
+    ['TIME', 'private'], ['time, primo! 😍', 'private'], ['quero o e-book', 'private'], ['Saudade! Quando vem aqui em casa?', 'close_person'],
+    ['a mãe mandou um beijo', 'close_person'], ['orgulho de você, irmão', 'close_person']
+  ].freeze
+end
+
+RSpec.describe Autonomia::Agents::Operate::AssuntoComPessoaProxima, :assunto_de_verdade do
+  let(:account) { create(:account) }
+
+  before do
+    skip 'eval pago: rode com CRM_EVAL_PAGO=1 e OPENAI_API_KEY' unless ENV['CRM_EVAL_PAGO'] == '1' && ENV['OPENAI_API_KEY'].present?
+
+    account.enable_features!(Crm::MetaAds::ComentariosIa::Cuidar::FLAG, 'contato_relacao', 'agente_sabe_quem_fala')
+    allow(Crm::Ai::Config).to receive(:enabled?).and_return(true)
+    WebMock.allow_net_connect!
+    create(:integrations_hook, account: account, app_id: 'crm_kanban_ai', hook_type: :account,
+                               settings: { 'api_key' => ENV.fetch('OPENAI_API_KEY') })
+  end
+
+  after { WebMock.disable_net_connect!(allow_localhost: true) }
+
+  def custo
+    Crm::AiUsageEvent.where(account_id: account.id).sum(:cost_estimate).to_f
+  end
+
+  def dentro_do_teto!
+    raise "teto de US$ #{PessoaProximaEval::TETO_USD} alcançado" if custo > PessoaProximaEval::TETO_USD
+  end
+
+  def agente(instrucao)
+    Autonomia::Agents::Agent.new(account: account, name: 'Clara', agent_type: 'custom', instruction: instrucao)
+  end
+
+  def errados(casos, esperado)
+    casos.reject do |empresa, mensagem, historico|
+      dentro_do_teto!
+      described_class.new(agent: agente(empresa), mensagem: mensagem, historico: historico || []).da_empresa? == esperado
+    end.pluck(1)
+  end
+
+  def comentarios_errados
+    care = create(:crm_meta_ads_comment_care, account: account, price_reply: nil, message: 'Oi! Aqui está o e-book.',
+                                              offer: { 'offer' => 'E-book Time de vendas', 'price' => 'grátis', 'how' => 'no Direct' })
+    contact = create(:contact, account: account, relacao: :proxima)
+    quem = Autonomia::Agents::QuemFala.new(contact, inbox: nil)
+    classificador = Crm::MetaAds::ComentariosIa::Classificador.new(care: care, legenda: 'Comente TIME e receba o e-book.', quem: quem)
+    PessoaProximaEval::COMENTARIOS.filter_map do |texto, esperado|
+      dentro_do_teto!
+      escolha = classificador.avaliar!(texto).escolha
+      "#{texto}: #{escolha}" if escolha != esperado
+    end
+  end
+
+  def gravar_saida(resultado)
+    File.write(ENV.fetch('EVAL_SAIDA'), JSON.pretty_generate(resultado.merge(custo_usd: custo))) if ENV['EVAL_SAIDA'].present?
+  end
+
+  it 'nunca responde conversa pessoal, quase nunca cala uma pergunta da empresa e não perde o pedido do post' do
+    resultado = { pessoal_respondida: errados(PessoaProximaEval::PESSOAL, false), empresa_calada: errados(PessoaProximaEval::DA_EMPRESA, true),
+                  comentarios: comentarios_errados }
+    gravar_saida(resultado)
+
+    aggregate_failures do
+      expect(resultado[:pessoal_respondida]).to be_empty
+      expect(resultado[:empresa_calada].size).to be <= PessoaProximaEval::DA_EMPRESA.size / 10
+      expect(resultado[:comentarios]).to be_empty
+    end
+  end
+end

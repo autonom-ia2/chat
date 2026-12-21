@@ -48,6 +48,26 @@ RSpec.describe Crm::Relacao do
       expect(described_class.cards_do_funil(account)).to contain_exactly(do_interessado, sem_contato)
     end
 
+    # #4009: a venda ao amigo é venda; o que não existe é o card que nasce sozinho.
+    it 'pessoa próxima não vira card sozinha, mas o card criado à mão para ela conta nos Números' do
+      proxima = create(:contact, account: account, relacao: :proxima)
+      a_mao = card(proxima)
+
+      expect(described_class.fora_do_funil?(proxima)).to be(true)
+      expect(described_class.cards_do_funil(account)).to contain_exactly(a_mao)
+    end
+
+    it 'só aceita pessoa próxima com a flag dela, que depende da contato_relacao', :aggregate_failures do
+      expect(described_class.aceita?(account, 'proxima')).to be(false)
+      expect(described_class.aceita?(account, 'parceiro')).to be(true)
+
+      account.enable_features!('agente_sabe_quem_fala')
+      expect(described_class.aceita?(account, 'proxima')).to be(true)
+
+      account.disable_features!('contato_relacao')
+      expect(described_class.proxima_ligada?(account)).to be(false)
+    end
+
     # O Crm::Card já recusa contato de outra conta; a conta no NOT EXISTS segura dado antigo que escapou disso.
     it 'não mistura contas: só o contato desta conta tira card dos Números desta' do
       outra = create(:account)

@@ -6,7 +6,10 @@
 # Os cards que contam são os mesmos da pergunta "Arquivar?" (`arquivaveis`): abertos, que a pessoa vê e que a regra
 # deixa arquivar (Crm::CardPolicy#destroy?). Card escondido dela não entra em conta nenhuma, nem no que ficou aberto.
 #
-#   Crm::Relacao::Marcar.new(contact:, user:, account_user:, relacao:, arquivar_cards:).perform
+# Guarda quando e quem marcou (#4009), também em "Interessado": é uma resposta, e a tela não pergunta de novo. `desfazer`
+# volta ao contato que ninguém marcou, e a pergunta pode aparecer outra vez.
+#
+#   Crm::Relacao::Marcar.new(contact:, user:, account_user:, relacao:, arquivar_cards:, desfazer:).perform
 #   -> { relacao:, cards_arquivados:, cards_nao_arquivados: }
 class Crm::Relacao::Marcar
   def self.arquivaveis(contact:, user:, account_user:)
@@ -16,18 +19,19 @@ class Crm::Relacao::Marcar
     visiveis.order(:id).select { |card| Pundit.policy!(contexto, card).destroy? }
   end
 
-  def initialize(contact:, user:, account_user:, relacao:, arquivar_cards: false)
+  def initialize(contact:, user:, account_user:, relacao:, arquivar_cards: false, desfazer: false) # rubocop:disable Metrics/ParameterLists -- o pedido da tela
     @contact = contact
     @user = user
     @account_user = account_user
-    @relacao = relacao.to_s
+    @desfazer = desfazer
+    @relacao = desfazer ? 'interessado' : relacao.to_s
     @arquivar_cards = arquivar_cards
   end
 
   def perform
     conversas = []
     ActiveRecord::Base.transaction do
-      @contact.update!(relacao: @relacao)
+      @contact.update!(relacao: @relacao, **marcacao)
       conversas = expirar_sugestoes if fora?
     end
     conversas.each { |conversa| Crm::Subjects::Notifier.notify(conversa) }
@@ -36,6 +40,12 @@ class Crm::Relacao::Marcar
   end
 
   private
+
+  def marcacao
+    return { relacao_marcada_em: nil, relacao_marcada_por_id: nil } if @desfazer
+
+    { relacao_marcada_em: Time.current, relacao_marcada_por_id: @user&.id }
+  end
 
   def fora?
     !@contact.relacao_interessado?

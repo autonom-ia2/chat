@@ -128,6 +128,95 @@ RSpec.describe 'CRM contato relação API', type: :request do
     expect(alheia.reload.state).to eq('suggested')
   end
 
+  it 'guarda quando e quem marcou, também em Interessado (#4009)' do
+    marcar('parceiro')
+    expect(contact.reload).to have_attributes(relacao_marcada_por_id: admin.id, relacao_marcada_em: be_within(1.minute).of(Time.current))
+
+    marcar('interessado', user: agent)
+    expect(contact.reload).to have_attributes(relacao: 'interessado', relacao_marcada_por_id: agent.id)
+  end
+
+  it 'com a flag de pessoa próxima desligada, recusa a marca e ignora o desfazer (#4009)' do
+    marcar('proxima')
+    expect(response).to have_http_status(:unprocessable_entity)
+    expect(contact.reload).to have_attributes(relacao: 'interessado', relacao_marcada_em: nil)
+
+    put url, params: { relacao: 'parceiro', desfazer: true }, headers: auth_headers(admin), as: :json
+    expect(contact.reload).to be_relacao_parceiro
+  end
+
+  context 'with agente_sabe_quem_fala on (#4009)' do
+    let(:lida) do
+      { 'social_instagram_is_business_follow_user' => true, 'instagram_profile_read' => { 'inbox_id' => inbox.id, 'at' => 1.day.ago.to_i } }
+    end
+
+    before { account.enable_features!('agente_sabe_quem_fala') }
+
+    def ler(user = admin)
+      get url, headers: auth_headers(user)
+      response.parsed_body
+    end
+
+    # As condições da pergunta: a conta segue a pessoa, a equipe já escreveu a ela e há um agente ligado na caixa.
+    def com_motivo_para_perguntar
+      contact.update!(additional_attributes: lida)
+      create(:message, account: account, inbox: inbox, conversation: conversation, message_type: :outgoing, sender: agent, content: 'Vem sim!')
+      agente = Autonomia::Agents::Agent.create!(account: account, name: 'Clara', agent_type: 'custom', status: :active, enabled: true,
+                                                instruction: 'Atenda.')
+      Autonomia::Agents::AgentInbox.create!(agent: agente, inbox: inbox, account: account, agent_bot: create(:agent_bot, account: account))
+    end
+
+    it 'marca, diz quem e quando, e o card criado à mão continua aberto' do
+      marcar('proxima')
+
+      expect(contact.reload).to be_relacao_proxima
+      expect(aberto.reload).to be_open
+      expect(ler).to include('relacao' => 'proxima', 'marcadaPor' => { 'id' => admin.id, 'name' => admin.available_name },
+                             'marcadaEm' => contact.relacao_marcada_em.to_i, 'perguntar' => false)
+    end
+
+    it 'quem marcou saiu da conta: a data fica, o nome não' do
+      contact.update!(relacao: :proxima, relacao_marcada_em: 1.day.ago, relacao_marcada_por_id: create(:user).id)
+
+      expect(ler).to include('marcadaPor' => nil, 'marcadaEm' => be_present)
+    end
+
+    it 'pergunta uma vez: some com o "Não" e volta com o desfazer' do
+      com_motivo_para_perguntar
+      expect(ler['perguntar']).to be(true)
+
+      marcar('interessado')
+      expect(ler['perguntar']).to be(false)
+
+      put url, params: { relacao: 'interessado', desfazer: true }, headers: auth_headers(admin), as: :json
+      expect(contact.reload).to have_attributes(relacao: 'interessado', relacao_marcada_em: nil, relacao_marcada_por_id: nil)
+      expect(ler['perguntar']).to be(true)
+    end
+
+    it 'não pergunta a quem não é administrador, nem quando não se sabe se a conta segue a pessoa' do
+      com_motivo_para_perguntar
+      expect(ler(agent)['perguntar']).to be(false)
+
+      contact.update!(additional_attributes: lida.except('social_instagram_is_business_follow_user'))
+      expect(ler['perguntar']).to be(false)
+    end
+
+    it 'não pergunta sem um agente ou a IA dos comentários atendendo' do
+      com_motivo_para_perguntar
+      Autonomia::Agents::Agent.find_by!(account: account).update!(status: :paused)
+
+      expect(ler['perguntar']).to be(false)
+    end
+
+    it 'a relação vai no contato que a tela recebe, para o selo' do
+      contact.update!(relacao: :proxima)
+
+      expect(contact.push_event_data).to include(relacao: 'proxima')
+      account.disable_features!('agente_sabe_quem_fala')
+      expect(Contact.find(contact.id).push_event_data).not_to have_key(:relacao)
+    end
+  end
+
   context 'with função personalizada sem contact_manage' do
     before do
       conversation

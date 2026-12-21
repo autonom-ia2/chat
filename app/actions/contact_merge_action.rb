@@ -192,11 +192,16 @@ class ContactMergeAction
 
   # #2084: "Este contato é" foi marcado por uma pessoa. Se o contato que fica é interessado (o padrão) e o absorvido
   # foi marcado parceiro ou não é negócio, a marca passa para o que fica, junto com os cards dele. Se os dois foram
-  # marcados, vale a do que fica.
+  # marcados, vale a do que fica. A marca leva junto quando e quem marcou (#4009), e "Interessado" com data também é
+  # resposta: passa para quem nunca foi marcado e não é trocada pela do absorvido.
   def inherited_relacao
-    return {} unless @base_contact.relacao_interessado? && !@mergee_contact.relacao_interessado?
+    return {} if relacao_marcada?(@base_contact) || !relacao_marcada?(@mergee_contact)
 
-    { 'relacao' => @mergee_contact.relacao }
+    @mergee_contact.attributes.slice('relacao', 'relacao_marcada_em', 'relacao_marcada_por_id')
+  end
+
+  def relacao_marcada?(contact)
+    !contact.relacao_interessado? || contact.relacao_marcada_em.present?
   end
 
   # chat#713: a recusa de mensagens ativas é da pessoa. Se só o contato absorvido tinha recusado, a recusa (data, origem

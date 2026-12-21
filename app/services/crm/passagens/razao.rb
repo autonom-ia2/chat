@@ -18,7 +18,7 @@ module Crm::Passagens::Razao
   GATILHO_MAXIMO = 500
   # Motivo => chave da frase fixa. Fora daqui (os da pessoa), sem frase.
   FIXAS = %w[
-    robo_desligado robo_pediu n8n ia_crm triagem outro_canal reabertura assunto contratado_pausado comentario
+    robo_desligado robo_pediu n8n ia_crm triagem outro_canal reabertura assunto contratado_pausado comentario pessoa_proxima
     recuperacao_falhou recuperacao_tarde rodizio escalada convite
   ].freeze
 

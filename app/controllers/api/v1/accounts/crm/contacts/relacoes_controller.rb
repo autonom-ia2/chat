@@ -6,23 +6,29 @@
 #
 #   GET /api/v1/accounts/:account_id/crm/contacts/:contact_id/relacao
 #     -> { relacao, cardsAbertos, podeEditar }  (cardsAbertos: os abertos que a pessoa pode arquivar, para perguntar "Arquivar?")
-#   PUT /api/v1/accounts/:account_id/crm/contacts/:contact_id/relacao  { relacao, arquivar_cards }
+#   PUT /api/v1/accounts/:account_id/crm/contacts/:contact_id/relacao  { relacao, arquivar_cards, desfazer }
 #     -> { relacao, cardsArquivados, cardsNaoArquivados }
+#
+# Pessoa próxima (#4009), só com a flag `agente_sabe_quem_fala`: a relação `proxima` é aceita, `desfazer` volta ao contato
+# que ninguém marcou, e o GET leva também { marcadaEm, marcadaPor: { id, name }, perguntar }. `marcadaPor` é nil quando quem
+# marcou saiu da conta. `perguntar` (Crm::Relacao::Pergunta) só vem true para administrador que pode editar: a pergunta é
+# sobre quem é próximo do dono, e o "Não" de outra pessoa a calaria para ele.
 class Api::V1::Accounts::Crm::Contacts::RelacoesController < Api::V1::Accounts::Crm::BaseController
   before_action :ensure_feature!
   before_action :fetch_contact
 
   def show
     authorize @contact, :origins?
-    render json: { relacao: @contact.relacao, cardsAbertos: cards_abertos.size, podeEditar: policy(@contact).update? }
+    render json: { relacao: @contact.relacao, cardsAbertos: cards_abertos.size, podeEditar: policy(@contact).update? }.merge(marcacao)
   end
 
   def update
     authorize @contact, :update?
     return render_unprocessable('crm.relacao.invalid') unless Contact.defined_enums.fetch('relacao').key?(params[:relacao].to_s)
+    return render_unprocessable('crm.relacao.invalid') unless ::Crm::Relacao.aceita?(Current.account, params[:relacao])
 
     resultado = ::Crm::Relacao::Marcar.new(contact: @contact, user: Current.user, account_user: Current.account_user,
-                                           relacao: params[:relacao], arquivar_cards: arquivar_cards?).perform
+                                           relacao: params[:relacao], arquivar_cards: arquivar_cards?, desfazer: desfazer?).perform
     render json: { relacao: resultado[:relacao], cardsArquivados: resultado[:cards_arquivados],
                    cardsNaoArquivados: resultado[:cards_nao_arquivados] }
   end
@@ -39,6 +45,24 @@ class Api::V1::Accounts::Crm::Contacts::RelacoesController < Api::V1::Accounts::
 
   def arquivar_cards?
     ActiveModel::Type::Boolean.new.cast(params[:arquivar_cards]) == true
+  end
+
+  def desfazer?
+    ActiveModel::Type::Boolean.new.cast(params[:desfazer]) == true && ::Crm::Relacao.proxima_ligada?(Current.account)
+  end
+
+  def marcacao
+    return {} unless ::Crm::Relacao.proxima_ligada?(Current.account)
+
+    quem = Current.account.users.find_by(id: @contact.relacao_marcada_por_id) if @contact.relacao_marcada_por_id
+    { marcadaEm: @contact.relacao_marcada_em&.to_i, marcadaPor: quem && { id: quem.id, name: quem.available_name }, perguntar: perguntar? }
+  end
+
+  def perguntar?
+    return false unless Current.account_user&.administrator? && policy(@contact).update?
+
+    pergunta = ::Crm::Relacao::Pergunta.new(@contact)
+    pergunta.em_aberto? && pergunta.ia_atende?
   end
 
   # Os mesmos cards que o "Arquivar" alcança (Crm::Relacao::Marcar.arquivaveis): a pergunta não promete mais do que faz.

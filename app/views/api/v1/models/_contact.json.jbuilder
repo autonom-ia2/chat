@@ -13,6 +13,8 @@ json.identifier resource.identifier
 json.contact_type resource.contact_type
 json.customer_since resource.customer_since&.to_i
 json.company_id resource.company_id if Current.account&.feature_enabled?('companies')
+# O selo "Pessoa próxima" (#4009), nos mesmos lugares do selo "Cliente".
+json.relacao resource.relacao if Crm::Relacao.proxima_ligada?(Current.account)
 json.thumbnail resource.avatar_url
 json.custom_attributes resource.custom_attributes
 json.last_activity_at resource.last_activity_at.to_i if resource[:last_activity_at].present?

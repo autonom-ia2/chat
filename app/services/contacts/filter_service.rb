@@ -55,6 +55,7 @@ class Contacts::FilterService < FilterService
     nomes = Array.wrap(valores)
     invalido = -> { raise CustomExceptions::CustomFilter::InvalidValue.new(attribute_name: 'relacao') }
     invalido.call unless nomes.one? && ::Crm::Relacao.ligada?(@account)
+    invalido.call unless ::Crm::Relacao.aceita?(@account, nomes.first.to_s.downcase)
 
     Contact.defined_enums.fetch('relacao').fetch(nomes.first.to_s.downcase) { invalido.call }
   end

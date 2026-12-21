@@ -1,0 +1,49 @@
+# "É uma pessoa próxima de você?" (#4009): a conta pergunta uma vez, e só quando há motivo. Em aberto quando:
+# - ninguém respondeu ainda (`relacao_marcada_em` vazia: "Não" também é resposta e grava a data);
+# - a conta segue a pessoa. Não saber não conta: sem a leitura da Meta, a pergunta não aparece;
+# - alguém da equipe já escreveu a ela, pelo painel ou pelo aplicativo do Instagram.
+# A dedução nunca marca ninguém: quem marca é uma pessoa.
+class Crm::Relacao::Pergunta
+  # As mensagens recentes de saída bastam para saber se a equipe já falou com a pessoa.
+  MENSAGENS = 50
+
+  def initialize(contact)
+    @contact = contact
+  end
+
+  def em_aberto?
+    return false if @contact.nil? || !Crm::Relacao.proxima_ligada?(@contact.account)
+
+    sem_resposta? && Contacts::Ficha.de(@contact).conta_segue == true && equipe_ja_falou?
+  end
+
+  # A pergunta só faz sentido onde a IA atende: um agente ligado na caixa da pessoa, ou a IA nos comentários.
+  def ia_atende?
+    agente_na_caixa? || ia_nos_comentarios?
+  end
+
+  private
+
+  def sem_resposta?
+    @contact.relacao_interessado? && @contact.relacao_marcada_em.nil?
+  end
+
+  # Robô, automação e campanha não são a equipe (Operate::PessoaDaEquipe).
+  def equipe_ja_falou?
+    pessoa = ::Autonomia::Agents::Operate::PessoaDaEquipe
+    conversas = Conversation.where(account_id: @contact.account_id, contact_id: @contact.id)
+    Message.where(account_id: @contact.account_id, conversation_id: conversas.select(:id), sender_type: ['User', nil])
+           .outgoing.where(private: false).reorder(id: :desc).limit(MENSAGENS)
+           .any? { |message| pessoa.da_pessoa?(message) || pessoa.eco_do_celular?(message) }
+  end
+
+  def agente_na_caixa?
+    ::Autonomia::Agents::AgentInbox.kept.porta.joins(:agent).merge(::Autonomia::Agents::Agent.kept.active)
+                                   .exists?(account_id: @contact.account_id, inbox_id: @contact.contact_inboxes.select(:inbox_id))
+  end
+
+  def ia_nos_comentarios?
+    @contact.account.feature_enabled?(Crm::MetaAds::ComentariosIa::Cuidar::FLAG) &&
+      Crm::MetaAdsCommentCare.on.exists?(account_id: @contact.account_id)
+  end
+end

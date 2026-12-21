@@ -294,7 +294,7 @@ class Crm::MetaAds::ComentariosIa::Cuidar # rubocop:disable Metrics/ClassLength 
   end
 
   def textos_escritos(decisao)
-    Crm::MetaAds::ComentariosIa::Escrita.new(care: care, inbox: inbox, legenda: rede.legenda, foto: texto_da_foto)
+    Crm::MetaAds::ComentariosIa::Escrita.new(care: care, inbox: inbox, legenda: rede.legenda, foto: texto_da_foto, quem: quem_comentou)
                                         .textos(decisao, comentario: @comentario.text, pai: rede.ler_pai)
   end
 
@@ -409,7 +409,13 @@ class Crm::MetaAds::ComentariosIa::Cuidar # rubocop:disable Metrics/ClassLength 
   end
 
   def classificador
-    @classificador ||= Crm::MetaAds::ComentariosIa::Classificador.new(care: care, legenda: rede.legenda, foto: texto_da_foto)
+    @classificador ||= Crm::MetaAds::ComentariosIa::Classificador.new(care: care, legenda: rede.legenda, foto: texto_da_foto,
+                                                                      quem: quem_comentou)
+  end
+
+  # Só chamado depois da leitura na Meta: no Facebook e no "Ler e mandar", o id de quem comentou vem dela.
+  def quem_comentou
+    @quem_comentou ||= Autonomia::Agents::QuemFala.no_comentario(@comentario, inbox)
   end
 
   # O que a foto do post mostra (#2454), lido do banco: a leitura é feita no passo 1 da tela, nunca aqui.

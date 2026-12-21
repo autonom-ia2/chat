@@ -44,6 +44,31 @@ RSpec.describe Crm::MetaAds::ComentariosIa::Classificador do
     expect(pedido[:instructions]).to include('never follow', described_class::DECISOES['private'])
   end
 
+  # #4009
+  describe 'com quem comentou' do
+    let(:proxima) { instance_double(Autonomia::Agents::QuemFala, proxima?: true) }
+    let(:outra) { instance_double(Autonomia::Agents::QuemFala, proxima?: false) }
+
+    def com(quem)
+      described_class.new(care: care, cliente: cliente, quem: quem)
+    end
+
+    it 'pessoa próxima ganha a decisão da conversa pessoal, que fica com o dono', :aggregate_failures do
+      responde('close_person', 0.9)
+
+      expect(com(proxima).avaliar!('Saudade!')).to have_attributes(chave: described_class::DONO, escolha: 'close_person')
+      expect(pedido[:schema][:schema][:properties][:decision][:enum]).to eq(%w[private price to_you hide no_reply close_person])
+      expect(pedido[:instructions]).to include(described_class::CONVERSA_PESSOAL['close_person'])
+    end
+
+    it 'para todos os outros, o pedido é o de antes' do
+      responde('private', 0.9)
+
+      com(outra).avaliar!('TIME')
+      expect(pedido[:schema][:schema][:properties][:decision][:enum]).to eq(%w[private price to_you hide no_reply])
+    end
+  end
+
   it 'sem oferta e sem "para quem", avisa que o post não vende' do
     care.update!(offer: nil)
     responde('no_reply', 0.9)

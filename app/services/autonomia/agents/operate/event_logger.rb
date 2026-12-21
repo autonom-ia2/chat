@@ -13,9 +13,11 @@ module Autonomia
         # `escolhas_incompletas` (#380): o Agente de Cotação emudeceu porque as escolhas da corretora no
         # config estão incompletas — o motivo fica no evento com o próprio nome, não colapsado em `other`.
         # `contratado_pausado` (#3270): o agente contratado com os dias grátis vencidos passou a conversa para a equipe.
+        # `pessoa_proxima` (#4009): conversa pessoal de quem é próximo do dono, passada a quem marcou.
         ALLOWED_REASONS = %w[low_confidence ai_unavailable human_requested missing_knowledge policy audience schedule
                              escolhas_incompletas assunto_atrasou recuperada_tarde recuperacao_falhou
                              recuperacao_acordar_falhou recuperacao_passagem_falhou recuperada_so_contexto contratado_pausado
+                             pessoa_proxima
                              other].freeze
 
         # Porta de engajamento (#284 · Entrega 2a): a conversa foi passada DIRETO para humanos sem
