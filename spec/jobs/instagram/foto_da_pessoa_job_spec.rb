@@ -23,4 +23,25 @@ RSpec.describe Instagram::FotoDaPessoaJob do
     expect { described_class.perform_now(contact, url) }.not_to(change { contact.reload.avatar.blob.id })
     expect(WebMock).not_to have_requested(:get, url)
   end
+
+  it 'não troca a que a equipe pôs enquanto o arquivo baixava' do
+    contact = create(:contact)
+    foto = Rails.root.join('spec/assets/avatar.png')
+    stub_request(:get, url).to_return do
+      Contact.find(contact.id).avatar.attach(io: foto.open, filename: 'da-equipe.png', content_type: 'image/png')
+      { status: 200, body: foto.read, headers: { 'Content-Type' => 'image/png' } }
+    end
+
+    described_class.perform_now(contact, url)
+
+    expect(contact.reload.avatar.filename.to_s).to eq('da-equipe.png')
+  end
+
+  it 'tenta de novo o mesmo endereço quando o download tinha falhado' do
+    contact = create(:contact, additional_attributes: { 'avatar_url_hash' => Digest::SHA256.hexdigest(url) })
+
+    described_class.perform_now(contact, url)
+
+    expect(contact.reload.avatar).to be_attached
+  end
 end

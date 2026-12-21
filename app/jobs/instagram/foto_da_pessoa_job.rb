@@ -1,6 +1,16 @@
-# A foto da Meta (#4009) só para quem ainda não tem: o job espera numa fila baixa, e nesse tempo a equipe pode ter posto a dela.
+# A foto da Meta (#4009) só para quem ainda não tem: a que a equipe pôs enquanto o job esperava na fila, ou enquanto o arquivo
+# baixava, fica.
 class Instagram::FotoDaPessoaJob < Avatar::AvatarFromUrlJob
   def perform(contact, url)
     super unless contact.avatar.attached?
   end
+
+  private
+
+  def attach_avatar(contact, arquivo)
+    super unless contact.reload.avatar.attached?
+  end
+
+  # Endereço já tentado e contato ainda sem foto: o download falhou, e esta leitura tenta de novo.
+  def duplicate_url?(_atributos, _url) = false
 end

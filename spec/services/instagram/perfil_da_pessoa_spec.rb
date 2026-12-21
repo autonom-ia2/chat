@@ -85,6 +85,16 @@ RSpec.describe Instagram::PerfilDaPessoa do
       expect(contact.additional_attributes['social_profiles']).to eq('instagram' => 'padaria.da.ana')
     end
 
+    it 'depois da primeira leitura, o nome fica mesmo igual ao @' do
+      contact.update!(additional_attributes: { 'social_profiles' => { 'instagram' => 'padaria.da.ana' }, 'social_instagram_user_name' => 'ana.silva',
+                                               'instagram_profile_read' => { 'inbox_id' => inbox.id, 'at' => 2.days.ago.to_i } })
+      meta_responde(perfil)
+
+      ler
+
+      expect(contact.reload.name).to eq('ana.silva')
+    end
+
     it 'o campo que a Meta deixou de dizer volta a ser "não se sabe"' do
       contact.update!(additional_attributes: { 'social_instagram_is_business_follow_user' => true })
       meta_responde(perfil.except(:is_business_follow_user))

@@ -36,8 +36,9 @@ RSpec.describe Contacts::Ficha do
     expect(described_class.de(contato, inbox: outra)).to have_attributes(segue_a_conta: nil, conta_segue: nil, seguidores: 321)
   end
 
-  it 'gravada antes de existir a hora da leitura, vale para a caixa' do
-    expect(described_class.de(contato(leitura: nil), inbox: inbox)).to have_attributes(segue_a_conta: true, conta_segue: false, lida_em: nil)
+  it 'gravada antes de a leitura guardar a caixa, não diz quem segue quem' do
+    expect(described_class.de(contato(leitura: nil), inbox: inbox))
+      .to have_attributes(segue_a_conta: nil, conta_segue: nil, seguidores: 321, lida_em: nil)
   end
 
   it 'sem leitura nenhuma, ou sem contato, não se sabe', :aggregate_failures do

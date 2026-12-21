@@ -12,19 +12,20 @@
 #   ficha.verificado      true, false ou nil
 #   ficha.lida_em         quando a Meta respondeu pela última vez: Time ou nil
 #
-# nil não é não: sem saber, ninguém afirma que a pessoa não segue. `inbox` diz de qual perfil se fala: com a última leitura
-# feita em outra caixa, o que depende da caixa (segue_a_conta e conta_segue) volta nil. Sem contato, tudo é "não se sabe".
+# nil não é não: sem saber, ninguém afirma que a pessoa não segue. `inbox` diz de qual perfil se fala: o que depende da caixa
+# (segue_a_conta e conta_segue) só vale se a última leitura foi feita por ela. Lido por outra, ou antes de a leitura guardar a
+# caixa, volta nil até a próxima mensagem da pessoa. Sem contato, tudo é "não se sabe".
 # Serve para o tom da conversa: nunca é citada à pessoa nem decide o que ela recebe.
 Contacts::Ficha = Data.define(:proxima, :cliente, :cliente_desde, :segue_a_conta, :conta_segue, :seguidores, :verificado, :lida_em) do
   def self.de(contact, inbox: nil)
     contact ||= Contact.new
     dados = contact.additional_attributes.to_h
     leitura = dados[Instagram::PerfilDaPessoa::LEITURA].to_h
-    de_outra = inbox && leitura.any? && leitura['inbox_id'] != inbox.id
+    da_caixa = inbox.nil? || leitura['inbox_id'] == inbox.id
 
     new(proxima: false, cliente: contact.customer?, cliente_desde: contact.customer_since,
-        segue_a_conta: (dados['social_instagram_is_user_follow_business'] unless de_outra),
-        conta_segue: (dados['social_instagram_is_business_follow_user'] unless de_outra),
+        segue_a_conta: (dados['social_instagram_is_user_follow_business'] if da_caixa),
+        conta_segue: (dados['social_instagram_is_business_follow_user'] if da_caixa),
         seguidores: dados['social_instagram_follower_count'], verificado: dados['social_instagram_is_verified_user'],
         lida_em: (Time.zone.at(leitura['at'].to_i) if leitura['at']))
   end

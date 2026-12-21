@@ -108,11 +108,13 @@ class Instagram::PerfilDaPessoa
     end
   end
 
-  # Os nomes que o sistema põe: o @ de agora, o último que a Meta deu e o "Unknown" de Instagram::MessageText.
+  # Os nomes que o sistema põe: o "Unknown" de Instagram::MessageText e, antes da primeira leitura, o @. Depois dela, o @ no
+  # nome foi escolha da equipe.
   def trocar_nome?(perfil, antes)
     return false if perfil['name'].blank?
 
-    automaticos = [perfil['username'], antes['social_instagram_user_name'], "Unknown (IG: #{@contact_inbox.source_id})"]
+    automaticos = ["Unknown (IG: #{@contact_inbox.source_id})"]
+    automaticos += [perfil['username'], antes['social_instagram_user_name']] unless antes.key?(LEITURA)
     @contact.name.blank? || automaticos.include?(@contact.name)
   end
 end
