@@ -6,7 +6,7 @@ class Autonomia::Agents::Tools::Native::SeguroGarantia::Edital::Prazo
   ENTREGA = 'entrega_da_proposta'.freeze
   # As que acompanham o contrato mesmo quando o documento não diz até quando valem. O adiantamento e a manutenção têm prazo próprio.
   DO_CONTRATO = %w[assinar_o_contrato adicional_por_preco_baixo].freeze
-  FORA = %w[recurso_trabalhista outra].freeze
+  FORA = %w[recurso_trabalhista processo_judicial outra].freeze
   # Mais que isto é erro de leitura: ~27 anos em dias.
   MAIOR = 10_000
   EM_MESES = { 'meses' => 1, 'anos' => 12 }.freeze
@@ -29,8 +29,8 @@ class Autonomia::Agents::Tools::Native::SeguroGarantia::Edital::Prazo
                'à equipe e diz se falta algo.'.freeze
   # O aditivo e a apólice de outra seguradora falam de um contrato que já existe: o início lido neles é o do contrato antigo, não o da
   # garantia de agora. Para eles, quem decide é a cotação, pelo início que ela usar.
-  SEM_O_AVISO = [*Autonomia::Agents::Tools::Native::SeguroGarantia::Edital::Formato::ANTES_DO_CONTRATO, 'processo_trabalhista', 'aditivo',
-                 'apolice'].freeze
+  SEM_O_AVISO = [*Autonomia::Agents::Tools::Native::SeguroGarantia::Edital::Formato::ANTES_DO_CONTRATO,
+                 *Autonomia::Agents::Tools::Native::SeguroGarantia::Edital::Formato::DE_PROCESSO, 'aditivo', 'apolice'].freeze
   DIAS_DE_CONTRATO_COMECADO = Autonomia::Agents::Tools::Native::SeguroGarantia::PedidoDeGarantia::DIAS_DE_CONTRATO_COMECADO
   # O aviso da leitura -> a data do cliente que o responde. O fim tem regra própria (`respondido?`).
   RESPONDEM = { 'prazo_do_contrato' => 'fim', 'inicio' => 'inicio', 'data_do_documento' => 'inicio', 'entrega_ate' => 'entrega',
