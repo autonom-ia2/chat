@@ -1461,6 +1461,11 @@ en:
             licitante: "for bid %{numero}"
             executante: "for contract %{numero}"
             recursal: "for lawsuit %{numero}"
+            adiantamento: "for the advance payment of contract %{numero}"
+            civel: "for lawsuit %{numero}"
+            trabalhista: "for lawsuit %{numero}"
+            execucao_fiscal: "for lawsuit %{numero}"
+            fiscal_antecipatoria: "for lawsuit %{numero}"
             certificado: "with certificate %{certificado}"
           motivos:
             caixa_desconectada: "the inbox of this conversation is disconnected and needs to be connected again."

@@ -3,17 +3,20 @@
 # servidor confere contra listas, datas e números.
 class Autonomia::Agents::Tools::Native::SeguroGarantia::PedidoDeGarantia
   include Autonomia::Agents::Tools::Native::SeguroGarantia::SupostosDoPedido
+  include Autonomia::Agents::Tools::Native::SeguroGarantia::GarantiaDoProcesso
 
   SeguroGarantia = Autonomia::Agents::Tools::Native::SeguroGarantia
   Parametro = Autonomia::FerramentasProntas::Parametro
   Cpf = Autonomia::FerramentasProntas::Fontes::Cpf
   Corpo = Autonomia::Seguradoras::Akad::PedidoDeCotacao
 
-  MODALIDADES = %w[licitante executante recursal].freeze
+  # As judiciais e o adiantamento entraram com a #4021.
+  JUDICIAIS = Corpo::JUDICIAIS.keys.freeze
+  MODALIDADES = (%w[licitante executante recursal adiantamento] + JUDICIAIS).freeze
   TIPOS_DE_CONTRATO = Corpo::TIPOS_DE_CONTRATO.keys.freeze
   RECURSOS = Corpo::RECURSOS.keys.freeze
-  ANOS = Corpo::ANOS.keys.freeze
-  ANOS_PADRAO = 3
+  # O teto de 30% do valor do documento vale onde há edital ou contrato.
+  COM_TETO = %w[licitante executante adiantamento].freeze
   CPF = 11
   CEP = 8
   TETO_DO_DOCUMENTO = BigDecimal('0.3')
@@ -28,12 +31,17 @@ class Autonomia::Agents::Tools::Native::SeguroGarantia::PedidoDeGarantia
   DE_TODAS = %w[cnpj_da_empresa documento_de_quem_pede numero_do_documento valor_da_garantia inicio].freeze
   OPCIONAIS = %w[outra_garantia exigencia_a_conferir].freeze
   OPCIONAIS_DO_CONTRATO = [*OPCIONAIS, 'cobertura_de_multas'].freeze
-  # Campos novos (#3984): só o true muda o pedido. Nulos, ficam fora da chave, e a cotação feita antes deles continua valendo.
-  SO_O_SIM = %w[exigencia_a_conferir cobertura_de_multas].freeze
+  # Campos novos (#3984, #4021): nulos, ficam fora da chave, e a cotação feita antes deles continua valendo.
+  NOVOS = %w[exigencia_a_conferir cobertura_de_multas acao acrescimo cda tributo auto_de_infracao].freeze
   DE_CADA = {
     'licitante' => %w[valor_do_documento data_do_documento objeto fim],
     'executante' => %w[valor_do_documento data_do_documento objeto tipo_de_contrato cobertura_trabalhista fim],
-    'recursal' => %w[recurso tribunal anos]
+    'recursal' => %w[recurso tribunal anos],
+    'adiantamento' => %w[valor_do_documento data_do_documento objeto fim],
+    'civel' => %w[acao acrescimo anos],
+    'trabalhista' => %w[acao tribunal acrescimo anos],
+    'execucao_fiscal' => %w[acao tribunal cda tributo acrescimo anos],
+    'fiscal_antecipatoria' => %w[acao tributo auto_de_infracao acrescimo anos]
   }.freeze
 
   # -> o documento da empresa, só com letras e dígitos, ou nil. Em homologação a única empresa com crédito é a de teste, que tem
@@ -68,10 +76,10 @@ class Autonomia::Agents::Tools::Native::SeguroGarantia::PedidoDeGarantia
   # Passou do teto da seguradora sobre o valor do edital ou do contrato? Só com os dois valores.
   def acima_do_teto?
     documento = garantia_lida['valor_do_documento']
-    modalidade != 'recursal' && garantia_lida['valor_da_garantia'] > documento * TETO_DO_DOCUMENTO
+    COM_TETO.include?(modalidade) && garantia_lida['valor_da_garantia'] > documento * TETO_DO_DOCUMENTO
   end
 
-  # Quem pede é uma pessoa? Só no recursal: órgão e empresa têm CNPJ.
+  # Quem pede é uma pessoa? Só nas de processo que admitem pessoa (`COM_PESSOA`): órgão e empresa têm CNPJ.
   def pessoa?
     garantia_lida['documento_de_quem_pede'].present? && documento_de_pessoa?
   end
@@ -85,17 +93,11 @@ class Autonomia::Agents::Tools::Native::SeguroGarantia::PedidoDeGarantia
     garantia['fim'] != garantia_lida['fim'] && modalidade == 'licitante'
   end
 
-  # Quanto a apólice cobre: no recursal, o depósito mais os 30% que a Justiça do Trabalho exige.
-  def valor_segurado
-    acrescimo = modalidade == 'recursal' ? BigDecimal(Corpo::ACRESCIMO_DO_RECURSAL) / 100 : 0
-    garantia['valor_da_garantia'] * (1 + acrescimo)
-  end
-
   # O que muda a cotação, para o mesmo pedido não cotar de novo. Os supostos e o número de antes também: a cotação repetida sem eles
   # emitiria sem a pergunta, ou sem ir para a equipe. Ausentes, ficam fora, como antes deles.
   def canonico
     marcas = { 'supostos' => supostos.keys.sort.join(',').presence, 'numero_anterior' => numero_anterior }
-    garantia.reject { |campo, valor| SO_O_SIM.include?(campo) && valor.nil? }.transform_values(&:to_s).merge(marcas.compact)
+    garantia.reject { |campo, valor| NOVOS.include?(campo) && valor.nil? }.transform_values(&:to_s).merge(marcas.compact)
   end
 
   # O que faz duas cotações serem a MESMA garantia, mesmo com preço, prazo ou valor diferentes.
@@ -103,6 +105,7 @@ class Autonomia::Agents::Tools::Native::SeguroGarantia::PedidoDeGarantia
     { 'modalidade' => modalidade, 'empresa' => garantia['cnpj_da_empresa'], 'quem_pede' => garantia['documento_de_quem_pede'],
       'numero' => numero_comparavel(garantia['numero_do_documento']), 'recurso' => garantia['recurso'].to_s,
       'outra' => Autonomia::Agents::Tools::Native::SeguroGarantia::OutraGarantia.comparavel(garantia['outra_garantia']) }
+      .merge(do_processo)
   end
 
   # A mesma garantia do contrato com o número de antes, quando ela já foi cotada com o da licitação ou do processo e o do contrato saiu;
@@ -130,7 +133,8 @@ class Autonomia::Agents::Tools::Native::SeguroGarantia::PedidoDeGarantia
                          'documento_de_quem_pede' => documento_de_quem_pede, 'cep_de_quem_pede' => cep,
                          'numero_de_quem_pede' => texto('numero_de_quem_pede'), 'nome_de_quem_pede' => texto('nome_de_quem_pede'),
                          'numero_do_documento' => texto('numero_do_documento'), 'objeto' => texto('objeto'), 'tribunal' => texto('tribunal'),
-                         'outra_garantia' => texto('outra_garantia') }
+                         'outra_garantia' => texto('outra_garantia'), 'cda' => texto('cda'), 'tributo' => texto('tributo'),
+                         'auto_de_infracao' => texto('auto_de_infracao') }
                        .merge(valores, datas, escolhas).to_h { |campo, valor| [campo, (valor if da_modalidade.include?(campo))] }
   end
 
@@ -162,12 +166,13 @@ class Autonomia::Agents::Tools::Native::SeguroGarantia::PedidoDeGarantia
   def escolhas
     { 'tipo_de_contrato' => da_lista('tipo_de_contrato', TIPOS_DE_CONTRATO), 'recurso' => da_lista('recurso', RECURSOS),
       'cobertura_trabalhista' => booleano('cobertura_trabalhista'), 'cobertura_de_multas' => booleano('cobertura_de_multas').presence,
-      'exigencia_a_conferir' => booleano('exigencia_a_conferir').presence, 'anos' => anos }
+      'exigencia_a_conferir' => booleano('exigencia_a_conferir').presence, 'anos' => anos,
+      'acao' => da_lista('acao', Corpo::ACOES.fetch(modalidade, {}).keys), 'acrescimo' => acrescimo }
   end
 
   def fim_da_vigencia
     inicio = garantia_lida['inicio']
-    return inicio.next_year(garantia_lida['anos']) if modalidade == 'recursal'
+    return inicio.next_year(garantia_lida['anos']) if ANOS_DE.key?(modalidade)
     return garantia_lida['fim'] unless modalidade == 'licitante'
 
     [garantia_lida['fim'], inicio + DIAS_DA_LICITACAO].max
@@ -181,7 +186,7 @@ class Autonomia::Agents::Tools::Native::SeguroGarantia::PedidoDeGarantia
 
   # O fim do contrato, antes dos dias a mais: somados, eles esconderiam o período ao contrário.
   def periodo_invertido?
-    modalidade != 'recursal' && garantia_lida['inicio'] && garantia_lida['fim'] && data('fim') <= garantia_lida['inicio']
+    DE_CADA.fetch(modalidade).include?('fim') && garantia_lida['inicio'] && garantia_lida['fim'] && data('fim') <= garantia_lida['inicio']
   end
 
   def documento_de_quem_pede
@@ -193,7 +198,7 @@ class Autonomia::Agents::Tools::Native::SeguroGarantia::PedidoDeGarantia
 
   def documento_de_pessoa?
     documento = @params['documento_de_quem_pede'].to_s.upcase.delete('^A-Z0-9')
-    modalidade == 'recursal' && documento == digitos_de_quem_pede && documento.length == CPF
+    COM_PESSOA.include?(modalidade) && documento == digitos_de_quem_pede && documento.length == CPF
   end
 
   def digitos_de_quem_pede
@@ -203,13 +208,6 @@ class Autonomia::Agents::Tools::Native::SeguroGarantia::PedidoDeGarantia
   def cep
     digitos = @params['cep_de_quem_pede'].to_s.delete('^0-9')
     digitos if digitos.length == CEP
-  end
-
-  def anos
-    return ANOS_PADRAO if @params['anos'].blank?
-
-    numero = Integer(@params['anos'].to_s, 10, exception: false)
-    numero if ANOS.include?(numero)
   end
 
   def dinheiro(campo)

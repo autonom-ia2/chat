@@ -58,7 +58,7 @@ class Autonomia::Agents::Tools::Native::CotarSeguroGarantia < Autonomia::Agents:
     end
 
     def args_registraveis
-      %w[modalidade tipo_de_contrato cobertura_trabalhista recurso anos]
+      %w[modalidade tipo_de_contrato cobertura_trabalhista recurso anos acao acrescimo]
     end
 
     def params

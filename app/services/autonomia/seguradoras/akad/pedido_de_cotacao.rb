@@ -7,6 +7,23 @@ module Autonomia::Seguradoras::Akad::PedidoDeCotacao
   # A Akad separa o contrato com órgão público do contrato entre empresas.
   EXECUTANTE = { true => 'PROTECTOR_EXECUTANTE', false => 'PROTECTOR_EXECUTANTE_PR' }.freeze
   RECURSAL = 'PROTECTOR_DEPOSITO_RECURSAL'.freeze
+  # O adiantamento de pagamento (#4021): a Akad aceita órgão e empresa no mesmo código e não confere o teto de 30% do contrato, que fica
+  # com `PedidoDeGarantia`.
+  ADIANTAMENTO = 'PROTECTOR_ADIANTAMENTO_PAGAMENTO'.freeze
+  # As garantias judiciais (#4021), conferidas na homologação em 21/12/2026: cível pede no mínimo 2 anos, trabalhista 3, e as fiscais
+  # exatamente 5.
+  JUDICIAIS = { 'civel' => 'PROTECTOR_CIVEL', 'trabalhista' => 'PROTECTOR_TRABALHISTA',
+                'execucao_fiscal' => 'PROTECTOR_EXECUCAO_FISCAL', 'fiscal_antecipatoria' => 'PROTECTOR_FISCAL_ANTECIPATORIA' }.freeze
+  # O tipo da ação de cada judicial, na numeração da documentação da Akad (pergunta 2), como os recursos do recursal.
+  ACOES = {
+    'civel' => { 'cobranca' => '1', 'cumprimento_de_sentenca' => '2', 'execucao' => '3', 'declaratoria' => '4', 'rescisoria' => '5',
+                 'mandado_de_seguranca' => '6' },
+    'trabalhista' => { 'reclamacao_trabalhista' => '1', 'cumprimento_de_sentenca' => '2' },
+    'execucao_fiscal' => { 'execucao_fiscal' => '1', 'anulatoria' => '2', 'mandado_de_seguranca' => '3', 'declaratoria' => '4',
+                           'rescisoria' => '5' },
+    'fiscal_antecipatoria' => { 'antecipacao_de_garantia' => '1', 'mandado_de_seguranca' => '2', 'anulatoria' => '3',
+                                'declaratoria' => '4' }
+  }.freeze
   TIPOS_DE_CONTRATO = { 'fornecimento' => '1', 'servico' => '2', 'construcao' => '3' }.freeze
   RECURSOS = { 'ordinario' => '1', 'revista' => '2', 'embargos' => '3', 'extraordinario' => '4', 'acao_rescisoria' => '5',
                'agravo_de_instrumento' => '6' }.freeze
@@ -43,6 +60,8 @@ module Autonomia::Seguradoras::Akad::PedidoDeCotacao
     when 'licitante' then licitante(garantia)
     when 'executante' then executante(garantia, quem_pede.fetch('publico'))
     when 'recursal' then recursal(garantia)
+    when 'adiantamento' then adiantamento(garantia)
+    else judicial(garantia, quem_pede)
     end
   end
 
@@ -55,10 +74,14 @@ module Autonomia::Seguradoras::Akad::PedidoDeCotacao
 
   def executante(garantia, publico)
     { 'OperationCode' => EXECUTANTE.fetch(publico),
-      'ContractData' => { 'Value' => garantia['valor_do_documento'].to_f, 'Identification' => garantia['numero_do_documento'],
-                          'Date' => data(garantia['data_do_documento']), 'Description' => garantia['objeto'] },
+      'ContractData' => contrato(garantia),
       'RiskAnalysis' => respostas(valor(garantia), TIPOS_DE_CONTRATO.fetch(garantia['tipo_de_contrato']), data(garantia['inicio']),
                                   data(garantia['fim']), garantia['cobertura_trabalhista'].to_s) }
+  end
+
+  def contrato(garantia)
+    { 'Value' => garantia['valor_do_documento'].to_f, 'Identification' => garantia['numero_do_documento'],
+      'Date' => data(garantia['data_do_documento']), 'Description' => garantia['objeto'] }
   end
 
   def recursal(garantia)
@@ -67,6 +90,28 @@ module Autonomia::Seguradoras::Akad::PedidoDeCotacao
                         'ActiveDebtCertificate' => nil, 'TaxInDiscussion' => nil },
       'RiskAnalysis' => respostas(valor(garantia), RECURSOS.fetch(garantia['recurso']), ACRESCIMO_DO_RECURSAL, data(garantia['inicio']),
                                   ANOS.fetch(garantia['anos'])) }
+  end
+
+  def adiantamento(garantia)
+    { 'OperationCode' => ADIANTAMENTO,
+      'ContractData' => contrato(garantia),
+      'RiskAnalysis' => respostas(valor(garantia), UNICA_OPCAO, data(garantia['inicio']), data(garantia['fim'])) }
+  end
+
+  # A data base (pergunta 6) é o começo da garantia. O acréscimo vai à parte: a Akad o soma ao valor.
+  def judicial(garantia, quem_pede)
+    modalidade = garantia.fetch('modalidade')
+    { 'OperationCode' => JUDICIAIS.fetch(modalidade), 'ContractData' => nil, 'leadidentifier' => nil,
+      'PolicyData' => do_processo(garantia, quem_pede),
+      'RiskAnalysis' => respostas(valor(garantia), ACOES.fetch(modalidade).fetch(garantia['acao']), garantia['acrescimo'].to_s,
+                                  data(garantia['inicio']), data(garantia['fim']), data(garantia['inicio'])) }
+  end
+
+  # O que identifica o processo em cada judicial. A outra parte do cível é quem recebe a garantia.
+  def do_processo(garantia, quem_pede)
+    { 'ContractName' => garantia['numero_do_documento'], 'Claimant' => garantia['tribunal'],
+      'OtherPart' => (quem_pede['nome'] if garantia['modalidade'] == 'civel'), 'ActiveDebtCertificate' => garantia['cda'],
+      'TaxInDiscussion' => garantia['tributo'], 'ViolationNotice' => garantia['auto_de_infracao'] }
   end
 
   def respostas(*valores)
