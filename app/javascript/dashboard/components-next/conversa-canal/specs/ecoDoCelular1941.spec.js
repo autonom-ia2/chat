@@ -24,8 +24,8 @@ import MessagePreviewAntigo from '../../../components/widgets/conversation/Messa
 import { CAIXA_WHATSAPP, lojaDaLista } from './lojaDaLista';
 
 // #1941, item 3: mensagem que o atendente manda pelo celular (eco do app), nos três
-// WhatsApp. Sem prefixo, 📱 ao lado da hora, nome de quem estava atribuído quando chegou
-// (c2y_phone_author_id), nunca o remetente. Mensagem do painel não muda.
+// WhatsApp. Sem prefixo, 📱 ao lado da hora e origem do envio, nunca o responsável
+// (c2y_phone_author_id) ou o remetente técnico. Mensagem do painel não muda.
 vi.mock('vue-router', () => ({ useRoute: () => ({ query: {}, params: {} }) }));
 
 const JOAO = {
@@ -41,6 +41,10 @@ const loja = () =>
   createStore({
     getters: {
       ...gettersDaMontagem,
+      'inboxes/getInbox': () => id => ({
+        id,
+        channel_type: 'Channel::Whatsapp',
+      }),
       'agents/getAgentById': () => id =>
         AGENTES.find(agente => agente.id === Number(id)) || {},
     },
@@ -75,6 +79,7 @@ const montar = (props = {}, { pele = PELES.WHATSAPP } = {}) =>
             conversationId: 7,
             createdAt: 1760720400,
             currentUserId: 1,
+            inboxId: 1,
             sender: null,
             ...props,
           });
@@ -93,26 +98,27 @@ const montar = (props = {}, { pele = PELES.WHATSAPP } = {}) =>
 const celular = balao => balao.find('[data-eco-do-celular]');
 
 describe('eco do celular no balão com a pele (#1941)', () => {
-  it('com autor: nome de quem estava atribuído e 📱 ao lado da hora', () => {
+  it('com responsável: origem do envio e 📱 ao lado da hora, sem autoria pessoal', () => {
     const balao = montar({
       contentAttributes: { externalEcho: true, c2yPhoneAuthorId: JOAO.id },
     });
 
-    expect(balao.text()).toContain('João');
+    expect(balao.text()).toContain('Sent via WhatsApp');
+    expect(balao.text()).not.toContain('João');
     expect(celular(balao).exists()).toBe(true);
     expect(celular(balao).text()).toBe('📱');
     expect(celular(balao).attributes('aria-label')).toBe('Sent from the phone');
     expect(celular(balao).attributes('data-dica')).toBe('Sent from the phone');
   });
 
-  it('sem autor (sem atribuição): 📱 e nenhum nome', () => {
+  it('sem responsável: a mesma origem e 📱', () => {
     const balao = montar({
       contentAttributes: { externalEcho: true, c2yPhoneAuthorId: null },
     });
 
     expect(celular(balao).exists()).toBe(true);
     expect(balao.text()).not.toContain('João');
-    expect(balao.find('.font-medium.text-\\[12\\.8px\\]').exists()).toBe(false);
+    expect(balao.text()).toContain('Sent via WhatsApp');
   });
 
   it('eco antigo do WAHA: sem prefixo, sem o dono da chave, com 📱', () => {
@@ -204,7 +210,7 @@ describe('eco do celular no balão com a pele (#1941)', () => {
 });
 
 describe('eco do celular no balão sem a pele (#1941)', () => {
-  it('com autor: avatar e dica de quem estava atribuído, e 📱', () => {
+  it('com responsável: avatar neutro, dica de origem e 📱', () => {
     const balao = montar(
       {
         content: COM_PREFIXO,
@@ -214,10 +220,9 @@ describe('eco do celular no balão sem a pele (#1941)', () => {
     );
 
     const avatar = balao.find('avatar-stub');
-    expect(avatar.attributes('name')).toBe('João');
-    expect(avatar.element.parentElement.dataset.dica).toBe(
-      'Sent by João from the phone'
-    );
+    expect(avatar.attributes('name')).not.toBe('João');
+    expect(avatar.attributes('src')).toBe('');
+    expect(avatar.element.parentElement.dataset.dica).toBe('Sent via WhatsApp');
     expect(balao.text()).not.toContain('Enviado do WhatsApp');
     expect(celular(balao).exists()).toBe(true);
   });
@@ -258,7 +263,7 @@ describe('sequência da conversa com eco (#1941)', () => {
     contentAttributes: { externalEcho: true, c2yPhoneAuthorId: autor },
   });
 
-  it('ecos de autores diferentes abrem sequência (cada um leva o nome)', () => {
+  it('preserva os grupos históricos quando muda o responsável congelado', () => {
     expect(continuaASequencia(eco(11), eco(12), 'UTC')).toBe(false);
     expect(continuaASequencia(eco(11), eco(11), 'UTC')).toBe(true);
   });
@@ -351,8 +356,8 @@ describe('textos (#1941)', () => {
     expect(ptBR.CONVERSA_CANAL.ECO_DO_CELULAR.ENVIADA_PELO_CELULAR).toBe(
       'Enviada pelo celular'
     );
-    expect(ptBR.CONVERSA_CANAL.ECO_DO_CELULAR.ENVIADA_POR).toBe(
-      'Enviada por {nome} pelo celular'
+    expect(ptBR.CONVERSA_CANAL.ECO_DO_CELULAR.ENVIADA_PELO_WHATSAPP).toBe(
+      'Enviado pelo WhatsApp'
     );
   });
 });

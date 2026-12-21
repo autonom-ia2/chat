@@ -4,6 +4,7 @@ import CampoDaBusca from '../CampoDaBusca.vue';
 import ResultadoDaBusca from '../ResultadoDaBusca.vue';
 import { pedirFoco } from '../atalhoDaBusca';
 import { criarI18n } from '../../specs/apoio';
+import conversaCanal from 'dashboard/i18n/locale/pt_BR/conversaCanal.json';
 
 // #2211 — o campo (✕ e foco pelo atalho) e o resultado em três seções, com "Escrever".
 const push = vi.fn();
@@ -33,9 +34,10 @@ const store = createStore({
     getCurrentUser: () => ({ id: 1 }),
     getCurrentAccountId: () => 1,
     'accounts/getAccount': () => () => ({ id: 1 }),
+    'inboxes/getInbox': () => id => ({ id, channel_type: 'Channel::Whatsapp' }),
   },
 });
-const global = { plugins: [criarI18n(), store] };
+const global = { plugins: [criarI18n(conversaCanal), store] };
 
 describe('CampoDaBusca', () => {
   it('o ✕ limpa o texto e avisa', async () => {
@@ -245,6 +247,35 @@ describe('ResultadoDaBusca', () => {
       path: '/app/accounts/1/conversations/5',
       query: { messageId: 9 },
     });
+  });
+
+  it('eco na busca mostra a origem em vez do remetente técnico', () => {
+    const wrapper = montarResultado({
+      resultado: resultado({
+        mensagens: [
+          {
+            id: 9,
+            inbox_id: 1,
+            conversation_id: 5,
+            content: 'Mensagem do aparelho',
+            created_at: 1,
+            message_type: 1,
+            sender_type: 'User',
+            sender_id: 1,
+            sender_name: 'Operador Técnico',
+            content_attributes: { external_echo: true },
+            contact_name: 'Cliente',
+          },
+        ],
+      }),
+    });
+    const mensagem = wrapper.find('[data-mensagem-achada]');
+    expect(mensagem.text()).toContain('Enviado pelo WhatsApp:');
+    expect(mensagem.text()).not.toContain('Você:');
+    expect(mensagem.text()).not.toContain('Operador Técnico');
+    expect(mensagem.attributes('aria-label')).toContain(
+      'Enviado pelo WhatsApp'
+    );
   });
 
   it('nada achado diz o que foi buscado', () => {

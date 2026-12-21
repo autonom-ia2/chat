@@ -217,8 +217,11 @@ const contactSide = computed(() =>
 );
 
 // #1941: mandada pelo app do celular (eco). O texto sai sem o prefixo do conector WAHA
-// (inclusive no histórico) e o nome é o de quem estava atribuído quando chegou.
-const eco = useEcoDoCelular(computed(() => props.contentAttributes));
+// (inclusive no histórico), sem atribuir autoria ao responsável pela conversa.
+const eco = useEcoDoCelular(
+  () => props.contentAttributes,
+  () => props.inboxId
+);
 // #3327: a lista que chegou só perde as opções no texto onde os botões aparecem (com a pele).
 const pele = usePele();
 const comOpcoes = computed(() => !!opcoesRecebidas(props.contentAttributes));
@@ -767,14 +770,7 @@ function handleReplyTo() {
 }
 
 const avatarInfo = computed(() => {
-  // #1941: eco com quem estava atribuído = avatar dessa pessoa; nunca o remetente.
-  if (eco.autor.value) {
-    return {
-      name: eco.nomeDoAutor.value,
-      src: eco.autor.value.thumbnail || '',
-    };
-  }
-  if (props.contentAttributes?.externalEcho) {
+  if (eco.ehEco.value) {
     return rostoDaCaixa(inbox.value, t('CONVERSATION.NATIVE_APP'));
   }
 
@@ -806,12 +802,10 @@ const avatarInfo = computed(() => {
 });
 
 const avatarTooltip = computed(() => {
-  if (eco.autor.value) {
-    return t('CONVERSA_CANAL.ECO_DO_CELULAR.ENVIADA_POR', {
-      nome: eco.nomeDoAutor.value,
-    });
+  if (eco.ehWhatsapp.value) {
+    return t('CONVERSA_CANAL.ECO_DO_CELULAR.ENVIADA_PELO_WHATSAPP');
   }
-  if (props.contentAttributes?.externalEcho) {
+  if (eco.ehEco.value) {
     return replaceInstallationName(t('CONVERSATION.NATIVE_APP_ADVISORY'));
   }
   if (avatarInfo.value.name === '') return '';

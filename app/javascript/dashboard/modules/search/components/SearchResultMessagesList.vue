@@ -1,12 +1,7 @@
 <script setup>
 import { useI18n } from 'vue-i18n';
 import { useMapGetter } from 'dashboard/composables/store.js';
-import {
-  autorDoEco,
-  ehEcoDoCelular,
-  nomeDoAgente,
-} from 'dashboard/components-next/conversa-canal/ecoDoCelular';
-import { useCaixaDoConector } from 'dashboard/components-next/conversa-canal/useCaixaDoConector';
+import { ehEcoDoWhatsapp } from 'dashboard/components-next/conversa-canal/ecoDoCelular';
 
 import SearchResultMessageItem from './SearchResultMessageItem.vue';
 import SearchResultSection from './SearchResultSection.vue';
@@ -34,21 +29,16 @@ const { t } = useI18n();
 
 const accountId = useMapGetter('getCurrentAccountId');
 
-const agentePorId = useMapGetter('agents/getAgentById');
-const ehDoConector = useCaixaDoConector();
-
-// Mandada pelo celular numa caixa WAHA (#1941): quem atendia na hora, nunca o remetente, que é
-// o dono da chave de conexão. Sem ninguém atribuído, "Equipe", como na lista de conversas.
-const nomeDoEco = message =>
-  nomeDoAgente(autorDoEco(message.contentAttributes, agentePorId.value)) ||
-  t('LISTA_DE_CONVERSAS.PREFIXO.EQUIPE');
+const caixaPorId = useMapGetter('inboxes/getInbox');
 
 const getName = message => {
   if (
-    ehEcoDoCelular(message?.contentAttributes) &&
-    ehDoConector(message.inboxId)
+    ehEcoDoWhatsapp(
+      message?.contentAttributes,
+      caixaPorId.value(message?.inboxId)
+    )
   ) {
-    return nomeDoEco(message);
+    return t('CONVERSA_CANAL.ECO_DO_CELULAR.ENVIADA_PELO_WHATSAPP');
   }
   return message && message.sender && message.sender.name
     ? message.sender.name

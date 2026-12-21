@@ -1,15 +1,15 @@
-// O eco do celular (#1941) visto por um balão: se é eco e quem estava atribuído quando
-// chegou. As regras ficam em ecoDoCelular.js; aqui só o store de agentes da conta.
+// A marca de eco é compartilhada com outros canais; só a caixa identifica o WhatsApp.
 import { computed, toValue } from 'vue';
 import { useMapGetter } from 'dashboard/composables/store';
-import { autorDoEco, ehEcoDoCelular, nomeDoAgente } from './ecoDoCelular';
+import { ehEcoDoCelular, ehEcoDoWhatsapp } from './ecoDoCelular';
 
-export const useEcoDoCelular = atributos => {
-  const agentePorId = useMapGetter('agents/getAgentById');
+export const useEcoDoCelular = (atributos, inboxId) => {
+  const caixaPorId = useMapGetter('inboxes/getInbox');
   const ehEco = computed(() => ehEcoDoCelular(toValue(atributos)));
-  const autor = computed(() =>
-    autorDoEco(toValue(atributos), id => agentePorId.value?.(id))
+  const ehWhatsapp = computed(
+    () =>
+      ehEco.value &&
+      ehEcoDoWhatsapp(toValue(atributos), caixaPorId.value(toValue(inboxId)))
   );
-  const nomeDoAutor = computed(() => nomeDoAgente(autor.value));
-  return { ehEco, autor, nomeDoAutor };
+  return { ehEco, ehWhatsapp };
 };

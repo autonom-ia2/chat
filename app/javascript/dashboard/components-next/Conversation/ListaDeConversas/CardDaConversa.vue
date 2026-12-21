@@ -112,7 +112,7 @@ const ultima = computed(() => getLastMessage(props.chat));
 const prefixo = computed(() =>
   prefixoDoRemetente(ultima.value, {
     euId: eu.value?.id,
-    agentePorId,
+    caixa: props.inbox,
   })
 );
 const nomeDoUltimoRobo = computed(() =>
@@ -243,6 +243,9 @@ const prefixoNaTela = computed(() => {
   if (tipo === REMETENTE.VOCE) return t('LISTA_DE_CONVERSAS.PREFIXO.VOCE');
   if (tipo === REMETENTE.NOTA) return t('LISTA_DE_CONVERSAS.PREFIXO.NOTA');
   if (tipo === REMETENTE.EQUIPE) return t('LISTA_DE_CONVERSAS.PREFIXO.EQUIPE');
+  if (tipo === REMETENTE.WHATSAPP) {
+    return t('CONVERSA_CANAL.ECO_DO_CELULAR.ENVIADA_PELO_WHATSAPP');
+  }
   if (tipo === REMETENTE.PESSOA || tipo === REMETENTE.ROBO) return quem;
   return '';
 });
@@ -256,6 +259,9 @@ const textoDaUltima = computed(() =>
 );
 const quemEscreveu = computed(() => {
   const { tipo, nome: quem } = prefixo.value;
+  if (tipo === REMETENTE.WHATSAPP) {
+    return `${prefixoNaTela.value}${t('LISTA_DE_CONVERSAS.PREFIXO.SEPARADOR')}`;
+  }
   if (tipo === REMETENTE.ROBO) {
     return t('LISTA_DE_CONVERSAS.ARIA.ROBO_ESCREVEU', { nome: quem });
   }

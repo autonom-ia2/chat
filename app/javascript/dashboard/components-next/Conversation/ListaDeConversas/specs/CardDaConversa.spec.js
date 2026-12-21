@@ -2,6 +2,7 @@ import { ref } from 'vue';
 import { createStore } from 'vuex';
 import { mount, enableAutoUnmount } from '@vue/test-utils';
 import CardDaConversa from '../CardDaConversa.vue';
+import conversaCanal from 'dashboard/i18n/locale/pt_BR/conversaCanal.json';
 import { criarI18n, emSaoPaulo, FUSO, t } from './apoio';
 
 // #2202 — o item novo: o mesmo contrato do card antigo (clique, menu, seleção),
@@ -90,7 +91,10 @@ const montar = (props = {}, provide = {}, opcoes = {}) =>
     global: {
       plugins: [
         store,
-        criarI18n({ CHAT_LIST: { NO_MESSAGES: 'Sem mensagens' } }),
+        criarI18n({
+          ...conversaCanal,
+          CHAT_LIST: { NO_MESSAGES: 'Sem mensagens' },
+        }),
       ],
       stubs: { CustomerBadge: true },
       provide,
@@ -228,6 +232,32 @@ describe('CardDaConversa (#2202)', () => {
     expect(
       wrapper.find('[data-card-texto]').attributes('aria-label')
     ).toContain('Gabriela, assistente de IA, escreveu: Já aviso a equipe.');
+  });
+
+  it('eco identifica a origem sem mudar a atribuição da conversa', () => {
+    const conversa = chat({
+      meta: { assignee: { id: 1, name: 'John' } },
+      messages: [
+        {
+          id: 2,
+          message_type: 1,
+          sender_type: 'User',
+          sender: { id: 1, name: 'John', type: 'user' },
+          content_attributes: { external_echo: true, c2y_phone_author_id: 1 },
+          content: 'Mensagem do aparelho',
+        },
+      ],
+    });
+    const antes = structuredClone(conversa);
+    const wrapper = montar({ chat: conversa });
+    expect(wrapper.find('[data-prefixo]').text()).toBe(
+      'Enviado pelo WhatsApp:'
+    );
+    expect(
+      wrapper.find('[data-card-texto]').attributes('aria-label')
+    ).toContain('Enviado pelo WhatsApp: Mensagem do aparelho');
+    expect(conversa).toEqual(antes);
+    expect(conversa.meta.assignee).toEqual({ id: 1, name: 'John' });
   });
 
   it('a etapa é texto (não link) e fica numa peça que desce inteira', () => {

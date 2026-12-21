@@ -9,6 +9,7 @@ import { fusoDaConta } from 'dashboard/helper/fusoDaConta';
 import { conversationUrl, frontendURL } from 'dashboard/helper/URLHelper';
 import { dataEHoraDaMensagem } from 'dashboard/components-next/conversa-canal/dataDaConversa';
 import { useTextoDoGrupo } from 'dashboard/components-next/conversa-canal/nomeNoGrupo';
+import { useEcoDoCelular } from 'dashboard/components-next/conversa-canal/useEcoDoCelular';
 import Avatar from 'next/avatar/Avatar.vue';
 import { horaDaLista } from '../horaDaLista';
 import { primeiroNome } from '../prefixoDoRemetente';
@@ -31,6 +32,10 @@ const eu = useMapGetter('getCurrentUser');
 const contaId = useMapGetter('getCurrentAccountId');
 const contaPorId = useMapGetter('accounts/getAccount');
 const fuso = computed(() => fusoDaConta(contaPorId.value?.(contaId.value)));
+const { ehWhatsapp } = useEcoDoCelular(
+  () => props.mensagem.content_attributes,
+  () => props.mensagem.inbox_id
+);
 
 // #3329: no grupo, só o nome de quem falou, sem o código do WhatsApp.
 const textoDoGrupo = useTextoDoGrupo({ textoPuro: true });
@@ -53,6 +58,9 @@ const quem = computed(() => {
   const { message_type: tipo, sender_type: tipoDoRemetente } = props.mensagem;
   if (props.mensagem.private) return t('LISTA_DE_CONVERSAS.BUSCA.NOTA');
   if (tipo === ENTRADA) return '';
+  if (ehWhatsapp.value) {
+    return t('CONVERSA_CANAL.ECO_DO_CELULAR.ENVIADA_PELO_WHATSAPP');
+  }
   if (tipoDoRemetente === 'User' && props.mensagem.sender_id === eu.value?.id) {
     return t('LISTA_DE_CONVERSAS.BUSCA.VOCE');
   }

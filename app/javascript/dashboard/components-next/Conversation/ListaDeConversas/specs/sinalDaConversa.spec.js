@@ -215,6 +215,18 @@ describe('sinalDaConversa (#2202, linha 3)', () => {
     expect(resultado.sinal.texto).toBe('Você respondeu sem pegar');
   });
 
+  it('eco do WhatsApp mantém o responsável separado da origem da mensagem', () => {
+    const comAna = conversa({
+      meta: { assignee_type: 'User', assignee: { id: 9, name: 'Ana Lopes' } },
+    });
+    expect(
+      sinal(comAna, { ultima: { tipo: REMETENTE.WHATSAPP } }).sinal.texto
+    ).toBe('Com Ana');
+    expect(
+      sinal(conversa(), { ultima: { tipo: REMETENTE.WHATSAPP } }).sinal.texto
+    ).toBe('Sem ninguém');
+  });
+
   it('4. "Com …" e "Sem ninguém" só onde a aba não diz isso', () => {
     const comAna = conversa({
       meta: { assignee_type: 'User', assignee: { id: 9, name: 'Ana Lopes' } },

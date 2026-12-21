@@ -1,10 +1,14 @@
-import { REMETENTE, prefixoDoRemetente } from '../prefixoDoRemetente';
+import {
+  REMETENTE,
+  prefixoDoRemetente,
+  ehRespostaDePessoa,
+} from '../prefixoDoRemetente';
 
 const AGENTES = {
   7: { id: 7, name: 'Bruno Reis', available_name: 'Bruno Reis' },
   9: { id: 9, name: 'Ana Lopes', available_name: 'Ana Lopes' },
 };
-const contexto = { euId: 7, agentePorId: id => AGENTES[id] || {} };
+const contexto = { euId: 7, caixa: { channel_type: 'Channel::Whatsapp' } };
 const de = mensagem => prefixoDoRemetente(mensagem, contexto);
 
 describe('prefixoDoRemetente (#2202, linha 2)', () => {
@@ -30,7 +34,7 @@ describe('prefixoDoRemetente (#2202, linha 2)', () => {
     expect(de(robo)).toEqual({ tipo: REMETENTE.ROBO, nome: 'Gabriela' });
   });
 
-  it('eco do celular: o autor congelado; sem autor, "Equipe"', () => {
+  it('eco do WhatsApp: a origem, independentemente do responsável', () => {
     const comAutor = {
       message_type: 1,
       content_attributes: { external_echo: true, c2y_phone_author_id: 9 },
@@ -43,9 +47,22 @@ describe('prefixoDoRemetente (#2202, linha 2)', () => {
       message_type: 1,
       content_attributes: { external_echo: true },
     };
-    expect(de(comAutor)).toMatchObject({ tipo: REMETENTE.PESSOA, nome: 'Ana' });
-    expect(de(meu).tipo).toBe(REMETENTE.VOCE);
-    expect(de(semAutor).tipo).toBe(REMETENTE.EQUIPE);
+    [comAutor, meu, semAutor].forEach(mensagem => {
+      expect(de(mensagem)).toEqual({ tipo: REMETENTE.WHATSAPP });
+      expect(ehRespostaDePessoa(de(mensagem))).toBe(false);
+    });
+    expect(
+      prefixoDoRemetente(comAutor, {
+        euId: 7,
+        caixa: { channel_type: 'Channel::Api', waha_provider: true },
+      })
+    ).toEqual({ tipo: REMETENTE.WHATSAPP });
+    expect(
+      prefixoDoRemetente(comAutor, {
+        euId: 7,
+        caixa: { channel_type: 'Channel::Instagram' },
+      })
+    ).toEqual({ tipo: REMETENTE.EQUIPE });
   });
 
   it('modelo sem remetente: "Equipe"; nota: "Nota"', () => {
