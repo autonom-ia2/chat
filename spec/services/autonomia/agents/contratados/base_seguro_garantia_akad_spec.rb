@@ -32,6 +32,7 @@ RSpec.describe Autonomia::Agents::Contratados::Base do
   end
 
   # #4003: a base tinha só o resumo; Universal e Justos têm o texto integral das condições, cláusula por cláusula.
+  # #4021: as judiciais e o adiantamento entraram com as Condições Especiais deles. A fiscal antecipatória não tem uma própria.
   it 'traz o texto integral das Condições Gerais dos dois setores e das modalidades que o agente vende', :aggregate_failures do
     gerais = described_class.blocos(textos['condicoes_gerais.md'])
     expect(gerais).to all(start_with('### Texto da CG: '))
@@ -41,7 +42,12 @@ RSpec.describe Autonomia::Agents::Contratados::Base do
       'setor público, licitação (Licitante)' => 8,
       'setor público, contrato com órgão público' => 7,
       'setor público, recurso trabalhista (Substituição a Depósito Recursal)' => 10,
-      'setor privado, contrato entre empresas' => 6
+      'setor público, garantia judicial cível (Judicial)' => 10,
+      'setor público, garantia judicial trabalhista (Execução Trabalhista)' => 11,
+      'setor público, garantia judicial de execução fiscal (Seguro Garantia Judicial Fiscal)' => 11,
+      'setor público, adiantamento de pagamento (Adiantamento de Pagamentos)' => 4,
+      'setor privado, contrato entre empresas' => 6,
+      'setor privado, adiantamento de pagamento (Adiantamento de Pagamentos)' => 6
     }.each do |parte, clausulas|
       numeros = gerais.filter_map do |texto|
         titulo = texto.lines.first
@@ -53,6 +59,8 @@ RSpec.describe Autonomia::Agents::Contratados::Base do
     expect(prescricao).to include('Os prazos prescricionais são aqueles determinados pela lei.')
     licitante = bloco('Texto da CG: setor público, licitação (Licitante), cláusula 6.')
     expect(licitante).to include('Recusa injustificada do TOMADOR adjudicatário em assinar o Contrato Principal')
+    civel = bloco('Texto da CG: setor público, garantia judicial cível (Judicial), cláusula 1.')
+    expect(civel).to include('de valores impostos por força de decisão judicial transitada em julgado')
   end
 
   # Quem decide é a seguradora, e o critério dela não sai na conversa: a base também não pode trazer.
