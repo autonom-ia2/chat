@@ -193,6 +193,17 @@ describe Contacts::FilterService do
         expect(por_relacao('equal_to', 'proxima')[:contacts]).to contain_exactly(proxima)
       end
 
+      it 'com a flag dela desligada, a pessoa próxima conta como interessada (#4009)', :aggregate_failures do
+        proxima = create(:contact, account: account, relacao: :proxima, email: Faker::Internet.unique.email)
+
+        expect(por_relacao('equal_to', 'interessado')[:contacts]).to include(proxima)
+        expect(por_relacao('not_equal_to', 'interessado')[:contacts]).to contain_exactly(parceiro)
+
+        account.enable_features!('agente_sabe_quem_fala')
+        expect(por_relacao('equal_to', 'interessado')[:contacts]).not_to include(proxima)
+        expect(por_relacao('not_equal_to', 'interessado')[:contacts]).to contain_exactly(parceiro, proxima)
+      end
+
       it 'recusa relação desconhecida, mais de um valor e a flag desligada' do
         expect { por_relacao('equal_to', 'cliente') }.to raise_error(CustomExceptions::CustomFilter::InvalidValue)
         expect { por_relacao('equal_to', %w[parceiro interessado]) }.to raise_error(CustomExceptions::CustomFilter::InvalidValue)

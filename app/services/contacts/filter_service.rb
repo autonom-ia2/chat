@@ -50,17 +50,22 @@ class Contacts::FilterService < FilterService
   private
 
   # Este contato é (#2084/#2085): a tela manda um nome ("parceiro"); a coluna guarda o número do enum. Só com a flag
-  # contato_relacao, e um valor só (o filtro é `=`, não `IN`): o resto dá InvalidValue em vez de filtrar pela metade.
+  # contato_relacao, e um valor só: o resto dá InvalidValue em vez de filtrar pela metade.
+  # Com a flag de pessoa próxima desligada, quem foi marcado próxima vale como interessado (Crm::Relacao.que_vale): os dois números.
   def relacao_value(valores)
     nomes = Array.wrap(valores)
     invalido = -> { raise CustomExceptions::CustomFilter::InvalidValue.new(attribute_name: 'relacao') }
     invalido.call unless nomes.one? && ::Crm::Relacao.ligada?(@account)
     invalido.call unless ::Crm::Relacao.aceita?(@account, nomes.first.to_s.downcase)
 
-    Contact.defined_enums.fetch('relacao').fetch(nomes.first.to_s.downcase) { invalido.call }
+    numeros = Contact.defined_enums.fetch('relacao')
+    numero = numeros.fetch(nomes.first.to_s.downcase) { invalido.call }
+    numero == numeros['interessado'] && !::Crm::Relacao.proxima_ligada?(@account) ? [numero, numeros[::Crm::Relacao::PROXIMA]] : numero
   end
 
   def equals_to_filter_string(filter_operator, current_index)
+    return super if @filter_values["value_#{current_index}"].is_a?(Array)
+
     return "= :value_#{current_index}" if filter_operator == 'equal_to'
 
     "!= :value_#{current_index}"
