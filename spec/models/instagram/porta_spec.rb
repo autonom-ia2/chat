@@ -88,6 +88,7 @@ RSpec.describe Instagram::Porta do
 
       expect(described_class.last.codigo).to be_nil
       expect(porta(:anuncio, codigo: 'c2y-x')).not_to be_valid
+      expect(porta(:anuncio, codigo: ' ').codigo).to be_nil
     end
   end
 

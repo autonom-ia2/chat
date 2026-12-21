@@ -67,8 +67,9 @@ class Instagram::Porta < ApplicationRecord
   belongs_to :account
   belongs_to :inbox
 
-  # Os índices únicos separam as portas da caixa das do anúncio por `ad_id` nulo: vazio vira nulo.
-  normalizes :ad_id, with: ->(id) { id.strip.presence }
+  # Os índices únicos só deixam repetir o nulo, e é o `ad_id` nulo que separa as portas da caixa das do anúncio: vazio vira
+  # nulo nos dois.
+  normalizes :ad_id, :codigo, with: ->(valor) { valor.strip.presence }
   before_validation :gerar_codigo, on: :create, if: :link?
 
   validates :tipo, inclusion: { in: TIPOS }
