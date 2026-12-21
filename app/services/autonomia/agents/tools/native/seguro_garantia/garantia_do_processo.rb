@@ -9,6 +9,8 @@ module Autonomia::Agents::Tools::Native::SeguroGarantia::GarantiaDoProcesso
   # O acréscimo quando a decisão não diz outro: os 30% do art. 835, § 2º, do CPC, o padrão do mercado. A Akad aceita de 0 a 30.
   ACRESCIMO_PADRAO = 30
   ACRESCIMO_MAXIMO = 30
+  # O que vai à Akad quando o cliente tem, sem ser exigido: na fiscal antecipatória, o débito pode ter só o auto ou só a CDA.
+  OPCIONAIS_DE = { 'fiscal_antecipatoria' => %w[cda auto_de_infracao] }.freeze
   # Quem recebe a garantia pode ser uma pessoa só nestas: nas fiscais é o órgão, e nas outras um órgão ou uma empresa.
   COM_PESSOA = %w[recursal civel trabalhista].freeze
 
@@ -27,11 +29,6 @@ module Autonomia::Agents::Tools::Native::SeguroGarantia::GarantiaDoProcesso
   end
 
   private
-
-  # Nas judiciais, outra ação ou outro acréscimo é outra cotação. Fora delas, nada: a identidade das cotações já feitas continua a mesma.
-  def do_processo
-    judicial? ? { 'acao' => garantia['acao'].to_s, 'acrescimo' => garantia['acrescimo'].to_s } : {}
-  end
 
   # Sem pedido do cliente, o primeiro da lista; nas fiscais, sempre 5.
   def anos

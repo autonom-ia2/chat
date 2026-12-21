@@ -28,9 +28,9 @@ module Autonomia::Agents::Tools::Native::SeguroGarantia::ParametrosDaGarantia
     opcional('cep_de_quem_pede', 'string', 'Só quando a outra parte do processo é uma pessoa: o CEP dela, que está na petição inicial.'),
     opcional('numero_de_quem_pede', 'string', 'Só quando a outra parte do processo é uma pessoa: o número da casa dela; sem número, "SN".'),
     opcional('numero_do_documento', 'string', 'O número do edital, do contrato ou do processo.'),
-    opcional('numero_anterior', 'string', 'Só no executante, quando esta mesma garantia já foi cotada com outro número (o da licitação ' \
-                                          'ou do processo) e agora saiu o do contrato: o número usado antes. Aquela minuta deixa de ' \
-                                          'valer, e a emissão fica com a equipe. Senão, null.'),
+    opcional('numero_anterior', 'string', 'Só no executante e no adiantamento, quando esta mesma garantia já foi cotada com outro ' \
+                                          'número (o da licitação ou do processo) e agora saiu o do contrato: o número usado antes. ' \
+                                          'Aquela minuta deixa de valer, e a emissão fica com a equipe. Senão, null.'),
     opcional('valor_do_documento', 'number', 'Licitação: o valor estimado no edital. Contrato e adiantamento: o valor do contrato.'),
     opcional('data_do_documento', 'string', 'AAAA-MM-DD. Licitação: a publicação do edital. Contrato: a data dele; ainda sem ' \
                                             'assinatura, a do ofício, da homologação ou, sem nenhuma, a do dia em que o contrato começa.'),
@@ -68,10 +68,12 @@ module Autonomia::Agents::Tools::Native::SeguroGarantia::ParametrosDaGarantia
                                'declaratoria, rescisoria. Fiscal antecipatória: antecipacao_de_garantia, mandado_de_seguranca, ' \
                                'anulatoria, declaratoria.', enum: PedidoDeGarantia::ACOES),
     opcional('acrescimo', 'integer', 'Só nos processos: o acréscimo sobre o valor, de 0 a 30, quando a decisão ou o cliente diz outro. ' \
-                                     'Sem isso, null: vale 30, o do art. 835 do CPC.'),
-    opcional('cda', 'string', 'Só na execução fiscal: o número da certidão de dívida ativa (CDA); várias, separadas por vírgula.'),
+                                     'Sem isso, null: vale 30, o do art. 835 do CPC. Acima de 30, esta seguradora não faz: é com a ' \
+                                     'equipe (montar_caso_garantia).'),
+    opcional('cda', 'string', 'Nas fiscais: o número da certidão de dívida ativa (CDA); várias, separadas por vírgula. Na execução fiscal ' \
+                              'é exigido; na antecipatória, vai se o débito já foi inscrito.'),
     opcional('tributo', 'string', 'Só nas fiscais: o tributo discutido (ICMS, IPI, IRPJ...).'),
-    opcional('auto_de_infracao', 'string', 'Só na fiscal antecipatória: o número do auto de infração.'),
+    opcional('auto_de_infracao', 'string', 'Só na fiscal antecipatória, se houver: o número do auto de infração.'),
     opcional('outra_garantia', 'string', 'Só quando há mais de uma garantia para este mesmo número: o que diferencia esta (lote 2, ' \
                                          'aditivo 1), igual em todas as cotações dela. Com uma só, null.')
   ].freeze

@@ -15,8 +15,9 @@ class Autonomia::Agents::Tools::Native::SeguroGarantia::PedidoDeGarantia
   MODALIDADES = (%w[licitante executante recursal adiantamento] + JUDICIAIS).freeze
   TIPOS_DE_CONTRATO = Corpo::TIPOS_DE_CONTRATO.keys.freeze
   RECURSOS = Corpo::RECURSOS.keys.freeze
-  # O teto de 30% do valor do documento vale onde há edital ou contrato.
+  # O teto de 30% do valor do documento vale onde há edital ou contrato. Nos de contrato, o número muda e o contrato pode ter começado.
   COM_TETO = %w[licitante executante adiantamento].freeze
+  DE_CONTRATO = %w[executante adiantamento].freeze
   CPF = 11
   CEP = 8
   TETO_DO_DOCUMENTO = BigDecimal('0.3')
@@ -41,7 +42,7 @@ class Autonomia::Agents::Tools::Native::SeguroGarantia::PedidoDeGarantia
     'civel' => %w[acao acrescimo anos],
     'trabalhista' => %w[acao tribunal acrescimo anos],
     'execucao_fiscal' => %w[acao tribunal cda tributo acrescimo anos],
-    'fiscal_antecipatoria' => %w[acao tributo auto_de_infracao acrescimo anos]
+    'fiscal_antecipatoria' => %w[acao tributo acrescimo anos]
   }.freeze
 
   # -> o documento da empresa, só com letras e dígitos, ou nil. Em homologação a única empresa com crédito é a de teste, que tem
@@ -105,14 +106,13 @@ class Autonomia::Agents::Tools::Native::SeguroGarantia::PedidoDeGarantia
     { 'modalidade' => modalidade, 'empresa' => garantia['cnpj_da_empresa'], 'quem_pede' => garantia['documento_de_quem_pede'],
       'numero' => numero_comparavel(garantia['numero_do_documento']), 'recurso' => garantia['recurso'].to_s,
       'outra' => Autonomia::Agents::Tools::Native::SeguroGarantia::OutraGarantia.comparavel(garantia['outra_garantia']) }
-      .merge(do_processo)
   end
 
   # A mesma garantia do contrato com o número de antes, quando ela já foi cotada com o da licitação ou do processo e o do contrato saiu;
   # nil sem ele. Só no executante: na licitação, outro número é outro edital.
   def identidade_anterior
     anterior = texto('numero_anterior')
-    identidade.merge('numero' => numero_comparavel(anterior)) if anterior && modalidade == 'executante'
+    identidade.merge('numero' => numero_comparavel(anterior)) if anterior && DE_CONTRATO.include?(modalidade)
   end
 
   def numero_anterior = (texto('numero_anterior') if identidade_anterior)
@@ -142,7 +142,7 @@ class Autonomia::Agents::Tools::Native::SeguroGarantia::PedidoDeGarantia
   # impede a segunda apólice.
   def da_modalidade
     @da_modalidade ||= %w[modalidade] + DE_TODAS + (modalidade == 'executante' ? OPCIONAIS_DO_CONTRATO : OPCIONAIS) +
-                       DE_CADA.fetch(modalidade, []) + (documento_de_pessoa? ? DA_PESSOA : [])
+                       DE_CADA.fetch(modalidade, []) + OPCIONAIS_DE.fetch(modalidade, []) + (documento_de_pessoa? ? DA_PESSOA : [])
   end
 
   def valores

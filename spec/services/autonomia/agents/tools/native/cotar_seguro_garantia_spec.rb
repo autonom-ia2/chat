@@ -357,7 +357,7 @@ RSpec.describe Autonomia::Agents::Tools::Native::CotarSeguroGarantia do
       expect(pedidos[:cotacao].with { |pedido| corpo = JSON.parse(pedido.body) }).to have_been_requested.once
       expect(corpo['OperationCode']).to eq('PROTECTOR_FISCAL_ANTECIPATORIA')
       expect(corpo['PolicyData']).to include('ViolationNotice' => '0815600-2026-00123', 'TaxInDiscussion' => 'IPI', 'Claimant' => nil,
-                                             'ActiveDebtCertificate' => nil)
+                                             'ActiveDebtCertificate' => '80.2.26.000123-45')
       expect(corpo['RiskAnalysis'].pluck('answer')[1]).to eq('3')
     end
 
@@ -401,11 +401,39 @@ RSpec.describe Autonomia::Agents::Tools::Native::CotarSeguroGarantia do
       expect(ordem).not_to include(:cotacao)
     end
 
-    it 'outra ação ou outro acréscimo é outra cotação' do
+    # A identidade é a do processo: outro acréscimo é outra cotação da mesma garantia, e só uma pode ser emitida.
+    it 'outra ação ou outro acréscimo é outra cotação, da mesma garantia', :aggregate_failures do
       pedido = Autonomia::Agents::Tools::Native::SeguroGarantia::PedidoDeGarantia
-      identidade = ->(troca) { pedido.new(judicial('civel', **troca)).identidade }
+      pedidos = [{}, { acao: 'execucao' }, { acrescimo: 10 }].map { |troca| pedido.new(judicial('civel', **troca)) }
 
-      expect([identidade.call({}), identidade.call(acao: 'execucao'), identidade.call(acrescimo: 10)].uniq.size).to eq(3)
+      expect(pedidos.map(&:identidade).uniq.size).to eq(1)
+      expect(pedidos.map(&:canonico).uniq.size).to eq(3)
+    end
+
+    it 'a cotação com outro acréscimo toma o lugar da anterior', :aggregate_failures do
+      stub_akad
+
+      cotar(judicial('civel'))
+      cotar(judicial('civel', acrescimo: 20))
+
+      expect(cotacoes.count).to eq(2)
+      expect(cotacoes.pluck(:chave_da_garantia).uniq.size).to eq(1)
+    end
+
+    it 'fiscal antecipatória: o auto e a CDA vão quando ele tem, e nenhum dos dois é exigido', :aggregate_failures do
+      pedidos = stub_akad
+
+      cotar(judicial('fiscal_antecipatoria', auto_de_infracao: nil, cda: nil))
+
+      corpo = nil
+      expect(pedidos[:cotacao].with { |pedido| corpo = JSON.parse(pedido.body) }).to have_been_requested.once
+      expect(corpo['PolicyData']).to include('ViolationNotice' => nil, 'ActiveDebtCertificate' => nil, 'TaxInDiscussion' => 'IPI')
+    end
+
+    it 'o adiantamento de contrato que começou há meses vai para a equipe, como o executante' do
+      stub_akad
+
+      expect(cotar(adiantamento(inicio: '2026-09-01', fim: '2027-06-20'))).to start_with('O contrato começou em 01/09/2026')
     end
 
     it 'adiantamento: vai com o contrato, e o teto de 30% é nosso, porque a Akad não o confere', :aggregate_failures do
