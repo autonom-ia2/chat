@@ -411,10 +411,9 @@ RSpec.describe Account do
         feature_agente_voz_live: 128, feature_conectar_whatsapp_oficial_novo: 256, feature_canal_conectado_novo: 512,
         feature_cotacao_tela_nova: 1024, feature_voz_porta_oficial: 2048, feature_ligar_pelo_hibrido: 4096,
         feature_cotacao_oferta: 8192, feature_conectar_email_novo: 16_384, feature_memoria_sob_demanda: 32_768,
-        feature_last_message_sort: 65_536, feature_conectar_site_novo: 131_072,
-        feature_prospeccao_oferta: 262_144, feature_conectar_meta_novo: 524_288,
-        feature_conectar_facebook_novo: 1_048_576, feature_agente_seguro_garantia_akad: 2_097_152,
-        feature_eco_do_whatsapp_sem_autor: 4_194_304
+        feature_last_message_sort: 65_536, feature_conectar_site_novo: 131_072, feature_prospeccao_oferta: 262_144,
+        feature_conectar_meta_novo: 524_288, feature_conectar_facebook_novo: 1_048_576,
+        feature_agente_seguro_garantia_akad: 2_097_152, feature_eco_do_whatsapp_sem_autor: 4_194_304
       )
     end
 
