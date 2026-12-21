@@ -36,7 +36,8 @@ module Autonomia::Agents::Operate::ComPessoaProxima
   def passar_a_quem_marcou
     passou = false
     @conversation.with_lock do
-      if bot_still_in_command?
+      # A equipe pode ter respondido enquanto o modelo lia.
+      if bot_still_in_command? && !pessoa_respondeu?
         @conversation.bot_handoff!(motivo: MOTIVO, dono: quem_fala.marcou)
         passou = true
       end

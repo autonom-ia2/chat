@@ -19,7 +19,7 @@ class Api::V1::Accounts::Crm::Contacts::RelacoesController < Api::V1::Accounts::
 
   def show
     authorize @contact, :origins?
-    render json: { relacao: @contact.relacao, cardsAbertos: cards_abertos.size, podeEditar: policy(@contact).update? }.merge(marcacao)
+    render json: { relacao: ::Crm::Relacao.que_vale(@contact), cardsAbertos: cards_abertos.size, podeEditar: policy(@contact).update?, **marcacao }
   end
 
   def update

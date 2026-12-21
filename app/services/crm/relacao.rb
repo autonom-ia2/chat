@@ -3,6 +3,8 @@
 #
 #   Crm::Relacao.ligada?(account)            -> a flag está ligada?
 #   Crm::Relacao.proxima_ligada?(account)    -> a conta tem "Pessoa próxima" (flag `agente_sabe_quem_fala`)?
+#   Crm::Relacao.que_vale(contact)           -> a relação do contato hoje: com a flag de pessoa próxima desligada, quem
+#                                               foi marcado como próximo volta a "interessado", sem perder a marca
 #   Crm::Relacao.fora_do_funil?(contact)     -> não vira card sozinho (quem cria card automático pergunta aqui)
 #   Crm::Relacao.cards_do_funil(account)     -> os cards que contam nos Números (sem os de parceiro e não é negócio)
 #   Crm::Relacao.condicao_sql(account)       -> a mesma regra em SQL, para consulta escrita à mão (nil com a flag
@@ -41,8 +43,12 @@ module Crm::Relacao
     relacao.to_s != PROXIMA || proxima_ligada?(account)
   end
 
+  def que_vale(contact)
+    aceita?(contact.account, contact.relacao) ? contact.relacao : 'interessado'
+  end
+
   def fora_do_funil?(contact)
-    contact.present? && !contact.relacao_interessado? && ligada?(contact.account)
+    contact.present? && que_vale(contact) != 'interessado' && ligada?(contact.account)
   end
 
   def cards_do_funil(account)

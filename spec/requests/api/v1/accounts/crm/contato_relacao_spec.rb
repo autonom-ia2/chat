@@ -181,6 +181,13 @@ RSpec.describe 'CRM contato relação API', type: :request do
       expect(ler).to include('marcadaPor' => nil, 'marcadaEm' => be_present)
     end
 
+    it 'com a flag desligada depois da marca, a tela lê interessado, como antes' do
+      contact.update!(relacao: :proxima)
+      account.disable_features!('agente_sabe_quem_fala')
+
+      expect(ler).to eq('relacao' => 'interessado', 'cardsAbertos' => 1, 'podeEditar' => true)
+    end
+
     it 'pergunta uma vez: some com o "Não" e volta com o desfazer' do
       com_motivo_para_perguntar
       expect(ler['perguntar']).to be(true)
@@ -214,6 +221,15 @@ RSpec.describe 'CRM contato relação API', type: :request do
       expect(contact.push_event_data).to include(relacao: 'proxima')
       account.disable_features!('agente_sabe_quem_fala')
       expect(Contact.find(contact.id).push_event_data).not_to have_key(:relacao)
+    end
+
+    it 'a relação não vai no evento da mensagem, que em canal de API chega ao próprio contato' do
+      contact.update!(relacao: :proxima)
+      mensagem = create(:message, account: account, inbox: inbox, conversation: conversation, message_type: :incoming, sender: contact)
+
+      expect(mensagem.push_event_data[:sender]).to include(id: contact.id)
+      expect(mensagem.push_event_data[:sender]).not_to have_key(:relacao)
+      expect(conversation.reload.push_event_data.dig(:meta, :sender)).to include(relacao: 'proxima')
     end
   end
 

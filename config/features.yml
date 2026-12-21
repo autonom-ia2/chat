@@ -1797,7 +1797,7 @@
 # #4009 O agente sabe quem fala: com a flag, "Este contato é" ganha a opção "Pessoa próxima" (família, amigo ou sócio), e o
 # agente muda de conduta: conversa pessoal de quem é próximo não é respondida e vai para quem marcou; pergunta sobre a
 # empresa é respondida sem oferta; e quem já é cliente não ouve de novo a oferta do que já comprou. Precisa também da
-# contato_relacao. Desligada: ninguém pode ser marcado como próximo, e o agente responde como antes, mesmo com marca gravada.
+# contato_relacao. Desligada: ninguém pode ser marcado como próximo, e quem já foi volta a contar como interessado, sem perder a marca.
 # Sem migration própria (as colunas relacao_marcada_em e relacao_marcada_por_id são do PR anterior). Nasce desligada; a
 # Orquestração liga conta a conta, com o OK do Rodrigo. Rollback: desligar a flag na conta.
 # Só da plataforma, como a eco_do_whatsapp_sem_autor (`hidden` e `chatwoot_internal`): liga e desliga por SQL, no bit.

@@ -50,11 +50,20 @@ RSpec.describe Crm::Relacao do
 
     # #4009: a venda ao amigo é venda; o que não existe é o card que nasce sozinho.
     it 'pessoa próxima não vira card sozinha, mas o card criado à mão para ela conta nos Números' do
+      account.enable_features!('agente_sabe_quem_fala')
       proxima = create(:contact, account: account, relacao: :proxima)
       a_mao = card(proxima)
 
       expect(described_class.fora_do_funil?(proxima)).to be(true)
       expect(described_class.cards_do_funil(account)).to contain_exactly(a_mao)
+    end
+
+    it 'com a flag dela desligada, quem foi marcado próxima volta a valer como interessado, sem perder a marca', :aggregate_failures do
+      proxima = create(:contact, account: account, relacao: :proxima)
+
+      expect(described_class.que_vale(proxima)).to eq('interessado')
+      expect(described_class.fora_do_funil?(proxima)).to be(false)
+      expect(proxima.reload).to be_relacao_proxima
     end
 
     it 'só aceita pessoa próxima com a flag dela, que depende da contato_relacao', :aggregate_failures do

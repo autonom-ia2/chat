@@ -5,7 +5,7 @@ require 'rails_helper'
 RSpec.describe Autonomia::Agents::Operate::Responder do
   let(:account) { create(:account, locale: 'pt_BR', internal_attributes: { 'autonomia_agents_enabled' => true }) }
   let(:inbox) { create(:inbox, account: account) }
-  let(:marina) { create(:user, account: account, role: :agent, name: 'Marina Lopes') }
+  let(:marina) { create(:user, account: account, role: :agent, name: 'Marina Lopes', display_name: 'Marina') }
   let(:contact) do
     create(:contact, account: account, name: 'Ana Souza', relacao: :proxima, relacao_marcada_em: 1.day.ago, relacao_marcada_por_id: marina.id)
   end
@@ -62,7 +62,7 @@ RSpec.describe Autonomia::Agents::Operate::Responder do
   end
 
   it 'quem marcou saiu da conta: vai para quem cuida da caixa', :aggregate_failures do
-    colega = create(:user, account: account, role: :agent, name: 'Bruno Dias')
+    colega = create(:user, account: account, role: :agent, name: 'Bruno Dias', display_name: 'Bruno')
     inbox.add_members([colega.id])
     contact.update!(relacao_marcada_por_id: create(:user).id)
     online(colega)
@@ -71,6 +71,32 @@ RSpec.describe Autonomia::Agents::Operate::Responder do
 
     expect(conversation.reload.assignee).to eq(colega)
     expect(notas).to eq(['Ana é uma pessoa próxima, então não respondi. Bruno, agora é com você.'])
+  end
+
+  it 'fora do horário do agente, a conversa pessoal também vai para quem marcou, com a nota', :aggregate_failures do
+    allow(Autonomia::Agents::Operate::EngagementGate).to receive(:new)
+      .and_return(instance_double(Autonomia::Agents::Operate::EngagementGate, blocked_reason: 'schedule'))
+    online(marina)
+
+    perform
+
+    expect(conversation.reload.assignee).to eq(marina)
+    expect(notas.size).to eq(1)
+    expect(Autonomia::Agents::AgentEvent.skipped_schedule).to be_empty
+  end
+
+  it 'a equipe responde enquanto o modelo lê: não passa nem deixa nota', :aggregate_failures do
+    Autonomia::Agents::Fase2.ligar!(account)
+    pergunta = conversation.messages.incoming.last
+    allow(assunto).to receive(:da_empresa?) do
+      create(:message, account: account, inbox: inbox, conversation: conversation, message_type: :outgoing, sender: marina, content: 'Bora!')
+      false
+    end
+
+    described_class.new(conversation: conversation, agent_inbox: agent_inbox, reply_to_message_id: pergunta.id).perform
+
+    expect(eventos).to be_empty
+    expect(notas).to be_empty
   end
 
   it 'a regra leva a outro agente de IA: a nota sai mesmo assim, para alguém da equipe ver' do

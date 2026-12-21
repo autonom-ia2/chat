@@ -689,13 +689,15 @@ module Autonomia
           # O recheck autoritativo pós-IA (dentro do lock, em classic_deliver/deliver_*) PERMANECE.
           return silencio_por_inelegibilidade unless still_eligible?
 
+          # #4009: conversa pessoal de quem é próximo do dono não é do agente. Antes da porta: fora do horário ou do público,
+          # ela também vai para quem marcou a pessoa, com a nota.
+          pessoal = parado_por_pessoa_proxima
+          return pessoal if pessoal
+
           # PORTA DE ENGAJAMENTO (#284 · Entrega 2a): público-alvo + horário de atuação, avaliada ANTES
           # da chamada cara de IA. Config vazia -> nil -> segue exatamente como antes.
           blocked = ::Autonomia::Agents::Operate::EngagementGate.new(agent: @agent, conversation: @conversation).blocked_reason
-          return skip_for_humans(blocked) if blocked
-
-          # #4009: conversa pessoal de quem é próximo do dono não é do agente.
-          parado_por_pessoa_proxima
+          skip_for_humans(blocked) if blocked
         end
 
         # O turno acaba aqui (o ReplyJob solta a marca dele). Quem responde esta mensagem é o turno de depois da ligação, que
