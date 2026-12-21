@@ -309,6 +309,45 @@ describe Webhooks::InstagramEventsJob do
         expect(contact.additional_attributes['social_instagram_is_verified_user']).to be false
       end
 
+      # #4009: quem veio de comentário já tem contato, criado pelo privado, sem o perfil da Meta.
+      context 'when the person already has a contact in the inbox' do
+        let(:contact) { create(:contact, account: account, name: 'some_user_name') }
+        let!(:contact_inbox) { create(:contact_inbox, contact: contact, inbox: instagram_inbox, source_id: 'Sender-id-1') }
+        let(:profile) { a_request(:get, %r{graph\.instagram\.com/v22\.0/Sender-id-1\?}) }
+
+        after { Redis::Alfred.delete("instagram:perfil:#{contact_inbox.id}") }
+
+        it 'reads the profile in a job, after the message is created', :aggregate_failures do
+          dm_event = build(:instagram_message_create_event, sender_id: 'Sender-id-1').with_indifferent_access
+
+          expect { instagram_webhook.perform_now(dm_event[:entry]) }
+            .to have_enqueued_job(Instagram::PerfilDaPessoaJob).with(contact_inbox.id).exactly(:once)
+          expect(instagram_inbox.messages.count).to eq 1
+          expect(profile).not_to have_been_made
+
+          perform_enqueued_jobs(only: Instagram::PerfilDaPessoaJob)
+          expect(contact.reload.name).to eq 'Jane'
+          expect(contact.additional_attributes).to include('social_instagram_follower_count' => 100,
+                                                           'social_instagram_is_business_follow_user' => true)
+        end
+
+        it 'does not read the profile on an echo', :aggregate_failures do
+          echo = build(:instagram_message_create_event, sender_id: 'Sender-id-1').with_indifferent_access
+          messaging = echo[:entry][0][:messaging][0]
+          messaging[:sender], messaging[:recipient] = messaging[:recipient], messaging[:sender]
+          messaging[:message][:is_echo] = true
+
+          expect { instagram_webhook.perform_now(echo[:entry]) }.not_to have_enqueued_job(Instagram::PerfilDaPessoaJob)
+          expect(instagram_inbox.messages.outgoing.count).to eq 1
+        end
+      end
+
+      it 'does not enqueue another profile read for a contact just created from it' do
+        dm_event = build(:instagram_message_create_event).with_indifferent_access
+
+        expect { instagram_webhook.perform_now(dm_event[:entry]) }.not_to have_enqueued_job(Instagram::PerfilDaPessoaJob)
+      end
+
       it 'handle instagram unsend message event' do
         unsend_event = build(:instagram_message_unsend_event).with_indifferent_access
 
