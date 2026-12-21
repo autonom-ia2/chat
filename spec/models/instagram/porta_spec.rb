@@ -38,7 +38,7 @@ RSpec.describe Instagram::Porta do
 
       expect(porta(:anuncio, ad_id: '121')).to be_valid
       expect(porta(:anuncio, ad_id: '120')).not_to be_valid
-      expect(build(:instagram_porta, :anuncio, ad_id: '120')).to be_valid
+      expect(build(:instagram_porta, :anuncio, account: create(:account), ad_id: '120')).to be_valid
     end
 
     it 'o banco recusa a repetida mesmo sem passar pela validação', :aggregate_failures do
