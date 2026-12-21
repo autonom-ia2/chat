@@ -85,7 +85,7 @@ describe Waha::Ligacoes::Ia::MotorDeVoz::Live do
 
     sessao = conexao.enviadas.sole[:session]
     expect(conexao.enviadas.sole[:type]).to eq('session.start')
-    expect(sessao).to include(model: 'gpt-live-1.2', instructions: 'Você é o Caio.')
+    expect(sessao).to include(model: 'gpt-live-1.2', instructions: 'Você é o Caio.', speech_eagerness: 'medium')
     expect(sessao[:audio]).to eq(format: { type: 'audio/pcm', rate: 16_000 }, output: { voice: 'tempo' })
     expect(sessao.dig(:delegation, :responses)).to include(model: 'gpt-6-sol', reasoning: { effort: 'low' },
                                                            instructions: 'Você é o backend.', tools: [{ name: 'x' }])

@@ -15,6 +15,10 @@ module Autonomia::Agents::Voz::SessaoLive
   MODELO = 'gpt-live-1.2'.freeze
   APOIO = 'gpt-6-sol'.freeze
   ESFORCO = 'low'.freeze
+  # Quanto a agente espera antes de tomar a vez (#4023): low dá mais tempo para o cliente terminar (a doc indica para
+  # quem dita números em grupos), high responde mais cedo. Vale para a ligação inteira: só muda numa sessão nova.
+  # Explícito no padrão da OpenAI (medium, o valor quando o campo falta), para comparar com low na ligação de teste.
+  VONTADE_DE_FALAR = 'medium'.freeze
   TAXA = 16_000
   # As duas vozes de português do Brasil do Live, pelo gênero gravado no agente (`config['voice']`).
   VOZES = { 'feminina' => 'bossa', 'masculina' => 'tempo' }.freeze
@@ -63,7 +67,7 @@ module Autonomia::Agents::Voz::SessaoLive
   def iniciar(agent:, instrucoes:, ferramentas:, apoio:)
     delegacao = { type: 'responses',
                   responses: { model: APOIO, reasoning: { effort: ESFORCO }, instructions: apoio, tools: ferramentas, tool_choice: 'auto' } }
-    { type: 'session.start', session: sessao(agent, instrucoes).merge(delegation: delegacao) }
+    { type: 'session.start', session: sessao(agent, instrucoes).merge(speech_eagerness: VONTADE_DE_FALAR, delegation: delegacao) }
   end
 
   # A sessão curta que grava a saudação na voz do agente: sem ferramentas, só o pedido da fala.
