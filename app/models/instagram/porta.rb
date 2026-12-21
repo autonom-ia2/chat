@@ -74,11 +74,13 @@ class Instagram::Porta < ApplicationRecord
   validates :tipo, inclusion: { in: TIPOS }
   validates :tipo, uniqueness: { scope: :inbox_id }, unless: :anuncio?
   validates :estado, inclusion: { in: ESTADOS }
-  validates :codigo, uniqueness: true, allow_nil: true
+  validates :codigo, uniqueness: true, if: :link?
+  validates :codigo, absence: true, unless: :link?
   validates :ad_id, presence: true, uniqueness: { scope: :account_id }, if: :anuncio?
   validates :ad_id, absence: true, unless: :anuncio?
   validates :mensagem, presence: true, if: :ligada?
   validates :mensagem, length: { maximum: MENSAGEM_LIMITE }
+  validate :codigo_nao_muda, on: :update
   validate :mensagem_cabe_no_instagram
   validate :perguntas_validas
   validate :caixa_do_instagram_da_conta
@@ -94,12 +96,17 @@ class Instagram::Porta < ApplicationRecord
   private
 
   def gerar_codigo
-    self.codigo ||= "#{PREFIXO_DO_CODIGO}#{SecureRandom.alphanumeric(16)}"
+    self.codigo = "#{PREFIXO_DO_CODIGO}#{SecureRandom.alphanumeric(16)}"
+  end
+
+  # O link já está na bio e o QR Code já foi impresso: trocar o código os deixaria sem dono.
+  def codigo_nao_muda
+    errors.add(:codigo, :invalid) if codigo_changed?
   end
 
   # O Instagram conta bytes: 300 emojis passam do limite dele.
   def mensagem_cabe_no_instagram
-    errors.add(:mensagem, :too_long, count: MENSAGEM_LIMITE) if mensagem.to_s.bytesize > Crm::MetaAdsCommentCare::MESSAGE_LIMIT
+    errors.add(:mensagem, :invalid) if mensagem.to_s.bytesize > Crm::MetaAdsCommentCare::MESSAGE_LIMIT
   end
 
   def perguntas_validas
@@ -109,7 +116,7 @@ class Instagram::Porta < ApplicationRecord
 
   def lista_de_perguntas?(lista)
     lista.is_a?(Array) && lista.size <= PERGUNTAS_LIMITE &&
-      lista.all? { |pergunta| pergunta.is_a?(String) && pergunta.strip.length.between?(1, PERGUNTA_LIMITE) }
+      lista.all? { |pergunta| pergunta.is_a?(String) && pergunta.present? && pergunta.length <= PERGUNTA_LIMITE }
   end
 
   def caixa_do_instagram_da_conta

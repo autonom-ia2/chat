@@ -60,20 +60,27 @@ RSpec.describe Instagram::Porta do
   end
 
   describe 'o código do link' do
-    it 'nasce com o link, começa pelo nosso prefixo e não muda depois', :aggregate_failures do
-      link = porta(:link)
+    it 'nasce com o link e é sempre nosso, mesmo quando alguém manda outro', :aggregate_failures do
+      link = porta(:link, codigo: 'promo')
       link.save!
-      codigo = link.codigo
 
-      expect(codigo).to start_with('c2y-')
-      expect(codigo.length).to eq(20)
-      expect { link.update!(mensagem: 'Oi!') }.not_to(change { link.reload.codigo })
+      expect(link.codigo).to start_with('c2y-')
+      expect(link.codigo.length).to eq(20)
     end
 
-    it 'não existe nas outras portas' do
+    it 'não muda num link salvo', :aggregate_failures do
+      link = porta(:link)
+      link.save!
+
+      expect(link.update(mensagem: 'Oi!')).to be(true)
+      ['c2y-outro', nil].each { |codigo| expect(link.update(codigo: codigo)).to be(false) }
+    end
+
+    it 'não existe nas outras portas', :aggregate_failures do
       porta.save!
 
       expect(described_class.last.codigo).to be_nil
+      expect(porta(:anuncio, codigo: 'c2y-x')).not_to be_valid
     end
   end
 
@@ -92,7 +99,7 @@ RSpec.describe Instagram::Porta do
 
   [:perguntas, :sugestao].each do |campo|
     it "aceita em #{campo} até quatro perguntas escritas, de até 80 letras", :aggregate_failures do
-      invalidas = [%w[a b c d e], ['a' * 81], [' '], [1], { 'a' => 'b' }]
+      invalidas = [%w[a b c d e], ['a' * 81], ["#{'a' * 80} "], [' '], [1], { 'a' => 'b' }]
 
       expect(porta(campo => ['a' * 80, 'b', 'c', 'd'])).to be_valid
       invalidas.each { |lista| expect(porta(campo => lista)).not_to be_valid }
