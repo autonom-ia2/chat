@@ -8,8 +8,9 @@ module Crm::Ai::PricingDaVoz
     'gpt-realtime-2.1-mini' => { texto: { input: 0.6, cached: 0.06, output: 2.4 }, audio: { input: 10.0, cached: 0.3, output: 20.0 } }
   }.freeze
   # O GPT-Live (#3659) cobra por minuto de sessão aberta, inclusive enquanto só escuta (tabela "Live", conferida em
-  # 10/12/2026). O backend das ferramentas dele (gpt-6-sol) é cobrado por token, pela Pricing.
-  POR_MINUTO = { 'gpt-realtime-whisper' => 0.017, 'gpt-live-1.1' => 0.05 }.freeze
+  # 10/12/2026; o 1.2 no mesmo preço, conferida em 21/12/2026, #4023). O 1.1 fica para as ligações que atravessam o
+  # deploy da troca. O backend das ferramentas dele (gpt-6-sol) é cobrado por token, pela Pricing.
+  POR_MINUTO = { 'gpt-realtime-whisper' => 0.017, 'gpt-live-1.1' => 0.05, 'gpt-live-1.2' => 0.05 }.freeze
 
   def self.cobra?(model)
     REALTIME.key?(model.to_s) || POR_MINUTO.key?(model.to_s)
