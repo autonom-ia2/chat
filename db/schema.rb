@@ -10,7 +10,7 @@
 #
 # It's strongly recommended that you check this file into your version control system.
 
-ActiveRecord::Schema[8.0].define(version: 2026_12_18_114203) do
+ActiveRecord::Schema[8.0].define(version: 2026_12_21_214831) do
   # These extensions should be enabled to support this database
   enable_extension "pg_catalog.plpgsql"
   enable_extension "pg_stat_statements"
@@ -2640,6 +2640,8 @@ ActiveRecord::Schema[8.0].define(version: 2026_12_18_114203) do
     t.bigint "opted_out_by_id"
     t.datetime "customer_since"
     t.integer "relacao", limit: 2, default: 0, null: false
+    t.datetime "relacao_marcada_em"
+    t.bigint "relacao_marcada_por_id"
     t.index "account_id, lower((custom_attributes ->> 'waha_whatsapp_chat_id'::text))", name: "idx_contacts_account_lower_waha_whatsapp_chat_id"
     t.index "account_id, lower((custom_attributes ->> 'waha_whatsapp_jid'::text))", name: "idx_contacts_account_lower_waha_whatsapp_jid"
     t.index "account_id, lower((custom_attributes ->> 'waha_whatsapp_lid'::text))", name: "idx_contacts_account_lower_waha_whatsapp_lid"
