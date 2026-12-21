@@ -4,6 +4,7 @@ module Autonomia::Agents::Tools::MotivosDoSeguroViagem
   MOTIVOS = {
     # #3211: as falhas da Universal nas ferramentas do Seguro Viagem (`SeguroViagem::Falhas`).
     'acesso_recusado' => 'a seguradora recusou o login da corretora; o agente passa a conversa para a equipe',
+    # #4019: vale para os três agentes prontos e também vai à nota do encaminhamento (`RecusasRecentes::NA_NOTA`).
     'indisponivel' => 'o sistema da seguradora não respondeu; o agente tenta uma vez e passa a conversa para a equipe',
     'pedido_invalido' => 'a seguradora não aceitou o pedido; o modelo corrige com o cliente o dado em questão',
     'sem_link' => 'a compra voltou da seguradora sem o link de pagamento; o agente passa a conversa para a equipe',
