@@ -37,12 +37,4 @@ RSpec.describe Autonomia::Agents::Tools::Native::SeguroGarantia::FalhasDaGaranti
 
     expect(notas.count).to eq(1)
   end
-
-  it 'falha, a Akad responde a outra ferramenta, falha de novo: sem nota' do
-    tratar
-    Autonomia::Agents::Tools::SeguradoraSemResposta.respondeu(conversa.id)
-    tratar
-
-    expect(notas.count).to eq(0)
-  end
 end
