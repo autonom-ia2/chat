@@ -36,6 +36,7 @@ RSpec.describe Crm::Ai::PricingDaVoz do
 
   # #3659 — o GPT-Live cobra por minuto de sessão; o backend das ferramentas dele segue na tabela por token.
   it 'prices the GPT-Live session by the minute' do
+    expect(described_class.cost(model: 'gpt-live-1.2', usage: { 'seconds' => 90 })).to be_within(1e-9).of(0.075)
     expect(described_class.cost(model: 'gpt-live-1.1', usage: { 'seconds' => 90 })).to be_within(1e-9).of(0.075)
     expect(described_class.cobra?('gpt-6-sol')).to be(false)
   end

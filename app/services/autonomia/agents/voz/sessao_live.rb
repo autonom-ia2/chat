@@ -11,7 +11,8 @@
 #
 # O preço de cada modelo: o Live por minuto (Crm::Ai::PricingDaVoz) e o backend por token (Crm::Ai::Pricing).
 module Autonomia::Agents::Voz::SessaoLive
-  MODELO = 'gpt-live-1.1'.freeze
+  # O 1.2 (#4023, 18/12/2026) troca o 1.1 sem mudar o contrato e pelo mesmo preço do áudio.
+  MODELO = 'gpt-live-1.2'.freeze
   APOIO = 'gpt-6-sol'.freeze
   ESFORCO = 'low'.freeze
   TAXA = 16_000

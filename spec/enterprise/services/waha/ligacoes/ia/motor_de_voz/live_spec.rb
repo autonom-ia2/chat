@@ -85,7 +85,7 @@ describe Waha::Ligacoes::Ia::MotorDeVoz::Live do
 
     sessao = conexao.enviadas.sole[:session]
     expect(conexao.enviadas.sole[:type]).to eq('session.start')
-    expect(sessao).to include(model: 'gpt-live-1.1', instructions: 'Você é o Caio.')
+    expect(sessao).to include(model: 'gpt-live-1.2', instructions: 'Você é o Caio.')
     expect(sessao[:audio]).to eq(format: { type: 'audio/pcm', rate: 16_000 }, output: { voice: 'tempo' })
     expect(sessao.dig(:delegation, :responses)).to include(model: 'gpt-6-sol', reasoning: { effort: 'low' },
                                                            instructions: 'Você é o backend.', tools: [{ name: 'x' }])
@@ -347,10 +347,10 @@ describe Waha::Ligacoes::Ia::MotorDeVoz::Live do
     conexao.a_ler << { 'type' => 'session.started' }
     voz.saudar('Oi!') { 'clipe' }
 
-    expect(chega('session.usage.updated', 'usage' => { 'seconds' => 14 })).to eq([[:custo, 'gpt-live-1.1', { 'seconds' => 14.0 }]])
-    expect(chega('session.usage.updated', 'usage' => { 'seconds' => 29 })).to eq([[:custo, 'gpt-live-1.1', { 'seconds' => 15.0 }]])
+    expect(chega('session.usage.updated', 'usage' => { 'seconds' => 14 })).to eq([[:custo, 'gpt-live-1.2', { 'seconds' => 14.0 }]])
+    expect(chega('session.usage.updated', 'usage' => { 'seconds' => 29 })).to eq([[:custo, 'gpt-live-1.2', { 'seconds' => 15.0 }]])
     agora[0] += 31.5
-    expect(voz.fechar).to eq([[:custo, 'gpt-live-1.1', { 'seconds' => 2.5 }]])
+    expect(voz.fechar).to eq([[:custo, 'gpt-live-1.2', { 'seconds' => 2.5 }]])
   end
 
   it 'ao fechar, pede o fim da sessão e devolve as falas que ficaram no meio' do
@@ -462,7 +462,7 @@ describe Waha::Ligacoes::Ia::MotorDeVoz::Live do
 
     it 'a sessão que o Live fecha durante a busca vira recusa, com o uso dela' do
       expect(saudar_buscando({ 'type' => 'session.closed', 'usage' => { 'seconds' => 9 } }))
-        .to eq(recusa: { codigo: 'session_closed', motivo: nil }, custo: ['gpt-live-1.1', { 'seconds' => 9.0 }])
+        .to eq(recusa: { codigo: 'session_closed', motivo: nil }, custo: ['gpt-live-1.2', { 'seconds' => 9.0 }])
     end
 
     it 'um evento que não se lê para a leitura, mas não derruba a saudação' do
