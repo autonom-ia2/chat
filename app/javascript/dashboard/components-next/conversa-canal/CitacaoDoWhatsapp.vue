@@ -63,17 +63,22 @@ const faixa = computed(() => {
 
 // Sem nome (sistema, robô sem cadastro), a citação fica só com o texto. Na solta, a
 // empresa é "Você", como o app mostra a mensagem do próprio número. A não conferida
-// fica sem nome. No eco, a origem do envio não identifica quem operou o WhatsApp.
+// fica sem nome. Mandada pelo celular numa caixa WAHA (#1941): quem atendia na hora, nunca o
+// remetente, que é o dono da chave de conexão; sem ninguém atribuído, "Você". Com a chave
+// `eco_do_whatsapp_sem_autor` (#4025), o eco de qualquer caixa de WhatsApp mostra a origem.
 const nomeDaMensagem = computed(() => {
-  if (eco.ehWhatsapp.value) {
+  if (eco.mostraOrigem.value) {
     return t('CONVERSA_CANAL.ECO_DO_CELULAR.ENVIADA_PELO_WHATSAPP');
+  }
+  if (eco.ehEco.value && ehDoConector(props.mensagem.inboxId)) {
+    return eco.nomeDoAutor.value || t('CONVERSA_CANAL.CITACAO.VOCE');
   }
   return props.mensagem?.sender?.name || '';
 });
 const nome = computed(() => {
   if (!props.solta) return nomeDaMensagem.value;
   if (naoConferida.value) return '';
-  if (props.solta.daEmpresa && props.solta.doCelular) {
+  if (eco.semAutor.value && props.solta.daEmpresa && props.solta.doCelular) {
     return t('CONVERSA_CANAL.ECO_DO_CELULAR.ENVIADA_PELO_WHATSAPP');
   }
   return props.solta.daEmpresa

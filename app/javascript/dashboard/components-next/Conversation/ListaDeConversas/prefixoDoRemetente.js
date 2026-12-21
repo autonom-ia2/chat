@@ -2,11 +2,15 @@
 // nunca do texto. Usa as mesmas chaves do eco do celular (#1941):
 // - cliente (incoming): sem prefixo;
 // - eu: "Você:"; outra pessoa da equipe: o primeiro nome ("Ana:");
-// - eco do WhatsApp: a origem, nunca o responsável nem o dono da chave de conexão;
+// - eco do celular: o autor congelado (c2y_phone_author_id) — eu, outra pessoa ou, sem
+//   autor, "Equipe:" (decisão 4). Com a chave `eco_do_whatsapp_sem_autor` (#4025,
+//   `semAutor` no contexto), o eco numa caixa de WhatsApp diz a origem ("Enviado pelo
+//   WhatsApp:"), nunca o responsável nem o dono da chave de conexão;
 // - robô (AgentBot ou Captain::Assistant): o nome do robô + o selo "IA" (decisão 3);
 // - nota privada: "Nota:";
 // - modelo, automação ou campanha sem remetente: "Equipe:".
 import {
+  autorDoEco,
   ehEcoDoCelular,
   ehEcoDoWhatsapp,
   nomeDoAgente,
@@ -50,13 +54,14 @@ const daPessoa = (pessoa, euId) => {
     : { tipo: REMETENTE.EQUIPE };
 };
 
-const nossa = (mensagem, { euId, caixa }) => {
+const nossa = (mensagem, { euId, agentePorId, caixa, semAutor }) => {
   const atributos = mensagem.content_attributes;
-  if (ehEcoDoWhatsapp(atributos, caixa)) {
+  if (semAutor && ehEcoDoWhatsapp(atributos, caixa)) {
     return { tipo: REMETENTE.WHATSAPP };
   }
   if (ehEcoDoCelular(atributos)) {
-    return { tipo: REMETENTE.EQUIPE };
+    const autor = semAutor ? null : autorDoEco(atributos, agentePorId);
+    return autor ? daPessoa(autor, euId) : { tipo: REMETENTE.EQUIPE };
   }
   if (ehRobo(mensagem)) {
     const nome = String(mensagem.sender?.name || '').trim();

@@ -1,6 +1,6 @@
 import { sinalDaConversa, FAIXA_DA_VEZ } from '../sinalDaConversa';
 import { FAIXA } from '../duracaoDaEspera';
-import { REMETENTE } from '../prefixoDoRemetente';
+import { REMETENTE, prefixoDoRemetente } from '../prefixoDoRemetente';
 import { FUSO, emSaoPaulo, t } from './apoio';
 
 const AGORA = emSaoPaulo(2026, 10, 25, 19, 21);
@@ -213,6 +213,28 @@ describe('sinalDaConversa (#2202, linha 3)', () => {
       mostrarResponsavel: false,
     });
     expect(resultado.sinal.texto).toBe('Você respondeu sem pegar');
+  });
+
+  it('eco do celular sem responsável: a chave decide se é "respondeu sem pegar" (#4025)', () => {
+    const eco = {
+      message_type: 1,
+      content_attributes: { external_echo: true, c2y_phone_author_id: 9 },
+    };
+    const ultima = semAutor =>
+      prefixoDoRemetente(eco, {
+        euId: 1,
+        agentePorId: id => ({ id, name: NOMES[id] }),
+        caixa: { channel_type: 'Channel::Api', waha_provider: true },
+        semAutor,
+      });
+    // Desligada: quem estava atribuído quando chegou, como na main (#1941).
+    expect(sinal(conversa(), { ultima: ultima(false) }).sinal.texto).toBe(
+      'Ana respondeu sem pegar'
+    );
+    // Ligada: a origem não é uma pessoa, então vale o responsável da conversa.
+    expect(sinal(conversa(), { ultima: ultima(true) }).sinal.texto).toBe(
+      'Sem ninguém'
+    );
   });
 
   it('eco do WhatsApp mantém o responsável separado da origem da mensagem', () => {

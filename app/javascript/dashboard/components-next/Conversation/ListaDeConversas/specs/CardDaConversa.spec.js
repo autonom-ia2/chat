@@ -32,6 +32,13 @@ vi.mock('dashboard/components/widgets/conversation/MessagePreview.vue', () => ({
 enableAutoUnmount(afterEach);
 
 const AGORA = emSaoPaulo(2026, 10, 25, 19, 21);
+// #4025: a chave `eco_do_whatsapp_sem_autor` e os agentes que o eco procura, por teste.
+let ecoSemAutor = false;
+let agentes = {};
+afterEach(() => {
+  ecoSemAutor = false;
+  agentes = {};
+});
 const store = createStore({
   getters: {
     getCurrentUser: () => ({ id: 1, name: 'John' }),
@@ -42,7 +49,9 @@ const store = createStore({
       id === 31
         ? { id, channel_type: 'Channel::Api', waha_provider: true }
         : {},
-    'agents/getAgentById': () => () => ({}),
+    'agents/getAgentById': () => id => agentes[id] || {},
+    'accounts/isFeatureEnabledonAccount': () => (_conta, chave) =>
+      chave === 'eco_do_whatsapp_sem_autor' && ecoSemAutor,
     'labels/getLabels': () => [
       {
         id: 9,
@@ -234,7 +243,38 @@ describe('CardDaConversa (#2202)', () => {
     ).toContain('Gabriela, assistente de IA, escreveu: Já aviso a equipe.');
   });
 
-  it('eco identifica a origem sem mudar a atribuição da conversa', () => {
+  it('chave desligada: o eco mostra quem estava atribuído quando chegou (#1941)', () => {
+    agentes = {
+      1: { id: 1, name: 'John', available_name: 'John' },
+      9: { id: 9, name: 'Ana Lopes', available_name: 'Ana Lopes' },
+    };
+    const eco = autor =>
+      chat({
+        messages: [
+          {
+            id: 2,
+            message_type: 1,
+            sender_type: 'User',
+            sender: { id: 1, name: 'John', type: 'user' },
+            content_attributes: {
+              external_echo: true,
+              c2y_phone_author_id: autor,
+            },
+            content: 'Mensagem do aparelho',
+          },
+        ],
+      });
+    const prefixo = autor =>
+      montar({ chat: eco(autor) })
+        .find('[data-prefixo]')
+        .text();
+    expect(prefixo(9)).toBe('Ana:');
+    expect(prefixo(1)).toBe('Você:');
+    expect(prefixo(null)).toBe('Equipe:');
+  });
+
+  it('chave ligada: o eco identifica a origem sem mudar a atribuição da conversa', () => {
+    ecoSemAutor = true;
     const conversa = chat({
       meta: { assignee: { id: 1, name: 'John' } },
       messages: [

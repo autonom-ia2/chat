@@ -6,7 +6,7 @@ import { MESSAGE_STATUS, ORIENTATION } from '../message/constants';
 import { PELES, usePele, usePrimeiras } from './pele';
 import { useModeloDaMensagem } from './useModeloDaMensagem';
 import { opcoesRecebidas } from './opcoesRecebidas';
-import { ehEcoDoCelular } from './ecoDoCelular';
+import { useEcoDoCelular } from './useEcoDoCelular';
 import { ehRobo, origemDaMensagem } from './origemDoEnvio';
 import {
   CLASSES_DO_REMETENTE,
@@ -47,6 +47,10 @@ export const usePeleDoBalao = nomeDoBalao => {
       Boolean(opcoesRecebidas(contentAttributes?.value))
   );
 
+  // #1941: eco do celular leva o nome de quem estava atribuído quando chegou. Com a chave
+  // `eco_do_whatsapp_sem_autor` (#4025), a origem, sem autor (a pele só vale no WhatsApp).
+  const eco = useEcoDoCelular(contentAttributes, inboxId);
+
   const ativa = computed(() => pele.value === PELES.WHATSAPP);
   const estado = computed(() => ({
     variante: variant.value,
@@ -61,8 +65,10 @@ export const usePeleDoBalao = nomeDoBalao => {
     if (!ativa.value || !estado.value.primeira) return '';
     if (orientation.value !== ORIENTATION.RIGHT) return '';
     // Nunca o remetente do eco: no WAHA é o dono da chave de conexão.
-    if (ehEcoDoCelular(contentAttributes.value)) {
-      return t('CONVERSA_CANAL.ECO_DO_CELULAR.ENVIADA_PELO_WHATSAPP');
+    if (eco.ehEco.value) {
+      return eco.semAutor.value
+        ? t('CONVERSA_CANAL.ECO_DO_CELULAR.ENVIADA_PELO_WHATSAPP')
+        : eco.nomeDoAutor.value;
     }
     const tipo = sender.value?.type ?? senderType.value;
     const nome = sender.value?.available_name || sender.value?.name || '';

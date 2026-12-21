@@ -29,12 +29,19 @@ vi.mock('dashboard/components/ConversationItem.vue', () => ({
 
 enableAutoUnmount(afterEach);
 
+// #4025: a chave `eco_do_whatsapp_sem_autor`, por teste.
+let ecoSemAutor = false;
+afterEach(() => {
+  ecoSemAutor = false;
+});
 const store = createStore({
   getters: {
     getCurrentUser: () => ({ id: 1 }),
     getCurrentAccountId: () => 1,
     'accounts/getAccount': () => () => ({ id: 1 }),
     'inboxes/getInbox': () => id => ({ id, channel_type: 'Channel::Whatsapp' }),
+    'accounts/isFeatureEnabledonAccount': () => (_conta, chave) =>
+      chave === 'eco_do_whatsapp_sem_autor' && ecoSemAutor,
   },
 });
 const global = { plugins: [criarI18n(conversaCanal), store] };
@@ -249,7 +256,34 @@ describe('ResultadoDaBusca', () => {
     });
   });
 
-  it('eco na busca mostra a origem em vez do remetente técnico', () => {
+  const ecoAchado = () =>
+    resultado({
+      mensagens: [
+        {
+          id: 9,
+          inbox_id: 1,
+          conversation_id: 5,
+          content: 'Mensagem do aparelho',
+          created_at: 1,
+          message_type: 1,
+          sender_type: 'User',
+          sender_id: 1,
+          sender_name: 'Operador Técnico',
+          content_attributes: { external_echo: true },
+          contact_name: 'Cliente',
+        },
+      ],
+    });
+
+  it('chave desligada: o eco na busca fica como antes (o remetente)', () => {
+    const wrapper = montarResultado({ resultado: ecoAchado() });
+    const mensagem = wrapper.find('[data-mensagem-achada]');
+    expect(mensagem.text()).toContain('Você:');
+    expect(mensagem.text()).not.toContain('Enviado pelo WhatsApp');
+  });
+
+  it('chave ligada: o eco na busca mostra a origem em vez do remetente técnico', () => {
+    ecoSemAutor = true;
     const wrapper = montarResultado({
       resultado: resultado({
         mensagens: [

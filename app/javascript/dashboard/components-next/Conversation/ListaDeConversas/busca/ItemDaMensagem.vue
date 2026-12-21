@@ -32,7 +32,8 @@ const eu = useMapGetter('getCurrentUser');
 const contaId = useMapGetter('getCurrentAccountId');
 const contaPorId = useMapGetter('accounts/getAccount');
 const fuso = computed(() => fusoDaConta(contaPorId.value?.(contaId.value)));
-const { ehWhatsapp } = useEcoDoCelular(
+// #4025: com a chave `eco_do_whatsapp_sem_autor`, o eco do WhatsApp mostra a origem.
+const { mostraOrigem } = useEcoDoCelular(
   () => props.mensagem.content_attributes,
   () => props.mensagem.inbox_id
 );
@@ -58,7 +59,7 @@ const quem = computed(() => {
   const { message_type: tipo, sender_type: tipoDoRemetente } = props.mensagem;
   if (props.mensagem.private) return t('LISTA_DE_CONVERSAS.BUSCA.NOTA');
   if (tipo === ENTRADA) return '';
-  if (ehWhatsapp.value) {
+  if (mostraOrigem.value) {
     return t('CONVERSA_CANAL.ECO_DO_CELULAR.ENVIADA_PELO_WHATSAPP');
   }
   if (tipoDoRemetente === 'User' && props.mensagem.sender_id === eu.value?.id) {

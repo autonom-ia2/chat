@@ -8,6 +8,7 @@ import { diaDaMensagem } from './dataDaConversa';
 import { MESSAGE_TYPES } from '../message/constants';
 import { ehEcoDoCelular, idDoAutorDoEco } from './ecoDoCelular';
 import { origemDaMensagem } from './origemDoEnvio';
+import { useEcoSemAutor } from './useEcoDoCelular';
 
 // De que lado o balão fica: cliente, empresa, nota da equipe ou aviso do sistema.
 const ladoDoBalao = mensagem => {
@@ -24,9 +25,11 @@ const ladoDoBalao = mensagem => {
 };
 
 // Tipo e id: atendente 1 e robô 1 são pessoas diferentes. O eco do celular (#1941) é de
-// quem estava atribuído quando chegou, não do remetente (no WAHA, o dono da chave).
-const quemMandou = mensagem => {
+// quem estava atribuído quando chegou, não do remetente (no WAHA, o dono da chave). Com a
+// chave `eco_do_whatsapp_sem_autor` (#4025), todo eco é da mesma origem, sem autor.
+const quemMandou = (mensagem, semAutor) => {
   if (ehEcoDoCelular(mensagem.contentAttributes)) {
+    if (semAutor) return 'eco';
     return `eco:${idDoAutorDoEco(mensagem.contentAttributes) ?? ''}`;
   }
   // #2048: envio automático em nome da pessoa leva o nome da origem, então a origem abre
@@ -40,11 +43,18 @@ const quemMandou = mensagem => {
 // Como no app: a sequência segue enquanto a mesma pessoa fala no mesmo dia, sem
 // quebrar a cada minuto. Do lado da empresa, troca de atendente abre sequência nova
 // (o nome aparece no topo do balão). Mensagem que falhou abre sequência.
-export const continuaASequencia = (anterior, atual, fuso) => {
+export const continuaASequencia = (
+  anterior,
+  atual,
+  fuso,
+  { semAutor = false } = {}
+) => {
   const lado = ladoDoBalao(atual);
   if (lado === 'aviso' || lado !== ladoDoBalao(anterior)) return false;
   if (atual.status === 'failed' || anterior.status === 'failed') return false;
-  if (quemMandou(atual) !== quemMandou(anterior)) return false;
+  if (quemMandou(atual, semAutor) !== quemMandou(anterior, semAutor)) {
+    return false;
+  }
   return (
     diaDaMensagem(atual.createdAt, fuso) ===
     diaDaMensagem(anterior.createdAt, fuso)
@@ -54,6 +64,7 @@ export const continuaASequencia = (anterior, atual, fuso) => {
 export const useSequenciaDaConversa = mensagens => {
   const pele = usePele();
   const fuso = useFuso();
+  const semAutor = useEcoSemAutor();
 
   const primeiras = computed(() => {
     if (!pele.value) return new Set();
@@ -62,7 +73,10 @@ export const useSequenciaDaConversa = mensagens => {
       lista
         .filter(
           (mensagem, i) =>
-            i === 0 || !continuaASequencia(lista[i - 1], mensagem, fuso.value)
+            i === 0 ||
+            !continuaASequencia(lista[i - 1], mensagem, fuso.value, {
+              semAutor: semAutor.value,
+            })
         )
         .map(mensagem => mensagem.id)
     );

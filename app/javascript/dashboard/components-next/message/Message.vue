@@ -217,7 +217,8 @@ const contactSide = computed(() =>
 );
 
 // #1941: mandada pelo app do celular (eco). O texto sai sem o prefixo do conector WAHA
-// (inclusive no histórico), sem atribuir autoria ao responsável pela conversa.
+// (inclusive no histórico) e o nome é o de quem estava atribuído quando chegou. Com a chave
+// `eco_do_whatsapp_sem_autor` (#4025), a origem ("Enviado pelo WhatsApp"), sem autor.
 const eco = useEcoDoCelular(
   () => props.contentAttributes,
   () => props.inboxId
@@ -770,6 +771,20 @@ function handleReplyTo() {
 }
 
 const avatarInfo = computed(() => {
+  // #1941: eco com quem estava atribuído = avatar dessa pessoa; nunca o remetente.
+  if (eco.autor.value) {
+    return {
+      name: eco.nomeDoAutor.value,
+      src: eco.autor.value.thumbnail || '',
+    };
+  }
+  // #4025: o mesmo nome da dica, para o leitor de tela e as iniciais baterem.
+  if (eco.mostraOrigem.value) {
+    return rostoDaCaixa(
+      inbox.value,
+      t('CONVERSA_CANAL.ECO_DO_CELULAR.ENVIADA_PELO_WHATSAPP')
+    );
+  }
   if (eco.ehEco.value) {
     return rostoDaCaixa(inbox.value, t('CONVERSATION.NATIVE_APP'));
   }
@@ -802,7 +817,12 @@ const avatarInfo = computed(() => {
 });
 
 const avatarTooltip = computed(() => {
-  if (eco.ehWhatsapp.value) {
+  if (eco.autor.value) {
+    return t('CONVERSA_CANAL.ECO_DO_CELULAR.ENVIADA_POR', {
+      nome: eco.nomeDoAutor.value,
+    });
+  }
+  if (eco.mostraOrigem.value) {
     return t('CONVERSA_CANAL.ECO_DO_CELULAR.ENVIADA_PELO_WHATSAPP');
   }
   if (eco.ehEco.value) {

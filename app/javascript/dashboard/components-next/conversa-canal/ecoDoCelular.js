@@ -3,7 +3,11 @@
 // coexistência. Regra do Rodrigo:
 // - o texto vem sem o prefixo que o conector WAHA põe ("*📱 Enviado do WhatsApp*");
 // - um 📱 pequeno fica ao lado da hora;
-// - a origem é o WhatsApp, não a pessoa responsável pela conversa nem o dono da chave.
+// - o nome é o de quem estava atribuído quando a mensagem chegou (`c2y_phone_author_id`,
+//   congelado no servidor). Sem atribuição, nenhum nome. Nunca o remetente: no WAHA é o
+//   dono da chave de conexão.
+// Com a chave da conta `eco_do_whatsapp_sem_autor` (#4025), o eco numa caixa de WhatsApp
+// mostra a origem ("Enviado pelo WhatsApp") e nunca a pessoa responsável pela conversa.
 // Mensagem sem a marca não muda. Vale para objetos em camelCase (balão) e snake_case
 // (prévia da lista).
 
@@ -20,7 +24,6 @@ export const ehEcoDoCelular = atributos =>
 export const ehEcoDoWhatsapp = (atributos, caixa) =>
   ehEcoDoCelular(atributos) && peleDaCaixa(caixa, true) === PELES.WHATSAPP;
 
-// Campo legado usado apenas para preservar o agrupamento visual do histórico, não a autoria.
 export const idDoAutorDoEco = atributos => {
   if (!ehEcoDoCelular(atributos)) return null;
   return atributos.c2yPhoneAuthorId ?? atributos.c2y_phone_author_id ?? null;
@@ -46,6 +49,15 @@ export const textoDaMensagem = (texto, atributos) =>
   ehEcoDoCelular(atributos)
     ? semPrefixoDoCelular(texto)
     : semOpcoesNoTexto(texto, atributos);
+
+// Quem estava atribuído, pelo store de agentes da conta (`agents/getAgentById`, que
+// devolve {} quando não acha). Agente que saiu da conta, ou id vazio = ninguém.
+export const autorDoEco = (atributos, agentePorId) => {
+  const id = idDoAutorDoEco(atributos);
+  if (id === null || id === undefined || id === '') return null;
+  const agente = agentePorId(id);
+  return agente?.id ? agente : null;
+};
 
 export const nomeDoAgente = agente =>
   agente ? agente.available_name || agente.name || '' : '';

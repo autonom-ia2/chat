@@ -18,6 +18,7 @@ import { nomeOuTelefone } from 'dashboard/components-next/conversa-canal/mais/te
 import { iconeDaCaixa } from './iconeDaCaixa';
 import { dataEHoraDaMensagem } from 'dashboard/components-next/conversa-canal/dataDaConversa';
 import { textoDaMensagem } from 'dashboard/components-next/conversa-canal/ecoDoCelular';
+import { useEcoSemAutor } from 'dashboard/components-next/conversa-canal/useEcoDoCelular';
 import { useTextoDoGrupo } from 'dashboard/components-next/conversa-canal/nomeNoGrupo';
 import Avatar from 'next/avatar/Avatar.vue';
 import Icon from 'dashboard/components-next/icon/Icon.vue';
@@ -73,6 +74,8 @@ const naBusca = inject('cardNaBusca', false);
 // #3901: primeiro dia do filtro "Última mensagem" (aaaa-mm-dd), ou null sem filtro.
 const inicioDoPeriodo = inject('inicioDoPeriodo', null);
 const agentePorId = id => store.getters['agents/getAgentById'](id);
+// #4025: com a chave `eco_do_whatsapp_sem_autor`, o eco do WhatsApp diz a origem, sem autor.
+const ecoSemAutor = useEcoSemAutor();
 const nomeDoAgente = id => {
   const agente = agentePorId(id);
   return agente?.available_name || agente?.name || '';
@@ -112,7 +115,9 @@ const ultima = computed(() => getLastMessage(props.chat));
 const prefixo = computed(() =>
   prefixoDoRemetente(ultima.value, {
     euId: eu.value?.id,
+    agentePorId,
     caixa: props.inbox,
+    semAutor: ecoSemAutor.value,
   })
 );
 const nomeDoUltimoRobo = computed(() =>
