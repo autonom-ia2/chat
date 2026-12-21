@@ -80,7 +80,7 @@ class Instagram::Porta < ApplicationRecord
   validates :ad_id, absence: true, unless: :anuncio?
   validates :mensagem, presence: true, if: :ligada?
   validates :mensagem, length: { maximum: MENSAGEM_LIMITE }
-  validate :codigo_nao_muda, on: :update
+  validate :tipo_e_codigo_nao_mudam, on: :update
   validate :mensagem_cabe_no_instagram
   validate :perguntas_validas
   validate :caixa_do_instagram_da_conta
@@ -99,9 +99,10 @@ class Instagram::Porta < ApplicationRecord
     self.codigo = "#{PREFIXO_DO_CODIGO}#{SecureRandom.alphanumeric(16)}"
   end
 
-  # O link já está na bio e o QR Code já foi impresso: trocar o código os deixaria sem dono.
-  def codigo_nao_muda
+  # O link já está na bio e o QR Code já foi impresso: trocar o código os deixaria sem dono. Uma porta também não vira outra.
+  def tipo_e_codigo_nao_mudam
     errors.add(:codigo, :invalid) if codigo_changed?
+    errors.add(:tipo, :invalid) if tipo_changed?
   end
 
   # O Instagram conta bytes: 300 emojis passam do limite dele.

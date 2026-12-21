@@ -76,6 +76,13 @@ RSpec.describe Instagram::Porta do
       ['c2y-outro', nil].each { |codigo| expect(link.update(codigo: codigo)).to be(false) }
     end
 
+    it 'não falta porque uma porta não vira outra' do
+      perguntas = porta
+      perguntas.save!
+
+      expect(perguntas.update(tipo: 'link')).to be(false)
+    end
+
     it 'não existe nas outras portas', :aggregate_failures do
       porta.save!
 
