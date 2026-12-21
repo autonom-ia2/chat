@@ -32,6 +32,18 @@ RSpec.describe Avatar::AvatarFromUrlJob do
       expect(avatarable.additional_attributes['last_avatar_sync_at']).to be_present
     end
 
+    # #4009: o contato é carregado antes do download; o que mudou nesse meio-tempo fica.
+    it 'keeps what changed in the contact while the file was downloading' do
+      stub_request(:get, valid_url).to_return do
+        Contact.find(avatarable.id).update!(additional_attributes: { 'city' => 'Santos' })
+        { status: 200, body: File.read(Rails.root.join('spec/assets/avatar.png')), headers: { 'Content-Type' => 'image/png' } }
+      end
+
+      described_class.perform_now(avatarable, valid_url)
+
+      expect(avatarable.reload.additional_attributes).to include('city' => 'Santos', 'avatar_url_hash' => Digest::SHA256.hexdigest(valid_url))
+    end
+
     it 'attaches webp avatars and updates sync attributes' do
       webp_url = 'https://example.com/avatar.webp'
 

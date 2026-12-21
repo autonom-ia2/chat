@@ -35,7 +35,7 @@ RSpec.describe Instagram::PerfilDaPessoa do
       meta_responde(perfil)
 
       freeze_time do
-        expect { ler }.to have_enqueued_job(Avatar::AvatarFromUrlJob).with(contact, 'https://chatwoot-assets.local/ana.png')
+        expect { ler }.to have_enqueued_job(Instagram::FotoDaPessoaJob).with(contact, 'https://chatwoot-assets.local/ana.png')
         expect(contact.reload.name).to eq('Ana Silva')
         expect(contact.additional_attributes).to include(
           'social_instagram_user_name' => 'ana.silva', 'social_instagram_follower_count' => 100,
@@ -50,7 +50,7 @@ RSpec.describe Instagram::PerfilDaPessoa do
       contact.avatar.attach(io: Rails.root.join('spec/assets/avatar.png').open, filename: 'avatar.png', content_type: 'image/png')
       meta_responde(perfil)
 
-      expect { ler }.not_to have_enqueued_job(Avatar::AvatarFromUrlJob)
+      expect { ler }.not_to have_enqueued_job(Instagram::FotoDaPessoaJob)
       expect(contact.reload.name).to eq('Ana da padaria')
       expect(contact.additional_attributes['social_profiles']).to eq('instagram' => 'ana.silva', 'linkedin' => 'ana')
     end
@@ -72,6 +72,17 @@ RSpec.describe Instagram::PerfilDaPessoa do
       ler
 
       expect(contact.reload.name).to eq('Ana Silva')
+      expect(contact.additional_attributes['social_profiles']).to eq('instagram' => 'ana.silva')
+    end
+
+    it 'o nome da equipe fica, mesmo com o @ antigo nas redes' do
+      contact.update!(name: 'Padaria da Ana', additional_attributes: { 'social_profiles' => { 'instagram' => 'padaria.da.ana' } })
+      meta_responde(perfil)
+
+      ler
+
+      expect(contact.reload).to have_attributes(name: 'Padaria da Ana')
+      expect(contact.additional_attributes['social_profiles']).to eq('instagram' => 'padaria.da.ana')
     end
 
     it 'o campo que a Meta deixou de dizer volta a ser "não se sabe"' do
@@ -160,6 +171,15 @@ RSpec.describe Instagram::PerfilDaPessoa do
       expect { described_class.reler_se_preciso(contact_inbox) }.to have_enqueued_job(Instagram::PerfilDaPessoaJob)
     end
 
+    it 'depois de lida, a trava sai: a volta de outra caixa relê na hora' do
+      described_class.reler_se_preciso(contact_inbox)
+      meta_responde(perfil)
+      described_class.new(contact_inbox).reler!
+      lida(1.minute.ago, caixa: create(:inbox, account: account))
+
+      expect { described_class.reler_se_preciso(ContactInbox.find(contact_inbox.id)) }.to have_enqueued_job(Instagram::PerfilDaPessoaJob)
+    end
+
     it 'com o contato já apagado, não faz nada' do
       contact_inbox.contact.delete
 
@@ -170,6 +190,20 @@ RSpec.describe Instagram::PerfilDaPessoa do
       outro = create(:contact_inbox, contact: contact)
 
       expect { described_class.reler_se_preciso(outro) }.not_to have_enqueued_job(Instagram::PerfilDaPessoaJob)
+    end
+  end
+
+  describe '.para_a_mescla' do
+    let(:absorvido) { { 'city' => 'Santos', 'social_instagram_is_user_follow_business' => true, 'instagram_profile_read' => { 'inbox_id' => 2 } } }
+
+    it 'quem fica com a própria leitura não recebe os campos da outra' do
+      fica = { 'instagram_profile_read' => { 'inbox_id' => 1 } }
+
+      expect(described_class.para_a_mescla(absorvido, fica)).to eq('city' => 'Santos')
+    end
+
+    it 'quem nunca foi lido recebe a ficha inteira do absorvido' do
+      expect(described_class.para_a_mescla(absorvido, { 'city' => 'Recife' })).to eq(absorvido)
     end
   end
 end

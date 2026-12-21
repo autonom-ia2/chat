@@ -23,10 +23,12 @@ class Instagram::PerfilDaPessoa
   def self.reler_se_preciso(contact_inbox)
     return unless contact_inbox&.contact && contact_inbox.inbox.channel.is_a?(Channel::Instagram)
     return if em_dia?(contact_inbox)
-    return unless Redis::Alfred.set("instagram:perfil:#{contact_inbox.id}", 1, nx: true, ex: ESPERA.to_i)
+    return unless Redis::Alfred.set(trava(contact_inbox), 1, nx: true, ex: ESPERA.to_i)
 
     Instagram::PerfilDaPessoaJob.perform_later(contact_inbox.id)
   end
+
+  def self.trava(contact_inbox) = "instagram:perfil:#{contact_inbox.id}"
 
   def self.em_dia?(contact_inbox)
     leitura = contact_inbox.contact.additional_attributes.to_h[LEITURA].to_h
@@ -45,6 +47,13 @@ class Instagram::PerfilDaPessoa
       'social_instagram_user_name' => perfil['username'],
       LEITURA => { 'inbox_id' => inbox.id, 'at' => Time.current.to_i }
     )
+  end
+
+  # Na mescla de contatos, a ficha vem inteira de uma leitura só: se o que fica tem a dele, a do absorvido não completa os
+  # campos que faltam (seriam do perfil de outra caixa).
+  def self.para_a_mescla(do_absorvido, de_quem_fica)
+    chaves = [LEITURA, *FICHA.keys]
+    de_quem_fica.to_h.keys.intersect?(chaves) ? do_absorvido.to_h.except(*chaves) : do_absorvido
   end
 
   def initialize(contact_inbox)
@@ -71,9 +80,20 @@ class Instagram::PerfilDaPessoa
   def gravar!(perfil)
     return if perfil['username'].blank?
 
-    @contact.with_lock { gravar_no_contato(perfil, @contact.additional_attributes.to_h) }
+    @contact.with_lock { gravar_no_contato(perfil, atributos_do_contato) }
+    Redis::Alfred.delete(self.class.trava(@contact_inbox))
     foto = perfil['profile_pic']
-    Avatar::AvatarFromUrlJob.perform_later(@contact, foto) if foto.present? && !@contact.avatar.attached?
+    Instagram::FotoDaPessoaJob.perform_later(@contact, foto) if foto.present? && !@contact.avatar.attached?
+  end
+
+  # O privado de um comentário grava o @ do momento no nome e nas redes, sem passar por aqui: com os dois iguais e nenhuma
+  # leitura antes, ele é o último @ que a Meta deu, e a leitura o atualiza se a pessoa trocou.
+  def atributos_do_contato
+    dados = @contact.additional_attributes.to_h
+    arroba = dados.dig('social_profiles', 'instagram')
+    return dados if dados.key?('social_instagram_user_name') || arroba.blank? || arroba != @contact.name
+
+    dados.merge('social_instagram_user_name' => arroba)
   end
 
   def gravar_no_contato(perfil, antes)
@@ -88,12 +108,11 @@ class Instagram::PerfilDaPessoa
     end
   end
 
-  # Os nomes que o sistema põe: o @ de agora ou o de antes (quem veio de comentário) e o "Unknown" de Instagram::MessageText.
+  # Os nomes que o sistema põe: o @ de agora, o último que a Meta deu e o "Unknown" de Instagram::MessageText.
   def trocar_nome?(perfil, antes)
     return false if perfil['name'].blank?
 
-    automaticos = [perfil['username'], antes['social_instagram_user_name'], antes.dig('social_profiles', 'instagram'),
-                   "Unknown (IG: #{@contact_inbox.source_id})"]
+    automaticos = [perfil['username'], antes['social_instagram_user_name'], "Unknown (IG: #{@contact_inbox.source_id})"]
     @contact.name.blank? || automaticos.include?(@contact.name)
   end
 end

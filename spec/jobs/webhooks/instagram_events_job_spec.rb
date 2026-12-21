@@ -344,8 +344,12 @@ describe Webhooks::InstagramEventsJob do
 
       it 'does not enqueue another profile read for a contact just created from it' do
         dm_event = build(:instagram_message_create_event).with_indifferent_access
+        second = dm_event.deep_dup
+        second[:entry][0][:messaging][0][:message][:mid] = 'message-id-2'
 
-        expect { instagram_webhook.perform_now(dm_event[:entry]) }.not_to have_enqueued_job(Instagram::PerfilDaPessoaJob)
+        expect { [dm_event, second].each { |event| instagram_webhook.perform_now(event[:entry]) } }
+          .not_to have_enqueued_job(Instagram::PerfilDaPessoaJob)
+        expect(instagram_inbox.messages.count).to eq 2
       end
 
       it 'handle instagram unsend message event' do
