@@ -12,7 +12,7 @@ class Autonomia::Agents::Tools::Native::SeguroGarantia::CasoParaAEquipe
   CASOS = %w[aditivo adiantamento manutencao adicional_por_preco_baixo judicial_civel judicial_fiscal execucao_trabalhista consorcio
              imovel_na_planta contrato_em_andamento outra].freeze
   # Um PDF que a leitura chamou de `outro` não conta: pode ser a procuração. A decisão lida como outro vem em `documentos_vistos`.
-  JUDICIAL = %w[decisao processo_trabalhista].freeze
+  JUDICIAL = %w[decisao processo_trabalhista processo certidao_de_divida_ativa auto_de_infracao].freeze
   # Os papéis de cada caso, na ordem em que o agente pede: o nome do que falta e os tipos de documento que o resolvem. No aditivo, o
   # aditivo sozinho não basta: a apólice refeita sem o número do contrato original volta (estudo das conversas, camada 5).
   PAPEIS = {
@@ -36,7 +36,8 @@ class Autonomia::Agents::Tools::Native::SeguroGarantia::CasoParaAEquipe
   QUEM_FALA = %w[empresa corretor contador advogado outro].freeze
   # O número que cada tipo de documento traz, quando a leitura não disse de quê.
   NUMERO_DO_TIPO = { 'edital' => 'licitacao', 'termo_de_referencia' => 'licitacao', 'contrato' => 'contrato', 'aditivo' => 'aditivo',
-                     'apolice' => 'apolice_anterior', 'processo_trabalhista' => 'processo', 'decisao' => 'processo',
+                     'apolice' => 'apolice_anterior', 'processo_trabalhista' => 'processo', 'processo' => 'processo', 'decisao' => 'processo',
+                     'certidao_de_divida_ativa' => 'outro', 'auto_de_infracao' => 'outro',
                      'pedido_de_compra' => 'pedido_de_compra', 'oficio' => 'oficio' }.freeze
   NUMEROS = (Edital::Formato::NUMEROS + %w[apolice_anterior pedido_de_compra oficio]).freeze
   # As partes (#3998): [nome, documento] do que o cliente disse e [nome, documento] do que a leitura trouxe.

@@ -34,8 +34,8 @@ class Autonomia::Agents::Tools::Native::SeguroGarantia::Edital::Conferencia
   SEM_SEGURO = 'O documento não aceita seguro garantia para %<garantias>s: só outra forma, como fiança bancária ou caução. Diga isso ao ' \
                'cliente em uma frase, com a página, não cote essa garantia e passe para a equipe.'.freeze
   NOMES = { 'participar_da_licitacao' => 'a garantia da licitação', 'assinar_o_contrato' => 'a garantia do contrato',
-            'adiantamento' => 'a garantia do adiantamento', 'adicional_por_preco_baixo' => 'a garantia adicional',
-            'manutencao' => 'a garantia de manutenção', 'recurso_trabalhista' => 'o depósito do recurso', 'outra' => 'uma das garantias' }.freeze
+            'adiantamento' => 'a garantia do adiantamento', 'adicional_por_preco_baixo' => 'a garantia adicional', 'outra' => 'uma das garantias',
+            'manutencao' => 'a de manutenção', 'recurso_trabalhista' => 'o depósito do recurso', 'processo_judicial' => 'a do processo' }.freeze
   A_CONFIRMAR = 'A garantia com conferido false não foi achada palavra por palavra no texto: confirme o valor e o prazo com o cliente.'.freeze
   DIVERGE = 'O documento traz mais de uma informação, e o cliente precisa dizer qual vale: %<campos>s. Ele não sabe: siga a 4.4 da instrução.'.freeze
   MAIS_LOTES = 'A licitação tem %<total>d lotes e aqui estão os dez primeiros: pergunte de quais ele vai participar e o valor do que faltar.'.freeze
@@ -207,10 +207,13 @@ class Autonomia::Agents::Tools::Native::SeguroGarantia::Edital::Conferencia
     garantias = lido['garantias']
     avisos = []
     avisos << INCOMPLETA if @incompleta
-    avisos << SEM_GARANTIA if garantias.empty? && !@incompleta
+    avisos << SEM_GARANTIA if sem_exigencia?(lido)
     avisos << A_CONFIRMAR if garantias.reject { |item| sem_seguro?(item) }.any? { |item| !item['conferido'] }
     [*sem_seguro(garantias), *avisos, *das_partes].join(' ').presence
   end
+
+  # A peça de processo não exige garantia: quem pede é a empresa, para tirar a penhora ou não depositar (#4021).
+  def sem_exigencia?(lido) = lido['garantias'].empty? && !@incompleta && Formato::DE_PROCESSO.exclude?(lido['tipo'])
 
   # A que não se cota não tem valor a confirmar com o cliente.
   def sem_seguro?(item)

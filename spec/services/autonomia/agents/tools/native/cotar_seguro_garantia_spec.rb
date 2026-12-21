@@ -186,7 +186,8 @@ RSpec.describe Autonomia::Agents::Tools::Native::CotarSeguroGarantia do
     it 'campos novos ausentes não mudam a chave do pedido feita antes deles' do
       canonico = Autonomia::Agents::Tools::Native::SeguroGarantia::PedidoDeGarantia.new(licitacao).canonico
 
-      expect(canonico.keys).not_to include('cobertura_de_multas', 'exigencia_a_conferir', 'supostos', 'numero_anterior')
+      expect(canonico.keys).not_to include('cobertura_de_multas', 'exigencia_a_conferir', 'supostos', 'numero_anterior', 'acao', 'acrescimo',
+                                           'cda', 'tributo', 'auto_de_infracao')
     end
 
     it 'na licitação, outro número é outro edital: a minuta de antes continua valendo', :aggregate_failures do
@@ -314,6 +315,140 @@ RSpec.describe Autonomia::Agents::Tools::Native::CotarSeguroGarantia do
       expect(corpo['RiskAnalysis'].pluck('answer')).to eq(['10000.0', '1', '30', '2026-12-20T03:00:00.000Z', '1'])
       expect(saida).to include('emissao' => 'precisa_da_equipe', 'termina_em' => '20/12/2029')
       expect(cotacoes.sole.cotacao.to_json).not_to include(AkadGarantia::CPF, 'Fulana')
+    end
+
+    # #4021: as quatro judiciais e o adiantamento, com os corpos conferidos na homologação da Akad em 21/12/2026.
+    it 'cível: vale 2 anos, a outra parte vai no processo, e a Akad recebe o acréscimo de 30% à parte', :aggregate_failures do
+      pedidos = stub_akad
+
+      saida = cotar(judicial('civel'))
+
+      corpo = nil
+      expect(pedidos[:cotacao].with { |pedido| corpo = JSON.parse(pedido.body) }).to have_been_requested.once
+      expect(corpo).to include('OperationCode' => 'PROTECTOR_CIVEL', 'ContractData' => nil)
+      expect(corpo['PolicyData']).to include('ContractName' => '5001234-56.2026.4.03.6100', 'OtherPart' => 'CONSTRUTORA EXEMPLO LTDA',
+                                             'Claimant' => nil, 'ActiveDebtCertificate' => nil)
+      expect(corpo['RiskAnalysis'].pluck('answer'))
+        .to eq(['20000.0', '1', '30', '2026-12-20T03:00:00.000Z', '2028-12-20T03:00:00.000Z', '2026-12-20T03:00:00.000Z'])
+      expect(saida).to include('termina_em' => '20/12/2028')
+      expect(saida).not_to have_key('emissao')
+    end
+
+    it 'execução fiscal: sempre 5 anos, a CDA, o tributo e a vara no processo, e o acréscimo que a decisão manda', :aggregate_failures do
+      pedidos = stub_akad
+
+      saida = cotar(judicial('execucao_fiscal', anos: 3, acrescimo: 20))
+
+      corpo = nil
+      expect(pedidos[:cotacao].with { |pedido| corpo = JSON.parse(pedido.body) }).to have_been_requested.once
+      expect(corpo['OperationCode']).to eq('PROTECTOR_EXECUCAO_FISCAL')
+      expect(corpo['PolicyData']).to include('Claimant' => '1ª Vara de Execuções Fiscais de São Paulo', 'TaxInDiscussion' => 'IPI',
+                                             'ActiveDebtCertificate' => '80.2.26.000123-45', 'OtherPart' => nil, 'ViolationNotice' => nil)
+      expect(corpo['RiskAnalysis'].pluck('answer').values_at(1, 2, 4)).to eq(['1', '20', '2031-12-20T03:00:00.000Z'])
+      expect(saida).to include('termina_em' => '20/12/2031')
+    end
+
+    it 'fiscal antecipatória: o auto de infração vai no processo, sem vara', :aggregate_failures do
+      pedidos = stub_akad
+
+      cotar(judicial('fiscal_antecipatoria', acao: 'anulatoria'))
+
+      corpo = nil
+      expect(pedidos[:cotacao].with { |pedido| corpo = JSON.parse(pedido.body) }).to have_been_requested.once
+      expect(corpo['OperationCode']).to eq('PROTECTOR_FISCAL_ANTECIPATORIA')
+      expect(corpo['PolicyData']).to include('ViolationNotice' => '0815600-2026-00123', 'TaxInDiscussion' => 'IPI', 'Claimant' => nil,
+                                             'ActiveDebtCertificate' => '80.2.26.000123-45')
+      expect(corpo['RiskAnalysis'].pluck('answer')[1]).to eq('3')
+    end
+
+    it 'trabalhista a favor de uma pessoa: cota com o endereço pelo CEP e avisa que a emissão é com a equipe', :aggregate_failures do
+      endereco = { 'logradouro' => 'Avenida Paulista', 'bairro' => 'Bela Vista', 'cidade' => 'São Paulo', 'uf' => 'SP' }
+      allow(Autonomia::Agents::Tools::Native::SeguroViagem::EnderecoDoCep).to receive(:buscar).and_return(endereco)
+      pedidos = stub_akad
+      pessoa = { documento_de_quem_pede: AkadGarantia::CPF, nome_de_quem_pede: 'Fulana de Teste', cep_de_quem_pede: '01310-100',
+                 numero_de_quem_pede: '10' }
+
+      saida = cotar(judicial('trabalhista', **pessoa))
+
+      corpo = nil
+      expect(pedidos[:cotacao].with { |pedido| corpo = JSON.parse(pedido.body) }).to have_been_requested.once
+      expect(corpo['OperationCode']).to eq('PROTECTOR_TRABALHISTA')
+      expect(corpo['PersonalData']).to include('Identity' => AkadGarantia::CPF, 'ZipCode' => '01310-100')
+      expect(saida).to include('emissao' => 'precisa_da_equipe', 'termina_em' => '20/12/2029')
+      expect(cotacoes.sole.cotacao.to_json).not_to include(AkadGarantia::CPF, 'Fulana')
+    end
+
+    it 'nas fiscais quem recebe é sempre o órgão: um CPF é pedido de novo', :aggregate_failures do
+      stub_akad(ordem: ordem)
+
+      expect(cotar(judicial('execucao_fiscal', documento_de_quem_pede: AkadGarantia::CPF))).to include('documento_de_quem_pede')
+      expect(ordem).to be_empty
+    end
+
+    it 'o acréscimo passa de 30 ou a ação é de outra judicial: pede de novo, sem chamar nada', :aggregate_failures do
+      stub_akad(ordem: ordem)
+
+      expect(cotar(judicial('civel', acrescimo: 35, acao: 'execucao_fiscal'))).to include('acao, acrescimo')
+      expect(cotar(judicial('trabalhista', tribunal: nil))).to include('tribunal')
+      expect(cotar(judicial('execucao_fiscal', cda: ''))).to include('cda')
+      expect(ordem).to be_empty
+    end
+
+    it 'o acréscimo conta no que a empresa tem liberado: 20 mil com 30% não cabem em 25 mil', :aggregate_failures do
+      stub_akad(ordem: ordem, empresas: empresa(grupo: { balance: 25_000.0 }))
+
+      expect(cotar(judicial('civel'))).to eq(described_class::TEXTO_DO_VALOR)
+      expect(ordem).not_to include(:cotacao)
+    end
+
+    # A identidade é a do processo: outro acréscimo é outra cotação da mesma garantia, e só uma pode ser emitida.
+    it 'outra ação ou outro acréscimo é outra cotação, da mesma garantia', :aggregate_failures do
+      pedido = Autonomia::Agents::Tools::Native::SeguroGarantia::PedidoDeGarantia
+      pedidos = [{}, { acao: 'execucao' }, { acrescimo: 10 }].map { |troca| pedido.new(judicial('civel', **troca)) }
+
+      expect(pedidos.map(&:identidade).uniq.size).to eq(1)
+      expect(pedidos.map(&:canonico).uniq.size).to eq(3)
+    end
+
+    it 'a cotação com outro acréscimo toma o lugar da anterior', :aggregate_failures do
+      stub_akad
+
+      cotar(judicial('civel'))
+      cotar(judicial('civel', acrescimo: 20))
+
+      expect(cotacoes.count).to eq(2)
+      expect(cotacoes.pluck(:chave_da_garantia).uniq.size).to eq(1)
+    end
+
+    it 'fiscal antecipatória: o auto e a CDA vão quando ele tem, e nenhum dos dois é exigido', :aggregate_failures do
+      pedidos = stub_akad
+
+      cotar(judicial('fiscal_antecipatoria', auto_de_infracao: nil, cda: nil))
+
+      corpo = nil
+      expect(pedidos[:cotacao].with { |pedido| corpo = JSON.parse(pedido.body) }).to have_been_requested.once
+      expect(corpo['PolicyData']).to include('ViolationNotice' => nil, 'ActiveDebtCertificate' => nil, 'TaxInDiscussion' => 'IPI')
+    end
+
+    it 'o adiantamento de contrato que começou há meses vai para a equipe, como o executante' do
+      stub_akad
+
+      expect(cotar(adiantamento(inicio: '2026-09-01', fim: '2027-06-20'))).to start_with('O contrato começou em 01/09/2026')
+    end
+
+    it 'adiantamento: vai com o contrato, e o teto de 30% é nosso, porque a Akad não o confere', :aggregate_failures do
+      pedidos = stub_akad(ordem: ordem)
+
+      expect(cotar(adiantamento(valor_da_garantia: 72_001))).to eq(described_class::TEXTO_DO_TETO)
+      expect(ordem).to be_empty
+
+      cotar(adiantamento)
+      corpo = nil
+      expect(pedidos[:cotacao].with { |pedido| corpo = JSON.parse(pedido.body) }).to have_been_requested.once
+      expect(corpo).to include('OperationCode' => 'PROTECTOR_ADIANTAMENTO_PAGAMENTO')
+      expect(corpo['ContractData']).to include('Value' => 240_000.0, 'Identification' => 'Contrato 045/2026')
+      expect(corpo['RiskAnalysis'].pluck('answer'))
+        .to eq(['12000.0', '1', '2026-12-20T03:00:00.000Z', '2027-06-20T03:00:00.000Z'])
     end
 
     it 'licitação por menos de 90 dias sai com 90, e o agente fica sabendo' do

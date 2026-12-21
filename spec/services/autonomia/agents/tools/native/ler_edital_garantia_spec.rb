@@ -145,6 +145,20 @@ RSpec.describe Autonomia::Agents::Tools::Native::LerEditalGarantia do
       expect(ler).to include('garantias' => [], 'observacao' => described_class::Edital::Conferencia::SEM_GARANTIA)
     end
 
+    # #4021: a CDA não pede garantia; quem pede é a empresa, para tirar a penhora. Os dados do processo vão com os nomes da cotação.
+    it 'a peça de processo sem exigência de garantia não vira "não pede garantia", e os dados do processo chegam', :aggregate_failures do
+      processo = { 'tipo' => 'certidao_de_divida_ativa', 'quem_pede' => 'União', 'numero_do_documento' => '5001234-56.2026.4.03.6100',
+                   'cda' => '80.2.26.000123-45', 'tributo' => 'IPI', 'acao' => 'execucao_fiscal', 'tribunal' => '1ª Vara de Execuções Fiscais',
+                   'acrescimo' => 30, 'garantias' => [], 'lotes' => [] }
+      modelo_le(processo)
+      cliente_manda(pdf("Certidão de Dívida Ativa 80.2.26.000123-45. #{capa}"), nome: 'cda.pdf')
+
+      resposta = ler
+
+      expect(resposta).not_to have_key('observacao')
+      expect(resposta).to include('cda' => '80.2.26.000123-45', 'tributo' => 'IPI', 'acao' => 'execucao_fiscal', 'acrescimo' => 30)
+    end
+
     it 'em lotes, a conta vai em cada lote, arredondada para cima', :aggregate_failures do
       modelo_le(lido.merge('lotes' => [{ 'nome' => 'Lote 1', 'valor' => 333.33 }, { 'nome' => 'Lote 2', 'valor' => nil }]))
       cliente_manda(pdf(capa, frase))

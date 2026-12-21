@@ -58,7 +58,7 @@ class Autonomia::Agents::Tools::Native::CotarSeguroGarantia < Autonomia::Agents:
     end
 
     def args_registraveis
-      %w[modalidade tipo_de_contrato cobertura_trabalhista recurso anos]
+      %w[modalidade tipo_de_contrato cobertura_trabalhista recurso anos acao acrescimo]
     end
 
     def params
@@ -85,7 +85,7 @@ class Autonomia::Agents::Tools::Native::CotarSeguroGarantia < Autonomia::Agents:
 
   # A garantia de um contrato que já começou há meses (#3991).
   def contrato_ja_comecou?
-    pedido_da_garantia.modalidade == 'executante' &&
+    SeguroGarantia::PedidoDeGarantia::DE_CONTRATO.include?(pedido_da_garantia.modalidade) &&
       garantia['inicio'] < Date.current - SeguroGarantia::PedidoDeGarantia::DIAS_DE_CONTRATO_COMECADO
   end
 

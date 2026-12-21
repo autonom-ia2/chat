@@ -39,9 +39,10 @@ class Autonomia::Agents::Tools::Native::MontarCasoGarantia < Autonomia::Agents::
 
   PARAMETROS = [
     { 'name' => 'caso', 'type' => 'string', 'required' => true, 'enum' => Caso::CASOS,
-      'description' => 'Que garantia é. judicial_civel e judicial_fiscal: a garantia num processo cível ou fiscal; execucao_trabalhista: ' \
-                       'a da execução na Justiça do Trabalho (o recurso trabalhista você cota). contrato_em_andamento: a do contrato que ' \
-                       'começou há mais de dois meses, quando a leitura ou a cotação avisam. outra: nenhuma das anteriores.' },
+      'description' => 'Que garantia é. judicial_civel, judicial_fiscal e execucao_trabalhista: só a garantia num processo que ' \
+                       'cotar_seguro_garantia não aceita (a ação não está na lista dela, ou o acréscimo passa de 30%). adiantamento: só ' \
+                       'quando a cotação manda para a equipe. contrato_em_andamento: a do contrato que começou há mais de dois meses, ' \
+                       'quando a leitura ou a cotação avisam. outra: nenhuma das anteriores.' },
     { 'name' => 'quem_fala', 'type' => 'string', 'required' => false, 'enum' => Caso::QUEM_FALA,
       'description' => 'Quem está na conversa: a própria empresa, ou quem cuida dela.' },
     { 'name' => 'empresa', 'type' => 'string', 'required' => false,
@@ -103,8 +104,8 @@ class Autonomia::Agents::Tools::Native::MontarCasoGarantia < Autonomia::Agents::
     end
 
     def description
-      'Para a garantia que você não cota (aditivo de contrato que já tem garantia, adiantamento, manutenção, adicional, Justiça cível, ' \
-        'fiscal ou execução trabalhista, consórcio, imóvel na planta, contrato que começou há mais de dois meses ou outra): diz o ' \
+      'Para a garantia que você não cota (aditivo de contrato que já tem garantia, manutenção, adicional, consórcio, imóvel na ' \
+        'planta, contrato que começou há mais de dois meses, processo que cotar_seguro_garantia não aceita, ou outra): diz o ' \
         'próximo dado a pedir, um por vez, e, com o caso completo, deixa para a equipe uma nota com os documentos, os números, as ' \
         'partes, os valores, os prazos e o que falta. Lê sozinha os PDFs e Words que já passaram por ler_edital_garantia. Chame de ' \
         'novo a cada dado ou documento novo.'

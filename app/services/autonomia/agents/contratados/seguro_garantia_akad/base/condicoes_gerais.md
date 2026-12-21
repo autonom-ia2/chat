@@ -1,4 +1,4 @@
-<!-- fonte: texto integral das condições oficiais do Seguro Garantia da Akad, sem reescrita, um bloco por cláusula. Setor público (processo SUSEP 15414.638598/2022-33): https://44663813.fs1.hubspotusercontent-na1.net/hubfs/44663813/Garantia%20-%20Setor%20P%C3%BAblico%20-15414-638598-2022-33%20-%20Geral.pdf ; setor privado: https://44663813.fs1.hubspotusercontent-na1.net/hubfs/44663813/Garantia%20-%20Setor%20Privado%20-%20Geral.pdf . Entram as Condições Gerais dos dois setores, as Condições Especiais das modalidades que o agente vende (Licitante, Construção, Fornecimento e Prestação de Serviços no setor público e no privado, Substituição a Depósito Recursal) e as coberturas adicionais das Condições Particulares. Em dúvida, vale o texto anexado à minuta e à apólice da empresa. Baixado e conferido em 18/12/2026. -->
+<!-- fonte: texto integral das condições oficiais do Seguro Garantia da Akad, sem reescrita, um bloco por cláusula. Setor público (processo SUSEP 15414.638598/2022-33): https://44663813.fs1.hubspotusercontent-na1.net/hubfs/44663813/Garantia%20-%20Setor%20P%C3%BAblico%20-15414-638598-2022-33%20-%20Geral.pdf ; setor privado: https://44663813.fs1.hubspotusercontent-na1.net/hubfs/44663813/Garantia%20-%20Setor%20Privado%20-%20Geral.pdf . Entram as Condições Gerais dos dois setores, as Condições Especiais das modalidades que o agente vende (Licitante, Construção, Fornecimento e Prestação de Serviços no setor público e no privado, Substituição a Depósito Recursal, Judicial, Execução Trabalhista e Seguro Garantia Judicial Fiscal no setor público, Adiantamento de Pagamentos no público e no privado) e as coberturas adicionais das Condições Particulares. Em dúvida, vale o texto anexado à minuta e à apólice da empresa. Baixado e conferido em 18/12/2026; as judiciais e o adiantamento, em 21/12/2026. Fora do texto, só a nota de revisão que a Akad deixou publicada na cláusula 2.1 do adiantamento do setor público (a pergunta sobre a Lei 8.666), que não é condição. -->
 
 ### Texto da CG: setor público, Condições Gerais, cláusula 1. Objeto (o que a garantia cobre)
 
@@ -1214,6 +1214,664 @@ Fonte: Condições Gerais do Seguro Garantia Setor Público da Akad (processo SU
 
 10.1. Ratificam-se integralmente as disposições das CONDIÇÕES GERAIS que não tenham sido alteradas por estas CONDIÇÕES ESPECIAIS.
 
+### Texto da CG: setor público, garantia judicial cível (Judicial), cláusula 1. Objeto (o que a garantia cobre)
+
+Fonte: Condições Gerais do Seguro Garantia Setor Público da Akad (processo SUSEP 15414.638598/2022-33), Condições Especiais, modalidade Judicial, cláusula 1.
+
+1.1. Esta Apólice destina-se a garantir o Objeto Principal identificado nas suas Especificações, exclusivamente no que se refere ao risco de Inadimplemento da Obrigação Garantida indicada na cláusula 2.2, pelo Tomador.
+
+1.1.1. Obrigação Garantida – “Judicial”. Esta cobertura destina-se exclusivamente a garantir ao Segurado e/ou Beneficiário indicado(s) nas Especificações do seguro, quando houver, até o Valor Máximo da Garantia e nos termos e limites previstos nesta Apólice, Indenização pelos Prejuízos Indenizáveis sofridos em decorrência do não pagamento, pelo Tomador, (i) de valores impostos por força de decisão judicial transitada em julgado, OU (ii) de valores acordados entre Segurado e Tomador, na forma e no prazo pactuados, nos autos do Objeto Principal.
+
+Os valores devidos pelo Tomador, por força de decisão judicial transitada em julgado ou acordo judicial, passíveis de garantia, nos termos da cláusula 1.1.1, itens (i) e (ii), referem-se ao valor de eventual condenação imposta e/ou custas judiciais e/ou honorários de sucumbência e/ou multas processuais e/ou correção e/ou juros, quando houver.
+
+No caso do item (ii), o Tomador se compromete a obter ciência e anuência prévia da Seguradora em caso de celebração de acordo com o Segurado.
+
+### Texto da CG: setor público, garantia judicial cível (Judicial), cláusula 2. Definições (o que significa cada palavra do contrato)
+
+Fonte: Condições Gerais do Seguro Garantia Setor Público da Akad (processo SUSEP 15414.638598/2022-33), Condições Especiais, modalidade Judicial, cláusula 2.
+
+2.1. A presente apólice, de RISCOS DECLARADOS, assegura, de forma exclusiva, o cumprimento das obrigações diretas do Tomador perante o Segurado, de acordo com a Obrigação Garantida e a modalidade de seguro garantia indicada nas suas Condições e respectivas Especificações, não se admitindo interpretação extensiva, nos termos da legislação aplicável.
+
+2.2. Definem-se, para efeito desta MODALIDADE:
+
+I. SEGURADO: potencial credor de obrigação pecuniária “sub judice”; TOMADOR: potencial devedor que deve prestar garantia em controvérsia submetida à decisão do Poder Judiciário.
+
+RISCOS DECLARADOS: itens expressamente descritos nas Condições e Especificações e da Apólice, que RESTRINGEM a cobertura securitária. A responsabilidade da Seguradora está restrita aos Riscos Declarados expressamente relacionados na Apólice.
+
+SEGURO GARANTIA JUDICIAL: seguro que tem por objetivo garantir legítimo interesse econômico do Segurado e/ou Beneficiário, caso, (i) após trânsito em julgado da decisão judicial e respectiva intimação do devedor principal para pagamento dos valores devidos, o Tomador não o realize, ou (ii) após a celebração de acordo entre Segurado e Tomador, o Tomador não proceda ao pagamento na forma pactuada, de acordo com os termos e os limites estabelecidos nas Especificações e Condições da Apólice.
+
+### Texto da CG: setor público, garantia judicial cível (Judicial), cláusula 3. Vigência (até quando a apólice vale)
+
+Fonte: Condições Gerais do Seguro Garantia Setor Público da Akad (processo SUSEP 15414.638598/2022-33), Condições Especiais, modalidade Judicial, cláusula 3.
+
+3.1. A vigência da APÓLICE será igual ao prazo estabelecido na mesma, porém será compulsoriamente renovada enquanto perdurar o risco, mantendo-se a garantia plenamente hígida por toda a duração do processo judicial.
+
+### Texto da CG: setor público, garantia judicial cível (Judicial), cláusula 4. Renovação (como a apólice é renovada enquanto o processo durar)
+
+Fonte: Condições Gerais do Seguro Garantia Setor Público da Akad (processo SUSEP 15414.638598/2022-33), Condições Especiais, modalidade Judicial, cláusula 4.
+
+4.1. A renovação da APÓLICE deverá ser solicitada pelo TOMADOR, até 60 (sessenta) dias antes do fim de vigência da APÓLICE.
+
+4.1.1. O TOMADOR poderá não solicitar a renovação somente se comprovar não haver mais risco a ser coberto pela APÓLICE ou se apresentada nova garantia.
+
+4.2. A SEGURADORA somente poderá se manifestar pela não renovação com base em fatos que comprovem não haver mais risco a ser coberto pela APÓLICE ou quando comprovada perda de direito do SEGURADO.
+
+4.3. A SEGURADORA, independentemente da existência de pedido de renovação, comunicará ao SEGURADO e ao TOMADOR, mediante aviso prévio de, no mínimo, 90 (noventa) dias que antecedam o final de vigência da APÓLICE, se ocorrerá ou não a sua renovação, respeitado os termos do item 4.2., bem como se houve ou não solicitação de renovação.
+
+### Texto da CG: setor público, garantia judicial cível (Judicial), cláusula 5. Atualização Monetária do Limite Máximo de Garantia (correção do valor da garantia)
+
+Fonte: Condições Gerais do Seguro Garantia Setor Público da Akad (processo SUSEP 15414.638598/2022-33), Condições Especiais, modalidade Judicial, cláusula 5.
+
+5.1. O Limite Máximo de Garantia previsto no FRONTISPÍCIO da APÓLICE será atualizado de acordo com o índice aplicável ao débito fiscal inscrito em dívida ativa ou outro índice que legalmente o substituir.
+
+5.2. Caberá ao TOMADOR apresentar anualmente o valor atualizado do débito garantido, para fins de emissão do ENDOSSO de atualização do Limite Máximo de Garantia. Caso o TOMADOR não cumpra com esta obrigação, a SEGURADORA emitirá ENDOSSO de atualização compulsória do valor do Limite Máximo de Garantia da APÓLICE, devendo o TOMADOR em qualquer caso pagar o PRÊMIO adicional respectivo.
+
+### Texto da CG: setor público, garantia judicial cível (Judicial), cláusula 6. Reclamação e Caracterização do Sinistro (como o juízo aciona a garantia) (parte 1 de 2)
+
+Fonte: Condições Gerais do Seguro Garantia Setor Público da Akad (processo SUSEP 15414.638598/2022-33), Condições Especiais, modalidade Judicial, cláusula 6.
+
+6.1. RECLAMAÇÃO: após o trânsito em julgado de decisão condenatória do TOMADOR ou homologação de acordo judicial entre as partes, bem como após o inadimplemento pelo TOMADOR dos valores da condenação/acordo, a reclamação do SINISTRO poderá ser formalizada por meio de intimação judicial da SEGURADORA.
+
+6.1.1. A RECLAMAÇÃO DO SINISTRO restará caracterizada quando da intimação judicial da Seguradora pelo Juízo para pagamento da dívida executada.
+
+6.1.2. A SEGURADORA poderá requerer a juntada aos autos judiciais de documentos e/ou informações complementares, caso não sejam suficientes os já constantes do processo executivo.
+
+6.3. CARACTERIZAÇÃO: o Sinistro restará caracterizado com o trânsito em julgado da decisão que fixou o débito e com o não pagamento pelo Tomador de valores correspondentes ao Processo Garantido, quando determinado pelo Juízo.
+
+6.4. Para a regulação de Sinistro devem ser apresentados os documentos mínimos abaixo, e documentos e informações adicionais que contenham os elementos necessários:
+
+6.5. Elementos necessários
+
+(a) Identificação do fato ocorrido;
+
+(b) Identificação do Segurado;
+
+(c) Identificação do causador do dano e comprovante de relação com o Segurado;
+
+(d) Identificação dos terceiros prejudicados;
+
+(e) Relação dos terceiros prejudicados com o segurado;
+
+(f) Apuração dos prejuízos sofridos pelo terceiro prejudicado e comprovação dos danos;
+
+(g) Relação entre o fato ocorrido e a conduta do Segurado;
+
+(h) Prejuízos suportados pelo Segurado que guardem relação com o sinistro, em sua defesa ou reembolso dos terceiros prejudicados;
+
+(i) Identificação e informações de reclamação contra o Segurado em razão do fato ocorrido;
+
+(j) Relação entre o fato ocorrido e os prejuízos.
+
+6.5.1. Documentos mínimos:
+
+a) Cópia da sentença e/ou decisão judicial que reconheça a obrigação.
+
+b)Certidão de trânsito em julgado.
+
+c) Comprovação de que o Reclamante exerceu funções vinculadas ao Contrato durante a vigência do seguro (ex.: registro de obra, ficha funcional, ordens de serviço, folhas de ponto, etc.).
+
+d) Comprovação da responsabilidade subsidiária do Segurado pelas verbas trabalhistas e/ou previdenciárias inadimplidas pelo Tomador.
+
+e) Demonstração/detalhamento dos valores devidos (memória de cálculo, planilhas, demonstrativos).
+
+f) Homologação judicial dos valores de verbas trabalhistas/previdenciárias, incluindo acordo homologado quando houver.
+
+g) Guias de recolhimento do FGTS dos empregados vinculados ao Contrato.
+
+I h) Guias de recolhimento do INSS dos empregados vinculados ao Contrato.O trânsito em julgado da decisão que determina o pagamento da Obrigação Garantida; e,
+
+II A intimação prévia do Tomador para pagamento do valor total e atualizado devido ao Segurado e/ou Beneficiário, esse último, quando houver, e comprovação do respectivo descumprimento; e,
+
+III A intimação prévia de eventual devedor solidário, se houver, para pagamento do valor total e atualizado devido ao Segurado e/ou Beneficiário, esse último, quando houver, e comprovação do respectivo descumprimento; e,
+
+### Texto da CG: setor público, garantia judicial cível (Judicial), cláusula 6. Reclamação e Caracterização do Sinistro (como o juízo aciona a garantia) (parte 2 de 2)
+
+Fonte: Condições Gerais do Seguro Garantia Setor Público da Akad (processo SUSEP 15414.638598/2022-33), Condições Especiais, modalidade Judicial, cláusula 6.
+
+IV Tentativa prévia de bloqueio e penhora de bens do Tomador e de eventual devedor solidário, se houver, por meio dos sistemas SISBAJUD e RENAJUD, dentre outros disponíveis, e comprovação do respectivo resultado.
+
+6.5.2. Em caso de descumprimento do acordo formalizado entre o Segurado e/ou Beneficiário e o Tomador:
+
+I A homologação judicial do acordo celebrado; e,
+
+II Na hipótese de requerimento de acionamento da Apólice pelo Segurado e/ou Beneficiário em virtude do inadimplemento das condições acordadas, a intimação prévia do Tomador para eventual comprovação do cumprimento do acordo.
+
+6.5.3. Documentos mínimos:
+
+I. Cópia da ordem judicial líquida e exigível dirigida à Seguradora, acompanhada da memória de cálculo atualizada e certidão de sua vinculação aos autos do processo.”
+
+6.6. O processo de regulação somente seguirá para análise após o recebimento de todos os elementos mínimos indicados nas coberturas contratadas, que deverão ser submetidos pelo Segurado à seguradora, no prazo de até 15 dias.
+
+6.7. Caso ao final do prazo indicado no item acima não tenham sido entregues todos os elementos solicitados, a indenização será negada e o procedimento de análise será encerrado, sendo possibilitado ao interessado efetuar novamente a comunicação do evento, para abertura de novo procedimento de análise junto à seguradora.
+
+6.8. O não envio dos elementos necessários listados no prazo acima indicado ou o seu envio parcial implicam encerramento do procedimento de análise e recusa automática da cobertura.
+
+6.9. Sempre que os elementos, documentos e informações disponibilizados para a Seguradora, pelo Segurado e/ou Beneficiário, juntamente com o aviso de sinistro não trouxerem os elementos necessários e documentos mínimos previstos nas condições contratuais para a regulação de sinistro, a Seguradora poderá solicitar documentos complementares ao interessado, desde que a solicitação esteja fundamentada e devidamente justificada, e seja feita dentro do prazo estabelecido no item acima, e que lhe seja possível produzi-los, por uma única vez, se a importância segurada não exceder o correspondente a 500 (quinhentas) vezes o salário mínimo vigente, ou por duas vezes, nas demais hipóteses.
+
+6.10. Solicitados documentos complementares, o prazo estabelecido no item acima será suspenso, recomeçando a correr no primeiro dia útil subsequente àquele em que for atendida a solicitação.
+
+6.11. Caso ao final do prazo de 15 dias não tenham sido entregues todos os elementos solicitados, a indenização será negada e o procedimento de análise será encerrado, sendo possibilitado ao interessado efetuar novamente a comunicação do evento, para abertura de novo procedimento de análise junto à Seguradora.
+
+6.12. O não envio dos elementos necessários listados no prazo acima indicado ou o seu envio parcial implicam encerramento do procedimento de análise e recusa automática da cobertura.
+
+### Texto da CG: setor público, garantia judicial cível (Judicial), cláusula 7. Indenização (como e quanto a seguradora paga)
+
+Fonte: Condições Gerais do Seguro Garantia Setor Público da Akad (processo SUSEP 15414.638598/2022-33), Condições Especiais, modalidade Judicial, cláusula 7.
+
+7.1. Caracterizado o SINISTRO, a INDENIZAÇÃO será realizada mediante simples intimação judicial, devendo a SEGURADORA efetuar o pagamento dos valores cobertos pela APÓLICE até o Limite Máximo de Garantia dentro do prazo determinado pelo juízo ou estabelecido por lei, respeitado, em qualquer caso, o prazo previsto no item 11.2.1 das Condições Gerais.
+
+7.2. Esta garantia não poderá ser acionada para conversão em depósito judicial antes da caracterização do SINISTRO nos termos desta APÓLICE, uma vez que o SEGURO GARANTIA judicial se equipara a dinheiro conforme art. 835, § 2º do Código de Processo Civil.
+
+7.3. O não pagamento da INDENIZAÇÃO no prazo indicado pelo juízo implicará a incidência de juros moratórios (equivalentes à taxa vigente aplicável para débitos tributários federais), correção monetária com base no índice aplicável ao débito garantido contados do primeiro dia posterior ao término do prazo, multa de 2% e responsabilidade por perdas e danos desde a data em que a indenização ou o capital segurado deveriam ter sido pagos
+
+7.4. Todos os créditos e valores do TOMADOR existentes no processo judicial serão utilizados na amortização do valor a ser indenizado. Caso a INDENIZAÇÃO já tenha sido realizada quando apurado eventual valor de crédito do TOMADOR, o SEGURADO deverá devolver à SEGURADORA qualquer valor recebido em excesso, corrigido monetariamente com base no índice previsto no termo de quitação.
+
+### Texto da CG: setor público, garantia judicial cível (Judicial), cláusula 8. Riscos excluídos (o que não é coberto)
+
+Fonte: Condições Gerais do Seguro Garantia Setor Público da Akad (processo SUSEP 15414.638598/2022-33), Condições Especiais, modalidade Judicial, cláusula 8.
+
+8.1. Esta APÓLICE não oferece cobertura para pagamentos indenizatórios a título de pensão alimentícia de qualquer natureza, ou ainda, a qualquer tipo de INDENIZAÇÃO que exceda o período de vigência desta APÓLICE.
+
+### Texto da CG: setor público, garantia judicial cível (Judicial), cláusula 9. Controvérsias (divergência entre segurado e seguradora)
+
+Fonte: Condições Gerais do Seguro Garantia Setor Público da Akad (processo SUSEP 15414.638598/2022-33), Condições Especiais, modalidade Judicial, cláusula 9.
+
+9.1. Altera-se o disposto na cláusula 21 das CONDIÇÕES GERAIS desta APÓLICE, sendo que quaisquer controvérsias decorrentes da aplicação das CONDIÇÕES GERAIS, ESPECIAIS e PARTICULARES da APÓLICE deverão ser resolvidas em âmbito judicial.
+
+### Texto da CG: setor público, garantia judicial cível (Judicial), cláusula 10. Ratificação (o resto das condições continua valendo)
+
+Fonte: Condições Gerais do Seguro Garantia Setor Público da Akad (processo SUSEP 15414.638598/2022-33), Condições Especiais, modalidade Judicial, cláusula 10.
+
+10.1. Ratificam-se integralmente as disposições das CONDIÇÕES GERAIS que não tenham sido alteradas pela presente CONDIÇÕES ESPECIAIS e não sejam conflitantes com a LEGISLAÇÃO ESPECÍFICA.
+
+### Texto da CG: setor público, garantia judicial trabalhista (Execução Trabalhista), cláusula 1. Objeto (o que a garantia cobre)
+
+Fonte: Condições Gerais do Seguro Garantia Setor Público da Akad (processo SUSEP 15414.638598/2022-33), Condições Especiais, modalidade Execução Trabalhista, cláusula 1.
+
+1.1. Este contrato de seguro garante o pagamento de valores que o TOMADOR necessite realizar no trâmite de processos judiciais.
+
+1.2. A cobertura desta APÓLICE, limitada ao VALOR DA GARANTIA, somente terá efeito depois de transitada em julgado a decisão ou acordo judicial, cujo valor da condenação ou da quantia acordada não haja sido pago pelo TOMADOR.
+
+### Texto da CG: setor público, garantia judicial trabalhista (Execução Trabalhista), cláusula 2. Definições (o que significa cada palavra do contrato)
+
+Fonte: Condições Gerais do Seguro Garantia Setor Público da Akad (processo SUSEP 15414.638598/2022-33), Condições Especiais, modalidade Execução Trabalhista, cláusula 2.
+
+2.1. Para melhor compreensão deste SEGURO GARANTIA, nas CONDIÇÕES GERAIS desta APÓLICE onde consta a expressão “OBJETO PRINCIPAL”, deve-se entender como “AÇÃO JUDICIAL”.
+
+2.2. Definem-se, para efeito desta APÓLICE, além das definições já tratadas na cláusula 2 das CONDIÇÔES GERAIS:
+
+I. EXPECTATIVA DE SINISTRO: verificação pelo SEGURADO da possibilidade de ocorrência de SINISTRO;
+
+II. Segurado: o Reclamante ou o Exequente;
+
+III. SEGURO GARANTIA JUDICIAL PARA GARANTIA DE EXECUÇÃO: MODALIDADE destinada a garantir o juízo da execução, assegurando o pagamento das condenações trabalhistas;
+
+IV. SINISTRO: o inadimplemento das OBRIGAÇÕES GARANTIDAS ou a determinação judicial para recolhimento dos valores correspondentes à APÓLICE;
+
+V. TOMADOR: devedor de obrigações trabalhistas que deve prestar garantia no processo judicial;
+
+VI. CLT: Consolidação das Leis Trabalhistas;
+
+### Texto da CG: setor público, garantia judicial trabalhista (Execução Trabalhista), cláusula 3. Coberturas (o que a garantia cobre)
+
+Fonte: Condições Gerais do Seguro Garantia Setor Público da Akad (processo SUSEP 15414.638598/2022-33), Condições Especiais, modalidade Execução Trabalhista, cláusula 3.
+
+3.3. Este SEGURO GARANTIA JUDICIAL PARA EXECUÇÃO TRABALHISTA visa garantir o pagamento de débitos reconhecidos em decisões proferidas por órgãos da Justiça do Trabalho, nos termos da legislação vigente.
+
+3.4. A cobertura desta APÓLICE, respeitando-se o VALOR DA GARANTIA estabelecido em seu FRONTISPÍCIO, somente terá efeito depois de transitada em julgado a decisão ou acordo judicial, cujo valor da condenação ou da quantia acordada não haja sido paga pelo TOMADOR.
+
+3.2.1. A cobertura desta APÓLICE poderá ter efeito sobre os valores incontroversos da execução antes do trânsito em julgado da decisão condenatória, se assim determinado pelo juízo.
+
+### Texto da CG: setor público, garantia judicial trabalhista (Execução Trabalhista), cláusula 4. Valor da Garantia (quanto a apólice garante)
+
+Fonte: Condições Gerais do Seguro Garantia Setor Público da Akad (processo SUSEP 15414.638598/2022-33), Condições Especiais, modalidade Execução Trabalhista, cláusula 4.
+
+4.1. O VALOR DA GARANTIA desta APÓLICE deve ser entendido como o valor máximo nominal por ela garantido.
+
+4.2. O VALOR DA GARANTIA inclui o montante integral das obrigações da condenação e/ou execução trabalhista, impostas ao TOMADOR perante o excelentíssimo Juízo, incluídos os encargos e os acréscimos legais, inclusive honorários advocatícios, assistenciais e periciais, devidamente atualizado pelos índices legais aplicáveis aos débitos trabalhistas na data da realização do depósito, acrescido de, 30%. Fica revogado o índice de atualização previsto no item 13.2.1 das CONDIÇÕES GERAIS da APÓLICE.
+
+4.3. Quando incidirem alterações sobre o valor garantido do processo, O VALOR DA GARANTIA deverá acompanhar tais modificações, devendo a SEGURADORA, independente de solicitação do SEGURADO ou do TOMADOR, emitir o respectivo ENDOSSO, pelo qual incidirá cobrança de PRÊMIO adicional.
+
+### Texto da CG: setor público, garantia judicial trabalhista (Execução Trabalhista), cláusula 5. Expectativa, Caracterização e Indenização de Sinistro (como o juízo aciona a garantia e como a seguradora paga) (parte 1 de 2)
+
+Fonte: Condições Gerais do Seguro Garantia Setor Público da Akad (processo SUSEP 15414.638598/2022-33), Condições Especiais, modalidade Execução Trabalhista, cláusula 5.
+
+5.1. EXPECTATIVA: ocorre quando transitada em julgado ou realizado acordo judicial em que o TOMADOR deverá realizar o pagamento, ficando o SEGURADO dispensado de efetuar notificações relativas à EXPECTATIVA de SINISTRO.
+
+5.2. RECLAMAÇÃO: a EXPECTATIVA de SINISTRO será convertida em RECLAMAÇÃO quando da intimação judicial da SEGURADORA para pagamento do valor executado.
+
+5.2.1. A SEGURADORA poderá requerer a juntada aos autos judiciais de documentos e/ou informações complementares, caso não sejam suficientes os já constantes do processo executivo.
+
+5.3. Fica caracterizada a ocorrência de SINISTRO, gerando a obrigação de pagamento de INDENIZAÇÃO pela SEGURADORA:
+
+I. No SEGURO GARANTIA JUDICIAL PARA EXECUÇÃO TRABALHISTA:
+
+a) com o não pagamento pelo TOMADOR do valor executado, quando determinado pelo juiz;
+
+b) com o não cumprimento da obrigação de, em até 60 (sessenta) dias antes do fim da vigência da APÓLICE, comprovar a renovação do SEGURO GARANTIA ou apresentar nova garantia suficiente e idônea.
+
+5.3.1. A comprovação da renovação da APÓLICE constitui incumbência do TOMADOR, sendo desnecessária a sua intimação para a correspondente regularização.
+
+5.4. A Seguradora, quando intimada pelo Juízo, deverá efetuar o pagamento do valor da dívida executada, devidamente atualizada, no prazo de 15 (quinze) dias contados a partir da data da conclusão do evento disposto no na cláusula 4.3 destas CONDIÇÕES ESPECIAIS.
+
+5.5. Para fins de notificação da SEGURADORA em relação à presente APÓLICE, o excelentíssimo juízo deverá considerar os seguintes dados:
+
+AKAD SEGUROS BRASIL S/A CNPJ: 14.868.712/0001-31 Endereço: Av. das Nações Unidas, nº 12.995, 24º andar, Brooklin Paulista - CEP:04578-911 – São Paulo/SP Telefone: (11) 3056-5530 Em atenção de: Departamento de Sinistros e Departamento de Subscrição Garantia e-mails: aviso.sinistro@akadseguros.com.br e subscricao.garantia@akadseguros.com.br
+
+5.5. Para a regulação de Sinistro devem ser apresentados os documentos mínimos abaixo, e documentos e informações adicionais que contenham os elementos necessários:
+
+5.6. Elementos necessários:
+
+(a) Identificação do fato ocorrido;
+
+(b) Identificação do Segurado;
+
+(c) Identificação do causador do dano e comprovante de relação com o Segurado;
+
+(d) Identificação dos terceiros prejudicados;
+
+(e) Relação dos terceiros prejudicados com o segurado;
+
+(f) Apuração dos prejuízos sofridos pelo terceiro prejudicado e comprovação dos danos;
+
+(g) Relação entre o fato ocorrido e a conduta do Segurado;
+
+(h) Prejuízos suportados pelo Segurado que guardem relação com o sinistro, em sua defesa ou reembolso dos terceiros prejudicados;
+
+(i) Identificação e informações de reclamação contra o Segurado em razão do fato ocorrido;
+
+(j) Relação entre o fato ocorrido e os prejuízos.
+
+Documentos mínimos:
+
+a) Cópia da sentença e/ou decisão judicial que reconheça a obrigação.
+
+### Texto da CG: setor público, garantia judicial trabalhista (Execução Trabalhista), cláusula 5. Expectativa, Caracterização e Indenização de Sinistro (como o juízo aciona a garantia e como a seguradora paga) (parte 2 de 2)
+
+Fonte: Condições Gerais do Seguro Garantia Setor Público da Akad (processo SUSEP 15414.638598/2022-33), Condições Especiais, modalidade Execução Trabalhista, cláusula 5.
+
+b) Certidão de trânsito em julgado.
+
+c) Comprovação de que o Reclamante exerceu funções vinculadas ao Contrato durante a vigência do seguro (ex.: registro de obra, ficha funcional, ordens de serviço, folhas de ponto, etc.).
+
+d) Comprovação da responsabilidade subsidiária do Segurado pelas verbas trabalhistas e/ou previdenciárias inadimplidas pelo Tomador.
+
+e) Demonstração/detalhamento dos valores devidos (memória de cálculo, planilhas, demonstrativos).
+
+f) Homologação judicial dos valores de verbas trabalhistas/previdenciárias, incluindo acordo homologado quando houver.
+
+g) Guias de recolhimento do FGTS dos empregados vinculados ao Contrato.
+
+h) Guias de recolhimento do INSS dos empregados vinculados ao Contrato.
+
+5.7. O processo de regulação somente seguirá para análise após o recebimento de todos os elementos mínimos indicados nas coberturas contratadas, que deverão ser submetidos pelo Segurado à seguradora, no prazo de (15 (quinze) dias.
+
+5.8. Caso ao final do prazo indicado no item acima não tenham sido entregues todos os elementos solicitados, a indenização será negada e o procedimento de análise será encerrado, sendo possibilitado ao interessado efetuar novamente a comunicação do evento, para abertura de novo procedimento de análise junto à seguradora.
+
+5.9. O não envio dos elementos necessários listados no prazo acima indicado ou o seu envio parcial implicam encerramento do procedimento de análise e recusa automática da cobertura.
+
+5.10. Sempre que os elementos, documentos e informações disponibilizados para a Seguradora, pelo Segurado e/ou Beneficiário, juntamente com o aviso de sinistro não trouxerem os elementos necessários e documentos mínimos previstos nas condições contratuais para a regulação de sinistro, a Seguradora poderá solicitar documentos complementares ao interessado, desde que a solicitação esteja fundamentada e devidamente justificada, e seja feita dentro do prazo estabelecido no item acima, e que lhe seja possível produzi-los, por uma única vez, se a importância segurada não exceder o correspondente a 500 (quinhentas) vezes o salário mínimo vigente, ou por duas vezes, nas demais hipóteses.
+
+5.11. Solicitados documentos complementares, o prazo estabelecido no item acima será suspenso, recomeçando a correr no primeiro dia útil subsequente àquele em que for atendida a solicitação.
+
+5.12. Caso ao final do prazo de 15 (quinze) dias não tenham sido entregues todos os elementos solicitados, a indenização será negada e o procedimento de análise será encerrado, sendo possibilitado ao interessado efetuar novamente a comunicação do evento, para abertura de novo procedimento de análise junto à Seguradora.
+
+5.13. O não envio dos elementos necessários listados no prazo acima indicado ou o seu envio parcial implicam encerramento do procedimento de análise e recusa automática da cobertura.
+
+### Texto da CG: setor público, garantia judicial trabalhista (Execução Trabalhista), cláusula 6. Vigência e Renovação (até quando a apólice vale e como é renovada)
+
+Fonte: Condições Gerais do Seguro Garantia Setor Público da Akad (processo SUSEP 15414.638598/2022-33), Condições Especiais, modalidade Execução Trabalhista, cláusula 6.
+
+6.1. A cobertura desta APÓLICE permanecerá válida independentemente de seu prazo de vigência e/ou ainda do pedido de renovação do TOMADOR, enquanto houver o risco e/ou não for substituída por outra garantia aceita pelo Juízo, sendo hipóteses de não renovação da APÓLICE tão somente as descritas na cláusula 19.1 das CONDIÇÕES GERAIS.
+
+6.2. A SEGURADORA obriga-se a renovar automaticamente a APÓLICE por período igual ao inicialmente contratado, enquanto durar o processo judicial garantido.
+
+6.3. Ratifica-se do Disposto na cláusula 8.2. das CONDIÇÕES GERAIS desta APÓLICE, ficando entendido e acordado que esta APÒLICE continuará em vigor mesmo quando o TOMADOR não houver pagado o prêmio nas datas convencionadas, sendo que a Seguradora renuncia expressamente às disposições constantes dos arts. 20 e 21 da Lei 15.040/24.
+
+6.4. Caso as obrigações assumidas pelo TOMADOR se encerrem antes do término de vigência da presente APÓLICE, independentemente do motivo, a SEGURADORA não estará obrigada a restituir qualquer quantia a título de PRÊMIO e tampouco haverá qualquer forma de compensação sem a expressa anuência da SEGURADORA.
+
+### Texto da CG: setor público, garantia judicial trabalhista (Execução Trabalhista), cláusula 7. Da Sub-rogação (a seguradora cobra da empresa o que pagou)
+
+Fonte: Condições Gerais do Seguro Garantia Setor Público da Akad (processo SUSEP 15414.638598/2022-33), Condições Especiais, modalidade Execução Trabalhista, cláusula 7.
+
+7.1. A SEGURADORA sub-rogar-se-á nos direitos do SEGURADO contra o TOMADOR, ou contra terceiros cujos atos ou fatos tenham dado causa ao SINISTRO, podendo ela (Seguradora) se valer da presente Apólice, isoladamente ou em conjunto com outros instrumentos, como título executivo extrajudicial para satisfação de seu crédito, em juízo ou fora dele.
+
+7.2. É ineficaz qualquer ato do Segurado que diminua ou extinga, em prejuízo da Seguradora, os direitos a que se refere este item. Deverá o Segurado, ainda, envidar esforços e praticar todos os atos legalmente permitidos para que a Seguradora exercite de forma tempestiva e eficiente seu direito de sub-rogação previsto nesta cláusula.
+
+### Texto da CG: setor público, garantia judicial trabalhista (Execução Trabalhista), cláusula 8. Controvérsias (divergência entre segurado e seguradora)
+
+Fonte: Condições Gerais do Seguro Garantia Setor Público da Akad (processo SUSEP 15414.638598/2022-33), Condições Especiais, modalidade Execução Trabalhista, cláusula 8.
+
+8.1. Altera-se o disposto na cláusula 21 das CONDIÇÕES GERAIS desta APÓLICE, sendo que quaisquer controvérsias decorrentes da aplicação das CONDIÇÕES GERAIS, ESPECIAIS e PARTICULARES da APÓLICE deverão ser resolvidas em âmbito judicial.
+
+### Texto da CG: setor público, garantia judicial trabalhista (Execução Trabalhista), cláusula 9. Riscos excluídos (o que não é coberto)
+
+Fonte: Condições Gerais do Seguro Garantia Setor Público da Akad (processo SUSEP 15414.638598/2022-33), Condições Especiais, modalidade Execução Trabalhista, cláusula 9.
+
+9.1. Esta APÓLICE não oferece cobertura para pagamentos indenizatórios a título de pensão alimentícia de qualquer natureza, ou ainda, a qualquer tipo de indenização que exceda o período de vigência desta APÓLICE.
+
+### Texto da CG: setor público, garantia judicial trabalhista (Execução Trabalhista), cláusula 10. Das Disposições Finais (regras finais da apólice)
+
+Fonte: Condições Gerais do Seguro Garantia Setor Público da Akad (processo SUSEP 15414.638598/2022-33), Condições Especiais, modalidade Execução Trabalhista, cláusula 10.
+
+10.1. Esta cobertura terá início de vigência a partir das 00:00hs (zero horas) e término de vigência até as 24:00hs (vinte e quatro horas) da data para tais fins indicados na respectiva APÓLICE ou ENDOSSO.
+
+10.2. Fica desde já cientificado o SEGURADO de que esta APÓLICE não possui cobertura para SINISTROS comprovadamente ocorridos em momento anterior ao início de vigência desta APÓLICE ou ainda, em caso de Ação Judicial cujo período anterior tenha sido garantido por meio de outra(s) APÓLICE(S) e/ou MODALIDADE(S) de caução, com histórico de indícios de SINISTROS e outras penalidades contratuais imputadas ao TOMADOR, de conhecimento do SEGURADO e que não tenham sido previamente informadas à SEGURADORA.
+
+10.3. Não paga pelo Tomador, na data fixada, qualquer parcela do prêmio devido, poderá a Seguradora executar esta Apólice e/ou os instrumentos de contragarantia eventualmente celebrados com o Tomador e/ou eventuais garantidores para satisfação integral do seu crédito, sem prejuízo da incidência de correção monetária, juros e multas pactuadas.
+
+10.4. Quando esta Apólice concorrer com outras garantias eventualmente oferecidas pelo Tomador ao Segurado, estas deverão ser executadas concomitante e proporcionalmente.
+
+10.5. É vedada a utilização de mais de um seguro garantia para cobrir a mesma obrigação do objeto principal, salvo no caso de apólices complementares.
+
+10.6. Este seguro é contratado a primeiro risco absoluto.
+
+### Texto da CG: setor público, garantia judicial trabalhista (Execução Trabalhista), cláusula 11. Da Ratificação (o resto das condições continua valendo)
+
+Fonte: Condições Gerais do Seguro Garantia Setor Público da Akad (processo SUSEP 15414.638598/2022-33), Condições Especiais, modalidade Execução Trabalhista, cláusula 11.
+
+11.1. Ratificam-se integralmente as disposições das CONDIÇÕES GERAIS que não tenham sido alteradas por estas CONDIÇÕES ESPECIAIS.
+
+### Texto da CG: setor público, garantia judicial de execução fiscal (Seguro Garantia Judicial Fiscal), cláusula 1. Objetivo do Seguro – Riscos Cobertos (o que a garantia cobre)
+
+Fonte: Condições Gerais do Seguro Garantia Setor Público da Akad (processo SUSEP 15414.638598/2022-33), Condições Especiais, modalidade Seguro Garantia Judicial Fiscal, cláusula 1.
+
+1.1. Esta APÓLICE garante INDENIZAÇÃO pelos pagamentos de valores que o TOMADOR necessite realizar no trâmite do processo de execução fiscal indicada na OBRIGAÇÃO GARANTIDA.
+
+1.2. Uma vez apresentada a APÓLICE em JUÍZO, fica garantida a INDENIZAÇÃO ao SEGURADO, limitada ao VALOR DA GARANTIA, correspondente ao montante original do débito executado com os encargos e acréscimos legais, devidamente atualizado pelos índices legais aplicáveis aos débitos inscritos em dívida ativa da União, no caso, SELIC, ou qualquer outro índice que legalmente vier a substituí-lo, quando do não pagamento pelo TOMADOR do valor executado e mediante determinação judicial à SEGURADORA, nos termos da Lei n.º 6.830/1980 e da LEGISLAÇÃO ESPECÍFICA.
+
+1.2.1. No caso dos créditos previdenciários inscritos antes da Lei n.º 11.457, de 2007, o valor da APÓLICE deverá ser igual ao montante do débito inscrito em dívida ativa, acrescido dos honorários advocatícios, devidamente atualizado pelos índices legais aplicáveis aos débitos inscritos em Dívida Ativa da União- DAU.
+
+### Texto da CG: setor público, garantia judicial de execução fiscal (Seguro Garantia Judicial Fiscal), cláusula 2. Ausência de Desobrigação (nada que a empresa ou a seguradora faça tira a cobertura)
+
+Fonte: Condições Gerais do Seguro Garantia Setor Público da Akad (processo SUSEP 15414.638598/2022-33), Condições Especiais, modalidade Seguro Garantia Judicial Fiscal, cláusula 2.
+
+2.1. Está APÓLICE não contém cláusula de desobrigação decorrente de atos de responsabilidade exclusiva do TOMADOR, da SEGURADORA ou de ambos, não sendo aplicáveis quaisquer disposições das CONDIÇÕES GERAIS com tal fim.
+
+### Texto da CG: setor público, garantia judicial de execução fiscal (Seguro Garantia Judicial Fiscal), cláusula 3. Vigência e Pagamento do Prêmio (até quando a apólice vale e o que acontece com o boleto)
+
+Fonte: Condições Gerais do Seguro Garantia Setor Público da Akad (processo SUSEP 15414.638598/2022-33), Condições Especiais, modalidade Seguro Garantia Judicial Fiscal, cláusula 3.
+
+3.1. A Vigência da APÓLICE corresponde ao prazo estabelecido em seu FRONTISPÍCIO, observadas as condições do item “4. Renovação da Apólice” destas CONDIÇÕES ESPECIAIS.
+
+3.2. A APÓLICE permanece vigente na hipótese de o TOMADOR aderir ao parcelamento administrativo dos débitos garantidos, ainda a APÓLICE deverá manter-se vigente até o ato de assinatura do termo de parcelamento administrativo, momento em que deverá ser apresentada outra garantia suficiente, idônea e aceita pelo SEGURADO.
+
+3.3. O TOMADOR é responsável pelo pagamento do PRÊMIO correspondente à APÓLICE, assim como de todos seus ENDOSSOS.
+
+3.3.1. Fica entendido e acordado que a presente APÓLICE permanecerá vigente, mesmo quando o TOMADOR não houver pagado o PRÊMIO nas datas convencionadas, sendo que a Seguradora renuncia expressamente às disposições constantes dos arts. 20 e 21 da Lei 15.040/24.
+
+3.4. Não caberá qualquer devolução de PRÊMIO na hipótese de a SEGURADORA efetuar o pagamento da INDENIZAÇÃO, ou quando do encerramento de sua Vigência.
+
+### Texto da CG: setor público, garantia judicial de execução fiscal (Seguro Garantia Judicial Fiscal), cláusula 4. Renovação Automática e Alterações da Apólice (a apólice é renovada enquanto o processo durar)
+
+Fonte: Condições Gerais do Seguro Garantia Setor Público da Akad (processo SUSEP 15414.638598/2022-33), Condições Especiais, modalidade Seguro Garantia Judicial Fiscal, cláusula 4.
+
+4.1. Esta APÓLICE, enquanto garantia do JUÍZO, permanecerá válida enquanto houver risco a ser coberto e/ou não for substituída por outra garantia suficiente, idônea e devidamente aceita pelo SEGURADO e/ou JUÍZO, independentemente da apresentação pelo TOMADOR do respectivo ENDOSSO ou nova APÓLICE, com a prorrogação formal do seu prazo de Vigência.
+
+4.1.1. Para tanto, a SEGURADORA fica desde já autorizada pelo TOMADOR a proceder a emissão de nova APÓLICE ou ENDOSSO(S) para renovação da garantia, até o término do PROCESSO GARANTIDO, tantas vezes quantas forem necessárias.
+
+4.1.2. Sem prejuízo da obrigação constante do item 4.1 e 4.1.1, a SEGURADORA poderá solicitar ao TOMADOR a substituição desta APÓLICE por outra garantia idônea.
+
+4.2. Não havendo a substituição da APÓLICE por outra garantia devidamente aceita pelo SEGURADO e/ou JUÍZO, a SEGURADORA se resguarda ao direito, ficando desde já autorizada pelo TOMADOR, de proceder à:
+
+I- Renovação da garantia, conforme condições comerciais estabelecidas pela SEGURADORA; ou
+
+II - Liquidação do contrato de seguro, mediante depósito judicial da OBRIGAÇÃO GARANTIDA, e imediato direito de SUBRROGAÇÃO.
+
+### Texto da CG: setor público, garantia judicial de execução fiscal (Seguro Garantia Judicial Fiscal), cláusula 5. Atualização Monetária do Limite Máximo de Garantia (correção do valor da garantia)
+
+Fonte: Condições Gerais do Seguro Garantia Setor Público da Akad (processo SUSEP 15414.638598/2022-33), Condições Especiais, modalidade Seguro Garantia Judicial Fiscal, cláusula 5.
+
+5.1. Fica assegurada a atualização automática do VALOR DA GARANTIA pelos índices legais aplicáveis aos débitos inscritos em dívida ativa da União, no caso, SELIC ou outro índice que legalmente o vier a substituir, independentemente da apresentação do ENDOSSO no PROCESSO GARANTIDO.
+
+5.2. A SEGURADORA fica desde já autorizada pelo TOMADOR a proceder à emissão de ENDOSSOS ou nova APÓLICE, tantas vezes quantas forem necessárias, com a finalidade de formalizar a atualização monetária do VALOR DA GARANTIA observado índice legais aplicáveis aos créditos inscritos em dívida ativa da União, cabendo ao TOMADOR o pagamento do prêmio correspondente, sem que isto afete o direito do SEGURADO.
+
+### Texto da CG: setor público, garantia judicial de execução fiscal (Seguro Garantia Judicial Fiscal), cláusula 6. Reclamação e Caracterização do Sinistro (como o juízo aciona a garantia)
+
+Fonte: Condições Gerais do Seguro Garantia Setor Público da Akad (processo SUSEP 15414.638598/2022-33), Condições Especiais, modalidade Seguro Garantia Judicial Fiscal, cláusula 6.
+
+6.1. RECLAMAÇÃO DE SINISTRO: a RECLAMAÇÃO DE SINISTRO restará formalizada quando da intimação judicial da SEGURADORA para pagamento da dívida executada, nos termos do art. 19, da Lei n.º 6.830/80.
+
+6.2. CARACTERIZAÇÃO DO SINISTRO: o sinistro restará caracterizado, com o não pagamento pelo TOMADOR do valor executado, quando determinado pelo JUÍZO, independentemente do trânsito em julgado ou de qualquer outra ação judicial em curso na qual se discuta o débito, após o recebimento dos embargos à execução ou da apelação, sem efeito suspensivo.
+
+### Texto da CG: setor público, garantia judicial de execução fiscal (Seguro Garantia Judicial Fiscal), cláusula 7. Indenização (como e quanto a seguradora paga)
+
+Fonte: Condições Gerais do Seguro Garantia Setor Público da Akad (processo SUSEP 15414.638598/2022-33), Condições Especiais, modalidade Seguro Garantia Judicial Fiscal, cláusula 7.
+
+7.1. Intimada pelo JUÍZO, a SEGURADORA terá o prazo de 15 (quinze) dias para efetuar o pagamento dos valores a que se obrigou na APÓLICE. Caso assim não o faça, contra ela seguirá a execução nos próprios autos do processo fiscal em curso, nos termos do art. 19, inciso II da Lei n.º 6.830/1980.
+
+7.1.1 A atualização monetária do valor de INDENIZAÇÃO será efetuada com base na variação do índice legal aplicável aos créditos inscritos em dívida ativa da União, no caso SELIC, apurado entre a data da última atualização da APÓLICE ou ENDOSSO, e aquele publicado imediatamente anterior à data de sua efetiva liquidação.
+
+7.1.2. Para fins de apuração do valor da INDENIZAÇÃO, será considerado o valor da determinação judicial, que não tenha sido paga pelo TOMADOR dentro do prazo determinado pelo JUÍZO, limitado ao VALOR DA GARANTIA atualizado monetariamente, conforme item 7.1.1 acima.
+
+6.4. Para a regulação de Sinistro devem ser apresentados os documentos mínimos abaixo, e documentos e informações adicionais que contenham os elementos necessários:
+
+6.5. Elementos necessários:
+
+(a) Identificação do fato ocorrido;
+
+(b) Identificação do Segurado;
+
+(c) Identificação do causador do dano e comprovante de relação com o Segurado;
+
+(d) Identificação dos terceiros prejudicados;
+
+(e) Relação dos terceiros prejudicados com o segurado;
+
+(f) Apuração dos prejuízos sofridos pelo terceiro prejudicado e comprovação dos danos;
+
+(g) Relação entre o fato ocorrido e a conduta do Segurado;
+
+(h) Prejuízos suportados pelo Segurado que guardem relação com o sinistro, em sua defesa ou reembolso dos terceiros prejudicados;
+
+(i) Identificação e informações de reclamação contra o Segurado em razão do fato ocorrido;
+
+(j) Relação entre o fato ocorrido e os prejuízos.
+
+6.5.1. Documentos mínimos:
+
+a)Cópia do Edital de Licitação e respectivos anexos, incluindo proposta técnica que originou o Contrato Principal.
+
+b) Cópia integral do processo licitatório correspondente ao Edital.
+
+c) Cópia da notificação/convocação do Tomador para assinatura do contrato administrativo.
+
+d) Cópia do Contrato Principal e todos os seus anexos, apostilamentos e aditivos, devidamente assinados.
+
+e) Cópia de eventuais Ordens de Serviço vinculadas ao Contrato.
+
+f) Cópia das licenças prévias e de instalação relacionadas ao objeto contratado (quando aplicável).
+
+g) Cópia das Notas de Empenho vinculadas ao Contrato (quando aplicável).
+
+h) Cópia integral do processo administrativo que documentou a inadimplência do Tomador e/ou aplicação de multas, incluindo:
+
+h1) notificações formais ao Tomador;
+
+h2) publicação em Diário Oficial (quando aplicável);
+
+h3) comprovação de trânsito em julgado administrativo, se houver.
+
+i) Atas, notificações, contranotificações, correspondências e e-mails trocados entre Segurado e Tomador relacionados ao inadimplemento.
+
+j) Planilhas/relatórios e/ou correspondências que demonstrem valores retidos, créditos não compensados do Tomador e/ou passíveis de retenção.
+
+k) Planilhas/relatórios de prejuízos sofridos pelo Segurado, incluindo, quando aplicável, orçamentos para conclusão das obrigações garantidas pelo Substituto.
+
+l) outros documentos relevantes para comprovação da inadimplência e/ou apuração de prejuízos.
+
+6.6. O processo de regulação somente seguirá para análise após o recebimento de todos os elementos mínimos indicados nas coberturas contratadas, que deverão ser submetidos pelo Segurado à seguradora, no prazo de 15 dias.
+
+6.7. Caso ao final do prazo indicado no item acima não tenham sido entregues todos os elementos solicitados, a indenização será negada e o procedimento de análise será encerrado, sendo possibilitado ao interessado efetuar novamente a comunicação do evento, para abertura de novo procedimento de análise junto à seguradora.
+
+6.8. O não envio dos elementos necessários listados no prazo acima indicado ou o seu envio parcial implicam encerramento do procedimento de análise e recusa automática da cobertura.
+
+6.9. Sempre que os elementos, documentos e informações disponibilizados para a Seguradora, pelo Segurado e/ou Beneficiário, juntamente com o aviso de sinistro não trouxerem os elementos necessários e documentos mínimos previstos nas condições contratuais para a regulação de sinistro, a Seguradora poderá solicitar documentos complementares ao interessado, desde que a solicitação esteja fundamentada e devidamente justificada, e seja feita dentro do prazo estabelecido no item acima, e que lhe seja possível produzi-los, por uma única vez, se a importância segurada não exceder o correspondente a 500 (quinhentas) vezes o salário mínimo vigente, ou por duas vezes, nas demais hipóteses.
+
+6.10. Solicitados documentos complementares, o prazo estabelecido no item acima será suspenso, recomeçando a correr no primeiro dia útil subsequente àquele em que for atendida a solicitação.
+
+6.11. Caso ao final do prazo 15 (quinze) dias não tenham sido entregues todos os elementos solicitados, a indenização será negada e o procedimento de análise será encerrado, sendo possibilitado ao interessado efetuar novamente a comunicação do evento, para abertura de novo procedimento de análise junto à Seguradora.
+
+6.12. O não envio dos elementos necessários listados no prazo acima indicado ou o seu envio parcial implicam encerramento do procedimento de análise e recusa automática da cobertura.
+
+### Texto da CG: setor público, garantia judicial de execução fiscal (Seguro Garantia Judicial Fiscal), cláusula 8. Extinção do Contrato de Seguro (quando a garantia termina)
+
+Fonte: Condições Gerais do Seguro Garantia Setor Público da Akad (processo SUSEP 15414.638598/2022-33), Condições Especiais, modalidade Seguro Garantia Judicial Fiscal, cláusula 8.
+
+8.1. O contrato de seguro restará extinto, de pleno direito, quando ocorrer uma das seguintes situações abaixo:
+
+a) quando houver decisão transitada em julgado favorável ao TOMADOR;
+
+b) com o pagamento da indenização ao segurado;
+
+C) com a substituição da APÓLICE por outra garantia suficiente, idônea e devidamente aceita pelo JUÍZO e/ou SEGURADO;
+
+d) quando não houver mais risco a ser coberto pela APÓLICE; ou
+
+e) quando o JUÍZO autorizar o levantamento da APÓLICE dos autos do PROCESSO GARANTIDO.
+
+### Texto da CG: setor público, garantia judicial de execução fiscal (Seguro Garantia Judicial Fiscal), cláusula 9. Disposições finais (sub-rogação e conferência da apólice)
+
+Fonte: Condições Gerais do Seguro Garantia Setor Público da Akad (processo SUSEP 15414.638598/2022-33), Condições Especiais, modalidade Seguro Garantia Judicial Fiscal, cláusula 9.
+
+9.1. Paga a INDENIZAÇÃO, a SEGURADORA se sub-rogará nos direitos e poderes do SEGURADO contra o TOMADOR e/ou terceiros cujos atos ou fatos tenham dado causa ao SINISTRO, não abarcando, todavia, os privilégios legais e regulamentares inerentes à Fazenda Pública.
+
+9.1.1. É ineficaz qualquer ato do SEGURADO que diminua ou extinga, em prejuízo da SEGURADORA, os direitos de sub-rogação.
+
+9.2. Cabe ao TOMADOR e ao SEGURADO a conferência das condições e termos desta APÓLICE e/ou ENDOSSO, estando de pleno acordo que a SEGURADORA a preste e cumpra, tal como disposto no presente documento.
+
+### Texto da CG: setor público, garantia judicial de execução fiscal (Seguro Garantia Judicial Fiscal), cláusula 10. Foro (onde se discute na Justiça)
+
+Fonte: Condições Gerais do Seguro Garantia Setor Público da Akad (processo SUSEP 15414.638598/2022-33), Condições Especiais, modalidade Seguro Garantia Judicial Fiscal, cláusula 10.
+
+10.1. Fica eleito o foro da Seção Judiciária ou da Subseção Judiciária, quando houver, da Justiça Federal com jurisdição sobre a unidade da PGFN competente para a cobrança do débito inscrito em dívida ativa para dirimir questões entre o SEGURADO e a SEGURADORA, sendo inaplicável a cláusula compromissória de arbitragem.
+
+### Texto da CG: setor público, garantia judicial de execução fiscal (Seguro Garantia Judicial Fiscal), cláusula 11. Definições (o que significa cada palavra do contrato)
+
+Fonte: Condições Gerais do Seguro Garantia Setor Público da Akad (processo SUSEP 15414.638598/2022-33), Condições Especiais, modalidade Seguro Garantia Judicial Fiscal, cláusula 11.
+
+11.1. Em acréscimo as definições constantes das CONDIÇÕES GERAIS, aplicam-se a esta APÓLICE as seguintes definições:
+
+I. INDENIZAÇÃO: pagamento pela SEGURADORA ao SEGURADO dos valores inadimplidos pelo TOMADOR no âmbito do Processo Garantido, conforme método de aferição disposto nas condições da APÓLICE.
+
+II. JUÍZO: entidade administrativa vinculada ao Poder Judiciário, com poderes e competência para interpretar, decidir e executar a lei em conflitos entre cidadãos, entidades e Estado.
+
+III. PROCESSO GARANTIDO: processo judicial no qual o TOMADOR necessite realizar depósito para garantia do JUÍZO, para fins da controvérsia submetida ao Poder Judiciário.
+
+IV. VIGÊNCIA: datas de início e final constantes do FRONTISPICIO, sendo que a cobertura terá início de vigência a partir das 00:00hs (zero horas) e término de vigência até as 24:00hs (vinte e quatro horas) da data para tais fins indicados na respectiva APÓLICE ou ENDOSSO.
+
+### Texto da CG: setor público, adiantamento de pagamento (Adiantamento de Pagamentos), cláusula 1. Objeto (o que a garantia cobre)
+
+Fonte: Condições Gerais do Seguro Garantia Setor Público da Akad (processo SUSEP 15414.638598/2022-33), Condições Especiais, modalidade Adiantamento de Pagamentos, cláusula 1.
+
+1.1. Este contrato de seguro garante a INDENIZAÇÃO, até o valor da garantia fixado na APÓLICE, pelos prejuízos decorrentes do inadimplemento das OBRIGAÇÕES GARANTIDAS em relação exclusiva aos adiantamentos de pagamentos, concedidos pelo SEGURADO, que não tenham sido liquidados na forma prevista no OBJETO PRINCIPAL e devidamente expresso no objeto desta apólice, independentemente da conclusão deste.
+
+### Texto da CG: setor público, adiantamento de pagamento (Adiantamento de Pagamentos), cláusula 2. Definições (o que significa cada palavra do contrato)
+
+Fonte: Condições Gerais do Seguro Garantia Setor Público da Akad (processo SUSEP 15414.638598/2022-33), Condições Especiais, modalidade Adiantamento de Pagamentos, cláusula 2.
+
+2.1. define-se, para efeito desta MODALIDADE, além das definições constantes na LEGISLAÇÃO ESPECÍFICA:
+
+I. PREJUÍZO: é a importância pecuniária, objeto do adiantamento de pagamento, que não tenha sido integral ou parcialmente liquidado na forma prevista no OBJETO PRINCIPAL e devidamente expresso no objeto desta APÓLICE, independentemente da conclusão deste.
+
+### Texto da CG: setor público, adiantamento de pagamento (Adiantamento de Pagamentos), cláusula 3. Expectativa, Reclamação e Caracterização do Sinistro (como o segurado aciona a garantia) (parte 1 de 2)
+
+Fonte: Condições Gerais do Seguro Garantia Setor Público da Akad (processo SUSEP 15414.638598/2022-33), Condições Especiais, modalidade Adiantamento de Pagamentos, cláusula 3.
+
+3.1. EXPECTATIVA DE SINISTRO: tão logo realizada a abertura do processo administrativo para apurar possível inadimplência do TOMADOR, este deverá ser imediatamente notificado pelo SEGURADO, indicando claramente os itens não cumpridos e concedendo-lhe prazo para regularização da inadimplência apontada, remetendo cópia da notificação para a SEGURADORA, com o fito de comunicar e registrar a EXPECTATIVA DE SINISTRO.
+
+3.2. RECLAMAÇÃO: a EXPECTATIVA DE SINISTRO será convertida em RECLAMAÇÃO, mediante comunicação pelo SEGURADO à SEGURADORA, da finalização dos procedimentos administrativos que comprovem o inadimplemento do TOMADOR, data em que restará oficializada a RECLAMAÇÃO DO SINISTRO.
+
+3.2.2. A não formalização da RECLAMAÇÃO DO SINISTRO tornará sem efeito a EXPECTATIVA DO SINISTRO.
+
+3.3. CARACTERIZAÇÃO: quando a seguradora tiver recebido todos os documentos listados no item 3.2.1 destas CONDIÇÕES ESPECIAIS. e, após análise, ficar comprovada a inadimplência do TOMADOR em relação às OBRIGAÇÕES GARANTIDAS, o SINISTRO ficará caracterizado, devendo a SEGURADORA emitir o RELATÓRIO FINAL DE REGULAÇÃO.
+
+6.4. Para a regulação de Sinistro devem ser apresentados os documentos mínimos abaixo, e documentos e informações adicionais que contenham os elementos necessários:
+
+6.5. Elementos necessários
+
+Elementos necessários
+
+(a) Identificação do fato ocorrido;
+
+(b) Identificação do Segurado;
+
+(c) Identificação do causador do dano e comprovante de relação com o Segurado;
+
+(d) Identificação dos terceiros prejudicados;
+
+(e) Relação dos terceiros prejudicados com o segurado;
+
+(f) Apuração dos prejuízos sofridos pelo terceiro prejudicado e comprovação dos danos;
+
+(g) Relação entre o fato ocorrido e a conduta do Segurado;
+
+(h) Prejuízos suportados pelo Segurado que guardem relação com o sinistro, em sua defesa ou reembolso dos terceiros prejudicados;
+
+(i) Identificação e informações de reclamação contra o Segurado em razão do fato ocorrido;
+
+(j) Relação entre o fato ocorrido e os prejuízos.
+
+6.5.1. Documentos mínimos:
+
+a) Cópia do Contrato/Objeto Principal (ou documento equivalente que descreva as obrigações do Tomador), com todos os anexos e aditivos, devidamente assinados por Segurado e Tomador.
+
+b) Cópia do processo administrativo que documentou a inadimplência do Tomador.
+
+c) Cópias de atas, notificações, contranotificações e demais comunicações formais, inclusive e-mails, trocadas entre Segurado e Tomador relacionadas à inadimplência.
+
+d) Cópia da notificação enviada pelo Segurado ao Tomador concedendo prazo final para devolução de valores adiantados e não amortizados.
+
+e) Cópias das ordens de serviço, boletins de medição, relatórios de acompanhamento contratual e demais documentos de gestão/execução do Contrato.
+
+f) Comprovantes de pagamento dos adiantamentos realizados pelo Segurado ao Tomador.
+
+g) Notas fiscais relacionadas aos adiantamentos, incluindo:
+
+G1) notas fiscais emitidas pelo Tomador referentes aos valores adiantados;
+
+G2) notas fiscais de aquisição de insumos, mão de obra, materiais ou serviços custeados com o valor adiantado.
+
+### Texto da CG: setor público, adiantamento de pagamento (Adiantamento de Pagamentos), cláusula 3. Expectativa, Reclamação e Caracterização do Sinistro (como o segurado aciona a garantia) (parte 2 de 2)
+
+Fonte: Condições Gerais do Seguro Garantia Setor Público da Akad (processo SUSEP 15414.638598/2022-33), Condições Especiais, modalidade Adiantamento de Pagamentos, cláusula 3.
+
+h) Planilhas, relatórios e/ou correspondências que demonstrem valores retidos (ou passíveis de retenção), com detalhamento.
+
+I. i) Planilha e relatório de prejuízos sofridos, com memória de cálculo/detalhamento dos valores. Identificação expressa do valor adiantado, sua destinação e o cronograma de amortização previsto Contrato principal com cláusula de adiantamento e destinação específica, incluindo anexos e aditivos.
+
+II. Comprovantes de transferência do valor adiantado ao tomador.
+
+III. Relatórios de execução física e financeira vinculados à aplicação dos recursos.
+
+IV. Notificações formais cobrando prestação de contas, execução ou devolução dos valores.
+
+V. Relatório técnico do fiscal do contrato ou gestor público demonstrando a irregularidade.
+
+VI. Planilha de memória de cálculo indicando valor principal, atualização e juros conforme contrato.
+
+VII. Correspondência comercial entre as partes e advertências documentadas.
+
+6.6. O processo de regulação somente seguirá para análise após o recebimento de todos os elementos mínimos indicados nas coberturas contratadas, que deverão ser submetidos pelo Segurado à seguradora, no prazo de 15 (quinze) dias.
+
+6.7. Caso ao final do prazo indicado no item acima não tenham sido entregues todos os elementos solicitados, a indenização será negada e o procedimento de análise será encerrado, sendo possibilitado ao interessado efetuar novamente a comunicação do evento, para abertura de novo procedimento de análise junto à seguradora.
+
+6.8. O não envio dos elementos necessários listados no prazo acima indicado ou o seu envio parcial implicam encerramento do procedimento de análise e recusa automática da cobertura.
+
+6.9. Sempre que os elementos, documentos e informações disponibilizados para a Seguradora, pelo Segurado e/ou Beneficiário, juntamente com o aviso de sinistro não trouxerem os elementos necessários e documentos mínimos previstos nas condições contratuais para a regulação de sinistro, a Seguradora poderá solicitar documentos complementares ao interessado, desde que a solicitação esteja fundamentada e devidamente justificada, e seja feita dentro do prazo estabelecido no item acima, e que lhe seja possível produzi-los, por uma única vez, se a importância segurada não exceder o correspondente a 500 (quinhentas) vezes o salário mínimo vigente, ou por duas vezes, nas demais hipóteses.
+
+6.10. Solicitados documentos complementares, o prazo estabelecido no item acima será suspenso, recomeçando a correr no primeiro dia útil subsequente àquele em que for atendida a solicitação.
+
+6.11. Caso ao final do prazo de 15 (quinze) dias não tenham sido entregues todos os elementos solicitados, a indenização será negada e o procedimento de análise será encerrado, sendo possibilitado ao interessado efetuar novamente a comunicação do evento, para abertura de novo procedimento de análise junto à Seguradora.
+
+6.12. O não envio dos elementos necessários listados no prazo acima indicado ou o seu envio parcial implicam encerramento do procedimento de análise e recusa automática da cobertura.
+
+### Texto da CG: setor público, adiantamento de pagamento (Adiantamento de Pagamentos), cláusula 4. Ratificação (o resto das condições continua valendo)
+
+Fonte: Condições Gerais do Seguro Garantia Setor Público da Akad (processo SUSEP 15414.638598/2022-33), Condições Especiais, modalidade Adiantamento de Pagamentos, cláusula 4.
+
+Ratificam-se integralmente as disposições das CONDIÇÕES GERAIS que não tenham sido alteradas pela presente CONDIÇÃO ESPECIAL.
+
 ### Texto da CG: setor público, cobertura adicional de ações trabalhistas e previdenciárias, cláusula 1. Objeto (o que a garantia cobre)
 
 Fonte: Condições Gerais do Seguro Garantia Setor Público da Akad (processo SUSEP 15414.638598/2022-33), Condições Particulares, Cobertura Adicional I (Ações Trabalhistas e Previdenciárias), cláusula 1.
@@ -2109,6 +2767,148 @@ relacionados com atividades empresariais não autoriza a presunção de conhecim
 Fonte: Condições Gerais do Seguro Garantia Setor Privado da Akad, Condições Especiais, modalidade Construção, Fornecimento ou Prestação de Serviços, cláusula 6.
 
 6.1. Ratificam-se integralmente as disposições das CONDIÇÕES GERAIS que não tenham sido alteradas por estas CONDIÇÕES ESPECIAIS.
+
+### Texto da CG: setor privado, adiantamento de pagamento (Adiantamento de Pagamentos), cláusula 1. Objeto (o que a garantia cobre)
+
+Fonte: Condições Gerais do Seguro Garantia Setor Privado da Akad, Condições Especiais, modalidade Adiantamento de Pagamentos, cláusula 1.
+
+1.1. Este contrato de SEGURO garante a INDENIZAÇÃO, até o VALOR DA GARANTIA, pelos prejuízos decorrentes do inadimplemento das OBRIGAÇÕES GARANTIDAS em relação exclusiva aos adiantamentos de pagamentos, concedidos pelo SEGURADO, que não tenham sido liquidados na forma prevista no OBJETO PRINCIPAL e devidamente expresso no objeto desta APÓLICE, independentemente da conclusão deste.
+
+### Texto da CG: setor privado, adiantamento de pagamento (Adiantamento de Pagamentos), cláusula 2. Definições (o que significa cada palavra do contrato)
+
+Fonte: Condições Gerais do Seguro Garantia Setor Privado da Akad, Condições Especiais, modalidade Adiantamento de Pagamentos, cláusula 2.
+
+2.1. Define-se, para efeito desta MODALIDADE:
+
+I. PREJUÍZO: é a importância pecuniária, objeto do adiantamento de pagamento, que não tenha sido integral ou parcialmente liquidado na forma prevista no OBJETO PRINCIPAL e devidamente expresso no objeto desta APÓLICE, independentemente da conclusão deste.
+
+### Texto da CG: setor privado, adiantamento de pagamento (Adiantamento de Pagamentos), cláusula 3. Expectativa de sinistro (como o segurado aciona a garantia)
+
+Fonte: Condições Gerais do Seguro Garantia Setor Privado da Akad, Condições Especiais, modalidade Adiantamento de Pagamentos, cláusula 3.
+
+3.1. EXPECTATIVA: tão logo realizada a abertura do processo administrativo para apurar possível inadimplência do TOMADOR, este deverá ser imediatamente notificado pelo SEGURADO, indicando claramente os itens não cumpridos e concedendo-lhe prazo para regularização da inadimplência apontada, remetendo cópia da notificação para a SEGURADORA, com o fito de comunicar e registrar a EXPECTATIVA DE SINISTRO.
+
+3.2. Para a regulação de Sinistro devem ser apresentados os documentos mínimos abaixo, e documentos e informações adicionais que contenham os elementos necessários:
+
+3.2.1. Elementos Necessários:
+
+a) Identificação do fato ocorrido;
+
+b) Identificação do Segurado;
+
+c) Identificação do causador do dano e comprovante de relação com o Segurado;
+
+d) Identificação dos terceiros prejudicados;
+
+e) Relação dos terceiros prejudicados com o segurado;
+
+f) Apuração dos prejuízos sofridos pelo terceiro prejudicado e comprovação dos danos;
+
+g) Relação entre o fato ocorrido e a conduta do Segurado;
+
+h) Prejuízos suportados pelo Segurado que guardem relação com o sinistro, em sua defesa ou reembolso dos terceiros prejudicados;
+
+(i) Identificação e informações de reclamação contra o Segurado em razão do fato ocorrido;
+
+(j) Relação entre o fato ocorrido e os prejuízos.
+
+3.2.2. Documentos mínimos:
+
+a) cópia do edital de licitação do qual decorre o Contrato Principal, e seus anexos, em caso de segurado do Setor Público;
+
+b) cópia do Contrato Principal, seus anexos e aditivos;
+
+c) cópia do processo administrativo de acompanhamento do Contrato Principal;
+
+d) cópias das ordens de serviço, de boletins de medição, relatórios de acompanhamento contratual e outros documentos de gestão do Contrato;
+
+e) cópia do processo administrativo que documentou a inadimplência do Tomador e resultou na resolução do Contrato;
+
+f) cópia do processo administrativo que documentou a inadimplência do Tomador e resultou na aplicação de multa;
+
+g) Cópia da publicação da decisão no Diário Oficial;
+
+h) cópia do novo contrato firmado pelo Segurado com o Construtor Substituto, quando aplicável;
+
+i) cópia dos comprovantes de pagamento do Segurado para o Construtor Substituto, quando aplicável;
+
+j) planilha e relatório dos Prejuízos;
+
+k) planilha e relatório de valores retidos;
+
+l) cópia de atas, notificações, contranotificações, documentos, correspondências, inclusive e-mails, trocados entre Segurado e Tomador, relacionados à inadimplência do Tomador;
+
+m) cópia das notas fiscais emitidas pelo Tomador relacionadas à aquisição de insumos, mão de obra, materiais ou serviços a partir do valor adiantado.
+
+3.3. O processo de regulação somente seguirá para análise após o recebimento de todos os elementos mínimos indicados nas coberturas contratadas, que deverão ser submetidos pelo Segurado à seguradora, no prazo de 15(quinze) dias.
+
+3.4. Caso ao final do prazo indicado no item acima não tenham sido entregues todos os elementos solicitados, a indenização será negada e o procedimento de análise será encerrado, sendo possibilitado ao interessado efetuar novamente a comunicação do evento, para abertura de novo procedimento de análise junto à seguradora.
+
+3.5. O não envio dos elementos necessários listados no prazo acima indicado ou o seu envio parcial implicam encerramento do procedimento de análise e recusa automática da cobertura.
+
+3.6. Sempre que os elementos, documentos e informações disponibilizados para a Seguradora, pelo Segurado e/ou Beneficiário, juntamente com o aviso de sinistro não trouxerem os elementos necessários e documentos mínimos previstos nas condições contratuais para a regulação de sinistro, a Seguradora poderá solicitar documentos complementares ao interessado, desde que a solicitação esteja fundamentada e devidamente justificada, e seja feita dentro do prazo estabelecido no item acima, e que lhe seja possível produzi-los, por uma única vez, se a importância segurada não exceder o correspondente a 500 (quinhentas) vezes o salário mínimo vigente, ou por duas vezes, nas demais hipóteses.
+
+3.7. Solicitados documentos complementares, o prazo estabelecido no item acima será suspenso, recomeçando a correr no primeiro dia útil subsequente àquele em que for atendida a solicitação.
+
+3.8. Caso ao final do prazo 15 (quinze) dias não tenham sido entregues todos os elementos solicitados, a indenização será negada e o procedimento de análise será encerrado, sendo possibilitado ao interessado efetuar novamente a comunicação do evento, para abertura de novo procedimento de análise junto à Seguradora.
+
+3.9. O não envio dos elementos necessários listados no prazo acima indicado ou o seu envio parcial implicam encerramento do procedimento de análise e recusa automática da cobertura.
+
+### Texto da CG: setor privado, adiantamento de pagamento (Adiantamento de Pagamentos), cláusula 4. Indenização (como e quanto a seguradora paga)
+
+Fonte: Condições Gerais do Seguro Garantia Setor Privado da Akad, Condições Especiais, modalidade Adiantamento de Pagamentos, cláusula 4.
+
+4.1. Na hipótese de reconhecimento da ocorrência de SINISTRO coberto pelo SEGURO, a SEGURADORA indenizará o SEGURADO até o Limite Máximo de Garantia previsto na APÓLICE
+
+4.2. O valor da INDENIZAÇÃO será calculado da seguinte forma:
+
+PI = at - am - ct,
+
+Onde: PI = prejuízo indenizável; at = valor adiantado pelo SEGURADO ao TOMADOR; am = valores do adiantamento amortizados pelo TOMADOR na forma do Contrato Principal ou comprovadamente aplicados pelo TOMADOR na execução do objeto contratual; ct = créditos do TOMADOR oriundos do Contrato Principal.
+
+4.3. Após o pagamento da INDENIZAÇÃO, o SEGURADO colaborar com a assinatura do termo de quitação.
+
+6.4. Todos os créditos do TOMADOR decorrentes do Contrato Principal serão utilizados na amortização do valor a ser indenizado. Caso a INDENIZAÇÃO já tenha sido realizada quando apurado eventual valor de crédito do TOMADOR, o SEGURADO deverá devolver à SEGURADORA qualquer valor recebido em excesso, corrigido monetariamente com base no índice previsto no termo de quitação.
+
+6.5. Não haverá reintegração automática do Limite Máximo de Garantia e/ou do Limite Máximo de INDENIZAÇÃO em caso de INDENIZAÇÃO.
+
+### Texto da CG: setor privado, adiantamento de pagamento (Adiantamento de Pagamentos), cláusula 5. Riscos Excluídos (o que não é coberto)
+
+Fonte: Condições Gerais do Seguro Garantia Setor Privado da Akad, Condições Especiais, modalidade Adiantamento de Pagamentos, cláusula 5.
+
+5.1. Esta APÓLICE não cobre quaisquer prejuízos, custos ou despesas relacionadas com:
+
+I- Obrigações trabalhistas e previdenciárias de qualquer natureza, inclusive verbas rescisórias inadimplidas - ainda que o Contrato Principal seja de regime de dedicação exclusiva de mão de obra -, salvo se contratada cobertura adicional específica nesse sentido, hipótese em que haverá cobertura nos exatos termos da respectiva cobertura adicional contratada;
+
+II - Indenizações a terceiros, subcontratados e fornecedores;
+
+III - Riscos referentes a outros ramos de SEGURO, tais como, mas não se limitando Responsabilidade Civil, Riscos de Engenharia, Riscos Patrimoniais, Riscos Ambientais, Compreensivo Empresarial, Vida em Grupo, bem como riscos referentes a outras MODALIDADES de SEGURO GARANTIA;
+
+IV- Lucros cessantes ou perdas de receitas decorrentes ou não dos riscos assegurados neste contrato de SEGURO;
+
+V- Quaisquer riscos ou obrigações envolvendo acidentes de trabalho ou de natureza ambiental, tributária, penal, anticorrupção, direitos de propriedade industrial ou intelectual;
+
+VI - Ato de guerra, declarada ou não, invasão, insurreição, revolução, atos de poder militar ou usurpado, tumulto, motim, greve, comoção civil, locaute, atos terroristas e ataques cibernéticos de qualquer tipo;
+
+VII - Riscos hidrológicos e/ou geológicos;
+
+VIII - Atraso do TOMADOR na apresentação desta ao SEGURADO, ausência de renovação tempestiva da APÓLICE ou quaisquer outros descumprimentos do TOMADOR ocorridos antes da APÓLICE ter sido emitida e apresentada, sendo certo que o presente contrato de SEGURO somente se perfectibiliza com a apresentação da APÓLICE e sua aceitação pelo SEGURADO;
+
+IX - Inadimplência de obrigações do Contrato Principal que não sejam de responsabilidade do TOMADOR, tais como, mas não se limitando obtenção de licenças, autorizações, aprovações, permissões, certificações, isenções, registros alvarás e/ou outorgas;
+
+X- Inadimplência do TOMADOR ocorrida fora do prazo de vigência da APÓLICE;
+
+XI - Acionamento da APÓLICE em desacordo com os requisitos para formalização da reclamação e caracterização do SINISTRO previstos neste instrumento.
+
+XII - Quaisquer custos ou despesas, inclusive emergenciais, que sejam despendidos pelo próprio Segurado, quando tais custos forem decorrentes ou estiverem relacionados a atividades desempenhadas por ele mesmo.
+
+XIII - Vício não aparente e não declarado no momento da contratação do Seguro, nem seus efeitos exclusivos, sendo que a inspeção prévia pela Seguradora de riscos relacionados com atividades empresariais não autoriza a presunção de conhecimento do vício.
+
+### Texto da CG: setor privado, adiantamento de pagamento (Adiantamento de Pagamentos), cláusula 6. Ratificação (o resto das condições continua valendo)
+
+Fonte: Condições Gerais do Seguro Garantia Setor Privado da Akad, Condições Especiais, modalidade Adiantamento de Pagamentos, cláusula 6.
+
+6.1. Ratificam-se integralmente as disposições das CONDIÇÕES GERAIS que não tenham sido alteradas pela presente CONDIÇÃO ESPECIAL.
 
 ### Texto da CG: setor privado, cobertura adicional de ações trabalhistas e previdenciárias, cláusula 1. Objeto (o que a garantia cobre)
 

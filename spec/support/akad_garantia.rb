@@ -97,6 +97,25 @@ module AkadGarantia
       .merge(troca.transform_keys(&:to_s))
   end
 
+  # #4021: a outra parte de um processo cível ou trabalhista, quando é uma empresa.
+  OUTRA_PARTE = '11444777000161'.freeze
+
+  # #4021: as garantias de processo. Na cível e na trabalhista, quem recebe é a outra parte; nas fiscais, o órgão.
+  def judicial(modalidade, **troca)
+    acao = { 'civel' => 'cobranca', 'trabalhista' => 'reclamacao_trabalhista', 'execucao_fiscal' => 'execucao_fiscal',
+             'fiscal_antecipatoria' => 'antecipacao_de_garantia' }.fetch(modalidade)
+    quem = %w[civel trabalhista].include?(modalidade) ? OUTRA_PARTE : ORGAO
+    { 'modalidade' => modalidade, 'cnpj_da_empresa' => EMPRESA, 'documento_de_quem_pede' => quem, 'acao' => acao,
+      'numero_do_documento' => '5001234-56.2026.4.03.6100', 'valor_da_garantia' => 20_000, 'inicio' => '2026-12-20',
+      'tribunal' => '1ª Vara de Execuções Fiscais de São Paulo', 'cda' => '80.2.26.000123-45', 'tributo' => 'IPI',
+      'auto_de_infracao' => '0815600-2026-00123' }.merge(troca.transform_keys(&:to_s))
+  end
+
+  def adiantamento(**troca)
+    licitacao('modalidade' => 'adiantamento', 'numero_do_documento' => 'Contrato 045/2026', 'objeto' => 'Fornecimento de cadeiras',
+              **troca.transform_keys(&:to_s))
+  end
+
   # Uma cotação guardada, sem chamar a Akad.
   def cotacao_de_garantia(conversa, agente, garantia: {}, **troca)
     opcoes = [{ 'vezes' => 1, 'valor' => 250.0, 'total' => 250.0 }, { 'vezes' => 2, 'valor' => 125.0, 'total' => 250.0 }]

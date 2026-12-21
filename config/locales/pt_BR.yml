@@ -3034,6 +3034,11 @@ pt_BR:
             licitante: "da licitação %{numero}"
             executante: "do contrato %{numero}"
             recursal: "do processo %{numero}"
+            adiantamento: "do adiantamento do contrato %{numero}"
+            civel: "do processo %{numero}"
+            trabalhista: "do processo %{numero}"
+            execucao_fiscal: "do processo %{numero}"
+            fiscal_antecipatoria: "do processo %{numero}"
             certificado: "de certificado %{certificado}"
           motivos:
             caixa_desconectada: "a caixa desta conversa está desconectada e precisa ser conectada de novo."

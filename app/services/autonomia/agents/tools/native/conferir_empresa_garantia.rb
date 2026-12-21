@@ -40,7 +40,8 @@ class Autonomia::Agents::Tools::Native::ConferirEmpresaGarantia < Autonomia::Age
                           'de pessoa é esta ferramenta.' },
        { 'name' => 'valor_da_garantia', 'type' => 'number', 'required' => false,
          'description' => 'Quanto a garantia precisa cobrir, em reais, se o cliente já disse. Só com o valor da licitação ou do ' \
-                          'contrato, mande null e pergunte quanto a garantia precisa cobrir.' }]
+                          'contrato, mande null e pergunte quanto a garantia precisa cobrir. No recurso e nos processos, já com o ' \
+                          'acréscimo (com 30%, o valor vezes 1,3).' }]
     end
   end
 
