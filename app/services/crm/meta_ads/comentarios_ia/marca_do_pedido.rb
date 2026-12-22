@@ -32,7 +32,7 @@ module Crm::MetaAds::ComentariosIa::MarcaDoPedido
     ja_enviou ? PRIMEIRA : SEM_ENVIO
   end
 
-  # A vez na fila acabou. O motivo de antes já saiu (CuidarDaEspera): a recusa que está gravada é a desta vez, e a de antes vem em `ja_enviou`,
+  # A vez na fila acabou. O motivo de antes já saiu (VezNaFila): a recusa que está gravada é a desta vez, e a de antes vem em `ja_enviou`,
   # vista por quem chama. `do_dono`: foi ele quem pôs a pessoa na fila; quem o agente pôs só ganha a marca se o privado foi desligado antes de
   # ele mandar.
   def saiu_da_fila!(comentario, do_dono:, ja_enviou: false)
@@ -48,6 +48,11 @@ module Crm::MetaAds::ComentariosIa::MarcaDoPedido
 
   def recusado?(comentario)
     REGISTRO.linha(comentario, RECUSADO).exists?
+  end
+
+  # A recusa de antes de o comentário entrar na fila. A da própria vez, se o processo morreu antes de ele sair dela, não é outro envio.
+  def recusado_antes_da_fila?(comentario)
+    REGISTRO.linha(comentario, RECUSADO).exists?(id: ...REGISTRO.linha(comentario, REGISTRO::NA_FILA).minimum(:id))
   end
 
   def marca(comentario)

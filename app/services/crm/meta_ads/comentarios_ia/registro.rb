@@ -36,6 +36,8 @@ module Crm::MetaAds::ComentariosIa::Registro # rubocop:disable Metrics/ModuleLen
   # #4039: a pessoa esperava a vez, e o dono desligou o privado. Vai em `ai_reason` de `kept_for_owner`: a ação continua sendo uma que as
   # versões anteriores conhecem.
   DESLIGADO_NA_FILA = 'private_turned_off_in_queue'.freeze
+  # O mesmo, para quem estava no envio para todos e foi marcado como próximo do dono (#4009) antes da vez: ele decide por esta pessoa.
+  PROXIMA_NA_FILA = 'close_person_in_queue'.freeze
   # Chegou sem cuidado ligado (#2519): a IA não cuida, e o comentário fica com o dono. Antes, sumia sem registro.
   SEM_CUIDADO = 'no_care'.freeze
   # #4009: a resposta do AssuntoPessoal. Não é desfecho: sobrevive à leitura que o job solta para tentar de novo.
@@ -97,7 +99,7 @@ module Crm::MetaAds::ComentariosIa::Registro # rubocop:disable Metrics/ModuleLen
   end
 
   # recusa: o código e o subcódigo da Meta no privado recusado (#2307), para o Painel dizer quando foi falta de permissão.
-  # motivo: uma marca nossa em `ai_reason` (DESLIGADO_NA_FILA), nunca texto de terceiro.
+  # motivo: uma marca nossa em `ai_reason` (DESLIGADO_NA_FILA, PROXIMA_NA_FILA), nunca texto de terceiro.
   def gravar!(comentario, acao, conversation: nil, recusa: {}, motivo: nil)
     registrar!(comentario, acao, conversation: conversation, motivo: motivo, **recusa)
     true

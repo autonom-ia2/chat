@@ -431,6 +431,15 @@ RSpec.describe Crm::MetaAds::ComentariosIa::Painel do
           expect(para_todos).to eq(['3'])
         end
 
+        it 'recusada pela rede, também fica fora do "Tentar de novo" para todos, com o botão dela', :aggregate_failures do
+          recusou('2')
+          recusou('3')
+
+          expect(item('2')).to include(kind: 'failed', can_retry: false, can_send_private: true)
+          expect(painel.mandar_de_novo!).to eq(1)
+          expect(Crm::MetaAdsCommentAction.where(action: 'private_reply_waiting').pluck(:comment_id)).to eq(['3'])
+        end
+
         it 'o pedido que já passou dos 7 dias não esconde o que o botão do cartão ainda resolve' do
           de_quem('5' => 'ana', '1' => 'ana')
 
@@ -497,13 +506,13 @@ RSpec.describe Crm::MetaAds::ComentariosIa::Painel do
         expect(para_todos).to match_array(%w[1 3])
       end
 
-      it 'quem saiu da fila porque o privado foi desligado não conta como recusado' do
+      it 'quem saiu da fila porque o privado foi desligado, ou porque é próximo do dono, não conta como recusado' do
         painel.mandar_a_quem_pediu!
-        %w[2 3].each do |id|
+        registro = Crm::MetaAds::ComentariosIa::Registro
+        { '2' => registro::DESLIGADO_NA_FILA, '3' => registro::PROXIMA_NA_FILA }.each do |id, motivo|
           espera.sair!(inbox.id, id)
           Crm::MetaAdsCommentAction.where(comment_id: id, action: 'private_reply_waiting').delete_all
-          Crm::MetaAdsCommentAction.where(comment_id: id, action: 'kept_for_owner')
-                                   .update_all(ai_reason: Crm::MetaAds::ComentariosIa::Registro::DESLIGADO_NA_FILA) # rubocop:disable Rails/SkipsModelValidations
+          Crm::MetaAdsCommentAction.where(comment_id: id, action: 'kept_for_owner').update_all(ai_reason: motivo) # rubocop:disable Rails/SkipsModelValidations
         end
 
         novo = described_class.new(account: account, alvo: alvo, fonte: fonte, conversation_access: ve_tudo, viewer: admin)

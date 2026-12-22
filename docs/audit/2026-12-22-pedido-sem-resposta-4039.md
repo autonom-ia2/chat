@@ -342,5 +342,6 @@ As duas entregas passam pelo mesmo caminho. As regras, com teste:
 - **Na fila do limite por hora,** o lugar guarda o pedido de quando a pessoa entrou. Se ela foi marcada como próxima, ou editou o comentário, e agora é
   recado, esse pedido deixa de valer: na vez dela, com o privado desligado ou passados os 7 dias, nenhuma conversa abre como pedido.
 - **O pedido da empresa segue** como o de qualquer cliente, inclusive com a conversa aberta quando foi feito numa resposta.
-- **"Mandar para todos" não alcança quem é próximo.** O pedido aparece com o botão do cartão, e o dono decide um por um.
+- **"Mandar para todos" não alcança quem é próximo,** nem o "Tentar de novo" para todos. O pedido aparece com o botão do cartão, e o dono decide um
+  por um. Marcada depois do toque, enquanto espera a vez, a pessoa também fica com ele, sem receber.
 - **As instruções da IA não mudaram** nesta junção: as do pedido e do convite são as medidas aqui, e as da pessoa próxima são as da main.

@@ -25,22 +25,24 @@ class Crm::MetaAds::ComentariosIa::VezNaFila
   private
 
   def resolver(lugar)
-    # Antes da vez: ela apaga o motivo de antes.
-    @ja_enviou = MARCA.recusado?(lugar.comentario)
-    desfecho = Crm::MetaAds::ComentariosIa::CuidarDaEspera.new(lugar).call
+    vez = Crm::MetaAds::ComentariosIa::CuidarDaEspera.new(lugar)
+    desfecho = vez.call
     case desfecho
     when :limite, :parado then ESPERA.devolver!(lugar)
     when :depois then ESPERA.adiar!(@inbox_id, @comment_id)
     else
       ESPERA.abriu!(@inbox_id) if desfecho == :mandou
-      sair_da_fila(lugar)
+      sair_da_fila(lugar, vez)
     end
   end
 
-  def sair_da_fila(lugar)
-    # A marca do pedido e o fim da espera juntos: sem a marca, o botão voltaria para quem já ganhou a segunda tentativa.
+  def sair_da_fila(lugar, vez)
+    # O motivo de antes, a marca do pedido e o fim da espera juntos: se o processo morrer aqui, a vez volta e conta os mesmos envios. Sem a
+    # marca, o botão voltaria para quem já ganhou a segunda tentativa.
     Crm::MetaAdsCommentAction.transaction do
-      MARCA.saiu_da_fila!(Crm::MetaAds::ComentariosIa::Cuidar.registrado(lugar.comentario), do_dono: lugar.de_novo, ja_enviou: @ja_enviou)
+      ja_enviou = MARCA.recusado_antes_da_fila?(lugar.comentario)
+      vez.soltar_o_motivo_de_antes!
+      MARCA.saiu_da_fila!(Crm::MetaAds::ComentariosIa::Cuidar.registrado(lugar.comentario), do_dono: lugar.de_novo, ja_enviou: ja_enviou)
       REGISTRO.soltar!(lugar.comentario, REGISTRO::NA_FILA)
     end
     ESPERA.sair!(@inbox_id, @comment_id)

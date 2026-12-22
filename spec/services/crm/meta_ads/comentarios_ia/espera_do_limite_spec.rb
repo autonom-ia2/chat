@@ -473,6 +473,79 @@ RSpec.describe Crm::MetaAds::ComentariosIa::EsperaDoLimite do
     expect(acoes('c-1')).to contain_exactly('ai_seen', 'private_reply_failed')
   end
 
+  describe 'a Meta recusa quem está no envio para todos, e o processo morre antes de a pessoa sair da fila (#4039)' do
+    let(:recusa) { Crm::MetaAds::ComentariosIa::Rede::Envio.new(ok: false, erro: 'meta_refused', codigo: 100, subcodigo: 33, http: 400) }
+
+    before { resposta_da_meta['c-1'] = recusa }
+
+    # A vez até a queda, e a volta dela depois do prazo.
+    def recusada_com_queda
+      allow(Crm::MetaAds::ComentariosIa::Registro).to receive(:soltar!).and_wrap_original do |original, item, acao|
+        raise 'o banco caiu' if acao == 'private_reply_waiting'
+
+        original.call(item, acao)
+      end
+      entra('c-1', de_novo: true, para_todos: true)
+      na_queda = acoes('c-1')
+
+      allow(Crm::MetaAds::ComentariosIa::Registro).to receive(:soltar!).and_call_original
+      travel_to(11.minutes.from_now) { varrer }
+      na_queda
+    end
+
+    def marca = Crm::MetaAdsCommentAction.find_by!(comment_id: 'c-1', action: 'owner_private_tried').ai_reason
+
+    it 'o primeiro envio conta uma vez: a segunda tentativa continua valendo', :aggregate_failures do
+      expect(recusada_com_queda).to contain_exactly('private_reply_waiting', 'private_reply_failed')
+
+      expect(mandados).to eq(['c-1'])
+      expect(acoes('c-1')).to contain_exactly('private_reply_failed', 'owner_private_tried')
+      expect(marca).to be_nil
+    end
+
+    it 'com a recusa de antes, são dois envios, também depois da queda', :aggregate_failures do
+      Crm::MetaAdsCommentAction.record!(account: account, network: 'instagram', comment_id: 'c-1', action: 'private_reply_failed', actor: 'ai',
+                                        conversation: conversation)
+      recusada_com_queda
+
+      expect(mandados).to eq(['c-1'])
+      expect(acoes('c-1')).to contain_exactly('private_reply_failed', 'owner_private_tried')
+      expect(marca).to eq(Crm::MetaAds::ComentariosIa::MarcaDoPedido::DE_NOVO)
+    end
+  end
+
+  describe 'marcada como próxima do dono depois do toque, enquanto esperava a vez (#4039)' do
+    before do
+      account.enable_features!('contato_relacao', 'agente_sabe_quem_fala')
+      create(:contact_inbox, contact: create(:contact, account: account), inbox: inbox, source_id: 'pessoa-c-1')
+      allow(Crm::MetaAds::ComentariosIa::AssuntoPessoal).to receive(:new)
+    end
+
+    def pediu_e_marcou(**)
+      described_class.fechar!(inbox.id)
+      entra('c-1', de_novo: true, **)
+      ContactInbox.find_by!(source_id: 'pessoa-c-1').contact.update!(relacao: :proxima)
+      meta_volta
+      varrer
+    end
+
+    it 'no envio para todos, fica com o dono, sem receber nem gastar IA, e livre para o botão do cartão', :aggregate_failures do
+      pediu_e_marcou(para_todos: true)
+
+      expect(mandados).to be_empty
+      ficou = Crm::MetaAdsCommentAction.find_by!(comment_id: 'c-1', action: 'kept_for_owner')
+      expect(ficou.ai_reason).to eq(Crm::MetaAds::ComentariosIa::Registro::PROXIMA_NA_FILA)
+      expect(Crm::MetaAdsCommentPerson.count).to eq(0)
+      expect(Crm::MetaAds::ComentariosIa::AssuntoPessoal).not_to have_received(:new)
+    end
+
+    it 'pelo botão do cartão, o dono decidiu por ela: recebe' do
+      pediu_e_marcou
+
+      expect(mandados).to eq(['c-1'])
+    end
+  end
+
   it 'com o Redis de pé, a fila não é refeita a cada varredura' do
     comenta('c-1')
     allow(Crm::MetaAds::ComentariosIa::Registro).to receive(:lugares_da_espera).and_call_original
