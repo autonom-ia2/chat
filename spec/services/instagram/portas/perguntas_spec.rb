@@ -194,6 +194,43 @@ RSpec.describe Instagram::Portas::Perguntas do
     end
   end
 
+  describe '#retirar! depois de uma recusa, com as de antes ainda no Instagram' do
+    let(:recusadas) { { perguntas: ['Quanto custa?'], sugestao: ['Preço?'], tentativas: 1 } }
+
+    before do
+      allow(Rails).to receive(:cache).and_return(ActiveSupport::Cache::MemoryStore.new)
+      allow(cliente).to receive(:apagar).and_return(resultado(data: { 'success' => true }))
+    end
+
+    it 'saem as de lá, que ficam guardadas, e a recusa continua na tela', :aggregate_failures do
+      porta = porta_em('recusada', antes: [], **recusadas)
+      no_instagram(nossas)
+      described_class.new(inbox).conferir!
+
+      expect(perguntas.no_instagram).to eq(['Tem vaga?'])
+      expect(perguntas.retirar!).to eq('saiu')
+      expect(perguntas.no_instagram).to eq([])
+      expect(porta.reload).to have_attributes(estado: 'recusada', antes: nossas, **recusadas)
+    end
+
+    it 'as nossas não tomam o lugar da cópia do que era do dono' do
+      porta = porta_em('recusada', antes: do_dono, **recusadas)
+      no_instagram(nossas)
+      described_class.new(inbox).conferir!
+
+      expect { perguntas.retirar! }.not_to(change { porta.reload.antes })
+    end
+
+    it 'sem confirmação, não diz que saíram', :aggregate_failures do
+      porta = porta_em('recusada', antes: [], **recusadas)
+      allow(cliente).to receive(:apagar).and_return(resultado(sucesso: false, http: nil))
+      no_instagram(nossas)
+
+      expect(perguntas.retirar!).to eq('continuam')
+      expect(porta.reload).to have_attributes(estado: 'recusada', antes: [])
+    end
+  end
+
   describe '#retirar! com uma publicação por perto' do
     let(:trava) { Redis::LockManager.new }
 

@@ -58,6 +58,8 @@ class Instagram::Portas::Perguntas
 
   # O que está no Instagram pela última conferência; nil se ninguém leu agora há pouco.
   def no_instagram
+    return [] if @tirou
+
     @instagram.lidos && GRUPOS.textos(@instagram.lidos)
   end
 
@@ -110,6 +112,7 @@ class Instagram::Portas::Perguntas
 
   # 'saiu' | 'continuam' (vimos que estão lá) | 'nao_sabemos' (nem a releitura respondeu, ou ainda estamos publicando) |
   # 'entrar' (o login caiu: tentar de novo não resolve).
+  # Depois de uma recusa, saem as de antes, que continuavam lá: o estado fica, com as recusadas e as mais curtas na tela.
   # A trava é a do job: sem ela, uma publicação em andamento chegaria depois e as poria de volta.
   def retirar!
     return 'entrar' if @instagram.precisa_entrar?
@@ -131,6 +134,7 @@ class Instagram::Portas::Perguntas
   # Se o dono mandou publicar enquanto o Instagram respondia, vale a publicação, que o job faz em seguida.
   def apagar_do_instagram
     vista = porta.reload.updated_at
+    saem = @instagram.lidos
     resultado = @instagram.apagar
     return 'entrar' if resultado.token_invalid?
 
@@ -138,9 +142,20 @@ class Instagram::Portas::Perguntas
     return ainda if ainda
 
     porta.with_lock do
-      porta.update!(estado: 'retirada', publicada_em: nil, erro_codigo: nil, tentativas: 0) if porta.updated_at == vista
+      porta.update!(depois_de_tirar(saem)) if porta.updated_at == vista
     end
+    @tirou = true
     'saiu'
+  end
+
+  # As que saem depois de uma recusa viram o outro conjunto, para o dono poder voltar a elas. Se eram nossas, não tomam o
+  # lugar do que era do dono.
+  def depois_de_tirar(saem)
+    return { estado: 'retirada', publicada_em: nil, erro_codigo: nil, tentativas: 0 } unless porta.estado == 'recusada'
+    return {} if GRUPOS.textos(saem).empty?
+
+    copia_do_dono = GRUPOS.textos(porta.antes).any? && !GRUPOS.nossos?(porta.antes)
+    copia_do_dono && GRUPOS.nossos?(saem) ? {} : { antes: saem }
   end
 
   # O Instagram pode ter apagado e a resposta não ter chegado: só a releitura diz. nil quando saíram.

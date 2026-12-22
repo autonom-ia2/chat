@@ -101,6 +101,16 @@
           "TEXTO": "O Instagram não confirmou. Toque em Tentar de novo: vamos conferir e tirar as que ainda estiverem lá."
         }
       },
+      "AINDA_LA": {
+        "TITULO": "A pergunta de antes continua no Instagram | As perguntas de antes continuam no Instagram",
+        "TEXTO": "Ela fica lá até o Instagram aceitar outras. Se preferir, tire agora. | Elas ficam lá até o Instagram aceitar outras. Se preferir, tire agora.",
+        "SAIU": "Pronto, as perguntas de antes saíram do Instagram",
+        "SAIU_APOIO": "Enquanto não houver outras lá, quem é novo não recebe a mensagem do seu link.",
+        "NAO_VIU": {
+          "TITULO": "Não deu para ver as perguntas que estão no Instagram",
+          "TEXTO": "Nada mudou lá. Toque em Tentar de novo."
+        }
+      },
       "SAIR": {
         "TITULO": "Você mudou as perguntas e não salvou.",
         "APOIO": "Salvar já mostra as novas no Instagram. Se sair sem salvar, o que você mudou se perde.",

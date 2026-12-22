@@ -5,15 +5,17 @@ import { computed, nextTick, ref, watch } from 'vue';
 import { useI18n } from 'vue-i18n';
 import { useRoute } from 'vue-router';
 import { useStore } from 'dashboard/composables/store';
-import Dialog from 'dashboard/components-next/dialog/Dialog.vue';
 import AvisoDaJornada from '../../canais/conectar/AvisoDaJornada.vue';
 import BotaoDaJornada from '../../canais/conectar/BotaoDaJornada.vue';
 import PedirAjudaAEquipe from '../../canais/conectar/PedirAjudaAEquipe.vue';
+import AsQueContinuamLa from './AsQueContinuamLa.vue';
+import ConfirmarTirar from './ConfirmarTirar.vue';
 import EscolherConjunto from './EscolherConjunto.vue';
 import LinkComIcone from './LinkComIcone.vue';
 import ListaDePerguntas from './ListaDePerguntas.vue';
 import MudarPerguntas from './MudarPerguntas.vue';
 import {
+  FALHA_DE_TIRAR,
   TELAS,
   estaNoInstagram,
   perguntasDaTela,
@@ -104,6 +106,8 @@ watch(
       agora === 'publicada' && ['publicando', 'falhou'].includes(antes);
     acabouDeSair.value = agora === 'retirada' && antes === 'publicada';
     deixouAsCurtas.value = false;
+    // Acabou de recusar: as de antes podem continuar no Instagram, e só a leitura diz.
+    if (antes && agora === 'recusada') conferir();
   }
 );
 
@@ -221,17 +225,23 @@ const ficarComEstas = () =>
 const usarConjunto = chave =>
   chave === 'la' ? ficarComEstas() : mostrar('daqui');
 
-// Só dizemos que elas continuam lá quando vimos.
-const FALHA_DE_TIRAR = {
-  saiu: '',
-  entrar: '',
-  continuam: 'TIRANDO.CONTINUAM',
-  nao_sabemos: 'TIRANDO.SEM_SABER',
-};
 const confirmarTirar = ref(null);
 const tirarDoInstagram = async () => {
   await agir('tirar', async () => FALHA_DE_TIRAR[await tirar()]);
   confirmarTirar.value?.close();
+};
+
+// A recusa não mexe nas que já estavam no Instagram: quem não quer mais nenhuma lá também tem saída.
+const recusada = computed(
+  () =>
+    props.podeMudar &&
+    dados.value?.estado === 'recusada' &&
+    tela.value !== TELAS.CAIU &&
+    modo.value !== 'mudar'
+);
+const verAsDeLa = async () => {
+  await conferir();
+  return leitura.value === 'ok' ? dados.value.no_instagram : null;
 };
 
 const abrirMudanca = () => {
@@ -731,6 +741,13 @@ defineExpose({
       />
     </template>
 
+    <AsQueContinuamLa
+      v-if="recusada"
+      :perguntas="dados.no_instagram || []"
+      :conferir="verAsDeLa"
+      :tirar="tirar"
+    />
+
     <!-- Sempre montado: o leitor de tela só lê a região que muda, não a que nasce cheia. -->
     <span class="sr-only" role="status">
       {{
@@ -740,31 +757,11 @@ defineExpose({
       }}
     </span>
 
-    <Dialog
+    <ConfirmarTirar
       v-if="podeMudar"
       ref="confirmarTirar"
-      width="md"
-      mobile-margin
-      :title="$t('INSTAGRAM_PORTAS.PERGUNTAS.TIRANDO.TITULO')"
-      :description="$t('INSTAGRAM_PORTAS.PERGUNTAS.TIRANDO.TEXTO')"
-    >
-      <template #footer>
-        <div class="flex flex-col w-full gap-2 [&>*]:w-full">
-          <BotaoDaJornada
-            :rotulo="$t('INSTAGRAM_PORTAS.PERGUNTAS.TIRANDO.DEIXAR')"
-            :disabled="esperando === 'tirar'"
-            data-deixar
-            @click="confirmarTirar?.close()"
-          />
-          <BotaoDaJornada
-            secundario
-            :rotulo="$t('INSTAGRAM_PORTAS.PERGUNTAS.TIRAR')"
-            :carregando="esperando === 'tirar'"
-            data-confirmar-tirar
-            @click="tirarDoInstagram"
-          />
-        </div>
-      </template>
-    </Dialog>
+      :tirando="esperando === 'tirar'"
+      @tirar="tirarDoInstagram"
+    />
   </section>
 </template>

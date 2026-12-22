@@ -101,6 +101,16 @@
           "TEXTO": "Instagram didn't confirm. Tap Try again: we'll check and remove any that are still there."
         }
       },
+      "AINDA_LA": {
+        "TITULO": "Your previous question is still on Instagram | Your previous questions are still on Instagram",
+        "TEXTO": "It stays there until Instagram accepts new ones. If you prefer, remove it now. | They stay there until Instagram accepts new ones. If you prefer, remove them now.",
+        "SAIU": "Done, your previous questions are off Instagram",
+        "SAIU_APOIO": "Until there are others there, new people don't get the message from your link.",
+        "NAO_VIU": {
+          "TITULO": "We couldn't see the questions on Instagram",
+          "TEXTO": "Nothing changed there. Tap Try again."
+        }
+      },
       "SAIR": {
         "TITULO": "You changed the questions and didn't save.",
         "APOIO": "Saving shows the new ones on Instagram right away. If you leave without saving, your changes are lost.",

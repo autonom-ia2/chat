@@ -431,6 +431,7 @@ describe('TrazerConversas', () => {
     });
     responde('perguntasDoInstagram', recusada);
     const { wrapper } = await montar({ dados: estado({ estado: 'falhou' }) });
+    responde('conferirPerguntasDoInstagram', recusada);
     await tocar(wrapper, '[data-mudar]');
     await wrapper.find('[data-campo="0"]').setValue('Abre no domingo?');
     await vi.advanceTimersByTimeAsync(15000);
@@ -486,6 +487,103 @@ describe('TrazerConversas', () => {
     expect(deNovo.find('[data-recusou-de-novo]').text()).toContain('de novo');
     expect(deNovo.find('[data-pedir-ajuda]').exists()).toBe(true);
     expect(deNovo.find('[data-mudar]').exists()).toBe(true);
+  });
+
+  describe('refused, with the previous ones still on Instagram', () => {
+    const recusada = (campos = {}) =>
+      estado({
+        estado: 'recusada',
+        recusas: 1,
+        sugestao: ['Entrega aqui?'],
+        no_instagram: DE_LA,
+        ...campos,
+      });
+
+    it('finds them as soon as the refusal arrives, and says nothing before', async () => {
+      responde('perguntasDoInstagram', recusada({ no_instagram: null }));
+      const { wrapper } = await montar({
+        dados: estado({ estado: 'publicando' }),
+      });
+      responde('conferirPerguntasDoInstagram', recusada());
+      expect(wrapper.find('[data-as-que-continuam]').exists()).toBe(false);
+      await vi.advanceTimersByTimeAsync(2000);
+      expect(telaAtual(wrapper)).toBe('recusou');
+      expect(wrapper.find('[data-ainda-la]').text()).toContain(
+        'As perguntas de antes continuam no Instagram'
+      );
+    });
+
+    it('reads again on the tap, shows which ones leave and removes them, keeping the draft', async () => {
+      const { wrapper } = await montar({ dados: recusada() });
+      await wrapper.find('[data-campo="0"]').setValue('Abre no domingo?');
+      responde(
+        'conferirPerguntasDoInstagram',
+        recusada({ no_instagram: [DE_LA[0]] })
+      );
+      await tocar(wrapper, '[data-tirar]');
+      expect(InboxesAPI.conferirPerguntasDoInstagram).toHaveBeenCalledTimes(2);
+      expect(InboxesAPI.tirarPerguntasDoInstagram).not.toHaveBeenCalled();
+      expect(HTMLDialogElement.prototype.showModal).toHaveBeenCalled();
+      expect(wrapper.find('[data-ainda-la]').text()).toContain(
+        'A pergunta de antes continua'
+      );
+
+      responde('tirarPerguntasDoInstagram', recusada({ no_instagram: [] }));
+      const janela = wrapper.findComponent({ name: 'ConfirmarTirar' });
+      janela.vm.$emit('tirar');
+      await flushPromises();
+      expect(wrapper.find('[data-saiu]').exists()).toBe(true);
+      expect(wrapper.find('[data-ainda-la]').exists()).toBe(false);
+      expect(wrapper.find('[data-recusou]').exists()).toBe(true);
+      expect(wrapper.find('[data-campo="0"]').element.value).toBe(
+        'Abre no domingo?'
+      );
+    });
+
+    it('also after the second refusal; without confirmation, says it does not know and tries again', async () => {
+      const { wrapper } = await montar({ dados: recusada({ recusas: 2 }) });
+      expect(wrapper.find('[data-recusou-de-novo]').exists()).toBe(true);
+      await tocar(wrapper, '[data-tirar]');
+      falha('tirarPerguntasDoInstagram');
+      responde('perguntasDoInstagram', recusada({ no_instagram: null }));
+      wrapper.findComponent({ name: 'ConfirmarTirar' }).vm.$emit('tirar');
+      await flushPromises();
+      expect(wrapper.find('[data-falha]').text()).toContain('não sabemos');
+      expect(wrapper.find('[data-ainda-la]').exists()).toBe(false);
+
+      responde(
+        'tirarPerguntasDoInstagram',
+        recusada({ recusas: 2, no_instagram: [] })
+      );
+      await tocar(wrapper, '[data-tentar-de-novo]');
+      expect(wrapper.find('[data-saiu]').exists()).toBe(true);
+    });
+
+    it('could not see what is there: opens nothing and offers to try again', async () => {
+      const { wrapper } = await montar({ dados: recusada() });
+      falha('conferirPerguntasDoInstagram');
+      await tocar(wrapper, '[data-tirar]');
+      expect(HTMLDialogElement.prototype.showModal).not.toHaveBeenCalled();
+      expect(wrapper.find('[data-falha]').text()).toContain('Nada mudou lá');
+
+      responde('conferirPerguntasDoInstagram', recusada({ no_instagram: [] }));
+      await tocar(wrapper, '[data-tentar-de-novo]');
+      expect(wrapper.find('[data-saiu]').exists()).toBe(true);
+    });
+
+    it('shows nothing when none is there, or to who can only see', async () => {
+      const { wrapper } = await montar({
+        dados: recusada({ no_instagram: [] }),
+      });
+      expect(wrapper.find('[data-tirar]').exists()).toBe(false);
+      wrapper.unmount();
+
+      const { wrapper: soVer } = await montar({
+        dados: recusada(),
+        permissoes: ['agent'],
+      });
+      expect(soVer.find('[data-as-que-continuam]').exists()).toBe(false);
+    });
   });
 
   it('lets the owner choose when someone changed them elsewhere', async () => {
