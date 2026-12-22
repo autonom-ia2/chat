@@ -399,6 +399,14 @@ RSpec.describe Crm::MetaAds::ComentariosIa::Painel do
         expect(Crm::MetaAdsCommentAction.where(action: 'private_reply_waiting').pluck(:comment_id)).to match_array(%w[2 3])
       end
 
+      it 'quem aceitou o convite e não cabe no "para quem" aparece com o botão dele, fora do envio para todos', :aggregate_failures do
+        Crm::MetaAdsCommentAction.where(comment_id: '3', action: 'ai_seen')
+                                 .update_all(ai_decision: 'material_off_criterion') # rubocop:disable Rails/SkipsModelValidations
+
+        expect(item('3')).to include(kind: 'material_pending', can_send_private: true, can_send_all: false)
+        expect(para_todos).to eq(['2'])
+      end
+
       it 'a espera que passou dos 7 dias não esconde o pedido novo da mesma pessoa', :aggregate_failures do
         de_quem('5' => 'ana', '1' => 'ana')
         acao('5', 'private_reply_waiting')

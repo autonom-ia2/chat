@@ -3787,7 +3787,8 @@
           "nao_sei": "Fica com você: era para o privado, mas eu não sei responder isso",
           "public": "Respondo no próprio comentário",
           "nao_sei_no_comentario": "Fica com você: eu não sei responder isso",
-          "material_request": "Fica com você: pediu o material, e este cuidado não manda no privado"
+          "material_request": "Fica com você: pediu o material, e este cuidado não manda no privado",
+          "material_off_criterion": "Fica com você: pediu o material, mas não parece ser quem você escolheu para receber"
         }
       },
       "COMENTARIOS": {

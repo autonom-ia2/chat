@@ -117,6 +117,11 @@ watch(
 const longoDemais = computed(
   () => abrindo.value === 'privado' && privadoLongoDemais(texto.value.trim())
 );
+const avisoDoCampo = computed(() => {
+  if (abrindo.value === 'responder')
+    return `texto-${props.comentario.id}-publica`;
+  return longoDemais.value ? `texto-${props.comentario.id}-longo` : undefined;
+});
 const enviar = () => {
   // O texto só some quando a Meta aceitou: quem chama roda `fechar` no sucesso, e uma falha deixa o que foi escrito.
   const mensagem = texto.value.trim();
@@ -292,9 +297,7 @@ const ACAO =
           v-model="texto"
           rows="2"
           :aria-invalid="longoDemais || undefined"
-          :aria-describedby="
-            longoDemais ? `texto-${comentario.id}-longo` : undefined
-          "
+          :aria-describedby="avisoDoCampo"
           class="w-full rounded-xl border border-n-weak bg-n-solid-1 p-3 text-base text-n-slate-12 focus:outline-none focus-visible:ring-2 focus-visible:ring-n-brand"
         />
         <p
@@ -307,6 +310,14 @@ const ACAO =
         </p>
         <p v-if="abrindo === 'privado'" class="m-0 text-sm text-n-slate-11">
           {{ $t('SEUS_POSTS.POST.COMMENTS.PRIVATE_NOTE') }}
+        </p>
+        <p
+          v-else
+          :id="`texto-${comentario.id}-publica`"
+          data-seus-posts-publica
+          class="m-0 text-sm text-n-slate-11"
+        >
+          {{ $t('SEUS_POSTS.POST.COMMENTS.REPLY_NOTE') }}
         </p>
         <div class="flex flex-wrap gap-2">
           <Button

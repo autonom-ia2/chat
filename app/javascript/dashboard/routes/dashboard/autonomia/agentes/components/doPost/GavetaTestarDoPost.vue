@@ -38,6 +38,7 @@ const COM_O_DONO = [
   'nao_sei',
   'nao_sei_no_comentario',
   'material_request',
+  'material_off_criterion',
 ];
 const ICONE = {
   private: 'i-lucide-send',

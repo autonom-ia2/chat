@@ -18,7 +18,7 @@
 # antes.
 # O post que convida a comentar para receber algo (#4039): só com o convite na legenda (ConviteDaLegenda) o pedido fala dele
 # (PedidoComConvite). Sem convite, o pedido é o de antes, letra por letra. Só no comentário, quem pede o material fica com o
-# dono (PEDIU_O_MATERIAL).
+# dono (PEDIU_O_MATERIAL). O comentário que ali ficaria sem resposta passa por uma segunda pergunta (AceiteDoConvite).
 # Nada é guardado como exemplo. A chave é sempre a da própria conta (decisão do Rodrigo no #2424: "Sempre a chave de
 # cada conta"): ChaveDaConta, só o hook crm_kanban_ai, como no Rascunho e na Foto. Hook desligado ou sem chave não
 # cai na chave da instalação: é `no_credential`, e o comentário vai para o dono. O uso fica em Crm::AiUsageEvent com a
@@ -136,7 +136,8 @@ class Crm::MetaAds::ComentariosIa::Classificador
   end
 
   # A chave da decisão ('private', 'price', 'to_you', 'hide', 'no_reply'; com a resposta no comentário, 'public'; só no
-  # comentário e com o convite na legenda, 'material_request'; com o assunto proibido do dono, 'owner_topic')
+  # comentário e com o convite na legenda, 'material_request'; com o assunto proibido do dono, 'owner_topic'; o de quem aceitou o convite e
+  # não coube no "para quem", 'material_off_criterion')
   # ou nil (sem certeza). O modelo fora do ar levanta Indisponivel: "sem certeza" não é "não deu para perguntar". O
   # motor tenta de novo (CuidarJob).
   # pai: na resposta dentro de um comentário, o texto do comentário de cima (#2454), lido na Meta pelo motor.
@@ -154,11 +155,19 @@ class Crm::MetaAds::ComentariosIa::Classificador
     certeza = resposta['certainty']
     raise Indisponivel, 'invalid_response' unless decisoes.key?(escolha) && certeza.is_a?(Numeric) && certeza.between?(0, 1)
 
-    Avaliacao.new(chave: (escolha if certeza >= CERTEZA_MINIMA), escolha: escolha, certeza: certeza.to_f,
-                  motivo: resposta['reason'].to_s.strip.presence)
+    com_o_convite(Avaliacao.new(chave: (escolha if certeza >= CERTEZA_MINIMA), escolha: escolha, certeza: certeza.to_f,
+                                motivo: resposta['reason'].to_s.strip.presence), texto, pai.to_s.strip.presence)
   end
 
   private
+
+  # #4039: num post que convida, ninguém que aceitou o convite fica sem resposta.
+  def com_o_convite(avaliacao, texto, pai)
+    aceite = Crm::MetaAds::ComentariosIa::AceiteDoConvite
+    return avaliacao unless aceite::REVISA.include?(avaliacao.chave) && convida?
+
+    aceite.new(care: @care, legenda: @legenda, foto: @foto, feature: @feature, cliente: cliente).rever!(avaliacao, texto, pai: pai)
+  end
 
   def liberado!
     self.class.liberado!(@care.account)

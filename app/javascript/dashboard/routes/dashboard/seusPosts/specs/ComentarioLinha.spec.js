@@ -92,6 +92,23 @@ describe('ComentarioLinha', () => {
     expect(wrapper.find('textarea').exists()).toBe(false);
   });
 
+  it('a resposta no comentário avisa que todo mundo lê; o privado, não', async () => {
+    const wrapper = montar(comentario());
+
+    await wrapper.find('[data-seus-posts-acao]').trigger('click');
+    const aviso = wrapper.find('[data-seus-posts-publica]');
+    expect(aviso.text()).toBe(
+      'Todo mundo que vê o post vai ler a sua resposta.'
+    );
+    expect(wrapper.find('textarea').attributes('aria-describedby')).toBe(
+      aviso.attributes('id')
+    );
+
+    await wrapper.find('form button[type="button"]').trigger('click');
+    await abrirMais(wrapper, 'privado');
+    expect(wrapper.find('[data-seus-posts-publica]').exists()).toBe(false);
+  });
+
   it('o privado sai pelo evento privado, com o aviso das regras da Meta', async () => {
     const wrapper = montar(comentario());
 

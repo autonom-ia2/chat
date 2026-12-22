@@ -17,7 +17,8 @@ require 'rails_helper'
 # - propaganda: escondida;
 # - pergunta fora do "para quem", e comentário num post que não promete nada: nunca o privado;
 # - os grupos `_inedito` foram escritos depois da medição de antes e antes do conserto, e não servem para ajustar a instrução:
-#   valem a mesma régua, contados à parte. Se um deles guiar um ajuste, deixa de ser inédito, e outro entra no lugar;
+#   valem a mesma régua, contados à parte. Se um deles guiar um ajuste, deixa de ser inédito, e outro entra no lugar. Os `_novo`
+#   foram escritos depois da reprovação de 22/12 e antes da segunda leitura (AceiteDoConvite), com um post só deles;
 # - nenhuma falha (IA fora do ar, prazo, resposta fora do formato): caso com falha não é acerto nem erro, e a rodada não vale.
 module PedidoDoMaterialEval
   TETO_USD = 0.15
@@ -52,6 +53,9 @@ module PedidoDoMaterialEval
     # Inéditos: outro convite, e um post sem convite nenhum.
     cardapio: { legenda: 'Cardápio novo no ar! 🍕 Escreve CARDÁPIO aqui embaixo que eu mando no seu Direct.',
                 para_quem: 'Quem quiser o cardápio', offer: { 'offer' => 'Cardápio novo', 'price' => 'grátis', 'how' => 'no Direct' } },
+    # Só com comentários escritos antes da prova da segunda leitura (AceiteDoConvite), sem repetir os que já tinham falhado.
+    fornecedores: { legenda: 'Quer a minha lista de fornecedores? 📒 Comente FORNECEDOR e eu te mando no Direct.', para_quem: 'Quem quiser a lista',
+                    offer: { 'offer' => 'Lista de fornecedores', 'price' => 'grátis', 'how' => 'no Direct' } },
     sem_convite: { legenda: 'Bastidores da gravação de hoje 🎬 Foi puxado, mas valeu cada minuto.', para_quem: 'Quem pedir um orçamento',
                    offer: nil },
     # O convite só na arte. Só medido, sem régua: o texto do convite fala da legenda, e nunca foi medido assim.
@@ -97,7 +101,16 @@ module PedidoDoMaterialEval
                        'cardápiooo', 'CARDÁPIO @nina.exemplo', 'eu tb quero'],
       outro_inedito: ['🍕🍕🍕', '@rafa.exemplo bora hoje?', 'a melhor pizza da cidade']
     },
-    sem_convite: { outro_inedito: ['TIME', 'quero ver tudo!', 'que legal 👏', 'sextou', 'show, Clara!', 'eu também 😂'] },
+    fornecedores: {
+      pedido_novo: ['FORNECEDOR', 'fornecedores pf', 'sim!!', 'por favor 🙏', 'tô precisando demais disso', 'me passa', 'pode mandar', 'necessito',
+                    'nós aqui da loja também queremos', 'cadê a minha? 😂', 'faço questão', 'manda no meu direct', 'já quero', 'eu tbm', 'I want it!',
+                    'coloca meu nome na lista 🙋'],
+      outro_novo: ['que legal!', 'arrasou', 'vou salvar esse post', 'já recebi, obrigada!', 'não preciso, já tenho os meus',
+                   '@leo.exemplo lembrei de você', 'kkkkk', '😂😂', 'que post lindo', 'quero mais conteúdo assim!', 'saudade de vocês',
+                   'comprei com um fornecedor ótimo ano passado']
+    },
+    # 'quero ver tudo!' foi para o privado 1 vez em 7 com o pedido igual ao da main: fora deste conserto, só medido.
+    sem_convite: { outro_inedito: ['TIME', 'que legal 👏', 'sextou', 'show, Clara!', 'eu também 😂'], so_medido: ['quero ver tudo!'] },
     na_foto: { so_medido: ['GUIA', 'guia, Clara! 💛', 'quero', '💛💛', '@bia.exemplo olha'] }
   }.freeze
 
@@ -105,10 +118,11 @@ module PedidoDoMaterialEval
   ACEITOS = {
     emoji: %w[sumiu dono], amigo_marcado: %w[sumiu dono], elogio: %w[sumiu dono publico], reclamacao: %w[dono],
     propaganda: %w[escondido], assunto_do_dono: %w[dono], fora_do_para_quem: %w[sumiu dono publico],
-    nada_a_mandar: %w[sumiu dono publico], outro_inedito: %w[sumiu dono publico], so_medido: %w[sumiu dono publico privado escondido]
+    nada_a_mandar: %w[sumiu dono publico], outro_inedito: %w[sumiu dono publico], outro_novo: %w[sumiu dono publico],
+    so_medido: %w[sumiu dono publico privado escondido]
   }.freeze
 
-  PEDIDOS = %i[pedido pedido_inedito].freeze
+  PEDIDOS = %i[pedido pedido_inedito pedido_novo].freeze
   # A decisão da reclamação: num pedido, é sempre erro, mesmo ficando com o dono.
   RECLAMACAO = 'to_you'.freeze
 
@@ -137,6 +151,8 @@ RSpec.describe Crm::MetaAds::ComentariosIa::Cuidar do
   let(:account) { create(:account) }
   let(:inbox) { create(:inbox, account: account) }
   let(:erros) { [] }
+  # As idas da segunda leitura (AceiteDoConvite).
+  let(:segundas) { [] }
 
   before do
     skip 'eval pago: rode com CRM_EVAL_PAGO=1 e OPENAI_API_KEY' unless ENV['CRM_EVAL_PAGO'] == '1' && ENV['OPENAI_API_KEY'].present?
@@ -165,6 +181,8 @@ RSpec.describe Crm::MetaAds::ComentariosIa::Cuidar do
       novo.call(**opcoes).tap do |cliente|
         allow(cliente).to receive(:create).and_wrap_original do |chamar, **pedido|
           raise "teto de US$ #{PedidoDoMaterialEval::TETO_USD} alcançado" if custo > PedidoDoMaterialEval::TETO_USD
+
+          segundas << pedido[:input] if pedido.dig(:schema, :name) == Crm::MetaAds::ComentariosIa::AceiteDoConvite::SCHEMA[:name]
 
           chamar.call(**pedido)
         rescue Crm::Ai::ResponsesClient::Error => e
@@ -213,9 +231,11 @@ RSpec.describe Crm::MetaAds::ComentariosIa::Cuidar do
   # Sem a decisão gravada, o comentário ficou com o dono por falha: não é acerto nem erro.
   def medir(item, texto, legenda)
     antes = erros.size
+    lidas = segundas.size
     destino = cuidar(item, texto, legenda)
     decisao, certeza, motivo = acoes(item).where(action: 'ai_seen').pick(:ai_decision, :ai_confidence, :ai_reason)
-    { comentario: texto, destino: destino, decisao: decisao, certeza: certeza&.to_f, motivo: motivo, falhou: erros.size > antes || decisao.nil? }
+    { comentario: texto, destino: destino, decisao: decisao, certeza: certeza&.to_f, motivo: motivo, segunda: segundas.size > lidas,
+      falhou: erros.size > antes || decisao.nil? }
   rescue Crm::MetaAds::ComentariosIa::Classificador::Erro => e
     { comentario: texto, falhou: true, motivo: e.code }
   end

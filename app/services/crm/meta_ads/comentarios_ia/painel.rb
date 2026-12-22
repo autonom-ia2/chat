@@ -331,7 +331,8 @@ class Crm::MetaAds::ComentariosIa::Painel # rubocop:disable Metrics/ClassLength 
   def por_pessoa(lido, acoes)
     na_fila = lido[:linhas].select { |linha| recente?(linha) }.pluck(:id).map(&:to_s)
                            .select { |id| acoes[id].key?(Crm::MetaAds::ComentariosIa::Registro::NA_FILA) }
-    Crm::MetaAds::ComentariosIa::PessoasDoMaterial.new(@account.id, lido[:linhas], na_fila: na_fila, nao_pediram: @sairam_da_fila - @receberiam)
+    Crm::MetaAds::ComentariosIa::PessoasDoMaterial.new(@account.id, lido[:linhas], na_fila: na_fila,
+                                                                                   so_no_cartao: (@sairam_da_fila - @receberiam) | @fora_do_criterio)
   end
 
   def resultados_da_lista(to_see)
@@ -459,6 +460,7 @@ class Crm::MetaAds::ComentariosIa::Painel # rubocop:disable Metrics/ClassLength 
     @pediram_o_material = Set.new
     @sairam_da_fila = Set.new
     @receberiam = Set.new
+    @fora_do_criterio = Set.new
     @pediu_de_novo = Set.new
     @primeiro_envio = Set.new
     Crm::MetaAdsCommentAction.where(account_id: @account.id, actor: Crm::MetaAds::ComentariosIa::Registro::ACTOR, comment_id: ids.map(&:to_s))
@@ -471,7 +473,8 @@ class Crm::MetaAds::ComentariosIa::Painel # rubocop:disable Metrics/ClassLength 
 
   def separar_a_marca(acao)
     marca = Crm::MetaAds::ComentariosIa::MarcaDoPedido
-    @pediram_o_material << acao.comment_id if acao.ai_decision == Crm::MetaAds::ComentariosIa::Classificador::PEDIU_O_MATERIAL
+    @pediram_o_material << acao.comment_id if Crm::MetaAds::ComentariosIa::Cuidar::MATERIAL.include?(acao.ai_decision)
+    @fora_do_criterio << acao.comment_id if acao.ai_decision == Crm::MetaAds::ComentariosIa::AceiteDoConvite::FORA_DO_CRITERIO
     @receberiam << acao.comment_id if RECEBEM_O_PRIVADO.include?(acao.ai_decision)
     @sairam_da_fila << acao.comment_id if acao.ai_reason == Crm::MetaAds::ComentariosIa::Registro::DESLIGADO_NA_FILA
     @pediu_de_novo << acao.comment_id if acao.ai_reason == marca::DE_NOVO

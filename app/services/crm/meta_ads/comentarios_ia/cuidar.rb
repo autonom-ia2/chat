@@ -31,6 +31,7 @@
 #      que ele não sabe fica com o dono, e nunca sai frase fixa;
 #    - pediu o material do post, e o cuidado só responde no comentário (#4039): fica com o dono, sem resposta e sem conversa urgente. O
 #      Painel diz "Pediu o material" e leva a ligar o privado. Pedido numa resposta, que o Painel não lista, abre conversa sem urgência;
+#    - aceitou o convite do post, mas não cabe no "para quem" do dono (AceiteDoConvite): o mesmo, e quem manda é ele;
 #    - reclamação: não responde, e a conversa abre urgente para a pessoa;
 #    - propaganda: esconde;
 #    - o resto: nada (a reivindicação já registra que a IA leu).
@@ -51,9 +52,11 @@ class Crm::MetaAds::ComentariosIa::Cuidar # rubocop:disable Metrics/ClassLength 
   # Era o caso do privado, mas ele não sai aqui (sem o que mandar, ou a rede ainda não o libera).
   FICA_COM_O_DONO = 'kept_for_owner'.freeze
   # As decisões que deixam o comentário com o dono, sem resposta e sem conversa: o que não pôde sair no privado, o assunto dele
-  # (#2458) e o material pedido no cuidado que só responde no comentário (#4039). A decisão da IA fica na linha `ai_seen`.
-  COM_O_DONO = [FICA_COM_O_DONO, Crm::MetaAds::ComentariosIa::Classificador::DONO,
-                Crm::MetaAds::ComentariosIa::Classificador::PEDIU_O_MATERIAL].freeze
+  # (#2458) e o material pedido (#4039): no cuidado que só responde no comentário, ou por quem não cabe no "para quem". A decisão da IA fica
+  # na linha `ai_seen`.
+  MATERIAL = [Crm::MetaAds::ComentariosIa::Classificador::PEDIU_O_MATERIAL,
+              Crm::MetaAds::ComentariosIa::AceiteDoConvite::FORA_DO_CRITERIO].freeze
+  COM_O_DONO = [FICA_COM_O_DONO, Crm::MetaAds::ComentariosIa::Classificador::DONO, *MATERIAL].freeze
 
   # #2519: o comentário como fica nas linhas do Registro, que o Esperando conta por anúncio. Também o CuidarJob, quando
   # as tentativas acabam.
@@ -213,10 +216,11 @@ class Crm::MetaAds::ComentariosIa::Cuidar # rubocop:disable Metrics/ClassLength 
   # #4039: o material pedido numa resposta dentro de um comentário. O "Esperando você" só mostra o primeiro nível: sem a conversa, ninguém
   # saberia do pedido. Ela abre sem urgência, com o porquê. Sem quem comentou, não há com quem abrir.
   def com_o_dono(decisao)
-    pediu = decisao == Crm::MetaAds::ComentariosIa::Classificador::PEDIU_O_MATERIAL
+    pediu = MATERIAL.include?(decisao)
     return @registro.gravar!(registrado, FICA_COM_O_DONO) unless pediu && @comentario.resposta? && @comentario.from_id.present?
 
-    agir { @registro.gravar!(registrado, FICA_COM_O_DONO, conversation: @conversa.para_voce!(@comentario, care, decisao)) }
+    motivo = Crm::MetaAds::ComentariosIa::Classificador::PEDIU_O_MATERIAL
+    agir { @registro.gravar!(registrado, FICA_COM_O_DONO, conversation: @conversa.para_voce!(@comentario, care, motivo)) }
   end
 
   def agir

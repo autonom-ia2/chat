@@ -78,6 +78,14 @@ RSpec.describe Crm::MetaAds::ComentariosIa::Cuidar do
       expect(rede).not_to have_received(:responder)
     end
 
+    it 'quem aceitou o convite e não cabe no "para quem" também abre a conversa, com o mesmo aviso' do
+      decide('material_off_criterion')
+
+      cuidar
+
+      expect(conversa).to have_received(:para_voce!).with(have_attributes(comment_id: 'c-2'), care, 'material_request')
+    end
+
     it 'sem saber quem comentou, só fica com o dono', :aggregate_failures do
       cuidar(resposta(from_id: nil))
 

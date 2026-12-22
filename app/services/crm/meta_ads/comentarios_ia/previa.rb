@@ -152,7 +152,7 @@ class Crm::MetaAds::ComentariosIa::Previa
     return :recebe if RECEBE.include?(decisao)
     return :publico if decisao == PUBLICO
     return :dono if decisao == Crm::MetaAds::ComentariosIa::Classificador::DONO
-    return :material if decisao == Crm::MetaAds::ComentariosIa::Classificador::PEDIU_O_MATERIAL
+    return :material if Crm::MetaAds::ComentariosIa::Cuidar::MATERIAL.include?(decisao)
 
     :nao if NAO_SE_APLICA.include?(decisao)
   end

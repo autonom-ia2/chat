@@ -236,3 +236,28 @@ mínimo. Ali o pedido ao modelo é igual ao da main, então não vem deste conse
 **Convite só na arte (só medido):** "GUIA" e "guia, Clara!" certos em 14 de 14; "quero", em 5 de 7. Emoji e amigo marcado, nenhum envio.
 
 Total gasto: US$ 0,3492 de US$ 2,00, mais US$ 0,0063 da rodada não planejada.
+
+## Decisão: uma segunda leitura para quem ficaria sem resposta
+
+O pedido se perde quando a primeira pergunta, que escolhe entre muitas decisões, cobra a palavra do convite. Em vez de mexer de novo no texto
+dela, entra uma pergunta fechada, só para esse caso: **esta pessoa aceitou o convite?** (`AceiteDoConvite`)
+
+- **Quando:** só em post com convite, e só se o Classificador ia deixar sem resposta ou responder no comentário. Reclamação, propaganda e assunto
+  do dono não passam por ela. Nos posts sem convite, nada muda.
+- **Aceitou, sem "para quem":** segue como pedido.
+- **Aceitou, com "para quem":** fica com o dono (`material_off_criterion`), porque a primeira leitura disse que a pessoa não se encaixa. Tem o
+  botão no cartão e fica fora do "Mandar para todos". **A tela começa todo cuidado novo com um "para quem" escrito** ("Quem quiser o que foi
+  oferecido"): na prática, no envio no privado, é este o caminho comum.
+- **Sem certeza:** fica com o dono. **A IA não respondeu:** o job tenta de novo e, esgotado, fica com o dono.
+- **Custo:** nesta última rodada, 153 dos 552 comentários em post com convite teriam uma segunda pergunta.
+
+### Régua, escrita antes de rodar
+
+- 3 rodadas do zero, com a régua de sempre: nenhum pedido sem resposta e sem dono, nenhum respondido em círculo no comentário, nenhuma reclamação
+  falsa; onde há privado, 9 em 10 saem; no lado oposto, nenhum privado.
+- Casos novos, escritos depois da reprovação e antes desta leitura: um post só deles, com 16 pedidos e 12 comentários que não são pedido. Os 21 que
+  falharam não servem mais de inéditos.
+- Relatar quantos pedidos, e quantos comentários que não são pedido, ficam com o dono.
+- Uma rodada dos 73, pelo critério de repetição.
+- "quero ver tudo!" em post sem convite sai da régua e fica só medido: o pedido à IA é o da main.
+- Teto de US$ 2,00 no total. Reprovou, para.

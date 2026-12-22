@@ -13,8 +13,9 @@ class Crm::MetaAds::ComentariosIa::ConviteDaLegenda
   CLASSIFICADOR = Crm::MetaAds::ComentariosIa::Classificador
   MODEL = CLASSIFICADOR::MODEL
   PRAZO = 5
-  # Na tela, vem antes da pergunta do comentário (Classificador::PRAZO), e as duas têm de caber nos 15 s da requisição.
-  PRAZO_NA_TELA = 3
+  # Na tela, vem antes da pergunta do comentário (Classificador::PRAZO) e da segunda leitura dele (AceiteDoConvite::PRAZO_NA_TELA), e as três
+  # têm de caber nos 15 s da requisição.
+  PRAZO_NA_TELA = 2
   GUARDA = 30.days
   SCHEMA = {
     name: 'meta_ads_post_promise',

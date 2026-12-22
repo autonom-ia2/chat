@@ -22,15 +22,16 @@ const TEXTOS = {
 const comAviso = computed(() => props.fase in TEXTOS);
 const podeContinuar = computed(() => ['parou', 'falhou'].includes(props.fase));
 
-// A lista fica no fim da página: sem o comentário para onde ir, a pessoa cai no aviso.
+// A lista fica no fim da página: enquanto procura, a pessoa já vê que a busca está em andamento e, sem o comentário para onde ir, cai no
+// aviso. O foco só vai para o aviso no fim: procurando, ele ainda muda.
 const aviso = ref(null);
 watch(
-  comAviso,
-  async tem => {
-    if (!tem) return;
+  () => props.fase,
+  async fase => {
+    if (fase !== 'procurando' && !comAviso.value) return;
     await nextTick();
     aviso.value?.scrollIntoView({ block: 'center' });
-    aviso.value?.focus({ preventScroll: true });
+    if (comAviso.value) aviso.value?.focus({ preventScroll: true });
   },
   { immediate: true }
 );

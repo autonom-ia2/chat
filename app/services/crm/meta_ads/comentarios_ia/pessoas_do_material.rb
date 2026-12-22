@@ -10,13 +10,14 @@
 #
 # Quem o dono chamou um a um, sem a IA ter lido um pedido, e saiu da fila porque o privado foi desligado também fica só com o botão do
 # cartão: não pediu, e um envio para todos não é a hora de decidir por ele.
+# O mesmo para quem aceitou o convite e não cabe no "para quem" do dono (AceiteDoConvite): quem abre a exceção é ele, uma por uma.
 class Crm::MetaAds::ComentariosIa::PessoasDoMaterial
   MOTIVOS = %w[material material_pending material_paused queue_off].freeze
 
-  # linhas: as da Fonte. na_fila: os ids dos comentários que esperam a vez no limite por hora. nao_pediram: os que só o dono chamou.
-  def initialize(account_id, linhas, na_fila:, nao_pediram: [])
+  # linhas: as da Fonte. na_fila: os ids dos comentários que esperam a vez no limite por hora. so_no_cartao: os que o envio para todos não alcança.
+  def initialize(account_id, linhas, na_fila:, so_no_cartao: [])
     @account_id = account_id
-    @nao_pediram = nao_pediram.to_set
+    @so_no_cartao = so_no_cartao.to_set
     @linhas = linhas.index_by { |linha| linha[:id].to_s }
     @na_fila = na_fila.filter_map { |id| pessoa(id) }.to_set
   end
@@ -45,7 +46,7 @@ class Crm::MetaAds::ComentariosIa::PessoasDoMaterial
   end
 
   def alcanca?(item)
-    item[:can_send_private] && @nao_pediram.exclude?(item[:id])
+    item[:can_send_private] && @so_no_cartao.exclude?(item[:id])
   end
 
   # { [rede, pessoa] => o id do comentário que a representa }.
@@ -58,7 +59,7 @@ class Crm::MetaAds::ComentariosIa::PessoasDoMaterial
   def ordem(item)
     return 0 if recusado?(item)
 
-    resolve?(item) && @nao_pediram.exclude?(item[:id]) ? 1 : 2
+    resolve?(item) && @so_no_cartao.exclude?(item[:id]) ? 1 : 2
   end
 
   # Sem o "Tentar de novo" para todos, a recusa pode ser só daquele comentário: outro pedido da pessoa volta a valer.

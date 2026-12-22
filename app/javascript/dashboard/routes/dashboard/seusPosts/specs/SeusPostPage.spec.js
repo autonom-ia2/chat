@@ -500,7 +500,11 @@ describe('Seus posts: o post (#2305)', () => {
       const linha = wrapper.find('[data-seus-posts-comentario="9"]');
       expect(linha.attributes('data-destaque')).toBe('true');
       expect(linha.find('textarea').exists()).toBe(true);
-      expect(Element.prototype.scrollIntoView).toHaveBeenCalledTimes(1);
+      // Até o aviso, enquanto procura, e depois até o comentário.
+      expect(Element.prototype.scrollIntoView.mock.contexts).toEqual([
+        wrapper.find('[data-ia-find]').element,
+        linha.element,
+      ]);
       await wrapper.find('[data-ia-find-back]').trigger('click');
       expect(push).toHaveBeenLastCalledWith({
         name: 'seus_posts_cuidar',
@@ -536,6 +540,19 @@ describe('Seus posts: o post (#2305)', () => {
       );
       expect(Element.prototype.scrollIntoView).toHaveBeenCalledTimes(1);
       expect(wrapper.find('[data-destaque]').exists()).toBe(false);
+    });
+
+    it('enquanto procura, a página já está no aviso, sem tomar o foco', async () => {
+      comCursor();
+      SeusPostsAPI.getComments.mockReturnValue(new Promise(() => {}));
+      const wrapper = await montar();
+
+      const aviso = wrapper.find('[data-ia-find]');
+      expect(aviso.attributes('data-fase')).toBe('procurando');
+      expect(Element.prototype.scrollIntoView.mock.contexts).toEqual([
+        aviso.element,
+      ]);
+      expect(document.activeElement).not.toBe(aviso.element);
     });
 
     it('para depois de 5 páginas e deixa continuar', async () => {

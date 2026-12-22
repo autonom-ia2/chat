@@ -219,6 +219,7 @@
         "DELETE": "Delete",
         "MORE": "More",
         "REPLY_LABEL": "Your reply to {name}",
+        "REPLY_NOTE": "Everyone who sees the post can read your reply.",
         "PRIVATE_LABEL": "Your private message to {name}",
         "PRIVATE_NOTE": "The message goes to the Instagram inbox. You can send one per comment, up to 7 days after it.",
         "SEND": "Reply in the comment",
