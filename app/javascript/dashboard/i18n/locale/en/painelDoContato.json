@@ -180,7 +180,12 @@
           "SAIU": "Personal chat goes to someone on the team. If it’s about the business, the AI answers without offering anything.",
           "COM_VOCE": "While the conversation is with you, the AI doesn’t answer. To bring it back, pass the conversation to the AI.",
           "COM_COLEGA": "While the conversation is with {quem}, the AI doesn’t answer.",
-          "ESPERA": "Until someone on the team takes over, the AI only answers about the business."
+          "ESPERA": "Until someone on the team takes over, the AI only answers about the business.",
+          "SEM_AGENTE": {
+            "VOCE": "Personal chat stays with you.",
+            "COLEGA": "Personal chat stays with {quem}.",
+            "SAIU": "Personal chat goes to someone on the team."
+          }
         },
         "ARQUIVAR": {
           "TITULO": "Archive {nome}’s open card? | Archive {nome}’s {count} open cards?",

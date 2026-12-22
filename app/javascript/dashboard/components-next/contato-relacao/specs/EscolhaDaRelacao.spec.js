@@ -23,8 +23,9 @@ const fechar = vi.fn();
 const DialogStub = {
   emits: ['confirm', 'close'],
   methods: { open: abrir, close: fechar },
-  template: '<div data-test-id="pergunta" />',
+  template: '<div data-test-id="pergunta"><slot name="footer" /></div>',
 };
+const DEIXAR = '[data-test-id="deixar-aberto"]';
 
 const lido = dados => ({
   data: { relacao: 'interessado', cardsAbertos: 0, podeEditar: true, ...dados },
@@ -125,13 +126,30 @@ describe('EscolhaDaRelacao', () => {
     await flushPromises();
 
     await escolher(wrapper, 'parceiro');
-    wrapper.findComponent(DialogStub).vm.$emit('close');
+    await wrapper.find(DEIXAR).trigger('click');
     await flushPromises();
 
     expect(CrmContatoRelacaoAPI.update).toHaveBeenCalledWith(9, {
       relacao: 'parceiro',
       arquivarCards: false,
     });
+    expect(fechar).toHaveBeenCalled();
+  });
+
+  it('com Esc ou tocando fora, não grava nada, e a escolha volta ao que era', async () => {
+    CrmContatoRelacaoAPI.show.mockResolvedValue(lido({ cardsAbertos: 1 }));
+    const wrapper = montar();
+    await flushPromises();
+
+    await escolher(wrapper, 'parceiro');
+    wrapper.findComponent(DialogStub).vm.$emit('close');
+    await flushPromises();
+
+    expect(CrmContatoRelacaoAPI.update).not.toHaveBeenCalled();
+    expect(useAlert).not.toHaveBeenCalled();
+    expect(wrapper.findComponent(ChoiceSelect).props('modelValue')).toBe(
+      'interessado'
+    );
   });
 
   it('avisa os cards que ficaram abertos porque a regra não deixou arquivar', async () => {
@@ -241,8 +259,15 @@ describe('EscolhaDaRelacao: pessoa próxima', () => {
   // 21/12/2026, 12:00 UTC
   const EM = 1797854400;
   const proxima = dados =>
-    lido({ relacao: 'proxima', marcadaEm: EM, marcadaPor: EU, ...dados });
+    lido({
+      relacao: 'proxima',
+      marcadaEm: EM,
+      marcadaPor: EU,
+      caixasComAgente: [5],
+      ...dados,
+    });
   const com = (assignee, extra = {}) => ({
+    inbox_id: 5,
     meta: { assignee, assignee_type: extra.tipo || 'User' },
     additional_attributes: extra.atributos || {},
   });
@@ -329,6 +354,29 @@ describe('EscolhaDaRelacao: pessoa próxima', () => {
   });
 
   it.each([
+    ['com você', com(EU), EU, 'Conversa pessoal fica com você.'],
+    ['sem conversa aberta', null, EU, 'Conversa pessoal fica com você.'],
+    ['outra marcou', com(null), MARINA, 'Conversa pessoal fica com Marina.'],
+    [
+      'quem marcou saiu',
+      com(null),
+      null,
+      'Conversa pessoal vai para alguém da equipe.',
+    ],
+  ])(
+    'sem agente nesta caixa, a frase não fala da IA: %s',
+    async (_c, conversa, marcadaPor, frase) => {
+      CrmContatoRelacaoAPI.show.mockResolvedValue(
+        proxima({ marcadaPor, caixasComAgente: conversa ? [6] : [] })
+      );
+      const wrapper = montar({ conversa }, LIGADA);
+      await flushPromises();
+
+      expect(efeito(wrapper)).toBe(frase);
+    }
+  );
+
+  it.each([
     [EU, 'Marcado por você em 21/12/2026'],
     [MARINA, 'Marcado por Marina em 21/12/2026'],
     [null, 'Marcado em 21/12/2026 por alguém que saiu da equipe'],
@@ -397,7 +445,7 @@ describe('EscolhaDaRelacao: pessoa próxima', () => {
         'Ana vai ser Pessoa próxima nos dois casos.'
       );
       expect(atributos.description).toContain(trecho);
-      expect(atributos['cancel-button-label']).toBe(nao);
+      expect(wrapper.find(DEIXAR).text()).toBe(nao);
     }
   );
 

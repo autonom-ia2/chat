@@ -50,13 +50,17 @@ const montar = (papel = 'administrator', conversa = null, contatos = null) => {
     },
   });
 };
-const perguntar = sim =>
+const perguntar = (sim, caixasComAgente = [5]) =>
   CrmContatoRelacaoAPI.show.mockResolvedValue({
-    data: { perguntar: sim, marcadaPor: { id: 7, name: 'Bia' } },
+    data: {
+      perguntar: sim,
+      marcadaPor: { id: 7, name: 'Bia' },
+      caixasComAgente,
+    },
   });
 const gravou = relacao =>
   CrmContatoRelacaoAPI.update.mockResolvedValueOnce({
-    data: { relacao, desfeito: true },
+    data: { relacao, perguntar: true },
   });
 const faixa = w => w.find('[data-pergunta-da-pessoa-proxima]');
 // Cada toque vem depois do anterior com folga; `tocarDeNovo` é o segundo toque de quem toca duas vezes.
@@ -317,7 +321,12 @@ describe('PerguntaDaPessoaProxima', () => {
       await flushPromises();
       gravou('proxima');
       CrmContatoRelacaoAPI.show.mockResolvedValue({
-        data: { relacao: 'proxima', marcadaPor, perguntar: false },
+        data: {
+          relacao: 'proxima',
+          marcadaPor,
+          perguntar: false,
+          caixasComAgente: [5],
+        },
       });
       await tocar(w, SIM);
       loja.dados.contatos = {
@@ -384,11 +393,26 @@ describe('PerguntaDaPessoaProxima', () => {
     gravou('proxima');
     await tocar(w, SIM);
     CrmContatoRelacaoAPI.update.mockResolvedValueOnce({
-      data: { relacao: 'proxima', desfeito: false },
+      data: { relacao: 'proxima', perguntar: false },
     });
     await tocar(w, '[data-desfazer]');
 
     expect(faixa(w).exists()).toBe(false);
+  });
+
+  it('a conta deixou de seguir a pessoa antes do Desfazer: desfaz, e a pergunta não volta', async () => {
+    perguntar(true);
+    const w = montar();
+    await flushPromises();
+    gravou('proxima');
+    await tocar(w, SIM);
+    CrmContatoRelacaoAPI.update.mockResolvedValueOnce({
+      data: { relacao: 'interessado', marcadaEm: null, perguntar: false },
+    });
+    await tocar(w, '[data-desfazer]');
+
+    expect(faixa(w).exists()).toBe(false);
+    expect(loja.dados.contatos[contactId].relacao).toBe('interessado');
   });
 
   it('outra pessoa marcou e a releitura falhou: a pergunta velha não fica', async () => {
@@ -470,6 +494,7 @@ describe('PerguntaDaPessoaProxima', () => {
 
   describe('a confirmação não promete resposta da IA que não vem', () => {
     const com = (assignee, tipo = 'User', atributos = {}) => ({
+      inbox_id: 5,
       meta: { assignee, assignee_type: tipo },
       additional_attributes: atributos,
     });
@@ -487,8 +512,8 @@ describe('PerguntaDaPessoaProxima', () => {
       espera: 'Até alguém da equipe assumir, a IA só responde sobre a empresa.',
     };
     const apoio = w => w.find('[data-apoio]');
-    const responder = async (conversa, seletor, relacao) => {
-      perguntar(true);
+    const responder = async (conversa, seletor, relacao, caixas) => {
+      perguntar(true, caixas);
       const w = montar('administrator', conversa);
       await flushPromises();
       gravou(relacao);
@@ -516,6 +541,35 @@ describe('PerguntaDaPessoaProxima', () => {
       expect(faixa(w).text()).toContain('Pronto. Nada muda com Ana.');
       expect(apoio(w).exists()).toBe(diz);
     });
+
+    it.each([
+      ['com a IA dos comentários só', COM_IA],
+      ['com você', COM_VOCE],
+      ['sem ninguém', com(null)],
+    ])('sem agente nesta caixa, não fala da IA: %s', async (_c, conversa) => {
+      const sim = await responder(conversa, SIM, 'proxima', [6]);
+      expect(apoio(sim).text()).toBe('Conversa pessoal fica com você.');
+
+      const nao = await responder(conversa, NAO, 'interessado', []);
+      expect(faixa(nao).text()).toContain('Pronto. Nada muda com Ana.');
+      expect(apoio(nao).exists()).toBe(false);
+    });
+
+    it.each([
+      ['com você', COM_VOCE, [5]],
+      ['sem agente na caixa', COM_IA, []],
+    ])(
+      'não desfez o "Não", %s: diz o que continua valendo e tenta de novo',
+      async (_c, conversa, caixas) => {
+        const w = await responder(conversa, NAO, 'interessado', caixas);
+        CrmContatoRelacaoAPI.update.mockRejectedValueOnce(new Error('x'));
+        await tocar(w, '[data-desfazer]');
+
+        expect(faixa(w).text()).toContain('Não deu para desfazer.');
+        expect(apoio(w).text()).toBe('Nada mudou com Ana.');
+        expect(w.find('[data-desfazer]').text()).toBe('Tentar de novo');
+      }
+    );
 
     it('a conversa mudou de mão com a faixa aberta: o texto acompanha', async () => {
       const w = await responder(COM_IA, SIM, 'proxima');

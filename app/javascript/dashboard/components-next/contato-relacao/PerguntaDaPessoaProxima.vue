@@ -22,7 +22,7 @@ import {
 } from './relacaoDoContato';
 import { deixadaParaDepois, deixarParaDepois } from './agoraNao';
 import { primeiroNomeDoContato } from './primeiroNome';
-import { quandoAIaNaoAtende } from './quandoAIaNaoAtende';
+import { quandoAIaNaoAtende, temAgente } from './quandoAIaNaoAtende';
 import { useGravarRelacao } from './useGravarRelacao';
 
 const props = defineProps({
@@ -42,6 +42,8 @@ const estado = ref(null);
 // A resposta a caminho (ESTADO.SIM ou ESTADO.NAO) ou 'desfazer'; vazio: nada a caminho.
 const salvando = ref('');
 const falhou = ref(false);
+// As caixas em que um agente responde esta pessoa: nas outras, a confirmação não promete a IA.
+const caixasComAgente = ref([]);
 
 const raiz = ref(null);
 // Uma linha só quando a faixa tem espaço: o painel do contato aberto estreita a coluna, e a largura da janela não diz isso.
@@ -80,6 +82,7 @@ const perguntar = async () => {
     perguntar();
     return;
   }
+  caixasComAgente.value = resposta.caixasComAgente;
   estado.value = resposta.perguntar ? ESTADO.PERGUNTA : null;
   // Com a pergunta de pé, o aviso de que não salvou fica: a pessoa ainda não respondeu.
   if (!resposta.perguntar) falhou.value = false;
@@ -125,12 +128,16 @@ const desfazer = async () => {
   leitura += 1;
   salvando.value = 'desfazer';
   try {
-    const { desfeito } = await gravar(props.contactId, RELACAO.INTERESSADO, {
-      desfazer: true,
-    });
+    const { perguntar: aindaVale } = await gravar(
+      props.contactId,
+      RELACAO.INTERESSADO,
+      {
+        desfazer: true,
+      }
+    );
     falhou.value = false;
-    // Outra pessoa marcou nesse meio-tempo: vale a marca dela, e não há mais o que desfazer aqui.
-    mostrar(desfeito ? ESTADO.PERGUNTA : null);
+    // Outra pessoa marcou nesse meio-tempo, ou a conta deixou de seguir a pessoa: a pergunta já não vale, e a faixa sai.
+    mostrar(aindaVale ? ESTADO.PERGUNTA : null);
   } catch {
     falhou.value = true;
     focar('[data-desfazer]');
@@ -166,8 +173,10 @@ const conferirResposta = async () => {
   leitura += 1;
   const minha = leitura;
   try {
-    const { marcadaPor } = await ler(props.contactId);
-    if (minha === leitura && marcadaPor?.id !== usuario.value?.id) fechar();
+    const resposta = await ler(props.contactId);
+    if (minha !== leitura) return;
+    caixasComAgente.value = resposta.caixasComAgente;
+    if (resposta.marcadaPor?.id !== usuario.value?.id) fechar();
   } catch {
     // Sem rede: a confirmação fica como está.
   }
@@ -225,12 +234,24 @@ const titulo = computed(() => {
 const semIa = computed(() =>
   quandoAIaNaoAtende(props.conversa, usuario.value?.id)
 );
+const semAgente = computed(
+  () => !temAgente(caixasComAgente.value, props.conversa)
+);
+const apoioDoNao = () => {
+  if (!semAgente.value && !semIa.value)
+    return t('PESSOA_PROXIMA.PRONTO.NAO.APOIO');
+  // O título do "Não" já diz tudo; o da falha não diz o que continua valendo.
+  return falhou.value
+    ? t('PESSOA_PROXIMA.PRONTO.NAO.AINDA', { nome: nome.value })
+    : '';
+};
 const apoio = computed(() => {
   if (perguntando.value) return t('PESSOA_PROXIMA.PERGUNTA.APOIO');
-  if (estado.value === ESTADO.NAO)
-    return semIa.value ? '' : t('PESSOA_PROXIMA.PRONTO.NAO.APOIO');
+  if (estado.value === ESTADO.NAO) return apoioDoNao();
   if (falhou.value)
     return t('PESSOA_PROXIMA.PRONTO.SIM.AINDA', { nome: nome.value });
+  if (semAgente.value)
+    return t('PAINEL_DO_CONTATO.RELACAO.PROXIMA.EFEITO.SEM_AGENTE.VOCE');
   return semIa.value ? t(...semIa.value) : t('PESSOA_PROXIMA.PRONTO.SIM.APOIO');
 });
 const respostas = computed(() => [

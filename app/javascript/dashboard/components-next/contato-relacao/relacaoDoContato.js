@@ -1,9 +1,9 @@
 // #2084/#2085 — "Este contato é": Interessado, Pessoa próxima (#4009), Parceiro do mercado ou Não é negócio.
 //   ler(contactId)                      -> { relacao, cardsAbertos, podeEditar }
-//     com a chave `agente_sabe_quem_fala`, também { marcadaEm, marcadaPor, perguntar }
+//     com a chave `agente_sabe_quem_fala`, também { marcadaEm, marcadaPor, perguntar, caixasComAgente }
 //   gravar(contactId, relacao, opcoes)  -> { relacao, cardsArquivados, cardsNaoArquivados }
 //     opcoes.arquivarCards: arquiva os cards abertos que a pessoa pode arquivar (o mesmo arquivamento do CRM).
-//     opcoes.desfazer: volta ao contato que ninguém marcou.
+//     opcoes.desfazer: volta ao contato que ninguém marcou; a resposta traz { perguntar }.
 import CrmContatoRelacaoAPI from 'dashboard/api/crmContatoRelacao';
 
 export const RELACAO = Object.freeze({

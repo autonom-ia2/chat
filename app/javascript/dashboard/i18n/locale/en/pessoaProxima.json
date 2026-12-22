@@ -21,7 +21,8 @@
       },
       "NAO": {
         "TITULO": "Done. Nothing changes with {nome}.",
-        "APOIO": "The AI keeps answering as usual."
+        "APOIO": "The AI keeps answering as usual.",
+        "AINDA": "Nothing changed with {nome}."
       },
       "DESFAZER": "Undo",
       "NAO_DESFEZ": "Couldn’t undo.",

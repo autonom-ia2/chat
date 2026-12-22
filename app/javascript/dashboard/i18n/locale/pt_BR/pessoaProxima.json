@@ -21,7 +21,8 @@
       },
       "NAO": {
         "TITULO": "Pronto. Nada muda com {nome}.",
-        "APOIO": "A IA continua atendendo normalmente."
+        "APOIO": "A IA continua atendendo normalmente.",
+        "AINDA": "Nada mudou com {nome}."
       },
       "DESFAZER": "Desfazer",
       "NAO_DESFEZ": "Não deu para desfazer.",

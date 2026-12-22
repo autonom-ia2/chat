@@ -37,7 +37,7 @@ import {
   marcaDoContato,
   relacoesDaConta,
 } from './relacaoDoContato';
-import { quandoAIaNaoAtende } from './quandoAIaNaoAtende';
+import { quandoAIaNaoAtende, temAgente } from './quandoAIaNaoAtende';
 import { useGravarRelacao } from './useGravarRelacao';
 import { useProximaLigada } from './useProximaLigada';
 
@@ -103,7 +103,18 @@ const marcadaPor = computed(() => dados.value?.marcadaPor);
 const fuiEu = computed(
   () => Boolean(marcadaPor.value) && marcadaPor.value.id === eu.value?.id
 );
+const efeitoSemAgente = () => {
+  if (!marcadaPor.value)
+    return t('PAINEL_DO_CONTATO.RELACAO.PROXIMA.EFEITO.SEM_AGENTE.SAIU');
+  if (fuiEu.value)
+    return t('PAINEL_DO_CONTATO.RELACAO.PROXIMA.EFEITO.SEM_AGENTE.VOCE');
+  return t('PAINEL_DO_CONTATO.RELACAO.PROXIMA.EFEITO.SEM_AGENTE.COLEGA', {
+    quem: marcadaPor.value.name,
+  });
+};
 const efeitoDaProxima = () => {
+  if (!temAgente(dados.value.caixasComAgente, props.conversa))
+    return efeitoSemAgente();
   const semIa = quandoAIaNaoAtende(props.conversa, eu.value?.id);
   if (semIa) return t(...semIa);
   if (!marcadaPor.value)
@@ -238,12 +249,17 @@ const responder = arquivarCards => {
   pendente.value = null;
   salvar(resposta.contactId, resposta.relacao, arquivarCards);
 };
-const arquivar = () => {
-  responder(true);
+// Os dois botões gravam; "Deixar aberto" não mexe no card.
+const escolherOCard = arquivarCards => {
+  responder(arquivarCards);
   pergunta.value?.close();
 };
-// "Deixar", Esc ou tocar fora: muda a escolha e o card continua aberto.
-const deixar = () => responder(false);
+// Esc ou tocar fora: a pessoa desistiu. Nada é gravado, e a escolha volta ao que era.
+const desistir = () => {
+  if (!pendente.value) return;
+  pendente.value = null;
+  escolhida.value = dados.value?.relacao || RELACAO.INTERESSADO;
+};
 // A pergunta aberta some sem gravar nada.
 const largarPergunta = () => {
   if (!pendente.value) return;
@@ -366,10 +382,30 @@ watch(
       :mobile-margin="proximaLigada"
       :title="textoDaPergunta.titulo"
       :description="textoDaPergunta.texto"
-      :confirm-button-label="textoDaPergunta.sim"
-      :cancel-button-label="textoDaPergunta.nao"
-      @confirm="arquivar"
-      @close="deixar"
-    />
+      @confirm="escolherOCard(true)"
+      @close="desistir"
+    >
+      <template #footer>
+        <div class="flex w-full items-center justify-between gap-3">
+          <Button
+            type="button"
+            variant="faded"
+            color="slate"
+            class="w-full"
+            :class="proximaLigada && 'min-h-11'"
+            :label="textoDaPergunta.nao"
+            data-test-id="deixar-aberto"
+            @click="escolherOCard(false)"
+          />
+          <Button
+            type="submit"
+            color="blue"
+            class="w-full"
+            :class="proximaLigada && 'min-h-11'"
+            :label="textoDaPergunta.sim"
+          />
+        </div>
+      </template>
+    </Dialog>
   </div>
 </template>
