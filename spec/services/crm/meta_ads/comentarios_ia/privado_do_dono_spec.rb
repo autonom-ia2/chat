@@ -102,6 +102,13 @@ RSpec.describe Crm::MetaAds::ComentariosIa::PrivadoDoDono do
       expect(regua.recusa(linha('9'), 'skipped')).to eq('ai_working')
     end
 
+    it 'o assunto da pessoa próxima (#4009) também não: a IA ainda decide o que fazer' do
+      gravar('ai_seen', quando: 2.minutes.ago)
+      gravar('close_person_topic')
+
+      expect(regua.recusa(linha('9'), 'skipped')).to eq('ai_working')
+    end
+
     it 'diz o motivo gravado e a hora do último pedido do dono' do
       gravar('ai_seen', quando: 1.hour.ago)
       gravar('ai_unread', quando: 1.hour.ago)

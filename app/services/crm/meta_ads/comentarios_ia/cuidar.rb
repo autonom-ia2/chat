@@ -19,6 +19,11 @@
 #    da Meta: o job tenta de novo. Sem a legenda, "quanto custa esse?" pode ser decidido errado, e o motor não manda
 #    privado no escuro; esgotadas as tentativas, o comentário fica com o dono. O que a IA escolheu, a certeza e o motivo
 #    ficam na linha `ai_seen` (#2424), também quando ela age.
+#    Quem comentou é próximo do dono (#4009, QuemFala)? Antes, uma pergunta à parte: conversa pessoal ou da empresa
+#    (AssuntoPessoal). Só o da empresa segue, como o de qualquer cliente. O pessoal (`kept_for_owner`), a dúvida e a falha da
+#    IA (`ai_unread`) ficam com o dono, sem resposta. A resposta fica gravada (Registro#assunto!): o job repetido não pergunta
+#    de novo nem muda de ideia. Editado nesse meio-tempo, o comentário também fica com o dono. E o da empresa que o
+#    Classificador deixaria sem resposta fica com o dono (`kept_for_owner`): o de quem é próximo nunca some.
 #    A IA que não cuidou (sem certeza, IA barrada pela flag ou sem chave) grava `ai_unread`: o comentário
 #    fica com o dono, no "Esperando você", nunca some.
 # 4. Faz:
@@ -48,6 +53,8 @@ class Crm::MetaAds::ComentariosIa::Cuidar # rubocop:disable Metrics/ClassLength 
   JANELA = 7.days
   # Era o caso do privado, mas ele não sai aqui (sem o que mandar, ou a rede ainda não o libera).
   FICA_COM_O_DONO = 'kept_for_owner'.freeze
+  # A decisão do Classificador que não deixa nada para ninguém.
+  NAO_RESPONDE = 'no_reply'.freeze
 
   # #2519: o comentário como fica nas linhas do Registro, que o Esperando conta por anúncio. Também o CuidarJob, quando
   # as tentativas acabam.
@@ -107,12 +114,45 @@ class Crm::MetaAds::ComentariosIa::Cuidar # rubocop:disable Metrics/ClassLength 
   # O privado só sai com o que mandar (oferta ou "para quem") e na rede que já o libera; senão, a pergunta fica com o
   # dono (FICA_COM_O_DONO: o Painel a mostra em "Esperando você", não como "não se aplica").
   def decidir
+    return decisao_da_conversa_pessoal if conversa_pessoal?
+
     avaliacao = avaliar
     @registro.decisao!(registrado, avaliacao) if avaliacao
     decisao = avaliacao&.chave
-    return decisao unless %w[private price].include?(decisao)
+    return sem_sumir(decisao) unless %w[private price].include?(decisao)
 
     care.privado? && rede.privado_disponivel? ? decisao : FICA_COM_O_DONO
+  end
+
+  # #4009: a pergunta à parte já disse que o comentário da pessoa próxima é da empresa. Se o Classificador não responderia, ele
+  # fica com o dono em vez de sumir. A escolha do Classificador continua na linha `ai_seen`.
+  def sem_sumir(decisao)
+    decisao == NAO_RESPONDE && quem_comentou.proxima? ? FICA_COM_O_DONO : decisao
+  end
+
+  # #4009: com quem é próximo do dono, só segue o comentário que é da empresa, com certeza.
+  def conversa_pessoal?
+    quem_comentou.proxima? && !Crm::MetaAds::ComentariosIa::AssuntoPessoal.da_empresa?(assunto_da_pessoa_proxima)
+  end
+
+  # Na dúvida, ou sem a resposta da IA, nil: também fica com o dono (`ai_unread`), sem nova tentativa.
+  def decisao_da_conversa_pessoal
+    certeza = assunto_da_pessoa_proxima.to_h.fetch('certeza', 0)
+    FICA_COM_O_DONO if certeza >= Crm::MetaAds::ComentariosIa::AssuntoPessoal::CERTEZA_MINIMA
+  end
+
+  # Perguntado uma vez por comentário, também entre as tentativas do job (Registro#assunto!). A legenda e o comentário de cima vêm
+  # antes: sem resposta da Meta, o job tenta de novo e nada foi perguntado.
+  def assunto_da_pessoa_proxima
+    return @assunto_da_pessoa_proxima if defined?(@assunto_da_pessoa_proxima)
+
+    @assunto_da_pessoa_proxima = @registro.assunto(registrado, @comentario.text) || perguntar_o_assunto
+  end
+
+  def perguntar_o_assunto
+    pai = rede.ler_pai if @comentario.resposta?
+    assunto = Crm::MetaAds::ComentariosIa::AssuntoPessoal.new(care: care, comentario: @comentario.text, legenda: rede.legenda, pai: pai).avaliar
+    assunto && @registro.assunto!(registrado, @comentario.text, assunto)
   end
 
   # Na resposta, o comentário de cima vai à IA à parte (Classificador, `parent_comment`).
@@ -409,8 +449,7 @@ class Crm::MetaAds::ComentariosIa::Cuidar # rubocop:disable Metrics/ClassLength 
   end
 
   def classificador
-    @classificador ||= Crm::MetaAds::ComentariosIa::Classificador.new(care: care, legenda: rede.legenda, foto: texto_da_foto,
-                                                                      quem: quem_comentou)
+    @classificador ||= Crm::MetaAds::ComentariosIa::Classificador.new(care: care, legenda: rede.legenda, foto: texto_da_foto)
   end
 
   # Só chamado depois da leitura na Meta: no Facebook e no "Ler e mandar", o id de quem comentou vem dela.
