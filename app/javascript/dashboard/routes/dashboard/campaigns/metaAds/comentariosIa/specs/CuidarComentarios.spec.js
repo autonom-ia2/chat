@@ -5,6 +5,7 @@ import ptBR from 'dashboard/i18n/locale/pt_BR/metaAdsComentariosIa.json';
 import ComentariosIaAPI from 'dashboard/api/comentariosIa';
 import { useAlert } from 'dashboard/composables';
 import instagramClient from 'dashboard/api/channel/instagramClient';
+import FBChannel from 'dashboard/api/channel/fbChannel';
 import CuidarComentarios from '../CuidarComentarios.vue';
 import CuidarLigado from '../CuidarLigado.vue';
 import { ESPERA_DO_PRIVADO } from '../useCuidado';
@@ -61,6 +62,14 @@ vi.mock('dashboard/composables/store', async importOriginal => ({
 vi.mock('dashboard/api/channel/instagramClient', () => ({
   default: { generateAuthorization: vi.fn() },
 }));
+// #4010: "Conectar o Facebook" entra de novo na mesma caixa, sem sair da tela.
+const facebook = vi.hoisted(() => ({ preloadSdk: vi.fn(), login: vi.fn() }));
+vi.mock('dashboard/composables/useFacebookPageConnect', () => ({
+  useFacebookPageConnect: () => facebook,
+}));
+vi.mock('dashboard/api/channel/fbChannel', () => ({
+  default: { reauthorizeFacebookPage: vi.fn() },
+}));
 vi.mock('dashboard/composables/useAdmin', () => ({
   useAdmin: () => ({ isAdmin: { value: true } }),
 }));
@@ -116,6 +125,9 @@ describe('CuidarComentarios (#2212)', () => {
     chaves.faltam = [];
     jornada.conecta = true;
     caixas.porId = {};
+    facebook.preloadSdk.mockResolvedValue();
+    facebook.login.mockResolvedValue('token-da-pessoa');
+    FBChannel.reauthorizeFacebookPage.mockResolvedValue({});
   });
   afterEach(() => {
     montadas.splice(0).forEach(wrapper => wrapper.unmount());
@@ -818,14 +830,166 @@ describe('CuidarComentarios (#2212)', () => {
         expect(push).not.toHaveBeenCalled();
       });
 
-      it('numa Página do Facebook: o texto de sempre, sem o aviso do Instagram', async () => {
-        semLista('needs_login', { network: 'facebook' });
-        const wrapper = await montar({ instagramInboxId: 7 });
+      describe('no Facebook (#4010)', () => {
+        const daPagina = { facebookInboxId: 9 };
+        const problema = wrapper => wrapper.find('[data-ia-painel-problem]');
+        const conectarOFacebook = async wrapper => {
+          await wrapper.find('[data-ia-painel-connect]').trigger('click');
+          await flushPromises();
+        };
 
-        expect(wrapper.find('[data-ia-painel-problem]').text()).toContain(
-          'Entre de novo na Meta'
-        );
-        expect(aviso(wrapper).exists()).toBe(false);
+        it('no post da Página: entra de novo na mesma caixa, sem sair da tela, e a lista volta', async () => {
+          semLista('needs_login', { network: 'facebook' });
+          const wrapper = await montar(daPagina);
+
+          expect(problema(wrapper).text()).toContain(
+            'O Facebook desconectou. Conecte de novo'
+          );
+          expect(wrapper.text()).toContain('Parado até o Facebook voltar');
+          expect(aviso(wrapper).exists()).toBe(false);
+          // A janela do Facebook só abre no próprio toque com o SDK já carregado.
+          expect(facebook.preloadSdk).toHaveBeenCalled();
+
+          ligado([esperando({ network: 'facebook' })], { network: 'facebook' });
+          await conectarOFacebook(wrapper);
+
+          expect(FBChannel.reauthorizeFacebookPage).toHaveBeenCalledWith({
+            omniauthToken: 'token-da-pessoa',
+            inboxId: 9,
+          });
+          expect(push).not.toHaveBeenCalled();
+          expect(problema(wrapper).exists()).toBe(false);
+          expect(wrapper.find('[data-ia-to-see-row]').exists()).toBe(true);
+          expect(wrapper.find('[data-ia-facebook-back]').text()).toBe(
+            'Pronto, o Facebook voltou. Já estou lendo os comentários de novo.'
+          );
+        });
+
+        it('a leitura do post falhou pelo login (422, sem Painel nem post): o mesmo aviso, com o botão, e a lista volta', async () => {
+          ComentariosIaAPI.getCuidado.mockRejectedValue(
+            Object.assign(new Error('x'), {
+              response: { status: 422, data: { error: 'needs_permission' } },
+            })
+          );
+          const wrapper = await montar(daPagina);
+
+          expect(wrapper.find('[data-ia-error]').exists()).toBe(false);
+          expect(aviso(wrapper).exists()).toBe(false);
+          expect(problema(wrapper).text()).toContain(
+            'O Facebook desconectou. Conecte de novo'
+          );
+
+          ligado([esperando({ network: 'facebook' })], { network: 'facebook' });
+          await conectarOFacebook(wrapper);
+
+          expect(problema(wrapper).exists()).toBe(false);
+          expect(wrapper.find('[data-ia-facebook-back]').exists()).toBe(true);
+        });
+
+        it('entrou com outro Facebook, ou deixou a Página desmarcada: diz isso, sem o recado de erro, e pede de novo', async () => {
+          semLista('needs_login', { network: 'facebook' });
+          FBChannel.reauthorizeFacebookPage.mockRejectedValue({
+            response: { status: 422 },
+          });
+          const wrapper = await montar(daPagina);
+
+          await conectarOFacebook(wrapper);
+          expect(problema(wrapper).text()).toContain(
+            'não achei esta Página nesse Facebook'
+          );
+          expect(useAlert).not.toHaveBeenCalled();
+          await conectarOFacebook(wrapper);
+
+          expect(facebook.login.mock.calls[1][1]).toEqual({ askAgain: true });
+        });
+
+        it('entrou com outro Facebook e só o privado travou: o recado diz', async () => {
+          ligado([esperando({ network: 'facebook' })], { network: 'facebook' });
+          recusa(422, 'needs_login');
+          FBChannel.reauthorizeFacebookPage.mockRejectedValue({
+            response: { status: 422 },
+          });
+          const wrapper = await montar(daPagina);
+          await chamar(wrapper);
+
+          await wrapper.find('[data-ia-private-connect]').trigger('click');
+          await flushPromises();
+
+          expect(useAlert).toHaveBeenCalledWith(
+            expect.stringContaining('não achei esta Página nesse Facebook')
+          );
+        });
+
+        it('entrou e ainda falta permissão: diz, e o próximo toque pede de novo o que foi recusado', async () => {
+          semLista('needs_permission', { network: 'facebook' });
+          const wrapper = await montar(daPagina);
+
+          await conectarOFacebook(wrapper);
+          expect(problema(wrapper).text()).toContain(
+            'Toque de novo e aceite tudo. Se continuar assim, fale com o suporte.'
+          );
+          await conectarOFacebook(wrapper);
+
+          expect(facebook.login.mock.calls.map(([, opcoes]) => opcoes)).toEqual(
+            [undefined, { askAgain: true }]
+          );
+        });
+
+        it('fechou a janela do Facebook: nada muda, e o botão continua lá', async () => {
+          facebook.login.mockResolvedValue(null);
+          semLista('needs_login', { network: 'facebook' });
+          const wrapper = await montar(daPagina);
+
+          await conectarOFacebook(wrapper);
+
+          expect(FBChannel.reauthorizeFacebookPage).not.toHaveBeenCalled();
+          expect(problema(wrapper).text()).toContain('O Facebook desconectou.');
+          expect(wrapper.find('[data-ia-painel-connect]').exists()).toBe(true);
+        });
+
+        it('sem poder trocar a credencial da caixa: diz a quem pedir, sem o botão', async () => {
+          chaves.faltam = ['integration_manage'];
+          semLista('needs_login', { network: 'facebook' });
+          const wrapper = await montar(daPagina);
+
+          expect(wrapper.find('[data-ia-painel-connect]').exists()).toBe(false);
+          expect(problema(wrapper).text()).toContain(
+            ptBR.META_ADS_COMMENTS_AI.QUEM.ASK
+          );
+        });
+
+        it('no anúncio, quem lê é a conexão dos Anúncios da Meta: o botão leva a ela', async () => {
+          semLista('needs_login', { network: 'facebook' });
+          const wrapper = await montar(doAnuncio);
+
+          const conectar = wrapper.find('[data-ia-painel-connect]');
+          expect(conectar.text()).toBe('Conectar os Anúncios da Meta');
+          expect(problema(wrapper).text()).toContain(
+            'A conexão com os Anúncios da Meta caiu.'
+          );
+          expect(wrapper.text()).toContain('Parado até a Meta voltar');
+          await conectar.trigger('click');
+          expect(push).toHaveBeenCalledWith(
+            expect.objectContaining({ name: 'campaigns_meta_ads_index' })
+          );
+        });
+
+        it('o privado recusado pelo login: depois de conectar, "Chamar no privado" volta', async () => {
+          ligado([esperando({ network: 'facebook' })], { network: 'facebook' });
+          recusa(422, 'needs_login');
+          const wrapper = await montar(daPagina);
+          await chamar(wrapper);
+          expect(wrapper.find('[data-ia-send-private]').exists()).toBe(false);
+
+          await wrapper.find('[data-ia-private-connect]').trigger('click');
+          await flushPromises();
+
+          expect(FBChannel.reauthorizeFacebookPage).toHaveBeenCalled();
+          expect(wrapper.find('[data-ia-private-connection]').exists()).toBe(
+            false
+          );
+          expect(wrapper.find('[data-ia-send-private]').exists()).toBe(true);
+        });
       });
 
       it('volta do login que deu certo: "Pronto", e o aviso sai do endereço', async () => {
@@ -1084,8 +1248,8 @@ describe('CuidarComentarios (#2212)', () => {
       );
     });
 
-    it('quem não pode conectar a caixa vê a quem pedir, sem o botão', async () => {
-      jornada.conecta = false;
+    it('quem não pode refazer a conexão dos Anúncios vê a quem pedir, sem o botão', async () => {
+      chaves.faltam = ['meta_ads_manage'];
       ligado([esperando()]);
       recusa(422, 'not_connected');
       const wrapper = await montar();
@@ -1731,7 +1895,6 @@ describe('CuidarComentarios (#2212)', () => {
     [422, 'no_post', 'não aparece numa rede'],
     [422, 'no_inbox', 'Conecte a caixa'],
     [422, 'needs_login', 'Entre de novo na Meta'],
-    [404, 'not_connected', 'não está conectada'],
     [404, 'ad_not_found', 'Não achei este anúncio'],
   ])(
     'erro %s %s: diz o motivo, sem "Tentar de novo" (tentar não cura)',
@@ -1743,6 +1906,20 @@ describe('CuidarComentarios (#2212)', () => {
       expect(wrapper.find('[data-ia-error] button').exists()).toBe(false);
     }
   );
+
+  it('erro 404 not_connected no anúncio: diz qual conexão caiu, com o botão que leva a ela', async () => {
+    ComentariosIaAPI.getCuidado.mockRejectedValue(
+      falhaCom(404, 'not_connected')
+    );
+    const wrapper = await montar({ origin: 'anuncio' });
+
+    expect(wrapper.find('[data-ia-error]').exists()).toBe(false);
+    expect(wrapper.find('[data-ia-painel-problem]').text()).toContain(
+      'A conexão com os Anúncios da Meta caiu.'
+    );
+    await wrapper.find('[data-ia-painel-connect]').trigger('click');
+    expect(push).toHaveBeenCalled();
+  });
 
   it('Meta fora do ar: diz e oferece tentar de novo', async () => {
     ComentariosIaAPI.getCuidado.mockRejectedValue(
@@ -1777,6 +1954,23 @@ describe('CuidarComentarios (#2212)', () => {
     expect(aviso.text()).toContain('Entre de novo na Meta');
     expect(aviso.find('button').exists()).toBe(false);
     expect(wrapper.find('[data-ia-on]').exists()).toBe(true);
+  });
+
+  it('Anúncios da Meta sem conexão: o aviso leva a conectar, ou diz a quem pedir', async () => {
+    ComentariosIaAPI.getCuidado.mockResolvedValue({
+      data: painel({ care: 'on', para_quem: 'x', status: 'not_connected' }),
+    });
+    const wrapper = await montar({ origin: 'anuncio' });
+    expect(wrapper.find('[data-ia-painel-connect]').text()).toBe(
+      'Conectar os Anúncios da Meta'
+    );
+
+    chaves.faltam = ['meta_ads_manage'];
+    const semAcesso = await montar({ origin: 'anuncio' });
+    expect(semAcesso.find('[data-ia-painel-connect]').exists()).toBe(false);
+    expect(semAcesso.find('[data-ia-painel-problem]').text()).toContain(
+      'Peça a quem cuida da conta'
+    );
   });
 
   it('Painel sem a lista (Meta fora do ar): o aviso oferece tentar de novo', async () => {

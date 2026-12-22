@@ -27,6 +27,10 @@ module Crm::MetaAds::ComentariosIa::Registro
   NAO_CUIDOU = 'ai_unread'.freeze
   # Era o caso do privado, mas a pessoa já tem um deste post (outro comentário dela, ou o que alguém mandou na tela).
   JA_TEM_PRIVADO = 'private_reply_already'.freeze
+  # O limite de mensagens por hora da Meta (#4010, EsperaDoLimite): a pessoa está na fila, ou os 7 dias passaram antes da
+  # vez dela.
+  NA_FILA = 'private_reply_waiting'.freeze
+  VENCEU_NA_FILA = 'private_reply_expired'.freeze
   # Chegou sem cuidado ligado (#2519): a IA não cuida, e o comentário fica com o dono. Antes, sumia sem registro.
   SEM_CUIDADO = 'no_care'.freeze
   # #3489: o envio que o dono pediu pelo botão terminou (mandou, recusou ou não pôde). A tela lê a hora no Painel (`owner_tried_at`).
@@ -71,6 +75,30 @@ module Crm::MetaAds::ComentariosIa::Registro
   def gravar!(comentario, acao, conversation: nil, recusa: {})
     registrar!(comentario, acao, conversation: conversation, **recusa)
     true
+  end
+
+  # #4010: quem passa a esperar o limite de mensagens por hora da Meta, `[[comentario, lugar]]`, numa gravação só; quem já espera fica como
+  # está. A linha guarda o lugar da pessoa (EsperaDoLimite::Lugar, só ids e valores simples) em `ai_reason`: é daqui que a fila se
+  # refaz se o Redis se perder.
+  def gravar_esperas!(account_id, esperas)
+    ja_esperam = acoes(account_id).where(action: NA_FILA, comment_id: esperas.map { |comentario, _| comentario.comment_id.to_s })
+                                  .pluck(:network, :comment_id).to_set
+    linhas = esperas.reject { |comentario, _| ja_esperam.include?([comentario.network, comentario.comment_id.to_s]) }.map do |comentario, lugar|
+      { account_id: account_id, network: comentario.network, comment_id: comentario.comment_id.to_s, action: NA_FILA, actor: ACTOR,
+        ad_id: comentario.ad_id, ai_reason: lugar, at: Time.current }
+    end
+    Crm::MetaAdsCommentAction.insert_all!(linhas) if linhas.any? # rubocop:disable Rails/SkipsModelValidations
+  end
+
+  def esperando?(comentario)
+    linha(comentario, NA_FILA).exists?
+  end
+
+  # Os lugares de quem espera na conta, em lotes: só os ids ficam na memória.
+  def lugares_da_espera(account_id, lote:)
+    acoes(account_id).where(action: NA_FILA).where.not(ai_reason: nil).order(:id).ids.each_slice(lote) do |ids|
+      yield Crm::MetaAdsCommentAction.where(id: ids, action: NA_FILA).pluck(:ai_reason)
+    end
   end
 
   # O privado em resposta a comentário (2º nível, #2454) que a Meta recusou: o código e o subcódigo dela, sem texto, para
@@ -151,6 +179,22 @@ module Crm::MetaAds::ComentariosIa::Registro
     linha(comentario, 'private_reply').where.not(attempted_at: nil).exists?
   end
 
+  # O mesmo, da IA ou da equipe (#4010): enquanto a pessoa espera a vez na fila, alguém pode mandar o privado à mão.
+  def alguem_chamou_a_meta?(comentario)
+    privado_de_alguem(comentario).where.not(attempted_at: nil).exists?
+  end
+
+  # A chamada deste privado está saindo agora, em outro processo: ainda não dá para dizer se saiu.
+  def chamando_a_meta?(comentario)
+    privado_de_alguem(comentario).where(confirmed_at: nil, failed_at: nil)
+                                 .exists?(attempted_at: Crm::MetaAdsCommentAction::IN_FLIGHT.ago..)
+  end
+
+  def privado_de_alguem(comentario)
+    Crm::MetaAdsCommentAction.where(account_id: comentario.account_id, network: comentario.network, comment_id: comentario.comment_id.to_s,
+                                    action: 'private_reply')
+  end
+
   # A conversa nasce depois da reivindicação: o id dela entra na linha.
   def vincular!(comentario, acao, conversation)
     linha(comentario, acao).update_all(conversation_id: conversation.id) # rubocop:disable Rails/SkipsModelValidations
@@ -165,6 +209,23 @@ module Crm::MetaAds::ComentariosIa::Registro
   # Painel mostraria o motivo de antes, não o resultado de agora. A leitura (`ai_seen`) e o privado ficam.
   def soltar_com_o_dono!(comentario)
     linha_do_comentario(comentario).where(action: Crm::MetaAds::ComentariosIa::Esperando::COM_O_DONO + [SEM_CUIDADO]).delete_all
+  end
+
+  # O mesmo, por linha (#4010): o que estava com o dono antes de o comentário entrar na fila só sai quando a vez acaba, sem levar o
+  # motivo novo.
+  def motivos_antes_da_espera(comentario)
+    linha_do_comentario(comentario).where(action: Crm::MetaAds::ComentariosIa::Esperando::COM_O_DONO + [SEM_CUIDADO])
+                                   .where(id: ...linha(comentario, NA_FILA).minimum(:id)).ids
+  end
+
+  # A vez já teve desfecho, gravado depois de o comentário entrar na fila, e o processo morreu antes de ele sair dela.
+  def teve_desfecho_na_fila?(comentario)
+    linha_do_comentario(comentario).where(action: Crm::MetaAds::ComentariosIa::Esperando::COM_O_DONO)
+                                   .exists?(id: linha(comentario, NA_FILA).minimum(:id)..)
+  end
+
+  def soltar_motivos!(comentario, ids)
+    linha_do_comentario(comentario).where(id: ids).delete_all
   end
 
   # A conversa que o motivo de antes já abriu para a equipe (a mais recente), ou nil.

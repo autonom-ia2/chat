@@ -657,6 +657,13 @@ autonomia_insurance_aviso_do_plano_job:
   class: 'Autonomia::Insurance::AvisoDoPlanoJob'
   queue: scheduled_jobs
 
+# executed every 5 minutes; IA cuida dos comentários (#4010): recomeça a fila de quem espera o limite de mensagens por hora da
+# Meta. Sem ninguém na fila, só lê uma chave do Redis.
+crm_meta_ads_comentarios_ia_espera_do_limite_varredura_job:
+  cron: '*/5 * * * *'
+  class: 'Crm::MetaAds::ComentariosIa::EsperaDoLimiteVarreduraJob'
+  queue: scheduled_jobs
+
 # executed every hour; o aviso no sino da Prospecção (#3912 PR 4): último dia grátis e pausa das buscas novas, uma vez
 # por virada, para quem administra a conta. De hora em hora, como o da Cotação.
 autonomia_prospecting_aviso_do_plano_job:

@@ -48,7 +48,7 @@ class Crm::MetaAds::ComentariosIa::PrivadoDoDono
 
   # nil quando cabe; senão o código do porquê.
   def recusa(linha, motivo)
-    do_cuidado || do_motivo(linha, motivo) || da_rede(linha) || do_comentario(linha)
+    do_cuidado || do_motivo(linha, motivo) || da_rede(linha) || da_fila(linha) || do_comentario(linha)
   end
 
   # O motivo de estar com o dono, pelo que está gravado, para quem não tem a tela (o job). O Painel o conta com mais detalhe
@@ -81,6 +81,11 @@ class Crm::MetaAds::ComentariosIa::PrivadoDoDono
 
   def da_rede(linha)
     'private_unavailable' unless liberado_na_rede?(linha[:network])
+  end
+
+  # Quem espera a vez no limite por hora da Meta (#4010) já vai receber.
+  def da_fila(linha)
+    'ai_working' if acoes_do(linha).any? { |acao| acao.action == Crm::MetaAds::ComentariosIa::Registro::NA_FILA }
   end
 
   # O que já aconteceu no comentário, lido do banco. O privado já reservado ou mandado (toque duplo, outro dono, o próprio
