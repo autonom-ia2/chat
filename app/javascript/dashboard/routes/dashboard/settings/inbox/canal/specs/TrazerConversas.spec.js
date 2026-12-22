@@ -551,6 +551,12 @@ describe('TrazerConversas', () => {
       expect(wrapper.find('[data-falha]').text()).toContain('não sabemos');
       expect(wrapper.find('[data-ainda-la]').exists()).toBe(false);
 
+      await tocar(wrapper, '[data-mudar]');
+      expect(wrapper.find('[data-as-que-continuam]').isVisible()).toBe(false);
+      await tocar(wrapper, '[data-cancelar]');
+      expect(wrapper.find('[data-falha]').isVisible()).toBe(true);
+      expect(wrapper.find('[data-ainda-la]').exists()).toBe(false);
+
       responde(
         'tirarPerguntasDoInstagram',
         recusada({ recusas: 2, no_instagram: [] })

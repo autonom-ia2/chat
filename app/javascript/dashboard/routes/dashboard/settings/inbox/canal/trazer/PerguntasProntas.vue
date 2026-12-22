@@ -236,8 +236,7 @@ const recusada = computed(
   () =>
     props.podeMudar &&
     dados.value?.estado === 'recusada' &&
-    tela.value !== TELAS.CAIU &&
-    modo.value !== 'mudar'
+    tela.value !== TELAS.CAIU
 );
 const verAsDeLa = async () => {
   await conferir();
@@ -741,8 +740,10 @@ defineExpose({
       />
     </template>
 
+    <!-- Escondido, e não desmontado, enquanto a pessoa edita: cancelar não faz a dúvida sumir -->
     <AsQueContinuamLa
       v-if="recusada"
+      v-show="modo !== 'mudar'"
       :perguntas="dados.no_instagram || []"
       :conferir="verAsDeLa"
       :tirar="tirar"

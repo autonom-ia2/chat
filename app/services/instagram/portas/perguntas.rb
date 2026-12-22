@@ -134,7 +134,7 @@ class Instagram::Portas::Perguntas
   # Se o dono mandou publicar enquanto o Instagram respondia, vale a publicação, que o job faz em seguida.
   def apagar_do_instagram
     vista = porta.reload.updated_at
-    saem = @instagram.lidos
+    saem = @instagram.lidos || @instagram.ler if porta.estado == 'recusada'
     resultado = @instagram.apagar
     return 'entrar' if resultado.token_invalid?
 

@@ -213,6 +213,15 @@ RSpec.describe Instagram::Portas::Perguntas do
       expect(porta.reload).to have_attributes(estado: 'recusada', antes: nossas, **recusadas)
     end
 
+    it 'a leitura de quando tocou já venceu: lê de novo antes de apagar, para guardar as que saem' do
+      porta = porta_em('recusada', antes: [], **recusadas)
+      no_instagram(nossas)
+
+      perguntas.retirar!
+
+      expect(porta.reload.antes).to eq(nossas)
+    end
+
     it 'as nossas não tomam o lugar da cópia do que era do dono' do
       porta = porta_em('recusada', antes: do_dono, **recusadas)
       no_instagram(nossas)
