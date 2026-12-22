@@ -227,6 +227,7 @@
       "SAVED_AND_RESUMED": "Pronto. Guardei e voltei a cuidar dos comentários.",
       "SEND_PRIVATE": {
         "BUTTON": "Chamar no privado",
+        "THIS_PERSON": "Mandar para esta pessoa",
         "RETRY": "Tentar de novo",
         "ARIA": "Chamar {nome} no privado",
         "QUEUED": "Mandando para {nome}. Em 1 minuto chega, e este comentário sai daqui.",
@@ -567,7 +568,7 @@
       },
       "CUSTOMER": {
         "WHAT": "Quem já é cliente:",
-        "THEN": "não ofereço de novo o que já comprou."
+        "THEN": "não falo como se fosse a primeira compra."
       },
       "UNKNOWN": {
         "WHAT": "O que eu não souber:",

@@ -400,6 +400,18 @@ const ondeResponder = item => {
 // Também não recebeu, e não está na conta do "Mandar para as N pessoas": o cartão diz por quê.
 const proximaForaDoEnvio = item =>
   item.close_person && mandaATodas.value && esperamOEnvio.value.includes(item);
+// Ao lado do "Mandar para as N pessoas", o botão dela diz que é só para ela, com contorno: o azul cheio fica com o envio de todos.
+const rotuloDoPrivado = item => {
+  if (privadoDe(item)?.erro) return `${KEY}.SEND_PRIVATE.RETRY`;
+  return `${KEY}.SEND_PRIVATE.${proximaForaDoEnvio(item) ? 'THIS_PERSON' : 'BUTTON'}`;
+};
+const ariaDoPrivado = item =>
+  proximaForaDoEnvio(item)
+    ? t(`${KEY}.ANSWER_ARIA`, {
+        acao: t(rotuloDoPrivado(item)),
+        nome: handle(item),
+      })
+    : t(`${KEY}.SEND_PRIVATE.ARIA`, { nome: handle(item) });
 const comAviso = item => comBotao(item) || Boolean(privadoDe(item));
 const textoDoPrivado = item => {
   const estado = privadoDe(item);
@@ -1137,14 +1149,9 @@ const startedText = computed(() => {
               v-if="mostraBotao(item) && !peloDeTodos(item)"
               data-ia-send-private
               icon="i-lucide-send"
-              :label="
-                $t(
-                  `${KEY}.SEND_PRIVATE.${privadoDe(item)?.erro ? 'RETRY' : 'BUTTON'}`
-                )
-              "
-              :aria-label="
-                $t(`${KEY}.SEND_PRIVATE.ARIA`, { nome: handle(item) })
-              "
+              :variant="proximaForaDoEnvio(item) ? 'outline' : 'solid'"
+              :label="$t(rotuloDoPrivado(item))"
+              :aria-label="ariaDoPrivado(item)"
               :is-loading="privadoDe(item)?.fase === 'enviando'"
               :disabled="privadoDe(item)?.fase === 'enviando'"
               class="!min-h-11 w-full whitespace-nowrap !rounded-xl sm:w-auto"

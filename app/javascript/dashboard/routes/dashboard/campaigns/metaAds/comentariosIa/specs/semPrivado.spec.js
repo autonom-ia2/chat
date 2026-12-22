@@ -285,13 +285,19 @@ describe('CuidarLigado: "Mandar para as N pessoas" (#4039)', () => {
     expect(motivo(wrapper)).toBe(
       'Também não recebeu. Como é alguém próximo, deixei para você decidir.'
     );
-    expect(wrapper.findAll('[data-ia-send-private]')).toHaveLength(1);
+    const botao = wrapper.findAll('[data-ia-send-private]');
+    expect(botao).toHaveLength(1);
+    expect(botao[0].text()).toBe('Mandar para esta pessoa');
+    expect(botao[0].attributes('aria-label')).toContain(
+      'Mandar para esta pessoa: '
+    );
 
     // Sem o envio para todos na tela, não há conta para explicar.
     expect(wrapper.find('[data-ia-send-all]').exists()).toBe(true);
     const sozinha = montar([proxima]);
     expect(sozinha.find('[data-ia-send-all]').exists()).toBe(false);
     expect(sozinha.text()).not.toContain('alguém próximo');
+    expect(sozinha.text()).not.toContain('Mandar para esta pessoa');
   });
 
   it('quem saiu da fila porque o privado foi desligado: o motivo certo, e o caminho de ligar', () => {

@@ -12,6 +12,7 @@ defineProps({
 const { t } = useI18n();
 </script>
 
+<!-- eslint-disable-next-line vue/no-root-v-if -->
 <template>
   <span
     v-if="ehProxima(contact)"

@@ -402,7 +402,7 @@ describe('CuidarDono (#2212)', () => {
         true,
         [
           'Pessoa próxima: conversa pessoal fica com você.',
-          'Quem já é cliente: não ofereço de novo o que já comprou.',
+          'Quem já é cliente: não falo como se fosse a primeira compra.',
         ],
       ],
     ])(

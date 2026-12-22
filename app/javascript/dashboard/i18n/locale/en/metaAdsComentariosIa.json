@@ -227,6 +227,7 @@
       "SAVED_AND_RESUMED": "Done. I saved it and I'm taking care of the comments again.",
       "SEND_PRIVATE": {
         "BUTTON": "Message in private",
+        "THIS_PERSON": "Send to this person",
         "RETRY": "Try again",
         "ARIA": "Message {nome} in private",
         "QUEUED": "Sending to {nome}. In 1 minute it arrives, and this comment leaves here.",
@@ -567,7 +568,7 @@
       },
       "CUSTOMER": {
         "WHAT": "Existing customers:",
-        "THEN": "I don’t offer again what they already bought."
+        "THEN": "I don’t talk as if it were their first purchase."
       },
       "UNKNOWN": {
         "WHAT": "What I don't know:",
