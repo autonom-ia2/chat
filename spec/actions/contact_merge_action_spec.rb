@@ -40,6 +40,17 @@ describe ContactMergeAction do
       expect(base_contact.custom_attributes['val_empty_new']).to eq('')
     end
 
+    # #4009: a ficha do Instagram é de uma leitura só, a de quem fica; o resto continua completando.
+    it 'does not fill the base Instagram reading with fields from the mergee one' do
+      base_contact.update!(additional_attributes: { 'instagram_profile_read' => { 'inbox_id' => 1, 'at' => 10 } })
+      mergee_contact.update!(additional_attributes: { 'city' => 'Santos', 'social_instagram_is_user_follow_business' => true,
+                                                      'instagram_profile_read' => { 'inbox_id' => 2, 'at' => 20 } })
+
+      contact_merge
+
+      expect(base_contact.reload.additional_attributes).to eq('city' => 'Santos', 'instagram_profile_read' => { 'inbox_id' => 1, 'at' => 10 })
+    end
+
     # #3071: a ficha nova promete que as etiquetas do absorvido passam para o que fica.
     context 'when mergee contact has labels' do
       it 'keeps the base labels and adds the mergee ones, without repeating' do

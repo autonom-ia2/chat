@@ -14,7 +14,7 @@ RSpec.describe Relacionamentos::Trazer::PessoaCriada, :aggregate_failures do
   let(:empresa) { account.companies.create!(name: 'Oficina Central') }
   let(:pessoa) { create(:contact, account: account, name: 'Pessoa Da Lista', phone_number: '+5511987650050') }
   # As colunas que apontam para outra tabela precisam de um registro de verdade.
-  let(:de_outra_tabela) { { 'company_id' => empresa.id, 'opted_out_by_id' => user.id } }
+  let(:de_outra_tabela) { { 'company_id' => empresa.id, 'opted_out_by_id' => user.id, 'relacao_marcada_por_id' => user.id } }
 
   # O texto que entra no resumo com segredo (Relacionamentos::CampoPreenchido.resumo): duas fichas com o mesmo texto
   # têm o mesmo resumo.

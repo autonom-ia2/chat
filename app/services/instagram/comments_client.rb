@@ -82,6 +82,11 @@ class Instagram::CommentsClient
     request(:get, recipient_id.to_s, { fields: 'is_user_follow_business' })
   end
 
+  # Os campos do perfil de quem já escreveu à conta (#4009). Antes disso a Meta recusa com 230.
+  def profile(recipient_id)
+    request(:get, recipient_id.to_s, { fields: Instagram::PerfilDaPessoa::CAMPOS.join(',') })
+  end
+
   # O @ do perfil da caixa, que o canal não guarda.
   def username
     request(:get, @channel.graph_node.to_s, { fields: 'username' })

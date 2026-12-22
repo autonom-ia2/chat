@@ -19,9 +19,12 @@ class Instagram::BaseMessageText < Instagram::WebhooksBaseService
 
     return unsend_message if message_is_deleted?
 
-    ensure_contact(contact_id) if contacts_first_message?(contact_id)
+    primeira = contacts_first_message?(contact_id)
+    ensure_contact(contact_id) if primeira
 
     create_message
+    # Quem já tinha contato (#4009): o perfil é lido num job. O eco é a conta escrevendo, não a pessoa.
+    Instagram::PerfilDaPessoa.reler_se_preciso(@contact_inbox) unless primeira || agent_message_via_echo?
   end
 
   private
