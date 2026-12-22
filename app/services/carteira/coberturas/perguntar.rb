@@ -4,7 +4,8 @@
 # - a cobertura que não está escrita lá sai da lista, e a lista fica `incompleta`;
 # - o limite, a franquia e o telefone só ficam quando estão escritos depois do nome da cobertura, no mesmo `trecho` da
 #   página. O limite, também sem o nome de outra cobertura no meio: seria o dela. A franquia do veículo e o telefone da
-#   assistência costumam vir uma vez só, depois de várias linhas. O que não confere sai, com o campo em `conferir`.
+#   assistência costumam vir uma vez só, depois de várias linhas: neles, só não pode haver no meio uma cobertura com outra
+#   franquia ou outro telefone. O que não confere sai, com o campo em `conferir`.
 #
 # O que a conferência NÃO vê: a coluna. O prêmio e o limite estão na mesma linha. Quem mede isso é a bateria com gabarito
 # (spec/services/carteira/coberturas/perguntar_eval_spec.rb), que roda antes de ligar e a cada mudança do texto daqui.
@@ -125,18 +126,23 @@ class Carteira::Coberturas::Perguntar
   # nil no lugar da linha que não está na página que ela aponta.
   def conferidas(linhas, paginas)
     ancoras = paginas.to_h { |pagina| [pagina.numero, Carteira::Leitor::Ancora.new([pagina])] }
-    nomes = linhas.filter_map { |linha| linha['nome'] if linha.is_a?(Hash) }
-    linhas.map { |linha| conferida(linha, ancoras[linha['pagina']], nomes) if linha.is_a?(Hash) }
+    com_nome = linhas.select { |linha| linha.is_a?(Hash) && linha['nome'].present? }
+    linhas.map { |linha| conferida(linha, ancoras[linha['pagina']], com_nome) if linha.is_a?(Hash) }
   end
 
-  def conferida(linha, ancora, nomes)
+  def conferida(linha, ancora, todas)
     nome = ancora&.escrito(linha['nome'])
     return if nome.blank?
 
     trecho = ancora.escrito(linha['trecho'], maximo: MAXIMO_DO_TRECHO)
     valores = linha.slice(*VALORES).transform_values { |valor| valor.to_s.squish.presence }.compact
-    juntos = valores.select { |campo, valor| trecho && junto?(trecho, nome, valor, campo == 'limite' ? nomes : []) }
+    juntos = valores.select { |campo, valor| trecho && junto?(trecho, nome, valor, barram(campo, valor, todas)) }
     { 'nome' => nome, 'contratada' => linha['contratada'] == true, **juntos, 'conferir' => (valores.keys - juntos.keys).presence }.compact
+  end
+
+  # Os nomes que não podem aparecer entre o nome da cobertura e este valor dela.
+  def barram(campo, valor, todas)
+    todas.select { |linha| campo == 'limite' || (linha[campo].present? && linha[campo].to_s.squish != valor) }.pluck('nome')
   end
 
   # Pedaço inteiro (Carteira::Leitor::Tokens), e depois do nome, com a pontuação e os símbolos dele: "5" não é "5%". `nomes`:

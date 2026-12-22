@@ -29,12 +29,15 @@ class Carteira::Coberturas::Ler
   def call
     return unless Carteira::Coberturas.liberada?(@account) && falta_ler?
 
+    conferida_com = quem_e
     lidas = ler
-    # O PDF pode ter sido trocado enquanto o modelo lia: a resposta é do outro.
-    @apolice.with_lock { Carteira::Coberturas.gravar(@apolice, coberturas: lidas) if falta_ler? }
+    # Enquanto o modelo lia, o PDF pode ter sido trocado, ou o seguro corrigido: a resposta é do que havia antes.
+    @apolice.with_lock { Carteira::Coberturas.gravar(@apolice, coberturas: lidas) if falta_ler? && quem_e == conferida_com }
   end
 
   private
+
+  def quem_e = @apolice.slice(*Carteira::ComCoberturas::QUEM_E)
 
   def falta_ler?
     @apolice.pdf.attached? && [@apolice.pdf.blob_id, @apolice.coberturas_do_pdf].all?(@arquivo) && @apolice.coberturas.nil?

@@ -130,6 +130,40 @@ RSpec.describe Carteira::Coberturas, :aggregate_failures do
                                                    'conferir' => ['limite'])
     end
 
+    it 'a franquia de outra peça não passa; a única do veículo passa, mesmo depois de outras linhas' do
+      conferir = lambda do |*linhas|
+        texto = linhas.first['trecho']
+        pagina = Carteira::Leitor::Paginas::Pagina.new(numero: 2, texto: texto)
+        responde(*linhas)
+        described_class::Perguntar.new(account: account, cliente: cliente).call([pagina])['linhas'].first
+      end
+      errada = { 'nome' => 'Para-brisa', 'franquia' => '120,00', 'trecho' => 'Para-brisa 390,00 Vidro lateral 120,00 Farol 260,00' }
+      farol = { 'nome' => 'Farol', 'franquia' => '260,00' }
+
+      expect(conferir.call(errada, { 'nome' => 'Vidro lateral', 'franquia' => '390,00' }, farol)).to include('conferir' => ['franquia'])
+      expect(conferir.call(errada, { 'nome' => 'Vidro lateral' }, farol)).to include('franquia' => '120,00')
+    end
+
+    it 'a leitura de um arquivo com mais páginas do que vão à IA sai incompleta' do
+      pagina = Carteira::Leitor::Paginas::Pagina.new(numero: 2, texto: 'Apólice EX-2026.001234 de 12/11/2026 a 12/11/2027 Vidros')
+      paginas = instance_double(Carteira::Leitor::Paginas, escolhidas: [pagina], ocr_falhou?: false, total: 20)
+      allow(Carteira::Leitor::Paginas).to receive(:new).and_return(paginas)
+      responde({ 'nome' => 'Vidros' })
+
+      expect(ler.coberturas).to eq('linhas' => [{ 'nome' => 'Vidros', 'contratada' => true }], 'incompleta' => true)
+    end
+
+    it 'o seguro corrigido durante a leitura não recebe a resposta conferida com os dados velhos' do
+      allow(cliente).to receive(:create) do
+        corrigida = Carteira::Apolice.find(apolice.id)
+        corrigida.update!(numero: 'EX-7', numero_chave: 'EX7')
+        described_class.pedir(corrigida)
+        { text: { numero: 'EX-2026.001234', fim_vigencia: '2027-11-12', endosso: false, coberturas: [] }.to_json, usage: {} }
+      end
+
+      expect(ler.coberturas).to be_nil
+    end
+
     it 'o endosso só traz o que mudou: a lista sai incompleta' do
       responde({ 'nome' => 'Danos materiais a terceiros' }, endosso: true)
 
