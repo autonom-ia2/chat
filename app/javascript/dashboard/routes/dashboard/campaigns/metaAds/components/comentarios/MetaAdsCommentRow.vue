@@ -100,6 +100,14 @@ const open = async kind => {
   field.value?.focus();
 };
 
+// Da resposta pública para o privado, com o que já foi escrito.
+const switchToPrivate = async () => {
+  draftKind.value = 'private';
+  composer.value = 'private';
+  await nextTick();
+  field.value?.focus();
+};
+
 const row = ref(null);
 watch(
   () => props.destaque,
@@ -247,7 +255,14 @@ const DANGER =
               data-ad-comment-unanswered
               class="rounded-md bg-n-amber-3 px-1.5 text-xs font-medium text-n-amber-11"
             >
-              {{ $t(`${KEY}.UNANSWERED`) }}
+              {{ $t(`${KEY}.${destaque ? 'WAITING' : 'UNANSWERED'}`) }}
+            </span>
+            <span
+              v-else-if="destaque && !comment.hidden"
+              data-ad-comment-answered
+              class="rounded-md bg-n-teal-3 px-1.5 text-xs font-medium text-n-teal-11"
+            >
+              {{ $t(`${KEY}.ANSWERED`) }}
             </span>
             <span
               v-if="comment.hidden"
@@ -259,7 +274,7 @@ const DANGER =
             </span>
           </p>
           <div
-            v-if="canManage && useMenu"
+            v-if="canManage && useMenu && !composer"
             ref="menu"
             class="relative -my-2.5 -mr-2 shrink-0 sm:hidden"
           >
@@ -317,7 +332,7 @@ const DANGER =
         </div>
         <p
           v-if="comment.text"
-          class="m-0 whitespace-pre-line break-words text-sm leading-relaxed"
+          class="m-0 whitespace-pre-line break-words text-base"
           :class="comment.hidden ? 'text-n-slate-11' : 'text-n-slate-12'"
         >
           {{ comment.text }}
@@ -452,7 +467,7 @@ const DANGER =
             :aria-describedby="
               tooLong ? `comment-${comment.id}-too-long` : undefined
             "
-            class="mb-0 h-auto min-h-24 w-full resize-y rounded-lg border-0 bg-n-solid-1 p-2.5 text-sm text-n-slate-12 ring-1 ring-inset ring-n-weak focus:outline-none focus:ring-2 focus:ring-n-brand"
+            class="mb-0 h-auto min-h-24 w-full resize-y rounded-lg border-0 bg-n-solid-1 p-2.5 text-base text-n-slate-12 ring-1 ring-inset ring-n-weak focus:outline-none focus:ring-2 focus:ring-n-brand"
             @keydown.esc="close"
           />
           <p
@@ -463,10 +478,24 @@ const DANGER =
           >
             {{ $t(`${KEY}.ERRORS.TEXT_TOO_LONG`) }}
           </p>
-          <div class="flex flex-wrap items-center justify-end gap-2">
+          <button
+            v-if="composer === 'public' && comment.can_reply_private"
+            type="button"
+            data-ad-comment-prefer-private
+            class="inline-flex min-h-11 items-center gap-2 self-start rounded-lg border-0 bg-transparent p-0 text-sm font-medium text-n-blue-11 hover:underline focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-n-brand"
+            @click="switchToPrivate"
+          >
+            <span class="i-lucide-send size-4" aria-hidden="true" />
+            {{ $t(`${KEY}.PREFER_PRIVATE`) }}
+          </button>
+          <div
+            class="flex flex-wrap items-center justify-end gap-2 max-sm:flex-col-reverse max-sm:items-stretch"
+          >
+            <!-- Quem veio só para responder esta pessoa já tem a volta embaixo do comentário. -->
             <button
+              v-if="!destaque || !unanswered || composer === 'private'"
               type="button"
-              class="inline-flex min-h-11 items-center rounded-lg border-0 bg-transparent px-3 text-sm font-medium text-n-slate-11 hover:bg-n-alpha-2"
+              class="inline-flex min-h-11 items-center justify-center rounded-lg border-0 bg-transparent px-3 text-sm font-medium text-n-slate-11 hover:bg-n-alpha-2"
               @click="close"
             >
               {{ $t(`${KEY}.CANCEL`) }}
@@ -475,7 +504,7 @@ const DANGER =
               type="submit"
               data-ad-comment-send
               :disabled="!text.trim() || sending || tooLong"
-              class="inline-flex min-h-11 items-center gap-1.5 whitespace-nowrap rounded-lg border-0 bg-n-brand px-4 text-sm font-medium text-white hover:bg-n-brand/90 disabled:opacity-50"
+              class="inline-flex min-h-11 items-center justify-center gap-1.5 whitespace-nowrap rounded-lg border-0 bg-n-brand px-4 text-sm font-medium text-white hover:bg-n-brand/90 disabled:opacity-70 max-sm:w-full"
             >
               <span
                 class="i-lucide-send-horizontal size-4"

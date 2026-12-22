@@ -36,7 +36,8 @@ const props = defineProps({
   // #4039: { id, rede, escrever }, o comentário em que a lista abre (quem veio do "Responder no anúncio"), ou null.
   procurado: { type: Object, default: null },
 });
-const emit = defineEmits(['voltar']);
+// `foco`: a página mostra só o comentário procurado, ou volta a mostrar tudo.
+const emit = defineEmits(['voltar', 'foco']);
 
 const { t, te, locale } = useI18n();
 
@@ -200,6 +201,28 @@ const find = async () => {
 };
 const isWanted = comment =>
   fase.value === 'achou' && comment.id === props.procurado?.id;
+const wantedDone = computed(() => {
+  const comment = wantedResult()?.comments?.find(
+    ({ id }) => id === props.procurado?.id
+  );
+  return !comment || !isUnanswered(comment);
+});
+const focused = computed(() => fase.value !== '');
+watch(
+  () => (loading.value ? Boolean(props.procurado) : focused.value),
+  foco => emit('foco', foco),
+  { immediate: true }
+);
+const panel = ref(null);
+const seeAll = async () => {
+  procurar(null);
+  await nextTick();
+  const row = [...panel.value.querySelectorAll('[data-ad-comment]')].find(
+    ({ dataset }) => dataset.commentId === props.procurado.id
+  );
+  (row || panel.value).scrollIntoView({ block: row ? 'center' : 'start' });
+  (row?.querySelector('textarea') || row)?.focus({ preventScroll: true });
+};
 const retry = async () => {
   await read(current.value);
   find();
@@ -370,7 +393,10 @@ const tabCount = aba => {
       data-ad-comments
       class="flex flex-col gap-4 rounded-2xl bg-n-solid-1 p-4 ring-1 ring-inset ring-n-weak sm:p-6"
     >
-      <div class="flex flex-wrap items-center justify-between gap-2">
+      <div
+        v-show="!focused"
+        class="flex flex-wrap items-center justify-between gap-2"
+      >
         <h4 class="m-0 text-sm font-semibold text-n-slate-11">
           {{ $t(`${KEY}.TITLE`) }}
         </h4>
@@ -394,6 +420,7 @@ const tabCount = aba => {
       <template v-else>
         <div
           v-if="visible.length > 1"
+          v-show="!focused"
           role="tablist"
           :aria-label="$t(`${KEY}.TITLE`)"
           data-ad-comments-tabs
@@ -435,19 +462,13 @@ const tabCount = aba => {
 
         <div
           :id="`ad-comments-panel-${current.key}`"
+          ref="panel"
           role="tabpanel"
           :aria-labelledby="
             visible.length > 1 ? `ad-comments-tab-${current.key}` : undefined
           "
           class="flex flex-col gap-4"
         >
-          <AvisoDoComentario
-            :fase="fase"
-            :rede="procurado?.rede"
-            no-anuncio
-            @continuar="find"
-            @voltar="emit('voltar')"
-          />
           <div
             v-if="failed[current.key]"
             data-ad-comments-error
@@ -504,7 +525,7 @@ const tabCount = aba => {
           </div>
 
           <p
-            v-else-if="!result?.comments?.length"
+            v-else-if="!result?.comments?.length && !focused"
             data-ad-comments-empty
             class="m-0 text-sm text-n-slate-11"
           >
@@ -513,15 +534,20 @@ const tabCount = aba => {
 
           <template v-else>
             <p
-              v-if="canManage && $te(`${KEY}.${current.key}.NOTE`)"
+              v-if="canManage && !focused && $te(`${KEY}.${current.key}.NOTE`)"
               data-ad-comments-note
               class="m-0 text-sm text-n-slate-11"
             >
               {{ $t(`${KEY}.${current.key}.NOTE`) }}
             </p>
-            <ul class="m-0 flex flex-col gap-5 p-0" data-ad-comments-list>
+            <ul
+              v-show="!focused || fase === 'achou'"
+              class="m-0 flex flex-col gap-5 p-0"
+              data-ad-comments-list
+            >
               <MetaAdsCommentRow
                 v-for="comment in comments"
+                v-show="!focused || comment.id === procurado?.id"
                 :key="comment.id"
                 :comment="comment"
                 :can-manage="canManage"
@@ -533,7 +559,7 @@ const tabCount = aba => {
               />
             </ul>
             <button
-              v-if="canShowMore"
+              v-if="canShowMore && !focused"
               type="button"
               data-ad-comments-more
               :disabled="loadingMore"
@@ -543,6 +569,16 @@ const tabCount = aba => {
               {{ $t(`${KEY}.MORE`) }}
             </button>
           </template>
+
+          <AvisoDoComentario
+            :fase="fase"
+            :rede="procurado?.rede"
+            no-anuncio
+            :resolvido="wantedDone"
+            @continuar="find"
+            @voltar="emit('voltar')"
+            @ver-todos="seeAll"
+          />
         </div>
       </template>
 

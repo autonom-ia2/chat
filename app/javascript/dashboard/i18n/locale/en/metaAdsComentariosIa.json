@@ -720,6 +720,7 @@
       "KEEP": "Keep looking",
       "GONE": "I couldn’t find this comment. It may have been deleted on {rede}.",
       "BACK": "Back to who’s waiting for you",
+      "ALL": "See all comments",
       "FAILED": "I couldn’t read all the comments right now."
     },
     "SEM_PRIVADO": {

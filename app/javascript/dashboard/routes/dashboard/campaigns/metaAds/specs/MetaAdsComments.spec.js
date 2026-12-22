@@ -435,9 +435,23 @@ describe('MetaAdsComments (#2196)', () => {
       expect(row.find('textarea').exists()).toBe(true);
       await shell.find('[data-ia-find-back]').trigger('click');
       expect(shell.emitted('voltar')).toHaveLength(1);
+      expect(shell.find('[data-comment-id="f1"]').element.style.display).toBe(
+        'none'
+      );
+      expect(shell.find('[data-ad-comments-tabs]').element.style.display).toBe(
+        'none'
+      );
+      expect(shell.emitted('foco').at(-1)).toEqual([true]);
 
-      await shell.find('[data-ad-comments-tab="INSTAGRAM"]').trigger('click');
-      expect(shell.find('[data-ia-find]').exists()).toBe(false);
+      await row.find('textarea').setValue('Aqui está!');
+      await shell.find('[data-ia-find-all]').trigger('click');
+      await flushPromises();
+      expect(shell.find('[data-comment-id="f1"]').element.style.display).toBe(
+        ''
+      );
+      expect(shell.find('[data-destaque]').exists()).toBe(false);
+      expect(shell.find('textarea').element.value).toBe('Aqui está!');
+      expect(shell.emitted('foco').at(-1)).toEqual([false]);
     });
 
     it('reads the next pages of that network only', async () => {
@@ -465,7 +479,8 @@ describe('MetaAdsComments (#2196)', () => {
         { procurado }
       );
 
-      expect(shell.find('[data-ia-find]').exists()).toBe(false);
+      expect(shell.find('[data-ia-find]').attributes('data-fase')).toBe('');
+      expect(shell.emitted('foco').at(-1)).toEqual([false]);
       expect(
         shell.find('[data-ad-comments-state="not_inbox_member"]').exists()
       ).toBe(true);

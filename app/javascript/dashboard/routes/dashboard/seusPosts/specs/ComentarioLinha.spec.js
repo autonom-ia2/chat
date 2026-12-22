@@ -104,9 +104,12 @@ describe('ComentarioLinha', () => {
       aviso.attributes('id')
     );
 
-    await wrapper.find('form button[type="button"]').trigger('click');
-    await abrirMais(wrapper, 'privado');
+    await wrapper.find('textarea').setValue('Aqui está!');
+    await wrapper.find('[data-seus-posts-prefiro-privado]').trigger('click');
     expect(wrapper.find('[data-seus-posts-publica]').exists()).toBe(false);
+    await wrapper.find('form').trigger('submit');
+    expect(wrapper.emitted('responder')).toBeUndefined();
+    expect(wrapper.emitted('privado')[0][0]).toBe('Aqui está!');
   });
 
   it('o privado sai pelo evento privado, com o aviso das regras da Meta', async () => {
@@ -159,7 +162,7 @@ describe('ComentarioLinha', () => {
     await wrapper.find('[data-seus-posts-acao]').trigger('click');
     await wrapper.vm.$nextTick();
     expect(document.activeElement).toBe(wrapper.find('textarea').element);
-    await wrapper.find('button[type="button"]').trigger('click');
+    await wrapper.findAll('form button').at(-1).trigger('click');
     await wrapper.vm.$nextTick();
     expect(document.activeElement).toBe(
       wrapper.find('[data-seus-posts-acao]').element

@@ -394,6 +394,9 @@ const showComments = computed(
     commentTabs.value.length > 0 &&
     Boolean(gestao.value || (ad.value && !withoutSpend.value))
 );
+// Enquanto a lista procura e mostra esse comentário, a página fica só com o título e ele (`data-fica`).
+const soOProcurado = ref(false);
+const focado = computed(() => showComments.value && soOProcurado.value);
 
 // IA cuida dos comentários (#2212, B2, flag meta_ads_comentarios_ia): a entrada fica onde os comentários ficam, e só
 // com eles (showComments já pede a flag dos comentários de ao menos uma rede, como o servidor).
@@ -493,10 +496,15 @@ const image = computed(
 </script>
 
 <template>
-  <section data-ad-detail class="flex flex-col gap-5">
+  <section
+    data-ad-detail
+    class="flex flex-col gap-5"
+    :class="focado && '[&>:not([data-fica])]:hidden'"
+  >
     <button
       type="button"
       data-ad-detail-back
+      data-fica
       class="inline-flex min-h-11 items-center gap-2 rounded-xl border-0 bg-n-solid-1 px-4 text-sm font-medium text-n-slate-12 no-underline ring-1 ring-inset ring-n-weak transition hover:bg-n-alpha-1 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-n-brand self-start"
       @click="emit('back')"
     >
@@ -530,6 +538,18 @@ const image = computed(
     <!-- Sem números no período (nunca rodou, ou parou antes): o aviso fica, e o que a conexão lê ao vivo na Meta
     (situação, orçamento, post e comentários) continua aqui (#2335). -->
     <template v-else-if="!ad">
+      <header
+        v-if="focado && gestao?.name"
+        data-ad-detail-titulo
+        data-fica
+        class="rounded-2xl bg-n-heroi px-5 py-5 ring-1 ring-inset ring-white/10 dark:bg-n-heroi-escuro sm:px-7 sm:py-6"
+      >
+        <h3
+          class="m-0 text-balance text-2xl font-bold leading-tight tracking-tight text-white sm:text-3xl"
+        >
+          {{ gestao.name }}
+        </h3>
+      </header>
       <p
         data-ad-detail-empty
         class="m-0 rounded-2xl bg-n-solid-1 p-6 text-sm text-n-slate-11 ring-1 ring-inset ring-n-weak"
@@ -586,25 +606,31 @@ const image = computed(
       />
       <MetaAdsComments
         v-if="showComments"
+        data-fica
         :ad-id="adId"
         :abas="commentTabs"
         :can-manage="canManage"
         :can-create-inbox="canCreateInbox"
         :procurado="procurado"
         @voltar="voltarParaQuemEspera"
+        @foco="soOProcurado = $event"
       />
     </template>
 
     <template v-else>
       <header
         data-ad-detail-hero
+        data-fica
         class="relative flex flex-col gap-2 overflow-hidden rounded-2xl bg-n-heroi px-5 py-5 text-white ring-1 ring-inset ring-white/10 dark:bg-n-heroi-escuro sm:px-7 sm:py-6"
       >
         <span
           aria-hidden="true"
           class="pointer-events-none absolute -end-16 -top-24 size-72 rounded-full border-[3rem] border-n-blue-9 opacity-15"
         />
-        <p class="relative m-0 text-sm font-medium text-white/70">
+        <p
+          v-if="!focado"
+          class="relative m-0 text-sm font-medium text-white/70"
+        >
           {{ periodContext }}
         </p>
         <h3
@@ -616,7 +642,7 @@ const image = computed(
           {{ ad.name || $t('CRM_KANBAN.META_ADS_HUB.PANEL.AD_NO_NAME') }}
         </h3>
         <p
-          v-if="context.length"
+          v-if="context.length && !focado"
           data-ad-detail-context
           class="relative m-0 flex flex-wrap items-baseline gap-x-5 gap-y-1 text-base text-white/80"
         >
@@ -632,7 +658,7 @@ const image = computed(
           </span>
         </p>
         <MetaAdsAdStatus
-          v-if="gestao"
+          v-if="gestao && !focado"
           :ad-id="adId"
           :ad-name="ad.name || ''"
           :gestao="gestao"
@@ -1026,12 +1052,14 @@ const image = computed(
       />
       <MetaAdsComments
         v-if="showComments"
+        data-fica
         :ad-id="adId"
         :abas="commentTabs"
         :can-manage="canManage"
         :can-create-inbox="canCreateInbox"
         :procurado="procurado"
         @voltar="voltarParaQuemEspera"
+        @foco="soOProcurado = $event"
       />
 
       <div

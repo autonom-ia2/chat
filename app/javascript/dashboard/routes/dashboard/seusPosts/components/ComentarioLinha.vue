@@ -122,6 +122,11 @@ const avisoDoCampo = computed(() => {
     return `texto-${props.comentario.id}-publica`;
   return longoDemais.value ? `texto-${props.comentario.id}-longo` : undefined;
 });
+// Da resposta pública para o privado, com o que já foi escrito.
+const trocarParaOPrivado = () => {
+  abrindo.value = 'privado';
+  focar('textarea');
+};
 const enviar = () => {
   // O texto só some quando a Meta aceitou: quem chama roda `fechar` no sucesso, e uma falha deixa o que foi escrito.
   const mensagem = texto.value.trim();
@@ -298,7 +303,7 @@ const ACAO =
           rows="2"
           :aria-invalid="longoDemais || undefined"
           :aria-describedby="avisoDoCampo"
-          class="w-full rounded-xl border border-n-weak bg-n-solid-1 p-3 text-base text-n-slate-12 focus:outline-none focus-visible:ring-2 focus-visible:ring-n-brand"
+          class="!mb-0 w-full rounded-xl border border-n-weak bg-n-solid-1 p-3 text-base text-n-slate-12 focus:outline-none focus-visible:ring-2 focus-visible:ring-n-brand"
         />
         <p
           v-if="longoDemais"
@@ -309,7 +314,7 @@ const ACAO =
           {{ $t('SEUS_POSTS.POST.COMMENTS.ERRORS.text_too_long') }}
         </p>
         <p v-if="abrindo === 'privado'" class="m-0 text-sm text-n-slate-11">
-          {{ $t('SEUS_POSTS.POST.COMMENTS.PRIVATE_NOTE') }}
+          {{ $t('SEUS_POSTS.POST.COMMENTS.PRIVATE_NOTE', { name: autor }) }}
         </p>
         <p
           v-else
@@ -319,6 +324,16 @@ const ACAO =
         >
           {{ $t('SEUS_POSTS.POST.COMMENTS.REPLY_NOTE') }}
         </p>
+        <Button
+          v-if="abrindo === 'responder' && pode.privado"
+          type="button"
+          data-seus-posts-prefiro-privado
+          variant="link"
+          icon="i-lucide-send"
+          :label="$t('SEUS_POSTS.POST.COMMENTS.PREFER_PRIVATE')"
+          class="!min-h-11 self-start !rounded-xl"
+          @click="trocarParaOPrivado"
+        />
         <div class="flex flex-wrap gap-2">
           <Button
             type="submit"
@@ -330,9 +345,15 @@ const ACAO =
                 ? $t('SEUS_POSTS.POST.COMMENTS.PRIVATE_SEND')
                 : $t('SEUS_POSTS.POST.COMMENTS.SEND')
             "
-            class="!min-h-11 !rounded-xl"
+            class="!min-h-11 !rounded-xl disabled:!opacity-70 dark:disabled:!text-white"
           />
+          <!-- Quem veio só para responder esta pessoa já tem a volta embaixo do comentário. -->
           <Button
+            v-if="
+              !destaque ||
+              comentario.estado !== 'esperando' ||
+              abrindo === 'privado'
+            "
             type="button"
             variant="ghost"
             color="slate"

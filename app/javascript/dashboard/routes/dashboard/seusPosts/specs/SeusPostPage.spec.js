@@ -513,6 +513,28 @@ describe('Seus posts: o post (#2305)', () => {
       });
     });
 
+    it('mostra só o comentário procurado, até a pessoa pedir todos', async () => {
+      route.query = { ...route.query, comentario: '1' };
+      responder();
+      const wrapper = await montar();
+      const escondido = seletor =>
+        Boolean(
+          wrapper.find(seletor).element.closest('[style*="display: none"]')
+        );
+
+      expect(escondido('[data-seus-posts-comentario="1"]')).toBe(false);
+      expect(escondido('[data-seus-posts-comentario="2"]')).toBe(true);
+      expect(escondido('[data-seus-posts-numeros]')).toBe(true);
+      await wrapper.find('textarea').setValue('Aqui está!');
+      await wrapper.find('[data-ia-find-all]').trigger('click');
+      await flushPromises();
+
+      expect(escondido('[data-seus-posts-comentario="2"]')).toBe(false);
+      expect(escondido('[data-seus-posts-numeros]')).toBe(false);
+      expect(wrapper.find('[data-destaque]').exists()).toBe(false);
+      expect(wrapper.find('textarea').element.value).toBe('Aqui está!');
+    });
+
     it('sem pedir para responder, só destaca', async () => {
       route.query = { ...route.query, comentario: '1', responder: undefined };
       responder();

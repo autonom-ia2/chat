@@ -579,6 +579,28 @@ describe('Anúncios da Meta · o anúncio por dentro (#1088, F3b)', () => {
     });
   });
 
+  // #4039
+  it('sem números no período, quem veio responder uma pessoa ainda vê o título do anúncio', async () => {
+    flags.value = {
+      meta_ads_gestao: true,
+      meta_ads_comentarios_instagram: true,
+    };
+    CrmMetaAdsConnectionAPI.panelAd.mockResolvedValue(answer(null));
+    lerGestao.mockResolvedValue({ name: 'E-book' });
+    const wrapper = await mountDetail();
+    expect(wrapper.find('[data-ad-detail-titulo]').exists()).toBe(false);
+
+    await wrapper.findComponent(MetaAdsComments).vm.$emit('foco', true);
+    await flushPromises();
+    expect(wrapper.find('[data-ad-detail-titulo]').text()).toBe('E-book');
+    expect(
+      wrapper.find('[data-ad-detail-empty]').attributes('data-fica')
+    ).toBeUndefined();
+    expect(wrapper.find('[data-ad-detail]').classes()).toContain(
+      '[&>:not([data-fica])]:hidden'
+    );
+  });
+
   // #2335 — anúncio que nunca rodou ou parou antes do período: sem números, mas a conexão lê o anúncio ao vivo.
   const COMMENT_FLAGS = {
     meta_ads_gestao: true,

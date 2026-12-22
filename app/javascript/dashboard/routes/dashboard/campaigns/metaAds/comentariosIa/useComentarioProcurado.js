@@ -2,6 +2,8 @@ import { ref } from 'vue';
 
 // Cuidar dos comentários (#4039): quem toca em "Responder no post" cai já no comentário da pessoa. A lista do post e a do anúncio
 // vêm aos poucos, então a página procura sozinha, uma página por vez, até PAGINAS. Só diz que o comentário sumiu depois de ler tudo.
+// Enquanto há fase, a página mostra só esse comentário: quem veio responder uma pessoa não se perde na lista. "Ver todos os comentários"
+// encerra a procura, e a página volta inteira.
 export const PAGINAS = 5;
 
 // lista() -> [{ id }]; temMais() -> há outra página na Meta; lerMais() -> lê a próxima, e devolve false se a Meta falhou.
