@@ -13,7 +13,7 @@
 # Cada recusa é um código que a tela explica com o que fazer (SEND_PRIVATE.ERRORS, metaAdsComentariosIa.json).
 class Crm::MetaAds::ComentariosIa::PrivadoDoDono
   # Os motivos (Painel, `kind`) em que o privado resolve.
-  MOTIVOS = %w[unread skipped no_private kept not_caught waiting failed material material_pending].freeze
+  MOTIVOS = %w[unread skipped no_private kept not_caught waiting failed material material_pending queue_off].freeze
   # Os motivos em que o privado já saiu, ou pode ter saído.
   JA_SAIU = %w[already_sent unsure].freeze
   ACAO_DO_PRIVADO = 'private_reply'.freeze

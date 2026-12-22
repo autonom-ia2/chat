@@ -9,6 +9,7 @@ import Button from 'dashboard/components-next/button/Button.vue';
 import FotoDoPost from './FotoDoPost.vue';
 import RespostaDoFio from './RespostaDoFio.vue';
 import AjustesDoFim from './AjustesDoFim.vue';
+import AvisoSemPrivado from './AvisoSemPrivado.vue';
 import OQueNaoRespondo from './OQueNaoRespondo.vue';
 import PassoModo from './PassoModo.vue';
 import ExemploNoComentario from './ExemploNoComentario.vue';
@@ -56,13 +57,16 @@ const props = defineProps({
   // async () => o começo da mensagem escrito pela IA a partir da legenda do post, ou '' (Rascunho). Só no post do Seus
   // posts; sem ele (o anúncio), a mensagem abre vazia.
   draft: { type: Function, default: null },
+  // #4039: async () => o post promete mandar algo a quem comentar? true, false ou null (não deu para perguntar).
+  promise: { type: Function, default: null },
   // #2454, com a flag meta_ads_comentarios_ia: async () => a leitura da foto do post ("O que eu vi na foto") e
   // async texto => a correção do dono. Sem elas, o passo da mensagem fica sem a foto.
   photo: { type: Function, default: null },
   fixPhoto: { type: Function, default: null },
   noAnuncio: { type: Boolean, default: false },
   changing: { type: Boolean, default: false },
-  // #3442: 'material' abre já no passo do "Arquivo para eu ler". #4039: NO_PRIVADO abre com o privado já marcado.
+  // #3442: 'material' abre já no passo do "Arquivo para eu ler". #4039: NO_PRIVADO abre com o privado já marcado; 'mensagem', no passo
+  // da mensagem, para pôr o arquivo ou o link que falta.
   abrirEm: { type: String, default: null },
   canSendOld: { type: Boolean, default: false },
   saving: { type: Boolean, default: false },
@@ -150,6 +154,8 @@ const passoDoMaterial = computed(
   () => passos.value.indexOf(noPrivado.value ? 'what' : 'see') + 1
 );
 if (props.abrirEm === 'material') step.value = passoDoMaterial.value;
+if (props.abrirEm === 'mensagem' && noPrivado.value)
+  step.value = passos.value.indexOf('what') + 1;
 const passo = computed(() => passos.value[step.value - 1]);
 // Como a frase padrão, os textos prontos acompanham o idioma que chega depois, enquanto o dono não os trocou.
 const comPadrao = (gravado, padrao) => {
@@ -210,7 +216,11 @@ const botao = computed(() => {
 });
 const arquivoELink = ref(null);
 const message = ref(props.data.message || '');
-const soTextoNoPasso = vemLigar ? 'PROMISED_MISSING' : 'ONLY_TEXT';
+// O post prometeu algo: a tela pede o arquivo ou o link pelo nome.
+const prometido = ref(vemLigar || props.abrirEm === 'mensagem');
+const soTextoNoPasso = computed(() =>
+  prometido.value ? 'PROMISED_MISSING' : 'ONLY_TEXT'
+);
 const soTexto = computed(
   () =>
     !arquivo.value &&
@@ -315,9 +325,9 @@ const draftOrTimeout = () => {
     clearTimeout(timer)
   );
 };
-onMounted(async () => {
+const pedirRascunho = async () => {
   if (!props.draft || !privadoLiberado.value) return;
-  if ((props.changing && !vemLigar) || message.value.trim()) return;
+  if (writing.value || message.value.trim()) return;
   writing.value = true;
   let texto = '';
   try {
@@ -328,6 +338,9 @@ onMounted(async () => {
   if (!texto || message.value.trim()) return;
   message.value = texto;
   suggested.value = true;
+};
+onMounted(() => {
+  if (!props.changing || vemLigar) pedirRascunho();
 });
 // A Prévia do último passo, lida de novo a cada vez que o passo abre (o "para quem" pode ter mudado).
 const examples = ref(null);
@@ -359,6 +372,10 @@ const recebe = computed(() => {
 const nao = computed(() => examples.value?.nao || null);
 // #2458: o comentário sobre o assunto proibido, que fica com o dono.
 const dono = computed(() => examples.value?.dono || null);
+// #4039: quem pediu o que o post promete, com o cuidado só no comentário.
+const material = computed(() =>
+  noPrivado.value ? null : examples.value?.material || null
+);
 // O que a IA escreveria para o comentário que recebe; sem isso (frases fixas), a mensagem e a frase do dono.
 const written = computed(() => recebe.value?.written || null);
 const keptForOwner = computed(() => Boolean(recebe.value?.kept_for_owner));
@@ -445,9 +462,29 @@ const loadExamples = async ({ manter = false } = {}) => {
   examples.value = result;
   examplesFailed.value = !result;
 };
+// #4039: quem deixa o cuidado só no comentário é avisado antes de guardar (AvisoSemPrivado). A pergunta vai uma vez; sem resposta, a
+// próxima abertura do passo pergunta de novo.
+const promete = ref(null);
+let perguntando = false;
+const verSePromete = async () => {
+  if (!props.promise || promete.value !== null || perguntando) return;
+  perguntando = true;
+  promete.value = await props.promise();
+  perguntando = false;
+};
+const naFila = computed(() => {
+  if (!props.data.modes?.includes(NO_PRIVADO)) return 0;
+  const { waiting = 0, retrying = [] } = props.data.queue || {};
+  return waiting + retrying.length;
+});
+const desligaComFila = computed(
+  () => !noPrivado.value && privadoLiberado.value && naFila.value > 0
+);
 // #3442: aberto direto no material, a Prévia do último passo carrega como se tivesse chegado pelo Continuar.
 onMounted(() => {
-  if (props.abrirEm === 'material' && passo.value === 'see') loadExamples();
+  if (props.abrirEm !== 'material' || passo.value !== 'see') return;
+  loadExamples();
+  verSePromete();
 });
 
 const textoDoPasso = computed(() => (suggested.value ? 'SUGGESTED' : 'TEXT'));
@@ -458,7 +495,10 @@ const regraDaVez = computed(() => {
 const go = async next => {
   step.value = next;
   editingPhrase.value = !phrase.value.trim();
-  if (passo.value === 'see') loadExamples();
+  if (passo.value === 'see') {
+    loadExamples();
+    if (!noPrivado.value) verSePromete();
+  }
   await nextTick();
   heading.value?.focus();
 };
@@ -479,6 +519,21 @@ const avancar = () => {
   }
   go(step.value + 1);
 };
+// Do aviso do último passo. O privado que já estava ligado volta como era, e a tela continua no fim; o que nunca foi, abre o primeiro passo
+// que falta, dizendo o que já foi feito.
+const ligouNoPasso = ref(null);
+const ligarOPrivado = () => {
+  const estavaLigado = desligaComFila.value;
+  modos.value = [...modos.value, NO_PRIVADO];
+  if (estavaLigado) {
+    go(total.value);
+    return;
+  }
+  prometido.value = true;
+  pedirRascunho();
+  go(2);
+  ligouNoPasso.value = passo.value;
+};
 const seguirSoNoPrivado = () => {
   modos.value = [NO_PRIVADO];
   go(step.value + 1);
@@ -492,8 +547,15 @@ const caminhoLongo = computed(
 const pausado = computed(() => props.changing && props.data.care === 'paused');
 // No celular, com os dois botões de guardar, "Passo anterior" vai embaixo, ao lado do botão redondo do menu.
 const doisNoFim = computed(() => pausado.value && step.value === total.value);
+// O texto comprido do botão também ocupa a linha toda.
+const rotuloLongo = computed(
+  () => desligaComFila.value && step.value === total.value
+);
+const linhaToda = computed(() => doisNoFim.value || rotuloLongo.value);
 const rotuloDoFim = computed(() => {
   if (pausado.value) return t('META_ADS_COMMENTS_AI.ON.SAVE_AND_RESUME');
+  if (desligaComFila.value)
+    return t('META_ADS_COMMENTS_AI.SEM_PRIVADO.QUEUE.SAVE');
   return props.changing
     ? t('META_ADS_COMMENTS_AI.ON.SAVE_CHANGES')
     : t(`${KEY}.START`);
@@ -552,6 +614,19 @@ const FIELD =
         $t('META_ADS_COMMENTS_AI.QUEM.CREATED', {
           name: agenteCriado.name,
         })
+      }}
+    </p>
+    <p
+      v-if="ligouNoPasso && ligouNoPasso === passo"
+      data-ia-dono-ligou
+      role="status"
+      class="m-0 flex items-start gap-2 rounded-xl bg-n-teal-3 px-4 py-3 text-sm font-medium leading-6 text-n-teal-12"
+    >
+      <span class="i-lucide-check mt-1 size-4 shrink-0" aria-hidden="true" />
+      {{
+        $t(
+          `META_ADS_COMMENTS_AI.SEM_PRIVADO.TURNED_ON.${passo === 'entrega' ? 'DELIVERY' : 'MESSAGE'}`
+        )
       }}
     </p>
     <template v-if="passo === 'modo'">
@@ -667,7 +742,7 @@ const FIELD =
         :placeholder="writing ? '' : $t(`${KEY}.WHAT.PLACEHOLDER`)"
         :class="[
           FIELD,
-          vemLigar ? 'min-h-[5.5rem]' : 'min-h-[8.5rem]',
+          prometido ? 'min-h-[5.5rem]' : 'min-h-[8.5rem]',
           { 'animate-pulse bg-n-alpha-1': writing },
         ]"
         class="h-auto max-h-96 overflow-y-auto [field-sizing:content]"
@@ -710,7 +785,7 @@ const FIELD =
         :message="dm"
         :direto="!soSeguidor"
         :perfil="comConvite"
-        :prometido="vemLigar"
+        :prometido="prometido"
         :no-anuncio="noAnuncio"
       />
       <p v-if="!soSeguidor" class="m-0 text-sm text-n-slate-11">
@@ -732,6 +807,14 @@ const FIELD =
         }}
       </h3>
 
+      <AvisoSemPrivado
+        v-if="!noPrivado"
+        :na-fila="naFila"
+        :promete="promete === true"
+        :privado-liberado="privadoLiberado"
+        :no-anuncio="noAnuncio"
+        @ligar="ligarOPrivado"
+      />
       <p
         v-if="examplesFailed && (!noPrivado || soSeguidor)"
         role="alert"
@@ -929,6 +1012,28 @@ const FIELD =
             {{ $t(`${KEY}.SEE.SKIPS_WHY`) }}
           </p>
         </li>
+        <!-- #4039: pediu o que o post promete, e só pelo comentário não sai. Nunca "não se aplica". -->
+        <li
+          v-if="material"
+          data-ia-dono-example="material"
+          class="flex flex-col gap-3 rounded-xl p-4 ring-1 ring-inset ring-n-weak"
+        >
+          <p class="m-0 text-base leading-6 text-n-slate-12">
+            <span class="block text-sm font-semibold text-n-slate-11">
+              {{ handle(material) }}
+            </span>
+            {{ material.text }}
+          </p>
+          <span
+            class="inline-flex w-fit items-center gap-1.5 rounded-full bg-n-amber-3 px-3 py-1 text-sm font-semibold text-n-amber-11"
+          >
+            <span class="i-lucide-hand size-4" aria-hidden="true" />
+            {{ $t(`${KEY}.SEE.OWNER`) }}
+          </span>
+          <p class="m-0 text-sm leading-6 text-n-slate-11">
+            {{ $t(`${KEY}.SEE.MATERIAL_WHY`) }}
+          </p>
+        </li>
         <li
           v-if="dono"
           data-ia-dono-example="dono"
@@ -1056,7 +1161,7 @@ const FIELD =
     <div
       data-ia-dono-bar
       class="sticky bottom-0 z-10 -mx-5 -mb-5 flex flex-row flex-wrap items-center gap-2 rounded-b-2xl border border-solid border-n-weak bg-n-solid-1 px-5 pt-3 sm:-mx-6 sm:-mb-6 sm:flex-row sm:flex-wrap sm:items-center sm:gap-x-4 sm:px-6 sm:pb-4"
-      :class="doisNoFim ? 'pb-3' : 'pb-[4.5rem]'"
+      :class="linhaToda ? 'pb-3' : 'pb-[4.5rem]'"
     >
       <p
         v-if="
@@ -1097,7 +1202,7 @@ const FIELD =
         :disabled="!canStart"
         :is-loading="saving"
         class="!min-h-12 !rounded-xl sm:w-auto sm:flex-none"
-        :class="pausado ? 'w-full' : 'flex-1'"
+        :class="pausado || rotuloLongo ? 'w-full' : 'flex-1'"
         @click="emit('done', { ...values(), ligar: !changing || pausado })"
       />
       <Button
@@ -1115,7 +1220,7 @@ const FIELD =
         type="button"
         data-ia-dono-previous
         class="sm:order-none sm:ms-0"
-        :class="[LINK, doisNoFim ? 'ms-auto' : 'order-first']"
+        :class="[LINK, linhaToda ? 'ms-auto' : 'order-first']"
         @click="go(step - 1)"
       >
         {{ $t(`${KEY}.PREVIOUS`) }}

@@ -351,6 +351,96 @@ RSpec.describe Crm::MetaAds::ComentariosIa::Painel do
       expect(item('3')).to include(kind: 'kept', can_turn_on_private: false)
     end
 
+    describe 'mandar para todos os que pediram' do
+      let(:espera) { Crm::MetaAds::ComentariosIa::EsperaDoLimite }
+
+      before do
+        account.enable_features!(Crm::MetaAds::ComentariosIa::Cuidar::FLAG)
+        care.update!(modes: %w[comment private])
+        Redis::Alfred.set(espera::PRONTA, 1)
+        allow(Crm::MetaAds::ComentariosIa::EsperaDoLimiteJob).to receive(:perform_later)
+        de_quem('1' => 'ana', '2' => 'ana', '3' => 'bia', '4' => nil, '5' => 'caio')
+        %w[1 2 3 4 5].each { |id| pediu(id) }
+      end
+
+      after { %w[1 2 3 4 5].each { |id| espera.sair!(inbox.id, id) } }
+
+      # A linha '2' é o pedido mais antigo da ana; a '5' passou dos 7 dias.
+      def de_quem(pessoas)
+        horas = { '1' => 2, '2' => 30, '3' => 5, '4' => 6, '5' => 24 * 9 }
+        linhas = pessoas.map { |id, pessoa| linha(id, momento: horas[id].hours.ago).merge(from_id: pessoa) }
+        allow(fonte).to receive(:ler).and_return({ status: 'ready', linhas: linhas, escondidas: [] })
+      end
+
+      def para_todos
+        described_class.new(account: account, alvo: alvo, fonte: fonte, conversation_access: ve_tudo, viewer: admin)
+                       .payload[:to_see].select { |linha| linha[:can_send_all] }.pluck(:id)
+      end
+
+      def reservou(comment_id, pessoa)
+        Crm::MetaAdsCommentPerson.create!(account: account, network: 'instagram', post_id: '1790', from_id: pessoa, comment_id: comment_id)
+      end
+
+      it 'uma vez por pessoa, pelo primeiro pedido dela; sem saber quem comentou ou fora dos 7 dias, não', :aggregate_failures do
+        expect(para_todos).to eq(%w[2 3])
+        expect(item('1')).to be_nil
+        expect(item('4')).to include(kind: 'material_pending', can_send_private: true, can_send_all: false)
+        expect(item('5')).to include(kind: 'material_older', can_send_all: false)
+      end
+
+      it 'põe na fila só esses, diz que é a primeira vez e, no segundo toque, não manda outra vez', :aggregate_failures do
+        expect(painel.mandar_a_quem_pediu!).to eq(2)
+
+        novo = described_class.new(account: account, alvo: alvo, fonte: fonte, conversation_access: ve_tudo, viewer: admin)
+        expect(novo.payload[:queue]).to include(retrying: match_array(%w[2 3]), first_send: true)
+        # A ana já está na fila pelo primeiro pedido: o segundo não aparece como quem ainda espera.
+        expect(novo.payload[:to_see].pluck(:id)).to eq(%w[4 5])
+        expect { novo.mandar_a_quem_pediu! }.to raise_error(described_class::Error, 'comment_not_found')
+        expect(Crm::MetaAdsCommentAction.where(action: 'private_reply_waiting').pluck(:comment_id)).to match_array(%w[2 3])
+      end
+
+      it 'quem já recebeu por outro comentário sai do número e diz isso; sem confirmação, o dono decide', :aggregate_failures do
+        reservou('9', 'ana')
+        reservou('8', 'bia')
+        acao('9', 'private_reply').confirm!
+        acao('8', 'private_reply').attempt!
+
+        expect(para_todos).to be_empty
+        expect(item('2')).to include(kind: 'already_sent', can_send_private: false)
+        expect(item('3')).to include(kind: 'material_pending', can_send_private: true)
+      end
+
+      it 'o recusado de quem pediu pode ser tentado de novo, mesmo depois do pedido do dono' do
+        Crm::MetaAdsCommentAction.where(comment_id: '3', action: 'kept_for_owner').delete_all
+        acao('3', 'private_reply_failed')
+        acao('3', 'owner_private_tried')
+
+        expect(item('3')).to include(kind: 'failed', can_retry: true, can_send_all: false)
+      end
+
+      it 'com o cuidado só no comentário ou pausado, ninguém', :aggregate_failures do
+        care.update!(status: 'paused')
+        expect(para_todos).to be_empty
+        care.update!(status: 'on', modes: ['comment'])
+        expect(para_todos).to be_empty
+      end
+    end
+
+    describe 'esperava na fila quando o privado foi desligado' do
+      before do
+        acao('3', 'ai_seen').update!(ai_decision: 'private')
+        acao('3', 'kept_for_owner').update!(ai_reason: Crm::MetaAds::ComentariosIa::Registro::DESLIGADO_NA_FILA)
+      end
+
+      it 'diz esse motivo e leva a ligar; ligado, dá para mandar; pausado, falta voltar a cuidar', :aggregate_failures do
+        expect(item('3')).to include(kind: 'queue_off', can_turn_on_private: true, can_send_private: false)
+        care.update!(modes: %w[comment private])
+        expect(item('3')).to include(kind: 'queue_off', can_turn_on_private: false, can_send_private: true)
+        care.update!(status: 'paused')
+        expect(item('3')).to include(kind: 'material_paused', can_send_private: false)
+      end
+    end
+
     it 'conta no número do anúncio' do
       pediu('3')
       Crm::MetaAdsCommentAction.where(comment_id: '3').update_all(ad_id: 'ad-1') # rubocop:disable Rails/SkipsModelValidations

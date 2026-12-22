@@ -7,7 +7,7 @@ import { usePermissionGranted } from 'dashboard/composables/useCanManage';
 import { usePermissoesDaJornada } from 'dashboard/routes/dashboard/autonomia/agentes/composables/usePermissoesDaJornada';
 import Button from 'dashboard/components-next/button/Button.vue';
 import { intlLocale, relativeTime } from '../metaAdsHelpers';
-import { linhaDoResultado, nomeDoAutor } from './redes';
+import { ESPERAM_O_MATERIAL, linhaDoResultado, nomeDoAutor } from './redes';
 import CaminhoResultado from './CaminhoResultado.vue';
 import SabeDoAgente from './SabeDoAgente.vue';
 import { CONVITE, SO_SEGUIDOR } from './caminhoDoPrivado';
@@ -29,7 +29,8 @@ import {
 // de escrita. #3489: em "Esperando você", onde o privado do agente resolve, o botão "Chamar no privado" (o servidor diz onde
 // cabe, `can_send_private`): pede a confirmação com a prévia (CuidarComentarios) e o agente manda a mensagem com o texto e o
 // botão, como faria sozinho. No celular, "Ver na caixa" e "Pausar" ficam presos ao pé, ao lado do botão redondo do menu do painel.
-// #4039: quem pediu o material a um cuidado que não manda no privado, com o botão que leva a ligá-lo.
+// #4039: quem pediu o material a um cuidado que não manda no privado, com o botão que leva a ligá-lo; ligado, "Mandar para as N pessoas",
+// que pede a confirmação (CuidarComentarios) antes de mandar.
 // #4010: com o limite de mensagens por hora da Meta, a tela diz quantas pessoas faltam e em quanto tempo termina. "Esperando você"
 // sobe para o alto quando há alguém e, se a rede recusou mais de uma pessoa, traz um "Tentar de novo" para todas.
 const props = defineProps({
@@ -49,8 +50,12 @@ const props = defineProps({
   noAnuncio: { type: Boolean, default: false },
   // #3489: o que a tela mostra no lugar do botão "Chamar no privado", por comentário (useCuidado.privados).
   privados: { type: Object, default: () => ({}) },
-  // #4010: o "Tentar de novo" para todos: { indo, erro } (useCuidado.deNovo).
-  deNovo: { type: Object, default: () => ({ indo: false, erro: null }) },
+  // O pedido por todos de uma vez, o "Tentar de novo" (#4010) ou o "Mandar para as N pessoas" (#4039): { indo, erro, qual }
+  // (useCuidado.deNovo).
+  deNovo: {
+    type: Object,
+    default: () => ({ indo: false, erro: null, qual: null }),
+  },
 });
 
 const emit = defineEmits([
@@ -62,6 +67,7 @@ const emit = defineEmits([
   'change',
   'send-private',
   'retry-all',
+  'send-all',
   'connect',
   'ver-aviso',
 ]);
@@ -271,7 +277,7 @@ const SO_ERA_PRIVADO = [
 ];
 // #4039: quem pediu o material a um cuidado que só responde no comentário. O servidor diz onde ligar o privado resolve
 // (`can_turn_on_private`); mais de uma pessoa, um botão só, no alto do grupo.
-const DO_MATERIAL = ['material', 'material_pending', 'material_older'];
+const DO_MATERIAL = ['material', 'material_older', ...ESPERAM_O_MATERIAL];
 const semPrivado = item => {
   if (!props.canManage || item.can_send_private || privadoDe(item))
     return false;
@@ -288,33 +294,65 @@ const respondeAli = item =>
 const semPrivadoProMaterial = item =>
   respondeAli(item) && item.kind !== 'material_older' && !privadoDe(item);
 // O bloco no alto de "Esperando você" para quem pediu o material. Cada um diz o que falta para ele sair: ligar o envio, voltar a cuidar
-// ou, com tudo ligado, chamar cada pessoa. Os casos não se misturam: é o cuidado que muda. `botao`: o que o bloco faz por todos;
-// `junta`: quando há mais de uma pessoa, os cartões iguais ficam recolhidos.
-const queremOMaterial = computed(() =>
+// ou, com tudo ligado, mandar. Os casos não se misturam: é o cuidado que muda. `botao`: o que o bloco faz por todos;
+// `junta`: quando há mais de uma pessoa, os cartões iguais ficam recolhidos. O servidor traz um cartão por pessoa, e diz quem o botão de
+// todos alcança (`can_send_all`): quem ficar de fora continua à vista, com o botão dele.
+const esperamOEnvio = computed(() =>
   toSee.value.filter(
-    item =>
-      item.can_turn_on_private ||
-      item.kind === 'material_paused' ||
-      (item.kind === 'material_pending' && mostraBotao(item))
+    item => ESPERAM_O_MATERIAL.includes(item.kind) && mostraBotao(item)
   )
 );
+const recebemJuntas = computed(() =>
+  esperamOEnvio.value.filter(item => item.can_send_all)
+);
+const mandaATodas = computed(() => recebemJuntas.value.length > 1);
+const queremOMaterial = computed(() => {
+  if (mandaATodas.value) return recebemJuntas.value;
+  if (esperamOEnvio.value.length) return esperamOEnvio.value;
+  return toSee.value.filter(
+    item => item.can_turn_on_private || item.kind === 'material_paused'
+  );
+});
+// Quem estava na fila quando o privado foi desligado esperava uma mensagem, não sempre um material.
+const tituloDoBloco = pendente => {
+  if (queremOMaterial.value.some(item => item.kind === 'queue_off'))
+    return 'WAITING_TITLE';
+  return pendente ? 'PENDING_TITLE' : 'TITLE';
+};
 const blocoDoMaterial = computed(() => {
   const [primeiro] = queremOMaterial.value;
   if (!primeiro) return null;
-  if (primeiro.kind === 'material_pending')
-    return { title: 'PENDING_TITLE', text: 'PENDING_TEXT' };
+  if (mandaATodas.value)
+    return {
+      title: tituloDoBloco(true),
+      text: 'PENDING_ALL_TEXT',
+      botao: 'mandar',
+      junta: true,
+    };
+  if (esperamOEnvio.value.length)
+    return { title: tituloDoBloco(true), text: 'PENDING_TEXT' };
   const varias = queremOMaterial.value.length > 1;
   // Quem não pode mudar o cuidado lê a quem pedir, mesmo com uma pessoa só: o cartão não tem botão.
   if (!props.canManage)
     return {
-      title: 'TITLE',
+      title: tituloDoBloco(false),
       text: primeiro.can_turn_on_private ? 'ASK' : 'ASK_PAUSED',
       junta: varias,
     };
   if (!varias) return null;
   return primeiro.can_turn_on_private
-    ? { title: 'TITLE', text: 'TEXT', botao: 'ligar', junta: true }
-    : { title: 'TITLE', text: 'PAUSED', botao: 'voltar', junta: true };
+    ? {
+        title: tituloDoBloco(false),
+        text: 'TEXT',
+        botao: 'ligar',
+        junta: true,
+      }
+    : {
+        title: tituloDoBloco(false),
+        text: 'PAUSED',
+        botao: 'voltar',
+        junta: true,
+      };
 });
 const noBloco = item =>
   Boolean(blocoDoMaterial.value) && queremOMaterial.value.includes(item);
@@ -390,7 +428,7 @@ const COM_PRIVADO = [
   'kept',
   'waiting',
   'failed',
-  'material_pending',
+  ...ESPERAM_O_MATERIAL,
 ];
 const textoDoMotivo = item => {
   if (noComentario.value && COM_RESPOSTA[item.kind])
@@ -419,7 +457,8 @@ const recolhido = item =>
   (noBloco(item) && blocoDoMaterial.value.junta && !vendoOMaterial.value);
 // Quem está no bloco do material vem abaixo do que já estava à vista, e cada parte começa curta por si: abrir a lista não esconde uma
 // reclamação, e os cartões de que o bloco fala não ficam no resto. Quem acabou de ser chamado sai do bloco, mas não muda de lugar.
-const noFimDaLista = item => noBloco(item) || item.kind === 'material_pending';
+const noFimDaLista = item =>
+  noBloco(item) || ESPERAM_O_MATERIAL.includes(item.kind);
 const partes = group => {
   if (group.key !== 'waiting') return [group.items];
   const aVista = group.items.filter(item => !recolhido(item));
@@ -451,14 +490,15 @@ const contado = (chave, count, extra = {}) =>
 const verNoPost = computed(() =>
   t(`${KEY}.${props.noAnuncio ? 'SEE_ON_AD' : 'SEE_ON_POST'}`)
 );
-const erroDoDeNovo = computed(() =>
-  props.deNovo.erro
+const erroDoPedido = qual =>
+  props.deNovo.erro && (props.deNovo.qual || 'mandarDeNovo') === qual
     ? t(`${KEY}.SEND_PRIVATE.ERRORS.${props.deNovo.erro}`, {
         rede: quemLimita.value,
         ver: verNoPost.value,
       })
-    : ''
-);
+    : '';
+const erroDoDeNovo = computed(() => erroDoPedido('mandarDeNovo'));
+const erroDoEnvio = computed(() => erroDoPedido('mandarATodos'));
 // Os avisos da fila, no alto: o "Tentar de novo" em andamento e quem espera a vez no limite por hora. Pausado, a fila fica parada
 // até o cuidado voltar.
 const fila = computed(() => props.data.queue || {});
@@ -478,11 +518,27 @@ const avisosDaFila = computed(() => {
           },
         ]
       : [];
+  // #4039: o dono desligou o privado com gente na fila. O servidor tira um por vez: até lá, ninguém recebe, e a tela não promete.
+  if (!noPrivado.value)
+    return parados
+      ? [
+          {
+            key: 'leaving',
+            icon: 'i-lucide-clock',
+            title: contado(`${KEY}.QUEUE.LEAVING`, parados),
+            text: contado(`${KEY}.QUEUE.LEAVING_HINT`, parados),
+          },
+        ]
+      : [];
   return [
     mandandoDeNovo.value && {
       key: 'retrying',
       icon: 'i-lucide-loader-circle motion-safe:animate-spin',
-      title: contado(`${KEY}.RETRY_ALL.GOING`, mandandoDeNovo.value),
+      // Quem pediu o material não recebeu nada antes: não é "de novo".
+      title: contado(
+        `${KEY}.${fila.value.first_send ? 'MATERIAL' : 'RETRY_ALL'}.GOING`,
+        mandandoDeNovo.value
+      ),
       // Sem a lista do pedido, não haverá um total no fim: a tela só diz o que sabe.
       text: t(
         `${KEY}.RETRY_ALL.${fila.value.total_unknown ? 'GOING_REST' : 'GOING_HINT'}`
@@ -500,15 +556,20 @@ const avisosDaFila = computed(() => {
 // botão. Sem conseguir ler os comentários, não dá para dizer quem ficou de fora.
 const resultado = computed(() => {
   if (props.semLeitura || props.data.status !== 'ready') return null;
+  if (!noPrivado.value) return null;
   const { retried = 0, missed = 0 } = fila.value;
   if (mandandoDeNovo.value || !(retried || missed)) return null;
+  // Ninguém recebeu e dá para tentar por todos: quem diz é o bloco do "Tentar de novo", com o botão.
+  if (!retried && paraTodos.value) return null;
   if (!retried)
     return {
       ok: false,
       ninguem: true,
-      texto: contado(`${KEY}.RETRY_ALL.NONE`, missed, {
-        rede: aRede.value,
-      }),
+      texto: fila.value.first_send
+        ? contado(`${KEY}.MATERIAL.NONE_SENT`, missed, {
+            rede: quemLimita.value,
+          })
+        : contado(`${KEY}.RETRY_ALL.NONE`, missed, { rede: aRede.value }),
     };
   const frase = contado(
     `${KEY}.RETRY_ALL.${soSeguidor.value ? 'SENT_BUTTON' : 'SENT'}`,
@@ -521,6 +582,11 @@ const resultado = computed(() => {
       : t(`${KEY}.RETRY_ALL.DONE`, { frase }),
   };
 });
+// O último pedido por todos acabou sem ninguém receber.
+const ninguemRecebeu = computed(
+  () =>
+    !mandandoDeNovo.value && !fila.value.retried && Boolean(fila.value.missed)
+);
 // Várias pessoas que passaram dos 7 dias: o motivo é um só, dito uma vez no alto do grupo.
 const vencidos = computed(() =>
   toSee.value.filter(item => item.kind === 'expired')
@@ -535,12 +601,14 @@ const ditoNoAlto = item =>
 // Quem tocou em "Tentar de novo" perde o botão de vista: o foco vai ao aviso que o substitui, ou ao erro, junto do botão.
 const avisoDaFila = ref(null);
 const erroNoBotao = ref(null);
+const erroNoEnvio = ref(null);
 watch(
   () => props.deNovo.indo,
   async indo => {
     if (indo) return;
     await nextTick();
-    (props.deNovo.erro ? erroNoBotao : avisoDaFila).value?.focus();
+    const erro = erroDoEnvio.value ? erroNoEnvio : erroNoBotao;
+    (props.deNovo.erro ? erro : avisoDaFila).value?.focus();
   }
 );
 const hidden = computed(() =>
@@ -712,7 +780,12 @@ const startedText = computed(() => {
           </span>
           <div class="flex min-w-0 flex-1 flex-col items-start gap-1">
             <p class="m-0 text-base font-semibold leading-6 text-n-slate-12">
-              {{ contado(`${KEY}.RETRY_ALL.TITLE`, recusados.length) }}
+              {{
+                contado(
+                  `${KEY}.RETRY_ALL.${ninguemRecebeu ? 'STILL_TITLE' : 'TITLE'}`,
+                  recusados.length
+                )
+              }}
             </p>
             <p
               v-if="erroDoDeNovo"
@@ -729,7 +802,12 @@ const startedText = computed(() => {
               {{ erroDoDeNovo }}
             </p>
             <p v-else class="m-0 text-sm leading-6 text-n-slate-12">
-              {{ $t(`${KEY}.RETRY_ALL.TEXT`, { rede: quemLimita }) }}
+              {{
+                $t(
+                  `${KEY}.RETRY_ALL.${ninguemRecebeu ? 'STILL_TEXT' : 'TEXT'}`,
+                  { rede: quemLimita }
+                )
+              }}
             </p>
             <Button
               data-ia-retry-all-button
@@ -784,11 +862,39 @@ const startedText = computed(() => {
               )
             }}
           </p>
-          <p class="m-0 text-sm leading-6 text-n-slate-12">
+          <p
+            v-if="erroDoEnvio && blocoDoMaterial.botao === 'mandar'"
+            ref="erroNoEnvio"
+            tabindex="-1"
+            role="alert"
+            data-ia-send-all-error
+            class="m-0 flex items-start gap-2 text-sm font-medium leading-6 text-n-amber-12 focus:outline-none"
+          >
+            <span
+              class="i-lucide-circle-alert mt-1 size-4 shrink-0"
+              aria-hidden="true"
+            />
+            {{ erroDoEnvio }}
+          </p>
+          <p v-else class="m-0 text-sm leading-6 text-n-slate-12">
             {{ $t(`${KEY}.MATERIAL.${blocoDoMaterial.text}`) }}
           </p>
           <Button
-            v-if="blocoDoMaterial.botao === 'voltar'"
+            v-if="blocoDoMaterial.botao === 'mandar'"
+            data-ia-send-all
+            :icon="erroDoEnvio ? 'i-lucide-refresh-cw' : 'i-lucide-send'"
+            :label="
+              erroDoEnvio
+                ? $t(`${KEY}.RETRY_ALL.BUTTON`)
+                : contado(`${KEY}.MATERIAL.SEND_ALL`, queremOMaterial.length)
+            "
+            :is-loading="deNovo.indo"
+            :disabled="deNovo.indo"
+            class="mt-2 !min-h-11 w-full !rounded-xl sm:w-auto"
+            @click="emit('send-all')"
+          />
+          <Button
+            v-else-if="blocoDoMaterial.botao === 'voltar'"
             data-ia-material-resume
             icon="i-lucide-play"
             :label="$t(`${KEY}.RESUME`)"

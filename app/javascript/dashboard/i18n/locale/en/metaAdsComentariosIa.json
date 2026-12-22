@@ -175,7 +175,8 @@
         "material": "Asked for the material. This care doesn't send private messages.",
         "material_pending": "Asked for the material and has not received it yet.",
         "material_older": "Asked for the material, but the 7 days to send a private message are over. Reply in the comment.",
-        "material_paused": "Asked for the material and has not received it yet."
+        "material_paused": "Asked for the material and has not received it yet.",
+        "queue_off": "Was in line to get the message, but private messages were turned off."
       },
       "KIND_PRIVADO": {
         "skipped": "It didn’t look like a request, so I didn’t send.",
@@ -185,7 +186,8 @@
         "kept": "Asked a question I couldn’t answer, so I left it to you. Tap “Message in private” or reply on the comment.",
         "waiting": "Commented before the care was turned on, so I sent nothing.",
         "failed": "I tried to send in private and it didn’t work. Tap “Message in private” to try again, or reply on the comment.",
-        "material_pending": "Asked for the material and has not received it yet."
+        "material_pending": "Asked for the material and has not received it yet.",
+        "queue_off": "Was in line when private messages were turned off. Hasn’t received it yet."
       },
       "KIND_PRIVADO_SEM_CONEXAO": {
         "skipped": "It didn’t look like a request, so I didn’t send.",
@@ -195,7 +197,8 @@
         "kept": "Asked a question I couldn’t answer, so I left it to you.",
         "waiting": "Commented before the care was turned on, so I sent nothing.",
         "failed": "I tried to send in private and it didn’t work.",
-        "material_pending": "Asked for the material and has not received it yet."
+        "material_pending": "Asked for the material and has not received it yet.",
+        "queue_off": "Was in line when private messages were turned off. Hasn’t received it yet."
       },
       "OPEN_INBOX": "Open in inbox",
       "SEE_ON_POST": "See it on the post",
@@ -231,7 +234,17 @@
           "MAY_CHANGE": "The agent may change a few words of the message to fit what the person wrote.",
           "NO_UNDO": "Once sent, it can’t be deleted.",
           "CONFIRM": "Send",
-          "BACK": "Back"
+          "BACK": "Back",
+          "NO_MATERIAL": "The message goes out with text only. The file or link is missing.",
+          "NO_MATERIAL_FOLLOWERS": "After the invitation, the message goes out with text only. The file or link is missing.",
+          "ADD_MATERIAL": "Add the material",
+          "ALL": {
+            "TITLE": "Send to the {count} person who asked? | Send to the {count} people who asked?",
+            "TITLE_FILE": "Send “{material}” to the {count} person who asked? | Send “{material}” to the {count} people who asked?",
+            "MAY_CHANGE": "The agent may change a few words to fit what each person wrote.",
+            "IN_COMMENT": "Each person also gets a reply on the comment, like this: “{frase}”.",
+            "CONFIRM": "Send to {count} | Send to all {count}"
+          }
         },
         "ERRORS": {
           "not_on": "Care is paused. Turn it back on and tap again.",
@@ -280,7 +293,9 @@
           "instagram": "Instagram",
           "facebook": "Facebook",
           "both": "Meta"
-        }
+        },
+        "LEAVING": "{count} person is leaving the line | {count} people are leaving the line",
+        "LEAVING_HINT": "Private messages were turned off, so this person won’t get one. They will show up in “Waiting for you”. | Private messages were turned off, so they won’t get one. They will show up in “Waiting for you”."
       },
       "RETRY_ALL": {
         "TITLE": "{count} person did not get it | {count} people did not get it",
@@ -296,7 +311,9 @@
         "SENT_BUTTON": "I sent the button to {count} person. | I sent the button to {count} people.",
         "SENT": "{count} person got it. | {count} people got it.",
         "MISSED": "{count} did not get it: see “Waiting for you”. | {count} did not get it: see “Waiting for you”.",
-        "NONE": "I tried again and {rede} did not accept it. {count} person still did not get it. Tap “Message in private” or reply on the comment. | I tried again and {rede} did not accept it. {count} people still did not get it. Tap “Message in private” on each one or reply on the comment."
+        "NONE": "I tried again and {rede} did not accept it. {count} person still did not get it. Tap “Message in private” or reply on the comment. | I tried again and {rede} did not accept it. {count} people still did not get it. Tap “Message in private” on each one or reply on the comment.",
+        "STILL_TITLE": "{count} person still did not get it | {count} people still did not get it",
+        "STILL_TEXT": "{rede} did not accept it. Tap “Try again” and I will send it once more."
       },
       "TO_SEE_OFFLINE": "When {rede} is back, I will show who is waiting for you here.",
       "EXPIRED_ALL": {
@@ -305,14 +322,19 @@
       },
       "MATERIAL": {
         "TITLE": "{count} person asked for the material | {count} people asked for the material",
-        "TEXT": "Right now I only reply in the comment. Turn on private messages, then send the material to each person.",
+        "TEXT": "Right now I only reply in the comment. Turn on private messages, then send it to everyone at once.",
         "BUTTON": "Turn on private messages",
         "ASK": "Private messages need to be turned on. Ask whoever manages the account.",
         "NONE": "This network doesn’t allow it yet. Reply in the comment and say where to get the material.",
-        "PAUSED": "This care is paused. Resume it, then send it to each person.",
+        "PAUSED": "This care is paused. Resume it, then send it to everyone at once.",
         "PENDING_TITLE": "{count} person hasn’t received the material yet | {count} people haven’t received the material yet",
         "PENDING_TEXT": "Private messages are on. Tap “Message in private” to send it.",
-        "ASK_PAUSED": "This care is paused. To send the material, ask whoever manages the account."
+        "ASK_PAUSED": "This care is paused. To send the material, ask whoever manages the account.",
+        "WAITING_TITLE": "{count} person hasn’t received the private message yet | {count} people haven’t received the private message yet",
+        "PENDING_ALL_TEXT": "Private messages are on. The people who had already asked are still waiting.",
+        "SEND_ALL": "Send to {count} person | Send to all {count} people",
+        "GOING": "Sending to {count} person | Sending to {count} people",
+        "NONE_SENT": "{rede} did not accept it. {count} person still did not get it. | {rede} did not accept it. {count} people still did not get it."
       },
       "REPLY_ON_POST": "Reply on the post",
       "REPLY_ON_AD": "Reply on the ad"
@@ -375,7 +397,8 @@
         "WRITTEN_DM": "In private, I send:",
         "KEPT": "I can’t answer this with what the business taught me. I don’t reply and leave it with you.",
         "OWNER": "Stays with you",
-        "OWNER_WHY": "It is about “{assunto}”. I don’t reply and leave it with you."
+        "OWNER_WHY": "It is about “{assunto}”. I don’t reply and leave it with you.",
+        "MATERIAL_WHY": "Asked for what the post promises. I can’t deliver it in a comment, so I leave it to you."
       },
       "RULES": {
         "ONCE": "Each person gets one message only on this post.",
@@ -695,6 +718,27 @@
       "GONE": "I couldn’t find this comment. It may have been deleted on {rede}.",
       "BACK": "Back to who’s waiting for you",
       "FAILED": "I couldn’t read all the comments right now."
+    },
+    "SEM_PRIVADO": {
+      "TITLE_POST": "Your post promises something to people who comment",
+      "TITLE_AD": "Your ad promises something to people who comment",
+      "PROMISE": {
+        "TEXT": "I can’t deliver it in a comment. Whoever asks will wait for you.",
+        "BUTTON": "Turn on private messages"
+      },
+      "NOT_HERE": {
+        "TEXT": "This network doesn’t allow private messages yet. Whoever asks shows up in “Waiting for you”, and you reply in the comment."
+      },
+      "QUEUE": {
+        "TITLE": "{count} person is in line to get a private message | {count} people are in line to get a private message",
+        "TEXT": "If you save it like this, they won’t get it and will wait for you. | If you save it like this, they won’t get it and will wait for you.",
+        "BUTTON": "Keep private messages on",
+        "SAVE": "Save and turn off private messages"
+      },
+      "TURNED_ON": {
+        "DELIVERY": "Private messages are on. Now choose how people get it.",
+        "MESSAGE": "Private messages are on. Now prepare the message."
+      }
     }
   }
 }

@@ -126,9 +126,10 @@ class Crm::MetaAds::ComentariosIa::CuidarDaEspera < Crm::MetaAds::ComentariosIa:
     esquecer_a_espera if @lugar.de_novo
   end
 
-  # O dono desligou o privado enquanto a pessoa esperava.
+  # O dono desligou o privado enquanto a pessoa esperava: ela volta para ele, com esse motivo. A rede que deixou de liberar o privado não é
+  # escolha dele: fica o motivo de sempre.
   def sem_o_privado
-    @registro.gravar!(registrado, FICA_COM_O_DONO)
+    @registro.gravar!(registrado, FICA_COM_O_DONO, motivo: (Crm::MetaAds::ComentariosIa::Registro::DESLIGADO_NA_FILA unless care.no_privado?))
     sem_mandar
   end
 

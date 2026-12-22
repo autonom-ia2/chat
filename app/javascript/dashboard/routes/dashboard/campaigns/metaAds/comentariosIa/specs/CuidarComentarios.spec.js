@@ -22,6 +22,9 @@ vi.mock('dashboard/api/comentariosIa', () => ({
     rascunho: vi.fn(),
     lerAntigos: vi.fn(),
     mandarPrivado: vi.fn(),
+    mandarDeNovo: vi.fn(),
+    mandarATodos: vi.fn(),
+    promessa: vi.fn(),
     getResumo: vi.fn(),
     foto: vi.fn(),
     corrigirFoto: vi.fn(),
@@ -131,6 +134,47 @@ describe('CuidarComentarios (#2212)', () => {
   });
   afterEach(() => {
     montadas.splice(0).forEach(wrapper => wrapper.unmount());
+  });
+
+  // #4039
+  it('"Mandar para as pessoas": confirma com o número lido agora, e só então manda', async () => {
+    const pediu = id => ({
+      id,
+      kind: 'material_pending',
+      network: 'instagram',
+      author: `pessoa_${id}`,
+      text: 'TIME',
+      can_send_private: true,
+      can_send_all: true,
+    });
+    const com = (...ids) => ({
+      data: painel({
+        care: 'on',
+        modes: ['comment', 'private'],
+        message: 'Oi!',
+        to_see: ids.map(pediu),
+      }),
+    });
+    ComentariosIaAPI.getCuidado
+      .mockResolvedValueOnce(com('1', '2', '3'))
+      .mockResolvedValue(com('1', '2'));
+    ComentariosIaAPI.mandarATodos.mockResolvedValue({ data: { queued: 2 } });
+    const wrapper = await montar();
+
+    await wrapper.find('[data-ia-send-all]').trigger('click');
+    await flushPromises();
+    expect(ComentariosIaAPI.mandarATodos).not.toHaveBeenCalled();
+    const confirmar = wrapper.find('[data-ia-send-all-confirm]');
+    expect(confirmar.text()).toBe('Mandar para as 2');
+
+    await confirmar.trigger('click');
+    await flushPromises();
+    expect(ComentariosIaAPI.mandarATodos).toHaveBeenCalledTimes(1);
+
+    // Falta o material: abre no passo da mensagem.
+    await wrapper.find('[data-ia-private-add-material]').trigger('click');
+    await flushPromises();
+    expect(wrapper.find('[data-ia-dono-message]').exists()).toBe(true);
   });
 
   it('desligado: os passos do dono; ligar grava com status on e a frase primeiro', async () => {
@@ -369,7 +413,7 @@ describe('CuidarComentarios (#2212)', () => {
       );
       // Sem a barrinha de arrastar do celular.
       expect(previa.find('.h-1.w-10').exists()).toBe(false);
-      expect(previa.text()).toContain('Depois de mandado, não dá para apagar.');
+      expect(previa.text()).toContain('Depois de mandar, não dá para apagar.');
       expect(wrapper.find('[data-ia-private-confirm]').text()).toBe('Mandar');
       expect(wrapper.find('[data-ia-private-back]').text()).toBe('Voltar');
 

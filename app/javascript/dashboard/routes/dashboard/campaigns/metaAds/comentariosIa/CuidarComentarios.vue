@@ -21,7 +21,7 @@ import {
   podeTentarDeNovo,
   useCuidado,
 } from './useCuidado';
-import { nomeDoAutor, porRede } from './redes';
+import { ESPERAM_O_MATERIAL, nomeDoAutor, porRede } from './redes';
 import { NO_COMENTARIO, NO_PRIVADO } from './quemResponde';
 import { SO_SEGUIDOR } from './caminhoDoPrivado';
 import { useReconectar } from './useReconectar';
@@ -74,6 +74,7 @@ const {
   pausar,
   voltar,
   previa,
+  promessa,
   rascunho,
   foto,
   corrigirFoto,
@@ -83,6 +84,8 @@ const {
   esquecerAConexao,
   deNovo,
   mandarDeNovo,
+  mandarATodos,
+  relerSemErro,
 } = useCuidado(() => props.target);
 // #2454: "O que eu vi na foto" no passo 1, só com a flag meta_ads_comentarios_ia.
 const { isCloudFeatureEnabled, accountScopedRoute } = useAccount();
@@ -266,6 +269,28 @@ const pedirPrivado = id => {
 const confirmarPrivado = () => {
   privadoDialog.value?.close();
   mandarPrivado(aChamar.value);
+};
+// #4039: "Mandar para as N pessoas" que pediram o material: a mesma prévia, com o número. Ao abrir, a tela lê de novo quem ainda espera; quem
+// manda de verdade é o servidor, que confere outra vez na hora do toque.
+const todosDialog = ref(null);
+const aMandar = computed(
+  () => painel.value?.to_see?.filter(item => item.can_send_all) || []
+);
+const pedirTodos = () => {
+  todosDialog.value?.open();
+  relerSemErro();
+};
+watch(
+  () => aMandar.value.length,
+  quantas => {
+    if (!quantas) todosDialog.value?.close();
+  }
+);
+// Falta o arquivo ou o link: a tela abre no passo da mensagem.
+const porOMaterial = () => {
+  privadoDialog.value?.close();
+  todosDialog.value?.close();
+  change('mensagem');
 };
 // Quando o privado sai e o comentário deixa a lista, além do aviso do grupo, um aviso rápido com o nome.
 watch(privados, (novo, antigo) => {
@@ -483,9 +508,13 @@ const focarAviso = async () => {
   aviso.value?.focar();
 };
 // #4010: "Tentar de novo" para todos. A conexão que venceu tem o caminho no aviso do alto.
-const tentarTodos = async () => {
-  await mandarDeNovo();
+const tentarTodos = async (mandar = mandarDeNovo) => {
+  await mandar();
   if (bloqueado.value) focarAviso();
+};
+const confirmarTodos = () => {
+  todosDialog.value?.close();
+  tentarTodos(mandarATodos);
 };
 const avisouAVolta = ref(false);
 watch(estadoDoAviso, estado => {
@@ -726,7 +755,8 @@ const textoDosAntigos = computed(() =>
         @reply="comentario => emit('reply', comentario)"
         @read-old="oldDialog?.open()"
         @send-private="pedirPrivado"
-        @retry-all="tentarTodos"
+        @retry-all="tentarTodos()"
+        @send-all="pedirTodos"
         @connect="conectar"
         @ver-aviso="focarAviso"
         @inbox="openInbox"
@@ -752,6 +782,7 @@ const textoDosAntigos = computed(() =>
         :data="painel"
         :preview="previa"
         :draft="target.kind === 'post' ? rascunho : null"
+        :promise="promessa"
         :photo="comFoto ? foto : null"
         :fix-photo="comFoto ? corrigirFoto : null"
         :no-anuncio="origin === 'anuncio'"
@@ -824,7 +855,13 @@ const textoDosAntigos = computed(() =>
     </Dialog>
 
     <Dialog v-if="painel && on" ref="privadoDialog" width="lg">
-      <PrivadoPrevia v-if="itemAChamar" :data="painel" :item="itemAChamar" />
+      <PrivadoPrevia
+        v-if="itemAChamar"
+        :data="painel"
+        :item="itemAChamar"
+        :pediu-o-material="ESPERAM_O_MATERIAL.includes(itemAChamar.kind)"
+        @material="porOMaterial"
+      />
       <!-- Rodapé próprio: no celular, "Mandar" cabe inteiro em cima, e "Voltar" fica embaixo. -->
       <template #footer>
         <div class="flex w-full flex-col gap-3 sm:flex-row-reverse">
@@ -843,6 +880,43 @@ const textoDosAntigos = computed(() =>
             :label="$t(`${KEY}.ON.SEND_PRIVATE.DIALOG.BACK`)"
             class="!min-h-11 w-full !rounded-xl"
             @click="privadoDialog?.close()"
+          />
+        </div>
+      </template>
+    </Dialog>
+
+    <Dialog v-if="painel && on" ref="todosDialog" width="lg">
+      <PrivadoPrevia
+        v-if="aMandar.length"
+        :data="painel"
+        :item="aMandar[0]"
+        :pessoas="aMandar.length"
+        pediu-o-material
+        @material="porOMaterial"
+      />
+      <template #footer>
+        <div class="flex w-full flex-col gap-3 sm:flex-row-reverse">
+          <Button
+            type="button"
+            data-ia-send-all-confirm
+            :label="
+              $t(
+                `${KEY}.ON.SEND_PRIVATE.DIALOG.ALL.CONFIRM`,
+                { count: aMandar.length },
+                aMandar.length
+              )
+            "
+            class="!min-h-11 w-full !rounded-xl"
+            @click="confirmarTodos"
+          />
+          <Button
+            type="button"
+            variant="faded"
+            color="slate"
+            data-ia-send-all-back
+            :label="$t(`${KEY}.ON.SEND_PRIVATE.DIALOG.BACK`)"
+            class="!min-h-11 w-full !rounded-xl"
+            @click="todosDialog?.close()"
           />
         </div>
       </template>

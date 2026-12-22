@@ -175,7 +175,8 @@
         "material": "Pediu o material. Este cuidado não manda no privado.",
         "material_pending": "Pediu o material e ainda não recebeu.",
         "material_older": "Pediu o material, mas o prazo de 7 dias para mandar no privado acabou. Responda no comentário.",
-        "material_paused": "Pediu o material e ainda não recebeu."
+        "material_paused": "Pediu o material e ainda não recebeu.",
+        "queue_off": "Estava na fila para receber, mas o envio no privado foi desligado."
       },
       "KIND_PRIVADO": {
         "skipped": "Não parecia um pedido, então não mandei.",
@@ -185,7 +186,8 @@
         "kept": "Fez uma pergunta que eu não soube responder, então deixei com você. Toque em “Chamar no privado” ou responda no comentário.",
         "waiting": "Comentou antes de o cuidado ser ligado, então não mandei nada.",
         "failed": "Tentei mandar no privado e não deu. Toque em “Chamar no privado” para tentar de novo, ou responda no comentário.",
-        "material_pending": "Pediu o material e ainda não recebeu."
+        "material_pending": "Pediu o material e ainda não recebeu.",
+        "queue_off": "Estava na fila quando o envio no privado foi desligado. Ainda não recebeu."
       },
       "KIND_PRIVADO_SEM_CONEXAO": {
         "skipped": "Não parecia um pedido, então não mandei.",
@@ -195,7 +197,8 @@
         "kept": "Fez uma pergunta que eu não soube responder, então deixei com você.",
         "waiting": "Comentou antes de o cuidado ser ligado, então não mandei nada.",
         "failed": "Tentei mandar no privado e não deu.",
-        "material_pending": "Pediu o material e ainda não recebeu."
+        "material_pending": "Pediu o material e ainda não recebeu.",
+        "queue_off": "Estava na fila quando o envio no privado foi desligado. Ainda não recebeu."
       },
       "OPEN_INBOX": "Abrir na caixa",
       "SEE_ON_POST": "Ver no post",
@@ -229,9 +232,19 @@
           "IN_COMMENT": "No comentário, aparece: “{frase}”.",
           "IN_COMMENT_MANY": "No comentário, aparece uma resposta como esta: “{frase}”.",
           "MAY_CHANGE": "O agente pode trocar algumas palavras da mensagem para combinar com o que a pessoa escreveu.",
-          "NO_UNDO": "Depois de mandado, não dá para apagar.",
+          "NO_UNDO": "Depois de mandar, não dá para apagar.",
           "CONFIRM": "Mandar",
-          "BACK": "Voltar"
+          "BACK": "Voltar",
+          "NO_MATERIAL": "A mensagem vai só com o texto. Falta o arquivo ou o link.",
+          "NO_MATERIAL_FOLLOWERS": "Depois do convite, a mensagem vai só com o texto. Falta o arquivo ou o link.",
+          "ADD_MATERIAL": "Colocar o material",
+          "ALL": {
+            "TITLE": "Mandar para {count} pessoa que pediu? | Mandar para as {count} pessoas que pediram?",
+            "TITLE_FILE": "Mandar “{material}” para {count} pessoa que pediu? | Mandar “{material}” para as {count} pessoas que pediram?",
+            "MAY_CHANGE": "O agente pode trocar algumas palavras para combinar com o que cada pessoa escreveu.",
+            "IN_COMMENT": "Cada pessoa também recebe uma resposta no comentário, como esta: “{frase}”.",
+            "CONFIRM": "Mandar para {count} | Mandar para as {count}"
+          }
         },
         "ERRORS": {
           "not_on": "O cuidado está pausado. Volte a cuidar e toque de novo.",
@@ -280,7 +293,9 @@
           "instagram": "o Instagram",
           "facebook": "o Facebook",
           "both": "a Meta"
-        }
+        },
+        "LEAVING": "{count} pessoa está saindo da fila | {count} pessoas estão saindo da fila",
+        "LEAVING_HINT": "O envio no privado foi desligado, e ela não vai receber. Vai aparecer em “Esperando você”. | O envio no privado foi desligado, e elas não vão receber. Vão aparecendo em “Esperando você”."
       },
       "RETRY_ALL": {
         "TITLE": "{count} pessoa ficou sem receber | {count} pessoas ficaram sem receber",
@@ -296,7 +311,9 @@
         "SENT_BUTTON": "Mandei o botão para {count} pessoa. | Mandei o botão para {count} pessoas.",
         "SENT": "{count} pessoa recebeu. | {count} pessoas receberam.",
         "MISSED": "Faltou {count}: veja em “Esperando você”. | Faltaram {count}: veja em “Esperando você”.",
-        "NONE": "Tentei de novo e {rede} não aceitou. {count} pessoa continua sem receber. Toque em “Chamar no privado” ou responda no comentário. | Tentei de novo e {rede} não aceitou. {count} pessoas continuam sem receber. Toque em “Chamar no privado” em cada uma ou responda no comentário."
+        "NONE": "Tentei de novo e {rede} não aceitou. {count} pessoa continua sem receber. Toque em “Chamar no privado” ou responda no comentário. | Tentei de novo e {rede} não aceitou. {count} pessoas continuam sem receber. Toque em “Chamar no privado” em cada uma ou responda no comentário.",
+        "STILL_TITLE": "{count} pessoa continua sem receber | {count} pessoas continuam sem receber",
+        "STILL_TEXT": "{rede} não aceitou o envio. Toque em “Tentar de novo” e eu mando outra vez."
       },
       "TO_SEE_OFFLINE": "Quando {rede} voltar, eu mostro aqui quem espera você.",
       "EXPIRED_ALL": {
@@ -305,14 +322,19 @@
       },
       "MATERIAL": {
         "TITLE": "{count} pessoa pediu o material | {count} pessoas pediram o material",
-        "TEXT": "Hoje eu só respondo no comentário. Ligue o envio e depois mande para cada pessoa.",
+        "TEXT": "Hoje eu só respondo no comentário. Ligue o envio e depois mande para todas de uma vez.",
         "BUTTON": "Ligar o envio no privado",
         "ASK": "Falta ligar o envio no privado. Peça a quem cuida da conta.",
         "NONE": "Esta rede ainda não deixa mandar. Responda no comentário e diga onde pegar o material.",
-        "PAUSED": "O cuidado está pausado. Volte a cuidar e depois mande para cada pessoa.",
+        "PAUSED": "O cuidado está pausado. Volte a cuidar e depois mande para todas de uma vez.",
         "PENDING_TITLE": "{count} pessoa ainda não recebeu o material | {count} pessoas ainda não receberam o material",
         "PENDING_TEXT": "O envio no privado está ligado. Toque em “Chamar no privado” para mandar.",
-        "ASK_PAUSED": "O cuidado está pausado. Para mandar o material, peça a quem cuida da conta."
+        "ASK_PAUSED": "O cuidado está pausado. Para mandar o material, peça a quem cuida da conta.",
+        "WAITING_TITLE": "{count} pessoa ainda não recebeu no privado | {count} pessoas ainda não receberam no privado",
+        "PENDING_ALL_TEXT": "O envio no privado está ligado. Falta mandar para quem já tinha pedido.",
+        "SEND_ALL": "Mandar para {count} pessoa | Mandar para as {count} pessoas",
+        "GOING": "Mandando para {count} pessoa | Mandando para {count} pessoas",
+        "NONE_SENT": "{rede} não aceitou o envio. {count} pessoa continua sem receber. | {rede} não aceitou o envio. {count} pessoas continuam sem receber."
       },
       "REPLY_ON_POST": "Responder no post",
       "REPLY_ON_AD": "Responder no anúncio"
@@ -375,7 +397,8 @@
         "WRITTEN_DM": "No privado, eu mando:",
         "KEPT": "Eu não sei responder isso com o que a empresa me ensinou. Não respondo e deixo com você.",
         "OWNER": "Fica com você",
-        "OWNER_WHY": "É sobre “{assunto}”. Não respondo e deixo com você."
+        "OWNER_WHY": "É sobre “{assunto}”. Não respondo e deixo com você.",
+        "MATERIAL_WHY": "Pediu o que o post promete. Só pelo comentário eu não entrego: deixo com você."
       },
       "RULES": {
         "ONCE": "Cada pessoa recebe uma mensagem só neste post.",
@@ -695,6 +718,27 @@
       "GONE": "Não achei este comentário. Ele pode ter sido apagado no {rede}.",
       "BACK": "Voltar para quem espera você",
       "FAILED": "Não consegui ler todos os comentários agora."
+    },
+    "SEM_PRIVADO": {
+      "TITLE_POST": "Seu post promete algo a quem comentar",
+      "TITLE_AD": "Seu anúncio promete algo a quem comentar",
+      "PROMISE": {
+        "TEXT": "Só pelo comentário eu não consigo entregar. Quem pedir fica esperando você.",
+        "BUTTON": "Ligar o envio no privado"
+      },
+      "NOT_HERE": {
+        "TEXT": "Esta rede ainda não deixa mandar no privado. Quem pedir aparece em “Esperando você”, e você responde no comentário."
+      },
+      "QUEUE": {
+        "TITLE": "{count} pessoa está na fila para receber no privado | {count} pessoas estão na fila para receber no privado",
+        "TEXT": "Se você guardar assim, ela não recebe e fica esperando você. | Se você guardar assim, elas não recebem e ficam esperando você.",
+        "BUTTON": "Manter o envio no privado",
+        "SAVE": "Guardar e desligar o privado"
+      },
+      "TURNED_ON": {
+        "DELIVERY": "Liguei o envio no privado. Agora escolha como a pessoa recebe.",
+        "MESSAGE": "Liguei o envio no privado. Agora prepare a mensagem."
+      }
     }
   }
 }

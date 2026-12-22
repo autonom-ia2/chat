@@ -3833,6 +3833,7 @@
           "SELO": "I reply here",
           "SELO_FICA": "Stays with you",
           "FICA": "I don't know the answer yet.",
+          "FICA_MATERIAL": "Asked for what the post promises. I can’t deliver it in a comment.",
           "CONTAR": "Tell me the answer",
           "NOME": "What name do you want to give me?",
           "NOME_DICA": "Only your team sees this name.",

@@ -607,6 +607,9 @@ RSpec.describe Crm::MetaAds::ComentariosIa::EsperaDoLimite do
     expect(mandados).to be_empty
     expect(acoes('c-1')).to contain_exactly('ai_seen', 'kept_for_owner')
     expect(Crm::MetaAdsCommentPerson.count).to eq(0)
+    # #4039: o dono lê o motivo verdadeiro, não o de quem ficou com ele por outra razão.
+    ficou = Crm::MetaAdsCommentAction.find_by!(comment_id: 'c-1', action: 'kept_for_owner')
+    expect(ficou.ai_reason).to eq(Crm::MetaAds::ComentariosIa::Registro::DESLIGADO_NA_FILA)
   end
 
   it 'a IA fora do ar na vez: a pessoa continua reservada, e outro comentário dela não passa na frente', :aggregate_failures do
@@ -805,7 +808,8 @@ RSpec.describe Crm::MetaAds::ComentariosIa::EsperaDoLimite do
       # Um por hora: a vez de c-1 chega, no máximo, depois de uma volta dos dois posts.
       stub_const("#{described_class}::POR_MINUTO", 1 / 60.0)
 
-      expect(described_class.do_cuidado(care, [inbox.id])).to eq(waiting: 1, retrying: [], hours: 2, retried: 0, asked: [], total_unknown: false)
+      expect(described_class.do_cuidado(care, [inbox.id]))
+        .to eq(waiting: 1, retrying: [], hours: 2, retried: 0, asked: [], total_unknown: false, first_send: false)
     end
   end
 end

@@ -42,6 +42,7 @@ module Autonomia::Guide::SaiDaPlataforma
     'POST crm/meta_ads_connection/ads/:ad_id/instagram_comments/:comment_id/reply',
     'POST crm/meta_ads_connection/ads/:ad_id/instagram_comments/:comment_id/private_reply',
     'POST seus_posts/posts/:post_id/cuidado/mandar_de_novo', 'POST crm/meta_ads_connection/ads/:ad_id/cuidado/mandar_de_novo',
+    'POST seus_posts/posts/:post_id/cuidado/mandar_a_quem_pediu', 'POST crm/meta_ads_connection/ads/:ad_id/cuidado/mandar_a_quem_pediu',
     'POST integrations/linear/create_issue'
   ].freeze
   # Varredura do catálogo (#3106): o que fala com gente ou com provedor de fora na hora, e o desfazer não recolhe.

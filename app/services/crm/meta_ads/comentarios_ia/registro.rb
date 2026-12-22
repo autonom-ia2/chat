@@ -32,6 +32,9 @@ module Crm::MetaAds::ComentariosIa::Registro
   # vez dela.
   NA_FILA = 'private_reply_waiting'.freeze
   VENCEU_NA_FILA = 'private_reply_expired'.freeze
+  # #4039: a pessoa esperava a vez, e o dono desligou o privado. Vai em `ai_reason` de `kept_for_owner`: a ação continua sendo uma que as
+  # versões anteriores conhecem.
+  DESLIGADO_NA_FILA = 'private_turned_off_in_queue'.freeze
   # Chegou sem cuidado ligado (#2519): a IA não cuida, e o comentário fica com o dono. Antes, sumia sem registro.
   SEM_CUIDADO = 'no_care'.freeze
   # #3489: o envio que o dono pediu pelo botão terminou (mandou, recusou ou não pôde). A tela lê a hora no Painel (`owner_tried_at`).
@@ -73,8 +76,9 @@ module Crm::MetaAds::ComentariosIa::Registro
   end
 
   # recusa: o código e o subcódigo da Meta no privado recusado (#2307), para o Painel dizer quando foi falta de permissão.
-  def gravar!(comentario, acao, conversation: nil, recusa: {})
-    registrar!(comentario, acao, conversation: conversation, **recusa)
+  # motivo: uma marca nossa em `ai_reason` (DESLIGADO_NA_FILA), nunca texto de terceiro.
+  def gravar!(comentario, acao, conversation: nil, recusa: {}, motivo: nil)
+    registrar!(comentario, acao, conversation: conversation, motivo: motivo, **recusa)
     true
   end
 
@@ -169,10 +173,10 @@ module Crm::MetaAds::ComentariosIa::Registro
                              .where(at: ...Crm::MetaAdsCommentAction::RESERVED_TTL.ago).delete_all
   end
 
-  def registrar!(comentario, acao, conversation: nil, codigo: nil, subcodigo: nil)
+  def registrar!(comentario, acao, conversation: nil, codigo: nil, subcodigo: nil, motivo: nil) # rubocop:disable Metrics/ParameterLists
     Crm::MetaAdsCommentAction.record!(account: Account.find(comentario.account_id), network: comentario.network,
                                       comment_id: comentario.comment_id, action: acao, actor: ACTOR, ad_id: comentario.ad_id,
-                                      conversation: conversation, meta_error_code: codigo, meta_error_subcode: subcodigo)
+                                      conversation: conversation, meta_error_code: codigo, meta_error_subcode: subcodigo, ai_reason: motivo)
   end
 
   # O privado deste comentário chegou a ser mandado à Meta (`attempt!`): pode ter saído, mesmo sem confirmação.

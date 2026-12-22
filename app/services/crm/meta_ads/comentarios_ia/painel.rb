@@ -159,15 +159,13 @@ class Crm::MetaAds::ComentariosIa::Painel # rubocop:disable Metrics/ClassLength 
   # #4010: "Tentar de novo" para todas as pessoas que o Instagram recusou e que ainda não ganharam uma segunda tentativa. Entram na
   # fila da caixa de uma vez, na ordem em que comentaram; quem manda é o job. Devolve quantas.
   def mandar_de_novo!
-    lido = @fonte.ler
-    raise Error, lido[:status] unless lido[:status] == 'ready'
+    mandar_a_todos!(:can_retry)
+  end
 
-    linhas = lido[:linhas].select { |linha| recusadas(lido).include?(linha[:id].to_s) }.sort_by { |linha| linha[:momento] }
-    raise Error, 'comment_not_found' if linhas.empty?
-
-    comentarios = linhas.map { |linha| comentario_na_fila(linha) }
-    Crm::MetaAds::ComentariosIa::EsperaDoLimite.entrar_todos!(comentarios, care: cuidado, decisao: 'private', de_novo: true)
-    linhas.size
+  # #4039: "Mandar para as N pessoas" que pediram o material e ainda não receberam: uma mensagem por pessoa, a mesma fila. Quem pode
+  # receber é visto agora, não o que a tela mostrava.
+  def mandar_a_quem_pediu!
+    mandar_a_todos!(:can_send_all, primeira: true)
   end
 
   # A fila recusou: a marca sai, para o botão voltar e o dono tentar de novo.
@@ -285,9 +283,18 @@ class Crm::MetaAds::ComentariosIa::Painel # rubocop:disable Metrics/ClassLength 
     @travou = false
   end
 
-  # Os comentários que a lista mostra como recusados, com o "Tentar de novo" para todos (`can_retry`).
-  def recusadas(lido)
-    @recusadas ||= lista(lido)[:to_see].select { |item| item[:can_retry] }.pluck(:id)
+  # marca: o que a lista diz de cada comentário que o botão alcança.
+  def mandar_a_todos!(marca, primeira: false)
+    lido = @fonte.ler
+    raise Error, lido[:status] unless lido[:status] == 'ready'
+
+    ids = lista(lido)[:to_see].select { |item| item[marca] }.pluck(:id)
+    linhas = lido[:linhas].select { |linha| ids.include?(linha[:id].to_s) }.sort_by { |linha| linha[:momento] }
+    raise Error, 'comment_not_found' if linhas.empty?
+
+    Crm::MetaAds::ComentariosIa::EsperaDoLimite.entrar_todos!(linhas.map { |linha| comentario_na_fila(linha) },
+                                                              care: cuidado, decisao: 'private', de_novo: true, primeira: primeira)
+    linhas.size
   end
 
   # Como o "Ler e mandar" põe o comentário na fila do motor: só ids e valores simples.
@@ -312,9 +319,15 @@ class Crm::MetaAds::ComentariosIa::Painel # rubocop:disable Metrics/ClassLength 
     acoes = acoes_da_ia(ids + lido[:escondidas].pluck(:id))
     @tratados = Crm::MetaAdsCommentAction.tratados_pela_pessoa(@account.id, ids)
     privado_do_dono.carregar(ids)
-    to_see = lido[:linhas].filter_map { |linha| item(linha, acoes[linha[:id].to_s]) }
+    to_see = por_pessoa(lido, acoes).marcar(lido[:linhas].filter_map { |linha| item(linha, acoes[linha[:id].to_s]) })
     contagens(Crm::MetaAds::ComentariosIa::Fonte.que_esperam(@account, lido))
       .merge(status: 'ready', to_see: to_see, hidden: escondidas_pela_ia(lido[:escondidas], acoes), results: resultados_da_lista(to_see))
+  end
+
+  # #4039: quem pediu o material aparece uma vez, por mais que tenha comentado.
+  def por_pessoa(lido, acoes)
+    na_fila = acoes.select { |_, dela| dela.key?(Crm::MetaAds::ComentariosIa::Registro::NA_FILA) }.keys
+    Crm::MetaAds::ComentariosIa::PessoasDoMaterial.new(@account.id, lido[:linhas], na_fila: na_fila)
   end
 
   def resultados_da_lista(to_see)
@@ -339,8 +352,17 @@ class Crm::MetaAds::ComentariosIa::Painel # rubocop:disable Metrics/ClassLength 
     pode = privado_do_dono.pode?(linha, kind)
     tentou = privado_do_dono.tentou_em(linha)
     comentario(linha).merge(kind: kind, conversation_path: caminho(acoes.values.compact.first), can_send_private: pode,
-                            can_turn_on_private: kind == 'material' && privado_do_dono.so_falta_o_cuidado?(linha, kind),
-                            can_retry: pode && kind == 'failed' && tentou.nil?, owner_tried_at: tentou&.iso8601)
+                            can_turn_on_private: falta_ligar_o_privado?(linha, kind),
+                            can_retry: pode && kind == 'failed' && pode_tentar_de_novo?(linha, tentou), owner_tried_at: tentou&.iso8601)
+  end
+
+  def falta_ligar_o_privado?(linha, kind)
+    %w[material queue_off].include?(kind) && !cuidado&.no_privado? && privado_do_dono.so_falta_o_cuidado?(linha, kind)
+  end
+
+  # Uma segunda tentativa para cada um. Para quem pediu o material (#4039), a primeira já foi um pedido do dono: ele pode tentar outra vez.
+  def pode_tentar_de_novo?(linha, tentou)
+    tentou.nil? || @pediram_o_material.include?(linha[:id].to_s)
   end
 
   # Por que o comentário está com o dono (`kind`), ou nil quando ele não está.
@@ -348,7 +370,7 @@ class Crm::MetaAds::ComentariosIa::Painel # rubocop:disable Metrics/ClassLength 
     return motivo_na_fila(linha) if acoes.key?(Crm::MetaAds::ComentariosIa::Registro::NA_FILA)
 
     kind = acoes.keys.filter_map { |acao| MOTIVO_DA_ACAO[acao] }.first || tipo_sem_acao(linha, acoes)
-    return do_material(linha) if kind == 'no_private' && @pediram_o_material.include?(linha[:id].to_s)
+    return do_material(linha) if kind == 'no_private' && esperava_o_material?(linha)
 
     kind && explicado(kind, linha)
   end
@@ -377,11 +399,25 @@ class Crm::MetaAds::ComentariosIa::Painel # rubocop:disable Metrics/ClassLength 
     kind == 'failed' && @sem_permissao.include?(linha[:id].to_s) ? SEM_PERMISSAO : kind
   end
 
+  def esperava_o_material?(linha)
+    @pediram_o_material.include?(linha[:id].to_s) || saiu_da_fila?(linha)
+  end
+
+  # #4039: esperava a vez no limite por hora quando o dono desligou o privado.
+  def saiu_da_fila?(linha)
+    @sairam_da_fila.include?(linha[:id].to_s)
+  end
+
   def do_material(linha)
-    return 'material_older' unless recente?(linha)
+    return saiu_da_fila?(linha) ? 'expired' : 'material_older' unless recente?(linha)
+    return 'material' if cuidado.nil?
+    return 'queue_off' if saiu_da_fila?(linha) && cuidado.status == 'on'
 
-    return 'material' unless cuidado&.no_privado?
+    cuidado.no_privado? ? ja_no_privado(linha) : 'material'
+  end
 
+  # Com o privado ligado, falta voltar a cuidar ou só mandar.
+  def ja_no_privado(linha)
     cuidado.status == 'paused' && privado_do_dono.so_falta_o_cuidado?(linha, 'material_pending') ? 'material_paused' : 'material_pending'
   end
 
@@ -408,15 +444,17 @@ class Crm::MetaAds::ComentariosIa::Painel # rubocop:disable Metrics/ClassLength 
   end
 
   # { comment_id => { ação => conversa } }, só as da IA nesta conta. De passagem, os recusados por permissão (#2307) e
-  # quem pediu o material (#4039).
+  # quem pediu o material ou saiu da fila porque o privado foi desligado (#4039).
   def acoes_da_ia(ids)
     @sem_permissao = Crm::MetaAds::ComentariosIa::Registro.sem_permissao(@account.id, ids)
     @pediram_o_material = Set.new
+    @sairam_da_fila = Set.new
     Crm::MetaAdsCommentAction.where(account_id: @account.id, actor: Crm::MetaAds::ComentariosIa::Registro::ACTOR, comment_id: ids.map(&:to_s))
                              .includes(:conversation)
                              .each_with_object(Hash.new { |hash, key| hash[key] = {} }) do |acao, por_comentario|
       por_comentario[acao.comment_id][acao.action] = acao.conversation
       @pediram_o_material << acao.comment_id if acao.ai_decision == Crm::MetaAds::ComentariosIa::Classificador::PEDIU_O_MATERIAL
+      @sairam_da_fila << acao.comment_id if acao.ai_reason == Crm::MetaAds::ComentariosIa::Registro::DESLIGADO_NA_FILA
     end
   end
 

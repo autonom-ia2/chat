@@ -4,14 +4,15 @@
 #
 # - Lê até LIMITE comentários do post, como a Previa, e decide cada um pelo mesmo Classificador, no modo só no comentário.
 # - Cada exemplo é uma pergunta que a IA responderia ali: `answer` é a resposta da Escrita, ou nil quando ela ficaria com o
-#   dono (o agente não sabe, ou é o assunto que o dono quer responder). Para em EXEMPLOS.
+#   dono (o agente não sabe, é o assunto que o dono quer responder ou, com `material: true`, é o pedido do que o post promete, que só
+#   sai no privado, #4039). Para em EXEMPLOS.
 # - Post sem pergunta: `do_post: false`, com as `perguntas` que a tela mandou no idioma dela, ditas como exemplo.
 # - IA fora do ar: `status: 'ai_unavailable'`. Conta sem chave, ou com os agentes desligados: o motivo da Porta.
 class Crm::MetaAds::ComentariosIa::Ensaio
   LIMITE = Crm::MetaAds::ComentariosIa::Previa::LIMITE
   EXEMPLOS = 2
   CLASSIFICADOR = Crm::MetaAds::ComentariosIa::Classificador
-  RESPONDE_OU_DEIXA = [CLASSIFICADOR::NO_COMENTARIO, CLASSIFICADOR::DONO].freeze
+  RESPONDE_OU_DEIXA = [CLASSIFICADOR::NO_COMENTARIO, CLASSIFICADOR::DONO, CLASSIFICADOR::PEDIU_O_MATERIAL].freeze
 
   # agente: o Autonomia::Agents::Agent ainda não gravado, com a instrução. material: o texto do arquivo do dono, ou nil.
   def initialize(fonte:, agente:, material: nil, assunto_proibido: nil, perguntas: [])
@@ -55,6 +56,7 @@ class Crm::MetaAds::ComentariosIa::Ensaio
   def exemplo(linha, decisao)
     base = { author: linha[:author], text: linha[:text], network: linha[:network] }
     return base.merge(answer: nil) if decisao == CLASSIFICADOR::DONO
+    return base.merge(answer: nil, material: true) if decisao == CLASSIFICADOR::PEDIU_O_MATERIAL
 
     base.merge(answer: resposta(linha[:text], linha[:network], linha))
   end

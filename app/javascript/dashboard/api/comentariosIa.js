@@ -13,7 +13,8 @@ import { pollAiRequest } from '../helper/aiRequestPolling';
 // read_old, results, unanswered, older, to_see, hidden, modes, responders,
 // agents, follow_available, delivery, invite_text, path_texts, button, file, queue: { waiting, retrying, hours, retried, missed } }. Cada item de to_see traz `can_send_private`
 // (#3489): o servidor diz em quais comentários o botão "Mandar o privado" cabe; e `can_turn_on_private` (#4039): onde ligar o privado
-// do cuidado resolve.
+// do cuidado resolve; `can_send_all`: quem o "Mandar para todos" alcança. `queue.first_send`: o pedido em andamento é o primeiro dessas
+// pessoas.
 const BASE = {
   post: id => `seus_posts/posts/${encodeURIComponent(id)}`,
   ad: id => `crm/meta_ads_connection/ads/${encodeURIComponent(id)}`,
@@ -147,6 +148,23 @@ class ComentariosIaAPI extends ApiClient {
     );
   }
 
+  // #4039: a mensagem do privado para todas as pessoas que pediram o material (`can_send_all` em to_see), uma por pessoa. Mesma fila e
+  // mesma resposta de `mandarDeNovo`; o Painel diz `queue.first_send`.
+  mandarATodos(target) {
+    return axios.post(
+      `${this.targetUrl(target)}/cuidado/mandar_a_quem_pediu`,
+      null,
+      { params: ComentariosIaAPI.params(target) }
+    );
+  }
+
+  // #4039: { promises }: a legenda promete mandar algo a quem comentar? Quem lê é a IA.
+  promessa(target) {
+    return axios.post(`${this.targetUrl(target)}/cuidado/promessa`, null, {
+      params: ComentariosIaAPI.params(target),
+    });
+  }
+
   // { queued }
   lerAntigos(target) {
     return axios.post(`${this.targetUrl(target)}/cuidado/ler_antigos`, null, {
@@ -171,7 +189,7 @@ class ComentariosIaAPI extends ApiClient {
   }
 
   // Como ele responderia, sem gravar nada: { status, do_post, arquivo_lido, assunto_proibido, exemplos: [{ author?, text,
-  // network, answer }] }; answer nulo fica com o dono; `status` diferente de 'ready' é o motivo de não haver exemplos.
+  // network, answer, material? }] }; answer nulo fica com o dono (`material`: pediu o que o post promete, #4039); `status` diferente de 'ready' é o motivo de não haver exemplos.
   // `perguntas`: os exemplos do post sem comentário. São várias idas à IA: roda num job, e aqui se espera por ele.
   ensaiarAgente(target, dados) {
     return pollAiRequest(

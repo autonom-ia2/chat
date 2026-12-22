@@ -33,6 +33,7 @@ class Crm::MetaAds::InstagramCommentRows
     username = item.dig('from', 'username') || (@channel.provider_name if own)
     {
       id: item['id'].to_s, author: { name: nil, username: username, is_page: own }, text: item['text'],
+      author_id: item.dig('from', 'id')&.to_s,
       created_time: item['timestamp'], hidden: item['hidden'] == true, replies: [],
       can_reply: @can_manage && !own, can_hide: @can_manage && !own, can_delete: @can_manage
     }.merge(private_state(item, !own && !nested, actions[item['id'].to_s]))

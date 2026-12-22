@@ -40,7 +40,7 @@ module Crm::MetaAds::ComentariosIa::EsperaDoLimite # rubocop:disable Metrics/Mod
   REGISTRO = Crm::MetaAds::ComentariosIa::Registro
 
   # O que a tela recebe quando não há cuidado.
-  NINGUEM = { waiting: 0, retrying: [], hours: 0, retried: 0, asked: [], total_unknown: false }.freeze
+  NINGUEM = { waiting: 0, retrying: [], hours: 0, retried: 0, asked: [], total_unknown: false, first_send: false }.freeze
 
   # Um lugar na fila. `de_novo`: foi o dono que pediu ("Tentar de novo", "Chamar no privado").
   Lugar = Struct.new(:comentario, :care_id, :decisao, :de_novo, keyword_init: true) do
@@ -72,12 +72,13 @@ module Crm::MetaAds::ComentariosIa::EsperaDoLimite # rubocop:disable Metrics/Mod
   # O banco vem antes de tudo, e gravado nele a pessoa já está esperando: um Redis fora do ar aqui não volta como erro para quem
   # chamou, que soltaria a leitura e decidiria de novo. RefazerAFila a põe no lugar. Entrar de novo não muda nada: a ordem é a do
   # comentário. `limite`: a Meta acabou de recusar o primeiro por limite, e a caixa dele para.
-  def entrar_todos!(comentarios, care:, decisao:, de_novo: false, limite: false)
+  # `primeira`: ninguém desta leva recebeu nada antes (#4039), e a tela não diz "de novo".
+  def entrar_todos!(comentarios, care:, decisao:, de_novo: false, limite: false, primeira: false) # rubocop:disable Metrics/ParameterLists
     lugares = comentarios.map { |comentario| Lugar.new(comentario: comentario, care_id: care.id, decisao: decisao, de_novo: de_novo) }
     no_banco!(care, lugares)
     begin
       fechar!(comentarios.first.inbox_id) if limite
-      guardar_pedido!(care, lugares.map(&:id)) if de_novo
+      guardar_pedido!(care, lugares.map(&:id), primeira: primeira) if de_novo
       na_vez_deles!(lugares)
     rescue StandardError => e
       ChatwootExceptionTracker.new(e, account: care.account).capture_exception
@@ -297,7 +298,7 @@ module Crm::MetaAds::ComentariosIa::EsperaDoLimite # rubocop:disable Metrics/Mod
     end
     pedidos_prontos = de_novo.empty? ? pedidos : []
     { waiting: esperam, retrying: de_novo, hours: esperam.zero? ? 0 : horas(esperam + de_novo.size, inbox_ids), asked: pedidos_prontos,
-      retried: aceitos(care, pedidos_prontos), total_unknown: de_novo.any? && pedidos.empty? }
+      retried: aceitos(care, pedidos_prontos), total_unknown: de_novo.any? && pedidos.empty?, first_send: pedidos.any? && primeira?(care.id) }
   end
 
   # No rodízio, a gente deste post divide a caixa com a dos outros: espera no máximo uma volta de todos por pessoa, ou a caixa inteira.
@@ -318,7 +319,7 @@ module Crm::MetaAds::ComentariosIa::EsperaDoLimite # rubocop:disable Metrics/Mod
 
   # Quem o dono mandou tentar de novo, para a tela dizer o resultado quando acabar. Sem pedido em andamento, o anterior sai. Com um em
   # andamento e a lista dele perdida, não começa outra: o total sairia errado.
-  def guardar_pedido!(care, comment_ids)
+  def guardar_pedido!(care, comment_ids, primeira: false)
     pedido = chave('PEDIDO', care.id)
     redis do |conn|
       em_andamento = conn.scard(chave('DE_NOVO', care.id)).positive?
@@ -327,7 +328,18 @@ module Crm::MetaAds::ComentariosIa::EsperaDoLimite # rubocop:disable Metrics/Mod
       conn.del(pedido) unless em_andamento
       conn.sadd(pedido, comment_ids.map(&:to_s))
       conn.expire(pedido, Crm::MetaAds::ComentariosIa::Cuidar::JANELA.to_i)
+      marcar_primeira(conn, care.id, primeira)
     end
+  end
+
+  # A marca vale para o último pedido. Perdida com o Redis, a tela só troca "Mandando" por "Mandando de novo".
+  def marcar_primeira(conn, care_id, primeira)
+    marca = chave('PRIMEIRA', care_id)
+    primeira ? conn.set(marca, 1, ex: Crm::MetaAds::ComentariosIa::Cuidar::JANELA.to_i) : conn.del(marca)
+  end
+
+  def primeira?(care_id)
+    redis { |conn| conn.exists?(chave('PRIMEIRA', care_id)) }
   end
 
   def esquecer_pedido!(care_id)

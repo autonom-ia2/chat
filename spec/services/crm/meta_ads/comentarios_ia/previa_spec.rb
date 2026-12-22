@@ -197,6 +197,20 @@ RSpec.describe Crm::MetaAds::ComentariosIa::Previa do
         expect(classificador).to have_received(:decidir!).exactly(3).times
       end
 
+      # #4039: não é "não precisava de resposta" nem o assunto proibido: fica com o dono, com o motivo certo.
+      it 'só no comentário, quem pediu o que o post promete vira o exemplo `material`, sem ler comentário a mais', :aggregate_failures do
+        allow(classificador).to receive(:decidir!) do |texto|
+          { 'Cobre bagagem?' => 'material_request', 'Que lindo!' => 'no_reply' }.fetch(texto, 'public')
+        end
+        allow(escrita).to receive(:textos).and_return(publico: 'Ainda não!')
+
+        resultado = previa_com(['comment']).call
+
+        expect(resultado).to include(material: include(id: '1'), nao: include(id: '2'), publico: include(id: '3'), dono: nil)
+        expect(classificador).to have_received(:decidir!).exactly(3).times
+        expect(previa_com(%w[comment private]).call).not_to have_key(:material)
+      end
+
       it 'depois de ESCRITAS_DO_PUBLICO sem o agente saber, para de tentar e vai sem exemplo' do
         allow(escrita).to receive(:textos).and_return(dono: 'no_knowledge')
 

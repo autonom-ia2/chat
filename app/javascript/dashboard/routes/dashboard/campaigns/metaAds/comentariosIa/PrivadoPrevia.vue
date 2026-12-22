@@ -1,7 +1,8 @@
 <script setup>
 import { computed } from 'vue';
+import Button from 'dashboard/components-next/button/Button.vue';
 import MensagemFinal from './MensagemFinal.vue';
-import { SO_SEGUIDOR } from './caminhoDoPrivado';
+import { SO_SEGUIDOR, temLinkNoTexto } from './caminhoDoPrivado';
 import { nomeDoAutor } from './redes';
 import { NOMES } from './quemResponde';
 
@@ -9,12 +10,20 @@ import { NOMES } from './quemResponde';
 // conversa do Instagram), o que aparece no comentário e que depois de mandado não dá para apagar. Tudo vem do Painel
 // (`data`) e do comentário (`item`), sem pedir nada ao servidor. No "só para quem me segue", a primeira mensagem é o convite
 // com o botão; a mensagem vem depois que a pessoa segue. O Painel não traz foto da Página: sem ela, só o nome da caixa.
+// #4039: com `pessoas`, é a de "Mandar para as N pessoas": o número no lugar de quem comentou, e a mesma mensagem. Para quem pediu o
+// material, avisa quando a mensagem vai sem arquivo e sem link: ainda dá para mandar, porque o material pode ser o próprio texto.
 const props = defineProps({
   // O Painel do servidor.
   data: { type: Object, required: true },
-  // O comentário que vai receber o privado.
+  // O comentário que vai receber o privado; com `pessoas`, o de uma delas (a rede e a caixa são as mesmas).
   item: { type: Object, required: true },
+  // Quantas pessoas recebem, no envio para todas.
+  pessoas: { type: Number, default: 0 },
+  // Esperam o que o post prometeu.
+  pediuOMaterial: { type: Boolean, default: false },
 });
+
+const emit = defineEmits(['material']);
 
 const KEY = 'META_ADS_COMMENTS_AI.ON.SEND_PRIVATE.DIALOG';
 const seguidor = computed(() => props.data.delivery === SO_SEGUIDOR);
@@ -31,6 +40,20 @@ const arquivo = computed(() =>
   seguidor.value ? null : props.data.file || null
 );
 const frase = computed(() => props.data.phrases?.[0]);
+const noComentario = computed(() => {
+  if (props.pessoas) return 'ALL.IN_COMMENT';
+  return props.data.writes || props.data.phrases.length > 1
+    ? 'IN_COMMENT_MANY'
+    : 'IN_COMMENT';
+});
+// No "só para quem me segue", o material vai na mensagem que vem depois do convite.
+const semMaterial = computed(
+  () =>
+    props.pediuOMaterial &&
+    !props.data.file &&
+    !props.data.button &&
+    !temLinkNoTexto(props.data.message || '')
+);
 // O nome da caixa da rede onde o comentário chegou (a Página que vai mandar).
 const caixa = computed(
   () =>
@@ -47,12 +70,18 @@ const caixa = computed(
       class="m-0 text-base font-medium leading-6 text-n-slate-12"
     >
       {{
-        arquivo
-          ? $t(`${KEY}.TITLE_FILE`, { material: arquivo.name, nome })
-          : $t(`${KEY}.TITLE`, { nome })
+        $t(
+          `${KEY}.${pessoas ? 'ALL.' : ''}${arquivo ? 'TITLE_FILE' : 'TITLE'}`,
+          { material: arquivo?.name, nome, count: pessoas },
+          pessoas
+        )
       }}
     </h3>
-    <p data-ia-private-commented class="m-0 text-sm text-n-slate-11">
+    <p
+      v-if="!pessoas"
+      data-ia-private-commented
+      class="m-0 text-sm text-n-slate-11"
+    >
       {{ $t(`${KEY}.COMMENTED`, { nome, comentario: item.text }) }}
     </p>
     <div v-if="mensagem" class="flex flex-col gap-2">
@@ -87,22 +116,45 @@ const caixa = computed(
         data-ia-private-may-change
         class="m-0 text-sm text-n-slate-11"
       >
-        {{ $t(`${KEY}.MAY_CHANGE`) }}
+        {{ $t(`${KEY}.${pessoas ? 'ALL.' : ''}MAY_CHANGE`) }}
       </p>
+    </div>
+    <div
+      v-if="semMaterial"
+      data-ia-private-no-material
+      class="flex flex-col items-start gap-3 rounded-xl bg-n-amber-2 p-4 ring-1 ring-inset ring-n-amber-6"
+    >
+      <p
+        class="m-0 flex items-start gap-2 text-sm font-medium leading-6 text-n-amber-12"
+      >
+        <span
+          class="i-lucide-triangle-alert mt-1 size-4 shrink-0"
+          aria-hidden="true"
+        />
+        {{ $t(`${KEY}.${seguidor ? 'NO_MATERIAL_FOLLOWERS' : 'NO_MATERIAL'}`) }}
+      </p>
+      <Button
+        type="button"
+        data-ia-private-add-material
+        variant="outline"
+        icon="i-lucide-paperclip"
+        :label="$t(`${KEY}.ADD_MATERIAL`)"
+        class="!min-h-11 w-full !rounded-xl !bg-n-solid-1 sm:w-auto"
+        @click="emit('material')"
+      />
     </div>
     <p
       v-if="frase"
       data-ia-private-phrase
       class="m-0 text-sm leading-5 text-n-slate-12"
     >
-      {{
-        $t(
-          `${KEY}.${props.data.writes || props.data.phrases.length > 1 ? 'IN_COMMENT_MANY' : 'IN_COMMENT'}`,
-          { frase }
-        )
-      }}
+      {{ $t(`${KEY}.${noComentario}`, { frase }) }}
     </p>
-    <p class="m-0 text-sm text-n-slate-11">
+    <p
+      data-ia-private-no-undo
+      class="m-0 text-sm"
+      :class="pessoas ? 'font-medium text-n-slate-12' : 'text-n-slate-11'"
+    >
       {{ $t(`${KEY}.NO_UNDO`) }}
     </p>
   </div>

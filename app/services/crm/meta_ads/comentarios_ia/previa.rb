@@ -25,6 +25,8 @@
 # - #3306: com a resposta no comentário, também `publico`: a primeira pergunta do post que a IA responderia ali, com a
 #   resposta (`answer`), ou nil. A que o agente não sabe responder não vira exemplo, e depois de ESCRITAS_DO_PUBLICO ele para
 #   de tentar. Sem o privado, `recebe` é nil: ninguém receberia.
+# - #4039: só no comentário, `material`: o comentário que pediu o que o post promete, se um dos lidos for assim. Fica com o dono. A prévia
+#   não lê comentário a mais para achá-lo.
 class Crm::MetaAds::ComentariosIa::Previa
   LIMITE = 10
   RECEBE = %w[private price].freeze
@@ -63,6 +65,7 @@ class Crm::MetaAds::ComentariosIa::Previa
     achados = procurar(linhas)
     previa = { status: 'ready', recebe: (achados[:recebe] || AMOSTRA if care.no_privado?), nao: achados[:nao] }
     previa[:dono] = achados[:dono] if escreve?
+    previa[:material] = achados[:material] unless care.no_privado?
     care.no_comentario? ? previa.merge(publico: achados[:publico]) : previa
   end
 
@@ -140,7 +143,7 @@ class Crm::MetaAds::ComentariosIa::Previa
 
     resposta = linha[:respostas].first
     tipo = tipo(classificador(linha).decidir!(resposta[:text], pai: linha[:text]))
-    return if tipo.nil? || tipo == :publico
+    return if tipo.nil? || %i[publico material].include?(tipo)
 
     { author: resposta[:author], text: resposta[:text], network: linha[:network], kind: tipo.to_s, parent: exemplo(linha) }
   end
@@ -149,6 +152,7 @@ class Crm::MetaAds::ComentariosIa::Previa
     return :recebe if RECEBE.include?(decisao)
     return :publico if decisao == PUBLICO
     return :dono if decisao == Crm::MetaAds::ComentariosIa::Classificador::DONO
+    return :material if decisao == Crm::MetaAds::ComentariosIa::Classificador::PEDIU_O_MATERIAL
 
     :nao if NAO_SE_APLICA.include?(decisao)
   end

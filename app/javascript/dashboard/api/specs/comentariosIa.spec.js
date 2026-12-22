@@ -212,6 +212,22 @@ describe('#ComentariosIaAPI', () => {
     });
   });
 
+  it('sends to everyone who asked, and asks whether the post promises something (#4039)', () => {
+    comentariosIa.mandarATodos(post);
+    comentariosIa.promessa(ad);
+
+    expect(axiosMock.post).toHaveBeenCalledWith(
+      `${postBase}/cuidado/mandar_a_quem_pediu`,
+      null,
+      { params: { perfil: 'instagram-7' } }
+    );
+    expect(axiosMock.post).toHaveBeenCalledWith(
+      `${adBase}/cuidado/promessa`,
+      null,
+      { params: {} }
+    );
+  });
+
   it('uses the ad target without a profile', () => {
     comentariosIa.getCuidado(ad);
     comentariosIa.getResumo(ad);

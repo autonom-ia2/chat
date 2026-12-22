@@ -1,0 +1,67 @@
+# Cuidar dos comentários (#4039): quem pediu o material e está com o dono, contado por pessoa, não por comentário. Quem comentou "TIME" e
+# depois "TIME, por favor" espera uma mensagem só: na tela fica o primeiro pedido dela, e o "Mandar para todos" manda um.
+#
+# A pessoa é o id que a Meta dá a quem comentou, na rede do comentário. Sem o id (a Meta às vezes o omite), não dá para garantir um
+# privado por pessoa: o comentário fica na tela, com o botão dele, e fora do "Mandar para todos".
+#
+# Outro comentário da mesma pessoa também conta: na fila, ela já vai receber; com o privado confirmado, já recebeu. A reserva sem
+# confirmação (Crm::MetaAdsCommentPerson) pode ter saído: fica fora do "Mandar para todos", e o dono decide no cartão.
+class Crm::MetaAds::ComentariosIa::PessoasDoMaterial
+  MOTIVOS = %w[material material_pending material_paused queue_off].freeze
+
+  # linhas: as da Fonte. na_fila: os ids dos comentários que esperam a vez no limite por hora.
+  def initialize(account_id, linhas, na_fila:)
+    @account_id = account_id
+    @linhas = linhas.index_by { |linha| linha[:id].to_s }
+    @na_fila = na_fila.filter_map { |id| pessoa(id) }.to_set
+  end
+
+  # Os itens do Painel, na mesma ordem: um por pessoa, com `can_send_all` em quem o "Mandar para todos" alcança.
+  def marcar(itens)
+    primeiros = primeiros_pedidos(itens)
+    itens.filter_map do |item|
+      next item.merge(can_send_all: false) unless MOTIVOS.include?(item[:kind])
+
+      pessoa = pessoa(item[:id])
+      next if pessoa && (@na_fila.include?(pessoa) || primeiros[pessoa] != item[:id])
+
+      do_item(item, pessoa)
+    end
+  end
+
+  private
+
+  def do_item(item, pessoa)
+    reserva = pessoa && reservas[[*pessoa, @linhas[item[:id]][:post_id].to_s]]
+    outro = reserva && reserva != item[:id]
+    return item.merge(kind: 'already_sent', can_send_private: false, can_turn_on_private: false, can_send_all: false) if outro && recebeu?(reserva)
+
+    item.merge(can_send_all: item[:can_send_private] && pessoa.present? && !outro)
+  end
+
+  # { [rede, pessoa] => o id do primeiro pedido dela }.
+  def primeiros_pedidos(itens)
+    itens.select { |item| MOTIVOS.include?(item[:kind]) && pessoa(item[:id]) }
+         .group_by { |item| pessoa(item[:id]) }
+         .transform_values { |dela| dela.min_by { |item| @linhas[item[:id]][:momento].to_f }[:id] }
+  end
+
+  def pessoa(id)
+    linha = @linhas[id.to_s]
+    linha && linha[:from_id].present? ? [linha[:network], linha[:from_id].to_s] : nil
+  end
+
+  # { [rede, pessoa, post] => o comentário que reservou o privado dela }.
+  def reservas
+    @reservas ||= Crm::MetaAdsCommentPerson.where(account_id: @account_id, from_id: @linhas.values.pluck(:from_id).compact.uniq,
+                                                  post_id: @linhas.values.pluck(:post_id).map(&:to_s).uniq)
+                                           .pluck(:network, :from_id, :post_id, :comment_id)
+                                           .to_h { |rede, de, post, comentario| [[rede, de, post], comentario] }
+  end
+
+  def recebeu?(comment_id)
+    @confirmados ||= Crm::MetaAdsCommentAction.where(account_id: @account_id, action: 'private_reply', comment_id: reservas.values)
+                                              .where.not(confirmed_at: nil).pluck(:comment_id).to_set
+    @confirmados.include?(comment_id)
+  end
+end

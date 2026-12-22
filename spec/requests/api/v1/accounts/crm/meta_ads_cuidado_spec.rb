@@ -428,8 +428,10 @@ RSpec.describe 'CRM meta_ads_connection: IA cuida dos comentários do anúncio',
       expect(response).to have_http_status(:forbidden)
       post "#{base}/cuidado/comentarios/101/privado", headers: agente.create_new_auth_token, as: :json
       expect(response).to have_http_status(:forbidden)
-      post "#{base}/cuidado/mandar_de_novo", headers: agente.create_new_auth_token, as: :json
-      expect(response).to have_http_status(:forbidden)
+      %w[mandar_de_novo mandar_a_quem_pediu promessa].each do |acao|
+        post "#{base}/cuidado/#{acao}", headers: agente.create_new_auth_token, as: :json
+        expect(response).to have_http_status(:forbidden)
+      end
       expect(Crm::MetaAdsCommentCare.count).to eq(0)
     end
 
