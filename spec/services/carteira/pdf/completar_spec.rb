@@ -2,7 +2,7 @@ require 'rails_helper'
 
 # #4030 — o PDF lido depois diz de quem é o seguro, só quando ainda não se sabe. Os números são fictícios.
 RSpec.describe Carteira::Pdf::Completar, :aggregate_failures do
-  let(:seguro) { create(:carteira_apolice, bem: nil) }
+  let(:seguro) { create(:carteira_apolice, bem: nil, numero: 'EX-000111', numero_chave: 'EX000111') }
   let(:deste_seguro) { { 'numero' => seguro.numero } }
 
   def completar(lidos)
