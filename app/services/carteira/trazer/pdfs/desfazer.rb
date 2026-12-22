@@ -80,6 +80,7 @@ class Carteira::Trazer::Pdfs::Desfazer
 
     arquivo = apolice.pdf.blob
     apolice.pdf.detach
+    Carteira::Coberturas.esquecer(apolice)
     arquivo
   end
 

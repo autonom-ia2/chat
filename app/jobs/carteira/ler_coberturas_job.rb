@@ -1,14 +1,20 @@
-# A leitura das coberturas do PDF de um seguro (#4030; Carteira::Coberturas::Ler). Recebe só o id: nada do PDF nem do
-# segurado entra na fila. Quem põe na fila é Carteira::Coberturas.pedir.
+# A leitura das coberturas do PDF de um seguro (#4030; Carteira::Coberturas::Ler). Recebe só os ids do seguro e do arquivo:
+# nada do PDF nem do segurado entra na fila. Quem põe na fila é Carteira::Coberturas.pedir.
 class Carteira::LerCoberturasJob < ApplicationJob
-  queue_as :low
-  # A IA fora do ar: tenta de novo sozinho e desiste sem barulho; a rotina pede de novo no dia seguinte.
-  retry_on(Carteira::Leitor::Campos::Falhou, wait: 2.minutes, attempts: 3) do |job, erro|
-    Rails.logger.warn("[carteira][coberturas] apolice=#{job.arguments.first} desistiu #{erro.message}")
+  # Abaixo da scheduled_jobs, como a prospecção: são até 12 páginas de OCR e a IA, e uma carteira grande não pode segurar os
+  # agendamentos de todas as contas.
+  queue_as :deferred
+  # A IA ou o OCR fora do ar, ou o arquivo ainda subindo: tenta mais uma vez e desiste sem barulho; a rotina pede de novo no
+  # dia seguinte (Carteira::Coberturas::PERDIDA).
+  retry_on(Carteira::Leitor::Campos::Falhou, ActiveStorage::FileNotFoundError, wait: 5.minutes, attempts: 2) do |job, erro|
+    Rails.logger.warn("[carteira][coberturas] apolice=#{job.arguments.first} desistiu #{erro.class}")
   end
 
-  def perform(apolice_id)
+  # A conta foi desligada, ou ficou sem a IA, entre o pedido e a leitura.
+  discard_on Carteira::Leitor::Campos::Desligada, Carteira::Leitor::Campos::SemIa
+
+  def perform(apolice_id, arquivo_id)
     apolice = Carteira::Apolice.find_by(id: apolice_id)
-    Carteira::Coberturas::Ler.new(apolice).call if apolice
+    Carteira::Coberturas::Ler.new(apolice, arquivo_id).call if apolice
   end
 end

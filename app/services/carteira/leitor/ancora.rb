@@ -57,11 +57,11 @@ class Carteira::Leitor::Ancora
   end
 
   # O texto como veio, sem espaço sobrando; nil quando ele não está escrito assim em nenhuma página.
-  def escrito(valor)
+  def escrito(valor, maximo: MAXIMO_DO_TEXTO)
     return unless valor.is_a?(String)
 
     texto = valor.squish
-    return if texto.length > MAXIMO_DO_TEXTO
+    return if texto.length > maximo
 
     palavras = TOKENS.new(texto).palavras
     texto if @paginas.any? { |pagina| TOKENS.sequencia?(pagina.palavras, palavras) }

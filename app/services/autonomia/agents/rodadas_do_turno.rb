@@ -16,10 +16,11 @@
 # cotação). Quem já tem mais rodadas (ajudante, pronta, contratado, Lia) fica como está: a Lia (PR 2b) segue com as 6
 # dela, sem a regra de uma escrita, que ela nunca teve.
 #
-# OS SEGUROS DO CLIENTE (#4030): as mesmas 2 rodadas. A consulta vazia que responde "peça o CPF" ainda pode ser refeita no
-# mesmo turno com o CPF que o cliente acabou de mandar, em vez de pedir tudo de novo.
+# OS SEGUROS DO CLIENTE (#4030): 3 rodadas, com a mesma uma escrita. A consulta vazia que responde "peça o CPF" ainda pode ser
+# refeita com o CPF que o cliente acabou de mandar, e quem tem mais de um seguro ainda ouve as coberturas do que perguntou.
 module Autonomia::Agents::RodadasDoTurno
   COM_CONSULTA = { max_rodadas: 2, max_segundos: nil, uma_escrita_por_turno: true }.freeze
+  COM_SEGUROS = COM_CONSULTA.merge(max_rodadas: 3).freeze
 
   module_function
 
@@ -35,9 +36,17 @@ module Autonomia::Agents::RodadasDoTurno
 
   # A flag da conta primeiro: sem ela (a maioria), o catálogo nem é montado.
   def com_consulta(agent)
-    return if agent.nil? || agent.agent_type == 'insurance_quote'
+    return if sem_agente_ou_lia?(agent)
 
     ligadas = ::Autonomia::Agents::Tools::Registry::PELA_FLAG.select { |consulta| consulta.ligada?(agent.account) }
-    COM_CONSULTA.dup if ligadas.any? && Array(agent.ferramentas_nativas).intersect?(ligadas.map(&:slug))
+    return if ligadas.empty?
+
+    dela = ligadas.map(&:slug) & Array(agent.ferramentas_nativas)
+    return COM_SEGUROS.dup if dela.include?(::Autonomia::Agents::Tools::Native::SegurosDoCliente::SLUG)
+
+    COM_CONSULTA.dup if dela.any?
   end
+
+  def sem_agente_ou_lia?(agent) = agent.nil? || agent.agent_type == 'insurance_quote'
+  private_class_method :sem_agente_ou_lia?
 end

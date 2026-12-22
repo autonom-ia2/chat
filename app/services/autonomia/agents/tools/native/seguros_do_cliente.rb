@@ -4,8 +4,8 @@
 #
 # A JORNADA: o agente chama com o que o cliente já escreveu, ou sem nada. Número já reconhecido: os seguros voltam na hora.
 # Senão, ele pede o CPF e a data de nascimento ou a placa, chama de novo e responde. Não bateu: confere uma vez com o
-# cliente e passa para a equipe com o caso explicado. Emergência não espera confirmação nenhuma. São duas rodadas no turno
-# (`RodadasDoTurno`): a chamada vazia ainda pode ser refeita com os dados que o cliente mandou.
+# cliente e passa para a equipe com o caso explicado. Emergência não espera confirmação nenhuma. São três rodadas no turno
+# (`RodadasDoTurno`): a chamada vazia, a refeita com os dados que o cliente mandou e a das coberturas de um dos seguros.
 #
 # QUEM RECEBE (`com_seguros`, lido por `Agent#ferramentas_nativas`): com a flag `agente_conhece_seguro` na conta que tem a
 # carteira, o agente da própria conta que fala com o cliente. Ficam de fora o interno, o Guia, o contratado e a Lia (que
@@ -20,7 +20,8 @@ class Autonomia::Agents::Tools::Native::SegurosDoCliente < Autonomia::Agents::To
   FLAG = 'agente_conhece_seguro'.freeze
 
   # Vai na frente de toda orientação que pede algo ao cliente.
-  EMERGENCIA = 'Se ele bateu o carro, foi roubado ou precisa de socorro agora, não peça nada: ajude e chame a equipe. '.freeze
+  EMERGENCIA = 'Se ele bateu o carro, foi roubado ou precisa de socorro agora, não peça documento: ajude, ache o telefone de ' \
+               'assistência da seguradora que ele disser e chame a equipe. '.freeze
   ORIENTACOES = {
     teste: 'Este é um teste, sem cliente de verdade: não há seguro para consultar. No atendimento, esta consulta traz os ' \
            'seguros do cliente depois que ele confirma quem é. Siga sem ela e não invente.',
@@ -28,7 +29,8 @@ class Autonomia::Agents::Tools::Native::SegurosDoCliente < Autonomia::Agents::To
                  'que ele quer saber.',
     precisa_confirmar: "#{EMERGENCIA}Ainda não sabemos quem escreve deste número. Peça, numa mensagem só e com naturalidade, " \
                        'o CPF escrito (não em foto) e a data de nascimento ou a placa do carro. Se ele já escreveu os dois há ' \
-                       'pouco, não peça: consulte de novo com eles. Dado de conversa antiga ou do histórico não vale.',
+                       'pouco, não peça: consulte de novo com eles. Dado de conversa antiga ou do histórico não ' \
+                       'vale. Se o seguro é de uma empresa, não peça nada: passe para a equipe.',
     falta_cpf: "#{EMERGENCIA}Faltou o CPF na consulta. Se ele já escreveu o CPF há pouco, não peça: consulte de novo com o CPF e " \
                'este dado. Se não escreveu, peça só o CPF.',
     empresa: 'O seguro de empresa é respondido pela equipe. Não peça outro documento: passe para ela, com o que o cliente quer saber.',
@@ -48,7 +50,8 @@ class Autonomia::Agents::Tools::Native::SegurosDoCliente < Autonomia::Agents::To
                 'conferir e passe para ela, com o que ele quer saber.',
     seguros: 'Estes são os seguros do cliente. Responda só o que ele perguntou, com estes dados e em palavras simples. Cobertura e ' \
              'franquia: responda pelo que está em `coberturas`, dizendo o limite e a franquia quando houver. O que não está na ' \
-             'lista, não deduza: diga que não achou isso na apólice e passe a pergunta para a equipe. Ter a cobertura não é ' \
+             'lista, não deduza: diga que não achou isso na apólice e passe a pergunta para a equipe. Quando ela diz para consultar ' \
+             'de novo, consulte com o número do `seguro` de que ele fala; se não souber qual é, pergunte. Ter a cobertura não é ' \
              'promessa de pagamento: quem decide cada caso é a seguradora. Parcela não está aqui: é com a equipe. O telefone da ' \
              'seguradora também está em `coberturas` quando a apólice traz; senão, use o do seu material ou o do site oficial ' \
              'dela. Se não achar, não invente e chame a equipe.'
@@ -68,20 +71,21 @@ class Autonomia::Agents::Tools::Native::SegurosDoCliente < Autonomia::Agents::To
         'começa e termina, situação, preço, coberturas e franquia. Use quando ele perguntar do seguro dele ou disser algo ' \
         'que dependa dele (vencimento, renovação, o que está coberto, quanto é a franquia). Se ele acabou de escrever o ' \
         'CPF e o outro dado, mande os dois já na primeira chamada. Se não escreveu, chame sem nenhum dado: número já ' \
-        'conhecido traz os seguros na hora, e para o novo a resposta diz o que pedir. Quem bateu o carro, foi roubado ou precisa de guincho ' \
-        'agora é ajudado primeiro: não peça documento a essa pessoa.'
+        'conhecido traz os seguros na hora, e para o novo a resposta diz o que pedir. Quem bateu o carro, ' \
+        'foi roubado ou precisa de guincho agora: consulte logo, sem nenhum dado, porque a resposta pode trazer o ' \
+        'telefone da assistência; se não trouxer, ajude sem pedir documento.'
     end
 
     def params
       [
         { 'name' => 'cpf', 'type' => 'string', 'required' => false,
-          'description' => 'O CPF que o próprio cliente escreveu nesta conversa, mesmo algumas mensagens antes. null se ele não mandou.' },
+          'description' => 'O CPF (ou o CNPJ, se ele mandou) que o próprio cliente escreveu nesta conversa, mesmo antes. null se ele não mandou.' },
         { 'name' => 'nascimento', 'type' => 'string', 'required' => false,
           'description' => 'A data de nascimento que ele mandou, AAAA-MM-DD. null se ele não mandou.' },
         { 'name' => 'placa', 'type' => 'string', 'required' => false,
           'description' => 'A placa do carro que ele mandou. null se ele não mandou.' },
-        { 'name' => 'apolice', 'type' => 'string', 'required' => false,
-          'description' => 'O número da apólice de que você quer ver as coberturas, como veio nesta consulta. null na primeira vez.' }
+        { 'name' => 'seguro', 'type' => 'string', 'required' => false,
+          'description' => 'O número em `seguro`, na resposta desta consulta, do que você quer ver as coberturas. null na primeira vez.' }
       ]
     end
 
@@ -142,7 +146,7 @@ class Autonomia::Agents::Tools::Native::SegurosDoCliente < Autonomia::Agents::To
     documento = cliente.documento
     return resposta(cliente.bloqueado? ? :muitas_tentativas : :precisa_confirmar) if documento.nil?
 
-    dele = ::Carteira::SegurosParaOAgente.new(account, documento, apolice: params['apolice']).call
+    dele = ::Carteira::SegurosParaOAgente.new(account, documento, seguro: params['seguro']).call
     return resposta(:sem_seguro) if dele[:seguros].empty?
 
     resposta(:seguros, hoje: ::Carteira::Selo.hoje(account).iso8601, **dele)

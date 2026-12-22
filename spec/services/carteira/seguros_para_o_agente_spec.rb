@@ -19,7 +19,8 @@ RSpec.describe Carteira::SegurosParaOAgente, :aggregate_failures do
     seguro('EX-1', bem: 'Carro Exemplo', valor_centavos: 125_050, inicio_vigencia: hoje - 10, fim_vigencia: hoje + 30,
                    segurado_nascimento: '1985-03-10', placa: 'ABC1D23', cep: '01001000')
 
-    expect(seguros).to eq([{ tipo: 'auto', seguradora: 'Seguradora Exemplo', numero_da_apolice: 'EX-1', o_que_esta_segurado: 'Carro Exemplo',
+    expect(seguros).to eq([{ seguro: 1, tipo: 'auto', seguradora: 'Seguradora Exemplo', numero_da_apolice: 'EX-1',
+                             o_que_esta_segurado: 'Carro Exemplo',
                              comeca: (hoje - 10).iso8601, termina: (hoje + 30).iso8601, situacao: 'valendo hoje', dias_para_terminar: 30,
                              preco_total_em_reais: 1250.5, coberturas: described_class::SEM_COBERTURAS }])
   end
@@ -55,12 +56,12 @@ RSpec.describe Carteira::SegurosParaOAgente, :aggregate_failures do
   describe 'as coberturas' do
     let(:lidas) do
       [{ 'nome' => 'Vidros', 'contratada' => true, 'limite' => '2 usos', 'franquia' => 'R$ 350,00' },
-       { 'nome' => 'Carro reserva', 'contratada' => false }, { 'nome' => 'Colisão', 'contratada' => true, 'conferir' => true }]
+       { 'nome' => 'Carro reserva', 'contratada' => false }, { 'nome' => 'Colisão', 'contratada' => true, 'conferir' => ['limite'] }]
     end
 
-    def com_coberturas(apolice, linhas = lidas)
+    def com_coberturas(apolice, linhas = lidas, **mais)
       guardar_pdf_na(apolice)
-      apolice.update!(coberturas: linhas, coberturas_do_pdf: apolice.pdf.blob_id)
+      apolice.update!(coberturas: { 'linhas' => linhas, **mais }, coberturas_do_pdf: apolice.pdf.blob_id)
     end
 
     def do_agente(**opcoes)
@@ -73,15 +74,18 @@ RSpec.describe Carteira::SegurosParaOAgente, :aggregate_failures do
 
       expect(do_agente).to eq('VENCEU' => nil,
                               'VALE' => ['Vidros | limite: 2 usos | franquia: R$ 350,00', 'Carro reserva | NÃO contratada',
-                                         'Colisão | valor a conferir com a equipe'])
+                                         'Colisão | limite: a conferir com a equipe'])
     end
 
-    it 'com mais de um valendo, só as do número pedido, escrito como for' do
+    it 'com mais de um valendo, só as do seguro pedido, tenha ele número ou não' do
       com_coberturas(seguro('EX-1'))
       com_coberturas(seguro('EX-2'))
 
       expect(do_agente.values).to eq([described_class::PARA_VER] * 2)
-      expect(do_agente(apolice: 'ex 2')).to include('EX-1' => described_class::PARA_VER, 'EX-2' => include('Carro reserva | NÃO contratada'))
+      expect(do_agente(seguro: '2')).to include('EX-1' => described_class::PARA_VER, 'EX-2' => include('Carro reserva | NÃO contratada'))
+
+      Carteira::Apolice.find_by!(numero: 'EX-1').update!(cancelado_em: Time.current)
+      expect(do_agente(seguro: '9')['EX-2']).to include('Carro reserva | NÃO contratada')
     end
 
     it 'as do PDF que foi trocado não valem, e a lista longa avisa que há mais' do
@@ -90,15 +94,26 @@ RSpec.describe Carteira::SegurosParaOAgente, :aggregate_failures do
       expect(do_agente['VALE']).to eq(described_class::SEM_COBERTURAS)
 
       longa = Array.new(60) { |n| { 'nome' => "#{n} #{'x' * 150}", 'contratada' => true } }
-      apolice.update!(coberturas_do_pdf: apolice.pdf.blob_id, coberturas: longa)
+      apolice.update!(coberturas_do_pdf: apolice.pdf.blob_id, coberturas: { 'linhas' => longa })
       expect(do_agente['VALE'].last).to eq(described_class::HA_MAIS_COBERTURAS)
-      expect(do_agente['VALE'].join.length).to be < 6_200
+    end
+
+    it 'a leitura incompleta avisa, e a resposta inteira cabe no teto da ferramenta' do
+      longa = Array.new(60) { |n| lidas.first.merge('nome' => "Vidro #{n}") }
+      com_coberturas(seguro('VALE', bem: 'Carro Exemplo de Nome Comprido 1.0 Flex 2024'), longa, 'incompleta' => true)
+      11.times { |n| seguro("EX-2026-00000#{n}", inicio_vigencia: hoje + 5, bem: 'Carro Exemplo de Nome Comprido 1.0 Flex 2024') }
+      resposta = described_class.new(account, cpf, seguro: '1').call
+      orientacao = Autonomia::Agents::Tools::Native::SegurosDoCliente::ORIENTACOES[:seguros]
+
+      expect(resposta[:seguros].first[:coberturas].last).to eq(described_class::HA_MAIS_COBERTURAS)
+      expect({ situacao: 'seguros', orientacao: orientacao, hoje: hoje, **resposta }.to_json.length)
+        .to be < Autonomia::Agents::Tools::Bound::MAX_OUTPUT_CHARS
     end
   end
 
   it 'avisa quando há mais seguros do que mostra' do
     11.times { |n| seguro("EX-#{n}") }
 
-    expect(described_class.new(account, cpf).call).to include(ha_mais: true, seguros: have_attributes(size: 10))
+    expect(described_class.new(account, cpf).call).to include(ha_mais: true, seguros: have_attributes(size: described_class::MAXIMO))
   end
 end

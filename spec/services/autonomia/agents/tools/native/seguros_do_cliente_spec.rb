@@ -60,9 +60,9 @@ RSpec.describe Autonomia::Agents::Tools::Native::SegurosDoCliente, :aggregate_fa
       expect(agent.reload.ferramentas_nativas.to_a).not_to include(described_class::SLUG)
     end
 
-    it 'dá duas rodadas ao turno, para a consulta vazia poder ser refeita com os dados do cliente' do
+    it 'dá três rodadas ao turno: a consulta vazia, a com os dados do cliente e a das coberturas de um seguro' do
       account.disable_features!('memoria_sob_demanda')
-      expect(Autonomia::Agents::RodadasDoTurno.para(agent.reload)).to eq(max_rodadas: 2, max_segundos: nil, uma_escrita_por_turno: true)
+      expect(Autonomia::Agents::RodadasDoTurno.para(agent.reload)).to eq(max_rodadas: 3, max_segundos: nil, uma_escrita_por_turno: true)
 
       account.disable_features!(described_class::FLAG)
       expect(Autonomia::Agents::RodadasDoTurno.para(agent.reload)).to eq(max_rodadas: 1, max_segundos: nil)
@@ -100,12 +100,12 @@ RSpec.describe Autonomia::Agents::Tools::Native::SegurosDoCliente, :aggregate_fa
       expect(consultar['situacao']).to eq('seguros')
     end
 
-    it 'traz as coberturas do seguro, pelo número quando há mais de um' do
+    it 'traz as coberturas do seguro, pela posição quando há mais de um' do
       outro = create(:carteira_apolice, account: account, dono_documento: cpf, numero: 'EX-000222', numero_chave: 'EX000222')
       guardar_pdf_na(outro)
-      outro.update!(coberturas: [{ 'nome' => 'Vidros', 'contratada' => true }], coberturas_do_pdf: outro.pdf.blob_id)
+      outro.update!(coberturas: { 'linhas' => [{ 'nome' => 'Vidros', 'contratada' => true }] }, coberturas_do_pdf: outro.pdf.blob_id)
 
-      resposta = consultar(cpf: cpf, placa: 'ABC1D23', apolice: 'EX-000222')
+      resposta = consultar(cpf: cpf, placa: 'ABC1D23', seguro: '2')
       expect(resposta['seguros'].to_h { |seguro| seguro.values_at('numero_da_apolice', 'coberturas') }).to include('EX-000222' => ['Vidros'])
     end
 

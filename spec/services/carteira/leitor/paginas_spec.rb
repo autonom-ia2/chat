@@ -38,6 +38,8 @@ RSpec.describe Carteira::Leitor::Paginas do
       expect(numeros(pdf, documento: '12345678900', maximo: 4, seguintes: true)).to eq([3, 4, 5, 6])
       expect(numeros(pdf, documento: '12345678900')).to eq([2, 3, 4])
       expect(numeros(pdf, maximo: 7, seguintes: true)).to eq([1, 2, 3, 4, 5, 6, 7])
+      expect(numeros(pdf, documento: '12345678900', maximo: 7, seguintes: true)).to eq([2, 3, 4, 5, 6, 7, 8])
+      expect(numeros(pdf, documento: '12345678900', maximo: 8, seguintes: true)).to eq([1, 2, 3, 4, 5, 6, 7, 8])
     end
   end
 

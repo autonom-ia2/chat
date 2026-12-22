@@ -6,32 +6,36 @@
 # nova, que ainda não começou. A de antes só sai depois de terminar. O cancelado e o vencido aparecem com a situação
 # deles, só do último ano: o cliente pergunta por eles, e o agente não pode dizer que não existem.
 #
-# As coberturas (Carteira::Coberturas) são longas: vão as do seguro pedido (`apolice`, o número) ou, sem pedido, as do único
-# que vale hoje. Nos outros, `coberturas` diz como pedir. A que ainda não foi lida entra na fila agora.
+# As coberturas (Carteira::Coberturas) são longas: vão as do `seguro` pedido (a posição dele nesta lista) ou, sem pedido,
+# as do único que vale hoje. Nos outros, `coberturas` diz como pedir. A que ainda não foi lida entra na fila agora. Tudo junto cabe
+# no teto da saída de uma ferramenta (`Tools::Bound::MAX_OUTPUT_CHARS`): cortada no meio, ela perderia os outros seguros.
 class Carteira::SegurosParaOAgente
-  MAXIMO = 10
-  COBERTURAS_MAXIMO = 6_000
-  PARA_VER = 'para ver, consulte de novo com o número desta apólice em `apolice`'.freeze
+  MAXIMO = 8
+  COBERTURAS_MAXIMO = 2_800
+  PARA_VER = 'consulte de novo com este `seguro`'.freeze
   SEM_COBERTURAS = 'não lidas: passe a pergunta para a equipe'.freeze
-  HA_MAIS_COBERTURAS = 'há outras coberturas nesta apólice: se a que ele quer não está aqui, passe para a equipe'.freeze
+  HA_MAIS_COBERTURAS = 'esta lista pode estar incompleta: o que não está aqui, diga que não conseguiu confirmar e passe para a equipe'.freeze
+  A_CONFERIR = 'a conferir com a equipe'.freeze
   ANTIGO = 1.year
   VALE = 0
   VAI_VALER = 1
   VENCEU = 2
   CANCELADO = 3
 
-  def initialize(account, documento, apolice: nil)
+  def initialize(account, documento, seguro: nil)
     @account = account
     @documento = documento
-    @pedida = Carteira::Chave.numero(apolice).presence
+    @seguro = seguro.to_i
     @hoje = Carteira::Selo.hoje(account)
   end
 
   # -> { seguros: [{ tipo:, seguradora:, ... }] }, com `ha_mais: true` quando passa de MAXIMO.
   def call
     atuais = sem_as_trocadas.sort_by { |apolice| ordem(apolice) }
-    @valendo = atuais.select { |apolice| fase(apolice) == VALE }
-    { seguros: atuais.first(MAXIMO).map { |apolice| linha(apolice) }, ha_mais: (true if atuais.size > MAXIMO) }.compact
+    mostrados = atuais.first(MAXIMO)
+    @detalhado = detalhado(mostrados)
+    { seguros: mostrados.each.with_index(1).map { |apolice, posicao| { seguro: posicao, **linha(apolice) } },
+      ha_mais: (true if atuais.size > MAXIMO) }.compact
   end
 
   private
@@ -67,27 +71,32 @@ class Carteira::SegurosParaOAgente
   # Só do que vale ou vai valer.
   def coberturas(apolice)
     return if fase(apolice) >= VENCEU
-    return PARA_VER unless detalhar?(apolice)
+    return PARA_VER unless apolice == @detalhado
 
     lidas = Carteira::Coberturas.de(apolice)
     Carteira::Coberturas.pedir(apolice) if lidas.nil?
-    lidas.present? ? que_cabem(lidas.map { |linha| em_texto(linha) }) : SEM_COBERTURAS
+    lidas && lidas['linhas'].any? ? que_cabem(lidas) : SEM_COBERTURAS
   end
 
-  def detalhar?(apolice)
-    @pedida ? apolice.numero_chave == @pedida : @valendo == [apolice]
+  # A posição que não existe não esconde as coberturas do único que vale.
+  def detalhado(mostrados)
+    return mostrados[@seguro - 1] if @seguro.between?(1, mostrados.size)
+
+    valendo = mostrados.select { |apolice| fase(apolice) == VALE }
+    valendo.first if valendo.one?
   end
 
   def em_texto(linha)
     valores = linha.slice(*Carteira::Coberturas::Perguntar::VALORES).map { |nome, valor| "#{nome}: #{valor}" }
-    [linha['nome'], ('NÃO contratada' unless linha['contratada']), *valores, ('valor a conferir com a equipe' if linha['conferir'])]
-      .compact.join(' | ')
+    a_conferir = Array(linha['conferir']).map { |nome| "#{nome}: #{A_CONFERIR}" }
+    [linha['nome'], ('NÃO contratada' unless linha['contratada']), *valores, *a_conferir].compact.join(' | ')
   end
 
-  def que_cabem(linhas)
+  def que_cabem(lidas)
+    linhas = lidas['linhas'].map { |linha| em_texto(linha) }
     tamanho = 0
     cabem = linhas.take_while { |linha| (tamanho += linha.length) <= COBERTURAS_MAXIMO }
-    cabem.size < linhas.size ? cabem + [HA_MAIS_COBERTURAS] : cabem
+    lidas['incompleta'] || cabem.size < linhas.size ? cabem + [HA_MAIS_COBERTURAS] : cabem
   end
 
   def situacao(apolice)

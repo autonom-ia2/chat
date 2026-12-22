@@ -4,9 +4,11 @@
 class Carteira::CoberturasPendentesJob < ApplicationJob
   queue_as :scheduled_jobs
 
-  POR_RODADA = 200
+  LEITURA = Carteira::Coberturas
+  POR_RODADA = 20
   SEM_LEITURA = 'carteira_apolices.coberturas_do_pdf IS DISTINCT FROM active_storage_attachments.blob_id ' \
-                'OR (carteira_apolices.coberturas IS NULL AND carteira_apolices.coberturas_pedidas_em < ?)'.freeze
+                'OR (carteira_apolices.coberturas IS NULL AND carteira_apolices.coberturas_pedidas_em < ' \
+                'CASE WHEN carteira_apolices.coberturas_pedidos >= ? THEN ? ELSE ? END)'.freeze
 
   def perform
     Account.feature_agente_conhece_seguro.find_each do |account|
@@ -19,6 +21,6 @@ class Carteira::CoberturasPendentesJob < ApplicationJob
   def pendentes(account)
     Carteira::Apolice.where(account_id: account.id, cancelado_em: nil, fim_vigencia: Carteira::Selo.hoje(account)..)
                      .where.not(dono_documento: nil).joins(:pdf_attachment)
-                     .where(SEM_LEITURA, Carteira::Coberturas::PERDIDA.ago).order(:id).limit(POR_RODADA)
+                     .where(SEM_LEITURA, LEITURA::INSISTE, LEITURA::PERDIDA_DE_VEZ.ago, LEITURA::PERDIDA.ago).order(:id).limit(POR_RODADA)
   end
 end

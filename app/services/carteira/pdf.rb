@@ -90,6 +90,7 @@ class Carteira::Pdf
     exigir_pdf
     arquivo = @apolice.pdf.blob
     @apolice.pdf.detach
+    Carteira::Coberturas.esquecer(@apolice)
     anotar(TIRADO)
     arquivo
   end
