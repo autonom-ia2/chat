@@ -100,6 +100,15 @@ RSpec.describe Autonomia::Agents::Tools::Native::SegurosDoCliente, :aggregate_fa
       expect(consultar['situacao']).to eq('seguros')
     end
 
+    it 'traz as coberturas do seguro, pelo número quando há mais de um' do
+      outro = create(:carteira_apolice, account: account, dono_documento: cpf, numero: 'EX-000222', numero_chave: 'EX000222')
+      guardar_pdf_na(outro)
+      outro.update!(coberturas: [{ 'nome' => 'Vidros', 'contratada' => true }], coberturas_do_pdf: outro.pdf.blob_id)
+
+      resposta = consultar(cpf: cpf, placa: 'ABC1D23', apolice: 'EX-000222')
+      expect(resposta['seguros'].to_h { |seguro| seguro.values_at('numero_da_apolice', 'coberturas') }).to include('EX-000222' => ['Vidros'])
+    end
+
     it 'a placa numa mensagem e o CPF noutra: não pede tudo de novo' do
       expect(consultar(placa: 'ABC1D23')['situacao']).to eq('falta_cpf')
 

@@ -46,9 +46,12 @@ class Autonomia::Agents::Tools::Native::SegurosDoCliente < Autonomia::Agents::To
                        'com o que o cliente quer saber.',
     sem_seguro: 'O cliente está confirmado, e a corretora não tem seguro atual guardado para ele aqui. Diga que a equipe vai ' \
                 'conferir e passe para ela, com o que ele quer saber.',
-    seguros: 'Estes são os seguros do cliente. Responda só o que ele perguntou, com estes dados. Cobertura, franquia e parcela ' \
-             'não estão aqui: não deduza; se ele perguntar, passe para a equipe com a pergunta. O telefone de assistência da ' \
-             'seguradora você pode dar se estiver no seu material ou no site oficial dela; se não achar, não invente e chame a equipe.'
+    seguros: 'Estes são os seguros do cliente. Responda só o que ele perguntou, com estes dados e em palavras simples. Cobertura e ' \
+             'franquia: responda pelo que está em `coberturas`, dizendo o limite e a franquia quando houver. O que não está na ' \
+             'lista, não deduza: diga que não achou isso na apólice e passe a pergunta para a equipe. Ter a cobertura não é ' \
+             'promessa de pagamento: quem decide cada caso é a seguradora. Parcela não está aqui: é com a equipe. O telefone da ' \
+             'seguradora também está em `coberturas` quando a apólice traz; senão, use o do seu material ou o do site oficial ' \
+             'dela. Se não achar, não invente e chame a equipe.'
   }.freeze
 
   class << self
@@ -62,10 +65,10 @@ class Autonomia::Agents::Tools::Native::SegurosDoCliente < Autonomia::Agents::To
 
     def description
       'Mostra os seguros que este cliente tem com a corretora: seguradora, número da apólice, o que está segurado, quando ' \
-        'começa e termina, situação e preço. Use quando ele perguntar do seguro dele ou disser algo que dependa dele ' \
-        '(vencimento, renovação, qual é a seguradora). Se ele acabou de escrever o CPF e o outro dado, mande os dois já ' \
-        'na primeira chamada. Se não escreveu, chame sem nenhum dado: número já conhecido traz os seguros na hora, e ' \
-        'para o novo a resposta diz o que pedir. Quem bateu o carro, foi roubado ou precisa de guincho ' \
+        'começa e termina, situação, preço, coberturas e franquia. Use quando ele perguntar do seguro dele ou disser algo ' \
+        'que dependa dele (vencimento, renovação, o que está coberto, quanto é a franquia). Se ele acabou de escrever o ' \
+        'CPF e o outro dado, mande os dois já na primeira chamada. Se não escreveu, chame sem nenhum dado: número já ' \
+        'conhecido traz os seguros na hora, e para o novo a resposta diz o que pedir. Quem bateu o carro, foi roubado ou precisa de guincho ' \
         'agora é ajudado primeiro: não peça documento a essa pessoa.'
     end
 
@@ -76,7 +79,9 @@ class Autonomia::Agents::Tools::Native::SegurosDoCliente < Autonomia::Agents::To
         { 'name' => 'nascimento', 'type' => 'string', 'required' => false,
           'description' => 'A data de nascimento que ele mandou, AAAA-MM-DD. null se ele não mandou.' },
         { 'name' => 'placa', 'type' => 'string', 'required' => false,
-          'description' => 'A placa do carro que ele mandou. null se ele não mandou.' }
+          'description' => 'A placa do carro que ele mandou. null se ele não mandou.' },
+        { 'name' => 'apolice', 'type' => 'string', 'required' => false,
+          'description' => 'O número da apólice de que você quer ver as coberturas, como veio nesta consulta. null na primeira vez.' }
       ]
     end
 
@@ -137,7 +142,7 @@ class Autonomia::Agents::Tools::Native::SegurosDoCliente < Autonomia::Agents::To
     documento = cliente.documento
     return resposta(cliente.bloqueado? ? :muitas_tentativas : :precisa_confirmar) if documento.nil?
 
-    dele = ::Carteira::SegurosParaOAgente.new(account, documento).call
+    dele = ::Carteira::SegurosParaOAgente.new(account, documento, apolice: params['apolice']).call
     return resposta(:sem_seguro) if dele[:seguros].empty?
 
     resposta(:seguros, hoje: ::Carteira::Selo.hoje(account).iso8601, **dele)

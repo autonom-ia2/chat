@@ -10,7 +10,7 @@
 #
 # It's strongly recommended that you check this file into your version control system.
 
-ActiveRecord::Schema[8.0].define(version: 2026_12_22_093127) do
+ActiveRecord::Schema[8.0].define(version: 2026_12_22_094509) do
   # These extensions should be enabled to support this database
   enable_extension "pg_catalog.plpgsql"
   enable_extension "pg_stat_statements"
@@ -2288,6 +2288,9 @@ ActiveRecord::Schema[8.0].define(version: 2026_12_22_093127) do
     t.string "placa"
     t.integer "bonus_classe", limit: 2
     t.string "dono_documento"
+    t.jsonb "coberturas"
+    t.bigint "coberturas_do_pdf"
+    t.datetime "coberturas_pedidas_em"
     t.index ["account_id", "fim_vigencia"], name: "index_carteira_apolices_on_account_id_and_fim_vigencia"
     t.index ["account_id", "origem", "origem_ref"], name: "idx_carteira_apolices_origem_ref", unique: true, where: "(origem_ref IS NOT NULL)"
     t.index ["account_id", "seguradora_chave", "numero_chave", "fim_vigencia"], name: "idx_carteira_apolices_seguradora_numero_vigencia", unique: true, where: "(numero_chave IS NOT NULL)"
