@@ -33,12 +33,17 @@ const lido = dados => ({
 
 const LIGADA = { contato_relacao: true, agente_sabe_quem_fala: true };
 let loja;
-const montar = (props = {}, features = { contato_relacao: true }) => {
+const montar = (
+  props = {},
+  features = { contato_relacao: true },
+  attachTo = undefined
+) => {
   loja = criarStore(
     { features, contatos: { 9: { id: 9, relacao: 'interessado' } } },
     { 'contacts/getContact': s => id => s.dados.contatos[id] || {} }
   );
   return mount(EscolhaDaRelacao, {
+    attachTo,
     props: { contactId: 9, podeEditar: true, ...props },
     global: {
       plugins: [criarI18n(), loja.store],
@@ -87,6 +92,28 @@ describe('EscolhaDaRelacao', () => {
     expect(useAlert).toHaveBeenCalledWith(
       'Agora este contato é Parceiro do mercado.'
     );
+  });
+
+  it.each([
+    ['volta ao seletor', false],
+    ['fica onde a pessoa já está', true],
+  ])('depois de gravar, o foco %s', async (_c, foiParaOutroLugar) => {
+    CrmContatoRelacaoAPI.show.mockResolvedValue(lido());
+    CrmContatoRelacaoAPI.update.mockResolvedValue({
+      data: { relacao: 'parceiro', cardsArquivados: 0, cardsNaoArquivados: 0 },
+    });
+    const wrapper = montar({}, undefined, document.body);
+    await flushPromises();
+    const outro = document.createElement('input');
+    document.body.appendChild(outro);
+    if (foiParaOutroLugar) outro.focus();
+
+    await escolher(wrapper, 'parceiro');
+
+    expect(document.activeElement).toBe(
+      foiParaOutroLugar ? outro : wrapper.find('[role="combobox"]').element
+    );
+    outro.remove();
   });
 
   it('com card aberto, pergunta e arquiva quando a pessoa escolhe Arquivar', async () => {

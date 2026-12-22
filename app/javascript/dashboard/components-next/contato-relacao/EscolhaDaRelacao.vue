@@ -10,7 +10,7 @@
 //
 // Sem acesso (401/403) ou com a chave desligada no servidor (404), a parte some: o
 // pai esconde o título pelo evento `estado`.
-import { computed, onBeforeUnmount, ref, useId, watch } from 'vue';
+import { computed, nextTick, onBeforeUnmount, ref, useId, watch } from 'vue';
 import { useI18n } from 'vue-i18n';
 import { useAlert } from 'dashboard/composables';
 import { useMapGetter } from 'dashboard/composables/store';
@@ -169,6 +169,16 @@ const aviso = (relacao, { cardsArquivados, cardsNaoArquivados }) =>
 // O contato é o da escolha: se a tela trocar de contato no meio, o aviso e a
 // releitura não valem para o outro.
 const salvando = ref(false);
+const raiz = ref(null);
+// O seletor fica desligado durante a gravação e perde o foco: ele volta, a não ser que a pessoa já esteja em outro lugar.
+const devolverOFoco = async () => {
+  await nextTick();
+  if (document.activeElement && document.activeElement !== document.body)
+    return;
+  raiz.value
+    ?.querySelector('[role="combobox"]')
+    ?.focus({ preventScroll: true });
+};
 // A relação mudou durante a gravação: confere quando ela termina.
 let mudouAoSalvar = false;
 // O pedido de "Pessoa próxima" que falhou, para o "Tentar de novo"; null: nada falhou.
@@ -188,6 +198,7 @@ const salvar = async (contactId, relacao, arquivarCards) => {
     else useAlert(t('PAINEL_DO_CONTATO.RELACAO.ERRO'));
   } finally {
     salvando.value = false;
+    if (contactId === props.contactId) devolverOFoco();
   }
 };
 
@@ -323,7 +334,7 @@ watch(
 </script>
 
 <template>
-  <div class="flex flex-col gap-2" data-test-id="escolha-da-relacao">
+  <div ref="raiz" class="flex flex-col gap-2" data-test-id="escolha-da-relacao">
     <EsqueletoOuErro
       v-if="!dados && estado !== ESTADO.PRONTO"
       :estado="estado"
