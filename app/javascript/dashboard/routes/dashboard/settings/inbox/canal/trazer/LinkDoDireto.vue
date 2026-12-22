@@ -109,7 +109,10 @@ defineExpose({
             <span
               ref="endereco"
               class="max-w-full px-2 py-1.5 text-base grow-[999] font-semibold text-n-slate-12 [overflow-wrap:anywhere]"
-              :class="{ 'select-all': naoCopiou }"
+              :class="{
+                'select-all selection:bg-n-blue-5 selection:text-n-slate-12':
+                  naoCopiou,
+              }"
               data-endereco
             >
               <template v-if="naoCopiou">{{ link.url }}</template>

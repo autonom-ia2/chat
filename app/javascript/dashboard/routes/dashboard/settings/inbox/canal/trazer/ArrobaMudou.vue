@@ -61,7 +61,10 @@ const jaTroquei = async () => {
       <dd
         ref="endereco"
         class="m-0 font-semibold [overflow-wrap:anywhere]"
-        :class="{ 'select-all': naoCopiou }"
+        :class="{
+          'select-all selection:bg-n-blue-5 selection:text-n-slate-12':
+            naoCopiou,
+        }"
         data-novo
       >
         <template v-if="naoCopiou">{{ link.url }}</template>
