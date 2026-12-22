@@ -12,15 +12,18 @@ module Instagram::Portas::Chegada
 
   module_function
 
-  # Do evento solto. O clique fica guardado já: a mensagem da pessoa pode vir no mesmo lote, antes do job. Um erro aqui não
-  # pode parar os outros eventos do lote.
+  # Do evento solto. O clique fica guardado já: a mensagem da pessoa pode vir no mesmo lote, antes do job. O que a Meta
+  # entrega com mais de um dia já não vale. Um erro aqui não pode parar os outros eventos do lote.
   def do_evento(messaging)
     porta = porta_do_codigo(codigo(messaging))
     return if porta.nil? || porta.inbox.channel.instagram_id != messaging.dig(:recipient, :id).to_s
 
     pessoa = messaging.dig(:sender, :id).to_s
+    hora = Crm::MetaAds::MessagingReferral::Click.time(messaging[:timestamp])
+    return if hora && hora < CLIQUE_VALE.ago
+
     guardar_clique(porta.inbox_id, pessoa)
-    Instagram::Portas::AbriuOLinkJob.perform_later(porta.id, pessoa, Crm::MetaAds::MessagingReferral::Click.time(messaging[:timestamp])&.to_i)
+    Instagram::Portas::AbriuOLinkJob.perform_later(porta.id, pessoa, hora&.to_i)
   rescue StandardError => e
     ChatwootExceptionTracker.new(e).capture_exception
   end

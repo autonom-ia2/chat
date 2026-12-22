@@ -24,8 +24,14 @@ RSpec.describe Instagram::Portas::Chegada do
   describe '.do_evento' do
     it 'reconhece o nosso código e deixa o resto para um job, com a hora do clique', :aggregate_failures do
       expect { described_class.do_evento(evento) }.to have_enqueued_job(job).with(porta.id, pessoa, nil).once
-      com_hora = evento.merge(timestamp: 1_766_300_000_000)
-      expect { described_class.do_evento(com_hora) }.to have_enqueued_job(job).with(porta.id, pessoa, 1_766_300_000)
+      clique = 2.hours.ago.to_i
+      com_hora = evento.merge(timestamp: clique * 1000)
+      expect { described_class.do_evento(com_hora) }.to have_enqueued_job(job).with(porta.id, pessoa, clique)
+    end
+
+    it 'o clique que a Meta entrega com mais de um dia já não vale', :aggregate_failures do
+      expect { described_class.do_evento(evento.merge(timestamp: 25.hours.ago.to_i)) }.not_to have_enqueued_job(job)
+      expect(described_class.marca_da_mensagem(inbox, evento(message: { mid: 'm1', text: 'Oi' }).except(:referral))).to eq({})
     end
 
     it 'a mensagem que vem logo atrás, antes do job, já nasce marcada, e um clique vale uma mensagem', :aggregate_failures do
@@ -62,6 +68,13 @@ RSpec.describe Instagram::Portas::Chegada do
 
       expect(boas_vindas.sole).to have_attributes(content: porta.mensagem, additional_attributes: include(marca))
       expect(conversation.reload.additional_attributes[Crm::MetaAds::ComentariosIa::JanelaDoToque::CHAVE]).to eq(clique.to_i)
+    end
+
+    it 'dois cliques gravados ao mesmo tempo: vale o mais recente' do
+      lida_antes = Conversation.find(conversation.id)
+      janela = Crm::MetaAds::ComentariosIa::JanelaDoToque
+      janela.anotar!(conversation, hora: 1.hour.ago)
+      expect { janela.anotar!(lida_antes, hora: 5.hours.ago) }.not_to(change { conversation.reload.additional_attributes })
     end
 
     it 'com a conversa encerrada, ou quem a caixa não conhece, espera a próxima mensagem', :aggregate_failures do

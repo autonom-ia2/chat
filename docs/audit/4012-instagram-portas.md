@@ -34,7 +34,9 @@ Issue: #4012 (épico #4008).
   (`base_message_builder.rb` e `hook_execution_service.rb`; o par do `enterprise/` só chama `super` e não mudou).
 - Uma por pessoa a cada 24 horas. Não sai com a equipe conversando nem para pessoa próxima (`Contacts::Ficha#proxima?`, que é
   sempre falso até o PR B da #4009). O aviso de fora do horário continua saindo.
-- Conversa encerrada ou pessoa desconhecida: o clique fica guardado por um dia e vale na próxima mensagem.
+- Conversa encerrada ou pessoa desconhecida: o clique fica guardado por um dia e vale na próxima mensagem, também na caixa
+  de uma conversa só.
+- A janela de resposta conta da hora do clique que a Meta manda, e nunca encurta (`JanelaDoToque.anotar!`, `hora:` opcional).
 - O endereço usa o @ de agora, lido do Instagram e guardado por uma hora. Mudou depois de copiado ou baixado: a tela avisa.
 - Histórico de auditoria: mudar a mensagem grava `instagram_direct_link`.
 
