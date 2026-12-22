@@ -50,7 +50,7 @@ class Crm::Relacao::Marcar
       @user.present? && @contact.relacao_marcada_por_id == @user.id &&
         @contact.update!(relacao: :interessado, relacao_marcada_em: nil, relacao_marcada_por_id: nil)
     end
-    { relacao: @contact.relacao, cards_arquivados: 0, cards_nao_arquivados: 0, desfeito: desfeito }
+    { relacao: Crm::Relacao.que_vale(@contact), cards_arquivados: 0, cards_nao_arquivados: 0, desfeito: desfeito }
   end
 
   def marcacao
