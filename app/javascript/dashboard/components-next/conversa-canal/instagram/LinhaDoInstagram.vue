@@ -152,6 +152,8 @@ const textoCitado = computed(() => {
     :class="[
       enviada ? 'flex-row-reverse' : 'flex-row',
       posicao.comProxima ? 'mb-0.5' : 'mb-2',
+      // O rótulo do story fica em cima dele: sem o respiro, parece legenda da mensagem anterior.
+      { 'mt-2': tipo === BALOES.STORY && posicao.comAnterior },
     ]"
   >
     <div v-if="!enviada" class="w-7 shrink-0">
