@@ -29,6 +29,7 @@ import {
 // de escrita. #3489: em "Esperando você", onde o privado do agente resolve, o botão "Chamar no privado" (o servidor diz onde
 // cabe, `can_send_private`): pede a confirmação com a prévia (CuidarComentarios) e o agente manda a mensagem com o texto e o
 // botão, como faria sozinho. No celular, "Ver na caixa" e "Pausar" ficam presos ao pé, ao lado do botão redondo do menu do painel.
+// #4039: quem pediu o material a um cuidado que não manda no privado, com o botão que leva a ligá-lo.
 // #4010: com o limite de mensagens por hora da Meta, a tela diz quantas pessoas faltam e em quanto tempo termina. "Esperando você"
 // sobe para o alto quando há alguém e, se a rede recusou mais de uma pessoa, traz um "Tentar de novo" para todas.
 const props = defineProps({
@@ -268,12 +269,24 @@ const SO_ERA_PRIVADO = [
   'kept',
   'skipped',
 ];
-const semPrivado = item =>
-  props.canManage &&
-  !item.can_send_private &&
-  !privadoDe(item) &&
-  SO_ERA_PRIVADO.includes(item.kind) &&
-  (props.data.private_available === false || !on.value);
+// #4039: quem pediu o material a um cuidado que só responde no comentário. O servidor diz onde ligar o privado resolve
+// (`can_turn_on_private`); mais de uma pessoa, um botão só, no alto do grupo.
+const DO_MATERIAL = ['material', 'material_pending'];
+const semPrivado = item => {
+  if (!props.canManage || item.can_send_private || privadoDe(item))
+    return false;
+  if (DO_MATERIAL.includes(item.kind)) return !item.can_turn_on_private;
+  return (
+    SO_ERA_PRIVADO.includes(item.kind) &&
+    (props.data.private_available === false || !on.value)
+  );
+};
+const queremOMaterial = computed(() =>
+  props.canManage ? toSee.value.filter(item => item.can_turn_on_private) : []
+);
+const ligarParaTodos = computed(() => queremOMaterial.value.length > 1);
+const ligaNoCartao = item =>
+  !ligarParaTodos.value && queremOMaterial.value.includes(item);
 const comAviso = item => comBotao(item) || Boolean(privadoDe(item));
 const textoDoPrivado = item => {
   const estado = privadoDe(item);
@@ -341,6 +354,7 @@ const COM_PRIVADO = [
   'kept',
   'waiting',
   'failed',
+  'material_pending',
 ];
 const textoDoMotivo = item => {
   if (noComentario.value && COM_RESPOSTA[item.kind])
@@ -468,6 +482,7 @@ const variosVencidos = computed(() => vencidos.value.length > 1);
 // O cartão não repete o que o aviso no alto já disse.
 const ditoNoAlto = item =>
   peloDeTodos(item) ||
+  (ligarParaTodos.value && item.can_turn_on_private) ||
   (variosVencidos.value && item.kind === 'expired') ||
   (resultado.value?.ninguem && item.kind === 'failed' && item.owner_tried_at);
 // Quem tocou em "Tentar de novo" perde o botão de vista: o foco vai ao aviso que o substitui, ou ao erro, junto do botão.
@@ -702,6 +717,34 @@ const startedText = computed(() => {
         </button>
       </template>
       <div
+        v-if="group.key === 'waiting' && ligarParaTodos"
+        data-ia-material-all
+        class="flex items-start gap-3 rounded-xl bg-n-blue-2 p-4 ring-1 ring-inset ring-n-blue-4"
+      >
+        <span
+          class="flex size-9 shrink-0 items-center justify-center rounded-lg bg-n-solid-1 text-n-blue-11"
+        >
+          <span class="i-lucide-gift size-5" aria-hidden="true" />
+        </span>
+        <div class="flex min-w-0 flex-1 flex-col items-start gap-1">
+          <p
+            class="m-0 text-pretty text-base font-semibold leading-6 text-n-slate-12"
+          >
+            {{ contado(`${KEY}.MATERIAL.TITLE`, queremOMaterial.length) }}
+          </p>
+          <p class="m-0 text-sm leading-6 text-n-slate-12">
+            {{ $t(`${KEY}.MATERIAL.TEXT`) }}
+          </p>
+          <Button
+            data-ia-turn-on-private
+            icon="i-lucide-send"
+            :label="$t(`${KEY}.MATERIAL.BUTTON`)"
+            class="mt-2 !min-h-11 w-full !rounded-xl sm:w-auto"
+            @click="emit('change', NO_PRIVADO)"
+          />
+        </div>
+      </div>
+      <div
         v-if="group.key === 'waiting' && variosVencidos"
         data-ia-expired-all
         class="flex items-start gap-3 rounded-xl bg-n-amber-2 p-4 ring-1 ring-inset ring-n-amber-6"
@@ -822,6 +865,14 @@ const startedText = computed(() => {
               :disabled="privadoDe(item)?.fase === 'enviando'"
               class="!min-h-11 w-full whitespace-nowrap !rounded-xl sm:w-auto"
               @click="emit('send-private', item.id)"
+            />
+            <Button
+              v-if="ligaNoCartao(item)"
+              data-ia-turn-on-private
+              icon="i-lucide-send"
+              :label="$t(`${KEY}.MATERIAL.BUTTON`)"
+              class="!min-h-11 w-full whitespace-nowrap !rounded-xl sm:w-auto"
+              @click="emit('change', NO_PRIVADO)"
             />
             <Button
               v-if="item.kind !== 'hidden' && item.conversation_path"

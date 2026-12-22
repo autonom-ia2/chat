@@ -89,7 +89,7 @@ RSpec.describe Crm::MetaAds::ComentariosIa::Classificador do
 
       expect(classificador.decidir!('Entrega em Campinas?')).to eq('public')
 
-      expect(decisoes_oferecidas).to eq(%w[to_you hide no_reply public])
+      expect(decisoes_oferecidas).to eq(%w[to_you hide no_reply material_request public])
       expect(pedido[:entrada]).not_to have_key('owner_criterion')
       expect(pedido[:instructions]).not_to include(described_class::SEM_PRODUTO)
     end
@@ -106,8 +106,44 @@ RSpec.describe Crm::MetaAds::ComentariosIa::Classificador do
       expect(pedido[:instructions]).not_to include(described_class::DECISOES_COM_CRITERIO['no_reply'])
     end
 
+    it 'só no comentário, quem pede o material do post tem decisão própria (#4039)', :aggregate_failures do
+      care.update!(modes: ['comment'], offer: nil)
+      responde('material_request', 0.9, 'Pediu o e-book.')
+
+      expect(classificador.decidir!('TIME')).to eq('material_request')
+
+      expect(pedido[:instructions]).to include(described_class::SO_NO_COMENTARIO['material_request'])
+    end
+
+    it 'onde o privado sai, a decisão do material não existe: devolvida pelo modelo, é resposta inválida' do
+      care.update!(modes: %w[comment private], offer: nil, para_quem: 'Quem pedir o link')
+      responde('material_request', 0.9, 'Pediu o link.')
+
+      expect { classificador.decidir!('LINK') }.to raise_error(described_class::Indisponivel)
+    end
+
     it 'só no privado, a resposta no comentário não existe: devolvida pelo modelo, é resposta inválida' do
       expect { classificador.decidir!('Entrega em Campinas?') }.to raise_error(described_class::Indisponivel)
+    end
+  end
+
+  describe 'a legenda que convida a comentar para receber (#4039)' do
+    before { responde('private', 0.9, 'Pediu o e-book.') }
+
+    it 'sem o "para quem", atender ao convite é pedir', :aggregate_failures do
+      classificador.decidir!('TIME')
+
+      expect(pedido[:instructions]).to include(described_class::CONVITE, described_class::ATENDER_E_PEDIR)
+      expect(pedido[:instructions]).not_to include(described_class::ATENDER_COM_CRITERIO)
+    end
+
+    it 'com o "para quem", quem decide continua sendo ele', :aggregate_failures do
+      care.update!(offer: nil, para_quem: 'Quem pedir o e-book')
+
+      classificador.decidir!('TIME')
+
+      expect(pedido[:instructions]).to include(described_class::CONVITE, described_class::ATENDER_COM_CRITERIO)
+      expect(pedido[:instructions]).not_to include(described_class::ATENDER_E_PEDIR)
     end
   end
 

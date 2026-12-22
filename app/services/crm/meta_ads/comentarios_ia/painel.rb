@@ -15,6 +15,8 @@
 # - Onde a IA responde e quem responde (#3306): `modes` ([] antes de ligar), `responders` e `agents` (Respondentes), e
 #   `results.public`, quantas perguntas ela respondeu no próprio comentário. Com a resposta no comentário, o que o agente não
 #   soube responder e o assunto do dono vêm como `kept`, não como `no_private`.
+# - Quem pediu o material do post a um cuidado que só responde no comentário (#4039): `material`, e `can_turn_on_private` quando ligar o
+#   privado resolve. Ligado o privado, `material_pending`, com o "Chamar no privado"; passados os 7 dias, `material_older`.
 # - O limite de mensagens por hora da Meta (#4010, EsperaDoLimite): `queue`, quem espera a vez e o "Tentar de novo" em andamento.
 #   Quem está na fila não está com o dono; se os 7 dias passam antes da vez, passa a estar (`expired`).
 # - Como o privado chega (#3306): direto, com convite para seguir ou só para quem segue, com link e arquivo (EntregaNoPainel).
@@ -336,6 +338,7 @@ class Crm::MetaAds::ComentariosIa::Painel # rubocop:disable Metrics/ClassLength 
     pode = privado_do_dono.pode?(linha, kind)
     tentou = privado_do_dono.tentou_em(linha)
     comentario(linha).merge(kind: kind, conversation_path: caminho(acoes.values.compact.first), can_send_private: pode,
+                            can_turn_on_private: kind == 'material' && privado_do_dono.falta_ligar?(linha, kind),
                             can_retry: pode && kind == 'failed' && tentou.nil?, owner_tried_at: tentou&.iso8601)
   end
 
@@ -344,6 +347,8 @@ class Crm::MetaAds::ComentariosIa::Painel # rubocop:disable Metrics/ClassLength 
     return motivo_na_fila(linha) if acoes.key?(Crm::MetaAds::ComentariosIa::Registro::NA_FILA)
 
     kind = acoes.keys.filter_map { |acao| MOTIVO_DA_ACAO[acao] }.first || tipo_sem_acao(linha, acoes)
+    return do_material(linha) if kind == 'no_private' && @pediram_o_material.include?(linha[:id].to_s)
+
     kind && explicado(kind, linha)
   end
 
@@ -371,6 +376,12 @@ class Crm::MetaAds::ComentariosIa::Painel # rubocop:disable Metrics/ClassLength 
     kind == 'failed' && @sem_permissao.include?(linha[:id].to_s) ? SEM_PERMISSAO : kind
   end
 
+  def do_material(linha)
+    return 'material_older' unless recente?(linha)
+
+    cuidado&.no_privado? ? 'material_pending' : 'material'
+  end
+
   # nil: chegou depois de ligar, com o cuidado ligado, e a IA ainda não leu (está na fila dela): não fica com o dono.
   # Com o cuidado pausado, a IA não lê: fica com o dono (`paused`). Passado ESPERA_DA_IA sem nenhuma ação dela, o
   # comentário vem para o dono (`not_caught`, #2519): o evento pode não ter chegado, e nada pode sumir em silêncio.
@@ -393,13 +404,16 @@ class Crm::MetaAds::ComentariosIa::Painel # rubocop:disable Metrics/ClassLength 
     { id: linha[:id].to_s, network: linha[:network], author: linha[:author], text: linha[:text], created_time: linha[:momento]&.iso8601 }
   end
 
-  # { comment_id => { ação => conversa } }, só as da IA nesta conta. De passagem, os recusados por permissão (#2307).
+  # { comment_id => { ação => conversa } }, só as da IA nesta conta. De passagem, os recusados por permissão (#2307) e
+  # quem pediu o material (#4039).
   def acoes_da_ia(ids)
     @sem_permissao = Crm::MetaAds::ComentariosIa::Registro.sem_permissao(@account.id, ids)
+    @pediram_o_material = Set.new
     Crm::MetaAdsCommentAction.where(account_id: @account.id, actor: Crm::MetaAds::ComentariosIa::Registro::ACTOR, comment_id: ids.map(&:to_s))
                              .includes(:conversation)
                              .each_with_object(Hash.new { |hash, key| hash[key] = {} }) do |acao, por_comentario|
       por_comentario[acao.comment_id][acao.action] = acao.conversation
+      @pediram_o_material << acao.comment_id if acao.ai_decision == Crm::MetaAds::ComentariosIa::Classificador::PEDIU_O_MATERIAL
     end
   end
 

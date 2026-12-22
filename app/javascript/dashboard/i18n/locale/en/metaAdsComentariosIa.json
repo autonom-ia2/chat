@@ -171,7 +171,10 @@
         "kept": "I didn't know the answer, or it's a topic you kept. Reply in the comment.",
         "skipped_comment": "It wasn't a question. I left it as is.",
         "older_comment": "Older than 7 days: I no longer reply. Reply in the comment if you want.",
-        "expired": "Many people commented, and the 7 days Meta allows for private messages ended before this person's turn. Answer in the comment."
+        "expired": "Many people commented, and the 7 days Meta allows for private messages ended before this person's turn. Answer in the comment.",
+        "material": "Asked for the material. This care doesn't send private messages.",
+        "material_pending": "Asked for the material and has not received it yet.",
+        "material_older": "Asked for the material more than 7 days ago: I can't send a private message anymore. Reply in the comment."
       },
       "KIND_PRIVADO": {
         "skipped": "It didn’t look like a request, so I didn’t send.",
@@ -180,7 +183,8 @@
         "no_private": "Asked a question and I left it to you. Tap “Message in private” or reply on the comment.",
         "kept": "Asked a question I couldn’t answer, so I left it to you. Tap “Message in private” or reply on the comment.",
         "waiting": "Commented before the care was turned on, so I sent nothing.",
-        "failed": "I tried to send in private and it didn’t work. Tap “Message in private” to try again, or reply on the comment."
+        "failed": "I tried to send in private and it didn’t work. Tap “Message in private” to try again, or reply on the comment.",
+        "material_pending": "Asked for the material and has not received it yet."
       },
       "KIND_PRIVADO_SEM_CONEXAO": {
         "skipped": "It didn’t look like a request, so I didn’t send.",
@@ -189,7 +193,8 @@
         "no_private": "Asked a question and I left it to you.",
         "kept": "Asked a question I couldn’t answer, so I left it to you.",
         "waiting": "Commented before the care was turned on, so I sent nothing.",
-        "failed": "I tried to send in private and it didn’t work."
+        "failed": "I tried to send in private and it didn’t work.",
+        "material_pending": "Asked for the material and has not received it yet."
       },
       "OPEN_INBOX": "Open in inbox",
       "SEE_ON_POST": "See it on the post",
@@ -296,6 +301,11 @@
       "EXPIRED_ALL": {
         "TITLE": "{count} person is past the 7 days | {count} people are past the 7 days",
         "TEXT": "Many people commented, and Meta only allows private messages up to 7 days after the comment. Tap “{ver}” and reply on the comment."
+      },
+      "MATERIAL": {
+        "TITLE": "{count} person asked for the material | {count} people asked for the material",
+        "TEXT": "This care doesn't send private messages. Turn them on to be able to send it.",
+        "BUTTON": "Turn on private messages"
       }
     },
     "DONO": {

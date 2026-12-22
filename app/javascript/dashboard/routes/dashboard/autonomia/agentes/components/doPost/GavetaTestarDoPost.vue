@@ -37,6 +37,7 @@ const COM_O_DONO = [
   'kept_for_owner',
   'nao_sei',
   'nao_sei_no_comentario',
+  'material_request',
 ];
 const ICONE = {
   private: 'i-lucide-send',

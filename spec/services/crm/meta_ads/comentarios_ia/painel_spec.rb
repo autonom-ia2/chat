@@ -294,6 +294,62 @@ RSpec.describe Crm::MetaAds::ComentariosIa::Painel do
     end
   end
 
+  describe 'pediu o material a um cuidado que só responde no comentário (#4039)' do
+    def pediu(id)
+      acao(id, 'ai_seen').update!(ai_decision: 'material_request')
+      acao(id, 'kept_for_owner')
+    end
+
+    def item(id)
+      described_class.new(account: account, alvo: alvo, fonte: fonte, conversation_access: ve_tudo, viewer: admin)
+                     .payload[:to_see].find { |linha| linha[:id] == id }
+    end
+
+    before { care.update!(modes: ['comment']) }
+
+    it 'diz o que a pessoa pediu e leva a ligar o privado, também com o cuidado pausado', :aggregate_failures do
+      pediu('3')
+
+      expect(item('3')).to include(kind: 'material', can_send_private: false, can_turn_on_private: true)
+      care.update!(status: 'paused')
+      expect(item('3')).to include(kind: 'material', can_turn_on_private: true)
+    end
+
+    it 'onde ligar o privado não resolve, não oferece ligar', :aggregate_failures do
+      pediu('3')
+      allow(Crm::MetaAds::ComentariosIa::Rede).to receive(:privado_na_fonte?).and_return(false)
+
+      expect(item('3')).to include(kind: 'material', can_turn_on_private: false)
+    end
+
+    it 'ligado o privado, continua com o dono, e o "Chamar no privado" vale', :aggregate_failures do
+      pediu('3')
+      care.update!(modes: %w[comment private])
+
+      expect(item('3')).to include(kind: 'material_pending', can_send_private: true, can_turn_on_private: false)
+    end
+
+    it 'passados os 7 dias, diz que o privado não sai mais', :aggregate_failures do
+      pediu('5')
+
+      expect(item('5')).to include(kind: 'material_older', can_send_private: false, can_turn_on_private: false)
+    end
+
+    it 'o que ficou com o dono por outro motivo não oferece ligar' do
+      acao('3', 'ai_seen')
+      acao('3', 'kept_for_owner')
+
+      expect(item('3')).to include(kind: 'kept', can_turn_on_private: false)
+    end
+
+    it 'conta no número do anúncio' do
+      pediu('3')
+      Crm::MetaAdsCommentAction.where(comment_id: '3').update_all(ad_id: 'ad-1') # rubocop:disable Rails/SkipsModelValidations
+
+      expect(Crm::MetaAds::ComentariosIa::Esperando.por_anuncio(account.id, ['ad-1'])).to eq('ad-1' => 1)
+    end
+  end
+
   it 'sem cuidado gravado, care_id nulo: a tela do passo 1 só anexa depois de ligar (#2487)' do
     care.destroy!
 

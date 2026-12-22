@@ -12,7 +12,8 @@
 #
 # Ações da IA: ai_seen (a IA leu o comentário), private_reply, reply, hide, to_you (reclamação
 # passada à pessoa), private_reply_failed (o privado que a Meta recusou), private_reply_unsure (a Meta não respondeu ao
-# privado: pode ter saído), kept_for_owner (a pergunta que era o caso do privado, mas ele não sai ali), ai_unread (a
+# privado: pode ter saído), kept_for_owner (a pergunta que era o caso do privado, mas ele não sai ali; o material pedido no cuidado que
+# só responde no comentário, que a linha ai_seen diz em ai_decision, #4039), ai_unread (a
 # IA não cuidou: a Meta ou a IA fora do ar em todas as tentativas, sem certeza, sem saber quem comentou,
 # ou a Meta não escondeu) e private_reply_already (era o caso do privado, mas a pessoa já tem um deste post). As seis
 # últimas formam o "Esperando você". no_care (#2519): chegou sem cuidado ligado, e a IA não cuidou (Esperando).

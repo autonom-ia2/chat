@@ -29,6 +29,8 @@
 #    - pergunta, com a resposta no comentário ligada (#3306): o agente escreve e a IA responde ali mesmo, à vista de todos,
 #      quantas vezes a pessoa perguntar. Se o dono pausou ou alguém da equipe agiu enquanto ela escrevia, nada sai. O
 #      que ele não sabe fica com o dono, e nunca sai frase fixa;
+#    - pediu o material do post, e o cuidado só responde no comentário (#4039): fica com o dono, sem resposta e sem conversa urgente. O
+#      Painel diz "Pediu o material" e leva a ligar o privado;
 #    - reclamação: não responde, e a conversa abre urgente para a pessoa;
 #    - propaganda: esconde;
 #    - o resto: nada (a reivindicação já registra que a IA leu).
@@ -48,6 +50,10 @@ class Crm::MetaAds::ComentariosIa::Cuidar # rubocop:disable Metrics/ClassLength 
   JANELA = 7.days
   # Era o caso do privado, mas ele não sai aqui (sem o que mandar, ou a rede ainda não o libera).
   FICA_COM_O_DONO = 'kept_for_owner'.freeze
+  # As decisões que deixam o comentário com o dono, sem resposta e sem conversa: o que não pôde sair no privado, o assunto dele
+  # (#2458) e o material pedido no cuidado que só responde no comentário (#4039). A decisão da IA fica na linha `ai_seen`.
+  COM_O_DONO = [FICA_COM_O_DONO, Crm::MetaAds::ComentariosIa::Classificador::DONO,
+                Crm::MetaAds::ComentariosIa::Classificador::PEDIU_O_MATERIAL].freeze
 
   # #2519: o comentário como fica nas linhas do Registro, que o Esperando conta por anúncio. Também o CuidarJob, quando
   # as tentativas acabam.
@@ -200,7 +206,7 @@ class Crm::MetaAds::ComentariosIa::Cuidar # rubocop:disable Metrics/ClassLength 
     when Crm::MetaAds::ComentariosIa::Classificador::NO_COMENTARIO then no_comentario(decisao)
     when 'to_you' then agir { para_voce('to_you') }
     when 'hide' then esconder
-    when FICA_COM_O_DONO, Crm::MetaAds::ComentariosIa::Classificador::DONO then @registro.gravar!(registrado, FICA_COM_O_DONO)
+    when *COM_O_DONO then @registro.gravar!(registrado, FICA_COM_O_DONO)
     end
   end
 

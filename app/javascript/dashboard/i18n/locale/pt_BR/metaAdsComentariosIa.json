@@ -171,7 +171,10 @@
         "kept": "Não soube responder, ou é um assunto seu. Responda no comentário.",
         "skipped_comment": "Não era pergunta. Deixei como está.",
         "older_comment": "Mais de 7 dias: não respondo mais. Responda no comentário, se quiser.",
-        "expired": "Muita gente comentou, e os 7 dias que a Meta dá para mandar no privado passaram antes da vez desta pessoa. Responda no comentário."
+        "expired": "Muita gente comentou, e os 7 dias que a Meta dá para mandar no privado passaram antes da vez desta pessoa. Responda no comentário.",
+        "material": "Pediu o material. Este cuidado não manda no privado.",
+        "material_pending": "Pediu o material e ainda não recebeu.",
+        "material_older": "Pediu o material há mais de 7 dias: não dá mais para mandar no privado. Responda no comentário."
       },
       "KIND_PRIVADO": {
         "skipped": "Não parecia um pedido, então não mandei.",
@@ -180,7 +183,8 @@
         "no_private": "Fez uma pergunta e deixei com você. Toque em “Chamar no privado” ou responda no comentário.",
         "kept": "Fez uma pergunta que eu não soube responder, então deixei com você. Toque em “Chamar no privado” ou responda no comentário.",
         "waiting": "Comentou antes de o cuidado ser ligado, então não mandei nada.",
-        "failed": "Tentei mandar no privado e não deu. Toque em “Chamar no privado” para tentar de novo, ou responda no comentário."
+        "failed": "Tentei mandar no privado e não deu. Toque em “Chamar no privado” para tentar de novo, ou responda no comentário.",
+        "material_pending": "Pediu o material e ainda não recebeu."
       },
       "KIND_PRIVADO_SEM_CONEXAO": {
         "skipped": "Não parecia um pedido, então não mandei.",
@@ -189,7 +193,8 @@
         "no_private": "Fez uma pergunta e deixei com você.",
         "kept": "Fez uma pergunta que eu não soube responder, então deixei com você.",
         "waiting": "Comentou antes de o cuidado ser ligado, então não mandei nada.",
-        "failed": "Tentei mandar no privado e não deu."
+        "failed": "Tentei mandar no privado e não deu.",
+        "material_pending": "Pediu o material e ainda não recebeu."
       },
       "OPEN_INBOX": "Abrir na caixa",
       "SEE_ON_POST": "Ver no post",
@@ -296,6 +301,11 @@
       "EXPIRED_ALL": {
         "TITLE": "{count} pessoa passou dos 7 dias | {count} pessoas passaram dos 7 dias",
         "TEXT": "Muita gente comentou, e a Meta só deixa mandar no privado até 7 dias depois do comentário. Toque em “{ver}” e responda no comentário."
+      },
+      "MATERIAL": {
+        "TITLE": "{count} pessoa pediu o material | {count} pessoas pediram o material",
+        "TEXT": "Este cuidado não manda no privado. Ligue o privado para poder mandar.",
+        "BUTTON": "Ligar o privado"
       }
     },
     "DONO": {

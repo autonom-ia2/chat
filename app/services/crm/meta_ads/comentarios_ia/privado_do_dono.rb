@@ -13,7 +13,7 @@
 # Cada recusa é um código que a tela explica com o que fazer (SEND_PRIVATE.ERRORS, metaAdsComentariosIa.json).
 class Crm::MetaAds::ComentariosIa::PrivadoDoDono
   # Os motivos (Painel, `kind`) em que o privado resolve.
-  MOTIVOS = %w[unread skipped no_private kept not_caught waiting failed].freeze
+  MOTIVOS = %w[unread skipped no_private kept not_caught waiting failed material material_pending].freeze
   # Os motivos em que o privado já saiu, ou pode ter saído.
   JA_SAIU = %w[already_sent unsure].freeze
   ACAO_DO_PRIVADO = 'private_reply'.freeze
@@ -48,7 +48,12 @@ class Crm::MetaAds::ComentariosIa::PrivadoDoDono
 
   # nil quando cabe; senão o código do porquê.
   def recusa(linha, motivo)
-    do_cuidado || do_motivo(linha, motivo) || da_rede(linha) || da_fila(linha) || do_comentario(linha)
+    do_cuidado || da_linha(linha, motivo)
+  end
+
+  # #4039: o privado sairia, se o cuidado mandasse no privado: a tela leva a ligá-lo, também com o cuidado pausado.
+  def falta_ligar?(linha, motivo)
+    @cuidado.present? && !@cuidado.no_privado? && da_linha(linha, motivo).nil?
   end
 
   # O motivo de estar com o dono, pelo que está gravado, para quem não tem a tela (o job). O Painel o conta com mais detalhe
@@ -70,6 +75,10 @@ class Crm::MetaAds::ComentariosIa::PrivadoDoDono
     return 'not_on' unless @cuidado&.status == 'on'
 
     'no_private_mode' unless @cuidado.no_privado?
+  end
+
+  def da_linha(linha, motivo)
+    do_motivo(linha, motivo) || da_rede(linha) || da_fila(linha) || do_comentario(linha)
   end
 
   def do_motivo(linha, motivo)

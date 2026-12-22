@@ -62,7 +62,7 @@ const props = defineProps({
   fixPhoto: { type: Function, default: null },
   noAnuncio: { type: Boolean, default: false },
   changing: { type: Boolean, default: false },
-  // #3442: 'material' abre já no passo do "Arquivo para eu ler".
+  // #3442: 'material' abre já no passo do "Arquivo para eu ler". #4039: NO_PRIVADO abre com o privado já marcado.
   abrirEm: { type: String, default: null },
   canSendOld: { type: Boolean, default: false },
   saving: { type: Boolean, default: false },
@@ -89,6 +89,8 @@ const guardados = liberados(props.data.modes || []);
 const modos = ref(
   guardados.length ? guardados : liberados([NO_COMENTARIO, NO_PRIVADO])
 );
+if (props.abrirEm === NO_PRIVADO && !modos.value.includes(NO_PRIVADO))
+  modos.value = liberados([...modos.value, NO_PRIVADO]);
 // Quem responde: o escolhido pelo dono, ou ninguém (vale o agente da caixa). Agentes traz para cá com `agente` e `modos`:
 // quem pediu a um agente que já existe para cuidar deste post, ou quem acabou de criar um (`novo`). O endereço vale uma
 // vez só: da próxima, vale o que foi gravado.
