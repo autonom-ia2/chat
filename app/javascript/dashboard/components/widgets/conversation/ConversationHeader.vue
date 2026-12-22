@@ -101,10 +101,15 @@ const usuarioDoInstagram = computed(
     currentContact.value?.additional_attributes?.social_instagram_user_name
 );
 
-// #4009: no celular, os selos tomam a linha: com "Pessoa próxima" sai o número, e com "Cliente" junto, também o @.
+// #4009: "Pessoa próxima" é largo. No celular, e no computador com o painel do contato aberto, os selos descem para a
+// segunda linha, senão cortam o nome. Lá eles tomam a linha: sai o número, e com "Cliente" junto, também o @.
+const LARGURA_DO_SELO_AO_LADO = 640;
 const proxima = computed(() => ehProxima(currentContact.value));
+const selosEmbaixo = computed(
+  () => proxima.value && width.value < LARGURA_DO_SELO_AO_LADO
+);
 const doisSelos = computed(
-  () => proxima.value && currentContact.value.contact_type === 'customer'
+  () => selosEmbaixo.value && currentContact.value.contact_type === 'customer'
 );
 
 const isSnoozed = computed(
@@ -178,11 +183,9 @@ const copyConversationId = async () => {
           </span>
           <!-- #3192 — no celular o selo desce para a linha do #número: na
           linha do nome mora o Guia, e o nome não pode sumir. -->
-          <SeloDePessoaProxima
-            :contact="currentContact"
-            class="hidden md:inline-flex"
-          />
+          <SeloDePessoaProxima v-if="!selosEmbaixo" :contact="currentContact" />
           <CustomerBadge
+            v-if="!selosEmbaixo"
             :contact="currentContact"
             :show-since="!proxima"
             class="hidden md:inline-flex"
@@ -201,25 +204,35 @@ const copyConversationId = async () => {
         >
           <!-- #3192 — selo primeiro: quem corta com "…" é o @ do Instagram. Sem
           o "desde mm/aaaa": no celular não cabe ao lado do #número. -->
-          <SeloDePessoaProxima :contact="currentContact" class="md:hidden" />
-          <CustomerBadge :contact="currentContact" class="md:hidden" />
+          <!-- #4009: no xl os botões ficam ao lado e sobra pouco: os dois selos só cabem com o nome curto, e o @ sai. -->
+          <template v-if="selosEmbaixo">
+            <SeloDePessoaProxima
+              :contact="currentContact"
+              :class="doisSelos && 'xl:hidden'"
+            />
+            <SeloDePessoaProxima
+              v-if="doisSelos"
+              :contact="currentContact"
+              curto
+              class="hidden xl:inline-flex"
+            />
+          </template>
+          <CustomerBadge
+            :contact="currentContact"
+            :class="!selosEmbaixo && 'md:hidden'"
+          />
           <span
-            v-if="usuarioDoInstagram"
+            v-if="usuarioDoInstagram && !doisSelos"
             class="truncate text-xs text-[#6A717A] dark:text-[#A8A8A8]"
-            :class="doisSelos && 'hidden md:inline'"
+            :class="selosEmbaixo && 'xl:hidden'"
           >
             {{ usuarioDoInstagram }}
           </span>
-          <span
-            v-if="usuarioDoInstagram"
-            :class="proxima && 'hidden md:inline'"
-          >
-            {{ BULLET }}
-          </span>
+          <span v-if="usuarioDoInstagram && !selosEmbaixo">{{ BULLET }}</span>
           <button
+            v-if="!selosEmbaixo"
             type="button"
             class="truncate text-label-small text-n-slate-11 hover:text-n-slate-12 !p-0 cucursor-pointer"
-            :class="proxima && 'hidden md:inline'"
             @click="copyConversationId"
           >
             {{ `#${chat.id}` }}
