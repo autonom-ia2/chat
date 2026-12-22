@@ -252,7 +252,8 @@ dela, entra uma pergunta fechada, só para esse caso: **esta pessoa aceitou o co
 - **Numa resposta dentro de um comentário,** o "Esperando você" não mostra o pedido. Por isso, sempre que ele fica com o dono, a conversa abre, sem
   urgência: na dúvida da primeira leitura ou da segunda, com a segunda sem resposta em todas as tentativas e quando o privado não pôde sair.
   Fora: a resposta que já esperava a vez no limite por hora da Meta e, na vez, não pôde sair.
-- **Na tela,** a prévia para de ler comentários depois de 7 s e mostra os exemplos que achou, porque roda na requisição.
+- **Na tela,** a prévia para de ler comentários depois de 6 s, e a leitura que já começou tem de acabar até os 13 s, porque roda na requisição, de
+  15 s. A que não acaba não leva junto os exemplos já achados.
 - **Custo:** nesta última rodada, 153 dos 552 comentários em post com convite teriam uma segunda pergunta.
 
 ### Régua, escrita antes de rodar
@@ -267,3 +268,29 @@ dela, entra uma pergunta fechada, só para esse caso: **esta pessoa aceitou o co
 - Uma rodada dos 73, pelo critério de repetição.
 - "quero ver tudo!" em post sem convite sai da régua e fica só medido: o pedido à IA é o da main.
 - Teto de US$ 2,00 no total. Reprovou, para.
+
+### Resultado: a rodada 1 reprovou, e a prova parou
+
+Head `5e28b28b22`, 853 comentários, 1.129 perguntas, nenhuma falha de rede, US$ 0,0957. As rodadas 2 e 3 e a dos 73 não rodaram.
+
+| 490 pedidos em post com convite | Modos com privado (350) | Só no comentário (140) | Total |
+|---|---|---|---|
+| Saíram no privado | 328 | 0 | 328 |
+| Ficaram com o dono | 17 | 139 | 156 |
+| Sem resposta e sem dono | 5 | 1 | **6** |
+
+- Dos 156 com o dono, 2 ficaram como reclamação ("cadê a minha? 😂", 2 em 7), o que a régua também reprova. São 8 erros ao todo.
+- **Os 6 perdidos são três frases:** "manda esse material pra sua seguidora número 1 😂" (4 em 7), "eu também!" (1 em 7) e "eu tbm" (1 em 7). Nas seis, as
+  duas leituras disseram que a pessoa não pediu, com certeza de 0,92 a 0,99.
+- "QUERO", "opa, quero sim", "bora, quero" e "aceito 🙏" não se perderam em nenhum modo.
+- **Nos mesmos 378 pedidos da rodada anterior:** de 21 perdidos para 5. Nos 120 dos quatro modos que a tela grava: de 35, antes do conserto, para 7
+  e agora 2. Nos 112 inéditos desta rodada: 1 perdido e 2 como reclamação.
+- **No lado oposto, 321 comentários que não são pedido:** nenhum foi ao privado. 28 ficaram com o dono: 14 sobre o assunto dele e 14 reclamações.
+  Nenhum elogio, emoji ou amigo marcado virou trabalho para ele.
+- **A segunda pergunta** rodou em 269 dos 853. Nos pedidos, 37 vezes: 10 saíram no privado, 15 ficaram com o dono por causa do "para quem", 5 por o
+  cuidado só responder no comentário, 1 em dúvida e 6 se perderam.
+- "quero ver tudo!" em post sem convite (só medido): 1 no privado e 3 no comentário, em 7.
+
+**Depois da rodada, o código mudou:** o prazo da prévia (`previa.rb`), que passa pelo `Classificador` como um valor (`prazo`), e as telas. No motor,
+o prazo e o texto das perguntas são os mesmos, conferidos contra a main nas 96 combinações sem convite. Se a prova recomeçar, começa do zero no head
+novo.

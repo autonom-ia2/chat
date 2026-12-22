@@ -120,10 +120,4 @@ RSpec.describe Crm::MetaAds::ComentariosIa::AceiteDoConvite do
     end
     expect(cliente).to have_received(:create).with(hash_including(schema: described_class::SCHEMA, timeout: described_class::PRAZO_NA_TELA)).twice
   end
-
-  it 'na tela, as três perguntas cabem nos 15 s da requisição' do
-    convite_na_tela = Crm::MetaAds::ComentariosIa::ConviteDaLegenda::PRAZO_NA_TELA
-
-    expect(convite_na_tela + modelo::PRAZO + described_class::PRAZO_NA_TELA).to be < 15
-  end
 end

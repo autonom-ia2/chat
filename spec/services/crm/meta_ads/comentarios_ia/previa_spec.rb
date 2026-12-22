@@ -35,10 +35,22 @@ RSpec.describe Crm::MetaAds::ComentariosIa::Previa do
   it 'passado o tempo de busca, para de ler e mostra o que achou, em vez de estourar a requisição', :aggregate_failures do
     allow(fonte).to receive(:ler).and_return({ status: 'ready', linhas: [linha('1', 'Que lindo!'), linha('2', 'Que lindo!'),
                                                                          linha('3', 'Me passa a receita?')] })
-    allow(previa).to receive(:agora).and_return(0, 1, described_class::TEMPO_DE_BUSCA + 1)
+    allow(previa).to receive(:agora).and_return(0, 1, 1, described_class::TEMPO_DE_BUSCA + 1)
 
     expect(previa.call).to include(status: 'ready', nao: include(id: '1'), recebe: { sample: true }, resposta: nil)
-    expect(classificador).to have_received(:decidir!).once
+    expect(classificador).to have_received(:decidir!).with('Que lindo!', prazo: 8).once
+  end
+
+  it 'a leitura que não acaba a tempo não leva junto os exemplos já achados', :aggregate_failures do
+    com_resposta = linha('2', 'Me passa a receita?').merge(respostas: [{ author: 'pessoa.9', text: 'Também quero' }])
+    allow(fonte).to receive(:ler).and_return({ status: 'ready', linhas: [linha('1', 'Que lindo!'), com_resposta] })
+    allow(classificador).to receive(:decidir!) do |texto|
+      raise Crm::MetaAds::ComentariosIa::Classificador::Indisponivel, 'ai_timeout' unless texto == 'Que lindo!'
+
+      'no_reply'
+    end
+
+    expect(previa.call).to include(status: 'ready', nao: include(id: '1'), recebe: { sample: true }, resposta: nil)
   end
 
   # #2454: no anúncio nas duas redes, cada comentário usa a leitura da foto do post da própria rede, como o motor.
@@ -66,7 +78,7 @@ RSpec.describe Crm::MetaAds::ComentariosIa::Previa do
 
       expect(resultado[:resposta]).to eq(author: 'pessoa.9', text: 'Me passa a receita?', network: 'instagram', kind: 'recebe',
                                          parent: { id: '1', author: 'pessoa.1', text: 'Que lindo!', network: 'instagram' })
-      expect(classificador).to have_received(:decidir!).with('Me passa a receita?', pai: 'Que lindo!')
+      expect(classificador).to have_received(:decidir!).with('Me passa a receita?', pai: 'Que lindo!', prazo: be_between(1, 10))
       # Com o id, a tela põe a resposta dentro do cartão do comentário de cima, sem repetir o de cima.
       expect(resultado[:nao]).to eq(id: '1', author: 'pessoa.1', text: 'Que lindo!', network: 'instagram')
       expect(resultado[:recebe]).to include(id: '2')

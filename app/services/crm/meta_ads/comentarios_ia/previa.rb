@@ -27,11 +27,13 @@
 #   de tentar. Sem o privado, `recebe` é nil: ninguém receberia.
 # - #4039: só no comentário, `material`: o comentário que pediu o que o post promete, se um dos lidos for assim. Fica com o dono. A prévia
 #   não lê comentário a mais para achá-lo.
-# - Roda na requisição, e o rack-timeout corta em 15 s: passado TEMPO_DE_BUSCA, para de ler comentários e mostra os exemplos que achou.
+# - Roda na requisição, e o rack-timeout corta em 15 s: passado TEMPO_DE_BUSCA, para de ler comentários e mostra os exemplos que achou. A
+#   leitura que já começou tem de acabar até TEMPO_DAS_LEITURAS (`prazo`); a que não acaba não leva junto os exemplos já achados.
 class Crm::MetaAds::ComentariosIa::Previa
   LIMITE = 10
   # Segundos, desde o começo.
-  TEMPO_DE_BUSCA = 7
+  TEMPO_DE_BUSCA = 6
+  TEMPO_DAS_LEITURAS = 13
   RECEBE = %w[private price].freeze
   NAO_SE_APLICA = %w[no_reply].freeze
   AMOSTRA = { sample: true }.freeze
@@ -79,7 +81,18 @@ class Crm::MetaAds::ComentariosIa::Previa
       break achados if passou_do_tempo? || procurados.all? { |tipo| achados.key?(tipo) }
 
       anotar(achados, linha)
+    rescue Crm::MetaAds::ComentariosIa::Classificador::Indisponivel
+      raise if achados.empty?
+
+      break achados
     end
+  end
+
+  # O que a pergunta do comentário pode levar, com as outras duas da tela ainda por fazer: o convite da legenda e a segunda leitura.
+  def prazo
+    resto = TEMPO_DAS_LEITURAS - (agora - @comecou) - Crm::MetaAds::ComentariosIa::ConviteDaLegenda::PRAZO_NA_TELA -
+            Crm::MetaAds::ComentariosIa::AceiteDoConvite::PRAZO_NA_TELA
+    resto.clamp(1, Crm::MetaAds::ComentariosIa::Classificador::PRAZO)
   end
 
   def passou_do_tempo?
@@ -98,7 +111,7 @@ class Crm::MetaAds::ComentariosIa::Previa
 
   # O primeiro comentário de cada tipo vira o exemplo.
   def anotar(achados, linha)
-    decisao = classificador(linha).decidir!(linha[:text])
+    decisao = classificador(linha).decidir!(linha[:text], prazo: prazo)
     tipo = tipo(decisao)
     return if tipo.nil? || achados.key?(tipo)
     return anotar_publico(achados, linha) if tipo == :publico
@@ -154,10 +167,12 @@ class Crm::MetaAds::ComentariosIa::Previa
     return if linha.nil? || passou_do_tempo?
 
     resposta = linha[:respostas].first
-    tipo = tipo(classificador(linha).decidir!(resposta[:text], pai: linha[:text]))
+    tipo = tipo(classificador(linha).decidir!(resposta[:text], pai: linha[:text], prazo: prazo))
     return if tipo.nil? || %i[publico material].include?(tipo)
 
     { author: resposta[:author], text: resposta[:text], network: linha[:network], kind: tipo.to_s, parent: exemplo(linha) }
+  rescue Crm::MetaAds::ComentariosIa::Classificador::Indisponivel
+    nil
   end
 
   def tipo(decisao)

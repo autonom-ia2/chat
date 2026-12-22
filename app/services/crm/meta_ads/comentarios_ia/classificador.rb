@@ -142,16 +142,17 @@ class Crm::MetaAds::ComentariosIa::Classificador
   # ou nil (sem certeza). O modelo fora do ar levanta Indisponivel: "sem certeza" não é "não deu para perguntar". O
   # motor tenta de novo (CuidarJob).
   # pai: na resposta dentro de um comentário, o texto do comentário de cima (#2454), lido na Meta pelo motor.
-  def decidir!(texto, pai: nil)
-    avaliar!(texto, pai: pai)&.chave
+  # prazo: em segundos, desta pergunta; a prévia passa o que resta da requisição.
+  def decidir!(texto, pai: nil, prazo: PRAZO)
+    avaliar!(texto, pai: pai, prazo: prazo)&.chave
   end
 
   # A decisão, o que a IA escolheu, a certeza e o motivo. nil para comentário vazio (não pergunta).
-  def avaliar!(texto, pai: nil)
+  def avaliar!(texto, pai: nil, prazo: PRAZO)
     return if texto.to_s.strip.empty?
 
     liberado!
-    resposta = perguntar(texto, pai.to_s.strip.presence)
+    resposta = perguntar(texto, pai.to_s.strip.presence, prazo)
     escolha = resposta['decision']
     certeza = resposta['certainty']
     raise Indisponivel, 'invalid_response' unless decisoes.key?(escolha) && certeza.is_a?(Numeric) && certeza.between?(0, 1)
@@ -177,11 +178,11 @@ class Crm::MetaAds::ComentariosIa::Classificador
   end
 
   # A ida que não voltou não grava uso no cliente: grava aqui, para o custo da falha também aparecer.
-  def perguntar(texto, pai)
+  def perguntar(texto, pai, prazo)
     raise Bloqueado, 'ai_disabled' unless Crm::Ai::Config.enabled?
 
     resposta = cliente.create(model: MODEL, instructions: instrucoes(pai), input: dados(texto, pai).to_json, schema: esquema,
-                              reasoning_effort: 'low', timeout: PRAZO)
+                              reasoning_effort: 'low', timeout: prazo)
     dados = JSON.parse(resposta.fetch(:text))
     raise Indisponivel, 'invalid_response' unless dados.is_a?(Hash)
 
