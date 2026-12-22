@@ -1,0 +1,262 @@
+<script setup>
+// #4012 — mudar as perguntas prontas: sempre quatro campos, e o que ficar em branco não vai. A IA pode escrever outras; as de
+// antes voltam com um toque. Salvar já mostra no Instagram.
+import { computed, nextTick, onMounted, ref } from 'vue';
+import AvisoDaJornada from '../../canais/conectar/AvisoDaJornada.vue';
+import BotaoDaJornada from '../../canais/conectar/BotaoDaJornada.vue';
+import LinkComIcone from './LinkComIcone.vue';
+import {
+  LIMITE_DA_PERGUNTA,
+  comprida,
+  emQuatroCampos,
+  preenchidas,
+} from './telaDasPerguntas';
+
+const props = defineProps({
+  iniciais: { type: Array, required: true },
+  // O outro conjunto guardado, para voltar a ele.
+  deAntes: { type: Array, default: () => [] },
+  rotuloDeAntes: { type: String, required: true },
+  // As que já estiveram no Instagram passam mesmo maiores que o limite.
+  aceitas: { type: Array, default: () => [] },
+  // O nome do agente que escreve; vazio quando a conta não tem um.
+  agente: { type: String, default: '' },
+  podeEscrever: { type: Boolean, default: false },
+  // (perguntas da tela) => outras, ou [] quando não deu.
+  escreverOutras: { type: Function, required: true },
+  // (perguntas) => se salvou.
+  salvar: { type: Function, required: true },
+});
+const emit = defineEmits(['cancelar', 'mudou', 'escrevendo', 'escreveu']);
+
+const campos = ref(emQuatroCampos(props.iniciais));
+const voltaPara = ref(props.deAntes);
+const escreveu = ref(false);
+const escrevendo = ref(false);
+const naoEscreveu = ref(false);
+const salvando = ref(false);
+const naoSalvou = ref(false);
+const lista = ref(null);
+
+const perguntas = computed(() => preenchidas(campos.value));
+const erros = computed(() =>
+  campos.value.map(campo => comprida(campo, props.aceitas))
+);
+const pendente = computed(
+  () => JSON.stringify(perguntas.value) !== JSON.stringify(props.iniciais)
+);
+const daParaVoltar = computed(
+  () =>
+    voltaPara.value.length > 0 &&
+    JSON.stringify(voltaPara.value) !== JSON.stringify(perguntas.value)
+);
+
+const focar = indice =>
+  nextTick(() => lista.value?.querySelectorAll('textarea')[indice]?.focus());
+const trocar = novas => {
+  campos.value = emQuatroCampos(novas);
+  naoSalvou.value = false;
+  emit('mudou', perguntas.value);
+};
+const digitar = (indice, texto) => {
+  campos.value[indice] = texto;
+  emit('mudou', perguntas.value);
+};
+
+// Cada pedido tem o seu número: cancelar enquanto a IA escreve descarta a resposta que chegar depois.
+let pedido = 0;
+const pararDeEscrever = () => {
+  pedido += 1;
+  escrevendo.value = false;
+  emit('escrevendo', false);
+};
+const escrever = async () => {
+  pedido += 1;
+  const este = pedido;
+  naoEscreveu.value = false;
+  escrevendo.value = true;
+  emit('escrevendo', true);
+  const outras = await props.escreverOutras(perguntas.value);
+  if (este !== pedido) return;
+  pararDeEscrever();
+  if (!outras.length) {
+    naoEscreveu.value = true;
+    return;
+  }
+  voltaPara.value = perguntas.value;
+  escreveu.value = true;
+  emit('escreveu', true);
+  trocar(outras);
+  focar(0);
+};
+const voltar = () => {
+  trocar(voltaPara.value);
+  voltaPara.value = props.deAntes;
+  escreveu.value = false;
+  emit('escreveu', false);
+  focar(0);
+};
+const cancelar = () =>
+  escrevendo.value ? pararDeEscrever() : emit('cancelar');
+
+const salvarPendente = async () => {
+  const comErro = erros.value.indexOf(true);
+  if (comErro >= 0 || !perguntas.value.length) {
+    focar(Math.max(comErro, 0));
+    return false;
+  }
+  salvando.value = true;
+  const salvou = await props.salvar(perguntas.value);
+  salvando.value = false;
+  naoSalvou.value = !salvou;
+  return salvou;
+};
+
+onMounted(() => focar(0));
+defineExpose({ pendente, salvarPendente });
+</script>
+
+<template>
+  <div class="flex flex-col gap-5" data-mudar-perguntas>
+    <template v-if="escrevendo">
+      <div class="flex flex-col gap-2" aria-hidden="true">
+        <div
+          v-for="largura in ['w-2/3', 'w-1/2', 'w-3/5', 'w-2/5']"
+          :key="largura"
+          class="flex items-center h-12 px-3.5 rounded-xl ring-1 ring-inset ring-n-weak"
+        >
+          <span class="h-4 rounded-lg bg-n-slate-3" :class="largura" />
+        </div>
+      </div>
+      <p
+        class="flex items-center gap-2 m-0 text-sm font-medium text-n-slate-12"
+        role="status"
+        data-escrevendo
+      >
+        <span
+          class="i-lucide-loader-circle size-4 animate-spin motion-reduce:animate-none"
+          aria-hidden="true"
+        />
+        {{
+          agente
+            ? $t('INSTAGRAM_PORTAS.PERGUNTAS.MUDANDO.ESCREVENDO', { agente })
+            : $t('INSTAGRAM_PORTAS.PERGUNTAS.MUDANDO.ESCREVENDO_EQUIPE')
+        }}
+      </p>
+    </template>
+    <div v-else ref="lista" class="flex flex-col gap-2">
+      <div v-for="(campo, indice) in campos" :key="indice">
+        <!-- h-auto: o CSS base do painel fixa o textarea em 4rem, e com altura fixa o field-sizing não age. -->
+        <textarea
+          rows="1"
+          :value="campo"
+          :aria-label="
+            $t('INSTAGRAM_PORTAS.PERGUNTAS.MUDANDO.CAMPO', { n: indice + 1 })
+          "
+          :aria-invalid="erros[indice] || undefined"
+          :aria-describedby="
+            erros[indice] ? `pergunta-comprida-${indice}` : undefined
+          "
+          :data-campo="indice"
+          class="block w-full h-auto min-h-12 px-3.5 py-3 m-0 text-base leading-6 border-0 resize-none rounded-xl bg-n-solid-1 text-n-slate-12 ring-inset [field-sizing:content] focus:outline-none focus-visible:ring-2"
+          :class="
+            erros[indice]
+              ? 'ring-2 ring-n-ruby-11'
+              : 'ring-1 ring-n-slate-7 focus-visible:ring-n-blue-11'
+          "
+          @input="digitar(indice, $event.target.value)"
+          @keydown.enter.prevent="focar(indice + 1)"
+        />
+        <p
+          v-if="erros[indice]"
+          :id="`pergunta-comprida-${indice}`"
+          class="flex items-start gap-1.5 mt-1.5 mb-0 text-sm text-n-ruby-11"
+          data-comprida
+        >
+          <span
+            class="i-lucide-circle-alert size-4 mt-0.5 shrink-0"
+            aria-hidden="true"
+          />
+          {{ $t('INSTAGRAM_PORTAS.PERGUNTAS.MUDANDO.COMPRIDA') }}
+          <!-- eslint-disable-next-line @intlify/vue-i18n/no-raw-text -->
+          <span class="ms-auto tabular-nums">
+            {{ `${[...campo.trim()].length}/${LIMITE_DA_PERGUNTA}` }}
+          </span>
+        </p>
+      </div>
+    </div>
+
+    <template v-if="!escrevendo">
+      <AvisoDaJornada
+        v-if="naoEscreveu"
+        alerta
+        data-nao-escreveu
+        :titulo="$t('INSTAGRAM_PORTAS.PERGUNTAS.MUDANDO.NAO_ESCREVEU')"
+        :texto="$t('INSTAGRAM_PORTAS.PERGUNTAS.MUDANDO.NAO_ESCREVEU_APOIO')"
+      >
+        <template #acoes>
+          <LinkComIcone
+            icone="i-lucide-refresh-cw"
+            :rotulo="$t('INSTAGRAM_PORTAS.PERGUNTAS.TENTAR')"
+            data-escrever-de-novo
+            @click="escrever"
+          />
+        </template>
+      </AvisoDaJornada>
+      <div
+        v-if="daParaVoltar || (podeEscrever && !escreveu && !naoEscreveu)"
+        class="flex flex-wrap gap-x-6"
+      >
+        <LinkComIcone
+          v-if="podeEscrever && !escreveu && !naoEscreveu"
+          icone="i-lucide-sparkles"
+          :rotulo="$t('INSTAGRAM_PORTAS.PERGUNTAS.MUDANDO.ESCREVER')"
+          data-escrever-outras
+          @click="escrever"
+        />
+        <LinkComIcone
+          v-if="daParaVoltar"
+          icone="i-lucide-undo-2"
+          :rotulo="
+            escreveu
+              ? $t('INSTAGRAM_PORTAS.PERGUNTAS.MUDANDO.AS_DE_ANTES')
+              : rotuloDeAntes
+          "
+          data-voltar-para-antes
+          @click="voltar"
+        />
+      </div>
+      <AvisoDaJornada
+        v-if="naoSalvou"
+        tom="rubi"
+        icone="i-lucide-circle-alert"
+        alerta
+        data-nao-salvou
+        :titulo="$t('INSTAGRAM_PORTAS.PERGUNTAS.NAO_SALVOU.TITULO')"
+        :texto="$t('INSTAGRAM_PORTAS.PERGUNTAS.NAO_SALVOU.TEXTO')"
+      />
+    </template>
+    <div class="flex flex-col gap-3 sm:flex-row sm:flex-wrap">
+      <BotaoDaJornada
+        v-if="!escrevendo"
+        :rotulo="
+          naoSalvou
+            ? $t('INSTAGRAM_PORTAS.PERGUNTAS.TENTAR')
+            : $t('INSTAGRAM_PORTAS.PERGUNTAS.MUDANDO.SALVAR')
+        "
+        :icone="naoSalvou ? 'i-lucide-refresh-cw' : ''"
+        :carregando="salvando"
+        :disabled="salvando || !perguntas.length"
+        data-salvar
+        @click="salvarPendente"
+      />
+      <BotaoDaJornada
+        secundario
+        :rotulo="$t('INSTAGRAM_PORTAS.PERGUNTAS.MUDANDO.CANCELAR')"
+        :disabled="salvando"
+        data-cancelar
+        @click="cancelar"
+      />
+    </div>
+  </div>
+</template>

@@ -1,0 +1,707 @@
+<script setup>
+// #4012 — o cartão "Perguntas prontas no Direct". Uma tela por situação (telaDasPerguntas.js): sempre diz se elas estão no
+// Instagram, o que houve e o próximo passo. Nada vai ao Instagram sem um toque aqui. Quem só pode ver lê, sem os botões.
+import { computed, ref, watch } from 'vue';
+import { useI18n } from 'vue-i18n';
+import { useRoute } from 'vue-router';
+import { useStore } from 'dashboard/composables/store';
+import Dialog from 'dashboard/components-next/dialog/Dialog.vue';
+import AvisoDaJornada from '../../canais/conectar/AvisoDaJornada.vue';
+import BotaoDaJornada from '../../canais/conectar/BotaoDaJornada.vue';
+import PedirAjudaAEquipe from '../../canais/conectar/PedirAjudaAEquipe.vue';
+import EscolherConjunto from './EscolherConjunto.vue';
+import LinkComIcone from './LinkComIcone.vue';
+import ListaDePerguntas from './ListaDePerguntas.vue';
+import MudarPerguntas from './MudarPerguntas.vue';
+import {
+  TELAS,
+  estaNoInstagram,
+  perguntasDaTela,
+  telaDasPerguntas,
+} from './telaDasPerguntas';
+import { usePerguntasProntas } from './usePerguntasProntas';
+
+const props = defineProps({
+  inbox: { type: Object, required: true },
+  podeMudar: { type: Boolean, default: false },
+  quemMuda: { type: String, required: true },
+});
+// O que o celular ao lado desenha: { perguntas, agente, vai, espera }, ou null quando não há o que mostrar.
+const previa = defineModel('previa', { type: Object, default: null });
+
+const { t } = useI18n();
+const route = useRoute();
+const store = useStore();
+const T = 'INSTAGRAM_PORTAS.PERGUNTAS';
+
+const caiu = computed(() => Boolean(props.inbox.reauthorization_required));
+const {
+  dados,
+  leitura,
+  falhasDaLeitura,
+  relendo,
+  conferir,
+  publicar,
+  ficar,
+  tirar,
+  escreverOutras,
+} = usePerguntasProntas({
+  caixaId: () => props.inbox.id,
+  podeMudar: () => props.podeMudar,
+  caiu: () => caiu.value,
+});
+// Entraram de novo (ou o login caiu agora): lê outra vez.
+watch(caiu, conferir);
+// O servidor descobriu que o login caiu: a lista de canais traz o aviso do topo, com o botão de entrar.
+watch(leitura, valor => {
+  if (valor === 'entrar' && !caiu.value) store.dispatch('inboxes/get');
+});
+
+// '' | 'mudar' | 'comparar': o que a pessoa abriu por cima da situação.
+const modo = ref('');
+// Cancelou as versões mais curtas: volta às dela, com o botão de mostrar.
+const deixouAsCurtas = ref(false);
+// 'publicar' | 'la' | 'daqui' | 'tirar': o botão que espera a resposta.
+const esperando = ref('');
+// { chave, repetir }: o que não deu, com o botão que tenta de novo.
+const falha = ref(null);
+const acabouDeEntrar = ref(false);
+const acabouDeSair = ref(false);
+const campos = ref([]);
+const iaEscrevendo = ref(false);
+const iaEscreveu = ref(false);
+
+const tela = computed(() => {
+  const atual = telaDasPerguntas({
+    dados: dados.value,
+    leitura: leitura.value,
+    caiu: caiu.value,
+  });
+  if (atual === TELAS.RECUSOU && (deixouAsCurtas.value || !props.podeMudar))
+    return TELAS.SUGESTAO;
+  return atual;
+});
+const mudando = computed(
+  () =>
+    props.podeMudar && (modo.value === 'mudar' || tela.value === TELAS.RECUSOU)
+);
+const comparando = computed(
+  () => modo.value === 'comparar' && tela.value === TELAS.JA_TEM
+);
+const perguntas = computed(() => perguntasDaTela(tela.value, dados.value));
+const noInstagram = computed(() => estaNoInstagram(tela.value, dados.value));
+
+watch(
+  () => dados.value?.estado,
+  (agora, antes) => {
+    acabouDeEntrar.value =
+      agora === 'publicada' && ['publicando', 'falhou'].includes(antes);
+    acabouDeSair.value = agora === 'retirada' && antes === 'publicada';
+    deixouAsCurtas.value = false;
+  }
+);
+
+const agente = computed(() => dados.value?.agente?.nome || '');
+const quemEscreve = computed(() =>
+  dados.value?.agente?.escreve ? agente.value : ''
+);
+const quemResponde = computed(() =>
+  agente.value
+    ? t(`${T}.QUEM_RESPONDE`, { agente: agente.value })
+    : t(`${T}.EQUIPE_RESPONDE`)
+);
+const doAgente = computed(() => dados.value?.origem === 'agente');
+const tituloDaqui = computed(() => {
+  if (dados.value?.origem === 'dono') return t(`${T}.MUDOU_FORA.DAQUI`);
+  return doAgente.value
+    ? t(`${T}.COMPARAR.DELA`, { agente: agente.value })
+    : t(`${T}.COMPARAR.DELA_EQUIPE`);
+});
+const verDaqui = computed(() => {
+  if (dados.value?.origem === 'dono') return t(`${T}.MUDOU_FORA.DAQUI`);
+  return doAgente.value
+    ? t(`${T}.JA_TEM.VER`, { agente: agente.value })
+    : t(`${T}.JA_TEM.VER_EQUIPE`);
+});
+const usarDaqui = computed(() => {
+  if (dados.value?.origem === 'dono') return t(`${T}.MUDOU_FORA.VOLTAR`);
+  return doAgente.value
+    ? t(`${T}.COMPARAR.USAR`, { agente: agente.value })
+    : t(`${T}.COMPARAR.USAR_EQUIPE`);
+});
+
+const etiqueta = computed(() => {
+  if (mudando.value || comparando.value || !dados.value) return '';
+  if (noInstagram.value) return 'NO_AR';
+  const semEtiqueta = [TELAS.LENDO, TELAS.NAO_LEU];
+  if (semEtiqueta.includes(tela.value)) return '';
+  return dados.value.estado === 'retirada' ? 'SAIU' : 'FORA';
+});
+
+const titulo = computed(() =>
+  comparando.value ? t(`${T}.COMPARAR.TITULO`) : t(`${T}.TITULO`)
+);
+const apoio = computed(() => {
+  if (comparando.value) return t(`${T}.COMPARAR.APOIO`);
+  if (tela.value === TELAS.RECUSOU) return '';
+  if (mudando.value) {
+    if (!iaEscreveu.value) return t(`${T}.MUDANDO.LIMITE`);
+    return quemEscreve.value
+      ? t(`${T}.MUDANDO.ESCREVEU`, { agente: quemEscreve.value })
+      : t(`${T}.MUDANDO.ESCREVEU_EQUIPE`);
+  }
+  if ([TELAS.LENDO, TELAS.NAO_LEU].includes(tela.value) || !dados.value)
+    return t(`${T}.APOIO_SEM`);
+  const soOTitulo = [TELAS.MUDOU_FORA, TELAS.RETIRADA, TELAS.RECUSOU_DE_NOVO];
+  if (soOTitulo.includes(tela.value)) return '';
+  if (!props.podeMudar && !noInstagram.value) return '';
+  return t(`${T}.APOIO`);
+});
+
+// As duas telas de falha que mostram as perguntas do dono deixam mudar sem perder nada.
+const mostraLista = computed(
+  () =>
+    dados.value &&
+    !comparando.value &&
+    ![TELAS.LENDO, TELAS.NAO_LEU].includes(tela.value) &&
+    !(tela.value === TELAS.MUDOU_FORA && props.podeMudar)
+);
+const mostraIntroducao = computed(
+  () =>
+    [TELAS.SUGESTAO, TELAS.PUBLICANDO].includes(tela.value) &&
+    dados.value.origem !== 'dono' &&
+    props.podeMudar
+);
+const introducao = computed(() =>
+  doAgente.value
+    ? t(`${T}.DA_AGENTE`, { agente: agente.value })
+    : t(`${T}.NOSSAS`)
+);
+const partes = computed(() => ({
+  name: 'settings_inbox_show',
+  params: {
+    accountId: route.params.accountId,
+    inboxId: props.inbox.id,
+    tab: 'quem-atende',
+  },
+}));
+const aceitas = computed(() => [
+  ...(dados.value?.daqui || []),
+  ...(dados.value?.de_antes || []),
+  ...(dados.value?.no_instagram || []),
+]);
+
+const agir = async (chave, acao, chaveDaFalha = 'NAO_SALVOU') => {
+  falha.value = null;
+  esperando.value = chave;
+  const deu = await acao();
+  esperando.value = '';
+  if (deu) modo.value = '';
+  else
+    falha.value = {
+      chave: chaveDaFalha,
+      repetir: () => agir(chave, acao, chaveDaFalha),
+    };
+  return deu;
+};
+const mostrar = (chave = 'publicar') => {
+  const lista = dados.value.daqui;
+  return agir(chave, () => publicar(lista));
+};
+const ficarComEstas = () => agir('la', ficar);
+const usarConjunto = chave =>
+  chave === 'la' ? ficarComEstas() : mostrar('daqui');
+
+const confirmarTirar = ref(null);
+const tirarDoInstagram = async () => {
+  await agir('tirar', tirar, 'TIRANDO');
+  confirmarTirar.value?.close();
+};
+
+const abrirMudanca = () => {
+  falha.value = null;
+  iaEscreveu.value = false;
+  campos.value = perguntas.value;
+  modo.value = 'mudar';
+};
+const fecharMudanca = () => {
+  if (tela.value === TELAS.RECUSOU) deixouAsCurtas.value = true;
+  iaEscreveu.value = false;
+  modo.value = '';
+};
+const salvarMudanca = async lista => {
+  const deu = await publicar(lista);
+  if (deu) fecharMudanca();
+  return deu;
+};
+watch(
+  tela,
+  atual => {
+    if (atual === TELAS.RECUSOU) campos.value = perguntas.value;
+    // Outra situação por baixo (trocaram por fora, entrou no Instagram): a comparação já não vale.
+    if (atual !== TELAS.JA_TEM && modo.value === 'comparar') modo.value = '';
+  },
+  { immediate: true }
+);
+
+watch(
+  [tela, perguntas, mudando, campos, iaEscrevendo, noInstagram, agente],
+  () => {
+    if (tela.value === TELAS.NAO_LEU || (caiu.value && !dados.value)) {
+      previa.value = null;
+      return;
+    }
+    previa.value = {
+      perguntas: mudando.value ? campos.value : perguntas.value,
+      agente: agente.value,
+      vai: mudando.value || (!noInstagram.value && tela.value !== TELAS.LENDO),
+      espera:
+        tela.value === TELAS.LENDO || (mudando.value && iaEscrevendo.value),
+    };
+  },
+  { immediate: true }
+);
+
+const editor = ref(null);
+defineExpose({
+  pendente: computed(() => Boolean(mudando.value && editor.value?.pendente)),
+  salvarPendente: () => editor.value?.salvarPendente(),
+});
+</script>
+
+<template>
+  <section
+    class="flex flex-col gap-5 p-5 shadow-sm rounded-2xl bg-n-solid-1 ring-1 ring-inset ring-n-weak dark:ring-n-slate-6 sm:p-6"
+    data-perguntas-prontas
+    :data-tela="tela"
+  >
+    <header class="flex flex-col gap-1">
+      <div
+        class="flex flex-col gap-2 sm:flex-row sm:items-start sm:justify-between sm:gap-4"
+      >
+        <h3 class="m-0 text-lg font-semibold text-n-slate-12 text-balance">
+          {{ titulo }}
+        </h3>
+        <span
+          v-if="etiqueta"
+          class="inline-flex items-center self-start gap-2 px-3 text-sm font-medium rounded-full min-h-8 whitespace-nowrap shrink-0"
+          :class="
+            etiqueta === 'NO_AR'
+              ? 'bg-n-teal-3 text-n-slate-12'
+              : 'bg-n-slate-3 text-n-slate-11'
+          "
+          :data-etiqueta="etiqueta"
+        >
+          <span
+            v-if="etiqueta === 'NO_AR'"
+            class="rounded-full size-2 bg-n-teal-9"
+            aria-hidden="true"
+          />
+          {{ $t(`INSTAGRAM_PORTAS.PERGUNTAS.ETIQUETA.${etiqueta}`) }}
+        </span>
+      </div>
+      <p
+        v-if="apoio"
+        class="m-0 text-sm leading-relaxed text-n-slate-11"
+        :class="{ 'mt-2 sm:mt-0': etiqueta }"
+      >
+        {{ apoio }}
+      </p>
+    </header>
+
+    <!-- Mudar as perguntas, e as versões mais curtas depois de uma recusa -->
+    <template v-if="mudando">
+      <AvisoDaJornada
+        v-if="tela === TELAS.RECUSOU"
+        alerta
+        data-recusou
+        :titulo="$t('INSTAGRAM_PORTAS.PERGUNTAS.RECUSOU.TITULO')"
+        :texto="
+          quemEscreve
+            ? $t('INSTAGRAM_PORTAS.PERGUNTAS.RECUSOU.TEXTO', {
+                agente: quemEscreve,
+              })
+            : $t('INSTAGRAM_PORTAS.PERGUNTAS.RECUSOU.TEXTO_EQUIPE')
+        "
+      />
+      <MudarPerguntas
+        :key="tela === TELAS.RECUSOU ? 'curtas' : 'minhas'"
+        ref="editor"
+        :iniciais="perguntas"
+        :de-antes="tela === TELAS.RECUSOU ? dados.daqui : dados.de_antes"
+        :rotulo-de-antes="
+          tela === TELAS.RECUSOU
+            ? $t('INSTAGRAM_PORTAS.PERGUNTAS.RECUSOU.VOLTAR')
+            : $t('INSTAGRAM_PORTAS.PERGUNTAS.MUDANDO.AS_DE_ANTES')
+        "
+        :aceitas="aceitas"
+        :agente="quemEscreve"
+        :pode-escrever="dados.pode_escrever && tela !== TELAS.RECUSOU"
+        :escrever-outras="escreverOutras"
+        :salvar="salvarMudanca"
+        @mudou="campos = $event"
+        @escrevendo="iaEscrevendo = $event"
+        @escreveu="iaEscreveu = $event"
+        @cancelar="fecharMudanca"
+      />
+    </template>
+
+    <!-- As que estão no Instagram ou as que estão aqui -->
+    <EscolherConjunto
+      v-else-if="comparando"
+      :conjuntos="[
+        {
+          chave: 'la',
+          titulo: $t('INSTAGRAM_PORTAS.PERGUNTAS.COMPARAR.AGORA'),
+          perguntas: dados.no_instagram,
+          botao: $t('INSTAGRAM_PORTAS.PERGUNTAS.JA_TEM.FICAR'),
+        },
+        {
+          chave: 'daqui',
+          titulo: tituloDaqui,
+          perguntas: dados.daqui,
+          botao: usarDaqui,
+        },
+      ]"
+      :esperando="esperando"
+      @escolher="usarConjunto"
+    />
+
+    <template v-else>
+      <!-- Vendo o que já está no Instagram -->
+      <template v-if="tela === TELAS.LENDO">
+        <p
+          class="flex items-center gap-2 m-0 text-sm font-medium text-n-slate-12"
+          role="status"
+          data-lendo
+        >
+          <span
+            class="i-lucide-loader-circle size-4 animate-spin motion-reduce:animate-none"
+            aria-hidden="true"
+          />
+          {{ $t('INSTAGRAM_PORTAS.PERGUNTAS.LENDO') }}
+        </p>
+        <div class="flex flex-col gap-2" aria-hidden="true">
+          <div
+            v-for="largura in ['w-2/3', 'w-1/2', 'w-3/5']"
+            :key="largura"
+            class="flex items-center h-12 px-3.5 rounded-xl ring-1 ring-inset ring-n-weak"
+          >
+            <span class="h-4 rounded-lg bg-n-slate-3" :class="largura" />
+          </div>
+        </div>
+      </template>
+
+      <!-- Não deu para ler: sem ler, nada é publicado -->
+      <AvisoDaJornada
+        v-else-if="tela === TELAS.NAO_LEU"
+        data-nao-leu
+        :titulo="
+          falhasDaLeitura > 1
+            ? $t('INSTAGRAM_PORTAS.PERGUNTAS.NAO_LEU.DEMORA')
+            : $t('INSTAGRAM_PORTAS.PERGUNTAS.NAO_LEU.TITULO')
+        "
+        :texto="
+          falhasDaLeitura > 1
+            ? $t('INSTAGRAM_PORTAS.PERGUNTAS.NAO_LEU.DEMORA_TEXTO')
+            : $t('INSTAGRAM_PORTAS.PERGUNTAS.NAO_LEU.TEXTO')
+        "
+      >
+        <template #acoes>
+          <PedirAjudaAEquipe
+            v-if="falhasDaLeitura > 1"
+            principal
+            motivo="PERGUNTAS_DO_INSTAGRAM"
+            prefixo="CANAIS_DE_ATENDIMENTO.CANAL.SUPORTE"
+            :caixa="inbox"
+          />
+          <BotaoDaJornada
+            icone="i-lucide-refresh-cw"
+            :secundario="falhasDaLeitura > 1"
+            :rotulo="$t('INSTAGRAM_PORTAS.PERGUNTAS.TENTAR_AGORA')"
+            :carregando="relendo"
+            data-tentar-agora
+            @click="conferir"
+          />
+        </template>
+      </AvisoDaJornada>
+
+      <template v-if="podeMudar && !falha">
+        <AvisoDaJornada
+          v-if="tela === TELAS.NO_AR && acabouDeEntrar"
+          tom="verde"
+          data-pronto
+          :titulo="$t('INSTAGRAM_PORTAS.PERGUNTAS.PRONTO')"
+          :texto="$t('INSTAGRAM_PORTAS.PERGUNTAS.PRONTO_APOIO')"
+        />
+        <AvisoDaJornada
+          v-else-if="tela === TELAS.RETIRADA && acabouDeSair"
+          tom="verde"
+          data-saiu
+          :titulo="$t('INSTAGRAM_PORTAS.PERGUNTAS.TIRANDO.PRONTO')"
+          :texto="$t('INSTAGRAM_PORTAS.PERGUNTAS.TIRANDO.PRONTO_APOIO')"
+        />
+        <AvisoDaJornada
+          v-else-if="tela === TELAS.JA_TEM"
+          tom="azul"
+          icone="i-lucide-message-circle"
+          data-ja-tem
+          :titulo="
+            $t(
+              'INSTAGRAM_PORTAS.PERGUNTAS.JA_TEM.TITULO',
+              { n: perguntas.length },
+              perguntas.length
+            )
+          "
+          :texto="
+            agente
+              ? $t('INSTAGRAM_PORTAS.PERGUNTAS.JA_TEM.TEXTO', { agente })
+              : $t('INSTAGRAM_PORTAS.PERGUNTAS.JA_TEM.TEXTO_EQUIPE')
+          "
+        />
+        <AvisoDaJornada
+          v-else-if="tela === TELAS.MUDOU_FORA"
+          icone="i-lucide-refresh-cw"
+          data-mudou-fora
+          :titulo="$t('INSTAGRAM_PORTAS.PERGUNTAS.MUDOU_FORA.TITULO')"
+          :texto="$t('INSTAGRAM_PORTAS.PERGUNTAS.MUDOU_FORA.TEXTO')"
+        />
+        <AvisoDaJornada
+          v-else-if="tela === TELAS.NAO_ENTROU"
+          icone="i-lucide-clock-3"
+          data-nao-entrou
+          :titulo="$t('INSTAGRAM_PORTAS.PERGUNTAS.NAO_ENTROU.TITULO')"
+          :texto="$t('INSTAGRAM_PORTAS.PERGUNTAS.NAO_ENTROU.TEXTO')"
+        >
+          <template #acoes>
+            <BotaoDaJornada
+              icone="i-lucide-refresh-cw"
+              :rotulo="$t('INSTAGRAM_PORTAS.PERGUNTAS.TENTAR_AGORA')"
+              :carregando="esperando === 'publicar'"
+              data-tentar-agora
+              @click="mostrar()"
+            />
+          </template>
+        </AvisoDaJornada>
+        <AvisoDaJornada
+          v-else-if="tela === TELAS.RECUSOU_DE_NOVO"
+          alerta
+          data-recusou-de-novo
+          :titulo="
+            dados.recusas > 1
+              ? $t('INSTAGRAM_PORTAS.PERGUNTAS.RECUSOU.DE_NOVO')
+              : $t('INSTAGRAM_PORTAS.PERGUNTAS.RECUSOU.TITULO')
+          "
+          :texto="$t('INSTAGRAM_PORTAS.PERGUNTAS.RECUSOU.DE_NOVO_TEXTO')"
+        >
+          <template #acoes>
+            <PedirAjudaAEquipe
+              principal
+              motivo="PERGUNTAS_DO_INSTAGRAM"
+              prefixo="CANAIS_DE_ATENDIMENTO.CANAL.SUPORTE"
+              :caixa="inbox"
+            />
+          </template>
+        </AvisoDaJornada>
+      </template>
+
+      <p
+        v-if="
+          mostraIntroducao || (podeMudar && tela === TELAS.SUGESTAO && !agente)
+        "
+        class="m-0 text-sm leading-relaxed text-n-slate-11"
+        data-introducao
+      >
+        <template v-if="mostraIntroducao">{{ introducao }}</template>
+        <template v-if="!agente">{{ ` ${quemResponde}` }}</template>
+      </p>
+      <p
+        v-if="!podeMudar && dados && !noInstagram && mostraLista"
+        class="m-0 text-sm leading-relaxed text-n-slate-11"
+        data-so-ver-fora
+      >
+        {{ $t('INSTAGRAM_PORTAS.PERGUNTAS.SO_VER_FORA', { quem: quemMuda }) }}
+      </p>
+
+      <ListaDePerguntas v-if="mostraLista" :perguntas="perguntas" />
+      <EscolherConjunto
+        v-else-if="tela === TELAS.MUDOU_FORA"
+        :conjuntos="[
+          {
+            chave: 'la',
+            titulo: $t('INSTAGRAM_PORTAS.PERGUNTAS.COMPARAR.AGORA'),
+            perguntas: perguntas,
+            botao: $t('INSTAGRAM_PORTAS.PERGUNTAS.MUDOU_FORA.FICAR'),
+          },
+          {
+            chave: 'daqui',
+            titulo: $t('INSTAGRAM_PORTAS.PERGUNTAS.MUDOU_FORA.DAQUI'),
+            perguntas: dados.daqui,
+            botao: $t('INSTAGRAM_PORTAS.PERGUNTAS.MUDOU_FORA.VOLTAR'),
+          },
+        ]"
+        :esperando="esperando"
+        @escolher="usarConjunto"
+      />
+
+      <p
+        v-if="tela === TELAS.NO_AR"
+        class="m-0 text-sm leading-relaxed text-n-slate-11"
+        data-quem-responde
+      >
+        {{ quemResponde }}
+      </p>
+    </template>
+
+    <AvisoDaJornada
+      v-if="falha && !mudando"
+      :tom="falha.chave === 'TIRANDO' ? 'ambar' : 'rubi'"
+      icone="i-lucide-circle-alert"
+      alerta
+      :data-falha="falha.chave"
+      :titulo="
+        falha.chave === 'TIRANDO'
+          ? $t('INSTAGRAM_PORTAS.PERGUNTAS.TIRANDO.FALHOU')
+          : $t('INSTAGRAM_PORTAS.PERGUNTAS.NAO_SALVOU.TITULO')
+      "
+      :texto="
+        falha.chave === 'TIRANDO'
+          ? $t('INSTAGRAM_PORTAS.PERGUNTAS.TIRANDO.FALHOU_TEXTO')
+          : $t('INSTAGRAM_PORTAS.PERGUNTAS.NAO_SALVOU.TEXTO')
+      "
+    >
+      <template #acoes>
+        <BotaoDaJornada
+          icone="i-lucide-refresh-cw"
+          :rotulo="$t('INSTAGRAM_PORTAS.PERGUNTAS.TENTAR')"
+          data-tentar-de-novo
+          @click="falha.repetir()"
+        />
+      </template>
+    </AvisoDaJornada>
+
+    <template v-if="podeMudar && !mudando && !comparando && dados">
+      <template v-if="tela === TELAS.SUGESTAO || tela === TELAS.RETIRADA">
+        <p
+          v-if="tela === TELAS.SUGESTAO"
+          class="flex items-start gap-2.5 m-0 text-sm leading-relaxed text-n-slate-12"
+          data-no-lugar
+        >
+          <span
+            class="i-lucide-info size-4 mt-0.5 shrink-0 text-n-blue-11"
+            aria-hidden="true"
+          />
+          {{ $t('INSTAGRAM_PORTAS.PERGUNTAS.NO_LUGAR') }}
+        </p>
+        <div class="flex flex-col gap-3 sm:flex-row sm:flex-wrap">
+          <BotaoDaJornada
+            icone="i-lucide-send"
+            :secundario="Boolean(falha)"
+            :rotulo="
+              tela === TELAS.RETIRADA
+                ? $t('INSTAGRAM_PORTAS.PERGUNTAS.MOSTRAR_DE_NOVO')
+                : $t('INSTAGRAM_PORTAS.PERGUNTAS.MOSTRAR')
+            "
+            :carregando="esperando === 'publicar'"
+            data-mostrar
+            @click="mostrar()"
+          />
+          <BotaoDaJornada
+            secundario
+            icone="i-lucide-pencil"
+            :rotulo="$t('INSTAGRAM_PORTAS.PERGUNTAS.MUDAR')"
+            :disabled="Boolean(esperando)"
+            data-mudar
+            @click="abrirMudanca"
+          />
+        </div>
+        <LinkComIcone
+          v-if="tela === TELAS.SUGESTAO && dados.agente.da_para_ter"
+          icone="i-lucide-sparkles"
+          :rotulo="$t('INSTAGRAM_PORTAS.PERGUNTAS.POR_AGENTE')"
+          :para="partes"
+          data-por-agente
+        />
+      </template>
+      <BotaoDaJornada
+        v-else-if="tela === TELAS.PUBLICANDO"
+        class="sm:self-start"
+        carregando
+        :rotulo="$t('INSTAGRAM_PORTAS.PERGUNTAS.MOSTRANDO')"
+        data-mostrando
+      />
+      <div
+        v-else-if="tela === TELAS.JA_TEM"
+        class="flex flex-col gap-3 sm:flex-row sm:flex-wrap"
+      >
+        <BotaoDaJornada
+          icone="i-lucide-check"
+          :rotulo="$t('INSTAGRAM_PORTAS.PERGUNTAS.JA_TEM.FICAR')"
+          :carregando="esperando === 'la'"
+          data-ficar
+          @click="ficarComEstas"
+        />
+        <BotaoDaJornada
+          secundario
+          :rotulo="verDaqui"
+          :disabled="Boolean(esperando)"
+          data-comparar
+          @click="modo = 'comparar'"
+        />
+      </div>
+      <div
+        v-else-if="tela === TELAS.NO_AR"
+        class="flex flex-col items-stretch gap-3 sm:flex-row sm:flex-wrap sm:items-center sm:gap-6"
+      >
+        <BotaoDaJornada
+          secundario
+          icone="i-lucide-pencil"
+          :rotulo="$t('INSTAGRAM_PORTAS.PERGUNTAS.MUDAR')"
+          data-mudar
+          @click="abrirMudanca"
+        />
+        <LinkComIcone
+          v-if="falha?.chave !== 'TIRANDO'"
+          class="sm:self-center"
+          :rotulo="$t('INSTAGRAM_PORTAS.PERGUNTAS.TIRAR')"
+          data-tirar
+          @click="confirmarTirar?.open()"
+        />
+      </div>
+      <LinkComIcone
+        v-else-if="[TELAS.NAO_ENTROU, TELAS.RECUSOU_DE_NOVO].includes(tela)"
+        icone="i-lucide-pencil"
+        :rotulo="$t('INSTAGRAM_PORTAS.PERGUNTAS.MUDAR')"
+        data-mudar
+        @click="abrirMudanca"
+      />
+    </template>
+
+    <Dialog
+      v-if="podeMudar"
+      ref="confirmarTirar"
+      width="md"
+      mobile-margin
+      :title="$t('INSTAGRAM_PORTAS.PERGUNTAS.TIRANDO.TITULO')"
+      :description="$t('INSTAGRAM_PORTAS.PERGUNTAS.TIRANDO.TEXTO')"
+    >
+      <template #footer>
+        <div class="flex flex-col w-full gap-2 [&>*]:w-full">
+          <BotaoDaJornada
+            :rotulo="$t('INSTAGRAM_PORTAS.PERGUNTAS.TIRANDO.DEIXAR')"
+            :disabled="esperando === 'tirar'"
+            data-deixar
+            @click="confirmarTirar?.close()"
+          />
+          <BotaoDaJornada
+            secundario
+            :rotulo="$t('INSTAGRAM_PORTAS.PERGUNTAS.TIRAR')"
+            :carregando="esperando === 'tirar'"
+            data-confirmar-tirar
+            @click="tirarDoInstagram"
+          />
+        </div>
+      </template>
+    </Dialog>
+  </section>
+</template>

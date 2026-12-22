@@ -1,0 +1,169 @@
+# As perguntas prontas do Direct de uma caixa (#4012), do lado da tela: o que o dono quer, o que está no Instagram e em que
+# pé está. Quem publica é o job (Instagram::Portas::Publicacao).
+#
+# - Nada vai ao Instagram sem um toque do dono.
+# - `conferir!` lê o Instagram e só anota. Se trocaram as perguntas por fora, não desfaz: `mudou_fora`, e o dono escolhe.
+# - `antes` é o outro conjunto: o que estava no Instagram, como veio, para o dono poder voltar a ele.
+class Instagram::Portas::Perguntas
+  FLAG = 'instagram_portas_de_entrada'.freeze
+  TIPO = 'perguntas'.freeze
+  GRUPOS = Instagram::Portas::Grupos
+  # Logo depois de publicar ou tirar, a leitura da Meta pode ainda trazer o de antes.
+  ASSENTA = 10.minutes
+  # Um job que sumiu no meio: a conferência põe outro na fila.
+  PARADA = 5.minutes
+  NA_FILA = %w[publicando falhou].freeze
+  # A IA não escreveu: a tela aberta de novo não espera por ela outra vez logo em seguida.
+  NOVA_SUGESTAO = 10.minutes
+  # O Guia diz onde fica e não faz pela pessoa: o que aparece no Instagram do cliente sai do toque dela, na tela que mostra o
+  # que já está lá. Conferir e escrever são partes dessa tela, e nem entram no catálogo.
+  SO_NA_TELA_DO_GUIA = ['PUT inboxes/:inbox_id/instagram_perguntas', 'PATCH inboxes/:inbox_id/instagram_perguntas',
+                        'DELETE inboxes/:inbox_id/instagram_perguntas',
+                        'POST inboxes/:inbox_id/instagram_perguntas/ficar'].index_with('instagram_perguntas').freeze
+  FORA_DO_GUIA = ['GET inboxes/:inbox_id/instagram_perguntas', 'POST inboxes/:inbox_id/instagram_perguntas/conferir',
+                  'POST inboxes/:inbox_id/instagram_perguntas/escrever'].freeze
+
+  attr_reader :inbox
+
+  def self.ligada?(account)
+    account.feature_enabled?(FLAG)
+  end
+
+  def initialize(inbox)
+    @inbox = inbox
+    @instagram = Instagram::Portas::NoInstagram.new(inbox.channel)
+  end
+
+  def porta
+    @porta ||= Instagram::Porta.find_or_initialize_by(account_id: inbox.account_id, inbox_id: inbox.id, tipo: TIPO)
+  end
+
+  # 'ok' | 'falhou' (o Instagram não respondeu) | 'entrar' (o login caiu)
+  def conferir!
+    return 'entrar' if @instagram.precisa_entrar?
+
+    grupos = @instagram.lidos || @instagram.ler
+    return @instagram.precisa_entrar? ? 'entrar' : 'falhou' if grupos.nil?
+
+    com_trava { anotar(grupos) }
+    retomar if parada?
+    'ok'
+  end
+
+  # O que está no Instagram pela última conferência; nil se ninguém leu agora há pouco.
+  def no_instagram
+    @instagram.lidos && GRUPOS.textos(@instagram.lidos)
+  end
+
+  # Vazio quando o outro conjunto é o mesmo de agora.
+  def de_antes
+    textos = GRUPOS.textos(porta.antes)
+    textos == porta.perguntas ? [] : textos
+  end
+
+  # As primeiras perguntas, escritas pela IA uma vez e guardadas até o dono aceitar as dele.
+  def sugerir!(escritor)
+    return unless pode_sugerir?
+
+    escritas = escritor.call
+    return Rails.cache.write(chave_da_sugestao, true, expires_in: NOVA_SUGESTAO) if escritas.empty?
+
+    com_trava { porta.update!(sugestao: escritas) if porta.sugestao.empty? }
+  end
+
+  def pode_sugerir?
+    porta.perguntas.empty? && porta.sugestao.empty? && !Rails.cache.exist?(chave_da_sugestao)
+  end
+
+  # Levanta ActiveRecord::RecordInvalid quando não há pergunta ou uma não cabe.
+  def publicar!(textos)
+    lista = Array(textos).map { |texto| texto.to_s.squish }.compact_blank.uniq
+    com_trava do
+      porta.perguntas = lista
+      porta.errors.add(:perguntas, :blank) if lista.empty?
+      raise ActiveRecord::RecordInvalid, porta if lista.empty?
+
+      porta.update!(estado: 'publicando', erro_codigo: nil)
+    end
+    Instagram::Portas::PublicarPerguntasJob.perform_later(porta.id)
+  end
+
+  # O dono fica com as que estão no Instagram: nada é escrito lá. As que estavam aqui viram o outro conjunto.
+  # false quando não há o que escolher.
+  def ficar!
+    com_trava do
+      atuais = GRUPOS.textos(porta.antes)
+      next false if atuais.empty? || %w[rascunho mudou_fora].exclude?(porta.estado)
+
+      nossas = porta.perguntas
+      porta.perguntas = atuais
+      porta.antes = GRUPOS.de(nossas) if nossas.any?
+      porta.update!(estado: 'publicada', publicada_em: Time.current, erro_codigo: nil, tentativas: 0)
+    end
+  end
+
+  # false quando o Instagram não respondeu ou recusou: elas continuam lá.
+  def retirar!
+    return false if @instagram.precisa_entrar? || !@instagram.apagar.ok
+
+    com_trava { porta.update!(estado: 'retirada', publicada_em: nil, erro_codigo: nil, tentativas: 0) }
+  end
+
+  private
+
+  def chave_da_sugestao
+    "instagram_portas:sem_sugestao:#{inbox.id}"
+  end
+
+  def com_trava(&)
+    criar if porta.new_record?
+    porta.with_lock(&)
+  end
+
+  # Outra aba pode ter criado a linha primeiro.
+  def criar
+    porta.save!
+  rescue ActiveRecord::RecordNotUnique, ActiveRecord::RecordInvalid
+    @porta = Instagram::Porta.find_by!(inbox_id: inbox.id, tipo: TIPO)
+  end
+
+  def anotar(grupos)
+    textos = GRUPOS.textos(grupos)
+    case porta.estado
+    when 'rascunho', 'retirada' then anotar_sem_publicar(grupos, textos)
+    when 'publicada', 'mudou_fora' then anotar_publicada(grupos, textos)
+    end
+    porta.save! if porta.changed?
+  end
+
+  # O que já está lá é do dono: a tela mostra e pergunta.
+  def anotar_sem_publicar(grupos, textos)
+    porta.antes = grupos if porta.antes.nil?
+    return if textos.empty? || (porta.estado == 'retirada' && !assentou?)
+
+    porta.antes = grupos
+    porta.estado = 'rascunho'
+  end
+
+  def anotar_publicada(grupos, textos)
+    return porta.estado = 'publicada' if textos == porta.perguntas
+    return if porta.estado == 'publicada' && !assentou?
+    return porta.estado = 'retirada' if textos.empty?
+
+    porta.antes = grupos
+    porta.estado = 'mudou_fora'
+  end
+
+  def assentou?
+    porta.updated_at < ASSENTA.ago
+  end
+
+  def parada?
+    NA_FILA.include?(porta.estado) && porta.updated_at < PARADA.ago
+  end
+
+  # Uma tentativa só: a tela aberta de novo não abre outra série de esperas.
+  def retomar
+    Instagram::Portas::PublicarPerguntasJob.perform_later(porta.id, tentativa: Instagram::Portas::PublicarPerguntasJob::ESPERAS.size)
+  end
+end

@@ -522,6 +522,17 @@ describe Webhooks::InstagramEventsJob do
         expect(instagram_inbox.messages.last.content).to eq 'Buy Now'
       end
 
+      # #4012: a pergunta pronta que a pessoa tocou chega como a mensagem dela, e não é chegada de campanha.
+      it 'turns the tap on a ready question into a message with its text, with no campaign attached' do
+        postback_event = build(:instagram_postback_event).with_indifferent_access
+        postback_event[:entry][0][:messaging][0][:postback].merge!(title: 'Vocês entregam aqui?', payload: 'c2y-pergunta-1')
+
+        instagram_webhook.perform_now(postback_event[:entry])
+
+        expect(instagram_inbox.messages.sole).to have_attributes(content: 'Vocês entregam aqui?', message_type: 'incoming')
+        expect(instagram_inbox.conversations.sole.additional_attributes).not_to include('referral')
+      end
+
       # #3306: o botão do privado de um comentário. O que o toque faz está no toque_spec.
       it 'hands the tap on our own private reply button to its job, without creating an incoming message' do
         account.enable_features!('meta_ads_comentarios_ia')

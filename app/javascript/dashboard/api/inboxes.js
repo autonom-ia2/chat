@@ -126,6 +126,36 @@ class Inboxes extends CacheEnabledApiClient {
     return axios.get(`${this.url}/${inboxId}/conferencia_do_site`);
   }
 
+  // #4012: as perguntas prontas do Direct do Instagram. Todos devolvem o estado; `conferir` lê o Instagram antes.
+  perguntasDoInstagram(inboxId) {
+    return axios.get(`${this.url}/${inboxId}/instagram_perguntas`);
+  }
+
+  conferirPerguntasDoInstagram(inboxId) {
+    return axios.post(`${this.url}/${inboxId}/instagram_perguntas/conferir`);
+  }
+
+  // Com `outrasQueNao`, a IA escreve outras e devolve em `escritas`, sem guardar.
+  escreverPerguntasDoInstagram(inboxId, outrasQueNao = []) {
+    return axios.post(`${this.url}/${inboxId}/instagram_perguntas/escrever`, {
+      outras_que_nao: outrasQueNao,
+    });
+  }
+
+  publicarPerguntasDoInstagram(inboxId, perguntas) {
+    return axios.put(`${this.url}/${inboxId}/instagram_perguntas`, {
+      perguntas,
+    });
+  }
+
+  ficarComAsDoInstagram(inboxId) {
+    return axios.post(`${this.url}/${inboxId}/instagram_perguntas/ficar`);
+  }
+
+  tirarPerguntasDoInstagram(inboxId) {
+    return axios.delete(`${this.url}/${inboxId}/instagram_perguntas`);
+  }
+
   setCallRecording(inboxId, { recordingEnabled, transcriptionEnabled }) {
     return axios.post(`${this.url}/${inboxId}/set_call_recording`, {
       recording_enabled: recordingEnabled,

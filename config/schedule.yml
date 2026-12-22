@@ -242,6 +242,13 @@ instagram_refresh_tokens_job:
   class: 'Instagram::RefreshTokensJob'
   queue: scheduled_jobs
 
+# #4012: executed daily; checks if the ready-made Direct questions we published are still on Instagram and retries the ones
+# that did not go through. Only accounts with instagram_portas_de_entrada (fork job)
+instagram_portas_conferir_perguntas_job:
+  cron: '40 9 * * *'
+  class: 'Instagram::Portas::ConferirPerguntasJob'
+  queue: scheduled_jobs
+
 # executed every 5 minutes; re-polls SES for pending domain verifications.
 # feature flag checked inside the job.
 email_campaign_poll_pending_identities_job:
