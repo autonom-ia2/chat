@@ -4,7 +4,7 @@ import ApiClient from './ApiClient';
 // #2084/#2085 — "Este contato é" (interessado, parceiro do mercado, não é negócio, pessoa próxima):
 //   GET crm/contacts/:id/relacao -> { relacao, cardsAbertos, podeEditar }
 //     com a chave `agente_sabe_quem_fala` (#4009), também { marcadaEm, marcadaPor: { id, name } | null, perguntar }
-//   PUT crm/contacts/:id/relacao { relacao, arquivar_cards, desfazer } -> { relacao, cardsArquivados, cardsNaoArquivados, desfeito }
+//   PUT crm/contacts/:id/relacao { relacao, arquivar_cards, desfazer } -> { relacao, cardsArquivados, cardsNaoArquivados, desfeito, marcadaEm }
 class CrmContatoRelacaoAPI extends ApiClient {
   constructor() {
     super('crm/contacts', { accountScoped: true });

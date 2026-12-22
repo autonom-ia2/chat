@@ -548,4 +548,24 @@ describe('EscolhaDaRelacao: pessoa próxima', () => {
       'proxima'
     );
   });
+
+  it('a própria gravação não faz ler outra vez, nem quando o evento dela chega', async () => {
+    CrmContatoRelacaoAPI.show.mockResolvedValueOnce(lido());
+    CrmContatoRelacaoAPI.show.mockResolvedValue(proxima());
+    CrmContatoRelacaoAPI.update.mockResolvedValueOnce({
+      data: { relacao: 'proxima', marcadaEm: EM },
+    });
+    const wrapper = montar({}, LIGADA);
+    vi.spyOn(loja.store, 'dispatch').mockImplementation((_acao, contato) => {
+      loja.dados.contatos = { 9: contato };
+    });
+    await flushPromises();
+    await escolher(wrapper, 'proxima');
+    loja.dados.contatos = {
+      9: { id: 9, relacao: 'proxima', relacao_marcada_em: EM },
+    };
+    await flushPromises();
+
+    expect(CrmContatoRelacaoAPI.show).toHaveBeenCalledTimes(2);
+  });
 });

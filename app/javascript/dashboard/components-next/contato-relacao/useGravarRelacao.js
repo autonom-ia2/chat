@@ -21,10 +21,7 @@ export function useGravarRelacao(origem) {
       store.dispatch('contacts/updateContact', {
         ...contato,
         relacao: resposta.relacao,
-        // Desfeito: ninguém marcou este contato.
-        relacao_marcada_em: resposta.desfeito
-          ? null
-          : contato.relacao_marcada_em,
+        relacao_marcada_em: resposta.marcadaEm,
       });
     }
     emitter.emit(RELACAO_MUDOU, { contactId, origem });

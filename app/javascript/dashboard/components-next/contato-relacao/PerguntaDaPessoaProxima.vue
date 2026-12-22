@@ -48,6 +48,13 @@ const raiz = ref(null);
 const LARGURA_DE_UMA_LINHA = 720;
 const { width } = useElementSize(raiz);
 const larga = computed(() => width.value >= LARGURA_DE_UMA_LINHA);
+// Computador pequeno com o painel aberto: os dois botões lado a lado cortariam o texto.
+const LARGURA_DE_DOIS_BOTOES = 240;
+const empilhada = computed(() => width.value < LARGURA_DE_DOIS_BOTOES);
+const larguraDaResposta = computed(() => {
+  if (larga.value) return 'min-w-36';
+  return empilhada.value ? 'w-full' : 'flex-1 !px-1.5';
+});
 const contato = computed(() => contatoPorId.value(props.contactId));
 const nome = computed(() => primeiroNomeDoContato(contato.value));
 const marca = computed(() => marcaDoContato(contato.value));
@@ -264,11 +271,11 @@ const respostas = computed(() => [
         :class="falhou ? 'i-lucide-circle-alert' : 'i-lucide-check'"
       />
     </span>
-    <div
-      class="min-w-0 flex-1"
-      :class="[perguntando && !larga && 'basis-full', !larga && 'pe-9']"
-    >
-      <p class="m-0 text-balance text-base font-semibold leading-6">
+    <div class="min-w-0 flex-1" :class="perguntando && !larga && 'basis-full'">
+      <p
+        class="m-0 text-balance text-base font-semibold leading-6"
+        :class="!larga && 'pe-9'"
+      >
         {{ titulo }}
       </p>
       <p
@@ -302,7 +309,7 @@ const respostas = computed(() => [
     <div
       v-if="perguntando"
       class="flex gap-2"
-      :class="larga ? 'shrink-0' : 'w-full max-w-sm'"
+      :class="[larga ? 'shrink-0' : 'w-full max-w-sm', empilhada && 'flex-col']"
     >
       <Button
         v-for="resposta in respostas"
@@ -313,7 +320,7 @@ const respostas = computed(() => [
         :data-resposta="resposta.id"
         class="!min-h-11 !rounded-xl"
         :class="[
-          larga ? 'min-w-36' : 'flex-auto',
+          larguraDaResposta,
           salvando === resposta.id && 'disabled:!opacity-100',
         ]"
         :label="
