@@ -50,7 +50,7 @@ class Autonomia::Agents::Operate::StoryPeloLink < SimpleDelegator
       next attachment unless pelo_link?(attachment)
       next if (vagas -= 1).negative?
 
-      baixar(attachment, prazo: ate - agora, videos: videos)&.tap { |story| abertos << story }
+      ler(attachment, prazo: ate - agora, videos: videos)&.tap { |story| abertos << story }
     end
     yield lista
   ensure
@@ -72,8 +72,16 @@ class Autonomia::Agents::Operate::StoryPeloLink < SimpleDelegator
     story&.fechar
   end
 
-  def self.baixar(attachment, **)
-    baixar!(attachment, **)
+  # O vídeo já ouvido num turno anterior: a fala está no anexo, e o link pode ter vencido. O arquivo temporário leva a própria fala,
+  # para o checksum ser o deste conteúdo; quem lê usa a fala guardada e não abre o arquivo.
+  def self.com_fala_guardada(attachment)
+    fala = attachment.meta.to_h['transcribed_text'].to_s
+    new(attachment, copiar(StringIO.new(fala)), 'video/mp4') if fala.present?
+  end
+  private_class_method :com_fala_guardada
+
+  def self.ler(attachment, prazo:, videos:)
+    (videos && com_fala_guardada(attachment)) || baixar!(attachment, prazo: prazo, videos: videos)
   rescue Falha
     nil
   rescue StandardError => e
@@ -81,7 +89,7 @@ class Autonomia::Agents::Operate::StoryPeloLink < SimpleDelegator
     Rails.logger.warn("[autonomia][story] nao_abriu attachment=#{attachment.id} motivo=#{e.class}")
     nil
   end
-  private_class_method :baixar
+  private_class_method :ler
 
   def self.baixar!(attachment, prazo:, videos:)
     raise Falha.new('prazo', passageira: true) unless prazo.positive?

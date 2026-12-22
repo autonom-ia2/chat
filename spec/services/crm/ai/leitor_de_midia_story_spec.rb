@@ -38,6 +38,13 @@ RSpec.describe Crm::Ai::LeitorDeMidia do
     expect(Crm::Ai::TextoDaMidia.lido(mencao)).to eq('[story em que marcou a conta]: uma sacola da loja')
   end
 
+  it 'no eco do story da conta, o texto diz que foi a conta que marcou o cliente' do
+    mensagem.update!(message_type: :outgoing)
+    mencao.update!(meta: { 'ai_caption' => 'uma sacola da loja' })
+
+    expect(Crm::Ai::TextoDaMidia.fragmento(mencao.reload)).to eq('[story da conta em que marcou o cliente]: uma sacola da loja')
+  end
+
   # A conta sem a flag do leitor descreve a foto na avaliação do card (Crm::Ai::MediaEnricher).
   it 'sem a flag do leitor, a avaliação do card descreve a foto pelo link', :aggregate_failures do
     account.disable_features!(described_class::FLAG)

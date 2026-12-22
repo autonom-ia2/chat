@@ -100,6 +100,16 @@ RSpec.describe Autonomia::Agents::Operate::MessageMedia do
       expect_nada_guardado
     end
 
+    it 'a fala já ouvida continua valendo depois que o link vence', :aggregate_failures do
+      mencao
+      extrair
+      stub_request(:get, link).to_return(status: 404)
+
+      expect(extrair.documents.sole).to include(name: 'story.mp4', text: include('olha que lindo ficou'))
+      expect(transcricoes).to have_received(:transcribe).once
+      expect_nada_guardado
+    end
+
     it 'na ligação (`videos: false`) o vídeo não é lido', :aggregate_failures do
       mencao
 
