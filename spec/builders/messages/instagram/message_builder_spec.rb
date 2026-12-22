@@ -370,6 +370,18 @@ describe Messages::Instagram::MessageBuilder do
       expect(a_request(:get, 'https://www.example.com/test.jpeg')).not_to have_been_made
     end
 
+    # #4011: quem recebe o webhook da conta tem o texto e o link da Meta, com o tipo do story.
+    it 'sends the story mention to webhooks with its type, text and Meta URL' do
+      messaging = story_mention_params[:entry][0][:messaging][0]
+      create_instagram_contact_for_sender(messaging['sender']['id'], instagram_inbox)
+      described_class.new(messaging, instagram_inbox).perform
+
+      payload = instagram_inbox.messages.sole.webhook_data
+
+      expect(payload[:content]).to include('instagram_user')
+      expect(payload[:attachments].sole).to include(file_type: 'story_mention', data_url: 'https://www.example.com/test.jpeg')
+    end
+
     # #4011: a menção não some por causa de uma falha da Meta. Fica com o link, a marca de story e um texto.
     [
       ['a Meta não responde', ->(pedido) { pedido.to_timeout }],

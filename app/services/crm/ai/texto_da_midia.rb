@@ -13,6 +13,7 @@ module Crm::Ai::TextoDaMidia
     case attachment.file_type.to_s
     when 'audio' then audio(meta)
     when 'image' then imagem(meta)
+    when 'story_mention' then story(meta)
     when 'video' then '[vídeo recebido]'
     when 'file' then pdf ? documento(attachment, meta) : '[documento recebido]'
     end
@@ -36,6 +37,9 @@ module Crm::Ai::TextoDaMidia
     texto = meta['ai_caption'].to_s.strip
     texto.present? ? "[imagem]: #{texto.truncate(Crm::Ai::Config::CAPTION_MAX_CHARS)}" : '[imagem recebida]'
   end
+
+  # A menção num story (#4011) pode ser foto ou vídeo: só a foto tem descrição.
+  def self.story(meta) = meta['ai_caption'].to_s.strip.present? ? imagem(meta) : '[story recebido]'
 
   def self.documento(attachment, meta)
     texto = meta['ai_text'].to_s.strip

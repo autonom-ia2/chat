@@ -57,7 +57,7 @@ module Crm
         case attachment.file_type.to_s
         when 'audio'
           meta['transcribed_text'].to_s.blank? && !meta['crm_ai_audio_done']
-        when 'image'
+        when 'image', 'story_mention'
           meta['ai_caption'].to_s.blank? && !meta['crm_ai_image_done']
         else
           false
@@ -69,7 +69,7 @@ module Crm
 
         case attachment.file_type.to_s
         when 'audio' then transcribe(attachment, credential)
-        when 'image' then caption(attachment, credential)
+        when 'image', 'story_mention' then caption(attachment, credential)
         end
       end
 
@@ -86,7 +86,8 @@ module Crm
           credential: credential,
           feature: 'midia', account: @card.account, pipeline: @card.pipeline
         )
-        text = VisionCaptioner.new(client: client).caption(attachment)
+        # #4011: a menção num story é lida pelo link; os outros anexos passam como vieram.
+        text = ::Autonomia::Agents::Operate::StoryPeloLink.abrir!(attachment) { |foto| VisionCaptioner.new(client: client).caption(foto) }
         store(attachment, 'ai_caption', text, done_key: 'crm_ai_image_done')
       rescue StandardError => e
         Rails.logger.warn("[CRM AI] caption failed attachment=#{attachment.id}: #{e.message}")
