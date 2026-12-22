@@ -38,6 +38,11 @@ watch(
     if (recusou) window.getSelection().selectAllChildren(endereco.value);
   }
 );
+// A tela mostra o endereço curto; quem copia à mão leva o link inteiro, com o código que traz a mensagem.
+const copiarAMao = evento => {
+  evento.clipboardData?.setData('text/plain', props.link.url);
+  emit('baixou');
+};
 defineExpose({
   focar: () => titulo.value?.focus(),
   pendente: () => Boolean(mensagem.value?.pendente),
@@ -114,7 +119,7 @@ defineExpose({
                   naoCopiou,
               }"
               data-endereco
-              @copy="emit('baixou')"
+              @copy.prevent="copiarAMao"
             >
               <template v-if="naoCopiou">{{ link.url }}</template>
               <EnderecoDoDireto v-else :endereco="link.endereco" />

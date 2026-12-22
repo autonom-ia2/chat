@@ -107,10 +107,11 @@ module Instagram::Portas::Chegada
   end
 
   # Um dia a contar do clique, e não da entrega. O valor: o id da porta e a hora do clique. A Meta não garante a ordem: o que
-  # chega atrasado não troca o mais novo, e a resposta é nil.
+  # chega atrasado não troca o mais novo, e o entregue duas vezes não volta a valer depois de gasto: a resposta é nil.
   def guardar_clique(inbox_id, pessoa, hora, porta_id)
     chave = chave(inbox_id, pessoa)
-    return if Redis::Alfred.get(chave).to_s.split(':').last.to_i > hora.to_i
+    porta_guardada, guardada_em = Redis::Alfred.get(chave).to_s.split(':').map(&:to_i)
+    return if guardada_em && (guardada_em > hora.to_i || (guardada_em == hora.to_i && porta_guardada == SEM_PORTA))
 
     resta = CLIQUE_VALE - (Time.current - hora)
     Redis::Alfred.setex(chave, "#{porta_id}:#{hora.to_i}", resta.ceil.clamp(1, CLIQUE_VALE.to_i))
@@ -123,18 +124,18 @@ module Instagram::Portas::Chegada
   end
 
   # O id da porta clicada antes desta mensagem. Um clique vale uma mensagem, e só sai daqui com ela gravada: a que falhou volta
-  # e ainda o encontra. A mensagem de antes do clique, entregue atrasada, não o gasta. Sem Redis, segue sem a marca.
+  # e ainda o encontra. Gasto, fica a hora, para um clique mais velho entregue depois não valer. A mensagem de antes do clique,
+  # entregue atrasada, não o gasta. Sem Redis, segue sem a marca.
   def clique_guardado(inbox_id, messaging)
-    chave = chave(inbox_id, messaging.dig(:sender, :id))
-    guardado = Redis::Alfred.get(chave)
-    return if guardado.blank?
+    pessoa = messaging.dig(:sender, :id)
+    porta_id, clicado_em = Redis::Alfred.get(chave(inbox_id, pessoa)).to_s.split(':').map(&:to_i)
+    return if porta_id.nil? || porta_id == SEM_PORTA
 
-    porta_id, clicado_em = guardado.split(':').map(&:to_i)
     escrita_em = Crm::MetaAds::MessagingReferral::Click.time(messaging[:timestamp])
     return if escrita_em && escrita_em.to_i < clicado_em
 
-    ActiveRecord.after_all_transactions_commit { Redis::Alfred.delete_if_equals(chave, guardado) }
-    porta_id unless porta_id == SEM_PORTA
+    ActiveRecord.after_all_transactions_commit { guardar_clique(inbox_id, pessoa, Time.zone.at(clicado_em), SEM_PORTA) }
+    porta_id
   end
 
   def chave(inbox_id, pessoa)

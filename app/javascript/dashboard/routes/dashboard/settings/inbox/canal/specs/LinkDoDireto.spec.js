@@ -150,6 +150,23 @@ describe('Seu link do Direct', () => {
     expect(wrapper.find('[data-copiar]').text()).toBe('Copiar');
   });
 
+  it('copying the address by hand takes the whole link, with the code', async () => {
+    const wrapper = await montar({
+      dados: link({ antigo: 'ig.me/m/lojaantiga' }),
+    });
+    const setData = vi.fn();
+    await wrapper
+      .find('[data-endereco]')
+      .trigger('copy', { clipboardData: { setData } });
+    await wrapper
+      .find('[data-novo]')
+      .trigger('copy', { clipboardData: { setData } });
+    expect(setData.mock.calls).toEqual([
+      ['text/plain', URL_DO_LINK],
+      ['text/plain', URL_DO_LINK],
+    ]);
+  });
+
   it('when the browser refuses to copy, shows the whole link to select', async () => {
     copyTextToClipboard.mockRejectedValue(new Error('negado'));
     const wrapper = await montar();

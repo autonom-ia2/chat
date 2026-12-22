@@ -30,6 +30,12 @@ watch(
   }
 );
 
+// A tela mostra o endereço curto; quem copia à mão leva o link inteiro, com o código que traz a mensagem.
+const copiarAMao = evento => {
+  evento.clipboardData?.setData('text/plain', props.link.url);
+  emit('baixou');
+};
+
 const esperando = ref(false);
 const jaTroquei = async () => {
   esperando.value = true;
@@ -55,18 +61,18 @@ const jaTroquei = async () => {
       <dd class="m-0 [overflow-wrap:anywhere]" data-antigo>
         <s>{{ link.antigo }}</s>
       </dd>
-      <dt class="font-normal text-n-slate-11">
+      <dt class="font-normal text-n-slate-11" :class="{ 'py-2.5': naoCopiou }">
         {{ $t('INSTAGRAM_PORTAS.LINK.MUDOU.NOVO') }}
       </dt>
       <dd
         ref="endereco"
         class="m-0 font-semibold [overflow-wrap:anywhere]"
         :class="{
-          'select-all selection:bg-n-blue-5 selection:text-n-slate-12':
+          'min-h-11 py-2.5 select-all selection:bg-n-blue-5 selection:text-n-slate-12':
             naoCopiou,
         }"
         data-novo
-        @copy="emit('baixou')"
+        @copy.prevent="copiarAMao"
       >
         <template v-if="naoCopiou">{{ link.url }}</template>
         <EnderecoDoDireto v-else :endereco="link.endereco" />

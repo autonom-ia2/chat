@@ -69,6 +69,21 @@ RSpec.describe Instagram::Portas::Chegada do
       expect(described_class.marca_da_mensagem(inbox, mensagem)).to eq({})
     end
 
+    it 'depois de gasto, nem o mesmo clique entregue de novo nem um mais velho voltam a valer', :aggregate_failures do
+      mensagem = evento(message: { mid: 'm1', text: 'Oi' }).except(:referral)
+      clique = evento.merge(timestamp: 10.minutes.ago.to_i)
+      described_class.do_evento(clique)
+      expect(described_class.marca_da_mensagem(inbox, mensagem)).to eq(marca)
+
+      [clique, evento.merge(timestamp: 1.hour.ago.to_i)].each do |atrasado|
+        expect { described_class.do_evento(atrasado) }.not_to have_enqueued_job(job)
+      end
+      expect(described_class.marca_da_mensagem(inbox, mensagem)).to eq({})
+
+      described_class.do_evento(evento)
+      expect(described_class.marca_da_mensagem(inbox, mensagem)).to eq(marca)
+    end
+
     it 'a mensagem de antes do clique, entregue atrasada, não gasta o clique', :aggregate_failures do
       described_class.do_evento(evento.merge(timestamp: 10.minutes.ago.to_i))
       mensagem = evento(message: { mid: 'm1', text: 'Oi' }).except(:referral)
