@@ -80,6 +80,7 @@ defineExpose({ pendente, salvarPendente: gravar });
         v-model="rascunho"
         rows="3"
         :maxlength="LIMITE"
+        :readonly="salvando"
         :aria-label="$t('INSTAGRAM_PORTAS.LINK.CAMPO')"
         aria-describedby="mensagem-do-link-conta"
         class="block w-full h-auto min-h-24 px-3.5 py-3 m-0 text-base leading-6 border-0 resize-none rounded-xl bg-n-solid-1 text-n-slate-12 ring-1 ring-inset ring-n-slate-7 [field-sizing:content] focus:outline-none dark:focus:outline-none focus-visible:ring-2 focus-visible:ring-n-blue-11"

@@ -12,12 +12,15 @@ module Instagram::Portas::Chegada
 
   module_function
 
-  # Do evento solto. Um erro aqui não pode parar os outros eventos do lote.
+  # Do evento solto. O clique fica guardado já: a mensagem da pessoa pode vir no mesmo lote, antes do job. Um erro aqui não
+  # pode parar os outros eventos do lote.
   def do_evento(messaging)
     porta = porta_do_codigo(codigo(messaging))
     return if porta.nil? || porta.inbox.channel.instagram_id != messaging.dig(:recipient, :id).to_s
 
-    Instagram::Portas::AbriuOLinkJob.perform_later(porta.id, messaging.dig(:sender, :id).to_s)
+    pessoa = messaging.dig(:sender, :id).to_s
+    guardar_clique(porta.inbox_id, pessoa)
+    Instagram::Portas::AbriuOLinkJob.perform_later(porta.id, pessoa)
   rescue StandardError => e
     ChatwootExceptionTracker.new(e).capture_exception
   end
@@ -25,7 +28,6 @@ module Instagram::Portas::Chegada
   # Quem abriu o link com a conversa ainda aberta recebe já. Conversa encerrada ou pessoa que a caixa não conhece: vale na
   # próxima mensagem, que é onde a conversa continua.
   def abriu!(porta, pessoa)
-    guardar_clique(porta.inbox_id, pessoa)
     conversation = conversa_aberta(porta.inbox, pessoa)
     return if conversation.nil?
 
@@ -34,25 +36,37 @@ module Instagram::Portas::Chegada
     Instagram::Portas::BoasVindas.new(porta, conversation).mandar!
   end
 
-  # Os atributos com que a mensagem recebida nasce: a marca da porta, ou nada. Um erro aqui não pode perder a mensagem.
+  # Os atributos com que a mensagem recebida nasce: a marca da porta, ou nada. O que a mensagem diz vale mais que o clique
+  # guardado: quem abriu o link e só escreveu depois, por um anúncio, veio pelo anúncio. Um erro aqui não pode perder a mensagem.
   def marca_da_mensagem(inbox, messaging)
     return {} unless inbox.instagram_direct? && Instagram::Portas::Perguntas.ligada?(inbox.account)
 
     porta = Instagram::Porta.find_by(inbox_id: inbox.id, tipo: Instagram::Portas::Link::TIPO)
     return {} if porta.nil?
 
-    clicou = clique_guardado?(inbox.id, messaging.dig(:sender, :id))
-    clicou || codigo(messaging) == porta.codigo ? { MARCA => porta.id } : {}
+    veio_pelo_link?(porta, messaging) ? { MARCA => porta.id } : {}
   rescue StandardError => e
     ChatwootExceptionTracker.new(e, account: inbox.account).capture_exception
     {}
   end
 
+  # O clique é lido sempre: um vale uma mensagem.
+  def veio_pelo_link?(porta, messaging)
+    clicou = clique_guardado?(porta.inbox_id, messaging.dig(:sender, :id))
+    codigo(messaging) == porta.codigo || (clicou && !de_anuncio?(messaging))
+  end
+
   # O nosso código, venha de onde vier; nil quando não há.
   def codigo(messaging)
-    [messaging[:referral], messaging.dig(:message, :referral), messaging.dig(:postback, :referral)]
-      .filter_map { |referral| referral[:ref] if referral.is_a?(Hash) }
-      .find { |ref| ref.to_s.start_with?(Instagram::Porta::PREFIXO_DO_CODIGO) }
+    referrals(messaging).pluck(:ref).find { |ref| ref.to_s.start_with?(Instagram::Porta::PREFIXO_DO_CODIGO) }
+  end
+
+  def de_anuncio?(messaging)
+    referrals(messaging).any? { |referral| Crm::MetaAds::MessagingReferral.ad?(referral) }
+  end
+
+  def referrals(messaging)
+    [messaging[:referral], messaging.dig(:message, :referral), messaging.dig(:postback, :referral)].grep(Hash).map(&:with_indifferent_access)
   end
 
   def porta_do_codigo(codigo)

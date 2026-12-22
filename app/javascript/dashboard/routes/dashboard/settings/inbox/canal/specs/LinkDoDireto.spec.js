@@ -209,10 +209,16 @@ describe('Seu link do Direct', () => {
     expect(existe(wrapper, '[data-mensagem-nao-salvou]')).toBe(true);
     expect(campo.element.value).toBe('Bem-vindo!');
 
-    InboxesAPI.salvarMensagemDoLink.mockResolvedValue({
-      data: link({ mensagem: 'Bem-vindo!' }),
-    });
+    let responder;
+    InboxesAPI.salvarMensagemDoLink.mockReturnValue(
+      new Promise(resolve => {
+        responder = resolve;
+      })
+    );
     await wrapper.find('[data-mudando-mensagem]').trigger('submit');
+    // Enquanto salva, o que a pessoa digitasse se perderia.
+    expect(campo.attributes('readonly')).toBeDefined();
+    responder({ data: link({ mensagem: 'Bem-vindo!' }) });
     await flushPromises();
     expect(InboxesAPI.salvarMensagemDoLink).toHaveBeenLastCalledWith(
       9,

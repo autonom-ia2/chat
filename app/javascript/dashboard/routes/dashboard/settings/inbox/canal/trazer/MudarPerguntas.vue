@@ -163,6 +163,7 @@ defineExpose({ pendente, salvarPendente });
         <textarea
           rows="1"
           :value="campo"
+          :readonly="salvando"
           :aria-label="
             $t('INSTAGRAM_PORTAS.PERGUNTAS.MUDANDO.CAMPO', { n: indice + 1 })
           "

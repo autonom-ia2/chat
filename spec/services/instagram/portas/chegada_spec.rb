@@ -26,6 +26,21 @@ RSpec.describe Instagram::Portas::Chegada do
       expect { described_class.do_evento(evento) }.to have_enqueued_job(job).with(porta.id, pessoa).once
     end
 
+    it 'a mensagem que vem logo atrás, antes do job, já nasce marcada, e um clique vale uma mensagem', :aggregate_failures do
+      mensagem = evento(message: { mid: 'm1', text: 'Oi' }).except(:referral)
+      described_class.do_evento(evento)
+
+      expect(described_class.marca_da_mensagem(inbox, mensagem)).to eq(marca)
+      expect(described_class.marca_da_mensagem(inbox, mensagem)).to eq({})
+    end
+
+    it 'quem abriu o link e depois escreveu por um anúncio veio pelo anúncio' do
+      described_class.do_evento(evento)
+      mensagem = evento(message: { mid: 'm1', referral: { source: 'ADS', ad_id: '120200000000000001' } }).except(:referral)
+
+      expect(described_class.marca_da_mensagem(inbox, mensagem)).to eq({})
+    end
+
     it 'código de outra ferramenta, anúncio, outro Instagram ou flag desligada: nada', :aggregate_failures do
       [evento(ref: 'promo'), evento(ref: 'c2y-nao-existe'), evento(ref: nil), evento(para: 'outro-instagram'),
        evento(referral: { source: 'ADS', ad_id: '120200000000000001' })].each do |messaging|
@@ -51,10 +66,6 @@ RSpec.describe Instagram::Portas::Chegada do
       described_class.abriu!(porta, 'pessoa-nova')
 
       expect(boas_vindas).to be_empty
-      expect(described_class.marca_da_mensagem(inbox, evento.except(:referral))).to eq(marca)
-      # Um clique vale uma mensagem.
-      expect(described_class.marca_da_mensagem(inbox, evento.except(:referral))).to eq({})
-      expect(described_class.marca_da_mensagem(inbox, evento(sender: { id: 'pessoa-nova' }).except(:referral))).to eq(marca)
     end
   end
 
