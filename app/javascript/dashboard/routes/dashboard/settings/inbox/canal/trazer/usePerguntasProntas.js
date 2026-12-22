@@ -116,8 +116,8 @@ export function usePerguntasProntas({ caixaId, podeMudar, caiu }) {
   const publicar = perguntas =>
     escrever(id => InboxesAPI.publicarPerguntasDoInstagram(id, perguntas));
   const ficar = () => escrever(id => InboxesAPI.ficarComAsDoInstagram(id));
-  // 'saiu' | 'continuam' | 'nao_sabemos'. A resposta do nosso servidor pode se perder com as perguntas já fora: o que ele
-  // guardou diz.
+  // 'saiu' | 'continuam' | 'nao_sabemos' | 'entrar'. A resposta do nosso servidor pode se perder com as perguntas já fora:
+  // o que ele guardou diz.
   const tirar = async () => {
     const este = novoPedido();
     let resultado = 'saiu';
@@ -127,7 +127,9 @@ export function usePerguntasProntas({ caixaId, podeMudar, caiu }) {
     } catch (erro) {
       resultado = erro.response?.data?.error || 'nao_sabemos';
     }
-    if (resultado === 'saiu' || resultado === 'continuam') return resultado;
+    // A tela troca para o aviso de entrar de novo, que é o que resolve.
+    if (resultado === 'entrar' && vale(este)) leitura.value = 'entrar';
+    if (['saiu', 'continuam', 'entrar'].includes(resultado)) return resultado;
     try {
       const { data } = await InboxesAPI.perguntasDoInstagram(caixaId());
       if (data.estado !== 'retirada') return 'nao_sabemos';

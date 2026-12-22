@@ -224,6 +224,7 @@ const usarConjunto = chave =>
 // Só dizemos que elas continuam lá quando vimos.
 const FALHA_DE_TIRAR = {
   saiu: '',
+  entrar: '',
   continuam: 'TIRANDO.CONTINUAM',
   nao_sabemos: 'TIRANDO.SEM_SABER',
 };

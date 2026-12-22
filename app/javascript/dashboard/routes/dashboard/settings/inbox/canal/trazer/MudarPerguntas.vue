@@ -114,7 +114,10 @@ const escrever = async () => {
   if (este !== pedido) return;
   pararDeEscrever();
   if (!outras.length) {
-    if (!perguntas.value.length) trocar(naTela);
+    if (!perguntas.value.length) {
+      trocar(naTela);
+      rotuloDaTela.value = t(`${M}.AS_DE_ANTES`);
+    }
     naoEscreveu.value = true;
     return;
   }

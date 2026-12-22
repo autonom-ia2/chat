@@ -8,7 +8,7 @@
 # PUT    inboxes/:inbox_id/instagram_perguntas            perguntas[] → guarda e põe no Instagram pelo job
 # POST   inboxes/:inbox_id/instagram_perguntas/ficar      → fica com as que já estão no Instagram, sem escrever lá
 # DELETE inboxes/:inbox_id/instagram_perguntas            → tira do Instagram; elas continuam guardadas aqui. 422 com `error`:
-#        'continuam' (vimos que ainda estão lá) ou 'nao_sabemos' (o Instagram não confirmou)
+#        'continuam' (vimos que ainda estão lá), 'nao_sabemos' (o Instagram não confirmou) ou 'entrar' (o login caiu)
 #
 # Ver: quem vê a tela do canal. Mudar: `inbox_manage`. Só com a flag da conta e em caixa do Instagram; fora disso, 404.
 class Api::V1::Accounts::Inboxes::InstagramPerguntasController < Api::V1::Accounts::BaseController

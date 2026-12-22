@@ -567,6 +567,21 @@ describe('TrazerConversas', () => {
     expect(wrapper.find('[data-saiu]').exists()).toBe(true);
   });
 
+  it('when the login fell, leads to signing in instead of trying again for nothing', async () => {
+    const { wrapper } = await montar({
+      dados: estado({ estado: 'publicada', no_instagram: DELA }),
+    });
+    InboxesAPI.tirarPerguntasDoInstagram.mockRejectedValue(
+      Object.assign(new Error('422'), {
+        response: { status: 422, data: { error: 'entrar' } },
+      })
+    );
+    await tocar(wrapper, '[data-confirmar-tirar]');
+    expect(wrapper.find('[data-falha]').exists()).toBe(false);
+    expect(telaAtual(wrapper)).toBe('caiu');
+    expect(InboxesAPI.perguntasDoInstagram).not.toHaveBeenCalled();
+  });
+
   it('with the login down, only reads what we keep and asks for the channel again', async () => {
     responde(
       'perguntasDoInstagram',
