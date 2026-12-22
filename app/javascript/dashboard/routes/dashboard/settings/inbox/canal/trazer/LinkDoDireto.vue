@@ -72,18 +72,20 @@ defineExpose({
     <template v-else>
       <div class="flex flex-col gap-5 sm:flex-row sm:items-start sm:gap-6">
         <div class="flex flex-col flex-1 min-w-0 gap-3">
+          <!-- O endereço que não cabe ao lado do botão fica com a linha inteira, em vez de quebrar no meio do nome. -->
           <div
-            class="flex flex-col gap-2 p-2 rounded-xl ring-1 ring-inset ring-n-slate-7 xl:flex-row xl:items-center"
+            class="flex flex-wrap items-center gap-2 p-2 rounded-xl ring-1 ring-inset ring-n-slate-7"
           >
             <span
-              class="flex-1 min-w-0 px-2 py-1.5 text-base font-medium text-n-slate-12 [overflow-wrap:anywhere]"
+              class="max-w-full px-2 py-1.5 text-base grow-[999] font-medium text-n-slate-12 [overflow-wrap:anywhere]"
               :class="{ 'select-all': naoCopiou }"
               data-endereco
             >
               {{ naoCopiou ? link.url : link.endereco }}
             </span>
             <BotaoDaJornada
-              :secundario="!daVez"
+              class="grow"
+              :secundario="!daVez || rascunho !== null"
               :icone="copiado ? 'i-lucide-check' : 'i-lucide-copy'"
               :rotulo="
                 copiado
