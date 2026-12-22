@@ -138,17 +138,47 @@ describe('quem pediu o material a um cuidado que só responde no comentário (#4
     );
   });
 
-  it('abrir a lista mostra quem pediu, mesmo com muitos outros na frente', async () => {
-    const outros = [...Array(6)].map((_, i) =>
-      pediu(`r${i}`, { kind: 'complaint', can_turn_on_private: false })
-    );
-    const wrapper = montar([...outros, pediu('1'), pediu('2')]);
+  it('abrir a lista mostra quem pediu sem esconder a reclamação, e o botão conta só quem falta', async () => {
+    const reclamou = pediu('r', {
+      kind: 'complaint',
+      can_turn_on_private: false,
+    });
+    const wrapper = montar([
+      ...[...Array(12)].map((_, i) => pediu(`${i}`)),
+      reclamou,
+    ]);
     const motivos = () =>
       linhas(wrapper).map(linha => linha.attributes('data-ia-to-see-row'));
 
-    expect(motivos()).not.toContain('material');
+    expect(motivos()).toEqual(['complaint']);
     await wrapper.find('[data-ia-material-see]').trigger('click');
-    expect(motivos().slice(0, 2)).toEqual(['material', 'material']);
+    expect(motivos()).toEqual(['complaint', ...Array(5).fill('material')]);
+    expect(wrapper.find('[data-ia-more]').text()).toContain('7 pessoas');
+    await wrapper.find('[data-ia-more]').trigger('click');
+    expect(linhas(wrapper)).toHaveLength(13);
+  });
+
+  it('o botão de que o bloco fala aparece com muitos outros na frente, e o cartão fica no lugar depois do toque', async () => {
+    const outros = [...Array(6)].map((_, i) =>
+      pediu(`r${i}`, { kind: 'complaint', can_turn_on_private: false })
+    );
+    const chamar = {
+      kind: 'material_pending',
+      can_send_private: true,
+      can_turn_on_private: false,
+    };
+    const wrapper = montar(
+      [...outros, pediu('1', chamar), pediu('2', chamar)],
+      {
+        data: { modes: ['comment', 'private'] },
+      }
+    );
+
+    expect(wrapper.findAll('[data-ia-send-private]')).toHaveLength(2);
+    expect(wrapper.find('[data-ia-more]').text()).toContain('1 pessoa');
+
+    await wrapper.setProps({ privados: { 1: { fase: 'na_fila' } } });
+    expect(linhas(wrapper).at(-2).text()).toContain('Mandando para');
   });
 
   it.each([

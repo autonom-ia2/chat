@@ -417,19 +417,21 @@ const peloDeTodos = item => paraTodos.value && recusados.value.includes(item);
 const recolhido = item =>
   (peloDeTodos(item) && !vendoTodos.value) ||
   (noBloco(item) && blocoDoMaterial.value.junta && !vendoOMaterial.value);
-// Quem o botão "Ver as N pessoas" abriu vem primeiro: a lista começa curta, e elas não podem ficar no resto.
-const doGrupo = group => {
-  if (group.key !== 'waiting') return group.items;
+// Quem está no bloco do material vem abaixo do que já estava à vista, e cada parte começa curta por si: abrir a lista não esconde uma
+// reclamação, e os cartões de que o bloco fala não ficam no resto. Quem acabou de ser chamado sai do bloco, mas não muda de lugar.
+const noFimDaLista = item => noBloco(item) || item.kind === 'material_pending';
+const partes = group => {
+  if (group.key !== 'waiting') return [group.items];
   const aVista = group.items.filter(item => !recolhido(item));
-  if (!blocoDoMaterial.value?.junta || !vendoOMaterial.value) return aVista;
   return [
-    ...queremOMaterial.value,
-    ...aVista.filter(item => !queremOMaterial.value.includes(item)),
+    aVista.filter(item => !noFimDaLista(item)),
+    aVista.filter(noFimDaLista),
   ];
 };
+const doGrupo = group => partes(group).flat();
 const daLista = group =>
   group.key === 'waiting' && !vendoOResto.value
-    ? doGrupo(group).slice(0, PRIMEIROS)
+    ? partes(group).flatMap(parte => parte.slice(0, PRIMEIROS))
     : doGrupo(group);
 const oResto = group => doGrupo(group).length - daLista(group).length;
 // A rede deste cuidado, para o aviso dizer quem limita ou recusou. O anúncio no Facebook é lido pelos Anúncios da Meta: quem volta é
