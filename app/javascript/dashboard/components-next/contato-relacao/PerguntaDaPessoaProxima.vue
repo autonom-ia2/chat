@@ -192,7 +192,11 @@ const conferir = () => {
     if (respondido()) conferirPergunta();
   } else if (estado.value) conferirResposta();
 };
-watch(marca, conferir);
+watch(marca, (_nova, antes) => {
+  // Outra pessoa respondeu e desfez: ninguém respondeu ainda, e a pergunta pode voltar.
+  if (!estado.value && antes && !respondido()) lerSePuder();
+  else conferir();
+});
 watch(salvando, agora => {
   if (agora || !mudouAoSalvar) return;
   mudouAoSalvar = false;

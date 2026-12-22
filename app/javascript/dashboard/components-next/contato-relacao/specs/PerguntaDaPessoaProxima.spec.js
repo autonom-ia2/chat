@@ -588,4 +588,31 @@ describe('PerguntaDaPessoaProxima', () => {
     expect(faixa(w).attributes('data-estado')).toBe('pergunta');
     expect(w.find('[data-erro]').exists()).toBe(false);
   });
+
+  it('outra pessoa respondeu e desfez: a pergunta volta, menos para quem tocou em Agora não', async () => {
+    const chegou = async (relacao, quando) => {
+      perguntar(!quando);
+      loja.dados.contatos = {
+        [contactId]: {
+          id: contactId,
+          name: 'Ana',
+          relacao,
+          relacao_marcada_em: quando,
+        },
+      };
+      await flushPromises();
+    };
+    perguntar(true);
+    const w = montar();
+    await flushPromises();
+    await chegou('proxima', 1800000000);
+    expect(faixa(w).exists()).toBe(false);
+    await chegou('interessado', null);
+    expect(faixa(w).attributes('data-estado')).toBe('pergunta');
+
+    await tocar(w, '[data-fechar]');
+    await chegou('proxima', 1800000100);
+    await chegou('interessado', null);
+    expect(faixa(w).exists()).toBe(false);
+  });
 });
