@@ -59,7 +59,15 @@ const gravou = relacao =>
     data: { relacao, desfeito: true },
   });
 const faixa = w => w.find('[data-pergunta-da-pessoa-proxima]');
+// Cada toque vem depois do anterior com folga; `tocarDeNovo` é o segundo toque de quem toca duas vezes.
+let agora = 0;
+const tocarDeNovo = async (w, seletor) => {
+  agora += 400;
+  await w.find(seletor).trigger('click');
+  await flushPromises();
+};
 const tocar = async (w, seletor) => {
+  agora += 5000;
   await w.find(seletor).trigger('click');
   await flushPromises();
 };
@@ -67,7 +75,10 @@ const SIM = '[data-resposta="sim"]';
 const NAO = '[data-resposta="nao"]';
 
 enableAutoUnmount(afterEach);
-beforeEach(() => vi.resetAllMocks());
+beforeEach(() => {
+  vi.resetAllMocks();
+  vi.spyOn(Date, 'now').mockImplementation(() => agora);
+});
 
 describe('PerguntaDaPessoaProxima', () => {
   it('pergunta pelo primeiro nome, sem o emoji', async () => {
@@ -513,5 +524,22 @@ describe('PerguntaDaPessoaProxima', () => {
       await w.setProps({ conversa: ESPERANDO });
       expect(apoio(w).text()).toBe(FRASE.espera);
     });
+  });
+
+  it('tocou duas vezes: o segundo toque não desfaz, nem responde de novo', async () => {
+    perguntar(true);
+    const w = montar();
+    await flushPromises();
+    gravou('proxima');
+    await tocar(w, SIM);
+    await tocarDeNovo(w, '[data-desfazer]');
+    expect(CrmContatoRelacaoAPI.update).toHaveBeenCalledTimes(1);
+    expect(faixa(w).attributes('data-estado')).toBe('sim');
+
+    gravou('interessado');
+    await tocar(w, '[data-desfazer]');
+    await tocarDeNovo(w, SIM);
+    expect(CrmContatoRelacaoAPI.update).toHaveBeenCalledTimes(2);
+    expect(faixa(w).attributes('data-estado')).toBe('pergunta');
   });
 });

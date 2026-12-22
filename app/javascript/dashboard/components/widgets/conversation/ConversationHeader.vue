@@ -102,8 +102,8 @@ const usuarioDoInstagram = computed(
 );
 
 // #4009: "Pessoa próxima" é largo. No celular, e no computador com o painel do contato aberto, os selos descem para a
-// segunda linha, senão cortam o nome. Lá eles tomam a linha: sai o número, e com "Cliente" ou o nome da caixa junto,
-// também o @.
+// segunda linha, senão cortam o nome. Lá eles tomam a linha: sai o número, e com o nome da caixa junto, também o @.
+// Com "Cliente" junto, sai tudo menos os dois selos.
 const LARGURA_DO_SELO_AO_LADO = 640;
 const proxima = computed(() => ehProxima(currentContact.value));
 const selosEmbaixo = computed(
@@ -244,7 +244,7 @@ const copyConversationId = async () => {
           </button>
           <span v-if="hasMultipleInboxes && !selosEmbaixo">{{ BULLET }}</span>
           <InboxName
-            v-if="hasMultipleInboxes"
+            v-if="hasMultipleInboxes && !doisSelos"
             :inbox="inbox"
             class="!mx-0"
             :class="selosEmbaixo && 'xl:hidden'"

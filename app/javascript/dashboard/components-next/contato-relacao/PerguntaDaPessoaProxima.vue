@@ -9,6 +9,7 @@
 // Quem monta (MessagesView) usa a conversa como key: outra conversa começa do zero.
 import { computed, nextTick, onBeforeUnmount, ref, useId, watch } from 'vue';
 import { useI18n } from 'vue-i18n';
+import { useElementSize } from '@vueuse/core';
 import { useMapGetter } from 'dashboard/composables/store';
 import { useAdmin } from 'dashboard/composables/useAdmin';
 import { emitter } from 'shared/helpers/mitt';
@@ -43,6 +44,10 @@ const salvando = ref('');
 const falhou = ref(false);
 
 const raiz = ref(null);
+// Uma linha só quando a faixa tem espaço: o painel do contato aberto estreita a coluna, e a largura da janela não diz isso.
+const LARGURA_DE_UMA_LINHA = 720;
+const { width } = useElementSize(raiz);
+const larga = computed(() => width.value >= LARGURA_DE_UMA_LINHA);
 const contato = computed(() => contatoPorId.value(props.contactId));
 const nome = computed(() => primeiroNomeDoContato(contato.value));
 const marca = computed(() => marcaDoContato(contato.value));
@@ -84,14 +89,23 @@ const RELACAO_DA_RESPOSTA = {
   [ESTADO.SIM]: RELACAO.PROXIMA,
   [ESTADO.NAO]: RELACAO.INTERESSADO,
 };
+// Os botões da pergunta e o "Desfazer" trocam de lugar sob o dedo: o segundo toque de quem toca duas vezes não vale.
+const TOQUE_REPETIDO_MS = 1000;
+let trocouEm = 0;
+const toqueRepetido = () => Date.now() - trocouEm < TOQUE_REPETIDO_MS;
+const mostrar = novo => {
+  estado.value = novo;
+  trocouEm = Date.now();
+  focar();
+};
 const responder = async resposta => {
+  if (toqueRepetido()) return;
   leitura += 1;
   salvando.value = resposta;
   falhou.value = false;
   try {
     await gravar(props.contactId, RELACAO_DA_RESPOSTA[resposta]);
-    estado.value = resposta;
-    focar();
+    mostrar(resposta);
   } catch {
     falhou.value = true;
     focar(`[data-resposta="${resposta}"]`);
@@ -100,6 +114,7 @@ const responder = async resposta => {
   }
 };
 const desfazer = async () => {
+  if (toqueRepetido()) return;
   leitura += 1;
   salvando.value = 'desfazer';
   try {
@@ -108,8 +123,7 @@ const desfazer = async () => {
     });
     falhou.value = false;
     // Outra pessoa marcou nesse meio-tempo: vale a marca dela, e não há mais o que desfazer aqui.
-    estado.value = desfeito ? ESTADO.PERGUNTA : null;
-    focar();
+    mostrar(desfeito ? ESTADO.PERGUNTA : null);
   } catch {
     falhou.value = true;
     focar('[data-desfazer]');
@@ -225,11 +239,11 @@ const respostas = computed(() => [
     :data-estado="estado"
     data-pergunta-da-pessoa-proxima
     class="relative me-16 ms-2 mt-2 flex flex-wrap rounded-xl border border-n-weak bg-n-solid-2 px-4 py-3 text-sm text-n-slate-12 focus:outline-none focus-visible:ring-2 focus-visible:ring-n-brand"
-    :class="
-      perguntando
-        ? 'items-center gap-x-4 gap-y-3'
-        : 'items-start gap-x-3 gap-y-1 md:flex-nowrap md:items-center'
-    "
+    :class="[
+      perguntando ? 'gap-x-4 gap-y-3' : 'gap-x-3 gap-y-1',
+      larga || perguntando ? 'items-center' : 'items-start',
+    ]"
+    :data-larga="larga"
   >
     <span
       v-if="!perguntando"
@@ -246,12 +260,9 @@ const respostas = computed(() => [
     </span>
     <div
       class="min-w-0 flex-1"
-      :class="perguntando && 'basis-full md:basis-72'"
+      :class="[perguntando && !larga && 'basis-full', !larga && 'pe-9']"
     >
-      <p
-        class="m-0 text-balance text-base font-semibold leading-6"
-        :class="perguntando && 'pe-9 md:pe-0'"
-      >
+      <p class="m-0 text-balance text-base font-semibold leading-6">
         {{ titulo }}
       </p>
       <p
@@ -262,23 +273,31 @@ const respostas = computed(() => [
         {{ apoio }}
       </p>
     </div>
-    <Button
+    <div
       v-if="!perguntando"
-      type="button"
-      variant="link"
-      data-desfazer
-      class="order-last -mb-1.5 ms-9 min-h-11 basis-full !justify-start md:order-none md:mb-0 md:ms-0 md:shrink-0 md:basis-auto"
-      :icon="falhou ? 'i-lucide-refresh-cw' : 'i-lucide-undo-2'"
-      :label="
-        falhou
-          ? t('PESSOA_PROXIMA.PRONTO.TENTAR_DE_NOVO')
-          : t('PESSOA_PROXIMA.PRONTO.DESFAZER')
-      "
-      :is-loading="salvando === 'desfazer'"
-      :disabled="Boolean(salvando)"
-      @click="desfazer"
-    />
-    <div v-if="perguntando" class="flex w-full gap-2 md:w-auto">
+      :class="larga ? 'shrink-0' : 'order-last -mb-1.5 ms-11 basis-full'"
+    >
+      <Button
+        type="button"
+        variant="link"
+        data-desfazer
+        class="min-h-11"
+        :icon="falhou ? 'i-lucide-refresh-cw' : 'i-lucide-undo-2'"
+        :label="
+          falhou
+            ? t('PESSOA_PROXIMA.PRONTO.TENTAR_DE_NOVO')
+            : t('PESSOA_PROXIMA.PRONTO.DESFAZER')
+        "
+        :is-loading="salvando === 'desfazer'"
+        :disabled="Boolean(salvando)"
+        @click="desfazer"
+      />
+    </div>
+    <div
+      v-if="perguntando"
+      class="flex gap-2"
+      :class="larga ? 'shrink-0' : 'w-full max-w-sm'"
+    >
       <Button
         v-for="resposta in respostas"
         :key="resposta.id"
@@ -286,8 +305,11 @@ const respostas = computed(() => [
         :variant="resposta.variante"
         :color="resposta.variante === 'solid' ? 'blue' : 'slate'"
         :data-resposta="resposta.id"
-        class="!min-h-11 flex-1 !rounded-xl md:flex-none"
-        :class="salvando === resposta.id && 'disabled:!opacity-100'"
+        class="!min-h-11 !rounded-xl"
+        :class="[
+          larga ? 'min-w-36' : 'flex-auto',
+          salvando === resposta.id && 'disabled:!opacity-100',
+        ]"
         :label="
           salvando === resposta.id
             ? t('PESSOA_PROXIMA.PERGUNTA.SALVANDO')
@@ -304,7 +326,7 @@ const respostas = computed(() => [
       color="slate"
       icon="i-lucide-x"
       class="!size-11 shrink-0"
-      :class="perguntando && 'absolute end-0.5 top-0.5 md:static md:-mx-2'"
+      :class="larga ? '-mx-2' : 'absolute end-0.5 top-0.5'"
       :title="
         perguntando
           ? t('PESSOA_PROXIMA.PERGUNTA.AGORA_NAO')
@@ -322,7 +344,7 @@ const respostas = computed(() => [
     <p
       v-if="perguntando && falhou"
       role="alert"
-      class="m-0 flex basis-full items-start gap-1.5 font-medium text-n-ruby-11"
+      class="m-0 flex basis-full items-start gap-1.5 font-medium leading-5 text-n-ruby-11"
       data-erro
     >
       <span
