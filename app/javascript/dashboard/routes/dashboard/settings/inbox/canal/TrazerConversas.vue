@@ -23,6 +23,7 @@ const paraOLink = ref(null);
 const caiu = computed(() => Boolean(props.inbox.reauthorization_required));
 const {
   link,
+  arroba,
   naoAbriu,
   abrindo,
   copiado,
@@ -35,7 +36,6 @@ const {
 } = useLinkDoDireto({ caixaId: () => props.inbox.id });
 // Entraram de novo: o Instagram volta a dizer qual é o @.
 watch(caiu, abrir);
-const arroba = computed(() => link.value?.endereco?.split('/').at(-1) || '');
 const mudouOArroba = computed(() =>
   Boolean(link.value?.antigo && podeMudar.value && !caiu.value)
 );

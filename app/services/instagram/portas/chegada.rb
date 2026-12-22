@@ -20,19 +20,19 @@ module Instagram::Portas::Chegada
 
     pessoa = messaging.dig(:sender, :id).to_s
     guardar_clique(porta.inbox_id, pessoa)
-    Instagram::Portas::AbriuOLinkJob.perform_later(porta.id, pessoa)
+    Instagram::Portas::AbriuOLinkJob.perform_later(porta.id, pessoa, Crm::MetaAds::MessagingReferral::Click.time(messaging[:timestamp])&.to_i)
   rescue StandardError => e
     ChatwootExceptionTracker.new(e).capture_exception
   end
 
   # Quem abriu o link com a conversa ainda aberta recebe já. Conversa encerrada ou pessoa que a caixa não conhece: vale na
   # próxima mensagem, que é onde a conversa continua.
-  def abriu!(porta, pessoa)
+  def abriu!(porta, pessoa, hora: Time.current)
     conversation = conversa_aberta(porta.inbox, pessoa)
     return if conversation.nil?
 
-    # A Meta reabre a janela de resposta de quem abre o link.
-    Crm::MetaAds::ComentariosIa::JanelaDoToque.anotar!(conversation)
+    # A Meta reabre a janela de resposta de quem abre o link, a contar do clique.
+    Crm::MetaAds::ComentariosIa::JanelaDoToque.anotar!(conversation, hora: hora)
     Instagram::Portas::BoasVindas.new(porta, conversation).mandar!
   end
 
@@ -74,10 +74,11 @@ module Instagram::Portas::Chegada
     porta if porta && Instagram::Portas::Perguntas.ligada?(porta.account)
   end
 
+  # Encerrada não vale nem na caixa de uma conversa só: ela reabre com a mensagem da pessoa, e não com o clique.
   def conversa_aberta(inbox, pessoa)
     contact_inbox = inbox.contact_inboxes.find_by(source_id: pessoa)
     conversation = contact_inbox && inbox.conversations.where(contact_inbox: contact_inbox).order(created_at: :desc).first
-    conversation if Crm::MetaAds::MessagingReferral.continues?(inbox, conversation)
+    conversation unless conversation.nil? || conversation.resolved?
   end
 
   def guardar_clique(inbox_id, pessoa)

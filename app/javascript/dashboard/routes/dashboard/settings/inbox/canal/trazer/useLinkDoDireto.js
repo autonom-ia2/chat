@@ -1,5 +1,5 @@
 // #4012 — o link do Direct de um canal, com a mensagem de quem chega por ele, e o que a pessoa faz com os dois.
-import { onBeforeUnmount, onMounted, ref } from 'vue';
+import { computed, onBeforeUnmount, onMounted, ref } from 'vue';
 import { copyTextToClipboard } from 'shared/helpers/clipboard';
 import InboxesAPI from 'dashboard/api/inboxes';
 
@@ -7,6 +7,7 @@ export const MOSTRA_COPIADO = 3000;
 
 export function useLinkDoDireto({ caixaId }) {
   const link = ref(null);
+  const arroba = computed(() => link.value?.endereco?.split('/').at(-1) || '');
   const naoAbriu = ref(false);
   const abrindo = ref(false);
   const copiado = ref(false);
@@ -29,7 +30,7 @@ export function useLinkDoDireto({ caixaId }) {
 
   // O servidor guarda o @ que foi junto, para avisar se ele mudar. A pessoa não espera por isso.
   const levou = () => {
-    InboxesAPI.copiouLinkDoInstagram(caixaId()).catch(() => {});
+    InboxesAPI.copiouLinkDoInstagram(caixaId(), arroba.value).catch(() => {});
   };
 
   const copiar = async () => {
@@ -37,6 +38,7 @@ export function useLinkDoDireto({ caixaId }) {
     try {
       await copyTextToClipboard(link.value.url);
     } catch {
+      copiado.value = false;
       naoCopiou.value = true;
       return;
     }
@@ -61,13 +63,14 @@ export function useLinkDoDireto({ caixaId }) {
   const salvarMensagem = mensagem =>
     gravar(() => InboxesAPI.salvarMensagemDoLink(caixaId(), mensagem));
   const trocou = () =>
-    gravar(() => InboxesAPI.trocouLinkDoInstagram(caixaId()));
+    gravar(() => InboxesAPI.trocouLinkDoInstagram(caixaId(), arroba.value));
 
   onMounted(abrir);
   onBeforeUnmount(() => clearTimeout(relogio));
 
   return {
     link,
+    arroba,
     naoAbriu,
     abrindo,
     copiado,

@@ -30,11 +30,11 @@ RSpec.describe 'Api::V1::Accounts::Inboxes::InstagramLink', type: :request do
   end
 
   it 'copiar guarda o @ que foi junto; "Já troquei" tira o aviso', :aggregate_failures do
-    expect(pedir(:post, 'copiado')).to have_http_status(:no_content)
+    expect(pedir(:post, 'copiado', arroba: 'lojaexemplo')).to have_http_status(:no_content)
     arroba.replace('lojanova')
 
     expect(pedir(:get).parsed_body).to include('antigo' => 'ig.me/m/lojaexemplo')
-    expect(pedir(:post, 'trocado').parsed_body).to include('endereco' => 'ig.me/m/lojanova', 'antigo' => nil)
+    expect(pedir(:post, 'trocado', arroba: 'lojanova').parsed_body).to include('endereco' => 'ig.me/m/lojanova', 'antigo' => nil)
   end
 
   it 'agente comum não muda, e não existe sem a flag nem em outro canal', :aggregate_failures do

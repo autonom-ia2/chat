@@ -165,12 +165,16 @@ class Inboxes extends CacheEnabledApiClient {
     return axios.put(`${this.url}/${inboxId}/instagram_link`, { mensagem });
   }
 
-  copiouLinkDoInstagram(inboxId) {
-    return axios.post(`${this.url}/${inboxId}/instagram_link/copiado`);
+  copiouLinkDoInstagram(inboxId, arroba) {
+    return axios.post(`${this.url}/${inboxId}/instagram_link/copiado`, {
+      arroba,
+    });
   }
 
-  trocouLinkDoInstagram(inboxId) {
-    return axios.post(`${this.url}/${inboxId}/instagram_link/trocado`);
+  trocouLinkDoInstagram(inboxId, arroba) {
+    return axios.post(`${this.url}/${inboxId}/instagram_link/trocado`, {
+      arroba,
+    });
   }
 
   setCallRecording(inboxId, { recordingEnabled, transcriptionEnabled }) {

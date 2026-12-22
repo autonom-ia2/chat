@@ -35,10 +35,13 @@ RSpec.describe MessageTemplates::HookExecutionService do
     expect(automaticas(porta.id)).to eq(['Oi, tudo bem?'])
   end
 
-  it 'fora do horário, a pessoa também recebe o aviso' do
+  it 'fora do horário, a pessoa também recebe o aviso, uma vez, mesmo com a boas-vindas saindo antes, no clique', :aggregate_failures do
     inbox.update!(working_hours_enabled: true, out_of_office_message: 'Voltamos amanhã.')
     inbox.working_hours.today.update!(closed_all_day: true)
-
     expect(automaticas(porta.id)).to eq([porta.mensagem, 'Voltamos amanhã.'])
+
+    conversation.messages.destroy_all
+    Instagram::Portas::BoasVindas.new(porta, conversation).mandar!
+    2.times { expect(automaticas(porta.id)).to eq([porta.mensagem, 'Voltamos amanhã.']) }
   end
 end

@@ -42,6 +42,16 @@ RSpec.describe Instagram::Portas::Link do
     expect(link.na_tela).to include(endereco: 'ig.me/m/lojanova', antigo: nil)
   end
 
+  it 'guarda o @ que a pessoa levou, mesmo que ele tenha mudado com a tela aberta', :aggregate_failures do
+    no_instagram('lojanova')
+    link.copiado!('lojaexemplo')
+    expect(link.na_tela).to include(endereco: 'ig.me/m/lojanova', antigo: 'ig.me/m/lojaexemplo')
+
+    # O que não é nome de usuário não entra: vale o de agora.
+    link.trocado!('loja nova/<b>')
+    expect(link.porta.arroba).to eq('lojanova')
+  end
+
   it 'quem nunca levou o link não vê aviso' do
     no_instagram('lojaexemplo')
     link.na_tela

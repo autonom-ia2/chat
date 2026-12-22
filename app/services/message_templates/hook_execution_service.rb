@@ -18,11 +18,9 @@ class MessageTemplates::HookExecutionService
   def trigger_templates
     return if group_conversation?
 
-    # Fork (#4012): a boas-vindas de quem chega por uma porta de entrada do Instagram sai no lugar da saudação. O fora do
-    # horário é decidido antes dela, que também é uma mensagem automática e o calaria.
-    out_of_office = should_send_out_of_office_message?
+    # Fork (#4012): a boas-vindas de quem chega por uma porta de entrada do Instagram sai no lugar da saudação.
     welcomed = ::Instagram::Portas::BoasVindas.da_mensagem!(message)
-    ::MessageTemplates::Template::OutOfOffice.new(conversation: conversation).perform if out_of_office
+    ::MessageTemplates::Template::OutOfOffice.new(conversation: conversation).perform if should_send_out_of_office_message?
     ::MessageTemplates::Template::Greeting.new(conversation: conversation).perform if !welcomed && should_send_greeting?
     ::MessageTemplates::Template::EmailCollect.new(conversation: conversation).perform if inbox.enable_email_collect && should_send_email_collect?
   end
@@ -37,7 +35,12 @@ class MessageTemplates::HookExecutionService
     # ensures better UX by not interrupting active conversations at the end of business hours
     return false if conversation.messages.outgoing.where(private: false).exists?(['created_at > ?', 5.minutes.ago])
 
-    inbox.out_of_office? && conversation.messages.today.template.without_missed_call_messages.empty? && inbox.out_of_office_message.present?
+    inbox.out_of_office? && !automatic_message_today? && inbox.out_of_office_message.present?
+  end
+
+  # Fork (#4012): a boas-vindas também é automática, e não conta como o aviso já dado.
+  def automatic_message_today?
+    ::Instagram::Portas::BoasVindas.tirar(conversation.messages.today.template.without_missed_call_messages).exists?
   end
 
   def first_message_from_contact?

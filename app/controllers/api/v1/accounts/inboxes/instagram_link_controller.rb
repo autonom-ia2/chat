@@ -3,8 +3,8 @@
 # GET  inboxes/:inbox_id/instagram_link          → o endereço, a mensagem de quem chega por ele e quantos já chegaram. O link
 #      nasce na primeira vez que a tela abre.
 # PUT  inboxes/:inbox_id/instagram_link          mensagem → guarda a mensagem de boas-vindas
-# POST inboxes/:inbox_id/instagram_link/copiado  → alguém copiou o link ou baixou o QR Code: guarda o @ que foi junto
-# POST inboxes/:inbox_id/instagram_link/trocado  → o dono já trocou o link antigo pelo novo
+# POST inboxes/:inbox_id/instagram_link/copiado  arroba → alguém copiou o link ou baixou o QR Code: guarda o @ que foi junto
+# POST inboxes/:inbox_id/instagram_link/trocado  arroba → o dono já trocou o link antigo pelo novo
 #
 # Ver e copiar: quem vê a tela do canal. Mudar: `inbox_manage`. Só com a flag da conta e em caixa do Instagram; fora disso, 404.
 class Api::V1::Accounts::Inboxes::InstagramLinkController < Api::V1::Accounts::BaseController
@@ -23,12 +23,12 @@ class Api::V1::Accounts::Inboxes::InstagramLinkController < Api::V1::Accounts::B
   end
 
   def copiado
-    link.copiado!
+    link.copiado!(params[:arroba])
     head :no_content
   end
 
   def trocado
-    link.trocado!
+    link.trocado!(params[:arroba])
     render json: link.na_tela
   end
 

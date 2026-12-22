@@ -22,8 +22,10 @@ RSpec.describe Instagram::Portas::Chegada do
   end
 
   describe '.do_evento' do
-    it 'reconhece o nosso código e deixa o resto para um job' do
-      expect { described_class.do_evento(evento) }.to have_enqueued_job(job).with(porta.id, pessoa).once
+    it 'reconhece o nosso código e deixa o resto para um job, com a hora do clique', :aggregate_failures do
+      expect { described_class.do_evento(evento) }.to have_enqueued_job(job).with(porta.id, pessoa, nil).once
+      com_hora = evento.merge(timestamp: 1_766_300_000_000)
+      expect { described_class.do_evento(com_hora) }.to have_enqueued_job(job).with(porta.id, pessoa, 1_766_300_000)
     end
 
     it 'a mensagem que vem logo atrás, antes do job, já nasce marcada, e um clique vale uma mensagem', :aggregate_failures do
@@ -54,14 +56,18 @@ RSpec.describe Instagram::Portas::Chegada do
 
   describe '.abriu!' do
     it 'com a conversa aberta, a boas-vindas sai já e a janela de resposta conta do clique', :aggregate_failures do
-      described_class.abriu!(porta, pessoa)
+      clique = 2.hours.ago
+      # O evento que a Meta repete, mais velho, não encurta a janela.
+      [clique, 5.hours.ago].each { |hora| described_class.abriu!(porta, pessoa, hora: hora) }
 
       expect(boas_vindas.sole).to have_attributes(content: porta.mensagem, additional_attributes: include(marca))
-      expect(conversation.reload.additional_attributes).to include(Crm::MetaAds::ComentariosIa::JanelaDoToque::CHAVE)
+      expect(conversation.reload.additional_attributes[Crm::MetaAds::ComentariosIa::JanelaDoToque::CHAVE]).to eq(clique.to_i)
     end
 
     it 'com a conversa encerrada, ou quem a caixa não conhece, espera a próxima mensagem', :aggregate_failures do
       conversation.update!(status: :resolved)
+      described_class.abriu!(porta, pessoa)
+      inbox.update!(lock_to_single_conversation: true)
       described_class.abriu!(porta, pessoa)
       described_class.abriu!(porta, 'pessoa-nova')
 

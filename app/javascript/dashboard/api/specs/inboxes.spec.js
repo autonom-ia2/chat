@@ -71,10 +71,11 @@ describe('#InboxesAPI', () => {
       expect(axiosMock.get).toHaveBeenCalledWith(url);
       inboxesAPI.salvarMensagemDoLink(2, 'Oi!');
       expect(axiosMock.put).toHaveBeenCalledWith(url, { mensagem: 'Oi!' });
-      inboxesAPI.copiouLinkDoInstagram(2);
-      expect(axiosMock.post).toHaveBeenCalledWith(`${url}/copiado`);
-      inboxesAPI.trocouLinkDoInstagram(2);
-      expect(axiosMock.post).toHaveBeenCalledWith(`${url}/trocado`);
+      const arroba = 'lojaexemplo';
+      inboxesAPI.copiouLinkDoInstagram(2, arroba);
+      expect(axiosMock.post).toHaveBeenCalledWith(`${url}/copiado`, { arroba });
+      inboxesAPI.trocouLinkDoInstagram(2, arroba);
+      expect(axiosMock.post).toHaveBeenCalledWith(`${url}/trocado`, { arroba });
     });
 
     it('#getCampaigns', () => {

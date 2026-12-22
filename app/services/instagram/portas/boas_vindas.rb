@@ -30,6 +30,11 @@ class Instagram::Portas::BoasVindas
   end
   private_class_method :contar!
 
+  # As mensagens automáticas, menos as boas-vindas: a que saiu no clique não cala o aviso de fora do horário da mensagem.
+  def self.tirar(mensagens)
+    mensagens.where('messages.additional_attributes ->> ? IS NULL', MARCA)
+  end
+
   # As prontas, no idioma da conta. O texto que o dono não mudou acompanha quem responde agora.
   def self.pronta(inbox, quem = Instagram::Portas::QuemResponde.new(inbox))
     prontas(inbox).fetch(quem.nome ? :agente : :equipe)

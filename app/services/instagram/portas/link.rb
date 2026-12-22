@@ -7,6 +7,7 @@ class Instagram::Portas::Link
   TIPO = 'link'.freeze
   ENDERECO = 'ig.me/m/'.freeze
   ARROBA_VALE = 1.hour
+  USUARIO_LIMITE = 30
   SO_NA_TELA_DO_GUIA = ['PUT inboxes/:inbox_id/instagram_link', 'PATCH inboxes/:inbox_id/instagram_link']
                        .index_with('instagram_link').freeze
   FORA_DO_GUIA = ['GET inboxes/:inbox_id/instagram_link', 'POST inboxes/:inbox_id/instagram_link/copiado',
@@ -34,13 +35,15 @@ class Instagram::Portas::Link
     porta.update!(mensagem: texto.to_s.strip)
   end
 
-  # O dono levou o link: a partir daqui, se o @ mudar, ele precisa saber.
-  def copiado!
-    porta.update!(arroba: arroba) if porta.arroba.nil? && arroba
+  # O dono levou o link: a partir daqui, se o @ mudar, ele precisa saber. `na_mao`: o @ do link que a tela mostrava, que
+  # pode não ser mais o de agora.
+  def copiado!(na_mao = nil)
+    levado = usuario(na_mao) || arroba
+    porta.update!(arroba: levado) if porta.arroba.nil? && levado
   end
 
-  def trocado!
-    porta.update!(arroba: arroba) if mudou?
+  def trocado!(na_mao = nil)
+    porta.update!(arroba: usuario(na_mao) || arroba) if mudou?
   end
 
   private
@@ -62,6 +65,11 @@ class Instagram::Portas::Link
 
   def endereco(usuario)
     usuario && "#{ENDERECO}#{usuario}"
+  end
+
+  # Um nome de usuário do Instagram, ou nil: até 30 letras, números, ponto e sublinhado.
+  def usuario(texto)
+    texto if texto.is_a?(String) && texto.length.between?(1, USUARIO_LIMITE) && texto.delete('a-zA-Z0-9._').empty?
   end
 
   def mudou?

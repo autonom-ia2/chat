@@ -140,7 +140,10 @@ describe('Seu link do Direct', () => {
 
     await tocar(wrapper, '[data-copiar]');
     expect(copyTextToClipboard).toHaveBeenCalledWith(URL_DO_LINK);
-    expect(InboxesAPI.copiouLinkDoInstagram).toHaveBeenCalledWith(9);
+    expect(InboxesAPI.copiouLinkDoInstagram).toHaveBeenCalledWith(
+      9,
+      'lojaexemplo'
+    );
     expect(wrapper.find('[data-copiar]').text()).toBe('Copiado');
     vi.advanceTimersByTime(3000);
     await flushPromises();
@@ -166,7 +169,10 @@ describe('Seu link do Direct', () => {
     });
     expect(qrPngBlob).toHaveBeenCalledWith(URL_DO_LINK);
     await tocar(wrapper, '[data-baixar-qr]');
-    expect(InboxesAPI.copiouLinkDoInstagram).toHaveBeenCalledWith(9);
+    expect(InboxesAPI.copiouLinkDoInstagram).toHaveBeenCalledWith(
+      9,
+      'lojaexemplo'
+    );
 
     wrapper.unmount();
     qrPngBlob.mockRejectedValue(new Error('canvas'));
@@ -284,6 +290,10 @@ describe('Seu link do Direct', () => {
 
     InboxesAPI.trocouLinkDoInstagram.mockResolvedValue({ data: link() });
     await tocar(wrapper, '[data-ja-troquei]');
+    expect(InboxesAPI.trocouLinkDoInstagram).toHaveBeenLastCalledWith(
+      9,
+      'lojanova'
+    );
     expect(existe(wrapper, '[data-arroba-mudou]')).toBe(false);
   });
 
