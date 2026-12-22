@@ -481,7 +481,7 @@ module Autonomia
       # ela não existe (o que um participante pergunta não traz o que outro disse); no Testar, sem conversa, aparece.
       # #4030: os seguros do cliente, igual, e só na conversa em que dá para saber de que número ele escreve.
       def fora_do_atendimento?(tool)
-        return false unless tool.native? && Tools::Registry::PELA_FLAG.map(&:slug).include?(tool.slug)
+        return false unless Tools::Registry::PELA_FLAG.map(&:slug).include?(tool.slug) && tool.native?
         return true unless @trust_instruction
         return false if @delivery.blank?
         return !Tools::Native::SegurosDoCliente.na_conversa?(@delivery.conversation) if tool.slug == Tools::Native::SegurosDoCliente::SLUG
