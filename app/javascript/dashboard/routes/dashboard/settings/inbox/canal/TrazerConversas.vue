@@ -1,7 +1,7 @@
 <script setup>
 // #4012 — a parte "Trazer conversas" do canal do Instagram: o que faz mais gente chamar no Direct, as perguntas prontas e o
 // link com QR Code. Ao lado, como a pessoa vê; no celular, essa prévia abre com um toque.
-import { computed, ref, watch } from 'vue';
+import { computed, nextTick, ref, watch } from 'vue';
 import { onBeforeRouteLeave, onBeforeRouteUpdate } from 'vue-router';
 import Dialog from 'dashboard/components-next/dialog/Dialog.vue';
 import { usePermissionGranted } from 'dashboard/composables/useCanManage';
@@ -52,9 +52,24 @@ const previa = computed(() => {
 });
 const noCelular = computed(() => previa.value && !previa.value.espera);
 
-// Sair com algo mudado e sem salvar: pergunta antes, para nada se perder.
 const cartao = ref(null);
 const cartaoDoLink = ref(null);
+// O botão tocado some quando dá certo: o foco do teclado segue para o cartão do link.
+const levarOFocoAoLink = async () => {
+  await nextTick();
+  cartaoDoLink.value?.focar();
+};
+const abrirOLink = async () => {
+  await abrir();
+  if (!naoAbriu.value) levarOFocoAoLink();
+};
+const trocouOLink = async () => {
+  const deu = await trocou();
+  if (deu) levarOFocoAoLink();
+  return deu;
+};
+
+// Sair com algo mudado e sem salvar: pergunta antes, para nada se perder.
 const pendencias = () =>
   [
     cartao.value?.pendente && {
@@ -115,7 +130,8 @@ const aoFecharOAviso = () => {
       :link="link"
       :arroba="arroba"
       :copiado="copiado"
-      :trocou="trocou"
+      :nao-copiou="naoCopiou"
+      :trocou="trocouOLink"
       @copiar="copiar"
       @baixou="levou"
     />
@@ -160,7 +176,7 @@ const aoFecharOAviso = () => {
         :salvar="salvarMensagem"
         @copiar="copiar"
         @baixou="levou"
-        @abrir="abrir"
+        @abrir="abrirOLink"
       />
     </div>
     <aside

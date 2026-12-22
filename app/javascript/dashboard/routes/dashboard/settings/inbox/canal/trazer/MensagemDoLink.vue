@@ -41,6 +41,7 @@ const fechar = async () => {
   raiz.value?.querySelector('[data-mudar-mensagem]')?.focus();
 };
 const gravar = async () => {
+  if (vazia.value) campo.value?.focus();
   if (vazia.value || salvando.value) return false;
   salvando.value = true;
   const deu = await props.salvar(rascunho.value.trim());
@@ -87,14 +88,14 @@ defineExpose({ pendente, salvarPendente: gravar });
         data-campo-da-mensagem
       />
       <div class="flex items-start justify-between gap-3 text-sm">
-        <p class="m-0 text-n-slate-12" role="status">
+        <p class="m-0 leading-5 text-n-slate-12" role="status">
           <span v-if="vazia" data-sem-mensagem>
             {{ $t('INSTAGRAM_PORTAS.LINK.VAZIA') }}
           </span>
         </p>
         <span
           id="mensagem-do-link-conta"
-          class="tabular-nums text-n-slate-11 shrink-0"
+          class="leading-5 tabular-nums text-n-slate-11 shrink-0"
         >
           {{ `${rascunho.length}/${LIMITE}` }}
         </span>
@@ -137,7 +138,10 @@ defineExpose({ pendente, salvarPendente: gravar });
     class="flex flex-col gap-3 pt-3 border-t border-n-weak"
     data-mensagem-do-link
   >
-    <div class="flex items-center justify-between gap-3 min-h-11">
+    <div
+      class="flex items-center justify-between gap-3"
+      :class="podeMudar ? 'min-h-11' : 'pt-2'"
+    >
       <p class="m-0 text-sm font-semibold text-n-slate-12">
         {{ $t('INSTAGRAM_PORTAS.LINK.RECEBE') }}
       </p>

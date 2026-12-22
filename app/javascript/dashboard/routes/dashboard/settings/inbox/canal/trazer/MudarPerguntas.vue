@@ -198,7 +198,7 @@ defineExpose({ pendente, salvarPendente });
           </span>
         </p>
       </div>
-      <div role="status">
+      <div role="status" :class="{ '-mt-2': perguntas.length }">
         <p
           v-if="!perguntas.length"
           class="m-0 mt-1 text-sm text-n-slate-12"

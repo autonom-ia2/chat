@@ -267,8 +267,15 @@ describe('Seu link do Direct', () => {
     });
     expect(wrapper.find('[data-antigo]').text()).toBe('ig.me/m/lojaexemplo');
     expect(wrapper.find('[data-novo]').text()).toBe('ig.me/m/lojanova');
+    expect(existe(wrapper, '[data-novo-nao-copiou]')).toBe(false);
     await tocar(wrapper, '[data-copiar-novo]');
     expect(existe(wrapper, '[data-arroba-mudou]')).toBe(true);
+
+    // O navegador recusou: o aviso fica ao lado do botão tocado.
+    copyTextToClipboard.mockRejectedValueOnce(new Error('sem permissão'));
+    await tocar(wrapper, '[data-copiar-novo]');
+    expect(existe(wrapper, '[data-novo-nao-copiou]')).toBe(true);
+    expect(wrapper.find('[data-novo]').text()).toBe(URL_DO_LINK);
 
     InboxesAPI.trocouLinkDoInstagram.mockRejectedValueOnce(new Error('rede'));
     await tocar(wrapper, '[data-ja-troquei]');

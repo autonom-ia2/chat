@@ -5,6 +5,7 @@ import { ref } from 'vue';
 import AvisoDaJornada from '../../canais/conectar/AvisoDaJornada.vue';
 import BotaoDaJornada from '../../canais/conectar/BotaoDaJornada.vue';
 import BaixarQrCode from './BaixarQrCode.vue';
+import EnderecoDoDireto from './EnderecoDoDireto.vue';
 import MensagemDoLink from './MensagemDoLink.vue';
 
 defineProps({
@@ -27,7 +28,9 @@ const emit = defineEmits(['copiar', 'baixou', 'abrir']);
 const rascunho = defineModel('rascunho', { type: String, default: null });
 
 const mensagem = ref(null);
+const titulo = ref(null);
 defineExpose({
+  focar: () => titulo.value?.focus(),
   pendente: () => Boolean(mensagem.value?.pendente),
   salvarPendente: () => mensagem.value?.salvarPendente(),
 });
@@ -40,7 +43,11 @@ defineExpose({
     :aria-busy="(!link && !naoAbriu) || undefined"
   >
     <header class="flex flex-col gap-1">
-      <h3 class="m-0 text-lg font-semibold text-n-slate-12 text-balance">
+      <h3
+        ref="titulo"
+        tabindex="-1"
+        class="m-0 text-lg font-semibold text-n-slate-12 text-balance focus:outline-none"
+      >
         {{ $t('INSTAGRAM_PORTAS.LINK.TITULO') }}
       </h3>
       <p class="m-0 text-sm leading-relaxed text-n-slate-11 text-pretty">
@@ -56,6 +63,7 @@ defineExpose({
     >
       <template #acoes>
         <BotaoDaJornada
+          :secundario="!daVez"
           icone="i-lucide-refresh-cw"
           :rotulo="$t('INSTAGRAM_PORTAS.PERGUNTAS.TENTAR')"
           :carregando="abrindo"
@@ -64,9 +72,22 @@ defineExpose({
         />
       </template>
     </AvisoDaJornada>
-    <div v-else-if="!link" class="flex flex-col gap-3" aria-hidden="true">
-      <span class="h-12 rounded-xl bg-n-slate-3" />
-      <span class="w-2/3 h-4 rounded-lg bg-n-slate-3" />
+    <!-- Do tamanho do cartão pronto, para a tela não pular quando ele abre. -->
+    <div v-else-if="!link" class="flex flex-col gap-6" aria-hidden="true">
+      <div class="flex flex-col gap-5 sm:flex-row sm:gap-6">
+        <div class="flex flex-col flex-1 gap-3">
+          <span class="h-14 rounded-xl bg-n-slate-3" />
+          <span class="w-2/3 h-4 rounded-lg bg-n-slate-3" />
+        </div>
+        <span
+          class="self-center size-[10.5rem] shrink-0 rounded-xl bg-n-slate-3"
+        />
+      </div>
+      <div class="flex flex-col gap-3 pt-6 border-t border-n-weak">
+        <span class="w-1/3 h-4 rounded-lg bg-n-slate-3" />
+        <span class="w-4/5 h-12 rounded-xl bg-n-slate-3" />
+        <span class="w-2/3 h-4 rounded-lg bg-n-slate-3" />
+      </div>
     </div>
 
     <template v-else>
@@ -74,19 +95,20 @@ defineExpose({
         <div class="flex flex-col flex-1 min-w-0 gap-3">
           <!-- O endereço que não cabe ao lado do botão fica com a linha inteira, em vez de quebrar no meio do nome. -->
           <div
-            class="flex flex-wrap items-center gap-2 p-2 rounded-xl ring-1 ring-inset ring-n-slate-7"
+            class="flex flex-wrap items-center gap-2 p-1.5 rounded-xl bg-n-alpha-2 ring-1 ring-inset ring-n-weak"
           >
             <span
-              class="max-w-full px-2 py-1.5 text-base grow-[999] font-medium text-n-slate-12 [overflow-wrap:anywhere]"
+              class="max-w-full px-2 py-1.5 text-base grow-[999] font-semibold text-n-slate-12 [overflow-wrap:anywhere]"
               :class="{ 'select-all': naoCopiou }"
               data-endereco
             >
-              {{ naoCopiou ? link.url : link.endereco }}
+              <template v-if="naoCopiou">{{ link.url }}</template>
+              <EnderecoDoDireto v-else :endereco="link.endereco" />
             </span>
             <!-- A largura cabe em "Copiar" e em "Copiado": o botão não muda de linha com o toque. -->
             <BotaoDaJornada
-              class="grow min-w-[7.25rem] !px-2.5 sm:min-w-[8.75rem] sm:!px-5"
-              :secundario="!daVez || rascunho !== null"
+              class="grow min-w-[7.25rem] !px-2.5"
+              :secundario="!daVez || rascunho !== null || naoCopiou"
               :icone="copiado ? 'i-lucide-check' : 'i-lucide-copy'"
               :rotulo="
                 copiado
@@ -102,14 +124,15 @@ defineExpose({
               @click="emit('copiar')"
             />
           </div>
-          <p
-            v-if="naoCopiou"
-            class="m-0 text-sm leading-relaxed text-n-slate-12"
-            role="status"
-            data-nao-copiou
-          >
-            {{ $t('INSTAGRAM_PORTAS.LINK.NAO_COPIOU') }}
-          </p>
+          <div role="status" :class="{ '-mt-3': !naoCopiou }">
+            <p
+              v-if="naoCopiou"
+              class="m-0 text-sm leading-relaxed text-n-slate-12 text-pretty"
+              data-nao-copiou
+            >
+              {{ $t('INSTAGRAM_PORTAS.LINK.NAO_COPIOU') }}
+            </p>
+          </div>
           <p class="m-0 text-sm leading-relaxed text-n-slate-11 text-pretty">
             {{ $t('INSTAGRAM_PORTAS.LINK.TESTE') }}
           </p>

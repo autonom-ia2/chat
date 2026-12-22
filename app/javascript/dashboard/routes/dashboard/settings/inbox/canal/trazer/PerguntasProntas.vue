@@ -268,13 +268,14 @@ watch(
 
 // Sem as perguntas no Instagram, quem é novo não é reconhecido pelo link. Enquanto há algo a resolver aqui, ele não disputa.
 watch(
-  [tela, mudando, noInstagram],
+  [tela, mudando, noInstagram, falha],
   () => {
     let recado = '';
     if (noInstagram.value || tela.value === TELAS.RETIRADA) recado = 'numero';
     else if (tela.value === TELAS.SUGESTAO && props.podeMudar) recado = 'falta';
     const daVez =
       !caiu.value &&
+      !falha.value &&
       (!props.podeMudar || (tela.value === TELAS.NO_AR && !mudando.value));
     paraOLink.value = { recado, daVez };
   },

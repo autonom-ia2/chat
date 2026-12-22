@@ -6,11 +6,14 @@ import { useAlert } from 'dashboard/composables';
 import AvisoDaJornada from '../../canais/conectar/AvisoDaJornada.vue';
 import BotaoDaJornada from '../../canais/conectar/BotaoDaJornada.vue';
 import BaixarQrCode from './BaixarQrCode.vue';
+import EnderecoDoDireto from './EnderecoDoDireto.vue';
 
 const props = defineProps({
   link: { type: Object, required: true },
   arroba: { type: String, default: '' },
   copiado: { type: Boolean, default: false },
+  // O navegador recusou a cópia: o endereço inteiro fica à mão para copiar.
+  naoCopiou: { type: Boolean, default: false },
   // () => se deu.
   trocou: { type: Function, required: true },
 });
@@ -45,12 +48,27 @@ const jaTroquei = async () => {
       <dt class="font-normal text-n-slate-11">
         {{ $t('INSTAGRAM_PORTAS.LINK.MUDOU.NOVO') }}
       </dt>
-      <dd class="m-0 font-semibold [overflow-wrap:anywhere]" data-novo>
-        {{ link.endereco }}
+      <dd
+        class="m-0 font-semibold [overflow-wrap:anywhere]"
+        :class="{ 'select-all': naoCopiou }"
+        data-novo
+      >
+        <template v-if="naoCopiou">{{ link.url }}</template>
+        <EnderecoDoDireto v-else :endereco="link.endereco" />
       </dd>
     </dl>
+    <div role="status" :class="{ '-mt-3': !naoCopiou }">
+      <p
+        v-if="naoCopiou"
+        class="m-0 text-base leading-relaxed text-n-slate-12 text-pretty"
+        data-novo-nao-copiou
+      >
+        {{ $t('INSTAGRAM_PORTAS.LINK.NAO_COPIOU') }}
+      </p>
+    </div>
     <template #acoes>
       <BotaoDaJornada
+        :secundario="naoCopiou"
         :icone="copiado ? 'i-lucide-check' : 'i-lucide-copy'"
         :rotulo="
           copiado

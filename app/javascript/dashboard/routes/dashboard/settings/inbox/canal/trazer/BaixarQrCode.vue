@@ -45,7 +45,7 @@ onBeforeUnmount(() => {
       v-if="!semDesenho"
       :src="imagem"
       :alt="$t('INSTAGRAM_PORTAS.LINK.QR_NOME')"
-      class="bg-white size-32 rounded-xl ring-1 ring-n-weak"
+      class="bg-white size-[10.5rem] rounded-xl ring-1 ring-n-weak"
     />
     <LinkComIcone
       class="!self-center mx-0"
