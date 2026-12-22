@@ -94,11 +94,6 @@ module Crm::MetaAds::ComentariosIa::Registro
     linha(comentario, NA_FILA).exists?
   end
 
-  # Alguém espera nesta caixa? Só para quando o Redis se perdeu: a caixa está no lugar (JSON, Comentario#para_o_job), sem coluna própria.
-  def esperando_na_caixa?(inbox_id)
-    acoes(Inbox.where(id: inbox_id).pick(:account_id)).where(action: NA_FILA).exists?(['ai_reason LIKE ?', "%\"inbox_id\":#{inbox_id.to_i},%"])
-  end
-
   # Os lugares de quem espera na conta, em lotes: só os ids ficam na memória.
   def lugares_da_espera(account_id, lote:)
     acoes(account_id).where(action: NA_FILA).where.not(ai_reason: nil).order(:id).ids.each_slice(lote) do |ids|

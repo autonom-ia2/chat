@@ -174,6 +174,17 @@ describe('CuidarLigado: o limite por hora da Meta (#4010)', () => {
     expect(aviso(wrapper, 'result').exists()).toBe(false);
   });
 
+  it('a lista do pedido se perdeu: diz quem ainda espera, sem prometer o aviso do fim nem dar um total', () => {
+    const wrapper = montar(fila({ retrying: ['2'], total_unknown: true }));
+    expect(aviso(wrapper, 'retrying').text()).toContain(
+      'Quem ainda espera continua na fila.'
+    );
+    expect(aviso(wrapper, 'retrying').text()).not.toContain('Aviso aqui');
+
+    const acabou = montar(fila());
+    expect(aviso(acabou, 'result').exists()).toBe(false);
+  });
+
   it.each([
     ['direct', 38, 0, 'Pronto. 38 pessoas receberam.'],
     ['direct', 1, 0, 'Pronto. 1 pessoa recebeu.'],

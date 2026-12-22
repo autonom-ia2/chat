@@ -39,7 +39,8 @@ class Crm::MetaAds::ComentariosIa::RefazerAFila
   def repor(account_id)
     Crm::MetaAds::ComentariosIa::Registro.lugares_da_espera(account_id, lote: ESPERA::LOTE) do |textos|
       faltavam = ESPERA.por!(textos.map { |texto| ESPERA::Lugar.ler(texto) })
-      faltavam.select(&:de_novo).group_by(&:care_id).each { |care_id, lugares| ESPERA.no_pedido!(care_id, lugares.map(&:id)) }
+      # Quem já acabou não está mais no banco: a lista do pedido ficaria pela metade, e a tela diria um total errado.
+      faltavam.select(&:de_novo).map(&:care_id).uniq.each { |care_id| ESPERA.esquecer_pedido!(care_id) }
     end
   end
 end

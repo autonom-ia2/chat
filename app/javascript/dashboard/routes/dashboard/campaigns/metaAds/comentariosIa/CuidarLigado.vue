@@ -422,7 +422,10 @@ const avisosDaFila = computed(() => {
       key: 'retrying',
       icon: 'i-lucide-loader-circle motion-safe:animate-spin',
       title: contado(`${KEY}.RETRY_ALL.GOING`, mandandoDeNovo.value),
-      text: t(`${KEY}.RETRY_ALL.GOING_HINT`),
+      // Sem a lista do pedido, não haverá um total no fim: a tela só diz o que sabe.
+      text: t(
+        `${KEY}.RETRY_ALL.${fila.value.total_unknown ? 'GOING_REST' : 'GOING_HINT'}`
+      ),
     },
     waiting && {
       key: 'waiting',

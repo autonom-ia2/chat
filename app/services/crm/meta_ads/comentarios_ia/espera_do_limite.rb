@@ -12,9 +12,9 @@
 # - FILA, uma por post da caixa, na ordem do comentário. `chamar` tira daqui, um post de cada vez (POSTS é o rodízio): quem comenta
 #   num post pequeno não espera a fila inteira do que viralizou;
 # - SAINDO: chamado, com prazo. Passado o prazo (o processo morreu, ou o job ainda não rodou), volta para a FILA;
-# - DEPOIS: a Meta ou a IA não respondeu. Volta para a FILA passado ADIAMENTO, e os de trás passam;
-# - VENCENDO: passou dos 7 dias. Como SAINDO, mas sem ocupar raia nem contar no minuto: esse não chega a falar com a Meta.
-# O post pausado, ou com a chave da conta desligada, sai do rodízio (PARADOS) com a fila dele guardada, até voltar.
+# - DEPOIS: a Meta ou a IA não respondeu. Volta para a FILA passado ADIAMENTO, e os de trás passam.
+# O rodízio pula o post pausado, ou com a chave da conta desligada (`posts_ligados`), e quem passou dos 7 dias: esses não falam com a
+# Meta, e quem os tira é a varredura, uma leva por caixa de cada vez (`tirar_vencidos!`).
 #
 # O ritmo: RAIAS ao mesmo tempo e POR_MINUTO chamados por minuto. São 600 por hora, 80% do limite: o resto fica para o que sai fora da
 # fila (o que a equipe manda pela tela e outros sistemas ligados à mesma conta). Limite de novo: `fechar!` para a caixa por PAUSA.
@@ -30,17 +30,17 @@ module Crm::MetaAds::ComentariosIa::EsperaDoLimite # rubocop:disable Metrics/Mod
   # Quanto a tela ainda mostra o resultado do "Tentar de novo" depois que ele acaba.
   RESULTADO = 1.day
   TRAVA = 5.seconds
-  # Quantos voltam para a FILA de cada vez: a trava é curta.
+  # Quantos de cada vez: a trava é curta, e a leva de vencidos cabe em PRAZO_DO_ENVIO.
   LOTE = 200
   PREFIXO = 'COMENTARIOS_IA_ESPERA'.freeze
   CAIXAS = "#{PREFIXO}::CAIXAS".freeze
   PRONTA = "#{PREFIXO}::PRONTA".freeze
   # Onde está quem já deixou a FILA e ainda tem lugar.
-  LISTAS = %w[SAINDO DEPOIS VENCENDO].freeze
+  LISTAS = %w[SAINDO DEPOIS].freeze
   REGISTRO = Crm::MetaAds::ComentariosIa::Registro
 
   # O que a tela recebe quando não há cuidado.
-  NINGUEM = { waiting: 0, retrying: [], hours: 0, retried: 0, asked: [] }.freeze
+  NINGUEM = { waiting: 0, retrying: [], hours: 0, retried: 0, asked: [], total_unknown: false }.freeze
 
   # Um lugar na fila. `de_novo`: foi o dono que pediu ("Tentar de novo", "Chamar no privado").
   Lugar = Struct.new(:comentario, :care_id, :decisao, :de_novo, keyword_init: true) do
@@ -108,15 +108,13 @@ module Crm::MetaAds::ComentariosIa::EsperaDoLimite # rubocop:disable Metrics/Mod
     end
   end
 
-  # A caixa e os posts com fila também voltam, se foi só isso que se perdeu. O post parado, ou só com gente em DEPOIS, não entra no
-  # rodízio.
+  # A caixa e os posts com fila também voltam, se foi só isso que se perdeu. O post só com gente em DEPOIS não entra no rodízio.
   def por_na_caixa!(conn, inbox_id, lote)
     onde = onde_estao(conn, inbox_id, lote)
     faltam = onde.filter_map { |lugar, texto, listas| lugar if texto.nil? || listas.none? }
-    com_fila = posts_com_fila(onde) - conn.smembers(chave('PARADOS', inbox_id))
     conn.multi do |tudo|
       tudo.sadd(CAIXAS, [inbox_id.to_s])
-      com_fila.each { |care_id| tudo.zadd(chave('POSTS', inbox_id), 0, care_id, nx: true) }
+      posts_com_fila(onde).each { |care_id| tudo.zadd(chave('POSTS', inbox_id), 0, care_id, nx: true) }
       faltam.each { |lugar| dar_lugar!(tudo, inbox_id, lugar) }
     end
     faltam
@@ -170,12 +168,19 @@ module Crm::MetaAds::ComentariosIa::EsperaDoLimite # rubocop:disable Metrics/Mod
   end
 
   # Quem chega agora espera nesta caixa? Sim com gente na frente, e na pausa do limite mesmo sem ninguém: a Meta recusaria. Quem está
-  # adiado ou num post parado não segura ninguém. Com o Redis perdido, quem sabe é o banco.
+  # adiado ou num post pausado não segura ninguém. Com o Redis perdido, quem sabe é o banco.
   def gente_na_vez?(inbox_id)
     no_redis = redis do |conn|
-      conn.exists?(chave('FECHADA', inbox_id)) || %w[POSTS SAINDO].any? { |nome| conn.zcard(chave(nome, inbox_id)).positive? }
+      conn.exists?(chave('FECHADA', inbox_id)) || conn.zcard(chave('SAINDO', inbox_id)).positive? || posts_ligados(conn, inbox_id).any?
     end
-    no_redis || (!pronta? && REGISTRO.esperando_na_caixa?(inbox_id))
+    no_redis || (!pronta? && espera_no_banco?(inbox_id))
+  end
+
+  def espera_no_banco?(inbox_id)
+    REGISTRO.lugares_da_espera(Inbox.where(id: inbox_id).pick(:account_id), lote: LOTE) do |textos|
+      return true if textos.any? { |texto| Lugar.ler(texto).comentario.inbox_id.to_i == inbox_id.to_i }
+    end
+    false
   end
 
   def fechar!(inbox_id)
@@ -200,9 +205,8 @@ module Crm::MetaAds::ComentariosIa::EsperaDoLimite # rubocop:disable Metrics/Mod
     redis do |conn|
       next false unless conn.set(chave('ENVIANDO', "#{inbox_id}::#{id}"), 1, nx: true, ex: PRAZO_DO_ENVIO.to_i)
 
-      onde = %w[SAINDO VENCENDO].find { |nome| conn.zscore(chave(nome, inbox_id), id) }
-      if onde
-        conn.zadd(chave(onde, inbox_id), PRAZO_DO_ENVIO.from_now.to_f, id)
+      if conn.zscore(chave('SAINDO', inbox_id), id)
+        conn.zadd(chave('SAINDO', inbox_id), PRAZO_DO_ENVIO.from_now.to_f, id)
         next true
       end
       conn.del(chave('ENVIANDO', "#{inbox_id}::#{id}"))
@@ -213,27 +217,18 @@ module Crm::MetaAds::ComentariosIa::EsperaDoLimite # rubocop:disable Metrics/Mod
   # O envio acabou, de qualquer jeito: a raia fica livre para o próximo.
   def terminou!(inbox_id, comment_id)
     redis do |conn|
-      %w[SAINDO VENCENDO].each { |nome| conn.zrem(chave(nome, inbox_id), comment_id.to_s) }
+      conn.zrem(chave('SAINDO', inbox_id), comment_id.to_s)
       conn.del(chave('ENVIANDO', "#{inbox_id}::#{comment_id}"))
     end
   end
 
-  # O limite de novo: volta para o lugar dele.
+  # O limite de novo, ou o post pausado depois que ele foi chamado: volta para o lugar dele.
   def devolver!(lugar)
     redis { |conn| na_fila!(conn, lugar.comentario.inbox_id, lugar) }
   end
 
   def adiar!(inbox_id, comment_id)
     redis { |conn| conn.zadd(chave('DEPOIS', inbox_id), ADIAMENTO.from_now.to_f, comment_id.to_s) }
-  end
-
-  def parar!(lugar)
-    inbox_id = lugar.comentario.inbox_id
-    redis do |conn|
-      conn.zadd(fila(inbox_id, lugar.care_id), lugar.momento, lugar.id)
-      conn.sadd(chave('PARADOS', inbox_id), lugar.care_id.to_s)
-      conn.zrem(chave('POSTS', inbox_id), lugar.care_id.to_s)
-    end
   end
 
   # Dois que acabam juntos disputam a trava, que dura milissegundos: quem perde tenta de novo, para nenhuma raia ficar parada.
@@ -271,61 +266,44 @@ module Crm::MetaAds::ComentariosIa::EsperaDoLimite # rubocop:disable Metrics/Mod
     ids.select(&com_gente).map(&:to_i)
   end
 
-  # O cuidado que voltou (ou foi apagado) volta para o rodízio. No que continua parado, só é chamado quem passou dos 7 dias, para o dono
-  # ver o porquê: até LOTE por caixa de cada vez, e o resto na próxima varredura.
-  def acordar_parados!(inbox_id)
-    vagas = LOTE
-    redis { |conn| conn.smembers(chave('PARADOS', inbox_id)) }.each do |care_id|
-      care = Crm::MetaAdsCommentCare.find_by(id: care_id)
-      unless care.nil? || Crm::MetaAds::ComentariosIa::CuidarDaEspera.ligado?(care)
-        vagas -= chamar_vencidos(inbox_id, care_id, vagas)
-        next esquecer_o_parado(inbox_id, care_id)
-      end
-
-      redis do |conn|
-        conn.srem(chave('PARADOS', inbox_id), care_id)
-        conn.zadd(chave('POSTS', inbox_id), 0, care_id, nx: true)
-      end
-    end
-  end
-
-  # Parado e sem ninguém na fila: não há o que acordar. Volta se alguém entrou nesse instante.
-  def esquecer_o_parado(inbox_id, care_id)
+  # Quem passou dos 7 dias, com o cuidado ligado ou não, sai da FILA para o dono ver o porquê: até LOTE. Fica em DEPOIS enquanto a
+  # varredura cuida dele: se ela morrer no meio, ele volta.
+  def tirar_vencidos!(inbox_id)
     redis do |conn|
-      next if conn.zcard(fila(inbox_id, care_id)).positive?
-
-      conn.srem(chave('PARADOS', inbox_id), care_id)
-      conn.sadd(chave('PARADOS', inbox_id), care_id) if conn.zcard(fila(inbox_id, care_id)).positive?
+      conn.zrange(chave('POSTS', inbox_id), 0, -1).each_with_object([]) do |care_id, vencidos|
+        ids = conn.zrangebyscore(fila(inbox_id, care_id), '-inf', "(#{janela}", limit: [0, LOTE - vencidos.size])
+        ids.each { |id| tirar_da_fila(conn, inbox_id, care_id, id, para: 'DEPOIS') }
+        proximo_post(conn, inbox_id, care_id) if ids.any?
+        vencidos.concat(ids)
+      end
     end
   end
 
-  def chamar_vencidos(inbox_id, care_id, vagas)
-    return 0 if vagas.zero?
+  # Os posts do rodízio que podem mandar agora, o que esperou mais primeiro. O do cuidado apagado também: a pessoa precisa ficar livre.
+  def posts_ligados(conn, inbox_id)
+    ids = conn.zrange(chave('POSTS', inbox_id), 0, -1)
+    return ids if ids.empty?
 
-    janela = Crm::MetaAds::ComentariosIa::Cuidar::JANELA.ago.to_f
-    ids = redis do |conn|
-      conn.zrangebyscore(fila(inbox_id, care_id), '-inf', janela, limit: [0, vagas]).each do |id|
-        tirar_da_fila(conn, inbox_id, care_id, id, para: 'VENCENDO')
-      end
-    end
-    ids.each { |id| Crm::MetaAds::ComentariosIa::EsperaDoLimiteJob.perform_later(inbox_id, id) }
-    ids.size
+    cuidados = Crm::MetaAdsCommentCare.where(id: ids).includes(:account)
+    ids - cuidados.reject { |care| Crm::MetaAds::ComentariosIa::CuidarDaEspera.ligado?(care) }.map { |care| care.id.to_s }
   end
 
   # Para a tela do cuidado: quantas pessoas dele esperam a vez (`waiting`), os comentários que o dono pediu e ainda não acabaram
   # (`retrying`), em quantas horas a gente dele acaba (`hours`) e, terminado o último pedido do dono, quais ele pediu (`asked`) e quantos
-  # a Meta aceitou (`retried`).
+  # a Meta aceitou (`retried`). `total_unknown`: o Redis perdeu a lista do pedido, e a tela não dá um total.
   def do_cuidado(care, inbox_ids)
-    esperam, de_novo = redis { |conn| [conn.scard(chave('ESPERAM', care.id)), conn.smembers(chave('DE_NOVO', care.id))] }
-    pedidos = de_novo.empty? ? redis { |conn| conn.smembers(chave('PEDIDO', care.id)) } : []
-    { waiting: esperam, retrying: de_novo, hours: esperam.zero? ? 0 : horas(esperam + de_novo.size, inbox_ids), asked: pedidos,
-      retried: aceitos(care, pedidos) }
+    esperam, de_novo, pedidos = redis do |conn|
+      [conn.scard(chave('ESPERAM', care.id)), *%w[DE_NOVO PEDIDO].map { |nome| conn.smembers(chave(nome, care.id)) }]
+    end
+    pedidos_prontos = de_novo.empty? ? pedidos : []
+    { waiting: esperam, retrying: de_novo, hours: esperam.zero? ? 0 : horas(esperam + de_novo.size, inbox_ids), asked: pedidos_prontos,
+      retried: aceitos(care, pedidos_prontos), total_unknown: de_novo.any? && pedidos.empty? }
   end
 
   # No rodízio, a gente deste post divide a caixa com a dos outros: espera no máximo uma volta de todos por pessoa, ou a caixa inteira.
   def horas(quantos, inbox_ids)
     por_post = redis do |conn|
-      posts = inbox_ids.flat_map { |inbox_id| conn.zrange(chave('POSTS', inbox_id), 0, -1).map { |care_id| fila(inbox_id, care_id) } }
+      posts = inbox_ids.flat_map { |inbox_id| posts_ligados(conn, inbox_id).map { |care_id| fila(inbox_id, care_id) } }
       conn.pipelined { |juntas| posts.each { |post| juntas.zcard(post) } }
     end
     na_frente = (quantos * por_post.size).clamp(quantos, [por_post.sum, quantos].max)
@@ -338,17 +316,22 @@ module Crm::MetaAds::ComentariosIa::EsperaDoLimite # rubocop:disable Metrics/Mod
     REGISTRO.acoes(care.account_id).where(action: 'private_reply', comment_id: comment_ids).where.not(confirmed_at: nil).count
   end
 
-  # Quem o dono mandou tentar de novo, para a tela dizer o resultado quando acabar. Sem pedido em andamento, o anterior sai.
+  # Quem o dono mandou tentar de novo, para a tela dizer o resultado quando acabar. Sem pedido em andamento, o anterior sai. Com um em
+  # andamento e a lista dele perdida, não começa outra: o total sairia errado.
   def guardar_pedido!(care, comment_ids)
-    redis { |conn| conn.del(chave('PEDIDO', care.id)) if conn.scard(chave('DE_NOVO', care.id)).zero? }
-    no_pedido!(care.id, comment_ids)
+    pedido = chave('PEDIDO', care.id)
+    redis do |conn|
+      em_andamento = conn.scard(chave('DE_NOVO', care.id)).positive?
+      next if em_andamento && !conn.exists?(pedido)
+
+      conn.del(pedido) unless em_andamento
+      conn.sadd(pedido, comment_ids.map(&:to_s))
+      conn.expire(pedido, Crm::MetaAds::ComentariosIa::Cuidar::JANELA.to_i)
+    end
   end
 
-  def no_pedido!(care_id, comment_ids)
-    redis do |conn|
-      conn.sadd(chave('PEDIDO', care_id), comment_ids.map(&:to_s))
-      conn.expire(chave('PEDIDO', care_id), Crm::MetaAds::ComentariosIa::Cuidar::JANELA.to_i)
-    end
+  def esquecer_pedido!(care_id)
+    redis { |conn| conn.del(chave('PEDIDO', care_id)) }
   end
 
   # Alguém do pedido acabou. O prazo do resultado só começa quando não falta mais ninguém: a fila pode levar dias, pausada.
@@ -361,11 +344,11 @@ module Crm::MetaAds::ComentariosIa::EsperaDoLimite # rubocop:disable Metrics/Mod
     redis do |conn|
       next [] if parada?(conn, inbox_id)
 
-      devolver_vencidos(conn, inbox_id)
+      voltar_para_a_fila(conn, inbox_id)
       raias = (conn.exists?(chave('ABERTA', inbox_id)) ? RAIAS : 1) - conn.zcard(chave('SAINDO', inbox_id))
-      escolhidos, vencidos = do_rodizio(conn, inbox_id, [raias, cabem_no_minuto(conn, inbox_id)].min)
+      escolhidos = do_rodizio(conn, inbox_id, [raias, cabem_no_minuto(conn, inbox_id)].min)
       contar_no_minuto(conn, inbox_id, escolhidos.size) if escolhidos.any?
-      escolhidos + vencidos
+      escolhidos
     end
   end
 
@@ -374,24 +357,27 @@ module Crm::MetaAds::ComentariosIa::EsperaDoLimite # rubocop:disable Metrics/Mod
     conn.exists?(chave('FECHADA', inbox_id)) || !conn.exists?(PRONTA)
   end
 
-  # [quem sai agora, quem passou dos 7 dias]. O vencido não chega a falar com a Meta: não ocupa raia nem conta no minuto, e os de trás
-  # não vencem por causa dele. Até LOTE de cada vez.
+  # Quem passou dos 7 dias fica para `tirar_vencidos!`: não ocupa raia nem minuto, e os de trás não esperam por ele.
   def do_rodizio(conn, inbox_id, vagas)
+    posts = posts_ligados(conn, inbox_id)
     escolhidos = []
-    vencidos = []
-    while escolhidos.size < vagas && vencidos.size < LOTE && (care_id = conn.zrange(chave('POSTS', inbox_id), 0, 0).first)
-      id, momento = conn.zrange(fila(inbox_id, care_id), 0, 0, with_scores: true).first
+    while escolhidos.size < vagas && (care_id = posts.shift)
+      id = conn.zrangebyscore(fila(inbox_id, care_id), janela, '+inf', limit: [0, 1]).first
       if id
-        venceu = momento < Crm::MetaAds::ComentariosIa::Cuidar::JANELA.ago.to_f
-        tirar_da_fila(conn, inbox_id, care_id, id, para: venceu ? 'VENCENDO' : 'SAINDO')
-        (venceu ? vencidos : escolhidos) << id
+        tirar_da_fila(conn, inbox_id, care_id, id)
+        escolhidos << id
+        posts << care_id
       end
       proximo_post(conn, inbox_id, care_id)
     end
-    [escolhidos, vencidos]
+    escolhidos
   end
 
-  # Entra em SAINDO antes de deixar a FILA: o processo que morre no meio não perde ninguém.
+  def janela
+    Crm::MetaAds::ComentariosIa::Cuidar::JANELA.ago.to_f
+  end
+
+  # Entra na outra lista antes de deixar a FILA: o processo que morre no meio não perde ninguém.
   def tirar_da_fila(conn, inbox_id, care_id, id, para: 'SAINDO')
     conn.zadd(chave(para, inbox_id), PRAZO_DO_ENVIO.from_now.to_f, id)
     conn.zrem(fila(inbox_id, care_id), id)
@@ -406,9 +392,9 @@ module Crm::MetaAds::ComentariosIa::EsperaDoLimite # rubocop:disable Metrics/Mod
     conn.zadd(posts, 0, care_id, nx: true) if conn.zcard(fila(inbox_id, care_id)).positive?
   end
 
-  # O prazo de SAINDO, de DEPOIS ou de VENCENDO passou: de volta à FILA, no lugar do comentário. Sem lugar, ele já saiu. O que
-  # passa do LOTE volta na próxima chamada.
-  def devolver_vencidos(conn, inbox_id)
+  # O prazo de SAINDO ou de DEPOIS passou: de volta à FILA, no lugar do comentário. Sem lugar, ele já saiu. O que passa do LOTE volta
+  # na próxima chamada.
+  def voltar_para_a_fila(conn, inbox_id)
     LISTAS.each do |nome|
       ids = conn.zrangebyscore(chave(nome, inbox_id), '-inf', Time.current.to_f, limit: [0, LOTE])
       next if ids.empty?

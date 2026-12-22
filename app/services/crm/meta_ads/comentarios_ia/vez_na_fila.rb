@@ -1,0 +1,46 @@
+# IA cuida dos comentários (#4010): resolve a vez de uma pessoa na fila do limite por hora da Meta (EsperaDoLimite) e a põe onde ela
+# passa a estar: fora da fila, de volta ao lugar ou para depois. Não chama ninguém: isso é do EsperaDoLimiteJob e da varredura.
+class Crm::MetaAds::ComentariosIa::VezNaFila
+  ESPERA = Crm::MetaAds::ComentariosIa::EsperaDoLimite
+  REGISTRO = Crm::MetaAds::ComentariosIa::Registro
+
+  def initialize(inbox_id, comment_id)
+    @inbox_id = inbox_id
+    @comment_id = comment_id
+  end
+
+  # A linha de espera no banco é que diz se a pessoa ainda espera.
+  def call
+    lugar = ESPERA.lugar(@inbox_id, @comment_id)
+    return ESPERA.sair!(@inbox_id, @comment_id) unless lugar && REGISTRO.esperando?(lugar.comentario)
+
+    resolver(lugar)
+  rescue StandardError => e
+    # Um defeito num comentário não prende os de trás: ele fica para depois, até os 7 dias.
+    ESPERA.adiar!(@inbox_id, @comment_id)
+    ChatwootExceptionTracker.new(e, account: Account.find_by(id: lugar&.comentario&.account_id)).capture_exception
+  end
+
+  private
+
+  def resolver(lugar)
+    desfecho = Crm::MetaAds::ComentariosIa::CuidarDaEspera.new(lugar).call
+    case desfecho
+    when :limite, :parado then ESPERA.devolver!(lugar)
+    when :depois then ESPERA.adiar!(@inbox_id, @comment_id)
+    else
+      ESPERA.abriu!(@inbox_id) if desfecho == :mandou
+      sair_da_fila(lugar)
+    end
+  end
+
+  def sair_da_fila(lugar)
+    # A marca do pedido e o fim da espera juntos: sem a marca, o botão voltaria para quem já ganhou a segunda tentativa.
+    Crm::MetaAdsCommentAction.transaction do
+      REGISTRO.tentou_pelo_dono!(Crm::MetaAds::ComentariosIa::Cuidar.registrado(lugar.comentario)) if lugar.de_novo
+      REGISTRO.soltar!(lugar.comentario, REGISTRO::NA_FILA)
+    end
+    ESPERA.sair!(@inbox_id, @comment_id)
+    ESPERA.pedido_andou!(lugar.care_id) if lugar.de_novo
+  end
+end
