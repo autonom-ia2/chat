@@ -23,8 +23,10 @@ module Instagram::Portas::Chegada
     return if hora <= CLIQUE_VALE.ago
 
     portas = portas_do_instagram(messaging.dig(:recipient, :id).to_s)
-    veio_de_anuncio(portas, pessoa, hora) if de_anuncio?(messaging)
+    return unless diz_de_onde?(messaging)
+
     porta = porta_do_codigo(portas, codigo(messaging))
+    veio_por_outro_lugar(portas.where.not(inbox_id: porta&.inbox_id), pessoa, hora)
     clicou!(porta, pessoa, hora) if porta
   rescue StandardError => e
     ChatwootExceptionTracker.new(e).capture_exception
@@ -78,15 +80,20 @@ module Instagram::Portas::Chegada
   # deixa a hora: um clique de antes, entregue depois dela, não vale.
   def veio_pelo_link?(porta, messaging)
     clicou = clique_guardado(porta.inbox_id, messaging)
-    codigo = codigo(messaging)
-    return clicou.present? unless codigo || de_anuncio?(messaging)
+    return clicou.present? unless diz_de_onde?(messaging)
 
     gastar(porta.inbox_id, messaging, Crm::MetaAds::MessagingReferral::Click.time(messaging[:timestamp]) || Time.current)
-    codigo == porta.codigo
+    codigo(messaging) == porta.codigo
   end
 
-  # O nosso código, venha de onde vier; nil quando não há.
+  def diz_de_onde?(messaging)
+    codigo(messaging).present? || de_anuncio?(messaging)
+  end
+
+  # O nosso código, venha de onde vier; nil quando não há. Num anúncio não vale: a pessoa veio pelo anúncio.
   def codigo(messaging)
+    return if de_anuncio?(messaging)
+
     referrals(messaging).pluck(:ref).find { |ref| ref.to_s.start_with?(Instagram::Porta::PREFIXO_DO_CODIGO) }
   end
 
@@ -143,11 +150,13 @@ module Instagram::Portas::Chegada
     clicado_em > hora.to_i || (clicado_em == hora.to_i && porta_id == SEM_PORTA)
   end
 
-  # Quem tocou num anúncio veio por ele: o clique de antes, no link, já não diz de onde a pessoa veio. Fica a hora, sem porta
-  # nenhuma, para o link aberto antes e entregue depois também não valer. Só onde há link e a conta usa as portas.
-  def veio_de_anuncio(portas, pessoa, hora)
-    portas.where(tipo: Instagram::Portas::Link::TIPO).includes(:account).find_each do |porta|
-      guardar_clique(porta.inbox_id, pessoa, hora, SEM_PORTA) if Instagram::Portas::Perguntas.ligada?(porta.account)
+  # Quem tocou num anúncio, ou abriu o link de outra caixa deste Instagram, veio por ali: o clique de antes, no link daqui, já
+  # não diz de onde a pessoa veio. Fica a hora, sem porta nenhuma, para o link aberto antes e entregue depois também não valer.
+  # Só onde há link e a conta usa as portas.
+  def veio_por_outro_lugar(portas, pessoa, hora)
+    caixas = Inbox.where(id: portas.where(tipo: Instagram::Portas::Link::TIPO).select(:inbox_id))
+    caixas.includes(:account).find_each do |inbox|
+      guardar_clique(inbox.id, pessoa, hora, SEM_PORTA) if Instagram::Portas::Perguntas.ligada?(inbox.account)
     end
   end
 

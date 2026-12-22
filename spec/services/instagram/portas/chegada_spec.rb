@@ -23,10 +23,10 @@ RSpec.describe Instagram::Portas::Chegada do
 
   describe '.do_evento' do
     it 'reconhece o nosso código e deixa o resto para um job, com a hora do clique', :aggregate_failures do
-      expect { described_class.do_evento(evento) }.to have_enqueued_job(job).with(porta.id, pessoa, be_within(5).of(Time.current.to_i)).once
       clique = 2.hours.ago.to_i
       com_hora = evento.merge(timestamp: clique * 1000)
       expect { described_class.do_evento(com_hora) }.to have_enqueued_job(job).with(porta.id, pessoa, clique)
+      expect { described_class.do_evento(evento) }.to have_enqueued_job(job).with(porta.id, pessoa, be_within(5).of(Time.current.to_i)).once
     end
 
     it 'o clique que a Meta entrega com mais de um dia já não vale', :aggregate_failures do
@@ -120,6 +120,26 @@ RSpec.describe Instagram::Portas::Chegada do
 
       expect(described_class.marca_da_mensagem(inbox, pela_outra)).to eq({})
       expect(described_class.marca_da_mensagem(inbox, evento(message: { mid: 'm2', text: 'Oi' }).except(:referral))).to eq({})
+    end
+
+    it 'o mesmo Instagram em duas contas: vale só o último link aberto', :aggregate_failures do
+      outra_conta = create(:account)
+      outra_conta.enable_features!('instagram_portas_de_entrada')
+      outra_caixa = create(:channel_instagram, account: outra_conta, instagram_id: inbox.channel.instagram_id).inbox
+      outra = create(:instagram_porta, :link, account: outra_conta, inbox: outra_caixa)
+      described_class.do_evento(evento.merge(timestamp: 10.minutes.ago.to_i))
+      described_class.do_evento(evento(ref: outra.codigo))
+      mensagem = evento(message: { mid: 'm1', text: 'Oi' }).except(:referral)
+
+      expect(described_class.marca_da_mensagem(inbox, mensagem)).to eq({})
+      expect(described_class.marca_da_mensagem(outra_caixa, mensagem)).to eq(described_class::MARCA => outra.id)
+    end
+
+    it 'o anúncio que leva o nosso código no ref é anúncio', :aggregate_failures do
+      anuncio = { ref: porta.codigo, source: 'ADS', ad_id: '120200000000000001' }
+
+      expect { described_class.do_evento(evento(referral: anuncio)) }.not_to have_enqueued_job(job)
+      expect(described_class.marca_da_mensagem(inbox, evento(message: { mid: 'm1', referral: anuncio }).except(:referral))).to eq({})
     end
 
     it 'sem Redis na hora de gastar o clique, a mensagem segue' do
