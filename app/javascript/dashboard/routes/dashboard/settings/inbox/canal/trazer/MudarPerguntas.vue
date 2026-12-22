@@ -43,8 +43,9 @@ const guardados = ref(
     ? [{ perguntas: props.deAntes, rotulo: props.rotuloDeAntes }]
     : []
 );
-// O rótulo do que está na tela, para quando ele for guardado; vazio quando fomos nós que escrevemos e não há o que guardar.
-const rotuloDaTela = ref(props.curtas ? '' : t(`${M}.AS_QUE_ESCREVI`));
+// O rótulo do que está na tela, para quando ele for guardado: só são "as que eu escrevi" depois que a pessoa digita. Vazio
+// quando fomos nós que escrevemos e não há o que guardar.
+const rotuloDaTela = ref(props.curtas ? '' : t(`${M}.AS_DE_ANTES`));
 const escreveu = ref(false);
 const escrevendo = ref(false);
 const naoEscreveu = ref(false);
@@ -113,6 +114,7 @@ const escrever = async () => {
   if (este !== pedido) return;
   pararDeEscrever();
   if (!outras.length) {
+    if (!perguntas.value.length) trocar(naTela);
     naoEscreveu.value = true;
     return;
   }
@@ -204,7 +206,7 @@ defineExpose({ pendente, salvarPendente });
           :aria-invalid="erroDoCampo(indice) ? true : undefined"
           :aria-describedby="erroDoCampo(indice)"
           :data-campo="indice"
-          class="block w-full h-auto min-h-12 px-3.5 py-3 m-0 text-base leading-6 border-0 resize-none rounded-xl bg-n-solid-1 text-n-slate-12 placeholder:text-n-slate-11 ring-inset [field-sizing:content] focus:outline-none dark:focus:outline-none focus-visible:ring-2"
+          class="block w-full h-auto min-h-12 px-3.5 py-3 m-0 text-base leading-6 border-0 resize-none rounded-xl bg-n-solid-1 text-n-slate-12 placeholder:text-n-slate-11 dark:placeholder:text-n-slate-11 ring-inset [field-sizing:content] focus:outline-none dark:focus:outline-none focus-visible:ring-2"
           :class="
             erroDoCampo(indice)
               ? 'ring-2 ring-n-ruby-11 focus-visible:!outline focus-visible:!outline-2 focus-visible:!outline-offset-2 focus-visible:!outline-n-blue-11'

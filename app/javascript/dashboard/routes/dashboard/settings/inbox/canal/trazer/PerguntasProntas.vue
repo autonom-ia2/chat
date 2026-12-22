@@ -234,7 +234,8 @@ const tirarDoInstagram = async () => {
 };
 
 const abrirMudanca = () => {
-  falha.value = null;
+  // Cancelar não faz a dúvida sumir: ela só sai quando se sabe.
+  if (!semSaber.value) falha.value = null;
   iaEscreveu.value = false;
   campos.value = perguntas.value;
   modo.value = 'mudar';
@@ -246,7 +247,10 @@ const fecharMudanca = () => {
 };
 const salvarMudanca = async lista => {
   const deu = await publicar(lista);
-  if (deu) fecharMudanca();
+  if (deu) {
+    falha.value = null;
+    fecharMudanca();
+  }
   return deu;
 };
 watch(
@@ -260,9 +264,20 @@ watch(
 );
 
 watch(
-  [tela, perguntas, mudando, campos, iaEscrevendo, noInstagram, agente],
+  [
+    tela,
+    perguntas,
+    mudando,
+    campos,
+    iaEscrevendo,
+    noInstagram,
+    agente,
+    semSaber,
+  ],
   () => {
-    if (tela.value === TELAS.NAO_LEU || (caiu.value && !dados.value)) {
+    const naoSeSabe =
+      tela.value === TELAS.NAO_LEU || (semSaber.value && !mudando.value);
+    if (naoSeSabe || (caiu.value && !dados.value)) {
       previa.value = null;
       return;
     }
@@ -491,8 +506,15 @@ defineExpose({
           "
           :texto="
             agente
-              ? $t('INSTAGRAM_PORTAS.PERGUNTAS.JA_TEM.TEXTO', { agente })
-              : $t('INSTAGRAM_PORTAS.PERGUNTAS.JA_TEM.TEXTO_EQUIPE')
+              ? $t(
+                  'INSTAGRAM_PORTAS.PERGUNTAS.JA_TEM.TEXTO',
+                  { agente },
+                  perguntas.length
+                )
+              : $t(
+                  'INSTAGRAM_PORTAS.PERGUNTAS.JA_TEM.TEXTO_EQUIPE',
+                  perguntas.length
+                )
           "
         />
         <AvisoDaJornada
@@ -581,7 +603,7 @@ defineExpose({
       />
 
       <p
-        v-if="tela === TELAS.NO_AR"
+        v-if="tela === TELAS.NO_AR && !semSaber"
         class="m-0 text-sm leading-relaxed text-n-slate-11"
         data-quem-responde
       >

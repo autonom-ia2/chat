@@ -67,14 +67,14 @@ class Instagram::Portas::Publicacao
     true
   end
 
-  # O conjunto que sai na volta, guardado antes de publicar. A Meta pode ter aplicado a tentativa anterior sem a resposta
-  # chegar: aí a leitura já traz o conjunto pedido, e o que saiu é o guardado naquela hora.
+  # O conjunto que sai na volta, guardado antes de publicar, com folga para um login que demore a voltar. A Meta pode ter
+  # aplicado a tentativa anterior sem a resposta chegar: aí a leitura já traz o conjunto pedido, e o que saiu é o guardado.
   def o_que_sai(grupos)
     textos = GRUPOS.textos(grupos)
     return if textos.empty?
     return Rails.cache.read(chave_do_que_sai) if textos == @lista
 
-    Rails.cache.write(chave_do_que_sai, grupos, expires_in: 2.days)
+    Rails.cache.write(chave_do_que_sai, grupos, expires_in: 30.days)
     grupos
   end
 
