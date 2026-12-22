@@ -138,7 +138,7 @@ RSpec.describe 'Carteira de seguros: seguro de outra corretora', type: :request 
     end
 
     it 'guarda com o lembrete: de fora, da pessoa da tela, com a corretora, o PDF e a história; a leitura sai' do
-      leitura_id = ler_e_responder
+      leitura_id = ler_e_responder(campos: lido.merge('segurado_documento' => '10020030088'))
 
       guardar(leitura_id)
 
@@ -146,7 +146,8 @@ RSpec.describe 'Carteira de seguros: seguro de outra corretora', type: :request 
       seguro = pessoa.apolices.sole
       expect(seguro).to have_attributes(de_fora: true, corretora_de_fora: 'Corretora Exemplo', tipo: 'auto', seguradora: 'Seguradora Exemplo',
                                         fim_vigencia: Date.new(2027, 3, 10), inicio_vigencia: Date.new(2026, 3, 10), numero: 'EX-000222',
-                                        bem: 'Carro Exemplo 2020', valor_centavos: nil, origem: 'pdf', lembrete_aceito_em: be_present)
+                                        bem: 'Carro Exemplo 2020', valor_centavos: nil, origem: 'pdf', lembrete_aceito_em: be_present,
+                                        dono_documento: '10020030088')
       expect(seguro.pdf).to be_attached
       expect(seguro.eventos.pluck(:tipo)).to contain_exactly('chegou_de_fora', 'pdf_anexado')
       expect(seguro.eventos.find_by(tipo: 'chegou_de_fora').valores).to eq('lembrete' => true)

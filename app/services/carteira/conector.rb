@@ -45,7 +45,9 @@ module Carteira::Conector
   end
 
   def self.pede_login?(account)
-    conexao = disponivel?(account) && conexao(account)
+    return false unless disponivel?(account)
+
+    conexao = conexao(account)
     return false unless conexao&.credentials_present?
     return true if conexao.status == LOGIN_RECUSADO
 

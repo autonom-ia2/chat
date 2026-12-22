@@ -61,6 +61,14 @@ RSpec.describe Autonomia::Guide::Acoes do
       expect(para(admin).catalogo.select { |acao| acao.include?(' relacionamentos/trazer/') }).to match_array(do_trazer)
     end
 
+    # #4010: o "Tentar de novo" dos comentários manda o privado a todas as pessoas recusadas do post, e mensagem mandada não volta.
+    it 'mandar a todos os recusados, ou a todos os que pediram o material (#4039), pede confirmação' do
+      %w[mandar_de_novo mandar_a_quem_pediu].each do |acao|
+        expect(para(admin).desfazivel?("POST seus_posts/posts/:post_id/cuidado/#{acao}")).to be(false)
+        expect(para(admin).desfazivel?("POST crm/meta_ads_connection/ads/:ad_id/cuidado/#{acao}")).to be(false)
+      end
+    end
+
     # #1809: "Excluir para sempre" da Lixeira do e-mail apaga a conversa num job; o Guia pede confirmação.
     it 'excluir para sempre da Lixeira do e-mail pede confirmação, mover de pasta não' do
       expect(para(admin).desfazivel?('DELETE conversa_canal/pastas_do_email/:conversation_id')).to be(false)

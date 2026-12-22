@@ -15,7 +15,9 @@ import { FEATURE_FLAGS } from 'dashboard/featureFlags';
 // `purpose`: com os comentários ligados, números e comentários juntos, para a autorização nova não perder os números.
 //
 // perfil: computed com { rede, inboxId }; precisa: computed, true quando falta a permissão; reler: lê de novo.
-export const useLiberarAcesso = ({ perfil, precisa, reler }) => {
+// `liberar({ outraVez: true })` (#4010): a pessoa já entrou e ainda falta permissão; a Página pede de novo o que ela recusou.
+// `semPagina` (#4010, opcional): entrou no Facebook, mas a Página não está entre as que ele liberou (outra conta, ou desmarcada).
+export const useLiberarAcesso = ({ perfil, precisa, reler, semPagina }) => {
   const { t } = useI18n();
   const { isCloudFeatureEnabled } = useAccount();
   const podeCriarCaixa = usePermissionGranted('inbox_manage');
@@ -43,11 +45,14 @@ export const useLiberarAcesso = ({ perfil, precisa, reler }) => {
       ? ['read_insights', 'pages_read_user_content', 'pages_manage_engagement']
       : ['read_insights'];
 
-  const liberar = async () => {
+  const liberar = async ({ outraVez = false } = {}) => {
     const { rede, inboxId } = perfil.value;
     try {
       if (rede === 'facebook') {
-        const token = await login(escoposDaPagina());
+        const token = await login(
+          escoposDaPagina(),
+          ...(outraVez ? [{ askAgain: true }] : [])
+        );
         if (!token) return;
         await FBChannel.reauthorizeFacebookPage({
           omniauthToken: token,
@@ -62,8 +67,10 @@ export const useLiberarAcesso = ({ perfil, precisa, reler }) => {
         purpose: comComentarios.value ? 'seus_posts_comentarios' : 'seus_posts',
       });
       window.location.href = data.url;
-    } catch {
-      useAlert(t('SEUS_POSTS.NO_PERMISSION.ERROR'));
+    } catch (error) {
+      const recusou = rede === 'facebook' && error?.response?.status === 422;
+      if (recusou && semPagina) semPagina();
+      else useAlert(t('SEUS_POSTS.NO_PERMISSION.ERROR'));
     }
   };
 

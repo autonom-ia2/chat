@@ -25,8 +25,18 @@
 # - #3306: com a resposta no comentário, também `publico`: a primeira pergunta do post que a IA responderia ali, com a
 #   resposta (`answer`), ou nil. A que o agente não sabe responder não vira exemplo, e depois de ESCRITAS_DO_PUBLICO ele para
 #   de tentar. Sem o privado, `recebe` é nil: ninguém receberia.
+# - #4039: só no comentário, `material`: o comentário que pediu o que o post promete, se um dos lidos for assim. Fica com o dono. A prévia
+#   não lê comentário a mais para achá-lo.
+# - Roda na requisição, e o rack-timeout corta em 15 s: passado TEMPO_DE_BUSCA, para de ler comentários e mostra os exemplos que achou. A
+#   leitura que já começou tem de acabar até TEMPO_DAS_LEITURAS (`prazo`); a que não acaba não leva junto os exemplos já achados.
+#   A escrita acaba até TEMPO_TOTAL e nem começa com menos de ESCRITA_MINIMA: sem ela, o exemplo vai com a mensagem do dono.
 class Crm::MetaAds::ComentariosIa::Previa
   LIMITE = 10
+  # Segundos, desde o começo.
+  TEMPO_DE_BUSCA = 6
+  TEMPO_DAS_LEITURAS = 13
+  TEMPO_TOTAL = 14
+  ESCRITA_MINIMA = 3
   RECEBE = %w[private price].freeze
   NAO_SE_APLICA = %w[no_reply].freeze
   AMOSTRA = { sample: true }.freeze
@@ -46,6 +56,7 @@ class Crm::MetaAds::ComentariosIa::Previa
   end
 
   def call
+    @comecou = agora
     lido = @fonte.ler
     return { status: lido[:status] } unless lido[:status] == 'ready'
 
@@ -63,16 +74,36 @@ class Crm::MetaAds::ComentariosIa::Previa
     achados = procurar(linhas)
     previa = { status: 'ready', recebe: (achados[:recebe] || AMOSTRA if care.no_privado?), nao: achados[:nao] }
     previa[:dono] = achados[:dono] if escreve?
+    previa[:material] = achados[:material] unless care.no_privado?
     care.no_comentario? ? previa.merge(publico: achados[:publico]) : previa
   end
 
   # Para assim que tem um exemplo de cada tipo procurado.
   def procurar(linhas)
     linhas.each_with_object({}) do |linha, achados|
-      break achados if procurados.all? { |tipo| achados.key?(tipo) }
+      break achados if passou_do_tempo? || procurados.all? { |tipo| achados.key?(tipo) }
 
       anotar(achados, linha)
+    rescue Crm::MetaAds::ComentariosIa::Classificador::Indisponivel
+      raise if achados.empty?
+
+      break achados
     end
+  end
+
+  # O que a pergunta do comentário pode levar, com as outras duas da tela ainda por fazer: o convite da legenda e a segunda leitura.
+  def prazo
+    resto = TEMPO_DAS_LEITURAS - (agora - @comecou) - Crm::MetaAds::ComentariosIa::ConviteDaLegenda::PRAZO_NA_TELA -
+            Crm::MetaAds::ComentariosIa::AceiteDoConvite::PRAZO_NA_TELA
+    resto.clamp(1, Crm::MetaAds::ComentariosIa::Classificador::PRAZO)
+  end
+
+  def passou_do_tempo?
+    agora - @comecou > TEMPO_DE_BUSCA
+  end
+
+  def agora
+    Time.current
   end
 
   # Com a escrita e o assunto proibido, a prévia também procura um comentário sobre ele, até o LIMITE.
@@ -83,7 +114,7 @@ class Crm::MetaAds::ComentariosIa::Previa
 
   # O primeiro comentário de cada tipo vira o exemplo.
   def anotar(achados, linha)
-    decisao = classificador(linha).decidir!(linha[:text])
+    decisao = classificador(linha).decidir!(linha[:text], prazo: prazo)
     tipo = tipo(decisao)
     return if tipo.nil? || achados.key?(tipo)
     return anotar_publico(achados, linha) if tipo == :publico
@@ -94,7 +125,7 @@ class Crm::MetaAds::ComentariosIa::Previa
   # #3306: a pergunta que o agente sabe responder no próprio comentário, com a resposta. Esgotadas as tentativas, nil.
   def anotar_publico(achados, linha)
     @escritas_do_publico = @escritas_do_publico.to_i + 1
-    resposta = escrita(linha).textos(PUBLICO, comentario: linha[:text])[:publico]
+    resposta = escrever(PUBLICO, linha)[:publico]
     return achados[:publico] = exemplo(linha).merge(answer: resposta) if resposta
 
     achados[:publico] = nil if @escritas_do_publico >= ESCRITAS_DO_PUBLICO
@@ -104,11 +135,21 @@ class Crm::MetaAds::ComentariosIa::Previa
   def com_a_escrita(exemplo, linha, decisao)
     return exemplo unless escreve?
 
-    textos = escrita(linha).textos(decisao, comentario: linha[:text])
+    textos = escrever(decisao, linha)
     return exemplo.merge(kept_for_owner: true) if textos.key?(:dono)
     return exemplo if textos.empty?
 
     exemplo.merge(written: { dm: privado_que_sai(textos[:privado], linha), comment: textos[:publico] })
+  end
+
+  # Os textos da Escrita, ou {} quando não cabem na requisição.
+  def escrever(decisao, linha)
+    resta = TEMPO_TOTAL - (agora - @comecou)
+    return {} if resta < ESCRITA_MINIMA
+
+    Timeout.timeout(resta) { escrita(linha).textos(decisao, comentario: linha[:text]) }
+  rescue Timeout::Error
+    {}
   end
 
   # A mesma escolha do motor (Mensagem): o escrito que não cabe com o convite e os botões dá lugar à mensagem do dono. Em só
@@ -136,19 +177,22 @@ class Crm::MetaAds::ComentariosIa::Previa
 
   def resposta(linhas)
     linha = linhas.find { |candidata| candidata[:respostas].present? }
-    return if linha.nil?
+    return if linha.nil? || passou_do_tempo?
 
     resposta = linha[:respostas].first
-    tipo = tipo(classificador(linha).decidir!(resposta[:text], pai: linha[:text]))
-    return if tipo.nil? || tipo == :publico
+    tipo = tipo(classificador(linha).decidir!(resposta[:text], pai: linha[:text], prazo: prazo))
+    return if tipo.nil? || %i[publico material].include?(tipo)
 
     { author: resposta[:author], text: resposta[:text], network: linha[:network], kind: tipo.to_s, parent: exemplo(linha) }
+  rescue Crm::MetaAds::ComentariosIa::Classificador::Indisponivel
+    nil
   end
 
   def tipo(decisao)
     return :recebe if RECEBE.include?(decisao)
     return :publico if decisao == PUBLICO
     return :dono if decisao == Crm::MetaAds::ComentariosIa::Classificador::DONO
+    return :material if Crm::MetaAds::ComentariosIa::Cuidar::MATERIAL.include?(decisao)
 
     :nao if NAO_SE_APLICA.include?(decisao)
   end

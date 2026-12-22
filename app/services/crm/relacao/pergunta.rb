@@ -49,12 +49,12 @@ class Crm::Relacao::Pergunta
     @contact.relacao_interessado? && @contact.relacao_marcada_em.nil?
   end
 
-  # Robô, automação e campanha não são a equipe (Operate::PessoaDaEquipe).
+  # Robô, automação e campanha não são a equipe (Operate::PessoaDaEquipe). A mensagem que falhou não chegou à pessoa.
   def equipe_ja_falou?
     pessoa = ::Autonomia::Agents::Operate::PessoaDaEquipe
     Message.where(account_id: @contact.account_id, conversation_id: conversas.select(:id), sender_type: ['User', nil])
            .outgoing.where(private: false).reorder(id: :desc).limit(MENSAGENS)
-           .any? { |message| pessoa.da_pessoa?(message) || pessoa.eco_do_celular?(message) }
+           .any? { |message| !message.failed? && (pessoa.da_pessoa?(message) || pessoa.eco_do_celular?(message)) }
   end
 
   def ia_nos_comentarios?

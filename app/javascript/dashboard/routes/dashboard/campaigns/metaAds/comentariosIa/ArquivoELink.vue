@@ -18,6 +18,9 @@ const props = defineProps({
   perfil: { type: Boolean, default: false },
   // Sem o passo de seguir, o arquivo vai sempre num botão (MensagemFinal).
   direto: { type: Boolean, default: false },
+  // #4039: quem veio do pedido do material: o que falta é ele, não algo a mais.
+  prometido: { type: Boolean, default: false },
+  noAnuncio: { type: Boolean, default: false },
 });
 const aberto = defineModel('aberto', { type: Boolean, required: true });
 const link = defineModel('link', { type: String, required: true });
@@ -27,6 +30,10 @@ const arquivo = defineModel('arquivo', { type: Object, default: null });
 const enviando = defineModel('enviando', { type: Boolean, default: false });
 
 const KEY = 'META_ADS_COMMENTS_AI';
+const nada = computed(() => {
+  if (!props.prometido) return 'NONE';
+  return props.noAnuncio ? 'PROMISED_AD' : 'PROMISED_POST';
+});
 const campoLink = ref(null);
 const campoArquivo = ref(null);
 const saiuDoLink = ref(false);
@@ -108,14 +115,14 @@ const TIRAR =
 <template>
   <section data-ia-junto class="flex flex-col gap-3">
     <h4 class="m-0 text-base font-semibold text-n-slate-12">
-      {{ $t(`${KEY}.ARQUIVO.TITLE`) }}
+      {{ $t(`${KEY}.ARQUIVO.${prometido ? 'PROMISED_TITLE' : 'TITLE'}`) }}
     </h4>
     <p
       v-if="!arquivo && !aberto"
       data-ia-junto-nada
       class="m-0 -mt-2 text-sm leading-6 text-n-slate-11"
     >
-      {{ $t(`${KEY}.ARQUIVO.NONE`) }}
+      {{ $t(`${KEY}.ARQUIVO.${nada}`) }}
     </p>
     <div class="grid grid-cols-1 items-start gap-3 sm:grid-cols-2">
       <div

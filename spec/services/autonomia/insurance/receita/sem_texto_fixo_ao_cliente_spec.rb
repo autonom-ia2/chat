@@ -45,6 +45,9 @@ module TextoAoCliente
       { tipo: :outro, motivo: 'o mapa ou o cartão de contato da página que o modelo pediu pela ferramenta (#1479 F3), no ' \
                               'turno ou na ligação (#3759): conteúdo vazio com o formato, ou só a versão em texto do ' \
                               'cartão (nome, endereço, link do mapa; nome e telefone), feita do dado da página, sem frase nossa' },
+    'app/services/autonomia/agents/operate/com_pessoa_proxima.rb::' \
+    'Autonomia::Agents::Operate::ComPessoaProxima#nota_da_pessoa_proxima' =>
+      { tipo: :nota_privada, motivo: 'a conversa pessoal de quem é próximo do dono, que a IA não respondeu, para a equipe (#4009)' },
     'app/services/autonomia/agents/operate/interacao_depois_do_audio.rb::Autonomia::Agents::Operate::InteracaoDepoisDoAudio#construir!' =>
       { tipo: :fala_do_modelo, motivo: 'a interação da resposta em voz (as opções, o link ou o pedido de localização que o ' \
                                        'modelo escreveu), postada depois que o áudio saiu (#1479)' },

@@ -66,12 +66,14 @@ const caixa = computed(() =>
     : ''
 );
 
-// #3492: a caixa do Instagram do perfil, para "Conectar o Instagram" reconectar a mesma e voltar para este post.
-const caixaDoInstagram = computed(() =>
-  dados.value?.perfil?.network === 'instagram'
+// A caixa do perfil, para o aviso de conexão que caiu reconectar a mesma: "Conectar o Instagram" (#3492) entra e volta para este
+// post; "Conectar o Facebook" (#4010) entra aqui mesmo.
+const caixaDa = rede =>
+  dados.value?.perfil?.network === rede
     ? dados.value.perfil.inbox_id || null
-    : null
-);
+    : null;
+const caixaDoInstagram = computed(() => caixaDa('instagram'));
+const caixaDoFacebook = computed(() => caixaDa('facebook'));
 
 const { isCloudFeatureEnabled } = useAccount();
 const comPostPorDentro = computed(() =>
@@ -103,7 +105,18 @@ const voltar = () => {
   if (deAgentes.value) router.push(paraAgentes());
   else router.push(comPostPorDentro.value ? paraOPost() : paraALista());
 };
-const responder = () => router.push(paraOPost());
+// #4039: o post abre já no comentário que a pessoa tocou.
+const responder = ({ id, responder: escrever }) => {
+  const destino = paraOPost();
+  router.push({
+    ...destino,
+    query: {
+      ...destino.query,
+      comentario: id,
+      ...(escrever && { responder: '1' }),
+    },
+  });
+};
 </script>
 
 <template>
@@ -163,6 +176,7 @@ const responder = () => router.push(paraOPost());
         :can-manage="Boolean(dados.can_manage)"
         :inbox-path="caixa"
         :instagram-inbox-id="caixaDoInstagram"
+        :facebook-inbox-id="caixaDoFacebook"
         :can-reply="comPostPorDentro"
         @back="voltar"
         @reply="responder"

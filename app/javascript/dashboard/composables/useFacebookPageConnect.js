@@ -69,9 +69,11 @@ export function useFacebookPageConnect() {
     });
   };
 
-  const login = async (extraScopes = []) => {
+  // `askAgain` reopens what was declined: without it Facebook does not ask twice.
+  const login = async (extraScopes = [], { askAgain = false } = {}) => {
     const auth = await openLogin({
       scope: buildFacebookLoginScopes({ extraScopes }),
+      ...(askAgain ? { auth_type: 'rerequest' } : {}),
     });
     return auth?.accessToken || null;
   };

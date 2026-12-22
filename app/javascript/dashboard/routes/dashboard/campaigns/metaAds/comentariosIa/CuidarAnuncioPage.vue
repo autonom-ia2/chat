@@ -68,7 +68,19 @@ const paraAgentes = () => ({
 });
 const voltar = () =>
   router.push(deAgentes.value ? paraAgentes() : paraOAnuncio());
-const responder = () => router.push(paraOAnuncio());
+// #4039: o anúncio abre na aba da rede certa, já no comentário que a pessoa tocou.
+const responder = ({ id, network, responder: escrever }) => {
+  const destino = paraOAnuncio();
+  router.push({
+    ...destino,
+    query: {
+      ...destino.query,
+      comentario: id,
+      rede: network,
+      ...(escrever && { responder: '1' }),
+    },
+  });
+};
 </script>
 
 <template>

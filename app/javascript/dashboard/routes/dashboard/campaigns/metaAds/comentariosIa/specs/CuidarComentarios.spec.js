@@ -5,6 +5,7 @@ import ptBR from 'dashboard/i18n/locale/pt_BR/metaAdsComentariosIa.json';
 import ComentariosIaAPI from 'dashboard/api/comentariosIa';
 import { useAlert } from 'dashboard/composables';
 import instagramClient from 'dashboard/api/channel/instagramClient';
+import FBChannel from 'dashboard/api/channel/fbChannel';
 import CuidarComentarios from '../CuidarComentarios.vue';
 import CuidarLigado from '../CuidarLigado.vue';
 import { ESPERA_DO_PRIVADO } from '../useCuidado';
@@ -21,6 +22,9 @@ vi.mock('dashboard/api/comentariosIa', () => ({
     rascunho: vi.fn(),
     lerAntigos: vi.fn(),
     mandarPrivado: vi.fn(),
+    mandarDeNovo: vi.fn(),
+    mandarATodos: vi.fn(),
+    promessa: vi.fn(),
     getResumo: vi.fn(),
     foto: vi.fn(),
     corrigirFoto: vi.fn(),
@@ -60,6 +64,14 @@ vi.mock('dashboard/composables/store', async importOriginal => ({
 }));
 vi.mock('dashboard/api/channel/instagramClient', () => ({
   default: { generateAuthorization: vi.fn() },
+}));
+// #4010: "Conectar o Facebook" entra de novo na mesma caixa, sem sair da tela.
+const facebook = vi.hoisted(() => ({ preloadSdk: vi.fn(), login: vi.fn() }));
+vi.mock('dashboard/composables/useFacebookPageConnect', () => ({
+  useFacebookPageConnect: () => facebook,
+}));
+vi.mock('dashboard/api/channel/fbChannel', () => ({
+  default: { reauthorizeFacebookPage: vi.fn() },
 }));
 vi.mock('dashboard/composables/useAdmin', () => ({
   useAdmin: () => ({ isAdmin: { value: true } }),
@@ -116,9 +128,81 @@ describe('CuidarComentarios (#2212)', () => {
     chaves.faltam = [];
     jornada.conecta = true;
     caixas.porId = {};
+    facebook.preloadSdk.mockResolvedValue();
+    facebook.login.mockResolvedValue('token-da-pessoa');
+    FBChannel.reauthorizeFacebookPage.mockResolvedValue({});
   });
   afterEach(() => {
     montadas.splice(0).forEach(wrapper => wrapper.unmount());
+  });
+
+  // #4039
+  it('"Mandar para as pessoas": confirma com o número lido agora, e só então manda', async () => {
+    const pediu = id => ({
+      id,
+      kind: 'material_pending',
+      network: 'instagram',
+      author: `pessoa_${id}`,
+      text: 'TIME',
+      can_send_private: true,
+      can_send_all: true,
+    });
+    const com = (...ids) => ({
+      data: painel({
+        care: 'on',
+        modes: ['comment', 'private'],
+        message: 'Oi!',
+        to_see: ids.map(pediu),
+      }),
+    });
+    ComentariosIaAPI.getCuidado
+      .mockResolvedValueOnce(com('1', '2', '3'))
+      .mockResolvedValue(com('1', '2'));
+    ComentariosIaAPI.mandarATodos.mockResolvedValue({ data: { queued: 2 } });
+    const wrapper = await montar();
+
+    await wrapper.find('[data-ia-send-all]').trigger('click');
+    await flushPromises();
+    expect(ComentariosIaAPI.mandarATodos).not.toHaveBeenCalled();
+    const confirmar = wrapper.find('[data-ia-send-all-confirm]');
+    expect(confirmar.text()).toBe('Mandar só o texto para as 2');
+
+    await confirmar.trigger('click');
+    await flushPromises();
+    expect(ComentariosIaAPI.mandarATodos).toHaveBeenCalledTimes(1);
+
+    // Falta o material: abre no passo da mensagem.
+    const colocar = wrapper.find('[data-ia-private-add-material]');
+    expect(colocar.text()).toBe('Colocar o material');
+    await colocar.trigger('click');
+    await flushPromises();
+    expect(wrapper.find('[data-ia-dono-message]').exists()).toBe(true);
+  });
+
+  it('com o material na mensagem, a confirmação só pergunta se manda', async () => {
+    const to_see = ['1', '2'].map(id => ({
+      id,
+      kind: 'material_pending',
+      network: 'instagram',
+      author: `pessoa_${id}`,
+      text: 'TIME',
+      can_send_private: true,
+      can_send_all: true,
+    }));
+    ComentariosIaAPI.getCuidado.mockResolvedValue({
+      data: painel({
+        care: 'on',
+        modes: ['comment', 'private'],
+        message: 'Pegue aqui: https://loja.com/e',
+        to_see,
+      }),
+    });
+    const wrapper = await montar();
+
+    expect(wrapper.find('[data-ia-private-add-material]').exists()).toBe(false);
+    expect(wrapper.find('[data-ia-send-all-confirm]').text()).toBe(
+      'Mandar para as 2'
+    );
   });
 
   it('desligado: os passos do dono; ligar grava com status on e a frase primeiro', async () => {
@@ -357,7 +441,7 @@ describe('CuidarComentarios (#2212)', () => {
       );
       // Sem a barrinha de arrastar do celular.
       expect(previa.find('.h-1.w-10').exists()).toBe(false);
-      expect(previa.text()).toContain('Depois de mandado, não dá para apagar.');
+      expect(previa.text()).toContain('Depois de mandar, não dá para apagar.');
       expect(wrapper.find('[data-ia-private-confirm]').text()).toBe('Mandar');
       expect(wrapper.find('[data-ia-private-back]').text()).toBe('Voltar');
 
@@ -818,14 +902,166 @@ describe('CuidarComentarios (#2212)', () => {
         expect(push).not.toHaveBeenCalled();
       });
 
-      it('numa Página do Facebook: o texto de sempre, sem o aviso do Instagram', async () => {
-        semLista('needs_login', { network: 'facebook' });
-        const wrapper = await montar({ instagramInboxId: 7 });
+      describe('no Facebook (#4010)', () => {
+        const daPagina = { facebookInboxId: 9 };
+        const problema = wrapper => wrapper.find('[data-ia-painel-problem]');
+        const conectarOFacebook = async wrapper => {
+          await wrapper.find('[data-ia-painel-connect]').trigger('click');
+          await flushPromises();
+        };
 
-        expect(wrapper.find('[data-ia-painel-problem]').text()).toContain(
-          'Entre de novo na Meta'
-        );
-        expect(aviso(wrapper).exists()).toBe(false);
+        it('no post da Página: entra de novo na mesma caixa, sem sair da tela, e a lista volta', async () => {
+          semLista('needs_login', { network: 'facebook' });
+          const wrapper = await montar(daPagina);
+
+          expect(problema(wrapper).text()).toContain(
+            'O Facebook desconectou. Conecte de novo'
+          );
+          expect(wrapper.text()).toContain('Parado até o Facebook voltar');
+          expect(aviso(wrapper).exists()).toBe(false);
+          // A janela do Facebook só abre no próprio toque com o SDK já carregado.
+          expect(facebook.preloadSdk).toHaveBeenCalled();
+
+          ligado([esperando({ network: 'facebook' })], { network: 'facebook' });
+          await conectarOFacebook(wrapper);
+
+          expect(FBChannel.reauthorizeFacebookPage).toHaveBeenCalledWith({
+            omniauthToken: 'token-da-pessoa',
+            inboxId: 9,
+          });
+          expect(push).not.toHaveBeenCalled();
+          expect(problema(wrapper).exists()).toBe(false);
+          expect(wrapper.find('[data-ia-to-see-row]').exists()).toBe(true);
+          expect(wrapper.find('[data-ia-facebook-back]').text()).toBe(
+            'Pronto, o Facebook voltou. Já estou lendo os comentários de novo.'
+          );
+        });
+
+        it('a leitura do post falhou pelo login (422, sem Painel nem post): o mesmo aviso, com o botão, e a lista volta', async () => {
+          ComentariosIaAPI.getCuidado.mockRejectedValue(
+            Object.assign(new Error('x'), {
+              response: { status: 422, data: { error: 'needs_permission' } },
+            })
+          );
+          const wrapper = await montar(daPagina);
+
+          expect(wrapper.find('[data-ia-error]').exists()).toBe(false);
+          expect(aviso(wrapper).exists()).toBe(false);
+          expect(problema(wrapper).text()).toContain(
+            'O Facebook desconectou. Conecte de novo'
+          );
+
+          ligado([esperando({ network: 'facebook' })], { network: 'facebook' });
+          await conectarOFacebook(wrapper);
+
+          expect(problema(wrapper).exists()).toBe(false);
+          expect(wrapper.find('[data-ia-facebook-back]').exists()).toBe(true);
+        });
+
+        it('entrou com outro Facebook, ou deixou a Página desmarcada: diz isso, sem o recado de erro, e pede de novo', async () => {
+          semLista('needs_login', { network: 'facebook' });
+          FBChannel.reauthorizeFacebookPage.mockRejectedValue({
+            response: { status: 422 },
+          });
+          const wrapper = await montar(daPagina);
+
+          await conectarOFacebook(wrapper);
+          expect(problema(wrapper).text()).toContain(
+            'não achei esta Página nesse Facebook'
+          );
+          expect(useAlert).not.toHaveBeenCalled();
+          await conectarOFacebook(wrapper);
+
+          expect(facebook.login.mock.calls[1][1]).toEqual({ askAgain: true });
+        });
+
+        it('entrou com outro Facebook e só o privado travou: o recado diz', async () => {
+          ligado([esperando({ network: 'facebook' })], { network: 'facebook' });
+          recusa(422, 'needs_login');
+          FBChannel.reauthorizeFacebookPage.mockRejectedValue({
+            response: { status: 422 },
+          });
+          const wrapper = await montar(daPagina);
+          await chamar(wrapper);
+
+          await wrapper.find('[data-ia-private-connect]').trigger('click');
+          await flushPromises();
+
+          expect(useAlert).toHaveBeenCalledWith(
+            expect.stringContaining('não achei esta Página nesse Facebook')
+          );
+        });
+
+        it('entrou e ainda falta permissão: diz, e o próximo toque pede de novo o que foi recusado', async () => {
+          semLista('needs_permission', { network: 'facebook' });
+          const wrapper = await montar(daPagina);
+
+          await conectarOFacebook(wrapper);
+          expect(problema(wrapper).text()).toContain(
+            'Toque de novo e aceite tudo. Se continuar assim, fale com o suporte.'
+          );
+          await conectarOFacebook(wrapper);
+
+          expect(facebook.login.mock.calls.map(([, opcoes]) => opcoes)).toEqual(
+            [undefined, { askAgain: true }]
+          );
+        });
+
+        it('fechou a janela do Facebook: nada muda, e o botão continua lá', async () => {
+          facebook.login.mockResolvedValue(null);
+          semLista('needs_login', { network: 'facebook' });
+          const wrapper = await montar(daPagina);
+
+          await conectarOFacebook(wrapper);
+
+          expect(FBChannel.reauthorizeFacebookPage).not.toHaveBeenCalled();
+          expect(problema(wrapper).text()).toContain('O Facebook desconectou.');
+          expect(wrapper.find('[data-ia-painel-connect]').exists()).toBe(true);
+        });
+
+        it('sem poder trocar a credencial da caixa: diz a quem pedir, sem o botão', async () => {
+          chaves.faltam = ['integration_manage'];
+          semLista('needs_login', { network: 'facebook' });
+          const wrapper = await montar(daPagina);
+
+          expect(wrapper.find('[data-ia-painel-connect]').exists()).toBe(false);
+          expect(problema(wrapper).text()).toContain(
+            ptBR.META_ADS_COMMENTS_AI.QUEM.ASK
+          );
+        });
+
+        it('no anúncio, quem lê é a conexão dos Anúncios da Meta: o botão leva a ela', async () => {
+          semLista('needs_login', { network: 'facebook' });
+          const wrapper = await montar(doAnuncio);
+
+          const conectar = wrapper.find('[data-ia-painel-connect]');
+          expect(conectar.text()).toBe('Conectar os Anúncios da Meta');
+          expect(problema(wrapper).text()).toContain(
+            'A conexão com os Anúncios da Meta caiu.'
+          );
+          expect(wrapper.text()).toContain('Parado até a Meta voltar');
+          await conectar.trigger('click');
+          expect(push).toHaveBeenCalledWith(
+            expect.objectContaining({ name: 'campaigns_meta_ads_index' })
+          );
+        });
+
+        it('o privado recusado pelo login: depois de conectar, "Chamar no privado" volta', async () => {
+          ligado([esperando({ network: 'facebook' })], { network: 'facebook' });
+          recusa(422, 'needs_login');
+          const wrapper = await montar(daPagina);
+          await chamar(wrapper);
+          expect(wrapper.find('[data-ia-send-private]').exists()).toBe(false);
+
+          await wrapper.find('[data-ia-private-connect]').trigger('click');
+          await flushPromises();
+
+          expect(FBChannel.reauthorizeFacebookPage).toHaveBeenCalled();
+          expect(wrapper.find('[data-ia-private-connection]').exists()).toBe(
+            false
+          );
+          expect(wrapper.find('[data-ia-send-private]').exists()).toBe(true);
+        });
       });
 
       it('volta do login que deu certo: "Pronto", e o aviso sai do endereço', async () => {
@@ -1084,8 +1320,8 @@ describe('CuidarComentarios (#2212)', () => {
       );
     });
 
-    it('quem não pode conectar a caixa vê a quem pedir, sem o botão', async () => {
-      jornada.conecta = false;
+    it('quem não pode refazer a conexão dos Anúncios vê a quem pedir, sem o botão', async () => {
+      chaves.faltam = ['meta_ads_manage'];
       ligado([esperando()]);
       recusa(422, 'not_connected');
       const wrapper = await montar();
@@ -1548,6 +1784,66 @@ describe('CuidarComentarios (#2212)', () => {
     });
   });
 
+  // #4039: ligar o privado a partir de quem pediu o material não manda nada a quem já pediu: a tela diz, sem prazo para ler.
+  it.each([
+    ['on', '1 pessoa ainda não recebeu o material'],
+    ['paused', 'Voltar a cuidar'],
+  ])(
+    'ligado o privado com o cuidado em %s, a tela mostra: %s',
+    async (care, texto) => {
+      const pediu = {
+        id: '1',
+        kind: 'material',
+        network: 'instagram',
+        author: 'ana',
+        text: 'TIME',
+        can_send_private: false,
+        can_turn_on_private: true,
+      };
+      const so = { message: 'Oi!', para_quem: 'Todos', modes: ['comment'] };
+      ComentariosIaAPI.getCuidado.mockResolvedValue({
+        data: painel({ ...so, care, to_see: [pediu] }),
+      });
+      ComentariosIaAPI.previa.mockResolvedValue({ data: null });
+      ComentariosIaAPI.saveCuidado.mockResolvedValue({
+        data: painel({
+          ...so,
+          care,
+          modes: ['comment', 'private'],
+          to_see: [
+            {
+              ...pediu,
+              kind: care === 'on' ? 'material_pending' : 'material_paused',
+              can_send_private: care === 'on',
+              can_turn_on_private: false,
+            },
+          ],
+        }),
+      });
+      const wrapper = await montar();
+      await wrapper.find('[data-ia-turn-on-private]').trigger('click');
+      await wrapper.find('[data-ia-dono-next]').trigger('click');
+      await wrapper.find('[data-ia-dono-next]').trigger('click');
+      await flushPromises();
+      await wrapper
+        .find(
+          care === 'on'
+            ? '[data-ia-dono-start]'
+            : '[data-ia-dono-guardar-pausado]'
+        )
+        .trigger('click');
+      await flushPromises();
+
+      expect(ComentariosIaAPI.saveCuidado.mock.lastCall[1].quem.modes).toEqual([
+        'comment',
+        'private',
+      ]);
+      expect(wrapper.find('[data-ia-to-see="waiting"]').text()).toContain(
+        texto
+      );
+    }
+  );
+
   // #3306: o post ligado que só manda para quem segue.
   describe('ligado só para quem segue', () => {
     const ligado = (extra = {}) =>
@@ -1698,12 +1994,14 @@ describe('CuidarComentarios (#2212)', () => {
   });
 
   describe('#4009 · recado pessoal de quem é próximo', () => {
-    const abrir = async props => {
+    let wrapper;
+    const abrir = async (props, dados = {}) => {
       ComentariosIaAPI.getCuidado.mockResolvedValue({
         data: painel({
           care: 'on',
           network: 'instagram',
           private_available: true,
+          ...dados,
           to_see: [
             {
               id: 'c-1',
@@ -1716,7 +2014,7 @@ describe('CuidarComentarios (#2212)', () => {
           ],
         }),
       });
-      const wrapper = await montar(props);
+      wrapper = await montar(props);
       return wrapper.find('[data-ia-to-see-row="close_person"]');
     };
 
@@ -1727,13 +2025,18 @@ describe('CuidarComentarios (#2212)', () => {
         'É um recado de alguém próximo. Deixei para você responder.'
       );
       expect(linha.find('[data-ia-send-private]').exists()).toBe(false);
-      expect(linha.find('[data-ia-reply-comment]').text()).toBe(
-        'Responder no anúncio'
+      const responder = linha.find('[data-ia-reply-comment]');
+      expect(responder.text()).toBe('Responder ao comentário');
+      expect(responder.attributes('aria-label')).toBe(
+        'Responder ao comentário: @tia.lu'
       );
-      expect(
-        linha.find('[data-ia-reply-comment]').attributes('aria-label')
-      ).toBe('Responder no anúncio: @tia.lu');
       expect(linha.find('[data-ia-answer-in-app]').exists()).toBe(false);
+
+      // #4039: abre no comentário da pessoa, com a caixa de resposta pronta.
+      await responder.trigger('click');
+      expect(wrapper.findComponent(CuidarComentarios).emitted('reply')).toEqual(
+        [[{ id: 'c-1', network: 'instagram', responder: true }]]
+      );
     });
 
     it('sem o post por dentro, abre o post na rede', async () => {
@@ -1741,10 +2044,10 @@ describe('CuidarComentarios (#2212)', () => {
       const linha = await abrir({ canReply: false, post: { link } });
 
       const abrirNaRede = linha.find('[data-ia-open-in-app]');
-      expect(abrirNaRede.text()).toBe('Abrir no Instagram');
+      expect(abrirNaRede.text()).toBe('Responder no Instagram');
       expect(abrirNaRede.attributes('href')).toBe(link);
       expect(abrirNaRede.attributes('aria-label')).toBe(
-        'Abrir no Instagram: @tia.lu'
+        'Responder no Instagram: @tia.lu'
       );
       expect(linha.find('[data-ia-reply-comment]').exists()).toBe(false);
       expect(linha.find('[data-ia-answer-in-app]').exists()).toBe(false);
@@ -1757,7 +2060,7 @@ describe('CuidarComentarios (#2212)', () => {
 
       expect(linha.find('[data-ia-open-in-app]').exists()).toBe(false);
       expect(linha.find('[data-ia-reply-comment]').text()).toBe(
-        'Responder no post'
+        'Responder ao comentário'
       );
     });
 
@@ -1781,6 +2084,24 @@ describe('CuidarComentarios (#2212)', () => {
       );
     });
 
+    it('sem saber se os comentários aparecem no anúncio, abre o post na rede da pessoa', async () => {
+      const linha = await abrir(
+        { origin: 'anuncio', respostaCerta: false },
+        {
+          post_links: {
+            facebook: 'https://www.facebook.com/1',
+            instagram: 'https://www.instagram.com/p/abc/',
+          },
+        }
+      );
+
+      expect(linha.find('[data-ia-open-in-app]').attributes('href')).toBe(
+        'https://www.instagram.com/p/abc/'
+      );
+      expect(linha.find('[data-ia-reply-comment]').exists()).toBe(false);
+      expect(linha.find('[data-ia-answer-in-app]').exists()).toBe(false);
+    });
+
     it('enquanto lê o anúncio, nem promete nem manda ao aplicativo', async () => {
       const linha = await abrir({ origin: 'anuncio', respostaCerta: null });
 
@@ -1796,6 +2117,11 @@ describe('CuidarComentarios (#2212)', () => {
       expect(linha.find('[data-ia-reply-comment]').text()).toBe('Ver no post');
       expect(linha.find('[data-ia-reason]').text()).toBe(
         'É um recado pessoal. Não respondi: espera uma pessoa da equipe.'
+      );
+
+      await linha.find('[data-ia-reply-comment]').trigger('click');
+      expect(wrapper.findComponent(CuidarComentarios).emitted('reply')).toEqual(
+        [[{ id: 'c-1', network: 'instagram', responder: false }]]
       );
     });
   });
@@ -1834,7 +2160,6 @@ describe('CuidarComentarios (#2212)', () => {
     [422, 'no_post', 'não aparece numa rede'],
     [422, 'no_inbox', 'Conecte a caixa'],
     [422, 'needs_login', 'Entre de novo na Meta'],
-    [404, 'not_connected', 'não está conectada'],
     [404, 'ad_not_found', 'Não achei este anúncio'],
   ])(
     'erro %s %s: diz o motivo, sem "Tentar de novo" (tentar não cura)',
@@ -1846,6 +2171,20 @@ describe('CuidarComentarios (#2212)', () => {
       expect(wrapper.find('[data-ia-error] button').exists()).toBe(false);
     }
   );
+
+  it('erro 404 not_connected no anúncio: diz qual conexão caiu, com o botão que leva a ela', async () => {
+    ComentariosIaAPI.getCuidado.mockRejectedValue(
+      falhaCom(404, 'not_connected')
+    );
+    const wrapper = await montar({ origin: 'anuncio' });
+
+    expect(wrapper.find('[data-ia-error]').exists()).toBe(false);
+    expect(wrapper.find('[data-ia-painel-problem]').text()).toContain(
+      'A conexão com os Anúncios da Meta caiu.'
+    );
+    await wrapper.find('[data-ia-painel-connect]').trigger('click');
+    expect(push).toHaveBeenCalled();
+  });
 
   it('Meta fora do ar: diz e oferece tentar de novo', async () => {
     ComentariosIaAPI.getCuidado.mockRejectedValue(
@@ -1880,6 +2219,23 @@ describe('CuidarComentarios (#2212)', () => {
     expect(aviso.text()).toContain('Entre de novo na Meta');
     expect(aviso.find('button').exists()).toBe(false);
     expect(wrapper.find('[data-ia-on]').exists()).toBe(true);
+  });
+
+  it('Anúncios da Meta sem conexão: o aviso leva a conectar, ou diz a quem pedir', async () => {
+    ComentariosIaAPI.getCuidado.mockResolvedValue({
+      data: painel({ care: 'on', para_quem: 'x', status: 'not_connected' }),
+    });
+    const wrapper = await montar({ origin: 'anuncio' });
+    expect(wrapper.find('[data-ia-painel-connect]').text()).toBe(
+      'Conectar os Anúncios da Meta'
+    );
+
+    chaves.faltam = ['meta_ads_manage'];
+    const semAcesso = await montar({ origin: 'anuncio' });
+    expect(semAcesso.find('[data-ia-painel-connect]').exists()).toBe(false);
+    expect(semAcesso.find('[data-ia-painel-problem]').text()).toContain(
+      'Peça a quem cuida da conta'
+    );
   });
 
   it('Painel sem a lista (Meta fora do ar): o aviso oferece tentar de novo', async () => {

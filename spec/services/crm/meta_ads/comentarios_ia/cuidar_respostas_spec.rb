@@ -27,8 +27,8 @@ RSpec.describe Crm::MetaAds::ComentariosIa::Cuidar do
     described_class.new(item, rede: rede, classificador: classificador, conversa: conversa, registro: registro).call
   end
 
-  def decide(decisao)
-    avaliacao = Crm::MetaAds::ComentariosIa::Classificador::Avaliacao.new(chave: decisao, escolha: decisao, certeza: 0.9)
+  def decide(decisao, pedido: nil)
+    avaliacao = Crm::MetaAds::ComentariosIa::Classificador::Avaliacao.new(chave: decisao, escolha: decisao || 'public', certeza: 0.9, pedido: pedido)
     allow(classificador).to receive(:avaliar!).and_return(avaliacao)
   end
 
@@ -65,6 +65,68 @@ RSpec.describe Crm::MetaAds::ComentariosIa::Cuidar do
 
     expect { cuidar }.to raise_error(Crm::MetaAds::ComentariosIa::Rede::Indisponivel)
     expect(registro).to have_received(:soltar!).with(anything, 'ai_seen')
+  end
+
+  describe 'pediu o material numa resposta, no cuidado que só responde no comentário (#4039)' do
+    before { decide('material_request', pedido: 'material_request') }
+
+    it 'o "Esperando você" não mostra respostas: abre a conversa, para o pedido não sumir', :aggregate_failures do
+      cuidar
+
+      expect(conversa).to have_received(:para_voce!).with(have_attributes(comment_id: 'c-2'), care, 'material_request')
+      expect(registro).to have_received(:gravar!).with(have_attributes(comment_id: 'c-2'), 'kept_for_owner', conversation: conversation)
+      expect(rede).not_to have_received(:responder)
+    end
+
+    it 'quem aceitou o convite e não cabe no "para quem" também abre a conversa, com o mesmo aviso' do
+      decide('material_off_criterion', pedido: 'material_request')
+
+      cuidar
+
+      expect(conversa).to have_received(:para_voce!).with(have_attributes(comment_id: 'c-2'), care, 'material_request')
+    end
+
+    it 'na dúvida se ela aceitou o convite, a conversa também abre, dizendo que é dúvida' do
+      decide(nil, pedido: 'material_unsure')
+
+      cuidar
+
+      expect(conversa).to have_received(:para_voce!).with(have_attributes(comment_id: 'c-2'), care, 'material_unsure')
+      expect(registro).to have_received(:gravar!).with(have_attributes(comment_id: 'c-2'), 'ai_unread', conversation: conversation)
+    end
+
+    it 'o privado que não pode sair, porque a rede não libera ou o agente não sabe, também não some', :aggregate_failures do
+      decide('private', pedido: 'material_request')
+      allow(rede).to receive(:privado_disponivel?).and_return(false)
+      cuidar
+      allow(rede).to receive(:privado_disponivel?).and_return(true)
+      allow(Crm::MetaAds::ComentariosIa::Escrita).to receive_messages(
+        ligada?: true, new: instance_double(Crm::MetaAds::ComentariosIa::Escrita, textos: { dono: 'nao_sabe' })
+      )
+      cuidar
+
+      expect(conversa).to have_received(:para_voce!).with(have_attributes(comment_id: 'c-2'), care, 'material_request').twice
+      expect(registro).to have_received(:gravar!).with(have_attributes(comment_id: 'c-2'), 'kept_for_owner', conversation: conversation).twice
+    end
+
+    it 'a segunda leitura não respondeu: o job tenta de novo e, na última, a conversa abre em dúvida', :aggregate_failures do
+      avaliacao = Crm::MetaAds::ComentariosIa::Classificador::Avaliacao.new(chave: nil, escolha: 'no_reply', certeza: 0.9, pedido: 'material_unsure')
+      sem_resposta = Crm::MetaAds::ComentariosIa::AceiteDoConvite::SemResposta.new('ai_timeout', avaliacao)
+      allow(classificador).to receive(:avaliar!).and_raise(sem_resposta)
+
+      expect { cuidar }.to raise_error(sem_resposta.class)
+      expect(conversa).not_to have_received(:para_voce!)
+      described_class.new(resposta, rede: rede, classificador: classificador, conversa: conversa, registro: registro).call(ultima_tentativa: true)
+
+      expect(conversa).to have_received(:para_voce!).with(have_attributes(comment_id: 'c-2'), care, 'material_unsure')
+    end
+
+    it 'sem saber quem comentou, só fica com o dono', :aggregate_failures do
+      cuidar(resposta(from_id: nil))
+
+      expect(conversa).not_to have_received(:para_voce!)
+      expect(registro).to have_received(:gravar!).with(have_attributes(comment_id: 'c-2', from_id: nil), 'kept_for_owner')
+    end
   end
 
   describe 'a resposta da própria conta' do
@@ -129,31 +191,27 @@ RSpec.describe Crm::MetaAds::ComentariosIa::Cuidar do
 
     # Graph API, "Rate Limiting" (developers.facebook.com/docs/graph-api/overview/rate-limiting): 4, 17, 32, 613 e os
     # de caso de uso da Página, do Instagram e do Messenger (80001, 80002, 80006); mais o HTTP 429.
-    it 'limite de chamadas da Meta não é recusa: passageiro, o job tenta de novo, sem soltar a pessoa nem decidir pelo dono' do
-      decide('private')
+    it 'limite de chamadas da Meta não é recusa: a pessoa entra na fila, sem soltar a reserva nem decidir pelo dono' do
+      espera = Crm::MetaAds::ComentariosIa::EsperaDoLimite
+      allow(espera).to receive_messages(entrar!: nil)
+      decide('private', pedido: 'material_request')
       envios = [4, 17, 32, 613, 80_001, 80_002, 80_006].map { |codigo| recusa(codigo) }
       envios << Crm::MetaAds::ComentariosIa::Rede::Envio.new(ok: false, erro: 'meta_refused', http: 429)
 
       envios.each do |envio|
         allow(rede).to receive(:privado).and_return(envio)
 
-        expect { cuidar }.to raise_error(Crm::MetaAds::ComentariosIa::Rede::Indisponivel)
+        cuidar
       end
 
-      expect(registro).to have_received(:soltar!).with(anything, 'ai_seen').exactly(envios.size).times
+      expect(espera).to have_received(:entrar!).with(an_object_having_attributes(comment_id: 'c-2', parent_id: 'c-1'),
+                                                     care: care, decisao: 'private', pedido: 'material_request', limite: true)
+                                               .exactly(envios.size).times
+      expect(registro).not_to have_received(:soltar!)
       expect(registro).not_to have_received(:soltar_pessoa!)
       expect(registro).not_to have_received(:gravar!)
       expect(rede).not_to have_received(:responder)
       expect(conversa).not_to have_received(:para_voce!)
-    end
-
-    it 'no comentário de primeiro nível, o limite segue a regra de hoje' do
-      decide('private')
-      allow(rede).to receive(:privado).and_return(recusa(4))
-
-      cuidar(resposta(parent_id: nil))
-
-      expect(conversa).to have_received(:para_voce!).with(anything, care, 'private_reply_failed')
     end
 
     it 'a Meta recusa e não há frase pública que não prometa o privado: fica com o dono, sem resposta' do

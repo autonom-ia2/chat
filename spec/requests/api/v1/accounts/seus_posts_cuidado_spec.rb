@@ -202,6 +202,43 @@ RSpec.describe 'Seus posts: IA cuida dos comentários do post', type: :request d
       expect(audit.audited_changes.to_s).not_to include('Quero o e-book')
     end
 
+    # #4010: todos os recusados de uma vez.
+    it '"Tentar de novo": os recusados entram na fila da caixa, com auditoria sem texto', :aggregate_failures do
+      %w[ai_seen private_reply_failed].each do |acao|
+        Crm::MetaAdsCommentAction.record!(account: account, network: 'instagram', comment_id: '101', action: acao, actor: 'ai')
+      end
+      Redis::Alfred.set(Crm::MetaAds::ComentariosIa::EsperaDoLimite::PRONTA, 1)
+
+      expect do
+        post "#{base}/cuidado/mandar_de_novo", params: { perfil: perfil }, headers: admin.create_new_auth_token, as: :json
+      end.to have_enqueued_job(Crm::MetaAds::ComentariosIa::EsperaDoLimiteJob).with(canal.inbox.id, '101')
+
+      expect(response).to have_http_status(:accepted)
+      expect(response.parsed_body).to eq('queued' => 1)
+      audit = Audited.audit_class.where(action: 'seus_posts_comment_care').order(:id).last
+      expect(audit.audited_changes).to include('action' => 'retry_private', 'count' => 1, 'post_id' => post_id)
+    ensure
+      Crm::MetaAds::ComentariosIa::EsperaDoLimite.sair!(canal.inbox.id, '101')
+    end
+
+    # #4039: quem pediu o material antes de o privado ser ligado.
+    it '"Mandar para as pessoas": quem pediu o material entra na fila, com auditoria sem texto', :aggregate_failures do
+      Crm::MetaAdsCommentAction.record!(account: account, network: 'instagram', comment_id: '101', action: 'ai_seen', actor: 'ai',
+                                        ai_decision: 'material_request')
+      Crm::MetaAdsCommentAction.record!(account: account, network: 'instagram', comment_id: '101', action: 'kept_for_owner', actor: 'ai')
+      Redis::Alfred.set(Crm::MetaAds::ComentariosIa::EsperaDoLimite::PRONTA, 1)
+
+      expect do
+        post "#{base}/cuidado/mandar_a_quem_pediu", params: { perfil: perfil }, headers: admin.create_new_auth_token, as: :json
+      end.to have_enqueued_job(Crm::MetaAds::ComentariosIa::EsperaDoLimiteJob).with(canal.inbox.id, '101')
+
+      expect(response.parsed_body).to eq('queued' => 1)
+      audit = Audited.audit_class.where(action: 'seus_posts_comment_care').order(:id).last
+      expect(audit.audited_changes).to include('action' => 'send_private_to_all', 'count' => 1, 'post_id' => post_id)
+    ensure
+      Crm::MetaAds::ComentariosIa::EsperaDoLimite.sair!(canal.inbox.id, '101')
+    end
+
     it 'mais de 7 dias: 422 too_old, nada na fila' do
       expect do
         post "#{base}/cuidado/comentarios/103/privado", params: { perfil: perfil }, headers: admin.create_new_auth_token, as: :json
@@ -452,6 +489,10 @@ RSpec.describe 'Seus posts: IA cuida dos comentários do post', type: :request d
     expect(response).to have_http_status(:forbidden)
     post "#{base}/cuidado/comentarios/101/privado", params: { perfil: perfil }, headers: agente.create_new_auth_token, as: :json
     expect(response).to have_http_status(:forbidden)
+    %w[mandar_de_novo mandar_a_quem_pediu promessa].each do |acao|
+      post "#{base}/cuidado/#{acao}", params: { perfil: perfil }, headers: agente.create_new_auth_token, as: :json
+      expect(response).to have_http_status(:forbidden)
+    end
 
     expect(SeusPosts::Posts).not_to have_received(:para)
   end

@@ -13,7 +13,7 @@
 # Cada recusa é um código que a tela explica com o que fazer (SEND_PRIVATE.ERRORS, metaAdsComentariosIa.json).
 class Crm::MetaAds::ComentariosIa::PrivadoDoDono
   # Os motivos (Painel, `kind`) em que o privado resolve.
-  MOTIVOS = %w[unread skipped no_private kept not_caught waiting failed].freeze
+  MOTIVOS = %w[unread skipped no_private kept not_caught waiting failed material material_pending queue_off].freeze
   # #4009: o recado pessoal de quem é próximo do dono. Fora dos MOTIVOS: o privado leva o material da empresa, e quem responde é ele.
   PESSOA_PROXIMA = 'close_person'.freeze
   # Os motivos em que o privado já saiu, ou pode ter saído.
@@ -51,7 +51,12 @@ class Crm::MetaAds::ComentariosIa::PrivadoDoDono
 
   # nil quando cabe; senão o código do porquê.
   def recusa(linha, motivo)
-    do_cuidado || do_motivo(linha, motivo) || da_rede(linha) || do_comentario(linha)
+    do_cuidado || da_linha(linha, motivo)
+  end
+
+  # #4039: o privado sairia neste comentário, se o cuidado estivesse ligado e mandando no privado: a tela leva a ligar o que falta.
+  def so_falta_o_cuidado?(linha, motivo)
+    @cuidado.present? && da_linha(linha, motivo).nil?
   end
 
   # O motivo de estar com o dono, pelo que está gravado, para quem não tem a tela (o job). O Painel o conta com mais detalhe
@@ -85,6 +90,10 @@ class Crm::MetaAds::ComentariosIa::PrivadoDoDono
     'no_private_mode' unless @cuidado.no_privado?
   end
 
+  def da_linha(linha, motivo)
+    do_motivo(linha, motivo) || da_rede(linha) || da_fila(linha) || do_comentario(linha)
+  end
+
   def do_motivo(linha, motivo)
     return 'too_old' unless recente?(linha)
     return 'already_sent' if JA_SAIU.include?(motivo)
@@ -94,6 +103,11 @@ class Crm::MetaAds::ComentariosIa::PrivadoDoDono
 
   def da_rede(linha)
     'private_unavailable' unless liberado_na_rede?(linha[:network])
+  end
+
+  # Quem espera a vez no limite por hora da Meta (#4010) já vai receber.
+  def da_fila(linha)
+    'ai_working' if acoes_do(linha).any? { |acao| acao.action == Crm::MetaAds::ComentariosIa::Registro::NA_FILA }
   end
 
   # O que já aconteceu no comentário, lido do banco. O privado já reservado ou mandado (toque duplo, outro dono, o próprio

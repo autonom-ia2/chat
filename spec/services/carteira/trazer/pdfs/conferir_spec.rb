@@ -84,7 +84,7 @@ RSpec.describe Carteira::Trazer::Pdfs::Conferir do
 
       expect(trazer!.estado).to eq('trazida')
       apolice = Carteira::Apolice.find_by!(account_id: account.id, numero: 'EX-000777')
-      expect([apolice.origem, apolice.leitura_id, apolice.pdf.attached?]).to eq(['pdf', leitura.id, true])
+      expect([apolice.origem, apolice.leitura_id, apolice.pdf.attached?, apolice.dono_documento]).to eq(['pdf', leitura.id, true, '52998224725'])
       expect(apolice.contact.name).to eq('Pessoa Nova Exemplo')
       expect(apolice.contact.phone_number).to be_nil
       expect(Relacionamentos::Documentos.new(account).donos('52998224725')).to eq([apolice.contact])
@@ -158,6 +158,20 @@ RSpec.describe Carteira::Trazer::Pdfs::Conferir do
   end
 
   describe Carteira::Trazer::Pdfs::Desfazer do
+    it 'o seguro que já existia volta sem o dono que o lote pôs (#4030)' do
+      pessoa = create(:contact, account: account)
+      Relacionamentos::Documentos.new(account).guardar(pessoa, '52998224725')
+      ja_existia = criar_apolice(pessoa, seguradora: 'Seguradora Exemplo', numero: 'EX-000777', fim_vigencia: Date.new(2027, 5, 1))
+      item(completo)
+      trazer!
+      expect(ja_existia.reload).to have_attributes(origem: 'pdf', dono_documento: '52998224725')
+
+      described_class.new(leitura, quem: user).pedir
+      described_class.new(leitura.reload).call
+
+      expect(ja_existia.reload).to have_attributes(origem: 'planilha', dono_documento: nil)
+    end
+
     it 'tira o seguro e a pessoa em que ninguém mexeu, e deixa o que alguém cuidou' do
       item(completo)
       item(completo.merge('numero' => 'EX-000781', 'segurado_documento' => '11144477735', 'segurado_nome' => 'Outra Pessoa',

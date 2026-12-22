@@ -152,8 +152,8 @@ describe Webhooks::InstagramEventsJob do
         expect(instagram_messenger_inbox.messages.last.attachments.count).to be 1
 
         attachment = instagram_messenger_inbox.messages.last.attachments.last
-        # Story media keeps the Meta URL, even with the downloaded copy (#2113): Meta forbids serving it.
-        expect(attachment.file).to be_attached
+        # Meta forbids storing story media (#4011): only the Meta URL is kept.
+        expect(attachment.file).not_to be_attached
         expect(attachment.push_event_data[:data_url]).to eq(attachment.external_url)
       end
 
@@ -176,6 +176,7 @@ describe Webhooks::InstagramEventsJob do
 
         expect(attachment.file_type).to eq 'ig_story'
         expect(attachment.external_url).to include 'lookaside.fbsbx.com'
+        expect(attachment.file).not_to be_attached
         expect(message.content).to eq 'Shared story'
         expect(message.content_attributes['image_type']).to eq 'ig_story'
       end
@@ -424,6 +425,7 @@ describe Webhooks::InstagramEventsJob do
 
         expect(attachment.file_type).to eq 'ig_story'
         expect(attachment.external_url).to include 'lookaside.fbsbx.com'
+        expect(attachment.file).not_to be_attached
         expect(message.content).to eq 'Shared story'
         expect(message.content_attributes['image_type']).to eq 'ig_story'
       end
@@ -563,6 +565,17 @@ describe Webhooks::InstagramEventsJob do
         expect(instagram_inbox.conversations.count).to be 1
         expect(instagram_inbox.messages.count).to be 1
         expect(instagram_inbox.messages.last.content).to eq 'Buy Now'
+      end
+
+      # #4012: a pergunta pronta que a pessoa tocou chega como a mensagem dela, e não é chegada de campanha.
+      it 'turns the tap on a ready question into a message with its text, with no campaign attached' do
+        postback_event = build(:instagram_postback_event).with_indifferent_access
+        postback_event[:entry][0][:messaging][0][:postback].merge!(title: 'Vocês entregam aqui?', payload: 'c2y-pergunta-1')
+
+        instagram_webhook.perform_now(postback_event[:entry])
+
+        expect(instagram_inbox.messages.sole).to have_attributes(content: 'Vocês entregam aqui?', message_type: 'incoming')
+        expect(instagram_inbox.conversations.sole.additional_attributes).not_to include('referral')
       end
 
       # #3306: o botão do privado de um comentário. O que o toque faz está no toque_spec.

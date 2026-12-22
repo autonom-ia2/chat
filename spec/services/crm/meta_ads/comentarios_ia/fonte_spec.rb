@@ -80,6 +80,13 @@ RSpec.describe Crm::MetaAds::ComentariosIa::Fonte do
     expect(lido[:linhas].map { |linha| [linha[:network], linha[:id]] }).to eq([%w[facebook fb], %w[instagram ig]])
   end
 
+  it 'o endereço do post em cada rede que leu (#4009), só quando a Meta o manda' do
+    lido = fonte(instagram: { status: 'ready', comments: [], permalink_url: 'https://www.instagram.com/p/abc/' },
+                 facebook: { status: 'ready', comments: [], permalink_url: nil }).ler
+
+    expect(lido[:enderecos]).to eq('instagram' => 'https://www.instagram.com/p/abc/')
+  end
+
   it 'leitura que não ficou pronta: devolve o status, sem linhas' do
     expect(fonte(instagram: { status: 'needs_permission', comments: [] }).ler)
       .to eq(status: 'needs_permission', linhas: [], escondidas: [], status_das_redes: { 'instagram' => 'needs_permission' })

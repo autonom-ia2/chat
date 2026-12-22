@@ -124,6 +124,16 @@ RSpec.describe 'Carteira de seguros: escritas', type: :request do
       )
     end
 
+    # #4030: com outro número é outra apólice, e o dono que se sabia não vale para ela.
+    it 'o número de outra apólice tira o dono; a pontuação e os outros campos, não' do
+      seguro.update!(dono_documento: '10020030088')
+      corrigir({ numero: 'EX 001234', bem: 'Carro Exemplo 2023' })
+      expect(seguro.reload.dono_documento).to eq('10020030088')
+
+      corrigir({ numero: 'EX-009999' })
+      expect(seguro.reload.dono_documento).to be_nil
+    end
+
     it 'soma os campos corrigidos aos que já estavam marcados, sem repetir' do
       seguro.update!(corrigido_a_mao: %w[valor])
 

@@ -3787,7 +3787,9 @@
           "kept_for_owner": "It stays with you: you still need to say who gets the private message",
           "nao_sei": "It stays with you: it was a case for a private message, but I don't know how to answer it",
           "public": "I reply in the comment itself",
-          "nao_sei_no_comentario": "It stays with you: I don't know how to answer this"
+          "nao_sei_no_comentario": "It stays with you: I don't know how to answer this",
+          "material_request": "It stays with you: they asked for the material, and this care doesn't send private messages",
+          "material_off_criterion": "It stays with you: they asked for the material, but don't seem to be who you chose to receive it"
         }
       },
       "COMENTARIOS": {
@@ -3833,6 +3835,7 @@
           "SELO": "I reply here",
           "SELO_FICA": "Stays with you",
           "FICA": "I don't know the answer yet.",
+          "FICA_MATERIAL": "Asked for what the post promises. I can’t deliver it in a comment.",
           "CONTAR": "Tell me the answer",
           "NOME": "What name do you want to give me?",
           "NOME_DICA": "Only your team sees this name.",

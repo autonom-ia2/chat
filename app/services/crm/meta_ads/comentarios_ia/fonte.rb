@@ -11,6 +11,7 @@
 # `status_das_redes` (#2522): o status de cada rede, `{ rede => status }`. No anúncio nas duas redes, a falha numa
 # (por exemplo `needs_login` do Facebook) não esconde a outra: `status` fica 'ready' e as linhas são as da rede que
 # leu; quem mostra a lista diz qual rede faltou. Só quando nenhuma rede leu, `status` é o da primeira que falhou.
+# `enderecos` (#4009): no anúncio, o endereço do post em cada rede que leu, `{ rede => url }`, quando a Meta o manda.
 #
 # `respostas_que_esperam` (#2454, o fio conta): as respostas de outra pessoa dentro de um comentário (até dentro de um
 # da própria conta) que esperam o dono: à mostra, com texto, sem privado e sem a conta responder no fio depois dela.
@@ -85,7 +86,7 @@ class Crm::MetaAds::ComentariosIa::Fonte
     linhas = prontas.flat_map { |network, leitura, payload| de_outra_pessoa(network, leitura, payload[:comments]) }
     respostas = prontas.flat_map { |network, leitura, payload| respostas_que_esperam(network, leitura, payload[:comments]) }
     { status: 'ready', linhas: so(linhas, :espera), escondidas: so(linhas, :escondida), respostas_que_esperam: mais_novos_antes(respostas),
-      status_das_redes: status_das_redes }
+      status_das_redes: status_das_redes, enderecos: enderecos(prontas) }
   end
 
   # A legenda do primeiro post (o anúncio nas duas redes é o mesmo criativo), ou nil. Na tela, a Meta fora do ar não
@@ -141,6 +142,10 @@ class Crm::MetaAds::ComentariosIa::Fonte
     { inbox: inbox, comentario: comentario }
   end
 
+  def enderecos(prontas)
+    prontas.to_h { |network, _leitura, payload| [network, payload[:permalink_url]] }.compact_blank
+  end
+
   def ler_cada_rede
     @leituras.map { |network, leitura| [network, leitura, ler_a_rede(leitura)] }
   end
@@ -159,7 +164,7 @@ class Crm::MetaAds::ComentariosIa::Fonte
       next if row.dig(:author, :is_page) || row[:text].blank?
 
       { id: row[:id], network: network, author: autor(row), text: row[:text].to_s, momento: momento(row[:created_time]),
-        inbox_id: leitura[:inbox_id], post_id: leitura[:post_id], respostas: respostas(row), espera: espera?(row),
+        from_id: row[:author_id], inbox_id: leitura[:inbox_id], post_id: leitura[:post_id], respostas: respostas(row), espera: espera?(row),
         escondida: row[:hidden] == true }
     end
   end

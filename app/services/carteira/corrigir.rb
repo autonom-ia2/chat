@@ -15,7 +15,10 @@ class Carteira::Corrigir
 
   def call
     novos = Carteira::LeituraDoPedido.new(@dados).atributos
+    antes = @apolice.numero_chave
     @apolice.with_lock(requires_new: true) { gravar(novos) }
+    # #4030: com o número certo, o PDF que já está guardado pode dizer de quem é o seguro.
+    Carteira::DonoPeloPdfJob.pedir(@apolice) if @apolice.numero_chave != antes
     @apolice
   rescue ActiveRecord::RecordNotUnique
     recusar('apolice_repetida')
@@ -29,8 +32,15 @@ class Carteira::Corrigir
     return if mudancas.empty?
 
     campos = mudancas.pluck(:campo)
-    @apolice.update!(novos.merge(corrigido_a_mao: @apolice.corrigido_a_mao | campos))
+    @apolice.update!(novos.merge(corrigido_a_mao: @apolice.corrigido_a_mao | campos, **sem_o_dono(novos)))
     @apolice.eventos.create!(tipo: 'corrigido', quando: Time.current, user: @user, valores: { campos: campos }, mudancas: mudancas)
+  end
+
+  # #4030: com outro número, é outra apólice, e o dono de antes pode não ser o dela. Pôr o número que faltava, ou mudar só a
+  # pontuação dele, não muda de quem é o seguro.
+  def sem_o_dono(novos)
+    antes = @apolice.numero_chave
+    antes && novos.fetch(:numero_chave, antes) != antes ? { dono_documento: nil } : {}
   end
 
   # Com o que já está gravado: quem muda só o fim ainda tem de terminar depois do começo.

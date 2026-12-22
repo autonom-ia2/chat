@@ -79,7 +79,10 @@ RSpec.describe 'Public Inbox Contact Conversations API', type: :request do
 
     [lista, response.parsed_body].each do |resposta|
       expect(resposta['contact']).to eq(esperado)
-      expect(resposta['messages'].sole['sender'].keys & %w[relacao relacao_marcada_em relacao_marcada_por_id]).to be_empty
+      # A caixa também manda mensagens automáticas, sem remetente.
+      remetentes = resposta['messages'].filter_map { |mensagem| mensagem['sender'] }
+      expect(remetentes.pluck('id')).to eq([contact.id])
+      expect(remetentes.flat_map(&:keys) & %w[relacao relacao_marcada_em relacao_marcada_por_id]).to be_empty
     end
   end
 

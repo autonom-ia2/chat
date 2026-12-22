@@ -17,6 +17,7 @@ module Crm::MetaAds::FacebookCommentRows
     own = item.dig('from', 'id').to_s == page
     {
       id: item['id'], author: { name: item.dig('from', 'name'), is_page: own }, text: item['message'],
+      author_id: item.dig('from', 'id')&.to_s,
       created_time: item['created_time'], hidden: item['is_hidden'] == true,
       can_reply: manage && !own && item['can_comment'] == true, can_hide: manage && item['can_hide'] == true,
       can_delete: manage && item['can_remove'] == true, can_reply_private: false,

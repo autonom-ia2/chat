@@ -23,9 +23,21 @@ class Autonomia::Agents::QuemFala
                           'post entrega, entregue por inteiro. Não diga que sabe disso.'.freeze
   SEM_OFERTA = 'Atenda normalmente, sem oferecer nada que a pessoa não pediu.'.freeze
 
-  # O contato de quem comentou, pelo id que a Meta manda (Contacts::Ficha.contato_da_caixa).
+  # O contato de quem comentou, pelo id que a Meta manda (Contacts::Ficha.contato_da_caixa). Com a flag desligada, nem procura.
   def self.no_comentario(comentario, inbox)
-    new(Contacts::Ficha.contato_da_caixa(inbox, comentario.from_id), inbox: inbox)
+    contact = Contacts::Ficha.contato_da_caixa(inbox, comentario.from_id) if Crm::Relacao.proxima_ligada?(inbox&.account)
+    new(contact, inbox: inbox)
+  end
+
+  # Os ids dos comentários de quem é próximo, numa consulta só: a mesma régua de `no_comentario` e `proxima?`, para a lista da tela.
+  # linhas: as da ComentariosIa::Fonte.
+  def self.comentarios_de_proximas(account, linhas)
+    return Set.new unless Crm::Relacao.proxima_ligada?(account)
+
+    proximas = ContactInbox.joins(:contact).merge(account.contacts.relacao_proxima)
+                           .where(inbox_id: linhas.pluck(:inbox_id).uniq, source_id: linhas.pluck(:from_id).compact.map(&:to_s).uniq)
+                           .pluck(:inbox_id, :source_id).to_set
+    linhas.select { |linha| proximas.include?([linha[:inbox_id], linha[:from_id].to_s]) }.to_set { |linha| linha[:id].to_s }
   end
 
   def initialize(contact, inbox:, agent: nil)

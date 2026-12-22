@@ -415,9 +415,13 @@ const criar = async () => {
                 {{ t(`${KEY}.VER.SELO_FICA`) }}
               </span>
               <p class="m-0 text-sm leading-6 text-n-slate-12">
-                {{ t(`${KEY}.VER.FICA`) }}
+                {{
+                  t(`${KEY}.VER.${exemplo.material ? 'FICA_MATERIAL' : 'FICA'}`)
+                }}
               </p>
+              <!-- #4039: quem pediu o que o post promete não espera uma resposta que falta ao agente. -->
               <Button
+                v-if="!exemplo.material"
                 type="button"
                 data-contar
                 slate

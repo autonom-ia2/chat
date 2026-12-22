@@ -49,6 +49,7 @@ vi.mock('../components/comentarios/comentariosInstagram', async () => {
 });
 vi.mock('vue-router', () => ({
   useRoute: () => ({ params: { accountId: '18' }, query: {} }),
+  useRouter: () => ({ push: vi.fn() }),
 }));
 
 const daily = count =>
@@ -576,6 +577,37 @@ describe('Anúncios da Meta · o anúncio por dentro (#1088, F3b)', () => {
       canCreateInbox: false,
       canManage: true,
     });
+  });
+
+  // #4039
+  it('sem números no período, quem veio responder uma pessoa ainda vê o título do anúncio', async () => {
+    flags.value = {
+      meta_ads_gestao: true,
+      meta_ads_comentarios_instagram: true,
+    };
+    CrmMetaAdsConnectionAPI.panelAd.mockResolvedValue(answer(null));
+    lerGestao.mockResolvedValue({ name: 'E-book' });
+    const wrapper = await mountDetail();
+    expect(wrapper.find('[data-ad-detail-titulo]').exists()).toBe(false);
+
+    await wrapper.findComponent(MetaAdsComments).vm.$emit('foco', true);
+    await flushPromises();
+    expect(wrapper.find('[data-ad-detail-titulo]').text()).toBe('E-book');
+    expect(
+      wrapper.find('[data-ad-detail-empty]').attributes('data-fica')
+    ).toBeUndefined();
+    expect(wrapper.find('[data-ad-detail]').classes()).toContain(
+      '[&>:not([data-fica])]:hidden'
+    );
+
+    // Trocar o período tira a lista da tela: o erro e o "tentar de novo" têm de aparecer.
+    CrmMetaAdsConnectionAPI.panelAd.mockRejectedValue(new Error('rede'));
+    await wrapper.setProps({ period: '30d' });
+    await flushPromises();
+    expect(wrapper.find('[data-ad-detail-error]').exists()).toBe(true);
+    expect(wrapper.find('[data-ad-detail]').classes()).not.toContain(
+      '[&>:not([data-fica])]:hidden'
+    );
   });
 
   // #2335 — anúncio que nunca rodou ou parou antes do período: sem números, mas a conexão lê o anúncio ao vivo.

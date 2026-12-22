@@ -3787,7 +3787,9 @@
           "kept_for_owner": "Fica com você: falta dizer para quem vai o privado",
           "nao_sei": "Fica com você: era para o privado, mas eu não sei responder isso",
           "public": "Respondo no próprio comentário",
-          "nao_sei_no_comentario": "Fica com você: eu não sei responder isso"
+          "nao_sei_no_comentario": "Fica com você: eu não sei responder isso",
+          "material_request": "Fica com você: pediu o material, e este cuidado não manda no privado",
+          "material_off_criterion": "Fica com você: pediu o material, mas não parece ser quem você escolheu para receber"
         }
       },
       "COMENTARIOS": {
@@ -3833,6 +3835,7 @@
           "SELO": "Respondo aqui",
           "SELO_FICA": "Fica com você",
           "FICA": "Ainda não sei a resposta.",
+          "FICA_MATERIAL": "Pediu o que o post promete. Só pelo comentário eu não entrego.",
           "CONTAR": "Me contar a resposta",
           "NOME": "Que nome você quer me dar?",
           "NOME_DICA": "Só a sua equipe vê este nome.",

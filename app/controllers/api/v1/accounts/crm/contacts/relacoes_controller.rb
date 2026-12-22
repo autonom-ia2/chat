@@ -27,7 +27,7 @@ class Api::V1::Accounts::Crm::Contacts::RelacoesController < Api::V1::Accounts::
 
   def update
     authorize @contact, :update?
-    return render_unprocessable('crm.relacao.invalid') unless relacao_aceita?
+    return render_unprocessable('crm.relacao.invalid') unless relacao_aceita? && desfazer_aceito?
 
     resultado = ::Crm::Relacao::Marcar.new(contact: @contact, user: Current.user, account_user: Current.account_user,
                                            relacao: params[:relacao], arquivar_cards: arquivar_cards?, desfazer: desfazer?).perform
@@ -55,6 +55,11 @@ class Api::V1::Accounts::Crm::Contacts::RelacoesController < Api::V1::Accounts::
 
   def desfazer?
     ActiveModel::Type::Boolean.new.cast(params[:desfazer]) == true
+  end
+
+  # Só sim ou não: o Boolean do Rails lê qualquer outro texto como sim, e apagaria a marca.
+  def desfazer_aceito?
+    ['', 'true', 'false'].include?(params[:desfazer].to_s)
   end
 
   def quando

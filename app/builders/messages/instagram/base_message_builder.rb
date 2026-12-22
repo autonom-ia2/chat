@@ -130,17 +130,7 @@ class Messages::Instagram::BaseMessageBuilder < Messages::Messenger::MessageBuil
   def create_story_reply_attachment(story_url)
     return if story_url.blank?
 
-    attachment = @message.attachments.new(
-      file_type: :ig_story,
-      account_id: @message.account_id,
-      external_url: story_url
-    )
-    attachment.save!
-    begin
-      attach_file(attachment, story_url)
-    rescue Down::Error, StandardError => e
-      Rails.logger.warn "Failed to download Instagram story attachment: #{e.message}"
-    end
+    @message.attachments.create!(file_type: :ig_story, account_id: @message.account_id, external_url: story_url)
     @message.content_attributes[:image_type] = 'ig_story_reply'
     @message.save!
   end

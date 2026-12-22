@@ -37,6 +37,9 @@
 #   referência) não serve: a apólice é procurada pelo número, como sempre, e sem ela nasce outra. A referência fica com o
 #   termo mais novo (a anterior perde a dela), porque é ele que a busca de todo dia vai trazer de novo; o termo velho
 #   continua achado pelo número.
+# - Com `documento` (#4030: o CPF ou o CNPJ do segurado, como a fonte o traz), o seguro guarda de quem é
+#   (Carteira::DonoDoSeguro). O que já tem dono só troca por fonte tão forte quanto a `origem` dele. O documento não é dado
+#   da tela: não entra na história nem muda a situação. O que não confere conta como não veio.
 #
 # Recusas com código (CustomExceptions::CarteiraRecusa), sem tocar em nada:
 # - `termo_ambiguo`: há mais de um termo guardado que pode ser o dos dados, e o gravador não adivinha (Carteira::Termo).
@@ -96,12 +99,14 @@ class Carteira::Guardar
 
   # origem_ref: a referência do registro na origem (E7, #2900: o `ref` do conector). Com ela, a apólice é achada primeiro
   # por ela, e a que nasce ou ainda não tinha referência passa a ter.
-  def call(dados, contato:, empresa: nil, origem_ref: nil)
+  # documento: o CPF ou o CNPJ do segurado escrito na fonte (#4030).
+  def call(dados, contato:, empresa: nil, origem_ref: nil, documento: nil)
     dados = Carteira::Guardar::Dados.call(dados)
     raise ArgumentError, 'contato' unless contato.is_a?(Contact)
     raise ArgumentError, 'empresa' unless empresa.nil? || empresa.is_a?(Company)
 
     @origem_ref = referencia(origem_ref)
+    @dono = Carteira::DonoDoSeguro.canonico(documento)
     tentativas = 0
     begin
       Carteira::Apolice.transaction(requires_new: true) { gravar(dados, contato, empresa) }
@@ -144,6 +149,7 @@ class Carteira::Guardar
 
     recusar(REPETIDA) if @origem == MANUAL
     dar_a_referencia(guardada, com_a_referencia)
+    dar_o_dono(guardada)
     atualizar(guardada, dados)
   end
 
@@ -168,7 +174,7 @@ class Carteira::Guardar
   def criar(dados, contato, empresa, com_a_referencia = nil)
     apolice = Carteira::Apolice.create!(
       dados.merge(account: @account, contact: contato, company: empresa, origem: @origem, campaign_import: @importacao, leitura: @leitura,
-                  origem_ref: referencia_da_que_nasce(com_a_referencia, dados))
+                  origem_ref: referencia_da_que_nasce(com_a_referencia, dados), dono_documento: @dono)
     )
     registrar(apolice, @chegada, valores: @valores)
     apolice
@@ -198,6 +204,13 @@ class Carteira::Guardar
   # a referência que já é de outro termo fica com ele.
   def dar_a_referencia(apolice, com_a_referencia)
     apolice.update!(origem_ref: @origem_ref) if @origem_ref && apolice.origem_ref.nil? && com_a_referencia.nil?
+  end
+
+  # Antes de `atualizar`, que pode subir a `origem` com que a fonte é comparada.
+  def dar_o_dono(apolice)
+    return if @dono.nil? || (apolice.dono_documento && forca(@origem) < forca(apolice.origem))
+
+    apolice.update!(dono_documento: @dono)
   end
 
   # O termo que nasce com a referência que já é de outro: fica com ela se termina depois (a renovação), e a anterior a

@@ -33,7 +33,8 @@ class Crm::Relacao::Marcar
     return desfazer if @desfazer
 
     conversas = []
-    ActiveRecord::Base.transaction do
+    # Travado e relido: sem isso, quem confirma "Interessado" numa tela velha poria o nome dele na marca que outra pessoa acabou de pôr.
+    @contact.with_lock do
       @contact.update!(relacao: @relacao, **marcacao)
       conversas = expirar_sugestoes if fora?
     end

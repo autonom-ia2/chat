@@ -41,7 +41,7 @@ Sidekiq.configure_server do |config|
     chain.add ChatwootDequeuedLogger if ActiveModel::Type::Boolean.new.cast(ENV.fetch('ENABLE_SIDEKIQ_DEQUEUE_LOGGER', false))
   end
 
-  # #1430: a fila própria das ferramentas HTTP assíncronas, com threads só dela (lib/agent_tools_queue.rb).
+  # As filas com threads só delas (lib/agent_tools_queue.rb): as ferramentas HTTP assíncronas (#1430) e as leituras longas (#4030).
   AgentToolsQueue.configurar(config)
 
   # skip the default start stop logging

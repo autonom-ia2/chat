@@ -348,4 +348,268 @@ describe('MetaAdsComments (#2196)', () => {
     expect(shell.find('[data-comment-id="4"]').exists()).toBe(true);
     expect(ig.mais).toHaveBeenCalledTimes(1);
   });
+
+  // #4039
+  it('keeps loading while the newest read is on its way, even after an older one lands', async () => {
+    const answers = [];
+    const ig = adaptador(ready([]));
+    ig.listar.mockImplementation(
+      () =>
+        new Promise(resolve => {
+          answers.push(resolve);
+        })
+    );
+    const shell = await mountShell([{ key: 'INSTAGRAM', adaptador: ig }]);
+    await shell.setProps({ adId: '121' });
+    answers[0](ready([comment('1')]));
+    await flushPromises();
+
+    expect(shell.find('[data-ad-comments-empty]').exists()).toBe(false);
+    expect(shell.findComponent({ name: 'Spinner' }).exists()).toBe(true);
+
+    answers[1](ready([comment('2')]));
+    await flushPromises();
+    expect(shell.find('[data-comment-id="2"]').exists()).toBe(true);
+    expect(shell.find('[data-comment-id="1"]').exists()).toBe(false);
+  });
+
+  // #4039
+  it('keeps the fresh reply when "Ver mais" lands after the reread, repeating nobody', async () => {
+    const ig = adaptador({ ...ready([comment('1')]), next_cursor: 'C2' });
+    ig.responder.mockResolvedValue({});
+    let release;
+    ig.mais.mockReturnValueOnce(
+      new Promise(resolve => {
+        release = resolve;
+      })
+    );
+    const shell = await mountShell([{ key: 'INSTAGRAM', adaptador: ig }]);
+    const respondida = {
+      ...comment('1'),
+      replies: [
+        {
+          id: 'r1',
+          text: 'Aqui está!',
+          author: { is_page: true, name: 'Loja' },
+        },
+      ],
+    };
+
+    await shell.find('[data-ad-comments-more]').trigger('click');
+    ig.listar.mockResolvedValue({ ...ready([respondida]), next_cursor: 'C2' });
+    await shell.find('[data-ad-comment-actions] button').trigger('click');
+    await shell.find('textarea').setValue('Aqui está!');
+    await shell.find('form').trigger('submit');
+    await flushPromises();
+    release({ comments: [comment('1'), comment('2')], next_cursor: null });
+    await flushPromises();
+
+    expect(shell.text()).toContain('Aqui está!');
+    expect(
+      shell
+        .findAll('[data-comment-id]')
+        .map(row => row.attributes('data-comment-id'))
+        .filter(id => id !== 'r1')
+    ).toEqual(['1', '2']);
+  });
+
+  // #4039: o "Responder no anúncio" de "Esperando você" cai no comentário da pessoa, na aba da rede dela.
+  describe('opens at the comment the person came for', () => {
+    beforeEach(() => {
+      Element.prototype.scrollIntoView = vi.fn();
+    });
+    const abas = fb => [
+      { key: 'INSTAGRAM', adaptador: adaptador(ready([comment('i1')])) },
+      { key: 'FACEBOOK', adaptador: fb },
+    ];
+    const procurado = { id: 'f5', rede: 'facebook', escrever: true };
+    const cinco = ['f1', 'f2', 'f3', 'f4', 'f5'].map(id => comment(id));
+
+    it('in the right tab, past the first ones shown, with the reply box open', async () => {
+      const shell = await mountShell(abas(adaptador(ready(cinco))), {
+        procurado,
+      });
+
+      const row = shell.find('[data-destaque]');
+      expect(row.attributes('data-comment-id')).toBe('f5');
+      expect(row.find('textarea').exists()).toBe(true);
+      await shell.find('[data-ia-find-back]').trigger('click');
+      expect(shell.emitted('voltar')).toHaveLength(1);
+      expect(shell.find('[data-comment-id="f1"]').element.style.display).toBe(
+        'none'
+      );
+      expect(shell.find('[data-ad-comments-tabs]').element.style.display).toBe(
+        'none'
+      );
+      expect(shell.emitted('foco').at(-1)).toEqual([true]);
+
+      await row.find('textarea').setValue('Aqui está!');
+      await shell.find('[data-ia-find-all]').trigger('click');
+      await flushPromises();
+      expect(shell.find('[data-comment-id="f1"]').element.style.display).toBe(
+        ''
+      );
+      expect(shell.find('[data-destaque]').exists()).toBe(false);
+      expect(shell.find('textarea').element.value).toBe('Aqui está!');
+      expect(shell.emitted('foco').at(-1)).toEqual([false]);
+    });
+
+    it('keeps the comment on screen when newer ones push it down', async () => {
+      const fb = adaptador(ready(cinco));
+      const shell = await mountShell(abas(fb), { procurado });
+      const respondido = {
+        ...cinco[4],
+        replies: [
+          { ...comment('r1'), author: { username: 'loja', is_page: true } },
+        ],
+      };
+      fb.listar.mockResolvedValue(
+        ready([comment('f0'), ...cinco.slice(0, 4), respondido])
+      );
+      await shell.find('[data-destaque] textarea').setValue('Aqui está!');
+      await shell.find('[data-destaque] form').trigger('submit');
+      await flushPromises();
+
+      expect(shell.find('[data-destaque]').attributes('data-comment-id')).toBe(
+        'f5'
+      );
+      expect(shell.find('[data-ad-comment-answered]').exists()).toBe(true);
+    });
+
+    it('rereads one more page when newer comments push it to the next one', async () => {
+      const fb = adaptador(ready(cinco));
+      const shell = await mountShell(abas(fb), { procurado });
+      fb.listar.mockResolvedValue({
+        ...ready([comment('f0'), ...cinco.slice(0, 4)]),
+        next_cursor: 'C2',
+      });
+      fb.mais.mockResolvedValue({ comments: [cinco[4]], next_cursor: null });
+      await shell
+        .findComponent({ name: 'MetaAdsCommentRow' })
+        .props('acoes')
+        .ocultar(cinco[0], true);
+      await flushPromises();
+
+      expect(fb.mais).toHaveBeenCalledWith('120', 'C2');
+      expect(shell.find('[data-destaque]').attributes('data-comment-id')).toBe(
+        'f5'
+      );
+
+      // After "see all", the next action keeps the page that reread brought.
+      await shell.find('[data-ia-find-all]').trigger('click');
+      await flushPromises();
+      await shell
+        .findComponent({ name: 'MetaAdsCommentRow' })
+        .props('acoes')
+        .ocultar(cinco[0], true);
+      await flushPromises();
+      expect(fb.mais).toHaveBeenCalledTimes(2);
+    });
+
+    it('does not call it answered while Meta has not confirmed the private message', async () => {
+      const semConfirmar = {
+        ...cinco[4],
+        private_reply: { confirmed: false, can_release: true },
+      };
+      const shell = await mountShell(abas(adaptador(ready([semConfirmar]))), {
+        procurado,
+      });
+
+      expect(shell.find('[data-destaque]').exists()).toBe(true);
+      expect(shell.find('[data-ad-comment-answered]').exists()).toBe(false);
+      expect(
+        shell.findComponent({ name: 'AvisoDoComentario' }).props('resolvido')
+      ).toBe(false);
+    });
+
+    it('calls it answered once there is a public reply, even without that confirmation', async () => {
+      const respondido = {
+        ...cinco[4],
+        private_reply: { confirmed: false, can_release: true },
+        replies: [
+          { ...comment('r1'), author: { username: 'loja', is_page: true } },
+        ],
+      };
+      const shell = await mountShell(abas(adaptador(ready([respondido]))), {
+        procurado,
+      });
+
+      expect(shell.find('[data-ad-comment-answered]').exists()).toBe(true);
+    });
+
+    it('reads the next pages of that network only', async () => {
+      const fb = adaptador({ ...ready(cinco.slice(0, 4)), next_cursor: 'C2' });
+      fb.mais.mockResolvedValue({ comments: [cinco[4]], next_cursor: null });
+      const lista = abas(fb);
+      const shell = await mountShell(lista, { procurado });
+
+      expect(fb.mais).toHaveBeenCalledWith('120', 'C2');
+      expect(lista[0].adaptador.mais).not.toHaveBeenCalled();
+      expect(shell.find('[data-destaque]').exists()).toBe(true);
+    });
+
+    it('says it may have been deleted only after reading everything', async () => {
+      const shell = await mountShell(abas(adaptador(ready([cinco[0]]))), {
+        procurado,
+      });
+
+      expect(shell.find('[data-fase="sumiu"]').text()).toContain('Facebook');
+    });
+
+    it('keeps the list as it was when that tab cannot be read', async () => {
+      const shell = await mountShell(
+        abas(adaptador({ status: 'not_inbox_member', comments: [] })),
+        { procurado }
+      );
+
+      expect(shell.find('[data-ia-find]').attributes('data-fase')).toBe('');
+      expect(shell.emitted('foco').at(-1)).toEqual([false]);
+      expect(
+        shell.find('[data-ad-comments-state="not_inbox_member"]').exists()
+      ).toBe(true);
+    });
+
+    it('keeps the comment in sight after the reply, even from the second page', async () => {
+      const fb = adaptador({ ...ready(cinco.slice(0, 4)), next_cursor: 'C2' });
+      fb.mais.mockResolvedValue({ comments: [cinco[4]], next_cursor: null });
+      fb.responder.mockResolvedValue({});
+      const shell = await mountShell(abas(fb), { procurado });
+      const row = () => shell.find('[data-comment-id="f5"]');
+
+      expect(row().find('[data-ad-comment-actions]').exists()).toBe(false);
+      const focus = vi.spyOn(HTMLElement.prototype, 'focus');
+      await row().find('textarea').setValue('Aqui está!');
+      await row().find('form').trigger('submit');
+      await flushPromises();
+
+      expect(fb.responder).toHaveBeenCalledWith('120', 'f5', 'Aqui está!');
+      expect(row().attributes('data-destaque')).toBe('true');
+      expect(row().find('textarea').exists()).toBe(false);
+      expect(row().find('[data-ad-comment-actions]').exists()).toBe(true);
+      expect(focus.mock.contexts.at(-1)).toBe(row().element);
+      focus.mockRestore();
+    });
+
+    it('closes the box as soon as Meta accepts, and keeps the list if the reread fails', async () => {
+      const fb = adaptador(ready(cinco));
+      const shell = await mountShell(abas(fb), { procurado });
+      const row = () => shell.find('[data-comment-id="f5"]');
+      let falhar;
+      fb.responder.mockResolvedValue({});
+      fb.listar.mockReturnValueOnce(
+        new Promise((_, reject) => {
+          falhar = reject;
+        })
+      );
+
+      await row().find('textarea').setValue('Aqui está!');
+      await row().find('form').trigger('submit');
+      await flushPromises();
+      expect(row().find('textarea').exists()).toBe(false);
+
+      falhar(new Error('meta'));
+      await flushPromises();
+      expect(row().exists()).toBe(true);
+    });
+  });
 });

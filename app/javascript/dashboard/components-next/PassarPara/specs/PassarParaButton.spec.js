@@ -15,7 +15,8 @@ vi.mock('dashboard/components-next/dialog/Dialog.vue', () => ({
     setup(_, { expose }) {
       expose({ open: () => {}, close: () => {} });
     },
-    template: '<div><slot /><slot name="footer" /></div>',
+    template:
+      '<dialog data-janela open><slot /><slot name="footer" /></dialog>',
   },
 }));
 vi.mock('next/avatar/Avatar.vue', () => ({
@@ -26,9 +27,12 @@ const { default: PassarParaButton } = await import('../PassarParaButton.vue');
 
 const defaultPlugins = config.global.plugins;
 beforeAll(() => {
+  // O jsdom não tem scrollBy.
+  Element.prototype.scrollBy = vi.fn();
   config.global.plugins = [];
 });
 afterAll(() => {
+  delete Element.prototype.scrollBy;
   config.global.plugins = defaultPlugins;
 });
 
@@ -277,6 +281,178 @@ describe('PassarParaButton', () => {
     await wrapper.find('[data-falhou-ao-ler] button').trigger('click');
     await flushPromises();
     expect(wrapper.findAll('[data-opcao-pessoa]')).toHaveLength(2);
+  });
+
+  it('a janela rola, e a confirmação, a recusa e os botões ficam no rodapé preso, fora da lista', async () => {
+    // Arrange
+    api.passar.mockRejectedValue({
+      response: { data: { codigo: 'nao_atende_cliente' } },
+    });
+    const wrapper = montar();
+    await wrapper.find('[data-passar-para]').trigger('click');
+    await flushPromises();
+    const rodape = wrapper.find('[data-rodape]');
+
+    // Assert
+    expect(wrapper.find('[data-janela]').attributes()).toHaveProperty(
+      'overflow-y-auto'
+    );
+    expect(rodape.classes()).toEqual(
+      expect.arrayContaining(['[@media(min-height:20rem)]:sticky', 'bottom-0'])
+    );
+    // Sem escolha não há botão apagado: a instrução está no topo da janela.
+    expect(rodape.find('[data-confirmar]').exists()).toBe(false);
+
+    // Act
+    await wrapper.find('[data-opcao-ia] input').setValue(true);
+    expect(rodape.find('[role="status"] [data-confirmacao]').exists()).toBe(
+      true
+    );
+    expect(rodape.find('[data-confirmar]').exists()).toBe(true);
+    await wrapper.find('[data-confirmar]').trigger('click');
+    await flushPromises();
+
+    // Assert
+    expect(rodape.find('[data-recusa]').exists()).toBe(true);
+
+    // Act: escolher outro tira a recusa de antes
+    await wrapper
+      .find('[data-opcao-pessoa] input:not(:disabled)')
+      .setValue(true);
+    await flushPromises();
+
+    // Assert
+    expect(rodape.find('[data-recusa]').exists()).toBe(false);
+  });
+
+  describe('a lista atrás do rodapé', () => {
+    const medir = (elemento, top, bottom) => {
+      elemento.getBoundingClientRect = () => ({ top, bottom });
+    };
+    // O rodapé começa em 200: a primeira pessoa está à vista, a segunda e a Lia estão atrás dele.
+    const abrirNaTelaBaixa = async () => {
+      const wrapper = montar({ assignee: null });
+      await wrapper.find('[data-passar-para]').trigger('click');
+      await flushPromises();
+      const janela = wrapper.find('dialog').element;
+      janela.scrollBy = vi.fn();
+      medir(janela, 0, 300);
+      medir(wrapper.find('[data-rodape]').element, 200, 300);
+      const [ana, bruno] = wrapper.findAll('[data-opcao-pessoa]');
+      const lia = wrapper.find('[data-opcao-ia]');
+      medir(ana.element, 100, 150);
+      medir(bruno.element, 180, 230);
+      medir(lia.element, 260, 310);
+      window.dispatchEvent(new Event('resize'));
+      await flushPromises();
+      return { wrapper, janela, ana, bruno, lia };
+    };
+
+    it('diz quantas opções estão escondidas, e o botão rola a lista', async () => {
+      const { wrapper, janela, bruno } = await abrirNaTelaBaixa();
+      const verMais = wrapper.find('[data-ver-mais]');
+
+      expect(verMais.text()).toBe('See 2 more');
+      const foco = vi.spyOn(bruno.find('input').element, 'focus');
+      await verMais.trigger('click');
+
+      expect(janela.scrollBy).toHaveBeenCalled();
+      // Pelo teclado, o foco segue para a primeira que estava escondida.
+      expect(foco).toHaveBeenCalled();
+    });
+
+    it('depois da recusa, continua dizendo quantas opções estão escondidas', async () => {
+      const { wrapper, ana } = await abrirNaTelaBaixa();
+      api.passar.mockRejectedValueOnce(new Error('rede'));
+      await ana.find('input').setValue(true);
+      await wrapper.find('[data-confirmar]').trigger('click');
+      await flushPromises();
+
+      expect(wrapper.find('[data-recusa]').exists()).toBe(true);
+      expect(wrapper.find('[data-ver-mais]').exists()).toBe(true);
+    });
+
+    it('rola só o que falta para a escolhida aparecer', async () => {
+      const { janela, ana, bruno } = await abrirNaTelaBaixa();
+
+      await ana.find('input').setValue(true);
+      await flushPromises();
+      expect(janela.scrollBy).not.toHaveBeenCalled();
+
+      await bruno.find('input').setValue(true);
+      await flushPromises();
+      expect(janela.scrollBy).toHaveBeenCalledWith({ top: 46 });
+    });
+
+    // Ana é escolhida e recusada; a releitura da lista só chega quando o teste chamar `chegou`.
+    const recusarComReleituraLenta = async (wrapper, ana) => {
+      let chegou;
+      api.passar.mockRejectedValueOnce(new Error('rede'));
+      api.quemPodeReceber.mockReturnValueOnce(
+        new Promise(resolve => {
+          chegou = () => resolve({ data: retrato() });
+        })
+      );
+      await ana.find('input').setValue(true);
+      await wrapper.find('[data-confirmar]').trigger('click');
+      await flushPromises();
+      return chegou;
+    };
+
+    it('quem já escolheu outro não perde o lugar quando a releitura chega', async () => {
+      const { wrapper, ana, bruno } = await abrirNaTelaBaixa();
+      const chegou = await recusarComReleituraLenta(wrapper, ana);
+      await bruno.find('input').setValue(true);
+      const foco = vi.spyOn(ana.find('input').element, 'focus');
+
+      chegou();
+      await flushPromises();
+
+      expect(foco).not.toHaveBeenCalled();
+      expect(bruno.find('input').element.checked).toBe(true);
+    });
+
+    it('a releitura de uma abertura antiga não mexe no foco da nova', async () => {
+      const { wrapper, ana } = await abrirNaTelaBaixa();
+      const chegou = await recusarComReleituraLenta(wrapper, ana);
+      await wrapper.find('[data-passar-para]').trigger('click');
+      await flushPromises();
+      const foco = vi.spyOn(
+        wrapper.find('[data-opcao-pessoa] input').element,
+        'focus'
+      );
+
+      chegou();
+      await flushPromises();
+
+      expect(foco).not.toHaveBeenCalled();
+    });
+
+    it('o segundo clique de um clique duplo não troca a pessoa escolhida', async () => {
+      const { wrapper, ana, bruno } = await abrirNaTelaBaixa();
+      // Fora do documento, o clique não marca a opção.
+      document.body.append(wrapper.element);
+      api.passar.mockResolvedValueOnce({ data: retrato() });
+      const clicar = (opcao, detail) =>
+        opcao
+          .find('input')
+          .element.dispatchEvent(
+            new MouseEvent('click', { detail, bubbles: true, cancelable: true })
+          );
+
+      // A lista rolou no primeiro clique, e o segundo cai em Bruno.
+      clicar(ana, 1);
+      clicar(bruno, 2);
+      await flushPromises();
+      await wrapper.find('[data-confirmar]').trigger('click');
+      await flushPromises();
+
+      expect(api.passar).toHaveBeenLastCalledWith(
+        expect.anything(),
+        expect.objectContaining({ id: Number(ana.find('input').element.value) })
+      );
+      wrapper.unmount();
+    });
   });
 
   it('recusa e a releitura falha: a recusa e a lista de antes ficam na tela', async () => {

@@ -82,6 +82,8 @@ export const falhaDoPrivado = error => {
     ? resposta.data.error
     : 'outro';
 };
+// A conexão venceu ou perdeu a permissão: o Painel, lido de novo, traz o aviso que leva a conectar.
+const DA_CONEXAO = ['needs_login', 'needs_permission', 'not_connected'];
 // O comentário não está mais para o dono (respondido, apagado, privado já saiu): se ele sumiu da lista, o aviso fixo do topo diz;
 // se continua, o cartão explica. Os outros códigos não dependem de o comentário ter saído.
 const DO_COMENTARIO = [
@@ -96,6 +98,10 @@ const DO_COMENTARIO = [
 // deixa de esperar e diz que ainda não conseguiu. `ate` fica acima da trava do servidor (90 s): quando o botão volta, o
 // servidor aceita outro pedido.
 export const ESPERA_DO_PRIVADO = { cada: 4000, ate: 100000 };
+
+// #4010: o "Tentar de novo" para todos pode levar segundos ou, com o limite por hora da Meta, horas. A tela lê o Painel de novo
+// depressa no começo e devagar depois; com gente só esperando a vez, sempre devagar: cada leitura vai à Meta.
+export const ESPERA_DA_FILA = { cada: 10000, depressa: 12, devagar: 60000 };
 
 // O mesmo alvo, comparado pelo que ele é (kind, id, perfil), não pela referência do objeto.
 const chaveDo = alvo => (alvo ? `${alvo.kind}:${alvo.id}:${alvo.perfil}` : '');
@@ -118,9 +124,12 @@ export function useCuidado(alvo) {
   // Painel na tela. Sem alvo (a flag desligada, por exemplo), nada é lido.
   let leitura = 0;
   let lido = '';
+  // A releitura ao fundo (lerSemErro) que ficou para trás não vale: outra leitura ou uma escrita veio depois dela.
+  let releitura = 0;
   const carregar = async () => {
     if (!target()) return;
     leitura += 1;
+    releitura += 1;
     const minha = leitura;
     if (chaveDo(target()) !== lido) {
       lido = chaveDo(target());
@@ -149,7 +158,10 @@ export function useCuidado(alvo) {
     falhaAoSalvar.value = null;
     try {
       const { data } = await chamada();
-      if (data && deQuem === lido) painel.value = data;
+      if (data && deQuem === lido) {
+        releitura += 1;
+        painel.value = data;
+      }
       return true;
     } catch (error) {
       falhaAoSalvar.value = falhaDaEscrita(error);
@@ -207,6 +219,16 @@ export function useCuidado(alvo) {
         mensagem,
       });
       return data;
+    } catch {
+      return null;
+    }
+  };
+
+  // #4039: o post promete mandar algo a quem comentar? true ou false; null quando não deu para perguntar. Só serve para avisar.
+  const promessa = async () => {
+    try {
+      const { data } = await ComentariosIaAPI.promessa(target());
+      return data?.promises === true;
     } catch {
       return null;
     }
@@ -282,9 +304,11 @@ export function useCuidado(alvo) {
     );
   const lerSemErro = async () => {
     const deQuem = chaveDo(target());
+    releitura += 1;
+    const minha = releitura;
     try {
       const { data } = await ComentariosIaAPI.getCuidado(target());
-      if (deQuem !== chaveDo(target())) return false;
+      if (deQuem !== chaveDo(target()) || minha !== releitura) return false;
       painel.value = data;
       return leituraCompleta(data);
     } catch {
@@ -299,8 +323,19 @@ export function useCuidado(alvo) {
     no_permission: 'meta_recusou',
     unsure: 'unsure',
   };
+  // #4010: a conexão voltou. Quem ficou sem a mensagem por causa dela volta a ter o botão "Chamar no privado".
+  const esquecerAConexao = () =>
+    Object.keys(privados.value)
+      .filter(id => DA_CONEXAO.includes(privados.value[id].erro))
+      .forEach(id => guardarPrivado(id, null));
+  const naFilaDoLimite = () => painel.value?.queue?.retrying || [];
   const acabou = (id, estado, item, completa) => {
     if (!item && !completa) return;
+    // #4010: bateu no limite por hora da Meta. Não saiu ainda: quem conta é o aviso da fila.
+    if (!item && naFilaDoLimite().includes(id)) {
+      guardarPrivado(id, null);
+      return;
+    }
     if (!item) {
       guardarPrivado(id, {
         fase: 'saiu',
@@ -372,16 +407,91 @@ export function useCuidado(alvo) {
     return true;
   };
 
+  // Os pedidos por todos de uma vez, que o servidor põe na mesma fila: "Tentar de novo" para quem a rede recusou (#4010) e "Mandar para as
+  // N pessoas" que pediram o material (#4039). `qual` diz de que botão é o estado; `erro`, o código que a tela explica (falhaDoPrivado).
+  const PARADO = { indo: false, erro: null, qual: null };
+  const deNovo = ref(PARADO);
+  let relogioDaFila = null;
+  let leiturasDaFila = 0;
+  // O servidor aceitou o pedido, e a leitura seguinte falhou: a tela ainda não sabe da fila, e o botão continua girando até ler.
+  let aceitoSemLer = false;
+  let fechada = false;
+  const pararDeOlharAFila = () => {
+    clearTimeout(relogioDaFila);
+    relogioDaFila = null;
+  };
+  const olharAFila = () => {
+    pararDeOlharAFila();
+    const mandando = aceitoSemLer || naFilaDoLimite().length > 0;
+    const esperando =
+      painel.value?.care === 'on' && painel.value?.queue?.waiting > 0;
+    if (!mandando) leiturasDaFila = 0;
+    // A leitura em andamento quando a tela fechou não arma outra.
+    if (fechada || !(mandando || esperando)) return;
+    const espera =
+      mandando && leiturasDaFila < ESPERA_DA_FILA.depressa
+        ? ESPERA_DA_FILA.cada
+        : ESPERA_DA_FILA.devagar;
+    relogioDaFila = setTimeout(async () => {
+      leiturasDaFila += 1;
+      if (!document.hidden) await lerSemErro();
+      olharAFila();
+    }, espera);
+  };
+  watch(painel, () => {
+    if (aceitoSemLer) deNovo.value = PARADO;
+    aceitoSemLer = false;
+    olharAFila();
+  });
+  const pedirPorTodos = async qual => {
+    if (deNovo.value.indo) return false;
+    const deQuem = chaveDo(target());
+    deNovo.value = { indo: true, erro: null, qual };
+    let erroDoPedido = null;
+    try {
+      await ComentariosIaAPI[qual](target());
+    } catch (error) {
+      erroDoPedido = falhaDoPrivado(error);
+    }
+    if (deQuem !== chaveDo(target())) return false;
+    // Outra pessoa já pediu, ou ninguém mais espera: a lista lida agora diz o que há.
+    const caiu = DA_CONEXAO.includes(erroDoPedido);
+    if (caiu || erroDoPedido === 'comment_not_found') erroDoPedido = null;
+    const antes = painel.value;
+    if (!erroDoPedido) await lerSemErro();
+    if (deQuem !== chaveDo(target())) return false;
+    if (!erroDoPedido && !caiu && painel.value === antes) {
+      aceitoSemLer = true;
+      olharAFila();
+      return true;
+    }
+    // A conexão falhou no toque e voltou na leitura: nada saiu, e a tela diz.
+    if (caiu && painel.value?.status === 'ready')
+      erroDoPedido = 'meta_unavailable';
+    deNovo.value = { indo: false, erro: erroDoPedido, qual };
+    return !erroDoPedido;
+  };
+  const mandarDeNovo = () => pedirPorTodos('mandarDeNovo');
+  const mandarATodos = () => pedirPorTodos('mandarATodos');
+
   watch(target, carregar, { immediate: true, deep: true });
   // Outro alvo: o que valia para o anterior sai, e nenhuma releitura pendente cai no novo.
   watch(
     () => chaveDo(target()),
     () => {
       parar();
+      pararDeOlharAFila();
+      aceitoSemLer = false;
       privados.value = {};
+      deNovo.value = PARADO;
     }
   );
-  if (getCurrentScope()) onScopeDispose(parar);
+  if (getCurrentScope())
+    onScopeDispose(() => {
+      fechada = true;
+      parar();
+      pararDeOlharAFila();
+    });
 
   return {
     painel,
@@ -395,12 +505,18 @@ export function useCuidado(alvo) {
     pausar,
     voltar,
     previa,
+    promessa,
     rascunho,
     foto,
     corrigirFoto,
     lerAntigos,
     privados,
     mandarPrivado,
+    esquecerAConexao,
+    deNovo,
+    mandarDeNovo,
+    mandarATodos,
+    relerSemErro: lerSemErro,
   };
 }
 

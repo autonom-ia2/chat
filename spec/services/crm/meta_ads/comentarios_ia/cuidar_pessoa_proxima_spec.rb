@@ -10,6 +10,8 @@ RSpec.describe Crm::MetaAds::ComentariosIa::Cuidar do
   let(:modelo) { instance_double(Crm::Ai::ResponsesClient) }
   let(:pedidos) { [] }
   let(:respostas) { { assunto: { assunto: 'empresa', certeza: 0.95 }, decisao: { decision: 'private', certainty: 0.95, reason: 'x' } } }
+  # O que a IA disse da legenda (#4039): sem convite, o Classificador faz uma pergunta só.
+  let(:convida) { false }
   let(:conversa) { class_double(Crm::MetaAds::ComentariosIa::Conversa, anotar!: nil, para_voce!: nil) }
   let(:conversation) { instance_double(Conversation, id: nil, created_at: 1.minute.from_now) }
   let(:rede) do
@@ -31,22 +33,25 @@ RSpec.describe Crm::MetaAds::ComentariosIa::Cuidar do
       resposta = respostas[pergunta_de(pedido)]
       resposta.is_a?(Exception) ? raise(resposta) : { text: resposta.to_json }
     end
+    allow(Crm::MetaAds::ComentariosIa::ConviteDaLegenda).to receive(:new)
+      .and_return(instance_double(Crm::MetaAds::ComentariosIa::ConviteDaLegenda, convida?: convida))
     allow(Crm::MetaAds::ComentariosIa::Escrita).to receive(:new)
       .and_return(instance_double(Crm::MetaAds::ComentariosIa::Escrita, textos: { privado: 'Aqui está.', publico: 'Te mandei!' }))
   end
 
   def pergunta_de(pedido)
-    pedido[:instructions] == Crm::MetaAds::ComentariosIa::AssuntoPessoal::INSTRUCAO ? :assunto : :decisao
+    { Crm::MetaAds::ComentariosIa::AssuntoPessoal::INSTRUCAO => :assunto,
+      Crm::MetaAds::ComentariosIa::AceiteDoConvite::INSTRUCOES => :aceite }.fetch(pedido[:instructions], :decisao)
   end
 
   def perguntas = pedidos.map { |pedido| pergunta_de(pedido) }
 
-  def cuidar(**mudancas)
+  def cuidar(ultima_tentativa: false, **mudancas)
     comentario = Crm::MetaAds::ComentariosIa::Comentario.new(
       network: 'instagram', account_id: account.id, inbox_id: inbox.id, owner_id: 'ig-1', post_id: '1790', comment_id: 'c-1',
       from_id: 'igsid-1', created_time: 1.minute.ago, **mudancas
     )
-    described_class.new(comentario, rede: rede, conversa: conversa).call
+    described_class.new(comentario, rede: rede, conversa: conversa).call(ultima_tentativa: ultima_tentativa)
   end
 
   def acoes = Crm::MetaAdsCommentAction.order(:id).pluck(:action)
@@ -170,6 +175,39 @@ RSpec.describe Crm::MetaAds::ComentariosIa::Cuidar do
     expect { cuidar }.to raise_error(Crm::MetaAds::ComentariosIa::Rede::Indisponivel)
     expect(pedidos).to be_empty
     expect(acoes).to be_empty
+  end
+
+  # #4039: num post que convida, há uma segunda leitura, e o pedido feito numa resposta abre a conversa. O recado pessoal não passa por
+  # nenhuma das duas.
+  describe 'numa resposta, num post que convida a comentar (#4039)' do
+    let(:convida) { true }
+
+    before do
+      Crm::MetaAdsCommentCare.sole.update!(modes: [Crm::MetaAdsCommentCare::NO_COMENTARIO])
+      respostas.merge!(decisao: { decision: 'no_reply', certainty: 0.95, reason: 'x' }, aceite: { accepted: true, certainty: 0.95, reason: 'x' })
+    end
+
+    it 'recado pessoal, ou a dúvida: nem a segunda leitura nem a conversa, também na última tentativa', :aggregate_failures do
+      respostas[:assunto] = { assunto: 'pessoal', certeza: 0.9 }
+      cuidar(parent_id: 'c-0')
+      respostas[:assunto] = Crm::Ai::ResponsesClient::Error.new('network_timeout')
+      cuidar(comment_id: 'c-2', parent_id: 'c-0', ultima_tentativa: true)
+
+      expect(perguntas).to eq(%i[assunto assunto])
+      expect(Crm::MetaAdsCommentAction.find_by!(comment_id: 'c-1', action: 'kept_for_owner').conversation_id).to be_nil
+      expect(acoes).not_to include('to_you')
+      expect(conversa).not_to have_received(:para_voce!)
+      nada_saiu
+    end
+
+    it 'pedido do material: passa pela segunda leitura, e a conversa abre, como a de qualquer cliente', :aggregate_failures do
+      cuidar(parent_id: 'c-0')
+
+      expect(perguntas).to eq(%i[assunto decisao aceite])
+      expect(conversa).to have_received(:para_voce!).with(have_attributes(comment_id: 'c-1'), anything, 'material_request').once
+      expect(acoes).to eq(%w[ai_seen close_person_topic kept_for_owner])
+      nada_saiu
+    end
   end
 
   it 'com a chave da pessoa próxima desligada, ou com outra relação, a pergunta não existe', :aggregate_failures do

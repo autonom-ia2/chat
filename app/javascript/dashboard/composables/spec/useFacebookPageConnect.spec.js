@@ -89,6 +89,15 @@ describe('useFacebookPageConnect', () => {
     });
   });
 
+  it('asks again what was declined when told to (#4010)', async () => {
+    const { preloadSdk, login } = useFacebookPageConnect();
+    await preloadSdk();
+
+    await login(['read_insights'], { askAgain: true });
+
+    expect(window.FB.login.mock.calls[0][1].auth_type).toBe('rerequest');
+  });
+
   it('resolves null when the user is not authorized', async () => {
     stubLogin({ status: 'not_authorized' });
     const { loginAndFetchPages } = useFacebookPageConnect();

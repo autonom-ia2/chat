@@ -36,6 +36,7 @@ class Carteira::Pdf::Completar
       novos = vazios.filter_map { |campo| [campo, lidos[coluna(campo).to_s]] if serve?(campo, lidos[coluna(campo).to_s]) }.to_h
       colunas = novos.transform_keys { |campo| coluna(campo) }.merge(ramo(lidos))
       mudancas = novos.map { |campo, valor| Carteira::Campos.mudanca(campo, Carteira::Campos.guardado(@apolice[coluna(campo)]), valor) }
+      colunas = colunas.merge(dono(lidos))
       @apolice.update!(colunas) if colunas.any?
       mudancas
     end
@@ -60,6 +61,12 @@ class Carteira::Pdf::Completar
 
   def ramo(lidos)
     @ramo && @apolice[RAMO].blank? && lidos[RAMO].present? ? { RAMO.to_sym => lidos[RAMO] } : {}
+  end
+
+  # #4030: de quem é o seguro, só quando ainda não se sabe. Não é campo da tela, e por isso não entra no que mudou.
+  def dono(lidos)
+    documento = Carteira::DonoDoSeguro.do_pdf(@apolice, lidos) if @apolice.dono_documento.nil?
+    documento ? { dono_documento: documento } : {}
   end
 
   def coluna(campo)

@@ -7,7 +7,9 @@
 # 2. sem documento (ou se ele não aparece em nenhuma), as páginas em que o nome dele aparece, sem contar espaço, caixa,
 #    acento e pontuação (Carteira::Chave);
 # 3. sem nenhum dos dois, as primeiras páginas.
-# Nunca mais que MAXIMO páginas, e de cada uma só os primeiros MAXIMO_POR_PAGINA caracteres.
+# Nunca mais que `maximo` páginas (MAXIMO), e de cada uma só os primeiros MAXIMO_POR_PAGINA caracteres. Com `seguintes`
+# (#4030, as coberturas), o arquivo que cabe no teto vai inteiro; no maior, o que sobra do teto vai para as páginas depois da
+# primeira do segurado e, sobrando ainda, para as de antes. Sem documento nem nome, vão as primeiras até o teto.
 #
 # OCR: só na página ESCOLHIDA que não tem texto, e só quando quem chama pede (`ocr: true`). Rasterizar e ler uma página
 # leva segundos, então quem pede roda em job; dentro de uma requisição o OCR fica desligado e a página sem texto
@@ -66,11 +68,16 @@ class Carteira::Leitor::Paginas
   # Quantas páginas o arquivo tem. Só depois de `escolhidas`.
   attr_reader :total
 
-  def initialize(caminho, documento: nil, nome: nil, ocr: false)
+  # Alguma página escaneada ficou sem ler porque o OCR falhou (e não porque ela não tem texto). Só depois de `escolhidas`.
+  def ocr_falhou? = @ocr_falhou == true
+
+  def initialize(caminho, documento: nil, nome: nil, ocr: false, maximo: MAXIMO, seguintes: false) # rubocop:disable Metrics/ParameterLists
     @caminho = caminho.to_s
     @documento = TOKENS.digitos(documento)
     @nome = Carteira::Chave.seguradora(nome)
     @ocr = ocr
+    @maximo = maximo
+    @seguintes = seguintes
     @textos = {}
   end
 
@@ -119,16 +126,22 @@ class Carteira::Leitor::Paginas
   end
 
   def indices
+    return (0...@total).to_a if @seguintes && @total <= @maximo
+
     com_o_documento = do_documento
     return com_as_vizinhas(com_o_documento) if com_o_documento.any?
 
-    do_nome.presence || (0...@total).first(PRIMEIRAS)
+    com_o_nome = do_nome
+    return @seguintes ? com_as_vizinhas(com_o_nome) : com_o_nome if com_o_nome.any?
+
+    (0...@total).first(@seguintes ? @maximo : PRIMEIRAS)
   end
 
-  # As páginas do documento entram todas (já são no máximo MAXIMO); o que sobra do teto vai para as vizinhas, na ordem.
+  # As páginas do documento entram todas (já são no máximo @maximo); o que sobra do teto vai para as vizinhas, na ordem.
   def com_as_vizinhas(chaves)
-    vizinhas = chaves.flat_map { |indice| [indice - 1, indice + 1] }.uniq.select { |indice| indice.between?(0, @total - 1) } - chaves
-    (chaves + vizinhas.first(MAXIMO - chaves.size)).sort
+    vizinhas = @seguintes ? [*(chaves.first + 1)...@total, *(0...chaves.first).to_a.reverse] : chaves.flat_map { |indice| [indice - 1, indice + 1] }
+    vizinhas = vizinhas.uniq.select { |indice| indice.between?(0, @total - 1) } - chaves
+    (chaves + vizinhas.first(@maximo - chaves.size)).sort
   end
 
   def do_documento
@@ -143,9 +156,9 @@ class Carteira::Leitor::Paginas
     onde { |texto| Carteira::Chave.seguradora(texto).include?(@nome) }
   end
 
-  # Os índices das primeiras MAXIMO páginas, até TETO_DE_BUSCA, cujo texto passa na conferência.
+  # Os índices das primeiras @maximo páginas, até TETO_DE_BUSCA, cujo texto passa na conferência.
   def onde
-    (0...@total).first(TETO_DE_BUSCA).lazy.select { |indice| yield texto(indice) }.first(MAXIMO)
+    (0...@total).first(TETO_DE_BUSCA).lazy.select { |indice| yield texto(indice) }.first(@maximo)
   end
 
   # O texto que o PDF traz na página.
@@ -186,6 +199,7 @@ class Carteira::Leitor::Paginas
     em_utf8(PROCESSADORES::Rasterizacao.pagina(@caminho, indice) { |png| PROCESSADORES::Ocr.ler(png) })
   rescue PROCESSADORES::Rasterizacao::Falhou, PROCESSADORES::Ocr::Falhou, PROCESSADORES::Ocr::Indisponivel => e
     Rails.logger.warn("[carteira][leitor] ocr_falhou pagina=#{indice + 1} #{e.class}")
+    @ocr_falhou = true
     nil
   end
 

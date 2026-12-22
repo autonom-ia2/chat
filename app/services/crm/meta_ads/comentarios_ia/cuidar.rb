@@ -34,6 +34,9 @@
 #    - pergunta, com a resposta no comentário ligada (#3306): o agente escreve e a IA responde ali mesmo, à vista de todos,
 #      quantas vezes a pessoa perguntar. Se o dono pausou ou alguém da equipe agiu enquanto ela escrevia, nada sai. O
 #      que ele não sabe fica com o dono, e nunca sai frase fixa;
+#    - pediu o material do post, e o cuidado só responde no comentário (#4039): fica com o dono, sem resposta e sem conversa urgente. O
+#      Painel diz "Pediu o material" e leva a ligar o privado. Pedido numa resposta, que o Painel não lista, abre conversa sem urgência;
+#    - aceitou o convite do post, mas não cabe no "para quem" do dono (AceiteDoConvite): o mesmo, e quem manda é ele;
 #    - reclamação: não responde, e a conversa abre urgente para a pessoa;
 #    - propaganda: esconde;
 #    - o resto: nada (a reivindicação já registra que a IA leu).
@@ -53,6 +56,12 @@ class Crm::MetaAds::ComentariosIa::Cuidar # rubocop:disable Metrics/ClassLength 
   JANELA = 7.days
   # Era o caso do privado, mas ele não sai aqui (sem o que mandar, ou a rede ainda não o libera).
   FICA_COM_O_DONO = 'kept_for_owner'.freeze
+  # As decisões que deixam o comentário com o dono, sem resposta e sem conversa: o que não pôde sair no privado, o assunto dele
+  # (#2458) e o material pedido (#4039): no cuidado que só responde no comentário, ou por quem não cabe no "para quem". A decisão da IA fica
+  # na linha `ai_seen`.
+  MATERIAL = [Crm::MetaAds::ComentariosIa::Classificador::PEDIU_O_MATERIAL,
+              Crm::MetaAds::ComentariosIa::AceiteDoConvite::FORA_DO_CRITERIO].freeze
+  COM_O_DONO = [FICA_COM_O_DONO, Crm::MetaAds::ComentariosIa::Classificador::DONO, *MATERIAL].freeze
   # A decisão do Classificador que não deixa nada para ninguém.
   NAO_RESPONDE = 'no_reply'.freeze
 
@@ -85,7 +94,9 @@ class Crm::MetaAds::ComentariosIa::Cuidar # rubocop:disable Metrics/ClassLength 
     @registro = registro
   end
 
-  def call
+  # ultima_tentativa: o job não volta depois desta.
+  def call(ultima_tentativa: false)
+    @ultima_tentativa = ultima_tentativa
     return @registro.sem_cuidado!(registrado) if sem_cuidado?
 
     cuidar if cuidar? && @registro.reservar!(registrado)
@@ -103,7 +114,7 @@ class Crm::MetaAds::ComentariosIa::Cuidar # rubocop:disable Metrics/ClassLength 
     return da_conta_na_leitura if da_conta?
 
     decisao = decidir
-    decisao ? executar(decisao) : nao_cuidou('sem_certeza')
+    decisao ? executar(decisao) : sem_certeza
   rescue Crm::MetaAds::ComentariosIa::Classificador::Bloqueado => e
     nao_cuidou(e.code)
   rescue StandardError
@@ -117,6 +128,7 @@ class Crm::MetaAds::ComentariosIa::Cuidar # rubocop:disable Metrics/ClassLength 
     return decisao_da_conversa_pessoal if conversa_pessoal?
 
     avaliacao = avaliar
+    @pedido = avaliacao&.pedido
     @registro.decisao!(registrado, avaliacao) if avaliacao
     decisao = avaliacao&.chave
     return sem_sumir(decisao) unless %w[private price].include?(decisao)
@@ -160,6 +172,10 @@ class Crm::MetaAds::ComentariosIa::Cuidar # rubocop:disable Metrics/ClassLength 
     return classificador.avaliar!(@comentario.text) unless @comentario.resposta?
 
     classificador.avaliar!(@comentario.text, pai: rede.ler_pai)
+  rescue Crm::MetaAds::ComentariosIa::AceiteDoConvite::SemResposta => e
+    raise unless @ultima_tentativa
+
+    e.avaliacao
   end
 
   # O autor só veio na leitura (comentário da lista) e é a própria conta: a leitura sai, e nada fica gravado.
@@ -176,9 +192,16 @@ class Crm::MetaAds::ComentariosIa::Cuidar # rubocop:disable Metrics/ClassLength 
   end
 
   # O comentário fica com o dono, com o porquê só no log (ids, nunca o texto).
-  def nao_cuidou(motivo)
+  def nao_cuidou(motivo, conversation: nil)
     Rails.logger.info("[comentarios_ia] não cuidou motivo=#{motivo} #{ids}")
-    @registro.gravar!(registrado, Crm::MetaAds::ComentariosIa::Registro::NAO_CUIDOU)
+    @registro.gravar!(registrado, Crm::MetaAds::ComentariosIa::Registro::NAO_CUIDOU, **{ conversation: conversation }.compact)
+  end
+
+  # A dúvida se uma resposta pediu o material também abre a conversa (`fica_com_o_dono`).
+  def sem_certeza
+    return nao_cuidou('sem_certeza') unless pedido_numa_resposta?
+
+    agir { nao_cuidou('sem_certeza', conversation: conversa_do_pedido) }
   end
 
   def ids
@@ -240,8 +263,24 @@ class Crm::MetaAds::ComentariosIa::Cuidar # rubocop:disable Metrics/ClassLength 
     when Crm::MetaAds::ComentariosIa::Classificador::NO_COMENTARIO then no_comentario(decisao)
     when 'to_you' then agir { para_voce('to_you') }
     when 'hide' then esconder
-    when FICA_COM_O_DONO, Crm::MetaAds::ComentariosIa::Classificador::DONO then @registro.gravar!(registrado, FICA_COM_O_DONO)
+    when *COM_O_DONO then fica_com_o_dono
     end
+  end
+
+  # #4039: o material pedido numa resposta dentro de um comentário. O "Esperando você" só mostra o primeiro nível: sem a conversa, ninguém
+  # saberia do pedido. Ela abre sem urgência, com o porquê. Sem quem comentou, não há com quem abrir.
+  def fica_com_o_dono
+    return @registro.gravar!(registrado, FICA_COM_O_DONO) unless pedido_numa_resposta?
+
+    agir { @registro.gravar!(registrado, FICA_COM_O_DONO, conversation: conversa_do_pedido) }
+  end
+
+  def pedido_numa_resposta?
+    @pedido.present? && @comentario.resposta? && @comentario.from_id.present?
+  end
+
+  def conversa_do_pedido
+    @conversa.para_voce!(@comentario, care, @pedido)
   end
 
   def agir
@@ -257,7 +296,7 @@ class Crm::MetaAds::ComentariosIa::Cuidar # rubocop:disable Metrics/ClassLength 
     return nao_cuidou('sem_quem_comentou') if @comentario.from_id.blank?
 
     textos = textos_escritos(decisao)
-    return @registro.gravar!(registrado, FICA_COM_O_DONO) if textos.key?(:dono)
+    return fica_com_o_dono if textos.key?(:dono)
     return if pessoa_agiu?
     return nao_cuidou('desligado_no_meio') unless ainda_responde?
 
@@ -286,10 +325,12 @@ class Crm::MetaAds::ComentariosIa::Cuidar # rubocop:disable Metrics/ClassLength 
     return nao_cuidou('sem_quem_comentou') if @comentario.from_id.blank? || @comentario.post_id.blank?
 
     return ja_tem_privado unless @registro.reservar_pessoa!(registrado)
+    # Com gente esperando o limite por hora da Meta nesta caixa (#4010), quem chega entra na fila, e a IA só escreve na vez.
+    return esperar(decisao) if gente_na_frente?
 
     textos = textos_reservados(decisao)
     # O agente não soube escrever: fica com o dono, no "Esperando você".
-    return @registro.gravar!(registrado, FICA_COM_O_DONO) if textos.key?(:dono)
+    return fica_com_o_dono if textos.key?(:dono)
 
     inicio = Time.current
     envio = mandar(textos[:privado])
@@ -353,7 +394,7 @@ class Crm::MetaAds::ComentariosIa::Cuidar # rubocop:disable Metrics/ClassLength 
     return outro_envio if envio.erro == Crm::MetaAds::ComentariosIa::Rede::JA_FEITO
     return para_voce('private_reply_unsure') if envio.talvez_entregue
 
-    return limite_em_resposta(envio) if @comentario.resposta? && Crm::MetaAds::ComentariosIa::LimiteDaMeta.do_envio?(envio)
+    return limite_da_meta(envio, decisao) if Crm::MetaAds::ComentariosIa::LimiteDaMeta.do_envio?(envio)
 
     @registro.soltar_pessoa!(registrado)
     return recusado_em_resposta(envio, decisao) if @comentario.resposta? && envio.codigo.present?
@@ -361,13 +402,21 @@ class Crm::MetaAds::ComentariosIa::Cuidar # rubocop:disable Metrics/ClassLength 
     para_voce('private_reply_failed', recusa: { codigo: envio.codigo, subcodigo: envio.subcodigo })
   end
 
-  # #2454: limite de chamadas da Meta no privado em resposta não é recusa. A leitura sai (para o job poder cuidar de
-  # novo) e o erro sobe como passageiro: o CuidarJob tenta mais tarde. A pessoa fica reservada para este comentário
-  # (Registro#reservar_pessoa! reconhece a dele), e nada é decidido pelo dono.
-  def limite_em_resposta(envio)
-    Rails.logger.info("[comentarios_ia] limite da Meta no privado em resposta codigo=#{envio.codigo} http=#{envio.http} #{ids}")
-    soltar_leitura
-    raise Crm::MetaAds::ComentariosIa::Rede::Indisponivel
+  # Limite de chamadas da Meta não é recusa (#2454, #4010): o comentário entra na fila da caixa (EsperaDoLimite) e sai na
+  # vez dele. A leitura, a decisão e a reserva da pessoa ficam: nada é decidido de novo, nem pelo dono.
+  def limite_da_meta(envio, decisao)
+    Rails.logger.info("[comentarios_ia] limite da Meta no privado codigo=#{envio.codigo} http=#{envio.http} #{ids}")
+    # A Meta recusou: nada saiu. Se a espera não puder ser gravada, a leitura sai, e o job tenta de novo.
+    @agiu = false
+    esperar(decisao, limite: true)
+  end
+
+  def gente_na_frente?
+    Crm::MetaAds::ComentariosIa::EsperaDoLimite.gente_na_vez?(@comentario.inbox_id)
+  end
+
+  def esperar(decisao, limite: false)
+    Crm::MetaAds::ComentariosIa::EsperaDoLimite.entrar!(@comentario, care: care, decisao: decisao, pedido: @pedido, limite: limite)
   end
 
   # #2454: a Meta recusou o privado na resposta (2º nível), com código. É final: não volta para a fila. A pessoa recebe
@@ -376,7 +425,7 @@ class Crm::MetaAds::ComentariosIa::Cuidar # rubocop:disable Metrics/ClassLength 
   def recusado_em_resposta(envio, decisao)
     Rails.logger.info("[comentarios_ia] privado em resposta recusado codigo=#{envio.codigo} subcodigo=#{envio.subcodigo} #{ids}")
     frase = care.price_reply.presence if decisao == 'price'
-    return @registro.gravar!(registrado, FICA_COM_O_DONO) if frase.nil?
+    return fica_com_o_dono if frase.nil?
     return if rede.responder(frase)
 
     recusou('reply')

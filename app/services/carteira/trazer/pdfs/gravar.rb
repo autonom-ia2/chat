@@ -69,7 +69,8 @@ class Carteira::Trazer::Pdfs::Gravar
   # A empresa segurada só existe no Enterprise: no OSS os donos de um documento são sempre pessoas, e ela vem nil.
   def guardar(vista, pessoa)
     Carteira::Guardar.new(@account, origem: 'pdf', user: @leitura.user, leitura: @leitura)
-                     .call(vista.lido.dados_da_apolice, contato: pessoa, empresa: @pessoas.empresa(vista.lido))
+                     .call(vista.lido.dados_da_apolice, contato: pessoa, empresa: @pessoas.empresa(vista.lido),
+                                                        documento: vista.lido.certo('segurado_documento'))
   end
 
   def passar_o_pdf(item, resultado)

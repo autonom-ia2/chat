@@ -1,10 +1,11 @@
 <script setup>
-import { computed, nextTick, ref } from 'vue';
+import { computed, nextTick, ref, watch } from 'vue';
 import { useI18n } from 'vue-i18n';
 import { vOnClickOutside } from '@vueuse/components';
 import Button from 'dashboard/components-next/button/Button.vue';
 import DropdownMenu from 'dashboard/components-next/dropdown-menu/DropdownMenu.vue';
 import { privadoLongoDemais } from 'dashboard/helper/privadoDoInstagram';
+import { faltaConfirmar } from '../seusPostsDados';
 import { haQuanto } from '../seusPostsHelpers';
 
 // Seus posts F2 (#2305): um comentário do post, com o que aconteceu com ele e o que dá para fazer. Os botões vêm do
@@ -13,11 +14,16 @@ import { haQuanto } from '../seusPostsHelpers';
 // e até 7 dias depois do comentário (regra da Meta): a pessoa escreve a mensagem e manda. Apagar pede confirmação.
 const props = defineProps({
   comentario: { type: Object, required: true },
+  // 'instagram' ou 'facebook': onde a pessoa confere o privado que a Meta não confirmou.
+  rede: { type: String, default: 'instagram' },
   // Uma ação deste comentário está indo para a Meta: os botões esperam.
   ocupado: { type: Boolean, default: false },
   // #2454, flag meta_ads_comentarios_ia: o fio conta. Cada resposta de cliente mostra o próprio selo; na aba
   // em que o comentário só aparece por uma resposta (`comentario.contexto`), o selo dele some para não contradizer a aba.
   fio: { type: Boolean, default: false },
+  // #4039: o comentário que a pessoa veio procurar fica em destaque; com `escrever`, já com a caixa de resposta aberta.
+  destaque: { type: Boolean, default: false },
+  escrever: { type: Boolean, default: false },
 });
 const emit = defineEmits([
   'responder',
@@ -44,6 +50,12 @@ const ESTADOS = {
 };
 const escondido = computed(() => props.comentario.estado === 'escondido');
 const pode = computed(() => props.comentario.pode);
+const ONDE_CONFERIR = {
+  instagram: { rede: 'Instagram', onde: 'Direct' },
+  facebook: { rede: 'Facebook', onde: 'Messenger' },
+};
+// O aviso logo abaixo pede para conferir: o selo diria que a pessoa já recebeu.
+const privadoSemConfirmar = computed(() => faltaConfirmar(props.comentario));
 
 const ACOES = {
   responder: { icone: 'i-lucide-reply', texto: 'REPLY' },
@@ -92,10 +104,38 @@ const fazer = acao => {
     focar('textarea, [data-seus-posts-confirmar-apagar]');
   }
 };
+watch(
+  () => props.destaque,
+  async destaque => {
+    if (!destaque) return;
+    if (
+      props.escrever &&
+      props.comentario.estado === 'esperando' &&
+      pode.value.responder
+    )
+      abrindo.value = 'responder';
+    await nextTick();
+    linha.value?.scrollIntoView({ block: 'start' });
+    (linha.value?.querySelector('textarea') || linha.value)?.focus({
+      preventScroll: true,
+    });
+  },
+  { immediate: true }
+);
 // O privado conta em bytes, como a Meta (#2543): passou, a linha avisa e o botão espera.
 const longoDemais = computed(
   () => abrindo.value === 'privado' && privadoLongoDemais(texto.value.trim())
 );
+const avisoDoCampo = computed(() => {
+  if (abrindo.value === 'responder')
+    return `texto-${props.comentario.id}-publica`;
+  return longoDemais.value ? `texto-${props.comentario.id}-longo` : undefined;
+});
+// Da resposta pública para o privado, com o que já foi escrito.
+const trocarParaOPrivado = () => {
+  abrindo.value = 'privado';
+  focar('textarea');
+};
 const enviar = () => {
   // O texto só some quando a Meta aceitou: quem chama roda `fechar` no sucesso, e uma falha deixa o que foi escrito.
   const mensagem = texto.value.trim();
@@ -117,7 +157,14 @@ const ACAO =
     ref="linha"
     :data-seus-posts-comentario="comentario.id"
     :data-estado="comentario.estado"
-    class="flex gap-3 py-4 first:pt-1 last:pb-1"
+    :data-destaque="destaque || undefined"
+    :tabindex="destaque ? -1 : undefined"
+    class="flex scroll-mt-4 gap-3 outline-none"
+    :class="
+      destaque
+        ? '-mx-3 rounded-xl bg-n-blue-2 px-3 py-4 ring-1 ring-inset ring-n-blue-4'
+        : 'py-4 first:pt-1 last:pb-1'
+    "
   >
     <span
       class="flex size-10 shrink-0 items-center justify-center rounded-full bg-n-alpha-2 text-sm font-semibold text-n-slate-12"
@@ -136,7 +183,11 @@ const ACAO =
           haQuanto(comentario.quando, locale)
         }}</span>
         <span
-          v-if="ESTADOS[comentario.estado] && !comentario.contexto"
+          v-if="
+            ESTADOS[comentario.estado] &&
+            !comentario.contexto &&
+            !privadoSemConfirmar
+          "
           class="max-sm:basis-full"
         >
           <span
@@ -207,14 +258,28 @@ const ACAO =
       <div
         v-if="comentario.privado"
         data-seus-posts-privado-mandado
-        class="flex max-w-prose flex-col gap-1 rounded-lg bg-n-blue-2 px-3 py-2 text-sm"
+        class="flex max-w-prose flex-col gap-1 rounded-lg bg-n-blue-2 py-2 text-sm"
+        :class="!destaque && 'px-3'"
       >
-        <span class="flex items-center gap-1.5 font-semibold text-n-blue-11">
-          <span class="i-lucide-send size-3.5" aria-hidden="true" />
+        <span
+          class="flex gap-1.5"
+          :class="
+            privadoSemConfirmar
+              ? 'text-n-slate-12'
+              : 'font-semibold text-n-blue-11'
+          "
+        >
+          <span
+            class="i-lucide-send mt-0.5 size-3.5 shrink-0"
+            aria-hidden="true"
+          />
           {{
             comentario.privado.confirmado
               ? $t('SEUS_POSTS.POST.COMMENTS.SENT_PRIVATE')
-              : $t('SEUS_POSTS.POST.COMMENTS.SENT_UNCONFIRMED')
+              : $t(
+                  'SEUS_POSTS.POST.COMMENTS.SENT_UNCONFIRMED',
+                  ONDE_CONFERIR[rede]
+                )
           }}
         </span>
         <div class="-ms-2 flex flex-wrap items-center gap-x-1">
@@ -234,10 +299,13 @@ const ACAO =
             data-seus-posts-liberar-privado
             :disabled="ocupado"
             :class="ACAO"
-            class="text-n-slate-11"
+            class="!whitespace-normal text-start text-n-blue-11"
             @click="emit('liberar')"
           >
-            <span class="i-lucide-rotate-ccw size-4" aria-hidden="true" />
+            <span
+              class="i-lucide-rotate-ccw size-4 shrink-0"
+              aria-hidden="true"
+            />
             {{ $t('SEUS_POSTS.POST.COMMENTS.NOT_SENT') }}
           </button>
         </div>
@@ -264,10 +332,8 @@ const ACAO =
           v-model="texto"
           rows="2"
           :aria-invalid="longoDemais || undefined"
-          :aria-describedby="
-            longoDemais ? `texto-${comentario.id}-longo` : undefined
-          "
-          class="w-full rounded-xl border border-n-weak bg-n-solid-1 p-3 text-base text-n-slate-12 focus:outline-none focus-visible:ring-2 focus-visible:ring-n-brand"
+          :aria-describedby="avisoDoCampo"
+          class="!mb-0 w-full rounded-xl border border-n-weak bg-n-solid-1 p-3 text-base text-n-slate-12 focus:outline-none focus-visible:ring-2 focus-visible:ring-n-brand"
         />
         <p
           v-if="longoDemais"
@@ -278,8 +344,26 @@ const ACAO =
           {{ $t('SEUS_POSTS.POST.COMMENTS.ERRORS.text_too_long') }}
         </p>
         <p v-if="abrindo === 'privado'" class="m-0 text-sm text-n-slate-11">
-          {{ $t('SEUS_POSTS.POST.COMMENTS.PRIVATE_NOTE') }}
+          {{ $t('SEUS_POSTS.POST.COMMENTS.PRIVATE_NOTE', { name: autor }) }}
         </p>
+        <p
+          v-else
+          :id="`texto-${comentario.id}-publica`"
+          data-seus-posts-publica
+          class="m-0 text-sm text-n-slate-11"
+        >
+          {{ $t('SEUS_POSTS.POST.COMMENTS.REPLY_NOTE') }}
+        </p>
+        <Button
+          v-if="abrindo === 'responder' && pode.privado"
+          type="button"
+          data-seus-posts-prefiro-privado
+          variant="link"
+          icon="i-lucide-send"
+          :label="$t('SEUS_POSTS.POST.COMMENTS.PREFER_PRIVATE')"
+          class="!min-h-11 self-start !rounded-xl"
+          @click="trocarParaOPrivado"
+        />
         <div class="flex flex-wrap gap-2">
           <Button
             type="submit"
@@ -291,9 +375,15 @@ const ACAO =
                 ? $t('SEUS_POSTS.POST.COMMENTS.PRIVATE_SEND')
                 : $t('SEUS_POSTS.POST.COMMENTS.SEND')
             "
-            class="!min-h-11 !rounded-xl"
+            class="!min-h-11 !rounded-xl disabled:!opacity-70 dark:disabled:!text-white"
           />
+          <!-- Quem veio só para responder esta pessoa já tem a volta embaixo do comentário. -->
           <Button
+            v-if="
+              !destaque ||
+              comentario.estado !== 'esperando' ||
+              abrindo === 'privado'
+            "
             type="button"
             variant="ghost"
             color="slate"

@@ -145,6 +145,21 @@ RSpec.describe Crm::MetaAds::ComentariosIa::Conversa do
       expect(Crm::Entrega).to have_received(:new).with(conversation: conversation, motivo: 'comentario', origem: 'comentarios_ia')
     end
 
+    it 'pediu o material numa resposta (#4039): abre sem urgência e diz o que a pessoa pediu', :aggregate_failures do
+      conversation = described_class.para_voce!(comentario(text: 'TIME'), care, 'material_request')
+
+      expect(conversation).not_to be_urgent
+      expect(conversation.messages.order(:id).last.content).to eq('Pediu o que o post promete mandar. Não respondi e passei para você.')
+    end
+
+    it 'na dúvida se a resposta pediu o material (#4039): abre sem urgência e diz que é dúvida', :aggregate_failures do
+      conversation = described_class.para_voce!(comentario(text: 'opa'), care, 'material_unsure')
+
+      expect(conversation).not_to be_urgent
+      expect(conversation.messages.order(:id).last.content)
+        .to eq('Talvez tenha pedido o que o post promete mandar. Fiquei na dúvida: não respondi e passei para você.')
+    end
+
     it 'privado recusado: abre sem urgência e avisa que não saiu' do
       conversation = described_class.para_voce!(comentario, care, 'private_reply_failed')
 

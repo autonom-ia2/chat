@@ -37,6 +37,7 @@ RSpec.describe Crm::MetaAds::ComentariosIa::CuidarJob do
         perform_enqueued_jobs { described_class.perform_later(dados) }
 
         expect(cuidar).to have_received(:call).exactly(described_class::TENTATIVAS).times
+        expect(cuidar).to have_received(:call).with(ultima_tentativa: true).once
         expect(Crm::MetaAdsCommentAction.where(account_id: account.id, comment_id: 'c-1', actor: 'ai').pluck(:action))
           .to contain_exactly('ai_seen', 'ai_unread')
         expect(Rails.logger).to have_received(:warn).with(include('comment=c-1'))

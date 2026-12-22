@@ -16,7 +16,8 @@
 # - App OAuth do e-mail da conta: quem reconectar a caixa manda o código de autorização ao app configurado.
 # - Relatório de anúncios por WhatsApp: vai ao número que o pedido diz.
 # - SAML: URL, certificado do provedor e `role_mappings` decidem quem entra, e com que papel, no próximo login.
-# - Responder ou apagar comentário (posts e anúncios da Meta), em público ou no privado: sai na rede social na hora.
+# - Responder ou apagar comentário (posts e anúncios da Meta), em público ou no privado: sai na rede social na hora. O
+#   "Tentar de novo" (#4010) manda o privado a todas as pessoas recusadas do post.
 # - Criar issue no Linear: título e descrição vão para fora.
 #
 # O webhook da caixa API vai pela `CredencialDaCaixa`, junto do resto de como a caixa se conecta.
@@ -40,6 +41,8 @@ module Autonomia::Guide::SaiDaPlataforma
     'POST crm/meta_ads_connection/ads/:ad_id/facebook_comments/:comment_id/reply',
     'POST crm/meta_ads_connection/ads/:ad_id/instagram_comments/:comment_id/reply',
     'POST crm/meta_ads_connection/ads/:ad_id/instagram_comments/:comment_id/private_reply',
+    'POST seus_posts/posts/:post_id/cuidado/mandar_de_novo', 'POST crm/meta_ads_connection/ads/:ad_id/cuidado/mandar_de_novo',
+    'POST seus_posts/posts/:post_id/cuidado/mandar_a_quem_pediu', 'POST crm/meta_ads_connection/ads/:ad_id/cuidado/mandar_a_quem_pediu',
     'POST integrations/linear/create_issue'
   ].freeze
   # Varredura do catálogo (#3106): o que fala com gente ou com provedor de fora na hora, e o desfazer não recolhe.

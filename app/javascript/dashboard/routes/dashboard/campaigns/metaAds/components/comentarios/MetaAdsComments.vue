@@ -1,10 +1,19 @@
 <script setup>
-import { computed, nextTick, onMounted, ref, watch } from 'vue';
+import {
+  computed,
+  nextTick,
+  onBeforeUnmount,
+  onMounted,
+  ref,
+  watch,
+} from 'vue';
 import { useI18n } from 'vue-i18n';
 import { useAlert } from 'dashboard/composables';
 import Dialog from 'dashboard/components-next/dialog/Dialog.vue';
 import Spinner from 'dashboard/components-next/spinner/Spinner.vue';
 import MetaAdsCommentRow from './MetaAdsCommentRow.vue';
+import { useComentarioProcurado } from '../../comentariosIa/useComentarioProcurado';
+import AvisoDoComentario from '../../comentariosIa/AvisoDoComentario.vue';
 
 // Anúncios da Meta: os comentários do anúncio, uma aba por lugar onde ele aparece (Instagram #2196, Facebook #2197).
 // Cada aba traz o seu adaptador (comentariosInstagram.js, comentariosFacebook.js), todos na mesma forma, sempre com o
@@ -31,7 +40,11 @@ const props = defineProps({
   abas: { type: Array, required: true },
   canManage: { type: Boolean, default: false },
   canCreateInbox: { type: Boolean, default: false },
+  // #4039: { id, rede, escrever }, o comentário em que a lista abre (quem veio do "Responder no anúncio"), ou null.
+  procurado: { type: Object, default: null },
 });
+// `foco`: a página mostra só o comentário procurado, ou volta a mostrar tudo.
+const emit = defineEmits(['voltar', 'foco']);
 
 const { t, te, locale } = useI18n();
 
@@ -90,6 +103,10 @@ const isUnanswered = comment =>
   !comment.hidden &&
   !comment.private_reply &&
   !comment.replies?.some(reply => reply.author?.is_page);
+// O privado sem a confirmação da Meta, e nada mais, ainda pede que a pessoa confira.
+const needsCheck = comment =>
+  isUnanswered({ ...comment, private_reply: null }) &&
+  comment.private_reply?.confirmed === false;
 const unansweredCount = key =>
   (results.value[key]?.comments || []).filter(isUnanswered).length;
 
@@ -102,29 +119,168 @@ const canShowMore = computed(
     Boolean(result.value?.next_cursor)
 );
 
-const read = async aba => {
+// Quantas páginas de cada aba estão à vista: depois de uma ação, a lista volta com as mesmas (#4039).
+const pages = {};
+const nextPage = async (aba = current.value) => {
+  const { adId } = props;
+  loadingMore.value = true;
   try {
-    const data = await aba.adaptador.listar(props.adId, {
-      locale: locale.value,
-    });
+    const data = await aba.adaptador.mais(
+      adId,
+      results.value[aba.key].next_cursor
+    );
+    // A lista pode ter sido relida na espera (depois de uma resposta, por exemplo): a página entra na de agora, sem repetir ninguém.
+    const now = results.value[aba.key];
+    if (adId !== props.adId || !now?.comments) return false;
+    const seen = new Set(now.comments.map(comment => comment.id));
+    results.value = {
+      ...results.value,
+      [aba.key]: {
+        ...now,
+        comments: [
+          ...now.comments,
+          ...data.comments.filter(comment => !seen.has(comment.id)),
+        ],
+        next_cursor: data.next_cursor,
+      },
+    };
+    pages[aba.key] = (pages[aba.key] || 1) + 1;
+    return true;
+  } catch {
+    useAlert(t(`${KEY}.ERROR`));
+    return false;
+  } finally {
+    loadingMore.value = false;
+  }
+};
+
+// #4039: a aba do comentário procurado. Sem ela à vista, ou com ela sem leitura, a lista fica como sempre foi.
+const wantedTab = computed(() =>
+  visible.value.find(aba => aba.key === props.procurado?.rede?.toUpperCase())
+);
+const wantedResult = () => results.value[wantedTab.value?.key];
+const { fase, procurar } = useComentarioProcurado({
+  lista: () => wantedResult()?.comments || [],
+  temMais: () => Boolean(wantedResult()?.next_cursor),
+  lerMais: () => nextPage(wantedTab.value),
+});
+// Quem comentou depois pode empurrar o comentário procurado para a página seguinte: a releitura vai até ela.
+const lostWanted = (aba, data) =>
+  fase.value === 'achou' &&
+  aba.key === wantedTab.value?.key &&
+  !data.comments.some(({ id }) => id === props.procurado?.id);
+const withOtherPages = async (aba, first) => {
+  let data = first;
+  let count = 1;
+  while (
+    data?.next_cursor &&
+    count < (pages[aba.key] || 1) + (lostWanted(aba, data) ? 1 : 0)
+  ) {
+    // Uma página depende do cursor da anterior.
+    // eslint-disable-next-line no-await-in-loop
+    const next = await aba.adaptador.mais(props.adId, data.next_cursor);
+    data = {
+      ...data,
+      comments: [...data.comments, ...next.comments],
+      next_cursor: next.next_cursor,
+    };
+    count += 1;
+  }
+  return { data, count };
+};
+
+// `keep`: depois de uma ação que deu certo, a Meta não responder à releitura não tira da tela o que já estava nela.
+// Só a leitura mais nova de cada aba vale: a que ficou para trás não repõe a lista de antes.
+const reads = {};
+const read = async (aba, { keep = false } = {}) => {
+  const turn = (reads[aba.key] || 0) + 1;
+  reads[aba.key] = turn;
+  try {
+    const { data, count } = await withOtherPages(
+      aba,
+      await aba.adaptador.listar(props.adId, { locale: locale.value })
+    );
+    if (turn !== reads[aba.key]) return;
+    pages[aba.key] = Math.max(pages[aba.key] || 1, count);
     results.value = { ...results.value, [aba.key]: data };
     failed.value = { ...failed.value, [aba.key]: false };
   } catch {
+    if (keep || turn !== reads[aba.key]) return;
     failed.value = { ...failed.value, [aba.key]: true };
   }
 };
 
+const find = async () => {
+  if (wantedTab.value) active.value = wantedTab.value.key;
+  const ready =
+    wantedResult()?.status === 'ready' && !failed.value[wantedTab.value.key];
+  await procurar(ready ? props.procurado.id : null);
+};
+// Quem comentou depois empurra a lista para baixo: o comentário procurado continua à vista.
+watch(
+  () =>
+    fase.value === 'achou'
+      ? (wantedResult()?.comments || []).findIndex(
+          ({ id }) => id === props.procurado?.id
+        )
+      : -1,
+  index => {
+    shown.value = Math.max(shown.value, index + 1);
+  }
+);
+const isWanted = comment =>
+  fase.value === 'achou' && comment.id === props.procurado?.id;
+const wantedDone = computed(() => {
+  const comment = wantedResult()?.comments?.find(
+    ({ id }) => id === props.procurado?.id
+  );
+  return !comment || !(isUnanswered(comment) || needsCheck(comment));
+});
+const focused = computed(() => fase.value !== '');
+watch(
+  () => (loading.value ? Boolean(props.procurado) : focused.value),
+  foco => emit('foco', foco),
+  { immediate: true }
+);
+// Fora da tela, a lista não segura a página no foco: o carregamento e o erro dela têm de aparecer.
+onBeforeUnmount(() => emit('foco', false));
+const panel = ref(null);
+const seeAll = async () => {
+  procurar(null);
+  await nextTick();
+  const row = [...panel.value.querySelectorAll('[data-ad-comment]')].find(
+    ({ dataset }) => dataset.commentId === props.procurado.id
+  );
+  (row || panel.value).scrollIntoView({ block: row ? 'center' : 'start' });
+  (row?.querySelector('textarea') || row)?.focus({ preventScroll: true });
+};
+const retry = async () => {
+  await read(current.value);
+  find();
+};
+
+// O carregamento que ficou para trás não encerra o mais novo: a tela diria que não há comentários antes de ler.
+let loads = 0;
 const load = async () => {
+  loads += 1;
+  const turn = loads;
   loading.value = true;
+  Object.keys(pages).forEach(key => delete pages[key]);
   results.value = {};
   failed.value = {};
   shown.value = FIRST_PAGE;
-  await Promise.all(props.abas.map(read));
+  await Promise.all(props.abas.map(aba => read(aba)));
+  if (turn !== loads) return;
   loading.value = false;
+  find();
 };
 
 // O idioma do painel pode chegar depois da primeira leitura: a lista é lida de novo nele, antes de qualquer ação.
 watch([() => props.adId, locale], load);
+watch(
+  () => props.procurado?.id,
+  () => !loading.value && find()
+);
 onMounted(load);
 
 const select = async index => {
@@ -132,6 +288,8 @@ const select = async index => {
   if (!aba) return;
   active.value = aba.key;
   shown.value = FIRST_PAGE;
+  // Trocou de aba: a procura acaba, e voltar não abre a caixa de resposta de novo.
+  procurar(null);
   await nextTick();
   tabRefs.value[index]?.focus();
 };
@@ -152,30 +310,8 @@ const onTabKey = (event, index) => {
 
 // Primeiro mostra o que já veio; quando acaba, pede a próxima página à Meta.
 const more = async () => {
-  if (result.value.comments.length > shown.value) {
+  if (result.value.comments.length > shown.value || (await nextPage()))
     shown.value += FIRST_PAGE * 2;
-    return;
-  }
-  // A aba e o que ela tinha antes da espera: trocar de aba no meio não junta a página na aba errada.
-  const aba = current.value;
-  const before = result.value;
-  loadingMore.value = true;
-  try {
-    const data = await aba.adaptador.mais(props.adId, before.next_cursor);
-    results.value = {
-      ...results.value,
-      [aba.key]: {
-        ...before,
-        comments: [...before.comments, ...data.comments],
-        next_cursor: data.next_cursor,
-      },
-    };
-    shown.value += FIRST_PAGE * 2;
-  } catch {
-    useAlert(t(`${KEY}.ERROR`));
-  } finally {
-    loadingMore.value = false;
-  }
 };
 
 // Toda ação: chama o adaptador, avisa e lê a aba de novo. Recusa da Meta vira aviso, sem tirar nada da tela: numa
@@ -189,12 +325,17 @@ const errorKey = (aba, code, failure) =>
     key => code && te(key)
   ) || `${KEY}.${failure}`;
 
-const act = async (call, done, failure = 'ACTION_ERROR') => {
+const act = async (
+  call,
+  done,
+  { failure = 'ACTION_ERROR', wait = true } = {}
+) => {
   const aba = current.value;
   try {
     await call(aba.adaptador);
     useAlert(t(`${KEY}.${done}`));
-    await read(aba);
+    const reading = read(aba, { keep: true });
+    if (wait) await reading;
     return true;
   } catch (error) {
     const code = String(error?.response?.data?.error || '').toUpperCase();
@@ -232,7 +373,9 @@ const acoes = {
   responder: (comment, texto) =>
     act(
       adaptador => adaptador.responder(props.adId, comment.id, texto),
-      'REPLY_DONE'
+      'REPLY_DONE',
+      // A resposta saiu: a caixa fecha já, sem esperar as páginas voltarem da Meta.
+      { wait: false }
     ),
   privado: (comment, texto) =>
     act(
@@ -248,7 +391,7 @@ const acoes = {
     act(
       adaptador => adaptador.ocultar(props.adId, comment.id, hidden),
       hidden ? 'HIDE_DONE' : 'SHOW_DONE',
-      'MANAGE_ERROR'
+      { failure: 'MANAGE_ERROR' }
     ),
   apagar: comment => {
     deleting.value = comment;
@@ -261,7 +404,7 @@ const confirmDelete = async () => {
   await act(
     adaptador => adaptador.apagar(props.adId, deleting.value.id),
     'DELETE_DONE',
-    'MANAGE_ERROR'
+    { failure: 'MANAGE_ERROR' }
   );
   busy.value = false;
   deleteDialog.value?.close();
@@ -281,7 +424,10 @@ const tabCount = aba => {
       data-ad-comments
       class="flex flex-col gap-4 rounded-2xl bg-n-solid-1 p-4 ring-1 ring-inset ring-n-weak sm:p-6"
     >
-      <div class="flex flex-wrap items-center justify-between gap-2">
+      <div
+        v-show="!focused"
+        class="flex flex-wrap items-center justify-between gap-2"
+      >
         <h4 class="m-0 text-sm font-semibold text-n-slate-11">
           {{ $t(`${KEY}.TITLE`) }}
         </h4>
@@ -305,6 +451,7 @@ const tabCount = aba => {
       <template v-else>
         <div
           v-if="visible.length > 1"
+          v-show="!focused"
           role="tablist"
           :aria-label="$t(`${KEY}.TITLE`)"
           data-ad-comments-tabs
@@ -346,6 +493,7 @@ const tabCount = aba => {
 
         <div
           :id="`ad-comments-panel-${current.key}`"
+          ref="panel"
           role="tabpanel"
           :aria-labelledby="
             visible.length > 1 ? `ad-comments-tab-${current.key}` : undefined
@@ -361,7 +509,7 @@ const tabCount = aba => {
             <button
               type="button"
               class="inline-flex min-h-11 items-center rounded-lg border-0 bg-n-alpha-2 px-4 text-sm font-medium text-n-slate-12 hover:bg-n-alpha-3"
-              @click="read(current)"
+              @click="retry"
             >
               {{ $t(`${KEY}.RETRY`) }}
             </button>
@@ -408,7 +556,7 @@ const tabCount = aba => {
           </div>
 
           <p
-            v-else-if="!result?.comments?.length"
+            v-else-if="!result?.comments?.length && !focused"
             data-ad-comments-empty
             class="m-0 text-sm text-n-slate-11"
           >
@@ -417,25 +565,33 @@ const tabCount = aba => {
 
           <template v-else>
             <p
-              v-if="canManage && $te(`${KEY}.${current.key}.NOTE`)"
+              v-if="canManage && !focused && $te(`${KEY}.${current.key}.NOTE`)"
               data-ad-comments-note
               class="m-0 text-sm text-n-slate-11"
             >
               {{ $t(`${KEY}.${current.key}.NOTE`) }}
             </p>
-            <ul class="m-0 flex flex-col gap-5 p-0" data-ad-comments-list>
+            <ul
+              v-show="!focused || fase === 'achou'"
+              class="m-0 flex flex-col gap-5 p-0"
+              data-ad-comments-list
+            >
               <MetaAdsCommentRow
                 v-for="comment in comments"
+                v-show="!focused || comment.id === procurado?.id"
                 :key="comment.id"
                 :comment="comment"
                 :can-manage="canManage"
                 :unknown-author-key="unknownAuthorKey"
                 :acoes="acoes"
                 :unanswered="isUnanswered(comment)"
+                :needs-check="needsCheck(comment)"
+                :destaque="isWanted(comment)"
+                :escrever="Boolean(procurado?.escrever)"
               />
             </ul>
             <button
-              v-if="canShowMore"
+              v-if="canShowMore && !focused"
               type="button"
               data-ad-comments-more
               :disabled="loadingMore"
@@ -445,6 +601,16 @@ const tabCount = aba => {
               {{ $t(`${KEY}.MORE`) }}
             </button>
           </template>
+
+          <AvisoDoComentario
+            :fase="fase"
+            :rede="procurado?.rede"
+            no-anuncio
+            :resolvido="wantedDone"
+            @continuar="find"
+            @voltar="emit('voltar')"
+            @ver-todos="seeAll"
+          />
         </div>
       </template>
 

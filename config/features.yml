@@ -1794,6 +1794,31 @@
   hidden: true
   chatwoot_internal: true
   column: feature_flags_ext_3
+# #4012 Portas de entrada do Direct do Instagram: com a flag, a parte "Trazer conversas" do canal (perguntas prontas, link
+# com QR Code e mensagem de boas-vindas) e a mensagem de quem vem de um anúncio. Desligada: nada muda; a tabela
+# `instagram_portas` fica vazia. Por enquanto ela liga só as perguntas prontas: o link e o anúncio vêm nos próximos PRs da
+# #4012, e ela só pode ser ligada com o link no ar. Nasce desligada; a Orquestração liga conta a conta, com o OK do Rodrigo.
+# Só da plataforma: `chatwoot_internal` a tira da lista do Super Admin e `hidden` a preserva quando alguém salva a conta
+# lá, como na eco_do_whatsapp_sem_autor. Liga e desliga por SQL, no bit. Posição 24 da feature_flags_ext_3
+# (1 << 23 = 8388608), depois da eco_do_whatsapp_sem_autor. Rollback: desligar a flag na conta.
+- name: instagram_portas_de_entrada
+  display_name: Instagram › portas de entrada do Direct (perguntas, link e anúncio)
+  enabled: false
+  hidden: true
+  chatwoot_internal: true
+  column: feature_flags_ext_3
+# #4030 O agente conhece o seguro do cliente: com a flag, na conta que tem a carteira de seguros, o agente da conta consulta
+# os seguros de quem fala com ele no WhatsApp oficial, depois que a pessoa confirma quem é (CPF e nascimento ou placa).
+# Desligada: a ferramenta não existe para agente nenhum. Só da plataforma, como a eco_do_whatsapp_sem_autor
+# (`chatwoot_internal` e `hidden`): liga e desliga por SQL, no bit. Nasce desligada; ligar é conta a conta, pela
+# Orquestração, com o OK do Rodrigo. Posição 25 da feature_flags_ext_3 (1 << 24 = 16777216), depois da
+# instagram_portas_de_entrada. Rollback: desligar a flag na conta.
+- name: agente_conhece_seguro
+  display_name: Agentes de IA › consultar os seguros do cliente
+  enabled: false
+  hidden: true
+  chatwoot_internal: true
+  column: feature_flags_ext_3
 # #4009 O agente sabe quem fala: com a flag, "Este contato é" ganha a opção "Pessoa próxima" (família, amigo ou sócio), e o
 # agente muda de conduta: conversa pessoal de quem é próximo não é respondida e vai para quem marcou; pergunta sobre a
 # empresa é respondida sem oferta; e quem já é cliente não ouve de novo a oferta do que já comprou. Precisa também da
@@ -1801,7 +1826,7 @@
 # Sem migration própria (as colunas relacao_marcada_em e relacao_marcada_por_id são do PR anterior). Nasce desligada; a
 # Orquestração liga conta a conta, com o OK do Rodrigo. Rollback: desligar a flag na conta.
 # Só da plataforma, como a eco_do_whatsapp_sem_autor (`hidden` e `chatwoot_internal`): liga e desliga por SQL, no bit.
-# Posição 25 da feature_flags_ext_3 (1 << 24 = 16777216); a 24 é da F3b (#4008), que entra na main antes desta.
+# Posição 26 da feature_flags_ext_3 (1 << 25 = 33554432), depois da agente_conhece_seguro.
 - name: agente_sabe_quem_fala
   display_name: Agentes de IA › o agente sabe quem é próximo e quem já é cliente
   enabled: false

@@ -171,11 +171,20 @@ describe('CuidarComentariosPage (#2212)', () => {
       params: { accountId: 1 },
     });
 
-    tela.vm.$emit('reply');
+    tela.vm.$emit('reply', {
+      id: 'c1',
+      network: 'instagram',
+      responder: true,
+    });
     expect(push).toHaveBeenLastCalledWith({
       name: 'seus_posts_post',
       params: { accountId: 1, postId: '17900000000000001' },
-      query: { perfil: 'instagram-1', dias: '30' },
+      query: {
+        perfil: 'instagram-1',
+        dias: '30',
+        comentario: 'c1',
+        responder: '1',
+      },
     });
   });
 

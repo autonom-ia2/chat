@@ -118,7 +118,13 @@
           "CAIXA": "inbox {id}"
         },
         "COPIAR_FRASE": "Copy the sentence"
-      }
+      },
+      "PROBLEM_FACEBOOK": "Facebook disconnected. Connect it again so I can read the comments and send the messages.",
+      "PROBLEM_FACEBOOK_AGAIN": "You are in, but Facebook has not released this Page’s comments yet. Tap again and accept everything. If it stays like this, talk to support.",
+      "PROBLEM_FACEBOOK_NO_PAGE": "You are in, but I did not find this Page on that Facebook account. Tap again, sign in as whoever manages the Page and keep it selected.",
+      "FACEBOOK_BACK": "Done, Facebook is back. I am reading the comments again.",
+      "PROBLEM_ADS": "The Meta Ads connection dropped. That is how I read this ad’s comments.",
+      "PROBLEM_ADS_GO": "The button opens another screen: connect again there and come back here."
     },
     "OLD_DIALOG": {
       "OLDER": "1 more comment is older than 7 days and can't get a DM. It stays with you: reply in the comment. | {count} more comments are older than 7 days and can't get a DM. They stay with you: reply in the comment.",
@@ -166,7 +172,13 @@
         "close_person": "It's a message from someone close to you. I left it for you to reply.",
         "close_person_view": "It's a personal message. I didn't reply: it's waiting for someone on the team.",
         "skipped_comment": "It wasn't a question. I left it as is.",
-        "older_comment": "Older than 7 days: I no longer reply. Reply in the comment if you want."
+        "older_comment": "Older than 7 days: I no longer reply. Reply in the comment if you want.",
+        "expired": "Many people commented, and the 7 days Meta allows for private messages ended before this person's turn. Answer in the comment.",
+        "material": "Asked for the material. This care doesn't send private messages.",
+        "material_pending": "Asked for the material and has not received it yet.",
+        "material_older": "Asked for the material, but the 7 days to send a private message are over. Reply in the comment.",
+        "material_paused": "Asked for the material and has not received it yet.",
+        "queue_off": "Was in line to get the message, but private messages were turned off."
       },
       "KIND_PRIVADO": {
         "skipped": "It didn’t look like a request, so I didn’t send.",
@@ -175,7 +187,9 @@
         "no_private": "Asked a question and I left it to you. Tap “Message in private” or reply on the comment.",
         "kept": "Asked a question I couldn’t answer, so I left it to you. Tap “Message in private” or reply on the comment.",
         "waiting": "Commented before the care was turned on, so I sent nothing.",
-        "failed": "I tried to send in private and it didn’t work. Tap “Message in private” to try again, or reply on the comment."
+        "failed": "I tried to send in private and it didn’t work. Tap “Message in private” to try again, or reply on the comment.",
+        "material_pending": "Asked for the material and has not received it yet.",
+        "queue_off": "Was in line when private messages were turned off. Hasn’t received it yet."
       },
       "KIND_PRIVADO_SEM_CONEXAO": {
         "skipped": "It didn’t look like a request, so I didn’t send.",
@@ -184,14 +198,14 @@
         "no_private": "Asked a question and I left it to you.",
         "kept": "Asked a question I couldn’t answer, so I left it to you.",
         "waiting": "Commented before the care was turned on, so I sent nothing.",
-        "failed": "I tried to send in private and it didn’t work."
+        "failed": "I tried to send in private and it didn’t work.",
+        "material_pending": "Asked for the material and has not received it yet.",
+        "queue_off": "Was in line when private messages were turned off. Hasn’t received it yet."
       },
       "OPEN_INBOX": "Open in inbox",
       "SEE_ON_POST": "See it on the post",
-      "ANSWER_ON_POST": "Reply on the post",
-      "ANSWER_ON_AD": "Reply on the ad",
       "ANSWER_IN_APP": "Reply in the {rede} app.",
-      "OPEN_IN_APP": "Open on {rede}",
+      "REPLY_ON_NETWORK": "Reply on {rede}",
       "ANSWER_ARIA": "{acao}: {nome}",
       "CHANGE": "Change what I reply",
       "SAVE_CHANGES": "Save changes",
@@ -225,7 +239,19 @@
           "MAY_CHANGE": "The agent may change a few words of the message to fit what the person wrote.",
           "NO_UNDO": "Once sent, it can’t be deleted.",
           "CONFIRM": "Send",
-          "BACK": "Back"
+          "BACK": "Back",
+          "NO_MATERIAL": "The message goes out with text only. The file or link is missing.",
+          "NO_MATERIAL_FOLLOWERS": "After the invitation, the message goes out with text only. The file or link is missing.",
+          "ADD_MATERIAL": "Add the material",
+          "ALL": {
+            "TITLE": "Send to the {count} person who asked? | Send to the {count} people who asked?",
+            "TITLE_FILE": "Send “{material}” to the {count} person who asked? | Send “{material}” to the {count} people who asked?",
+            "MAY_CHANGE": "The agent may change a few words to fit what each person wrote.",
+            "IN_COMMENT": "Each person also gets a reply on the comment, like this: “{frase}”.",
+            "CONFIRM": "Send to {count} | Send to all {count}",
+            "CONFIRM_TEXT_ONLY": "Send only the text to {count} | Send only the text to all {count}"
+          },
+          "CONFIRM_TEXT_ONLY": "Send only the text"
         },
         "ERRORS": {
           "not_on": "Care is paused. Turn it back on and tap again.",
@@ -258,7 +284,67 @@
           "VER_AVISO": "See the notice"
         },
         "TOAST": "Done. {nome} got the private message."
-      }
+      },
+      "QUEUE": {
+        "LEFT": "{count} person to go. | {count} people to go.",
+        "HOURS": "I will finish within {count} hour. | I will finish in about {count} hours.",
+        "HINT": "{rede} limits messages per hour. I keep going on my own.",
+        "PAUSED": "{count} person is in line. | {count} people are in line.",
+        "PAUSED_HINT": "Tap “Resume” and I will pick up where I stopped.",
+        "WHO": {
+          "instagram": "Instagram",
+          "facebook": "Facebook",
+          "both": "Meta"
+        },
+        "WHO_MIDDLE": {
+          "instagram": "Instagram",
+          "facebook": "Facebook",
+          "both": "Meta"
+        },
+        "LEAVING": "{count} person won’t get a private message | {count} people won’t get a private message",
+        "LEAVING_HINT": "Private messages were turned off. They will show up in “Waiting for you” in a few minutes. | Private messages were turned off. They will show up in “Waiting for you” in a few minutes."
+      },
+      "RETRY_ALL": {
+        "TITLE": "{count} person did not get it | {count} people did not get it",
+        "TEXT": "{rede} did not accept it right away. Tap “Try again” and I will send it once more.",
+        "BUTTON": "Try again",
+        "SEE": "See the person | See all {count} people",
+        "MORE": "See {count} more person | See {count} more people",
+        "CLOSE": "Close",
+        "GOING": "Sending again to {count} person | Sending again to {count} people",
+        "GOING_HINT": "You can leave this screen. I will let you know here when it is done.",
+        "GOING_REST": "You can leave this screen. I will keep sending.",
+        "DONE": "Done. {frase}",
+        "SENT_BUTTON": "I sent the button to {count} person. | I sent the button to {count} people.",
+        "SENT": "{count} person got it. | {count} people got it.",
+        "MISSED": "{count} did not get it: see “Waiting for you”. | {count} did not get it: see “Waiting for you”.",
+        "NONE": "I tried again and {rede} did not accept it. {count} person still did not get it. Tap “Message in private” or reply on the comment. | I tried again and {rede} did not accept it. {count} people still did not get it. Tap “Message in private” on each one or reply on the comment.",
+        "STILL_TITLE": "{count} person still did not get it | {count} people still did not get it",
+        "STILL_TEXT": "{rede} did not accept it. Tap “Try again”. If it still doesn’t work, open the list below and reply on the comment."
+      },
+      "TO_SEE_OFFLINE": "When {rede} is back, I will show who is waiting for you here.",
+      "EXPIRED_ALL": {
+        "TITLE": "{count} person is past the 7 days | {count} people are past the 7 days",
+        "TEXT": "Many people commented, and Meta only allows private messages up to 7 days after the comment. Tap “{ver}” and reply on the comment."
+      },
+      "MATERIAL": {
+        "TITLE": "{count} person asked for the material | {count} people asked for the material",
+        "TEXT": "Right now I only reply in the comment. Turn on private messages, then send it to everyone at once.",
+        "BUTTON": "Turn on private messages",
+        "ASK": "Private messages need to be turned on. Ask whoever manages the account.",
+        "NONE": "This network doesn’t allow it yet. Reply in the comment and say where to get the material.",
+        "PAUSED": "This care is paused. Resume it, then send it to everyone at once.",
+        "PENDING_TITLE": "{count} person hasn’t received the material yet | {count} people haven’t received the material yet",
+        "PENDING_TEXT": "Private messages are on. Tap “Message in private” to send it.",
+        "ASK_PAUSED": "This care is paused. To send the material, ask whoever manages the account.",
+        "WAITING_TITLE": "{count} person hasn’t received the private message yet | {count} people haven’t received the private message yet",
+        "PENDING_ALL_TEXT": "Private messages are on. The people who had already asked are still waiting.",
+        "SEND_ALL": "Send to {count} person | Send to all {count} people",
+        "GOING": "Sending to {count} person | Sending to {count} people",
+        "NONE_SENT": "{rede} did not accept it. {count} person still did not get it. | {rede} did not accept it. {count} people still did not get it.",
+        "NOT_STARTED": "I couldn’t start sending. Check your internet and tap “Try again”. No one gets it twice."
+      },
+      "REPLY_COMMENT": "Reply to the comment"
     },
     "DONO": {
       "STEP": "Step {step} of {total}",
@@ -305,7 +391,7 @@
         "IN_COMMENT": "In the comment, I reply",
         "SKIPS": "Doesn't apply",
         "SKIPS_WHY": "Not what you asked for. I don't send anything.",
-        "SAMPLE": "Example: nobody asked for this on this post yet",
+        "SAMPLE": "Example of how it looks",
         "SAMPLE_TEXT": "When someone comments what you asked for, they get this:",
         "PHRASE_EDIT": "Change the reply",
         "PHRASE_DONE": "Done",
@@ -318,7 +404,8 @@
         "WRITTEN_DM": "In private, I send:",
         "KEPT": "I can’t answer this with what the business taught me. I don’t reply and leave it with you.",
         "OWNER": "Stays with you",
-        "OWNER_WHY": "It is about “{assunto}”. I don’t reply and leave it with you."
+        "OWNER_WHY": "It is about “{assunto}”. I don’t reply and leave it with you.",
+        "MATERIAL_WHY": "Asked for what the post promises. I can’t deliver it in a comment, so I leave it to you."
       },
       "RULES": {
         "ONCE": "Each person gets one message only on this post.",
@@ -387,7 +474,8 @@
         "SAMPLE_WHO": "Example comment",
         "SAMPLE": "Do you ship nationwide?",
         "SAMPLE_ANSWER": "Your agent's answer goes here, with what it knows about your business."
-      }
+      },
+      "PRIVATE_PICKED": "I already picked “I send a DM”. Tap “Continue” and prepare the message."
     },
     "QUEM": {
       "TITLE": "Who replies to the comments?",
@@ -630,8 +718,43 @@
       "REMOVE_LABEL": "Remove the file",
       "ONLY_TEXT_SEE": "People get only the text, with no file and no link.",
       "SENDING": "Sending the file…",
-      "FAILED": "I couldn't send the file. Try again."
+      "FAILED": "I couldn't send the file. Try again.",
+      "PROMISED_TITLE": "Put the material here",
+      "PROMISED_POST": "It’s the file or link you promised in the post.",
+      "PROMISED_AD": "It’s the file or link you promised in the ad.",
+      "PROMISED_MISSING": "The material is missing: add the file or the link."
     },
-    "BADGE_SEM_LEITURA": "Stopped until Instagram is back"
+    "BADGE_SEM_LEITURA": "Stopped until {rede} is back",
+    "FIND": {
+      "LOOKING": "Looking for the comment…",
+      "STOPPED_POST": "This post has many comments and I haven’t found this one yet.",
+      "STOPPED_AD": "This ad has many comments and I haven’t found this one yet.",
+      "KEEP": "Keep looking",
+      "GONE": "I couldn’t find this comment. It may have been deleted on {rede}.",
+      "BACK": "Back to who’s waiting for you",
+      "ALL": "See all comments",
+      "FAILED": "I couldn’t read all the comments right now."
+    },
+    "SEM_PRIVADO": {
+      "TITLE_POST": "Your post promises something to people who comment",
+      "TITLE_AD": "Your ad promises something to people who comment",
+      "PROMISE": {
+        "TEXT": "I can’t deliver it in a comment. Whoever asks will wait for you.",
+        "BUTTON": "Turn on private messages"
+      },
+      "NOT_HERE": {
+        "TEXT": "This network doesn’t allow private messages yet. Whoever asks shows up in “Waiting for you”, and you reply in the comment."
+      },
+      "QUEUE": {
+        "TITLE": "{count} person is in line to get a private message | {count} people are in line to get a private message",
+        "TEXT": "If you save it like this, they won’t get it and will wait for you. | If you save it like this, they won’t get it and will wait for you.",
+        "BUTTON": "Keep private messages on",
+        "SAVE": "Save and turn off private messages"
+      },
+      "TURNED_ON": {
+        "DELIVERY": "To turn on private messages, finish the steps. Now choose how people get it.",
+        "MESSAGE": "To turn on private messages, finish the steps. Now prepare the message."
+      }
+    }
   }
 }

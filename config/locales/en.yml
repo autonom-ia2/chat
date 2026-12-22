@@ -537,6 +537,8 @@ en:
         commented_page_post: 'Commented on the Page post: “%{text}”'
         commented_ad: 'Commented on the ad: “%{text}”'
         to_you: "Complaint: I didn't reply and passed it to you."
+        material_request: "Asked for what the post offers to send. I didn't reply and passed it to you."
+        material_unsure: "May have asked for what the post offers to send. I wasn't sure, so I didn't reply and passed it to you."
         private_reply_failed: "I couldn't send the message. Reply yourself, if you want."
         private_reply_unsure: "I'm not sure the message went out: Meta didn't answer. Check the inbox before you reply."
         resolved_after_private_reply: 'I sent the private message and resolved the conversation. If the person replies, the reply comes to the inbox.'
@@ -1055,6 +1057,7 @@ en:
         plano_do_contratado: "Continuing or stopping the charge of a ready-made agent is only done on screen, by whoever manages the account: Agents › open the agent › the banner at the top."
         plano_da_cotacao: 'Trying it free, continuing or stopping billing for the Quote Agent is done only on screen, by whoever manages the account: Quoting › the banner at the top.'
         plano_da_prospeccao: 'Trying it free, continuing or stopping billing for Prospecting is done only on screen, by whoever manages the account: Prospecting in the side menu › the button is on the page itself.'
+        instagram_perguntas: 'Showing, changing or removing the ready questions on Direct is done only on screen, because they appear on the company Instagram: Settings › Channels › tap the Instagram channel › Get more chats.'
         acesso_da_seguradora: "The insurer login of a ready-made agent is only saved on screen, so the password never goes through this chat: Agents › open the agent › insurer login."
         comissao_do_contratado: 'The commission of a ready-made agent is only changed on screen, by the account admin: Agents › open the agent › commission.'
       admin_only: 'Only an account admin can do this.'

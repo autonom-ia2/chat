@@ -92,6 +92,26 @@ describe('ComentarioLinha', () => {
     expect(wrapper.find('textarea').exists()).toBe(false);
   });
 
+  it('a resposta no comentário avisa que todo mundo lê; o privado, não', async () => {
+    const wrapper = montar(comentario());
+
+    await wrapper.find('[data-seus-posts-acao]').trigger('click');
+    const aviso = wrapper.find('[data-seus-posts-publica]');
+    expect(aviso.text()).toBe(
+      'Todo mundo que vê o post vai ler a sua resposta.'
+    );
+    expect(wrapper.find('textarea').attributes('aria-describedby')).toBe(
+      aviso.attributes('id')
+    );
+
+    await wrapper.find('textarea').setValue('Aqui está!');
+    await wrapper.find('[data-seus-posts-prefiro-privado]').trigger('click');
+    expect(wrapper.find('[data-seus-posts-publica]').exists()).toBe(false);
+    await wrapper.find('form').trigger('submit');
+    expect(wrapper.emitted('responder')).toBeUndefined();
+    expect(wrapper.emitted('privado')[0][0]).toBe('Aqui está!');
+  });
+
   it('o privado sai pelo evento privado, com o aviso das regras da Meta', async () => {
     const wrapper = montar(comentario());
 
@@ -142,7 +162,7 @@ describe('ComentarioLinha', () => {
     await wrapper.find('[data-seus-posts-acao]').trigger('click');
     await wrapper.vm.$nextTick();
     expect(document.activeElement).toBe(wrapper.find('textarea').element);
-    await wrapper.find('button[type="button"]').trigger('click');
+    await wrapper.findAll('form button').at(-1).trigger('click');
     await wrapper.vm.$nextTick();
     expect(document.activeElement).toBe(
       wrapper.find('[data-seus-posts-acao]').element
@@ -185,7 +205,7 @@ describe('ComentarioLinha', () => {
     ).toEqual(['apagar']);
   });
 
-  it('privado mandado mostra a conversa e o "Não foi enviado" quando dá para liberar', async () => {
+  it('privado mandado mostra a conversa e o "mandar de novo" quando dá para liberar', async () => {
     const wrapper = montar(
       comentario({
         can_reply_private: false,
@@ -199,6 +219,8 @@ describe('ComentarioLinha', () => {
     );
 
     expect(wrapper.attributes('data-estado')).toBe('privado');
+    // A Meta não confirmou: o selo "Recebeu no privado" diria o contrário do aviso.
+    expect(wrapper.find('[data-seus-posts-selo]').exists()).toBe(false);
     expect(wrapper.find('[data-seus-posts-ver-conversa]').exists()).toBe(true);
     await wrapper.find('[data-seus-posts-liberar-privado]').trigger('click');
     expect(wrapper.emitted('liberar')).toHaveLength(1);

@@ -121,6 +121,49 @@ describe('Inbox Settings', () => {
     }
   );
 
+  // #4012: a parte só existe no Instagram, com a flag dela e na tela nova do canal.
+  it.each([
+    [true, true, true, true],
+    [false, true, true, false],
+    [true, false, true, false],
+    [true, true, false, false],
+  ])(
+    'Trazer conversas with new screen %s, Instagram %s and flag %s',
+    (canalConectadoNovo, isAnInstagramChannel, flag, tem) => {
+      expect(
+        Settings.computed.temPortasDeEntrada.call({
+          canalConectadoNovo,
+          isAnInstagramChannel,
+          accountId: 1,
+          isFeatureEnabledonAccount: (_conta, nome) =>
+            flag && nome === 'instagram_portas_de_entrada',
+        })
+      ).toBe(tem);
+    }
+  );
+
+  // #4012: o login caiu com a parte aberta: o cartão do topo diz o que segue funcionando; quem não pode entrar lê a quem
+  // pedir, sem botão.
+  it.each([
+    [true, 'TITULO', 'INSTAGRAM_PORTAS.LOGIN.BOTAO'],
+    [false, 'TITULO_SO_VER', ''],
+  ])(
+    'login card in Trazer conversas with permission %s',
+    (podeEntrarNoCanal, titulo, rotulo) => {
+      const aviso = Settings.computed.avisoDoTopo.call({
+        $t: chave => chave,
+        canalConectadoNovo: true,
+        parteAtual: 'trazer-conversas',
+        estadoDoCanal: 'pede_login',
+        podeEntrarNoCanal,
+      });
+
+      expect(aviso.titulo).toBe(`INSTAGRAM_PORTAS.LOGIN.${titulo}`);
+      expect(aviso.rotulo).toBe(rotulo);
+      expect(aviso.semPermissao).toBe(!podeEntrarNoCanal);
+    }
+  );
+
   // #3763: o celular caiu ou é de outro número. Quem só vê não ganha o botão de conectar: lê a quem pedir.
   it.each([
     ['CAIU', { status: 'disconnected' }],
