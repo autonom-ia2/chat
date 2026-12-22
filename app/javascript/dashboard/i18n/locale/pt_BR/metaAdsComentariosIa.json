@@ -175,7 +175,7 @@
         "material": "Pediu o material. Este cuidado não manda no privado.",
         "material_pending": "Pediu o material e ainda não recebeu.",
         "material_older": "Pediu o material, mas o prazo de 7 dias para mandar no privado acabou. Responda no comentário.",
-        "material_paused": "Pediu o material e ainda não recebeu. Toque em “Voltar a cuidar” para poder mandar."
+        "material_paused": "Pediu o material e ainda não recebeu."
       },
       "KIND_PRIVADO": {
         "skipped": "Não parecia um pedido, então não mandei.",
@@ -307,9 +307,12 @@
         "TITLE": "{count} pessoa pediu o material | {count} pessoas pediram o material",
         "TEXT": "Hoje eu só respondo no comentário. Ligue o envio e depois mande para cada pessoa.",
         "BUTTON": "Ligar o envio no privado",
-        "TURNED_ON": "Pronto, o privado está ligado. Quem já pediu ainda não recebeu: toque em “Chamar no privado”.",
-        "ASK": "Para mandar o material, é preciso ligar o envio no privado. Peça a quem cuida da conta.",
-        "NONE": "Esta rede ainda não deixa mandar. Responda no comentário e diga onde pegar o material."
+        "ASK": "Falta ligar o envio no privado. Peça a quem cuida da conta.",
+        "NONE": "Esta rede ainda não deixa mandar. Responda no comentário e diga onde pegar o material.",
+        "PAUSED": "O cuidado está pausado. Volte a cuidar e depois mande para cada pessoa.",
+        "PENDING_TITLE": "{count} pessoa ainda não recebeu o material | {count} pessoas ainda não receberam o material",
+        "PENDING_TEXT": "O envio no privado está ligado. Toque em “Chamar no privado” para mandar.",
+        "ASK_PAUSED": "O cuidado está pausado. Para mandar o material, peça a quem cuida da conta."
       },
       "REPLY_ON_POST": "Responder no post",
       "REPLY_ON_AD": "Responder no anúncio"
@@ -441,7 +444,7 @@
         "CONFIRM": "Ler e responder"
       },
       "OLDER": "Outro comentário tem mais de 7 dias. Ele fica com você. | Outros {count} comentários têm mais de 7 dias. Eles ficam com você.",
-      "PRIVATE_PICKED": "Já marquei “Chamo no privado” para você. Toque em “Continuar” e prepare a mensagem com o material."
+      "PRIVATE_PICKED": "Já marquei “Chamo no privado”. Toque em “Continuar” e prepare a mensagem."
     },
     "QUEM": {
       "TITLE": "Quem responde os comentários?",
@@ -677,7 +680,11 @@
       "REMOVE_LABEL": "Tirar o arquivo",
       "ONLY_TEXT_SEE": "A pessoa recebe só o texto, sem arquivo e sem link.",
       "SENDING": "Enviando o arquivo…",
-      "FAILED": "Não consegui enviar o arquivo. Tente de novo."
+      "FAILED": "Não consegui enviar o arquivo. Tente de novo.",
+      "PROMISED_TITLE": "Coloque o material aqui",
+      "PROMISED_POST": "É o arquivo ou o link que você prometeu no post.",
+      "PROMISED_AD": "É o arquivo ou o link que você prometeu no anúncio.",
+      "PROMISED_MISSING": "Falta o material: coloque o arquivo ou o link."
     },
     "BADGE_SEM_LEITURA": "Parado até {rede} voltar"
   }

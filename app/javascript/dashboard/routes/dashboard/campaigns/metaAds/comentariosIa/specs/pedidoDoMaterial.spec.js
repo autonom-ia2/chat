@@ -116,6 +116,7 @@ describe('quem pediu o material a um cuidado que só responde no comentário (#4
 
   it('onde ligar o privado não resolve, manda responder no comentário', () => {
     const wrapper = montar([pediu('1', { can_turn_on_private: false })], {
+      data: { private_available: false },
       props: { canReply: true },
     });
 
@@ -129,61 +130,94 @@ describe('quem pediu o material a um cuidado que só responde no comentário (#4
     );
   });
 
-  it('quem não pode mudar o cuidado lê o porquê e a quem pedir, sem botão', () => {
-    const wrapper = montar([pediu('1'), pediu('2')], {
-      props: { canManage: false },
-    });
+  it('com o privado liberado na rede, não culpa a rede', () => {
+    const wrapper = montar([pediu('1', { can_turn_on_private: false })]);
 
-    expect(ligar(wrapper)).toHaveLength(0);
-    expect(wrapper.find('[data-ia-material-all]').exists()).toBe(false);
-    expect(wrapper.findAll('[data-ia-reason]')).toHaveLength(2);
-    expect(wrapper.find('[data-ia-material-ask]').text()).toContain(
-      'Peça a quem cuida da conta.'
+    expect(wrapper.find('[data-ia-material-none]').text()).toBe(
+      'Aqui não dá para chamar no privado: responda no comentário.'
     );
   });
 
-  it.each([
-    [true, 'Toque em “Voltar a cuidar” para poder mandar.'],
-    [false, 'Pediu o material e ainda não recebeu.'],
-  ])(
-    'com o privado ligado e o cuidado pausado, não diz que não dá (pode mudar: %s)',
-    (canManage, texto) => {
-      const wrapper = montar(
-        [pediu('1', { kind: 'material_paused', can_turn_on_private: false })],
-        {
-          data: { care: 'paused', modes: ['comment', 'private'] },
-          props: { canManage },
-        }
-      );
+  it('abrir a lista mostra quem pediu, mesmo com muitos outros na frente', async () => {
+    const outros = [...Array(6)].map((_, i) =>
+      pediu(`r${i}`, { kind: 'complaint', can_turn_on_private: false })
+    );
+    const wrapper = montar([...outros, pediu('1'), pediu('2')]);
+    const motivos = () =>
+      linhas(wrapper).map(linha => linha.attributes('data-ia-to-see-row'));
 
-      expect(wrapper.find('[data-ia-reason]').text()).toContain(texto);
-      expect(wrapper.find('[data-ia-reason]').text().includes('Voltar')).toBe(
-        canManage
+    expect(motivos()).not.toContain('material');
+    await wrapper.find('[data-ia-material-see]').trigger('click');
+    expect(motivos().slice(0, 2)).toEqual(['material', 'material']);
+  });
+
+  it.each([
+    [1, 'material', 'Falta ligar o envio no privado. Peça a quem cuida'],
+    [3, 'material', 'Falta ligar o envio no privado. Peça a quem cuida'],
+    [3, 'material_paused', 'O cuidado está pausado. Para mandar o material'],
+  ])(
+    'quem não pode mudar o cuidado lê a quem pedir, sem botão (%s, %s)',
+    (quantas, kind, texto) => {
+      const wrapper = montar(
+        [...Array(quantas)].map((_, i) =>
+          pediu(`${i}`, { kind, can_turn_on_private: kind === 'material' })
+        ),
+        { props: { canManage: false } }
       );
-      expect(wrapper.find('[data-ia-private-none]').exists()).toBe(false);
-      expect(wrapper.find('[data-ia-material-none]').exists()).toBe(false);
+      const bloco = wrapper.find('[data-ia-material-all]');
+
+      expect(bloco.text()).toContain(texto);
+      expect(bloco.find('button').exists()).toBe(false);
+      expect(ligar(wrapper)).toHaveLength(0);
+      expect(linhas(wrapper)).toHaveLength(quantas > 1 ? 0 : 1);
     }
   );
 
-  it('ligado o privado, o cartão oferece "Chamar no privado"', () => {
-    const wrapper = montar(
-      [
-        pediu('1', {
-          kind: 'material_pending',
-          can_send_private: true,
-          can_turn_on_private: false,
-        }),
-      ],
-      { data: { modes: ['comment', 'private'] } }
-    );
+  it.each([1, 3])(
+    'com o privado ligado e o cuidado pausado, o botão é "Voltar a cuidar" (%s)',
+    async quantas => {
+      const wrapper = montar(
+        [...Array(quantas)].map((_, i) =>
+          pediu(`${i}`, { kind: 'material_paused', can_turn_on_private: false })
+        ),
+        { data: { care: 'paused', modes: ['comment', 'private'] } }
+      );
+      const voltar = wrapper.findAll('[data-ia-material-resume]');
 
-    expect(linhas(wrapper)[0].text()).toContain(
-      'Pediu o material e ainda não recebeu.'
-    );
-    expect(wrapper.find('[data-ia-send-private]').text()).toBe(
-      'Chamar no privado'
-    );
+      expect(voltar).toHaveLength(1);
+      expect(wrapper.find('[data-ia-material-all]').exists()).toBe(quantas > 1);
+      expect(wrapper.find('[data-ia-private-none]').exists()).toBe(false);
+      expect(wrapper.find('[data-ia-material-none]').exists()).toBe(false);
+      await voltar[0].trigger('click');
+      expect(wrapper.emitted('resume')).toHaveLength(1);
+    }
+  );
+
+  it('ligado o privado, diz que ninguém recebeu ainda, e cada cartão oferece "Chamar no privado"', () => {
+    const chamar = id =>
+      pediu(id, {
+        kind: 'material_pending',
+        can_send_private: true,
+        can_turn_on_private: false,
+      });
+    const data = { modes: ['comment', 'private'] };
+    const wrapper = montar([chamar('1'), chamar('2')], { data });
+    const bloco = wrapper.find('[data-ia-material-all]');
+
+    expect(bloco.text()).toContain('2 pessoas ainda não receberam o material');
+    expect(bloco.text()).toContain('Toque em “Chamar no privado” para mandar.');
+    expect(linhas(wrapper)).toHaveLength(2);
+    expect(wrapper.findAll('[data-ia-send-private]')).toHaveLength(2);
     expect(ligar(wrapper)).toHaveLength(0);
+
+    // Quem já foi chamado está recebendo: sai da conta.
+    const mandando = montar([chamar('1'), chamar('2')], {
+      data,
+      props: { privados: { 1: { fase: 'na_fila' } } },
+    });
+    expect(mandando.find('[data-ia-material-all]').text()).toContain(
+      '1 pessoa ainda não recebeu o material'
+    );
   });
 
   it('passados os 7 dias, diz que o privado não sai mais', () => {

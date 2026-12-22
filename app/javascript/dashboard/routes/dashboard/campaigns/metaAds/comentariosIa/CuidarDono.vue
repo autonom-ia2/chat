@@ -210,6 +210,7 @@ const botao = computed(() => {
 });
 const arquivoELink = ref(null);
 const message = ref(props.data.message || '');
+const soTextoNoPasso = vemLigar ? 'PROMISED_MISSING' : 'ONLY_TEXT';
 const soTexto = computed(
   () =>
     !arquivo.value &&
@@ -562,7 +563,18 @@ const FIELD =
         >
           {{ $t('META_ADS_COMMENTS_AI.MODO.TITLE') }}
         </h3>
-        <p class="m-0 text-base leading-6 text-n-slate-11">
+        <p
+          v-if="vemLigar && noPrivado"
+          data-ia-dono-privado-marcado
+          class="m-0 flex items-start gap-2 text-base font-medium leading-6 text-n-slate-12"
+        >
+          <span
+            class="i-lucide-check mt-1 size-4 shrink-0 text-n-blue-11"
+            aria-hidden="true"
+          />
+          {{ $t('META_ADS_COMMENTS_AI.MODO.PRIVATE_PICKED') }}
+        </p>
+        <p v-else class="m-0 text-base leading-6 text-n-slate-11">
           {{ $t('META_ADS_COMMENTS_AI.MODO.TEXT') }}
         </p>
       </div>
@@ -579,17 +591,6 @@ const FIELD =
         {{
           $t(`META_ADS_COMMENTS_AI.QUEM.${novo ? 'CREATED' : 'CHOSEN'}_STOPPED`)
         }}
-      </p>
-      <p
-        v-if="vemLigar && noPrivado"
-        data-ia-dono-privado-marcado
-        class="m-0 flex items-start gap-2 rounded-xl bg-n-blue-2 px-4 py-3 text-sm font-medium leading-6 text-n-slate-12 ring-1 ring-inset ring-n-blue-4"
-      >
-        <span
-          class="i-lucide-check mt-1 size-4 shrink-0 text-n-blue-11"
-          aria-hidden="true"
-        />
-        {{ $t('META_ADS_COMMENTS_AI.MODO.PRIVATE_PICKED') }}
       </p>
       <PassoModo
         v-model="modos"
@@ -664,8 +665,12 @@ const FIELD =
         :aria-invalid="tooLong"
         :aria-busy="writing"
         :placeholder="writing ? '' : $t(`${KEY}.WHAT.PLACEHOLDER`)"
-        :class="[FIELD, { 'animate-pulse bg-n-alpha-1': writing }]"
-        class="h-auto max-h-96 min-h-[8.5rem] overflow-y-auto [field-sizing:content]"
+        :class="[
+          FIELD,
+          vemLigar ? 'min-h-[5.5rem]' : 'min-h-[8.5rem]',
+          { 'animate-pulse bg-n-alpha-1': writing },
+        ]"
+        class="h-auto max-h-96 overflow-y-auto [field-sizing:content]"
       />
       <p
         v-if="tooLong"
@@ -705,6 +710,8 @@ const FIELD =
         :message="dm"
         :direto="!soSeguidor"
         :perfil="comConvite"
+        :prometido="vemLigar"
+        :no-anuncio="noAnuncio"
       />
       <p v-if="!soSeguidor" class="m-0 text-sm text-n-slate-11">
         {{ tudoNumaSo }}
@@ -1061,7 +1068,7 @@ const FIELD =
       >
         {{
           $t(
-            `META_ADS_COMMENTS_AI.ARQUIVO.${passo === 'what' ? 'ONLY_TEXT' : 'ONLY_TEXT_SEE'}`
+            `META_ADS_COMMENTS_AI.ARQUIVO.${passo === 'what' ? soTextoNoPasso : 'ONLY_TEXT_SEE'}`
           )
         }}
       </p>

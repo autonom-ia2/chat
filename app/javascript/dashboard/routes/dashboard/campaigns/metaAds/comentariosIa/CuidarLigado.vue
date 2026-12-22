@@ -285,18 +285,44 @@ const respondeAli = item =>
   DO_MATERIAL.includes(item.kind) &&
   !item.can_send_private &&
   !item.can_turn_on_private;
-const semRedeProMaterial = item =>
+const semPrivadoProMaterial = item =>
   respondeAli(item) && item.kind !== 'material_older' && !privadoDe(item);
-const podemReceber = computed(() =>
-  toSee.value.filter(item => item.can_turn_on_private)
-);
+// O bloco no alto de "Esperando você" para quem pediu o material. Cada um diz o que falta para ele sair: ligar o envio, voltar a cuidar
+// ou, com tudo ligado, chamar cada pessoa. Os casos não se misturam: é o cuidado que muda. `botao`: o que o bloco faz por todos;
+// `junta`: quando há mais de uma pessoa, os cartões iguais ficam recolhidos.
 const queremOMaterial = computed(() =>
-  props.canManage ? podemReceber.value : []
+  toSee.value.filter(
+    item =>
+      item.can_turn_on_private ||
+      item.kind === 'material_paused' ||
+      (item.kind === 'material_pending' && mostraBotao(item))
+  )
 );
+const blocoDoMaterial = computed(() => {
+  const [primeiro] = queremOMaterial.value;
+  if (!primeiro) return null;
+  if (primeiro.kind === 'material_pending')
+    return { title: 'PENDING_TITLE', text: 'PENDING_TEXT' };
+  const varias = queremOMaterial.value.length > 1;
+  // Quem não pode mudar o cuidado lê a quem pedir, mesmo com uma pessoa só: o cartão não tem botão.
+  if (!props.canManage)
+    return {
+      title: 'TITLE',
+      text: primeiro.can_turn_on_private ? 'ASK' : 'ASK_PAUSED',
+      junta: varias,
+    };
+  if (!varias) return null;
+  return primeiro.can_turn_on_private
+    ? { title: 'TITLE', text: 'TEXT', botao: 'ligar', junta: true }
+    : { title: 'TITLE', text: 'PAUSED', botao: 'voltar', junta: true };
+});
+const noBloco = item =>
+  Boolean(blocoDoMaterial.value) && queremOMaterial.value.includes(item);
+const botaoNoCartao = item =>
+  props.canManage &&
+  !blocoDoMaterial.value &&
+  queremOMaterial.value.includes(item);
 const vendoOMaterial = ref(false);
-const ligarParaTodos = computed(() => queremOMaterial.value.length > 1);
-const ligaNoCartao = item =>
-  !ligarParaTodos.value && queremOMaterial.value.includes(item);
 const comAviso = item => comBotao(item) || Boolean(privadoDe(item));
 const textoDoPrivado = item => {
   const estado = privadoDe(item);
@@ -369,9 +395,6 @@ const COM_PRIVADO = [
 const textoDoMotivo = item => {
   if (noComentario.value && COM_RESPOSTA[item.kind])
     return `${KEY}.KIND.${COM_RESPOSTA[item.kind]}`;
-  // Só quem pode mudar o cuidado tem o "Voltar a cuidar".
-  if (item.kind === 'material_paused' && !props.canManage)
-    return `${KEY}.KIND.material_pending`;
   if (comBotao(item) && COM_PRIVADO.includes(item.kind))
     return `${KEY}.${conexao.value ? 'KIND_PRIVADO_SEM_CONEXAO' : 'KIND_PRIVADO'}.${item.kind}`;
   return `${KEY}.KIND.${item.kind}`;
@@ -393,11 +416,17 @@ const vendoOResto = ref(false);
 const peloDeTodos = item => paraTodos.value && recusados.value.includes(item);
 const recolhido = item =>
   (peloDeTodos(item) && !vendoTodos.value) ||
-  (ligarParaTodos.value && item.can_turn_on_private && !vendoOMaterial.value);
-const doGrupo = group =>
-  group.key === 'waiting'
-    ? group.items.filter(item => !recolhido(item))
-    : group.items;
+  (noBloco(item) && blocoDoMaterial.value.junta && !vendoOMaterial.value);
+// Quem o botão "Ver as N pessoas" abriu vem primeiro: a lista começa curta, e elas não podem ficar no resto.
+const doGrupo = group => {
+  if (group.key !== 'waiting') return group.items;
+  const aVista = group.items.filter(item => !recolhido(item));
+  if (!blocoDoMaterial.value?.junta || !vendoOMaterial.value) return aVista;
+  return [
+    ...queremOMaterial.value,
+    ...aVista.filter(item => !queremOMaterial.value.includes(item)),
+  ];
+};
 const daLista = group =>
   group.key === 'waiting' && !vendoOResto.value
     ? doGrupo(group).slice(0, PRIMEIROS)
@@ -498,7 +527,7 @@ const variosVencidos = computed(() => vencidos.value.length > 1);
 // O cartão não repete o que o aviso no alto já disse.
 const ditoNoAlto = item =>
   peloDeTodos(item) ||
-  (ligarParaTodos.value && item.can_turn_on_private) ||
+  noBloco(item) ||
   (variosVencidos.value && item.kind === 'expired') ||
   (resultado.value?.ninguem && item.kind === 'failed' && item.owner_tried_at);
 // Quem tocou em "Tentar de novo" perde o botão de vista: o foco vai ao aviso que o substitui, ou ao erro, junto do botão.
@@ -733,8 +762,8 @@ const startedText = computed(() => {
         </button>
       </template>
       <div
-        v-if="group.key === 'waiting' && ligarParaTodos"
-        data-ia-material-all
+        v-if="group.key === 'waiting' && blocoDoMaterial"
+        :data-ia-material-all="blocoDoMaterial.text"
         class="flex items-start gap-3 rounded-xl bg-n-blue-2 p-4 ring-1 ring-inset ring-n-blue-4"
       >
         <span
@@ -746,12 +775,27 @@ const startedText = computed(() => {
           <p
             class="m-0 text-pretty text-base font-semibold leading-6 text-n-slate-12"
           >
-            {{ contado(`${KEY}.MATERIAL.TITLE`, queremOMaterial.length) }}
+            {{
+              contado(
+                `${KEY}.MATERIAL.${blocoDoMaterial.title}`,
+                queremOMaterial.length
+              )
+            }}
           </p>
           <p class="m-0 text-sm leading-6 text-n-slate-12">
-            {{ $t(`${KEY}.MATERIAL.TEXT`) }}
+            {{ $t(`${KEY}.MATERIAL.${blocoDoMaterial.text}`) }}
           </p>
           <Button
+            v-if="blocoDoMaterial.botao === 'voltar'"
+            data-ia-material-resume
+            icon="i-lucide-play"
+            :label="$t(`${KEY}.RESUME`)"
+            :is-loading="busy"
+            class="mt-2 !min-h-11 w-full !rounded-xl sm:w-auto"
+            @click="emit('resume')"
+          />
+          <Button
+            v-else-if="blocoDoMaterial.botao"
             data-ia-turn-on-private
             icon="i-lucide-arrow-right"
             :label="$t(`${KEY}.MATERIAL.BUTTON`)"
@@ -761,7 +805,7 @@ const startedText = computed(() => {
         </div>
       </div>
       <button
-        v-if="group.key === 'waiting' && ligarParaTodos"
+        v-if="group.key === 'waiting' && blocoDoMaterial?.junta"
         type="button"
         data-ia-material-see
         :aria-expanded="vendoOMaterial"
@@ -781,17 +825,6 @@ const startedText = computed(() => {
           aria-hidden="true"
         />
       </button>
-      <p
-        v-if="group.key === 'waiting' && !canManage && podemReceber.length"
-        data-ia-material-ask
-        class="m-0 flex items-start gap-2 rounded-xl bg-n-blue-2 px-4 py-3 text-sm font-medium leading-6 text-n-slate-12 ring-1 ring-inset ring-n-blue-4"
-      >
-        <span
-          class="i-lucide-info mt-1 size-4 shrink-0 text-n-blue-11"
-          aria-hidden="true"
-        />
-        {{ $t(`${KEY}.MATERIAL.ASK`) }}
-      </p>
       <div
         v-if="group.key === 'waiting' && variosVencidos"
         data-ia-expired-all
@@ -897,11 +930,15 @@ const startedText = computed(() => {
             {{ $t(`${KEY}.SEND_PRIVATE.NONE`) }}
           </p>
           <p
-            v-if="semRedeProMaterial(item)"
+            v-if="semPrivadoProMaterial(item)"
             data-ia-material-none
             class="m-0 text-sm text-n-slate-11"
           >
-            {{ $t(`${KEY}.MATERIAL.NONE`) }}
+            {{
+              $t(
+                `${KEY}.${data.private_available === false ? 'MATERIAL' : 'SEND_PRIVATE'}.NONE`
+              )
+            }}
           </p>
           <div class="flex flex-row flex-wrap items-center gap-3">
             <Button
@@ -922,7 +959,16 @@ const startedText = computed(() => {
               @click="emit('send-private', item.id)"
             />
             <Button
-              v-if="ligaNoCartao(item)"
+              v-if="botaoNoCartao(item) && item.kind === 'material_paused'"
+              data-ia-material-resume
+              icon="i-lucide-play"
+              :label="$t(`${KEY}.RESUME`)"
+              :is-loading="busy"
+              class="!min-h-11 w-full whitespace-nowrap !rounded-xl sm:w-auto"
+              @click="emit('resume')"
+            />
+            <Button
+              v-else-if="botaoNoCartao(item)"
               data-ia-turn-on-private
               icon="i-lucide-arrow-right"
               :label="$t(`${KEY}.MATERIAL.BUTTON`)"

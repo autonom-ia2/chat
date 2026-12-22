@@ -175,7 +175,7 @@
         "material": "Asked for the material. This care doesn't send private messages.",
         "material_pending": "Asked for the material and has not received it yet.",
         "material_older": "Asked for the material, but the 7 days to send a private message are over. Reply in the comment.",
-        "material_paused": "Asked for the material and has not received it yet. Tap “Resume” so you can send it."
+        "material_paused": "Asked for the material and has not received it yet."
       },
       "KIND_PRIVADO": {
         "skipped": "It didn’t look like a request, so I didn’t send.",
@@ -305,11 +305,14 @@
       },
       "MATERIAL": {
         "TITLE": "{count} person asked for the material | {count} people asked for the material",
-        "TEXT": "Right now I only reply in the comment. Turn it on, then send it to each person.",
+        "TEXT": "Right now I only reply in the comment. Turn on private messages, then send the material to each person.",
         "BUTTON": "Turn on private messages",
-        "TURNED_ON": "Done, private messages are on. People who already asked haven’t received it yet: tap “Message in private”.",
-        "ASK": "To send the material, private messages need to be on. Ask whoever manages the account.",
-        "NONE": "This network doesn’t allow it yet. Reply in the comment and say where to get the material."
+        "ASK": "Private messages need to be turned on. Ask whoever manages the account.",
+        "NONE": "This network doesn’t allow it yet. Reply in the comment and say where to get the material.",
+        "PAUSED": "This care is paused. Resume it, then send it to each person.",
+        "PENDING_TITLE": "{count} person hasn’t received the material yet | {count} people haven’t received the material yet",
+        "PENDING_TEXT": "Private messages are on. Tap “Message in private” to send it.",
+        "ASK_PAUSED": "This care is paused. To send the material, ask whoever manages the account."
       },
       "REPLY_ON_POST": "Reply on the post",
       "REPLY_ON_AD": "Reply on the ad"
@@ -442,7 +445,7 @@
         "SAMPLE": "Do you ship nationwide?",
         "SAMPLE_ANSWER": "Your agent's answer goes here, with what it knows about your business."
       },
-      "PRIVATE_PICKED": "I already picked “I send a DM” for you. Tap “Continue” and prepare the message with the material."
+      "PRIVATE_PICKED": "I already picked “I send a DM”. Tap “Continue” and prepare the message."
     },
     "QUEM": {
       "TITLE": "Who replies to the comments?",
@@ -677,7 +680,11 @@
       "REMOVE_LABEL": "Remove the file",
       "ONLY_TEXT_SEE": "People get only the text, with no file and no link.",
       "SENDING": "Sending the file…",
-      "FAILED": "I couldn't send the file. Try again."
+      "FAILED": "I couldn't send the file. Try again.",
+      "PROMISED_TITLE": "Put the material here",
+      "PROMISED_POST": "It’s the file or link you promised in the post.",
+      "PROMISED_AD": "It’s the file or link you promised in the ad.",
+      "PROMISED_MISSING": "The material is missing: add the file or the link."
     },
     "BADGE_SEM_LEITURA": "Stopped until {rede} is back"
   }
