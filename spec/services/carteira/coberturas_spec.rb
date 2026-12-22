@@ -130,6 +130,10 @@ RSpec.describe Carteira::Coberturas, :aggregate_failures do
       expect(junto?('Para-brisa R$1.390,00', 'Para-brisa', 'R$ 1.390,00')).to be(true)
       expect(junto?('Para-brisa R$ 1.390,00', 'Para-brisa', '1.390,00')).to be(true)
       expect(junto?('Pára - brisa 10 % (mínimo R$ 500,00)', 'Pára-brisa', '10% (mínimo R$ 500,00)')).to be(true)
+      expect(junto?('Para-brisa 1. 390,00', 'Para-brisa', '1.390,00')).to be(true)
+      expect(junto?('Para-brisa 1. 390,00', 'Para-brisa', '390,00')).to be(false)
+      expect(junto?('Assistência 4004-1234/0800 000 0004', 'Assistência', '0800 000 0004')).to be(true)
+      expect(junto?('Guincho 200 km/evento', 'Guincho', '200 km')).to be(true)
       expect(junto?('Casco 10 % (mínimo R$ 500,00)', 'Casco', '10% (mínimo R$ 500,00)')).to be(true)
       # O primeiro 390,00 inteiro está depois de outra cobertura.
       expect(junto?('Colisão 1.390,00 Vidros 390,00', 'Colisão', '390,00', ['Vidros'])).to be(false)
@@ -157,6 +161,19 @@ RSpec.describe Carteira::Coberturas, :aggregate_failures do
 
       expect(conferir.call(errada, { 'nome' => 'Vidro lateral', 'franquia' => '390,00' }, farol)).to include('conferir' => ['franquia'])
       expect(conferir.call(errada, { 'nome' => 'Vidro lateral' }, farol)).to include('franquia' => '120,00')
+      # A mesma franquia escrita sem o cifrão em outra linha não é outra franquia.
+      expect(conferir.call(errada, { 'nome' => 'Vidro lateral', 'franquia' => 'R$ 120,00' }, farol)).to include('franquia' => '120,00')
+    end
+
+    it 'com linhas demais, a da assistência não é a que sai' do
+      nomes = Array.new(described_class::Perguntar::MAXIMO + 5) { |n| "Cobertura #{n}" }
+      pagina = Carteira::Leitor::Paginas::Pagina.new(numero: 2, texto: "#{nomes.join(' ')} Guincho 0800 000 0004")
+      responde(*nomes.map { |nome| { 'nome' => nome } }, { 'nome' => 'Guincho', 'telefone' => '0800 000 0004', 'trecho' => 'Guincho 0800 000 0004' })
+      lidas = described_class::Perguntar.new(account: account, cliente: cliente).call([pagina])
+
+      expect(lidas['linhas'].size).to eq(described_class::Perguntar::MAXIMO)
+      expect(lidas['linhas'].first).to include('nome' => 'Guincho', 'telefone' => '0800 000 0004')
+      expect(lidas['incompleta']).to be(true)
     end
 
     it 'a leitura de um arquivo com mais páginas do que vão à IA sai incompleta' do
@@ -172,7 +189,7 @@ RSpec.describe Carteira::Coberturas, :aggregate_failures do
       allow(cliente).to receive(:create) do
         corrigida = Carteira::Apolice.find(apolice.id)
         corrigida.update!(numero: 'EX-7', numero_chave: 'EX7')
-        described_class.pedir(corrigida)
+        expect(described_class.pedir(corrigida)).to be(true)
         { text: { numero: 'EX-2026.001234', fim_vigencia: '2027-11-12', endosso: false, coberturas: [] }.to_json, usage: {} }
       end
 
@@ -207,10 +224,19 @@ RSpec.describe Carteira::Coberturas, :aggregate_failures do
       responde({ 'nome' => 'Danos materiais a terceiros' })
       expect(ler.coberturas).to eq('linhas' => [])
 
-      apolice.update!(numero: 'EX-2026.001234', numero_chave: 'EX2026001234')
+      # O seguro que terminou em 12/11/2026: a data e o número dele estão neste PDF, que é o da renovação.
+      apolice.update!(numero: 'EX-2026.001234', numero_chave: 'EX2026001234', inicio_vigencia: nil, fim_vigencia: '2026-11-12')
       described_class.pedir(apolice)
-      responde({ 'nome' => 'Danos materiais a terceiros' }, numero: 'EX-2027.1', fim: '2028-11-12')
+      responde({ 'nome' => 'Danos materiais a terceiros' })
       expect(ler.coberturas).to eq('linhas' => [])
+    end
+
+    it 'a data ou o número que o modelo leu errado não é outra apólice: tenta de novo' do
+      [{ fim: '2027-12-12' }, { numero: 'EX-2026.001243' }].each do |errado|
+        responde({ 'nome' => 'Danos materiais a terceiros' }, **errado)
+        expect { ler }.to raise_error(Carteira::Leitor::Campos::Falhou, 'leitura_errada')
+      end
+      expect(apolice.reload).to have_attributes(coberturas: nil, coberturas_falhas: 2)
     end
 
     it 'não paga outra leitura quando roda de novo, nem quando a resposta não coube' do
@@ -283,6 +309,44 @@ RSpec.describe Carteira::Coberturas, :aggregate_failures do
 
       allow(leitura).to receive(:call).and_raise(Carteira::Leitor::Campos::SemIa)
       expect { described_class.perform_now(apolice.id, 1) }.not_to raise_error
+    end
+  end
+
+  describe Carteira::DonoPeloPdfJob do
+    let(:resultado) do
+      instance_double(Carteira::Leitor::Resultado, lido?: true, campos: { 'numero' => 'EX 2026.001234', 'segurado_documento' => '12345678909' })
+    end
+
+    before do
+      guardar_pdf
+      apolice.update!(dono_documento: nil)
+      allow(Carteira::Leitor::DoSeguro).to receive(:new).and_return(instance_double(Carteira::Leitor::DoSeguro, call: resultado))
+    end
+
+    it 'o PDF que é deste seguro diz de novo de quem ele é' do
+      described_class.perform_now(apolice.id, apolice.pdf.blob_id)
+      expect(apolice.reload.dono_documento).to eq('12345678909')
+    end
+
+    it 'o PDF de outra apólice, ou o que já foi trocado, não diz nada' do
+      described_class.perform_now(apolice.id, 0)
+      apolice.update!(numero: 'EX-9', numero_chave: 'EX9')
+      described_class.perform_now(apolice.id, apolice.pdf.blob_id)
+
+      expect(apolice.reload.dono_documento).to be_nil
+      expect(Carteira::Leitor::DoSeguro).to have_received(:new).once
+    end
+
+    it 'só é pedido com PDF, sem dono e na conta que tem o agente' do
+      expect { described_class.pedir(apolice) }.to have_enqueued_job(described_class).with(apolice.id, apolice.pdf.blob_id).on_queue('leituras_agora')
+      account.disable_features!('agente_conhece_seguro')
+      expect { described_class.pedir(apolice.reload) }.not_to have_enqueued_job(described_class)
+    end
+
+    it 'corrigir o número pede a leitura; corrigir outro campo, não' do
+      pessoa = create(:user, account: account)
+      expect { Carteira::Corrigir.new(apolice, { 'bem' => 'Outro' }, user: pessoa).call }.not_to have_enqueued_job(described_class)
+      expect { Carteira::Corrigir.new(apolice, { 'numero' => 'EX-7' }, user: pessoa).call }.to have_enqueued_job(described_class)
     end
   end
 

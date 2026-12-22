@@ -74,7 +74,7 @@ class Carteira::SegurosParaOAgente
     return PARA_VER unless apolice == @detalhado
 
     lidas = Carteira::Coberturas.de(apolice)
-    Carteira::Coberturas.pedir(apolice) if lidas.nil?
+    Carteira::Coberturas.pedir(apolice, agora: true) if lidas.nil?
     lidas && lidas['linhas'].any? ? que_cabem(lidas) : SEM_COBERTURAS
   end
 

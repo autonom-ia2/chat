@@ -13,11 +13,12 @@
 # `config/database.yml`). O capsule e o pool leem o mesmo ENV, com o mesmo padrão, por este módulo; as do processo
 # principal saem da configuração que o Sidekiq já montou do `config/sidekiq.yml` (lido antes de o Rails subir): cada
 # número tem uma fonte só. Em produção (31/10/2026), um worker por stack: Hub2You com SIDEKIQ_CONCURRENCY=30 e
-# max_connections 181; Autonom.ia com o padrão 10 e max_connections 79. Os +10 cabem nas duas.
+# max_connections 181; Autonom.ia com o padrão 10 e max_connections 79. Os +10, e os +2 das leituras, cabem nas duas.
 #
 # #4030 — a segunda fila própria, `leituras_longas`: a leitura das coberturas do PDF de um seguro (OCR de até 12 páginas e até
 # 3 minutos de IA). A prioridade das filas comuns não tira um job que já começou, e uma carteira nova ocuparia todas as
 # threads. Aqui são duas de cada vez, e o resto espera sem atrasar ninguém: a leitura é feita antes de o cliente perguntar.
+# A que alguém está esperando vai na `leituras_agora`, que as mesmas duas threads olham primeiro.
 #
 # Carregado à mão pelo `database.yml` (antes do autoload), por isso só Ruby puro aqui; o `Sidekiq`, que o database.yml
 # já usa, é lido na hora da chamada.
@@ -25,6 +26,7 @@ module AgentToolsQueue
   FILA = 'agent_tools'.freeze
   CONCORRENCIA_PADRAO = 10
   LEITURAS = 'leituras_longas'.freeze
+  LEITURAS_AGORA = 'leituras_agora'.freeze
   LEITURAS_DE_CADA_VEZ = 2
 
   module_function
@@ -51,11 +53,13 @@ module AgentToolsQueue
 
   # Chamado pelo `Sidekiq.configure_server` do initializer.
   def configurar(config)
-    { FILA => concorrencia, LEITURAS => LEITURAS_DE_CADA_VEZ }.each do |fila, threads|
-      config.capsule(fila) do |capsule|
-        capsule.concurrency = threads
-        capsule.queues = [fila]
-      end
+    config.capsule(FILA) do |capsule|
+      capsule.concurrency = concorrencia
+      capsule.queues = [FILA]
+    end
+    config.capsule(LEITURAS) do |capsule|
+      capsule.concurrency = LEITURAS_DE_CADA_VEZ
+      capsule.queues = [LEITURAS_AGORA, LEITURAS]
     end
   end
 end

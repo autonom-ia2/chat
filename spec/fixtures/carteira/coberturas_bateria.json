@@ -299,5 +299,34 @@
    }
   },
   "nao_tem": []
+ },
+ {
+  "caso": "franquia do veículo depois da franquia dos vidros",
+  "documento": "10020030088",
+  "paginas": [
+   [
+    1,
+    "APÓLICE DE SEGURO AUTO Segurado: Joao Exemplo CPF 100.200.300-88\nCasco compreensiva: 100% FIPE\nVidros: franquia R$ 390,00\nGuincho: 400 km/evento. Ligue 4004-0001/0800 000 0004\nFranquia do veículo: R$ 3.500,00"
+   ]
+  ],
+  "tem": {
+   "Franquia do veículo": {
+    "contratada": true,
+    "franquia": "R$ 3.500,00"
+   },
+   "Vidros": {
+    "contratada": true,
+    "franquia": "R$ 390,00"
+   },
+   "Casco": {
+    "contratada": true,
+    "limite": "100% FIPE"
+   },
+   "Guincho": {
+    "contratada": true,
+    "franquia": null
+   }
+  },
+  "nao_tem": []
  }
 ]

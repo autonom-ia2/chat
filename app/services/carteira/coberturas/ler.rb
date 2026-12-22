@@ -6,7 +6,8 @@
 # dizer a cobertura de outra pessoa ou de outro carro. São duas conferências:
 # - antes de pagar: as datas do seguro e o número da apólice, ou o documento do dono, têm de estar escritos nele;
 # - com a resposta (`mesma_apolice?`): o fim da vigência que o modelo leu é o do seguro, e o número também, quando o seguro
-#   tem número. É o que separa os dois carros da mesma pessoa, com as mesmas datas, e a renovação, que cita o número antigo.
+#   tem número. É o que separa os dois carros da mesma pessoa, com as mesmas datas, e a renovação, que cita o número antigo. A
+#   data ou o número que o modelo leu e não está escrito no PDF é erro de leitura, e não outra apólice: sobe para tentar de novo.
 #
 # Fica com a lista vazia o PDF que não abre, o que não tem texto, o que não é deste seguro e o longo demais para a resposta: o
 # agente passa a pergunta para a equipe. Só é lido de novo se o PDF, o número, as datas ou o dono do seguro mudarem
@@ -62,7 +63,11 @@ class Carteira::Coberturas::Ler
     end
 
     lidas = Carteira::Coberturas::Perguntar.new(account: @account, cliente: @cliente).call(escolhidas, documento: documento)
-    return vazia('outra_apolice') unless mesma_apolice?(lidas, escolhidas)
+    unless mesma_apolice?(lidas, escolhidas)
+      raise Carteira::Coberturas::Perguntar::FalhouPago, 'leitura_errada' if leitura_errada?(lidas, escolhidas)
+
+      return vazia('outra_apolice')
+    end
 
     inteiro?(paginas) ? lidas.slice('linhas', 'incompleta') : lidas.slice('linhas').merge('incompleta' => true)
   end
@@ -88,6 +93,12 @@ class Carteira::Coberturas::Ler
 
     @apolice.numero_chave.blank? || Carteira::Chave.numero(lidas['numero']) == @apolice.numero_chave ||
       (lidas['numero'].blank? && Carteira::Leitor::Ancora.new(paginas).codigo(@apolice.numero).present?)
+  end
+
+  # O modelo leu uma data ou um número que não está escrito no PDF: não quer dizer que a apólice é outra. Vale ler de novo.
+  def leitura_errada?(lidas, paginas)
+    ancora = Carteira::Leitor::Ancora.new(paginas)
+    (lidas['fim_vigencia'].present? && ancora.data(lidas['fim_vigencia']).nil?) || (lidas['numero'].present? && ancora.codigo(lidas['numero']).nil?)
   end
 
   def inteiro?(paginas)

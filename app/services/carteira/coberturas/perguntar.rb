@@ -7,7 +7,8 @@
 #   assistência costumam vir uma vez só, depois de várias linhas: neles, só não pode haver no meio uma cobertura com outra
 #   franquia ou outro telefone. O que não confere sai, com o campo em `conferir`.
 #
-# O que a conferência NÃO vê: a coluna. O prêmio e o limite estão na mesma linha. Quem mede isso é a bateria com gabarito
+# O que a conferência NÃO vê: a coluna (o prêmio e o limite estão na mesma linha) e a franquia de uma peça que o modelo repetiu em
+# outra (é igual à franquia única do veículo, que vale para mais de uma linha). Quem mede isso é a bateria com gabarito
 # (spec/services/carteira/coberturas/perguntar_eval_spec.rb), que roda antes de ligar e a cada mudança do texto daqui.
 #
 # A chamada é a da leitura dos dados (Carteira::Leitor::Campos): a IA da conta, o registro de uso, a lista de falhas e a
@@ -46,6 +47,7 @@ class Carteira::Coberturas::Perguntar
 
     Regras:
     - Copie o que está escrito. Não deduza, não complete, não some e não junte pedaços de lugares diferentes. Se há mais de um candidato para um valor e você não sabe qual é: null.
+    - Quando a franquia do veículo está escrita numa linha só dela ("Franquia", "Franquia do veículo"), faça também uma linha com esse nome e essa franquia, além de pôr a franquia na cobertura de colisão.
     - Quando cada peça tem a sua franquia ou o seu limite (para-brisa, vidro lateral, farol, retrovisor), faça uma linha para cada peça, com o nome da peça.
     - Só o que é deste seguro. As condições gerais explicam coberturas que nem todo seguro tem: não liste a cobertura que só aparece explicada, sem estar entre as deste seguro.
     - O arquivo pode trazer a apólice de várias pessoas. Se "segurado_documento" veio, ignore as páginas que são de outro segurado.
@@ -85,7 +87,7 @@ class Carteira::Coberturas::Perguntar
     linhas = conferidas(resposta['coberturas'], paginas)
     escritas = linhas.compact.uniq
     incompleta = resposta['endosso'] || linhas.include?(nil) || escritas.size > MAXIMO
-    { 'linhas' => escritas.first(MAXIMO), 'incompleta' => (true if incompleta), **resposta.slice('numero', 'fim_vigencia') }.compact
+    { 'linhas' => primeiras(escritas), 'incompleta' => (true if incompleta), **resposta.slice('numero', 'fim_vigencia') }.compact
   end
 
   private
@@ -123,6 +125,13 @@ class Carteira::Coberturas::Perguntar
     erro.status.nil? && (erro.tempo_esgotado? || !erro.passageira?)
   end
 
+  # Quando passa do teto, a linha com telefone fica: é a assistência, que na apólice costuma vir por último.
+  def primeiras(linhas)
+    return linhas if linhas.size <= MAXIMO
+
+    linhas.partition { |linha| linha['telefone'] }.flatten(1).first(MAXIMO)
+  end
+
   # nil no lugar da linha que não está na página que ela aponta.
   def conferidas(linhas, paginas)
     ancoras = paginas.to_h { |pagina| [pagina.numero, Carteira::Leitor::Ancora.new([pagina])] }
@@ -142,7 +151,7 @@ class Carteira::Coberturas::Perguntar
 
   # Os nomes que não podem aparecer entre o nome da cobertura e este valor dela.
   def barram(campo, valor, todas)
-    todas.select { |linha| campo == 'limite' || (linha[campo].present? && linha[campo].to_s.squish != valor) }.pluck('nome')
+    todas.select { |linha| campo == 'limite' || (linha[campo].present? && sem_cifrao(linha[campo]) != sem_cifrao(valor)) }.pluck('nome')
   end
 
   # O valor inteiro, depois do nome, com a pontuação e os símbolos dele: "5" não é "5%", e "390,00" não é o fim de "1.390,00".
@@ -175,9 +184,26 @@ class Carteira::Coberturas::Perguntar
     inicio ? letras.drop(com_letra[inicio + procurado.size - 1] + 1).join : ''
   end
 
-  # Os pedaços com a pontuação de dentro (Carteira::Leitor::Tokens#blocos). O cifrão fica separado do número e o "%", junto,
-  # estejam como estiverem na página: "R$350,00" é "R$ 350,00", e "5 %" é "5%".
+  def sem_cifrao(valor)
+    blocos(valor.to_s) - [TOKENS::CIFRAO]
+  end
+
+  # Os pedaços com a pontuação de dentro (Carteira::Leitor::Tokens#blocos), estejam como estiverem na página: "R$350,00" é
+  # "R$ 350,00", "5 %" é "5%", "1. 390,00" é "1.390,00", e a barra separa ("4004-1234/0800 000 0004" são dois telefones).
   def blocos(texto)
-    TOKENS.new(texto.downcase.gsub(TOKENS::CIFRAO, " #{TOKENS::CIFRAO} ").gsub(" #{TOKENS::PORCENTO}", TOKENS::PORCENTO)).blocos
+    separado = texto.downcase.gsub(TOKENS::CIFRAO, " #{TOKENS::CIFRAO} ").gsub(" #{TOKENS::PORCENTO}", TOKENS::PORCENTO).tr('/', ' ')
+    TOKENS.new(numeros_emendados(separado)).blocos
+  end
+
+  # O número que o PDF partiu depois do ponto ou da vírgula volta a ser um só.
+  def numeros_emendados(texto)
+    texto.split.each_with_object([]) do |palavra, juntas|
+      partido = juntas.any? && juntas.last.end_with?('.', ',') && digito?(juntas.last[-2]) && digito?(palavra[0])
+      partido ? juntas.push(juntas.pop + palavra) : juntas.push(palavra)
+    end.join(' ')
+  end
+
+  def digito?(letra)
+    letra.present? && ('0'..'9').cover?(letra)
   end
 end

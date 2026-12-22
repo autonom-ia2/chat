@@ -27,12 +27,14 @@ module Carteira::Coberturas
     apolice.coberturas if apolice.pdf.attached? && apolice.coberturas_do_pdf == apolice.pdf.blob_id
   end
 
-  # Põe a leitura na fila, uma vez por PDF. -> true quando pôs.
-  def pedir(apolice)
+  # Põe a leitura na fila, uma vez por PDF. -> true quando pôs. `agora`: o cliente está perguntando, e a leitura passa na
+  # frente das da rotina.
+  def pedir(apolice, agora: false)
     return false unless liberada?(apolice.account) && apolice.pdf.attached?
 
     pediu = apolice.with_lock { marcar(apolice) }
-    Carteira::LerCoberturasJob.perform_later(apolice.id, apolice.coberturas_do_pdf) if pediu
+    fila = agora ? AgentToolsQueue::LEITURAS_AGORA : AgentToolsQueue::LEITURAS
+    Carteira::LerCoberturasJob.set(queue: fila).perform_later(apolice.id, apolice.coberturas_do_pdf) if pediu
     pediu
   end
 

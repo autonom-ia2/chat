@@ -22,8 +22,8 @@ RSpec.describe AgentToolsQueue do
     described_class.configurar(config)
     filas = YAML.safe_load(ERB.new(Rails.root.join('config/sidekiq.yml').read).result, permitted_classes: [Symbol])[:queues]
 
-    expect(config.capsules.fetch('leituras_longas')).to have_attributes(queues: ['leituras_longas'], concurrency: 2)
-    expect(filas).not_to include('leituras_longas')
+    expect(config.capsules.fetch('leituras_longas')).to have_attributes(queues: %w[leituras_agora leituras_longas], mode: :strict, concurrency: 2)
+    expect(filas).not_to include('leituras_longas', 'leituras_agora')
     expect(Carteira::LerCoberturasJob.new.queue_name).to eq(described_class::LEITURAS)
   end
 

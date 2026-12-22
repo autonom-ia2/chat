@@ -15,7 +15,10 @@ class Carteira::Corrigir
 
   def call
     novos = Carteira::LeituraDoPedido.new(@dados).atributos
+    antes = @apolice.numero_chave
     @apolice.with_lock(requires_new: true) { gravar(novos) }
+    # #4030: com o número certo, o PDF que já está guardado pode dizer de quem é o seguro.
+    Carteira::DonoPeloPdfJob.pedir(@apolice) if @apolice.numero_chave != antes
     @apolice
   rescue ActiveRecord::RecordNotUnique
     recusar('apolice_repetida')

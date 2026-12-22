@@ -98,6 +98,13 @@ RSpec.describe Carteira::SegurosParaOAgente, :aggregate_failures do
       expect(do_agente['VALE'].last).to eq(described_class::HA_MAIS_COBERTURAS)
     end
 
+    it 'a que ainda não foi lida passa na frente das leituras da rotina' do
+      allow(Carteira::Coberturas).to receive(:liberada?).and_return(true)
+      guardar_pdf_na(seguro('VALE'))
+
+      expect { do_agente }.to have_enqueued_job(Carteira::LerCoberturasJob).on_queue('leituras_agora')
+    end
+
     it 'na lista que não cabe, o telefone da assistência vem primeiro, mesmo sendo a última linha da apólice' do
       guincho = { 'nome' => 'Guincho', 'contratada' => true, 'telefone' => '0800 000 0004' }
       longa = Array.new(60) { |n| { 'nome' => "#{n} #{'x' * 100}", 'contratada' => true } }
