@@ -2,15 +2,16 @@
 # espera. O Redis pode se perder, e um processo pode morrer entre gravar a espera e pôr a pessoa na fila: nos dois casos ela continua
 # recebendo sozinha, na ordem do comentário, e não vira trabalho do dono.
 #
-# A varredura pergunta de 5 em 5 minutos (`precisa?`). Com o Redis de pé, a marca FEITA faz a leitura do banco acontecer uma vez por
-# hora; sem ele, a marca também se foi, e a leitura é na hora. Uma consulta diz as contas com gente esperando (mesmo que o cuidado tenha
-# sido apagado: a pessoa precisa ficar livre). Só elas são lidas, em lotes, e só se mexe em quem falta no Redis. A consulta varre
-# a tabela: 55 ms com 1 milhão de linhas. Se ela crescer muito além disso, um índice parcial em NA_FILA resolve.
+# A varredura pergunta de 5 em 5 minutos (`precisa?`). Com o Redis de pé, a marca FEITA faz a leitura do banco acontecer a cada 10
+# minutos, para quem foi gravado e não chegou a entrar na fila; sem ele, a marca também se foi, e a leitura é na hora. Uma consulta diz
+# as contas com gente esperando (mesmo que o cuidado tenha sido apagado: a pessoa precisa ficar livre). Só elas são lidas, em lotes, e
+# só se mexe em quem falta no Redis. A consulta varre a tabela: 55 ms com 1 milhão de linhas. Se ela crescer muito além disso, um
+# índice parcial em NA_FILA resolve.
 class Crm::MetaAds::ComentariosIa::RefazerAFila
   ESPERA = Crm::MetaAds::ComentariosIa::EsperaDoLimite
   FEITA = "#{ESPERA::PREFIXO}::FEITA".freeze
   FAZENDO = "#{ESPERA::PREFIXO}::FAZENDO".freeze
-  CADA = 1.hour
+  CADA = 10.minutes
   # Se o job morrer no meio, a varredura pede outro depois disto.
   PRAZO = 10.minutes
 

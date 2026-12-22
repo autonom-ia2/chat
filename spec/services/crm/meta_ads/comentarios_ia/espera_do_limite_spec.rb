@@ -518,6 +518,39 @@ RSpec.describe Crm::MetaAds::ComentariosIa::EsperaDoLimite do
     end
   end
 
+  describe 'a equipe mandou o privado à mão enquanto a pessoa esperava' do
+    let(:atendente) { create(:user, account: account) }
+
+    before do
+      comenta('c-1', from_id: 'ana')
+      privado = Crm::MetaAdsCommentAction.record!(account: account, network: 'instagram', comment_id: 'c-1', action: 'private_reply',
+                                                  actor: 'user', user: atendente)
+      privado.attempt!
+      privado.confirm!
+      meta_volta
+      mandados.clear
+    end
+
+    it 'sai da fila sem mandar outro, e outro comentário da pessoa também não recebe', :aggregate_failures do
+      varrer
+      comenta('c-2', from_id: 'ana')
+
+      expect(mandados).to be_empty
+      expect(acoes('c-1')).to contain_exactly('ai_seen', 'private_reply')
+      expect(acoes('c-2')).to include('private_reply_already')
+    end
+
+    it 'e também respondeu em público: a pessoa continua reservada', :aggregate_failures do
+      Crm::MetaAdsCommentAction.record!(account: account, network: 'instagram', comment_id: 'c-1', action: 'reply', actor: 'user', user: atendente)
+
+      varrer
+      comenta('c-2', from_id: 'ana')
+
+      expect(mandados).to be_empty
+      expect(acoes('c-2')).to include('private_reply_already')
+    end
+  end
+
   it 'a fila do Sidekiq atrasou e há dois jobs do mesmo comentário: só um cuida dele', :aggregate_failures do
     comenta('c-1')
     meta_volta

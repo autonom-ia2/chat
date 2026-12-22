@@ -179,10 +179,20 @@ module Crm::MetaAds::ComentariosIa::Registro
     linha(comentario, 'private_reply').where.not(attempted_at: nil).exists?
   end
 
+  # O mesmo, da IA ou da equipe (#4010): enquanto a pessoa espera a vez na fila, alguém pode mandar o privado à mão.
+  def alguem_chamou_a_meta?(comentario)
+    privado_de_alguem(comentario).where.not(attempted_at: nil).exists?
+  end
+
   # A chamada deste privado está saindo agora, em outro processo: ainda não dá para dizer se saiu.
   def chamando_a_meta?(comentario)
-    linha(comentario, 'private_reply').where(confirmed_at: nil, failed_at: nil)
-                                      .exists?(attempted_at: Crm::MetaAdsCommentAction::IN_FLIGHT.ago..)
+    privado_de_alguem(comentario).where(confirmed_at: nil, failed_at: nil)
+                                 .exists?(attempted_at: Crm::MetaAdsCommentAction::IN_FLIGHT.ago..)
+  end
+
+  def privado_de_alguem(comentario)
+    Crm::MetaAdsCommentAction.where(account_id: comentario.account_id, network: comentario.network, comment_id: comentario.comment_id.to_s,
+                                    action: 'private_reply')
   end
 
   # A conversa nasce depois da reivindicação: o id dela entra na linha.

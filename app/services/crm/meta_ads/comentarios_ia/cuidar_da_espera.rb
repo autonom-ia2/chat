@@ -5,7 +5,8 @@
 # Entre entrar na fila e a vez dela, muita coisa muda. Os guardas valem como agora:
 # - a equipe já agiu no comentário, ele foi apagado ou o cuidado não existe mais: sai da fila, sem mandar;
 # - a vez já teve desfecho e o processo morreu antes de ela sair da fila: só sai;
-# - a chamada à Meta já saiu numa vez anterior (o processo morreu no meio): nunca manda outra. Sem confirmação, o dono confere;
+# - o privado já saiu, numa vez anterior (o processo morreu no meio) ou à mão, pela equipe: nunca manda outro. Sem confirmação, o
+#   dono confere;
 # - passaram os 7 dias: a Meta não aceita mais, e o dono vê o porquê (`private_reply_expired`);
 # - cuidado pausado ou chave desligada: espera o cuidado voltar. Meta ou IA fora do ar: a fila chama de novo daqui a pouco.
 class Crm::MetaAds::ComentariosIa::CuidarDaEspera < Crm::MetaAds::ComentariosIa::Cuidar
@@ -41,7 +42,7 @@ class Crm::MetaAds::ComentariosIa::CuidarDaEspera < Crm::MetaAds::ComentariosIa:
   def na_vez
     return sem_mandar if @registro.teve_desfecho_na_fila?(registrado)
     return :depois if @registro.chamando_a_meta?(registrado)
-    return ja_chamou_a_meta if @registro.chamou_a_meta?(registrado)
+    return ja_chamou_a_meta if @registro.alguem_chamou_a_meta?(registrado)
     return venceu unless na_janela?
 
     self.class.ligado?(care) ? mandar_na_vez : :parado
@@ -94,7 +95,7 @@ class Crm::MetaAds::ComentariosIa::CuidarDaEspera < Crm::MetaAds::ComentariosIa:
     return textos_do_dono if @lugar.de_novo
     return {} unless Crm::MetaAds::ComentariosIa::Escrita.ligada?(inbox.account)
 
-    textos_escritos(decisao).tap { |textos| @registro.soltar_pessoa!(registrado) if textos.key?(:dono) }
+    textos_escritos(decisao).tap { |textos| soltar_a_pessoa if textos.key?(:dono) }
   end
 
   # Um erro nosso antes de a Meta ser chamada: volta depois, e a pessoa continua reservada.
@@ -145,10 +146,14 @@ class Crm::MetaAds::ComentariosIa::CuidarDaEspera < Crm::MetaAds::ComentariosIa:
     :saiu
   end
 
-  # A pessoa fica livre para outro comentário dela neste post, a não ser que um privado deste já tenha saído, ou possa ter saído.
   def sem_mandar
-    @registro.soltar_pessoa_do_comentario!(@comentario) unless @registro.chamou_a_meta?(@comentario)
+    soltar_a_pessoa
     :saiu
+  end
+
+  # A pessoa fica livre para outro comentário dela neste post, a não ser que um privado deste já tenha saído, ou possa ter saído.
+  def soltar_a_pessoa
+    @registro.soltar_pessoa_do_comentario!(@comentario) unless @registro.alguem_chamou_a_meta?(@comentario)
   end
 
   # O cuidado em que a pessoa entrou na fila, ligado ou não.
