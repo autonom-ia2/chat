@@ -164,13 +164,16 @@ RSpec.describe Autonomia::Agents::Operate::MessageMedia do
     end
   end
 
-  it 'abre até o teto de fotos do turno' do
+  it 'além do teto de fotos do turno, a menção vira o aviso de sempre', :aggregate_failures do
     urls = Array.new(5) { |indice| "https://www.example.com/story-#{indice}" }
     urls.each do |url|
       mencao(url)
       responde(foto, 'image/png', url)
     end
 
-    expect(extrair.images.size).to eq(4)
+    resultado = extrair
+
+    expect(resultado.images.size).to eq(4)
+    expect(resultado.documents.sole).to include(aviso: true, text: avisos[:foto_alem_do_teto])
   end
 end

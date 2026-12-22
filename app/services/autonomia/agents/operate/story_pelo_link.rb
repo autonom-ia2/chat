@@ -41,14 +41,13 @@ class Autonomia::Agents::Operate::StoryPeloLink < SimpleDelegator
     attachment.file_type.to_s == TIPO && attachment.external_url.present? && !attachment.file.attached?
   end
 
-  # O bloco recebe a lista com as menções abertas; a que não abriu sai dela. `teto`: quantas abrir. `videos: false`: só foto.
-  def self.abrir(attachments, teto:, videos: true)
+  # O bloco recebe a lista com as menções abertas; a que não abriu sai dela. `videos: false`: só foto. Quem limita os downloads é o
+  # prazo; quantas fotos e vídeos o modelo recebe, e o aviso do que passou, é com quem lê.
+  def self.abrir(attachments, videos: true)
     ate = agora + PRAZO_S
     abertos = []
-    vagas = teto
     lista = attachments.filter_map do |attachment|
       next attachment unless pelo_link?(attachment)
-      next if (vagas -= 1).negative?
 
       ler(attachment, prazo: ate - agora, videos: videos)&.tap { |story| abertos << story }
     end

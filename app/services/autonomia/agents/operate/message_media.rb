@@ -55,8 +55,7 @@ module Autonomia
           return EMPTY if attachments.empty?
 
           # #4011: a menção num story tem só o link. Aberta, vale como a foto ou o vídeo que ela é. A Lia não lê vídeo.
-          ::Autonomia::Agents::Operate::StoryPeloLink.abrir(attachments, teto: Config::MAX_IMAGES_PER_MESSAGE,
-                                                                         videos: videos && !lia?) do |abertos|
+          ::Autonomia::Agents::Operate::StoryPeloLink.abrir(attachments, videos: videos && !lia?) do |abertos|
             images, avisos_das_fotos = collect_images(abertos)
             Result.new(images: images, transcripts: collect_transcripts(abertos),
                        documents: collect_documents(abertos) + avisos_das_fotos + (videos ? collect_videos(abertos) : []))
