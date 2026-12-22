@@ -171,6 +171,15 @@ module Crm::MetaAds::ComentariosIa::Registro
     linha_do_comentario(comentario).where(action: Crm::MetaAds::ComentariosIa::Esperando::COM_O_DONO + [SEM_CUIDADO]).delete_all
   end
 
+  # O mesmo, por linha (#4010): o que estava com o dono antes da vez na fila só sai quando a vez acaba, sem levar o motivo novo.
+  def motivos_do_dono(comentario)
+    linha_do_comentario(comentario).where(action: Crm::MetaAds::ComentariosIa::Esperando::COM_O_DONO + [SEM_CUIDADO]).ids
+  end
+
+  def soltar_motivos!(comentario, ids)
+    linha_do_comentario(comentario).where(id: ids).delete_all
+  end
+
   # A conversa que o motivo de antes já abriu para a equipe (a mais recente), ou nil.
   def conversa_do_dono(comentario)
     linha_do_comentario(comentario).where(action: Crm::MetaAds::ComentariosIa::Esperando::COM_O_DONO).where.not(conversation_id: nil)

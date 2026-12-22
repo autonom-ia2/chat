@@ -27,6 +27,8 @@ module Crm::MetaAds::ComentariosIa::EsperaDoLimite # rubocop:disable Metrics/Mod
   # Quanto a tela ainda mostra o resultado do "Tentar de novo" depois que ele acaba.
   RESULTADO = 1.day
   TRAVA = 5.seconds
+  # Quantos voltam para a FILA de cada vez: a trava é curta.
+  LOTE = 200
   PREFIXO = 'COMENTARIOS_IA_ESPERA'.freeze
   CAIXAS = "#{PREFIXO}::CAIXAS".freeze
   REGISTRO = Crm::MetaAds::ComentariosIa::Registro
@@ -168,9 +170,9 @@ module Crm::MetaAds::ComentariosIa::EsperaDoLimite # rubocop:disable Metrics/Mod
   def acordar!(inbox_id, care_id, ate)
     parados = chave('PARADOS', care_id)
     redis do |conn|
-      conn.zrangebyscore(parados, '-inf', ate, with_scores: true).each do |id, momento|
-        conn.zadd(chave('FILA', inbox_id), momento, id)
-        conn.zrem(parados, id)
+      conn.zrangebyscore(parados, '-inf', ate, with_scores: true).each_slice(LOTE) do |lote|
+        conn.zadd(chave('FILA', inbox_id), lote.map { |id, momento| [momento, id] })
+        conn.zrem(parados, lote.map(&:first))
       end
     end
   end
@@ -227,14 +229,16 @@ module Crm::MetaAds::ComentariosIa::EsperaDoLimite # rubocop:disable Metrics/Mod
     end
   end
 
-  # O prazo de SAINDO ou de DEPOIS passou: de volta à FILA, no lugar do comentário. Sem lugar, ele já saiu.
+  # O prazo de SAINDO ou de DEPOIS passou: de volta à FILA, no lugar do comentário. Sem lugar, ele já saiu. O que passa do LOTE volta na
+  # próxima chamada.
   def devolver_vencidos(conn, inbox_id, agora)
     %w[SAINDO DEPOIS].each do |nome|
-      conn.zrangebyscore(chave(nome, inbox_id), '-inf', agora).each do |id|
-        dados = conn.hget(chave('LUGARES', inbox_id), id)
-        conn.zadd(chave('FILA', inbox_id), ler(dados).comentario.momento.to_f, id) if dados
-        conn.zrem(chave(nome, inbox_id), id)
-      end
+      ids = conn.zrangebyscore(chave(nome, inbox_id), '-inf', agora, limit: [0, LOTE])
+      next if ids.empty?
+
+      voltam = ids.zip(conn.hmget(chave('LUGARES', inbox_id), *ids)).select(&:last)
+      conn.zadd(chave('FILA', inbox_id), voltam.map { |id, dados| [ler(dados).comentario.momento.to_f, id] }) if voltam.any?
+      conn.zrem(chave(nome, inbox_id), ids)
     end
   end
 

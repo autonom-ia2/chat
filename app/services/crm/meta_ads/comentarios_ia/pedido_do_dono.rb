@@ -19,11 +19,6 @@ module Crm::MetaAds::ComentariosIa::PedidoDoDono
     {}
   end
 
-  def esquecer_o_motivo
-    @conversa_do_dono = @registro.conversa_do_dono(registrado)
-    @registro.soltar_com_o_dono!(registrado)
-  end
-
   # O "esperando você" do perfil em Seus posts é guardado (SeusPosts::Leitura): o comentário que acabou de ser cuidado não
   # pode voltar a ele. O privado já saiu: uma falha aqui vai para o rastreador e não impede a frase pública.
   def esquecer_a_espera

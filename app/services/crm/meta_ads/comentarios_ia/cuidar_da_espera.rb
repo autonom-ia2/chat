@@ -10,6 +10,9 @@
 class Crm::MetaAds::ComentariosIa::CuidarDaEspera < Crm::MetaAds::ComentariosIa::Cuidar
   include Crm::MetaAds::ComentariosIa::PedidoDoDono
 
+  # A vez acabou: o comentário deixa a fila.
+  ACABOU = %i[saiu mandou].freeze
+
   def self.ligado?(care)
     care.status == 'on' && care.account.feature_enabled?(FLAG)
   end
@@ -22,10 +25,8 @@ class Crm::MetaAds::ComentariosIa::CuidarDaEspera < Crm::MetaAds::ComentariosIa:
   # :saiu (deixa a fila), :mandou (deixa a fila, e a Meta aceitou), :limite (continua, e a fila para), :parado ou :depois.
   def call
     return sem_mandar if nao_e_mais_dela?
-    return ja_chamou_a_meta if @registro.chamou_a_meta?(registrado)
-    return venceu unless na_janela?
 
-    self.class.ligado?(care) ? mandar_na_vez : :parado
+    @lugar.de_novo ? trocando_o_motivo { na_vez } : na_vez
   rescue Crm::MetaAds::ComentariosIa::Rede::Indisponivel, Crm::MetaAds::ComentariosIa::Classificador::Indisponivel
     :depois
   end
@@ -36,12 +37,24 @@ class Crm::MetaAds::ComentariosIa::CuidarDaEspera < Crm::MetaAds::ComentariosIa:
     care.nil? || inbox.nil? || pessoa_agiu?
   end
 
+  def na_vez
+    return ja_chamou_a_meta if @registro.chamou_a_meta?(registrado)
+    return venceu unless na_janela?
+
+    self.class.ligado?(care) ? mandar_na_vez : :parado
+  end
+
+  # O motivo de antes e a conversa que ele abriu valem até a vez acabar: com o limite de novo, a próxima vez ainda os encontra.
+  def trocando_o_motivo
+    antes = @registro.motivos_do_dono(registrado)
+    @conversa_do_dono = @registro.conversa_do_dono(registrado)
+    yield.tap { |desfecho| @registro.soltar_motivos!(registrado, antes) if ACABOU.include?(desfecho) }
+  end
+
   def mandar_na_vez
     return :depois if rede.nil?
     return sem_mandar unless ler_o_comentario
-
-    esquecer_o_motivo if @lugar.de_novo
-    return sem_o_privado unless care.privado? && rede.privado_disponivel?
+    return sem_o_privado unless manda_no_privado? && rede.privado_disponivel?
 
     privado(@lugar.decisao)
     desfecho
@@ -58,9 +71,24 @@ class Crm::MetaAds::ComentariosIa::CuidarDaEspera < Crm::MetaAds::ComentariosIa:
     lido && (@comentario = @comentario.lido(**lido))
   end
 
-  # O pedido do dono sai mesmo que a IA não saiba escrever, como no envio na hora (PedidoDoDono).
-  def textos_reservados(...)
-    @lugar.de_novo ? textos_do_dono : super
+  # A mesma régua do envio na hora: o que o dono pediu não depende de o cuidado dizer para quem mandar (PrivadoDoDono).
+  def manda_no_privado?
+    @lugar.de_novo ? care.no_privado? : care.privado?
+  end
+
+  # O pedido do dono sai mesmo que a IA não saiba escrever, como no envio na hora (PedidoDoDono). Com a IA fora do ar, a pessoa
+  # continua reservada para este comentário, que ainda está na fila.
+  def textos_reservados(decisao)
+    return textos_do_dono if @lugar.de_novo
+    return {} unless Crm::MetaAds::ComentariosIa::Escrita.ligada?(inbox.account)
+
+    textos_escritos(decisao).tap { |textos| @registro.soltar_pessoa!(registrado) if textos.key?(:dono) }
+  end
+
+  # Um erro nosso antes de a Meta ser chamada: volta depois, e a pessoa continua reservada.
+  def desfazer_o_privado
+    @registro.soltar!(registrado, 'private_reply')
+    @agiu = false
   end
 
   # O limite de novo: a pessoa já está na vez, e o lugar é o mesmo.
@@ -81,7 +109,6 @@ class Crm::MetaAds::ComentariosIa::CuidarDaEspera < Crm::MetaAds::ComentariosIa:
   end
 
   def venceu
-    esquecer_o_motivo if @lugar.de_novo
     @registro.gravar!(registrado, Crm::MetaAds::ComentariosIa::Registro::VENCEU_NA_FILA)
     sem_mandar
   end

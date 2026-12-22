@@ -148,7 +148,8 @@ class Crm::MetaAds::ComentariosIa::CuidarPeloDono < Crm::MetaAds::ComentariosIa:
   end
 
   def trocar_o_motivo
-    esquecer_o_motivo
+    @conversa_do_dono = @registro.conversa_do_dono(registrado)
+    @registro.soltar_com_o_dono!(registrado)
     yield
   end
 

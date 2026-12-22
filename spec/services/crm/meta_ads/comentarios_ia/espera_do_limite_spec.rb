@@ -36,6 +36,11 @@ RSpec.describe Crm::MetaAds::ComentariosIa::EsperaDoLimite do
     Redis::Alfred.delete("#{described_class::PREFIXO}::FECHADA::#{inbox.id}")
   end
 
+  # Entra na fila com a caixa aberta: a vez chega na hora.
+  def entra(comment_id, **)
+    perform_enqueued_jobs { described_class.entrar!(comentario(comment_id), care: care, decisao: 'private', **) }
+  end
+
   def varrer
     perform_enqueued_jobs { Crm::MetaAds::ComentariosIa::EsperaDoLimiteVarreduraJob.perform_later }
   end
@@ -219,14 +224,54 @@ RSpec.describe Crm::MetaAds::ComentariosIa::EsperaDoLimite do
     expect(Crm::MetaAdsCommentPerson.count).to eq(0)
   end
 
+  it 'a IA fora do ar na vez: a pessoa continua reservada, e outro comentário dela não passa na frente', :aggregate_failures do
+    comenta('c-1', from_id: 'ana', quando: 2.minutes.ago)
+    fora_do_ar = instance_double(Crm::MetaAds::ComentariosIa::Escrita)
+    allow(fora_do_ar).to receive(:textos).and_raise(Crm::MetaAds::ComentariosIa::Classificador::Indisponivel)
+    allow(Crm::MetaAds::ComentariosIa::Escrita).to receive_messages(ligada?: true, new: fora_do_ar)
+    meta_volta
+    varrer
+    expect(Crm::MetaAdsCommentPerson.pluck(:comment_id)).to eq(['c-1'])
+
+    allow(Crm::MetaAds::ComentariosIa::Escrita).to receive(:ligada?).and_return(false)
+    mandados.clear
+    comenta('c-2', from_id: 'ana')
+    travel_to(11.minutes.from_now) { varrer }
+
+    expect(mandados).to eq(['c-1'])
+    expect(acoes('c-2')).to include('private_reply_already')
+  end
+
+  it 'pedido do dono sem oferta nem "para quem": sai na vez, como sairia na hora' do
+    care.update!(offer: nil)
+    meta_volta
+
+    entra('c-1', de_novo: true)
+
+    expect(mandados).to eq(['c-1'])
+  end
+
+  it 'pedido do dono, limite de novo e depois recusa: a mesma conversa serve, sem abrir outra', :aggregate_failures do
+    Crm::MetaAdsCommentAction.record!(account: account, network: 'instagram', comment_id: 'c-1', action: 'private_reply_failed', actor: 'ai',
+                                      conversation: conversation)
+    entra('c-1', de_novo: true)
+    expect(acoes('c-1')).to contain_exactly('private_reply_failed', 'private_reply_waiting')
+
+    resposta_da_meta['c-1'] = Crm::MetaAds::ComentariosIa::Rede::Envio.new(ok: false, erro: 'meta_refused', codigo: 100, subcodigo: 33, http: 400)
+    Redis::Alfred.delete("#{described_class::PREFIXO}::FECHADA::#{inbox.id}")
+    varrer
+
+    falhas = Crm::MetaAdsCommentAction.where(comment_id: 'c-1', action: 'private_reply_failed')
+    expect(falhas.pluck(:conversation_id, :meta_error_code)).to eq([[conversation.id, 100]])
+    expect(account.conversations.count).to eq(1)
+  end
+
   it 'pedido do dono e a IA não sabe escrever: vai o texto do dono, como no envio na hora', :aggregate_failures do
     nao_sabe = instance_double(Crm::MetaAds::ComentariosIa::Escrita, textos: { dono: true })
     allow(Crm::MetaAds::ComentariosIa::Escrita).to receive_messages(ligada?: true, new: nao_sabe)
     meta_volta
-    described_class.entrar!(comentario('c-1'), care: care, decisao: 'private', de_novo: true)
-    described_class.entrar!(comentario('c-2'), care: care, decisao: 'private')
-
-    varrer
+    entra('c-1', de_novo: true)
+    entra('c-2')
 
     expect(mandados).to eq(['c-1'])
     expect(acoes('c-2')).to include('kept_for_owner')
