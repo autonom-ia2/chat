@@ -23,7 +23,7 @@ RSpec.describe Instagram::Portas::Chegada do
 
   describe '.do_evento' do
     it 'reconhece o nosso código e deixa o resto para um job, com a hora do clique', :aggregate_failures do
-      expect { described_class.do_evento(evento) }.to have_enqueued_job(job).with(porta.id, pessoa, nil).once
+      expect { described_class.do_evento(evento) }.to have_enqueued_job(job).with(porta.id, pessoa, be_within(5).of(Time.current.to_i)).once
       clique = 2.hours.ago.to_i
       com_hora = evento.merge(timestamp: clique * 1000)
       expect { described_class.do_evento(com_hora) }.to have_enqueued_job(job).with(porta.id, pessoa, clique)
@@ -52,6 +52,13 @@ RSpec.describe Instagram::Portas::Chegada do
       described_class.do_evento(evento(referral: { source: 'ADS', ad_id: '120200000000000001' }).merge(timestamp: 1.hour.ago.to_i))
 
       expect(described_class.marca_da_mensagem(inbox, evento(message: { mid: 'm1', text: 'Oi' }).except(:referral))).to eq(marca)
+    end
+
+    it 'o link aberto antes do anúncio, entregue por último, não vale' do
+      described_class.do_evento(evento(referral: { source: 'ADS', ad_id: '120200000000000001' }).merge(timestamp: 10.minutes.ago.to_i))
+      described_class.do_evento(evento.merge(timestamp: 1.hour.ago.to_i))
+
+      expect(described_class.marca_da_mensagem(inbox, evento(message: { mid: 'm1', text: 'Oi' }).except(:referral))).to eq({})
     end
 
     it 'a mensagem que vem logo atrás, antes do job, já nasce marcada, e um clique vale uma mensagem', :aggregate_failures do

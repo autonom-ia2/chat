@@ -597,12 +597,13 @@ describe Webhooks::InstagramEventsJob do
         end
 
         it 'hands the click of someone who already had a chat to its job, and creates no message', :aggregate_failures do
-          entry = [{ id: 'chatwoot-app-user-id-1', time: 1_700_000_000,
-                     messaging: [{ sender: { id: 'Sender-id-1' }, recipient: { id: 'chatwoot-app-user-id-1' }, timestamp: 1_700_000_000_000,
+          clicked_at = 1.minute.ago.to_i
+          entry = [{ id: 'chatwoot-app-user-id-1', time: clicked_at,
+                     messaging: [{ sender: { id: 'Sender-id-1' }, recipient: { id: 'chatwoot-app-user-id-1' }, timestamp: clicked_at * 1000,
                                    referral: referral }] }.with_indifferent_access]
 
           expect { instagram_webhook.perform_now(entry) }
-            .to have_enqueued_job(Instagram::Portas::AbriuOLinkJob).with(porta.id, 'Sender-id-1').once
+            .to have_enqueued_job(Instagram::Portas::AbriuOLinkJob).with(porta.id, 'Sender-id-1', clicked_at).once
           expect(instagram_inbox.messages.count).to eq 0
         end
       end

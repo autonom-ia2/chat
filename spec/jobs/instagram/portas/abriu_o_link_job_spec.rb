@@ -13,10 +13,10 @@ RSpec.describe Instagram::Portas::AbriuOLinkJob do
     described_class.perform_now(porta.id, 'pessoa-1', 1_766_300_000)
     expect(Instagram::Portas::Chegada).to have_received(:abriu!).with(porta, 'pessoa-1', hora: Time.zone.at(1_766_300_000)).once
 
-    described_class.perform_now(0, 'pessoa-1')
-    described_class.perform_now(porta.id, '')
+    described_class.perform_now(0, 'pessoa-1', 1_766_300_000)
+    described_class.perform_now(porta.id, '', 1_766_300_000)
     account.disable_features!('instagram_portas_de_entrada')
-    described_class.perform_now(porta.id, 'pessoa-1')
+    described_class.perform_now(porta.id, 'pessoa-1', 1_766_300_000)
     expect(Instagram::Portas::Chegada).to have_received(:abriu!).once
   end
 end
