@@ -1,14 +1,14 @@
 <script setup>
 // #4012 — o cartão "Seu link do Direct": o endereço para copiar, o QR Code e a mensagem de quem chega por ele. O link vem
 // pronto: a pessoa só copia. Quem só pode ver também copia e baixa.
-import { ref } from 'vue';
+import { nextTick, ref, watch } from 'vue';
 import AvisoDaJornada from '../../canais/conectar/AvisoDaJornada.vue';
 import BotaoDaJornada from '../../canais/conectar/BotaoDaJornada.vue';
 import BaixarQrCode from './BaixarQrCode.vue';
 import EnderecoDoDireto from './EnderecoDoDireto.vue';
 import MensagemDoLink from './MensagemDoLink.vue';
 
-defineProps({
+const props = defineProps({
   // O que o servidor diz; null enquanto abre.
   link: { type: Object, default: null },
   arroba: { type: String, default: '' },
@@ -29,6 +29,15 @@ const rascunho = defineModel('rascunho', { type: String, default: null });
 
 const mensagem = ref(null);
 const titulo = ref(null);
+const endereco = ref(null);
+// Já selecionado, o menu do computador traz "Copiar".
+watch(
+  () => props.naoCopiou,
+  async recusou => {
+    await nextTick();
+    if (recusou) window.getSelection().selectAllChildren(endereco.value);
+  }
+);
 defineExpose({
   focar: () => titulo.value?.focus(),
   pendente: () => Boolean(mensagem.value?.pendente),
@@ -98,6 +107,7 @@ defineExpose({
             class="flex flex-wrap items-center gap-2 p-1.5 rounded-xl bg-n-alpha-2 ring-1 ring-inset ring-n-weak"
           >
             <span
+              ref="endereco"
               class="max-w-full px-2 py-1.5 text-base grow-[999] font-semibold text-n-slate-12 [overflow-wrap:anywhere]"
               :class="{ 'select-all': naoCopiou }"
               data-endereco

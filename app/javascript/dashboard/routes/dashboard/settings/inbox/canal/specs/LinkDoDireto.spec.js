@@ -157,6 +157,7 @@ describe('Seu link do Direct', () => {
 
     expect(wrapper.find('[data-endereco]').text()).toBe(URL_DO_LINK);
     expect(existe(wrapper, '[data-nao-copiou]')).toBe(true);
+    expect(window.getSelection().toString()).toContain(URL_DO_LINK);
     expect(InboxesAPI.copiouLinkDoInstagram).not.toHaveBeenCalled();
   });
 
@@ -282,6 +283,7 @@ describe('Seu link do Direct', () => {
     await tocar(wrapper, '[data-copiar-novo]');
     expect(existe(wrapper, '[data-novo-nao-copiou]')).toBe(true);
     expect(wrapper.find('[data-novo]').text()).toBe(URL_DO_LINK);
+    expect(existe(wrapper, '[data-nao-copiou]')).toBe(false);
 
     InboxesAPI.trocouLinkDoInstagram.mockRejectedValueOnce(new Error('rede'));
     await tocar(wrapper, '[data-ja-troquei]');

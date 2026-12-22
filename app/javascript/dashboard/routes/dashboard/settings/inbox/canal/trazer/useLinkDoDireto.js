@@ -1,5 +1,5 @@
 // #4012 — o link do Direct de um canal, com a mensagem de quem chega por ele, e o que a pessoa faz com os dois.
-import { computed, onBeforeUnmount, onMounted, ref } from 'vue';
+import { computed, nextTick, onBeforeUnmount, onMounted, ref } from 'vue';
 import { copyTextToClipboard } from 'shared/helpers/clipboard';
 import InboxesAPI from 'dashboard/api/inboxes';
 
@@ -11,8 +11,8 @@ export function useLinkDoDireto({ caixaId }) {
   const naoAbriu = ref(false);
   const abrindo = ref(false);
   const copiado = ref(false);
-  // O navegador recusou a cópia: a tela mostra o endereço inteiro para a pessoa copiar.
-  const naoCopiou = ref(false);
+  // Onde o navegador recusou a cópia, 'aviso' ou 'cartao': ali a tela mostra o endereço inteiro, já selecionado.
+  const naoCopiou = ref('');
   let relogio = null;
 
   const abrir = async () => {
@@ -33,16 +33,19 @@ export function useLinkDoDireto({ caixaId }) {
     InboxesAPI.copiouLinkDoInstagram(caixaId(), arroba.value).catch(() => {});
   };
 
-  const copiar = async () => {
+  const copiar = async onde => {
     clearTimeout(relogio);
     try {
       await copyTextToClipboard(link.value.url);
     } catch {
       copiado.value = false;
-      naoCopiou.value = true;
+      // Recusou de novo: o recado volta a ser lido e o endereço, selecionado.
+      naoCopiou.value = '';
+      await nextTick();
+      naoCopiou.value = onde;
       return;
     }
-    naoCopiou.value = false;
+    naoCopiou.value = '';
     copiado.value = true;
     relogio = setTimeout(() => {
       copiado.value = false;

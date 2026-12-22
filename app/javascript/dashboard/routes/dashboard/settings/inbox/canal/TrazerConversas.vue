@@ -130,9 +130,9 @@ const aoFecharOAviso = () => {
       :link="link"
       :arroba="arroba"
       :copiado="copiado"
-      :nao-copiou="naoCopiou"
+      :nao-copiou="naoCopiou === 'aviso'"
       :trocou="trocouOLink"
-      @copiar="copiar"
+      @copiar="copiar('aviso')"
       @baixou="levou"
     />
     <div class="flex flex-col min-w-0 gap-4 lg:gap-6">
@@ -169,12 +169,12 @@ const aoFecharOAviso = () => {
         :nao-abriu="naoAbriu"
         :abrindo="abrindo"
         :copiado="copiado"
-        :nao-copiou="naoCopiou"
+        :nao-copiou="naoCopiou === 'cartao'"
         :pode-mudar="podeMudar && !caiu"
         :da-vez="Boolean(paraOLink?.daVez && !mudouOArroba)"
         :recado="paraOLink?.recado || ''"
         :salvar="salvarMensagem"
-        @copiar="copiar"
+        @copiar="copiar('cartao')"
         @baixou="levou"
         @abrir="abrirOLink"
       />

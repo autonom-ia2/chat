@@ -1,6 +1,6 @@
 <script setup>
 // #4012 — o @ do Instagram mudou e o link também: o antigo, o novo e o que fazer. Só some com "Já troquei".
-import { ref } from 'vue';
+import { nextTick, ref, watch } from 'vue';
 import { useI18n } from 'vue-i18n';
 import { useAlert } from 'dashboard/composables';
 import AvisoDaJornada from '../../canais/conectar/AvisoDaJornada.vue';
@@ -20,6 +20,16 @@ const props = defineProps({
 const emit = defineEmits(['copiar', 'baixou']);
 
 const { t } = useI18n();
+const endereco = ref(null);
+// Já selecionado, o menu do computador traz "Copiar".
+watch(
+  () => props.naoCopiou,
+  async recusou => {
+    await nextTick();
+    if (recusou) window.getSelection().selectAllChildren(endereco.value);
+  }
+);
+
 const esperando = ref(false);
 const jaTroquei = async () => {
   esperando.value = true;
@@ -49,6 +59,7 @@ const jaTroquei = async () => {
         {{ $t('INSTAGRAM_PORTAS.LINK.MUDOU.NOVO') }}
       </dt>
       <dd
+        ref="endereco"
         class="m-0 font-semibold [overflow-wrap:anywhere]"
         :class="{ 'select-all': naoCopiou }"
         data-novo
