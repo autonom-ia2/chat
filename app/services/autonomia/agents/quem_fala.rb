@@ -23,9 +23,10 @@ class Autonomia::Agents::QuemFala
                           'post entrega, entregue por inteiro. Não diga que sabe disso.'.freeze
   SEM_OFERTA = 'Atenda normalmente, sem oferecer nada que a pessoa não pediu.'.freeze
 
-  # O contato de quem comentou, pelo id que a Meta manda (Contacts::Ficha.contato_da_caixa).
+  # O contato de quem comentou, pelo id que a Meta manda (Contacts::Ficha.contato_da_caixa). Com a flag desligada, nem procura.
   def self.no_comentario(comentario, inbox)
-    new(Contacts::Ficha.contato_da_caixa(inbox, comentario.from_id), inbox: inbox)
+    contact = Contacts::Ficha.contato_da_caixa(inbox, comentario.from_id) if Crm::Relacao.proxima_ligada?(inbox&.account)
+    new(contact, inbox: inbox)
   end
 
   def initialize(contact, inbox:, agent: nil)

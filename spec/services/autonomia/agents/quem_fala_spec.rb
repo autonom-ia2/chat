@@ -56,6 +56,16 @@ RSpec.describe Autonomia::Agents::QuemFala do
     expect(quem.regra).to eq(described_class::SEM_OFERTA)
   end
 
+  it 'com a flag desligada, o comentário nem procura o contato', :aggregate_failures do
+    account.disable_features!('agente_sabe_quem_fala')
+    allow(Contacts::Ficha).to receive(:contato_da_caixa).and_call_original
+
+    quem = described_class.no_comentario(Crm::MetaAds::ComentariosIa::Comentario.new(from_id: '178900'), inbox)
+
+    expect(quem).to have_attributes(proxima?: false, regra_no_comentario: nil)
+    expect(Contacts::Ficha).not_to have_received(:contato_da_caixa)
+  end
+
   it 'no comentário, acha a pessoa pelo id na caixa, e só nela' do
     contact.update!(relacao: :proxima)
     create(:contact_inbox, contact: contact, inbox: inbox, source_id: '178900')

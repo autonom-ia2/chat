@@ -66,6 +66,19 @@ RSpec.describe Crm::Relacao do
       expect(proxima.reload).to be_relacao_proxima
     end
 
+    it 'duas pessoas marcam a partir da mesma tela: vale a última, com a relação e o nome dela', :aggregate_failures do
+      account.enable_features!('agente_sabe_quem_fala')
+      ana, bruno = create_list(:user, 2, account: account, role: :administrator)
+      contato = create(:contact, account: account)
+      tela_da_ana, tela_do_bruno = Array.new(2) { Contact.find(contato.id) }
+
+      [[tela_da_ana, ana, 'proxima'], [tela_do_bruno, bruno, 'interessado']].each do |tela, quem, relacao|
+        Crm::Relacao::Marcar.new(contact: tela, user: quem, account_user: quem.account_users.find_by(account: account), relacao: relacao).perform
+      end
+
+      expect(contato.reload).to have_attributes(relacao: 'interessado', relacao_marcada_por_id: bruno.id)
+    end
+
     it 'só aceita pessoa próxima com a flag dela, que depende da contato_relacao', :aggregate_failures do
       expect(described_class.aceita?(account, 'proxima')).to be(false)
       expect(described_class.aceita?(account, 'parceiro')).to be(true)
