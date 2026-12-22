@@ -381,12 +381,31 @@ describe('EscolhaDaRelacao: pessoa próxima', () => {
   });
 
   it.each([
-    ['com você', com(EU), EU, 'Conversa pessoal fica com você.'],
-    ['sem conversa aberta', null, EU, 'Conversa pessoal fica com você.'],
-    ['outra marcou', com(null), MARINA, 'Conversa pessoal fica com Marina.'],
+    ['ninguém', com(null), EU, 'Quem responde esta conversa é a equipe.'],
     [
-      'quem marcou saiu',
+      'ninguém, e quem marcou saiu',
       com(null),
+      null,
+      'Quem responde esta conversa é a equipe.',
+    ],
+    ['com você', com(EU), MARINA, 'Conversa pessoal fica com você.'],
+    ['com a Marina', com(MARINA), EU, 'Conversa pessoal fica com Marina.'],
+    [
+      'com um robô de fora',
+      com(IA, { tipo: 'AgentBot' }),
+      EU,
+      'Conversa pessoal fica com você.',
+    ],
+    ['sem conversa aberta', null, EU, 'Conversa pessoal fica com você.'],
+    [
+      'sem conversa, outra marcou',
+      null,
+      MARINA,
+      'Conversa pessoal fica com Marina.',
+    ],
+    [
+      'sem conversa, quem marcou saiu',
+      null,
       null,
       'Conversa pessoal vai para alguém da equipe.',
     ],

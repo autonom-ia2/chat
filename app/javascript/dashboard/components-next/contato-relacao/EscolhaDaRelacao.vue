@@ -19,6 +19,10 @@ import { emitter } from 'shared/helpers/mitt';
 import Button from 'dashboard/components-next/button/Button.vue';
 import ChoiceSelect from 'dashboard/components-next/choice-select/ChoiceSelect.vue';
 import Dialog from 'dashboard/components-next/dialog/Dialog.vue';
+import {
+  QUEM_ESTA,
+  quemEstaComAConversa,
+} from 'dashboard/components-next/conversa-canal/atribuir/quemEstaComAConversa';
 import EsqueletoOuErro from 'dashboard/components-next/painel-do-contato/EsqueletoOuErro.vue';
 import {
   ESTADO,
@@ -103,13 +107,21 @@ const marcadaPor = computed(() => dados.value?.marcadaPor);
 const fuiEu = computed(
   () => Boolean(marcadaPor.value) && marcadaPor.value.id === eu.value?.id
 );
+// Sem agente na caixa ninguém passa a conversa adiante: a frase segue quem está com ela, como em "Quem cuida". Sem
+// conversa aberta, ou com um robô de fora nela, segue quem marcou.
 const efeitoSemAgente = () => {
-  if (!marcadaPor.value)
+  const quemEsta = quemEstaComAConversa(props.conversa, eu.value?.id);
+  if (props.conversa && quemEsta === QUEM_ESTA.NINGUEM)
+    return t('PAINEL_DO_CONTATO.RELACAO.PROXIMA.EFEITO.SEM_AGENTE.NINGUEM');
+  const pessoa = [QUEM_ESTA.MINHA, QUEM_ESTA.COLEGA].includes(quemEsta)
+    ? props.conversa.meta.assignee
+    : marcadaPor.value;
+  if (!pessoa)
     return t('PAINEL_DO_CONTATO.RELACAO.PROXIMA.EFEITO.SEM_AGENTE.SAIU');
-  if (fuiEu.value)
+  if (pessoa.id === eu.value?.id)
     return t('PAINEL_DO_CONTATO.RELACAO.PROXIMA.EFEITO.SEM_AGENTE.VOCE');
   return t('PAINEL_DO_CONTATO.RELACAO.PROXIMA.EFEITO.SEM_AGENTE.COLEGA', {
-    quem: marcadaPor.value.name,
+    quem: pessoa.name,
   });
 };
 const efeitoDaProxima = () => {

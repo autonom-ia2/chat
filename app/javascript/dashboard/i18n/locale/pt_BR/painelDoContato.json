@@ -182,6 +182,7 @@
           "COM_COLEGA": "Enquanto a conversa estiver com {quem}, a IA não responde.",
           "ESPERA": "Até alguém da equipe assumir, a IA só responde sobre a empresa.",
           "SEM_AGENTE": {
+            "NINGUEM": "Quem responde esta conversa é a equipe.",
             "VOCE": "Conversa pessoal fica com você.",
             "COLEGA": "Conversa pessoal fica com {quem}.",
             "SAIU": "Conversa pessoal vai para alguém da equipe."
