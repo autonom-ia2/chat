@@ -82,6 +82,9 @@ export const NON_FILE_TYPES = [
   ATTACHMENT_TYPES.LOCATION,
   ATTACHMENT_TYPES.FALLBACK,
   ATTACHMENT_TYPES.CONTACT,
+  // O story é só um link da Meta, que vence em 24 horas: não é arquivo.
+  ATTACHMENT_TYPES.STORY_MENTION,
+  ATTACHMENT_TYPES.IG_STORY,
 ];
 
 export const VOICE_CALL_STATUS = {

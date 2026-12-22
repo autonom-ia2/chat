@@ -12,9 +12,8 @@ class Messages::Instagram::Messenger::MessageBuilder < Messages::Instagram::Base
     @inbox.channel.authorization_error!
     raise
   rescue Koala::Facebook::ClientError => e
-    # The exception occurs when we are trying fetch the deleted story or blocked story.
-    @message.attachments.destroy_all
-    @message.update(content: I18n.t('conversations.messages.instagram_deleted_story_content'))
+    # Só o story apagado perde o link. Outra recusa (permissão, limite de chamadas) não diz nada sobre o story.
+    story_apagado(@message) if e.fb_error_code.to_i == STORY_APAGADO
     Rails.logger.error e
     {}
   rescue StandardError => e

@@ -5097,6 +5097,32 @@ ActiveRecord::Schema[8.0].define(version: 2026_12_22_094509) do
     t.index ["portal_id"], name: "index_inboxes_on_portal_id"
   end
 
+  create_table "instagram_portas", force: :cascade do |t|
+    t.bigint "account_id", null: false
+    t.bigint "inbox_id", null: false
+    t.string "tipo", null: false
+    t.boolean "ligada", default: false, null: false
+    t.text "mensagem"
+    t.string "codigo"
+    t.string "arroba"
+    t.string "ad_id"
+    t.jsonb "perguntas", default: [], null: false
+    t.jsonb "sugestao", default: [], null: false
+    t.jsonb "antes"
+    t.string "estado", default: "rascunho", null: false
+    t.string "erro_codigo"
+    t.integer "tentativas", default: 0, null: false
+    t.datetime "publicada_em"
+    t.integer "chegadas_count", default: 0, null: false
+    t.datetime "created_at", null: false
+    t.datetime "updated_at", null: false
+    t.index ["account_id", "ad_id"], name: "idx_instagram_portas_do_anuncio", unique: true, where: "(ad_id IS NOT NULL)"
+    t.index ["account_id"], name: "index_instagram_portas_on_account_id"
+    t.index ["codigo"], name: "index_instagram_portas_on_codigo", unique: true
+    t.index ["inbox_id", "tipo"], name: "idx_instagram_portas_da_caixa", unique: true, where: "(ad_id IS NULL)"
+    t.index ["inbox_id"], name: "index_instagram_portas_on_inbox_id"
+  end
+
   create_table "installation_configs", force: :cascade do |t|
     t.string "name", null: false
     t.jsonb "serialized_value", default: {}, null: false
@@ -6369,6 +6395,8 @@ ActiveRecord::Schema[8.0].define(version: 2026_12_22_094509) do
   add_foreign_key "horarios_de_resposta", "contacts", on_delete: :cascade
   add_foreign_key "idempotency_keys", "accounts"
   add_foreign_key "inboxes", "portals"
+  add_foreign_key "instagram_portas", "accounts", on_delete: :cascade
+  add_foreign_key "instagram_portas", "inboxes", on_delete: :cascade
   add_foreign_key "mcp_integration_tokens", "account_users", on_delete: :nullify
   add_foreign_key "mcp_integration_tokens", "accounts"
   add_foreign_key "mcp_integration_tokens", "custom_roles", on_delete: :nullify
