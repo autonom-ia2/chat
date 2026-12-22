@@ -21,10 +21,12 @@ import {
 } from './relacaoDoContato';
 import { deixadaParaDepois, deixarParaDepois } from './agoraNao';
 import { primeiroNomeDoContato } from './primeiroNome';
+import { quandoAIaNaoAtende } from './quandoAIaNaoAtende';
 import { useGravarRelacao } from './useGravarRelacao';
 
 const props = defineProps({
   contactId: { type: [Number, String], default: null },
+  conversa: { type: Object, default: null },
 });
 
 const { t } = useI18n();
@@ -148,17 +150,33 @@ const conferirResposta = async () => {
     // Sem rede: a confirmação fica como está.
   }
 };
+// A pergunta some enquanto é conferida: tocar nela agora passaria por cima da marca que acabou de chegar.
+const conferirPergunta = () => {
+  estado.value = null;
+  lerSePuder();
+};
+// Mudou durante a gravação: confere quando ela termina.
+let mudouAoSalvar = false;
 const conferir = () => {
-  if (salvando.value || !estado.value) return;
-  if (perguntando.value) perguntar();
-  else conferirResposta();
+  if (salvando.value) {
+    mudouAoSalvar = true;
+    return;
+  }
+  if (perguntando.value) conferirPergunta();
+  else if (estado.value) conferirResposta();
 };
 watch(marca, conferir);
+watch(salvando, agora => {
+  if (agora || !mudouAoSalvar) return;
+  mudouAoSalvar = false;
+  conferir();
+});
 const aoMudarFora = ({ contactId, origem }) => {
   if (origem === eu || contactId !== props.contactId) return;
   // Também com a primeira leitura a caminho: a resposta dela já nasceu velha.
   if (estado.value && !perguntando.value) fechar();
-  else if (!salvando.value) lerSePuder();
+  else if (salvando.value) mudouAoSalvar = true;
+  else conferirPergunta();
 };
 emitter.on(RELACAO_MUDOU, aoMudarFora);
 onBeforeUnmount(() => emitter.off(RELACAO_MUDOU, aoMudarFora));
@@ -172,12 +190,17 @@ const titulo = computed(() => {
     ? t('PESSOA_PROXIMA.PRONTO.SIM.TITULO', { nome: nome.value })
     : t('PESSOA_PROXIMA.PRONTO.NAO.TITULO', { nome: nome.value });
 });
+// Com a conversa na mão de uma pessoa, ou esperando a equipe, a confirmação não promete uma resposta da IA.
+const semIa = computed(() =>
+  quandoAIaNaoAtende(props.conversa, usuario.value?.id)
+);
 const apoio = computed(() => {
   if (perguntando.value) return t('PESSOA_PROXIMA.PERGUNTA.APOIO');
-  if (estado.value === ESTADO.NAO) return t('PESSOA_PROXIMA.PRONTO.NAO.APOIO');
-  return falhou.value
-    ? t('PESSOA_PROXIMA.PRONTO.SIM.AINDA', { nome: nome.value })
-    : t('PESSOA_PROXIMA.PRONTO.SIM.APOIO');
+  if (estado.value === ESTADO.NAO)
+    return semIa.value ? '' : t('PESSOA_PROXIMA.PRONTO.NAO.APOIO');
+  if (falhou.value)
+    return t('PESSOA_PROXIMA.PRONTO.SIM.AINDA', { nome: nome.value });
+  return semIa.value ? t(...semIa.value) : t('PESSOA_PROXIMA.PRONTO.SIM.APOIO');
 });
 const respostas = computed(() => [
   {
@@ -231,7 +254,13 @@ const respostas = computed(() => [
       >
         {{ titulo }}
       </p>
-      <p class="m-0 text-pretty leading-5 text-n-slate-11">{{ apoio }}</p>
+      <p
+        v-if="apoio"
+        class="m-0 text-pretty leading-5 text-n-slate-11"
+        data-apoio
+      >
+        {{ apoio }}
+      </p>
     </div>
     <Button
       v-if="!perguntando"

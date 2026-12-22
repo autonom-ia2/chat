@@ -3,6 +3,7 @@ import { createI18n } from 'vue-i18n';
 import CrmContatoRelacaoAPI from 'dashboard/api/crmContatoRelacao';
 import { criarStore } from 'dashboard/components-next/painel-do-contato/specs/apoio';
 import textos from 'dashboard/i18n/locale/pt_BR/pessoaProxima.json';
+import textosDoPainel from 'dashboard/i18n/locale/pt_BR/painelDoContato.json';
 import { emitter } from 'shared/helpers/mitt';
 import PerguntaDaPessoaProxima from '../PerguntaDaPessoaProxima.vue';
 import { RELACAO_MUDOU } from '../relacaoDoContato';
@@ -14,7 +15,7 @@ vi.mock('dashboard/api/crmContatoRelacao', () => ({
 
 let contactId = 100;
 let loja;
-const montar = (papel = 'administrator') => {
+const montar = (papel = 'administrator', conversa = null) => {
   // Um contato por teste: o "Agora não" vale enquanto a página está aberta.
   contactId += 1;
   loja = criarStore(
@@ -36,14 +37,14 @@ const montar = (papel = 'administrator') => {
   });
   return mount(PerguntaDaPessoaProxima, {
     attachTo: document.body,
-    props: { contactId },
+    props: { contactId, conversa },
     global: {
       plugins: [
         loja.store,
         createI18n({
           legacy: false,
           locale: 'pt_BR',
-          messages: { pt_BR: textos },
+          messages: { pt_BR: { ...textos, ...textosDoPainel } },
         }),
       ],
     },
@@ -390,5 +391,108 @@ describe('PerguntaDaPessoaProxima', () => {
     await flushPromises();
 
     expect(faixa(w).exists()).toBe(false);
+  });
+
+  it('outra pessoa marcou: a pergunta some até o servidor confirmar que ainda vale', async () => {
+    perguntar(true);
+    const w = montar();
+    await flushPromises();
+    let responder;
+    CrmContatoRelacaoAPI.show.mockReturnValueOnce(
+      new Promise(resolve => {
+        responder = resolve;
+      })
+    );
+    const ana = { id: contactId, name: 'Ana', relacao: 'interessado' };
+    loja.dados.contatos = { [contactId]: { ...ana, relacao_marcada_em: 5 } };
+    await flushPromises();
+    expect(faixa(w).exists()).toBe(false);
+    responder({ data: { perguntar: true } });
+    await flushPromises();
+    expect(faixa(w).attributes('data-estado')).toBe('pergunta');
+  });
+
+  it('outra pessoa marcou durante a minha gravação: vale a marca dela', async () => {
+    perguntar(true);
+    const w = montar();
+    await flushPromises();
+    let gravei;
+    CrmContatoRelacaoAPI.update.mockReturnValueOnce(
+      new Promise(resolve => {
+        gravei = resolve;
+      })
+    );
+    await tocar(w, SIM);
+    const dela = {
+      id: contactId,
+      name: 'Ana',
+      relacao: 'parceiro',
+      relacao_marcada_em: 5,
+    };
+    loja.dados.contatos = { [contactId]: dela };
+    await flushPromises();
+    gravei({ data: { relacao: 'proxima' } });
+    await flushPromises();
+
+    expect(faixa(w).exists()).toBe(false);
+    expect(loja.dados.contatos[contactId]).toEqual(dela);
+  });
+
+  describe('a confirmação não promete resposta da IA que não vem', () => {
+    const com = (assignee, tipo = 'User', atributos = {}) => ({
+      meta: { assignee, assignee_type: tipo },
+      additional_attributes: atributos,
+    });
+    const IA = { id: 3, name: 'Clara' };
+    const COM_IA = com(IA, 'AgentBot');
+    const COM_VOCE = com({ id: 7, name: 'Bia' });
+    const COM_MARINA = com({ id: 8, name: 'Marina' });
+    const ESPERANDO = com(IA, 'AgentBot', {
+      bot_handoff_waiting_since: '2026-12-22T12:00:00Z',
+    });
+    const FRASE = {
+      ia: 'Conversa pessoal fica com você. Se for sobre a empresa, a IA responde.',
+      voce: 'Enquanto a conversa estiver com você, a IA não responde. Para ela voltar, passe a conversa para a IA.',
+      marina: 'Enquanto a conversa estiver com Marina, a IA não responde.',
+      espera: 'Até alguém da equipe assumir, a IA só responde sobre a empresa.',
+    };
+    const apoio = w => w.find('[data-apoio]');
+    const responder = async (conversa, seletor, relacao) => {
+      perguntar(true);
+      const w = montar('administrator', conversa);
+      await flushPromises();
+      gravou(relacao);
+      await tocar(w, seletor);
+      return w;
+    };
+
+    it.each([
+      ['com a IA', COM_IA, FRASE.ia],
+      ['com você', COM_VOCE, FRASE.voce],
+      ['com outra pessoa', COM_MARINA, FRASE.marina],
+      ['esperando a equipe', ESPERANDO, FRASE.espera],
+    ])('Sim, %s', async (_c, conversa, frase) => {
+      const w = await responder(conversa, SIM, 'proxima');
+      expect(apoio(w).text()).toBe(frase);
+    });
+
+    it.each([
+      ['com a IA', COM_IA, true],
+      ['com você', COM_VOCE, false],
+      ['com outra pessoa', COM_MARINA, false],
+      ['esperando a equipe', ESPERANDO, false],
+    ])('Não, %s', async (_c, conversa, diz) => {
+      const w = await responder(conversa, NAO, 'interessado');
+      expect(faixa(w).text()).toContain('Pronto. Nada muda com Ana.');
+      expect(apoio(w).exists()).toBe(diz);
+    });
+
+    it('a conversa mudou de mão com a faixa aberta: o texto acompanha', async () => {
+      const w = await responder(COM_IA, SIM, 'proxima');
+      await w.setProps({ conversa: COM_MARINA });
+      expect(apoio(w).text()).toBe(FRASE.marina);
+      await w.setProps({ conversa: ESPERANDO });
+      expect(apoio(w).text()).toBe(FRASE.espera);
+    });
   });
 });

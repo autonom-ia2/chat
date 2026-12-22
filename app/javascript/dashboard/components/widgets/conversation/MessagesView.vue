@@ -992,6 +992,7 @@ export default {
         v-if="proximaLigada && isAnInstagramChannel && canOperate"
         :key="currentChat.id"
         :contact-id="currentChat.meta?.sender?.id"
+        :conversa="currentChat"
       />
       <Banner
         v-if="isInstagramRestrictionBannerVisible"

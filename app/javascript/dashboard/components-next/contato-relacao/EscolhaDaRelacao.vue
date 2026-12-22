@@ -29,11 +29,6 @@ import {
   idiomaDoPainel,
 } from 'dashboard/components-next/conversa-canal/dataDaConversa';
 import {
-  QUEM_ESTA,
-  esperandoAEquipe,
-  quemEstaComAConversa,
-} from 'dashboard/components-next/conversa-canal/atribuir/quemEstaComAConversa';
-import {
   RELACAO,
   RELACAO_MUDOU,
   chaveDoTexto,
@@ -42,6 +37,7 @@ import {
   marcaDoContato,
   relacoesDaConta,
 } from './relacaoDoContato';
+import { quandoAIaNaoAtende } from './quandoAIaNaoAtende';
 import { useGravarRelacao } from './useGravarRelacao';
 import { useProximaLigada } from './useProximaLigada';
 
@@ -108,15 +104,8 @@ const fuiEu = computed(
   () => Boolean(marcadaPor.value) && marcadaPor.value.id === eu.value?.id
 );
 const efeitoDaProxima = () => {
-  const quem = quemEstaComAConversa(props.conversa, eu.value?.id);
-  if (quem === QUEM_ESTA.MINHA)
-    return t('PAINEL_DO_CONTATO.RELACAO.PROXIMA.EFEITO.COM_VOCE');
-  if (quem === QUEM_ESTA.COLEGA)
-    return t('PAINEL_DO_CONTATO.RELACAO.PROXIMA.EFEITO.COM_COLEGA', {
-      quem: props.conversa.meta.assignee.name,
-    });
-  if (esperandoAEquipe(props.conversa))
-    return t('PAINEL_DO_CONTATO.RELACAO.PROXIMA.EFEITO.ESPERA');
+  const semIa = quandoAIaNaoAtende(props.conversa, eu.value?.id);
+  if (semIa) return t(...semIa);
   if (!marcadaPor.value)
     return t('PAINEL_DO_CONTATO.RELACAO.PROXIMA.EFEITO.SAIU');
   if (fuiEu.value) return t('PAINEL_DO_CONTATO.RELACAO.PROXIMA.EFEITO.VOCE');

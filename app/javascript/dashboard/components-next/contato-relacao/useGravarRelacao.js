@@ -11,10 +11,13 @@ export function useGravarRelacao(origem) {
   const proximaLigada = useProximaLigada();
 
   return async (contactId, relacao, opcoes) => {
+    const lerContato = () => store.getters['contacts/getContact'](contactId);
+    const antes = lerContato()?.relacao_marcada_em;
     const resposta = await gravar(contactId, relacao, opcoes);
     if (!proximaLigada.value) return resposta;
-    const contato = store.getters['contacts/getContact'](contactId);
-    if (contato?.id) {
+    const contato = lerContato();
+    // O evento ao vivo chegou antes da resposta: o contato já traz a marca mais nova, que pode ser de outra pessoa.
+    if (contato?.id && contato.relacao_marcada_em === antes) {
       store.dispatch('contacts/updateContact', {
         ...contato,
         relacao: resposta.relacao,
