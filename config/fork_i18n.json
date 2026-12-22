@@ -188,6 +188,9 @@
     },
     {
       "file": "conectarMeta.json"
+    },
+    {
+      "file": "instagramPortas.json"
     }
   ],
   "pacotes": {

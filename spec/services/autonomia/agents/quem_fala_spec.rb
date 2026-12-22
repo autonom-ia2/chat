@@ -1,0 +1,77 @@
+require 'rails_helper'
+
+# #4009: a regra de conduta com quem é próximo do dono ou já é cliente.
+RSpec.describe Autonomia::Agents::QuemFala do
+  let(:account) { create(:account) }
+  let(:inbox) { create(:inbox, account: account) }
+  let(:contact) { create(:contact, account: account) }
+
+  before { account.enable_features!('contato_relacao', 'agente_sabe_quem_fala') }
+
+  def quem(agent: nil)
+    described_class.new(contact.reload, inbox: inbox, agent: agent)
+  end
+
+  def ganho(titulo)
+    pipeline, stage = create_crm_pipeline(account: account, user: create(:user, account: account), name: "Funil #{titulo}")
+    account.crm_cards.create!(pipeline: pipeline, stage: stage, contact: contact, title: titulo).update!(status: :won)
+  end
+
+  it 'desconhecido, contato nenhum ou flag desligada: sem regra', :aggregate_failures do
+    expect(quem).to have_attributes(proxima?: false, regra: nil, regra_no_comentario: nil, marcou: nil)
+    expect(described_class.new(nil, inbox: inbox)).to have_attributes(proxima?: false, regra: nil, regra_no_comentario: nil, marcou: nil)
+
+    contact.update!(relacao: :proxima, contact_type: :customer)
+    account.disable_features!('agente_sabe_quem_fala')
+    expect(described_class.new(Contact.find(contact.id), inbox: inbox)).to have_attributes(proxima?: false, regra: nil, regra_no_comentario: nil)
+  end
+
+  it 'pessoa próxima vence cliente', :aggregate_failures do
+    contact.update!(relacao: :proxima, contact_type: :customer)
+
+    expect(quem).to have_attributes(proxima?: true, regra: described_class::PROXIMA, regra_no_comentario: described_class::PROXIMA_NO_COMENTARIO)
+  end
+
+  it 'cliente: diz desde quando e o que comprou, como dado', :aggregate_failures do
+    contact.update!(contact_type: :customer, customer_since: Time.zone.local(2026, 3, 5))
+    ganho('Jaqueta "azul"')
+
+    expect(quem.regra).to include('já é cliente desde 03/2026', '["Jaqueta \"azul\""]', 'a não ser que ela peça')
+    expect(quem.regra_no_comentario).to eq(described_class::CLIENTE_NO_COMENTARIO)
+    expect(quem.regra_no_comentario).not_to include('Jaqueta')
+  end
+
+  it 'na cotação da Lia, a regra do cliente não entra; a de pessoa próxima, sim' do
+    lia = Autonomia::Agents::Agent.new(account: account, agent_type: 'insurance_quote')
+    contact.update!(contact_type: :customer)
+    expect(quem(agent: lia).regra).to be_nil
+
+    contact.update!(relacao: :proxima)
+    expect(quem(agent: lia).regra).to eq(described_class::PROXIMA)
+  end
+
+  it 'com a pergunta ao dono em aberto, atende sem oferecer' do
+    allow(Crm::Relacao::Pergunta).to receive(:new).and_return(instance_double(Crm::Relacao::Pergunta, em_aberto?: true))
+
+    expect(quem.regra).to eq(described_class::SEM_OFERTA)
+  end
+
+  it 'com a flag desligada, o comentário nem procura o contato', :aggregate_failures do
+    account.disable_features!('agente_sabe_quem_fala')
+    allow(Contacts::Ficha).to receive(:contato_da_caixa).and_call_original
+
+    quem = described_class.no_comentario(Crm::MetaAds::ComentariosIa::Comentario.new(from_id: '178900'), inbox)
+
+    expect(quem).to have_attributes(proxima?: false, regra_no_comentario: nil)
+    expect(Contacts::Ficha).not_to have_received(:contato_da_caixa)
+  end
+
+  it 'no comentário, acha a pessoa pelo id na caixa, e só nela' do
+    contact.update!(relacao: :proxima)
+    create(:contact_inbox, contact: contact, inbox: inbox, source_id: '178900')
+    comentario = Crm::MetaAds::ComentariosIa::Comentario.new(from_id: '178900')
+
+    expect(described_class.no_comentario(comentario, inbox)).to be_proxima
+    expect(described_class.no_comentario(comentario, create(:inbox, account: account))).not_to be_proxima
+  end
+end

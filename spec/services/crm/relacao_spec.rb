@@ -48,6 +48,48 @@ RSpec.describe Crm::Relacao do
       expect(described_class.cards_do_funil(account)).to contain_exactly(do_interessado, sem_contato)
     end
 
+    # #4009: a venda ao amigo é venda; o que não existe é o card que nasce sozinho.
+    it 'pessoa próxima não vira card sozinha, mas o card criado à mão para ela conta nos Números' do
+      account.enable_features!('agente_sabe_quem_fala')
+      proxima = create(:contact, account: account, relacao: :proxima)
+      a_mao = card(proxima)
+
+      expect(described_class.fora_do_funil?(proxima)).to be(true)
+      expect(described_class.cards_do_funil(account)).to contain_exactly(a_mao)
+    end
+
+    it 'com a flag dela desligada, quem foi marcado próxima volta a valer como interessado, sem perder a marca', :aggregate_failures do
+      proxima = create(:contact, account: account, relacao: :proxima)
+
+      expect(described_class.que_vale(proxima)).to eq('interessado')
+      expect(described_class.fora_do_funil?(proxima)).to be(false)
+      expect(proxima.reload).to be_relacao_proxima
+    end
+
+    it 'duas pessoas marcam a partir da mesma tela: vale a última, com a relação e o nome dela', :aggregate_failures do
+      account.enable_features!('agente_sabe_quem_fala')
+      ana, bruno = create_list(:user, 2, account: account, role: :administrator)
+      contato = create(:contact, account: account)
+      tela_da_ana, tela_do_bruno = Array.new(2) { Contact.find(contato.id) }
+
+      [[tela_da_ana, ana, 'proxima'], [tela_do_bruno, bruno, 'interessado']].each do |tela, quem, relacao|
+        Crm::Relacao::Marcar.new(contact: tela, user: quem, account_user: quem.account_users.find_by(account: account), relacao: relacao).perform
+      end
+
+      expect(contato.reload).to have_attributes(relacao: 'interessado', relacao_marcada_por_id: bruno.id)
+    end
+
+    it 'só aceita pessoa próxima com a flag dela, que depende da contato_relacao', :aggregate_failures do
+      expect(described_class.aceita?(account, 'proxima')).to be(false)
+      expect(described_class.aceita?(account, 'parceiro')).to be(true)
+
+      account.enable_features!('agente_sabe_quem_fala')
+      expect(described_class.aceita?(account, 'proxima')).to be(true)
+
+      account.disable_features!('contato_relacao')
+      expect(described_class.proxima_ligada?(account)).to be(false)
+    end
+
     # O Crm::Card já recusa contato de outra conta; a conta no NOT EXISTS segura dado antigo que escapou disso.
     it 'não mistura contas: só o contato desta conta tira card dos Números desta' do
       outra = create(:account)

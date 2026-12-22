@@ -114,6 +114,17 @@ RSpec.describe Instagram::Porta do
     end
   end
 
+  # O limite de 80 é nosso: a que já estava no Instagram passa, para o dono poder ficar com a dele (#4012, PR 2).
+  it 'aceita maior a pergunta que já estava no Instagram', :aggregate_failures do
+    grupo = ->(texto) { [{ 'locale' => 'default', 'call_to_actions' => [{ 'question' => texto, 'payload' => 'x' }] }] }
+    salva = create(:instagram_porta, account: account, inbox: inbox, antes: grupo.call('a' * 90))
+
+    expect(salva.update(perguntas: ['b' * 90])).to be(false)
+    # Trocar os conjuntos de lugar no mesmo salvamento também vale.
+    expect(salva.update(perguntas: ['a' * 90], antes: grupo.call('c'))).to be(true)
+    expect(salva.update(perguntas: ['a' * 90, 'b'])).to be(true)
+  end
+
   it 'só vale para uma caixa do Instagram da mesma conta', :aggregate_failures do
     expect(porta(inbox: create(:inbox, account: account))).not_to be_valid
     expect(porta(inbox: create(:channel_instagram).inbox)).not_to be_valid

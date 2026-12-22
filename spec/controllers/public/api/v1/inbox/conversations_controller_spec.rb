@@ -64,6 +64,28 @@ RSpec.describe 'Public Inbox Contact Conversations API', type: :request do
     end
   end
 
+  # #4009
+  it 'a resposta pública não traz a relação, e o resto do contato segue igual', :aggregate_failures do
+    contact.account.enable_features!('contato_relacao', 'agente_sabe_quem_fala')
+    contact.update!(relacao: :proxima, relacao_marcada_em: Time.current, relacao_marcada_por_id: create(:user, account: contact.account).id)
+    conversation = create(:conversation, contact_inbox: contact_inbox, contact: contact)
+    create(:message, account: conversation.account, inbox: conversation.inbox, conversation: conversation, sender: contact)
+    base = "/public/api/v1/inboxes/#{api_channel.identifier}/contacts/#{contact_inbox.source_id}/conversations"
+    esperado = contact.reload.as_json.except('relacao', 'relacao_marcada_em', 'relacao_marcada_por_id')
+
+    get base
+    lista = response.parsed_body.sole
+    get "#{base}/#{conversation.display_id}"
+
+    [lista, response.parsed_body].each do |resposta|
+      expect(resposta['contact']).to eq(esperado)
+      # A caixa também manda mensagens automáticas, sem remetente.
+      remetentes = resposta['messages'].filter_map { |mensagem| mensagem['sender'] }
+      expect(remetentes.pluck('id')).to eq([contact.id])
+      expect(remetentes.flat_map(&:keys) & %w[relacao relacao_marcada_em relacao_marcada_por_id]).to be_empty
+    end
+  end
+
   describe 'POST /public/api/v1/inboxes/{identifier}/contact/{source_id}/conversations/{conversation_id}/toggle_status' do
     it 'resolves the conversation' do
       conversation = create(:conversation, contact_inbox: contact_inbox)

@@ -12,8 +12,9 @@
 #   3. Desiste se o cliente escreveu depois da passagem (o turno normal da mensagem responde, com o contexto da
 #      passagem) ou se uma pessoa voltou a escrever ao cliente depois dela (atendente responde, não assume). As duas
 #      conferidas antes da IA e de novo na hora de postar.
-#   4. Não devolve a conversa a humanos: nem pela porta de engajamento (fora do público ou do horário, só cala) nem
-#      pelo pedido de passar a humanos do modelo. A conversa acabou de ser entregue a este agente, sem mensagem nova
+#   4. Não devolve a conversa a humanos: nem pela porta de engajamento (fora do público ou do horário, só cala), nem
+#      porque a última mensagem é pessoal, de quem é próximo do dono (#4009, só cala), nem pelo pedido de passar a
+#      humanos do modelo. A conversa acabou de ser entregue a este agente, sem mensagem nova
 #      do cliente.
 #   5. Entrega numa mensagem (o caminho clássico): a humanizada e a de voz dependem de uma mensagem de origem.
 #   6. Turno que falha (IA fora, resposta vazia, exceção) solta a posse da última mensagem do cliente que tomou, para o
@@ -120,6 +121,11 @@ class Autonomia::Agents::Operate::ResponderAPassagem < Autonomia::Agents::Operat
   def skip_for_humans(reason)
     registrar_silencio('fora_do_engajamento')
     Result.skipped(reason)
+  end
+
+  # #4009 (ComPessoaProxima): quem passou a conversa sabe o que ela tem; devolvê-la faria um vai e volta.
+  def passar_a_quem_marcou
+    registrar_silencio('pessoa_proxima')
   end
 
   def handoff_if_signaled(_result)

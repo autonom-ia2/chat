@@ -20,8 +20,9 @@ class Crm::MetaAds::ComentariosIa::PrivadoDoDono
   # Quanto a IA tem para decidir um comentário que leu (a mesma espera do Painel, ESPERA_DA_IA): antes disso, sem nenhum
   # desfecho gravado, ela ainda pode estar trabalhando nele.
   ESPERA_DO_MOTOR = Crm::MetaAds::ComentariosIa::Painel::ESPERA_DA_IA
-  # As linhas que não são desfecho do motor: a leitura e a marca do pedido do dono.
-  SEM_DESFECHO = [Crm::MetaAds::ComentariosIa::Registro::LIDO, Crm::MetaAds::ComentariosIa::Registro::TENTOU_O_DONO].freeze
+  # As linhas que não são desfecho do motor: a leitura, o assunto da pessoa próxima e a marca do pedido do dono.
+  SEM_DESFECHO = [Crm::MetaAds::ComentariosIa::Registro::LIDO, Crm::MetaAds::ComentariosIa::Registro::ASSUNTO,
+                  Crm::MetaAds::ComentariosIa::Registro::TENTOU_O_DONO].freeze
 
   # `fonte`: a tela do cuidado (Painel), que diz por qual caixa o Facebook manda. `inbox`: o job, que já tem a caixa do comentário.
   def initialize(account:, cuidado:, fonte: nil, inbox: nil)

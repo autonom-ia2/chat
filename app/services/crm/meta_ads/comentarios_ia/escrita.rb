@@ -52,8 +52,10 @@ class Crm::MetaAds::ComentariosIa::Escrita
   # inbox: a caixa em que o comentário chegou. legenda: o texto do post, lido na Meta. foto: o que a foto do post mostra
   # (Foto#texto_para_ia). ensaio (#3306): { agente:, material: } do agente que ainda não foi criado (Ensaio): ele escreve no
   # lugar do da Porta, e o texto do arquivo do dono vai na regra do turno, porque a base ainda não existe.
-  def initialize(care:, inbox:, legenda: nil, foto: nil, ensaio: nil)
+  # quem (#4009): quem comentou (Autonomia::Agents::QuemFala); a regra de como tratar a pessoa vai com o que o dono disse.
+  def initialize(care:, inbox:, legenda: nil, foto: nil, ensaio: nil, quem: nil) # rubocop:disable Metrics/ParameterLists -- o que o agente lê
     @care = care
+    @quem = quem
     @inbox = inbox
     @ensaio = ensaio
     @legenda = legenda.to_s.strip.presence
@@ -207,7 +209,7 @@ class Crm::MetaAds::ComentariosIa::Escrita
   # O que o dono escreveu na tela: a ficha, a nota, o tom, o assunto em que a IA não toca e, no privado, a mensagem. Texto
   # do dono, nunca do comentário.
   def do_dono(formato)
-    partes = [ficha, nota, (mensagem if formato == FORMATO::PRIVADO), tom, proibido, material_do_ensaio].compact
+    partes = [ficha, nota, (mensagem if formato == FORMATO::PRIVADO), tom, proibido, material_do_ensaio, @quem&.regra_no_comentario].compact
     return if partes.empty?
 
     "O QUE O DONO DO POST DISSE (vale como orientação dele): #{partes.join(' ')}"

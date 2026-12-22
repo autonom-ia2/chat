@@ -9,6 +9,8 @@
 #   dono confere;
 # - passaram os 7 dias: a Meta não aceita mais, e o dono vê o porquê (`private_reply_expired`);
 # - quem pediu o material numa resposta (#4039) e saiu da fila sem receber não aparece no "Esperando você": a conversa dela abre;
+# - quem comentou é próximo do dono (#4009) e o comentário é, ou virou, pessoal: fica com o dono, menos quando foi ele que pediu. O recado
+#   não abre a conversa do pedido, nem se a pessoa tinha pedido antes;
 # - cuidado pausado ou chave desligada: espera o cuidado voltar. Meta ou IA fora do ar: a fila chama de novo daqui a pouco.
 class Crm::MetaAds::ComentariosIa::CuidarDaEspera < Crm::MetaAds::ComentariosIa::Cuidar
   include Crm::MetaAds::ComentariosIa::PedidoDoDono
@@ -62,7 +64,8 @@ class Crm::MetaAds::ComentariosIa::CuidarDaEspera < Crm::MetaAds::ComentariosIa:
     return :limite if Crm::MetaAds::ComentariosIa::EsperaDoLimite.fechada?(@comentario.inbox_id)
     return :depois if rede.nil?
     return sem_mandar unless ler_o_comentario && !da_conta?
-    return sem_o_privado unless manda_no_privado? && rede.privado_disponivel?
+    return recado_fica_com_o_dono if recado_pessoal?
+    return sem_o_privado unless manda_no_privado?
 
     privado(@lugar.decisao)
     desfecho
@@ -88,7 +91,7 @@ class Crm::MetaAds::ComentariosIa::CuidarDaEspera < Crm::MetaAds::ComentariosIa:
 
   # A mesma régua do envio na hora: o que o dono pediu não depende de o cuidado dizer para quem mandar (PrivadoDoDono).
   def manda_no_privado?
-    @lugar.de_novo ? care.no_privado? : care.privado?
+    (@lugar.de_novo ? care.no_privado? : care.privado?) && rede.privado_disponivel?
   end
 
   # O pedido do dono sai mesmo que a IA não saiba escrever, como no envio na hora (PedidoDoDono). Com a IA fora do ar, a pessoa
@@ -128,6 +131,19 @@ class Crm::MetaAds::ComentariosIa::CuidarDaEspera < Crm::MetaAds::ComentariosIa:
     esquecer_a_espera if @lugar.de_novo
   end
 
+  def recado_pessoal?
+    !@lugar.de_novo && conversa_pessoal?
+  end
+
+  # #4009: a pessoa editou o comentário, ou foi marcada como próxima, enquanto esperava. Os mesmos registros do envio na hora. O pedido que
+  # veio com o lugar na fila (#4039) deixa de valer: a conversa não abre dizendo que ela pediu o material.
+  def recado_fica_com_o_dono
+    @pedido = nil
+    decisao = decisao_da_conversa_pessoal
+    decisao ? executar(decisao) : nao_cuidou('sem_certeza')
+    sem_mandar
+  end
+
   # O dono desligou o privado enquanto a pessoa esperava: ela volta para ele, com esse motivo. A rede que deixou de liberar o privado não é
   # escolha dele: fica o motivo de sempre.
   def sem_o_privado
@@ -136,11 +152,17 @@ class Crm::MetaAds::ComentariosIa::CuidarDaEspera < Crm::MetaAds::ComentariosIa:
     sem_mandar
   end
 
-  # Sem conseguir ler o que a pessoa escreveu (apagado, login vencido), fica só o motivo.
+  # Sem conseguir ler o que a pessoa escreveu (apagado, login vencido), ou com um recado pessoal, fica só o motivo.
   def venceu
     @registro.gravar!(registrado, Crm::MetaAds::ComentariosIa::Registro::VENCEU_NA_FILA,
-                      conversation: (conversa_do_pedido if pedido_numa_resposta? && leu_o_comentario?))
+                      conversation: (conversa_do_pedido if ainda_e_pedido?))
     sem_mandar
+  end
+
+  def ainda_e_pedido?
+    pedido_numa_resposta? && ler_o_comentario.present? && !recado_pessoal?
+  rescue Crm::MetaAds::ComentariosIa::Rede::Indisponivel
+    false
   end
 
   # A equipe recebe a conversa com o que a pessoa escreveu. Apagado o comentário, ou sem a Meta para ler (o login pode ter vencido, e

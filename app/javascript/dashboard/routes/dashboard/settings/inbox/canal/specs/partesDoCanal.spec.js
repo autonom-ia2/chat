@@ -16,6 +16,23 @@ describe('partesDoCanal', () => {
     ]);
   });
 
+  // #4012: só o Instagram com a flag traz a aba; o cabeçalho da parte tem uma frase própria.
+  it('puts Trazer conversas between who answers and the hours', () => {
+    const partes = partesDoCanal([
+      'collaborators',
+      'business-hours',
+      'trazer-conversas',
+    ]);
+
+    expect(partes.map(({ chave }) => chave)).toEqual([
+      VISAO_GERAL,
+      'quem-atende',
+      'trazer-conversas',
+      'horario',
+    ]);
+    expect(partes[2].frase).toBe('FRASE');
+  });
+
   it('opens the right part from a part name or an old tab key', () => {
     const partes = partesDoCanal(['connection', 'collaborators', 'ligacoes']);
 

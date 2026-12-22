@@ -574,6 +574,20 @@ RSpec.describe Autonomia::Agents::Operate::AoReceberPassagem, :um_turno do
       expect(conversation.reload).to have_attributes(ai_assignee: espelho_area, bot_handoff_waiting?: false)
     end
 
+    it 'a última mensagem é pessoal, de quem é próximo do dono: só cala, sem devolver a quem acabou de passar (#4009)' do
+      account.enable_features!('contato_relacao', 'agente_sabe_quem_fala')
+      conversation.contact.update!(relacao: :proxima, relacao_marcada_por_id: ana.id)
+      cliente_escreve('Bora no churrasco sábado?')
+      ana_passa!
+
+      linhas = linhas_do_log { rodar_turno! }
+
+      expect(respostas).to be_empty
+      expect(silencios(linhas, 'pessoa_proxima').size).to eq(1)
+      expect(conversation.reload).to have_attributes(assignee_id: nil, ai_assignee: espelho_area, bot_handoff_waiting?: false)
+      expect(Autonomia::Agents::AgentEvent.skipped_pessoa_proxima).to be_empty
+    end
+
     it 'o modelo pede passar a humanos: a resposta sai, mas a conversa fica com o agente' do
       ia_grava!(passar_a_humanos: true)
       ana_passa!

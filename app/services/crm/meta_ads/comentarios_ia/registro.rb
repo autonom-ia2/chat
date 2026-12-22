@@ -17,9 +17,10 @@
 # IA não cuidou: a Meta ou a IA fora do ar em todas as tentativas, sem certeza, sem saber quem comentou,
 # ou a Meta não escondeu) e private_reply_already (era o caso do privado, mas a pessoa já tem um deste post). As seis
 # últimas formam o "Esperando você". no_care (#2519): chegou sem cuidado ligado, e a IA não cuidou (Esperando).
+# close_person_topic (#4009): quem comentou é próximo do dono, e a IA disse se o assunto era pessoal ou da empresa.
 #
 # O privado por pessoa em cada post (Crm::MetaAdsCommentPerson) é reservado aqui também, antes da Meta.
-module Crm::MetaAds::ComentariosIa::Registro
+module Crm::MetaAds::ComentariosIa::Registro # rubocop:disable Metrics/ModuleLength -- um lugar só para as ações da IA no comentário
   ACTOR = 'ai'.freeze
   # A marca de envio automático (Autonomia::Agents::Operate::PessoaDaEquipe::MARCAS_DE_ENVIO_AUTOMATICO) na mensagem do
   # privado que a IA mandou, no Instagram e no Messenger: o id da linha `private_reply` dela.
@@ -37,6 +38,8 @@ module Crm::MetaAds::ComentariosIa::Registro
   DESLIGADO_NA_FILA = 'private_turned_off_in_queue'.freeze
   # Chegou sem cuidado ligado (#2519): a IA não cuida, e o comentário fica com o dono. Antes, sumia sem registro.
   SEM_CUIDADO = 'no_care'.freeze
+  # #4009: a resposta do AssuntoPessoal. Não é desfecho: sobrevive à leitura que o job solta para tentar de novo.
+  ASSUNTO = 'close_person_topic'.freeze
   # #3489: o envio que o dono pediu pelo botão terminou (mandou, recusou ou não pôde). A tela lê a hora no Painel (`owner_tried_at`).
   TENTOU_O_DONO = 'owner_private_tried'.freeze
   # O motivo é uma frase curta; o que passar disso é cortado.
@@ -55,6 +58,24 @@ module Crm::MetaAds::ComentariosIa::Registro
     linha(comentario, LIDO).update_all( # rubocop:disable Rails/SkipsModelValidations
       ai_decision: avaliacao.escolha, ai_confidence: avaliacao.certeza, ai_reason: avaliacao.motivo.to_s.first(MOTIVO_MAXIMO).presence
     )
+  end
+
+  # #4009: o assunto do comentário da pessoa próxima, gravado uma vez. Devolve o que ficou gravado. A certeza é cortada, nunca
+  # arredondada para cima: 0,6996 não vira a mínima. `ai_reason` guarda só a impressão digital do texto que a IA leu. Só quem
+  # reservou o comentário (`ai_seen`) chega aqui.
+  def assunto!(comentario, texto, resposta)
+    Crm::MetaAdsCommentAction.record!(account: Account.find(comentario.account_id), network: comentario.network,
+                                      comment_id: comentario.comment_id, action: ASSUNTO, actor: ACTOR, ad_id: comentario.ad_id,
+                                      ai_decision: resposta['assunto'], ai_confidence: resposta['certeza'].floor(3),
+                                      ai_reason: Digest::SHA256.hexdigest(texto.to_s))
+    assunto(comentario, texto)
+  end
+
+  # { 'assunto' =>, 'certeza' => } já gravado, ou nil. O comentário editado depois da pergunta (o Facebook deixa) não tem mais
+  # certeza nenhuma: fica com o dono.
+  def assunto(comentario, texto)
+    decisao, certeza, lido = linha(comentario, ASSUNTO).order(:id).pick(:ai_decision, :ai_confidence, :ai_reason)
+    { 'assunto' => decisao, 'certeza' => lido == Digest::SHA256.hexdigest(texto.to_s) ? certeza.to_f : 0.0 } if decisao
   end
 
   # Quantas respostas públicas a IA já deu na conta: escolhe a frase da vez, para não repetir a mesma em seguida.

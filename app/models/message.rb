@@ -195,7 +195,9 @@ class Message < ApplicationRecord
   end
 
   def merge_sender_attributes(data)
-    data[:sender] = sender.push_event_data if sender && !sender.is_a?(AgentBot)
+    # Sem `relacao` (#4009): em canal de API este evento chega também à sessão do próprio contato. A tela lê a marca do
+    # contato da conversa.
+    data[:sender] = sender.push_event_data.except(:relacao, :relacao_marcada_em) if sender && !sender.is_a?(AgentBot)
     data[:sender] = sender.push_event_data(inbox) if sender.is_a?(AgentBot)
     data
   end

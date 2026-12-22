@@ -87,8 +87,9 @@ class Contact < ApplicationRecord
   include ContactCompanyAssociation
 
   enum :contact_type, { visitor: 0, lead: 1, customer: 2 }
-  # Este contato é (#2084/#2085). Fora do funil (parceiro, não é negócio): Crm::Relacao.
-  enum :relacao, { interessado: 0, parceiro: 1, nao_e_negocio: 2 }, prefix: true
+  # Este contato é (#2084/#2085). O que cada uma muda no funil: Crm::Relacao. A pessoa próxima (#4009) só é marcada com a
+  # flag `agente_sabe_quem_fala`; quem marcou e quando ficam em relacao_marcada_por_id e relacao_marcada_em.
+  enum :relacao, { interessado: 0, parceiro: 1, nao_e_negocio: 2, proxima: 3 }, prefix: true
 
   scope :order_on_last_activity_at, lambda { |direction|
     order(
@@ -174,7 +175,8 @@ class Contact < ApplicationRecord
       type: 'contact'
     }
     data[:company_id] = company_id if account.feature_enabled?('companies')
-    data
+    # O "quando" vai junto: a resposta "Não" não muda a relação, e é por ele que a tela aberta sabe que alguém respondeu.
+    Crm::Relacao.proxima_ligada?(account) ? data.merge(relacao: relacao, relacao_marcada_em: relacao_marcada_em&.to_i) : data
   end
 
   # The widget learns which details the contact has, not their values

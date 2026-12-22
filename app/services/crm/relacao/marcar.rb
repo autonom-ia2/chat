@@ -6,7 +6,11 @@
 # Os cards que contam são os mesmos da pergunta "Arquivar?" (`arquivaveis`): abertos, que a pessoa vê e que a regra
 # deixa arquivar (Crm::CardPolicy#destroy?). Card escondido dela não entra em conta nenhuma, nem no que ficou aberto.
 #
-#   Crm::Relacao::Marcar.new(contact:, user:, account_user:, relacao:, arquivar_cards:).perform
+# Guarda quando e quem marcou (#4009), também em "Interessado": é uma resposta, e a tela não pergunta de novo. `desfazer`
+# volta ao contato que ninguém marcou, e a pergunta pode aparecer outra vez. Só desfaz a marca da própria pessoa: se outra
+# marcou nesse meio-tempo, nada muda.
+#
+#   Crm::Relacao::Marcar.new(contact:, user:, account_user:, relacao:, arquivar_cards:, desfazer:).perform
 #   -> { relacao:, cards_arquivados:, cards_nao_arquivados: }
 class Crm::Relacao::Marcar
   def self.arquivaveis(contact:, user:, account_user:)
@@ -16,18 +20,22 @@ class Crm::Relacao::Marcar
     visiveis.order(:id).select { |card| Pundit.policy!(contexto, card).destroy? }
   end
 
-  def initialize(contact:, user:, account_user:, relacao:, arquivar_cards: false)
+  def initialize(contact:, user:, account_user:, relacao:, arquivar_cards: false, desfazer: false) # rubocop:disable Metrics/ParameterLists -- o pedido da tela
     @contact = contact
     @user = user
     @account_user = account_user
+    @desfazer = desfazer
     @relacao = relacao.to_s
     @arquivar_cards = arquivar_cards
   end
 
   def perform
+    return desfazer if @desfazer
+
     conversas = []
-    ActiveRecord::Base.transaction do
-      @contact.update!(relacao: @relacao)
+    # Travado e relido: sem isso, quem confirma "Interessado" numa tela velha poria o nome dele na marca que outra pessoa acabou de pôr.
+    @contact.with_lock do
+      @contact.update!(relacao: @relacao, **marcacao)
       conversas = expirar_sugestoes if fora?
     end
     conversas.each { |conversa| Crm::Subjects::Notifier.notify(conversa) }
@@ -36,6 +44,20 @@ class Crm::Relacao::Marcar
   end
 
   private
+
+  # A conferência e a gravação com o contato travado: a marca que outra pessoa pôs um instante antes não se perde.
+  def desfazer
+    @contact.with_lock do
+      if @user.present? && @contact.relacao_marcada_por_id == @user.id
+        @contact.update!(relacao: :interessado, relacao_marcada_em: nil, relacao_marcada_por_id: nil)
+      end
+    end
+    { relacao: Crm::Relacao.que_vale(@contact), cards_arquivados: 0, cards_nao_arquivados: 0 }
+  end
+
+  def marcacao
+    { relacao_marcada_em: Time.current, relacao_marcada_por_id: @user&.id }
+  end
 
   def fora?
     !@contact.relacao_interessado?

@@ -4547,10 +4547,10 @@
     "PASSAR_PARA": {
       "BOTAO": "Pass to…",
       "TITULO": "Pass the conversation to…",
-      "DESCRICAO": "Whoever you choose takes over the conversation.",
+      "DESCRICAO": "Tap who will take over the conversation.",
       "CARREGANDO": "Loading who can receive…",
-      "PESSOAS": "People in this inbox",
-      "AGENTES": "AI agents in this inbox",
+      "PESSOAS": "People on the team",
+      "AGENTES": "AI agents",
       "SELO_EXTERNO": "External agent",
       "VOCE": "{nome} (you)",
       "COM_A_CONVERSA": "Has the conversation",
@@ -4560,7 +4560,6 @@
       "CONFIRMA": "{nome} takes over the conversation.",
       "CANCELAR": "Cancel",
       "PASSAR_PARA": "Pass to {nome}",
-      "ESCOLHA": "Choose who receives",
       "PRONTO": "Done: {nome} has the conversation.",
       "COM_IA": "With {nome} · AI agent",
       "RECUSA": {
@@ -4581,7 +4580,8 @@
       "DEVOLVER_DESC": "{nome} passed the conversation to {agente}.",
       "CONFIRMA_DEVOLVE": "{nome} takes the conversation back and {agente} leaves it.",
       "CONFIRMA_NO_LUGAR": "{nome} takes over the conversation from {agente}.",
-      "SEM_ROBO": "No agent answers this inbox first: the AI agent only replies when it receives the conversation."
+      "SEM_ROBO": "The AI agent only replies after you pass the conversation to it.",
+      "VER_MAIS": "See {n} more"
     }
   },
   "crm": {

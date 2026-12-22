@@ -512,6 +512,11 @@ en:
         unknown: "I couldn't check right now if you already follow our profile. Please try again in a moment."
         reply_to_get: 'To get it, just reply to this message.'
         reply_when_following: 'Once you are following, just reply to me here.'
+      close_person:
+        someone: 'This person'
+        passed_note: '%{name} is a close contact, so I did not reply. %{owner}, it is with you now.'
+        waiting_note: '%{name} is close to %{owner}, so I did not reply. Whoever can, please answer here.'
+        waiting_note_without_owner: '%{name} is a close contact, so I did not reply. Whoever can, please answer here.'
       whatsapp:
         list_button_label: 'Choose an item'
         call_permission_request_body: 'We would like to call you regarding your conversation.'
@@ -1052,6 +1057,7 @@ en:
         plano_do_contratado: "Continuing or stopping the charge of a ready-made agent is only done on screen, by whoever manages the account: Agents › open the agent › the banner at the top."
         plano_da_cotacao: 'Trying it free, continuing or stopping billing for the Quote Agent is done only on screen, by whoever manages the account: Quoting › the banner at the top.'
         plano_da_prospeccao: 'Trying it free, continuing or stopping billing for Prospecting is done only on screen, by whoever manages the account: Prospecting in the side menu › the button is on the page itself.'
+        instagram_perguntas: 'Showing, changing or removing the ready questions on Direct is done only on screen, because they appear on the company Instagram: Settings › Channels › tap the Instagram channel › Get more chats.'
         acesso_da_seguradora: "The insurer login of a ready-made agent is only saved on screen, so the password never goes through this chat: Agents › open the agent › insurer login."
         comissao_do_contratado: 'The commission of a ready-made agent is only changed on screen, by the account admin: Agents › open the agent › commission.'
       admin_only: 'Only an account admin can do this.'
@@ -2170,6 +2176,7 @@ en:
         reabertura: 'The customer reopened the conversation'
         assunto: 'The conversation changed to a subject handled by another person'
         contratado_pausado: 'The hired AI agent was paused'
+        pessoa_proxima: 'Personal chat from someone close to you'
         comentario: 'Reply to an ad comment'
         recuperacao_falhou: 'The AI agent could not read a message from the customer'
         recuperacao_tarde: 'A message from the customer was read too late'

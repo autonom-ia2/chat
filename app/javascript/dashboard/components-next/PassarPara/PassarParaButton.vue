@@ -6,9 +6,10 @@
 // CRM), e o topo da lista oferece "Devolver para …". O servidor só é consultado quando a pessoa abre o botão.
 // #2882 — o robô de outro sistema ligado à caixa (n8n…) entra na mesma lista dos agentes de IA: para quem atende, ele é
 // a IA da caixa, e escolhê-lo devolve a conversa a ele.
-import { computed, ref, watch } from 'vue';
+import { computed, nextTick, ref, watch } from 'vue';
 import { useI18n } from 'vue-i18n';
 import { useStore } from 'vuex';
+import { useEventListener, useResizeObserver } from '@vueuse/core';
 import { useAlert } from 'dashboard/composables';
 import Dialog from 'dashboard/components-next/dialog/Dialog.vue';
 import NextButton from 'dashboard/components-next/button/Button.vue';
@@ -49,6 +50,8 @@ const escolhido = ref('');
 const recusa = ref('');
 // Sem a resposta do servidor não há lista: a tela diz e oferece tentar de novo.
 const falhouAoLer = ref(false);
+// Cada abertura da janela tem o seu número: a releitura que chega atrasada, de outra abertura ou conversa, não mexe no foco.
+let abertura = 0;
 
 const primeiroNome = nome => String(nome || '').split(' ')[0];
 const conversaId = computed(() => props.conversation.id);
@@ -78,6 +81,7 @@ const lerRetrato = async () => {
 
 // O retrato (destinos, selo e origem) é da conversa em que o botão foi aberto: outra conversa começa sem ele.
 watch(conversaId, () => {
+  abertura += 1;
   retrato.value = null;
   falhouAoLer.value = false;
   carregando.value = false;
@@ -165,9 +169,68 @@ const confirmacao = computed(() => {
   return t(`${P}.CONFIRMA`, { nome: destino.nome });
 });
 
+// A lista rola por trás do rodapé preso. `escondidas`: quantas opções ainda estão abaixo dele, para a pessoa saber que há
+// mais gente e não concluir que o colega não pode receber.
+const listaRef = ref(null);
+const rodapeRef = ref(null);
+const escondidas = ref(0);
+const FOLGA = 16;
+const janela = () => rodapeRef.value?.closest('dialog');
+const topoDoRodape = () => rodapeRef.value.getBoundingClientRect().top;
+const opcoesEscondidas = () => {
+  if (!listaRef.value || !rodapeRef.value) return [];
+  const topo = topoDoRodape();
+  return [...listaRef.value.querySelectorAll('label')].filter(opcao => {
+    const { top, bottom } = opcao.getBoundingClientRect();
+    return (top + bottom) / 2 > topo;
+  });
+};
+const contarEscondidas = () => {
+  escondidas.value = opcoesEscondidas().length;
+};
+const verMais = ({ detail }) => {
+  const livre = opcoesEscondidas()
+    .map(opcao => opcao.querySelector('input:not(:disabled)'))
+    .find(Boolean);
+  const altura = topoDoRodape() - janela().getBoundingClientRect().top;
+  janela().scrollBy({
+    top: altura - 3 * FOLGA,
+    behavior: detail ? 'smooth' : 'auto',
+  });
+  // Acionado pelo teclado, o botão pode sumir no fim da lista: o foco segue para a primeira opção livre que estava
+  // escondida.
+  if (!detail) livre?.focus({ preventScroll: true });
+};
+
+// O rodapé cresce com a confirmação, e o foco do teclado pode cair atrás dele: rola só o que falta para a opção aparecer.
+const mostrarOpcao = async ({ target }) => {
+  await nextTick();
+  const opcao = target.closest('label');
+  if (!opcao || !rodapeRef.value) return;
+  const { top, bottom } = opcao.getBoundingClientRect();
+  const abaixo = bottom + FOLGA - topoDoRodape();
+  const acima = top - FOLGA - (janela()?.getBoundingClientRect().top || 0);
+  if (abaixo > 0) janela()?.scrollBy({ top: abaixo });
+  else if (acima < 0) janela()?.scrollBy({ top: acima });
+};
+// O segundo clique de um clique duplo pode cair em outra pessoa, se a lista rolou no primeiro.
+const semSegundoClique = evento => {
+  if (evento.detail > 1) evento.preventDefault();
+};
+// Quem usa teclado ou leitor de tela começa na lista, e volta a ela depois de uma recusa.
+const focarLista = async () => {
+  await nextTick();
+  listaRef.value
+    ?.querySelector('input:not(:disabled)')
+    ?.focus({ preventScroll: true });
+  contarEscondidas();
+};
+
 const abrir = async () => {
+  abertura += 1;
   escolhido.value = '';
   recusa.value = '';
+  escondidas.value = 0;
   dialogRef.value?.open();
   carregando.value = true;
   const pedido = conversaId.value;
@@ -175,7 +238,10 @@ const abrir = async () => {
     await lerRetrato();
   } finally {
     // A resposta de outra conversa não tira o "carregando" desta.
-    if (pedido === conversaId.value) carregando.value = false;
+    if (pedido === conversaId.value) {
+      carregando.value = false;
+      focarLista();
+    }
   }
 };
 
@@ -209,10 +275,27 @@ const atualizarConversa = (conversationId, data, destino) => {
   }
 };
 
+// O scroll do <dialog> não sobe: ouvido na captura. A recusa de antes some quando a pessoa escolhe outro.
+useEventListener(document, 'scroll', contarEscondidas, { capture: true });
+// A janela mudou de tamanho: a opção com o foco não fica atrás do rodapé.
+useEventListener(window, 'resize', () => {
+  contarEscondidas();
+  const comFoco = document.activeElement;
+  if (listaRef.value?.contains(comFoco)) mostrarOpcao({ target: comFoco });
+});
+// O rodapé cobre mais opções quando cresce, inclusive com o próprio "Ver mais".
+useResizeObserver(rodapeRef, contarEscondidas);
+watch([escolhido, recusa, todos], async () => {
+  if (escolhido.value) recusa.value = '';
+  await nextTick();
+  contarEscondidas();
+});
+
 const confirmar = async () => {
   const destino = escolha.value;
   // A pessoa pode trocar de conversa enquanto o pedido está em voo: a resposta vale só para a conversa pedida.
   const pedido = conversaId.value;
+  const desta = abertura;
   passando.value = true;
   recusa.value = '';
   try {
@@ -231,8 +314,10 @@ const confirmar = async () => {
     if (pedido !== conversaId.value) return;
     recusa.value = textoDaRecusa(erro?.response?.data?.codigo);
     escolhido.value = '';
-    // A lista se atualiza: quem parou ou saiu da caixa deixa de aparecer.
-    lerRetrato();
+    // A lista se atualiza: quem parou ou saiu da caixa deixa de aparecer. Quem já escolheu outro fica onde está.
+    lerRetrato().then(() => {
+      if (desta === abertura && !escolhido.value) focarLista();
+    });
   } finally {
     passando.value = false;
   }
@@ -290,6 +375,7 @@ const confirmar = async () => {
         :description="t(`${P}.DESCRICAO`)"
         :show-cancel-button="false"
         :show-confirm-button="false"
+        overflow-y-auto
         width="md"
       >
         <div
@@ -318,27 +404,21 @@ const confirmar = async () => {
           />
         </div>
 
-        <div v-else class="flex flex-col gap-4">
-          <p
-            v-if="recusa"
-            role="alert"
-            data-recusa
-            class="mb-0 flex items-start gap-2 rounded-xl bg-n-ruby-2 px-3 py-3 text-sm leading-5 text-n-ruby-11"
-          >
-            <span
-              class="i-lucide-circle-alert mt-0.5 size-4 shrink-0"
-              aria-hidden="true"
-            />
-            {{ recusa }}
-          </p>
-
+        <div
+          v-else
+          ref="listaRef"
+          class="flex flex-col gap-4"
+          @change="mostrarOpcao"
+          @focusin="mostrarOpcao"
+          @click.capture="semSegundoClique"
+        >
           <label
             v-if="devolver"
             data-devolver
             class="flex min-h-11 cursor-pointer items-center gap-3 rounded-xl border-2 px-3 py-3 has-[:focus-visible]:outline has-[:focus-visible]:outline-2 has-[:focus-visible]:outline-n-brand"
             :class="
               escolhido === devolver.valor
-                ? 'border-n-blue-8 bg-n-blue-2'
+                ? 'border-n-brand bg-n-blue-3'
                 : 'border-n-teal-7 bg-n-teal-2 hover:border-n-teal-9'
             "
           >
@@ -368,6 +448,12 @@ const confirmar = async () => {
                 }}
               </span>
             </span>
+            <span
+              v-if="escolhido === devolver.valor"
+              data-marca
+              class="i-lucide-check size-5 shrink-0 text-n-blue-11"
+              aria-hidden="true"
+            />
           </label>
 
           <fieldset class="m-0 flex flex-col gap-2 border-0 p-0">
@@ -381,11 +467,9 @@ const confirmar = async () => {
               class="flex min-h-11 items-center gap-3 rounded-xl border px-3 py-2 has-[:focus-visible]:outline has-[:focus-visible]:outline-2 has-[:focus-visible]:outline-n-brand"
               :class="[
                 escolhido === item.valor
-                  ? 'border-n-blue-8 bg-n-blue-2'
-                  : 'border-n-weak',
-                item.comEla
-                  ? 'cursor-default opacity-60'
-                  : 'cursor-pointer hover:border-n-slate-7',
+                  ? 'border-n-brand bg-n-blue-3 ring-1 ring-inset ring-n-brand'
+                  : `border-n-weak ${item.comEla ? '' : 'hover:border-n-slate-7'}`,
+                item.comEla ? 'cursor-default opacity-60' : 'cursor-pointer',
               ]"
             >
               <input
@@ -410,6 +494,12 @@ const confirmar = async () => {
               <span v-if="item.comEla" class="text-xs text-n-slate-11">
                 {{ t(`${P}.COM_A_CONVERSA`) }}
               </span>
+              <span
+                v-if="escolhido === item.valor"
+                data-marca
+                class="i-lucide-check size-5 shrink-0 text-n-blue-11"
+                aria-hidden="true"
+              />
             </label>
           </fieldset>
 
@@ -427,11 +517,9 @@ const confirmar = async () => {
               class="flex min-h-11 items-center gap-3 rounded-xl border px-3 py-2 has-[:focus-visible]:outline has-[:focus-visible]:outline-2 has-[:focus-visible]:outline-n-brand"
               :class="[
                 escolhido === item.valor
-                  ? 'border-n-blue-8 bg-n-blue-2'
-                  : 'border-n-weak',
-                item.comEla
-                  ? 'cursor-default opacity-60'
-                  : 'cursor-pointer hover:border-n-slate-7',
+                  ? 'border-n-brand bg-n-blue-3 ring-1 ring-inset ring-n-brand'
+                  : `border-n-weak ${item.comEla ? '' : 'hover:border-n-slate-7'}`,
+                item.comEla ? 'cursor-default opacity-60' : 'cursor-pointer',
               ]"
             >
               <input
@@ -455,18 +543,21 @@ const confirmar = async () => {
                   {{ item.nome }}
                 </span>
                 <span
+                  v-if="item.tipo === 'robo'"
                   class="rounded-md bg-n-iris-3 px-1.5 py-0.5 text-xs font-medium text-n-iris-11"
                 >
-                  {{
-                    item.tipo === 'robo'
-                      ? t(`${P}.SELO_EXTERNO`)
-                      : t('CRM_CAIXAS.PESSOAS.SELO_IA')
-                  }}
+                  {{ t(`${P}.SELO_EXTERNO`) }}
                 </span>
               </span>
               <span v-if="item.comEla" class="text-xs text-n-slate-11">
                 {{ t(`${P}.COM_A_CONVERSA`) }}
               </span>
+              <span
+                v-if="escolhido === item.valor"
+                data-marca
+                class="i-lucide-check size-5 shrink-0 text-n-blue-11"
+                aria-hidden="true"
+              />
             </label>
             <p
               v-if="retrato?.sem_robo"
@@ -484,55 +575,85 @@ const confirmar = async () => {
           <p v-if="ninguem" class="mb-0 text-sm text-n-amber-11">
             {{ t(`${P}.NINGUEM`) }}
           </p>
-
-          <div
-            v-if="escolha"
-            data-confirmacao
-            class="flex items-start gap-2 rounded-xl bg-n-alpha-2 px-3 py-3 text-[0.9375rem] leading-6 text-n-slate-12"
-          >
-            <span
-              class="mt-1 size-4 shrink-0 text-n-slate-11"
-              :class="
-                escolha.tipo === 'pessoa' || escolha.devolver
-                  ? 'i-lucide-user-round'
-                  : 'i-lucide-bot'
-              "
-              aria-hidden="true"
-            />
-            {{ confirmacao }}
-          </div>
         </div>
 
+        <!-- Com muita gente na caixa ou tela baixa, a lista rola; a confirmação, a recusa e os botões ficam à vista. Em tela muito baixa o
+        rodapé não prende: ele cobriria a lista inteira. -->
         <template #footer>
-          <div class="flex flex-col-reverse gap-2 sm:flex-row sm:justify-end">
-            <NextButton
+          <div
+            ref="rodapeRef"
+            data-rodape
+            class="bottom-0 z-10 [@media(min-height:20rem)]:sticky -mx-6 -mb-6 flex flex-col gap-3 rounded-b-xl border-t border-n-weak bg-n-solid-3 px-6 py-4"
+          >
+            <p
+              v-if="recusa"
+              role="alert"
+              data-recusa
+              class="mb-0 flex items-start gap-2 rounded-xl bg-n-ruby-2 px-3 py-3 text-sm leading-5 text-n-ruby-11"
+            >
+              <span
+                class="i-lucide-circle-alert mt-0.5 size-4 shrink-0"
+                aria-hidden="true"
+              />
+              {{ recusa }}
+            </p>
+            <div role="status" class="contents">
+              <div
+                v-if="escolha"
+                data-confirmacao
+                class="flex items-start gap-2 rounded-xl bg-n-alpha-2 px-3 py-3 text-[0.9375rem] leading-6 text-n-slate-12"
+              >
+                <span
+                  class="mt-1 size-4 shrink-0 text-n-slate-11"
+                  :class="
+                    escolha.tipo === 'pessoa' || escolha.devolver
+                      ? 'i-lucide-user-round'
+                      : 'i-lucide-bot'
+                  "
+                  aria-hidden="true"
+                />
+                {{ confirmacao }}
+              </div>
+            </div>
+            <button
+              v-if="!escolha && escondidas"
               type="button"
-              slate
-              faded
-              class="min-h-11 w-full sm:w-auto"
-              :label="t(`${P}.CANCELAR`)"
-              @click="dialogRef?.close()"
-            />
-            <NextButton
-              type="button"
-              class="min-h-11 w-full sm:w-auto"
-              :icon="
-                escolha?.devolver
-                  ? 'i-lucide-undo-2'
-                  : 'i-lucide-arrow-right-left'
-              "
-              :label="
-                escolha
-                  ? t(escolha.devolver ? `${P}.DEVOLVER` : `${P}.PASSAR_PARA`, {
-                      nome: escolha.nome,
-                    })
-                  : t(`${P}.ESCOLHA`)
-              "
-              :disabled="!escolha || passando"
-              :is-loading="passando"
-              data-confirmar
-              @click="confirmar"
-            />
+              data-ver-mais
+              class="m-0 flex min-h-11 w-full items-center justify-center gap-2 rounded-xl border border-solid border-n-weak bg-transparent px-3 py-2 text-sm font-medium text-n-blue-11 hover:bg-n-alpha-3 focus-visible:outline focus-visible:outline-2 focus-visible:outline-n-brand"
+              @click="verMais"
+            >
+              <span class="i-lucide-chevron-down size-4" aria-hidden="true" />
+              {{ t(`${P}.VER_MAIS`, { n: escondidas }) }}
+            </button>
+            <div class="flex flex-col-reverse gap-2 sm:flex-row sm:justify-end">
+              <NextButton
+                type="button"
+                slate
+                faded
+                class="min-h-11 w-full sm:w-auto"
+                :label="t(`${P}.CANCELAR`)"
+                @click="dialogRef?.close()"
+              />
+              <NextButton
+                v-if="escolha"
+                type="button"
+                class="min-h-11 w-full sm:w-auto"
+                :icon="
+                  escolha.devolver
+                    ? 'i-lucide-undo-2'
+                    : 'i-lucide-arrow-right-left'
+                "
+                :label="
+                  t(escolha.devolver ? `${P}.DEVOLVER` : `${P}.PASSAR_PARA`, {
+                    nome: escolha.nome,
+                  })
+                "
+                :disabled="passando"
+                :is-loading="passando"
+                data-confirmar
+                @click="confirmar"
+              />
+            </div>
           </div>
         </template>
       </Dialog>

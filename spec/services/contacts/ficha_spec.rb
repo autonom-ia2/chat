@@ -25,9 +25,25 @@ RSpec.describe Contacts::Ficha do
   end
 
   it 'com a marca de próxima, próxima vence cliente' do
-    ficha = described_class.de(contato(contact_type: :customer)).with(proxima: true)
+    account.enable_features!('contato_relacao', 'agente_sabe_quem_fala')
 
-    expect(ficha).to have_attributes(tipo: :proxima, proxima?: true, cliente?: true)
+    expect(described_class.de(contato(contact_type: :customer, relacao: :proxima)))
+      .to have_attributes(tipo: :proxima, proxima?: true, cliente?: true)
+  end
+
+  it 'com a flag desligada, a marca gravada não faz ninguém próximo' do
+    account.enable_features!('contato_relacao')
+
+    expect(described_class.de(contato(relacao: :proxima))).to have_attributes(tipo: :demais, proxima?: false)
+  end
+
+  it 'acha o contato pelo id dele na caixa, nunca o de outra caixa' do
+    contact = contato
+    create(:contact_inbox, contact: contact, inbox: inbox, source_id: '178900')
+
+    expect(described_class.contato_da_caixa(inbox, '178900')).to eq(contact)
+    expect(described_class.contato_da_caixa(create(:inbox, account: account), '178900')).to be_nil
+    expect(described_class.contato_da_caixa(inbox, nil)).to be_nil
   end
 
   it 'lida pelo perfil de outra caixa, não diz quem segue quem' do

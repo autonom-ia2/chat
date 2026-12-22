@@ -4548,10 +4548,10 @@
     "PASSAR_PARA": {
       "BOTAO": "Passar para…",
       "TITULO": "Passar a conversa para…",
-      "DESCRICAO": "Quem você escolher assume a conversa.",
+      "DESCRICAO": "Toque em quem vai assumir a conversa.",
       "CARREGANDO": "Carregando quem pode receber…",
-      "PESSOAS": "Pessoas desta caixa",
-      "AGENTES": "Agentes de IA desta caixa",
+      "PESSOAS": "Pessoas da equipe",
+      "AGENTES": "Agentes de IA",
       "SELO_EXTERNO": "Agente externo",
       "VOCE": "{nome} (você)",
       "COM_A_CONVERSA": "Está com a conversa",
@@ -4561,7 +4561,6 @@
       "CONFIRMA": "{nome} assume a conversa.",
       "CANCELAR": "Cancelar",
       "PASSAR_PARA": "Passar para {nome}",
-      "ESCOLHA": "Escolha quem recebe",
       "PRONTO": "Pronto: {nome} está com a conversa.",
       "COM_IA": "Com {nome} · Agente de IA",
       "RECUSA": {
@@ -4582,7 +4581,8 @@
       "DEVOLVER_DESC": "{nome} passou a conversa para {agente}.",
       "CONFIRMA_DEVOLVE": "{nome} assume a conversa de novo e {agente} sai dela.",
       "CONFIRMA_NO_LUGAR": "{nome} assume a conversa no lugar de {agente}.",
-      "SEM_ROBO": "Nenhum agente atende esta caixa primeiro: o agente de IA só responde quando recebe a conversa."
+      "SEM_ROBO": "O agente de IA só responde depois que você passa a conversa para ele.",
+      "VER_MAIS": "Ver mais {n}"
     }
   },
   "crm": {
