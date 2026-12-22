@@ -125,7 +125,8 @@ class Crm::MetaAds::ComentariosIa::Classificador
     @foto = foto.to_s.strip.presence
     @feature = tela ? FEATURE_DA_TELA : FEATURE
     @cliente = cliente
-    @convite = convite || Crm::MetaAds::ComentariosIa::ConviteDaLegenda.new(account: care.account, legenda: @legenda, feature: @feature)
+    @convite = convite || Crm::MetaAds::ComentariosIa::ConviteDaLegenda.new(account: care.account, legenda: @legenda, foto: @foto,
+                                                                            feature: @feature)
   end
 
   # O modelo e a IA que escreve o começo da mensagem (Rascunho) só com a flag do cuidado ligada na conta. Sem teto de

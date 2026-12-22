@@ -1,5 +1,6 @@
 # IA cuida dos comentários (#4039): a legenda do post convida a comentar para receber algo? "Comente TIME e receba o e-book" convida; "Comente o
-# que achou", um sorteio ou um produto à venda, não. Quem lê é a IA, numa pergunta curta e só dela, nunca uma lista de palavras.
+# que achou", um sorteio ou um produto à venda, não. O convite escrito na arte também conta: vai junto o que a foto mostra, quando já foi lida
+# (Foto). Quem lê é a IA, numa pergunta curta e só dela, nunca uma lista de palavras.
 #
 # Duas perguntas do produto usam a resposta, cada uma com o seu lado na dúvida (`na_duvida`):
 # - o Classificador: só com o convite o pedido dele fala de atender ao convite. Sem convite, vai o pedido de sempre, letra por letra;
@@ -11,8 +12,9 @@
 class Crm::MetaAds::ComentariosIa::ConviteDaLegenda
   CLASSIFICADOR = Crm::MetaAds::ComentariosIa::Classificador
   MODEL = CLASSIFICADOR::MODEL
-  # Curto: vem antes da pergunta do comentário, na prévia dentro da requisição.
   PRAZO = 5
+  # Na tela, vem antes da pergunta do comentário (Classificador::PRAZO), e as duas têm de caber nos 15 s da requisição.
+  PRAZO_NA_TELA = 3
   GUARDA = 30.days
   SCHEMA = {
     name: 'meta_ads_post_promise',
@@ -41,9 +43,9 @@ class Crm::MetaAds::ComentariosIa::ConviteDaLegenda
     @feature = feature
   end
 
-  # na_duvida: o que vale quando a IA não respondeu ou não tem certeza. Sem legenda não há convite, e nada é perguntado.
+  # na_duvida: o que vale quando a IA não respondeu ou não tem certeza. Sem legenda nem foto lida não há convite, e nada é perguntado.
   def convida?(na_duvida:)
-    return false if @legenda.empty?
+    return false if @legenda.empty? && @foto.nil?
 
     lido = resposta
     return na_duvida if lido.nil? || lido['certainty'] < CLASSIFICADOR::CERTEZA_MINIMA
@@ -77,8 +79,12 @@ class Crm::MetaAds::ComentariosIa::ConviteDaLegenda
 
   def chamar(credencial)
     client = Crm::Ai::ResponsesClient.new(credential: credencial, feature: @feature, account: @account, max_retries: 0)
-    client.create(model: MODEL, instructions: INSTRUCOES, input: { caption: @legenda, photo: @foto }.compact.to_json, schema: SCHEMA,
-                  reasoning_effort: 'low', timeout: PRAZO).fetch(:text)
+    client.create(model: MODEL, instructions: INSTRUCOES, input: { caption: @legenda.presence, photo: @foto }.compact.to_json, schema: SCHEMA,
+                  reasoning_effort: 'low', timeout: prazo).fetch(:text)
+  end
+
+  def prazo
+    @feature == CLASSIFICADOR::FEATURE_DA_TELA ? PRAZO_NA_TELA : PRAZO
   end
 
   def valida(lida)

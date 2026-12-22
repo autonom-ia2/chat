@@ -172,6 +172,7 @@ O texto do convite piorava justamente os posts sem convite, onde não traz ganho
   (`Promessa`). Não há lista de palavras.
 - **Onde a resposta fica:** no `Rails.cache` (Redis em produção), por conta e pela impressão digital da legenda, por 30 dias. Sem migration.
   Legenda editada é outra pergunta. Se o cache se perder, a pergunta é feita de novo.
+- **O convite escrito na arte** também conta: a pergunta leva o que a foto mostra, quando a IA já a leu (a impressão digital inclui esse texto).
 - **Chave da própria conta**, com o uso contado na feature de quem perguntou. Falha não fica guardada.
 - **Na dúvida** (sem resposta, ou certeza abaixo de 0,7), o Classificador inclui o texto: pedido perdido é o defeito. O aviso da tela continua
   calado na dúvida, como antes.
@@ -181,10 +182,11 @@ prova inteira.
 
 ### Régua, escrita antes de rodar
 
-1. **A pergunta da legenda** (`convite_da_legenda_eval_spec.rb`): 21 legendas com convite (direto, indireto, em inglês, com erro de digitação) e
-   23 sem (opinião, amigo marcado, sorteio, venda, outros), 3 vezes cada. Zero convite perdido, do lado escolhido na dúvida; nenhuma falha; cada
+1. **A pergunta da legenda** (`convite_da_legenda_eval_spec.rb`): 23 posts com convite (direto, indireto, em inglês, com erro de digitação,
+   só na arte) e 25 sem (opinião, amigo marcado, sorteio, venda, outros, com foto), 3 vezes cada. Zero convite perdido, do lado escolhido na dúvida; nenhuma falha; cada
    falso convite relatado. Os dois lados da dúvida saem da mesma resposta. Mais 2 legendas em que duas pessoas discordariam, só relatadas.
-2. **Os pedidos do material:** 3 rodadas do zero, com a régua que já existe.
+2. **Os pedidos do material:** 3 rodadas do zero, com a régua que já existe. Entra um post com o convite só na arte, medido sem régua: o texto do
+   convite fala da legenda e nunca foi medido assim.
 3. **Os 73:** uma rodada de conferência, pelo critério de repetição.
 
 Teto de US$ 2,00 no total. Reprovou, para.

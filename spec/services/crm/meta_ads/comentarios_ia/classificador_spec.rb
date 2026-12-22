@@ -122,12 +122,12 @@ RSpec.describe Crm::MetaAds::ComentariosIa::Classificador do
 
     it 'pergunta pela legenda do post uma vez, com a conta e a feature de quem decide; na dúvida, com o convite', :aggregate_failures do
       allow(Crm::MetaAds::ComentariosIa::ConviteDaLegenda).to receive(:new).and_return(convite)
-      do_post = described_class.new(care: care, legenda: ' Comente TIME ', tela: true, cliente: cliente)
+      do_post = described_class.new(care: care, legenda: ' Comente TIME ', foto: 'Um caderno azul.', tela: true, cliente: cliente)
 
       2.times { do_post.decidir!('TIME') }
 
       expect(Crm::MetaAds::ComentariosIa::ConviteDaLegenda).to have_received(:new)
-        .with(account: account, legenda: 'Comente TIME', feature: described_class::FEATURE_DA_TELA)
+        .with(account: account, legenda: 'Comente TIME', foto: 'Um caderno azul.', feature: described_class::FEATURE_DA_TELA)
       expect(convite).to have_received(:convida?).with(na_duvida: true).once
     end
 

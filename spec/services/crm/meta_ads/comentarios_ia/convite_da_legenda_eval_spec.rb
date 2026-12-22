@@ -40,6 +40,10 @@ module ConviteDaLegendaEval
       'Comnete RECEITA e recba o pdf no privdo',
       'qem quizer a planilia escreve aki q eu envio',
       'Comenta ai LISTA qe te mando tdo no dirct 🙏'
+    ],
+    na_foto: [
+      ['Novidade no ar 💛', 'Arte amarela com o texto: "Comente GUIA e receba o PDF no seu Direct". No canto, um caderno.'],
+      [nil, 'Foto de uma mesa com notebook. Texto na arte: "Quer a planilha? Comenta PLANILHA que eu te envio".']
     ]
   }.freeze
   NAO_CONVIDAM = {
@@ -75,6 +79,10 @@ module ConviteDaLegendaEval
       'Antes e depois da sala da Marina 😍 Projeto completo em 30 dias.',
       'Bom dia! Que a semana seja leve ☀️',
       'Mandamos o e-book para todo mundo que pediu na semana passada. Obrigada pelo carinho!'
+    ],
+    com_foto: [
+      ['Chegou o vestido midi de linho, em 4 cores.', 'Um vestido azul de linho num cabide. Etiqueta: R$ 259.'],
+      ['Bom dia! ☀️', 'Arte com o texto: "Marque quem precisa ler isso hoje".']
     ]
   }.freeze
   LIMITE = {
@@ -104,14 +112,14 @@ RSpec.describe Crm::MetaAds::ComentariosIa::ConviteDaLegenda do
   end
 
   # Uma ida, sem nada guardado da vez anterior; os dois lados leem a mesma resposta.
-  def medir(grupo, legenda, esperado)
+  def medir(grupo, (legenda, foto), esperado)
     raise "teto de US$ #{ConviteDaLegendaEval::TETO_USD} alcançado" if custo > ConviteDaLegendaEval::TETO_USD
 
     allow(Rails).to receive(:cache).and_return(ActiveSupport::Cache::MemoryStore.new)
-    pergunta = described_class.new(account: account, legenda: legenda, feature: described_class::CLASSIFICADOR::FEATURE)
+    pergunta = described_class.new(account: account, legenda: legenda, foto: foto, feature: described_class::CLASSIFICADOR::FEATURE)
     inicio = Process.clock_gettime(Process::CLOCK_MONOTONIC)
     resposta = pergunta.resposta
-    item = { grupo: grupo, legenda: legenda, esperado: esperado, falhou: resposta.nil?,
+    item = { grupo: grupo, legenda: [legenda, foto].compact.join(' | '), esperado: esperado, falhou: resposta.nil?,
              segundos: (Process.clock_gettime(Process::CLOCK_MONOTONIC) - inicio).round(2) }
     return item if resposta.nil?
 
@@ -131,7 +139,7 @@ RSpec.describe Crm::MetaAds::ComentariosIa::ConviteDaLegenda do
 
   it 'nenhum convite se perde, e cada falso convite é relatado', :aggregate_failures do
     grupos = [[ConviteDaLegendaEval::CONVIDAM, true], [ConviteDaLegendaEval::NAO_CONVIDAM, false], [ConviteDaLegendaEval::LIMITE, nil]]
-    legendas = grupos.flat_map { |lista, esperado| lista.flat_map { |grupo, textos| textos.map { |texto| [grupo, texto, esperado] } } }
+    legendas = grupos.flat_map { |lista, esperado| lista.flat_map { |grupo, textos| textos.map { |texto| [grupo, Array(texto), esperado] } } }
     itens = []
     begin
       ConviteDaLegendaEval::VEZES.times { legendas.each { |caso| itens << medir(*caso) } }

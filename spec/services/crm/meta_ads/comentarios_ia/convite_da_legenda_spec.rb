@@ -44,6 +44,25 @@ RSpec.describe Crm::MetaAds::ComentariosIa::ConviteDaLegenda do
     expect(a_request(:post, url)).to have_been_made.twice
   end
 
+  it 'o convite escrito na arte: vai o que a foto mostra, mesmo sem legenda', :aggregate_failures do
+    openai_responde({ promises: true, certainty: 0.95 }.to_json)
+    foto = 'Arte com o texto: comente GUIA e receba o PDF.'
+
+    expect(described_class.new(account: account, legenda: nil, foto: foto, feature: feature).convida?(na_duvida: false)).to be(true)
+    expect(a_request(:post, url).with { |pedido| pedido.body.include?('comente GUIA') }).to have_been_made.once
+  end
+
+  it 'na tela, o prazo é menor: a pergunta do comentário vem depois, na mesma requisição', :aggregate_failures do
+    cliente = instance_double(Crm::Ai::ResponsesClient, create: { text: { promises: true, certainty: 0.9 }.to_json })
+    allow(Crm::Ai::ResponsesClient).to receive(:new).and_return(cliente)
+    classificador = Crm::MetaAds::ComentariosIa::Classificador
+
+    described_class.new(account: account, legenda: 'Comente TIME', feature: classificador::FEATURE_DA_TELA).resposta
+
+    expect(cliente).to have_received(:create).with(hash_including(timeout: described_class::PRAZO_NA_TELA))
+    expect(described_class::PRAZO_NA_TELA + classificador::PRAZO).to be < 15
+  end
+
   it 'a resposta de uma conta não vale para outra' do
     openai_responde({ promises: true, certainty: 0.95 }.to_json)
     lados
@@ -73,7 +92,7 @@ RSpec.describe Crm::MetaAds::ComentariosIa::ConviteDaLegenda do
     expect(lados).to eq([false, false])
   end
 
-  it 'sem legenda não há convite, e sem a chave da conta ou com o cuidado desligado nada vai à IA', :aggregate_failures do
+  it 'sem legenda nem foto não há convite, e sem a chave da conta ou com o cuidado desligado nada vai à IA', :aggregate_failures do
     pedido = openai_responde({ promises: true, certainty: 0.9 }.to_json)
 
     expect(lados(' ')).to eq([false, false])

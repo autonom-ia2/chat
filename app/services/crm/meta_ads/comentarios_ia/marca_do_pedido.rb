@@ -4,7 +4,7 @@
 # A marca também conta os envios, em `ai_reason`: o "Tentar de novo" para todos é uma segunda tentativa, e só uma. Só conta o que chegou à
 # Meta: entrar na fila do limite, sair dela porque o privado foi desligado ou não conseguir ler o comentário não gastam a vez de ninguém.
 # - SEM_ENVIO: nada chegou à Meta ainda;
-# - PRIMEIRA: depois disso, um envio;
+# - PRIMEIRA: um envio só, do agente ou do dono, e pelo menos um pedido que parou antes da Meta. O reenvio para todos ainda vale;
 # - DE_NOVO: mais de um envio, e o reenvio para todos para aí;
 # - vazio: um envio só. Quem pediu o material esperava por ele; dos outros, esse já conta como o segundo, depois do que o agente mandou
 #   (Painel#pode_tentar_de_novo?).
@@ -22,7 +22,7 @@ module Crm::MetaAds::ComentariosIa::MarcaDoPedido
     contar_o_envio!(comentario) if enviou
     return if trocar!(marca(comentario), at: Time.current).positive?
 
-    motivo = SEM_ENVIO unless enviou || recusado?(comentario)
+    motivo = recusado?(comentario) ? PRIMEIRA : SEM_ENVIO unless enviou
     REGISTRO.registrar!(comentario, REGISTRO::TENTOU_O_DONO, motivo: motivo)
   end
 

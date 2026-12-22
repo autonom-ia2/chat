@@ -47,10 +47,13 @@ RSpec.describe Crm::MetaAds::ComentariosIa::MarcaDoPedido do
     expect(motivo).to eq(described_class::DE_NOVO)
   end
 
-  it 'quem o agente já tinha mandado e a Meta recusou não ganha uma tentativa a mais por passar pela fila', :aggregate_failures do
+  it 'a Meta recusou o que o agente mandou: o pedido que parou antes não gasta a segunda tentativa, e a fila não dá outra', :aggregate_failures do
     recusou
+    2.times { described_class.acabou!(comentario, enviou: false) }
+    expect(motivo).to eq(described_class::PRIMEIRA)
+
     entrou_na_fila
-    expect(motivo).to be_nil
+    expect(motivo).to eq(described_class::PRIMEIRA)
 
     recusou
     described_class.saiu_da_fila!(comentario, do_dono: true)

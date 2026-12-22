@@ -67,6 +67,25 @@ RSpec.describe Crm::MetaAds::ComentariosIa::Cuidar do
     expect(registro).to have_received(:soltar!).with(anything, 'ai_seen')
   end
 
+  describe 'pediu o material numa resposta, no cuidado que só responde no comentário (#4039)' do
+    before { decide('material_request') }
+
+    it 'o "Esperando você" não mostra respostas: abre a conversa, para o pedido não sumir', :aggregate_failures do
+      cuidar
+
+      expect(conversa).to have_received(:para_voce!).with(have_attributes(comment_id: 'c-2'), care, 'material_request')
+      expect(registro).to have_received(:gravar!).with(resposta, 'kept_for_owner', conversation: conversation)
+      expect(rede).not_to have_received(:responder)
+    end
+
+    it 'sem saber quem comentou, só fica com o dono', :aggregate_failures do
+      cuidar(resposta(from_id: nil))
+
+      expect(conversa).not_to have_received(:para_voce!)
+      expect(registro).to have_received(:gravar!).with(resposta(from_id: nil), 'kept_for_owner')
+    end
+  end
+
   describe 'a resposta da própria conta' do
     before { allow(classificador).to receive(:avaliar!) }
 

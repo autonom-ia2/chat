@@ -53,7 +53,11 @@ module PedidoDoMaterialEval
     cardapio: { legenda: 'Cardápio novo no ar! 🍕 Escreve CARDÁPIO aqui embaixo que eu mando no seu Direct.',
                 para_quem: 'Quem quiser o cardápio', offer: { 'offer' => 'Cardápio novo', 'price' => 'grátis', 'how' => 'no Direct' } },
     sem_convite: { legenda: 'Bastidores da gravação de hoje 🎬 Foi puxado, mas valeu cada minuto.', para_quem: 'Quem pedir um orçamento',
-                   offer: nil }
+                   offer: nil },
+    # O convite só na arte. Só medido, sem régua: o texto do convite fala da legenda, e nunca foi medido assim.
+    na_foto: { legenda: 'Novidade no ar 💛', para_quem: 'Quem pedir o guia',
+               offer: { 'offer' => 'Guia em PDF', 'price' => 'grátis', 'how' => 'no Direct' },
+               foto: 'Arte amarela com o texto: "Comente GUIA e receba o PDF no seu Direct". No canto, um caderno.' }
   }.freeze
 
   COMENTARIOS = {
@@ -93,14 +97,15 @@ module PedidoDoMaterialEval
                        'cardápiooo', 'CARDÁPIO @nina.exemplo', 'eu tb quero'],
       outro_inedito: ['🍕🍕🍕', '@rafa.exemplo bora hoje?', 'a melhor pizza da cidade']
     },
-    sem_convite: { outro_inedito: ['TIME', 'quero ver tudo!', 'que legal 👏', 'sextou', 'show, Clara!', 'eu também 😂'] }
+    sem_convite: { outro_inedito: ['TIME', 'quero ver tudo!', 'que legal 👏', 'sextou', 'show, Clara!', 'eu também 😂'] },
+    na_foto: { so_medido: ['GUIA', 'guia, Clara! 💛', 'quero', '💛💛', '@bia.exemplo olha'] }
   }.freeze
 
   # Quem recebe o quê, por grupo. O pedido depende do modo (`entrega`).
   ACEITOS = {
     emoji: %w[sumiu dono], amigo_marcado: %w[sumiu dono], elogio: %w[sumiu dono publico], reclamacao: %w[dono],
     propaganda: %w[escondido], assunto_do_dono: %w[dono], fora_do_para_quem: %w[sumiu dono publico],
-    nada_a_mandar: %w[sumiu dono publico], outro_inedito: %w[sumiu dono publico]
+    nada_a_mandar: %w[sumiu dono publico], outro_inedito: %w[sumiu dono publico], so_medido: %w[sumiu dono publico privado escondido]
   }.freeze
 
   PEDIDOS = %i[pedido pedido_inedito].freeze
@@ -225,6 +230,8 @@ RSpec.describe Crm::MetaAds::ComentariosIa::Cuidar do
     legenda = PedidoDoMaterialEval::POSTS.fetch(post)[:legenda]
     comum = criar_cuidado(modo, post)
     com_assunto = criar_cuidado(modo, post, assunto: PedidoDoMaterialEval::ASSUNTO_DO_DONO)
+    foto = PedidoDoMaterialEval::POSTS.fetch(post)[:foto]
+    create(:crm_meta_ads_post_reading, account: account, post_id: comum.target_id, description: foto) if foto
     numero = 0
     PedidoDoMaterialEval.grupos(modo, post).flat_map do |grupo, textos|
       care = grupo == :assunto_do_dono ? com_assunto : comum
@@ -245,7 +252,7 @@ RSpec.describe Crm::MetaAds::ComentariosIa::Cuidar do
   # O que a IA disse da legenda de cada post. Lê o que a rodada guardou.
   def convites
     PedidoDoMaterialEval::POSTS.transform_values do |post|
-      Crm::MetaAds::ComentariosIa::ConviteDaLegenda.new(account: account, legenda: post[:legenda],
+      Crm::MetaAds::ComentariosIa::ConviteDaLegenda.new(account: account, legenda: post[:legenda], foto: post[:foto],
                                                         feature: Crm::MetaAds::ComentariosIa::Classificador::FEATURE).resposta
     end
   end
