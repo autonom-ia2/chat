@@ -285,7 +285,7 @@
         "CLOSE": "Close",
         "GOING": "Sending again to {count} person | Sending again to {count} people",
         "GOING_HINT": "You can leave this screen. I will let you know here when it is done.",
-        "GOING_REST": "You can leave this screen. Anyone still waiting stays in line.",
+        "GOING_REST": "You can leave this screen. I will keep sending.",
         "DONE": "Done. {frase}",
         "SENT_BUTTON": "I sent the button to {count} person. | I sent the button to {count} people.",
         "SENT": "{count} person got it. | {count} people got it.",

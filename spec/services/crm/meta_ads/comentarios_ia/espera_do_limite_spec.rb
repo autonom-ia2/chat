@@ -29,9 +29,11 @@ RSpec.describe Crm::MetaAds::ComentariosIa::EsperaDoLimite do
     Crm::MetaAdsCommentAction.where(account_id: account.id, comment_id: comment_id).pluck(:action)
   end
 
-  # A Meta volta a aceitar, e a pausa da fila acaba.
+  # A Meta volta a aceitar, e a pausa da fila acaba. A conversa nasce aqui, fora do `perform_enqueued_jobs`: dentro dele, o job da
+  # foto do contato iria ao Gravatar.
   def meta_volta(caixa = inbox)
-    resposta_da_meta.default_proc = proc { |hash, id| hash[id] = aceito }
+    envio = aceito
+    resposta_da_meta.default_proc = proc { |hash, id| hash[id] = envio }
     resposta_da_meta.clear
     Redis::Alfred.delete("#{described_class::PREFIXO}::FECHADA::#{caixa.id}")
   end

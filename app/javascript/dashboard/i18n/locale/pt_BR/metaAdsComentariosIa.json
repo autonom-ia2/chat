@@ -285,7 +285,7 @@
         "CLOSE": "Fechar",
         "GOING": "Mandando de novo para {count} pessoa | Mandando de novo para {count} pessoas",
         "GOING_HINT": "Pode sair desta tela. Aviso aqui quando terminar.",
-        "GOING_REST": "Pode sair desta tela. Quem ainda espera continua na fila.",
+        "GOING_REST": "Pode sair desta tela. Eu continuo mandando.",
         "DONE": "Pronto. {frase}",
         "SENT_BUTTON": "Mandei o botão para {count} pessoa. | Mandei o botão para {count} pessoas.",
         "SENT": "{count} pessoa recebeu. | {count} pessoas receberam.",

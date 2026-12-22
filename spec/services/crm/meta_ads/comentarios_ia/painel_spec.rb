@@ -164,6 +164,8 @@ RSpec.describe Crm::MetaAds::ComentariosIa::Painel do
     let(:espera) { Crm::MetaAds::ComentariosIa::EsperaDoLimite }
 
     before do
+      # Sem a chave da conta, a fila pula o post, como no cuidado pausado.
+      account.enable_features!(Crm::MetaAds::ComentariosIa::Cuidar::FLAG)
       Redis::Alfred.set(espera::PRONTA, 1)
       allow(Crm::MetaAds::ComentariosIa::EsperaDoLimiteJob).to receive(:perform_later)
     end
