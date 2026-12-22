@@ -155,7 +155,7 @@ const comAsOutrasPaginas = async primeira => {
     };
     lidas += 1;
   }
-  return lidos;
+  return { lidos, lidas };
 };
 const lerPost = async () => {
   leitura += 1;
@@ -164,8 +164,9 @@ const lerPost = async () => {
     perfil: perfilId.value,
     postId: postId.value,
   });
-  const lidos = await comAsOutrasPaginas(data.comments);
+  const { lidos, lidas } = await comAsOutrasPaginas(data.comments);
   if (minha !== leitura) return;
+  paginas = Math.max(paginas, lidas);
   dados.value = data;
   guardarComentarios(lidos);
 };

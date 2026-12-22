@@ -186,7 +186,7 @@ const withOtherPages = async (aba, first) => {
     };
     count += 1;
   }
-  return data;
+  return { data, count };
 };
 
 // `keep`: depois de uma ação que deu certo, a Meta não responder à releitura não tira da tela o que já estava nela.
@@ -196,11 +196,12 @@ const read = async (aba, { keep = false } = {}) => {
   const turn = (reads[aba.key] || 0) + 1;
   reads[aba.key] = turn;
   try {
-    const data = await withOtherPages(
+    const { data, count } = await withOtherPages(
       aba,
       await aba.adaptador.listar(props.adId, { locale: locale.value })
     );
     if (turn !== reads[aba.key]) return;
+    pages[aba.key] = Math.max(pages[aba.key] || 1, count);
     results.value = { ...results.value, [aba.key]: data };
     failed.value = { ...failed.value, [aba.key]: false };
   } catch {

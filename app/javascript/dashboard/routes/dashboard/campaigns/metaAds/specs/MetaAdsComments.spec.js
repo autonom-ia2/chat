@@ -494,6 +494,16 @@ describe('MetaAdsComments (#2196)', () => {
       expect(shell.find('[data-destaque]').attributes('data-comment-id')).toBe(
         'f5'
       );
+
+      // After "see all", the next action keeps the page that reread brought.
+      await shell.find('[data-ia-find-all]').trigger('click');
+      await flushPromises();
+      await shell
+        .findComponent({ name: 'MetaAdsCommentRow' })
+        .props('acoes')
+        .ocultar(cinco[0], true);
+      await flushPromises();
+      expect(fb.mais).toHaveBeenCalledTimes(2);
     });
 
     it('does not call it answered while Meta has not confirmed the private message', async () => {

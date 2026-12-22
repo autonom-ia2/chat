@@ -530,6 +530,18 @@ describe('Seus posts: o post (#2305)', () => {
       expect(
         wrapper.find('[data-destaque]').attributes('data-seus-posts-comentario')
       ).toBe('9');
+
+      // Depois de "Ver todos", a próxima ação não tira da tela a página que a releitura trouxe.
+      await wrapper.find('[data-ia-find-all]').trigger('click');
+      await flushPromises();
+      wrapper
+        .findComponent({ name: 'ComentarioLinha' })
+        .vm.$emit('responder', { texto: 'Oi!' });
+      await flushPromises();
+      expect(SeusPostsAPI.getComments).toHaveBeenCalledTimes(2);
+      expect(wrapper.find('[data-seus-posts-comentario="9"]').exists()).toBe(
+        true
+      );
     });
 
     it('sem a confirmação da Meta no privado, o próximo passo é conferir, não voltar', async () => {
