@@ -83,8 +83,9 @@ defineExpose({
             >
               {{ naoCopiou ? link.url : link.endereco }}
             </span>
+            <!-- A largura cabe em "Copiar" e em "Copiado": o botão não muda de linha com o toque. -->
             <BotaoDaJornada
-              class="grow"
+              class="grow min-w-[7.25rem] !px-2.5 sm:min-w-[8.75rem] sm:!px-5"
               :secundario="!daVez || rascunho !== null"
               :icone="copiado ? 'i-lucide-check' : 'i-lucide-copy'"
               :rotulo="
