@@ -542,4 +542,50 @@ describe('PerguntaDaPessoaProxima', () => {
     expect(CrmContatoRelacaoAPI.update).toHaveBeenCalledTimes(2);
     expect(faixa(w).attributes('data-estado')).toBe('pergunta');
   });
+
+  it('Desfazer deixa a pergunta de pé, com o foco nela, sem ler de novo', async () => {
+    perguntar(true);
+    const w = montar();
+    await flushPromises();
+    const chegou = (relacao, quando) => {
+      loja.dados.contatos = {
+        [contactId]: {
+          ...loja.dados.contatos[contactId],
+          relacao,
+          relacao_marcada_em: quando,
+        },
+      };
+    };
+    gravou('proxima');
+    await tocar(w, SIM);
+    chegou('proxima', 1800000000);
+    await flushPromises();
+    const lidas = CrmContatoRelacaoAPI.show.mock.calls.length;
+
+    CrmContatoRelacaoAPI.show.mockRejectedValue(new Error('sem rede'));
+    gravou('interessado');
+    await tocar(w, '[data-desfazer]');
+    chegou('interessado', null);
+    await flushPromises();
+
+    expect(faixa(w).attributes('data-estado')).toBe('pergunta');
+    expect(document.activeElement).toBe(faixa(w).element);
+    expect(CrmContatoRelacaoAPI.show).toHaveBeenCalledTimes(lidas);
+  });
+
+  it('fechou depois de não desfazer: a pergunta que volta vem sem aviso de falha', async () => {
+    perguntar(true);
+    const w = montar();
+    await flushPromises();
+    gravou('proxima');
+    await tocar(w, SIM);
+    CrmContatoRelacaoAPI.update.mockRejectedValueOnce(new Error('x'));
+    await tocar(w, '[data-desfazer]');
+    await tocar(w, '[data-fechar]');
+    emitter.emit(RELACAO_MUDOU, { contactId, origem: 'painel' });
+    await flushPromises();
+
+    expect(faixa(w).attributes('data-estado')).toBe('pergunta');
+    expect(w.find('[data-erro]').exists()).toBe(false);
+  });
 });

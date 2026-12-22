@@ -526,4 +526,26 @@ describe('EscolhaDaRelacao: pessoa próxima', () => {
       false
     );
   });
+
+  it('outra pessoa marcou durante a gravação, e ela falhou: vale a marca dela', async () => {
+    let falhar;
+    CrmContatoRelacaoAPI.show.mockResolvedValue(lido());
+    CrmContatoRelacaoAPI.update.mockReturnValueOnce(
+      new Promise((_resolve, reject) => {
+        falhar = reject;
+      })
+    );
+    const wrapper = montar({}, LIGADA);
+    await flushPromises();
+    await escolher(wrapper, 'parceiro');
+    CrmContatoRelacaoAPI.show.mockResolvedValue(proxima());
+    loja.dados.contatos = { 9: { id: 9, relacao: 'proxima' } };
+    await flushPromises();
+    falhar(new Error('x'));
+    await flushPromises();
+
+    expect(wrapper.findComponent(ChoiceSelect).props('modelValue')).toBe(
+      'proxima'
+    );
+  });
 });

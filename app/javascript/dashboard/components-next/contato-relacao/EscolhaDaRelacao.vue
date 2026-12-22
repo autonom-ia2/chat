@@ -158,6 +158,8 @@ const aviso = (relacao, { cardsArquivados, cardsNaoArquivados }) =>
 // O contato é o da escolha: se a tela trocar de contato no meio, o aviso e a
 // releitura não valem para o outro.
 const salvando = ref(false);
+// A relação mudou durante a gravação: confere quando ela termina.
+let mudouAoSalvar = false;
 // O pedido de "Pessoa próxima" que falhou, para o "Tentar de novo"; null: nada falhou.
 const falhou = ref(null);
 const salvar = async (contactId, relacao, arquivarCards) => {
@@ -252,7 +254,10 @@ const largarPergunta = () => {
 // Outra parte da tela (a pergunta na conversa) ou outra pessoa da equipe mudou a relação: lê de novo.
 // Vale também com a primeira leitura a caminho: a resposta velha é descartada (useParteDoPainel).
 const lerDeNovo = () => {
-  if (salvando.value) return;
+  if (salvando.value) {
+    mudouAoSalvar = true;
+    return;
+  }
   falhou.value = null;
   largarPergunta();
   carregar(props.contactId);
@@ -262,18 +267,26 @@ const aoMudarFora = ({ contactId, origem }) => {
 };
 emitter.on(RELACAO_MUDOU, aoMudarFora);
 onBeforeUnmount(() => emitter.off(RELACAO_MUDOU, aoMudarFora));
-watch(
-  () => marcaDoContato(contatoPorId.value(props.contactId)),
-  (nova, antes) => {
-    // Sem `antes`, é só o contato chegando ao store: a primeira leitura já cuida.
-    if (!nova || (!dados.value && !antes)) return;
-    const lida = marcaDoContato({
-      relacao: dados.value?.relacao,
-      relacao_marcada_em: dados.value?.marcadaEm,
-    });
-    if (nova !== lida) lerDeNovo();
-  }
+const marca = computed(() =>
+  marcaDoContato(contatoPorId.value(props.contactId))
 );
+const marcaLida = computed(() =>
+  marcaDoContato({
+    relacao: dados.value?.relacao,
+    relacao_marcada_em: dados.value?.marcadaEm,
+  })
+);
+watch(marca, (nova, antes) => {
+  // Sem `antes`, é só o contato chegando ao store: a primeira leitura já cuida.
+  if (!nova || (!dados.value && !antes)) return;
+  if (nova !== marcaLida.value) lerDeNovo();
+});
+watch(salvando, agora => {
+  if (agora || !mudouAoSalvar) return;
+  mudouAoSalvar = false;
+  // O que mudou era a própria gravação, já lida: nada a fazer.
+  if (marca.value !== marcaLida.value) lerDeNovo();
+});
 
 watch(
   () => props.contactId,

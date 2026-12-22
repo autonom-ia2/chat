@@ -134,6 +134,7 @@ const desfazer = async () => {
 
 const fechar = () => {
   estado.value = null;
+  falhou.value = false;
 };
 const agoraNao = () => {
   leitura += 1;
@@ -169,6 +170,9 @@ const conferirPergunta = () => {
   estado.value = null;
   lerSePuder();
 };
+const respondido = () =>
+  contato.value?.relacao !== RELACAO.INTERESSADO ||
+  Boolean(contato.value.relacao_marcada_em);
 // Mudou durante a gravação: confere quando ela termina.
 let mudouAoSalvar = false;
 const conferir = () => {
@@ -176,8 +180,10 @@ const conferir = () => {
     mudouAoSalvar = true;
     return;
   }
-  if (perguntando.value) conferirPergunta();
-  else if (estado.value) conferirResposta();
+  if (perguntando.value) {
+    // Sem marca nenhuma (acabou de desfazer, por exemplo), a pergunta continua valendo.
+    if (respondido()) conferirPergunta();
+  } else if (estado.value) conferirResposta();
 };
 watch(marca, conferir);
 watch(salvando, agora => {
