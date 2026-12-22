@@ -18,7 +18,7 @@ RSpec.describe Carteira::Pdf::Completar, :aggregate_failures do
     seguro.update!(dono_documento: '10020030088')
 
     lidos = deste_seguro.merge('segurado_documento' => '40050060007', 'bem' => 'Carro Exemplo')
-    expect(completar(lidos).pluck('campo')).to eq(['bem'])
+    expect(completar(lidos).pluck(:campo)).to eq(['bem'])
     expect(seguro.reload).to have_attributes(dono_documento: '10020030088', bem: 'Carro Exemplo')
   end
 
