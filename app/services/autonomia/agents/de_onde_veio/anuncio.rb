@@ -8,7 +8,7 @@
 module Autonomia::Agents::DeOndeVeio::Anuncio
   TIPO = 'anúncio'.freeze
   VALE_POR = 24.hours
-  REGRA = 'Fale do assunto do anúncio só quando couber na conversa. Se ela só cumprimentou, pergunte como pode ajudar; o ' \
+  REGRA = 'Fale do assunto do anúncio só quando couber na conversa. Se ela só cumprimentou, faça uma pergunta aberta; o ' \
           'assunto do anúncio pode ir na mesma frase, como exemplo. Nunca diga que ela veio de um anúncio nem que clicou.'.freeze
 
   module_function
