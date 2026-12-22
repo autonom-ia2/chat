@@ -137,6 +137,15 @@ module Autonomia::Agents::LinhaDoTempo
     pessoa ? "#{agente} e passada para #{pessoa}" : agente
   end
 
+  # Este agente falou com o cliente por voz numa ligação já encerrada desta conversa (Operate::AoReceberPassagem).
+  def atendeu_ligacao?(conversation, agent)
+    return false unless conversation.respond_to?(:calls)
+
+    Call.where(account_id: conversation.account_id, conversation_id: conversation.id, status: Call::TERMINAL_STATUSES)
+        .where('meta ->> ? = ?', AGENTE, agent.id.to_s)
+        .select(:id, :status, :end_reason, :started_at, :duration_seconds).any? { |call| conversou?(call) }
+  end
+
   def agente_atendeu?(call)
     call.meta.to_h[AGENTE].present? && conversou?(call)
   end
