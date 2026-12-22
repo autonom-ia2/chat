@@ -12,6 +12,8 @@ const props = defineProps({
   semDesenho: { type: Boolean, default: false },
 });
 const emit = defineEmits(['baixou']);
+// A classe de quem usa vai para o quadro que aparece, e não para o invólucro sem caixa.
+defineOptions({ inheritAttrs: false });
 
 const imagem = ref('');
 let desmontada = false;
@@ -40,21 +42,28 @@ onBeforeUnmount(() => {
 </script>
 
 <template>
-  <div v-if="imagem" class="flex flex-col items-center" data-qr-code>
-    <img
-      v-if="!semDesenho"
-      :src="imagem"
-      :alt="$t('INSTAGRAM_PORTAS.LINK.QR_NOME')"
-      class="bg-white size-[10.5rem] rounded-xl ring-1 ring-n-weak"
-    />
-    <LinkComIcone
-      class="!self-center mx-0"
-      icone="i-lucide-download"
-      :rotulo="$t('INSTAGRAM_PORTAS.LINK.QR')"
-      :href="imagem"
-      :baixar="qrFileName(nome, 'png')"
-      data-baixar-qr
-      @click="emit('baixou')"
-    />
+  <div class="contents">
+    <div
+      v-if="imagem"
+      class="flex flex-col items-center"
+      v-bind="$attrs"
+      data-qr-code
+    >
+      <img
+        v-if="!semDesenho"
+        :src="imagem"
+        :alt="$t('INSTAGRAM_PORTAS.LINK.QR_NOME')"
+        class="bg-white size-[10.5rem] rounded-xl ring-1 ring-n-weak"
+      />
+      <LinkComIcone
+        class="!self-center mx-0"
+        icone="i-lucide-download"
+        :rotulo="$t('INSTAGRAM_PORTAS.LINK.QR')"
+        :href="imagem"
+        :baixar="qrFileName(nome, 'png')"
+        data-baixar-qr
+        @click="emit('baixou')"
+      />
+    </div>
   </div>
 </template>

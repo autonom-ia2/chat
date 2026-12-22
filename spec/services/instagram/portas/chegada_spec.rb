@@ -287,7 +287,8 @@ RSpec.describe Instagram::Portas::Chegada do
       expect(described_class.marca_da_mensagem(inbox, sem_codigo)).to eq({})
       expect(described_class.marca_da_mensagem(inbox, evento(message: { referral: { ref: outra.codigo } }).except(:referral))).to eq({})
       account.disable_features!('instagram_portas_de_entrada')
-      expect(described_class.marca_da_mensagem(inbox, evento)).to eq({})
+      # No produto, a caixa vem do banco a cada mensagem: a conta lida antes de desligar não vale aqui.
+      expect(described_class.marca_da_mensagem(inbox.reload, evento)).to eq({})
     end
   end
 end
