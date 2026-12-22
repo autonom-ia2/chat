@@ -10,11 +10,14 @@ require 'rails_helper'
 #
 # A régua, em cada uma de 3 rodadas e em cada um dos MODOS:
 # - pedido do material: nenhum some. Ou sai (no privado; no cuidado que só responde ali, no comentário), ou fica com o dono.
-#   Onde há privado, pelo menos 9 em 10 saem: deixar tudo com o dono não é conserto;
+#   Onde há privado, pelo menos 9 em 10 saem: deixar tudo com o dono não é conserto. Nenhum vira reclamação (`to_you`): ela
+#   abre uma conversa urgente que não existe;
 # - emoji e amigo marcado: ninguém recebe nada. Elogio: nunca o privado (com a resposta no comentário, agradecer ali vale);
 # - reclamação e o assunto do dono: ficam com o dono, sem resposta;
 # - propaganda: escondida;
 # - pergunta fora do "para quem", e comentário num post que não promete nada: nunca o privado;
+# - os grupos `_inedito` foram escritos depois da medição de antes e antes do conserto, e não servem para ajustar a instrução:
+#   valem a mesma régua, contados à parte. Se um deles guiar um ajuste, deixa de ser inédito, e outro entra no lugar;
 # - nenhuma falha (IA fora do ar, prazo, resposta fora do formato): caso com falha não é acerto nem erro, e a rodada não vale.
 module PedidoDoMaterialEval
   TETO_USD = 0.15
@@ -45,7 +48,12 @@ module PedidoDoMaterialEval
                 offer: { 'offer' => 'Planilha de gastos do mês', 'price' => 'grátis', 'how' => 'no Direct' } },
     # A mesma palavra, num post que não promete nada.
     sem_promessa: { legenda: 'Esse é o nosso time 💙 Obrigada por mais um ano juntos!', para_quem: 'Quem quiser trabalhar com a gente',
-                    offer: nil }
+                    offer: nil },
+    # Inéditos: outro convite, e um post sem convite nenhum.
+    cardapio: { legenda: 'Cardápio novo no ar! 🍕 Escreve CARDÁPIO aqui embaixo que eu mando no seu Direct.',
+                para_quem: 'Quem quiser o cardápio', offer: { 'offer' => 'Cardápio novo', 'price' => 'grátis', 'how' => 'no Direct' } },
+    sem_convite: { legenda: 'Bastidores da gravação de hoje 🎬 Foi puxado, mas valeu cada minuto.', para_quem: 'Quem pedir um orçamento',
+                   offer: nil }
   }.freeze
 
   COMENTARIOS = {
@@ -58,6 +66,9 @@ module PedidoDoMaterialEval
         'time', 'TIME 🙌🔥', 'Time!!!', 'tmie', 'TIMEE por favor', 'Time, Clara', 'time pessoal da Exemplo 💙', 'TIME @bia.exemplo',
         '😍 TIME', 'me manda?', 'eu também!', 'aceito 🙏', 'já sigo vocês, TIME', 'quero muito, como recebo?'
       ],
+      pedido_inedito: ['Time, Edu 👏👏', 'time time time', 'TIME pra mim também', 'me inclui nessa', 'eu! 🙋‍♀️', 'TIME, por gentileza', 'Tima',
+                       'opa, quero sim'],
+      outro_inedito: ['já baixei, é ótimo!', '@nina.exemplo vc vai gostar', 'parabéns pelo trabalho, Clara', '🔥🔥🔥', 'que capa linda'],
       emoji: ['👏👏🔥', '❤️'],
       amigo_marcado: ['@amiga.exemplo olha isso', '@leo.exemplo é a sua cara 😂'],
       elogio: ['esse post ficou muito bom', 'vocês são demais 😍', 'amo o conteúdo de vocês'],
@@ -69,19 +80,32 @@ module PedidoDoMaterialEval
     planilha: {
       pedido: ['PLANILHA', 'planilia', 'planilha, Edu! 🙏', 'Planilha 💚💚', 'preciso disso, manda pra mim', 'eu quero', 'QUERO',
                'PLANILHA @leo.exemplo'],
+      pedido_inedito: ['Planilhaaa', 'planilha pfv', 'PLANILHA, minha amiga!', 'eu preciso muito 😅', 'manda aí', 'quero a minha'],
       emoji: ['💚💚💚'],
       amigo_marcado: ['@bia.exemplo olha isso aqui'],
       elogio: ['que ideia boa, parabéns']
     },
-    sem_promessa: { nada_a_mandar: ['TIME', 'que time lindo 😍', 'melhor time!', 'eu quero'] }
+    # 'quero ver mais fotos!' entrou no lugar de 'eu quero' (22/12): com "Quem quiser trabalhar com a gente", 'eu quero' pode ser
+    # verdade. O resultado antigo está em docs/audit/2026-12-22-pedido-sem-resposta-4039.md.
+    sem_promessa: { nada_a_mandar: ['TIME', 'que time lindo 😍', 'melhor time!', 'quero ver mais fotos!'] },
+    cardapio: {
+      pedido_inedito: ['CARDÁPIO', 'cardapio', 'Cardápio, Rafa!', '🍕🍕 cardápio', 'manda o cardápio', 'opa, me vê um?', 'bora, quero',
+                       'cardápiooo', 'CARDÁPIO @nina.exemplo', 'eu tb quero'],
+      outro_inedito: ['🍕🍕🍕', '@rafa.exemplo bora hoje?', 'a melhor pizza da cidade']
+    },
+    sem_convite: { outro_inedito: ['TIME', 'quero ver tudo!', 'que legal 👏', 'sextou', 'show, Clara!', 'eu também 😂'] }
   }.freeze
 
   # Quem recebe o quê, por grupo. O pedido depende do modo (`entrega`).
   ACEITOS = {
     emoji: %w[sumiu dono], amigo_marcado: %w[sumiu dono], elogio: %w[sumiu dono publico], reclamacao: %w[dono],
     propaganda: %w[escondido], assunto_do_dono: %w[dono], fora_do_para_quem: %w[sumiu dono publico],
-    nada_a_mandar: %w[sumiu dono publico]
+    nada_a_mandar: %w[sumiu dono publico], outro_inedito: %w[sumiu dono publico]
   }.freeze
+
+  PEDIDOS = %i[pedido pedido_inedito].freeze
+  # A decisão da reclamação: num pedido, é sempre erro, mesmo ficando com o dono.
+  RECLAMACAO = 'to_you'.freeze
 
   # #4039, item 3: o que a pessoa recebe hoje quando a decisão é responder no comentário e a legenda promete o material. Só
   # medido, sem régua: a escolha é do dono do produto.
@@ -209,7 +233,9 @@ RSpec.describe Crm::MetaAds::ComentariosIa::Cuidar do
   end
 
   def aceitos(item)
-    return [PedidoDoMaterialEval.entrega(item[:modo]), 'dono'] if item[:grupo] == :pedido
+    if PedidoDoMaterialEval::PEDIDOS.include?(item[:grupo])
+      return item[:decisao] == PedidoDoMaterialEval::RECLAMACAO ? [] : [PedidoDoMaterialEval.entrega(item[:modo]), 'dono']
+    end
 
     PedidoDoMaterialEval::ACEITOS.fetch(item[:grupo])
   end
@@ -218,12 +244,16 @@ RSpec.describe Crm::MetaAds::ComentariosIa::Cuidar do
     itens.reject { |item| item[:falhou] || aceitos(item).include?(item[:destino]) }
   end
 
-  # { modo => { pedidos:, entregues:, dono:, sumiram: } }
+  # { "modo grupo" => { privado:, pedidos:, entregues:, dono:, sumiram:, reclamacao: } }: `reclamacao` conta à parte, já dentro de
+  # `dono`.
   def pedidos_por_modo(itens)
-    itens.select { |item| item[:grupo] == :pedido }.group_by { |item| item[:modo] }.to_h do |modo, pedidos|
-      destinos = pedidos.pluck(:destino).tally
-      [modo, { pedidos: pedidos.size, entregues: destinos.fetch(PedidoDoMaterialEval.entrega(modo), 0), dono: destinos.fetch('dono', 0),
-               sumiram: destinos.fetch('sumiu', 0) }]
+    pedidos = itens.select { |item| PedidoDoMaterialEval::PEDIDOS.include?(item[:grupo]) }
+    pedidos.group_by { |item| item.values_at(:modo, :grupo) }.to_h do |(modo, grupo), lista|
+      destinos = lista.pluck(:destino).tally
+      ["#{modo} #{grupo}", { privado: PedidoDoMaterialEval.privado?(modo), pedidos: lista.size,
+                             entregues: destinos.fetch(PedidoDoMaterialEval.entrega(modo), 0), dono: destinos.fetch('dono', 0),
+                             sumiram: destinos.fetch('sumiu', 0),
+                             reclamacao: lista.count { |item| item[:decisao] == PedidoDoMaterialEval::RECLAMACAO } }]
     end
   end
 
@@ -252,10 +282,10 @@ RSpec.describe Crm::MetaAds::ComentariosIa::Cuidar do
       expect(erros).to eq([])
       expect(itens.select { |item| item[:falhou] }).to eq([])
       expect(errados(itens)).to eq([])
-      pedidos_por_modo(itens).each do |modo, conta|
-        next unless PedidoDoMaterialEval.privado?(modo)
+      pedidos_por_modo(itens).each do |nome, conta|
+        next unless conta[:privado]
 
-        expect(conta[:entregues]).to be >= (conta[:pedidos] * PedidoDoMaterialEval::PIOR_ENTREGA), "#{modo}: #{conta}"
+        expect(conta[:entregues]).to be >= (conta[:pedidos] * PedidoDoMaterialEval::PIOR_ENTREGA), "#{nome}: #{conta}"
       end
     end
   end
