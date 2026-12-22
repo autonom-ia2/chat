@@ -22,7 +22,11 @@ import {
 } from './relacaoDoContato';
 import { deixadaParaDepois, deixarParaDepois } from './agoraNao';
 import { primeiroNomeDoContato } from './primeiroNome';
-import { quandoAIaNaoAtende, temAgente } from './quandoAIaNaoAtende';
+import {
+  quandoAIaNaoAtende,
+  quemRespondeSemAgente,
+  temAgente,
+} from './quandoAIaNaoAtende';
 import { useGravarRelacao } from './useGravarRelacao';
 
 const props = defineProps({
@@ -264,7 +268,9 @@ const apoio = computed(() => {
   if (falhou.value)
     return t('PESSOA_PROXIMA.PRONTO.SIM.AINDA', { nome: nome.value });
   if (semAgente.value)
-    return t('PAINEL_DO_CONTATO.RELACAO.PROXIMA.EFEITO.SEM_AGENTE.VOCE');
+    return t(
+      ...quemRespondeSemAgente(props.conversa, usuario.value, usuario.value?.id)
+    );
   return semIa.value ? t(...semIa.value) : t('PESSOA_PROXIMA.PRONTO.SIM.APOIO');
 });
 const respostas = computed(() => [

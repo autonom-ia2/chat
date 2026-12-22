@@ -7,7 +7,7 @@
     "PERGUNTA": {
       "TITULO": "Is {nome} someone close to you?",
       "APOIO": "Family, friend or partner. If so, personal chat stays with you and the AI only answers about the business.",
-      "APOIO_SEM_AGENTE": "Family, friend or partner. If so, personal chat stays with you.",
+      "APOIO_SEM_AGENTE": "Family, friend or partner.",
       "SIM": "Yes, we’re close",
       "NAO": "No",
       "AGORA_NAO": "Not now",

@@ -550,28 +550,32 @@ describe('PerguntaDaPessoaProxima', () => {
       [
         'com agente',
         [5],
-        'a conversa pessoal fica com você e a IA só responde sobre a empresa.',
+        'Família, amigo ou sócio. Se for, a conversa pessoal fica com você e a IA só responde sobre a empresa.',
       ],
-      ['sem agente', [], 'a conversa pessoal fica com você.'],
-    ])('a pergunta, %s na caixa', async (_c, caixas, fim) => {
+      ['sem agente', [], 'Família, amigo ou sócio.'],
+    ])('a pergunta, %s na caixa', async (_c, caixas, frase) => {
       perguntar(true, caixas);
       const w = montar('administrator', COM_IA);
       await flushPromises();
-      expect(apoio(w).text()).toBe(`Família, amigo ou sócio. Se for, ${fim}`);
+      expect(apoio(w).text()).toBe(frase);
     });
 
     it.each([
-      ['com a IA dos comentários só', COM_IA],
-      ['com você', COM_VOCE],
-      ['sem ninguém', com(null)],
-    ])('sem agente nesta caixa, não fala da IA: %s', async (_c, conversa) => {
-      const sim = await responder(conversa, SIM, 'proxima', [6]);
-      expect(apoio(sim).text()).toBe('Conversa pessoal fica com você.');
+      ['com um robô de fora', COM_IA, 'Conversa pessoal fica com você.'],
+      ['com você', COM_VOCE, 'Conversa pessoal fica com você.'],
+      ['com a Marina', COM_MARINA, 'Conversa pessoal fica com Marina.'],
+      ['ninguém', com(null), 'Quem responde esta conversa é a equipe.'],
+    ])(
+      'sem agente, a mesma frase do painel: %s',
+      async (_c, conversa, frase) => {
+        const sim = await responder(conversa, SIM, 'proxima', [6]);
+        expect(apoio(sim).text()).toBe(frase);
 
-      const nao = await responder(conversa, NAO, 'interessado', []);
-      expect(faixa(nao).text()).toContain('Pronto. Nada muda com Ana.');
-      expect(apoio(nao).exists()).toBe(false);
-    });
+        const nao = await responder(conversa, NAO, 'interessado', []);
+        expect(faixa(nao).text()).toContain('Pronto. Nada muda com Ana.');
+        expect(apoio(nao).exists()).toBe(false);
+      }
+    );
 
     it.each([
       ['com você', COM_VOCE, [5]],

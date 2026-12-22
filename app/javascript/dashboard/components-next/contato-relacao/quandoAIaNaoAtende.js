@@ -16,6 +16,21 @@ export const temAgente = (caixas, conversa) =>
     ? Boolean(caixas?.includes(conversa.inbox_id))
     : Boolean(caixas?.length);
 
+// Sem agente na caixa ninguém passa a conversa adiante: a frase segue quem está com ela, como em "Quem cuida". Sem
+// conversa aberta, ou com um robô de fora nela, segue quem marcou.
+export const quemRespondeSemAgente = (conversa, marcadaPor, meuId) => {
+  const quem = quemEstaComAConversa(conversa, meuId);
+  if (conversa && quem === QUEM_ESTA.NINGUEM)
+    return [`${EFEITO}.SEM_AGENTE.NINGUEM`, {}];
+  const pessoa = [QUEM_ESTA.MINHA, QUEM_ESTA.COLEGA].includes(quem)
+    ? conversa.meta.assignee
+    : marcadaPor;
+  if (!pessoa) return [`${EFEITO}.SEM_AGENTE.SAIU`, {}];
+  return pessoa.id === meuId
+    ? [`${EFEITO}.SEM_AGENTE.VOCE`, {}]
+    : [`${EFEITO}.SEM_AGENTE.COLEGA`, { quem: pessoa.name }];
+};
+
 export const quandoAIaNaoAtende = (conversa, meuId) => {
   const quem = quemEstaComAConversa(conversa, meuId);
   if (quem === QUEM_ESTA.MINHA) return [`${EFEITO}.COM_VOCE`, {}];
