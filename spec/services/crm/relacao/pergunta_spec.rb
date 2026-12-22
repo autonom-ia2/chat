@@ -28,6 +28,12 @@ RSpec.describe Crm::Relacao::Pergunta do
     expect(em_aberto?).to be(true)
   end
 
+  it 'a mensagem que falhou não chegou à pessoa: não conta' do
+    saida(sender: create(:user, account: account), status: :failed)
+
+    expect(em_aberto?).to be(false)
+  end
+
   it 'robô, automação e nota interna não são conversa da equipe' do
     saida(sender: create(:agent_bot, account: account))
     saida(sender: nil)

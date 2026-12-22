@@ -124,6 +124,25 @@ RSpec.describe Autonomia::Agents::Operate::Responder do
     expect(notas).to be_empty
   end
 
+  it 'a pessoa escreve de novo enquanto o modelo lê: não passa, e o turno da mensagem nova decide', :aggregate_failures do
+    Autonomia::Agents::Fase2.ligar!(account)
+    lida = conversation.messages.incoming.last
+    allow(assunto).to receive(:da_empresa?) do
+      nova = create(:message, account: account, inbox: inbox, conversation: conversation, message_type: :incoming, content: 'Quanto tá a jaqueta?')
+      marca = Autonomia::Agents::Operate::ReplyJob.marca_do_debounce(nova.id, 0)
+      conversa = Conversation.find(conversation.id)
+      conversa.update!(additional_attributes: conversa.additional_attributes.merge(Autonomia::Agents::Operate::ReplyJob::DEBOUNCE_KEY => marca))
+      false
+    end
+
+    described_class.new(conversation: conversation, agent_inbox: agent_inbox, reply_to_message_id: lida.id).perform
+
+    expect(conversation.reload).to have_attributes(ai_assignee: agent_bot, assignee_id: nil, bot_handoff_waiting?: false)
+    expect(eventos).to be_empty
+    expect(notas).to be_empty
+    expect(publicas).to be_empty
+  end
+
   it 'a regra leva a outro agente de IA: a nota sai mesmo assim, para alguém da equipe ver' do
     outro = create(:agent_bot, account: account)
     allow(conversation).to receive(:bot_handoff!) { conversation.update!(ai_assignee: outro) }

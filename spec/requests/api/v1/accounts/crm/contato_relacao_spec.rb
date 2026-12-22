@@ -152,6 +152,16 @@ RSpec.describe 'CRM contato relação API', type: :request do
     expect(contact.reload).to have_attributes(relacao: 'interessado', relacao_marcada_em: nil, relacao_marcada_por_id: nil)
   end
 
+  it 'desfazer que não é sim nem não é recusado, e a marca fica (#4009)' do
+    marcar('parceiro')
+
+    ['não', ['true']].each do |valor|
+      put url, params: { relacao: 'interessado', desfazer: valor }, headers: auth_headers(admin), as: :json
+      expect(response).to have_http_status(:unprocessable_entity)
+    end
+    expect(contact.reload).to have_attributes(relacao: 'parceiro', relacao_marcada_por_id: admin.id)
+  end
+
   context 'with agente_sabe_quem_fala on (#4009)' do
     let(:lida) do
       { 'social_instagram_is_business_follow_user' => true, 'instagram_profile_read' => { 'inbox_id' => inbox.id, 'at' => 1.day.ago.to_i } }
