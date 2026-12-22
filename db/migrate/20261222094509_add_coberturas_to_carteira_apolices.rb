@@ -4,12 +4,12 @@
 #   tirar cobertura deste PDF.
 # - `coberturas_do_pdf`: o arquivo (active_storage_blobs.id) de que a leitura é. PDF trocado ou tirado: ela não vale mais.
 #   Sem chave estrangeira de propósito: é só comparação, e o arquivo pode ser apagado antes.
-# - `coberturas_pedidas_em` e `coberturas_pedidos`: quando a leitura deste PDF foi pedida e quantas vezes, para a que se
-#   perdeu ser pedida de novo sem pagar a mesma falha todo dia.
+# - `coberturas_pedidas_em` e `coberturas_falhas`: quando a leitura deste PDF foi pedida e quantas vezes ela falhou depois de
+#   poder ter sido cobrada, para a que se perdeu ser pedida de novo sem pagar a mesma falha todo dia.
 # Só aditiva: quatro colunas nulas, sem padrão e sem índice. É metadado no Postgres, com trava de instante. Rollback: o `down`.
 class AddCoberturasToCarteiraApolices < ActiveRecord::Migration[8.0]
   COLUNAS = { coberturas: :jsonb, coberturas_do_pdf: :bigint, coberturas_pedidas_em: :datetime,
-              coberturas_pedidos: :integer }.freeze
+              coberturas_falhas: :integer }.freeze
 
   # Uma por vez: o strong_migrations não enxerga dentro do change_table em lote.
   def up

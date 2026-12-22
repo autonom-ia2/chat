@@ -12,8 +12,7 @@ module Carteira::DonoDoSeguro
   included do
     # TODO: Remove guard once encryption keys become mandatory (target 3-4 releases out).
     encrypts :dono_documento, deterministic: true if Chatwoot.encryption_configured?
-    # As coberturas (#4030) são o que está escrito na apólice da pessoa: nem no log nem no JSON do model, como o documento.
-    self.filter_attributes += [:dono_documento, :coberturas]
+    self.filter_attributes += [:dono_documento]
 
     validate :dono_documento_que_confere, if: :will_save_change_to_dono_documento?
   end
@@ -33,7 +32,7 @@ module Carteira::DonoDoSeguro
 
   def serializable_hash(options = nil)
     opcoes = options.to_h
-    super(opcoes.merge(except: Array(opcoes[:except]) + [:dono_documento, :coberturas]))
+    super(opcoes.merge(except: Array(opcoes[:except]) + [:dono_documento]))
   end
 
   private

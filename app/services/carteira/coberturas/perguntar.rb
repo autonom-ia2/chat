@@ -2,8 +2,9 @@
 # entende a apólice é o modelo, num esquema fechado. O que ele devolve é conferido na página que ele aponta
 # (Carteira::Leitor::Ancora):
 # - a cobertura que não está escrita lá sai da lista, e a lista fica `incompleta`;
-# - o limite, a franquia e o telefone só ficam quando estão escritos junto do nome da cobertura, no mesmo `trecho` da
-#   página: o valor de outra linha da tabela não passa. O que não confere sai, com o nome do campo em `conferir`.
+# - o limite, a franquia e o telefone só ficam quando estão escritos depois do nome da cobertura, no mesmo `trecho` da
+#   página. O limite, também sem o nome de outra cobertura no meio: seria o dela. A franquia do veículo e o telefone da
+#   assistência costumam vir uma vez só, depois de várias linhas. O que não confere sai, com o campo em `conferir`.
 #
 # O que a conferência NÃO vê: a coluna. O prêmio e o limite estão na mesma linha. Quem mede isso é a bateria com gabarito
 # (spec/services/carteira/coberturas/perguntar_eval_spec.rb), que roda antes de ligar e a cada mudança do texto daqui.
@@ -18,7 +19,7 @@ class Carteira::Coberturas::Perguntar
   FEATURE = 'carteira_coberturas'.freeze
   # O dobro de páginas da leitura dos dados. A nova tentativa é a do job (Carteira::LerCoberturasJob), e só ela.
   TIMEOUT = 180
-  MAX_OUTPUT_TOKENS = 12_000
+  MAX_OUTPUT_TOKENS = 24_000
   MAXIMO = 60
   MAXIMO_DO_TRECHO = 600
   VALORES = %w[limite franquia telefone].freeze
@@ -29,6 +30,9 @@ class Carteira::Coberturas::Perguntar
     A entrada é um JSON com "segurado_documento" (o CPF ou o CNPJ do segurado, pode vir null) e "paginas": cada uma tem "numero" (o número da página no arquivo) e "texto" (o texto extraído, que pode vir com espaços e quebras fora do lugar).
 
     coberturas: uma linha para cada cobertura, assistência ou serviço que a apólice diz que este seguro tem, na ordem em que aparecem. Inclua as assistências (guincho, chaveiro, carro reserva, vidros) e, em linhas próprias, as centrais de telefone da seguradora (atendimento, assistência 24 horas, sinistro). Proposta, cotação, orçamento e boleto não são apólice: devolva a lista vazia. Endosso: liste só o que ele escreve.
+    numero: o número desta apólice, como está escrito, com os pontos e traços. Não é o da proposta, o do endosso nem o da apólice anterior ou renovada. Sem ele escrito: null.
+    fim_vigencia: o último dia da vigência desta apólice, no formato AAAA-MM-DD. Sem ele escrito: null.
+    endosso: true quando o documento é um endosso, que só traz o que mudou na apólice.
 
     Em cada linha:
     - nome: o nome da cobertura copiado da página, do jeito que está escrito, sem o valor.
@@ -52,13 +56,17 @@ class Carteira::Coberturas::Perguntar
             'pagina' => { type: 'integer' } }.freeze
   SCHEMA = {
     name: FEATURE,
-    schema: { type: 'object', additionalProperties: false, required: ['coberturas'],
-              properties: { 'coberturas' => { type: 'array', items: { type: 'object', additionalProperties: false, required: LINHA.keys,
+    schema: { type: 'object', additionalProperties: false, required: %w[numero fim_vigencia endosso coberturas],
+              properties: { 'numero' => { type: %w[string null] }, 'fim_vigencia' => { type: %w[string null] }, 'endosso' => { type: 'boolean' },
+                            'coberturas' => { type: 'array', items: { type: 'object', additionalProperties: false, required: LINHA.keys,
                                                                       properties: LINHA } } } }
   }.freeze
 
   # A resposta não coube: tentar de novo daria o mesmo, e é paga.
-  class Cortada < StandardError; end
+  Cortada = Class.new(StandardError)
+
+  # A falha em que a IA pode ter trabalhado e cobrado: passou do tempo, veio vazia ou fora do esquema.
+  FalhouPago = Class.new(LEITURA::Falhou)
 
   def initialize(account:, cliente: nil)
     @account = account
@@ -66,15 +74,17 @@ class Carteira::Coberturas::Perguntar
   end
 
   # paginas: as de Carteira::Leitor::Paginas#escolhidas. -> { 'linhas' => [{ 'nome', 'contratada', 'limite',
-  # 'franquia', 'telefone', 'conferir' }], 'incompleta' => true }, sem as chaves nulas. Levanta Cortada, ou
+  # 'franquia', 'telefone', 'conferir' }], 'incompleta' => true, 'numero', 'fim_vigencia' }, sem as chaves nulas. Levanta Cortada, ou
   # Desligada, SemIa e Falhou (as de Carteira::Leitor::Campos).
   def call(paginas, documento: nil)
     raise LEITURA::Desligada unless Carteira::Coberturas.liberada?(@account)
 
     @cliente ||= cliente_da_conta
-    linhas = conferidas(perguntar(paginas, documento), paginas)
+    resposta = perguntar(paginas, documento)
+    linhas = conferidas(resposta['coberturas'], paginas)
     escritas = linhas.compact.uniq
-    { 'linhas' => escritas.first(MAXIMO), 'incompleta' => (true if linhas.include?(nil) || escritas.size > MAXIMO) }.compact
+    incompleta = resposta['endosso'] || linhas.include?(nil) || escritas.size > MAXIMO
+    { 'linhas' => escritas.first(MAXIMO), 'incompleta' => (true if incompleta), **resposta.slice('numero', 'fim_vigencia') }.compact
   end
 
   private
@@ -87,38 +97,57 @@ class Carteira::Coberturas::Perguntar
   end
 
   def perguntar(paginas, documento)
+    resposta = JSON.parse(chamar(paginas, documento))
+    resposta.is_a?(Hash) && resposta['coberturas'].is_a?(Array) ? resposta : raise(FalhouPago, 'fora_do_esquema')
+  rescue *LEITURA::FALHAS_DA_CHAMADA => e
+    raise Cortada if e.try(:incomplete_reason).present?
+
+    # Só a classe: a mensagem pode trazer o texto da apólice.
+    raise (pode_ter_cobrado?(e) ? FalhouPago : LEITURA::Falhou), e.class.name
+  end
+
+  def chamar(paginas, documento)
     entrada = { segurado_documento: documento, paginas: paginas.map { |pagina| { numero: pagina.numero, texto: pagina.texto } } }.to_json
     saida = @cliente.create(model: LEITURA::MODEL, instructions: INSTRUCTIONS, input: entrada, schema: SCHEMA, reasoning_effort: LEITURA::EFFORT,
                             timeout: TIMEOUT, max_output_tokens: MAX_OUTPUT_TOKENS)
     raise Cortada if saida[:incomplete_reason].present?
 
-    resposta = JSON.parse(saida[:text].to_s)
-    linhas = resposta['coberturas'] if resposta.is_a?(Hash)
-    linhas.is_a?(Array) ? linhas : raise(LEITURA::Falhou, 'fora_do_esquema')
-  rescue *LEITURA::FALHAS_DA_CHAMADA => e
-    # Só a classe: a mensagem pode trazer o texto da apólice.
-    raise LEITURA::Falhou, e.class.name
+    saida[:text].to_s
+  end
+
+  # O erro com status HTTP (sem crédito, chave recusada, fora do ar) e a conexão que não abriu não são cobrados.
+  def pode_ter_cobrado?(erro)
+    return erro.is_a?(JSON::ParserError) unless erro.is_a?(Crm::Ai::ResponsesClient::Error)
+
+    erro.status.nil? && (erro.tempo_esgotado? || !erro.passageira?)
   end
 
   # nil no lugar da linha que não está na página que ela aponta.
   def conferidas(linhas, paginas)
     ancoras = paginas.to_h { |pagina| [pagina.numero, Carteira::Leitor::Ancora.new([pagina])] }
-    linhas.map { |linha| conferida(linha, ancoras[linha['pagina']]) if linha.is_a?(Hash) }
+    nomes = linhas.filter_map { |linha| linha['nome'] if linha.is_a?(Hash) }
+    linhas.map { |linha| conferida(linha, ancoras[linha['pagina']], nomes) if linha.is_a?(Hash) }
   end
 
-  def conferida(linha, ancora)
+  def conferida(linha, ancora, nomes)
     nome = ancora&.escrito(linha['nome'])
     return if nome.blank?
 
     trecho = ancora.escrito(linha['trecho'], maximo: MAXIMO_DO_TRECHO)
     valores = linha.slice(*VALORES).transform_values { |valor| valor.to_s.squish.presence }.compact
-    juntos = valores.select { |_campo, valor| trecho && [nome, valor].all? { |parte| dentro?(trecho, parte) } }
+    juntos = valores.select { |campo, valor| trecho && junto?(trecho, nome, valor, campo == 'limite' ? nomes : []) }
     { 'nome' => nome, 'contratada' => linha['contratada'] == true, **juntos, 'conferir' => (valores.keys - juntos.keys).presence }.compact
   end
 
-  # Pedaço inteiro (Carteira::Leitor::Tokens) e, sem contar espaço e caixa, com a pontuação e os símbolos dele: "5" não é "5%".
-  def dentro?(trecho, parte)
-    TOKENS.sequencia?(TOKENS.new(trecho).palavras, TOKENS.new(parte).palavras) &&
-      trecho.downcase.delete(' ').include?(parte.downcase.delete(' '))
+  # Pedaço inteiro (Carteira::Leitor::Tokens), e depois do nome, com a pontuação e os símbolos dele: "5" não é "5%". `nomes`:
+  # os que não podem aparecer entre o nome e o valor.
+  def junto?(trecho, nome, valor, nomes)
+    return false unless [nome, valor].all? { |parte| TOKENS.sequencia?(TOKENS.new(trecho).palavras, TOKENS.new(parte).palavras) }
+
+    _antes, achou, depois = colado(trecho).partition(colado(nome))
+    entre, com_valor, = depois.partition(colado(valor))
+    achou.present? && com_valor.present? && nomes.none? { |outro| entre.include?(colado(outro)) }
   end
+
+  def colado(texto) = texto.squish.downcase.delete(' ')
 end

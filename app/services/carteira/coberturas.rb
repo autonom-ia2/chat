@@ -9,7 +9,8 @@
 # (Carteira::SegurosParaOAgente), para o PDF que chegou agora.
 module Carteira::Coberturas
   # A leitura que não terminou neste prazo se perdeu (ou a IA estava fora do ar) e pode ser pedida de novo. Depois de
-  # INSISTE pedidos do mesmo PDF, só de mês em mês: a falha que não passa não pode ser paga todo dia.
+  # INSISTE falhas que podem ter sido cobradas, só de mês em mês. A conta sem crédito e a IA fora do ar não contam: quando
+  # voltam, os PDFs que ficaram para trás são lidos no dia seguinte.
   PERDIDA = 24.hours
   INSISTE = 3
   PERDIDA_DE_VEZ = 30.days
@@ -37,7 +38,7 @@ module Carteira::Coberturas
 
   # O PDF saiu do seguro: o que foi lido dele sai junto.
   def esquecer(apolice)
-    gravar(apolice, coberturas: nil, coberturas_do_pdf: nil, coberturas_pedidas_em: nil, coberturas_pedidos: nil)
+    gravar(apolice, coberturas: nil, coberturas_do_pdf: nil, coberturas_pedidas_em: nil, coberturas_falhas: nil)
   end
 
   # `update_columns`: não é mudança do seguro, e não pode esbarrar na validação de um campo antigo.
@@ -51,12 +52,12 @@ module Carteira::Coberturas
     return false if arquivo.nil? || (mesmo && !perdida?(apolice))
 
     gravar(apolice, coberturas: nil, coberturas_do_pdf: arquivo, coberturas_pedidas_em: Time.current,
-                    coberturas_pedidos: mesmo ? apolice.coberturas_pedidos.to_i + 1 : 1)
+                    coberturas_falhas: mesmo ? apolice.coberturas_falhas.to_i : 0)
   end
   private_class_method :marcar
 
   def perdida?(apolice)
-    espera = apolice.coberturas_pedidos.to_i >= INSISTE ? PERDIDA_DE_VEZ : PERDIDA
+    espera = apolice.coberturas_falhas.to_i >= INSISTE ? PERDIDA_DE_VEZ : PERDIDA
     apolice.coberturas.nil? && apolice.coberturas_pedidas_em < espera.ago
   end
   private_class_method :perdida?

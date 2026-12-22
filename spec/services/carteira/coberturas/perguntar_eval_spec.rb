@@ -22,7 +22,10 @@ RSpec.describe Carteira::Coberturas::Perguntar, :aggregate_failures do
       cliente = Crm::Ai::ResponsesClient.new(credential: { api_key: ENV.fetch('OPENAI_API_KEY'), api_base: 'https://api.openai.com', source: :eval },
                                              feature: described_class::FEATURE, account: account)
       paginas = caso['paginas'].map { |numero, texto| Carteira::Leitor::Paginas::Pagina.new(numero: numero, texto: texto) }
-      linhas = described_class.new(account: account, cliente: cliente).call(paginas, documento: caso['documento'])['linhas']
+      lidas = described_class.new(account: account, cliente: cliente).call(paginas, documento: caso['documento'])
+      expect(lidas.slice('numero', 'fim_vigencia')).to eq(caso.slice('numero', 'fim_vigencia')) if caso['numero']
+      expect(lidas['incompleta']).to be(true) if caso['endosso']
+      linhas = lidas['linhas']
 
       expect(linhas).to be_empty if caso['vazia']
       caso['nao_tem'].each { |nome| expect(linhas.pluck('nome')).not_to include(a_string_including(nome)) }

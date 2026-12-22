@@ -28,10 +28,11 @@ RSpec.describe Carteira::Coberturas, :aggregate_failures do
     apolice.pdf.attach(io: Rails.root.join('spec/fixtures/carteira', nome).open, filename: nome, content_type: 'application/pdf', identify: false)
   end
 
-  def responde(*linhas)
+  def responde(*linhas, numero: 'EX-2026.001234', fim: '2027-11-12', endosso: false)
     vazia = { 'contratada' => true, 'limite' => nil, 'franquia' => nil, 'telefone' => nil, 'pagina' => 2 }
     completas = linhas.map { |linha| vazia.merge('trecho' => linha['nome'], **linha) }
-    allow(cliente).to receive(:create).and_return({ text: { coberturas: completas }.to_json, usage: {} })
+    resposta = { numero: numero, fim_vigencia: fim, endosso: endosso, coberturas: completas }
+    allow(cliente).to receive(:create).and_return({ text: resposta.to_json, usage: {} })
   end
 
   def ler
@@ -51,13 +52,16 @@ RSpec.describe Carteira::Coberturas, :aggregate_failures do
       expect { described_class.pedir(apolice.reload) }.to have_enqueued_job(Carteira::LerCoberturasJob)
     end
 
-    it 'a leitura que se perdeu é pedida de novo no dia seguinte e, na quarta vez, só um mês depois' do
-      pedidos = Array.new(5) do
-        described_class.pedir(apolice).tap { travel(25.hours) }
-      end
-      expect(pedidos).to eq([true, true, true, false, false])
+    it 'a leitura que se perdeu é pedida de novo no dia seguinte; a que já falhou paga três vezes, um mês depois' do
+      expect(Array.new(5) { described_class.pedir(apolice).tap { travel(25.hours) } }).to all(be(true))
+
+      apolice.update!(coberturas_falhas: described_class::INSISTE)
+      expect(described_class.pedir(apolice)).to be(false)
+      expect { Carteira::CoberturasPendentesJob.perform_now }.not_to have_enqueued_job(Carteira::LerCoberturasJob)
 
       travel(30.days)
+      expect { Carteira::CoberturasPendentesJob.perform_now }.to have_enqueued_job(Carteira::LerCoberturasJob)
+      travel(31.days)
       expect(described_class.pedir(apolice)).to be(true)
     end
 
@@ -113,26 +117,63 @@ RSpec.describe Carteira::Coberturas, :aggregate_failures do
 
       expect(ler.coberturas).to eq('incompleta' => true, 'linhas' => [{ 'nome' => 'Colisão, incêndio e roubo', 'contratada' => true,
                                                                         'limite' => '100', 'franquia' => '100%' }])
-      expect(described_class::Perguntar.new(account: account).send(:dentro?, 'Vidros franquia de 5 usos', '5%')).to be(false)
+      expect(described_class::Perguntar.new(account: account).send(:junto?, 'Vidros franquia de 5 usos', 'Vidros', '5%', [])).to be(false)
     end
 
-    it 'o PDF de outra apólice não vai ao modelo, nem quando só as datas ou só o documento batem' do
-      allow(cliente).to receive(:create)
-      apolice.update!(numero: 'EX-9', numero_chave: 'EX9')
-      expect(ler.coberturas).to eq('linhas' => [])
+    it 'o limite que está depois do nome de outra cobertura é o dela, e fica a conferir' do
+      responde({ 'nome' => 'Colisão, incêndio e roubo', 'limite' => 'R$ 100.000,00', 'franquia' => 'R$ 3.500,00',
+                 'trecho' => 'Colisão, incêndio e roubo: 100% da tabela de referência Danos materiais a terceiros: R$ 100.000,00 ' \
+                             'Danos corporais a terceiros: R$ 100.000,00 Franquia: R$ 3.500,00' },
+               { 'nome' => 'Danos materiais a terceiros' })
 
-      apolice.update!(coberturas: nil, numero: 'EX-2026.001234', numero_chave: 'EX2026001234',
-                      inicio_vigencia: '2025-11-12', fim_vigencia: '2026-11-12')
+      expect(ler.coberturas['linhas'].first).to eq('nome' => 'Colisão, incêndio e roubo', 'contratada' => true, 'franquia' => 'R$ 3.500,00',
+                                                   'conferir' => ['limite'])
+    end
+
+    it 'o endosso só traz o que mudou: a lista sai incompleta' do
+      responde({ 'nome' => 'Danos materiais a terceiros' }, endosso: true)
+
+      expect(ler.coberturas).to include('incompleta' => true)
+    end
+
+    it 'o PDF de outra apólice não vai ao modelo, e corrigir o seguro faz ler de novo' do
+      allow(cliente).to receive(:create)
+      apolice.update!(inicio_vigencia: '2025-11-12', fim_vigencia: '2026-11-12')
+      described_class.pedir(apolice)
       expect(ler.coberturas).to eq('linhas' => [])
       expect(cliente).not_to have_received(:create)
+
+      apolice.update!(inicio_vigencia: '2026-11-12', fim_vigencia: '2027-11-12')
+      expect(described_class.pedir(apolice)).to be(true)
+      responde({ 'nome' => 'Danos materiais a terceiros' })
+      expect(ler.coberturas['linhas'].size).to eq(1)
+    end
+
+    it 'o PDF do outro carro da mesma pessoa, com as mesmas datas, não vale; nem o da renovação, que cita o número antigo' do
+      apolice.update!(dono_documento: '12345678909', numero: 'EX-9', numero_chave: 'EX9')
+      allow(Carteira::Leitor::Ancora).to receive(:new).and_wrap_original do |original, *args|
+        original.call(*args).tap { |ancora| allow(ancora).to receive(:documento).and_return('12345678909') }
+      end
+      described_class.pedir(apolice)
+      responde({ 'nome' => 'Danos materiais a terceiros' })
+      expect(ler.coberturas).to eq('linhas' => [])
+
+      apolice.update!(numero: 'EX-2026.001234', numero_chave: 'EX2026001234')
+      described_class.pedir(apolice)
+      responde({ 'nome' => 'Danos materiais a terceiros' }, numero: 'EX-2027.1', fim: '2028-11-12')
+      expect(ler.coberturas).to eq('linhas' => [])
     end
 
     it 'não paga outra leitura quando roda de novo, nem quando a resposta não coube' do
-      allow(cliente).to receive(:create).and_return({ text: '{', incomplete_reason: 'max_output_tokens' })
+      cortadas = [Crm::Ai::ResponsesClient::Error.new('empty_response', incomplete_reason: 'max_output_tokens')]
+      allow(cliente).to receive(:create) { cortadas.any? ? raise(cortadas.pop) : { text: '{', incomplete_reason: 'max_output_tokens' } }
       2.times { ler }
-
       expect(cliente).to have_received(:create).once
       expect(apolice.coberturas).to eq('linhas' => [])
+
+      apolice.update!(coberturas: nil)
+      2.times { ler }
+      expect(cliente).to have_received(:create).twice
     end
 
     it 'a resposta do PDF que foi trocado no meio não é guardada, e o pedido antigo não lê o novo' do
@@ -151,6 +192,11 @@ RSpec.describe Carteira::Coberturas, :aggregate_failures do
     it 'a falha do modelo sobe para a nova tentativa, sem o texto da apólice; o arquivo quebrado fica sem cobertura' do
       allow(cliente).to receive(:create).and_raise(Crm::Ai::ResponsesClient::Error, 'texto da apólice')
       expect { ler }.to raise_error(Carteira::Leitor::Campos::Falhou, 'Crm::Ai::ResponsesClient::Error')
+      expect(apolice.reload.coberturas_falhas).to eq(1)
+
+      allow(cliente).to receive(:create).and_raise(Crm::Ai::ResponsesClient::Error.new('sem crédito', status: 429))
+      expect { ler }.to raise_error(Carteira::Leitor::Campos::Falhou)
+      expect(apolice.reload.coberturas_falhas).to eq(1)
 
       guardar_pdf_na(apolice)
       described_class.pedir(apolice.reload)
@@ -171,7 +217,22 @@ RSpec.describe Carteira::Coberturas, :aggregate_failures do
       expect(apolice.inspect).not_to include('Danos materiais')
 
       Carteira::Pdf.new(apolice, user: create(:user, account: account)).tirar
-      expect(apolice.reload).to have_attributes(coberturas: nil, coberturas_do_pdf: nil, coberturas_pedidas_em: nil, coberturas_pedidos: nil)
+      expect(apolice.reload).to have_attributes(coberturas: nil, coberturas_do_pdf: nil, coberturas_pedidas_em: nil, coberturas_falhas: nil)
+    end
+  end
+
+  describe Carteira::LerCoberturasJob do
+    before { guardar_pdf }
+
+    it 'tenta mais uma vez quando a IA falha e desiste sem estourar; sem a IA da conta, descarta' do
+      leitura = instance_double(Carteira::Coberturas::Ler)
+      allow(Carteira::Coberturas::Ler).to receive(:new).and_return(leitura)
+      allow(leitura).to receive(:call).and_raise(Carteira::Leitor::Campos::Falhou, 'x')
+      perform_enqueued_jobs { described_class.perform_later(apolice.id, 1) }
+      expect(leitura).to have_received(:call).twice
+
+      allow(leitura).to receive(:call).and_raise(Carteira::Leitor::Campos::SemIa)
+      expect { described_class.perform_now(apolice.id, 1) }.not_to raise_error
     end
   end
 

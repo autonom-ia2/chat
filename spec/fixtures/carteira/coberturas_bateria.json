@@ -250,5 +250,54 @@
   "tem": {},
   "nao_tem": [],
   "vazia": true
+ },
+ {
+  "caso": "renovação que cita a apólice e a proposta anteriores",
+  "documento": "10020030088",
+  "numero": "0531.77.0009912-4",
+  "fim_vigencia": "2027-11-12",
+  "paginas": [
+   [
+    1,
+    "APÓLICE DE SEGURO AUTO\nApólice nº 0531.77.0009912-4   Proposta nº 4455667   Renova a apólice nº 0531.77.0001234-1 (vigência até 12/11/2026)\nVigência: das 24h de 12/11/2026 às 24h de 12/11/2027\nSegurado: Joao Exemplo CPF 100.200.300-88\nCasco: 100% FIPE   Franquia reduzida: R$ 2.100,00\nGuincho: 300 km"
+   ]
+  ],
+  "tem": {
+   "Casco": {
+    "contratada": true,
+    "limite": "100% FIPE",
+    "franquia": "R$ 2.100,00",
+    "telefone": null
+   },
+   "Guincho": {
+    "contratada": true,
+    "limite": "300 km",
+    "franquia": null,
+    "telefone": null
+   }
+  },
+  "nao_tem": []
+ },
+ {
+  "caso": "endosso que só muda uma cobertura",
+  "documento": "10020030088",
+  "numero": "EX-2026.001234",
+  "fim_vigencia": "2027-11-12",
+  "endosso": true,
+  "paginas": [
+   [
+    1,
+    "ENDOSSO Nº 02 DA APÓLICE Nº EX-2026.001234\nVigência da apólice: 12/11/2026 a 12/11/2027   Endosso válido a partir de 01/12/2026\nSegurado: Joao Exemplo CPF 100.200.300-88\nMotivo: inclusão de cobertura\nCarro reserva: 15 dias\nAs demais coberturas permanecem inalteradas."
+   ]
+  ],
+  "tem": {
+   "Carro reserva": {
+    "contratada": true,
+    "limite": "15 dias",
+    "franquia": null,
+    "telefone": null
+   }
+  },
+  "nao_tem": []
  }
 ]

@@ -65,6 +65,8 @@ class Carteira::Apolice < ApplicationRecord
   include Carteira::DadosDoSegurado
   # #4030: o CPF ou o CNPJ de quem é o seguro, que não muda quando duas fichas são juntadas.
   include Carteira::DonoDoSeguro
+  # #4030: as coberturas lidas do PDF, para o agente responder ao cliente.
+  include Carteira::ComCoberturas
 
   private
 

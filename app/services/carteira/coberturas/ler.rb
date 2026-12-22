@@ -3,12 +3,15 @@
 # de novo não paga outra leitura.
 #
 # O PDF É DESTE SEGURO? (`deste_seguro?`) A tela aceita qualquer PDF, e o de outra apólice guardado por engano faria o agente
-# dizer a cobertura de outra pessoa ou de outro carro. Só vai ao modelo o PDF que traz as datas do seguro e o número da
-# apólice ou o documento do dono.
+# dizer a cobertura de outra pessoa ou de outro carro. São duas conferências:
+# - antes de pagar: as datas do seguro e o número da apólice, ou o documento do dono, têm de estar escritos nele;
+# - com a resposta (`mesma_apolice?`): o fim da vigência que o modelo leu é o do seguro, e o número também, quando o seguro
+#   tem número. É o que separa os dois carros da mesma pessoa, com as mesmas datas, e a renovação, que cita o número antigo.
 #
-# Fica com a lista vazia, para sempre: o PDF que não abre, o que não tem texto, o que não é deste seguro e o longo demais
-# para a resposta. O agente passa a pergunta para a equipe. O que pode dar certo depois sobe para quem chama tentar de novo:
-# a falha do modelo e a do OCR (Carteira::Leitor::Campos::Falhou) e o arquivo que ainda está subindo
+# Fica com a lista vazia o PDF que não abre, o que não tem texto, o que não é deste seguro e o longo demais para a resposta: o
+# agente passa a pergunta para a equipe. Só é lido de novo se o PDF, o número, as datas ou o dono do seguro mudarem
+# (Carteira::ComCoberturas). O que pode dar certo depois sobe para quem chama tentar de novo: a falha do modelo, contada
+# quando pode ter sido cobrada, a do OCR (Carteira::Leitor::Campos::Falhou) e o arquivo que ainda está subindo
 # (ActiveStorage::FileNotFoundError). Nada do PDF vai para log.
 class Carteira::Coberturas::Ler
   # As coberturas ficam nas páginas depois da que traz o CPF: vão mais páginas que na leitura dos dados.
@@ -41,28 +44,47 @@ class Carteira::Coberturas::Ler
     @apolice.pdf.open { |arquivo| perguntar(arquivo.path) }
   rescue Carteira::Leitor::Paginas::Ilegivel, Carteira::Coberturas::Perguntar::Cortada => e
     vazia(e.class.name)
+  rescue Carteira::Coberturas::Perguntar::FalhouPago
+    Carteira::Coberturas.gravar(@apolice, coberturas_falhas: @apolice.coberturas_falhas.to_i + 1)
+    raise
   end
 
   def perguntar(caminho)
-    segurado = @apolice.company || @apolice.contact
-    documento = @apolice.dono_documento || Relacionamentos::Documentos.new(@account).ler(segurado)&.valor
-    paginas = Carteira::Leitor::Paginas.new(caminho, documento: documento, nome: segurado.name, ocr: true, maximo: PAGINAS, seguintes: true)
+    paginas = paginas_do(caminho)
     escolhidas = paginas.escolhidas
-    unless deste_seguro?(escolhidas, documento)
+    unless deste_seguro?(escolhidas)
       raise Carteira::Leitor::Campos::Falhou, 'ocr' if paginas.ocr_falhou?
 
       return vazia('outro_pdf')
     end
 
     lidas = Carteira::Coberturas::Perguntar.new(account: @account, cliente: @cliente).call(escolhidas, documento: documento)
-    inteiro?(paginas) ? lidas : lidas.merge('incompleta' => true)
+    return vazia('outra_apolice') unless mesma_apolice?(lidas, escolhidas)
+
+    inteiro?(paginas) ? lidas.slice('linhas', 'incompleta') : lidas.slice('linhas').merge('incompleta' => true)
   end
 
-  # As datas junto do número: a apólice da renovação cita o número da anterior e começa no dia em que ela termina.
-  def deste_seguro?(paginas, documento)
+  def paginas_do(caminho)
+    Carteira::Leitor::Paginas.new(caminho, documento: documento, nome: segurado.name, ocr: true, maximo: PAGINAS, seguintes: true)
+  end
+
+  def segurado = @apolice.company || @apolice.contact
+
+  def documento
+    @documento ||= @apolice.dono_documento || Relacionamentos::Documentos.new(@account).ler(segurado)&.valor
+  end
+
+  def deste_seguro?(paginas)
     ancora = Carteira::Leitor::Ancora.new(paginas)
     datas = [@apolice.inicio_vigencia, @apolice.fim_vigencia].compact
     datas.all? { |data| ancora.data(data.iso8601) } && (ancora.codigo(@apolice.numero) || ancora.documento(documento)).present?
+  end
+
+  def mesma_apolice?(lidas, paginas)
+    return false unless lidas['fim_vigencia'] == @apolice.fim_vigencia.iso8601
+
+    @apolice.numero_chave.blank? || Carteira::Chave.numero(lidas['numero']) == @apolice.numero_chave ||
+      (lidas['numero'].blank? && Carteira::Leitor::Ancora.new(paginas).codigo(@apolice.numero).present?)
   end
 
   def inteiro?(paginas)
