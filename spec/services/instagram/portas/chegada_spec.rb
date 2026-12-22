@@ -54,9 +54,9 @@ RSpec.describe Instagram::Portas::Chegada do
       expect(described_class.marca_da_mensagem(inbox, evento(message: { mid: 'm1', text: 'Oi' }).except(:referral))).to eq(marca)
     end
 
-    it 'o link aberto antes do anúncio, entregue por último, não vale' do
+    it 'o link aberto antes do anúncio, entregue por último, não vale', :aggregate_failures do
       described_class.do_evento(evento(referral: { source: 'ADS', ad_id: '120200000000000001' }).merge(timestamp: 10.minutes.ago.to_i))
-      described_class.do_evento(evento.merge(timestamp: 1.hour.ago.to_i))
+      expect { described_class.do_evento(evento.merge(timestamp: 1.hour.ago.to_i)) }.not_to have_enqueued_job(job)
 
       expect(described_class.marca_da_mensagem(inbox, evento(message: { mid: 'm1', text: 'Oi' }).except(:referral))).to eq({})
     end

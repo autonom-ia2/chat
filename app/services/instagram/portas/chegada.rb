@@ -28,8 +28,10 @@ module Instagram::Portas::Chegada
     ChatwootExceptionTracker.new(e).capture_exception
   end
 
+  # O clique que chega depois de um mais novo não manda nada: a pessoa já veio por outro lugar.
   def clicou!(porta, pessoa, hora)
-    guardar_clique(porta.inbox_id, pessoa, hora, porta.id)
+    return unless guardar_clique(porta.inbox_id, pessoa, hora, porta.id)
+
     Instagram::Portas::AbriuOLinkJob.perform_later(porta.id, pessoa, hora.to_i)
   end
 
@@ -105,7 +107,7 @@ module Instagram::Portas::Chegada
   end
 
   # Um dia a contar do clique, e não da entrega. O valor: o id da porta e a hora do clique. A Meta não garante a ordem: o que
-  # chega atrasado não troca o mais novo.
+  # chega atrasado não troca o mais novo, e a resposta é nil.
   def guardar_clique(inbox_id, pessoa, hora, porta_id)
     chave = chave(inbox_id, pessoa)
     return if Redis::Alfred.get(chave).to_s.split(':').last.to_i > hora.to_i
