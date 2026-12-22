@@ -84,6 +84,48 @@ RSpec.describe Instagram::Portas::Chegada do
       expect(described_class.marca_da_mensagem(inbox, mensagem)).to eq(marca)
     end
 
+    it 'o clique novo que chega enquanto o velho é gasto continua valendo', :aggregate_failures do
+      mensagem = evento(message: { mid: 'm1', text: 'Oi' }).except(:referral)
+      described_class.do_evento(evento.merge(timestamp: 10.minutes.ago.to_i))
+      conexao = Redis::Alfred.with(&:itself)
+      chegou = false
+      # O EXEC responde nil quando outro job gravou a chave depois do WATCH.
+      allow(conexao).to receive(:multi).and_wrap_original do |original, &bloco|
+        next original.call(&bloco) if chegou
+
+        chegou = true
+        conexao.set(described_class.chave(inbox.id, pessoa), "#{porta.id}:#{1.minute.ago.to_i}")
+        nil
+      end
+
+      expect(described_class.marca_da_mensagem(inbox, mensagem)).to eq(marca)
+      expect(chegou).to be(true)
+      expect(described_class.marca_da_mensagem(inbox, mensagem)).to eq(marca)
+      expect(described_class.marca_da_mensagem(inbox, mensagem)).to eq({})
+    end
+
+    it 'o link aberto antes e entregue depois da mensagem que veio por um anúncio não vale', :aggregate_failures do
+      porta
+      do_anuncio = evento(message: { mid: 'm1', referral: { source: 'ADS', ad_id: '120200000000000001' } }).except(:referral)
+      expect(described_class.marca_da_mensagem(inbox, do_anuncio.merge(timestamp: 10.minutes.ago.to_i * 1000))).to eq({})
+
+      expect { described_class.do_evento(evento.merge(timestamp: 1.hour.ago.to_i)) }.not_to have_enqueued_job(job)
+      expect(described_class.marca_da_mensagem(inbox, evento(message: { mid: 'm2', text: 'Oi' }).except(:referral))).to eq({})
+    end
+
+    it 'com a flag desligada, o toque num anúncio não grava nada', :aggregate_failures do
+      anuncio = evento(referral: { source: 'ADS', ad_id: '120200000000000001' })
+      chave = described_class.chave(inbox.id, pessoa)
+      porta
+      account.disable_features!('instagram_portas_de_entrada')
+      described_class.do_evento(anuncio)
+      expect(Redis::Alfred.get(chave)).to be_nil
+
+      account.enable_features!('instagram_portas_de_entrada')
+      described_class.do_evento(anuncio)
+      expect(Redis::Alfred.get(chave)).to be_present
+    end
+
     it 'a mensagem de antes do clique, entregue atrasada, não gasta o clique', :aggregate_failures do
       described_class.do_evento(evento.merge(timestamp: 10.minutes.ago.to_i))
       mensagem = evento(message: { mid: 'm1', text: 'Oi' }).except(:referral)
@@ -122,6 +164,14 @@ RSpec.describe Instagram::Portas::Chegada do
   end
 
   describe '.abriu!' do
+    it 'com o anúncio tocado antes de o job rodar, não manda a boas-vindas do link' do
+      clique = 5.minutes.ago
+      described_class.do_evento(evento.merge(timestamp: clique.to_i))
+      described_class.do_evento(evento(referral: { source: 'ADS', ad_id: '120200000000000001' }))
+
+      expect { described_class.abriu!(porta, pessoa, hora: Time.zone.at(clique.to_i)) }.not_to change(boas_vindas, :count)
+    end
+
     it 'com a conversa aberta, a boas-vindas sai já e a janela de resposta conta do clique', :aggregate_failures do
       clique = 2.hours.ago
       # O evento que a Meta repete, mais velho, não encurta a janela.

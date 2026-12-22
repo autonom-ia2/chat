@@ -10,6 +10,8 @@ module Instagram::Portas::Chegada
   MARCA = 'instagram_porta_id'.freeze
   CLIQUE_VALE = 1.day
   SEM_PORTA = 0
+  # Outro job gravando o clique da mesma pessoa ao mesmo tempo faz a gravação recomeçar.
+  TENTATIVAS = 5
 
   module_function
 
@@ -46,6 +48,9 @@ module Instagram::Portas::Chegada
     # A Meta reabre a janela de resposta de quem abre o link, a contar do clique.
     Crm::MetaAds::ComentariosIa::JanelaDoToque.anotar!(conversation, hora: hora)
     liberar_o_campo(conversation)
+    # Entre o clique e este job, a pessoa pode ter tocado num anúncio ou já escrito: aí a boas-vindas não é mais daqui.
+    return if passou?(Redis::Alfred.get(chave(porta.inbox_id, pessoa)), hora)
+
     Instagram::Portas::BoasVindas.new(porta, conversation).mandar!
   end
 
@@ -69,10 +74,15 @@ module Instagram::Portas::Chegada
     {}
   end
 
-  # O clique é lido sempre: um vale uma mensagem.
+  # O clique é lido sempre: um vale uma mensagem. A que já diz de onde a pessoa veio deixa a hora: um clique de antes, entregue
+  # depois dela, não vale.
   def veio_pelo_link?(porta, messaging)
     clicou = clique_guardado(porta.inbox_id, messaging)
-    codigo(messaging) == porta.codigo || (clicou && !de_anuncio?(messaging))
+    com_codigo = codigo(messaging) == porta.codigo
+    return clicou.present? unless com_codigo || de_anuncio?(messaging)
+
+    gastar(porta.inbox_id, messaging, Crm::MetaAds::MessagingReferral::Click.time(messaging[:timestamp]) || Time.current)
+    com_codigo
   end
 
   # O nosso código, venha de onde vier; nil quando não há.
@@ -107,35 +117,56 @@ module Instagram::Portas::Chegada
   end
 
   # Um dia a contar do clique, e não da entrega. O valor: o id da porta e a hora do clique. A Meta não garante a ordem: o que
-  # chega atrasado não troca o mais novo, e o entregue duas vezes não volta a valer depois de gasto: a resposta é nil.
+  # chega atrasado não troca o mais novo, e o entregue duas vezes não volta a valer depois de gasto: a resposta é nil. Compara e
+  # grava numa transação (WATCH/MULTI): se outro job gravou no meio, compara de novo.
   def guardar_clique(inbox_id, pessoa, hora, porta_id)
     chave = chave(inbox_id, pessoa)
-    porta_guardada, guardada_em = Redis::Alfred.get(chave).to_s.split(':').map(&:to_i)
-    return if guardada_em && (guardada_em > hora.to_i || (guardada_em == hora.to_i && porta_guardada == SEM_PORTA))
+    resta = (CLIQUE_VALE - (Time.current - hora)).ceil.clamp(1, CLIQUE_VALE.to_i)
+    Redis::Alfred.with do |redis|
+      TENTATIVAS.times do
+        gravou = redis.watch(chave) do
+          next redis.unwatch && :passou if passou?(redis.get(chave), hora)
 
-    resta = CLIQUE_VALE - (Time.current - hora)
-    Redis::Alfred.setex(chave, "#{porta_id}:#{hora.to_i}", resta.ceil.clamp(1, CLIQUE_VALE.to_i))
+          redis.multi { |transacao| transacao.set(chave, "#{porta_id}:#{hora.to_i}", ex: resta) }
+        end
+        return (true unless gravou == :passou) if gravou
+      end
+    end
+    nil
+  end
+
+  # O clique desta hora já não vale: há um mais novo, ou ele mesmo já foi gasto.
+  def passou?(guardado, hora)
+    porta_id, clicado_em = guardado.to_s.split(':').map(&:to_i)
+    return false if clicado_em.nil?
+
+    clicado_em > hora.to_i || (clicado_em == hora.to_i && porta_id == SEM_PORTA)
   end
 
   # Quem tocou num anúncio veio por ele: o clique de antes, no link, já não diz de onde a pessoa veio. Fica a hora, sem porta
-  # nenhuma, para o link aberto antes e entregue depois também não valer.
+  # nenhuma, para o link aberto antes e entregue depois também não valer. Só onde há link e a conta usa as portas.
   def veio_de_anuncio(portas, pessoa, hora)
-    portas.distinct.pluck(:inbox_id).each { |inbox_id| guardar_clique(inbox_id, pessoa, hora, SEM_PORTA) }
+    portas.where(tipo: Instagram::Portas::Link::TIPO).includes(:account).find_each do |porta|
+      guardar_clique(porta.inbox_id, pessoa, hora, SEM_PORTA) if Instagram::Portas::Perguntas.ligada?(porta.account)
+    end
   end
 
   # O id da porta clicada antes desta mensagem. Um clique vale uma mensagem, e só sai daqui com ela gravada: a que falhou volta
   # e ainda o encontra. Gasto, fica a hora, para um clique mais velho entregue depois não valer. A mensagem de antes do clique,
   # entregue atrasada, não o gasta. Sem Redis, segue sem a marca.
   def clique_guardado(inbox_id, messaging)
-    pessoa = messaging.dig(:sender, :id)
-    porta_id, clicado_em = Redis::Alfred.get(chave(inbox_id, pessoa)).to_s.split(':').map(&:to_i)
+    porta_id, clicado_em = Redis::Alfred.get(chave(inbox_id, messaging.dig(:sender, :id))).to_s.split(':').map(&:to_i)
     return if porta_id.nil? || porta_id == SEM_PORTA
 
     escrita_em = Crm::MetaAds::MessagingReferral::Click.time(messaging[:timestamp])
     return if escrita_em && escrita_em.to_i < clicado_em
 
-    ActiveRecord.after_all_transactions_commit { guardar_clique(inbox_id, pessoa, Time.zone.at(clicado_em), SEM_PORTA) }
+    gastar(inbox_id, messaging, Time.zone.at(clicado_em))
     porta_id
+  end
+
+  def gastar(inbox_id, messaging, hora)
+    ActiveRecord.after_all_transactions_commit { guardar_clique(inbox_id, messaging.dig(:sender, :id), hora, SEM_PORTA) }
   end
 
   def chave(inbox_id, pessoa)

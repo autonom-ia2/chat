@@ -36,6 +36,8 @@ Issue: #4012 (épico #4008).
   sempre falso até o PR B da #4009). O aviso de fora do horário continua saindo.
 - Conversa encerrada ou pessoa desconhecida: o clique fica guardado por um dia e vale na próxima mensagem, também na caixa
   de uma conversa só.
+- O clique gasto, ou o anúncio tocado depois dele, deixa a hora guardada: evento atrasado ou repetido não manda a boas-vindas
+  de novo. A gravação é atômica (WATCH/MULTI), e o job confere outra vez antes de mandar.
 - A janela de resposta conta da hora do clique que a Meta manda, e nunca encurta (`JanelaDoToque.anotar!`, `hora:` opcional).
 - O endereço usa o @ de agora, lido do Instagram e guardado por uma hora. Mudou depois de copiado ou baixado: a tela avisa.
 - Histórico de auditoria: mudar a mensagem grava `instagram_direct_link`.
