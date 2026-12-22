@@ -98,7 +98,8 @@ class Crm::MetaAds::ComentariosIa::Classificador
   TEXTO
 
   # O que a IA escolheu (`escolha`), com que certeza e por quê; `chave` é a decisão que vale, nil sem certeza suficiente.
-  Avaliacao = Struct.new(:chave, :escolha, :certeza, :motivo, keyword_init: true)
+  # `talvez_pediu`: a dúvida é se a pessoa aceitou o convite do post (AceiteDoConvite).
+  Avaliacao = Struct.new(:chave, :escolha, :certeza, :motivo, :talvez_pediu, keyword_init: true)
 
   # A pergunta não deu: o motor deixa o comentário com o dono (Bloqueado) ou tenta de novo pelo job (Indisponivel); a
   # tela diz que a IA não está disponível.

@@ -27,8 +27,11 @@
 #   de tentar. Sem o privado, `recebe` é nil: ninguém receberia.
 # - #4039: só no comentário, `material`: o comentário que pediu o que o post promete, se um dos lidos for assim. Fica com o dono. A prévia
 #   não lê comentário a mais para achá-lo.
+# - Roda na requisição, e o rack-timeout corta em 15 s: passado TEMPO_DE_BUSCA, para de ler comentários e mostra os exemplos que achou.
 class Crm::MetaAds::ComentariosIa::Previa
   LIMITE = 10
+  # Segundos, desde o começo.
+  TEMPO_DE_BUSCA = 7
   RECEBE = %w[private price].freeze
   NAO_SE_APLICA = %w[no_reply].freeze
   AMOSTRA = { sample: true }.freeze
@@ -48,6 +51,7 @@ class Crm::MetaAds::ComentariosIa::Previa
   end
 
   def call
+    @comecou = agora
     lido = @fonte.ler
     return { status: lido[:status] } unless lido[:status] == 'ready'
 
@@ -72,10 +76,18 @@ class Crm::MetaAds::ComentariosIa::Previa
   # Para assim que tem um exemplo de cada tipo procurado.
   def procurar(linhas)
     linhas.each_with_object({}) do |linha, achados|
-      break achados if procurados.all? { |tipo| achados.key?(tipo) }
+      break achados if passou_do_tempo? || procurados.all? { |tipo| achados.key?(tipo) }
 
       anotar(achados, linha)
     end
+  end
+
+  def passou_do_tempo?
+    agora - @comecou > TEMPO_DE_BUSCA
+  end
+
+  def agora
+    Process.clock_gettime(Process::CLOCK_MONOTONIC)
   end
 
   # Com a escrita e o assunto proibido, a prévia também procura um comentário sobre ele, até o LIMITE.
@@ -139,7 +151,7 @@ class Crm::MetaAds::ComentariosIa::Previa
 
   def resposta(linhas)
     linha = linhas.find { |candidata| candidata[:respostas].present? }
-    return if linha.nil?
+    return if linha.nil? || passou_do_tempo?
 
     resposta = linha[:respostas].first
     tipo = tipo(classificador(linha).decidir!(resposta[:text], pai: linha[:text]))

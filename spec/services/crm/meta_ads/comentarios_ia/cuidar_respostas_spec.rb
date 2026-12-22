@@ -86,6 +86,16 @@ RSpec.describe Crm::MetaAds::ComentariosIa::Cuidar do
       expect(conversa).to have_received(:para_voce!).with(have_attributes(comment_id: 'c-2'), care, 'material_request')
     end
 
+    it 'na dúvida se ela aceitou o convite, a conversa também abre, dizendo que é dúvida' do
+      avaliacao = Crm::MetaAds::ComentariosIa::Classificador::Avaliacao.new(chave: nil, escolha: 'public', certeza: 0.6, talvez_pediu: true)
+      allow(classificador).to receive(:avaliar!).and_return(avaliacao)
+
+      cuidar
+
+      expect(conversa).to have_received(:para_voce!).with(have_attributes(comment_id: 'c-2'), care, 'material_unsure')
+      expect(registro).to have_received(:gravar!).with(resposta, 'ai_unread', conversation: conversation)
+    end
+
     it 'sem saber quem comentou, só fica com o dono', :aggregate_failures do
       cuidar(resposta(from_id: nil))
 

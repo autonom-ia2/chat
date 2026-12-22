@@ -7,7 +7,7 @@
 # passam por aqui.
 # - Aceitou, sem o "para quem": é o pedido de sempre (no privado, `private`; só no comentário, `material_request`).
 # - Aceitou, com o "para quem": fica com o dono (FORA_DO_CRITERIO). A primeira leitura disse que a pessoa não se encaixa, e só ele decide.
-# - Sem certeza: sem decisão, e o comentário fica com o dono, como no Classificador.
+# - Sem certeza: sem decisão, e o comentário fica com o dono, como no Classificador. `talvez_pediu` diz ao motor que pode ser um pedido.
 # - Não aceitou: vale a primeira leitura.
 #
 # A IA que não respondeu levanta Indisponivel: o motor tenta de novo pelo job e, esgotado, deixa com o dono. Na tela, conta como sem certeza.
@@ -69,7 +69,8 @@ class Crm::MetaAds::ComentariosIa::AceiteDoConvite
 
   def sem_certeza(avaliacao, lido)
     certeza = lido ? lido['certainty'].to_f : avaliacao.certeza
-    CLASSIFICADOR::Avaliacao.new(chave: nil, escolha: avaliacao.escolha, certeza: certeza, motivo: motivo(lido) || avaliacao.motivo)
+    CLASSIFICADOR::Avaliacao.new(chave: nil, escolha: avaliacao.escolha, certeza: certeza, motivo: motivo(lido) || avaliacao.motivo,
+                                 talvez_pediu: true)
   end
 
   def motivo(lido)

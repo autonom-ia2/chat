@@ -32,6 +32,15 @@ RSpec.describe Crm::MetaAds::ComentariosIa::Previa do
     expect(classificador).to have_received(:decidir!).exactly(3).times
   end
 
+  it 'passado o tempo de busca, para de ler e mostra o que achou, em vez de estourar a requisição', :aggregate_failures do
+    allow(fonte).to receive(:ler).and_return({ status: 'ready', linhas: [linha('1', 'Que lindo!'), linha('2', 'Que lindo!'),
+                                                                         linha('3', 'Me passa a receita?')] })
+    allow(previa).to receive(:agora).and_return(0, 1, described_class::TEMPO_DE_BUSCA + 1)
+
+    expect(previa.call).to include(status: 'ready', nao: include(id: '1'), recebe: { sample: true }, resposta: nil)
+    expect(classificador).to have_received(:decidir!).once
+  end
+
   # #2454: no anúncio nas duas redes, cada comentário usa a leitura da foto do post da própria rede, como o motor.
   it 'cada comentário decide com a leitura da foto do post da própria rede' do
     Crm::MetaAdsPostReading.create!(account: account, network: 'instagram', post_id: '1790', description: 'Foto no Instagram')

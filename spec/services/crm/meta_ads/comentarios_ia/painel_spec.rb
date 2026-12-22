@@ -489,7 +489,7 @@ RSpec.describe Crm::MetaAds::ComentariosIa::Painel do
 
     describe 'esperava na fila quando o privado foi desligado' do
       before do
-        acao('3', 'ai_seen').update!(ai_decision: 'private')
+        acao('3', 'ai_seen').update!(ai_decision: 'private', ai_confidence: 0.9)
         acao('3', 'kept_for_owner').update!(ai_reason: Crm::MetaAds::ComentariosIa::Registro::DESLIGADO_NA_FILA)
       end
 
@@ -506,8 +506,10 @@ RSpec.describe Crm::MetaAds::ComentariosIa::Painel do
         allow(fonte).to receive(:ler).and_return({ status: 'ready', linhas: [linha('3').merge(from_id: 'bia')], escondidas: [] })
         expect(item('3')).to include(kind: 'queue_off', can_send_private: true, can_send_all: true)
 
-        Crm::MetaAdsCommentAction.where(comment_id: '3', action: 'ai_seen').update_all(ai_decision: 'no_reply') # rubocop:disable Rails/SkipsModelValidations
-        expect(item('3')).to include(kind: 'queue_off', can_send_private: true, can_send_all: false)
+        [{ ai_confidence: 0.6 }, { ai_decision: 'no_reply', ai_confidence: 0.9 }].each do |mudou|
+          Crm::MetaAdsCommentAction.where(comment_id: '3', action: 'ai_seen').update_all(mudou) # rubocop:disable Rails/SkipsModelValidations
+          expect(item('3')).to include(kind: 'queue_off', can_send_private: true, can_send_all: false)
+        end
       end
 
       it 'recusado o primeiro envio depois disso, ganha a segunda tentativa por todos, e só uma', :aggregate_failures do

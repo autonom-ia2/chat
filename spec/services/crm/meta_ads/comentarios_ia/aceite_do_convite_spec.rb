@@ -65,7 +65,7 @@ RSpec.describe Crm::MetaAds::ComentariosIa::AceiteDoConvite do
     primeira('no_reply')
     [true, false].each do |aceitou|
       aceite(aceitou, 0.6)
-      expect(avaliar).to have_attributes(chave: nil, escolha: 'no_reply', certeza: 0.6)
+      expect(avaliar).to have_attributes(chave: nil, escolha: 'no_reply', certeza: 0.6, talvez_pediu: true)
     end
   end
 

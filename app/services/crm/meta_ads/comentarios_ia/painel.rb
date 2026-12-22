@@ -475,10 +475,15 @@ class Crm::MetaAds::ComentariosIa::Painel # rubocop:disable Metrics/ClassLength 
     marca = Crm::MetaAds::ComentariosIa::MarcaDoPedido
     @pediram_o_material << acao.comment_id if Crm::MetaAds::ComentariosIa::Cuidar::MATERIAL.include?(acao.ai_decision)
     @fora_do_criterio << acao.comment_id if acao.ai_decision == Crm::MetaAds::ComentariosIa::AceiteDoConvite::FORA_DO_CRITERIO
-    @receberiam << acao.comment_id if RECEBEM_O_PRIVADO.include?(acao.ai_decision)
+    @receberiam << acao.comment_id if receberia?(acao)
     @sairam_da_fila << acao.comment_id if acao.ai_reason == Crm::MetaAds::ComentariosIa::Registro::DESLIGADO_NA_FILA
     @pediu_de_novo << acao.comment_id if acao.ai_reason == marca::DE_NOVO
     @primeiro_envio << acao.comment_id if acao.ai_reason == marca::PRIMEIRA
+  end
+
+  # Sem certeza suficiente, a IA deixou com o dono: a escolha dela fica gravada, mas não vale como decisão.
+  def receberia?(acao)
+    RECEBEM_O_PRIVADO.include?(acao.ai_decision) && acao.ai_confidence.to_f >= Crm::MetaAds::ComentariosIa::Classificador::CERTEZA_MINIMA
   end
 
   def resultados

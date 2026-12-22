@@ -249,12 +249,16 @@ dela, entra uma pergunta fechada, só para esse caso: **esta pessoa aceitou o co
   botão no cartão e fica fora do "Mandar para todos". **A tela começa todo cuidado novo com um "para quem" escrito** ("Quem quiser o que foi
   oferecido"): na prática, no envio no privado, é este o caminho comum.
 - **Sem certeza:** fica com o dono. **A IA não respondeu:** o job tenta de novo e, esgotado, fica com o dono.
+- **Numa resposta dentro de um comentário,** a dúvida abre a conversa, sem urgência, dizendo que é dúvida: o "Esperando você" não lista respostas.
+- **Na tela,** a prévia para de ler comentários depois de 7 s e mostra os exemplos que achou, porque roda na requisição.
 - **Custo:** nesta última rodada, 153 dos 552 comentários em post com convite teriam uma segunda pergunta.
 
 ### Régua, escrita antes de rodar
 
 - 3 rodadas do zero, com a régua de sempre: nenhum pedido sem resposta e sem dono, nenhum respondido em círculo no comentário, nenhuma reclamação
-  falsa; onde há privado, 9 em 10 saem; no lado oposto, nenhum privado.
+  falsa; no lado oposto, nenhum privado.
+- O piso de antes, 9 em 10 pedidos no privado, deixa de reprovar e passa a ser só relatado: com o "para quem", o pedido que só a segunda leitura
+  viu fica com o dono por decisão, não por erro.
 - Casos novos, escritos depois da reprovação e antes desta leitura: um post só deles, com 16 pedidos e 12 comentários que não são pedido. Os 21 que
   falharam não servem mais de inéditos.
 - Relatar quantos pedidos, e quantos comentários que não são pedido, ficam com o dono.

@@ -57,6 +57,8 @@ class Crm::MetaAds::ComentariosIa::Cuidar # rubocop:disable Metrics/ClassLength 
   MATERIAL = [Crm::MetaAds::ComentariosIa::Classificador::PEDIU_O_MATERIAL,
               Crm::MetaAds::ComentariosIa::AceiteDoConvite::FORA_DO_CRITERIO].freeze
   COM_O_DONO = [FICA_COM_O_DONO, Crm::MetaAds::ComentariosIa::Classificador::DONO, *MATERIAL].freeze
+  # O porquê, na conversa, de quem talvez tenha pedido o material.
+  TALVEZ_PEDIU = 'material_unsure'.freeze
 
   # #2519: o comentário como fica nas linhas do Registro, que o Esperando conta por anúncio. Também o CuidarJob, quando
   # as tentativas acabam.
@@ -105,7 +107,7 @@ class Crm::MetaAds::ComentariosIa::Cuidar # rubocop:disable Metrics/ClassLength 
     return da_conta_na_leitura if da_conta?
 
     decisao = decidir
-    decisao ? executar(decisao) : nao_cuidou('sem_certeza')
+    decisao ? executar(decisao) : sem_certeza
   rescue Crm::MetaAds::ComentariosIa::Classificador::Bloqueado => e
     nao_cuidou(e.code)
   rescue StandardError
@@ -117,6 +119,7 @@ class Crm::MetaAds::ComentariosIa::Cuidar # rubocop:disable Metrics/ClassLength 
   # dono (FICA_COM_O_DONO: o Painel a mostra em "Esperando você", não como "não se aplica").
   def decidir
     avaliacao = avaliar
+    @talvez_pediu = avaliacao&.talvez_pediu
     @registro.decisao!(registrado, avaliacao) if avaliacao
     decisao = avaliacao&.chave
     return decisao unless %w[private price].include?(decisao)
@@ -145,9 +148,16 @@ class Crm::MetaAds::ComentariosIa::Cuidar # rubocop:disable Metrics/ClassLength 
   end
 
   # O comentário fica com o dono, com o porquê só no log (ids, nunca o texto).
-  def nao_cuidou(motivo)
+  def nao_cuidou(motivo, conversation: nil)
     Rails.logger.info("[comentarios_ia] não cuidou motivo=#{motivo} #{ids}")
-    @registro.gravar!(registrado, Crm::MetaAds::ComentariosIa::Registro::NAO_CUIDOU)
+    @registro.gravar!(registrado, Crm::MetaAds::ComentariosIa::Registro::NAO_CUIDOU, **{ conversation: conversation }.compact)
+  end
+
+  # #4039: a dúvida se uma resposta pediu o material também abre a conversa, pelo mesmo motivo de `com_o_dono`.
+  def sem_certeza
+    return nao_cuidou('sem_certeza') unless @talvez_pediu && @comentario.resposta? && @comentario.from_id.present?
+
+    agir { nao_cuidou('sem_certeza', conversation: @conversa.para_voce!(@comentario, care, TALVEZ_PEDIU)) }
   end
 
   def ids
