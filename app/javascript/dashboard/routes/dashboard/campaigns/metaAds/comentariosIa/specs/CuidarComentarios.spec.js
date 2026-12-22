@@ -865,6 +865,27 @@ describe('CuidarComentarios (#2212)', () => {
           );
         });
 
+        it('a leitura do post falhou pelo login (422, sem Painel nem post): o mesmo aviso, com o botão, e a lista volta', async () => {
+          ComentariosIaAPI.getCuidado.mockRejectedValue(
+            Object.assign(new Error('x'), {
+              response: { status: 422, data: { error: 'needs_permission' } },
+            })
+          );
+          const wrapper = await montar(daPagina);
+
+          expect(wrapper.find('[data-ia-error]').exists()).toBe(false);
+          expect(aviso(wrapper).exists()).toBe(false);
+          expect(problema(wrapper).text()).toContain(
+            'O Facebook desconectou. Conecte de novo'
+          );
+
+          ligado([esperando({ network: 'facebook' })], { network: 'facebook' });
+          await conectarOFacebook(wrapper);
+
+          expect(problema(wrapper).exists()).toBe(false);
+          expect(wrapper.find('[data-ia-facebook-back]').exists()).toBe(true);
+        });
+
         it('entrou com outro Facebook, ou deixou a Página desmarcada: diz isso, sem o recado de erro, e pede de novo', async () => {
           semLista('needs_login', { network: 'facebook' });
           FBChannel.reauthorizeFacebookPage.mockRejectedValue({
@@ -1874,7 +1895,6 @@ describe('CuidarComentarios (#2212)', () => {
     [422, 'no_post', 'não aparece numa rede'],
     [422, 'no_inbox', 'Conecte a caixa'],
     [422, 'needs_login', 'Entre de novo na Meta'],
-    [404, 'not_connected', 'não está conectada'],
     [404, 'ad_not_found', 'Não achei este anúncio'],
   ])(
     'erro %s %s: diz o motivo, sem "Tentar de novo" (tentar não cura)',
@@ -1886,6 +1906,20 @@ describe('CuidarComentarios (#2212)', () => {
       expect(wrapper.find('[data-ia-error] button').exists()).toBe(false);
     }
   );
+
+  it('erro 404 not_connected no anúncio: diz qual conexão caiu, com o botão que leva a ela', async () => {
+    ComentariosIaAPI.getCuidado.mockRejectedValue(
+      falhaCom(404, 'not_connected')
+    );
+    const wrapper = await montar({ origin: 'anuncio' });
+
+    expect(wrapper.find('[data-ia-error]').exists()).toBe(false);
+    expect(wrapper.find('[data-ia-painel-problem]').text()).toContain(
+      'A conexão com os Anúncios da Meta caiu.'
+    );
+    await wrapper.find('[data-ia-painel-connect]').trigger('click');
+    expect(push).toHaveBeenCalled();
+  });
 
   it('Meta fora do ar: diz e oferece tentar de novo', async () => {
     ComentariosIaAPI.getCuidado.mockRejectedValue(

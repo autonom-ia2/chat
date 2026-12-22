@@ -364,6 +364,17 @@ RSpec.describe Crm::MetaAds::ComentariosIa::EsperaDoLimite do
       expect(acoes('c-1')).to include('private_reply_unsure')
     end
 
+    it 'o login venceu e não dá para reler o comentário: sai da fila, e o dono confere, sem mandar de novo', :aggregate_failures do
+      sem_login = instance_double(Crm::MetaAds::ComentariosIa::Rede::Instagram)
+      allow(sem_login).to receive(:ler).and_raise(Crm::MetaAds::ComentariosIa::Rede::Indisponivel)
+      allow(Crm::MetaAds::ComentariosIa::Rede).to receive(:para).and_return(sem_login)
+
+      travel_to(2.minutes.from_now) { varrer }
+
+      expect(mandados).to be_empty
+      expect(acoes('c-1')).to contain_exactly('ai_seen', 'private_reply', 'private_reply_unsure')
+    end
+
     it 'a equipe respondeu no meio: sai da fila, e a pessoa continua reservada, porque pode já ter recebido' do
       Crm::MetaAdsCommentAction.record!(account: account, network: 'instagram', comment_id: 'c-1', action: 'reply', actor: 'user',
                                         user: create(:user, account: account))
@@ -386,6 +397,24 @@ RSpec.describe Crm::MetaAds::ComentariosIa::EsperaDoLimite do
 
     described_class.terminou!(inbox.id, 'c-1')
     expect(described_class.comecar!(inbox.id, 'c-1')).to be(false)
+  end
+
+  it 'o Redis falha bem quando o comentário ia para depois: ele continua na vez, e volta para a fila no prazo', :aggregate_failures do
+    comenta('c-1')
+    meta_volta
+    mandados.clear
+    allow(Crm::MetaAds::ComentariosIa::CuidarDaEspera).to receive(:new).and_raise('defeito')
+    allow(described_class).to receive(:adiar!).and_raise(Redis::CannotConnectError)
+    allow(Crm::MetaAds::ComentariosIa::EsperaDoLimiteJob).to receive(:perform_later)
+    described_class.chamar(inbox.id)
+    expect { Crm::MetaAds::ComentariosIa::EsperaDoLimiteJob.perform_now(inbox.id, 'c-1') }.to raise_error(Redis::CannotConnectError)
+
+    allow(Crm::MetaAds::ComentariosIa::CuidarDaEspera).to receive(:new).and_call_original
+    allow(Crm::MetaAds::ComentariosIa::EsperaDoLimiteJob).to receive(:perform_later).and_call_original
+    Redis::Alfred.delete("#{described_class::PREFIXO}::ENVIANDO::#{inbox.id}::c-1")
+    travel_to(6.minutes.from_now) { varrer }
+
+    expect(mandados).to eq(['c-1'])
   end
 
   it 'o job chamado não rodou no prazo: o comentário volta para a fila' do

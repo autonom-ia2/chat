@@ -100,8 +100,12 @@ const changing = ref(false);
 
 const on = computed(() => ['on', 'paused'].includes(painel.value?.care));
 const BACK_KEY = { anuncio: 'BACK_AD', post: 'BACK_POST' };
+// Sem o Painel e sem o post (o login da Página venceu, e a leitura voltou como erro), a caixa que veio diz a rede.
 const network = computed(
-  () => painel.value?.network || props.post?.network || 'instagram'
+  () =>
+    painel.value?.network ||
+    props.post?.network ||
+    (props.facebookInboxId ? 'facebook' : 'instagram')
 );
 const NETWORK_ICON = {
   instagram: 'i-woot-instagram-color',
@@ -358,7 +362,8 @@ const { podeLiberar, liberar } = useLiberarAcesso({
   reler: async () => {
     esquecerAConexao();
     await carregar();
-    noFacebook.value = painel.value?.status === 'ready' ? 'voltou' : 'entrou';
+    noFacebook.value =
+      !erro.value && painel.value?.status === 'ready' ? 'voltou' : 'entrou';
     await nextTick();
     voltouOFacebook.value?.focus();
   },
@@ -618,7 +623,7 @@ const textoDosAntigos = computed(() =>
     </div>
 
     <div
-      v-else-if="erro && !bloqueado"
+      v-else-if="erro && !bloqueado && !conexaoQueCaiu"
       role="alert"
       data-ia-error
       class="flex flex-col items-start gap-3 rounded-2xl bg-n-solid-1 p-6 ring-1 ring-inset ring-n-weak"
@@ -635,7 +640,7 @@ const textoDosAntigos = computed(() =>
       />
     </div>
 
-    <template v-else-if="painel || bloqueado">
+    <template v-else-if="painel || bloqueado || conexaoQueCaiu">
       <AvisoDoInstagram
         v-if="estadoDoAviso"
         ref="aviso"

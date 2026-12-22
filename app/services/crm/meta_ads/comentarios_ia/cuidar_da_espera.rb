@@ -75,6 +75,12 @@ class Crm::MetaAds::ComentariosIa::CuidarDaEspera < Crm::MetaAds::ComentariosIa:
     lido && (@comentario = @comentario.lido(**lido))
   end
 
+  def leu_o_comentario?
+    ler_o_comentario.present?
+  rescue Crm::MetaAds::ComentariosIa::Rede::Indisponivel
+    false
+  end
+
   # A mesma régua do envio na hora: o que o dono pediu não depende de o cuidado dizer para quem mandar (PrivadoDoDono).
   def manda_no_privado?
     @lugar.de_novo ? care.no_privado? : care.privado?
@@ -128,11 +134,12 @@ class Crm::MetaAds::ComentariosIa::CuidarDaEspera < Crm::MetaAds::ComentariosIa:
     sem_mandar
   end
 
-  # A equipe recebe a conversa com o que a pessoa escreveu. Apagado o comentário, fica só o motivo.
+  # A equipe recebe a conversa com o que a pessoa escreveu. Apagado o comentário, ou sem a Meta para ler (o login pode ter vencido, e
+  # a espera não teria fim), fica só o motivo.
   def ja_chamou_a_meta
     return :saiu if privado_confirmado?
 
-    ler_o_comentario ? para_voce('private_reply_unsure') : @registro.gravar!(registrado, 'private_reply_unsure')
+    leu_o_comentario? ? para_voce('private_reply_unsure') : @registro.gravar!(registrado, 'private_reply_unsure')
     :saiu
   end
 

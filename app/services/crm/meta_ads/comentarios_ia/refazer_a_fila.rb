@@ -4,7 +4,8 @@
 #
 # A varredura pergunta de 5 em 5 minutos (`precisa?`). Com o Redis de pé, a marca FEITA faz a leitura do banco acontecer uma vez por
 # hora; sem ele, a marca também se foi, e a leitura é na hora. Uma consulta diz as contas com gente esperando (mesmo que o cuidado tenha
-# sido apagado: a pessoa precisa ficar livre). Só elas são lidas, em lotes, e só se mexe em quem falta no Redis.
+# sido apagado: a pessoa precisa ficar livre). Só elas são lidas, em lotes, e só se mexe em quem falta no Redis. A consulta varre
+# a tabela: 55 ms com 1 milhão de linhas. Se ela crescer muito além disso, um índice parcial em NA_FILA resolve.
 class Crm::MetaAds::ComentariosIa::RefazerAFila
   ESPERA = Crm::MetaAds::ComentariosIa::EsperaDoLimite
   FEITA = "#{ESPERA::PREFIXO}::FEITA".freeze
