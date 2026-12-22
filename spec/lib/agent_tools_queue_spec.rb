@@ -16,6 +16,17 @@ RSpec.describe AgentToolsQueue do
     end
   end
 
+  # #4030: a leitura das coberturas leva minutos. Numa fila comum, uma carteira nova ocuparia as threads de todo mundo.
+  it 'as leituras longas têm duas threads só delas, fora do sidekiq.yml, e é nessa fila que o job entra' do
+    config = Sidekiq::Config.new
+    described_class.configurar(config)
+    filas = YAML.safe_load(ERB.new(Rails.root.join('config/sidekiq.yml').read).result, permitted_classes: [Symbol])[:queues]
+
+    expect(config.capsules.fetch('leituras_longas')).to have_attributes(queues: %w[leituras_agora leituras_longas], mode: :strict, concurrency: 2)
+    expect(filas).not_to include('leituras_longas', 'leituras_agora')
+    expect(Carteira::LerCoberturasJob.new.queue_name).to eq(described_class::LEITURAS)
+  end
+
   it 'sem o ENV a concorrencia e o padrao' do
     with_modified_env(AGENT_TOOLS_CONCURRENCY: nil) do
       expect(described_class.concorrencia).to eq(10)
@@ -24,16 +35,16 @@ RSpec.describe AgentToolsQueue do
 
   it 'ENV que nao e inteiro nao derruba o boot: cai no padrao e avisa' do
     with_modified_env(AGENT_TOOLS_CONCURRENCY: 'dez') do
-      expect { expect(described_class.pool_do_sidekiq(10)).to eq(20) }.to output(a_string_including('AGENT_TOOLS_CONCURRENCY')).to_stderr
+      expect { expect(described_class.pool_do_sidekiq(10)).to eq(22) }.to output(a_string_including('AGENT_TOOLS_CONCURRENCY')).to_stderr
     end
   end
 
-  it 'o pool do worker soma as threads do processo principal e as do capsule' do
+  it 'o pool do worker soma as threads do processo principal e as dos capsules' do
     with_modified_env(AGENT_TOOLS_CONCURRENCY: nil) do
-      expect(described_class.pool_do_sidekiq(30)).to eq(40)
+      expect(described_class.pool_do_sidekiq(30)).to eq(42)
     end
     with_modified_env(AGENT_TOOLS_CONCURRENCY: '4') do
-      expect(described_class.pool_do_sidekiq(10)).to eq(14)
+      expect(described_class.pool_do_sidekiq(10)).to eq(16)
     end
   end
 
@@ -43,7 +54,7 @@ RSpec.describe AgentToolsQueue do
     antes = config.concurrency
     config.concurrency = 30
 
-    expect(described_class.pool_do_sidekiq).to eq(30 + described_class.concorrencia)
+    expect(described_class.pool_do_sidekiq).to eq(30 + described_class.concorrencia + described_class::LEITURAS_DE_CADA_VEZ)
   ensure
     config.concurrency = antes
   end

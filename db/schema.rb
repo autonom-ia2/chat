@@ -10,7 +10,7 @@
 #
 # It's strongly recommended that you check this file into your version control system.
 
-ActiveRecord::Schema[8.0].define(version: 2026_12_21_214937) do
+ActiveRecord::Schema[8.0].define(version: 2026_12_22_094509) do
   # These extensions should be enabled to support this database
   enable_extension "pg_catalog.plpgsql"
   enable_extension "pg_stat_statements"
@@ -2287,6 +2287,11 @@ ActiveRecord::Schema[8.0].define(version: 2026_12_21_214937) do
     t.string "cep"
     t.string "placa"
     t.integer "bonus_classe", limit: 2
+    t.string "dono_documento"
+    t.jsonb "coberturas"
+    t.bigint "coberturas_do_pdf"
+    t.datetime "coberturas_pedidas_em"
+    t.integer "coberturas_falhas"
     t.index ["account_id", "fim_vigencia"], name: "index_carteira_apolices_on_account_id_and_fim_vigencia"
     t.index ["account_id", "origem", "origem_ref"], name: "idx_carteira_apolices_origem_ref", unique: true, where: "(origem_ref IS NOT NULL)"
     t.index ["account_id", "seguradora_chave", "numero_chave", "fim_vigencia"], name: "idx_carteira_apolices_seguradora_numero_vigencia", unique: true, where: "(numero_chave IS NOT NULL)"
@@ -2306,6 +2311,20 @@ ActiveRecord::Schema[8.0].define(version: 2026_12_21_214937) do
     t.check_constraint "segurado_sexo::text = ANY ('{F,M}'::text[])", name: "carteira_apolices_sexo"
     t.check_constraint "tipo::text = ANY ('{auto,residencial,vida,empresarial,outro}'::text[])", name: "carteira_apolices_tipo"
     t.check_constraint "valor_centavos IS NULL OR valor_centavos >= 0", name: "carteira_apolices_valor"
+  end
+
+  create_table "carteira_confirmacoes", force: :cascade do |t|
+    t.bigint "account_id", null: false
+    t.bigint "contact_inbox_id", null: false
+    t.string "documento"
+    t.datetime "confirmada_em"
+    t.datetime "usada_em"
+    t.integer "erros", default: 0, null: false
+    t.datetime "errou_em"
+    t.datetime "created_at", null: false
+    t.datetime "updated_at", null: false
+    t.index ["account_id"], name: "index_carteira_confirmacoes_on_account_id"
+    t.index ["contact_inbox_id"], name: "index_carteira_confirmacoes_on_contact_inbox_id", unique: true
   end
 
   create_table "carteira_leitura_itens", force: :cascade do |t|
@@ -6120,6 +6139,8 @@ ActiveRecord::Schema[8.0].define(version: 2026_12_21_214937) do
   add_foreign_key "carteira_apolices", "companies", on_delete: :nullify
   add_foreign_key "carteira_apolices", "contacts"
   add_foreign_key "carteira_apolices", "crm_cards", on_delete: :nullify
+  add_foreign_key "carteira_confirmacoes", "accounts"
+  add_foreign_key "carteira_confirmacoes", "contact_inboxes", on_delete: :cascade
   add_foreign_key "carteira_leitura_itens", "accounts"
   add_foreign_key "carteira_leitura_itens", "carteira_apolices", column: "apolice_id", on_delete: :nullify
   add_foreign_key "carteira_leitura_itens", "carteira_leituras", column: "leitura_id", on_delete: :cascade

@@ -94,9 +94,11 @@ module Autonomia::Agents::Tools::Registry
   ].freeze
 
   # As que entram só pela flag da conta (`Agent#ferramentas_nativas`), nunca pela escolha na tela: ficam fora de
-  # `permitidas_para`, e a API recusa o slug em `native_tool_slugs`. A memória sob demanda (#3824).
+  # `permitidas_para`, e a API recusa o slug em `native_tool_slugs`. A memória sob demanda (#3824) e os seguros do
+  # cliente (#4030).
   PELA_FLAG = [
-    Autonomia::Agents::Tools::Native::ConsultarHistorico
+    Autonomia::Agents::Tools::Native::ConsultarHistorico,
+    Autonomia::Agents::Tools::Native::SegurosDoCliente
   ].freeze
 
   TOOLS = (DE_ATENDIMENTO + DO_GUIA + DO_CONTRATADO + PELA_FLAG).freeze

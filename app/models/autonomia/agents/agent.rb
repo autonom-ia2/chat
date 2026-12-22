@@ -283,12 +283,11 @@ module Autonomia
       # #3504: na Lia, a agenda e o mapa e o contato se somam às do deploy, pelos mesmos gatilhos dos outros agentes (a
       # página escolhida, o telefone do bloco "Endereço e telefone"). As de cotação continuam as do deploy.
       # #3824: e a memória sob demanda, com a flag da conta, no agente que fala com o cliente (`ConsultarHistorico`).
+      # #4030: e os seguros do cliente, com a flag da conta que tem a carteira de seguros (`SegurosDoCliente`).
       def ferramentas_nativas
-        ::Autonomia::Agents::Tools::Native::ConsultarHistorico.com_historico(
-          self, ::Autonomia::Agents::Tools::Native::CartaoDaPagina.com_cartoes(
-                  self, ::Autonomia::Agents::Tools::Native::Agenda.com_agenda(self, ferramentas_da_base)
-                )
-        )
+        nativas = ::Autonomia::Agents::Tools::Native
+        slugs = nativas::CartaoDaPagina.com_cartoes(self, nativas::Agenda.com_agenda(self, ferramentas_da_base))
+        nativas::SegurosDoCliente.com_seguros(self, nativas::ConsultarHistorico.com_historico(self, slugs))
       end
 
       # Aplica config gerada pelo Construtor (token-guarded — análogo a ai_guarded_update do

@@ -49,6 +49,40 @@ RSpec.describe Carteira::Guardar do
     [apolices.order(:id).map(&:attributes), Carteira::ApoliceEvento.count]
   end
 
+  # #4030: o CPF ou o CNPJ do segurado, guardado no próprio seguro.
+  describe 'de quem é o seguro' do
+    def com_documento(origem, documento)
+      gravador(origem).call(dados, contato: pessoa, documento: documento)
+    end
+
+    it 'guarda o documento da fonte, e o que falta ou não confere fica sem dono' do
+      expect(com_documento('pdf', '100.200.300-88').apolice.dono_documento).to eq('10020030088')
+      apolices.destroy_all
+      expect(com_documento('pdf', '100.200.300-00').apolice.dono_documento).to be_nil
+    end
+
+    it 'completa o seguro que já existe sem dono, sem mudar a situação nem a história' do
+      apolice = guardar.apolice
+
+      expect { expect(com_documento('planilha', '10020030088').situacao).to eq('igual') }.not_to change(Carteira::ApoliceEvento, :count)
+      expect(apolice.reload.dono_documento).to eq('10020030088')
+    end
+
+    it 'só troca o dono por fonte tão forte quanto a origem do seguro, e quem vem sem documento não apaga' do
+      apolice = com_documento('pdf', '10020030088').apolice
+
+      com_documento('planilha', '40050060007')
+      com_documento('conector', nil)
+      expect(apolice.reload).to have_attributes(dono_documento: '10020030088', origem: 'conector')
+
+      com_documento('pdf', '40050060007')
+      expect(apolice.reload.dono_documento).to eq('10020030088')
+
+      com_documento('conector', '40050060007')
+      expect(apolice.reload.dono_documento).to eq('40050060007')
+    end
+  end
+
   describe 'a apólice que a conta ainda não tem' do
     it 'nasce da pessoa, com a origem de quem chamou e o primeiro passo da história' do
       resultado = guardar
