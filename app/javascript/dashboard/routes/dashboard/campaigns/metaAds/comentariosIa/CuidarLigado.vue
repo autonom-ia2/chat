@@ -29,8 +29,8 @@ import {
 // de escrita. #3489: em "Esperando você", onde o privado do agente resolve, o botão "Chamar no privado" (o servidor diz onde
 // cabe, `can_send_private`): pede a confirmação com a prévia (CuidarComentarios) e o agente manda a mensagem com o texto e o
 // botão, como faria sozinho. No celular, "Ver na caixa" e "Pausar" ficam presos ao pé, ao lado do botão redondo do menu do painel.
-// #4010: com o limite de mensagens por hora da Meta, a tela diz quantas pessoas faltam e em quanto tempo termina. Quando a rede recusou
-// mais de uma, "Esperando você" sobe para o alto com um "Tentar de novo" para todas.
+// #4010: com o limite de mensagens por hora da Meta, a tela diz quantas pessoas faltam e em quanto tempo termina. "Esperando você"
+// sobe para o alto quando há alguém e, se a rede recusou mais de uma pessoa, traz um "Tentar de novo" para todas.
 const props = defineProps({
   // #3492: o Instagram recusou o privado, e o caminho (entrar de novo na mesma caixa) está no aviso do alto
   // (AvisoDoInstagram): o cartão só diz quem ficou sem a mensagem e aponta para ele.
@@ -362,6 +362,11 @@ const daLista = group =>
 const oResto = group => doGrupo(group).length - daLista(group).length;
 // A rede deste cuidado, para o aviso dizer quem limita ou recusou.
 const rede = computed(() => props.data.network || 'instagram');
+const aRede = computed(() =>
+  t(
+    `${KEY}.QUEUE.WHO_MIDDLE.${props.data.status === 'not_connected' ? 'both' : rede.value}`
+  )
+);
 const quemLimita = computed(() => t(`${KEY}.QUEUE.WHO.${rede.value}`));
 const contado = (chave, count, extra = {}) =>
   t(chave, { count: format(count), ...extra }, count);
@@ -411,15 +416,17 @@ const avisosDaFila = computed(() => {
   ].filter(Boolean);
 });
 // O resultado do último "Tentar de novo", quando ele acaba: todas, só algumas ou nenhuma. Em "só para quem segue", o que saiu foi o
-// botão.
+// botão. Sem conseguir ler os comentários, não dá para dizer quem ficou de fora.
 const resultado = computed(() => {
+  if (props.semLeitura || props.data.status !== 'ready') return null;
   const { retried = 0, missed = 0 } = fila.value;
   if (mandandoDeNovo.value || !(retried || missed)) return null;
   if (!retried)
     return {
       ok: false,
+      ninguem: true,
       texto: contado(`${KEY}.RETRY_ALL.NONE`, missed, {
-        rede: t(`${KEY}.QUEUE.WHO_MIDDLE.${rede.value}`),
+        rede: aRede.value,
       }),
     };
   const frase = contado(
@@ -433,6 +440,16 @@ const resultado = computed(() => {
       : t(`${KEY}.RETRY_ALL.DONE`, { frase }),
   };
 });
+// Várias pessoas que passaram dos 7 dias: o motivo é um só, dito uma vez no alto do grupo.
+const vencidos = computed(() =>
+  toSee.value.filter(item => item.kind === 'expired')
+);
+const variosVencidos = computed(() => vencidos.value.length > 1);
+// O cartão não repete o que o aviso no alto já disse.
+const ditoNoAlto = item =>
+  peloDeTodos(item) ||
+  (variosVencidos.value && item.kind === 'expired') ||
+  (resultado.value?.ninguem && item.kind === 'failed' && item.owner_tried_at);
 // Quem tocou em "Tentar de novo" perde o botão de vista: o foco vai ao aviso que o substitui, ou ao erro, junto do botão.
 const avisoDaFila = ref(null);
 const erroNoBotao = ref(null);
@@ -664,8 +681,31 @@ const startedText = computed(() => {
           />
         </button>
       </template>
+      <div
+        v-if="group.key === 'waiting' && variosVencidos"
+        data-ia-expired-all
+        class="flex items-start gap-3 rounded-xl bg-n-amber-2 p-4 ring-1 ring-inset ring-n-amber-6"
+      >
+        <span
+          class="flex size-9 shrink-0 items-center justify-center rounded-lg bg-n-solid-1 text-n-amber-11"
+        >
+          <span class="i-lucide-triangle-alert size-5" aria-hidden="true" />
+        </span>
+        <div class="flex min-w-0 flex-1 flex-col gap-1">
+          <p class="m-0 text-base font-semibold leading-6 text-n-slate-12">
+            {{ contado(`${KEY}.EXPIRED_ALL.TITLE`, vencidos.length) }}
+          </p>
+          <p class="m-0 text-sm leading-6 text-n-slate-12">
+            {{ $t(`${KEY}.EXPIRED_ALL.TEXT`, { ver: verNoPost }) }}
+          </p>
+        </div>
+      </div>
       <p v-if="!group.items.length" class="m-0 text-sm text-n-slate-11">
-        {{ $t(`${KEY}.TO_SEE_EMPTY`) }}
+        {{
+          semLeitura && group.key === 'waiting'
+            ? $t(`${KEY}.TO_SEE_OFFLINE`, { rede: aRede })
+            : $t(`${KEY}.TO_SEE_EMPTY`)
+        }}
       </p>
       <ul
         v-else-if="daLista(group).length"
@@ -693,7 +733,7 @@ const startedText = computed(() => {
             {{ citado(item) }}
           </p>
           <p
-            v-if="mostraMotivo(item) && !peloDeTodos(item)"
+            v-if="mostraMotivo(item) && !ditoNoAlto(item)"
             data-ia-reason
             class="m-0 text-sm"
             :class="
@@ -870,7 +910,7 @@ const startedText = computed(() => {
         :class="corDoSelo"
       >
         <span class="size-4" :class="iconeDoSelo" aria-hidden="true" />
-        {{ $t(`META_ADS_COMMENTS_AI.${selo}`) }}
+        {{ $t(`META_ADS_COMMENTS_AI.${selo}`, { rede: aRede }) }}
       </span>
       <span
         v-for="item in selos"

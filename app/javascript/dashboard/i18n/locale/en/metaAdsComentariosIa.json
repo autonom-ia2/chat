@@ -118,7 +118,8 @@
           "CAIXA": "inbox {id}"
         },
         "COPIAR_FRASE": "Copy the sentence"
-      }
+      },
+      "PROBLEM_FACEBOOK": "Facebook disconnected. Connect it again so I can read the comments and send the messages."
     },
     "OLD_DIALOG": {
       "OLDER": "1 more comment is older than 7 days and can't get a DM. It stays with you: reply in the comment. | {count} more comments are older than 7 days and can't get a DM. They stay with you: reply in the comment.",
@@ -258,7 +259,7 @@
         "HOURS": "I will finish within {count} hour. | I will finish in about {count} hours.",
         "HINT": "{rede} limits messages per hour. I keep going on my own.",
         "PAUSED": "{count} person is in line. | {count} people are in line.",
-        "PAUSED_HINT": "Turn me back on and I will pick up where I stopped.",
+        "PAUSED_HINT": "Tap “Resume” and I will pick up where I stopped.",
         "WHO": {
           "instagram": "Instagram",
           "facebook": "Facebook",
@@ -282,8 +283,13 @@
         "DONE": "Done. {frase}",
         "SENT_BUTTON": "I sent the button to {count} person. | I sent the button to {count} people.",
         "SENT": "{count} person got it. | {count} people got it.",
-        "MISSED": "{count} did not: see “Waiting for you”. | {count} did not: see “Waiting for you”.",
-        "NONE": "I tried again and {rede} did not accept it. {count} person still did not get it. | I tried again and {rede} did not accept it. {count} people still did not get it."
+        "MISSED": "{count} did not get it: see “Waiting for you”. | {count} did not get it: see “Waiting for you”.",
+        "NONE": "I tried again and {rede} did not accept it. {count} person still did not get it. Tap “Message in private” or reply on the comment. | I tried again and {rede} did not accept it. {count} people still did not get it. Tap “Message in private” on each one or reply on the comment."
+      },
+      "TO_SEE_OFFLINE": "When {rede} is back, I will show who is waiting for you here.",
+      "EXPIRED_ALL": {
+        "TITLE": "{count} person is past the 7 days | {count} people are past the 7 days",
+        "TEXT": "Many people commented, and Meta only allows private messages up to 7 days after the comment. Tap “{ver}” and reply on the comment."
       }
     },
     "DONO": {
@@ -650,6 +656,6 @@
       "SENDING": "Sending the file…",
       "FAILED": "I couldn't send the file. Try again."
     },
-    "BADGE_SEM_LEITURA": "Stopped until Instagram is back"
+    "BADGE_SEM_LEITURA": "Stopped until {rede} is back"
   }
 }

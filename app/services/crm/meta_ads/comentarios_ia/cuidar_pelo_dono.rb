@@ -94,7 +94,7 @@ class Crm::MetaAds::ComentariosIa::CuidarPeloDono < Crm::MetaAds::ComentariosIa:
 
     @pessoa_nossa = reserva == :nova
     # Quem já espera o limite por hora da Meta vem antes (#4010).
-    return esperar('private') if Crm::MetaAds::ComentariosIa::EsperaDoLimite.gente_na_vez?(@comentario.inbox_id)
+    return esperar('private') if gente_na_frente?
 
     enviar(textos_do_dono)
   end

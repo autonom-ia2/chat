@@ -818,13 +818,16 @@ describe('CuidarComentarios (#2212)', () => {
         expect(push).not.toHaveBeenCalled();
       });
 
-      it('numa Página do Facebook: o texto de sempre, sem o aviso do Instagram', async () => {
+      it('numa Página do Facebook: diz o que caiu e leva a conectar, sem o aviso do Instagram', async () => {
         semLista('needs_login', { network: 'facebook' });
         const wrapper = await montar({ instagramInboxId: 7 });
 
         expect(wrapper.find('[data-ia-painel-problem]').text()).toContain(
-          'Entre de novo na Meta'
+          'O Facebook desconectou. Conecte de novo'
         );
+        expect(wrapper.text()).toContain('Parado até o Facebook voltar');
+        await wrapper.find('[data-ia-painel-connect]').trigger('click');
+        expect(push).toHaveBeenCalled();
         expect(aviso(wrapper).exists()).toBe(false);
       });
 
@@ -1777,6 +1780,23 @@ describe('CuidarComentarios (#2212)', () => {
     expect(aviso.text()).toContain('Entre de novo na Meta');
     expect(aviso.find('button').exists()).toBe(false);
     expect(wrapper.find('[data-ia-on]').exists()).toBe(true);
+  });
+
+  it('Anúncios da Meta sem conexão: o aviso leva a conectar, ou diz a quem pedir', async () => {
+    ComentariosIaAPI.getCuidado.mockResolvedValue({
+      data: painel({ care: 'on', para_quem: 'x', status: 'not_connected' }),
+    });
+    const wrapper = await montar({ origin: 'anuncio' });
+    expect(wrapper.find('[data-ia-painel-connect]').text()).toBe(
+      'Conectar os Anúncios da Meta'
+    );
+
+    chaves.faltam = ['meta_ads_manage'];
+    const semAcesso = await montar({ origin: 'anuncio' });
+    expect(semAcesso.find('[data-ia-painel-connect]').exists()).toBe(false);
+    expect(semAcesso.find('[data-ia-painel-problem]').text()).toContain(
+      'Peça a quem cuida da conta'
+    );
   });
 
   it('Painel sem a lista (Meta fora do ar): o aviso oferece tentar de novo', async () => {

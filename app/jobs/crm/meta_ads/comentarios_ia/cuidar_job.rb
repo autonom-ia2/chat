@@ -6,7 +6,7 @@
 # crescente (cerca de 4 horas no total). Depois, o comentário fica com a pessoa: a reserva `ai_seen` e o `ai_unread`
 # são gravados (o painel mostra "não cuidei"), com aviso no log só com ids, e ele não volta à fila. A pessoa que este
 # comentário tenha reservado fica livre para outro comentário dela. O limite de mensagens por hora da Meta não passa por aqui:
-# o comentário entra na fila da caixa (EsperaDoLimite, #4010), e quem chega depois espera atrás dele (CuidarNaOrdem).
+# o comentário entra na fila da caixa (EsperaDoLimite, #4010).
 # O privado aceita até 7 dias: 4 horas cobrem uma queda sem segurar o comentário para sempre.
 class Crm::MetaAds::ComentariosIa::CuidarJob < ApplicationJob
   queue_as :low
@@ -28,6 +28,6 @@ class Crm::MetaAds::ComentariosIa::CuidarJob < ApplicationJob
   end
 
   def perform(dados)
-    Crm::MetaAds::ComentariosIa::CuidarNaOrdem.new(Crm::MetaAds::ComentariosIa::Comentario.new(**dados.symbolize_keys)).call
+    Crm::MetaAds::ComentariosIa::Cuidar.new(Crm::MetaAds::ComentariosIa::Comentario.new(**dados.symbolize_keys)).call
   end
 end

@@ -77,6 +77,22 @@ module Crm::MetaAds::ComentariosIa::Registro
     true
   end
 
+  # #4010: a pessoa espera o limite de mensagens por hora da Meta. A linha guarda o lugar dela (EsperaDoLimite::Lugar, só ids e valores
+  # simples) em `ai_reason`: é daqui que a fila se refaz se o Redis se perder.
+  def gravar_espera!(comentario, lugar)
+    Crm::MetaAdsCommentAction.record!(account: Account.find(comentario.account_id), network: comentario.network,
+                                      comment_id: comentario.comment_id, action: NA_FILA, actor: ACTOR, ad_id: comentario.ad_id,
+                                      ai_reason: lugar)
+  end
+
+  def esperando?(comentario)
+    linha(comentario, NA_FILA).exists?
+  end
+
+  def lugares_da_espera(account_id)
+    acoes(account_id).where(action: NA_FILA).where.not(ai_reason: nil).pluck(:ai_reason)
+  end
+
   # O privado em resposta a comentário (2º nível, #2454) que a Meta recusou: o código e o subcódigo dela, sem texto, para
   # consulta (o InstagramPrivateReply grava a mesma linha no Instagram).
   def recusa_do_privado!(comentario, codigo:, subcodigo:)
@@ -153,6 +169,12 @@ module Crm::MetaAds::ComentariosIa::Registro
   # O privado deste comentário chegou a ser mandado à Meta (`attempt!`): pode ter saído, mesmo sem confirmação.
   def chamou_a_meta?(comentario)
     linha(comentario, 'private_reply').where.not(attempted_at: nil).exists?
+  end
+
+  # A chamada deste privado está saindo agora, em outro processo: ainda não dá para dizer se saiu.
+  def chamando_a_meta?(comentario)
+    linha(comentario, 'private_reply').where(confirmed_at: nil, failed_at: nil)
+                                      .exists?(attempted_at: Crm::MetaAdsCommentAction::IN_FLIGHT.ago..)
   end
 
   # A conversa nasce depois da reivindicação: o id dela entra na linha.

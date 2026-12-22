@@ -188,7 +188,7 @@ describe('CuidarLigado: o limite por hora da Meta (#4010)', () => {
       'direct',
       0,
       38,
-      'Tentei de novo e o Instagram não aceitou. 38 pessoas continuam sem receber.',
+      'Tentei de novo e o Instagram não aceitou. 38 pessoas continuam sem receber. Toque em “Chamar no privado” em cada uma ou responda no comentário.',
     ],
   ])(
     'terminou (%s, %s sim, %s não): %s',
@@ -197,6 +197,32 @@ describe('CuidarLigado: o limite por hora da Meta (#4010)', () => {
       expect(aviso(wrapper, 'result').text()).toBe(texto);
     }
   );
+
+  it('várias pessoas passaram dos 7 dias: o motivo aparece uma vez, no alto', () => {
+    const wrapper = montar({
+      to_see: ['1', '2'].map(id => ({
+        ...recusado(id),
+        kind: 'expired',
+        can_retry: false,
+        can_send_private: false,
+      })),
+    });
+    expect(wrapper.find('[data-ia-expired-all]').text()).toContain(
+      '2 pessoas passaram dos 7 dias'
+    );
+    expect(wrapper.find('[data-ia-reason]').exists()).toBe(false);
+  });
+
+  it('sem conseguir ler, a lista vazia não diz que nada precisa da pessoa', () => {
+    const wrapper = montar(fila(), { semLeitura: true });
+    expect(wrapper.text()).toContain('Quando o Instagram voltar');
+    expect(wrapper.text()).not.toContain('nada precisa de você');
+  });
+
+  it('sem conseguir ler os comentários: não diz que terminou, porque não sabe quem ficou de fora', () => {
+    const wrapper = montar({ ...fila({ retried: 36 }), status: 'needs_login' });
+    expect(aviso(wrapper, 'result').exists()).toBe(false);
+  });
 
   it('o pedido falhou: o motivo aparece junto do botão, com o foco', async () => {
     const wrapper = mount(

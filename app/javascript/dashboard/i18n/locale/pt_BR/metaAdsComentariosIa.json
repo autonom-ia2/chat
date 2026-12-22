@@ -118,7 +118,8 @@
           "CAIXA": "a caixa {id}"
         },
         "COPIAR_FRASE": "Copiar a frase"
-      }
+      },
+      "PROBLEM_FACEBOOK": "O Facebook desconectou. Conecte de novo para eu ler os comentários e mandar as mensagens."
     },
     "OLD_DIALOG": {
       "OLDER": "Outro comentário tem mais de 7 dias e não recebe mensagem no privado. Ele fica com você: responda no comentário. | Outros {count} comentários têm mais de 7 dias e não recebem mensagem no privado. Eles ficam com você: responda no comentário.",
@@ -283,7 +284,12 @@
         "SENT_BUTTON": "Mandei o botão para {count} pessoa. | Mandei o botão para {count} pessoas.",
         "SENT": "{count} pessoa recebeu. | {count} pessoas receberam.",
         "MISSED": "Faltou {count}: veja em “Esperando você”. | Faltaram {count}: veja em “Esperando você”.",
-        "NONE": "Tentei de novo e {rede} não aceitou. {count} pessoa continua sem receber. | Tentei de novo e {rede} não aceitou. {count} pessoas continuam sem receber."
+        "NONE": "Tentei de novo e {rede} não aceitou. {count} pessoa continua sem receber. Toque em “Chamar no privado” ou responda no comentário. | Tentei de novo e {rede} não aceitou. {count} pessoas continuam sem receber. Toque em “Chamar no privado” em cada uma ou responda no comentário."
+      },
+      "TO_SEE_OFFLINE": "Quando {rede} voltar, eu mostro aqui quem espera você.",
+      "EXPIRED_ALL": {
+        "TITLE": "{count} pessoa passou dos 7 dias | {count} pessoas passaram dos 7 dias",
+        "TEXT": "Muita gente comentou, e a Meta só deixa mandar no privado até 7 dias depois do comentário. Toque em “{ver}” e responda no comentário."
       }
     },
     "DONO": {
@@ -650,6 +656,6 @@
       "SENDING": "Enviando o arquivo…",
       "FAILED": "Não consegui enviar o arquivo. Tente de novo."
     },
-    "BADGE_SEM_LEITURA": "Parado até o Instagram voltar"
+    "BADGE_SEM_LEITURA": "Parado até {rede} voltar"
   }
 }

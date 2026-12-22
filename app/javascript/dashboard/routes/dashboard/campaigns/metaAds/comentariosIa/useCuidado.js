@@ -424,10 +424,13 @@ export function useCuidado(alvo) {
     }
     if (deQuem !== chaveDo(target())) return false;
     // Outra pessoa já pediu, ou ninguém mais espera: a lista lida agora diz o que há.
-    if (['comment_not_found', ...DA_CONEXAO].includes(erroDoPedido))
-      erroDoPedido = null;
+    const caiu = DA_CONEXAO.includes(erroDoPedido);
+    if (caiu || erroDoPedido === 'comment_not_found') erroDoPedido = null;
     if (!erroDoPedido) await lerSemErro();
     if (deQuem !== chaveDo(target())) return false;
+    // A conexão falhou no toque e voltou na leitura: nada saiu, e a tela diz.
+    if (caiu && painel.value?.status === 'ready')
+      erroDoPedido = 'meta_unavailable';
     deNovo.value = { indo: false, erro: erroDoPedido };
     return !erroDoPedido;
   };

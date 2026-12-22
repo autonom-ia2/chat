@@ -246,6 +246,8 @@ class Crm::MetaAds::ComentariosIa::Cuidar # rubocop:disable Metrics/ClassLength 
     return nao_cuidou('sem_quem_comentou') if @comentario.from_id.blank? || @comentario.post_id.blank?
 
     return ja_tem_privado unless @registro.reservar_pessoa!(registrado)
+    # Com gente esperando o limite por hora da Meta nesta caixa (#4010), quem chega entra na fila, e a IA só escreve na vez.
+    return esperar(decisao) if gente_na_frente?
 
     textos = textos_reservados(decisao)
     # O agente não soube escrever: fica com o dono, no "Esperando você".
@@ -327,6 +329,10 @@ class Crm::MetaAds::ComentariosIa::Cuidar # rubocop:disable Metrics/ClassLength 
     Rails.logger.info("[comentarios_ia] limite da Meta no privado codigo=#{envio.codigo} http=#{envio.http} #{ids}")
     Crm::MetaAds::ComentariosIa::EsperaDoLimite.fechar!(@comentario.inbox_id)
     esperar(decisao)
+  end
+
+  def gente_na_frente?
+    Crm::MetaAds::ComentariosIa::EsperaDoLimite.gente_na_vez?(@comentario.inbox_id)
   end
 
   def esperar(decisao)

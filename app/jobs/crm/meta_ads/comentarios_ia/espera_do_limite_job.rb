@@ -20,9 +20,12 @@ class Crm::MetaAds::ComentariosIa::EsperaDoLimiteJob < ApplicationJob
 
   private
 
+  # A linha de espera no banco é que diz se a pessoa ainda espera.
   def na_vez
     lugar = @espera.lugar(@inbox_id, @comment_id)
-    resolver(lugar) if lugar
+    return @espera.sair!(@inbox_id, @comment_id) unless lugar && Crm::MetaAds::ComentariosIa::Registro.esperando?(lugar.comentario)
+
+    resolver(lugar)
   rescue StandardError => e
     # Um defeito num comentário não prende os de trás: ele fica para depois, até os 7 dias.
     @espera.adiar!(@inbox_id, @comment_id)
@@ -32,9 +35,9 @@ class Crm::MetaAds::ComentariosIa::EsperaDoLimiteJob < ApplicationJob
   def resolver(lugar)
     desfecho = Crm::MetaAds::ComentariosIa::CuidarDaEspera.new(lugar).call
     case desfecho
-    when :limite then @espera.devolver!(@inbox_id, @comment_id, lugar)
+    when :limite then @espera.devolver!(lugar)
     when :depois then @espera.adiar!(@inbox_id, @comment_id)
-    when :parado then @espera.parar!(@inbox_id, @comment_id, lugar)
+    when :parado then @espera.parar!(lugar)
     else
       @espera.abriu!(@inbox_id) if desfecho == :mandou
       sair_da_fila(lugar)

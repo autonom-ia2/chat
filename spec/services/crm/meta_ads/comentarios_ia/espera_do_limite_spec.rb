@@ -21,8 +21,8 @@ RSpec.describe Crm::MetaAds::ComentariosIa::EsperaDoLimite do
   end
 
   # Como o CuidarJob, que recebe cada comentário novo.
-  def comenta(comment_id, motor: Crm::MetaAds::ComentariosIa::CuidarNaOrdem, **)
-    motor.new(comentario(comment_id, **), classificador: classificador).call
+  def comenta(comment_id, **)
+    Crm::MetaAds::ComentariosIa::Cuidar.new(comentario(comment_id, **), classificador: classificador).call
   end
 
   def acoes(comment_id)
@@ -30,10 +30,10 @@ RSpec.describe Crm::MetaAds::ComentariosIa::EsperaDoLimite do
   end
 
   # A Meta volta a aceitar, e a pausa da fila acaba.
-  def meta_volta
+  def meta_volta(caixa = inbox)
     resposta_da_meta.default_proc = proc { |hash, id| hash[id] = aceito }
     resposta_da_meta.clear
-    Redis::Alfred.delete("#{described_class::PREFIXO}::FECHADA::#{inbox.id}")
+    Redis::Alfred.delete("#{described_class::PREFIXO}::FECHADA::#{caixa.id}")
   end
 
   # Entra na fila com a caixa aberta: a vez chega na hora.
@@ -88,7 +88,8 @@ RSpec.describe Crm::MetaAds::ComentariosIa::EsperaDoLimite do
     envios = Crm::MetaAds::ComentariosIa::LimiteDaMeta::CODIGOS.map { |codigo| { codigo: codigo } } << { http: 429 }
     envios.each_with_index do |dados, indice|
       resposta_da_meta["l-#{indice}"] = Crm::MetaAds::ComentariosIa::Rede::Envio.new(ok: false, erro: 'meta_refused', **dados)
-      comenta("l-#{indice}", motor: Crm::MetaAds::ComentariosIa::Cuidar)
+      comenta("l-#{indice}")
+      limpar_a_fila
     end
 
     expect(Crm::MetaAdsCommentAction.where(action: 'private_reply_waiting').count).to eq(envios.size)
@@ -111,15 +112,102 @@ RSpec.describe Crm::MetaAds::ComentariosIa::EsperaDoLimite do
   it 'quem comenta com a fila aberta não passa na frente, e a IA não escreve antes da vez dele', :aggregate_failures do
     comenta('c-1', quando: 2.minutes.ago)
     resposta_da_meta['novo'] = aceito
+    allow(Crm::MetaAds::ComentariosIa::Escrita).to receive_messages(ligada?: true, new: nil)
     comenta('novo')
+    allow(Crm::MetaAds::ComentariosIa::Escrita).to receive(:ligada?).and_return(false)
 
     expect(mandados).to eq(['c-1'])
+    expect(Crm::MetaAds::ComentariosIa::Escrita).not_to have_received(:new)
     expect(acoes('novo')).to contain_exactly('ai_seen', 'private_reply_waiting')
 
     mandados.clear
     meta_volta
     varrer
     expect(mandados).to eq(%w[c-1 novo])
+  end
+
+  it 'a fila de uma caixa não segura outra' do
+    comenta('c-1')
+    outra = create(:inbox, account: account)
+    resposta_da_meta['na-outra'] = aceito
+
+    item = comentario('na-outra').tap { |novo| novo.inbox_id = outra.id }
+    Crm::MetaAds::ComentariosIa::Cuidar.new(item, classificador: classificador).call
+
+    expect(mandados).to eq(%w[c-1 na-outra])
+  end
+
+  it 'post que viralizou não segura o outro post da mesma caixa: um de cada por vez' do
+    outro = create(:crm_meta_ads_comment_care, account: account, target_id: '1791')
+    comenta('a-1', quando: 9.minutes.ago)
+    %w[a-2 a-3 a-4].each_with_index { |id, indice| comenta(id, quando: (8 - indice).minutes.ago) }
+    described_class.entrar!(comentario('b-1').tap { |item| item.post_id = '1791' }, care: outro, decisao: 'private')
+    meta_volta
+    mandados.clear
+
+    varrer
+
+    expect(mandados).to match_array(%w[a-1 a-2 a-3 a-4 b-1])
+    expect(mandados.index('b-1')).to be < mandados.index('a-3')
+    expect(mandados - ['b-1']).to eq(%w[a-1 a-2 a-3 a-4])
+  end
+
+  it 'o ritmo: no máximo POR_MINUTO por minuto, e a caixa se marca para continuar no seguinte', :aggregate_failures do
+    stub_const("#{described_class}::POR_MINUTO", 2)
+    travel_to(Time.current.beginning_of_minute)
+    3.times { |indice| comenta("c-#{indice}", quando: (5 - indice).minutes.ago) }
+    meta_volta
+    mandados.clear
+
+    varrer
+    expect(mandados).to eq(%w[c-0 c-1])
+    expect(performed_jobs.count { |job| job[:job] == Crm::MetaAds::ComentariosIa::EsperaDoLimiteVarreduraJob && job[:at] }).to eq(1)
+
+    travel_to(1.minute.from_now)
+    perform_enqueued_jobs { Crm::MetaAds::ComentariosIa::EsperaDoLimiteVarreduraJob.perform_later(inbox.id) }
+    expect(mandados).to eq(%w[c-0 c-1 c-2])
+  end
+
+  it 'o Redis se perde no meio da fila: todos recebem, na ordem, uma vez só, e nada vira trabalho do dono', :aggregate_failures do
+    %w[c-1 c-2 c-3].each_with_index { |id, indice| comenta(id, quando: (5 - indice).minutes.ago) }
+    meta_volta
+    %w[c-2 c-3].each { |id| resposta_da_meta[id] = no_limite }
+    varrer
+    expect(acoes('c-1')).to eq(['ai_seen'])
+
+    limpar_a_fila
+    meta_volta
+    mandados.clear
+    varrer
+    varrer
+
+    expect(mandados).to eq(%w[c-2 c-3])
+    expect(Crm::MetaAdsCommentAction.where(account: account).pluck(:action).uniq).to eq(['ai_seen'])
+  end
+
+  it 'com o Redis de pé, a fila não é refeita a cada varredura' do
+    comenta('c-1')
+    allow(Crm::MetaAds::ComentariosIa::Registro).to receive(:lugares_da_espera).and_call_original
+
+    2.times { varrer }
+
+    expect(Crm::MetaAds::ComentariosIa::Registro).to have_received(:lugares_da_espera).once
+  end
+
+  it 'o mesmo cuidado em duas redes, pausado: cada caixa guarda a sua gente', :aggregate_failures do
+    outra = create(:inbox, account: account)
+    comenta('c-1', quando: 2.minutes.ago)
+    described_class.fechar!(outra.id)
+    described_class.entrar!(comentario('f-1').tap { |item| item.inbox_id = outra.id }, care: care, decisao: 'private')
+    care.update!(status: 'paused')
+    [inbox, outra].each { |caixa| meta_volta(caixa) }
+    varrer
+    mandados.clear
+    care.update!(status: 'on')
+
+    varrer
+
+    expect(mandados).to match_array(%w[c-1 f-1])
   end
 
   it 'o limite volta no meio da fila: quem falta continua esperando, e a fila para até a pausa acabar', :aggregate_failures do
@@ -155,33 +243,44 @@ RSpec.describe Crm::MetaAds::ComentariosIa::EsperaDoLimite do
     expect(acoes('c-2')).to include('private_reply_already')
   end
 
-  it 'o processo morreu depois de chamar a Meta: não manda de novo, e o dono confere' do
-    comenta('c-1')
-    Crm::MetaAdsCommentAction.record!(account: account, network: 'instagram', comment_id: 'c-1', action: 'private_reply', actor: 'ai').attempt!
-    meta_volta
-    mandados.clear
-
-    varrer
-
-    expect(mandados).to be_empty
-    expect(acoes('c-1')).to include('private_reply_unsure')
-    expect(acoes('c-1')).not_to include('private_reply_waiting')
-  end
-
-  it 'o processo morreu depois de chamar a Meta e o dono pausou: a equipe recebe a conversa com o que a pessoa escreveu', :aggregate_failures do
-    comenta('c-1')
-    Crm::MetaAdsCommentAction.record!(account: account, network: 'instagram', comment_id: 'c-1', action: 'private_reply', actor: 'ai').attempt!
-    care.update!(status: 'paused')
-    meta_volta
-    conversa = class_double(Crm::MetaAds::ComentariosIa::Conversa, para_voce!: conversation)
-    allow(Crm::MetaAds::ComentariosIa::CuidarDaEspera).to receive(:new).and_wrap_original do |original, lugar|
-      original.call(lugar, conversa: conversa)
+  describe 'um privado que já chamou a Meta e não teve resposta' do
+    before do
+      comenta('c-1', from_id: 'ana')
+      Crm::MetaAdsCommentAction.record!(account: account, network: 'instagram', comment_id: 'c-1', action: 'private_reply', actor: 'ai').attempt!
+      meta_volta
+      mandados.clear
     end
 
-    varrer
+    it 'ainda saindo em outro processo: espera para ver, e só depois o dono confere, sem mandar de novo', :aggregate_failures do
+      varrer
+      expect(acoes('c-1')).to contain_exactly('ai_seen', 'private_reply', 'private_reply_waiting')
 
-    expect(conversa).to have_received(:para_voce!).with(an_object_having_attributes(text: 'Quero!'), care, 'private_reply_unsure')
-    expect(acoes('c-1')).to include('private_reply_unsure')
+      travel_to(11.minutes.from_now) { varrer }
+      expect(mandados).to be_empty
+      expect(acoes('c-1')).to contain_exactly('ai_seen', 'private_reply', 'private_reply_unsure')
+    end
+
+    it 'o dono pausou: a equipe recebe a conversa com o que a pessoa escreveu', :aggregate_failures do
+      care.update!(status: 'paused')
+      conversa = class_double(Crm::MetaAds::ComentariosIa::Conversa, para_voce!: conversation)
+      allow(Crm::MetaAds::ComentariosIa::CuidarDaEspera).to receive(:new).and_wrap_original do |original, lugar|
+        original.call(lugar, conversa: conversa)
+      end
+
+      travel_to(2.minutes.from_now) { varrer }
+
+      expect(conversa).to have_received(:para_voce!).with(an_object_having_attributes(text: 'Quero!'), care, 'private_reply_unsure')
+      expect(acoes('c-1')).to include('private_reply_unsure')
+    end
+
+    it 'a equipe respondeu no meio: sai da fila, e a pessoa continua reservada, porque pode já ter recebido' do
+      Crm::MetaAdsCommentAction.record!(account: account, network: 'instagram', comment_id: 'c-1', action: 'reply', actor: 'user',
+                                        user: create(:user, account: account))
+
+      varrer
+
+      expect(Crm::MetaAdsCommentPerson.pluck(:comment_id)).to eq(['c-1'])
+    end
   end
 
   it 'a fila do Sidekiq atrasou e há dois jobs do mesmo comentário: só um cuida dele', :aggregate_failures do
@@ -351,22 +450,25 @@ RSpec.describe Crm::MetaAds::ComentariosIa::EsperaDoLimite do
     expect(acoes('c-1')).to include('private_reply_waiting')
   end
 
-  it 'só ids no Redis: nem o texto nem o nome de quem comentou' do
+  it 'só ids no Redis e na linha de espera: nem o texto nem o nome de quem comentou', :aggregate_failures do
     comenta('c-1')
 
-    guardado = Redis::Alfred.with { |conn| conn.hvals("#{described_class::PREFIXO}::LUGARES::#{inbox.id}") }.join
+    no_redis = Redis::Alfred.with { |conn| conn.hvals("#{described_class::PREFIXO}::LUGARES::#{inbox.id}") }
+    no_banco = Crm::MetaAds::ComentariosIa::Registro.lugares_da_espera(account.id)
 
-    expect(guardado).to include('c-1')
-    expect(guardado).not_to include('Quero!')
-    expect(guardado).not_to include('from_name')
+    expect(no_redis).to eq(no_banco)
+    expect(no_banco.first).to include('c-1')
+    expect(no_banco.first).not_to include('Quero!')
+    expect(no_banco.first).not_to include('from_name')
   end
 
   describe '.do_cuidado (a tela)' do
-    it 'conta quem espera neste post, e as horas pela fila da caixa inteira', :aggregate_failures do
+    it 'conta quem espera neste post, e as horas pelo rodízio com o outro post da caixa', :aggregate_failures do
       outro = create(:crm_meta_ads_comment_care, account: account, target_id: '1791')
       comenta('c-1')
-      stub_const("#{described_class}::POR_HORA", 2)
       %w[d-1 d-2].each { |id| described_class.entrar!(comentario(id), care: outro, decisao: 'private') }
+      # Um por hora: a vez de c-1 chega, no máximo, depois de uma volta dos dois posts.
+      stub_const("#{described_class}::POR_MINUTO", 1 / 60.0)
 
       expect(described_class.do_cuidado(care, [inbox.id])).to eq(waiting: 1, retrying: [], hours: 2, retried: 0, asked: [])
     end

@@ -38,6 +38,7 @@ class Crm::MetaAds::ComentariosIa::CuidarDaEspera < Crm::MetaAds::ComentariosIa:
   end
 
   def na_vez
+    return :depois if @registro.chamando_a_meta?(registrado)
     return ja_chamou_a_meta if @registro.chamou_a_meta?(registrado)
     return venceu unless na_janela?
 
@@ -62,6 +63,7 @@ class Crm::MetaAds::ComentariosIa::CuidarDaEspera < Crm::MetaAds::ComentariosIa:
 
   def desfecho
     return :limite if @no_limite
+    return :depois if @outro_envio
 
     @mandou ? :mandou : :saiu
   end
@@ -91,9 +93,19 @@ class Crm::MetaAds::ComentariosIa::CuidarDaEspera < Crm::MetaAds::ComentariosIa:
     @agiu = false
   end
 
+  # É a vez dela.
+  def gente_na_frente?
+    false
+  end
+
   # O limite de novo: a pessoa já está na vez, e o lugar é o mesmo.
   def esperar(_decisao)
     @no_limite = true
+  end
+
+  # Outro envio deste comentário ainda está saindo: espera para ver no que deu, com a pessoa reservada.
+  def outro_envio
+    @outro_envio = !privado_confirmado?
   end
 
   def na_conversa(...)
@@ -121,9 +133,9 @@ class Crm::MetaAds::ComentariosIa::CuidarDaEspera < Crm::MetaAds::ComentariosIa:
     :saiu
   end
 
-  # A pessoa fica livre para outro comentário dela neste post.
+  # A pessoa fica livre para outro comentário dela neste post, a não ser que um privado deste já tenha saído, ou possa ter saído.
   def sem_mandar
-    @registro.soltar_pessoa_do_comentario!(@comentario)
+    @registro.soltar_pessoa_do_comentario!(@comentario) unless @registro.chamou_a_meta?(@comentario)
     :saiu
   end
 

@@ -4,6 +4,8 @@ import { useI18n } from 'vue-i18n';
 import { useRoute, useRouter } from 'vue-router';
 import { useAlert } from 'dashboard/composables';
 import { useAccount } from 'dashboard/composables/useAccount';
+import { usePermissionGranted } from 'dashboard/composables/useCanManage';
+import { usePermissoesDaJornada } from 'dashboard/routes/dashboard/autonomia/agentes/composables/usePermissoesDaJornada';
 import { FEATURE_FLAGS } from 'dashboard/featureFlags';
 import Button from 'dashboard/components-next/button/Button.vue';
 import Dialog from 'dashboard/components-next/dialog/Dialog.vue';
@@ -326,6 +328,22 @@ const bloqueado = computed(
     network.value === 'instagram' &&
     comCaixa.value
 );
+// #4010: o Facebook ou os Anúncios da Meta caíram: o aviso traz o botão que conecta de novo (quem não pode vê a quem pedir).
+const conexaoQueCaiu = computed(() => {
+  if (bloqueado.value) return null;
+  if (statusDoBloqueio.value === 'not_connected') return 'meta_ads';
+  return network.value === 'facebook' &&
+    TRAVAS_DO_INSTAGRAM.includes(statusDoBloqueio.value)
+    ? 'facebook'
+    : null;
+});
+const { podeConectarCanal } = usePermissoesDaJornada();
+const mexeNosAnuncios = usePermissionGranted('meta_ads_manage');
+const podeReconectar = computed(() =>
+  conexaoQueCaiu.value === 'meta_ads'
+    ? mexeNosAnuncios.value
+    : podeConectarCanal.value
+);
 // Ou a lista veio, e o Instagram recusou o privado que o dono pediu: o mesmo caminho, num aviso só (o cartão aponta).
 const privadoTravado = computed(
   () =>
@@ -577,10 +595,29 @@ const textoDosAntigos = computed(() =>
             class="i-lucide-triangle-alert mt-1 size-4 shrink-0"
             aria-hidden="true"
           />
-          {{ problemText(statusDoBloqueio) }}
+          {{
+            conexaoQueCaiu === 'facebook'
+              ? $t(`${KEY}.SCREEN.PROBLEM_FACEBOOK`)
+              : problemText(statusDoBloqueio)
+          }}
+          {{ conexaoQueCaiu && !podeReconectar ? $t(`${KEY}.QUEM.ASK`) : '' }}
         </p>
         <Button
-          v-if="canRetry(statusDoBloqueio)"
+          v-if="conexaoQueCaiu && podeReconectar"
+          data-ia-painel-connect
+          icon="i-lucide-plug"
+          :label="
+            conexaoQueCaiu === 'facebook'
+              ? $t(`${KEY}.ON.SEND_PRIVATE.CONNECT.BUTTON`, {
+                  rede: 'Facebook',
+                })
+              : $t(`${KEY}.ON.SEND_PRIVATE.CONNECT.ANUNCIOS_BUTTON`)
+          "
+          class="!min-h-11 w-full !rounded-xl sm:w-auto"
+          @click="conectar(conexaoQueCaiu)"
+        />
+        <Button
+          v-else-if="canRetry(statusDoBloqueio)"
           icon="i-lucide-refresh-cw"
           :label="$t(`${KEY}.SCREEN.RETRY`)"
           :is-loading="carregando"
@@ -605,7 +642,7 @@ const textoDosAntigos = computed(() =>
         :privados="privados"
         :de-novo="deNovo"
         :aviso-no-alto="privadoTravado"
-        :sem-leitura="bloqueado"
+        :sem-leitura="bloqueado || Boolean(conexaoQueCaiu)"
         @pause="pause"
         @resume="resume"
         @reply="emit('reply')"

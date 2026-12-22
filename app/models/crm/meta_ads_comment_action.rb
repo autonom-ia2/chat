@@ -11,11 +11,12 @@
 #   em que o envio pedido pelo dono, no botão "Chamar no privado", terminou (mandou, recusou ou não pôde); uma linha por comentário,
 #   com `at` trocado a cada pedido. Só serve para a tela saber que o pedido acabou: não é "Esperando você" nem ação na Meta.
 #   `private_reply_waiting` (#4010): o limite de mensagens por hora da Meta, a pessoa está na fila (EsperaDoLimite); a linha sai
-#   quando chega a vez dela. `private_reply_expired`: os 7 dias do comentário passaram antes da vez.
+#   quando a vez dela acaba. `private_reply_expired`: os 7 dias do comentário passaram antes da vez.
 # - `actor`: `user` (com `user_id`) ou `ai`.
 # - `conversation_id`: na resposta no privado, a conversa da caixa onde ela continua.
 # - `ai_decision`, `ai_confidence` e `ai_reason` (#2424): só na linha `ai_seen`, o que a IA escolheu, com que certeza
-#   e por quê, inclusive quando a certeza não bastou para agir.
+#   e por quê, inclusive quando a certeza não bastou para agir. Em `private_reply_waiting`, `ai_reason` guarda o lugar na
+#   fila (só ids e valores simples, nunca texto de terceiro), para refazê-la se o Redis se perder (RefazerAFila).
 #
 # ONCE (`private_reply`, `ai_seen`) é única por comentário (índice único parcial): quem age grava ANTES de chamar a
 # Meta e apaga se a Meta recusar com 4xx. Bater no índice quer dizer que outra pessoa, a IA ou um webhook reenviado já
