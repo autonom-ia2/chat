@@ -277,6 +277,23 @@ describe('CuidarLigado: "Mandar para as N pessoas" (#4039)', () => {
     expect(wrapper.findAll('[data-ia-send-private]')).toHaveLength(3);
   });
 
+  it('quem é próximo do dono fica fora do envio para todos, e o cartão diz por quê (#4009)', () => {
+    const proxima = pediu('3', { can_send_all: false, close_person: true });
+    const motivo = wrapper => wrapper.find('[data-ia-reason]').text();
+    const wrapper = montar([pediu('1'), pediu('2'), proxima]);
+
+    expect(motivo(wrapper)).toBe(
+      'Também não recebeu. Como é alguém próximo, deixei para você decidir.'
+    );
+    expect(wrapper.findAll('[data-ia-send-private]')).toHaveLength(1);
+
+    // Sem o envio para todos na tela, não há conta para explicar.
+    expect(wrapper.find('[data-ia-send-all]').exists()).toBe(true);
+    const sozinha = montar([proxima]);
+    expect(sozinha.find('[data-ia-send-all]').exists()).toBe(false);
+    expect(sozinha.text()).not.toContain('alguém próximo');
+  });
+
   it('quem saiu da fila porque o privado foi desligado: o motivo certo, e o caminho de ligar', () => {
     const saiu = pediu('1', {
       kind: 'queue_off',

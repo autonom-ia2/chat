@@ -387,6 +387,18 @@ const respondeNoApp = item =>
   !item.conversation_path;
 const linkNaRede = item =>
   props.linkDoPost || linkSeguro(props.data.post_links?.[item.network]);
+// Na rede, a pessoa cai no post e ainda procura o comentário: a linha diz de quem ele é.
+const ondeResponder = item => {
+  const dados = {
+    rede: NOMES[item.network],
+    quem: item.author ? handle(item) : t(`${KEY}.THIS_COMMENT`),
+  };
+  if (linkNaRede(item)) return t(`${KEY}.FIND_ON_NETWORK`, dados);
+  return t(`${KEY}.ANSWER_IN_APP${props.noAnuncio ? '_AD' : ''}`, dados);
+};
+// Também não recebeu, e não está na conta do "Mandar para as N pessoas": o cartão diz por quê.
+const proximaForaDoEnvio = item =>
+  item.close_person && mandaATodas.value && esperamOEnvio.value.includes(item);
 const comAviso = item => comBotao(item) || Boolean(privadoDe(item));
 const textoDoPrivado = item => {
   const estado = privadoDe(item);
@@ -460,6 +472,7 @@ const textoDoMotivo = item => {
   // Quem só vê não é a pessoa que o recado espera.
   if (item.kind === 'close_person' && !props.canManage)
     return `${KEY}.KIND.close_person_view`;
+  if (proximaForaDoEnvio(item)) return `${KEY}.CLOSE_PERSON_MATERIAL`;
   if (noComentario.value && COM_RESPOSTA[item.kind])
     return `${KEY}.KIND.${COM_RESPOSTA[item.kind]}`;
   if (comBotao(item) && COM_PRIVADO.includes(item.kind))
@@ -638,10 +651,6 @@ const abreAResposta = item =>
 const rotuloDoComentario = item => {
   if (abreAResposta(item)) return `${KEY}.REPLY_COMMENT`;
   return `${KEY}.${props.noAnuncio ? 'SEE_ON_AD' : 'SEE_ON_POST'}`;
-};
-const pesoDoComentario = item => {
-  if (respondeAqui(item)) return 'solid';
-  return abreAResposta(item) ? 'faded' : 'link';
 };
 // Várias pessoas que passaram dos 7 dias: o motivo é um só, dito uma vez no alto do grupo.
 const vencidos = computed(() =>
@@ -1116,11 +1125,11 @@ const startedText = computed(() => {
             }}
           </p>
           <p
-            v-if="respondeNoApp(item) && !linkNaRede(item)"
+            v-if="respondeNoApp(item)"
             data-ia-answer-in-app
-            class="m-0 text-sm text-n-slate-12"
+            class="m-0 break-words text-sm text-n-slate-12"
           >
-            {{ $t(`${KEY}.ANSWER_IN_APP`, { rede: NOMES[item.network] }) }}
+            {{ ondeResponder(item) }}
           </p>
           <div class="flex flex-row flex-wrap items-center gap-3 empty:hidden">
             <Button
@@ -1188,10 +1197,12 @@ const startedText = computed(() => {
               {{ $t(`${KEY}.REPLY_ON_NETWORK`, { rede: NOMES[item.network] }) }}
             </a>
             <Button
-              v-else-if="item.kind !== 'hidden' && canReply"
+              v-else-if="
+                item.kind !== 'hidden' && canReply && !respondeNoApp(item)
+              "
               data-ia-reply-comment
-              :variant="pesoDoComentario(item)"
-              :color="respondeAqui(item) ? 'blue' : 'slate'"
+              :variant="abreAResposta(item) ? 'solid' : 'link'"
+              :color="abreAResposta(item) ? 'blue' : 'slate'"
               :icon="
                 abreAResposta(item)
                   ? 'i-lucide-reply'
@@ -1208,7 +1219,7 @@ const startedText = computed(() => {
               "
               class="!min-h-11 whitespace-nowrap !rounded-xl"
               :class="{
-                'w-full sm:w-auto': respondeAqui(item),
+                'w-full sm:w-auto': abreAResposta(item),
                 '!underline': !abreAResposta(item),
               }"
               @click="

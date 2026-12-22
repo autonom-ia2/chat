@@ -2050,7 +2050,9 @@ describe('CuidarComentarios (#2212)', () => {
         'Responder no Instagram: @tia.lu'
       );
       expect(linha.find('[data-ia-reply-comment]').exists()).toBe(false);
-      expect(linha.find('[data-ia-answer-in-app]').exists()).toBe(false);
+      expect(linha.find('[data-ia-answer-in-app]').text()).toBe(
+        'O post abre no Instagram. Procure lá por @tia.lu.'
+      );
     });
 
     it('com o post por dentro, não manda para a rede', async () => {
@@ -2069,18 +2071,16 @@ describe('CuidarComentarios (#2212)', () => {
 
       expect(linha.find('[data-ia-reply-comment]').exists()).toBe(false);
       expect(linha.find('[data-ia-answer-in-app]').text()).toBe(
-        'Responda pelo aplicativo do Instagram.'
+        'Responda pelo aplicativo do Instagram: procure por @tia.lu no post.'
       );
     });
 
     it('sem saber se os comentários aparecem no anúncio, não promete: diz para responder pelo aplicativo', async () => {
       const linha = await abrir({ origin: 'anuncio', respostaCerta: false });
 
-      expect(linha.find('[data-ia-reply-comment]').text()).toBe(
-        'Ver no anúncio'
-      );
+      expect(linha.find('[data-ia-reply-comment]').exists()).toBe(false);
       expect(linha.find('[data-ia-answer-in-app]').text()).toBe(
-        'Responda pelo aplicativo do Instagram.'
+        'Responda pelo aplicativo do Instagram: procure por @tia.lu no anúncio.'
       );
     });
 
@@ -2099,7 +2099,9 @@ describe('CuidarComentarios (#2212)', () => {
         'https://www.instagram.com/p/abc/'
       );
       expect(linha.find('[data-ia-reply-comment]').exists()).toBe(false);
-      expect(linha.find('[data-ia-answer-in-app]').exists()).toBe(false);
+      expect(linha.find('[data-ia-answer-in-app]').text()).toBe(
+        'O post abre no Instagram. Procure lá por @tia.lu.'
+      );
     });
 
     it('enquanto lê o anúncio, nem promete nem manda ao aplicativo', async () => {

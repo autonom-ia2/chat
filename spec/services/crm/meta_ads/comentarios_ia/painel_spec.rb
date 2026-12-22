@@ -428,7 +428,8 @@ RSpec.describe Crm::MetaAds::ComentariosIa::Painel do
         end
 
         it 'o pedido aparece com o botão dele, fora do envio para todos; com a chave desligada, entra', :aggregate_failures do
-          expect(item('2')).to include(kind: 'material_pending', can_send_private: true, can_send_all: false)
+          expect(item('2')).to include(kind: 'material_pending', can_send_private: true, can_send_all: false, close_person: true)
+          expect(item('3')).to include(close_person: false)
           expect(para_todos).to eq(['3'])
           expect(painel.mandar_a_quem_pediu!).to eq(1)
           expect(Crm::MetaAdsCommentAction.where(action: 'private_reply_waiting').pluck(:comment_id)).to eq(['3'])
