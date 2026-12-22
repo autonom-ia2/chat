@@ -309,4 +309,19 @@ describe('PerguntaDaPessoaProxima', () => {
       expect(faixa(w).exists()).toBe(continua);
     }
   );
+
+  it('não salvou: o aviso fica mesmo quando o contato se atualiza', async () => {
+    perguntar(true);
+    const w = montar();
+    await flushPromises();
+    CrmContatoRelacaoAPI.update.mockRejectedValue(new Error('sem rede'));
+    await tocar(w, SIM);
+    await flushPromises();
+    loja.dados.contatos = {
+      [contactId]: { id: contactId, name: 'Ana', relacao: 'interessado' },
+    };
+    await flushPromises();
+
+    expect(w.find('[data-erro]').exists()).toBe(true);
+  });
 });

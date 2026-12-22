@@ -60,7 +60,8 @@ const perguntar = async () => {
     return;
   }
   estado.value = resposta.perguntar ? ESTADO.PERGUNTA : null;
-  falhou.value = false;
+  // Com a pergunta de pé, o aviso de que não salvou fica: o contato se atualiza a toda hora, e a pessoa ainda não leu.
+  if (!resposta.perguntar) falhou.value = false;
 };
 
 const focar = seletor =>
