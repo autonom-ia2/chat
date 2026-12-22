@@ -5,11 +5,18 @@
 // sozinhos e ficam fora dos Números. Card à mão continua possível. Muda quem a tela deixa
 // (podeEditar) e o servidor também (dados.podeEditar, editar o contato).
 //
+// #4009 — com a chave de pessoa próxima: a opção, a frase conforme quem marcou e com quem está a `conversa` (só o painel
+// tem uma), quem marcou e quando, e a falha ao marcar dita aqui mesmo, com "Tentar de novo".
+//
 // Sem acesso (401/403) ou com a chave desligada no servidor (404), a parte some: o
 // pai esconde o título pelo evento `estado`.
-import { computed, ref, useId, watch } from 'vue';
+import { computed, onBeforeUnmount, ref, useId, watch } from 'vue';
 import { useI18n } from 'vue-i18n';
 import { useAlert } from 'dashboard/composables';
+import { useMapGetter } from 'dashboard/composables/store';
+import { fusoDaConta } from 'dashboard/helper/fusoDaConta';
+import { emitter } from 'shared/helpers/mitt';
+import Button from 'dashboard/components-next/button/Button.vue';
 import ChoiceSelect from 'dashboard/components-next/choice-select/ChoiceSelect.vue';
 import Dialog from 'dashboard/components-next/dialog/Dialog.vue';
 import EsqueletoOuErro from 'dashboard/components-next/painel-do-contato/EsqueletoOuErro.vue';
@@ -18,31 +25,56 @@ import {
   useParteDoPainel,
 } from 'dashboard/components-next/painel-do-contato/useParteDoPainel';
 import {
+  dataDoDia,
+  idiomaDoPainel,
+} from 'dashboard/components-next/conversa-canal/dataDaConversa';
+import {
+  QUEM_ESTA,
+  esperandoAEquipe,
+  quemEstaComAConversa,
+} from 'dashboard/components-next/conversa-canal/atribuir/quemEstaComAConversa';
+import {
   RELACAO,
-  RELACOES,
+  RELACAO_MUDOU,
   chaveDoTexto,
   foraDoFunil,
-  gravar,
   ler,
+  relacoesDaConta,
 } from './relacaoDoContato';
+import { useGravarRelacao } from './useGravarRelacao';
+import { useProximaLigada } from './useProximaLigada';
 
 const props = defineProps({
   contactId: { type: [Number, String], required: true },
   podeEditar: { type: Boolean, default: false },
+  // O primeiro nome do contato, para a pergunta de arquivar.
+  nome: { type: String, default: '' },
+  // A conversa aberta, no painel; na página do contato não há uma.
+  conversa: { type: Object, default: null },
 });
 
 const emit = defineEmits(['estado']);
 
-const { t } = useI18n();
+const { t, locale } = useI18n();
 const idDoEfeito = useId();
+const eu = useMapGetter('getCurrentUser');
+const contaId = useMapGetter('getCurrentAccountId');
+const contaPorId = useMapGetter('accounts/getAccount');
+const contatoPorId = useMapGetter('contacts/getContact');
+const proximaLigada = useProximaLigada();
+const gravar = useGravarRelacao(idDoEfeito);
 
 const rotulo = relacao => t(chaveDoTexto(relacao, 'ROTULO'));
 
 const opcoes = computed(() =>
-  RELACOES.map(relacao => ({
+  relacoesDaConta(proximaLigada.value).map(relacao => ({
     value: relacao,
     label: rotulo(relacao),
-    hint: t(chaveDoTexto(relacao, 'DICA')),
+    // Com "Pessoa próxima" na lista, "pessoal" deixa de ser "Não é negócio".
+    hint:
+      proximaLigada.value && relacao === RELACAO.NAO_E_NEGOCIO
+        ? t('PAINEL_DO_CONTATO.RELACAO.OPCOES.NAO_E_NEGOCIO.DICA_COM_PROXIMA')
+        : t(chaveDoTexto(relacao, 'DICA')),
   }))
 );
 
@@ -68,11 +100,51 @@ const editavel = computed(
   () => props.podeEditar && Boolean(dados.value?.podeEditar)
 );
 
-const efeito = computed(() =>
-  foraDoFunil(dados.value?.relacao)
-    ? t('PAINEL_DO_CONTATO.RELACAO.EFEITO.FORA')
-    : t('PAINEL_DO_CONTATO.RELACAO.EFEITO.INTERESSADO')
+// Primeiro, com quem está a conversa: com uma pessoa, a IA não responde nada, nem o que é da empresa, até a conversa
+// voltar para ela. Com a IA (ou sem conversa aberta), para quem vai a conversa pessoal: quem marcou.
+const marcadaPor = computed(() => dados.value?.marcadaPor);
+const fuiEu = computed(
+  () => Boolean(marcadaPor.value) && marcadaPor.value.id === eu.value?.id
 );
+const efeitoDaProxima = () => {
+  const quem = quemEstaComAConversa(props.conversa, eu.value?.id);
+  if (quem === QUEM_ESTA.MINHA)
+    return t('PAINEL_DO_CONTATO.RELACAO.PROXIMA.EFEITO.COM_VOCE');
+  if (quem === QUEM_ESTA.COLEGA)
+    return t('PAINEL_DO_CONTATO.RELACAO.PROXIMA.EFEITO.COM_COLEGA', {
+      quem: props.conversa.meta.assignee.name,
+    });
+  if (esperandoAEquipe(props.conversa))
+    return t('PAINEL_DO_CONTATO.RELACAO.PROXIMA.EFEITO.ESPERA');
+  if (!marcadaPor.value)
+    return t('PAINEL_DO_CONTATO.RELACAO.PROXIMA.EFEITO.SAIU');
+  if (fuiEu.value) return t('PAINEL_DO_CONTATO.RELACAO.PROXIMA.EFEITO.VOCE');
+  return t('PAINEL_DO_CONTATO.RELACAO.PROXIMA.EFEITO.COLEGA', {
+    quem: marcadaPor.value.name,
+  });
+};
+const efeito = computed(() => {
+  if (dados.value?.relacao === RELACAO.PROXIMA) return efeitoDaProxima();
+  return foraDoFunil(dados.value?.relacao)
+    ? t('PAINEL_DO_CONTATO.RELACAO.EFEITO.FORA')
+    : t('PAINEL_DO_CONTATO.RELACAO.EFEITO.INTERESSADO');
+});
+
+const marcado = computed(() => {
+  if (!dados.value?.marcadaEm) return '';
+  const data = dataDoDia(
+    dados.value.marcadaEm,
+    fusoDaConta(contaPorId.value(contaId.value) || {}),
+    idiomaDoPainel(locale.value)
+  );
+  if (!marcadaPor.value)
+    return t('PAINEL_DO_CONTATO.RELACAO.MARCADO.SAIU', { data });
+  if (fuiEu.value) return t('PAINEL_DO_CONTATO.RELACAO.MARCADO.VOCE', { data });
+  return t('PAINEL_DO_CONTATO.RELACAO.MARCADO.POR', {
+    quem: marcadaPor.value.name,
+    data,
+  });
+});
 
 const aviso = (relacao, { cardsArquivados, cardsNaoArquivados }) =>
   [
@@ -96,8 +168,11 @@ const aviso = (relacao, { cardsArquivados, cardsNaoArquivados }) =>
 // O contato é o da escolha: se a tela trocar de contato no meio, o aviso e a
 // releitura não valem para o outro.
 const salvando = ref(false);
+// O pedido de "Pessoa próxima" que falhou, para o "Tentar de novo"; null: nada falhou.
+const falhou = ref(null);
 const salvar = async (contactId, relacao, arquivarCards) => {
   salvando.value = true;
+  falhou.value = null;
   try {
     const resposta = await gravar(contactId, relacao, { arquivarCards });
     if (contactId !== props.contactId) return;
@@ -106,11 +181,15 @@ const salvar = async (contactId, relacao, arquivarCards) => {
   } catch {
     if (contactId !== props.contactId) return;
     escolhida.value = dados.value?.relacao || RELACAO.INTERESSADO;
-    useAlert(t('PAINEL_DO_CONTATO.RELACAO.ERRO'));
+    if (relacao === RELACAO.PROXIMA) falhou.value = { arquivarCards };
+    else useAlert(t('PAINEL_DO_CONTATO.RELACAO.ERRO'));
   } finally {
     salvando.value = false;
   }
 };
+
+const tentarDeNovo = () =>
+  salvar(props.contactId, RELACAO.PROXIMA, falhou.value.arquivarCards);
 
 // Ao tirar do funil um contato Interessado com card aberto, pergunta antes:
 // arquivar ou deixar. Entre Parceiro e Não é negócio não pergunta de novo.
@@ -118,6 +197,37 @@ const pergunta = ref(null);
 const cardsAbertos = computed(() => dados.value?.cardsAbertos || 0);
 // O contato e a relação da pergunta aberta; null: nada esperando resposta.
 const pendente = ref(null);
+// "Pessoa próxima" tem a pergunta com o nome: a marca vale nas duas respostas, e a venda ao amigo continua contando.
+const perguntaDaProxima = computed(
+  () => pendente.value?.relacao === RELACAO.PROXIMA && Boolean(props.nome)
+);
+
+const textoDaPergunta = computed(() => {
+  const count = cardsAbertos.value;
+  const { nome } = props;
+  if (perguntaDaProxima.value) {
+    return {
+      titulo: t(
+        'PAINEL_DO_CONTATO.RELACAO.PROXIMA.ARQUIVAR.TITULO',
+        { nome, count },
+        count
+      ),
+      texto: t(
+        'PAINEL_DO_CONTATO.RELACAO.PROXIMA.ARQUIVAR.TEXTO',
+        { nome },
+        count
+      ),
+      sim: t('PAINEL_DO_CONTATO.RELACAO.PROXIMA.ARQUIVAR.SIM'),
+      nao: t('PAINEL_DO_CONTATO.RELACAO.PROXIMA.ARQUIVAR.NAO', count),
+    };
+  }
+  return {
+    titulo: t('PAINEL_DO_CONTATO.RELACAO.ARQUIVAR.TITULO', { count }, count),
+    texto: t('PAINEL_DO_CONTATO.RELACAO.ARQUIVAR.TEXTO'),
+    sim: t('PAINEL_DO_CONTATO.RELACAO.ARQUIVAR.SIM'),
+    nao: t('PAINEL_DO_CONTATO.RELACAO.ARQUIVAR.NAO'),
+  };
+});
 
 const aoEscolher = () => {
   const relacao = escolhida.value;
@@ -143,9 +253,26 @@ const arquivar = () => {
 // "Deixar", Esc ou tocar fora: muda a escolha e o card continua aberto.
 const deixar = () => responder(false);
 
+// Outra parte da tela (a pergunta na conversa) ou outra pessoa da equipe mudou a relação: lê de novo.
+const lerDeNovo = () => {
+  if (dados.value && !salvando.value) carregar(props.contactId);
+};
+const aoMudarFora = ({ contactId, origem }) => {
+  if (origem !== idDoEfeito && contactId === props.contactId) lerDeNovo();
+};
+emitter.on(RELACAO_MUDOU, aoMudarFora);
+onBeforeUnmount(() => emitter.off(RELACAO_MUDOU, aoMudarFora));
+watch(
+  () => contatoPorId.value(props.contactId)?.relacao,
+  nova => {
+    if (nova && nova !== dados.value?.relacao) lerDeNovo();
+  }
+);
+
 watch(
   () => props.contactId,
   contactId => {
+    falhou.value = null;
     // Trocou de contato com a pergunta aberta: ela some sem gravar nada.
     if (pendente.value) {
       pendente.value = null;
@@ -178,6 +305,27 @@ watch(
       <p v-else class="m-0 text-sm font-medium text-n-slate-12">
         {{ rotulo(dados.relacao) }}
       </p>
+      <div v-if="falhou" class="flex flex-col items-start">
+        <p
+          role="alert"
+          class="m-0 flex items-start gap-1.5 text-sm font-medium text-n-ruby-11"
+          data-test-id="erro-da-relacao"
+        >
+          <span
+            class="i-lucide-circle-alert mt-0.5 size-4 shrink-0"
+            aria-hidden="true"
+          />
+          {{ t('PAINEL_DO_CONTATO.RELACAO.PROXIMA.ERRO') }}
+        </p>
+        <Button
+          variant="link"
+          icon="i-lucide-refresh-cw"
+          class="min-h-11"
+          :label="t('PAINEL_DO_CONTATO.TENTAR_DE_NOVO')"
+          data-test-id="tentar-de-novo"
+          @click="tentarDeNovo"
+        />
+      </div>
       <p
         :id="idDoEfeito"
         class="m-0 text-sm text-n-slate-11"
@@ -185,20 +333,26 @@ watch(
       >
         {{ efeito }}
       </p>
+      <p
+        v-if="marcado"
+        class="m-0 flex items-start gap-1.5 text-sm text-n-slate-11"
+        data-test-id="quem-marcou"
+      >
+        <span
+          class="i-lucide-user-round mt-0.5 size-3.5 shrink-0"
+          aria-hidden="true"
+        />
+        {{ marcado }}
+      </p>
     </template>
     <Dialog
       ref="pergunta"
       type="edit"
-      :title="
-        t(
-          'PAINEL_DO_CONTATO.RELACAO.ARQUIVAR.TITULO',
-          { count: cardsAbertos },
-          cardsAbertos
-        )
-      "
-      :description="t('PAINEL_DO_CONTATO.RELACAO.ARQUIVAR.TEXTO')"
-      :confirm-button-label="t('PAINEL_DO_CONTATO.RELACAO.ARQUIVAR.SIM')"
-      :cancel-button-label="t('PAINEL_DO_CONTATO.RELACAO.ARQUIVAR.NAO')"
+      :mobile-margin="proximaLigada"
+      :title="textoDaPergunta.titulo"
+      :description="textoDaPergunta.texto"
+      :confirm-button-label="textoDaPergunta.sim"
+      :cancel-button-label="textoDaPergunta.nao"
       @confirm="arquivar"
       @close="deixar"
     />

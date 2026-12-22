@@ -461,6 +461,14 @@
         "WHAT": "Reclamação:",
         "THEN": "fica com você, como urgente."
       },
+      "CLOSE": {
+        "WHAT": "Pessoa próxima:",
+        "THEN": "conversa pessoal fica com você."
+      },
+      "CUSTOMER": {
+        "WHAT": "Quem já é cliente:",
+        "THEN": "não ofereço de novo o que já comprou."
+      },
       "UNKNOWN": {
         "WHAT": "O que eu não souber:",
         "THEN": "não invento, fica com você."

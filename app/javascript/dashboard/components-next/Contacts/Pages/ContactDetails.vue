@@ -18,6 +18,7 @@ import ContactOptOutSection from 'dashboard/components-next/Contacts/ContactOptO
 import ContactCustomerSection from 'dashboard/components-next/Contacts/ContactCustomer/ContactCustomerSection.vue';
 import SecaoDaRelacao from 'dashboard/components-next/contato-relacao/SecaoDaRelacao.vue';
 import { useRelacaoLigada } from 'dashboard/components-next/contato-relacao/useRelacaoLigada';
+import { primeiroNomeDoContato } from 'dashboard/components-next/contato-relacao/primeiroNome';
 import Policy from 'dashboard/components/policy.vue';
 
 const props = defineProps({
@@ -262,6 +263,7 @@ const handleAvatarDelete = async () => {
       v-if="relacaoLigada && selectedContact?.id"
       :contact-id="selectedContact.id"
       :read-only="readOnly"
+      :nome="primeiroNomeDoContato(selectedContact)"
     />
     <ContactCustomerSection :contact="selectedContact" :read-only="readOnly" />
     <ContactOptOutSection :contact="selectedContact" :read-only="readOnly" />

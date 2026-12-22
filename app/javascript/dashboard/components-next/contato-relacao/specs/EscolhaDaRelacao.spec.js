@@ -2,7 +2,12 @@ import { mount, flushPromises, enableAutoUnmount } from '@vue/test-utils';
 import CrmContatoRelacaoAPI from 'dashboard/api/crmContatoRelacao';
 import ChoiceSelect from 'dashboard/components-next/choice-select/ChoiceSelect.vue';
 import { useAlert } from 'dashboard/composables';
-import { criarI18n } from 'dashboard/components-next/painel-do-contato/specs/apoio';
+import {
+  criarI18n,
+  criarStore,
+} from 'dashboard/components-next/painel-do-contato/specs/apoio';
+import { emitter } from 'shared/helpers/mitt';
+import { RELACAO_MUDOU } from '../relacaoDoContato';
 import EscolhaDaRelacao from '../EscolhaDaRelacao.vue';
 
 // #2084/#2085 — "Este contato é": lê do servidor, muda pela escolha, pergunta
@@ -25,11 +30,21 @@ const lido = dados => ({
   data: { relacao: 'interessado', cardsAbertos: 0, podeEditar: true, ...dados },
 });
 
-const montar = (props = {}) =>
-  mount(EscolhaDaRelacao, {
+const LIGADA = { contato_relacao: true, agente_sabe_quem_fala: true };
+let loja;
+const montar = (props = {}, features = { contato_relacao: true }) => {
+  loja = criarStore(
+    { features, contatos: { 9: { id: 9, relacao: 'interessado' } } },
+    { 'contacts/getContact': s => id => s.dados.contatos[id] || {} }
+  );
+  return mount(EscolhaDaRelacao, {
     props: { contactId: 9, podeEditar: true, ...props },
-    global: { plugins: [criarI18n()], stubs: { Dialog: DialogStub } },
+    global: {
+      plugins: [criarI18n(), loja.store],
+      stubs: { Dialog: DialogStub },
+    },
   });
+};
 
 const escolher = async (wrapper, relacao) => {
   const escolha = wrapper.findComponent(ChoiceSelect);
@@ -216,5 +231,214 @@ describe('EscolhaDaRelacao', () => {
 
     expect(wrapper.findComponent(ChoiceSelect).exists()).toBe(false);
     expect(wrapper.text()).toContain('Interessado');
+  });
+});
+
+// #4009 — com a chave `agente_sabe_quem_fala`.
+describe('EscolhaDaRelacao: pessoa próxima', () => {
+  const EU = { id: 7, name: 'Bia' };
+  const MARINA = { id: 8, name: 'Marina' };
+  // 21/12/2026, 12:00 UTC
+  const EM = 1797854400;
+  const proxima = dados =>
+    lido({ relacao: 'proxima', marcadaEm: EM, marcadaPor: EU, ...dados });
+  const com = (assignee, extra = {}) => ({
+    meta: { assignee, assignee_type: extra.tipo || 'User' },
+    additional_attributes: extra.atributos || {},
+  });
+  const IA = { id: 3, name: 'Clara' };
+  const efeito = w => w.find('[data-test-id="efeito-da-relacao"]').text();
+  const marca = w => w.find('[data-test-id="quem-marcou"]');
+
+  it('sem a chave, a opção não existe e a dica é a de sempre', async () => {
+    CrmContatoRelacaoAPI.show.mockResolvedValue(lido());
+    const wrapper = montar();
+    await flushPromises();
+
+    const opcoes = wrapper.findComponent(ChoiceSelect).props('options');
+    expect(opcoes.map(o => o.value)).toEqual([
+      'interessado',
+      'parceiro',
+      'nao_e_negocio',
+    ]);
+    expect(opcoes[2].hint).toBe('Engano, propaganda ou pessoal.');
+    expect(marca(wrapper).exists()).toBe(false);
+  });
+
+  it('com a chave, Pessoa próxima é a segunda, e pessoal deixa de ser Não é negócio', async () => {
+    CrmContatoRelacaoAPI.show.mockResolvedValue(lido());
+    const wrapper = montar({}, LIGADA);
+    await flushPromises();
+
+    const opcoes = wrapper.findComponent(ChoiceSelect).props('options');
+    expect(opcoes.map(o => o.label)).toEqual([
+      'Interessado',
+      'Pessoa próxima',
+      'Parceiro do mercado',
+      'Não é negócio',
+    ]);
+    expect(opcoes[3].hint).toBe('Engano ou propaganda.');
+  });
+
+  it.each([
+    [
+      'marquei eu, sem conversa aberta',
+      null,
+      EU,
+      'Conversa pessoal fica com você. Se for sobre a empresa, a IA responde, sem oferecer nada.',
+    ],
+    [
+      'marcou um colega, conversa na IA',
+      com(IA, { tipo: 'AgentBot' }),
+      MARINA,
+      'Conversa pessoal fica com Marina. Se for sobre a empresa, a IA responde, sem oferecer nada.',
+    ],
+    [
+      'quem marcou saiu',
+      com(IA, { tipo: 'AgentBot' }),
+      null,
+      'Conversa pessoal vai para alguém da equipe. Se for sobre a empresa, a IA responde, sem oferecer nada.',
+    ],
+    [
+      'a conversa está comigo',
+      com(EU),
+      EU,
+      'Enquanto a conversa estiver com você, a IA não responde. Para ela voltar, passe a conversa para a IA.',
+    ],
+    [
+      'a conversa está com um colega',
+      com(MARINA),
+      EU,
+      'Enquanto a conversa estiver com Marina, a IA não responde.',
+    ],
+    [
+      'esperando alguém da equipe',
+      com(IA, {
+        tipo: 'AgentBot',
+        atributos: { bot_handoff_waiting_since: '2026-12-21T12:00:00Z' },
+      }),
+      EU,
+      'Até alguém da equipe assumir, a IA só responde sobre a empresa.',
+    ],
+  ])('a frase diz o que vale agora: %s', async (_c, conversa, quem, frase) => {
+    CrmContatoRelacaoAPI.show.mockResolvedValue(proxima({ marcadaPor: quem }));
+    const wrapper = montar({ conversa }, LIGADA);
+    await flushPromises();
+
+    expect(efeito(wrapper)).toBe(frase);
+  });
+
+  it.each([
+    [EU, 'Marcado por você em 21/12/2026'],
+    [MARINA, 'Marcado por Marina em 21/12/2026'],
+    [null, 'Marcado em 21/12/2026 por alguém que saiu da equipe'],
+  ])('diz quem marcou e quando', async (marcadaPor, texto) => {
+    CrmContatoRelacaoAPI.show.mockResolvedValue(proxima({ marcadaPor }));
+    const wrapper = montar({}, LIGADA);
+    await flushPromises();
+
+    expect(marca(wrapper).text()).toBe(texto);
+  });
+
+  it('falhou ao marcar: a escolha volta, a tela diz aqui e Tentar de novo repete o pedido', async () => {
+    CrmContatoRelacaoAPI.show.mockResolvedValue(lido());
+    CrmContatoRelacaoAPI.update.mockRejectedValueOnce(new Error('x'));
+    const wrapper = montar({}, LIGADA);
+    await flushPromises();
+    await escolher(wrapper, 'proxima');
+
+    expect(wrapper.findComponent(ChoiceSelect).props('modelValue')).toBe(
+      'interessado'
+    );
+    expect(wrapper.find('[data-test-id="erro-da-relacao"]').text()).toBe(
+      'Não deu para marcar como Pessoa próxima.'
+    );
+    expect(useAlert).not.toHaveBeenCalled();
+
+    CrmContatoRelacaoAPI.show.mockResolvedValue(proxima());
+    CrmContatoRelacaoAPI.update.mockResolvedValue({
+      data: { relacao: 'proxima', cardsArquivados: 0, cardsNaoArquivados: 0 },
+    });
+    await wrapper.find('[data-test-id="tentar-de-novo"]').trigger('click');
+    await flushPromises();
+
+    expect(CrmContatoRelacaoAPI.update).toHaveBeenLastCalledWith(9, {
+      relacao: 'proxima',
+      arquivarCards: false,
+    });
+    expect(wrapper.find('[data-test-id="erro-da-relacao"]').exists()).toBe(
+      false
+    );
+    expect(wrapper.findComponent(ChoiceSelect).props('modelValue')).toBe(
+      'proxima'
+    );
+  });
+
+  it.each([
+    [1, 'Arquivar o card aberto de Ana?', 'o card continua', 'Deixar aberto'],
+    [
+      3,
+      'Arquivar os 3 cards abertos de Ana?',
+      'os cards continuam',
+      'Deixar abertos',
+    ],
+  ])(
+    'com %i card aberto, a pergunta diz que ela fica marcada nos dois casos',
+    async (cardsAbertos, titulo, trecho, nao) => {
+      CrmContatoRelacaoAPI.show.mockResolvedValue(lido({ cardsAbertos }));
+      const wrapper = montar({ nome: 'Ana' }, LIGADA);
+      await flushPromises();
+      await escolher(wrapper, 'proxima');
+
+      const atributos = wrapper.findComponent(DialogStub).attributes();
+      expect(abrir).toHaveBeenCalled();
+      expect(atributos.title).toBe(titulo);
+      expect(atributos.description).toContain(
+        'Ana vai ser Pessoa próxima nos dois casos.'
+      );
+      expect(atributos.description).toContain(trecho);
+      expect(atributos['cancel-button-label']).toBe(nao);
+    }
+  );
+
+  it('ao gravar, muda o selo na hora e avisa as outras partes da tela', async () => {
+    CrmContatoRelacaoAPI.show.mockResolvedValue(lido());
+    CrmContatoRelacaoAPI.update.mockResolvedValue({
+      data: { relacao: 'proxima', cardsArquivados: 0, cardsNaoArquivados: 0 },
+    });
+    const avisos = [];
+    const ouvir = aviso => avisos.push(aviso.contactId);
+    emitter.on(RELACAO_MUDOU, ouvir);
+    const wrapper = montar({}, LIGADA);
+    const despachar = vi.spyOn(loja.store, 'dispatch').mockResolvedValue();
+    await flushPromises();
+    await escolher(wrapper, 'proxima');
+    emitter.off(RELACAO_MUDOU, ouvir);
+
+    expect(despachar).toHaveBeenCalledWith('contacts/updateContact', {
+      id: 9,
+      relacao: 'proxima',
+    });
+    expect(avisos).toEqual([9]);
+    // A leitura da abertura e a de depois de gravar: o próprio aviso não lê de novo.
+    expect(CrmContatoRelacaoAPI.show).toHaveBeenCalledTimes(2);
+  });
+
+  it('a relação mudou fora daqui: lê de novo', async () => {
+    CrmContatoRelacaoAPI.show.mockResolvedValue(lido());
+    const wrapper = montar({}, LIGADA);
+    await flushPromises();
+
+    CrmContatoRelacaoAPI.show.mockResolvedValue(proxima());
+    loja.dados.contatos = { 9: { id: 9, relacao: 'proxima' } };
+    await flushPromises();
+    expect(wrapper.findComponent(ChoiceSelect).props('modelValue')).toBe(
+      'proxima'
+    );
+
+    emitter.emit(RELACAO_MUDOU, { contactId: 9, origem: 'outra' });
+    emitter.emit(RELACAO_MUDOU, { contactId: 10, origem: 'outra' });
+    await flushPromises();
+    expect(CrmContatoRelacaoAPI.show).toHaveBeenCalledTimes(3);
   });
 });

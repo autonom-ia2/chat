@@ -3,6 +3,7 @@ import { createStore } from 'vuex';
 import { mount, enableAutoUnmount } from '@vue/test-utils';
 import CardDaConversa from '../CardDaConversa.vue';
 import conversaCanal from 'dashboard/i18n/locale/pt_BR/conversaCanal.json';
+import pessoaProxima from 'dashboard/i18n/locale/pt_BR/pessoaProxima.json';
 import { criarI18n, emSaoPaulo, FUSO, t } from './apoio';
 
 // #2202 — o item novo: o mesmo contrato do card antigo (clique, menu, seleção),
@@ -102,6 +103,7 @@ const montar = (props = {}, provide = {}, opcoes = {}) =>
         store,
         criarI18n({
           ...conversaCanal,
+          ...pessoaProxima,
           CHAT_LIST: { NO_MESSAGES: 'Sem mensagens' },
         }),
       ],
@@ -139,6 +141,21 @@ describe('CardDaConversa (#2202)', () => {
     expect(comEmail.find('.i-lucide-user').exists()).toBe(true);
     const soId = montar({ currentContact: { identifier: 'id-externo-7' } });
     expect(soId.find('[data-nome]').text()).toBe('id-externo-7');
+  });
+
+  it('pessoa próxima (#4009): o selo dela toma o lugar do "Cliente", e o leitor de tela ouve', () => {
+    const cliente = { name: 'Ana', contact_type: 'customer' };
+    const proxima = montar({
+      currentContact: { ...cliente, relacao: 'proxima' },
+    });
+    expect(proxima.find('[data-selo-proxima]').text()).toContain('Próxima');
+    expect(proxima.find('customer-badge-stub').exists()).toBe(false);
+    expect(proxima.find('[data-card-texto]').attributes('aria-label')).toMatch(
+      'Ana. Pessoa próxima.'
+    );
+    const outra = montar({ currentContact: cliente });
+    expect(outra.find('[data-selo-proxima]').exists()).toBe(false);
+    expect(outra.find('customer-badge-stub').exists()).toBe(true);
   });
 
   it('avatar de 36 px no celular e 40 no resto, por classe (sem medir a janela)', () => {

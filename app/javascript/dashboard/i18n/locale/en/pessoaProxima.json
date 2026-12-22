@@ -1,0 +1,32 @@
+{
+  "PESSOA_PROXIMA": {
+    "SELO": {
+      "COMPLETO": "Close contact",
+      "CURTO": "Close"
+    },
+    "PERGUNTA": {
+      "TITULO": "Is {nome} someone close to you?",
+      "APOIO": "Family, friend or partner. If so, personal chat stays with you and the AI only answers about the business.",
+      "SIM": "Yes, we’re close",
+      "NAO": "No",
+      "AGORA_NAO": "Not now",
+      "SALVANDO": "Saving…",
+      "ERRO": "Couldn’t save. Tap your answer again."
+    },
+    "PRONTO": {
+      "SIM": {
+        "TITULO": "Done. {nome} is a close contact.",
+        "APOIO": "Personal chat stays with you. If it’s about the business, the AI answers.",
+        "AINDA": "{nome} is still marked as a close contact."
+      },
+      "NAO": {
+        "TITULO": "Done. Nothing changes with {nome}.",
+        "APOIO": "The AI keeps answering as usual."
+      },
+      "DESFAZER": "Undo",
+      "NAO_DESFEZ": "Couldn’t undo.",
+      "TENTAR_DE_NOVO": "Try again",
+      "FECHAR": "Close"
+    }
+  }
+}

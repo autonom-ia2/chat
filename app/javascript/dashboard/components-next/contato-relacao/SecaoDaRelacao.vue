@@ -9,6 +9,7 @@ import EscolhaDaRelacao from './EscolhaDaRelacao.vue';
 defineProps({
   contactId: { type: [Number, String], required: true },
   readOnly: { type: Boolean, default: false },
+  nome: { type: String, default: '' },
 });
 
 const { t } = useI18n();
@@ -31,6 +32,7 @@ const visivel = computed(
       <EscolhaDaRelacao
         :contact-id="contactId"
         :pode-editar="!readOnly"
+        :nome="nome"
         @estado="estado = $event"
       />
     </div>

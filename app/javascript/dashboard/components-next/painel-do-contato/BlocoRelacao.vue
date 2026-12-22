@@ -10,6 +10,8 @@ import { ESTADO } from './useParteDoPainel';
 defineProps({
   contactId: { type: [Number, String], required: true },
   podeEditar: { type: Boolean, default: false },
+  nome: { type: String, default: '' },
+  conversa: { type: Object, default: null },
 });
 
 const { t } = useI18n();
@@ -28,6 +30,8 @@ const visivel = computed(
     <EscolhaDaRelacao
       :contact-id="contactId"
       :pode-editar="podeEditar"
+      :nome="nome"
+      :conversa="conversa"
       @estado="estado = $event"
     />
   </BlocoDoPainel>

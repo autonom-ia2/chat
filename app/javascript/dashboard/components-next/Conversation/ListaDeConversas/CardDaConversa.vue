@@ -24,6 +24,8 @@ import Avatar from 'next/avatar/Avatar.vue';
 import Icon from 'dashboard/components-next/icon/Icon.vue';
 import Checkbox from 'dashboard/components-next/checkbox/Checkbox.vue';
 import CustomerBadge from 'dashboard/components-next/customer-badge/CustomerBadge.vue';
+import SeloDePessoaProxima from 'dashboard/components-next/contato-relacao/SeloDePessoaProxima.vue';
+import { ehProxima } from 'dashboard/components-next/contato-relacao/relacaoDoContato';
 import MessagePreview from 'dashboard/components/widgets/conversation/MessagePreview.vue';
 import { useCrmPermissions } from 'dashboard/routes/dashboard/crm/composables/useCrmPermissions';
 import { useCrmConversationStage } from 'dashboard/routes/dashboard/crm/composables/useCrmConversationStages';
@@ -282,6 +284,9 @@ const rotulo = computed(() =>
   [
     props.fixada ? `${t('LISTA_DE_CONVERSAS.FIXAR.SELO')}.` : '',
     `${nome.value}.`,
+    ehProxima(props.currentContact)
+      ? `${t('PESSOA_PROXIMA.SELO.COMPLETO')}.`
+      : '',
     t('LISTA_DE_CONVERSAS.ARIA.ULTIMA', { quando: hora.value }),
     quemEscreveu.value
       ? `${quemEscreveu.value} ${textoDaUltima.value || ''}`.trim()
@@ -373,7 +378,11 @@ const selecionada = computed({
           <span class="text-sm font-medium truncate text-n-slate-12" data-nome>
             {{ nome }}
           </span>
-          <CustomerBadge :contact="currentContact" />
+          <SeloDePessoaProxima :contact="currentContact" curto />
+          <CustomerBadge
+            v-if="!ehProxima(currentContact)"
+            :contact="currentContact"
+          />
           <span
             class="flex items-center flex-shrink-0 gap-1 ms-auto text-xs tabular-nums text-n-slate-11"
           >

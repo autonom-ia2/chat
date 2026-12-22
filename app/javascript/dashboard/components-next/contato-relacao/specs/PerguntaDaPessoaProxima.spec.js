@@ -1,0 +1,238 @@
+import { mount, flushPromises, enableAutoUnmount } from '@vue/test-utils';
+import { createI18n } from 'vue-i18n';
+import CrmContatoRelacaoAPI from 'dashboard/api/crmContatoRelacao';
+import { criarStore } from 'dashboard/components-next/painel-do-contato/specs/apoio';
+import textos from 'dashboard/i18n/locale/pt_BR/pessoaProxima.json';
+import { emitter } from 'shared/helpers/mitt';
+import PerguntaDaPessoaProxima from '../PerguntaDaPessoaProxima.vue';
+import { RELACAO_MUDOU } from '../relacaoDoContato';
+
+// #4009 — a pergunta no topo da conversa do Instagram: o servidor decide se ela existe; aqui, o que a pessoa vê e toca.
+vi.mock('dashboard/api/crmContatoRelacao', () => ({
+  default: { show: vi.fn(), update: vi.fn() },
+}));
+
+let contactId = 100;
+let loja;
+const montar = (papel = 'administrator') => {
+  // Um contato por teste: o "Agora não" vale enquanto a página está aberta.
+  contactId += 1;
+  loja = criarStore(
+    {
+      papel,
+      features: { contato_relacao: true, agente_sabe_quem_fala: true },
+      contatos: {
+        [contactId]: {
+          id: contactId,
+          name: '🌸 Ana Souza',
+          relacao: 'interessado',
+        },
+      },
+    },
+    { 'contacts/getContact': s => id => s.dados.contatos[id] || {} }
+  );
+  vi.spyOn(loja.store, 'dispatch').mockImplementation((_acao, contato) => {
+    loja.dados.contatos = { ...loja.dados.contatos, [contato.id]: contato };
+  });
+  return mount(PerguntaDaPessoaProxima, {
+    attachTo: document.body,
+    props: { contactId },
+    global: {
+      plugins: [
+        loja.store,
+        createI18n({
+          legacy: false,
+          locale: 'pt_BR',
+          messages: { pt_BR: textos },
+        }),
+      ],
+    },
+  });
+};
+const perguntar = sim =>
+  CrmContatoRelacaoAPI.show.mockResolvedValue({ data: { perguntar: sim } });
+const gravou = relacao =>
+  CrmContatoRelacaoAPI.update.mockResolvedValueOnce({ data: { relacao } });
+const faixa = w => w.find('[data-pergunta-da-pessoa-proxima]');
+const tocar = async (w, seletor) => {
+  await w.find(seletor).trigger('click');
+  await flushPromises();
+};
+const SIM = '[data-resposta="sim"]';
+const NAO = '[data-resposta="nao"]';
+
+enableAutoUnmount(afterEach);
+beforeEach(() => vi.resetAllMocks());
+
+describe('PerguntaDaPessoaProxima', () => {
+  it('pergunta pelo primeiro nome, sem o emoji', async () => {
+    perguntar(true);
+    const w = montar();
+    await flushPromises();
+
+    expect(faixa(w).text()).toContain('Ana é uma pessoa próxima de você?');
+    expect(w.find(SIM).text()).toBe('Sim, é próxima');
+    expect(w.find(NAO).text()).toBe('Não');
+  });
+
+  it.each([
+    ['o servidor diz que não há pergunta', () => perguntar(false)],
+    [
+      'a leitura falha',
+      () => CrmContatoRelacaoAPI.show.mockRejectedValue(new Error('x')),
+    ],
+  ])('não aparece quando %s', async (_caso, preparar) => {
+    preparar();
+    const w = montar();
+    await flushPromises();
+
+    expect(faixa(w).exists()).toBe(false);
+  });
+
+  it('quem não é administrador nem chega a perguntar ao servidor', async () => {
+    perguntar(true);
+    const w = montar('agent');
+    await flushPromises();
+
+    expect(CrmContatoRelacaoAPI.show).not.toHaveBeenCalled();
+    expect(faixa(w).exists()).toBe(false);
+  });
+
+  it('Sim marca e confirma; Desfazer volta ao que era, com a pergunta', async () => {
+    perguntar(true);
+    const w = montar();
+    await flushPromises();
+
+    gravou('proxima');
+    await tocar(w, SIM);
+    expect(CrmContatoRelacaoAPI.update).toHaveBeenCalledWith(contactId, {
+      relacao: 'proxima',
+      arquivarCards: false,
+    });
+    expect(faixa(w).text()).toContain('Pronto. Ana é uma pessoa próxima.');
+    expect(document.activeElement).toBe(faixa(w).element);
+
+    gravou('interessado');
+    await tocar(w, '[data-desfazer]');
+    expect(CrmContatoRelacaoAPI.update).toHaveBeenLastCalledWith(contactId, {
+      relacao: 'interessado',
+      arquivarCards: false,
+      desfazer: true,
+    });
+    expect(w.find(SIM).exists()).toBe(true);
+  });
+
+  it('Não também é resposta: grava Interessado e confirma', async () => {
+    perguntar(true);
+    const w = montar();
+    await flushPromises();
+
+    gravou('interessado');
+    await tocar(w, NAO);
+    expect(CrmContatoRelacaoAPI.update).toHaveBeenCalledWith(contactId, {
+      relacao: 'interessado',
+      arquivarCards: false,
+    });
+    expect(faixa(w).text()).toContain('Pronto. Nada muda com Ana.');
+    await tocar(w, '[data-fechar]');
+    expect(faixa(w).exists()).toBe(false);
+  });
+
+  it('enquanto salva, só o botão tocado gira e nada mais aceita toque', async () => {
+    perguntar(true);
+    const w = montar();
+    await flushPromises();
+    CrmContatoRelacaoAPI.update.mockReturnValueOnce(new Promise(() => {}));
+    await tocar(w, NAO);
+
+    expect(w.find(NAO).text()).toBe('Salvando…');
+    expect(w.find(SIM).text()).toBe('Sim, é próxima');
+    [SIM, NAO, '[data-fechar]'].forEach(seletor =>
+      expect(w.find(seletor).attributes('disabled')).toBeDefined()
+    );
+  });
+
+  it('falhou ao salvar: a pergunta fica, diz o que fazer, e o foco volta ao botão', async () => {
+    perguntar(true);
+    const w = montar();
+    await flushPromises();
+    CrmContatoRelacaoAPI.update.mockRejectedValueOnce(new Error('x'));
+    await tocar(w, SIM);
+
+    expect(w.find('[data-erro]').text()).toBe(
+      'Não deu para salvar. Toque na resposta de novo.'
+    );
+    expect(document.activeElement).toBe(w.find(SIM).element);
+
+    gravou('proxima');
+    await tocar(w, SIM);
+    expect(faixa(w).text()).toContain('Pronto. Ana é uma pessoa próxima.');
+  });
+
+  it.each([
+    [SIM, 'proxima', 'Ana continua como Pessoa próxima.'],
+    [NAO, 'interessado', 'A IA continua atendendo normalmente.'],
+  ])(
+    'falhou ao desfazer: diz o que continua valendo e tenta de novo',
+    async (botao, relacao, apoio) => {
+      perguntar(true);
+      const w = montar();
+      await flushPromises();
+      gravou(relacao);
+      await tocar(w, botao);
+      CrmContatoRelacaoAPI.update.mockRejectedValueOnce(new Error('x'));
+      await tocar(w, '[data-desfazer]');
+
+      expect(faixa(w).text()).toContain('Não deu para desfazer.');
+      expect(faixa(w).text()).toContain(apoio);
+      expect(w.find('[data-desfazer]').text()).toBe('Tentar de novo');
+
+      gravou('interessado');
+      await tocar(w, '[data-desfazer]');
+      expect(w.find(SIM).exists()).toBe(true);
+      expect(w.find('[data-erro]').exists()).toBe(false);
+    }
+  );
+
+  it('Agora não: some sem gravar e não volta ao reabrir a conversa', async () => {
+    perguntar(true);
+    const w = montar();
+    await flushPromises();
+    await tocar(w, '[data-fechar]');
+
+    expect(faixa(w).exists()).toBe(false);
+    expect(CrmContatoRelacaoAPI.update).not.toHaveBeenCalled();
+
+    const deNovo = mount(PerguntaDaPessoaProxima, {
+      props: { contactId },
+      global: { plugins: [loja.store], mocks: { $t: k => k } },
+    });
+    await flushPromises();
+    expect(faixa(deNovo).exists()).toBe(false);
+  });
+
+  it('outra pessoa respondeu: a pergunta some', async () => {
+    perguntar(true);
+    const w = montar();
+    await flushPromises();
+    perguntar(false);
+    loja.dados.contatos = {
+      [contactId]: { id: contactId, name: 'Ana', relacao: 'interessado' },
+    };
+    await flushPromises();
+
+    expect(faixa(w).exists()).toBe(false);
+  });
+
+  it('mudou no painel: a confirmação que já não vale some', async () => {
+    perguntar(true);
+    const w = montar();
+    await flushPromises();
+    gravou('proxima');
+    await tocar(w, SIM);
+    emitter.emit(RELACAO_MUDOU, { contactId, origem: 'painel' });
+    await flushPromises();
+
+    expect(faixa(w).exists()).toBe(false);
+  });
+});

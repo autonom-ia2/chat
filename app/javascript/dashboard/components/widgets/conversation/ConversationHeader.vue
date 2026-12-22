@@ -26,6 +26,8 @@ import { useAlert } from 'dashboard/composables';
 import { useI18n } from 'vue-i18n';
 import { copyTextToClipboard } from 'shared/helpers/clipboard';
 import CustomerBadge from 'dashboard/components-next/customer-badge/CustomerBadge.vue';
+import SeloDePessoaProxima from 'dashboard/components-next/contato-relacao/SeloDePessoaProxima.vue';
+import { ehProxima } from 'dashboard/components-next/contato-relacao/relacaoDoContato';
 import { usePeleDoTopo } from 'dashboard/components-next/conversa-canal/usePeleDaConversa';
 import { useTopoDoInstagram } from 'dashboard/components-next/conversa-canal/instagram/useConversaDoInstagram';
 import { useCanOperateConversation } from 'dashboard/composables/useCanOperateConversation';
@@ -99,6 +101,12 @@ const usuarioDoInstagram = computed(
     currentContact.value?.additional_attributes?.social_instagram_user_name
 );
 
+// #4009: no celular, os selos tomam a linha: com "Pessoa próxima" sai o número, e com "Cliente" junto, também o @.
+const proxima = computed(() => ehProxima(currentContact.value));
+const doisSelos = computed(
+  () => proxima.value && currentContact.value.contact_type === 'customer'
+);
+
 const isSnoozed = computed(
   () => currentChat.value.status === wootConstants.STATUS_TYPE.SNOOZED
 );
@@ -170,9 +178,13 @@ const copyConversationId = async () => {
           </span>
           <!-- #3192 — no celular o selo desce para a linha do #número: na
           linha do nome mora o Guia, e o nome não pode sumir. -->
+          <SeloDePessoaProxima
+            :contact="currentContact"
+            class="hidden md:inline-flex"
+          />
           <CustomerBadge
             :contact="currentContact"
-            show-since
+            :show-since="!proxima"
             class="hidden md:inline-flex"
           />
           <fluent-icon
@@ -189,17 +201,25 @@ const copyConversationId = async () => {
         >
           <!-- #3192 — selo primeiro: quem corta com "…" é o @ do Instagram. Sem
           o "desde mm/aaaa": no celular não cabe ao lado do #número. -->
+          <SeloDePessoaProxima :contact="currentContact" class="md:hidden" />
           <CustomerBadge :contact="currentContact" class="md:hidden" />
           <span
             v-if="usuarioDoInstagram"
             class="truncate text-xs text-[#6A717A] dark:text-[#A8A8A8]"
+            :class="doisSelos && 'hidden md:inline'"
           >
             {{ usuarioDoInstagram }}
           </span>
-          <span v-if="usuarioDoInstagram">{{ BULLET }}</span>
+          <span
+            v-if="usuarioDoInstagram"
+            :class="proxima && 'hidden md:inline'"
+          >
+            {{ BULLET }}
+          </span>
           <button
             type="button"
             class="truncate text-label-small text-n-slate-11 hover:text-n-slate-12 !p-0 cucursor-pointer"
+            :class="proxima && 'hidden md:inline'"
             @click="copyConversationId"
           >
             {{ `#${chat.id}` }}

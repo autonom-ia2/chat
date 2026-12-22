@@ -1,6 +1,7 @@
 <script setup>
 import { computed, nextTick, ref } from 'vue';
 import Button from 'dashboard/components-next/button/Button.vue';
+import { useProximaLigada } from 'dashboard/components-next/contato-relacao/useProximaLigada';
 import { FRASE_DO_DONO_LIMIT } from './useCuidado';
 
 // O que a IA não responde, à vista antes de ligar: o que ela já separa sozinha, sem ninguém configurar (as decisões do
@@ -16,13 +17,21 @@ const assunto = defineModel({ type: String, required: true });
 const KEY = 'META_ADS_COMMENTS_AI.NAO_RESPONDO';
 const SOZINHA = [
   { key: 'COMPLAINT', icon: 'i-lucide-hand' },
+  { key: 'CLOSE', icon: 'i-lucide-heart-handshake', quemFala: true },
+  { key: 'CUSTOMER', icon: 'i-lucide-badge-check', quemFala: true },
   { key: 'UNKNOWN', icon: 'i-lucide-circle-help' },
   { key: 'PUBLIC', icon: 'i-lucide-lock-keyhole', publico: true },
   { key: 'SPAM', icon: 'i-lucide-eye-off' },
   { key: 'PRAISE', icon: 'i-lucide-smile' },
 ];
+// #4009: saber se quem comentou é próximo ou já é cliente depende da chave da conta.
+const proximaLigada = useProximaLigada();
 const linhas = computed(() =>
-  SOZINHA.filter(linha => !linha.publico || props.noComentario)
+  SOZINHA.filter(
+    linha =>
+      (!linha.publico || props.noComentario) &&
+      (!linha.quemFala || proximaLigada.value)
+  )
 );
 const raiz = ref(null);
 const editando = ref(false);

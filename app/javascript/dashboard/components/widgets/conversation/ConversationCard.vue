@@ -17,6 +17,8 @@ import CrmConversationStageChip from 'dashboard/components-next/Conversation/Con
 import { useCrmPermissions } from 'dashboard/routes/dashboard/crm/composables/useCrmPermissions';
 import { useCrmConversationStage } from 'dashboard/routes/dashboard/crm/composables/useCrmConversationStages';
 import CustomerBadge from 'dashboard/components-next/customer-badge/CustomerBadge.vue';
+import SeloDePessoaProxima from 'dashboard/components-next/contato-relacao/SeloDePessoaProxima.vue';
+import { ehProxima } from 'dashboard/components-next/contato-relacao/relacaoDoContato';
 import { nomeDoContatoNaTela } from 'dashboard/components-next/conversa-canal/mais/telefoneDoPais';
 
 const props = defineProps({
@@ -222,7 +224,11 @@ watch(
         >
           {{ nomeDoContatoNaTela(currentContact) }}
         </h4>
-        <CustomerBadge :contact="currentContact" />
+        <SeloDePessoaProxima :contact="currentContact" curto />
+        <CustomerBadge
+          v-if="!ehProxima(currentContact)"
+          :contact="currentContact"
+        />
       </div>
       <VoiceCallStatus
         v-if="voiceCallData.status"

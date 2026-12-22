@@ -44,6 +44,7 @@ const props = defineProps({
   // Os campos personalizados de contato da conta e se ela tem "Este contato é".
   definicoes: { type: Array, default: () => [] },
   comRelacao: { type: Boolean, default: false },
+  comProxima: { type: Boolean, default: false },
   doGrupo: { type: String, default: '' },
 });
 const emit = defineEmits(['fechar', 'aplicar', 'limpar', 'guardar']);
@@ -94,6 +95,7 @@ const informacoes = computed(() =>
     idioma: idioma.value,
     definicoes: props.definicoes,
     comRelacao: props.comRelacao,
+    comProxima: props.comProxima,
     etiquetas: props.opcoes.etiquetas ?? [],
   })
 );

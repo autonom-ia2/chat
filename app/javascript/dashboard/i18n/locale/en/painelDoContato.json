@@ -21,6 +21,7 @@
       "IA": "It is with the AI {nome}.",
       "NINGUEM": "Nobody is taking care of this conversation.",
       "NINGUEM_AO_RESPONDER": "Nobody is taking care of this conversation. When you reply, it is yours.",
+      "ESPERA": "Waiting for someone on the team.",
       "TIME_E_PRIORIDADE": "It is in the {time} team, with {nivel} priority.",
       "SO_TIME": "It is in the {time} team.",
       "SO_PRIORIDADE": "Priority {nivel}.",
@@ -148,13 +149,18 @@
           "ROTULO": "Prospect",
           "DICA": "Buys or may buy from you."
         },
+        "PROXIMA": {
+          "ROTULO": "Close contact",
+          "DICA": "Family, friend or partner."
+        },
         "PARCEIRO": {
           "ROTULO": "Market partner",
           "DICA": "Supplier or peer in your field."
         },
         "NAO_E_NEGOCIO": {
           "ROTULO": "Not business",
-          "DICA": "Wrong number, spam or personal."
+          "DICA": "Wrong number, spam or personal.",
+          "DICA_COM_PROXIMA": "Wrong number or advertising."
         }
       },
       "EFEITO": {
@@ -166,6 +172,28 @@
         "TEXTO": "An archived card leaves the pipeline and the Numbers. Nothing is lost: you can reopen it from the CRM.",
         "SIM": "Archive",
         "NAO": "Keep"
+      },
+      "PROXIMA": {
+        "EFEITO": {
+          "VOCE": "Personal chat stays with you. If it’s about the business, the AI answers without offering anything.",
+          "COLEGA": "Personal chat stays with {quem}. If it’s about the business, the AI answers without offering anything.",
+          "SAIU": "Personal chat goes to someone on the team. If it’s about the business, the AI answers without offering anything.",
+          "COM_VOCE": "While the conversation is with you, the AI doesn’t answer. To bring it back, pass the conversation to the AI.",
+          "COM_COLEGA": "While the conversation is with {quem}, the AI doesn’t answer.",
+          "ESPERA": "Until someone on the team takes over, the AI only answers about the business."
+        },
+        "ARQUIVAR": {
+          "TITULO": "Archive {nome}’s open card? | Archive {nome}’s {count} open cards?",
+          "TEXTO": "{nome} will be marked as a close contact either way. If you keep it open, the card stays in the pipeline and in the Numbers. If you archive it, it leaves both, and you can reopen it from the CRM. | {nome} will be marked as a close contact either way. If you keep them open, the cards stay in the pipeline and in the Numbers. If you archive them, they leave both, and you can reopen them from the CRM.",
+          "SIM": "Archive",
+          "NAO": "Keep open | Keep open"
+        },
+        "ERRO": "Couldn’t mark as a close contact."
+      },
+      "MARCADO": {
+        "VOCE": "Marked by you on {data}",
+        "POR": "Marked by {quem} on {data}",
+        "SAIU": "Marked on {data} by someone who left the team"
       },
       "SALVO": "This contact is now {relacao}.",
       "ARQUIVADOS": "1 card archived. | {count} cards archived.",

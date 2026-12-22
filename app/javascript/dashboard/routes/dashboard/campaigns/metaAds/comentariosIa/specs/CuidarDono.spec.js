@@ -26,6 +26,11 @@ vi.mock('vue-router', () => ({
   }),
   useRoute: () => rota,
 }));
+// #4009: a chave de pessoa próxima da conta.
+const proxima = vi.hoisted(() => ({ value: false }));
+vi.mock('dashboard/components-next/contato-relacao/useProximaLigada', () => ({
+  useProximaLigada: () => proxima,
+}));
 vi.mock('dashboard/composables/useAccount', () => ({
   useAccount: () => ({
     accountScopedRoute: (name, params, query) => ({ name, params, query }),
@@ -390,6 +395,30 @@ describe('CuidarDono (#2212)', () => {
       );
       expect(wrapper.find('[data-ia-dono-start]').element.disabled).toBe(false);
     });
+
+    it.each([
+      [false, []],
+      [
+        true,
+        [
+          'Pessoa próxima: conversa pessoal fica com você.',
+          'Quem já é cliente: não ofereço de novo o que já comprou.',
+        ],
+      ],
+    ])(
+      'com a chave de pessoa próxima %s, o que não responde diz quem fala (#4009)',
+      async (ligada, frases) => {
+        proxima.value = ligada;
+        const wrapper = await noFim({ data: soComentario() });
+        proxima.value = false;
+        const linhas = wrapper
+          .findAll('[data-ia-nao-respondo] li')
+          .map(linha => linha.text());
+
+        expect(linhas).toHaveLength(5 + frases.length);
+        expect(linhas.slice(1, 1 + frases.length)).toEqual(frases);
+      }
+    );
 
     it('diz o que não responde, e o assunto do dono refaz a prévia', async () => {
       const preview = vi.fn().mockResolvedValue(null);

@@ -33,6 +33,7 @@ import FaixaNaoQuer from '../components/ficha/FaixaNaoQuer.vue';
 import GavetaDeInformacoes from '../components/ficha/GavetaDeInformacoes.vue';
 import GavetaDoCard from '../components/ficha/GavetaDoCard.vue';
 import LinkDeVolta from '../components/ficha/LinkDeVolta.vue';
+import { primeiroNomeDoContato } from 'dashboard/components-next/contato-relacao/primeiroNome';
 import SecaoEsteContatoE from '../components/ficha/SecaoEsteContatoE.vue';
 import { fichaFonte } from '../fonte/fichaFonte';
 import { usarDemo } from '../fonte/modoDemo';
@@ -698,6 +699,7 @@ watch(
               <SecaoEsteContatoE
                 :pessoa-id="ficha.pessoa.value.id"
                 :pode-editar="podeEditar"
+                :nome="primeiroNomeDoContato(ficha.pessoa.value)"
               />
             </template>
           </CorpoDaFichaDaPessoa>

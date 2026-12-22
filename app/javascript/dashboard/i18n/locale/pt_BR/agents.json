@@ -484,6 +484,7 @@
           "recuperacao_passagem_falhou": "Mensagem do WhatsApp sem passagem para a equipe",
           "recuperada_so_contexto": "Mensagem recuperada: a IA só repetiu o contexto interno",
           "contratado_pausado": "Agente pausado: os dias grátis acabaram",
+          "pessoa_proxima": "Conversa pessoal de uma pessoa próxima",
           "other": "Outro / não especificado"
         }
       },

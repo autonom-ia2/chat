@@ -484,6 +484,7 @@
           "recuperacao_passagem_falhou": "WhatsApp message not shown, handoff not done",
           "recuperada_so_contexto": "Recovered message: AI reply was only internal context",
           "contratado_pausado": "Agent paused: the free days are over",
+          "pessoa_proxima": "Personal chat from a close contact",
           "other": "Other / unspecified"
         }
       },

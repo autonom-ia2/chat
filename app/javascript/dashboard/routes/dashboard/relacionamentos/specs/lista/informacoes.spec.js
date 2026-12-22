@@ -116,6 +116,10 @@ describe('catalogoDeInformacoes', () => {
       'parceiro',
       'nao_e_negocio',
     ]);
+    const comProxima = catalogo({ comRelacao: true, comProxima: true });
+    expect(
+      comProxima.daPessoa.at(-1).opcoes.map(({ value }) => value)
+    ).toContain('proxima');
   });
 
   it('o país vai como additional; países e etiquetas viram opções', () => {

@@ -20,6 +20,8 @@ const props = defineProps({
   conversation: { type: Object, required: true },
   podeOperar: { type: Boolean, default: false },
   fase2: { type: Boolean, default: false },
+  // #4009: a IA passou a conversa de uma pessoa próxima e ninguém da equipe pegou ainda.
+  esperandoEquipe: { type: Boolean, default: false },
 });
 
 const { t } = useI18n();
@@ -34,6 +36,7 @@ const quem = computed(() =>
 const dono = computed(() => props.conversation?.meta?.assignee || {});
 
 const fraseDeQuem = computed(() => {
+  if (props.esperandoEquipe) return t('PAINEL_DO_CONTATO.QUEM_CUIDA.ESPERA');
   if (quem.value === QUEM_ESTA.MINHA)
     return t('PAINEL_DO_CONTATO.QUEM_CUIDA.VOCE');
   if (quem.value === QUEM_ESTA.COLEGA)
@@ -64,7 +67,7 @@ const fraseDeTime = computed(() => {
 
 const temAcao = computed(() => props.podeOperar && !props.fase2);
 const rotuloDaAcao = computed(() =>
-  quem.value === QUEM_ESTA.NINGUEM
+  quem.value === QUEM_ESTA.NINGUEM || props.esperandoEquipe
     ? t('PAINEL_DO_CONTATO.QUEM_CUIDA.ESCOLHER')
     : t('PAINEL_DO_CONTATO.QUEM_CUIDA.TROCAR')
 );

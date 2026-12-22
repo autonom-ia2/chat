@@ -16,6 +16,13 @@ export const quemEstaComAConversa = (conversa, meuId) => {
   return dono.id === meuId ? QUEM_ESTA.MINHA : QUEM_ESTA.COLEGA;
 };
 
+// A IA passou a conversa para a equipe e nenhuma pessoa pegou ainda (`bot_handoff_waiting_since`, #1377).
+export const esperandoAEquipe = conversa =>
+  Boolean(conversa?.additional_attributes?.bot_handoff_waiting_since) &&
+  [QUEM_ESTA.NINGUEM, QUEM_ESTA.IA].includes(
+    quemEstaComAConversa(conversa, null)
+  );
+
 // Ligado quando ninguém atende ou quando é a IA; desligado quando é de outra pessoa
 // (ninguém toma cliente de colega sem querer).
 export const ficarVemLigada = quem =>

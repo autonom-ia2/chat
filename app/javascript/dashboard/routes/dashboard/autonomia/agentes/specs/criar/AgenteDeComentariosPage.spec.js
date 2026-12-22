@@ -8,6 +8,9 @@ const api = vi.hoisted(() => ({
   ensaiarAgente: vi.fn(),
   criarAgente: vi.fn(),
 }));
+vi.mock('dashboard/components-next/contato-relacao/useProximaLigada', () => ({
+  useProximaLigada: () => ({ value: false }),
+}));
 vi.mock('dashboard/api/comentariosIa', () => ({ default: api }));
 const agentesDoPost = vi.hoisted(() => ({ anuncios: vi.fn() }));
 vi.mock('dashboard/api/agentesDoPost', () => ({ default: agentesDoPost }));

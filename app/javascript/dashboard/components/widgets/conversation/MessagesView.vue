@@ -50,6 +50,8 @@ import {
   useConversaDeEmail,
 } from 'dashboard/components-next/conversa-canal/email/useConversaDeEmail';
 import { useConversaDoInstagram } from 'dashboard/components-next/conversa-canal/instagram/useConversaDoInstagram';
+import PerguntaDaPessoaProxima from 'dashboard/components-next/contato-relacao/PerguntaDaPessoaProxima.vue';
+import { useProximaLigada } from 'dashboard/components-next/contato-relacao/useProximaLigada';
 import { useImpersonation } from 'dashboard/composables/useImpersonation';
 import AvisoJanelaFechada from 'dashboard/components-next/conversa-canal/AvisoJanelaFechada.vue';
 import HistoricoQueNaoAbriu from 'dashboard/components-next/conversa-canal/HistoricoQueNaoAbriu.vue';
@@ -97,6 +99,7 @@ export default {
     EncaminharDaConversa,
     FaixaDeNaoLidas,
     ComentarioNaConversa,
+    PerguntaDaPessoaProxima,
     LugarDaLigacaoNaConversa,
   },
   mixins: [inboxMixin],
@@ -139,6 +142,8 @@ export default {
     } = useConversaDoInstagram();
     // #1702: superadmin entrando como o usuário não marca a mensagem como lida no WhatsApp do cliente.
     const { isImpersonating } = useImpersonation();
+    // #4009: "é uma pessoa próxima de você?", só com a chave da conta.
+    const proximaLigada = useProximaLigada();
 
     return {
       aoFicar: useAoFicar(),
@@ -163,6 +168,7 @@ export default {
       classesDoInstagram,
       classesDaRespostaDoInstagram,
       isImpersonating,
+      proximaLigada,
       selecaoParaEncaminhar,
     };
   },
@@ -981,6 +987,11 @@ export default {
         v-if="nasceuDeComentarioDoInstagram"
         :conversation-id="currentChat.id"
         :inbox-id="currentChat.inbox_id"
+      />
+      <PerguntaDaPessoaProxima
+        v-if="proximaLigada && isAnInstagramChannel && canOperate"
+        :key="currentChat.id"
+        :contact-id="currentChat.meta?.sender?.id"
       />
       <Banner
         v-if="isInstagramRestrictionBannerVisible"

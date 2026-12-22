@@ -461,6 +461,14 @@
         "WHAT": "Complaints:",
         "THEN": "stay with you, marked urgent."
       },
+      "CLOSE": {
+        "WHAT": "Close contacts:",
+        "THEN": "personal chat stays with you."
+      },
+      "CUSTOMER": {
+        "WHAT": "Existing customers:",
+        "THEN": "I don’t offer again what they already bought."
+      },
       "UNKNOWN": {
         "WHAT": "What I don't know:",
         "THEN": "I don't make it up, it stays with you."

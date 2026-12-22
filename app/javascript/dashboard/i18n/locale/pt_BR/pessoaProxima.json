@@ -1,0 +1,32 @@
+{
+  "PESSOA_PROXIMA": {
+    "SELO": {
+      "COMPLETO": "Pessoa próxima",
+      "CURTO": "Próxima"
+    },
+    "PERGUNTA": {
+      "TITULO": "{nome} é uma pessoa próxima de você?",
+      "APOIO": "Família, amigo ou sócio. Se for, a conversa pessoal fica com você e a IA só responde sobre a empresa.",
+      "SIM": "Sim, é próxima",
+      "NAO": "Não",
+      "AGORA_NAO": "Agora não",
+      "SALVANDO": "Salvando…",
+      "ERRO": "Não deu para salvar. Toque na resposta de novo."
+    },
+    "PRONTO": {
+      "SIM": {
+        "TITULO": "Pronto. {nome} é uma pessoa próxima.",
+        "APOIO": "Conversa pessoal fica com você. Se for sobre a empresa, a IA responde.",
+        "AINDA": "{nome} continua como Pessoa próxima."
+      },
+      "NAO": {
+        "TITULO": "Pronto. Nada muda com {nome}.",
+        "APOIO": "A IA continua atendendo normalmente."
+      },
+      "DESFAZER": "Desfazer",
+      "NAO_DESFEZ": "Não deu para desfazer.",
+      "TENTAR_DE_NOVO": "Tentar de novo",
+      "FECHAR": "Fechar"
+    }
+  }
+}
