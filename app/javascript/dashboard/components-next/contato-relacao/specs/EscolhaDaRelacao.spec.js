@@ -442,6 +442,22 @@ describe('EscolhaDaRelacao: pessoa próxima', () => {
     expect(CrmContatoRelacaoAPI.show).toHaveBeenCalledTimes(3);
   });
 
+  it('outra pessoa respondeu "Não": a relação é a mesma, e quem marcou aparece', async () => {
+    CrmContatoRelacaoAPI.show.mockResolvedValue(lido());
+    const wrapper = montar({}, LIGADA);
+    await flushPromises();
+    expect(marca(wrapper).exists()).toBe(false);
+
+    CrmContatoRelacaoAPI.show.mockResolvedValue(
+      lido({ marcadaEm: EM, marcadaPor: MARINA })
+    );
+    loja.dados.contatos = {
+      9: { id: 9, relacao: 'interessado', relacao_marcada_em: EM },
+    };
+    await flushPromises();
+    expect(marca(wrapper).text()).toContain('Marina');
+  });
+
   it('respondeu na conversa antes de a primeira leitura chegar: vale a leitura nova', async () => {
     let responder;
     CrmContatoRelacaoAPI.show.mockReturnValueOnce(

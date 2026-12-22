@@ -221,7 +221,12 @@ describe('PerguntaDaPessoaProxima', () => {
     await flushPromises();
     perguntar(false);
     loja.dados.contatos = {
-      [contactId]: { id: contactId, name: 'Ana', relacao: 'interessado' },
+      [contactId]: {
+        id: contactId,
+        name: 'Ana',
+        relacao: 'interessado',
+        relacao_marcada_em: 5,
+      },
     };
     await flushPromises();
 
@@ -304,7 +309,12 @@ describe('PerguntaDaPessoaProxima', () => {
       });
       await tocar(w, SIM);
       loja.dados.contatos = {
-        [contactId]: { id: contactId, name: 'Ana', relacao: 'proxima' },
+        [contactId]: {
+          id: contactId,
+          name: 'Ana',
+          relacao: 'proxima',
+          relacao_marcada_em: 5,
+        },
       };
       await flushPromises();
 
@@ -319,12 +329,40 @@ describe('PerguntaDaPessoaProxima', () => {
     CrmContatoRelacaoAPI.update.mockRejectedValue(new Error('sem rede'));
     await tocar(w, SIM);
     await flushPromises();
-    loja.dados.contatos = {
-      [contactId]: { id: contactId, name: 'Ana', relacao: 'interessado' },
-    };
+    // O mesmo contato de novo não relê nada; e a releitura, com a pergunta de pé, não apaga o aviso.
+    const ana = { id: contactId, name: 'Ana', relacao: 'interessado' };
+    loja.dados.contatos = { [contactId]: ana };
+    await flushPromises();
+    expect(CrmContatoRelacaoAPI.show).toHaveBeenCalledTimes(1);
+    loja.dados.contatos = { [contactId]: { ...ana, relacao_marcada_em: 5 } };
     await flushPromises();
 
+    expect(CrmContatoRelacaoAPI.show).toHaveBeenCalledTimes(2);
     expect(w.find('[data-erro]').exists()).toBe(true);
+  });
+
+  it('outra pessoa respondeu "Não" com a primeira leitura a caminho: não pergunta', async () => {
+    let responder;
+    CrmContatoRelacaoAPI.show.mockReturnValueOnce(
+      new Promise(resolve => {
+        responder = resolve;
+      })
+    );
+    const w = montar();
+    perguntar(false);
+    loja.dados.contatos = {
+      [contactId]: {
+        id: contactId,
+        name: 'Ana',
+        relacao: 'interessado',
+        relacao_marcada_em: 5,
+      },
+    };
+    await flushPromises();
+    responder({ data: { perguntar: true } });
+    await flushPromises();
+
+    expect(faixa(w).exists()).toBe(false);
   });
 
   it('outra pessoa marcou antes do Desfazer: vale a marca dela, e a faixa sai', async () => {

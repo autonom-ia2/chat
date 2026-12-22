@@ -36,6 +36,10 @@ export const foraDoFunil = relacao => relacao !== RELACAO.INTERESSADO;
 // O contato do store só traz `relacao` com a chave de pessoa próxima ligada.
 export const ehProxima = contato => contato?.relacao === RELACAO.PROXIMA;
 
+// Identifica a marca do contato do store: a relação e quando foi posta. "Não" não muda a relação, só o quando.
+export const marcaDoContato = contato =>
+  contato?.relacao && `${contato.relacao}:${contato.relacao_marcada_em || ''}`;
+
 // Aviso entre as partes da tela (o painel e a pergunta na conversa): a relação do contato mudou.
 //   emitter.emit(RELACAO_MUDOU, { contactId, origem })
 export const RELACAO_MUDOU = 'contato_relacao_mudou';

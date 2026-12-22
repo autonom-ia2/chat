@@ -39,6 +39,7 @@ import {
   chaveDoTexto,
   foraDoFunil,
   ler,
+  marcaDoContato,
   relacoesDaConta,
 } from './relacaoDoContato';
 import { useGravarRelacao } from './useGravarRelacao';
@@ -266,11 +267,15 @@ const aoMudarFora = ({ contactId, origem }) => {
 emitter.on(RELACAO_MUDOU, aoMudarFora);
 onBeforeUnmount(() => emitter.off(RELACAO_MUDOU, aoMudarFora));
 watch(
-  () => contatoPorId.value(props.contactId)?.relacao,
+  () => marcaDoContato(contatoPorId.value(props.contactId)),
   (nova, antes) => {
     // Sem `antes`, é só o contato chegando ao store: a primeira leitura já cuida.
-    if (nova && (dados.value || antes) && nova !== dados.value?.relacao)
-      lerDeNovo();
+    if (!nova || (!dados.value && !antes)) return;
+    const lida = marcaDoContato({
+      relacao: dados.value?.relacao,
+      relacao_marcada_em: dados.value?.marcadaEm,
+    });
+    if (nova !== lida) lerDeNovo();
   }
 );
 

@@ -13,7 +13,12 @@ import { useMapGetter } from 'dashboard/composables/store';
 import { useAdmin } from 'dashboard/composables/useAdmin';
 import { emitter } from 'shared/helpers/mitt';
 import Button from 'dashboard/components-next/button/Button.vue';
-import { RELACAO, RELACAO_MUDOU, ler } from './relacaoDoContato';
+import {
+  RELACAO,
+  RELACAO_MUDOU,
+  ler,
+  marcaDoContato,
+} from './relacaoDoContato';
 import { deixadaParaDepois, deixarParaDepois } from './agoraNao';
 import { primeiroNomeDoContato } from './primeiroNome';
 import { useGravarRelacao } from './useGravarRelacao';
@@ -38,6 +43,7 @@ const falhou = ref(false);
 const raiz = ref(null);
 const contato = computed(() => contatoPorId.value(props.contactId));
 const nome = computed(() => primeiroNomeDoContato(contato.value));
+const marca = computed(() => marcaDoContato(contato.value));
 const perguntando = computed(() => estado.value === ESTADO.PERGUNTA);
 
 // Só a última leitura vale, e nenhuma vale depois que a pessoa respondeu.
@@ -45,7 +51,7 @@ let leitura = 0;
 const perguntar = async () => {
   leitura += 1;
   const minha = leitura;
-  const antes = contato.value?.relacao;
+  const antes = marca.value;
   let resposta = null;
   try {
     resposta = await ler(props.contactId);
@@ -54,13 +60,13 @@ const perguntar = async () => {
     return;
   }
   if (minha !== leitura) return;
-  // A relação mudou enquanto a resposta vinha: ela já não vale.
-  if (antes && contato.value?.relacao !== antes) {
+  // Alguém marcou enquanto a resposta vinha: ela já não vale.
+  if (antes && marca.value !== antes) {
     perguntar();
     return;
   }
   estado.value = resposta.perguntar ? ESTADO.PERGUNTA : null;
-  // Com a pergunta de pé, o aviso de que não salvou fica: o contato se atualiza a toda hora, e a pessoa ainda não leu.
+  // Com a pergunta de pé, o aviso de que não salvou fica: a pessoa ainda não respondeu.
   if (!resposta.perguntar) falhou.value = false;
 };
 
@@ -146,7 +152,7 @@ const conferir = () => {
   if (perguntando.value) perguntar();
   else conferirResposta();
 };
-watch(contato, conferir);
+watch(marca, conferir);
 const aoMudarFora = ({ contactId, origem }) => {
   if (origem === eu || contactId !== props.contactId) return;
   // Também com a primeira leitura a caminho: a resposta dela já nasceu velha.
