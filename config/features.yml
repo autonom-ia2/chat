@@ -1794,3 +1794,16 @@
   hidden: true
   chatwoot_internal: true
   column: feature_flags_ext_3
+# #4012 Portas de entrada do Direct do Instagram: com a flag, a parte "Trazer conversas" do canal (perguntas prontas, link
+# com QR Code e mensagem de boas-vindas) e a mensagem de quem vem de um anúncio. Desligada: nada muda; a tabela
+# `instagram_portas` fica vazia. Nada lê esta flag ainda: o que ela liga vem nos próximos PRs da #4012, e ela só pode ser
+# ligada com o link no ar. Nasce desligada; a Orquestração liga conta a conta, com o OK do Rodrigo.
+# Só da plataforma: `chatwoot_internal` a tira da lista do Super Admin e `hidden` a preserva quando alguém salva a conta
+# lá, como na eco_do_whatsapp_sem_autor. Liga e desliga por SQL, no bit. Posição 24 da feature_flags_ext_3
+# (1 << 23 = 8388608), depois da eco_do_whatsapp_sem_autor. Rollback: desligar a flag na conta.
+- name: instagram_portas_de_entrada
+  display_name: Instagram › portas de entrada do Direct (perguntas, link e anúncio)
+  enabled: false
+  hidden: true
+  chatwoot_internal: true
+  column: feature_flags_ext_3

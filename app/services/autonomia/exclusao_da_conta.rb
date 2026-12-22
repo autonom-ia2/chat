@@ -232,6 +232,8 @@ class Autonomia::ExclusaoDaConta # rubocop:disable Metrics/ClassLength
     ['Waha::Conexao', :por_conta],
     # Conversas trazidas do período desconectado (#3326): idem.
     ['Waha::Trazida', :por_conta],
+    # Portas de entrada do Direct do Instagram (#4012): idem.
+    ['Instagram::Porta', :por_conta],
     # Conversas fixadas por pessoa (#3363): ninguém aponta para elas.
     ['ConversaFixada', :por_conta],
     # Marca e etiquetas.
