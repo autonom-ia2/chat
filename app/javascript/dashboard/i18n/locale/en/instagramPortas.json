@@ -25,7 +25,7 @@
       "MUDANDO": {
         "LIMITE": "Up to 4 questions fit. Leave blank any you do not want.",
         "CAMPO": "Question {n}",
-        "EXEMPLO": "Example: Do you deliver to my area?",
+        "EXEMPLO": "Example: Are you open on Saturday?",
         "COMPRIDA": "Too long: use up to 80 characters.",
         "VAZIAS": "Write at least one question.",
         "SALVAR": "Save and show on Instagram",
@@ -41,9 +41,9 @@
         "AS_QUE_ESCREVI": "Go back to the ones I wrote"
       },
       "JA_TEM": {
-        "TITULO": "You already have 1 question on Instagram | You already have {n} questions on Instagram",
-        "TEXTO": "They are still there, and {agente} already answers whoever taps them. Keep them?",
-        "TEXTO_EQUIPE": "They are still there, and your team answers whoever taps them. Keep them?",
+        "TITULO": "You already have 1 question on Instagram | You already have {n} questions on Instagram",
+        "TEXTO": "It is still there, and {agente} already answers whoever taps it. Keep it? | They are still there, and {agente} already answers whoever taps them. Keep them?",
+        "TEXTO_EQUIPE": "It is still there, and your team answers whoever taps it. Keep it? | They are still there, and your team answers whoever taps them. Keep them?",
         "FICAR": "Keep mine",
         "VER": "See what {agente} wrote",
         "VER_EQUIPE": "See what we wrote"
@@ -98,7 +98,7 @@
         },
         "SEM_SABER": {
           "TITULO": "We don't know yet if the questions are off Instagram",
-          "TEXTO": "Instagram didn't confirm. Tap Try again: we'll check and remove any that are still there."
+          "TEXTO": "Instagram didn't confirm. Tap Try again: we'll check and remove any that are still there."
         }
       },
       "SAIR": {

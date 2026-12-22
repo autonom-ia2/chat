@@ -170,6 +170,12 @@ RSpec.describe Instagram::Portas::Perguntas do
         expect(perguntas.porta.reload).to have_attributes(estado: 'retirada', perguntas: ['Tem vaga?'])
       end
 
+      it 'e a releitura mostra que o login caiu: pede para entrar' do
+        allow(cliente).to receive(:ler).and_return(resultado(sucesso: false, http: 401, code: 190))
+
+        expect(perguntas.retirar!).to eq('entrar')
+      end
+
       it 'e a releitura também falha: não afirma nada', :aggregate_failures do
         allow(cliente).to receive(:ler).and_return(resultado(sucesso: false, http: nil))
 
@@ -178,12 +184,13 @@ RSpec.describe Instagram::Portas::Perguntas do
       end
     end
 
-    it 'o login caiu na hora: o Instagram não apagou, e não adianta reler', :aggregate_failures do
+    it 'o login caiu: pede para entrar, sem reler nem tentar outra vez', :aggregate_failures do
       allow(cliente).to receive(:ler)
       allow(cliente).to receive(:apagar).and_return(resultado(sucesso: false, http: 401, code: 190))
 
-      expect(perguntas.retirar!).to eq('continuam')
+      expect(perguntas.retirar!).to eq('entrar')
       expect(cliente).not_to have_received(:ler)
+      expect(perguntas.porta.reload.estado).to eq('publicada')
     end
   end
 

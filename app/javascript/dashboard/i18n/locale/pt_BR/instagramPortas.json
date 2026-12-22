@@ -25,7 +25,7 @@
       "MUDANDO": {
         "LIMITE": "Cabem até 4 perguntas. Deixe em branco a que não quiser usar.",
         "CAMPO": "Pergunta {n}",
-        "EXEMPLO": "Exemplo: Vocês entregam no meu bairro?",
+        "EXEMPLO": "Exemplo: Vocês abrem sábado?",
         "COMPRIDA": "Ficou comprida: use até 80 letras.",
         "VAZIAS": "Escreva pelo menos uma pergunta.",
         "SALVAR": "Salvar e mostrar no Instagram",
@@ -41,9 +41,9 @@
         "AS_QUE_ESCREVI": "Voltar para as que eu escrevi"
       },
       "JA_TEM": {
-        "TITULO": "Você já tem 1 pergunta no Instagram | Você já tem {n} perguntas no Instagram",
-        "TEXTO": "Elas continuam lá, e {agente} já responde quem toca nelas. Quer deixar assim?",
-        "TEXTO_EQUIPE": "Elas continuam lá, e a sua equipe responde quem toca nelas. Quer deixar assim?",
+        "TITULO": "Você já tem 1 pergunta no Instagram | Você já tem {n} perguntas no Instagram",
+        "TEXTO": "Ela continua lá, e {agente} já responde quem toca nela. Quer deixar assim? | Elas continuam lá, e {agente} já responde quem toca nelas. Quer deixar assim?",
+        "TEXTO_EQUIPE": "Ela continua lá, e a sua equipe responde quem toca nela. Quer deixar assim? | Elas continuam lá, e a sua equipe responde quem toca nelas. Quer deixar assim?",
         "FICAR": "Ficar com as minhas",
         "VER": "Ver as que {agente} escreveu",
         "VER_EQUIPE": "Ver as que escrevemos"
@@ -98,7 +98,7 @@
         },
         "SEM_SABER": {
           "TITULO": "Ainda não sabemos se as perguntas saíram",
-          "TEXTO": "O Instagram não confirmou. Toque em Tentar de novo: vamos conferir e tirar as que ainda estiverem lá."
+          "TEXTO": "O Instagram não confirmou. Toque em Tentar de novo: vamos conferir e tirar as que ainda estiverem lá."
         }
       },
       "SAIR": {

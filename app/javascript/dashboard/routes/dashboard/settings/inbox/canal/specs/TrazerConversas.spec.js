@@ -294,6 +294,26 @@ describe('TrazerConversas', () => {
     expect(InboxesAPI.publicarPerguntasDoInstagram).not.toHaveBeenCalled();
   });
 
+  it('without typing anything, does not say the person wrote the questions', async () => {
+    const { wrapper } = await montar({
+      dados: estado({ estado: 'publicada', de_antes: DE_LA }),
+    });
+    await tocar(wrapper, '[data-mudar]');
+    await tocar(wrapper, '[data-voltar-para-antes]');
+    expect(wrapper.find('[data-voltar-para-antes]').text()).toBe(
+      'Voltar para as de antes'
+    );
+  });
+
+  it('with a single question on Instagram, speaks of one', async () => {
+    const { wrapper } = await montar({
+      dados: estado({ no_instagram: DE_LA.slice(0, 1) }),
+    });
+    const aviso = wrapper.find('[data-ja-tem]').text();
+    expect(aviso).toContain('1\u00a0pergunta no Instagram');
+    expect(aviso).toContain('Ela continua lá');
+  });
+
   it('never loses what was typed, even over what the AI wrote', async () => {
     const { wrapper } = await montar({
       dados: estado({ estado: 'publicada', de_antes: DE_LA }),
@@ -323,7 +343,7 @@ describe('TrazerConversas', () => {
     expect(wrapper.find('[data-escrever-outras]').exists()).toBe(false);
     expect(
       wrapper.findAll('[data-campo]').map(campo => campo.element.placeholder)
-    ).toEqual(['', '', 'Exemplo: Vocês entregam no meu bairro?', '']);
+    ).toEqual(['', '', 'Exemplo: Vocês abrem sábado?', '']);
 
     responde('publicarPerguntasDoInstagram', estado({ estado: 'publicando' }));
     await wrapper.find('[data-campo="2"]').setValue('Aceita pix?');
@@ -352,8 +372,16 @@ describe('TrazerConversas', () => {
     expect(document.activeElement).toBe(primeiro.element);
     expect(primeiro.attributes('aria-describedby')).toBe('falta-pergunta');
 
-    responde('escreverPerguntasDoInstagram', { escritas: ['Como eu pago?'] });
+    // A IA não escreveu: as que ela apagou voltam, como o aviso diz.
+    responde('escreverPerguntasDoInstagram', { escritas: [] });
     await tocar(wrapper, '[data-escrever-outras]');
+    expect(wrapper.find('[data-nao-escreveu]').text()).toContain(
+      'As suas continuam aqui'
+    );
+    expect(wrapper.find('[data-campo="0"]').element.value).toBe(DELA[0]);
+
+    responde('escreverPerguntasDoInstagram', { escritas: ['Como eu pago?'] });
+    await tocar(wrapper, '[data-escrever-de-novo]');
     expect(InboxesAPI.escreverPerguntasDoInstagram).toHaveBeenCalledWith(
       9,
       DELA
@@ -524,12 +552,37 @@ describe('TrazerConversas', () => {
     const aviso = wrapper.find('[data-falha="TIRANDO.SEM_SABER"]');
     expect(aviso.text()).toContain('Ainda não sabemos');
     expect(aviso.text()).not.toContain('continuam');
-    expect(wrapper.find('[data-etiqueta]').exists()).toBe(false);
+    // Nem a etiqueta, nem quem responde: nada na tela diz que elas estão lá, nem depois de abrir e cancelar a mudança.
+    const afirma = () =>
+      [
+        '[data-etiqueta]',
+        '[data-quem-responde]',
+        '[data-previa-ao-lado]',
+      ].filter(parte => wrapper.find(parte).exists());
+    expect(afirma()).toEqual([]);
+    await tocar(wrapper, '[data-mudar]');
+    await tocar(wrapper, '[data-cancelar]');
+    expect(afirma()).toEqual([]);
 
     responde('perguntasDoInstagram', estado({ estado: 'retirada' }));
     await tocar(wrapper, '[data-tentar-de-novo]');
     expect(wrapper.find('[data-falha]').exists()).toBe(false);
     expect(wrapper.find('[data-saiu]').exists()).toBe(true);
+  });
+
+  it('when the login fell, leads to signing in instead of trying again for nothing', async () => {
+    const { wrapper } = await montar({
+      dados: estado({ estado: 'publicada', no_instagram: DELA }),
+    });
+    InboxesAPI.tirarPerguntasDoInstagram.mockRejectedValue(
+      Object.assign(new Error('422'), {
+        response: { status: 422, data: { error: 'entrar' } },
+      })
+    );
+    await tocar(wrapper, '[data-confirmar-tirar]');
+    expect(wrapper.find('[data-falha]').exists()).toBe(false);
+    expect(telaAtual(wrapper)).toBe('caiu');
+    expect(InboxesAPI.perguntasDoInstagram).not.toHaveBeenCalled();
   });
 
   it('with the login down, only reads what we keep and asks for the channel again', async () => {
