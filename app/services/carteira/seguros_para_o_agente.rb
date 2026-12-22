@@ -15,11 +15,13 @@
 # no teto da saída de uma ferramenta (`Tools::Bound::MAX_OUTPUT_CHARS`): cortada no meio, ela perderia os outros seguros.
 class Carteira::SegurosParaOAgente
   MAXIMO = 8
-  COBERTURAS_MAXIMO = 2_400
+  COBERTURAS_MAXIMO = 2_800
+  # O que os seguros e as coberturas podem ocupar: o teto da saída sem a orientação e os nomes dos campos.
+  ESPACO = 5_600
   PARA_VER = 'consulte de novo com este `seguro`'.freeze
   SEM_COBERTURAS = 'não lidas: passe a pergunta para a equipe'.freeze
   HA_MAIS_COBERTURAS = 'esta lista pode estar incompleta: o que não está aqui, diga que não conseguiu confirmar e passe para a equipe'.freeze
-  E_A_DELE = 'é a que o cliente mandou: é deste seguro que ele fala'.freeze
+  E_A_DELE = 'é a que o cliente mandou; se ele não falou de outro bem, é deste seguro que ele fala'.freeze
   A_CONFERIR = 'a conferir com a equipe'.freeze
   ANTIGO = 1.year
   VALE = 0
@@ -40,6 +42,7 @@ class Carteira::SegurosParaOAgente
     atuais = sem_as_trocadas.sort_by { |apolice| ordem(apolice) }
     mostrados = atuais.first(MAXIMO)
     @detalhado = detalhado(mostrados)
+    @espaco = (ESPACO - mostrados.sum { |apolice| dados(apolice).to_json.length }).clamp(0, COBERTURAS_MAXIMO)
     { seguros: mostrados.each.with_index(1).map { |apolice, posicao| { seguro: posicao, **linha(apolice) } },
       ha_mais: (true if atuais.size > MAXIMO) }.compact
   end
@@ -67,13 +70,16 @@ class Carteira::SegurosParaOAgente
   end
 
   def linha(apolice)
+    { **dados(apolice), coberturas: coberturas(apolice) }.compact
+  end
+
+  def dados(apolice)
     bem = Carteira::BemSemPlaca.new(apolice)
     { tipo: apolice.tipo, ramo: apolice.ramo_original, seguradora: apolice.seguradora, numero_da_apolice: apolice.numero,
       o_que_esta_segurado: bem.texto, placa: (E_A_DELE if bem.placas.include?(@placa)),
       comeca: apolice.inicio_vigencia&.iso8601, termina: apolice.fim_vigencia.iso8601,
       situacao: situacao(apolice), dias_para_terminar: (Carteira::Selo.dias(apolice, hoje: @hoje) if fase(apolice) == VALE),
-      preco_total_em_reais: Carteira::Campos.em_reais(apolice.valor_centavos), feito_em_outra_corretora: apolice.de_fora || nil,
-      coberturas: coberturas(apolice) }.compact
+      preco_total_em_reais: Carteira::Campos.em_reais(apolice.valor_centavos), feito_em_outra_corretora: apolice.de_fora || nil }.compact
   end
 
   # Só do que vale ou vai valer.
@@ -103,7 +109,7 @@ class Carteira::SegurosParaOAgente
   # Quando não cabem todas, as que têm telefone vêm primeiro: é o que o cliente precisa na emergência, e na apólice elas
   # costumam ser as últimas.
   def em_ordem(linhas)
-    return linhas if linhas.sum { |linha| em_texto(linha).length } <= COBERTURAS_MAXIMO
+    return linhas if linhas.sum { |linha| em_texto(linha).length } <= @espaco
 
     linhas.partition { |linha| linha['telefone'] }.flatten(1)
   end
@@ -111,7 +117,7 @@ class Carteira::SegurosParaOAgente
   def que_cabem(lidas)
     linhas = em_ordem(lidas['linhas']).map { |linha| em_texto(linha) }
     tamanho = 0
-    cabem = linhas.take_while { |linha| (tamanho += linha.length) <= COBERTURAS_MAXIMO }
+    cabem = linhas.take_while { |linha| (tamanho += linha.length) <= @espaco }
     lidas['incompleta'] || cabem.size < linhas.size ? cabem + [HA_MAIS_COBERTURAS] : cabem
   end
 

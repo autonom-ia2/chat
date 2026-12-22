@@ -135,6 +135,12 @@ RSpec.describe Carteira::SegurosParaOAgente, :aggregate_failures do
       expect(resposta[:seguros].first[:coberturas].last).to eq(described_class::HA_MAIS_COBERTURAS)
       expect({ situacao: 'seguros', orientacao: orientacao, hoje: hoje, **resposta }.to_json.length)
         .to be < Autonomia::Agents::Tools::Bound::MAX_OUTPUT_CHARS
+
+      Carteira::Apolice.find_each { |a| a.update!(bem: "#{'Carro Exemplo de Nome Comprido ' * 5}ABC1D23", ramo_original: 'Automóvel Individual' * 2) }
+      resposta = described_class.new(account, cpf, seguro: '1', placa: 'ABC1D23').call
+      expect(resposta[:seguros].size).to eq(described_class::MAXIMO)
+      expect({ situacao: 'seguros', orientacao: orientacao, hoje: hoje, **resposta }.to_json.length)
+        .to be < Autonomia::Agents::Tools::Bound::MAX_OUTPUT_CHARS
     end
   end
 

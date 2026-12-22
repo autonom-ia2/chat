@@ -2,12 +2,17 @@
 # dentro do bem de propósito (Carteira::Leitor::Campos). Lida pelo modelo, ela era comparada com a placa que o cliente
 # errou antes de se confirmar, e ele concluía que era outro carro.
 #
-# Sai a placa guardada na apólice, escrita de qualquer jeito ("ABC1D23", "ABC-1D23", "ABC 1D23/SP"), e a que se reconhece
-# pela forma: a do Mercosul (ABC1D23) em qualquer lugar; a antiga (ABC1234) só depois da palavra "placa", porque solta ela se
-# confunde com o nome de um modelo. Sem placa, a descrição volta como está.
+# Sai a placa guardada na apólice, com qualquer separador no meio ("ABC1D23", "ABC-1D23", "ABC 1 D 23/SP"), e a que se
+# reconhece pela forma: a do Mercosul (ABC1D23, ABC-1D23) em qualquer lugar, e com espaço no meio só depois da palavra
+# "placa" ("APT 1B02" é endereço); a antiga (ABC1234, ABC-1234) só depois de "placa", porque solta ela se confunde com o
+# nome de um modelo, e nunca com espaço ("sem placa GOL 2024"). O trecho achado é o trecho tirado.
 class Carteira::BemSemPlaca
   ROTULO = 'PLACA'.freeze
-  SEPARADORES = ['', '-', ' ', ' - ', '.'].freeze
+  TAMANHO = 7
+  # Depois da terceira letra é onde se escreve o traço ou o espaço.
+  MEIO = 2
+  TRACOS = %w[- – —].freeze
+  EM_VOLTA = " \t\n\u00A0-–—/|:;,.()[]".freeze
   LETRAS = 'A-Z'.freeze
   DIGITOS = '0-9'.freeze
   FORA_DA_PALAVRA = '^A-Z0-9'.freeze
@@ -15,69 +20,82 @@ class Carteira::BemSemPlaca
   def initialize(apolice)
     @bem = apolice.bem.to_s
     @guardada = apolice.placa.presence
+    # Só o alfabeto sem acento: a troca não muda o tamanho do texto, e as posições valem no original.
+    @sinais = @bem.upcase(:ascii).chars.each_with_index.select { |letra, _| letra.delete(FORA_DA_PALAVRA).present? }
   end
 
   # As placas deste bem: a guardada e as escritas na descrição.
   def placas
-    @placas ||= [@guardada, *escritas].compact.uniq
+    [@guardada, *achadas.pluck(:placa)].compact.uniq
   end
 
   def texto
-    limpo = placas.product(SEPARADORES).reduce(@bem) { |texto, (placa, sinal)| sem(texto, "#{placa.first(3)}#{sinal}#{placa.last(4)}") }
-    return @bem.presence if limpo == @bem
+    return @bem.presence if achadas.empty?
 
-    limpo.split.reject { |palavra| maiusculas(palavra).delete(FORA_DA_PALAVRA).empty? }.join(' ').presence
+    inicio = 0
+    partes = achadas.map do |achada|
+      antes = @bem[inicio...achada[:de]]
+      inicio = achada[:ate] + 1
+      antes
+    end
+    [*partes, @bem[inicio..]].map { |parte| sem_sobra(parte) }.join(' ').strip.presence
   end
 
   private
 
-  def escritas
-    palavras = maiusculas(@bem).tr(FORA_DA_PALAVRA, ' ').split
-    palavras.each_index.flat_map do |posicao|
-      rotulada = posicao.positive? && palavras[posicao - 1] == ROTULO
-      [palavras[posicao], palavras[posicao, 2].join].select { |valor| mercosul?(valor) || (rotulada && antiga?(valor)) }
+  def achadas
+    @achadas ||= (0..(@sinais.length - TAMANHO)).filter_map do |posicao|
+      placa = junto(posicao, TAMANHO)
+      next unless placa == @guardada || (inteiro?(posicao, TAMANHO) && pela_forma?(placa, posicao))
+
+      { placa: placa, de: @sinais[rotulada?(posicao) ? posicao - ROTULO.length : posicao].last, ate: @sinais[posicao + TAMANHO - 1].last }
     end
   end
 
-  # Tira a forma escrita, com o "placa:" que vier antes, onde ela não é pedaço de outra palavra.
-  def sem(texto, forma)
-    inicio = 0
-    while (posicao = maiusculas(texto).index(forma, inicio))
-      fim = posicao + forma.length
-      if inteira?(texto, posicao, fim)
-        antes = sem_rotulo(texto[0...posicao])
-        texto = "#{antes} #{texto[fim..]}"
-        inicio = antes.length
-      else
-        inicio = fim
-      end
-    end
-    texto
+  def pela_forma?(valor, posicao)
+    return false unless (cortes(posicao, TAMANHO) - [MEIO]).empty?
+
+    junta = colados?(posicao + MEIO) || TRACOS.include?(@bem[(@sinais[posicao + MEIO].last + 1)...@sinais[posicao + MEIO + 1].last])
+    mercosul?(valor) ? junta || rotulada?(posicao) : junta && antiga?(valor) && rotulada?(posicao)
   end
 
-  def inteira?(texto, posicao, fim)
-    vizinhos = [posicao.zero? ? '' : texto[posicao - 1], texto[fim].to_s]
-    vizinhos.all? { |letra| maiusculas(letra).delete(FORA_DA_PALAVRA).empty? }
+  def rotulada?(posicao)
+    antes = posicao - ROTULO.length
+    antes >= 0 && junto(antes, ROTULO.length) == ROTULO && cortes(antes, ROTULO.length).empty? && inteiro?(antes, ROTULO.length)
   end
 
-  def sem_rotulo(antes)
-    ate_o_rotulo = antes.rstrip.delete_suffix(':').rstrip
-    return antes unless maiusculas(ate_o_rotulo).end_with?(ROTULO)
-
-    inteira?(ate_o_rotulo, ate_o_rotulo.length - ROTULO.length, ate_o_rotulo.length) ? ate_o_rotulo[0...-ROTULO.length] : antes
+  def junto(posicao, quantos)
+    @sinais[posicao, quantos].map(&:first).join
   end
 
-  # Só o alfabeto sem acento: a troca não muda o tamanho do texto, e as posições valem nos dois.
-  def maiusculas(texto)
-    texto.upcase(:ascii)
+  # Onde há outro caractere entre dois sinais do trecho.
+  def cortes(posicao, quantos)
+    (0...(quantos - 1)).reject { |passo| colados?(posicao + passo) }
+  end
+
+  # O trecho não é pedaço de uma palavra maior.
+  def inteiro?(posicao, quantos)
+    !(posicao.positive? && colados?(posicao - 1)) && !colados?(posicao + quantos - 1)
+  end
+
+  def colados?(posicao)
+    seguinte = @sinais[posicao + 1]
+    seguinte.present? && seguinte.last == @sinais[posicao].last + 1
+  end
+
+  # Os separadores que ficavam em volta da placa.
+  def sem_sobra(parte)
+    letras = parte.chars.drop_while { |letra| EM_VOLTA.include?(letra) }
+    letras.pop while letras.any? && EM_VOLTA.include?(letras.last)
+    letras.join
   end
 
   def mercosul?(valor)
-    valor.length == 7 && so?(valor[0, 3], LETRAS) && so?(valor[3], DIGITOS) && so?(valor[4], LETRAS) && so?(valor[5, 2], DIGITOS)
+    so?(valor[0, 3], LETRAS) && so?(valor[3], DIGITOS) && so?(valor[4], LETRAS) && so?(valor[5, 2], DIGITOS)
   end
 
   def antiga?(valor)
-    valor.length == 7 && so?(valor[0, 3], LETRAS) && so?(valor[3, 4], DIGITOS)
+    so?(valor[0, 3], LETRAS) && so?(valor[3, 4], DIGITOS)
   end
 
   def so?(texto, conjunto)
