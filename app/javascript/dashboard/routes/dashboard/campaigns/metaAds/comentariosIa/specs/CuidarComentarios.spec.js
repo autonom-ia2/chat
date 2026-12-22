@@ -1697,31 +1697,56 @@ describe('CuidarComentarios (#2212)', () => {
     );
   });
 
-  it('#4009 · recado pessoal de quem é próximo: em "Esperando você", para o dono responder, sem oferecer o material', async () => {
-    ComentariosIaAPI.getCuidado.mockResolvedValue({
-      data: painel({
-        care: 'on',
-        network: 'instagram',
-        private_available: true,
-        to_see: [
-          {
-            id: 'c-1',
-            network: 'instagram',
-            author: 'tia.lu',
-            text: 'Saudade de vocês!',
-            kind: 'close_person',
-            can_send_private: false,
-          },
-        ],
-      }),
-    });
-    const wrapper = await montar({ origin: 'anuncio' });
+  describe('#4009 · recado pessoal de quem é próximo', () => {
+    const abrir = async props => {
+      ComentariosIaAPI.getCuidado.mockResolvedValue({
+        data: painel({
+          care: 'on',
+          network: 'instagram',
+          private_available: true,
+          to_see: [
+            {
+              id: 'c-1',
+              network: 'instagram',
+              author: 'tia.lu',
+              text: 'Saudade de vocês!',
+              kind: 'close_person',
+              can_send_private: false,
+            },
+          ],
+        }),
+      });
+      const wrapper = await montar(props);
+      return wrapper.find('[data-ia-to-see-row="close_person"]');
+    };
 
-    const linha = wrapper.find('[data-ia-to-see-row="close_person"]');
-    expect(linha.text()).toContain(
-      'É alguém próximo de você. Deixei para você responder.'
-    );
-    expect(linha.find('[data-ia-send-private]').exists()).toBe(false);
+    it('fica com o dono, com um botão para responder, sem oferecer o material', async () => {
+      const linha = await abrir({ origin: 'anuncio' });
+
+      expect(linha.text()).toContain(
+        'É alguém próximo de você. Deixei para você responder.'
+      );
+      expect(linha.find('[data-ia-send-private]').exists()).toBe(false);
+      expect(linha.find('[data-ia-reply-comment]').text()).toBe(
+        'Responder no anúncio'
+      );
+      expect(linha.find('[data-ia-answer-in-app]').exists()).toBe(false);
+    });
+
+    it('sem o post por dentro, diz por onde responder', async () => {
+      const linha = await abrir({ canReply: false });
+
+      expect(linha.find('[data-ia-reply-comment]').exists()).toBe(false);
+      expect(linha.find('[data-ia-answer-in-app]').text()).toBe(
+        'Responda pelo aplicativo do Instagram.'
+      );
+    });
+
+    it('quem só vê o cuidado não recebe o pedido de responder', async () => {
+      const linha = await abrir({ canManage: false });
+
+      expect(linha.find('[data-ia-reply-comment]').text()).toBe('Ver no post');
+    });
   });
 
   it('#2307 · privado que a Meta recusou por permissão da Página: em "Esperando você", dizendo que a Meta não deixou', async () => {

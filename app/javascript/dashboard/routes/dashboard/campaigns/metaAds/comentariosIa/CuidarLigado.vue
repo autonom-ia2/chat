@@ -255,6 +255,16 @@ const semPrivado = item =>
   !privadoDe(item) &&
   SO_ERA_PRIVADO.includes(item.kind) &&
   (props.data.private_available === false || !on.value);
+// #4009: no recado de quem é próximo não há "Chamar no privado": responder no post é a ação do cartão, com cara de botão. Sem o
+// post por dentro, uma linha diz por onde responder.
+const respondeAqui = item => item.kind === 'close_person' && props.canManage;
+const respondeNoApp = item =>
+  respondeAqui(item) && !props.canReply && !item.conversation_path;
+const rotuloDoPost = item => {
+  if (respondeAqui(item))
+    return props.noAnuncio ? 'ANSWER_ON_AD' : 'ANSWER_ON_POST';
+  return props.noAnuncio ? 'SEE_ON_AD' : 'SEE_ON_POST';
+};
 const comAviso = item => comBotao(item) || Boolean(privadoDe(item));
 const textoDoPrivado = item => {
   const estado = privadoDe(item);
@@ -721,6 +731,13 @@ const startedText = computed(() => {
         >
           {{ $t(`${KEY}.SEND_PRIVATE.NONE`) }}
         </p>
+        <p
+          v-if="respondeNoApp(item)"
+          data-ia-answer-in-app
+          class="m-0 text-sm text-n-slate-11"
+        >
+          {{ $t(`${KEY}.ANSWER_IN_APP`, { rede: NOMES[item.network] }) }}
+        </p>
         <div class="flex flex-row flex-wrap items-center gap-3">
           <Button
             v-if="mostraBotao(item)"
@@ -751,11 +768,14 @@ const startedText = computed(() => {
           <Button
             v-else-if="item.kind !== 'hidden' && canReply"
             data-ia-reply-comment
-            variant="link"
+            :variant="respondeAqui(item) ? 'faded' : 'link'"
             color="slate"
-            icon="i-lucide-external-link"
-            :label="$t(`${KEY}.${noAnuncio ? 'SEE_ON_AD' : 'SEE_ON_POST'}`)"
-            class="!min-h-11 whitespace-nowrap !rounded-xl !underline"
+            :icon="
+              respondeAqui(item) ? 'i-lucide-reply' : 'i-lucide-external-link'
+            "
+            :label="$t(`${KEY}.${rotuloDoPost(item)}`)"
+            class="!min-h-11 whitespace-nowrap !rounded-xl"
+            :class="respondeAqui(item) ? 'w-full sm:w-auto' : '!underline'"
             @click="emit('reply')"
           />
         </div>
