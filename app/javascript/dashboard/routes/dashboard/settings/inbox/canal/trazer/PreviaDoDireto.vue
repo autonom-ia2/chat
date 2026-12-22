@@ -62,7 +62,7 @@ watch(
         </template>
         <template v-else-if="tocada">
           <p
-            class="self-end m-0 px-3.5 py-2 text-sm text-white rounded-2xl rounded-ee-md max-w-[88%] bg-n-violet-9 [overflow-wrap:anywhere]"
+            class="self-end m-0 px-3.5 py-2 text-sm text-white rounded-2xl rounded-ee-md max-w-[92%] bg-n-violet-9 [overflow-wrap:anywhere]"
             data-tocada
           >
             {{ tocada }}

@@ -66,6 +66,18 @@ RSpec.describe Instagram::Portas::Publicacao do
     expect(porta.reload).to have_attributes(estado: 'publicada', antes: nossas)
   end
 
+  it 'a volta que a Meta aplicou sem a resposta chegar não perde o conjunto que saiu', :aggregate_failures do
+    allow(Rails).to receive(:cache).and_return(ActiveSupport::Cache::MemoryStore.new)
+    porta(antes: do_dono, perguntas: ['Onde fica a loja?'])
+    no_instagram(nossas)
+    allow(cliente).to receive(:publicar).and_return(resultado(sucesso: false, http: nil), deu)
+    expect(described_class.new(porta).call).to be(false)
+
+    no_instagram(do_dono)
+    expect(described_class.new(porta.reload).call).to be(true)
+    expect(porta.reload).to have_attributes(estado: 'publicada', antes: nossas)
+  end
+
   it 'o Instagram não respondeu: falhou, e a cópia não troca antes da hora', :aggregate_failures do
     porta(antes: do_dono, perguntas: ['Onde fica a loja?'])
     no_instagram(nossas)

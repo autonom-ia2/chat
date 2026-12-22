@@ -26,6 +26,7 @@
         "LIMITE": "Up to 4 questions fit. Leave blank any you do not want.",
         "CAMPO": "Question {n}",
         "COMPRIDA": "Too long: use up to 80 characters.",
+        "VAZIAS": "Write at least one question.",
         "SALVAR": "Save and show on Instagram",
         "CANCELAR": "Cancel",
         "ESCREVER": "Write new ones for me",
@@ -38,7 +39,7 @@
         "AS_DE_ANTES": "Go back to the previous ones"
       },
       "JA_TEM": {
-        "TITULO": "You already have 1 question on Instagram | You already have {n} questions on Instagram",
+        "TITULO": "You already have 1 question on Instagram | You already have {n} questions on Instagram",
         "TEXTO": "They are still there, and {agente} already answers whoever taps them. Keep them?",
         "TEXTO_EQUIPE": "They are still there, and your team answers whoever taps them. Keep them?",
         "FICAR": "Keep mine",

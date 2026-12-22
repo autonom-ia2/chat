@@ -23,7 +23,7 @@ class Instagram::Portas::Publicacao
     grupos = @instagram.ler
     return falhar('leitura') if grupos.nil?
 
-    concluir(grupos, @instagram.publicar(preparar(grupos)))
+    concluir(@instagram.publicar(preparar(grupos)))
   end
 
   private
@@ -31,25 +31,44 @@ class Instagram::Portas::Publicacao
   # O que vai para o Instagram, com a cópia do que sai já guardada.
   def preparar(grupos)
     @volta = @lista == GRUPOS.textos(@porta.antes)
-    return @porta.antes if @volta
+    if @volta
+      @saiu = o_que_sai(grupos)
+      return @porta.antes
+    end
 
     do_dono = GRUPOS.textos(grupos).any? && !GRUPOS.nossos?(grupos)
     @porta.with_lock { @porta.update!(antes: grupos) } if @porta.antes.nil? || do_dono
     GRUPOS.de(@lista)
   end
 
-  def concluir(grupos, resultado)
-    return publicada(grupos) if resultado.ok
+  def concluir(resultado)
+    return publicada if resultado.ok
     return falhar(resultado.error_code) if resultado.token_invalid? || resultado.transient?
 
     recusada(resultado)
   end
 
   # Na volta, a cópia só troca depois de publicada: até lá é ela que vai para o Instagram.
-  def publicada(grupos)
+  def publicada
     anotar(estado: 'publicada', publicada_em: Time.current, erro_codigo: nil, tentativas: 0,
-           antes: @volta && GRUPOS.textos(grupos).any? ? grupos : @porta.antes)
+           antes: @saiu || @porta.antes)
+    Rails.cache.delete(chave_do_que_sai)
     true
+  end
+
+  # O conjunto que sai na volta, guardado antes de publicar. A Meta pode ter aplicado a tentativa anterior sem a resposta
+  # chegar: aí a leitura já traz o conjunto pedido, e o que saiu é o guardado naquela hora.
+  def o_que_sai(grupos)
+    textos = GRUPOS.textos(grupos)
+    return if textos.empty?
+    return Rails.cache.read(chave_do_que_sai) if textos == @lista
+
+    Rails.cache.write(chave_do_que_sai, grupos, expires_in: 2.days)
+    grupos
+  end
+
+  def chave_do_que_sai
+    "instagram_portas:sai:#{@porta.id}"
   end
 
   def parar_no_login

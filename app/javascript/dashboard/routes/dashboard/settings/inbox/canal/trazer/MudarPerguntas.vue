@@ -22,6 +22,8 @@ const props = defineProps({
   // O nome do agente que escreve; vazio quando a conta não tem um.
   agente: { type: String, default: '' },
   podeEscrever: { type: Boolean, default: false },
+  // Depois de uma recusa: `iniciais` são as versões curtas, e o foco vai ao aviso, não ao campo.
+  curtas: { type: Boolean, default: false },
   // (perguntas da tela) => outras, ou [] quando não deu.
   escreverOutras: { type: Function, required: true },
   // (perguntas) => se salvou.
@@ -53,6 +55,10 @@ const daParaVoltar = computed(
 
 const focar = indice =>
   nextTick(() => lista.value?.querySelectorAll('textarea')[indice]?.focus());
+// Sem abrir o teclado do celular por cima dos botões: lá, quem escolhe o campo é a pessoa.
+const focarNoComputador = () => {
+  if (window.matchMedia?.('(pointer: fine)').matches) focar(0);
+};
 const trocar = novas => {
   campos.value = emQuatroCampos(novas);
   naoSalvou.value = false;
@@ -76,25 +82,30 @@ const escrever = async () => {
   naoEscreveu.value = false;
   escrevendo.value = true;
   emit('escrevendo', true);
-  const outras = await props.escreverOutras(perguntas.value);
+  // Apagou todas antes de pedir: valem as que estavam na tela.
+  const naTela = perguntas.value.length ? perguntas.value : props.iniciais;
+  const outras = await props.escreverOutras(naTela);
   if (este !== pedido) return;
   pararDeEscrever();
   if (!outras.length) {
     naoEscreveu.value = true;
     return;
   }
-  voltaPara.value = perguntas.value;
+  voltaPara.value = naTela;
   escreveu.value = true;
   emit('escreveu', true);
   trocar(outras);
-  focar(0);
+  focarNoComputador();
 };
+// O outro conjunto e o que está digitado trocam de lugar: o mesmo toque desfaz.
 const voltar = () => {
+  const agora = perguntas.value;
+  const digitou = !props.curtas && !escreveu.value && agora.length > 0;
   trocar(voltaPara.value);
-  voltaPara.value = props.deAntes;
+  voltaPara.value = digitou ? agora : props.deAntes;
   escreveu.value = false;
   emit('escreveu', false);
-  focar(0);
+  focarNoComputador();
 };
 const cancelar = () =>
   escrevendo.value ? pararDeEscrever() : emit('cancelar');
@@ -112,7 +123,9 @@ const salvarPendente = async () => {
   return salvou;
 };
 
-onMounted(() => focar(0));
+onMounted(() => {
+  if (!props.curtas) focarNoComputador();
+});
 defineExpose({ pendente, salvarPendente });
 </script>
 
@@ -158,10 +171,10 @@ defineExpose({ pendente, salvarPendente });
             erros[indice] ? `pergunta-comprida-${indice}` : undefined
           "
           :data-campo="indice"
-          class="block w-full h-auto min-h-12 px-3.5 py-3 m-0 text-base leading-6 border-0 resize-none rounded-xl bg-n-solid-1 text-n-slate-12 ring-inset [field-sizing:content] focus:outline-none focus-visible:ring-2"
+          class="block w-full h-auto min-h-12 px-3.5 py-3 m-0 text-base leading-6 border-0 resize-none rounded-xl bg-n-solid-1 text-n-slate-12 ring-inset [field-sizing:content] focus:outline-none dark:focus:outline-none focus-visible:ring-2"
           :class="
             erros[indice]
-              ? 'ring-2 ring-n-ruby-11'
+              ? 'ring-2 ring-n-ruby-11 focus-visible:!outline focus-visible:!outline-2 focus-visible:!outline-offset-2 focus-visible:!outline-n-blue-11'
               : 'ring-1 ring-n-slate-7 focus-visible:ring-n-blue-11'
           "
           @input="digitar(indice, $event.target.value)"
@@ -184,6 +197,14 @@ defineExpose({ pendente, salvarPendente });
           </span>
         </p>
       </div>
+      <p
+        v-if="!perguntas.length"
+        class="m-0 mt-1 text-sm text-n-slate-12"
+        role="status"
+        data-sem-pergunta
+      >
+        {{ $t('INSTAGRAM_PORTAS.PERGUNTAS.MUDANDO.VAZIAS') }}
+      </p>
     </div>
 
     <template v-if="!escrevendo">

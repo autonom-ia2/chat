@@ -13,6 +13,8 @@ class Instagram::Portas::Perguntas
   # Um job que sumiu no meio: a conferência põe outro na fila.
   PARADA = 5.minutes
   NA_FILA = %w[publicando falhou].freeze
+  # Uma ida por vez ao Instagram de cada caixa, para publicar ou tirar. Cobre a leitura, a publicação e a IA que encurta.
+  TRAVA = 45.seconds
   # A IA não escreveu: a tela aberta de novo não espera por ela outra vez logo em seguida.
   NOVA_SUGESTAO = 10.minutes
   # O Guia diz onde fica e não faz pela pessoa: o que aparece no Instagram do cliente sai do toque dela, na tela que mostra o
@@ -27,6 +29,10 @@ class Instagram::Portas::Perguntas
 
   def self.ligada?(account)
     account.feature_enabled?(FLAG)
+  end
+
+  def self.trava(porta_id)
+    "instagram_portas:publicar:#{porta_id}"
   end
 
   def initialize(inbox)
@@ -102,14 +108,34 @@ class Instagram::Portas::Perguntas
     end
   end
 
-  # false quando o Instagram não respondeu ou recusou: elas continuam lá.
+  # false quando o Instagram não respondeu ou recusou, ou quando ainda estamos publicando lá: elas continuam no Instagram.
+  # A trava é a do job: sem ela, uma publicação em andamento chegaria depois e as poria de volta.
   def retirar!
-    return false if @instagram.precisa_entrar? || !@instagram.apagar.ok
+    return false if porta.new_record? || @instagram.precisa_entrar?
 
-    com_trava { porta.update!(estado: 'retirada', publicada_em: nil, erro_codigo: nil, tentativas: 0) }
+    trava = Redis::LockManager.new
+    chave = self.class.trava(porta.id)
+    return false unless trava.lock(chave, TRAVA)
+
+    begin
+      apagar_do_instagram
+    ensure
+      trava.unlock(chave)
+    end
   end
 
   private
+
+  # Se o dono mandou publicar enquanto o Instagram respondia, vale a publicação, que o job faz em seguida.
+  def apagar_do_instagram
+    vista = porta.reload.updated_at
+    return false unless @instagram.apagar.ok
+
+    porta.with_lock do
+      porta.update!(estado: 'retirada', publicada_em: nil, erro_codigo: nil, tentativas: 0) if porta.updated_at == vista
+    end
+    true
+  end
 
   def chave_da_sugestao
     "instagram_portas:sem_sugestao:#{inbox.id}"

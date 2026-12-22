@@ -4,7 +4,8 @@ import InboxesAPI from 'dashboard/api/inboxes';
 
 export const ESPERA_DA_PUBLICACAO = 2000;
 export const ESPERA_DO_INSTAGRAM = 15000;
-export const NOVA_LEITURA = 10000;
+// Cada vez mais espaçadas: a Meta aceita 10 chamadas a cada 10 minutos, e insistir manteria o canal bloqueado.
+export const NOVAS_LEITURAS = [10000, 60000, 120000];
 
 export function usePerguntasProntas({ caixaId, podeMudar, caiu }) {
   const dados = ref(null);
@@ -15,6 +16,14 @@ export function usePerguntasProntas({ caixaId, podeMudar, caiu }) {
   const relendo = ref(false);
   let relogio = null;
   let desmontada = false;
+  // Cada pedido tem o seu número: a resposta de um pedido velho não apaga a do novo.
+  let pedido = 0;
+  const novoPedido = () => {
+    clearTimeout(relogio);
+    pedido += 1;
+    return pedido;
+  };
+  const vale = numero => !desmontada && numero === pedido;
 
   const daquiA = (tempo, tarefa) => {
     clearTimeout(relogio);
@@ -28,13 +37,14 @@ export function usePerguntasProntas({ caixaId, podeMudar, caiu }) {
     daquiA(
       estado === 'publicando' ? ESPERA_DA_PUBLICACAO : ESPERA_DO_INSTAGRAM,
       async () => {
+        const este = novoPedido();
         try {
           const { data } = await InboxesAPI.perguntasDoInstagram(caixaId());
-          if (!desmontada) dados.value = data;
+          if (vale(este)) dados.value = data;
         } catch {
           // Sem internet agora: a próxima volta confere.
         }
-        acompanhar();
+        if (vale(este)) acompanhar();
       }
     );
   };
@@ -56,11 +66,13 @@ export function usePerguntasProntas({ caixaId, podeMudar, caiu }) {
   };
 
   const conferir = async () => {
-    clearTimeout(relogio);
+    const este = novoPedido();
     if (caiu()) {
       leitura.value = 'entrar';
+      relendo.value = false;
       try {
-        guardar((await InboxesAPI.perguntasDoInstagram(caixaId())).data);
+        const { data } = await InboxesAPI.perguntasDoInstagram(caixaId());
+        if (vale(este)) guardar(data);
       } catch {
         // O cartão do topo já diz o que fazer; a lista aparece depois de entrar de novo.
       }
@@ -71,29 +83,33 @@ export function usePerguntasProntas({ caixaId, podeMudar, caiu }) {
       const { data } = await InboxesAPI.conferirPerguntasDoInstagram(caixaId());
       const { leitura: resultado, ...resto } = data;
       const completos = resultado === 'ok' ? await pedirSugestao(resto) : resto;
-      if (desmontada) return;
+      if (!vale(este)) return;
       guardar(completos);
       leitura.value = resultado;
     } catch {
-      if (desmontada) return;
+      if (!vale(este)) return;
       leitura.value = 'falhou';
-    } finally {
-      relendo.value = false;
     }
+    relendo.value = false;
     falhasDaLeitura.value =
       leitura.value === 'falhou' ? falhasDaLeitura.value + 1 : 0;
-    if (leitura.value === 'falhou') daquiA(NOVA_LEITURA, conferir);
+    if (leitura.value === 'falhou')
+      daquiA(
+        NOVAS_LEITURAS[falhasDaLeitura.value - 1] || NOVAS_LEITURAS.at(-1),
+        conferir
+      );
   };
 
   // As três escritas devolvem se deu; a tela diz o que houve.
   const escrever = async chamada => {
-    clearTimeout(relogio);
+    const este = novoPedido();
+    relendo.value = false;
     try {
       const { data } = await chamada(caixaId());
-      if (!desmontada) guardar(data);
+      if (vale(este)) guardar(data);
       return true;
     } catch {
-      acompanhar();
+      if (vale(este)) acompanhar();
       return false;
     }
   };

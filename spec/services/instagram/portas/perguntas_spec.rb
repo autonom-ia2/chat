@@ -146,6 +146,34 @@ RSpec.describe Instagram::Portas::Perguntas do
     end
   end
 
+  describe '#retirar! com uma publicação por perto' do
+    let(:trava) { Redis::LockManager.new }
+
+    it 'espera a publicação em andamento, em vez de apagar antes dela', :aggregate_failures do
+      porta = porta_em('publicada', perguntas: ['Tem vaga?'])
+      allow(cliente).to receive(:apagar)
+      trava.lock(described_class.trava(porta.id), 5.seconds)
+
+      expect(perguntas.retirar!).to be(false)
+      expect(cliente).not_to have_received(:apagar)
+      expect(porta.reload.estado).to eq('publicada')
+    ensure
+      trava.unlock(described_class.trava(porta.id))
+    end
+
+    it 'o dono mandou publicar enquanto o Instagram apagava: vale a publicação, e a trava é solta', :aggregate_failures do
+      porta = porta_em('publicada', perguntas: ['Tem vaga?'])
+      allow(cliente).to receive(:apagar) do
+        described_class.new(inbox).publicar!(['Quanto custa?'])
+        resultado(data: { 'success' => true })
+      end
+
+      expect(perguntas.retirar!).to be(true)
+      expect(porta.reload).to have_attributes(estado: 'publicando', perguntas: ['Quanto custa?'])
+      expect(trava).not_to be_locked(described_class.trava(porta.id))
+    end
+  end
+
   describe '#sugerir!' do
     let(:escritor) { instance_double(Instagram::Portas::EscreverPerguntas, call: ['Vocês entregam?']) }
 

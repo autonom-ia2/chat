@@ -179,8 +179,9 @@ describe('TrazerConversas', () => {
     const { wrapper } = await montar({
       dados: estado({ no_instagram: DE_LA }),
     });
+    // O número não se separa da palavra na quebra de linha.
     expect(wrapper.find('[data-ja-tem]').text()).toContain(
-      'Você já tem 3 perguntas no Instagram'
+      'Você já tem 3\u00a0perguntas no Instagram'
     );
     expect(cartao(wrapper).text()).toContain(DE_LA[0]);
 
@@ -268,6 +269,42 @@ describe('TrazerConversas', () => {
     expect(wrapper.find('[data-comprida]').exists()).toBe(false);
   });
 
+  it('swaps back what was typed with the same tap', async () => {
+    const { wrapper } = await montar({
+      dados: estado({ estado: 'publicada', de_antes: DE_LA }),
+    });
+    await tocar(wrapper, '[data-mudar]');
+    await wrapper.find('[data-campo="0"]').setValue('Abre no domingo?');
+    await tocar(wrapper, '[data-voltar-para-antes]');
+    expect(wrapper.find('[data-campo="0"]').element.value).toBe(DE_LA[0]);
+    await tocar(wrapper, '[data-voltar-para-antes]');
+    expect(wrapper.find('[data-campo="0"]').element.value).toBe(
+      'Abre no domingo?'
+    );
+  });
+
+  it('with every field blank, says what is missing and the AI still writes', async () => {
+    const { wrapper } = await montar({
+      dados: estado({ estado: 'publicada' }),
+    });
+    await tocar(wrapper, '[data-mudar]');
+    await wrapper.find('[data-campo="0"]').setValue('');
+    expect(wrapper.find('[data-sem-pergunta]').exists()).toBe(false);
+    await wrapper.find('[data-campo="1"]').setValue(' ');
+    expect(wrapper.find('[data-sem-pergunta]').exists()).toBe(true);
+    expect(wrapper.find('[data-salvar]').attributes('disabled')).toBeDefined();
+
+    responde('escreverPerguntasDoInstagram', { escritas: ['Como eu pago?'] });
+    await tocar(wrapper, '[data-escrever-outras]');
+    expect(InboxesAPI.escreverPerguntasDoInstagram).toHaveBeenCalledWith(
+      9,
+      DELA
+    );
+    expect(wrapper.find('[data-campo="0"]').element.value).toBe(
+      'Como eu pago?'
+    );
+  });
+
   it('never offers to publish when Instagram could not be read, and leads to support', async () => {
     const { wrapper } = await montar({
       dados: estado({ no_instagram: null, leitura: 'falhou' }),
@@ -291,6 +328,51 @@ describe('TrazerConversas', () => {
     expect(wrapper.find('[data-nao-entrou]').exists()).toBe(true);
     await vi.advanceTimersByTimeAsync(15000);
     expect(wrapper.find('[data-pronto]').exists()).toBe(true);
+  });
+
+  it('spaces the new readings, to stay under the Meta limit of calls', async () => {
+    await montar({
+      dados: estado({ no_instagram: null, leitura: 'falhou' }),
+    });
+    await vi.advanceTimersByTimeAsync(600000);
+    expect(
+      InboxesAPI.conferirPerguntasDoInstagram.mock.calls.length
+    ).toBeLessThan(9);
+  });
+
+  it('keeps what is being typed when a refusal arrives in the background', async () => {
+    const recusada = estado({
+      estado: 'recusada',
+      recusas: 1,
+      sugestao: ['Entrega aqui?'],
+    });
+    responde('perguntasDoInstagram', recusada);
+    const { wrapper } = await montar({ dados: estado({ estado: 'falhou' }) });
+    await tocar(wrapper, '[data-mudar]');
+    await wrapper.find('[data-campo="0"]').setValue('Abre no domingo?');
+    await vi.advanceTimersByTimeAsync(15000);
+    expect(wrapper.find('[data-campo="0"]').element.value).toBe(
+      'Abre no domingo?'
+    );
+
+    await tocar(wrapper, '[data-cancelar]');
+    expect(wrapper.find('[data-recusou]').exists()).toBe(true);
+  });
+
+  it('ignores a late answer to a check asked before the owner tried again', async () => {
+    let atrasada;
+    InboxesAPI.perguntasDoInstagram.mockReturnValueOnce(
+      new Promise(resolve => {
+        atrasada = resolve;
+      })
+    );
+    responde('publicarPerguntasDoInstagram', estado({ estado: 'publicando' }));
+    const { wrapper } = await montar({ dados: estado({ estado: 'falhou' }) });
+    await vi.advanceTimersByTimeAsync(15000);
+    await tocar(wrapper, '[data-tentar-agora]');
+    atrasada({ data: estado({ estado: 'falhou' }) });
+    await flushPromises();
+    expect(telaAtual(wrapper)).toBe('publicando');
   });
 
   it('after a refusal offers shorter ones; after the second, support', async () => {
@@ -352,11 +434,19 @@ describe('TrazerConversas', () => {
       'continuam no Instagram'
     );
 
-    responde(
-      'tirarPerguntasDoInstagram',
-      estado({ estado: 'retirada', origem: 'dono' })
+    let responder;
+    InboxesAPI.tirarPerguntasDoInstagram.mockReturnValue(
+      new Promise(resolve => {
+        responder = resolve;
+      })
     );
     await tocar(wrapper, '[data-tentar-de-novo]');
+    expect(wrapper.find('[data-tentar-de-novo]').attributes('aria-busy')).toBe(
+      'true'
+    );
+    responder({ data: estado({ estado: 'retirada', origem: 'dono' }) });
+    await flushPromises();
+    expect(wrapper.find('[data-falha]').exists()).toBe(false);
     expect(wrapper.find('[data-saiu]').exists()).toBe(true);
     expect(wrapper.find('[data-etiqueta]').text()).toBe('Fora do Instagram');
     expect(wrapper.find('[data-mostrar]').text()).toBe('Mostrar de novo');

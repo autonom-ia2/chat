@@ -6,14 +6,12 @@ class Instagram::Portas::PublicarPerguntasJob < MutexApplicationJob
   retry_on_lock_conflict wait: 10.seconds, attempts: 6
 
   ESPERAS = [1.minute, 5.minutes, 30.minutes, 2.hours, 6.hours].freeze
-  # Cobre a leitura, a publicação e a IA que encurta.
-  TRAVA = 45.seconds
 
   def perform(porta_id, tentativa: 0)
     porta = Instagram::Porta.find_by(id: porta_id)
     return if porta.nil? || !Instagram::Portas::Perguntas.ligada?(porta.account)
 
-    with_lock("instagram_portas:publicar:#{porta_id}", TRAVA) do
+    with_lock(Instagram::Portas::Perguntas.trava(porta_id), Instagram::Portas::Perguntas::TRAVA) do
       # A trava pode ter esperado outra publicação: vale o que está gravado agora.
       terminou = Instagram::Portas::Publicacao.new(porta.reload).call
       espera = ESPERAS[tentativa]

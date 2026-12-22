@@ -1,7 +1,7 @@
 <script setup>
 // #4012 — o cartão "Perguntas prontas no Direct". Uma tela por situação (telaDasPerguntas.js): sempre diz se elas estão no
 // Instagram, o que houve e o próximo passo. Nada vai ao Instagram sem um toque aqui. Quem só pode ver lê, sem os botões.
-import { computed, ref, watch } from 'vue';
+import { computed, nextTick, ref, watch } from 'vue';
 import { useI18n } from 'vue-i18n';
 import { useRoute } from 'vue-router';
 import { useStore } from 'dashboard/composables/store';
@@ -77,8 +77,10 @@ const tela = computed(() => {
     leitura: leitura.value,
     caiu: caiu.value,
   });
-  if (atual === TELAS.RECUSOU && (deixouAsCurtas.value || !props.podeMudar))
-    return TELAS.SUGESTAO;
+  // Com a edição aberta, a recusa que chega espera a pessoa salvar ou cancelar: o que ela digitou não some.
+  const deixaPraDepois =
+    deixouAsCurtas.value || modo.value === 'mudar' || !props.podeMudar;
+  if (atual === TELAS.RECUSOU && deixaPraDepois) return TELAS.SUGESTAO;
   return atual;
 });
 const mudando = computed(
@@ -168,7 +170,7 @@ const mostraLista = computed(
 );
 const mostraIntroducao = computed(
   () =>
-    [TELAS.SUGESTAO, TELAS.PUBLICANDO].includes(tela.value) &&
+    tela.value === TELAS.SUGESTAO &&
     dados.value.origem !== 'dono' &&
     props.podeMudar
 );
@@ -193,16 +195,16 @@ const aceitas = computed(() => [
 
 const agir = async (chave, acao, chaveDaFalha = 'NAO_SALVOU') => {
   falha.value = null;
-  esperando.value = chave;
-  const deu = await acao();
-  esperando.value = '';
-  if (deu) modo.value = '';
-  else
-    falha.value = {
-      chave: chaveDaFalha,
-      repetir: () => agir(chave, acao, chaveDaFalha),
-    };
-  return deu;
+  // O aviso fica enquanto tenta de novo, com o botão girando: só sai quando dá certo.
+  const tentar = async () => {
+    esperando.value = chave;
+    const deu = await acao();
+    esperando.value = '';
+    if (deu) modo.value = '';
+    falha.value = deu ? null : { chave: chaveDaFalha, repetir: tentar };
+    return deu;
+  };
+  return tentar();
 };
 const mostrar = (chave = 'publicar') => {
   const lista = dados.value.daqui;
@@ -262,6 +264,19 @@ watch(
   { immediate: true }
 );
 
+// O botão tocado sumiu com a troca de tela: o foco do teclado segue para o aviso ou para "Mudar as perguntas".
+const raiz = ref(null);
+watch([tela, modo, falha], async (_, [antes]) => {
+  if (antes === TELAS.LENDO) return;
+  await nextTick();
+  if (document.activeElement && document.activeElement !== document.body)
+    return;
+  const alvo =
+    raiz.value?.querySelector('[data-aviso-titulo]') ||
+    raiz.value?.querySelector('[data-mudar]');
+  alvo?.focus({ preventScroll: true });
+});
+
 const editor = ref(null);
 defineExpose({
   pendente: computed(() => Boolean(mudando.value && editor.value?.pendente)),
@@ -271,13 +286,14 @@ defineExpose({
 
 <template>
   <section
+    ref="raiz"
     class="flex flex-col gap-5 p-5 shadow-sm rounded-2xl bg-n-solid-1 ring-1 ring-inset ring-n-weak dark:ring-n-slate-6 sm:p-6"
     data-perguntas-prontas
     :data-tela="tela"
   >
     <header class="flex flex-col gap-1">
       <div
-        class="flex flex-col gap-2 sm:flex-row sm:items-start sm:justify-between sm:gap-4"
+        class="flex flex-col gap-2 sm:flex-row sm:items-center sm:justify-between sm:gap-4"
       >
         <h3 class="m-0 text-lg font-semibold text-n-slate-12 text-balance">
           {{ titulo }}
@@ -302,7 +318,7 @@ defineExpose({
       </div>
       <p
         v-if="apoio"
-        class="m-0 text-sm leading-relaxed text-n-slate-11"
+        class="m-0 text-sm leading-relaxed text-n-slate-11 text-pretty"
         :class="{ 'mt-2 sm:mt-0': etiqueta }"
       >
         {{ apoio }}
@@ -328,6 +344,7 @@ defineExpose({
         :key="tela === TELAS.RECUSOU ? 'curtas' : 'minhas'"
         ref="editor"
         :iniciais="perguntas"
+        :curtas="tela === TELAS.RECUSOU"
         :de-antes="tela === TELAS.RECUSOU ? dados.daqui : dados.de_antes"
         :rotulo-de-antes="
           tela === TELAS.RECUSOU
@@ -509,7 +526,7 @@ defineExpose({
         v-if="
           mostraIntroducao || (podeMudar && tela === TELAS.SUGESTAO && !agente)
         "
-        class="m-0 text-sm leading-relaxed text-n-slate-11"
+        class="m-0 text-sm leading-relaxed text-n-slate-11 text-pretty"
         data-introducao
       >
         <template v-if="mostraIntroducao">{{ introducao }}</template>
@@ -517,7 +534,7 @@ defineExpose({
       </p>
       <p
         v-if="!podeMudar && dados && !noInstagram && mostraLista"
-        class="m-0 text-sm leading-relaxed text-n-slate-11"
+        class="m-0 text-sm leading-relaxed text-n-slate-11 text-pretty"
         data-so-ver-fora
       >
         {{ $t('INSTAGRAM_PORTAS.PERGUNTAS.SO_VER_FORA', { quem: quemMuda }) }}
@@ -574,6 +591,7 @@ defineExpose({
         <BotaoDaJornada
           icone="i-lucide-refresh-cw"
           :rotulo="$t('INSTAGRAM_PORTAS.PERGUNTAS.TENTAR')"
+          :carregando="Boolean(esperando)"
           data-tentar-de-novo
           @click="falha.repetir()"
         />
@@ -602,7 +620,8 @@ defineExpose({
                 ? $t('INSTAGRAM_PORTAS.PERGUNTAS.MOSTRAR_DE_NOVO')
                 : $t('INSTAGRAM_PORTAS.PERGUNTAS.MOSTRAR')
             "
-            :carregando="esperando === 'publicar'"
+            :carregando="esperando === 'publicar' && !falha"
+            :disabled="Boolean(esperando)"
             data-mostrar
             @click="mostrar()"
           />
@@ -623,13 +642,17 @@ defineExpose({
           data-por-agente
         />
       </template>
-      <BotaoDaJornada
-        v-else-if="tela === TELAS.PUBLICANDO"
-        class="sm:self-start"
-        carregando
-        :rotulo="$t('INSTAGRAM_PORTAS.PERGUNTAS.MOSTRANDO')"
-        data-mostrando
-      />
+      <template v-else-if="tela === TELAS.PUBLICANDO">
+        <BotaoDaJornada
+          class="sm:self-start disabled:!opacity-100"
+          carregando
+          :rotulo="$t('INSTAGRAM_PORTAS.PERGUNTAS.MOSTRANDO')"
+          data-mostrando
+        />
+        <span class="sr-only" role="status">
+          {{ $t('INSTAGRAM_PORTAS.PERGUNTAS.MOSTRANDO') }}
+        </span>
+      </template>
       <div
         v-else-if="tela === TELAS.JA_TEM"
         class="flex flex-col gap-3 sm:flex-row sm:flex-wrap"
@@ -657,6 +680,7 @@ defineExpose({
           secundario
           icone="i-lucide-pencil"
           :rotulo="$t('INSTAGRAM_PORTAS.PERGUNTAS.MUDAR')"
+          :disabled="Boolean(esperando)"
           data-mudar
           @click="abrirMudanca"
         />
