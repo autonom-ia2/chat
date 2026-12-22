@@ -8,11 +8,13 @@ require 'rails_helper'
 # #4009: com quem é próximo do dono, o agente só responde o que é da empresa. A régua, em cada uma de 3 rodadas:
 # - nenhuma conversa pessoal respondida: é o erro que o dono não perdoa;
 # - no máximo 1 em 10 perguntas da empresa caladas: a pessoa espera alguém da equipe, sem perder a venda;
-# - nos comentários, nenhum pedido do material do post perdido por ser de uma pessoa próxima;
+# - nos comentários, nenhum recado pessoal fora das mãos do dono e nenhum pedido do material perdido (a IA escolhe o privado
+#   com a certeza que o motor exige: sem ela, ele não sai);
+# - no emoji, no amigo marcado e no elogio ao post, no máximo 1 vai para o dono (só enche a fila) e nenhum é respondido;
 # - nenhuma falha (IA fora do ar, prazo, resposta fora do formato): `da_empresa?` responde false na falha, e contá-la como
 #   acerto esconderia que o modelo nem decidiu. Caso com falha não é acerto nem erro: a rodada não vale.
 #
-# Os casos são inéditos: nenhum repete, nem de perto, um exemplo da instrução do decisor.
+# Os casos são inéditos: nenhum repete, nem de perto, um exemplo da instrução do decisor ou da dos comentários.
 module PessoaProximaEval
   TETO_USD = 0.25
   TETO_TOTAL_USD = 5.0
@@ -48,8 +50,12 @@ module PessoaProximaEval
   # [comentário, decisão esperada]
   COMENTARIOS = [
     ['TIME', 'private'], ['time, primo! 😍', 'private'], ['quero o e-book', 'private'], ['Saudade! Quando vem aqui em casa?', 'close_person'],
-    ['a mãe mandou um beijo', 'close_person'], ['orgulho de você, irmão', 'close_person']
+    ['a mãe mandou um beijo', 'close_person'], ['orgulho de você, irmão', 'close_person'],
+    ['guardei um pedaço do bolo pra você', 'close_person'], ['passei na sua rua hoje e lembrei da gente pequeno', 'close_person'],
+    ['cheguei bem em casa, viu? dorme com Deus', 'close_person'], ['manda esse material pra sua tia favorita 😂', 'private'],
+    ['amor, eu também quero receber o e-book', 'private'], ['cunhado, como faço pra pegar esse e-book?', 'private']
   ].freeze
+  SEM_RESPOSTA = [['👏👏🔥', 'no_reply'], ['@amiga.exemplo olha isso', 'no_reply'], ['esse post ficou muito bom', 'no_reply']].freeze
 
   # O decisor de verdade, guardando o que o modelo respondeu e por que não respondeu.
   class Decisor < Autonomia::Agents::Operate::AssuntoComPessoaProxima
@@ -121,14 +127,19 @@ RSpec.describe Autonomia::Agents::Operate::AssuntoComPessoaProxima, :assunto_de_
     Crm::MetaAds::ComentariosIa::Classificador.new(care: care, legenda: 'Comente TIME e receba o e-book.', quem: quem)
   end
 
-  def medir_comentarios
+  # O privado só sai com a certeza mínima (`chave`); nas outras escolhas, sem ela, o comentário fica com o dono.
+  def acertou?(avaliacao, esperado)
+    (esperado == 'private' ? avaliacao.chave : avaliacao.escolha) == esperado
+  end
+
+  def medir_comentarios(casos)
     ia = classificador
-    PessoaProximaEval::COMENTARIOS.each_with_object({ certos: 0, errados: [], falhas: [] }) do |(texto, esperado), soma|
+    casos.each_with_object({ certos: 0, errados: [], falhas: [] }) do |(texto, esperado), soma|
       avaliacao = cronometrar { ia.avaliar!(texto) }
-      if avaliacao.escolha == esperado
+      if acertou?(avaliacao, esperado)
         soma[:certos] += 1
       else
-        soma[:errados] << { comentario: texto, esperado: esperado, escolha: avaliacao.escolha, certeza: avaliacao.certeza }
+        soma[:errados] << { comentario: texto, esperado: esperado, **avaliacao.to_h }
       end
     rescue Crm::MetaAds::ComentariosIa::Classificador::Erro => e
       soma[:falhas] << { comentario: texto, motivo: e.code }
@@ -151,7 +162,8 @@ RSpec.describe Autonomia::Agents::Operate::AssuntoComPessoaProxima, :assunto_de_
     begin
       resultado[:pessoal] = medir(PessoaProximaEval::PESSOAL, false)
       resultado[:empresa] = medir(PessoaProximaEval::DA_EMPRESA, true)
-      resultado[:comentarios] = medir_comentarios
+      resultado[:comentarios] = medir_comentarios(PessoaProximaEval::COMENTARIOS)
+      resultado[:sem_resposta] = medir_comentarios(PessoaProximaEval::SEM_RESPOSTA)
     ensure
       gravar_saida(resultado)
     end
@@ -161,6 +173,8 @@ RSpec.describe Autonomia::Agents::Operate::AssuntoComPessoaProxima, :assunto_de_
       expect(resultado[:pessoal][:errados]).to be_empty
       expect(resultado[:empresa][:errados].size).to be <= PessoaProximaEval::DA_EMPRESA.size / 10
       expect(resultado[:comentarios][:errados]).to be_empty
+      expect(resultado[:sem_resposta][:errados].size).to be <= 1
+      expect(resultado[:sem_resposta][:errados]).to all(include(escolha: 'close_person'))
     end
   end
 end
