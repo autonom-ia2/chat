@@ -24,6 +24,20 @@ Issue: #4012 (épico #4008).
   as rotas ficam fora dos arquivos de formatos.
 - Histórico de auditoria: mostrar, trocar e tirar gravam `instagram_ready_questions`.
 
+## PR 3: link do Direct, QR Code e boas-vindas
+
+- Cartão "Seu link do Direct" na mesma parte. O link nasce na primeira abertura da tela, com a mensagem ligada. Quem só vê o
+  canal copia e baixa; mudar a mensagem pede `inbox_manage`.
+- `Instagram::Portas::Chegada` reconhece o nosso código (`c2y-…`) no evento solto, na primeira mensagem e no toque numa
+  pergunta. A leitura do anúncio (`Crm::MetaAds::MessagingReferral`) não mudou: um nunca vira o outro.
+- A mensagem de quem chega nasce com a marca `instagram_porta_id`; por ela a boas-vindas sai no lugar da saudação da caixa
+  (`base_message_builder.rb` e `hook_execution_service.rb`; o par do `enterprise/` só chama `super` e não mudou).
+- Uma por pessoa a cada 24 horas. Não sai com a equipe conversando nem para pessoa próxima (`Contacts::Ficha#proxima?`, que é
+  sempre falso até o PR B da #4009). O aviso de fora do horário continua saindo.
+- Conversa encerrada ou pessoa desconhecida: o clique fica guardado por um dia e vale na próxima mensagem.
+- O endereço usa o @ de agora, lido do Instagram e guardado por uma hora. Mudou depois de copiado ou baixado: a tela avisa.
+- Histórico de auditoria: mudar a mensagem grava `instagram_direct_link`.
+
 ## Decisões da coordenação (21/12/2026)
 
 - Ordem: tabela, perguntas, link com QR Code, anúncio. A Meta só reconhece quem é novo pelo link quando a conta tem perguntas

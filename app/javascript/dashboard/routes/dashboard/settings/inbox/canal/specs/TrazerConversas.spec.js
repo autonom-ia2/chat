@@ -25,6 +25,7 @@ vi.mock('dashboard/api/inboxes', () => ({
     publicarPerguntasDoInstagram: vi.fn(),
     ficarComAsDoInstagram: vi.fn(),
     tirarPerguntasDoInstagram: vi.fn(),
+    linkDoInstagram: vi.fn(),
   },
 }));
 
@@ -59,6 +60,8 @@ const montar = async ({
   caixa = {},
 } = {}) => {
   if (dados) responde('conferirPerguntasDoInstagram', dados);
+  // O cartão do link tem o spec dele (LinkDoDireto.spec.js).
+  falha('linkDoInstagram');
   const store = createStore({
     getters: {
       getCurrentAccountId: () => 1,

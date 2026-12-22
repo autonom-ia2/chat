@@ -10,7 +10,7 @@ class Instagram::Portas::Perguntas
   GRUPOS = Instagram::Portas::Grupos
   # Logo depois de publicar ou tirar, a leitura da Meta pode ainda trazer o de antes.
   ASSENTA = 10.minutes
-  # Um job que sumiu no meio: a conferência põe outro na fila.
+  # Sem novidade há mais que isso, a conferência põe outro job na fila.
   PARADA = 5.minutes
   NA_FILA = %w[publicando falhou].freeze
   # Uma ida por vez ao Instagram de cada caixa, para publicar ou tirar. Cobre a leitura, a publicação e a IA que encurta.
@@ -81,9 +81,9 @@ class Instagram::Portas::Perguntas
     porta.perguntas.empty? && porta.sugestao.empty? && !Rails.cache.exist?(chave_da_sugestao)
   end
 
-  # Levanta ActiveRecord::RecordInvalid quando não há pergunta ou uma não cabe.
+  # Levanta ActiveRecord::RecordInvalid quando não há pergunta ou uma não cabe. O que não é texto não vira pergunta.
   def publicar!(textos)
-    lista = Array(textos).map { |texto| texto.to_s.squish }.compact_blank.uniq
+    lista = Array(textos).grep(String).map(&:squish).compact_blank.uniq
     com_trava do
       porta.perguntas = lista
       porta.errors.add(:perguntas, :blank) if lista.empty?
@@ -188,7 +188,8 @@ class Instagram::Portas::Perguntas
     NA_FILA.include?(porta.estado) && porta.updated_at < PARADA.ago
   end
 
-  # Uma tentativa só: a tela aberta de novo não abre outra série de esperas.
+  # Só depois de uma leitura que deu certo: o Instagram voltou a responder, e o dono não espera a próxima tentativa do job, que
+  # pode estar a horas daqui. Uma tentativa só, sem abrir outra série de esperas.
   def retomar
     Instagram::Portas::PublicarPerguntasJob.perform_later(porta.id, tentativa: Instagram::Portas::PublicarPerguntasJob::ESPERAS.size)
   end

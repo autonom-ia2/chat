@@ -103,8 +103,8 @@ RSpec.describe Instagram::Portas::Perguntas do
       expect(perguntas.porta.reload).to have_attributes(estado: 'publicando', perguntas: ['Tem vaga?', 'Quanto custa?'])
     end
 
-    it 'recusa lista vazia ou comprida demais, sem pôr na fila', :aggregate_failures do
-      [[], nil, [' '], ['a' * 81]].each do |lista|
+    it 'recusa lista vazia, comprida demais ou sem texto, sem pôr na fila', :aggregate_failures do
+      [[], nil, [' '], ['a' * 81], [false, 123]].each do |lista|
         expect { expect { perguntas.publicar!(lista) }.to raise_error(ActiveRecord::RecordInvalid) }.not_to have_enqueued_job(job)
       end
     end

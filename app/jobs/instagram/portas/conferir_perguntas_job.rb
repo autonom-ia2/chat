@@ -16,8 +16,8 @@ class Instagram::Portas::ConferirPerguntasJob < ApplicationJob
   private
 
   def portas
-    Instagram::Porta.where(tipo: Instagram::Portas::Perguntas::TIPO, estado: ESTADOS).includes(:account).order(:id)
-                    .select { |porta| Instagram::Portas::Perguntas.ligada?(porta.account) }.map(&:id)
+    Instagram::Porta.where(tipo: Instagram::Portas::Perguntas::TIPO, estado: ESTADOS)
+                    .where(account_id: Account.feature_instagram_portas_de_entrada.select(:id)).order(:id).pluck(:id)
   end
 
   def conferir(porta_id)

@@ -1,4 +1,4 @@
-# Guia da Plataforma Autonom.ia — base de conhecimento (333 fluxos)
+# Guia da Plataforma Autonom.ia — base de conhecimento (334 fluxos)
 
 > ARQUIVO GERADO por `pnpm guia:build`. Não edite à mão: a rota, o endereço e a
 > permissão saem do roteador do painel, e o texto humano fica em
@@ -144,6 +144,18 @@ Cada bloco é um fluxo: intent (perguntas), onde fica, rota e gate (do código),
 - pre_requisitos: canal do Instagram conectado; a parte Trazer conversas liberada na conta (flags canal_conectado_novo e instagram_portas_de_entrada)
 - passos: 1. Abra o canal do Instagram e entre em Trazer conversas; 2. Leia as perguntas que já vêm prontas (o agente de IA do canal escreve com o que sabe do negócio; sem agente, vêm perguntas gerais); 3. Para trocar, toque em Mudar as perguntas: cabem até 4, e a que ficar em branco não vai; Escrever outras para mim pede outras à IA; 4. Toque em Mostrar no Instagram (ou em Salvar e mostrar no Instagram); 5. Quando a etiqueta disser No Instagram, já está valendo; para tirar, toque em Tirar do Instagram.
 - gotchas: aparecem só no celular, para quem nunca conversou com o canal; nada vai para o Instagram sem o toque de quem cuida do canal; se já havia perguntas criadas no Instagram, a tela mostra as duas listas e pergunta com qual ficar, e guarda a outra para voltar (em Mudar as perguntas, Voltar para as de antes); quando a pessoa toca numa pergunta, ela chega como mensagem, e quem responde é o agente de IA do canal ou, sem ele, a equipe; se o Instagram não responder, a plataforma tenta de novo sozinha; se ele recusar, a tela sugere versões mais curtas e, na segunda vez, leva ao suporte; se alguém trocar as perguntas fora daqui, a tela avisa e deixa escolher; cada pergunta vai até 80 letras.
+- leitura: caixas
+- nav_target: `settings_inbox_show`
+
+### Pegar o link e o QR Code do Direct do Instagram (parte Trazer conversas)
+- intent: Qual é o link do meu Direct?; Como coloco um link para me chamarem no Instagram?; Como faço um QR Code do meu Instagram?; Como mudo a mensagem de boas-vindas de quem chega pelo link?; Mudei o @ do Instagram, o link continua valendo?; Quantas pessoas vieram pelo link?
+- onde_fica: Configurações > Canais de atendimento > tocar no canal do Instagram > Trazer conversas > cartão Seu link do Direct
+- rota: `settings_inbox_show` - `/app/accounts/:accountId/settings/inboxes/:inboxId/:tab?`
+- gate: feature flag `inbox_management`; papel `administrator` ou `inbox_view` ou `inbox_manage`
+- perfil: ver, copiar e baixar: quem abre o canal; mudar a mensagem: administrador ou função com Caixas de entrada em Editar (inbox_manage)
+- pre_requisitos: canal do Instagram conectado; a parte Trazer conversas liberada na conta (flags canal_conectado_novo e instagram_portas_de_entrada); para quem nunca conversou com o canal receber a mensagem, as perguntas prontas precisam estar no Instagram
+- passos: 1. Abra o canal do Instagram e entre em Trazer conversas; 2. No cartão Seu link do Direct, toque em Copiar e cole na bio, no story ou no WhatsApp; 3. Para cartaz ou embalagem, toque em Baixar QR Code; 4. Para trocar a mensagem de quem chega pelo link, toque em Mudar, escreva e toque em Salvar mensagem; 5. Para testar, abra o link num celular, com uma conta do Instagram que nunca falou com você.
+- gotchas: o link abre a conversa no celular; a mensagem sai quando a pessoa escreve ou toca numa pergunta (quem já tem uma conversa aberta recebe ao abrir o link), no lugar da saudação do canal, uma vez por pessoa a cada 24 horas, e não sai se alguém da equipe estiver conversando com ela; o número do cartão conta pessoas que conversaram pelo link, e não quem só abriu; se o @ do Instagram mudar, a tela avisa e mostra o link novo: troque onde colou e baixe o QR Code de novo.
 - leitura: caixas
 - nav_target: `settings_inbox_show`
 
