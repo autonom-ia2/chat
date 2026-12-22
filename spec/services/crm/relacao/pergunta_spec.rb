@@ -10,8 +10,9 @@ RSpec.describe Crm::Relacao::Pergunta do
 
   before { account.enable_features!('contato_relacao', 'agente_sabe_quem_fala') }
 
-  def saida(**)
-    create(:message, account: account, inbox: inbox, conversation: conversation, message_type: :outgoing, content: 'Vem sim!', **)
+  # Sem remetente é o traço `:bot_message`: com `sender: nil`, a fábrica põe uma pessoa.
+  def saida(*, **)
+    create(:message, *, account: account, inbox: inbox, conversation: conversation, message_type: :outgoing, content: 'Vem sim!', **)
   end
 
   def em_aberto? = described_class.new(Contact.find(contact.id)).em_aberto?
@@ -23,7 +24,7 @@ RSpec.describe Crm::Relacao::Pergunta do
   end
 
   it 'a resposta pelo aplicativo do Instagram também conta' do
-    saida(sender: nil, content_attributes: { external_echo: true })
+    saida(:bot_message, content_attributes: { external_echo: true })
 
     expect(em_aberto?).to be(true)
   end
@@ -36,7 +37,7 @@ RSpec.describe Crm::Relacao::Pergunta do
 
   it 'robô, automação e nota interna não são conversa da equipe' do
     saida(sender: create(:agent_bot, account: account))
-    saida(sender: nil)
+    saida(:bot_message)
     saida(sender: create(:user, account: account), private: true)
 
     expect(em_aberto?).to be(false)
