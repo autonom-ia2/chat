@@ -8,6 +8,7 @@
 module Autonomia::Agents::DeOndeVeio::Anuncio
   TIPO = 'anúncio'.freeze
   VALE_POR = 24.hours
+  REGRA = 'Fale do assunto do anúncio só quando couber na conversa. Nunca diga que ela veio de um anúncio nem que clicou.'.freeze
 
   module_function
 
@@ -16,7 +17,8 @@ module Autonomia::Agents::DeOndeVeio::Anuncio
     return if toque.nil? || quando < VALE_POR.ago
 
     ::Autonomia::Agents::DeOndeVeio::Origem.new(
-      tipo: TIPO, quando: quando, titulo: toque['headline'], do_dono: texto_do_dono(conversation.account_id, toque['source_id'])
+      tipo: TIPO, quando: quando, regra: REGRA, titulo: toque['headline'],
+      do_dono: texto_do_dono(conversation.account_id, toque['source_id'])
     )
   end
 

@@ -35,7 +35,7 @@ RSpec.describe Autonomia::Agents::DeOndeVeio do
       fuso = Crm::Timezone::Resolver.new(account: account).name_or_default
       hora = Time.zone.parse('2026-12-22T17:05:00Z').in_time_zone(fuso).strftime('%d/%m/%Y %H:%M')
       expect(dado).to eq('tipo' => 'anúncio', 'quando' => hora, 'titulo' => titulo)
-      expect(contexto).to include(described_class::REGRA_DO_TITULO)
+      expect(contexto).to include(described_class::REGRA, described_class::Anuncio::REGRA, described_class::REGRA_DO_TITULO)
       expect(contexto).not_to include('texto_do_dono')
     end
   end
