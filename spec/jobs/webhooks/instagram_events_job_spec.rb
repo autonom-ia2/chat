@@ -152,8 +152,8 @@ describe Webhooks::InstagramEventsJob do
         expect(instagram_messenger_inbox.messages.last.attachments.count).to be 1
 
         attachment = instagram_messenger_inbox.messages.last.attachments.last
-        # Story media keeps the Meta URL, even with the downloaded copy (#2113): Meta forbids serving it.
-        expect(attachment.file).to be_attached
+        # Meta forbids storing story media (#4011): only the Meta URL is kept.
+        expect(attachment.file).not_to be_attached
         expect(attachment.push_event_data[:data_url]).to eq(attachment.external_url)
       end
 
@@ -176,6 +176,7 @@ describe Webhooks::InstagramEventsJob do
 
         expect(attachment.file_type).to eq 'ig_story'
         expect(attachment.external_url).to include 'lookaside.fbsbx.com'
+        expect(attachment.file).not_to be_attached
         expect(message.content).to eq 'Shared story'
         expect(message.content_attributes['image_type']).to eq 'ig_story'
       end
@@ -424,6 +425,7 @@ describe Webhooks::InstagramEventsJob do
 
         expect(attachment.file_type).to eq 'ig_story'
         expect(attachment.external_url).to include 'lookaside.fbsbx.com'
+        expect(attachment.file).not_to be_attached
         expect(message.content).to eq 'Shared story'
         expect(message.content_attributes['image_type']).to eq 'ig_story'
       end

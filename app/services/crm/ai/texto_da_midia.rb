@@ -7,12 +7,15 @@
 module Crm::Ai::TextoDaMidia
   MAX_CARACTERES_DO_PDF = 1_500
   MAX_NOME = 120
+  STORY = '[story em que marcou a conta]'.freeze
+  STORY_DA_CONTA = '[story da conta em que marcou o cliente]'.freeze
 
   def self.fragmento(attachment, pdf: false)
     meta = attachment.meta.to_h
     case attachment.file_type.to_s
     when 'audio' then audio(meta)
     when 'image' then imagem(meta)
+    when 'story_mention' then story(attachment, meta)
     when 'video' then '[vídeo recebido]'
     when 'file' then pdf ? documento(attachment, meta) : '[documento recebido]'
     end
@@ -35,6 +38,14 @@ module Crm::Ai::TextoDaMidia
   def self.imagem(meta)
     texto = meta['ai_caption'].to_s.strip
     texto.present? ? "[imagem]: #{texto.truncate(Crm::Ai::Config::CAPTION_MAX_CHARS)}" : '[imagem recebida]'
+  end
+
+  # A menção num story (#4011) não é foto que o cliente mandou na conversa, e o texto diz isso. O story em vídeo, ou que saiu do
+  # ar antes da leitura, fica sem descrição.
+  def self.story(attachment, meta)
+    story = attachment.message.outgoing? ? STORY_DA_CONTA : STORY
+    texto = meta['ai_caption'].to_s.strip
+    texto.present? ? "#{story}: #{texto.truncate(Crm::Ai::Config::CAPTION_MAX_CHARS)}" : story
   end
 
   def self.documento(attachment, meta)

@@ -11,6 +11,8 @@ module Crm
     # IA entende a conversa F4 (flag `crm_ia_leitor_de_midia`): o anexo é lido pelo Crm::Ai::LeitorDeMidia, o mesmo da
     # chegada (mesmas chaves, trava e teto do dia), e o PDF entra também. Sem a flag, igual.
     class MediaEnricher
+      STORY_NO_AR = 24.hours
+
       def initialize(card:, limit: Config::MAX_MEDIA_ENRICH_PER_EVAL)
         @card = card
         @account = card.account
@@ -57,7 +59,7 @@ module Crm
         case attachment.file_type.to_s
         when 'audio'
           meta['transcribed_text'].to_s.blank? && !meta['crm_ai_audio_done']
-        when 'image'
+        when 'image', 'story_mention'
           meta['ai_caption'].to_s.blank? && !meta['crm_ai_image_done']
         else
           false
@@ -70,6 +72,7 @@ module Crm
         case attachment.file_type.to_s
         when 'audio' then transcribe(attachment, credential)
         when 'image' then caption(attachment, credential)
+        when 'story_mention' then descrever_story(attachment, credential)
         end
       end
 
@@ -82,15 +85,37 @@ module Crm
       end
 
       def caption(attachment, credential)
-        client = ResponsesClient.new(
-          credential: credential,
-          feature: 'midia', account: @card.account, pipeline: @card.pipeline
-        )
-        text = VisionCaptioner.new(client: client).caption(attachment)
+        text = captioner(credential).caption(attachment)
         store(attachment, 'ai_caption', text, done_key: 'crm_ai_image_done')
       rescue StandardError => e
         Rails.logger.warn("[CRM AI] caption failed attachment=#{attachment.id}: #{e.message}")
         store(attachment, 'ai_caption', nil, done_key: 'crm_ai_image_done')
+      end
+
+      def captioner(credential)
+        client = ResponsesClient.new(
+          credential: credential,
+          feature: 'midia', account: @card.account, pipeline: @card.pipeline
+        )
+        VisionCaptioner.new(client: client)
+      end
+
+      # #4011: a menção num story é lida pelo link. Rede ou Meta fora do ar: fica pendente, e a próxima avaliação tenta de novo
+      # enquanto o story está no ar. Grava sobre o meta atual: o agente pode ter guardado a fala do vídeo no meio.
+      def descrever_story(attachment, credential)
+        text = ::Autonomia::Agents::Operate::StoryPeloLink.abrir!(attachment) { |foto| captioner(credential).caption(foto) }
+        marcar_story(attachment, text)
+      rescue ActiveStorage::FileNotFoundError
+        venceu = attachment.message.created_at < STORY_NO_AR.ago
+        Rails.logger.warn("[CRM AI] story nao_abriu attachment=#{attachment.id} venceu=#{venceu}")
+        marcar_story(attachment, nil) if venceu
+      rescue StandardError => e
+        Rails.logger.warn("[CRM AI] story caption failed attachment=#{attachment.id}: #{e.class}")
+        marcar_story(attachment, nil)
+      end
+
+      def marcar_story(attachment, text)
+        attachment.with_lock { store(attachment, 'ai_caption', text, done_key: 'crm_ai_image_done') }
       end
 
       # Arquivo que ainda não chegou ao storage fica pendente (o job da chegada tenta de novo), e a avaliação segue.

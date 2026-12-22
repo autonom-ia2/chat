@@ -1,6 +1,11 @@
 class Messages::Messenger::MessageBuilder
   include ::FileTypeHelper
 
+  # A Meta proíbe guardar a mídia do story (#4011): o anexo fica só com o link, que vence com o story.
+  STORIES = %w[story_mention ig_story].freeze
+  # O código da Meta para a mídia do link que não existe mais.
+  STORY_APAGADO = 1_609_005
+
   def process_attachment(attachment)
     # This check handles very rare case if there are multiple files to attach with only one unsupported file
     return if unsupported_file_type?(attachment['type'])
@@ -67,6 +72,8 @@ class Messages::Messenger::MessageBuilder
             attachment['payload']['url']
           end
 
+    return { external_url: url } if STORIES.include?(attachment['type'].to_s)
+
     {
       external_url: url,
       remote_file_url: url
@@ -75,7 +82,7 @@ class Messages::Messenger::MessageBuilder
 
   def update_attachment_file_type(attachment)
     return if @message.reload.attachments.blank?
-    return unless attachment.file_type == 'share' || attachment.file_type == 'story_mention'
+    return unless attachment.file_type == 'share'
 
     attachment.file_type = file_type(attachment.file&.content_type)
     attachment.save!
@@ -83,17 +90,34 @@ class Messages::Messenger::MessageBuilder
 
   def fetch_story_link(attachment)
     message = attachment.message
+    marcar_mencao(message)
     result = get_story_object_from_source_id(message.source_id)
 
-    return if result.blank?
+    return if result.blank? || result.dig('story', 'mention').blank?
 
     story_id = result['story']['mention']['id']
     story_sender = result['from']['username']
     message.content_attributes[:story_sender] = story_sender
     message.content_attributes[:story_id] = story_id
-    message.content_attributes[:image_type] = 'story_mention'
     message.content = I18n.t('conversations.messages.instagram_story_content', story_sender: story_sender)
     message.save!
+  end
+
+  # Antes de consultar a Meta: se ela não responder, a mensagem ainda diz que é uma menção num story, e de quem. O texto fala do
+  # cliente que marcou a conta; no story da conta que marcou o cliente ele não serve.
+  def marcar_mencao(message)
+    message.content_attributes[:image_type] = 'story_mention'
+    if message.incoming? && message.content.blank?
+      message.content = I18n.t('conversations.messages.instagram_story_content', story_sender: message.conversation.contact.name)
+    end
+    message.save!
+  end
+
+  # A Meta diz que o story foi apagado: saem o link e a marca de story, porque o balão de story precisa do anexo.
+  def story_apagado(message)
+    message.attachments.destroy_all
+    message.content_attributes.delete(:image_type)
+    message.update!(content: I18n.t('conversations.messages.instagram_deleted_story_content'))
   end
 
   def fetch_ig_story_link(attachment)

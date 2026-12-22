@@ -27,6 +27,10 @@ export const PILULA_DE_REACAO = `${ELEVADO} ${TEXTO} border-2 border-white dark:
 // No lugar da foto ou do vídeo que não abre (sem a nossa cópia, o endereço da Meta expira).
 export const INDISPONIVEL = `flex items-center justify-center gap-1.5 px-3 text-center text-[13px] leading-4 ${ELEVADO} ${SECUNDARIO}`;
 
+// O aviso do sistema no lugar da mensagem (apagada, story vencido): só o contorno, para não
+// parecer uma fala do cliente, que tem fundo.
+export const AVISO = `rounded-[18px] border border-[#DBDFE4] dark:border-[#363636] px-3 py-2 ${SECUNDARIO}`;
+
 // Rótulos pequenos: horário entre as mensagens, "Visto", "Mencionou você no story".
 export const ROTULO = `text-xs leading-4 ${SECUNDARIO}`;
 export const HORARIO = `text-xs leading-4 font-light ${SECUNDARIO}`;
