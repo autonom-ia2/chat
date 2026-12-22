@@ -43,7 +43,8 @@ const props = defineProps({
   // #2520: sem a tela do post por dentro (Seus posts sem seus_posts_comentarios), sem o "Ver no post".
   canReply: { type: Boolean, default: true },
   noAnuncio: { type: Boolean, default: false },
-  // #4009: falso quando não dá para saber se os comentários aparecem no destino do "Ver no anúncio" (CuidarAnuncioPage).
+  // #4009: falso quando não dá para saber se os comentários aparecem no destino do "Ver no anúncio", e nulo enquanto a página
+  // lê o anúncio (CuidarAnuncioPage).
   respostaCerta: { type: Boolean, default: true },
   // #3489: o que a tela mostra no lugar do botão "Chamar no privado", por comentário (useCuidado.privados).
   privados: { type: Object, default: () => ({}) },
@@ -263,7 +264,7 @@ const pedeResposta = item => item.kind === 'close_person' && props.canManage;
 const respondeAqui = item => pedeResposta(item) && props.respostaCerta;
 const respondeNoApp = item =>
   pedeResposta(item) &&
-  !(props.canReply && props.respostaCerta) &&
+  (!props.canReply || props.respostaCerta === false) &&
   !item.conversation_path;
 const rotuloDoPost = item => {
   if (respondeAqui(item))

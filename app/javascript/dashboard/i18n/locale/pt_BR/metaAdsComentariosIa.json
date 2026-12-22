@@ -164,7 +164,7 @@
         "not_caught": "Não vi este comentário a tempo. Responda você.",
         "kept": "Não soube responder, ou é um assunto seu. Responda no comentário.",
         "close_person": "É alguém próximo de você. Deixei para você responder.",
-        "close_person_view": "É um recado pessoal. Espera a resposta de quem cuida dos comentários.",
+        "close_person_view": "É um recado pessoal. Não respondi: espera uma pessoa da equipe.",
         "skipped_comment": "Não era pergunta. Deixei como está.",
         "older_comment": "Mais de 7 dias: não respondo mais. Responda no comentário, se quiser."
       },

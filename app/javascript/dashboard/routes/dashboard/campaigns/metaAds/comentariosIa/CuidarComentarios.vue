@@ -48,7 +48,7 @@ const props = defineProps({
   instagramInboxId: { type: Number, default: null },
   // #2520: o "Ver no post" só quando a página tem para onde levar (CuidarLigado).
   canReply: { type: Boolean, default: true },
-  // #4009: falso quando a página não sabe se os comentários aparecem no destino (CuidarLigado).
+  // #4009: falso quando a página não sabe se os comentários aparecem no destino, e nulo enquanto lê (CuidarLigado).
   respostaCerta: { type: Boolean, default: true },
 });
 

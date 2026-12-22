@@ -24,18 +24,24 @@ const canManage = usePermissionGranted('meta_ads_manage');
 // segue sem o cabeçalho do post. Sem a flag, nem pergunta (o servidor responderia 404).
 const { isCloudFeatureEnabled } = useAccount();
 const gestao = ref(null);
+const lida = ref(false);
 const lerAnuncio = async () => {
   const asked = adId.value;
   gestao.value = null;
-  if (!isCloudFeatureEnabled(FEATURE_FLAGS.META_ADS_GESTAO)) return;
+  lida.value = !isCloudFeatureEnabled(FEATURE_FLAGS.META_ADS_GESTAO);
+  if (lida.value) return;
   const data = await lerGestao(asked);
-  if (asked === adId.value) gestao.value = data;
+  if (asked !== adId.value) return;
+  gestao.value = data;
+  lida.value = true;
 };
 watch(adId, lerAnuncio, { immediate: true });
 
 // #4009: sem a gestão, o painel só mostra os comentários do anúncio que gastou no período (MetaAdsAdDetail), e daqui não dá para
-// saber: a tela não promete "Responder no anúncio".
-const respostaCerta = computed(() => Boolean(gestao.value));
+// saber: a tela não promete "Responder no anúncio". Enquanto lê, `null`: nem promete, nem manda ao aplicativo.
+const respostaCerta = computed(() =>
+  lida.value ? Boolean(gestao.value) : null
+);
 
 const cabecalho = computed(() => {
   const text = gestao.value?.post?.message || gestao.value?.name;

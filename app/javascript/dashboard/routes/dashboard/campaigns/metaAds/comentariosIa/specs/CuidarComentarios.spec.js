@@ -1756,12 +1756,21 @@ describe('CuidarComentarios (#2212)', () => {
       );
     });
 
+    it('enquanto lê o anúncio, nem promete nem manda ao aplicativo', async () => {
+      const linha = await abrir({ origin: 'anuncio', respostaCerta: null });
+
+      expect(linha.find('[data-ia-reply-comment]').text()).toBe(
+        'Ver no anúncio'
+      );
+      expect(linha.find('[data-ia-answer-in-app]').exists()).toBe(false);
+    });
+
     it('quem só vê o cuidado não recebe o pedido de responder', async () => {
       const linha = await abrir({ canManage: false });
 
       expect(linha.find('[data-ia-reply-comment]').text()).toBe('Ver no post');
       expect(linha.find('[data-ia-reason]').text()).toBe(
-        'É um recado pessoal. Espera a resposta de quem cuida dos comentários.'
+        'É um recado pessoal. Não respondi: espera uma pessoa da equipe.'
       );
     });
   });
