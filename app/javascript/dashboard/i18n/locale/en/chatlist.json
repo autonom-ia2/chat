@@ -108,6 +108,12 @@
       "ig_reel": {
         "CONTENT": "Instagram Reel"
       },
+      "story_mention": {
+        "CONTENT": "Story mention"
+      },
+      "ig_story": {
+        "CONTENT": "Instagram story"
+      },
       "fallback": {
         "CONTENT": "has shared a url"
       },

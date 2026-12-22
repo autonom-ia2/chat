@@ -1,0 +1,66 @@
+# As coberturas e as franquias de um seguro, lidas do PDF que está guardado nele (#4030). É o que deixa o agente responder
+# "cobre vidro?" pelo que está escrito na apólice. A leitura é paga: acontece uma vez por PDF, fora da conversa
+# (Carteira::LerCoberturasJob), só na conta com a flag do agente, a leitura de PDF liberada e a IA configurada.
+#
+# - Carteira::Coberturas::Ler: confere que o PDF é deste seguro, lê e guarda;
+# - Carteira::Coberturas::Perguntar: a pergunta ao modelo e a conferência do que ele devolveu.
+#
+# Quem pede: a rotina (Carteira::CoberturasPendentesJob), antes de o cliente perguntar, e a consulta do agente
+# (Carteira::SegurosParaOAgente), para o PDF que chegou agora.
+module Carteira::Coberturas
+  # A leitura que não terminou neste prazo se perdeu (ou a IA estava fora do ar) e pode ser pedida de novo. Depois de
+  # INSISTE falhas que podem ter sido cobradas, só de mês em mês. A conta sem crédito e a IA fora do ar não contam: quando
+  # voltam, os PDFs que ficaram para trás são lidos no dia seguinte.
+  PERDIDA = 24.hours
+  INSISTE = 3
+  PERDIDA_DE_VEZ = 30.days
+
+  module_function
+
+  def liberada?(account)
+    Autonomia::Agents::Tools::Native::SegurosDoCliente.ligada?(account) && Carteira::Leitor::Liberado.para?(account) &&
+      Autonomia::Prospecting::AiCredential.new(account: account).configured?
+  end
+
+  # -> { 'linhas' => [...], 'incompleta' => true } do PDF que está no seguro agora; nil quando ele ainda não foi lido.
+  def de(apolice)
+    apolice.coberturas if apolice.pdf.attached? && apolice.coberturas_do_pdf == apolice.pdf.blob_id
+  end
+
+  # Põe a leitura na fila, uma vez por PDF. -> true quando pôs. `agora`: o cliente está perguntando, e a leitura passa na
+  # frente das da rotina.
+  def pedir(apolice, agora: false)
+    return false unless liberada?(apolice.account) && apolice.pdf.attached?
+
+    pediu = apolice.with_lock { marcar(apolice) }
+    fila = agora ? AgentToolsQueue::LEITURAS_AGORA : AgentToolsQueue::LEITURAS
+    Carteira::LerCoberturasJob.set(queue: fila).perform_later(apolice.id, apolice.coberturas_do_pdf) if pediu
+    pediu
+  end
+
+  # O PDF saiu do seguro: o que foi lido dele sai junto.
+  def esquecer(apolice)
+    gravar(apolice, coberturas: nil, coberturas_do_pdf: nil, coberturas_pedidas_em: nil, coberturas_falhas: nil)
+  end
+
+  # `update_columns`: não é mudança do seguro, e não pode esbarrar na validação de um campo antigo.
+  def gravar(apolice, **colunas)
+    apolice.update_columns(colunas) # rubocop:disable Rails/SkipsModelValidations
+  end
+
+  def marcar(apolice)
+    arquivo = apolice.pdf.blob_id
+    mesmo = apolice.coberturas_do_pdf == arquivo
+    return false if arquivo.nil? || (mesmo && !perdida?(apolice))
+
+    gravar(apolice, coberturas: nil, coberturas_do_pdf: arquivo, coberturas_pedidas_em: Time.current,
+                    coberturas_falhas: mesmo ? apolice.coberturas_falhas.to_i : 0)
+  end
+  private_class_method :marcar
+
+  def perdida?(apolice)
+    espera = apolice.coberturas_falhas.to_i >= INSISTE ? PERDIDA_DE_VEZ : PERDIDA
+    apolice.coberturas.nil? && apolice.coberturas_pedidas_em < espera.ago
+  end
+  private_class_method :perdida?
+end

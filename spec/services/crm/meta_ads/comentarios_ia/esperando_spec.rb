@@ -47,6 +47,14 @@ RSpec.describe Crm::MetaAds::ComentariosIa::Esperando do
     expect(contar).to eq('120' => 1, '121' => 0)
   end
 
+  it 'enquanto o "Tentar de novo" espera a vez no limite da Meta (#4010), o comentário não está com o dono' do
+    acao('c-1', 'private_reply_failed')
+    acao('c-1', 'private_reply_waiting')
+    acao('c-2', 'private_reply_failed')
+
+    expect(contar).to eq('120' => 1, '121' => 0)
+  end
+
   it 'o mesmo comentário conta uma vez; mais de 7 dias, outra conta e sem anúncio não contam' do
     acao('c-1', 'to_you')
     acao('c-1', 'private_reply_failed')

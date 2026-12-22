@@ -97,7 +97,8 @@ class Carteira::Conector::Gravar
 
   def guardar(lido, dono)
     Carteira::Guardar.new(@account, origem: 'conector', user: @leitura.user, leitura: @leitura)
-                     .call(lido.dados_da_apolice, contato: dono.pessoa, empresa: dono.empresa, origem_ref: lido.valor('ref'))
+                     .call(lido.dados_da_apolice, contato: dono.pessoa, empresa: dono.empresa, origem_ref: lido.valor('ref'),
+                                                  documento: lido.certo('segurado_documento'))
   end
 
   # A pessoa que nasceu agora fica marcada; o e-mail que não foi para ela sai do item, para o Desfazer comparar a ficha

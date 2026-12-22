@@ -103,6 +103,8 @@ RSpec.describe DeleteObjectJob do
     linha!('waha_conexoes', account_id: account.id, inbox_id: inbox.id)
     linha!('waha_trazidas', account_id: account.id, inbox_id: inbox.id, periodo_inicio: 2.days.ago, periodo_fim: 1.day.ago,
                             comecar_em: 1.day.ago)
+    # Porta de entrada do Direct do Instagram (#4012): sai com a caixa, e o que sobrar sai pela lista.
+    linha!('instagram_portas', account_id: account.id, inbox_id: inbox.id, tipo: 'link')
     # Conversa fixada por pessoa (#3363): sai com a conversa, e o que sobrar sai pela lista.
     linha!('conversas_fixadas', account_id: account.id, user_id: user.id, conversation_id: conversation.id)
     # CPF e CNPJ (#1240, R1): o documento da pessoa sai na cascata do contato. O da empresa ainda existe quando a conta

@@ -4,6 +4,8 @@ import { useI18n } from 'vue-i18n';
 import { useRoute, useRouter } from 'vue-router';
 import { useAlert } from 'dashboard/composables';
 import { useAccount } from 'dashboard/composables/useAccount';
+import { usePermissionGranted } from 'dashboard/composables/useCanManage';
+import { useLiberarAcesso } from 'dashboard/routes/dashboard/seusPosts/useLiberarAcesso';
 import { FEATURE_FLAGS } from 'dashboard/featureFlags';
 import Button from 'dashboard/components-next/button/Button.vue';
 import Dialog from 'dashboard/components-next/dialog/Dialog.vue';
@@ -46,6 +48,8 @@ const props = defineProps({
   inboxPathOf: { type: Function, default: null },
   // #3492: no post, a caixa do Instagram do perfil (no anúncio vem do Painel, `inbox_id`), para reconectar a mesma.
   instagramInboxId: { type: Number, default: null },
+  // #4010: no post da Página, a caixa dela, para "Conectar o Facebook" entrar de novo na mesma, sem sair da tela.
+  facebookInboxId: { type: Number, default: null },
   // #2520: o "Ver no post" só quando a página tem para onde levar (CuidarLigado).
   canReply: { type: Boolean, default: true },
 });
@@ -76,6 +80,9 @@ const {
   lerAntigos,
   privados,
   mandarPrivado,
+  esquecerAConexao,
+  deNovo,
+  mandarDeNovo,
 } = useCuidado(() => props.target);
 // #2454: "O que eu vi na foto" no passo 1, só com a flag meta_ads_comentarios_ia.
 const { isCloudFeatureEnabled, accountScopedRoute } = useAccount();
@@ -93,8 +100,12 @@ const changing = ref(false);
 
 const on = computed(() => ['on', 'paused'].includes(painel.value?.care));
 const BACK_KEY = { anuncio: 'BACK_AD', post: 'BACK_POST' };
+// Sem o Painel e sem o post (o login da Página venceu, e a leitura voltou como erro), a caixa que veio diz a rede.
 const network = computed(
-  () => painel.value?.network || props.post?.network || 'instagram'
+  () =>
+    painel.value?.network ||
+    props.post?.network ||
+    (props.facebookInboxId ? 'facebook' : 'instagram')
 );
 const NETWORK_ICON = {
   instagram: 'i-woot-instagram-color',
@@ -298,15 +309,6 @@ watch(
     conexaoDaVolta.value = null;
   }
 );
-// O Facebook (a caixa da Página) segue a tela de conectar de sempre. A conexão de Anúncios da Meta que caiu
-// (`not_connected`) se refaz em Campanhas › Anúncios, não no login do Instagram.
-const conectar = rede => {
-  if (rede === 'meta_ads')
-    return router.push(accountScopedRoute('campaigns_meta_ads_index'));
-  if (rede === 'facebook')
-    return router.push(accountScopedRoute('settings_inbox_new'));
-  return reconectar.conectar();
-};
 // O caminho da mesma caixa só com a caixa conhecida: sem ela ('nova'), o botão mandaria criar uma caixa nova, e o
 // Instagram ficaria em duas. Aí vale o texto de sempre.
 const comCaixa = computed(() => reconectar.acao.value !== 'nova');
@@ -324,6 +326,95 @@ const bloqueado = computed(
     network.value === 'instagram' &&
     comCaixa.value
 );
+// #4010: o Facebook ou os Anúncios da Meta caíram: o aviso traz o botão que conecta de novo (quem não pode vê a quem pedir). O post
+// da Página é lido com a caixa dela; o anúncio, com a conexão dos Anúncios da Meta (FacebookComments).
+const conexaoQueCaiu = computed(() => {
+  if (bloqueado.value) return null;
+  if (statusDoBloqueio.value === 'not_connected') return 'meta_ads';
+  if (
+    network.value !== 'facebook' ||
+    !TRAVAS_DO_INSTAGRAM.includes(statusDoBloqueio.value)
+  )
+    return null;
+  return props.origin === 'anuncio' ? 'meta_ads' : 'facebook';
+});
+const privadoSemFacebook = computed(() =>
+  Object.values(privados.value || {}).some(
+    estado =>
+      estado.network === 'facebook' && TRAVAS_DO_INSTAGRAM.includes(estado.erro)
+  )
+);
+// O que deu a última entrada no Facebook nesta tela: 'voltou'; 'entrou', e ainda falta permissão; ou 'sem_pagina', a conta que entrou
+// não liberou esta Página. Nos dois últimos, o próximo toque pede de novo o que faltou.
+const noFacebook = ref(null);
+const voltouOFacebook = ref(null);
+const entrandoNoFacebook = ref(false);
+const { podeLiberar, liberar } = useLiberarAcesso({
+  perfil: computed(() => ({
+    rede: 'facebook',
+    inboxId: props.facebookInboxId,
+  })),
+  precisa: computed(
+    () =>
+      Boolean(props.facebookInboxId) &&
+      (conexaoQueCaiu.value === 'facebook' || privadoSemFacebook.value)
+  ),
+  reler: async () => {
+    esquecerAConexao();
+    await carregar();
+    noFacebook.value =
+      !erro.value && painel.value?.status === 'ready' ? 'voltou' : 'entrou';
+    await nextTick();
+    voltouOFacebook.value?.focus();
+  },
+  semPagina: () => {
+    noFacebook.value = 'sem_pagina';
+    // A lista veio, e só o privado travou: não há o aviso do alto para dizer.
+    if (conexaoQueCaiu.value !== 'facebook')
+      useAlert(t(`${KEY}.SCREEN.PROBLEM_FACEBOOK_NO_PAGE`));
+  },
+});
+watch(
+  () => props.target.id,
+  () => {
+    noFacebook.value = null;
+  }
+);
+const conectarOFacebook = async () => {
+  if (entrandoNoFacebook.value) return;
+  entrandoNoFacebook.value = true;
+  await liberar({ outraVez: Boolean(noFacebook.value) });
+  entrandoNoFacebook.value = false;
+};
+// O Facebook entra aqui mesmo, na mesma caixa. A conexão de Anúncios da Meta que caiu se refaz em Campanhas › Anúncios.
+const conectar = rede => {
+  if (rede === 'meta_ads')
+    return router.push(accountScopedRoute('campaigns_meta_ads_index'));
+  return rede === 'facebook' ? conectarOFacebook() : reconectar.conectar();
+};
+const mexeNosAnuncios = usePermissionGranted('meta_ads_manage');
+const podeReconectar = computed(() =>
+  conexaoQueCaiu.value === 'meta_ads'
+    ? mexeNosAnuncios.value
+    : podeLiberar.value
+);
+const QUEDA_DO_FACEBOOK = {
+  entrou: 'PROBLEM_FACEBOOK_AGAIN',
+  sem_pagina: 'PROBLEM_FACEBOOK_NO_PAGE',
+};
+const textoDaQueda = computed(() => {
+  if (!conexaoQueCaiu.value) return problemText(statusDoBloqueio.value);
+  const queda =
+    conexaoQueCaiu.value === 'meta_ads'
+      ? t(`${KEY}.SCREEN.PROBLEM_ADS`)
+      : t(
+          `${KEY}.SCREEN.${QUEDA_DO_FACEBOOK[noFacebook.value] || 'PROBLEM_FACEBOOK'}`
+        );
+  if (!podeReconectar.value) return `${queda} ${t(`${KEY}.QUEM.ASK`)}`;
+  return conexaoQueCaiu.value === 'meta_ads'
+    ? `${queda} ${t(`${KEY}.SCREEN.PROBLEM_ADS_GO`)}`
+    : queda;
+});
 // Ou a lista veio, e o Instagram recusou o privado que o dono pediu: o mesmo caminho, num aviso só (o cartão aponta).
 const privadoTravado = computed(
   () =>
@@ -390,6 +481,11 @@ const aviso = ref(null);
 const focarAviso = async () => {
   await nextTick();
   aviso.value?.focar();
+};
+// #4010: "Tentar de novo" para todos. A conexão que venceu tem o caminho no aviso do alto.
+const tentarTodos = async () => {
+  await mandarDeNovo();
+  if (bloqueado.value) focarAviso();
 };
 const avisouAVolta = ref(false);
 watch(estadoDoAviso, estado => {
@@ -527,7 +623,7 @@ const textoDosAntigos = computed(() =>
     </div>
 
     <div
-      v-else-if="erro && !bloqueado"
+      v-else-if="erro && !bloqueado && !conexaoQueCaiu"
       role="alert"
       data-ia-error
       class="flex flex-col items-start gap-3 rounded-2xl bg-n-solid-1 p-6 ring-1 ring-inset ring-n-weak"
@@ -544,7 +640,7 @@ const textoDosAntigos = computed(() =>
       />
     </div>
 
-    <template v-else-if="painel || bloqueado">
+    <template v-else-if="painel || bloqueado || conexaoQueCaiu">
       <AvisoDoInstagram
         v-if="estadoDoAviso"
         ref="aviso"
@@ -556,6 +652,17 @@ const textoDosAntigos = computed(() =>
         :so-privado="!bloqueado"
         @conectar="conectar('instagram')"
       />
+      <p
+        v-if="noFacebook === 'voltou' && !statusDoBloqueio"
+        ref="voltouOFacebook"
+        tabindex="-1"
+        role="status"
+        data-ia-facebook-back
+        class="m-0 flex items-start gap-2 rounded-2xl bg-n-teal-3 p-4 text-sm font-medium leading-6 text-n-teal-12 focus:outline-none"
+      >
+        <span class="i-lucide-check mt-1 size-4 shrink-0" aria-hidden="true" />
+        {{ $t(`${KEY}.SCREEN.FACEBOOK_BACK`) }}
+      </p>
       <div
         v-if="statusDoBloqueio && !bloqueado"
         role="status"
@@ -570,10 +677,25 @@ const textoDosAntigos = computed(() =>
             class="i-lucide-triangle-alert mt-1 size-4 shrink-0"
             aria-hidden="true"
           />
-          {{ problemText(statusDoBloqueio) }}
+          {{ textoDaQueda }}
         </p>
         <Button
-          v-if="canRetry(statusDoBloqueio)"
+          v-if="conexaoQueCaiu && podeReconectar"
+          data-ia-painel-connect
+          icon="i-lucide-plug"
+          :label="
+            conexaoQueCaiu === 'facebook'
+              ? $t(`${KEY}.ON.SEND_PRIVATE.CONNECT.BUTTON`, {
+                  rede: 'Facebook',
+                })
+              : $t(`${KEY}.ON.SEND_PRIVATE.CONNECT.ANUNCIOS_BUTTON`)
+          "
+          :is-loading="entrandoNoFacebook"
+          class="!min-h-11 w-full !rounded-xl sm:w-auto"
+          @click="conectar(conexaoQueCaiu)"
+        />
+        <Button
+          v-else-if="canRetry(statusDoBloqueio)"
           icon="i-lucide-refresh-cw"
           :label="$t(`${KEY}.SCREEN.RETRY`)"
           :is-loading="carregando"
@@ -596,13 +718,15 @@ const textoDosAntigos = computed(() =>
         :can-reply="canReply"
         :no-anuncio="origin === 'anuncio'"
         :privados="privados"
+        :de-novo="deNovo"
         :aviso-no-alto="privadoTravado"
-        :sem-leitura="bloqueado"
+        :sem-leitura="bloqueado || Boolean(conexaoQueCaiu)"
         @pause="pause"
         @resume="resume"
         @reply="emit('reply')"
         @read-old="oldDialog?.open()"
         @send-private="pedirPrivado"
+        @retry-all="tentarTodos"
         @connect="conectar"
         @ver-aviso="focarAviso"
         @inbox="openInbox"

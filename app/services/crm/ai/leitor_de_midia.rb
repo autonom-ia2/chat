@@ -4,7 +4,7 @@
 # de mídia (Crm::Ai::MediaEnricher) só rodava dentro da avaliação de um card que já existia, e PDF nunca era lido. Com a
 # flag, a mensagem com anexo é lida UMA vez, na chegada, e todas as IAs leem o mesmo resultado na `attachment.meta`:
 #   áudio  → `transcribed_text` (a chave do EE e dos Agentes IA; já transcrito, não paga de novo)
-#   imagem → `ai_caption` (Crm::Ai::VisionCaptioner, feature `midia`)
+#   imagem → `ai_caption` (Crm::Ai::VisionCaptioner, feature `midia`); a menção num story é lida pelo link (#4011)
 #   PDF    → `ai_text`: a camada de texto, pelo mesmo processador dos Agentes IA
 #            (Autonomia::Agents::Knowledge::Processors::Pdf, chamado como está, sem OCR), em NFC, cortada em
 #            MAX_CARACTERES_DO_PDF. PDF escaneado (sem camada de texto) fica sem texto.
@@ -49,6 +49,7 @@ class Crm::Ai::LeitorDeMidia
   CHAVE = { audio: 'transcribed_text', imagem: 'ai_caption', pdf: 'ai_text' }.freeze
   MARCA = { audio: 'crm_ai_audio_done', imagem: 'crm_ai_image_done', pdf: 'crm_ai_pdf_done' }.freeze
   PAGOS = %i[audio imagem].freeze
+  Story = Autonomia::Agents::Operate::StoryPeloLink
 
   # Um ou mais anexos da mensagem tiveram falha passageira e seguem pendentes: o LerMidiaJob tenta de novo.
   class FalhaPassageira < StandardError; end
@@ -103,7 +104,7 @@ class Crm::Ai::LeitorDeMidia
   # índice; cada mensagem ainda passa por `escolhidos`.
   def self.midia_para_reler
     sem_texto = CHAVE.values.map { |chave| Attachment.where("NULLIF(BTRIM(attachments.meta ->> ?), '') IS NULL", chave) }.reduce(:merge)
-    sem_texto.where(file_type: %i[image audio])
+    sem_texto.where(file_type: %i[image audio story_mention])
              .where("NOT (COALESCE(attachments.meta, '{}'::jsonb) ? :falha)", falha: Crm::Ai::FalhaDaMidia::FALHA)
              .where("COALESCE((attachments.meta ->> :proxima)::timestamptz, '-infinity') <= now()", proxima: Crm::Ai::FalhaDaMidia::PROXIMA)
   end
@@ -118,7 +119,7 @@ class Crm::Ai::LeitorDeMidia
   def self.tipo(attachment)
     case attachment.file_type.to_s
     when 'audio' then :audio
-    when 'image' then :imagem
+    when 'image', Story::TIPO then :imagem
     when 'file' then :pdf if pdf?(attachment)
     end
   end
@@ -238,7 +239,7 @@ class Crm::Ai::LeitorDeMidia
   def ler_texto(attachment, tipo)
     case tipo
     when :audio then Crm::Ai::TranscriptionClient.new(credential: credencial).transcribe(attachment)
-    when :imagem then Crm::Ai::VisionCaptioner.new(client: cliente_de_visao).caption(attachment)
+    when :imagem then Story.abrir!(attachment) { |foto| Crm::Ai::VisionCaptioner.new(client: cliente_de_visao).caption(foto) }
     when :pdf then texto_do_pdf(attachment)
     end
   end

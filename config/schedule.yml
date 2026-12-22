@@ -614,6 +614,13 @@ carteira_conector_pdfs_sem_leitura_job:
   class: 'Carteira::Conector::PdfsSemLeituraJob'
   queue: scheduled_jobs
 
+# executed every 15 minutes; lê as coberturas do PDF que chegou num seguro, antes de o cliente perguntar (#4030). Só na
+# conta com a flag agente_conhece_seguro e a leitura de PDF liberada; uma leitura por PDF.
+carteira_coberturas_pendentes_job:
+  cron: '*/15 * * * *'
+  class: 'Carteira::CoberturasPendentesJob'
+  queue: scheduled_jobs
+
 # executed every 5 minutes; devolve ao envio os destinatários de campanha adiados pelo limite por cliente ou pelo
 # horário de envio da conta e apaga o contador velho (#3063, item 2).
 autonomia_ritmo_de_envio_varredura_job:
@@ -655,6 +662,13 @@ fidelidade_vencer_job:
 autonomia_insurance_aviso_do_plano_job:
   cron: '5 * * * *'
   class: 'Autonomia::Insurance::AvisoDoPlanoJob'
+  queue: scheduled_jobs
+
+# executed every 5 minutes; IA cuida dos comentários (#4010): recomeça a fila de quem espera o limite de mensagens por hora da
+# Meta. Sem ninguém na fila, só lê uma chave do Redis.
+crm_meta_ads_comentarios_ia_espera_do_limite_varredura_job:
+  cron: '*/5 * * * *'
+  class: 'Crm::MetaAds::ComentariosIa::EsperaDoLimiteVarreduraJob'
   queue: scheduled_jobs
 
 # executed every hour; o aviso no sino da Prospecção (#3912 PR 4): último dia grátis e pausa das buscas novas, uma vez

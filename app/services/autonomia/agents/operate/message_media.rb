@@ -54,9 +54,12 @@ module Autonomia
         def extract(videos: true)
           return EMPTY if attachments.empty?
 
-          images, avisos_das_fotos = collect_images(attachments)
-          Result.new(images: images, transcripts: collect_transcripts(attachments),
-                     documents: collect_documents(attachments) + avisos_das_fotos + (videos ? collect_videos(attachments) : []))
+          # #4011: a menção num story tem só o link. Aberta, vale como a foto ou o vídeo que ela é. A Lia não lê vídeo.
+          ::Autonomia::Agents::Operate::StoryPeloLink.abrir(attachments, videos: videos && !lia?) do |abertos|
+            images, avisos_das_fotos = collect_images(abertos)
+            Result.new(images: images, transcripts: collect_transcripts(abertos),
+                       documents: collect_documents(abertos) + avisos_das_fotos + (videos ? collect_videos(abertos) : []))
+          end
         rescue StandardError => e
           Rails.logger.warn("[autonomia][operate] media_extract_failed agent=#{@agent.id} #{e.class}")
           EMPTY

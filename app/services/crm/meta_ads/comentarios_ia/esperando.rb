@@ -5,7 +5,8 @@
 # Esperando: o que a IA deixou com o dono nos últimos 7 dias (Registro: reclamação, privado recusado ou incerto, já
 # tinha o privado, era o caso mas não sai ali, não cuidou) e o que chegou sem cuidado ligado (`no_care`) e a IA não pegou
 # depois. Sai da conta quando a pessoa age no comentário pela plataforma (qualquer ação com actor `user`: responder,
-# privado, esconder, apagar — no Instagram, InstagramComments e SeusPosts::ComentariosInstagram gravam as quatro).
+# privado, esconder, apagar — no Instagram, InstagramComments e SeusPosts::ComentariosInstagram gravam as quatro), e enquanto o
+# "Tentar de novo" espera a vez no limite por hora da Meta (#4010).
 #
 # Limites, ditos no PR:
 # - conta a partir do deploy do #2519 (antes dele, o comentário sem cuidado não deixava registro);
@@ -18,7 +19,8 @@
 # - a resposta dada direto no app do Instagram (fora da plataforma) não deixa linha: o comentário segue contado até os
 #   7 dias.
 module Crm::MetaAds::ComentariosIa::Esperando
-  COM_O_DONO = %w[ai_unread kept_for_owner to_you private_reply_failed private_reply_unsure private_reply_already].freeze
+  COM_O_DONO = %w[ai_unread kept_for_owner to_you private_reply_failed private_reply_unsure private_reply_already
+                  private_reply_expired].freeze
 
   module_function
 
@@ -48,6 +50,7 @@ module Crm::MetaAds::ComentariosIa::Esperando
                        .where(sem_outra(actor: Crm::MetaAds::ComentariosIa::Registro::ACTOR, action: Crm::MetaAds::ComentariosIa::Registro::LIDO))
 
     da_ia.where(action: COM_O_DONO).or(sem_cuidado).where(sem_outra(actor: 'user'))
+         .where(sem_outra(action: Crm::MetaAds::ComentariosIa::Registro::NA_FILA))
   end
 
   # NOT EXISTS de outra ação no mesmo comentário (conta, rede e id): o índice idx_crm_meta_ads_comment_actions_lookup.

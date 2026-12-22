@@ -1,13 +1,15 @@
 <script setup>
 // Post e story compartilhados no Direct (#2079). O story (menção, story e resposta ao
 // story) vem com o rótulo em cima e a barra de citação ao lado da miniatura de 158 px;
-// sem a mídia, fica "Story indisponível". O post é o cartão de 300 px, com "Mídia
-// indisponível" quando a mídia não abre (sem a nossa cópia, o link da Meta expira).
+// sem a mídia, fica o aviso "Este story não abre mais", com o motivo. O post é o cartão de
+// 300 px, com "Mídia indisponível" quando a mídia não abre (sem a nossa cópia, o link da
+// Meta expira).
 import { computed, ref } from 'vue';
 import { useI18n } from 'vue-i18n';
 import { ATTACHMENT_TYPES } from 'dashboard/components-next/message/constants';
 import { BALOES } from './balaoDoInstagram';
 import {
+  AVISO,
   BARRA_DE_CITACAO,
   ELEVADO,
   INDISPONIVEL,
@@ -60,12 +62,13 @@ const rotuloDoStory = computed(() => {
       class="flex items-stretch gap-2"
       :class="{ 'flex-row-reverse': enviada }"
     >
-      <span :class="BARRA_DE_CITACAO" />
+      <span v-if="temMidia" :class="BARRA_DE_CITACAO" />
       <a
         v-if="temMidia"
         :href="anexo.dataUrl"
         target="_blank"
         rel="noopener noreferrer"
+        :aria-label="t('CONVERSA_CANAL.INSTAGRAM.ABRIR_STORY')"
         class="block w-[158px] h-[237px] overflow-hidden rounded-[18px]"
       >
         <video
@@ -85,9 +88,22 @@ const rotuloDoStory = computed(() => {
           @error="tentarVideo = true"
         />
       </a>
-      <span v-else :class="ROTULO" class="py-1">
-        {{ t('CONVERSA_CANAL.INSTAGRAM.STORY_INDISPONIVEL') }}
-      </span>
+      <div
+        v-else
+        class="flex items-start gap-1.5 text-[13px] leading-4"
+        :class="AVISO"
+        data-story-indisponivel
+      >
+        <span class="i-ph-image-broken size-4 shrink-0" />
+        <div class="flex min-w-0 flex-col gap-0.5">
+          <span :class="TEXTO">
+            {{ t('CONVERSA_CANAL.INSTAGRAM.STORY_INDISPONIVEL') }}
+          </span>
+          <span :class="ROTULO">
+            {{ t('CONVERSA_CANAL.INSTAGRAM.STORY_INDISPONIVEL_MOTIVO') }}
+          </span>
+        </div>
+      </div>
     </div>
   </div>
   <div

@@ -286,6 +286,8 @@ class Crm::MetaAds::ComentariosIa::Cuidar # rubocop:disable Metrics/ClassLength 
     return nao_cuidou('sem_quem_comentou') if @comentario.from_id.blank? || @comentario.post_id.blank?
 
     return ja_tem_privado unless @registro.reservar_pessoa!(registrado)
+    # Com gente esperando o limite por hora da Meta nesta caixa (#4010), quem chega entra na fila, e a IA só escreve na vez.
+    return esperar(decisao) if gente_na_frente?
 
     textos = textos_reservados(decisao)
     # O agente não soube escrever: fica com o dono, no "Esperando você".
@@ -353,7 +355,7 @@ class Crm::MetaAds::ComentariosIa::Cuidar # rubocop:disable Metrics/ClassLength 
     return outro_envio if envio.erro == Crm::MetaAds::ComentariosIa::Rede::JA_FEITO
     return para_voce('private_reply_unsure') if envio.talvez_entregue
 
-    return limite_em_resposta(envio) if @comentario.resposta? && Crm::MetaAds::ComentariosIa::LimiteDaMeta.do_envio?(envio)
+    return limite_da_meta(envio, decisao) if Crm::MetaAds::ComentariosIa::LimiteDaMeta.do_envio?(envio)
 
     @registro.soltar_pessoa!(registrado)
     return recusado_em_resposta(envio, decisao) if @comentario.resposta? && envio.codigo.present?
@@ -361,13 +363,21 @@ class Crm::MetaAds::ComentariosIa::Cuidar # rubocop:disable Metrics/ClassLength 
     para_voce('private_reply_failed', recusa: { codigo: envio.codigo, subcodigo: envio.subcodigo })
   end
 
-  # #2454: limite de chamadas da Meta no privado em resposta não é recusa. A leitura sai (para o job poder cuidar de
-  # novo) e o erro sobe como passageiro: o CuidarJob tenta mais tarde. A pessoa fica reservada para este comentário
-  # (Registro#reservar_pessoa! reconhece a dele), e nada é decidido pelo dono.
-  def limite_em_resposta(envio)
-    Rails.logger.info("[comentarios_ia] limite da Meta no privado em resposta codigo=#{envio.codigo} http=#{envio.http} #{ids}")
-    soltar_leitura
-    raise Crm::MetaAds::ComentariosIa::Rede::Indisponivel
+  # Limite de chamadas da Meta não é recusa (#2454, #4010): o comentário entra na fila da caixa (EsperaDoLimite) e sai na
+  # vez dele. A leitura, a decisão e a reserva da pessoa ficam: nada é decidido de novo, nem pelo dono.
+  def limite_da_meta(envio, decisao)
+    Rails.logger.info("[comentarios_ia] limite da Meta no privado codigo=#{envio.codigo} http=#{envio.http} #{ids}")
+    # A Meta recusou: nada saiu. Se a espera não puder ser gravada, a leitura sai, e o job tenta de novo.
+    @agiu = false
+    esperar(decisao, limite: true)
+  end
+
+  def gente_na_frente?
+    Crm::MetaAds::ComentariosIa::EsperaDoLimite.gente_na_vez?(@comentario.inbox_id)
+  end
+
+  def esperar(decisao, limite: false)
+    Crm::MetaAds::ComentariosIa::EsperaDoLimite.entrar!(@comentario, care: care, decisao: decisao, limite: limite)
   end
 
   # #2454: a Meta recusou o privado na resposta (2º nível), com código. É final: não volta para a fila. A pessoa recebe

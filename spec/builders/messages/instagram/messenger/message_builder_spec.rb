@@ -115,8 +115,6 @@ describe Messages::Instagram::Messenger::MessageBuilder do
           profile_pic: 'https://chatwoot-assets.local/sample.png'
         }.with_indifferent_access
       )
-      stub_request(:get, story_url)
-        .to_return(status: 200, body: 'image_data', headers: { 'Content-Type' => 'image/png' })
 
       create_instagram_contact_for_sender(sender_id, instagram_messenger_inbox)
       described_class.new(messaging, instagram_messenger_inbox).perform
@@ -128,8 +126,8 @@ describe Messages::Instagram::Messenger::MessageBuilder do
       expect(message.content_attributes[:story_id]).to eq('chatwoot-app-user-id-1')
       expect(message.content_attributes[:story_url]).to eq(story_url)
       expect(message.content_attributes[:image_type]).to eq('ig_story_reply')
-      expect(message.attachments.first.file_type).to eq('ig_story')
-      expect(message.attachments.first.external_url).to eq(story_url)
+      expect(message.attachments.first).to have_attributes(file_type: 'ig_story', external_url: story_url)
+      expect(message.attachments.first.file).not_to be_attached
     end
 
     it 'creates message with for reply with mid' do
@@ -162,33 +160,37 @@ describe Messages::Instagram::Messenger::MessageBuilder do
       expect(message.content_attributes[:in_reply_to]).to eq(first_message.id)
     end
 
-    it 'raises exception on deleted story' do
+    # O story apagado perde o link; outra recusa da Meta não diz nada sobre o story, e a menção fica como veio (#4011).
+    it 'removes the link only when Meta says the story was deleted' do
       messaging = story_mention_params[:entry][0][:messaging][0]
-      sender_id = messaging['sender']['id']
-
       allow(Koala::Facebook::API).to receive(:new).and_return(fb_object)
-      allow(fb_object).to receive(:get_object).and_raise(Koala::Facebook::ClientError.new(
-                                                           190,
-                                                           'This Message has been deleted by the user or the business.'
-                                                         ))
+      allow(fb_object).to receive(:get_object).and_raise(
+        Koala::Facebook::ClientError.new(400, { error: { message: 'Story not found', code: 1_609_005 } }.to_json)
+      )
 
-      create_instagram_contact_for_sender(sender_id, instagram_messenger_inbox)
+      create_instagram_contact_for_sender(messaging['sender']['id'], instagram_messenger_inbox)
       described_class.new(messaging, instagram_messenger_inbox, outgoing_echo: false).perform
 
-      instagram_messenger_inbox.reload
-
-      # we would have contact created, message created but the empty message because the story mention has been deleted later
-      # As they show it in instagram that this story is no longer available
-      # and external attachments link would be reachable
-      expect(instagram_messenger_inbox.conversations.count).to be 1
-      expect(instagram_messenger_inbox.messages.count).to be 1
-
-      contact = instagram_messenger_channel.inbox.contacts.first
-      message = instagram_messenger_channel.inbox.messages.first
-
-      expect(contact.name).to eq('Jane Dae')
+      message = instagram_messenger_inbox.messages.sole
       expect(message.content).to eq('This story is no longer available.')
       expect(message.attachments.count).to eq(0)
+      expect(message.content_attributes[:image_type]).to be_nil
+    end
+
+    it 'keeps the story mention when Meta refuses for another reason' do
+      messaging = story_mention_params[:entry][0][:messaging][0]
+      allow(Koala::Facebook::API).to receive(:new).and_return(fb_object)
+      allow(fb_object).to receive(:get_object).and_raise(
+        Koala::Facebook::ClientError.new(400, { error: { message: 'Application request limit reached', code: 4 } }.to_json)
+      )
+
+      contact = create_instagram_contact_for_sender(messaging['sender']['id'], instagram_messenger_inbox)
+      described_class.new(messaging, instagram_messenger_inbox, outgoing_echo: false).perform
+
+      message = instagram_messenger_inbox.messages.sole
+      expect(message.content).to include(contact.name)
+      expect(message.content_attributes[:image_type]).to eq('story_mention')
+      expect(message.attachments.sole).to have_attributes(file_type: 'story_mention', external_url: 'https://www.example.com/test.jpeg')
     end
 
     it 'does not create message for unsupported file type' do

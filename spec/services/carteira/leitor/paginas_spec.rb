@@ -31,6 +31,18 @@ RSpec.describe Carteira::Leitor::Paginas do
     described_class.new(caminho, **opcoes).escolhidas.map(&:numero)
   end
 
+  # #4030: as coberturas vêm depois da página que traz o CPF.
+  it 'com as seguintes, o que sobra do teto vai para as páginas depois da do documento' do
+    depois = Array.new(5) { |n| "Coberturas, folha #{n} do seguro" }
+    com_pdf(['Capa do arquivo que veio na frente', 'Outra folha do arquivo', 'Segurado CPF 123.456.789-00 da apólice', *depois]) do |pdf|
+      expect(numeros(pdf, documento: '12345678900', maximo: 4, seguintes: true)).to eq([3, 4, 5, 6])
+      expect(numeros(pdf, documento: '12345678900')).to eq([2, 3, 4])
+      expect(numeros(pdf, maximo: 7, seguintes: true)).to eq([1, 2, 3, 4, 5, 6, 7])
+      expect(numeros(pdf, documento: '12345678900', maximo: 7, seguintes: true)).to eq([2, 3, 4, 5, 6, 7, 8])
+      expect(numeros(pdf, documento: '12345678900', maximo: 8, seguintes: true)).to eq([1, 2, 3, 4, 5, 6, 7, 8])
+    end
+  end
+
   it 'sem documento nem nome, escolhe as primeiras páginas, e não as 160' do
     paginas = described_class.new(longa)
 

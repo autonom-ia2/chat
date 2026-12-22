@@ -10,7 +10,7 @@
 #
 # It's strongly recommended that you check this file into your version control system.
 
-ActiveRecord::Schema[8.0].define(version: 2026_12_21_214831) do
+ActiveRecord::Schema[8.0].define(version: 2026_12_22_094509) do
   # These extensions should be enabled to support this database
   enable_extension "pg_catalog.plpgsql"
   enable_extension "pg_stat_statements"
@@ -2287,6 +2287,11 @@ ActiveRecord::Schema[8.0].define(version: 2026_12_21_214831) do
     t.string "cep"
     t.string "placa"
     t.integer "bonus_classe", limit: 2
+    t.string "dono_documento"
+    t.jsonb "coberturas"
+    t.bigint "coberturas_do_pdf"
+    t.datetime "coberturas_pedidas_em"
+    t.integer "coberturas_falhas"
     t.index ["account_id", "fim_vigencia"], name: "index_carteira_apolices_on_account_id_and_fim_vigencia"
     t.index ["account_id", "origem", "origem_ref"], name: "idx_carteira_apolices_origem_ref", unique: true, where: "(origem_ref IS NOT NULL)"
     t.index ["account_id", "seguradora_chave", "numero_chave", "fim_vigencia"], name: "idx_carteira_apolices_seguradora_numero_vigencia", unique: true, where: "(numero_chave IS NOT NULL)"
@@ -2306,6 +2311,20 @@ ActiveRecord::Schema[8.0].define(version: 2026_12_21_214831) do
     t.check_constraint "segurado_sexo::text = ANY ('{F,M}'::text[])", name: "carteira_apolices_sexo"
     t.check_constraint "tipo::text = ANY ('{auto,residencial,vida,empresarial,outro}'::text[])", name: "carteira_apolices_tipo"
     t.check_constraint "valor_centavos IS NULL OR valor_centavos >= 0", name: "carteira_apolices_valor"
+  end
+
+  create_table "carteira_confirmacoes", force: :cascade do |t|
+    t.bigint "account_id", null: false
+    t.bigint "contact_inbox_id", null: false
+    t.string "documento"
+    t.datetime "confirmada_em"
+    t.datetime "usada_em"
+    t.integer "erros", default: 0, null: false
+    t.datetime "errou_em"
+    t.datetime "created_at", null: false
+    t.datetime "updated_at", null: false
+    t.index ["account_id"], name: "index_carteira_confirmacoes_on_account_id"
+    t.index ["contact_inbox_id"], name: "index_carteira_confirmacoes_on_contact_inbox_id", unique: true
   end
 
   create_table "carteira_leitura_itens", force: :cascade do |t|
@@ -5078,6 +5097,32 @@ ActiveRecord::Schema[8.0].define(version: 2026_12_21_214831) do
     t.index ["portal_id"], name: "index_inboxes_on_portal_id"
   end
 
+  create_table "instagram_portas", force: :cascade do |t|
+    t.bigint "account_id", null: false
+    t.bigint "inbox_id", null: false
+    t.string "tipo", null: false
+    t.boolean "ligada", default: false, null: false
+    t.text "mensagem"
+    t.string "codigo"
+    t.string "arroba"
+    t.string "ad_id"
+    t.jsonb "perguntas", default: [], null: false
+    t.jsonb "sugestao", default: [], null: false
+    t.jsonb "antes"
+    t.string "estado", default: "rascunho", null: false
+    t.string "erro_codigo"
+    t.integer "tentativas", default: 0, null: false
+    t.datetime "publicada_em"
+    t.integer "chegadas_count", default: 0, null: false
+    t.datetime "created_at", null: false
+    t.datetime "updated_at", null: false
+    t.index ["account_id", "ad_id"], name: "idx_instagram_portas_do_anuncio", unique: true, where: "(ad_id IS NOT NULL)"
+    t.index ["account_id"], name: "index_instagram_portas_on_account_id"
+    t.index ["codigo"], name: "index_instagram_portas_on_codigo", unique: true
+    t.index ["inbox_id", "tipo"], name: "idx_instagram_portas_da_caixa", unique: true, where: "(ad_id IS NULL)"
+    t.index ["inbox_id"], name: "index_instagram_portas_on_inbox_id"
+  end
+
   create_table "installation_configs", force: :cascade do |t|
     t.string "name", null: false
     t.jsonb "serialized_value", default: {}, null: false
@@ -6094,6 +6139,8 @@ ActiveRecord::Schema[8.0].define(version: 2026_12_21_214831) do
   add_foreign_key "carteira_apolices", "companies", on_delete: :nullify
   add_foreign_key "carteira_apolices", "contacts"
   add_foreign_key "carteira_apolices", "crm_cards", on_delete: :nullify
+  add_foreign_key "carteira_confirmacoes", "accounts"
+  add_foreign_key "carteira_confirmacoes", "contact_inboxes", on_delete: :cascade
   add_foreign_key "carteira_leitura_itens", "accounts"
   add_foreign_key "carteira_leitura_itens", "carteira_apolices", column: "apolice_id", on_delete: :nullify
   add_foreign_key "carteira_leitura_itens", "carteira_leituras", column: "leitura_id", on_delete: :cascade
@@ -6348,6 +6395,8 @@ ActiveRecord::Schema[8.0].define(version: 2026_12_21_214831) do
   add_foreign_key "horarios_de_resposta", "contacts", on_delete: :cascade
   add_foreign_key "idempotency_keys", "accounts"
   add_foreign_key "inboxes", "portals"
+  add_foreign_key "instagram_portas", "accounts", on_delete: :cascade
+  add_foreign_key "instagram_portas", "inboxes", on_delete: :cascade
   add_foreign_key "mcp_integration_tokens", "account_users", on_delete: :nullify
   add_foreign_key "mcp_integration_tokens", "accounts"
   add_foreign_key "mcp_integration_tokens", "custom_roles", on_delete: :nullify
