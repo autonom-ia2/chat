@@ -35,6 +35,18 @@ RSpec.describe MessageTemplates::HookExecutionService do
     expect(automaticas(porta.id)).to eq(['Oi, tudo bem?'])
   end
 
+  it 'com a conversa encerrada, sai uma vez, quando a pessoa escreve, sem a saudação e sem tomar o lugar da resposta', :aggregate_failures do
+    conversation.update!(status: :resolved)
+    Instagram::Portas::Chegada.abriu!(porta, conversation.contact_inbox.source_id)
+    expect(conversation.messages).to be_empty
+
+    expect(automaticas(porta.id)).to eq([porta.mensagem])
+    expect(automaticas(nil)).to eq([porta.mensagem])
+    # Quem responde pela plataforma ainda vê as duas mensagens da pessoa à espera de resposta.
+    recentes = conversation.messages.reorder(:id).to_a
+    expect(Autonomia::Agents::Operate::RajadaDoCliente.mensagens(recentes)).to eq(recentes.select(&:incoming?))
+  end
+
   it 'fora do horário, a pessoa também recebe o aviso, uma vez, mesmo com a boas-vindas saindo antes, no clique', :aggregate_failures do
     inbox.update!(working_hours_enabled: true, out_of_office_message: 'Voltamos amanhã.')
     inbox.working_hours.today.update!(closed_all_day: true)

@@ -23,14 +23,17 @@ const campo = ref(null);
 const raiz = ref(null);
 const salvando = ref(false);
 const naoSalvou = ref(false);
+const tentouVazia = ref(false);
 const editando = computed(() => rascunho.value !== null);
 const vazia = computed(() => !rascunho.value?.trim());
+const faltaTexto = computed(() => tentouVazia.value && vazia.value);
 const pendente = computed(
   () => editando.value && rascunho.value.trim() !== props.mensagem
 );
 
 const abrir = async () => {
   naoSalvou.value = false;
+  tentouVazia.value = false;
   rascunho.value = props.mensagem;
   await nextTick();
   campo.value?.focus();
@@ -41,6 +44,7 @@ const fechar = async () => {
   raiz.value?.querySelector('[data-mudar-mensagem]')?.focus();
 };
 const gravar = async () => {
+  tentouVazia.value = vazia.value;
   if (vazia.value) campo.value?.focus();
   if (vazia.value || salvando.value) return false;
   salvando.value = true;
@@ -83,19 +87,35 @@ defineExpose({ pendente, salvarPendente: gravar });
         :maxlength="LIMITE"
         :readonly="salvando"
         :aria-label="$t('INSTAGRAM_PORTAS.LINK.CAMPO')"
-        aria-describedby="mensagem-do-link-conta"
-        class="block w-full h-auto min-h-24 px-3.5 py-3 m-0 text-base leading-6 border-0 resize-none rounded-xl bg-n-solid-1 text-n-slate-12 ring-1 ring-inset ring-n-slate-7 [field-sizing:content] focus:outline-none dark:focus:outline-none focus-visible:ring-2 focus-visible:ring-n-blue-11"
+        :aria-invalid="faltaTexto || undefined"
+        :aria-describedby="
+          faltaTexto ? 'mensagem-do-link-falta' : 'mensagem-do-link-conta'
+        "
+        class="block w-full h-auto min-h-24 px-3.5 py-3 m-0 text-base leading-6 border-0 resize-none rounded-xl bg-n-solid-1 text-n-slate-12 ring-inset [field-sizing:content] focus:outline-none dark:focus:outline-none focus-visible:ring-2"
+        :class="
+          faltaTexto
+            ? 'ring-2 ring-n-ruby-11 focus-visible:!outline focus-visible:!outline-2 focus-visible:!outline-offset-2 focus-visible:!outline-n-blue-11'
+            : 'ring-1 ring-n-slate-7 focus-visible:ring-n-blue-11'
+        "
         data-campo-da-mensagem
       />
       <div class="flex items-start justify-between gap-3 text-sm">
-        <p class="m-0 leading-5 text-n-slate-12" role="status">
-          <span v-if="vazia" data-sem-mensagem>
-            {{ $t('INSTAGRAM_PORTAS.LINK.VAZIA') }}
-          </span>
+        <p
+          v-if="faltaTexto"
+          id="mensagem-do-link-falta"
+          class="flex items-start gap-1.5 m-0 leading-5 text-n-ruby-11"
+          role="alert"
+          data-sem-mensagem
+        >
+          <span
+            class="i-lucide-circle-alert size-4 mt-0.5 shrink-0"
+            aria-hidden="true"
+          />
+          {{ $t('INSTAGRAM_PORTAS.LINK.VAZIA') }}
         </p>
         <span
           id="mensagem-do-link-conta"
-          class="leading-5 tabular-nums text-n-slate-11 shrink-0"
+          class="ms-auto leading-5 tabular-nums text-n-slate-11 shrink-0"
         >
           {{ `${rascunho.length}/${LIMITE}` }}
         </span>
@@ -120,7 +140,7 @@ defineExpose({ pendente, salvarPendente: gravar });
             : $t('INSTAGRAM_PORTAS.LINK.SALVAR')
         "
         :carregando="salvando"
-        :disabled="salvando || vazia"
+        :disabled="salvando"
         data-salvar-mensagem
       />
       <BotaoDaJornada

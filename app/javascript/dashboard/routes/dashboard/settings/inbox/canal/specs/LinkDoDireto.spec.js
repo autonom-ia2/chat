@@ -243,9 +243,17 @@ describe('Seu link do Direct', () => {
     const wrapper = await montar();
     await tocar(wrapper, '[data-mudar-mensagem]');
     await wrapper.find('[data-campo-da-mensagem]').setValue('  ');
-    expect(existe(wrapper, '[data-sem-mensagem]')).toBe(true);
+    expect(existe(wrapper, '[data-sem-mensagem]')).toBe(false);
+    const salvar = wrapper.find('[data-salvar-mensagem]');
+    expect(salvar.attributes('disabled')).toBeUndefined();
     await wrapper.find('[data-mudando-mensagem]').trigger('submit');
     expect(InboxesAPI.salvarMensagemDoLink).not.toHaveBeenCalled();
+    expect(wrapper.find('[data-sem-mensagem]').attributes('role')).toBe(
+      'alert'
+    );
+    expect(document.activeElement).toBe(
+      wrapper.find('[data-campo-da-mensagem]').element
+    );
 
     await tocar(wrapper, '[data-cancelar-mensagem]');
     expect(wrapper.find('[data-mensagem]').text()).toBe(link().mensagem);
