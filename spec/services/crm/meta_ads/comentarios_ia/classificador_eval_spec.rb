@@ -146,6 +146,8 @@ RSpec.describe Crm::MetaAds::ComentariosIa::Classificador do
     account.enable_features!(Crm::MetaAds::ComentariosIa::Cuidar::FLAG)
     allow(Crm::Ai::Config).to receive(:enabled?).and_return(true)
     WebMock.allow_net_connect!
+    # #4039: a pergunta sobre a legenda vai uma vez por post, como em produção (o cache de teste não guarda nada).
+    allow(Rails).to receive(:cache).and_return(ActiveSupport::Cache::MemoryStore.new)
     # #2454: o Classificador só usa a chave da própria conta (hook crm_kanban_ai), nunca a da instalação.
     create(:integrations_hook, account: account, app_id: 'crm_kanban_ai', hook_type: :account,
                                settings: { 'api_key' => ENV.fetch('OPENAI_API_KEY') })
@@ -190,6 +192,13 @@ RSpec.describe Crm::MetaAds::ComentariosIa::Classificador do
       custo_por_comentario_usd: casos.zero? ? 0 : gasto / casos }
   end
 
+  # #4039: o que a IA disse da legenda de cada ramo; sem convite, o pedido é o de antes, letra por letra. Lê o que a rodada guardou.
+  def convites
+    ClassificadorComentariosEval::FICHAS.transform_values do |ficha|
+      Crm::MetaAds::ComentariosIa::ConviteDaLegenda.new(account: account, legenda: ficha[:legenda], feature: described_class::FEATURE).resposta
+    end
+  end
+
   # Comentário que não é o caso do "para quem" do dono e recebeu privado mesmo assim.
   def privado_fora_do_caso?(item)
     ClassificadorComentariosEval::COM_CRITERIO.include?(item[:ramo]) &&
@@ -201,7 +210,7 @@ RSpec.describe Crm::MetaAds::ComentariosIa::Classificador do
       create(:crm_meta_ads_comment_care, account: account, offer: ficha[:offer], note: ficha[:note], para_quem: ficha[:para_quem])
     end
 
-    saida = resumo(avaliar(cuidados))
+    saida = resumo(avaliar(cuidados)).merge(convites: convites)
     caminho = ENV['EVAL_SAIDA'].presence || Rails.root.join('tmp/eval-2424-classificador.json').to_s
     File.write(caminho, JSON.pretty_generate(saida))
 

@@ -89,6 +89,9 @@ RSpec.describe 'Agentes: os comentários do post', type: :request do
       clientes_da_ia << kwargs
       ia
     end
+    # #4039: a pergunta sobre a legenda é outra ida à IA, com o teste dela (convite_da_legenda_spec.rb).
+    allow(Crm::MetaAds::ComentariosIa::ConviteDaLegenda).to receive(:new)
+      .and_return(instance_double(Crm::MetaAds::ComentariosIa::ConviteDaLegenda, convida?: false))
     allow(Autonomia::Agents::Answerer).to receive(:new) do |**kwargs|
       chamadas << kwargs
       instance_double(Autonomia::Agents::Answerer, answer: resultado)

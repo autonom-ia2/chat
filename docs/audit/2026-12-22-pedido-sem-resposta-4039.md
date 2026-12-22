@@ -160,3 +160,31 @@ A regra era: nenhum dos 73 casos pode se perder. Mudou, antes da prova do zero, 
 repetições, pelo critério acima (3 erros a mais que a antiga, em 10).
 
 Motivo: a própria versão antiga erra a revendedora 2 vezes em 10. Numa rodada só, a regra anterior reprova ou aprova o mesmo texto por acaso.
+
+## Decisão: sem convite na legenda, o pedido ao modelo é o de antes
+
+O texto do convite piorava justamente os posts sem convite, onde não traz ganho. Em vez de ajustar a frase até passar:
+
+- **Só entra com o convite.** Sem ele, instruções, entrada e esquema são os da main, letra por letra (`classificador_sem_convite_spec.rb`, 96
+  combinações do cuidado contra a impressão digital do que a main montava em `9cbf5764a0`). Com ele, o texto é o da redação escolhida, sem
+  mudança (`PedidoComConvite`).
+- **Quem diz se a legenda convida é o modelo**, numa pergunta curta e só dela (`ConviteDaLegenda`), a mesma que já servia ao aviso da tela
+  (`Promessa`). Não há lista de palavras.
+- **Onde a resposta fica:** no `Rails.cache` (Redis em produção), por conta e pela impressão digital da legenda, por 30 dias. Sem migration.
+  Legenda editada é outra pergunta. Se o cache se perder, a pergunta é feita de novo.
+- **Chave da própria conta**, com o uso contado na feature de quem perguntou. Falha não fica guardada.
+- **Na dúvida** (sem resposta, ou certeza abaixo de 0,7), o Classificador inclui o texto: pedido perdido é o defeito. O aviso da tela continua
+  calado na dúvida, como antes.
+
+Uma prova dos 73 no desenho anterior tinha começado e foi parada em menos de um minuto, sem resultado. Conta como US$ 0,0063, o preço de uma
+prova inteira.
+
+### Régua, escrita antes de rodar
+
+1. **A pergunta da legenda** (`convite_da_legenda_eval_spec.rb`): 21 legendas com convite (direto, indireto, em inglês, com erro de digitação) e
+   23 sem (opinião, amigo marcado, sorteio, venda, outros), 3 vezes cada. Zero convite perdido, do lado escolhido na dúvida; nenhuma falha; cada
+   falso convite relatado. Os dois lados da dúvida saem da mesma resposta. Mais 2 legendas em que duas pessoas discordariam, só relatadas.
+2. **Os pedidos do material:** 3 rodadas do zero, com a régua que já existe.
+3. **Os 73:** uma rodada de conferência, pelo critério de repetição.
+
+Teto de US$ 2,00 no total. Reprovou, para.

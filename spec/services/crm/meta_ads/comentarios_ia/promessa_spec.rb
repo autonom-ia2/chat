@@ -1,7 +1,7 @@
 require 'rails_helper'
 
 # #4039: o aviso de quem desliga o privado num post que promete mandar algo. Quem lê a legenda é a IA; aqui, o HTTP dela é simulado, e a régua
-# com o modelo de verdade é a promessa_eval_spec.rb.
+# com o modelo de verdade é a convite_da_legenda_eval_spec.rb.
 RSpec.describe Crm::MetaAds::ComentariosIa::Promessa do
   around do |example|
     with_modified_env(CRM_KANBAN_ENABLED: 'true', CRM_AI_ENABLED: 'true') { example.run }

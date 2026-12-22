@@ -4,7 +4,10 @@ RSpec.describe Crm::MetaAds::ComentariosIa::Classificador do
   let(:account) { create(:account) }
   let(:care) { create(:crm_meta_ads_comment_care, account: account, note: 'Não dê desconto') }
   let(:cliente) { instance_double(Crm::Ai::ResponsesClient) }
-  let(:classificador) { described_class.new(care: care, legenda: 'Antes e depois da sala 😍', cliente: cliente) }
+  # #4039: a legenda convida a comentar para receber algo? A pergunta tem o seu teste (convite_da_legenda_spec.rb).
+  let(:convida) { false }
+  let(:convite) { instance_double(Crm::MetaAds::ComentariosIa::ConviteDaLegenda, convida?: convida) }
+  let(:classificador) { described_class.new(care: care, legenda: 'Antes e depois da sala 😍', cliente: cliente, convite: convite) }
 
   before do
     account.enable_features!(Crm::MetaAds::ComentariosIa::Cuidar::FLAG)
@@ -89,7 +92,7 @@ RSpec.describe Crm::MetaAds::ComentariosIa::Classificador do
 
       expect(classificador.decidir!('Entrega em Campinas?')).to eq('public')
 
-      expect(decisoes_oferecidas).to eq(%w[to_you hide no_reply material_request public])
+      expect(decisoes_oferecidas).to eq(%w[to_you hide no_reply public])
       expect(pedido[:entrada]).not_to have_key('owner_criterion')
       expect(pedido[:instructions]).not_to include(described_class::SEM_PRODUTO)
     end
@@ -106,13 +109,52 @@ RSpec.describe Crm::MetaAds::ComentariosIa::Classificador do
       expect(pedido[:instructions]).not_to include(described_class::DECISOES_COM_CRITERIO['no_reply'])
     end
 
-    it 'só no comentário, quem pede o material do post tem decisão própria (#4039)', :aggregate_failures do
+    it 'só no privado, a resposta no comentário não existe: devolvida pelo modelo, é resposta inválida' do
+      expect { classificador.decidir!('Entrega em Campinas?') }.to raise_error(described_class::Indisponivel)
+    end
+  end
+
+  describe 'a legenda que convida a comentar para receber (#4039)' do
+    let(:convida) { true }
+    let(:com_convite) { Crm::MetaAds::ComentariosIa::PedidoComConvite }
+
+    before { responde('private', 0.9, 'Pediu o e-book.') }
+
+    it 'pergunta pela legenda do post uma vez, com a conta e a feature de quem decide; na dúvida, com o convite', :aggregate_failures do
+      allow(Crm::MetaAds::ComentariosIa::ConviteDaLegenda).to receive(:new).and_return(convite)
+      do_post = described_class.new(care: care, legenda: ' Comente TIME ', tela: true, cliente: cliente)
+
+      2.times { do_post.decidir!('TIME') }
+
+      expect(Crm::MetaAds::ComentariosIa::ConviteDaLegenda).to have_received(:new)
+        .with(account: account, legenda: 'Comente TIME', feature: described_class::FEATURE_DA_TELA)
+      expect(convite).to have_received(:convida?).with(na_duvida: true).once
+    end
+
+    it 'sem o "para quem", atender ao convite é pedir, num parágrafo antes das decisões', :aggregate_failures do
+      classificador.decidir!('TIME')
+
+      expect(pedido[:instructions]).to include("#{com_convite::CONVITE}\nChoose exactly one decision:")
+      expect(pedido[:instructions]).not_to include(com_convite::NO_CRITERIO)
+    end
+
+    it 'sem oferta, o convite é a exceção do post que não vende', :aggregate_failures do
+      care.update!(offer: nil)
+
+      classificador.decidir!('TIME')
+
+      expect(pedido[:instructions]).to include(com_convite::SEM_PRODUTO)
+      expect(pedido[:instructions]).not_to include(described_class::SEM_PRODUTO)
+    end
+
+    it 'só no comentário, quem pede o material do post tem decisão própria', :aggregate_failures do
       care.update!(modes: ['comment'], offer: nil)
       responde('material_request', 0.9, 'Pediu o e-book.')
 
       expect(classificador.decidir!('TIME')).to eq('material_request')
 
-      expect(pedido[:instructions]).to include(described_class::SO_NO_COMENTARIO['material_request'])
+      expect(pedido[:instructions]).to include(com_convite::SO_NO_COMENTARIO['material_request'])
+      expect(pedido[:schema][:schema][:properties][:decision][:enum]).to eq(%w[to_you hide no_reply material_request public])
     end
 
     it 'onde o privado sai, a decisão do material não existe: devolvida pelo modelo, é resposta inválida' do
@@ -122,29 +164,14 @@ RSpec.describe Crm::MetaAds::ComentariosIa::Classificador do
       expect { classificador.decidir!('LINK') }.to raise_error(described_class::Indisponivel)
     end
 
-    it 'só no privado, a resposta no comentário não existe: devolvida pelo modelo, é resposta inválida' do
-      expect { classificador.decidir!('Entrega em Campinas?') }.to raise_error(described_class::Indisponivel)
-    end
-  end
-
-  describe 'a legenda que convida a comentar para receber (#4039)' do
-    before { responde('private', 0.9, 'Pediu o e-book.') }
-
-    it 'sem o "para quem", atender ao convite é pedir, num parágrafo antes das decisões', :aggregate_failures do
-      classificador.decidir!('TIME')
-
-      expect(pedido[:instructions]).to include("#{described_class::CONVITE}\nChoose exactly one decision:")
-      expect(pedido[:instructions]).not_to include(described_class::CONVITE_NO_CRITERIO)
-    end
-
     it 'com o "para quem", o convite entra em `private`, depois de como ler o critério, e nada vem antes das decisões', :aggregate_failures do
       care.update!(offer: nil, para_quem: 'Quem pedir o e-book')
 
       classificador.decidir!('TIME')
 
-      expect(pedido[:instructions]).to include("(becoming a reseller, a job), it is not. #{described_class::CONVITE_NO_CRITERIO}\n- price:")
+      expect(pedido[:instructions]).to include("(becoming a reseller, a job), it is not. #{com_convite::NO_CRITERIO}\n- price:")
       expect(pedido[:instructions]).to include("what the comment refers to.\nChoose exactly one decision:")
-      expect(pedido[:instructions]).not_to include(described_class::CONVITE)
+      expect(pedido[:instructions]).not_to include(com_convite::CONVITE)
     end
   end
 
@@ -154,7 +181,7 @@ RSpec.describe Crm::MetaAds::ComentariosIa::Classificador do
     def pedido_com(texto_da_foto)
       cliente_novo = instance_double(Crm::Ai::ResponsesClient)
       allow(cliente_novo).to receive(:create).and_return({ text: { decision: 'price', certainty: 0.9, reason: 'Preço.' }.to_json })
-      described_class.new(care: care, legenda: 'Antes e depois da sala 😍', foto: texto_da_foto, cliente: cliente_novo)
+      described_class.new(care: care, legenda: 'Antes e depois da sala 😍', foto: texto_da_foto, cliente: cliente_novo, convite: convite)
                      .decidir!('Quanto custa esse?')
       enviado = nil
       expect(cliente_novo).to have_received(:create) { |**argumentos| enviado = argumentos }
@@ -182,7 +209,8 @@ RSpec.describe Crm::MetaAds::ComentariosIa::Classificador do
     def pedido_da_resposta(pai_lido)
       cliente_novo = instance_double(Crm::Ai::ResponsesClient)
       allow(cliente_novo).to receive(:create).and_return({ text: { decision: 'no_reply', certainty: 0.9, reason: 'Agradece.' }.to_json })
-      described_class.new(care: care, legenda: 'Antes e depois da sala 😍', cliente: cliente_novo).decidir!('Obrigada!', pai: pai_lido)
+      described_class.new(care: care, legenda: 'Antes e depois da sala 😍', cliente: cliente_novo, convite: convite)
+                     .decidir!('Obrigada!', pai: pai_lido)
       enviado = nil
       expect(cliente_novo).to have_received(:create) { |**argumentos| enviado = argumentos }
       enviado

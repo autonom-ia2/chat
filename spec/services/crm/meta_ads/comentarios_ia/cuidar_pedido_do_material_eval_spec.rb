@@ -141,6 +141,8 @@ RSpec.describe Crm::MetaAds::ComentariosIa::Cuidar do
     account.enable_features!(described_class::FLAG)
     allow(Crm::Ai::Config).to receive(:enabled?).and_return(true)
     WebMock.allow_net_connect!
+    # A pergunta sobre a legenda vai uma vez por post, como em produção (o cache de teste não guarda nada).
+    allow(Rails).to receive(:cache).and_return(ActiveSupport::Cache::MemoryStore.new)
     create(:integrations_hook, account: account, app_id: 'crm_kanban_ai', hook_type: :account,
                                settings: { 'api_key' => ENV.fetch('OPENAI_API_KEY') })
     parar_no_teto
@@ -240,6 +242,14 @@ RSpec.describe Crm::MetaAds::ComentariosIa::Cuidar do
     PedidoDoMaterialEval::ACEITOS.fetch(item[:grupo])
   end
 
+  # O que a IA disse da legenda de cada post. Lê o que a rodada guardou.
+  def convites
+    PedidoDoMaterialEval::POSTS.transform_values do |post|
+      Crm::MetaAds::ComentariosIa::ConviteDaLegenda.new(account: account, legenda: post[:legenda],
+                                                        feature: Crm::MetaAds::ComentariosIa::Classificador::FEATURE).resposta
+    end
+  end
+
   def errados(itens)
     itens.reject { |item| item[:falhou] || aceitos(item).include?(item[:destino]) }
   end
@@ -275,7 +285,7 @@ RSpec.describe Crm::MetaAds::ComentariosIa::Cuidar do
         PedidoDoMaterialEval::POSTS.each_key { |post| itens.concat(medir_post(modo, post)) }
       end
     ensure
-      gravar('decisoes', pedidos: pedidos_por_modo(itens), errados: errados(itens), itens: itens)
+      gravar('decisoes', convites: convites, pedidos: pedidos_por_modo(itens), errados: errados(itens), itens: itens)
     end
 
     aggregate_failures do
