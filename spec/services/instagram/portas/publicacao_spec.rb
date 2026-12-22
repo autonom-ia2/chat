@@ -100,6 +100,18 @@ RSpec.describe Instagram::Portas::Publicacao do
     no_instagram(do_dono)
     expect(described_class.new(porta.reload).call).to be(true)
     expect(porta.reload).to have_attributes(estado: 'publicada', antes: nossas)
+    expect(cliente).to have_received(:publicar).once
+  end
+
+  it 'a publicação que a Meta aplicou sem a resposta chegar não vai de novo', :aggregate_failures do
+    no_instagram(do_dono)
+    allow(cliente).to receive(:publicar).and_return(resultado(sucesso: false, http: nil))
+    expect(described_class.new(porta).call).to be(false)
+
+    no_instagram(nossas)
+    expect(described_class.new(porta.reload).call).to be(true)
+    expect(porta.reload).to have_attributes(estado: 'publicada', antes: do_dono)
+    expect(cliente).to have_received(:publicar).once
   end
 
   it 'o Instagram não respondeu: falhou, e a cópia não troca antes da hora', :aggregate_failures do

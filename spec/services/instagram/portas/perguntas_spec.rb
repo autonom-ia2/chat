@@ -22,7 +22,7 @@ RSpec.describe Instagram::Portas::Perguntas do
   end
 
   def porta_em(estado, **campos)
-    create(:instagram_porta, account: account, inbox: inbox, estado: estado, updated_at: 1.hour.ago, **campos)
+    create(:instagram_porta, account: account, inbox: inbox, estado: estado, **campos.reverse_merge(updated_at: 1.hour.ago))
   end
 
   describe '#conferir!' do
@@ -94,6 +94,13 @@ RSpec.describe Instagram::Portas::Perguntas do
 
       porta.update!(updated_at: Time.current)
       expect { described_class.new(inbox).conferir! }.not_to have_enqueued_job(job)
+    end
+
+    it 'a que parou no login volta para a fila assim que entram de novo' do
+      no_instagram([])
+      porta = porta_em('falhou', perguntas: ['Tem vaga?'], erro_codigo: 'login', updated_at: Time.current)
+
+      expect { perguntas.conferir! }.to have_enqueued_job(job).with(porta.id, tentativa: job::ESPERAS.size)
     end
   end
 

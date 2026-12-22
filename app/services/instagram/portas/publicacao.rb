@@ -23,15 +23,26 @@ class Instagram::Portas::Publicacao
     grupos = @instagram.ler
     return falhar('leitura') if grupos.nil?
 
+    return ja_estava(grupos) if @porta.estado == 'falhou' && GRUPOS.textos(grupos) == @lista
+
     concluir(@instagram.publicar(preparar(grupos)))
   end
 
   private
 
+  # A tentativa anterior entrou e só a resposta se perdeu: publicar de novo poderia virar uma recusa do que já está lá.
+  def ja_estava(grupos)
+    @saiu = o_que_sai(grupos) if volta?
+    publicada
+  end
+
+  def volta?
+    @lista == GRUPOS.textos(@porta.antes)
+  end
+
   # O que vai para o Instagram, com a cópia do que sai já guardada.
   def preparar(grupos)
-    @volta = @lista == GRUPOS.textos(@porta.antes)
-    if @volta
+    if volta?
       @saiu = o_que_sai(grupos)
       return @porta.antes
     end

@@ -196,8 +196,9 @@ class Instagram::Portas::Perguntas
     porta.updated_at < ASSENTA.ago
   end
 
+  # A que parou no login não tem outra tentativa marcada: volta assim que entrarem de novo.
   def parada?
-    NA_FILA.include?(porta.estado) && porta.updated_at < PARADA.ago
+    NA_FILA.include?(porta.estado) && (porta.erro_codigo == 'login' || porta.updated_at < PARADA.ago)
   end
 
   # Só depois de uma leitura que deu certo: o Instagram voltou a responder, e o dono não espera a próxima tentativa do job, que
