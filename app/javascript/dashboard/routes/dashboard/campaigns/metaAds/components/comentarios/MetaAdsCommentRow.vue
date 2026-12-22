@@ -258,7 +258,9 @@ const DANGER =
               {{ $t(`${KEY}.${destaque ? 'WAITING' : 'UNANSWERED'}`) }}
             </span>
             <span
-              v-else-if="destaque && !comment.hidden"
+              v-else-if="
+                destaque && !comment.hidden && privateSent?.confirmed !== false
+              "
               data-ad-comment-answered
               class="rounded-md bg-n-teal-3 px-1.5 text-xs font-medium text-n-teal-11"
             >

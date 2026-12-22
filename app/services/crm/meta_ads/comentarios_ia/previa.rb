@@ -100,7 +100,7 @@ class Crm::MetaAds::ComentariosIa::Previa
   end
 
   def agora
-    Process.clock_gettime(Process::CLOCK_MONOTONIC)
+    Time.current
   end
 
   # Com a escrita e o assunto proibido, a prévia também procura um comentário sobre ele, até o LIMITE.

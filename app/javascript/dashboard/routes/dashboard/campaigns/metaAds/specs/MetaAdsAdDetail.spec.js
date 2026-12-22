@@ -599,6 +599,15 @@ describe('Anúncios da Meta · o anúncio por dentro (#1088, F3b)', () => {
     expect(wrapper.find('[data-ad-detail]').classes()).toContain(
       '[&>:not([data-fica])]:hidden'
     );
+
+    // Trocar o período tira a lista da tela: o erro e o "tentar de novo" têm de aparecer.
+    CrmMetaAdsConnectionAPI.panelAd.mockRejectedValue(new Error('rede'));
+    await wrapper.setProps({ period: '30d' });
+    await flushPromises();
+    expect(wrapper.find('[data-ad-detail-error]').exists()).toBe(true);
+    expect(wrapper.find('[data-ad-detail]').classes()).not.toContain(
+      '[&>:not([data-fica])]:hidden'
+    );
   });
 
   // #2335 — anúncio que nunca rodou ou parou antes do período: sem números, mas a conexão lê o anúncio ao vivo.

@@ -1,5 +1,12 @@
 <script setup>
-import { computed, nextTick, onMounted, ref, watch } from 'vue';
+import {
+  computed,
+  nextTick,
+  onBeforeUnmount,
+  onMounted,
+  ref,
+  watch,
+} from 'vue';
 import { useI18n } from 'vue-i18n';
 import { useAlert } from 'dashboard/composables';
 import Dialog from 'dashboard/components-next/dialog/Dialog.vue';
@@ -193,18 +200,27 @@ const find = async () => {
   const ready =
     wantedResult()?.status === 'ready' && !failed.value[wantedTab.value.key];
   await procurar(ready ? props.procurado.id : null);
-  if (fase.value !== 'achou') return;
-  const index = wantedResult().comments.findIndex(
-    comment => comment.id === props.procurado.id
-  );
-  shown.value = Math.max(shown.value, index + 1);
 };
+// Quem comentou depois empurra a lista para baixo: o comentário procurado continua à vista.
+watch(
+  () =>
+    fase.value === 'achou'
+      ? (wantedResult()?.comments || []).findIndex(
+          ({ id }) => id === props.procurado?.id
+        )
+      : -1,
+  index => {
+    shown.value = Math.max(shown.value, index + 1);
+  }
+);
 const isWanted = comment =>
   fase.value === 'achou' && comment.id === props.procurado?.id;
 const wantedDone = computed(() => {
   const comment = wantedResult()?.comments?.find(
     ({ id }) => id === props.procurado?.id
   );
+  // O privado sem a confirmação da Meta ainda pede que a pessoa confira.
+  if (comment?.private_reply?.confirmed === false) return false;
   return !comment || !isUnanswered(comment);
 });
 const focused = computed(() => fase.value !== '');
@@ -213,6 +229,8 @@ watch(
   foco => emit('foco', foco),
   { immediate: true }
 );
+// Fora da tela, a lista não segura a página no foco: o carregamento e o erro dela têm de aparecer.
+onBeforeUnmount(() => emit('foco', false));
 const panel = ref(null);
 const seeAll = async () => {
   procurar(null);
