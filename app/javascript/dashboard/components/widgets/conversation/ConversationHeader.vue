@@ -102,7 +102,8 @@ const usuarioDoInstagram = computed(
 );
 
 // #4009: "Pessoa próxima" é largo. No celular, e no computador com o painel do contato aberto, os selos descem para a
-// segunda linha, senão cortam o nome. Lá eles tomam a linha: sai o número, e com "Cliente" junto, também o @.
+// segunda linha, senão cortam o nome. Lá eles tomam a linha: sai o número, e com "Cliente" ou o nome da caixa junto,
+// também o @.
 const LARGURA_DO_SELO_AO_LADO = 640;
 const proxima = computed(() => ehProxima(currentContact.value));
 const selosEmbaixo = computed(
@@ -222,7 +223,11 @@ const copyConversationId = async () => {
             :class="!selosEmbaixo && 'md:hidden'"
           />
           <span
-            v-if="usuarioDoInstagram && !doisSelos"
+            v-if="
+              usuarioDoInstagram &&
+              !doisSelos &&
+              !(selosEmbaixo && hasMultipleInboxes)
+            "
             class="truncate text-xs text-[#6A717A] dark:text-[#A8A8A8]"
             :class="selosEmbaixo && 'xl:hidden'"
           >
@@ -237,8 +242,13 @@ const copyConversationId = async () => {
           >
             {{ `#${chat.id}` }}
           </button>
-          <span v-if="hasMultipleInboxes">{{ BULLET }}</span>
-          <InboxName v-if="hasMultipleInboxes" :inbox="inbox" class="!mx-0" />
+          <span v-if="hasMultipleInboxes && !selosEmbaixo">{{ BULLET }}</span>
+          <InboxName
+            v-if="hasMultipleInboxes"
+            :inbox="inbox"
+            class="!mx-0"
+            :class="selosEmbaixo && 'xl:hidden'"
+          />
           <span v-if="isSnoozed">{{ BULLET }}</span>
           <span v-if="isSnoozed" class="font-medium text-n-amber-10">
             {{ snoozedDisplayText }}

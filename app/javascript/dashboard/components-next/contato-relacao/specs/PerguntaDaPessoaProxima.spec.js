@@ -50,7 +50,9 @@ const montar = (papel = 'administrator') => {
   });
 };
 const perguntar = sim =>
-  CrmContatoRelacaoAPI.show.mockResolvedValue({ data: { perguntar: sim } });
+  CrmContatoRelacaoAPI.show.mockResolvedValue({
+    data: { perguntar: sim, marcadaPor: { id: 7, name: 'Bia' } },
+  });
 const gravou = relacao =>
   CrmContatoRelacaoAPI.update.mockResolvedValueOnce({ data: { relacao } });
 const faixa = w => w.find('[data-pergunta-da-pessoa-proxima]');
@@ -282,6 +284,29 @@ describe('PerguntaDaPessoaProxima', () => {
 
       expect(CrmContatoRelacaoAPI.show).toHaveBeenCalledTimes(2);
       expect(faixa(w).exists()).toBe(false);
+    }
+  );
+
+  it.each([
+    ['outra pessoa respondeu o mesmo junto comigo', { id: 8 }, false],
+    ['a marca continua minha', { id: 7 }, true],
+  ])(
+    'a confirmação confere quem marcou: %s',
+    async (_c, marcadaPor, continua) => {
+      perguntar(true);
+      const w = montar();
+      await flushPromises();
+      gravou('proxima');
+      CrmContatoRelacaoAPI.show.mockResolvedValue({
+        data: { relacao: 'proxima', marcadaPor, perguntar: false },
+      });
+      await tocar(w, SIM);
+      loja.dados.contatos = {
+        [contactId]: { id: contactId, name: 'Ana', relacao: 'proxima' },
+      };
+      await flushPromises();
+
+      expect(faixa(w).exists()).toBe(continua);
     }
   );
 });

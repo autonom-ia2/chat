@@ -25,6 +25,7 @@ const props = defineProps({
 const { t } = useI18n();
 const { isAdmin } = useAdmin();
 const contatoPorId = useMapGetter('contacts/getContact');
+const usuario = useMapGetter('getCurrentUser');
 const eu = useId();
 const gravar = useGravarRelacao(eu);
 
@@ -120,12 +121,26 @@ const lerSePuder = () => {
 watch(() => [props.contactId, isAdmin.value], lerSePuder, { immediate: true });
 
 // Outra pessoa respondeu, ou a relação mudou no painel: a pergunta (ou a confirmação) que já não vale sai.
-const conferir = () => {
-  if (salvando.value) return;
-  if (perguntando.value) perguntar();
-  // O "Desfazer" só vale sobre a resposta dada aqui: nunca sobre a marca que outra pessoa pôs depois.
-  else if (contato.value?.relacao !== RELACAO_DA_RESPOSTA[estado.value])
+// O "Desfazer" só vale sobre a resposta dada aqui, nunca sobre a marca que outra pessoa pôs depois. Dois podem responder
+// o mesmo ao mesmo tempo: por isso confere também quem marcou.
+const conferirResposta = async () => {
+  if (contato.value?.relacao !== RELACAO_DA_RESPOSTA[estado.value]) {
     fechar();
+    return;
+  }
+  leitura += 1;
+  const minha = leitura;
+  try {
+    const { marcadaPor } = await ler(props.contactId);
+    if (minha === leitura && marcadaPor?.id !== usuario.value?.id) fechar();
+  } catch {
+    // Sem rede: a confirmação fica como está.
+  }
+};
+const conferir = () => {
+  if (salvando.value || !estado.value) return;
+  if (perguntando.value) perguntar();
+  else conferirResposta();
 };
 watch(contato, conferir);
 const aoMudarFora = ({ contactId, origem }) => {
