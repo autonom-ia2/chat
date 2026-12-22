@@ -220,6 +220,26 @@ describe('Seu link do Direct', () => {
     }
   });
 
+  it('after a refusal, only says something is missing when no question is left there', async () => {
+    const casos = { la: ['Onde fica?'], naoSabemos: null, nenhuma: [] };
+    // eslint-disable-next-line no-restricted-syntax
+    for (const [caso, la] of Object.entries(casos)) {
+      // eslint-disable-next-line no-await-in-loop
+      const wrapper = await montar({
+        dasPerguntas: perguntas({
+          estado: 'recusada',
+          recusas: 1,
+          sugestao: ['Vaga?'],
+          no_instagram: la,
+        }),
+      });
+      // eslint-disable-next-line no-await-in-loop
+      await tocar(wrapper, '[data-cancelar]');
+      expect(existe(wrapper, '[data-falta]')).toBe(caso === 'nenhuma');
+      wrapper.unmount();
+    }
+  });
+
   it('changes the message, showing it in the preview; a failure keeps the text', async () => {
     const wrapper = await montar();
     await tocar(wrapper, '[data-mudar-mensagem]');

@@ -147,7 +147,7 @@
       "FALTA_TEXTO": "Por enquanto, só recebe quem já falou com você. Mostre as perguntas no Instagram, aqui em cima, e quem é novo recebe também.",
       "CHEGADAS": "Ninguém conversou por este link ainda. A bio do Instagram é um bom começo. | 1 pessoa já conversou com você por este link. | {n} pessoas já conversaram com você por este link.",
       "NAO_ABRIU": "Não deu para mostrar o seu link agora",
-      "NAO_ABRIU_TEXTO": "Se você já colou o link em algum lugar, ele continua funcionando. Pode ser a internet. Toque em Tentar de novo.",
+      "NAO_ABRIU_TEXTO": "Pode ser a internet. Isso não muda o link que você já colou em algum lugar. Toque em Tentar de novo.",
       "SO_VER": "O link e o QR Code você pode usar à vontade. Para mudar algo, fale com {quem}.",
       "MUDOU": {
         "TITULO": "Seu {'@'} mudou, e o link também",

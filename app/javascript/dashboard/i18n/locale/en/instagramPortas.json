@@ -147,7 +147,7 @@
       "FALTA_TEXTO": "For now, only people who already messaged you get it. Show the questions on Instagram, above, and new people get it too.",
       "CHEGADAS": "Nobody has chatted through this link yet. Your Instagram bio is a good start. | 1 person has chatted with you through this link so far. | {n} people have chatted with you through this link so far.",
       "NAO_ABRIU": "We could not show your link right now",
-      "NAO_ABRIU_TEXTO": "If you already pasted the link somewhere, it still works. It may be the internet. Tap Try again.",
+      "NAO_ABRIU_TEXTO": "It may be the internet. This does not change a link you already pasted somewhere. Tap Try again.",
       "SO_VER": "You can use the link and the QR code freely. To change something, talk to {quem}.",
       "MUDOU": {
         "TITULO": "Your {'@'} changed, and so did the link",

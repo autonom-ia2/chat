@@ -320,11 +320,14 @@ watch(
 
 // Sem as perguntas no Instagram, quem é novo não é reconhecido pelo link. Enquanto há algo a resolver aqui, ele não disputa.
 watch(
-  [tela, mudando, noInstagram, falha],
+  [tela, mudando, noInstagram, falha, dados],
   () => {
     let recado = '';
+    // Recusadas: as de antes podem continuar lá, e aí quem é novo recebe.
+    const deAntes = recusada.value ? dados.value.no_instagram?.length : 0;
     if (noInstagram.value || tela.value === TELAS.RETIRADA) recado = 'numero';
-    else if (tela.value === TELAS.SUGESTAO && props.podeMudar) recado = 'falta';
+    else if (tela.value === TELAS.SUGESTAO && props.podeMudar && deAntes === 0)
+      recado = 'falta';
     const daVez =
       !caiu.value &&
       !falha.value &&
