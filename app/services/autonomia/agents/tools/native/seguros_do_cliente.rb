@@ -27,8 +27,10 @@ class Autonomia::Agents::Tools::Native::SegurosDoCliente < Autonomia::Agents::To
     outro_canal: 'Por este canal não dá para confirmar quem é o cliente. Não peça documento: passe para a equipe, com o ' \
                  'que ele quer saber.',
     precisa_confirmar: "#{EMERGENCIA}Ainda não sabemos quem escreve deste número. Peça, numa mensagem só e com naturalidade, " \
-                       'o CPF e a data de nascimento ou a placa do carro. Só use o que ele escreveu agora: dado de mensagem ' \
-                       'antiga ou do histórico não vale.',
+                       'o CPF escrito (não em foto) e a data de nascimento ou a placa do carro. Se ele já escreveu os dois há ' \
+                       'pouco, não peça: consulte de novo com eles. Dado de conversa antiga ou do histórico não vale.',
+    falta_cpf: "#{EMERGENCIA}Faltou o CPF na consulta. Se ele já escreveu o CPF há pouco, não peça: consulte de novo com o CPF e " \
+               'este dado. Se não escreveu, peça só o CPF.',
     empresa: 'O seguro de empresa é respondido pela equipe. Não peça outro documento: passe para ela, com o que o cliente quer saber.',
     cpf_invalido: "#{EMERGENCIA}Esse CPF tem um número errado. Peça para o cliente conferir e mandar de novo.",
     cpf_nao_escrito: "#{EMERGENCIA}Esse CPF não foi escrito agora por este número. Peça para o cliente escrever o CPF dele em " \
@@ -70,7 +72,7 @@ class Autonomia::Agents::Tools::Native::SegurosDoCliente < Autonomia::Agents::To
     def params
       [
         { 'name' => 'cpf', 'type' => 'string', 'required' => false,
-          'description' => 'O CPF que o próprio cliente escreveu agora, como ele escreveu. null se ele não mandou.' },
+          'description' => 'O CPF que o próprio cliente escreveu nesta conversa, mesmo algumas mensagens antes. null se ele não mandou.' },
         { 'name' => 'nascimento', 'type' => 'string', 'required' => false,
           'description' => 'A data de nascimento que ele mandou, AAAA-MM-DD. null se ele não mandou.' },
         { 'name' => 'placa', 'type' => 'string', 'required' => false,
@@ -120,9 +122,15 @@ class Autonomia::Agents::Tools::Native::SegurosDoCliente < Autonomia::Agents::To
 
   # Sem CPF no pedido, vale o que já se sabe do número (`seguros_do`).
   def confirmar(cliente)
-    return :confirmado if params['cpf'].blank?
+    return sem_cpf(cliente) if params['cpf'].blank?
 
     cliente.confirmar(cpf: params['cpf'], nascimento: params['nascimento'], placa: params['placa'])
+  end
+
+  # Ele mandou a placa ou o nascimento numa mensagem e o CPF noutra, e o modelo passou só o segundo.
+  def sem_cpf(cliente)
+    com_outro_dado = params['nascimento'].present? || params['placa'].present?
+    com_outro_dado && !cliente.bloqueado? && cliente.documento.nil? ? :falta_cpf : :confirmado
   end
 
   def seguros_do(cliente, account)

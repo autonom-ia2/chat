@@ -38,11 +38,11 @@ RSpec.describe Carteira::SegurosParaOAgente, :aggregate_failures do
 
   it 'na renovação antecipada, a que vale hoje vem primeiro, e a nova diz que ainda não começou' do
     antiga = seguro('ANTIGA', fim_vigencia: hoje + 5, renovado_em: Time.current)
-    nova = seguro('NOVA', inicio_vigencia: hoje + 5, fim_vigencia: hoje + 370, apolice_anterior: antiga)
+    seguro('NOVA', inicio_vigencia: hoje + 5, fim_vigencia: hoje + 370, apolice_anterior: antiga)
     expect(seguros.pluck(:numero_da_apolice, :situacao))
       .to eq([['ANTIGA', 'valendo hoje, e já renovado'], ['NOVA', 'ainda não começou a valer']])
 
-    nova.update!(inicio_vigencia: hoje)
+    antiga.update!(fim_vigencia: hoje - 1)
     expect(seguros.pluck(:numero_da_apolice)).to eq(['NOVA'])
   end
 

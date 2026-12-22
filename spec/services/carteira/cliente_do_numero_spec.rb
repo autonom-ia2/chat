@@ -65,7 +65,7 @@ RSpec.describe Carteira::ClienteDoNumero, :aggregate_failures do
     expect(guardada).to have_attributes(erros: 0, errou_em: nil)
   end
 
-  it 'só aceita o CPF que este número escreveu, em texto ou no que ele mandou de áudio e foto' do
+  it 'só aceita o CPF que este número escreveu, em texto ou ditado em áudio' do
     outra = create(:conversation, account: account, inbox: conversa.inbox, contact: conversa.contact)
     do_outro_numero = described_class.new(account, outra.contact_inbox)
     create(:message, account: account, inbox: outra.inbox, conversation: outra, message_type: :outgoing, content: cpf)

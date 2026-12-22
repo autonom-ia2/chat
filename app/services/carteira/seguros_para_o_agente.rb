@@ -3,7 +3,7 @@
 # a placa, o CEP, a renovação por dentro (card, etapa, quem cuida) nem o nome da ficha, que pode ser outra pessoa.
 #
 # O que vale hoje vem primeiro. Na renovação antecipada as duas apólices aparecem: a de agora, que vale até o fim dela, e a
-# nova, que ainda não começou. A de antes só sai quando a nova já vale. O cancelado e o vencido aparecem com a situação
+# nova, que ainda não começou. A de antes só sai depois de terminar. O cancelado e o vencido aparecem com a situação
 # deles, só do último ano: o cliente pergunta por eles, e o agente não pode dizer que não existem.
 class Carteira::SegurosParaOAgente
   MAXIMO = 10
@@ -22,8 +22,8 @@ class Carteira::SegurosParaOAgente
   # -> { seguros: [{ tipo:, seguradora:, ... }] }, com `ha_mais: true` quando passa de MAXIMO.
   def call
     apolices = Carteira::Apolice.where(account_id: @account.id, dono_documento: @documento, fim_vigencia: (@hoje - ANTIGO)..).to_a
-    trocadas = apolices.select { |apolice| fase(apolice) == VALE }.filter_map(&:apolice_anterior_id)
-    atuais = apolices.reject { |apolice| trocadas.include?(apolice.id) }.sort_by { |apolice| ordem(apolice) }
+    trocadas = apolices.filter_map(&:apolice_anterior_id)
+    atuais = apolices.reject { |apolice| fase(apolice) == VENCEU && trocadas.include?(apolice.id) }.sort_by { |apolice| ordem(apolice) }
     { seguros: atuais.first(MAXIMO).map { |apolice| linha(apolice) }, ha_mais: (true if atuais.size > MAXIMO) }.compact
   end
 

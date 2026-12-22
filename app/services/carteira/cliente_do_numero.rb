@@ -18,7 +18,8 @@ class Carteira::ClienteDoNumero
   ERROS_MAXIMOS = 3
   JANELA_DOS_ERROS = 24.hours
   MENSAGENS_LIDAS = 200
-  # O que a plataforma já leu do áudio, da foto e do arquivo que o cliente mandou.
+  # O que a plataforma já leu do que o cliente mandou. Vale para o CPF ditado em áudio; na foto e no arquivo a leitura
+  # esconde o CPF antes de guardar, e o agente pede que ele escreva.
   LEITURAS_DO_ANEXO = Autonomia::Copilot::MidiaDaConversa::CHAVES
   # Conjuntos do String#delete (não são regex).
   FORA_DE_DIGITO = '^0-9'.freeze

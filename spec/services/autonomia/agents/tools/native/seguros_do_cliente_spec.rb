@@ -100,6 +100,13 @@ RSpec.describe Autonomia::Agents::Tools::Native::SegurosDoCliente, :aggregate_fa
       expect(consultar['situacao']).to eq('seguros')
     end
 
+    it 'a placa numa mensagem e o CPF noutra: não pede tudo de novo' do
+      expect(consultar(placa: 'ABC1D23')['situacao']).to eq('falta_cpf')
+
+      consultar(cpf: cpf, placa: 'ABC1D23')
+      expect(consultar(placa: 'ABC1D23')['situacao']).to eq('seguros')
+    end
+
     it 'cada caminho que não dá certo diz o que fazer, sem contar se existe seguro' do
       expect(consultar(cpf: '10020030000')['situacao']).to eq('cpf_invalido')
       expect(consultar(cpf: cpf)['situacao']).to eq('falta_dado')
@@ -120,7 +127,8 @@ RSpec.describe Autonomia::Agents::Tools::Native::SegurosDoCliente, :aggregate_fa
     end
 
     it 'a orientação que pede algo ao cliente começa pela emergência' do
-      pedem = described_class::ORIENTACOES.slice(:precisa_confirmar, :cpf_invalido, :cpf_nao_escrito, :falta_dado, :dado_invalido, :nao_bateu)
+      pedem = described_class::ORIENTACOES.slice(:precisa_confirmar, :falta_cpf, :cpf_invalido, :cpf_nao_escrito, :falta_dado, :dado_invalido,
+                                                 :nao_bateu)
 
       expect(pedem.values).to all(start_with(described_class::EMERGENCIA))
     end
