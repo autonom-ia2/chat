@@ -181,6 +181,23 @@ RSpec.describe Crm::MetaAds::ComentariosIa::Previa do
       end
     end
 
+    it 'a escrita que não cabe na requisição não leva junto o exemplo', :aggregate_failures do
+      stub_const("#{described_class}::TEMPO_TOTAL", 0.5)
+      stub_const("#{described_class}::ESCRITA_MINIMA", 0)
+      allow(escrita).to receive(:textos) { sleep 2 }
+
+      expect(previa.call).to include(status: 'ready', nao: include(id: '2'), recebe: include(id: '3'))
+      expect(escrita).to have_received(:textos).once
+    end
+
+    it 'sem tempo para escrever, nem pergunta ao agente', :aggregate_failures do
+      stub_const("#{described_class}::TEMPO_TOTAL", described_class::ESCRITA_MINIMA)
+      allow(escrita).to receive(:textos)
+
+      expect(previa.call[:recebe]).to eq(id: '3', author: 'pessoa.3', text: 'Me passa a receita?', network: 'instagram')
+      expect(escrita).not_to have_received(:textos)
+    end
+
     it 'o agente não saberia: o exemplo diz que fica com o dono' do
       allow(escrita).to receive(:textos).and_return(dono: 'no_knowledge')
 

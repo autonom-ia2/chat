@@ -253,7 +253,7 @@ dela, entra uma pergunta fechada, só para esse caso: **esta pessoa aceitou o co
   urgência: na dúvida da primeira leitura ou da segunda, com a segunda sem resposta em todas as tentativas e quando o privado não pôde sair.
   Fora: a resposta que já esperava a vez no limite por hora da Meta e, na vez, não pôde sair.
 - **Na tela,** a prévia para de ler comentários depois de 6 s, e a leitura que já começou tem de acabar até os 13 s, porque roda na requisição, de
-  15 s. A que não acaba não leva junto os exemplos já achados.
+  15 s. A que não acaba não leva junto os exemplos já achados. A escrita da resposta acaba até os 14 s e não começa com menos de 3 s.
 - **Custo:** nesta última rodada, 153 dos 552 comentários em post com convite teriam uma segunda pergunta.
 
 ### Régua, escrita antes de rodar
@@ -269,9 +269,9 @@ dela, entra uma pergunta fechada, só para esse caso: **esta pessoa aceitou o co
 - "quero ver tudo!" em post sem convite sai da régua e fica só medido: o pedido à IA é o da main.
 - Teto de US$ 2,00 no total. Reprovou, para.
 
-### Resultado: a rodada 1 reprovou, e a prova parou
+### Resultado: a rodada 1 reprovou
 
-Head `5e28b28b22`, 853 comentários, 1.129 perguntas, nenhuma falha de rede, US$ 0,0957. As rodadas 2 e 3 e a dos 73 não rodaram.
+Head `5e28b28b22`, 853 comentários, 1.129 perguntas, nenhuma falha de rede, US$ 0,0957.
 
 | 490 pedidos em post com convite | Modos com privado (350) | Só no comentário (140) | Total |
 |---|---|---|---|
@@ -291,6 +291,35 @@ Head `5e28b28b22`, 853 comentários, 1.129 perguntas, nenhuma falha de rede, US$
   cuidado só responder no comentário, 1 em dúvida e 6 se perderam.
 - "quero ver tudo!" em post sem convite (só medido): 1 no privado e 3 no comentário, em 7.
 
-**Depois da rodada, o código mudou:** o prazo da prévia (`previa.rb`), que passa pelo `Classificador` como um valor (`prazo`), e as telas. No motor,
-o prazo e o texto das perguntas são os mesmos, conferidos contra a main nas 96 combinações sem convite. Se a prova recomeçar, começa do zero no head
-novo.
+### Rodadas 2, 3 e os 73: medição, não nova chance de passar
+
+Pela régua, a prova está reprovada. Estas rodadas servem para dar o tamanho do que falta. Rodaram ao mesmo tempo, cada uma com banco e índice de
+Redis próprios, numa worktree parada no mesmo `5e28b28b22` da rodada 1: o código medido é idêntico. Nenhuma falha de rede ou de prazo, então
+as três valem. Gasto total da Issue: US$ 0,6416 de US$ 2,00.
+
+| 1.470 pedidos em 3 rodadas | Rodada 1 | Rodada 2 | Rodada 3 | Total |
+|---|---|---|---|---|
+| Saíram no privado | 328 | 330 | 327 | 985 |
+| Ficaram com o dono | 156 | 154 | 158 | 468 |
+| Sem resposta e sem dono | 6 | 6 | 5 | **17** (1,2%) |
+| Lidos como reclamação (já contados com o dono) | 2 | 2 | 1 | 5 |
+
+| Perdidos, por frase | Vezes | De |
+|---|---|---|
+| "eu tbm" | 10 | 21 |
+| "manda esse material pra sua seguidora número 1 😂" | 6 | 21 |
+| "eu também!" | 1 | 21 |
+
+- As outras frases não se perderam em nenhuma das três. "cadê a minha? 😂" virou reclamação 5 vezes em 21: fica com o dono, com o motivo errado.
+- Nos 120 pedidos dos quatro modos que a tela grava: 2, 1 e 0 erros. Antes do conserto, 35.
+- **Lado oposto, 963 comentários que não são pedido:** nenhum privado. 85 ficaram com o dono: 42 reclamações, 42 sobre o assunto dele e 1 comentário
+  de post que não era pedido.
+- **Os 73 (`classificador_eval_spec`):** 73 certos, com os 23 obrigatórios, nenhum privado em reclamação. US$ 0,0052.
+- "quero ver tudo!" em post sem convite (só medido): 3 no privado em 21.
+
+**O "para quem" que a tela já preenche** é "Quem quiser o que foi oferecido". Com ele, 20 pedidos que só a segunda leitura viu ficaram com o dono nas
+três rodadas; com o critério escrito pelo dono, 23. Mudar isso, se for o caso, é outro PR.
+
+**Entre o commit medido e o final,** o que a prova executa mudou só na forma: o `Classificador` recebe o prazo como argumento (`prazo`), com o mesmo
+valor de antes no motor, e um comentário de `convite_da_legenda.rb`. O texto das perguntas é o mesmo, conferido contra a main nas 96 combinações
+sem convite. O resto é da prévia (`previa.rb`), que a prova não executa, e das telas.

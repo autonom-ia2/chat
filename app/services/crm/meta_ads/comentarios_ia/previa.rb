@@ -29,11 +29,14 @@
 #   não lê comentário a mais para achá-lo.
 # - Roda na requisição, e o rack-timeout corta em 15 s: passado TEMPO_DE_BUSCA, para de ler comentários e mostra os exemplos que achou. A
 #   leitura que já começou tem de acabar até TEMPO_DAS_LEITURAS (`prazo`); a que não acaba não leva junto os exemplos já achados.
+#   A escrita acaba até TEMPO_TOTAL e nem começa com menos de ESCRITA_MINIMA: sem ela, o exemplo vai com a mensagem do dono.
 class Crm::MetaAds::ComentariosIa::Previa
   LIMITE = 10
   # Segundos, desde o começo.
   TEMPO_DE_BUSCA = 6
   TEMPO_DAS_LEITURAS = 13
+  TEMPO_TOTAL = 14
+  ESCRITA_MINIMA = 3
   RECEBE = %w[private price].freeze
   NAO_SE_APLICA = %w[no_reply].freeze
   AMOSTRA = { sample: true }.freeze
@@ -122,7 +125,7 @@ class Crm::MetaAds::ComentariosIa::Previa
   # #3306: a pergunta que o agente sabe responder no próprio comentário, com a resposta. Esgotadas as tentativas, nil.
   def anotar_publico(achados, linha)
     @escritas_do_publico = @escritas_do_publico.to_i + 1
-    resposta = escrita(linha).textos(PUBLICO, comentario: linha[:text])[:publico]
+    resposta = escrever(PUBLICO, linha)[:publico]
     return achados[:publico] = exemplo(linha).merge(answer: resposta) if resposta
 
     achados[:publico] = nil if @escritas_do_publico >= ESCRITAS_DO_PUBLICO
@@ -132,11 +135,21 @@ class Crm::MetaAds::ComentariosIa::Previa
   def com_a_escrita(exemplo, linha, decisao)
     return exemplo unless escreve?
 
-    textos = escrita(linha).textos(decisao, comentario: linha[:text])
+    textos = escrever(decisao, linha)
     return exemplo.merge(kept_for_owner: true) if textos.key?(:dono)
     return exemplo if textos.empty?
 
     exemplo.merge(written: { dm: privado_que_sai(textos[:privado], linha), comment: textos[:publico] })
+  end
+
+  # Os textos da Escrita, ou {} quando não cabem na requisição.
+  def escrever(decisao, linha)
+    resta = TEMPO_TOTAL - (agora - @comecou)
+    return {} if resta < ESCRITA_MINIMA
+
+    Timeout.timeout(resta) { escrita(linha).textos(decisao, comentario: linha[:text]) }
+  rescue Timeout::Error
+    {}
   end
 
   # A mesma escolha do motor (Mensagem): o escrito que não cabe com o convite e os botões dá lugar à mensagem do dono. Em só
