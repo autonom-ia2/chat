@@ -4,36 +4,50 @@ class Crm::MetaAds::ComentariosIa::EsperaDoLimiteJob < ApplicationJob
   queue_as :low
 
   def perform(inbox_id, comment_id)
-    espera = Crm::MetaAds::ComentariosIa::EsperaDoLimite
-    lugar = espera.lugar(inbox_id, comment_id)
-    resolver(espera, lugar, inbox_id, comment_id) if lugar
-  rescue StandardError => e
-    # Um defeito num comentário não prende os de trás: ele fica para depois, até os 7 dias.
-    espera.adiar!(inbox_id, comment_id)
-    ChatwootExceptionTracker.new(e, account: Account.find_by(id: lugar&.comentario&.account_id)).capture_exception
-  ensure
-    espera.terminou!(inbox_id, comment_id)
-    espera.chamar(inbox_id)
+    @espera = Crm::MetaAds::ComentariosIa::EsperaDoLimite
+    @inbox_id = inbox_id
+    @comment_id = comment_id
+    # Outro job já está com este comentário: é ele que chama o próximo.
+    return unless @espera.comecar!(inbox_id, comment_id)
+
+    begin
+      na_vez
+    ensure
+      @espera.terminou!(inbox_id, comment_id)
+      @espera.chamar(inbox_id)
+    end
   end
 
   private
 
-  def resolver(espera, lugar, inbox_id, comment_id)
-    desfecho = Crm::MetaAds::ComentariosIa::CuidarDaEspera.new(lugar).call
-    return if desfecho == :limite
-    return espera.adiar!(inbox_id, comment_id) if desfecho == :depois
-
-    espera.abriu!(inbox_id) if desfecho == :mandou
-    sair_da_fila(espera, lugar, inbox_id, comment_id)
+  def na_vez
+    lugar = @espera.lugar(@inbox_id, @comment_id)
+    resolver(lugar) if lugar
+  rescue StandardError => e
+    # Um defeito num comentário não prende os de trás: ele fica para depois, até os 7 dias.
+    @espera.adiar!(@inbox_id, @comment_id)
+    ChatwootExceptionTracker.new(e, account: Account.find_by(id: lugar&.comentario&.account_id)).capture_exception
   end
 
-  def sair_da_fila(espera, lugar, inbox_id, comment_id)
+  def resolver(lugar)
+    desfecho = Crm::MetaAds::ComentariosIa::CuidarDaEspera.new(lugar).call
+    case desfecho
+    when :limite then @espera.devolver!(@inbox_id, @comment_id, lugar)
+    when :depois then @espera.adiar!(@inbox_id, @comment_id)
+    when :parado then @espera.parar!(@inbox_id, @comment_id, lugar)
+    else
+      @espera.abriu!(@inbox_id) if desfecho == :mandou
+      sair_da_fila(lugar)
+    end
+  end
+
+  def sair_da_fila(lugar)
     registro = Crm::MetaAds::ComentariosIa::Registro
     registro.soltar!(lugar.comentario, registro::NA_FILA)
-    espera.sair!(inbox_id, comment_id)
+    @espera.sair!(@inbox_id, @comment_id)
     return unless lugar.de_novo
 
     registro.tentou_pelo_dono!(Crm::MetaAds::ComentariosIa::Cuidar.registrado(lugar.comentario))
-    espera.pedido_andou!(lugar.care_id)
+    @espera.pedido_andou!(lugar.care_id)
   end
 end

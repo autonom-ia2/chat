@@ -12,6 +12,6 @@ class Crm::MetaAds::ComentariosIa::CuidarNaOrdem < Crm::MetaAds::ComentariosIa::
   end
 
   def gente_na_frente?
-    Crm::MetaAds::ComentariosIa::EsperaDoLimite.tem_gente?(@comentario.inbox_id)
+    Crm::MetaAds::ComentariosIa::EsperaDoLimite.gente_na_vez?(@comentario.inbox_id)
   end
 end

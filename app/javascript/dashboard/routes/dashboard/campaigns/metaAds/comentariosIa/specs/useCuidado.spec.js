@@ -843,15 +843,49 @@ describe('useCuidado: "Tentar de novo" para todos (#4010)', () => {
     expect(ComentariosIaAPI.getCuidado).toHaveBeenCalledTimes(depressa + 1);
   });
 
-  it('quem só espera a vez no limite não faz a tela reler: cada leitura vai à Meta', async () => {
-    ComentariosIaAPI.getCuidado.mockResolvedValue({
-      data: painel(fila({ waiting: 38, hours: 2 })),
-    });
+  it('com gente só esperando a vez, o número anda devagar; pausado, não', async () => {
+    const esperando = fila({ waiting: 38, hours: 2 });
+    ComentariosIaAPI.getCuidado.mockResolvedValue({ data: painel(esperando) });
     abrir();
     await flushPromises();
-    await vi.advanceTimersByTimeAsync(ESPERA_DA_FILA.devagar * 5);
-
+    await vi.advanceTimersByTimeAsync(ESPERA_DA_FILA.cada);
     expect(ComentariosIaAPI.getCuidado).toHaveBeenCalledTimes(1);
+
+    ComentariosIaAPI.getCuidado.mockResolvedValue({
+      data: painel({ ...esperando, care: 'paused' }),
+    });
+    await vi.advanceTimersByTimeAsync(ESPERA_DA_FILA.devagar * 5);
+    expect(ComentariosIaAPI.getCuidado).toHaveBeenCalledTimes(2);
+  });
+
+  it('a tela fecha com uma leitura em andamento: nenhuma outra é armada', async () => {
+    const [leitura, responder] = pendente();
+    ComentariosIaAPI.getCuidado
+      .mockResolvedValueOnce({ data: painel(fila({ retrying: ['1'] })) })
+      .mockReturnValueOnce(leitura);
+    abrir();
+    await flushPromises();
+    await vi.advanceTimersByTimeAsync(ESPERA_DA_FILA.cada);
+
+    escopos.splice(0).forEach(escopo => escopo.stop());
+    responder({ data: painel(fila({ retrying: ['1'] })) });
+    await vi.advanceTimersByTimeAsync(ESPERA_DA_FILA.devagar * 3);
+    expect(ComentariosIaAPI.getCuidado).toHaveBeenCalledTimes(2);
+  });
+
+  it('a conexão venceu: lê o Painel, que traz o caminho para conectar, sem erro no botão', async () => {
+    ComentariosIaAPI.getCuidado
+      .mockResolvedValueOnce({ data: painel(fila()) })
+      .mockResolvedValue({ data: painel({ status: 'needs_login' }) });
+    ComentariosIaAPI.mandarDeNovo.mockRejectedValue(
+      falha(422, { error: 'needs_login' })
+    );
+    const cuidado = abrir();
+    await flushPromises();
+    await cuidado.mandarDeNovo();
+
+    expect(cuidado.deNovo.value.erro).toBeNull();
+    expect(cuidado.painel.value.status).toBe('needs_login');
   });
 
   it('o pedido falha: o código que a tela explica, e o botão volta', async () => {

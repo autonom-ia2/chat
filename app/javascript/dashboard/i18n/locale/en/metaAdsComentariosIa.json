@@ -165,7 +165,7 @@
         "kept": "I didn't know the answer, or it's a topic you kept. Reply in the comment.",
         "skipped_comment": "It wasn't a question. I left it as is.",
         "older_comment": "Older than 7 days: I no longer reply. Reply in the comment if you want.",
-        "expired": "Meta only allows private messages up to 7 days later, and this person's turn did not come in time. Answer in the comment."
+        "expired": "Many people commented, and the 7 days Meta allows for private messages ended before this person's turn. Answer in the comment."
       },
       "KIND_PRIVADO": {
         "skipped": "It didn’t look like a request, so I didn’t send.",
@@ -255,9 +255,16 @@
       },
       "QUEUE": {
         "LEFT": "{count} person to go. | {count} people to go.",
-        "HOURS": "I will finish in about {count} hour. | I will finish in about {count} hours.",
+        "HOURS": "I will finish within {count} hour. | I will finish in about {count} hours.",
         "HINT": "{rede} limits messages per hour. I keep going on my own.",
+        "PAUSED": "{count} person is in line. | {count} people are in line.",
+        "PAUSED_HINT": "Turn me back on and I will pick up where I stopped.",
         "WHO": {
+          "instagram": "Instagram",
+          "facebook": "Facebook",
+          "both": "Meta"
+        },
+        "WHO_MIDDLE": {
           "instagram": "Instagram",
           "facebook": "Facebook",
           "both": "Meta"
@@ -268,11 +275,15 @@
         "TEXT": "{rede} did not accept it right away. Tap “Try again” and I will send it once more.",
         "BUTTON": "Try again",
         "SEE": "See the person | See all {count} people",
+        "MORE": "See {count} more person | See {count} more people",
         "CLOSE": "Close",
         "GOING": "Sending again to {count} person | Sending again to {count} people",
         "GOING_HINT": "You can leave this screen. I will let you know here when it is done.",
-        "DONE_BUTTON": "Done. I sent the button to {count} person. | Done. I sent the button to {count} people.",
-        "DONE": "Done. {count} person got it. | Done. {count} people got it."
+        "DONE": "Done. {frase}",
+        "SENT_BUTTON": "I sent the button to {count} person. | I sent the button to {count} people.",
+        "SENT": "{count} person got it. | {count} people got it.",
+        "MISSED": "{count} did not: see “Waiting for you”. | {count} did not: see “Waiting for you”.",
+        "NONE": "I tried again and {rede} did not accept it. {count} person still did not get it. | I tried again and {rede} did not accept it. {count} people still did not get it."
       }
     },
     "DONO": {

@@ -105,7 +105,8 @@ class Crm::MetaAds::ComentariosIa::Painel # rubocop:disable Metrics/ClassLength 
     return cuidado_payload.merge(status: lido[:status], unanswered: 0, older: 0, to_see: [], hidden: []) unless lido[:status] == 'ready'
 
     # #2522: no anúncio nas duas redes, a lista pode ser só a da rede que leu: a tela avisa qual faltou.
-    cuidado_payload.merge(lista(lido), network_status: lido[:status_das_redes])
+    lista = lista(lido)
+    cuidado_payload.merge(lista, queue: na_fila(lista[:to_see]), network_status: lido[:status_das_redes])
   end
 
   # escrita (#2458): { temas:, assunto_proibido:, tom: } do passo 2, só os que vieram: o que não veio fica como estava.
@@ -158,11 +159,11 @@ class Crm::MetaAds::ComentariosIa::Painel # rubocop:disable Metrics/ClassLength 
     lido = @fonte.ler
     raise Error, lido[:status] unless lido[:status] == 'ready'
 
-    linhas = lido[:linhas].select { |linha| recusadas(lido).include?(linha[:id].to_s) }
+    linhas = lido[:linhas].select { |linha| recusadas(lido).include?(linha[:id].to_s) }.sort_by { |linha| linha[:momento] }
     raise Error, 'comment_not_found' if linhas.empty?
 
     espera = Crm::MetaAds::ComentariosIa::EsperaDoLimite
-    espera.guardar_pedido!(cuidado, linhas.pluck(:id), novo: fila[:retrying].empty?)
+    espera.guardar_pedido!(cuidado, linhas.pluck(:id))
     linhas.each { |linha| espera.entrar!(comentario_na_fila(linha), care: cuidado, decisao: 'private', de_novo: true) }
     linhas.size
   end
@@ -245,7 +246,7 @@ class Crm::MetaAds::ComentariosIa::Painel # rubocop:disable Metrics/ClassLength 
       message: escrito.message.to_s, para_quem: escrito.para_quem.to_s, phrases: Array(escrito.phrases),
       read_old: escrito.read_old_at.present?, results: resultados.merge(skipped: 0),
       # #2487: o id do cuidado gravado (nil antes de ligar), para anexar o material só deste post ou anúncio.
-      care_id: cuidado&.id, queue: fila
+      care_id: cuidado&.id, queue: na_fila([])
     }.merge(Crm::MetaAds::ComentariosIa::Escrita.no_painel(@account, escrito))
       .merge(escolhas(escrito))
   end
@@ -347,17 +348,17 @@ class Crm::MetaAds::ComentariosIa::Painel # rubocop:disable Metrics/ClassLength 
     kind && explicado(kind, linha)
   end
 
-  # #4010: quem espera a vez não está com o dono, a não ser que o cuidado esteja pausado ou que os 7 dias tenham passado.
+  # #4010: quem espera a vez não está com o dono, mesmo com o cuidado pausado (a fila continua quando ele volta), a não ser que os 7
+  # dias tenham passado.
   def motivo_na_fila(linha)
-    return 'expired' unless recente?(linha)
-
-    'paused' if cuidado&.status != 'on'
+    'expired' unless recente?(linha)
   end
 
-  def fila
-    return Crm::MetaAds::ComentariosIa::EsperaDoLimite::NINGUEM unless cuidado&.status == 'on'
-
-    @fila ||= Crm::MetaAds::ComentariosIa::EsperaDoLimite.do_cuidado(cuidado, @fonte.redes.values.pluck(:inbox_id).uniq)
+  # `missed`: dos que o dono pediu para tentar de novo, quantos continuam com ele.
+  def na_fila(to_see)
+    espera = Crm::MetaAds::ComentariosIa::EsperaDoLimite
+    fila = cuidado ? espera.do_cuidado(cuidado, @fonte.redes.values.pluck(:inbox_id).uniq) : espera::NINGUEM
+    fila.except(:asked).merge(missed: (fila[:asked] & to_see.pluck(:id)).size)
   end
 
   def privado_do_dono

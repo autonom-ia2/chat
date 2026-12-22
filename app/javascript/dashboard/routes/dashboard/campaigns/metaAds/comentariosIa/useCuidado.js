@@ -82,6 +82,8 @@ export const falhaDoPrivado = error => {
     ? resposta.data.error
     : 'outro';
 };
+// A conexão venceu ou perdeu a permissão: o Painel, lido de novo, traz o aviso que leva a conectar.
+const DA_CONEXAO = ['needs_login', 'needs_permission', 'not_connected'];
 // O comentário não está mais para o dono (respondido, apagado, privado já saiu): se ele sumiu da lista, o aviso fixo do topo diz;
 // se continua, o cartão explica. Os outros códigos não dependem de o comentário ter saído.
 const DO_COMENTARIO = [
@@ -98,7 +100,7 @@ const DO_COMENTARIO = [
 export const ESPERA_DO_PRIVADO = { cada: 4000, ate: 100000 };
 
 // #4010: o "Tentar de novo" para todos pode levar segundos ou, com o limite por hora da Meta, horas. A tela lê o Painel de novo
-// depressa no começo e devagar depois: cada leitura vai à Meta.
+// depressa no começo e devagar depois; com gente só esperando a vez, sempre devagar: cada leitura vai à Meta.
 export const ESPERA_DA_FILA = { cada: 10000, depressa: 12, devagar: 60000 };
 
 // O mesmo alvo, comparado pelo que ele é (kind, id, perfil), não pela referência do objeto.
@@ -386,18 +388,21 @@ export function useCuidado(alvo) {
   const deNovo = ref({ indo: false, erro: null });
   let relogioDaFila = null;
   let leiturasDaFila = 0;
+  let fechada = false;
   const pararDeOlharAFila = () => {
     clearTimeout(relogioDaFila);
     relogioDaFila = null;
   };
   const olharAFila = () => {
     pararDeOlharAFila();
-    if (!naFilaDoLimite().length) {
-      leiturasDaFila = 0;
-      return;
-    }
+    const mandando = naFilaDoLimite().length > 0;
+    const esperando =
+      painel.value?.care === 'on' && painel.value?.queue?.waiting > 0;
+    if (!mandando) leiturasDaFila = 0;
+    // A leitura em andamento quando a tela fechou não arma outra.
+    if (fechada || !(mandando || esperando)) return;
     const espera =
-      leiturasDaFila < ESPERA_DA_FILA.depressa
+      mandando && leiturasDaFila < ESPERA_DA_FILA.depressa
         ? ESPERA_DA_FILA.cada
         : ESPERA_DA_FILA.devagar;
     relogioDaFila = setTimeout(async () => {
@@ -419,7 +424,8 @@ export function useCuidado(alvo) {
     }
     if (deQuem !== chaveDo(target())) return false;
     // Outra pessoa já pediu, ou ninguém mais espera: a lista lida agora diz o que há.
-    if (erroDoPedido === 'comment_not_found') erroDoPedido = null;
+    if (['comment_not_found', ...DA_CONEXAO].includes(erroDoPedido))
+      erroDoPedido = null;
     if (!erroDoPedido) await lerSemErro();
     if (deQuem !== chaveDo(target())) return false;
     deNovo.value = { indo: false, erro: erroDoPedido };
@@ -439,6 +445,7 @@ export function useCuidado(alvo) {
   );
   if (getCurrentScope())
     onScopeDispose(() => {
+      fechada = true;
       parar();
       pararDeOlharAFila();
     });

@@ -48,7 +48,14 @@ const montar = (data = {}, props = {}, locale = 'pt_BR') =>
     },
   });
 const fila = (extra = {}) => ({
-  queue: { waiting: 0, retrying: [], hours: 0, retried: 0, ...extra },
+  queue: {
+    waiting: 0,
+    retrying: [],
+    hours: 0,
+    retried: 0,
+    missed: 0,
+    ...extra,
+  },
 });
 const aviso = (wrapper, qual) =>
   wrapper.find(`[data-ia-queue-notice="${qual}"]`);
@@ -61,7 +68,7 @@ describe('CuidarLigado: o limite por hora da Meta (#4010)', () => {
 
   it.each([
     ['pt_BR', 38, 2, 'Faltam 38 pessoas. Termino em cerca de 2 horas.'],
-    ['pt_BR', 1, 1, 'Falta 1 pessoa. Termino em cerca de 1 hora.'],
+    ['pt_BR', 1, 1, 'Falta 1 pessoa. Termino em até 1 hora.'],
     ['en', 38, 2, '38 people to go. I will finish in about 2 hours.'],
   ])('%s: %s esperam a vez, %s h', (locale, waiting, hours, texto) => {
     const wrapper = montar(fila({ waiting, hours }), {}, locale);
@@ -78,14 +85,23 @@ describe('CuidarLigado: o limite por hora da Meta (#4010)', () => {
     );
   });
 
-  it('pausado ou sem conseguir ler os comentários: não promete que continua sozinho', () => {
-    const esperando = fila({ waiting: 38, hours: 2 });
-    expect(
-      aviso(montar({ ...esperando, care: 'paused' }), 'waiting').exists()
-    ).toBe(false);
-    expect(
-      aviso(montar(esperando, { semLeitura: true }), 'waiting').exists()
-    ).toBe(false);
+  it('pausado: diz quantas estão na fila e o que acontece ao voltar, sem prometer hora', () => {
+    const wrapper = montar({
+      ...fila({ waiting: 38, hours: 2, retrying: ['1', '2'] }),
+      care: 'paused',
+    });
+    expect(aviso(wrapper, 'paused').text()).toContain(
+      '40 pessoas estão na fila.'
+    );
+    expect(aviso(wrapper, 'paused').text()).toContain('Volte a cuidar');
+    expect(aviso(wrapper, 'waiting').exists()).toBe(false);
+  });
+
+  it('sem conseguir ler os comentários: o aviso do alto é o único caminho', () => {
+    const wrapper = montar(fila({ waiting: 38, hours: 2 }), {
+      semLeitura: true,
+    });
+    expect(aviso(wrapper, 'waiting').exists()).toBe(false);
   });
 
   it('várias recusadas: "Esperando você" no alto, um botão para todas e a lista recolhida', async () => {
@@ -134,22 +150,53 @@ describe('CuidarLigado: o limite por hora da Meta (#4010)', () => {
     ).toBe(false);
   });
 
+  it('lista longa: os cinco primeiros, e um botão para o resto', async () => {
+    const wrapper = montar({
+      to_see: [...Array(9)].map((_, i) => ({
+        ...recusado(`${i}`),
+        can_retry: false,
+      })),
+    });
+    const linhas = () => wrapper.findAll('[data-ia-to-see-row]').length;
+    expect(linhas()).toBe(5);
+    expect(wrapper.find('[data-ia-more]').text()).toBe('Ver mais 4 pessoas');
+
+    await wrapper.find('[data-ia-more]').trigger('click');
+    expect(linhas()).toBe(9);
+    expect(wrapper.find('[data-ia-more]').exists()).toBe(false);
+  });
+
   it('mandando de novo: diz para quantas, sem o resultado de antes', () => {
     const wrapper = montar(fila({ retrying: ['1', '2'], retried: 5 }));
     expect(aviso(wrapper, 'retrying').text()).toContain(
       'Mandando de novo para 2 pessoas'
     );
-    expect(aviso(wrapper, 'retried').exists()).toBe(false);
+    expect(aviso(wrapper, 'result').exists()).toBe(false);
   });
 
   it.each([
-    ['direct', 38, 'Pronto. 38 pessoas receberam.'],
-    ['direct', 1, 'Pronto. 1 pessoa recebeu.'],
-    [SO_SEGUIDOR, 38, 'Pronto. Mandei o botão para 38 pessoas.'],
-  ])('terminou (%s, %s): %s', (delivery, retried, texto) => {
-    const wrapper = montar({ ...fila({ retried }), delivery });
-    expect(aviso(wrapper, 'retried').text()).toBe(texto);
-  });
+    ['direct', 38, 0, 'Pronto. 38 pessoas receberam.'],
+    ['direct', 1, 0, 'Pronto. 1 pessoa recebeu.'],
+    [SO_SEGUIDOR, 38, 0, 'Pronto. Mandei o botão para 38 pessoas.'],
+    [
+      SO_SEGUIDOR,
+      36,
+      2,
+      'Mandei o botão para 36 pessoas. Faltaram 2: veja em “Esperando você”.',
+    ],
+    [
+      'direct',
+      0,
+      38,
+      'Tentei de novo e o Instagram não aceitou. 38 pessoas continuam sem receber.',
+    ],
+  ])(
+    'terminou (%s, %s sim, %s não): %s',
+    (delivery, retried, missed, texto) => {
+      const wrapper = montar({ ...fila({ retried, missed }), delivery });
+      expect(aviso(wrapper, 'result').text()).toBe(texto);
+    }
+  );
 
   it('o pedido falhou: o motivo aparece junto do botão, com o foco', async () => {
     const wrapper = mount(
@@ -196,6 +243,6 @@ describe('CuidarLigado: o limite por hora da Meta (#4010)', () => {
         },
       ],
     });
-    expect(wrapper.text()).toContain('a vez desta pessoa não chegou a tempo');
+    expect(wrapper.text()).toContain('passaram antes da vez desta pessoa');
   });
 });

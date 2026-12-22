@@ -393,6 +393,11 @@ const focarAviso = async () => {
   await nextTick();
   aviso.value?.focar();
 };
+// #4010: "Tentar de novo" para todos. A conexão que venceu tem o caminho no aviso do alto.
+const tentarTodos = async () => {
+  await mandarDeNovo();
+  if (bloqueado.value) focarAviso();
+};
 const avisouAVolta = ref(false);
 watch(estadoDoAviso, estado => {
   if (!estado || !conexaoDaVolta.value || avisouAVolta.value) return;
@@ -606,7 +611,7 @@ const textoDosAntigos = computed(() =>
         @reply="emit('reply')"
         @read-old="oldDialog?.open()"
         @send-private="pedirPrivado"
-        @retry-all="mandarDeNovo"
+        @retry-all="tentarTodos"
         @connect="conectar"
         @ver-aviso="focarAviso"
         @inbox="openInbox"

@@ -17,7 +17,7 @@
 # E o pedido sempre deixa um desfecho visível (Registro::TENTOU_O_DONO, mais o que o envio gravar): sem isso o botão voltaria
 # sem dizer nada.
 class Crm::MetaAds::ComentariosIa::CuidarPeloDono < Crm::MetaAds::ComentariosIa::Cuidar
-  include Crm::MetaAds::ComentariosIa::TrocaOMotivo
+  include Crm::MetaAds::ComentariosIa::PedidoDoDono
 
   # `care_id`: o cuidado da tela em que o dono tocou. O motor acha o cuidado pelo post; num post impulsionado pode haver o do
   # post e o do anúncio, e a mensagem que sai é a do cuidado que o dono estava vendo.
@@ -93,6 +93,9 @@ class Crm::MetaAds::ComentariosIa::CuidarPeloDono < Crm::MetaAds::ComentariosIa:
     return trocar_o_motivo { ja_tem_privado } if reserva.nil?
 
     @pessoa_nossa = reserva == :nova
+    # Quem já espera o limite por hora da Meta vem antes (#4010).
+    return esperar('private') if Crm::MetaAds::ComentariosIa::EsperaDoLimite.gente_na_vez?(@comentario.inbox_id)
+
     enviar(textos_do_dono)
   end
 
@@ -111,21 +114,6 @@ class Crm::MetaAds::ComentariosIa::CuidarPeloDono < Crm::MetaAds::ComentariosIa:
     responder('private', textos[:publico])
   end
 
-  # Com a escrita ligada, a IA escreve a mensagem e a frase deste comentário, como no motor. Se ela não souber o que dizer ou
-  # estiver fora do ar, o dono já decidiu: vai o que ele escreveu no cuidado, e o motivo vai ao log, só com ids.
-  def textos_do_dono
-    return {} unless Crm::MetaAds::ComentariosIa::Escrita.ligada?(inbox.account)
-
-    textos = textos_escritos('private')
-    return textos unless textos.key?(:dono)
-
-    Rails.logger.info("[comentarios_ia] privado do dono: o agente não soube escrever, vai o texto do dono #{ids}")
-    {}
-  rescue Crm::MetaAds::ComentariosIa::Classificador::Erro => e
-    Rails.logger.warn("[comentarios_ia] privado do dono: o agente não escreveu (#{e.class.name}), vai o texto do dono #{ids}")
-    {}
-  end
-
   # Outro envio saindo ou já feito: não é falha, e nada é trocado. A recusa solta a pessoa (se foi este pedido que a reservou)
   # para o próximo comentário dela.
   def nao_saiu_do_dono(envio)
@@ -137,9 +125,9 @@ class Crm::MetaAds::ComentariosIa::CuidarPeloDono < Crm::MetaAds::ComentariosIa:
     trocar_o_motivo { para_voce('private_reply_failed', recusa: { codigo: envio.codigo, subcodigo: envio.subcodigo }) }
   end
 
-  # O limite de mensagens por hora da Meta (#4010): o pedido do dono fica na fila da caixa e sai na vez dele.
+  # O limite de mensagens por hora da Meta (#4010): o pedido do dono fica na fila da caixa e sai na vez dele. O motivo de antes só sai
+  # na vez, com a conversa que ele abriu.
   def esperar(decisao)
-    @registro.soltar_com_o_dono!(registrado)
     espera = Crm::MetaAds::ComentariosIa::EsperaDoLimite
     espera.guardar_pedido!(care, [@comentario.comment_id])
     espera.entrar!(@comentario, care: care, decisao: decisao, de_novo: true)

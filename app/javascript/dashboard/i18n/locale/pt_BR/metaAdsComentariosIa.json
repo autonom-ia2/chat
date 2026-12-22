@@ -165,7 +165,7 @@
         "kept": "Não soube responder, ou é um assunto seu. Responda no comentário.",
         "skipped_comment": "Não era pergunta. Deixei como está.",
         "older_comment": "Mais de 7 dias: não respondo mais. Responda no comentário, se quiser.",
-        "expired": "A Meta só deixa mandar no privado até 7 dias depois, e a vez desta pessoa não chegou a tempo. Responda no comentário."
+        "expired": "Muita gente comentou, e os 7 dias que a Meta dá para mandar no privado passaram antes da vez desta pessoa. Responda no comentário."
       },
       "KIND_PRIVADO": {
         "skipped": "Não parecia um pedido, então não mandei.",
@@ -255,12 +255,19 @@
       },
       "QUEUE": {
         "LEFT": "Falta {count} pessoa. | Faltam {count} pessoas.",
-        "HOURS": "Termino em cerca de {count} hora. | Termino em cerca de {count} horas.",
+        "HOURS": "Termino em até {count} hora. | Termino em cerca de {count} horas.",
         "HINT": "{rede} limita as mensagens por hora. Eu continuo sozinho.",
+        "PAUSED": "{count} pessoa está na fila. | {count} pessoas estão na fila.",
+        "PAUSED_HINT": "Volte a cuidar e eu continuo de onde parei.",
         "WHO": {
           "instagram": "O Instagram",
           "facebook": "O Facebook",
           "both": "A Meta"
+        },
+        "WHO_MIDDLE": {
+          "instagram": "o Instagram",
+          "facebook": "o Facebook",
+          "both": "a Meta"
         }
       },
       "RETRY_ALL": {
@@ -268,11 +275,15 @@
         "TEXT": "{rede} não aceitou na hora. Toque em “Tentar de novo” e eu mando outra vez.",
         "BUTTON": "Tentar de novo",
         "SEE": "Ver a pessoa | Ver as {count} pessoas",
+        "MORE": "Ver mais {count} pessoa | Ver mais {count} pessoas",
         "CLOSE": "Fechar",
         "GOING": "Mandando de novo para {count} pessoa | Mandando de novo para {count} pessoas",
         "GOING_HINT": "Pode sair desta tela. Aviso aqui quando terminar.",
-        "DONE_BUTTON": "Pronto. Mandei o botão para {count} pessoa. | Pronto. Mandei o botão para {count} pessoas.",
-        "DONE": "Pronto. {count} pessoa recebeu. | Pronto. {count} pessoas receberam."
+        "DONE": "Pronto. {frase}",
+        "SENT_BUTTON": "Mandei o botão para {count} pessoa. | Mandei o botão para {count} pessoas.",
+        "SENT": "{count} pessoa recebeu. | {count} pessoas receberam.",
+        "MISSED": "Faltou {count}: veja em “Esperando você”. | Faltaram {count}: veja em “Esperando você”.",
+        "NONE": "Tentei de novo e {rede} não aceitou. {count} pessoa continua sem receber. | Tentei de novo e {rede} não aceitou. {count} pessoas continuam sem receber."
       }
     },
     "DONO": {

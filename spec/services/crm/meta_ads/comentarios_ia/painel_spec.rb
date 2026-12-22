@@ -172,7 +172,7 @@ RSpec.describe Crm::MetaAds::ComentariosIa::Painel do
       acao(id, 'private_reply_failed', quando: 1.hour.ago)
     end
 
-    it 'quem está na fila não está com o dono; pausado ou com os 7 dias vencidos, está, com o porquê', :aggregate_failures do
+    it 'quem está na fila não está com o dono, nem com o cuidado pausado; com os 7 dias vencidos, está, com o porquê', :aggregate_failures do
       %w[1 5].each do |id|
         acao(id, 'ai_seen')
         acao(id, 'private_reply_waiting')
@@ -184,10 +184,14 @@ RSpec.describe Crm::MetaAds::ComentariosIa::Painel do
 
       care.update!(status: 'paused')
       painel.cuidado.reload
-      expect(motivos.call).to include('1' => 'paused', '5' => 'expired')
+      expect(motivos.call).to include('5' => 'expired')
+      expect(motivos.call).not_to have_key('1')
     end
 
     it '"Tentar de novo" põe na fila todos os recusados que ainda não ganharam outra tentativa, e só eles', :aggregate_failures do
+      lido = fonte.ler
+      linhas = [linha('1', momento: 1.hour.ago), linha('2', momento: 3.hours.ago)] + lido[:linhas].drop(2)
+      allow(fonte).to receive(:ler).and_return(lido.merge(linhas: linhas))
       recusado('1')
       recusado('2')
       recusado('3')
@@ -195,20 +199,28 @@ RSpec.describe Crm::MetaAds::ComentariosIa::Painel do
 
       expect(painel.payload[:to_see].select { |item| item[:can_retry] }.pluck(:id)).to eq(%w[1 2])
       expect(painel.mandar_de_novo!).to eq(2)
+      # Quem comentou primeiro (a Fonte traz o mais novo antes) é chamado primeiro.
+      expect(Crm::MetaAds::ComentariosIa::EsperaDoLimiteJob).to have_received(:perform_later).with(inbox.id, '2').once
 
       novo = described_class.new(account: account, alvo: alvo, fonte: fonte, conversation_access: ve_tudo, viewer: admin).payload
       expect(novo[:queue]).to include(waiting: 0, retrying: match_array(%w[1 2]), retried: 0)
       expect(novo[:to_see].pluck(:id)).not_to include('1', '2')
     end
 
-    it 'quando o "Tentar de novo" acaba, diz quantas a Meta aceitou' do
+    it 'quando o "Tentar de novo" acaba, diz quantas a Meta aceitou e quantas continuam com o dono' do
       recusado('1')
       recusado('2')
       painel.mandar_de_novo!
-      %w[1 2].each { |id| espera.sair!(inbox.id, id) }
+      %w[1 2].each do |id|
+        espera.sair!(inbox.id, id)
+        Crm::MetaAdsCommentAction.where(comment_id: id, action: 'private_reply_waiting').delete_all
+      end
+      Crm::MetaAdsCommentAction.where(comment_id: '1', action: 'private_reply_failed').delete_all
       acao('1', 'private_reply').confirm!
+      linhas = fonte.ler[:linhas].reject { |linha| linha[:id].to_s == '1' }
+      allow(fonte).to receive(:ler).and_return(fonte.ler.merge(linhas: linhas))
 
-      expect(espera.do_cuidado(care, [inbox.id])).to include(retrying: [], retried: 1)
+      expect(painel.payload[:queue]).to include(retrying: [], retried: 1, missed: 1)
     end
 
     it 'sem ninguém para tentar de novo: comment_not_found' do

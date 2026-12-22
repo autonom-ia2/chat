@@ -346,29 +346,55 @@ const recusados = computed(() =>
 );
 const paraTodos = computed(() => recusados.value.length > 1);
 const vendoTodos = ref(false);
+// A lista longa começa curta: os primeiros, e um botão para o resto.
+const PRIMEIROS = 5;
+const vendoOResto = ref(false);
 // O cartão de quem o botão de todos resolve não repete o motivo nem o botão.
 const peloDeTodos = item => paraTodos.value && recusados.value.includes(item);
-const daLista = group =>
+const doGrupo = group =>
   group.key === 'waiting' && paraTodos.value && !vendoTodos.value
     ? group.items.filter(item => !recusados.value.includes(item))
     : group.items;
+const daLista = group =>
+  group.key === 'waiting' && !vendoOResto.value
+    ? doGrupo(group).slice(0, PRIMEIROS)
+    : doGrupo(group);
+const oResto = group => doGrupo(group).length - daLista(group).length;
 // A rede deste cuidado, para o aviso dizer quem limita ou recusou.
-const quemLimita = computed(() =>
-  t(`${KEY}.QUEUE.WHO.${props.data.network || 'instagram'}`)
+const rede = computed(() => props.data.network || 'instagram');
+const quemLimita = computed(() => t(`${KEY}.QUEUE.WHO.${rede.value}`));
+const contado = (chave, count, extra = {}) =>
+  t(chave, { count: format(count), ...extra }, count);
+const verNoPost = computed(() =>
+  t(`${KEY}.${props.noAnuncio ? 'SEE_ON_AD' : 'SEE_ON_POST'}`)
 );
-const contado = (chave, count) => t(chave, { count: format(count) }, count);
-const erroDoDeNovo = computed(() => {
-  if (!props.deNovo.erro) return '';
-  return t(`${KEY}.SEND_PRIVATE.ERRORS.${props.deNovo.erro}`, {
-    rede: quemLimita.value,
-    ver: '',
-  });
-});
-// Os avisos da fila, no alto: o "Tentar de novo" em andamento e quem espera a vez no limite por hora.
-const mandandoDeNovo = computed(() => props.data.queue?.retrying?.length || 0);
+const erroDoDeNovo = computed(() =>
+  props.deNovo.erro
+    ? t(`${KEY}.SEND_PRIVATE.ERRORS.${props.deNovo.erro}`, {
+        rede: quemLimita.value,
+        ver: verNoPost.value,
+      })
+    : ''
+);
+// Os avisos da fila, no alto: o "Tentar de novo" em andamento e quem espera a vez no limite por hora. Pausado, a fila fica parada
+// até o cuidado voltar.
+const fila = computed(() => props.data.queue || {});
+const mandandoDeNovo = computed(() => fila.value.retrying?.length || 0);
 const avisosDaFila = computed(() => {
-  if (!on.value || props.semLeitura) return [];
-  const { waiting = 0, hours = 0 } = props.data.queue || {};
+  if (props.semLeitura) return [];
+  const { waiting = 0, hours = 0 } = fila.value;
+  const parados = waiting + mandandoDeNovo.value;
+  if (!on.value)
+    return parados
+      ? [
+          {
+            key: 'paused',
+            icon: 'i-lucide-pause',
+            title: contado(`${KEY}.QUEUE.PAUSED`, parados),
+            text: t(`${KEY}.QUEUE.PAUSED_HINT`),
+          },
+        ]
+      : [];
   return [
     mandandoDeNovo.value && {
       key: 'retrying',
@@ -384,14 +410,28 @@ const avisosDaFila = computed(() => {
     },
   ].filter(Boolean);
 });
-// O resultado do último "Tentar de novo", quando ele acaba. Em "só para quem segue", o que saiu foi o botão.
-const alcancadas = computed(() => {
-  const count = Number(props.data.queue?.retried) || 0;
-  if (!count || mandandoDeNovo.value) return '';
-  return contado(
-    `${KEY}.RETRY_ALL.${soSeguidor.value ? 'DONE_BUTTON' : 'DONE'}`,
-    count
+// O resultado do último "Tentar de novo", quando ele acaba: todas, só algumas ou nenhuma. Em "só para quem segue", o que saiu foi o
+// botão.
+const resultado = computed(() => {
+  const { retried = 0, missed = 0 } = fila.value;
+  if (mandandoDeNovo.value || !(retried || missed)) return null;
+  if (!retried)
+    return {
+      ok: false,
+      texto: contado(`${KEY}.RETRY_ALL.NONE`, missed, {
+        rede: t(`${KEY}.QUEUE.WHO_MIDDLE.${rede.value}`),
+      }),
+    };
+  const frase = contado(
+    `${KEY}.RETRY_ALL.${soSeguidor.value ? 'SENT_BUTTON' : 'SENT'}`,
+    retried
   );
+  return {
+    ok: !missed,
+    texto: missed
+      ? `${frase} ${contado(`${KEY}.RETRY_ALL.MISSED`, missed)}`
+      : t(`${KEY}.RETRY_ALL.DONE`, { frase }),
+  };
 });
 // Quem tocou em "Tentar de novo" perde o botão de vista: o foco vai ao aviso que o substitui, ou ao erro, junto do botão.
 const avisoDaFila = ref(null);
@@ -433,9 +473,9 @@ const groups = computed(() => [
     ? [{ key: 'hidden', title: 'HIDDEN', items: hidden.value }]
     : []),
 ]);
-// Quando a rede recusou várias pessoas, o que espera o dono vem antes dos números.
+// O que espera o dono vem antes dos números. O resultado do "Tentar de novo" e a pausa vêm antes dele.
 const noAlto = computed(() =>
-  paraTodos.value ? groups.value.slice(0, 1) : []
+  groups.value.slice(0, groups.value[0]?.items.length ? 1 : 0)
 );
 const embaixo = computed(() => groups.value.slice(noAlto.value.length));
 const resultLine = computed(() =>
@@ -575,18 +615,22 @@ const startedText = computed(() => {
             <p class="m-0 text-base font-semibold leading-6 text-n-slate-12">
               {{ contado(`${KEY}.RETRY_ALL.TITLE`, recusados.length) }}
             </p>
-            <p class="m-0 text-sm leading-6 text-n-slate-12">
-              {{ $t(`${KEY}.RETRY_ALL.TEXT`, { rede: quemLimita }) }}
-            </p>
             <p
               v-if="erroDoDeNovo"
               ref="erroNoBotao"
               tabindex="-1"
               role="alert"
               data-ia-retry-all-error
-              class="m-0 text-sm font-medium leading-6 text-n-amber-12 focus:outline-none"
+              class="m-0 flex items-start gap-2 text-sm font-medium leading-6 text-n-amber-12 focus:outline-none"
             >
+              <span
+                class="i-lucide-circle-alert mt-1 size-4 shrink-0"
+                aria-hidden="true"
+              />
               {{ erroDoDeNovo }}
+            </p>
+            <p v-else class="m-0 text-sm leading-6 text-n-slate-12">
+              {{ $t(`${KEY}.RETRY_ALL.TEXT`, { rede: quemLimita }) }}
             </p>
             <Button
               data-ia-retry-all-button
@@ -741,8 +785,67 @@ const startedText = computed(() => {
           </div>
         </li>
       </ul>
+      <Button
+        v-if="group.key === 'waiting' && oResto(group)"
+        data-ia-more
+        variant="faded"
+        color="slate"
+        icon="i-lucide-chevron-down"
+        :label="contado(`${KEY}.RETRY_ALL.MORE`, oResto(group))"
+        class="!min-h-11 w-full !rounded-xl sm:w-auto sm:self-start"
+        @click="vendoOResto = true"
+      />
     </section>
   </DefineGrupo>
+
+  <div
+    v-if="avisosDaFila.length || resultado"
+    ref="avisoDaFila"
+    tabindex="-1"
+    role="status"
+    data-ia-queue
+    class="flex flex-col gap-3 focus:outline-none"
+  >
+    <p
+      v-if="resultado"
+      data-ia-queue-notice="result"
+      class="m-0 flex items-start gap-2 text-pretty rounded-2xl p-4 text-sm font-medium leading-6 sm:px-6"
+      :class="
+        resultado.ok
+          ? 'bg-n-teal-3 text-n-teal-12'
+          : 'bg-n-amber-2 text-n-amber-12 ring-1 ring-inset ring-n-amber-6'
+      "
+    >
+      <span
+        class="mt-1 size-4 shrink-0"
+        :class="resultado.ok ? 'i-lucide-check' : 'i-lucide-triangle-alert'"
+        aria-hidden="true"
+      />
+      {{ resultado.texto }}
+    </p>
+    <div
+      v-for="aviso in avisosDaFila"
+      :key="aviso.key"
+      :data-ia-queue-notice="aviso.key"
+      class="flex items-start gap-3 rounded-2xl bg-n-blue-2 p-4 ring-1 ring-inset ring-n-blue-4 sm:px-6"
+    >
+      <span
+        class="flex size-9 shrink-0 items-center justify-center rounded-lg bg-n-solid-1 text-n-blue-11"
+      >
+        <span class="size-5" :class="aviso.icon" aria-hidden="true" />
+      </span>
+      <div class="flex min-w-0 flex-col gap-1">
+        <p
+          class="m-0 text-pretty text-base font-semibold leading-6 text-n-slate-12"
+        >
+          {{ aviso.title }}
+        </p>
+        <p class="m-0 text-pretty text-sm leading-6 text-n-slate-12">
+          {{ aviso.text }}
+        </p>
+      </div>
+    </div>
+  </div>
 
   <Grupo v-for="group in noAlto" :key="group.key" :group="group" />
 
@@ -760,43 +863,6 @@ const startedText = computed(() => {
       <span class="i-lucide-check mt-0.5 size-4 shrink-0" aria-hidden="true" />
       {{ startedText }}
     </p>
-    <div
-      v-if="avisosDaFila.length || alcancadas"
-      ref="avisoDaFila"
-      tabindex="-1"
-      role="status"
-      data-ia-queue
-      class="flex flex-col gap-3 focus:outline-none"
-    >
-      <p
-        v-if="alcancadas"
-        data-ia-queue-notice="retried"
-        class="m-0 flex items-start gap-2 rounded-xl bg-n-teal-3 px-4 py-3 text-sm font-medium leading-6 text-n-teal-12"
-      >
-        <span class="i-lucide-check mt-1 size-4 shrink-0" aria-hidden="true" />
-        {{ alcancadas }}
-      </p>
-      <div
-        v-for="aviso in avisosDaFila"
-        :key="aviso.key"
-        :data-ia-queue-notice="aviso.key"
-        class="flex items-start gap-3 rounded-xl bg-n-blue-2 p-4 ring-1 ring-inset ring-n-blue-4"
-      >
-        <span
-          class="flex size-9 shrink-0 items-center justify-center rounded-lg bg-n-solid-1 text-n-blue-11"
-        >
-          <span class="size-5" :class="aviso.icon" aria-hidden="true" />
-        </span>
-        <div class="flex min-w-0 flex-col gap-1">
-          <p class="m-0 text-base font-semibold leading-6 text-n-slate-12">
-            {{ aviso.title }}
-          </p>
-          <p class="m-0 text-sm leading-6 text-n-slate-12">
-            {{ aviso.text }}
-          </p>
-        </div>
-      </div>
-    </div>
     <div class="flex flex-wrap gap-2">
       <span
         data-ia-badge

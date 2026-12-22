@@ -71,9 +71,19 @@ RSpec.describe Crm::MetaAds::ComentariosIa::CuidarPeloDono do
     mandar
 
     expect(espera).to have_received(:entrar!).with(lido, care: care, decisao: 'private', de_novo: true)
-    expect(registro).to have_received(:soltar_com_o_dono!)
     expect(registro).not_to have_received(:soltar_pessoa!)
     expect(conversa).not_to have_received(:para_voce!)
+  end
+
+  it 'com gente esperando o limite (#4010), o pedido do dono não passa na frente: entra na fila antes de escrever', :aggregate_failures do
+    espera = Crm::MetaAds::ComentariosIa::EsperaDoLimite
+    allow(espera).to receive_messages(gente_na_vez?: true, entrar!: nil, guardar_pedido!: nil)
+
+    mandar
+
+    expect(rede).not_to have_received(:privado)
+    expect(espera).to have_received(:entrar!).with(lido, care: care, decisao: 'private', de_novo: true)
+    expect(registro).to have_received(:tentou_pelo_dono!).with(lido)
   end
 
   it 'o comentário que a IA nunca leu passa a ser do dono: reserva a leitura e a IA não decide por cima' do
