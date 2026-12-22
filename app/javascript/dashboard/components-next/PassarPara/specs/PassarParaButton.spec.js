@@ -349,13 +349,27 @@ describe('PassarParaButton', () => {
     };
 
     it('diz quantas opções estão escondidas, e o botão rola a lista', async () => {
-      const { wrapper, janela } = await abrirNaTelaBaixa();
+      const { wrapper, janela, bruno } = await abrirNaTelaBaixa();
       const verMais = wrapper.find('[data-ver-mais]');
 
       expect(verMais.text()).toBe('See 2 more');
+      const foco = vi.spyOn(bruno.find('input').element, 'focus');
       await verMais.trigger('click');
 
       expect(janela.scrollBy).toHaveBeenCalled();
+      // Pelo teclado, o foco segue para a primeira que estava escondida.
+      expect(foco).toHaveBeenCalled();
+    });
+
+    it('depois da recusa, continua dizendo quantas opções estão escondidas', async () => {
+      const { wrapper, ana } = await abrirNaTelaBaixa();
+      api.passar.mockRejectedValueOnce(new Error('rede'));
+      await ana.find('input').setValue(true);
+      await wrapper.find('[data-confirmar]').trigger('click');
+      await flushPromises();
+
+      expect(wrapper.find('[data-recusa]').exists()).toBe(true);
+      expect(wrapper.find('[data-ver-mais]').exists()).toBe(true);
     });
 
     it('rola só o que falta para a escolhida aparecer', async () => {

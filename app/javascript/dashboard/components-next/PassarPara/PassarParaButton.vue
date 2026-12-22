@@ -9,7 +9,7 @@
 import { computed, nextTick, ref, watch } from 'vue';
 import { useI18n } from 'vue-i18n';
 import { useStore } from 'vuex';
-import { useEventListener } from '@vueuse/core';
+import { useEventListener, useResizeObserver } from '@vueuse/core';
 import { useAlert } from 'dashboard/composables';
 import Dialog from 'dashboard/components-next/dialog/Dialog.vue';
 import NextButton from 'dashboard/components-next/button/Button.vue';
@@ -174,22 +174,26 @@ const escondidas = ref(0);
 const FOLGA = 16;
 const janela = () => rodapeRef.value?.closest('dialog');
 const topoDoRodape = () => rodapeRef.value.getBoundingClientRect().top;
-const contarEscondidas = () => {
-  if (!listaRef.value || !rodapeRef.value) {
-    escondidas.value = 0;
-    return;
-  }
+const opcoesEscondidas = () => {
+  if (!listaRef.value || !rodapeRef.value) return [];
   const topo = topoDoRodape();
-  escondidas.value = [...listaRef.value.querySelectorAll('label')].filter(
-    opcao => {
-      const { top, bottom } = opcao.getBoundingClientRect();
-      return (top + bottom) / 2 > topo;
-    }
-  ).length;
+  return [...listaRef.value.querySelectorAll('label')].filter(opcao => {
+    const { top, bottom } = opcao.getBoundingClientRect();
+    return (top + bottom) / 2 > topo;
+  });
 };
-const verMais = () => {
+const contarEscondidas = () => {
+  escondidas.value = opcoesEscondidas().length;
+};
+const verMais = ({ detail }) => {
+  const [primeira] = opcoesEscondidas();
   const altura = topoDoRodape() - janela().getBoundingClientRect().top;
   janela().scrollBy({ top: altura - 3 * FOLGA, behavior: 'smooth' });
+  // Acionado pelo teclado, o botão pode sumir no fim da lista: o foco segue para a primeira opção que estava escondida.
+  if (!detail)
+    primeira
+      ?.querySelector('input:not(:disabled)')
+      ?.focus({ preventScroll: true });
 };
 
 // O rodapé cresce com a confirmação, e o foco do teclado pode cair atrás dele: rola só o que falta para a opção aparecer.
@@ -267,6 +271,8 @@ const atualizarConversa = (conversationId, data, destino) => {
 // O scroll do <dialog> não sobe: ouvido na captura. A recusa de antes some quando a pessoa escolhe outro.
 useEventListener(document, 'scroll', contarEscondidas, { capture: true });
 useEventListener(window, 'resize', contarEscondidas);
+// O rodapé cobre mais opções quando cresce, inclusive com o próprio "Ver mais".
+useResizeObserver(rodapeRef, contarEscondidas);
 watch([escolhido, recusa, todos], async () => {
   if (escolhido.value) recusa.value = '';
   await nextTick();
@@ -447,10 +453,8 @@ const confirmar = async () => {
               :class="[
                 escolhido === item.valor
                   ? 'border-n-brand bg-n-blue-3 ring-1 ring-inset ring-n-brand'
-                  : 'border-n-weak',
-                item.comEla
-                  ? 'cursor-default opacity-60'
-                  : 'cursor-pointer hover:border-n-slate-7',
+                  : `border-n-weak ${item.comEla ? '' : 'hover:border-n-slate-7'}`,
+                item.comEla ? 'cursor-default opacity-60' : 'cursor-pointer',
               ]"
             >
               <input
@@ -499,10 +503,8 @@ const confirmar = async () => {
               :class="[
                 escolhido === item.valor
                   ? 'border-n-brand bg-n-blue-3 ring-1 ring-inset ring-n-brand'
-                  : 'border-n-weak',
-                item.comEla
-                  ? 'cursor-default opacity-60'
-                  : 'cursor-pointer hover:border-n-slate-7',
+                  : `border-n-weak ${item.comEla ? '' : 'hover:border-n-slate-7'}`,
+                item.comEla ? 'cursor-default opacity-60' : 'cursor-pointer',
               ]"
             >
               <input
@@ -565,7 +567,7 @@ const confirmar = async () => {
           <div
             ref="rodapeRef"
             data-rodape
-            class="sticky bottom-0 z-10 -mx-6 -mb-6 flex flex-col gap-3 rounded-b-xl border-t border-n-strong bg-n-solid-3 px-6 py-4"
+            class="sticky bottom-0 z-10 -mx-6 -mb-6 flex flex-col gap-3 rounded-b-xl border-t border-n-weak bg-n-solid-3 px-6 py-4"
           >
             <p
               v-if="recusa"
@@ -598,10 +600,10 @@ const confirmar = async () => {
               </div>
             </div>
             <button
-              v-if="!escolha && !recusa && escondidas"
+              v-if="!escolha && escondidas"
               type="button"
               data-ver-mais
-              class="m-0 flex min-h-11 w-full items-center justify-center gap-2 rounded-xl border-0 bg-n-alpha-2 px-3 py-2 text-sm font-medium text-n-slate-12 hover:bg-n-alpha-3 focus-visible:outline focus-visible:outline-2 focus-visible:outline-n-brand"
+              class="m-0 flex min-h-11 w-full items-center justify-center gap-2 rounded-xl border-0 bg-n-alpha-2 px-3 py-2 text-sm font-medium text-n-blue-11 hover:bg-n-alpha-3 focus-visible:outline focus-visible:outline-2 focus-visible:outline-n-brand"
               @click="verMais"
             >
               <span class="i-lucide-chevron-down size-4" aria-hidden="true" />
