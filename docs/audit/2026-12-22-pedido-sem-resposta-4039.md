@@ -249,7 +249,9 @@ dela, entra uma pergunta fechada, só para esse caso: **esta pessoa aceitou o co
   botão no cartão e fica fora do "Mandar para todos". **A tela começa todo cuidado novo com um "para quem" escrito** ("Quem quiser o que foi
   oferecido"): na prática, no envio no privado, é este o caminho comum.
 - **Sem certeza:** fica com o dono. **A IA não respondeu:** o job tenta de novo e, esgotado, fica com o dono.
-- **Numa resposta dentro de um comentário,** a dúvida, na primeira leitura ou na segunda, abre a conversa, sem urgência, dizendo que é dúvida: o "Esperando você" não lista respostas.
+- **Numa resposta dentro de um comentário,** o "Esperando você" não mostra o pedido. Por isso, sempre que ele fica com o dono, a conversa abre, sem
+  urgência: na dúvida da primeira leitura ou da segunda, com a segunda sem resposta em todas as tentativas e quando o privado não pôde sair.
+  Fora: a resposta que já esperava a vez no limite por hora da Meta e, na vez, não pôde sair.
 - **Na tela,** a prévia para de ler comentários depois de 7 s e mostra os exemplos que achou, porque roda na requisição.
 - **Custo:** nesta última rodada, 153 dos 552 comentários em post com convite teriam uma segunda pergunta.
 

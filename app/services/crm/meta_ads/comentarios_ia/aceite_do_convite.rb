@@ -7,16 +7,24 @@
 # passam por aqui.
 # - Aceitou, sem o "para quem": é o pedido de sempre (no privado, `private`; só no comentário, `material_request`).
 # - Aceitou, com o "para quem": fica com o dono (FORA_DO_CRITERIO). A primeira leitura disse que a pessoa não se encaixa, e só ele decide.
-# - Sem certeza: sem decisão, e o comentário fica com o dono, como no Classificador. `talvez_pediu` diz ao motor que pode ser um pedido.
+# - Sem certeza: sem decisão, e o comentário fica com o dono, como no Classificador.
 # - Não aceitou: vale a primeira leitura.
 #
-# A IA que não respondeu levanta Indisponivel: o motor tenta de novo pelo job e, esgotado, deixa com o dono. Na tela, conta como sem certeza.
+# `pedido` diz ao motor se a pessoa pediu (PEDIU) ou se pode ter pedido (TALVEZ_PEDIU): o que ele escreve na conversa, quando é numa resposta
+# que o comentário fica com o dono (Cuidar#fica_com_o_dono).
+#
+# A IA que não respondeu levanta SemResposta: o motor tenta de novo pelo job e, na última, deixa com o dono, em dúvida. Na tela, conta como sem
+# certeza.
 class Crm::MetaAds::ComentariosIa::AceiteDoConvite
   CLASSIFICADOR = Crm::MetaAds::ComentariosIa::Classificador
   MODEL = CLASSIFICADOR::MODEL
   REVISA = ['no_reply', CLASSIFICADOR::NO_COMENTARIO].freeze
-  # As escolhas sem certeza da primeira leitura que podem esconder um pedido: nem reclamação, nem propaganda, nem o assunto do dono.
-  PODE_SER_PEDIDO = [*REVISA, 'private', 'price', CLASSIFICADOR::PEDIU_O_MATERIAL].freeze
+  PEDIU = CLASSIFICADOR::PEDIU_O_MATERIAL
+  TALVEZ_PEDIU = 'material_unsure'.freeze
+  # As decisões da primeira leitura que são pedido e, sem certeza, as que podem esconder um: nem reclamação, nem propaganda, nem o assunto do
+  # dono. Em `price`, a pessoa pode querer só o preço.
+  E_PEDIDO = ['private', PEDIU].freeze
+  PODE_SER_PEDIDO = [*REVISA, *E_PEDIDO, 'price'].freeze
   FORA_DO_CRITERIO = 'material_off_criterion'.freeze
   PRAZO = 10
   # Na tela, é a terceira pergunta da requisição, que tem 15 s ao todo: ver ConviteDaLegenda::PRAZO_NA_TELA.
@@ -43,6 +51,23 @@ class Crm::MetaAds::ComentariosIa::AceiteDoConvite
     e-mails into it.
   TEXTO
 
+  # avaliacao: a que vale se não houver nova tentativa.
+  SemResposta = Class.new(CLASSIFICADOR::Indisponivel) do
+    attr_reader :avaliacao
+
+    def initialize(code, avaliacao)
+      @avaliacao = avaliacao
+      super(code)
+    end
+  end
+
+  # O `pedido` do que só a primeira leitura decidiu.
+  def self.pedido(avaliacao)
+    return PEDIU if E_PEDIDO.include?(avaliacao.chave)
+
+    TALVEZ_PEDIU if avaliacao.chave == 'price' || (avaliacao.chave.nil? && PODE_SER_PEDIDO.include?(avaliacao.escolha))
+  end
+
   # cliente: o do Classificador, com a chave e a feature de quem decide.
   def initialize(care:, legenda:, foto:, feature:, cliente:)
     @care = care
@@ -55,16 +80,17 @@ class Crm::MetaAds::ComentariosIa::AceiteDoConvite
   # A avaliação que vale: a mesma, ou a da segunda leitura.
   def rever!(avaliacao, texto, pai: nil)
     lido = perguntar(texto, pai)
+    raise SemResposta.new(@falha, sem_certeza(avaliacao, nil)) if lido.nil? && !na_tela?
     return sem_certeza(avaliacao, lido) if lido.nil? || lido['certainty'] < CLASSIFICADOR::CERTEZA_MINIMA
     return avaliacao unless lido['accepted']
 
-    CLASSIFICADOR::Avaliacao.new(chave: pedido, escolha: pedido, certeza: lido['certainty'].to_f, motivo: motivo(lido))
+    CLASSIFICADOR::Avaliacao.new(chave: pedido, escolha: pedido, certeza: lido['certainty'].to_f, motivo: motivo(lido), pedido: PEDIU)
   end
 
   private
 
   def pedido
-    return CLASSIFICADOR::PEDIU_O_MATERIAL unless @care.no_privado?
+    return PEDIU unless @care.no_privado?
 
     @care.para_quem.present? ? FORA_DO_CRITERIO : 'private'
   end
@@ -72,7 +98,7 @@ class Crm::MetaAds::ComentariosIa::AceiteDoConvite
   def sem_certeza(avaliacao, lido)
     certeza = lido ? lido['certainty'].to_f : avaliacao.certeza
     CLASSIFICADOR::Avaliacao.new(chave: nil, escolha: avaliacao.escolha, certeza: certeza, motivo: motivo(lido) || avaliacao.motivo,
-                                 talvez_pediu: true)
+                                 pedido: TALVEZ_PEDIU)
   end
 
   def motivo(lido)
@@ -98,7 +124,8 @@ class Crm::MetaAds::ComentariosIa::AceiteDoConvite
   end
 
   def nao_respondeu(codigo)
-    raise CLASSIFICADOR::Indisponivel, codigo unless na_tela?
+    @falha = codigo
+    nil
   end
 
   def na_tela?

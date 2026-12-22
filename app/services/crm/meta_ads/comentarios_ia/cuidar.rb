@@ -57,8 +57,6 @@ class Crm::MetaAds::ComentariosIa::Cuidar # rubocop:disable Metrics/ClassLength 
   MATERIAL = [Crm::MetaAds::ComentariosIa::Classificador::PEDIU_O_MATERIAL,
               Crm::MetaAds::ComentariosIa::AceiteDoConvite::FORA_DO_CRITERIO].freeze
   COM_O_DONO = [FICA_COM_O_DONO, Crm::MetaAds::ComentariosIa::Classificador::DONO, *MATERIAL].freeze
-  # O porquê, na conversa, de quem talvez tenha pedido o material.
-  TALVEZ_PEDIU = 'material_unsure'.freeze
 
   # #2519: o comentário como fica nas linhas do Registro, que o Esperando conta por anúncio. Também o CuidarJob, quando
   # as tentativas acabam.
@@ -89,7 +87,9 @@ class Crm::MetaAds::ComentariosIa::Cuidar # rubocop:disable Metrics/ClassLength 
     @registro = registro
   end
 
-  def call
+  # ultima_tentativa: o job não volta depois desta.
+  def call(ultima_tentativa: false)
+    @ultima_tentativa = ultima_tentativa
     return @registro.sem_cuidado!(registrado) if sem_cuidado?
 
     cuidar if cuidar? && @registro.reservar!(registrado)
@@ -119,7 +119,7 @@ class Crm::MetaAds::ComentariosIa::Cuidar # rubocop:disable Metrics/ClassLength 
   # dono (FICA_COM_O_DONO: o Painel a mostra em "Esperando você", não como "não se aplica").
   def decidir
     avaliacao = avaliar
-    @talvez_pediu = avaliacao&.talvez_pediu
+    @pedido = avaliacao&.pedido
     @registro.decisao!(registrado, avaliacao) if avaliacao
     decisao = avaliacao&.chave
     return decisao unless %w[private price].include?(decisao)
@@ -132,6 +132,10 @@ class Crm::MetaAds::ComentariosIa::Cuidar # rubocop:disable Metrics/ClassLength 
     return classificador.avaliar!(@comentario.text) unless @comentario.resposta?
 
     classificador.avaliar!(@comentario.text, pai: rede.ler_pai)
+  rescue Crm::MetaAds::ComentariosIa::AceiteDoConvite::SemResposta => e
+    raise unless @ultima_tentativa
+
+    e.avaliacao
   end
 
   # O autor só veio na leitura (comentário da lista) e é a própria conta: a leitura sai, e nada fica gravado.
@@ -153,11 +157,11 @@ class Crm::MetaAds::ComentariosIa::Cuidar # rubocop:disable Metrics/ClassLength 
     @registro.gravar!(registrado, Crm::MetaAds::ComentariosIa::Registro::NAO_CUIDOU, **{ conversation: conversation }.compact)
   end
 
-  # #4039: a dúvida se uma resposta pediu o material também abre a conversa, pelo mesmo motivo de `com_o_dono`.
+  # A dúvida se uma resposta pediu o material também abre a conversa (`fica_com_o_dono`).
   def sem_certeza
-    return nao_cuidou('sem_certeza') unless @talvez_pediu && @comentario.resposta? && @comentario.from_id.present?
+    return nao_cuidou('sem_certeza') unless pedido_numa_resposta?
 
-    agir { nao_cuidou('sem_certeza', conversation: @conversa.para_voce!(@comentario, care, TALVEZ_PEDIU)) }
+    agir { nao_cuidou('sem_certeza', conversation: conversa_do_pedido) }
   end
 
   def ids
@@ -219,18 +223,24 @@ class Crm::MetaAds::ComentariosIa::Cuidar # rubocop:disable Metrics/ClassLength 
     when Crm::MetaAds::ComentariosIa::Classificador::NO_COMENTARIO then no_comentario(decisao)
     when 'to_you' then agir { para_voce('to_you') }
     when 'hide' then esconder
-    when *COM_O_DONO then com_o_dono(decisao)
+    when *COM_O_DONO then fica_com_o_dono
     end
   end
 
   # #4039: o material pedido numa resposta dentro de um comentário. O "Esperando você" só mostra o primeiro nível: sem a conversa, ninguém
   # saberia do pedido. Ela abre sem urgência, com o porquê. Sem quem comentou, não há com quem abrir.
-  def com_o_dono(decisao)
-    pediu = MATERIAL.include?(decisao)
-    return @registro.gravar!(registrado, FICA_COM_O_DONO) unless pediu && @comentario.resposta? && @comentario.from_id.present?
+  def fica_com_o_dono
+    return @registro.gravar!(registrado, FICA_COM_O_DONO) unless pedido_numa_resposta?
 
-    motivo = Crm::MetaAds::ComentariosIa::Classificador::PEDIU_O_MATERIAL
-    agir { @registro.gravar!(registrado, FICA_COM_O_DONO, conversation: @conversa.para_voce!(@comentario, care, motivo)) }
+    agir { @registro.gravar!(registrado, FICA_COM_O_DONO, conversation: conversa_do_pedido) }
+  end
+
+  def pedido_numa_resposta?
+    @pedido.present? && @comentario.resposta? && @comentario.from_id.present?
+  end
+
+  def conversa_do_pedido
+    @conversa.para_voce!(@comentario, care, @pedido)
   end
 
   def agir
@@ -246,7 +256,7 @@ class Crm::MetaAds::ComentariosIa::Cuidar # rubocop:disable Metrics/ClassLength 
     return nao_cuidou('sem_quem_comentou') if @comentario.from_id.blank?
 
     textos = textos_escritos(decisao)
-    return @registro.gravar!(registrado, FICA_COM_O_DONO) if textos.key?(:dono)
+    return fica_com_o_dono if textos.key?(:dono)
     return if pessoa_agiu?
     return nao_cuidou('desligado_no_meio') unless ainda_responde?
 
@@ -280,7 +290,7 @@ class Crm::MetaAds::ComentariosIa::Cuidar # rubocop:disable Metrics/ClassLength 
 
     textos = textos_reservados(decisao)
     # O agente não soube escrever: fica com o dono, no "Esperando você".
-    return @registro.gravar!(registrado, FICA_COM_O_DONO) if textos.key?(:dono)
+    return fica_com_o_dono if textos.key?(:dono)
 
     inicio = Time.current
     envio = mandar(textos[:privado])
@@ -375,7 +385,7 @@ class Crm::MetaAds::ComentariosIa::Cuidar # rubocop:disable Metrics/ClassLength 
   def recusado_em_resposta(envio, decisao)
     Rails.logger.info("[comentarios_ia] privado em resposta recusado codigo=#{envio.codigo} subcodigo=#{envio.subcodigo} #{ids}")
     frase = care.price_reply.presence if decisao == 'price'
-    return @registro.gravar!(registrado, FICA_COM_O_DONO) if frase.nil?
+    return fica_com_o_dono if frase.nil?
     return if rede.responder(frase)
 
     recusou('reply')

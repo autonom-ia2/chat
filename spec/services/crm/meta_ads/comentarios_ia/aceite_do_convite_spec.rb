@@ -40,7 +40,7 @@ RSpec.describe Crm::MetaAds::ComentariosIa::AceiteDoConvite do
 
   it 'aceitou, sem o "para quem": é o pedido de sempre, no privado ou, só no comentário, com o dono', :aggregate_failures do
     primeira('no_reply')
-    expect(avaliar).to have_attributes(chave: 'private', escolha: 'private', certeza: 0.95, motivo: 'Segunda leitura.')
+    expect(avaliar).to have_attributes(chave: 'private', escolha: 'private', certeza: 0.95, motivo: 'Segunda leitura.', pedido: 'material_request')
 
     care.update!(modes: ['comment'])
     primeira('public')
@@ -51,29 +51,29 @@ RSpec.describe Crm::MetaAds::ComentariosIa::AceiteDoConvite do
     care.update!(para_quem: 'Quem é dono de loja')
     primeira('no_reply')
 
-    expect(avaliar).to have_attributes(chave: 'material_off_criterion', escolha: 'material_off_criterion')
+    expect(avaliar).to have_attributes(chave: 'material_off_criterion', escolha: 'material_off_criterion', pedido: 'material_request')
   end
 
   it 'não aceitou: vale a primeira leitura' do
     aceite(false, 0.9)
     primeira('no_reply')
 
-    expect(avaliar('que legal!')).to have_attributes(chave: 'no_reply', certeza: 0.9, motivo: 'Primeira leitura.')
+    expect(avaliar('que legal!')).to have_attributes(chave: 'no_reply', certeza: 0.9, motivo: 'Primeira leitura.', pedido: nil)
   end
 
   it 'na dúvida, para os dois lados: sem decisão, e o comentário fica com o dono', :aggregate_failures do
     primeira('no_reply')
     [true, false].each do |aceitou|
       aceite(aceitou, 0.6)
-      expect(avaliar).to have_attributes(chave: nil, escolha: 'no_reply', certeza: 0.6, talvez_pediu: true)
+      expect(avaliar).to have_attributes(chave: nil, escolha: 'no_reply', certeza: 0.6, pedido: 'material_unsure')
     end
   end
 
-  it 'a dúvida já na primeira leitura diz que pode ser um pedido, sem perguntar de novo; reclamação e propaganda, não', :aggregate_failures do
-    care.update!(modes: ['comment'])
-    { 'material_request' => true, 'public' => true, 'no_reply' => true, 'to_you' => false, 'hide' => false }.each do |decisao, talvez|
-      primeira(decisao, 0.6)
-      expect(avaliar).to have_attributes(chave: nil, escolha: decisao, talvez_pediu: talvez)
+  it 'a primeira leitura também diz se foi ou pode ter sido um pedido, sem perguntar de novo; reclamação e propaganda, não', :aggregate_failures do
+    { ['private', 0.9] => 'material_request', ['price', 0.9] => 'material_unsure', ['private', 0.6] => 'material_unsure',
+      ['no_reply', 0.6] => 'material_unsure', ['to_you', 0.9] => nil, ['to_you', 0.6] => nil, ['hide', 0.6] => nil }.each do |lido, pedido|
+      primeira(*lido)
+      expect(avaliar).to have_attributes(escolha: lido.first, pedido: pedido)
     end
     expect(cliente).not_to perguntou_de_novo
   end
@@ -103,7 +103,7 @@ RSpec.describe Crm::MetaAds::ComentariosIa::AceiteDoConvite do
       primeira('no_reply')
       expect(avaliar.chave).to eq('no_reply')
       primeira('no_reply', 0.6)
-      expect(avaliar).to have_attributes(chave: nil, talvez_pediu: nil)
+      expect(avaliar).to have_attributes(chave: nil, pedido: nil)
       expect(cliente).not_to perguntou_de_novo
     end
   end
@@ -112,7 +112,10 @@ RSpec.describe Crm::MetaAds::ComentariosIa::AceiteDoConvite do
     primeira('no_reply')
     [{ text: '{' }, { text: { accepted: 'sim', certainty: 0.9 }.to_json }].each do |resposta|
       allow(cliente).to segunda.and_return(resposta)
-      expect { avaliar }.to raise_error(modelo::Indisponivel)
+      expect { avaliar }.to raise_error(described_class::SemResposta) { |erro|
+        expect(erro).to be_a(modelo::Indisponivel)
+        expect(erro.avaliacao).to have_attributes(chave: nil, escolha: 'no_reply', pedido: 'material_unsure')
+      }
       expect(avaliar(tela: true)).to have_attributes(chave: nil, escolha: 'no_reply')
     end
     expect(cliente).to have_received(:create).with(hash_including(schema: described_class::SCHEMA, timeout: described_class::PRAZO_NA_TELA)).twice

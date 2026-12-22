@@ -27,8 +27,8 @@ RSpec.describe Crm::MetaAds::ComentariosIa::Cuidar do
     described_class.new(item, rede: rede, classificador: classificador, conversa: conversa, registro: registro).call
   end
 
-  def decide(decisao)
-    avaliacao = Crm::MetaAds::ComentariosIa::Classificador::Avaliacao.new(chave: decisao, escolha: decisao, certeza: 0.9)
+  def decide(decisao, pedido: nil)
+    avaliacao = Crm::MetaAds::ComentariosIa::Classificador::Avaliacao.new(chave: decisao, escolha: decisao || 'public', certeza: 0.9, pedido: pedido)
     allow(classificador).to receive(:avaliar!).and_return(avaliacao)
   end
 
@@ -68,7 +68,7 @@ RSpec.describe Crm::MetaAds::ComentariosIa::Cuidar do
   end
 
   describe 'pediu o material numa resposta, no cuidado que só responde no comentário (#4039)' do
-    before { decide('material_request') }
+    before { decide('material_request', pedido: 'material_request') }
 
     it 'o "Esperando você" não mostra respostas: abre a conversa, para o pedido não sumir', :aggregate_failures do
       cuidar
@@ -79,7 +79,7 @@ RSpec.describe Crm::MetaAds::ComentariosIa::Cuidar do
     end
 
     it 'quem aceitou o convite e não cabe no "para quem" também abre a conversa, com o mesmo aviso' do
-      decide('material_off_criterion')
+      decide('material_off_criterion', pedido: 'material_request')
 
       cuidar
 
@@ -87,13 +87,38 @@ RSpec.describe Crm::MetaAds::ComentariosIa::Cuidar do
     end
 
     it 'na dúvida se ela aceitou o convite, a conversa também abre, dizendo que é dúvida' do
-      avaliacao = Crm::MetaAds::ComentariosIa::Classificador::Avaliacao.new(chave: nil, escolha: 'public', certeza: 0.6, talvez_pediu: true)
-      allow(classificador).to receive(:avaliar!).and_return(avaliacao)
+      decide(nil, pedido: 'material_unsure')
 
       cuidar
 
       expect(conversa).to have_received(:para_voce!).with(have_attributes(comment_id: 'c-2'), care, 'material_unsure')
       expect(registro).to have_received(:gravar!).with(resposta, 'ai_unread', conversation: conversation)
+    end
+
+    it 'o privado que não pode sair, porque a rede não libera ou o agente não sabe, também não some', :aggregate_failures do
+      decide('private', pedido: 'material_request')
+      allow(rede).to receive(:privado_disponivel?).and_return(false)
+      cuidar
+      allow(rede).to receive(:privado_disponivel?).and_return(true)
+      allow(Crm::MetaAds::ComentariosIa::Escrita).to receive_messages(
+        ligada?: true, new: instance_double(Crm::MetaAds::ComentariosIa::Escrita, textos: { dono: 'nao_sabe' })
+      )
+      cuidar
+
+      expect(conversa).to have_received(:para_voce!).with(have_attributes(comment_id: 'c-2'), care, 'material_request').twice
+      expect(registro).to have_received(:gravar!).with(resposta, 'kept_for_owner', conversation: conversation).twice
+    end
+
+    it 'a segunda leitura não respondeu: o job tenta de novo e, na última, a conversa abre em dúvida', :aggregate_failures do
+      avaliacao = Crm::MetaAds::ComentariosIa::Classificador::Avaliacao.new(chave: nil, escolha: 'no_reply', certeza: 0.9, pedido: 'material_unsure')
+      sem_resposta = Crm::MetaAds::ComentariosIa::AceiteDoConvite::SemResposta.new('ai_timeout', avaliacao)
+      allow(classificador).to receive(:avaliar!).and_raise(sem_resposta)
+
+      expect { cuidar }.to raise_error(sem_resposta.class)
+      expect(conversa).not_to have_received(:para_voce!)
+      described_class.new(resposta, rede: rede, classificador: classificador, conversa: conversa, registro: registro).call(ultima_tentativa: true)
+
+      expect(conversa).to have_received(:para_voce!).with(have_attributes(comment_id: 'c-2'), care, 'material_unsure')
     end
 
     it 'sem saber quem comentou, só fica com o dono', :aggregate_failures do
