@@ -8,6 +8,7 @@
 # - o privado já saiu, numa vez anterior (o processo morreu no meio) ou à mão, pela equipe: nunca manda outro. Sem confirmação, o
 #   dono confere;
 # - passaram os 7 dias: a Meta não aceita mais, e o dono vê o porquê (`private_reply_expired`);
+# - quem comentou é próximo do dono (#4009) e o comentário é, ou virou, pessoal: fica com o dono, menos quando foi ele que pediu;
 # - cuidado pausado ou chave desligada: espera o cuidado voltar. Meta ou IA fora do ar: a fila chama de novo daqui a pouco.
 class Crm::MetaAds::ComentariosIa::CuidarDaEspera < Crm::MetaAds::ComentariosIa::Cuidar
   include Crm::MetaAds::ComentariosIa::PedidoDoDono
@@ -60,7 +61,8 @@ class Crm::MetaAds::ComentariosIa::CuidarDaEspera < Crm::MetaAds::ComentariosIa:
     return :limite if Crm::MetaAds::ComentariosIa::EsperaDoLimite.fechada?(@comentario.inbox_id)
     return :depois if rede.nil?
     return sem_mandar unless ler_o_comentario && !da_conta?
-    return sem_o_privado unless manda_no_privado? && rede.privado_disponivel?
+    return sem_o_privado unless manda_no_privado?
+    return fica_com_o_dono if recado_pessoal?
 
     privado(@lugar.decisao)
     desfecho
@@ -86,7 +88,7 @@ class Crm::MetaAds::ComentariosIa::CuidarDaEspera < Crm::MetaAds::ComentariosIa:
 
   # A mesma régua do envio na hora: o que o dono pediu não depende de o cuidado dizer para quem mandar (PrivadoDoDono).
   def manda_no_privado?
-    @lugar.de_novo ? care.no_privado? : care.privado?
+    (@lugar.de_novo ? care.no_privado? : care.privado?) && rede.privado_disponivel?
   end
 
   # O pedido do dono sai mesmo que a IA não saiba escrever, como no envio na hora (PedidoDoDono). Com a IA fora do ar, a pessoa
@@ -124,6 +126,17 @@ class Crm::MetaAds::ComentariosIa::CuidarDaEspera < Crm::MetaAds::ComentariosIa:
     @mandou = true
     super
     esquecer_a_espera if @lugar.de_novo
+  end
+
+  def recado_pessoal?
+    !@lugar.de_novo && conversa_pessoal?
+  end
+
+  # #4009: a pessoa editou o comentário, ou foi marcada como próxima, enquanto esperava. Os mesmos registros do envio na hora.
+  def fica_com_o_dono
+    decisao = decisao_da_conversa_pessoal
+    decisao ? executar(decisao) : nao_cuidou('sem_certeza')
+    sem_mandar
   end
 
   # O dono desligou o privado enquanto a pessoa esperava.

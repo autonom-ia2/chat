@@ -56,7 +56,7 @@ RSpec.describe Crm::MetaAds::ComentariosIa::Cuidar do
     cuidar
 
     expect(Crm::MetaAds::ComentariosIa::Escrita).to have_received(:new)
-      .with(care: care, inbox: inbox, legenda: 'Seguro viagem', foto: nil)
+      .with(care: care, inbox: inbox, legenda: 'Seguro viagem', foto: nil, quem: an_instance_of(Autonomia::Agents::QuemFala))
     expect(escrita).to have_received(:textos).with('private', comentario: 'Quanto custa?', pai: nil)
     expect(rede).to have_received(:privado).with(care, texto: 'Oi! O seguro sai R$ 39.')
     expect(rede).to have_received(:responder).with('Te mandei no direct!')

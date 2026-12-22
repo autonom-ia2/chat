@@ -3,7 +3,8 @@
 #
 #   ficha = Contacts::Ficha.de(contact, inbox: conversation.inbox)
 #   ficha.tipo            :proxima, :cliente ou :demais. As marcas convivem: quem é próximo e cliente é :proxima.
-#   ficha.proxima?        a conta marcou "Pessoa próxima". Sempre false até a marca existir (PR B do #4009).
+#   ficha.proxima?        a conta marcou "Pessoa próxima". Sempre false com a flag `agente_sabe_quem_fala` desligada
+#                         (Crm::Relacao.proxima_ligada?), mesmo com a marca gravada.
 #   ficha.cliente?        a marca "Cliente" do contato
 #   ficha.cliente_desde   Time ou nil
 #   ficha.segue_a_conta   a pessoa segue o perfil da caixa: true, false ou nil (não se sabe)
@@ -17,13 +18,21 @@
 # caixa, volta nil até a próxima mensagem da pessoa. Sem contato, tudo é "não se sabe".
 # Serve para o tom da conversa: nunca é citada à pessoa nem decide o que ela recebe.
 Contacts::Ficha = Data.define(:proxima, :cliente, :cliente_desde, :segue_a_conta, :conta_segue, :seguidores, :verificado, :lida_em) do
+  # O contato de quem tem este id na caixa: no comentário do Instagram, o `from.id` que a Meta manda (Conversa.criar! usa o
+  # mesmo). A CONFERIR numa caixa real se ele é igual ao id do Direct: se não for, o contato não é achado aqui, e a pessoa é
+  # tratada como desconhecida, nunca como outra.
+  def self.contato_da_caixa(inbox, source_id)
+    inbox.contact_inboxes.find_by(source_id: source_id.to_s)&.contact if inbox && source_id.present?
+  end
+
   def self.de(contact, inbox: nil)
     contact ||= Contact.new
     dados = contact.additional_attributes.to_h
     leitura = dados[Instagram::PerfilDaPessoa::LEITURA].to_h
     da_caixa = inbox.nil? || leitura['inbox_id'] == inbox.id
 
-    new(proxima: false, cliente: contact.customer?, cliente_desde: contact.customer_since,
+    new(proxima: contact.relacao_proxima? && Crm::Relacao.proxima_ligada?(contact.account),
+        cliente: contact.customer?, cliente_desde: contact.customer_since,
         segue_a_conta: (dados['social_instagram_is_user_follow_business'] if da_caixa),
         conta_segue: (dados['social_instagram_is_business_follow_user'] if da_caixa),
         seguidores: dados['social_instagram_follower_count'], verificado: dados['social_instagram_is_verified_user'],

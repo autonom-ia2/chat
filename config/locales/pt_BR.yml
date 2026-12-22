@@ -483,7 +483,7 @@ pt_BR:
       email: '- E-mail: `%{value}`, corresponde a [`%{contact_name}`](%{contact_url})'
       phone_number: '- Telefone: `%{value}`, corresponde a [`%{contact_name}`](%{contact_url})'
     messages:
-      instagram_story_content: '%{story_sender} mencionou você na conversa: '
+      instagram_story_content: '%{story_sender} mencionou você no story: '
       instagram_deleted_story_content: Este Story não está mais disponível.
       instagram_shared_story_content: 'Story compartilhado'
       instagram_shared_post_content: 'Post compartilhado'
@@ -494,6 +494,11 @@ pt_BR:
         unknown: 'Não consegui conferir agora se você já segue o nosso perfil. Tente de novo em instantes.'
         reply_to_get: 'Para receber, é só responder esta mensagem.'
         reply_when_following: 'Quando estiver seguindo, é só me responder aqui.'
+      close_person:
+        someone: 'Esta pessoa'
+        passed_note: '%{name} é uma pessoa próxima, então não respondi. %{owner}, agora é com você.'
+        waiting_note: '%{name} é uma pessoa próxima de %{owner}, então não respondi. Quem puder, responda por aqui.'
+        waiting_note_without_owner: '%{name} é uma pessoa próxima, então não respondi. Quem puder, responda por aqui.'
       whatsapp:
         list_button_label: 'Escolha um item'
         call_permission_request_body: 'Gostaríamos de ligar para você em relação à sua conversa.'
@@ -919,6 +924,7 @@ pt_BR:
         reabertura: 'O cliente reabriu a conversa'
         assunto: 'A conversa mudou para um assunto de outra pessoa'
         contratado_pausado: 'A agente contratada foi pausada'
+        pessoa_proxima: 'Conversa pessoal de uma pessoa próxima'
         comentario: 'Resposta a um comentário de anúncio'
         recuperacao_falhou: 'A agente de IA não conseguiu ler uma mensagem do cliente'
         recuperacao_tarde: 'Uma mensagem do cliente foi lida tarde demais'

@@ -512,6 +512,11 @@ en:
         unknown: "I couldn't check right now if you already follow our profile. Please try again in a moment."
         reply_to_get: 'To get it, just reply to this message.'
         reply_when_following: 'Once you are following, just reply to me here.'
+      close_person:
+        someone: 'This person'
+        passed_note: '%{name} is a close contact, so I did not reply. %{owner}, it is with you now.'
+        waiting_note: '%{name} is close to %{owner}, so I did not reply. Whoever can, please answer here.'
+        waiting_note_without_owner: '%{name} is a close contact, so I did not reply. Whoever can, please answer here.'
       whatsapp:
         list_button_label: 'Choose an item'
         call_permission_request_body: 'We would like to call you regarding your conversation.'
@@ -2169,6 +2174,7 @@ en:
         reabertura: 'The customer reopened the conversation'
         assunto: 'The conversation changed to a subject handled by another person'
         contratado_pausado: 'The hired AI agent was paused'
+        pessoa_proxima: 'Personal chat from someone close to you'
         comentario: 'Reply to an ad comment'
         recuperacao_falhou: 'The AI agent could not read a message from the customer'
         recuperacao_tarde: 'A message from the customer was read too late'

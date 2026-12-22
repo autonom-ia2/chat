@@ -21,6 +21,8 @@ module Autonomia
       class Responder
         # #3225: a leitura da mensagem que o cliente manda no meio do turno (Operate::NoMeioDoTurno).
         include ::Autonomia::Agents::Operate::NoMeioDoTurno
+        # #4009: pessoa próxima do dono e cliente (Operate::ComPessoaProxima, Agents::QuemFala).
+        include ::Autonomia::Agents::Operate::ComPessoaProxima
 
         # Sinal de silêncio padrão (a instrução emite isto em vez de uma resposta). Override por agente
         # via config['silence_tokens'] (lista). Match exato após normalizar (trim + minúsculas + markdown).
@@ -687,6 +689,11 @@ module Autonomia
           # O recheck autoritativo pós-IA (dentro do lock, em classic_deliver/deliver_*) PERMANECE.
           return silencio_por_inelegibilidade unless still_eligible?
 
+          # #4009: conversa pessoal de quem é próximo do dono não é do agente. Antes da porta: fora do horário ou do público,
+          # ela também vai para quem marcou a pessoa, com a nota.
+          pessoal = parado_por_pessoa_proxima
+          return pessoal if pessoal
+
           # PORTA DE ENGAJAMENTO (#284 · Entrega 2a): público-alvo + horário de atuação, avaliada ANTES
           # da chamada cara de IA. Config vazia -> nil -> segue exatamente como antes.
           blocked = ::Autonomia::Agents::Operate::EngagementGate.new(agent: @agent, conversation: @conversation).blocked_reason
@@ -1050,10 +1057,11 @@ module Autonomia
         # #3505: e, no agente com horário da equipe escolhido, se a equipe está no horário agora ou quando volta
         # (`HorarioDaEquipe.contexto_do_turno`): fica no turno, e não na instrução, para ela não mudar a cada hora.
         # #3606: e as ligações e as notas da equipe (LinhaDoTempo, a mesma memória da agente de voz).
+        # #4009: e como tratar quem é próximo do dono ou já é cliente (QuemFala#regra, com flag própria).
         def contexto_do_turno_com_passagem
           [contexto_do_turno, contexto_da_passagem, contexto_do_toque, contexto_da_localizacao,
            ::Autonomia::Agents::Contratados.contexto_da_cotacao(@agent, @conversation),
-           ::Autonomia::Agents::HorarioDaEquipe.contexto_do_turno(@agent), contexto_da_linha_do_tempo].compact.join("\n\n").presence
+           ::Autonomia::Agents::HorarioDaEquipe.contexto_do_turno(@agent), contexto_da_linha_do_tempo, quem_fala.regra].compact.join("\n\n").presence
         end
 
         # As notas entram só com a Fase 2: o portão fica na LinhaDoTempo, o mesmo da voz.

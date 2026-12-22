@@ -17,6 +17,19 @@ RSpec.describe 'Public Inbox Contact Conversation Messages API', type: :request 
       expect(data.length).to eq 2
     end
 
+    # #4009
+    it 'never tells the contact how the account marked them' do
+      contact.account.enable_features!('contato_relacao', 'agente_sabe_quem_fala')
+      contact.update!(relacao: :proxima)
+      create(:message, account: conversation.account, inbox: conversation.inbox, conversation: conversation, sender: contact)
+
+      get "/public/api/v1/inboxes/#{api_channel.identifier}/contacts/#{contact_inbox.source_id}/conversations/#{conversation.display_id}/messages"
+
+      sender = response.parsed_body.sole['sender']
+      expect(sender['id']).to eq(contact.id)
+      expect(sender.keys & %w[relacao relacao_marcada_em]).to be_empty
+    end
+
     it 'does not return messages from a conversation in another inbox even when both share the same contact' do
       other_channel = create(:channel_api, account: conversation.account)
       other_contact_inbox = create(:contact_inbox, contact: contact, inbox: other_channel.inbox)

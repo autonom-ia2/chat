@@ -154,6 +154,34 @@ describe ContactMergeAction do
         expect(base_contact.reload).to be_relacao_nao_e_negocio
       end
 
+      it 'a marca leva junto quando e quem marcou (#4009)' do
+        quem = create(:user, account: account)
+        quando = 2.days.ago.change(usec: 0)
+        mergee_contact.update!(relacao: :proxima, relacao_marcada_em: quando, relacao_marcada_por_id: quem.id)
+
+        contact_merge
+
+        expect(base_contact.reload).to have_attributes(relacao: 'proxima', relacao_marcada_em: quando, relacao_marcada_por_id: quem.id)
+      end
+
+      it 'o "Interessado" que alguém respondeu passa para quem nunca foi marcado, e não é trocado pelo absorvido (#4009)' do
+        quando = 2.days.ago.change(usec: 0)
+        mergee_contact.update!(relacao_marcada_em: quando)
+
+        contact_merge
+
+        expect(base_contact.reload).to have_attributes(relacao: 'interessado', relacao_marcada_em: quando)
+      end
+
+      it 'quem fica já respondeu "Interessado": a marca do absorvido não entra por cima (#4009)' do
+        base_contact.update!(relacao_marcada_em: 1.day.ago)
+        mergee_contact.update!(relacao: :proxima, relacao_marcada_em: 2.days.ago)
+
+        contact_merge
+
+        expect(base_contact.reload).to be_relacao_interessado
+      end
+
       it 'se só o que fica foi marcado, a marca continua' do
         base_contact.update!(relacao: :parceiro)
 
