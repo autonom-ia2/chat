@@ -113,6 +113,23 @@ RSpec.describe Instagram::Portas::Chegada do
       expect(described_class.marca_da_mensagem(inbox, evento(message: { mid: 'm2', text: 'Oi' }).except(:referral))).to eq({})
     end
 
+    it 'quem abriu o link de uma caixa e escreveu pelo de outra, no mesmo Instagram, veio pela outra', :aggregate_failures do
+      described_class.do_evento(evento.merge(timestamp: 10.minutes.ago.to_i))
+      outra = create(:instagram_porta, :link, account: account)
+      pela_outra = evento(message: { mid: 'm1', referral: { ref: outra.codigo } }).except(:referral)
+
+      expect(described_class.marca_da_mensagem(inbox, pela_outra)).to eq({})
+      expect(described_class.marca_da_mensagem(inbox, evento(message: { mid: 'm2', text: 'Oi' }).except(:referral))).to eq({})
+    end
+
+    it 'sem Redis na hora de gastar o clique, a mensagem segue' do
+      described_class.do_evento(evento)
+      allow(Redis::Alfred).to receive(:with).and_raise(Redis::CannotConnectError)
+      allow(Redis::Alfred).to receive(:get).and_return("#{porta.id}:#{1.minute.ago.to_i}")
+
+      expect(described_class.marca_da_mensagem(inbox, evento(message: { mid: 'm1', text: 'Oi' }).except(:referral))).to eq(marca)
+    end
+
     it 'com a flag desligada, o toque num anúncio não grava nada', :aggregate_failures do
       anuncio = evento(referral: { source: 'ADS', ad_id: '120200000000000001' })
       chave = described_class.chave(inbox.id, pessoa)

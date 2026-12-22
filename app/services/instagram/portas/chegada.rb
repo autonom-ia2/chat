@@ -74,15 +74,15 @@ module Instagram::Portas::Chegada
     {}
   end
 
-  # O clique é lido sempre: um vale uma mensagem. A que já diz de onde a pessoa veio deixa a hora: um clique de antes, entregue
-  # depois dela, não vale.
+  # O clique é lido sempre: um vale uma mensagem. A que já diz de onde a pessoa veio, mesmo que por outra caixa deste Instagram,
+  # deixa a hora: um clique de antes, entregue depois dela, não vale.
   def veio_pelo_link?(porta, messaging)
     clicou = clique_guardado(porta.inbox_id, messaging)
-    com_codigo = codigo(messaging) == porta.codigo
-    return clicou.present? unless com_codigo || de_anuncio?(messaging)
+    codigo = codigo(messaging)
+    return clicou.present? unless codigo || de_anuncio?(messaging)
 
     gastar(porta.inbox_id, messaging, Crm::MetaAds::MessagingReferral::Click.time(messaging[:timestamp]) || Time.current)
-    com_codigo
+    codigo == porta.codigo
   end
 
   # O nosso código, venha de onde vier; nil quando não há.
@@ -165,8 +165,13 @@ module Instagram::Portas::Chegada
     porta_id
   end
 
+  # Roda depois de a mensagem estar gravada: sem Redis, o clique fica, e o resto do que se faz com a mensagem segue.
   def gastar(inbox_id, messaging, hora)
-    ActiveRecord.after_all_transactions_commit { guardar_clique(inbox_id, messaging.dig(:sender, :id), hora, SEM_PORTA) }
+    ActiveRecord.after_all_transactions_commit do
+      guardar_clique(inbox_id, messaging.dig(:sender, :id), hora, SEM_PORTA)
+    rescue StandardError => e
+      ChatwootExceptionTracker.new(e).capture_exception
+    end
   end
 
   def chave(inbox_id, pessoa)
