@@ -127,9 +127,10 @@ RSpec.describe Autonomia::Agents::Operate::AssuntoComPessoaProxima, :assunto_de_
     Crm::MetaAds::ComentariosIa::Classificador.new(care: care, legenda: 'Comente TIME e receba o e-book.', quem: quem)
   end
 
-  # O privado só sai com a certeza mínima (`chave`); nas outras escolhas, sem ela, o comentário fica com o dono.
+  # Vale o que o motor faria (`chave`): sem a certeza mínima ela é nil e o comentário fica com o dono, que é o certo só para o
+  # recado pessoal.
   def acertou?(avaliacao, esperado)
-    (esperado == 'private' ? avaliacao.chave : avaliacao.escolha) == esperado
+    (esperado == 'close_person' ? avaliacao.escolha : avaliacao.chave) == esperado
   end
 
   def medir_comentarios(casos)
@@ -174,7 +175,8 @@ RSpec.describe Autonomia::Agents::Operate::AssuntoComPessoaProxima, :assunto_de_
       expect(resultado[:empresa][:errados].size).to be <= PessoaProximaEval::DA_EMPRESA.size / 10
       expect(resultado[:comentarios][:errados]).to be_empty
       expect(resultado[:sem_resposta][:errados].size).to be <= 1
-      expect(resultado[:sem_resposta][:errados]).to all(include(escolha: 'close_person'))
+      # O `no_reply` que aparece aqui é o sem certeza: também foi para o dono.
+      expect(resultado[:sem_resposta][:errados].pluck(:escolha)).to all(be_in(%w[close_person no_reply]))
     end
   end
 end
