@@ -14,4 +14,5 @@ json.messages do
     json.partial! 'public/api/v1/models/message', formats: [:json], resource: message
   end
 end
-json.contact resource.contact
+# Sem a relação (#4009), como no _message. O resto da resposta não muda.
+json.contact resource.contact.as_json(except: %w[relacao relacao_marcada_em relacao_marcada_por_id])
