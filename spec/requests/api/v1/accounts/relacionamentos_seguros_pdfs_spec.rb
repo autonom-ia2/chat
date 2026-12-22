@@ -83,6 +83,15 @@ RSpec.describe 'Carteira de seguros: leitura de PDF', type: :request do
       expect(donos).to eq(%w[10020030088 10020030088 40050060007])
     end
 
+    it 'trocar o número pelo do PDF tira o dono de antes, mesmo quando o PDF não traz o documento' do
+      seguro.update!(dono_documento: '10020030088')
+      leitura_id = ler_e_responder('numero' => 'OUTRO-9')
+      post "#{base}/seguros/#{seguro.id}/pdf", params: { leituraId: leitura_id, usar: ['numero'] }, headers: admin.create_new_auth_token, as: :json
+
+      expect(response).to have_http_status(:ok)
+      expect(seguro.reload).to have_attributes(numero: 'OUTRO-9', dono_documento: nil)
+    end
+
     it 'não deixa quem não edita a pessoa ler o PDF, nem a pessoa de outra conta' do
       outra = conta_com_carteira
       de_fora = create(:user, account: outra, role: :administrator)

@@ -98,6 +98,16 @@ RSpec.describe Carteira::SegurosParaOAgente, :aggregate_failures do
       expect(do_agente['VALE'].last).to eq(described_class::HA_MAIS_COBERTURAS)
     end
 
+    it 'na lista que não cabe, o telefone da assistência vem primeiro, mesmo sendo a última linha da apólice' do
+      guincho = { 'nome' => 'Guincho', 'contratada' => true, 'telefone' => '0800 000 0004' }
+      longa = Array.new(60) { |n| { 'nome' => "#{n} #{'x' * 100}", 'contratada' => true } }
+      com_coberturas(seguro('VALE'), [*longa, guincho])
+      expect(do_agente['VALE'].first).to eq('Guincho | telefone: 0800 000 0004')
+
+      Carteira::Apolice.find_by!(numero: 'VALE').update!(coberturas: { 'linhas' => [*longa.first(3), guincho] })
+      expect(do_agente['VALE'].last).to eq('Guincho | telefone: 0800 000 0004')
+    end
+
     it 'a leitura incompleta avisa, e a resposta inteira cabe no teto da ferramenta' do
       longa = Array.new(60) { |n| lidas.first.merge('nome' => "Vidro #{n}") }
       com_coberturas(seguro('VALE', bem: 'Carro Exemplo de Nome Comprido 1.0 Flex 2024'), longa, 'incompleta' => true)

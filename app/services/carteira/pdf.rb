@@ -91,6 +91,9 @@ class Carteira::Pdf
     arquivo = @apolice.pdf.blob
     @apolice.pdf.detach
     Carteira::Coberturas.esquecer(@apolice)
+    # #4030: o dono pode ter vindo deste PDF. O PDF certo, guardado depois, diz de novo de quem é o seguro.
+    # `update_columns`, como em `esquecer`: tirar o PDF não pode esbarrar na validação de um campo antigo.
+    @apolice.update_columns(dono_documento: nil) # rubocop:disable Rails/SkipsModelValidations
     anotar(TIRADO)
     arquivo
   end

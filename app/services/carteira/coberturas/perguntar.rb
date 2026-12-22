@@ -145,15 +145,39 @@ class Carteira::Coberturas::Perguntar
     todas.select { |linha| campo == 'limite' || (linha[campo].present? && linha[campo].to_s.squish != valor) }.pluck('nome')
   end
 
-  # Pedaço inteiro (Carteira::Leitor::Tokens), e depois do nome, com a pontuação e os símbolos dele: "5" não é "5%". `nomes`:
-  # os que não podem aparecer entre o nome e o valor.
+  # O valor inteiro, depois do nome, com a pontuação e os símbolos dele: "5" não é "5%", e "390,00" não é o fim de "1.390,00".
+  # `nomes`: os que não podem aparecer entre o nome e o valor.
   def junto?(trecho, nome, valor, nomes)
-    return false unless [nome, valor].all? { |parte| TOKENS.sequencia?(TOKENS.new(trecho).palavras, TOKENS.new(parte).palavras) }
+    return false unless TOKENS.sequencia?(TOKENS.new(trecho).palavras, TOKENS.new(nome).palavras)
 
-    _antes, achou, depois = colado(trecho).partition(colado(nome))
-    entre, com_valor, = depois.partition(colado(valor))
-    achou.present? && com_valor.present? && nomes.none? { |outro| entre.include?(colado(outro)) }
+    entre = entre_o_nome_e_o_valor(trecho, nome, valor)
+    return false if entre.nil?
+
+    nomes.map { |outro| blocos(outro).join }.reject(&:empty?).none? { |outro| entre.join.include?(outro) }
   end
 
-  def colado(texto) = texto.squish.downcase.delete(' ')
+  # Os pedaços entre os dois, ou nil quando o valor não está inteiro depois do nome.
+  def entre_o_nome_e_o_valor(trecho, nome, valor)
+    procurado = blocos(valor)
+    return if procurado.empty?
+
+    depois = blocos(depois_do_nome(trecho, nome))
+    onde = depois.each_index.find { |indice| depois[indice, procurado.size] == procurado }
+    depois.first(onde) if onde
+  end
+
+  # O texto que vem depois do nome, achado sem contar os espaços, que o PDF pode trazer fora do lugar. Vazio quando ele não está.
+  def depois_do_nome(trecho, nome)
+    letras = trecho.downcase.chars
+    com_letra = letras.each_index.reject { |indice| letras[indice].blank? }
+    procurado = nome.downcase.chars.reject(&:blank?)
+    inicio = letras.values_at(*com_letra).join.index(procurado.join)
+    inicio ? letras.drop(com_letra[inicio + procurado.size - 1] + 1).join : ''
+  end
+
+  # Os pedaços com a pontuação de dentro (Carteira::Leitor::Tokens#blocos). O cifrão fica separado do número e o "%", junto,
+  # estejam como estiverem na página: "R$350,00" é "R$ 350,00", e "5 %" é "5%".
+  def blocos(texto)
+    TOKENS.new(texto.downcase.gsub(TOKENS::CIFRAO, " #{TOKENS::CIFRAO} ").gsub(" #{TOKENS::PORCENTO}", TOKENS::PORCENTO)).blocos
+  end
 end

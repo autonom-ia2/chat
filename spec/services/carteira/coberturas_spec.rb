@@ -35,6 +35,10 @@ RSpec.describe Carteira::Coberturas, :aggregate_failures do
     allow(cliente).to receive(:create).and_return({ text: resposta.to_json, usage: {} })
   end
 
+  def junto?(trecho, nome, valor, outros = [])
+    described_class::Perguntar.new(account: account).send(:junto?, trecho, nome, valor, outros)
+  end
+
   def ler
     described_class::Ler.new(apolice.reload, apolice.coberturas_do_pdf, cliente: cliente).call
     apolice.reload
@@ -45,7 +49,7 @@ RSpec.describe Carteira::Coberturas, :aggregate_failures do
 
     it 'põe na fila uma vez por PDF, só com os ids, e de novo quando o PDF muda' do
       expect { described_class.pedir(apolice) }
-        .to have_enqueued_job(Carteira::LerCoberturasJob).with(apolice.id, apolice.pdf.blob_id).on_queue('deferred').once
+        .to have_enqueued_job(Carteira::LerCoberturasJob).with(apolice.id, apolice.pdf.blob_id).on_queue('leituras_longas').once
       expect { described_class.pedir(apolice) }.not_to have_enqueued_job
 
       guardar_pdf('apolice_empresarial.pdf')
@@ -116,8 +120,19 @@ RSpec.describe Carteira::Coberturas, :aggregate_failures do
                { 'nome' => 'Cobertura que não existe' }, { 'nome' => 'Danos materiais a terceiros', 'pagina' => 99 })
 
       expect(ler.coberturas).to eq('incompleta' => true, 'linhas' => [{ 'nome' => 'Colisão, incêndio e roubo', 'contratada' => true,
-                                                                        'limite' => '100', 'franquia' => '100%' }])
-      expect(described_class::Perguntar.new(account: account).send(:junto?, 'Vidros franquia de 5 usos', 'Vidros', '5%', [])).to be(false)
+                                                                        'franquia' => '100%', 'conferir' => ['limite'] }])
+      expect(junto?('Vidros franquia de 5 usos', 'Vidros', '5%')).to be(false)
+    end
+
+    it 'o pedaço de um valor maior não é o valor, e o espaço do cifrão ou da porcentagem não atrapalha' do
+      expect(junto?('Para-brisa 1.390,00', 'Para-brisa', '390,00')).to be(false)
+      expect(junto?('Para-brisa 1.390,00', 'Para-brisa', '1.390')).to be(false)
+      expect(junto?('Para-brisa R$1.390,00', 'Para-brisa', 'R$ 1.390,00')).to be(true)
+      expect(junto?('Para-brisa R$ 1.390,00', 'Para-brisa', '1.390,00')).to be(true)
+      expect(junto?('Pára - brisa 10 % (mínimo R$ 500,00)', 'Pára-brisa', '10% (mínimo R$ 500,00)')).to be(true)
+      expect(junto?('Casco 10 % (mínimo R$ 500,00)', 'Casco', '10% (mínimo R$ 500,00)')).to be(true)
+      # O primeiro 390,00 inteiro está depois de outra cobertura.
+      expect(junto?('Colisão 1.390,00 Vidros 390,00', 'Colisão', '390,00', ['Vidros'])).to be(false)
     end
 
     it 'o limite que está depois do nome de outra cobertura é o dela, e fica a conferir' do
@@ -245,13 +260,14 @@ RSpec.describe Carteira::Coberturas, :aggregate_failures do
       expect(apolice.reload.coberturas).to be_nil
     end
 
-    it 'tirado o PDF, o que foi lido sai junto; e nada disso vai no JSON do seguro' do
+    it 'tirado o PDF, o que foi lido e o dono saem junto; e nada disso vai no JSON do seguro' do
       responde({ 'nome' => 'Danos materiais a terceiros' })
       expect(ler.as_json.keys).not_to include('coberturas')
       expect(apolice.inspect).not_to include('Danos materiais')
 
       Carteira::Pdf.new(apolice, user: create(:user, account: account)).tirar
-      expect(apolice.reload).to have_attributes(coberturas: nil, coberturas_do_pdf: nil, coberturas_pedidas_em: nil, coberturas_falhas: nil)
+      expect(apolice.reload).to have_attributes(coberturas: nil, coberturas_do_pdf: nil, coberturas_pedidas_em: nil, coberturas_falhas: nil,
+                                                dono_documento: nil)
     end
   end
 

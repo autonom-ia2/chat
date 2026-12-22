@@ -19,21 +19,23 @@ class Autonomia::Agents::Tools::Native::SegurosDoCliente < Autonomia::Agents::To
   SLUG = 'seguros_do_cliente'.freeze
   FLAG = 'agente_conhece_seguro'.freeze
 
-  # Vai na frente de toda orientação que pede algo ao cliente.
+  # Vai na frente de toda orientação em que o cliente fica sem os seguros: a que pede algo a ele e a que passa para a equipe,
+  # que pode não estar ali na hora.
   EMERGENCIA = 'Se ele bateu o carro, foi roubado ou precisa de socorro agora, não peça documento: ajude, ache o telefone de ' \
                'assistência da seguradora que ele disser e chame a equipe. '.freeze
   ORIENTACOES = {
     teste: 'Este é um teste, sem cliente de verdade: não há seguro para consultar. No atendimento, esta consulta traz os ' \
            'seguros do cliente depois que ele confirma quem é. Siga sem ela e não invente.',
-    outro_canal: 'Por este canal não dá para confirmar quem é o cliente. Não peça documento: passe para a equipe, com o ' \
-                 'que ele quer saber.',
+    outro_canal: "#{EMERGENCIA}Por este canal não dá para confirmar quem é o cliente. Não peça documento: passe para a equipe, " \
+                 'com o que ele quer saber.',
     precisa_confirmar: "#{EMERGENCIA}Ainda não sabemos quem escreve deste número. Peça, numa mensagem só e com naturalidade, " \
                        'o CPF escrito (não em foto) e a data de nascimento ou a placa do carro. Se ele já escreveu os dois há ' \
                        'pouco, não peça: consulte de novo com eles. Dado de conversa antiga ou do histórico não ' \
                        'vale. Se o seguro é de uma empresa, não peça nada: passe para a equipe.',
     falta_cpf: "#{EMERGENCIA}Faltou o CPF na consulta. Se ele já escreveu o CPF há pouco, não peça: consulte de novo com o CPF e " \
                'este dado. Se não escreveu, peça só o CPF.',
-    empresa: 'O seguro de empresa é respondido pela equipe. Não peça outro documento: passe para ela, com o que o cliente quer saber.',
+    empresa: "#{EMERGENCIA}O seguro de empresa é respondido pela equipe. Não peça outro documento: passe para ela, com o que o " \
+             'cliente quer saber.',
     cpf_invalido: "#{EMERGENCIA}Esse CPF tem um número errado. Peça para o cliente conferir e mandar de novo.",
     cpf_nao_escrito: "#{EMERGENCIA}Esse CPF não foi escrito agora por este número. Peça para o cliente escrever o CPF dele em " \
                      'texto, com a data de nascimento ou a placa do carro.',
@@ -44,10 +46,10 @@ class Autonomia::Agents::Tools::Native::SegurosDoCliente < Autonomia::Agents::To
                'números dele; ele também pode mandar o dado que faltou (nascimento ou placa). Só consulte de novo com dado ' \
                'diferente. Se já pediu para conferir, passe para a equipe com o que ele quer saber. Não diga que ele não tem ' \
                'seguro nem que o CPF não existe.',
-    muitas_tentativas: 'Os dados não bateram várias vezes. Não peça de novo: diga que a equipe vai olhar e passe para ela, ' \
-                       'com o que o cliente quer saber.',
-    sem_seguro: 'O cliente está confirmado, e a corretora não tem seguro atual guardado para ele aqui. Diga que a equipe vai ' \
-                'conferir e passe para ela, com o que ele quer saber.',
+    muitas_tentativas: "#{EMERGENCIA}Os dados não bateram várias vezes. Não peça de novo: diga que a equipe vai olhar e passe " \
+                       'para ela, com o que o cliente quer saber.',
+    sem_seguro: "#{EMERGENCIA}O cliente está confirmado, e a corretora não tem seguro atual guardado para ele aqui. Diga que a " \
+                'equipe vai conferir e passe para ela, com o que ele quer saber.',
     seguros: 'Estes são os seguros do cliente. Responda só o que ele perguntou, com estes dados e em palavras simples. Cobertura e ' \
              'franquia: responda pelo que está em `coberturas`, dizendo o limite e a franquia quando houver. O que não está na ' \
              'lista, não deduza: diga que não achou isso na apólice e passe a pergunta para a equipe. Quando ela diz para consultar ' \

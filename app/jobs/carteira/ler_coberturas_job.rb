@@ -1,9 +1,9 @@
 # A leitura das coberturas do PDF de um seguro (#4030; Carteira::Coberturas::Ler). Recebe só os ids do seguro e do arquivo:
 # nada do PDF nem do segurado entra na fila. Quem põe na fila é Carteira::Coberturas.pedir.
 class Carteira::LerCoberturasJob < ApplicationJob
-  # Abaixo da scheduled_jobs, como a prospecção: são até 12 páginas de OCR e a IA, e uma carteira grande não pode segurar os
-  # agendamentos de todas as contas.
-  queue_as :deferred
+  # Fila com threads só dela: são até 12 páginas de OCR e a IA, e uma carteira grande não pode ocupar as threads que respondem
+  # aos clientes de todas as contas.
+  queue_as AgentToolsQueue::LEITURAS.to_sym
   # A IA ou o OCR fora do ar, ou o arquivo ainda subindo: tenta mais uma vez e desiste sem barulho; a rotina pede de novo no
   # dia seguinte (Carteira::Coberturas::PERDIDA).
   retry_on(Carteira::Leitor::Campos::Falhou, ActiveStorage::FileNotFoundError, wait: 5.minutes, attempts: 2) do |job, erro|

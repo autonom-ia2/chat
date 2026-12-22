@@ -1,7 +1,8 @@
 # De quem é o seguro (#4030): o CPF ou o CNPJ do segurado, guardado no próprio seguro quando a fonte dele o traz escrito (o
 # PDF da apólice, o conector). Não sai da ficha: a pessoa da ficha pode ter mudado de CPF, e quando duas fichas são juntadas
 # os seguros das duas ficam na mesma. A apólice nova que a pessoa escreve na renovação também nasce sem ele: o segurado pode
-# ter mudado. Nulo é "não se sabe", e quem mostra seguro ao cliente não pode adivinhar.
+# ter mudado. Ele sai quando o PDF é tirado do seguro (Carteira::Pdf#tirar) e quando o número muda para o de outra apólice
+# (Carteira::Corrigir, Carteira::Pdf::Aceitar). Nulo é "não se sabe", e quem mostra seguro ao cliente não pode adivinhar.
 #
 # Fica na forma de comparação (Relacionamentos::NumeroDeDocumento#canonico), com a mesma cifra determinística de
 # Relacionamentos::Documento quando a instalação tem as chaves. Nunca aparece em `inspect`, no JSON padrão do model nem em

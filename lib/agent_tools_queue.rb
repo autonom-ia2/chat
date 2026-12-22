@@ -15,11 +15,17 @@
 # número tem uma fonte só. Em produção (31/10/2026), um worker por stack: Hub2You com SIDEKIQ_CONCURRENCY=30 e
 # max_connections 181; Autonom.ia com o padrão 10 e max_connections 79. Os +10 cabem nas duas.
 #
+# #4030 — a segunda fila própria, `leituras_longas`: a leitura das coberturas do PDF de um seguro (OCR de até 12 páginas e até
+# 3 minutos de IA). A prioridade das filas comuns não tira um job que já começou, e uma carteira nova ocuparia todas as
+# threads. Aqui são duas de cada vez, e o resto espera sem atrasar ninguém: a leitura é feita antes de o cliente perguntar.
+#
 # Carregado à mão pelo `database.yml` (antes do autoload), por isso só Ruby puro aqui; o `Sidekiq`, que o database.yml
 # já usa, é lido na hora da chamada.
 module AgentToolsQueue
   FILA = 'agent_tools'.freeze
   CONCORRENCIA_PADRAO = 10
+  LEITURAS = 'leituras_longas'.freeze
+  LEITURAS_DE_CADA_VEZ = 2
 
   module_function
 
@@ -27,9 +33,10 @@ module AgentToolsQueue
     inteiro('AGENT_TOOLS_CONCURRENCY', CONCORRENCIA_PADRAO)
   end
 
-  # `principal`: as threads do processo principal, as do capsule padrão que o Sidekiq montou do `config/sidekiq.yml`.
+  # `principal`: as threads do processo principal, as do capsule padrão que o Sidekiq montou do `config/sidekiq.yml`. Mais as
+  # dos dois capsules daqui.
   def pool_do_sidekiq(principal = Sidekiq.default_configuration.concurrency)
-    principal + concorrencia
+    principal + concorrencia + LEITURAS_DE_CADA_VEZ
   end
 
   # ENV que não é inteiro positivo não derruba o boot (o database.yml lê isto antes de tudo): cai no padrão e avisa no
@@ -44,9 +51,11 @@ module AgentToolsQueue
 
   # Chamado pelo `Sidekiq.configure_server` do initializer.
   def configurar(config)
-    config.capsule(FILA) do |capsule|
-      capsule.concurrency = concorrencia
-      capsule.queues = [FILA]
+    { FILA => concorrencia, LEITURAS => LEITURAS_DE_CADA_VEZ }.each do |fila, threads|
+      config.capsule(fila) do |capsule|
+        capsule.concurrency = threads
+        capsule.queues = [fila]
+      end
     end
   end
 end

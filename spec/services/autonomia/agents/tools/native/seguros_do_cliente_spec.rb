@@ -135,11 +135,8 @@ RSpec.describe Autonomia::Agents::Tools::Native::SegurosDoCliente, :aggregate_fa
       expect(consultar['situacao']).to eq('sem_seguro')
     end
 
-    it 'a orientação que pede algo ao cliente começa pela emergência' do
-      pedem = described_class::ORIENTACOES.slice(:precisa_confirmar, :falta_cpf, :cpf_invalido, :cpf_nao_escrito, :falta_dado, :dado_invalido,
-                                                 :nao_bateu)
-
-      expect(pedem.values).to all(start_with(described_class::EMERGENCIA))
+    it 'toda orientação em que o cliente fica sem os seguros começa pela emergência' do
+      expect(described_class::ORIENTACOES.except(:teste, :seguros).values).to all(start_with(described_class::EMERGENCIA))
     end
 
     it 'no Testar e fora do WhatsApp oficial não consulta nada' do

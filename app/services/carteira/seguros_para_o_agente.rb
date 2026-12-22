@@ -92,8 +92,16 @@ class Carteira::SegurosParaOAgente
     [linha['nome'], ('NÃO contratada' unless linha['contratada']), *valores, *a_conferir].compact.join(' | ')
   end
 
+  # Quando não cabem todas, as que têm telefone vêm primeiro: é o que o cliente precisa na emergência, e na apólice elas
+  # costumam ser as últimas.
+  def em_ordem(linhas)
+    return linhas if linhas.sum { |linha| em_texto(linha).length } <= COBERTURAS_MAXIMO
+
+    linhas.partition { |linha| linha['telefone'] }.flatten(1)
+  end
+
   def que_cabem(lidas)
-    linhas = lidas['linhas'].map { |linha| em_texto(linha) }
+    linhas = em_ordem(lidas['linhas']).map { |linha| em_texto(linha) }
     tamanho = 0
     cabem = linhas.take_while { |linha| (tamanho += linha.length) <= COBERTURAS_MAXIMO }
     lidas['incompleta'] || cabem.size < linhas.size ? cabem + [HA_MAIS_COBERTURAS] : cabem
