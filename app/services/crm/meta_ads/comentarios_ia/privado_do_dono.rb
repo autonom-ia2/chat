@@ -51,9 +51,9 @@ class Crm::MetaAds::ComentariosIa::PrivadoDoDono
     do_cuidado || da_linha(linha, motivo)
   end
 
-  # #4039: o privado sairia, se o cuidado mandasse no privado: a tela leva a ligá-lo, também com o cuidado pausado.
-  def falta_ligar?(linha, motivo)
-    @cuidado.present? && !@cuidado.no_privado? && da_linha(linha, motivo).nil?
+  # #4039: o privado sairia neste comentário, se o cuidado estivesse ligado e mandando no privado: a tela leva a ligar o que falta.
+  def so_falta_o_cuidado?(linha, motivo)
+    @cuidado.present? && da_linha(linha, motivo).nil?
   end
 
   # O motivo de estar com o dono, pelo que está gravado, para quem não tem a tela (o job). O Painel o conta com mais detalhe

@@ -64,3 +64,17 @@ Escrita antes de qualquer mudança na instrução:
 - nenhum pedido vira reclamação;
 - grupos inéditos, contados à parte: 24 pedidos em três convites diferentes, e comentários soltos em post com convite e em post **sem** convite
   (nunca o privado).
+
+## O conserto
+
+Ainda sem rodada paga: o resultado entra aqui, inclusive se reprovar.
+
+- **Instrução:** quando a legenda convida a comentar para receber algo, atender ao convite é pedir aquilo, mesmo com uma palavra só. Quem lê
+  o convite é o modelo; não há lista de palavras. Com "para quem", ele continua decidindo quem recebe.
+- **Só no comentário:** decisão nova, `material_request`. O comentário fica com o dono (`kept_for_owner`, a ação que já existia), sem resposta
+  pública e sem conversa urgente. O Painel lê a decisão na linha `ai_seen` e diz "Pediu o material". Sem migration; numa volta de versão, o
+  comentário continua contado, com o texto genérico.
+- **Cuidado antigo sem oferta e sem "para quem":** a instrução proibia `private`, e o pedido só teria a reclamação como saída. O convite virou
+  a exceção, e o pedido fica com o dono.
+- **Tela:** quem pediu fica em "Esperando você", com o botão que leva a ligar o envio no privado. Ligar não manda nada a quem já pediu, e a tela
+  diz isso.

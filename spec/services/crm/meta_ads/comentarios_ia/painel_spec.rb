@@ -329,6 +329,15 @@ RSpec.describe Crm::MetaAds::ComentariosIa::Painel do
       expect(item('3')).to include(kind: 'material_pending', can_send_private: true, can_turn_on_private: false)
     end
 
+    it 'ligado o privado e pausado, diz que falta voltar a cuidar; sem a rede liberada, não promete isso', :aggregate_failures do
+      pediu('3')
+      care.update!(modes: %w[comment private], status: 'paused')
+
+      expect(item('3')).to include(kind: 'material_paused', can_send_private: false, can_turn_on_private: false)
+      allow(Crm::MetaAds::ComentariosIa::Rede).to receive(:privado_na_fonte?).and_return(false)
+      expect(item('3')).to include(kind: 'material_pending', can_send_private: false)
+    end
+
     it 'passados os 7 dias, diz que o privado não sai mais', :aggregate_failures do
       pediu('5')
 

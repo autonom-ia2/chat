@@ -206,6 +206,16 @@ const finishDono = async ({ phrase, ligar, ...cuidado }) => {
   }
   changing.value = false;
   focusHeading();
+  // #4039: ligar o privado não manda nada a quem já pediu.
+  if (
+    abrirEm.value === NO_PRIVADO &&
+    painel.value?.to_see?.some(
+      item => item.kind === 'material_pending' && item.can_send_private
+    )
+  ) {
+    useAlert(t(`${KEY}.ON.MATERIAL.TURNED_ON`));
+    return;
+  }
   if (wasChanging) {
     useAlert(t(`${KEY}.ON.${ligar ? 'SAVED_AND_RESUMED' : 'SAVED'}`));
     return;

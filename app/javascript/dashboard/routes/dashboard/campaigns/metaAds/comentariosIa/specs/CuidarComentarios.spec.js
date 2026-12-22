@@ -1712,6 +1712,61 @@ describe('CuidarComentarios (#2212)', () => {
     });
   });
 
+  // #4039: ligar o privado a partir de quem pediu o material não manda nada a quem já pediu: a tela diz.
+  it.each([
+    ['on', 'Quem já pediu ainda não recebeu'],
+    ['paused', 'guardei as mudanças'],
+  ])('ligado o privado com o cuidado em %s, avisa: %s', async (care, aviso) => {
+    const pediu = {
+      id: '1',
+      kind: 'material',
+      network: 'instagram',
+      author: 'ana',
+      text: 'TIME',
+      can_send_private: false,
+      can_turn_on_private: true,
+    };
+    const so = { message: 'Oi!', para_quem: 'Todos', modes: ['comment'] };
+    ComentariosIaAPI.getCuidado.mockResolvedValue({
+      data: painel({ ...so, care, to_see: [pediu] }),
+    });
+    ComentariosIaAPI.previa.mockResolvedValue({ data: null });
+    ComentariosIaAPI.saveCuidado.mockResolvedValue({
+      data: painel({
+        ...so,
+        care,
+        modes: ['comment', 'private'],
+        to_see: [
+          {
+            ...pediu,
+            kind: care === 'on' ? 'material_pending' : 'material_paused',
+            can_send_private: care === 'on',
+            can_turn_on_private: false,
+          },
+        ],
+      }),
+    });
+    const wrapper = await montar();
+    await wrapper.find('[data-ia-turn-on-private]').trigger('click');
+    await wrapper.find('[data-ia-dono-next]').trigger('click');
+    await wrapper.find('[data-ia-dono-next]').trigger('click');
+    await flushPromises();
+    await wrapper
+      .find(
+        care === 'on'
+          ? '[data-ia-dono-start]'
+          : '[data-ia-dono-guardar-pausado]'
+      )
+      .trigger('click');
+    await flushPromises();
+
+    expect(ComentariosIaAPI.saveCuidado.mock.lastCall[1].quem.modes).toEqual([
+      'comment',
+      'private',
+    ]);
+    expect(useAlert).toHaveBeenLastCalledWith(expect.stringContaining(aviso));
+  });
+
   // #3306: o post ligado que só manda para quem segue.
   describe('ligado só para quem segue', () => {
     const ligado = (extra = {}) =>

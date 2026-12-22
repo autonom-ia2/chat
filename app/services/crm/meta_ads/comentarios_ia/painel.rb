@@ -16,7 +16,8 @@
 #   `results.public`, quantas perguntas ela respondeu no próprio comentário. Com a resposta no comentário, o que o agente não
 #   soube responder e o assunto do dono vêm como `kept`, não como `no_private`.
 # - Quem pediu o material do post a um cuidado que só responde no comentário (#4039): `material`, e `can_turn_on_private` quando ligar o
-#   privado resolve. Ligado o privado, `material_pending`, com o "Chamar no privado"; passados os 7 dias, `material_older`.
+#   privado resolve. Ligado o privado, `material_pending`, com o "Chamar no privado"; pausado, `material_paused`; passados os 7 dias,
+#   `material_older`.
 # - O limite de mensagens por hora da Meta (#4010, EsperaDoLimite): `queue`, quem espera a vez e o "Tentar de novo" em andamento.
 #   Quem está na fila não está com o dono; se os 7 dias passam antes da vez, passa a estar (`expired`).
 # - Como o privado chega (#3306): direto, com convite para seguir ou só para quem segue, com link e arquivo (EntregaNoPainel).
@@ -338,7 +339,7 @@ class Crm::MetaAds::ComentariosIa::Painel # rubocop:disable Metrics/ClassLength 
     pode = privado_do_dono.pode?(linha, kind)
     tentou = privado_do_dono.tentou_em(linha)
     comentario(linha).merge(kind: kind, conversation_path: caminho(acoes.values.compact.first), can_send_private: pode,
-                            can_turn_on_private: kind == 'material' && privado_do_dono.falta_ligar?(linha, kind),
+                            can_turn_on_private: kind == 'material' && privado_do_dono.so_falta_o_cuidado?(linha, kind),
                             can_retry: pode && kind == 'failed' && tentou.nil?, owner_tried_at: tentou&.iso8601)
   end
 
@@ -379,7 +380,9 @@ class Crm::MetaAds::ComentariosIa::Painel # rubocop:disable Metrics/ClassLength 
   def do_material(linha)
     return 'material_older' unless recente?(linha)
 
-    cuidado&.no_privado? ? 'material_pending' : 'material'
+    return 'material' unless cuidado&.no_privado?
+
+    cuidado.status == 'paused' && privado_do_dono.so_falta_o_cuidado?(linha, 'material_pending') ? 'material_paused' : 'material_pending'
   end
 
   # nil: chegou depois de ligar, com o cuidado ligado, e a IA ainda não leu (está na fila dela): não fica com o dono.

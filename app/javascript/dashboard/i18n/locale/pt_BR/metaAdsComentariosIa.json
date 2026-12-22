@@ -174,7 +174,8 @@
         "expired": "Muita gente comentou, e os 7 dias que a Meta dá para mandar no privado passaram antes da vez desta pessoa. Responda no comentário.",
         "material": "Pediu o material. Este cuidado não manda no privado.",
         "material_pending": "Pediu o material e ainda não recebeu.",
-        "material_older": "Pediu o material há mais de 7 dias: não dá mais para mandar no privado. Responda no comentário."
+        "material_older": "Pediu o material, mas o prazo de 7 dias para mandar no privado acabou. Responda no comentário.",
+        "material_paused": "Pediu o material e ainda não recebeu. Toque em “Voltar a cuidar” para poder mandar."
       },
       "KIND_PRIVADO": {
         "skipped": "Não parecia um pedido, então não mandei.",
@@ -304,9 +305,14 @@
       },
       "MATERIAL": {
         "TITLE": "{count} pessoa pediu o material | {count} pessoas pediram o material",
-        "TEXT": "Este cuidado não manda no privado. Ligue o privado para poder mandar.",
-        "BUTTON": "Ligar o privado"
-      }
+        "TEXT": "Hoje eu só respondo no comentário. Ligue o envio e depois mande para cada pessoa.",
+        "BUTTON": "Ligar o envio no privado",
+        "TURNED_ON": "Pronto, o privado está ligado. Quem já pediu ainda não recebeu: toque em “Chamar no privado”.",
+        "ASK": "Para mandar o material, é preciso ligar o envio no privado. Peça a quem cuida da conta.",
+        "NONE": "Esta rede ainda não deixa mandar. Responda no comentário e diga onde pegar o material."
+      },
+      "REPLY_ON_POST": "Responder no post",
+      "REPLY_ON_AD": "Responder no anúncio"
     },
     "DONO": {
       "STEP": "Passo {step} de {total}",
@@ -434,7 +440,8 @@
         "TEXT": "Eu leio e respondo no comentário ou no privado, se eu souber. | Eu leio os {count} e respondo no comentário ou no privado os que eu souber.",
         "CONFIRM": "Ler e responder"
       },
-      "OLDER": "Outro comentário tem mais de 7 dias. Ele fica com você. | Outros {count} comentários têm mais de 7 dias. Eles ficam com você."
+      "OLDER": "Outro comentário tem mais de 7 dias. Ele fica com você. | Outros {count} comentários têm mais de 7 dias. Eles ficam com você.",
+      "PRIVATE_PICKED": "Já marquei “Chamo no privado” para você. Toque em “Continuar” e prepare a mensagem com o material."
     },
     "QUEM": {
       "TITLE": "Quem responde os comentários?",

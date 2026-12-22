@@ -89,8 +89,10 @@ const guardados = liberados(props.data.modes || []);
 const modos = ref(
   guardados.length ? guardados : liberados([NO_COMENTARIO, NO_PRIVADO])
 );
-if (props.abrirEm === NO_PRIVADO && !modos.value.includes(NO_PRIVADO))
-  modos.value = liberados([...modos.value, NO_PRIVADO]);
+// Quem vem do "Ligar o envio no privado" não escolhe de novo: ele já chega marcado, e a tela diz o que falta.
+const vemLigar = props.abrirEm === NO_PRIVADO && privadoLiberado.value;
+if (vemLigar && !modos.value.includes(NO_PRIVADO))
+  modos.value = [...modos.value, NO_PRIVADO];
 // Quem responde: o escolhido pelo dono, ou ninguém (vale o agente da caixa). Agentes traz para cá com `agente` e `modos`:
 // quem pediu a um agente que já existe para cuidar deste post, ou quem acabou de criar um (`novo`). O endereço vale uma
 // vez só: da próxima, vale o que foi gravado.
@@ -314,7 +316,7 @@ const draftOrTimeout = () => {
 };
 onMounted(async () => {
   if (!props.draft || !privadoLiberado.value) return;
-  if (props.changing || message.value.trim()) return;
+  if ((props.changing && !vemLigar) || message.value.trim()) return;
   writing.value = true;
   let texto = '';
   try {
@@ -577,6 +579,17 @@ const FIELD =
         {{
           $t(`META_ADS_COMMENTS_AI.QUEM.${novo ? 'CREATED' : 'CHOSEN'}_STOPPED`)
         }}
+      </p>
+      <p
+        v-if="vemLigar && noPrivado"
+        data-ia-dono-privado-marcado
+        class="m-0 flex items-start gap-2 rounded-xl bg-n-blue-2 px-4 py-3 text-sm font-medium leading-6 text-n-slate-12 ring-1 ring-inset ring-n-blue-4"
+      >
+        <span
+          class="i-lucide-check mt-1 size-4 shrink-0 text-n-blue-11"
+          aria-hidden="true"
+        />
+        {{ $t('META_ADS_COMMENTS_AI.MODO.PRIVATE_PICKED') }}
       </p>
       <PassoModo
         v-model="modos"

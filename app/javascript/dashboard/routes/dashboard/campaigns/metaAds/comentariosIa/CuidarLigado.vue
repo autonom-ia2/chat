@@ -271,19 +271,29 @@ const SO_ERA_PRIVADO = [
 ];
 // #4039: quem pediu o material a um cuidado que só responde no comentário. O servidor diz onde ligar o privado resolve
 // (`can_turn_on_private`); mais de uma pessoa, um botão só, no alto do grupo.
-const DO_MATERIAL = ['material', 'material_pending'];
+const DO_MATERIAL = ['material', 'material_pending', 'material_older'];
 const semPrivado = item => {
   if (!props.canManage || item.can_send_private || privadoDe(item))
     return false;
-  if (DO_MATERIAL.includes(item.kind)) return !item.can_turn_on_private;
   return (
     SO_ERA_PRIVADO.includes(item.kind) &&
     (props.data.private_available === false || !on.value)
   );
 };
-const queremOMaterial = computed(() =>
-  props.canManage ? toSee.value.filter(item => item.can_turn_on_private) : []
+// O material que não sai mais no privado (a rede não deixa, ou passou do prazo): o caminho é responder no comentário.
+const respondeAli = item =>
+  DO_MATERIAL.includes(item.kind) &&
+  !item.can_send_private &&
+  !item.can_turn_on_private;
+const semRedeProMaterial = item =>
+  respondeAli(item) && item.kind !== 'material_older' && !privadoDe(item);
+const podemReceber = computed(() =>
+  toSee.value.filter(item => item.can_turn_on_private)
 );
+const queremOMaterial = computed(() =>
+  props.canManage ? podemReceber.value : []
+);
+const vendoOMaterial = ref(false);
 const ligarParaTodos = computed(() => queremOMaterial.value.length > 1);
 const ligaNoCartao = item =>
   !ligarParaTodos.value && queremOMaterial.value.includes(item);
@@ -359,6 +369,9 @@ const COM_PRIVADO = [
 const textoDoMotivo = item => {
   if (noComentario.value && COM_RESPOSTA[item.kind])
     return `${KEY}.KIND.${COM_RESPOSTA[item.kind]}`;
+  // Só quem pode mudar o cuidado tem o "Voltar a cuidar".
+  if (item.kind === 'material_paused' && !props.canManage)
+    return `${KEY}.KIND.material_pending`;
   if (comBotao(item) && COM_PRIVADO.includes(item.kind))
     return `${KEY}.${conexao.value ? 'KIND_PRIVADO_SEM_CONEXAO' : 'KIND_PRIVADO'}.${item.kind}`;
   return `${KEY}.KIND.${item.kind}`;
@@ -378,9 +391,12 @@ const PRIMEIROS = 5;
 const vendoOResto = ref(false);
 // O cartão de quem o botão de todos resolve não repete o motivo nem o botão.
 const peloDeTodos = item => paraTodos.value && recusados.value.includes(item);
+const recolhido = item =>
+  (peloDeTodos(item) && !vendoTodos.value) ||
+  (ligarParaTodos.value && item.can_turn_on_private && !vendoOMaterial.value);
 const doGrupo = group =>
-  group.key === 'waiting' && paraTodos.value && !vendoTodos.value
-    ? group.items.filter(item => !recusados.value.includes(item))
+  group.key === 'waiting'
+    ? group.items.filter(item => !recolhido(item))
     : group.items;
 const daLista = group =>
   group.key === 'waiting' && !vendoOResto.value
@@ -737,13 +753,45 @@ const startedText = computed(() => {
           </p>
           <Button
             data-ia-turn-on-private
-            icon="i-lucide-send"
+            icon="i-lucide-arrow-right"
             :label="$t(`${KEY}.MATERIAL.BUTTON`)"
             class="mt-2 !min-h-11 w-full !rounded-xl sm:w-auto"
             @click="emit('change', NO_PRIVADO)"
           />
         </div>
       </div>
+      <button
+        v-if="group.key === 'waiting' && ligarParaTodos"
+        type="button"
+        data-ia-material-see
+        :aria-expanded="vendoOMaterial"
+        class="inline-flex min-h-11 w-fit items-center gap-1.5 rounded-lg border-0 bg-transparent px-0 text-sm font-medium text-n-blue-11 hover:underline focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-n-brand"
+        @click="vendoOMaterial = !vendoOMaterial"
+      >
+        {{
+          vendoOMaterial
+            ? $t(`${KEY}.RETRY_ALL.CLOSE`)
+            : contado(`${KEY}.RETRY_ALL.SEE`, queremOMaterial.length)
+        }}
+        <span
+          class="size-4"
+          :class="
+            vendoOMaterial ? 'i-lucide-chevron-up' : 'i-lucide-chevron-down'
+          "
+          aria-hidden="true"
+        />
+      </button>
+      <p
+        v-if="group.key === 'waiting' && !canManage && podemReceber.length"
+        data-ia-material-ask
+        class="m-0 flex items-start gap-2 rounded-xl bg-n-blue-2 px-4 py-3 text-sm font-medium leading-6 text-n-slate-12 ring-1 ring-inset ring-n-blue-4"
+      >
+        <span
+          class="i-lucide-info mt-1 size-4 shrink-0 text-n-blue-11"
+          aria-hidden="true"
+        />
+        {{ $t(`${KEY}.MATERIAL.ASK`) }}
+      </p>
       <div
         v-if="group.key === 'waiting' && variosVencidos"
         data-ia-expired-all
@@ -848,6 +896,13 @@ const startedText = computed(() => {
           >
             {{ $t(`${KEY}.SEND_PRIVATE.NONE`) }}
           </p>
+          <p
+            v-if="semRedeProMaterial(item)"
+            data-ia-material-none
+            class="m-0 text-sm text-n-slate-11"
+          >
+            {{ $t(`${KEY}.MATERIAL.NONE`) }}
+          </p>
           <div class="flex flex-row flex-wrap items-center gap-3">
             <Button
               v-if="mostraBotao(item) && !peloDeTodos(item)"
@@ -869,7 +924,7 @@ const startedText = computed(() => {
             <Button
               v-if="ligaNoCartao(item)"
               data-ia-turn-on-private
-              icon="i-lucide-send"
+              icon="i-lucide-arrow-right"
               :label="$t(`${KEY}.MATERIAL.BUTTON`)"
               class="!min-h-11 w-full whitespace-nowrap !rounded-xl sm:w-auto"
               @click="emit('change', NO_PRIVADO)"
@@ -888,11 +943,16 @@ const startedText = computed(() => {
             <Button
               v-else-if="item.kind !== 'hidden' && canReply"
               data-ia-reply-comment
-              variant="link"
+              :variant="respondeAli(item) ? 'faded' : 'link'"
               color="slate"
               icon="i-lucide-external-link"
-              :label="$t(`${KEY}.${noAnuncio ? 'SEE_ON_AD' : 'SEE_ON_POST'}`)"
-              class="!min-h-11 whitespace-nowrap !rounded-xl !underline"
+              :label="
+                $t(
+                  `${KEY}.${respondeAli(item) ? 'REPLY' : 'SEE'}_ON_${noAnuncio ? 'AD' : 'POST'}`
+                )
+              "
+              class="!min-h-11 whitespace-nowrap !rounded-xl"
+              :class="!respondeAli(item) && '!underline'"
               @click="emit('reply')"
             />
           </div>
@@ -1091,6 +1151,8 @@ const startedText = computed(() => {
       <Button
         v-if="!on && canManage"
         data-ia-resume
+        :variant="queremOMaterial.length ? 'faded' : 'solid'"
+        :color="queremOMaterial.length ? 'slate' : 'blue'"
         icon="i-lucide-play"
         :label="$t(`${KEY}.RESUME`)"
         :is-loading="busy"

@@ -12,7 +12,8 @@ import { pollAiRequest } from '../helper/aiRequestPolling';
 // Painel: { network, private_available, care, message, para_quem, phrases,
 // read_old, results, unanswered, older, to_see, hidden, modes, responders,
 // agents, follow_available, delivery, invite_text, path_texts, button, file, queue: { waiting, retrying, hours, retried, missed } }. Cada item de to_see traz `can_send_private`
-// (#3489): o servidor diz em quais comentários o botão "Mandar o privado" cabe.
+// (#3489): o servidor diz em quais comentários o botão "Mandar o privado" cabe; e `can_turn_on_private` (#4039): onde ligar o privado
+// do cuidado resolve.
 const BASE = {
   post: id => `seus_posts/posts/${encodeURIComponent(id)}`,
   ad: id => `crm/meta_ads_connection/ads/${encodeURIComponent(id)}`,

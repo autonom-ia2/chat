@@ -174,7 +174,8 @@
         "expired": "Many people commented, and the 7 days Meta allows for private messages ended before this person's turn. Answer in the comment.",
         "material": "Asked for the material. This care doesn't send private messages.",
         "material_pending": "Asked for the material and has not received it yet.",
-        "material_older": "Asked for the material more than 7 days ago: I can't send a private message anymore. Reply in the comment."
+        "material_older": "Asked for the material, but the 7 days to send a private message are over. Reply in the comment.",
+        "material_paused": "Asked for the material and has not received it yet. Tap “Resume” so you can send it."
       },
       "KIND_PRIVADO": {
         "skipped": "It didn’t look like a request, so I didn’t send.",
@@ -304,9 +305,14 @@
       },
       "MATERIAL": {
         "TITLE": "{count} person asked for the material | {count} people asked for the material",
-        "TEXT": "This care doesn't send private messages. Turn them on to be able to send it.",
-        "BUTTON": "Turn on private messages"
-      }
+        "TEXT": "Right now I only reply in the comment. Turn it on, then send it to each person.",
+        "BUTTON": "Turn on private messages",
+        "TURNED_ON": "Done, private messages are on. People who already asked haven’t received it yet: tap “Message in private”.",
+        "ASK": "To send the material, private messages need to be on. Ask whoever manages the account.",
+        "NONE": "This network doesn’t allow it yet. Reply in the comment and say where to get the material."
+      },
+      "REPLY_ON_POST": "Reply on the post",
+      "REPLY_ON_AD": "Reply on the ad"
     },
     "DONO": {
       "STEP": "Step {step} of {total}",
@@ -435,7 +441,8 @@
         "SAMPLE_WHO": "Example comment",
         "SAMPLE": "Do you ship nationwide?",
         "SAMPLE_ANSWER": "Your agent's answer goes here, with what it knows about your business."
-      }
+      },
+      "PRIVATE_PICKED": "I already picked “I send a DM” for you. Tap “Continue” and prepare the message with the material."
     },
     "QUEM": {
       "TITLE": "Who replies to the comments?",

@@ -1,4 +1,4 @@
-import { mount } from '@vue/test-utils';
+import { flushPromises, mount } from '@vue/test-utils';
 import { createI18n } from 'vue-i18n';
 import en from 'dashboard/i18n/locale/en/metaAdsComentariosIa.json';
 import ptBR from 'dashboard/i18n/locale/pt_BR/metaAdsComentariosIa.json';
@@ -78,7 +78,7 @@ describe('quem pediu o material a um cuidado que só responde no comentário (#4
     );
     expect(wrapper.find('[data-ia-material-all]').exists()).toBe(false);
     expect(ligar(wrapper)).toHaveLength(1);
-    expect(ligar(wrapper)[0].text()).toBe('Ligar o privado');
+    expect(ligar(wrapper)[0].text()).toBe('Ligar o envio no privado');
     expect(wrapper.find('[data-ia-private-none]').exists()).toBe(false);
 
     await ligar(wrapper)[0].trigger('click');
@@ -88,25 +88,48 @@ describe('quem pediu o material a um cuidado que só responde no comentário (#4
   it.each([
     ['pt_BR', '3 pessoas pediram o material'],
     ['en', '3 people asked for the material'],
-  ])('%s: várias pessoas, um botão só, no alto do grupo', (locale, titulo) => {
-    const wrapper = montar([pediu('1'), pediu('2'), pediu('3')], { locale });
+  ])(
+    '%s: várias pessoas, um botão só, e a lista recolhida',
+    async (locale, titulo) => {
+      const wrapper = montar(
+        [
+          pediu('1'),
+          pediu('2'),
+          pediu('3'),
+          pediu('4', { kind: 'complaint', can_turn_on_private: false }),
+        ],
+        { locale }
+      );
 
-    expect(wrapper.find('[data-ia-material-all]').text()).toContain(titulo);
-    expect(ligar(wrapper)).toHaveLength(1);
-    expect(linhas(wrapper)).toHaveLength(3);
-    expect(wrapper.find('[data-ia-reason]').exists()).toBe(false);
-  });
+      expect(wrapper.find('[data-ia-material-all]').text()).toContain(titulo);
+      expect(ligar(wrapper)).toHaveLength(1);
+      expect(linhas(wrapper)).toHaveLength(1);
+
+      const ver = wrapper.find('[data-ia-material-see]');
+      expect(ver.attributes('aria-expanded')).toBe('false');
+      await ver.trigger('click');
+      expect(ver.attributes('aria-expanded')).toBe('true');
+      expect(linhas(wrapper)).toHaveLength(4);
+      expect(wrapper.findAll('[data-ia-reason]')).toHaveLength(1);
+    }
+  );
 
   it('onde ligar o privado não resolve, manda responder no comentário', () => {
-    const wrapper = montar([pediu('1', { can_turn_on_private: false })]);
+    const wrapper = montar([pediu('1', { can_turn_on_private: false })], {
+      props: { canReply: true },
+    });
 
     expect(ligar(wrapper)).toHaveLength(0);
-    expect(wrapper.find('[data-ia-private-none]').text()).toContain(
-      'responda no comentário'
+    expect(wrapper.find('[data-ia-private-none]').exists()).toBe(false);
+    expect(wrapper.find('[data-ia-material-none]').text()).toContain(
+      'Esta rede ainda não deixa mandar.'
+    );
+    expect(wrapper.find('[data-ia-reply-comment]').text()).toBe(
+      'Responder no post'
     );
   });
 
-  it('quem não pode mudar o cuidado lê o porquê, sem botão', () => {
+  it('quem não pode mudar o cuidado lê o porquê e a quem pedir, sem botão', () => {
     const wrapper = montar([pediu('1'), pediu('2')], {
       props: { canManage: false },
     });
@@ -114,7 +137,33 @@ describe('quem pediu o material a um cuidado que só responde no comentário (#4
     expect(ligar(wrapper)).toHaveLength(0);
     expect(wrapper.find('[data-ia-material-all]').exists()).toBe(false);
     expect(wrapper.findAll('[data-ia-reason]')).toHaveLength(2);
+    expect(wrapper.find('[data-ia-material-ask]').text()).toContain(
+      'Peça a quem cuida da conta.'
+    );
   });
+
+  it.each([
+    [true, 'Toque em “Voltar a cuidar” para poder mandar.'],
+    [false, 'Pediu o material e ainda não recebeu.'],
+  ])(
+    'com o privado ligado e o cuidado pausado, não diz que não dá (pode mudar: %s)',
+    (canManage, texto) => {
+      const wrapper = montar(
+        [pediu('1', { kind: 'material_paused', can_turn_on_private: false })],
+        {
+          data: { care: 'paused', modes: ['comment', 'private'] },
+          props: { canManage },
+        }
+      );
+
+      expect(wrapper.find('[data-ia-reason]').text()).toContain(texto);
+      expect(wrapper.find('[data-ia-reason]').text().includes('Voltar')).toBe(
+        canManage
+      );
+      expect(wrapper.find('[data-ia-private-none]').exists()).toBe(false);
+      expect(wrapper.find('[data-ia-material-none]').exists()).toBe(false);
+    }
+  );
 
   it('ligado o privado, o cartão oferece "Chamar no privado"', () => {
     const wrapper = montar(
@@ -142,7 +191,7 @@ describe('quem pediu o material a um cuidado que só responde no comentário (#4
       pediu('1', { kind: 'material_older', can_turn_on_private: false }),
     ]);
 
-    expect(linhas(wrapper)[0].text()).toContain('mais de 7 dias');
+    expect(linhas(wrapper)[0].text()).toContain('o prazo de 7 dias');
     expect(ligar(wrapper)).toHaveLength(0);
   });
 
@@ -175,6 +224,42 @@ describe('quem pediu o material a um cuidado que só responde no comentário (#4
           .findAll('[data-ia-modo]')
           .map(opcao => opcao.attributes('aria-checked'))
       ).toEqual(marcados);
+      expect(wrapper.find('[data-ia-dono-privado-marcado]').exists()).toBe(
+        abrirEm === 'private' && liberado
+      );
+      wrapper.unmount();
+    }
+  );
+
+  it.each([
+    ['private', '', 1, 'Oi! Aqui está o e-book.'],
+    ['private', 'A minha mensagem', 0, 'A minha mensagem'],
+    [null, '', 0, ''],
+  ])(
+    'aberto com %s e a mensagem "%s", pede o começo escrito pela IA %s vez(es)',
+    async (abrirEm, message, vezes, esperada) => {
+      const draft = vi.fn().mockResolvedValue('Oi! Aqui está o e-book.');
+      const wrapper = mount(CuidarDono, {
+        props: {
+          data: painelDoCuidado({
+            care: 'on',
+            modes: abrirEm ? ['comment'] : ['comment', 'private'],
+            message,
+          }),
+          preview: vi.fn().mockResolvedValue(null),
+          draft,
+          changing: true,
+          abrirEm,
+        },
+        global: global('pt_BR'),
+      });
+      await flushPromises();
+      await wrapper.find('[data-ia-dono-next]').trigger('click');
+
+      expect(draft).toHaveBeenCalledTimes(vezes);
+      expect(wrapper.find('[data-ia-dono-message]').element.value).toBe(
+        esperada
+      );
       wrapper.unmount();
     }
   );
