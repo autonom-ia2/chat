@@ -52,6 +52,10 @@ RSpec.describe Instagram::Portas::Link do
     expect(link.porta.arroba).to eq('lojanova')
   end
 
+  it 'só aceita texto na mensagem', :aggregate_failures do
+    [nil, false, 12, '  '].each { |texto| expect { link.salvar!(texto) }.to raise_error(ActiveRecord::RecordInvalid) }
+  end
+
   it 'quem nunca levou o link não vê aviso' do
     no_instagram('lojaexemplo')
     link.na_tela

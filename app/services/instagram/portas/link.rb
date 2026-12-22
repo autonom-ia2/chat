@@ -32,7 +32,7 @@ class Instagram::Portas::Link
 
   # Levanta ActiveRecord::RecordInvalid quando está vazia ou não cabe.
   def salvar!(texto)
-    porta.update!(mensagem: texto.to_s.strip)
+    porta.update!(mensagem: (texto.strip if texto.is_a?(String)))
   end
 
   # O dono levou o link: a partir daqui, se o @ mudar, ele precisa saber. `na_mao`: o @ do link que a tela mostrava, que

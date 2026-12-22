@@ -159,6 +159,9 @@ describe('Seu link do Direct', () => {
     expect(existe(wrapper, '[data-nao-copiou]')).toBe(true);
     expect(window.getSelection().toString()).toContain(URL_DO_LINK);
     expect(InboxesAPI.copiouLinkDoInstagram).not.toHaveBeenCalled();
+    // Copiou à mão: também levou o link.
+    await wrapper.find('[data-endereco]').trigger('copy');
+    expect(InboxesAPI.copiouLinkDoInstagram).toHaveBeenCalledTimes(1);
   });
 
   it('downloads the QR code, and hides it when it cannot be drawn', async () => {

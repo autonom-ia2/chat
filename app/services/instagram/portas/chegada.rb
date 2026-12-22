@@ -15,17 +15,21 @@ module Instagram::Portas::Chegada
   # Do evento solto. O clique fica guardado já: a mensagem da pessoa pode vir no mesmo lote, antes do job. O que a Meta
   # entrega com mais de um dia já não vale. Um erro aqui não pode parar os outros eventos do lote.
   def do_evento(messaging)
-    porta = porta_do_codigo(codigo(messaging))
-    return if porta.nil? || porta.inbox.channel.instagram_id != messaging.dig(:recipient, :id).to_s
-
     pessoa = messaging.dig(:sender, :id).to_s
     hora = Crm::MetaAds::MessagingReferral::Click.time(messaging[:timestamp])
-    return if hora && hora < CLIQUE_VALE.ago
+    return if hora && hora <= CLIQUE_VALE.ago
 
-    guardar_clique(porta.inbox_id, pessoa)
-    Instagram::Portas::AbriuOLinkJob.perform_later(porta.id, pessoa, hora&.to_i)
+    caixas = Channel::Instagram.where(instagram_id: messaging.dig(:recipient, :id).to_s).filter_map(&:inbox)
+    esquecer_cliques(caixas, pessoa) if de_anuncio?(messaging)
+    porta = porta_do_codigo(caixas, codigo(messaging))
+    clicou!(porta, pessoa, hora) if porta
   rescue StandardError => e
     ChatwootExceptionTracker.new(e).capture_exception
+  end
+
+  def clicou!(porta, pessoa, hora)
+    guardar_clique(porta, pessoa, hora)
+    Instagram::Portas::AbriuOLinkJob.perform_later(porta.id, pessoa, hora&.to_i)
   end
 
   # Quem abriu o link com a conversa ainda aberta recebe já. Conversa encerrada ou pessoa que a caixa não conhece: vale na
@@ -72,8 +76,8 @@ module Instagram::Portas::Chegada
     [messaging[:referral], messaging.dig(:message, :referral), messaging.dig(:postback, :referral)].grep(Hash).map(&:with_indifferent_access)
   end
 
-  def porta_do_codigo(codigo)
-    porta = codigo && Instagram::Porta.find_by(codigo: codigo.to_s)
+  def porta_do_codigo(caixas, codigo)
+    porta = codigo && Instagram::Porta.find_by(inbox_id: caixas.map(&:id), codigo: codigo.to_s)
     porta if porta && Instagram::Portas::Perguntas.ligada?(porta.account)
   end
 
@@ -84,8 +88,15 @@ module Instagram::Portas::Chegada
     conversation unless conversation.nil? || conversation.resolved?
   end
 
-  def guardar_clique(inbox_id, pessoa)
-    Redis::Alfred.setex(chave(inbox_id, pessoa), 1, CLIQUE_VALE)
+  # Um dia a contar do clique, e não da entrega. O valor é o id da porta.
+  def guardar_clique(porta, pessoa, hora)
+    resta = hora ? CLIQUE_VALE - (Time.current - hora) : CLIQUE_VALE
+    Redis::Alfred.setex(chave(porta.inbox_id, pessoa), porta.id, resta.ceil.clamp(1, CLIQUE_VALE.to_i))
+  end
+
+  # Quem tocou num anúncio veio por ele: o clique de antes, no link, já não diz de onde a pessoa veio.
+  def esquecer_cliques(caixas, pessoa)
+    caixas.each { |inbox| Redis::Alfred.delete(chave(inbox.id, pessoa)) }
   end
 
   # Lê e apaga de uma vez: um clique vale uma mensagem. Sem Redis, a mensagem segue sem a marca.

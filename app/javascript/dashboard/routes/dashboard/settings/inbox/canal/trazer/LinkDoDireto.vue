@@ -114,6 +114,7 @@ defineExpose({
                   naoCopiou,
               }"
               data-endereco
+              @copy="emit('baixou')"
             >
               <template v-if="naoCopiou">{{ link.url }}</template>
               <EnderecoDoDireto v-else :endereco="link.endereco" />

@@ -34,6 +34,19 @@ RSpec.describe Instagram::Portas::Chegada do
       expect(described_class.marca_da_mensagem(inbox, evento(message: { mid: 'm1', text: 'Oi' }).except(:referral))).to eq({})
     end
 
+    it 'o clique entregue com atraso vale só o que resta do dia' do
+      described_class.do_evento(evento.merge(timestamp: 23.hours.ago.to_i))
+
+      expect(Redis::Alfred.ttl(described_class.chave(inbox.id, pessoa))).to be_between(1, 1.hour.to_i)
+    end
+
+    it 'quem abriu o link e depois tocou num anúncio, sem escrever entre os dois, veio pelo anúncio' do
+      described_class.do_evento(evento)
+      described_class.do_evento(evento(referral: { source: 'ADS', ad_id: '120200000000000001' }))
+
+      expect(described_class.marca_da_mensagem(inbox, evento(message: { mid: 'm1', text: 'Oi' }).except(:referral))).to eq({})
+    end
+
     it 'a mensagem que vem logo atrás, antes do job, já nasce marcada, e um clique vale uma mensagem', :aggregate_failures do
       mensagem = evento(message: { mid: 'm1', text: 'Oi' }).except(:referral)
       described_class.do_evento(evento)
@@ -66,7 +79,8 @@ RSpec.describe Instagram::Portas::Chegada do
       # O evento que a Meta repete, mais velho, não encurta a janela.
       [clique, 5.hours.ago].each { |hora| described_class.abriu!(porta, pessoa, hora: hora) }
 
-      expect(boas_vindas.sole).to have_attributes(content: porta.mensagem, additional_attributes: include(marca))
+      expect(boas_vindas.sole).to have_attributes(content: porta.mensagem, additional_attributes: include(marca),
+                                                  content_attributes: include('opens_reply_window' => true))
       expect(conversation.reload.additional_attributes[Crm::MetaAds::ComentariosIa::JanelaDoToque::CHAVE]).to eq(clique.to_i)
     end
 

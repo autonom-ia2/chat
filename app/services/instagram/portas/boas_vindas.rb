@@ -66,10 +66,12 @@ class Instagram::Portas::BoasVindas
 
   private
 
+  # Abrir o link ou escrever abre a janela de resposta: a tela aberta libera o campo na hora.
   def criar
     @conversation.messages.create!(
       account_id: @conversation.account_id, inbox_id: @conversation.inbox_id, message_type: :template,
-      content: self.class.texto(@porta), additional_attributes: { MARCA => @porta.id }
+      content: self.class.texto(@porta), additional_attributes: { MARCA => @porta.id },
+      content_attributes: Crm::MetaAds::ComentariosIa::JanelaDoToque::ABRE_A_JANELA
     )
   end
 
