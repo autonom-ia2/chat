@@ -6,7 +6,7 @@ export const PAGINAS = 5;
 
 // lista() -> [{ id }]; temMais() -> há outra página na Meta; lerMais() -> lê a próxima, e devolve false se a Meta falhou.
 export const useComentarioProcurado = ({ lista, temMais, lerMais }) => {
-  // '' (nada a procurar), 'procurando', 'achou', 'parou' (antes do fim) ou 'sumiu' (leu tudo).
+  // '' (nada a procurar), 'procurando', 'achou', 'parou' (antes do fim), 'falhou' (a Meta não respondeu) ou 'sumiu' (leu tudo).
   const fase = ref('');
   let procura = 0;
 
@@ -19,14 +19,16 @@ export const useComentarioProcurado = ({ lista, temMais, lerMais }) => {
       return;
     }
     fase.value = 'procurando';
+    let leu = true;
     for (let lidas = 0; lidas < PAGINAS && !achou() && temMais(); lidas += 1) {
       // Uma página depende do cursor da anterior.
       // eslint-disable-next-line no-await-in-loop
-      const leu = await lerMais();
+      leu = await lerMais();
       if (minha !== procura) return;
       if (leu === false) break;
     }
     if (achou()) fase.value = 'achou';
+    else if (leu === false) fase.value = 'falhou';
     else fase.value = temMais() ? 'parou' : 'sumiu';
   };
 

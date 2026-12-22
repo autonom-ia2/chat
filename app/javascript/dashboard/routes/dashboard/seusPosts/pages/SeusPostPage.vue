@@ -101,6 +101,26 @@ const guardarComentarios = (dadosDosComentarios, juntar = false) => {
 
 // Trocar de post ou de perfil no meio de uma leitura: só a resposta da leitura mais nova vale.
 let leitura = 0;
+// Quantas páginas de comentários estão à vista: depois de uma ação, a lista volta com as mesmas (#4039).
+let paginas = 1;
+const comAsOutrasPaginas = async primeira => {
+  let lidos = primeira;
+  for (let lidas = 1; lidas < paginas && lidos?.next_cursor; lidas += 1) {
+    // Uma página depende do cursor da anterior.
+    // eslint-disable-next-line no-await-in-loop
+    const { data } = await SeusPostsAPI.getComments({
+      perfil: perfilId.value,
+      postId: postId.value,
+      after: lidos.next_cursor,
+    });
+    lidos = {
+      ...lidos,
+      comments: [...lidos.comments, ...(data.comments || [])],
+      next_cursor: data.next_cursor,
+    };
+  }
+  return lidos;
+};
 const lerPost = async () => {
   leitura += 1;
   const minha = leitura;
@@ -108,9 +128,10 @@ const lerPost = async () => {
     perfil: perfilId.value,
     postId: postId.value,
   });
+  const lidos = await comAsOutrasPaginas(data.comments);
   if (minha !== leitura) return;
   dados.value = data;
-  guardarComentarios(data.comments);
+  guardarComentarios(lidos);
 };
 const lerMaisComentarios = async () => {
   const minha = leitura;
@@ -122,6 +143,7 @@ const lerMaisComentarios = async () => {
     });
     if (minha !== leitura) return false;
     guardarComentarios(data, true);
+    paginas += 1;
     return true;
   } catch {
     useAlert(t('SEUS_POSTS.POST.COMMENTS.ERROR'));
@@ -150,6 +172,7 @@ const voltarParaQuemEspera = () =>
 const carregar = async () => {
   carregando.value = true;
   erro.value = null;
+  paginas = 1;
   try {
     await lerPost();
   } catch (error) {

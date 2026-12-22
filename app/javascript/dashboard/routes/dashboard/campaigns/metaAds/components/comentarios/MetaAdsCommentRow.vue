@@ -369,7 +369,7 @@ const DANGER =
           {{ $t(`${KEY}.PRIVATE_EXPIRED`) }}
         </p>
         <div
-          v-if="canManage && hasActions"
+          v-if="canManage && hasActions && !composer"
           data-ad-comment-actions
           class="-ml-2.5 flex flex-wrap items-center"
         >

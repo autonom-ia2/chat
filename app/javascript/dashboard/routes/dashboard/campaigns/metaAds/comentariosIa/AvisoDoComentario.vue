@@ -14,8 +14,13 @@ const emit = defineEmits(['continuar', 'voltar']);
 
 const KEY = 'META_ADS_COMMENTS_AI.FIND';
 const NOMES = { instagram: 'Instagram', facebook: 'Facebook' };
-const parou = computed(() => props.fase === 'parou');
-const comAviso = computed(() => parou.value || props.fase === 'sumiu');
+const TEXTOS = {
+  parou: () => `STOPPED_${props.noAnuncio ? 'AD' : 'POST'}`,
+  falhou: () => 'FAILED',
+  sumiu: () => 'GONE',
+};
+const comAviso = computed(() => props.fase in TEXTOS);
+const podeContinuar = computed(() => ['parou', 'falhou'].includes(props.fase));
 
 // A lista fica no fim da página: sem o comentário para onde ir, a pessoa cai no aviso.
 const aviso = ref(null);
@@ -56,13 +61,13 @@ watch(
       class="m-0 text-pretty text-sm leading-6 text-n-slate-12"
     >
       {{
-        parou
-          ? $t(`${KEY}.STOPPED_${noAnuncio ? 'AD' : 'POST'}`)
-          : $t(`${KEY}.GONE`, { rede: NOMES[rede] || NOMES.instagram })
+        $t(`${KEY}.${TEXTOS[fase]()}`, {
+          rede: NOMES[rede] || NOMES.instagram,
+        })
       }}
     </p>
     <Button
-      v-if="parou"
+      v-if="podeContinuar"
       data-ia-find-more
       variant="faded"
       color="slate"

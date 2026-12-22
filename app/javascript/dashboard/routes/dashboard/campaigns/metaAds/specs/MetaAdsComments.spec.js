@@ -406,5 +406,23 @@ describe('MetaAdsComments (#2196)', () => {
         shell.find('[data-ad-comments-state="not_inbox_member"]').exists()
       ).toBe(true);
     });
+
+    it('keeps the comment in sight after the reply, even from the second page', async () => {
+      const fb = adaptador({ ...ready(cinco.slice(0, 4)), next_cursor: 'C2' });
+      fb.mais.mockResolvedValue({ comments: [cinco[4]], next_cursor: null });
+      fb.responder.mockResolvedValue({});
+      const shell = await mountShell(abas(fb), { procurado });
+      const row = () => shell.find('[data-comment-id="f5"]');
+
+      expect(row().find('[data-ad-comment-actions]').exists()).toBe(false);
+      await row().find('textarea').setValue('Aqui está!');
+      await row().find('form').trigger('submit');
+      await flushPromises();
+
+      expect(fb.responder).toHaveBeenCalledWith('120', 'f5', 'Aqui está!');
+      expect(row().attributes('data-destaque')).toBe('true');
+      expect(row().find('textarea').exists()).toBe(false);
+      expect(row().find('[data-ad-comment-actions]').exists()).toBe(true);
+    });
   });
 });

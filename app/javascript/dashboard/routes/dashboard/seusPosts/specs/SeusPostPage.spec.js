@@ -558,8 +558,43 @@ describe('Seus posts: o post (#2305)', () => {
 
       expect(SeusPostsAPI.getComments).toHaveBeenCalledTimes(1);
       expect(wrapper.find('[data-ia-find]').attributes('data-fase')).toBe(
-        'parou'
+        'falhou'
       );
+    });
+
+    it('achado na segunda página e respondido, continua à vista, em destaque e com a caixa fechada', async () => {
+      comCursor();
+      SeusPostsAPI.getComments.mockResolvedValueOnce({
+        data: lista([comentario('9')], { next_cursor: 'c3' }),
+      });
+      SeusPostsAPI.reply.mockResolvedValue({ data: {} });
+      const wrapper = await montar();
+      const linha = () => wrapper.find('[data-seus-posts-comentario="9"]');
+
+      SeusPostsAPI.getComments.mockResolvedValueOnce({
+        data: lista(
+          [
+            comentario('9', {
+              replies: [
+                {
+                  id: 'r9',
+                  text: 'Aqui está!',
+                  author: { name: 'Loja', is_page: true },
+                },
+              ],
+            }),
+          ],
+          { next_cursor: 'c3' }
+        ),
+      });
+      await linha().find('textarea').setValue('Aqui está!');
+      await linha().find('form').trigger('submit');
+      await flushPromises();
+
+      expect(linhas(wrapper)).toEqual(['1', '9']);
+      expect(linha().attributes('data-destaque')).toBe('true');
+      expect(linha().text()).toContain('Aqui está!');
+      expect(linha().find('textarea').exists()).toBe(false);
     });
   });
 });

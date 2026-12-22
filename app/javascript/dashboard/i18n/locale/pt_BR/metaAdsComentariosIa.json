@@ -693,7 +693,8 @@
       "STOPPED_AD": "Este anúncio tem muitos comentários e ainda não achei este.",
       "KEEP": "Continuar procurando",
       "GONE": "Não achei este comentário. Ele pode ter sido apagado no {rede}.",
-      "BACK": "Voltar para quem espera você"
+      "BACK": "Voltar para quem espera você",
+      "FAILED": "Não consegui ler todos os comentários agora."
     }
   }
 }

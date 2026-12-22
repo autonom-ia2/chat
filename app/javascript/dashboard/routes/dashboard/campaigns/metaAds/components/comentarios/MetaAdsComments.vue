@@ -107,11 +107,29 @@ const canShowMore = computed(
     Boolean(result.value?.next_cursor)
 );
 
+// Quantas páginas de cada aba estão à vista: depois de uma ação, a lista volta com as mesmas (#4039).
+const pages = {};
+const withOtherPages = async (aba, first) => {
+  let data = first;
+  for (let i = 1; i < (pages[aba.key] || 1) && data?.next_cursor; i += 1) {
+    // Uma página depende do cursor da anterior.
+    // eslint-disable-next-line no-await-in-loop
+    const next = await aba.adaptador.mais(props.adId, data.next_cursor);
+    data = {
+      ...data,
+      comments: [...data.comments, ...next.comments],
+      next_cursor: next.next_cursor,
+    };
+  }
+  return data;
+};
+
 const read = async aba => {
   try {
-    const data = await aba.adaptador.listar(props.adId, {
-      locale: locale.value,
-    });
+    const data = await withOtherPages(
+      aba,
+      await aba.adaptador.listar(props.adId, { locale: locale.value })
+    );
     results.value = { ...results.value, [aba.key]: data };
     failed.value = { ...failed.value, [aba.key]: false };
   } catch {
@@ -133,6 +151,7 @@ const nextPage = async (aba = current.value) => {
         next_cursor: data.next_cursor,
       },
     };
+    pages[aba.key] = (pages[aba.key] || 1) + 1;
     return true;
   } catch {
     useAlert(t(`${KEY}.ERROR`));
@@ -172,6 +191,7 @@ const retry = async () => {
 
 const load = async () => {
   loading.value = true;
+  Object.keys(pages).forEach(key => delete pages[key]);
   results.value = {};
   failed.value = {};
   shown.value = FIRST_PAGE;
