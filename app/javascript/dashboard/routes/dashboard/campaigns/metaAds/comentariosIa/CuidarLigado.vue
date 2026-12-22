@@ -373,12 +373,16 @@ const daLista = group =>
     ? doGrupo(group).slice(0, PRIMEIROS)
     : doGrupo(group);
 const oResto = group => doGrupo(group).length - daLista(group).length;
-// A rede deste cuidado, para o aviso dizer quem limita ou recusou.
+// A rede deste cuidado, para o aviso dizer quem limita ou recusou. O anúncio no Facebook é lido pelos Anúncios da Meta: quem volta é
+// a Meta, não o Facebook.
 const rede = computed(() => props.data.network || 'instagram');
+const pelosAnuncios = computed(
+  () =>
+    props.data.status === 'not_connected' ||
+    (props.noAnuncio && rede.value === 'facebook')
+);
 const aRede = computed(() =>
-  t(
-    `${KEY}.QUEUE.WHO_MIDDLE.${props.data.status === 'not_connected' ? 'both' : rede.value}`
-  )
+  t(`${KEY}.QUEUE.WHO_MIDDLE.${pelosAnuncios.value ? 'both' : rede.value}`)
 );
 const quemLimita = computed(() => t(`${KEY}.QUEUE.WHO.${rede.value}`));
 const contado = (chave, count, extra = {}) =>

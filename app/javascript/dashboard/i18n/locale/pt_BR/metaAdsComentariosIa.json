@@ -120,7 +120,11 @@
         "COPIAR_FRASE": "Copiar a frase"
       },
       "PROBLEM_FACEBOOK": "O Facebook desconectou. Conecte de novo para eu ler os comentários e mandar as mensagens.",
-      "PROBLEM_FACEBOOK_AGAIN": "Você entrou, mas o Facebook ainda não liberou os comentários desta Página. Toque de novo e aceite tudo. Se continuar assim, fale com o suporte."
+      "PROBLEM_FACEBOOK_AGAIN": "Você entrou, mas o Facebook ainda não liberou os comentários desta Página. Toque de novo e aceite tudo. Se continuar assim, fale com o suporte.",
+      "PROBLEM_FACEBOOK_NO_PAGE": "Você entrou, mas não achei esta Página nesse Facebook. Toque de novo, entre com quem cuida da Página e deixe ela marcada.",
+      "FACEBOOK_BACK": "Pronto, o Facebook voltou. Já estou lendo os comentários de novo.",
+      "PROBLEM_ADS": "A conexão com os Anúncios da Meta caiu. É por ela que eu leio os comentários deste anúncio.",
+      "PROBLEM_ADS_GO": "O botão abre outra tela: conecte de novo lá e volte aqui."
     },
     "OLD_DIALOG": {
       "OLDER": "Outro comentário tem mais de 7 dias e não recebe mensagem no privado. Ele fica com você: responda no comentário. | Outros {count} comentários têm mais de 7 dias e não recebem mensagem no privado. Eles ficam com você: responda no comentário.",

@@ -120,7 +120,11 @@
         "COPIAR_FRASE": "Copy the sentence"
       },
       "PROBLEM_FACEBOOK": "Facebook disconnected. Connect it again so I can read the comments and send the messages.",
-      "PROBLEM_FACEBOOK_AGAIN": "You are in, but Facebook has not released this Page’s comments yet. Tap again and accept everything. If it stays like this, talk to support."
+      "PROBLEM_FACEBOOK_AGAIN": "You are in, but Facebook has not released this Page’s comments yet. Tap again and accept everything. If it stays like this, talk to support.",
+      "PROBLEM_FACEBOOK_NO_PAGE": "You are in, but I did not find this Page on that Facebook account. Tap again, sign in as whoever manages the Page and keep it selected.",
+      "FACEBOOK_BACK": "Done, Facebook is back. I am reading the comments again.",
+      "PROBLEM_ADS": "The Meta Ads connection dropped. That is how I read this ad’s comments.",
+      "PROBLEM_ADS_GO": "The button opens another screen: connect again there and come back here."
     },
     "OLD_DIALOG": {
       "OLDER": "1 more comment is older than 7 days and can't get a DM. It stays with you: reply in the comment. | {count} more comments are older than 7 days and can't get a DM. They stay with you: reply in the comment.",

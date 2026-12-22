@@ -126,6 +126,31 @@ RSpec.describe Crm::MetaAds::ComentariosIa::EsperaDoLimite do
     expect(mandados).to eq(%w[c-1 novo])
   end
 
+  it 'caixa em pausa e sem ninguém na fila: quem chega espera, sem gastar IA nem chamar a Meta', :aggregate_failures do
+    described_class.fechar!(inbox.id)
+    resposta_da_meta['novo'] = aceito
+    comenta('novo')
+
+    expect(mandados).to be_empty
+    expect(acoes('novo')).to contain_exactly('ai_seen', 'private_reply_waiting')
+
+    meta_volta
+    varrer
+    expect(mandados).to eq(['novo'])
+  end
+
+  it 'na vez, o comentário lido é do próprio perfil: não manda para a própria conta', :aggregate_failures do
+    comenta('c-1')
+    meta_volta
+    mandados.clear
+    allow_any_instance_of(Crm::MetaAds::ComentariosIa::CuidarDaEspera).to receive(:da_conta?).and_return(true) # rubocop:disable RSpec/AnyInstance
+
+    varrer
+
+    expect(mandados).to be_empty
+    expect(acoes('c-1')).to eq(['ai_seen'])
+  end
+
   it 'a fila de uma caixa não segura outra' do
     comenta('c-1')
     outra = create(:inbox, account: account)

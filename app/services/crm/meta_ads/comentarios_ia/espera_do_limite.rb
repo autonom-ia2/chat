@@ -132,9 +132,12 @@ module Crm::MetaAds::ComentariosIa::EsperaDoLimite # rubocop:disable Metrics/Mod
     texto && Lugar.ler(texto)
   end
 
-  # Quem chega agora tem gente na frente nesta caixa? Quem está adiado ou num post parado não segura ninguém.
+  # Quem chega agora espera nesta caixa? Sim com gente na frente, e na pausa do limite mesmo sem ninguém: a Meta recusaria. Quem está
+  # adiado ou num post parado não segura ninguém.
   def gente_na_vez?(inbox_id)
-    redis { |conn| conn.zcard(chave('POSTS', inbox_id)).positive? || conn.zcard(chave('SAINDO', inbox_id)).positive? }
+    redis do |conn|
+      conn.exists?(chave('FECHADA', inbox_id)) || %w[POSTS SAINDO].any? { |nome| conn.zcard(chave(nome, inbox_id)).positive? }
+    end
   end
 
   def fechar!(inbox_id)

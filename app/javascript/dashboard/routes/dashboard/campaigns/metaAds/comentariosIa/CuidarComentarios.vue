@@ -340,8 +340,10 @@ const privadoSemFacebook = computed(() =>
       estado.network === 'facebook' && TRAVAS_DO_INSTAGRAM.includes(estado.erro)
   )
 );
-// Entrou no Facebook nesta tela e ainda não dá para ler: faltou permissão, e o próximo toque a pede de novo.
-const entrouNoFacebook = ref(false);
+// O que deu a última entrada no Facebook nesta tela: 'voltou'; 'entrou', e ainda falta permissão; ou 'sem_pagina', a conta que entrou
+// não liberou esta Página. Nos dois últimos, o próximo toque pede de novo o que faltou.
+const noFacebook = ref(null);
+const voltouOFacebook = ref(null);
 const entrandoNoFacebook = ref(false);
 const { podeLiberar, liberar } = useLiberarAcesso({
   perfil: computed(() => ({
@@ -353,22 +355,30 @@ const { podeLiberar, liberar } = useLiberarAcesso({
       Boolean(props.facebookInboxId) &&
       (conexaoQueCaiu.value === 'facebook' || privadoSemFacebook.value)
   ),
-  reler: () => {
-    entrouNoFacebook.value = true;
+  reler: async () => {
     esquecerAConexao();
-    return carregar();
+    await carregar();
+    noFacebook.value = painel.value?.status === 'ready' ? 'voltou' : 'entrou';
+    await nextTick();
+    voltouOFacebook.value?.focus();
+  },
+  semPagina: () => {
+    noFacebook.value = 'sem_pagina';
+    // A lista veio, e só o privado travou: não há o aviso do alto para dizer.
+    if (conexaoQueCaiu.value !== 'facebook')
+      useAlert(t(`${KEY}.SCREEN.PROBLEM_FACEBOOK_NO_PAGE`));
   },
 });
 watch(
   () => props.target.id,
   () => {
-    entrouNoFacebook.value = false;
+    noFacebook.value = null;
   }
 );
 const conectarOFacebook = async () => {
   if (entrandoNoFacebook.value) return;
   entrandoNoFacebook.value = true;
-  await liberar({ outraVez: entrouNoFacebook.value });
+  await liberar({ outraVez: Boolean(noFacebook.value) });
   entrandoNoFacebook.value = false;
 };
 // O Facebook entra aqui mesmo, na mesma caixa. A conexão de Anúncios da Meta que caiu se refaz em Campanhas › Anúncios.
@@ -383,12 +393,22 @@ const podeReconectar = computed(() =>
     ? mexeNosAnuncios.value
     : podeLiberar.value
 );
+const QUEDA_DO_FACEBOOK = {
+  entrou: 'PROBLEM_FACEBOOK_AGAIN',
+  sem_pagina: 'PROBLEM_FACEBOOK_NO_PAGE',
+};
 const textoDaQueda = computed(() => {
-  if (conexaoQueCaiu.value !== 'facebook')
-    return problemText(statusDoBloqueio.value);
-  return t(
-    `${KEY}.SCREEN.${entrouNoFacebook.value ? 'PROBLEM_FACEBOOK_AGAIN' : 'PROBLEM_FACEBOOK'}`
-  );
+  if (!conexaoQueCaiu.value) return problemText(statusDoBloqueio.value);
+  const queda =
+    conexaoQueCaiu.value === 'meta_ads'
+      ? t(`${KEY}.SCREEN.PROBLEM_ADS`)
+      : t(
+          `${KEY}.SCREEN.${QUEDA_DO_FACEBOOK[noFacebook.value] || 'PROBLEM_FACEBOOK'}`
+        );
+  if (!podeReconectar.value) return `${queda} ${t(`${KEY}.QUEM.ASK`)}`;
+  return conexaoQueCaiu.value === 'meta_ads'
+    ? `${queda} ${t(`${KEY}.SCREEN.PROBLEM_ADS_GO`)}`
+    : queda;
 });
 // Ou a lista veio, e o Instagram recusou o privado que o dono pediu: o mesmo caminho, num aviso só (o cartão aponta).
 const privadoTravado = computed(
@@ -627,6 +647,17 @@ const textoDosAntigos = computed(() =>
         :so-privado="!bloqueado"
         @conectar="conectar('instagram')"
       />
+      <p
+        v-if="noFacebook === 'voltou' && !statusDoBloqueio"
+        ref="voltouOFacebook"
+        tabindex="-1"
+        role="status"
+        data-ia-facebook-back
+        class="m-0 flex items-start gap-2 rounded-2xl bg-n-teal-3 p-4 text-sm font-medium leading-6 text-n-teal-12 focus:outline-none"
+      >
+        <span class="i-lucide-check mt-1 size-4 shrink-0" aria-hidden="true" />
+        {{ $t(`${KEY}.SCREEN.FACEBOOK_BACK`) }}
+      </p>
       <div
         v-if="statusDoBloqueio && !bloqueado"
         role="status"
@@ -642,7 +673,6 @@ const textoDosAntigos = computed(() =>
             aria-hidden="true"
           />
           {{ textoDaQueda }}
-          {{ conexaoQueCaiu && !podeReconectar ? $t(`${KEY}.QUEM.ASK`) : '' }}
         </p>
         <Button
           v-if="conexaoQueCaiu && podeReconectar"

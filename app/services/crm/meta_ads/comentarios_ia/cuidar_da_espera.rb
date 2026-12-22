@@ -56,7 +56,7 @@ class Crm::MetaAds::ComentariosIa::CuidarDaEspera < Crm::MetaAds::ComentariosIa:
     # Outro envio desta caixa bateu no limite depois que este foi chamado: volta para a fila, sem gastar IA nem Meta.
     return :limite if Crm::MetaAds::ComentariosIa::EsperaDoLimite.fechada?(@comentario.inbox_id)
     return :depois if rede.nil?
-    return sem_mandar unless ler_o_comentario
+    return sem_mandar unless ler_o_comentario && !da_conta?
     return sem_o_privado unless manda_no_privado? && rede.privado_disponivel?
 
     privado(@lugar.decisao)

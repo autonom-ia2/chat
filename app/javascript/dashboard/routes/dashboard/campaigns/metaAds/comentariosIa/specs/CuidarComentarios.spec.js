@@ -860,6 +860,43 @@ describe('CuidarComentarios (#2212)', () => {
           expect(push).not.toHaveBeenCalled();
           expect(problema(wrapper).exists()).toBe(false);
           expect(wrapper.find('[data-ia-to-see-row]').exists()).toBe(true);
+          expect(wrapper.find('[data-ia-facebook-back]').text()).toBe(
+            'Pronto, o Facebook voltou. Já estou lendo os comentários de novo.'
+          );
+        });
+
+        it('entrou com outro Facebook, ou deixou a Página desmarcada: diz isso, sem o recado de erro, e pede de novo', async () => {
+          semLista('needs_login', { network: 'facebook' });
+          FBChannel.reauthorizeFacebookPage.mockRejectedValue({
+            response: { status: 422 },
+          });
+          const wrapper = await montar(daPagina);
+
+          await conectarOFacebook(wrapper);
+          expect(problema(wrapper).text()).toContain(
+            'não achei esta Página nesse Facebook'
+          );
+          expect(useAlert).not.toHaveBeenCalled();
+          await conectarOFacebook(wrapper);
+
+          expect(facebook.login.mock.calls[1][1]).toEqual({ askAgain: true });
+        });
+
+        it('entrou com outro Facebook e só o privado travou: o recado diz', async () => {
+          ligado([esperando({ network: 'facebook' })], { network: 'facebook' });
+          recusa(422, 'needs_login');
+          FBChannel.reauthorizeFacebookPage.mockRejectedValue({
+            response: { status: 422 },
+          });
+          const wrapper = await montar(daPagina);
+          await chamar(wrapper);
+
+          await wrapper.find('[data-ia-private-connect]').trigger('click');
+          await flushPromises();
+
+          expect(useAlert).toHaveBeenCalledWith(
+            expect.stringContaining('não achei esta Página nesse Facebook')
+          );
         });
 
         it('entrou e ainda falta permissão: diz, e o próximo toque pede de novo o que foi recusado', async () => {
@@ -906,6 +943,10 @@ describe('CuidarComentarios (#2212)', () => {
 
           const conectar = wrapper.find('[data-ia-painel-connect]');
           expect(conectar.text()).toBe('Conectar os Anúncios da Meta');
+          expect(problema(wrapper).text()).toContain(
+            'A conexão com os Anúncios da Meta caiu.'
+          );
+          expect(wrapper.text()).toContain('Parado até a Meta voltar');
           await conectar.trigger('click');
           expect(push).toHaveBeenCalledWith(
             expect.objectContaining({ name: 'campaigns_meta_ads_index' })

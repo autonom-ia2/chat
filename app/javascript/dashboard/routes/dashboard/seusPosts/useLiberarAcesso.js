@@ -16,7 +16,8 @@ import { FEATURE_FLAGS } from 'dashboard/featureFlags';
 //
 // perfil: computed com { rede, inboxId }; precisa: computed, true quando falta a permissão; reler: lê de novo.
 // `liberar({ outraVez: true })` (#4010): a pessoa já entrou e ainda falta permissão; a Página pede de novo o que ela recusou.
-export const useLiberarAcesso = ({ perfil, precisa, reler }) => {
+// `semPagina` (#4010, opcional): entrou no Facebook, mas a Página não está entre as que ele liberou (outra conta, ou desmarcada).
+export const useLiberarAcesso = ({ perfil, precisa, reler, semPagina }) => {
   const { t } = useI18n();
   const { isCloudFeatureEnabled } = useAccount();
   const podeCriarCaixa = usePermissionGranted('inbox_manage');
@@ -66,8 +67,10 @@ export const useLiberarAcesso = ({ perfil, precisa, reler }) => {
         purpose: comComentarios.value ? 'seus_posts_comentarios' : 'seus_posts',
       });
       window.location.href = data.url;
-    } catch {
-      useAlert(t('SEUS_POSTS.NO_PERMISSION.ERROR'));
+    } catch (error) {
+      const recusou = rede === 'facebook' && error?.response?.status === 422;
+      if (recusou && semPagina) semPagina();
+      else useAlert(t('SEUS_POSTS.NO_PERMISSION.ERROR'));
     }
   };
 

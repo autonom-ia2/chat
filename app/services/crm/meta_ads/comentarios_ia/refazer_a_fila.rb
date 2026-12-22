@@ -3,9 +3,8 @@
 # recebendo sozinha, na ordem do comentário, e não vira trabalho do dono.
 #
 # A varredura pergunta de 5 em 5 minutos (`precisa?`). Com o Redis de pé, a marca FEITA faz a leitura do banco acontecer uma vez por
-# hora; sem ele, a marca também se foi, e a leitura é na hora. Lê conta por conta, só as que têm algum comentário registrado (mesmo que o
-# cuidado tenha sido apagado: a pessoa precisa ficar livre), pelo índice que começa em `account_id`, em lotes, e só mexe em quem falta
-# no Redis.
+# hora; sem ele, a marca também se foi, e a leitura é na hora. Uma consulta diz as contas com gente esperando (mesmo que o cuidado tenha
+# sido apagado: a pessoa precisa ficar livre). Só elas são lidas, em lotes, e só se mexe em quem falta no Redis.
 class Crm::MetaAds::ComentariosIa::RefazerAFila
   ESPERA = Crm::MetaAds::ComentariosIa::EsperaDoLimite
   FEITA = "#{ESPERA::PREFIXO}::FEITA".freeze
@@ -32,8 +31,7 @@ class Crm::MetaAds::ComentariosIa::RefazerAFila
   private
 
   def contas
-    da_conta = Crm::MetaAdsCommentAction.where("#{Crm::MetaAdsCommentAction.table_name}.account_id = accounts.id")
-    Account.where(da_conta.arel.exists).ids
+    Crm::MetaAdsCommentAction.where(action: Crm::MetaAds::ComentariosIa::Registro::NA_FILA).distinct.pluck(:account_id)
   end
 
   def repor(account_id)
