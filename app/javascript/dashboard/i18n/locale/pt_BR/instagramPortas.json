@@ -96,10 +96,21 @@
           "TITULO": "Não deu para tirar agora",
           "TEXTO": "As perguntas continuam no Instagram. Toque em Tentar de novo."
         },
+        "NAO_VIU": {
+          "TITULO": "Não deu para tirar agora",
+          "TEXTO": "Não conseguimos ver quais perguntas estão no Instagram. Nada mudou lá. Toque em Tentar de novo."
+        },
         "SEM_SABER": {
           "TITULO": "Ainda não sabemos se as perguntas saíram",
           "TEXTO": "O Instagram não confirmou. Toque em Tentar de novo: vamos conferir e tirar as que ainda estiverem lá."
         }
+      },
+      "AINDA_LA": {
+        "TITULO": "A pergunta de antes continua no Instagram | As perguntas de antes continuam no Instagram",
+        "TEXTO": "Ela fica lá até o Instagram aceitar outras. Se não quiser mais, pode tirar. | Elas ficam lá até o Instagram aceitar outras. Se não quiser mais, pode tirar.",
+        "SAIU": "Pronto, as perguntas de antes saíram do Instagram",
+        "SAIU_APOIO": "Enquanto não houver outras lá, quem é novo não recebe a mensagem do seu link.",
+        "MUDARAM": "Nada saiu ainda. Alguém trocou as perguntas no Instagram agora há pouco. Confira e confirme de novo."
       },
       "SAIR": {
         "TITULO": "Você mudou as perguntas e não salvou.",

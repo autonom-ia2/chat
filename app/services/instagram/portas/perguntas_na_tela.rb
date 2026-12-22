@@ -4,6 +4,7 @@
 # - `daqui`: as que o dono vê e pode mostrar. `origem`: se são as dele ('dono'), as que o agente escreveu ('agente') ou as
 #   gerais ('gerais'). `de_antes`: o outro conjunto, para voltar.
 # - `sugestao`: as mais curtas, depois de uma recusa. `recusas`: na segunda, a tela leva ao suporte.
+# - `entrar`: o login caiu, mesmo no meio de uma publicação; a tela para de esperar e pede para entrar.
 # - `falta_escrever`: ninguém escreveu ainda e a IA pode; a tela pede uma vez.
 class Instagram::Portas::PerguntasNaTela
   def initialize(perguntas, escritor)
@@ -14,7 +15,7 @@ class Instagram::Portas::PerguntasNaTela
   def call
     { estado: porta.estado, no_instagram: no_instagram, daqui: daqui, de_antes: @perguntas.de_antes, sugestao: porta.sugestao,
       origem: origem, recusas: porta.tentativas, falta_escrever: falta_escrever?, agente: agente,
-      pode_escrever: @escritor.disponivel? }
+      pode_escrever: @escritor.disponivel?, entrar: @perguntas.precisa_entrar? }
   end
 
   private

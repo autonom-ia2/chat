@@ -96,10 +96,21 @@
           "TITULO": "We could not remove them right now",
           "TEXTO": "The questions are still on Instagram. Tap Try again."
         },
+        "NAO_VIU": {
+          "TITULO": "We couldn't remove them right now",
+          "TEXTO": "We couldn't see which questions are on Instagram. Nothing changed there. Tap Try again."
+        },
         "SEM_SABER": {
           "TITULO": "We don't know yet if the questions are off Instagram",
           "TEXTO": "Instagram didn't confirm. Tap Try again: we'll check and remove any that are still there."
         }
+      },
+      "AINDA_LA": {
+        "TITULO": "Your previous question is still on Instagram | Your previous questions are still on Instagram",
+        "TEXTO": "It stays there until Instagram accepts new ones. If you no longer want it, you can remove it. | They stay there until Instagram accepts new ones. If you no longer want them, you can remove them.",
+        "SAIU": "Done, your previous questions are off Instagram",
+        "SAIU_APOIO": "Until Instagram has new ones, new people don't get the message from your link.",
+        "MUDARAM": "Nothing was removed yet. Someone just changed the questions on Instagram. Check them and confirm again."
       },
       "SAIR": {
         "TITULO": "You changed the questions and didn't save.",

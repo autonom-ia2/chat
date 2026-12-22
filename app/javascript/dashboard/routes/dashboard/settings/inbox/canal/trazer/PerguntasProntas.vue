@@ -5,15 +5,17 @@ import { computed, nextTick, ref, watch } from 'vue';
 import { useI18n } from 'vue-i18n';
 import { useRoute } from 'vue-router';
 import { useStore } from 'dashboard/composables/store';
-import Dialog from 'dashboard/components-next/dialog/Dialog.vue';
 import AvisoDaJornada from '../../canais/conectar/AvisoDaJornada.vue';
 import BotaoDaJornada from '../../canais/conectar/BotaoDaJornada.vue';
 import PedirAjudaAEquipe from '../../canais/conectar/PedirAjudaAEquipe.vue';
+import AsQueContinuamLa from './AsQueContinuamLa.vue';
+import ConfirmarTirar from './ConfirmarTirar.vue';
 import EscolherConjunto from './EscolherConjunto.vue';
 import LinkComIcone from './LinkComIcone.vue';
 import ListaDePerguntas from './ListaDePerguntas.vue';
 import MudarPerguntas from './MudarPerguntas.vue';
 import {
+  FALHA_DE_TIRAR,
   TELAS,
   estaNoInstagram,
   perguntasDaTela,
@@ -106,6 +108,8 @@ watch(
       agora === 'publicada' && ['publicando', 'falhou'].includes(antes);
     acabouDeSair.value = agora === 'retirada' && antes === 'publicada';
     deixouAsCurtas.value = false;
+    // Acabou de recusar: as de antes podem continuar no Instagram, e só a leitura diz.
+    if (antes && agora === 'recusada') conferir();
   }
 );
 
@@ -138,9 +142,18 @@ const usarDaqui = computed(() => {
     : t(`${T}.COMPARAR.USAR_EQUIPE`);
 });
 
+// A recusa não mexe nas que já estavam no Instagram: quem não quer mais nenhuma lá também tem saída.
+const recusada = computed(
+  () =>
+    props.podeMudar &&
+    dados.value?.estado === 'recusada' &&
+    tela.value !== TELAS.CAIU
+);
 const etiqueta = computed(() => {
   if (mudando.value || comparando.value || !dados.value || semSaber.value)
     return '';
+  // Com as de antes lá, ou sem sabermos, "Ainda não está" desmentiria o bloco delas.
+  if (recusada.value && dados.value.no_instagram?.length !== 0) return '';
   if (noInstagram.value) return 'NO_AR';
   const semEtiqueta = [TELAS.LENDO, TELAS.NAO_LEU];
   if (semEtiqueta.includes(tela.value)) return '';
@@ -165,7 +178,8 @@ const apoio = computed(() => {
   if (soOTitulo.includes(tela.value)) return '';
   if (!props.podeMudar && !noInstagram.value) return '';
   // Sem a confirmação do Instagram, não dizemos que elas estão lá.
-  return semSaber.value ? '' : t(`${T}.APOIO`);
+  // As recusadas também não estão: quem fala delas é o aviso.
+  return semSaber.value || recusada.value ? '' : t(`${T}.APOIO`);
 });
 
 // As duas telas de falha que mostram as perguntas do dono deixam mudar sem perder nada.
@@ -223,17 +237,26 @@ const ficarComEstas = () =>
 const usarConjunto = chave =>
   chave === 'la' ? ficarComEstas() : mostrar('daqui');
 
-// Só dizemos que elas continuam lá quando vimos.
-const FALHA_DE_TIRAR = {
-  saiu: '',
-  entrar: '',
-  continuam: 'TIRANDO.CONTINUAM',
-  nao_sabemos: 'TIRANDO.SEM_SABER',
-};
 const confirmarTirar = ref(null);
-const tirarDoInstagram = async () => {
-  await agir('tirar', async () => FALHA_DE_TIRAR[await tirar()]);
-  confirmarTirar.value?.close();
+// Trocaram em outra aba enquanto a pessoa confirmava: a janela continua, com as novas.
+const trocadas = ref([]);
+const abrirTirar = () => {
+  trocadas.value = [];
+  confirmarTirar.value?.open();
+};
+const tirarDoInstagram = () =>
+  agir('tirar', async () => {
+    const resultado = await tirar(perguntas.value);
+    if (resultado === 'mudaram' && tela.value === TELAS.NO_AR) {
+      trocadas.value = perguntas.value;
+      confirmarTirar.value?.open();
+    } else confirmarTirar.value?.close();
+    return FALHA_DE_TIRAR[resultado];
+  });
+
+const verAsDeLa = async () => {
+  await conferir();
+  return leitura.value === 'ok' ? dados.value.no_instagram : null;
 };
 
 const abrirMudanca = () => {
@@ -511,6 +534,12 @@ defineExpose({
           :titulo="$t('INSTAGRAM_PORTAS.PERGUNTAS.TIRANDO.PRONTO')"
           :texto="$t('INSTAGRAM_PORTAS.PERGUNTAS.TIRANDO.PRONTO_APOIO')"
         />
+        <!-- Cancelou as mais curtas: as que voltaram são as recusadas -->
+        <AvisoDaJornada
+          v-else-if="tela === TELAS.SUGESTAO && recusada"
+          data-recusadas
+          :titulo="$t('INSTAGRAM_PORTAS.PERGUNTAS.RECUSOU.TITULO')"
+        />
         <AvisoDaJornada
           v-else-if="tela === TELAS.JA_TEM"
           tom="azul"
@@ -653,7 +682,7 @@ defineExpose({
     <template v-if="podeMudar && !mudando && !comparando && dados">
       <template v-if="tela === TELAS.SUGESTAO || tela === TELAS.RETIRADA">
         <p
-          v-if="tela === TELAS.SUGESTAO"
+          v-if="tela === TELAS.SUGESTAO && !dados.no_instagram?.length"
           class="flex items-start gap-2.5 m-0 text-sm leading-relaxed text-n-slate-12"
           data-no-lugar
         >
@@ -664,9 +693,19 @@ defineExpose({
           {{ $t('INSTAGRAM_PORTAS.PERGUNTAS.NO_LUGAR') }}
         </p>
         <div class="flex flex-col gap-3 sm:flex-row sm:flex-wrap">
+          <!-- Mostrar de novo as mesmas seria outra recusa: primeiro, mudar -->
+          <BotaoDaJornada
+            v-if="recusada"
+            icone="i-lucide-pencil"
+            :secundario="Boolean(falha)"
+            :rotulo="$t('INSTAGRAM_PORTAS.PERGUNTAS.MUDAR')"
+            :disabled="Boolean(esperando)"
+            data-mudar
+            @click="abrirMudanca"
+          />
           <BotaoDaJornada
             icone="i-lucide-send"
-            :secundario="Boolean(falha)"
+            :secundario="Boolean(falha) || recusada"
             :rotulo="
               tela === TELAS.RETIRADA
                 ? $t('INSTAGRAM_PORTAS.PERGUNTAS.MOSTRAR_DE_NOVO')
@@ -678,6 +717,7 @@ defineExpose({
             @click="mostrar()"
           />
           <BotaoDaJornada
+            v-if="!recusada"
             secundario
             icone="i-lucide-pencil"
             :rotulo="$t('INSTAGRAM_PORTAS.PERGUNTAS.MUDAR')"
@@ -737,7 +777,7 @@ defineExpose({
           class="sm:self-center"
           :rotulo="$t('INSTAGRAM_PORTAS.PERGUNTAS.TIRAR')"
           data-tirar
-          @click="confirmarTirar?.open()"
+          @click="abrirTirar"
         />
       </div>
       <LinkComIcone
@@ -749,6 +789,15 @@ defineExpose({
       />
     </template>
 
+    <!-- Escondido, e não desmontado, enquanto a pessoa edita: cancelar não faz a dúvida sumir -->
+    <AsQueContinuamLa
+      v-if="recusada"
+      v-show="modo !== 'mudar'"
+      :perguntas="dados.no_instagram"
+      :conferir="verAsDeLa"
+      :tirar="tirar"
+    />
+
     <!-- Sempre montado: o leitor de tela só lê a região que muda, não a que nasce cheia. -->
     <span class="sr-only" role="status">
       {{
@@ -758,31 +807,13 @@ defineExpose({
       }}
     </span>
 
-    <Dialog
+    <ConfirmarTirar
       v-if="podeMudar"
       ref="confirmarTirar"
-      width="md"
-      mobile-margin
-      :title="$t('INSTAGRAM_PORTAS.PERGUNTAS.TIRANDO.TITULO')"
-      :description="$t('INSTAGRAM_PORTAS.PERGUNTAS.TIRANDO.TEXTO')"
-    >
-      <template #footer>
-        <div class="flex flex-col w-full gap-2 [&>*]:w-full">
-          <BotaoDaJornada
-            :rotulo="$t('INSTAGRAM_PORTAS.PERGUNTAS.TIRANDO.DEIXAR')"
-            :disabled="esperando === 'tirar'"
-            data-deixar
-            @click="confirmarTirar?.close()"
-          />
-          <BotaoDaJornada
-            secundario
-            :rotulo="$t('INSTAGRAM_PORTAS.PERGUNTAS.TIRAR')"
-            :carregando="esperando === 'tirar'"
-            data-confirmar-tirar
-            @click="tirarDoInstagram"
-          />
-        </div>
-      </template>
-    </Dialog>
+      :perguntas="trocadas"
+      :mudaram="trocadas.length > 0"
+      :tirando="esperando === 'tirar'"
+      @tirar="tirarDoInstagram"
+    />
   </section>
 </template>

@@ -53,6 +53,16 @@ export const perguntasDaTela = (tela, dados) => {
   return tela === TELAS.RECUSOU ? dados.sugestao : dados.daqui;
 };
 
+// O que a tela diz de cada resposta ao tirar. Só dizemos que elas continuam lá quando vimos.
+export const FALHA_DE_TIRAR = {
+  saiu: '',
+  entrar: '',
+  mudaram: '',
+  nao_vimos: 'TIRANDO.NAO_VIU',
+  continuam: 'TIRANDO.CONTINUAM',
+  nao_sabemos: 'TIRANDO.SEM_SABER',
+};
+
 // Sempre quatro campos: o que ficar em branco não vai.
 export const emQuatroCampos = perguntas =>
   Array.from(

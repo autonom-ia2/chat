@@ -4,6 +4,8 @@ import InboxesAPI from 'dashboard/api/inboxes';
 
 export const ESPERA_DA_PUBLICACAO = 2000;
 export const ESPERA_DO_INSTAGRAM = 15000;
+// Quantas voltas curtas antes de espaçar: uma publicação que demora mais de um minuto não precisa de pressa.
+export const VOLTAS_CURTAS = 30;
 // Cada vez mais espaçadas: a Meta aceita 10 chamadas a cada 10 minutos, e insistir manteria o canal bloqueado.
 export const NOVAS_LEITURAS = [10000, 60000, 120000];
 
@@ -25,6 +27,7 @@ export function usePerguntasProntas({ caixaId, podeMudar, caiu }) {
   };
   const vale = numero => !desmontada && numero === pedido;
 
+  let voltas = 0;
   const daquiA = (tempo, tarefa) => {
     clearTimeout(relogio);
     if (!desmontada) relogio = setTimeout(tarefa, tempo);
@@ -34,23 +37,28 @@ export function usePerguntasProntas({ caixaId, podeMudar, caiu }) {
   const acompanhar = () => {
     const estado = dados.value?.estado;
     if (!['publicando', 'falhou'].includes(estado)) return;
-    daquiA(
-      estado === 'publicando' ? ESPERA_DA_PUBLICACAO : ESPERA_DO_INSTAGRAM,
-      async () => {
-        const este = novoPedido();
-        try {
-          const { data } = await InboxesAPI.perguntasDoInstagram(caixaId());
-          if (vale(este)) dados.value = data;
-        } catch {
-          // Sem internet agora: a próxima volta confere.
+    const curta = estado === 'publicando' && voltas < VOLTAS_CURTAS;
+    daquiA(curta ? ESPERA_DA_PUBLICACAO : ESPERA_DO_INSTAGRAM, async () => {
+      voltas += 1;
+      const este = novoPedido();
+      try {
+        const { data } = await InboxesAPI.perguntasDoInstagram(caixaId());
+        if (vale(este)) dados.value = data;
+        // O login caiu no meio: esperar não resolve.
+        if (vale(este) && data.entrar) {
+          leitura.value = 'entrar';
+          return;
         }
-        if (vale(este)) acompanhar();
+      } catch {
+        // Sem internet agora: a próxima volta confere.
       }
-    );
+      if (vale(este)) acompanhar();
+    });
   };
 
   const guardar = data => {
     dados.value = data;
+    voltas = 0;
     acompanhar();
   };
 
@@ -116,20 +124,28 @@ export function usePerguntasProntas({ caixaId, podeMudar, caiu }) {
   const publicar = perguntas =>
     escrever(id => InboxesAPI.publicarPerguntasDoInstagram(id, perguntas));
   const ficar = () => escrever(id => InboxesAPI.ficarComAsDoInstagram(id));
-  // 'saiu' | 'continuam' | 'nao_sabemos' | 'entrar'. A resposta do nosso servidor pode se perder com as perguntas já fora:
-  // o que ele guardou diz.
-  const tirar = async () => {
+  // 'saiu' | 'continuam' | 'nao_sabemos' | 'nao_vimos' | 'mudaram' (e as novas já estão na tela) | 'entrar'. A resposta do
+  // nosso servidor pode se perder com as perguntas já fora: o que ele guardou diz.
+  const tirar = async vistas => {
     const este = novoPedido();
     let resultado = 'saiu';
     try {
-      const { data } = await InboxesAPI.tirarPerguntasDoInstagram(caixaId());
+      const { data } = await InboxesAPI.tirarPerguntasDoInstagram(
+        caixaId(),
+        vistas
+      );
       if (vale(este)) guardar(data);
     } catch (erro) {
       resultado = erro.response?.data?.error || 'nao_sabemos';
     }
     // A tela troca para o aviso de entrar de novo, que é o que resolve.
     if (resultado === 'entrar' && vale(este)) leitura.value = 'entrar';
-    if (['saiu', 'continuam', 'entrar'].includes(resultado)) return resultado;
+    if (resultado === 'mudaram' && vale(este)) {
+      await conferir();
+      if (leitura.value !== 'ok')
+        return leitura.value === 'entrar' ? 'entrar' : 'nao_vimos';
+    }
+    if (resultado !== 'nao_sabemos') return resultado;
     try {
       const { data } = await InboxesAPI.perguntasDoInstagram(caixaId());
       if (data.estado !== 'retirada') return 'nao_sabemos';

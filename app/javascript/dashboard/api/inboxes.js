@@ -152,8 +152,11 @@ class Inboxes extends CacheEnabledApiClient {
     return axios.post(`${this.url}/${inboxId}/instagram_perguntas/ficar`);
   }
 
-  tirarPerguntasDoInstagram(inboxId) {
-    return axios.delete(`${this.url}/${inboxId}/instagram_perguntas`);
+  // vistas: as que a pessoa viu ao confirmar.
+  tirarPerguntasDoInstagram(inboxId, vistas) {
+    return axios.delete(`${this.url}/${inboxId}/instagram_perguntas`, {
+      data: { vistas },
+    });
   }
 
   // #4012: o link do Direct e a mensagem de quem chega por ele. Copiar e trocar dizem ao servidor qual @ foi junto.

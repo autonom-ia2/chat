@@ -56,8 +56,14 @@ class Instagram::Portas::Perguntas
     'ok'
   end
 
+  def precisa_entrar?
+    @instagram.precisa_entrar?
+  end
+
   # O que está no Instagram pela última conferência; nil se ninguém leu agora há pouco.
   def no_instagram
+    return [] if @tirou
+
     @instagram.lidos && GRUPOS.textos(@instagram.lidos)
   end
 
@@ -81,9 +87,9 @@ class Instagram::Portas::Perguntas
     porta.perguntas.empty? && porta.sugestao.empty? && !Rails.cache.exist?(chave_da_sugestao)
   end
 
-  # Levanta ActiveRecord::RecordInvalid quando não há pergunta ou uma não cabe. O que não é texto não vira pergunta.
+  # Levanta ActiveRecord::RecordInvalid quando não há pergunta, ou uma não cabe ou não é texto.
   def publicar!(textos)
-    lista = Array(textos).grep(String).map(&:squish).compact_blank.uniq
+    lista = Array(textos).map { |texto| texto.is_a?(String) ? texto.squish : texto }.compact_blank.uniq
     com_trava do
       porta.perguntas = lista
       porta.errors.add(:perguntas, :blank) if lista.empty?
@@ -91,7 +97,7 @@ class Instagram::Portas::Perguntas
 
       porta.update!(estado: 'publicando', erro_codigo: nil)
     end
-    Instagram::Portas::PublicarPerguntasJob.perform_later(porta.id)
+    Instagram::Portas::PublicarPerguntasJob.comecar(porta.id)
   end
 
   # O dono fica com as que estão no Instagram: nada é escrito lá. As que estavam aqui viram o outro conjunto.
@@ -109,9 +115,11 @@ class Instagram::Portas::Perguntas
   end
 
   # 'saiu' | 'continuam' (vimos que estão lá) | 'nao_sabemos' (nem a releitura respondeu, ou ainda estamos publicando) |
-  # 'entrar' (o login caiu: tentar de novo não resolve).
+  # 'entrar' (o login caiu: tentar de novo não resolve) | 'nao_vimos' (não deu para ler, e nada foi apagado) | 'mudaram' (as
+  # que estão lá não são as `vistas` por quem confirmou, e nada foi apagado).
+  # Depois de uma recusa, saem as de antes, que continuavam lá: o estado fica, com as recusadas e as mais curtas na tela.
   # A trava é a do job: sem ela, uma publicação em andamento chegaria depois e as poria de volta.
-  def retirar!
+  def retirar!(vistas: nil)
     return 'entrar' if @instagram.precisa_entrar?
     return 'nao_sabemos' if porta.new_record?
 
@@ -120,7 +128,7 @@ class Instagram::Portas::Perguntas
     return 'nao_sabemos' unless trava.lock(chave, TRAVA)
 
     begin
-      apagar_do_instagram
+      apagar_do_instagram(vistas || porta.perguntas)
     ensure
       trava.unlock(chave)
     end
@@ -129,8 +137,12 @@ class Instagram::Portas::Perguntas
   private
 
   # Se o dono mandou publicar enquanto o Instagram respondia, vale a publicação, que o job faz em seguida.
-  def apagar_do_instagram
+  def apagar_do_instagram(vistas)
     vista = porta.reload.updated_at
+    saem = @instagram.ler
+    motivo = nao_apagar(saem, vistas)
+    return motivo if motivo
+
     resultado = @instagram.apagar
     return 'entrar' if resultado.token_invalid?
 
@@ -138,9 +150,33 @@ class Instagram::Portas::Perguntas
     return ainda if ainda
 
     porta.with_lock do
-      porta.update!(estado: 'retirada', publicada_em: nil, erro_codigo: nil, tentativas: 0) if porta.updated_at == vista
+      porta.update!(depois_de_tirar(saem)) if porta.updated_at == vista
     end
+    @tirou = true
     'saiu'
+  end
+
+  # Sem ver o que está lá, ou com outras no lugar das que a pessoa viu, nada é apagado. nil: pode apagar.
+  def nao_apagar(saem, vistas)
+    return @instagram.precisa_entrar? ? 'entrar' : 'nao_vimos' if saem.nil?
+
+    'mudaram' if trocadas?(saem, vistas)
+  end
+
+  # O que a pessoa viu tem de ser o que está lá. Se a leitura veio atrasada, valem as que publicamos.
+  def trocadas?(grupos, vistas)
+    textos = atrasada?(grupos) ? porta.perguntas : GRUPOS.textos(grupos)
+    textos.any? && textos != vistas
+  end
+
+  # As que saem depois de uma recusa viram o outro conjunto, para o dono poder voltar a elas. Se eram nossas, não tomam o
+  # lugar do que era do dono.
+  def depois_de_tirar(saem)
+    return { estado: 'retirada', publicada_em: nil, erro_codigo: nil, tentativas: 0 } unless porta.estado == 'recusada'
+    return {} if GRUPOS.textos(saem).empty?
+
+    copia_do_dono = GRUPOS.textos(porta.antes).any? && !GRUPOS.nossos?(porta.antes)
+    copia_do_dono && GRUPOS.nossos?(saem) ? {} : { antes: saem }
   end
 
   # O Instagram pode ter apagado e a resposta não ter chegado: só a releitura diz. nil quando saíram.
@@ -187,11 +223,20 @@ class Instagram::Portas::Perguntas
 
   def anotar_publicada(grupos, textos)
     return porta.estado = 'publicada' if textos == porta.perguntas
-    return if porta.estado == 'publicada' && !assentou?
+    return if atrasada?(grupos)
     return porta.estado = 'retirada' if textos.empty?
 
     porta.antes = grupos
     porta.estado = 'mudou_fora'
+  end
+
+  # Logo depois de publicar, a leitura pode ainda trazer o que saiu: nada, outras nossas ou a cópia de `antes`. Qualquer outra
+  # lista alguém pôs lá depois.
+  def atrasada?(grupos)
+    return false if porta.estado != 'publicada' || assentou?
+
+    textos = GRUPOS.textos(grupos)
+    textos.empty? || GRUPOS.nossos?(grupos) || textos == GRUPOS.textos(porta.antes)
   end
 
   def assentou?
