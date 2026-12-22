@@ -25,7 +25,7 @@ class Instagram::Portas::BoasVindas
 
   # Pessoas, e não vezes: quem volta pelo link não conta de novo.
   def self.contar!(porta, message)
-    antes = Message.incoming.where(sender: message.sender, inbox_id: porta.inbox_id).where.not(id: message.id)
+    antes = Message.incoming.where(sender: message.sender, inbox_id: porta.inbox_id).where(id: ...message.id)
                    .exists?(['additional_attributes ->> ? = ?', MARCA, porta.id.to_s])
     # Direto no banco: duas pessoas chegando juntas contam duas.
     Instagram::Porta.update_counters(porta.id, chegadas_count: 1) unless antes # rubocop:disable Rails/SkipsModelValidations

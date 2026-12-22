@@ -20,7 +20,7 @@ module Instagram::Portas::Chegada
     return if hora && hora <= CLIQUE_VALE.ago
 
     portas = portas_do_instagram(messaging.dig(:recipient, :id).to_s)
-    esquecer_cliques(portas, pessoa) if de_anuncio?(messaging)
+    esquecer_cliques(portas, pessoa, hora) if de_anuncio?(messaging)
     porta = porta_do_codigo(portas, codigo(messaging))
     clicou!(porta, pessoa, hora) if porta
   rescue StandardError => e
@@ -105,13 +105,22 @@ module Instagram::Portas::Chegada
 
   # Um dia a contar do clique, e não da entrega. O valor: o id da porta e a hora do clique (0 quando não veio).
   def guardar_clique(porta, pessoa, hora)
+    return if clicou_depois?(porta.inbox_id, pessoa, hora)
+
     resta = hora ? CLIQUE_VALE - (Time.current - hora) : CLIQUE_VALE
     Redis::Alfred.setex(chave(porta.inbox_id, pessoa), "#{porta.id}:#{hora.to_i}", resta.ceil.clamp(1, CLIQUE_VALE.to_i))
   end
 
   # Quem tocou num anúncio veio por ele: o clique de antes, no link, já não diz de onde a pessoa veio.
-  def esquecer_cliques(portas, pessoa)
-    portas.distinct.pluck(:inbox_id).each { |inbox_id| Redis::Alfred.delete(chave(inbox_id, pessoa)) }
+  def esquecer_cliques(portas, pessoa, hora)
+    portas.distinct.pluck(:inbox_id).each do |inbox_id|
+      Redis::Alfred.delete(chave(inbox_id, pessoa)) unless clicou_depois?(inbox_id, pessoa, hora)
+    end
+  end
+
+  # A Meta não garante a ordem: o clique que chega atrasado não apaga nem troca o mais novo.
+  def clicou_depois?(inbox_id, pessoa, hora)
+    hora.present? && Redis::Alfred.get(chave(inbox_id, pessoa)).to_s.split(':').last.to_i > hora.to_i
   end
 
   # O id da porta clicada antes desta mensagem. Um clique vale uma mensagem, e só sai daqui com ela gravada: a que falhou volta

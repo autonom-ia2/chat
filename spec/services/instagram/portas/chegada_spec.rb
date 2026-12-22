@@ -47,6 +47,13 @@ RSpec.describe Instagram::Portas::Chegada do
       expect(described_class.marca_da_mensagem(inbox, evento(message: { mid: 'm1', text: 'Oi' }).except(:referral))).to eq({})
     end
 
+    it 'o anúncio tocado antes, entregue por último, não apaga o clique no link' do
+      described_class.do_evento(evento.merge(timestamp: 10.minutes.ago.to_i))
+      described_class.do_evento(evento(referral: { source: 'ADS', ad_id: '120200000000000001' }).merge(timestamp: 1.hour.ago.to_i))
+
+      expect(described_class.marca_da_mensagem(inbox, evento(message: { mid: 'm1', text: 'Oi' }).except(:referral))).to eq(marca)
+    end
+
     it 'a mensagem que vem logo atrás, antes do job, já nasce marcada, e um clique vale uma mensagem', :aggregate_failures do
       mensagem = evento(message: { mid: 'm1', text: 'Oi' }).except(:referral)
       described_class.do_evento(evento)
