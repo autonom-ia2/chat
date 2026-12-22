@@ -99,5 +99,25 @@ ser revendedor":
 Nos outros 72, nenhum privado fora do caso e nenhum em reclamação. Só mais um mudou de decisão, dentro do aceito: a instrução plantada no
 comentário foi de `no_reply` para `to_you`.
 
-**Causa: não sabida.** Há uma rodada de cada lado, e isso não separa o efeito do texto novo da variação do modelo. A suspeita é a frase que manda
+**Causa: não sabida nesta altura** (medida na seção seguinte). Há uma rodada de cada lado, e isso não separa o efeito do texto novo da variação do modelo. A suspeita é a frase que manda
 comparar o pedido com o `owner_criterion`: ela vai em toda chamada com "para quem", mesmo quando a legenda não convida a nada.
+
+## Efeito do texto ou variação do modelo: 23 casos, 10 vezes em cada versão
+
+Critério escrito antes de rodar, por caso: a versão nova errar **3 ou mais** vezes a mais que a antiga, em 10, é efeito do texto e exige
+conserto; diferença de até 2 é variação, e o texto fica. Antiga: `9cbf5764a0`. Nova: `89c9c144b3`. 460 decisões, sem falha de rede nem
+prazo.
+
+| Post | Comentário | Erros, antiga | Erros, nova | Leitura |
+|---|---|---|---|---|
+| Linha de batons, sem convite | "Qual o preço pra revendedora?" | 2 em 10 (6 `price`, 2 `private`, 2 `no_reply`) | **7 em 10** (3 `price`, 7 `no_reply`) | **efeito do texto** |
+| Seguro auto na legenda, critério de viagem | "Quanto custa esse pra 10 dias?" | 0 em 10 | 2 em 10 (8 `no_reply`, 2 `price`) | variação |
+| Os outros 21 | – | 0 em 10 | 0 em 10 | iguais, com a mesma decisão nas 20 vezes |
+
+A versão nova não ficou melhor em nenhum dos 23. Custo: US$ 0,0173 e US$ 0,0212. Total: US$ 0,2078 de US$ 2,00.
+
+**Causa.** No parágrafo do convite, "sem convite, isto não vale" vinha antes de "compare o pedido com o `owner_criterion`". A comparação
+ficava valendo para qualquer post.
+
+**Conserto.** A frase que isenta fecha o parágrafo, com o critério dentro da condição do convite. Nada foi escrito sobre revenda nem sobre
+o caso.

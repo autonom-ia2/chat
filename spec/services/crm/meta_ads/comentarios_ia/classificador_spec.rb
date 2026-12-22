@@ -145,6 +145,14 @@ RSpec.describe Crm::MetaAds::ComentariosIa::Classificador do
       expect(pedido[:instructions]).to include(described_class::CONVITE, described_class::ATENDER_COM_CRITERIO)
       expect(pedido[:instructions]).not_to include(described_class::ATENDER_E_PEDIR)
     end
+
+    it 'sem convite na legenda, nada do bloco vale: a frase que isenta vem por último, depois do critério' do
+      care.update!(offer: nil, para_quem: 'Quem pedir o e-book')
+
+      classificador.decidir!('TIME')
+
+      expect(pedido[:instructions]).to include("#{described_class::ATENDER_COM_CRITERIO} #{described_class::SEM_CONVITE}\n")
+    end
   end
 
   describe 'o que a foto mostra (#2454)' do
