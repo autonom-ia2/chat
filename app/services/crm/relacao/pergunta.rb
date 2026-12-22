@@ -22,15 +22,23 @@ class Crm::Relacao::Pergunta
     caixas_com_agente.any? || ia_nos_comentarios?
   end
 
-  # As caixas do contato em que um agente ligado responde. A IA dos comentários não entra: ela não responde no Direct.
+  # As caixas do contato em que um agente responde ao cliente hoje, pelo mesmo contrato do atendimento (Agents::Operate): IA
+  # ligada na conta, agente atendendo e sem estar parado pela cobrança. A IA dos comentários não entra: ela não responde no
+  # Direct.
   def caixas_com_agente
+    return [] unless ::Autonomia::Agents::Config.enabled?(@contact.account)
+
     @caixas_com_agente ||=
-      ::Autonomia::Agents::AgentInbox.kept.porta.joins(:agent).merge(::Autonomia::Agents::Agent.kept.active)
+      ::Autonomia::Agents::AgentInbox.kept.porta.includes(:agent)
                                      .where(account_id: @contact.account_id, inbox_id: @contact.contact_inboxes.select(:inbox_id))
-                                     .distinct.pluck(:inbox_id)
+                                     .filter_map { |vinculo| vinculo.inbox_id if responde?(vinculo.agent) }
   end
 
   private
+
+  def responde?(agente)
+    agente.atende_cliente? && ::Autonomia::Agents::Operate.parado_desde(agente).nil?
+  end
 
   def sem_resposta?
     @contact.relacao_interessado? && @contact.relacao_marcada_em.nil?

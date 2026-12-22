@@ -157,7 +157,12 @@ RSpec.describe 'CRM contato relação API', type: :request do
       { 'social_instagram_is_business_follow_user' => true, 'instagram_profile_read' => { 'inbox_id' => inbox.id, 'at' => 1.day.ago.to_i } }
     end
 
-    before { account.enable_features!('agente_sabe_quem_fala') }
+    around { |example| with_modified_env(AUTONOMIA_AGENTS_ENABLED: 'true') { example.run } }
+
+    before do
+      account.enable_features!('agente_sabe_quem_fala')
+      Autonomia::Agents::Config.enable_for!(account)
+    end
 
     def ler(user = admin)
       get url, headers: auth_headers(user)
@@ -222,7 +227,11 @@ RSpec.describe 'CRM contato relação API', type: :request do
       com_motivo_para_perguntar
       expect(ler['caixasComAgente']).to eq([inbox.id])
 
-      Autonomia::Agents::Agent.find_by!(account: account).update!(status: :paused)
+      allow(Autonomia::Agents::Operate).to receive(:parado_desde).and_return(1.day.ago)
+      expect(ler['caixasComAgente']).to eq([])
+      allow(Autonomia::Agents::Operate).to receive(:parado_desde).and_call_original
+
+      Autonomia::Agents::Agent.find_by!(account: account).update!(enabled: false)
       expect(ler['caixasComAgente']).to eq([])
     end
 
