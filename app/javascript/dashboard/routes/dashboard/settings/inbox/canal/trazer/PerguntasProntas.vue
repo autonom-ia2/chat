@@ -67,6 +67,10 @@ const deixouAsCurtas = ref(false);
 const esperando = ref('');
 // { chave, repetir }: o que não deu, com o botão que tenta de novo.
 const falha = ref(null);
+const semSaber = computed(() => falha.value?.chave === 'TIRANDO.SEM_SABER');
+const naoTirou = computed(() =>
+  Boolean(falha.value?.chave.startsWith('TIRANDO'))
+);
 const acabouDeEntrar = ref(false);
 const acabouDeSair = ref(false);
 const campos = ref([]);
@@ -135,7 +139,8 @@ const usarDaqui = computed(() => {
 });
 
 const etiqueta = computed(() => {
-  if (mudando.value || comparando.value || !dados.value) return '';
+  if (mudando.value || comparando.value || !dados.value || semSaber.value)
+    return '';
   if (noInstagram.value) return 'NO_AR';
   const semEtiqueta = [TELAS.LENDO, TELAS.NAO_LEU];
   if (semEtiqueta.includes(tela.value)) return '';
@@ -159,7 +164,8 @@ const apoio = computed(() => {
   const soOTitulo = [TELAS.MUDOU_FORA, TELAS.RETIRADA, TELAS.RECUSOU_DE_NOVO];
   if (soOTitulo.includes(tela.value)) return '';
   if (!props.podeMudar && !noInstagram.value) return '';
-  return t(`${T}.APOIO`);
+  // Sem a confirmação do Instagram, não dizemos que elas estão lá.
+  return semSaber.value ? '' : t(`${T}.APOIO`);
 });
 
 // As duas telas de falha que mostram as perguntas do dono deixam mudar sem perder nada.
@@ -195,30 +201,37 @@ const aceitas = computed(() => [
   ...(dados.value?.no_instagram || []),
 ]);
 
-const agir = async (chave, acao, chaveDaFalha = 'NAO_SALVOU') => {
+// `acao` devolve '' quando deu, ou a chave da falha.
+const agir = async (chave, acao) => {
   falha.value = null;
   // O aviso fica enquanto tenta de novo, com o botão girando: só sai quando dá certo.
   const tentar = async () => {
     esperando.value = chave;
-    const deu = await acao();
+    const naoDeu = await acao();
     esperando.value = '';
-    if (deu) modo.value = '';
-    falha.value = deu ? null : { chave: chaveDaFalha, repetir: tentar };
-    return deu;
+    if (!naoDeu) modo.value = '';
+    falha.value = naoDeu ? { chave: naoDeu, repetir: tentar } : null;
   };
   return tentar();
 };
 const mostrar = (chave = 'publicar') => {
   const lista = dados.value.daqui;
-  return agir(chave, () => publicar(lista));
+  return agir(chave, async () => ((await publicar(lista)) ? '' : 'NAO_SALVOU'));
 };
-const ficarComEstas = () => agir('la', ficar);
+const ficarComEstas = () =>
+  agir('la', async () => ((await ficar()) ? '' : 'NAO_SALVOU'));
 const usarConjunto = chave =>
   chave === 'la' ? ficarComEstas() : mostrar('daqui');
 
+// Só dizemos que elas continuam lá quando vimos.
+const FALHA_DE_TIRAR = {
+  saiu: '',
+  continuam: 'TIRANDO.CONTINUAM',
+  nao_sabemos: 'TIRANDO.SEM_SABER',
+};
 const confirmarTirar = ref(null);
 const tirarDoInstagram = async () => {
-  await agir('tirar', tirar, 'TIRANDO');
+  await agir('tirar', async () => FALHA_DE_TIRAR[await tirar()]);
   confirmarTirar.value?.close();
 };
 
@@ -596,20 +609,12 @@ defineExpose({
 
     <AvisoDaJornada
       v-if="falha && !mudando"
-      :tom="falha.chave === 'TIRANDO' ? 'ambar' : 'rubi'"
+      :tom="naoTirou ? 'ambar' : 'rubi'"
       icone="i-lucide-circle-alert"
       alerta
       :data-falha="falha.chave"
-      :titulo="
-        falha.chave === 'TIRANDO'
-          ? $t('INSTAGRAM_PORTAS.PERGUNTAS.TIRANDO.FALHOU')
-          : $t('INSTAGRAM_PORTAS.PERGUNTAS.NAO_SALVOU.TITULO')
-      "
-      :texto="
-        falha.chave === 'TIRANDO'
-          ? $t('INSTAGRAM_PORTAS.PERGUNTAS.TIRANDO.FALHOU_TEXTO')
-          : $t('INSTAGRAM_PORTAS.PERGUNTAS.NAO_SALVOU.TEXTO')
-      "
+      :titulo="$t(`INSTAGRAM_PORTAS.PERGUNTAS.${falha.chave}.TITULO`)"
+      :texto="$t(`INSTAGRAM_PORTAS.PERGUNTAS.${falha.chave}.TEXTO`)"
     >
       <template #acoes>
         <BotaoDaJornada
@@ -705,7 +710,7 @@ defineExpose({
           @click="abrirMudanca"
         />
         <LinkComIcone
-          v-if="falha?.chave !== 'TIRANDO'"
+          v-if="!naoTirou"
           class="sm:self-center"
           :rotulo="$t('INSTAGRAM_PORTAS.PERGUNTAS.TIRAR')"
           data-tirar

@@ -22,7 +22,7 @@ RSpec.describe Instagram::Portas::Perguntas do
   end
 
   def porta_em(estado, **campos)
-    create(:instagram_porta, account: account, inbox: inbox, estado: estado, updated_at: 1.hour.ago, **campos)
+    create(:instagram_porta, account: account, inbox: inbox, estado: estado, **campos.reverse_merge(updated_at: 1.hour.ago))
   end
 
   describe '#conferir!' do
@@ -95,6 +95,13 @@ RSpec.describe Instagram::Portas::Perguntas do
       porta.update!(updated_at: Time.current)
       expect { described_class.new(inbox).conferir! }.not_to have_enqueued_job(job)
     end
+
+    it 'a que parou no login volta para a fila assim que entram de novo' do
+      no_instagram([])
+      porta = porta_em('falhou', perguntas: ['Tem vaga?'], erro_codigo: 'login', updated_at: Time.current)
+
+      expect { perguntas.conferir! }.to have_enqueued_job(job).with(porta.id, tentativa: job::ESPERAS.size)
+    end
   end
 
   describe '#publicar!' do
@@ -135,14 +142,48 @@ RSpec.describe Instagram::Portas::Perguntas do
   end
 
   describe '#retirar!' do
-    it 'só diz que saiu quando o Instagram confirmou, e guarda as perguntas', :aggregate_failures do
-      porta_em('publicada', perguntas: ['Tem vaga?'])
-      allow(cliente).to receive(:apagar).and_return(resultado(sucesso: false, http: 500), resultado(data: { 'success' => true }))
+    before { porta_em('publicada', perguntas: ['Tem vaga?']) }
 
-      expect(perguntas.retirar!).to be(false)
-      expect(perguntas.porta.reload.estado).to eq('publicada')
-      expect(perguntas.retirar!).to be(true)
+    it 'o Instagram confirmou: saiu, sem reler, e as perguntas ficam guardadas', :aggregate_failures do
+      allow(cliente).to receive(:ler)
+      allow(cliente).to receive(:apagar).and_return(resultado(data: { 'success' => true }))
+
+      expect(perguntas.retirar!).to eq('saiu')
       expect(perguntas.porta.reload).to have_attributes(estado: 'retirada', perguntas: ['Tem vaga?'])
+      expect(cliente).not_to have_received(:ler)
+    end
+
+    describe 'com o prazo estourado' do
+      before { allow(cliente).to receive(:apagar).and_return(resultado(sucesso: false, http: nil)) }
+
+      it 'e a releitura as encontra: continuam lá', :aggregate_failures do
+        no_instagram(nossas)
+
+        expect(perguntas.retirar!).to eq('continuam')
+        expect(perguntas.porta.reload.estado).to eq('publicada')
+      end
+
+      it 'e a releitura não as encontra: saíram', :aggregate_failures do
+        no_instagram([])
+
+        expect(perguntas.retirar!).to eq('saiu')
+        expect(perguntas.porta.reload).to have_attributes(estado: 'retirada', perguntas: ['Tem vaga?'])
+      end
+
+      it 'e a releitura também falha: não afirma nada', :aggregate_failures do
+        allow(cliente).to receive(:ler).and_return(resultado(sucesso: false, http: nil))
+
+        expect(perguntas.retirar!).to eq('nao_sabemos')
+        expect(perguntas.porta.reload.estado).to eq('publicada')
+      end
+    end
+
+    it 'o login caiu na hora: o Instagram não apagou, e não adianta reler', :aggregate_failures do
+      allow(cliente).to receive(:ler)
+      allow(cliente).to receive(:apagar).and_return(resultado(sucesso: false, http: 401, code: 190))
+
+      expect(perguntas.retirar!).to eq('continuam')
+      expect(cliente).not_to have_received(:ler)
     end
   end
 
@@ -154,7 +195,7 @@ RSpec.describe Instagram::Portas::Perguntas do
       allow(cliente).to receive(:apagar)
       trava.lock(described_class.trava(porta.id), 5.seconds)
 
-      expect(perguntas.retirar!).to be(false)
+      expect(perguntas.retirar!).to eq('nao_sabemos')
       expect(cliente).not_to have_received(:apagar)
       expect(porta.reload.estado).to eq('publicada')
     ensure
@@ -168,7 +209,7 @@ RSpec.describe Instagram::Portas::Perguntas do
         resultado(data: { 'success' => true })
       end
 
-      expect(perguntas.retirar!).to be(true)
+      expect(perguntas.retirar!).to eq('saiu')
       expect(porta.reload).to have_attributes(estado: 'publicando', perguntas: ['Quanto custa?'])
       expect(trava).not_to be_locked(described_class.trava(porta.id))
     end

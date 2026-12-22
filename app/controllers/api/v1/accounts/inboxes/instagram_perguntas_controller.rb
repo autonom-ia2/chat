@@ -7,7 +7,8 @@
 #        caixa, uma vez; com elas, devolve em `escritas` sem guardar: o dono ainda vai conferir.
 # PUT    inboxes/:inbox_id/instagram_perguntas            perguntas[] → guarda e põe no Instagram pelo job
 # POST   inboxes/:inbox_id/instagram_perguntas/ficar      → fica com as que já estão no Instagram, sem escrever lá
-# DELETE inboxes/:inbox_id/instagram_perguntas            → tira do Instagram; elas continuam guardadas aqui
+# DELETE inboxes/:inbox_id/instagram_perguntas            → tira do Instagram; elas continuam guardadas aqui. 422 com `error`:
+#        'continuam' (vimos que ainda estão lá) ou 'nao_sabemos' (o Instagram não confirmou)
 #
 # Ver: quem vê a tela do canal. Mudar: `inbox_manage`. Só com a flag da conta e em caixa do Instagram; fora disso, 404.
 class Api::V1::Accounts::Inboxes::InstagramPerguntasController < Api::V1::Accounts::BaseController
@@ -46,7 +47,8 @@ class Api::V1::Accounts::Inboxes::InstagramPerguntasController < Api::V1::Accoun
   end
 
   def destroy
-    return render json: { error: 'instagram_unavailable' }, status: :unprocessable_entity unless perguntas.retirar!
+    resultado = perguntas.retirar!
+    return render json: { error: resultado }, status: :unprocessable_entity unless resultado == 'saiu'
 
     auditar!('remove')
     render json: na_tela

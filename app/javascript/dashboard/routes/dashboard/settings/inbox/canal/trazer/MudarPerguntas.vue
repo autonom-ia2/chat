@@ -2,6 +2,7 @@
 // #4012 — mudar as perguntas prontas: sempre quatro campos, e o que ficar em branco não vai. A IA pode escrever outras; as de
 // antes voltam com um toque. Salvar já mostra no Instagram.
 import { computed, nextTick, onMounted, ref } from 'vue';
+import { useI18n } from 'vue-i18n';
 import AvisoDaJornada from '../../canais/conectar/AvisoDaJornada.vue';
 import BotaoDaJornada from '../../canais/conectar/BotaoDaJornada.vue';
 import LinkComIcone from './LinkComIcone.vue';
@@ -31,13 +32,25 @@ const props = defineProps({
 });
 const emit = defineEmits(['cancelar', 'mudou', 'escrevendo', 'escreveu']);
 
+const { t } = useI18n();
+const M = 'INSTAGRAM_PORTAS.PERGUNTAS.MUDANDO';
+
 const campos = ref(emQuatroCampos(props.iniciais));
-const voltaPara = ref(props.deAntes);
+// Os outros conjuntos, para voltar: { perguntas, rotulo }. Cada toque traz o último e guarda o que estava na tela no começo da
+// fila, então nada do que a pessoa digitou se perde e, com dois conjuntos, o mesmo toque desfaz.
+const guardados = ref(
+  props.deAntes.length
+    ? [{ perguntas: props.deAntes, rotulo: props.rotuloDeAntes }]
+    : []
+);
+// O rótulo do que está na tela, para quando ele for guardado; vazio quando fomos nós que escrevemos e não há o que guardar.
+const rotuloDaTela = ref(props.curtas ? '' : t(`${M}.AS_QUE_ESCREVI`));
 const escreveu = ref(false);
 const escrevendo = ref(false);
 const naoEscreveu = ref(false);
 const salvando = ref(false);
 const naoSalvou = ref(false);
+const faltaPergunta = ref(false);
 const lista = ref(null);
 
 const perguntas = computed(() => preenchidas(campos.value));
@@ -47,12 +60,21 @@ const erros = computed(() =>
 const pendente = computed(
   () => JSON.stringify(perguntas.value) !== JSON.stringify(props.iniciais)
 );
-const daParaVoltar = computed(
-  () =>
-    voltaPara.value.length > 0 &&
-    JSON.stringify(voltaPara.value) !== JSON.stringify(perguntas.value)
+const outroConjunto = computed(() =>
+  guardados.value.findLast(
+    ({ perguntas: outras }) =>
+      JSON.stringify(outras) !== JSON.stringify(perguntas.value)
+  )
+);
+// O exemplo vai no primeiro campo em branco.
+const primeiroVazio = computed(() =>
+  campos.value.findIndex(campo => !campo.trim())
 );
 
+const erroDoCampo = indice => {
+  if (erros.value[indice]) return `pergunta-comprida-${indice}`;
+  return indice === 0 && faltaPergunta.value ? 'falta-pergunta' : undefined;
+};
 const focar = indice =>
   nextTick(() => lista.value?.querySelectorAll('textarea')[indice]?.focus());
 // Sem abrir o teclado do celular por cima dos botões: lá, quem escolhe o campo é a pessoa.
@@ -62,10 +84,13 @@ const focarNoComputador = () => {
 const trocar = novas => {
   campos.value = emQuatroCampos(novas);
   naoSalvou.value = false;
+  faltaPergunta.value = false;
   emit('mudou', perguntas.value);
 };
 const digitar = (indice, texto) => {
   campos.value[indice] = texto;
+  rotuloDaTela.value = t(`${M}.AS_QUE_ESCREVI`);
+  if (perguntas.value.length) faltaPergunta.value = false;
   emit('mudou', perguntas.value);
 };
 
@@ -91,18 +116,22 @@ const escrever = async () => {
     naoEscreveu.value = true;
     return;
   }
-  voltaPara.value = naTela;
+  guardados.value.push({ perguntas: naTela, rotulo: t(`${M}.AS_DE_ANTES`) });
+  rotuloDaTela.value = '';
   escreveu.value = true;
   emit('escreveu', true);
   trocar(outras);
   focarNoComputador();
 };
-// O outro conjunto e o que está digitado trocam de lugar: o mesmo toque desfaz.
+// Só preenche os campos: nada vai ao Instagram antes de Salvar.
 const voltar = () => {
-  const agora = perguntas.value;
-  const digitou = !props.curtas && !escreveu.value && agora.length > 0;
-  trocar(voltaPara.value);
-  voltaPara.value = digitou ? agora : props.deAntes;
+  const vem = outroConjunto.value;
+  const sai = { perguntas: perguntas.value, rotulo: rotuloDaTela.value };
+  const ficam = guardados.value.filter(conjunto => conjunto !== vem);
+  guardados.value =
+    sai.rotulo && sai.perguntas.length ? [sai, ...ficam] : ficam;
+  trocar(vem.perguntas);
+  rotuloDaTela.value = vem.rotulo;
   escreveu.value = false;
   emit('escreveu', false);
   focarNoComputador();
@@ -113,6 +142,7 @@ const cancelar = () =>
 const salvarPendente = async () => {
   const comErro = erros.value.indexOf(true);
   if (comErro >= 0 || !perguntas.value.length) {
+    faltaPergunta.value = comErro < 0;
     focar(Math.max(comErro, 0));
     return false;
   }
@@ -167,14 +197,17 @@ defineExpose({ pendente, salvarPendente });
           :aria-label="
             $t('INSTAGRAM_PORTAS.PERGUNTAS.MUDANDO.CAMPO', { n: indice + 1 })
           "
-          :aria-invalid="erros[indice] || undefined"
-          :aria-describedby="
-            erros[indice] ? `pergunta-comprida-${indice}` : undefined
+          :placeholder="
+            indice === primeiroVazio
+              ? $t('INSTAGRAM_PORTAS.PERGUNTAS.MUDANDO.EXEMPLO')
+              : ''
           "
+          :aria-invalid="erroDoCampo(indice) ? true : undefined"
+          :aria-describedby="erroDoCampo(indice)"
           :data-campo="indice"
-          class="block w-full h-auto min-h-12 px-3.5 py-3 m-0 text-base leading-6 border-0 resize-none rounded-xl bg-n-solid-1 text-n-slate-12 ring-inset [field-sizing:content] focus:outline-none dark:focus:outline-none focus-visible:ring-2"
+          class="block w-full h-auto min-h-12 px-3.5 py-3 m-0 text-base leading-6 border-0 resize-none rounded-xl bg-n-solid-1 text-n-slate-12 placeholder:text-n-slate-11 ring-inset [field-sizing:content] focus:outline-none dark:focus:outline-none focus-visible:ring-2"
           :class="
-            erros[indice]
+            erroDoCampo(indice)
               ? 'ring-2 ring-n-ruby-11 focus-visible:!outline focus-visible:!outline-2 focus-visible:!outline-offset-2 focus-visible:!outline-n-blue-11'
               : 'ring-1 ring-n-slate-7 focus-visible:ring-n-blue-11'
           "
@@ -197,13 +230,17 @@ defineExpose({ pendente, salvarPendente });
             {{ `${[...campo.trim()].length}/${LIMITE_DA_PERGUNTA}` }}
           </span>
         </p>
-      </div>
-      <div role="status" :class="{ '-mt-2': perguntas.length }">
         <p
-          v-if="!perguntas.length"
-          class="m-0 mt-1 text-sm text-n-slate-12"
+          v-if="indice === 0 && faltaPergunta"
+          id="falta-pergunta"
+          class="flex items-start gap-1.5 mt-1.5 mb-0 text-sm text-n-ruby-11"
+          role="alert"
           data-sem-pergunta
         >
+          <span
+            class="i-lucide-circle-alert size-4 mt-0.5 shrink-0"
+            aria-hidden="true"
+          />
           {{ $t('INSTAGRAM_PORTAS.PERGUNTAS.MUDANDO.VAZIAS') }}
         </p>
       </div>
@@ -227,7 +264,7 @@ defineExpose({ pendente, salvarPendente });
         </template>
       </AvisoDaJornada>
       <div
-        v-if="daParaVoltar || (podeEscrever && !escreveu && !naoEscreveu)"
+        v-if="outroConjunto || (podeEscrever && !escreveu && !naoEscreveu)"
         class="flex flex-wrap gap-x-6"
       >
         <LinkComIcone
@@ -238,13 +275,9 @@ defineExpose({ pendente, salvarPendente });
           @click="escrever"
         />
         <LinkComIcone
-          v-if="daParaVoltar"
+          v-if="outroConjunto"
           icone="i-lucide-undo-2"
-          :rotulo="
-            escreveu
-              ? $t('INSTAGRAM_PORTAS.PERGUNTAS.MUDANDO.AS_DE_ANTES')
-              : rotuloDeAntes
-          "
+          :rotulo="outroConjunto.rotulo"
           data-voltar-para-antes
           @click="voltar"
         />
@@ -269,7 +302,7 @@ defineExpose({ pendente, salvarPendente });
         "
         :icone="naoSalvou ? 'i-lucide-refresh-cw' : ''"
         :carregando="salvando"
-        :disabled="salvando || !perguntas.length"
+        :disabled="salvando"
         data-salvar
         @click="salvarPendente"
       />
