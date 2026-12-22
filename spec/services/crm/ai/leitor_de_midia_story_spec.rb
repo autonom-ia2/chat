@@ -35,7 +35,7 @@ RSpec.describe Crm::Ai::LeitorDeMidia do
     expect(cliente).to have_received(:create)
       .with(hash_including(input: [hash_including(content: include(hash_including(image_url: enviada)))]))
     expect(mencao.file).not_to be_attached
-    expect(Crm::Ai::TextoDaMidia.lido(mencao)).to eq('[imagem]: uma sacola da loja')
+    expect(Crm::Ai::TextoDaMidia.lido(mencao)).to eq('[story em que marcou a conta]: uma sacola da loja')
   end
 
   # A conta sem a flag do leitor descreve a foto na avaliação do card (Crm::Ai::MediaEnricher).
@@ -49,8 +49,11 @@ RSpec.describe Crm::Ai::LeitorDeMidia do
 
     expect(Crm::Ai::MediaEnricher.new(card: card).perform).to eq(1)
 
-    expect(Crm::Ai::TextoDaMidia.fragmento(mencao.reload)).to eq('[imagem]: uma sacola da loja')
+    expect(Crm::Ai::TextoDaMidia.fragmento(mencao.reload)).to eq('[story em que marcou a conta]: uma sacola da loja')
     expect(mencao.file).not_to be_attached
+    # Já descrita: a próxima avaliação não paga de novo.
+    expect(Crm::Ai::MediaEnricher.new(card: card.reload).perform).to eq(0)
+    expect(cliente).to have_received(:create).once
   end
 
   it 'story fora do ar: marca sem texto e não tenta de novo', :aggregate_failures do
@@ -60,7 +63,7 @@ RSpec.describe Crm::Ai::LeitorDeMidia do
 
     expect(meta).to include('crm_ai_image_done' => true, Crm::Ai::FalhaDaMidia::FALHA => 'sem_texto')
     expect(described_class.pendente?(mencao, releitura: :mensagem_nova)).to be(false)
-    expect(Crm::Ai::TextoDaMidia.fragmento(mencao)).to eq('[story recebido]')
+    expect(Crm::Ai::TextoDaMidia.fragmento(mencao)).to eq('[story em que marcou a conta]')
     expect(cliente).not_to have_received(:create)
     expect(Rails.logger).not_to have_received(:warn).with(include('segredo-do-link'))
   end
