@@ -12,7 +12,7 @@ RSpec.describe Carteira::SegurosParaOAgente, :aggregate_failures do
   end
 
   def seguros
-    described_class.new(account, cpf).call
+    described_class.new(account, cpf).call[:seguros]
   end
 
   it 'traz os dados do seguro, sem o CPF, os dados pessoais nem o nome da ficha' do
@@ -20,7 +20,7 @@ RSpec.describe Carteira::SegurosParaOAgente, :aggregate_failures do
                    segurado_nascimento: '1985-03-10', placa: 'ABC1D23', cep: '01001000')
 
     expect(seguros).to eq([{ tipo: 'auto', seguradora: 'Seguradora Exemplo', numero_da_apolice: 'EX-1', o_que_esta_segurado: 'Carro Exemplo',
-                             comeca: (hoje - 10).iso8601, termina: (hoje + 30).iso8601, situacao: 'valendo', dias_para_terminar: 30,
+                             comeca: (hoje - 10).iso8601, termina: (hoje + 30).iso8601, situacao: 'valendo hoje', dias_para_terminar: 30,
                              preco_total_em_reais: 1250.5 }])
   end
 
@@ -33,16 +33,28 @@ RSpec.describe Carteira::SegurosParaOAgente, :aggregate_failures do
     seguro('SEM-DONO', dono_documento: nil)
     create(:carteira_apolice, dono_documento: cpf)
 
-    expect(seguros.pluck(:numero_da_apolice, :situacao)).to eq([%w[VALE valendo], %w[VENCIDO venceu], %w[CANCELADO cancelado]])
+    expect(seguros.pluck(:numero_da_apolice, :situacao)).to eq([['VALE', 'valendo hoje'], %w[VENCIDO venceu], %w[CANCELADO cancelado]])
   end
 
-  it 'o renovado sai quando a apólice nova está aqui, e fica quando ela ainda não tem dono' do
+  it 'na renovação antecipada, a que vale hoje vem primeiro, e a nova diz que ainda não começou' do
     antiga = seguro('ANTIGA', fim_vigencia: hoje + 5, renovado_em: Time.current)
-    nova = seguro('NOVA', fim_vigencia: hoje + 370, apolice_anterior: antiga)
-    expect(seguros.pluck(:numero_da_apolice)).to eq(['NOVA'])
+    nova = seguro('NOVA', inicio_vigencia: hoje + 5, fim_vigencia: hoje + 370, apolice_anterior: antiga)
+    expect(seguros.pluck(:numero_da_apolice, :situacao))
+      .to eq([['ANTIGA', 'valendo hoje, e já renovado'], ['NOVA', 'ainda não começou a valer']])
 
-    nova.update!(dono_documento: nil)
-    expect(seguros.pluck(:numero_da_apolice)).to eq(['ANTIGA'])
-    expect(seguros.first[:situacao]).to start_with('já renovado')
+    nova.update!(inicio_vigencia: hoje)
+    expect(seguros.pluck(:numero_da_apolice)).to eq(['NOVA'])
+  end
+
+  it 'a renovada que terminou fica enquanto a nova não tem dono' do
+    seguro('ANTIGA', fim_vigencia: hoje - 5, renovado_em: Time.current)
+
+    expect(seguros.pluck(:situacao)).to eq(['terminou e já foi renovado; a apólice nova está com a equipe'])
+  end
+
+  it 'avisa quando há mais seguros do que mostra' do
+    11.times { |n| seguro("EX-#{n}") }
+
+    expect(described_class.new(account, cpf).call).to include(ha_mais: true, seguros: have_attributes(size: 10))
   end
 end

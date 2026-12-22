@@ -11,6 +11,8 @@ RSpec.describe Autonomia::Agents::Tools::Native::SegurosDoCliente, :aggregate_fa
 
   before do
     create(:carteira_apolice, account: account, dono_documento: cpf, numero: 'EX-000111', numero_chave: 'EX000111', placa: 'ABC1D23')
+    create(:message, account: account, inbox: canal.inbox, conversation: conversa, message_type: :incoming,
+                     content: 'Meu CPF é 100.200.300-88, o da minha esposa é 400.500.600-07')
   end
 
   def conversa_na(inbox, **vinculo)
@@ -44,12 +46,32 @@ RSpec.describe Autonomia::Agents::Tools::Native::SegurosDoCliente, :aggregate_fa
       expect(catalogo).not_to include(described_class)
     end
 
-    it 'fora: o interno e a Lia' do
+    it 'fora: o interno, a Lia, o Guia e o agente com uma ferramenta própria de mesmo nome' do
       lia = Autonomia::Agents::Agent.create!(account: account, name: 'Lia', agent_type: 'insurance_quote', status: :active, enabled: true,
                                              instruction: 'Atenda.')
 
       expect(catalogo(criar_ajudante(account))).not_to include(described_class)
       expect(lia.ferramentas_nativas.to_a).not_to include(described_class::SLUG)
+      guia = criar_principal(account, nome: 'Guia', config: { 'system_key' => Autonomia::Guide::Seed::SYSTEM_KEY })
+      expect(guia.ferramentas_nativas.to_a).not_to include(described_class::SLUG)
+      propria = Autonomia::Agents::Tool.create!(account: account, agent: agent, name: 'Seguros', slug: 'seguros_meus',
+                                                endpoint_url: 'https://adapters.example.com/seguros', param_schema: [])
+      propria.update_column(:slug, described_class::SLUG) # rubocop:disable Rails/SkipsModelValidations
+      expect(agent.reload.ferramentas_nativas.to_a).not_to include(described_class::SLUG)
+    end
+
+    it 'dá duas rodadas ao turno, para a consulta vazia poder ser refeita com os dados do cliente' do
+      account.disable_features!('memoria_sob_demanda')
+      expect(Autonomia::Agents::RodadasDoTurno.para(agent.reload)).to eq(max_rodadas: 2, max_segundos: nil, uma_escrita_por_turno: true)
+
+      account.disable_features!(described_class::FLAG)
+      expect(Autonomia::Agents::RodadasDoTurno.para(agent.reload)).to eq(max_rodadas: 1, max_segundos: nil)
+    end
+
+    it 'não vai à ligação' do
+      ferramenta = Autonomia::Agents::Tools::Bound.new(native: described_class, agent: agent)
+
+      expect(Autonomia::Agents::Voz::Ferramentas::DoModelo.na_ligacao(agent, [ferramenta])).to be_empty
     end
 
     it 'no turno: o atendimento no WhatsApp oficial e o Testar; não o Copiloto nem os outros canais' do
@@ -86,6 +108,8 @@ RSpec.describe Autonomia::Agents::Tools::Native::SegurosDoCliente, :aggregate_fa
       expect(consultar(cpf: '40050060007', placa: 'XYZ9A87')).to eq(errado)
       consultar(cpf: cpf, placa: 'XYZ9A87')
       expect(consultar(cpf: cpf, placa: 'ABC1D23')['situacao']).to eq('muitas_tentativas')
+      expect(consultar['situacao']).to eq('muitas_tentativas')
+      expect(consultar(cpf: '11.222.333/0001-81')['situacao']).to eq('empresa')
     end
 
     it 'o cliente confirmado sem seguro atual vai para a equipe' do
@@ -93,6 +117,12 @@ RSpec.describe Autonomia::Agents::Tools::Native::SegurosDoCliente, :aggregate_fa
       Carteira::Apolice.where(account_id: account.id).find_each { |apolice| apolice.update!(fim_vigencia: 2.years.ago.to_date) }
 
       expect(consultar['situacao']).to eq('sem_seguro')
+    end
+
+    it 'a orientação que pede algo ao cliente começa pela emergência' do
+      pedem = described_class::ORIENTACOES.slice(:precisa_confirmar, :cpf_invalido, :cpf_nao_escrito, :falta_dado, :dado_invalido, :nao_bateu)
+
+      expect(pedem.values).to all(start_with(described_class::EMERGENCIA))
     end
 
     it 'no Testar e fora do WhatsApp oficial não consulta nada' do

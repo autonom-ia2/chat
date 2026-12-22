@@ -14,8 +14,9 @@ module Autonomia::Agents::Voz::Ferramentas::DoModelo
 
   # As ferramentas do agente que vão à ligação. A memória sob demanda (#3824 PR 3) vai, com o teto da voz
   # (HistoricoDoCliente::TETO_VOZ); na Lia, não: ela tem a ferramenta só no texto (decisão do Rodrigo em 13/12/2026).
+  # Os seguros do cliente (#4030) ficam só no texto por enquanto.
   def na_ligacao(agent, tools)
-    fora = fora_da_ligacao(agent)
+    fora = fora_da_ligacao(agent) + [Autonomia::Agents::Tools::Native::SegurosDoCliente::SLUG]
     fora += [Autonomia::Agents::Tools::Native::ConsultarHistorico::SLUG] if agent.agent_type == 'insurance_quote'
     tools.reject { |tool| tool.native? && fora.include?(tool.slug) }
   end

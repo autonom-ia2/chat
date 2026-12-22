@@ -4,8 +4,10 @@
 #
 # - Vale para o número, não para a ficha, e deixa de valer depois de SEM_CONVERSA sem mensagem dele: o número pode ter
 #   mudado de dono.
-# - Depois de ERROS_MAXIMOS tentativas que não batem em JANELA_DOS_ERROS, recusa sem conferir. O CPF que não existe
-#   (dígito errado) é erro de digitação: não conta.
+# - O CPF tem de ter sido escrito por este número, na conversa de agora (`dito_agora?`). O modelo lê mensagens antigas e o
+#   histórico da ficha inteira, e o CPF que está lá pode ser do dono anterior do número ou de outra pessoa da ficha.
+# - Depois de ERROS_MAXIMOS tentativas que não batem em JANELA_DOS_ERROS, recusa sem conferir. O que está fora da forma é
+#   erro de digitação: não conta.
 # - `:nao_bateu` é uma resposta só: o CPF sem seguro, o seguro sem o segundo dado e o dado errado. Quem pergunta não fica
 #   sabendo se existe seguro com aquele CPF.
 # - Só CPF. O CNPJ e a placa de uma empresa são públicos, e não provam que a pessoa fala por ela: a equipe responde.
@@ -15,7 +17,12 @@ class Carteira::ClienteDoNumero
   SEM_CONVERSA = 90.days
   ERROS_MAXIMOS = 3
   JANELA_DOS_ERROS = 24.hours
-  CARACTERES_DA_PLACA = '^A-Z0-9'.freeze
+  MENSAGENS_LIDAS = 200
+  # O que a plataforma já leu do áudio, da foto e do arquivo que o cliente mandou.
+  LEITURAS_DO_ANEXO = Autonomia::Copilot::MidiaDaConversa::CHAVES
+  # Conjuntos do String#delete (não são regex).
+  FORA_DE_DIGITO = '^0-9'.freeze
+  FORA_DA_PLACA = '^A-Z0-9'.freeze
 
   def initialize(account, contact_inbox)
     @account = account
@@ -24,32 +31,47 @@ class Carteira::ClienteDoNumero
 
   # -> o CPF confirmado, na forma de comparação, ou nil.
   def documento
-    guardada = Carteira::Confirmacao.find_by(contact_inbox_id: @contact_inbox.id)
-    return if guardada&.documento.nil? || ficou_sem_conversar?(guardada.usada_em)
+    guardada = confirmacao
+    return if guardada&.documento.nil?
+
+    ultima_vez = guardada.usada_em.to_date
+    return if ultima_vez < comeco_da_conversa(ultima_vez)
 
     guardada.update!(usada_em: Time.current)
     guardada.documento
   end
 
-  # -> :confirmado, :cpf_invalido, :falta_dado, :nao_bateu ou :muitas_tentativas. O CPF que já vale para o número não pede o
-  # segundo dado de novo. O nascimento (AAAA-MM-DD) ou a placa fora da forma contam como não ditos.
+  # Errou demais há pouco: não adianta pedir os dados.
+  def bloqueado?
+    guardada = confirmacao
+    guardada.present? && erros_recentes(guardada) >= ERROS_MAXIMOS
+  end
+
+  # -> :confirmado, :empresa, :cpf_invalido, :cpf_nao_escrito, :falta_dado, :dado_invalido, :nao_bateu ou
+  # :muitas_tentativas. O CPF que já vale para o número não pede o segundo dado de novo. nascimento: AAAA-MM-DD.
   def confirmar(cpf:, nascimento: nil, placa: nil)
     numero = Relacionamentos::NumeroDeDocumento.new(cpf)
-    return :cpf_invalido unless numero.valido? && numero.tipo == Relacionamentos::NumeroDeDocumento::CPF
-
+    return :cpf_invalido unless numero.valido?
+    return :empresa unless numero.tipo == Relacionamentos::NumeroDeDocumento::CPF
     return :confirmado if numero.canonico == documento
+    return :cpf_nao_escrito unless dito_agora?(numero.canonico)
 
-    dados = segundo_dado(nascimento.to_s.strip, placa.to_s.upcase.delete(CARACTERES_DA_PLACA))
-    dados.empty? ? :falta_dado : conferir(numero.canonico, dados)
+    com_o_segundo_dado(numero.canonico, nascimento.to_s.strip, placa.to_s.upcase.delete(FORA_DA_PLACA))
   end
 
   private
 
-  def segundo_dado(nascimento, placa)
+  def confirmacao
+    Carteira::Confirmacao.find_by(contact_inbox_id: @contact_inbox.id)
+  end
+
+  def com_o_segundo_dado(documento, nascimento, placa)
+    return :falta_dado if nascimento.empty? && placa.empty?
+
     dados = {}
     dados[:segurado_nascimento] = nascimento if Carteira::DadosDoSegurado.nascimento?(nascimento)
     dados[:placa] = placa if Carteira::DadosDoSegurado.placa?(placa)
-    dados
+    dados.empty? ? :dado_invalido : conferir(documento, dados)
   end
 
   # Sob a trava da linha, para duas tentativas ao mesmo tempo contarem as duas.
@@ -80,10 +102,28 @@ class Carteira::ClienteDoNumero
     :nao_bateu
   end
 
-  # Houve um intervalo de SEM_CONVERSA entre duas mensagens do cliente deste número, desde a última vez que valeu?
-  def ficou_sem_conversar?(desde)
-    dias = Message.incoming.joins(:conversation).where(account_id: @account.id, conversations: { contact_inbox_id: @contact_inbox.id })
-                  .where('messages.created_at > ?', desde).reorder(nil).distinct.pluck(Arel.sql('DATE(messages.created_at)'))
-    [desde.to_date, *dias.sort, Date.current].each_cons(2).any? { |antes, depois| depois - antes > SEM_CONVERSA.in_days }
+  def dito_agora?(documento)
+    desde = comeco_da_conversa.in_time_zone('UTC')
+    mensagens_do_cliente.where('messages.created_at >= ?', desde).reorder(id: :desc).limit(MENSAGENS_LIDAS).includes(:attachments)
+                        .any? { |mensagem| textos_da(mensagem).any? { |texto| texto.to_s.delete(FORA_DE_DIGITO).include?(documento) } }
+  end
+
+  def textos_da(mensagem)
+    [mensagem.content, *mensagem.attachments.flat_map { |anexo| anexo.meta.to_h.values_at(*LEITURAS_DO_ANEXO) }]
+  end
+
+  # O primeiro dia da conversa de agora: o que veio depois do último intervalo maior que SEM_CONVERSA entre dois dias com
+  # mensagem do cliente (`dias`: outros dias em que se sabe que ele estava aqui). Os dias são em UTC, como no banco.
+  def comeco_da_conversa(*dias)
+    dias = (dias_com_mensagem + dias + [Time.now.utc.to_date]).uniq.sort
+    dias.each_cons(2).reverse_each.find { |antes, depois| depois - antes > SEM_CONVERSA.in_days }&.last || dias.first
+  end
+
+  def dias_com_mensagem
+    @dias_com_mensagem ||= mensagens_do_cliente.reorder(nil).distinct.pluck(Arel.sql('DATE(messages.created_at)'))
+  end
+
+  def mensagens_do_cliente
+    Message.incoming.joins(:conversation).where(account_id: @account.id, conversations: { contact_inbox_id: @contact_inbox.id })
   end
 end

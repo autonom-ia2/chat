@@ -15,8 +15,11 @@
 # com uma escrita por turno: a primeira consulta o histórico, a segunda ainda pode usar o que ele trouxe (a agenda, a
 # cotação). Quem já tem mais rodadas (ajudante, pronta, contratado, Lia) fica como está: a Lia (PR 2b) segue com as 6
 # dela, sem a regra de uma escrita, que ela nunca teve.
+#
+# OS SEGUROS DO CLIENTE (#4030): as mesmas 2 rodadas. A consulta vazia que responde "peça o CPF" ainda pode ser refeita no
+# mesmo turno com o CPF que o cliente acabou de mandar, em vez de pedir tudo de novo.
 module Autonomia::Agents::RodadasDoTurno
-  COM_HISTORICO = { max_rodadas: 2, max_segundos: nil, uma_escrita_por_turno: true }.freeze
+  COM_CONSULTA = { max_rodadas: 2, max_segundos: nil, uma_escrita_por_turno: true }.freeze
 
   module_function
 
@@ -26,15 +29,15 @@ module Autonomia::Agents::RodadasDoTurno
     contratado = ::Autonomia::Agents::Contratados.rodadas(agent)
     return ajudante.merge(contratado.slice(:uma_escrita_por_turno)) if ajudante && contratado
 
-    ajudante || ::Autonomia::FerramentasProntas.rodadas(agent) || contratado || com_historico(agent) ||
+    ajudante || ::Autonomia::FerramentasProntas.rodadas(agent) || contratado || com_consulta(agent) ||
       ::Autonomia::Insurance::QuoteAgent::Builder.rodadas_do_turno(agent)
   end
 
   # A flag da conta primeiro: sem ela (a maioria), o catálogo nem é montado.
-  def com_historico(agent)
-    historico = ::Autonomia::Agents::Tools::Native::ConsultarHistorico
-    return unless agent && agent.agent_type != 'insurance_quote' && historico.ligada?(agent.account)
+  def com_consulta(agent)
+    return if agent.nil? || agent.agent_type == 'insurance_quote'
 
-    COM_HISTORICO.dup if Array(agent.ferramentas_nativas).include?(historico::SLUG)
+    ligadas = ::Autonomia::Agents::Tools::Registry::PELA_FLAG.select { |consulta| consulta.ligada?(agent.account) }
+    COM_CONSULTA.dup if ligadas.any? && Array(agent.ferramentas_nativas).intersect?(ligadas.map(&:slug))
   end
 end

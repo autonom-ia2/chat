@@ -2,40 +2,51 @@
 # seguros de quem está falando com ele. Quem confere a pessoa é Carteira::ClienteDoNumero, e quem monta a resposta,
 # Carteira::SegurosParaOAgente; aqui só a porta e o que o agente faz com cada resultado.
 #
-# A JORNADA: o agente chama sem nada. Número já reconhecido: os seguros voltam na hora. Senão, ele pede o CPF e a data de
-# nascimento ou a placa, chama de novo e responde. Não bateu: confere uma vez com o cliente e passa para a equipe com o
-# caso explicado. Emergência não espera confirmação nenhuma.
+# A JORNADA: o agente chama com o que o cliente já escreveu, ou sem nada. Número já reconhecido: os seguros voltam na hora.
+# Senão, ele pede o CPF e a data de nascimento ou a placa, chama de novo e responde. Não bateu: confere uma vez com o
+# cliente e passa para a equipe com o caso explicado. Emergência não espera confirmação nenhuma. São duas rodadas no turno
+# (`RodadasDoTurno`): a chamada vazia ainda pode ser refeita com os dados que o cliente mandou.
 #
 # QUEM RECEBE (`com_seguros`, lido por `Agent#ferramentas_nativas`): com a flag `agente_conhece_seguro` na conta que tem a
 # carteira, o agente da própria conta que fala com o cliente. Ficam de fora o interno, o Guia, o contratado e a Lia (que
 # seguem a instrução do modelo deles) e o Copiloto (`Answerer#fora_do_atendimento?`).
 #
 # ONDE (`na_conversa?`): no WhatsApp oficial, em que o número de quem escreve vem da Meta. Nos outros canais ela não
-# aparece no texto, e na ligação responde que ali não dá.
+# aparece no texto. Na ligação ela não vai (`Voz::Ferramentas::DoModelo`), e chamada mesmo assim responde que ali não dá.
 #
 # O CPF, o nascimento e a placa que o modelo manda não vão a registro nenhum (`args_registraveis` vazio).
 class Autonomia::Agents::Tools::Native::SegurosDoCliente < Autonomia::Agents::Tools::Native::Base
   SLUG = 'seguros_do_cliente'.freeze
   FLAG = 'agente_conhece_seguro'.freeze
 
+  # Vai na frente de toda orientação que pede algo ao cliente.
+  EMERGENCIA = 'Se ele bateu o carro, foi roubado ou precisa de socorro agora, não peça nada: ajude e chame a equipe. '.freeze
   ORIENTACOES = {
     teste: 'Este é um teste, sem cliente de verdade: não há seguro para consultar. No atendimento, esta consulta traz os ' \
            'seguros do cliente depois que ele confirma quem é. Siga sem ela e não invente.',
     outro_canal: 'Por este canal não dá para confirmar quem é o cliente. Não peça documento: passe para a equipe, com o ' \
                  'que ele quer saber.',
-    precisa_confirmar: 'Ainda não sabemos quem escreve deste número. Peça, numa mensagem só e com naturalidade, o CPF e a ' \
-                       'data de nascimento ou a placa do carro. Se ele já mandou os dois nesta conversa, chame de novo com eles.',
-    cpf_invalido: 'Esse CPF tem um número errado. Peça para o cliente conferir e mandar de novo.',
-    falta_dado: 'Falta a data de nascimento ou a placa do carro. Peça uma das duas, sem pedir o CPF de novo.',
-    nao_bateu: 'Os dados não bateram com nenhum seguro que a corretora tem guardado. Repita para o cliente o que ele mandou e ' \
-               'peça para conferir, uma vez só; ele também pode mandar o outro dado (nascimento ou placa). Se continuar sem ' \
-               'bater, passe para a equipe com o que ele quer saber. Não diga que ele não tem seguro nem que o CPF não existe.',
+    precisa_confirmar: "#{EMERGENCIA}Ainda não sabemos quem escreve deste número. Peça, numa mensagem só e com naturalidade, " \
+                       'o CPF e a data de nascimento ou a placa do carro. Só use o que ele escreveu agora: dado de mensagem ' \
+                       'antiga ou do histórico não vale.',
+    empresa: 'O seguro de empresa é respondido pela equipe. Não peça outro documento: passe para ela, com o que o cliente quer saber.',
+    cpf_invalido: "#{EMERGENCIA}Esse CPF tem um número errado. Peça para o cliente conferir e mandar de novo.",
+    cpf_nao_escrito: "#{EMERGENCIA}Esse CPF não foi escrito agora por este número. Peça para o cliente escrever o CPF dele em " \
+                     'texto, com a data de nascimento ou a placa do carro.',
+    falta_dado: "#{EMERGENCIA}Falta a data de nascimento ou a placa do carro. Peça uma das duas, sem pedir o CPF de novo.",
+    dado_invalido: "#{EMERGENCIA}A data de nascimento ou a placa veio incompleta ou com um caractere errado. Peça para ele " \
+                   'conferir só esse dado, sem pedir o CPF de novo.',
+    nao_bateu: "#{EMERGENCIA}Os dados não bateram. Peça para ele conferir o CPF e o outro dado, uma vez só, sem escrever os " \
+               'números dele; ele também pode mandar o dado que faltou (nascimento ou placa). Só consulte de novo com dado ' \
+               'diferente. Se já pediu para conferir, passe para a equipe com o que ele quer saber. Não diga que ele não tem ' \
+               'seguro nem que o CPF não existe.',
     muitas_tentativas: 'Os dados não bateram várias vezes. Não peça de novo: diga que a equipe vai olhar e passe para ela, ' \
                        'com o que o cliente quer saber.',
     sem_seguro: 'O cliente está confirmado, e a corretora não tem seguro atual guardado para ele aqui. Diga que a equipe vai ' \
                 'conferir e passe para ela, com o que ele quer saber.',
-    seguros: 'Estes são os seguros do cliente. Responda só o que ele perguntou, com estes dados. Cobertura, franquia, parcela ' \
-             'e telefone de assistência não estão aqui: não deduza; se ele perguntar, passe para a equipe com a pergunta.'
+    seguros: 'Estes são os seguros do cliente. Responda só o que ele perguntou, com estes dados. Cobertura, franquia e parcela ' \
+             'não estão aqui: não deduza; se ele perguntar, passe para a equipe com a pergunta. O telefone de assistência da ' \
+             'seguradora você pode dar se estiver no seu material ou no site oficial dela; se não achar, não invente e chame a equipe.'
   }.freeze
 
   class << self
@@ -50,15 +61,16 @@ class Autonomia::Agents::Tools::Native::SegurosDoCliente < Autonomia::Agents::To
     def description
       'Mostra os seguros que este cliente tem com a corretora: seguradora, número da apólice, o que está segurado, quando ' \
         'começa e termina, situação e preço. Use quando ele perguntar do seguro dele ou disser algo que dependa dele ' \
-        '(vencimento, renovação, qual é a seguradora). Chame primeiro sem nenhum dado: se o número já for conhecido, os ' \
-        'seguros vêm na hora; se não, a resposta diz o que pedir. Quem bateu o carro, foi roubado ou precisa de guincho ' \
+        '(vencimento, renovação, qual é a seguradora). Se ele acabou de escrever o CPF e o outro dado, mande os dois já ' \
+        'na primeira chamada. Se não escreveu, chame sem nenhum dado: número já conhecido traz os seguros na hora, e ' \
+        'para o novo a resposta diz o que pedir. Quem bateu o carro, foi roubado ou precisa de guincho ' \
         'agora é ajudado primeiro: não peça documento a essa pessoa.'
     end
 
     def params
       [
         { 'name' => 'cpf', 'type' => 'string', 'required' => false,
-          'description' => 'O CPF que o próprio cliente escreveu nesta conversa. null se ele não mandou.' },
+          'description' => 'O CPF que o próprio cliente escreveu agora, como ele escreveu. null se ele não mandou.' },
         { 'name' => 'nascimento', 'type' => 'string', 'required' => false,
           'description' => 'A data de nascimento que ele mandou, AAAA-MM-DD. null se ele não mandou.' },
         { 'name' => 'placa', 'type' => 'string', 'required' => false,
@@ -97,25 +109,30 @@ class Autonomia::Agents::Tools::Native::SegurosDoCliente < Autonomia::Agents::To
   def call
     conversa = delivery&.conversation
     return resposta(:teste) if conversa.nil?
-    return resposta(:outro_canal) unless self.class.na_conversa?(conversa)
+    return resposta(:outro_canal) if delivery.na_ligacao? || !self.class.na_conversa?(conversa)
 
     cliente = ::Carteira::ClienteDoNumero.new(conversa.account, conversa.contact_inbox)
-    if params['cpf'].present?
-      resultado = cliente.confirmar(cpf: params['cpf'], nascimento: params['nascimento'], placa: params['placa'])
-      return resposta(resultado) unless resultado == :confirmado
-    end
-    seguros_de(conversa.account, cliente.documento)
+    resultado = confirmar(cliente)
+    resultado == :confirmado ? seguros_do(cliente, conversa.account) : resposta(resultado)
   end
 
   private
 
-  def seguros_de(account, documento)
-    return resposta(:precisa_confirmar) if documento.nil?
+  # Sem CPF no pedido, vale o que já se sabe do número (`seguros_do`).
+  def confirmar(cliente)
+    return :confirmado if params['cpf'].blank?
 
-    seguros = ::Carteira::SegurosParaOAgente.new(account, documento).call
-    return resposta(:sem_seguro) if seguros.empty?
+    cliente.confirmar(cpf: params['cpf'], nascimento: params['nascimento'], placa: params['placa'])
+  end
 
-    resposta(:seguros, hoje: ::Carteira::Selo.hoje(account).iso8601, seguros: seguros)
+  def seguros_do(cliente, account)
+    documento = cliente.documento
+    return resposta(cliente.bloqueado? ? :muitas_tentativas : :precisa_confirmar) if documento.nil?
+
+    dele = ::Carteira::SegurosParaOAgente.new(account, documento).call
+    return resposta(:sem_seguro) if dele[:seguros].empty?
+
+    resposta(:seguros, hoje: ::Carteira::Selo.hoje(account).iso8601, **dele)
   end
 
   def resposta(situacao, **dados)
