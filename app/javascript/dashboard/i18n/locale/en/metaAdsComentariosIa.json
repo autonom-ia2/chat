@@ -164,6 +164,7 @@
         "not_caught": "I missed this comment. Please reply yourself.",
         "kept": "I didn't know the answer, or it's a topic you kept. Reply in the comment.",
         "close_person": "This is someone close to you. I left it for you to answer.",
+        "close_person_view": "It's a personal message, waiting for whoever looks after the comments.",
         "skipped_comment": "It wasn't a question. I left it as is.",
         "older_comment": "Older than 7 days: I no longer reply. Reply in the comment if you want."
       },
@@ -190,6 +191,7 @@
       "ANSWER_ON_POST": "Reply on the post",
       "ANSWER_ON_AD": "Reply on the ad",
       "ANSWER_IN_APP": "Reply in the {rede} app.",
+      "ANSWER_ARIA": "{acao}: {nome}",
       "CHANGE": "Change what I reply",
       "SAVE_CHANGES": "Save changes",
       "LEAVE_CHANGES": "Leave without changes",

@@ -1730,6 +1730,9 @@ describe('CuidarComentarios (#2212)', () => {
       expect(linha.find('[data-ia-reply-comment]').text()).toBe(
         'Responder no anúncio'
       );
+      expect(
+        linha.find('[data-ia-reply-comment]').attributes('aria-label')
+      ).toBe('Responder no anúncio: @tia.lu');
       expect(linha.find('[data-ia-answer-in-app]').exists()).toBe(false);
     });
 
@@ -1757,6 +1760,9 @@ describe('CuidarComentarios (#2212)', () => {
       const linha = await abrir({ canManage: false });
 
       expect(linha.find('[data-ia-reply-comment]').text()).toBe('Ver no post');
+      expect(linha.find('[data-ia-reason]').text()).toBe(
+        'É um recado pessoal. Espera a resposta de quem cuida dos comentários.'
+      );
     });
   });
 

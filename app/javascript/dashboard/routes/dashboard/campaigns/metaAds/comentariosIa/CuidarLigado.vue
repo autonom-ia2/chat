@@ -336,6 +336,9 @@ const COM_PRIVADO = [
   'failed',
 ];
 const textoDoMotivo = item => {
+  // Quem só vê não é a pessoa que o recado espera.
+  if (item.kind === 'close_person' && !props.canManage)
+    return `${KEY}.KIND.close_person_view`;
   if (noComentario.value && COM_RESPOSTA[item.kind])
     return `${KEY}.KIND.${COM_RESPOSTA[item.kind]}`;
   if (comBotao(item) && COM_PRIVADO.includes(item.kind))
@@ -739,11 +742,11 @@ const startedText = computed(() => {
         <p
           v-if="respondeNoApp(item)"
           data-ia-answer-in-app
-          class="m-0 text-sm text-n-slate-11"
+          class="m-0 text-sm text-n-slate-12"
         >
           {{ $t(`${KEY}.ANSWER_IN_APP`, { rede: NOMES[item.network] }) }}
         </p>
-        <div class="flex flex-row flex-wrap items-center gap-3">
+        <div class="flex flex-row flex-wrap items-center gap-3 empty:hidden">
           <Button
             v-if="mostraBotao(item)"
             data-ia-send-private
@@ -773,12 +776,20 @@ const startedText = computed(() => {
           <Button
             v-else-if="item.kind !== 'hidden' && canReply"
             data-ia-reply-comment
-            :variant="respondeAqui(item) ? 'faded' : 'link'"
-            color="slate"
+            :variant="respondeAqui(item) ? 'solid' : 'link'"
+            :color="respondeAqui(item) ? 'blue' : 'slate'"
             :icon="
               respondeAqui(item) ? 'i-lucide-reply' : 'i-lucide-external-link'
             "
             :label="$t(`${KEY}.${rotuloDoPost(item)}`)"
+            :aria-label="
+              respondeAqui(item)
+                ? $t(`${KEY}.ANSWER_ARIA`, {
+                    acao: $t(`${KEY}.${rotuloDoPost(item)}`),
+                    nome: handle(item),
+                  })
+                : undefined
+            "
             class="!min-h-11 whitespace-nowrap !rounded-xl"
             :class="respondeAqui(item) ? 'w-full sm:w-auto' : '!underline'"
             @click="emit('reply')"
