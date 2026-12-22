@@ -292,10 +292,17 @@ const marcaLida = computed(() =>
     relacao_marcada_em: dados.value?.marcadaEm,
   })
 );
+// O contato chegou ao store com a primeira leitura a caminho: ela é conferida quando chegar.
+let conferirAoLer = false;
 watch(marca, (nova, antes) => {
-  // Sem `antes`, é só o contato chegando ao store: a primeira leitura já cuida.
-  if (!nova || (!dados.value && !antes)) return;
-  if (nova !== marcaLida.value) lerDeNovo();
+  if (!nova) return;
+  if (!dados.value && !antes) conferirAoLer = true;
+  else if (nova !== marcaLida.value) lerDeNovo();
+});
+watch(dados, novos => {
+  if (!novos || !conferirAoLer) return;
+  conferirAoLer = false;
+  if (marca.value !== marcaLida.value) lerDeNovo();
 });
 watch(salvando, agora => {
   if (agora || !mudouAoSalvar) return;

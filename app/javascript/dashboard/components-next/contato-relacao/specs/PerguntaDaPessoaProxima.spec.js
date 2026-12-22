@@ -311,19 +311,23 @@ describe('PerguntaDaPessoaProxima', () => {
   );
 
   it.each([
-    ['outra pessoa respondeu o mesmo junto comigo', { id: 8 }, false],
-    ['a marca continua minha', { id: 7 }, true],
+    ['outra pessoa respondeu o mesmo junto comigo', { id: 8 }, 5, false],
+    ['marquei de novo em outra aba', { id: 7 }, 9, false],
+    ['a marca continua minha', { id: 7 }, 5, true],
   ])(
-    'a confirmação confere quem marcou: %s',
-    async (_c, marcadaPor, continua) => {
+    'a confirmação confere quem marcou e quando: %s',
+    async (_c, marcadaPor, marcadaEm, continua) => {
       perguntar(true);
       const w = montar();
       await flushPromises();
-      gravou('proxima');
+      CrmContatoRelacaoAPI.update.mockResolvedValueOnce({
+        data: { relacao: 'proxima', marcadaEm: 5 },
+      });
       CrmContatoRelacaoAPI.show.mockResolvedValue({
         data: {
           relacao: 'proxima',
           marcadaPor,
+          marcadaEm,
           perguntar: false,
           caixasComAgente: [5],
         },
@@ -334,7 +338,7 @@ describe('PerguntaDaPessoaProxima', () => {
           id: contactId,
           name: 'Ana',
           relacao: 'proxima',
-          relacao_marcada_em: 5,
+          relacao_marcada_em: marcadaEm,
         },
       };
       await flushPromises();

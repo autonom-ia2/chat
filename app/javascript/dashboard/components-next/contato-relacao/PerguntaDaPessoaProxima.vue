@@ -102,6 +102,8 @@ const RELACAO_DA_RESPOSTA = {
 // Os botões da pergunta e o "Desfazer" trocam de lugar sob o dedo: o segundo toque de quem toca duas vezes não vale.
 const TOQUE_REPETIDO_MS = 1000;
 let trocouEm = 0;
+// Quando a resposta dada aqui foi gravada: o "Desfazer" só vale sobre ela.
+let respondidoEm = null;
 const toqueRepetido = () => Date.now() - trocouEm < TOQUE_REPETIDO_MS;
 const mostrar = novo => {
   estado.value = novo;
@@ -114,7 +116,11 @@ const responder = async resposta => {
   salvando.value = resposta;
   falhou.value = false;
   try {
-    await gravar(props.contactId, RELACAO_DA_RESPOSTA[resposta]);
+    const { marcadaEm } = await gravar(
+      props.contactId,
+      RELACAO_DA_RESPOSTA[resposta]
+    );
+    respondidoEm = marcadaEm;
     mostrar(resposta);
   } catch {
     falhou.value = true;
@@ -164,7 +170,7 @@ watch(() => [props.contactId, isAdmin.value], lerSePuder, { immediate: true });
 
 // Outra pessoa respondeu, ou a relação mudou no painel: a pergunta (ou a confirmação) que já não vale sai.
 // O "Desfazer" só vale sobre a resposta dada aqui, nunca sobre a marca que outra pessoa pôs depois. Dois podem responder
-// o mesmo ao mesmo tempo: por isso confere também quem marcou.
+// o mesmo ao mesmo tempo, ou a mesma pessoa marcar de novo em outra aba: por isso confere também quem marcou e quando.
 const conferirResposta = async () => {
   if (contato.value?.relacao !== RELACAO_DA_RESPOSTA[estado.value]) {
     fechar();
@@ -176,7 +182,11 @@ const conferirResposta = async () => {
     const resposta = await ler(props.contactId);
     if (minha !== leitura) return;
     caixasComAgente.value = resposta.caixasComAgente;
-    if (resposta.marcadaPor?.id !== usuario.value?.id) fechar();
+    if (
+      resposta.marcadaPor?.id !== usuario.value?.id ||
+      resposta.marcadaEm !== respondidoEm
+    )
+      fechar();
   } catch {
     // Sem rede: a confirmação fica como está.
   }
