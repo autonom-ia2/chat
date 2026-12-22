@@ -165,16 +165,44 @@ describe('CuidarComentarios (#2212)', () => {
     await flushPromises();
     expect(ComentariosIaAPI.mandarATodos).not.toHaveBeenCalled();
     const confirmar = wrapper.find('[data-ia-send-all-confirm]');
-    expect(confirmar.text()).toBe('Mandar para as 2');
+    expect(confirmar.text()).toBe('Mandar só o texto para as 2');
 
     await confirmar.trigger('click');
     await flushPromises();
     expect(ComentariosIaAPI.mandarATodos).toHaveBeenCalledTimes(1);
 
     // Falta o material: abre no passo da mensagem.
-    await wrapper.find('[data-ia-private-add-material]').trigger('click');
+    const colocar = wrapper.find('[data-ia-private-add-material]');
+    expect(colocar.text()).toBe('Colocar o material');
+    await colocar.trigger('click');
     await flushPromises();
     expect(wrapper.find('[data-ia-dono-message]').exists()).toBe(true);
+  });
+
+  it('com o material na mensagem, a confirmação só pergunta se manda', async () => {
+    const to_see = ['1', '2'].map(id => ({
+      id,
+      kind: 'material_pending',
+      network: 'instagram',
+      author: `pessoa_${id}`,
+      text: 'TIME',
+      can_send_private: true,
+      can_send_all: true,
+    }));
+    ComentariosIaAPI.getCuidado.mockResolvedValue({
+      data: painel({
+        care: 'on',
+        modes: ['comment', 'private'],
+        message: 'Pegue aqui: https://loja.com/e',
+        to_see,
+      }),
+    });
+    const wrapper = await montar();
+
+    expect(wrapper.find('[data-ia-private-add-material]').exists()).toBe(false);
+    expect(wrapper.find('[data-ia-send-all-confirm]').text()).toBe(
+      'Mandar para as 2'
+    );
   });
 
   it('desligado: os passos do dono; ligar grava com status on e a frase primeiro', async () => {

@@ -124,9 +124,12 @@ export function useCuidado(alvo) {
   // Painel na tela. Sem alvo (a flag desligada, por exemplo), nada é lido.
   let leitura = 0;
   let lido = '';
+  // A releitura ao fundo (lerSemErro) que ficou para trás não vale: outra leitura ou uma escrita veio depois dela.
+  let releitura = 0;
   const carregar = async () => {
     if (!target()) return;
     leitura += 1;
+    releitura += 1;
     const minha = leitura;
     if (chaveDo(target()) !== lido) {
       lido = chaveDo(target());
@@ -155,7 +158,10 @@ export function useCuidado(alvo) {
     falhaAoSalvar.value = null;
     try {
       const { data } = await chamada();
-      if (data && deQuem === lido) painel.value = data;
+      if (data && deQuem === lido) {
+        releitura += 1;
+        painel.value = data;
+      }
       return true;
     } catch (error) {
       falhaAoSalvar.value = falhaDaEscrita(error);
@@ -298,9 +304,11 @@ export function useCuidado(alvo) {
     );
   const lerSemErro = async () => {
     const deQuem = chaveDo(target());
+    releitura += 1;
+    const minha = releitura;
     try {
       const { data } = await ComentariosIaAPI.getCuidado(target());
-      if (deQuem !== chaveDo(target())) return false;
+      if (deQuem !== chaveDo(target()) || minha !== releitura) return false;
       painel.value = data;
       return leituraCompleta(data);
     } catch {

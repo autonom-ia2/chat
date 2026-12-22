@@ -955,6 +955,28 @@ describe('useCuidado: "Tentar de novo" para todos (#4010)', () => {
     });
   });
 
+  it('a releitura que ficou para trás não apaga a fila que a mais nova mostrou', async () => {
+    ComentariosIaAPI.getCuidado.mockResolvedValueOnce({
+      data: painel(fila()),
+    });
+    ComentariosIaAPI.mandarATodos.mockResolvedValue({ data: { queued: 2 } });
+    const cuidado = abrir();
+    await flushPromises();
+
+    // A leitura pedida ao abrir a confirmação demora na Meta; a de depois do pedido chega antes.
+    const [velha, responder] = pendente();
+    ComentariosIaAPI.getCuidado.mockReturnValueOnce(velha);
+    const aoAbrir = cuidado.relerSemErro();
+    ComentariosIaAPI.getCuidado.mockResolvedValueOnce({
+      data: painel(fila({ retrying: ['1', '2'] })),
+    });
+    await cuidado.mandarATodos();
+    responder({ data: painel(fila()) });
+
+    expect(await aoAbrir).toBe(false);
+    expect(cuidado.painel.value.queue.retrying).toEqual(['1', '2']);
+  });
+
   it('o post promete? só o sim avisa, e a falha não é um não', async () => {
     ComentariosIaAPI.getCuidado.mockResolvedValue({ data: painel() });
     const cuidado = abrir();

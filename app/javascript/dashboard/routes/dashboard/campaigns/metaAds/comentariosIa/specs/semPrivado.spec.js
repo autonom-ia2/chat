@@ -99,7 +99,7 @@ describe('CuidarDono: guardar sem o envio no privado (#4039)', () => {
 
     expect(passo(wrapper)).toBe('2');
     expect(wrapper.find('[data-ia-dono-ligou]').text()).toBe(
-      'Liguei o envio no privado. Agora prepare a mensagem.'
+      'Para ligar o envio, termine os passos. Agora prepare a mensagem.'
     );
     expect(draft).toHaveBeenCalledTimes(1);
     expect(wrapper.find('[data-ia-dono-message]').element.value).toBe(
@@ -312,7 +312,9 @@ describe('CuidarLigado: "Mandar para as N pessoas" (#4039)', () => {
     await flushPromises();
 
     const erro = wrapper.find('[data-ia-send-all-error]');
-    expect(erro.text()).toContain('Confira a internet');
+    expect(erro.text()).toBe(
+      'Não consegui começar o envio. Confira a internet e toque em “Tentar de novo”. Ninguém recebe duas vezes.'
+    );
     expect(foco.mock.instances).toContain(erro.element);
     expect(wrapper.find('[data-ia-send-all]').text()).toBe('Tentar de novo');
     foco.mockRestore();
@@ -348,6 +350,16 @@ describe('CuidarLigado: "Mandar para as N pessoas" (#4039)', () => {
     expect(todos.text()).toContain('O Instagram não aceitou o envio.');
     await wrapper.find('[data-ia-retry-all-button]').trigger('click');
     expect(wrapper.emitted('retry-all')).toHaveLength(1);
+    // O aviso manda abrir a lista e responder no comentário: o botão do cartão faz isso.
+    await wrapper.find('[data-ia-retry-all-see]').trigger('click');
+    const responder = wrapper.find('[data-ia-reply-comment]');
+    expect(responder.text()).toBe('Responder no post');
+    await responder.trigger('click');
+    expect(wrapper.emitted('reply')[0][0]).toEqual({
+      id: '1',
+      network: 'instagram',
+      responder: true,
+    });
 
     const uma = montar([recusou('1')], {
       queue: { missed: 1, first_send: true },
@@ -358,15 +370,47 @@ describe('CuidarLigado: "Mandar para as N pessoas" (#4039)', () => {
     expect(uma.find('[data-ia-send-private]').exists()).toBe(true);
   });
 
-  it('desligou o privado com gente na fila: a tela não promete que elas recebem', () => {
+  it('uma parte recebeu: a boa notícia em cima, e quem faltou só no bloco do "Tentar de novo"', () => {
+    const recusou = id =>
+      pediu(id, { kind: 'failed', can_send_all: false, can_retry: true });
+    const resultado = (to_see, missed) =>
+      montar(to_see, { queue: { retried: 10, missed, first_send: true } })
+        .find('[data-ia-queue-notice="result"]')
+        .text();
+
+    expect(resultado([recusou('1'), recusou('2')], 2)).toBe(
+      '10 pessoas receberam.'
+    );
+    expect(resultado([recusou('1')], 1)).toContain('Faltou 1');
+    expect(resultado([recusou('1'), recusou('2')], 3)).toContain('Faltaram 3');
+  });
+
+  it('desligou o privado com gente na fila: a tela não promete que elas recebem', async () => {
     const wrapper = montar([], {
       modes: ['comment'],
       queue: { waiting: 37, retrying: ['1'], hours: 2, missed: 3 },
     });
 
     expect(wrapper.find('[data-ia-queue]').text()).toContain(
-      '38 pessoas estão saindo da fila'
+      '38 pessoas não vão receber no privado'
     );
+    expect(wrapper.find('[data-ia-to-see="waiting"]').exists()).toBe(false);
+    await wrapper.find('[data-ia-queue-turn-on]').trigger('click');
+    expect(wrapper.emitted('change')).toEqual([['private']]);
+
+    // As primeiras já voltaram para o dono: um botão de ligar só.
+    const voltou = pediu('1', {
+      kind: 'queue_off',
+      can_send_private: false,
+      can_send_all: false,
+      can_turn_on_private: true,
+    });
+    const aosPoucos = montar([voltou], {
+      modes: ['comment'],
+      queue: { waiting: 37 },
+    });
+    expect(aosPoucos.find('[data-ia-queue-turn-on]').exists()).toBe(false);
+    expect(aosPoucos.findAll('[data-ia-turn-on-private]')).toHaveLength(1);
     expect(wrapper.find('[data-ia-queue]').text()).not.toContain('Termino');
     expect(wrapper.find('[data-ia-queue-notice="result"]').exists()).toBe(
       false
@@ -398,12 +442,10 @@ describe('PrivadoPrevia: para várias pessoas, e sem o material (#4039)', () => 
     expect(wrapper.find('[data-ia-private-commented]').exists()).toBe(false);
   });
 
-  it('sem arquivo, botão nem link no texto, avisa e leva a colocar', async () => {
+  it('sem arquivo, botão nem link no texto, avisa', () => {
     const wrapper = montar({}, { pessoas: 12 });
 
     expect(falta(wrapper).text()).toContain('Falta o arquivo ou o link.');
-    await wrapper.find('[data-ia-private-add-material]').trigger('click');
-    expect(wrapper.emitted('material')).toHaveLength(1);
   });
 
   it.each([

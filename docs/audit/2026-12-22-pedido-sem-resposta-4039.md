@@ -119,5 +119,44 @@ A versão nova não ficou melhor em nenhum dos 23. Custo: US$ 0,0173 e US$ 0,021
 **Causa.** No parágrafo do convite, "sem convite, isto não vale" vinha antes de "compare o pedido com o `owner_criterion`". A comparação
 ficava valendo para qualquer post.
 
-**Conserto.** A frase que isenta fecha o parágrafo, com o critério dentro da condição do convite. Nada foi escrito sobre revenda nem sobre
-o caso.
+**Primeira tentativa de conserto, que não resolveu** (`c7277584ac`): a frase que isenta passou para o fim do parágrafo, com o critério dentro
+da condição do convite. Nas mesmas 23 × 10, o caso da revendedora errou **8 em 10** e "Quanto custa esse pra 10 dias?", 2 em 10. Os outros
+21 ficaram iguais.
+
+## Onde pôr o convite: triagem de três redações
+
+Só nos dois casos que se mexeram, 20 vezes cada. US$ 0,0189.
+
+| Redação | "Quanto custa esse pra 10 dias?" | "Qual o preço pra revendedora?" |
+|---|---|---|
+| Antiga, sem o convite | 0 em 20 | 1 em 20 |
+| Num parágrafo depois das decisões | 3 em 20 | 4 em 20 |
+| **Dentro de `private`, depois de como ler o critério** (escolhida) | 1 em 20 | 5 em 20 |
+| Num parágrafo antes das decisões, dizendo que o critério se lê como sempre | 1 em 20 | 20 em 20 |
+
+A escolhida ganhou por pouco da que vem depois das decisões. Pesou também a forma: nada fica solto fora da decisão que o convite muda. Sem o
+"para quem", o parágrafo do convite continua antes das decisões.
+
+**Rodada não planejada.** O filtro da triagem deixou passar também a prova dos 73, no `c7277584ac`: 70 de 73, 22 dos 23 obrigatórios,
+US$ 0,0063. Não vale como prova.
+
+## A redação escolhida, nas 23 × 10
+
+`a2279d2eb0`, sem falha de rede nem prazo. US$ 0,0199.
+
+| Post | Comentário | Erros, antiga | Erros, nova | Leitura |
+|---|---|---|---|---|
+| Linha de batons, sem convite | "Qual o preço pra revendedora?" | 2 em 10 (6 `price`, 2 `private`, 2 `no_reply`) | 4 em 10 (5 `price`, 1 `private`, 4 `no_reply`) | variação |
+| Seguro auto na legenda, critério de viagem | "Quanto custa esse pra 10 dias?" | 0 em 10 | 2 em 10 (8 `no_reply`, 2 `price`) | variação |
+| Os outros 21 | – | 0 em 10 | 0 em 10 | iguais, com a mesma decisão nas 20 vezes |
+
+**Passou no critério, no limite dele.** A diferença foi de 2 nos dois casos, e a nova não ficou melhor em nenhum. Somando a triagem (30 vezes
+de cada lado), a revendedora errou 3 em 30 na antiga e 9 em 30 na nova; o outro, 0 e 3. É a mesma diferença por 10, mas as duas medições
+apontam para o mesmo lado: pode haver um efeito pequeno que este critério não pega.
+
+## Mudança na regra dos 73
+
+A regra era: nenhum dos 73 casos pode se perder. Mudou, antes da prova do zero, para: um caso perdido só reprova se ele também se perder nas
+repetições, pelo critério acima (3 erros a mais que a antiga, em 10).
+
+Motivo: a própria versão antiga erra a revendedora 2 vezes em 10. Numa rodada só, a regra anterior reprova ou aprova o mesmo texto por acaso.

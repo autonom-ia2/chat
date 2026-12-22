@@ -620,9 +620,12 @@ const FIELD =
       v-if="ligouNoPasso && ligouNoPasso === passo"
       data-ia-dono-ligou
       role="status"
-      class="m-0 flex items-start gap-2 rounded-xl bg-n-teal-3 px-4 py-3 text-sm font-medium leading-6 text-n-teal-12"
+      class="m-0 flex items-start gap-2 rounded-xl bg-n-blue-2 px-4 py-3 text-sm font-medium leading-6 text-n-slate-12 ring-1 ring-inset ring-n-blue-4"
     >
-      <span class="i-lucide-check mt-1 size-4 shrink-0" aria-hidden="true" />
+      <span
+        class="i-lucide-info mt-1 size-4 shrink-0 text-n-blue-11"
+        aria-hidden="true"
+      />
       {{
         $t(
           `META_ADS_COMMENTS_AI.SEM_PRIVADO.TURNED_ON.${passo === 'entrega' ? 'DELIVERY' : 'MESSAGE'}`

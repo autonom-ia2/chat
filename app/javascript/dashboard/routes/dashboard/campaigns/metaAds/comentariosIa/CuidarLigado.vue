@@ -191,8 +191,16 @@ const ALERT_KINDS = ['complaint', 'unsure', 'not_caught', 'expired'];
 const COM_RESPOSTA = { skipped: 'skipped_comment', older: 'older_comment' };
 const toSee = computed(() => props.data.to_see || []);
 // O azul fica no botão de cada cartão quando há comentários esperando: "Ver na caixa" só é o destaque quando a lista está vazia.
+// Com gente saindo da fila (#4039), ela ainda vai aparecer: o destaque é ligar o envio de novo.
+const saindoDaFila = computed(() => {
+  const { waiting = 0, retrying = [] } = props.data.queue || {};
+  return on.value && !noPrivado.value && !props.semLeitura
+    ? waiting + retrying.length
+    : 0;
+});
 const destaqueDaCaixa = computed(
-  () => on.value && !props.semLeitura && !toSee.value.length
+  () =>
+    on.value && !props.semLeitura && !toSee.value.length && !saindoDaFila.value
 );
 // #3489: "Chamar no privado" no comentário que ficou com o dono (o servidor diz onde cabe: `can_send_private`), só para quem
 // pode mudar o cuidado. Enquanto o pedido está na fila, o botão dá lugar ao aviso; recusado, o aviso diz o que fazer e o botão
@@ -498,7 +506,15 @@ const erroDoPedido = qual =>
       })
     : '';
 const erroDoDeNovo = computed(() => erroDoPedido('mandarDeNovo'));
-const erroDoEnvio = computed(() => erroDoPedido('mandarATodos'));
+// A internet caiu no toque: não dá para saber se o pedido chegou, e tocar de novo não manda duas vezes (quem confere é o servidor).
+const erroDoEnvio = computed(() =>
+  props.deNovo.erro === 'rede' && props.deNovo.qual === 'mandarATodos'
+    ? t(`${KEY}.MATERIAL.NOT_STARTED`)
+    : erroDoPedido('mandarATodos')
+);
+const blocoComErro = computed(
+  () => blocoDoMaterial.value?.botao === 'mandar' && Boolean(erroDoEnvio.value)
+);
 // Os avisos da fila, no alto: o "Tentar de novo" em andamento e quem espera a vez no limite por hora. Pausado, a fila fica parada
 // até o cuidado voltar.
 const fila = computed(() => props.data.queue || {});
@@ -520,13 +536,15 @@ const avisosDaFila = computed(() => {
       : [];
   // #4039: o dono desligou o privado com gente na fila. O servidor tira um por vez: até lá, ninguém recebe, e a tela não promete.
   if (!noPrivado.value)
-    return parados
+    return saindoDaFila.value
       ? [
           {
             key: 'leaving',
             icon: 'i-lucide-clock',
-            title: contado(`${KEY}.QUEUE.LEAVING`, parados),
-            text: contado(`${KEY}.QUEUE.LEAVING_HINT`, parados),
+            title: contado(`${KEY}.QUEUE.LEAVING`, saindoDaFila.value),
+            text: contado(`${KEY}.QUEUE.LEAVING_HINT`, saindoDaFila.value),
+            // Quem já voltou para o dono traz o mesmo botão no bloco ou no cartão.
+            ligar: props.canManage && !queremOMaterial.value.length,
           },
         ]
       : [];
@@ -575,6 +593,9 @@ const resultado = computed(() => {
     `${KEY}.RETRY_ALL.${soSeguidor.value ? 'SENT_BUTTON' : 'SENT'}`,
     retried
   );
+  // Quem faltou está logo abaixo, no bloco do "Tentar de novo": aqui fica só a boa notícia.
+  if (missed && paraTodos.value && recusados.value.length >= missed)
+    return { ok: true, texto: frase };
   return {
     ok: !missed,
     texto: missed
@@ -587,6 +608,9 @@ const ninguemRecebeu = computed(
   () =>
     !mandandoDeNovo.value && !fila.value.retried && Boolean(fila.value.missed)
 );
+// #4039: a rede recusou o envio para todos, e o aviso do alto manda responder no comentário: o botão abre a caixa de resposta.
+const abreAResposta = item =>
+  respondeAli(item) || (ninguemRecebeu.value && peloDeTodos(item));
 // Várias pessoas que passaram dos 7 dias: o motivo é um só, dito uma vez no alto do grupo.
 const vencidos = computed(() =>
   toSee.value.filter(item => item.kind === 'expired')
@@ -640,11 +664,16 @@ const groups = computed(() => [
     ? [{ key: 'hidden', title: 'HIDDEN', items: hidden.value }]
     : []),
 ]);
-// O que espera o dono vem antes dos números. O resultado do "Tentar de novo" e a pausa vêm antes dele.
+// O que espera o dono vem antes dos números. O resultado do "Tentar de novo" e a pausa vêm antes dele. Com gente saindo da fila, "nada
+// esperando" seria mentira: o grupo vazio não aparece.
 const noAlto = computed(() =>
   groups.value.slice(0, groups.value[0]?.items.length ? 1 : 0)
 );
-const embaixo = computed(() => groups.value.slice(noAlto.value.length));
+const embaixo = computed(() =>
+  groups.value
+    .slice(noAlto.value.length)
+    .filter(group => group.items.length || !saindoDaFila.value)
+);
 const resultLine = computed(() =>
   linhaDoResultado(t, props.data.network, props.data.results, format)
 );
@@ -844,12 +873,22 @@ const startedText = computed(() => {
       <div
         v-if="group.key === 'waiting' && blocoDoMaterial"
         :data-ia-material-all="blocoDoMaterial.text"
-        class="flex items-start gap-3 rounded-xl bg-n-blue-2 p-4 ring-1 ring-inset ring-n-blue-4"
+        class="flex items-start gap-3 rounded-xl p-4 ring-1 ring-inset"
+        :class="
+          blocoComErro
+            ? 'bg-n-amber-2 ring-n-amber-6'
+            : 'bg-n-blue-2 ring-n-blue-4'
+        "
       >
         <span
-          class="flex size-9 shrink-0 items-center justify-center rounded-lg bg-n-solid-1 text-n-blue-11"
+          class="flex size-9 shrink-0 items-center justify-center rounded-lg bg-n-solid-1"
+          :class="blocoComErro ? 'text-n-amber-11' : 'text-n-blue-11'"
         >
-          <span class="i-lucide-gift size-5" aria-hidden="true" />
+          <span
+            class="size-5"
+            :class="blocoComErro ? 'i-lucide-triangle-alert' : 'i-lucide-gift'"
+            aria-hidden="true"
+          />
         </span>
         <div class="flex min-w-0 flex-1 flex-col items-start gap-1">
           <p
@@ -863,17 +902,13 @@ const startedText = computed(() => {
             }}
           </p>
           <p
-            v-if="erroDoEnvio && blocoDoMaterial.botao === 'mandar'"
+            v-if="blocoComErro"
             ref="erroNoEnvio"
             tabindex="-1"
             role="alert"
             data-ia-send-all-error
-            class="m-0 flex items-start gap-2 text-sm font-medium leading-6 text-n-amber-12 focus:outline-none"
+            class="m-0 text-sm font-medium leading-6 text-n-amber-12 focus:outline-none"
           >
-            <span
-              class="i-lucide-circle-alert mt-1 size-4 shrink-0"
-              aria-hidden="true"
-            />
             {{ erroDoEnvio }}
           </p>
           <p v-else class="m-0 text-sm leading-6 text-n-slate-12">
@@ -1097,23 +1132,25 @@ const startedText = computed(() => {
             <Button
               v-else-if="item.kind !== 'hidden' && canReply"
               data-ia-reply-comment
-              :variant="respondeAli(item) ? 'faded' : 'link'"
+              :variant="abreAResposta(item) ? 'faded' : 'link'"
               color="slate"
               :icon="
-                respondeAli(item) ? 'i-lucide-reply' : 'i-lucide-external-link'
+                abreAResposta(item)
+                  ? 'i-lucide-reply'
+                  : 'i-lucide-external-link'
               "
               :label="
                 $t(
-                  `${KEY}.${respondeAli(item) ? 'REPLY' : 'SEE'}_ON_${noAnuncio ? 'AD' : 'POST'}`
+                  `${KEY}.${abreAResposta(item) ? 'REPLY' : 'SEE'}_ON_${noAnuncio ? 'AD' : 'POST'}`
                 )
               "
               class="!min-h-11 whitespace-nowrap !rounded-xl"
-              :class="!respondeAli(item) && '!underline'"
+              :class="!abreAResposta(item) && '!underline'"
               @click="
                 emit('reply', {
                   id: item.id,
                   network: item.network,
-                  responder: respondeAli(item),
+                  responder: abreAResposta(item),
                 })
               "
             />
@@ -1169,7 +1206,7 @@ const startedText = computed(() => {
       >
         <span class="size-5" :class="aviso.icon" aria-hidden="true" />
       </span>
-      <div class="flex min-w-0 flex-col gap-1">
+      <div class="flex min-w-0 flex-1 flex-col items-start gap-1">
         <p
           class="m-0 text-pretty text-base font-semibold leading-6 text-n-slate-12"
         >
@@ -1178,6 +1215,15 @@ const startedText = computed(() => {
         <p class="m-0 text-pretty text-sm leading-6 text-n-slate-12">
           {{ aviso.text }}
         </p>
+        <Button
+          v-if="aviso.ligar"
+          data-ia-queue-turn-on
+          variant="outline"
+          icon="i-lucide-arrow-right"
+          :label="$t(`${KEY}.MATERIAL.BUTTON`)"
+          class="mt-2 !min-h-11 w-full !rounded-xl !bg-n-solid-1 sm:w-auto"
+          @click="emit('change', NO_PRIVADO)"
+        />
       </div>
     </div>
   </div>

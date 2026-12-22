@@ -360,9 +360,11 @@ class Crm::MetaAds::ComentariosIa::Painel # rubocop:disable Metrics/ClassLength 
     %w[material queue_off].include?(kind) && !cuidado&.no_privado? && privado_do_dono.so_falta_o_cuidado?(linha, kind)
   end
 
-  # Uma segunda tentativa para cada um. Para quem pediu o material (#4039), a primeira já foi um pedido do dono: ele pode tentar outra vez.
+  # Uma segunda tentativa para cada um. Para quem pediu o material (#4039), a primeira já foi um pedido do dono: ele pode tentar mais uma
+  # vez por todos. Depois, só pelo botão de cada cartão.
   def pode_tentar_de_novo?(linha, tentou)
-    tentou.nil? || @pediram_o_material.include?(linha[:id].to_s)
+    id = linha[:id].to_s
+    tentou.nil? || (@pediram_o_material.include?(id) && @pediu_de_novo.exclude?(id))
   end
 
   # Por que o comentário está com o dono (`kind`), ou nil quando ele não está.
@@ -381,11 +383,12 @@ class Crm::MetaAds::ComentariosIa::Painel # rubocop:disable Metrics/ClassLength 
     'expired' unless recente?(linha)
   end
 
-  # `missed`: dos que o dono pediu para tentar de novo, quantos continuam com ele.
+  # `missed`: dos que o dono pediu para tentar de novo, quantos continuam com ele. Quem saiu da fila porque o privado foi desligado não
+  # conta (#4039): a rede não recusou ninguém.
   def na_fila(to_see)
     espera = Crm::MetaAds::ComentariosIa::EsperaDoLimite
     fila = cuidado ? espera.do_cuidado(cuidado, @fonte.redes.values.pluck(:inbox_id).uniq) : espera::NINGUEM
-    fila.except(:asked).merge(missed: (fila[:asked] & to_see.pluck(:id)).size)
+    fila.except(:asked).merge(missed: ((fila[:asked] & to_see.pluck(:id)) - @sairam_da_fila.to_a).size)
   end
 
   def privado_do_dono
@@ -449,13 +452,20 @@ class Crm::MetaAds::ComentariosIa::Painel # rubocop:disable Metrics/ClassLength 
     @sem_permissao = Crm::MetaAds::ComentariosIa::Registro.sem_permissao(@account.id, ids)
     @pediram_o_material = Set.new
     @sairam_da_fila = Set.new
+    @pediu_de_novo = Set.new
     Crm::MetaAdsCommentAction.where(account_id: @account.id, actor: Crm::MetaAds::ComentariosIa::Registro::ACTOR, comment_id: ids.map(&:to_s))
                              .includes(:conversation)
                              .each_with_object(Hash.new { |hash, key| hash[key] = {} }) do |acao, por_comentario|
       por_comentario[acao.comment_id][acao.action] = acao.conversation
-      @pediram_o_material << acao.comment_id if acao.ai_decision == Crm::MetaAds::ComentariosIa::Classificador::PEDIU_O_MATERIAL
-      @sairam_da_fila << acao.comment_id if acao.ai_reason == Crm::MetaAds::ComentariosIa::Registro::DESLIGADO_NA_FILA
+      separar_a_marca(acao)
     end
+  end
+
+  def separar_a_marca(acao)
+    registro = Crm::MetaAds::ComentariosIa::Registro
+    @pediram_o_material << acao.comment_id if acao.ai_decision == Crm::MetaAds::ComentariosIa::Classificador::PEDIU_O_MATERIAL
+    @sairam_da_fila << acao.comment_id if acao.ai_reason == registro::DESLIGADO_NA_FILA
+    @pediu_de_novo << acao.comment_id if acao.ai_reason == registro::PEDIU_DE_NOVO
   end
 
   def resultados

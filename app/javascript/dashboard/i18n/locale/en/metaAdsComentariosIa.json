@@ -243,8 +243,10 @@
             "TITLE_FILE": "Send “{material}” to the {count} person who asked? | Send “{material}” to the {count} people who asked?",
             "MAY_CHANGE": "The agent may change a few words to fit what each person wrote.",
             "IN_COMMENT": "Each person also gets a reply on the comment, like this: “{frase}”.",
-            "CONFIRM": "Send to {count} | Send to all {count}"
-          }
+            "CONFIRM": "Send to {count} | Send to all {count}",
+            "CONFIRM_TEXT_ONLY": "Send only the text to {count} | Send only the text to all {count}"
+          },
+          "CONFIRM_TEXT_ONLY": "Send only the text"
         },
         "ERRORS": {
           "not_on": "Care is paused. Turn it back on and tap again.",
@@ -294,8 +296,8 @@
           "facebook": "Facebook",
           "both": "Meta"
         },
-        "LEAVING": "{count} person is leaving the line | {count} people are leaving the line",
-        "LEAVING_HINT": "Private messages were turned off, so this person won’t get one. They will show up in “Waiting for you”. | Private messages were turned off, so they won’t get one. They will show up in “Waiting for you”."
+        "LEAVING": "{count} person won’t get a private message | {count} people won’t get a private message",
+        "LEAVING_HINT": "Private messages were turned off. They will show up in “Waiting for you” in a few minutes. | Private messages were turned off. They will show up in “Waiting for you” in a few minutes."
       },
       "RETRY_ALL": {
         "TITLE": "{count} person did not get it | {count} people did not get it",
@@ -313,7 +315,7 @@
         "MISSED": "{count} did not get it: see “Waiting for you”. | {count} did not get it: see “Waiting for you”.",
         "NONE": "I tried again and {rede} did not accept it. {count} person still did not get it. Tap “Message in private” or reply on the comment. | I tried again and {rede} did not accept it. {count} people still did not get it. Tap “Message in private” on each one or reply on the comment.",
         "STILL_TITLE": "{count} person still did not get it | {count} people still did not get it",
-        "STILL_TEXT": "{rede} did not accept it. Tap “Try again” and I will send it once more."
+        "STILL_TEXT": "{rede} did not accept it. Tap “Try again”. If it still doesn’t work, open the list below and reply on the comment."
       },
       "TO_SEE_OFFLINE": "When {rede} is back, I will show who is waiting for you here.",
       "EXPIRED_ALL": {
@@ -334,7 +336,8 @@
         "PENDING_ALL_TEXT": "Private messages are on. The people who had already asked are still waiting.",
         "SEND_ALL": "Send to {count} person | Send to all {count} people",
         "GOING": "Sending to {count} person | Sending to {count} people",
-        "NONE_SENT": "{rede} did not accept it. {count} person still did not get it. | {rede} did not accept it. {count} people still did not get it."
+        "NONE_SENT": "{rede} did not accept it. {count} person still did not get it. | {rede} did not accept it. {count} people still did not get it.",
+        "NOT_STARTED": "I couldn’t start sending. Check your internet and tap “Try again”. No one gets it twice."
       },
       "REPLY_ON_POST": "Reply on the post",
       "REPLY_ON_AD": "Reply on the ad"
@@ -736,8 +739,8 @@
         "SAVE": "Save and turn off private messages"
       },
       "TURNED_ON": {
-        "DELIVERY": "Private messages are on. Now choose how people get it.",
-        "MESSAGE": "Private messages are on. Now prepare the message."
+        "DELIVERY": "To turn on private messages, finish the steps. Now choose how people get it.",
+        "MESSAGE": "To turn on private messages, finish the steps. Now prepare the message."
       }
     }
   }

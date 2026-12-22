@@ -349,6 +349,46 @@ describe('MetaAdsComments (#2196)', () => {
     expect(ig.mais).toHaveBeenCalledTimes(1);
   });
 
+  // #4039
+  it('keeps the fresh reply when "Ver mais" lands after the reread, repeating nobody', async () => {
+    const ig = adaptador({ ...ready([comment('1')]), next_cursor: 'C2' });
+    ig.responder.mockResolvedValue({});
+    let release;
+    ig.mais.mockReturnValueOnce(
+      new Promise(resolve => {
+        release = resolve;
+      })
+    );
+    const shell = await mountShell([{ key: 'INSTAGRAM', adaptador: ig }]);
+    const respondida = {
+      ...comment('1'),
+      replies: [
+        {
+          id: 'r1',
+          text: 'Aqui está!',
+          author: { is_page: true, name: 'Loja' },
+        },
+      ],
+    };
+
+    await shell.find('[data-ad-comments-more]').trigger('click');
+    ig.listar.mockResolvedValue({ ...ready([respondida]), next_cursor: 'C2' });
+    await shell.find('[data-ad-comment-actions] button').trigger('click');
+    await shell.find('textarea').setValue('Aqui está!');
+    await shell.find('form').trigger('submit');
+    await flushPromises();
+    release({ comments: [comment('1'), comment('2')], next_cursor: null });
+    await flushPromises();
+
+    expect(shell.text()).toContain('Aqui está!');
+    expect(
+      shell
+        .findAll('[data-comment-id]')
+        .map(row => row.attributes('data-comment-id'))
+        .filter(id => id !== 'r1')
+    ).toEqual(['1', '2']);
+  });
+
   // #4039: o "Responder no anúncio" de "Esperando você" cai no comentário da pessoa, na aba da rede dela.
   describe('opens at the comment the person came for', () => {
     beforeEach(() => {

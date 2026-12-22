@@ -410,12 +410,47 @@ RSpec.describe Crm::MetaAds::ComentariosIa::Painel do
         expect(item('3')).to include(kind: 'material_pending', can_send_private: true)
       end
 
-      it 'o recusado de quem pediu pode ser tentado de novo, mesmo depois do pedido do dono' do
-        Crm::MetaAdsCommentAction.where(comment_id: '3', action: 'kept_for_owner').delete_all
-        acao('3', 'private_reply_failed')
-        acao('3', 'owner_private_tried')
+      def recusou(id)
+        Crm::MetaAdsCommentAction.where(comment_id: id, action: 'kept_for_owner').delete_all
+        acao(id, 'private_reply_failed')
+        acao(id, 'owner_private_tried')
+      end
 
+      it 'o recusado de quem pediu ganha uma segunda tentativa por todos, e só uma; o botão do cartão continua', :aggregate_failures do
+        recusou('3')
         expect(item('3')).to include(kind: 'failed', can_retry: true, can_send_all: false)
+
+        Crm::MetaAds::ComentariosIa::Registro.tentou_pelo_dono!(Crm::MetaAdsCommentAction.find_by!(comment_id: '3', action: 'owner_private_tried'))
+        expect(item('3')).to include(kind: 'failed', can_retry: false, can_send_private: true)
+      end
+
+      it 'recusada num comentário, a pessoa não volta pelo outro: aparece uma vez, no recusado', :aggregate_failures do
+        recusou('2')
+
+        expect(item('2')).to include(kind: 'failed', can_retry: true)
+        expect(item('1')).to be_nil
+        expect(para_todos).to eq(['3'])
+      end
+
+      it 'o primeiro pedido que não pode mais receber não esconde o que pode', :aggregate_failures do
+        Crm::MetaAdsCommentAction.record!(account: account, network: 'instagram', comment_id: '2', action: 'hide', actor: 'user')
+
+        expect(item('2')).to be_nil
+        expect(item('1')).to include(kind: 'material_pending', can_send_all: true)
+        expect(para_todos).to match_array(%w[1 3])
+      end
+
+      it 'quem saiu da fila porque o privado foi desligado não conta como recusado' do
+        painel.mandar_a_quem_pediu!
+        %w[2 3].each do |id|
+          espera.sair!(inbox.id, id)
+          Crm::MetaAdsCommentAction.where(comment_id: id, action: 'private_reply_waiting').delete_all
+          Crm::MetaAdsCommentAction.where(comment_id: id, action: 'kept_for_owner')
+                                   .update_all(ai_reason: Crm::MetaAds::ComentariosIa::Registro::DESLIGADO_NA_FILA) # rubocop:disable Rails/SkipsModelValidations
+        end
+
+        novo = described_class.new(account: account, alvo: alvo, fonte: fonte, conversation_access: ve_tudo, viewer: admin)
+        expect(novo.payload[:queue]).to include(retrying: [], retried: 0, missed: 0)
       end
 
       it 'com o cuidado só no comentário ou pausado, ninguém', :aggregate_failures do

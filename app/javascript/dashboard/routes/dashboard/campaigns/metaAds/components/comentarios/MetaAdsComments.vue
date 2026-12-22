@@ -125,31 +125,45 @@ const withOtherPages = async (aba, first) => {
 };
 
 // `keep`: depois de uma ação que deu certo, a Meta não responder à releitura não tira da tela o que já estava nela.
+// Só a leitura mais nova de cada aba vale: a que ficou para trás não repõe a lista de antes.
+const reads = {};
 const read = async (aba, { keep = false } = {}) => {
+  const turn = (reads[aba.key] || 0) + 1;
+  reads[aba.key] = turn;
   try {
     const data = await withOtherPages(
       aba,
       await aba.adaptador.listar(props.adId, { locale: locale.value })
     );
+    if (turn !== reads[aba.key]) return;
     results.value = { ...results.value, [aba.key]: data };
     failed.value = { ...failed.value, [aba.key]: false };
   } catch {
-    if (keep) return;
+    if (keep || turn !== reads[aba.key]) return;
     failed.value = { ...failed.value, [aba.key]: true };
   }
 };
 
 const nextPage = async (aba = current.value) => {
-  // O que a aba tinha antes da espera: trocar de aba no meio não junta a página na aba errada.
-  const before = results.value[aba.key];
+  const { adId } = props;
   loadingMore.value = true;
   try {
-    const data = await aba.adaptador.mais(props.adId, before.next_cursor);
+    const data = await aba.adaptador.mais(
+      adId,
+      results.value[aba.key].next_cursor
+    );
+    // A lista pode ter sido relida na espera (depois de uma resposta, por exemplo): a página entra na de agora, sem repetir ninguém.
+    const now = results.value[aba.key];
+    if (adId !== props.adId || !now?.comments) return false;
+    const seen = new Set(now.comments.map(comment => comment.id));
     results.value = {
       ...results.value,
       [aba.key]: {
-        ...before,
-        comments: [...before.comments, ...data.comments],
+        ...now,
+        comments: [
+          ...now.comments,
+          ...data.comments.filter(comment => !seen.has(comment.id)),
+        ],
         next_cursor: data.next_cursor,
       },
     };

@@ -243,8 +243,10 @@
             "TITLE_FILE": "Mandar “{material}” para {count} pessoa que pediu? | Mandar “{material}” para as {count} pessoas que pediram?",
             "MAY_CHANGE": "O agente pode trocar algumas palavras para combinar com o que cada pessoa escreveu.",
             "IN_COMMENT": "Cada pessoa também recebe uma resposta no comentário, como esta: “{frase}”.",
-            "CONFIRM": "Mandar para {count} | Mandar para as {count}"
-          }
+            "CONFIRM": "Mandar para {count} | Mandar para as {count}",
+            "CONFIRM_TEXT_ONLY": "Mandar só o texto para {count} | Mandar só o texto para as {count}"
+          },
+          "CONFIRM_TEXT_ONLY": "Mandar só o texto"
         },
         "ERRORS": {
           "not_on": "O cuidado está pausado. Volte a cuidar e toque de novo.",
@@ -294,8 +296,8 @@
           "facebook": "o Facebook",
           "both": "a Meta"
         },
-        "LEAVING": "{count} pessoa está saindo da fila | {count} pessoas estão saindo da fila",
-        "LEAVING_HINT": "O envio no privado foi desligado, e ela não vai receber. Vai aparecer em “Esperando você”. | O envio no privado foi desligado, e elas não vão receber. Vão aparecendo em “Esperando você”."
+        "LEAVING": "{count} pessoa não vai receber no privado | {count} pessoas não vão receber no privado",
+        "LEAVING_HINT": "O envio foi desligado. Ela vai aparecer em “Esperando você” em alguns minutos. | O envio foi desligado. Elas vão aparecer em “Esperando você” em alguns minutos."
       },
       "RETRY_ALL": {
         "TITLE": "{count} pessoa ficou sem receber | {count} pessoas ficaram sem receber",
@@ -313,7 +315,7 @@
         "MISSED": "Faltou {count}: veja em “Esperando você”. | Faltaram {count}: veja em “Esperando você”.",
         "NONE": "Tentei de novo e {rede} não aceitou. {count} pessoa continua sem receber. Toque em “Chamar no privado” ou responda no comentário. | Tentei de novo e {rede} não aceitou. {count} pessoas continuam sem receber. Toque em “Chamar no privado” em cada uma ou responda no comentário.",
         "STILL_TITLE": "{count} pessoa continua sem receber | {count} pessoas continuam sem receber",
-        "STILL_TEXT": "{rede} não aceitou o envio. Toque em “Tentar de novo” e eu mando outra vez."
+        "STILL_TEXT": "{rede} não aceitou o envio. Toque em “Tentar de novo”. Se não der certo, abra a lista abaixo e responda no comentário."
       },
       "TO_SEE_OFFLINE": "Quando {rede} voltar, eu mostro aqui quem espera você.",
       "EXPIRED_ALL": {
@@ -334,7 +336,8 @@
         "PENDING_ALL_TEXT": "O envio no privado está ligado. Falta mandar para quem já tinha pedido.",
         "SEND_ALL": "Mandar para {count} pessoa | Mandar para as {count} pessoas",
         "GOING": "Mandando para {count} pessoa | Mandando para {count} pessoas",
-        "NONE_SENT": "{rede} não aceitou o envio. {count} pessoa continua sem receber. | {rede} não aceitou o envio. {count} pessoas continuam sem receber."
+        "NONE_SENT": "{rede} não aceitou o envio. {count} pessoa continua sem receber. | {rede} não aceitou o envio. {count} pessoas continuam sem receber.",
+        "NOT_STARTED": "Não consegui começar o envio. Confira a internet e toque em “Tentar de novo”. Ninguém recebe duas vezes."
       },
       "REPLY_ON_POST": "Responder no post",
       "REPLY_ON_AD": "Responder no anúncio"
@@ -736,8 +739,8 @@
         "SAVE": "Guardar e desligar o privado"
       },
       "TURNED_ON": {
-        "DELIVERY": "Liguei o envio no privado. Agora escolha como a pessoa recebe.",
-        "MESSAGE": "Liguei o envio no privado. Agora prepare a mensagem."
+        "DELIVERY": "Para ligar o envio, termine os passos. Agora escolha como a pessoa recebe.",
+        "MESSAGE": "Para ligar o envio, termine os passos. Agora prepare a mensagem."
       }
     }
   }

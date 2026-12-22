@@ -23,7 +23,7 @@ import {
 } from './useCuidado';
 import { ESPERAM_O_MATERIAL, nomeDoAutor, porRede } from './redes';
 import { NO_COMENTARIO, NO_PRIVADO } from './quemResponde';
-import { SO_SEGUIDOR } from './caminhoDoPrivado';
+import { SO_SEGUIDOR, vaiSemMaterial } from './caminhoDoPrivado';
 import { useReconectar } from './useReconectar';
 
 // Comentários que viram cliente (#2212): "Cuidar dos comentários" de um post (Seus posts, B1) ou de um anúncio (B2).
@@ -286,7 +286,13 @@ watch(
     if (!quantas) todosDialog.value?.close();
   }
 );
-// Falta o arquivo ou o link: a tela abre no passo da mensagem.
+// Falta o arquivo ou o link: o botão principal leva a pôr, no passo da mensagem, e mandar só o texto fica como segunda escolha.
+const esperaOMaterial = computed(() =>
+  ESPERAM_O_MATERIAL.includes(itemAChamar.value?.kind)
+);
+const faltaMaterial = computed(
+  () => Boolean(painel.value) && vaiSemMaterial(painel.value)
+);
 const porOMaterial = () => {
   privadoDialog.value?.close();
   todosDialog.value?.close();
@@ -859,22 +865,39 @@ const textoDosAntigos = computed(() =>
         v-if="itemAChamar"
         :data="painel"
         :item="itemAChamar"
-        :pediu-o-material="ESPERAM_O_MATERIAL.includes(itemAChamar.kind)"
-        @material="porOMaterial"
+        :pediu-o-material="esperaOMaterial"
       />
       <!-- Rodapé próprio: no celular, "Mandar" cabe inteiro em cima, e "Voltar" fica embaixo. -->
       <template #footer>
-        <div class="flex w-full flex-col gap-3 sm:flex-row-reverse">
+        <div
+          class="flex w-full flex-col gap-3"
+          :class="!(esperaOMaterial && faltaMaterial) && 'sm:flex-row-reverse'"
+        >
+          <Button
+            v-if="esperaOMaterial && faltaMaterial"
+            type="button"
+            data-ia-private-add-material
+            icon="i-lucide-paperclip"
+            :label="$t(`${KEY}.ON.SEND_PRIVATE.DIALOG.ADD_MATERIAL`)"
+            class="!min-h-11 w-full !rounded-xl"
+            @click="porOMaterial"
+          />
           <Button
             type="button"
             data-ia-private-confirm
-            :label="$t(`${KEY}.ON.SEND_PRIVATE.DIALOG.CONFIRM`)"
+            :variant="esperaOMaterial && faltaMaterial ? 'faded' : 'solid'"
+            :color="esperaOMaterial && faltaMaterial ? 'slate' : 'blue'"
+            :label="
+              $t(
+                `${KEY}.ON.SEND_PRIVATE.DIALOG.${esperaOMaterial && faltaMaterial ? 'CONFIRM_TEXT_ONLY' : 'CONFIRM'}`
+              )
+            "
             class="!min-h-11 w-full !rounded-xl"
             @click="confirmarPrivado"
           />
           <Button
             type="button"
-            variant="faded"
+            :variant="esperaOMaterial && faltaMaterial ? 'link' : 'faded'"
             color="slate"
             data-ia-private-back
             :label="$t(`${KEY}.ON.SEND_PRIVATE.DIALOG.BACK`)"
@@ -892,16 +915,29 @@ const textoDosAntigos = computed(() =>
         :item="aMandar[0]"
         :pessoas="aMandar.length"
         pediu-o-material
-        @material="porOMaterial"
       />
       <template #footer>
-        <div class="flex w-full flex-col gap-3 sm:flex-row-reverse">
+        <div
+          class="flex w-full flex-col gap-3"
+          :class="!faltaMaterial && 'sm:flex-row-reverse'"
+        >
+          <Button
+            v-if="faltaMaterial"
+            type="button"
+            data-ia-private-add-material
+            icon="i-lucide-paperclip"
+            :label="$t(`${KEY}.ON.SEND_PRIVATE.DIALOG.ADD_MATERIAL`)"
+            class="!min-h-11 w-full !rounded-xl"
+            @click="porOMaterial"
+          />
           <Button
             type="button"
             data-ia-send-all-confirm
+            :variant="faltaMaterial ? 'faded' : 'solid'"
+            :color="faltaMaterial ? 'slate' : 'blue'"
             :label="
               $t(
-                `${KEY}.ON.SEND_PRIVATE.DIALOG.ALL.CONFIRM`,
+                `${KEY}.ON.SEND_PRIVATE.DIALOG.ALL.${faltaMaterial ? 'CONFIRM_TEXT_ONLY' : 'CONFIRM'}`,
                 { count: aMandar.length },
                 aMandar.length
               )
@@ -911,7 +947,7 @@ const textoDosAntigos = computed(() =>
           />
           <Button
             type="button"
-            variant="faded"
+            :variant="faltaMaterial ? 'link' : 'faded'"
             color="slate"
             data-ia-send-all-back
             :label="$t(`${KEY}.ON.SEND_PRIVATE.DIALOG.BACK`)"

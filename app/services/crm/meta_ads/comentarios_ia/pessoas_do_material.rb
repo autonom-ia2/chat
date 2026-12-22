@@ -1,5 +1,6 @@
 # Cuidar dos comentários (#4039): quem pediu o material e está com o dono, contado por pessoa, não por comentário. Quem comentou "TIME" e
-# depois "TIME, por favor" espera uma mensagem só: na tela fica o primeiro pedido dela, e o "Mandar para todos" manda um.
+# depois "TIME, por favor" espera uma mensagem só: na tela fica um pedido dela, e o "Mandar para todos" manda um. Fica o que resolve: o
+# envio que a rede recusou e ainda pode ser tentado, depois o primeiro que o envio alcança e, sem nenhum, o mais antigo.
 #
 # A pessoa é o id que a Meta dá a quem comentou, na rede do comentário. Sem o id (a Meta às vezes o omite), não dá para garantir um
 # privado por pessoa: o comentário fica na tela, com o botão dele, e fora do "Mandar para todos".
@@ -16,14 +17,14 @@ class Crm::MetaAds::ComentariosIa::PessoasDoMaterial
     @na_fila = na_fila.filter_map { |id| pessoa(id) }.to_set
   end
 
-  # Os itens do Painel, na mesma ordem: um por pessoa, com `can_send_all` em quem o "Mandar para todos" alcança.
+  # Os itens do Painel, na mesma ordem: um pedido do material por pessoa, com `can_send_all` em quem o "Mandar para todos" alcança.
   def marcar(itens)
-    primeiros = primeiros_pedidos(itens)
+    escolhidos = escolhidos(itens)
     itens.filter_map do |item|
       next item.merge(can_send_all: false) unless MOTIVOS.include?(item[:kind])
 
       pessoa = pessoa(item[:id])
-      next if pessoa && (@na_fila.include?(pessoa) || primeiros[pessoa] != item[:id])
+      next if pessoa && (@na_fila.include?(pessoa) || escolhidos[pessoa] != item[:id])
 
       do_item(item, pessoa)
     end
@@ -39,11 +40,26 @@ class Crm::MetaAds::ComentariosIa::PessoasDoMaterial
     item.merge(can_send_all: item[:can_send_private] && pessoa.present? && !outro)
   end
 
-  # { [rede, pessoa] => o id do primeiro pedido dela }.
-  def primeiros_pedidos(itens)
-    itens.select { |item| MOTIVOS.include?(item[:kind]) && pessoa(item[:id]) }
+  # { [rede, pessoa] => o id do comentário que a representa }.
+  def escolhidos(itens)
+    itens.select { |item| (MOTIVOS.include?(item[:kind]) || recusado?(item)) && pessoa(item[:id]) }
          .group_by { |item| pessoa(item[:id]) }
-         .transform_values { |dela| dela.min_by { |item| @linhas[item[:id]][:momento].to_f }[:id] }
+         .transform_values { |dela| dela.min_by { |item| [ordem(item), @linhas[item[:id]][:momento].to_f] }[:id] }
+  end
+
+  def ordem(item)
+    return 0 if recusado?(item)
+
+    resolve?(item) ? 1 : 2
+  end
+
+  def recusado?(item)
+    item[:kind] == 'failed' && item[:can_send_private]
+  end
+
+  # Mandar, ligar o privado ou voltar a cuidar leva a mensagem a este comentário.
+  def resolve?(item)
+    item[:can_send_private] || item[:can_turn_on_private] || item[:kind] == 'material_paused'
   end
 
   def pessoa(id)
