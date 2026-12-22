@@ -111,16 +111,19 @@ module Crm::MetaAds::ComentariosIa::EsperaDoLimite # rubocop:disable Metrics/Mod
     conn.zadd(chave('POSTS', inbox_id), 0, lugar.care_id.to_s, nx: true)
   end
 
+  # Tudo ou nada, como na entrada: sem o lugar, ninguém mais tiraria a pessoa da conta da tela.
   def sair!(inbox_id, comment_id)
     id = comment_id.to_s
     lugar = lugar(inbox_id, id)
     redis do |conn|
-      conn.hdel(chave('LUGARES', inbox_id), id)
-      %w[SAINDO DEPOIS VENCENDO].each { |nome| conn.zrem(chave(nome, inbox_id), id) }
-      next unless lugar
+      conn.multi do |tudo|
+        tudo.hdel(chave('LUGARES', inbox_id), id)
+        %w[SAINDO DEPOIS VENCENDO].each { |nome| tudo.zrem(chave(nome, inbox_id), id) }
+        next unless lugar
 
-      conn.zrem(fila(inbox_id, lugar.care_id), id)
-      %w[DE_NOVO ESPERAM].each { |nome| conn.srem(chave(nome, lugar.care_id), id) }
+        tudo.zrem(fila(inbox_id, lugar.care_id), id)
+        %w[DE_NOVO ESPERAM].each { |nome| tudo.srem(chave(nome, lugar.care_id), id) }
+      end
     end
   end
 
@@ -280,11 +283,11 @@ module Crm::MetaAds::ComentariosIa::EsperaDoLimite # rubocop:disable Metrics/Mod
 
   # No rodízio, a gente deste post divide a caixa com a dos outros: espera no máximo uma volta de todos por pessoa, ou a caixa inteira.
   def horas(quantos, inbox_ids)
-    posts, na_caixa = redis do |conn|
-      ids = inbox_ids.flat_map { |inbox_id| conn.zrange(chave('POSTS', inbox_id), 0, -1).map { |care_id| [inbox_id, care_id] } }
-      [ids.size, ids.sum { |inbox_id, care_id| conn.zcard(fila(inbox_id, care_id)) }]
+    por_post = redis do |conn|
+      posts = inbox_ids.flat_map { |inbox_id| conn.zrange(chave('POSTS', inbox_id), 0, -1).map { |care_id| fila(inbox_id, care_id) } }
+      conn.pipelined { |juntas| posts.each { |post| juntas.zcard(post) } }
     end
-    na_frente = (quantos * posts).clamp(quantos, [na_caixa, quantos].max)
+    na_frente = (quantos * por_post.size).clamp(quantos, [por_post.sum, quantos].max)
     (na_frente / (POR_MINUTO * 60.0)).ceil
   end
 

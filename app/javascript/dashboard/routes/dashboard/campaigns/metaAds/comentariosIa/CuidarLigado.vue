@@ -705,7 +705,9 @@ const startedText = computed(() => {
           <span class="i-lucide-triangle-alert size-5" aria-hidden="true" />
         </span>
         <div class="flex min-w-0 flex-1 flex-col gap-1">
-          <p class="m-0 text-base font-semibold leading-6 text-n-slate-12">
+          <p
+            class="m-0 text-pretty text-base font-semibold leading-6 text-n-slate-12"
+          >
             {{ contado(`${KEY}.EXPIRED_ALL.TITLE`, vencidos.length) }}
           </p>
           <p class="m-0 text-sm leading-6 text-n-slate-12">

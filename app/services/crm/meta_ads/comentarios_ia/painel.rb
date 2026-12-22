@@ -106,7 +106,7 @@ class Crm::MetaAds::ComentariosIa::Painel # rubocop:disable Metrics/ClassLength 
 
     # #2522: no anúncio nas duas redes, a lista pode ser só a da rede que leu: a tela avisa qual faltou.
     lista = lista(lido)
-    cuidado_payload.merge(lista, queue: na_fila(lista[:to_see]), network_status: lido[:status_das_redes])
+    cuidado_payload(lista[:to_see]).merge(lista, network_status: lido[:status_das_redes])
   end
 
   # escrita (#2458): { temas:, assunto_proibido:, tom: } do passo 2, só os que vieram: o que não veio fica como estava.
@@ -235,7 +235,7 @@ class Crm::MetaAds::ComentariosIa::Painel # rubocop:disable Metrics/ClassLength 
                                 created_by: user)
   end
 
-  def cuidado_payload
+  def cuidado_payload(to_see = [])
     escrito = cuidado || Crm::MetaAdsCommentCare.new(account: @account)
     {
       # O privado sai em alguma rede do alvo: no Facebook, só na Página com a `pages_messaging` concedida
@@ -245,7 +245,7 @@ class Crm::MetaAds::ComentariosIa::Painel # rubocop:disable Metrics/ClassLength 
       message: escrito.message.to_s, para_quem: escrito.para_quem.to_s, phrases: Array(escrito.phrases),
       read_old: escrito.read_old_at.present?, results: resultados.merge(skipped: 0),
       # #2487: o id do cuidado gravado (nil antes de ligar), para anexar o material só deste post ou anúncio.
-      care_id: cuidado&.id, queue: na_fila([])
+      care_id: cuidado&.id, queue: na_fila(to_see)
     }.merge(Crm::MetaAds::ComentariosIa::Escrita.no_painel(@account, escrito))
       .merge(escolhas(escrito))
   end

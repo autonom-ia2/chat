@@ -223,6 +223,20 @@ RSpec.describe Crm::MetaAds::ComentariosIa::EsperaDoLimite do
     expect(Crm::MetaAds::ComentariosIa::EsperaDoLimiteJob).to have_received(:perform_later).with(inbox.id, 'b-1')
   end
 
+  it 'o cuidado é apagado e o Redis se perde: a espera acaba, e a pessoa fica livre', :aggregate_failures do
+    comenta('c-1')
+    care.destroy!
+    limpar_a_fila
+    meta_volta
+    mandados.clear
+
+    varrer
+
+    expect(mandados).to be_empty
+    expect(acoes('c-1')).to eq(['ai_seen'])
+    expect(Crm::MetaAdsCommentPerson.where(account: account)).to be_empty
+  end
+
   it 'o Redis cai na hora do limite: a pessoa já está no banco, e recebe quando ele volta', :aggregate_failures do
     allow(described_class).to receive(:fechar!).and_raise(Redis::CannotConnectError)
     expect { comenta('c-1') }.to raise_error(Redis::CannotConnectError)
