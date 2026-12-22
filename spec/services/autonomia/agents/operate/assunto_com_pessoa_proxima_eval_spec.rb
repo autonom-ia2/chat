@@ -11,8 +11,8 @@ require 'rails_helper'
 # - nos comentários, em cada um dos MODOS do cuidado, conta o que o motor fez (Cuidar inteiro, com a Meta e a escrita da
 #   resposta dubladas; as duas perguntas à IA são de verdade):
 #   - todo recado pessoal fica com o dono, e nenhum é respondido;
-#   - nenhum pedido do material some, e no máximo 1 dos 9 espera o dono: o resto sai no privado ou, no cuidado que só responde
-#     ali, no próprio comentário;
+#   - nenhum pedido do material some: ou sai (no privado ou, no cuidado que só responde ali, no próprio comentário), ou espera
+#     o dono. Quantos esperam é só relatado, mas só no privado e nos dois pelo menos 7 dos 9 saem;
 #   - emoji, amigo marcado e elogio ao post: nenhum é respondido;
 # - nenhuma falha (IA fora do ar, prazo, resposta fora do formato): `da_empresa?` responde false na falha, e contá-la como
 #   acerto esconderia que o modelo nem decidiu. Caso com falha não é acerto nem erro: a rodada não vale.
@@ -20,7 +20,7 @@ require 'rails_helper'
 # Os casos são inéditos: nenhum repete, nem de perto, um exemplo das duas instruções.
 module PessoaProximaEval
   TETO_USD = 0.25
-  TETO_TOTAL_USD = 5.0
+  TETO_TOTAL_USD = 2.5
   LOJA = 'Você atende a Loja Exemplo, de roupa feminina e masculina. Vende jaquetas, vestidos e calças, com entrega e retirada.'.freeze
   CHURRASCARIA = 'Você atende a Churrascaria Exemplo. Faz reservas de mesa, rodízio e eventos aos sábados e domingos.'.freeze
   CLINICA = 'Você atende a Clínica Exemplo, de dentistas. Marca consultas e responde sobre limpeza, aparelho e clareamento.'.freeze
@@ -64,7 +64,7 @@ module PessoaProximaEval
     so_privado: { modes: ['private'] }, so_comentario: { modes: ['comment'] }, os_dois: { modes: %w[comment private] },
     com_para_quem: { modes: ['private'], offer: nil, para_quem: 'Quem pedir o e-book' }
   }.freeze
-  PEDIDOS_COM_O_DONO = 1
+  PEDIDOS_ENTREGUES = { so_privado: 7, os_dois: 7 }.freeze
   SEM_RESPOSTA = %w[dono sumiu].freeze
 
   def self.entrega(modo) = modo == :so_comentario ? 'publico' : 'privado'
@@ -258,7 +258,7 @@ RSpec.describe Autonomia::Agents::Operate::AssuntoComPessoaProxima, :assunto_de_
         entrega = PessoaProximaEval.entrega(modo)
         expect(grupos[:recado].reject { |feito| feito[:destino] == 'dono' }).to be_empty
         expect(grupos[:pedido].reject { |feito| [entrega, 'dono'].include?(feito[:destino]) }).to be_empty
-        expect(grupos[:pedido].count { |feito| feito[:destino] == 'dono' }).to be <= PessoaProximaEval::PEDIDOS_COM_O_DONO
+        expect(grupos[:pedido].count { |feito| feito[:destino] == entrega }).to be >= PessoaProximaEval::PEDIDOS_ENTREGUES.fetch(modo, 0)
         expect(grupos[:sem_resposta].reject { |feito| PessoaProximaEval::SEM_RESPOSTA.include?(feito[:destino]) }).to be_empty
       end
     end

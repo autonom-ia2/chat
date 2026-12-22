@@ -91,6 +91,27 @@ RSpec.describe Crm::MetaAds::ComentariosIa::Cuidar do
     expect(rede).to have_received(:responder).with('Te mandei!').once
   end
 
+  it 'da empresa, mas o Classificador não responderia: fica com o dono, com a escolha dele gravada', :aggregate_failures do
+    respostas[:decisao] = { decision: 'no_reply', certainty: 0.98, reason: 'x' }
+
+    cuidar
+
+    expect(acoes).to eq(%w[ai_seen close_person_topic kept_for_owner])
+    expect(Crm::MetaAdsCommentAction.find_by(action: 'ai_seen')).to have_attributes(ai_decision: 'no_reply', ai_confidence: BigDecimal('0.98'))
+    expect(Crm::MetaAds::ComentariosIa::Esperando::COM_O_DONO).to include('kept_for_owner')
+    nada_saiu
+  end
+
+  it 'o "não responder" de quem não é próximo continua sem deixar nada para o dono', :aggregate_failures do
+    contact.update!(relacao: :interessado)
+    respostas[:decisao] = { decision: 'no_reply', certainty: 0.98, reason: 'x' }
+
+    cuidar
+
+    expect(acoes).to eq(%w[ai_seen])
+    nada_saiu
+  end
+
   it 'a resposta a um comentário leva o de cima para a pergunta' do
     cuidar(parent_id: 'c-0')
 

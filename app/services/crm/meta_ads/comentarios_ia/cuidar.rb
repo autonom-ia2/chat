@@ -22,7 +22,8 @@
 #    Quem comentou é próximo do dono (#4009, QuemFala)? Antes, uma pergunta à parte: conversa pessoal ou da empresa
 #    (AssuntoPessoal). Só o da empresa segue, como o de qualquer cliente. O pessoal (`kept_for_owner`), a dúvida e a falha da
 #    IA (`ai_unread`) ficam com o dono, sem resposta. A resposta fica gravada (Registro#assunto!): o job repetido não pergunta
-#    de novo nem muda de ideia. Editado nesse meio-tempo, o comentário também fica com o dono.
+#    de novo nem muda de ideia. Editado nesse meio-tempo, o comentário também fica com o dono. E o da empresa que o
+#    Classificador deixaria sem resposta fica com o dono (`kept_for_owner`): o de quem é próximo nunca some.
 #    A IA que não cuidou (sem certeza, IA barrada pela flag ou sem chave) grava `ai_unread`: o comentário
 #    fica com o dono, no "Esperando você", nunca some.
 # 4. Faz:
@@ -52,6 +53,8 @@ class Crm::MetaAds::ComentariosIa::Cuidar # rubocop:disable Metrics/ClassLength 
   JANELA = 7.days
   # Era o caso do privado, mas ele não sai aqui (sem o que mandar, ou a rede ainda não o libera).
   FICA_COM_O_DONO = 'kept_for_owner'.freeze
+  # A decisão do Classificador que não deixa nada para ninguém.
+  NAO_RESPONDE = 'no_reply'.freeze
 
   # #2519: o comentário como fica nas linhas do Registro, que o Esperando conta por anúncio. Também o CuidarJob, quando
   # as tentativas acabam.
@@ -116,9 +119,15 @@ class Crm::MetaAds::ComentariosIa::Cuidar # rubocop:disable Metrics/ClassLength 
     avaliacao = avaliar
     @registro.decisao!(registrado, avaliacao) if avaliacao
     decisao = avaliacao&.chave
-    return decisao unless %w[private price].include?(decisao)
+    return sem_sumir(decisao) unless %w[private price].include?(decisao)
 
     care.privado? && rede.privado_disponivel? ? decisao : FICA_COM_O_DONO
+  end
+
+  # #4009: a pergunta à parte já disse que o comentário da pessoa próxima é da empresa. Se o Classificador não responderia, ele
+  # fica com o dono em vez de sumir. A escolha do Classificador continua na linha `ai_seen`.
+  def sem_sumir(decisao)
+    decisao == NAO_RESPONDE && quem_comentou.proxima? ? FICA_COM_O_DONO : decisao
   end
 
   # #4009: com quem é próximo do dono, só segue o comentário que é da empresa, com certeza.
