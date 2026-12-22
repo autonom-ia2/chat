@@ -434,6 +434,14 @@ RSpec.describe Carteira::Conector::Sincronizar, :aggregate_failures do
       expect(Rails.logger).to have_received(:info).with("[carteira][conector][diaria] account=#{account.id} pede_login")
       expect(Carteira::Resumo.new(account).call).to include(aggerLigado: false, aggerPedeLogin: true)
     end
+
+    it 'o conector desligado na instalação (#4041): a rotina não busca e registra "desligado"' do
+      allow(Carteira::Conector).to receive(:conector_de_verdade?).and_return(false)
+      allow(Rails.logger).to receive(:info)
+
+      expect { Carteira::Conector::BuscaDiariaJob.perform_now(account.id) }.not_to have_enqueued_job(Carteira::Conector::BuscaJob)
+      expect(Rails.logger).to have_received(:info).with("[carteira][conector][diaria] account=#{account.id} desligado")
+    end
   end
 
   it 'sem o login do Agger, recusa agger_desligado' do
