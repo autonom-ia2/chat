@@ -404,6 +404,21 @@ describe Messages::Instagram::MessageBuilder do
       end
     end
 
+    # O texto de contingência fala do cliente que marcou a conta: no story da conta ele inverteria quem marcou quem.
+    it 'no eco do story da conta, sem resposta da Meta, a menção fica sem texto' do
+      stub_request(:get, %r{https://graph\.instagram\.com/.*?fields=story,from}).to_timeout
+      messaging = story_mention_params[:entry][0][:messaging][0]
+      messaging = messaging.merge('sender' => messaging['recipient'], 'recipient' => messaging['sender'])
+      create_instagram_contact_for_sender(messaging['recipient']['id'], instagram_inbox)
+
+      described_class.new(messaging, instagram_inbox, outgoing_echo: true).perform
+
+      message = instagram_inbox.messages.sole
+      expect(message).to be_outgoing
+      expect(message.content).to be_blank
+      expect(message.content_attributes[:image_type]).to eq('story_mention')
+    end
+
     it 'handles deleted stories' do
       # Override the stub for this test to return a 404 error
       stub_request(:get, %r{https://graph\.instagram\.com/.*?fields=story,from})

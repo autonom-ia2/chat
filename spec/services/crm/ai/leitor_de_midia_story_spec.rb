@@ -94,6 +94,16 @@ RSpec.describe Crm::Ai::LeitorDeMidia do
       expect(meta['ai_caption']).to eq('uma sacola da loja')
     end
 
+    it 'Meta fora do ar depois das 24 horas do story: não tenta de novo', :aggregate_failures do
+      mencao.message.update!(created_at: 25.hours.ago)
+      stub_request(:get, link).to_return(status: 503)
+
+      avaliar
+
+      expect(meta).to include('crm_ai_image_done' => true)
+      expect(avaliar).to eq(0)
+    end
+
     it 'não apaga a fala que o agente guardou durante a leitura', :aggregate_failures do
       stub_request(:get, link).to_return do
         Attachment.find(mencao.id).update!(meta: { 'transcribed_text' => 'olha que lindo' })

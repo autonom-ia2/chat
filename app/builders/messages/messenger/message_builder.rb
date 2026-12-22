@@ -103,11 +103,13 @@ class Messages::Messenger::MessageBuilder
     message.save!
   end
 
-  # Antes de consultar a Meta: se ela não responder, a mensagem ainda diz que é uma menção num story, e de quem.
+  # Antes de consultar a Meta: se ela não responder, a mensagem ainda diz que é uma menção num story, e de quem. O texto fala do
+  # cliente que marcou a conta; no story da conta que marcou o cliente ele não serve.
   def marcar_mencao(message)
     message.content_attributes[:image_type] = 'story_mention'
-    quem = message.incoming? ? message.conversation.contact.name : message.inbox.name
-    message.content = I18n.t('conversations.messages.instagram_story_content', story_sender: quem) if message.content.blank?
+    if message.incoming? && message.content.blank?
+      message.content = I18n.t('conversations.messages.instagram_story_content', story_sender: message.conversation.contact.name)
+    end
     message.save!
   end
 

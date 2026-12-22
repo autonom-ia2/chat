@@ -11,6 +11,8 @@ module Crm
     # IA entende a conversa F4 (flag `crm_ia_leitor_de_midia`): o anexo é lido pelo Crm::Ai::LeitorDeMidia, o mesmo da
     # chegada (mesmas chaves, trava e teto do dia), e o PDF entra também. Sem a flag, igual.
     class MediaEnricher
+      STORY_NO_AR = 24.hours
+
       def initialize(card:, limit: Config::MAX_MEDIA_ENRICH_PER_EVAL)
         @card = card
         @account = card.account
@@ -99,12 +101,14 @@ module Crm
       end
 
       # #4011: a menção num story é lida pelo link. Rede ou Meta fora do ar: fica pendente, e a próxima avaliação tenta de novo
-      # enquanto o link valer. Grava sobre o meta atual: o agente pode ter guardado a fala do vídeo no meio.
+      # enquanto o story está no ar. Grava sobre o meta atual: o agente pode ter guardado a fala do vídeo no meio.
       def descrever_story(attachment, credential)
         text = ::Autonomia::Agents::Operate::StoryPeloLink.abrir!(attachment) { |foto| captioner(credential).caption(foto) }
         marcar_story(attachment, text)
       rescue ActiveStorage::FileNotFoundError
-        Rails.logger.warn("[CRM AI] story fica pendente attachment=#{attachment.id}")
+        venceu = attachment.message.created_at < STORY_NO_AR.ago
+        Rails.logger.warn("[CRM AI] story nao_abriu attachment=#{attachment.id} venceu=#{venceu}")
+        marcar_story(attachment, nil) if venceu
       rescue StandardError => e
         Rails.logger.warn("[CRM AI] story caption failed attachment=#{attachment.id}: #{e.class}")
         marcar_story(attachment, nil)
