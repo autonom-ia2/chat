@@ -19,7 +19,15 @@ class Crm::Relacao::Pergunta
 
   # A pergunta só faz sentido onde a IA atende: um agente ligado na caixa da pessoa, ou a IA nos comentários.
   def ia_atende?
-    agente_na_caixa? || ia_nos_comentarios?
+    caixas_com_agente.any? || ia_nos_comentarios?
+  end
+
+  # As caixas do contato em que um agente ligado responde. A IA dos comentários não entra: ela não responde no Direct.
+  def caixas_com_agente
+    @caixas_com_agente ||=
+      ::Autonomia::Agents::AgentInbox.kept.porta.joins(:agent).merge(::Autonomia::Agents::Agent.kept.active)
+                                     .where(account_id: @contact.account_id, inbox_id: @contact.contact_inboxes.select(:inbox_id))
+                                     .distinct.pluck(:inbox_id)
   end
 
   private
@@ -35,11 +43,6 @@ class Crm::Relacao::Pergunta
     Message.where(account_id: @contact.account_id, conversation_id: conversas.select(:id), sender_type: ['User', nil])
            .outgoing.where(private: false).reorder(id: :desc).limit(MENSAGENS)
            .any? { |message| pessoa.da_pessoa?(message) || pessoa.eco_do_celular?(message) }
-  end
-
-  def agente_na_caixa?
-    ::Autonomia::Agents::AgentInbox.kept.porta.joins(:agent).merge(::Autonomia::Agents::Agent.kept.active)
-                                   .exists?(account_id: @contact.account_id, inbox_id: @contact.contact_inboxes.select(:inbox_id))
   end
 
   def ia_nos_comentarios?

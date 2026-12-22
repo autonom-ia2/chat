@@ -145,11 +145,10 @@ RSpec.describe 'CRM contato relação API', type: :request do
   it 'com a flag de pessoa próxima desligada depois da marca, o desfazer só desfaz a da própria pessoa (#4009)' do
     contact.update!(relacao: :proxima, relacao_marcada_em: 1.minute.ago, relacao_marcada_por_id: agent.id)
     put url, params: { relacao: 'interessado', desfazer: true }, headers: auth_headers(admin), as: :json
-    expect(response.parsed_body).to include('relacao' => 'interessado', 'desfeito' => false)
+    expect(response.parsed_body).to include('relacao' => 'interessado', 'perguntar' => false)
     expect(contact.reload).to have_attributes(relacao: 'proxima', relacao_marcada_por_id: agent.id)
 
     put url, params: { relacao: 'interessado', desfazer: true }, headers: auth_headers(agent), as: :json
-    expect(response.parsed_body).to include('desfeito' => true)
     expect(contact.reload).to have_attributes(relacao: 'interessado', relacao_marcada_em: nil, relacao_marcada_por_id: nil)
   end
 
@@ -205,9 +204,26 @@ RSpec.describe 'CRM contato relação API', type: :request do
       expect(ler['perguntar']).to be(false)
 
       put url, params: { relacao: 'interessado', desfazer: true }, headers: auth_headers(admin), as: :json
-      expect(response.parsed_body).to include('desfeito' => true, 'marcadaEm' => nil)
+      expect(response.parsed_body).to include('perguntar' => true, 'marcadaEm' => nil)
       expect(contact.reload).to have_attributes(relacao: 'interessado', relacao_marcada_em: nil, relacao_marcada_por_id: nil)
       expect(ler['perguntar']).to be(true)
+    end
+
+    it 'o desfazer não volta com a pergunta quando a conta deixou de seguir a pessoa' do
+      com_motivo_para_perguntar
+      marcar('proxima')
+      contact.reload.update!(additional_attributes: lida.merge('social_instagram_is_business_follow_user' => false))
+
+      put url, params: { relacao: 'interessado', desfazer: true }, headers: auth_headers(admin), as: :json
+      expect(response.parsed_body).to include('relacao' => 'interessado', 'perguntar' => false)
+    end
+
+    it 'diz em quais caixas do contato um agente responde' do
+      com_motivo_para_perguntar
+      expect(ler['caixasComAgente']).to eq([inbox.id])
+
+      Autonomia::Agents::Agent.find_by!(account: account).update!(status: :paused)
+      expect(ler['caixasComAgente']).to eq([])
     end
 
     it 'o desfazer não apaga a marca que outra pessoa pôs depois' do
@@ -215,7 +231,7 @@ RSpec.describe 'CRM contato relação API', type: :request do
       contact.update!(relacao_marcada_por_id: agent.id)
 
       put url, params: { relacao: 'interessado', desfazer: true }, headers: auth_headers(admin), as: :json
-      expect(response.parsed_body).to include('relacao' => 'proxima', 'desfeito' => false)
+      expect(response.parsed_body).to include('relacao' => 'proxima', 'perguntar' => false)
       expect(contact.reload).to have_attributes(relacao: 'proxima', relacao_marcada_por_id: agent.id)
     end
 

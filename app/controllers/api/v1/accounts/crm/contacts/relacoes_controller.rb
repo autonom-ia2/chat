@@ -7,12 +7,13 @@
 #   GET /api/v1/accounts/:account_id/crm/contacts/:contact_id/relacao
 #     -> { relacao, cardsAbertos, podeEditar }  (cardsAbertos: os abertos que a pessoa pode arquivar, para perguntar "Arquivar?")
 #   PUT /api/v1/accounts/:account_id/crm/contacts/:contact_id/relacao  { relacao, arquivar_cards, desfazer }
-#     -> { relacao, cardsArquivados, cardsNaoArquivados }; com desfazer, também { desfeito }
+#     -> { relacao, cardsArquivados, cardsNaoArquivados }; com desfazer, também { perguntar }, conferido depois de desfazer
 #
 # Pessoa próxima (#4009), só com a flag `agente_sabe_quem_fala`: a relação `proxima` é aceita, e o GET leva também
-# { marcadaEm, marcadaPor: { id, name }, perguntar }; o PUT, só { marcadaEm }. `desfazer` volta ao contato que ninguém
-# marcou, e vale também com a flag desligada depois: a tela que ficou aberta nunca grava uma marca no lugar de desfazer a
-# dela.
+# { marcadaEm, marcadaPor: { id, name }, perguntar, caixasComAgente }; o PUT, só { marcadaEm }. `desfazer` volta ao contato
+# que ninguém marcou, e vale também com a flag desligada depois: a tela que ficou aberta nunca grava uma marca no lugar de
+# desfazer a dela.
+# `caixasComAgente` traz as caixas do contato com um agente ligado: nas outras a IA não responde ali, e a tela não promete.
 # `marcadaPor` é nil quando quem marcou saiu da conta. `perguntar` (Crm::Relacao::Pergunta) só vem true para administrador
 # que pode editar: a pergunta é sobre quem é próximo do dono, e o "Não" de outra pessoa a calaria para ele.
 class Api::V1::Accounts::Crm::Contacts::RelacoesController < Api::V1::Accounts::Crm::BaseController
@@ -31,7 +32,7 @@ class Api::V1::Accounts::Crm::Contacts::RelacoesController < Api::V1::Accounts::
     resultado = ::Crm::Relacao::Marcar.new(contact: @contact, user: Current.user, account_user: Current.account_user,
                                            relacao: params[:relacao], arquivar_cards: arquivar_cards?, desfazer: desfazer?).perform
     render json: { relacao: resultado[:relacao], cardsArquivados: resultado[:cards_arquivados],
-                   cardsNaoArquivados: resultado[:cards_nao_arquivados], **resultado.slice(:desfeito), **quando }
+                   cardsNaoArquivados: resultado[:cards_nao_arquivados], **quando, **(desfazer? ? { perguntar: perguntar? } : {}) }
   end
 
   private
@@ -64,14 +65,18 @@ class Api::V1::Accounts::Crm::Contacts::RelacoesController < Api::V1::Accounts::
     return {} unless ::Crm::Relacao.proxima_ligada?(Current.account)
 
     quem = Current.account.users.find_by(id: @contact.relacao_marcada_por_id) if @contact.relacao_marcada_por_id
-    { **quando, marcadaPor: quem && { id: quem.id, name: quem.available_name }, perguntar: perguntar? }
+    { **quando, marcadaPor: quem && { id: quem.id, name: quem.available_name }, perguntar: perguntar?,
+                caixasComAgente: pergunta.caixas_com_agente }
   end
 
   def perguntar?
     return false unless Current.account_user&.administrator? && policy(@contact).update?
 
-    pergunta = ::Crm::Relacao::Pergunta.new(@contact)
     pergunta.em_aberto? && pergunta.ia_atende?
+  end
+
+  def pergunta
+    @pergunta ||= ::Crm::Relacao::Pergunta.new(@contact)
   end
 
   # Os mesmos cards que o "Arquivar" alcança (Crm::Relacao::Marcar.arquivaveis): a pergunta não promete mais do que faz.
