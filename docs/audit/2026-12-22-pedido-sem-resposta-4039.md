@@ -323,3 +323,24 @@ três rodadas; com o critério escrito pelo dono, 23. Mudar isso, se for o caso,
 **Entre o commit medido e o final,** o que a prova executa mudou só na forma: o `Classificador` recebe o prazo como argumento (`prazo`), com o mesmo
 valor de antes no motor, e um comentário de `convite_da_legenda.rb`. O texto das perguntas é o mesmo, conferido contra a main nas 96 combinações
 sem convite. O resto é da prévia (`previa.rb`), que a prova não executa, e das telas.
+
+## Decisão de subir e o que os números dizem
+
+O Rodrigo aprovou subir com os 17 em 1.470 (22/12/2026), depois das correções e dos testes.
+
+- **Nos 120 pedidos de sempre, por rodada:** 35 davam errado sem o conserto; agora 2, 1 e 0, em três rodadas. Os 35 somam o que ficava sem resposta, o
+  que era respondido em círculo no comentário e o que virava reclamação falsa. Nem todos sumiam: a reclamação falsa chegava ao dono, como urgente.
+- **Nos 1.470 pedidos:** 17 somem, sem resposta e sem dono.
+- **Os 1.470 não foram medidos sem o conserto.** Não dá para dizer quantos deles se perdiam antes.
+
+## Junto com a pessoa próxima (#4009)
+
+As duas entregas passam pelo mesmo caminho. As regras, com teste:
+
+- **O recado pessoal vem antes de tudo.** Quem é próximo do dono passa primeiro pela pergunta "pessoal ou da empresa". O recado pessoal e a dúvida ficam
+  com o dono, sem a segunda leitura do convite e sem a conversa do pedido.
+- **Na fila do limite por hora,** o lugar guarda o pedido de quando a pessoa entrou. Se ela foi marcada como próxima, ou editou o comentário, e agora é
+  recado, esse pedido deixa de valer: na vez dela, com o privado desligado ou passados os 7 dias, nenhuma conversa abre como pedido.
+- **O pedido da empresa segue** como o de qualquer cliente, inclusive com a conversa aberta quando foi feito numa resposta.
+- **"Mandar para todos" não alcança quem é próximo.** O pedido aparece com o botão do cartão, e o dono decide um por um.
+- **As instruções da IA não mudaram** nesta junção: as do pedido e do convite são as medidas aqui, e as da pessoa próxima são as da main.

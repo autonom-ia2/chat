@@ -331,12 +331,13 @@ class Crm::MetaAds::ComentariosIa::Painel # rubocop:disable Metrics/ClassLength 
   def por_pessoa(lido, acoes)
     na_fila = lido[:linhas].select { |linha| recente?(linha) }.pluck(:id).map(&:to_s)
                            .select { |id| acoes[id].key?(Crm::MetaAds::ComentariosIa::Registro::NA_FILA) }
-    Crm::MetaAds::ComentariosIa::PessoasDoMaterial.new(@account.id, lido[:linhas], na_fila: na_fila, so_no_cartao: so_no_cartao)
+    Crm::MetaAds::ComentariosIa::PessoasDoMaterial.new(@account.id, lido[:linhas], na_fila: na_fila, so_no_cartao: so_no_cartao(lido[:linhas]))
   end
 
-  # Fora do envio para todos: quem a IA não ia atender, quem não cabe no "para quem" e quem já teve a segunda tentativa.
-  def so_no_cartao
-    (@sairam_da_fila - @receberiam) | @fora_do_criterio | @pediu_de_novo
+  # Fora do envio para todos: quem a IA não ia atender, quem não cabe no "para quem", quem já teve a segunda tentativa e quem é próximo do
+  # dono (#4009).
+  def so_no_cartao(linhas)
+    (@sairam_da_fila - @receberiam) | @fora_do_criterio | @pediu_de_novo | Autonomia::Agents::QuemFala.comentarios_de_proximas(@account, linhas)
   end
 
   def resultados_da_lista(to_see)

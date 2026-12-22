@@ -66,6 +66,19 @@ RSpec.describe Autonomia::Agents::QuemFala do
     expect(Contacts::Ficha).not_to have_received(:contato_da_caixa)
   end
 
+  it 'na lista de comentários, diz quais são de quem é próximo, pela mesma régua', :aggregate_failures do
+    contact.update!(relacao: :proxima)
+    create(:contact_inbox, contact: contact, inbox: inbox, source_id: '178900')
+    create(:contact_inbox, contact: create(:contact, account: account), inbox: inbox, source_id: '178901')
+    outra = create(:inbox, account: account)
+    linhas = [[1, inbox.id, '178900'], [2, inbox.id, '178901'], [3, outra.id, '178900'], [4, inbox.id, nil], [5, inbox.id, '178900']]
+             .map { |id, caixa, de| { id: id, inbox_id: caixa, from_id: de } }
+
+    expect(described_class.comentarios_de_proximas(account, linhas)).to eq(Set['1', '5'])
+    account.disable_features!('agente_sabe_quem_fala')
+    expect(described_class.comentarios_de_proximas(account, linhas)).to be_empty
+  end
+
   it 'no comentário, acha a pessoa pelo id na caixa, e só nela' do
     contact.update!(relacao: :proxima)
     create(:contact_inbox, contact: contact, inbox: inbox, source_id: '178900')

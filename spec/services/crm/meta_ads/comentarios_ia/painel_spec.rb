@@ -407,6 +407,37 @@ RSpec.describe Crm::MetaAds::ComentariosIa::Painel do
         expect(para_todos).to eq(['2'])
       end
 
+      describe 'com quem é próximo do dono (#4009)' do
+        before do
+          account.enable_features!('contato_relacao', 'agente_sabe_quem_fala')
+          create(:contact_inbox, contact: create(:contact, account: account, relacao: :proxima), inbox: inbox, source_id: 'ana')
+        end
+
+        it 'o pedido aparece com o botão dele, fora do envio para todos; com a chave desligada, entra', :aggregate_failures do
+          expect(item('2')).to include(kind: 'material_pending', can_send_private: true, can_send_all: false)
+          expect(para_todos).to eq(['3'])
+          expect(painel.mandar_a_quem_pediu!).to eq(1)
+          expect(Crm::MetaAdsCommentAction.where(action: 'private_reply_waiting').pluck(:comment_id)).to eq(['3'])
+
+          account.disable_features!('agente_sabe_quem_fala')
+          expect(para_todos).to eq(['2'])
+        end
+
+        it 'o recado pessoal não é pedido do material nem entra no envio para todos', :aggregate_failures do
+          Crm::MetaAdsCommentAction.where(comment_id: %w[1 2], action: 'ai_seen').update_all(ai_decision: nil) # rubocop:disable Rails/SkipsModelValidations
+          acao('2', 'close_person_topic').update!(ai_decision: 'pessoal', ai_confidence: 0.95)
+
+          expect(item('2')).to include(kind: 'kept', can_send_all: false)
+          expect(para_todos).to eq(['3'])
+        end
+
+        it 'o pedido que já passou dos 7 dias não esconde o que o botão do cartão ainda resolve' do
+          de_quem('5' => 'ana', '1' => 'ana')
+
+          expect(item('1')).to include(kind: 'material_pending', can_send_private: true, can_send_all: false)
+        end
+      end
+
       it 'a espera que passou dos 7 dias não esconde o pedido novo da mesma pessoa', :aggregate_failures do
         de_quem('5' => 'ana', '1' => 'ana')
         acao('5', 'private_reply_waiting')

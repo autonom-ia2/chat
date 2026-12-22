@@ -1,6 +1,7 @@
 # Cuidar dos comentários (#4039): quem pediu o material e está com o dono, contado por pessoa, não por comentário. Quem comentou "TIME" e
 # depois "TIME, por favor" espera uma mensagem só: na tela fica um pedido dela, e o "Mandar para todos" manda um. Fica o que resolve: o
-# envio que a rede recusou e ainda tem o "Tentar de novo" para todos, depois o primeiro que o envio alcança e, sem nenhum, o mais antigo.
+# envio que a rede recusou e ainda tem o "Tentar de novo" para todos, depois o primeiro que o envio alcança, o primeiro que o botão do cartão
+# resolve e, sem nenhum, o mais antigo.
 #
 # A pessoa é o id que a Meta dá a quem comentou, na rede do comentário. Sem o id (a Meta às vezes o omite), não dá para garantir um
 # privado por pessoa: o comentário fica na tela, com o botão dele, e fora do "Mandar para todos".
@@ -11,6 +12,7 @@
 # Quem o dono chamou um a um, sem a IA ter lido um pedido, e saiu da fila porque o privado foi desligado também fica só com o botão do
 # cartão: não pediu, e um envio para todos não é a hora de decidir por ele.
 # O mesmo para quem aceitou o convite e não cabe no "para quem" do dono (AceiteDoConvite): quem abre a exceção é ele, uma por uma.
+# E para quem é próximo do dono (#4009, QuemFala): com a família e os amigos, ele decide um por um.
 class Crm::MetaAds::ComentariosIa::PessoasDoMaterial
   MOTIVOS = %w[material material_pending material_paused queue_off].freeze
 
@@ -59,7 +61,9 @@ class Crm::MetaAds::ComentariosIa::PessoasDoMaterial
   def ordem(item)
     return 0 if recusado?(item)
 
-    resolve?(item) && @so_no_cartao.exclude?(item[:id]) ? 1 : 2
+    return 3 unless resolve?(item)
+
+    @so_no_cartao.include?(item[:id]) ? 2 : 1
   end
 
   # Sem o "Tentar de novo" para todos, a recusa pode ser só daquele comentário: outro pedido da pessoa volta a valer.
