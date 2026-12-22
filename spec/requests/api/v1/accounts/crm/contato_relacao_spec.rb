@@ -225,11 +225,11 @@ RSpec.describe 'CRM contato relação API', type: :request do
     end
 
     it 'a relação vai no contato que a tela recebe, para o selo' do
-      contact.update!(relacao: :proxima)
+      contact.update!(relacao: :proxima, relacao_marcada_em: Time.zone.at(1_800_000_000))
 
-      expect(contact.push_event_data).to include(relacao: 'proxima')
+      expect(contact.push_event_data).to include(relacao: 'proxima', relacao_marcada_em: 1_800_000_000)
       account.disable_features!('agente_sabe_quem_fala')
-      expect(Contact.find(contact.id).push_event_data).not_to have_key(:relacao)
+      expect(Contact.find(contact.id).push_event_data.keys & %i[relacao relacao_marcada_em]).to be_empty
     end
 
     it 'a relação não vai no evento da mensagem, que em canal de API chega ao próprio contato' do
@@ -237,7 +237,7 @@ RSpec.describe 'CRM contato relação API', type: :request do
       mensagem = create(:message, account: account, inbox: inbox, conversation: conversation, message_type: :incoming, sender: contact)
 
       expect(mensagem.push_event_data[:sender]).to include(id: contact.id)
-      expect(mensagem.push_event_data[:sender]).not_to have_key(:relacao)
+      expect(mensagem.push_event_data[:sender].keys & %i[relacao relacao_marcada_em]).to be_empty
       expect(conversation.reload.push_event_data.dig(:meta, :sender)).to include(relacao: 'proxima')
     end
   end

@@ -175,8 +175,8 @@ class Contact < ApplicationRecord
       type: 'contact'
     }
     data[:company_id] = company_id if account.feature_enabled?('companies')
-    data[:relacao] = relacao if Crm::Relacao.proxima_ligada?(account)
-    data
+    # O "quando" vai junto: a resposta "Não" não muda a relação, e é por ele que a tela aberta sabe que alguém respondeu.
+    Crm::Relacao.proxima_ligada?(account) ? data.merge(relacao: relacao, relacao_marcada_em: relacao_marcada_em&.to_i) : data
   end
 
   # The widget learns which details the contact has, not their values
