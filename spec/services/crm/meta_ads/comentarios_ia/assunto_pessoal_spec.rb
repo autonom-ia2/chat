@@ -33,12 +33,13 @@ RSpec.describe Crm::MetaAds::ComentariosIa::AssuntoPessoal do
     expect(pedido[:timeout]).to eq(Crm::MetaAds::ComentariosIa::Classificador::PRAZO)
   end
 
-  it 'na resposta, o comentário de cima vai à parte; sem oferta e sem legenda, os campos não vão' do
-    care.update!(offer: nil, para_quem: 'Quem pedir')
+  it 'na resposta, o comentário de cima vai à parte; sem oferta e sem legenda, vai quem o dono disse que recebe' do
+    care.update!(offer: nil, para_quem: 'Quem comentar SOL')
 
     assunto('e o azul?', pai: 'Tem em verde', legenda: ' ').avaliar
 
-    expect(JSON.parse(pedido[:input])).to eq('comentario_de_cima' => 'Tem em verde', 'comentario_novo' => 'e o azul?')
+    expect(JSON.parse(pedido[:input])).to eq('quem_recebe' => 'Quem comentar SOL', 'comentario_de_cima' => 'Tem em verde',
+                                             'comentario_novo' => 'e o azul?')
   end
 
   it 'IA fora do ar ou comentário sem texto: nil', :aggregate_failures do
