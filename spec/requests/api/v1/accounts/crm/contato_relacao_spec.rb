@@ -136,13 +136,21 @@ RSpec.describe 'CRM contato relação API', type: :request do
     expect(contact.reload).to have_attributes(relacao: 'interessado', relacao_marcada_por_id: agent.id)
   end
 
-  it 'com a flag de pessoa próxima desligada, recusa a marca e ignora o desfazer (#4009)' do
+  it 'com a flag de pessoa próxima desligada, recusa a marca (#4009)' do
     marcar('proxima')
     expect(response).to have_http_status(:unprocessable_entity)
     expect(contact.reload).to have_attributes(relacao: 'interessado', relacao_marcada_em: nil)
+  end
 
-    put url, params: { relacao: 'parceiro', desfazer: true }, headers: auth_headers(admin), as: :json
-    expect(contact.reload).to be_relacao_parceiro
+  it 'com a flag de pessoa próxima desligada depois da marca, o desfazer só desfaz a da própria pessoa (#4009)' do
+    contact.update!(relacao: :proxima, relacao_marcada_em: 1.minute.ago, relacao_marcada_por_id: agent.id)
+    put url, params: { relacao: 'interessado', desfazer: true }, headers: auth_headers(admin), as: :json
+    expect(response.parsed_body).to include('relacao' => 'interessado', 'desfeito' => false)
+    expect(contact.reload).to have_attributes(relacao: 'proxima', relacao_marcada_por_id: agent.id)
+
+    put url, params: { relacao: 'interessado', desfazer: true }, headers: auth_headers(agent), as: :json
+    expect(response.parsed_body).to include('desfeito' => true)
+    expect(contact.reload).to have_attributes(relacao: 'interessado', relacao_marcada_em: nil, relacao_marcada_por_id: nil)
   end
 
   context 'with agente_sabe_quem_fala on (#4009)' do
