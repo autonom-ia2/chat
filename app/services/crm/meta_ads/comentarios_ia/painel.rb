@@ -45,6 +45,8 @@ class Crm::MetaAds::ComentariosIa::Painel # rubocop:disable Metrics/ClassLength 
 
   # O privado recusado porque a Página não tem a permissão (#2307): a tela diz isso, não "não consegui".
   SEM_PERMISSAO = 'no_permission'.freeze
+  # O que a IA decide quando o privado do cuidado é para aquela pessoa (#4039).
+  RECEBEM_O_PRIVADO = ['private', 'price', Crm::MetaAds::ComentariosIa::Classificador::PEDIU_O_MATERIAL].freeze
 
   # Quanto o comentário espera na fila da IA antes de vir para o dono, no "Esperando você" (#2519).
   ESPERA_DA_IA = 10.minutes
@@ -324,10 +326,12 @@ class Crm::MetaAds::ComentariosIa::Painel # rubocop:disable Metrics/ClassLength 
       .merge(status: 'ready', to_see: to_see, hidden: escondidas_pela_ia(lido[:escondidas], acoes), results: resultados_da_lista(to_see))
   end
 
-  # #4039: quem pediu o material aparece uma vez, por mais que tenha comentado.
+  # #4039: quem pediu o material aparece uma vez, por mais que tenha comentado. A espera que passou dos 7 dias não vai mais receber: não
+  # esconde o pedido novo da mesma pessoa.
   def por_pessoa(lido, acoes)
-    na_fila = acoes.select { |_, dela| dela.key?(Crm::MetaAds::ComentariosIa::Registro::NA_FILA) }.keys
-    Crm::MetaAds::ComentariosIa::PessoasDoMaterial.new(@account.id, lido[:linhas], na_fila: na_fila)
+    na_fila = lido[:linhas].select { |linha| recente?(linha) }.pluck(:id).map(&:to_s)
+                           .select { |id| acoes[id].key?(Crm::MetaAds::ComentariosIa::Registro::NA_FILA) }
+    Crm::MetaAds::ComentariosIa::PessoasDoMaterial.new(@account.id, lido[:linhas], na_fila: na_fila, nao_pediram: @sairam_da_fila - @receberiam)
   end
 
   def resultados_da_lista(to_see)
@@ -454,6 +458,7 @@ class Crm::MetaAds::ComentariosIa::Painel # rubocop:disable Metrics/ClassLength 
     @sem_permissao = Crm::MetaAds::ComentariosIa::Registro.sem_permissao(@account.id, ids)
     @pediram_o_material = Set.new
     @sairam_da_fila = Set.new
+    @receberiam = Set.new
     @pediu_de_novo = Set.new
     @primeiro_envio = Set.new
     Crm::MetaAdsCommentAction.where(account_id: @account.id, actor: Crm::MetaAds::ComentariosIa::Registro::ACTOR, comment_id: ids.map(&:to_s))
@@ -467,6 +472,7 @@ class Crm::MetaAds::ComentariosIa::Painel # rubocop:disable Metrics/ClassLength 
   def separar_a_marca(acao)
     marca = Crm::MetaAds::ComentariosIa::MarcaDoPedido
     @pediram_o_material << acao.comment_id if acao.ai_decision == Crm::MetaAds::ComentariosIa::Classificador::PEDIU_O_MATERIAL
+    @receberiam << acao.comment_id if RECEBEM_O_PRIVADO.include?(acao.ai_decision)
     @sairam_da_fila << acao.comment_id if acao.ai_reason == Crm::MetaAds::ComentariosIa::Registro::DESLIGADO_NA_FILA
     @pediu_de_novo << acao.comment_id if acao.ai_reason == marca::DE_NOVO
     @primeiro_envio << acao.comment_id if acao.ai_reason == marca::PRIMEIRA

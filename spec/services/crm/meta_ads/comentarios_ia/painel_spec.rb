@@ -399,6 +399,14 @@ RSpec.describe Crm::MetaAds::ComentariosIa::Painel do
         expect(Crm::MetaAdsCommentAction.where(action: 'private_reply_waiting').pluck(:comment_id)).to match_array(%w[2 3])
       end
 
+      it 'a espera que passou dos 7 dias não esconde o pedido novo da mesma pessoa', :aggregate_failures do
+        de_quem('5' => 'ana', '1' => 'ana')
+        acao('5', 'private_reply_waiting')
+
+        expect(item('5')).to include(kind: 'expired', can_send_all: false)
+        expect(item('1')).to include(kind: 'material_pending', can_send_all: true)
+      end
+
       it 'quem já recebeu por outro comentário sai do número e diz isso; sem confirmação, o dono decide', :aggregate_failures do
         reservou('9', 'ana')
         reservou('8', 'bia')
@@ -483,6 +491,15 @@ RSpec.describe Crm::MetaAds::ComentariosIa::Painel do
         expect(item('3')).to include(kind: 'queue_off', can_turn_on_private: false, can_send_private: true)
         care.update!(status: 'paused')
         expect(item('3')).to include(kind: 'material_paused', can_send_private: false)
+      end
+
+      it 'quem a IA ia atender entra no envio para todos; quem só o dono chamou fica com o botão do cartão', :aggregate_failures do
+        care.update!(modes: %w[comment private])
+        allow(fonte).to receive(:ler).and_return({ status: 'ready', linhas: [linha('3').merge(from_id: 'bia')], escondidas: [] })
+        expect(item('3')).to include(kind: 'queue_off', can_send_private: true, can_send_all: true)
+
+        Crm::MetaAdsCommentAction.where(comment_id: '3', action: 'ai_seen').update_all(ai_decision: 'no_reply') # rubocop:disable Rails/SkipsModelValidations
+        expect(item('3')).to include(kind: 'queue_off', can_send_private: true, can_send_all: false)
       end
 
       it 'recusado o primeiro envio depois disso, ganha a segunda tentativa por todos, e só uma', :aggregate_failures do

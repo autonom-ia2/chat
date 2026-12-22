@@ -183,10 +183,56 @@ prova inteira.
 ### Régua, escrita antes de rodar
 
 1. **A pergunta da legenda** (`convite_da_legenda_eval_spec.rb`): 23 posts com convite (direto, indireto, em inglês, com erro de digitação,
-   só na arte) e 25 sem (opinião, amigo marcado, sorteio, venda, outros, com foto), 3 vezes cada. Zero convite perdido, do lado escolhido na dúvida; nenhuma falha; cada
-   falso convite relatado. Os dois lados da dúvida saem da mesma resposta. Mais 2 legendas em que duas pessoas discordariam, só relatadas.
+   só na arte) e 25 sem (opinião, amigo marcado, sorteio, venda, outros, com foto), 3 vezes cada. Zero convite perdido, do lado escolhido na
+   dúvida; nenhuma falha; cada falso convite relatado. Os dois lados da dúvida saem da mesma resposta. Mais 2 legendas em que duas pessoas discordariam, só relatadas.
 2. **Os pedidos do material:** 3 rodadas do zero, com a régua que já existe. Entra um post com o convite só na arte, medido sem régua: o texto do
    convite fala da legenda e nunca foi medido assim.
 3. **Os 73:** uma rodada de conferência, pelo critério de repetição.
 
 Teto de US$ 2,00 no total. Reprovou, para.
+
+### Resultado: a pergunta da legenda passou, os pedidos reprovaram na primeira rodada
+
+Código da decisão em `447accf6f9`. Paramos na primeira reprovação: as rodadas 2 e 3 dos pedidos e a dos 73 **não rodaram**.
+
+**1. A pergunta da legenda: passou.** 150 respostas (50 posts, 3 vezes), US$ 0,0067, sem falha.
+
+| | Na dúvida, com o texto (escolhido) | Na dúvida, sem o texto |
+|---|---|---|
+| Convites perdidos, em 69 | 0 | 0 |
+| Falsos convites, em 75 | 0 | 0 |
+
+- Nenhuma resposta ficou na dúvida: a menor certeza dos acertos foi 0,98. A régua não separa os dois lados; a escolha continua sendo a do defeito
+  que se quer evitar. As duas legendas de limite deram "não convida" nas 6 vezes.
+- Tempo: metade em até 0,97 s, 95% em até 1,51 s, a mais lenta em 3,12 s. Uma em 150 passaria do prazo da tela (3 s) e cairia na dúvida.
+
+**2. Os pedidos do material: reprovou.** 657 comentários, US$ 0,0520 mais US$ 0,0159 das respostas escritas, sem falha. A legenda foi lida certo
+nos seis posts, então o texto do convite estava no pedido.
+
+| Modo | Pedidos | Certo | `no_reply` | Respondido no comentário | Reclamação |
+|---|---|---|---|---|---|
+| Só no privado | 54 | 49 | 5 | – | 0 |
+| Os dois | 54 | 51 | 2 | 1 | 0 |
+| "Para quem" escrito pelo dono | 54 | 52 | 2 | – | 0 |
+| Só no comentário | 54 | 54 | 0 | 0 | 0 |
+| Só no privado, com ficha | 54 | 49 | 5 | – | 0 |
+| Os dois, com ficha | 54 | 49 | 5 | 0 | 0 |
+| Só no comentário, com ficha | 54 | 53 | 1 | 0 | 0 |
+| **Total** | **378** | **357** | **20** | **1** | **0** |
+
+Dos 21 erros, 14 são em 210 pedidos já medidos antes e 7 em 168 inéditos.
+
+Nos quatro modos que a tela grava, só com os 30 pedidos que já eram medidos: 7 errados em 120. Antes do conserto, 35 em 120 em cada rodada.
+Nenhuma reclamação falsa; antes, 49 em 90 no só comentário.
+
+**O que se perde:** quem atende ao convite sem a palavra pedida. "manda esse material pra sua seguidora número 1 😂" (5), "QUERO" (4), "eu
+também!" (3), "opa, quero sim" (2), "eu preciso muito 😅" (2), "bora, quero" (2), "aceito 🙏" (1), "eu tb quero" (1) e, no comentário, "quero
+muito, como recebo?" (1). O motivo que a IA grava se repete: "não comentou a palavra indicada". São os mesmos comentários que passam em outros
+modos: a decisão oscila.
+
+**Um caso fora da régua em post sem convite:** "quero ver tudo!" em "Bastidores da gravação" foi para o privado uma vez em sete, com certeza 0,70, o
+mínimo. Ali o pedido ao modelo é igual ao da main, então não vem deste conserto.
+
+**Convite só na arte (só medido):** "GUIA" e "guia, Clara!" certos em 14 de 14; "quero", em 5 de 7. Emoji e amigo marcado, nenhum envio.
+
+Total gasto: US$ 0,3492 de US$ 2,00, mais US$ 0,0063 da rodada não planejada.

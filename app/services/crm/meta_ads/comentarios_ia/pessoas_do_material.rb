@@ -7,12 +7,16 @@
 #
 # Outro comentário da mesma pessoa também conta: na fila, ela já vai receber; com o privado confirmado, já recebeu. A reserva sem
 # confirmação (Crm::MetaAdsCommentPerson) pode ter saído: fica fora do "Mandar para todos", e o dono decide no cartão.
+#
+# Quem o dono chamou um a um, sem a IA ter lido um pedido, e saiu da fila porque o privado foi desligado também fica só com o botão do
+# cartão: não pediu, e um envio para todos não é a hora de decidir por ele.
 class Crm::MetaAds::ComentariosIa::PessoasDoMaterial
   MOTIVOS = %w[material material_pending material_paused queue_off].freeze
 
-  # linhas: as da Fonte. na_fila: os ids dos comentários que esperam a vez no limite por hora.
-  def initialize(account_id, linhas, na_fila:)
+  # linhas: as da Fonte. na_fila: os ids dos comentários que esperam a vez no limite por hora. nao_pediram: os que só o dono chamou.
+  def initialize(account_id, linhas, na_fila:, nao_pediram: [])
     @account_id = account_id
+    @nao_pediram = nao_pediram.to_set
     @linhas = linhas.index_by { |linha| linha[:id].to_s }
     @na_fila = na_fila.filter_map { |id| pessoa(id) }.to_set
   end
@@ -37,7 +41,11 @@ class Crm::MetaAds::ComentariosIa::PessoasDoMaterial
     outro = reserva && reserva != item[:id]
     return item.merge(kind: 'already_sent', can_send_private: false, can_turn_on_private: false, can_send_all: false) if outro && recebeu?(reserva)
 
-    item.merge(can_send_all: item[:can_send_private] && pessoa.present? && !outro)
+    item.merge(can_send_all: alcanca?(item) && pessoa.present? && !outro)
+  end
+
+  def alcanca?(item)
+    item[:can_send_private] && @nao_pediram.exclude?(item[:id])
   end
 
   # { [rede, pessoa] => o id do comentário que a representa }.
@@ -50,7 +58,7 @@ class Crm::MetaAds::ComentariosIa::PessoasDoMaterial
   def ordem(item)
     return 0 if recusado?(item)
 
-    resolve?(item) ? 1 : 2
+    resolve?(item) && @nao_pediram.exclude?(item[:id]) ? 1 : 2
   end
 
   # Sem o "Tentar de novo" para todos, a recusa pode ser só daquele comentário: outro pedido da pessoa volta a valer.
