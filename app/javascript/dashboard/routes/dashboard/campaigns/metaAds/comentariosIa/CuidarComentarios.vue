@@ -21,9 +21,9 @@ import {
   podeTentarDeNovo,
   useCuidado,
 } from './useCuidado';
-import { nomeDoAutor, porRede } from './redes';
+import { ESPERAM_O_MATERIAL, nomeDoAutor, porRede } from './redes';
 import { NO_COMENTARIO, NO_PRIVADO } from './quemResponde';
-import { SO_SEGUIDOR } from './caminhoDoPrivado';
+import { SO_SEGUIDOR, vaiSemMaterial } from './caminhoDoPrivado';
 import { useReconectar } from './useReconectar';
 
 // Comentários que viram cliente (#2212): "Cuidar dos comentários" de um post (Seus posts, B1) ou de um anúncio (B2).
@@ -54,7 +54,7 @@ const props = defineProps({
   canReply: { type: Boolean, default: true },
 });
 
-// 'reply': "Responder" no cuidado ligado, que leva aos comentários do post ou do anúncio (#2479: mesmo quando o
+// 'reply': "Responder" no cuidado ligado, que leva ao comentário ({ id, network, responder }, #4039) no post ou no anúncio (#2479: mesmo quando o
 // "Voltar" vai para Agentes). Quem usa esta tela precisa tratar os dois: sem `@reply`, o botão não faz nada.
 const emit = defineEmits(['back', 'reply']);
 
@@ -74,6 +74,7 @@ const {
   pausar,
   voltar,
   previa,
+  promessa,
   rascunho,
   foto,
   corrigirFoto,
@@ -83,6 +84,8 @@ const {
   esquecerAConexao,
   deNovo,
   mandarDeNovo,
+  mandarATodos,
+  relerSemErro,
 } = useCuidado(() => props.target);
 // #2454: "O que eu vi na foto" no passo 1, só com a flag meta_ads_comentarios_ia.
 const { isCloudFeatureEnabled, accountScopedRoute } = useAccount();
@@ -266,6 +269,34 @@ const pedirPrivado = id => {
 const confirmarPrivado = () => {
   privadoDialog.value?.close();
   mandarPrivado(aChamar.value);
+};
+// #4039: "Mandar para as N pessoas" que pediram o material: a mesma prévia, com o número. Ao abrir, a tela lê de novo quem ainda espera; quem
+// manda de verdade é o servidor, que confere outra vez na hora do toque.
+const todosDialog = ref(null);
+const aMandar = computed(
+  () => painel.value?.to_see?.filter(item => item.can_send_all) || []
+);
+const pedirTodos = () => {
+  todosDialog.value?.open();
+  relerSemErro();
+};
+watch(
+  () => aMandar.value.length,
+  quantas => {
+    if (!quantas) todosDialog.value?.close();
+  }
+);
+// Falta o arquivo ou o link: o botão principal leva a pôr, no passo da mensagem, e mandar só o texto fica como segunda escolha.
+const esperaOMaterial = computed(() =>
+  ESPERAM_O_MATERIAL.includes(itemAChamar.value?.kind)
+);
+const faltaMaterial = computed(
+  () => Boolean(painel.value) && vaiSemMaterial(painel.value)
+);
+const porOMaterial = () => {
+  privadoDialog.value?.close();
+  todosDialog.value?.close();
+  change('mensagem');
 };
 // Quando o privado sai e o comentário deixa a lista, além do aviso do grupo, um aviso rápido com o nome.
 watch(privados, (novo, antigo) => {
@@ -483,9 +514,13 @@ const focarAviso = async () => {
   aviso.value?.focar();
 };
 // #4010: "Tentar de novo" para todos. A conexão que venceu tem o caminho no aviso do alto.
-const tentarTodos = async () => {
-  await mandarDeNovo();
+const tentarTodos = async (mandar = mandarDeNovo) => {
+  await mandar();
   if (bloqueado.value) focarAviso();
+};
+const confirmarTodos = () => {
+  todosDialog.value?.close();
+  tentarTodos(mandarATodos);
 };
 const avisouAVolta = ref(false);
 watch(estadoDoAviso, estado => {
@@ -723,10 +758,11 @@ const textoDosAntigos = computed(() =>
         :sem-leitura="bloqueado || Boolean(conexaoQueCaiu)"
         @pause="pause"
         @resume="resume"
-        @reply="emit('reply')"
+        @reply="comentario => emit('reply', comentario)"
         @read-old="oldDialog?.open()"
         @send-private="pedirPrivado"
-        @retry-all="tentarTodos"
+        @retry-all="tentarTodos()"
+        @send-all="pedirTodos"
         @connect="conectar"
         @ver-aviso="focarAviso"
         @inbox="openInbox"
@@ -752,6 +788,7 @@ const textoDosAntigos = computed(() =>
         :data="painel"
         :preview="previa"
         :draft="target.kind === 'post' ? rascunho : null"
+        :promise="promessa"
         :photo="comFoto ? foto : null"
         :fix-photo="comFoto ? corrigirFoto : null"
         :no-anuncio="origin === 'anuncio'"
@@ -824,25 +861,98 @@ const textoDosAntigos = computed(() =>
     </Dialog>
 
     <Dialog v-if="painel && on" ref="privadoDialog" width="lg">
-      <PrivadoPrevia v-if="itemAChamar" :data="painel" :item="itemAChamar" />
+      <PrivadoPrevia
+        v-if="itemAChamar"
+        :data="painel"
+        :item="itemAChamar"
+        :pediu-o-material="esperaOMaterial"
+      />
       <!-- Rodapé próprio: no celular, "Mandar" cabe inteiro em cima, e "Voltar" fica embaixo. -->
       <template #footer>
-        <div class="flex w-full flex-col gap-3 sm:flex-row-reverse">
+        <div
+          class="flex w-full flex-col gap-3"
+          :class="!(esperaOMaterial && faltaMaterial) && 'sm:flex-row-reverse'"
+        >
+          <Button
+            v-if="esperaOMaterial && faltaMaterial"
+            type="button"
+            data-ia-private-add-material
+            icon="i-lucide-paperclip"
+            :label="$t(`${KEY}.ON.SEND_PRIVATE.DIALOG.ADD_MATERIAL`)"
+            class="!min-h-11 w-full !rounded-xl"
+            @click="porOMaterial"
+          />
           <Button
             type="button"
             data-ia-private-confirm
-            :label="$t(`${KEY}.ON.SEND_PRIVATE.DIALOG.CONFIRM`)"
+            :variant="esperaOMaterial && faltaMaterial ? 'faded' : 'solid'"
+            :color="esperaOMaterial && faltaMaterial ? 'slate' : 'blue'"
+            :label="
+              $t(
+                `${KEY}.ON.SEND_PRIVATE.DIALOG.${esperaOMaterial && faltaMaterial ? 'CONFIRM_TEXT_ONLY' : 'CONFIRM'}`
+              )
+            "
             class="!min-h-11 w-full !rounded-xl"
             @click="confirmarPrivado"
           />
           <Button
             type="button"
-            variant="faded"
+            :variant="esperaOMaterial && faltaMaterial ? 'link' : 'faded'"
             color="slate"
             data-ia-private-back
             :label="$t(`${KEY}.ON.SEND_PRIVATE.DIALOG.BACK`)"
             class="!min-h-11 w-full !rounded-xl"
             @click="privadoDialog?.close()"
+          />
+        </div>
+      </template>
+    </Dialog>
+
+    <Dialog v-if="painel && on" ref="todosDialog" width="lg">
+      <PrivadoPrevia
+        v-if="aMandar.length"
+        :data="painel"
+        :item="aMandar[0]"
+        :pessoas="aMandar.length"
+        pediu-o-material
+      />
+      <template #footer>
+        <div
+          class="flex w-full flex-col gap-3"
+          :class="!faltaMaterial && 'sm:flex-row-reverse'"
+        >
+          <Button
+            v-if="faltaMaterial"
+            type="button"
+            data-ia-private-add-material
+            icon="i-lucide-paperclip"
+            :label="$t(`${KEY}.ON.SEND_PRIVATE.DIALOG.ADD_MATERIAL`)"
+            class="!min-h-11 w-full !rounded-xl"
+            @click="porOMaterial"
+          />
+          <Button
+            type="button"
+            data-ia-send-all-confirm
+            :variant="faltaMaterial ? 'faded' : 'solid'"
+            :color="faltaMaterial ? 'slate' : 'blue'"
+            :label="
+              $t(
+                `${KEY}.ON.SEND_PRIVATE.DIALOG.ALL.${faltaMaterial ? 'CONFIRM_TEXT_ONLY' : 'CONFIRM'}`,
+                { count: aMandar.length },
+                aMandar.length
+              )
+            "
+            class="!min-h-11 w-full !rounded-xl"
+            @click="confirmarTodos"
+          />
+          <Button
+            type="button"
+            :variant="faltaMaterial ? 'link' : 'faded'"
+            color="slate"
+            data-ia-send-all-back
+            :label="$t(`${KEY}.ON.SEND_PRIVATE.DIALOG.BACK`)"
+            class="!min-h-11 w-full !rounded-xl"
+            @click="todosDialog?.close()"
           />
         </div>
       </template>

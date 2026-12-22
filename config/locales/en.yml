@@ -537,6 +537,8 @@ en:
         commented_page_post: 'Commented on the Page post: “%{text}”'
         commented_ad: 'Commented on the ad: “%{text}”'
         to_you: "Complaint: I didn't reply and passed it to you."
+        material_request: "Asked for what the post offers to send. I didn't reply and passed it to you."
+        material_unsure: "May have asked for what the post offers to send. I wasn't sure, so I didn't reply and passed it to you."
         private_reply_failed: "I couldn't send the message. Reply yourself, if you want."
         private_reply_unsure: "I'm not sure the message went out: Meta didn't answer. Check the inbox before you reply."
         resolved_after_private_reply: 'I sent the private message and resolved the conversation. If the person replies, the reply comes to the inbox.'

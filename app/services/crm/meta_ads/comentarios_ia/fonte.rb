@@ -159,7 +159,7 @@ class Crm::MetaAds::ComentariosIa::Fonte
       next if row.dig(:author, :is_page) || row[:text].blank?
 
       { id: row[:id], network: network, author: autor(row), text: row[:text].to_s, momento: momento(row[:created_time]),
-        inbox_id: leitura[:inbox_id], post_id: leitura[:post_id], respostas: respostas(row), espera: espera?(row),
+        from_id: row[:author_id], inbox_id: leitura[:inbox_id], post_id: leitura[:post_id], respostas: respostas(row), espera: espera?(row),
         escondida: row[:hidden] == true }
     end
   end

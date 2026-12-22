@@ -32,6 +32,27 @@ RSpec.describe Crm::MetaAds::ComentariosIa::Previa do
     expect(classificador).to have_received(:decidir!).exactly(3).times
   end
 
+  it 'passado o tempo de busca, para de ler e mostra o que achou, em vez de estourar a requisição', :aggregate_failures do
+    allow(fonte).to receive(:ler).and_return({ status: 'ready', linhas: [linha('1', 'Que lindo!'), linha('2', 'Que lindo!'),
+                                                                         linha('3', 'Me passa a receita?')] })
+    allow(previa).to receive(:agora).and_return(0, 1, 1, described_class::TEMPO_DE_BUSCA + 1)
+
+    expect(previa.call).to include(status: 'ready', nao: include(id: '1'), recebe: { sample: true }, resposta: nil)
+    expect(classificador).to have_received(:decidir!).with('Que lindo!', prazo: 8).once
+  end
+
+  it 'a leitura que não acaba a tempo não leva junto os exemplos já achados', :aggregate_failures do
+    com_resposta = linha('2', 'Me passa a receita?').merge(respostas: [{ author: 'pessoa.9', text: 'Também quero' }])
+    allow(fonte).to receive(:ler).and_return({ status: 'ready', linhas: [linha('1', 'Que lindo!'), com_resposta] })
+    allow(classificador).to receive(:decidir!) do |texto|
+      raise Crm::MetaAds::ComentariosIa::Classificador::Indisponivel, 'ai_timeout' unless texto == 'Que lindo!'
+
+      'no_reply'
+    end
+
+    expect(previa.call).to include(status: 'ready', nao: include(id: '1'), recebe: { sample: true }, resposta: nil)
+  end
+
   # #2454: no anúncio nas duas redes, cada comentário usa a leitura da foto do post da própria rede, como o motor.
   it 'cada comentário decide com a leitura da foto do post da própria rede' do
     Crm::MetaAdsPostReading.create!(account: account, network: 'instagram', post_id: '1790', description: 'Foto no Instagram')
@@ -57,7 +78,7 @@ RSpec.describe Crm::MetaAds::ComentariosIa::Previa do
 
       expect(resultado[:resposta]).to eq(author: 'pessoa.9', text: 'Me passa a receita?', network: 'instagram', kind: 'recebe',
                                          parent: { id: '1', author: 'pessoa.1', text: 'Que lindo!', network: 'instagram' })
-      expect(classificador).to have_received(:decidir!).with('Me passa a receita?', pai: 'Que lindo!')
+      expect(classificador).to have_received(:decidir!).with('Me passa a receita?', pai: 'Que lindo!', prazo: be_between(1, 10))
       # Com o id, a tela põe a resposta dentro do cartão do comentário de cima, sem repetir o de cima.
       expect(resultado[:nao]).to eq(id: '1', author: 'pessoa.1', text: 'Que lindo!', network: 'instagram')
       expect(resultado[:recebe]).to include(id: '2')
@@ -160,6 +181,23 @@ RSpec.describe Crm::MetaAds::ComentariosIa::Previa do
       end
     end
 
+    it 'a escrita que não cabe na requisição não leva junto o exemplo', :aggregate_failures do
+      stub_const("#{described_class}::TEMPO_TOTAL", 0.5)
+      stub_const("#{described_class}::ESCRITA_MINIMA", 0)
+      allow(escrita).to receive(:textos) { sleep 2 }
+
+      expect(previa.call).to include(status: 'ready', nao: include(id: '2'), recebe: include(id: '3'))
+      expect(escrita).to have_received(:textos).once
+    end
+
+    it 'sem tempo para escrever, nem pergunta ao agente', :aggregate_failures do
+      stub_const("#{described_class}::TEMPO_TOTAL", described_class::ESCRITA_MINIMA)
+      allow(escrita).to receive(:textos)
+
+      expect(previa.call[:recebe]).to eq(id: '3', author: 'pessoa.3', text: 'Me passa a receita?', network: 'instagram')
+      expect(escrita).not_to have_received(:textos)
+    end
+
     it 'o agente não saberia: o exemplo diz que fica com o dono' do
       allow(escrita).to receive(:textos).and_return(dono: 'no_knowledge')
 
@@ -195,6 +233,20 @@ RSpec.describe Crm::MetaAds::ComentariosIa::Previa do
         expect(resultado).to include(recebe: nil, nao: include(id: '2'), dono: nil)
         expect(resultado[:publico]).to eq(id: '3', author: 'pessoa.3', text: 'Vai para Marte?', network: 'instagram', answer: 'Ainda não!')
         expect(classificador).to have_received(:decidir!).exactly(3).times
+      end
+
+      # #4039: não é "não precisava de resposta" nem o assunto proibido: fica com o dono, com o motivo certo.
+      it 'só no comentário, quem pediu o que o post promete vira o exemplo `material`, sem ler comentário a mais', :aggregate_failures do
+        allow(classificador).to receive(:decidir!) do |texto|
+          { 'Cobre bagagem?' => 'material_request', 'Que lindo!' => 'no_reply' }.fetch(texto, 'public')
+        end
+        allow(escrita).to receive(:textos).and_return(publico: 'Ainda não!')
+
+        resultado = previa_com(['comment']).call
+
+        expect(resultado).to include(material: include(id: '1'), nao: include(id: '2'), publico: include(id: '3'), dono: nil)
+        expect(classificador).to have_received(:decidir!).exactly(3).times
+        expect(previa_com(%w[comment private]).call).not_to have_key(:material)
       end
 
       it 'depois de ESCRITAS_DO_PUBLICO sem o agente saber, para de tentar e vai sem exemplo' do

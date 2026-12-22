@@ -124,9 +124,12 @@ export function useCuidado(alvo) {
   // Painel na tela. Sem alvo (a flag desligada, por exemplo), nada é lido.
   let leitura = 0;
   let lido = '';
+  // A releitura ao fundo (lerSemErro) que ficou para trás não vale: outra leitura ou uma escrita veio depois dela.
+  let releitura = 0;
   const carregar = async () => {
     if (!target()) return;
     leitura += 1;
+    releitura += 1;
     const minha = leitura;
     if (chaveDo(target()) !== lido) {
       lido = chaveDo(target());
@@ -155,7 +158,10 @@ export function useCuidado(alvo) {
     falhaAoSalvar.value = null;
     try {
       const { data } = await chamada();
-      if (data && deQuem === lido) painel.value = data;
+      if (data && deQuem === lido) {
+        releitura += 1;
+        painel.value = data;
+      }
       return true;
     } catch (error) {
       falhaAoSalvar.value = falhaDaEscrita(error);
@@ -213,6 +219,16 @@ export function useCuidado(alvo) {
         mensagem,
       });
       return data;
+    } catch {
+      return null;
+    }
+  };
+
+  // #4039: o post promete mandar algo a quem comentar? true ou false; null quando não deu para perguntar. Só serve para avisar.
+  const promessa = async () => {
+    try {
+      const { data } = await ComentariosIaAPI.promessa(target());
+      return data?.promises === true;
     } catch {
       return null;
     }
@@ -288,9 +304,11 @@ export function useCuidado(alvo) {
     );
   const lerSemErro = async () => {
     const deQuem = chaveDo(target());
+    releitura += 1;
+    const minha = releitura;
     try {
       const { data } = await ComentariosIaAPI.getCuidado(target());
-      if (deQuem !== chaveDo(target())) return false;
+      if (deQuem !== chaveDo(target()) || minha !== releitura) return false;
       painel.value = data;
       return leituraCompleta(data);
     } catch {
@@ -389,8 +407,10 @@ export function useCuidado(alvo) {
     return true;
   };
 
-  // #4010: "Tentar de novo" para todos os que a rede recusou. `erro` é o código que a tela explica (falhaDoPrivado).
-  const deNovo = ref({ indo: false, erro: null });
+  // Os pedidos por todos de uma vez, que o servidor põe na mesma fila: "Tentar de novo" para quem a rede recusou (#4010) e "Mandar para as
+  // N pessoas" que pediram o material (#4039). `qual` diz de que botão é o estado; `erro`, o código que a tela explica (falhaDoPrivado).
+  const PARADO = { indo: false, erro: null, qual: null };
+  const deNovo = ref(PARADO);
   let relogioDaFila = null;
   let leiturasDaFila = 0;
   // O servidor aceitou o pedido, e a leitura seguinte falhou: a tela ainda não sabe da fila, e o botão continua girando até ler.
@@ -419,17 +439,17 @@ export function useCuidado(alvo) {
     }, espera);
   };
   watch(painel, () => {
-    if (aceitoSemLer) deNovo.value = { indo: false, erro: null };
+    if (aceitoSemLer) deNovo.value = PARADO;
     aceitoSemLer = false;
     olharAFila();
   });
-  const mandarDeNovo = async () => {
+  const pedirPorTodos = async qual => {
     if (deNovo.value.indo) return false;
     const deQuem = chaveDo(target());
-    deNovo.value = { indo: true, erro: null };
+    deNovo.value = { indo: true, erro: null, qual };
     let erroDoPedido = null;
     try {
-      await ComentariosIaAPI.mandarDeNovo(target());
+      await ComentariosIaAPI[qual](target());
     } catch (error) {
       erroDoPedido = falhaDoPrivado(error);
     }
@@ -448,9 +468,11 @@ export function useCuidado(alvo) {
     // A conexão falhou no toque e voltou na leitura: nada saiu, e a tela diz.
     if (caiu && painel.value?.status === 'ready')
       erroDoPedido = 'meta_unavailable';
-    deNovo.value = { indo: false, erro: erroDoPedido };
+    deNovo.value = { indo: false, erro: erroDoPedido, qual };
     return !erroDoPedido;
   };
+  const mandarDeNovo = () => pedirPorTodos('mandarDeNovo');
+  const mandarATodos = () => pedirPorTodos('mandarATodos');
 
   watch(target, carregar, { immediate: true, deep: true });
   // Outro alvo: o que valia para o anterior sai, e nenhuma releitura pendente cai no novo.
@@ -461,7 +483,7 @@ export function useCuidado(alvo) {
       pararDeOlharAFila();
       aceitoSemLer = false;
       privados.value = {};
-      deNovo.value = { indo: false, erro: null };
+      deNovo.value = PARADO;
     }
   );
   if (getCurrentScope())
@@ -483,6 +505,7 @@ export function useCuidado(alvo) {
     pausar,
     voltar,
     previa,
+    promessa,
     rascunho,
     foto,
     corrigirFoto,
@@ -492,6 +515,8 @@ export function useCuidado(alvo) {
     esquecerAConexao,
     deNovo,
     mandarDeNovo,
+    mandarATodos,
+    relerSemErro: lerSemErro,
   };
 }
 

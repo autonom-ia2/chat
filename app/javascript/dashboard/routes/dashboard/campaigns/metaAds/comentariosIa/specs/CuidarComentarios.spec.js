@@ -22,6 +22,9 @@ vi.mock('dashboard/api/comentariosIa', () => ({
     rascunho: vi.fn(),
     lerAntigos: vi.fn(),
     mandarPrivado: vi.fn(),
+    mandarDeNovo: vi.fn(),
+    mandarATodos: vi.fn(),
+    promessa: vi.fn(),
     getResumo: vi.fn(),
     foto: vi.fn(),
     corrigirFoto: vi.fn(),
@@ -131,6 +134,75 @@ describe('CuidarComentarios (#2212)', () => {
   });
   afterEach(() => {
     montadas.splice(0).forEach(wrapper => wrapper.unmount());
+  });
+
+  // #4039
+  it('"Mandar para as pessoas": confirma com o número lido agora, e só então manda', async () => {
+    const pediu = id => ({
+      id,
+      kind: 'material_pending',
+      network: 'instagram',
+      author: `pessoa_${id}`,
+      text: 'TIME',
+      can_send_private: true,
+      can_send_all: true,
+    });
+    const com = (...ids) => ({
+      data: painel({
+        care: 'on',
+        modes: ['comment', 'private'],
+        message: 'Oi!',
+        to_see: ids.map(pediu),
+      }),
+    });
+    ComentariosIaAPI.getCuidado
+      .mockResolvedValueOnce(com('1', '2', '3'))
+      .mockResolvedValue(com('1', '2'));
+    ComentariosIaAPI.mandarATodos.mockResolvedValue({ data: { queued: 2 } });
+    const wrapper = await montar();
+
+    await wrapper.find('[data-ia-send-all]').trigger('click');
+    await flushPromises();
+    expect(ComentariosIaAPI.mandarATodos).not.toHaveBeenCalled();
+    const confirmar = wrapper.find('[data-ia-send-all-confirm]');
+    expect(confirmar.text()).toBe('Mandar só o texto para as 2');
+
+    await confirmar.trigger('click');
+    await flushPromises();
+    expect(ComentariosIaAPI.mandarATodos).toHaveBeenCalledTimes(1);
+
+    // Falta o material: abre no passo da mensagem.
+    const colocar = wrapper.find('[data-ia-private-add-material]');
+    expect(colocar.text()).toBe('Colocar o material');
+    await colocar.trigger('click');
+    await flushPromises();
+    expect(wrapper.find('[data-ia-dono-message]').exists()).toBe(true);
+  });
+
+  it('com o material na mensagem, a confirmação só pergunta se manda', async () => {
+    const to_see = ['1', '2'].map(id => ({
+      id,
+      kind: 'material_pending',
+      network: 'instagram',
+      author: `pessoa_${id}`,
+      text: 'TIME',
+      can_send_private: true,
+      can_send_all: true,
+    }));
+    ComentariosIaAPI.getCuidado.mockResolvedValue({
+      data: painel({
+        care: 'on',
+        modes: ['comment', 'private'],
+        message: 'Pegue aqui: https://loja.com/e',
+        to_see,
+      }),
+    });
+    const wrapper = await montar();
+
+    expect(wrapper.find('[data-ia-private-add-material]').exists()).toBe(false);
+    expect(wrapper.find('[data-ia-send-all-confirm]').text()).toBe(
+      'Mandar para as 2'
+    );
   });
 
   it('desligado: os passos do dono; ligar grava com status on e a frase primeiro', async () => {
@@ -369,7 +441,7 @@ describe('CuidarComentarios (#2212)', () => {
       );
       // Sem a barrinha de arrastar do celular.
       expect(previa.find('.h-1.w-10').exists()).toBe(false);
-      expect(previa.text()).toContain('Depois de mandado, não dá para apagar.');
+      expect(previa.text()).toContain('Depois de mandar, não dá para apagar.');
       expect(wrapper.find('[data-ia-private-confirm]').text()).toBe('Mandar');
       expect(wrapper.find('[data-ia-private-back]').text()).toBe('Voltar');
 
@@ -1711,6 +1783,66 @@ describe('CuidarComentarios (#2212)', () => {
       );
     });
   });
+
+  // #4039: ligar o privado a partir de quem pediu o material não manda nada a quem já pediu: a tela diz, sem prazo para ler.
+  it.each([
+    ['on', '1 pessoa ainda não recebeu o material'],
+    ['paused', 'Voltar a cuidar'],
+  ])(
+    'ligado o privado com o cuidado em %s, a tela mostra: %s',
+    async (care, texto) => {
+      const pediu = {
+        id: '1',
+        kind: 'material',
+        network: 'instagram',
+        author: 'ana',
+        text: 'TIME',
+        can_send_private: false,
+        can_turn_on_private: true,
+      };
+      const so = { message: 'Oi!', para_quem: 'Todos', modes: ['comment'] };
+      ComentariosIaAPI.getCuidado.mockResolvedValue({
+        data: painel({ ...so, care, to_see: [pediu] }),
+      });
+      ComentariosIaAPI.previa.mockResolvedValue({ data: null });
+      ComentariosIaAPI.saveCuidado.mockResolvedValue({
+        data: painel({
+          ...so,
+          care,
+          modes: ['comment', 'private'],
+          to_see: [
+            {
+              ...pediu,
+              kind: care === 'on' ? 'material_pending' : 'material_paused',
+              can_send_private: care === 'on',
+              can_turn_on_private: false,
+            },
+          ],
+        }),
+      });
+      const wrapper = await montar();
+      await wrapper.find('[data-ia-turn-on-private]').trigger('click');
+      await wrapper.find('[data-ia-dono-next]').trigger('click');
+      await wrapper.find('[data-ia-dono-next]').trigger('click');
+      await flushPromises();
+      await wrapper
+        .find(
+          care === 'on'
+            ? '[data-ia-dono-start]'
+            : '[data-ia-dono-guardar-pausado]'
+        )
+        .trigger('click');
+      await flushPromises();
+
+      expect(ComentariosIaAPI.saveCuidado.mock.lastCall[1].quem.modes).toEqual([
+        'comment',
+        'private',
+      ]);
+      expect(wrapper.find('[data-ia-to-see="waiting"]').text()).toContain(
+        texto
+      );
+    }
+  );
 
   // #3306: o post ligado que só manda para quem segue.
   describe('ligado só para quem segue', () => {

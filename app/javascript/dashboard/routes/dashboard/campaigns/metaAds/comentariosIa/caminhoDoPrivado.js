@@ -43,6 +43,11 @@ export const temLinkNoTexto = texto =>
     .flatMap(linha => linha.split(' '))
     .some(pedaco => COMECOS_DE_LINK.some(comeco => pedaco.startsWith(comeco)));
 
+// A mensagem do Painel vai só com o texto: sem arquivo, sem botão e sem link escrito nela. No "só para quem me segue", é a que vem depois do
+// convite.
+export const vaiSemMaterial = painel =>
+  !painel.file && !painel.button && !temLinkNoTexto(painel.message || '');
+
 // O arquivo do dono pode ser de qualquer tipo. Foto, vídeo e áudio a Meta mostra dentro da conversa, até um
 // tamanho; PDF, os outros (Word, Excel, zip) e os maiores a pessoa abre por um botão (#3480: o anexo de PDF abre atrás
 // do aviso "link fora do Facebook"). O primeiro privado de um comentário é

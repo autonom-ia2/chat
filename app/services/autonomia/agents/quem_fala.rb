@@ -29,6 +29,17 @@ class Autonomia::Agents::QuemFala
     new(contact, inbox: inbox)
   end
 
+  # Os ids dos comentários de quem é próximo, numa consulta só: a mesma régua de `no_comentario` e `proxima?`, para a lista da tela.
+  # linhas: as da ComentariosIa::Fonte.
+  def self.comentarios_de_proximas(account, linhas)
+    return Set.new unless Crm::Relacao.proxima_ligada?(account)
+
+    proximas = ContactInbox.joins(:contact).merge(account.contacts.relacao_proxima)
+                           .where(inbox_id: linhas.pluck(:inbox_id).uniq, source_id: linhas.pluck(:from_id).compact.map(&:to_s).uniq)
+                           .pluck(:inbox_id, :source_id).to_set
+    linhas.select { |linha| proximas.include?([linha[:inbox_id], linha[:from_id].to_s]) }.to_set { |linha| linha[:id].to_s }
+  end
+
   def initialize(contact, inbox:, agent: nil)
     @contact = contact
     @inbox = inbox

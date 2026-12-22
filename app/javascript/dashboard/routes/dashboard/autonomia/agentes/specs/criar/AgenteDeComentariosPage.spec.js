@@ -154,6 +154,25 @@ describe('AgenteDeComentariosPage (#3306)', () => {
     wrapper.unmount();
   });
 
+  // #4039: não falta resposta ao agente; o que o post promete não sai pelo comentário.
+  it('quem pediu o que o post promete fica com o dono, sem o "Me contar a resposta"', async () => {
+    api.ensaiarAgente.mockResolvedValue({
+      data: {
+        ...ENSAIO,
+        exemplos: [
+          { author: 'lu', text: 'TIME', answer: null, material: true },
+        ],
+      },
+    });
+    const wrapper = await montar();
+    await enviar(wrapper);
+
+    const [exemplo] = wrapper.findAll('[data-exemplo]');
+    expect(exemplo.text()).toContain('VER.FICA_MATERIAL');
+    expect(exemplo.find('[data-contar]').exists()).toBe(false);
+    wrapper.unmount();
+  });
+
   it('o que falta saber volta ao primeiro passo com a pergunta', async () => {
     const wrapper = await montar();
     await enviar(wrapper);

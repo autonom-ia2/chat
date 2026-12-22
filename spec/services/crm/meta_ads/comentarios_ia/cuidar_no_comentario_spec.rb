@@ -72,6 +72,19 @@ RSpec.describe Crm::MetaAds::ComentariosIa::Cuidar do
     expect(acoes).to eq(%w[ai_seen kept_for_owner])
   end
 
+  it 'pediu o material, que o comentário não entrega: fica com o dono, sem resposta e sem conversa urgente (#4039)', :aggregate_failures do
+    allow(escrita).to receive(:textos)
+    decide('material_request')
+
+    expect { cuidar }.not_to change(Conversation, :count)
+
+    expect(escrita).not_to have_received(:textos)
+    expect(rede).not_to have_received(:responder)
+    expect(rede).not_to have_received(:privado)
+    expect(acoes).to eq(%w[ai_seen kept_for_owner])
+    expect(Crm::MetaAdsCommentAction.find_by(action: 'ai_seen').ai_decision).to eq('material_request')
+  end
+
   it 'sem saber quem comentou, não responde: pode ser a própria conta', :aggregate_failures do
     allow(escrita).to receive(:textos)
 

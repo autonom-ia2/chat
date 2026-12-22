@@ -36,3 +36,7 @@ export const resultadoDoPost = (t, { network, modes, results }, format) => {
     .filter(Boolean)
     .join(' · ');
 };
+
+// #4039: com o privado ligado, quem pediu o material do post e ainda não recebeu: pediu quando ele estava desligado, ou esperava a vez
+// quando foi desligado.
+export const ESPERAM_O_MATERIAL = ['material_pending', 'queue_off'];

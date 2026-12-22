@@ -18,6 +18,8 @@ vi.mock('dashboard/api/comentariosIa', () => ({
     lerAntigos: vi.fn(),
     mandarPrivado: vi.fn(),
     mandarDeNovo: vi.fn(),
+    mandarATodos: vi.fn(),
+    promessa: vi.fn(),
     getResumo: vi.fn(),
     foto: vi.fn(),
     corrigirFoto: vi.fn(),
@@ -833,12 +835,12 @@ describe('useCuidado: "Tentar de novo" para todos (#4010)', () => {
     await flushPromises();
 
     expect(await cuidado.mandarDeNovo()).toBe(true);
-    expect(cuidado.deNovo.value).toEqual({ indo: true, erro: null });
+    expect(cuidado.deNovo.value).toMatchObject({ indo: true, erro: null });
 
     await vi.advanceTimersByTimeAsync(ESPERA_DA_FILA.cada);
     expect(cuidado.deNovo.value.indo).toBe(true);
     await vi.advanceTimersByTimeAsync(ESPERA_DA_FILA.cada);
-    expect(cuidado.deNovo.value).toEqual({ indo: false, erro: null });
+    expect(cuidado.deNovo.value).toMatchObject({ indo: false, erro: null });
     expect(cuidado.painel.value.queue.retried).toBe(2);
 
     await vi.advanceTimersByTimeAsync(ESPERA_DA_FILA.devagar * 3);
@@ -920,7 +922,74 @@ describe('useCuidado: "Tentar de novo" para todos (#4010)', () => {
     await flushPromises();
 
     expect(await cuidado.mandarDeNovo()).toBe(false);
-    expect(cuidado.deNovo.value).toEqual({ indo: false, erro: 'not_on' });
+    expect(cuidado.deNovo.value).toEqual({
+      indo: false,
+      erro: 'not_on',
+      qual: 'mandarDeNovo',
+    });
+  });
+
+  // #4039: o mesmo caminho para quem pediu o material.
+  it('"Mandar para as pessoas": um pedido por vez, e o erro diz de que botão é', async () => {
+    ComentariosIaAPI.getCuidado.mockImplementation(async () => ({
+      data: painel(fila()),
+    }));
+    const [pedido, responder] = pendente();
+    ComentariosIaAPI.mandarATodos.mockReturnValueOnce(pedido);
+    const cuidado = abrir();
+    await flushPromises();
+
+    const primeiro = cuidado.mandarATodos();
+    expect(await cuidado.mandarATodos()).toBe(false);
+    responder({ data: { queued: 2 } });
+    expect(await primeiro).toBe(true);
+    expect(ComentariosIaAPI.mandarATodos).toHaveBeenCalledTimes(1);
+    expect(ComentariosIaAPI.mandarATodos).toHaveBeenCalledWith(alvo);
+
+    ComentariosIaAPI.mandarATodos.mockRejectedValue(new Error('rede'));
+    await cuidado.mandarATodos();
+    expect(cuidado.deNovo.value).toEqual({
+      indo: false,
+      erro: 'rede',
+      qual: 'mandarATodos',
+    });
+  });
+
+  it('a releitura que ficou para trás não apaga a fila que a mais nova mostrou', async () => {
+    ComentariosIaAPI.getCuidado.mockResolvedValueOnce({
+      data: painel(fila()),
+    });
+    ComentariosIaAPI.mandarATodos.mockResolvedValue({ data: { queued: 2 } });
+    const cuidado = abrir();
+    await flushPromises();
+
+    // A leitura pedida ao abrir a confirmação demora na Meta; a de depois do pedido chega antes.
+    const [velha, responder] = pendente();
+    ComentariosIaAPI.getCuidado.mockReturnValueOnce(velha);
+    const aoAbrir = cuidado.relerSemErro();
+    ComentariosIaAPI.getCuidado.mockResolvedValueOnce({
+      data: painel(fila({ retrying: ['1', '2'] })),
+    });
+    await cuidado.mandarATodos();
+    responder({ data: painel(fila()) });
+
+    expect(await aoAbrir).toBe(false);
+    expect(cuidado.painel.value.queue.retrying).toEqual(['1', '2']);
+  });
+
+  it('o post promete? só o sim avisa, e a falha não é um não', async () => {
+    ComentariosIaAPI.getCuidado.mockResolvedValue({ data: painel() });
+    const cuidado = abrir();
+    ComentariosIaAPI.promessa.mockResolvedValueOnce({
+      data: { promises: true },
+    });
+    expect(await cuidado.promessa()).toBe(true);
+    ComentariosIaAPI.promessa.mockResolvedValueOnce({
+      data: { promises: false },
+    });
+    expect(await cuidado.promessa()).toBe(false);
+    ComentariosIaAPI.promessa.mockRejectedValueOnce(new Error('rede'));
+    expect(await cuidado.promessa()).toBeNull();
   });
 
   it('"Chamar no privado" que bateu no limite: não diz que chegou', async () => {

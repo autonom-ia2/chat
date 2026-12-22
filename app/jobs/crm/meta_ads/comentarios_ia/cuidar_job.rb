@@ -28,6 +28,7 @@ class Crm::MetaAds::ComentariosIa::CuidarJob < ApplicationJob
   end
 
   def perform(dados)
-    Crm::MetaAds::ComentariosIa::Cuidar.new(Crm::MetaAds::ComentariosIa::Comentario.new(**dados.symbolize_keys)).call
+    Crm::MetaAds::ComentariosIa::Cuidar.new(Crm::MetaAds::ComentariosIa::Comentario.new(**dados.symbolize_keys))
+                                       .call(ultima_tentativa: executions >= TENTATIVAS)
   end
 end

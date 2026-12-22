@@ -187,6 +187,12 @@ export const comentarioParaTela = comentario => ({
     : null,
 });
 
+// Só há um privado que a Meta não confirmou: a pessoa ainda precisa conferir se chegou.
+export const faltaConfirmar = comentario =>
+  comentario?.estado === 'privado' &&
+  !comentario.privado.confirmado &&
+  !comentario.respostas.some(({ daConta }) => daConta);
+
 // #2454: as abas da lista do post. Sem o fio (flag desligada), contam só os comentários de primeiro nível, como antes.
 // Com ele, contam também as respostas de cliente (as da conta não contam), como o Resumo.
 const respostasDeCliente = comentario =>

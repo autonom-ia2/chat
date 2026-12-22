@@ -49,7 +49,10 @@ const route = reactive({
   query: { perfil: 'instagram-1', dias: '30' },
   params: { accountId: 1, postId: '17900000000000001' },
 });
-vi.mock('vue-router', () => ({ useRoute: () => route }));
+vi.mock('vue-router', () => ({
+  useRoute: () => route,
+  useRouter: () => ({ push: vi.fn() }),
+}));
 
 // #2520: o cuidado segue a régua do motor: a flag dele e a dos comentários da rede do perfil.
 const TODAS = [

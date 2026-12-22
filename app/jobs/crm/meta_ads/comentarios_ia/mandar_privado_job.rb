@@ -13,7 +13,7 @@ class Crm::MetaAds::ComentariosIa::MandarPrivadoJob < ApplicationJob
 
   retry_on Crm::MetaAds::ComentariosIa::Rede::Indisponivel, wait: 30.seconds, attempts: TENTATIVAS do |job, erro|
     comentario = Crm::MetaAds::ComentariosIa::Comentario.new(**job.arguments.first.symbolize_keys)
-    Crm::MetaAds::ComentariosIa::Registro.tentou_pelo_dono!(comentario)
+    Crm::MetaAds::ComentariosIa::Registro.tentou_pelo_dono!(comentario, enviou: false)
     soltar_a_trava(comentario)
     Rails.logger.warn("[comentarios_ia] #{erro.class.name} em #{TENTATIVAS} tentativas, privado do dono não saiu: " \
                       "account=#{comentario.account_id} network=#{comentario.network} comment=#{comentario.comment_id}")

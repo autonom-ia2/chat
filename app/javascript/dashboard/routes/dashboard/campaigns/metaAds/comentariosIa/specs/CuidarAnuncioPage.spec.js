@@ -92,11 +92,20 @@ describe('CuidarAnuncioPage', () => {
       params: { accountId: '9' },
     });
 
-    tela.vm.$emit('reply');
+    tela.vm.$emit('reply', {
+      id: 'c1',
+      network: 'facebook',
+      responder: false,
+    });
     expect(push).toHaveBeenLastCalledWith({
       name: 'campaigns_meta_ads_index',
       params: { accountId: '9' },
-      query: { aba: 'resultado', anuncio: '120' },
+      query: {
+        aba: 'resultado',
+        anuncio: '120',
+        comentario: 'c1',
+        rede: 'facebook',
+      },
     });
   });
 });

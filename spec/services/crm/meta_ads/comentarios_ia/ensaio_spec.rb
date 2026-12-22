@@ -64,6 +64,15 @@ RSpec.describe Crm::MetaAds::ComentariosIa::Ensaio do
     expect(ensaio.call[:exemplos]).to eq([{ author: 'pessoa.0', text: 'E em Marte?', network: 'instagram', answer: nil }])
   end
 
+  # #4039
+  it 'quem pediu o que o post promete aparece como do dono, com esse motivo, sem a IA escrever' do
+    allow(classificador).to receive(:decidir!).and_return('material_request')
+    com('Quero o guia')
+
+    expect(ensaio.call[:exemplos]).to eq([{ author: 'pessoa.0', text: 'Quero o guia', network: 'instagram', answer: nil, material: true }])
+    expect(escrita).not_to have_received(:textos)
+  end
+
   it 'post sem pergunta: as perguntas da tela, ditas como exemplo' do
     com('Que lindo!')
 

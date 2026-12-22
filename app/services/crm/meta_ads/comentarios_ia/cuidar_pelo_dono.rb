@@ -37,6 +37,8 @@ class Crm::MetaAds::ComentariosIa::CuidarPeloDono < Crm::MetaAds::ComentariosIa:
   private
 
   def tentar
+    # Antes do envio: ele troca o motivo gravado.
+    @ja_enviou = Crm::MetaAds::ComentariosIa::MarcaDoPedido.recusado?(registrado)
     recusa = recusa_do_dono
     return recusado(recusa) if recusa
 
@@ -65,7 +67,7 @@ class Crm::MetaAds::ComentariosIa::CuidarPeloDono < Crm::MetaAds::ComentariosIa:
 
   # A marca que falha não troca o erro de quem chamou, nem faz o pedido parecer falho depois de ter saído.
   def marcar_a_tentativa
-    @registro.tentou_pelo_dono!(registrado)
+    @registro.tentou_pelo_dono!(registrado, enviou: @enviou || false, ja_enviou: @ja_enviou || false)
   rescue StandardError => e
     ChatwootExceptionTracker.new(e, account: inbox&.account).capture_exception
   end
@@ -121,14 +123,15 @@ class Crm::MetaAds::ComentariosIa::CuidarPeloDono < Crm::MetaAds::ComentariosIa:
     return trocar_o_motivo { para_voce('private_reply_unsure') } if envio.talvez_entregue
     return limite_da_meta(envio, 'private') if Crm::MetaAds::ComentariosIa::LimiteDaMeta.do_envio?(envio)
 
+    @enviou = true
     soltar_minha_pessoa
     trocar_o_motivo { para_voce('private_reply_failed', recusa: { codigo: envio.codigo, subcodigo: envio.subcodigo }) }
   end
 
   # O limite de mensagens por hora da Meta (#4010): o pedido do dono fica na fila da caixa e sai na vez dele. O motivo de antes só sai
-  # na vez, com a conversa que ele abriu.
+  # na vez, com a conversa que ele abriu. O botão do cartão serve a quem nunca recebeu e a quem foi recusado: a tela não diz "de novo".
   def esperar(decisao, limite: false)
-    Crm::MetaAds::ComentariosIa::EsperaDoLimite.entrar!(@comentario, care: care, decisao: decisao, de_novo: true, limite: limite)
+    Crm::MetaAds::ComentariosIa::EsperaDoLimite.entrar!(@comentario, care: care, decisao: decisao, de_novo: true, limite: limite, primeira: true)
   end
 
   # O comentário continua como estava: a leitura que este pedido reservou não fica sem decisão, e o motivo de antes (o dono já o

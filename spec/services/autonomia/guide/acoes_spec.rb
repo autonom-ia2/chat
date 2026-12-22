@@ -62,9 +62,10 @@ RSpec.describe Autonomia::Guide::Acoes do
     end
 
     # #4010: o "Tentar de novo" dos comentários manda o privado a todas as pessoas recusadas do post, e mensagem mandada não volta.
-    it 'mandar de novo a todos os recusados de um post ou anúncio pede confirmação' do
-      ['POST seus_posts/posts/:post_id/cuidado/mandar_de_novo', 'POST crm/meta_ads_connection/ads/:ad_id/cuidado/mandar_de_novo'].each do |acao|
-        expect(para(admin).desfazivel?(acao)).to be(false)
+    it 'mandar a todos os recusados, ou a todos os que pediram o material (#4039), pede confirmação' do
+      %w[mandar_de_novo mandar_a_quem_pediu].each do |acao|
+        expect(para(admin).desfazivel?("POST seus_posts/posts/:post_id/cuidado/#{acao}")).to be(false)
+        expect(para(admin).desfazivel?("POST crm/meta_ads_connection/ads/:ad_id/cuidado/#{acao}")).to be(false)
       end
     end
 
