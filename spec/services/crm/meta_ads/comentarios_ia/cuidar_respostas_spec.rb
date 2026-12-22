@@ -194,7 +194,7 @@ RSpec.describe Crm::MetaAds::ComentariosIa::Cuidar do
     it 'limite de chamadas da Meta não é recusa: a pessoa entra na fila, sem soltar a reserva nem decidir pelo dono' do
       espera = Crm::MetaAds::ComentariosIa::EsperaDoLimite
       allow(espera).to receive_messages(entrar!: nil)
-      decide('private')
+      decide('private', pedido: 'material_request')
       envios = [4, 17, 32, 613, 80_001, 80_002, 80_006].map { |codigo| recusa(codigo) }
       envios << Crm::MetaAds::ComentariosIa::Rede::Envio.new(ok: false, erro: 'meta_refused', http: 429)
 
@@ -205,7 +205,8 @@ RSpec.describe Crm::MetaAds::ComentariosIa::Cuidar do
       end
 
       expect(espera).to have_received(:entrar!).with(an_object_having_attributes(comment_id: 'c-2', parent_id: 'c-1'),
-                                                     care: care, decisao: 'private', limite: true).exactly(envios.size).times
+                                                     care: care, decisao: 'private', pedido: 'material_request', limite: true)
+                                               .exactly(envios.size).times
       expect(registro).not_to have_received(:soltar!)
       expect(registro).not_to have_received(:soltar_pessoa!)
       expect(registro).not_to have_received(:gravar!)

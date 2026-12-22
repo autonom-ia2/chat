@@ -251,7 +251,7 @@ dela, entra uma pergunta fechada, só para esse caso: **esta pessoa aceitou o co
 - **Sem certeza:** fica com o dono. **A IA não respondeu:** o job tenta de novo e, esgotado, fica com o dono.
 - **Numa resposta dentro de um comentário,** o "Esperando você" não mostra o pedido. Por isso, sempre que ele fica com o dono, a conversa abre, sem
   urgência: na dúvida da primeira leitura ou da segunda, com a segunda sem resposta em todas as tentativas e quando o privado não pôde sair.
-  Fora: a resposta que já esperava a vez no limite por hora da Meta e, na vez, não pôde sair.
+  O mesmo para a resposta que esperava a vez no limite por hora da Meta e saiu da fila sem receber: privado recusado, desligado pelo dono ou 7 dias.
 - **Na tela,** a prévia para de ler comentários depois de 6 s, e a leitura que já começou tem de acabar até os 13 s, porque roda na requisição, de
   15 s. A que não acaba não leva junto os exemplos já achados. A escrita da resposta acaba até os 14 s e não começa com menos de 3 s.
 - **Custo:** nesta última rodada, 153 dos 552 comentários em post com convite teriam uma segunda pergunta.

@@ -8,6 +8,7 @@
 # - o privado já saiu, numa vez anterior (o processo morreu no meio) ou à mão, pela equipe: nunca manda outro. Sem confirmação, o
 #   dono confere;
 # - passaram os 7 dias: a Meta não aceita mais, e o dono vê o porquê (`private_reply_expired`);
+# - quem pediu o material numa resposta (#4039) e saiu da fila sem receber não aparece no "Esperando você": a conversa dela abre;
 # - cuidado pausado ou chave desligada: espera o cuidado voltar. Meta ou IA fora do ar: a fila chama de novo daqui a pouco.
 class Crm::MetaAds::ComentariosIa::CuidarDaEspera < Crm::MetaAds::ComentariosIa::Cuidar
   include Crm::MetaAds::ComentariosIa::PedidoDoDono
@@ -22,6 +23,7 @@ class Crm::MetaAds::ComentariosIa::CuidarDaEspera < Crm::MetaAds::ComentariosIa:
   def initialize(lugar, **)
     super(lugar.comentario, **)
     @lugar = lugar
+    @pedido = lugar.pedido
   end
 
   # :saiu (deixa a fila), :mandou (deixa a fila, e a Meta aceitou), :limite (continua, e a fila para), :parado ou :depois.
@@ -129,12 +131,15 @@ class Crm::MetaAds::ComentariosIa::CuidarDaEspera < Crm::MetaAds::ComentariosIa:
   # O dono desligou o privado enquanto a pessoa esperava: ela volta para ele, com esse motivo. A rede que deixou de liberar o privado não é
   # escolha dele: fica o motivo de sempre.
   def sem_o_privado
-    @registro.gravar!(registrado, FICA_COM_O_DONO, motivo: (Crm::MetaAds::ComentariosIa::Registro::DESLIGADO_NA_FILA unless care.no_privado?))
+    @registro.gravar!(registrado, FICA_COM_O_DONO, motivo: (Crm::MetaAds::ComentariosIa::Registro::DESLIGADO_NA_FILA unless care.no_privado?),
+                                                   conversation: (conversa_do_pedido if pedido_numa_resposta?))
     sem_mandar
   end
 
+  # Sem conseguir ler o que a pessoa escreveu (apagado, login vencido), fica só o motivo.
   def venceu
-    @registro.gravar!(registrado, Crm::MetaAds::ComentariosIa::Registro::VENCEU_NA_FILA)
+    @registro.gravar!(registrado, Crm::MetaAds::ComentariosIa::Registro::VENCEU_NA_FILA,
+                      conversation: (conversa_do_pedido if pedido_numa_resposta? && leu_o_comentario?))
     sem_mandar
   end
 

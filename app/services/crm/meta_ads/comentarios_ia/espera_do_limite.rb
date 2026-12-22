@@ -42,16 +42,17 @@ module Crm::MetaAds::ComentariosIa::EsperaDoLimite # rubocop:disable Metrics/Mod
   # O que a tela recebe quando não há cuidado.
   NINGUEM = { waiting: 0, retrying: [], hours: 0, retried: 0, asked: [], total_unknown: false, first_send: false }.freeze
 
-  # Um lugar na fila. `de_novo`: foi o dono que pediu ("Tentar de novo", "Chamar no privado").
-  Lugar = Struct.new(:comentario, :care_id, :decisao, :de_novo, keyword_init: true) do
+  # Um lugar na fila. `de_novo`: foi o dono que pediu ("Tentar de novo", "Chamar no privado"). `pedido` (#4039): o material que a pessoa
+  # pediu, como o Cuidar o leu; na vez, é o que abre a conversa de quem pediu numa resposta e não recebeu.
+  Lugar = Struct.new(:comentario, :care_id, :decisao, :de_novo, :pedido, keyword_init: true) do
     def self.ler(texto)
       dados = JSON.parse(texto)
       new(comentario: Crm::MetaAds::ComentariosIa::Comentario.new(**dados['comentario'].symbolize_keys), care_id: dados['care_id'],
-          decisao: dados['decisao'], de_novo: dados['de_novo'])
+          decisao: dados['decisao'], de_novo: dados['de_novo'], pedido: dados['pedido'])
     end
 
     def texto
-      { comentario: comentario.para_o_job, care_id: care_id, decisao: decisao, de_novo: de_novo }.to_json
+      { comentario: comentario.para_o_job, care_id: care_id, decisao: decisao, de_novo: de_novo, pedido: pedido }.to_json
     end
 
     def id
@@ -73,8 +74,10 @@ module Crm::MetaAds::ComentariosIa::EsperaDoLimite # rubocop:disable Metrics/Mod
   # chamou, que soltaria a leitura e decidiria de novo. RefazerAFila a põe no lugar. Entrar de novo não muda nada: a ordem é a do
   # comentário. `limite`: a Meta acabou de recusar o primeiro por limite, e a caixa dele para.
   # `primeira`: há nesta leva quem pode nunca ter recebido uma tentativa (#4039), e a tela não diz "de novo".
-  def entrar_todos!(comentarios, care:, decisao:, de_novo: false, limite: false, primeira: false) # rubocop:disable Metrics/ParameterLists
-    lugares = comentarios.map { |comentario| Lugar.new(comentario: comentario, care_id: care.id, decisao: decisao, de_novo: de_novo) }
+  def entrar_todos!(comentarios, care:, decisao:, de_novo: false, pedido: nil, limite: false, primeira: false) # rubocop:disable Metrics/ParameterLists
+    lugares = comentarios.map do |comentario|
+      Lugar.new(comentario: comentario, care_id: care.id, decisao: decisao, de_novo: de_novo, pedido: pedido)
+    end
     no_banco!(care, lugares)
     begin
       fechar!(comentarios.first.inbox_id) if limite

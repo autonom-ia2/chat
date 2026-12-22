@@ -376,7 +376,7 @@ class Crm::MetaAds::ComentariosIa::Cuidar # rubocop:disable Metrics/ClassLength 
   end
 
   def esperar(decisao, limite: false)
-    Crm::MetaAds::ComentariosIa::EsperaDoLimite.entrar!(@comentario, care: care, decisao: decisao, limite: limite)
+    Crm::MetaAds::ComentariosIa::EsperaDoLimite.entrar!(@comentario, care: care, decisao: decisao, pedido: @pedido, limite: limite)
   end
 
   # #2454: a Meta recusou o privado na resposta (2º nível), com código. É final: não volta para a fila. A pessoa recebe

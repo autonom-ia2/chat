@@ -700,6 +700,80 @@ RSpec.describe Crm::MetaAds::ComentariosIa::EsperaDoLimite do
     expect(Crm::MetaAdsCommentPerson.count).to eq(0)
   end
 
+  # O "Esperando você" só mostra o primeiro nível: sem a conversa, ninguém saberia do pedido.
+  describe 'pediu o material numa resposta, esperou a vez e não recebeu (#4039)' do
+    let(:avaliacao) do
+      Crm::MetaAds::ComentariosIa::Classificador::Avaliacao.new(chave: 'private', escolha: 'private', certeza: 0.9, pedido: 'material_request')
+    end
+    let(:conversa) { class_double(Crm::MetaAds::ComentariosIa::Conversa, para_voce!: conversation, anotar!: conversation) }
+    let(:recusa) { Crm::MetaAds::ComentariosIa::Rede::Envio.new(ok: false, erro: 'meta_refused', codigo: 100, subcodigo: 33, http: 400) }
+
+    def responde(comment_id, parent_id: 'c-0', quando: 1.minute.ago)
+      item = comentario(comment_id, quando: quando).tap { |resposta| resposta.parent_id = parent_id }
+      Crm::MetaAds::ComentariosIa::Cuidar.new(item, classificador: classificador).call
+    end
+
+    def abriu_a_conversa(comment_id, acao)
+      expect(conversa).to have_received(:para_voce!)
+        .with(an_object_having_attributes(comment_id: comment_id, text: 'Quero!'), care, 'material_request').once
+      expect(Crm::MetaAdsCommentAction.find_by!(comment_id: comment_id, action: acao).conversation_id).to eq(conversation.id)
+    end
+
+    before do
+      # A conversa nasce aqui, fora do `perform_enqueued_jobs`, como em `meta_volta`.
+      dublada = conversa
+      allow(Crm::MetaAds::ComentariosIa::CuidarDaEspera).to receive(:new).and_wrap_original do |original, lugar|
+        original.call(lugar, conversa: dublada)
+      end
+    end
+
+    it 'a Meta recusa na vez: a conversa abre, mesmo com a fila refeita do banco', :aggregate_failures do
+      responde('r-1')
+      limpar_a_fila
+      resposta_da_meta['r-1'] = recusa
+
+      varrer
+      varrer
+
+      abriu_a_conversa('r-1', 'kept_for_owner')
+      expect(acoes('r-1')).not_to include('private_reply_waiting')
+    end
+
+    it 'o dono desligou o privado: a conversa abre, com o motivo de sempre gravado', :aggregate_failures do
+      responde('r-1')
+      care.update!(modes: [Crm::MetaAdsCommentCare::NO_COMENTARIO])
+      meta_volta
+
+      varrer
+
+      abriu_a_conversa('r-1', 'kept_for_owner')
+      ficou = Crm::MetaAdsCommentAction.find_by!(comment_id: 'r-1', action: 'kept_for_owner')
+      expect(ficou.ai_reason).to eq(Crm::MetaAds::ComentariosIa::Registro::DESLIGADO_NA_FILA)
+    end
+
+    it 'passaram os 7 dias: a conversa abre', :aggregate_failures do
+      responde('r-1', quando: 6.days.ago)
+      mandados.clear
+
+      travel_to(2.days.from_now) { varrer }
+
+      expect(mandados).to be_empty
+      abriu_a_conversa('r-1', 'private_reply_expired')
+    end
+
+    it 'no comentário de primeiro nível, que a lista mostra, e em quem recebe, nenhuma conversa a mais', :aggregate_failures do
+      responde('c-1', parent_id: nil)
+      responde('r-1', quando: 2.minutes.ago)
+      meta_volta
+      resposta_da_meta['c-1'] = recusa
+
+      varrer
+
+      expect(mandados.last(2)).to match_array(%w[c-1 r-1])
+      expect(conversa).not_to have_received(:para_voce!).with(anything, anything, 'material_request')
+    end
+  end
+
   it 'a equipe já respondeu enquanto a pessoa esperava: sai da fila sem mandar' do
     comenta('c-1')
     Crm::MetaAdsCommentAction.record!(account: account, network: 'instagram', comment_id: 'c-1', action: 'reply', actor: 'user',
