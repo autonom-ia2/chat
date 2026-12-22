@@ -15,7 +15,8 @@ vi.mock('dashboard/components-next/dialog/Dialog.vue', () => ({
     setup(_, { expose }) {
       expose({ open: () => {}, close: () => {} });
     },
-    template: '<div data-janela><slot /><slot name="footer" /></div>',
+    template:
+      '<dialog data-janela open><slot /><slot name="footer" /></dialog>',
   },
 }));
 vi.mock('next/avatar/Avatar.vue', () => ({
@@ -26,9 +27,12 @@ const { default: PassarParaButton } = await import('../PassarParaButton.vue');
 
 const defaultPlugins = config.global.plugins;
 beforeAll(() => {
+  // O jsdom não tem scrollBy.
+  Element.prototype.scrollBy = vi.fn();
   config.global.plugins = [];
 });
 afterAll(() => {
+  delete Element.prototype.scrollBy;
   config.global.plugins = defaultPlugins;
 });
 
@@ -296,33 +300,87 @@ describe('PassarParaButton', () => {
     expect(rodape.classes()).toEqual(
       expect.arrayContaining(['sticky', 'bottom-0'])
     );
-    expect(rodape.find('[data-confirmar]').exists()).toBe(true);
+    // Sem escolha não há botão apagado: a instrução está no topo da janela.
+    expect(rodape.find('[data-confirmar]').exists()).toBe(false);
 
     // Act
     await wrapper.find('[data-opcao-ia] input').setValue(true);
-    expect(rodape.find('[data-confirmacao]').exists()).toBe(true);
+    expect(rodape.find('[role="status"] [data-confirmacao]').exists()).toBe(
+      true
+    );
+    expect(rodape.find('[data-confirmar]').exists()).toBe(true);
     await wrapper.find('[data-confirmar]').trigger('click');
     await flushPromises();
 
     // Assert
     expect(rodape.find('[data-recusa]').exists()).toBe(true);
-  });
 
-  it('quem foi escolhido é trazido para fora de trás do rodapé', async () => {
-    // Arrange
-    const wrapper = montar();
-    await wrapper.find('[data-passar-para]').trigger('click');
-    await flushPromises();
-    const opcao = wrapper.find('[data-opcao-ia]');
-    opcao.element.scrollIntoView = vi.fn();
-
-    // Act
-    await opcao.find('input').setValue(true);
+    // Act: escolher outro tira a recusa de antes
+    await wrapper
+      .find('[data-opcao-pessoa] input:not(:disabled)')
+      .setValue(true);
     await flushPromises();
 
     // Assert
-    expect(opcao.element.scrollIntoView).toHaveBeenCalledWith({
-      block: 'nearest',
+    expect(rodape.find('[data-recusa]').exists()).toBe(false);
+  });
+
+  describe('a lista atrás do rodapé', () => {
+    const medir = (elemento, top, bottom) => {
+      elemento.getBoundingClientRect = () => ({ top, bottom });
+    };
+    // O rodapé começa em 200: a primeira pessoa está à vista, a segunda e a Lia estão atrás dele.
+    const abrirNaTelaBaixa = async () => {
+      const wrapper = montar({ assignee: null });
+      await wrapper.find('[data-passar-para]').trigger('click');
+      await flushPromises();
+      const janela = wrapper.find('dialog').element;
+      janela.scrollBy = vi.fn();
+      medir(janela, 0, 300);
+      medir(wrapper.find('[data-rodape]').element, 200, 300);
+      const [ana, bruno] = wrapper.findAll('[data-opcao-pessoa]');
+      const lia = wrapper.find('[data-opcao-ia]');
+      medir(ana.element, 100, 150);
+      medir(bruno.element, 180, 230);
+      medir(lia.element, 260, 310);
+      window.dispatchEvent(new Event('resize'));
+      await flushPromises();
+      return { wrapper, janela, ana, bruno, lia };
+    };
+
+    it('diz quantas opções estão escondidas, e o botão rola a lista', async () => {
+      const { wrapper, janela } = await abrirNaTelaBaixa();
+      const verMais = wrapper.find('[data-ver-mais]');
+
+      expect(verMais.text()).toBe('See 2 more');
+      await verMais.trigger('click');
+
+      expect(janela.scrollBy).toHaveBeenCalled();
+    });
+
+    it('rola só o que falta para a escolhida aparecer', async () => {
+      const { janela, ana, bruno } = await abrirNaTelaBaixa();
+
+      await ana.find('input').setValue(true);
+      await flushPromises();
+      expect(janela.scrollBy).not.toHaveBeenCalled();
+
+      await bruno.find('input').setValue(true);
+      await flushPromises();
+      expect(janela.scrollBy).toHaveBeenCalledWith({ top: 46 });
+    });
+
+    it('o segundo clique de um clique duplo não escolhe', async () => {
+      const { ana } = await abrirNaTelaBaixa();
+      const clique = detail =>
+        new MouseEvent('click', { detail, bubbles: true, cancelable: true });
+      const [primeiro, segundo] = [clique(1), clique(2)];
+
+      ana.element.dispatchEvent(primeiro);
+      ana.element.dispatchEvent(segundo);
+
+      expect(primeiro.defaultPrevented).toBe(false);
+      expect(segundo.defaultPrevented).toBe(true);
     });
   });
 
