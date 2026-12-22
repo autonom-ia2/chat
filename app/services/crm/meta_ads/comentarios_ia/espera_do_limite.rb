@@ -108,40 +108,38 @@ module Crm::MetaAds::ComentariosIa::EsperaDoLimite # rubocop:disable Metrics/Mod
     end
   end
 
+  # A caixa e os posts com fila também voltam, se foi só isso que se perdeu. O post parado, ou só com gente em DEPOIS, não entra no
+  # rodízio.
   def por_na_caixa!(conn, inbox_id, lote)
-    faltam = sem_lugar(conn, inbox_id, lote)
-    no_rodizio!(conn, inbox_id, lote.map { |lugar| lugar.care_id.to_s }.uniq)
-    return faltam if faltam.empty?
-
+    onde = onde_estao(conn, inbox_id, lote)
+    faltam = onde.filter_map { |lugar, texto, listas| lugar if texto.nil? || listas.none? }
+    com_fila = posts_com_fila(onde) - conn.smembers(chave('PARADOS', inbox_id))
     conn.multi do |tudo|
-      faltam.each do |lugar|
-        tudo.hset(chave('LUGARES', inbox_id), lugar.id, lugar.texto)
-        tudo.sadd(chave(lugar.de_novo ? 'DE_NOVO' : 'ESPERAM', lugar.care_id), [lugar.id])
-        na_fila!(tudo, inbox_id, lugar)
-      end
+      tudo.sadd(CAIXAS, [inbox_id.to_s])
+      com_fila.each { |care_id| tudo.zadd(chave('POSTS', inbox_id), 0, care_id, nx: true) }
+      faltam.each { |lugar| dar_lugar!(tudo, inbox_id, lugar) }
     end
     faltam
   end
 
-  # A caixa e os posts de quem espera, menos os parados. O que já não tem ninguém sai sozinho (`caixas`, `proximo_post`).
-  def no_rodizio!(conn, inbox_id, care_ids)
-    conn.sadd(CAIXAS, [inbox_id.to_s])
-    (care_ids - conn.smembers(chave('PARADOS', inbox_id))).each { |care_id| conn.zadd(chave('POSTS', inbox_id), 0, care_id, nx: true) }
-  end
-
-  def sem_lugar(conn, inbox_id, lote)
-    textos, *listas = onde_estao(conn, inbox_id, lote)
-    no_lugar = textos.zip(listas.each_slice(LISTAS.size + 1)).map { |texto, achados| texto && achados.any? }
-    lote.reject.with_index { |_, indice| no_lugar[indice] }
-  end
-
-  # De uma vez só, para ninguém mudar de lista no meio: os lugares e, por pessoa, se está na FILA e em cada uma das LISTAS.
+  # [lugar, o que está em LUGARES, [está na FILA?, e em cada uma das LISTAS?]], lido de uma vez só, para ninguém mudar de lista no meio.
   def onde_estao(conn, inbox_id, lote)
-    listas = LISTAS.map { |nome| chave(nome, inbox_id) }
-    conn.multi do |tudo|
+    fora_da_fila = LISTAS.map { |nome| chave(nome, inbox_id) }
+    textos, *listas = conn.multi do |tudo|
       tudo.hmget(chave('LUGARES', inbox_id), *lote.map(&:id))
-      lote.each { |lugar| [fila(inbox_id, lugar.care_id), *listas].each { |lista| tudo.zscore(lista, lugar.id) } }
+      lote.each { |lugar| [fila(inbox_id, lugar.care_id), *fora_da_fila].each { |lista| tudo.zscore(lista, lugar.id) } }
     end
+    lote.zip(textos, listas.each_slice(LISTAS.size + 1))
+  end
+
+  def posts_com_fila(onde)
+    onde.filter_map { |lugar, _, listas| lugar.care_id.to_s if listas.first }.uniq
+  end
+
+  def dar_lugar!(conn, inbox_id, lugar)
+    conn.hset(chave('LUGARES', inbox_id), lugar.id, lugar.texto)
+    conn.sadd(chave(lugar.de_novo ? 'DE_NOVO' : 'ESPERAM', lugar.care_id), [lugar.id])
+    na_fila!(conn, inbox_id, lugar)
   end
 
   # O post entra no rodízio na frente: ele ainda não teve a vez.
@@ -177,7 +175,7 @@ module Crm::MetaAds::ComentariosIa::EsperaDoLimite # rubocop:disable Metrics/Mod
     no_redis = redis do |conn|
       conn.exists?(chave('FECHADA', inbox_id)) || %w[POSTS SAINDO].any? { |nome| conn.zcard(chave(nome, inbox_id)).positive? }
     end
-    no_redis || (!pronta? && REGISTRO.acoes(Inbox.where(id: inbox_id).pick(:account_id)).exists?(action: REGISTRO::NA_FILA))
+    no_redis || (!pronta? && REGISTRO.esperando_na_caixa?(inbox_id))
   end
 
   def fechar!(inbox_id)

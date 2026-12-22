@@ -224,6 +224,7 @@ RSpec.describe Crm::MetaAds::ComentariosIa::EsperaDoLimite do
     described_class.chamar(inbox.id)
     expect(mandados).to be_empty
     expect(acoes('novo')).to contain_exactly('ai_seen', 'private_reply_waiting')
+    expect(described_class.gente_na_vez?(create(:inbox, account: account).id)).to be(false)
     expect(Crm::MetaAds::ComentariosIa::RefazerAFilaJob).to have_been_enqueued.once
 
     perform_enqueued_jobs { Crm::MetaAds::ComentariosIa::RefazerAFilaJob.perform_later }
@@ -240,6 +241,23 @@ RSpec.describe Crm::MetaAds::ComentariosIa::EsperaDoLimite do
 
     expect(mandados).to eq(%w[c-1 c-2])
     expect(acoes('c-1') + acoes('c-2')).to eq(%w[ai_seen ai_seen])
+  end
+
+  it 'refazer a fila não segura quem chega por causa de alguém adiado', :aggregate_failures do
+    comenta('c-1')
+    meta_volta
+    described_class.sair!(inbox.id, 'c-1')
+    described_class.por!([described_class::Lugar.new(comentario: comentario('c-1'), care_id: care.id, decisao: 'private')])
+    allow(Crm::MetaAds::ComentariosIa::EsperaDoLimiteJob).to receive(:perform_later)
+    described_class.chamar(inbox.id)
+    described_class.comecar!(inbox.id, 'c-1')
+    described_class.adiar!(inbox.id, 'c-1')
+    described_class.terminou!(inbox.id, 'c-1')
+
+    Crm::MetaAds::ComentariosIa::RefazerAFila.new.call
+
+    expect(Crm::MetaAds::ComentariosIa::EsperaDoLimiteJob).to have_received(:perform_later).once
+    expect(described_class.gente_na_vez?(inbox.id)).to be(false)
   end
 
   it 'o limite chega com outros envios já chamados: eles voltam para a fila, sem gastar IA nem Meta', :aggregate_failures do
