@@ -1,0 +1,146 @@
+{
+  "INSTAGRAM_PORTAS": {
+    "PERGUNTAS": {
+      "TITULO": "Ready questions on Direct",
+      "APOIO": "Anyone opening your Direct on a phone for the first time sees these questions. One tap starts the chat.",
+      "APOIO_SEM": "Anyone opening your Direct on a phone for the first time sees ready questions. One tap starts the chat.",
+      "DA_AGENTE": "{agente} wrote these for your business.",
+      "NOSSAS": "We left these ready so you can start.",
+      "NO_LUGAR": "Already created questions in the Instagram app? These replace them, and the old ones cannot be brought back. Copy them first if you want to keep them.",
+      "QUEM_RESPONDE": "When someone taps a question, {agente} answers.",
+      "EQUIPE_RESPONDE": "When someone taps a question, the chat goes to your team to answer.",
+      "POR_AGENTE": "I want an AI agent to answer",
+      "MOSTRAR": "Show on Instagram",
+      "MOSTRAR_DE_NOVO": "Show again",
+      "MOSTRANDO": "Adding to Instagram…",
+      "MUDAR": "Change the questions",
+      "TIRAR": "Remove from Instagram",
+      "PRONTO": "Done, it is on Instagram",
+      "PRONTO_APOIO": "They show on the phone of anyone who has not chatted with you yet.",
+      "ETIQUETA": {
+        "NO_AR": "On Instagram",
+        "FORA": "Not on Instagram yet",
+        "SAIU": "Not on Instagram"
+      },
+      "MUDANDO": {
+        "LIMITE": "Up to 4 questions fit. Leave blank any you do not want.",
+        "CAMPO": "Question {n}",
+        "EXEMPLO": "Example: Are you open on Saturday?",
+        "COMPRIDA": "Too long: use up to 80 characters.",
+        "VAZIAS": "Write at least one question.",
+        "SALVAR": "Save and show on Instagram",
+        "CANCELAR": "Cancel",
+        "ESCREVER": "Write new ones for me",
+        "ESCREVENDO": "{agente} is writing new ones…",
+        "ESCREVENDO_EQUIPE": "Writing new ones…",
+        "ESCREVEU": "{agente} wrote new ones. Check them before saving.",
+        "ESCREVEU_EQUIPE": "We wrote new ones. Check them before saving.",
+        "NAO_ESCREVEU": "We could not write new ones right now",
+        "NAO_ESCREVEU_APOIO": "Yours are still here. You can also write in the fields above.",
+        "AS_DE_ANTES": "Go back to the previous ones",
+        "AS_QUE_ESCREVI": "Go back to the ones I wrote"
+      },
+      "JA_TEM": {
+        "TITULO": "You already have 1 question on Instagram | You already have {n} questions on Instagram",
+        "TEXTO": "It is still there, and {agente} already answers whoever taps it. Keep it? | They are still there, and {agente} already answers whoever taps them. Keep them?",
+        "TEXTO_EQUIPE": "It is still there, and your team answers whoever taps it. Keep it? | They are still there, and your team answers whoever taps them. Keep them?",
+        "FICAR": "Keep mine",
+        "VER": "See what {agente} wrote",
+        "VER_EQUIPE": "See what we wrote"
+      },
+      "COMPARAR": {
+        "TITULO": "Which ones do you want on Instagram?",
+        "APOIO": "If you switch, we keep yours here so you can go back.",
+        "AGORA": "On Instagram now",
+        "DELA": "What {agente} wrote",
+        "DELA_EQUIPE": "The ones we wrote",
+        "USAR": "Use the ones from {agente}",
+        "USAR_EQUIPE": "Use these"
+      },
+      "LENDO": "Checking what is already on your Instagram…",
+      "NAO_LEU": {
+        "TITULO": "We could not see the questions already on your Instagram",
+        "TEXTO": "Nothing changed there. We will add the new ones only after checking the current ones, so nothing of yours is erased. We are already trying again.",
+        "DEMORA": "We still cannot see your questions",
+        "DEMORA_TEXTO": "Nothing changed on your Instagram, and we keep trying. You can also ask support for help."
+      },
+      "NAO_ENTROU": {
+        "TITULO": "The questions are not on Instagram yet",
+        "TEXTO": "Instagram did not respond just now. Your questions are saved and we will try again on our own. You can leave this page."
+      },
+      "TENTAR_AGORA": "Try now",
+      "TENTAR": "Try again",
+      "AJUDA": "Ask support for help",
+      "RECUSOU": {
+        "TITULO": "Instagram did not accept these questions",
+        "TEXTO": "Instagram did not say why. {agente} wrote shorter versions for you to try. Yours are saved.",
+        "TEXTO_EQUIPE": "Instagram did not say why. We wrote shorter versions for you to try. Yours are saved.",
+        "VOLTAR": "Go back to my text",
+        "DE_NOVO": "Instagram refused again",
+        "DE_NOVO_TEXTO": "Your questions are still saved here. Contact support to look for the reason with you."
+      },
+      "MUDOU_FORA": {
+        "TITULO": "The questions changed outside this page",
+        "TEXTO": "Someone changed them on Instagram or in another app. If it was you, just keep these. The others stay saved here.",
+        "FICAR": "Keep these",
+        "DAQUI": "The ones from here",
+        "VOLTAR": "Use the ones from here"
+      },
+      "TIRANDO": {
+        "TITULO": "Remove the questions from Instagram?",
+        "TEXTO": "People opening your Direct will no longer see the questions. The link still works, but people who never messaged you stop getting the welcome message.",
+        "DEIXAR": "Leave as is",
+        "PRONTO": "Done, the questions are off Instagram",
+        "PRONTO_APOIO": "They are still saved here. Without them, new people do not get your link message.",
+        "CONTINUAM": {
+          "TITULO": "We could not remove them right now",
+          "TEXTO": "The questions are still on Instagram. Tap Try again."
+        },
+        "NAO_VIU": {
+          "TITULO": "We couldn't remove them right now",
+          "TEXTO": "We couldn't see which questions are on Instagram. Nothing changed there. Tap Try again."
+        },
+        "SEM_SABER": {
+          "TITULO": "We don't know yet if the questions are off Instagram",
+          "TEXTO": "Instagram didn't confirm. Tap Try again: we'll check and remove any that are still there."
+        }
+      },
+      "AINDA_LA": {
+        "TITULO": "Your previous question is still on Instagram | Your previous questions are still on Instagram",
+        "TEXTO": "It stays there until Instagram accepts new ones. If you no longer want it, you can remove it. | They stay there until Instagram accepts new ones. If you no longer want them, you can remove them.",
+        "SAIU": "Done, your previous questions are off Instagram",
+        "SAIU_APOIO": "Until Instagram has new ones, new people don't get the message from your link.",
+        "MUDARAM": "Nothing was removed yet. Someone just changed the questions on Instagram. Check them and confirm again."
+      },
+      "SAIR": {
+        "TITULO": "You changed the questions and didn't save.",
+        "APOIO": "Saving shows the new ones on Instagram right away. If you leave without saving, your changes are lost.",
+        "SALVAR": "Save and leave",
+        "DESCARTAR": "Leave without saving",
+        "FICAR": "Stay here"
+      },
+      "NAO_SALVOU": {
+        "TITULO": "We could not save",
+        "TEXTO": "What you wrote is still here. It may be the internet. Tap Try again."
+      },
+      "SO_VER_FORA": "These questions do not show on Instagram yet. {quem} can turn them on."
+    },
+    "LOGIN": {
+      "TITULO": "Instagram asked you to log in again",
+      "TEXTO": "Meanwhile the link opens the chat, but messages do not arrive here. Log in again to start receiving them.",
+      "BOTAO": "Log in to Instagram",
+      "TITULO_SO_VER": "Instagram asked to log in again",
+      "TEXTO_SO_VER": "Meanwhile messages do not arrive here."
+    },
+    "PREVIA": {
+      "TITULO": "What the person sees",
+      "VAI": "How it will look",
+      "VER_NO_CELULAR": "See how it looks on a phone",
+      "DICA": "Tap a question to see what happens.",
+      "ESCREVENDO": "{agente} is typing…",
+      "EQUIPE": "The chat arrives for your team.",
+      "CAMPO": "Message…",
+      "DE_NOVO": "See again"
+    }
+  }
+}

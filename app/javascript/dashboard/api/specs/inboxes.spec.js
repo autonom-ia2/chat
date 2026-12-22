@@ -45,6 +45,28 @@ describe('#InboxesAPI', () => {
       );
     });
 
+    it('the ready questions of Instagram Direct', () => {
+      const url = '/api/v1/inboxes/2/instagram_perguntas';
+      inboxesAPI.perguntasDoInstagram(2);
+      expect(axiosMock.get).toHaveBeenCalledWith(url);
+      inboxesAPI.conferirPerguntasDoInstagram(2);
+      expect(axiosMock.post).toHaveBeenCalledWith(`${url}/conferir`);
+      inboxesAPI.escreverPerguntasDoInstagram(2, ['Tem vaga?']);
+      expect(axiosMock.post).toHaveBeenCalledWith(`${url}/escrever`, {
+        outras_que_nao: ['Tem vaga?'],
+      });
+      inboxesAPI.publicarPerguntasDoInstagram(2, ['Tem vaga?']);
+      expect(axiosMock.put).toHaveBeenCalledWith(url, {
+        perguntas: ['Tem vaga?'],
+      });
+      inboxesAPI.ficarComAsDoInstagram(2);
+      expect(axiosMock.post).toHaveBeenCalledWith(`${url}/ficar`);
+      inboxesAPI.tirarPerguntasDoInstagram(2, ['Tem vaga?']);
+      expect(axiosMock.delete).toHaveBeenCalledWith(url, {
+        data: { vistas: ['Tem vaga?'] },
+      });
+    });
+
     it('#getCampaigns', () => {
       inboxesAPI.getCampaigns(2);
       expect(axiosMock.get).toHaveBeenCalledWith('/api/v1/inboxes/2/campaigns');

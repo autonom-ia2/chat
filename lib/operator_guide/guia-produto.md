@@ -1,4 +1,4 @@
-# Guia da Plataforma Autonom.ia — base de conhecimento (332 fluxos)
+# Guia da Plataforma Autonom.ia — base de conhecimento (333 fluxos)
 
 > ARQUIVO GERADO por `pnpm guia:build`. Não edite à mão: a rota, o endereço e a
 > permissão saem do roteador do painel, e o texto humano fica em
@@ -66,7 +66,7 @@ Cada bloco é um fluxo: intent (perguntas), onde fica, rota e gate (do código),
 - rota: `settings_inbox_show` - `/app/accounts/:accountId/settings/inboxes/:inboxId/:tab?`
 - gate: feature flag `inbox_management`; papel `administrator` ou `inbox_view` ou `inbox_manage`
 - pre_requisitos: canal já criado; resolver um problema pede editar Caixas de entrada (ou integrações, para entrar de novo no Instagram, Facebook ou e-mail)
-- passos: 1. Abra Configurações > Canais de atendimento e toque no canal; 2. O topo escuro mostra o tipo, o nome, o número e o selo (Funcionando, Desconectado, Precisa entrar de novo, Falta conectar, Bloqueado ou Em conserto); nas outras partes ele vira uma faixa de uma linha, com o nome e o selo; 3. Se algo parou, o cartão branco no topo diz o que aconteceu e traz o botão que resolve, em qualquer parte; 4. A Visão geral diz se o canal está funcionando e mostra a conexão; 5. No menu à esquerda (no celular, toque em Menu, logo abaixo do topo), escolha a parte: Quem atende, Horário e mensagens, Ligações, Depois de 24 horas, No seu site ou Mais ajustes.
+- passos: 1. Abra Configurações > Canais de atendimento e toque no canal; 2. O topo escuro mostra o tipo, o nome, o número e o selo (Funcionando, Desconectado, Precisa entrar de novo, Falta conectar, Bloqueado ou Em conserto); nas outras partes ele vira uma faixa de uma linha, com o nome e o selo; 3. Se algo parou, o cartão branco no topo diz o que aconteceu e traz o botão que resolve, em qualquer parte; 4. A Visão geral diz se o canal está funcionando e mostra a conexão; 5. No menu à esquerda (no celular, toque em Menu, logo abaixo do topo), escolha a parte: Quem atende, Trazer conversas (no Instagram), Horário e mensagens, Ligações, Depois de 24 horas, No seu site ou Mais ajustes.
 - gotchas: só com a flag canal_conectado_novo; desligada, a tela é a de abas de sempre; as partes só aparecem quando o canal tem o que mostrar nelas; um ponto vermelho no menu marca a parte que precisa de você (Precisa de você; para quem só vê, Tem um problema), âmbar quando há um aviso para ver, como um conserto da nossa equipe (no celular, o ponto de outra parte aparece também no botão Menu); links antigos de aba (como `connection`) abrem a parte certa; Ver as conversas, no topo, abre as conversas do canal; se o canal foi apagado, a tela diz que ele não existe mais e leva de volta à lista.
 - leitura: caixas
 - nav_target: `settings_inbox_show`
@@ -133,6 +133,18 @@ Cada bloco é um fluxo: intent (perguntas), onde fica, rota e gate (do código),
 - passos: 1. Abra a caixa em Configuracoes; 2. Entre na aba Horario de atendimento; 3. Ligue o horário de atendimento do canal e escreva a mensagem para quem chamar fora do horário; 4. Marque os dias e escolha as horas de abrir e fechar (ou o dia todo); 5. Salve o horário.
 - gotchas: a mensagem de fora do horário segue este horário; nas contas com o horário único (#1619), o agente de IA que atende "só no horário" e os prazos do SLA também usam este horário, no fuso da conta (que se muda em Configurações > Conta, só administrador), e a tela não tem campo de fuso; nas demais contas, a caixa usa o fuso escolhido nesta tela (a caixa herda o fuso da conta ao ser criada, e a tela mostra o fuso salvo, inclusive UTC), e o calendário de caixa do CRM SLA, se existir, vale antes deste horário para a IA e o SLA; sem horário ligado, o agente de IA atende a qualquer hora e o prazo do SLA conta o tempo corrido; cada dia tem uma faixa só, que fecha no máximo às 23:59.
 - leitura: horario
+- nav_target: `settings_inbox_show`
+
+### Mostrar perguntas prontas no Direct do Instagram (parte Trazer conversas)
+- intent: Como coloco perguntas prontas no Direct?; Como mudo as perguntas que aparecem no meu Instagram?; Como tiro as perguntas do Direct?; Quem responde quando a pessoa toca numa pergunta?; Por que as perguntas ainda não apareceram no Instagram?
+- onde_fica: Configurações > Canais de atendimento > tocar no canal do Instagram > Trazer conversas
+- rota: `settings_inbox_show` - `/app/accounts/:accountId/settings/inboxes/:inboxId/:tab?`
+- gate: feature flag `inbox_management`; papel `administrator` ou `inbox_view` ou `inbox_manage`
+- perfil: ver: quem abre o canal; mudar: administrador ou função com Caixas de entrada em Editar (inbox_manage); quem só vê lê as perguntas e o nome de quem pode mudar
+- pre_requisitos: canal do Instagram conectado; a parte Trazer conversas liberada na conta (flags canal_conectado_novo e instagram_portas_de_entrada)
+- passos: 1. Abra o canal do Instagram e entre em Trazer conversas; 2. Leia as perguntas que já vêm prontas (o agente de IA do canal escreve com o que sabe do negócio; sem agente, vêm perguntas gerais); 3. Para trocar, toque em Mudar as perguntas: cabem até 4, e a que ficar em branco não vai; Escrever outras para mim pede outras à IA; 4. Toque em Mostrar no Instagram (ou em Salvar e mostrar no Instagram); 5. Quando a etiqueta disser No Instagram, já está valendo; para tirar, toque em Tirar do Instagram.
+- gotchas: aparecem só no celular, para quem nunca conversou com o canal; nada vai para o Instagram sem o toque de quem cuida do canal; se já havia perguntas criadas no Instagram, a tela mostra as duas listas e pergunta com qual ficar, e guarda a outra para voltar (em Mudar as perguntas, Voltar para as de antes); quando a pessoa toca numa pergunta, ela chega como mensagem, e quem responde é o agente de IA do canal ou, sem ele, a equipe; se o Instagram não responder, a plataforma tenta de novo sozinha; se ele recusar, a tela sugere versões mais curtas e, na segunda vez, leva ao suporte; se alguém trocar as perguntas fora daqui, a tela avisa e deixa escolher; cada pergunta vai até 80 letras.
+- leitura: caixas
 - nav_target: `settings_inbox_show`
 
 ### Ajustar o horário e as mensagens automáticas de um canal (parte Horário e mensagens)

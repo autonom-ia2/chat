@@ -1548,6 +1548,12 @@ Rails.application.routes.draw do
             resource :assignment_policy, only: [:show, :create, :destroy], module: :inboxes
             # #3930: a tela de conectar o site pede e consulta se o código do chat está na página.
             resource :conferencia_do_site, only: [:show, :create], module: :inboxes, controller: 'conferencia_do_site'
+            # #4012: as perguntas prontas do Direct do Instagram.
+            resource :instagram_perguntas, only: [:show, :update, :destroy], module: :inboxes, controller: 'instagram_perguntas' do
+              post :conferir
+              post :escrever
+              post :ficar
+            end
             # Modelos do WhatsApp oficial (#1330): API do fork, controller e policy próprios.
             resources :whatsapp_templates, only: [:index, :create, :update, :destroy], module: :inboxes do
               member do

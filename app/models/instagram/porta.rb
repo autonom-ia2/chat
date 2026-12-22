@@ -46,8 +46,9 @@
 # tocou numa pergunta; só abrir o link não conta.
 #
 # Das perguntas: `perguntas` é o texto do dono; `sugestao`, o que a IA escreveu e ele ainda não aceitou; `antes`, a cópia
-# crua do que estava no Instagram antes de publicarmos. `antes` nulo quer dizer que nunca foi lido, e lista vazia, que não
-# havia nada: sem ler, não se publica. `estado`, `erro_codigo` e `tentativas` dizem em que pé está a publicação.
+# do que estava no Instagram, como a Meta a devolve (Instagram::Portas::Grupos). `antes` nulo quer dizer que nunca foi lido,
+# e lista vazia, que não havia nada: sem ler, não se publica. `estado`, `erro_codigo` e `tentativas` (as recusas seguidas)
+# dizem em que pé está a publicação.
 #
 # Do link: `arroba` é o usuário que estava no link quando o dono o copiou, para avisar quando o @ mudar.
 class Instagram::Porta < ApplicationRecord
@@ -111,14 +112,16 @@ class Instagram::Porta < ApplicationRecord
     errors.add(:mensagem, :invalid) if mensagem.to_s.bytesize > Crm::MetaAdsCommentCare::MESSAGE_LIMIT
   end
 
+  # O limite de 80 é nosso: a pergunta que já estava no Instagram passa mesmo maior, para o dono poder ficar com a dele.
   def perguntas_validas
-    errors.add(:perguntas, :invalid) unless lista_de_perguntas?(perguntas)
+    aceitas = Array(perguntas_was) + [antes, antes_was].flat_map { |grupos| Instagram::Portas::Grupos.textos(grupos) }
+    errors.add(:perguntas, :invalid) unless lista_de_perguntas?(perguntas, aceitas)
     errors.add(:sugestao, :invalid) unless lista_de_perguntas?(sugestao)
   end
 
-  def lista_de_perguntas?(lista)
+  def lista_de_perguntas?(lista, aceitas = [])
     lista.is_a?(Array) && lista.size <= PERGUNTAS_LIMITE &&
-      lista.all? { |pergunta| pergunta.is_a?(String) && pergunta.present? && pergunta.length <= PERGUNTA_LIMITE }
+      lista.all? { |pergunta| pergunta.is_a?(String) && pergunta.present? && (pergunta.length <= PERGUNTA_LIMITE || aceitas.include?(pergunta)) }
   end
 
   def caixa_do_instagram_da_conta

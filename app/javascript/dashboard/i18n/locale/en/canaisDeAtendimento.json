@@ -1404,6 +1404,11 @@
           "NOME": "Who answers",
           "DESCRICAO": "Who answers and who receives"
         },
+        "trazer-conversas": {
+          "NOME": "Get more chats",
+          "DESCRICAO": "Ready questions, link and QR code",
+          "FRASE": "Two ways to get more Direct messages."
+        },
         "horario": {
           "NOME": "Hours and messages",
           "DESCRICAO": "When you answer and automatic replies"
@@ -1876,7 +1881,8 @@
           "EMAIL_INSTAVEL": "the email inbox has not been able to read emails for over 2 hours",
           "EMAIL_SERVIDOR": "the email inbox server address does not work, and I need the right address",
           "EMAIL_ENVIO": "replies from the email inbox are not going out, because the email does not accept the sending password",
-          "EMAIL_ENVIO_SENHA": "the email does not accept the sending password I tried to save for the email inbox"
+          "EMAIL_ENVIO_SENHA": "the email does not accept the sending password I tried to save for the email inbox",
+          "PERGUNTAS_DO_INSTAGRAM": "the ready questions on Instagram do not work (the screen already tried more than once)"
         }
       },
       "MAIS_AJUSTES": {
