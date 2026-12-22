@@ -178,6 +178,7 @@ RSpec.describe 'CRM contato relação API', type: :request do
       marcar('proxima')
 
       expect(contact.reload).to be_relacao_proxima
+      expect(response.parsed_body).to include('marcadaEm' => contact.relacao_marcada_em.to_i)
       expect(aberto.reload).to be_open
       expect(ler).to include('relacao' => 'proxima', 'marcadaPor' => { 'id' => admin.id, 'name' => admin.available_name },
                              'marcadaEm' => contact.relacao_marcada_em.to_i, 'perguntar' => false)
@@ -204,6 +205,7 @@ RSpec.describe 'CRM contato relação API', type: :request do
       expect(ler['perguntar']).to be(false)
 
       put url, params: { relacao: 'interessado', desfazer: true }, headers: auth_headers(admin), as: :json
+      expect(response.parsed_body).to include('desfeito' => true, 'marcadaEm' => nil)
       expect(contact.reload).to have_attributes(relacao: 'interessado', relacao_marcada_em: nil, relacao_marcada_por_id: nil)
       expect(ler['perguntar']).to be(true)
     end
