@@ -361,8 +361,7 @@ class Crm::MetaAds::ComentariosIa::Painel # rubocop:disable Metrics/ClassLength 
   end
 
   # Uma segunda tentativa para cada um. Para quem pediu o material (#4039), a primeira já foi um pedido do dono: ele pode tentar mais uma
-  # vez por todos. O mesmo para quem esperava a vez quando o privado foi desligado: o agente não chegou a mandar. Depois, só pelo botão de
-  # cada cartão.
+  # vez por todos. O mesmo para quem o agente não chegou a mandar nada (MarcaDoPedido). Depois, só pelo botão de cada cartão.
   def pode_tentar_de_novo?(linha, tentou)
     id = linha[:id].to_s
     return true if tentou.nil?

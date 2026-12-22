@@ -149,8 +149,9 @@ module Crm::MetaAds::ComentariosIa::Registro
   end
 
   # #3489: o pedido do dono terminou. Uma linha por comentário; cada pedido troca a hora.
-  def tentou_pelo_dono!(comentario)
-    Crm::MetaAds::ComentariosIa::MarcaDoPedido.terminou!(comentario)
+  # `enviou`: a Meta chegou a ser chamada (MarcaDoPedido).
+  def tentou_pelo_dono!(comentario, enviou:)
+    Crm::MetaAds::ComentariosIa::MarcaDoPedido.acabou!(comentario, enviou: enviou)
   end
 
   # A Meta recusou o privado: a pessoa pode receber pelo próximo comentário. Só a reserva deste comentário sai.

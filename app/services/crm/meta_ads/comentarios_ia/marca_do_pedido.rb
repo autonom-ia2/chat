@@ -1,58 +1,53 @@
 # IA cuida dos comentários (#3489, #4039): a marca de que o dono pediu o privado de um comentário e o pedido terminou (mandou, foi recusado
 # ou não pôde). Uma linha por comentário (Registro::TENTOU_O_DONO); cada pedido troca a hora, que a tela lê para saber que acabou.
 #
-# A marca também conta, em `ai_reason`: o "Tentar de novo" para todos é uma segunda tentativa, e só uma.
-# - SEM_ENVIO: a pessoa esperava a vez, do agente ou do dono, e ele desligou o privado. Nada foi mandado;
-# - PRIMEIRA: o pedido que veio depois disso é o primeiro envio dela;
-# - DE_NOVO: outro pedido, depois de um que já tinha terminado: o reenvio para todos para aí;
-# - vazio: um pedido só. Quem pediu o material esperava por ele; dos outros, a primeira tentativa foi a do agente (Painel).
-#
-# O pedido que vai para a fila do limite passa aqui duas vezes, ao entrar e quando a vez acaba: só o que já estava marcado antes de ele
-# entrar é outro pedido.
+# A marca também conta os envios, em `ai_reason`: o "Tentar de novo" para todos é uma segunda tentativa, e só uma. Só conta o que chegou à
+# Meta: entrar na fila do limite, sair dela porque o privado foi desligado ou não conseguir ler o comentário não gastam a vez de ninguém.
+# - SEM_ENVIO: nada chegou à Meta ainda;
+# - PRIMEIRA: depois disso, um envio;
+# - DE_NOVO: mais de um envio, e o reenvio para todos para aí;
+# - vazio: um envio só. Quem pediu o material esperava por ele; dos outros, esse já conta como o segundo, depois do que o agente mandou
+#   (Painel#pode_tentar_de_novo?).
 module Crm::MetaAds::ComentariosIa::MarcaDoPedido
   REGISTRO = Crm::MetaAds::ComentariosIa::Registro
+  RECUSADO = 'private_reply_failed'.freeze
   DE_NOVO = 'owner_asked_again'.freeze
   SEM_ENVIO = 'owner_not_sent'.freeze
   PRIMEIRA = 'owner_first_send'.freeze
 
   module_function
 
-  def terminou!(comentario)
-    agora = Time.current
-    entrou = na_fila_desde(comentario)
-    de_antes = entrou ? marca(comentario).where(at: ...entrou) : marca(comentario)
-    trocar!(de_antes.where(ai_reason: [nil, PRIMEIRA]), ai_reason: DE_NOVO)
-    trocar!(de_antes.where(ai_reason: SEM_ENVIO), ai_reason: PRIMEIRA)
-    return if trocar!(marca(comentario), at: agora).positive?
+  # `enviou`: a Meta foi chamada neste pedido.
+  def acabou!(comentario, enviou:)
+    contar_o_envio!(comentario) if enviou
+    return if trocar!(marca(comentario), at: Time.current).positive?
 
-    REGISTRO.registrar!(comentario, REGISTRO::TENTOU_O_DONO)
+    motivo = SEM_ENVIO unless enviou || recusado?(comentario)
+    REGISTRO.registrar!(comentario, REGISTRO::TENTOU_O_DONO, motivo: motivo)
   end
 
-  # A vez na fila acabou, e o comentário ainda está nela. `do_dono`: foi ele quem pôs a pessoa na fila, não o agente.
+  # A vez na fila acabou. O motivo de antes já saiu (CuidarDaEspera): a recusa que está gravada é a desta vez. `do_dono`: foi ele quem pôs a
+  # pessoa na fila; quem o agente pôs só ganha a marca se o privado foi desligado antes de ele mandar.
   def saiu_da_fila!(comentario, do_dono:)
-    if REGISTRO.linha(comentario, 'kept_for_owner').exists?(ai_reason: REGISTRO::DESLIGADO_NA_FILA)
-      sem_envio!(comentario)
-    elsif do_dono
-      terminou!(comentario)
-    end
+    return acabou!(comentario, enviou: recusado?(comentario)) if do_dono
+
+    acabou!(comentario, enviou: false) if REGISTRO.linha(comentario, 'kept_for_owner').exists?(ai_reason: REGISTRO::DESLIGADO_NA_FILA)
   end
 
-  # A marca feita ao entrar na fila não vale como tentativa; a de um pedido de antes, que chegou a terminar, continua valendo.
-  def sem_envio!(comentario)
-    desta_vez = marca(comentario).where(ai_reason: [nil, PRIMEIRA], at: na_fila_desde(comentario)..)
-    trocar!(desta_vez, ai_reason: SEM_ENVIO, at: Time.current)
-    REGISTRO.registrar!(comentario, REGISTRO::TENTOU_O_DONO, motivo: SEM_ENVIO) unless marca(comentario).exists?
+  def contar_o_envio!(comentario)
+    trocar!(marca(comentario).where(ai_reason: [nil, PRIMEIRA]), ai_reason: DE_NOVO)
+    trocar!(marca(comentario).where(ai_reason: SEM_ENVIO), ai_reason: PRIMEIRA)
   end
 
-  def trocar!(linhas, **valores)
-    linhas.update_all(valores.merge(updated_at: Time.current)) # rubocop:disable Rails/SkipsModelValidations
+  def recusado?(comentario)
+    REGISTRO.linha(comentario, RECUSADO).exists?
   end
 
   def marca(comentario)
     REGISTRO.linha(comentario, REGISTRO::TENTOU_O_DONO)
   end
 
-  def na_fila_desde(comentario)
-    REGISTRO.linha(comentario, REGISTRO::NA_FILA).minimum(:at)
+  def trocar!(linhas, **valores)
+    linhas.update_all(valores.merge(updated_at: Time.current)) # rubocop:disable Rails/SkipsModelValidations
   end
 end

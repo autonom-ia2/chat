@@ -65,7 +65,7 @@ class Crm::MetaAds::ComentariosIa::CuidarPeloDono < Crm::MetaAds::ComentariosIa:
 
   # A marca que falha não troca o erro de quem chamou, nem faz o pedido parecer falho depois de ter saído.
   def marcar_a_tentativa
-    @registro.tentou_pelo_dono!(registrado)
+    @registro.tentou_pelo_dono!(registrado, enviou: @enviou || false)
   rescue StandardError => e
     ChatwootExceptionTracker.new(e, account: inbox&.account).capture_exception
   end
@@ -121,6 +121,7 @@ class Crm::MetaAds::ComentariosIa::CuidarPeloDono < Crm::MetaAds::ComentariosIa:
     return trocar_o_motivo { para_voce('private_reply_unsure') } if envio.talvez_entregue
     return limite_da_meta(envio, 'private') if Crm::MetaAds::ComentariosIa::LimiteDaMeta.do_envio?(envio)
 
+    @enviou = true
     soltar_minha_pessoa
     trocar_o_motivo { para_voce('private_reply_failed', recusa: { codigo: envio.codigo, subcodigo: envio.subcodigo }) }
   end

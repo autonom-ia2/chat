@@ -40,7 +40,9 @@ RSpec.describe Crm::MetaAds::ComentariosIa::MandarPrivadoJob do
     perform_enqueued_jobs { described_class.perform_later(dados.merge('account_id' => conta.id), 55) }
 
     expect(Crm::MetaAds::ComentariosIa::TravaDoPrivado.tomar?(conta.id, 'instagram', 'c-1')).to be(true)
-    expect(Crm::MetaAdsCommentAction.where(account: conta, comment_id: 'c-1', action: 'owner_private_tried', actor: 'ai')).to exist
+    # #4039: nada chegou à Meta, e a tentativa da pessoa continua valendo.
+    expect(Crm::MetaAdsCommentAction.where(account: conta, comment_id: 'c-1', action: 'owner_private_tried', actor: 'ai').pluck(:ai_reason))
+      .to eq([Crm::MetaAds::ComentariosIa::MarcaDoPedido::SEM_ENVIO])
     expect(Rails.logger).to have_received(:warn).with(a_string_including('comment=c-1').and(a_string_including('Indisponivel')))
   end
 end

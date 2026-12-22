@@ -60,7 +60,7 @@ RSpec.describe Crm::MetaAds::ComentariosIa::CuidarPeloDono do
     expect(conversa).to have_received(:anotar!).with(conversation, lido, care, nova: true)
     expect(registro).to have_received(:vincular!).with(lido, 'private_reply', conversation)
     expect(rede).to have_received(:responder).with(care.phrases.first)
-    expect(registro).to have_received(:tentou_pelo_dono!).with(lido)
+    expect(registro).to have_received(:tentou_pelo_dono!).with(lido, enviou: false)
   end
 
   it 'limite de mensagens por hora da Meta (#4010): o pedido do dono espera a vez, sem virar recusa', :aggregate_failures do
@@ -83,7 +83,7 @@ RSpec.describe Crm::MetaAds::ComentariosIa::CuidarPeloDono do
 
     expect(rede).not_to have_received(:privado)
     expect(espera).to have_received(:entrar!).with(lido, care: care, decisao: 'private', de_novo: true, limite: false, primeira: true)
-    expect(registro).to have_received(:tentou_pelo_dono!).with(lido)
+    expect(registro).to have_received(:tentou_pelo_dono!).with(lido, enviou: false)
   end
 
   it 'o comentário que a IA nunca leu passa a ser do dono: reserva a leitura e a IA não decide por cima' do
@@ -253,7 +253,7 @@ RSpec.describe Crm::MetaAds::ComentariosIa::CuidarPeloDono do
       expect(registro).to have_received(:gravar!)
         .with(lido, 'private_reply_failed', conversation: conversation, recusa: { codigo: 190 })
       expect(rede).not_to have_received(:responder)
-      expect(registro).to have_received(:tentou_pelo_dono!)
+      expect(registro).to have_received(:tentou_pelo_dono!).with(lido, enviou: true)
     end
 
     it 'a pessoa que já estava reservada por outro envio deste comentário não é solta por uma recusa daqui' do

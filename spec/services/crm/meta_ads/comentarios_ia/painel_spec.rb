@@ -420,7 +420,8 @@ RSpec.describe Crm::MetaAds::ComentariosIa::Painel do
         recusou('3')
         expect(item('3')).to include(kind: 'failed', can_retry: true, can_send_all: false)
 
-        Crm::MetaAds::ComentariosIa::Registro.tentou_pelo_dono!(Crm::MetaAdsCommentAction.find_by!(comment_id: '3', action: 'owner_private_tried'))
+        marca = Crm::MetaAdsCommentAction.find_by!(comment_id: '3', action: 'owner_private_tried')
+        Crm::MetaAds::ComentariosIa::Registro.tentou_pelo_dono!(marca, enviou: true)
         expect(item('3')).to include(kind: 'failed', can_retry: false, can_send_private: true)
       end
 
@@ -491,10 +492,10 @@ RSpec.describe Crm::MetaAds::ComentariosIa::Painel do
         comentario = Crm::MetaAdsCommentAction.find_by!(comment_id: '3', action: 'owner_private_tried')
         Crm::MetaAdsCommentAction.where(comment_id: '3', action: 'kept_for_owner').delete_all
         acao('3', 'private_reply_failed')
-        marca.terminou!(comentario)
+        marca.acabou!(comentario, enviou: true)
         expect(item('3')).to include(kind: 'failed', can_retry: true)
 
-        marca.terminou!(comentario)
+        marca.acabou!(comentario, enviou: true)
         expect(item('3')).to include(kind: 'failed', can_retry: false)
       end
     end
