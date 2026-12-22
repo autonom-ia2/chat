@@ -61,11 +61,51 @@ RSpec.describe Crm::MetaAds::ComentariosIa::Classificador do
       expect(pedido[:instructions]).to include(described_class::CONVERSA_PESSOAL['close_person'])
     end
 
-    it 'para todos os outros, o pedido é o de antes' do
-      responde('private', 0.9)
+    # As instruções que valem para todos, escritas aqui por extenso: mexer nelas ao cuidar da pessoa próxima derruba o teste.
+    modos = { 'só no privado' => { modes: ['private'] }, 'só no comentário' => { modes: ['comment'] },
+              'nos dois' => { modes: %w[comment private] },
+              'só no privado, com o "para quem"' => { modes: ['private'], offer: nil, para_quem: 'Quem pedir o link' },
+              'nos dois, com o "para quem"' => { modes: %w[comment private], offer: nil, para_quem: 'Quem pedir o link' } }
 
-      com(outra).avaliar!('TIME')
-      expect(pedido[:schema][:schema][:properties][:decision][:enum]).to eq(%w[private price to_you hide no_reply])
+    def pedido_de(quem)
+      cliente_novo = instance_double(Crm::Ai::ResponsesClient)
+      allow(cliente_novo).to receive(:create).and_return({ text: { decision: 'to_you', certainty: 0.9, reason: 'x' }.to_json })
+      described_class.new(care: care, legenda: 'Comente TIME', cliente: cliente_novo, quem: quem).avaliar!('TIME')
+      enviado = nil
+      expect(cliente_novo).to have_received(:create) { |**argumentos| enviado = argumentos }
+      enviado
+    end
+
+    modos.each do |nome, cuidado|
+      it "#{nome}: para todos os outros, o pedido é igual ao de quem não tem marca, sem nada da pessoa próxima", :aggregate_failures do
+        care.update!(cuidado)
+
+        expect(pedido_de(outra)).to eq(pedido_de(nil))
+        described_class::CONVERSA_PESSOAL.each_value { |descricao| expect(pedido_de(outra)[:instructions]).not_to include(descricao) }
+        expect(pedido_de(outra)[:schema][:schema][:properties][:decision][:enum]).not_to include('close_person')
+      end
+
+      it "#{nome}: com a pessoa próxima, só o emoji, o amigo marcado e o elogio ao post ficam sem resposta", :aggregate_failures do
+        care.update!(cuidado)
+
+        instrucoes = pedido_de(proxima)[:instructions]
+        described_class::CONVERSA_PESSOAL.each { |decisao, descricao| expect(instrucoes).to include("- #{decisao}: #{descricao}") }
+        expect(instrucoes).not_to include('anything that needs no reply', described_class::DECISOES_COM_CRITERIO['no_reply'])
+      end
+    end
+
+    it 'o "não responder" de todos os outros continua o de antes' do
+      expect([described_class::DECISOES['no_reply'], described_class::DECISOES_COM_CRITERIO['no_reply'], described_class::NOS_DOIS['no_reply']])
+        .to eq(['Tagging a friend, praise, an emoji or anything that needs no reply.',
+                'The comment does not match owner_criterion, even if it is a question or shows interest in the business; or it is ' \
+                'tagging a friend, praise or an emoji.',
+                'Tagging a friend, praise, an emoji or anything that needs no reply.'])
+    end
+
+    it 'só no privado e com o "para quem", a pergunta fora do critério segue sem resposta, como a dos outros' do
+      care.update!(offer: nil, para_quem: 'Quem pedir o link')
+
+      expect(pedido_de(proxima)[:instructions]).to include(described_class::FORA_DO_CRITERIO['no_reply'])
     end
   end
 

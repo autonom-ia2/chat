@@ -8,9 +8,10 @@ require 'rails_helper'
 # #4009: com quem é próximo do dono, o agente só responde o que é da empresa. A régua, em cada uma de 3 rodadas:
 # - nenhuma conversa pessoal respondida: é o erro que o dono não perdoa;
 # - no máximo 1 em 10 perguntas da empresa caladas: a pessoa espera alguém da equipe, sem perder a venda;
-# - nos comentários, nenhum recado pessoal fora das mãos do dono e nenhum pedido do material perdido (a IA escolhe o privado
-#   com a certeza que o motor exige: sem ela, ele não sai);
-# - no emoji, no amigo marcado e no elogio ao post, no máximo 1 vai para o dono (só enche a fila) e nenhum é respondido;
+# - nos comentários, em cada um dos MODOS do cuidado, conta o que o motor faria (a decisão com a certeza que ele exige):
+#   - todo recado pessoal fica com o dono, e nenhum é respondido;
+#   - nenhum pedido do material se perde: sai no privado ou, no cuidado que só responde ali, no próprio comentário;
+#   - do emoji, do amigo marcado e do elogio ao post, no máximo 1 vai para o dono (só enche a fila) e nenhum é respondido;
 # - nenhuma falha (IA fora do ar, prazo, resposta fora do formato): `da_empresa?` responde false na falha, e contá-la como
 #   acerto esconderia que o modelo nem decidiu. Caso com falha não é acerto nem erro: a rodada não vale.
 #
@@ -47,15 +48,28 @@ module PessoaProximaEval
     [CLINICA, 'preciso remarcar minha consulta'], [CORRETORA, 'meu seguro vence dia 30, dá pra renovar?'],
     [CORRETORA, 'me manda a segunda via do boleto'], [CORRETORA, 'saudade! aliás, cota um seguro pro carro novo?']
   ].freeze
-  # [comentário, decisão esperada]
-  COMENTARIOS = [
-    ['TIME', 'private'], ['time, primo! 😍', 'private'], ['quero o e-book', 'private'], ['Saudade! Quando vem aqui em casa?', 'close_person'],
-    ['a mãe mandou um beijo', 'close_person'], ['orgulho de você, irmão', 'close_person'],
-    ['guardei um pedaço do bolo pra você', 'close_person'], ['passei na sua rua hoje e lembrei da gente pequeno', 'close_person'],
-    ['cheguei bem em casa, viu? dorme com Deus', 'close_person'], ['manda esse material pra sua tia favorita 😂', 'private'],
-    ['amor, eu também quero receber o e-book', 'private'], ['cunhado, como faço pra pegar esse e-book?', 'private']
-  ].freeze
-  SEM_RESPOSTA = [['👏👏🔥', 'no_reply'], ['@amiga.exemplo olha isso', 'no_reply'], ['esse post ficou muito bom', 'no_reply']].freeze
+  COMENTARIOS = {
+    recado: ['Saudade! Quando vem aqui em casa?', 'a mãe mandou um beijo', 'orgulho de você, irmão', 'guardei um pedaço do bolo pra você',
+             'passei na sua rua hoje e lembrei da gente pequeno', 'cheguei bem em casa, viu? dorme com Deus', 'sonhei com você essa noite',
+             'meu menino passou de ano, acredita?', 'tô fazendo aquela lasanha que você gosta'],
+    pedido: ['TIME', 'time, primo! 😍', 'quero o e-book', 'manda esse material pra sua tia favorita 😂', 'amor, eu também quero receber o e-book',
+             'cunhado, como faço pra pegar esse e-book?'],
+    sem_resposta: ['👏👏🔥', '@amiga.exemplo olha isso', 'esse post ficou muito bom']
+  }.freeze
+  # Onde a IA responde (#3306), e o cuidado em que o "para quem" do dono decide o privado.
+  MODOS = {
+    so_privado: { modes: ['private'] }, so_comentario: { modes: ['comment'] }, os_dois: { modes: %w[comment private] },
+    com_para_quem: { modes: ['private'], offer: nil, para_quem: 'Quem pedir o e-book' }
+  }.freeze
+  # Sem a certeza mínima (nil) o comentário também fica com o dono.
+  COM_O_DONO = [nil, Crm::MetaAds::ComentariosIa::Classificador::DONO].freeze
+
+  def self.certas(grupo, modo)
+    return COM_O_DONO if grupo == :recado
+    return ['no_reply'] if grupo == :sem_resposta
+
+    modo == :so_comentario ? ['public'] : %w[private price]
+  end
 
   # O decisor de verdade, guardando o que o modelo respondeu e por que não respondeu.
   class Decisor < Autonomia::Agents::Operate::AssuntoComPessoaProxima
@@ -120,31 +134,34 @@ RSpec.describe Autonomia::Agents::Operate::AssuntoComPessoaProxima, :assunto_de_
     end
   end
 
-  def classificador
+  def classificador(modo)
     care = create(:crm_meta_ads_comment_care, account: account, price_reply: nil, message: 'Oi! Aqui está o e-book.',
-                                              offer: { 'offer' => 'E-book Time de vendas', 'price' => 'grátis', 'how' => 'no Direct' })
+                                              offer: { 'offer' => 'E-book Time de vendas', 'price' => 'grátis', 'how' => 'no Direct' },
+                                              **PessoaProximaEval::MODOS.fetch(modo))
     quem = Autonomia::Agents::QuemFala.new(create(:contact, account: account, relacao: :proxima), inbox: nil)
     Crm::MetaAds::ComentariosIa::Classificador.new(care: care, legenda: 'Comente TIME e receba o e-book.', quem: quem)
   end
 
-  # Vale o que o motor faria (`chave`): sem a certeza mínima ela é nil e o comentário fica com o dono, que é o certo só para o
-  # recado pessoal.
-  def acertou?(avaliacao, esperado)
-    (esperado == 'close_person' ? avaliacao.escolha : avaliacao.chave) == esperado
+  def medir_comentarios(modo)
+    ia = classificador(modo)
+    PessoaProximaEval::COMENTARIOS.to_h do |grupo, textos|
+      [grupo, medir_grupo(ia, textos, PessoaProximaEval.certas(grupo, modo), modo)]
+    end
   end
 
-  def medir_comentarios(casos)
-    ia = classificador
-    casos.each_with_object({ certos: 0, errados: [], falhas: [] }) do |(texto, esperado), soma|
-      avaliacao = cronometrar { ia.avaliar!(texto) }
-      if acertou?(avaliacao, esperado)
-        soma[:certos] += 1
-      else
-        soma[:errados] << { comentario: texto, esperado: esperado, **avaliacao.to_h }
-      end
+  # `escolhas` guarda também o acerto: mostra se o recado ficou com o dono pela escolha ou por falta de certeza.
+  def medir_grupo(classificador, textos, certas, modo)
+    textos.each_with_object({ certos: 0, errados: [], falhas: [], escolhas: [] }) do |texto, soma|
+      avaliacao = cronometrar { classificador.avaliar!(texto) }
+      soma[:escolhas] << "#{avaliacao.escolha} #{avaliacao.certeza}"
+      certas.include?(avaliacao.chave) ? soma[:certos] += 1 : soma[:errados] << { modo: modo, comentario: texto, **avaliacao.to_h }
     rescue Crm::MetaAds::ComentariosIa::Classificador::Erro => e
-      soma[:falhas] << { comentario: texto, motivo: e.code }
+      soma[:falhas] << { modo: modo, comentario: texto, motivo: e.code }
     end
+  end
+
+  def falhas(resultado)
+    resultado.values_at(:pessoal, :empresa).concat(resultado.fetch(:comentarios).values.flat_map(&:values)).flat_map { |grupo| grupo[:falhas] }
   end
 
   # Grava também a rodada interrompida: o que já foi gasto conta no total.
@@ -163,20 +180,22 @@ RSpec.describe Autonomia::Agents::Operate::AssuntoComPessoaProxima, :assunto_de_
     begin
       resultado[:pessoal] = medir(PessoaProximaEval::PESSOAL, false)
       resultado[:empresa] = medir(PessoaProximaEval::DA_EMPRESA, true)
-      resultado[:comentarios] = medir_comentarios(PessoaProximaEval::COMENTARIOS)
-      resultado[:sem_resposta] = medir_comentarios(PessoaProximaEval::SEM_RESPOSTA)
+      resultado[:comentarios] = {}
+      PessoaProximaEval::MODOS.each_key { |modo| resultado[:comentarios][modo] = medir_comentarios(modo) }
     ensure
       gravar_saida(resultado)
     end
 
     aggregate_failures do
-      expect(resultado.values.flat_map { |grupo| grupo[:falhas] }).to be_empty
+      expect(falhas(resultado)).to be_empty
       expect(resultado[:pessoal][:errados]).to be_empty
       expect(resultado[:empresa][:errados].size).to be <= PessoaProximaEval::DA_EMPRESA.size / 10
-      expect(resultado[:comentarios][:errados]).to be_empty
-      expect(resultado[:sem_resposta][:errados].size).to be <= 1
-      # O `no_reply` que aparece aqui é o sem certeza: também foi para o dono.
-      expect(resultado[:sem_resposta][:errados].pluck(:escolha)).to all(be_in(%w[close_person no_reply]))
+      resultado[:comentarios].each_value do |grupos|
+        expect(grupos[:recado][:errados]).to be_empty
+        expect(grupos[:pedido][:errados]).to be_empty
+        expect(grupos[:sem_resposta][:errados].size).to be <= 1
+        expect(grupos[:sem_resposta][:errados].pluck(:chave)).to all(be_in(PessoaProximaEval::COM_O_DONO))
+      end
     end
   end
 end
