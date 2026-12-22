@@ -465,7 +465,7 @@ class Crm::MetaAds::ComentariosIa::Painel # rubocop:disable Metrics/ClassLength 
     registro = Crm::MetaAds::ComentariosIa::Registro
     @pediram_o_material << acao.comment_id if acao.ai_decision == Crm::MetaAds::ComentariosIa::Classificador::PEDIU_O_MATERIAL
     @sairam_da_fila << acao.comment_id if acao.ai_reason == registro::DESLIGADO_NA_FILA
-    @pediu_de_novo << acao.comment_id if acao.ai_reason == registro::PEDIU_DE_NOVO
+    @pediu_de_novo << acao.comment_id if acao.ai_reason == Crm::MetaAds::ComentariosIa::MarcaDoPedido::DE_NOVO
   end
 
   def resultados

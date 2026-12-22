@@ -39,8 +39,6 @@ module Crm::MetaAds::ComentariosIa::Registro
   SEM_CUIDADO = 'no_care'.freeze
   # #3489: o envio que o dono pediu pelo botão terminou (mandou, recusou ou não pôde). A tela lê a hora no Painel (`owner_tried_at`).
   TENTOU_O_DONO = 'owner_private_tried'.freeze
-  # #4039: o dono já pediu mais de uma vez por este comentário. Vai em `ai_reason` da linha acima: o reenvio para todos para aí.
-  PEDIU_DE_NOVO = 'owner_asked_again'.freeze
   # O motivo é uma frase curta; o que passar disso é cortado.
   MOTIVO_MAXIMO = 500
 
@@ -152,11 +150,7 @@ module Crm::MetaAds::ComentariosIa::Registro
 
   # #3489: o pedido do dono terminou. Uma linha por comentário; cada pedido troca a hora.
   def tentou_pelo_dono!(comentario)
-    agora = Time.current
-    de_novo = { at: agora, updated_at: agora, ai_reason: PEDIU_DE_NOVO }
-    return if linha(comentario, TENTOU_O_DONO).update_all(de_novo).positive? # rubocop:disable Rails/SkipsModelValidations
-
-    registrar!(comentario, TENTOU_O_DONO)
+    Crm::MetaAds::ComentariosIa::MarcaDoPedido.terminou!(comentario)
   end
 
   # A Meta recusou o privado: a pessoa pode receber pelo próximo comentário. Só a reserva deste comentário sai.

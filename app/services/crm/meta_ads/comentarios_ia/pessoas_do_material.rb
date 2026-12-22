@@ -1,6 +1,6 @@
 # Cuidar dos comentários (#4039): quem pediu o material e está com o dono, contado por pessoa, não por comentário. Quem comentou "TIME" e
 # depois "TIME, por favor" espera uma mensagem só: na tela fica um pedido dela, e o "Mandar para todos" manda um. Fica o que resolve: o
-# envio que a rede recusou e ainda pode ser tentado, depois o primeiro que o envio alcança e, sem nenhum, o mais antigo.
+# envio que a rede recusou e ainda tem o "Tentar de novo" para todos, depois o primeiro que o envio alcança e, sem nenhum, o mais antigo.
 #
 # A pessoa é o id que a Meta dá a quem comentou, na rede do comentário. Sem o id (a Meta às vezes o omite), não dá para garantir um
 # privado por pessoa: o comentário fica na tela, com o botão dele, e fora do "Mandar para todos".
@@ -53,8 +53,9 @@ class Crm::MetaAds::ComentariosIa::PessoasDoMaterial
     resolve?(item) ? 1 : 2
   end
 
+  # Sem o "Tentar de novo" para todos, a recusa pode ser só daquele comentário: outro pedido da pessoa volta a valer.
   def recusado?(item)
-    item[:kind] == 'failed' && item[:can_send_private]
+    item[:kind] == 'failed' && item[:can_retry]
   end
 
   # Mandar, ligar o privado ou voltar a cuidar leva a mensagem a este comentário.

@@ -63,7 +63,7 @@ RSpec.describe Crm::MetaAds::ComentariosIa::Registro do
     expect(Crm::MetaAdsCommentAction.where(action: 'owner_private_tried').pluck(:actor)).to eq(['ai'])
     expect(Crm::MetaAdsCommentAction.sole.at).to be_within(5.seconds).of(Time.current)
     # #4039: o segundo pedido fica marcado, e o reenvio para todos para aí.
-    expect(Crm::MetaAdsCommentAction.sole.ai_reason).to eq(described_class::PEDIU_DE_NOVO)
+    expect(Crm::MetaAdsCommentAction.sole.ai_reason).to eq(Crm::MetaAds::ComentariosIa::MarcaDoPedido::DE_NOVO)
     expect(Crm::MetaAds::ComentariosIa::Esperando.por_anuncio(account.id, ['120'])).to eq('120' => 0)
   end
 

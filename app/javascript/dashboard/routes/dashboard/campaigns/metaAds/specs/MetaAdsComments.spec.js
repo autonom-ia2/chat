@@ -350,6 +350,30 @@ describe('MetaAdsComments (#2196)', () => {
   });
 
   // #4039
+  it('keeps loading while the newest read is on its way, even after an older one lands', async () => {
+    const answers = [];
+    const ig = adaptador(ready([]));
+    ig.listar.mockImplementation(
+      () =>
+        new Promise(resolve => {
+          answers.push(resolve);
+        })
+    );
+    const shell = await mountShell([{ key: 'INSTAGRAM', adaptador: ig }]);
+    await shell.setProps({ adId: '121' });
+    answers[0](ready([comment('1')]));
+    await flushPromises();
+
+    expect(shell.find('[data-ad-comments-empty]').exists()).toBe(false);
+    expect(shell.findComponent({ name: 'Spinner' }).exists()).toBe(true);
+
+    answers[1](ready([comment('2')]));
+    await flushPromises();
+    expect(shell.find('[data-comment-id="2"]').exists()).toBe(true);
+    expect(shell.find('[data-comment-id="1"]').exists()).toBe(false);
+  });
+
+  // #4039
   it('keeps the fresh reply when "Ver mais" lands after the reread, repeating nobody', async () => {
     const ig = adaptador({ ...ready([comment('1')]), next_cursor: 'C2' });
     ig.responder.mockResolvedValue({});

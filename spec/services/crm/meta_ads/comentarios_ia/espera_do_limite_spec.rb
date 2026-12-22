@@ -612,6 +612,15 @@ RSpec.describe Crm::MetaAds::ComentariosIa::EsperaDoLimite do
     expect(ficou.ai_reason).to eq(Crm::MetaAds::ComentariosIa::Registro::DESLIGADO_NA_FILA)
   end
 
+  it 'o dono desligou o privado com o pedido dele na fila (#4039): nada foi mandado, e a tentativa continua valendo', :aggregate_failures do
+    care.update!(modes: [Crm::MetaAdsCommentCare::NO_COMENTARIO])
+
+    entra('c-1', de_novo: true)
+
+    expect(mandados).to be_empty
+    expect(acoes('c-1')).to eq(['kept_for_owner'])
+  end
+
   it 'a IA fora do ar na vez: a pessoa continua reservada, e outro comentário dela não passa na frente', :aggregate_failures do
     comenta('c-1', from_id: 'ana', quando: 2.minutes.ago)
     fora_do_ar = instance_double(Crm::MetaAds::ComentariosIa::Escrita)

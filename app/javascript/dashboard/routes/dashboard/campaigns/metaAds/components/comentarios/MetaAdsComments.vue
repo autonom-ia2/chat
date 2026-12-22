@@ -205,13 +205,18 @@ const retry = async () => {
   find();
 };
 
+// O carregamento que ficou para trás não encerra o mais novo: a tela diria que não há comentários antes de ler.
+let loads = 0;
 const load = async () => {
+  loads += 1;
+  const turn = loads;
   loading.value = true;
   Object.keys(pages).forEach(key => delete pages[key]);
   results.value = {};
   failed.value = {};
   shown.value = FIRST_PAGE;
-  await Promise.all(props.abas.map(read));
+  await Promise.all(props.abas.map(aba => read(aba)));
+  if (turn !== loads) return;
   loading.value = false;
   find();
 };

@@ -432,6 +432,15 @@ RSpec.describe Crm::MetaAds::ComentariosIa::Painel do
         expect(para_todos).to eq(['3'])
       end
 
+      it 'recusada de vez num comentário, o outro pedido da pessoa volta a valer', :aggregate_failures do
+        recusou('2')
+        Crm::MetaAdsCommentAction.where(comment_id: '2', action: 'owner_private_tried')
+                                 .update_all(ai_reason: Crm::MetaAds::ComentariosIa::MarcaDoPedido::DE_NOVO) # rubocop:disable Rails/SkipsModelValidations
+
+        expect(item('2')).to include(kind: 'failed', can_retry: false, can_send_private: true)
+        expect(item('1')).to include(kind: 'material_pending', can_send_all: true)
+      end
+
       it 'o primeiro pedido que não pode mais receber não esconde o que pode', :aggregate_failures do
         Crm::MetaAdsCommentAction.record!(account: account, network: 'instagram', comment_id: '2', action: 'hide', actor: 'user')
 
