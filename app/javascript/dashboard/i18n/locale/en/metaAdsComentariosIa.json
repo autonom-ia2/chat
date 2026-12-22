@@ -164,7 +164,8 @@
         "not_caught": "I missed this comment. Please reply yourself.",
         "kept": "I didn't know the answer, or it's a topic you kept. Reply in the comment.",
         "skipped_comment": "It wasn't a question. I left it as is.",
-        "older_comment": "Older than 7 days: I no longer reply. Reply in the comment if you want."
+        "older_comment": "Older than 7 days: I no longer reply. Reply in the comment if you want.",
+        "expired": "Meta only allows private messages up to 7 days later, and this person's turn did not come in time. Answer in the comment."
       },
       "KIND_PRIVADO": {
         "skipped": "It didn’t look like a request, so I didn’t send.",
@@ -251,6 +252,27 @@
           "VER_AVISO": "See the notice"
         },
         "TOAST": "Done. {nome} got the private message."
+      },
+      "QUEUE": {
+        "LEFT": "{count} person to go. | {count} people to go.",
+        "HOURS": "I will finish in about {count} hour. | I will finish in about {count} hours.",
+        "HINT": "{rede} limits messages per hour. I keep going on my own.",
+        "WHO": {
+          "instagram": "Instagram",
+          "facebook": "Facebook",
+          "both": "Meta"
+        }
+      },
+      "RETRY_ALL": {
+        "TITLE": "{count} person did not get it | {count} people did not get it",
+        "TEXT": "{rede} did not accept it right away. Tap “Try again” and I will send it once more.",
+        "BUTTON": "Try again",
+        "SEE": "See the person | See all {count} people",
+        "CLOSE": "Close",
+        "GOING": "Sending again to {count} person | Sending again to {count} people",
+        "GOING_HINT": "You can leave this screen. I will let you know here when it is done.",
+        "DONE_BUTTON": "Done. I sent the button to {count} person. | Done. I sent the button to {count} people.",
+        "DONE": "Done. {count} person got it. | Done. {count} people got it."
       }
     },
     "DONO": {

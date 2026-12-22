@@ -164,7 +164,8 @@
         "not_caught": "Não vi este comentário a tempo. Responda você.",
         "kept": "Não soube responder, ou é um assunto seu. Responda no comentário.",
         "skipped_comment": "Não era pergunta. Deixei como está.",
-        "older_comment": "Mais de 7 dias: não respondo mais. Responda no comentário, se quiser."
+        "older_comment": "Mais de 7 dias: não respondo mais. Responda no comentário, se quiser.",
+        "expired": "A Meta só deixa mandar no privado até 7 dias depois, e a vez desta pessoa não chegou a tempo. Responda no comentário."
       },
       "KIND_PRIVADO": {
         "skipped": "Não parecia um pedido, então não mandei.",
@@ -251,6 +252,27 @@
           "VER_AVISO": "Ver o aviso"
         },
         "TOAST": "Pronto. {nome} recebeu no privado."
+      },
+      "QUEUE": {
+        "LEFT": "Falta {count} pessoa. | Faltam {count} pessoas.",
+        "HOURS": "Termino em cerca de {count} hora. | Termino em cerca de {count} horas.",
+        "HINT": "{rede} limita as mensagens por hora. Eu continuo sozinho.",
+        "WHO": {
+          "instagram": "O Instagram",
+          "facebook": "O Facebook",
+          "both": "A Meta"
+        }
+      },
+      "RETRY_ALL": {
+        "TITLE": "{count} pessoa ficou sem receber | {count} pessoas ficaram sem receber",
+        "TEXT": "{rede} não aceitou na hora. Toque em “Tentar de novo” e eu mando outra vez.",
+        "BUTTON": "Tentar de novo",
+        "SEE": "Ver a pessoa | Ver as {count} pessoas",
+        "CLOSE": "Fechar",
+        "GOING": "Mandando de novo para {count} pessoa | Mandando de novo para {count} pessoas",
+        "GOING_HINT": "Pode sair desta tela. Aviso aqui quando terminar.",
+        "DONE_BUTTON": "Pronto. Mandei o botão para {count} pessoa. | Pronto. Mandei o botão para {count} pessoas.",
+        "DONE": "Pronto. {count} pessoa recebeu. | Pronto. {count} pessoas receberam."
       }
     },
     "DONO": {

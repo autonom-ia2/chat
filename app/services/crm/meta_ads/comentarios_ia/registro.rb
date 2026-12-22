@@ -27,6 +27,10 @@ module Crm::MetaAds::ComentariosIa::Registro
   NAO_CUIDOU = 'ai_unread'.freeze
   # Era o caso do privado, mas a pessoa já tem um deste post (outro comentário dela, ou o que alguém mandou na tela).
   JA_TEM_PRIVADO = 'private_reply_already'.freeze
+  # O limite de mensagens por hora da Meta (#4010, EsperaDoLimite): a pessoa está na fila, ou os 7 dias passaram antes da
+  # vez dela.
+  NA_FILA = 'private_reply_waiting'.freeze
+  VENCEU_NA_FILA = 'private_reply_expired'.freeze
   # Chegou sem cuidado ligado (#2519): a IA não cuida, e o comentário fica com o dono. Antes, sumia sem registro.
   SEM_CUIDADO = 'no_care'.freeze
   # #3489: o envio que o dono pediu pelo botão terminou (mandou, recusou ou não pôde). A tela lê a hora no Painel (`owner_tried_at`).

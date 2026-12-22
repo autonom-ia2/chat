@@ -10,6 +10,8 @@
 #   (#2519) também: o comentário que chegou sem cuidado ligado, para não sumir sem registro. `owner_private_tried` (#3489): a hora
 #   em que o envio pedido pelo dono, no botão "Chamar no privado", terminou (mandou, recusou ou não pôde); uma linha por comentário,
 #   com `at` trocado a cada pedido. Só serve para a tela saber que o pedido acabou: não é "Esperando você" nem ação na Meta.
+#   `private_reply_waiting` (#4010): o limite de mensagens por hora da Meta, a pessoa está na fila (EsperaDoLimite); a linha sai
+#   quando chega a vez dela. `private_reply_expired`: os 7 dias do comentário passaram antes da vez.
 # - `actor`: `user` (com `user_id`) ou `ai`.
 # - `conversation_id`: na resposta no privado, a conversa da caixa onde ela continua.
 # - `ai_decision`, `ai_confidence` e `ai_reason` (#2424): só na linha `ai_seen`, o que a IA escolheu, com que certeza
@@ -34,7 +36,8 @@ class Crm::MetaAdsCommentAction < ApplicationRecord
 
   NETWORKS = %w[instagram facebook].freeze
   ACTIONS = %w[private_reply reply page_reply hide show delete ai_seen to_you private_reply_failed private_reply_unsure
-               kept_for_owner ai_unread private_reply_already no_care owner_private_tried].freeze
+               kept_for_owner ai_unread private_reply_already no_care owner_private_tried private_reply_waiting
+               private_reply_expired].freeze
   ONCE = %w[private_reply ai_seen].freeze
   # O que a pessoa faz no comentário pela plataforma, fora o privado (#2519): a IA não age por cima, e o Painel não o
   # traz como "não vi a tempo". O privado da pessoa tem caminho próprio (a IA diz "já recebeu").

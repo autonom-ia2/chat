@@ -76,6 +76,8 @@ const {
   lerAntigos,
   privados,
   mandarPrivado,
+  deNovo,
+  mandarDeNovo,
 } = useCuidado(() => props.target);
 // #2454: "O que eu vi na foto" no passo 1, só com a flag meta_ads_comentarios_ia.
 const { isCloudFeatureEnabled, accountScopedRoute } = useAccount();
@@ -596,6 +598,7 @@ const textoDosAntigos = computed(() =>
         :can-reply="canReply"
         :no-anuncio="origin === 'anuncio'"
         :privados="privados"
+        :de-novo="deNovo"
         :aviso-no-alto="privadoTravado"
         :sem-leitura="bloqueado"
         @pause="pause"
@@ -603,6 +606,7 @@ const textoDosAntigos = computed(() =>
         @reply="emit('reply')"
         @read-old="oldDialog?.open()"
         @send-private="pedirPrivado"
+        @retry-all="mandarDeNovo"
         @connect="conectar"
         @ver-aviso="focarAviso"
         @inbox="openInbox"

@@ -1,0 +1,201 @@
+import { mount } from '@vue/test-utils';
+import { createI18n } from 'vue-i18n';
+import en from 'dashboard/i18n/locale/en/metaAdsComentariosIa.json';
+import ptBR from 'dashboard/i18n/locale/pt_BR/metaAdsComentariosIa.json';
+import CuidarLigado from '../CuidarLigado.vue';
+import { SO_SEGUIDOR } from '../caminhoDoPrivado';
+import { painelDoCuidado } from './painelDoCuidado';
+
+// #4010: o limite de mensagens por hora da Meta, na tela do cuidado ligado.
+vi.mock('dashboard/composables/useAccount', () => ({
+  useAccount: () => ({
+    accountScopedRoute: (name, params) => ({ name, params }),
+    isCloudFeatureEnabled: () => false,
+  }),
+}));
+vi.mock('dashboard/composables/useCanManage', () => ({
+  usePermissionGranted: () => ({ value: true }),
+}));
+vi.mock(
+  'dashboard/routes/dashboard/autonomia/agentes/composables/usePermissoesDaJornada',
+  () => ({
+    usePermissoesDaJornada: () => ({ podeConectarCanal: { value: true } }),
+  })
+);
+
+const recusado = id => ({
+  id,
+  kind: 'failed',
+  network: 'instagram',
+  author: `pessoa_${id}`,
+  text: 'Eu quero!',
+  created_time: '2026-12-22T10:00:00Z',
+  can_send_private: true,
+  can_retry: true,
+});
+const montar = (data = {}, props = {}, locale = 'pt_BR') =>
+  mount(CuidarLigado, {
+    props: {
+      data: painelDoCuidado({ care: 'on', modes: ['private'], ...data }),
+      canManage: true,
+      ...props,
+    },
+    global: {
+      plugins: [
+        createI18n({ legacy: false, locale, messages: { pt_BR: ptBR, en } }),
+      ],
+      stubs: { 'router-link': { template: '<a><slot /></a>' } },
+    },
+  });
+const fila = (extra = {}) => ({
+  queue: { waiting: 0, retrying: [], hours: 0, retried: 0, ...extra },
+});
+const aviso = (wrapper, qual) =>
+  wrapper.find(`[data-ia-queue-notice="${qual}"]`);
+
+describe('CuidarLigado: o limite por hora da Meta (#4010)', () => {
+  it('sem fila, nenhum aviso', () => {
+    expect(montar(fila()).find('[data-ia-queue]').exists()).toBe(false);
+    expect(montar().find('[data-ia-queue]').exists()).toBe(false);
+  });
+
+  it.each([
+    ['pt_BR', 38, 2, 'Faltam 38 pessoas. Termino em cerca de 2 horas.'],
+    ['pt_BR', 1, 1, 'Falta 1 pessoa. Termino em cerca de 1 hora.'],
+    ['en', 38, 2, '38 people to go. I will finish in about 2 hours.'],
+  ])('%s: %s esperam a vez, %s h', (locale, waiting, hours, texto) => {
+    const wrapper = montar(fila({ waiting, hours }), {}, locale);
+    expect(aviso(wrapper, 'waiting').text()).toContain(texto);
+  });
+
+  it('o Facebook é chamado pelo nome', () => {
+    const wrapper = montar({
+      ...fila({ waiting: 2, hours: 1 }),
+      network: 'facebook',
+    });
+    expect(aviso(wrapper, 'waiting').text()).toContain(
+      'O Facebook limita as mensagens por hora.'
+    );
+  });
+
+  it('pausado ou sem conseguir ler os comentários: não promete que continua sozinho', () => {
+    const esperando = fila({ waiting: 38, hours: 2 });
+    expect(
+      aviso(montar({ ...esperando, care: 'paused' }), 'waiting').exists()
+    ).toBe(false);
+    expect(
+      aviso(montar(esperando, { semLeitura: true }), 'waiting').exists()
+    ).toBe(false);
+  });
+
+  it('várias recusadas: "Esperando você" no alto, um botão para todas e a lista recolhida', async () => {
+    const outro = { ...recusado('9'), kind: 'complaint', can_retry: false };
+    const wrapper = montar({
+      ...fila(),
+      to_see: [recusado('1'), recusado('2'), outro],
+    });
+    const html = wrapper.html();
+    expect(html.indexOf('data-ia-to-see="waiting"')).toBeLessThan(
+      html.indexOf('data-ia-badge')
+    );
+    expect(wrapper.find('[data-ia-retry-all]').text()).toContain(
+      '2 pessoas ficaram sem receber'
+    );
+    // A reclamação não é recusa: continua à vista.
+    expect(wrapper.text()).toContain('pessoa_9');
+    expect(wrapper.text()).not.toContain('pessoa_1');
+
+    const ver = wrapper.find('[data-ia-retry-all-see]');
+    expect(ver.attributes('aria-expanded')).toBe('false');
+    await ver.trigger('click');
+    expect(wrapper.text()).toContain('pessoa_1');
+    expect(ver.attributes('aria-expanded')).toBe('true');
+    // O botão de todos já resolve estes: o cartão não repete outro.
+    expect(
+      wrapper
+        .find('[data-ia-to-see-row="failed"] [data-ia-send-private]')
+        .exists()
+    ).toBe(false);
+
+    await wrapper.find('[data-ia-retry-all-button]').trigger('click');
+    expect(wrapper.emitted('retry-all')).toHaveLength(1);
+  });
+
+  it('uma só recusada fica no cartão dela; quem não pode mudar o cuidado não vê o botão', () => {
+    expect(
+      montar({ to_see: [recusado('1')] })
+        .find('[data-ia-retry-all]')
+        .exists()
+    ).toBe(false);
+    expect(
+      montar({ to_see: [recusado('1'), recusado('2')] }, { canManage: false })
+        .find('[data-ia-retry-all]')
+        .exists()
+    ).toBe(false);
+  });
+
+  it('mandando de novo: diz para quantas, sem o resultado de antes', () => {
+    const wrapper = montar(fila({ retrying: ['1', '2'], retried: 5 }));
+    expect(aviso(wrapper, 'retrying').text()).toContain(
+      'Mandando de novo para 2 pessoas'
+    );
+    expect(aviso(wrapper, 'retried').exists()).toBe(false);
+  });
+
+  it.each([
+    ['direct', 38, 'Pronto. 38 pessoas receberam.'],
+    ['direct', 1, 'Pronto. 1 pessoa recebeu.'],
+    [SO_SEGUIDOR, 38, 'Pronto. Mandei o botão para 38 pessoas.'],
+  ])('terminou (%s, %s): %s', (delivery, retried, texto) => {
+    const wrapper = montar({ ...fila({ retried }), delivery });
+    expect(aviso(wrapper, 'retried').text()).toBe(texto);
+  });
+
+  it('o pedido falhou: o motivo aparece junto do botão, com o foco', async () => {
+    const wrapper = mount(
+      { ...CuidarLigado },
+      {
+        attachTo: document.body,
+        props: {
+          data: painelDoCuidado({
+            care: 'on',
+            modes: ['private'],
+            to_see: [recusado('1'), recusado('2')],
+          }),
+          canManage: true,
+          deNovo: { indo: true, erro: null },
+        },
+        global: {
+          plugins: [
+            createI18n({
+              legacy: false,
+              locale: 'pt_BR',
+              messages: { pt_BR: ptBR },
+            }),
+          ],
+          stubs: { 'router-link': { template: '<a><slot /></a>' } },
+        },
+      }
+    );
+    await wrapper.setProps({ deNovo: { indo: false, erro: 'rede' } });
+    await wrapper.vm.$nextTick();
+    const erro = wrapper.find('[data-ia-retry-all-error]');
+    expect(erro.text()).toContain('Confira a internet');
+    expect(document.activeElement).toBe(erro.element);
+    wrapper.unmount();
+  });
+
+  it('passaram os 7 dias antes da vez: o cartão diz o porquê e o que fazer', () => {
+    const wrapper = montar({
+      to_see: [
+        {
+          ...recusado('1'),
+          kind: 'expired',
+          can_send_private: false,
+          can_retry: false,
+        },
+      ],
+    });
+    expect(wrapper.text()).toContain('a vez desta pessoa não chegou a tempo');
+  });
+});

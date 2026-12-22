@@ -6,16 +6,16 @@ RSpec.describe Crm::MetaAds::ComentariosIa::CuidarJob do
     { 'network' => 'instagram', 'account_id' => account.id, 'inbox_id' => 1, 'owner_id' => 'ig-1', 'post_id' => '1790',
       'ad_id' => nil, 'comment_id' => 'c-1', 'parent_id' => nil, 'from_id' => 'igsid-1', 'created_time' => '2026-10-27T10:00:00Z' }
   end
-  let(:cuidar) { instance_double(Crm::MetaAds::ComentariosIa::Cuidar) }
+  let(:cuidar) { instance_double(Crm::MetaAds::ComentariosIa::CuidarNaOrdem) }
 
-  before { allow(Crm::MetaAds::ComentariosIa::Cuidar).to receive(:new).and_return(cuidar) }
+  before { allow(Crm::MetaAds::ComentariosIa::CuidarNaOrdem).to receive(:new).and_return(cuidar) }
 
   it 'cuida do comentário' do
     allow(cuidar).to receive(:call)
 
     described_class.perform_now(dados)
 
-    expect(Crm::MetaAds::ComentariosIa::Cuidar).to have_received(:new).with(an_object_having_attributes(comment_id: 'c-1'))
+    expect(Crm::MetaAds::ComentariosIa::CuidarNaOrdem).to have_received(:new).with(an_object_having_attributes(comment_id: 'c-1'))
     expect(cuidar).to have_received(:call)
   end
 

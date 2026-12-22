@@ -18,7 +18,8 @@
 # - a resposta dada direto no app do Instagram (fora da plataforma) não deixa linha: o comentário segue contado até os
 #   7 dias.
 module Crm::MetaAds::ComentariosIa::Esperando
-  COM_O_DONO = %w[ai_unread kept_for_owner to_you private_reply_failed private_reply_unsure private_reply_already].freeze
+  COM_O_DONO = %w[ai_unread kept_for_owner to_you private_reply_failed private_reply_unsure private_reply_already
+                  private_reply_expired].freeze
 
   module_function
 

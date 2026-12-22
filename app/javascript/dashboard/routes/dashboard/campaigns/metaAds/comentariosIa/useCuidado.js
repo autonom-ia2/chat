@@ -97,6 +97,10 @@ const DO_COMENTARIO = [
 // servidor aceita outro pedido.
 export const ESPERA_DO_PRIVADO = { cada: 4000, ate: 100000 };
 
+// #4010: o "Tentar de novo" para todos pode levar segundos ou, com o limite por hora da Meta, horas. A tela lê o Painel de novo
+// depressa no começo e devagar depois: cada leitura vai à Meta.
+export const ESPERA_DA_FILA = { cada: 10000, depressa: 12, devagar: 60000 };
+
 // O mesmo alvo, comparado pelo que ele é (kind, id, perfil), não pela referência do objeto.
 const chaveDo = alvo => (alvo ? `${alvo.kind}:${alvo.id}:${alvo.perfil}` : '');
 
@@ -299,8 +303,14 @@ export function useCuidado(alvo) {
     no_permission: 'meta_recusou',
     unsure: 'unsure',
   };
+  const naFilaDoLimite = () => painel.value?.queue?.retrying || [];
   const acabou = (id, estado, item, completa) => {
     if (!item && !completa) return;
+    // #4010: bateu no limite por hora da Meta. Não saiu ainda: quem conta é o aviso da fila.
+    if (!item && naFilaDoLimite().includes(id)) {
+      guardarPrivado(id, null);
+      return;
+    }
     if (!item) {
       guardarPrivado(id, {
         fase: 'saiu',
@@ -372,16 +382,66 @@ export function useCuidado(alvo) {
     return true;
   };
 
+  // #4010: "Tentar de novo" para todos os que a rede recusou. `erro` é o código que a tela explica (falhaDoPrivado).
+  const deNovo = ref({ indo: false, erro: null });
+  let relogioDaFila = null;
+  let leiturasDaFila = 0;
+  const pararDeOlharAFila = () => {
+    clearTimeout(relogioDaFila);
+    relogioDaFila = null;
+  };
+  const olharAFila = () => {
+    pararDeOlharAFila();
+    if (!naFilaDoLimite().length) {
+      leiturasDaFila = 0;
+      return;
+    }
+    const espera =
+      leiturasDaFila < ESPERA_DA_FILA.depressa
+        ? ESPERA_DA_FILA.cada
+        : ESPERA_DA_FILA.devagar;
+    relogioDaFila = setTimeout(async () => {
+      leiturasDaFila += 1;
+      if (!document.hidden) await lerSemErro();
+      olharAFila();
+    }, espera);
+  };
+  watch(painel, olharAFila);
+  const mandarDeNovo = async () => {
+    if (deNovo.value.indo) return false;
+    const deQuem = chaveDo(target());
+    deNovo.value = { indo: true, erro: null };
+    let erroDoPedido = null;
+    try {
+      await ComentariosIaAPI.mandarDeNovo(target());
+    } catch (error) {
+      erroDoPedido = falhaDoPrivado(error);
+    }
+    if (deQuem !== chaveDo(target())) return false;
+    // Outra pessoa já pediu, ou ninguém mais espera: a lista lida agora diz o que há.
+    if (erroDoPedido === 'comment_not_found') erroDoPedido = null;
+    if (!erroDoPedido) await lerSemErro();
+    if (deQuem !== chaveDo(target())) return false;
+    deNovo.value = { indo: false, erro: erroDoPedido };
+    return !erroDoPedido;
+  };
+
   watch(target, carregar, { immediate: true, deep: true });
   // Outro alvo: o que valia para o anterior sai, e nenhuma releitura pendente cai no novo.
   watch(
     () => chaveDo(target()),
     () => {
       parar();
+      pararDeOlharAFila();
       privados.value = {};
+      deNovo.value = { indo: false, erro: null };
     }
   );
-  if (getCurrentScope()) onScopeDispose(parar);
+  if (getCurrentScope())
+    onScopeDispose(() => {
+      parar();
+      pararDeOlharAFila();
+    });
 
   return {
     painel,
@@ -401,6 +461,8 @@ export function useCuidado(alvo) {
     lerAntigos,
     privados,
     mandarPrivado,
+    deNovo,
+    mandarDeNovo,
   };
 }
 

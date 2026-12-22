@@ -159,6 +159,63 @@ RSpec.describe Crm::MetaAds::ComentariosIa::Painel do
     end
   end
 
+  # #4010: o limite de mensagens por hora da Meta.
+  describe 'a fila do limite por hora (#4010)' do
+    let(:espera) { Crm::MetaAds::ComentariosIa::EsperaDoLimite }
+
+    before { allow(Crm::MetaAds::ComentariosIa::EsperaDoLimiteJob).to receive(:perform_later) }
+
+    after { %w[1 2 3].each { |id| espera.sair!(inbox.id, id) } }
+
+    def recusado(id)
+      acao(id, 'ai_seen', quando: 1.hour.ago)
+      acao(id, 'private_reply_failed', quando: 1.hour.ago)
+    end
+
+    it 'quem está na fila não está com o dono; pausado ou com os 7 dias vencidos, está, com o porquê', :aggregate_failures do
+      %w[1 5].each do |id|
+        acao(id, 'ai_seen')
+        acao(id, 'private_reply_waiting')
+      end
+      motivos = -> { painel.payload[:to_see].to_h { |item| [item[:id], item[:kind]] } }
+
+      expect(motivos.call).to include('5' => 'expired')
+      expect(motivos.call).not_to have_key('1')
+
+      care.update!(status: 'paused')
+      painel.cuidado.reload
+      expect(motivos.call).to include('1' => 'paused', '5' => 'expired')
+    end
+
+    it '"Tentar de novo" põe na fila todos os recusados que ainda não ganharam outra tentativa, e só eles', :aggregate_failures do
+      recusado('1')
+      recusado('2')
+      recusado('3')
+      acao('3', 'owner_private_tried')
+
+      expect(painel.payload[:to_see].select { |item| item[:can_retry] }.pluck(:id)).to eq(%w[1 2])
+      expect(painel.mandar_de_novo!).to eq(2)
+
+      novo = described_class.new(account: account, alvo: alvo, fonte: fonte, conversation_access: ve_tudo, viewer: admin).payload
+      expect(novo[:queue]).to include(waiting: 0, retrying: match_array(%w[1 2]), retried: 0)
+      expect(novo[:to_see].pluck(:id)).not_to include('1', '2')
+    end
+
+    it 'quando o "Tentar de novo" acaba, diz quantas a Meta aceitou' do
+      recusado('1')
+      recusado('2')
+      painel.mandar_de_novo!
+      %w[1 2].each { |id| espera.sair!(inbox.id, id) }
+      acao('1', 'private_reply').confirm!
+
+      expect(espera.do_cuidado(care, [inbox.id])).to include(retrying: [], retried: 1)
+    end
+
+    it 'sem ninguém para tentar de novo: comment_not_found' do
+      expect { painel.mandar_de_novo! }.to raise_error(described_class::Error, 'comment_not_found')
+    end
+  end
+
   # #3306: onde a IA responde e quem responde.
   describe 'a resposta no próprio comentário (#3306)' do
     def salvar(**dados)

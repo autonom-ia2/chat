@@ -17,6 +17,8 @@
 # E o pedido sempre deixa um desfecho visível (Registro::TENTOU_O_DONO, mais o que o envio gravar): sem isso o botão voltaria
 # sem dizer nada.
 class Crm::MetaAds::ComentariosIa::CuidarPeloDono < Crm::MetaAds::ComentariosIa::Cuidar
+  include Crm::MetaAds::ComentariosIa::TrocaOMotivo
+
   # `care_id`: o cuidado da tela em que o dono tocou. O motor acha o cuidado pelo post; num post impulsionado pode haver o do
   # post e o do anúncio, e a mensagem que sai é a do cuidado que o dono estava vendo.
   def initialize(comentario, care_id: nil, **)
@@ -109,14 +111,6 @@ class Crm::MetaAds::ComentariosIa::CuidarPeloDono < Crm::MetaAds::ComentariosIa:
     responder('private', textos[:publico])
   end
 
-  # O "esperando você" do perfil em Seus posts é guardado (SeusPosts::Leitura): o comentário que acabou de ser cuidado não
-  # pode voltar a ele. O privado já saiu: uma falha aqui vai para o rastreador e não impede a frase pública.
-  def esquecer_a_espera
-    SeusPosts::Leitura.esquecer_esperando(inbox.account, inbox.channel)
-  rescue StandardError => e
-    ChatwootExceptionTracker.new(e, account: inbox.account).capture_exception
-  end
-
   # Com a escrita ligada, a IA escreve a mensagem e a frase deste comentário, como no motor. Se ela não souber o que dizer ou
   # estiver fora do ar, o dono já decidiu: vai o que ele escreveu no cuidado, e o motivo vai ao log, só com ids.
   def textos_do_dono
@@ -137,9 +131,18 @@ class Crm::MetaAds::ComentariosIa::CuidarPeloDono < Crm::MetaAds::ComentariosIa:
   def nao_saiu_do_dono(envio)
     return if envio.erro == Crm::MetaAds::ComentariosIa::Rede::JA_FEITO
     return trocar_o_motivo { para_voce('private_reply_unsure') } if envio.talvez_entregue
+    return limite_da_meta(envio, 'private') if Crm::MetaAds::ComentariosIa::LimiteDaMeta.do_envio?(envio)
 
     soltar_minha_pessoa
     trocar_o_motivo { para_voce('private_reply_failed', recusa: { codigo: envio.codigo, subcodigo: envio.subcodigo }) }
+  end
+
+  # O limite de mensagens por hora da Meta (#4010): o pedido do dono fica na fila da caixa e sai na vez dele.
+  def esperar(decisao)
+    @registro.soltar_com_o_dono!(registrado)
+    espera = Crm::MetaAds::ComentariosIa::EsperaDoLimite
+    espera.guardar_pedido!(care, [@comentario.comment_id])
+    espera.entrar!(@comentario, care: care, decisao: decisao, de_novo: true)
   end
 
   # O comentário continua como estava: a leitura que este pedido reservou não fica sem decisão, e o motivo de antes (o dono já o
@@ -157,17 +160,8 @@ class Crm::MetaAds::ComentariosIa::CuidarPeloDono < Crm::MetaAds::ComentariosIa:
   end
 
   def trocar_o_motivo
-    @conversa_do_dono = @registro.conversa_do_dono(registrado)
-    @registro.soltar_com_o_dono!(registrado)
+    esquecer_o_motivo
     yield
-  end
-
-  # A conversa "para você" que o motivo de antes já abriu serve ao de agora: cada toque em "Tentar de novo" não abre outra,
-  # atribuída e notificada para alguém da equipe.
-  def para_voce(motivo, recusa: {})
-    codigos = recusa.compact
-    opcoes = { conversation: @conversa_do_dono || @conversa.para_voce!(@comentario, care, motivo) }.merge(codigos.empty? ? {} : { recusa: codigos })
-    @registro.gravar!(registrado, motivo, **opcoes)
   end
 
   # Só o cuidado ligado da tela em que o dono tocou: pausado entre o toque e o envio, nada sai. Sem `care_id`, o do motor.
