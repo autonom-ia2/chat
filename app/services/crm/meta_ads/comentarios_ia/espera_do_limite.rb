@@ -72,7 +72,7 @@ module Crm::MetaAds::ComentariosIa::EsperaDoLimite # rubocop:disable Metrics/Mod
   # O banco vem antes de tudo, e gravado nele a pessoa já está esperando: um Redis fora do ar aqui não volta como erro para quem
   # chamou, que soltaria a leitura e decidiria de novo. RefazerAFila a põe no lugar. Entrar de novo não muda nada: a ordem é a do
   # comentário. `limite`: a Meta acabou de recusar o primeiro por limite, e a caixa dele para.
-  # `primeira`: ninguém desta leva recebeu nada antes (#4039), e a tela não diz "de novo".
+  # `primeira`: há nesta leva quem pode nunca ter recebido uma tentativa (#4039), e a tela não diz "de novo".
   def entrar_todos!(comentarios, care:, decisao:, de_novo: false, limite: false, primeira: false) # rubocop:disable Metrics/ParameterLists
     lugares = comentarios.map { |comentario| Lugar.new(comentario: comentario, care_id: care.id, decisao: decisao, de_novo: de_novo) }
     no_banco!(care, lugares)

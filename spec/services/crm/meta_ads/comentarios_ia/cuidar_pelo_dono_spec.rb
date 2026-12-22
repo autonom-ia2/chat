@@ -70,7 +70,7 @@ RSpec.describe Crm::MetaAds::ComentariosIa::CuidarPeloDono do
 
     mandar
 
-    expect(espera).to have_received(:entrar!).with(lido, care: care, decisao: 'private', de_novo: true, limite: true)
+    expect(espera).to have_received(:entrar!).with(lido, care: care, decisao: 'private', de_novo: true, limite: true, primeira: true)
     expect(registro).not_to have_received(:soltar_pessoa!)
     expect(conversa).not_to have_received(:para_voce!)
   end
@@ -82,7 +82,7 @@ RSpec.describe Crm::MetaAds::ComentariosIa::CuidarPeloDono do
     mandar
 
     expect(rede).not_to have_received(:privado)
-    expect(espera).to have_received(:entrar!).with(lido, care: care, decisao: 'private', de_novo: true, limite: false)
+    expect(espera).to have_received(:entrar!).with(lido, care: care, decisao: 'private', de_novo: true, limite: false, primeira: true)
     expect(registro).to have_received(:tentou_pelo_dono!).with(lido)
   end
 
