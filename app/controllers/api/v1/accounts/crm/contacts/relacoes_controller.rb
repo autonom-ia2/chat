@@ -7,7 +7,7 @@
 #   GET /api/v1/accounts/:account_id/crm/contacts/:contact_id/relacao
 #     -> { relacao, cardsAbertos, podeEditar }  (cardsAbertos: os abertos que a pessoa pode arquivar, para perguntar "Arquivar?")
 #   PUT /api/v1/accounts/:account_id/crm/contacts/:contact_id/relacao  { relacao, arquivar_cards, desfazer }
-#     -> { relacao, cardsArquivados, cardsNaoArquivados }
+#     -> { relacao, cardsArquivados, cardsNaoArquivados }; com desfazer, também { desfeito }
 #
 # Pessoa próxima (#4009), só com a flag `agente_sabe_quem_fala`: a relação `proxima` é aceita, `desfazer` volta ao contato
 # que ninguém marcou, e o GET leva também { marcadaEm, marcadaPor: { id, name }, perguntar }. `marcadaPor` é nil quando quem
@@ -24,13 +24,12 @@ class Api::V1::Accounts::Crm::Contacts::RelacoesController < Api::V1::Accounts::
 
   def update
     authorize @contact, :update?
-    return render_unprocessable('crm.relacao.invalid') unless Contact.defined_enums.fetch('relacao').key?(params[:relacao].to_s)
-    return render_unprocessable('crm.relacao.invalid') unless ::Crm::Relacao.aceita?(Current.account, params[:relacao])
+    return render_unprocessable('crm.relacao.invalid') unless relacao_aceita?
 
     resultado = ::Crm::Relacao::Marcar.new(contact: @contact, user: Current.user, account_user: Current.account_user,
                                            relacao: params[:relacao], arquivar_cards: arquivar_cards?, desfazer: desfazer?).perform
     render json: { relacao: resultado[:relacao], cardsArquivados: resultado[:cards_arquivados],
-                   cardsNaoArquivados: resultado[:cards_nao_arquivados] }
+                   cardsNaoArquivados: resultado[:cards_nao_arquivados], **resultado.slice(:desfeito) }
   end
 
   private
@@ -41,6 +40,10 @@ class Api::V1::Accounts::Crm::Contacts::RelacoesController < Api::V1::Accounts::
 
   def fetch_contact
     @contact = Current.account.contacts.find(params[:contact_id])
+  end
+
+  def relacao_aceita?
+    Contact.defined_enums.fetch('relacao').key?(params[:relacao].to_s) && ::Crm::Relacao.aceita?(Current.account, params[:relacao])
   end
 
   def arquivar_cards?

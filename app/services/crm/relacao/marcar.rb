@@ -7,10 +7,11 @@
 # deixa arquivar (Crm::CardPolicy#destroy?). Card escondido dela não entra em conta nenhuma, nem no que ficou aberto.
 #
 # Guarda quando e quem marcou (#4009), também em "Interessado": é uma resposta, e a tela não pergunta de novo. `desfazer`
-# volta ao contato que ninguém marcou, e a pergunta pode aparecer outra vez.
+# volta ao contato que ninguém marcou, e a pergunta pode aparecer outra vez. Só desfaz a marca da própria pessoa: se outra
+# marcou nesse meio-tempo, nada muda, e `desfeito` vem false.
 #
 #   Crm::Relacao::Marcar.new(contact:, user:, account_user:, relacao:, arquivar_cards:, desfazer:).perform
-#   -> { relacao:, cards_arquivados:, cards_nao_arquivados: }
+#   -> { relacao:, cards_arquivados:, cards_nao_arquivados: }; com `desfazer`, também { desfeito: }
 class Crm::Relacao::Marcar
   def self.arquivaveis(contact:, user:, account_user:)
     abertos = contact.account.crm_cards.where(contact_id: contact.id, status: :open)
@@ -24,11 +25,13 @@ class Crm::Relacao::Marcar
     @user = user
     @account_user = account_user
     @desfazer = desfazer
-    @relacao = desfazer ? 'interessado' : relacao.to_s
+    @relacao = relacao.to_s
     @arquivar_cards = arquivar_cards
   end
 
   def perform
+    return desfazer if @desfazer
+
     conversas = []
     ActiveRecord::Base.transaction do
       @contact.update!(relacao: @relacao, **marcacao)
@@ -41,9 +44,16 @@ class Crm::Relacao::Marcar
 
   private
 
-  def marcacao
-    return { relacao_marcada_em: nil, relacao_marcada_por_id: nil } if @desfazer
+  # A conferência e a gravação com o contato travado: a marca que outra pessoa pôs um instante antes não se perde.
+  def desfazer
+    desfeito = @contact.with_lock do
+      @user.present? && @contact.relacao_marcada_por_id == @user.id &&
+        @contact.update!(relacao: :interessado, relacao_marcada_em: nil, relacao_marcada_por_id: nil)
+    end
+    { relacao: @contact.relacao, cards_arquivados: 0, cards_nao_arquivados: 0, desfeito: desfeito }
+  end
 
+  def marcacao
     { relacao_marcada_em: Time.current, relacao_marcada_por_id: @user&.id }
   end
 
