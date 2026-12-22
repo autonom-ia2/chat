@@ -15,7 +15,7 @@ vi.mock('dashboard/components-next/dialog/Dialog.vue', () => ({
     setup(_, { expose }) {
       expose({ open: () => {}, close: () => {} });
     },
-    template: '<div><slot /><slot name="footer" /></div>',
+    template: '<div data-janela><slot /><slot name="footer" /></div>',
   },
 }));
 vi.mock('next/avatar/Avatar.vue', () => ({
@@ -277,6 +277,53 @@ describe('PassarParaButton', () => {
     await wrapper.find('[data-falhou-ao-ler] button').trigger('click');
     await flushPromises();
     expect(wrapper.findAll('[data-opcao-pessoa]')).toHaveLength(2);
+  });
+
+  it('a janela rola, e a confirmação, a recusa e os botões ficam no rodapé preso, fora da lista', async () => {
+    // Arrange
+    api.passar.mockRejectedValue({
+      response: { data: { codigo: 'nao_atende_cliente' } },
+    });
+    const wrapper = montar();
+    await wrapper.find('[data-passar-para]').trigger('click');
+    await flushPromises();
+    const rodape = wrapper.find('[data-rodape]');
+
+    // Assert
+    expect(wrapper.find('[data-janela]').attributes()).toHaveProperty(
+      'overflow-y-auto'
+    );
+    expect(rodape.classes()).toEqual(
+      expect.arrayContaining(['sticky', 'bottom-0'])
+    );
+    expect(rodape.find('[data-confirmar]').exists()).toBe(true);
+
+    // Act
+    await wrapper.find('[data-opcao-ia] input').setValue(true);
+    expect(rodape.find('[data-confirmacao]').exists()).toBe(true);
+    await wrapper.find('[data-confirmar]').trigger('click');
+    await flushPromises();
+
+    // Assert
+    expect(rodape.find('[data-recusa]').exists()).toBe(true);
+  });
+
+  it('quem foi escolhido é trazido para fora de trás do rodapé', async () => {
+    // Arrange
+    const wrapper = montar();
+    await wrapper.find('[data-passar-para]').trigger('click');
+    await flushPromises();
+    const opcao = wrapper.find('[data-opcao-ia]');
+    opcao.element.scrollIntoView = vi.fn();
+
+    // Act
+    await opcao.find('input').setValue(true);
+    await flushPromises();
+
+    // Assert
+    expect(opcao.element.scrollIntoView).toHaveBeenCalledWith({
+      block: 'nearest',
+    });
   });
 
   it('recusa e a releitura falha: a recusa e a lista de antes ficam na tela', async () => {

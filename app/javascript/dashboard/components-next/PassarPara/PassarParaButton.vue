@@ -6,7 +6,7 @@
 // CRM), e o topo da lista oferece "Devolver para …". O servidor só é consultado quando a pessoa abre o botão.
 // #2882 — o robô de outro sistema ligado à caixa (n8n…) entra na mesma lista dos agentes de IA: para quem atende, ele é
 // a IA da caixa, e escolhê-lo devolve a conversa a ele.
-import { computed, ref, watch } from 'vue';
+import { computed, nextTick, ref, watch } from 'vue';
 import { useI18n } from 'vue-i18n';
 import { useStore } from 'vuex';
 import { useAlert } from 'dashboard/composables';
@@ -179,6 +179,12 @@ const abrir = async () => {
   }
 };
 
+// A confirmação aparece no rodapé e ele cresce: quem foi escolhido não pode ficar atrás dele.
+const mostrarEscolhido = async ({ target }) => {
+  await nextTick();
+  target.closest('label')?.scrollIntoView?.({ block: 'nearest' });
+};
+
 const textoDaRecusa = codigo => {
   const conhecido = RECUSAS.includes(codigo) ? codigo : 'erro';
   return t(`${P}.RECUSA.${conhecido.toUpperCase()}`, {
@@ -290,6 +296,7 @@ const confirmar = async () => {
         :description="t(`${P}.DESCRICAO`)"
         :show-cancel-button="false"
         :show-confirm-button="false"
+        overflow-y-auto
         width="md"
       >
         <div
@@ -318,20 +325,7 @@ const confirmar = async () => {
           />
         </div>
 
-        <div v-else class="flex flex-col gap-4">
-          <p
-            v-if="recusa"
-            role="alert"
-            data-recusa
-            class="mb-0 flex items-start gap-2 rounded-xl bg-n-ruby-2 px-3 py-3 text-sm leading-5 text-n-ruby-11"
-          >
-            <span
-              class="i-lucide-circle-alert mt-0.5 size-4 shrink-0"
-              aria-hidden="true"
-            />
-            {{ recusa }}
-          </p>
-
+        <div v-else class="flex flex-col gap-4" @change="mostrarEscolhido">
           <label
             v-if="devolver"
             data-devolver
@@ -378,7 +372,7 @@ const confirmar = async () => {
               v-for="item in pessoas"
               :key="item.valor"
               data-opcao-pessoa
-              class="flex min-h-11 items-center gap-3 rounded-xl border px-3 py-2 has-[:focus-visible]:outline has-[:focus-visible]:outline-2 has-[:focus-visible]:outline-n-brand"
+              class="scroll-mb-64 flex min-h-11 items-center gap-3 rounded-xl border px-3 py-2 has-[:focus-visible]:outline has-[:focus-visible]:outline-2 has-[:focus-visible]:outline-n-brand"
               :class="[
                 escolhido === item.valor
                   ? 'border-n-blue-8 bg-n-blue-2'
@@ -424,7 +418,7 @@ const confirmar = async () => {
               v-for="item in daIa"
               :key="item.valor"
               data-opcao-ia
-              class="flex min-h-11 items-center gap-3 rounded-xl border px-3 py-2 has-[:focus-visible]:outline has-[:focus-visible]:outline-2 has-[:focus-visible]:outline-n-brand"
+              class="scroll-mb-64 flex min-h-11 items-center gap-3 rounded-xl border px-3 py-2 has-[:focus-visible]:outline has-[:focus-visible]:outline-2 has-[:focus-visible]:outline-n-brand"
               :class="[
                 escolhido === item.valor
                   ? 'border-n-blue-8 bg-n-blue-2'
@@ -484,55 +478,75 @@ const confirmar = async () => {
           <p v-if="ninguem" class="mb-0 text-sm text-n-amber-11">
             {{ t(`${P}.NINGUEM`) }}
           </p>
-
-          <div
-            v-if="escolha"
-            data-confirmacao
-            class="flex items-start gap-2 rounded-xl bg-n-alpha-2 px-3 py-3 text-[0.9375rem] leading-6 text-n-slate-12"
-          >
-            <span
-              class="mt-1 size-4 shrink-0 text-n-slate-11"
-              :class="
-                escolha.tipo === 'pessoa' || escolha.devolver
-                  ? 'i-lucide-user-round'
-                  : 'i-lucide-bot'
-              "
-              aria-hidden="true"
-            />
-            {{ confirmacao }}
-          </div>
         </div>
 
+        <!-- Com muita gente na caixa ou tela baixa, a lista rola; a confirmação, a recusa e os botões ficam à vista. -->
         <template #footer>
-          <div class="flex flex-col-reverse gap-2 sm:flex-row sm:justify-end">
-            <NextButton
-              type="button"
-              slate
-              faded
-              class="min-h-11 w-full sm:w-auto"
-              :label="t(`${P}.CANCELAR`)"
-              @click="dialogRef?.close()"
-            />
-            <NextButton
-              type="button"
-              class="min-h-11 w-full sm:w-auto"
-              :icon="
-                escolha?.devolver
-                  ? 'i-lucide-undo-2'
-                  : 'i-lucide-arrow-right-left'
-              "
-              :label="
-                escolha
-                  ? t(escolha.devolver ? `${P}.DEVOLVER` : `${P}.PASSAR_PARA`, {
-                      nome: escolha.nome,
-                    })
-                  : t(`${P}.ESCOLHA`)
-              "
-              :disabled="!escolha || passando"
-              :is-loading="passando"
-              data-confirmar
-              @click="confirmar"
-            />
+          <div
+            data-rodape
+            class="sticky bottom-0 z-10 -mx-6 -mb-6 flex flex-col gap-3 rounded-b-xl border-t border-n-weak bg-n-solid-3 px-6 py-4"
+          >
+            <p
+              v-if="recusa"
+              role="alert"
+              data-recusa
+              class="mb-0 flex items-start gap-2 rounded-xl bg-n-ruby-2 px-3 py-3 text-sm leading-5 text-n-ruby-11"
+            >
+              <span
+                class="i-lucide-circle-alert mt-0.5 size-4 shrink-0"
+                aria-hidden="true"
+              />
+              {{ recusa }}
+            </p>
+            <div
+              v-if="escolha"
+              data-confirmacao
+              class="flex items-start gap-2 rounded-xl bg-n-alpha-2 px-3 py-3 text-[0.9375rem] leading-6 text-n-slate-12"
+            >
+              <span
+                class="mt-1 size-4 shrink-0 text-n-slate-11"
+                :class="
+                  escolha.tipo === 'pessoa' || escolha.devolver
+                    ? 'i-lucide-user-round'
+                    : 'i-lucide-bot'
+                "
+                aria-hidden="true"
+              />
+              {{ confirmacao }}
+            </div>
+            <div class="flex flex-col-reverse gap-2 sm:flex-row sm:justify-end">
+              <NextButton
+                type="button"
+                slate
+                faded
+                class="min-h-11 w-full sm:w-auto"
+                :label="t(`${P}.CANCELAR`)"
+                @click="dialogRef?.close()"
+              />
+              <NextButton
+                type="button"
+                class="min-h-11 w-full sm:w-auto"
+                :icon="
+                  escolha?.devolver
+                    ? 'i-lucide-undo-2'
+                    : 'i-lucide-arrow-right-left'
+                "
+                :label="
+                  escolha
+                    ? t(
+                        escolha.devolver ? `${P}.DEVOLVER` : `${P}.PASSAR_PARA`,
+                        {
+                          nome: escolha.nome,
+                        }
+                      )
+                    : t(`${P}.ESCOLHA`)
+                "
+                :disabled="!escolha || passando"
+                :is-loading="passando"
+                data-confirmar
+                @click="confirmar"
+              />
+            </div>
           </div>
         </template>
       </Dialog>
