@@ -46,21 +46,60 @@ RSpec.describe Crm::Ai::LeitorDeMidia do
   end
 
   # A conta sem a flag do leitor descreve a foto na avaliação do card (Crm::Ai::MediaEnricher).
-  it 'sem a flag do leitor, a avaliação do card descreve a foto pelo link', :aggregate_failures do
-    account.disable_features!(described_class::FLAG)
-    allow(Crm::Ai::Config).to receive(:media_enabled?).and_return(true)
-    stub_request(:get, link).to_return(status: 200, body: foto, headers: { 'Content-Type' => 'image/png' })
-    pipeline = create_crm_pipeline(account: account, user: create(:user, account: account, role: :administrator)).first
-    card = account.crm_cards.create!(pipeline: pipeline, stage: pipeline.stages.first, title: 'Card', contact: conversation.contact,
-                                     primary_conversation: conversation, currency: 'BRL')
+  describe 'sem a flag do leitor' do
+    let(:card) do
+      pipeline = create_crm_pipeline(account: account, user: create(:user, account: account, role: :administrator)).first
+      account.crm_cards.create!(pipeline: pipeline, stage: pipeline.stages.first, title: 'Card', contact: conversation.contact,
+                                primary_conversation: conversation, currency: 'BRL')
+    end
 
-    expect(Crm::Ai::MediaEnricher.new(card: card).perform).to eq(1)
+    before do
+      account.disable_features!(described_class::FLAG)
+      allow(Crm::Ai::Config).to receive(:media_enabled?).and_return(true)
+    end
 
-    expect(Crm::Ai::TextoDaMidia.fragmento(mencao.reload)).to eq('[story em que marcou a conta]: uma sacola da loja')
-    expect(mencao.file).not_to be_attached
-    # Já descrita: a próxima avaliação não paga de novo.
-    expect(Crm::Ai::MediaEnricher.new(card: card.reload).perform).to eq(0)
-    expect(cliente).to have_received(:create).once
+    def avaliar = Crm::Ai::MediaEnricher.new(card: card.reload).perform
+
+    it 'descreve a foto pelo link, uma vez só', :aggregate_failures do
+      stub_request(:get, link).to_return(status: 200, body: foto, headers: { 'Content-Type' => 'image/png' })
+
+      expect(avaliar).to eq(1)
+
+      expect(Crm::Ai::TextoDaMidia.fragmento(mencao.reload)).to eq('[story em que marcou a conta]: uma sacola da loja')
+      expect(mencao.file).not_to be_attached
+      expect(avaliar).to eq(0)
+      expect(cliente).to have_received(:create).once
+    end
+
+    it 'story fora do ar: não tenta de novo', :aggregate_failures do
+      stub_request(:get, link).to_return(status: 404)
+
+      avaliar
+
+      expect(meta).to include('crm_ai_image_done' => true)
+      expect(avaliar).to eq(0)
+    end
+
+    it 'Meta fora do ar: a próxima avaliação descreve', :aggregate_failures do
+      stub_request(:get, link).to_return({ status: 503 }, { status: 200, body: foto, headers: { 'Content-Type' => 'image/png' } })
+
+      avaliar
+      expect(meta).not_to include('crm_ai_image_done')
+
+      avaliar
+      expect(meta['ai_caption']).to eq('uma sacola da loja')
+    end
+
+    it 'não apaga a fala que o agente guardou durante a leitura', :aggregate_failures do
+      stub_request(:get, link).to_return do
+        Attachment.find(mencao.id).update!(meta: { 'transcribed_text' => 'olha que lindo' })
+        { status: 200, body: 'bytes', headers: { 'Content-Type' => 'video/mp4' } }
+      end
+
+      avaliar
+
+      expect(meta).to include('transcribed_text' => 'olha que lindo', 'crm_ai_image_done' => true)
+    end
   end
 
   it 'story fora do ar: marca sem texto e não tenta de novo', :aggregate_failures do

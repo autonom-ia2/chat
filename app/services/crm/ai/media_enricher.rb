@@ -69,7 +69,8 @@ module Crm
 
         case attachment.file_type.to_s
         when 'audio' then transcribe(attachment, credential)
-        when 'image', 'story_mention' then caption(attachment, credential)
+        when 'image' then caption(attachment, credential)
+        when 'story_mention' then descrever_story(attachment, credential)
         end
       end
 
@@ -82,16 +83,35 @@ module Crm
       end
 
       def caption(attachment, credential)
-        client = ResponsesClient.new(
-          credential: credential,
-          feature: 'midia', account: @card.account, pipeline: @card.pipeline
-        )
-        # #4011: a menção num story é lida pelo link; os outros anexos passam como vieram.
-        text = ::Autonomia::Agents::Operate::StoryPeloLink.abrir!(attachment) { |foto| VisionCaptioner.new(client: client).caption(foto) }
+        text = captioner(credential).caption(attachment)
         store(attachment, 'ai_caption', text, done_key: 'crm_ai_image_done')
       rescue StandardError => e
         Rails.logger.warn("[CRM AI] caption failed attachment=#{attachment.id}: #{e.message}")
         store(attachment, 'ai_caption', nil, done_key: 'crm_ai_image_done')
+      end
+
+      def captioner(credential)
+        client = ResponsesClient.new(
+          credential: credential,
+          feature: 'midia', account: @card.account, pipeline: @card.pipeline
+        )
+        VisionCaptioner.new(client: client)
+      end
+
+      # #4011: a menção num story é lida pelo link. Rede ou Meta fora do ar: fica pendente, e a próxima avaliação tenta de novo
+      # enquanto o link valer. Grava sobre o meta atual: o agente pode ter guardado a fala do vídeo no meio.
+      def descrever_story(attachment, credential)
+        text = ::Autonomia::Agents::Operate::StoryPeloLink.abrir!(attachment) { |foto| captioner(credential).caption(foto) }
+        marcar_story(attachment, text)
+      rescue ActiveStorage::FileNotFoundError
+        Rails.logger.warn("[CRM AI] story fica pendente attachment=#{attachment.id}")
+      rescue StandardError => e
+        Rails.logger.warn("[CRM AI] story caption failed attachment=#{attachment.id}: #{e.class}")
+        marcar_story(attachment, nil)
+      end
+
+      def marcar_story(attachment, text)
+        attachment.with_lock { store(attachment, 'ai_caption', text, done_key: 'crm_ai_image_done') }
       end
 
       # Arquivo que ainda não chegou ao storage fica pendente (o job da chegada tenta de novo), e a avaliação segue.
