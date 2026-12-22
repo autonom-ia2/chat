@@ -109,6 +109,18 @@ RSpec.describe Crm::MetaAds::ComentariosIa::Cuidar do
     expect(rede).to have_received(:privado).once
   end
 
+  it 'o comentário editado entre uma tentativa e outra fica com o dono, sem nova pergunta', :aggregate_failures do
+    respostas[:decisao] = Crm::Ai::ResponsesClient::Error.new('network_timeout')
+    expect { cuidar }.to raise_error(Crm::MetaAds::ComentariosIa::Classificador::Indisponivel)
+
+    allow(rede).to receive(:ler).and_return({ text: 'Saudade de você', from_name: 'ana.exemplo' })
+    cuidar
+
+    expect(perguntas).to eq(%i[assunto decisao])
+    expect(acoes).to eq(%w[close_person_topic ai_seen ai_unread])
+    nada_saiu
+  end
+
   it 'a Meta não responde à legenda: nada é perguntado, e o job tenta de novo', :aggregate_failures do
     allow(rede).to receive(:legenda).and_raise(Crm::MetaAds::ComentariosIa::Rede::Indisponivel)
 

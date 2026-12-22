@@ -95,7 +95,15 @@ class Autonomia::Agents::Operate::AssuntoComPessoaProxima
                                          timeout: prazo, total_timeout: prazo)[:text].to_s)
     valida?(resposta) ? resposta : falhou('malformada')
   rescue Crm::Ai::ResponsesClient::Error, JSON::ParserError => e
+    gravar_uso_da_falha(e)
     falhou(e.class.name)
+  end
+
+  # A ida que não voltou não grava uso no cliente: grava aqui, para o custo dela também aparecer.
+  def gravar_uso_da_falha(erro)
+    return unless erro.is_a?(Crm::Ai::ResponsesClient::Error) && erro.passageira?
+
+    Crm::Ai::UsageRecorder.record(account: conta, feature: self.class::FEATURE, model: MODELO)
   end
 
   def valida?(resposta)

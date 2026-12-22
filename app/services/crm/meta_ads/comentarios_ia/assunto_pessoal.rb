@@ -1,6 +1,6 @@
 # IA cuida dos comentários (#4009): quem comentou é próximo do dono. Antes de decidir o que fazer com o comentário, uma
 # pergunta só ao modelo: é conversa pessoal ou é da empresa? Só o da empresa segue para o Classificador, com o mesmo pedido
-# de qualquer cliente; o resto fica com o dono (Cuidar#ficou_com_o_dono?). É a pergunta do Direct
+# de qualquer cliente; o resto fica com o dono (Cuidar#conversa_pessoal?). É a pergunta do Direct
 # (Operate::AssuntoComPessoaProxima: mesmo modelo, formato e certeza mínima), com o que existe num post: não precisa de
 # agente ligado.
 #
@@ -9,6 +9,8 @@
 #
 # A chave é só a da própria conta (ChaveDaConta). Sem ela, nil: o modelo não é chamado e o comentário fica com o dono.
 class Crm::MetaAds::ComentariosIa::AssuntoPessoal < Autonomia::Agents::Operate::AssuntoComPessoaProxima
+  FEATURE = Crm::MetaAds::ComentariosIa::Classificador::FEATURE
+
   # Os exemplos são inventados.
   INSTRUCAO = <<~TXT.freeze
     Quem comentou é família, amigo ou sócio do dono de uma empresa, e comentou num post dela. Diga se o comentário é conversa
@@ -37,7 +39,7 @@ class Crm::MetaAds::ComentariosIa::AssuntoPessoal < Autonomia::Agents::Operate::
     credencial = Crm::MetaAds::ComentariosIa::ChaveDaConta.de(account)
     return if credencial.blank?
 
-    Crm::Ai::ResponsesClient.new(credential: credencial, feature: Crm::MetaAds::ComentariosIa::Classificador::FEATURE, account: account,
+    Crm::Ai::ResponsesClient.new(credential: credencial, feature: FEATURE, account: account,
                                  max_retries: 0, log_so_tipo_e_status: true)
   end
 

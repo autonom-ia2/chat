@@ -22,7 +22,7 @@
 #    Quem comentou é próximo do dono (#4009, QuemFala)? Antes, uma pergunta à parte: conversa pessoal ou da empresa
 #    (AssuntoPessoal). Só o da empresa segue, como o de qualquer cliente. O pessoal (`kept_for_owner`), a dúvida e a falha da
 #    IA (`ai_unread`) ficam com o dono, sem resposta. A resposta fica gravada (Registro#assunto!): o job repetido não pergunta
-#    de novo nem muda de ideia.
+#    de novo nem muda de ideia. Editado nesse meio-tempo, o comentário também fica com o dono.
 #    A IA que não cuidou (sem certeza, IA barrada pela flag ou sem chave) grava `ai_unread`: o comentário
 #    fica com o dono, no "Esperando você", nunca some.
 # 4. Faz:
@@ -137,13 +137,13 @@ class Crm::MetaAds::ComentariosIa::Cuidar # rubocop:disable Metrics/ClassLength 
   def assunto_da_pessoa_proxima
     return @assunto_da_pessoa_proxima if defined?(@assunto_da_pessoa_proxima)
 
-    @assunto_da_pessoa_proxima = @registro.assunto(registrado) || perguntar_o_assunto
+    @assunto_da_pessoa_proxima = @registro.assunto(registrado, @comentario.text) || perguntar_o_assunto
   end
 
   def perguntar_o_assunto
     pai = rede.ler_pai if @comentario.resposta?
     assunto = Crm::MetaAds::ComentariosIa::AssuntoPessoal.new(care: care, comentario: @comentario.text, legenda: rede.legenda, pai: pai).avaliar
-    assunto && @registro.assunto!(registrado, assunto)
+    assunto && @registro.assunto!(registrado, @comentario.text, assunto)
   end
 
   # Na resposta, o comentário de cima vai à IA à parte (Classificador, `parent_comment`).

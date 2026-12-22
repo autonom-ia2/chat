@@ -49,6 +49,18 @@ RSpec.describe Crm::MetaAds::ComentariosIa::AssuntoPessoal do
     expect(assunto.avaliar).to be_nil
   end
 
+  it 'a pergunta que não voltou entra no uso de IA da conta; a recusada, não', :aggregate_failures do
+    allow(Crm::Ai::UsageRecorder).to receive(:record)
+    allow(cliente).to receive(:create).and_raise(Crm::Ai::ResponsesClient::Error.new('recusado', status: 400))
+    assunto.avaliar
+    expect(Crm::Ai::UsageRecorder).not_to have_received(:record)
+
+    allow(cliente).to receive(:create).and_raise(Crm::Ai::ResponsesClient::Error.new('network_timeout', rede: true))
+    assunto.avaliar
+    expect(Crm::Ai::UsageRecorder).to have_received(:record)
+      .with(account: account, feature: Crm::MetaAds::ComentariosIa::Classificador::FEATURE, model: described_class::MODELO).once
+  end
+
   describe 'a chave' do
     before { allow(Crm::Ai::ResponsesClient).to receive(:new).and_return(cliente) }
 

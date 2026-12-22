@@ -37,18 +37,25 @@ RSpec.describe Crm::MetaAds::ComentariosIa::Registro do
     it 'sobrevive à leitura que o job solta, e não conta como "Esperando você"', :aggregate_failures do
       described_class.reservar!(comentario)
 
-      expect(described_class.assunto(comentario)).to be_nil
-      expect(described_class.assunto!(comentario, 'assunto' => 'pessoal', 'certeza' => 0.91)).to eq('assunto' => 'pessoal', 'certeza' => 0.91)
+      expect(described_class.assunto(comentario, 'oi')).to be_nil
+      expect(described_class.assunto!(comentario, 'oi', 'assunto' => 'pessoal', 'certeza' => 0.91)).to eq('assunto' => 'pessoal', 'certeza' => 0.91)
 
       described_class.soltar!(comentario, described_class::LIDO)
-      expect(described_class.assunto(comentario)).to eq('assunto' => 'pessoal', 'certeza' => 0.91)
-      expect(described_class.assunto(comentario('c-2'))).to be_nil
+      expect(described_class.assunto(comentario, 'oi')).to eq('assunto' => 'pessoal', 'certeza' => 0.91)
+      expect(described_class.assunto(comentario('c-2'), 'oi')).to be_nil
       expect(Crm::MetaAds::ComentariosIa::Esperando.por_anuncio(account.id, ['120'])).to eq('120' => 0)
     end
 
+    it 'editado depois da pergunta, o comentário fica sem certeza; o texto não é guardado', :aggregate_failures do
+      described_class.assunto!(comentario, 'quanto custa?', 'assunto' => 'empresa', 'certeza' => 0.95)
+
+      expect(described_class.assunto(comentario, 'saudade de você')).to eq('assunto' => 'empresa', 'certeza' => 0.0)
+      expect(Crm::MetaAdsCommentAction.find_by(action: 'close_person_topic').ai_reason).not_to include('quanto')
+    end
+
     it 'a certeza é cortada, nunca arredondada até a mínima' do
-      expect(described_class.assunto!(comentario, 'assunto' => 'empresa', 'certeza' => 0.6996)['certeza']).to eq(0.699)
-      expect(described_class.assunto!(comentario('c-2'), 'assunto' => 'empresa', 'certeza' => 1)['certeza']).to eq(1.0)
+      expect(described_class.assunto!(comentario, 'oi', 'assunto' => 'empresa', 'certeza' => 0.6996)['certeza']).to eq(0.699)
+      expect(described_class.assunto!(comentario('c-2'), 'oi', 'assunto' => 'empresa', 'certeza' => 1)['certeza']).to eq(1.0)
     end
   end
 
