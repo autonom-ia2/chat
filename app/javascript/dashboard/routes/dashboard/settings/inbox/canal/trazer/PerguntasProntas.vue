@@ -264,16 +264,18 @@ watch(
   { immediate: true }
 );
 
-// O botão tocado sumiu com a troca de tela: o foco do teclado segue para o aviso ou para "Mudar as perguntas".
+// O botão tocado sumiu com a troca de tela: o foco do teclado segue para o aviso, para "Mudar as perguntas"
+// ou, na comparação, para a pergunta que ela faz.
 const raiz = ref(null);
 watch([tela, modo, falha], async (_, [antes]) => {
   if (antes === TELAS.LENDO) return;
   await nextTick();
   if (document.activeElement && document.activeElement !== document.body)
     return;
-  const alvo =
-    raiz.value?.querySelector('[data-aviso-titulo]') ||
-    raiz.value?.querySelector('[data-mudar]');
+  const achar = seletor => raiz.value?.querySelector(seletor);
+  const alvo = comparando.value
+    ? achar('[data-titulo]')
+    : achar('[data-aviso-titulo]') || achar('[data-mudar]');
   alvo?.focus({ preventScroll: true });
 });
 
@@ -295,7 +297,11 @@ defineExpose({
       <div
         class="flex flex-col gap-2 sm:flex-row sm:items-center sm:justify-between sm:gap-4"
       >
-        <h3 class="m-0 text-lg font-semibold text-n-slate-12 text-balance">
+        <h3
+          class="m-0 text-lg font-semibold outline-none text-n-slate-12 text-balance"
+          tabindex="-1"
+          data-titulo
+        >
           {{ titulo }}
         </h3>
         <span
@@ -642,17 +648,13 @@ defineExpose({
           data-por-agente
         />
       </template>
-      <template v-else-if="tela === TELAS.PUBLICANDO">
-        <BotaoDaJornada
-          class="sm:self-start disabled:!opacity-100"
-          carregando
-          :rotulo="$t('INSTAGRAM_PORTAS.PERGUNTAS.MOSTRANDO')"
-          data-mostrando
-        />
-        <span class="sr-only" role="status">
-          {{ $t('INSTAGRAM_PORTAS.PERGUNTAS.MOSTRANDO') }}
-        </span>
-      </template>
+      <BotaoDaJornada
+        v-else-if="tela === TELAS.PUBLICANDO"
+        class="sm:self-start disabled:!opacity-100"
+        carregando
+        :rotulo="$t('INSTAGRAM_PORTAS.PERGUNTAS.MOSTRANDO')"
+        data-mostrando
+      />
       <div
         v-else-if="tela === TELAS.JA_TEM"
         class="flex flex-col gap-3 sm:flex-row sm:flex-wrap"
@@ -700,6 +702,15 @@ defineExpose({
         @click="abrirMudanca"
       />
     </template>
+
+    <!-- Sempre montado: o leitor de tela só lê a região que muda, não a que nasce cheia. -->
+    <span class="sr-only" role="status">
+      {{
+        tela === TELAS.PUBLICANDO
+          ? $t('INSTAGRAM_PORTAS.PERGUNTAS.MOSTRANDO')
+          : ''
+      }}
+    </span>
 
     <Dialog
       v-if="podeMudar"

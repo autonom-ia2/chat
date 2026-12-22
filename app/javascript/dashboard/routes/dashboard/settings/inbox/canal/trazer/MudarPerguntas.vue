@@ -197,14 +197,15 @@ defineExpose({ pendente, salvarPendente });
           </span>
         </p>
       </div>
-      <p
-        v-if="!perguntas.length"
-        class="m-0 mt-1 text-sm text-n-slate-12"
-        role="status"
-        data-sem-pergunta
-      >
-        {{ $t('INSTAGRAM_PORTAS.PERGUNTAS.MUDANDO.VAZIAS') }}
-      </p>
+      <div role="status">
+        <p
+          v-if="!perguntas.length"
+          class="m-0 mt-1 text-sm text-n-slate-12"
+          data-sem-pergunta
+        >
+          {{ $t('INSTAGRAM_PORTAS.PERGUNTAS.MUDANDO.VAZIAS') }}
+        </p>
+      </div>
     </div>
 
     <template v-if="!escrevendo">
