@@ -1155,6 +1155,10 @@ const startedText = computed(() => {
               :is-loading="privadoDe(item)?.fase === 'enviando'"
               :disabled="privadoDe(item)?.fase === 'enviando'"
               class="!min-h-11 w-full whitespace-nowrap !rounded-xl sm:w-auto"
+              :class="
+                proximaForaDoEnvio(item) &&
+                'hover:enabled:bg-n-alpha-2 focus-visible:ring-2 focus-visible:ring-n-brand focus-visible:ring-offset-2 focus-visible:ring-offset-n-solid-1'
+              "
               @click="emit('send-private', item.id)"
             />
             <Button
