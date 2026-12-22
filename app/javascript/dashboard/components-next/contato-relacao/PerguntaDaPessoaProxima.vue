@@ -63,8 +63,8 @@ const perguntar = async () => {
     return;
   }
   if (minha !== leitura) return;
-  // Alguém marcou enquanto a resposta vinha: ela já não vale.
-  if (antes && marca.value !== antes) {
+  // Alguém marcou (ou o contato só chegou à tela agora, talvez já marcado) enquanto a resposta vinha: ela já não vale.
+  if (marca.value !== antes) {
     perguntar();
     return;
   }

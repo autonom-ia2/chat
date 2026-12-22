@@ -15,14 +15,14 @@ vi.mock('dashboard/api/crmContatoRelacao', () => ({
 
 let contactId = 100;
 let loja;
-const montar = (papel = 'administrator', conversa = null) => {
+const montar = (papel = 'administrator', conversa = null, contatos = null) => {
   // Um contato por teste: o "Agora não" vale enquanto a página está aberta.
   contactId += 1;
   loja = criarStore(
     {
       papel,
       features: { contato_relacao: true, agente_sabe_quem_fala: true },
-      contatos: {
+      contatos: contatos || {
         [contactId]: {
           id: contactId,
           name: '🌸 Ana Souza',
@@ -388,6 +388,25 @@ describe('PerguntaDaPessoaProxima', () => {
     loja.dados.contatos = {
       [contactId]: { id: contactId, name: 'Ana', relacao: 'parceiro' },
     };
+    await flushPromises();
+
+    expect(faixa(w).exists()).toBe(false);
+  });
+
+  it('o contato chegou à tela já marcado, com a leitura a caminho: não pergunta', async () => {
+    let responder;
+    CrmContatoRelacaoAPI.show.mockReturnValueOnce(
+      new Promise(resolve => {
+        responder = resolve;
+      })
+    );
+    const w = montar('administrator', null, {});
+    perguntar(false);
+    loja.dados.contatos = {
+      [contactId]: { id: contactId, name: 'Ana', relacao: 'proxima' },
+    };
+    await flushPromises();
+    responder({ data: { perguntar: true } });
     await flushPromises();
 
     expect(faixa(w).exists()).toBe(false);
