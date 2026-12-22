@@ -119,9 +119,14 @@ RSpec.describe Instagram::Portas::Perguntas do
       expect(perguntas.porta.reload).to have_attributes(estado: 'publicando', perguntas: ['Tem vaga?', 'Quanto custa?'])
     end
 
-    it 'recusa lista vazia, comprida demais ou sem texto, sem pôr na fila', :aggregate_failures do
-      [[], nil, [' '], ['a' * 81], [false, 123], ['Tem vaga?', 123]].each do |lista|
-        expect { expect { perguntas.publicar!(lista) }.to raise_error(ActiveRecord::RecordInvalid) }.not_to have_enqueued_job(job)
+    it 'recusa lista vazia, comprida demais ou sem texto, sem pôr na fila nem mudar o que estava guardado', :aggregate_failures do
+      porta = porta_em('publicada', perguntas: ['Tem vaga?'])
+
+      [[], nil, [' '], ['a' * 81], [false, 123], ['Quanto custa?', 123]].each do |lista|
+        # Cada pedido da tela é um objeto novo.
+        pedido = described_class.new(inbox)
+        expect { expect { pedido.publicar!(lista) }.to raise_error(ActiveRecord::RecordInvalid) }.not_to have_enqueued_job(job)
+        expect(porta.reload).to have_attributes(estado: 'publicada', perguntas: ['Tem vaga?'])
       end
     end
   end
