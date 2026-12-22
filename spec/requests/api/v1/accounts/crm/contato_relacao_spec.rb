@@ -200,6 +200,15 @@ RSpec.describe 'CRM contato relação API', type: :request do
       expect(ler['perguntar']).to be(true)
     end
 
+    it 'o desfazer não apaga a marca que outra pessoa pôs depois' do
+      marcar('proxima')
+      contact.update!(relacao_marcada_por_id: agent.id)
+
+      put url, params: { relacao: 'interessado', desfazer: true }, headers: auth_headers(admin), as: :json
+      expect(response.parsed_body).to include('relacao' => 'proxima', 'desfeito' => false)
+      expect(contact.reload).to have_attributes(relacao: 'proxima', relacao_marcada_por_id: agent.id)
+    end
+
     it 'não pergunta a quem não é administrador, nem quando não se sabe se a conta segue a pessoa' do
       com_motivo_para_perguntar
       expect(ler(agent)['perguntar']).to be(false)
