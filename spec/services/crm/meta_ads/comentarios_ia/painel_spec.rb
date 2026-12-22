@@ -218,6 +218,20 @@ RSpec.describe Crm::MetaAds::ComentariosIa::Painel do
       de_novo = described_class.new(account: account, alvo: alvo, fonte: fonte, conversation_access: ve_tudo, viewer: admin)
       expect(de_novo.payload[:to_see].find { |item| item[:id] == '3' }[:kind]).to eq('kept')
     end
+
+    it 'pessoa próxima (#4009): o recado pessoal vem como `close_person`; o pedido da empresa que ficou com o dono, não', :aggregate_failures do
+      { '2' => 'pessoal', '3' => 'empresa' }.each do |id, assunto|
+        acao(id, 'ai_seen')
+        acao(id, 'close_person_topic').update!(ai_decision: assunto, ai_confidence: 0.95)
+        acao(id, 'kept_for_owner')
+      end
+      motivos = ->(vista) { vista.payload[:to_see].to_h { |item| [item[:id], item[:kind]] } }
+      expect(motivos.call(painel)).to include('2' => 'close_person', '3' => 'no_private')
+
+      care.update!(modes: ['comment'])
+      de_novo = described_class.new(account: account, alvo: alvo, fonte: fonte, conversation_access: ve_tudo, viewer: admin)
+      expect(motivos.call(de_novo)).to include('2' => 'close_person', '3' => 'kept')
+    end
   end
 
   it 'sem cuidado gravado, care_id nulo: a tela do passo 1 só anexa depois de ligar (#2487)' do

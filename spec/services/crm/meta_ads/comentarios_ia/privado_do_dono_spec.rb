@@ -109,6 +109,19 @@ RSpec.describe Crm::MetaAds::ComentariosIa::PrivadoDoDono do
       expect(regua.recusa(linha('9'), 'skipped')).to eq('ai_working')
     end
 
+    it 'o recado pessoal de quem é próximo (#4009) não recebe o material; o pedido da empresa que ficou com o dono, sim', :aggregate_failures do
+      { '9' => 'pessoal', '10' => 'empresa' }.each do |id, assunto|
+        gravar('ai_seen', id: id, quando: 1.hour.ago)
+        gravar('close_person_topic', id: id, ai_decision: assunto, ai_confidence: 0.95)
+        gravar('kept_for_owner', id: id)
+      end
+
+      expect(regua.motivo_gravado(linha('9'))).to eq('close_person')
+      expect(regua.recusa(linha('9'), 'close_person')).to eq('not_waiting')
+      expect(regua.motivo_gravado(linha('10'))).to eq('no_private')
+      expect(regua.recusa(linha('10'), 'no_private')).to be_nil
+    end
+
     it 'diz o motivo gravado e a hora do último pedido do dono' do
       gravar('ai_seen', quando: 1.hour.ago)
       gravar('ai_unread', quando: 1.hour.ago)

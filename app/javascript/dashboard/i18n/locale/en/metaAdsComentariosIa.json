@@ -163,6 +163,7 @@
         "skipped": "They didn't ask for what you offer. I didn't send anything: reply in the comment if you want.",
         "not_caught": "I missed this comment. Please reply yourself.",
         "kept": "I didn't know the answer, or it's a topic you kept. Reply in the comment.",
+        "close_person": "This is someone close to you. I left it for you to answer.",
         "skipped_comment": "It wasn't a question. I left it as is.",
         "older_comment": "Older than 7 days: I no longer reply. Reply in the comment if you want."
       },

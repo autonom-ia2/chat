@@ -1697,6 +1697,33 @@ describe('CuidarComentarios (#2212)', () => {
     );
   });
 
+  it('#4009 · recado pessoal de quem é próximo: em "Esperando você", para o dono responder, sem oferecer o material', async () => {
+    ComentariosIaAPI.getCuidado.mockResolvedValue({
+      data: painel({
+        care: 'on',
+        network: 'instagram',
+        private_available: true,
+        to_see: [
+          {
+            id: 'c-1',
+            network: 'instagram',
+            author: 'tia.lu',
+            text: 'Saudade de vocês!',
+            kind: 'close_person',
+            can_send_private: false,
+          },
+        ],
+      }),
+    });
+    const wrapper = await montar({ origin: 'anuncio' });
+
+    const linha = wrapper.find('[data-ia-to-see-row="close_person"]');
+    expect(linha.text()).toContain(
+      'É alguém próximo de você. Deixei para você responder.'
+    );
+    expect(linha.find('[data-ia-send-private]').exists()).toBe(false);
+  });
+
   it('#2307 · privado que a Meta recusou por permissão da Página: em "Esperando você", dizendo que a Meta não deixou', async () => {
     ComentariosIaAPI.getCuidado.mockResolvedValue({
       data: painel({

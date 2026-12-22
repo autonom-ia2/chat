@@ -15,6 +15,7 @@
 # - Onde a IA responde e quem responde (#3306): `modes` ([] antes de ligar), `responders` e `agents` (Respondentes), e
 #   `results.public`, quantas perguntas ela respondeu no próprio comentário. Com a resposta no comentário, o que o agente não
 #   soube responder e o assunto do dono vêm como `kept`, não como `no_private`.
+# - O recado pessoal de quem é próximo do dono vem como `close_person` (#4009), onde quer que o cuidado responda.
 # - Como o privado chega (#3306): direto, com convite para seguir ou só para quem segue, com link e arquivo (EntregaNoPainel).
 # - "Ler e mandar": uma vez por cuidado ligado (trava atômica em `read_old_at`), o LerAntigosJob põe os comentários de
 #   até 7 dias que chegaram antes de ligar na fila do motor, como comentários novos. Quem não é o caso fica com o dono.
@@ -323,6 +324,7 @@ class Crm::MetaAds::ComentariosIa::Painel # rubocop:disable Metrics/ClassLength 
 
   # O motivo que a tela explica melhor com o que se sabe do cuidado e da recusa da Meta.
   def explicado(kind, linha)
+    return Crm::MetaAds::ComentariosIa::PrivadoDoDono::PESSOA_PROXIMA if privado_do_dono.recado_pessoal?(linha, kind)
     return FICOU_COM_O_DONO if kind == 'no_private' && cuidado&.no_comentario?
 
     kind == 'failed' && @sem_permissao.include?(linha[:id].to_s) ? SEM_PERMISSAO : kind
