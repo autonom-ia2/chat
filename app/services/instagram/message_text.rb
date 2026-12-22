@@ -7,7 +7,7 @@ class Instagram::MessageText < Instagram::BaseMessageText
   end
 
   def fetch_instagram_user(ig_scope_id)
-    fields = 'name,username,profile_pic,follower_count,is_user_follow_business,is_business_follow_user,is_verified_user'
+    fields = Instagram::PerfilDaPessoa::CAMPOS.join(',')
     url = "#{base_uri}/#{ig_scope_id}?fields=#{fields}&access_token=#{@inbox.channel.access_token}"
 
     response = HTTParty.get(url)

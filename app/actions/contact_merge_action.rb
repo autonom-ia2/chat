@@ -138,7 +138,7 @@ class ContactMergeAction
     [@base_contact, @mergee_contact].sort_by(&:id).each(&:lock!)
     mergable_attribute_keys = %w[identifier name email phone_number additional_attributes custom_attributes]
     base_contact_attributes = base_contact.attributes.slice(*mergable_attribute_keys).compact_blank
-    mergee_contact_attributes = mergee_contact.attributes.slice(*mergable_attribute_keys).compact_blank
+    mergee_contact_attributes = atributos_do_absorvido(mergable_attribute_keys)
 
     # attributes in base contact are given preference
     merged_attributes = mergee_contact_attributes.deep_merge(base_contact_attributes)
@@ -149,6 +149,14 @@ class ContactMergeAction
     Rails.configuration.dispatcher.dispatch(CONTACT_MERGED, Time.zone.now, contact: @base_contact,
                                                                            tokens: [@base_contact.contact_inboxes.filter_map(&:pubsub_token)])
     atualizar_contato_que_fica(merged_attributes)
+  end
+
+  # #4009: a ficha do Instagram é de uma leitura só; a do absorvido não completa a de quem fica.
+  def atributos_do_absorvido(chaves)
+    atributos = @mergee_contact.attributes.slice(*chaves)
+    atributos['additional_attributes'] =
+      Instagram::PerfilDaPessoa.para_a_mescla(atributos['additional_attributes'], @base_contact.additional_attributes)
+    atributos.compact_blank
   end
 
   # #1601: copiar os atributos do absorvido não é correção de uma pessoa na memória das IAs.
