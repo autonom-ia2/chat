@@ -125,9 +125,12 @@ describe('quem pediu o material a um cuidado que só responde no comentário (#4
     expect(wrapper.find('[data-ia-material-none]').text()).toContain(
       'Esta rede ainda não deixa mandar.'
     );
-    expect(wrapper.find('[data-ia-reply-comment]').text()).toBe(
-      'Responder no post'
-    );
+    const responder = wrapper.find('[data-ia-reply-comment]');
+    expect(responder.text()).toBe('Responder no post');
+    responder.trigger('click');
+    expect(wrapper.emitted('reply')[0]).toEqual([
+      { id: '1', network: 'instagram', responder: true },
+    ]);
   });
 
   it('com o privado liberado na rede, não culpa a rede', () => {

@@ -1,5 +1,5 @@
 <script setup>
-import { computed, nextTick, ref } from 'vue';
+import { computed, nextTick, ref, watch } from 'vue';
 import { useI18n } from 'vue-i18n';
 import { vOnClickOutside } from '@vueuse/components';
 import Button from 'dashboard/components-next/button/Button.vue';
@@ -18,6 +18,9 @@ const props = defineProps({
   // #2454, flag meta_ads_comentarios_ia: o fio conta. Cada resposta de cliente mostra o próprio selo; na aba
   // em que o comentário só aparece por uma resposta (`comentario.contexto`), o selo dele some para não contradizer a aba.
   fio: { type: Boolean, default: false },
+  // #4039: o comentário que a pessoa veio procurar fica em destaque; com `escrever`, já com a caixa de resposta aberta.
+  destaque: { type: Boolean, default: false },
+  escrever: { type: Boolean, default: false },
 });
 const emit = defineEmits([
   'responder',
@@ -92,6 +95,24 @@ const fazer = acao => {
     focar('textarea, [data-seus-posts-confirmar-apagar]');
   }
 };
+watch(
+  () => props.destaque,
+  async destaque => {
+    if (!destaque) return;
+    if (
+      props.escrever &&
+      props.comentario.estado === 'esperando' &&
+      pode.value.responder
+    )
+      abrindo.value = 'responder';
+    await nextTick();
+    linha.value?.scrollIntoView({ block: 'start' });
+    (linha.value?.querySelector('textarea') || linha.value)?.focus({
+      preventScroll: true,
+    });
+  },
+  { immediate: true }
+);
 // O privado conta em bytes, como a Meta (#2543): passou, a linha avisa e o botão espera.
 const longoDemais = computed(
   () => abrindo.value === 'privado' && privadoLongoDemais(texto.value.trim())
@@ -117,7 +138,14 @@ const ACAO =
     ref="linha"
     :data-seus-posts-comentario="comentario.id"
     :data-estado="comentario.estado"
-    class="flex gap-3 py-4 first:pt-1 last:pb-1"
+    :data-destaque="destaque || undefined"
+    :tabindex="destaque ? -1 : undefined"
+    class="flex scroll-mt-4 gap-3 outline-none"
+    :class="
+      destaque
+        ? '-mx-3 rounded-xl bg-n-blue-2 px-3 py-4 ring-1 ring-inset ring-n-blue-4'
+        : 'py-4 first:pt-1 last:pb-1'
+    "
   >
     <span
       class="flex size-10 shrink-0 items-center justify-center rounded-full bg-n-alpha-2 text-sm font-semibold text-n-slate-12"

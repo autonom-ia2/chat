@@ -993,7 +993,9 @@ const startedText = computed(() => {
               data-ia-reply-comment
               :variant="respondeAli(item) ? 'faded' : 'link'"
               color="slate"
-              icon="i-lucide-external-link"
+              :icon="
+                respondeAli(item) ? 'i-lucide-reply' : 'i-lucide-external-link'
+              "
               :label="
                 $t(
                   `${KEY}.${respondeAli(item) ? 'REPLY' : 'SEE'}_ON_${noAnuncio ? 'AD' : 'POST'}`
@@ -1001,7 +1003,13 @@ const startedText = computed(() => {
               "
               class="!min-h-11 whitespace-nowrap !rounded-xl"
               :class="!respondeAli(item) && '!underline'"
-              @click="emit('reply')"
+              @click="
+                emit('reply', {
+                  id: item.id,
+                  network: item.network,
+                  responder: respondeAli(item),
+                })
+              "
             />
           </div>
         </li>

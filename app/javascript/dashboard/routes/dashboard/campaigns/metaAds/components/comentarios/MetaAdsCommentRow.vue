@@ -1,5 +1,5 @@
 <script setup>
-import { computed, nextTick, ref } from 'vue';
+import { computed, nextTick, ref, watch } from 'vue';
 import { useI18n } from 'vue-i18n';
 import { onClickOutside } from '@vueuse/core';
 import { privadoLongoDemais } from 'dashboard/helper/privadoDoInstagram';
@@ -27,6 +27,9 @@ const props = defineProps({
   acoes: { type: Object, required: true },
   unanswered: { type: Boolean, default: false },
   isReply: { type: Boolean, default: false },
+  // #4039: o comentário que a pessoa veio procurar fica em destaque; com `escrever`, já com a caixa de resposta aberta.
+  destaque: { type: Boolean, default: false },
+  escrever: { type: Boolean, default: false },
 });
 
 const { t, locale } = useI18n();
@@ -96,6 +99,27 @@ const open = async kind => {
   await nextTick();
   field.value?.focus();
 };
+
+const row = ref(null);
+watch(
+  () => props.destaque,
+  async destaque => {
+    if (!destaque) return;
+    if (
+      props.escrever &&
+      props.unanswered &&
+      props.canManage &&
+      canReply.value
+    ) {
+      draftKind.value = 'public';
+      composer.value = 'public';
+    }
+    await nextTick();
+    row.value?.scrollIntoView({ block: 'start' });
+    (field.value || row.value)?.focus({ preventScroll: true });
+  },
+  { immediate: true }
+);
 
 // O privado conta em bytes, como a Meta (#2543): a caixa não corta por letras; passou, a linha avisa e o botão espera.
 const tooLong = computed(
@@ -176,10 +200,17 @@ const DANGER =
 
 <template>
   <li
+    ref="row"
     data-ad-comment
     :data-comment-id="comment.id"
-    class="flex list-none flex-col gap-3"
-    :class="{ 'pl-11': isReply }"
+    :data-destaque="destaque || undefined"
+    :tabindex="destaque ? -1 : undefined"
+    class="flex scroll-mt-4 list-none flex-col gap-3 outline-none"
+    :class="{
+      'pl-11': isReply,
+      '-mx-3 rounded-xl bg-n-blue-2 p-3 ring-1 ring-inset ring-n-blue-4':
+        destaque,
+    }"
   >
     <div class="flex items-start gap-3">
       <span

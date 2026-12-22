@@ -1,7 +1,7 @@
 <script setup>
 import { computed, nextTick, onMounted, ref, watch } from 'vue';
 import { useI18n } from 'vue-i18n';
-import { useRoute } from 'vue-router';
+import { useRoute, useRouter } from 'vue-router';
 import Spinner from 'dashboard/components-next/spinner/Spinner.vue';
 import CrmMetaAdsConnectionAPI from 'dashboard/api/crmMetaAdsConnection';
 import { useMapGetter } from 'dashboard/composables/store';
@@ -55,6 +55,7 @@ const emit = defineEmits(['back']);
 const { t, locale } = useI18n();
 
 const route = useRoute();
+const router = useRouter();
 const ad = ref(null);
 const loading = ref(true);
 const failed = ref(false);
@@ -363,6 +364,21 @@ const commentTabs = computed(() =>
     isFeatureEnabledonAccount.value(Number(route.params.accountId), tab.flag)
   )
 );
+// #4039: quem veio do "Responder no anúncio" (?comentario=&rede=) cai no comentário da pessoa.
+const procurado = computed(() =>
+  route.query.comentario
+    ? {
+        id: String(route.query.comentario),
+        rede: String(route.query.rede || ''),
+        escrever: route.query.responder === '1',
+      }
+    : null
+);
+const voltarParaQuemEspera = () =>
+  router.push({
+    name: 'campaigns_meta_ads_cuidar',
+    params: { accountId: route.params.accountId, adId: props.adId },
+  });
 const gestao = ref(null);
 // A foto nova depois de trocar (#2778), enquanto a Meta analisa.
 const swappedImage = ref('');
@@ -574,6 +590,8 @@ const image = computed(
         :abas="commentTabs"
         :can-manage="canManage"
         :can-create-inbox="canCreateInbox"
+        :procurado="procurado"
+        @voltar="voltarParaQuemEspera"
       />
     </template>
 
@@ -1012,6 +1030,8 @@ const image = computed(
         :abas="commentTabs"
         :can-manage="canManage"
         :can-create-inbox="canCreateInbox"
+        :procurado="procurado"
+        @voltar="voltarParaQuemEspera"
       />
 
       <div

@@ -47,7 +47,11 @@ const route = reactive({
   query: { perfil: 'instagram-1', dias: '30' },
   params: { accountId: 1, postId: '17900000000000001' },
 });
-vi.mock('vue-router', () => ({ useRoute: () => route }));
+const push = vi.fn();
+vi.mock('vue-router', () => ({
+  useRoute: () => route,
+  useRouter: () => ({ push }),
+}));
 
 const UM_DIA = 24 * 60 * 60 * 1000;
 const haDias = dias => new Date(Date.now() - dias * UM_DIA).toISOString();
@@ -466,5 +470,95 @@ describe('Seus posts: o post (#2305)', () => {
     expect(wrapper.find('[data-seus-posts-post-indisponivel]').exists()).toBe(
       true
     );
+  });
+
+  // #4039: o "Responder no post" de "Esperando você" cai no comentário da pessoa.
+  describe('veio procurar um comentário', () => {
+    beforeEach(() => {
+      Element.prototype.scrollIntoView = vi.fn();
+      route.query = {
+        perfil: 'instagram-1',
+        dias: '30',
+        comentario: '9',
+        responder: '1',
+      };
+    });
+    afterEach(() => {
+      route.query = { perfil: 'instagram-1', dias: '30' };
+    });
+    const comCursor = () =>
+      responder({ comments: lista([comentario('1')], { next_cursor: 'c2' }) });
+
+    it('lê mais páginas até achar, põe em destaque e abre a caixa de resposta', async () => {
+      comCursor();
+      SeusPostsAPI.getComments.mockResolvedValue({
+        data: lista([comentario('9')], { next_cursor: 'c3' }),
+      });
+      const wrapper = await montar();
+
+      expect(SeusPostsAPI.getComments).toHaveBeenCalledTimes(1);
+      const linha = wrapper.find('[data-seus-posts-comentario="9"]');
+      expect(linha.attributes('data-destaque')).toBe('true');
+      expect(linha.find('textarea').exists()).toBe(true);
+      expect(Element.prototype.scrollIntoView).toHaveBeenCalledTimes(1);
+      await wrapper.find('[data-ia-find-back]').trigger('click');
+      expect(push).toHaveBeenLastCalledWith({
+        name: 'seus_posts_cuidar',
+        params: { accountId: 1, postId: '17900000000000001' },
+        query: { perfil: 'instagram-1', dias: '30' },
+      });
+    });
+
+    it('sem pedir para responder, só destaca', async () => {
+      route.query = { ...route.query, comentario: '1', responder: undefined };
+      responder();
+      const wrapper = await montar();
+
+      const linha = wrapper.find('[data-destaque]');
+      expect(linha.attributes('data-seus-posts-comentario')).toBe('1');
+      expect(linha.find('textarea').exists()).toBe(false);
+    });
+
+    it('já respondido: destaca, sem abrir a caixa', async () => {
+      route.query = { ...route.query, comentario: '2' };
+      responder();
+      const wrapper = await montar();
+
+      expect(wrapper.find('[data-destaque] textarea').exists()).toBe(false);
+    });
+
+    it('leu tudo e não achou: diz que pode ter sido apagado', async () => {
+      responder();
+      const wrapper = await montar();
+
+      expect(wrapper.find('[data-ia-find]').attributes('data-fase')).toBe(
+        'sumiu'
+      );
+      expect(wrapper.find('[data-destaque]').exists()).toBe(false);
+    });
+
+    it('para depois de 5 páginas e deixa continuar', async () => {
+      comCursor();
+      SeusPostsAPI.getComments.mockResolvedValue({
+        data: lista([], { next_cursor: 'mais' }),
+      });
+      const wrapper = await montar();
+
+      expect(SeusPostsAPI.getComments).toHaveBeenCalledTimes(5);
+      await wrapper.find('[data-ia-find-more]').trigger('click');
+      await flushPromises();
+      expect(SeusPostsAPI.getComments).toHaveBeenCalledTimes(10);
+    });
+
+    it('a Meta falhou no meio: não diz que sumiu', async () => {
+      comCursor();
+      SeusPostsAPI.getComments.mockRejectedValue(new Error('rede'));
+      const wrapper = await montar();
+
+      expect(SeusPostsAPI.getComments).toHaveBeenCalledTimes(1);
+      expect(wrapper.find('[data-ia-find]').attributes('data-fase')).toBe(
+        'parou'
+      );
+    });
   });
 });

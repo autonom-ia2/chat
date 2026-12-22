@@ -49,6 +49,7 @@ vi.mock('../components/comentarios/comentariosInstagram', async () => {
 });
 vi.mock('vue-router', () => ({
   useRoute: () => ({ params: { accountId: '18' }, query: {} }),
+  useRouter: () => ({ push: vi.fn() }),
 }));
 
 const daily = count =>

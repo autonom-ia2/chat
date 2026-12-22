@@ -54,7 +54,7 @@ const props = defineProps({
   canReply: { type: Boolean, default: true },
 });
 
-// 'reply': "Responder" no cuidado ligado, que leva aos comentários do post ou do anúncio (#2479: mesmo quando o
+// 'reply': "Responder" no cuidado ligado, que leva ao comentário ({ id, network, responder }, #4039) no post ou no anúncio (#2479: mesmo quando o
 // "Voltar" vai para Agentes). Quem usa esta tela precisa tratar os dois: sem `@reply`, o botão não faz nada.
 const emit = defineEmits(['back', 'reply']);
 
@@ -723,7 +723,7 @@ const textoDosAntigos = computed(() =>
         :sem-leitura="bloqueado || Boolean(conexaoQueCaiu)"
         @pause="pause"
         @resume="resume"
-        @reply="emit('reply')"
+        @reply="comentario => emit('reply', comentario)"
         @read-old="oldDialog?.open()"
         @send-private="pedirPrivado"
         @retry-all="tentarTodos"

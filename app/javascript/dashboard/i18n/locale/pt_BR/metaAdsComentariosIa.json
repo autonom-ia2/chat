@@ -686,6 +686,14 @@
       "PROMISED_AD": "É o arquivo ou o link que você prometeu no anúncio.",
       "PROMISED_MISSING": "Falta o material: coloque o arquivo ou o link."
     },
-    "BADGE_SEM_LEITURA": "Parado até {rede} voltar"
+    "BADGE_SEM_LEITURA": "Parado até {rede} voltar",
+    "FIND": {
+      "LOOKING": "Procurando o comentário…",
+      "STOPPED_POST": "Este post tem muitos comentários e ainda não achei este.",
+      "STOPPED_AD": "Este anúncio tem muitos comentários e ainda não achei este.",
+      "KEEP": "Continuar procurando",
+      "GONE": "Não achei este comentário. Ele pode ter sido apagado no {rede}.",
+      "BACK": "Voltar para quem espera você"
+    }
   }
 }

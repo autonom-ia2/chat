@@ -5,6 +5,8 @@ import { useAlert } from 'dashboard/composables';
 import Dialog from 'dashboard/components-next/dialog/Dialog.vue';
 import Spinner from 'dashboard/components-next/spinner/Spinner.vue';
 import MetaAdsCommentRow from './MetaAdsCommentRow.vue';
+import { useComentarioProcurado } from '../../comentariosIa/useComentarioProcurado';
+import AvisoDoComentario from '../../comentariosIa/AvisoDoComentario.vue';
 
 // Anúncios da Meta: os comentários do anúncio, uma aba por lugar onde ele aparece (Instagram #2196, Facebook #2197).
 // Cada aba traz o seu adaptador (comentariosInstagram.js, comentariosFacebook.js), todos na mesma forma, sempre com o
@@ -31,7 +33,10 @@ const props = defineProps({
   abas: { type: Array, required: true },
   canManage: { type: Boolean, default: false },
   canCreateInbox: { type: Boolean, default: false },
+  // #4039: { id, rede, escrever }, o comentário em que a lista abre (quem veio do "Responder no anúncio"), ou null.
+  procurado: { type: Object, default: null },
 });
+const emit = defineEmits(['voltar']);
 
 const { t, te, locale } = useI18n();
 
@@ -114,6 +119,57 @@ const read = async aba => {
   }
 };
 
+const nextPage = async (aba = current.value) => {
+  // O que a aba tinha antes da espera: trocar de aba no meio não junta a página na aba errada.
+  const before = results.value[aba.key];
+  loadingMore.value = true;
+  try {
+    const data = await aba.adaptador.mais(props.adId, before.next_cursor);
+    results.value = {
+      ...results.value,
+      [aba.key]: {
+        ...before,
+        comments: [...before.comments, ...data.comments],
+        next_cursor: data.next_cursor,
+      },
+    };
+    return true;
+  } catch {
+    useAlert(t(`${KEY}.ERROR`));
+    return false;
+  } finally {
+    loadingMore.value = false;
+  }
+};
+
+// #4039: a aba do comentário procurado. Sem ela à vista, ou com ela sem leitura, a lista fica como sempre foi.
+const wantedTab = computed(() =>
+  visible.value.find(aba => aba.key === props.procurado?.rede?.toUpperCase())
+);
+const wantedResult = () => results.value[wantedTab.value?.key];
+const { fase, procurar } = useComentarioProcurado({
+  lista: () => wantedResult()?.comments || [],
+  temMais: () => Boolean(wantedResult()?.next_cursor),
+  lerMais: () => nextPage(wantedTab.value),
+});
+const find = async () => {
+  if (wantedTab.value) active.value = wantedTab.value.key;
+  const ready =
+    wantedResult()?.status === 'ready' && !failed.value[wantedTab.value.key];
+  await procurar(ready ? props.procurado.id : null);
+  if (fase.value !== 'achou') return;
+  const index = wantedResult().comments.findIndex(
+    comment => comment.id === props.procurado.id
+  );
+  shown.value = Math.max(shown.value, index + 1);
+};
+const isWanted = comment =>
+  fase.value === 'achou' && comment.id === props.procurado?.id;
+const retry = async () => {
+  await read(current.value);
+  find();
+};
+
 const load = async () => {
   loading.value = true;
   results.value = {};
@@ -121,10 +177,15 @@ const load = async () => {
   shown.value = FIRST_PAGE;
   await Promise.all(props.abas.map(read));
   loading.value = false;
+  find();
 };
 
 // O idioma do painel pode chegar depois da primeira leitura: a lista é lida de novo nele, antes de qualquer ação.
 watch([() => props.adId, locale], load);
+watch(
+  () => props.procurado?.id,
+  () => !loading.value && find()
+);
 onMounted(load);
 
 const select = async index => {
@@ -132,6 +193,8 @@ const select = async index => {
   if (!aba) return;
   active.value = aba.key;
   shown.value = FIRST_PAGE;
+  // Trocou de aba: a procura acaba, e voltar não abre a caixa de resposta de novo.
+  procurar(null);
   await nextTick();
   tabRefs.value[index]?.focus();
 };
@@ -152,30 +215,8 @@ const onTabKey = (event, index) => {
 
 // Primeiro mostra o que já veio; quando acaba, pede a próxima página à Meta.
 const more = async () => {
-  if (result.value.comments.length > shown.value) {
+  if (result.value.comments.length > shown.value || (await nextPage()))
     shown.value += FIRST_PAGE * 2;
-    return;
-  }
-  // A aba e o que ela tinha antes da espera: trocar de aba no meio não junta a página na aba errada.
-  const aba = current.value;
-  const before = result.value;
-  loadingMore.value = true;
-  try {
-    const data = await aba.adaptador.mais(props.adId, before.next_cursor);
-    results.value = {
-      ...results.value,
-      [aba.key]: {
-        ...before,
-        comments: [...before.comments, ...data.comments],
-        next_cursor: data.next_cursor,
-      },
-    };
-    shown.value += FIRST_PAGE * 2;
-  } catch {
-    useAlert(t(`${KEY}.ERROR`));
-  } finally {
-    loadingMore.value = false;
-  }
 };
 
 // Toda ação: chama o adaptador, avisa e lê a aba de novo. Recusa da Meta vira aviso, sem tirar nada da tela: numa
@@ -352,6 +393,13 @@ const tabCount = aba => {
           "
           class="flex flex-col gap-4"
         >
+          <AvisoDoComentario
+            :fase="fase"
+            :rede="procurado?.rede"
+            no-anuncio
+            @continuar="find"
+            @voltar="emit('voltar')"
+          />
           <div
             v-if="failed[current.key]"
             data-ad-comments-error
@@ -361,7 +409,7 @@ const tabCount = aba => {
             <button
               type="button"
               class="inline-flex min-h-11 items-center rounded-lg border-0 bg-n-alpha-2 px-4 text-sm font-medium text-n-slate-12 hover:bg-n-alpha-3"
-              @click="read(current)"
+              @click="retry"
             >
               {{ $t(`${KEY}.RETRY`) }}
             </button>
@@ -432,6 +480,8 @@ const tabCount = aba => {
                 :unknown-author-key="unknownAuthorKey"
                 :acoes="acoes"
                 :unanswered="isUnanswered(comment)"
+                :destaque="isWanted(comment)"
+                :escrever="Boolean(procurado?.escrever)"
               />
             </ul>
             <button

@@ -348,4 +348,63 @@ describe('MetaAdsComments (#2196)', () => {
     expect(shell.find('[data-comment-id="4"]').exists()).toBe(true);
     expect(ig.mais).toHaveBeenCalledTimes(1);
   });
+
+  // #4039: o "Responder no anúncio" de "Esperando você" cai no comentário da pessoa, na aba da rede dela.
+  describe('opens at the comment the person came for', () => {
+    beforeEach(() => {
+      Element.prototype.scrollIntoView = vi.fn();
+    });
+    const abas = fb => [
+      { key: 'INSTAGRAM', adaptador: adaptador(ready([comment('i1')])) },
+      { key: 'FACEBOOK', adaptador: fb },
+    ];
+    const procurado = { id: 'f5', rede: 'facebook', escrever: true };
+    const cinco = ['f1', 'f2', 'f3', 'f4', 'f5'].map(id => comment(id));
+
+    it('in the right tab, past the first ones shown, with the reply box open', async () => {
+      const shell = await mountShell(abas(adaptador(ready(cinco))), {
+        procurado,
+      });
+
+      const row = shell.find('[data-destaque]');
+      expect(row.attributes('data-comment-id')).toBe('f5');
+      expect(row.find('textarea').exists()).toBe(true);
+      await shell.find('[data-ia-find-back]').trigger('click');
+      expect(shell.emitted('voltar')).toHaveLength(1);
+
+      await shell.find('[data-ad-comments-tab="INSTAGRAM"]').trigger('click');
+      expect(shell.find('[data-ia-find]').exists()).toBe(false);
+    });
+
+    it('reads the next pages of that network only', async () => {
+      const fb = adaptador({ ...ready(cinco.slice(0, 4)), next_cursor: 'C2' });
+      fb.mais.mockResolvedValue({ comments: [cinco[4]], next_cursor: null });
+      const lista = abas(fb);
+      const shell = await mountShell(lista, { procurado });
+
+      expect(fb.mais).toHaveBeenCalledWith('120', 'C2');
+      expect(lista[0].adaptador.mais).not.toHaveBeenCalled();
+      expect(shell.find('[data-destaque]').exists()).toBe(true);
+    });
+
+    it('says it may have been deleted only after reading everything', async () => {
+      const shell = await mountShell(abas(adaptador(ready([cinco[0]]))), {
+        procurado,
+      });
+
+      expect(shell.find('[data-fase="sumiu"]').text()).toContain('Facebook');
+    });
+
+    it('keeps the list as it was when that tab cannot be read', async () => {
+      const shell = await mountShell(
+        abas(adaptador({ status: 'not_inbox_member', comments: [] })),
+        { procurado }
+      );
+
+      expect(shell.find('[data-ia-find]').exists()).toBe(false);
+      expect(
+        shell.find('[data-ad-comments-state="not_inbox_member"]').exists()
+      ).toBe(true);
+    });
+  });
 });

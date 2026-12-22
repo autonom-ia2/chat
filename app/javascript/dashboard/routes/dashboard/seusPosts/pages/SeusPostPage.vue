@@ -1,7 +1,7 @@
 <script setup>
 import { computed, ref, watch } from 'vue';
 import { useI18n } from 'vue-i18n';
-import { useRoute } from 'vue-router';
+import { useRoute, useRouter } from 'vue-router';
 import { isCrmKanbanEnabled } from 'dashboard/helper/routeHelpers';
 import { useAlert } from 'dashboard/composables';
 import { useAccount } from 'dashboard/composables/useAccount';
@@ -25,6 +25,8 @@ import {
   useCuidado,
   useResumo,
 } from '../../campaigns/metaAds/comentariosIa/useCuidado';
+import { useComentarioProcurado } from '../../campaigns/metaAds/comentariosIa/useComentarioProcurado';
+import AvisoDoComentario from '../../campaigns/metaAds/comentariosIa/AvisoDoComentario.vue';
 import AvisoRedeQueFaltou from '../../campaigns/metaAds/comentariosIa/AvisoRedeQueFaltou.vue';
 
 // Seus posts F2 (#2305): um post do perfil e os comentários dele, montado como o detalhe de um anúncio: o voltar, o
@@ -33,6 +35,7 @@ import AvisoRedeQueFaltou from '../../campaigns/metaAds/comentariosIa/AvisoRedeQ
 // o post sai da mesma lista da página de Seus posts. Cada ação vai à Meta e a lista de comentários é lida de novo.
 const { t, locale } = useI18n();
 const route = useRoute();
+const router = useRouter();
 const { isCloudFeatureEnabled } = useAccount();
 
 const dados = ref(null);
@@ -109,6 +112,41 @@ const lerPost = async () => {
   dados.value = data;
   guardarComentarios(data.comments);
 };
+const lerMaisComentarios = async () => {
+  const minha = leitura;
+  try {
+    const { data } = await SeusPostsAPI.getComments({
+      perfil: perfilId.value,
+      postId: postId.value,
+      after: comentarios.value.proximo,
+    });
+    if (minha !== leitura) return false;
+    guardarComentarios(data, true);
+    return true;
+  } catch {
+    useAlert(t('SEUS_POSTS.POST.COMMENTS.ERROR'));
+    return false;
+  }
+};
+// #4039: quem veio do "Responder no post" (?comentario=) cai no comentário da pessoa.
+const comentarioProcurado = computed(() =>
+  route.query.comentario ? String(route.query.comentario) : null
+);
+const { fase: faseDaProcura, procurar } = useComentarioProcurado({
+  lista: () => comentarios.value.lista,
+  temMais: () => Boolean(comentarios.value.proximo),
+  lerMais: lerMaisComentarios,
+});
+const procurarComentario = () =>
+  procurar(
+    comentarios.value.status === 'ready' ? comentarioProcurado.value : null
+  );
+const voltarParaQuemEspera = () =>
+  router.push({
+    name: 'seus_posts_cuidar',
+    params: { accountId: route.params.accountId, postId: postId.value },
+    query: { perfil: perfilId.value, dias: route.query.dias },
+  });
 const carregar = async () => {
   carregando.value = true;
   erro.value = null;
@@ -122,23 +160,15 @@ const carregar = async () => {
   } finally {
     carregando.value = false;
   }
+  if (!erro.value) procurarComentario();
 };
 watch(() => [perfilId.value, postId.value], carregar, { immediate: true });
+watch(comentarioProcurado, procurarComentario);
 
 const verMais = async () => {
   carregandoMais.value = true;
-  try {
-    const { data } = await SeusPostsAPI.getComments({
-      perfil: perfilId.value,
-      postId: postId.value,
-      after: comentarios.value.proximo,
-    });
-    guardarComentarios(data, true);
-  } catch {
-    useAlert(t('SEUS_POSTS.POST.COMMENTS.ERROR'));
-  } finally {
-    carregandoMais.value = false;
-  }
+  await lerMaisComentarios();
+  carregandoMais.value = false;
 };
 
 const rede = computed(() => dados.value?.perfil?.network);
@@ -1015,6 +1045,13 @@ const BOTAO_DE_BORDA =
             </div>
           </div>
 
+          <AvisoDoComentario
+            :fase="faseDaProcura"
+            :rede="rede"
+            @continuar="procurarComentario"
+            @voltar="voltarParaQuemEspera"
+          />
+
           <EstadoVazio
             v-if="semPermissao"
             data-seus-posts-comentarios-sem-permissao
@@ -1053,6 +1090,11 @@ const BOTAO_DE_BORDA =
                 :comentario="comentario"
                 :fio="comFio"
                 :ocupado="ocupado === comentario.id"
+                :destaque="
+                  faseDaProcura === 'achou' &&
+                  comentario.id === comentarioProcurado
+                "
+                :escrever="route.query.responder === '1'"
                 @responder="
                   (texto, pronto) => responder(comentario, texto, pronto)
                 "

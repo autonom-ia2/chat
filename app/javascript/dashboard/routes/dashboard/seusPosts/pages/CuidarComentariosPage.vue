@@ -103,7 +103,18 @@ const voltar = () => {
   if (deAgentes.value) router.push(paraAgentes());
   else router.push(comPostPorDentro.value ? paraOPost() : paraALista());
 };
-const responder = () => router.push(paraOPost());
+// #4039: o post abre já no comentário que a pessoa tocou.
+const responder = ({ id, responder: escrever }) => {
+  const destino = paraOPost();
+  router.push({
+    ...destino,
+    query: {
+      ...destino.query,
+      comentario: id,
+      ...(escrever && { responder: '1' }),
+    },
+  });
+};
 </script>
 
 <template>

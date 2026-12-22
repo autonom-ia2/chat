@@ -686,6 +686,14 @@
       "PROMISED_AD": "It’s the file or link you promised in the ad.",
       "PROMISED_MISSING": "The material is missing: add the file or the link."
     },
-    "BADGE_SEM_LEITURA": "Stopped until {rede} is back"
+    "BADGE_SEM_LEITURA": "Stopped until {rede} is back",
+    "FIND": {
+      "LOOKING": "Looking for the comment…",
+      "STOPPED_POST": "This post has many comments and I haven’t found this one yet.",
+      "STOPPED_AD": "This ad has many comments and I haven’t found this one yet.",
+      "KEEP": "Keep looking",
+      "GONE": "I couldn’t find this comment. It may have been deleted on {rede}.",
+      "BACK": "Back to who’s waiting for you"
+    }
   }
 }
