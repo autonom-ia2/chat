@@ -152,7 +152,7 @@ class Inboxes extends CacheEnabledApiClient {
     return axios.post(`${this.url}/${inboxId}/instagram_perguntas/ficar`);
   }
 
-  // vistas: depois de uma recusa, as que a pessoa viu que estão lá.
+  // vistas: as que a pessoa viu ao confirmar.
   tirarPerguntasDoInstagram(inboxId, vistas) {
     return axios.delete(`${this.url}/${inboxId}/instagram_perguntas`, {
       data: { vistas },

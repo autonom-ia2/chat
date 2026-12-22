@@ -7,15 +7,16 @@ class Instagram::Portas::PublicarPerguntasJob < MutexApplicationJob
 
   ESPERAS = [1.minute, 5.minutes, 30.minutes, 2.hours, 6.hours].freeze
 
-  def perform(porta_id, tentativa: 0)
+  # `vez`: a da publicação que começou esta série; nil na retomada, que tenta uma vez só.
+  def perform(porta_id, tentativa: 0, vez: nil)
     porta = Instagram::Porta.find_by(id: porta_id)
-    return if porta.nil? || !Instagram::Portas::Perguntas.ligada?(porta.account)
+    return if porta.nil? || !Instagram::Portas::Perguntas.ligada?(porta.account) || Instagram::Portas::Perguntas.passou_a_vez?(porta_id, vez)
 
     with_lock(Instagram::Portas::Perguntas.trava(porta_id), Instagram::Portas::Perguntas::TRAVA) do
       # A trava pode ter esperado outra publicação: vale o que está gravado agora.
       terminou = Instagram::Portas::Publicacao.new(porta.reload).call
       espera = ESPERAS[tentativa]
-      self.class.set(wait: espera).perform_later(porta_id, tentativa: tentativa + 1) unless terminou || espera.nil?
+      self.class.set(wait: espera).perform_later(porta_id, **{ tentativa: tentativa + 1, vez: vez }.compact) unless terminou || espera.nil?
     end
   end
 end

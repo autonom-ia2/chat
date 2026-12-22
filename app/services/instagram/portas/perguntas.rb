@@ -15,6 +15,8 @@ class Instagram::Portas::Perguntas
   NA_FILA = %w[publicando falhou].freeze
   # Uma ida por vez ao Instagram de cada caixa, para publicar ou tirar. Cobre a leitura, a publicação e a IA que encurta.
   TRAVA = 45.seconds
+  # Mais que a soma das esperas do job.
+  VEZ_VALE = 1.day
   # A IA não escreveu: a tela aberta de novo não espera por ela outra vez logo em seguida.
   NOVA_SUGESTAO = 10.minutes
   # O Guia diz onde fica e não faz pela pessoa: o que aparece no Instagram do cliente sai do toque dela, na tela que mostra o
@@ -33,6 +35,20 @@ class Instagram::Portas::Perguntas
 
   def self.trava(porta_id)
     "instagram_portas:publicar:#{porta_id}"
+  end
+
+  # Cada publicação tem a sua vez: as novas tentativas de uma anterior param, em vez de somar chamadas à Meta.
+  def self.nova_vez(porta_id)
+    SecureRandom.hex(8).tap { |vez| Rails.cache.write(chave_da_vez(porta_id), vez, expires_in: VEZ_VALE) }
+  end
+
+  def self.passou_a_vez?(porta_id, vez)
+    atual = Rails.cache.read(chave_da_vez(porta_id)) if vez
+    atual.present? && atual != vez
+  end
+
+  def self.chave_da_vez(porta_id)
+    "instagram_portas:vez:#{porta_id}"
   end
 
   def initialize(inbox)
@@ -87,9 +103,9 @@ class Instagram::Portas::Perguntas
     porta.perguntas.empty? && porta.sugestao.empty? && !Rails.cache.exist?(chave_da_sugestao)
   end
 
-  # Levanta ActiveRecord::RecordInvalid quando não há pergunta ou uma não cabe. O que não é texto não vira pergunta.
+  # Levanta ActiveRecord::RecordInvalid quando não há pergunta, ou uma não cabe ou não é texto.
   def publicar!(textos)
-    lista = Array(textos).grep(String).map(&:squish).compact_blank.uniq
+    lista = Array(textos).map { |texto| texto.is_a?(String) ? texto.squish : texto }.compact_blank.uniq
     com_trava do
       porta.perguntas = lista
       porta.errors.add(:perguntas, :blank) if lista.empty?
@@ -97,7 +113,7 @@ class Instagram::Portas::Perguntas
 
       porta.update!(estado: 'publicando', erro_codigo: nil)
     end
-    Instagram::Portas::PublicarPerguntasJob.perform_later(porta.id)
+    Instagram::Portas::PublicarPerguntasJob.perform_later(porta.id, vez: self.class.nova_vez(porta.id))
   end
 
   # O dono fica com as que estão no Instagram: nada é escrito lá. As que estavam aqui viram o outro conjunto.
@@ -163,9 +179,11 @@ class Instagram::Portas::Perguntas
     'mudaram' if trocadas?(GRUPOS.textos(saem), vistas)
   end
 
-  # Logo depois de publicar, a leitura pode ainda trazer as de antes: não é troca.
+  # O que a pessoa viu tem de ser o que está lá. Logo depois de publicar, a leitura pode ainda trazer as de antes: valem as
+  # que publicamos.
   def trocadas?(textos, vistas)
-    textos.any? && textos != vistas && (porta.estado != 'publicada' || assentou?)
+    textos = porta.perguntas if porta.estado == 'publicada' && !assentou?
+    textos.any? && textos != vistas
   end
 
   # As que saem depois de uma recusa viram o outro conjunto, para o dono poder voltar a elas. Se eram nossas, não tomam o

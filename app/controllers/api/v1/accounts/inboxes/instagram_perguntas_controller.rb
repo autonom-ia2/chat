@@ -7,7 +7,7 @@
 #        caixa, uma vez; com elas, devolve em `escritas` sem guardar: o dono ainda vai conferir.
 # PUT    inboxes/:inbox_id/instagram_perguntas            perguntas[] → guarda e põe no Instagram pelo job
 # POST   inboxes/:inbox_id/instagram_perguntas/ficar      → fica com as que já estão no Instagram, sem escrever lá
-# DELETE inboxes/:inbox_id/instagram_perguntas            vistas[] (depois de uma recusa, as que a pessoa viu que estão lá) →
+# DELETE inboxes/:inbox_id/instagram_perguntas            vistas[] (as que a pessoa viu ao confirmar) →
 #        tira do Instagram; elas continuam guardadas aqui. 422 com `error`: 'continuam' (vimos que ainda estão lá),
 #        'nao_sabemos' (o Instagram não confirmou), 'entrar' (o login caiu) ou, sem apagar nada, 'nao_vimos' (não deu para
 #        ler) e 'mudaram' (as que estão lá são outras)

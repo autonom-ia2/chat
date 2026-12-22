@@ -24,6 +24,18 @@ RSpec.describe Instagram::Portas::PublicarPerguntasJob do
     expect { described_class.perform_now(porta.id) }.not_to have_enqueued_job(described_class)
   end
 
+  it 'o dono publicou de novo: as tentativas da publicação anterior param', :aggregate_failures do
+    allow(Rails).to receive(:cache).and_return(ActiveSupport::Cache::MemoryStore.new)
+    publicacao(false)
+    anterior = Instagram::Portas::Perguntas.nova_vez(porta.id)
+    atual = Instagram::Portas::Perguntas.nova_vez(porta.id)
+
+    expect { described_class.perform_now(porta.id, tentativa: 1, vez: anterior) }.not_to have_enqueued_job(described_class)
+    expect(Instagram::Portas::Publicacao).not_to have_received(:new)
+    expect { described_class.perform_now(porta.id, vez: atual) }
+      .to have_enqueued_job(described_class).with(porta.id, tentativa: 1, vez: atual)
+  end
+
   it 'com a flag desligada ou a porta apagada, não faz nada', :aggregate_failures do
     publicacao(true)
     account.disable_features!('instagram_portas_de_entrada')

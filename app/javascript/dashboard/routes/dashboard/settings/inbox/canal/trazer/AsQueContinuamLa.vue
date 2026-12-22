@@ -8,8 +8,8 @@ import ConfirmarTirar from './ConfirmarTirar.vue';
 import { FALHA_DE_TIRAR } from './telaDasPerguntas';
 
 const props = defineProps({
-  // As que a última leitura encontrou no Instagram.
-  perguntas: { type: Array, required: true },
+  // As que a última leitura encontrou no Instagram; null quando não se sabe.
+  perguntas: { type: Array, default: null },
   // () => as que estão lá agora, ou null quando não deu para ver.
   conferir: { type: Function, required: true },
   // (as que a pessoa viu) => a resposta, com as chaves de FALHA_DE_TIRAR.
@@ -49,7 +49,7 @@ const tirarAgora = async () => {
   const resultado = await props.tirar(props.perguntas);
   esperando.value = '';
   // São outras: a janela continua, com a lista nova. Sem nenhuma, não há o que tirar.
-  mudaram.value = resultado === 'mudaram' && props.perguntas.length > 0;
+  mudaram.value = resultado === 'mudaram' && props.perguntas?.length > 0;
   if (mudaram.value) {
     falha.value = '';
     janela.value?.open();
@@ -65,8 +65,8 @@ const tentarDeNovo = () =>
 // A tela conseguiu ver sozinha: o aviso já não vale.
 watch(
   () => props.perguntas,
-  () => {
-    if (falha.value === FALHA_DE_TIRAR.nao_vimos) falha.value = '';
+  la => {
+    if (la && falha.value === FALHA_DE_TIRAR.nao_vimos) falha.value = '';
   }
 );
 </script>
@@ -100,7 +100,7 @@ watch(
       :texto="$t('INSTAGRAM_PORTAS.PERGUNTAS.AINDA_LA.SAIU_APOIO')"
     />
     <AvisoDaJornada
-      v-else-if="perguntas.length"
+      v-else-if="perguntas?.length"
       tom="azul"
       icone="i-lucide-message-circle"
       data-ainda-la
@@ -121,7 +121,7 @@ watch(
     </AvisoDaJornada>
     <ConfirmarTirar
       ref="janela"
-      :perguntas="perguntas"
+      :perguntas="perguntas || []"
       :tirando="esperando === 'tirar'"
       :mudaram="mudaram"
       @tirar="tirarAgora"

@@ -111,7 +111,7 @@ RSpec.describe Instagram::Portas::Perguntas do
     end
 
     it 'recusa lista vazia, comprida demais ou sem texto, sem pôr na fila', :aggregate_failures do
-      [[], nil, [' '], ['a' * 81], [false, 123]].each do |lista|
+      [[], nil, [' '], ['a' * 81], [false, 123], ['Tem vaga?', 123]].each do |lista|
         expect { expect { perguntas.publicar!(lista) }.to raise_error(ActiveRecord::RecordInvalid) }.not_to have_enqueued_job(job)
       end
     end
@@ -157,12 +157,23 @@ RSpec.describe Instagram::Portas::Perguntas do
       expect(cliente).not_to have_received(:apagar)
     end
 
-    it 'logo depois de publicar, a leitura atrasada não conta como troca' do
+    it 'logo depois de publicar, a leitura atrasada não conta como troca', :aggregate_failures do
       perguntas.porta.update!(updated_at: Time.current)
       no_instagram(do_dono)
       allow(cliente).to receive(:apagar).and_return(resultado(data: { 'success' => true }))
 
       expect(perguntas.retirar!).to eq('saiu')
+      expect(perguntas.porta.estado).to eq('retirada')
+    end
+
+    it 'outra aba publicou outras enquanto a pessoa confirmava: não apaga', :aggregate_failures do
+      allow(cliente).to receive(:apagar)
+
+      [1.hour.ago, Time.current].each do |quando|
+        perguntas.porta.update!(updated_at: quando)
+        expect(perguntas.retirar!(vistas: ['As de antes?'])).to eq('mudaram')
+      end
+      expect(cliente).not_to have_received(:apagar)
     end
 
     it 'sem conseguir ler, não apaga', :aggregate_failures do

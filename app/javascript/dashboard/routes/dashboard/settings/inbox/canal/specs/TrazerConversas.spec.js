@@ -593,6 +593,11 @@ describe('TrazerConversas', () => {
       expect(wrapper.find('[data-mostrar]').exists()).toBe(true);
       expect(wrapper.find('[data-ainda-la]').exists()).toBe(true);
       expect(cartao(wrapper).text()).not.toContain('vê estas perguntas');
+      // Continua dizendo que foram recusadas, e mudar vem primeiro.
+      expect(wrapper.find('[data-recusadas]').text()).toContain('não aceitou');
+      expect(wrapper.find('[data-no-lugar]').exists()).toBe(false);
+      expect(wrapper.findAll('[data-mudar]')).toHaveLength(1);
+      expect(wrapper.find('[data-mudar] ~ [data-mostrar]').exists()).toBe(true);
     });
 
     it('could not see what is there: opens nothing and offers to try again', async () => {
@@ -601,6 +606,23 @@ describe('TrazerConversas', () => {
       await tocar(wrapper, '[data-tirar]');
       expect(HTMLDialogElement.prototype.showModal).not.toHaveBeenCalled();
       expect(wrapper.find('[data-falha]').text()).toContain('Nada mudou lá');
+
+      // Desta vez o servidor respondeu, e foi o Instagram que não.
+      responde(
+        'conferirPerguntasDoInstagram',
+        recusada({ no_instagram: null, leitura: 'falhou' })
+      );
+      await tocar(wrapper, '[data-tentar-de-novo]');
+      expect(wrapper.find('[data-falha]').text()).toContain('Nada mudou lá');
+      responde('conferirPerguntasDoInstagram', recusada());
+      await vi.advanceTimersByTimeAsync(60000);
+      expect(wrapper.find('[data-falha]').exists()).toBe(false);
+      expect(wrapper.find('[data-ainda-la]').exists()).toBe(true);
+      responde(
+        'conferirPerguntasDoInstagram',
+        recusada({ no_instagram: null, leitura: 'falhou' })
+      );
+      await tocar(wrapper, '[data-tirar]');
 
       responde('conferirPerguntasDoInstagram', recusada({ no_instagram: [] }));
       await tocar(wrapper, '[data-tentar-de-novo]');
@@ -671,6 +693,57 @@ describe('TrazerConversas', () => {
     expect(wrapper.find('[data-saiu]').exists()).toBe(true);
     expect(wrapper.find('[data-etiqueta]').text()).toBe('Fora do Instagram');
     expect(wrapper.find('[data-mostrar]').text()).toBe('Mostrar de novo');
+  });
+
+  it('changed elsewhere before removing: shows the new ones, or says it could not see them', async () => {
+    const { wrapper } = await montar({
+      dados: estado({ estado: 'publicada', no_instagram: DELA }),
+    });
+    InboxesAPI.tirarPerguntasDoInstagram.mockRejectedValue(
+      Object.assign(new Error('422'), {
+        response: { status: 422, data: { error: 'mudaram' } },
+      })
+    );
+    falha('conferirPerguntasDoInstagram');
+    await tocar(wrapper, '[data-confirmar-tirar]');
+    expect(wrapper.find('[data-falha="TIRANDO.NAO_VIU"]').exists()).toBe(true);
+
+    responde(
+      'conferirPerguntasDoInstagram',
+      estado({ estado: 'mudou_fora', no_instagram: DE_LA, origem: 'dono' })
+    );
+    await tocar(wrapper, '[data-tentar-de-novo]');
+    expect(telaAtual(wrapper)).toBe('mudou_fora');
+    expect(wrapper.find('[data-falha]').exists()).toBe(false);
+  });
+
+  it('published by another tab while confirming: keeps asking, with the new ones', async () => {
+    const { wrapper } = await montar({
+      dados: estado({ estado: 'publicada', no_instagram: DELA }),
+    });
+    InboxesAPI.tirarPerguntasDoInstagram.mockRejectedValue(
+      Object.assign(new Error('422'), {
+        response: { status: 422, data: { error: 'mudaram' } },
+      })
+    );
+    responde(
+      'conferirPerguntasDoInstagram',
+      estado({ estado: 'publicada', no_instagram: DE_LA, daqui: DE_LA })
+    );
+    await tocar(wrapper, '[data-confirmar-tirar]');
+    expect(InboxesAPI.tirarPerguntasDoInstagram).toHaveBeenCalledWith(9, DELA);
+    expect(HTMLDialogElement.prototype.close).not.toHaveBeenCalled();
+    const janela = wrapper.findComponent({ name: 'ConfirmarTirar' });
+    expect(janela.props()).toMatchObject({ perguntas: DE_LA, mudaram: true });
+  });
+
+  it('slows down when a publication takes too long', async () => {
+    responde('perguntasDoInstagram', estado({ estado: 'publicando' }));
+    await montar({ dados: estado({ estado: 'publicando' }) });
+    await vi.advanceTimersByTimeAsync(60000);
+    expect(InboxesAPI.perguntasDoInstagram).toHaveBeenCalledTimes(30);
+    await vi.advanceTimersByTimeAsync(60000);
+    expect(InboxesAPI.perguntasDoInstagram).toHaveBeenCalledTimes(34);
   });
 
   it('when the answer is lost, says they are off only if they are, and otherwise claims nothing', async () => {
