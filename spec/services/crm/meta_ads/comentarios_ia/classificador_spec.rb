@@ -130,28 +130,21 @@ RSpec.describe Crm::MetaAds::ComentariosIa::Classificador do
   describe 'a legenda que convida a comentar para receber (#4039)' do
     before { responde('private', 0.9, 'Pediu o e-book.') }
 
-    it 'sem o "para quem", atender ao convite é pedir', :aggregate_failures do
+    it 'sem o "para quem", atender ao convite é pedir, num parágrafo antes das decisões', :aggregate_failures do
       classificador.decidir!('TIME')
 
-      expect(pedido[:instructions]).to include(described_class::CONVITE, described_class::ATENDER_E_PEDIR)
-      expect(pedido[:instructions]).not_to include(described_class::ATENDER_COM_CRITERIO)
+      expect(pedido[:instructions]).to include("#{described_class::CONVITE}\nChoose exactly one decision:")
+      expect(pedido[:instructions]).not_to include(described_class::CONVITE_NO_CRITERIO)
     end
 
-    it 'com o "para quem", quem decide continua sendo ele', :aggregate_failures do
+    it 'com o "para quem", o convite entra em `private`, depois de como ler o critério, e nada vem antes das decisões', :aggregate_failures do
       care.update!(offer: nil, para_quem: 'Quem pedir o e-book')
 
       classificador.decidir!('TIME')
 
-      expect(pedido[:instructions]).to include(described_class::CONVITE, described_class::ATENDER_COM_CRITERIO)
-      expect(pedido[:instructions]).not_to include(described_class::ATENDER_E_PEDIR)
-    end
-
-    it 'sem convite na legenda, nada do bloco vale: a frase que isenta vem por último, depois do critério' do
-      care.update!(offer: nil, para_quem: 'Quem pedir o e-book')
-
-      classificador.decidir!('TIME')
-
-      expect(pedido[:instructions]).to include("#{described_class::ATENDER_COM_CRITERIO} #{described_class::SEM_CONVITE}\n")
+      expect(pedido[:instructions]).to include("(becoming a reseller, a job), it is not. #{described_class::CONVITE_NO_CRITERIO}\n- price:")
+      expect(pedido[:instructions]).to include("what the comment refers to.\nChoose exactly one decision:")
+      expect(pedido[:instructions]).not_to include(described_class::CONVITE)
     end
   end
 
