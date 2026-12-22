@@ -17,19 +17,20 @@ module Crm::MetaAds::ComentariosIa::MarcaDoPedido
 
   module_function
 
-  # `enviou`: a Meta foi chamada neste pedido.
-  def acabou!(comentario, enviou:)
+  # `enviou`: a Meta foi chamada neste pedido. `ja_enviou`: já tinha sido antes, e recusou.
+  def acabou!(comentario, enviou:, ja_enviou: recusado?(comentario))
     contar_o_envio!(comentario) if enviou
     return if trocar!(marca(comentario), at: Time.current).positive?
 
-    motivo = recusado?(comentario) ? PRIMEIRA : SEM_ENVIO unless enviou
+    motivo = ja_enviou ? PRIMEIRA : SEM_ENVIO unless enviou
     REGISTRO.registrar!(comentario, REGISTRO::TENTOU_O_DONO, motivo: motivo)
   end
 
-  # A vez na fila acabou. O motivo de antes já saiu (CuidarDaEspera): a recusa que está gravada é a desta vez. `do_dono`: foi ele quem pôs a
-  # pessoa na fila; quem o agente pôs só ganha a marca se o privado foi desligado antes de ele mandar.
-  def saiu_da_fila!(comentario, do_dono:)
-    return acabou!(comentario, enviou: recusado?(comentario)) if do_dono
+  # A vez na fila acabou. O motivo de antes já saiu (CuidarDaEspera): a recusa que está gravada é a desta vez, e a de antes vem em `ja_enviou`,
+  # vista por quem chama. `do_dono`: foi ele quem pôs a pessoa na fila; quem o agente pôs só ganha a marca se o privado foi desligado antes de
+  # ele mandar.
+  def saiu_da_fila!(comentario, do_dono:, ja_enviou: false)
+    return acabou!(comentario, enviou: recusado?(comentario), ja_enviou: ja_enviou) if do_dono
 
     acabou!(comentario, enviou: false) if REGISTRO.linha(comentario, 'kept_for_owner').exists?(ai_reason: REGISTRO::DESLIGADO_NA_FILA)
   end

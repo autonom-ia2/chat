@@ -25,6 +25,8 @@ class Crm::MetaAds::ComentariosIa::VezNaFila
   private
 
   def resolver(lugar)
+    # Antes da vez: ela apaga o motivo de antes.
+    @ja_enviou = MARCA.recusado?(lugar.comentario)
     desfecho = Crm::MetaAds::ComentariosIa::CuidarDaEspera.new(lugar).call
     case desfecho
     when :limite, :parado then ESPERA.devolver!(lugar)
@@ -38,7 +40,7 @@ class Crm::MetaAds::ComentariosIa::VezNaFila
   def sair_da_fila(lugar)
     # A marca do pedido e o fim da espera juntos: sem a marca, o botão voltaria para quem já ganhou a segunda tentativa.
     Crm::MetaAdsCommentAction.transaction do
-      MARCA.saiu_da_fila!(Crm::MetaAds::ComentariosIa::Cuidar.registrado(lugar.comentario), do_dono: lugar.de_novo)
+      MARCA.saiu_da_fila!(Crm::MetaAds::ComentariosIa::Cuidar.registrado(lugar.comentario), do_dono: lugar.de_novo, ja_enviou: @ja_enviou)
       REGISTRO.soltar!(lugar.comentario, REGISTRO::NA_FILA)
     end
     ESPERA.sair!(@inbox_id, @comment_id)

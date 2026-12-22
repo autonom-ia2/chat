@@ -622,6 +622,19 @@ RSpec.describe Crm::MetaAds::ComentariosIa::EsperaDoLimite do
     expect(marca.ai_reason).to eq(Crm::MetaAds::ComentariosIa::MarcaDoPedido::SEM_ENVIO)
   end
 
+  it 'o mesmo com quem a Meta já tinha recusado: a recusa de antes sai da tela, mas o envio dela continua contado', :aggregate_failures do
+    Crm::MetaAdsCommentAction.record!(account: account, network: 'instagram', comment_id: 'c-1', action: 'private_reply_failed', actor: 'ai',
+                                      conversation: conversation)
+    care.update!(modes: [Crm::MetaAdsCommentCare::NO_COMENTARIO])
+
+    entra('c-1', de_novo: true)
+
+    expect(acoes('c-1')).to include('kept_for_owner')
+    expect(acoes('c-1')).not_to include('private_reply_failed')
+    marca = Crm::MetaAdsCommentAction.find_by!(comment_id: 'c-1', action: 'owner_private_tried')
+    expect(marca.ai_reason).to eq(Crm::MetaAds::ComentariosIa::MarcaDoPedido::PRIMEIRA)
+  end
+
   it 'a IA fora do ar na vez: a pessoa continua reservada, e outro comentário dela não passa na frente', :aggregate_failures do
     comenta('c-1', from_id: 'ana', quando: 2.minutes.ago)
     fora_do_ar = instance_double(Crm::MetaAds::ComentariosIa::Escrita)

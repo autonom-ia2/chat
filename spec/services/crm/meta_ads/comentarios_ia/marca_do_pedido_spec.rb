@@ -60,6 +60,15 @@ RSpec.describe Crm::MetaAds::ComentariosIa::MarcaDoPedido do
     expect(motivo).to eq(described_class::DE_NOVO)
   end
 
+  it 'o reenvio para todos não marca ao entrar na fila: desligado o privado antes da vez, a recusa de antes ainda conta', :aggregate_failures do
+    described_class.saiu_da_fila!(comentario, do_dono: true, ja_enviou: true)
+    expect(motivo).to eq(described_class::PRIMEIRA)
+
+    recusou
+    described_class.acabou!(comentario, enviou: true)
+    expect(motivo).to eq(described_class::DE_NOVO)
+  end
+
   it 'a vez de quem o agente pôs na fila só ganha a marca se o privado foi desligado', :aggregate_failures do
     described_class.saiu_da_fila!(comentario, do_dono: false)
     expect(Crm::MetaAdsCommentAction.where(action: 'owner_private_tried')).to be_empty
