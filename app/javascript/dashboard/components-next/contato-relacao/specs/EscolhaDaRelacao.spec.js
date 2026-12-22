@@ -458,6 +458,27 @@ describe('EscolhaDaRelacao: pessoa próxima', () => {
     expect(marca(wrapper).text()).toContain('Marina');
   });
 
+  it('outra pessoa marcou com o "Arquivar?" aberto: a pergunta some sem gravar', async () => {
+    CrmContatoRelacaoAPI.show.mockResolvedValue(lido({ cardsAbertos: 1 }));
+    const wrapper = montar({}, LIGADA);
+    await flushPromises();
+    wrapper
+      .findComponent(ChoiceSelect)
+      .vm.$emit('update:modelValue', 'proxima');
+    wrapper.findComponent(ChoiceSelect).vm.$emit('change', 'proxima');
+    await flushPromises();
+    expect(abrir).toHaveBeenCalled();
+
+    CrmContatoRelacaoAPI.show.mockResolvedValue(lido({ relacao: 'parceiro' }));
+    loja.dados.contatos = { 9: { id: 9, relacao: 'parceiro' } };
+    await flushPromises();
+    wrapper.findComponent(DialogStub).vm.$emit('close');
+    await flushPromises();
+
+    expect(fechar).toHaveBeenCalled();
+    expect(CrmContatoRelacaoAPI.update).not.toHaveBeenCalled();
+  });
+
   it('respondeu na conversa antes de a primeira leitura chegar: vale a leitura nova', async () => {
     let responder;
     CrmContatoRelacaoAPI.show.mockReturnValueOnce(

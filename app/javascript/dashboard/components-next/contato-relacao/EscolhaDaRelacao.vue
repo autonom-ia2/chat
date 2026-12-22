@@ -253,12 +253,19 @@ const arquivar = () => {
 };
 // "Deixar", Esc ou tocar fora: muda a escolha e o card continua aberto.
 const deixar = () => responder(false);
+// A pergunta aberta some sem gravar nada.
+const largarPergunta = () => {
+  if (!pendente.value) return;
+  pendente.value = null;
+  pergunta.value?.close();
+};
 
 // Outra parte da tela (a pergunta na conversa) ou outra pessoa da equipe mudou a relação: lê de novo.
 // Vale também com a primeira leitura a caminho: a resposta velha é descartada (useParteDoPainel).
 const lerDeNovo = () => {
   if (salvando.value) return;
   falhou.value = null;
+  largarPergunta();
   carregar(props.contactId);
 };
 const aoMudarFora = ({ contactId, origem }) => {
@@ -283,11 +290,7 @@ watch(
   () => props.contactId,
   contactId => {
     falhou.value = null;
-    // Trocou de contato com a pergunta aberta: ela some sem gravar nada.
-    if (pendente.value) {
-      pendente.value = null;
-      pergunta.value?.close();
-    }
+    largarPergunta();
     carregar(contactId);
   },
   { immediate: true }

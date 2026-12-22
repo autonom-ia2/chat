@@ -56,7 +56,8 @@ const perguntar = async () => {
   try {
     resposta = await ler(props.contactId);
   } catch {
-    // Sem acesso ou sem rede: fica como está.
+    // Sem acesso ou sem rede: sem pergunta. A que estava na tela pode já ter sido respondida por outra pessoa.
+    if (minha === leitura) estado.value = null;
     return;
   }
   if (minha !== leitura) return;

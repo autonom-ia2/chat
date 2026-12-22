@@ -378,4 +378,17 @@ describe('PerguntaDaPessoaProxima', () => {
 
     expect(faixa(w).exists()).toBe(false);
   });
+
+  it('outra pessoa marcou e a releitura falhou: a pergunta velha não fica', async () => {
+    perguntar(true);
+    const w = montar();
+    await flushPromises();
+    CrmContatoRelacaoAPI.show.mockRejectedValue(new Error('sem rede'));
+    loja.dados.contatos = {
+      [contactId]: { id: contactId, name: 'Ana', relacao: 'parceiro' },
+    };
+    await flushPromises();
+
+    expect(faixa(w).exists()).toBe(false);
+  });
 });
