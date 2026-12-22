@@ -512,6 +512,15 @@ RSpec.describe Crm::MetaAds::ComentariosIa::Painel do
         end
       end
 
+      it 'quem já teve a segunda tentativa não volta para o envio para todos quando o privado é religado', :aggregate_failures do
+        care.update!(modes: %w[comment private])
+        allow(fonte).to receive(:ler).and_return({ status: 'ready', linhas: [linha('3').merge(from_id: 'bia')], escondidas: [] })
+        acao('3', 'owner_private_tried').update!(ai_reason: Crm::MetaAds::ComentariosIa::MarcaDoPedido::DE_NOVO)
+
+        expect(item('3')).to include(kind: 'queue_off', can_send_private: true, can_send_all: false)
+        expect { painel.mandar_a_quem_pediu! }.to raise_error(described_class::Error, 'comment_not_found')
+      end
+
       it 'recusado o primeiro envio depois disso, ganha a segunda tentativa por todos, e só uma', :aggregate_failures do
         care.update!(modes: %w[comment private])
         marca = Crm::MetaAds::ComentariosIa::MarcaDoPedido
