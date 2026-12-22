@@ -170,9 +170,9 @@ module Crm::MetaAds::ComentariosIa::Registro # rubocop:disable Metrics/ModuleLen
   end
 
   # #3489: o pedido do dono terminou. Uma linha por comentário; cada pedido troca a hora.
-  # `enviou`: a Meta chegou a ser chamada (MarcaDoPedido).
-  def tentou_pelo_dono!(comentario, enviou:)
-    Crm::MetaAds::ComentariosIa::MarcaDoPedido.acabou!(comentario, enviou: enviou)
+  # `enviou` e `ja_enviou`: a Meta chegou a ser chamada, neste pedido e antes dele (MarcaDoPedido).
+  def tentou_pelo_dono!(comentario, **)
+    Crm::MetaAds::ComentariosIa::MarcaDoPedido.acabou!(comentario, **)
   end
 
   # A Meta recusou o privado: a pessoa pode receber pelo próximo comentário. Só a reserva deste comentário sai.

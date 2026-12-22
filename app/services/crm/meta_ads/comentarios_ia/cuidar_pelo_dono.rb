@@ -37,6 +37,8 @@ class Crm::MetaAds::ComentariosIa::CuidarPeloDono < Crm::MetaAds::ComentariosIa:
   private
 
   def tentar
+    # Antes do envio: ele troca o motivo gravado.
+    @ja_enviou = Crm::MetaAds::ComentariosIa::MarcaDoPedido.recusado?(registrado)
     recusa = recusa_do_dono
     return recusado(recusa) if recusa
 
@@ -65,7 +67,7 @@ class Crm::MetaAds::ComentariosIa::CuidarPeloDono < Crm::MetaAds::ComentariosIa:
 
   # A marca que falha não troca o erro de quem chamou, nem faz o pedido parecer falho depois de ter saído.
   def marcar_a_tentativa
-    @registro.tentou_pelo_dono!(registrado, enviou: @enviou || false)
+    @registro.tentou_pelo_dono!(registrado, enviou: @enviou || false, ja_enviou: @ja_enviou || false)
   rescue StandardError => e
     ChatwootExceptionTracker.new(e, account: inbox&.account).capture_exception
   end

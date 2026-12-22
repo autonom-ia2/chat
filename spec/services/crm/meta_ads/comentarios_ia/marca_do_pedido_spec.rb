@@ -69,6 +69,24 @@ RSpec.describe Crm::MetaAds::ComentariosIa::MarcaDoPedido do
     expect(motivo).to eq(described_class::DE_NOVO)
   end
 
+  it 'recusado o que o agente mandou e o primeiro pedido do dono: já são dois envios, e desligar o privado depois não devolve o reenvio',
+     :aggregate_failures do
+    recusou
+    described_class.saiu_da_fila!(comentario, do_dono: true, ja_enviou: true)
+    expect(motivo).to eq(described_class::DE_NOVO)
+
+    entrou_na_fila
+    described_class.saiu_da_fila!(comentario, do_dono: true, ja_enviou: true)
+    expect(motivo).to eq(described_class::DE_NOVO)
+  end
+
+  it 'o primeiro envio do dono, recusado, não conta a própria recusa como a de antes' do
+    recusou
+    described_class.acabou!(comentario, enviou: true, ja_enviou: false)
+
+    expect(motivo).to be_nil
+  end
+
   it 'a vez de quem o agente pôs na fila só ganha a marca se o privado foi desligado', :aggregate_failures do
     described_class.saiu_da_fila!(comentario, do_dono: false)
     expect(Crm::MetaAdsCommentAction.where(action: 'owner_private_tried')).to be_empty

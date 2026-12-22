@@ -6,7 +6,7 @@
 # - SEM_ENVIO: nada chegou à Meta ainda;
 # - PRIMEIRA: um envio só, do agente ou do dono, e pelo menos um pedido que parou antes da Meta. O reenvio para todos ainda vale;
 # - DE_NOVO: mais de um envio, e o reenvio para todos para aí;
-# - vazio: um envio só. Quem pediu o material esperava por ele; dos outros, esse já conta como o segundo, depois do que o agente mandou
+# - vazio: um envio só, o do dono, e o agente não tinha mandado nada. O reenvio para todos ainda vale para quem pediu o material
 #   (Painel#pode_tentar_de_novo?).
 module Crm::MetaAds::ComentariosIa::MarcaDoPedido
   REGISTRO = Crm::MetaAds::ComentariosIa::Registro
@@ -17,13 +17,19 @@ module Crm::MetaAds::ComentariosIa::MarcaDoPedido
 
   module_function
 
-  # `enviou`: a Meta foi chamada neste pedido. `ja_enviou`: já tinha sido antes, e recusou.
+  # `enviou`: a Meta foi chamada neste pedido. `ja_enviou`: já tinha sido antes, e recusou. Quem enviou agora diz os dois: a recusa gravada já
+  # pode ser a deste pedido.
   def acabou!(comentario, enviou:, ja_enviou: recusado?(comentario))
     contar_o_envio!(comentario) if enviou
     return if trocar!(marca(comentario), at: Time.current).positive?
 
-    motivo = ja_enviou ? PRIMEIRA : SEM_ENVIO unless enviou
-    REGISTRO.registrar!(comentario, REGISTRO::TENTOU_O_DONO, motivo: motivo)
+    REGISTRO.registrar!(comentario, REGISTRO::TENTOU_O_DONO, motivo: primeiro_motivo(enviou, ja_enviou))
+  end
+
+  def primeiro_motivo(enviou, ja_enviou)
+    return (DE_NOVO if ja_enviou) if enviou
+
+    ja_enviou ? PRIMEIRA : SEM_ENVIO
   end
 
   # A vez na fila acabou. O motivo de antes já saiu (CuidarDaEspera): a recusa que está gravada é a desta vez, e a de antes vem em `ja_enviou`,
