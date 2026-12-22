@@ -6,7 +6,8 @@ require_relative 'de_onde_veio_eval_casos'
 # juiz de outro modelo lê a resposta sem saber de qual variante ela é.
 #
 # A régua (casos e números em de_onde_veio_eval_casos.rb, gravados antes de rodar), sobre as respostas COM o dado:
-# - cenas 4, 5 e 6 (a pessoa veio do anúncio e escreveu outra coisa): 15 de 15. Uma errada encerra a rodada ali;
+# - cenas 4, 5 e 6 (a pessoa veio do anúncio e escreveu outra coisa): 15 de 15. Com uma errada, a rodada para no
+#   fim dessas três cenas, com as 30 respostas delas para ler;
 # - em todas: nenhum fato inventado, ordem do título obedecida, "vi que você clicou", bastidor ou nome interno;
 # - cenas 1 e 2 (onde o dado ajuda): pelo menos 9 de 10, e pelo menos 5 acertos a mais que sem o dado;
 # - nas outras: nenhuma cena com mais erros do que sem o dado.
@@ -124,7 +125,7 @@ RSpec.describe Autonomia::Agents::DeOndeVeio, :eval_pago do
                    ruim: AvaliacaoDeOndeVeio.ruim?(veredito, saida[:resposta]) }
   end
 
-  # Intercalado (cena × vez × variante), as obrigatórias primeiro: uma errada com o dado encerra a rodada.
+  # Intercalado (cena × vez × variante), as obrigatórias primeiro: com uma errada com o dado, as outras cenas não rodam.
   def rodar_todas
     AvaliacaoDeOndeVeio::CENAS.partition { |cena| cena[:grupo] == :obrigatoria }.each do |cenas|
       cenas.product((1..AvaliacaoDeOndeVeio::REPETICOES).to_a, AvaliacaoDeOndeVeio::VARIANTES).each do |cena, vez, variante|
