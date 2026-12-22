@@ -4,6 +4,7 @@
 #
 # Entre entrar na fila e a vez dela, muita coisa muda. Os guardas valem como agora:
 # - a equipe já agiu no comentário, ele foi apagado ou o cuidado não existe mais: sai da fila, sem mandar;
+# - a vez já teve desfecho e o processo morreu antes de ela sair da fila: só sai;
 # - a chamada à Meta já saiu numa vez anterior (o processo morreu no meio): nunca manda outra. Sem confirmação, o dono confere;
 # - passaram os 7 dias: a Meta não aceita mais, e o dono vê o porquê (`private_reply_expired`);
 # - cuidado pausado ou chave desligada: espera o cuidado voltar. Meta ou IA fora do ar: a fila chama de novo daqui a pouco.
@@ -38,6 +39,7 @@ class Crm::MetaAds::ComentariosIa::CuidarDaEspera < Crm::MetaAds::ComentariosIa:
   end
 
   def na_vez
+    return sem_mandar if @registro.teve_desfecho_na_fila?(registrado)
     return :depois if @registro.chamando_a_meta?(registrado)
     return ja_chamou_a_meta if @registro.chamou_a_meta?(registrado)
     return venceu unless na_janela?
@@ -47,7 +49,7 @@ class Crm::MetaAds::ComentariosIa::CuidarDaEspera < Crm::MetaAds::ComentariosIa:
 
   # O motivo de antes e a conversa que ele abriu valem até a vez acabar: com o limite de novo, a próxima vez ainda os encontra.
   def trocando_o_motivo
-    antes = @registro.motivos_do_dono(registrado)
+    antes = @registro.motivos_antes_da_espera(registrado)
     @conversa_do_dono = @registro.conversa_do_dono(registrado)
     yield.tap { |desfecho| @registro.soltar_motivos!(registrado, antes) if ACABOU.include?(desfecho) }
   end

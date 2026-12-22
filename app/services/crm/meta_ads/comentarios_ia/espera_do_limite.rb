@@ -359,6 +359,8 @@ module Crm::MetaAds::ComentariosIa::EsperaDoLimite # rubocop:disable Metrics/Mod
 
   # Quem passou dos 7 dias fica para `tirar_vencidos!`: não ocupa raia nem minuto, e os de trás não esperam por ele.
   def do_rodizio(conn, inbox_id, vagas)
+    return [] unless vagas.positive?
+
     posts = posts_ligados(conn, inbox_id)
     escolhidos = []
     while escolhidos.size < vagas && (care_id = posts.shift)

@@ -384,6 +384,26 @@ RSpec.describe Crm::MetaAds::ComentariosIa::EsperaDoLimite do
     expect(acoes('c-1')).to contain_exactly('private_reply_failed', 'owner_private_tried')
   end
 
+  it 'a Meta recusa na vez e o processo morre antes de sair da fila: não chama a Meta de novo, e o dono vê um motivo só', :aggregate_failures do
+    comenta('c-1')
+    meta_volta
+    mandados.clear
+    resposta_da_meta['c-1'] = Crm::MetaAds::ComentariosIa::Rede::Envio.new(ok: false, erro: 'meta_refused', codigo: 100, http: 400)
+    allow(Crm::MetaAds::ComentariosIa::Registro).to receive(:soltar!).and_wrap_original do |original, item, acao|
+      raise 'o banco caiu' if acao == 'private_reply_waiting'
+
+      original.call(item, acao)
+    end
+    varrer
+    expect(acoes('c-1')).to contain_exactly('ai_seen', 'private_reply_waiting', 'private_reply_failed')
+
+    allow(Crm::MetaAds::ComentariosIa::Registro).to receive(:soltar!).and_call_original
+    travel_to(11.minutes.from_now) { varrer }
+
+    expect(mandados).to eq(['c-1'])
+    expect(acoes('c-1')).to contain_exactly('ai_seen', 'private_reply_failed')
+  end
+
   it 'com o Redis de pé, a fila não é refeita a cada varredura' do
     comenta('c-1')
     allow(Crm::MetaAds::ComentariosIa::Registro).to receive(:lugares_da_espera).and_call_original
