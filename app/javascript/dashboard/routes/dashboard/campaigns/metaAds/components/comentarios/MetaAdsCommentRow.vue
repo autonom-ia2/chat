@@ -80,7 +80,7 @@ const hasActions = computed(
     props.comment.can_delete
 );
 
-// Fechar devolve o foco ao botão que abriu a caixa (Esc, Cancelar ou depois de enviar).
+// Fechar devolve o foco ao botão que abriu a caixa (Esc ou Cancelar).
 const close = async () => {
   const opener = composer.value === 'private' ? privateButton : replyButton;
   composer.value = null;
@@ -138,7 +138,10 @@ const send = async () => {
   sending.value = false;
   if (!ok) return;
   text.value = '';
-  close();
+  composer.value = null;
+  await nextTick();
+  // No botão, o contorno pediria para responder de novo: o foco fica no comentário, agora com a resposta.
+  row.value?.focus({ preventScroll: true });
 };
 
 const focusItem = index => {
@@ -204,7 +207,7 @@ const DANGER =
     data-ad-comment
     :data-comment-id="comment.id"
     :data-destaque="destaque || undefined"
-    :tabindex="destaque ? -1 : undefined"
+    tabindex="-1"
     class="flex scroll-mt-4 list-none flex-col gap-3 outline-none"
     :class="{
       'pl-11': isReply,

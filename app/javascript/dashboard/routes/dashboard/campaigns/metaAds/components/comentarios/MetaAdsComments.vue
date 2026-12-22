@@ -124,7 +124,8 @@ const withOtherPages = async (aba, first) => {
   return data;
 };
 
-const read = async aba => {
+// `keep`: depois de uma ação que deu certo, a Meta não responder à releitura não tira da tela o que já estava nela.
+const read = async (aba, { keep = false } = {}) => {
   try {
     const data = await withOtherPages(
       aba,
@@ -133,6 +134,7 @@ const read = async aba => {
     results.value = { ...results.value, [aba.key]: data };
     failed.value = { ...failed.value, [aba.key]: false };
   } catch {
+    if (keep) return;
     failed.value = { ...failed.value, [aba.key]: true };
   }
 };
@@ -250,12 +252,17 @@ const errorKey = (aba, code, failure) =>
     key => code && te(key)
   ) || `${KEY}.${failure}`;
 
-const act = async (call, done, failure = 'ACTION_ERROR') => {
+const act = async (
+  call,
+  done,
+  { failure = 'ACTION_ERROR', wait = true } = {}
+) => {
   const aba = current.value;
   try {
     await call(aba.adaptador);
     useAlert(t(`${KEY}.${done}`));
-    await read(aba);
+    const reading = read(aba, { keep: true });
+    if (wait) await reading;
     return true;
   } catch (error) {
     const code = String(error?.response?.data?.error || '').toUpperCase();
@@ -293,7 +300,9 @@ const acoes = {
   responder: (comment, texto) =>
     act(
       adaptador => adaptador.responder(props.adId, comment.id, texto),
-      'REPLY_DONE'
+      'REPLY_DONE',
+      // A resposta saiu: a caixa fecha já, sem esperar as páginas voltarem da Meta.
+      { wait: false }
     ),
   privado: (comment, texto) =>
     act(
@@ -309,7 +318,7 @@ const acoes = {
     act(
       adaptador => adaptador.ocultar(props.adId, comment.id, hidden),
       hidden ? 'HIDE_DONE' : 'SHOW_DONE',
-      'MANAGE_ERROR'
+      { failure: 'MANAGE_ERROR' }
     ),
   apagar: comment => {
     deleting.value = comment;
@@ -322,7 +331,7 @@ const confirmDelete = async () => {
   await act(
     adaptador => adaptador.apagar(props.adId, deleting.value.id),
     'DELETE_DONE',
-    'MANAGE_ERROR'
+    { failure: 'MANAGE_ERROR' }
   );
   busy.value = false;
   deleteDialog.value?.close();

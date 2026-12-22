@@ -415,6 +415,7 @@ describe('MetaAdsComments (#2196)', () => {
       const row = () => shell.find('[data-comment-id="f5"]');
 
       expect(row().find('[data-ad-comment-actions]').exists()).toBe(false);
+      const focus = vi.spyOn(HTMLElement.prototype, 'focus');
       await row().find('textarea').setValue('Aqui está!');
       await row().find('form').trigger('submit');
       await flushPromises();
@@ -423,6 +424,30 @@ describe('MetaAdsComments (#2196)', () => {
       expect(row().attributes('data-destaque')).toBe('true');
       expect(row().find('textarea').exists()).toBe(false);
       expect(row().find('[data-ad-comment-actions]').exists()).toBe(true);
+      expect(focus.mock.contexts.at(-1)).toBe(row().element);
+      focus.mockRestore();
+    });
+
+    it('closes the box as soon as Meta accepts, and keeps the list if the reread fails', async () => {
+      const fb = adaptador(ready(cinco));
+      const shell = await mountShell(abas(fb), { procurado });
+      const row = () => shell.find('[data-comment-id="f5"]');
+      let falhar;
+      fb.responder.mockResolvedValue({});
+      fb.listar.mockReturnValueOnce(
+        new Promise((_, reject) => {
+          falhar = reject;
+        })
+      );
+
+      await row().find('textarea').setValue('Aqui está!');
+      await row().find('form').trigger('submit');
+      await flushPromises();
+      expect(row().find('textarea').exists()).toBe(false);
+
+      falhar(new Error('meta'));
+      await flushPromises();
+      expect(row().exists()).toBe(true);
     });
   });
 });
