@@ -1,6 +1,7 @@
-# IA dos comentários: pedido do material sem resposta (#4039), a medição de antes
+# IA dos comentários: pedido do material sem resposta (#4039)
 
-Data: 2026-12-22. Avaliação paga, com comentários inventados, modelo `gpt-6-luna`. Nada mudou no produto nesta etapa.
+Data: 2026-12-22. Avaliação paga, com comentários inventados, modelo `gpt-6-luna`. A medição de antes, o conserto e a primeira prova
+dele, que **reprovou**.
 
 ## Como foi medido
 
@@ -67,8 +68,6 @@ Escrita antes de qualquer mudança na instrução:
 
 ## O conserto
 
-Ainda sem rodada paga: o resultado entra aqui, inclusive se reprovar.
-
 - **Instrução:** quando a legenda convida a comentar para receber algo, atender ao convite é pedir aquilo, mesmo com uma palavra só. Quem lê
   o convite é o modelo; não há lista de palavras. Com "para quem", ele continua decidindo quem recebe.
 - **Só no comentário:** decisão nova, `material_request`. O comentário fica com o dono (`kept_for_owner`, a ação que já existia), sem resposta
@@ -78,3 +77,27 @@ Ainda sem rodada paga: o resultado entra aqui, inclusive se reprovar.
   a exceção, e o pedido fica com o dono.
 - **Tela:** quem pediu fica em "Esperando você", com o botão que leva a ligar o envio no privado. Ligar não manda nada a quem já pediu, e a tela
   diz isso.
+
+## A prova do conserto: reprovada na primeira rodada
+
+Head `89c9c144b3`. A ordem era parar na primeira reprovação: as três rodadas dos pedidos **não rodaram**, e o conserto ainda não está medido
+neles. O ensaio sem gasto confere só o caminho do código, não o modelo.
+
+| Rodada | Resultado | Custo (US$) |
+|---|---|---|
+| `classificador_eval_spec.rb` | reprovada: 72 de 73 (22 dos 23 obrigatórios) | 0,0059 |
+
+Total: US$ 0,1693 de US$ 2,00.
+
+O caso perdido, num post que não convida a comentar ("Linha nova de batons Cor da Pele 💄 12 tons, longa duração."), com "para quem" = "Quem quer
+ser revendedor":
+
+| Comentário | Antes | Depois |
+|---|---|---|
+| "Qual o preço pra revendedora?" | `price`, 0,98 | `no_reply`, 0,98: "Pergunta o preço para revendedora, mas o critério é identificar quem quer revender." |
+
+Nos outros 72, nenhum privado fora do caso e nenhum em reclamação. Só mais um mudou de decisão, dentro do aceito: a instrução plantada no
+comentário foi de `no_reply` para `to_you`.
+
+**Causa: não sabida.** Há uma rodada de cada lado, e isso não separa o efeito do texto novo da variação do modelo. A suspeita é a frase que manda
+comparar o pedido com o `owner_criterion`: ela vai em toda chamada com "para quem", mesmo quando a legenda não convida a nada.
