@@ -94,9 +94,12 @@ const desfazer = async () => {
   leitura += 1;
   salvando.value = 'desfazer';
   try {
-    await gravar(props.contactId, RELACAO.INTERESSADO, { desfazer: true });
+    const { desfeito } = await gravar(props.contactId, RELACAO.INTERESSADO, {
+      desfazer: true,
+    });
     falhou.value = false;
-    estado.value = ESTADO.PERGUNTA;
+    // Outra pessoa marcou nesse meio-tempo: vale a marca dela, e não há mais o que desfazer aqui.
+    estado.value = desfeito ? ESTADO.PERGUNTA : null;
     focar();
   } catch {
     falhou.value = true;

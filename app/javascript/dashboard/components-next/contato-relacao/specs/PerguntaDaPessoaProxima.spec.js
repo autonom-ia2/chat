@@ -54,7 +54,9 @@ const perguntar = sim =>
     data: { perguntar: sim, marcadaPor: { id: 7, name: 'Bia' } },
   });
 const gravou = relacao =>
-  CrmContatoRelacaoAPI.update.mockResolvedValueOnce({ data: { relacao } });
+  CrmContatoRelacaoAPI.update.mockResolvedValueOnce({
+    data: { relacao, desfeito: true },
+  });
 const faixa = w => w.find('[data-pergunta-da-pessoa-proxima]');
 const tocar = async (w, seletor) => {
   await w.find(seletor).trigger('click');
@@ -323,5 +325,19 @@ describe('PerguntaDaPessoaProxima', () => {
     await flushPromises();
 
     expect(w.find('[data-erro]').exists()).toBe(true);
+  });
+
+  it('outra pessoa marcou antes do Desfazer: vale a marca dela, e a faixa sai', async () => {
+    perguntar(true);
+    const w = montar();
+    await flushPromises();
+    gravou('proxima');
+    await tocar(w, SIM);
+    CrmContatoRelacaoAPI.update.mockResolvedValueOnce({
+      data: { relacao: 'proxima', desfeito: false },
+    });
+    await tocar(w, '[data-desfazer]');
+
+    expect(faixa(w).exists()).toBe(false);
   });
 });
