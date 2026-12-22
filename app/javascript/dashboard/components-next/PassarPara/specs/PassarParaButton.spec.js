@@ -384,38 +384,74 @@ describe('PassarParaButton', () => {
       expect(janela.scrollBy).toHaveBeenCalledWith({ top: 46 });
     });
 
-    it('quem já escolheu outro não perde o lugar quando a releitura chega', async () => {
-      const { wrapper, ana, bruno } = await abrirNaTelaBaixa();
+    // Ana é escolhida e recusada; a releitura da lista só chega quando o teste chamar `chegou`.
+    const recusarComReleituraLenta = async (wrapper, ana) => {
       let chegou;
       api.passar.mockRejectedValueOnce(new Error('rede'));
       api.quemPodeReceber.mockReturnValueOnce(
-        new Promise((_, recusar) => {
-          chegou = recusar;
+        new Promise(resolve => {
+          chegou = () => resolve({ data: retrato() });
         })
       );
       await ana.find('input').setValue(true);
       await wrapper.find('[data-confirmar]').trigger('click');
       await flushPromises();
+      return chegou;
+    };
+
+    it('quem já escolheu outro não perde o lugar quando a releitura chega', async () => {
+      const { wrapper, ana, bruno } = await abrirNaTelaBaixa();
+      const chegou = await recusarComReleituraLenta(wrapper, ana);
       await bruno.find('input').setValue(true);
       const foco = vi.spyOn(ana.find('input').element, 'focus');
 
-      chegou(new Error('rede'));
+      chegou();
+      await flushPromises();
+
+      expect(foco).not.toHaveBeenCalled();
+      expect(bruno.find('input').element.checked).toBe(true);
+    });
+
+    it('a releitura de uma abertura antiga não mexe no foco da nova', async () => {
+      const { wrapper, ana } = await abrirNaTelaBaixa();
+      const chegou = await recusarComReleituraLenta(wrapper, ana);
+      await wrapper.find('[data-passar-para]').trigger('click');
+      await flushPromises();
+      const foco = vi.spyOn(
+        wrapper.find('[data-opcao-pessoa] input').element,
+        'focus'
+      );
+
+      chegou();
       await flushPromises();
 
       expect(foco).not.toHaveBeenCalled();
     });
 
-    it('o segundo clique de um clique duplo não escolhe', async () => {
-      const { ana } = await abrirNaTelaBaixa();
-      const clique = detail =>
-        new MouseEvent('click', { detail, bubbles: true, cancelable: true });
-      const [primeiro, segundo] = [clique(1), clique(2)];
+    it('o segundo clique de um clique duplo não troca a pessoa escolhida', async () => {
+      const { wrapper, ana, bruno } = await abrirNaTelaBaixa();
+      // Fora do documento, o clique não marca a opção.
+      document.body.append(wrapper.element);
+      api.passar.mockResolvedValueOnce({ data: retrato() });
+      const clicar = (opcao, detail) =>
+        opcao
+          .find('input')
+          .element.dispatchEvent(
+            new MouseEvent('click', { detail, bubbles: true, cancelable: true })
+          );
 
-      ana.element.dispatchEvent(primeiro);
-      ana.element.dispatchEvent(segundo);
+      // A lista rolou no primeiro clique, e o segundo cai em Bruno.
+      clicar(ana, 1);
+      clicar(bruno, 2);
+      await flushPromises();
+      await wrapper.find('[data-confirmar]').trigger('click');
+      await flushPromises();
 
-      expect(primeiro.defaultPrevented).toBe(false);
-      expect(segundo.defaultPrevented).toBe(true);
+      expect(api.passar).toHaveBeenLastCalledWith(
+        expect.anything(),
+        expect.objectContaining({ id: Number(ana.find('input').element.value) })
+      );
+      wrapper.unmount();
     });
   });
 

@@ -50,6 +50,8 @@ const escolhido = ref('');
 const recusa = ref('');
 // Sem a resposta do servidor não há lista: a tela diz e oferece tentar de novo.
 const falhouAoLer = ref(false);
+// Cada abertura da janela tem o seu número: a releitura que chega atrasada, de outra abertura ou conversa, não mexe no foco.
+let abertura = 0;
 
 const primeiroNome = nome => String(nome || '').split(' ')[0];
 const conversaId = computed(() => props.conversation.id);
@@ -79,6 +81,7 @@ const lerRetrato = async () => {
 
 // O retrato (destinos, selo e origem) é da conversa em que o botão foi aberto: outra conversa começa sem ele.
 watch(conversaId, () => {
+  abertura += 1;
   retrato.value = null;
   falhouAoLer.value = false;
   carregando.value = false;
@@ -186,14 +189,17 @@ const contarEscondidas = () => {
   escondidas.value = opcoesEscondidas().length;
 };
 const verMais = ({ detail }) => {
-  const [primeira] = opcoesEscondidas();
+  const livre = opcoesEscondidas()
+    .map(opcao => opcao.querySelector('input:not(:disabled)'))
+    .find(Boolean);
   const altura = topoDoRodape() - janela().getBoundingClientRect().top;
-  janela().scrollBy({ top: altura - 3 * FOLGA, behavior: 'smooth' });
-  // Acionado pelo teclado, o botão pode sumir no fim da lista: o foco segue para a primeira opção que estava escondida.
-  if (!detail)
-    primeira
-      ?.querySelector('input:not(:disabled)')
-      ?.focus({ preventScroll: true });
+  janela().scrollBy({
+    top: altura - 3 * FOLGA,
+    behavior: detail ? 'smooth' : 'auto',
+  });
+  // Acionado pelo teclado, o botão pode sumir no fim da lista: o foco segue para a primeira opção livre que estava
+  // escondida.
+  if (!detail) livre?.focus({ preventScroll: true });
 };
 
 // O rodapé cresce com a confirmação, e o foco do teclado pode cair atrás dele: rola só o que falta para a opção aparecer.
@@ -221,6 +227,7 @@ const focarLista = async () => {
 };
 
 const abrir = async () => {
+  abertura += 1;
   escolhido.value = '';
   recusa.value = '';
   escondidas.value = 0;
@@ -270,7 +277,12 @@ const atualizarConversa = (conversationId, data, destino) => {
 
 // O scroll do <dialog> não sobe: ouvido na captura. A recusa de antes some quando a pessoa escolhe outro.
 useEventListener(document, 'scroll', contarEscondidas, { capture: true });
-useEventListener(window, 'resize', contarEscondidas);
+// A janela mudou de tamanho: a opção com o foco não fica atrás do rodapé.
+useEventListener(window, 'resize', () => {
+  contarEscondidas();
+  const comFoco = document.activeElement;
+  if (listaRef.value?.contains(comFoco)) mostrarOpcao({ target: comFoco });
+});
 // O rodapé cobre mais opções quando cresce, inclusive com o próprio "Ver mais".
 useResizeObserver(rodapeRef, contarEscondidas);
 watch([escolhido, recusa, todos], async () => {
@@ -283,6 +295,7 @@ const confirmar = async () => {
   const destino = escolha.value;
   // A pessoa pode trocar de conversa enquanto o pedido está em voo: a resposta vale só para a conversa pedida.
   const pedido = conversaId.value;
+  const desta = abertura;
   passando.value = true;
   recusa.value = '';
   try {
@@ -302,7 +315,9 @@ const confirmar = async () => {
     recusa.value = textoDaRecusa(erro?.response?.data?.codigo);
     escolhido.value = '';
     // A lista se atualiza: quem parou ou saiu da caixa deixa de aparecer. Quem já escolheu outro fica onde está.
-    lerRetrato().then(() => !escolhido.value && focarLista());
+    lerRetrato().then(() => {
+      if (desta === abertura && !escolhido.value) focarLista();
+    });
   } finally {
     passando.value = false;
   }
@@ -604,7 +619,7 @@ const confirmar = async () => {
               v-if="!escolha && escondidas"
               type="button"
               data-ver-mais
-              class="m-0 flex min-h-11 w-full items-center justify-center gap-2 rounded-xl border-0 bg-n-alpha-2 px-3 py-2 text-sm font-medium text-n-blue-11 hover:bg-n-alpha-3 focus-visible:outline focus-visible:outline-2 focus-visible:outline-n-brand"
+              class="m-0 flex min-h-11 w-full items-center justify-center gap-2 rounded-xl border border-solid border-n-weak bg-transparent px-3 py-2 text-sm font-medium text-n-blue-11 hover:bg-n-alpha-3 focus-visible:outline focus-visible:outline-2 focus-visible:outline-n-brand"
               @click="verMais"
             >
               <span class="i-lucide-chevron-down size-4" aria-hidden="true" />
