@@ -48,6 +48,8 @@ const props = defineProps({
   instagramInboxId: { type: Number, default: null },
   // #2520: o "Ver no post" só quando a página tem para onde levar (CuidarLigado).
   canReply: { type: Boolean, default: true },
+  // #4009: falso quando a página não sabe se os comentários aparecem no destino (CuidarLigado).
+  respostaCerta: { type: Boolean, default: true },
 });
 
 // 'reply': "Responder" no cuidado ligado, que leva aos comentários do post ou do anúncio (#2479: mesmo quando o
@@ -594,6 +596,7 @@ const textoDosAntigos = computed(() =>
         :can-manage="canManage"
         :busy="salvando"
         :can-reply="canReply"
+        :resposta-certa="respostaCerta"
         :no-anuncio="origin === 'anuncio'"
         :privados="privados"
         :aviso-no-alto="privadoTravado"

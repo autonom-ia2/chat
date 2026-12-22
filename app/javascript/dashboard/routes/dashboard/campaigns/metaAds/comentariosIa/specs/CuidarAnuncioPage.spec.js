@@ -38,7 +38,10 @@ describe('CuidarAnuncioPage', () => {
     await flushPromises();
 
     expect(lerGestao).not.toHaveBeenCalled();
-    expect(wrapper.findComponent(CuidarComentarios).props('post')).toBeNull();
+    const tela = wrapper.findComponent(CuidarComentarios);
+    expect(tela.props('post')).toBeNull();
+    // #4009: sem a gestão, os comentários podem não aparecer no anúncio.
+    expect(tela.props('respostaCerta')).toBe(false);
   });
 
   it('o alvo é o anúncio, com o post da gestão no cabeçalho e a caixa vinda do servidor', async () => {
@@ -56,6 +59,7 @@ describe('CuidarAnuncioPage', () => {
       post: { text: 'E-book' },
       origin: 'anuncio',
       canManage: true,
+      respostaCerta: true,
     });
     expect(tela.props('inboxPathOf')(7)).toBe('/app/accounts/9/inbox/7');
   });

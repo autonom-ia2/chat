@@ -43,6 +43,8 @@ const props = defineProps({
   // #2520: sem a tela do post por dentro (Seus posts sem seus_posts_comentarios), sem o "Ver no post".
   canReply: { type: Boolean, default: true },
   noAnuncio: { type: Boolean, default: false },
+  // #4009: falso quando não dá para saber se os comentários aparecem no destino do "Ver no anúncio" (CuidarAnuncioPage).
+  respostaCerta: { type: Boolean, default: true },
   // #3489: o que a tela mostra no lugar do botão "Chamar no privado", por comentário (useCuidado.privados).
   privados: { type: Object, default: () => ({}) },
 });
@@ -256,10 +258,13 @@ const semPrivado = item =>
   SO_ERA_PRIVADO.includes(item.kind) &&
   (props.data.private_available === false || !on.value);
 // #4009: no recado de quem é próximo não há "Chamar no privado": responder no post é a ação do cartão, com cara de botão. Sem o
-// post por dentro, uma linha diz por onde responder.
-const respondeAqui = item => item.kind === 'close_person' && props.canManage;
+// post por dentro, ou sem a certeza de que os comentários aparecem lá, uma linha diz por onde responder.
+const pedeResposta = item => item.kind === 'close_person' && props.canManage;
+const respondeAqui = item => pedeResposta(item) && props.respostaCerta;
 const respondeNoApp = item =>
-  respondeAqui(item) && !props.canReply && !item.conversation_path;
+  pedeResposta(item) &&
+  !(props.canReply && props.respostaCerta) &&
+  !item.conversation_path;
 const rotuloDoPost = item => {
   if (respondeAqui(item))
     return props.noAnuncio ? 'ANSWER_ON_AD' : 'ANSWER_ON_POST';

@@ -33,6 +33,10 @@ const lerAnuncio = async () => {
 };
 watch(adId, lerAnuncio, { immediate: true });
 
+// #4009: sem a gestão, o painel só mostra os comentários do anúncio que gastou no período (MetaAdsAdDetail), e daqui não dá para
+// saber: a tela não promete "Responder no anúncio".
+const respostaCerta = computed(() => Boolean(gestao.value));
+
 const cabecalho = computed(() => {
   const text = gestao.value?.post?.message || gestao.value?.name;
   return text ? { image_url: null, text } : null;
@@ -76,6 +80,7 @@ const responder = () => router.push(paraOAnuncio());
         :back-label="voltarLabel"
         :can-manage="canManage"
         :inbox-path-of="caixa"
+        :resposta-certa="respostaCerta"
         @back="voltar"
         @reply="responder"
       />

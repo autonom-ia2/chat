@@ -1742,6 +1742,17 @@ describe('CuidarComentarios (#2212)', () => {
       );
     });
 
+    it('sem saber se os comentários aparecem no anúncio, não promete: diz para responder pelo aplicativo', async () => {
+      const linha = await abrir({ origin: 'anuncio', respostaCerta: false });
+
+      expect(linha.find('[data-ia-reply-comment]').text()).toBe(
+        'Ver no anúncio'
+      );
+      expect(linha.find('[data-ia-answer-in-app]').text()).toBe(
+        'Responda pelo aplicativo do Instagram.'
+      );
+    });
+
     it('quem só vê o cuidado não recebe o pedido de responder', async () => {
       const linha = await abrir({ canManage: false });
 
