@@ -89,8 +89,11 @@ module Crm::MetaAds::ComentariosIa::Registro
     linha(comentario, NA_FILA).exists?
   end
 
-  def lugares_da_espera(account_id)
-    acoes(account_id).where(action: NA_FILA).where.not(ai_reason: nil).pluck(:ai_reason)
+  # Os lugares de quem espera na conta, em lotes: só os ids ficam na memória.
+  def lugares_da_espera(account_id, lote:)
+    acoes(account_id).where(action: NA_FILA).where.not(ai_reason: nil).order(:id).ids.each_slice(lote) do |ids|
+      yield Crm::MetaAdsCommentAction.where(id: ids, action: NA_FILA).pluck(:ai_reason)
+    end
   end
 
   # O privado em resposta a comentário (2º nível, #2454) que a Meta recusou: o código e o subcódigo dela, sem texto, para

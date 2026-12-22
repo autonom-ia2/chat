@@ -185,6 +185,44 @@ RSpec.describe Crm::MetaAds::ComentariosIa::EsperaDoLimite do
     expect(Crm::MetaAdsCommentAction.where(account: account).pluck(:action).uniq).to eq(['ai_seen'])
   end
 
+  it 'o limite chega com outros envios já chamados: eles voltam para a fila, sem gastar IA nem Meta', :aggregate_failures do
+    comenta('c-1', quando: 3.minutes.ago)
+    comenta('c-2', quando: 2.minutes.ago)
+    meta_volta
+    described_class.abriu!(inbox.id)
+    mandados.clear
+    allow(Crm::MetaAds::ComentariosIa::EsperaDoLimiteJob).to receive(:perform_later)
+    described_class.chamar(inbox.id)
+    resposta_da_meta['c-1'] = no_limite
+
+    %w[c-1 c-2].each { |id| Crm::MetaAds::ComentariosIa::EsperaDoLimiteJob.perform_now(inbox.id, id) }
+
+    expect(mandados).to eq(['c-1'])
+    expect(acoes('c-2')).to contain_exactly('ai_seen', 'private_reply_waiting')
+    expect(described_class.gente_na_vez?(inbox.id)).to be(true)
+  end
+
+  it 'muitos vencidos num post parado não ocupam as raias do outro post' do
+    outro = create(:crm_meta_ads_comment_care, account: account, target_id: '1791')
+    velhos = Array.new(described_class::RAIAS + 1) { |indice| "v-#{indice}" }
+    velhos.each { |id| comenta(id, quando: 6.days.ago) }
+    care.update!(status: 'paused')
+    meta_volta
+    varrer
+    mandados.clear
+    allow(Crm::MetaAds::ComentariosIa::EsperaDoLimiteJob).to receive(:perform_later)
+
+    travel_to(2.days.from_now) do
+      described_class.fechar!(inbox.id)
+      described_class.entrar!(comentario('b-1').tap { |item| item.post_id = '1791' }, care: outro, decisao: 'private')
+      meta_volta
+      described_class.acordar_parados!(inbox.id)
+      described_class.chamar(inbox.id)
+    end
+
+    expect(Crm::MetaAds::ComentariosIa::EsperaDoLimiteJob).to have_received(:perform_later).with(inbox.id, 'b-1')
+  end
+
   it 'com o Redis de pé, a fila não é refeita a cada varredura' do
     comenta('c-1')
     allow(Crm::MetaAds::ComentariosIa::Registro).to receive(:lugares_da_espera).and_call_original
@@ -454,7 +492,7 @@ RSpec.describe Crm::MetaAds::ComentariosIa::EsperaDoLimite do
     comenta('c-1')
 
     no_redis = Redis::Alfred.with { |conn| conn.hvals("#{described_class::PREFIXO}::LUGARES::#{inbox.id}") }
-    no_banco = Crm::MetaAds::ComentariosIa::Registro.lugares_da_espera(account.id)
+    no_banco = Crm::MetaAdsCommentAction.where(action: 'private_reply_waiting').pluck(:ai_reason)
 
     expect(no_redis).to eq(no_banco)
     expect(no_banco.first).to include('c-1')

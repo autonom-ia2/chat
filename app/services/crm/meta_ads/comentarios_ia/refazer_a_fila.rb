@@ -2,28 +2,44 @@
 # espera. O Redis pode se perder, e um processo pode morrer entre gravar a espera e pôr a pessoa na fila: nos dois casos ela continua
 # recebendo sozinha, na ordem do comentário, e não vira trabalho do dono.
 #
-# A varredura chama de 5 em 5 minutos. Com o Redis de pé, a marca FEITA faz a leitura do banco acontecer uma vez por hora; sem ele, a
-# marca também se foi, e a leitura é na hora. Lê conta por conta, só as que têm cuidado, pelo índice que começa em `account_id`.
+# A varredura pergunta de 5 em 5 minutos (`precisa?`). Com o Redis de pé, a marca FEITA faz a leitura do banco acontecer uma vez por
+# hora; sem ele, a marca também se foi, e a leitura é na hora. Lê conta por conta, só as que têm cuidado, pelo índice que começa em
+# `account_id`, em lotes, e só mexe em quem falta no Redis.
 class Crm::MetaAds::ComentariosIa::RefazerAFila
   ESPERA = Crm::MetaAds::ComentariosIa::EsperaDoLimite
   FEITA = "#{ESPERA::PREFIXO}::FEITA".freeze
+  FAZENDO = "#{ESPERA::PREFIXO}::FAZENDO".freeze
   CADA = 1.hour
+  # Se o job morrer no meio, a varredura pede outro depois disto.
+  PRAZO = 10.minutes
 
-  def self.se_preciso!
-    return if ESPERA.redis { |conn| conn.exists?(FEITA) }
-
-    new.call
-    ESPERA.redis { |conn| conn.set(FEITA, 1, ex: CADA.to_i) }
+  # true só para quem vai refazer.
+  def self.precisa?
+    ESPERA.redis { |conn| !conn.exists?(FEITA) && conn.set(FAZENDO, 1, nx: true, ex: PRAZO.to_i) }.present?
   end
 
-  # Quem já está na fila fica onde está (EsperaDoLimite.por!).
+  # A caixa só volta a mandar com todos no lugar: é assim que a ordem do comentário vale.
   def call
-    Crm::MetaAdsCommentCare.distinct.pluck(:account_id).each do |account_id|
-      Crm::MetaAds::ComentariosIa::Registro.lugares_da_espera(account_id).each do |texto|
-        lugar = ESPERA::Lugar.ler(texto)
+    caixas = Crm::MetaAdsCommentCare.distinct.pluck(:account_id).flat_map { |account_id| repor(account_id) }.uniq
+    ESPERA.redis do |conn|
+      conn.set(FEITA, 1, ex: CADA.to_i)
+      conn.del(FAZENDO)
+    end
+    caixas.each { |inbox_id| ESPERA.chamar(inbox_id) }
+  end
+
+  private
+
+  def repor(account_id)
+    caixas = []
+    Crm::MetaAds::ComentariosIa::Registro.lugares_da_espera(account_id, lote: ESPERA::LOTE) do |textos|
+      faltam = ESPERA.sem_lugar(textos.map { |texto| ESPERA::Lugar.ler(texto) })
+      faltam.each do |lugar|
         ESPERA.no_pedido!(lugar.care_id, [lugar.id]) if lugar.de_novo
         ESPERA.por!(lugar)
       end
+      caixas.concat(faltam.map { |lugar| lugar.comentario.inbox_id }.uniq)
     end
+    caixas
   end
 end
