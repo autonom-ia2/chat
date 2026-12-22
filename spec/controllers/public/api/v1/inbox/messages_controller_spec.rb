@@ -27,7 +27,7 @@ RSpec.describe 'Public Inbox Contact Conversation Messages API', type: :request 
 
       sender = response.parsed_body.sole['sender']
       expect(sender['id']).to eq(contact.id)
-      expect(sender).not_to have_key('relacao')
+      expect(sender.keys & %w[relacao relacao_marcada_em]).to be_empty
     end
 
     it 'does not return messages from a conversation in another inbox even when both share the same contact' do
