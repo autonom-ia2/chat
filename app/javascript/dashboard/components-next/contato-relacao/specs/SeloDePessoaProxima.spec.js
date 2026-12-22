@@ -48,6 +48,15 @@ describe('primeiroNomeDoContato', () => {
     expect(primeiroNomeDoContato({ name })).toBe(esperado);
   });
 
+  it('perfil sem nome de exibição: o @ do Instagram', () => {
+    expect(
+      primeiroNomeDoContato({
+        name: '',
+        additional_attributes: { social_instagram_user_name: 'ana.souza' },
+      })
+    ).toBe('ana.souza');
+  });
+
   it('nome que é só telefone sai inteiro', () => {
     expect(
       primeiroNomeDoContato({

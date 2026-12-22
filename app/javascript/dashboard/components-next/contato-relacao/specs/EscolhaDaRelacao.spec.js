@@ -471,4 +471,22 @@ describe('EscolhaDaRelacao: pessoa próxima', () => {
 
     expect(CrmContatoRelacaoAPI.show).toHaveBeenCalledTimes(1);
   });
+
+  it('falhou aqui e a pessoa marcou pela conversa: o aviso de falha sai', async () => {
+    CrmContatoRelacaoAPI.show.mockResolvedValue(lido());
+    CrmContatoRelacaoAPI.update.mockRejectedValueOnce(new Error('x'));
+    const wrapper = montar({}, LIGADA);
+    await flushPromises();
+    await escolher(wrapper, 'proxima');
+    expect(wrapper.find('[data-test-id="erro-da-relacao"]').exists()).toBe(
+      true
+    );
+
+    CrmContatoRelacaoAPI.show.mockResolvedValue(proxima());
+    emitter.emit(RELACAO_MUDOU, { contactId: 9, origem: 'faixa' });
+    await flushPromises();
+    expect(wrapper.find('[data-test-id="erro-da-relacao"]').exists()).toBe(
+      false
+    );
+  });
 });

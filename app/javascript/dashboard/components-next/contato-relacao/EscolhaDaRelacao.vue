@@ -256,7 +256,9 @@ const deixar = () => responder(false);
 // Outra parte da tela (a pergunta na conversa) ou outra pessoa da equipe mudou a relação: lê de novo.
 // Vale também com a primeira leitura a caminho: a resposta velha é descartada (useParteDoPainel).
 const lerDeNovo = () => {
-  if (!salvando.value) carregar(props.contactId);
+  if (salvando.value) return;
+  falhou.value = null;
+  carregar(props.contactId);
 };
 const aoMudarFora = ({ contactId, origem }) => {
   if (origem !== idDoEfeito && contactId === props.contactId) lerDeNovo();
