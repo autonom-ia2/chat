@@ -165,8 +165,6 @@ export const FEATURE_FLAGS = {
   CONVERSATION_UNREAD_COUNTS: 'conversation_unread_counts',
   UNREAD_COUNT_FOR_FILTERS: 'unread_count_for_filters',
   META_ADS_COMENTARIOS_FACEBOOK: 'meta_ads_comentarios_facebook',
-  // #4012 — a parte "Trazer conversas" do canal do Instagram (perguntas prontas, link e QR Code).
-  INSTAGRAM_PORTAS_DE_ENTRADA: 'instagram_portas_de_entrada',
 };
 
 export const PREMIUM_FEATURES = [

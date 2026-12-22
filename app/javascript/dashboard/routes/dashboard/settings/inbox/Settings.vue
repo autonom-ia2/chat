@@ -68,7 +68,6 @@ import { phaseFor, stoppedKeyFor } from './settingsPage/whatsappHybridState';
 import QuemAtende from './canal/partes/QuemAtende.vue';
 import HorarioEMensagens from './canal/horario/HorarioEMensagens.vue';
 import NoSeuSite from './canal/NoSeuSite.vue';
-import TrazerConversas from './canal/TrazerConversas.vue';
 import { vistoNoSite } from './canal/noSeuSite/codigoDoSite';
 import ConexaoDoCelular from './canal/ConexaoDoCelular.vue';
 import SaudeDaMeta from './canal/SaudeDaMeta.vue';
@@ -105,8 +104,6 @@ import {
 const BLOCO_DA_CONFIGURACAO = '#codigo-do-canal';
 // #3669: a parte do celular que responde depois de 24 horas.
 const PARTE_24H = 'depois-de-24-horas';
-// #4012: a parte das portas de entrada do Instagram.
-const PARTE_TRAZER = 'trazer-conversas';
 // Onde a Meta mostra a qualidade da conta e pede a revisão de um número limitado.
 const GERENCIADOR_DO_WHATSAPP = 'https://business.facebook.com/wa/manage/home/';
 const PROBLEMAS_COM_PONTO = [
@@ -165,7 +162,6 @@ export default {
     QuemAtende,
     HorarioEMensagens,
     NoSeuSite,
-    TrazerConversas,
     ConexaoDoCelular,
     SaudeDaMeta,
     CodigoDoChat,
@@ -314,16 +310,6 @@ export default {
         FEATURE_FLAGS.CANAL_CONECTADO_NOVO
       );
     },
-    temPortasDeEntrada() {
-      return (
-        this.canalConectadoNovo &&
-        this.isAnInstagramChannel &&
-        this.isFeatureEnabledonAccount(
-          this.accountId,
-          FEATURE_FLAGS.INSTAGRAM_PORTAS_DE_ENTRADA
-        )
-      );
-    },
     partesDoCanal() {
       return partesDoCanal(
         this.tabs.map(tab => tab.key),
@@ -334,10 +320,10 @@ export default {
       return parteDoEndereco(this.partesDoCanal, this.$route.params.tab);
     },
     descricaoDaParte() {
-      const parte = this.partesDoCanal.find(
-        ({ chave }) => chave === this.parteAtual
+      return (
+        this.partesDoCanal.find(({ chave }) => chave === this.parteAtual)
+          ?.descricao || 'DESCRICAO'
       );
-      return parte?.frase || parte?.descricao || 'DESCRICAO';
     },
     ehVisaoGeral() {
       return this.parteAtual === VISAO_GERAL;
@@ -420,27 +406,6 @@ export default {
         });
       const texto = (chave, valores) =>
         this.$t(`CANAIS_DE_ATENDIMENTO.CANAL.AVISO.${chave}`, valores);
-      // #4012: em Trazer conversas, o cartão do login diz o que continua funcionando (o link) e o que não.
-      if (
-        this.parteAtual === PARTE_TRAZER &&
-        this.estadoDoCanal === ESTADOS.PEDE_LOGIN
-      ) {
-        const pode = this.podeEntrarNoCanal;
-        return {
-          estado: ESTADOS.PEDE_LOGIN,
-          tom: 'vermelho',
-          icone: 'i-lucide-log-in',
-          titulo: this.$t(
-            `INSTAGRAM_PORTAS.LOGIN.${pode ? 'TITULO' : 'TITULO_SO_VER'}`
-          ),
-          texto: this.$t(
-            `INSTAGRAM_PORTAS.LOGIN.${pode ? 'TEXTO' : 'TEXTO_SO_VER'}`
-          ),
-          rotulo: pode ? this.$t('INSTAGRAM_PORTAS.LOGIN.BOTAO') : '',
-          semPermissao: !pode,
-          acao: 'entrar',
-        };
-      }
       // A Meta pediu para entrar de novo (o login venceu) ou recusou o acesso (a saúde da conta diz): para a pessoa é o
       // mesmo problema, com o mesmo cartão vermelho no topo. Conectado pelo Facebook, o botão abre o login; configurado à
       // mão, leva à chave em Mais ajustes; sem integration_manage, diz a quem pedir.
@@ -872,19 +837,6 @@ export default {
           0,
           { key: 'ligacoes', name: this.$t('LIGACAO_NO_PAINEL.CAIXA.ABA') }
         );
-      }
-
-      // #4012: as portas de entrada do Direct. Só existe na tela nova do canal, como parte.
-      if (this.temPortasDeEntrada) {
-        visibleToAllChannelTabs = [
-          ...visibleToAllChannelTabs,
-          {
-            key: PARTE_TRAZER,
-            name: this.$t(
-              'CANAIS_DE_ATENDIMENTO.CANAL.PARTES.trazer-conversas.NOME'
-            ),
-          },
-        ];
       }
 
       if (this.isAWebWidgetInbox) {
@@ -2076,7 +2028,6 @@ export default {
             ![
               'mais-ajustes',
               'no-seu-site',
-              'trazer-conversas',
               'horario',
               'quem-atende',
               'depois-de-24-horas',
@@ -2170,12 +2121,6 @@ export default {
             :key="inbox.id"
             :inbox="inbox"
             :quem-muda="quemMuda"
-          />
-          <!-- #4012: Trazer conversas também trava sozinha quem só vê: tocar na prévia e pedir ajuda seguem. -->
-          <TrazerConversas
-            v-if="canalConectadoNovo && parteAtual === 'trazer-conversas'"
-            :key="`trazer-${inbox.id}`"
-            :inbox="inbox"
           />
           <!-- #3669: Mais ajustes refeita. Ela cuida do modo leitura sozinha (fica fora do fieldset travado), e a aba
                "Configuração" de sempre entra recolhida em "Para quem cuida da tecnologia". -->
