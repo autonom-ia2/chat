@@ -33,6 +33,33 @@ RSpec.describe 'Carteira de seguros: trazer do Agger', :aggregate_failures, type
     expect(response.parsed_body).to eq('error' => 'agger_desligado')
   end
 
+  # #4041: com o conector desligado na instalação, a aba Seguros abre do mesmo jeito, com login guardado ou sem.
+  describe 'com o conector desligado na instalação' do
+    before { allow(Carteira::Conector).to receive(:conector_de_verdade?).and_return(false) }
+
+    it 'o resumo responde sem o caminho do Agger e sem pedir login, e segue dizendo que a conta lê PDF' do
+      Carteira::Leitor::Liberado.ligar!(account)
+      sem_agger = { 'aggerDisponivel' => false, 'aggerLigado' => false, 'aggerPedeLogin' => false, 'leituraDePdf' => true }
+
+      expect(resumo).to include(sem_agger)
+      expect(response).to have_http_status(:ok)
+
+      conectar_agger!(account)
+      Carteira::Conector.conexao(account).update!(status: 'auth_required')
+      expect(resumo).to include(sem_agger)
+      expect(response).to have_http_status(:ok)
+    end
+
+    it 'enviar os PDFs das apólices segue funcionando' do
+      Carteira::Leitor::Liberado.ligar!(account)
+      pdf = Rack::Test::UploadedFile.new(Rails.root.join('spec/assets/sample.pdf'), 'application/pdf')
+
+      expect { post "#{base}/leituras", params: { arquivos: [pdf] }, headers: admin.create_new_auth_token }
+        .to have_enqueued_job(Carteira::LeituraJob)
+      expect(response).to have_http_status(:created)
+    end
+  end
+
   describe 'com o Agger conectado' do
     before { conectar_agger!(account) }
 
