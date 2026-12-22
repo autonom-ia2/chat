@@ -71,6 +71,18 @@ RSpec.describe 'Carteira de seguros: leitura de PDF', type: :request do
       expect(seguro.pdf).to be_attached
     end
 
+    # #4030: guardar só o PDF ("Manter como está") já diz de quem é o seguro, se o PDF é dele.
+    it 'guarda no seguro o documento do segurado, e o PDF de outra apólice não muda o dono' do
+      donos = [%w[EX-000111 10020030088], %w[OUTRO-9 40050060007], %w[EX-000111 40050060007]].map do |numero, documento|
+        leitura_id = ler_e_responder('numero' => numero, 'segurado_documento' => documento)
+        post "#{base}/seguros/#{seguro.id}/pdf", params: { leituraId: leitura_id, usar: [] }, headers: admin.create_new_auth_token, as: :json
+        expect(response).to have_http_status(:ok)
+        seguro.reload.dono_documento
+      end
+
+      expect(donos).to eq(%w[10020030088 10020030088 40050060007])
+    end
+
     it 'não deixa quem não edita a pessoa ler o PDF, nem a pessoa de outra conta' do
       outra = conta_com_carteira
       de_fora = create(:user, account: outra, role: :administrator)

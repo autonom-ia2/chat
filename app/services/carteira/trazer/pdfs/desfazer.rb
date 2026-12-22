@@ -67,7 +67,8 @@ class Carteira::Trazer::Pdfs::Desfazer
     volta = seguros.volta(apolice)
     return unless volta
 
-    apolice.update!(volta[:colunas]) if volta[:colunas].any?
+    # #4030: o dono que o lote pode ter posto sai junto. Nulo é "não se sabe", e não há como saber qual era o de antes.
+    apolice.update!(volta[:colunas].merge(dono_documento: nil))
     arquivo = soltar_o_pdf(apolice) if volta[:tirar_pdf]
     seguros.passos_do_lote_em(apolice).delete_all
     arquivo

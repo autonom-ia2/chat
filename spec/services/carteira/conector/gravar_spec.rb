@@ -200,7 +200,8 @@ RSpec.describe Carteira::Conector::Gravar, :aggregate_failures do
     gravar_a_busca(leitura)
 
     expect(Carteira::Apolice.where(account_id: account.id).count).to eq(3)
-    expect(da_planilha.reload).to have_attributes(origem: 'conector', origem_ref: 'mock-ref-2', contact_id: pessoa.id)
+    expect(da_planilha.reload).to have_attributes(origem: 'conector', origem_ref: 'mock-ref-2', contact_id: pessoa.id,
+                                                  dono_documento: '40050060007')
     expect(account.contacts.where(name: 'Pessoa Exemplo Dois')).to be_empty
     expect(leitura.reload.totais).not_to include('motivo_apolice_de_outra_pessoa', 'motivo_termo_ambiguo')
     expect(Relacionamentos::Documentos.new(account).donos('40050060007')).to eq([pessoa])

@@ -47,6 +47,7 @@ class Carteira::Pdf::Aceitar
   def guardar(item, usar)
     o_que_mudou = Carteira::Pdf::OQueMudou.new(@apolice, item)
     trocar(o_que_mudou.valores.slice(*usar))
+    dar_o_dono(item)
     passar_o_pdf(item)
     item.leitura.destroy!
   end
@@ -59,6 +60,14 @@ class Carteira::Pdf::Aceitar
     mudancas = valores.map { |campo, depois| Carteira::Campos.mudanca(campo, Carteira::Campos.guardado(@apolice[coluna(campo)]), depois) }
     @apolice.update!(com_as_chaves(novos).merge(origem: origem))
     @apolice.eventos.create!(tipo: DE_NOVO, quando: Time.current, user: @user, valores: {}, mudancas: mudancas)
+  end
+
+  # #4030: de quem é o seguro, pelo PDF que a pessoa guardou, se ele é deste seguro (depois de `trocar`, que pode ter aceitado
+  # o número do PDF). Não é campo que ela escolhe.
+  def dar_o_dono(item)
+    lido = Carteira::ItemLido.new(item)
+    documento = Carteira::DonoDoSeguro.do_pdf(@apolice, %w[numero segurado_documento].index_with { |nome| lido.certo(nome) })
+    @apolice.update!(dono_documento: documento) if documento
   end
 
   def coluna(campo)

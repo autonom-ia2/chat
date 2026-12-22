@@ -74,7 +74,8 @@ class Carteira::DeFora::Guardar
   def do_lido(lido, dados, confirmados)
     comeca = data_lida(lido.certo('inicio_vigencia'))
     valor = lido.certo('valor_centavos') || (lido.valor('valor_centavos') if confirmados.include?(VALOR))
-    do_numero(lido.certo('numero')).merge(bem: lido.certo('bem'), ramo_original: lido.certo('ramo_original'), valor_centavos: valor,
+    do_numero(lido.certo('numero')).merge(bem: lido.certo('bem'), dono_documento: Carteira::DonoDoSeguro.canonico(lido.certo('segurado_documento')),
+                                          ramo_original: lido.certo('ramo_original'), valor_centavos: valor,
                                           inicio_vigencia: (comeca if comeca && comeca <= dados[:fim_vigencia]))
   end
 
