@@ -268,6 +268,14 @@ RSpec.describe 'CRM contato relação API', type: :request do
       expect(contact.reload).to have_attributes(relacao: 'proxima', relacao_marcada_por_id: admin.id)
     end
 
+    it 'marca vista que não é número nem nula é recusada, e nada é gravado', :aggregate_failures do
+      [true, false, '', 'ontem', ['5'], { a: 1 }].each do |valor|
+        put url, params: { relacao: 'proxima', marca_vista: valor }, headers: auth_headers(admin), as: :json
+        expect(response).to have_http_status(:unprocessable_entity)
+      end
+      expect(contact.reload).to have_attributes(relacao: 'interessado', relacao_marcada_em: nil)
+    end
+
     it 'o desfazer só vale sobre a marca que a tela viu, mesmo entre duas abas da mesma pessoa', :aggregate_failures do
       contact.update!(relacao: :parceiro, relacao_marcada_em: Time.zone.at(1_800_000_000), relacao_marcada_por_id: admin.id)
 

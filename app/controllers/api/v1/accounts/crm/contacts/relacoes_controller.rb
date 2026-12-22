@@ -29,7 +29,7 @@ class Api::V1::Accounts::Crm::Contacts::RelacoesController < Api::V1::Accounts::
 
   def update
     authorize @contact, :update?
-    return render_unprocessable('crm.relacao.invalid') unless relacao_aceita? && desfazer_aceito?
+    return render_unprocessable('crm.relacao.invalid') unless relacao_aceita? && desfazer_aceito? && marca_vista_aceita?
 
     resultado = ::Crm::Relacao::Marcar.new(contact: @contact, user: Current.user, account_user: Current.account_user,
                                            relacao: params[:relacao], arquivar_cards: arquivar_cards?, desfazer: desfazer?, **marca_vista).perform
@@ -65,8 +65,13 @@ class Api::V1::Accounts::Crm::Contacts::RelacoesController < Api::V1::Accounts::
     ['', 'true', 'false'].include?(params[:desfazer].to_s)
   end
 
+  # Nula ou um número. O resto não vira "ninguém tinha marcado": seria gravar sem saber o que a tela mostrava.
+  def marca_vista_aceita?
+    params[:marca_vista].nil? || Integer(params[:marca_vista], exception: false).present?
+  end
+
   def marca_vista
-    params.key?(:marca_vista) ? { marca_vista: params[:marca_vista].presence&.to_i } : {}
+    params.key?(:marca_vista) ? { marca_vista: params[:marca_vista]&.to_i } : {}
   end
 
   def quando
