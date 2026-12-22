@@ -195,10 +195,12 @@ const CONEXAO = ['needs_login', 'needs_permission', 'not_connected'];
 const PONTO = '·';
 const SEM_BOTAO = ['no_private_mode', 'not_on'];
 const { podeConectarCanal } = usePermissoesDaJornada();
+const mexeNosAnuncios = usePermissionGranted('meta_ads_manage');
+const renovaACaixa = usePermissionGranted('integration_manage');
 const privadoDe = item => props.privados[item.id];
 // O aviso fala de quem ficou sem a mensagem: só de quem pediu e a conexão recusou, pelo nome (um) ou pela conta (vários).
-const chaveDaFalha = codigo => {
-  if (codigo === 'not_connected') return 'ANUNCIOS';
+const chaveDaFalha = (codigo, anuncios) => {
+  if (anuncios) return 'ANUNCIOS';
   return codigo === 'needs_permission' ? 'PERMISSION' : 'LOGIN';
 };
 const conexao = computed(() => {
@@ -207,12 +209,16 @@ const conexao = computed(() => {
   );
   if (!falhas.length) return null;
   const [achado] = falhas;
+  // A conexão de Anúncios da Meta caiu (#3492): o caminho é refazer essa conexão, não o login do Instagram. No anúncio, é com ela
+  // que o Facebook é lido (#4010).
+  const anuncios =
+    achado.erro === 'not_connected' ||
+    (props.noAnuncio && achado.network === 'facebook');
   return {
     network: achado.network,
-    // A conexão de Anúncios da Meta caiu (#3492): o caminho é refazer essa conexão, não o login do Instagram.
-    anuncios: achado.erro === 'not_connected',
+    anuncios,
     rede: NOMES[achado.network],
-    chave: chaveDaFalha(achado.erro),
+    chave: chaveDaFalha(achado.erro, anuncios),
     count: falhas.length,
     nome: nomeDoAutor({ author: achado.autor, network: achado.network }),
   };
@@ -224,9 +230,16 @@ const peloAviso = computed(
     conexao.value?.network === 'instagram' &&
     !conexao.value.anuncios
 );
+// Cada conexão tem a chave de quem pode refazê-la: a dos Anúncios, a da caixa da Página (entra de novo na mesma) e a do Instagram.
+const podeReconectar = computed(() => {
+  if (conexao.value?.anuncios) return mexeNosAnuncios.value;
+  return conexao.value?.network === 'facebook'
+    ? renovaACaixa.value
+    : podeConectarCanal.value;
+});
 const textoDoConectar = computed(() => {
   if (peloAviso.value) return t(`${KEY}.SEND_PRIVATE.CONNECT.NO_AVISO`);
-  return podeConectarCanal.value
+  return podeReconectar.value
     ? t(`${KEY}.SEND_PRIVATE.CONNECT.AFTER`)
     : t('META_ADS_COMMENTS_AI.QUEM.ASK');
 });
@@ -594,7 +607,7 @@ const startedText = computed(() => {
             @click="emit('ver-aviso')"
           />
           <Button
-            v-else-if="podeConectarCanal"
+            v-else-if="podeReconectar"
             data-ia-private-connect
             icon="i-lucide-plug"
             :label="rotuloDoConectar"

@@ -15,6 +15,7 @@ import { FEATURE_FLAGS } from 'dashboard/featureFlags';
 // `purpose`: com os comentários ligados, números e comentários juntos, para a autorização nova não perder os números.
 //
 // perfil: computed com { rede, inboxId }; precisa: computed, true quando falta a permissão; reler: lê de novo.
+// `liberar({ outraVez: true })` (#4010): a pessoa já entrou e ainda falta permissão; a Página pede de novo o que ela recusou.
 export const useLiberarAcesso = ({ perfil, precisa, reler }) => {
   const { t } = useI18n();
   const { isCloudFeatureEnabled } = useAccount();
@@ -43,11 +44,14 @@ export const useLiberarAcesso = ({ perfil, precisa, reler }) => {
       ? ['read_insights', 'pages_read_user_content', 'pages_manage_engagement']
       : ['read_insights'];
 
-  const liberar = async () => {
+  const liberar = async ({ outraVez = false } = {}) => {
     const { rede, inboxId } = perfil.value;
     try {
       if (rede === 'facebook') {
-        const token = await login(escoposDaPagina());
+        const token = await login(
+          escoposDaPagina(),
+          ...(outraVez ? [{ askAgain: true }] : [])
+        );
         if (!token) return;
         await FBChannel.reauthorizeFacebookPage({
           omniauthToken: token,

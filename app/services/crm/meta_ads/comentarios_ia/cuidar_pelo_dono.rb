@@ -127,10 +127,8 @@ class Crm::MetaAds::ComentariosIa::CuidarPeloDono < Crm::MetaAds::ComentariosIa:
 
   # O limite de mensagens por hora da Meta (#4010): o pedido do dono fica na fila da caixa e sai na vez dele. O motivo de antes só sai
   # na vez, com a conversa que ele abriu.
-  def esperar(decisao)
-    espera = Crm::MetaAds::ComentariosIa::EsperaDoLimite
-    espera.guardar_pedido!(care, [@comentario.comment_id])
-    espera.entrar!(@comentario, care: care, decisao: decisao, de_novo: true)
+  def esperar(decisao, limite: false)
+    Crm::MetaAds::ComentariosIa::EsperaDoLimite.entrar!(@comentario, care: care, decisao: decisao, de_novo: true, limite: limite)
   end
 
   # O comentário continua como estava: a leitura que este pedido reservou não fica sem decisão, e o motivo de antes (o dono já o

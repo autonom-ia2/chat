@@ -33,12 +33,9 @@ class Crm::MetaAds::ComentariosIa::RefazerAFila
   def repor(account_id)
     caixas = []
     Crm::MetaAds::ComentariosIa::Registro.lugares_da_espera(account_id, lote: ESPERA::LOTE) do |textos|
-      faltam = ESPERA.sem_lugar(textos.map { |texto| ESPERA::Lugar.ler(texto) })
-      faltam.each do |lugar|
-        ESPERA.no_pedido!(lugar.care_id, [lugar.id]) if lugar.de_novo
-        ESPERA.por!(lugar)
-      end
-      caixas.concat(faltam.map { |lugar| lugar.comentario.inbox_id }.uniq)
+      faltavam = ESPERA.por!(textos.map { |texto| ESPERA::Lugar.ler(texto) })
+      faltavam.select(&:de_novo).group_by(&:care_id).each { |care_id, lugares| ESPERA.no_pedido!(care_id, lugares.map(&:id)) }
+      caixas.concat(faltavam.map { |lugar| lugar.comentario.inbox_id }.uniq)
     end
     caixas
   end

@@ -61,36 +61,48 @@ module Crm::MetaAds::ComentariosIa::EsperaDoLimite # rubocop:disable Metrics/Mod
 
   module_function
 
-  # O banco vem antes: o job só cuida de quem tem a linha de espera. Entrar de novo não muda nada: a ordem é a do comentário.
-  def entrar!(comentario, care:, decisao:, de_novo: false)
-    lugar = Lugar.new(comentario: comentario, care_id: care.id, decisao: decisao, de_novo: de_novo)
-    REGISTRO.esperando?(comentario) ||
-      REGISTRO.gravar_espera!(Crm::MetaAds::ComentariosIa::Cuidar.registrado(comentario, care), lugar.texto)
-    por!(lugar)
-    chamar(comentario.inbox_id)
+  def entrar!(comentario, **)
+    entrar_todos!([comentario], **)
   end
 
-  # Quem já tem lugar fica onde está. Tudo ou nada: quem tem lugar está sempre em alguma das listas.
-  def por!(lugar)
-    inbox_id = lugar.comentario.inbox_id
-    redis do |conn|
-      next if conn.hexists(chave('LUGARES', inbox_id), lugar.id)
+  # O banco vem antes de tudo: o job só cuida de quem tem a linha de espera, e um Redis fora do ar aqui não perde ninguém
+  # (RefazerAFila). Entrar de novo não muda nada: a ordem é a do comentário. `limite`: a Meta acabou de recusar o primeiro por limite, e a
+  # caixa dele para.
+  def entrar_todos!(comentarios, care:, decisao:, de_novo: false, limite: false)
+    lugares = comentarios.map { |comentario| Lugar.new(comentario: comentario, care_id: care.id, decisao: decisao, de_novo: de_novo) }
+    no_banco!(care, lugares)
+    fechar!(comentarios.first.inbox_id) if limite
+    guardar_pedido!(care, lugares.map(&:id)) if de_novo
+    por!(lugares)
+    comentarios.map(&:inbox_id).uniq.each { |inbox_id| chamar(inbox_id) }
+  end
 
-      conn.multi do |tudo|
+  def no_banco!(care, lugares)
+    esperas = lugares.map { |lugar| [Crm::MetaAds::ComentariosIa::Cuidar.registrado(lugar.comentario, care), lugar.texto] }
+    REGISTRO.gravar_esperas!(care.account_id, esperas)
+  end
+
+  # Devolve só quem entrou agora: quem já tem lugar fica onde está. Tudo ou nada: quem tem lugar está sempre em alguma das listas.
+  def por!(lugares)
+    lugares.group_by { |lugar| lugar.comentario.inbox_id }.flat_map do |inbox_id, da_caixa|
+      da_caixa.each_slice(LOTE).flat_map { |lote| redis { |conn| por_na_caixa!(conn, inbox_id, lote) } }
+    end
+  end
+
+  def por_na_caixa!(conn, inbox_id, lote)
+    no_redis = conn.hmget(chave('LUGARES', inbox_id), *lote.map(&:id))
+    faltam = lote.zip(no_redis).filter_map { |lugar, texto| lugar if texto.nil? }
+    return faltam if faltam.empty?
+
+    conn.multi do |tudo|
+      tudo.sadd(CAIXAS, [inbox_id.to_s])
+      faltam.each do |lugar|
         tudo.hset(chave('LUGARES', inbox_id), lugar.id, lugar.texto)
         tudo.sadd(chave(lugar.de_novo ? 'DE_NOVO' : 'ESPERAM', lugar.care_id), [lugar.id])
-        tudo.sadd(CAIXAS, [inbox_id.to_s])
         na_fila!(tudo, inbox_id, lugar)
       end
     end
-  end
-
-  # Dos lugares lidos no banco, os que o Redis não tem.
-  def sem_lugar(lugares)
-    lugares.group_by { |lugar| lugar.comentario.inbox_id }.flat_map do |inbox_id, da_caixa|
-      no_redis = redis { |conn| conn.hmget(chave('LUGARES', inbox_id), *da_caixa.map(&:id)) }
-      da_caixa.zip(no_redis).filter_map { |lugar, texto| lugar if texto.nil? }
-    end
+    faltam
   end
 
   # O post entra no rodízio na frente: ele ainda não teve a vez.
@@ -221,12 +233,25 @@ module Crm::MetaAds::ComentariosIa::EsperaDoLimite # rubocop:disable Metrics/Mod
     vagas = LOTE
     redis { |conn| conn.smembers(chave('PARADOS', inbox_id)) }.each do |care_id|
       care = Crm::MetaAdsCommentCare.find_by(id: care_id)
-      next vagas -= chamar_vencidos(inbox_id, care_id, vagas) unless care.nil? || Crm::MetaAds::ComentariosIa::CuidarDaEspera.ligado?(care)
+      unless care.nil? || Crm::MetaAds::ComentariosIa::CuidarDaEspera.ligado?(care)
+        vagas -= chamar_vencidos(inbox_id, care_id, vagas)
+        next esquecer_o_parado(inbox_id, care_id)
+      end
 
       redis do |conn|
         conn.srem(chave('PARADOS', inbox_id), care_id)
         conn.zadd(chave('POSTS', inbox_id), 0, care_id, nx: true)
       end
+    end
+  end
+
+  # Parado e sem ninguém na fila: não há o que acordar. Volta se alguém entrou nesse instante.
+  def esquecer_o_parado(inbox_id, care_id)
+    redis do |conn|
+      next if conn.zcard(fila(inbox_id, care_id)).positive?
+
+      conn.srem(chave('PARADOS', inbox_id), care_id)
+      conn.sadd(chave('PARADOS', inbox_id), care_id) if conn.zcard(fila(inbox_id, care_id)).positive?
     end
   end
 
@@ -282,8 +307,9 @@ module Crm::MetaAds::ComentariosIa::EsperaDoLimite # rubocop:disable Metrics/Mod
     end
   end
 
+  # Alguém do pedido acabou. O prazo do resultado só começa quando não falta mais ninguém: a fila pode levar dias, pausada.
   def pedido_andou!(care_id)
-    redis { |conn| conn.expire(chave('PEDIDO', care_id), RESULTADO.to_i) }
+    redis { |conn| conn.expire(chave('PEDIDO', care_id), RESULTADO.to_i) if conn.scard(chave('DE_NOVO', care_id)).zero? }
   end
 
   # Um de cada post por vez, o que esperou mais desde a última vez dele primeiro. Lê só o começo de cada fila.
@@ -327,8 +353,8 @@ module Crm::MetaAds::ComentariosIa::EsperaDoLimite # rubocop:disable Metrics/Mod
     conn.zadd(posts, 0, care_id, nx: true) if conn.zcard(fila(inbox_id, care_id)).positive?
   end
 
-  # O prazo de SAINDO, de DEPOIS ou de VENCENDO passou: de volta à FILA, no lugar do comentário. Sem lugar, ele já saiu. O que passa do LOTE volta na
-  # próxima chamada.
+  # O prazo de SAINDO, de DEPOIS ou de VENCENDO passou: de volta à FILA, no lugar do comentário. Sem lugar, ele já saiu. O que
+  # passa do LOTE volta na próxima chamada.
   def devolver_vencidos(conn, inbox_id)
     %w[SAINDO DEPOIS VENCENDO].each do |nome|
       ids = conn.zrangebyscore(chave(nome, inbox_id), '-inf', Time.current.to_f, limit: [0, LOTE])

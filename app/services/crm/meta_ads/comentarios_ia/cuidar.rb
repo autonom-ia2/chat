@@ -327,16 +327,15 @@ class Crm::MetaAds::ComentariosIa::Cuidar # rubocop:disable Metrics/ClassLength 
   # vez dele. A leitura, a decisão e a reserva da pessoa ficam: nada é decidido de novo, nem pelo dono.
   def limite_da_meta(envio, decisao)
     Rails.logger.info("[comentarios_ia] limite da Meta no privado codigo=#{envio.codigo} http=#{envio.http} #{ids}")
-    Crm::MetaAds::ComentariosIa::EsperaDoLimite.fechar!(@comentario.inbox_id)
-    esperar(decisao)
+    esperar(decisao, limite: true)
   end
 
   def gente_na_frente?
     Crm::MetaAds::ComentariosIa::EsperaDoLimite.gente_na_vez?(@comentario.inbox_id)
   end
 
-  def esperar(decisao)
-    Crm::MetaAds::ComentariosIa::EsperaDoLimite.entrar!(@comentario, care: care, decisao: decisao)
+  def esperar(decisao, limite: false)
+    Crm::MetaAds::ComentariosIa::EsperaDoLimite.entrar!(@comentario, care: care, decisao: decisao, limite: limite)
   end
 
   # #2454: a Meta recusou o privado na resposta (2º nível), com código. É final: não volta para a fila. A pessoa recebe

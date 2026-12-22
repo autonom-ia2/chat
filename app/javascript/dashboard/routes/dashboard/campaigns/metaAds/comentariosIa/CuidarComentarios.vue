@@ -5,7 +5,7 @@ import { useRoute, useRouter } from 'vue-router';
 import { useAlert } from 'dashboard/composables';
 import { useAccount } from 'dashboard/composables/useAccount';
 import { usePermissionGranted } from 'dashboard/composables/useCanManage';
-import { usePermissoesDaJornada } from 'dashboard/routes/dashboard/autonomia/agentes/composables/usePermissoesDaJornada';
+import { useLiberarAcesso } from 'dashboard/routes/dashboard/seusPosts/useLiberarAcesso';
 import { FEATURE_FLAGS } from 'dashboard/featureFlags';
 import Button from 'dashboard/components-next/button/Button.vue';
 import Dialog from 'dashboard/components-next/dialog/Dialog.vue';
@@ -48,6 +48,8 @@ const props = defineProps({
   inboxPathOf: { type: Function, default: null },
   // #3492: no post, a caixa do Instagram do perfil (no anúncio vem do Painel, `inbox_id`), para reconectar a mesma.
   instagramInboxId: { type: Number, default: null },
+  // #4010: no post da Página, a caixa dela, para "Conectar o Facebook" entrar de novo na mesma, sem sair da tela.
+  facebookInboxId: { type: Number, default: null },
   // #2520: o "Ver no post" só quando a página tem para onde levar (CuidarLigado).
   canReply: { type: Boolean, default: true },
 });
@@ -78,6 +80,7 @@ const {
   lerAntigos,
   privados,
   mandarPrivado,
+  esquecerAConexao,
   deNovo,
   mandarDeNovo,
 } = useCuidado(() => props.target);
@@ -302,15 +305,6 @@ watch(
     conexaoDaVolta.value = null;
   }
 );
-// O Facebook (a caixa da Página) segue a tela de conectar de sempre. A conexão de Anúncios da Meta que caiu
-// (`not_connected`) se refaz em Campanhas › Anúncios, não no login do Instagram.
-const conectar = rede => {
-  if (rede === 'meta_ads')
-    return router.push(accountScopedRoute('campaigns_meta_ads_index'));
-  if (rede === 'facebook')
-    return router.push(accountScopedRoute('settings_inbox_new'));
-  return reconectar.conectar();
-};
 // O caminho da mesma caixa só com a caixa conhecida: sem ela ('nova'), o botão mandaria criar uma caixa nova, e o
 // Instagram ficaria em duas. Aí vale o texto de sempre.
 const comCaixa = computed(() => reconectar.acao.value !== 'nova');
@@ -328,22 +322,74 @@ const bloqueado = computed(
     network.value === 'instagram' &&
     comCaixa.value
 );
-// #4010: o Facebook ou os Anúncios da Meta caíram: o aviso traz o botão que conecta de novo (quem não pode vê a quem pedir).
+// #4010: o Facebook ou os Anúncios da Meta caíram: o aviso traz o botão que conecta de novo (quem não pode vê a quem pedir). O post
+// da Página é lido com a caixa dela; o anúncio, com a conexão dos Anúncios da Meta (FacebookComments).
 const conexaoQueCaiu = computed(() => {
   if (bloqueado.value) return null;
   if (statusDoBloqueio.value === 'not_connected') return 'meta_ads';
-  return network.value === 'facebook' &&
-    TRAVAS_DO_INSTAGRAM.includes(statusDoBloqueio.value)
-    ? 'facebook'
-    : null;
+  if (
+    network.value !== 'facebook' ||
+    !TRAVAS_DO_INSTAGRAM.includes(statusDoBloqueio.value)
+  )
+    return null;
+  return props.origin === 'anuncio' ? 'meta_ads' : 'facebook';
 });
-const { podeConectarCanal } = usePermissoesDaJornada();
+const privadoSemFacebook = computed(() =>
+  Object.values(privados.value || {}).some(
+    estado =>
+      estado.network === 'facebook' && TRAVAS_DO_INSTAGRAM.includes(estado.erro)
+  )
+);
+// Entrou no Facebook nesta tela e ainda não dá para ler: faltou permissão, e o próximo toque a pede de novo.
+const entrouNoFacebook = ref(false);
+const entrandoNoFacebook = ref(false);
+const { podeLiberar, liberar } = useLiberarAcesso({
+  perfil: computed(() => ({
+    rede: 'facebook',
+    inboxId: props.facebookInboxId,
+  })),
+  precisa: computed(
+    () =>
+      Boolean(props.facebookInboxId) &&
+      (conexaoQueCaiu.value === 'facebook' || privadoSemFacebook.value)
+  ),
+  reler: () => {
+    entrouNoFacebook.value = true;
+    esquecerAConexao();
+    return carregar();
+  },
+});
+watch(
+  () => props.target.id,
+  () => {
+    entrouNoFacebook.value = false;
+  }
+);
+const conectarOFacebook = async () => {
+  if (entrandoNoFacebook.value) return;
+  entrandoNoFacebook.value = true;
+  await liberar({ outraVez: entrouNoFacebook.value });
+  entrandoNoFacebook.value = false;
+};
+// O Facebook entra aqui mesmo, na mesma caixa. A conexão de Anúncios da Meta que caiu se refaz em Campanhas › Anúncios.
+const conectar = rede => {
+  if (rede === 'meta_ads')
+    return router.push(accountScopedRoute('campaigns_meta_ads_index'));
+  return rede === 'facebook' ? conectarOFacebook() : reconectar.conectar();
+};
 const mexeNosAnuncios = usePermissionGranted('meta_ads_manage');
 const podeReconectar = computed(() =>
   conexaoQueCaiu.value === 'meta_ads'
     ? mexeNosAnuncios.value
-    : podeConectarCanal.value
+    : podeLiberar.value
 );
+const textoDaQueda = computed(() => {
+  if (conexaoQueCaiu.value !== 'facebook')
+    return problemText(statusDoBloqueio.value);
+  return t(
+    `${KEY}.SCREEN.${entrouNoFacebook.value ? 'PROBLEM_FACEBOOK_AGAIN' : 'PROBLEM_FACEBOOK'}`
+  );
+});
 // Ou a lista veio, e o Instagram recusou o privado que o dono pediu: o mesmo caminho, num aviso só (o cartão aponta).
 const privadoTravado = computed(
   () =>
@@ -595,11 +641,7 @@ const textoDosAntigos = computed(() =>
             class="i-lucide-triangle-alert mt-1 size-4 shrink-0"
             aria-hidden="true"
           />
-          {{
-            conexaoQueCaiu === 'facebook'
-              ? $t(`${KEY}.SCREEN.PROBLEM_FACEBOOK`)
-              : problemText(statusDoBloqueio)
-          }}
+          {{ textoDaQueda }}
           {{ conexaoQueCaiu && !podeReconectar ? $t(`${KEY}.QUEM.ASK`) : '' }}
         </p>
         <Button
@@ -613,6 +655,7 @@ const textoDosAntigos = computed(() =>
                 })
               : $t(`${KEY}.ON.SEND_PRIVATE.CONNECT.ANUNCIOS_BUTTON`)
           "
+          :is-loading="entrandoNoFacebook"
           class="!min-h-11 w-full !rounded-xl sm:w-auto"
           @click="conectar(conexaoQueCaiu)"
         />

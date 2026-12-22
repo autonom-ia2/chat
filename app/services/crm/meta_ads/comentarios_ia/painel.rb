@@ -154,7 +154,7 @@ class Crm::MetaAds::ComentariosIa::Painel # rubocop:disable Metrics/ClassLength 
   end
 
   # #4010: "Tentar de novo" para todas as pessoas que o Instagram recusou e que ainda não ganharam uma segunda tentativa. Entram na
-  # fila da caixa, na ordem em que comentaram. Devolve quantas.
+  # fila da caixa de uma vez, na ordem em que comentaram; quem manda é o job. Devolve quantas.
   def mandar_de_novo!
     lido = @fonte.ler
     raise Error, lido[:status] unless lido[:status] == 'ready'
@@ -162,9 +162,8 @@ class Crm::MetaAds::ComentariosIa::Painel # rubocop:disable Metrics/ClassLength 
     linhas = lido[:linhas].select { |linha| recusadas(lido).include?(linha[:id].to_s) }.sort_by { |linha| linha[:momento] }
     raise Error, 'comment_not_found' if linhas.empty?
 
-    espera = Crm::MetaAds::ComentariosIa::EsperaDoLimite
-    espera.guardar_pedido!(cuidado, linhas.pluck(:id))
-    linhas.each { |linha| espera.entrar!(comentario_na_fila(linha), care: cuidado, decisao: 'private', de_novo: true) }
+    comentarios = linhas.map { |linha| comentario_na_fila(linha) }
+    Crm::MetaAds::ComentariosIa::EsperaDoLimite.entrar_todos!(comentarios, care: cuidado, decisao: 'private', de_novo: true)
     linhas.size
   end
 

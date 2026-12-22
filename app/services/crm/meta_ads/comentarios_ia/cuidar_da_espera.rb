@@ -101,7 +101,8 @@ class Crm::MetaAds::ComentariosIa::CuidarDaEspera < Crm::MetaAds::ComentariosIa:
   end
 
   # O limite de novo: a pessoa já está na vez, e o lugar é o mesmo.
-  def esperar(_decisao)
+  def esperar(_decisao, limite: false)
+    Crm::MetaAds::ComentariosIa::EsperaDoLimite.fechar!(@comentario.inbox_id) if limite
     @no_limite = true
   end
 

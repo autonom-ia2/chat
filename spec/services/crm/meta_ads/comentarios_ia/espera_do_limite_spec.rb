@@ -223,6 +223,20 @@ RSpec.describe Crm::MetaAds::ComentariosIa::EsperaDoLimite do
     expect(Crm::MetaAds::ComentariosIa::EsperaDoLimiteJob).to have_received(:perform_later).with(inbox.id, 'b-1')
   end
 
+  it 'o Redis cai na hora do limite: a pessoa já está no banco, e recebe quando ele volta', :aggregate_failures do
+    allow(described_class).to receive(:fechar!).and_raise(Redis::CannotConnectError)
+    expect { comenta('c-1') }.to raise_error(Redis::CannotConnectError)
+    expect(acoes('c-1')).to contain_exactly('ai_seen', 'private_reply_waiting')
+
+    allow(described_class).to receive(:fechar!).and_call_original
+    meta_volta
+    mandados.clear
+    varrer
+
+    expect(mandados).to eq(['c-1'])
+    expect(acoes('c-1')).to eq(['ai_seen'])
+  end
+
   it 'com o Redis de pé, a fila não é refeita a cada varredura' do
     comenta('c-1')
     allow(Crm::MetaAds::ComentariosIa::Registro).to receive(:lugares_da_espera).and_call_original
@@ -459,6 +473,19 @@ RSpec.describe Crm::MetaAds::ComentariosIa::EsperaDoLimite do
     expect(mandados).to eq(%w[d-1 c-1])
   end
 
+  it 'post pausado e sem ninguém na fila deixa de ser consultado; com gente, continua', :aggregate_failures do
+    parados = -> { Redis::Alfred.with { |conn| conn.smembers("#{described_class::PREFIXO}::PARADOS::#{inbox.id}") } }
+    comenta('c-1', quando: 6.days.ago)
+    care.update!(status: 'paused')
+    meta_volta
+    2.times { varrer }
+    expect(parados.call).to eq([care.id.to_s])
+
+    travel_to(2.days.from_now) { 2.times { described_class.acordar_parados!(inbox.id) } }
+
+    expect(parados.call).to be_empty
+  end
+
   it 'os 7 dias passam com o cuidado pausado: o dono vê o porquê, sem precisar voltar a cuidar' do
     comenta('c-1', quando: 6.days.ago)
     care.update!(status: 'paused')
@@ -498,6 +525,34 @@ RSpec.describe Crm::MetaAds::ComentariosIa::EsperaDoLimite do
     expect(no_banco.first).to include('c-1')
     expect(no_banco.first).not_to include('Quero!')
     expect(no_banco.first).not_to include('from_name')
+  end
+
+  it 'o resultado do "Tentar de novo" só começa a vencer quando não falta mais ninguém', :aggregate_failures do
+    prazo = -> { Redis::Alfred.ttl("#{described_class::PREFIXO}::PEDIDO::#{care.id}") }
+    described_class.fechar!(inbox.id)
+    described_class.entrar_todos!([comentario('c-1'), comentario('c-2')], care: care, decisao: 'private', de_novo: true)
+
+    described_class.sair!(inbox.id, 'c-1')
+    described_class.pedido_andou!(care.id)
+    expect(prazo.call).to be > described_class::RESULTADO.to_i
+
+    described_class.sair!(inbox.id, 'c-2')
+    described_class.pedido_andou!(care.id)
+    expect(prazo.call).to be <= described_class::RESULTADO.to_i
+  end
+
+  it 'muita gente de uma vez: uma gravação no banco, uma chamada por caixa, e quem já espera não entra de novo', :aggregate_failures do
+    described_class.fechar!(inbox.id)
+    described_class.entrar!(comentario('c-1'), care: care, decisao: 'private')
+    allow(described_class).to receive(:chamar)
+    allow(Crm::MetaAdsCommentAction).to receive(:insert_all!).and_call_original
+
+    described_class.entrar_todos!(%w[c-1 c-2 c-3].map { |id| comentario(id) }, care: care, decisao: 'private', de_novo: true)
+
+    expect(Crm::MetaAdsCommentAction).to have_received(:insert_all!).once
+    expect(described_class).to have_received(:chamar).with(inbox.id).once
+    expect(Crm::MetaAdsCommentAction.where(action: 'private_reply_waiting').group(:comment_id).count).to eq('c-1' => 1, 'c-2' => 1, 'c-3' => 1)
+    expect(described_class.do_cuidado(care, [inbox.id])).to include(waiting: 1, retrying: match_array(%w[c-2 c-3]))
   end
 
   describe '.do_cuidado (a tela)' do

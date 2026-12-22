@@ -77,12 +77,17 @@ module Crm::MetaAds::ComentariosIa::Registro
     true
   end
 
-  # #4010: a pessoa espera o limite de mensagens por hora da Meta. A linha guarda o lugar dela (EsperaDoLimite::Lugar, só ids e valores
-  # simples) em `ai_reason`: é daqui que a fila se refaz se o Redis se perder.
-  def gravar_espera!(comentario, lugar)
-    Crm::MetaAdsCommentAction.record!(account: Account.find(comentario.account_id), network: comentario.network,
-                                      comment_id: comentario.comment_id, action: NA_FILA, actor: ACTOR, ad_id: comentario.ad_id,
-                                      ai_reason: lugar)
+  # #4010: quem passa a esperar o limite de mensagens por hora da Meta, `[[comentario, lugar]]`, numa gravação só; quem já espera fica como
+  # está. A linha guarda o lugar da pessoa (EsperaDoLimite::Lugar, só ids e valores simples) em `ai_reason`: é daqui que a fila se
+  # refaz se o Redis se perder.
+  def gravar_esperas!(account_id, esperas)
+    ja_esperam = acoes(account_id).where(action: NA_FILA, comment_id: esperas.map { |comentario, _| comentario.comment_id.to_s })
+                                  .pluck(:network, :comment_id).to_set
+    linhas = esperas.reject { |comentario, _| ja_esperam.include?([comentario.network, comentario.comment_id.to_s]) }.map do |comentario, lugar|
+      { account_id: account_id, network: comentario.network, comment_id: comentario.comment_id.to_s, action: NA_FILA, actor: ACTOR,
+        ad_id: comentario.ad_id, ai_reason: lugar, at: Time.current }
+    end
+    Crm::MetaAdsCommentAction.insert_all!(linhas) if linhas.any? # rubocop:disable Rails/SkipsModelValidations
   end
 
   def esperando?(comentario)

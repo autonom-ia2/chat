@@ -305,6 +305,11 @@ export function useCuidado(alvo) {
     no_permission: 'meta_recusou',
     unsure: 'unsure',
   };
+  // #4010: a conexão voltou. Quem ficou sem a mensagem por causa dela volta a ter o botão "Chamar no privado".
+  const esquecerAConexao = () =>
+    Object.keys(privados.value)
+      .filter(id => DA_CONEXAO.includes(privados.value[id].erro))
+      .forEach(id => guardarPrivado(id, null));
   const naFilaDoLimite = () => painel.value?.queue?.retrying || [];
   const acabou = (id, estado, item, completa) => {
     if (!item && !completa) return;
@@ -471,6 +476,7 @@ export function useCuidado(alvo) {
     lerAntigos,
     privados,
     mandarPrivado,
+    esquecerAConexao,
     deNovo,
     mandarDeNovo,
   };
