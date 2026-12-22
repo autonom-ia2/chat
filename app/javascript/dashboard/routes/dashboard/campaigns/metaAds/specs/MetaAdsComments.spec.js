@@ -476,6 +476,26 @@ describe('MetaAdsComments (#2196)', () => {
       expect(shell.find('[data-ad-comment-answered]').exists()).toBe(true);
     });
 
+    it('rereads one more page when newer comments push it to the next one', async () => {
+      const fb = adaptador(ready(cinco));
+      const shell = await mountShell(abas(fb), { procurado });
+      fb.listar.mockResolvedValue({
+        ...ready([comment('f0'), ...cinco.slice(0, 4)]),
+        next_cursor: 'C2',
+      });
+      fb.mais.mockResolvedValue({ comments: [cinco[4]], next_cursor: null });
+      await shell
+        .findComponent({ name: 'MetaAdsCommentRow' })
+        .props('acoes')
+        .ocultar(cinco[0], true);
+      await flushPromises();
+
+      expect(fb.mais).toHaveBeenCalledWith('120', 'C2');
+      expect(shell.find('[data-destaque]').attributes('data-comment-id')).toBe(
+        'f5'
+      );
+    });
+
     it('does not call it answered while Meta has not confirmed the private message', async () => {
       const semConfirmar = {
         ...cinco[4],
@@ -490,6 +510,21 @@ describe('MetaAdsComments (#2196)', () => {
       expect(
         shell.findComponent({ name: 'AvisoDoComentario' }).props('resolvido')
       ).toBe(false);
+    });
+
+    it('calls it answered once there is a public reply, even without that confirmation', async () => {
+      const respondido = {
+        ...cinco[4],
+        private_reply: { confirmed: false, can_release: true },
+        replies: [
+          { ...comment('r1'), author: { username: 'loja', is_page: true } },
+        ],
+      };
+      const shell = await mountShell(abas(adaptador(ready([respondido]))), {
+        procurado,
+      });
+
+      expect(shell.find('[data-ad-comment-answered]').exists()).toBe(true);
     });
 
     it('reads the next pages of that network only', async () => {

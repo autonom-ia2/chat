@@ -5,6 +5,7 @@ import { vOnClickOutside } from '@vueuse/components';
 import Button from 'dashboard/components-next/button/Button.vue';
 import DropdownMenu from 'dashboard/components-next/dropdown-menu/DropdownMenu.vue';
 import { privadoLongoDemais } from 'dashboard/helper/privadoDoInstagram';
+import { faltaConfirmar } from '../seusPostsDados';
 import { haQuanto } from '../seusPostsHelpers';
 
 // Seus posts F2 (#2305): um comentário do post, com o que aconteceu com ele e o que dá para fazer. Os botões vêm do
@@ -13,6 +14,8 @@ import { haQuanto } from '../seusPostsHelpers';
 // e até 7 dias depois do comentário (regra da Meta): a pessoa escreve a mensagem e manda. Apagar pede confirmação.
 const props = defineProps({
   comentario: { type: Object, required: true },
+  // 'instagram' ou 'facebook': onde a pessoa confere o privado que a Meta não confirmou.
+  rede: { type: String, default: 'instagram' },
   // Uma ação deste comentário está indo para a Meta: os botões esperam.
   ocupado: { type: Boolean, default: false },
   // #2454, flag meta_ads_comentarios_ia: o fio conta. Cada resposta de cliente mostra o próprio selo; na aba
@@ -47,6 +50,12 @@ const ESTADOS = {
 };
 const escondido = computed(() => props.comentario.estado === 'escondido');
 const pode = computed(() => props.comentario.pode);
+const ONDE_CONFERIR = {
+  instagram: { rede: 'Instagram', onde: 'Direct' },
+  facebook: { rede: 'Facebook', onde: 'Messenger' },
+};
+// O aviso logo abaixo pede para conferir: o selo diria que a pessoa já recebeu.
+const privadoSemConfirmar = computed(() => faltaConfirmar(props.comentario));
 
 const ACOES = {
   responder: { icone: 'i-lucide-reply', texto: 'REPLY' },
@@ -174,7 +183,11 @@ const ACAO =
           haQuanto(comentario.quando, locale)
         }}</span>
         <span
-          v-if="ESTADOS[comentario.estado] && !comentario.contexto"
+          v-if="
+            ESTADOS[comentario.estado] &&
+            !comentario.contexto &&
+            !privadoSemConfirmar
+          "
           class="max-sm:basis-full"
         >
           <span
@@ -245,14 +258,28 @@ const ACAO =
       <div
         v-if="comentario.privado"
         data-seus-posts-privado-mandado
-        class="flex max-w-prose flex-col gap-1 rounded-lg bg-n-blue-2 px-3 py-2 text-sm"
+        class="flex max-w-prose flex-col gap-1 rounded-lg bg-n-blue-2 py-2 text-sm"
+        :class="!destaque && 'px-3'"
       >
-        <span class="flex items-center gap-1.5 font-semibold text-n-blue-11">
-          <span class="i-lucide-send size-3.5" aria-hidden="true" />
+        <span
+          class="flex gap-1.5"
+          :class="
+            privadoSemConfirmar
+              ? 'text-n-slate-12'
+              : 'font-semibold text-n-blue-11'
+          "
+        >
+          <span
+            class="i-lucide-send mt-0.5 size-3.5 shrink-0"
+            aria-hidden="true"
+          />
           {{
             comentario.privado.confirmado
               ? $t('SEUS_POSTS.POST.COMMENTS.SENT_PRIVATE')
-              : $t('SEUS_POSTS.POST.COMMENTS.SENT_UNCONFIRMED')
+              : $t(
+                  'SEUS_POSTS.POST.COMMENTS.SENT_UNCONFIRMED',
+                  ONDE_CONFERIR[rede]
+                )
           }}
         </span>
         <div class="-ms-2 flex flex-wrap items-center gap-x-1">
@@ -272,10 +299,13 @@ const ACAO =
             data-seus-posts-liberar-privado
             :disabled="ocupado"
             :class="ACAO"
-            class="text-n-slate-11"
+            class="!whitespace-normal text-start text-n-blue-11"
             @click="emit('liberar')"
           >
-            <span class="i-lucide-rotate-ccw size-4" aria-hidden="true" />
+            <span
+              class="i-lucide-rotate-ccw size-4 shrink-0"
+              aria-hidden="true"
+            />
             {{ $t('SEUS_POSTS.POST.COMMENTS.NOT_SENT') }}
           </button>
         </div>

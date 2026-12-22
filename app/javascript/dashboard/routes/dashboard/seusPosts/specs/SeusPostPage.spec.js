@@ -513,6 +513,38 @@ describe('Seus posts: o post (#2305)', () => {
       });
     });
 
+    it('empurrado para a página seguinte por comentários novos, continua à vista depois de responder', async () => {
+      responder({ comments: lista([comentario('9')]) });
+      SeusPostsAPI.reply.mockResolvedValue({ data: {} });
+      const wrapper = await montar();
+
+      comCursor();
+      SeusPostsAPI.getComments.mockResolvedValue({
+        data: lista([comentario('9')]),
+      });
+      await wrapper.find('[data-destaque] textarea').setValue('Aqui está!');
+      await wrapper.find('[data-destaque] form').trigger('submit');
+      await flushPromises();
+
+      expect(SeusPostsAPI.getComments).toHaveBeenCalledTimes(1);
+      expect(
+        wrapper.find('[data-destaque]').attributes('data-seus-posts-comentario')
+      ).toBe('9');
+    });
+
+    it('sem a confirmação da Meta no privado, o próximo passo é conferir, não voltar', async () => {
+      responder({
+        comments: lista([
+          comentario('9', { private_reply: { confirmed: false } }),
+        ]),
+      });
+      const wrapper = await montar();
+
+      expect(
+        wrapper.findComponent({ name: 'AvisoDoComentario' }).props('resolvido')
+      ).toBe(false);
+    });
+
     it('mostra só o comentário procurado, até a pessoa pedir todos', async () => {
       route.query = { ...route.query, comentario: '1' };
       responder();

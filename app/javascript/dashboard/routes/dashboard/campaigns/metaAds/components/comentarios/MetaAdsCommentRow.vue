@@ -26,6 +26,8 @@ const props = defineProps({
   unknownAuthorKey: { type: String, required: true },
   acoes: { type: Object, required: true },
   unanswered: { type: Boolean, default: false },
+  // Só há um privado que a Meta não confirmou: ainda não é "Respondido".
+  needsCheck: { type: Boolean, default: false },
   isReply: { type: Boolean, default: false },
   // #4039: o comentário que a pessoa veio procurar fica em destaque; com `escrever`, já com a caixa de resposta aberta.
   destaque: { type: Boolean, default: false },
@@ -258,9 +260,7 @@ const DANGER =
               {{ $t(`${KEY}.${destaque ? 'WAITING' : 'UNANSWERED'}`) }}
             </span>
             <span
-              v-else-if="
-                destaque && !comment.hidden && privateSent?.confirmed !== false
-              "
+              v-else-if="destaque && !comment.hidden && !needsCheck"
               data-ad-comment-answered
               class="rounded-md bg-n-teal-3 px-1.5 text-xs font-medium text-n-teal-11"
             >
@@ -351,19 +351,29 @@ const DANGER =
             )
           }}
         </p>
-        <p
+        <div
           v-if="privateSent"
           data-ad-comment-private-sent
-          class="m-0 inline-flex flex-wrap items-center gap-x-2 text-sm text-n-slate-11"
+          class="flex flex-wrap gap-x-2 text-sm"
+          :class="
+            privateSent.confirmed === false
+              ? 'flex-col items-start text-n-slate-12'
+              : 'items-center text-n-slate-11'
+          "
         >
-          <span class="i-lucide-send size-3.5" aria-hidden="true" />
-          {{
-            $t(
-              privateSent.confirmed === false
-                ? `${KEY}.PRIVATE_UNCONFIRMED`
-                : `${KEY}.PRIVATE_SENT`
-            )
-          }}
+          <p class="m-0 flex gap-2">
+            <span
+              class="i-lucide-send mt-1 size-3.5 shrink-0"
+              aria-hidden="true"
+            />
+            {{
+              $t(
+                privateSent.confirmed === false
+                  ? `${KEY}.PRIVATE_UNCONFIRMED`
+                  : `${KEY}.PRIVATE_SENT`
+              )
+            }}
+          </p>
           <router-link
             v-if="privateSent.conversation_path"
             :to="privateSent.conversation_path"
@@ -375,12 +385,12 @@ const DANGER =
             v-if="canManage && privateSent.can_release"
             type="button"
             data-ad-comment-private-release
-            class="-my-3 inline-flex min-h-11 items-center border-0 bg-transparent p-0 font-medium text-n-blue-11 hover:underline"
+            class="inline-flex min-h-11 items-center border-0 bg-transparent p-0 text-start font-medium text-n-blue-11 hover:underline"
             @click="acoes.liberar(comment)"
           >
             {{ $t(`${KEY}.PRIVATE_NOT_SENT`) }}
           </button>
-        </p>
+        </div>
         <p
           v-else-if="canManage && comment.private_reply_expired"
           data-ad-comment-private-expired

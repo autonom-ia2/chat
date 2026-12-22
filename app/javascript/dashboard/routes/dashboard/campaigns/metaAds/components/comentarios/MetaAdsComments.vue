@@ -103,6 +103,10 @@ const isUnanswered = comment =>
   !comment.hidden &&
   !comment.private_reply &&
   !comment.replies?.some(reply => reply.author?.is_page);
+// O privado sem a confirmação da Meta, e nada mais, ainda pede que a pessoa confira.
+const needsCheck = comment =>
+  isUnanswered({ ...comment, private_reply: null }) &&
+  comment.private_reply?.confirmed === false;
 const unansweredCount = key =>
   (results.value[key]?.comments || []).filter(isUnanswered).length;
 
@@ -117,41 +121,6 @@ const canShowMore = computed(
 
 // Quantas páginas de cada aba estão à vista: depois de uma ação, a lista volta com as mesmas (#4039).
 const pages = {};
-const withOtherPages = async (aba, first) => {
-  let data = first;
-  for (let i = 1; i < (pages[aba.key] || 1) && data?.next_cursor; i += 1) {
-    // Uma página depende do cursor da anterior.
-    // eslint-disable-next-line no-await-in-loop
-    const next = await aba.adaptador.mais(props.adId, data.next_cursor);
-    data = {
-      ...data,
-      comments: [...data.comments, ...next.comments],
-      next_cursor: next.next_cursor,
-    };
-  }
-  return data;
-};
-
-// `keep`: depois de uma ação que deu certo, a Meta não responder à releitura não tira da tela o que já estava nela.
-// Só a leitura mais nova de cada aba vale: a que ficou para trás não repõe a lista de antes.
-const reads = {};
-const read = async (aba, { keep = false } = {}) => {
-  const turn = (reads[aba.key] || 0) + 1;
-  reads[aba.key] = turn;
-  try {
-    const data = await withOtherPages(
-      aba,
-      await aba.adaptador.listar(props.adId, { locale: locale.value })
-    );
-    if (turn !== reads[aba.key]) return;
-    results.value = { ...results.value, [aba.key]: data };
-    failed.value = { ...failed.value, [aba.key]: false };
-  } catch {
-    if (keep || turn !== reads[aba.key]) return;
-    failed.value = { ...failed.value, [aba.key]: true };
-  }
-};
-
 const nextPage = async (aba = current.value) => {
   const { adId } = props;
   loadingMore.value = true;
@@ -195,6 +164,51 @@ const { fase, procurar } = useComentarioProcurado({
   temMais: () => Boolean(wantedResult()?.next_cursor),
   lerMais: () => nextPage(wantedTab.value),
 });
+// Quem comentou depois pode empurrar o comentário procurado para a página seguinte: a releitura vai até ela.
+const lostWanted = (aba, data) =>
+  fase.value === 'achou' &&
+  aba.key === wantedTab.value?.key &&
+  !data.comments.some(({ id }) => id === props.procurado?.id);
+const withOtherPages = async (aba, first) => {
+  let data = first;
+  let count = 1;
+  while (
+    data?.next_cursor &&
+    count < (pages[aba.key] || 1) + (lostWanted(aba, data) ? 1 : 0)
+  ) {
+    // Uma página depende do cursor da anterior.
+    // eslint-disable-next-line no-await-in-loop
+    const next = await aba.adaptador.mais(props.adId, data.next_cursor);
+    data = {
+      ...data,
+      comments: [...data.comments, ...next.comments],
+      next_cursor: next.next_cursor,
+    };
+    count += 1;
+  }
+  return data;
+};
+
+// `keep`: depois de uma ação que deu certo, a Meta não responder à releitura não tira da tela o que já estava nela.
+// Só a leitura mais nova de cada aba vale: a que ficou para trás não repõe a lista de antes.
+const reads = {};
+const read = async (aba, { keep = false } = {}) => {
+  const turn = (reads[aba.key] || 0) + 1;
+  reads[aba.key] = turn;
+  try {
+    const data = await withOtherPages(
+      aba,
+      await aba.adaptador.listar(props.adId, { locale: locale.value })
+    );
+    if (turn !== reads[aba.key]) return;
+    results.value = { ...results.value, [aba.key]: data };
+    failed.value = { ...failed.value, [aba.key]: false };
+  } catch {
+    if (keep || turn !== reads[aba.key]) return;
+    failed.value = { ...failed.value, [aba.key]: true };
+  }
+};
+
 const find = async () => {
   if (wantedTab.value) active.value = wantedTab.value.key;
   const ready =
@@ -219,9 +233,7 @@ const wantedDone = computed(() => {
   const comment = wantedResult()?.comments?.find(
     ({ id }) => id === props.procurado?.id
   );
-  // O privado sem a confirmação da Meta ainda pede que a pessoa confira.
-  if (comment?.private_reply?.confirmed === false) return false;
-  return !comment || !isUnanswered(comment);
+  return !comment || !(isUnanswered(comment) || needsCheck(comment));
 });
 const focused = computed(() => fase.value !== '');
 watch(
@@ -572,6 +584,7 @@ const tabCount = aba => {
                 :unknown-author-key="unknownAuthorKey"
                 :acoes="acoes"
                 :unanswered="isUnanswered(comment)"
+                :needs-check="needsCheck(comment)"
                 :destaque="isWanted(comment)"
                 :escrever="Boolean(procurado?.escrever)"
               />

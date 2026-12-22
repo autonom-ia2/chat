@@ -15,6 +15,7 @@ import {
   comentarioParaTela,
   comentariosDaAba,
   contarComentarios,
+  faltaConfirmar,
   flagsDoCuidado,
   postParaTela,
   redeDoPerfil,
@@ -103,36 +104,6 @@ const guardarComentarios = (dadosDosComentarios, juntar = false) => {
 let leitura = 0;
 // Quantas páginas de comentários estão à vista: depois de uma ação, a lista volta com as mesmas (#4039).
 let paginas = 1;
-const comAsOutrasPaginas = async primeira => {
-  let lidos = primeira;
-  for (let lidas = 1; lidas < paginas && lidos?.next_cursor; lidas += 1) {
-    // Uma página depende do cursor da anterior.
-    // eslint-disable-next-line no-await-in-loop
-    const { data } = await SeusPostsAPI.getComments({
-      perfil: perfilId.value,
-      postId: postId.value,
-      after: lidos.next_cursor,
-    });
-    lidos = {
-      ...lidos,
-      comments: [...lidos.comments, ...(data.comments || [])],
-      next_cursor: data.next_cursor,
-    };
-  }
-  return lidos;
-};
-const lerPost = async () => {
-  leitura += 1;
-  const minha = leitura;
-  const { data } = await SeusPostsAPI.getPost({
-    perfil: perfilId.value,
-    postId: postId.value,
-  });
-  const lidos = await comAsOutrasPaginas(data.comments);
-  if (minha !== leitura) return;
-  dados.value = data;
-  guardarComentarios(lidos);
-};
 const lerMaisComentarios = async () => {
   const minha = leitura;
   try {
@@ -159,17 +130,57 @@ const { fase: faseDaProcura, procurar } = useComentarioProcurado({
   temMais: () => Boolean(comentarios.value.proximo),
   lerMais: lerMaisComentarios,
 });
+// Quem comentou depois pode empurrar o comentário procurado para a página seguinte: a releitura vai até ela.
+const perdeuOProcurado = lidos =>
+  faseDaProcura.value === 'achou' &&
+  !lidos.comments.some(({ id }) => String(id) === comentarioProcurado.value);
+const comAsOutrasPaginas = async primeira => {
+  let lidos = primeira;
+  let lidas = 1;
+  while (
+    lidos?.next_cursor &&
+    lidas < paginas + (perdeuOProcurado(lidos) ? 1 : 0)
+  ) {
+    // Uma página depende do cursor da anterior.
+    // eslint-disable-next-line no-await-in-loop
+    const { data } = await SeusPostsAPI.getComments({
+      perfil: perfilId.value,
+      postId: postId.value,
+      after: lidos.next_cursor,
+    });
+    lidos = {
+      ...lidos,
+      comments: [...lidos.comments, ...(data.comments || [])],
+      next_cursor: data.next_cursor,
+    };
+    lidas += 1;
+  }
+  return lidos;
+};
+const lerPost = async () => {
+  leitura += 1;
+  const minha = leitura;
+  const { data } = await SeusPostsAPI.getPost({
+    perfil: perfilId.value,
+    postId: postId.value,
+  });
+  const lidos = await comAsOutrasPaginas(data.comments);
+  if (minha !== leitura) return;
+  dados.value = data;
+  guardarComentarios(lidos);
+};
 const procurarComentario = () =>
   procurar(
     comentarios.value.status === 'ready' ? comentarioProcurado.value : null
   );
 const focado = computed(() => faseDaProcura.value !== '');
-// O comentário procurado já teve resposta, foi apagado ou escondido.
-const procuradoResolvido = computed(
-  () =>
-    comentarios.value.lista.find(({ id }) => id === comentarioProcurado.value)
-      ?.estado !== 'esperando'
-);
+// O comentário procurado já teve resposta, foi apagado ou escondido. O privado que a Meta não confirmou ainda pede para conferir.
+const procuradoResolvido = computed(() => {
+  const comentario = comentarios.value.lista.find(
+    ({ id }) => id === comentarioProcurado.value
+  );
+  return comentario?.estado !== 'esperando' && !faltaConfirmar(comentario);
+});
 const listaDeComentarios = ref(null);
 const verTodos = async () => {
   procurar(null);
@@ -1134,6 +1145,7 @@ const BOTAO_DE_BORDA =
                 v-show="!focado || comentario.id === comentarioProcurado"
                 :key="comentario.id"
                 :comentario="comentario"
+                :rede="rede"
                 :fio="comFio"
                 :ocupado="ocupado === comentario.id"
                 :destaque="

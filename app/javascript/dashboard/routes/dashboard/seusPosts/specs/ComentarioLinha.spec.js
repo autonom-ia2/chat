@@ -205,7 +205,7 @@ describe('ComentarioLinha', () => {
     ).toEqual(['apagar']);
   });
 
-  it('privado mandado mostra a conversa e o "Não foi enviado" quando dá para liberar', async () => {
+  it('privado mandado mostra a conversa e o "mandar de novo" quando dá para liberar', async () => {
     const wrapper = montar(
       comentario({
         can_reply_private: false,
@@ -219,6 +219,8 @@ describe('ComentarioLinha', () => {
     );
 
     expect(wrapper.attributes('data-estado')).toBe('privado');
+    // A Meta não confirmou: o selo "Recebeu no privado" diria o contrário do aviso.
+    expect(wrapper.find('[data-seus-posts-selo]').exists()).toBe(false);
     expect(wrapper.find('[data-seus-posts-ver-conversa]').exists()).toBe(true);
     await wrapper.find('[data-seus-posts-liberar-privado]').trigger('click');
     expect(wrapper.emitted('liberar')).toHaveLength(1);

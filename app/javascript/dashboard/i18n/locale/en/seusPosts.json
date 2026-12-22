@@ -230,9 +230,9 @@
         "DELETE_SEND": "Delete comment",
         "YOUR_REPLY": "You replied:",
         "SENT_PRIVATE": "Sent privately.",
-        "SENT_UNCONFIRMED": "Sent privately. Meta hasn’t confirmed it yet.",
+        "SENT_UNCONFIRMED": "{rede} hasn’t confirmed your message yet. Look in {onde}: if the message is there, you’re all set.",
         "OPEN_CONVERSATION": "See conversation",
-        "NOT_SENT": "It wasn’t sent",
+        "NOT_SENT": "It’s not there, I want to send it again",
         "DONE": {
           "reply": "Reply posted.",
           "private": "Private message sent.",

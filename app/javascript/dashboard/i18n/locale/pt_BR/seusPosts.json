@@ -230,9 +230,9 @@
         "DELETE_SEND": "Apagar comentário",
         "YOUR_REPLY": "Você respondeu:",
         "SENT_PRIVATE": "Mandado no privado.",
-        "SENT_UNCONFIRMED": "Mandado no privado. A Meta ainda não confirmou.",
+        "SENT_UNCONFIRMED": "O {rede} ainda não confirmou a sua mensagem. Veja no {onde}: se a mensagem estiver lá, está tudo certo.",
         "OPEN_CONVERSATION": "Ver conversa",
-        "NOT_SENT": "Não foi enviado",
+        "NOT_SENT": "Não está lá, quero mandar de novo",
         "DONE": {
           "reply": "Resposta publicada.",
           "private": "Mensagem mandada no privado.",
