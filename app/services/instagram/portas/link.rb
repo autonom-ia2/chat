@@ -7,6 +7,7 @@ class Instagram::Portas::Link
   TIPO = 'link'.freeze
   ENDERECO = 'ig.me/m/'.freeze
   ARROBA_VALE = 1.hour
+  ULTIMO_ARROBA_VALE = 1.year
   USUARIO_LIMITE = 30
   SO_NA_TELA_DO_GUIA = ['PUT inboxes/:inbox_id/instagram_link', 'PATCH inboxes/:inbox_id/instagram_link']
                        .index_with('instagram_link').freeze
@@ -76,16 +77,18 @@ class Instagram::Portas::Link
     porta.arroba.present? && lido.present? && porta.arroba != lido
   end
 
-  # Sem resposta do Instagram, vale o último que conhecemos.
   def arroba
     lido || porta.arroba || inbox.channel.provider_name.presence
   end
 
-  # O @ que o Instagram diz agora; nil quando não deu para ler.
+  # O @ que o Instagram diz agora. Sem resposta dele, o último que ele disse: o link antigo não volta por uma falha na leitura.
   def lido
     return @lido if defined?(@lido)
 
-    @lido = Rails.cache.fetch("instagram_portas:arroba:#{inbox.channel_id}", expires_in: ARROBA_VALE, skip_nil: true) { ler_arroba }
+    chave = "instagram_portas:arroba:#{inbox.channel_id}"
+    @lido = Rails.cache.fetch(chave, expires_in: ARROBA_VALE, skip_nil: true) do
+      ler_arroba&.tap { |agora| Rails.cache.write("#{chave}:ultimo", agora, expires_in: ULTIMO_ARROBA_VALE) }
+    end || Rails.cache.read("#{chave}:ultimo")
   end
 
   def ler_arroba

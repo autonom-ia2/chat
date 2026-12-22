@@ -83,6 +83,10 @@ RSpec.describe Instagram::Portas::BoasVindas do
     expect(described_class.texto(porta)).to include('Alguém da equipe')
     expect(described_class.texto(porta, com_agente)).to include('Já vou te ajudar')
 
+    # A conta mudou de idioma: o texto que ninguém mexeu muda junto.
+    account.update!(locale: 'en')
+    expect(described_class.texto(porta.reload)).to include('Someone from the team')
+
     porta.update!(mensagem: 'Bem-vindo!')
     expect(described_class.texto(porta, com_agente)).to eq('Bem-vindo!')
   end

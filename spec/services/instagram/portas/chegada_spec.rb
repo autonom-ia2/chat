@@ -79,9 +79,20 @@ RSpec.describe Instagram::Portas::Chegada do
       # O evento que a Meta repete, mais velho, não encurta a janela.
       [clique, 5.hours.ago].each { |hora| described_class.abriu!(porta, pessoa, hora: hora) }
 
-      expect(boas_vindas.sole).to have_attributes(content: porta.mensagem, additional_attributes: include(marca),
-                                                  content_attributes: include('opens_reply_window' => true))
+      expect(boas_vindas.sole).to have_attributes(content: porta.mensagem, additional_attributes: include(marca))
       expect(conversation.reload.additional_attributes[Crm::MetaAds::ComentariosIa::JanelaDoToque::CHAVE]).to eq(clique.to_i)
+    end
+
+    it 'a tela aberta libera o campo mesmo quando a boas-vindas não sai', :aggregate_failures do
+      porta.update!(ligada: false)
+      expect { described_class.abriu!(porta, pessoa) }
+        .to have_enqueued_job(ActionCableBroadcastJob).with(anything, 'conversation.updated', hash_including(id: conversation.display_id), any_args)
+      expect(boas_vindas).to be_empty
+    end
+
+    it 'o clique que passou de um dia na fila já não vale' do
+      expect { described_class.abriu!(porta, pessoa, hora: 25.hours.ago) }
+        .not_to(change { [boas_vindas.count, conversation.reload.additional_attributes] })
     end
 
     it 'dois cliques gravados ao mesmo tempo: vale o mais recente' do

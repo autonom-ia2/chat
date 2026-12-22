@@ -35,12 +35,21 @@ module Instagram::Portas::Chegada
   # Quem abriu o link com a conversa ainda aberta recebe já. Conversa encerrada ou pessoa que a caixa não conhece: vale na
   # próxima mensagem, que é onde a conversa continua.
   def abriu!(porta, pessoa, hora: Time.current)
+    return if hora <= CLIQUE_VALE.ago
+
     conversation = conversa_aberta(porta.inbox, pessoa)
     return if conversation.nil?
 
     # A Meta reabre a janela de resposta de quem abre o link, a contar do clique.
     Crm::MetaAds::ComentariosIa::JanelaDoToque.anotar!(conversation, hora: hora)
+    liberar_o_campo(conversation)
     Instagram::Portas::BoasVindas.new(porta, conversation).mandar!
+  end
+
+  # Só para as telas abertas, mesmo quando a boas-vindas não sai: não é mudança da conversa para webhook, robô ou automação.
+  def liberar_o_campo(conversation)
+    evento = Events::Base.new(Events::Types::CONVERSATION_UPDATED, Time.zone.now, conversation: conversation)
+    ActionCableListener.instance.conversation_updated(evento)
   end
 
   # Os atributos com que a mensagem recebida nasce: a marca da porta, ou nada. O que a mensagem diz vale mais que o clique

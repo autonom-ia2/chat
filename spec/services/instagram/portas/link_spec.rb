@@ -42,6 +42,18 @@ RSpec.describe Instagram::Portas::Link do
     expect(link.na_tela).to include(endereco: 'ig.me/m/lojanova', antigo: nil)
   end
 
+  it 'o Instagram parou de responder depois da mudança: o endereço antigo não volta, e o aviso fica', :aggregate_failures do
+    allow(Rails).to receive(:cache).and_return(ActiveSupport::Cache::MemoryStore.new)
+    no_instagram('lojanova')
+    link.copiado!('lojaexemplo')
+    link.na_tela
+
+    travel 2.hours do
+      no_instagram(nil)
+      expect(link.na_tela).to include(endereco: 'ig.me/m/lojanova', antigo: 'ig.me/m/lojaexemplo')
+    end
+  end
+
   it 'guarda o @ que a pessoa levou, mesmo que ele tenha mudado com a tela aberta', :aggregate_failures do
     no_instagram('lojanova')
     link.copiado!('lojaexemplo')

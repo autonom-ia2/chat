@@ -6,6 +6,8 @@
 class Instagram::Portas::BoasVindas
   MARCA = Instagram::Portas::Chegada::MARCA
   INTERVALO = 24.hours
+  # Os idiomas que têm o texto pronto.
+  IDIOMAS = %w[en pt_BR].freeze
   EQUIPE = Autonomia::Agents::Operate::PessoaDaEquipe
 
   # Da mensagem que a pessoa mandou. true quando a porta cuida da saudação; false quando a mensagem não veio por uma porta ou
@@ -37,15 +39,20 @@ class Instagram::Portas::BoasVindas
 
   # As prontas, no idioma da conta. O texto que o dono não mudou acompanha quem responde agora.
   def self.pronta(inbox, quem = Instagram::Portas::QuemResponde.new(inbox))
-    prontas(inbox).fetch(quem.nome ? :agente : :equipe)
+    prontas(inbox.account.locale).fetch(quem.nome ? :agente : :equipe)
   end
 
-  def self.prontas(inbox)
-    I18n.with_locale(inbox.account.locale) { I18n.t('instagram_portas.boas_vindas') }
+  def self.prontas(idioma)
+    I18n.with_locale(idioma) { I18n.t('instagram_portas.boas_vindas') }
+  end
+
+  # Em qualquer idioma: a conta pode ter mudado o dela depois.
+  def self.pronta?(texto)
+    IDIOMAS.any? { |idioma| prontas(idioma).value?(texto) }
   end
 
   def self.texto(porta, quem = Instagram::Portas::QuemResponde.new(porta.inbox))
-    prontas(porta.inbox).value?(porta.mensagem) ? pronta(porta.inbox, quem) : porta.mensagem
+    pronta?(porta.mensagem) ? pronta(porta.inbox, quem) : porta.mensagem
   end
 
   def initialize(porta, conversation)
@@ -66,12 +73,10 @@ class Instagram::Portas::BoasVindas
 
   private
 
-  # Abrir o link ou escrever abre a janela de resposta: a tela aberta libera o campo na hora.
   def criar
     @conversation.messages.create!(
       account_id: @conversation.account_id, inbox_id: @conversation.inbox_id, message_type: :template,
-      content: self.class.texto(@porta), additional_attributes: { MARCA => @porta.id },
-      content_attributes: Crm::MetaAds::ComentariosIa::JanelaDoToque::ABRE_A_JANELA
+      content: self.class.texto(@porta), additional_attributes: { MARCA => @porta.id }
     )
   end
 
