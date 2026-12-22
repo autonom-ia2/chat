@@ -80,6 +80,28 @@ RSpec.describe Crm::MetaAds::ComentariosIa::Cuidar do
     nada_saiu
   end
 
+  it 'sem rede para fazer a pergunta: fica com o dono na hora, no "Esperando você", sem nova tentativa', :aggregate_failures do
+    respostas[:assunto] = Errno::EADDRNOTAVAIL.new
+
+    expect { cuidar }.not_to raise_error
+
+    expect(acoes).to eq(%w[ai_seen ai_unread])
+    expect(Crm::MetaAds::ComentariosIa::Esperando::COM_O_DONO).to include('ai_unread')
+    nada_saiu
+  end
+
+  it 'sem rede na segunda pergunta: o erro sobe, a leitura sai, e a nova tentativa não paga a primeira de novo', :aggregate_failures do
+    respostas[:decisao] = Errno::EADDRNOTAVAIL.new
+    expect { cuidar }.to raise_error(Errno::EADDRNOTAVAIL)
+    expect(acoes).to eq(%w[close_person_topic])
+
+    respostas[:decisao] = { decision: 'private', certainty: 0.95, reason: 'x' }
+    cuidar
+
+    expect(perguntas).to eq(%i[assunto decisao decisao])
+    expect(rede).to have_received(:privado).once
+  end
+
   it 'da empresa: segue com o mesmo pedido de qualquer cliente, e o material sai', :aggregate_failures do
     cuidar
     contact.update!(relacao: :interessado)

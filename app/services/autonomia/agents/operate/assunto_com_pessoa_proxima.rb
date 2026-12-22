@@ -18,6 +18,12 @@ class Autonomia::Agents::Operate::AssuntoComPessoaProxima
   EMPRESA = 2_000
   DA_EMPRESA = 'empresa'.freeze
 
+  # A queda de rede que o ResponsesClient deixa subir sem embrulhar: a lista dele, a do HTTParty (TLS, conexão abortada, rede
+  # ou host fora do alcance) e as que nenhum dos dois traz. O endereço indisponível veio de uma queda real, na consulta ao DNS
+  # (ApiBaseGuard). São classes nomeadas: um defeito nosso continua subindo.
+  QUEDA_DE_REDE = [*Crm::Ai::ResponsesClient::NETWORK_ERRORS, *HTTParty::COMMON_NETWORK_ERRORS, Errno::EADDRNOTAVAIL, Errno::ENETDOWN,
+                   Errno::ENETRESET, Errno::EHOSTDOWN].uniq.freeze
+
   # Os exemplos são inventados.
   INSTRUCAO = <<~TXT.freeze
     Quem escreve é família, amigo ou sócio do dono de uma empresa, e escreveu para o canal de atendimento dela. Diga se a
@@ -94,7 +100,7 @@ class Autonomia::Agents::Operate::AssuntoComPessoaProxima
     resposta = JSON.parse(cliente.create(model: MODELO, instructions: instrucao, input: entrada.to_json, schema: SCHEMA,
                                          timeout: prazo, total_timeout: prazo)[:text].to_s)
     valida?(resposta) ? resposta : falhou('malformada')
-  rescue Crm::Ai::ResponsesClient::Error, JSON::ParserError => e
+  rescue Crm::Ai::ResponsesClient::Error, JSON::ParserError, *QUEDA_DE_REDE => e
     gravar_uso_da_falha(e)
     falhou(e.class.name)
   end

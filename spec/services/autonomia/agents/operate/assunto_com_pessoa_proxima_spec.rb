@@ -40,6 +40,20 @@ RSpec.describe Autonomia::Agents::Operate::AssuntoComPessoaProxima do
     expect(assunto('Quanto custa?').da_empresa?).to be(false)
   end
 
+  it 'queda de rede de qualquer tipo é falha: não é da empresa', :aggregate_failures do
+    [Errno::EADDRNOTAVAIL, Errno::ENETUNREACH, Errno::EHOSTUNREACH, Errno::ECONNREFUSED, Errno::ECONNRESET, Errno::ECONNABORTED, Errno::EPIPE,
+     SocketError, Net::OpenTimeout, OpenSSL::SSL::SSLError].each do |erro|
+      allow(cliente).to receive(:create).and_raise(erro)
+      expect(assunto('Quanto custa?').da_empresa?).to be(false), erro.name
+    end
+  end
+
+  it 'defeito nosso não se disfarça de queda de rede' do
+    allow(cliente).to receive(:create).and_raise(NoMethodError, 'defeito')
+
+    expect { assunto('Quanto custa?').da_empresa? }.to raise_error(NoMethodError)
+  end
+
   it 'sem texto nenhum, nem pergunta ao modelo' do
     responde(assunto: 'empresa', certeza: 1)
 

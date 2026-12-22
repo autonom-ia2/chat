@@ -50,6 +50,22 @@ RSpec.describe Autonomia::Agents::Operate::Responder do
     expect(eventos.sole).to have_attributes(conversation_id: conversation.id, handoff_reason: 'pessoa_proxima')
   end
 
+  it 'sem rede para perguntar ao modelo: não responde e passa a quem marcou, com a nota', :aggregate_failures do
+    cliente = instance_double(Crm::Ai::ResponsesClient)
+    allow(cliente).to receive(:create).and_raise(Errno::EADDRNOTAVAIL)
+    allow(Crm::Ai::Config).to receive(:enabled?).and_return(true)
+    allow(Autonomia::Agents::Operate::AssuntoComPessoaProxima).to receive(:new).and_call_original
+    allow(Autonomia::Agents::Operate::AssuntoComPessoaProxima).to receive(:cliente_da_conta).and_return(cliente)
+    online(marina)
+
+    expect(perform).to have_attributes(status: :skipped, error: 'pessoa_proxima')
+
+    expect(cliente).to have_received(:create).once
+    expect(publicas).to be_empty
+    expect(conversation.reload.assignee).to eq(marina)
+    expect(notas).to eq(['Ana é uma pessoa próxima, então não respondi. Marina, agora é com você.'])
+  end
+
   it 'ninguém online: a conversa espera, e a próxima mensagem pessoal segue calada, sem nota repetida', :aggregate_failures do
     online
 
