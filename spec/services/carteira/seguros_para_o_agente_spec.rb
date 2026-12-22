@@ -25,6 +25,16 @@ RSpec.describe Carteira::SegurosParaOAgente, :aggregate_failures do
                              preco_total_em_reais: 1250.5, coberturas: described_class::SEM_COBERTURAS }])
   end
 
+  it 'a placa não vai na descrição do bem, e a que o cliente mandou aponta o seguro dela' do
+    seguro('EX-1', bem: 'Carro Exemplo 2022 Placa: ABC1D23', placa: 'ABC1D23', fim_vigencia: hoje + 10)
+    seguro('EX-2', bem: 'Carro Exemplo 2022 DEF4G56', fim_vigencia: hoje + 20)
+    dos_dois = ->(placa) { described_class.new(account, cpf, placa: placa).call[:seguros].pluck(:o_que_esta_segurado, :placa) }
+
+    expect(dos_dois.call('def-4g56')).to eq([['Carro Exemplo 2022', nil], ['Carro Exemplo 2022', described_class::E_A_DELE]])
+    expect(dos_dois.call('AAA1B23')).to eq([['Carro Exemplo 2022', nil]] * 2)
+    expect(dos_dois.call(nil)).to eq([['Carro Exemplo 2022', nil]] * 2)
+  end
+
   it 'só os deste CPF, nesta conta, com o que vale primeiro e sem os muito antigos' do
     seguro('VENCIDO', fim_vigencia: hoje - 5)
     seguro('CANCELADO', fim_vigencia: hoje + 90, cancelado_em: Time.current)
@@ -123,6 +133,12 @@ RSpec.describe Carteira::SegurosParaOAgente, :aggregate_failures do
       orientacao = Autonomia::Agents::Tools::Native::SegurosDoCliente::ORIENTACOES[:seguros]
 
       expect(resposta[:seguros].first[:coberturas].last).to eq(described_class::HA_MAIS_COBERTURAS)
+      expect({ situacao: 'seguros', orientacao: orientacao, hoje: hoje, **resposta }.to_json.length)
+        .to be < Autonomia::Agents::Tools::Bound::MAX_OUTPUT_CHARS
+
+      Carteira::Apolice.find_each { |a| a.update!(bem: "#{'Carro Exemplo de Nome Comprido ' * 5}ABC1D23", ramo_original: 'Automóvel Individual' * 2) }
+      resposta = described_class.new(account, cpf, seguro: '1', placa: 'ABC1D23').call
+      expect(resposta[:seguros].size).to eq(described_class::MAXIMO)
       expect({ situacao: 'seguros', orientacao: orientacao, hoje: hoje, **resposta }.to_json.length)
         .to be < Autonomia::Agents::Tools::Bound::MAX_OUTPUT_CHARS
     end
