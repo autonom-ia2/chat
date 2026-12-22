@@ -51,8 +51,10 @@ class Autonomia::Agents::Tools::Native::SegurosDoCliente < Autonomia::Agents::To
     sem_seguro: "#{EMERGENCIA}O cliente está confirmado, e a corretora não tem seguro atual guardado para ele aqui. Diga que a " \
                 'equipe vai conferir e passe para ela, com o que ele quer saber.',
     seguros: 'Estes são os seguros do cliente. Responda só o que ele perguntou, com estes dados e em palavras simples. Cobertura e ' \
-             'franquia: responda pelo que está em `coberturas`, dizendo o limite e a franquia quando houver. O que não está na ' \
-             'lista, não deduza: diga que não achou isso na apólice e passe a pergunta para a equipe. Quando ela diz para consultar ' \
+             'franquia: responda pelo que está em `coberturas`, dizendo o limite e a franquia quando houver. Se ele falou de um ' \
+             'carro ou bem que não está aqui, ainda não passe para a equipe: diga qual você achou e pergunte se é desse que ele ' \
+             'fala; se não for, aí sim passe. O que não está na lista, não deduza: diga que não achou isso na apólice e passe a ' \
+             'pergunta para a equipe. Quando ela diz para consultar ' \
              'de novo, consulte com o número do `seguro` de que ele fala; se não souber qual é, pergunte. Ter a cobertura não é ' \
              'promessa de pagamento: quem decide cada caso é a seguradora. Parcela não está aqui: é com a equipe. O telefone da ' \
              'seguradora também está em `coberturas` quando a apólice traz; senão, use o do seu material ou o do site oficial ' \

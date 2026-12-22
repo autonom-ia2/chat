@@ -25,6 +25,19 @@ RSpec.describe Carteira::SegurosParaOAgente, :aggregate_failures do
                              preco_total_em_reais: 1250.5, coberturas: described_class::SEM_COBERTURAS }])
   end
 
+  it 'a placa que vem dentro da descrição do bem não vai, com rótulo, separada ou solta' do
+    { 'Carro Exemplo 1.0 Placa: ABC1D23' => 'Carro Exemplo 1.0', 'Carro Exemplo - placa abc-1d23' => 'Carro Exemplo',
+      'ABC 1D23 Carro Exemplo 2024' => 'Carro Exemplo 2024', 'Carro Exemplo (Placa:ABC1D23) 2024' => 'Carro Exemplo 2024',
+      'Placa ABC1D23' => nil, 'Carro Exemplo GLA2004' => 'Carro Exemplo GLA2004' }.each do |escrito, vai|
+      apolice = seguro('EX-1', bem: escrito, placa: 'ABC1D23')
+      expect(seguros.first[:o_que_esta_segurado]).to eq(vai)
+      apolice.destroy!
+    end
+
+    seguro('SEM-PLACA-GUARDADA', bem: 'Carro Exemplo GLA2004 Placa: ABC1D23')
+    expect(seguros.first[:o_que_esta_segurado]).to eq('Carro Exemplo GLA2004')
+  end
+
   it 'só os deste CPF, nesta conta, com o que vale primeiro e sem os muito antigos' do
     seguro('VENCIDO', fim_vigencia: hoje - 5)
     seguro('CANCELADO', fim_vigencia: hoje + 90, cancelado_em: Time.current)

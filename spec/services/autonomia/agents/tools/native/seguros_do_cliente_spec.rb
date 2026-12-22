@@ -116,6 +116,18 @@ RSpec.describe Autonomia::Agents::Tools::Native::SegurosDoCliente, :aggregate_fa
       expect(consultar(placa: 'ABC1D23')['situacao']).to eq('seguros')
     end
 
+    # O teste de 22/12/2026: o cliente errou a placa, confirmou com o nascimento, e o modelo comparou a placa errada com a da
+    # apólice e não respondeu.
+    it 'errou a placa e confirmou com o nascimento: vêm os seguros, sem a placa de verdade' do
+      Carteira::Apolice.find_by!(dono_documento: cpf).update!(bem: 'Carro Exemplo 1.0 2024 Placa: ABC1D23', segurado_nascimento: '1985-03-10')
+
+      expect(consultar(cpf: cpf, placa: 'AAA1B23')['situacao']).to eq('nao_bateu')
+      resposta = consultar(cpf: cpf, nascimento: '1985-03-10')
+      expect(resposta['situacao']).to eq('seguros')
+      expect(resposta['seguros'].pluck('o_que_esta_segurado')).to eq(['Carro Exemplo 1.0 2024'])
+      expect(resposta.to_json).not_to include('ABC1D23')
+    end
+
     it 'cada caminho que não dá certo diz o que fazer, sem contar se existe seguro' do
       expect(consultar(cpf: '10020030000')['situacao']).to eq('cpf_invalido')
       expect(consultar(cpf: cpf)['situacao']).to eq('falta_dado')
