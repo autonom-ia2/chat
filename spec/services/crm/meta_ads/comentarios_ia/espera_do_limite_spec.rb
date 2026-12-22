@@ -326,6 +326,43 @@ RSpec.describe Crm::MetaAds::ComentariosIa::EsperaDoLimite do
     expect(acoes('c-1')).to eq(['ai_seen'])
   end
 
+  it 'o banco falha ao gravar a espera depois da recusa por limite: a leitura sai, e o job tenta de novo', :aggregate_failures do
+    allow(Crm::MetaAds::ComentariosIa::Registro).to receive(:gravar_esperas!).and_raise(ActiveRecord::ConnectionNotEstablished)
+    expect { comenta('c-1') }.to raise_error(ActiveRecord::ConnectionNotEstablished)
+    expect(acoes('c-1')).to be_empty
+
+    allow(Crm::MetaAds::ComentariosIa::Registro).to receive(:gravar_esperas!).and_call_original
+    meta_volta
+    mandados.clear
+    comenta('c-1')
+
+    expect(mandados).to eq(['c-1'])
+  end
+
+  it 'os vencidos de um post que segue ligado não gastam o ritmo de quem ainda pode receber', :aggregate_failures do
+    stub_const("#{described_class}::POR_MINUTO", 1)
+    3.times { |indice| comenta("v-#{indice}", quando: 6.days.ago) }
+    comenta('c-1', quando: 1.day.ago)
+    meta_volta
+    mandados.clear
+
+    travel_to(2.days.from_now) { varrer }
+
+    expect(mandados).to eq(['c-1'])
+    expect(acoes('v-0') & acoes('v-1') & acoes('v-2')).to include('private_reply_expired')
+  end
+
+  it 'o Redis falha no fim da segunda tentativa: o botão não volta para quem já a ganhou', :aggregate_failures do
+    Crm::MetaAdsCommentAction.record!(account: account, network: 'instagram', comment_id: 'c-1', action: 'private_reply_failed', actor: 'ai',
+                                      conversation: conversation)
+    resposta_da_meta['c-1'] = Crm::MetaAds::ComentariosIa::Rede::Envio.new(ok: false, erro: 'meta_refused', codigo: 100, subcodigo: 33, http: 400)
+    allow(described_class).to receive(:sair!).and_raise(Redis::CannotConnectError)
+
+    entra('c-1', de_novo: true)
+
+    expect(acoes('c-1')).to contain_exactly('private_reply_failed', 'owner_private_tried')
+  end
+
   it 'com o Redis de pé, a fila não é refeita a cada varredura' do
     comenta('c-1')
     allow(Crm::MetaAds::ComentariosIa::Registro).to receive(:lugares_da_espera).and_call_original

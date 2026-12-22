@@ -13,7 +13,7 @@
 #   num post pequeno não espera a fila inteira do que viralizou;
 # - SAINDO: chamado, com prazo. Passado o prazo (o processo morreu, ou o job ainda não rodou), volta para a FILA;
 # - DEPOIS: a Meta ou a IA não respondeu. Volta para a FILA passado ADIAMENTO, e os de trás passam;
-# - VENCENDO: passou dos 7 dias num post parado. Como SAINDO, mas sem ocupar raia: esse não chega a falar com a Meta.
+# - VENCENDO: passou dos 7 dias. Como SAINDO, mas sem ocupar raia nem contar no minuto: esse não chega a falar com a Meta.
 # O post pausado, ou com a chave da conta desligada, sai do rodízio (PARADOS) com a fila dele guardada, até voltar.
 #
 # O ritmo: RAIAS ao mesmo tempo e POR_MINUTO chamados por minuto. São 600 por hora, 80% do limite: o resto fica para o que sai fora da
@@ -363,9 +363,9 @@ module Crm::MetaAds::ComentariosIa::EsperaDoLimite # rubocop:disable Metrics/Mod
 
       devolver_vencidos(conn, inbox_id)
       raias = (conn.exists?(chave('ABERTA', inbox_id)) ? RAIAS : 1) - conn.zcard(chave('SAINDO', inbox_id))
-      escolhidos = do_rodizio(conn, inbox_id, [raias, cabem_no_minuto(conn, inbox_id)].min)
+      escolhidos, vencidos = do_rodizio(conn, inbox_id, [raias, cabem_no_minuto(conn, inbox_id)].min)
       contar_no_minuto(conn, inbox_id, escolhidos.size) if escolhidos.any?
-      escolhidos
+      escolhidos + vencidos
     end
   end
 
@@ -374,17 +374,21 @@ module Crm::MetaAds::ComentariosIa::EsperaDoLimite # rubocop:disable Metrics/Mod
     conn.exists?(chave('FECHADA', inbox_id)) || !conn.exists?(PRONTA)
   end
 
+  # [quem sai agora, quem passou dos 7 dias]. O vencido não chega a falar com a Meta: não ocupa raia nem conta no minuto, e os de trás
+  # não vencem por causa dele. Até LOTE de cada vez.
   def do_rodizio(conn, inbox_id, vagas)
     escolhidos = []
-    while escolhidos.size < vagas && (care_id = conn.zrange(chave('POSTS', inbox_id), 0, 0).first)
-      id = conn.zrange(fila(inbox_id, care_id), 0, 0).first
+    vencidos = []
+    while escolhidos.size < vagas && vencidos.size < LOTE && (care_id = conn.zrange(chave('POSTS', inbox_id), 0, 0).first)
+      id, momento = conn.zrange(fila(inbox_id, care_id), 0, 0, with_scores: true).first
       if id
-        tirar_da_fila(conn, inbox_id, care_id, id)
-        escolhidos << id
+        venceu = momento < Crm::MetaAds::ComentariosIa::Cuidar::JANELA.ago.to_f
+        tirar_da_fila(conn, inbox_id, care_id, id, para: venceu ? 'VENCENDO' : 'SAINDO')
+        (venceu ? vencidos : escolhidos) << id
       end
       proximo_post(conn, inbox_id, care_id)
     end
-    escolhidos
+    [escolhidos, vencidos]
   end
 
   # Entra em SAINDO antes de deixar a FILA: o processo que morre no meio não perde ninguém.

@@ -45,11 +45,12 @@ class Crm::MetaAds::ComentariosIa::EsperaDoLimiteJob < ApplicationJob
 
   def sair_da_fila(lugar)
     registro = Crm::MetaAds::ComentariosIa::Registro
-    registro.soltar!(lugar.comentario, registro::NA_FILA)
+    # A marca do pedido e o fim da espera juntos: sem a marca, o botão voltaria para quem já ganhou a segunda tentativa.
+    Crm::MetaAdsCommentAction.transaction do
+      registro.tentou_pelo_dono!(Crm::MetaAds::ComentariosIa::Cuidar.registrado(lugar.comentario)) if lugar.de_novo
+      registro.soltar!(lugar.comentario, registro::NA_FILA)
+    end
     @espera.sair!(@inbox_id, @comment_id)
-    return unless lugar.de_novo
-
-    registro.tentou_pelo_dono!(Crm::MetaAds::ComentariosIa::Cuidar.registrado(lugar.comentario))
-    @espera.pedido_andou!(lugar.care_id)
+    @espera.pedido_andou!(lugar.care_id) if lugar.de_novo
   end
 end

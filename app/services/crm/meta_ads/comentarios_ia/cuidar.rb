@@ -327,6 +327,8 @@ class Crm::MetaAds::ComentariosIa::Cuidar # rubocop:disable Metrics/ClassLength 
   # vez dele. A leitura, a decisão e a reserva da pessoa ficam: nada é decidido de novo, nem pelo dono.
   def limite_da_meta(envio, decisao)
     Rails.logger.info("[comentarios_ia] limite da Meta no privado codigo=#{envio.codigo} http=#{envio.http} #{ids}")
+    # A Meta recusou: nada saiu. Se a espera não puder ser gravada, a leitura sai, e o job tenta de novo.
+    @agiu = false
     esperar(decisao, limite: true)
   end
 
