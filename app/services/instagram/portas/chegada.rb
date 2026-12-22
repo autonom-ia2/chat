@@ -49,7 +49,7 @@ module Instagram::Portas::Chegada
 
     # A Meta reabre a janela de resposta de quem abre o link, a contar do clique.
     Crm::MetaAds::ComentariosIa::JanelaDoToque.anotar!(conversation, hora: hora)
-    liberar_o_campo(conversation)
+    liberar_o_campo(conversation.reload)
     # Entre o clique e este job, a pessoa pode ter tocado num anúncio ou já escrito: aí a boas-vindas não é mais daqui.
     return if passou?(Redis::Alfred.get(chave(porta.inbox_id, pessoa)), hora)
 
@@ -86,8 +86,9 @@ module Instagram::Portas::Chegada
     codigo(messaging) == porta.codigo
   end
 
+  # Um anúncio ou um link com `ref`, o nosso ou o de outra ferramenta.
   def diz_de_onde?(messaging)
-    codigo(messaging).present? || de_anuncio?(messaging)
+    de_anuncio?(messaging) || referrals(messaging).any? { |referral| referral[:ref].present? }
   end
 
   # O nosso código, venha de onde vier; nil quando não há. Num anúncio não vale: a pessoa veio pelo anúncio.

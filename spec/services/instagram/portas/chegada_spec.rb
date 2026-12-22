@@ -47,6 +47,17 @@ RSpec.describe Instagram::Portas::Chegada do
       expect(described_class.marca_da_mensagem(inbox, evento(message: { mid: 'm1', text: 'Oi' }).except(:referral))).to eq({})
     end
 
+    it 'quem abriu o link e depois veio pelo link de outra ferramenta não é mais daqui', :aggregate_failures do
+      sem_nada = evento(message: { mid: 'm1', text: 'Oi' }).except(:referral)
+      described_class.do_evento(evento.merge(timestamp: 10.minutes.ago.to_i))
+      described_class.do_evento(evento(ref: 'promo'))
+      expect(described_class.marca_da_mensagem(inbox, sem_nada)).to eq({})
+
+      described_class.do_evento(evento)
+      expect(described_class.marca_da_mensagem(inbox, evento(message: { mid: 'm2', referral: { ref: 'promo' } }).except(:referral))).to eq({})
+      expect(described_class.marca_da_mensagem(inbox, sem_nada)).to eq({})
+    end
+
     it 'o anúncio tocado antes, entregue por último, não apaga o clique no link' do
       described_class.do_evento(evento.merge(timestamp: 10.minutes.ago.to_i))
       described_class.do_evento(evento(referral: { source: 'ADS', ad_id: '120200000000000001' }).merge(timestamp: 1.hour.ago.to_i))
@@ -235,6 +246,20 @@ RSpec.describe Instagram::Portas::Chegada do
       janela = Crm::MetaAds::ComentariosIa::JanelaDoToque
       janela.anotar!(conversation, hora: 1.hour.ago)
       expect { janela.anotar!(lida_antes, hora: 5.hours.ago) }.not_to(change { conversation.reload.additional_attributes })
+    end
+
+    it 'com um clique mais novo gravado no meio, a tela recebe a janela que ficou gravada' do
+      lida_antes = Conversation.find(conversation.id)
+      janela = Crm::MetaAds::ComentariosIa::JanelaDoToque
+      mais_novo = 1.hour.ago
+      janela.anotar!(conversation, hora: mais_novo)
+      allow(described_class).to receive(:conversa_aberta).and_return(lida_antes)
+      allow(described_class).to receive(:liberar_o_campo)
+
+      described_class.abriu!(porta, pessoa, hora: 5.hours.ago)
+
+      gravada = have_attributes(additional_attributes: include(janela::CHAVE => mais_novo.to_i))
+      expect(described_class).to have_received(:liberar_o_campo).with(gravada)
     end
 
     it 'com a conversa encerrada, ou quem a caixa não conhece, espera a próxima mensagem', :aggregate_failures do
