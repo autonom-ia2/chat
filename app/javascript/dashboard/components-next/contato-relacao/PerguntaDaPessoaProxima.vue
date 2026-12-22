@@ -11,6 +11,7 @@ import { computed, nextTick, onBeforeUnmount, ref, useId, watch } from 'vue';
 import { useI18n } from 'vue-i18n';
 import { useElementSize } from '@vueuse/core';
 import { useMapGetter } from 'dashboard/composables/store';
+import { useAlert } from 'dashboard/composables';
 import { useAdmin } from 'dashboard/composables/useAdmin';
 import { emitter } from 'shared/helpers/mitt';
 import Button from 'dashboard/components-next/button/Button.vue';
@@ -114,16 +115,29 @@ const mostrar = novo => {
   trocouEm = Date.now();
   focar();
 };
+const fechar = () => {
+  estado.value = null;
+  falhou.value = false;
+};
 const responder = async resposta => {
   if (toqueRepetido()) return;
   leitura += 1;
   salvando.value = resposta;
   falhou.value = false;
   try {
-    const { marcadaEm } = await gravar(
+    // A pergunta só existe enquanto ninguém marcou: a resposta que chega depois de outra não passa por cima dela.
+    const { marcadaEm, recusada } = await gravar(
       props.contactId,
-      RELACAO_DA_RESPOSTA[resposta]
+      RELACAO_DA_RESPOSTA[resposta],
+      { marcaVista: null }
     );
+    if (recusada) {
+      fechar();
+      useAlert(
+        t('PESSOA_PROXIMA.PERGUNTA.JA_RESPONDIDA', { nome: nome.value })
+      );
+      return;
+    }
     respondidoEm = marcadaEm;
     mostrar(resposta);
   } catch {
@@ -143,6 +157,7 @@ const desfazer = async () => {
       RELACAO.INTERESSADO,
       {
         desfazer: true,
+        marcaVista: respondidoEm,
       }
     );
     falhou.value = false;
@@ -156,10 +171,6 @@ const desfazer = async () => {
   }
 };
 
-const fechar = () => {
-  estado.value = null;
-  falhou.value = false;
-};
 const agoraNao = () => {
   leitura += 1;
   deixarParaDepois(props.contactId);

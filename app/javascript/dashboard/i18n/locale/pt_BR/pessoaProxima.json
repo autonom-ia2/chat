@@ -12,7 +12,8 @@
       "NAO": "Não",
       "AGORA_NAO": "Agora não",
       "SALVANDO": "Salvando…",
-      "ERRO": "Não deu para salvar. Toque na resposta de novo."
+      "ERRO": "Não deu para salvar. Toque na resposta de novo.",
+      "JA_RESPONDIDA": "Alguém já respondeu sobre {nome}. Veja em “Este contato é”, no painel do contato."
     },
     "PRONTO": {
       "SIM": {

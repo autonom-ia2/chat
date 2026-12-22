@@ -4,6 +4,7 @@ import CrmContatoRelacaoAPI from 'dashboard/api/crmContatoRelacao';
 import { criarStore } from 'dashboard/components-next/painel-do-contato/specs/apoio';
 import textos from 'dashboard/i18n/locale/pt_BR/pessoaProxima.json';
 import textosDoPainel from 'dashboard/i18n/locale/pt_BR/painelDoContato.json';
+import { useAlert } from 'dashboard/composables';
 import { emitter } from 'shared/helpers/mitt';
 import PerguntaDaPessoaProxima from '../PerguntaDaPessoaProxima.vue';
 import { RELACAO_MUDOU } from '../relacaoDoContato';
@@ -12,6 +13,8 @@ import { RELACAO_MUDOU } from '../relacaoDoContato';
 vi.mock('dashboard/api/crmContatoRelacao', () => ({
   default: { show: vi.fn(), update: vi.fn() },
 }));
+
+vi.mock('dashboard/composables', () => ({ useAlert: vi.fn() }));
 
 let contactId = 100;
 let loja;
@@ -128,6 +131,7 @@ describe('PerguntaDaPessoaProxima', () => {
     expect(CrmContatoRelacaoAPI.update).toHaveBeenCalledWith(contactId, {
       relacao: 'proxima',
       arquivarCards: false,
+      marcaVista: null,
     });
     expect(faixa(w).text()).toContain('Pronto. Ana é uma pessoa próxima.');
     expect(document.activeElement).toBe(faixa(w).element);
@@ -142,6 +146,51 @@ describe('PerguntaDaPessoaProxima', () => {
     expect(w.find(SIM).exists()).toBe(true);
   });
 
+  it('o Desfazer diz sobre qual resposta ele vale', async () => {
+    perguntar(true);
+    const w = montar();
+    await flushPromises();
+
+    CrmContatoRelacaoAPI.show.mockResolvedValue({
+      data: {
+        perguntar: false,
+        marcadaPor: { id: 7, name: 'Bia' },
+        marcadaEm: 5,
+        caixasComAgente: [5],
+      },
+    });
+    CrmContatoRelacaoAPI.update.mockResolvedValueOnce({
+      data: { relacao: 'proxima', marcadaEm: 5 },
+    });
+    await tocar(w, SIM);
+    gravou('interessado');
+    await tocar(w, '[data-desfazer]');
+
+    expect(CrmContatoRelacaoAPI.update).toHaveBeenLastCalledWith(contactId, {
+      relacao: 'interessado',
+      arquivarCards: false,
+      desfazer: true,
+      marcaVista: 5,
+    });
+  });
+
+  it('outra pessoa respondeu antes: a faixa sai e diz onde ver a resposta', async () => {
+    perguntar(true);
+    const w = montar();
+    await flushPromises();
+
+    CrmContatoRelacaoAPI.update.mockResolvedValueOnce({
+      data: { relacao: 'proxima', marcadaEm: 4, recusada: true },
+    });
+    await tocar(w, NAO);
+
+    expect(faixa(w).exists()).toBe(false);
+    expect(useAlert).toHaveBeenCalledWith(
+      'Alguém já respondeu sobre Ana. Veja em “Este contato é”, no painel do contato.'
+    );
+    expect(loja.dados.contatos[contactId].relacao).toBe('proxima');
+  });
+
   it('Não também é resposta: grava Interessado e confirma', async () => {
     perguntar(true);
     const w = montar();
@@ -152,6 +201,7 @@ describe('PerguntaDaPessoaProxima', () => {
     expect(CrmContatoRelacaoAPI.update).toHaveBeenCalledWith(contactId, {
       relacao: 'interessado',
       arquivarCards: false,
+      marcaVista: null,
     });
     expect(faixa(w).text()).toContain('Pronto. Nada muda com Ana.');
     await tocar(w, '[data-fechar]');

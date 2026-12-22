@@ -2051,7 +2051,7 @@ describe('CuidarComentarios (#2212)', () => {
       );
       expect(linha.find('[data-ia-reply-comment]').exists()).toBe(false);
       expect(linha.find('[data-ia-answer-in-app]').text()).toBe(
-        'O post abre no Instagram. Procure lá por @tia.lu.'
+        'O Instagram vai abrir. Procure por @tia.lu nos comentários.'
       );
     });
 
@@ -2100,7 +2100,7 @@ describe('CuidarComentarios (#2212)', () => {
       );
       expect(linha.find('[data-ia-reply-comment]').exists()).toBe(false);
       expect(linha.find('[data-ia-answer-in-app]').text()).toBe(
-        'O post abre no Instagram. Procure lá por @tia.lu.'
+        'O Instagram vai abrir. Procure por @tia.lu nos comentários.'
       );
     });
 

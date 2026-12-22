@@ -251,6 +251,33 @@ RSpec.describe 'CRM contato relação API', type: :request do
       expect(ler['caixasComAgente']).to eq([])
     end
 
+    it 'a resposta de uma tela velha não passa por cima da marca que chegou antes', :aggregate_failures do
+      marcar('proxima')
+      marcada_em = contact.reload.relacao_marcada_em
+
+      put url, params: { relacao: 'interessado', marca_vista: nil }, headers: auth_headers(admin), as: :json
+      expect(response.parsed_body).to include('relacao' => 'proxima', 'recusada' => true, 'marcadaEm' => marcada_em.to_i)
+      expect(contact.reload).to have_attributes(relacao: 'proxima', relacao_marcada_em: marcada_em)
+    end
+
+    it 'com ninguém marcado, a resposta com a marca que a tela viu é gravada', :aggregate_failures do
+      put url, params: { relacao: 'proxima', marca_vista: nil }, headers: auth_headers(admin), as: :json
+
+      expect(response.parsed_body).to include('relacao' => 'proxima')
+      expect(response.parsed_body).not_to have_key('recusada')
+      expect(contact.reload).to have_attributes(relacao: 'proxima', relacao_marcada_por_id: admin.id)
+    end
+
+    it 'o desfazer só vale sobre a marca que a tela viu, mesmo entre duas abas da mesma pessoa', :aggregate_failures do
+      contact.update!(relacao: :parceiro, relacao_marcada_em: Time.zone.at(1_800_000_000), relacao_marcada_por_id: admin.id)
+
+      put url, params: { relacao: 'interessado', desfazer: true, marca_vista: 1_700_000_000 }, headers: auth_headers(admin), as: :json
+      expect(contact.reload).to be_relacao_parceiro
+
+      put url, params: { relacao: 'interessado', desfazer: true, marca_vista: 1_800_000_000 }, headers: auth_headers(admin), as: :json
+      expect(contact.reload).to have_attributes(relacao: 'interessado', relacao_marcada_em: nil)
+    end
+
     it 'o desfazer não apaga a marca que outra pessoa pôs depois' do
       marcar('proxima')
       contact.update!(relacao_marcada_por_id: agent.id)

@@ -12,7 +12,8 @@
       "NAO": "No",
       "AGORA_NAO": "Not now",
       "SALVANDO": "Saving…",
-      "ERRO": "Couldn’t save. Tap your answer again."
+      "ERRO": "Couldn’t save. Tap your answer again.",
+      "JA_RESPONDIDA": "Someone has already answered about {nome}. See “This contact is” in the contact panel."
     },
     "PRONTO": {
       "SIM": {

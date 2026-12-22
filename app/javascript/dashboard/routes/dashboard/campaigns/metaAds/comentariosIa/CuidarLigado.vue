@@ -393,7 +393,8 @@ const ondeResponder = item => {
     rede: NOMES[item.network],
     quem: item.author ? handle(item) : t(`${KEY}.THIS_COMMENT`),
   };
-  if (linkNaRede(item)) return t(`${KEY}.FIND_ON_NETWORK`, dados);
+  if (linkNaRede(item))
+    return t(`${KEY}.FIND_ON_NETWORK${item.author ? '' : '_NO_NAME'}`, dados);
   return t(`${KEY}.ANSWER_IN_APP${props.noAnuncio ? '_AD' : ''}`, dados);
 };
 // Também não recebeu, e não está na conta do "Mandar para as N pessoas": o cartão diz por quê.

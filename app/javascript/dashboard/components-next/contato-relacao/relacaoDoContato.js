@@ -4,6 +4,7 @@
 //   gravar(contactId, relacao, opcoes)  -> { relacao, cardsArquivados, cardsNaoArquivados }
 //     opcoes.arquivarCards: arquiva os cards abertos que a pessoa pode arquivar (o mesmo arquivamento do CRM).
 //     opcoes.desfazer: volta ao contato que ninguém marcou; a resposta traz { perguntar }.
+//     opcoes.marcaVista: a marcadaEm que a tela mostrava (null: ninguém marcou). Se já há outra, nada é gravado: { recusada: true }.
 import CrmContatoRelacaoAPI from 'dashboard/api/crmContatoRelacao';
 
 export const RELACAO = Object.freeze({
@@ -52,12 +53,13 @@ export async function ler(contactId) {
 export async function gravar(
   contactId,
   relacao,
-  { arquivarCards = false, desfazer } = {}
+  { arquivarCards = false, desfazer, marcaVista } = {}
 ) {
   const { data } = await CrmContatoRelacaoAPI.update(contactId, {
     relacao,
     arquivarCards,
     ...(desfazer && { desfazer }),
+    ...(marcaVista !== undefined && { marcaVista }),
   });
   return data;
 }
