@@ -46,6 +46,8 @@ const props = defineProps({
   // #4009: falso quando não dá para saber se os comentários aparecem no destino do "Ver no anúncio", e nulo enquanto a página
   // lê o anúncio (CuidarAnuncioPage).
   respostaCerta: { type: Boolean, default: true },
+  // #4009: o endereço do post na rede, para responder por lá quando não há a tela do post por dentro.
+  linkDoPost: { type: String, default: '' },
   // #3489: o que a tela mostra no lugar do botão "Chamar no privado", por comentário (useCuidado.privados).
   privados: { type: Object, default: () => ({}) },
 });
@@ -259,7 +261,8 @@ const semPrivado = item =>
   SO_ERA_PRIVADO.includes(item.kind) &&
   (props.data.private_available === false || !on.value);
 // #4009: no recado de quem é próximo não há "Chamar no privado": responder no post é a ação do cartão, com cara de botão. Sem o
-// post por dentro, ou sem a certeza de que os comentários aparecem lá, uma linha diz por onde responder.
+// post por dentro, ou sem a certeza de que os comentários aparecem lá, o botão abre o post na rede; sem o endereço dele, uma linha
+// diz por onde responder.
 const pedeResposta = item => item.kind === 'close_person' && props.canManage;
 const respondeAqui = item => pedeResposta(item) && props.respostaCerta;
 const respondeNoApp = item =>
@@ -741,7 +744,7 @@ const startedText = computed(() => {
           {{ $t(`${KEY}.SEND_PRIVATE.NONE`) }}
         </p>
         <p
-          v-if="respondeNoApp(item)"
+          v-if="respondeNoApp(item) && !linkDoPost"
           data-ia-answer-in-app
           class="m-0 text-sm text-n-slate-12"
         >
@@ -795,6 +798,23 @@ const startedText = computed(() => {
             :class="respondeAqui(item) ? 'w-full sm:w-auto' : '!underline'"
             @click="emit('reply')"
           />
+          <a
+            v-if="respondeNoApp(item) && linkDoPost"
+            :href="linkDoPost"
+            target="_blank"
+            rel="noopener noreferrer"
+            data-ia-open-in-app
+            :aria-label="
+              $t(`${KEY}.ANSWER_ARIA`, {
+                acao: $t(`${KEY}.OPEN_IN_APP`, { rede: NOMES[item.network] }),
+                nome: handle(item),
+              })
+            "
+            class="inline-flex min-h-11 w-full items-center justify-center gap-2 whitespace-nowrap rounded-xl bg-n-blue-11 px-4 text-sm font-medium text-white no-underline transition hover:bg-n-blue-12 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-n-brand focus-visible:ring-offset-2 focus-visible:ring-offset-n-solid-1 dark:bg-n-blue-9 dark:text-n-slate-1 dark:hover:bg-n-blue-11 sm:w-auto"
+          >
+            <span class="i-lucide-external-link size-4" aria-hidden="true" />
+            {{ $t(`${KEY}.OPEN_IN_APP`, { rede: NOMES[item.network] }) }}
+          </a>
         </div>
       </li>
     </ul>

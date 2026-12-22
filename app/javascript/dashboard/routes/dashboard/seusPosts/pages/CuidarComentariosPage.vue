@@ -8,6 +8,7 @@ import { FEATURE_FLAGS } from 'dashboard/featureFlags';
 import Button from 'dashboard/components-next/button/Button.vue';
 import { frontendURL } from 'dashboard/helper/URLHelper';
 import CuidarComentarios from '../../campaigns/metaAds/comentariosIa/CuidarComentarios.vue';
+import { linkSeguro } from '../seusPostsDados';
 
 // Seus posts (#2212, B1): "Cuidar dos comentários" de um post. A tela é a do #2212 (CuidarComentarios), a mesma do
 // anúncio (B2); esta página só a coloca no endereço do post, lê o post (foto, legenda, caixa e `can_manage`, o mesmo
@@ -53,6 +54,7 @@ const cabecalho = computed(() =>
         image_url: dados.value.post.image_url,
         text: dados.value.post.text,
         network: dados.value.perfil?.network,
+        link: linkSeguro(dados.value.post.permalink),
       }
     : null
 );

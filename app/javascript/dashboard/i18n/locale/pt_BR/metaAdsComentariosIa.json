@@ -163,7 +163,7 @@
         "skipped": "Não pediu o que você oferece. Não mandei nada: responda no comentário, se quiser.",
         "not_caught": "Não vi este comentário a tempo. Responda você.",
         "kept": "Não soube responder, ou é um assunto seu. Responda no comentário.",
-        "close_person": "É alguém próximo de você. Deixei para você responder.",
+        "close_person": "É um recado de alguém próximo. Deixei para você responder.",
         "close_person_view": "É um recado pessoal. Não respondi: espera uma pessoa da equipe.",
         "skipped_comment": "Não era pergunta. Deixei como está.",
         "older_comment": "Mais de 7 dias: não respondo mais. Responda no comentário, se quiser."
@@ -191,6 +191,7 @@
       "ANSWER_ON_POST": "Responder no post",
       "ANSWER_ON_AD": "Responder no anúncio",
       "ANSWER_IN_APP": "Responda pelo aplicativo do {rede}.",
+      "OPEN_IN_APP": "Abrir no {rede}",
       "ANSWER_ARIA": "{acao}: {nome}",
       "CHANGE": "Mudar o que eu respondo",
       "SAVE_CHANGES": "Guardar mudanças",

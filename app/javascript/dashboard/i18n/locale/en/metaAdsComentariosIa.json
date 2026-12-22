@@ -163,7 +163,7 @@
         "skipped": "They didn't ask for what you offer. I didn't send anything: reply in the comment if you want.",
         "not_caught": "I missed this comment. Please reply yourself.",
         "kept": "I didn't know the answer, or it's a topic you kept. Reply in the comment.",
-        "close_person": "This is someone close to you. I left it for you to answer.",
+        "close_person": "It's a message from someone close to you. I left it for you to reply.",
         "close_person_view": "It's a personal message. I didn't reply: it's waiting for someone on the team.",
         "skipped_comment": "It wasn't a question. I left it as is.",
         "older_comment": "Older than 7 days: I no longer reply. Reply in the comment if you want."
@@ -191,6 +191,7 @@
       "ANSWER_ON_POST": "Reply on the post",
       "ANSWER_ON_AD": "Reply on the ad",
       "ANSWER_IN_APP": "Reply in the {rede} app.",
+      "OPEN_IN_APP": "Open on {rede}",
       "ANSWER_ARIA": "{acao}: {nome}",
       "CHANGE": "Change what I reply",
       "SAVE_CHANGES": "Save changes",

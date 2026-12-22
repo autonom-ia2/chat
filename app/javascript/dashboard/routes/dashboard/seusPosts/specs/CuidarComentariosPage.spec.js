@@ -90,6 +90,21 @@ describe('CuidarComentariosPage (#2212)', () => {
     expect(wrapper.find('[data-seus-posts-cuidar-erro]').exists()).toBe(false);
   });
 
+  // #4009: sem a tela do post por dentro, o recado pessoal se responde na rede. Só o https vira link.
+  it('com o post lido: leva o endereço dele na rede', async () => {
+    const lido = postLido();
+    lido.data.post.permalink = 'https://www.instagram.com/p/abc/';
+    ComentariosIaAPI.getPostDoCuidado.mockResolvedValueOnce(lido);
+    const tela = (await montar()).findComponent({ name: 'CuidarComentarios' });
+    expect(tela.props('post').link).toBe('https://www.instagram.com/p/abc/');
+
+    const torto = postLido();
+    torto.data.post.permalink = 'javascript:alert(1)'; // eslint-disable-line no-script-url
+    ComentariosIaAPI.getPostDoCuidado.mockResolvedValueOnce(torto);
+    const outra = (await montar()).findComponent({ name: 'CuidarComentarios' });
+    expect(outra.props('post').link).toBeNull();
+  });
+
   it('lendo o post: diz que está lendo, sem a tela em só leitura', async () => {
     ComentariosIaAPI.getPostDoCuidado.mockReturnValue(new Promise(() => {}));
     const wrapper = await montar();

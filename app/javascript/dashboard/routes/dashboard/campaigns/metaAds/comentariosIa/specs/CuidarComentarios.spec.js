@@ -1724,7 +1724,7 @@ describe('CuidarComentarios (#2212)', () => {
       const linha = await abrir({ origin: 'anuncio' });
 
       expect(linha.text()).toContain(
-        'É alguém próximo de você. Deixei para você responder.'
+        'É um recado de alguém próximo. Deixei para você responder.'
       );
       expect(linha.find('[data-ia-send-private]').exists()).toBe(false);
       expect(linha.find('[data-ia-reply-comment]').text()).toBe(
@@ -1736,7 +1736,32 @@ describe('CuidarComentarios (#2212)', () => {
       expect(linha.find('[data-ia-answer-in-app]').exists()).toBe(false);
     });
 
-    it('sem o post por dentro, diz por onde responder', async () => {
+    it('sem o post por dentro, abre o post na rede', async () => {
+      const link = 'https://www.instagram.com/p/abc/';
+      const linha = await abrir({ canReply: false, post: { link } });
+
+      const abrirNaRede = linha.find('[data-ia-open-in-app]');
+      expect(abrirNaRede.text()).toBe('Abrir no Instagram');
+      expect(abrirNaRede.attributes('href')).toBe(link);
+      expect(abrirNaRede.attributes('aria-label')).toBe(
+        'Abrir no Instagram: @tia.lu'
+      );
+      expect(linha.find('[data-ia-reply-comment]').exists()).toBe(false);
+      expect(linha.find('[data-ia-answer-in-app]').exists()).toBe(false);
+    });
+
+    it('com o post por dentro, não manda para a rede', async () => {
+      const linha = await abrir({
+        post: { link: 'https://www.instagram.com/p/abc/' },
+      });
+
+      expect(linha.find('[data-ia-open-in-app]').exists()).toBe(false);
+      expect(linha.find('[data-ia-reply-comment]').text()).toBe(
+        'Responder no post'
+      );
+    });
+
+    it('sem o post por dentro e sem o endereço dele, diz por onde responder', async () => {
       const linha = await abrir({ canReply: false });
 
       expect(linha.find('[data-ia-reply-comment]').exists()).toBe(false);

@@ -33,7 +33,8 @@ import { useReconectar } from './useReconectar';
 const props = defineProps({
   // { kind: 'post' | 'ad', id, perfil }
   target: { type: Object, required: true },
-  // O cabeçalho: { image_url, text, network } do post ou do anúncio, quando a página já leu.
+  // O cabeçalho: { image_url, text, network } do post ou do anúncio, quando a página já leu. No post, também `link`, o endereço
+  // dele na rede (#4009).
   post: { type: Object, default: null },
   // De onde a tela abriu: 'post' (o post em Seus posts) ou 'anuncio'.
   origin: { type: String, default: 'post' },
@@ -597,6 +598,7 @@ const textoDosAntigos = computed(() =>
         :busy="salvando"
         :can-reply="canReply"
         :resposta-certa="respostaCerta"
+        :link-do-post="post?.link || ''"
         :no-anuncio="origin === 'anuncio'"
         :privados="privados"
         :aviso-no-alto="privadoTravado"
