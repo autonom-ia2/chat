@@ -9,7 +9,8 @@
 #   privado recusado e a pergunta que era o caso do privado, mas ficou com o dono (o privado não sai ali). `no_care`
 #   (#2519) também: o comentário que chegou sem cuidado ligado, para não sumir sem registro. `owner_private_tried` (#3489): a hora
 #   em que o envio pedido pelo dono, no botão "Chamar no privado", terminou (mandou, recusou ou não pôde); uma linha por comentário,
-#   com `at` trocado a cada pedido. Só serve para a tela saber que o pedido acabou: não é "Esperando você" nem ação na Meta.
+#   com `at` trocado a cada pedido. Serve para a tela saber que o pedido acabou e, em `ai_reason`, para o "Tentar de novo" não passar
+#   de uma vez (MarcaDoPedido); fica também em quem saiu da fila sem envio. Não é "Esperando você" nem ação na Meta.
 #   `private_reply_waiting` (#4010): o limite de mensagens por hora da Meta, a pessoa está na fila (EsperaDoLimite); a linha sai
 #   quando a vez dela acaba. `private_reply_expired`: os 7 dias do comentário passaram antes da vez.
 # - `actor`: `user` (com `user_id`) ou `ai`.

@@ -13,16 +13,26 @@ RSpec.describe Crm::MetaAds::ComentariosIa::MarcaDoPedido do
     registro.gravar_esperas!(account.id, [[comentario, '{}']])
   end
 
+  def saiu_da_fila(do_dono: true)
+    described_class.saiu_da_fila!(comentario, do_dono: do_dono)
+    registro.soltar!(comentario, 'private_reply_waiting')
+  end
+
+  def desligou
+    registro.gravar!(comentario, 'kept_for_owner', motivo: registro::DESLIGADO_NA_FILA)
+    saiu_da_fila
+    registro.soltar!(comentario, 'kept_for_owner')
+  end
+
   it 'o pedido que foi para a fila conta uma vez; o seguinte é que é outro', :aggregate_failures do
     entrou_na_fila
     described_class.terminou!(comentario)
-    described_class.saiu_da_fila!(comentario)
+    saiu_da_fila
     expect(marca.sole.ai_reason).to be_nil
 
-    registro.soltar!(comentario, 'private_reply_waiting')
     travel_to(1.minute.from_now) do
       entrou_na_fila
-      described_class.saiu_da_fila!(comentario)
+      saiu_da_fila
     end
     expect(marca.sole.ai_reason).to eq(described_class::DE_NOVO)
   end
@@ -33,16 +43,35 @@ RSpec.describe Crm::MetaAds::ComentariosIa::MarcaDoPedido do
     expect(marca.sole.ai_reason).to eq(described_class::DE_NOVO)
   end
 
-  it 'desligado o privado na fila, o pedido não conta; o de antes, que foi mandado, continua contando', :aggregate_failures do
+  it 'a vez de quem o agente pôs na fila não é pedido do dono' do
+    entrou_na_fila
+    saiu_da_fila(do_dono: false)
+
+    expect(marca).to be_empty
+  end
+
+  it 'desligado o privado na fila, nada foi mandado: o pedido seguinte é o primeiro, e só o outro depois dele é de novo', :aggregate_failures do
     entrou_na_fila
     described_class.terminou!(comentario)
-    registro.gravar!(comentario, 'kept_for_owner', motivo: registro::DESLIGADO_NA_FILA)
-    described_class.saiu_da_fila!(comentario)
-    expect(marca).to be_empty
+    desligou
+    expect(marca.sole.ai_reason).to eq(described_class::SEM_ENVIO)
 
-    described_class.terminou!(comentario)
-    marca.update_all(at: 1.hour.ago, ai_reason: nil) # rubocop:disable Rails/SkipsModelValidations
-    described_class.saiu_da_fila!(comentario)
-    expect(marca.count).to eq(1)
+    travel_to(1.minute.from_now) do
+      entrou_na_fila
+      described_class.terminou!(comentario)
+      saiu_da_fila
+    end
+    expect(marca.sole.ai_reason).to eq(described_class::PRIMEIRA)
+
+    travel_to(2.minutes.from_now) { described_class.terminou!(comentario) }
+    expect(marca.sole.ai_reason).to eq(described_class::DE_NOVO)
+  end
+
+  it 'desligado o privado na fila, o pedido de antes, que terminou, continua valendo' do
+    travel_to(1.hour.ago) { described_class.terminou!(comentario) }
+    entrou_na_fila
+    desligou
+
+    expect(marca.sole.ai_reason).to be_nil
   end
 end

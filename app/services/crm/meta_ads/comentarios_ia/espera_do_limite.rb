@@ -328,11 +328,12 @@ module Crm::MetaAds::ComentariosIa::EsperaDoLimite # rubocop:disable Metrics/Mod
       conn.del(pedido) unless em_andamento
       conn.sadd(pedido, comment_ids.map(&:to_s))
       conn.expire(pedido, Crm::MetaAds::ComentariosIa::Cuidar::JANELA.to_i)
-      marcar_primeira(conn, care.id, primeira)
+      marcar_primeira(conn, care.id, primeira) if primeira || !em_andamento
     end
   end
 
-  # A marca vale para o último pedido. Perdida com o Redis, a tela só troca "Mandando" por "Mandando de novo".
+  # Num pedido que se junta a outro em andamento, basta um dos dois ser a primeira vez: "Mandando para N pessoas" serve para todos, e
+  # "de novo" não. Perdida com o Redis, a tela só troca "Mandando" por "Mandando de novo".
   def marcar_primeira(conn, care_id, primeira)
     marca = chave('PRIMEIRA', care_id)
     primeira ? conn.set(marca, 1, ex: Crm::MetaAds::ComentariosIa::Cuidar::JANELA.to_i) : conn.del(marca)

@@ -605,7 +605,7 @@ RSpec.describe Crm::MetaAds::ComentariosIa::EsperaDoLimite do
     varrer
 
     expect(mandados).to be_empty
-    expect(acoes('c-1')).to contain_exactly('ai_seen', 'kept_for_owner')
+    expect(acoes('c-1')).to contain_exactly('ai_seen', 'kept_for_owner', 'owner_private_tried')
     expect(Crm::MetaAdsCommentPerson.count).to eq(0)
     # #4039: o dono lê o motivo verdadeiro, não o de quem ficou com ele por outra razão.
     ficou = Crm::MetaAdsCommentAction.find_by!(comment_id: 'c-1', action: 'kept_for_owner')
@@ -618,7 +618,8 @@ RSpec.describe Crm::MetaAds::ComentariosIa::EsperaDoLimite do
     entra('c-1', de_novo: true)
 
     expect(mandados).to be_empty
-    expect(acoes('c-1')).to eq(['kept_for_owner'])
+    marca = Crm::MetaAdsCommentAction.find_by!(comment_id: 'c-1', action: 'owner_private_tried')
+    expect(marca.ai_reason).to eq(Crm::MetaAds::ComentariosIa::MarcaDoPedido::SEM_ENVIO)
   end
 
   it 'a IA fora do ar na vez: a pessoa continua reservada, e outro comentário dela não passa na frente', :aggregate_failures do
@@ -807,6 +808,25 @@ RSpec.describe Crm::MetaAds::ComentariosIa::EsperaDoLimite do
     expect(described_class).to have_received(:chamar).with(inbox.id).once
     expect(Crm::MetaAdsCommentAction.where(action: 'private_reply_waiting').group(:comment_id).count).to eq('c-1' => 1, 'c-2' => 1, 'c-3' => 1)
     expect(described_class.do_cuidado(care, [inbox.id])).to include(waiting: 1, retrying: match_array(%w[c-2 c-3]))
+  end
+
+  it 'dois pedidos juntos, um deles a primeira vez (#4039): a tela não diz "de novo" para quem nunca recebeu', :aggregate_failures do
+    primeira = -> { described_class.do_cuidado(care, [inbox.id])[:first_send] }
+    pedir = lambda do |id, **opcoes|
+      described_class.entrar_todos!([comentario(id)], care: care, decisao: 'private', de_novo: true, **opcoes)
+    end
+    described_class.fechar!(inbox.id)
+
+    pedir.call('c-1')
+    expect(primeira.call).to be(false)
+    pedir.call('c-2', primeira: true)
+    expect(primeira.call).to be(true)
+    pedir.call('c-3')
+    expect(primeira.call).to be(true)
+
+    %w[c-1 c-2 c-3].each { |id| described_class.sair!(inbox.id, id) }
+    pedir.call('c-4')
+    expect(primeira.call).to be(false)
   end
 
   describe '.do_cuidado (a tela)' do

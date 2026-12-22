@@ -361,10 +361,13 @@ class Crm::MetaAds::ComentariosIa::Painel # rubocop:disable Metrics/ClassLength 
   end
 
   # Uma segunda tentativa para cada um. Para quem pediu o material (#4039), a primeira já foi um pedido do dono: ele pode tentar mais uma
-  # vez por todos. Depois, só pelo botão de cada cartão.
+  # vez por todos. O mesmo para quem esperava a vez quando o privado foi desligado: o agente não chegou a mandar. Depois, só pelo botão de
+  # cada cartão.
   def pode_tentar_de_novo?(linha, tentou)
     id = linha[:id].to_s
-    tentou.nil? || (@pediram_o_material.include?(id) && @pediu_de_novo.exclude?(id))
+    return true if tentou.nil?
+
+    (@pediram_o_material.include?(id) || @primeiro_envio.include?(id)) && @pediu_de_novo.exclude?(id)
   end
 
   # Por que o comentário está com o dono (`kind`), ou nil quando ele não está.
@@ -453,6 +456,7 @@ class Crm::MetaAds::ComentariosIa::Painel # rubocop:disable Metrics/ClassLength 
     @pediram_o_material = Set.new
     @sairam_da_fila = Set.new
     @pediu_de_novo = Set.new
+    @primeiro_envio = Set.new
     Crm::MetaAdsCommentAction.where(account_id: @account.id, actor: Crm::MetaAds::ComentariosIa::Registro::ACTOR, comment_id: ids.map(&:to_s))
                              .includes(:conversation)
                              .each_with_object(Hash.new { |hash, key| hash[key] = {} }) do |acao, por_comentario|
@@ -462,10 +466,11 @@ class Crm::MetaAds::ComentariosIa::Painel # rubocop:disable Metrics/ClassLength 
   end
 
   def separar_a_marca(acao)
-    registro = Crm::MetaAds::ComentariosIa::Registro
+    marca = Crm::MetaAds::ComentariosIa::MarcaDoPedido
     @pediram_o_material << acao.comment_id if acao.ai_decision == Crm::MetaAds::ComentariosIa::Classificador::PEDIU_O_MATERIAL
-    @sairam_da_fila << acao.comment_id if acao.ai_reason == registro::DESLIGADO_NA_FILA
-    @pediu_de_novo << acao.comment_id if acao.ai_reason == Crm::MetaAds::ComentariosIa::MarcaDoPedido::DE_NOVO
+    @sairam_da_fila << acao.comment_id if acao.ai_reason == Crm::MetaAds::ComentariosIa::Registro::DESLIGADO_NA_FILA
+    @pediu_de_novo << acao.comment_id if acao.ai_reason == marca::DE_NOVO
+    @primeiro_envio << acao.comment_id if acao.ai_reason == marca::PRIMEIRA
   end
 
   def resultados

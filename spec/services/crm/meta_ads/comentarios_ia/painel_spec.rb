@@ -483,6 +483,20 @@ RSpec.describe Crm::MetaAds::ComentariosIa::Painel do
         care.update!(status: 'paused')
         expect(item('3')).to include(kind: 'material_paused', can_send_private: false)
       end
+
+      it 'recusado o primeiro envio depois disso, ganha a segunda tentativa por todos, e só uma', :aggregate_failures do
+        care.update!(modes: %w[comment private])
+        marca = Crm::MetaAds::ComentariosIa::MarcaDoPedido
+        acao('3', 'owner_private_tried').update!(ai_reason: marca::SEM_ENVIO)
+        comentario = Crm::MetaAdsCommentAction.find_by!(comment_id: '3', action: 'owner_private_tried')
+        Crm::MetaAdsCommentAction.where(comment_id: '3', action: 'kept_for_owner').delete_all
+        acao('3', 'private_reply_failed')
+        marca.terminou!(comentario)
+        expect(item('3')).to include(kind: 'failed', can_retry: true)
+
+        marca.terminou!(comentario)
+        expect(item('3')).to include(kind: 'failed', can_retry: false)
+      end
     end
 
     it 'conta no número do anúncio' do

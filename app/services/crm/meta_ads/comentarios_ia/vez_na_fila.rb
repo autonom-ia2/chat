@@ -38,7 +38,7 @@ class Crm::MetaAds::ComentariosIa::VezNaFila
   def sair_da_fila(lugar)
     # A marca do pedido e o fim da espera juntos: sem a marca, o botão voltaria para quem já ganhou a segunda tentativa.
     Crm::MetaAdsCommentAction.transaction do
-      MARCA.saiu_da_fila!(Crm::MetaAds::ComentariosIa::Cuidar.registrado(lugar.comentario)) if lugar.de_novo
+      MARCA.saiu_da_fila!(Crm::MetaAds::ComentariosIa::Cuidar.registrado(lugar.comentario), do_dono: lugar.de_novo)
       REGISTRO.soltar!(lugar.comentario, REGISTRO::NA_FILA)
     end
     ESPERA.sair!(@inbox_id, @comment_id)
