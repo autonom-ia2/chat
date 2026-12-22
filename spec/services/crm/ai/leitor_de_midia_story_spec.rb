@@ -23,7 +23,9 @@ RSpec.describe Crm::Ai::LeitorDeMidia do
     allow(Rails.logger).to receive(:warn)
   end
 
-  def meta = mencao.reload.meta.to_h
+  def meta
+    mencao.reload.meta.to_h
+  end
 
   it 'descreve a foto pelo link e não guarda a mídia', :aggregate_failures do
     stub_request(:get, link).to_return(status: 200, body: foto, headers: { 'Content-Type' => 'image/png' })
@@ -58,7 +60,9 @@ RSpec.describe Crm::Ai::LeitorDeMidia do
       allow(Crm::Ai::Config).to receive(:media_enabled?).and_return(true)
     end
 
-    def avaliar = Crm::Ai::MediaEnricher.new(card: card.reload).perform
+    def avaliar
+      Crm::Ai::MediaEnricher.new(card: card.reload).perform
+    end
 
     it 'descreve a foto pelo link, uma vez só', :aggregate_failures do
       stub_request(:get, link).to_return(status: 200, body: foto, headers: { 'Content-Type' => 'image/png' })

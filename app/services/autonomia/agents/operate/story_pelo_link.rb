@@ -23,17 +23,36 @@ class Autonomia::Agents::Operate::StoryPeloLink < SimpleDelegator
       super(motivo)
     end
 
-    def passageira? = @passageira
+    def passageira?
+      @passageira
+    end
   end
 
   # O que os leitores usam de um blob do ActiveStorage.
   Blob = Struct.new(:tempfile, :content_type) do
-    def key = @key ||= SecureRandom.hex(8)
-    def filename = ActiveStorage::Filename.new("story.#{content_type.split('/').last}")
-    def byte_size = tempfile.size
-    def checksum = @checksum ||= Digest::MD5.file(tempfile.path).base64digest
-    def download = File.binread(tempfile.path)
-    def open(&) = File.open(tempfile.path, 'rb', &)
+    def key
+      @key ||= SecureRandom.hex(8)
+    end
+
+    def filename
+      ActiveStorage::Filename.new("story.#{content_type.split('/').last}")
+    end
+
+    def byte_size
+      tempfile.size
+    end
+
+    def checksum
+      @checksum ||= Digest::MD5.file(tempfile.path).base64digest
+    end
+
+    def download
+      File.binread(tempfile.path)
+    end
+
+    def open(&)
+      File.open(tempfile.path, 'rb', &)
+    end
   end
   Arquivo = Struct.new(:blob)
 
@@ -44,12 +63,12 @@ class Autonomia::Agents::Operate::StoryPeloLink < SimpleDelegator
   # O bloco recebe a lista com as menções abertas; a que não abriu sai dela. `videos: false`: só foto. Quem limita os downloads é o
   # prazo; quantas fotos e vídeos o modelo recebe, e o aviso do que passou, é com quem lê.
   def self.abrir(attachments, videos: true)
-    ate = agora + PRAZO_S
+    ate_em = PRAZO_S.seconds.from_now
     abertos = []
     lista = attachments.filter_map do |attachment|
       next attachment unless pelo_link?(attachment)
 
-      ler(attachment, prazo: ate - agora, videos: videos)&.tap { |story| abertos << story }
+      ler(attachment, prazo: ate_em - Time.current, videos: videos)&.tap { |story| abertos << story }
     end
     yield lista
   ensure
@@ -123,9 +142,6 @@ class Autonomia::Agents::Operate::StoryPeloLink < SimpleDelegator
   end
   private_class_method :copiar
 
-  def self.agora = Process.clock_gettime(Process::CLOCK_MONOTONIC)
-  private_class_method :agora
-
   attr_reader :file
 
   def initialize(attachment, tempfile, content_type)
@@ -135,7 +151,11 @@ class Autonomia::Agents::Operate::StoryPeloLink < SimpleDelegator
     @file = Arquivo.new(Blob.new(tempfile, content_type))
   end
 
-  def file_type = @content_type.start_with?('video/') ? 'video' : 'image'
+  def file_type
+    @content_type.start_with?('video/') ? 'video' : 'image'
+  end
 
-  def fechar = @tempfile.close!
+  def fechar
+    @tempfile.close!
+  end
 end
