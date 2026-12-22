@@ -38,7 +38,7 @@ describe('MessagePreview: tag (#2202)', () => {
 // #4011: a menção num story pode chegar sem texto (a Meta fora do ar). A prévia não fica vazia nem mostra o código da chave.
 describe('MessagePreview: story sem texto (#4011)', () => {
   it.each([
-    ['story_mention', 'Menção num story'],
+    ['story_mention', 'Marcação num story'],
     ['ig_story', 'Story do Instagram'],
   ])('%s aparece como "%s"', (tipo, rotulo) => {
     const message = {

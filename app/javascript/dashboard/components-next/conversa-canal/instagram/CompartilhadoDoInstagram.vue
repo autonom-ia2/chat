@@ -1,7 +1,7 @@
 <script setup>
 // Post e story compartilhados no Direct (#2079). O story (menção, story e resposta ao
 // story) vem com o rótulo em cima e a barra de citação ao lado da miniatura de 158 px;
-// sem a mídia, fica o bloco "Este story não abre mais", com o motivo. O post é o cartão de
+// sem a mídia, fica o aviso "Este story não abre mais", com o motivo. O post é o cartão de
 // 300 px, com "Mídia indisponível" quando a mídia não abre (sem a nossa cópia, o link da
 // Meta expira).
 import { computed, ref } from 'vue';
@@ -9,6 +9,7 @@ import { useI18n } from 'vue-i18n';
 import { ATTACHMENT_TYPES } from 'dashboard/components-next/message/constants';
 import { BALOES } from './balaoDoInstagram';
 import {
+  AVISO,
   BARRA_DE_CITACAO,
   ELEVADO,
   INDISPONIVEL,
@@ -89,8 +90,8 @@ const rotuloDoStory = computed(() => {
       </a>
       <div
         v-else
-        class="rounded-[18px] py-2 text-start"
-        :class="INDISPONIVEL"
+        class="flex items-start gap-1.5 text-[13px] leading-4"
+        :class="AVISO"
         data-story-indisponivel
       >
         <span class="i-ph-image-broken size-4 shrink-0" />

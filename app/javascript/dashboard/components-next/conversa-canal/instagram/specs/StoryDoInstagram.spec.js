@@ -74,7 +74,7 @@ describe('Story na conversa do Instagram', () => {
     expect(wrapper.text()).toContain('Marcou você num story');
     expect(indisponivel(wrapper).text()).toContain('Este story não abre mais');
     expect(indisponivel(wrapper).text()).toContain(
-      'No Instagram, o story some depois de 24 horas.'
+      'No Instagram, o story some depois de 24\u00a0horas.'
     );
   });
 

@@ -16,7 +16,7 @@ import {
 } from './useConversaDoInstagram';
 import { BALOES, balaoDoInstagram } from './balaoDoInstagram';
 import { cantosDoBalao, ladoDaMensagem } from './sequenciaDoInstagram';
-import { RECEBIDO, ROTULO, SECUNDARIO } from './visualInstagram';
+import { AVISO, RECEBIDO, ROTULO } from './visualInstagram';
 import TextoDoInstagram from './TextoDoInstagram.vue';
 import MidiaDoInstagram from './MidiaDoInstagram.vue';
 import AlbumDoInstagram from './AlbumDoInstagram.vue';
@@ -196,8 +196,8 @@ const textoCitado = computed(() => {
         />
         <div
           v-else-if="tipo === BALOES.APAGADA"
-          class="rounded-[18px] border border-[#DBDFE4] dark:border-[#363636] px-3 py-2 text-[15px] leading-5 italic"
-          :class="SECUNDARIO"
+          class="text-[15px] leading-5 italic"
+          :class="AVISO"
         >
           {{ texto }}
         </div>
