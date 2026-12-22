@@ -301,8 +301,8 @@ const confirmar = async () => {
     if (pedido !== conversaId.value) return;
     recusa.value = textoDaRecusa(erro?.response?.data?.codigo);
     escolhido.value = '';
-    // A lista se atualiza: quem parou ou saiu da caixa deixa de aparecer.
-    lerRetrato().then(focarLista);
+    // A lista se atualiza: quem parou ou saiu da caixa deixa de aparecer. Quem já escolheu outro fica onde está.
+    lerRetrato().then(() => !escolhido.value && focarLista());
   } finally {
     passando.value = false;
   }
@@ -562,12 +562,13 @@ const confirmar = async () => {
           </p>
         </div>
 
-        <!-- Com muita gente na caixa ou tela baixa, a lista rola; a confirmação, a recusa e os botões ficam à vista. -->
+        <!-- Com muita gente na caixa ou tela baixa, a lista rola; a confirmação, a recusa e os botões ficam à vista. Em tela muito baixa o
+        rodapé não prende: ele cobriria a lista inteira. -->
         <template #footer>
           <div
             ref="rodapeRef"
             data-rodape
-            class="sticky bottom-0 z-10 -mx-6 -mb-6 flex flex-col gap-3 rounded-b-xl border-t border-n-weak bg-n-solid-3 px-6 py-4"
+            class="bottom-0 z-10 [@media(min-height:20rem)]:sticky -mx-6 -mb-6 flex flex-col gap-3 rounded-b-xl border-t border-n-weak bg-n-solid-3 px-6 py-4"
           >
             <p
               v-if="recusa"

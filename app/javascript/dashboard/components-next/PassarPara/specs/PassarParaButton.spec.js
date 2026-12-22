@@ -298,7 +298,7 @@ describe('PassarParaButton', () => {
       'overflow-y-auto'
     );
     expect(rodape.classes()).toEqual(
-      expect.arrayContaining(['sticky', 'bottom-0'])
+      expect.arrayContaining(['[@media(min-height:20rem)]:sticky', 'bottom-0'])
     );
     // Sem escolha não há botão apagado: a instrução está no topo da janela.
     expect(rodape.find('[data-confirmar]').exists()).toBe(false);
@@ -382,6 +382,27 @@ describe('PassarParaButton', () => {
       await bruno.find('input').setValue(true);
       await flushPromises();
       expect(janela.scrollBy).toHaveBeenCalledWith({ top: 46 });
+    });
+
+    it('quem já escolheu outro não perde o lugar quando a releitura chega', async () => {
+      const { wrapper, ana, bruno } = await abrirNaTelaBaixa();
+      let chegou;
+      api.passar.mockRejectedValueOnce(new Error('rede'));
+      api.quemPodeReceber.mockReturnValueOnce(
+        new Promise((_, recusar) => {
+          chegou = recusar;
+        })
+      );
+      await ana.find('input').setValue(true);
+      await wrapper.find('[data-confirmar]').trigger('click');
+      await flushPromises();
+      await bruno.find('input').setValue(true);
+      const foco = vi.spyOn(ana.find('input').element, 'focus');
+
+      chegou(new Error('rede'));
+      await flushPromises();
+
+      expect(foco).not.toHaveBeenCalled();
     });
 
     it('o segundo clique de um clique duplo não escolhe', async () => {
