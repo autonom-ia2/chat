@@ -74,7 +74,7 @@ RSpec.describe Crm::MetaAds::ComentariosIa::Cuidar do
       cuidar
 
       expect(conversa).to have_received(:para_voce!).with(have_attributes(comment_id: 'c-2'), care, 'material_request')
-      expect(registro).to have_received(:gravar!).with(resposta, 'kept_for_owner', conversation: conversation)
+      expect(registro).to have_received(:gravar!).with(have_attributes(comment_id: 'c-2'), 'kept_for_owner', conversation: conversation)
       expect(rede).not_to have_received(:responder)
     end
 
@@ -92,7 +92,7 @@ RSpec.describe Crm::MetaAds::ComentariosIa::Cuidar do
       cuidar
 
       expect(conversa).to have_received(:para_voce!).with(have_attributes(comment_id: 'c-2'), care, 'material_unsure')
-      expect(registro).to have_received(:gravar!).with(resposta, 'ai_unread', conversation: conversation)
+      expect(registro).to have_received(:gravar!).with(have_attributes(comment_id: 'c-2'), 'ai_unread', conversation: conversation)
     end
 
     it 'o privado que não pode sair, porque a rede não libera ou o agente não sabe, também não some', :aggregate_failures do
@@ -106,7 +106,7 @@ RSpec.describe Crm::MetaAds::ComentariosIa::Cuidar do
       cuidar
 
       expect(conversa).to have_received(:para_voce!).with(have_attributes(comment_id: 'c-2'), care, 'material_request').twice
-      expect(registro).to have_received(:gravar!).with(resposta, 'kept_for_owner', conversation: conversation).twice
+      expect(registro).to have_received(:gravar!).with(have_attributes(comment_id: 'c-2'), 'kept_for_owner', conversation: conversation).twice
     end
 
     it 'a segunda leitura não respondeu: o job tenta de novo e, na última, a conversa abre em dúvida', :aggregate_failures do
@@ -125,7 +125,7 @@ RSpec.describe Crm::MetaAds::ComentariosIa::Cuidar do
       cuidar(resposta(from_id: nil))
 
       expect(conversa).not_to have_received(:para_voce!)
-      expect(registro).to have_received(:gravar!).with(resposta(from_id: nil), 'kept_for_owner')
+      expect(registro).to have_received(:gravar!).with(have_attributes(comment_id: 'c-2', from_id: nil), 'kept_for_owner')
     end
   end
 
