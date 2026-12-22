@@ -1051,6 +1051,7 @@ en:
         plano_da_cotacao: 'Trying it free, continuing or stopping billing for the Quote Agent is done only on screen, by whoever manages the account: Quoting › the banner at the top.'
         plano_da_prospeccao: 'Trying it free, continuing or stopping billing for Prospecting is done only on screen, by whoever manages the account: Prospecting in the side menu › the button is on the page itself.'
         instagram_perguntas: 'Showing, changing or removing the ready questions on Direct is done only on screen, because they appear on the company Instagram: Settings › Channels › tap the Instagram channel › Get more chats.'
+        instagram_link: 'Copying the Direct link, downloading the QR code or changing the message people from it get is done only on screen: Settings › Channels › tap the Instagram channel › Get more chats.'
         acesso_da_seguradora: "The insurer login of a ready-made agent is only saved on screen, so the password never goes through this chat: Agents › open the agent › insurer login."
         comissao_do_contratado: 'The commission of a ready-made agent is only changed on screen, by the account admin: Agents › open the agent › commission.'
       admin_only: 'Only an account admin can do this.'

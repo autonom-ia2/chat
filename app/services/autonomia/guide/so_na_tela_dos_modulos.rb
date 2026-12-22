@@ -23,6 +23,8 @@ module Autonomia::Guide::SoNaTelaDosModulos
     # #3719 PR 2: aceitar e parar a cobrança do agente contratado é dinheiro da conta, só na janela da tela.
     ::Autonomia::PlanosDeAgente::Cobranca::SO_NA_TELA_DO_GUIA,
     # #4012: as perguntas prontas do Direct vão ao Instagram do cliente só com o toque dele, na tela do canal.
-    ::Instagram::Portas::Perguntas::SO_NA_TELA_DO_GUIA
+    ::Instagram::Portas::Perguntas::SO_NA_TELA_DO_GUIA,
+    # #4012: a mensagem que sai sozinha para quem chega pelo link é escrita na tela, ao lado de como a pessoa vê.
+    ::Instagram::Portas::Link::SO_NA_TELA_DO_GUIA
   ).freeze
 end

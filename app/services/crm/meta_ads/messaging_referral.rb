@@ -3,8 +3,10 @@
 #
 # A Meta manda o `referral` do anúncio em três lugares (doc da Messenger Platform, webhook events, conferida em
 # 04/11/2026): na primeira mensagem de conversa nova (`message.referral`), num evento só de referral quando a pessoa já
-# tinha conversa (`messaging[].referral`, campo `messaging_referrals`) e no postback do "Começar" (`postback.referral`).
-# Vale só o que é anúncio: `source` = ADS com `ad_id`. Link m.me/ig.me e loja ficam de fora.
+# tinha conversa (`messaging[].referral`; o campo é `messaging_referrals` na Página e `messaging_referral` no Instagram) e no
+# postback do "Começar" (`postback.referral`).
+# Vale só o que é anúncio: `source` = ADS com `ad_id`. Link m.me/ig.me e loja ficam de fora; o ig.me das portas de entrada
+# (#4012) é lido por Instagram::Portas::Chegada.
 #
 # O toque guarda o id do anúncio em `source_id` (como o do WhatsApp), o título e a foto do anúncio (`ads_context_data`)
 # e o id do evento em `referral_id`: esse clique não tem `ctwa_clid`, e o id do evento separa dois cliques no mesmo

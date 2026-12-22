@@ -1552,6 +1552,11 @@ Rails.application.routes.draw do
               post :escrever
               post :ficar
             end
+            # #4012: o link do Direct, com a mensagem de quem chega por ele.
+            resource :instagram_link, only: [:show, :update], module: :inboxes, controller: 'instagram_link' do
+              post :copiado
+              post :trocado
+            end
             # Modelos do WhatsApp oficial (#1330): API do fork, controller e policy próprios.
             resources :whatsapp_templates, only: [:index, :create, :update, :destroy], module: :inboxes do
               member do

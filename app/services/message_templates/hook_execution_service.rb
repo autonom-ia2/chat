@@ -18,8 +18,12 @@ class MessageTemplates::HookExecutionService
   def trigger_templates
     return if group_conversation?
 
-    ::MessageTemplates::Template::OutOfOffice.new(conversation: conversation).perform if should_send_out_of_office_message?
-    ::MessageTemplates::Template::Greeting.new(conversation: conversation).perform if should_send_greeting?
+    # Fork (#4012): a boas-vindas de quem chega por uma porta de entrada do Instagram sai no lugar da saudação. O fora do
+    # horário é decidido antes dela, que também é uma mensagem automática e o calaria.
+    out_of_office = should_send_out_of_office_message?
+    welcomed = ::Instagram::Portas::BoasVindas.da_mensagem!(message)
+    ::MessageTemplates::Template::OutOfOffice.new(conversation: conversation).perform if out_of_office
+    ::MessageTemplates::Template::Greeting.new(conversation: conversation).perform if !welcomed && should_send_greeting?
     ::MessageTemplates::Template::EmailCollect.new(conversation: conversation).perform if inbox.enable_email_collect && should_send_email_collect?
   end
 

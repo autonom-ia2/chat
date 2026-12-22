@@ -1,7 +1,7 @@
 <script setup>
 // #4012 — "Como a pessoa vê": o Direct no celular de quem nunca conversou com o canal. As perguntas ficam embaixo; tocar numa
 // mostra o que acontece depois. Só desenho: nada aqui envia.
-import { ref, watch } from 'vue';
+import { computed, ref, watch } from 'vue';
 import Avatar from 'dashboard/components-next/avatar/Avatar.vue';
 
 const props = defineProps({
@@ -13,14 +13,24 @@ const props = defineProps({
   vai: { type: Boolean, default: false },
   // Ainda não sabemos quais são.
   espera: { type: Boolean, default: false },
+  // A boas-vindas de quem chega pelo link: a prévia mostra a conversa já começada, com ela antes de quem responde.
+  mensagem: { type: String, default: null },
 });
 
 const LARGURAS = ['w-3/5', 'w-1/2', 'w-7/12'];
-const tocada = ref('');
+const escolhida = ref('');
+const peloLink = computed(() => props.mensagem !== null);
+const tocada = computed(() =>
+  peloLink.value ? props.perguntas[0] || '' : escolhida.value
+);
+const titulo = computed(() => {
+  if (peloLink.value) return 'PELO_LINK';
+  return props.vai ? 'VAI' : 'TITULO';
+});
 watch(
   () => [props.perguntas, props.espera],
   () => {
-    tocada.value = '';
+    escolhida.value = '';
   }
 );
 </script>
@@ -28,11 +38,7 @@ watch(
 <template>
   <div class="flex flex-col gap-3" data-previa-do-direto>
     <p class="m-0 text-sm font-semibold text-n-slate-11">
-      {{
-        vai
-          ? $t('INSTAGRAM_PORTAS.PREVIA.VAI')
-          : $t('INSTAGRAM_PORTAS.PREVIA.TITULO')
-      }}
+      {{ $t(`INSTAGRAM_PORTAS.PREVIA.${titulo}`) }}
     </p>
     <div
       class="flex flex-col overflow-hidden shadow-lg min-h-[22rem] lg:min-h-[30rem] rounded-[2rem] bg-n-solid-1 ring-1 ring-n-strong"
@@ -60,12 +66,20 @@ watch(
             :class="largura"
           />
         </template>
-        <template v-else-if="tocada">
+        <template v-else-if="tocada || peloLink">
           <p
+            v-if="tocada"
             class="self-end m-0 px-3.5 py-2 text-sm text-white rounded-2xl rounded-ee-md max-w-[92%] bg-n-violet-9 [overflow-wrap:anywhere]"
             data-tocada
           >
             {{ tocada }}
+          </p>
+          <p
+            v-if="mensagem"
+            class="self-start m-0 px-3.5 py-2 text-sm whitespace-pre-line rounded-2xl rounded-es-md max-w-[92%] bg-n-alpha-2 text-n-slate-12 [overflow-wrap:anywhere]"
+            data-boas-vindas
+          >
+            {{ mensagem }}
           </p>
           <p
             v-if="agente"
@@ -84,7 +98,7 @@ watch(
             type="button"
             data-tocar
             class="self-end min-h-11 px-3.5 py-2.5 text-sm font-medium transition text-start rounded-2xl max-w-[92%] text-n-slate-12 ring-1 ring-inset ring-n-slate-7 hover:bg-n-alpha-2 [overflow-wrap:anywhere] focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-n-blue-11"
-            @click="tocada = pergunta"
+            @click="escolhida = pergunta"
           >
             {{ pergunta }}
           </button>
@@ -98,17 +112,17 @@ watch(
       </p>
     </div>
     <button
-      v-if="tocada"
+      v-if="escolhida && !peloLink"
       type="button"
       data-ver-de-novo
       class="inline-flex items-center self-start gap-1.5 px-2 -mx-2 text-sm font-semibold rounded-lg min-h-11 text-n-blue-11 hover:text-n-blue-12 focus-visible:outline focus-visible:outline-2 focus-visible:outline-n-blue-11"
-      @click="tocada = ''"
+      @click="escolhida = ''"
     >
       <span class="i-lucide-undo-2 size-4" aria-hidden="true" />
       {{ $t('INSTAGRAM_PORTAS.PREVIA.DE_NOVO') }}
     </button>
     <p
-      v-else-if="!espera && perguntas.length"
+      v-else-if="!espera && !peloLink && perguntas.length"
       class="m-0 text-sm text-n-slate-11"
     >
       {{ $t('INSTAGRAM_PORTAS.PREVIA.DICA') }}

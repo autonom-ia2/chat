@@ -1,0 +1,80 @@
+<script setup>
+// #4012 — o @ do Instagram mudou e o link também: o antigo, o novo e o que fazer. Só some com "Já troquei".
+import { ref } from 'vue';
+import { useI18n } from 'vue-i18n';
+import { useAlert } from 'dashboard/composables';
+import AvisoDaJornada from '../../canais/conectar/AvisoDaJornada.vue';
+import BotaoDaJornada from '../../canais/conectar/BotaoDaJornada.vue';
+import BaixarQrCode from './BaixarQrCode.vue';
+
+const props = defineProps({
+  link: { type: Object, required: true },
+  arroba: { type: String, default: '' },
+  copiado: { type: Boolean, default: false },
+  // () => se deu.
+  trocou: { type: Function, required: true },
+});
+const emit = defineEmits(['copiar', 'baixou']);
+
+const { t } = useI18n();
+const esperando = ref(false);
+const jaTroquei = async () => {
+  esperando.value = true;
+  const deu = await props.trocou();
+  esperando.value = false;
+  if (!deu) useAlert(t('INSTAGRAM_PORTAS.PERGUNTAS.NAO_SALVOU.TITULO'));
+};
+</script>
+
+<template>
+  <AvisoDaJornada
+    icone="i-lucide-at-sign"
+    data-arroba-mudou
+    :titulo="$t('INSTAGRAM_PORTAS.LINK.MUDOU.TITULO')"
+    :texto="$t('INSTAGRAM_PORTAS.LINK.MUDOU.TEXTO')"
+  >
+    <dl
+      class="grid gap-x-3 gap-y-1 m-0 text-base grid-cols-[auto_minmax(0,1fr)] text-n-slate-12"
+    >
+      <dt class="font-normal text-n-slate-11">
+        {{ $t('INSTAGRAM_PORTAS.LINK.MUDOU.ANTIGO') }}
+      </dt>
+      <dd class="m-0 [overflow-wrap:anywhere]" data-antigo>
+        <s>{{ link.antigo }}</s>
+      </dd>
+      <dt class="font-normal text-n-slate-11">
+        {{ $t('INSTAGRAM_PORTAS.LINK.MUDOU.NOVO') }}
+      </dt>
+      <dd class="m-0 font-semibold [overflow-wrap:anywhere]" data-novo>
+        {{ link.endereco }}
+      </dd>
+    </dl>
+    <template #acoes>
+      <BotaoDaJornada
+        :icone="copiado ? 'i-lucide-check' : 'i-lucide-copy'"
+        :rotulo="
+          copiado
+            ? $t('INSTAGRAM_PORTAS.LINK.COPIADO')
+            : $t('INSTAGRAM_PORTAS.LINK.MUDOU.COPIAR')
+        "
+        data-copiar-novo
+        @click="emit('copiar')"
+      />
+      <BotaoDaJornada
+        secundario
+        icone="i-lucide-check"
+        :rotulo="$t('INSTAGRAM_PORTAS.LINK.MUDOU.TROQUEI')"
+        :carregando="esperando"
+        data-ja-troquei
+        @click="jaTroquei"
+      />
+      <BaixarQrCode
+        class="!items-start sm:ms-2"
+        sem-desenho
+        :url="link.url"
+        :nome="arroba"
+        @baixou="emit('baixou')"
+      />
+    </template>
+  </AvisoDaJornada>
+</template>

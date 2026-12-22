@@ -106,6 +106,43 @@
       },
       "SO_VER_FORA": "These questions do not show on Instagram yet. {quem} can turn them on."
     },
+    "LINK": {
+      "TITULO": "Your Direct link",
+      "APOIO": "On a phone, it opens a chat with you. Paste it in your bio, story or WhatsApp, and use the QR code on posters or packaging.",
+      "COPIAR": "Copy",
+      "COPIAR_NOME": "Copy Direct link",
+      "COPIADO": "Copied",
+      "NAO_COPIOU": "We could not copy it for you. Select the link above and copy it.",
+      "QR": "Download QR code",
+      "QR_NOME": "QR code for your Direct link",
+      "TESTE": "Want to test it? Open the link on a phone, with an Instagram account that never messaged you.",
+      "RECEBE": "People from this link get:",
+      "QUANDO": "It goes out when the person writes or taps a question. Then {agente} carries on.",
+      "QUANDO_EQUIPE": "It goes out when the person writes or taps a question. Then your team carries on.",
+      "MUDAR": "Change",
+      "MUDAR_NOME": "Change the welcome message",
+      "CAMPO": "Welcome message",
+      "VAZIA": "Write a message.",
+      "SALVAR": "Save message",
+      "FALTA": "One tap left to reach everyone",
+      "FALTA_TEXTO": "For now, only people who already messaged you get it. Show the questions on Instagram, above, and new people get it too.",
+      "CHEGADAS": "Nobody has chatted through this link yet. Your Instagram bio is a good start. | 1 person has chatted with you through this link so far. | {n} people have chatted with you through this link so far.",
+      "NAO_ABRIU": "We could not show your link right now",
+      "NAO_ABRIU_TEXTO": "If you already pasted the link somewhere, it still works. It may be the internet. Tap Try again.",
+      "SO_VER": "You can use the link and the QR code freely. To change something, talk to {quem}.",
+      "MUDOU": {
+        "TITULO": "Your {'@'} changed, and so did the link",
+        "TEXTO": "The old link may stop working. Replace it where you pasted it and download the QR code again.",
+        "ANTIGO": "Old",
+        "NOVO": "New",
+        "COPIAR": "Copy new link",
+        "TROQUEI": "I replaced it"
+      },
+      "SAIR": {
+        "TITULO": "You changed the message and didn't save.",
+        "APOIO": "If you leave without saving, your changes are lost."
+      }
+    },
     "LOGIN": {
       "TITULO": "Instagram asked you to log in again",
       "TEXTO": "Meanwhile the link opens the chat, but messages do not arrive here. Log in again to start receiving them.",
@@ -121,7 +158,8 @@
       "ESCREVENDO": "{agente} is typing…",
       "EQUIPE": "The chat arrives for your team.",
       "CAMPO": "Message…",
-      "DE_NOVO": "See again"
+      "DE_NOVO": "See again",
+      "PELO_LINK": "What people from the link see"
     }
   }
 }

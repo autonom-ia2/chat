@@ -106,6 +106,43 @@
       },
       "SO_VER_FORA": "Estas perguntas ainda não aparecem no Instagram. Quem pode mostrar é {quem}."
     },
+    "LINK": {
+      "TITULO": "Seu link do Direct",
+      "APOIO": "No celular, ele abre a conversa com você. Cole na bio, no story ou no WhatsApp, e use o QR Code em cartaz ou embalagem.",
+      "COPIAR": "Copiar",
+      "COPIAR_NOME": "Copiar link do Direct",
+      "COPIADO": "Copiado",
+      "NAO_COPIOU": "Não deu para copiar sozinho. Selecione o link acima e copie.",
+      "QR": "Baixar QR Code",
+      "QR_NOME": "QR Code do seu link do Direct",
+      "TESTE": "Quer testar? Abra o link num celular, com uma conta do Instagram que nunca falou com você.",
+      "RECEBE": "Quem chega por este link recebe:",
+      "QUANDO": "Vai quando a pessoa escreve ou toca numa pergunta. Depois, {agente} continua a conversa.",
+      "QUANDO_EQUIPE": "Vai quando a pessoa escreve ou toca numa pergunta. Depois, a sua equipe continua a conversa.",
+      "MUDAR": "Mudar",
+      "MUDAR_NOME": "Mudar a mensagem de boas-vindas",
+      "CAMPO": "Mensagem de boas-vindas",
+      "VAZIA": "Escreva uma mensagem.",
+      "SALVAR": "Salvar mensagem",
+      "FALTA": "Falta um toque para todos receberem",
+      "FALTA_TEXTO": "Por enquanto, só recebe quem já falou com você. Mostre as perguntas no Instagram, aqui em cima, e quem é novo recebe também.",
+      "CHEGADAS": "Ninguém conversou por este link ainda. A bio do Instagram é um bom começo. | 1 pessoa já conversou com você por este link. | {n} pessoas já conversaram com você por este link.",
+      "NAO_ABRIU": "Não deu para mostrar o seu link agora",
+      "NAO_ABRIU_TEXTO": "Se você já colou o link em algum lugar, ele continua funcionando. Pode ser a internet. Toque em Tentar de novo.",
+      "SO_VER": "O link e o QR Code você pode usar à vontade. Para mudar algo, fale com {quem}.",
+      "MUDOU": {
+        "TITULO": "Seu {'@'} mudou, e o link também",
+        "TEXTO": "O link antigo pode parar de abrir. Troque onde você colou e baixe o QR Code de novo.",
+        "ANTIGO": "Antigo",
+        "NOVO": "Novo",
+        "COPIAR": "Copiar link novo",
+        "TROQUEI": "Já troquei"
+      },
+      "SAIR": {
+        "TITULO": "Você mudou a mensagem e não salvou.",
+        "APOIO": "Se sair sem salvar, o que você mudou se perde."
+      }
+    },
     "LOGIN": {
       "TITULO": "O Instagram pediu para você entrar de novo",
       "TEXTO": "Enquanto isso, o link abre a conversa, mas as mensagens não chegam aqui. Entre de novo para voltar a receber.",
@@ -121,7 +158,8 @@
       "ESCREVENDO": "{agente} está escrevendo…",
       "EQUIPE": "A conversa chega para a sua equipe.",
       "CAMPO": "Mensagem…",
-      "DE_NOVO": "Ver de novo"
+      "DE_NOVO": "Ver de novo",
+      "PELO_LINK": "Como vê quem chega pelo link"
     }
   }
 }

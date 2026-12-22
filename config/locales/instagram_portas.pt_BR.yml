@@ -4,3 +4,6 @@ pt_BR:
       - 'Quanto custa?'
       - 'Qual o horário de atendimento?'
       - 'Quero falar com alguém'
+    boas_vindas:
+      agente: 'Oi! Que bom que você veio pelo nosso link 😊 Já vou te ajudar.'
+      equipe: 'Oi! Que bom que você veio pelo nosso link 😊 Alguém da equipe já te responde.'

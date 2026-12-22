@@ -2150,6 +2150,11 @@ export default {
               :quem-muda="quemMuda"
               :pedido="pedidoAoAdmin"
               :sem-quem="topoDizQuemResolve || pecasNaParte > 0"
+              :texto="
+                parteAtual === 'trazer-conversas' && quemMuda
+                  ? $t('INSTAGRAM_PORTAS.LINK.SO_VER', { quem: quemMuda })
+                  : ''
+              "
             />
           </header>
           <DepoisDe24Horas

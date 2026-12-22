@@ -1,0 +1,81 @@
+# Quem chega por uma porta de entrada do Direct (#4012): o link (e o QR Code) da caixa, reconhecido pelo código no `ref`.
+#
+# A Meta entrega o código em três lugares: num evento solto, quando quem já tinha conversa abre o link; e dentro da primeira
+# mensagem ou do toque numa pergunta, quando a conversa é nova. O evento solto fica guardado por um dia: a próxima mensagem da
+# pessoa ganha a marca da porta (MARCA), e é por ela que a boas-vindas sai (BoasVindas) e a chegada é contada.
+#
+# O link nunca vira toque de campanha: o anúncio é lido à parte, por Crm::MetaAds::MessagingReferral.
+module Instagram::Portas::Chegada
+  # No `additional_attributes` da mensagem da pessoa e no da boas-vindas: o id da Instagram::Porta.
+  MARCA = 'instagram_porta_id'.freeze
+  CLIQUE_VALE = 1.day
+
+  module_function
+
+  # Do evento solto. Um erro aqui não pode parar os outros eventos do lote.
+  def do_evento(messaging)
+    porta = porta_do_codigo(codigo(messaging))
+    return if porta.nil? || porta.inbox.channel.instagram_id != messaging.dig(:recipient, :id).to_s
+
+    Instagram::Portas::AbriuOLinkJob.perform_later(porta.id, messaging.dig(:sender, :id).to_s)
+  rescue StandardError => e
+    ChatwootExceptionTracker.new(e).capture_exception
+  end
+
+  # Quem abriu o link com a conversa ainda aberta recebe já. Conversa encerrada ou pessoa que a caixa não conhece: vale na
+  # próxima mensagem, que é onde a conversa continua.
+  def abriu!(porta, pessoa)
+    guardar_clique(porta.inbox_id, pessoa)
+    conversation = conversa_aberta(porta.inbox, pessoa)
+    return if conversation.nil?
+
+    # A Meta reabre a janela de resposta de quem abre o link.
+    Crm::MetaAds::ComentariosIa::JanelaDoToque.anotar!(conversation)
+    Instagram::Portas::BoasVindas.new(porta, conversation).mandar!
+  end
+
+  # Os atributos com que a mensagem recebida nasce: a marca da porta, ou nada. Um erro aqui não pode perder a mensagem.
+  def marca_da_mensagem(inbox, messaging)
+    return {} unless inbox.instagram_direct? && Instagram::Portas::Perguntas.ligada?(inbox.account)
+
+    porta = Instagram::Porta.find_by(inbox_id: inbox.id, tipo: Instagram::Portas::Link::TIPO)
+    return {} if porta.nil?
+
+    clicou = clique_guardado?(inbox.id, messaging.dig(:sender, :id))
+    clicou || codigo(messaging) == porta.codigo ? { MARCA => porta.id } : {}
+  rescue StandardError => e
+    ChatwootExceptionTracker.new(e, account: inbox.account).capture_exception
+    {}
+  end
+
+  # O nosso código, venha de onde vier; nil quando não há.
+  def codigo(messaging)
+    [messaging[:referral], messaging.dig(:message, :referral), messaging.dig(:postback, :referral)]
+      .filter_map { |referral| referral[:ref] if referral.is_a?(Hash) }
+      .find { |ref| ref.to_s.start_with?(Instagram::Porta::PREFIXO_DO_CODIGO) }
+  end
+
+  def porta_do_codigo(codigo)
+    porta = codigo && Instagram::Porta.find_by(codigo: codigo.to_s)
+    porta if porta && Instagram::Portas::Perguntas.ligada?(porta.account)
+  end
+
+  def conversa_aberta(inbox, pessoa)
+    contact_inbox = inbox.contact_inboxes.find_by(source_id: pessoa)
+    conversation = contact_inbox && inbox.conversations.where(contact_inbox: contact_inbox).order(created_at: :desc).first
+    conversation if Crm::MetaAds::MessagingReferral.continues?(inbox, conversation)
+  end
+
+  def guardar_clique(inbox_id, pessoa)
+    Redis::Alfred.setex(chave(inbox_id, pessoa), 1, CLIQUE_VALE)
+  end
+
+  # Lê e apaga de uma vez: um clique vale uma mensagem. Sem Redis, a mensagem segue sem a marca.
+  def clique_guardado?(inbox_id, pessoa)
+    pessoa.present? && Redis::Alfred.delete(chave(inbox_id, pessoa)).to_i.positive?
+  end
+
+  def chave(inbox_id, pessoa)
+    "instagram_portas:abriu:#{inbox_id}:#{pessoa}"
+  end
+end

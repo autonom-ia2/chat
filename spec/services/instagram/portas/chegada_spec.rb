@@ -1,0 +1,78 @@
+require 'rails_helper'
+
+# Quem abre o link do Direct (#4012): o código chega em três lugares, e só o nosso conta.
+RSpec.describe Instagram::Portas::Chegada do
+  let(:account) { create(:account) }
+  let(:inbox) { create(:channel_instagram, account: account).inbox }
+  let(:porta) { create(:instagram_porta, :link, account: account, inbox: inbox) }
+  let(:conversation) { create(:conversation, account: account, inbox: inbox) }
+  let(:pessoa) { conversation.contact_inbox.source_id }
+  let(:job) { Instagram::Portas::AbriuOLinkJob }
+  let(:marca) { { described_class::MARCA => porta.id } }
+
+  before { account.enable_features!('instagram_portas_de_entrada') }
+
+  def evento(ref: porta.codigo, para: inbox.channel.instagram_id, **campos)
+    { sender: { id: pessoa }, recipient: { id: para }, referral: { ref: ref, source: 'IGME-SOURCE-LINK', type: 'OPEN_THREAD' } }
+      .merge(campos).with_indifferent_access
+  end
+
+  def boas_vindas
+    conversation.messages.template
+  end
+
+  describe '.do_evento' do
+    it 'reconhece o nosso código e deixa o resto para um job' do
+      expect { described_class.do_evento(evento) }.to have_enqueued_job(job).with(porta.id, pessoa).once
+    end
+
+    it 'código de outra ferramenta, anúncio, outro Instagram ou flag desligada: nada', :aggregate_failures do
+      [evento(ref: 'promo'), evento(ref: 'c2y-nao-existe'), evento(ref: nil), evento(para: 'outro-instagram'),
+       evento(referral: { source: 'ADS', ad_id: '120200000000000001' })].each do |messaging|
+        expect { described_class.do_evento(messaging) }.not_to have_enqueued_job(job)
+      end
+
+      account.disable_features!('instagram_portas_de_entrada')
+      expect { described_class.do_evento(evento) }.not_to have_enqueued_job(job)
+    end
+  end
+
+  describe '.abriu!' do
+    it 'com a conversa aberta, a boas-vindas sai já e a janela de resposta conta do clique', :aggregate_failures do
+      described_class.abriu!(porta, pessoa)
+
+      expect(boas_vindas.sole).to have_attributes(content: porta.mensagem, additional_attributes: include(marca))
+      expect(conversation.reload.additional_attributes).to include(Crm::MetaAds::ComentariosIa::JanelaDoToque::CHAVE)
+    end
+
+    it 'com a conversa encerrada, ou quem a caixa não conhece, espera a próxima mensagem', :aggregate_failures do
+      conversation.update!(status: :resolved)
+      described_class.abriu!(porta, pessoa)
+      described_class.abriu!(porta, 'pessoa-nova')
+
+      expect(boas_vindas).to be_empty
+      expect(described_class.marca_da_mensagem(inbox, evento.except(:referral))).to eq(marca)
+      # Um clique vale uma mensagem.
+      expect(described_class.marca_da_mensagem(inbox, evento.except(:referral))).to eq({})
+      expect(described_class.marca_da_mensagem(inbox, evento(sender: { id: 'pessoa-nova' }).except(:referral))).to eq(marca)
+    end
+  end
+
+  describe '.marca_da_mensagem' do
+    it 'acha o código na mensagem e no toque numa pergunta', :aggregate_failures do
+      [{ message: { mid: 'm1', referral: { ref: porta.codigo } } }, { postback: { mid: 'm2', referral: { ref: porta.codigo } } }].each do |campos|
+        expect(described_class.marca_da_mensagem(inbox, evento(**campos).except(:referral))).to eq(marca)
+      end
+    end
+
+    it 'sem código, com o de outra caixa ou com a flag desligada, a mensagem nasce sem marca', :aggregate_failures do
+      outra = create(:instagram_porta, :link, account: account)
+      sem_codigo = evento(message: { mid: 'm1', text: 'Oi' }).except(:referral)
+
+      expect(described_class.marca_da_mensagem(inbox, sem_codigo)).to eq({})
+      expect(described_class.marca_da_mensagem(inbox, evento(message: { referral: { ref: outra.codigo } }).except(:referral))).to eq({})
+      account.disable_features!('instagram_portas_de_entrada')
+      expect(described_class.marca_da_mensagem(inbox, evento)).to eq({})
+    end
+  end
+end

@@ -576,6 +576,37 @@ describe Webhooks::InstagramEventsJob do
         expect(instagram_inbox.conversations.sole.additional_attributes).not_to include('referral')
       end
 
+      # #4012: o link do Direct. O que cada porta faz está em spec/services/instagram/portas.
+      context 'with our Direct link' do
+        let(:porta) { create(:instagram_porta, :link, account: account, inbox: instagram_inbox) }
+        let(:referral) { { ref: porta.codigo, source: 'IGME-SOURCE-LINK', type: 'OPEN_THREAD' } }
+
+        before { account.enable_features!('instagram_portas_de_entrada') }
+
+        it 'marks the first message or tap and welcomes the person, with no campaign attached', :aggregate_failures do
+          { instagram_message_create_event: :message, instagram_postback_event: :postback }.each do |factory, field|
+            event = build(factory).with_indifferent_access
+            event[:entry][0][:messaging][0][field][:referral] = referral
+            instagram_webhook.perform_now(event[:entry])
+
+            conversation = instagram_inbox.conversations.order(:id).last
+            expect(conversation.messages.incoming.sole.additional_attributes).to include('instagram_porta_id' => porta.id)
+            expect(conversation.messages.template.sole.content).to eq(porta.mensagem)
+            expect(conversation.additional_attributes).not_to include('referral', 'campaign_touches')
+          end
+        end
+
+        it 'hands the click of someone who already had a chat to its job, and creates no message', :aggregate_failures do
+          entry = [{ id: 'chatwoot-app-user-id-1', time: 1_700_000_000,
+                     messaging: [{ sender: { id: 'Sender-id-1' }, recipient: { id: 'chatwoot-app-user-id-1' }, timestamp: 1_700_000_000_000,
+                                   referral: referral }] }.with_indifferent_access]
+
+          expect { instagram_webhook.perform_now(entry) }
+            .to have_enqueued_job(Instagram::Portas::AbriuOLinkJob).with(porta.id, 'Sender-id-1').once
+          expect(instagram_inbox.messages.count).to eq 0
+        end
+      end
+
       # #3306: o botão do privado de um comentário. O que o toque faz está no toque_spec.
       it 'hands the tap on our own private reply button to its job, without creating an incoming message' do
         account.enable_features!('meta_ads_comentarios_ia')

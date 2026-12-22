@@ -12,6 +12,8 @@ defineProps({
   // #3776: o cartão do problema, no topo, já diz a quem pedir. #3850: e traz o "Escrever para" logo abaixo; aqui fica
   // só a frase, e o nome aparece uma vez só.
   semQuem: { type: Boolean, default: false },
+  // #4012: a parte em que quem só vê também usa alguma coisa diz qual, no lugar do texto de sempre.
+  texto: { type: String, default: '' },
 });
 </script>
 
@@ -33,11 +35,12 @@ defineProps({
         <template v-if="!semQuem">
           {{
             ` ${
-              quemMuda
+              texto ||
+              (quemMuda
                 ? $t('CANAIS_DE_ATENDIMENTO.CANAL.SO_VER.QUEM', {
                     nomes: quemMuda,
                   })
-                : $t('CANAIS_DE_ATENDIMENTO.CANAL.SO_VER.QUEM_SEM_NOME')
+                : $t('CANAIS_DE_ATENDIMENTO.CANAL.SO_VER.QUEM_SEM_NOME'))
             }`
           }}
         </template>

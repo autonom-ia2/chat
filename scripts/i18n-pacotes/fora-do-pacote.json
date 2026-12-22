@@ -78,6 +78,7 @@
     "CANAIS_DE_ATENDIMENTO.CONECTAR.OFICIAL.ANTES.COMUM.RESPOSTA": "Apagar a conta do WhatsApp perde as conversas, regra da Meta ao conectar o WhatsApp oficial (#3651); não é resultado de venda.",
     "CANAIS_DE_ATENDIMENTO.CONECTAR.OFICIAL.NAO_CONFIRMOU.APOIO": "\"Você não perdeu nada\" depois de o Facebook não confirmar a conexão (#3651): nada ficou pela metade; não é resultado de venda.",
     "CANAL_24H.AVISO.MESMO_NUMERO_NENHUM_COM_CONVERSA": "Apagar o canal que sobrou no mesmo número não perde conversa (#3886); não é resultado de venda.",
+    "INSTAGRAM_PORTAS.LINK.SAIR.APOIO": "Sair sem salvar perde o que foi digitado na mensagem do link do Direct (#4012); não é resultado de venda.",
     "INSTAGRAM_PORTAS.PERGUNTAS.SAIR.APOIO": "Sair sem salvar perde o que foi digitado nas perguntas prontas do Instagram (#4012); não é resultado de venda."
   },
   "servidor": {

@@ -181,6 +181,8 @@ class Messages::Instagram::BaseMessageBuilder < Messages::Messenger::MessageBuil
     }
 
     params[:content_attributes][:external_echo] = true if @outgoing_echo
+    # #4012: a mensagem de quem chegou por uma porta de entrada já nasce com a marca, que decide a boas-vindas.
+    params[:additional_attributes] = Instagram::Portas::Chegada.marca_da_mensagem(@inbox, @messaging) unless @outgoing_echo
     params[:content_attributes][:is_unsupported] = true if message_is_unsupported?
     params
   end

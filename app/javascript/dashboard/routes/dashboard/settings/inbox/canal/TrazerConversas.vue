@@ -1,29 +1,79 @@
 <script setup>
-// #4012 — a parte "Trazer conversas" do canal do Instagram: o que faz mais gente chamar no Direct. Por enquanto, as perguntas
-// prontas; o link com QR Code entra no PR seguinte. Ao lado, como a pessoa vê; no celular, essa prévia abre com um toque.
-import { computed, ref } from 'vue';
+// #4012 — a parte "Trazer conversas" do canal do Instagram: o que faz mais gente chamar no Direct, as perguntas prontas e o
+// link com QR Code. Ao lado, como a pessoa vê; no celular, essa prévia abre com um toque.
+import { computed, ref, watch } from 'vue';
 import { onBeforeRouteLeave, onBeforeRouteUpdate } from 'vue-router';
 import Dialog from 'dashboard/components-next/dialog/Dialog.vue';
 import { usePermissionGranted } from 'dashboard/composables/useCanManage';
 import BotaoDaJornada from '../canais/conectar/BotaoDaJornada.vue';
+import ArrobaMudou from './trazer/ArrobaMudou.vue';
+import LinkDoDireto from './trazer/LinkDoDireto.vue';
 import PerguntasProntas from './trazer/PerguntasProntas.vue';
 import PreviaDoDireto from './trazer/PreviaDoDireto.vue';
+import { useLinkDoDireto } from './trazer/useLinkDoDireto';
 import { useQuemMudaOCanal } from './partes/depois24/soPodeVerOCanal';
 
-defineProps({ inbox: { type: Object, required: true } });
+const props = defineProps({ inbox: { type: Object, required: true } });
 
 const podeMudar = usePermissionGranted('inbox_manage');
 const quemMuda = useQuemMudaOCanal();
-const previa = ref(null);
+const previaDasPerguntas = ref(null);
+const paraOLink = ref(null);
+
+const caiu = computed(() => Boolean(props.inbox.reauthorization_required));
+const {
+  link,
+  naoAbriu,
+  abrindo,
+  copiado,
+  naoCopiou,
+  abrir,
+  copiar,
+  levou,
+  salvarMensagem,
+  trocou,
+} = useLinkDoDireto({ caixaId: () => props.inbox.id });
+// Entraram de novo: o Instagram volta a dizer qual é o @.
+watch(caiu, abrir);
+const arroba = computed(() => link.value?.endereco?.split('/').at(-1) || '');
+const mudouOArroba = computed(() =>
+  Boolean(link.value?.antigo && podeMudar.value && !caiu.value)
+);
+
+// Mudando a mensagem do link, a prévia mostra quem chega por ele.
+const rascunho = ref(null);
+const previa = computed(() => {
+  if (rascunho.value === null) return previaDasPerguntas.value;
+  return {
+    perguntas: previaDasPerguntas.value?.perguntas || [],
+    agente: link.value?.agente || '',
+    mensagem: rascunho.value,
+  };
+});
 const noCelular = computed(() => previa.value && !previa.value.espera);
 
-// Sair com as perguntas mudadas e sem salvar: pergunta antes, para nada se perder.
+// Sair com algo mudado e sem salvar: pergunta antes, para nada se perder.
 const cartao = ref(null);
+const cartaoDoLink = ref(null);
+const pendencias = () =>
+  [
+    cartao.value?.pendente && {
+      textos: 'PERGUNTAS.SAIR',
+      salvar: () => cartao.value.salvarPendente(),
+    },
+    cartaoDoLink.value?.pendente() && {
+      textos: 'LINK.SAIR',
+      salvar: () => cartaoDoLink.value.salvarPendente(),
+    },
+  ].filter(Boolean);
+const textosDeSair = ref('PERGUNTAS.SAIR');
 const avisoDeSair = ref(null);
 const salvandoAoSair = ref(false);
 let decidir = null;
 const antesDeSair = (para, de) => {
-  if (para.fullPath === de.fullPath || !cartao.value?.pendente) return true;
+  const [primeira] = pendencias();
+  if (para.fullPath === de.fullPath || !primeira) return true;
+  textosDeSair.value = primeira.textos;
   decidir?.(false);
   avisoDeSair.value?.open();
   return new Promise(resolve => {
@@ -42,7 +92,8 @@ const responder = sair => {
 const salvarESair = async () => {
   const aviso = decidir;
   salvandoAoSair.value = true;
-  const salvou = await cartao.value.salvarPendente();
+  const resultados = await Promise.all(pendencias().map(p => p.salvar()));
+  const salvou = resultados.every(Boolean);
   salvandoAoSair.value = false;
   if (decidir === aviso) responder(salvou);
 };
@@ -58,10 +109,21 @@ const aoFecharOAviso = () => {
     :class="{ 'lg:grid-cols-[minmax(0,1fr)_20rem]': previa }"
     data-trazer-conversas
   >
+    <ArrobaMudou
+      v-if="mudouOArroba"
+      class="lg:col-span-full"
+      :link="link"
+      :arroba="arroba"
+      :copiado="copiado"
+      :trocou="trocou"
+      @copiar="copiar"
+      @baixou="levou"
+    />
     <div class="flex flex-col min-w-0 gap-4 lg:gap-6">
       <PerguntasProntas
         ref="cartao"
-        v-model:previa="previa"
+        v-model:previa="previaDasPerguntas"
+        v-model:para-o-link="paraOLink"
         :inbox="inbox"
         :pode-mudar="podeMudar"
         :quem-muda="quemMuda"
@@ -83,6 +145,23 @@ const aoFecharOAviso = () => {
         </summary>
         <PreviaDoDireto class="px-5 pt-1 pb-5" :caixa="inbox" v-bind="previa" />
       </details>
+      <LinkDoDireto
+        ref="cartaoDoLink"
+        v-model:rascunho="rascunho"
+        :link="link"
+        :arroba="arroba"
+        :nao-abriu="naoAbriu"
+        :abrindo="abrindo"
+        :copiado="copiado"
+        :nao-copiou="naoCopiou"
+        :pode-mudar="podeMudar && !caiu"
+        :da-vez="Boolean(paraOLink?.daVez && !mudouOArroba)"
+        :recado="paraOLink?.recado || ''"
+        :salvar="salvarMensagem"
+        @copiar="copiar"
+        @baixou="levou"
+        @abrir="abrir"
+      />
     </div>
     <aside
       v-if="previa"
@@ -96,8 +175,8 @@ const aoFecharOAviso = () => {
       type="alert"
       width="md"
       mobile-margin
-      :title="$t('INSTAGRAM_PORTAS.PERGUNTAS.SAIR.TITULO')"
-      :description="$t('INSTAGRAM_PORTAS.PERGUNTAS.SAIR.APOIO')"
+      :title="$t(`INSTAGRAM_PORTAS.${textosDeSair}.TITULO`)"
+      :description="$t(`INSTAGRAM_PORTAS.${textosDeSair}.APOIO`)"
       @close="aoFecharOAviso"
     >
       <template #footer>

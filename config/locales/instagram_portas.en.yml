@@ -4,3 +4,6 @@ en:
       - 'How much does it cost?'
       - 'What are your opening hours?'
       - 'I want to talk to someone'
+    boas_vindas:
+      agente: 'Hi! Great that you came from our link 😊 I will help you right away.'
+      equipe: 'Hi! Great that you came from our link 😊 Someone from the team will reply soon.'

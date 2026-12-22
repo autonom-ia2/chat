@@ -156,6 +156,23 @@ class Inboxes extends CacheEnabledApiClient {
     return axios.delete(`${this.url}/${inboxId}/instagram_perguntas`);
   }
 
+  // #4012: o link do Direct e a mensagem de quem chega por ele. Copiar e trocar dizem ao servidor qual @ foi junto.
+  linkDoInstagram(inboxId) {
+    return axios.get(`${this.url}/${inboxId}/instagram_link`);
+  }
+
+  salvarMensagemDoLink(inboxId, mensagem) {
+    return axios.put(`${this.url}/${inboxId}/instagram_link`, { mensagem });
+  }
+
+  copiouLinkDoInstagram(inboxId) {
+    return axios.post(`${this.url}/${inboxId}/instagram_link/copiado`);
+  }
+
+  trocouLinkDoInstagram(inboxId) {
+    return axios.post(`${this.url}/${inboxId}/instagram_link/trocado`);
+  }
+
   setCallRecording(inboxId, { recordingEnabled, transcriptionEnabled }) {
     return axios.post(`${this.url}/${inboxId}/set_call_recording`, {
       recording_enabled: recordingEnabled,

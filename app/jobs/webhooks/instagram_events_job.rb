@@ -15,7 +15,7 @@ class Webhooks::InstagramEventsJob < MutexApplicationJob
   # Autonom.ia (operate), que só materializa em inbox com agente ativo + flag on.
   # `:message_edit`: o cliente editou a mensagem (#2113, Instagram::MessageEditService). Só chega com o campo de edição
   # inscrito no app da Meta (ver Channel::Instagram#subscribe).
-  # `:referral` (#2521): clique num anúncio do Direct de quem já tinha conversa; fica por último, porque a mensagem com
+  # `:referral` (#2521): clique num anúncio, ou no link do Direct (#4012), de quem já tinha conversa; fica por último, porque a mensagem com
   # referral é `:message`.
   SUPPORTED_EVENTS = [:message, :read, :postback, :reaction, :message_edit, :referral].freeze
   TEST_EVENT_FIELD = 'messages'.freeze
@@ -231,7 +231,9 @@ class Webhooks::InstagramEventsJob < MutexApplicationJob
   end
 
   # Erro aqui não pode parar os outros eventos do lote: fica no log e no rastreador, como no Messenger.
+  # O link do Direct (#4012) e o anúncio são lidos à parte: um nunca vira o outro.
   def referral(messaging, _channel)
+    ::Instagram::Portas::Chegada.do_evento(messaging)
     Crm::MetaAds::MessagingReferralJob.enqueue_for('instagram', messaging.to_h.deep_stringify_keys)
   rescue StandardError => e
     Rails.logger.warn("[#{self.class.name}] referral não enfileirado: #{e.class}")

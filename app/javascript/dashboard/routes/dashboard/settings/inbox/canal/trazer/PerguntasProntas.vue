@@ -28,6 +28,8 @@ const props = defineProps({
 });
 // O que o celular ao lado desenha: { perguntas, agente, vai, espera }, ou null quando não há o que mostrar.
 const previa = defineModel('previa', { type: Object, default: null });
+// O que isto muda no cartão do link: { recado, daVez } (LinkDoDireto.vue).
+const paraOLink = defineModel('paraOLink', { type: Object, default: null });
 
 const { t } = useI18n();
 const route = useRoute();
@@ -260,6 +262,21 @@ watch(
       espera:
         tela.value === TELAS.LENDO || (mudando.value && iaEscrevendo.value),
     };
+  },
+  { immediate: true }
+);
+
+// Sem as perguntas no Instagram, quem é novo não é reconhecido pelo link. Enquanto há algo a resolver aqui, ele não disputa.
+watch(
+  [tela, mudando, noInstagram],
+  () => {
+    let recado = '';
+    if (noInstagram.value || tela.value === TELAS.RETIRADA) recado = 'numero';
+    else if (tela.value === TELAS.SUGESTAO && props.podeMudar) recado = 'falta';
+    const daVez =
+      !caiu.value &&
+      (!props.podeMudar || (tela.value === TELAS.NO_AR && !mudando.value));
+    paraOLink.value = { recado, daVez };
   },
   { immediate: true }
 );
