@@ -151,9 +151,6 @@ describe Messages::Instagram::MessageBuilder do
       create_instagram_contact_for_sender(messaging['sender']['id'], instagram_inbox)
       story_url = messaging['message']['reply_to']['story']['url']
 
-      stub_request(:get, story_url)
-        .to_return(status: 200, body: 'image_data', headers: { 'Content-Type' => 'image/png' })
-
       described_class.new(messaging, instagram_inbox).perform
 
       message = instagram_inbox.messages.first
@@ -162,8 +159,10 @@ describe Messages::Instagram::MessageBuilder do
       expect(message.content_attributes[:story_sender]).to eq(instagram_inbox.channel.instagram_id)
       expect(message.content_attributes[:story_id]).to eq('chatwoot-app-user-id-1')
       expect(message.content_attributes[:image_type]).to eq('ig_story_reply')
-      expect(message.attachments.first.file_type).to eq('ig_story')
-      expect(message.attachments.first.external_url).to eq(story_url)
+      expect(message.attachments.first).to have_attributes(file_type: 'ig_story', external_url: story_url)
+      # A Meta proíbe guardar a mídia do story (#4011).
+      expect(message.attachments.first.file).not_to be_attached
+      expect(a_request(:get, story_url)).not_to have_been_made
     end
 
     it 'creates message with reply to mid' do
@@ -363,10 +362,34 @@ describe Messages::Instagram::MessageBuilder do
       message = instagram_inbox.messages.first
 
       expect(message.content).to include('instagram_user')
-      expect(message.attachments.count).to eq(1)
       expect(message.content_attributes[:story_sender]).to eq('instagram_user')
       expect(message.content_attributes[:story_id]).to eq('18094414321535710')
       expect(message.content_attributes[:image_type]).to eq('story_mention')
+      expect(message.attachments.sole).to have_attributes(file_type: 'story_mention', external_url: 'https://www.example.com/test.jpeg')
+      expect(message.attachments.first.file).not_to be_attached
+      expect(a_request(:get, 'https://www.example.com/test.jpeg')).not_to have_been_made
+    end
+
+    # #4011: a menção não some por causa de uma falha da Meta. Fica com o link, a marca de story e um texto.
+    [
+      ['a Meta não responde', ->(pedido) { pedido.to_timeout }],
+      ['a Meta devolve uma página de erro', ->(pedido) { pedido.to_return(status: 502, body: '<html></html>') }],
+      ['a Meta recusa por outro motivo', lambda { |pedido|
+        pedido.to_return(status: 400, body: { error: { message: 'limit reached', code: 4 } }.to_json)
+      }]
+    ].each do |caso, resposta|
+      it "mantém a menção quando #{caso}" do
+        resposta.call(stub_request(:get, %r{https://graph\.instagram\.com/.*?fields=story,from}))
+        messaging = story_mention_params[:entry][0][:messaging][0]
+        contact = create_instagram_contact_for_sender(messaging['sender']['id'], instagram_inbox)
+
+        described_class.new(messaging, instagram_inbox).perform
+
+        message = instagram_inbox.messages.sole
+        expect(message.attachments.sole).to have_attributes(file_type: 'story_mention', external_url: 'https://www.example.com/test.jpeg')
+        expect(message.content_attributes[:image_type]).to eq('story_mention')
+        expect(message.content).to include(contact.name)
+      end
     end
 
     it 'handles deleted stories' do
@@ -386,6 +409,7 @@ describe Messages::Instagram::MessageBuilder do
 
       expect(message.content).to eq('This story is no longer available.')
       expect(message.attachments.count).to eq(0)
+      expect(message.content_attributes[:image_type]).to be_nil
     end
   end
 end

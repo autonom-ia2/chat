@@ -1,4 +1,6 @@
 class Messages::Instagram::MessageBuilder < Messages::Instagram::BaseMessageBuilder
+  META_FORA_DO_AR = [HTTParty::Error, SocketError, Timeout::Error, SystemCallError, IOError, OpenSSL::SSL::SSLError].freeze
+
   def initialize(messaging, inbox, outgoing_echo: false)
     super(messaging, inbox, outgoing_echo: outgoing_echo)
   end
@@ -10,13 +12,26 @@ class Messages::Instagram::MessageBuilder < Messages::Instagram::BaseMessageBuil
   def get_story_object_from_source_id(source_id)
     url = "#{base_uri}/#{source_id}?fields=story,from&access_token=#{@inbox.channel.access_token}"
 
-    response = HTTParty.get(url)
+    response = consultar_story(url)
+    return if response.nil?
 
     return JSON.parse(response.body).with_indifferent_access if response.success?
 
     # Create message first if it doesn't exist
     @message ||= conversation.messages.create!(message_params)
     handle_error_response(response)
+    nil
+  rescue JSON::ParserError => e
+    # A Meta respondeu uma página de erro no lugar do JSON.
+    Rails.logger.error("[InstagramStoryFetchError]: #{e.class}")
+    nil
+  end
+
+  # A Meta fora do ar não apaga a mensagem: a menção entra com o link. O log não leva o endereço, que tem o token.
+  def consultar_story(url)
+    HTTParty.get(url)
+  rescue *META_FORA_DO_AR => e
+    Rails.logger.error("[InstagramStoryFetchError]: #{e.class}")
     nil
   end
 
@@ -30,10 +45,7 @@ class Messages::Instagram::MessageBuilder < Messages::Instagram::BaseMessageBuil
 
     # There was a problem scraping data from the provided link.
     # https://developers.facebook.com/docs/graph-api/guides/error-handling/ search for error code 1609005
-    if error_code == 1_609_005
-      @message.attachments.destroy_all
-      @message.update(content: I18n.t('conversations.messages.instagram_deleted_story_content'))
-    end
+    story_apagado(@message) if error_code == STORY_APAGADO
 
     Rails.logger.error("[InstagramStoryFetchError]: #{parsed_response.dig('error', 'message')} #{error_code}")
   end
