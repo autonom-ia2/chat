@@ -2,8 +2,9 @@
 # Só o que a corretora tem guardado. Sai o que o cliente pode ouvir sobre o próprio seguro; não saem o CPF, o nascimento,
 # a placa, o CEP, a renovação por dentro (card, etapa, quem cuida) nem o nome da ficha, que pode ser outra pessoa.
 #
-# A placa costuma vir dentro da descrição do bem, copiada da apólice, e sai dela (`bem_sem_placa`). Quem errou a placa e
-# se confirmou pelo nascimento ficava sem resposta: o modelo comparava as duas e concluía que era outro carro.
+# A placa também sai da descrição do bem (Carteira::BemSemPlaca). Quem tem mais de um carro pergunta por ela: o seguro da
+# placa que ele mandou vem com `placa`, que diz isso sem escrevê-la. Quando nenhuma bate, nada é dito: a placa errada de
+# antes faria o agente duvidar do seguro certo.
 #
 # O que vale hoje vem primeiro. Na renovação antecipada as duas apólices aparecem: a de agora, que vale até o fim dela, e a
 # nova, que ainda não começou. A de antes só sai depois de terminar. O cancelado e o vencido aparecem com a situação
@@ -14,23 +15,23 @@
 # no teto da saída de uma ferramenta (`Tools::Bound::MAX_OUTPUT_CHARS`): cortada no meio, ela perderia os outros seguros.
 class Carteira::SegurosParaOAgente
   MAXIMO = 8
-  COBERTURAS_MAXIMO = 2_800
+  COBERTURAS_MAXIMO = 2_400
   PARA_VER = 'consulte de novo com este `seguro`'.freeze
   SEM_COBERTURAS = 'não lidas: passe a pergunta para a equipe'.freeze
   HA_MAIS_COBERTURAS = 'esta lista pode estar incompleta: o que não está aqui, diga que não conseguiu confirmar e passe para a equipe'.freeze
+  E_A_DELE = 'é a que o cliente mandou: é deste seguro que ele fala'.freeze
   A_CONFERIR = 'a conferir com a equipe'.freeze
   ANTIGO = 1.year
-  ROTULO_DA_PLACA = 'PLACA'.freeze
-  PALAVRAS_DA_PLACA = (1..3)
   VALE = 0
   VAI_VALER = 1
   VENCEU = 2
   CANCELADO = 3
 
-  def initialize(account, documento, seguro: nil)
+  def initialize(account, documento, seguro: nil, placa: nil)
     @account = account
     @documento = documento
     @seguro = seguro.to_i
+    @placa = placa.to_s.upcase.delete(Carteira::ClienteDoNumero::FORA_DA_PLACA)
     @hoje = Carteira::Selo.hoje(account)
   end
 
@@ -66,34 +67,13 @@ class Carteira::SegurosParaOAgente
   end
 
   def linha(apolice)
+    bem = Carteira::BemSemPlaca.new(apolice)
     { tipo: apolice.tipo, ramo: apolice.ramo_original, seguradora: apolice.seguradora, numero_da_apolice: apolice.numero,
-      o_que_esta_segurado: bem_sem_placa(apolice), comeca: apolice.inicio_vigencia&.iso8601, termina: apolice.fim_vigencia.iso8601,
+      o_que_esta_segurado: bem.texto, placa: (E_A_DELE if bem.placas.include?(@placa)),
+      comeca: apolice.inicio_vigencia&.iso8601, termina: apolice.fim_vigencia.iso8601,
       situacao: situacao(apolice), dias_para_terminar: (Carteira::Selo.dias(apolice, hoje: @hoje) if fase(apolice) == VALE),
       preco_total_em_reais: Carteira::Campos.em_reais(apolice.valor_centavos), feito_em_outra_corretora: apolice.de_fora || nil,
       coberturas: coberturas(apolice) }.compact
-  end
-
-  def bem_sem_placa(apolice)
-    palavras = apolice.bem.to_s.split
-    fica = []
-    until palavras.empty?
-      quantas = PALAVRAS_DA_PLACA.find { |n| placa_em?(palavras.first(n), apolice.placa) }
-      quantas ? palavras.shift(quantas) : fica << palavras.shift
-    end
-    fica.pop while fica.any? && so_letras_e_digitos(fica.last).empty?
-    fica.join(' ').presence
-  end
-
-  # "TST4E30", "TST-4E30", "TST 4E30" ou "Placa: TST4E30". Sem a placa guardada, só a que vem com o rótulo: solta, ela pode
-  # ser o nome do modelo.
-  def placa_em?(palavras, placa)
-    junto = so_letras_e_digitos(palavras.join)
-    valor = junto.delete_prefix(ROTULO_DA_PLACA)
-    valor == placa || (valor != junto && Carteira::DadosDoSegurado.placa?(valor))
-  end
-
-  def so_letras_e_digitos(texto)
-    texto.upcase.delete(Carteira::ClienteDoNumero::FORA_DA_PLACA)
   end
 
   # Só do que vale ou vai valer.

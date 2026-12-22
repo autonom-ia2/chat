@@ -25,17 +25,14 @@ RSpec.describe Carteira::SegurosParaOAgente, :aggregate_failures do
                              preco_total_em_reais: 1250.5, coberturas: described_class::SEM_COBERTURAS }])
   end
 
-  it 'a placa que vem dentro da descrição do bem não vai, com rótulo, separada ou solta' do
-    { 'Carro Exemplo 1.0 Placa: ABC1D23' => 'Carro Exemplo 1.0', 'Carro Exemplo - placa abc-1d23' => 'Carro Exemplo',
-      'ABC 1D23 Carro Exemplo 2024' => 'Carro Exemplo 2024', 'Carro Exemplo (Placa:ABC1D23) 2024' => 'Carro Exemplo 2024',
-      'Placa ABC1D23' => nil, 'Carro Exemplo GLA2004' => 'Carro Exemplo GLA2004' }.each do |escrito, vai|
-      apolice = seguro('EX-1', bem: escrito, placa: 'ABC1D23')
-      expect(seguros.first[:o_que_esta_segurado]).to eq(vai)
-      apolice.destroy!
-    end
+  it 'a placa não vai na descrição do bem, e a que o cliente mandou aponta o seguro dela' do
+    seguro('EX-1', bem: 'Carro Exemplo 2022 Placa: ABC1D23', placa: 'ABC1D23', fim_vigencia: hoje + 10)
+    seguro('EX-2', bem: 'Carro Exemplo 2022 DEF4G56', fim_vigencia: hoje + 20)
+    dos_dois = ->(placa) { described_class.new(account, cpf, placa: placa).call[:seguros].pluck(:o_que_esta_segurado, :placa) }
 
-    seguro('SEM-PLACA-GUARDADA', bem: 'Carro Exemplo GLA2004 Placa: ABC1D23')
-    expect(seguros.first[:o_que_esta_segurado]).to eq('Carro Exemplo GLA2004')
+    expect(dos_dois.call('def-4g56')).to eq([['Carro Exemplo 2022', nil], ['Carro Exemplo 2022', described_class::E_A_DELE]])
+    expect(dos_dois.call('AAA1B23')).to eq([['Carro Exemplo 2022', nil]] * 2)
+    expect(dos_dois.call(nil)).to eq([['Carro Exemplo 2022', nil]] * 2)
   end
 
   it 'só os deste CPF, nesta conta, com o que vale primeiro e sem os muito antigos' do

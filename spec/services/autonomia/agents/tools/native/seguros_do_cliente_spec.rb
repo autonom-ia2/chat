@@ -128,6 +128,16 @@ RSpec.describe Autonomia::Agents::Tools::Native::SegurosDoCliente, :aggregate_fa
       expect(resposta.to_json).not_to include('ABC1D23')
     end
 
+    it 'com dois carros iguais, a placa certa diz de qual seguro ele fala' do
+      Carteira::Apolice.find_by!(dono_documento: cpf).update!(bem: 'Carro Exemplo 2022')
+      create(:carteira_apolice, account: account, dono_documento: cpf, numero: 'EX-000222', numero_chave: 'EX000222', placa: 'DEF4G56',
+                                bem: 'Carro Exemplo 2022')
+
+      seguros = consultar(cpf: cpf, placa: 'DEF4G56')['seguros']
+      expect(seguros.to_h { |seguro| seguro.values_at('numero_da_apolice', 'placa') })
+        .to eq('EX-000111' => nil, 'EX-000222' => Carteira::SegurosParaOAgente::E_A_DELE)
+    end
+
     it 'cada caminho que não dá certo diz o que fazer, sem contar se existe seguro' do
       expect(consultar(cpf: '10020030000')['situacao']).to eq('cpf_invalido')
       expect(consultar(cpf: cpf)['situacao']).to eq('falta_dado')
