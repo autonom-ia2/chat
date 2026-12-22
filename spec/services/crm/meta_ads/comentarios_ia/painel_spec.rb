@@ -163,7 +163,10 @@ RSpec.describe Crm::MetaAds::ComentariosIa::Painel do
   describe 'a fila do limite por hora (#4010)' do
     let(:espera) { Crm::MetaAds::ComentariosIa::EsperaDoLimite }
 
-    before { allow(Crm::MetaAds::ComentariosIa::EsperaDoLimiteJob).to receive(:perform_later) }
+    before do
+      Redis::Alfred.set(espera::PRONTA, 1)
+      allow(Crm::MetaAds::ComentariosIa::EsperaDoLimiteJob).to receive(:perform_later)
+    end
 
     after { %w[1 2 3].each { |id| espera.sair!(inbox.id, id) } }
 

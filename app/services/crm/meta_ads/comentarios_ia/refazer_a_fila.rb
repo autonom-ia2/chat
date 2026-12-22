@@ -16,17 +16,18 @@ class Crm::MetaAds::ComentariosIa::RefazerAFila
 
   # true só para quem vai refazer.
   def self.precisa?
-    ESPERA.redis { |conn| !conn.exists?(FEITA) && conn.set(FAZENDO, 1, nx: true, ex: PRAZO.to_i) }.present?
+    ESPERA.redis { |conn| [FEITA, ESPERA::PRONTA].any? { |marca| !conn.exists?(marca) } && conn.set(FAZENDO, 1, nx: true, ex: PRAZO.to_i) }.present?
   end
 
-  # A caixa só volta a mandar com todos no lugar: é assim que a ordem do comentário vale.
+  # As caixas só voltam a mandar com todos no lugar (PRONTA): é assim que a ordem do comentário vale.
   def call
-    caixas = contas.flat_map { |account_id| repor(account_id) }.uniq
+    contas.each { |account_id| repor(account_id) }
     ESPERA.redis do |conn|
       conn.set(FEITA, 1, ex: CADA.to_i)
+      conn.set(ESPERA::PRONTA, 1)
       conn.del(FAZENDO)
     end
-    caixas.each { |inbox_id| ESPERA.chamar(inbox_id) }
+    ESPERA.caixas.each { |inbox_id| ESPERA.chamar(inbox_id) }
   end
 
   private
@@ -36,12 +37,9 @@ class Crm::MetaAds::ComentariosIa::RefazerAFila
   end
 
   def repor(account_id)
-    caixas = []
     Crm::MetaAds::ComentariosIa::Registro.lugares_da_espera(account_id, lote: ESPERA::LOTE) do |textos|
       faltavam = ESPERA.por!(textos.map { |texto| ESPERA::Lugar.ler(texto) })
       faltavam.select(&:de_novo).group_by(&:care_id).each { |care_id, lugares| ESPERA.no_pedido!(care_id, lugares.map(&:id)) }
-      caixas.concat(faltavam.map { |lugar| lugar.comentario.inbox_id }.uniq)
     end
-    caixas
   end
 end

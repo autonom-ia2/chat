@@ -207,6 +207,7 @@ RSpec.describe 'Seus posts: IA cuida dos comentários do post', type: :request d
       %w[ai_seen private_reply_failed].each do |acao|
         Crm::MetaAdsCommentAction.record!(account: account, network: 'instagram', comment_id: '101', action: acao, actor: 'ai')
       end
+      Redis::Alfred.set(Crm::MetaAds::ComentariosIa::EsperaDoLimite::PRONTA, 1)
 
       expect do
         post "#{base}/cuidado/mandar_de_novo", params: { perfil: perfil }, headers: admin.create_new_auth_token, as: :json

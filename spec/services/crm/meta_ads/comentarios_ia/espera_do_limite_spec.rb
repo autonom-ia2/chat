@@ -53,6 +53,8 @@ RSpec.describe Crm::MetaAds::ComentariosIa::EsperaDoLimite do
 
   before do
     limpar_a_fila
+    # O Redis de pé, com a fila inteira.
+    Redis::Alfred.set(described_class::PRONTA, 1)
     account.enable_features!(Crm::MetaAds::ComentariosIa::Cuidar::FLAG)
     allow(Crm::MetaAds::ComentariosIa::Escrita).to receive(:ligada?).and_return(false)
     allow(Crm::MetaAds::ComentariosIa::Rede).to receive(:para) do |_inbox, item|
@@ -210,6 +212,36 @@ RSpec.describe Crm::MetaAds::ComentariosIa::EsperaDoLimite do
     expect(Crm::MetaAdsCommentAction.where(account: account).pluck(:action).uniq).to eq(['ai_seen'])
   end
 
+  it 'o Redis se perde e alguém comenta antes de a fila ser refeita: ninguém passa na frente, e ninguém sai fora da ordem', :aggregate_failures do
+    stub_const("#{described_class}::LOTE", 1)
+    comenta('c-2', quando: 4.minutes.ago)
+    comenta('c-1', quando: 5.minutes.ago)
+    limpar_a_fila
+    meta_volta
+    mandados.clear
+
+    comenta('novo')
+    described_class.chamar(inbox.id)
+    expect(mandados).to be_empty
+    expect(acoes('novo')).to contain_exactly('ai_seen', 'private_reply_waiting')
+    expect(Crm::MetaAds::ComentariosIa::RefazerAFilaJob).to have_been_enqueued.once
+
+    perform_enqueued_jobs { Crm::MetaAds::ComentariosIa::RefazerAFilaJob.perform_later }
+    expect(mandados).to eq(%w[c-1 c-2 novo])
+  end
+
+  it 'o Redis perde só uma parte da fila: quem ficou sem lista volta para ela, e recebe uma vez só', :aggregate_failures do
+    %w[c-1 c-2].each_with_index { |id, indice| comenta(id, quando: (5 - indice).minutes.ago) }
+    meta_volta
+    mandados.clear
+    ["FILA::#{inbox.id}::#{care.id}", "POSTS::#{inbox.id}", 'CAIXAS'].each { |nome| Redis::Alfred.delete("#{described_class::PREFIXO}::#{nome}") }
+
+    2.times { varrer }
+
+    expect(mandados).to eq(%w[c-1 c-2])
+    expect(acoes('c-1') + acoes('c-2')).to eq(%w[ai_seen ai_seen])
+  end
+
   it 'o limite chega com outros envios já chamados: eles voltam para a fila, sem gastar IA nem Meta', :aggregate_failures do
     comenta('c-1', quando: 3.minutes.ago)
     comenta('c-2', quando: 2.minutes.ago)
@@ -262,9 +294,9 @@ RSpec.describe Crm::MetaAds::ComentariosIa::EsperaDoLimite do
     expect(Crm::MetaAdsCommentPerson.where(account: account)).to be_empty
   end
 
-  it 'o Redis cai na hora do limite: a pessoa já está no banco, e recebe quando ele volta', :aggregate_failures do
+  it 'o Redis cai na hora do limite: a pessoa já está no banco, a leitura dela fica, e recebe quando ele volta', :aggregate_failures do
     allow(described_class).to receive(:fechar!).and_raise(Redis::CannotConnectError)
-    expect { comenta('c-1') }.to raise_error(Redis::CannotConnectError)
+    expect { comenta('c-1') }.not_to raise_error
     expect(acoes('c-1')).to contain_exactly('ai_seen', 'private_reply_waiting')
 
     allow(described_class).to receive(:fechar!).and_call_original

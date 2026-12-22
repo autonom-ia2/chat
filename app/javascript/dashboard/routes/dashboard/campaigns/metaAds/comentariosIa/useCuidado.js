@@ -393,6 +393,8 @@ export function useCuidado(alvo) {
   const deNovo = ref({ indo: false, erro: null });
   let relogioDaFila = null;
   let leiturasDaFila = 0;
+  // O servidor aceitou o pedido, e a leitura seguinte falhou: a tela ainda não sabe da fila, e o botão continua girando até ler.
+  let aceitoSemLer = false;
   let fechada = false;
   const pararDeOlharAFila = () => {
     clearTimeout(relogioDaFila);
@@ -400,7 +402,7 @@ export function useCuidado(alvo) {
   };
   const olharAFila = () => {
     pararDeOlharAFila();
-    const mandando = naFilaDoLimite().length > 0;
+    const mandando = aceitoSemLer || naFilaDoLimite().length > 0;
     const esperando =
       painel.value?.care === 'on' && painel.value?.queue?.waiting > 0;
     if (!mandando) leiturasDaFila = 0;
@@ -416,7 +418,11 @@ export function useCuidado(alvo) {
       olharAFila();
     }, espera);
   };
-  watch(painel, olharAFila);
+  watch(painel, () => {
+    if (aceitoSemLer) deNovo.value = { indo: false, erro: null };
+    aceitoSemLer = false;
+    olharAFila();
+  });
   const mandarDeNovo = async () => {
     if (deNovo.value.indo) return false;
     const deQuem = chaveDo(target());
@@ -431,8 +437,14 @@ export function useCuidado(alvo) {
     // Outra pessoa já pediu, ou ninguém mais espera: a lista lida agora diz o que há.
     const caiu = DA_CONEXAO.includes(erroDoPedido);
     if (caiu || erroDoPedido === 'comment_not_found') erroDoPedido = null;
+    const antes = painel.value;
     if (!erroDoPedido) await lerSemErro();
     if (deQuem !== chaveDo(target())) return false;
+    if (!erroDoPedido && !caiu && painel.value === antes) {
+      aceitoSemLer = true;
+      olharAFila();
+      return true;
+    }
     // A conexão falhou no toque e voltou na leitura: nada saiu, e a tela diz.
     if (caiu && painel.value?.status === 'ready')
       erroDoPedido = 'meta_unavailable';
@@ -447,6 +459,7 @@ export function useCuidado(alvo) {
     () => {
       parar();
       pararDeOlharAFila();
+      aceitoSemLer = false;
       privados.value = {};
       deNovo.value = { indo: false, erro: null };
     }

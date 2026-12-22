@@ -5,7 +5,8 @@
 #
 # Quem espera está no banco: a linha `private_reply_waiting` (Registro::NA_FILA), com o lugar da pessoa. O Redis é só o atalho, uma
 # fila por caixa, porque o limite é da conta. Se ele se perder, RefazerAFila monta tudo de novo a partir do banco, na mesma ordem. O
-# lugar tem só ids e valores simples (Comentario#para_o_job), como nos argumentos dos jobs.
+# lugar tem só ids e valores simples (Comentario#para_o_job), como nos argumentos dos jobs. A marca PRONTA some junto com o Redis: sem
+# ela, ninguém é chamado e quem chega espera, até a fila estar inteira de novo.
 #
 # O lugar (LUGARES) dura do `entrar!` ao `sair!`. Enquanto isso, o comentário está em um destes:
 # - FILA, uma por post da caixa, na ordem do comentário. `chamar` tira daqui, um post de cada vez (POSTS é o rodízio): quem comenta
@@ -33,6 +34,9 @@ module Crm::MetaAds::ComentariosIa::EsperaDoLimite # rubocop:disable Metrics/Mod
   LOTE = 200
   PREFIXO = 'COMENTARIOS_IA_ESPERA'.freeze
   CAIXAS = "#{PREFIXO}::CAIXAS".freeze
+  PRONTA = "#{PREFIXO}::PRONTA".freeze
+  # Onde está quem já deixou a FILA e ainda tem lugar.
+  LISTAS = %w[SAINDO DEPOIS VENCENDO].freeze
   REGISTRO = Crm::MetaAds::ComentariosIa::Registro
 
   # O que a tela recebe quando não há cuidado.
@@ -65,16 +69,30 @@ module Crm::MetaAds::ComentariosIa::EsperaDoLimite # rubocop:disable Metrics/Mod
     entrar_todos!([comentario], **)
   end
 
-  # O banco vem antes de tudo: o job só cuida de quem tem a linha de espera, e um Redis fora do ar aqui não perde ninguém
-  # (RefazerAFila). Entrar de novo não muda nada: a ordem é a do comentário. `limite`: a Meta acabou de recusar o primeiro por limite, e a
-  # caixa dele para.
+  # O banco vem antes de tudo, e gravado nele a pessoa já está esperando: um Redis fora do ar aqui não volta como erro para quem
+  # chamou, que soltaria a leitura e decidiria de novo. RefazerAFila a põe no lugar. Entrar de novo não muda nada: a ordem é a do
+  # comentário. `limite`: a Meta acabou de recusar o primeiro por limite, e a caixa dele para.
   def entrar_todos!(comentarios, care:, decisao:, de_novo: false, limite: false)
     lugares = comentarios.map { |comentario| Lugar.new(comentario: comentario, care_id: care.id, decisao: decisao, de_novo: de_novo) }
     no_banco!(care, lugares)
-    fechar!(comentarios.first.inbox_id) if limite
-    guardar_pedido!(care, lugares.map(&:id)) if de_novo
+    begin
+      fechar!(comentarios.first.inbox_id) if limite
+      guardar_pedido!(care, lugares.map(&:id)) if de_novo
+      na_vez_deles!(lugares)
+    rescue StandardError => e
+      ChatwootExceptionTracker.new(e, account: care.account).capture_exception
+    end
+  end
+
+  def na_vez_deles!(lugares)
     por!(lugares)
-    comentarios.map(&:inbox_id).uniq.each { |inbox_id| chamar(inbox_id) }
+    lugares.map { |lugar| lugar.comentario.inbox_id }.uniq.each { |inbox_id| chamar(inbox_id) }
+    Crm::MetaAds::ComentariosIa::RefazerAFilaJob.perform_later if !pronta? && Crm::MetaAds::ComentariosIa::RefazerAFila.precisa?
+  end
+
+  # A fila no Redis está inteira? Não, se ele se perdeu e RefazerAFila ainda não acabou.
+  def pronta?
+    redis { |conn| conn.exists?(PRONTA) }
   end
 
   def no_banco!(care, lugares)
@@ -82,7 +100,8 @@ module Crm::MetaAds::ComentariosIa::EsperaDoLimite # rubocop:disable Metrics/Mod
     REGISTRO.gravar_esperas!(care.account_id, esperas)
   end
 
-  # Devolve só quem entrou agora: quem já tem lugar fica onde está. Tudo ou nada: quem tem lugar está sempre em alguma das listas.
+  # Devolve só quem entrou agora: quem já tem lugar fica onde está. Tudo ou nada: quem tem lugar está sempre em alguma das listas. Se
+  # não está, o Redis perdeu uma parte, e a pessoa entra de novo.
   def por!(lugares)
     lugares.group_by { |lugar| lugar.comentario.inbox_id }.flat_map do |inbox_id, da_caixa|
       da_caixa.each_slice(LOTE).flat_map { |lote| redis { |conn| por_na_caixa!(conn, inbox_id, lote) } }
@@ -90,12 +109,11 @@ module Crm::MetaAds::ComentariosIa::EsperaDoLimite # rubocop:disable Metrics/Mod
   end
 
   def por_na_caixa!(conn, inbox_id, lote)
-    no_redis = conn.hmget(chave('LUGARES', inbox_id), *lote.map(&:id))
-    faltam = lote.zip(no_redis).filter_map { |lugar, texto| lugar if texto.nil? }
+    faltam = sem_lugar(conn, inbox_id, lote)
+    no_rodizio!(conn, inbox_id, lote.map { |lugar| lugar.care_id.to_s }.uniq)
     return faltam if faltam.empty?
 
     conn.multi do |tudo|
-      tudo.sadd(CAIXAS, [inbox_id.to_s])
       faltam.each do |lugar|
         tudo.hset(chave('LUGARES', inbox_id), lugar.id, lugar.texto)
         tudo.sadd(chave(lugar.de_novo ? 'DE_NOVO' : 'ESPERAM', lugar.care_id), [lugar.id])
@@ -103,6 +121,27 @@ module Crm::MetaAds::ComentariosIa::EsperaDoLimite # rubocop:disable Metrics/Mod
       end
     end
     faltam
+  end
+
+  # A caixa e os posts de quem espera, menos os parados. O que já não tem ninguém sai sozinho (`caixas`, `proximo_post`).
+  def no_rodizio!(conn, inbox_id, care_ids)
+    conn.sadd(CAIXAS, [inbox_id.to_s])
+    (care_ids - conn.smembers(chave('PARADOS', inbox_id))).each { |care_id| conn.zadd(chave('POSTS', inbox_id), 0, care_id, nx: true) }
+  end
+
+  def sem_lugar(conn, inbox_id, lote)
+    textos, *listas = onde_estao(conn, inbox_id, lote)
+    no_lugar = textos.zip(listas.each_slice(LISTAS.size + 1)).map { |texto, achados| texto && achados.any? }
+    lote.reject.with_index { |_, indice| no_lugar[indice] }
+  end
+
+  # De uma vez só, para ninguém mudar de lista no meio: os lugares e, por pessoa, se está na FILA e em cada uma das LISTAS.
+  def onde_estao(conn, inbox_id, lote)
+    listas = LISTAS.map { |nome| chave(nome, inbox_id) }
+    conn.multi do |tudo|
+      tudo.hmget(chave('LUGARES', inbox_id), *lote.map(&:id))
+      lote.each { |lugar| [fila(inbox_id, lugar.care_id), *listas].each { |lista| tudo.zscore(lista, lugar.id) } }
+    end
   end
 
   # O post entra no rodízio na frente: ele ainda não teve a vez.
@@ -118,7 +157,7 @@ module Crm::MetaAds::ComentariosIa::EsperaDoLimite # rubocop:disable Metrics/Mod
     redis do |conn|
       conn.multi do |tudo|
         tudo.hdel(chave('LUGARES', inbox_id), id)
-        %w[SAINDO DEPOIS VENCENDO].each { |nome| tudo.zrem(chave(nome, inbox_id), id) }
+        LISTAS.each { |nome| tudo.zrem(chave(nome, inbox_id), id) }
         next unless lugar
 
         tudo.zrem(fila(inbox_id, lugar.care_id), id)
@@ -133,11 +172,12 @@ module Crm::MetaAds::ComentariosIa::EsperaDoLimite # rubocop:disable Metrics/Mod
   end
 
   # Quem chega agora espera nesta caixa? Sim com gente na frente, e na pausa do limite mesmo sem ninguém: a Meta recusaria. Quem está
-  # adiado ou num post parado não segura ninguém.
+  # adiado ou num post parado não segura ninguém. Com o Redis perdido, quem sabe é o banco.
   def gente_na_vez?(inbox_id)
-    redis do |conn|
+    no_redis = redis do |conn|
       conn.exists?(chave('FECHADA', inbox_id)) || %w[POSTS SAINDO].any? { |nome| conn.zcard(chave(nome, inbox_id)).positive? }
     end
+    no_redis || (!pronta? && REGISTRO.acoes(Inbox.where(id: inbox_id).pick(:account_id)).exists?(action: REGISTRO::NA_FILA))
   end
 
   def fechar!(inbox_id)
@@ -213,7 +253,7 @@ module Crm::MetaAds::ComentariosIa::EsperaDoLimite # rubocop:disable Metrics/Mod
   # O minuto encheu com gente ainda na vez: a caixa recomeça quando ele virar. Uma marca por minuto, para não juntar jobs.
   def no_proximo_minuto(inbox_id)
     marcou = redis do |conn|
-      next if conn.exists?(chave('FECHADA', inbox_id)) || conn.zcard(chave('POSTS', inbox_id)).zero? || cabem_no_minuto(conn, inbox_id).positive?
+      next if parada?(conn, inbox_id) || conn.zcard(chave('POSTS', inbox_id)).zero? || cabem_no_minuto(conn, inbox_id).positive?
 
       conn.set(chave('MARCADA', "#{inbox_id}::#{minuto}"), 1, nx: true, ex: 2.minutes.to_i)
     end
@@ -321,7 +361,7 @@ module Crm::MetaAds::ComentariosIa::EsperaDoLimite # rubocop:disable Metrics/Mod
   # Um de cada post por vez, o que esperou mais desde a última vez dele primeiro. Lê só o começo de cada fila.
   def escolher(inbox_id)
     redis do |conn|
-      next [] if conn.exists?(chave('FECHADA', inbox_id))
+      next [] if parada?(conn, inbox_id)
 
       devolver_vencidos(conn, inbox_id)
       raias = (conn.exists?(chave('ABERTA', inbox_id)) ? RAIAS : 1) - conn.zcard(chave('SAINDO', inbox_id))
@@ -329,6 +369,11 @@ module Crm::MetaAds::ComentariosIa::EsperaDoLimite # rubocop:disable Metrics/Mod
       contar_no_minuto(conn, inbox_id, escolhidos.size) if escolhidos.any?
       escolhidos
     end
+  end
+
+  # Em pausa pelo limite, ou com a fila ainda por refazer: ninguém sai.
+  def parada?(conn, inbox_id)
+    conn.exists?(chave('FECHADA', inbox_id)) || !conn.exists?(PRONTA)
   end
 
   def do_rodizio(conn, inbox_id, vagas)
@@ -362,7 +407,7 @@ module Crm::MetaAds::ComentariosIa::EsperaDoLimite # rubocop:disable Metrics/Mod
   # O prazo de SAINDO, de DEPOIS ou de VENCENDO passou: de volta à FILA, no lugar do comentário. Sem lugar, ele já saiu. O que
   # passa do LOTE volta na próxima chamada.
   def devolver_vencidos(conn, inbox_id)
-    %w[SAINDO DEPOIS VENCENDO].each do |nome|
+    LISTAS.each do |nome|
       ids = conn.zrangebyscore(chave(nome, inbox_id), '-inf', Time.current.to_f, limit: [0, LOTE])
       next if ids.empty?
 

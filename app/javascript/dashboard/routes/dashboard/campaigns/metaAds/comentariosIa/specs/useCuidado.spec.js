@@ -822,6 +822,29 @@ describe('useCuidado: "Tentar de novo" para todos (#4010)', () => {
     expect(ComentariosIaAPI.getCuidado).toHaveBeenCalledTimes(3);
   });
 
+  it('o pedido foi aceito e a leitura falhou: o botão continua girando, e a tela lê de novo sozinha', async () => {
+    ComentariosIaAPI.getCuidado
+      .mockResolvedValueOnce({ data: painel(fila()) })
+      .mockRejectedValueOnce(new Error('rede'))
+      .mockRejectedValueOnce(new Error('rede'))
+      .mockResolvedValue({ data: painel(fila({ retried: 2 })) });
+    ComentariosIaAPI.mandarDeNovo.mockResolvedValue({ data: { queued: 2 } });
+    const cuidado = abrir();
+    await flushPromises();
+
+    expect(await cuidado.mandarDeNovo()).toBe(true);
+    expect(cuidado.deNovo.value).toEqual({ indo: true, erro: null });
+
+    await vi.advanceTimersByTimeAsync(ESPERA_DA_FILA.cada);
+    expect(cuidado.deNovo.value.indo).toBe(true);
+    await vi.advanceTimersByTimeAsync(ESPERA_DA_FILA.cada);
+    expect(cuidado.deNovo.value).toEqual({ indo: false, erro: null });
+    expect(cuidado.painel.value.queue.retried).toBe(2);
+
+    await vi.advanceTimersByTimeAsync(ESPERA_DA_FILA.devagar * 3);
+    expect(ComentariosIaAPI.getCuidado).toHaveBeenCalledTimes(4);
+  });
+
   it('fila longa: depois das primeiras leituras, lê devagar; e para quando a tela fecha', async () => {
     ComentariosIaAPI.getCuidado.mockResolvedValue({
       data: painel(fila({ retrying: ['1'] })),
