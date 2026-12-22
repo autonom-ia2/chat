@@ -25,6 +25,7 @@
       "MUDANDO": {
         "LIMITE": "Cabem até 4 perguntas. Deixe em branco a que não quiser usar.",
         "CAMPO": "Pergunta {n}",
+        "EXEMPLO": "Exemplo: Vocês entregam no meu bairro?",
         "COMPRIDA": "Ficou comprida: use até 80 letras.",
         "VAZIAS": "Escreva pelo menos uma pergunta.",
         "SALVAR": "Salvar e mostrar no Instagram",
@@ -35,8 +36,9 @@
         "ESCREVEU": "{agente} escreveu outras. Confira antes de salvar.",
         "ESCREVEU_EQUIPE": "Escrevemos outras. Confira antes de salvar.",
         "NAO_ESCREVEU": "Não deu para escrever outras agora",
-        "NAO_ESCREVEU_APOIO": "As suas continuam aqui.",
-        "AS_DE_ANTES": "Voltar para as de antes"
+        "NAO_ESCREVEU_APOIO": "As suas continuam aqui. Você também pode escrever nos campos acima.",
+        "AS_DE_ANTES": "Voltar para as de antes",
+        "AS_QUE_ESCREVI": "Voltar para as que eu escrevi"
       },
       "JA_TEM": {
         "TITULO": "Você já tem 1 pergunta no Instagram | Você já tem {n} perguntas no Instagram",
@@ -90,8 +92,14 @@
         "DEIXAR": "Deixar como está",
         "PRONTO": "Pronto, as perguntas saíram do Instagram",
         "PRONTO_APOIO": "Elas continuam guardadas aqui. Sem elas, quem é novo não recebe a mensagem do seu link.",
-        "FALHOU": "Não deu para tirar agora",
-        "FALHOU_TEXTO": "As perguntas continuam no Instagram. Toque em Tentar de novo."
+        "CONTINUAM": {
+          "TITULO": "Não deu para tirar agora",
+          "TEXTO": "As perguntas continuam no Instagram. Toque em Tentar de novo."
+        },
+        "SEM_SABER": {
+          "TITULO": "Ainda não sabemos se as perguntas saíram",
+          "TEXTO": "O Instagram não confirmou. Toque em Tentar de novo: vamos conferir e tirar as que ainda estiverem lá."
+        }
       },
       "SAIR": {
         "TITULO": "Você mudou as perguntas e não salvou.",

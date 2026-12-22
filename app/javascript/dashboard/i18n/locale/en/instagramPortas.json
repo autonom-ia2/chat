@@ -25,6 +25,7 @@
       "MUDANDO": {
         "LIMITE": "Up to 4 questions fit. Leave blank any you do not want.",
         "CAMPO": "Question {n}",
+        "EXEMPLO": "Example: Do you deliver to my area?",
         "COMPRIDA": "Too long: use up to 80 characters.",
         "VAZIAS": "Write at least one question.",
         "SALVAR": "Save and show on Instagram",
@@ -35,8 +36,9 @@
         "ESCREVEU": "{agente} wrote new ones. Check them before saving.",
         "ESCREVEU_EQUIPE": "We wrote new ones. Check them before saving.",
         "NAO_ESCREVEU": "We could not write new ones right now",
-        "NAO_ESCREVEU_APOIO": "Yours are still here.",
-        "AS_DE_ANTES": "Go back to the previous ones"
+        "NAO_ESCREVEU_APOIO": "Yours are still here. You can also write in the fields above.",
+        "AS_DE_ANTES": "Go back to the previous ones",
+        "AS_QUE_ESCREVI": "Go back to the ones I wrote"
       },
       "JA_TEM": {
         "TITULO": "You already have 1 question on Instagram | You already have {n} questions on Instagram",
@@ -90,8 +92,14 @@
         "DEIXAR": "Leave as is",
         "PRONTO": "Done, the questions are off Instagram",
         "PRONTO_APOIO": "They are still saved here. Without them, new people do not get your link message.",
-        "FALHOU": "We could not remove them right now",
-        "FALHOU_TEXTO": "The questions are still on Instagram. Tap Try again."
+        "CONTINUAM": {
+          "TITULO": "We could not remove them right now",
+          "TEXTO": "The questions are still on Instagram. Tap Try again."
+        },
+        "SEM_SABER": {
+          "TITULO": "We don't know yet if the questions are off Instagram",
+          "TEXTO": "Instagram didn't confirm. Tap Try again: we'll check and remove any that are still there."
+        }
       },
       "SAIR": {
         "TITULO": "You changed the questions and didn't save.",

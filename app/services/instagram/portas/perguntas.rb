@@ -108,14 +108,14 @@ class Instagram::Portas::Perguntas
     end
   end
 
-  # false quando o Instagram não respondeu ou recusou, ou quando ainda estamos publicando lá: elas continuam no Instagram.
+  # 'saiu' | 'continuam' (vimos que estão lá) | 'nao_sabemos' (nem a releitura respondeu, ou ainda estamos publicando).
   # A trava é a do job: sem ela, uma publicação em andamento chegaria depois e as poria de volta.
   def retirar!
-    return false if porta.new_record? || @instagram.precisa_entrar?
+    return 'continuam' if porta.new_record? || @instagram.precisa_entrar?
 
     trava = Redis::LockManager.new
     chave = self.class.trava(porta.id)
-    return false unless trava.lock(chave, TRAVA)
+    return 'nao_sabemos' unless trava.lock(chave, TRAVA)
 
     begin
       apagar_do_instagram
@@ -129,12 +129,24 @@ class Instagram::Portas::Perguntas
   # Se o dono mandou publicar enquanto o Instagram respondia, vale a publicação, que o job faz em seguida.
   def apagar_do_instagram
     vista = porta.reload.updated_at
-    return false unless @instagram.apagar.ok
+    resultado = @instagram.apagar
+    return 'continuam' if resultado.token_invalid?
+
+    ainda = ainda_la unless resultado.ok
+    return ainda if ainda
 
     porta.with_lock do
       porta.update!(estado: 'retirada', publicada_em: nil, erro_codigo: nil, tentativas: 0) if porta.updated_at == vista
     end
-    true
+    'saiu'
+  end
+
+  # O Instagram pode ter apagado e a resposta não ter chegado: só a releitura diz. nil quando saíram.
+  def ainda_la
+    grupos = @instagram.ler
+    return 'nao_sabemos' if grupos.nil?
+
+    'continuam' if GRUPOS.textos(grupos).any?
   end
 
   def chave_da_sugestao

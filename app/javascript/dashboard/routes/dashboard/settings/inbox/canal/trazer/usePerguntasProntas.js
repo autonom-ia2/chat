@@ -100,7 +100,7 @@ export function usePerguntasProntas({ caixaId, podeMudar, caiu }) {
       );
   };
 
-  // As três escritas devolvem se deu; a tela diz o que houve.
+  // Publicar e ficar devolvem se deu; a tela diz o que houve.
   const escrever = async chamada => {
     const este = novoPedido();
     relendo.value = false;
@@ -116,7 +116,27 @@ export function usePerguntasProntas({ caixaId, podeMudar, caiu }) {
   const publicar = perguntas =>
     escrever(id => InboxesAPI.publicarPerguntasDoInstagram(id, perguntas));
   const ficar = () => escrever(id => InboxesAPI.ficarComAsDoInstagram(id));
-  const tirar = () => escrever(id => InboxesAPI.tirarPerguntasDoInstagram(id));
+  // 'saiu' | 'continuam' | 'nao_sabemos'. A resposta do nosso servidor pode se perder com as perguntas já fora: o que ele
+  // guardou diz.
+  const tirar = async () => {
+    const este = novoPedido();
+    let resultado = 'saiu';
+    try {
+      const { data } = await InboxesAPI.tirarPerguntasDoInstagram(caixaId());
+      if (vale(este)) guardar(data);
+    } catch (erro) {
+      resultado = erro.response?.data?.error || 'nao_sabemos';
+    }
+    if (resultado === 'saiu' || resultado === 'continuam') return resultado;
+    try {
+      const { data } = await InboxesAPI.perguntasDoInstagram(caixaId());
+      if (data.estado !== 'retirada') return 'nao_sabemos';
+      if (vale(este)) guardar(data);
+      return 'saiu';
+    } catch {
+      return 'nao_sabemos';
+    }
+  };
 
   // [] quando a IA não escreveu.
   const escreverOutras = async outrasQueNao => {

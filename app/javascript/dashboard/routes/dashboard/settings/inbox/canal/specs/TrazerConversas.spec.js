@@ -237,7 +237,9 @@ describe('TrazerConversas', () => {
 
     responde('escreverPerguntasDoInstagram', { escritas: [] });
     await tocar(wrapper, '[data-escrever-outras]');
-    expect(wrapper.find('[data-nao-escreveu]').exists()).toBe(true);
+    expect(wrapper.find('[data-nao-escreveu]').text()).toContain(
+      'escrever nos campos'
+    );
     expect(wrapper.find('[data-campo="0"]').element.value).toBe(DELA[0]);
 
     responde('escreverPerguntasDoInstagram', { escritas: ['Como eu pago?'] });
@@ -275,15 +277,61 @@ describe('TrazerConversas', () => {
     });
     await tocar(wrapper, '[data-mudar]');
     await wrapper.find('[data-campo="0"]').setValue('Abre no domingo?');
+    const volta = () => wrapper.find('[data-voltar-para-antes]').text();
+    expect(volta()).toBe('Voltar para as de antes');
     await tocar(wrapper, '[data-voltar-para-antes]');
     expect(wrapper.find('[data-campo="0"]').element.value).toBe(DE_LA[0]);
+    expect(volta()).toBe('Voltar para as que eu escrevi');
     await tocar(wrapper, '[data-voltar-para-antes]');
     expect(wrapper.find('[data-campo="0"]').element.value).toBe(
       'Abre no domingo?'
     );
+    expect(volta()).toBe('Voltar para as de antes');
+    // Só preenche os campos: sem Salvar, nada vai ao Instagram.
+    expect(InboxesAPI.publicarPerguntasDoInstagram).not.toHaveBeenCalled();
   });
 
-  it('with every field blank, says what is missing and the AI still writes', async () => {
+  it('never loses what was typed, even over what the AI wrote', async () => {
+    const { wrapper } = await montar({
+      dados: estado({ estado: 'publicada', de_antes: DE_LA }),
+    });
+    const primeira = () => wrapper.find('[data-campo="0"]').element.value;
+    await tocar(wrapper, '[data-mudar]');
+    await wrapper.find('[data-campo="0"]').setValue('Abre no domingo?');
+    await tocar(wrapper, '[data-voltar-para-antes]');
+    responde('escreverPerguntasDoInstagram', { escritas: ['Como eu pago?'] });
+    await tocar(wrapper, '[data-escrever-outras]');
+    await wrapper.find('[data-campo="0"]').setValue('Aceita pix?');
+
+    const vistas = [];
+    for (let toque = 0; toque < 3; toque += 1) {
+      // eslint-disable-next-line no-await-in-loop
+      await tocar(wrapper, '[data-voltar-para-antes]');
+      vistas.push(primeira());
+    }
+    expect(vistas).toEqual([DE_LA[0], 'Abre no domingo?', 'Aceita pix?']);
+  });
+
+  it('without an AI key, the first time is written by hand, with an example', async () => {
+    const { wrapper } = await montar({
+      dados: estado({ ...SEM_AGENTE, daqui: DELA, pode_escrever: false }),
+    });
+    await tocar(wrapper, '[data-mudar]');
+    expect(wrapper.find('[data-escrever-outras]').exists()).toBe(false);
+    expect(
+      wrapper.findAll('[data-campo]').map(campo => campo.element.placeholder)
+    ).toEqual(['', '', 'Exemplo: Vocês entregam no meu bairro?', '']);
+
+    responde('publicarPerguntasDoInstagram', estado({ estado: 'publicando' }));
+    await wrapper.find('[data-campo="2"]').setValue('Aceita pix?');
+    await tocar(wrapper, '[data-salvar]');
+    expect(InboxesAPI.publicarPerguntasDoInstagram).toHaveBeenCalledWith(9, [
+      ...DELA,
+      'Aceita pix?',
+    ]);
+  });
+
+  it('with every field blank, saving says what is missing and the AI still writes', async () => {
     const { wrapper } = await montar({
       dados: estado({ estado: 'publicada' }),
     });
@@ -291,8 +339,15 @@ describe('TrazerConversas', () => {
     await wrapper.find('[data-campo="0"]').setValue('');
     expect(wrapper.find('[data-sem-pergunta]').exists()).toBe(false);
     await wrapper.find('[data-campo="1"]').setValue(' ');
-    expect(wrapper.find('[data-sem-pergunta]').exists()).toBe(true);
-    expect(wrapper.find('[data-salvar]').attributes('disabled')).toBeDefined();
+    expect(wrapper.find('[data-sem-pergunta]').exists()).toBe(false);
+    await tocar(wrapper, '[data-salvar]');
+    expect(InboxesAPI.publicarPerguntasDoInstagram).not.toHaveBeenCalled();
+    const primeiro = wrapper.find('[data-campo="0"]');
+    expect(wrapper.find('[data-sem-pergunta]').attributes('role')).toBe(
+      'alert'
+    );
+    expect(document.activeElement).toBe(primeiro.element);
+    expect(primeiro.attributes('aria-describedby')).toBe('falta-pergunta');
 
     responde('escreverPerguntasDoInstagram', { escritas: ['Como eu pago?'] });
     await tocar(wrapper, '[data-escrever-outras]');
@@ -426,11 +481,15 @@ describe('TrazerConversas', () => {
     const { wrapper } = await montar({
       dados: estado({ estado: 'publicada', no_instagram: DELA }),
     });
-    falha('tirarPerguntasDoInstagram');
+    InboxesAPI.tirarPerguntasDoInstagram.mockRejectedValue(
+      Object.assign(new Error('422'), {
+        response: { status: 422, data: { error: 'continuam' } },
+      })
+    );
     await tocar(wrapper, '[data-tirar]');
     expect(InboxesAPI.tirarPerguntasDoInstagram).not.toHaveBeenCalled();
     await tocar(wrapper, '[data-confirmar-tirar]');
-    expect(wrapper.find('[data-falha="TIRANDO"]').text()).toContain(
+    expect(wrapper.find('[data-falha="TIRANDO.CONTINUAM"]').text()).toContain(
       'continuam no Instagram'
     );
 
@@ -450,6 +509,24 @@ describe('TrazerConversas', () => {
     expect(wrapper.find('[data-saiu]').exists()).toBe(true);
     expect(wrapper.find('[data-etiqueta]').text()).toBe('Fora do Instagram');
     expect(wrapper.find('[data-mostrar]').text()).toBe('Mostrar de novo');
+  });
+
+  it('when the answer is lost, says they are off only if they are, and otherwise claims nothing', async () => {
+    const { wrapper } = await montar({
+      dados: estado({ estado: 'publicada', no_instagram: DELA }),
+    });
+    falha('tirarPerguntasDoInstagram');
+    responde('perguntasDoInstagram', estado({ estado: 'publicada' }));
+    await tocar(wrapper, '[data-confirmar-tirar]');
+    const aviso = wrapper.find('[data-falha="TIRANDO.SEM_SABER"]');
+    expect(aviso.text()).toContain('Ainda não sabemos');
+    expect(aviso.text()).not.toContain('continuam');
+    expect(wrapper.find('[data-etiqueta]').exists()).toBe(false);
+
+    responde('perguntasDoInstagram', estado({ estado: 'retirada' }));
+    await tocar(wrapper, '[data-tentar-de-novo]');
+    expect(wrapper.find('[data-falha]').exists()).toBe(false);
+    expect(wrapper.find('[data-saiu]').exists()).toBe(true);
   });
 
   it('with the login down, only reads what we keep and asks for the channel again', async () => {

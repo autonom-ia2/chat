@@ -56,12 +56,12 @@ RSpec.describe 'Api::V1::Accounts::Inboxes::InstagramPerguntas', type: :request 
     expect(response.parsed_body).to include('estado' => 'publicada', 'daqui' => ['Onde fica a loja?'])
   end
 
-  it 'tirar só vale quando o Instagram confirma', :aggregate_failures do
+  it 'tirar só vale quando saíram; senão, diz se vimos que continuam lá', :aggregate_failures do
     create(:instagram_porta, account: account, inbox: inbox, estado: 'publicada', perguntas: ['Tem vaga?'])
     allow(cliente).to receive(:apagar).and_return(Meta::AdsGraphClient::Result.new(ok: false, http_code: 500),
                                                   Meta::AdsGraphClient::Result.new(ok: true, http_code: 200))
 
-    pedir(:delete)
+    expect(pedir(:delete)).to eq('error' => 'continuam')
     expect(response).to have_http_status(:unprocessable_entity)
     expect(pedir(:delete)).to include('estado' => 'retirada', 'daqui' => ['Tem vaga?'])
   end

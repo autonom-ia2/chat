@@ -66,6 +66,30 @@ RSpec.describe Instagram::Portas::Publicacao do
     expect(porta.reload).to have_attributes(estado: 'publicada', antes: nossas)
   end
 
+  it 'na volta, o que mudou no Instagram nesse meio-tempo fica guardado antes de sair', :aggregate_failures do
+    allow(Rails).to receive(:cache).and_return(ActiveSupport::Cache::MemoryStore.new)
+    porta(antes: do_dono, perguntas: ['Onde fica a loja?'])
+    trocadas = [{ 'locale' => 'default', 'call_to_actions' => [{ 'question' => 'Abre no feriado?', 'payload' => 'OUTRO' }] }]
+    no_instagram(trocadas)
+    allow(cliente).to receive(:publicar) do |grupos|
+      expect(grupos).to eq(do_dono)
+      expect(Rails.cache.read("instagram_portas:sai:#{porta.id}")).to eq(trocadas)
+      deu
+    end
+
+    expect(described_class.new(porta).call).to be(true)
+    expect(porta.reload).to have_attributes(estado: 'publicada', antes: trocadas)
+  end
+
+  it 'na volta, sem conseguir ler, não publica', :aggregate_failures do
+    porta(antes: do_dono, perguntas: ['Onde fica a loja?'])
+    allow(cliente).to receive(:ler).and_return(resultado(sucesso: false, http: 500))
+
+    expect(described_class.new(porta).call).to be(false)
+    expect(cliente).not_to have_received(:publicar)
+    expect(porta.reload).to have_attributes(estado: 'falhou', antes: do_dono)
+  end
+
   it 'a volta que a Meta aplicou sem a resposta chegar não perde o conjunto que saiu', :aggregate_failures do
     allow(Rails).to receive(:cache).and_return(ActiveSupport::Cache::MemoryStore.new)
     porta(antes: do_dono, perguntas: ['Onde fica a loja?'])
