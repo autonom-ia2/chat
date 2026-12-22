@@ -42,7 +42,7 @@ const estado = ref(null);
 // A resposta a caminho (ESTADO.SIM ou ESTADO.NAO) ou 'desfazer'; vazio: nada a caminho.
 const salvando = ref('');
 const falhou = ref(false);
-// As caixas em que um agente responde esta pessoa: nas outras, a confirmação não promete a IA.
+// As caixas em que um agente responde esta pessoa: nas outras, a faixa não promete a IA.
 const caixasComAgente = ref([]);
 
 const raiz = ref(null);
@@ -246,7 +246,10 @@ const apoioDoNao = () => {
     : '';
 };
 const apoio = computed(() => {
-  if (perguntando.value) return t('PESSOA_PROXIMA.PERGUNTA.APOIO');
+  if (perguntando.value)
+    return semAgente.value
+      ? t('PESSOA_PROXIMA.PERGUNTA.APOIO_SEM_AGENTE')
+      : t('PESSOA_PROXIMA.PERGUNTA.APOIO');
   if (estado.value === ESTADO.NAO) return apoioDoNao();
   if (falhou.value)
     return t('PESSOA_PROXIMA.PRONTO.SIM.AINDA', { nome: nome.value });

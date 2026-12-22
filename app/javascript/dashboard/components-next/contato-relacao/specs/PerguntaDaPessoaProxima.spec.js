@@ -543,6 +543,20 @@ describe('PerguntaDaPessoaProxima', () => {
     });
 
     it.each([
+      [
+        'com agente',
+        [5],
+        'a conversa pessoal fica com você e a IA só responde sobre a empresa.',
+      ],
+      ['sem agente', [], 'a conversa pessoal fica com você.'],
+    ])('a pergunta, %s na caixa', async (_c, caixas, fim) => {
+      perguntar(true, caixas);
+      const w = montar('administrator', COM_IA);
+      await flushPromises();
+      expect(apoio(w).text()).toBe(`Família, amigo ou sócio. Se for, ${fim}`);
+    });
+
+    it.each([
       ['com a IA dos comentários só', COM_IA],
       ['com você', COM_VOCE],
       ['sem ninguém', com(null)],

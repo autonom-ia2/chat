@@ -7,6 +7,7 @@
     "PERGUNTA": {
       "TITULO": "{nome} é uma pessoa próxima de você?",
       "APOIO": "Família, amigo ou sócio. Se for, a conversa pessoal fica com você e a IA só responde sobre a empresa.",
+      "APOIO_SEM_AGENTE": "Família, amigo ou sócio. Se for, a conversa pessoal fica com você.",
       "SIM": "Sim, é próxima",
       "NAO": "Não",
       "AGORA_NAO": "Agora não",
