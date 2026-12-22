@@ -10,7 +10,7 @@
 #
 # It's strongly recommended that you check this file into your version control system.
 
-ActiveRecord::Schema[8.0].define(version: 2026_12_22_091052) do
+ActiveRecord::Schema[8.0].define(version: 2026_12_22_093127) do
   # These extensions should be enabled to support this database
   enable_extension "pg_catalog.plpgsql"
   enable_extension "pg_stat_statements"
@@ -2307,6 +2307,20 @@ ActiveRecord::Schema[8.0].define(version: 2026_12_22_091052) do
     t.check_constraint "segurado_sexo::text = ANY ('{F,M}'::text[])", name: "carteira_apolices_sexo"
     t.check_constraint "tipo::text = ANY ('{auto,residencial,vida,empresarial,outro}'::text[])", name: "carteira_apolices_tipo"
     t.check_constraint "valor_centavos IS NULL OR valor_centavos >= 0", name: "carteira_apolices_valor"
+  end
+
+  create_table "carteira_confirmacoes", force: :cascade do |t|
+    t.bigint "account_id", null: false
+    t.bigint "contact_inbox_id", null: false
+    t.string "documento"
+    t.datetime "confirmada_em"
+    t.datetime "usada_em"
+    t.integer "erros", default: 0, null: false
+    t.datetime "errou_em"
+    t.datetime "created_at", null: false
+    t.datetime "updated_at", null: false
+    t.index ["account_id"], name: "index_carteira_confirmacoes_on_account_id"
+    t.index ["contact_inbox_id"], name: "index_carteira_confirmacoes_on_contact_inbox_id", unique: true
   end
 
   create_table "carteira_leitura_itens", force: :cascade do |t|
@@ -6095,6 +6109,8 @@ ActiveRecord::Schema[8.0].define(version: 2026_12_22_091052) do
   add_foreign_key "carteira_apolices", "companies", on_delete: :nullify
   add_foreign_key "carteira_apolices", "contacts"
   add_foreign_key "carteira_apolices", "crm_cards", on_delete: :nullify
+  add_foreign_key "carteira_confirmacoes", "accounts"
+  add_foreign_key "carteira_confirmacoes", "contact_inboxes", on_delete: :cascade
   add_foreign_key "carteira_leitura_itens", "accounts"
   add_foreign_key "carteira_leitura_itens", "carteira_apolices", column: "apolice_id", on_delete: :nullify
   add_foreign_key "carteira_leitura_itens", "carteira_leituras", column: "leitura_id", on_delete: :cascade
