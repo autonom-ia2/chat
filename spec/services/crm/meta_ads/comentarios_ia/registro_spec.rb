@@ -33,6 +33,25 @@ RSpec.describe Crm::MetaAds::ComentariosIa::Registro do
     expect(acoes.find_by(action: 'ai_unread')).to have_attributes(ai_decision: nil, ai_reason: nil)
   end
 
+  describe 'o assunto do comentário da pessoa próxima (#4009)' do
+    it 'sobrevive à leitura que o job solta, e não conta como "Esperando você"', :aggregate_failures do
+      described_class.reservar!(comentario)
+
+      expect(described_class.assunto(comentario)).to be_nil
+      expect(described_class.assunto!(comentario, 'assunto' => 'pessoal', 'certeza' => 0.91)).to eq('assunto' => 'pessoal', 'certeza' => 0.91)
+
+      described_class.soltar!(comentario, described_class::LIDO)
+      expect(described_class.assunto(comentario)).to eq('assunto' => 'pessoal', 'certeza' => 0.91)
+      expect(described_class.assunto(comentario('c-2'))).to be_nil
+      expect(Crm::MetaAds::ComentariosIa::Esperando.por_anuncio(account.id, ['120'])).to eq('120' => 0)
+    end
+
+    it 'a certeza é cortada, nunca arredondada até a mínima' do
+      expect(described_class.assunto!(comentario, 'assunto' => 'empresa', 'certeza' => 0.6996)['certeza']).to eq(0.699)
+      expect(described_class.assunto!(comentario('c-2'), 'assunto' => 'empresa', 'certeza' => 1)['certeza']).to eq(1.0)
+    end
+  end
+
   it 'a pessoa reservada pelo mesmo comentário (o job tentando de novo depois de um limite da Meta) segue reservada para ele' do
     item = Crm::MetaAds::ComentariosIa::Comentario.new(network: 'instagram', account_id: account.id, comment_id: 'c-1', post_id: '1790',
                                                        from_id: 'igsid-1')

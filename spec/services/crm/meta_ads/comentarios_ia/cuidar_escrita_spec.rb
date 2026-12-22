@@ -94,43 +94,6 @@ RSpec.describe Crm::MetaAds::ComentariosIa::Cuidar do
     expect(rede).not_to have_received(:privado)
   end
 
-  # #4009: a pessoa próxima que comenta a palavra do post recebe o material como todo mundo; só a conversa pessoal fica com o
-  # dono. Aqui o Classificador é o de verdade, com o modelo dublado.
-  describe 'com pessoa próxima' do
-    let(:modelo) { instance_double(Crm::Ai::ResponsesClient) }
-    let(:contact) { create(:contact, account: account, relacao: :proxima) }
-
-    before do
-      account.enable_features!('contato_relacao', 'agente_sabe_quem_fala')
-      create(:contact_inbox, contact: contact, inbox: inbox, source_id: 'igsid-1')
-      allow(Crm::Ai::Config).to receive(:enabled?).and_return(true)
-      allow(Crm::MetaAds::ComentariosIa::ChaveDaConta).to receive(:de).and_return({ api_key: 'x' })
-      allow(Crm::Ai::ResponsesClient).to receive(:new).and_return(modelo)
-      allow(escrita).to receive(:textos).and_return(privado: 'Oi! Aqui está o material.', publico: 'Te mandei!')
-    end
-
-    def comenta(texto, decisao)
-      allow(rede).to receive(:ler).and_return({ text: texto, from_name: 'ana.exemplo' })
-      allow(modelo).to receive(:create).and_return({ text: { decision: decisao, certainty: 0.95, reason: 'x' }.to_json })
-      described_class.new(comentario, rede: rede, conversa: conversa, registro: registro).call
-    end
-
-    it '"TIME" continua entregando o material', :aggregate_failures do
-      comenta('TIME', 'private')
-
-      expect(rede).to have_received(:privado).with(care, texto: 'Oi! Aqui está o material.')
-      expect(rede).to have_received(:responder).with('Te mandei!')
-    end
-
-    it 'conversa pessoal fica com o dono, sem resposta', :aggregate_failures do
-      comenta('Saudade! Quando vem aqui em casa?', 'close_person')
-
-      expect(registro).to have_received(:gravar!).with(an_object_having_attributes(comment_id: 'c-1'), described_class::FICA_COM_O_DONO)
-      expect(rede).not_to have_received(:privado)
-      expect(rede).not_to have_received(:responder)
-    end
-  end
-
   it 'frases fixas (sem agente que possa escrever): manda a mensagem e a frase do dono, como hoje', :aggregate_failures do
     decide('private')
     allow(escrita).to receive(:textos).and_return({})

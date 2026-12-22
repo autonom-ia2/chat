@@ -5,6 +5,8 @@
 # `da_empresa?` só é true com a certeza mínima. Na dúvida, com a IA fora do ar ou a resposta fora do formato, false: o
 # agente não responde e a conversa vai para quem marcou. Um robô falando com a mãe do dono é o pior erro; uma pergunta de
 # preço que espera uma pessoa é o menor. O log conta a falha, sem o texto.
+#
+# No comentário de um post, a mesma pergunta com o que existe lá: Crm::MetaAds::ComentariosIa::AssuntoPessoal.
 class Autonomia::Agents::Operate::AssuntoComPessoaProxima
   FEATURE = 'agente_pessoa_proxima'.freeze
   MODELO = Crm::Ai::Config::MODEL_CLASSIFY
@@ -65,22 +67,32 @@ class Autonomia::Agents::Operate::AssuntoComPessoaProxima
     @cliente = cliente
   end
 
-  def da_empresa?
-    return false if @mensagem.empty?
-
-    resposta = perguntar
+  def self.da_empresa?(resposta)
     resposta.present? && resposta['assunto'] == DA_EMPRESA && resposta['certeza'] >= CERTEZA_MINIMA
   end
 
+  def da_empresa? = self.class.da_empresa?(avaliar)
+
+  # { 'assunto' =>, 'certeza' => }, ou nil quando não há texto ou o modelo não decidiu.
+  def avaliar
+    perguntar unless @mensagem.empty?
+  end
+
   private
+
+  def conta = @agent.account
+
+  def instrucao = INSTRUCAO
+
+  def prazo = PRAZO_S
 
   # { 'assunto' =>, 'certeza' => } conferido, ou nil.
   def perguntar
     return falhou('ia_desligada') unless Crm::Ai::Config.enabled?
     return falhou('sem_credencial') if cliente.nil?
 
-    resposta = JSON.parse(cliente.create(model: MODELO, instructions: INSTRUCAO, input: entrada.to_json, schema: SCHEMA,
-                                         timeout: PRAZO_S, total_timeout: PRAZO_S)[:text].to_s)
+    resposta = JSON.parse(cliente.create(model: MODELO, instructions: instrucao, input: entrada.to_json, schema: SCHEMA,
+                                         timeout: prazo, total_timeout: prazo)[:text].to_s)
     valida?(resposta) ? resposta : falhou('malformada')
   rescue Crm::Ai::ResponsesClient::Error, JSON::ParserError => e
     falhou(e.class.name)
@@ -91,7 +103,7 @@ class Autonomia::Agents::Operate::AssuntoComPessoaProxima
   end
 
   def cliente
-    @cliente ||= self.class.cliente_da_conta(@agent.account)
+    @cliente ||= self.class.cliente_da_conta(conta)
   end
 
   def entrada
