@@ -235,4 +235,53 @@ describe('PerguntaDaPessoaProxima', () => {
 
     expect(faixa(w).exists()).toBe(false);
   });
+
+  it('respondeu Não e outra pessoa marcou depois: o Desfazer some, para não apagar a marca dela', async () => {
+    perguntar(true);
+    const w = montar();
+    await flushPromises();
+    gravou('interessado');
+    await tocar(w, NAO);
+    expect(w.find('[data-desfazer]').exists()).toBe(true);
+
+    loja.dados.contatos = {
+      [contactId]: { id: contactId, name: 'Ana', relacao: 'parceiro' },
+    };
+    await flushPromises();
+    expect(faixa(w).exists()).toBe(false);
+  });
+
+  it.each([
+    [
+      'no painel',
+      () => emitter.emit(RELACAO_MUDOU, { contactId, origem: 'painel' }),
+    ],
+    [
+      'por outra pessoa',
+      () => {
+        loja.dados.contatos = {
+          [contactId]: { id: contactId, name: 'Ana', relacao: 'proxima' },
+        };
+      },
+    ],
+  ])(
+    'a relação mudou %s com a primeira leitura a caminho: a resposta velha não vale',
+    async (_caso, mudar) => {
+      let responder;
+      CrmContatoRelacaoAPI.show.mockReturnValueOnce(
+        new Promise(resolve => {
+          responder = resolve;
+        })
+      );
+      const w = montar();
+      await flushPromises();
+      perguntar(false);
+      mudar();
+      responder({ data: { perguntar: true } });
+      await flushPromises();
+
+      expect(CrmContatoRelacaoAPI.show).toHaveBeenCalledTimes(2);
+      expect(faixa(w).exists()).toBe(false);
+    }
+  );
 });

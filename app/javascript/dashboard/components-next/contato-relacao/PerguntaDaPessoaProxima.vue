@@ -13,7 +13,7 @@ import { useMapGetter } from 'dashboard/composables/store';
 import { useAdmin } from 'dashboard/composables/useAdmin';
 import { emitter } from 'shared/helpers/mitt';
 import Button from 'dashboard/components-next/button/Button.vue';
-import { RELACAO, RELACAO_MUDOU, ehProxima, ler } from './relacaoDoContato';
+import { RELACAO, RELACAO_MUDOU, ler } from './relacaoDoContato';
 import { deixadaParaDepois, deixarParaDepois } from './agoraNao';
 import { primeiroNomeDoContato } from './primeiroNome';
 import { useGravarRelacao } from './useGravarRelacao';
@@ -44,6 +44,7 @@ let leitura = 0;
 const perguntar = async () => {
   leitura += 1;
   const minha = leitura;
+  const antes = contato.value?.relacao;
   let resposta = null;
   try {
     resposta = await ler(props.contactId);
@@ -52,6 +53,11 @@ const perguntar = async () => {
     return;
   }
   if (minha !== leitura) return;
+  // A relação mudou enquanto a resposta vinha: ela já não vale.
+  if (antes && contato.value?.relacao !== antes) {
+    perguntar();
+    return;
+  }
   estado.value = resposta.perguntar ? ESTADO.PERGUNTA : null;
   falhou.value = false;
 };
@@ -107,25 +113,26 @@ const agoraNao = () => {
   fechar();
 };
 
-watch(
-  () => [props.contactId, isAdmin.value],
-  ([contactId, admin]) => {
-    if (contactId && admin && !deixadaParaDepois(contactId)) perguntar();
-  },
-  { immediate: true }
-);
+const lerSePuder = () => {
+  const { contactId } = props;
+  if (contactId && isAdmin.value && !deixadaParaDepois(contactId)) perguntar();
+};
+watch(() => [props.contactId, isAdmin.value], lerSePuder, { immediate: true });
 
 // Outra pessoa respondeu, ou a relação mudou no painel: a pergunta (ou a confirmação) que já não vale sai.
 const conferir = () => {
   if (salvando.value) return;
   if (perguntando.value) perguntar();
-  else if (estado.value === ESTADO.SIM && !ehProxima(contato.value)) fechar();
+  // O "Desfazer" só vale sobre a resposta dada aqui: nunca sobre a marca que outra pessoa pôs depois.
+  else if (contato.value?.relacao !== RELACAO_DA_RESPOSTA[estado.value])
+    fechar();
 };
 watch(contato, conferir);
 const aoMudarFora = ({ contactId, origem }) => {
   if (origem === eu || contactId !== props.contactId) return;
-  if (perguntando.value) conferir();
-  else fechar();
+  // Também com a primeira leitura a caminho: a resposta dela já nasceu velha.
+  if (estado.value && !perguntando.value) fechar();
+  else if (!salvando.value) lerSePuder();
 };
 emitter.on(RELACAO_MUDOU, aoMudarFora);
 onBeforeUnmount(() => emitter.off(RELACAO_MUDOU, aoMudarFora));

@@ -254,8 +254,9 @@ const arquivar = () => {
 const deixar = () => responder(false);
 
 // Outra parte da tela (a pergunta na conversa) ou outra pessoa da equipe mudou a relação: lê de novo.
+// Vale também com a primeira leitura a caminho: a resposta velha é descartada (useParteDoPainel).
 const lerDeNovo = () => {
-  if (dados.value && !salvando.value) carregar(props.contactId);
+  if (!salvando.value) carregar(props.contactId);
 };
 const aoMudarFora = ({ contactId, origem }) => {
   if (origem !== idDoEfeito && contactId === props.contactId) lerDeNovo();
@@ -264,8 +265,10 @@ emitter.on(RELACAO_MUDOU, aoMudarFora);
 onBeforeUnmount(() => emitter.off(RELACAO_MUDOU, aoMudarFora));
 watch(
   () => contatoPorId.value(props.contactId)?.relacao,
-  nova => {
-    if (nova && nova !== dados.value?.relacao) lerDeNovo();
+  (nova, antes) => {
+    // Sem `antes`, é só o contato chegando ao store: a primeira leitura já cuida.
+    if (nova && (dados.value || antes) && nova !== dados.value?.relacao)
+      lerDeNovo();
   }
 );
 

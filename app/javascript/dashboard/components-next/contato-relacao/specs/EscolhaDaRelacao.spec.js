@@ -441,4 +441,34 @@ describe('EscolhaDaRelacao: pessoa próxima', () => {
     await flushPromises();
     expect(CrmContatoRelacaoAPI.show).toHaveBeenCalledTimes(3);
   });
+
+  it('respondeu na conversa antes de a primeira leitura chegar: vale a leitura nova', async () => {
+    let responder;
+    CrmContatoRelacaoAPI.show.mockReturnValueOnce(
+      new Promise(resolve => {
+        responder = resolve;
+      })
+    );
+    const wrapper = montar({}, LIGADA);
+    await flushPromises();
+    CrmContatoRelacaoAPI.show.mockResolvedValue(proxima());
+    emitter.emit(RELACAO_MUDOU, { contactId: 9, origem: 'faixa' });
+    await flushPromises();
+    responder(lido());
+    await flushPromises();
+
+    expect(wrapper.findComponent(ChoiceSelect).props('modelValue')).toBe(
+      'proxima'
+    );
+  });
+
+  it('o contato chegando ao store não faz ler duas vezes', async () => {
+    CrmContatoRelacaoAPI.show.mockReturnValue(new Promise(() => {}));
+    montar({ contactId: 12 }, LIGADA);
+    await flushPromises();
+    loja.dados.contatos = { 12: { id: 12, relacao: 'interessado' } };
+    await flushPromises();
+
+    expect(CrmContatoRelacaoAPI.show).toHaveBeenCalledTimes(1);
+  });
 });
