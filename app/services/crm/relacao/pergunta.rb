@@ -23,8 +23,8 @@ class Crm::Relacao::Pergunta
   end
 
   # As caixas do contato em que um agente responde ao cliente hoje, pelo mesmo contrato do atendimento (Agents::Operate): IA
-  # ligada na conta, agente atendendo e sem estar parado pela cobrança. A IA dos comentários não entra: ela não responde no
-  # Direct.
+  # ligada na conta, agente atendendo, sem estar parado pela cobrança nem em piloto só para outros telefones. A IA dos
+  # comentários não entra: ela não responde no Direct.
   def caixas_com_agente
     return [] unless ::Autonomia::Agents::Config.enabled?(@contact.account)
 
@@ -37,7 +37,12 @@ class Crm::Relacao::Pergunta
   private
 
   def responde?(agente)
-    agente.atende_cliente? && ::Autonomia::Agents::Operate.parado_desde(agente).nil?
+    operar = ::Autonomia::Agents::Operate
+    agente.atende_cliente? && operar.parado_desde(agente).nil? && operar.test_allowlist_permits?(conversas.last, agente)
+  end
+
+  def conversas
+    Conversation.where(account_id: @contact.account_id, contact_id: @contact.id)
   end
 
   def sem_resposta?
@@ -47,7 +52,6 @@ class Crm::Relacao::Pergunta
   # Robô, automação e campanha não são a equipe (Operate::PessoaDaEquipe).
   def equipe_ja_falou?
     pessoa = ::Autonomia::Agents::Operate::PessoaDaEquipe
-    conversas = Conversation.where(account_id: @contact.account_id, contact_id: @contact.id)
     Message.where(account_id: @contact.account_id, conversation_id: conversas.select(:id), sender_type: ['User', nil])
            .outgoing.where(private: false).reorder(id: :desc).limit(MENSAGENS)
            .any? { |message| pessoa.da_pessoa?(message) || pessoa.eco_do_celular?(message) }

@@ -231,7 +231,13 @@ RSpec.describe 'CRM contato relação API', type: :request do
       expect(ler['caixasComAgente']).to eq([])
       allow(Autonomia::Agents::Operate).to receive(:parado_desde).and_call_original
 
-      Autonomia::Agents::Agent.find_by!(account: account).update!(enabled: false)
+      agente = Autonomia::Agents::Agent.find_by!(account: account)
+      agente.update!(config: { 'test_allowlist_phones' => ['+5511900000000'] })
+      expect(ler['caixasComAgente']).to eq([])
+      agente.update!(config: { 'test_allowlist_phones' => [contact.phone_number] })
+      expect(ler['caixasComAgente']).to eq([inbox.id])
+
+      agente.update!(enabled: false)
       expect(ler['caixasComAgente']).to eq([])
     end
 
