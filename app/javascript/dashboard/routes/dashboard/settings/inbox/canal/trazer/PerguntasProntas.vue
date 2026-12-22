@@ -140,9 +140,18 @@ const usarDaqui = computed(() => {
     : t(`${T}.COMPARAR.USAR_EQUIPE`);
 });
 
+// A recusa não mexe nas que já estavam no Instagram: quem não quer mais nenhuma lá também tem saída.
+const recusada = computed(
+  () =>
+    props.podeMudar &&
+    dados.value?.estado === 'recusada' &&
+    tela.value !== TELAS.CAIU
+);
 const etiqueta = computed(() => {
   if (mudando.value || comparando.value || !dados.value || semSaber.value)
     return '';
+  // Com as de antes lá, ou sem sabermos, "Ainda não está" desmentiria o bloco delas.
+  if (recusada.value && dados.value.no_instagram?.length !== 0) return '';
   if (noInstagram.value) return 'NO_AR';
   const semEtiqueta = [TELAS.LENDO, TELAS.NAO_LEU];
   if (semEtiqueta.includes(tela.value)) return '';
@@ -167,7 +176,9 @@ const apoio = computed(() => {
   if (soOTitulo.includes(tela.value)) return '';
   if (!props.podeMudar && !noInstagram.value) return '';
   // Sem a confirmação do Instagram, não dizemos que elas estão lá.
-  return semSaber.value ? '' : t(`${T}.APOIO`);
+  if (semSaber.value) return '';
+  // As recusadas não estão lá: o apoio não fala "destas".
+  return t(recusada.value ? `${T}.APOIO_SEM` : `${T}.APOIO`);
 });
 
 // As duas telas de falha que mostram as perguntas do dono deixam mudar sem perder nada.
@@ -231,13 +242,6 @@ const tirarDoInstagram = async () => {
   confirmarTirar.value?.close();
 };
 
-// A recusa não mexe nas que já estavam no Instagram: quem não quer mais nenhuma lá também tem saída.
-const recusada = computed(
-  () =>
-    props.podeMudar &&
-    dados.value?.estado === 'recusada' &&
-    tela.value !== TELAS.CAIU
-);
 const verAsDeLa = async () => {
   await conferir();
   return leitura.value === 'ok' ? dados.value.no_instagram : null;

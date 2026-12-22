@@ -57,6 +57,8 @@ export const perguntasDaTela = (tela, dados) => {
 export const FALHA_DE_TIRAR = {
   saiu: '',
   entrar: '',
+  mudaram: '',
+  nao_vimos: 'TIRANDO.NAO_VIU',
   continuam: 'TIRANDO.CONTINUAM',
   nao_sabemos: 'TIRANDO.SEM_SABER',
 };

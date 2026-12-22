@@ -528,6 +528,26 @@ describe('TrazerConversas', () => {
         'A pergunta de antes continua'
       );
 
+      // Trocaram com a janela aberta: mostra as novas e pede para confirmar de novo.
+      InboxesAPI.tirarPerguntasDoInstagram.mockRejectedValueOnce(
+        Object.assign(new Error('422'), {
+          response: { status: 422, data: { error: 'mudaram' } },
+        })
+      );
+      responde('conferirPerguntasDoInstagram', recusada());
+      wrapper.findComponent({ name: 'ConfirmarTirar' }).vm.$emit('tirar');
+      await flushPromises();
+      expect(InboxesAPI.tirarPerguntasDoInstagram).toHaveBeenLastCalledWith(9, [
+        DE_LA[0],
+      ]);
+      expect(wrapper.findComponent({ name: 'ConfirmarTirar' }).props()).toEqual(
+        {
+          perguntas: DE_LA,
+          tirando: false,
+          mudaram: true,
+        }
+      );
+
       responde('tirarPerguntasDoInstagram', recusada({ no_instagram: [] }));
       const janela = wrapper.findComponent({ name: 'ConfirmarTirar' });
       janela.vm.$emit('tirar');
@@ -543,6 +563,7 @@ describe('TrazerConversas', () => {
     it('also after the second refusal; without confirmation, says it does not know and tries again', async () => {
       const { wrapper } = await montar({ dados: recusada({ recusas: 2 }) });
       expect(wrapper.find('[data-recusou-de-novo]').exists()).toBe(true);
+      expect(wrapper.find('[data-etiqueta]').exists()).toBe(false);
       await tocar(wrapper, '[data-tirar]');
       falha('tirarPerguntasDoInstagram');
       responde('perguntasDoInstagram', recusada({ no_instagram: null }));
@@ -563,6 +584,15 @@ describe('TrazerConversas', () => {
       );
       await tocar(wrapper, '[data-tentar-de-novo]');
       expect(wrapper.find('[data-saiu]').exists()).toBe(true);
+      expect(wrapper.find('[data-etiqueta]').text()).toContain('Ainda não');
+    });
+
+    it('after canceling the shorter ones, does not say the refused ones are seen there', async () => {
+      const { wrapper } = await montar({ dados: recusada() });
+      await tocar(wrapper, '[data-cancelar]');
+      expect(wrapper.find('[data-mostrar]').exists()).toBe(true);
+      expect(wrapper.find('[data-ainda-la]').exists()).toBe(true);
+      expect(cartao(wrapper).text()).not.toContain('vê estas perguntas');
     });
 
     it('could not see what is there: opens nothing and offers to try again', async () => {
@@ -669,6 +699,20 @@ describe('TrazerConversas', () => {
     await tocar(wrapper, '[data-tentar-de-novo]');
     expect(wrapper.find('[data-falha]').exists()).toBe(false);
     expect(wrapper.find('[data-saiu]').exists()).toBe(true);
+  });
+
+  it('when the login falls while publishing, stops waiting and leads to signing in', async () => {
+    responde(
+      'perguntasDoInstagram',
+      estado({ estado: 'falhou', entrar: true })
+    );
+    const { wrapper } = await montar({
+      dados: estado({ estado: 'publicando' }),
+    });
+    await vi.advanceTimersByTimeAsync(2000);
+    expect(telaAtual(wrapper)).toBe('caiu');
+    await vi.advanceTimersByTimeAsync(60000);
+    expect(InboxesAPI.perguntasDoInstagram).toHaveBeenCalledTimes(1);
   });
 
   it('when the login fell, leads to signing in instead of trying again for nothing', async () => {

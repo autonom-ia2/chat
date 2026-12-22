@@ -8,6 +8,8 @@ import ListaDePerguntas from './ListaDePerguntas.vue';
 defineProps({
   perguntas: { type: Array, default: () => [] },
   tirando: { type: Boolean, default: false },
+  // Trocaram por fora com a janela aberta: a lista já é a nova, e a pessoa confirma de novo.
+  mudaram: { type: Boolean, default: false },
 });
 const emit = defineEmits(['tirar']);
 
@@ -27,6 +29,14 @@ defineExpose({
     :description="$t('INSTAGRAM_PORTAS.PERGUNTAS.TIRANDO.TEXTO')"
   >
     <div v-if="perguntas.length" class="flex flex-col gap-3" data-as-que-saem>
+      <p
+        v-if="mudaram"
+        class="m-0 text-sm leading-relaxed text-n-slate-12 text-pretty"
+        role="alert"
+        data-mudaram
+      >
+        {{ $t('INSTAGRAM_PORTAS.PERGUNTAS.AINDA_LA.MUDARAM') }}
+      </p>
       <p class="m-0 text-sm font-medium text-n-slate-12">
         {{ $t('INSTAGRAM_PORTAS.PERGUNTAS.COMPARAR.AGORA') }}
       </p>

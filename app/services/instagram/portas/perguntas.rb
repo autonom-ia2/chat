@@ -56,6 +56,10 @@ class Instagram::Portas::Perguntas
     'ok'
   end
 
+  def precisa_entrar?
+    @instagram.precisa_entrar?
+  end
+
   # O que está no Instagram pela última conferência; nil se ninguém leu agora há pouco.
   def no_instagram
     return [] if @tirou
@@ -111,10 +115,11 @@ class Instagram::Portas::Perguntas
   end
 
   # 'saiu' | 'continuam' (vimos que estão lá) | 'nao_sabemos' (nem a releitura respondeu, ou ainda estamos publicando) |
-  # 'entrar' (o login caiu: tentar de novo não resolve).
+  # 'entrar' (o login caiu: tentar de novo não resolve) | 'nao_vimos' (não deu para ler, e nada foi apagado) | 'mudaram' (as
+  # que estão lá não são as `vistas` por quem confirmou, e nada foi apagado).
   # Depois de uma recusa, saem as de antes, que continuavam lá: o estado fica, com as recusadas e as mais curtas na tela.
   # A trava é a do job: sem ela, uma publicação em andamento chegaria depois e as poria de volta.
-  def retirar!
+  def retirar!(vistas: nil)
     return 'entrar' if @instagram.precisa_entrar?
     return 'nao_sabemos' if porta.new_record?
 
@@ -123,7 +128,7 @@ class Instagram::Portas::Perguntas
     return 'nao_sabemos' unless trava.lock(chave, TRAVA)
 
     begin
-      apagar_do_instagram
+      apagar_do_instagram(vistas || porta.perguntas)
     ensure
       trava.unlock(chave)
     end
@@ -132,9 +137,12 @@ class Instagram::Portas::Perguntas
   private
 
   # Se o dono mandou publicar enquanto o Instagram respondia, vale a publicação, que o job faz em seguida.
-  def apagar_do_instagram
+  def apagar_do_instagram(vistas)
     vista = porta.reload.updated_at
-    saem = @instagram.lidos || @instagram.ler if porta.estado == 'recusada'
+    saem = @instagram.ler
+    motivo = nao_apagar(saem, vistas)
+    return motivo if motivo
+
     resultado = @instagram.apagar
     return 'entrar' if resultado.token_invalid?
 
@@ -146,6 +154,18 @@ class Instagram::Portas::Perguntas
     end
     @tirou = true
     'saiu'
+  end
+
+  # Sem ver o que está lá, ou com outras no lugar das que a pessoa viu, nada é apagado. nil: pode apagar.
+  def nao_apagar(saem, vistas)
+    return @instagram.precisa_entrar? ? 'entrar' : 'nao_vimos' if saem.nil?
+
+    'mudaram' if trocadas?(GRUPOS.textos(saem), vistas)
+  end
+
+  # Logo depois de publicar, a leitura pode ainda trazer as de antes: não é troca.
+  def trocadas?(textos, vistas)
+    textos.any? && textos != vistas && (porta.estado != 'publicada' || assentou?)
   end
 
   # As que saem depois de uma recusa viram o outro conjunto, para o dono poder voltar a elas. Se eram nossas, não tomam o

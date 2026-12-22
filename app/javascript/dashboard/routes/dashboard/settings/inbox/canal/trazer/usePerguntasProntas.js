@@ -41,6 +41,11 @@ export function usePerguntasProntas({ caixaId, podeMudar, caiu }) {
         try {
           const { data } = await InboxesAPI.perguntasDoInstagram(caixaId());
           if (vale(este)) dados.value = data;
+          // O login caiu no meio: esperar não resolve.
+          if (vale(este) && data.entrar) {
+            leitura.value = 'entrar';
+            return;
+          }
         } catch {
           // Sem internet agora: a próxima volta confere.
         }
@@ -116,20 +121,24 @@ export function usePerguntasProntas({ caixaId, podeMudar, caiu }) {
   const publicar = perguntas =>
     escrever(id => InboxesAPI.publicarPerguntasDoInstagram(id, perguntas));
   const ficar = () => escrever(id => InboxesAPI.ficarComAsDoInstagram(id));
-  // 'saiu' | 'continuam' | 'nao_sabemos' | 'entrar'. A resposta do nosso servidor pode se perder com as perguntas já fora:
+  // 'saiu' | 'continuam' | 'nao_sabemos' | 'nao_vimos' | 'mudaram' (já lemos as novas) | 'entrar'. A resposta do nosso servidor pode se perder com as perguntas já fora:
   // o que ele guardou diz.
-  const tirar = async () => {
+  const tirar = async vistas => {
     const este = novoPedido();
     let resultado = 'saiu';
     try {
-      const { data } = await InboxesAPI.tirarPerguntasDoInstagram(caixaId());
+      const { data } = await InboxesAPI.tirarPerguntasDoInstagram(
+        caixaId(),
+        vistas
+      );
       if (vale(este)) guardar(data);
     } catch (erro) {
       resultado = erro.response?.data?.error || 'nao_sabemos';
     }
     // A tela troca para o aviso de entrar de novo, que é o que resolve.
     if (resultado === 'entrar' && vale(este)) leitura.value = 'entrar';
-    if (['saiu', 'continuam', 'entrar'].includes(resultado)) return resultado;
+    if (resultado === 'mudaram' && vale(este)) await conferir();
+    if (resultado !== 'nao_sabemos') return resultado;
     try {
       const { data } = await InboxesAPI.perguntasDoInstagram(caixaId());
       if (data.estado !== 'retirada') return 'nao_sabemos';

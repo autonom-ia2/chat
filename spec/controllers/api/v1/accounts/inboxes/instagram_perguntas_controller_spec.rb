@@ -57,13 +57,21 @@ RSpec.describe 'Api::V1::Accounts::Inboxes::InstagramPerguntas', type: :request 
   end
 
   it 'tirar só vale quando saíram; senão, diz se vimos que continuam lá', :aggregate_failures do
-    create(:instagram_porta, account: account, inbox: inbox, estado: 'publicada', perguntas: ['Tem vaga?'])
+    create(:instagram_porta, account: account, inbox: inbox, estado: 'publicada', perguntas: ['Onde fica a loja?'])
     allow(cliente).to receive(:apagar).and_return(Meta::AdsGraphClient::Result.new(ok: false, http_code: 500),
                                                   Meta::AdsGraphClient::Result.new(ok: true, http_code: 200))
 
     expect(pedir(:delete)).to eq('error' => 'continuam')
     expect(response).to have_http_status(:unprocessable_entity)
-    expect(pedir(:delete)).to include('estado' => 'retirada', 'daqui' => ['Tem vaga?'])
+    expect(pedir(:delete)).to include('estado' => 'retirada', 'daqui' => ['Onde fica a loja?'])
+  end
+
+  it 'depois de uma recusa, só tira as que a pessoa viu', :aggregate_failures do
+    create(:instagram_porta, account: account, inbox: inbox, estado: 'recusada', perguntas: ['Tem vaga?'])
+    allow(cliente).to receive(:apagar).and_return(Meta::AdsGraphClient::Result.new(ok: true, http_code: 200))
+
+    expect(pedir(:delete, vistas: ['Outra?'])).to eq('error' => 'mudaram')
+    expect(pedir(:delete, vistas: ['Onde fica a loja?'])).to include('estado' => 'recusada', 'no_instagram' => [], 'daqui' => ['Tem vaga?'])
   end
 
   it 'escrever outras devolve sem guardar', :aggregate_failures do

@@ -61,8 +61,10 @@ describe('#InboxesAPI', () => {
       });
       inboxesAPI.ficarComAsDoInstagram(2);
       expect(axiosMock.post).toHaveBeenCalledWith(`${url}/ficar`);
-      inboxesAPI.tirarPerguntasDoInstagram(2);
-      expect(axiosMock.delete).toHaveBeenCalledWith(url);
+      inboxesAPI.tirarPerguntasDoInstagram(2, ['Tem vaga?']);
+      expect(axiosMock.delete).toHaveBeenCalledWith(url, {
+        data: { vistas: ['Tem vaga?'] },
+      });
     });
 
     it('#getCampaigns', () => {

@@ -152,8 +152,11 @@ class Inboxes extends CacheEnabledApiClient {
     return axios.post(`${this.url}/${inboxId}/instagram_perguntas/ficar`);
   }
 
-  tirarPerguntasDoInstagram(inboxId) {
-    return axios.delete(`${this.url}/${inboxId}/instagram_perguntas`);
+  // vistas: depois de uma recusa, as que a pessoa viu que estão lá.
+  tirarPerguntasDoInstagram(inboxId, vistas) {
+    return axios.delete(`${this.url}/${inboxId}/instagram_perguntas`, {
+      data: { vistas },
+    });
   }
 
   setCallRecording(inboxId, { recordingEnabled, transcriptionEnabled }) {

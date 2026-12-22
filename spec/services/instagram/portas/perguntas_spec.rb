@@ -142,42 +142,68 @@ RSpec.describe Instagram::Portas::Perguntas do
   end
 
   describe '#retirar!' do
-    before { porta_em('publicada', perguntas: ['Tem vaga?']) }
+    let(:lidas) { resultado(data: { 'data' => nossas }) }
+
+    before do
+      porta_em('publicada', perguntas: ['Tem vaga?'])
+      no_instagram(nossas)
+    end
+
+    it 'trocaram por fora: não apaga o que o dono não viu', :aggregate_failures do
+      no_instagram(do_dono)
+      allow(cliente).to receive(:apagar)
+
+      expect(perguntas.retirar!).to eq('mudaram')
+      expect(cliente).not_to have_received(:apagar)
+    end
+
+    it 'logo depois de publicar, a leitura atrasada não conta como troca' do
+      perguntas.porta.update!(updated_at: Time.current)
+      no_instagram(do_dono)
+      allow(cliente).to receive(:apagar).and_return(resultado(data: { 'success' => true }))
+
+      expect(perguntas.retirar!).to eq('saiu')
+    end
+
+    it 'sem conseguir ler, não apaga', :aggregate_failures do
+      allow(cliente).to receive(:ler).and_return(resultado(sucesso: false, http: 500))
+      allow(cliente).to receive(:apagar)
+
+      expect(perguntas.retirar!).to eq('nao_vimos')
+      expect(cliente).not_to have_received(:apagar)
+    end
 
     it 'o Instagram confirmou: saiu, sem reler, e as perguntas ficam guardadas', :aggregate_failures do
-      allow(cliente).to receive(:ler)
       allow(cliente).to receive(:apagar).and_return(resultado(data: { 'success' => true }))
 
       expect(perguntas.retirar!).to eq('saiu')
       expect(perguntas.porta.reload).to have_attributes(estado: 'retirada', perguntas: ['Tem vaga?'])
-      expect(cliente).not_to have_received(:ler)
+      expect(cliente).to have_received(:ler).once
     end
 
     describe 'com o prazo estourado' do
       before { allow(cliente).to receive(:apagar).and_return(resultado(sucesso: false, http: nil)) }
 
       it 'e a releitura as encontra: continuam lá', :aggregate_failures do
-        no_instagram(nossas)
-
         expect(perguntas.retirar!).to eq('continuam')
         expect(perguntas.porta.reload.estado).to eq('publicada')
       end
 
       it 'e a releitura não as encontra: saíram', :aggregate_failures do
-        no_instagram([])
+        allow(cliente).to receive(:ler).and_return(lidas, resultado(data: { 'data' => [] }))
 
         expect(perguntas.retirar!).to eq('saiu')
         expect(perguntas.porta.reload).to have_attributes(estado: 'retirada', perguntas: ['Tem vaga?'])
       end
 
       it 'e a releitura mostra que o login caiu: pede para entrar' do
-        allow(cliente).to receive(:ler).and_return(resultado(sucesso: false, http: 401, code: 190))
+        allow(cliente).to receive(:ler).and_return(lidas, resultado(sucesso: false, http: 401, code: 190))
 
         expect(perguntas.retirar!).to eq('entrar')
       end
 
       it 'e a releitura também falha: não afirma nada', :aggregate_failures do
-        allow(cliente).to receive(:ler).and_return(resultado(sucesso: false, http: nil))
+        allow(cliente).to receive(:ler).and_return(lidas, resultado(sucesso: false, http: nil))
 
         expect(perguntas.retirar!).to eq('nao_sabemos')
         expect(perguntas.porta.reload.estado).to eq('publicada')
@@ -185,11 +211,10 @@ RSpec.describe Instagram::Portas::Perguntas do
     end
 
     it 'o login caiu: pede para entrar, sem reler nem tentar outra vez', :aggregate_failures do
-      allow(cliente).to receive(:ler)
       allow(cliente).to receive(:apagar).and_return(resultado(sucesso: false, http: 401, code: 190))
 
       expect(perguntas.retirar!).to eq('entrar')
-      expect(cliente).not_to have_received(:ler)
+      expect(cliente).to have_received(:ler).once
       expect(perguntas.porta.reload.estado).to eq('publicada')
     end
   end
@@ -208,18 +233,18 @@ RSpec.describe Instagram::Portas::Perguntas do
       described_class.new(inbox).conferir!
 
       expect(perguntas.no_instagram).to eq(['Tem vaga?'])
-      expect(perguntas.retirar!).to eq('saiu')
+      expect(perguntas.retirar!(vistas: ['Tem vaga?'])).to eq('saiu')
       expect(perguntas.no_instagram).to eq([])
       expect(porta.reload).to have_attributes(estado: 'recusada', antes: nossas, **recusadas)
     end
 
-    it 'a leitura de quando tocou já venceu: lê de novo antes de apagar, para guardar as que saem' do
-      porta = porta_em('recusada', antes: [], **recusadas)
-      no_instagram(nossas)
+    it 'trocaram enquanto a pessoa confirmava: não apaga, e a leitura nova fica para a tela', :aggregate_failures do
+      porta_em('recusada', antes: [], **recusadas)
+      no_instagram(do_dono)
 
-      perguntas.retirar!
-
-      expect(porta.reload.antes).to eq(nossas)
+      expect(perguntas.retirar!(vistas: ['Tem vaga?'])).to eq('mudaram')
+      expect(cliente).not_to have_received(:apagar)
+      expect(described_class.new(inbox).no_instagram).to eq(['Onde fica a loja?'])
     end
 
     it 'as nossas não tomam o lugar da cópia do que era do dono' do
@@ -227,7 +252,7 @@ RSpec.describe Instagram::Portas::Perguntas do
       no_instagram(nossas)
       described_class.new(inbox).conferir!
 
-      expect { perguntas.retirar! }.not_to(change { porta.reload.antes })
+      expect { perguntas.retirar!(vistas: ['Tem vaga?']) }.not_to(change { porta.reload.antes })
     end
 
     it 'sem confirmação, não diz que saíram', :aggregate_failures do
@@ -235,7 +260,7 @@ RSpec.describe Instagram::Portas::Perguntas do
       allow(cliente).to receive(:apagar).and_return(resultado(sucesso: false, http: nil))
       no_instagram(nossas)
 
-      expect(perguntas.retirar!).to eq('continuam')
+      expect(perguntas.retirar!(vistas: ['Tem vaga?'])).to eq('continuam')
       expect(porta.reload).to have_attributes(estado: 'recusada', antes: [])
     end
   end
@@ -257,6 +282,7 @@ RSpec.describe Instagram::Portas::Perguntas do
 
     it 'o dono mandou publicar enquanto o Instagram apagava: vale a publicação, e a trava é solta', :aggregate_failures do
       porta = porta_em('publicada', perguntas: ['Tem vaga?'])
+      no_instagram(nossas)
       allow(cliente).to receive(:apagar) do
         described_class.new(inbox).publicar!(['Quanto custa?'])
         resultado(data: { 'success' => true })

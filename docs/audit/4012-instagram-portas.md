@@ -18,7 +18,7 @@ Issue: #4012 (épico #4008).
   conjunto anterior é guardado como veio e "Voltar para as de antes" o devolve igual.
 - Publicação num job, com novas tentativas em 1 min, 5 min, 30 min, 2 h e 6 h, e depois a conferência diária (09:40 UTC).
 - Recusa do Instagram: a IA escreve versões mais curtas; na segunda recusa, a tela leva ao suporte.
-- Recusada, com as de antes ainda no Instagram: a tela diz que elas continuam lá e oferece "Tirar do Instagram". O toque lê o que está no ar, mostra quais saem e só então tira. O estado fica `recusada`, com o texto da pessoa e as versões curtas; as que saíram viram o outro conjunto, sem tomar o lugar da cópia do que era do dono. Sem coluna nova.
+- Recusada, com as de antes ainda no Instagram: a tela diz que elas continuam lá e oferece "Tirar do Instagram". O toque lê o que está no ar, mostra quais saem e só então tira; antes de apagar, lê outra vez e, se trocaram, mostra as novas sem apagar nada (vale também para "Tirar" sem recusa). O estado fica `recusada`, com o texto da pessoa e as versões curtas; as que saíram viram o outro conjunto, sem tomar o lugar da cópia do que era do dono. Sem coluna nova.
 - Não relemos o Instagram depois de publicar: a resposta de sucesso vale, e a conferência diária pega divergência.
 - O toque na pergunta já virava mensagem (`instagram_events_job.rb#postback`); só ganhou teste.
 - Guia: explica o caminho e não faz pela pessoa (`Instagram::Portas::Perguntas::SO_NA_TELA_DO_GUIA` e `FORA_DO_GUIA`), então
