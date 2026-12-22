@@ -328,5 +328,32 @@
    }
   },
   "nao_tem": []
+ },
+ {
+  "caso": "a franquia do veículo se chama só Franquia, e as outras têm a delas",
+  "documento": "10020030088",
+  "paginas": [
+   [
+    1,
+    "APÓLICE DE SEGURO AUTO Segurado: Joao Exemplo CPF 100.200.300-88\nCasco compreensiva: 100% FIPE\nFranquia: R$ 3.500,00\nVidros: franquia R$ 390,00\nAcessórios: franquia R$ 250,00, limite R$ 5.000,00\nAssistência 24 horas: 4004-0001, 0800 000 0004. 24 horas por dia"
+   ]
+  ],
+  "tem": {
+   "Vidros": {
+    "contratada": true,
+    "franquia": "R$ 390,00"
+   },
+   "Acessórios": {
+    "contratada": true,
+    "franquia": "R$ 250,00",
+    "limite": "R$ 5.000,00"
+   },
+   "Casco": {
+    "contratada": true,
+    "limite": "100% FIPE",
+    "franquia": "R$ 3.500,00"
+   }
+  },
+  "nao_tem": []
  }
 ]

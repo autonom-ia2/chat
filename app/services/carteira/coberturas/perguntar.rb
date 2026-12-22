@@ -25,6 +25,9 @@ class Carteira::Coberturas::Perguntar
   MAXIMO = 60
   MAXIMO_DO_TRECHO = 600
   VALORES = %w[limite franquia telefone].freeze
+  DIGITOS = '0-9'.freeze
+  DIGITOS_E_PONTO = '0-9.'.freeze
+  CASAS_DEPOIS = { '.' => 3, ',' => 2 }.freeze
 
   INSTRUCTIONS = <<~TEXT.freeze
     Você lê páginas da apólice de seguro de uma pessoa e lista as coberturas dela. Responda só com JSON no esquema.
@@ -33,7 +36,7 @@ class Carteira::Coberturas::Perguntar
 
     coberturas: uma linha para cada cobertura, assistência ou serviço que a apólice diz que este seguro tem, na ordem em que aparecem. Inclua as assistências (guincho, chaveiro, carro reserva, vidros) e, em linhas próprias, as centrais de telefone da seguradora (atendimento, assistência 24 horas, sinistro). Proposta, cotação, orçamento e boleto não são apólice: devolva a lista vazia. Endosso: liste só o que ele escreve.
     numero: o número desta apólice, como está escrito, com os pontos e traços. Não é o da proposta, o do endosso nem o da apólice anterior ou renovada. Sem ele escrito: null.
-    fim_vigencia: o último dia da vigência desta apólice, no formato AAAA-MM-DD. Sem ele escrito: null.
+    fim_vigencia: o último dia da vigência desta apólice, no formato AAAA-MM-DD. Na página a data vem como dia/mês/ano: 05/03/2027 é 2027-03-05. Sem ele escrito: null.
     endosso: true quando o documento é um endosso, que só traz o que mudou na apólice.
 
     Em cada linha:
@@ -47,7 +50,7 @@ class Carteira::Coberturas::Perguntar
 
     Regras:
     - Copie o que está escrito. Não deduza, não complete, não some e não junte pedaços de lugares diferentes. Se há mais de um candidato para um valor e você não sabe qual é: null.
-    - Quando a franquia do veículo está escrita numa linha só dela ("Franquia", "Franquia do veículo"), faça também uma linha com esse nome e essa franquia, além de pôr a franquia na cobertura de colisão.
+    - Quando a franquia do veículo está escrita numa linha só dela ("Franquia", "Franquia do veículo"), faça também uma linha com esse nome e essa franquia, com "do_veiculo" true, além de pôr a franquia na cobertura de colisão. Em todas as outras linhas, "do_veiculo" é false.
     - Quando cada peça tem a sua franquia ou o seu limite (para-brisa, vidro lateral, farol, retrovisor), faça uma linha para cada peça, com o nome da peça.
     - Só o que é deste seguro. As condições gerais explicam coberturas que nem todo seguro tem: não liste a cobertura que só aparece explicada, sem estar entre as deste seguro.
     - O arquivo pode trazer a apólice de várias pessoas. Se "segurado_documento" veio, ignore as páginas que são de outro segurado.
@@ -55,8 +58,8 @@ class Carteira::Coberturas::Perguntar
   TEXT
 
   LINHA = { 'nome' => { type: 'string' }, 'contratada' => { type: 'boolean' }, 'limite' => { type: %w[string null] },
-            'franquia' => { type: %w[string null] }, 'telefone' => { type: %w[string null] }, 'trecho' => { type: 'string' },
-            'pagina' => { type: 'integer' } }.freeze
+            'franquia' => { type: %w[string null] }, 'telefone' => { type: %w[string null] }, 'do_veiculo' => { type: 'boolean' },
+            'trecho' => { type: 'string' }, 'pagina' => { type: 'integer' } }.freeze
   SCHEMA = {
     name: FEATURE,
     schema: { type: 'object', additionalProperties: false, required: %w[numero fim_vigencia endosso coberturas],
@@ -149,9 +152,11 @@ class Carteira::Coberturas::Perguntar
     { 'nome' => nome, 'contratada' => linha['contratada'] == true, **juntos, 'conferir' => (valores.keys - juntos.keys).presence }.compact
   end
 
-  # Os nomes que não podem aparecer entre o nome da cobertura e este valor dela.
+  # Os nomes que não podem aparecer entre o nome da cobertura e este valor dela. A linha da franquia do veículo não conta: o nome
+  # dela pode ser só "Franquia", que é também a palavra escrita antes da franquia de cada cobertura.
   def barram(campo, valor, todas)
-    todas.select { |linha| campo == 'limite' || (linha[campo].present? && sem_cifrao(linha[campo]) != sem_cifrao(valor)) }.pluck('nome')
+    das_outras = todas.reject { |linha| linha['do_veiculo'] }
+    das_outras.select { |linha| campo == 'limite' || (linha[campo].present? && sem_cifrao(linha[campo]) != sem_cifrao(valor)) }.pluck('nome')
   end
 
   # O valor inteiro, depois do nome, com a pontuação e os símbolos dele: "5" não é "5%", e "390,00" não é o fim de "1.390,00".
@@ -176,12 +181,18 @@ class Carteira::Coberturas::Perguntar
   end
 
   # O texto que vem depois do nome, achado sem contar os espaços, que o PDF pode trazer fora do lugar. Vazio quando ele não está.
+  # O nome inteiro ganha do que é pedaço de outra palavra: "Retrovisor" não é o começo de "RETROVISORES" no título da tabela.
   def depois_do_nome(trecho, nome)
     letras = trecho.downcase.chars
+    fins = fins_do_nome(letras, nome.downcase.chars.reject(&:blank?))
+    fim = fins.find { |indice| TOKENS.new(letras[indice + 1]).palavras.empty? } || fins.first
+    fim ? letras.drop(fim + 1).join : ''
+  end
+
+  # Onde o nome termina, em cada vez que ele aparece.
+  def fins_do_nome(letras, nome)
     com_letra = letras.each_index.reject { |indice| letras[indice].blank? }
-    procurado = nome.downcase.chars.reject(&:blank?)
-    inicio = letras.values_at(*com_letra).join.index(procurado.join)
-    inicio ? letras.drop(com_letra[inicio + procurado.size - 1] + 1).join : ''
+    com_letra.each_cons(nome.size).select { |indices| letras.values_at(*indices) == nome }.map(&:last)
   end
 
   def sem_cifrao(valor)
@@ -198,12 +209,15 @@ class Carteira::Coberturas::Perguntar
   # O número que o PDF partiu depois do ponto ou da vírgula volta a ser um só.
   def numeros_emendados(texto)
     texto.split.each_with_object([]) do |palavra, juntas|
-      partido = juntas.any? && juntas.last.end_with?('.', ',') && digito?(juntas.last[-2]) && digito?(palavra[0])
-      partido ? juntas.push(juntas.pop + palavra) : juntas.push(palavra)
+      juntas.any? && continua?(juntas.last, palavra) ? juntas.push(juntas.pop + palavra) : juntas.push(palavra)
     end.join(' ')
   end
 
-  def digito?(letra)
-    letra.present? && ('0'..'9').cover?(letra)
+  # "1." e "390,00", ou "390," e "00": só dígitos e pontos antes, e depois os três dígitos do milhar ou os dois dos centavos. O
+  # ponto e a vírgula da frase ("0800 000 0004. 24 horas", "R$ 350,00, 10%") não emendam nada.
+  def continua?(antes, depois)
+    casas = CASAS_DEPOIS[antes[-1]]
+    casas.present? && antes.chop.present? && antes.chop.delete(DIGITOS_E_PONTO).empty? &&
+      depois.chars.take_while { |letra| letra.delete(DIGITOS).empty? }.size == casas
   end
 end

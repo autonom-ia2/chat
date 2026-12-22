@@ -134,6 +134,34 @@ RSpec.describe Carteira::Coberturas, :aggregate_failures do
       expect(junto?('Para-brisa 1. 390,00', 'Para-brisa', '390,00')).to be(false)
       expect(junto?('Assistência 4004-1234/0800 000 0004', 'Assistência', '0800 000 0004')).to be(true)
       expect(junto?('Guincho 200 km/evento', 'Guincho', '200 km')).to be(true)
+    end
+
+    it 'o ponto e a vírgula da frase não emendam o valor no que vem depois' do
+      expect(junto?('Assistência 4004-0001, 0800 000 0004', 'Assistência', '4004-0001')).to be(true)
+      expect(junto?('Assistência 4004-0001, 0800 000 0004', 'Assistência', '0800 000 0004')).to be(true)
+      expect(junto?('Guincho 0800 000 0004. 24 horas', 'Guincho', '0800 000 0004')).to be(true)
+      expect(junto?('Vidros R$ 350,00. 2 usos', 'Vidros', 'R$ 350,00')).to be(true)
+      expect(junto?('Danos elétricos R$ 15.000,00, 10% de franquia', 'Danos elétricos', 'R$ 15.000,00')).to be(true)
+      expect(junto?('Vidros 390, 00', 'Vidros', '390,00')).to be(true)
+      # O nome inteiro, e não o começo de uma palavra do título.
+      expect(junto?('RETROVISORES Farol 980,00 Retrovisor 310,00', 'Retrovisor', '310,00', ['Farol'])).to be(true)
+    end
+
+    it 'a linha que se chama só "Franquia" não tira a franquia nem o limite das outras' do
+      texto = 'Vidros: franquia R$ 390,00 Danos elétricos franquia 10% limite R$ 15.000,00 Franquia: R$ 3.500,00'
+      pagina = Carteira::Leitor::Paginas::Pagina.new(numero: 2, texto: texto)
+      responde({ 'nome' => 'Vidros', 'franquia' => 'R$ 390,00', 'trecho' => 'Vidros: franquia R$ 390,00' },
+               { 'nome' => 'Danos elétricos', 'limite' => 'R$ 15.000,00', 'trecho' => 'Danos elétricos franquia 10% limite R$ 15.000,00' },
+               { 'nome' => 'Franquia', 'franquia' => 'R$ 3.500,00', 'trecho' => 'Franquia: R$ 3.500,00', 'do_veiculo' => true })
+
+      expect(described_class::Perguntar.new(account: account, cliente: cliente).call([pagina])['linhas']).to eq(
+        [{ 'nome' => 'Vidros', 'contratada' => true, 'franquia' => 'R$ 390,00' },
+         { 'nome' => 'Danos elétricos', 'contratada' => true, 'limite' => 'R$ 15.000,00' },
+         { 'nome' => 'Franquia', 'contratada' => true, 'franquia' => 'R$ 3.500,00' }]
+      )
+    end
+
+    it 'o espaço da porcentagem e a cobertura do meio' do
       expect(junto?('Casco 10 % (mínimo R$ 500,00)', 'Casco', '10% (mínimo R$ 500,00)')).to be(true)
       # O primeiro 390,00 inteiro está depois de outra cobertura.
       expect(junto?('Colisão 1.390,00 Vidros 390,00', 'Colisão', '390,00', ['Vidros'])).to be(false)
@@ -237,6 +265,10 @@ RSpec.describe Carteira::Coberturas, :aggregate_failures do
         expect { ler }.to raise_error(Carteira::Leitor::Campos::Falhou, 'leitura_errada')
       end
       expect(apolice.reload).to have_attributes(coberturas: nil, coberturas_falhas: 2)
+
+      # A data é a de outra apólice, escrita no PDF: o número lido errado não muda isso.
+      responde({ 'nome' => 'Danos materiais a terceiros' }, fim: '2026-11-12', numero: 'EX-2026.001243')
+      expect(ler.coberturas).to eq('linhas' => [])
     end
 
     it 'não paga outra leitura quando roda de novo, nem quando a resposta não coube' do
@@ -314,7 +346,8 @@ RSpec.describe Carteira::Coberturas, :aggregate_failures do
 
   describe Carteira::DonoPeloPdfJob do
     let(:resultado) do
-      instance_double(Carteira::Leitor::Resultado, lido?: true, campos: { 'numero' => 'EX 2026.001234', 'segurado_documento' => '12345678909' })
+      instance_double(Carteira::Leitor::Resultado, lido?: true, motivo: nil,
+                                                   campos: { 'numero' => 'EX 2026.001234', 'segurado_documento' => '12345678909' })
     end
 
     before do
@@ -335,6 +368,15 @@ RSpec.describe Carteira::Coberturas, :aggregate_failures do
 
       expect(apolice.reload.dono_documento).to be_nil
       expect(Carteira::Leitor::DoSeguro).to have_received(:new).once
+    end
+
+    it 'a IA fora do ar não deixa o seguro sem dono para sempre: tenta de novo, e desiste sem estourar' do
+      falhou = Carteira::Leitor::Resultado.recusado(Carteira::Leitor::Resultado::NAO_DEU, motivo: :modelo_falhou)
+      leitor = instance_double(Carteira::Leitor::DoSeguro, call: falhou)
+      allow(Carteira::Leitor::DoSeguro).to receive(:new).and_return(leitor)
+      perform_enqueued_jobs { described_class.perform_later(apolice.id, apolice.pdf.blob_id) }
+
+      expect(leitor).to have_received(:call).exactly(4).times
     end
 
     it 'só é pedido com PDF, sem dono e na conta que tem o agente' do
@@ -361,6 +403,15 @@ RSpec.describe Carteira::Coberturas, :aggregate_failures do
       expect(apolice.reload.coberturas_pedidas_em).to be_present
       expect(sem_pdf.reload.coberturas_pedidas_em).to be_nil
       expect { described_class.perform_now }.not_to have_enqueued_job(Carteira::LerCoberturasJob)
+    end
+
+    it 'com leitura ainda na fila, não marca mais nenhum: o cliente que perguntar passa na frente' do
+      guardar_pdf
+      allow(Sidekiq::Queue).to receive(:new).with('leituras_longas').and_return(instance_double(Sidekiq::Queue, size: 3))
+
+      expect { described_class.perform_now }.not_to have_enqueued_job(Carteira::LerCoberturasJob)
+      expect(apolice.reload.coberturas_pedidas_em).to be_nil
+      expect { Carteira::Coberturas.pedir(apolice, agora: true) }.to have_enqueued_job(Carteira::LerCoberturasJob).on_queue('leituras_agora')
     end
   end
 end

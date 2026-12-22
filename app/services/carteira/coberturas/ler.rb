@@ -89,16 +89,25 @@ class Carteira::Coberturas::Ler
   end
 
   def mesma_apolice?(lidas, paginas)
-    return false unless lidas['fim_vigencia'] == @apolice.fim_vigencia.iso8601
-
-    @apolice.numero_chave.blank? || Carteira::Chave.numero(lidas['numero']) == @apolice.numero_chave ||
-      (lidas['numero'].blank? && Carteira::Leitor::Ancora.new(paginas).codigo(@apolice.numero).present?)
+    mesmo_fim?(lidas) && (mesmo_numero?(lidas) || (lidas['numero'].blank? && Carteira::Leitor::Ancora.new(paginas).codigo(@apolice.numero).present?))
   end
 
-  # O modelo leu uma data ou um número que não está escrito no PDF: não quer dizer que a apólice é outra. Vale ler de novo.
+  def mesmo_fim?(lidas)
+    lidas['fim_vigencia'] == @apolice.fim_vigencia.iso8601
+  end
+
+  def mesmo_numero?(lidas)
+    @apolice.numero_chave.blank? || Carteira::Chave.numero(lidas['numero']) == @apolice.numero_chave
+  end
+
+  # O que o modelo leu diferente do seguro não está escrito no PDF: é erro dele, e não outra apólice. Vale ler de novo. Basta um
+  # dos dois estar escrito e ser outro para a apólice ser outra.
   def leitura_errada?(lidas, paginas)
     ancora = Carteira::Leitor::Ancora.new(paginas)
-    (lidas['fim_vigencia'].present? && ancora.data(lidas['fim_vigencia']).nil?) || (lidas['numero'].present? && ancora.codigo(lidas['numero']).nil?)
+    escritos = []
+    escritos << ancora.data(lidas['fim_vigencia']) unless lidas['fim_vigencia'].blank? || mesmo_fim?(lidas)
+    escritos << ancora.codigo(lidas['numero']) unless lidas['numero'].blank? || mesmo_numero?(lidas)
+    escritos.any?(&:nil?) && escritos.none?
   end
 
   def inteiro?(paginas)

@@ -10,7 +10,11 @@ class Carteira::CoberturasPendentesJob < ApplicationJob
                 'OR (carteira_apolices.coberturas IS NULL AND (carteira_apolices.coberturas_pedidas_em < :de_vez ' \
                 'OR (carteira_apolices.coberturas_falhas < :insiste AND carteira_apolices.coberturas_pedidas_em < :perdida)))'.freeze
 
+  # Com leitura da rodada anterior ainda na fila, não põe mais: o seguro que ela já marcou espera a vez dele, e o que não foi
+  # marcado passa na frente quando o cliente pergunta (Carteira::Coberturas.pedir com `agora`).
   def perform
+    return if Sidekiq::Queue.new(AgentToolsQueue::LEITURAS).size.positive?
+
     Account.feature_agente_conhece_seguro.find_each do |account|
       pendentes(account).each { |apolice| Carteira::Coberturas.pedir(apolice) } if Carteira::Coberturas.liberada?(account)
     end
