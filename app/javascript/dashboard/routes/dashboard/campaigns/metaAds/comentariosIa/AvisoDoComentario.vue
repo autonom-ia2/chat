@@ -1,5 +1,5 @@
 <script setup>
-import { computed } from 'vue';
+import { computed, nextTick, ref, watch } from 'vue';
 import Button from 'dashboard/components-next/button/Button.vue';
 
 // #4039: no alto da lista de comentários de quem veio de "Esperando você": o que houve com o comentário procurado
@@ -16,15 +16,30 @@ const KEY = 'META_ADS_COMMENTS_AI.FIND';
 const NOMES = { instagram: 'Instagram', facebook: 'Facebook' };
 const parou = computed(() => props.fase === 'parou');
 const comAviso = computed(() => parou.value || props.fase === 'sumiu');
+
+// A lista fica no fim da página: sem o comentário para onde ir, a pessoa cai no aviso.
+const aviso = ref(null);
+watch(
+  comAviso,
+  async tem => {
+    if (!tem) return;
+    await nextTick();
+    aviso.value?.scrollIntoView({ block: 'center' });
+    aviso.value?.focus({ preventScroll: true });
+  },
+  { immediate: true }
+);
 </script>
 
 <template>
   <div
     v-if="fase"
+    ref="aviso"
     data-ia-find
     :data-fase="fase"
     role="status"
-    class="flex flex-col items-start gap-2"
+    tabindex="-1"
+    class="outline-none flex flex-col items-start gap-2"
     :class="
       comAviso && 'rounded-xl bg-n-amber-2 p-4 ring-1 ring-inset ring-n-amber-6'
     "

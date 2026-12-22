@@ -534,6 +534,7 @@ describe('Seus posts: o post (#2305)', () => {
       expect(wrapper.find('[data-ia-find]').attributes('data-fase')).toBe(
         'sumiu'
       );
+      expect(Element.prototype.scrollIntoView).toHaveBeenCalledTimes(1);
       expect(wrapper.find('[data-destaque]').exists()).toBe(false);
     });
 
