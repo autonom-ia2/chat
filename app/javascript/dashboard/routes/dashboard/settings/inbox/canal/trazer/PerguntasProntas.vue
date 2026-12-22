@@ -242,16 +242,15 @@ const abrirTirar = () => {
   trocadas.value = [];
   confirmarTirar.value?.open();
 };
-const tirarDoInstagram = async () => {
-  let resultado = '';
-  await agir('tirar', async () => {
-    resultado = await tirar(perguntas.value);
+const tirarDoInstagram = () =>
+  agir('tirar', async () => {
+    const resultado = await tirar(perguntas.value);
+    if (resultado === 'mudaram' && tela.value === TELAS.NO_AR) {
+      trocadas.value = perguntas.value;
+      confirmarTirar.value?.open();
+    } else confirmarTirar.value?.close();
     return FALHA_DE_TIRAR[resultado];
   });
-  if (resultado === 'mudaram' && tela.value === TELAS.NO_AR)
-    trocadas.value = perguntas.value;
-  else confirmarTirar.value?.close();
-};
 
 const verAsDeLa = async () => {
   await conferir();

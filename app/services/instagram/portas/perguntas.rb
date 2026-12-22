@@ -15,8 +15,6 @@ class Instagram::Portas::Perguntas
   NA_FILA = %w[publicando falhou].freeze
   # Uma ida por vez ao Instagram de cada caixa, para publicar ou tirar. Cobre a leitura, a publicação e a IA que encurta.
   TRAVA = 45.seconds
-  # Mais que a soma das esperas do job.
-  VEZ_VALE = 1.day
   # A IA não escreveu: a tela aberta de novo não espera por ela outra vez logo em seguida.
   NOVA_SUGESTAO = 10.minutes
   # O Guia diz onde fica e não faz pela pessoa: o que aparece no Instagram do cliente sai do toque dela, na tela que mostra o
@@ -35,20 +33,6 @@ class Instagram::Portas::Perguntas
 
   def self.trava(porta_id)
     "instagram_portas:publicar:#{porta_id}"
-  end
-
-  # Cada publicação tem a sua vez: as novas tentativas de uma anterior param, em vez de somar chamadas à Meta.
-  def self.nova_vez(porta_id)
-    SecureRandom.hex(8).tap { |vez| Rails.cache.write(chave_da_vez(porta_id), vez, expires_in: VEZ_VALE) }
-  end
-
-  def self.passou_a_vez?(porta_id, vez)
-    atual = Rails.cache.read(chave_da_vez(porta_id)) if vez
-    atual.present? && atual != vez
-  end
-
-  def self.chave_da_vez(porta_id)
-    "instagram_portas:vez:#{porta_id}"
   end
 
   def initialize(inbox)
@@ -113,7 +97,7 @@ class Instagram::Portas::Perguntas
 
       porta.update!(estado: 'publicando', erro_codigo: nil)
     end
-    Instagram::Portas::PublicarPerguntasJob.perform_later(porta.id, vez: self.class.nova_vez(porta.id))
+    Instagram::Portas::PublicarPerguntasJob.comecar(porta.id)
   end
 
   # O dono fica com as que estão no Instagram: nada é escrito lá. As que estavam aqui viram o outro conjunto.
@@ -176,13 +160,12 @@ class Instagram::Portas::Perguntas
   def nao_apagar(saem, vistas)
     return @instagram.precisa_entrar? ? 'entrar' : 'nao_vimos' if saem.nil?
 
-    'mudaram' if trocadas?(GRUPOS.textos(saem), vistas)
+    'mudaram' if trocadas?(saem, vistas)
   end
 
-  # O que a pessoa viu tem de ser o que está lá. Logo depois de publicar, a leitura pode ainda trazer as de antes: valem as
-  # que publicamos.
-  def trocadas?(textos, vistas)
-    textos = porta.perguntas if porta.estado == 'publicada' && !assentou?
+  # O que a pessoa viu tem de ser o que está lá. Se a leitura veio atrasada, valem as que publicamos.
+  def trocadas?(grupos, vistas)
+    textos = atrasada?(grupos) ? porta.perguntas : GRUPOS.textos(grupos)
     textos.any? && textos != vistas
   end
 
@@ -240,11 +223,20 @@ class Instagram::Portas::Perguntas
 
   def anotar_publicada(grupos, textos)
     return porta.estado = 'publicada' if textos == porta.perguntas
-    return if porta.estado == 'publicada' && !assentou?
+    return if atrasada?(grupos)
     return porta.estado = 'retirada' if textos.empty?
 
     porta.antes = grupos
     porta.estado = 'mudou_fora'
+  end
+
+  # Logo depois de publicar, a leitura pode ainda trazer o que saiu: nada, outras nossas ou a cópia de `antes`. Qualquer outra
+  # lista alguém pôs lá depois.
+  def atrasada?(grupos)
+    return false if porta.estado != 'publicada' || assentou?
+
+    textos = GRUPOS.textos(grupos)
+    textos.empty? || GRUPOS.nossos?(grupos) || textos == GRUPOS.textos(porta.antes)
   end
 
   def assentou?

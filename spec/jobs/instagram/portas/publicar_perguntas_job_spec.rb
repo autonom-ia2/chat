@@ -27,8 +27,7 @@ RSpec.describe Instagram::Portas::PublicarPerguntasJob do
   it 'o dono publicou de novo: as tentativas da publicação anterior param', :aggregate_failures do
     allow(Rails).to receive(:cache).and_return(ActiveSupport::Cache::MemoryStore.new)
     publicacao(false)
-    anterior = Instagram::Portas::Perguntas.nova_vez(porta.id)
-    atual = Instagram::Portas::Perguntas.nova_vez(porta.id)
+    anterior, atual = Array.new(2) { described_class.comecar(porta.id).arguments.last[:vez] }
 
     expect { described_class.perform_now(porta.id, tentativa: 1, vez: anterior) }.not_to have_enqueued_job(described_class)
     expect(Instagram::Portas::Publicacao).not_to have_received(:new)

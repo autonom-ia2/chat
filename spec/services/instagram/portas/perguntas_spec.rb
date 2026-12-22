@@ -69,10 +69,19 @@ RSpec.describe Instagram::Portas::Perguntas do
     end
 
     it 'acabou de publicar: a leitura atrasada da Meta não vira aviso' do
-      porta_em('publicada', perguntas: ['Tem vaga?'], updated_at: 1.minute.ago)
+      porta_em('publicada', perguntas: ['Tem vaga?'], antes: do_dono, updated_at: 1.minute.ago)
+
+      [do_dono, Instagram::Portas::Grupos.de(['Outra nossa?']), []].each do |de_antes|
+        no_instagram(de_antes)
+        expect { described_class.new(inbox).conferir! }.not_to(change { perguntas.porta.reload.estado })
+      end
+    end
+
+    it 'acabou de publicar e trocaram por fora: uma lista que nunca vimos não é leitura atrasada' do
+      porta_em('publicada', perguntas: ['Tem vaga?'], antes: [], updated_at: 1.minute.ago)
       no_instagram(do_dono)
 
-      expect { perguntas.conferir! }.not_to(change { perguntas.porta.reload.estado })
+      expect { perguntas.conferir! }.to change { perguntas.porta.reload.estado }.to('mudou_fora')
     end
 
     it 'apagaram por fora: fora do Instagram; voltaram as nossas: no ar de novo', :aggregate_failures do
@@ -158,12 +167,21 @@ RSpec.describe Instagram::Portas::Perguntas do
     end
 
     it 'logo depois de publicar, a leitura atrasada não conta como troca', :aggregate_failures do
-      perguntas.porta.update!(updated_at: Time.current)
+      perguntas.porta.update!(antes: do_dono, updated_at: Time.current)
       no_instagram(do_dono)
       allow(cliente).to receive(:apagar).and_return(resultado(data: { 'success' => true }))
 
       expect(perguntas.retirar!).to eq('saiu')
       expect(perguntas.porta.estado).to eq('retirada')
+    end
+
+    it 'logo depois de publicar, uma lista que nunca vimos é troca: não apaga', :aggregate_failures do
+      perguntas.porta.update!(antes: [], updated_at: Time.current)
+      no_instagram(do_dono)
+      allow(cliente).to receive(:apagar)
+
+      expect(perguntas.retirar!(vistas: ['Tem vaga?'])).to eq('mudaram')
+      expect(cliente).not_to have_received(:apagar)
     end
 
     it 'outra aba publicou outras enquanto a pessoa confirmava: não apaga', :aggregate_failures do

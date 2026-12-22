@@ -735,6 +735,25 @@ describe('TrazerConversas', () => {
     expect(HTMLDialogElement.prototype.close).not.toHaveBeenCalled();
     const janela = wrapper.findComponent({ name: 'ConfirmarTirar' });
     expect(janela.props()).toMatchObject({ perguntas: DE_LA, mudaram: true });
+
+    // Também quando a troca aparece só ao tentar de novo.
+    falha('tirarPerguntasDoInstagram');
+    responde('perguntasDoInstagram', estado({ estado: 'publicada' }));
+    await tocar(wrapper, '[data-confirmar-tirar]');
+    expect(wrapper.find('[data-falha]').exists()).toBe(true);
+    InboxesAPI.tirarPerguntasDoInstagram.mockRejectedValue(
+      Object.assign(new Error('422'), {
+        response: { status: 422, data: { error: 'mudaram' } },
+      })
+    );
+    responde(
+      'conferirPerguntasDoInstagram',
+      estado({ estado: 'publicada', no_instagram: DELA })
+    );
+    HTMLDialogElement.prototype.showModal.mockClear();
+    await tocar(wrapper, '[data-tentar-de-novo]');
+    expect(HTMLDialogElement.prototype.showModal).toHaveBeenCalled();
+    expect(janela.props()).toMatchObject({ perguntas: DELA, mudaram: true });
   });
 
   it('slows down when a publication takes too long', async () => {

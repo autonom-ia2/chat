@@ -23,8 +23,14 @@ watch(
     if (outras) deixar.value?.$el.focus();
   }
 );
+// Abrir a que já está aberta dá erro em navegador antigo.
+const aberta = ref(false);
+const abrir = () => {
+  if (!aberta.value) janela.value?.open();
+  aberta.value = true;
+};
 defineExpose({
-  open: () => janela.value?.open(),
+  open: abrir,
   close: () => janela.value?.close(),
 });
 </script>
@@ -36,6 +42,7 @@ defineExpose({
     mobile-margin
     :title="$t('INSTAGRAM_PORTAS.PERGUNTAS.TIRANDO.TITULO')"
     :description="$t('INSTAGRAM_PORTAS.PERGUNTAS.TIRANDO.TEXTO')"
+    @close="aberta = false"
   >
     <div v-if="perguntas.length" class="flex flex-col gap-3" data-as-que-saem>
       <p
