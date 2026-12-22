@@ -97,12 +97,13 @@ class Avatar::AvatarFromUrlJob < ApplicationJob
     return unless avatarable.is_a?(Contact)
     return if avatar_url.blank?
 
-    additional_attributes = avatarable.additional_attributes || {}
-    additional_attributes['last_avatar_sync_at'] = Time.current.iso8601
-    additional_attributes['avatar_url_hash'] = generate_url_hash(avatar_url)
+    sync_attributes = { last_avatar_sync_at: Time.current.iso8601, avatar_url_hash: generate_url_hash(avatar_url) }
 
-    # Persist without triggering validations that may fail due to avatar file checks
-    avatarable.update_columns(additional_attributes: additional_attributes) # rubocop:disable Rails/SkipsModelValidations
+    # Persist without triggering validations that may fail due to avatar file checks. Only these two keys (#4009): the
+    # contact was loaded before the download, and writing the whole JSON back would undo what changed meanwhile.
+    Contact.where(id: avatarable.id).update_all( # rubocop:disable Rails/SkipsModelValidations
+      ["additional_attributes = COALESCE(additional_attributes, '{}'::jsonb) || ?::jsonb", sync_attributes.to_json]
+    )
   end
 
   def valid_file?(file)
