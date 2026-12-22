@@ -387,7 +387,7 @@
         "IN_COMMENT": "In the comment, I reply",
         "SKIPS": "Doesn't apply",
         "SKIPS_WHY": "Not what you asked for. I don't send anything.",
-        "SAMPLE": "Example: nobody asked for this on this post yet",
+        "SAMPLE": "Example of how it looks",
         "SAMPLE_TEXT": "When someone comments what you asked for, they get this:",
         "PHRASE_EDIT": "Change the reply",
         "PHRASE_DONE": "Done",

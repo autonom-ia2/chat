@@ -98,7 +98,7 @@ class Crm::MetaAds::ComentariosIa::Classificador
   TEXTO
 
   # O que a IA escolheu (`escolha`), com que certeza e por quê; `chave` é a decisão que vale, nil sem certeza suficiente.
-  # `talvez_pediu`: a dúvida é se a pessoa aceitou o convite do post (AceiteDoConvite).
+  # `talvez_pediu`: num post que convida, a dúvida pode ser um pedido (AceiteDoConvite).
   Avaliacao = Struct.new(:chave, :escolha, :certeza, :motivo, :talvez_pediu, keyword_init: true)
 
   # A pergunta não deu: o motor deixa o comentário com o dono (Bloqueado) ou tenta de novo pelo job (Indisponivel); a
@@ -164,8 +164,12 @@ class Crm::MetaAds::ComentariosIa::Classificador
 
   # #4039: num post que convida, ninguém que aceitou o convite fica sem resposta.
   def com_o_convite(avaliacao, texto, pai)
+    return avaliacao unless convida?
+
     aceite = Crm::MetaAds::ComentariosIa::AceiteDoConvite
-    return avaliacao unless aceite::REVISA.include?(avaliacao.chave) && convida?
+    # A dúvida já na primeira leitura: não pergunta de novo, e o motor sabe que pode ser um pedido.
+    return avaliacao.tap { |lida| lida.talvez_pediu = aceite::PODE_SER_PEDIDO.include?(lida.escolha) } if avaliacao.chave.nil?
+    return avaliacao unless aceite::REVISA.include?(avaliacao.chave)
 
     aceite.new(care: @care, legenda: @legenda, foto: @foto, feature: @feature, cliente: cliente).rever!(avaliacao, texto, pai: pai)
   end

@@ -31,7 +31,7 @@ RSpec.describe Crm::MetaAds::ComentariosIa::Classificador do
     cliente = instance_double(Crm::Ai::ResponsesClient)
     allow(cliente).to receive(:create) do |**argumentos|
       pedido = argumentos.values_at(:instructions, :input, :schema)
-      { text: { decision: 'no_reply', certainty: 0.9, reason: 'x' }.to_json }
+      { text: { decision: 'hide', certainty: 0.9, reason: 'x' }.to_json }
     end
     care = Crm::MetaAdsCommentCare.new(account: account, note: 'Atendo até as 18h', **combinacao.except(:foto, :pai))
     convite = instance_double(Crm::MetaAds::ComentariosIa::ConviteDaLegenda, convida?: convida)

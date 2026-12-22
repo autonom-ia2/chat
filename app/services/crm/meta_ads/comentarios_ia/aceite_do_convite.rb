@@ -15,6 +15,8 @@ class Crm::MetaAds::ComentariosIa::AceiteDoConvite
   CLASSIFICADOR = Crm::MetaAds::ComentariosIa::Classificador
   MODEL = CLASSIFICADOR::MODEL
   REVISA = ['no_reply', CLASSIFICADOR::NO_COMENTARIO].freeze
+  # As escolhas sem certeza da primeira leitura que podem esconder um pedido: nem reclamação, nem propaganda, nem o assunto do dono.
+  PODE_SER_PEDIDO = [*REVISA, 'private', 'price', CLASSIFICADOR::PEDIU_O_MATERIAL].freeze
   FORA_DO_CRITERIO = 'material_off_criterion'.freeze
   PRAZO = 10
   # Na tela, é a terceira pergunta da requisição, que tem 15 s ao todo: ver ConviteDaLegenda::PRAZO_NA_TELA.

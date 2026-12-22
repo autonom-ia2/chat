@@ -16,9 +16,9 @@ RSpec.describe Crm::MetaAds::ComentariosIa::AceiteDoConvite do
     aceite(true, 0.95)
   end
 
-  def primeira(decisao)
+  def primeira(decisao, certeza = 0.9)
     allow(cliente).to receive(:create).with(hash_including(schema: hash_including(name: 'meta_ads_comment_decision')))
-                                      .and_return({ text: { decision: decisao, certainty: 0.9, reason: 'Primeira leitura.' }.to_json })
+                                      .and_return({ text: { decision: decisao, certainty: certeza, reason: 'Primeira leitura.' }.to_json })
   end
 
   def segunda
@@ -69,6 +69,15 @@ RSpec.describe Crm::MetaAds::ComentariosIa::AceiteDoConvite do
     end
   end
 
+  it 'a dúvida já na primeira leitura diz que pode ser um pedido, sem perguntar de novo; reclamação e propaganda, não', :aggregate_failures do
+    care.update!(modes: ['comment'])
+    { 'material_request' => true, 'public' => true, 'no_reply' => true, 'to_you' => false, 'hide' => false }.each do |decisao, talvez|
+      primeira(decisao, 0.6)
+      expect(avaliar).to have_attributes(chave: nil, escolha: decisao, talvez_pediu: talvez)
+    end
+    expect(cliente).not_to perguntou_de_novo
+  end
+
   it 'lê a legenda, a foto, o comentário de cima e o comentário, como dado' do
     primeira('no_reply')
     avaliar('eu também', pai: 'QUERO')
@@ -90,10 +99,11 @@ RSpec.describe Crm::MetaAds::ComentariosIa::AceiteDoConvite do
   describe 'num post sem convite' do
     let(:convida) { false }
 
-    it 'não pergunta' do
+    it 'não pergunta, e a dúvida é a de sempre', :aggregate_failures do
       primeira('no_reply')
-
       expect(avaliar.chave).to eq('no_reply')
+      primeira('no_reply', 0.6)
+      expect(avaliar).to have_attributes(chave: nil, talvez_pediu: nil)
       expect(cliente).not_to perguntou_de_novo
     end
   end
