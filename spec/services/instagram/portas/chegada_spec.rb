@@ -55,6 +55,25 @@ RSpec.describe Instagram::Portas::Chegada do
       expect(described_class.marca_da_mensagem(inbox, mensagem)).to eq({})
     end
 
+    it 'a mensagem de antes do clique, entregue atrasada, não gasta o clique', :aggregate_failures do
+      described_class.do_evento(evento.merge(timestamp: 10.minutes.ago.to_i))
+      mensagem = evento(message: { mid: 'm1', text: 'Oi' }).except(:referral)
+
+      expect(described_class.marca_da_mensagem(inbox, mensagem.merge(timestamp: 1.hour.ago.to_i * 1000))).to eq({})
+      expect(described_class.marca_da_mensagem(inbox, mensagem.merge(timestamp: 5.minutes.ago.to_i * 1000))).to eq(marca)
+    end
+
+    it 'a mensagem que não chegou a ser gravada não gasta o clique', :aggregate_failures do
+      described_class.do_evento(evento)
+      mensagem = evento(message: { mid: 'm1', text: 'Oi' }).except(:referral)
+      Message.transaction(requires_new: true) do
+        described_class.marca_da_mensagem(inbox, mensagem)
+        raise ActiveRecord::Rollback
+      end
+
+      expect(described_class.marca_da_mensagem(inbox, mensagem)).to eq(marca)
+    end
+
     it 'quem abriu o link e depois escreveu por um anúncio veio pelo anúncio' do
       described_class.do_evento(evento)
       mensagem = evento(message: { mid: 'm1', referral: { source: 'ADS', ad_id: '120200000000000001' } }).except(:referral)

@@ -19,9 +19,9 @@ module Instagram::Portas::Chegada
     hora = Crm::MetaAds::MessagingReferral::Click.time(messaging[:timestamp])
     return if hora && hora <= CLIQUE_VALE.ago
 
-    caixas = Channel::Instagram.where(instagram_id: messaging.dig(:recipient, :id).to_s).filter_map(&:inbox)
-    esquecer_cliques(caixas, pessoa) if de_anuncio?(messaging)
-    porta = porta_do_codigo(caixas, codigo(messaging))
+    portas = portas_do_instagram(messaging.dig(:recipient, :id).to_s)
+    esquecer_cliques(portas, pessoa) if de_anuncio?(messaging)
+    porta = porta_do_codigo(portas, codigo(messaging))
     clicou!(porta, pessoa, hora) if porta
   rescue StandardError => e
     ChatwootExceptionTracker.new(e).capture_exception
@@ -68,7 +68,7 @@ module Instagram::Portas::Chegada
 
   # O clique é lido sempre: um vale uma mensagem.
   def veio_pelo_link?(porta, messaging)
-    clicou = clique_guardado?(porta.inbox_id, messaging.dig(:sender, :id))
+    clicou = clique_guardado(porta.inbox_id, messaging)
     codigo(messaging) == porta.codigo || (clicou && !de_anuncio?(messaging))
   end
 
@@ -85,8 +85,14 @@ module Instagram::Portas::Chegada
     [messaging[:referral], messaging.dig(:message, :referral), messaging.dig(:postback, :referral)].grep(Hash).map(&:with_indifferent_access)
   end
 
-  def porta_do_codigo(caixas, codigo)
-    porta = codigo && Instagram::Porta.find_by(inbox_id: caixas.map(&:id), codigo: codigo.to_s)
+  # Sem nenhuma porta neste Instagram, o clique num anúncio custa só esta consulta.
+  def portas_do_instagram(instagram_id)
+    canais = Channel::Instagram.where(instagram_id: instagram_id).select(:id)
+    Instagram::Porta.where(inbox_id: Inbox.where(channel_type: 'Channel::Instagram', channel_id: canais).select(:id))
+  end
+
+  def porta_do_codigo(portas, codigo)
+    porta = codigo && portas.find_by(codigo: codigo.to_s)
     porta if porta && Instagram::Portas::Perguntas.ligada?(porta.account)
   end
 
@@ -97,20 +103,30 @@ module Instagram::Portas::Chegada
     conversation unless conversation.nil? || conversation.resolved?
   end
 
-  # Um dia a contar do clique, e não da entrega. O valor é o id da porta.
+  # Um dia a contar do clique, e não da entrega. O valor: o id da porta e a hora do clique (0 quando não veio).
   def guardar_clique(porta, pessoa, hora)
     resta = hora ? CLIQUE_VALE - (Time.current - hora) : CLIQUE_VALE
-    Redis::Alfred.setex(chave(porta.inbox_id, pessoa), porta.id, resta.ceil.clamp(1, CLIQUE_VALE.to_i))
+    Redis::Alfred.setex(chave(porta.inbox_id, pessoa), "#{porta.id}:#{hora.to_i}", resta.ceil.clamp(1, CLIQUE_VALE.to_i))
   end
 
   # Quem tocou num anúncio veio por ele: o clique de antes, no link, já não diz de onde a pessoa veio.
-  def esquecer_cliques(caixas, pessoa)
-    caixas.each { |inbox| Redis::Alfred.delete(chave(inbox.id, pessoa)) }
+  def esquecer_cliques(portas, pessoa)
+    portas.distinct.pluck(:inbox_id).each { |inbox_id| Redis::Alfred.delete(chave(inbox_id, pessoa)) }
   end
 
-  # Lê e apaga de uma vez: um clique vale uma mensagem. Sem Redis, a mensagem segue sem a marca.
-  def clique_guardado?(inbox_id, pessoa)
-    pessoa.present? && Redis::Alfred.delete(chave(inbox_id, pessoa)).to_i.positive?
+  # O id da porta clicada antes desta mensagem. Um clique vale uma mensagem, e só sai daqui com ela gravada: a que falhou volta
+  # e ainda o encontra. A mensagem de antes do clique, entregue atrasada, não o gasta. Sem Redis, segue sem a marca.
+  def clique_guardado(inbox_id, messaging)
+    chave = chave(inbox_id, messaging.dig(:sender, :id))
+    guardado = Redis::Alfred.get(chave)
+    return if guardado.blank?
+
+    porta_id, clicado_em = guardado.split(':').map(&:to_i)
+    escrita_em = Crm::MetaAds::MessagingReferral::Click.time(messaging[:timestamp])
+    return if escrita_em && escrita_em.to_i < clicado_em
+
+    ActiveRecord.after_all_transactions_commit { Redis::Alfred.delete_if_equals(chave, guardado) }
+    porta_id
   end
 
   def chave(inbox_id, pessoa)
