@@ -73,6 +73,15 @@ RSpec.describe Autonomia::Agents::Operate::Responder do
     expect(notas).to eq(['Ana é uma pessoa próxima, então não respondi. Bruno, agora é com você.'])
   end
 
+  it 'nome que começa por emoji: a nota chama a pessoa pelo nome' do
+    contact.update!(name: '🌸 Ana Souza')
+    online(marina)
+
+    perform
+
+    expect(notas).to eq(['Ana é uma pessoa próxima, então não respondi. Marina, agora é com você.'])
+  end
+
   it 'fora do horário do agente, a conversa pessoal também vai para quem marcou, com a nota', :aggregate_failures do
     allow(Autonomia::Agents::Operate::EngagementGate).to receive(:new)
       .and_return(instance_double(Autonomia::Agents::Operate::EngagementGate, blocked_reason: 'schedule'))

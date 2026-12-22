@@ -75,7 +75,10 @@ module Autonomia::Agents::Operate::ComPessoaProxima
     end
   end
 
+  # A primeira parte com maiúscula e minúscula: no Instagram o nome costuma começar por um emoji. Alfabeto que não tem as
+  # duas (japonês, árabe) fica com a primeira parte.
   def primeiro_nome(nome)
-    nome.to_s.split.first
+    partes = nome.to_s.split
+    partes.find { |parte| parte.upcase != parte.downcase } || partes.first
   end
 end
