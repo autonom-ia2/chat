@@ -55,9 +55,9 @@ module Autonomia::Guide::CartaoDaCampanha::TextoDoCliente
     modelo = modelo_da(caixa, parametros)
     return if modelo.nil?
 
-    processados = campos(parametros[:processed_params])
-    partes_do_modelo(modelo, preenchidos(processados[:header]).merge(so_do_topo(do_publico)), do_corpo(processados).merge(do_publico))
-      .compact_blank.join("\n").presence
+    do_topo = preenchidos(campos(parametros[:processed_params])[:header]).merge(so_do_topo(do_publico))
+    do_corpo = preenchidos(::CampaignJourney::TemplatePlaceholders.body_values(parametros[:processed_params])).merge(do_publico)
+    partes_do_modelo(modelo, do_topo, do_corpo).compact_blank.join("\n").presence
   end
 
   def modelo_da(caixa, parametros)
@@ -97,9 +97,6 @@ module Autonomia::Guide::CartaoDaCampanha::TextoDoCliente
     cartoes = Array(parte(modelo, 'CAROUSEL')&.dig('cards'))
     texto('cartoes', count: cartoes.size) if cartoes.any?
   end
-
-  # O formato novo separa o corpo (`body`); o antigo manda as variáveis soltas.
-  def do_corpo(processados) = preenchidos(processados[:body].is_a?(Hash) ? processados[:body] : processados)
 
   def so_do_topo(valores)
     prefixo = ::CampaignJourney::TemplateVariableKeys::HEADER_PREFIX

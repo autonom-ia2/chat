@@ -170,6 +170,16 @@ RSpec.describe Autonomia::Guide::CartaoDaCampanha do
       expect(texto[:detalhe]).to include("Campanha: #{agendada.title}", 'Para quem: até 1 pessoa com a etiqueta "vip"')
       expect(texto).to include(frase: 'Mandar a campanha.').and(satisfy { |cartao| cartao.keys.exclude?(:volta) })
     end
+
+    it 'ao retomar, conta também quem parou no meio do envio' do
+      parada = create_whatsapp_api_campaign(account: conta, user: admin, inbox: caixa, label: etiqueta)
+      { pending: pessoa('Ana', '+5511911110001'), sending: pessoa('Bia', '+5511911110002') }.each do |situacao, contato|
+        parada.whatsapp_api_campaign_recipients.create!(account: conta, inbox: caixa, contact: contato, status: situacao)
+      end
+      parada.update!(status: :paused)
+
+      expect(descrever('POST whatsapp_api_campaigns/:id/resume', caminho: { id: parada.id })[:alcance]).to eq('Vai para até 2 pessoas.')
+    end
   end
 
   # As campanhas da Automação dizem o público com "todos os contatos" e etiquetas de fora.
