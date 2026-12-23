@@ -11,8 +11,8 @@
 # Carteira::AssistenciaPelaPlaca). Ela não muda a pergunta seguinte: a dúvida sobre o seguro segue a jornada de sempre.
 #
 # QUEM RECEBE (`com_seguros`, lido por `Agent#ferramentas_nativas`): com a flag `agente_conhece_seguro` na conta que tem a
-# carteira, o agente da própria conta que fala com o cliente. Enquanto a corretora não guardou seguro nenhum que um cliente possa
-# ver, ele não recebe e atende como antes: pediria o CPF à toa (`Carteira::ClienteDoNumero.alguem_na_carteira?`). Ficam de fora
+# carteira, o agente da própria conta que fala com o cliente. Enquanto a corretora não tem nenhum seguro atual
+# guardado, ele não recebe e atende como antes: pediria o CPF à toa (`Carteira::ClienteDoNumero.alguem_na_carteira?`). Ficam de fora
 # o interno, o Guia, o contratado e a Lia (que seguem a instrução do modelo deles) e o Copiloto
 # (`Answerer#fora_do_atendimento?`).
 #

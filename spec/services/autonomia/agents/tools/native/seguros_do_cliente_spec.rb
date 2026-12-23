@@ -47,19 +47,19 @@ RSpec.describe Autonomia::Agents::Tools::Native::SegurosDoCliente, :aggregate_fa
     end
 
     # Pediria o CPF à toa: a corretora que ainda não guardou seguro atende como antes.
-    it 'ninguém enquanto não há seguro atual que um cliente possa ver' do
-      apolice = Carteira::Apolice.find_by!(dono_documento: cpf)
-      apolice.update!(dono_documento: nil)
-      expect(catalogo).not_to include(described_class)
-
-      apolice.contact.update!(phone_number: '+5511900000033')
+    it 'sozinho, do primeiro seguro guardado, mesmo sem CPF, até o último sair' do
+      guardado = Carteira::Apolice.find_by!(dono_documento: cpf)
+      guardado.update!(dono_documento: nil)
       expect(catalogo).to include(described_class)
 
-      apolice.update!(dono_documento: cpf, inicio_vigencia: nil, fim_vigencia: 2.years.ago.to_date)
+      guardado.update!(inicio_vigencia: nil, fim_vigencia: 2.years.ago.to_date)
+      create(:carteira_apolice, account: create(:account), dono_documento: cpf)
       expect(catalogo).not_to include(described_class)
 
-      apolice.destroy!
-      create(:carteira_apolice, account: create(:account), dono_documento: cpf)
+      primeiro = create(:carteira_apolice, account: account, dono_documento: cpf)
+      expect(catalogo).to include(described_class)
+
+      primeiro.destroy!
       expect(catalogo).not_to include(described_class)
     end
 
