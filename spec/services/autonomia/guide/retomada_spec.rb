@@ -159,6 +159,18 @@ RSpec.describe Autonomia::Guide::Retomada do
       expect(Autonomia::Guide::Pedido.juntas(primeira).pluck('texto')).to eq(['chama de Ouro'])
     end
 
+    it 'a mensagem que não conseguiu entrar na pergunta que já anda vira pergunta própria' do
+      primeira, segunda = Array.new(2) { SecureRandom.uuid }
+      guia
+      [primeira, segunda].each do |nova|
+        Autonomia::Guide::Pedido.acrescentar(pedido, account: conta, user: admin, nova: nova, mensagem: nova)
+      end
+      described_class.guardar(primeira, pergunta)
+      allow(Autonomia::Guide::Pedido).to receive(:acrescentar).and_raise(Redis::CannotConnectError)
+
+      expect { rodar }.to have_enqueued_job(Autonomia::Guide::ChatJob).with(segunda, hash_including('mensagem' => segunda)).once
+    end
+
     it 'a tela não descarta o andamento da retomada como antigo' do
       Autonomia::Guide::Pedido.anotar_andamento(pedido, { 'rodada' => 4, 'texto' => 'Você' })
 

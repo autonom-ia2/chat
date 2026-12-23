@@ -177,10 +177,10 @@ class Autonomia::Guide::ChatJob < ApplicationJob
   end
 
   def seguir(adiante, pergunta)
+    seguinte = adiante.last['id']
     ja_andando = que_ja_anda(adiante, pergunta)
     return ja_andando if ja_andando
 
-    seguinte = adiante.last['id']
     adiante[0...-1].each { |junta| ::Autonomia::Guide::Turno.juntar(junta['id'], seguinte) }
     ::Autonomia::Guide::Turno.reabrir(seguinte)
     self.class.enfileirar(seguinte, pergunta_seguinte(seguinte, adiante, pergunta))
@@ -216,7 +216,8 @@ class Autonomia::Guide::ChatJob < ApplicationJob
                                                      nova: junta['id'], mensagem: junta['texto']) do
       ::Autonomia::Guide::Turno.juntar(junta['id'], seguinte)
     end
-  rescue ::Autonomia::Guide::Pedido::TravaOcupada
+  rescue ::Autonomia::Guide::Pedido::TravaOcupada, Redis::BaseError
+    # Não deu para saber se entrou: ela vira pergunta própria, em vez de se perder.
     false
   end
 
