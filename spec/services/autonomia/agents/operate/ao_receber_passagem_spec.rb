@@ -243,6 +243,83 @@ RSpec.describe Autonomia::Agents::Operate::AoReceberPassagem, :um_turno do
     end
   end
 
+  describe 'a apresentação: só quem ainda não falou com o cliente nesta conversa' do
+    before { ia_grava! }
+
+    def robo_falou!(robo, **extras)
+      create(:message, account: account, conversation: conversation, inbox: inbox, message_type: :outgoing, sender: robo,
+                       content: 'Oi! Como posso ajudar?', **extras)
+    end
+
+    it 'o agente que nunca falou se apresenta' do
+      cliente_escreve('Quero cotar o seguro do meu Onix 2022.')
+      ana_passa!
+      rodar_turno!
+
+      expect(contexto).to include(described_class::APRESENTAR)
+      expect(contexto).not_to include(described_class::SEM_REAPRESENTAR)
+    end
+
+    it 'o agente que já falou e recebe a conversa de volta da Ana não se apresenta de novo' do
+      cliente_escreve('Quero cotar o seguro do meu Onix 2022.')
+      ana_passa!
+      rodar_turno!
+      travel 1.second
+      conversation.reload.update!(assignee: ana)
+      cliente_escreve('E o seguro da moto?')
+      ana_passa!
+      rodar_turno!
+
+      expect(respostas.count).to eq(2)
+      expect(contexto).to include('Ana Souza', described_class::SEM_REAPRESENTAR)
+      expect(contexto).not_to include(described_class::APRESENTAR)
+    end
+
+    it 'no turno normal logo depois da devolução, também não' do
+      robo_falou!(espelho_area)
+      travel 1.second
+      ana_passa!
+      clear_enqueued_jobs
+      gatilho(cliente_escreve('E o seguro da moto?'))
+      rodar_turno!
+
+      expect(contexto).to include('passou esta conversa para você', described_class::SEM_REAPRESENTAR)
+    end
+
+    it 'o agente que atendeu o cliente por telefone também não; a ligação que outro agente atendeu não conta' do
+      ligacao = create(:call, account: account, inbox: inbox, conversation: conversation, contact: contact, provider: :waha,
+                              status: 'completed', started_at: 5.minutes.ago, duration_seconds: 60,
+                              meta: { 'agente_ia' => agente_da_porta.id })
+      cliente_escreve('Quero cotar o seguro do meu Onix 2022.')
+      expect(described_class.ja_falou?(conversation, vinculo_area)).to be(false)
+
+      ligacao.update!(meta: { 'agente_ia' => area.id })
+      ana_passa!
+      rodar_turno!
+
+      expect(contexto).to include(described_class::SEM_REAPRESENTAR)
+    end
+
+    it 'quem falou antes foi outro agente: o que recebe ainda se apresenta' do
+      robo_falou!(porta)
+      cliente_escreve('Quero falar com o suporte.')
+      ana_passa!(por: :ia)
+      rodar_turno!
+
+      expect(contexto).to include(described_class::APRESENTAR)
+    end
+
+    it 'a fala que não chegou ao cliente não conta: a que falhou no envio e a nota interna' do
+      robo_falou!(espelho_area, status: :failed)
+      robo_falou!(espelho_area, private: true)
+      cliente_escreve('Quero cotar o seguro do meu Onix 2022.')
+      ana_passa!
+      rodar_turno!
+
+      expect(contexto).to include(described_class::APRESENTAR)
+    end
+  end
+
   describe 'todas as passagens: pela Atribuição do CRM e por outro agente' do
     before { ia_grava! }
 

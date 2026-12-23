@@ -1109,7 +1109,7 @@ module Autonomia
 
         def contexto_da_passagem
           passagem = ::Autonomia::Agents::Operate::AoReceberPassagem.pendente(@conversation, @agent_inbox)
-          ::Autonomia::Agents::Operate::AoReceberPassagem.contexto(passagem) if passagem
+          ::Autonomia::Agents::Operate::AoReceberPassagem.contexto(passagem, @agent_inbox) if passagem
         end
 
         def equipe

@@ -24,6 +24,9 @@ module Autonomia::Agents::Operate::AoReceberPassagem
   # Até quando o turno normal recebe o contexto da passagem ("logo após a passagem"), se o agente ainda não falou.
   JANELA_DO_CONTEXTO = 1.hour
   FASE = 'passagem'.freeze
+  APRESENTAR = 'Você ainda não falou com o cliente nesta conversa: se for falar, apresente-se em poucas palavras.'.freeze
+  SEM_REAPRESENTAR = 'Você já falou com o cliente nesta conversa antes desta passagem: se for falar, continue de onde a ' \
+                     'conversa está, sem se apresentar de novo.'.freeze
 
   module_function
 
@@ -119,17 +122,26 @@ module Autonomia::Agents::Operate::AoReceberPassagem
 
   # O contexto do turno (item `developer`): quem passou e o que não fazer. `silencio`: o sinal de silêncio, só no turno
   # da própria passagem (sem mensagem nova do cliente); no turno normal, o cliente escreveu e espera resposta.
-  def contexto(passagem, silencio: nil)
+  # A conversa volta ao mesmo agente depois de a equipe atender: só se apresenta quem ainda não falou com o cliente.
+  def contexto(passagem, agent_inbox, silencio: nil)
     linhas = [
       quem_passou(passagem.pedida_por),
       'Leia a conversa inteira, inclusive o que quem atendia antes escreveu ao cliente: aquelas respostas não são suas, ' \
       'e o que o cliente disse a quem atendia antes (um agradecimento, uma despedida) foi dito a essa pessoa, não a você.',
       'Não repita o que já foi dito ao cliente e não assuma como suas as promessas ou os prazos de quem atendia ' \
       'antes: fale só do que é seu.',
-      'Se for falar e ainda não falou com o cliente nesta conversa, apresente-se em poucas palavras.'
+      ja_falou?(passagem.conversation, agent_inbox) ? SEM_REAPRESENTAR : APRESENTAR
     ]
     linhas << turno_sem_mensagem_nova(silencio) if silencio
     linhas.join("\n")
+  end
+
+  # Alguma mensagem deste agente chegou ao cliente nesta conversa, em qualquer época, ou ele atendeu uma ligação dela. A
+  # mensagem que falhou no envio não chegou, e a de outro agente é do robô dele.
+  def ja_falou?(conversation, agent_inbox)
+    conversation.messages.chat.outgoing.where(sender_type: 'AgentBot', sender_id: agent_inbox.agent_bot_id)
+                .where.not(status: :failed).exists? ||
+      ::Autonomia::Agents::LinhaDoTempo.atendeu_ligacao?(conversation, agent_inbox.agent)
   end
 
   # Quem pediu a passagem: uma pessoa ou outro agente (o nome vai como DADO, em JSON numa linha, nunca como texto solto:
