@@ -87,6 +87,15 @@ RSpec.describe Autonomia::Guide::EncerrarVozJob do
     expect(sessao.reload.status).to eq('aberta')
   end
 
+  it 'a pessoa excluída no meio da voz deixa o custo na conta', :aggregate_failures do
+    sessao.update!(status: 'aberta', motivo: nil)
+    user.reload.destroy!
+
+    expect(Autonomia::Guide::SessaoDeVoz.exists?(sessao.id)).to be(false)
+    expect(cobrancas.count).to eq(1)
+    expect(cobrancas.first.cost_estimate).to be_positive
+  end
+
   it 'cobra o mínimo de 15 s' do
     allow(fim).to receive(:segundos).and_return(3)
     described_class.perform_now(sessao.id)
