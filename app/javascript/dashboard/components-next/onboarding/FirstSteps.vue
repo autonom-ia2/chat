@@ -245,7 +245,7 @@ const deslocamento = computed(
                     : 'text-n-slate-12'
                 "
               >
-                {{ indice + 1 }}.
+                {{ `${indice + 1}.` }}
                 {{ t(`ONBOARDING_TRAIL.ETAPAS.${etapa.id}`) }}
               </span>
               <span class="tabular-nums">
