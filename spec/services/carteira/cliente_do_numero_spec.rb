@@ -214,6 +214,70 @@ RSpec.describe Carteira::ClienteDoNumero, :aggregate_failures do
       expect(described_class.new(account, vinculo).seguros).to be_nil
     end
 
+    describe 'com um seguro que chegou só pelo e-mail' do
+      let(:da_lista) { create(:carteira_apolice, account: account, contact: pessoa, dono_documento: nil, placa: nil) }
+      let(:vinculo) { create(:contact_inbox, contact: pessoa, inbox: oficial, source_id: '5511987654321') }
+
+      let(:lote) { create(:carteira_leitura, account: account) }
+
+      def quem = described_class.new(account, vinculo)
+
+      def trazido(situacao, telefone, documento: nil)
+        resultado = Carteira::Guardar::Resultado.new(apolice: da_lista, situacao: situacao)
+        Carteira::SoPeloEmail.conferir(resultado, fonte: lote, telefone: telefone, documento: documento)
+      end
+
+      before { da_lista.eventos.create!(tipo: 'chegou_planilha', quando: Time.current, valores: { arquivo: 'lista.xlsx' }) }
+
+      it 'os outros seguros da ficha seguem reconhecidos sem CPF, e só esse não aparece' do
+        outro = create(:carteira_apolice, account: account, contact: pessoa, dono_documento: nil)
+        trazido('nova', '+5511900000099')
+
+        expect(da_lista.eventos.sole.valores).to eq('arquivo' => 'lista.xlsx', 'so_pelo_email' => true)
+        expect(quem.seguros).to contain_exactly(outro)
+        expect(quem.so_com_a_equipe?).to be(false)
+      end
+
+      it 'sozinho na ficha, a equipe responde, e trazido de novo com o telefone ou o CPF certo ele volta a aparecer' do
+        [['+5511987654321', nil], [nil, '10020030088']].each do |telefone, documento|
+          trazido('nova', '+5511900000099')
+          expect([quem.seguros, quem.so_com_a_equipe?]).to eq([nil, true])
+
+          trazido('igual', telefone, documento: documento)
+          expect(quem.seguros).to contain_exactly(da_lista)
+
+          Carteira::SoPeloEmail.desfazer(lote)
+          expect(quem.seguros).to be_nil
+        end
+      end
+
+      it 'sem telefone na lista, só esse não aparece, e trazido de novo sem telefone também não' do
+        outro = create(:carteira_apolice, account: account, contact: pessoa, dono_documento: nil)
+        %w[nova igual].each do |situacao|
+          trazido(situacao, nil)
+          expect(quem.seguros).to contain_exactly(outro)
+        end
+      end
+
+      it 'chegou à ficha sem telefone: o telefone que ela ganha depois não basta' do
+        pessoa.update!(phone_number: nil)
+        trazido('nova', nil)
+        pessoa.update!(phone_number: '+5511987654321')
+
+        expect(quem.seguros).to be_nil
+      end
+
+      it 'com o CPF que está na ficha, aparece' do
+        trazido('nova', nil)
+        Relacionamentos::Documentos.new(account).guardar(pessoa, '10020030088')
+        da_lista.update!(dono_documento: '40050060007')
+        expect(quem.seguros).to be_nil
+
+        da_lista.update!(dono_documento: '10020030088')
+        expect(quem.seguros).to contain_exactly(da_lista)
+      end
+    end
+
     it 'a ficha que também tem um canal em que a pessoa diz quem é pede o CPF, e o WhatsApp por QR Code não é um deles' do
       apolice = create(:carteira_apolice, account: account, contact: pessoa)
       do_site = create(:contact_inbox, contact: pessoa, inbox: create(:inbox, account: account))

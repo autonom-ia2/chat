@@ -91,6 +91,7 @@ RSpec.describe 'Carteira de seguros: funções e empresa', type: :request do
       allow(Carteira::Coberturas).to receive(:liberada?).and_return(true)
       aviso = { 'caso' => 'igual', 'numero' => 'EX-000999', 'segurado' => 'Marina Exemplo' }
       Carteira::Coberturas.gravar(seguro, **Carteira::Coberturas.a_conferir(seguro.pdf.blob_id, aviso))
+      versao = Carteira::Pdf::Conferencia.versao(seguro, aviso)
       vistos = [%w[contact_view], %w[contact_manage]].map do |chaves|
         quem = pessoa_com(chaves)
         ler("seguros/#{seguro.id}", quem: quem)
@@ -101,9 +102,10 @@ RSpec.describe 'Carteira de seguros: funções e empresa', type: :request do
         no_topo = response.parsed_body['pdfParaConferir']
         ler('seguros', quem: quem, grupo: 'pdf_para_conferir')
         lista = response.status
-        post "#{base}/seguros/#{seguro.id}/pdf/conferencia", params: { usar: 'cadastro' }, headers: quem.create_new_auth_token, as: :json
+        post "#{base}/seguros/#{seguro.id}/pdf/conferencia", params: { usar: 'cadastro', versao: versao },
+                                                             headers: quem.create_new_auth_token, as: :json
         toque = response.status
-        delete "#{base}/seguros/#{seguro.id}/pdf/conferencia", headers: quem.create_new_auth_token
+        delete "#{base}/seguros/#{seguro.id}/pdf/conferencia", params: { versao: versao }, headers: quem.create_new_auth_token, as: :json
         [no_seguro, no_grupo, no_topo, lista, toque, response.status]
       end
 

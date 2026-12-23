@@ -1,11 +1,10 @@
 # Quem é o cliente que escreve deste número, para o agente responder sobre os seguros dele (#4030, #4066). Há dois jeitos:
 #
-# 1. PELA FICHA (`da_ficha`; decisão do Rodrigo em 23/12/2026, com o risco do telefone cadastrado errado): o número é o
+# 1. PELA FICHA (Carteira::FichaDoNumero; decisão do Rodrigo em 23/12/2026, com o risco do telefone cadastrado errado): o número é o
 #    telefone da ficha em que a corretora guardou os seguros. Ele não prova nada: os seguros dessa ficha são dele, e os da
 #    empresa também, quando é ela a pessoa do seguro. Trabalhar na empresa não basta: o vínculo da ficha com a empresa também
 #    nasce sozinho, do e-mail que a pessoa diz na conversa. O número que entrou na ficha por junção não vale: tem de ser o
-#    telefone dela. Duas fichas pedem o CPF assim mesmo: a que tem um canal em que a própria pessoa informa quem é
-#    (`de_quem_se_declara?`) e a que tem seguros de mais de um CPF (`de_uma_pessoa_so?`).
+#    telefone dela. As fichas que pedem o CPF assim mesmo estão lá.
 # 2. PELO CPF: ele diz o CPF e mais um dado, a data de nascimento ou a placa. Batendo os dois com um seguro da conta, o número
 #    fica reconhecido (Carteira::Confirmacao).
 #
@@ -30,7 +29,6 @@ class Carteira::ClienteDoNumero
   # As fotos mais novas em que o CPF é procurado quando ele não está escrito. Cada uma é lida uma vez só, e o cliente espera.
   FOTOS_LIDAS = 3
   PRAZO_DAS_FOTOS = 10.seconds
-  CANAIS_DE_QUEM_SE_DECLARA = %w[Channel::WebWidget Channel::Email].freeze
   # O que a plataforma já leu do que o cliente mandou. Vale para o CPF ditado em áudio; na foto a descrição esconde o CPF, e
   # quem lê o número é o leitor de documento (`cpfs_das_fotos`).
   LEITURAS_DO_ANEXO = Autonomia::Copilot::MidiaDaConversa::CHAVES
@@ -41,7 +39,10 @@ class Carteira::ClienteDoNumero
   def initialize(account, contact_inbox)
     @account = account
     @contact_inbox = contact_inbox
+    @ficha = Carteira::FichaDoNumero.new(account, contact_inbox)
   end
+
+  delegate :so_com_a_equipe?, :atencao, to: :@ficha
 
   # -> os seguros (relation) de quem escreve: os do CPF confirmado e os da ficha deste número. nil quando não se sabe quem é.
   def seguros
@@ -104,32 +105,8 @@ class Carteira::ClienteDoNumero
 
   def da_conta = Carteira::Apolice.where(account_id: @account.id)
 
-  # Só com seguro do último ano: a ficha que só tem os antigos não responde nada, e o CPF pode achar o de agora.
-  def da_ficha
-    return @da_ficha if defined?(@da_ficha)
-
-    todas = da_conta.where(contact_id: @contact_inbox.contact_id)
-    dela = todas.where(fim_vigencia: Carteira::SegurosParaOAgente.desde(@account)..)
-    @da_ficha = (dela if telefone_da_ficha? && dela.exists? && !de_quem_se_declara? && de_uma_pessoa_so?(todas))
-  end
-
-  # Contam também os seguros antigos. O sem dono guardado e o da empresa não contam: quem os pôs nesta ficha foi a corretora.
-  def de_uma_pessoa_so?(apolices)
-    apolices.where.not(dono_documento: nil).distinct.pluck(:dono_documento).count { |numero| cpf?(numero) } <= 1
-  end
-
-  # O site, o e-mail e a API pública. O WhatsApp por QR Code também é um canal de API, e lá o número é de quem escreve.
-  def de_quem_se_declara?
-    @contact_inbox.contact.inboxes.includes(:channel).any? do |inbox|
-      CANAIS_DE_QUEM_SE_DECLARA.include?(inbox.channel_type) || (inbox.channel.is_a?(Channel::Api) && !inbox.channel.waha_provider?)
-    end
-  end
-
-  # Com e sem o nono dígito, como o WhatsApp manda o número brasileiro.
-  def telefone_da_ficha?
-    telefone = @contact_inbox.contact&.phone_number
-    telefone.present? && Crm::BookingV2::PhoneLookup.candidates("+#{@contact_inbox.source_id}").include?(telefone)
-  end
+  # Os da ficha deste número, ou nil.
+  def da_ficha = @ficha.seguros
 
   # Com um seguro sem dono guardado (o da planilha) não há com o que comparar: o número da ficha basta.
   def da_ficha_dele?(numero)

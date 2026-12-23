@@ -21,6 +21,8 @@
 class Carteira::Coberturas::Ler
   # As coberturas ficam nas páginas depois da que traz o CPF: vão mais páginas que na leitura dos dados.
   PAGINAS = 12
+  # Os motivos do leitor em que a IA falhou.
+  FALHAS = %i[modelo_falhou ia_fora_do_ar].freeze
   VAZIA = { 'linhas' => [] }.freeze
 
   # arquivo: o id do PDF que foi pedido. cliente: troca o cliente do modelo (os specs).
@@ -135,7 +137,9 @@ class Carteira::Coberturas::Ler
   # A IA que falhou aqui sobe para tentar de novo, como na leitura das coberturas. O PDF que não dá para ler fica sem aviso.
   def diferente(motivo)
     lido = Carteira::Leitor::DoSeguro.new(@apolice, cliente: @cliente).call
-    raise Carteira::Coberturas::Perguntar::FalhouPago, 'diferenca' if lido.motivo == :modelo_falhou
+    # Em `outra_apolice`, a pergunta das coberturas já foi paga, e a nova tentativa paga de novo.
+    pago = lido.motivo == :modelo_falhou || motivo == 'outra_apolice'
+    raise (pago ? Carteira::Coberturas::Perguntar::FalhouPago : Carteira::Leitor::Campos::Falhou), 'diferenca' if FALHAS.include?(lido.motivo)
 
     vazia(motivo).merge({ 'diferente' => Carteira::Coberturas::Diferenca.do_resultado(@apolice, lido) }.compact)
   end

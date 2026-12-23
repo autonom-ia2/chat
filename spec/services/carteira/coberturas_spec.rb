@@ -361,7 +361,8 @@ RSpec.describe Carteira::Coberturas, :aggregate_failures do
         Carteira::Leitor::Resultado.lido(campos: campos, paginas_total: 2, paginas_enviadas: [1, 2])
       end
       let(:aviso) do
-        { 'caso' => 'igual', 'numero' => 'EX-2026.001234', 'inicio_vigencia' => '2026-11-12', 'fim_vigencia' => '2027-11-12' }
+        { 'caso' => 'igual', 'numero' => 'EX-2026.001234', 'inicio_vigencia' => '2026-11-12', 'fim_vigencia' => '2027-11-12',
+          'mesmo_documento' => true }
       end
 
       it 'guarda o que ele diz, sem o CPF, e não paga outra leitura' do
@@ -421,6 +422,26 @@ RSpec.describe Carteira::Coberturas, :aggregate_failures do
       apolice.update!(inicio_vigencia: '2024-01-10', fim_vigencia: '2025-01-10')
       described_class.pedir(apolice)
 
+      expect { ler }.to raise_error(Carteira::Leitor::Campos::Falhou, 'diferenca')
+      expect(apolice.reload).to have_attributes(coberturas: nil, coberturas_falhas: 1)
+    end
+
+    it 'a IA fora do ar ao ler a diferença também sobe, sem contar como paga' do
+      fora = Carteira::Leitor::Resultado.recusado(Carteira::Leitor::Resultado::NAO_DEU, motivo: :ia_fora_do_ar)
+      allow(Carteira::Leitor::DoSeguro).to receive(:new).and_return(instance_double(Carteira::Leitor::DoSeguro, call: fora))
+      apolice.update!(inicio_vigencia: '2024-01-10', fim_vigencia: '2025-01-10')
+      described_class.pedir(apolice)
+
+      expect { ler }.to raise_error(Carteira::Leitor::Campos::Falhou, 'diferenca')
+      expect(apolice.reload).to have_attributes(coberturas: nil, coberturas_falhas: 0)
+
+      # Com as datas e o documento dele no PDF e outro número, a pergunta das coberturas foi paga antes.
+      allow(Carteira::Leitor::Ancora).to receive(:new).and_wrap_original do |original, *args|
+        original.call(*args).tap { |ancora| allow(ancora).to receive(:documento).and_return('12345678909') }
+      end
+      apolice.update!(numero: 'EX-9', numero_chave: 'EX9', inicio_vigencia: '2026-11-12', fim_vigencia: '2027-11-12')
+      described_class.pedir(apolice)
+      responde({ 'nome' => 'Danos materiais a terceiros' })
       expect { ler }.to raise_error(Carteira::Leitor::Campos::Falhou, 'diferenca')
       expect(apolice.reload).to have_attributes(coberturas: nil, coberturas_falhas: 1)
     end
@@ -534,6 +555,22 @@ RSpec.describe Carteira::Coberturas, :aggregate_failures do
 
       expect(apolice.reload.dono_documento).to be_nil
       expect(Carteira::Leitor::DoSeguro).to have_received(:new).once
+    end
+
+    # #4066: a corretora desfez a conferência, e cancelou o seguro, enquanto o PDF era lido.
+    it 'o PDF que voltou a esperar a corretora não diz de quem é o seguro, e o aviso fica' do
+      aviso = { 'caso' => 'outro', 'numero' => 'EX 2026.001234', 'outro_documento' => true }
+      leitor = instance_double(Carteira::Leitor::DoSeguro)
+      allow(Carteira::Leitor::DoSeguro).to receive(:new).and_return(leitor)
+      allow(leitor).to receive(:call) do
+        outra_tela = Carteira::Apolice.find(apolice.id)
+        Carteira::Coberturas.gravar(outra_tela, cancelado_em: Time.current, **Carteira::Coberturas.a_conferir(apolice.pdf.blob_id, aviso))
+        resultado
+      end
+      described_class.perform_now(apolice.id, apolice.pdf.blob_id)
+
+      expect(apolice.reload.dono_documento).to be_nil
+      expect(apolice.coberturas['diferente']).to eq(aviso)
     end
 
     it 'a IA fora do ar não deixa o seguro sem dono para sempre: tenta de novo, e desiste sem estourar' do

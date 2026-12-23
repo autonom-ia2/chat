@@ -235,6 +235,34 @@ RSpec.describe Autonomia::Agents::Tools::Native::SegurosDoCliente, :aggregate_fa
       expect(consultar['situacao']).to eq('sem_seguro')
     end
 
+    # #4066
+    it 'a ficha que só tem um seguro que chegou pelo e-mail vai para a equipe, com ou sem a placa e o CPF, e o CPF de outra ficha ainda vale' do
+      conversa.contact.update!(phone_number: '+5511900000031')
+      apolice = create(:carteira_apolice, account: account, contact: conversa.contact, dono_documento: nil)
+      apolice.eventos.create!(tipo: 'chegou_planilha', quando: Time.current, valores: { Carteira::SoPeloEmail::CHAVE => true })
+      do_cpf = { cpf: '40050060007', placa: 'XYZ9A87' }
+
+      expect(consultar['situacao']).to eq('a_conferir')
+      expect(consultar(**do_cpf)['situacao']).to eq('a_conferir')
+      expect(consultar(placa: 'XYZ9A87')['situacao']).to eq('a_conferir')
+      expect(consultar(cpf: cpf, placa: 'ABC1D23')['situacao']).to eq('seguros')
+    end
+
+    it 'com um seguro vencido à mostra e outro que vale a conferir, avisa sem mostrar o outro' do
+      conversa.contact.update!(phone_number: '+5511900000031')
+      vencido, atual = [1.month.ago, 11.months.from_now].map.with_index do |fim, posicao|
+        create(:carteira_apolice, account: account, contact: conversa.contact, dono_documento: nil, numero: "EX-90#{posicao}",
+                                  numero_chave: "EX90#{posicao}", inicio_vigencia: (fim - 1.year).to_date, fim_vigencia: fim.to_date)
+      end
+      expect(consultar).not_to have_key('atencao')
+
+      atual.eventos.create!(tipo: 'chegou_planilha', quando: Time.current, valores: { Carteira::SoPeloEmail::CHAVE => true })
+      resposta = consultar
+      expect(resposta).to include('situacao' => 'seguros', 'atencao' => Carteira::FichaDoNumero::OUTRO_A_CONFERIR)
+      expect(resposta.to_json).to include(vencido.numero)
+      expect(resposta.to_json).not_to include(atual.numero)
+    end
+
     it 'toda orientação em que o cliente fica sem os seguros começa pela emergência' do
       expect(described_class::ORIENTACOES.except(:teste, :outro_canal, :lendo, :seguros).values).to all(start_with(described_class::EMERGENCIA))
     end
