@@ -277,6 +277,7 @@ RSpec.describe 'Guia: pulso, vigias e avisos', type: :request do
     # #4081: quem criou perdeu o administrador; as vigias passam a outro, num aviso só, e seguem medindo como ele.
     it 'as vigias de quem deixou de ser administrador passam a outro, que é avisado uma vez', :aggregate_failures do
       jev!
+      conta.update!(locale: 'pt_BR')
       criador = create(:user, account: conta, role: :administrator)
       vigias = [vigia!(criado_por: criador), vigia!(nome: 'Outra conexão', criado_por: criador, para_quem: [criador.id])]
       conta.account_users.find_by(user: criador).update!(role: :agent)
@@ -287,7 +288,7 @@ RSpec.describe 'Guia: pulso, vigias e avisos', type: :request do
         .to eq([{ 'ativa' => true, 'criado_por_id' => admin.id, 'para_quem' => [] },
                 { 'ativa' => true, 'criado_por_id' => admin.id, 'para_quem' => [admin.id] }])
       expect(vigias.first.linha_de_base['amostras']).to eq(2)
-      expect(avisos.sole).to have_attributes(user_id: admin.id, texto: a_string_including('Conexão caída', 'Outra conexão'))
+      expect(avisos.sole).to have_attributes(user_id: admin.id, texto: a_string_including('"Conexão caída", "Outra conexão" agora são suas'))
       expect(a_request(:post, jev_url)).not_to have_been_made
     end
 

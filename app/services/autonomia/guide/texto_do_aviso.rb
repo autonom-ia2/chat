@@ -75,7 +75,8 @@ class Autonomia::Guide::TextoDoAviso
 
   private
 
-  def nomes(vigias) = vigias.map { |vigia| "\"#{vigia.nome}\"" }.to_sentence
+  # Só vírgula: o `to_sentence` puro cai no inglês em pt_BR.
+  def nomes(vigias) = vigias.map { |vigia| "\"#{vigia.nome}\"" }.join(', ')
 
   # A conta com que se entra de novo, a mesma do botão da tela do canal: no Google com IMAP, o login da caixa (que pode
   # não ser o endereço dela); nos outros, o endereço.
