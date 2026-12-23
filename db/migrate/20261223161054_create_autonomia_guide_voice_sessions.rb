@@ -13,7 +13,7 @@ class CreateAutonomiaGuideVoiceSessions < ActiveRecord::Migration[7.2]
   def change
     create_table :autonomia_guide_voice_sessions do |t|
       t.references :account, null: false, foreign_key: { on_delete: :cascade }
-      t.references :user, null: false, foreign_key: { on_delete: :cascade }, index: false
+      t.references :user, null: false, foreign_key: { on_delete: :cascade }
       t.references :conversation, foreign_key: { to_table: :autonomia_guide_conversations, on_delete: :nullify }
       t.string :sessao_id, null: false
       t.string :modelo, null: false

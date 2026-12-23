@@ -1325,6 +1325,7 @@ ActiveRecord::Schema[8.0].define(version: 2026_12_23_161054) do
     t.index ["conversation_id"], name: "index_autonomia_guide_voice_sessions_on_conversation_id"
     t.index ["sessao_id"], name: "index_autonomia_guide_voice_sessions_on_sessao_id", unique: true
     t.index ["user_id"], name: "idx_autonomia_guide_voice_sessions_uma_aberta", unique: true, where: "((status)::text = 'aberta'::text)"
+    t.index ["user_id"], name: "index_autonomia_guide_voice_sessions_on_user_id"
   end
 
   create_table "autonomia_insurance_connections", force: :cascade do |t|
