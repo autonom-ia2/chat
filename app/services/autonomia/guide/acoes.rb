@@ -188,14 +188,14 @@ class Autonomia::Guide::Acoes
   def concluida(acao, dados, resposta, conferencia)
     registro = identificador(resposta)
     auditar(acao, dados, registro)
-    avisos = [::Autonomia::Guide::Formatos::Retorno.new(acao, resposta).descartadas(conferencia), relido(acao, dados, registro, conferencia)]
+    avisos = [::Autonomia::Guide::Formatos::Retorno.new(acao, resposta).descartadas(conferencia), relido(acao, dados, resposta, conferencia)]
     Resultado.new(ok: true, mensagem: traduzir('done'), registro: registro, corpo: resposta.corpo, aviso: avisos.compact.join(' ').presence)
   end
 
-  def relido(acao, dados, registro, conferencia)
+  def relido(acao, dados, resposta, conferencia)
     return unless pela_ficha?
 
-    ::Autonomia::Guide::ReleituraDaFicha.new(acao, @account, caminho: dados[:caminho], registro: registro).texto(conferencia.valores)
+    ::Autonomia::Guide::ReleituraDaFicha.new(acao, @account, caminho: dados[:caminho], resposta: resposta).texto(conferencia.valores)
   end
 
   # Confere o corpo contra o formato da ação ANTES de chamar a plataforma, e
@@ -310,8 +310,7 @@ class Autonomia::Guide::Acoes
   def identificador(resposta)
     dados = JSON.parse(resposta.corpo.to_s)
     dados = dados['payload'] if dados.is_a?(Hash) && dados['payload'].is_a?(Hash)
-    # Criar contato devolve { contact: {...}, contact_inbox: {...} }: o registro é o de dentro.
-    dados.is_a?(Hash) ? dados['id'] || dados.dig(*%w[contact id]) : nil
+    dados.is_a?(Hash) ? dados['id'] : nil
   rescue JSON::ParserError
     nil
   end

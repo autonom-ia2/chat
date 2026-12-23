@@ -5,11 +5,11 @@
 class Autonomia::Guide::ReleituraDaFicha
   MAX_VALOR = 80
 
-  # `registro`: o id que a plataforma devolveu; vale quando a rota não traz o do próprio registro.
-  def initialize(acao, conta, caminho:, registro:)
+  def initialize(acao, conta, caminho:, resposta:)
     @acao = acao.to_s
     @conta = conta
-    @id = @acao.include?('/:id') ? caminho.to_h.stringify_keys['id'] : (registro unless @acao.include?(':'))
+    @caminho = caminho.to_h.stringify_keys
+    @resposta = resposta
     @chaves = ::Autonomia::Guide::Formatos::ChavesDaFicha.new(@acao, conta)
   end
 
@@ -33,7 +33,21 @@ class Autonomia::Guide::ReleituraDaFicha
   end
 
   def gravado
-    @gravado ||= @id.present? ? modelo.where(account_id: @conta.id).find_by(coluna => @id) : nil
+    return @gravado if defined?(@gravado)
+
+    id = @acao.include?('/:id') ? @caminho['id'] : criado
+    @gravado = id.present? ? modelo.where(account_id: @conta.id).find_by(coluna => id) : nil
+  end
+
+  # O id do que acabou de nascer. Criar contato devolve { contact: {...}, contact_inbox: {...} }: o registro é o de dentro.
+  # A rota com o id de outro registro (o contato de um card) devolve esse outro, e aí não há o que reler.
+  def criado
+    return if @acao.include?(':')
+
+    dados = JSON.parse(@resposta.corpo.to_s)
+    dados = [dados['payload'], dados].find { |parte| parte.is_a?(Hash) }
+    dados = dados['contact'] if modelo == ::Contact && dados['contact'].is_a?(Hash)
+    dados['id']
   end
 
   def modelo = ::Autonomia::Guide::Formatos.para(@acao)['modelo'].constantize

@@ -69,6 +69,19 @@ RSpec.describe 'O Guia grava onde a ficha lê' do
       expect(pedro.reload.custom_attributes).to include('plano_atual' => 'Ouro', 'Plano' => 'Prata')
     end
 
+    it 'não põe num campo escondido o que veio pelo nome' do
+      campo('plano_velho', 'Convênio', oculto_na_tela: true)
+      altera({ custom_attributes: { 'Convênio' => 'Ouro' } })
+
+      expect(pedro.reload.custom_attributes).to include('Convênio' => 'Ouro')
+    end
+
+    it 'duas grafias da mesma chave no pedido: nenhum valor se perde' do
+      altera({ custom_attributes: { 'CPF' => '123.456.789-09', 'Cpf' => 'conferir' } })
+
+      expect(pedro.reload.custom_attributes).to include('cpf' => '12345678909', 'Cpf' => 'conferir')
+    end
+
     it 'diz ao modelo quando nenhuma tela mostra o que ele gravou', :aggregate_failures do
       resultado = altera({ additional_attributes: { profissao: 'médica' } })
 

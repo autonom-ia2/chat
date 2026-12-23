@@ -56,7 +56,7 @@ class Autonomia::Guide::Formatos::ChavesDaFicha
     certos = enviados.select { |_onde, chaves| chaves.empty? }
     enviados.each do |onde, chaves|
       chaves.each do |chave, valor|
-        destino, certa = lugar(onde, chave, enviados)
+        destino, certa = lugar(onde, chave, [enviados, certos])
         certos[destino] = certos[destino].to_h.merge(certa => como_a_tela_grava(certa, valor))
       end
     end
@@ -83,7 +83,7 @@ class Autonomia::Guide::Formatos::ChavesDaFicha
     fixos = fixas(onde).transform_values { |nome, como| [nome, como].compact.join(', ') }
     return fixos unless onde == DA_CONTA
 
-    definicoes.reject(&:oculto_na_tela).to_h { |campo| [campo.attribute_key, descricao(campo)] }.merge(fixos)
+    na_tela.to_h { |campo| [campo.attribute_key, descricao(campo)] }.merge(fixos)
   end
 
   def descricao(campo)
@@ -107,13 +107,13 @@ class Autonomia::Guide::Formatos::ChavesDaFicha
     'Mande merge: true; sem ele, os campos que você não mandar são apagados.' if @campos.key?('merge')
   end
 
-  # [objeto, chave] onde a tela lê o que veio em `chave`. Se a chave certa já veio no mesmo pedido, a outra não passa por
-  # cima dela.
-  def lugar(onde, chave, enviados)
+  # [objeto, chave] onde a tela lê o que veio em `chave`. `ocupados`: o que veio no pedido e o que já foi posto no
+  # lugar certo; a chave que já tem valor ali fica com ele, e a outra vai como veio.
+  def lugar(onde, chave, ocupados)
     return [onde, chave] if conhecida?(onde, chave)
 
-    achado = livres.sort_by { |objeto| objeto == onde ? 0 : 1 }.lazy.filter_map { |objeto| de_mesmo_nome(objeto, chave) }.first
-    achado && !enviados[achado.first].to_h.key?(achado.last) ? achado : [onde, chave]
+    achado = [onde, *(livres - [onde])].lazy.filter_map { |objeto| de_mesmo_nome(objeto, chave) }.first
+    achado && ocupados.none? { |dados| dados[achado.first].to_h.key?(achado.last) } ? achado : [onde, chave]
   end
 
   def conhecida?(onde, chave)
@@ -130,7 +130,7 @@ class Autonomia::Guide::Formatos::ChavesDaFicha
   # As chaves que a tela lê ali, procuradas pela própria chave e pelo nome que a pessoa vê.
   def pares(onde)
     daqui = fixas(onde).map { |certa, (nome, _como)| [certa, nome] }
-    daqui += definicoes.map { |campo| [campo.attribute_key, campo.attribute_display_name] } if onde == DA_CONTA
+    daqui += na_tela.map { |campo| [campo.attribute_key, campo.attribute_display_name] } if onde == DA_CONTA
     [daqui.map { |certa, _nome| [certa] }, daqui]
   end
 
@@ -145,6 +145,8 @@ class Autonomia::Guide::Formatos::ChavesDaFicha
   end
 
   def fixas(onde) = FIXAS.dig(@modelo, onde) || {}
+
+  def na_tela = definicoes.reject(&:oculto_na_tela)
 
   def definicoes
     @definicoes ||= @conta.custom_attribute_definitions.visiveis.where(attribute_model: MODELOS[@modelo]).order(:id).to_a
