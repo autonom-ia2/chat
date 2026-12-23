@@ -1,0 +1,71 @@
+require 'rails_helper'
+
+# #4010: preço e link saem na conversa iguais ao texto da dona.
+RSpec.describe Crm::MetaAds::ComentariosIa::Venda::Trechos do
+  let(:account) { create(:account) }
+  let(:curso) { cuidado('Curso por R$ 97 (casalume.example/curso). São 3 aulas.', 'price' => 'R$ 97', 'link' => 'casalume.example/curso') }
+  let(:mentoria) { cuidado('Mentoria por R$ 497 em casalume.example/mentoria', 'price' => 'R$ 497', 'link' => 'casalume.example/mentoria') }
+
+  def cuidado(texto, trechos)
+    create(:crm_meta_ads_comment_care, account: account, sells_text: texto, selling_since: 1.day.ago,
+                                       sells_excerpts: trechos.map { |kind, trecho| { 'kind' => kind, 'text' => trecho } })
+  end
+
+  def publicar(*partes, cares: [curso, mentoria], fontes: [])
+    described_class.new(cares).publicar(partes.map { |care, texto| { produto: care&.id, texto: texto } }, fontes: fontes)
+  end
+
+  describe '#marcado' do
+    it 'põe a marca no lugar do preço e do link, e deixa o resto igual' do
+      expect(described_class.new(curso).marcado(curso)).to eq("Curso por [#{curso.id}.preco.1] ([#{curso.id}.link.1]). São 3 aulas.")
+    end
+
+    it 'o link que não abre não vai ao modelo, nem quando começa como um que abre' do
+      care = cuidado('Curso por R$ 97 em casalume.example/velho ou casalume.example', 'price' => 'R$ 97', 'link' => 'casalume.example')
+
+      expect(described_class.new(care).marcado(care)).to eq("Curso por [#{care.id}.preco.1] em  ou [#{care.id}.link.1]")
+    end
+
+    it 'um preço dentro de outro não se confunde' do
+      care = create(:crm_meta_ads_comment_care, account: account, sells_text: 'De R$ 497 por R$ 49', selling_since: 1.day.ago,
+                                                sells_excerpts: ['R$ 49', 'R$ 497'].map { |texto| { 'kind' => 'price', 'text' => texto } })
+
+      expect(described_class.new(care).marcado(care)).to eq("De [#{care.id}.preco.2] por [#{care.id}.preco.1]")
+    end
+  end
+
+  describe '#publicar' do
+    it 'a marca vira o trecho igual ao da dona, cada produto com o seu' do
+      resultado = publicar([curso, "O curso sai por [#{curso.id}.preco.1]: [#{curso.id}.link.1]"],
+                           [mentoria, "A mentoria, [#{mentoria.id}.preco.1]."])
+
+      expect(resultado).to have_attributes(texto: "O curso sai por R$ 97: casalume.example/curso\n\nA mentoria, R$ 497.", motivo: nil)
+    end
+
+    it 'marca de outro produto, inventada, quebrada ou sem colchete nunca sai', :aggregate_failures do
+      ["[#{mentoria.id}.preco.1]", "[#{curso.id}.preco.9]", "[#{curso.id}.preco", "#{curso.id}.preco.1"].each do |marca|
+        expect(publicar([curso, "Sai por #{marca}"])).to have_attributes(texto: nil, motivo: 'marca')
+      end
+      expect(publicar([nil, "Sai por [#{curso.id}.preco.1]"])).to have_attributes(texto: nil, motivo: 'marca')
+    end
+
+    it 'o preço de um na parte do outro é barrado, mesmo já dito na conversa' do
+      expect(publicar([mentoria, 'A mentoria sai por R$ 97'], fontes: ['O curso é R$ 97'])).to have_attributes(texto: nil, motivo: 'outro_produto')
+    end
+
+    it 'número só sai se estiver no texto do produto ou numa das fontes', :aggregate_failures do
+      expect(publicar([curso, 'São 3 aulas.']).texto).to eq('São 3 aulas.')
+      expect(publicar([nil, 'Atendemos até as 18h.'], fontes: ['Aberto das 9h às 18h']).texto).to eq('Atendemos até as 18h.')
+      expect(publicar([curso, 'Faço por R$ 90 hoje'])).to have_attributes(texto: nil, motivo: 'sem_fonte')
+      expect(publicar([curso, 'O curso é muito bom!']).texto).to eq('O curso é muito bom!')
+    end
+
+    it 'endereço trocado por uma letra, ou que não abre, é barrado', :aggregate_failures do
+      quebrado = cuidado('Aula em casalume.example/velho', {})
+
+      expect(publicar([curso, 'Veja casalume.example/curs']).motivo).to eq('sem_fonte')
+      expect(publicar([quebrado, 'Veja casalume.example/velho'], cares: [quebrado]).motivo).to eq('sem_fonte')
+      expect(publicar([curso, 'Escreva para oi@casalume.example']).motivo).to eq('sem_fonte')
+    end
+  end
+end
