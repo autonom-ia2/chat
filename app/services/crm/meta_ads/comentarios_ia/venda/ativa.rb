@@ -35,6 +35,19 @@ module Crm::MetaAds::ComentariosIa::Venda::Ativa
     nil
   end
 
+  # O que se vende na caixa de quem escreveu direto, do que começou por último para o mais antigo. Vazio também para a conversa que
+  # nasceu de uma reclamação ou de um privado recusado: essa é da equipe.
+  def no_direct(conversation)
+    return [] unless conversation.account.feature_enabled?(VENDA::FLAG) && conversation.inbox.instagram_direct?
+
+    return [] if da_equipe?(conversation) || !ligada?(conversation.account) || !atendente_responde?(conversation)
+
+    vendendo(conversation.inbox).order(selling_since: :desc, id: :desc).to_a
+  rescue StandardError => e
+    ChatwootExceptionTracker.new(e, account: conversation.account).capture_exception
+    []
+  end
+
   # Os cuidados que vendem nesta caixa.
   def vendendo(inbox)
     Crm::MetaAdsCommentCare.vendendo.where(account_id: inbox.account_id, inbox_id: inbox.id)
@@ -49,6 +62,13 @@ module Crm::MetaAds::ComentariosIa::Venda::Ativa
 
     !(ligada?(inbox.account) && vendendo(inbox).exists?)
   end
+
+  # A conversa que nasceu de um comentário sem o privado.
+  def da_equipe?(conversation)
+    origem = conversation.additional_attributes.to_h['meta_ads_comment']
+    origem.is_a?(Hash) && origem['private_reply'] != true
+  end
+  private_class_method :da_equipe?
 
   def care_do_privado(conversation)
     origem = conversation.additional_attributes.to_h['meta_ads_comment']

@@ -4,6 +4,7 @@
 # - LerOTexto: o preço e o link do texto da dona, letra por letra.
 # - ComoEntra e Comecar: quem atende o Direct depois do "Começar a vender", e o botão.
 # - Trechos (e Ditos): preço e link saem na conversa iguais ao texto dela.
+# - Contexto: o que a atendente recebe em cada turno, e QuemRecebe: quem da equipe pode ser avisado.
 # - Registrar: o que cada resposta contou da pessoa (Crm::MetaAdsCommentSale).
 module Crm::MetaAds::ComentariosIa::Venda
   # A chave da conta. O nome só é escrito aqui e no config/features.yml.
