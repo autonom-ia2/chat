@@ -1,11 +1,12 @@
 <script setup>
-import { ref, computed, watch, onMounted } from 'vue';
+import { ref, reactive, computed, watch, onMounted } from 'vue';
 import { useI18n } from 'vue-i18n';
 import { useStore } from 'vuex';
 import { useMapGetter } from 'dashboard/composables/store';
 import { useAlert } from 'dashboard/composables';
 import PreChatFields from './PreChatFields.vue';
 import { getPreChatFields } from 'dashboard/helper/preChat';
+import { criarManterDigitado } from 'dashboard/helper/manterDigitado';
 import WootMessageEditor from 'dashboard/components/widgets/WootWriter/Editor.vue';
 import Button from 'dashboard/components-next/button/Button.vue';
 import { useCanManage } from 'dashboard/composables/useCanManage';
@@ -47,13 +48,25 @@ const tableHeaders = computed(() => [
   t('INBOX_MGMT.PRE_CHAT_FORM.SET_FIELDS_HEADER.PLACE_HOLDER'),
 ]);
 
+const formulario = reactive({
+  preChatFormEnabled,
+  preChatMessage,
+  preChatFields,
+});
+const manterDigitado = criarManterDigitado();
 const setDefaults = () => {
   const { pre_chat_form_enabled: formEnabled } = props.inbox;
-  preChatFormEnabled.value = formEnabled;
   const { pre_chat_message: message, pre_chat_fields: fields } =
     preChatFieldOptions.value || {};
-  preChatMessage.value = message;
-  preChatFields.value = fields;
+  const doServidor = {
+    preChatFormEnabled: formEnabled,
+    preChatMessage: message,
+    preChatFields: fields,
+  };
+  Object.assign(
+    formulario,
+    manterDigitado(doServidor, formulario, props.inbox.id)
+  );
 };
 
 const handlePreChatFieldOptions = (event, type, item) => {

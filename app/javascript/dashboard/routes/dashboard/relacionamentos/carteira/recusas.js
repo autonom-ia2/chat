@@ -61,6 +61,7 @@ export const CODIGOS_DE_RECUSA = [
   'termina_antes_da_anterior',
   'apolice_de_outra_pessoa',
   'termo_ambiguo',
+  'apolice_cancelada',
   // #2899 — a leitura de PDF: anexar e ver o que mudou, e trazer por PDFs.
   'leitura_desligada',
   'nao_e_apolice',
@@ -80,6 +81,9 @@ export const CODIGOS_DE_RECUSA = [
   'nao_deu_para_escrever',
   'sem_conversa',
   'fora_da_janela',
+  // #4066 — o PDF guardado que está diferente do cadastro.
+  'pdf_ja_conferido',
+  'nada_para_desfazer',
   // #2900 (E7) — trazer do Agger.
   'agger_desligado',
   // #2901 (E8) — a cotação da renovação: os ajustes dela e "Enviar proposta".
@@ -110,6 +114,9 @@ const SEGURO_JA_MUDOU = [
   'sem_desfecho',
   'ja_tem_apolice_nova',
   'anterior_cancelada',
+  // #4066 — outra pessoa já conferiu o PDF, ou ele já é outro.
+  'pdf_ja_conferido',
+  'nada_para_desfazer',
   // #2901 (E8) — a cotação foi desligada, ou a proposta saiu, sumiu ou não
   // saiu por outro caminho.
   'cotacao_desligada',
@@ -122,6 +129,10 @@ export const codigoDaRecusa = falha =>
     : '';
 
 export const seguroJaMudou = codigo => SEGURO_JA_MUDOU.includes(codigo);
+
+// #4066 — nestas não houve erro de ninguém: a tela só estava atrasada.
+export const telaAtrasada = codigo =>
+  ['pdf_ja_conferido', 'nada_para_desfazer'].includes(codigo);
 
 // A chave da frase no catálogo; sem código conhecido, a frase de sempre de quem
 // chamou (`padrao`).

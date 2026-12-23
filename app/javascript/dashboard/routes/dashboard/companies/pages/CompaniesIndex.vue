@@ -8,6 +8,7 @@ import { useRelationships } from 'dashboard/composables/useRelationships';
 import RelationshipSummary from 'dashboard/components-next/Relationships/RelationshipSummary.vue';
 import { debounce } from '@chatwoot/utils';
 import { useCompaniesStore } from 'dashboard/stores/companies';
+import { useContaMudou } from 'dashboard/components/autonomia/guide/contaMudou';
 
 import CompaniesListLayout from 'dashboard/components-next/Companies/CompaniesListLayout.vue';
 import CompaniesCard from 'dashboard/components-next/Companies/CompaniesCard/CompaniesCard.vue';
@@ -152,6 +153,8 @@ const handleSort = async ({ sort, order }) => {
 
   fetchCompanies(1, searchValue.value, buildSortAttr());
 };
+
+useContaMudou(['companies'], () => fetchCompanies());
 
 onMounted(() => {
   searchValue.value = searchQuery.value;

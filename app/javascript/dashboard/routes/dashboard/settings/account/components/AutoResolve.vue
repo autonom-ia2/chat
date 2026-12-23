@@ -4,6 +4,7 @@ import { useMapGetter } from 'dashboard/composables/store';
 import { useI18n } from 'vue-i18n';
 import { useAccount } from 'dashboard/composables/useAccount';
 import { useAlert } from 'dashboard/composables';
+import { criarManterDigitado } from 'dashboard/helper/manterDigitado';
 import WithLabel from 'v3/components/Form/WithLabel.vue';
 import Editor from 'next/Editor/Editor.vue';
 import Switch from 'next/switch/Switch.vue';
@@ -43,6 +44,8 @@ const selectedLabelName = computed(() => {
   return labelToApply.value?.name ?? null;
 });
 
+const manterDigitado = criarManterDigitado();
+
 watch(
   [currentAccount, labelOptions],
   () => {
@@ -53,18 +56,34 @@ watch(
       auto_resolve_label,
     } = currentAccount.value?.settings || {};
 
-    duration.value = auto_resolve_after;
-    message.value = auto_resolve_message;
-    ignoreWaiting.value = auto_resolve_ignore_waiting;
     // find the correct label option from the list
     // the single select component expects the full label object
     // in our case, the label id and name are both the same
-    labelToApply.value = labelOptions.value.find(
-      option => option.name === auto_resolve_label
+    const findLabel = name =>
+      labelOptions.value.find(option => option.name === name);
+    const previousDuration = duration.value;
+    const form = manterDigitado(
+      {
+        duration: auto_resolve_after,
+        message: auto_resolve_message,
+        ignoreWaiting: auto_resolve_ignore_waiting,
+        label: findLabel(auto_resolve_label)?.name,
+      },
+      {
+        duration: duration.value,
+        message: message.value,
+        ignoreWaiting: ignoreWaiting.value,
+        label: labelToApply.value?.name,
+      },
+      currentAccount.value?.id
     );
+    duration.value = form.duration;
+    message.value = form.message;
+    ignoreWaiting.value = form.ignoreWaiting;
+    labelToApply.value = findLabel(form.label);
 
     // Set unit based on duration and its divisibility
-    if (duration.value) {
+    if (duration.value && duration.value !== previousDuration) {
       if (duration.value % (24 * 60) === 0) {
         unit.value = DURATION_UNITS.DAYS;
       } else if (duration.value % 60 === 0) {

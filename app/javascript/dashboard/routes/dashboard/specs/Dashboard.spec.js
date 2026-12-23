@@ -35,6 +35,11 @@ vi.mock('dashboard/components-next/sidebar/useTelaDeConversa', async () => {
 });
 const telaDeConversa = useTelaDeConversa();
 
+// O que o Guia muda tem spec própria (useTelaEmDia.spec.js).
+vi.mock('dashboard/components/autonomia/guide/useTelaEmDia', () => ({
+  useTelaEmDia: () => ({ versaoDaTela: 0 }),
+}));
+
 vi.mock('dashboard/composables/useRingingCallsOnLoad', () => ({
   useRingingCallsOnLoad: vi.fn(),
 }));

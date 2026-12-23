@@ -1419,6 +1419,9 @@ Rails.application.routes.draw do
                 # campos escolhidos é o POST :pdf, com `leituraId` e `usar`.
                 post 'pdf/leitura', to: 'seguros/pdf_leituras#create'
                 get 'pdf/leitura/:leitura_id', to: 'seguros/pdf_leituras#show'
+                # #4066 — o PDF diferente do cadastro: usar o do PDF, manter, dizer que é deste seguro ou guardar a apólice nova.
+                post 'pdf/conferencia', to: 'seguros/pdf_conferencias#create'
+                delete 'pdf/conferencia', to: 'seguros/pdf_conferencias#destroy'
                 # #2899 (E6.6) — seu seguro em palavras simples: o texto e por onde ele sai, escrever, guardar e mandar.
                 get :palavras, to: 'seguros/palavras#show'
                 put :palavras, to: 'seguros/palavras#update'

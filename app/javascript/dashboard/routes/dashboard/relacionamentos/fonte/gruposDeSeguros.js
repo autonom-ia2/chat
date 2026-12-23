@@ -6,6 +6,8 @@
 // #2898 — a renovação soma o grupo "Em renovação" e os temporários "Não
 // renovaram (últimos N dias)", que só aparecem quando a tela de resultados
 // leva até eles (`?grupo=<id>`).
+// #4066 — "PDF para conferir": o PDF guardado está diferente do cadastro. Só
+// existe para quem pode editar (o servidor nem manda a contagem para os outros).
 import { PERIODOS, grupoDosQueNaoRenovaram } from '../carteira/resultados';
 import {
   SELOS,
@@ -18,6 +20,7 @@ export const ABA_SEGUROS = 'seguros';
 export const GRUPO_PADRAO_DE_SEGUROS = 'todos';
 export const GRUPO_VENCIDO = 'vencido';
 export const GRUPO_EM_RENOVACAO = 'em_renovacao';
+export const GRUPO_PDF_PARA_CONFERIR = 'pdf_para_conferir';
 export const GRUPO_SEM_TELEFONE = 'sem_telefone';
 
 const grupo = (id, chave, comExplicacao = true) => ({
@@ -30,6 +33,7 @@ const grupo = (id, chave, comExplicacao = true) => ({
 
 export const GRUPOS_DE_SEGUROS = [
   grupo(GRUPO_PADRAO_DE_SEGUROS, 'TODOS', false),
+  grupo(GRUPO_PDF_PARA_CONFERIR, 'PDF_PARA_CONFERIR'),
   grupo('vence_7_dias', 'VENCE_7_DIAS'),
   grupo('vence_30_dias', 'VENCE_30_DIAS'),
   grupo('vence_90_dias', 'VENCE_90_DIAS'),
@@ -67,6 +71,7 @@ const naoRenovouEmAte = dias => (seguro, agora) =>
 
 const REGRAS = {
   [GRUPO_PADRAO_DE_SEGUROS]: () => true,
+  [GRUPO_PDF_PARA_CONFERIR]: seguro => Boolean(seguro.pdfParaConferir),
   vence_7_dias: venceEmAte(7),
   vence_30_dias: venceEmAte(30),
   vence_90_dias: venceEmAte(90),

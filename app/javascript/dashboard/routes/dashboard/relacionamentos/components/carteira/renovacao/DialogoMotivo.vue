@@ -50,6 +50,7 @@ defineExpose({
     escolhido.value = false;
     dialogo.value?.open();
   },
+  fechar: () => dialogo.value?.close(),
 });
 </script>
 

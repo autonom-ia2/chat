@@ -2,6 +2,8 @@
 # outras frentes.
 pt_BR:
   carteira:
+    agente:
+      cobertura_sem_resposta: 'O cliente perguntou sobre a cobertura do seguro dele e ainda não teve resposta. Responda a ele por aqui.'
     renovacao:
       card:
         titulo: 'Renovação · %{seguradora}'
