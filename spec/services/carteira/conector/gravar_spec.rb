@@ -226,13 +226,15 @@ RSpec.describe Carteira::Conector::Gravar, :aggregate_failures do
     expect(Carteira::SoPeloEmail.dos(Carteira::Apolice.where(account_id: account.id))).to contain_exactly(velho, novo, a_mao)
   end
 
-  it 'outro seguro do mesmo CPF vai para a mesma ficha, com a mesma dúvida, sem criar outra pessoa' do
+  it 'outro seguro do mesmo CPF vai para a mesma ficha, sem criar outra pessoa, e em dúvida, mesmo com o primeiro confirmado' do
     pessoa = create(:contact, account: account, name: 'Pessoa Exemplo Seis', phone_number: '+5511900000066')
     comecou = agora.to_date - 300
     velho = criar_apolice(pessoa, seguradora: 'Seguradora Azul (exemplo)', numero: '2001', origem: 'planilha', origem_ref: 'ref-email',
                                   inicio_vigencia: comecou, fim_vigencia: comecou + 1.year)
     velho.eventos.create!(tipo: 'chegou_planilha', quando: Time.current, valores: { Carteira::SoPeloEmail::CHAVE => true })
     gravar_a_busca(busca_com(registro(ref: 'ref-email', inicio: comecou)))
+    igual = Carteira::Guardar::Resultado.new(apolice: velho, situacao: Carteira::Guardar::IGUAL)
+    Carteira::SoPeloEmail.conferir(igual, fonte: create(:carteira_leitura, account: account), telefone: pessoa.phone_number)
     outro = registro(ref: 'ref-outro', inicio: comecou + 10, numero: '2002')
 
     expect { gravar_a_busca(busca_com(outro)) }.not_to change(Contact, :count)
@@ -240,7 +242,7 @@ RSpec.describe Carteira::Conector::Gravar, :aggregate_failures do
     novo = Carteira::Apolice.find_by!(account_id: account.id, origem_ref: 'ref-outro')
     expect(novo.contact).to eq(pessoa)
     expect(Relacionamentos::Documentos.new(account).ler(pessoa)).to be_nil
-    expect(Carteira::SoPeloEmail.dos(Carteira::Apolice.where(account_id: account.id))).to contain_exactly(velho, novo)
+    expect(Carteira::SoPeloEmail.dos(Carteira::Apolice.where(account_id: account.id))).to contain_exactly(novo)
   end
 
   it 'confirmado por uma lista, o CPF continua fora da ficha, e desfeita a lista a dúvida volta também para a renovação' do

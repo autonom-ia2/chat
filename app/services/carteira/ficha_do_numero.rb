@@ -59,7 +59,7 @@ class Carteira::FichaDoNumero
   # O canal que a ficha tem agora, ou o que ela já teve com este telefone.
   def de_quem_se_declara?
     pessoa = @contact_inbox.contact
-    Carteira::TelefoneDeclarado.vale?(pessoa) || pessoa.inboxes.includes(:channel).any? { |inbox| Carteira::TelefoneDeclarado.canal?(inbox) }
+    pessoa.inboxes.includes(:channel).any? { |inbox| Carteira::TelefoneDeclarado.canal?(inbox) } || Carteira::TelefoneDeclarado.vale?(pessoa)
   end
 
   # Com e sem o nono dígito, como o WhatsApp manda o número brasileiro.

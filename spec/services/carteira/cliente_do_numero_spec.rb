@@ -319,6 +319,17 @@ RSpec.describe Carteira::ClienteDoNumero, :aggregate_failures do
       expect(described_class.new(account, ContactInbox.find_by!(source_id: '551187654321')).seguros).to be_nil
     end
 
+    it 'quem carregou a ficha antes de a caixa sair e grava depois não apaga a marca' do
+      create(:carteira_apolice, account: account, contact: pessoa)
+      create(:contact_inbox, contact: pessoa, inbox: create(:inbox, account: account)).destroy!
+
+      pessoa.update!(additional_attributes: { 'social_profiles' => { 'whatsapp' => 'exemplo' } })
+
+      expect(pessoa.reload.additional_attributes).to include('social_profiles' => { 'whatsapp' => 'exemplo' },
+                                                             Carteira::TelefoneDeclarado::CHAVE => { '+5511987654321' => true })
+      expect(da_pessoa.seguros).to be_nil
+    end
+
     it 'apagada a caixa do WhatsApp, nada muda, e a ficha que não tinha telefone não fica marcada' do
       apolice = create(:carteira_apolice, account: account, contact: pessoa)
       outra_caixa = create(:channel_whatsapp, account: account, provider: 'whatsapp_cloud', sync_templates: false,

@@ -91,6 +91,7 @@ class Carteira::Conector::Gravar
 
   def nasceu(apolice, dono)
     Carteira::SoPeloEmail.herdar(apolice, dono.apolice) if dono.apolice
+    Carteira::SoPeloEmail.duvidar(apolice) if dono.duvida
     Carteira::Renovacao::Ligar.new(apolice, user: @leitura.user).sozinha
   end
 

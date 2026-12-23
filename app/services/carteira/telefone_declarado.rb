@@ -28,8 +28,19 @@ module Carteira::TelefoneDeclarado
            .update_all(MARCAR) # rubocop:disable Rails/SkipsModelValidations
   end
 
+  # A marca é lida do banco, e depois de olhar os canais: a ficha pode ter sido carregada antes de o canal sair.
   def vale?(contato)
-    declarados = contato.additional_attributes.to_h[CHAVE].to_h.keys
+    declarados = Contact.where(id: contato.id).pick(:additional_attributes).to_h[CHAVE].to_h.keys
     declarados.any? { |numero| Crm::BookingV2::PhoneLookup.candidates(numero).include?(contato.phone_number) }
+  end
+
+  # Antes de gravar os atributos da ficha (ContactCarteira): quem a carregou antes de o canal sair não tem a marca, e gravaria sem
+  # ela. Com a linha travada, como o próprio UPDATE faria em seguida.
+  def preservar(contato)
+    guardados = Contact.where(id: contato.id).lock.pick(:additional_attributes).to_h[CHAVE]
+    return if guardados.blank?
+
+    atributos = contato.additional_attributes.to_h
+    contato.additional_attributes = atributos.merge(CHAVE => guardados.merge(atributos[CHAVE].to_h))
   end
 end

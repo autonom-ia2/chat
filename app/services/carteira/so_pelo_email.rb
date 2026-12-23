@@ -37,6 +37,9 @@ module Carteira::SoPeloEmail
     marcar(nova, marca) if marca
   end
 
+  # Entrou na ficha pelo CPF de outro seguro que chegou assim: ninguém confirmou este.
+  def duvidar(apolice) = marcar(apolice, true)
+
   # Chegou à ficha só pelo e-mail, confirmado depois ou não.
   def chegou_assim?(apolice) = marca_de(apolice).present?
 
