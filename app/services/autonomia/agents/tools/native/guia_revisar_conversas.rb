@@ -7,12 +7,19 @@
 # `parar`: a pessoa para a revisão escrevendo no Guia, e quem decide é a IA (#3143), sem botão nem lista de palavras.
 # Enquanto uma revisão anda, a pergunta leva o aviso dela (`Guide::Chat#bloco_revisao`).
 #
+# `apagar`: a revisão some sozinha em 30 dias (`LimparRevisoesJob`); quem quiser antes pede ao Guia (#4085). Só as da
+# própria pessoa. Com mais de uma, a ferramenta devolve a lista e a IA diz qual, ou todas.
+#
 # Cada conversa lida é uma chamada de IA paga pela conta (feature `guia_revisao` na Gestão IA). Sem teto e sem pedir
 # confirmação, por decisão do Rodrigo em 23/11: o uso é do cliente e o gasto fica visível.
 class Autonomia::Agents::Tools::Native::GuiaRevisarConversas < Autonomia::Agents::Tools::Native::Base
   REVISAO = ::Autonomia::Guide::Revisao
   SELECAO = ::Autonomia::Guide::Revisoes::Selecao
-  ACOES = %w[comecar parar].freeze
+  SEMAFORO = ::Autonomia::Guide::Revisoes::Semaforo
+  ACOES = %w[comecar parar apagar].freeze
+  TODAS = 'todas'.freeze
+  # Quantas aparecem na lista de qual apagar.
+  NA_LISTA = 20
 
   class << self
     # Não muda nada da conta: só lê conversas.
@@ -30,12 +37,14 @@ class Autonomia::Agents::Tools::Native::GuiaRevisarConversas < Autonomia::Agents
       'Lê o conteúdo de várias conversas com IA, uma por uma, e agrupa os porquês (motivos de nota baixa, ' \
         'reclamações). Só quando pedirem o porquê ou os motivos. Para listar ou contar conversas, use ler_da_conta ' \
         'ou relatorio_de_atendimento; para mudar registros, planejar_tarefa. Até 300 por vez; o painel mostra o ' \
-        'andamento. acao parar: quando pedirem para parar a revisão em andamento.'
+        'andamento. acao: parar a que anda; apagar uma revisão.'
     end
 
     def params
       [
         { 'name' => 'acao', 'type' => 'string', 'enum' => ACOES, 'required' => false, 'description' => 'Sem valor, comecar.' },
+        { 'name' => 'revisao', 'type' => 'string', 'required' => false,
+          'description' => 'Só com acao apagar: o id da revisão, ou "todas". Sem valor, a única que houver.' },
         { 'name' => 'titulo', 'type' => 'string', 'required' => false,
           'description' => 'O que está sendo revisado, em até 6 palavras. Ex.: "Revisão das notas 1 e 2".' },
         { 'name' => 'pedido', 'type' => 'string', 'required' => false,
@@ -55,7 +64,11 @@ class Autonomia::Agents::Tools::Native::GuiaRevisarConversas < Autonomia::Agents
   def call
     return recusa_sem_contexto if @operador.nil? || @operador.user.nil?
 
-    @params['acao'].to_s == 'parar' ? parar : comecar
+    case @params['acao'].to_s
+    when 'parar' then parar
+    when 'apagar' then apagar
+    else comecar
+    end
   rescue SELECAO::Recusado => e
     e.message
   rescue ActiveRecord::RecordNotUnique
@@ -63,7 +76,7 @@ class Autonomia::Agents::Tools::Native::GuiaRevisarConversas < Autonomia::Agents
     'Já há uma revisão em andamento. Ela precisa terminar ou parar antes de outra.'
   rescue StandardError => e
     Rails.logger.warn("[autonomia][guide][revisao] account=#{@operador&.account&.id} #{e.class}")
-    'Não consegui começar a revisão agora.'
+    'Não consegui fazer isso com a revisão agora.'
   end
 
   private
@@ -112,6 +125,40 @@ class Autonomia::Agents::Tools::Native::GuiaRevisarConversas < Autonomia::Agents
 
     # A vaga fica com o job: ele a devolve quando a conversa que está lendo agora terminar.
     "Parei a revisão: #{revisao.resumo}. Os motivos até aqui aparecem no painel."
+  end
+
+  def apagar
+    minhas = REVISAO.de(@operador.account, @operador.user)
+    return 'Não há revisão guardada desta pessoa.' unless minhas.exists?
+
+    qual = @params['revisao'].to_s.strip.presence
+    return listar(minhas) if qual.nil? && minhas.many?
+
+    escolhidas = escolher(minhas, qual)
+    return "Não achei essa revisão. #{listar(minhas)}" if escolhidas.empty?
+
+    escolhidas.each { |revisao| apagar_uma(revisao) }
+    "Apaguei #{escolhidas.map { |revisao| identificar(revisao) }.join('; ')}. Não dá para trazer de volta; as conversas continuam como estavam."
+  end
+
+  def escolher(minhas, qual)
+    [nil, TODAS].include?(qual) ? minhas.to_a : minhas.where(id: qual).to_a
+  end
+
+  # A vaga é devolvida aqui: apagada entre um lote e outro, o job não acha mais a revisão para devolver.
+  def apagar_uma(revisao)
+    revisao.delete
+    SEMAFORO.sair(revisao)
+  end
+
+  def listar(minhas)
+    itens = minhas.order(id: :desc).limit(NA_LISTA).map { |revisao| "id #{revisao.id}: #{identificar(revisao)}" }
+    "Revisões guardadas: #{itens.join('; ')}. Chame de novo com o id da que a pessoa quer apagar, ou \"todas\"; na dúvida, pergunte qual."
+  end
+
+  def identificar(revisao)
+    dia = revisao.created_at.in_time_zone(Filters::DateFilterHelper.fuso_da_conta(@operador.account))
+    "\"#{revisao.titulo}\", de #{dia.strftime('%d/%m')}"
   end
 
   # Antes de criar a revisão: sem a IA da conta, nenhuma conversa abriria, e o Guia não pode dizer "comecei".
