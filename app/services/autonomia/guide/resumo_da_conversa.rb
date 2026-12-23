@@ -116,9 +116,14 @@ class Autonomia::Guide::ResumoDaConversa
                       .pluck(:id, :pedido_id, :status, :created_at, JUNTO_DE, TAMANHO).map { |campos| Turno.new(*campos) }
     return [] if turnos.size <= LIMITE_DE_TURNOS && turnos.sum(&:tamanho) <= LIMITE_DE_CARACTERES
 
+    turnos.first(corte(turnos)).map(&:id)
+  end
+
+  # Quantos turnos saem. Um grupo maior do que o lote sai inteiro, passando dele: parado ali, o resumo nunca mais andaria.
+  def corte(turnos)
     maior = [turnos.size - quantos_ficam(turnos), LOTE].min
-    corte = maior.downto(1).find { |quantos| corte_inteiro?(turnos.first(quantos), turnos.drop(quantos)) }
-    turnos.first(corte.to_i).map(&:id)
+    cortes = maior.downto(1).to_a + ((maior + 1)...turnos.size).to_a
+    cortes.find { |quantos| corte_inteiro?(turnos.first(quantos), turnos.drop(quantos)) }.to_i
   end
 
   # A mensagem junta não se separa do pedido que respondeu por ela: sozinha, pareceria sem resposta. E o turno que ainda está

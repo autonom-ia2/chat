@@ -102,6 +102,16 @@ RSpec.describe Autonomia::Guide::ResumoDaConversa do
     expect(relida.historico.first(3).pluck(:content)).to eq(['pergunta 11', 'pergunta 12', 'resposta 11'])
   end
 
+  it 'um pedido com mais mensagens juntas do que o lote sai inteiro' do
+    conversar(1..35)
+    pedido, *juntas = conversa.turnos.reload.first(25)
+    juntas.each { |junta| junta.update!(status: 'junto', resposta: nil, diagnostico: { 'junto_de' => pedido.pedido_id }) }
+
+    atualizar!
+
+    expect(comeco).to eq('pergunta 26')
+  end
+
   it 'o turno que ainda está sendo respondido não entra no resumo' do
     conversar(1..21)
     conversa.turnos.reload[4].update!(status: 'pending', resposta: nil)
