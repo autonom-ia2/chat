@@ -114,12 +114,35 @@ RSpec.describe Autonomia::Guide::AcessoDoTurno do
     expect(na_tela).to eq([])
   end
 
-  it 'o aviso do Guia só volta para quem ainda recebe avisos', :aggregate_failures do
-    com_funcao('integration_manage')
-    respondido(acesso: nil, aviso: 7)
-    expect(falas).to eq(["A Ana escreveu.\n(aviso 7)"])
+  it 'o agente que ganha uma função que lê o mesmo não perde a conversa; com menos leitura, perde', :aggregate_failures do
+    respondido
+    com_funcao('conversation_manage', 'contact_view', 'crm_manage_cards', 'crm_view_reports', 'report_manage')
+    expect(falas).to include('A Ana escreveu.')
 
     com_funcao('contact_view')
-    expect(falas).to eq([])
+    expect(falas).to eq(['quem escreveu?'])
+  end
+
+  describe 'aviso do Guia' do
+    def avisado(chave)
+      aviso = Autonomia::Guide::Aviso.create!(account: conta, user: pessoa, chave: chave, gravidade: 'agir', texto: 'Olhe isto.')
+      respondido(acesso: nil, aviso: aviso.id)
+    end
+
+    it 'o das integrações volta para quem ainda cuida delas', :aggregate_failures do
+      avisado('email_parado:1:2:3')
+      com_funcao('integration_manage')
+      expect(falas.size).to eq(1)
+
+      com_funcao('contact_view')
+      expect(falas).to eq([])
+    end
+
+    it 'o que é só de administrador não volta para quem deixou de ser' do
+      avisado('whatsapp_api:1:2:3')
+      com_funcao('integration_manage')
+
+      expect(falas).to eq([])
+    end
   end
 end

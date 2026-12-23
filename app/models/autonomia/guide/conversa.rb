@@ -94,7 +94,7 @@ class Autonomia::Guide::Conversa < ApplicationRecord
     sem_resposta = turno.diagnostico.is_a?(Hash) && turno.diagnostico['sem_resposta'].present?
     return turno.mensagens.first(1) if sem_resposta
     return turno.mensagens if acesso.cabe?(turno)
-    return acesso.recebe_avisos? ? turno.mensagens : [] if turno.aviso_id
+    return acesso.recebe_aviso?(turno.aviso_id) ? turno.mensagens : [] if turno.aviso_id
 
     turno.mensagens.first(1)
   end

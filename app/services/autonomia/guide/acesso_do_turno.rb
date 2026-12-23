@@ -9,6 +9,11 @@ class Autonomia::Guide::AcessoDoTurno
   # As chaves que só deixam agir: perdê-las não esconde o que já foi lido.
   SO_ACAO = %w[conversation_message_delete contact_export contact_delete crm_manage_cards crm_move_cards crm_delete_cards
                crm_export campaign_send grant_above_own].freeze
+  # O que o agente comum, sem função, lê (`CrmPermissions`, `ConversationPolicy`, `ContactPolicy`): assim quem recebe uma
+  # função que lê tudo isso, ou volta a ser agente comum, não perde a conversa.
+  DO_AGENTE = %w[contact_view conversation_view crm_view crm_view_reports].freeze
+  # Os avisos que `Entrega` manda também a quem cuida das integrações; os outros são só de administrador.
+  AVISOS_DAS_INTEGRACOES = %w[segredo_do_email: email_parado:].freeze
   # Quem lê todas as conversas das próprias caixas lê o que estas chaves deixavam ler; a primeira inclui a segunda.
   INCLUIDA_EM = {
     'conversation_unassigned_manage' => %w[conversation_view],
@@ -24,7 +29,7 @@ class Autonomia::Guide::AcessoDoTurno
   def marca
     return {} if @hoje.nil?
 
-    { 'permissoes' => permissoes.sort, 'caixas' => caixas.sort, 'times' => times.sort }
+    { 'permissoes' => leituras.sort, 'caixas' => caixas.sort, 'times' => times.sort }
   end
 
   def cabe?(turno)
@@ -41,9 +46,13 @@ class Autonomia::Guide::AcessoDoTurno
   # Turno de antes desta marca existir, ou aviso do Guia: não dá para saber com que acesso saiu.
   def sem_marca?(turno) = marca_de(turno).blank?
 
-  # O aviso (#935) vai para administrador e, em alguns casos, para quem cuida das integrações (`Entrega`).
-  def recebe_avisos?
-    @hoje&.permission_granted?('integration_manage') == true
+  # O aviso do Guia (#935) não tem marca: vale se a pessoa ainda o receberia hoje.
+  def recebe_aviso?(aviso_id)
+    return false if @hoje.nil?
+    return true if @hoje.administrator?
+    return false unless @hoje.permission_granted?('integration_manage')
+
+    ::Autonomia::Guide::Aviso.where(id: aviso_id).pick(:chave).to_s.start_with?(*AVISOS_DAS_INTEGRACOES)
   end
 
   private
@@ -53,7 +62,7 @@ class Autonomia::Guide::AcessoDoTurno
   end
 
   def ainda_le?(chave)
-    SO_ACAO.include?(chave) || que_deixam_ler(chave).any? { |outra| permissoes.include?(outra) || @hoje.permission_granted?(outra) }
+    SO_ACAO.include?(chave) || que_deixam_ler(chave).any? { |outra| leituras.include?(outra) || @hoje.permission_granted?(outra) }
   end
 
   # Quem trocou `x_manage` por `x_view` continua lendo, e o `crm_admin` lê todo o CRM.
@@ -73,7 +82,10 @@ class Autonomia::Guide::AcessoDoTurno
     @existentes[tipo] ||= @hoje.account.public_send(tipo).pluck(:id)
   end
 
-  def permissoes = @permissoes ||= @hoje.permissions.map(&:to_s)
+  # `permissions` traz o papel junto: 'administrator', 'agent' ou as chaves da função com 'custom_role'.
+  def leituras
+    @leituras ||= @hoje.permissions.map(&:to_s).flat_map { |chave| chave == 'agent' ? DO_AGENTE : [chave] } - ['custom_role']
+  end
 
   # O administrador vê todas: a lista dele não diz nada, e a marca de administrador já basta.
   def caixas = @caixas ||= @hoje.administrator? ? [] : @hoje.user.inboxes.where(account_id: @hoje.account_id).pluck(:id)
