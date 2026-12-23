@@ -11,7 +11,7 @@ class Autonomia::Guide::CartaoDaCampanha::DaConta < Autonomia::Guide::CartaoDaCa
   def para_quem
     return visitante if no_site?
 
-    publico = ::CampaignAudienceLink.for_campaign(campanha)&.campaign_import if campanha.persisted?
+    publico = ligacao&.campaign_import
     publico ? pelo_publico(publico, CANAIS[tipo]) : pelas_etiquetas(campanha.audience)
   end
 
@@ -28,7 +28,8 @@ class Autonomia::Guide::CartaoDaCampanha::DaConta < Autonomia::Guide::CartaoDaCa
   def assina = (@account.users.find_by(id: @valores['sender_id'])&.name if @valores['sender_id'])
 
   def mensagem
-    (do_modelo(caixa, campanha.template_params) if tipo == 'Whatsapp') || legivel(campanha.message.to_s)
+    variaveis = do_publico(ligacao&.variable_bindings, ligacao&.variable_defaults)
+    (do_modelo(caixa, campanha.template_params, variaveis) if tipo == 'Whatsapp') || legivel(campanha.message.to_s)
   end
 
   private
@@ -38,6 +39,13 @@ class Autonomia::Guide::CartaoDaCampanha::DaConta < Autonomia::Guide::CartaoDaCa
     @campanha ||= (@id ? @account.campaigns.find_by(display_id: @id) : ::Campaign.new(account_id: @account.id))&.tap do |lida|
       lida.assign_attributes(@valores.slice(*CAMPOS))
     end
+  end
+
+  # O público salvo da campanha que veio de `campaign_journey`; nil na campanha por etiqueta e na nova.
+  def ligacao
+    return @ligacao if defined?(@ligacao)
+
+    @ligacao = (::CampaignAudienceLink.for_campaign(campanha) if campanha.persisted?)
   end
 
   # A caixa do pedido só vale se for desta conta.

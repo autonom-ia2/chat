@@ -24,14 +24,14 @@ class Autonomia::Guide::CartaoDaCampanha
   NAO_ENVIAM = ['DELETE campaigns/:id', 'POST whatsapp_api_campaigns/:id/cancel',
                 'POST email_campaigns/campaigns/:id/cancel', 'DELETE email_campaigns/campaigns/:id'].freeze
   # Quem não alcança as campanhas não lê o conteúdo delas pelo cartão.
-  CHAVES = %w[campaign_view campaign_send].freeze
+  CHAVE = 'campaign_view'.freeze
 
   # nil quando a ação não é de campanha, a pessoa não alcança as campanhas ou a campanha não é desta conta.
   def self.para(account:, account_user:, acao:, caminho:, valores:)
     leitor = LEITORES[acao.to_s]
-    return unless leitor && CHAVES.any? { |chave| account_user&.permission_granted?(chave) }
+    return unless leitor && account_user&.permission_granted?(CHAVE)
 
-    lida = const_get(leitor).new(account: account, acao: acao.to_s, id: caminho.to_h.with_indifferent_access[:id], valores: valores)
+    lida = const_get(leitor).new(account: account, acao: acao.to_s, id: caminho['id'], valores: valores)
     new(acao.to_s, lida) if lida.existe?
   end
 

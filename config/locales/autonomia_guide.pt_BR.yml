@@ -228,10 +228,6 @@ pt_BR:
           zero: 'ninguém na fila para receber'
           one: '1 pessoa que ainda não recebeu'
           other: '%{count} pessoas que ainda não receberam'
-        do_cliente:
-          nome: 'nome do cliente'
-          primeiro_nome: 'primeiro nome do cliente'
-          empresa: 'empresa do cliente'
       tarefa:
         motivo:
           pessoa: 'Você pausou.'

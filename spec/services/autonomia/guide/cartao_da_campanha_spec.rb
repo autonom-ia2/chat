@@ -16,6 +16,8 @@ RSpec.describe Autonomia::Guide::CartaoDaCampanha do
     end
   end
 
+  def rotulo(campo) = TemplateFields::Catalog.label(campo, locale: :pt_BR)
+
   def pessoa(nome, telefone, **resto)
     create_labelled_contact(account: conta, label: etiqueta, name: nome, phone_number: telefone).tap { |contato| contato.update!(resto) }
   end
@@ -31,6 +33,7 @@ RSpec.describe Autonomia::Guide::CartaoDaCampanha do
       pessoa('Ana', '+5511911110001')
       pessoa('Bia', '+5511911110002')
       pessoa('Bloqueada', '+5511911110003', blocked: true)
+      pessoa('Só e-mail', nil, email: 'so@example.org')
 
       texto = descrever('POST campaigns', corpo: corpo)
 
@@ -39,7 +42,7 @@ RSpec.describe Autonomia::Guide::CartaoDaCampanha do
         Canal: Vendas (SMS)
         Para quem: etiqueta vip, até 2 pessoas
         Quando: 24/12/2030 às 10:00
-        Mensagem: Oi [primeiro nome do cliente]!
+        Mensagem: Oi [#{rotulo('cliente.primeiro_nome')}]!
         Tem presente.
       TEXTO
       expect(texto[:ajustes]).to eq(0)
@@ -95,7 +98,43 @@ RSpec.describe Autonomia::Guide::CartaoDaCampanha do
                                                                 scheduled_at: '2030-12-24T10:00',
                                                                 audience: [{ type: 'Label', id: etiqueta.id }] })[:detalhe]
 
-    expect(detalhe).to include('Canal: Balcão (WhatsApp API)', 'Quando: 24/12/2030 às 10:00', 'Mensagem: Olá [nome do cliente]')
+    expect(detalhe).to include('Canal: Balcão (WhatsApp API)', 'Quando: 24/12/2030 às 10:00', "Mensagem: Olá [#{rotulo('cliente.nome')}]")
+  end
+
+  describe 'WhatsApp API' do
+    let(:caixa) { create_whatsapp_api_inbox(account: conta) }
+
+    it 'aceita o público em texto JSON e ignora um id que a rota não tem', :aggregate_failures do
+      antiga = create_whatsapp_api_campaign(account: conta, user: admin, inbox: caixa, label: etiqueta)
+      corpo = { title: 'Nova', inbox_id: caixa.id, message_body: 'Oi', scheduled_at: '2030-12-24T10:00',
+                audience: [{ type: 'Label', id: etiqueta.id }].to_json }
+      detalhe = descrever('POST whatsapp_api_campaigns', caminho: { id: antiga.id }, corpo: corpo)[:detalhe]
+
+      expect(detalhe).to include('Campanha: Nova', 'Para quem: etiqueta vip')
+      expect(detalhe).not_to include(antiga.title)
+    end
+
+    it 'cancelar antes da hora diz para quem ela ia' do
+      agendada = create_whatsapp_api_campaign(account: conta, user: admin, inbox: caixa, label: etiqueta)
+      pessoa('Ana', '+5511911110001')
+
+      expect(descrever('POST whatsapp_api_campaigns/:id/cancel', caminho: { id: agendada.id })[:detalhe])
+        .to include('Para quem: etiqueta vip, até 1 pessoa')
+    end
+  end
+
+  # As variáveis do público valem no envio por cima das do modelo: o cartão mostra as que saem.
+  it 'para um público salvo, mostra as variáveis que saem', :aggregate_failures do
+    canal = create(:channel_whatsapp, account: conta, provider: 'whatsapp_cloud', sync_templates: false, validate_provider_config: false)
+    publico = conta.campaign_imports.create!(user: admin, status: :completed, mode: 'single_label', name: 'Clientes', campaign_name: 'Clientes',
+                                             channels: { 'whatsapp' => { 'enabled' => true, 'count' => 30 } })
+    corpo = { channel: 'whatsapp_cloud', campaign_import_id: publico.id,
+              campaign: { title: 'Entrega', inbox_id: canal.inbox.id, variable_bindings: { '1' => { source: 'fixed', value: '20' } },
+                          template_params: { name: 'sample_shipping_confirmation', language: 'id', processed_params: { body: { '1' => '10' } } } } }
+    detalhe = descrever('POST campaign_journey/campaigns', corpo: corpo)[:detalhe]
+
+    expect(detalhe).to include('Para quem: público Clientes, até 30 pessoas', 'dalam 20 hari kerja')
+    expect(detalhe).not_to include('dalam 10')
   end
 
   describe 'campanha que já existe' do

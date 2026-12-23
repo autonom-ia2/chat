@@ -228,10 +228,6 @@ en:
           zero: 'nobody waiting to receive it'
           one: '1 person who has not received it yet'
           other: '%{count} people who have not received it yet'
-        do_cliente:
-          nome: 'customer name'
-          primeiro_nome: 'customer first name'
-          empresa: 'customer company'
       tarefa:
         motivo:
           pessoa: 'You paused it.'

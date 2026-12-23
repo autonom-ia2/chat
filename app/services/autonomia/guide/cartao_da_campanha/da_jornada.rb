@@ -1,6 +1,7 @@
 # A campanha que sai para um público salvo (`campaign_journey`). A de e-mail nasce rascunho e não manda nada.
 class Autonomia::Guide::CartaoDaCampanha::DaJornada < Autonomia::Guide::CartaoDaCampanha::Leitura
-  CAMPOS = %w[title channel inbox_id campaign_import_id scheduled_at message message_body template_params subject draft_id].freeze
+  CAMPOS = %w[title channel inbox_id campaign_import_id scheduled_at message message_body template_params subject draft_id
+              variable_bindings variable_defaults].freeze
   CANAIS = { 'whatsapp_cloud' => 'whatsapp', 'whatsapp_api' => 'whatsapp_api', 'sms' => 'sms', 'email' => 'email' }.freeze
   NO_PUBLICO = { 'whatsapp_cloud' => 'whatsapp', 'whatsapp_api' => 'whatsapp', 'sms' => 'sms', 'email' => 'email' }.freeze
 
@@ -31,7 +32,8 @@ class Autonomia::Guide::CartaoDaCampanha::DaJornada < Autonomia::Guide::CartaoDa
   def mensagem
     return if email?
 
-    do_modelo(caixa, @valores['template_params']) || legivel((@valores['message_body'] || @valores['message']).to_s)
+    do_modelo(caixa, @valores['template_params'], do_publico(@valores['variable_bindings'], @valores['variable_defaults'])) ||
+      legivel((@valores['message_body'] || @valores['message']).to_s)
   end
 
   private

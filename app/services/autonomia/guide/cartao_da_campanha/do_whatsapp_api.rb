@@ -7,9 +7,10 @@ class Autonomia::Guide::CartaoDaCampanha::DoWhatsappApi < Autonomia::Guide::Cart
   def canal = caixa_e_canal(caixa, 'whatsapp_api')
   def contados = @valores.keys & CAMPOS
 
-  # Ao retomar, só quem ainda não recebeu.
+  # Quem ainda não recebeu; antes da hora marcada a lista de pessoas não existe, e vale o público escolhido.
   def para_quem
     return pelas_etiquetas(@valores['audience']) unless gravada
+    return do_publico_escolhido if gravada.scheduled?
 
     texto('faltam_pessoas', count: gravada.whatsapp_api_campaign_recipients.pending.count)
   end
@@ -31,6 +32,11 @@ class Autonomia::Guide::CartaoDaCampanha::DoWhatsappApi < Autonomia::Guide::Cart
   end
 
   private
+
+  def do_publico_escolhido
+    publico = ::CampaignAudienceLink.for_campaign(gravada)&.campaign_import
+    publico ? pelo_publico(publico, 'whatsapp') : pelas_etiquetas(gravada.audience)
+  end
 
   def gravada
     return if @id.nil?
