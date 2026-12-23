@@ -75,6 +75,19 @@ RSpec.describe 'Guia da Plataforma — vigias e avisos', type: :request do
       expect(Autonomia::Guide::Vigia.last.medida['campo']).to eq('disparos.ultimas_24h')
     end
 
+    # A leitura é medida com a permissão do dono: conferir com uma pessoa e medir com outra aceitaria vigia que nunca mede.
+    it 'quem troca a leitura vira o dono; quem só muda o resto, não', :aggregate_failures do
+      vigia = Autonomia::Guide::Vigia.create!(corpo.deep_stringify_keys.merge('account' => account, 'criado_por' => admin))
+
+      patch "#{vigias}/#{vigia.id}", params: { nome: 'Outro nome' }, headers: outro_admin.create_new_auth_token, as: :json
+      expect(vigia.reload).to have_attributes(nome: 'Outro nome', criado_por_id: admin.id)
+
+      patch "#{vigias}/#{vigia.id}", params: { leitura: { rota: 'labels', medida: { tipo: 'contagem' } } },
+                                     headers: outro_admin.create_new_auth_token, as: :json
+      expect(response).to have_http_status(:ok)
+      expect(vigia.reload.criado_por_id).to eq(outro_admin.id)
+    end
+
     # AC-I4: no máximo 20 vigias por conta.
     it 'não passa de 20 vigias por conta', :aggregate_failures do
       20.times { |indice| Autonomia::Guide::Vigia.create!(corpo.deep_stringify_keys.merge('account' => account, 'nome' => "v#{indice}")) }

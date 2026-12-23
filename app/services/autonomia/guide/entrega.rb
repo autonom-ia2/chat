@@ -30,12 +30,14 @@ class Autonomia::Guide::Entrega
     end
   end
 
-  # As vigias de quem deixou de ser administrador passaram para `user`: um aviso só, com todas (#4081). A `chave` leva o
-  # `updated_at` de cada uma, que muda na troca de dono: a mesma troca avisa uma vez, e uma troca futura avisa de novo.
-  def passou!(user, vigias)
+  # As vigias de quem deixou de ser administrador passaram para `user` (`ficam`) ou foram desligadas (`saem`): um aviso só
+  # (#4081). A `chave` leva o `updated_at` de cada uma, que muda na troca de dono: a mesma troca avisa uma vez, e uma troca
+  # futura avisa de novo.
+  def passou!(user, ficam, saem)
+    vigias = ficam + saem
     marca = Digest::SHA256.hexdigest(vigias.map { |vigia| "#{vigia.id}@#{vigia.updated_at.to_f}" }.sort.join(','))
     entregar(user, chave: "passou:#{user.id}:#{marca}", gravidade: 'agir', sinal: { 'vigias' => vigias.map(&:id) },
-                   texto: @texto.passou(vigias))
+                   texto: @texto.passou(ficam, saem))
   end
 
   # O WhatsApp API (sessão auxiliar do WhatsApp Híbrido, chat#1067) caiu: urgente, para todos os administradores.

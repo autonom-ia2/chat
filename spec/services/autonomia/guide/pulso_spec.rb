@@ -305,6 +305,43 @@ RSpec.describe 'Guia: pulso, vigias e avisos', type: :request do
       expect(dirigida.reload.criado_por_id).to eq(avisado.id)
       expect(avisos.pluck(:user_id)).to contain_exactly(recente.id, avisado.id)
     end
+
+    # A tarefa do Guia é só de quem a pediu: passada adiante, a vigia dela ficaria ligada e calada.
+    it 'a vigia de um item que o novo dono não abre é desligada, e o aviso diz', :aggregate_failures do
+      criador = create(:user, account: conta, role: :administrator)
+      tarefa = Autonomia::Guide::Tarefa.create!(account: conta, user: criador, status: 'rodando', descricao: 'Arrumar contatos')
+      vigia = vigia!(nome: 'Minha tarefa', criado_por: criador,
+                     leitura: { 'rota' => 'autonomia/tarefas/:id', 'parametros' => { 'id' => tarefa.id },
+                                'medida' => { 'tipo' => 'valor', 'campo' => 'feitos' } })
+      pulso!
+      expect(vigia.reload.linha_de_base['amostras']).to eq(1)
+      conta.account_users.find_by(user: criador).update!(role: :agent)
+
+      pulso!
+
+      expect(vigia.reload.ativa).to be(false)
+      expect(avisos.sole).to have_attributes(user_id: admin.id, texto: a_string_including('Minha tarefa'))
+    end
+
+    it 'o pulso que cai no meio da troca não repete o aviso', :aggregate_failures do
+      criador = create(:user, account: conta, role: :administrator)
+      vigias = Array.new(2) { |indice| vigia!(nome: "Conexão #{indice}", criado_por: criador) }
+      conta.account_users.find_by(user: criador).update!(role: :agent)
+      allow(Autonomia::Guide::Vigia).to receive(:transaction).and_wrap_original do |original, &troca|
+        original.call do
+          troca.call
+          raise 'caiu'
+        end
+      end
+      expect { pulso! }.to raise_error('caiu')
+      expect(vigias.map { |vigia| vigia.reload.criado_por_id }).to all(eq(criador.id))
+      allow(Autonomia::Guide::Vigia).to receive(:transaction).and_call_original
+
+      pulso!
+
+      expect(vigias.map { |vigia| vigia.reload.criado_por_id }).to all(eq(admin.id))
+      expect(avisos.count).to eq(1)
+    end
   end
 
   describe 'privacidade' do

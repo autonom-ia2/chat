@@ -84,13 +84,19 @@ class Autonomia::Guide::Pulso
     @administradores ||= @account.account_users.administrator.order(Arel.sql('active_at DESC NULLS LAST'), :id).pluck(:user_id)
   end
 
-  # Um aviso só por herdeiro, com todas as que ele recebeu. O aviso sai antes da troca: se o pulso cair no meio, o
-  # próximo acha a vigia ainda sem dono, e a chave do aviso não o deixa repetir.
+  # Um aviso só por herdeiro, com todas as que ele recebeu. O aviso sai antes, e a troca é do grupo inteiro ou de nenhuma:
+  # se o pulso cair no meio, o próximo acha o mesmo grupo, e a chave do aviso não o deixa repetir. A vigia de um item
+  # que o novo dono não abre é desligada, e o aviso diz: ligada, ela ficaria calada para sempre.
   def passar_orfas
     orfas = VIGIA.da_conta(@account).medindo.order(:id).reject { |vigia| administradores.include?(vigia.criado_por_id) }
     orfas.group_by { |vigia| herdeiro(vigia) }.each do |user_id, vigias|
-      entrega.passou!(User.find(user_id), vigias)
-      vigias.each { |vigia| vigia.passar_para!(user_id, administradores, @agora) }
+      user = User.find(user_id)
+      ficam, saem = vigias.partition { |vigia| vigia.legivel_por?(user) }
+      entrega.passou!(user, ficam, saem)
+      VIGIA.transaction do
+        ficam.each { |vigia| vigia.passar_para!(user_id, administradores, @agora) }
+        saem.each { |vigia| vigia.desligar!(@agora) }
+      end
     end
   end
 

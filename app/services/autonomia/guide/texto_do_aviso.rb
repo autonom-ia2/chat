@@ -25,11 +25,11 @@ class Autonomia::Guide::TextoDoAviso
     end
   end
 
-  def passou(vigias)
+  # Os nomes vêm na primeira linha: é só ela que vai para o resumo do dia seguinte.
+  def passou(ficam, saem)
     I18n.with_locale(@locale) do
-      return t('passou_uma', nome: vigias.first.nome) if vigias.one?
-
-      t('passaram_varias', n: vigias.size, nomes: vigias.map { |vigia| "- #{vigia.nome}" }.join("\n"))
+      [(t('vigias_suas', count: ficam.size, nomes: nomes(ficam)) if ficam.any?),
+       (t('vigias_desligadas', count: saem.size, nomes: nomes(saem)) if saem.any?)].compact.join("\n\n")
     end
   end
 
@@ -75,6 +75,8 @@ class Autonomia::Guide::TextoDoAviso
   end
 
   private
+
+  def nomes(vigias) = vigias.map { |vigia| "\"#{vigia.nome}\"" }.to_sentence
 
   # A conta com que se entra de novo, a mesma do botão da tela do canal: no Google com IMAP, o login da caixa (que pode
   # não ser o endereço dela); nos outros, o endereço.

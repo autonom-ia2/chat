@@ -25,8 +25,11 @@ class Autonomia::Guide::Vigia < ApplicationRecord
 
   SEM_NUMERO = 'não devolveu um número agora; confira a rota, os parâmetros e o campo'.freeze
 
-  # A leitura da vigia não trouxe o número dela.
+  # A leitura da vigia não trouxe o número dela. `SemAcesso`: a pessoa não abre o item que a vigia acompanha (a tarefa de
+  # outra, por exemplo). Leitura sem item não entra: recurso desligado na conta também dá 404, e pode voltar.
   class SemMedida < StandardError; end
+  SemAcesso = Class.new(SemMedida)
+  CODIGOS_SEM_ACESSO = %w[401 403 404].freeze
 
   ESCALAR = { 'type' => %w[string integer number boolean null] }.freeze
 
@@ -101,19 +104,29 @@ class Autonomia::Guide::Vigia < ApplicationRecord
 
   # O número da vigia agora (`Medida::Resultado`), com a permissão de quem a criou. Levanta `SemMedida` quando não sai um.
   def medir_agora
-    ::Autonomia::Guide::Medida.new(medida).de(ler_agora(criado_por)) || raise(SemMedida, 'sem a medida')
+    ::Autonomia::Guide::Medida.new(medida).de(ler_agora) || raise(SemMedida, 'sem a medida')
   end
 
   # Antes de gravar (#4081): vigia que não devolve número ficaria ligada e calada para sempre, e a pessoa contando com ela.
-  def medivel?(user)
+  def medivel?
     instrumento = ::Autonomia::Guide::Medida.new(medida)
-    corpo = ler_agora(user)
+    corpo = ler_agora
     raise SemMedida, 'sem a medida' if instrumento.de(corpo).nil? || instrumento.campo_sem_numero?(corpo)
 
     true
   rescue SemMedida
     errors.add(:leitura, SEM_NUMERO)
     false
+  end
+
+  # Falha passageira da leitura não conta: só o item que a pessoa não abre.
+  def legivel_por?(user)
+    ler_agora(user)
+    true
+  rescue SemAcesso
+    false
+  rescue SemMedida
+    true
   end
 
   def media = linha_de_base['media']&.to_f
@@ -159,6 +172,10 @@ class Autonomia::Guide::Vigia < ApplicationRecord
     recebem = para_quem.empty? || para_quem.intersect?(administradores) ? para_quem : [user_id]
     update_columns(criado_por_id: user_id, para_quem: recebem, updated_at: agora)
   end
+
+  def desligar!(agora = Time.current)
+    update_columns(ativa: false, updated_at: agora)
+  end
   # rubocop:enable Rails/SkipsModelValidations
 
   def para_tela
@@ -169,8 +186,9 @@ class Autonomia::Guide::Vigia < ApplicationRecord
 
   private
 
-  def ler_agora(user)
+  def ler_agora(user = criado_por)
     resposta = ::Autonomia::Guide::Consulta.new(account: account, user: user).ler_cru(leitura['rota'], leitura['parametros'] || {})
+    raise SemAcesso, "http=#{resposta.codigo}" if leitura['rota'].include?(':') && CODIGOS_SEM_ACESSO.include?(resposta.codigo.to_s)
     raise SemMedida, "http=#{resposta.codigo}" unless resposta.codigo.to_s == '200'
 
     JSON.parse(resposta.corpo)

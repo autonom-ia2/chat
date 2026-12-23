@@ -267,8 +267,8 @@
     "completo": true,
     "controller": "api/v1/accounts/autonomia/vigias#destroy",
     "origem": [
-      "app/controllers/api/v1/accounts/autonomia/vigias_controller.rb:37",
-      "app/controllers/api/v1/accounts/autonomia/vigias_controller.rb:53"
+      "app/controllers/api/v1/accounts/autonomia/vigias_controller.rb:39",
+      "app/controllers/api/v1/accounts/autonomia/vigias_controller.rb:55"
     ],
     "sem_corpo": true
   },
@@ -4335,8 +4335,8 @@
     "modelo": "Autonomia::Guide::Vigia",
     "origem": [
       "app/controllers/api/v1/accounts/autonomia/vigias_controller.rb:29",
-      "app/controllers/api/v1/accounts/autonomia/vigias_controller.rb:58",
-      "app/controllers/api/v1/accounts/autonomia/vigias_controller.rb:53"
+      "app/controllers/api/v1/accounts/autonomia/vigias_controller.rb:60",
+      "app/controllers/api/v1/accounts/autonomia/vigias_controller.rb:55"
     ],
     "sem_corpo": false
   },
@@ -13350,7 +13350,7 @@
     "modelo": "Autonomia::Guide::Vigia",
     "origem": [
       "app/controllers/api/v1/accounts/autonomia/vigias_controller.rb:22",
-      "app/controllers/api/v1/accounts/autonomia/vigias_controller.rb:58"
+      "app/controllers/api/v1/accounts/autonomia/vigias_controller.rb:60"
     ],
     "sem_corpo": false
   },
@@ -25945,8 +25945,8 @@
     "modelo": "Autonomia::Guide::Vigia",
     "origem": [
       "app/controllers/api/v1/accounts/autonomia/vigias_controller.rb:29",
-      "app/controllers/api/v1/accounts/autonomia/vigias_controller.rb:58",
-      "app/controllers/api/v1/accounts/autonomia/vigias_controller.rb:53"
+      "app/controllers/api/v1/accounts/autonomia/vigias_controller.rb:60",
+      "app/controllers/api/v1/accounts/autonomia/vigias_controller.rb:55"
     ],
     "sem_corpo": false
   },
