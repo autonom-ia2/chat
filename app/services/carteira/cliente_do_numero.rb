@@ -83,14 +83,17 @@ class Carteira::ClienteDoNumero
   end
 
   # O segundo dado chegou sem o CPF: serve o CPF que este número já mandou, se é o do seguro com esse dado. -> :confirmado,
-  # :falta_cpf ou :muitas_tentativas. Não bater aqui não é erro do cliente: não conta.
+  # :falta_cpf ou :muitas_tentativas. Com um CPF na conversa, não bater conta como erro: senão daria para tentar datas sem fim.
   def confirmar_com_o_que_ja_disse(nascimento: nil, placa: nil)
     dados = segundo_dado(nascimento.to_s.strip, self.class.placa(placa))
     return :falta_cpf if dados.empty?
     return :muitas_tentativas if bloqueado?
 
     documento = o_que_ja_disse(dados)
-    documento ? conferir(documento, dados) : :falta_cpf
+    return conferir(documento, dados) if documento
+
+    na_confirmacao { |guardada| errou(guardada) } if cpfs_escritos.any? || @cpfs_das_fotos.present?
+    :falta_cpf
   end
 
   def self.placa(texto) = texto.to_s.upcase.delete(FORA_DA_PLACA)
@@ -103,11 +106,12 @@ class Carteira::ClienteDoNumero
   def da_ficha
     return @da_ficha if defined?(@da_ficha)
 
-    dela = da_conta.where(contact_id: @contact_inbox.contact_id, fim_vigencia: Carteira::SegurosParaOAgente.desde(@account)..)
-    @da_ficha = (dela if telefone_da_ficha? && dela.exists? && !de_quem_se_declara? && de_uma_pessoa_so?(dela))
+    todas = da_conta.where(contact_id: @contact_inbox.contact_id)
+    dela = todas.where(fim_vigencia: Carteira::SegurosParaOAgente.desde(@account)..)
+    @da_ficha = (dela if telefone_da_ficha? && dela.exists? && !de_quem_se_declara? && de_uma_pessoa_so?(todas))
   end
 
-  # O seguro sem dono guardado e o da empresa não contam: quem os pôs nesta ficha foi a corretora.
+  # Contam também os seguros antigos. O sem dono guardado e o da empresa não contam: quem os pôs nesta ficha foi a corretora.
   def de_uma_pessoa_so?(apolices)
     apolices.where.not(dono_documento: nil).distinct.pluck(:dono_documento).count { |numero| cpf?(numero) } <= 1
   end
@@ -132,29 +136,33 @@ class Carteira::ClienteDoNumero
       Relacionamentos::Documentos.new(@account).ler(@contact_inbox.contact, tipo: numero.tipo)&.valor == numero.canonico
   end
 
-  # A ficha já basta. Com o CPF e o outro dado certos, a confirmação também fica guardada: ela traz os seguros dele que estão
-  # noutra ficha. O que não bate não conta como erro.
+  # A ficha já basta, e por isso a resposta é sempre :confirmado. Com o CPF e o outro dado certos, a confirmação também fica
+  # guardada: ela traz os seguros dele que estão noutra ficha. A conferência conta os erros como a de qualquer número.
   def com_a_ficha(numero, nascimento, placa)
     dados = segundo_dado(nascimento.to_s.strip, self.class.placa(placa))
-    conferir(numero.canonico, dados) if numero.cpf? && dados.any? && bate?(numero.canonico, dados) && dito?(numero.canonico)
+    conferir(numero.canonico, dados) if numero.cpf? && dados.any? && dito?(numero.canonico)
     :confirmado
   end
 
   # O CPF que este número já mandou e que bate com o segundo dado. As fotos só são lidas quando podem resolver: quem pediu
-  # guincho manda a foto da batida e a placa, e não pode esperar por elas à toa.
+  # guincho manda a foto da batida e a placa, e não pode esperar por elas à toa. Quando dois CPFs batem, nenhum vale: ele tem de
+  # dizer qual é o dele.
   def o_que_ja_disse(dados)
-    escrito = da_conta.where(dono_documento: cpfs_escritos).distinct.pluck(:dono_documento).find { |numero| bate?(numero, dados) }
-    return escrito if escrito || (dados[:segurado_nascimento].nil? && !da_conta.exists?(placa: dados[:placa]))
+    batem = da_conta.where(dono_documento: cpfs_escritos).distinct.pluck(:dono_documento).select { |numero| bate?(numero, dados) }
+    batem = cpfs_das_fotos.uniq.select { |numero| cpf?(numero) && bate?(numero, dados) } if batem.empty? && vale_ler_foto?(dados)
+    batem.first if batem.one?
+  end
 
-    cpfs_das_fotos.find { |numero| cpf?(numero) && bate?(numero, dados) }
+  def vale_ler_foto?(dados)
+    dados.key?(:segurado_nascimento) || da_conta.exists?(placa: dados[:placa])
   end
 
   # Todo CPF que confere nos dígitos do que o cliente mandou. O número por acaso cai no dígito verificador ou não é de seguro.
   def cpfs_escritos
     digitos = mensagens_lidas.flat_map { |mensagem| textos_da(mensagem) }.map { |texto| texto.to_s.delete(FORA_DE_DIGITO) }
     tamanho = Relacionamentos::NumeroDeDocumento::TAMANHO_DO_CPF
-    digitos.flat_map { |texto| texto.chars.each_cons(tamanho).map(&:join) }.uniq
-           .select { |numero| Relacionamentos::NumeroDeDocumento.guardado(numero).valido? }
+    @cpfs_escritos ||= digitos.flat_map { |texto| texto.chars.each_cons(tamanho).map(&:join) }.uniq
+                              .select { |numero| Relacionamentos::NumeroDeDocumento.guardado(numero).valido? }
   end
 
   def cpf?(numero) = Relacionamentos::NumeroDeDocumento.guardado(numero).cpf?
@@ -178,12 +186,15 @@ class Carteira::ClienteDoNumero
   end
 
   # Sob a trava da linha, para duas tentativas ao mesmo tempo contarem as duas.
-  def conferir(documento, dados)
+  def na_confirmacao
     guardada = Carteira::Confirmacao.create_or_find_by!(contact_inbox_id: @contact_inbox.id) { |nova| nova.account_id = @account.id }
-    guardada.with_lock do
-      recentes = erros_recentes(guardada)
-      next :muitas_tentativas if recentes >= ERROS_MAXIMOS
-      next errou(guardada, recentes) unless bate?(documento, dados)
+    guardada.with_lock { yield guardada }
+  end
+
+  def conferir(documento, dados)
+    na_confirmacao do |guardada|
+      next :muitas_tentativas if erros_recentes(guardada) >= ERROS_MAXIMOS
+      next errou(guardada) unless bate?(documento, dados)
 
       agora = Time.current
       guardada.update!(documento: documento, confirmada_em: agora, usada_em: agora, erros: 0, errou_em: nil)
@@ -199,8 +210,8 @@ class Carteira::ClienteDoNumero
     guardada.errou_em && guardada.errou_em > ESPERA_DOS_ERROS.ago ? guardada.erros : 0
   end
 
-  def errou(guardada, recentes)
-    guardada.update!(erros: recentes + 1, errou_em: Time.current)
+  def errou(guardada)
+    guardada.update!(erros: erros_recentes(guardada) + 1, errou_em: Time.current)
     :nao_bateu
   end
 

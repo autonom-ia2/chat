@@ -22,10 +22,12 @@ RSpec.describe Carteira::AssistenciaPelaPlaca, :aggregate_failures do
   it 'traz a seguradora e o telefone do que foi contratado, pela placa guardada ou pela escrita no carro' do
     com_telefone(seguro(placa: 'ABC1D23'))
     com_telefone(seguro(bem: 'Carro Exemplo 2022 Placa: DEF–4G56'))
+    com_telefone(seguro(bem: "Carro Exemplo 2022 Placa: GHI\u00A07J89"))
     esperado = { seguradora: 'Seguradora Exemplo', telefones: ['Guincho: 0800 000 0004'] }
 
     expect(da_placa('abc-1d23')).to eq(esperado)
     expect(da_placa('DEF4G56')).to eq(esperado)
+    expect(da_placa('GHI7J89')).to eq(esperado)
   end
 
   it 'a apólice com muitos telefones não estoura a resposta' do

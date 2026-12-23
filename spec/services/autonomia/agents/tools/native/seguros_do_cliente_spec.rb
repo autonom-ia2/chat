@@ -138,7 +138,7 @@ RSpec.describe Autonomia::Agents::Tools::Native::SegurosDoCliente, :aggregate_fa
       create(:carteira_apolice, account: account, seguradora: 'Outra Exemplo', placa: 'DEF4G56')
       consultar(cpf: cpf, placa: 'ABC1D23')
 
-      expect(consultar(placa: 'ABC1D23')).not_to have_key('assistencia')
+      expect(consultar).not_to have_key('assistencia')
       expect(consultar(placa: 'DEF4G56')).to include('situacao' => 'seguros', 'assistencia' => include('seguradora' => 'Outra Exemplo'))
     end
 

@@ -165,14 +165,12 @@ class Autonomia::Agents::Tools::Native::SegurosDoCliente < Autonomia::Agents::To
     dele = ::Carteira::SegurosParaOAgente.new(conversa.account, apolices, seguro: params['seguro'], placa: params['placa']).call
     return sem_os_seguros(:sem_seguro) if dele[:seguros].empty?
 
-    de_outro_carro = dele[:seguros].any? { |seguro| seguro[:placa] } ? {} : assistencia
-    resposta(:seguros, hoje: ::Carteira::Selo.hoje(conversa.account).iso8601, **dele, **de_outro_carro)
+    resposta(:seguros, hoje: ::Carteira::Selo.hoje(conversa.account).iso8601, **dele, **assistencia)
   end
 
   def sem_os_seguros(situacao) = resposta(situacao, **assistencia)
 
-  # O telefone da assistência do carro da placa, saiba-se ou não quem é o cliente. Para quem já é conhecido, só quando o carro
-  # não é de nenhum dos seguros dele.
+  # O telefone da assistência do carro da placa, saiba-se ou não quem é o cliente.
   def assistencia
     { assistencia: ::Carteira::AssistenciaPelaPlaca.new(conversa.account, params['placa']).call }.compact
   end

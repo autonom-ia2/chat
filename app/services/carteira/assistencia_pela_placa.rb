@@ -5,8 +5,7 @@
 # Vale o seguro de hoje. A placa é a guardada na apólice ou a escrita na descrição do carro (Carteira::BemSemPlaca). A
 # apólice que ainda não foi lida entra na fila agora, e a resposta vai só com a seguradora.
 class Carteira::AssistenciaPelaPlaca
-  # Os traços e o espaço que Carteira::BemSemPlaca aceita no meio da placa.
-  SEM_SEPARADOR = "TRANSLATE(UPPER(carteira_apolices.bem), ' -–—', '')".freeze
+  SEM_SEPARADOR = "TRANSLATE(UPPER(carteira_apolices.bem), '#{Carteira::BemSemPlaca::EM_VOLTA}', '')".freeze
   # Cabe na folga que Carteira::SegurosParaOAgente::ESPACO deixa na saída da ferramenta.
   TELEFONES = 5
   NOME_MAXIMO = 50

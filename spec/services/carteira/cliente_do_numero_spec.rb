@@ -100,14 +100,29 @@ RSpec.describe Carteira::ClienteDoNumero, :aggregate_failures do
     create(:carteira_apolice, account: account, dono_documento: '11144477735', placa: 'XYZ9A87')
 
     expect(cliente.confirmar_com_o_que_ja_disse(placa: 'XYZ9A87')).to eq(:falta_cpf)
+    expect(guardada.erros).to eq(1)
     expect(cliente.confirmar_com_o_que_ja_disse(placa: '12')).to eq(:falta_cpf)
-    expect(guardada).to be_nil
+    expect(guardada.erros).to eq(1)
     expect(cliente.confirmar_com_o_que_ja_disse(placa: 'abc-1d23')).to eq(:confirmado)
     expect(cliente.documento).to eq(cpf)
 
     outra = create(:conversation, account: account)
     escreve('meu cpf: 100.200.300-88', outra)
     expect(described_class.new(account, outra.contact_inbox).confirmar_com_o_que_ja_disse(nascimento: '1985-03-10')).to eq(:confirmado)
+  end
+
+  it 'tentar datas de nascimento com o CPF de outra pessoa na conversa para em cinco, também sem repetir o CPF' do
+    5.times { |n| expect(cliente.confirmar_com_o_que_ja_disse(nascimento: "1985-03-1#{n + 1}")).to eq(:falta_cpf) }
+
+    expect(cliente.confirmar_com_o_que_ja_disse(nascimento: '1985-03-10')).to eq(:muitas_tentativas)
+    expect(cliente.documento).to be_nil
+  end
+
+  it 'dois CPFs desta conversa com seguro na mesma placa: ele tem de dizer qual é o dele' do
+    create(:carteira_apolice, account: account, dono_documento: '40050060007', placa: 'ABC1D23')
+
+    expect(cliente.confirmar_com_o_que_ja_disse(placa: 'ABC1D23')).to eq(:falta_cpf)
+    expect(cliente.confirmar(cpf: cpf, placa: 'ABC1D23')).to eq(:confirmado)
   end
 
   it 'só a placa de um carro que não é daqui: não lê foto nenhuma' do
@@ -163,13 +178,29 @@ RSpec.describe Carteira::ClienteDoNumero, :aggregate_failures do
       expect(quem.seguros).to contain_exactly(dela, Carteira::Apolice.find_by!(dono_documento: cpf))
     end
 
+    it 'a ficha não abre tentativas sem fim com o CPF de outra pessoa' do
+      dela = create(:carteira_apolice, account: account, contact: pessoa, dono_documento: nil)
+      vinculo = create(:conversation, account: account, contact: pessoa, inbox: oficial,
+                                      contact_inbox: create(:contact_inbox, contact: pessoa, inbox: oficial, source_id: '5511987654321'))
+      escreve(cpf, vinculo)
+      quem = described_class.new(account, vinculo.contact_inbox)
+      5.times { |n| quem.confirmar(cpf: cpf, nascimento: "1985-03-1#{n + 1}") }
+
+      expect(quem.confirmar(cpf: cpf, nascimento: '1985-03-10')).to eq(:confirmado)
+      expect(quem.documento).to be_nil
+      expect(quem.seguros).to contain_exactly(dela)
+    end
+
     it 'a ficha em que duas pessoas foram juntadas pede o CPF' do
       create(:carteira_apolice, account: account, contact: pessoa, dono_documento: cpf)
       outra = create(:contact, account: account)
-      create(:carteira_apolice, account: account, contact: outra, dono_documento: '11144477735')
+      antiga = create(:carteira_apolice, account: account, contact: outra, dono_documento: '11144477735')
       ContactMergeAction.new(account: account, base_contact: pessoa, mergee_contact: outra).perform
+      vinculo = create(:contact_inbox, contact: pessoa, inbox: oficial, source_id: '551187654321')
 
-      expect(da_pessoa.seguros).to be_nil
+      expect(described_class.new(account, vinculo).seguros).to be_nil
+      antiga.update!(fim_vigencia: 2.years.ago.to_date)
+      expect(described_class.new(account, vinculo).seguros).to be_nil
     end
 
     it 'a ficha que também tem um canal em que a pessoa diz quem é pede o CPF, e o WhatsApp por QR Code não é um deles' do
