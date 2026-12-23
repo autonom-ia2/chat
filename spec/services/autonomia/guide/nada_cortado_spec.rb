@@ -140,13 +140,15 @@ RSpec.describe 'Guia: nada cortado no caminho até o modelo' do
     expect(pedidos.pluck(:instructions).uniq.size).to eq(1)
   end
 
-  it 'a fala maior do que cabe é cortada com aviso, e as outras camadas não', :aggregate_failures do
+  it 'a mensagem maior do que cabe vai inteira num documento, e a fala leva o começo e o fim', :aggregate_failures do
     anotacoes = encher_a_memoria
 
-    mensagens = perguntar("COMECO #{'f' * 20_000}")
+    mensagens = perguntar("COMECO #{'f' * 10_000} MEIO #{'f' * 10_000} resuma isto")
 
-    expect(mensagens.last.last).to start_with('COMECO').and end_with(Autonomia::Guide::Memorias::AVISO_DA_FALA)
-    expect(mensagens.last.last.length).to eq(Autonomia::Agents::Config::MAX_COMPOSED_QUERY_CHARS)
+    expect(mensagens.last.last).to start_with('COMECO').and include(Autonomia::Guide::Memorias::AVISO_DA_FALA).and end_with('resuma isto')
+    expect(mensagens.last.last).not_to include('MEIO')
+    expect(mensagens.last.last.length).to be <= Autonomia::Agents::Config::MAX_COMPOSED_QUERY_CHARS
+    expect(mensagens.map(&:last).join).to include(Autonomia::Guide::Memorias::NOME_DA_FALA, ' MEIO ')
     expect(anotacoes.reject { |texto| mensagens.first.last.include?(texto) }).to eq([])
     expect(registro.diagnostico['contexto']['cortes']).to eq(['fala'])
   end
