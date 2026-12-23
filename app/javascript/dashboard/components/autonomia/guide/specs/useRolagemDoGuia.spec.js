@@ -42,24 +42,26 @@ describe('useRolagemDoGuia', () => {
     expect(el.scrollTop).toBe(284);
   });
 
-  // A resposta estava em 900 e, pronta, ficou acima da pergunta nova, em 840.
+  // A resposta estava em 860 e, pronta, ficou acima da pergunta nova, em 800.
   it.each([
-    ['longa: a leitura fica onde está', 1700, 440],
-    ['curta: a tela segue a próxima resposta', 800, 584],
-  ])('a resposta que sobe leva a tela junto (%s)', async (_, proxima, fim) => {
+    ['longa: a leitura fica onde está', 500, 1700, 440, 440],
+    ['curta: a tela segue a próxima resposta', 500, 800, 440, 584],
+    ['fora da vista: quem lê mais acima não sai de lá', 100, 1700, 100, 100],
+  ])('a resposta que sobe (%s)', async (_, lendo, proxima, logo, fim) => {
     const { el, rolagem } = montar({ altura: 3000 });
     const em = topo => ({
       getBoundingClientRect: () => ({ top: topo - el.scrollTop }),
     });
-    let aoVivo = 900;
-    el.scrollTop = 500;
+    let aoVivo = 860;
+    el.scrollTop = lendo;
+    if (lendo === 100) rolagem.pessoaRolou();
     el.querySelectorAll = seletor =>
-      seletor === '[data-fala-do-guia]' ? [em(840)] : [em(aoVivo)];
+      seletor === '[data-fala-do-guia]' ? [em(800)] : [em(aoVivo)];
 
     const mantida = rolagem.manterResposta();
     aoVivo = proxima;
     await mantida;
-    expect(el.scrollTop).toBe(440);
+    expect(el.scrollTop).toBe(logo);
 
     aoVivo = 600;
     await rolagem.acompanharResposta();

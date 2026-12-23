@@ -42,15 +42,15 @@ export const useRolagemDoGuia = recipiente => {
   // A pessoa já tinha escrito de novo: a resposta fica pronta acima da pergunta
   // nova, e a tela sobe junto com ela, para a leitura não sair do lugar.
   const manterResposta = async () => {
-    const antes = topoDe(ultimo('[data-ao-vivo]'));
-    await nextTick();
-    const depois = topoDe(ultimo('[data-fala-do-guia]'));
-    if (antes === undefined || depois === undefined) return;
     const el = recipiente.value;
-    el.scrollTop += depois - antes;
+    const foraDaVista = topo => topo >= topoDe(el) + el.clientHeight;
+    const antes = topoDe(ultimo('[data-ao-vivo]'));
+    // Quem voltou para ler o começo da conversa não sai de lá.
+    if (antes === undefined || foraDaVista(antes)) return;
+    await nextTick();
+    el.scrollTop += topoDe(ultimo('[data-fala-do-guia]')) - antes;
     // A próxima resposta começa fora da vista: a pessoa ainda está nesta.
-    const proxima = topoDe(ultimo('[data-ao-vivo]'));
-    if (proxima >= topoDe(el) + el.clientHeight) soltou = true;
+    if (foraDaVista(topoDe(ultimo('[data-ao-vivo]')))) soltou = true;
   };
 
   const pessoaRolou = () => {
