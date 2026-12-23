@@ -1,0 +1,117 @@
+# O que o Guia leva ao modelo além da conversa: cada camada tem lugar próprio e chega inteira (#3893, #4082).
+#
+# Antes, tudo ia numa mensagem só, com a fala no fim e um teto comum de 16.000 caracteres. O catálogo de leituras cresce
+# a cada rota nova e enchia o teto sozinho; o corte tirava, sem aviso, o que a pessoa ensinou, a revisão em andamento e
+# o diagnóstico da conta. Agora as camadas vão nos blocos que o `PromptBuilder` já aceita, fora desse teto, e cada uma
+# tem o próprio limite: as anotações, na gravação (`Memoria`); a tela, em `Tela`; o diagnóstico, aqui.
+#
+# - `antes`: o que muda pouco (catálogo, empresa, pessoa). Vai antes do histórico e entra no prefixo em cache;
+# - `fatos`: o que muda a cada pergunta (perfil, tela, revisão, diagnóstico). Vai logo antes da data e da fala;
+# - `fala`: sempre por último, sozinha na mensagem.
+#
+# Tudo aqui é dado, nunca ordem.
+class Autonomia::Guide::Memorias
+  Blocos = ::Autonomia::Agents::PromptParts::Memoria::Blocos
+
+  # Teto do diagnóstico, em itens inteiros: uma conta com muitas caixas com problema não toma o lugar do resto.
+  MAX_DIAGNOSTICO = 4_000
+  # O `PromptBuilder` corta a fala neste tamanho, calado. O modelo precisa saber que faltou um pedaço.
+  MAX_FALA = ::Autonomia::Agents::Config::MAX_COMPOSED_QUERY_CHARS
+  AVISO_DA_FALA = "\n\n[A mensagem da pessoa é maior do que cabe aqui, e o fim dela ficou de fora. Diga isso a ela e " \
+                  'peça o texto num arquivo anexado aqui na conversa.]'.freeze
+
+  # `contexto`: quem pergunta (`Contexto`). `diagnostico`: o achado de `Chat#diagnostic_context`, ou nil.
+  def initialize(contexto:, fala:, rota: nil, parametros: {}, tela: {}, diagnostico: nil) # rubocop:disable Metrics/ParameterLists
+    @contexto = contexto
+    @mensagem = fala.to_s
+    @rota = rota
+    @parametros = parametros
+    @tela = tela
+    @diagnostico = diagnostico
+    @cortes = []
+  end
+
+  # -> PromptParts::Memoria::Blocos, para o `memoria:` do Answerer.
+  def blocos
+    @blocos ||= Blocos.new(antes: juntar(estaveis), sistema: nil, fatos: juntar(do_momento), ids: [])
+  end
+
+  def fala
+    @fala ||= if @mensagem.length > MAX_FALA
+                @cortes << 'fala'
+                "#{@mensagem.first(MAX_FALA - AVISO_DA_FALA.length)}#{AVISO_DA_FALA}"
+              else
+                @mensagem
+              end
+  end
+
+  # Quantos caracteres cada camada levou e o que foi cortado, para o diagnóstico do turno. Nunca o texto.
+  def tamanhos
+    camadas = estaveis.merge(do_momento, 'fala' => fala)
+    camadas.transform_values(&:length).merge('cortes' => @cortes)
+  end
+
+  private
+
+  def juntar(camadas) = camadas.values.compact_blank.join("\n\n").presence
+
+  def estaveis
+    @estaveis ||= { 'catalogo' => catalogo, 'memoria' => ::Autonomia::Guide::Memoria.bloco(@contexto.account, @contexto.user) }
+  end
+
+  def do_momento
+    @do_momento ||= { 'cabecalho' => cabecalho, 'tela' => tela.strip, 'revisao' => revisao.strip, 'diagnostico' => diagnostico.to_s }
+  end
+
+  # O MAPA do que as ferramentas alcançam, para o modelo saber o que pedir. Sai do roteador: nasce completo e cresce
+  # junto com a plataforma. Só o de LEITURA: a rota de escrita ele deduz da de leitura (o verbo é um dos quatro), e
+  # quando erra a ferramenta responde com as ações daquele recurso.
+  def catalogo
+    recursos = medir(:catalogo) { @contexto.consulta.catalogo }
+    "[RECURSOS QUE VOCÊ PODE LER com `ler_da_conta` (dado, não fala do usuário): #{recursos.join(', ')}]"
+  end
+
+  # Perfil, tela, registro aberto e fuso (ver `Cabecalho`).
+  def cabecalho
+    ::Autonomia::Guide::Cabecalho.call(account: @contexto.account, role: @contexto.account_user&.role.presence || 'agent',
+                                       route_context: @rota, route_params: @parametros, account_user: @contexto.account_user)
+  end
+
+  # #934 — o que a pessoa está vendo, já lido com a permissão dela: o id que voltou vale como lido no turno. Vai para o
+  # diagnóstico só com rota, recurso, ids e total.
+  def tela
+    lida = ::Autonomia::Guide::Tela.new(contexto: @contexto, tela: @tela)
+    texto = medir(:tela) { lida.bloco }
+    @contexto.registro&.ver_tela(lida.registro)
+    texto
+  end
+
+  # #3158 (B8b) — a revisão de conversas desta pessoa que ainda está lendo (#3143).
+  def revisao = ::Autonomia::Guide::Revisoes::Aviso.bloco(@contexto.account, @contexto.user)
+
+  # O ESTADO REAL da conta: o modelo responde com base nestes achados de leitura.
+  def diagnostico
+    return if @diagnostico.nil?
+
+    if @diagnostico[:findings].blank?
+      return '[ESTADO REAL DA CONTA (diagnóstico só-leitura): nenhum problema detectado nesta área para esta conta agora. ' \
+             'Diga que está tudo certo por aqui e, se o sintoma persistir, peça mais detalhes ou oriente abrir um chamado.]'
+    end
+
+    '[ESTADO REAL DA CONTA (diagnóstico só-leitura — explique o usuário com base EXATAMENTE nestes achados e oriente ' \
+      "o conserto; não invente outros problemas):\n#{itens_que_cabem(@diagnostico[:findings]).join("\n")}]"
+  end
+
+  def itens_que_cabem(achados)
+    total = 0
+    cabem = achados.map { |achado| "- #{achado}" }.take_while { |item| (total += item.length + 1) <= MAX_DIAGNOSTICO }
+    faltam = achados.size - cabem.size
+    return cabem if faltam.zero?
+
+    @cortes << 'diagnostico'
+    cabem + ["- e mais #{faltam} além destes, que não couberam aqui. Diga à pessoa quantos faltam."]
+  end
+
+  # #4082 — o tempo da etapa vai para o registro do pedido. Sem registro (bateria, specs), só roda o bloco.
+  def medir(etapa, &) = @contexto.registro ? @contexto.registro.medir(etapa, &) : yield
+end

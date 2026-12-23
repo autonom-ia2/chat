@@ -694,7 +694,7 @@ RSpec.describe 'Guia: bateria de cenários reais de administrador', :bateria_gui
       oculta = create_crm_conversation(account: c.conta, inbox: c.sinistros, contact: contato!(c.conta, 'Caio Torres'))
       prompts = []
       allow(Autonomia::Agents::Answerer).to receive(:new).and_wrap_original do |original, **kwargs|
-        prompts << kwargs[:query]
+        prompts << kwargs[:memoria].fatos
         original.call(**kwargs)
       end
       ids = [c.conversa_pedro.display_id, c.conversa_maria.display_id, oculta.display_id]
