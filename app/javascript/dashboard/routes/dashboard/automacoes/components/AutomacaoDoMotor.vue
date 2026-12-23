@@ -19,7 +19,9 @@ const props = defineProps({
 });
 const emit = defineEmits(['ligar', 'desligar', 'modoManual', 'mudarAntes']);
 
-const PRESO = 'sticky bottom-0 z-10 py-4 border-t border-n-weak bg-n-surface-1';
+// A margem de fora cobre a sombra do cartão que passa por trás.
+const PRESO =
+  'sticky bottom-0 z-10 -mx-1 px-1 py-4 border-t border-n-weak bg-n-surface-1';
 
 const { t } = useI18n();
 const { catalogo, carregarCatalogo } = useCatalogo();

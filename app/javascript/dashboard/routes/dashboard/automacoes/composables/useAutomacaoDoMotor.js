@@ -11,7 +11,8 @@ import useAutonomiaGuideStore from 'dashboard/store/modules/autonomiaGuide';
 // confirmação.
 const CONFLITO = 409;
 
-export function useAutomacaoDoMotor(id) {
+// `ligadaAVista`: a tela já mostra o "Ligada!" preso no rodapé; o aviso por cima taparia ele no celular.
+export function useAutomacaoDoMotor(id, { ligadaAVista = ref(false) } = {}) {
   const { t } = useI18n();
   const automacao = ref(null);
   const estado = ref(id.value ? 'carregando' : 'pronto');
@@ -57,9 +58,8 @@ export function useAutomacaoDoMotor(id) {
         : await AutomacoesAPI.desligar(automacao.value.id);
       juntar(data);
       useAutonomiaGuideStore().marcarAutomacao(data.id, ligar);
-      useAlert(
-        ligar ? t('AUTOMACOES.LISTA.LIGOU') : t('AUTOMACOES.LISTA.DESLIGOU')
-      );
+      if (!ligar) useAlert(t('AUTOMACOES.LISTA.DESLIGOU'));
+      else if (!ligadaAVista.value) useAlert(t('AUTOMACOES.LISTA.LIGOU'));
     } catch (erro) {
       if (erro?.response?.status === CONFLITO) {
         await carregar();

@@ -68,7 +68,7 @@ const mudarAntes = async () => {
   await nextTick();
   conversaRef.value?.focus();
 };
-const motor = useAutomacaoDoMotor(motorId);
+const motor = useAutomacaoDoMotor(motorId, { ligadaAVista: soLigar });
 const { ligada: portaLigada } = usePorta();
 const motorRef = ref(null);
 const { automacao: automacaoDoMotor, ocupado: ocupadoNoMotor } = motor;
@@ -371,7 +371,7 @@ const mudarLigada = async ligar => {
           <button
             type="button"
             data-voltar
-            class="inline-flex items-center self-start gap-2 text-[0.9375rem] rounded-lg min-h-11 text-n-slate-11 hover:text-n-slate-12 focus-visible:outline focus-visible:outline-2 focus-visible:outline-n-brand"
+            class="inline-flex items-center self-start gap-2 p-0 text-[0.9375rem] rounded-lg min-h-11 text-n-slate-11 hover:text-n-slate-12 focus-visible:outline focus-visible:outline-2 focus-visible:outline-n-brand"
             @click="voltar"
           >
             <span
@@ -406,7 +406,7 @@ const mudarLigada = async ligar => {
             role="group"
             tabindex="-1"
             :aria-label="$t('AUTOMACOES.CONVERSA.GUIA_NOME')"
-            class="flex flex-col min-w-0 gap-3"
+            class="flex flex-col min-w-0 gap-3 outline-none"
           >
             <div
               v-if="guiaLigado"

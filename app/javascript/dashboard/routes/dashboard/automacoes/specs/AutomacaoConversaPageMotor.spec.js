@@ -193,6 +193,20 @@ describe('AutomacaoConversaPage no motor novo', () => {
     });
   });
 
+  it('com ?ligar=1, o "Ligada!" preso no rodapé já avisa: nada aparece por cima dele', async () => {
+    abrirNoMotor(7);
+    rota.query = { ligar: '1' };
+    AutomacoesAPI.ligar.mockResolvedValue({
+      data: { id: 7, ativa: true, versao: { id: 70 } },
+    });
+    const wrapper = montar();
+    await flushPromises();
+    await wrapper.find('[data-ligar]').trigger('click');
+    await flushPromises();
+    expect(document.activeElement).toBe(wrapper.find('[data-ligada]').element);
+    expect(useAlert).not.toHaveBeenCalled();
+  });
+
   it('outra pessoa salvou no meio: lê de novo e avisa', async () => {
     abrirNoMotor(7);
     AutomacoesAPI.ligar.mockRejectedValue({ response: { status: 409 } });
