@@ -2053,6 +2053,9 @@ describe('AutonomiaGuideContainer — nunca no escuro', () => {
     const textarea = await perguntar(wrapper, 'cria três etiquetas');
 
     expect(textarea.attributes('readonly')).toBeUndefined();
+    expect(textarea.attributes('placeholder')).toBe(
+      'AUTONOMIA_GUIDE.PLACEHOLDER_WORKING'
+    );
     expect(wrapper.text()).toContain('AUTONOMIA_GUIDE.WRITE_WHILE_WORKING');
   });
 

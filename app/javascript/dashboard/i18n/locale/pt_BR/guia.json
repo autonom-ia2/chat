@@ -340,6 +340,7 @@
       "CHANGES": "Mudanças que o Guia fez"
     },
     "PLACEHOLDER": "Pergunte ao Guia",
+    "PLACEHOLDER_WORKING": "Pode escrever ou pedir para parar",
     "ACTION_CARD": {
       "TITLE": "O que vai mudar na sua conta:",
       "NO_UNDO": "Isto não tem como desfazer depois."

@@ -43,15 +43,17 @@ const pedacos = computed(() =>
 );
 
 // A bolinha entra no texto, e não como enfeite do cartão: assim ela fica depois da
-// última letra em parágrafo, lista ou lista dentro de lista. O espaço que não
-// quebra a segura na linha da palavra.
-const MARCA = '\u2060';
+// última letra em parágrafo, lista ou lista dentro de lista. Ela não ocupa largura:
+// senão empurraria a palavra para a linha de baixo, e a palavra voltaria quando o
+// texto seguisse. O espaço da marca é só para o formatador: colado na letra, o
+// último negrito ou link leria a marca como parte dele.
+const MARCA = '\u00a0\u2060';
 const BOLINHA =
-  '<span aria-hidden="true" class="relative -top-px text-[0.7em] text-n-brand">●</span>';
+  '\u2060<span aria-hidden="true" class="relative -top-px left-1 inline-block w-0 whitespace-nowrap text-[0.7em] text-n-brand">●</span>';
 
 const formatar = texto => {
   const { formattedMessage } = new MessageFormatter(
-    props.escrevendo ? `${texto}\u00a0${MARCA}` : texto
+    props.escrevendo ? `${texto}${MARCA}` : texto
   );
   return formattedMessage.replace(MARCA, BOLINHA);
 };

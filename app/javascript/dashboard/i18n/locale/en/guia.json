@@ -340,6 +340,7 @@
       "CHANGES": "Changes the Guide made"
     },
     "PLACEHOLDER": "Ask the Guide",
+    "PLACEHOLDER_WORKING": "Write, or ask me to stop",
     "ACTION_CARD": {
       "TITLE": "What will change in your account:",
       "NO_UNDO": "This can't be undone afterwards."
