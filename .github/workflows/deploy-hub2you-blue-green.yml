@@ -825,15 +825,15 @@ jobs:
           systemctl daemon-reload
           systemctl enable chatwoot-web.service
 
-          # A green liga junto com o build (#974): espera a imagem chegar ao ECR, por até 45 min (um build sem cache
-          # leva ~24). Só repete enquanto a imagem não existe; qualquer outro erro (permissão, rede) falha na hora.
+          # A green liga junto com o build (#974): espera a imagem chegar ao ECR, por até 60 min (um build sem cache
+          # leva ~24, e uma tentativa travada no cache privado, 25: #4069). Só repete enquanto a imagem não existe; qualquer outro erro (permissão, rede) falha na hora.
           wait_for_image() {
             local repo_tag repository tag error_file attempt
             repo_tag="${IMAGE_URI#*/}"
             repository="${repo_tag%:*}"
             tag="${repo_tag##*:}"
             error_file="$(mktemp)"
-            for attempt in $(seq 1 540); do
+            for attempt in $(seq 1 720); do
               if aws ecr describe-images --region "$AWS_REGION" --repository-name "$repository" \
                 --image-ids "imageTag=$tag" >/dev/null 2>"$error_file"; then
                 rm -f "$error_file"
@@ -1012,7 +1012,7 @@ jobs:
       # O ECR é reserva de leitura até a regra das 10 últimas imagens apagar o cache antigo de lá.
       # Uma camada do cache que não baixa derruba o build, e um registro lento o segura: por isso o teto e a segunda
       # tentativa, sem o pacote. O que a primeira já montou fica no builder e não é refeito. O teto deixa a segunda
-      # caber nos 45 min que a green espera pela imagem.
+      # caber nos 60 min que a green espera pela imagem.
       - name: Build and push image
         id: build
         if: steps.private-cache.outcome == 'success'
@@ -1044,6 +1044,14 @@ jobs:
             ${{ steps.ecr.outputs.registry }}/${{ env.ECR_REPOSITORY }}:${{ env.STABLE_IMAGE_TAG }}
           cache-from: type=registry,ref=${{ steps.ecr.outputs.registry }}/${{ env.ECR_REPOSITORY }}:buildcache
 
+      # As duas tentativas podem somar ~50 min e o login dura 1 h.
+      - name: Refresh AWS credentials after the second build
+        if: steps.build.outcome == 'failure'
+        uses: aws-actions/configure-aws-credentials@v4
+        with:
+          role-to-assume: ${{ env.AWS_ROLE_ARN }}
+          aws-region: ${{ env.AWS_REGION }}
+
       - name: Publish runtime image parameter
         env:
           IMAGE_URI: ${{ steps.ecr.outputs.registry }}/${{ env.ECR_REPOSITORY }}:${{ github.sha }}
@@ -1057,11 +1065,12 @@ jobs:
             --value "$IMAGE_URI" \
             --overwrite
 
-      # A green já tem a imagem e está subindo: gravar o cache aqui, com teto, não segura nem derruba o deploy (#4069).
+      # A imagem está publicada e a green sobe enquanto isto grava o cache (#4069). Falha não derruba o deploy, e o teto
+      # limita o atraso, com a blue no ar.
       # cache-from de novo, para as camadas que vieram do registro não serem refeitas.
       - name: Save the private build cache
         continue-on-error: true
-        timeout-minutes: 10
+        timeout-minutes: 5
         uses: docker/build-push-action@v6
         with:
           context: .
