@@ -20,9 +20,9 @@
     },
     "SCREEN": {
       "TITLE": "Cuidar dos comentários",
-      "BACK_POSTS": "Voltar para Seus posts",
-      "BACK_POST": "Voltar para o post",
-      "BACK_AD": "Voltar para o anúncio",
+      "BACK_POSTS": "Seus posts",
+      "BACK_POST": "Post",
+      "BACK_AD": "Anúncio",
       "FROM_POST": "Post do Instagram",
       "FROM_AD": "Anúncio no Instagram",
       "FROM_AD_FACEBOOK": "Anúncio no Facebook",
@@ -52,49 +52,46 @@
         "TEXT": "Quem cuida dos posts da conta pode ligar."
       },
       "AVISO_IG": {
-        "VOLTOU": "Pronto, o Instagram voltou. Já estou lendo os comentários de novo.",
         "ENTRAR": "Entrar no Instagram",
         "DE_NOVO": "Entrar de novo",
         "ERRO_RETRY": "O Instagram continua sem responder. Toque em “{botao}” daqui a pouco.",
         "DESCONECTOU": {
           "TITULO": "O Instagram desconectou",
-          "TEXTO": "Enquanto isso, não consigo ler os comentários. Entre de novo com o {'@'}{perfil}: leva um minuto, e esta tela abre sozinha depois.",
-          "TEXTO_SEM_PERFIL": "Enquanto isso, não consigo ler os comentários. Entre de novo com o Instagram da sua empresa: leva um minuto, e esta tela abre sozinha depois.",
-          "DICA": "Se o Instagram perguntar se pode, diga que sim.",
-          "TEXTO_PRIVADO": "Por isso, não consigo mandar mensagens no privado. Entre de novo com o {'@'}{perfil}: leva um minuto, e esta tela abre sozinha depois.",
-          "TEXTO_PRIVADO_SEM_PERFIL": "Por isso, não consigo mandar mensagens no privado. Entre de novo com o Instagram da sua empresa: leva um minuto, e esta tela abre sozinha depois."
+          "TEXTO": "Entre de novo com {'@'}{perfil}. Leva um minuto, e {quem} volta a responder.",
+          "TEXTO_SEM_PERFIL": "Entre de novo com o Instagram da sua empresa. Leva um minuto, e {quem} volta a responder.",
+          "NO_MEIO": "Falta {count} pessoa. Entre de novo, e {quem} continua de onde parou. | Faltam {count} pessoas. Entre de novo, e {quem} continua de onde parou."
         },
         "NAO_DEU": {
           "TITULO": "Não deu para entrar no Instagram",
-          "TEXTO": "Seus comentários e respostas continuam aqui. Entre de novo com o {'@'}{perfil}. Se o Instagram abrir com outro perfil, troque para o {'@'}{perfil} antes de continuar.",
-          "TEXTO_SEM_PERFIL": "Seus comentários e respostas continuam aqui. Entre de novo com o Instagram da sua empresa. Se o Instagram abrir com outro perfil, troque para o da empresa antes de continuar.",
+          "TEXTO": "Entre de novo com {'@'}{perfil}. Se abrir outro perfil, troque antes de continuar.",
+          "TEXTO_SEM_PERFIL": "Entre de novo com o Instagram da sua empresa. Se abrir outro perfil, troque antes de continuar.",
           "AINDA_NAO": "Entrei com o {'@'}{perfil} e mesmo assim não deu",
           "AINDA_NAO_SEM_PERFIL": "Entrei com o Instagram certo e mesmo assim não deu",
-          "LIBERACAO": "A leitura de comentários pode ainda não estar liberada para o {'@'}{perfil}. Quem pede a liberação somos nós: mande o pedido pronto.",
-          "LIBERACAO_SEM_PERFIL": "A leitura de comentários pode ainda não estar liberada para o seu Instagram. Quem pede a liberação somos nós: mande o pedido pronto."
+          "LIBERACAO": "Pode faltar a Meta liberar o {'@'}{perfil}. Mande o pedido pronto por e-mail.",
+          "LIBERACAO_SEM_PERFIL": "Pode faltar a Meta liberar o seu Instagram. Mande o pedido pronto por e-mail.",
+          "LIBERACAO_COPIA": "Pode faltar a Meta liberar o {'@'}{perfil}. Copie o pedido e mande para a gente, no WhatsApp ou e-mail de sempre.",
+          "LIBERACAO_COPIA_SEM_PERFIL": "Pode faltar a Meta liberar o seu Instagram. Copie o pedido e mande para a gente, no WhatsApp ou e-mail de sempre."
         },
         "EM_TESTE": {
-          "TITULO": "Falta um passo: liberar o {'@'}{perfil}",
-          "TITULO_SEM_PERFIL": "Falta um passo: liberar o seu Instagram",
-          "TEXTO": "Você entrou certinho. A Meta, dona do Instagram, ainda libera a leitura de comentários aos poucos, e quem pede a liberação somos nós. Mande o pedido pronto e a gente cuida do resto.",
-          "JA_LIBERADO": "Já avisamos que liberou? Toque em “Entrar no Instagram”.",
-          "TEXTO_SEM_EMAIL": "Você entrou certinho. Falta a Meta, dona do Instagram, liberar a leitura de comentários, e quem pede a liberação somos nós."
+          "TITULO": "Falta liberar o {'@'}{perfil}",
+          "TITULO_SEM_PERFIL": "Falta liberar o seu Instagram",
+          "TEXTO": "Mande o pedido pronto por e-mail. A gente resolve com a Meta.",
+          "JA_LIBERADO": "Já avisamos que liberou? Entrar no Instagram",
+          "TEXTO_SEM_EMAIL": "Copie o pedido e mande para a gente, no WhatsApp ou e-mail de sempre. A gente resolve com a Meta."
         },
         "PEDIR": {
-          "TEXTO": "Só o administrador da conta pode entrar de novo no Instagram. Copie o link desta tela e mande para ele, pelo WhatsApp por exemplo: ele toca em “Entrar no Instagram” e pronto.",
-          "COPIAR": "Copiar o link desta tela",
-          "COPIADO": "Link copiado. Agora é só mandar.",
-          "NAO_COPIOU": "Não consegui copiar. Copie o endereço da barra do navegador."
+          "TEXTO": "Mande o link desta tela para quem cuida da conta entrar de novo."
         },
         "ERRO_RETRY_AUTO": "O Instagram não respondeu. Tento de novo sozinho em 1 minuto; se preferir, toque em “{botao}”.",
         "SUPORTE": {
-          "TITULO": "Não consegui abrir o login do Instagram",
-          "TEXTO": "O problema está do nosso lado, e tentar de novo não resolve. Mande o pedido pronto para a nossa equipe."
+          "TITULO": "O Instagram não abriu",
+          "TEXTO": "Mande o pedido pronto por e-mail. A gente resolve.",
+          "TEXTO_SEM_EMAIL": "Copie o pedido e mande para a gente, no WhatsApp ou e-mail de sempre. A gente resolve."
         }
       },
       "PEDIDO": {
         "LIBERAR": {
-          "BOTAO": "Pedir a liberação por e-mail",
+          "BOTAO": "Pedir por e-mail",
           "ASSUNTO": "Liberar o Instagram nos comentários: {perfil} (conta {conta})",
           "INTRO": "Olá! Quero liberar o meu Instagram na leitura de comentários. Podem pedir a liberação?",
           "FRASE": "Liberar o Instagram {perfil} na leitura de comentários (conta {conta})."
@@ -110,30 +107,16 @@
         "COPIAR": "Copiar",
         "COPIADO": "Copiado",
         "NAO_COPIOU": "Não consegui copiar. Selecione o e-mail e copie.",
-        "SEM_EMAIL": "Copie esta frase e mande para quem atende a sua empresa na plataforma, pelo canal que vocês já usam (WhatsApp ou e-mail):",
         "EMAIL": {
           "CONTA": "Conta: {nome} (ID {id})",
           "PERFIL": "Instagram: {perfil}",
           "QUEM": "Quem pede: {nome}",
           "CAIXA": "a caixa {id}"
         },
-        "COPIAR_FRASE": "Copiar a frase"
-      },
-      "PROBLEM_FACEBOOK": "O Facebook desconectou. Conecte de novo para eu ler os comentários e mandar as mensagens.",
-      "PROBLEM_FACEBOOK_AGAIN": "Você entrou, mas o Facebook ainda não liberou os comentários desta Página. Toque de novo e aceite tudo. Se continuar assim, fale com o suporte.",
-      "PROBLEM_FACEBOOK_NO_PAGE": "Você entrou, mas não achei esta Página nesse Facebook. Toque de novo, entre com quem cuida da Página e deixe ela marcada.",
-      "FACEBOOK_BACK": "Pronto, o Facebook voltou. Já estou lendo os comentários de novo.",
-      "PROBLEM_ADS": "A conexão com os Anúncios da Meta caiu. É por ela que eu leio os comentários deste anúncio.",
-      "PROBLEM_ADS_GO": "O botão abre outra tela: conecte de novo lá e volte aqui."
-    },
-    "OLD_DIALOG": {
-      "OLDER": "Outro comentário tem mais de 7 dias e não recebe mensagem no privado. Ele fica com você: responda no comentário. | Outros {count} comentários têm mais de 7 dias e não recebem mensagem no privado. Eles ficam com você: responda no comentário.",
-      "OLDER_FACEBOOK": "Outro comentário tem mais de 7 dias e não recebe mensagem no Messenger. Ele fica com você: responda no comentário. | Outros {count} comentários têm mais de 7 dias e não recebem mensagem no Messenger. Eles ficam com você: responda no comentário.",
-      "OLDER_BOTH": "Outro comentário tem mais de 7 dias e não recebe mensagem. Ele fica com você: responda no comentário. | Outros {count} comentários têm mais de 7 dias e não recebem mensagem. Eles ficam com você: responda no comentário."
+        "COPIAR_FRASE": "Copiar o pedido"
+      }
     },
     "ON": {
-      "STARTED": "Pronto. Agora eu cuido dos comentários novos.",
-      "STARTED_DONO": "Pronto. Vou mandar a sua mensagem para: {who}.",
       "RESULT": "{sent} receberam no privado",
       "RESULT_FACEBOOK": "{sent} receberam no Messenger",
       "RESULT_BOTH": "{sent} receberam mensagem",
@@ -142,18 +125,6 @@
       "RESULT_BOTH_ONE": "1 recebeu mensagem",
       "REPLIED": "{replied} responderam",
       "REPLIED_ONE": "1 respondeu",
-      "NO_RESULT": "Ainda não chegou comentário novo. Os números aparecem aqui.",
-      "PAUSED_TEXT": "Os comentários novos ficam com você na caixa.",
-      "PAUSE": "Pausar",
-      "RESUME": "Voltar a cuidar",
-      "INBOX": "Ver na caixa",
-      "TO_SEE": "Esperando você ({count})",
-      "TO_SEE_TITLE": "Esperando você",
-      "TO_SEE_EMPTY": "Por enquanto, nada precisa de você.",
-      "BEFORE": "Chegaram antes de você ligar ({count})",
-      "BEFORE_TITLE": "Chegaram antes de você ligar",
-      "LEFT": "Não precisavam de resposta ({count})",
-      "HIDDEN": "Escondi ({count})",
       "KIND": {
         "complaint": "Reclamação. Não respondi. Está na sua caixa, como urgente.",
         "hidden": "Propaganda ou golpe. Escondi do post.",
@@ -179,224 +150,10 @@
         "material_paused": "Pediu o material e ainda não recebeu.",
         "queue_off": "Estava na fila para receber, mas o envio no privado foi desligado."
       },
-      "KIND_PRIVADO": {
-        "skipped": "Não parecia um pedido, então não mandei.",
-        "unread": "Comentou e eu não cheguei a ler, então não mandei nada.",
-        "not_caught": "Comentou e eu não vi a tempo, então não mandei nada.",
-        "no_private": "Fez uma pergunta e deixei com você. Toque em “Chamar no privado” ou responda no comentário.",
-        "kept": "Fez uma pergunta que eu não soube responder, então deixei com você. Toque em “Chamar no privado” ou responda no comentário.",
-        "waiting": "Comentou antes de o cuidado ser ligado, então não mandei nada.",
-        "failed": "Tentei mandar no privado e não deu. Toque em “Chamar no privado” para tentar de novo, ou responda no comentário.",
-        "material_pending": "Pediu o material e ainda não recebeu.",
-        "queue_off": "Estava na fila quando o envio no privado foi desligado. Ainda não recebeu."
-      },
-      "KIND_PRIVADO_SEM_CONEXAO": {
-        "skipped": "Não parecia um pedido, então não mandei.",
-        "unread": "Comentou e eu não cheguei a ler, então não mandei nada.",
-        "not_caught": "Comentou e eu não vi a tempo, então não mandei nada.",
-        "no_private": "Fez uma pergunta e deixei com você.",
-        "kept": "Fez uma pergunta que eu não soube responder, então deixei com você.",
-        "waiting": "Comentou antes de o cuidado ser ligado, então não mandei nada.",
-        "failed": "Tentei mandar no privado e não deu.",
-        "material_pending": "Pediu o material e ainda não recebeu.",
-        "queue_off": "Estava na fila quando o envio no privado foi desligado. Ainda não recebeu."
-      },
-      "OPEN_INBOX": "Abrir na caixa",
-      "SEE_ON_POST": "Ver no post",
-      "CLOSE_PERSON_MATERIAL": "É alguém próximo. Quer mandar também?",
-      "FIND_ON_NETWORK": "Procure por {quem} nos comentários.",
-      "FIND_ON_NETWORK_NO_NAME": "Procure este comentário no post.",
-      "OPEN_POST_AND_FIND": "No {rede}, abra este post e procure por {quem}.",
-      "OPEN_POST_AND_FIND_NO_NAME": "No {rede}, abra este post e procure este comentário.",
-      "REPLY_ON_NETWORK": "Responder no {rede}",
-      "OPEN_NETWORK": "Abrir o {rede}",
-      "ANSWER_ARIA": "{acao}: {nome}",
-      "CHANGE": "Mudar o que eu respondo",
       "SAVE_CHANGES": "Guardar mudanças",
       "LEAVE_CHANGES": "Sair sem mudar",
-      "SAVED": "Pronto, guardei as mudanças.",
-      "RESOLVED_HINT": "O que eu resolvi sozinho não precisa de você.",
-      "READ_OLD": "Ler e mandar",
-      "STARTED_OLD_QUEUED": "Pronto. Estou lendo os comentários que já estavam aqui e mando só para quem pediu.",
-      "REPLIED_YOURS": "Quem respondeu está na sua caixa, esperando você.",
-      "REPLIED_DIRECT": "Quem respondeu continua com {direct}.",
-      "SEE_ON_AD": "Ver no anúncio",
       "SAVE_AND_RESUME": "Guardar e voltar a cuidar",
-      "SAVE_PAUSED": "Guardar e deixar pausado",
-      "SAVED_AND_RESUMED": "Pronto. Guardei e voltei a cuidar dos comentários.",
-      "SEND_PRIVATE": {
-        "BUTTON": "Chamar no privado",
-        "THIS_PERSON": "Mandar para esta pessoa",
-        "RETRY": "Tentar de novo",
-        "ARIA": "Chamar {nome} no privado",
-        "QUEUED": "Mandando para {nome}. Em 1 minuto chega, e este comentário sai daqui.",
-        "DONE": "Pronto. {nome} recebeu a mensagem no privado.",
-        "GONE": "Esse comentário não precisa mais de você: já foi respondido ou apagado.",
-        "NONE": "Aqui não dá para chamar no privado: responda no comentário.",
-        "DIALOG": {
-          "TITLE": "Chamar {nome} no privado?",
-          "TITLE_FILE": "Chamar {nome} no privado com “{material}”?",
-          "COMMENTED": "{nome} comentou: “{comentario}”",
-          "ARRIVES": "No privado, chega assim:",
-          "CHANNEL": "{rede} · mensagem",
-          "IN_COMMENT": "No comentário, aparece: “{frase}”.",
-          "IN_COMMENT_MANY": "No comentário, aparece uma resposta como esta: “{frase}”.",
-          "MAY_CHANGE": "O agente pode trocar algumas palavras da mensagem para combinar com o que a pessoa escreveu.",
-          "NO_UNDO": "Depois de mandar, não dá para apagar.",
-          "CONFIRM": "Mandar",
-          "BACK": "Voltar",
-          "NO_MATERIAL": "A mensagem vai só com o texto. Falta o arquivo ou o link.",
-          "NO_MATERIAL_FOLLOWERS": "Depois do convite, a mensagem vai só com o texto. Falta o arquivo ou o link.",
-          "ADD_MATERIAL": "Colocar o material",
-          "ALL": {
-            "TITLE": "Mandar para {count} pessoa que pediu? | Mandar para as {count} pessoas que pediram?",
-            "TITLE_FILE": "Mandar “{material}” para {count} pessoa que pediu? | Mandar “{material}” para as {count} pessoas que pediram?",
-            "MAY_CHANGE": "O agente pode trocar algumas palavras para combinar com o que cada pessoa escreveu.",
-            "IN_COMMENT": "Cada pessoa também recebe uma resposta no comentário, como esta: “{frase}”.",
-            "CONFIRM": "Mandar para {count} | Mandar para as {count}",
-            "CONFIRM_TEXT_ONLY": "Mandar só o texto para {count} | Mandar só o texto para as {count}"
-          },
-          "CONFIRM_TEXT_ONLY": "Mandar só o texto"
-        },
-        "ERRORS": {
-          "not_on": "O cuidado está pausado. Volte a cuidar e toque de novo.",
-          "no_private_mode": "Este cuidado responde só no comentário. Para mandar no privado, toque em “Mudar o que eu respondo”.",
-          "too_old": "Passou de 7 dias e a Meta não deixa mais mandar no privado. Toque em “{ver}” e responda no comentário.",
-          "already_sent": "Esta pessoa já recebeu a mensagem. Toque em “Ver na caixa” para continuar a conversa.",
-          "not_waiting": "Este comentário não precisa mais de você. A lista foi atualizada.",
-          "private_unavailable": "Nesta rede ainda não dá para mandar no privado por aqui. Toque em “{ver}” e responda no comentário.",
-          "ai_working": "O agente está olhando este comentário agora. Toque em “Tentar de novo” daqui a alguns minutos.",
-          "comment_not_found": "Este comentário não está mais aqui (foi apagado ou já respondido). A lista foi atualizada.",
-          "meta_unavailable": "A Meta não respondeu agora. Toque em “Tentar de novo” em alguns instantes.",
-          "meta_recusou": "A Meta não deixou mandar agora. Toque em “Tentar de novo” ou responda no comentário.",
-          "unsure": "Não sei se chegou: a Meta não respondeu. Toque em “Ver na caixa” e confira se a mensagem está lá.",
-          "nao_saiu": "O privado não saiu. Toque em “Tentar de novo” ou responda no comentário.",
-          "demorou": "Ainda não consegui mandar. Toque em “Tentar de novo” daqui a pouco.",
-          "servidor": "Deu um problema do nosso lado. Toque em “Tentar de novo”; se continuar, fale com o suporte.",
-          "outro": "Não consegui mandar agora. Toque em “Tentar de novo”; se continuar, responda no comentário.",
-          "acesso": "Só quem pode mudar o cuidado chama no privado. Peça a quem administra a conta.",
-          "rede": "Não consegui pedir agora. Confira a internet e toque em “Tentar de novo”."
-        },
-        "CONNECT": {
-          "LOGIN": "A mensagem para {nome} não foi: o {rede} desconectou. Toque em “Conectar o {rede}”. | As mensagens para {count} pessoas não foram: o {rede} desconectou. Toque em “Conectar o {rede}”.",
-          "PERMISSION": "A mensagem para {nome} não foi: o {rede} pediu sua autorização de novo. Toque em “Conectar o {rede}” e aceite tudo. | As mensagens para {count} pessoas não foram: o {rede} pediu sua autorização de novo. Toque em “Conectar o {rede}” e aceite tudo.",
-          "AFTER": "Depois, volte aqui e toque em “Chamar no privado”.",
-          "BUTTON": "Conectar o {rede}",
-          "CURTO": "A mensagem para {nome} não foi enviada. | As mensagens para {count} pessoas não foram enviadas.",
-          "ANUNCIOS": "A mensagem para {nome} não foi: a conexão com os Anúncios da Meta caiu. Toque em “Conectar os Anúncios da Meta”. | As mensagens para {count} pessoas não foram: a conexão com os Anúncios da Meta caiu. Toque em “Conectar os Anúncios da Meta”.",
-          "ANUNCIOS_BUTTON": "Conectar os Anúncios da Meta",
-          "NO_AVISO": "O que fazer está no aviso no alto da tela.",
-          "VER_AVISO": "Ver o aviso"
-        },
-        "TOAST": "Pronto. {nome} recebeu no privado."
-      },
-      "QUEUE": {
-        "LEFT": "Falta {count} pessoa. | Faltam {count} pessoas.",
-        "HOURS": "Termino em até {count} hora. | Termino em cerca de {count} horas.",
-        "HINT": "{rede} limita as mensagens por hora. Eu continuo sozinho.",
-        "PAUSED": "{count} pessoa está na fila. | {count} pessoas estão na fila.",
-        "PAUSED_HINT": "Volte a cuidar e eu continuo de onde parei.",
-        "WHO": {
-          "instagram": "O Instagram",
-          "facebook": "O Facebook",
-          "both": "A Meta"
-        },
-        "WHO_MIDDLE": {
-          "instagram": "o Instagram",
-          "facebook": "o Facebook",
-          "both": "a Meta"
-        },
-        "LEAVING": "{count} pessoa não vai receber no privado | {count} pessoas não vão receber no privado",
-        "LEAVING_HINT": "O envio foi desligado. Ela vai aparecer em “Esperando você” em alguns minutos. | O envio foi desligado. Elas vão aparecer em “Esperando você” em alguns minutos."
-      },
-      "RETRY_ALL": {
-        "TITLE": "{count} pessoa ficou sem receber | {count} pessoas ficaram sem receber",
-        "TEXT": "{rede} não aceitou na hora. Toque em “Tentar de novo” e eu mando outra vez.",
-        "BUTTON": "Tentar de novo",
-        "SEE": "Ver a pessoa | Ver as {count} pessoas",
-        "MORE": "Ver mais {count} pessoa | Ver mais {count} pessoas",
-        "CLOSE": "Fechar",
-        "GOING": "Mandando de novo para {count} pessoa | Mandando de novo para {count} pessoas",
-        "GOING_HINT": "Pode sair desta tela. Aviso aqui quando terminar.",
-        "GOING_REST": "Pode sair desta tela. Eu continuo mandando.",
-        "DONE": "Pronto. {frase}",
-        "SENT_BUTTON": "Mandei o botão para {count} pessoa. | Mandei o botão para {count} pessoas.",
-        "SENT": "{count} pessoa recebeu. | {count} pessoas receberam.",
-        "MISSED": "Faltou {count}: veja em “Esperando você”. | Faltaram {count}: veja em “Esperando você”.",
-        "NONE": "Tentei de novo e {rede} não aceitou. {count} pessoa continua sem receber. Toque em “Chamar no privado” ou responda no comentário. | Tentei de novo e {rede} não aceitou. {count} pessoas continuam sem receber. Toque em “Chamar no privado” em cada uma ou responda no comentário.",
-        "STILL_TITLE": "{count} pessoa continua sem receber | {count} pessoas continuam sem receber",
-        "STILL_TEXT": "{rede} não aceitou o envio. Toque em “Tentar de novo”. Se não der certo, abra a lista abaixo e responda no comentário."
-      },
-      "TO_SEE_OFFLINE": "Quando {rede} voltar, eu mostro aqui quem espera você.",
-      "EXPIRED_ALL": {
-        "TITLE": "{count} pessoa passou dos 7 dias | {count} pessoas passaram dos 7 dias",
-        "TEXT": "Muita gente comentou, e a Meta só deixa mandar no privado até 7 dias depois do comentário. Toque em “{ver}” e responda no comentário."
-      },
-      "MATERIAL": {
-        "TITLE": "{count} pessoa pediu o material | {count} pessoas pediram o material",
-        "TEXT": "Hoje eu só respondo no comentário. Ligue o envio e depois mande para todas de uma vez.",
-        "BUTTON": "Ligar o envio no privado",
-        "ASK": "Falta ligar o envio no privado. Peça a quem cuida da conta.",
-        "NONE": "Esta rede ainda não deixa mandar. Responda no comentário e diga onde pegar o material.",
-        "PAUSED": "O cuidado está pausado. Volte a cuidar e depois mande para todas de uma vez.",
-        "PENDING_TITLE": "{count} pessoa ainda não recebeu o material | {count} pessoas ainda não receberam o material",
-        "PENDING_TEXT": "O envio no privado está ligado. Toque em “Chamar no privado” para mandar.",
-        "ASK_PAUSED": "O cuidado está pausado. Para mandar o material, peça a quem cuida da conta.",
-        "WAITING_TITLE": "{count} pessoa ainda não recebeu no privado | {count} pessoas ainda não receberam no privado",
-        "PENDING_ALL_TEXT": "O envio no privado está ligado. Falta mandar para quem já tinha pedido.",
-        "SEND_ALL": "Mandar para {count} pessoa | Mandar para as {count} pessoas",
-        "GOING": "Mandando para {count} pessoa | Mandando para {count} pessoas",
-        "NONE_SENT": "{rede} não aceitou o envio. {count} pessoa continua sem receber. | {rede} não aceitou o envio. {count} pessoas continuam sem receber.",
-        "NOT_STARTED": "Não consegui começar o envio. Confira a internet e toque em “Tentar de novo”. Ninguém recebe duas vezes."
-      },
-      "REPLY_COMMENT": "Responder ao comentário",
-      "VIEW": {
-        "TO_SEE": "Esperando a equipe ({count})",
-        "TO_SEE_TITLE": "Esperando a equipe",
-        "TO_SEE_EMPTY": "Por enquanto, nada novo para a equipe.",
-        "TO_SEE_OFFLINE": "Quando {rede} voltar, eu mostro aqui quem espera a equipe.",
-        "BEFORE": "Chegaram antes de eu começar ({count})",
-        "BEFORE_TITLE": "Chegaram antes de eu começar",
-        "RESOLVED_HINT": "O que eu resolvi sozinho não precisa da equipe.",
-        "REPLIED_YOURS": "Quem respondeu está na caixa, esperando a equipe.",
-        "PAUSED_TEXT": "Os comentários novos ficam com a equipe, na caixa.",
-        "QUEUE": {
-          "PAUSED_HINT": "Continuo de onde parei quando me ligarem de novo.",
-          "LEAVING_HINT": "O envio foi desligado. Ela vai aparecer em “Esperando a equipe” em alguns minutos. | O envio foi desligado. Elas vão aparecer em “Esperando a equipe” em alguns minutos."
-        },
-        "RETRY_ALL": {
-          "MISSED": "Faltou {count}: veja em “Esperando a equipe”. | Faltaram {count}: veja em “Esperando a equipe”.",
-          "NONE": "Tentei de novo e {rede} não aceitou. {count} pessoa continua sem receber. | Tentei de novo e {rede} não aceitou. {count} pessoas continuam sem receber."
-        },
-        "EXPIRED_ALL": {
-          "TEXT": "Muita gente comentou, e a Meta só deixa mandar no privado até 7 dias depois do comentário."
-        },
-        "KIND": {
-          "complaint": "Reclamação. É urgente.",
-          "hidden": "Propaganda ou golpe. Escondi do post.",
-          "failed": "Não consegui mandar no privado.",
-          "already_sent": "Já recebeu o privado deste post.",
-          "unread": "Não cheguei a ler este comentário.",
-          "unsure": "Não sei se o privado saiu: a Meta não respondeu.",
-          "no_private": "Fez uma pergunta.",
-          "no_permission": "Fez uma pergunta. A Meta não deixou mandar no privado.",
-          "paused": "Chegou enquanto eu estava parado.",
-          "waiting": "Chegou antes de eu começar.",
-          "older": "Tem mais de 7 dias. Eu não respondo mais.",
-          "skipped": "Não pediu o que está sendo oferecido.",
-          "not_caught": "Não cheguei a ler este comentário.",
-          "kept": "Assunto que eu não respondo.",
-          "close_person": "Recado de alguém próximo.",
-          "skipped_comment": "Não era pergunta. Deixei como está.",
-          "older_comment": "Tem mais de 7 dias. Eu não respondo mais.",
-          "expired": "Passou do prazo de 7 dias para mandar no privado.",
-          "material": "Pediu o material.",
-          "material_pending": "Pediu o material e ainda não recebeu.",
-          "material_older": "Pediu o material, mas passou do prazo de 7 dias.",
-          "material_paused": "Pediu o material e ainda não recebeu.",
-          "queue_off": "Estava na fila, mas o envio no privado foi desligado."
-        }
-      }
+      "SAVE_PAUSED": "Guardar e deixar pausado"
     },
     "DONO": {
       "STEP": "Passo {step} de {total}",
@@ -467,13 +224,7 @@
         "REQUESTS": "Quem não te segue recebe a mensagem em “Solicitações”, no Direct."
       },
       "PREVIOUS": "Passo anterior",
-      "OLD_NOTE": "O que já está aqui: pergunto depois de ligar. | Os {count} que já estão aqui: pergunto depois de ligar.",
-      "OLD_DIALOG": {
-        "TITLE": "Ler também o comentário que já está aqui? | Ler também os {count} comentários que já estão aqui?",
-        "TEXT": "Eu leio e mando a mensagem se a pessoa pediu. | Eu leio os {count} e mando a mensagem só para quem pediu.",
-        "CONFIRM": "Ler e mandar",
-        "BACK": "Agora não"
-      },
+      "OLD_NOTE": "O que já está aqui: você decide depois de ligar. | Os {count} que já estão aqui: você decide depois de ligar.",
       "TONE": {
         "PLACEHOLDER": "Ex.: mais formal, sem emoji"
       }
@@ -505,9 +256,6 @@
         "CALLED": "Recebe no privado"
       },
       "NONE": "Marque pelo menos um.",
-      "BADGE_COMMENT": "Respondo no comentário",
-      "STARTED": "Pronto. Vou responder as perguntas no próprio comentário.",
-      "STARTED_OLD": "Pronto. Estou lendo os comentários que já estavam aqui e respondo os que eu souber.",
       "RESULT": "{count} pergunta respondida no comentário | {count} perguntas respondidas no comentário",
       "SEE": {
         "TITLE": "As outras perguntas",
@@ -516,16 +264,6 @@
         "SAMPLE": "Vocês entregam em todo o Brasil?",
         "SAMPLE_ANSWER": "Aqui vai a resposta do seu agente, com o que ele sabe da sua empresa."
       },
-      "STARTED_BOTH": "Pronto. Vou responder no comentário e mandar a sua mensagem para: {who}.",
-      "OLD": {
-        "TEXT": "Eu leio e respondo no comentário, se eu souber. | Eu leio os {count} e respondo no comentário os que eu souber.",
-        "CONFIRM": "Ler e responder"
-      },
-      "OLD_BOTH": {
-        "TEXT": "Eu leio e respondo no comentário ou no privado, se eu souber. | Eu leio os {count} e respondo no comentário ou no privado os que eu souber.",
-        "CONFIRM": "Ler e responder"
-      },
-      "OLDER": "Outro comentário tem mais de 7 dias. Ele fica com você. | Outros {count} comentários têm mais de 7 dias. Eles ficam com você.",
       "PRIVATE_PICKED": "Já marquei “Chamo no privado”. Toque em “Continuar” e prepare a mensagem."
     },
     "QUEM": {
@@ -731,26 +469,11 @@
         "OTHER_TOPIC": "Se ela escrever outra coisa, a conversa continua com você ou com o seu agente.",
         "ONCE_AD": "Cada pessoa faz este caminho uma vez neste anúncio."
       },
-      "STARTED": "Pronto. Quem pedir recebe um botão. A sua mensagem vai depois que a pessoa te seguir.",
-      "RESULT": {
-        "NEW": "{count} pessoa nova te seguindo | {count} pessoas novas te seguindo",
-        "NEW_HINT": "Não te seguiam quando comentaram. Agora seguem.",
-        "ASKED": "Receberam o botão",
-        "TAPPED": "Tocaram no botão",
-        "RECEIVED": "Receberam a sua mensagem",
-        "MISSING": "{count} pessoa tocou e ainda não recebeu. Se ela seguir e tocar de novo, eu mando. | {count} pessoas tocaram e ainda não receberam. Se seguirem e tocarem de novo, eu mando.",
-        "NONE_NEW": "{count} pessoa recebeu a sua mensagem | {count} pessoas receberam a sua mensagem",
-        "FACEBOOK": "No Facebook, {count} recebeu direto. | No Facebook, {count} receberam direto.",
-        "NONE_YET": "O botão já está chegando nas pessoas"
-      },
       "FACEBOOK": "No Facebook, quem pedir recebe direto.",
       "ON_AD": "No seu anúncio",
       "ON_SAMPLE": "Exemplo de comentário",
       "END": "Fim do teste. É isto que a pessoa recebe.",
-      "STARTED_OLD": "Pronto. Estou lendo os comentários que já estavam aqui. Quem pediu recebe o botão.",
-      "OLD_TEXT": "Eu leio e mando o botão se a pessoa pediu. A sua mensagem vai depois que ela te seguir. | Eu leio os {count} e mando o botão para quem pediu. A sua mensagem vai depois que a pessoa te seguir.",
-      "END_ONLY_TEXT": "Fim do teste. A pessoa recebe só este texto, sem arquivo e sem link.",
-      "OLD_TEXT_BOTH": "Eu leio e respondo no comentário, se eu souber, ou mando o botão se a pessoa pediu. A sua mensagem vai depois que ela te seguir. | Eu leio os {count}, respondo no comentário os que eu souber e mando o botão para quem pediu. A sua mensagem vai depois que a pessoa te seguir."
+      "END_ONLY_TEXT": "Fim do teste. A pessoa recebe só este texto, sem arquivo e sem link."
     },
     "ARQUIVO": {
       "TITLE": "Quer mandar algo junto?",
@@ -773,18 +496,6 @@
       "PROMISED_MISSING": "Falta o material: coloque o arquivo ou o link."
     },
     "BADGE_SEM_LEITURA": "Parado até {rede} voltar",
-    "FIND": {
-      "LOOKING": "Procurando o comentário…",
-      "STOPPED_POST": "Este post tem muitos comentários e ainda não achei este.",
-      "STOPPED_AD": "Este anúncio tem muitos comentários e ainda não achei este.",
-      "KEEP": "Continuar procurando",
-      "RETRY": "Tentar de novo",
-      "GONE": "Não achei este comentário. Ele pode ter sido apagado no {rede}.",
-      "BACK": "Voltar para quem espera você",
-      "ALL": "Ver todos os comentários",
-      "FAILED": "Não consegui abrir o comentário agora.",
-      "AD_TITLE": "Comentário no anúncio"
-    },
     "SEM_PRIVADO": {
       "TITLE_POST": "Seu post promete algo a quem comentar",
       "TITLE_AD": "Seu anúncio promete algo a quem comentar",
@@ -793,7 +504,7 @@
         "BUTTON": "Ligar o envio no privado"
       },
       "NOT_HERE": {
-        "TEXT": "Esta rede ainda não deixa mandar no privado. Quem pedir aparece em “Esperando você”, e você responde no comentário."
+        "TEXT": "Esta rede ainda não deixa mandar no privado. Quem pedir aparece nesta tela, e você responde no comentário."
       },
       "QUEUE": {
         "TITLE": "{count} pessoa está na fila para receber no privado | {count} pessoas estão na fila para receber no privado",
@@ -804,6 +515,274 @@
       "TURNED_ON": {
         "DELIVERY": "Para ligar o envio, termine os passos. Agora escolha como a pessoa recebe.",
         "MESSAGE": "Para ligar o envio, termine os passos. Agora prepare a mensagem."
+      }
+    },
+    "FILA": {
+      "ABRINDO": "Vendo quem espera você…",
+      "VOLTAR": "Voltar",
+      "FECHAR": "Fechar",
+      "VER": "Ver",
+      "COPIAR": "Copiar o link",
+      "COPIADO": "Link copiado",
+      "NAO_COPIOU": "Não deu para copiar. Copie o endereço da barra do navegador.",
+      "AGENTE": {
+        "INICIO": "O agente",
+        "MEIO": "o agente",
+        "DELE": "de {nome}",
+        "DELE_SEM_NOME": "do agente"
+      },
+      "ALGUEM": {
+        "INICIO": "Alguém",
+        "MEIO": "a pessoa"
+      },
+      "TITULO": {
+        "RECLAMOU": "Uma reclamação sem resposta",
+        "PERGUNTOU": "Uma pergunta sem resposta",
+        "SEM_RESPOSTA": "Um comentário sem resposta",
+        "ANTIGO": "Um comentário sem resposta",
+        "PROXIMO": "Recado de alguém próximo",
+        "NAO_RECEBEU": "Uma pessoa ainda não recebeu o material",
+        "NAO_RECEBEU_MENSAGEM": "Uma pessoa ainda não recebeu a mensagem",
+        "PRAZO": "Uma pessoa ainda não recebeu o material",
+        "PRAZO_MENSAGEM": "Uma pessoa ainda não recebeu a mensagem",
+        "NAO_DEIXOU": "O {rede} não deixou mandar o material",
+        "NAO_DEIXOU_MENSAGEM": "O {rede} não deixou mandar a mensagem",
+        "NAO_SEI": "Veja se a mensagem chegou",
+        "MANDAR_TODOS": "{count} pessoa ainda não recebeu o material | {count} pessoas ainda não receberam o material",
+        "MANDAR_TODOS_MENSAGEM": "{count} pessoa ainda não recebeu a mensagem | {count} pessoas ainda não receberam a mensagem",
+        "DE_NOVO": "{count} pessoa não recebeu a mensagem | {count} pessoas não receberam a mensagem",
+        "LIGAR": "Uma pessoa pediu o material | {count} pessoas pediram o material",
+        "LIGAR_FILA": "Uma pessoa ainda não recebeu a mensagem | {count} pessoas ainda não receberam a mensagem",
+        "ANTES": "{Quem} ainda não leu {count} comentário | {Quem} ainda não leu {count} comentários"
+      },
+      "MOTIVO": {
+        "RECLAMOU": "{Nome} reclamou",
+        "PERGUNTOU": "{Nome} perguntou",
+        "SEM_RESPOSTA": "{Nome} está sem resposta",
+        "ANTIGO": "{Nome}",
+        "PROXIMO": "{Nome} é alguém próximo",
+        "NAO_RECEBEU": "{Nome} ainda não recebeu",
+        "PRAZO": "{Nome} ainda não recebeu",
+        "NAO_DEIXOU": "{Nome} não recebeu",
+        "NAO_SEI": "{Nome} pode não ter recebido"
+      },
+      "DICA": {
+        "PECA": "Peça para {nome} te chamar no Direct.",
+        "PECA_MESSENGER": "Peça para {nome} te chamar no Messenger.",
+        "CONFIRA": "Se não chegou, mande por lá.",
+        "PERGUNTE": "Pergunte se chegou.",
+        "PROXIMO": "É alguém próximo. Quer mandar também?",
+        "NAO_SAIU": "Ainda não saiu. Tente mais uma vez.",
+        "NA_REDE": "O post abre no {rede}. Procure por {nome} nos comentários.",
+        "NA_REDE_SEM_POST": "No {rede}, abra este post e procure por {nome}."
+      },
+      "GRUPO": {
+        "NOMES": "{um}, {dois} e mais {count} pessoa | {um}, {dois} e mais {count} pessoas",
+        "DOIS": "{um} e {dois}",
+        "DE_NOVO": "Não chegou na primeira vez. É só mandar de novo.",
+        "LIGAR": "Hoje {quem} só responde no comentário. Ligue o envio e já mande. | Hoje {quem} só responde no comentário. Ligue o envio e já mande para as {count}.",
+        "LIGAR_FILA": "O envio no privado está desligado. Ligue de novo e já mande. | O envio no privado está desligado. Ligue de novo e já mande para as {count}.",
+        "ANTES": "{Quem} responde quem precisa, e você só vê o que sobrar."
+      },
+      "BOTAO": {
+        "RESPONDER": "Responder",
+        "MANDAR": "Mandar no privado",
+        "ABRIR": "Abrir a conversa",
+        "MANDAR_TODOS": "Mandar para {count} | Mandar para as {count}",
+        "DE_NOVO": "Mandar de novo",
+        "LIGAR": "Ligar o envio",
+        "DEIXAR_COM_O_AGENTE": "Deixar com {quem}",
+        "NA_REDE": "Responder no {rede}"
+      },
+      "SO_VE": "Só quem cuida da conta responde daqui. Mande o link desta tela para essa pessoa.",
+      "SO_VE_GRUPO": "Só quem cuida da conta manda daqui. Mande o link desta tela para essa pessoa.",
+      "OUTRAS": "Também esperam você",
+      "OUTRAS_SO_VE": "Também sem resposta",
+      "VER_MAIS": "Ver mais {count}",
+      "VER_MAIS_PESSOAS": "Ver mais {count} pessoa | Ver mais {count} pessoas",
+      "ANTIGOS": "{count} comentário antigo ficou sem resposta. | {count} comentários antigos ficaram sem resposta.",
+      "COMENTARIOS_ANTIGOS": "Comentários antigos",
+      "EM_DIA": {
+        "TITULO": "{Quem} está cuidando dos comentários",
+        "SEM_AGENTE": "Tudo em dia",
+        "TEXTO": "Ninguém precisa de você agora.",
+        "SEGUIDOR": "Quem pediu recebe depois de seguir você."
+      },
+      "COMECO": {
+        "TITULO": "Tudo pronto",
+        "TEXTO": "Assim que alguém comentar, {quem} responde."
+      },
+      "LENDO": "{Quem} está lendo {count} comentário | {Quem} está lendo {count} comentários",
+      "MANDANDO": "{Quem} está mandando para {count} pessoa | {Quem} está mandando para {count} pessoas",
+      "TERMINA": "Termina em até {count} hora. | Termina em cerca de {count} horas.",
+      "PODE_SAIR": "Pode sair desta tela.",
+      "DEVOLVENDO": "O envio foi desligado. {count} pessoa volta para você em alguns minutos. | O envio foi desligado. {count} pessoas voltam para você em alguns minutos.",
+      "PAUSADO": {
+        "TITULO": "Você pausou as respostas",
+        "TITULO_SO_VE": "As respostas estão pausadas",
+        "TEXTO": "{Quem} parou de responder quem comenta aqui.",
+        "COM_FILA": "Falta {count} pessoa receber. Volte a cuidar, e {quem} continua de onde parou. | Faltam {count} pessoas receberem. Volte a cuidar, e {quem} continua de onde parou.",
+        "SEM_ACESSO": "Mande o link desta tela para quem cuida da conta voltar a responder.",
+        "BOTAO": "Voltar a cuidar"
+      },
+      "PAROU": {
+        "TITULO": "{Quem} parou de responder",
+        "TEXTO": "Ligue de novo na página {deQuem}.",
+        "SEM_ACESSO": "Mande o link desta tela para quem cuida da conta ligar {quem} de novo.",
+        "BOTAO": "Abrir a página {deQuem}"
+      },
+      "SEM_QUEM": {
+        "TITULO": "Falta escolher quem responde",
+        "TEXTO": "Sem um agente, ninguém responde quem comenta aqui.",
+        "SEM_ACESSO": "Mande o link desta tela para quem cuida da conta resolver.",
+        "BOTAO": "Escolher o agente"
+      },
+      "FALTA": {
+        "TITULO": "Ninguém está respondendo aqui",
+        "sem_chave": "Falta conectar a IA da conta.",
+        "sem_caixa": "Falta conectar o {rede}.",
+        "outra_conta": "Falta conectar o {rede}.",
+        "agentes_desligados": "Os agentes estão desligados nesta conta.",
+        "BOTAO": "Ver o que falta"
+      },
+      "QUEDA": {
+        "SEM_ACESSO": "Mande o link desta tela para quem cuida da conta entrar de novo.",
+        "FACEBOOK": {
+          "TITULO": "O Facebook desconectou",
+          "TEXTO": "Entre de novo. Leva um minuto, e {quem} volta a responder.",
+          "DE_NOVO": "Você entrou, mas o Facebook ainda não liberou esta Página. Entre outra vez e aceite tudo.",
+          "SEM_PAGINA": "Esta Página não está nesse Facebook. Entre com quem cuida da Página e deixe ela marcada.",
+          "BOTAO": "Entrar no Facebook"
+        },
+        "META_ADS": {
+          "TITULO": "Os Anúncios da Meta desconectaram",
+          "TEXTO": "Conecte de novo na tela que vai abrir e volte aqui.",
+          "BOTAO": "Conectar os Anúncios"
+        }
+      },
+      "NAO_ABRIU": {
+        "TITULO": "Não deu para abrir agora",
+        "FALTA": "Não dá para abrir estes comentários",
+        "INSTAGRAM": "O Instagram não respondeu.",
+        "FACEBOOK": "O Facebook não respondeu.",
+        "CONECTAR": "Conectar"
+      },
+      "RECADO": {
+        "LIGOU": "Pronto. {Quem} já cuida dos comentários novos.",
+        "GUARDOU": "Pronto. Mudança guardada.",
+        "GUARDOU_E_VOLTOU": "Pronto. {Quem} voltou a cuidar dos comentários.",
+        "MANDANDO": "Mandando para {nome}. Chega em 1 minuto.",
+        "RECEBEU": "Pronto. {Nome} recebeu.",
+        "RESOLVIDO": "Tudo certo. {Nome} não precisa mais de resposta.",
+        "RECEBERAM": "Pronto. {count} pessoa recebeu. | Pronto. {count} pessoas receberam.",
+        "CONVITE_CHEGOU": "Pronto. O convite chegou para {count} pessoa. | Pronto. O convite chegou para {count} pessoas.",
+        "ENVIOU": "Enviado. {Nome} já pode ver no post.",
+        "ENVIOU_ANUNCIO": "Enviado. {Nome} já pode ver no anúncio.",
+        "APAGOU": "{Nome} apagou o comentário. Não precisa mais responder.",
+        "MOSTROU": "Pronto. O comentário voltou a aparecer no post.",
+        "MOSTROU_ANUNCIO": "Pronto. O comentário voltou a aparecer no anúncio.",
+        "NAO_MOSTROU": "O comentário continua escondido. Toque em Mostrar no post de novo.",
+        "NAO_SAIU": "Não saiu. Toque em Mandar de novo. Ninguém recebe duas vezes.",
+        "CONEXAO_VOLTOU": "Pronto. O {rede} voltou, e {quem} já está cuidando dos comentários.",
+        "NAO_ENVIOU": "A resposta para {nome} não saiu. O texto ficou guardado: toque em Responder.",
+        "NAO_SEI_SE_ENVIOU": "A resposta para {nome} pode ter saído. Toque em Responder para conferir."
+      },
+      "RESULTADO": "Resultado",
+      "NUMEROS": {
+        "RECEBERAM": "recebeu | receberam",
+        "RESPONDERAM": "respondeu | responderam",
+        "RESPONDIDOS": "comentário respondido | comentários respondidos",
+        "PEDIRAM": "pediu | pediram",
+        "NOVOS": "novo seguidor | novos seguidores"
+      },
+      "AJUSTES_POST": "Ajustes deste post",
+      "AJUSTES_ANUNCIO": "Ajustes deste anúncio"
+    },
+    "RESPONDER": {
+      "TITULO": "Responder",
+      "CAMPO": "Sua resposta",
+      "PLACEHOLDER": "Escreva sua resposta",
+      "EXEMPLO_DIRECT": "Ex.: Oi! Me chama no Direct que eu te mando",
+      "EXEMPLO_MESSENGER": "Ex.: Oi! Me chama no Messenger que eu te mando",
+      "PUBLICO": "Aparece no post, para todo mundo.",
+      "PUBLICO_ANUNCIO": "Aparece no anúncio, para todo mundo.",
+      "VAZIO": "Escreva a sua resposta primeiro.",
+      "ENVIAR": "Enviar",
+      "ENVIANDO": "Enviando…",
+      "DE_NOVO": "Enviar de novo",
+      "CONFERIR": "Conferir",
+      "CONFERINDO": "Conferindo…",
+      "ENTRAR": "Entrar e enviar",
+      "ENTRAR_FORA": "Conectar o {rede}",
+      "MANDAR": "Mandar o material no privado",
+      "AVISO": {
+        "NAO_SAIU": "Não saiu. Toque em Enviar de novo.",
+        "NAO_SEI": "A sua resposta pode ter saído. Toque em Conferir.",
+        "NAO_RESPONDEU": "O {rede} ainda não respondeu. Tente de novo daqui a pouco.",
+        "CAIU": "O {rede} desconectou. Entre de novo, e a sua resposta vai junto.",
+        "CAIU_FORA": "O {rede} desconectou. Conecte de novo na tela que vai abrir e volte aqui. A sua resposta fica guardada.",
+        "SEM_ACESSO": "O {rede} desconectou. Mande o link para quem cuida da conta entrar de novo. A sua resposta fica guardada.",
+        "SEM_PERMISSAO": "Você não tem acesso para responder neste {rede}. Mande o link para quem cuida da conta.",
+        "NAO_ENTROU": "Ainda não entrou. Toque em Entrar e enviar de novo.",
+        "SEM_PAGINA": "Esta Página não está nesse Facebook. Entre com quem cuida da Página e deixe ela marcada."
+      }
+    },
+    "MANDAR": {
+      "TITULO": "Mandar no privado",
+      "RECEBE": "{nome} recebe assim:",
+      "RECEBE_TODOS": "A pessoa recebe assim: | As {count} pessoas recebem assim:",
+      "ESCREVA": "Escreva a mensagem, sem o material. {nome} e quem pedir depois vão receber.",
+      "ESCREVA_TODOS": "Escreva a mensagem, sem o material. A pessoa e quem pedir depois vão receber. | Escreva a mensagem, sem o material. As {count} pessoas e quem pedir depois vão receber.",
+      "ESCREVA_SEGUE": "Escreva a mensagem, sem o material. {nome} e quem pedir depois vão receber quando seguirem você.",
+      "ESCREVA_SEGUE_TODOS": "Escreva a mensagem, sem o material. A pessoa e quem pedir depois vão receber quando seguirem você. | Escreva a mensagem, sem o material. As {count} pessoas e quem pedir depois vão receber quando seguirem você.",
+      "CAMPO": "Mensagem no privado",
+      "EXEMPLO": "Ex.: Oi! Vi o seu comentário. Me conta o que você procura?",
+      "VAZIO": "Escreva a mensagem primeiro.",
+      "TROCA": "{Quem} pode trocar algumas palavras para combinar com o comentário.",
+      "SEGUE": "A pessoa segue você, toca no botão e recebe o material.",
+      "SEGUE_SEM": "A pessoa segue você, toca no botão e recebe a sua mensagem.",
+      "NO_COMENTARIO": "No comentário aparece: “{frase}”",
+      "NO_COMENTARIO_VARIA": "No comentário aparece algo como: “{frase}”",
+      "SEM_VOLTA": "Depois de mandar, não dá para apagar.",
+      "BOTAO": "Mandar",
+      "BOTAO_TODOS": "Mandar | Mandar para as {count}",
+      "DE_NOVO": "Mandar de novo",
+      "ERRO": "Não saiu. Toque em Mandar de novo. Ninguém recebe duas vezes.",
+      "FALTA": {
+        "TITULO": "Falta o material",
+        "TEXTO": "Sem o arquivo ou o link, você escreve o que {nome} vai receber.",
+        "TEXTO_TODOS": "Sem o arquivo ou o link, você escreve o que a pessoa vai receber. | Sem o arquivo ou o link, você escreve o que as {count} pessoas vão receber.",
+        "COLOCAR": "Colocar o material",
+        "SEM_ELE": "Continuar sem ele"
+      }
+    },
+    "AJUSTES_DO_CUIDADO": {
+      "MATERIAL": "Material e primeira mensagem",
+      "QUEM": {
+        "TITULO": "Quem responde",
+        "NINGUEM": "Sem um agente, vai só a sua mensagem",
+        "DOIS": "{nomes}, no comentário e no privado",
+        "COMENTARIO": "{nomes}, no comentário",
+        "PRIVADO": "{nomes}, no privado"
+      },
+      "PAUSAR": {
+        "TITULO": "Pausar as respostas",
+        "POST": "O post continua no ar. Só {quem} para de responder.",
+        "ANUNCIO": "O anúncio continua no ar. Só {quem} para de responder."
+      },
+      "VOLTAR": {
+        "TITULO": "Voltar a cuidar",
+        "TEXTO": "{Quem} volta a responder quem comenta aqui."
+      },
+      "OUTROS": {
+        "TITULO": "Outros comentários",
+        "QUANTOS": "{count} sem resposta há mais de 7 dias",
+        "NENHUM": "Nenhum precisa de você",
+        "ANTIGOS": "Sem resposta há mais de 7 dias",
+        "NAO_PEDIAM": "Não pediam resposta",
+        "ESCONDIDOS": "Escondidos por {quem}",
+        "MOSTRAR": "Mostrar no post",
+        "MOSTRAR_ANUNCIO": "Mostrar no anúncio"
       }
     }
   }

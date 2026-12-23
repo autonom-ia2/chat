@@ -2,6 +2,7 @@
 # seguinte, o que tinha acabado de fazer, o que ela confirmou no cartão e o que falhou.
 #
 # Sai do estado real, e não da conversa: o turno que caiu depois de agir e o que ela desfez pelo painel entram certos.
+# O que ele fez com um acesso que a pessoa perdeu fica fora, como na conversa (`AcessoDoTurno`): a frase traz nome de cliente.
 class Autonomia::Guide::Memorias::Feitos
   # O prazo em que dá para desfazer, o mesmo da `Execucao`.
   JANELA = ::Autonomia::Guide::Execucao::PRAZO
@@ -35,13 +36,19 @@ class Autonomia::Guide::Memorias::Feitos
   # Só o que saiu de uma conversa com ela. A automação que ela ligou também anota `Execucao` no nome dela, a cada rodada, e
   # os lotes de uma tarefa longa também: a tarefa inteira é um item só.
   def passos
-    das_conversas = ::Autonomia::Guide::Turno.de(@account, @user).where(created_at: JANELA.ago..).where.not(execution_id: nil)
-    execucoes = ::Autonomia::Guide::Execucao.de(@account, @user).where(id: das_conversas.select(:execution_id))
+    das_conversas = a_vista(turnos.where.not(execution_id: nil).select(:id, :execution_id, :diagnostico))
+    execucoes = ::Autonomia::Guide::Execucao.de(@account, @user).where(id: das_conversas.map(&:execution_id))
                                             .order(id: :desc).limit(MAX_ITENS)
     execucoes.flat_map do |execucao|
       execucao.passos.last(MAX_ITENS).map { |passo| Feito.new(execucao.created_at, passo['frase'], desfecho(execucao, passo)) }
     end
   end
+
+  def turnos = ::Autonomia::Guide::Turno.de(@account, @user).where(created_at: JANELA.ago..)
+
+  def a_vista(lista) = lista.reject { |turno| acesso.esconde?(turno) }
+
+  def acesso = @acesso ||= ::Autonomia::Guide::AcessoDoTurno.de(@account, @user)
 
   def desfecho(execucao, passo)
     return 'não deu certo' unless passo['ok']
@@ -63,8 +70,7 @@ class Autonomia::Guide::Memorias::Feitos
 
   # As ações sem desfazer, que só rodam quando a pessoa confirma no cartão.
   def confirmados
-    turnos = ::Autonomia::Guide::Turno.de(@account, @user).where(created_at: JANELA.ago..).where.not(acao_estado: nil)
-    turnos.order(created_at: :desc).limit(MAX_ITENS).map do |turno|
+    a_vista(turnos.where.not(acao_estado: nil).order(created_at: :desc)).first(MAX_ITENS).map do |turno|
       feita = turno.acao_estado == ::Autonomia::Guide::Turno::ACAO_FEITA
       Feito.new(turno.updated_at, @linha.frase_da_acao(turno),
                 feita ? 'a pessoa confirmou no cartão, e foi feito' : 'a pessoa confirmou no cartão, e não deu certo')
@@ -77,11 +83,13 @@ class Autonomia::Guide::Memorias::Feitos
   }.freeze
 
   def tarefas
-    ::Autonomia::Guide::Tarefa.de(@account, @user).where(status: TAREFA.keys, updated_at: JANELA.ago..)
-                              .order(updated_at: :desc).limit(MAX_ITENS).map do |tarefa|
+    encerradas = ::Autonomia::Guide::Tarefa.de(@account, @user).where(status: TAREFA.keys, updated_at: JANELA.ago..)
+    encerradas.preload(:turno).order(updated_at: :desc).limit(MAX_ITENS).reject { |tarefa| escondida?(tarefa) }.map do |tarefa|
       Feito.new(tarefa.updated_at, tarefa.descricao, desfecho_da_tarefa(tarefa))
     end
   end
+
+  def escondida?(tarefa) = tarefa.turno.present? && acesso.esconde?(tarefa.turno)
 
   def desfecho_da_tarefa(tarefa)
     andamento = "#{TAREFA[tarefa.status]}: #{tarefa.feitos} de #{tarefa.total} feitos"

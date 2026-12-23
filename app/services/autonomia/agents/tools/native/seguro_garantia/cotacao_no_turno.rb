@@ -23,7 +23,7 @@ module Autonomia::Agents::Tools::Native::SeguroGarantia::CotacaoNoTurno
   # -> o texto do contexto, ou nil sem cotação deste agente na conversa.
   def texto(conversation:, agent:)
     cotacoes = vigentes(conversation, agent)
-    format(TEXTO, resumo: JSON.generate(cotacoes.map { |cotacao| resumo(cotacao, conversation) })) if cotacoes.any?
+    format(TEXTO, resumo: JSON.generate(cotacoes.flat_map { |cotacao| resumos(cotacao, conversation) })) if cotacoes.any?
   rescue *FALHAS => e
     incompleta(e, conversation)
   end
@@ -50,6 +50,14 @@ module Autonomia::Agents::Tools::Native::SeguroGarantia::CotacaoNoTurno
     SeguroGarantia::EntregaDaMinuta.saiu?(cotacao) ? ABERTURA : ABERTURA_SEM_MINUTA
   end
 
+  # Outra garantia com a mesma chave já foi à emissão (#4061, a outra ação do mesmo processo): vão as duas, para o agente não dizer que a de
+  # agora já saiu.
+  def resumos(cotacao, conversation)
+    registro = registro_da(cotacao)
+    outra = registro if registro && emissao_da(cotacao).nil?
+    [resumo(cotacao, conversation), (resumo(outra.cotacao, conversation) if outra&.cotacao)].compact
+  end
+
   def resumo(cotacao, conversation)
     emissao = emissao_da(cotacao)
     # O que vale é o que foi à emissão, e não uma cotação da mesma garantia feita depois.
@@ -59,7 +67,11 @@ module Autonomia::Agents::Tools::Native::SeguroGarantia::CotacaoNoTurno
     fuso = Crm::Timezone::Resolver.new(account: conversation.account).zone_or_default
     SeguroGarantia::ResumoDaGarantia.da_cotacao(cotacao, fuso)
                                     .merge(vencida: cotacao.vencida?, minuta_enviada: SeguroGarantia::EntregaDaMinuta.saiu?(cotacao),
-                                           emissao: situacao(emissao)).compact
+                                           emissao: situacao(emissao), **com_a_equipe(cotacao, emissao)).compact
+  end
+
+  def com_a_equipe(cotacao, emissao)
+    emissao.nil? && SeguroGarantia::UmaPorProcesso.com_a_equipe?(cotacao) ? { emissao_com_a_equipe: true } : {}
   end
 
   # Sem o preço: ele não é firme, e o agente não pode dizê-lo.
@@ -79,8 +91,14 @@ module Autonomia::Agents::Tools::Native::SeguroGarantia::CotacaoNoTurno
       boletos_na_conversa: chegaram - [Emissao::APOLICE], equipe_vai_mandar: (true if saidas.value?(:com_a_equipe)) }.compact
   end
 
-  # Só a desta conversa: a mesma garantia emitida noutra não é contada a quem fala nesta. Em `preparando`, nada foi emitido.
+  # A emissão que é mesmo a desta cotação.
   def emissao_da(cotacao)
+    registro = registro_da(cotacao)
+    registro if registro && SeguroGarantia::UmaPorProcesso.mesma?(cotacao, registro.cotacao)
+  end
+
+  # Só a desta conversa: a mesma garantia emitida noutra não é contada a quem fala nesta. Em `preparando`, nada foi emitido.
+  def registro_da(cotacao)
     Emissao.where(account_id: cotacao.account_id, chave_da_garantia: cotacao.chave_da_garantia, conversation_id: cotacao.conversation_id)
            .where.not(estado: Emissao::PREPARANDO).first
   end

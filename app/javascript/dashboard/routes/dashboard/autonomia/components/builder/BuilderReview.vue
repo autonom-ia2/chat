@@ -1,6 +1,7 @@
 <script setup>
 import { ref, computed, watch } from 'vue';
 import { useI18n } from 'vue-i18n';
+import { criarManterDigitado } from 'dashboard/helper/manterDigitado';
 
 import Avatar from 'dashboard/components-next/avatar/Avatar.vue';
 import NextButton from 'dashboard/components-next/button/Button.vue';
@@ -78,10 +79,15 @@ const starterQuestions = computed(() => props.agent?.starter_questions || []);
 
 // Local editable copy of the greeting (the suggested first message).
 const greeting = ref('');
+const manterDigitado = criarManterDigitado();
 watch(
   () => props.agent,
   agent => {
-    greeting.value = agent?.greeting || '';
+    greeting.value = manterDigitado(
+      { saudacao: agent?.greeting || '' },
+      { saudacao: greeting.value },
+      agent?.id
+    ).saudacao;
   },
   { immediate: true }
 );

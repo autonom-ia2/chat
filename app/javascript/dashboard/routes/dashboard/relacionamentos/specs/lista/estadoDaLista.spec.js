@@ -237,6 +237,16 @@ describe('useLista', () => {
     expect(lista.carregando.value).toBe(false);
   });
 
+  it('"mostrar mais" durante a primeira página não descarta a resposta dela', async () => {
+    const { lista } = montar();
+    await lista.iniciar();
+    const primeira = lista.mudarConsulta({ busca: 'a' });
+    expect(lista.carregando.value).toBe(true);
+    await lista.mostrarMais();
+    await primeira;
+    expect(lista.carregando.value).toBe(false);
+  });
+
   it('busca e filtro refazem as contagens dos grupos; grupo e ordem não', async () => {
     const fonte = demo();
     const contagens = vi.spyOn(fonte, 'contagens');

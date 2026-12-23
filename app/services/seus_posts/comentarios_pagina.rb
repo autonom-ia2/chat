@@ -22,14 +22,16 @@ class SeusPosts::ComentariosPagina
     @can_manage = can_manage
   end
 
-  def payload(post_id, after: nil)
+  # leitura: a de Cuidar dos comentários (Crm::MetaAds::ComentariosIa::LeituraEmPaginas), que lê mais de uma página de uma vez.
+  def payload(post_id, after: nil, leitura: Crm::MetaAds::ComentariosIa::LeituraEmPaginas.da_tela)
     return mais(post_id, after) if after
 
-    result = client.post_comments(post_id)
+    result = client.com_prazo(leitura.prazo).post_comments(post_id, limit: leitura.por_pagina)
     return vazio if permission_error?(result)
 
     comments = graph!(result)['comments'].to_h
-    { status: 'ready', comments: rows(comments['data']), total: comments.dig('summary', 'total_count'), next_cursor: next_cursor(comments) }
+    linhas = rows(leitura.da_pagina(client, post_id, comments))
+    { status: 'ready', comments: linhas, total: comments.dig('summary', 'total_count'), next_cursor: next_cursor(comments) }
   end
 
   def reply!(post_id, comment_id, message, user:)

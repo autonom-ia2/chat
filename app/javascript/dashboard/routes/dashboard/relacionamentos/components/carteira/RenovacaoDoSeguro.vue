@@ -84,7 +84,7 @@ const convidaADizer = computed(
         link
         size="lg"
         icon="i-lucide-external-link"
-        class="whitespace-nowrap"
+        class="relative whitespace-nowrap before:absolute before:content-[''] before:inset-x-0 before:-inset-y-2.5"
         data-carteira="abrir-no-crm"
         :label="tr('ABRIR_NO_CRM')"
         @click="emit('abrirCard', seguro.renovacao.cardId)"

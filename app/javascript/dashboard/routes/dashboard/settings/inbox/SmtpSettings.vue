@@ -9,6 +9,7 @@ import ChoiceSelect from 'dashboard/components-next/choice-select/ChoiceSelect.v
 import SingleSelectDropdown from './components/SingleSelectDropdown.vue';
 import NextButton from 'dashboard/components-next/button/Button.vue';
 import PedirAjudaAEquipe from './canais/conectar/PedirAjudaAEquipe.vue';
+import { criarManterDigitado } from 'dashboard/helper/manterDigitado';
 
 export default {
   components: {
@@ -26,7 +27,7 @@ export default {
     },
   },
   setup() {
-    return { v$: useVuelidate() };
+    return { v$: useVuelidate(), manterDigitado: criarManterDigitado() };
   },
   data() {
     return {
@@ -111,16 +112,19 @@ export default {
         smtp_openssl_verify_mode,
         smtp_authentication,
       } = this.inbox;
-      this.isSMTPEnabled = smtp_enabled;
-      this.address = smtp_address;
-      this.port = smtp_port;
-      this.login = smtp_login;
-      this.password = smtp_password;
-      this.domain = smtp_domain;
-      this.starttls = smtp_enable_starttls_auto;
-      this.ssl = smtp_enable_ssl_tls;
-      this.openSSLVerifyMode = smtp_openssl_verify_mode;
-      this.authMechanism = smtp_authentication;
+      const doServidor = {
+        isSMTPEnabled: smtp_enabled,
+        address: smtp_address,
+        port: smtp_port,
+        login: smtp_login,
+        password: smtp_password,
+        domain: smtp_domain,
+        starttls: smtp_enable_starttls_auto,
+        ssl: smtp_enable_ssl_tls,
+        openSSLVerifyMode: smtp_openssl_verify_mode,
+        authMechanism: smtp_authentication,
+      };
+      Object.assign(this, this.manterDigitado(doServidor, this, this.inbox.id));
     },
     handleEncryptionChange(encryption) {
       if (encryption === 'ssl') {

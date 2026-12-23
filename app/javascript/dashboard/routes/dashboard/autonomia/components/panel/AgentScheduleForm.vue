@@ -1,6 +1,7 @@
 <script setup>
 import { ref, watch } from 'vue';
 import { useI18n } from 'vue-i18n';
+import { criarManterDigitado } from 'dashboard/helper/manterDigitado';
 import NextButton from 'dashboard/components-next/button/Button.vue';
 import RadioCard from 'dashboard/components-next/radioCard/RadioCard.vue';
 
@@ -29,10 +30,18 @@ const handleSubmit = () => {
   emit('submit', selected.value);
 };
 
+const manterDigitado = criarManterDigitado();
 watch(
   () => props.agent,
   agent => {
-    selected.value = agent?.config?.response_window || RESPONSE_WINDOW.ALWAYS;
+    const doServidor = {
+      janela: agent?.config?.response_window || RESPONSE_WINDOW.ALWAYS,
+    };
+    selected.value = manterDigitado(
+      doServidor,
+      { janela: selected.value },
+      agent?.id
+    ).janela;
   },
   { immediate: true }
 );
