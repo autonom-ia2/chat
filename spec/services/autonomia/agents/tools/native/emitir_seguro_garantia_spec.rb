@@ -391,12 +391,12 @@ RSpec.describe Autonomia::Agents::Tools::Native::EmitirSeguroGarantia do
   it 'contragarantia a assinar, pessoa, exigência a conferir ou cotação em análise: é com a equipe, sem chamar a Akad', :aggregate_failures do
     pedidos = stub_akad
     [{ garantia: { contragarantia: true } }, { garantia: { pessoa: true } }, { garantia: { exigencia: true } },
-     { pendente: true }].each_with_index do |caso, indice|
+     { garantia: { sem_a_vara: true } }, { pendente: true }].each_with_index do |caso, indice|
       cotacao_de_garantia(conversa, agente, numero: "n#{indice}", chave_da_garantia: "c#{indice}", **caso)
 
       expect(emitir(numero_da_minuta: "n#{indice}")).to eq(described_class::TEXTO_DA_EQUIPE)
     end
-    expect(notas.size).to eq(4)
+    expect(notas.size).to eq(5)
     expect(pedidos[:login]).not_to have_been_requested
   end
 

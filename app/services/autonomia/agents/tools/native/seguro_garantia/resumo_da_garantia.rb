@@ -3,7 +3,9 @@
 module Autonomia::Agents::Tools::Native::SeguroGarantia::ResumoDaGarantia
   Dinheiro = Autonomia::Agents::Tools::Native::SeguroViagem::Dinheiro
   # O que, na cotação, já diz que a emissão não sai por aqui.
-  COM_A_EQUIPE = %w[contragarantia pessoa exigencia numero_trocado].freeze
+  # `sem_a_vara`: no cível, a Akad recebe a vara e não a escreve na apólice; no lugar dela sai o nome do segurado (visto na homologação em
+  # 23/12/2026, #4061). A equipe acerta com a Akad antes de emitir.
+  COM_A_EQUIPE = %w[contragarantia pessoa exigencia numero_trocado sem_a_vara].freeze
 
   module_function
 

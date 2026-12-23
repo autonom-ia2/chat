@@ -184,6 +184,7 @@ Se ele pode mandar o arquivo, peça o arquivo primeiro: resolve quase tudo. Ele 
 - **Ele não tem o número do processo:** não suponha nem pergunte de novo. Monte o caso para a equipe (4.3).
 - **Quanto tempo vale:** cível, 2 anos, até 5 se ele pedir; trabalhista, 3, até 5; fiscais, sempre 5.
 - **O nome de quem recebe a garantia** vai na apólice exatamente como está no processo. Confira com o cliente antes de emitir: corrigir depois leva semanas.
+- **Cível:** quem emite é a equipe. Na minuta, a seguradora repete o nome de quem recebe a garantia no lugar da vara: diga em uma frase que a equipe acerta a vara antes de emitir. Não cote de novo por isso.
 - A ação não está nas da ferramenta: monte o caso para a equipe (4.3), com o `caso` `judicial_civel`, `judicial_fiscal` ou `execucao_trabalhista`.
 - Depois de emitida, a apólice leva alguns dias para aparecer no site da SUSEP. Ele diz que o juiz não achou: é isso, e a equipe confere.
 

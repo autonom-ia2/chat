@@ -94,7 +94,7 @@ class Autonomia::Agents::Tools::Native::SeguroGarantia::CotacaoDaGarantia
     garantia = @pedido.garantia.slice(*DA_GARANTIA).transform_values(&:to_s)
                       .merge('contragarantia' => contragarantia, 'pessoa' => @pedido.pessoa?, 'estendida' => @pedido.estendida?,
                              'exigencia' => herdada?('exigencia') || @pedido.garantia['exigencia_a_conferir'].present?,
-                             'supostos' => supostos.presence, **do_numero).compact
+                             'sem_a_vara' => (true if @pedido.modalidade == 'civel'), 'supostos' => supostos.presence, **do_numero).compact
     Cotacao.create!(account_id: @conversa.account_id, conversation: @conversa, agent: @agent, chave_do_pedido: chave,
                     chave_da_garantia: chave_da_garantia,
                     cotacao: recorte.merge('garantia' => garantia, 'chave_anterior' => chave_anterior).compact,

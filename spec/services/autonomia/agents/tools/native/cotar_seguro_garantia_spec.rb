@@ -330,8 +330,9 @@ RSpec.describe Autonomia::Agents::Tools::Native::CotarSeguroGarantia do
                                              'Claimant' => '1ª Vara de Execuções Fiscais de São Paulo', 'ActiveDebtCertificate' => nil)
       expect(corpo['RiskAnalysis'].pluck('answer'))
         .to eq(['20000.0', '1', '30', '2026-12-20T03:00:00.000Z', '2028-12-20T03:00:00.000Z', '2026-12-20T03:00:00.000Z'])
-      expect(saida).to include('termina_em' => '20/12/2028')
-      expect(saida).not_to have_key('emissao')
+      # A Akad não escreve a vara na apólice cível: a equipe acerta antes de emitir.
+      expect(saida).to include('termina_em' => '20/12/2028', 'emissao' => 'precisa_da_equipe', 'pdf_vai_junto' => true)
+      expect(notas.sole).to include('1ª Vara de Execuções Fiscais de São Paulo')
     end
 
     it 'execução fiscal: sempre 5 anos, a CDA, o tributo e a vara no processo, e o acréscimo que a decisão manda', :aggregate_failures do

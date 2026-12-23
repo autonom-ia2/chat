@@ -195,6 +195,7 @@ class Autonomia::Agents::Tools::Native::CotarSeguroGarantia < Autonomia::Agents:
       nota('cotacao_em_analise', feita.id, numero: feita.cotacao['numero'])
       return recusar('garantia_em_analise', TEXTO_EM_ANALISE)
     end
+    nota('civel_sem_a_vara', feita.id, numero: feita.cotacao['numero'], vara: garantia['tribunal']) if feita.cotacao.dig('garantia', 'sem_a_vara')
     tem_minuta = Minuta.garantir(cliente, feita)
     JSON.generate(SeguroGarantia::ResumoDaGarantia.da_cotacao(feita, fuso).merge(entrega(feita, tem_minuta), avisos(feita)).compact)
   end
