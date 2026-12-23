@@ -162,7 +162,7 @@ RSpec.describe Autonomia::Agents::Operate::CoberturaLidaJob, :aggregate_failures
     expect { rodar }.not_to have_enqueued_job(described_class)
     expect(notas).to be_empty
     expect(falas).to be_empty
-    expect(notas_da_equipe.sole).to include('ainda não teve resposta')
+    expect(notas_da_equipe.sole).to eq(I18n.t('carteira.agente.cobertura_sem_resposta', locale: account.locale))
   end
 
   it 'a pessoa da equipe que respondeu sem assumir a conversa também cala a volta, até enquanto a IA escreve' do
@@ -182,11 +182,21 @@ RSpec.describe Autonomia::Agents::Operate::CoberturaLidaJob, :aggregate_failures
 
   it 'o turno do cliente que já respondeu com as coberturas não ganha uma segunda resposta' do
     lida!
-    Autonomia::Agents::Tools::EventoDaCobertura.do_pedido(apolice).entregue!(conversa, pergunta.id)
+    Autonomia::Agents::Tools::EventoDaCobertura.do_pedido(apolice).entregue!(conversa, "mensagem:#{pergunta.id}")
     create(:message, account: account, conversation: conversa, inbox: inbox, message_type: :outgoing, sender: vinculo.agent_bot,
                      content_attributes: { 'autonomia_reply_to_message_id' => pergunta.id })
 
     expect { rodar }.not_to have_enqueued_job(described_class)
+    expect(notas).to be_empty
+  end
+
+  it 'a resposta dada no turno da passagem entre agentes também vale' do
+    lida!
+    Autonomia::Agents::Tools::EventoDaCobertura.do_pedido(apolice).entregue!(conversa, 'passagem:7')
+    create(:message, account: account, conversation: conversa, inbox: inbox, message_type: :outgoing, sender: vinculo.agent_bot,
+                     content_attributes: { 'autonomia_passagem_id' => 7 })
+
+    rodar
     expect(notas).to be_empty
   end
 
@@ -201,7 +211,7 @@ RSpec.describe Autonomia::Agents::Operate::CoberturaLidaJob, :aggregate_failures
 
   it 'o turno do cliente que trouxe as coberturas e não falou não vale por resposta, nem com a fala de outro turno depois' do
     lida!
-    Autonomia::Agents::Tools::EventoDaCobertura.do_pedido(apolice).entregue!(conversa, pergunta.id)
+    Autonomia::Agents::Tools::EventoDaCobertura.do_pedido(apolice).entregue!(conversa, "mensagem:#{pergunta.id}")
     create(:message, account: account, conversation: conversa, inbox: inbox, message_type: :outgoing, sender: vinculo.agent_bot,
                      content: 'Vence em março.', content_attributes: { 'autonomia_reply_to_message_id' => pergunta.id + 1 })
 

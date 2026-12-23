@@ -21,7 +21,10 @@ class Autonomia::Agents::Tools::EventoDaCobertura
 
   ENTREGUE = 'autonomia:cobertura_entregue:%<conversa>s:%<marca>s'.freeze
   PROMETIDA = 'autonomia:cobertura_prometida:%<conversa>s:%<apolice>s'.freeze
-  RESPOSTA = 'autonomia_reply_to_message_id'.freeze
+  # O que a volta em espera ainda pode precisar conferir, mesmo com a fila atrasada.
+  GUARDA = 1.day
+  # Por onde se acha a fala de um turno (`Delivery#turno`): a da mensagem do cliente ou a da passagem entre agentes.
+  FALA_DO_TURNO = { 'mensagem' => 'autonomia_reply_to_message_id', 'passagem' => Autonomia::Agents::Operate::ResponderAPassagem::CHAVE }.freeze
 
   attr_reader :pedida_em, :lida
 
@@ -53,16 +56,16 @@ class Autonomia::Agents::Tools::EventoDaCobertura
     'pessoa_respondeu' if Autonomia::Agents::Operate::PessoaDaEquipe.respondeu_depois?(conversa, @mensagem_id)
   end
 
-  # O turno da mensagem `mensagem_id` do cliente teve as coberturas em mãos. Só vale como resposta se ESSE turno falou (`respondida?`).
-  def entregue!(conversa, mensagem_id)
-    return if mensagem_id.blank? || respondida?(conversa)
+  # `turno` (`Delivery#turno`) teve as coberturas em mãos. Só vale como resposta se ESSE turno falou (`respondida?`).
+  def entregue!(conversa, turno)
+    return if respondida?(conversa)
 
-    Redis::Alfred.set(chave_da_entrega(conversa), mensagem_id, ex: 1.hour.to_i)
+    Redis::Alfred.set(chave_da_entrega(conversa), turno, ex: GUARDA.to_i)
   end
 
   # O agente disse ao cliente que volta com esta leitura: a volta de uma leitura anterior da mesma apólice não é mais devida.
   def prometida!(conversa)
-    Redis::Alfred.set(chave_da_promessa(conversa), marca, ex: 1.hour.to_i)
+    Redis::Alfred.set(chave_da_promessa(conversa), marca, ex: GUARDA.to_i)
   end
 
   # O `LIKE` é a peneira; quem decide é o atributo.
@@ -80,11 +83,12 @@ class Autonomia::Agents::Tools::EventoDaCobertura
   private
 
   def respondida?(conversa)
-    mensagem_id = Redis::Alfred.get(chave_da_entrega(conversa))
-    return false if mensagem_id.blank?
+    tipo, id = Redis::Alfred.get(chave_da_entrega(conversa)).to_s.split(':', 2)
+    chave = FALA_DO_TURNO[tipo]
+    return false if chave.nil?
 
-    conversa.messages.outgoing.where(sender_type: 'AgentBot', private: false).where('id > ?', mensagem_id.to_i)
-            .any? { |fala| fala.content_attributes.to_h[RESPOSTA].to_s == mensagem_id && !fala.failed? }
+    conversa.messages.outgoing.where(sender_type: 'AgentBot', private: false, created_at: @pedida_em..)
+            .any? { |fala| fala.content_attributes.to_h[chave].to_s == id && !fala.failed? }
   end
 
   def prometida_de_novo?(conversa)
