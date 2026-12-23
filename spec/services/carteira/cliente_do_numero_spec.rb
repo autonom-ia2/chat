@@ -305,6 +305,20 @@ RSpec.describe Carteira::ClienteDoNumero, :aggregate_failures do
       expect(seguros.call(numeros.last)).to contain_exactly(apolice)
     end
 
+    it 'quem se identifica enquanto a caixa é apagada também pede o CPF, e a junção de fichas guarda os telefones das duas' do
+      create(:carteira_apolice, account: account, contact: pessoa)
+      do_site = create(:inbox, account: account)
+      create(:contact_inbox, contact: pessoa, inbox: do_site)
+      do_site.destroy!
+      expect(da_pessoa.seguros).to be_nil
+
+      fica = create(:contact, account: account, phone_number: nil,
+                              additional_attributes: { Carteira::TelefoneDeclarado::CHAVE => { '+5511900000077' => true } })
+      ContactMergeAction.new(account: account, base_contact: fica, mergee_contact: pessoa.reload).perform
+      expect(fica.reload.phone_number).to eq('+5511987654321')
+      expect(described_class.new(account, ContactInbox.find_by!(source_id: '551187654321')).seguros).to be_nil
+    end
+
     it 'apagada a caixa do WhatsApp, nada muda, e a ficha que não tinha telefone não fica marcada' do
       apolice = create(:carteira_apolice, account: account, contact: pessoa)
       outra_caixa = create(:channel_whatsapp, account: account, provider: 'whatsapp_cloud', sync_templates: false,
