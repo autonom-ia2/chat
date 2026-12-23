@@ -280,17 +280,81 @@ RSpec.describe Carteira::ClienteDoNumero, :aggregate_failures do
 
     it 'a ficha que também tem um canal em que a pessoa diz quem é pede o CPF, e o WhatsApp por QR Code não é um deles' do
       apolice = create(:carteira_apolice, account: account, contact: pessoa)
-      do_site = create(:contact_inbox, contact: pessoa, inbox: create(:inbox, account: account))
-      expect(da_pessoa.seguros).to be_nil
-
-      do_site.destroy!
       api = create(:channel_api, account: account)
       create(:contact_inbox, contact: pessoa, inbox: api.inbox)
-      de_novo = -> { described_class.new(account, ContactInbox.find_by!(source_id: '551187654321')).seguros }
-      expect(de_novo.call).to be_nil
+      expect(da_pessoa.seguros).to be_nil
 
       api.update_columns(additional_attributes: { 'provider' => 'waha' }) # rubocop:disable Rails/SkipsModelValidations
-      expect(de_novo.call).to contain_exactly(apolice)
+      expect(described_class.new(account, ContactInbox.find_by!(source_id: '551187654321')).seguros).to contain_exactly(apolice)
+    end
+
+    it 'apagada a caixa do site, a ficha continua pedindo o CPF, até o telefone dela ser trocado' do
+      apolice = create(:carteira_apolice, account: account, contact: pessoa)
+      pessoa.update!(additional_attributes: { 'city' => 'Cidade Exemplo' })
+      do_site = create(:inbox, account: account)
+      create(:contact_inbox, contact: pessoa, inbox: do_site)
+      numeros = %w[551187654321 5511900000077].map { |numero| create(:contact_inbox, contact: pessoa, inbox: oficial, source_id: numero) }
+      seguros = ->(vinculo) { described_class.new(account, ContactInbox.find(vinculo.id)).seguros }
+
+      DeleteObjectJob.perform_now(do_site)
+      expect(pessoa.reload.additional_attributes).to include('city' => 'Cidade Exemplo')
+      expect(pessoa.inboxes).to all(have_attributes(id: oficial.id))
+      expect(seguros.call(numeros.first)).to be_nil
+
+      pessoa.update!(phone_number: '+5511900000077')
+      expect(seguros.call(numeros.last)).to contain_exactly(apolice)
+    end
+
+    it 'quem se identifica enquanto a caixa é apagada também pede o CPF, e a junção de fichas guarda os telefones das duas' do
+      create(:carteira_apolice, account: account, contact: pessoa)
+      do_site = create(:inbox, account: account)
+      create(:contact_inbox, contact: pessoa, inbox: do_site)
+      do_site.destroy!
+      expect(da_pessoa.seguros).to be_nil
+
+      fica = create(:contact, account: account, phone_number: nil,
+                              additional_attributes: { Carteira::TelefoneDeclarado::CHAVE => { '+5511900000077' => true } })
+      ContactMergeAction.new(account: account, base_contact: fica, mergee_contact: pessoa.reload).perform
+      expect(fica.reload.phone_number).to eq('+5511987654321')
+      expect(described_class.new(account, ContactInbox.find_by!(source_id: '551187654321')).seguros).to be_nil
+    end
+
+    it 'quem carregou a ficha antes de a caixa sair e grava depois não apaga a marca' do
+      create(:carteira_apolice, account: account, contact: pessoa)
+      create(:contact_inbox, contact: pessoa, inbox: create(:inbox, account: account)).destroy!
+
+      pessoa.update!(additional_attributes: { 'social_profiles' => { 'whatsapp' => 'exemplo' } })
+
+      expect(pessoa.reload.additional_attributes).to include('social_profiles' => { 'whatsapp' => 'exemplo' },
+                                                             Carteira::TelefoneDeclarado::CHAVE => { '+5511987654321' => true })
+      expect(da_pessoa.seguros).to be_nil
+    end
+
+    it 'o que vier no lugar da marca não fica na ficha nem atrapalha a marca' do
+      create(:carteira_apolice, account: account, contact: pessoa)
+      do_site = create(:contact_inbox, contact: pessoa, inbox: create(:inbox, account: account))
+      ['texto', ['texto'], nil].each do |valor|
+        pessoa.update!(additional_attributes: { 'city' => 'Exemplo', Carteira::TelefoneDeclarado::CHAVE => valor })
+        expect(pessoa.reload.additional_attributes).to eq('city' => 'Exemplo')
+      end
+
+      pessoa.update_columns(additional_attributes: { Carteira::TelefoneDeclarado::CHAVE => 'texto' }) # rubocop:disable Rails/SkipsModelValidations
+      do_site.destroy!
+
+      expect(pessoa.reload.additional_attributes).to eq(Carteira::TelefoneDeclarado::CHAVE => { '+5511987654321' => true })
+      expect(da_pessoa.seguros).to be_nil
+    end
+
+    it 'apagada a caixa do WhatsApp, nada muda, e a ficha que não tinha telefone não fica marcada' do
+      apolice = create(:carteira_apolice, account: account, contact: pessoa)
+      outra_caixa = create(:channel_whatsapp, account: account, provider: 'whatsapp_cloud', sync_templates: false,
+                                              validate_provider_config: false).inbox
+      create(:contact_inbox, contact: pessoa, inbox: outra_caixa, source_id: '551187654321').destroy!
+      expect(da_pessoa.seguros).to contain_exactly(apolice)
+
+      sem_telefone = create(:contact, account: account, phone_number: nil)
+      create(:contact_inbox, contact: sem_telefone, inbox: create(:inbox, account: account)).destroy!
+      expect(sem_telefone.reload.additional_attributes).not_to have_key(Carteira::TelefoneDeclarado::CHAVE)
     end
 
     it 'trabalhar na empresa não mostra o seguro dela' do
