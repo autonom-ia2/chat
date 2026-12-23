@@ -78,7 +78,7 @@ class Autonomia::Agents::Operate::CoberturaLidaJob < ApplicationJob
 
   # A conversa pode ter passado para outro agente durante a leitura. Quem está com ela responde, se também consulta os seguros.
   def consulta_os_seguros?(vinculo)
-    vinculo.agent.ferramentas_nativas.include?(Autonomia::Agents::Tools::Native::SegurosDoCliente::SLUG)
+    Array(vinculo.agent.ferramentas_nativas).include?(Autonomia::Agents::Tools::Native::SegurosDoCliente::SLUG)
   end
 
   # O outro agente (o da cotação, por exemplo) está no meio do atendimento dele: a conversa não sai da mão dele.
