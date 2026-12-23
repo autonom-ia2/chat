@@ -142,6 +142,17 @@ RSpec.describe Autonomia::Agents::Operate::Responder do
       expect(contexto).to include(regras::MAIS_DE_UM)
     end
 
+    it 'só o story em vídeo é marcado como capa', :aggregate_failures do
+      abre(corpo: 'video', tipo: 'video/mp4')
+      abre('https://www.example.com/capa')
+      a_meta_diz({ media_type: 'VIDEO', thumbnail_url: 'https://www.example.com/capa' })
+      responde_ao_story
+
+      responder(responde_ao_story('E esse?', url: outro, id: 'story-2'))
+
+      expect(stories.pluck('imagem')).to eq(['imagem 1 deste turno, só a capa do vídeo', 'imagem 2 deste turno'])
+    end
+
     it 'o que não abre não tira a vaga do próximo', :aggregate_failures do
       stub_const('Autonomia::Agents::Config::MAX_IMAGES_PER_MESSAGE', 1)
       stub_request(:get, link).to_return(status: 404)
@@ -255,6 +266,7 @@ RSpec.describe Autonomia::Agents::Operate::Responder do
       expect(imagens).to be_empty
       expect(contexto).to include(regras::NAO_ABRIU)
       expect(Rails.logger).to have_received(:warn).with(/nao_abriu .*motivo=ArgumentError\z/)
+      expect(Rails.logger).not_to have_received(:warn).with(include('www.example.com'))
     end
 
     it 'agente que não lê fotos: o link nem é aberto', :aggregate_failures do
