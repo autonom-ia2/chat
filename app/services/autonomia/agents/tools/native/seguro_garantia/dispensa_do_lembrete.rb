@@ -32,7 +32,7 @@ module Autonomia::Agents::Tools::Native::SeguroGarantia::DispensaDoLembrete
 
   def cotada_de_novo?(emissao)
     depois = Autonomia::Agents::CotacaoDeGarantia.where(account_id: emissao.account_id).where('created_at > ?', emissao.tentada_em)
-    return do_processo?(depois, emissao) if UmaPorProcesso.judicial?(emissao.cotacao)
+    return do_processo?(depois, emissao) if UmaPorProcesso.emissao_judicial?(emissao)
 
     depois.exists?(["chave_da_garantia = :chave OR cotacao ->> 'chave_anterior' = :chave", { chave: emissao.chave_da_garantia }])
   end

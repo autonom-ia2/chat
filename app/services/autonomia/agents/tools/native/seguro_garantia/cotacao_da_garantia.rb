@@ -101,9 +101,10 @@ class Autonomia::Agents::Tools::Native::SeguroGarantia::CotacaoDaGarantia
                     expira_em: vencimento(recorte['vale_ate']), dados_pessoais: { 'para_emitir' => para_emitir, 'quem_pede' => quem_pede })
   end
 
-  # O que liga esta garantia à mesma com outro número.
+  # O que liga esta garantia à mesma com outro número. A CDA dita antes não some na cotação refeita sem ela.
   def do_numero
-    { 'numero_trocado' => (true if numero_anterior), 'numero_anterior' => numero_anterior, 'dividas' => @pedido.dividas.presence }
+    dividas = @pedido.dividas | de_antes.flat_map { |cotacao| cotacao.cotacao.dig('garantia', 'dividas').to_a }
+    { 'numero_trocado' => (true if numero_anterior), 'numero_anterior' => numero_anterior, 'dividas' => dividas.presence }
   end
 
   # As cotações de antes desta garantia nesta conversa, com o número de agora ou o de antes. O que elas marcaram não some na cotação

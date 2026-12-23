@@ -469,6 +469,24 @@ RSpec.describe Autonomia::Agents::Tools::Native::CotarSeguroGarantia do
         .not_to have_key('emissao')
     end
 
+    it 'uma das CDAs da primeira basta, e ela não some na cotação refeita sem o número da dívida', :aggregate_failures do
+      stub_akad
+      antecipatoria = { numero_do_documento: '10880.123456/2026-11', auto_de_infracao: nil }
+      cotar(judicial('fiscal_antecipatoria', **antecipatoria, cda: '80.2.26.000999-10, 80.2.26.000123-45'))
+      cotar(judicial('fiscal_antecipatoria', **antecipatoria, cda: nil), entrega: novo_turno)
+      expect(cotacoes.order(:id).last.cotacao.dig('garantia', 'dividas').size).to eq(2)
+
+      expect(cotar(judicial('execucao_fiscal'), entrega: novo_turno)).to include('emissao' => 'precisa_da_equipe')
+    end
+
+    it 'a dívida já emitida conta mesmo com a conversa da emissão apagada' do
+      stub_akad
+      Autonomia::Agents::EmissaoDeGarantia.create!(account: account, chave_da_garantia: 'g-antiga', estado: 'emitida', tentativa: 't', parcelas: 1,
+                                                   tentada_em: 1.day.ago, proposta: { 'dividas' => ['cda:12345678:8022600012345'] })
+
+      expect(cotar(judicial('execucao_fiscal'))).to include('emissao' => 'precisa_da_equipe')
+    end
+
     it 'o acréscimo conta no que a empresa tem liberado: 20 mil com 30% não cabem em 25 mil', :aggregate_failures do
       stub_akad(ordem: ordem, empresas: empresa(grupo: { balance: 25_000.0 }))
 

@@ -163,6 +163,12 @@ RSpec.describe Autonomia::Agents::Tools::Native::SeguroGarantia::Emissao do
     end
   end
 
+  it 'guarda as dívidas na emissão, que fica quando a cotação é apagada (#4061)' do
+    emitir(criar(cotacao: cotacao.cotacao.merge('garantia' => { 'modalidade' => 'execucao_fiscal', 'dividas' => ['cda:1:2'] })))
+
+    expect(emissoes.sole.proposta).to eq('numero' => 'P-1', 'identificador' => 'abc', 'operacao' => 'OP', 'dividas' => ['cda:1:2'])
+  end
+
   # #4061: duas garantias do mesmo processo não convivem, nem com outro nome.
   it 'num processo judicial, a outra garantia espera a equipe mesmo com a primeira já emitida', :aggregate_failures do
     registro('emitida', chave: 'p')

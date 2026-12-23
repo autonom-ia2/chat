@@ -39,10 +39,12 @@ module Autonomia::Agents::Tools::Native::SeguroGarantia::GarantiaDoProcesso
     judicial? && BigDecimal(@params['acrescimo'].to_s, exception: false).to_f > ACRESCIMO_MAXIMO
   end
 
-  # A CDA e o auto de infração do débito, para achar a garantia dele com outro número de processo (`UmaPorProcesso.mesma_divida?`).
+  # Cada CDA e cada auto de infração do débito, para achar a garantia dele com outro número de processo (`UmaPorProcesso.mesma_divida?`).
+  # Várias vêm separadas por vírgula.
   def dividas
-    { 'cda' => garantia['cda'], 'auto' => garantia['auto_de_infracao'] }.compact.map do |tipo, numero|
-      [tipo, garantia['cnpj_da_empresa'].first(RAIZ_DO_CNPJ), numero_comparavel(numero)].join(':')
+    { 'cda' => garantia['cda'], 'auto' => garantia['auto_de_infracao'] }.flat_map do |tipo, numeros|
+      numeros.to_s.tr(';', ',').split(',').map { |numero| numero_comparavel(numero) }.compact_blank
+             .map { |numero| [tipo, garantia['cnpj_da_empresa'].first(RAIZ_DO_CNPJ), numero].join(':') }
     end
   end
 

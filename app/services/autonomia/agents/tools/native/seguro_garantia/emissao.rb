@@ -85,12 +85,17 @@ class Autonomia::Agents::Tools::Native::SeguroGarantia::Emissao
       travar_o_documento
       da_garantia.create!(estado: Registro::PREPARANDO, tentativa: @tentativa, tentada_em: Time.current, parcelas: parcelas,
                           conversation_id: @cotacao.conversation_id, cotacao_id: @cotacao.id,
-                          proposta: @cotacao.cotacao.slice(*DA_PROPOSTA), aceite: @aceite,
+                          proposta: da_proposta, aceite: @aceite,
                           vence_em: @cotacao.cotacao.dig('garantia', 'fim').presence)
       irma_em_duvida
     end
   rescue ActiveRecord::RecordNotUnique
     ja_existente || resultado(:em_andamento)
+  end
+
+  # As dívidas ficam também na linha: a cotação some com a conversa, e a mesma dívida não pode ganhar outra apólice (`UmaPorProcesso`).
+  def da_proposta
+    @cotacao.cotacao.slice(*DA_PROPOSTA).merge(@cotacao.cotacao['garantia'].to_h.slice('dividas'))
   end
 
   # Sai sozinha no fim da transação, como em `ToolRun.travar!`.

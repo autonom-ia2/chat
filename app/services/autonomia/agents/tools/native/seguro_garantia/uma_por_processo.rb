@@ -13,6 +13,11 @@ module Autonomia::Agents::Tools::Native::SeguroGarantia::UmaPorProcesso
     JUDICIAIS.include?(cotacao&.cotacao&.dig('garantia', 'modalidade'))
   end
 
+  # A emissão é de uma garantia judicial? Pelo código da Akad quando a cotação já não existe.
+  def emissao_judicial?(emissao)
+    judicial?(emissao.cotacao) || Autonomia::Seguradoras::Akad::PedidoDeCotacao::JUDICIAIS.value?(emissao.proposta['operacao'])
+  end
+
   # A cotação é da garantia que foi à emissão com a cotação `origem`? Sem a origem (apagada), a judicial não tem como saber.
   def mesma?(cotacao, origem)
     origem ? SeguroGarantia::OutraGarantia.mesma?(cotacao, origem) : !judicial?(cotacao)
@@ -30,14 +35,20 @@ module Autonomia::Agents::Tools::Native::SeguroGarantia::UmaPorProcesso
     do_alcance(da_conversa, cotacao.chave_da_garantia, judicial: judicial?(cotacao)).any? { |emissao| !mesma?(cotacao, emissao.cotacao) }
   end
 
-  # A mesma CDA ou o mesmo auto de infração já foi cotado na conta com outro número de processo: o administrativo e o judicial são números
+  # A mesma CDA ou o mesmo auto de infração já foi cotado ou emitido na conta com outro número de processo: o administrativo e o judicial são números
   # diferentes do mesmo débito, e o modelo pode não ligar um ao outro.
   def mesma_divida?(cotacao)
     documento = SeguroGarantia::ChavesDaGarantia.do_documento(cotacao.chave_da_garantia)
     cotacao.cotacao.dig('garantia', 'dividas').to_a.any? do |divida|
-      Cotacao.where(account_id: cotacao.account_id).where("cotacao -> 'garantia' -> 'dividas' @> ?", [divida].to_json)
-             .pluck(:chave_da_garantia).any? { |chave| SeguroGarantia::ChavesDaGarantia.do_documento(chave) != documento }
+      chaves_da_divida(cotacao.account_id, divida).any? { |chave| SeguroGarantia::ChavesDaGarantia.do_documento(chave) != documento }
     end
+  end
+
+  # Na emissão também: ela fica quando a conversa e a cotação são apagadas.
+  def chaves_da_divida(account_id, divida)
+    procurada = [divida].to_json
+    Cotacao.where(account_id: account_id).where("cotacao -> 'garantia' -> 'dividas' @> ?", procurada).pluck(:chave_da_garantia) +
+      Emissao.where(account_id: account_id).where("proposta -> 'dividas' @> ?", procurada).pluck(:chave_da_garantia)
   end
 
   # Os registros desta garantia: nas judiciais, todos os do processo, com qualquer nome.

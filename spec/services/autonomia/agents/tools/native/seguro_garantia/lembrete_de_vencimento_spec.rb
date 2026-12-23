@@ -334,6 +334,10 @@ RSpec.describe Autonomia::Agents::Tools::Native::SeguroGarantia::LembreteDeVenci
 
       cotacao_de_garantia(conversa, agente, chave_da_garantia: 'g-1', garantia: { **processo, acao: 'cobranca' })
       expect(motivo.call).to eq('cotada_de_novo')
+
+      # Sem a cotação de origem não há como saber: o lembrete sai.
+      registro.update!(cotacao: nil, proposta: registro.proposta.merge('operacao' => 'PROTECTOR_CIVEL'))
+      expect(motivo.call).to be_nil
     end
 
     it 'a apólice cancelada na Akad' do
