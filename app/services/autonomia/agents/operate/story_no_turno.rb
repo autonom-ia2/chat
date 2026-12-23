@@ -23,8 +23,9 @@ class Autonomia::Agents::Operate::StoryNoTurno
   PRAZO_DA_META_S = 5
   CAPA = 'media_type,media_url,thumbnail_url'.freeze
 
-  # resposta: é a resposta a um story da empresa? foto: a imagem para o modelo, ou nil quando não abriu. capa: o que se pediu à Meta foi só a capa.
-  Visto = Struct.new(:resposta, :foto, :capa, keyword_init: true) do
+  # resposta: é a resposta a um story da empresa? foto: a imagem para o modelo, ou nil quando não abriu. capa: o que se pediu à
+  # Meta foi só a capa. mensagens: de quais mensagens com texto deste turno ele é o assunto (1 é a primeira).
+  Visto = Struct.new(:resposta, :foto, :capa, :mensagens, keyword_init: true) do
     def so_a_capa?
       foto.present? && capa
     end
@@ -43,6 +44,7 @@ class Autonomia::Agents::Operate::StoryNoTurno
     @conversation = delivery.conversation
     @agent = delivery.agent_inbox.agent
     @turno = turno.map(&:id)
+    @escritas = turno.select { |message| message.content.present? }.map(&:id)
     @recentes = recentes.select { |message| message.incoming? && message.created_at > VALE_POR.ago }.map(&:id)
     @fotos = fotos
   end
@@ -75,8 +77,18 @@ class Autonomia::Agents::Operate::StoryNoTurno
 
   # Os stories do turno, cada um uma vez: duas perguntas sobre o mesmo story não ocupam duas vagas.
   def deste_turno
-    @deste_turno ||= anexos.select { |anexo| anexo.file_type == TIPO && @turno.include?(anexo.message_id) }
-                           .reverse.uniq { |anexo| story_id(anexo) || anexo.external_url }.reverse
+    @deste_turno ||= por_story.map { |_, repetidos| repetidos.last }
+  end
+
+  # Os anexos do turno, juntos por story, na ordem em que cada story apareceu.
+  def por_story
+    @por_story ||= anexos.select { |anexo| anexo.file_type == TIPO && @turno.include?(anexo.message_id) }
+                         .group_by { |anexo| story_id(anexo) || anexo.external_url }
+  end
+
+  def mensagens(anexo)
+    por_story.values.find { |repetidos| repetidos.include?(anexo) }.to_a
+             .filter_map { |repetido| @escritas.index(repetido.message_id)&.next }.uniq
   end
 
   def anexos
@@ -93,16 +105,23 @@ class Autonomia::Agents::Operate::StoryNoTurno
     anexo.message.content_attributes['story_id'].presence if resposta_a_story?(anexo)
   end
 
+  # A vaga é da imagem, não do story: o que não abriu não tira o lugar do próximo.
   def ver(anexos, prazo)
     ate_em = prazo.seconds.from_now
-    anexos.each_with_index.map { |anexo, indice| indice < vagas ? abrir(anexo, ate_em) : nao_abriu(anexo) }
+    livres = vagas
+    anexos.map do |anexo|
+      visto = livres.positive? ? abrir(anexo, ate_em) : nao_abriu(anexo)
+      livres -= 1 if visto.foto
+      visto.tap { visto.mensagens = mensagens(anexo) }
+    end
   end
 
-  # Um story que falha de um jeito inesperado conta como não aberto: o agente precisa saber que não o viu.
+  # Um story que falha de um jeito inesperado conta como não aberto: o agente precisa saber que não o viu. O log leva só a classe:
+  # a mensagem do erro pode trazer o link, que dá acesso à mídia.
   def abrir(anexo, ate_em)
     pelo_link(anexo, ate_em) || pela_meta(anexo, ate_em) || nao_abriu(anexo)
   rescue StandardError => e
-    ChatwootExceptionTracker.new(e, account: @conversation.account).capture_exception
+    Rails.logger.warn("[autonomia][story] nao_abriu account=#{anexo.account_id} attachment=#{anexo.id} motivo=#{e.class}")
     nao_abriu(anexo)
   end
 

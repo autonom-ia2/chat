@@ -107,6 +107,42 @@ RSpec.describe Autonomia::Agents::Operate::Responder do
     expect(a_request(:get, link)).to have_been_made.once
   end
 
+  describe 'mais de um story no turno' do
+    let(:outro) { 'https://www.example.com/outro-story' }
+    let(:outra_foto) { 'GIF89a' }
+
+    before { abre(outro, corpo: outra_foto, tipo: 'image/gif') }
+
+    def stories
+      texto = pedidos.last[:input].flat_map { |item| item[:content] }.pluck(:text).compact.find { |t| t.include?(regras::ABERTURA) }
+      JSON.parse(texto.split(regras::ABERTURA).last.lines.first)['stories']
+    end
+
+    it 'a regra diz de quais mensagens cada story é o assunto, na volta ao primeiro também', :aggregate_failures do
+      abre
+      responde_ao_story('Quanto custa?')
+      responde_ao_story('Tem no M?', url: outro, id: 'story-2')
+
+      responder(responde_ao_story('E no azul?'))
+
+      expect(imagens.pluck(:image_url)).to match([imagem[:image_url], start_with('data:image/gif')])
+      expect(stories.pluck('imagem', 'mensagens')).to eq([['imagem 1 deste turno', [1, 3]], ['imagem 2 deste turno', [2]]])
+      expect(contexto).to include(regras::MAIS_DE_UM)
+    end
+
+    it 'o que não abre não tira a vaga do próximo', :aggregate_failures do
+      stub_const('Autonomia::Agents::Config::MAX_IMAGES_PER_MESSAGE', 1)
+      stub_request(:get, link).to_return(status: 404)
+      a_meta_diz({ error: { code: 100 } }, status: 400)
+      responde_ao_story
+
+      responder(responde_ao_story('E esse?', url: outro, id: 'story-2'))
+
+      expect(imagens.pluck(:image_url)).to match([start_with('data:image/gif')])
+      expect(stories.pluck('imagem')).to eq(['não abriu', 'imagem 1 deste turno'])
+    end
+  end
+
   it 'story compartilhado leva a regra própria: o produto pode não ser da empresa', :aggregate_failures do
     abre
 
@@ -199,12 +235,14 @@ RSpec.describe Autonomia::Agents::Operate::Responder do
       expect(contexto).to include(regras::NAO_ABRIU)
     end
 
-    it 'erro inesperado não cala o agente', :aggregate_failures do
-      allow(SafeFetch).to receive(:fetch).and_raise(ArgumentError)
+    it 'erro inesperado não cala o agente, e o log não leva o link', :aggregate_failures do
+      allow(SafeFetch).to receive(:fetch).and_raise(ArgumentError, link)
+      allow(Rails.logger).to receive(:warn).and_call_original
 
       expect(responder(responde_ao_story).status).to eq(:replied)
       expect(imagens).to be_empty
       expect(contexto).to include(regras::NAO_ABRIU)
+      expect(Rails.logger).to have_received(:warn).with(/nao_abriu .*motivo=ArgumentError\z/)
     end
 
     it 'agente que não lê fotos: o link nem é aberto', :aggregate_failures do
@@ -322,6 +360,7 @@ RSpec.describe Autonomia::Agents::Operate::Responder do
     end
 
     it 'o pedido ao modelo é idêntico ao de antes, e o link não é aberto', :aggregate_failures do
+      expect(Autonomia::Agents::Operate::StoryNoTurno).not_to receive(:new)
       mensagem = responde_ao_story
       responder(mensagem)
       conversation.messages.outgoing.destroy_all
@@ -331,6 +370,7 @@ RSpec.describe Autonomia::Agents::Operate::Responder do
 
       expect(pedidos.size).to eq(2)
       expect(pedidos.first).to eq(pedidos.last)
+      expect(pedidos.last[:schema]).to eq(Autonomia::Agents::PromptBuilder::ANSWER_SCHEMA)
       expect(imagens).to be_empty
       expect(contexto).not_to include('Story do Instagram')
       expect(a_request(:get, link)).not_to have_been_made
