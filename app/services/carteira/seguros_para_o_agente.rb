@@ -22,8 +22,7 @@ class Carteira::SegurosParaOAgente
   ESPACO = 4_900
   PARA_VER = 'consulte de novo com este `seguro`'.freeze
   SEM_COBERTURAS = 'não lidas: passe a pergunta para a equipe'.freeze
-  LENDO = 'a apólice está sendo lida agora: diga só que você está olhando a apólice e já responde por aqui, sem passar para a ' \
-          'equipe. A resposta sai sozinha, numa mensagem sua, daqui a pouco'.freeze
+  LENDO = 'a caminho: você responde daqui a pouco, numa outra mensagem'.freeze
   HA_MAIS_COBERTURAS = 'esta lista pode estar incompleta: o que não está aqui, diga que não conseguiu confirmar e passe para a equipe'.freeze
   E_A_DELE = 'é a que o cliente mandou; se ele não falou de outro bem, é deste seguro que ele fala'.freeze
   A_CONFERIR = 'a conferir com a equipe'.freeze

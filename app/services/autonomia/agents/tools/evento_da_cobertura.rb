@@ -13,7 +13,7 @@ class Autonomia::Agents::Tools::EventoDaCobertura
   LIDA = 'A apólice%<bem>s foi lida. Consulte os seguros do cliente de novo e responda agora, numa mensagem curta, a pergunta que ' \
          'ficou aberta, sem cumprimentar de novo e sem falar de sistema.'.freeze
   NAO_LIDA = 'Não deu para ler a apólice%<bem>s. Diga numa frase que você não conseguiu confirmar isso na apólice e que a equipe vai ' \
-             'responder por aqui, e passe a conversa para a equipe com a pergunta dele. Não consulte de novo e não deduza a cobertura.'.freeze
+             'responder por aqui, e passe a conversa para a equipe com a pergunta dele. Não deduza a cobertura.'.freeze
 
   attr_reader :pedida_em
 

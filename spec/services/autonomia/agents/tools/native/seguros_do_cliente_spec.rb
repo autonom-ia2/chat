@@ -148,7 +148,7 @@ RSpec.describe Autonomia::Agents::Tools::Native::SegurosDoCliente, :aggregate_fa
       guardar_pdf_na(apolice)
       volta = Autonomia::Agents::Operate::CoberturaLidaJob
 
-      expect { expect(consultar(cpf: cpf, placa: 'ABC1D23').dig('seguros', 0, 'coberturas')).to eq(Carteira::SegurosParaOAgente::LENDO) }
+      expect { expect(consultar(cpf: cpf, placa: 'ABC1D23')['situacao']).to eq('lendo') }
         .to have_enqueued_job(volta).with(conversa.id, agent.id, apolice.id, kind_of(Integer))
 
       entrega = Autonomia::Agents::Tools::Delivery.new(conversation: conversa, agent_inbox: nil, evento: 'cobertura_lida', marca_do_evento: 'x')
@@ -208,7 +208,7 @@ RSpec.describe Autonomia::Agents::Tools::Native::SegurosDoCliente, :aggregate_fa
     end
 
     it 'toda orientação em que o cliente fica sem os seguros começa pela emergência' do
-      expect(described_class::ORIENTACOES.except(:teste, :outro_canal, :seguros).values).to all(start_with(described_class::EMERGENCIA))
+      expect(described_class::ORIENTACOES.except(:teste, :outro_canal, :lendo, :seguros).values).to all(start_with(described_class::EMERGENCIA))
     end
 
     it 'no Testar e fora do WhatsApp oficial não consulta nada' do

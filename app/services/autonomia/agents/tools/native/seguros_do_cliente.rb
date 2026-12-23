@@ -57,6 +57,11 @@ class Autonomia::Agents::Tools::Native::SegurosDoCliente < Autonomia::Agents::To
                        'para ela, com o que o cliente quer saber.',
     sem_seguro: "#{EMERGENCIA}sabemos quem é o cliente, e a corretora não tem seguro atual guardado para ele aqui. Diga que a " \
                 'equipe vai conferir e passe para ela, com o que ele quer saber.',
+    lendo: 'Deu certo, e a resposta já está a caminho: a apólice está sendo lida, e em um ou dois minutos você volta a falar com ele, ' \
+           'sozinho, com a cobertura e a franquia. Por isso, agora, não consulte de novo e não chame a equipe. Diga só, numa frase, ' \
+           'que está olhando a apólice dele e já responde por aqui. Não diga que não achou nem que não conseguiu confirmar. Se ele ' \
+           'perguntou outra coisa que está aqui (até quando vale, preço, seguradora), responda. Se ele precisa de socorro agora, ' \
+           'passe o telefone de `assistencia` ou, sem ele, o do site oficial da seguradora.',
     seguros: 'Estes são os seguros do cliente. Responda só o que ele perguntou, com estes dados e em palavras simples, dizendo de ' \
              'qual carro ou bem é o seguro. Se ele falou de um carro ou bem que não está aqui, diga qual você achou e pergunte, ' \
              'uma vez só, se é desse que ele fala: se for, responda; se ele disser que é outro, não peça mais dados e passe para ' \
@@ -91,7 +96,9 @@ class Autonomia::Agents::Tools::Native::SegurosDoCliente < Autonomia::Agents::To
         'que dependa dele (vencimento, renovação, o que está coberto, quanto é a franquia), mesmo logo depois de um pedido de ' \
         'socorro. Se ele já mandou o CPF ou o outro dado, escrito ou em foto, mande na primeira chamada. Se não mandou, chame ' \
         'sem nenhum dado: número já conhecido traz os seguros na hora, e para o novo a resposta diz o que pedir. ' \
-        'Se você já disse qual carro achou e ele respondeu que é outro, não peça a placa: passe para a equipe.'
+        'Se você já disse qual carro achou e ele respondeu que é outro, não peça a placa: passe para a equipe. ' \
+        'Quando a resposta vem com `situacao` "lendo", você sabe responder e só falta um minuto: a cobertura chega sozinha e você ' \
+        'fala de novo com ele. Diga que está olhando a apólice e já responde. Nesse caso não é "não sei": não chame a equipe.'
     end
 
     def params
@@ -162,19 +169,20 @@ class Autonomia::Agents::Tools::Native::SegurosDoCliente < Autonomia::Agents::To
     apolices = cliente.seguros
     return sem_os_seguros(cliente.bloqueado? ? :muitas_tentativas : :precisa_confirmar) if apolices.nil?
 
-    dele = com_as_coberturas(apolices)
-    return sem_os_seguros(:sem_seguro) if dele[:seguros].empty?
-
-    resposta(:seguros, hoje: ::Carteira::Selo.hoje(conversa.account).iso8601, **dele, **assistencia)
-  end
-
-  def com_as_coberturas(apolices)
     seguros = ::Carteira::SegurosParaOAgente.new(conversa.account, apolices, seguro: params['seguro'], placa: params['placa'],
                                                                              volta: !delivery.turno_de_evento?)
-    seguros.call.tap { voltar_com(seguros.lendo) if seguros.lendo }
+    dele = seguros.call
+    return sem_os_seguros(:sem_seguro) if dele[:seguros].empty?
+
+    com_os_seguros(dele, seguros.lendo)
   end
 
-  # A apólice está sendo lida: o agente volta sozinho com a resposta.
+  # lendo: o seguro cuja apólice está sendo lida. O agente volta sozinho com a resposta.
+  def com_os_seguros(dele, lendo)
+    voltar_com(lendo) if lendo
+    resposta(lendo ? :lendo : :seguros, hoje: ::Carteira::Selo.hoje(conversa.account).iso8601, **dele, **assistencia)
+  end
+
   def voltar_com(apolice)
     job = ::Autonomia::Agents::Operate::CoberturaLidaJob
     job.set(wait: job::ESPERA).perform_later(conversa.id, agent.id, apolice.id, apolice.coberturas_pedidas_em.to_i)
