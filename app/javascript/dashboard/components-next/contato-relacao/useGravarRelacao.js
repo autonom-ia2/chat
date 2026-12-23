@@ -15,9 +15,11 @@ export function useGravarRelacao(origem) {
     const antes = lerContato()?.relacao_marcada_em;
     const pedir = () => gravar(contactId, relacao, opcoes);
     if (!proximaLigada.value) return pedir();
-    // Gravar o mesmo de novo não muda nada: a rede que falhou uma vez se resolve aqui, sem aviso. O que o servidor recusou, não.
+    // A rede que falhou uma vez se resolve aqui, sem aviso. Só com `marcaVista`: se a primeira já tinha gravado, o servidor recusa a
+    // segunda, e ela não passa por cima do que um colega escolheu no meio. O que o servidor recusou não se repete.
     const resposta = await pedir().catch(erro => {
-      if (erro?.response?.status < 500) throw erro;
+      if (opcoes?.marcaVista === undefined || erro?.response?.status < 500)
+        throw erro;
       return pedir();
     });
     const contato = lerContato();

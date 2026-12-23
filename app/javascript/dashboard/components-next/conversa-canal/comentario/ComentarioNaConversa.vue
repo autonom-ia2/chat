@@ -68,22 +68,21 @@ const algumBotao = computed(
 // o resto. Quem já o abriu, ou já começou a responder, continua com ele aberto.
 const { width } = useWindowSize();
 const aberto = ref(false);
-const recolhido = computed(
+const recolhe = computed(
   () =>
     props.comPergunta &&
-    !aberto.value &&
     estado.value === 'ok' &&
     width.value < wootConstants.SMALL_SCREEN_BREAKPOINT
 );
-const abrirTudo = async () => {
-  aberto.value = true;
-  await nextTick();
-  cartao.value?.focus({ preventScroll: true });
-};
-
+const recolhido = computed(() => recolhe.value && !aberto.value);
 // Foco: abrir leva ao campo (ou à confirmação); fechar volta aos botões, que somem enquanto o formulário está aberto.
 const focar = seletor =>
   nextTick(() => cartao.value?.querySelector(seletor)?.focus());
+// A seta troca de lugar: o foco vai com ela.
+const alternar = () => {
+  aberto.value = !aberto.value;
+  focar('[data-comentario-alternar]');
+};
 const fechar = () => {
   abrindo.value = null;
   texto.value = '';
@@ -124,8 +123,7 @@ const ACAO =
     data-comentario-na-conversa
     :data-estado="estado"
     :aria-label="$t('CONVERSA_CANAL.COMENTARIO.ROTULO')"
-    tabindex="-1"
-    class="ms-2 me-16 mt-2 flex flex-col gap-1.5 border border-n-weak bg-n-solid-2 text-sm text-n-slate-12 focus:outline-none focus-visible:ring-2 focus-visible:ring-n-brand"
+    class="relative ms-2 me-16 mt-2 flex flex-col gap-1.5 border border-n-weak bg-n-solid-2 text-sm text-n-slate-12"
     :class="[
       comPergunta ? 'rounded-xl px-4' : 'rounded-lg px-3 py-2.5',
       comPergunta && !recolhido && 'py-4',
@@ -135,10 +133,10 @@ const ACAO =
     <button
       v-if="recolhido"
       type="button"
-      data-comentario-abrir
+      data-comentario-alternar
       aria-expanded="false"
       class="flex min-h-11 w-full items-center gap-2 border-0 bg-transparent p-0 text-start text-sm text-n-slate-12 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-n-brand"
-      @click="abrirTudo"
+      @click="alternar"
     >
       <span
         class="i-ri-instagram-line size-4 shrink-0 text-n-slate-11"
@@ -155,8 +153,21 @@ const ACAO =
       />
     </button>
     <template v-else>
+      <!-- Quem já começou a responder fecha pelo "Cancelar". -->
+      <button
+        v-if="recolhe && !abrindo"
+        type="button"
+        data-comentario-alternar
+        aria-expanded="true"
+        :aria-label="$t('CONVERSA_CANAL.COMENTARIO.RECOLHER')"
+        class="absolute end-0.5 top-1.5 grid size-11 place-items-center rounded-lg border-0 bg-transparent p-0 text-n-slate-12 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-n-brand"
+        @click="alternar"
+      >
+        <span class="i-lucide-chevron-up size-4" aria-hidden="true" />
+      </button>
       <p
         class="m-0 flex flex-wrap items-center gap-x-2 gap-y-1 text-n-slate-11"
+        :class="recolhe && 'pe-8'"
       >
         <span class="i-ri-instagram-line size-4 shrink-0" aria-hidden="true" />
         <span class="font-medium">

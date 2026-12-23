@@ -58,6 +58,25 @@ describe('lista no fim quando a caixa de resposta cresce', () => {
     expect(painel.scrollTop).toBe(200);
   });
 
+  it('a lista encolhe e o navegador rola sozinho antes: quem estava no fim continua no fim', () => {
+    const painel = painelCom({
+      scrollHeight: 1000,
+      clientHeight: 200,
+      scrollTop: 650,
+    });
+    const ctx = contexto(painel);
+    ctx.alturaDoPainel = 400;
+
+    ctx.handleScroll({ target: painel });
+    ctx.manterNoFim();
+    expect(painel.scrollTop).toBe(1000);
+
+    // Com a lista do mesmo tamanho, quem rola é a pessoa.
+    painel.scrollTop = 650;
+    ctx.handleScroll({ target: painel });
+    expect(ctx.noFimDoPainel).toBe(false);
+  });
+
   it('no e-mail novo (mais recente no topo) não mexe', () => {
     const painel = painelCom({
       scrollHeight: 1000,

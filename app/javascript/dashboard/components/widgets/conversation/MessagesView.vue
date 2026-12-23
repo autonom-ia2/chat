@@ -788,6 +788,7 @@ export default {
       // quem estava no fim continua vendo a última mensagem (#2113).
       this.noFimDoPainel = true;
       this.estavaPertoDoFim = true;
+      this.alturaDoPainel = this.conversationPanel.clientHeight;
       if (window.ResizeObserver) {
         this.observadorDoPainel = new ResizeObserver(this.manterNoFim);
         this.observadorDoPainel.observe(this.conversationPanel);
@@ -805,6 +806,7 @@ export default {
       this.seguidorDeMidia?.parar();
     },
     manterNoFim() {
+      this.alturaDoPainel = this.conversationPanel.clientHeight;
       if (this.emailNovo || !this.noFimDoPainel) return;
       this.isProgrammaticScroll = true;
       this.conversationPanel.scrollTop = this.conversationPanel.scrollHeight;
@@ -945,7 +947,10 @@ export default {
       }
       emitter.emit(BUS_EVENTS.ON_MESSAGE_LIST_SCROLL);
       const alvo = e.target;
-      this.noFimDoPainel = pertoDoFim(alvo, NO_FIM_DO_PAINEL);
+      // #4009: um aviso que cresce no alto encolhe a lista, e o navegador ajusta a rolagem antes de `manterNoFim`: a pessoa não saiu do fim.
+      const encolheu = alvo.clientHeight < this.alturaDoPainel;
+      this.noFimDoPainel =
+        pertoDoFim(alvo, NO_FIM_DO_PAINEL) || (encolheu && this.noFimDoPainel);
       this.estavaPertoDoFim = pertoDoFim(alvo);
       this.buscarTrechoQueFalta();
       this.buscarAnteriores();

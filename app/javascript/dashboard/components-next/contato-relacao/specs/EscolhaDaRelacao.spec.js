@@ -432,6 +432,8 @@ describe('EscolhaDaRelacao: pessoa próxima', () => {
     expect(wrapper.find('[data-test-id="erro-da-relacao"]').text()).toBe(
       'Não deu para marcar como Pessoa próxima.'
     );
+    // Repetir por dentro passaria por cima do que um colega escolheu no meio: quem repete é a pessoa.
+    expect(CrmContatoRelacaoAPI.update).toHaveBeenCalledTimes(1);
     expect(useAlert).not.toHaveBeenCalled();
 
     CrmContatoRelacaoAPI.show.mockResolvedValue(proxima());

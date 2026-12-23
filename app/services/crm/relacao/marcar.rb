@@ -82,8 +82,10 @@ class Crm::Relacao::Marcar
     !@marca_vista.equal?(QUALQUER_MARCA) && @contact.relacao_marcada_em&.to_i != @marca_vista
   end
 
+  # A tela confere a marca pela hora em segundos: duas no mesmo segundo pareceriam a mesma, e o "Desfazer" de uma apagaria a outra.
   def marcacao
-    { relacao_marcada_em: Time.current, relacao_marcada_por_id: @user&.id }
+    anterior = @contact.relacao_marcada_em
+    { relacao_marcada_em: [Time.current, anterior && (anterior + 1.second)].compact.max, relacao_marcada_por_id: @user&.id }
   end
 
   def fora?

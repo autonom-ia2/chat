@@ -97,17 +97,22 @@ describe('ComentarioNaConversa', () => {
       api.get.mockResolvedValue(ok());
       const wrapper = await montar({ comPergunta: true });
 
-      const linha = wrapper.find('[data-comentario-abrir]');
+      const linha = wrapper.find('[data-comentario-alternar]');
       expect(linha.text()).toBe('Comentou: Quanto custa?');
       expect(acoes(wrapper)).toEqual([]);
 
       await linha.trigger('click');
-      expect(wrapper.find('[data-comentario-abrir]').exists()).toBe(false);
       expect(acoes(wrapper)).toEqual(['responder', 'esconder', 'apagar']);
+
+      const seta = wrapper.find('[data-comentario-alternar]');
+      expect(seta.attributes('aria-expanded')).toBe('true');
+      await seta.trigger('click');
+      expect(acoes(wrapper)).toEqual([]);
+      await wrapper.find('[data-comentario-alternar]').trigger('click');
 
       await wrapper.setProps({ conversationId: 23 });
       await flushPromises();
-      expect(wrapper.find('[data-comentario-abrir]').exists()).toBe(true);
+      expect(acoes(wrapper)).toEqual([]);
     });
 
     it('a pergunta que chega depois não fecha a resposta já começada', async () => {
@@ -118,6 +123,7 @@ describe('ComentarioNaConversa', () => {
       await wrapper.setProps({ comPergunta: true });
 
       expect(wrapper.find('textarea').exists()).toBe(true);
+      expect(wrapper.find('[data-comentario-alternar]').exists()).toBe(false);
     });
 
     it('no computador continua aberto', async () => {
@@ -125,7 +131,7 @@ describe('ComentarioNaConversa', () => {
       api.get.mockResolvedValue(ok());
       const wrapper = await montar({ comPergunta: true });
 
-      expect(wrapper.find('[data-comentario-abrir]').exists()).toBe(false);
+      expect(wrapper.find('[data-comentario-alternar]').exists()).toBe(false);
       expect(acoes(wrapper)).toHaveLength(3);
     });
   });

@@ -266,7 +266,10 @@ const aoMudarFora = ({ contactId, origem }) => {
   else conferirPergunta();
 };
 emitter.on(RELACAO_MUDOU, aoMudarFora);
-onBeforeUnmount(() => emitter.off(RELACAO_MUDOU, aoMudarFora));
+onBeforeUnmount(() => {
+  emitter.off(RELACAO_MUDOU, aoMudarFora);
+  emit('aparece', false);
+});
 
 const titulo = computed(() => {
   if (perguntando.value) {

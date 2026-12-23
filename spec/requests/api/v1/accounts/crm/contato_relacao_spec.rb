@@ -288,6 +288,18 @@ RSpec.describe 'CRM contato relação API', type: :request do
       expect(contact.reload).to have_attributes(relacao: 'interessado', relacao_marcada_em: nil)
     end
 
+    it 'duas marcas no mesmo segundo são diferentes: o desfazer da primeira não apaga a segunda', :aggregate_failures do
+      freeze_time do
+        put url, params: { relacao: 'proxima' }, headers: auth_headers(admin), as: :json
+        primeira = response.parsed_body['marcadaEm']
+        put url, params: { relacao: 'parceiro' }, headers: auth_headers(admin), as: :json
+
+        put url, params: { relacao: 'interessado', desfazer: true, marca_vista: primeira }, headers: auth_headers(admin), as: :json
+        expect(response.parsed_body).to include('relacao' => 'parceiro', 'recusada' => true)
+        expect(contact.reload).to be_relacao_parceiro
+      end
+    end
+
     it 'o desfazer não apaga a marca que outra pessoa pôs depois' do
       marcar('proxima')
       contact.update!(relacao_marcada_por_id: agent.id)

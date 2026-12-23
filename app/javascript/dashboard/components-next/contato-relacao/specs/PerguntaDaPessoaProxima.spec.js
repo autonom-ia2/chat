@@ -57,6 +57,7 @@ const perguntar = (sim, caixasComAgente = [5]) =>
   CrmContatoRelacaoAPI.show.mockResolvedValue({
     data: {
       perguntar: sim,
+      marcadaEm: 5,
       marcadaPor: { id: 7, name: 'Bia' },
       caixasComAgente,
     },
@@ -66,9 +67,9 @@ const marcadoAgora = marca =>
   CrmContatoRelacaoAPI.show.mockResolvedValue({
     data: { marcadaEm: 9, caixasComAgente: [5], ...marca },
   });
-const gravou = relacao =>
+const gravou = (relacao, marcadaEm = 5) =>
   CrmContatoRelacaoAPI.update.mockResolvedValueOnce({
-    data: { relacao, perguntar: true },
+    data: { relacao, marcadaEm, perguntar: true },
   });
 // A gravação que falha é repetida uma vez por dentro: só a segunda falha aparece.
 const naoGravou = () =>
@@ -146,12 +147,13 @@ describe('PerguntaDaPessoaProxima', () => {
     expect(faixa(w).text()).toContain('Ana é pessoa próxima.');
     expect(document.activeElement).toBe(faixa(w).element);
 
-    gravou('interessado');
+    gravou('interessado', null);
     await tocar(w, '[data-desfazer]');
     expect(CrmContatoRelacaoAPI.update).toHaveBeenLastCalledWith(contactId, {
       relacao: 'interessado',
       arquivarCards: false,
       desfazer: true,
+      marcaVista: 5,
     });
     expect(w.find(SIM).exists()).toBe(true);
   });
@@ -823,7 +825,7 @@ describe('PerguntaDaPessoaProxima', () => {
     const lidas = CrmContatoRelacaoAPI.show.mock.calls.length;
 
     CrmContatoRelacaoAPI.show.mockRejectedValue(new Error('sem rede'));
-    gravou('interessado');
+    gravou('interessado', null);
     await tocar(w, '[data-desfazer]');
     chegou('interessado', null);
     await flushPromises();
