@@ -57,6 +57,8 @@ class Autonomia::Agents::Tools::Native::SegurosDoCliente < Autonomia::Agents::To
                        'para ela, com o que o cliente quer saber.',
     sem_seguro: "#{EMERGENCIA}sabemos quem é o cliente, e a corretora não tem seguro atual guardado para ele aqui. Diga que a " \
                 'equipe vai conferir e passe para ela, com o que ele quer saber.',
+    a_conferir: "#{EMERGENCIA}há seguro na ficha dele, e a equipe precisa conferir antes de responder. Não peça documento nem placa e " \
+                'não diga que ele não tem seguro: diga que a equipe já vai responder e passe para ela, com o que ele quer saber.',
     lendo: 'Deu certo, e a resposta já está a caminho: a apólice está sendo lida, e em um ou dois minutos você volta a falar com ele, ' \
            'sozinho, com a cobertura e a franquia. Por isso, agora, não consulte de novo e não chame a equipe. Diga só, numa frase, ' \
            'que está olhando a apólice dele e já responde por aqui. Não diga que não achou nem que não conseguiu confirmar. Se ele ' \
@@ -152,7 +154,7 @@ class Autonomia::Agents::Tools::Native::SegurosDoCliente < Autonomia::Agents::To
 
     cliente = ::Carteira::ClienteDoNumero.new(conversa.account, conversa.contact_inbox)
     resultado = confirmar(cliente)
-    resultado == :confirmado ? seguros_do(cliente) : sem_os_seguros(resultado)
+    resultado == :confirmado ? seguros_do(cliente) : sem_os_seguros(ou_com_a_equipe(resultado, cliente))
   end
 
   private
@@ -171,7 +173,7 @@ class Autonomia::Agents::Tools::Native::SegurosDoCliente < Autonomia::Agents::To
 
   def seguros_do(cliente)
     apolices = cliente.seguros
-    return sem_os_seguros(por_que_nao(cliente)) if apolices.nil?
+    return sem_os_seguros(ou_com_a_equipe(cliente.bloqueado? ? :muitas_tentativas : :precisa_confirmar, cliente)) if apolices.nil?
 
     seguros = para_o_agente(apolices)
     dele = seguros.call
@@ -182,10 +184,11 @@ class Autonomia::Agents::Tools::Native::SegurosDoCliente < Autonomia::Agents::To
     resposta(seguros.lendo ? :lendo : :seguros, hoje: ::Carteira::Selo.hoje(conversa.account).iso8601, **dele, **assistencia)
   end
 
-  def por_que_nao(cliente)
-    return :muitas_tentativas if cliente.bloqueado?
+  # Quando pedir outro dado não resolve, a equipe confere. Vem depois da confirmação: o CPF pode achar o seguro noutra ficha.
+  def ou_com_a_equipe(situacao, cliente)
+    return situacao if %i[empresa muitas_tentativas].include?(situacao)
 
-    cliente.so_com_a_equipe? ? :sem_seguro : :precisa_confirmar
+    cliente.so_com_a_equipe? ? :a_conferir : situacao
   end
 
   # No turno da volta não se promete outra.

@@ -2,8 +2,7 @@
 # pessoa que tem o telefone dessa ficha. Fica marcado no primeiro passo da história dele, e o agente não o mostra só pelo número
 # (Carteira::ClienteDoNumero). Os outros seguros da ficha seguem como estavam, e para a corretora nada muda.
 #
-# - Com outro telefone na fonte: marca.
-# - Sem telefone na fonte: marca só na ficha que ainda não tem outro seguro. Na que tem, o número já é de um cliente.
+# - Fonte com outro telefone ou sem telefone: marca, também na ficha que já tem outros (a família usa um e-mail só).
 # - Trazido de novo com o telefone da ficha ou com o CPF: a marca sai.
 module Carteira::SoPeloEmail
   CHAVE = 'so_pelo_email'.freeze
@@ -15,7 +14,7 @@ module Carteira::SoPeloEmail
     apolice = resultado.apolice
     return marcar(apolice, false) if documento.present? || o_da_ficha?(apolice, telefone)
 
-    marcar(apolice, true) if resultado.situacao == Carteira::Guardar::NOVA && duvida?(apolice, telefone)
+    marcar(apolice, true) if resultado.situacao == Carteira::Guardar::NOVA && apolice.contact.phone_number.present?
   end
 
   # Dos seguros (relation), os marcados.
@@ -43,12 +42,4 @@ module Carteira::SoPeloEmail
     telefone.present? && Crm::BookingV2::PhoneLookup.candidates(telefone).include?(apolice.contact.phone_number)
   end
   private_class_method :o_da_ficha?
-
-  def duvida?(apolice, telefone)
-    return false if apolice.contact.phone_number.blank?
-
-    outros = Carteira::Apolice.where(account_id: apolice.account_id, contact_id: apolice.contact_id).where.not(id: apolice.id)
-    telefone.present? || fora_dos(outros).none?
-  end
-  private_class_method :duvida?
 end

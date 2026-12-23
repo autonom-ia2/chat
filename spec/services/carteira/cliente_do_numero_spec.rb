@@ -246,22 +246,22 @@ RSpec.describe Carteira::ClienteDoNumero, :aggregate_failures do
         end
       end
 
-      it 'sem telefone na lista, só fica marcado na ficha que não tem outro seguro' do
+      it 'sem telefone na lista, só esse não aparece, e trazido de novo sem telefone também não' do
         outro = create(:carteira_apolice, account: account, contact: pessoa, dono_documento: nil)
-        trazido('nova', nil)
-        expect(quem.seguros).to contain_exactly(outro, da_lista)
-
-        outro.destroy!
-        trazido('nova', nil)
-        expect(quem.seguros).to be_nil
+        %w[nova igual].each do |situacao|
+          trazido(situacao, nil)
+          expect(quem.seguros).to contain_exactly(outro)
+        end
       end
 
-      it 'trazido de novo sem telefone, a marca de quando chegou com outro continua' do
-        outro = create(:carteira_apolice, account: account, contact: pessoa, dono_documento: nil)
-        trazido('nova', '+5511900000099')
-        trazido('igual', nil)
+      it 'com o CPF que está na ficha, aparece' do
+        trazido('nova', nil)
+        Relacionamentos::Documentos.new(account).guardar(pessoa, '10020030088')
+        da_lista.update!(dono_documento: '40050060007')
+        expect(quem.seguros).to be_nil
 
-        expect(quem.seguros).to contain_exactly(outro)
+        da_lista.update!(dono_documento: '10020030088')
+        expect(quem.seguros).to contain_exactly(da_lista)
       end
     end
 

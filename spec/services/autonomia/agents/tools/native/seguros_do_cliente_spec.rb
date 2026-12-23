@@ -236,12 +236,16 @@ RSpec.describe Autonomia::Agents::Tools::Native::SegurosDoCliente, :aggregate_fa
     end
 
     # #4066
-    it 'a ficha que só tem um seguro que chegou pelo e-mail vai para a equipe, sem pedir um CPF que não resolve' do
+    it 'a ficha que só tem um seguro que chegou pelo e-mail vai para a equipe, com ou sem a placa e o CPF, e o CPF de outra ficha ainda vale' do
       conversa.contact.update!(phone_number: '+5511900000031')
       apolice = create(:carteira_apolice, account: account, contact: conversa.contact, dono_documento: nil)
       apolice.eventos.create!(tipo: 'chegou_planilha', quando: Time.current, valores: { Carteira::SoPeloEmail::CHAVE => true })
+      do_cpf = { cpf: '40050060007', placa: 'XYZ9A87' }
 
-      expect(consultar['situacao']).to eq('sem_seguro')
+      expect(consultar['situacao']).to eq('a_conferir')
+      expect(consultar(**do_cpf)['situacao']).to eq('a_conferir')
+      expect(consultar(placa: 'XYZ9A87')['situacao']).to eq('a_conferir')
+      expect(consultar(cpf: cpf, placa: 'ABC1D23')['situacao']).to eq('seguros')
     end
 
     it 'toda orientação em que o cliente fica sem os seguros começa pela emergência' do

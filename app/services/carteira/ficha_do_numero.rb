@@ -3,7 +3,7 @@
 #
 # Duas fichas não bastam, e o agente pede o CPF: a que tem um canal em que a própria pessoa informa quem é
 # (`de_quem_se_declara?`) e a que tem seguros de mais de um CPF (`de_uma_pessoa_so?`). O seguro que chegou à ficha só pelo e-mail
-# não aparece por aqui (Carteira::SoPeloEmail); os outros dela, sim.
+# não aparece por aqui (Carteira::SoPeloEmail), a não ser que o CPF dele seja o da ficha; os outros dela, sim.
 class Carteira::FichaDoNumero
   CANAIS_DE_QUEM_SE_DECLARA = %w[Channel::WebWidget Channel::Email].freeze
 
@@ -17,7 +17,7 @@ class Carteira::FichaDoNumero
   def seguros
     return @seguros if defined?(@seguros)
 
-    todos = Carteira::SoPeloEmail.fora_dos(@na_ficha)
+    todos = os_dela
     dela = atuais(todos)
     @seguros = (dela if telefone_da_ficha? && dela.exists? && !de_quem_se_declara? && de_uma_pessoa_so?(todos))
   end
@@ -29,6 +29,12 @@ class Carteira::FichaDoNumero
   end
 
   private
+
+  def os_dela
+    sem_duvida = Carteira::SoPeloEmail.fora_dos(@na_ficha)
+    documento = Relacionamentos::Documentos.new(@account).ler(@contact_inbox.contact)&.valor
+    documento ? sem_duvida.or(@na_ficha.where(dono_documento: documento)) : sem_duvida
+  end
 
   def atuais(apolices) = apolices.where(fim_vigencia: Carteira::SegurosParaOAgente.desde(@account)..)
 
