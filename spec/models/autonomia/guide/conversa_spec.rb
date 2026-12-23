@@ -105,6 +105,15 @@ RSpec.describe Autonomia::Guide::Conversa do
       expect(falas(conversa).size).to eq(Autonomia::Guide::Chat::MAX_HISTORY + 3)
     end
 
+    it 'a mensagem do meio do trabalho vem depois do aviso de que ela fala' do
+      conversa = conversa_com(['faz o relatório', 'Fiz.'])
+      aviso = avisar(conversa, 1, assunto: 'Queda').first
+      junta = Autonomia::Guide::Turno.abrir(conversa: conversa, pedido_id: SecureRandom.uuid, pergunta: 'o que é isso?', tela: 'home')
+      Autonomia::Guide::Turno.juntar(junta.pedido_id, conversa.turnos.first.pedido_id)
+
+      expect(falas(conversa)).to eq(['faz o relatório', no_historico(aviso), 'o que é isso?', 'Fiz.'])
+    end
+
     it 'conversa só de avisos leva os últimos' do
       conversa = conversa_com
       avisos = avisar(conversa, 5)

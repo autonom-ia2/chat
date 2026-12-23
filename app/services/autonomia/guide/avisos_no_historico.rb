@@ -12,27 +12,23 @@ class Autonomia::Guide::AvisosNoHistorico
 
   # `turnos`: os da conversa.
   def initialize(turnos)
+    @turnos = turnos
     @avisos = turnos.where(E_AVISO).reorder(created_at: :desc, id: :desc)
   end
 
-  # `falas`: os turnos da pessoa que estão no histórico, na ordem em que aconteceram. -> os ids dos turnos de aviso.
+  # `falas`: os ids dos turnos da pessoa que estão no histórico. -> os ids dos turnos de aviso.
   def escolher(falas)
     recentes = @avisos.limit(RECENTES).pluck(:id)
     return recentes if recentes.empty? || falas.empty?
 
-    recentes | respondidos(falas)
+    recentes | @avisos.where(id: anteriores(falas)).pluck(:id)
   end
 
   private
 
-  def respondidos(falas)
-    linha = marcas(falas.first.created_at).map { |marca| [*marca, :aviso] } +
-            falas.map { |turno| [turno.created_at, turno.id, :pessoa] }
-    linha.sort.each_cons(2).filter_map { |antes, depois| antes[1] if antes.last == :aviso && depois.last == :pessoa }
-  end
-
-  # Os avisos desde a primeira fala, e o que veio logo antes dela: é comum a conversa começar por um aviso.
-  def marcas(inicio)
-    @avisos.where(created_at: ...inicio).limit(1).pluck(:created_at, :id) + @avisos.where(created_at: inicio..).pluck(:created_at, :id)
+  # O turno logo antes de cada fala, seja ele qual for: com outra fala no meio, o aviso não é desta.
+  def anteriores(falas)
+    sequencia = @turnos.reorder(nil).select('id, LAG(id) OVER (ORDER BY created_at, id) AS anterior')
+    ::Autonomia::Guide::Turno.from(sequencia, :sequencia).where(sequencia: { id: falas }).pluck('sequencia.anterior').compact
   end
 end

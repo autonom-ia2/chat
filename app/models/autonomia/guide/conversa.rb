@@ -45,7 +45,7 @@ class Autonomia::Guide::Conversa < ApplicationRecord
   # avisos depois da última pergunta apagavam a conversa inteira. O corte por quantidade é só este; o `Chat` não repete.
   def historico(limite: ::Autonomia::Guide::Chat::MAX_HISTORY, exceto: nil)
     recentes = do_historico(turnos.where.not(::Autonomia::Guide::AvisosNoHistorico::E_AVISO)).limit(limite).reverse
-    ditas = falas(recentes, exceto).last(limite)
+    ditas = falas(recentes, exceto).sort_by(&:first).last(limite)
     (ditas + avisos(recentes, ditas)).sort_by(&:first).map(&:last)
   end
 
@@ -68,39 +68,41 @@ class Autonomia::Guide::Conversa < ApplicationRecord
           .select(:id, :pedido_id, :pergunta, :resposta, :diagnostico, :status, :created_at)
   end
 
+  # As falas da pessoa e as respostas, cada uma com o lugar dela na conversa.
   def falas(recentes, exceto)
     pais = recentes.reject(&:junto_de).map(&:pedido_id)
     juntas = recentes.select(&:junto_de).group_by(&:junto_de)
-    recentes.flat_map { |turno| no_lugar(turno, mensagens_no_historico(turno, pais, juntas, exceto)) }
+    recentes.flat_map { |turno| mensagens_no_historico(turno, pais, juntas, exceto) }
   end
 
   # O aviso de uma pergunta que já saiu pelo limite sai com ela.
   def avisos(recentes, ditas)
-    a_vista = recentes.drop_while { |turno| ditas.any? && turno.id != ditas.first.first[1] }
-    escolhidos = ::Autonomia::Guide::AvisosNoHistorico.new(turnos).escolher(a_vista)
-    do_historico(turnos.where(id: escolhidos)).flat_map { |turno| no_lugar(turno, mensagens_de(turno)) }
+    a_vista = ditas.empty? ? recentes : recentes.select { |turno| (lugar(turno) <=> ditas.first.first) >= 0 }
+    escolhidos = ::Autonomia::Guide::AvisosNoHistorico.new(turnos).escolher(a_vista.map(&:id))
+    do_historico(turnos.where(id: escolhidos)).flat_map { |turno| mensagens_de(turno).map { |mensagem| [lugar(turno), mensagem] } }
   end
 
-  # Cada mensagem com o lugar dela na conversa, para o aviso entrar onde apareceu.
-  def no_lugar(turno, mensagens)
-    mensagens.each_with_index.map { |mensagem, ordem| [[turno.created_at, turno.id, ordem], mensagem] }
-  end
+  # `ordem`: a pergunta vem antes da resposta.
+  def lugar(turno, ordem = 0) = [turno.created_at, turno.id, ordem]
 
   def mensagens_no_historico(turno, pais, juntas, exceto)
     pai = turno.junto_de
     return [] if exceto.present? && [turno.pedido_id, pai].include?(exceto)
     return [] if pai && pais.include?(pai)
-    return [{ role: 'user', content: turno.pergunta }] if pai
+    return [pergunta_de(turno)] if pai
 
     com_juntas(turno, juntas[turno.pedido_id])
   end
 
+  # Cada fala fica onde a pessoa a escreveu, e a resposta depois da última que ela cobre: o aviso que chegou no meio do
+  # trabalho aparece antes do que ela escreveu sobre ele.
   def com_juntas(turno, juntas)
-    return mensagens_de(turno) if juntas.blank? || turno.aviso_id
-
-    falas = (juntas + [turno]).sort_by { |t| [t.created_at, t.id] }.map { |t| { role: 'user', content: t.pergunta } }
-    falas + mensagens_de(turno).drop(1)
+    escritas = [turno, *juntas].sort_by { |escrita| lugar(escrita) }
+    escritas.map { |escrita| pergunta_de(escrita) } +
+      mensagens_de(turno).drop(1).map { |resposta| [lugar(escritas.last, 1), resposta] }
   end
+
+  def pergunta_de(turno) = [lugar(turno), { role: 'user', content: turno.pergunta }]
 
   def turnos_na_tela
     todos = turnos.includes(:execucao).to_a

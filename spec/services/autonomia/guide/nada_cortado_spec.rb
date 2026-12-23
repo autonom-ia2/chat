@@ -178,7 +178,7 @@ RSpec.describe 'Guia: nada cortado no caminho até o modelo' do
       it 'o modelo recebe o último aviso com o número dele, logo antes da pergunta' do
         ultimo = Autonomia::Guide::Aviso.order(:id).last
 
-        expect(chegou).to include("Aviso 29.\n(aviso #{ultimo.id})")
+        expect(chegou.last(2)).to eq(["Aviso 29.\n(aviso #{ultimo.id})", fala])
         expect(chegou.count { |texto| texto.include?("\n(aviso ") }).to eq(3)
       end
     end
