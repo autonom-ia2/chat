@@ -7,6 +7,8 @@ class Onboarding::Empresa::Cadastro
   INDIVIDUAL = 'EMPRESARIO'.freeze
   ATIVA = 'ATIVA'.freeze
   TEMPO = 3
+  # Começo do CNAE de quem faz e hospeda site: tecnologia, portais, publicidade e design.
+  FAZ_SITE = %w[62 63 73 7410].freeze
 
   # -> Cadastro, ou nil quando o CNPJ não existe. Falha de fonte levanta (quem chama trata pelo Prazo).
   def self.ler(cnpj, segundos)
@@ -72,6 +74,11 @@ class Onboarding::Empresa::Cadastro
   # O nome fantasia é de outro negócio? Sem nome fantasia, não dá para dizer.
   def outra_marca?(nome)
     @dados['nome_fantasia'].present? && !Nome.bate?(nome, @dados['nome_fantasia'])
+  end
+
+  # É o ramo de quem faz site para os outros?
+  def faz_site?
+    @dados.dig('atividade_principal', 'codigo').to_s.start_with?(*FAZ_SITE)
   end
 
   # A razão social de empresário individual é o nome da pessoa (às vezes com o CPF): nunca aparece.

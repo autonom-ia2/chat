@@ -19,9 +19,10 @@ RSpec.describe Onboarding::Empresa::Descoberta do
     end
   end
 
-  def abre(endereco, corpo, titulo: 'Pneus Sul')
+  def abre(endereco, corpo, titulo: 'Pneus Sul', descricao: 'Pneus e alinhamento em Curitiba')
     pagina = Autonomia::Prospecting::SafePageFetcher::Page.new(
-      body: "<html><head><title>#{titulo}</title></head><body>#{corpo}</body></html>", uri: URI.parse(endereco), charset: 'UTF-8', truncated: false
+      body: "<html><head><title>#{titulo}</title><meta name=\"description\" content=\"#{descricao}\"></head><body>#{corpo}</body></html>",
+      uri: URI.parse(endereco), charset: 'UTF-8', truncated: false
     )
     allow(site).to receive(:baixar).with(endereco).and_return(pagina)
   end
@@ -57,7 +58,8 @@ RSpec.describe Onboarding::Empresa::Descoberta do
 
       expect(resultado.situacao).to eq(:clara)
       expect(resultado.achadas.sole).to have_attributes(nome: 'Pneus Sul', atividade: 'Comércio a varejo de pneumáticos', cidade: 'Curitiba',
-                                                        uf: 'PR', cnpj: pneus, site: 'pneussul.com.br')
+                                                        uf: 'PR', cnpj: pneus, site: 'pneussul.com.br',
+                                                        descricao: 'Pneus e alinhamento em Curitiba')
       expect(resultado.fontes).to eq(%w[site cnpj])
     end
 
@@ -92,6 +94,21 @@ RSpec.describe Onboarding::Empresa::Descoberta do
       cadastro(agencia, 'AW SERVICOS LTDA', nome_fantasia: 'AGENCIA WEB')
 
       expect(descobrir.achadas.sole).to have_attributes(nome: 'Pneus Sul', cnpj: nil, atividade: nil)
+    end
+
+    it 'nem quando a agência não tem nome fantasia: o ramo dela diz que faz site' do
+      abre('https://pneussul.com.br', "#{sobre} CNPJ 45.987.005/0001-98")
+      dono('pneussul.com.br', '45.987.005/0001-98')
+      cadastro(agencia, 'AW SERVICOS LTDA', cnae_fiscal: 6_201_501, cnae_fiscal_descricao: 'Desenvolvimento de programas')
+
+      expect(descobrir.achadas.sole).to have_attributes(nome: 'Pneus Sul', cnpj: nil, atividade: nil)
+    end
+
+    it 'o site fora do ar e o domínio em nome de uma pessoa não mostram os dados dela com o nome da loja' do
+      dono('pneussul.com.br', '45.987.005/0001-98')
+      cadastro(agencia, 'JOSE PEREIRA 12345678909', natureza_juridica: 'Empresário (Individual)')
+
+      expect(descobrir).to have_attributes(situacao: :nada, achadas: [])
     end
 
     it 'o site fora do ar e o domínio em nome de outra empresa viram uma pergunta, com o nome do cadastro' do
