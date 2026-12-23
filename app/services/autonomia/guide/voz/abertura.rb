@@ -23,12 +23,13 @@ class Autonomia::Guide::Voz::Abertura
 
   private
 
-  # Dois toques ao mesmo tempo: o índice único recusa o segundo, que tenta de novo e fica no lugar do primeiro.
+  # Dois toques ao mesmo tempo: o índice único recusa o segundo, que tenta de novo e fica no lugar do primeiro. O mesmo
+  # quando o banco desfaz esta gravação para outra passar: a sessão já existe na OpenAI, e sem registro ninguém a encerra.
   def guardar(aberta)
     tentou = false
     begin
       ::Autonomia::Guide::SessaoDeVoz.transaction(requires_new: true) { trocar(aberta) }
-    rescue ActiveRecord::RecordNotUnique
+    rescue ActiveRecord::RecordNotUnique, ActiveRecord::Deadlocked
       raise if tentou
 
       tentou = true

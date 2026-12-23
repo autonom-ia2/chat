@@ -111,6 +111,19 @@ RSpec.describe 'Guia da Plataforma — conversa por voz', type: :request do
     expect(sessao(id).conversation_id).to be_nil
   end
 
+  it 'tenta de novo quando o banco desfaz a gravação para outra passar', :aggregate_failures do
+    vezes = 0
+    allow(Autonomia::Guide::SessaoDeVoz).to receive(:transaction).and_wrap_original do |original, *args, **opcoes, &bloco|
+      raise ActiveRecord::Deadlocked if (vezes += 1) == 1
+
+      original.call(*args, **opcoes, &bloco)
+    end
+    id = abrir
+
+    expect(response).to have_http_status(:created)
+    expect(sessao(id).status).to eq('aberta')
+  end
+
   it 'responde 503 quando a OpenAI não abre, para a tela seguir por escrito', :aggregate_failures do
     allow(live).to receive(:abrir).and_raise(Autonomia::Guide::Voz::SessaoLive::Falhou, 'http_429')
 
