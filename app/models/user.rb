@@ -264,6 +264,9 @@ class User < ApplicationRecord
   # A conversa por voz com o Guia (#4086) some junto com a pessoa: a conta fica com o custo dela antes, pelo relógio. Na
   # OpenAI, quem a desliga é o navegador, recusado no sinal de vida seguinte.
   def cobrar_a_voz_do_guia
+    # As conversas escritas também somem. Travadas antes das vozes, como no sinal de vida: ao contrário, os dois se
+    # esperariam.
+    ::Autonomia::Guide::Conversa.where(user_id: id).order(:id).lock.pluck(:id)
     vozes = ::Autonomia::Guide::SessaoDeVoz.where(user_id: id)
     ::Autonomia::Guide::SessaoDeVoz.tirar_do_ar(vozes, motivo: 'pessoa_excluida')
     vozes.encerrando.lock.each { |voz| ::Autonomia::Guide::Voz::Encerramento.new(voz).fechar }
