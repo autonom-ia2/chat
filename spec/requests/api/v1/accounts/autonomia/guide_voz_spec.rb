@@ -87,6 +87,17 @@ RSpec.describe 'Guia da Plataforma — conversa por voz', type: :request do
     expect(sessao(id).motivo).to eq('saiu_da_conta')
   end
 
+  it 'não entrega a voz a quem saiu da conta enquanto ela abria', :aggregate_failures do
+    allow(live).to receive(:abrir) do
+      account.account_users.find_by(user: dona).delete
+      Autonomia::Guide::Voz::SessaoLive::Aberta.new(id: 'live_9', sdp: 'volta', origem_da_chave: :hook)
+    end
+
+    expect { abrir }.to have_enqueued_job(Autonomia::Guide::EncerrarVozJob)
+    expect(response).to have_http_status(:service_unavailable)
+    expect(Autonomia::Guide::SessaoDeVoz.find_by(sessao_id: 'live_9')).to have_attributes(status: 'encerrando', motivo: 'saiu_da_conta')
+  end
+
   it 'responde 503 quando a OpenAI não abre, para a tela seguir por escrito', :aggregate_failures do
     allow(live).to receive(:abrir).and_raise(Autonomia::Guide::Voz::SessaoLive::Falhou, 'http_429')
 

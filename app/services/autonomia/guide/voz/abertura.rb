@@ -14,7 +14,10 @@ class Autonomia::Guide::Voz::Abertura
     live = ::Autonomia::Guide::Voz::SessaoLive.new(account: @account)
     aberta = live.abrir(sdp: sdp, historico: @conversa&.historico || [], locale: locale)
     sessao, antigas = guardar(aberta)
-    antigas.each { |id| ::Autonomia::Guide::EncerrarVozJob.perform_later(id) }
+    encerrar = sessao.encerrando? ? [*antigas, sessao.id] : antigas
+    encerrar.each { |id| ::Autonomia::Guide::EncerrarVozJob.perform_later(id) }
+    raise ::Autonomia::Guide::Voz::SessaoLive::Falhou, 'saiu_da_conta' if sessao.encerrando?
+
     Pronta.new(sessao: sessao, sdp: aberta.sdp)
   end
 
@@ -40,9 +43,14 @@ class Autonomia::Guide::Voz::Abertura
     ids
   end
 
+  # A pessoa pode ter saído da conta enquanto a OpenAI respondia. O vínculo é relido com trava, a mesma linha que a saída
+  # apaga: ou a saída encontra esta sessão aberta, ou ela já nasce para ser encerrada, e a tela não a recebe.
   def criar(aberta)
-    ::Autonomia::Guide::SessaoDeVoz.create!(account: @account, user: @user, conversa: @conversa, sessao_id: aberta.id,
-                                            modelo: ::Autonomia::Guide::Voz::SessaoLive::MODELO,
-                                            origem_da_chave: aberta.origem_da_chave.to_s, batimento_em: Time.current)
+    membro = AccountUser.lock.where(account_id: @account.id, user_id: @user.id).pick(:id)
+    sessao = ::Autonomia::Guide::SessaoDeVoz.new(account: @account, user: @user, conversa: @conversa, sessao_id: aberta.id,
+                                                 modelo: ::Autonomia::Guide::Voz::SessaoLive::MODELO,
+                                                 origem_da_chave: aberta.origem_da_chave.to_s, batimento_em: Time.current)
+    sessao.assign_attributes(status: ::Autonomia::Guide::SessaoDeVoz::ENCERRANDO, motivo: 'saiu_da_conta') if membro.nil?
+    sessao.tap(&:save!)
   end
 end

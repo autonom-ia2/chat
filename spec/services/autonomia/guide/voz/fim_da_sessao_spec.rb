@@ -54,6 +54,12 @@ RSpec.describe Autonomia::Guide::Voz::FimDaSessao do
     expect { described_class.new(sessao).segundos }.to raise_error(described_class::Falhou)
   end
 
+  it 'levanta Falhou quando o endereço não resolve agora' do
+    allow(Crm::Ai::ApiBaseGuard).to receive(:validate!).and_raise(Crm::Ai::ApiBaseGuard::BlockedError, 'invalid_api_base')
+
+    expect { segundos }.to raise_error(described_class::Falhou)
+  end
+
   it 'não usa uma chave de outra origem' do
     sessao.origem_da_chave = 'system'
     allow(Async::WebSocket::Client).to receive(:connect)

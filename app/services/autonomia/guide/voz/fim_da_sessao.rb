@@ -24,8 +24,9 @@ class Autonomia::Guide::Voz::FimDaSessao
     require 'async/http/endpoint'
     require 'async/websocket/client'
     encerrar(chave)
-  rescue ::Crm::Ai::ApiBaseGuard::BlockedError
-    nil
+  rescue ::Crm::Ai::ApiBaseGuard::BlockedError => e
+    # Pode ser só o DNS fora do ar por um instante.
+    raise Falhou, e.message
   end
 
   private

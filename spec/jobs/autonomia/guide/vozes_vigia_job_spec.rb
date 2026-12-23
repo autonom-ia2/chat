@@ -19,6 +19,17 @@ RSpec.describe Autonomia::Guide::VozesVigiaJob do
     expect(viva.reload.status).to eq('aberta')
   end
 
+  it 'deixa em paz a que voltou a dar sinal durante a varredura', :aggregate_failures do
+    voltou = sessao
+    allow(Autonomia::Guide::SessaoDeVoz).to receive(:tirar_do_ar).and_wrap_original do |original, *args, **opcoes|
+      voltou.update!(batimento_em: Time.current)
+      original.call(*args, **opcoes)
+    end
+
+    expect { described_class.perform_now }.not_to have_enqueued_job(Autonomia::Guide::EncerrarVozJob)
+    expect(voltou.reload.status).to eq('aberta')
+  end
+
   it 'retoma a que ficou no meio do encerramento, sem trocar o motivo', :aggregate_failures do
     presa = sessao(status: 'encerrando', motivo: 'pessoa')
 
