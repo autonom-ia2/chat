@@ -52,8 +52,11 @@ RSpec.describe ContaNovaNasceComAsFlagsDasExistentes do
 
     conta = conta_nova
     base = Autonomia::AccountProvisioningDefaults::DEFAULT_FEATURE_FLAGS
-    companies = Account.flag_mapping['feature_flags'][:feature_companies]
-    expect(conta.feature_flags).to eq(base | companies)
+    por_nome = InstallationConfig.find_by(name: 'ACCOUNT_LEVEL_FEATURE_DEFAULTS').value.select { |f| f['enabled'] }.pluck('name')
+    por_nome -= Autonomia::AccountProvisioningDefaults::CHATWOOT_INTERNAL_FEATURES
+    bits = Account.flag_mapping['feature_flags'].slice(*por_nome.map { |nome| :"feature_#{nome}" })
+    expect(bits).to include(:feature_companies)
+    expect(conta.feature_flags).to eq(bits.values.reduce(base, :|))
     expect(conta.feature_enabled?('contact_chatwoot_support_team')).to be(false)
   end
 
