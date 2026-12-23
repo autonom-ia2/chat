@@ -14,5 +14,5 @@ ActiveSupport.on_load(:active_storage_attachment) do
 end
 
 ActiveSupport.on_load(:active_storage_blob) do
-  prepend Autonomia::Guide::ArquivoGuardado::NoArquivo
+  Autonomia::Guide::ArquivoGuardado.no_arquivo(self)
 end

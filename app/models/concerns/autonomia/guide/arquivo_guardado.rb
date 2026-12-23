@@ -15,13 +15,15 @@ module Autonomia::Guide::ArquivoGuardado
     end
   end
 
-  module NoArquivo
-    def purge
-      ::Autonomia::Guide::Diario.ativo? ? purge_later : super
-    end
+  # Troca os dois métodos na própria classe, sem `prepend`: com módulo na frente, `allow_any_instance_of(Blob)` recusa o
+  # stub de `purge` nos testes do resto da plataforma.
+  def self.no_arquivo(classe)
+    apagar_ja = classe.instance_method(:purge)
+    apagar_depois = classe.instance_method(:purge_later)
 
-    def purge_later
-      return super unless ::Autonomia::Guide::Diario.ativo?
+    classe.define_method(:purge) { ::Autonomia::Guide::Diario.ativo? ? purge_later : apagar_ja.bind_call(self) }
+    classe.define_method(:purge_later) do
+      next apagar_depois.bind_call(self) unless ::Autonomia::Guide::Diario.ativo?
 
       ActiveStorage::PurgeJob.set(wait: ::Autonomia::Guide::Execucao::PRAZO + FOLGA).perform_later(self)
     end
