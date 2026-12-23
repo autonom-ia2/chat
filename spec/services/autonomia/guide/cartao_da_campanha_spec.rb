@@ -208,7 +208,7 @@ RSpec.describe Autonomia::Guide::CartaoDaCampanha do
       expect(detalhe).to eq(<<~TEXTO.chomp)
         Campanha: Boletim
         Canal: E-mail (sender@example.org)
-        Para quem: 2 pessoas que ainda não receberam
+        Para quem: até 2 pessoas que ainda não receberam
         Quando: agora, assim que você confirmar
         Assunto: Novidades para [#{rotulo('cliente.nome')}]
 

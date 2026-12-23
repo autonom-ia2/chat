@@ -236,8 +236,8 @@ pt_BR:
           other: 'até %{total} pessoas'
         faltam_pessoas:
           zero: 'ninguém na fila para receber'
-          one: '1 pessoa que ainda não recebeu'
-          other: '%{total} pessoas que ainda não receberam'
+          one: 'até 1 pessoa que ainda não recebeu'
+          other: 'até %{total} pessoas que ainda não receberam'
         topo:
           image: '[Foto]'
           video: '[Vídeo]'

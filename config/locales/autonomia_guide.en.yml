@@ -236,8 +236,8 @@ en:
           other: 'up to %{total} people'
         faltam_pessoas:
           zero: 'nobody waiting to receive it'
-          one: '1 person who has not received it yet'
-          other: '%{total} people who have not received it yet'
+          one: 'up to 1 person who has not received it yet'
+          other: 'up to %{total} people who have not received it yet'
         topo:
           image: '[Photo]'
           video: '[Video]'
