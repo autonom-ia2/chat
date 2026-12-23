@@ -43,6 +43,17 @@ RSpec.describe 'Trazer minha lista: desfazer a lista que trouxe seguros (Relacio
       expect([apolices.count, Carteira::ApoliceEvento.count, account.contacts.count]).to eq([0, 0, 0])
     end
 
+    # #4066
+    it 'a pessoa achada só pelo e-mail, com outro telefone, fica marcada nos seguros dela, e o Desfazer continua tirando todos' do
+      create(:contact, account: account, phone_number: '+5511987650099', email: 'ana.albuquerino@exemplo.com.br')
+      importacao = trazer_tudo(planilha_de(seguros_bons))
+
+      marcados = apolices.select { |uma| Carteira::SoPeloEmail.algum?(apolices.where(id: uma.id)) }
+      expect(marcados.map(&:numero)).to contain_exactly('EX-001234', 'EX-005678', 'VD-000042')
+      desfazer(importacao)
+      expect(apolices.count).to eq(0)
+    end
+
     it 'a parte dos seguros rodar de novo não repete nada' do
       importacao = trazer_tudo(planilha_de(seguros_bons))
       desfazer(importacao)

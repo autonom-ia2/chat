@@ -214,6 +214,22 @@ RSpec.describe Carteira::ClienteDoNumero, :aggregate_failures do
       expect(described_class.new(account, vinculo).seguros).to be_nil
     end
 
+    it 'a ficha que recebeu um seguro só pelo e-mail pede o CPF, uma vez' do
+      apolice = create(:carteira_apolice, account: account, contact: pessoa, dono_documento: '40050060007', placa: 'XYZ9A87')
+      apolice.eventos.create!(tipo: 'chegou_planilha', quando: Time.current, valores: { arquivo: 'lista.xlsx' })
+      vinculo = create(:conversation, account: account, contact: pessoa, inbox: oficial,
+                                      contact_inbox: create(:contact_inbox, contact: pessoa, inbox: oficial, source_id: '5511987654321'))
+      escreve('400.500.600-07', vinculo)
+      quem = -> { described_class.new(account, vinculo.contact_inbox) }
+      expect(quem.call.seguros).to contain_exactly(apolice)
+
+      Carteira::SoPeloEmail.marcar(Carteira::Guardar::Resultado.new(apolice: apolice, situacao: Carteira::Guardar::NOVA))
+      expect(apolice.eventos.sole.valores).to eq('arquivo' => 'lista.xlsx', 'so_pelo_email' => true)
+      expect(quem.call.seguros).to be_nil
+      expect(quem.call.confirmar(cpf: '40050060007', placa: 'XYZ9A87')).to eq(:confirmado)
+      expect(quem.call.seguros).to contain_exactly(apolice)
+    end
+
     it 'a ficha que também tem um canal em que a pessoa diz quem é pede o CPF, e o WhatsApp por QR Code não é um deles' do
       apolice = create(:carteira_apolice, account: account, contact: pessoa)
       do_site = create(:contact_inbox, contact: pessoa, inbox: create(:inbox, account: account))

@@ -29,6 +29,11 @@ class Carteira::Trazer::Pdfs::PessoaDoItem
     donos(lido).find { |dono| !dono.is_a?(Contact) }
   end
 
+  # Sem documento lido, a pessoa foi achada pelo e-mail, e o telefone dela não é o do PDF (Carteira::SoPeloEmail).
+  def so_pelo_email?(lido, pessoa)
+    lido.certo('segurado_documento').nil? && Carteira::SoPeloEmail.outro_telefone?(pessoa, telefone(lido))
+  end
+
   def criar!(lido)
     pessoa = @account.contacts.create!(name: lido.certo('segurado_nome'), phone_number: telefone_livre(lido), email: email_livre(lido),
                                        contact_type: :customer)

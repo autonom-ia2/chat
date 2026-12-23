@@ -4,8 +4,9 @@
 #    telefone da ficha em que a corretora guardou os seguros. Ele não prova nada: os seguros dessa ficha são dele, e os da
 #    empresa também, quando é ela a pessoa do seguro. Trabalhar na empresa não basta: o vínculo da ficha com a empresa também
 #    nasce sozinho, do e-mail que a pessoa diz na conversa. O número que entrou na ficha por junção não vale: tem de ser o
-#    telefone dela. Duas fichas pedem o CPF assim mesmo: a que tem um canal em que a própria pessoa informa quem é
-#    (`de_quem_se_declara?`) e a que tem seguros de mais de um CPF (`de_uma_pessoa_so?`).
+#    telefone dela. Três fichas pedem o CPF assim mesmo: a que tem um canal em que a própria pessoa informa quem é
+#    (`de_quem_se_declara?`), a que tem seguros de mais de um CPF e a que recebeu um seguro só pelo e-mail
+#    (`de_uma_pessoa_so?`; Carteira::SoPeloEmail).
 # 2. PELO CPF: ele diz o CPF e mais um dado, a data de nascimento ou a placa. Batendo os dois com um seguro da conta, o número
 #    fica reconhecido (Carteira::Confirmacao).
 #
@@ -115,7 +116,8 @@ class Carteira::ClienteDoNumero
 
   # Contam também os seguros antigos. O sem dono guardado e o da empresa não contam: quem os pôs nesta ficha foi a corretora.
   def de_uma_pessoa_so?(apolices)
-    apolices.where.not(dono_documento: nil).distinct.pluck(:dono_documento).count { |numero| cpf?(numero) } <= 1
+    apolices.where.not(dono_documento: nil).distinct.pluck(:dono_documento).count { |numero| cpf?(numero) } <= 1 &&
+      !Carteira::SoPeloEmail.algum?(apolices)
   end
 
   # O site, o e-mail e a API pública. O WhatsApp por QR Code também é um canal de API, e lá o número é de quem escreve.
