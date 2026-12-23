@@ -68,9 +68,12 @@ RSpec.describe 'Guia: nada cortado no caminho até o modelo' do
   end
 
   def encher_o_que_ele_fez
+    conversa = Autonomia::Guide::Conversa.create!(account: conta, user: admin, titulo: 'teste')
     Array.new(12) do |n|
-      Autonomia::Guide::Execucao.abrir(account: conta, user: admin)
-                                .registrar_passo(acao: 'POST labels', frase: "INICIO-FEITO#{n} #{'g' * 120} FIM-FEITO#{n}", feito: true)
+      execucao = Autonomia::Guide::Execucao.abrir(account: conta, user: admin)
+      execucao.registrar_passo(acao: 'POST labels', frase: "INICIO-FEITO#{n} #{'g' * 120} FIM-FEITO#{n}", feito: true)
+      Autonomia::Guide::Turno.abrir(conversa: conversa, pedido_id: SecureRandom.uuid, pergunta: 'faz', tela: 'home')
+                             .update!(execution_id: execucao.id)
     end
   end
 

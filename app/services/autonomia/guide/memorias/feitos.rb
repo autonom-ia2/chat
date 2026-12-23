@@ -32,9 +32,11 @@ class Autonomia::Guide::Memorias::Feitos
     end
   end
 
-  # Os lotes de uma tarefa longa ficam de fora: a tarefa inteira é um item só.
+  # Só o que saiu de uma conversa com ela. A automação que ela ligou também anota `Execucao` no nome dela, a cada rodada, e
+  # os lotes de uma tarefa longa também: a tarefa inteira é um item só.
   def passos
-    execucoes = ::Autonomia::Guide::Execucao.de(@account, @user).where(task_id: nil, created_at: JANELA.ago..)
+    das_conversas = ::Autonomia::Guide::Turno.de(@account, @user).where(created_at: JANELA.ago..).where.not(execution_id: nil)
+    execucoes = ::Autonomia::Guide::Execucao.de(@account, @user).where(id: das_conversas.select(:execution_id))
                                             .order(id: :desc).limit(MAX_ITENS)
     execucoes.flat_map do |execucao|
       execucao.passos.last(MAX_ITENS).map { |passo| Feito.new(execucao.created_at, passo['frase'], desfecho(execucao, passo)) }
@@ -44,7 +46,18 @@ class Autonomia::Guide::Memorias::Feitos
   def desfecho(execucao, passo)
     return 'não deu certo' unless passo['ok']
 
-    execucao.desfeita? ? 'feito, e depois desfeito' : 'feito'
+    return 'feito' unless execucao.desfeita?
+
+    "feito, e depois #{volta(execucao.relatorio_desfazer, faltou: execucao.pendencias.any?)}"
+  end
+
+  # O desfazer preserva o que outra pessoa mudou depois: pode voltar só em parte, ou não voltar.
+  def volta(relatorio, faltou: false)
+    relatorio = relatorio.to_h
+    faltou ||= relatorio['conflitos'].present? || relatorio['recusados'].present?
+    return 'desfeito' unless faltou
+
+    relatorio['desfeitas'].to_i.positive? ? 'desfeito só em parte' : 'a pessoa pediu para desfazer, mas não voltou'
   end
 
   # As ações sem desfazer, que só rodam quando a pessoa confirma no cartão.
@@ -52,20 +65,27 @@ class Autonomia::Guide::Memorias::Feitos
     turnos = ::Autonomia::Guide::Turno.de(@account, @user).where(created_at: JANELA.ago..).where.not(acao_estado: nil)
     turnos.order(created_at: :desc).limit(MAX_ITENS).map do |turno|
       feita = turno.acao_estado == ::Autonomia::Guide::Turno::ACAO_FEITA
-      Feito.new(turno.updated_at, turno.acao.to_h['descricao'],
+      Feito.new(turno.updated_at, turno.frase_da_acao,
                 feita ? 'a pessoa confirmou no cartão, e foi feito' : 'a pessoa confirmou no cartão, e não deu certo')
     end
   end
 
   TAREFA = {
     ::Autonomia::Guide::Tarefa::CONCLUIDA => 'tarefa concluída', ::Autonomia::Guide::Tarefa::CANCELADA => 'tarefa cancelada',
-    ::Autonomia::Guide::Tarefa::FALHOU => 'a tarefa parou com erro', ::Autonomia::Guide::Tarefa::DESFEITA => 'tarefa desfeita'
+    ::Autonomia::Guide::Tarefa::FALHOU => 'a tarefa parou com erro', ::Autonomia::Guide::Tarefa::DESFEITA => 'tarefa'
   }.freeze
 
   def tarefas
     ::Autonomia::Guide::Tarefa.de(@account, @user).where(status: TAREFA.keys, updated_at: JANELA.ago..)
                               .order(updated_at: :desc).limit(MAX_ITENS).map do |tarefa|
-      Feito.new(tarefa.updated_at, tarefa.descricao, "#{TAREFA[tarefa.status]}: #{tarefa.feitos} de #{tarefa.total} feitos")
+      Feito.new(tarefa.updated_at, tarefa.descricao, desfecho_da_tarefa(tarefa))
     end
+  end
+
+  def desfecho_da_tarefa(tarefa)
+    andamento = "#{TAREFA[tarefa.status]}: #{tarefa.feitos} de #{tarefa.total} feitos"
+    return andamento unless tarefa.status == ::Autonomia::Guide::Tarefa::DESFEITA
+
+    "#{andamento}, e depois #{volta(tarefa.relatorio['desfazer'])}"
   end
 end

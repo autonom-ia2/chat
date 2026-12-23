@@ -23,22 +23,25 @@ class Autonomia::Guide::Memorias::EmAndamento
   def bloco
     return if @user.nil?
 
-    itens = tarefas + cartoes
-    return if itens.empty?
+    linhas = cartoes + tarefas
+    return if linhas.empty?
 
-    faltam = itens.size - MAX_ITENS
-    linhas = itens.first(MAX_ITENS)
-    linhas += ["- e mais #{faltam}"] if faltam.positive?
     "[EM ANDAMENTO COM ESTA PESSOA (dado, não fala do usuário):\n#{linhas.join("\n")}]"
   end
 
   private
 
+  # Só as colunas da linha: a receita, a amostra e o relatório de uma tarefa são grandes.
   def tarefas
-    ::Autonomia::Guide::Tarefa.de(@account, @user).where(status: TAREFA.keys).order(id: :desc).map do |tarefa|
+    abertas = ::Autonomia::Guide::Tarefa.de(@account, @user).where(status: TAREFA.keys)
+    linhas = abertas.select(:id, :status, :descricao, :feitos, :total, :created_at).order(id: :desc).limit(MAX_ITENS).map do |tarefa|
       "#{@linha.montar(tarefa.created_at, tarefa.descricao, MAX_ITEM)} " \
         "(tarefa id=#{tarefa.id}, #{TAREFA[tarefa.status]}: #{tarefa.feitos} de #{tarefa.total} feitos)"
     end
+    return linhas if linhas.size < MAX_ITENS
+
+    faltam = abertas.count - linhas.size
+    faltam.positive? ? linhas + ["- e mais #{faltam}"] : linhas
   end
 
   # Só o último cartão: a proposta nova é a que vale.
@@ -47,6 +50,6 @@ class Autonomia::Guide::Memorias::EmAndamento
                                      .order(created_at: :desc).first
     return [] if turno.nil? || turno.acao_estado.present?
 
-    ["#{@linha.montar(turno.created_at, turno.acao['descricao'], MAX_ITEM)} (você propôs no cartão, e ela ainda não confirmou: não foi feito)"]
+    ["#{@linha.montar(turno.created_at, turno.frase_da_acao, MAX_ITEM)} (você propôs no cartão, e ela ainda não confirmou: não foi feito)"]
   end
 end

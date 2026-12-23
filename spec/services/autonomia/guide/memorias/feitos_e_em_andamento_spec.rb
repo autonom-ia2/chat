@@ -5,7 +5,6 @@ require 'rails_helper'
 RSpec.describe 'Guia: o que já fez e o que está em andamento' do
   let(:conta) { create(:account, name: 'Padaria [Sol]') }
   let(:pessoa) { create(:user, account: conta, name: 'Ana Souza') }
-  let(:conversa) { Autonomia::Guide::Conversa.create!(account: conta, user: pessoa, titulo: 'teste') }
 
   before { conta.update!(custom_attributes: { 'timezone' => 'America/Cuiaba' }) }
 
@@ -13,12 +12,19 @@ RSpec.describe 'Guia: o que já fez e o que está em andamento' do
     Autonomia::Guide::Execucao.abrir(account: conta, user: user).tap do |execucao|
       execucao.registrar_passo(acao: 'POST labels', frase: frase, feito: feito)
       execucao.update!(campos)
+      turno(user: user, execution_id: execucao.id)
     end
   end
 
-  def propos(descricao, **)
-    turno = Autonomia::Guide::Turno.abrir(conversa: conversa, pedido_id: SecureRandom.uuid, pergunta: 'apaga', tela: 'home')
-    turno.update!(status: 'done', resposta: 'Confirma?', acao: { nome: 'DELETE labels/1', descricao: descricao }, **)
+  def turno(user: pessoa, **)
+    dona = Autonomia::Guide::Conversa.find_or_create_by!(account: conta, user: user, titulo: 'teste')
+    Autonomia::Guide::Turno.abrir(conversa: dona, pedido_id: SecureRandom.uuid, pergunta: 'faz', tela: 'home')
+                           .tap { |novo| novo.update!(status: 'done', **) }
+  end
+
+  # A forma que `Acoes#descrever` devolve.
+  def propos(frase, **)
+    turno(resposta: 'Confirma?', acao: { nome: 'DELETE labels/1', descricao: { frase: frase, detalhe: nil, aviso: 'Sem volta.' } }, **)
   end
 
   def tarefa(status, **)
@@ -44,9 +50,28 @@ RSpec.describe 'Guia: o que já fez e o que está em andamento' do
       expect(feitos).to include('Apagar a etiqueta antiga (a pessoa confirmou no cartão, e foi feito)')
     end
 
+    it 'não afirma que voltou quando o desfazer deixou alguma coisa', :aggregate_failures do
+      conflito = [{ 'motivo' => 'changed_after' }]
+      fez('Renomear a etiqueta', desfeita_em: Time.current, relatorio_desfazer: { 'desfeitas' => 0, 'conflitos' => conflito })
+      fez('Criar duas etiquetas', desfeita_em: Time.current, relatorio_desfazer: { 'desfeitas' => 1, 'conflitos' => conflito })
+      tarefa('desfeita', relatorio: { 'desfazer' => { 'desfeitas' => 9, 'conflitos' => conflito } })
+
+      expect(feitos).to include('Renomear a etiqueta (feito, e depois a pessoa pediu para desfazer, mas não voltou)',
+                                'Criar duas etiquetas (feito, e depois desfeito só em parte)',
+                                'Arrumar os telefones (tarefa: 25 de 50 feitos, e depois desfeito só em parte)')
+    end
+
+    it 'não conta como dele o que uma automação da pessoa fez sozinha' do
+      Autonomia::Guide::Execucao.abrir(account: conta, user: pessoa)
+                                .registrar_passo(acao: 'POST labels', frase: 'Etiquetar a conversa', feito: true)
+
+      expect(feitos).to be_nil
+    end
+
     it 'uma tarefa longa é um item só, e não um por lote', :aggregate_failures do
       longa = tarefa('concluida')
-      2.times { fez('Mudar um telefone', task_id: longa.id) }
+      Autonomia::Guide::Execucao.create!(account: conta, user: pessoa, tarefa: longa)
+                                .registrar_passo(acao: 'PATCH contacts/:id', frase: 'Mudar um telefone', feito: true)
 
       expect(feitos).to include('Arrumar os telefones (tarefa concluída: 25 de 50 feitos)')
       expect(feitos).not_to include('Mudar um telefone')
@@ -101,10 +126,9 @@ RSpec.describe 'Guia: o que já fez e o que está em andamento' do
   end
 
   it 'a frase de "sem crédito" não volta como fala do Guia' do
-    turno = Autonomia::Guide::Turno.abrir(conversa: conversa, pedido_id: SecureRandom.uuid, pergunta: 'oi', tela: 'home')
-    turno.update!(status: 'done', resposta: 'Acabou o crédito.', diagnostico: { 'sem_resposta' => 'ia_sem_credito' })
+    sem_credito = turno(resposta: 'Acabou o crédito.', diagnostico: { 'sem_resposta' => 'ia_sem_credito' })
 
-    expect(conversa.historico).to eq([{ role: 'user', content: 'oi' }])
+    expect(sem_credito.conversa.historico).to eq([{ role: 'user', content: 'faz' }])
   end
 end
 # rubocop:enable RSpec/DescribeClass

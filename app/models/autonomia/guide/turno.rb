@@ -134,6 +134,11 @@ class Autonomia::Guide::Turno < ApplicationRecord
     diagnostico.is_a?(Hash) && diagnostico['sem_resposta'].present?
   end
 
+  # O que a ação do cartão faz, na frase que a pessoa leu (`Acoes#descrever`).
+  def frase_da_acao
+    acao.to_h.dig('descricao', 'frase')
+  end
+
   # O pedido que leu esta mensagem e respondeu por ela (status `junto`).
   def junto_de
     diagnostico.is_a?(Hash) ? diagnostico['junto_de'] : nil
