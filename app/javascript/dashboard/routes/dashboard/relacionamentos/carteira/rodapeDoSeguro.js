@@ -36,7 +36,9 @@
 // renovou) desce para o começo do "⋯". A exceção é quem não veio da fila de
 // conferir (`naFila`) e tem uma ação do dia: o rodapé fica o de sempre e "Usar o
 // que está no PDF" vai para dentro do aviso (`usarNoAviso`). Conferido, quem
-// está na fila e ainda tem outro (`temProximo`) ganha "Conferir o próximo".
+// está na fila e ainda tem outro (`temProximo`) ganha "Conferir o próximo". Quem
+// não pode guardar a apólice nova (`semPermissao`) também: não há o que tentar
+// de novo ali.
 import {
   diasParaTerminar,
   estaValendo,
@@ -248,10 +250,22 @@ const rodapeDoProximo = deSempre => {
 
 export const rodapeDoSeguro = (
   seguro,
-  { caso = '', naFila = false, temProximo = false, ...opcoes } = {}
+  {
+    caso = '',
+    naFila = false,
+    temProximo = false,
+    semPermissao = false,
+    ...opcoes
+  } = {}
 ) => {
   const deSempre = rodapeDeSempre(seguro, opcoes);
   if (opcoes.podeEditar === false) return deSempre;
-  if (caso) return rodapeDeConferir(deSempre, caso, naFila);
-  return naFila && temProximo ? rodapeDoProximo(deSempre) : deSempre;
+  const vaiAoProximo = naFila && temProximo;
+  if (caso) {
+    const deConferir = rodapeDeConferir(deSempre, caso, naFila);
+    return semPermissao && vaiAoProximo
+      ? { ...deConferir, azul: DO_RODAPE.CONFERIR_PROXIMO }
+      : deConferir;
+  }
+  return vaiAoProximo ? rodapeDoProximo(deSempre) : deSempre;
 };

@@ -95,7 +95,8 @@ import PalavrasSimples from './renovacao/PalavrasSimples.vue';
 // certo e guardar a apólice nova perguntam antes. A apólice nova é outro seguro:
 // quem abriu a gaveta troca para ele (`abrirSeguro`). Na fila de conferir
 // (`naFila`: veio de "Conferir" ou do grupo), com outro seguro esperando
-// (`temProximo`), o azul vira "Conferir o próximo" (`conferirProximo`).
+// (`temProximo`), o azul vira "Conferir o próximo" (`conferirProximo`), também
+// quando quem abriu não pode guardar a apólice nova.
 const props = defineProps({
   apoliceId: { type: Number, default: null },
   fonte: { type: Object, required: true },
@@ -166,6 +167,8 @@ const dialogoDoAviso = useTemplateRef('dialogoDoAviso');
 const avisoNaTela = useTemplateRef('avisoNaTela');
 // A pergunta aberta sobre o PDF para conferir: os textos e o que ela confirma.
 const perguntaDoPdf = ref({ titulo: '', aviso: '', confirmar: '' });
+// O aviso (a `versao` dele) que quem está aqui não tem permissão de resolver.
+const semPermissao = ref('');
 // O que dizer quando a gaveta chegar à apólice nova: { id, texto }.
 let chegada = null;
 // A conta lê PDF? Perguntado uma vez, na primeira abertura; na dúvida, não.
@@ -220,6 +223,7 @@ const rodape = computed(() =>
     caso: paraConferir.value?.caso,
     naFila: props.naFila,
     temProximo: props.temProximo,
+    semPermissao: semPermissao.value === paraConferir.value?.versao,
     agora: props.agora,
   })
 );
@@ -406,7 +410,10 @@ const guardarNovaDoPdf = async () => {
     NAO_PODE_FECHAR
   );
   dialogoDoAviso.value?.fechar();
-  if (!certo) return;
+  if (!certo) {
+    if (aberto.semAcesso.value) semPermissao.value = versao;
+    return;
+  }
   chegada = { id: nova.id, texto: tg('AVISOS.APOLICE_NOVA_DO_PDF') };
   emit('abrirSeguro', nova.id);
 };
@@ -706,6 +713,7 @@ watch(
     corrigindo.value = false;
     paraApoliceNova.value = false;
     saidaPendente.value = null;
+    semPermissao.value = '';
     dizer(id && chegada?.id === id ? chegada.texto : '');
     chegada = null;
     if (!id) return;
@@ -864,9 +872,12 @@ onMounted(() => {
           />
         </template>
         <template v-else>
+          <!-- O giro do tamanho do ícone: gravando, o botão não muda de
+               largura. -->
           <Button
             v-if="rodape.azul"
             size="lg"
+            class="[&>svg]:!size-4"
             :class="
               rodape.secundario || !itensDoMenu.length
                 ? 'basis-full sm:basis-auto'

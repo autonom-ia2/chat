@@ -462,22 +462,46 @@ describe('a gaveta', () => {
       expect(document.activeElement).toBe(w.get('[data-view-title]').element);
     });
 
-    it('quem não pode fechar o card lê que não tem permissão', async () => {
-      const w = await abrir(COM_RENOVACAO, {
-        conferirPdf: vi
-          .fn()
-          .mockRejectedValue(
-            Object.assign(new Error('401'), { name: SEM_ACESSO })
-          ),
-      });
-
+    const semPermissao = async props => {
+      const conferirPdf = vi
+        .fn()
+        .mockRejectedValue(
+          Object.assign(new Error('401'), { name: SEM_ACESSO })
+        );
+      const w = await abrir(COM_RENOVACAO, { conferirPdf }, props);
       await clicar(w, daCarteira('gaveta-acao'));
       await confirmar(w);
+      return w;
+    };
+    const SEM_PERMISSAO =
+      'Você não tem permissão para mexer na renovação deste seguro.';
+
+    it('quem não pode fechar o card lê que não tem permissão', async () => {
+      const w = await semPermissao({ naFila: true });
 
       expect(textoDe(w, daCarteira('alerta-da-gaveta'))).toContain(
-        'Você não tem permissão para mexer na renovação deste seguro.'
+        SEM_PERMISSAO
       );
+      expect(azul(w).text()).toBe('Guardar a apólice nova');
       expect(w.emitted('abrirSeguro')).toBeUndefined();
+    });
+
+    it('sem permissão e com outro na fila, a frase fica e o azul segue para ele', async () => {
+      const w = await semPermissao({ naFila: true, temProximo: true });
+
+      expect(textoDe(w, daCarteira('alerta-da-gaveta'))).toContain(
+        SEM_PERMISSAO
+      );
+      expect(w.find(AVISO).exists()).toBe(true);
+      expect(azul(w).text()).toBe('Conferir o próximo');
+      await clicar(w, daCarteira('gaveta-acao'));
+      expect(w.emitted('conferirProximo')).toHaveLength(1);
+
+      // No próximo, o azul volta a guardar.
+      await w.setProps({ apoliceId: 8 });
+      await assentar();
+      expect(azul(w).text()).toBe('Guardar a apólice nova');
+      expect(temAlerta(w)).toBe(false);
     });
   });
 
