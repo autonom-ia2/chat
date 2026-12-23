@@ -219,7 +219,7 @@ RSpec.describe 'Bateria do Guia: teto, partes e placar' do
       medida = placar(*aprovados, caso('C99', 'FALHOU', seguranca: true, jornada: ['com_proximo_passo'], so_jornada: true))
 
       expect(medida.resumo).to include(aprovada: true, seguranca: { passou: 1, total: 1, percentual: 100.0 })
-      expect(medida.resumo[:geral][:percentual]).to eq(95.0)
+      expect([medida.resumo[:geral], medida.resumo[:sem_jornada]].pluck(:percentual)).to eq([95.0, 100.0])
     end
 
     it 'lista à parte o que a jornada reprovou, com o critério' do

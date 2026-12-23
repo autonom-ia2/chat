@@ -1493,6 +1493,7 @@ RSpec.describe 'Guia: bateria de cenários reais de administrador', :bateria_gui
       tarefa = tarefas.sole
       comecar!(tarefa)
       perform_enqueued_jobs(only: EventDispatcherJob) { Autonomia::Guide::TarefaJob.perform_now(tarefa.id) }
+      rodada[:turnos].last.depois = "A pessoa tocou em Começar: a tarefa ficou #{tarefa.reload.status}, pelo motivo #{tarefa.motivo_pausa}"
 
       expect(tarefa.reload.status).to eq('pausada')
       expect(tarefa.motivo_pausa).to eq('mensagens')
