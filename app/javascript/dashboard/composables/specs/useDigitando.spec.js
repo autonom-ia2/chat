@@ -17,7 +17,10 @@ describe('useDigitando', () => {
 
   beforeEach(() => {
     vi.useFakeTimers();
-    vista = Object.assign(new EventTarget(), { height: window.innerHeight });
+    vista = Object.assign(new EventTarget(), {
+      height: window.innerHeight,
+      scale: 1,
+    });
     Object.defineProperty(window, 'visualViewport', {
       value: vista,
       configurable: true,
@@ -59,8 +62,26 @@ describe('useDigitando', () => {
 
   it('com o foco no campo e o teclado ainda subindo, segue escrevendo', async () => {
     campo.focus();
-    vi.advanceTimersByTime(1000);
+    vi.advanceTimersByTime(900);
     expect(digitando.value).toBe(true);
+    await teclado(300);
+    vi.advanceTimersByTime(5000);
+    expect(digitando.value).toBe(true);
+  });
+
+  it('campo que ganhou foco sem abrir teclado não esconde a barra', () => {
+    campo.focus();
+    vi.advanceTimersByTime(1000);
+    expect(digitando.value).toBe(false);
+  });
+
+  it('zoom de pinça não é teclado', async () => {
+    vista.height = window.innerHeight / 2;
+    vista.scale = 2;
+    vista.dispatchEvent(new Event('resize'));
+    campo.focus();
+    vi.advanceTimersByTime(1000);
+    expect(digitando.value).toBe(false);
   });
 
   it('saiu do campo com o teclado ainda na tela: espera ele descer', async () => {
