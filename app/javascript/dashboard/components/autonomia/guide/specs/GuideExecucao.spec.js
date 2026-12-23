@@ -167,6 +167,20 @@ describe('GuideExecucao', () => {
     });
   });
 
+  it('acompanha o desfazer feito em outro lugar', async () => {
+    const wrapper = montar();
+    await wrapper.setProps({
+      execucao: execucao({
+        desfazivel: false,
+        desfeita_em: '2026-10-02T18:05:00Z',
+        relatorio: { desfeitas: 2, conflitos: [] },
+      }),
+    });
+
+    expect(wrapper.text()).toContain('AUTONOMIA_GUIDE.DONE.UNDONE');
+    expect(wrapper.find('button').exists()).toBe(false);
+  });
+
   it('a que alguém já ligou aparece sem botão', () => {
     const wrapper = montar({
       execucao: execucao({

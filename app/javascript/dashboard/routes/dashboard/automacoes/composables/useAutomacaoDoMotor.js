@@ -56,7 +56,7 @@ export function useAutomacaoDoMotor(id) {
           )
         : await AutomacoesAPI.desligar(automacao.value.id);
       juntar(data);
-      if (ligar) useAutonomiaGuideStore().marcarAutomacaoLigada(data.id);
+      useAutonomiaGuideStore().marcarAutomacao(data.id, ligar);
       useAlert(
         ligar ? t('AUTOMACOES.LISTA.LIGOU') : t('AUTOMACOES.LISTA.DESLIGOU')
       );

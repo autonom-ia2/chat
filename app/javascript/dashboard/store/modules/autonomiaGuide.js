@@ -510,13 +510,13 @@ const atualizarExecucao = execucao =>
       m.execucao = execucao;
     });
 
-// A automação que tinha ficado pausada foi ligada: o cartão para de pedir isso.
-const marcarAutomacaoLigada = id =>
+// Ligou ou desligou a automação que tinha ficado pausada: o cartão acompanha.
+const marcarAutomacao = (id, ligada) =>
   state.messages.forEach(m => {
     (m.execucao?.relatorio?.conflitos || [])
       .filter(c => c.motivo === 'ficou_pausada' && c.id === id)
       .forEach(c => {
-        c.ligada = true;
+        c.ligada = ligada;
       });
   });
 
@@ -545,7 +545,7 @@ export const useAutonomiaGuideStore = () => ({
   perguntaPendente,
   marcarAcao,
   atualizarExecucao,
-  marcarAutomacaoLigada,
+  marcarAutomacao,
   esquecerLembranca,
   reset,
   toHistory,

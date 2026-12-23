@@ -1,5 +1,5 @@
 <script setup>
-import { ref, computed, nextTick } from 'vue';
+import { ref, computed, nextTick, watch } from 'vue';
 import { useI18n } from 'vue-i18n';
 import { useRouter } from 'vue-router';
 import AutonomiaGuideAPI from 'dashboard/api/autonomiaGuide';
@@ -45,6 +45,13 @@ const PAUSADA = 'ficou_pausada';
 // Cópia local: o desfazer devolve a execução atualizada e o cartão passa a
 // mostrar o desfecho sem depender de quem o desenhou.
 const atual = ref({ ...props.execucao });
+// Desfeita em outro lugar (a lista "Feito pelo Guia"): este cartão acompanha.
+watch(
+  () => props.execucao,
+  nova => {
+    atual.value = { ...nova };
+  }
+);
 const desfazendo = ref(false);
 const erro = ref('');
 const desfechoRef = ref(null);

@@ -569,7 +569,9 @@ describe('autonomiaGuide store — o cartão do Desfazer', () => {
       passos: [],
       relatorio: { desfeitas: 1, conflitos },
     });
-    store.marcarAutomacaoLigada(42);
+    store.marcarAutomacao(42, true);
+    store.marcarAutomacao(43, true);
+    store.marcarAutomacao(43, false);
 
     const { execucao } = store.messages[0];
     expect(execucao.desfazivel).toBe(false);
