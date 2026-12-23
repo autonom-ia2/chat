@@ -1,7 +1,10 @@
 import { computed, nextTick, reactive, ref, watch } from 'vue';
 import { useRoute, useRouter } from 'vue-router';
-import { useDocumentVisibility, useIntersectionObserver } from '@vueuse/core';
-import { usePainelDoGuia } from 'dashboard/composables/usePainelDoGuia';
+import {
+  until,
+  useDocumentVisibility,
+  useIntersectionObserver,
+} from '@vueuse/core';
 import AutonomiaGuideAPI from 'dashboard/api/autonomiaGuide';
 import { useAutonomiaGuideStore } from 'dashboard/store/modules/autonomiaGuide';
 import { useAvisosDoGuia } from './useAvisosDoGuia';
@@ -20,17 +23,18 @@ export function useAvisosNaConversa({
   falhouAoAbrir,
   abrirConversa,
   reabrirConversaAtual,
+  // Tira o histórico e "O que eu sei" da frente da conversa.
+  voltarParaAConversa,
 }) {
   const route = useRoute();
   const router = useRouter();
-  const { abrir } = usePainelDoGuia();
   const store = useAutonomiaGuideStore();
   const { messages } = store;
   const paginaVisivel = useDocumentVisibility();
 
   // #935 — o aviso é um turno da conversa mais recente. Os que ainda não foram
   // vistos e já estão na conversa carregada:
-  const { naoVistos, marcarVistos } = useAvisosDoGuia();
+  const { naoVistos, marcarVistos, pedidos, abrirNoAviso } = useAvisosDoGuia();
   const novosNaConversa = computed(() =>
     messages
       .map(item => item.aviso?.id)
@@ -109,7 +113,9 @@ export function useAvisosNaConversa({
       const { data } = await AutonomiaGuideAPI.conversaAtual();
       const continuaLendo = store.conversaAtual() === lendo && !ocupada();
       if (data?.id !== lendo || !continuaLendo) return false;
-      store.acrescentarAvisos(data);
+      store.acrescentarAvisos(
+        data.turnos.filter(turno => naoVistos.value.includes(turno.aviso_id))
+      );
     } catch {
       // o número continua na entrada do Guia
     }
@@ -117,11 +123,16 @@ export function useAvisosNaConversa({
   };
 
   const trazerAviso = async () => {
-    if (messages.length && (await juntarNaConversaAberta())) {
+    const lendo = store.conversaAtual();
+    const mensagens = messages.length;
+    if (mensagens && (await juntarNaConversaAberta())) {
       mostrarPrimeiroAviso();
       return;
     }
-    if (ocupada()) return;
+    // Durante a espera a pessoa abriu outra conversa ou escreveu: fica onde está.
+    const mudou =
+      store.conversaAtual() !== lendo || messages.length !== mensagens;
+    if (ocupada() || mudou) return;
     await abrirConversa(conversaDoAviso, () => {
       falhouAoAbrir.value = true;
     });
@@ -148,6 +159,13 @@ export function useAvisosNaConversa({
     else trazerAviso();
   });
 
+  watch(pedidos, async () => {
+    if (embutido || !showPanel.value) return;
+    voltarParaAConversa();
+    await until(abrindoConversa).toBe(false);
+    trazerAviso();
+  });
+
   // #944 — o link do push e do e-mail do aviso urgente (`?guia=aviso`) abre o
   // painel, que reabre a conversa do aviso. O parâmetro sai do endereço: recarregar
   // a página não abre o Guia de novo.
@@ -155,7 +173,7 @@ export function useAvisosNaConversa({
     () => route?.query?.guia,
     guia => {
       if (embutido || !guia) return;
-      abrir();
+      abrirNoAviso();
       const query = Object.fromEntries(
         Object.entries(route.query).filter(([chave]) => chave !== 'guia')
       );

@@ -405,10 +405,10 @@ const hidratar = (conversa, avisos = {}) => {
 
 // #4084 — os avisos que chegaram com a conversa na tela entram no fim dela. O resto
 // fica como está: uma pergunta que não chegou ao servidor só existe aqui.
-const acrescentarAvisos = conversa => {
+const acrescentarAvisos = turnos => {
   const naTela = new Set(state.messages.map(m => m.aviso?.id).filter(Boolean));
-  (conversa?.turnos || [])
-    .filter(turno => turno.aviso_id && !naTela.has(turno.aviso_id))
+  turnos
+    .filter(turno => !naTela.has(turno.aviso_id))
     .map(turno => respostaDoTurno(turno, {}))
     .filter(Boolean)
     .forEach(resposta => addAssistantMessage(resposta));

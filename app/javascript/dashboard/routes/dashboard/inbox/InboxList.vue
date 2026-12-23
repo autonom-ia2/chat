@@ -5,7 +5,7 @@ import { useRoute, useRouter } from 'vue-router';
 import { useStore, useMapGetter } from 'dashboard/composables/store';
 import { useAlert, useTrack } from 'dashboard/composables';
 import { useUISettings } from 'dashboard/composables/useUISettings';
-import { usePainelDoGuia } from 'dashboard/composables/usePainelDoGuia';
+import { useAvisosDoGuia } from 'dashboard/components/autonomia/guide/useAvisosDoGuia';
 import wootConstants from 'dashboard/constants/globals';
 import { INBOX_EVENTS } from 'dashboard/helper/AnalyticsHelper/events';
 
@@ -44,7 +44,7 @@ const route = useRoute();
 const router = useRouter();
 const store = useStore();
 const { uiSettings } = useUISettings();
-const { abrir: abrirGuia } = usePainelDoGuia();
+const { abrirNoAviso } = useAvisosDoGuia();
 
 const notificationList = ref(null);
 const page = ref(1);
@@ -194,7 +194,7 @@ const setSavedFilter = () => {
 // #935 — o aviso do Guia não abre conversa: marca como lido e abre o Guia, onde ele está.
 const abrirAvisoDoGuia = async notificationItem => {
   const { id, primaryActorId, primaryActorType } = notificationItem;
-  abrirGuia();
+  abrirNoAviso();
   try {
     await store.dispatch('notifications/read', {
       id,

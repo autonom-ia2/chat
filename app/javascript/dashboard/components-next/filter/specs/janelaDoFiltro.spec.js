@@ -27,8 +27,10 @@ describe('useJanelaDoFiltro', () => {
 
   it.each([
     ['celular', 390, 0, true],
+    ['celular deitado, com ou sem a barra dos passos', 667, 0, true],
     ['computador estreito com o Guia ao lado', 1024, 400, true],
     ['computador sem o Guia', 1024, 0, false],
+    ['computador comum com o Guia ao lado', 1440, 400, true],
     ['tela larga com o Guia ao lado', 1920, 520, false],
   ])('%s', async (_, tela, aoLado, ocupaAPagina) => {
     const wrapper = await abrir(tela, aoLado);

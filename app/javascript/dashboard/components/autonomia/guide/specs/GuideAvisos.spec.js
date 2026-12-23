@@ -350,6 +350,63 @@ describe('avisos do Guia', () => {
       wrapper.unmount();
     });
 
+    it('tocar no aviso com o Guia aberto em outra conversa mostra o aviso', async () => {
+      const { API, emitter, BUS_EVENTS, useAvisosDoGuia } =
+        await carregarModulos();
+      API.avisos.mockResolvedValue({ data: { avisos: [], novos: 0 } });
+      const avisos = useAvisosDoGuia();
+      await avisos.carregar();
+      const wrapper = await abrirPainel(API, { id: 3, turnos: [PERGUNTA] });
+      API.conversaAtual.mockResolvedValue({
+        data: { id: 4, turnos: [turnoDeAviso(9, 'Conexão caída.')] },
+      });
+      await chegarAviso(emitter, BUS_EVENTS, 9);
+      expect(wrapper.findAll('[data-aviso]')).toHaveLength(0);
+
+      avisos.abrirNoAviso();
+      await flushPromises();
+      await nextTick();
+
+      expect(wrapper.findAll('[data-aviso]')).toHaveLength(1);
+      expect(API.marcarAviso).toHaveBeenCalledWith(9, 'visto');
+      wrapper.unmount();
+    });
+
+    it('a busca lenta do aviso não troca a conversa aberta nesse meio tempo', async () => {
+      const { API, emitter, BUS_EVENTS, useAvisosDoGuia } =
+        await carregarModulos();
+      API.avisos.mockResolvedValue({ data: { avisos: [], novos: 0 } });
+      await useAvisosDoGuia().carregar();
+      const wrapper = await abrirPainel(API, { id: 3, turnos: [PERGUNTA] });
+      painelAberto.value = false;
+      await nextTick();
+      await chegarAviso(emitter, BUS_EVENTS, 9);
+      let entregar;
+      API.conversaAtual.mockReturnValue(
+        new Promise(resolve => {
+          entregar = resolve;
+        })
+      );
+      API.conversa.mockResolvedValue({
+        data: { id: 5, turnos: [{ ...PERGUNTA, pergunta: 'A escolhida' }] },
+      });
+      painelAberto.value = true;
+      await nextTick();
+
+      wrapper.getComponent({ name: 'GuideHeader' }).vm.$emit('historico');
+      await flushPromises();
+      wrapper.getComponent({ name: 'GuideHistorico' }).vm.$emit('abrir', 5);
+      await flushPromises();
+      entregar({
+        data: { id: 3, turnos: [PERGUNTA, turnoDeAviso(9, 'Conexão caída.')] },
+      });
+      await flushPromises();
+
+      expect(wrapper.text()).toContain('A escolhida');
+      expect(wrapper.text()).not.toContain('Conexão caída.');
+      wrapper.unmount();
+    });
+
     it('aviso da mesma conversa entra no fim dela e vira visto', async () => {
       const { API, emitter, BUS_EVENTS, useAvisosDoGuia } =
         await carregarModulos();

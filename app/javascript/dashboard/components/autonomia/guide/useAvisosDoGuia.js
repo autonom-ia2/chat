@@ -1,6 +1,7 @@
-import { computed, ref } from 'vue';
+import { computed, readonly, ref } from 'vue';
 import AutonomiaGuideAPI from 'dashboard/api/autonomiaGuide';
 import { useMapGetter } from 'dashboard/composables/store';
+import { usePainelDoGuia } from 'dashboard/composables/usePainelDoGuia';
 import { emitter } from 'shared/helpers/mitt';
 import { BUS_EVENTS } from 'shared/constants/busEvents';
 
@@ -9,6 +10,8 @@ import { BUS_EVENTS } from 'shared/constants/busEvents';
 // conversa, e cada um vira visto quando aparece na tela (#4084). O número sobe sozinho pelo ActionCable.
 // Só administrador recebe aviso: para os outros, nada é buscado.
 const novos = ref([]);
+// Quantas vezes a pessoa pediu para ver o aviso com o Guia já aberto.
+const pedidos = ref(0);
 let carregadoPara = null;
 let ouvindo = false;
 
@@ -20,6 +23,15 @@ export function useAvisosDoGuia() {
   const papel = useMapGetter('getCurrentRole');
   const isAdmin = computed(() => papel.value === 'administrator');
   const accountId = useMapGetter('getCurrentAccountId');
+
+  const { aberto, abrir } = usePainelDoGuia();
+
+  // Tocou no aviso (notificação ou link): abrir o painel já o traz; com ele aberto
+  // em outra conversa, é este pedido que troca para a do aviso.
+  const abrirNoAviso = () => {
+    if (aberto.value) pedidos.value += 1;
+    else abrir();
+  };
 
   if (!ouvindo) {
     emitter.on(BUS_EVENTS.GUIDE_AVISO_CREATED, chegou);
@@ -58,5 +70,12 @@ export function useAvisosDoGuia() {
     );
   };
 
-  return { naoVistos, quantidade, carregar, marcarVistos };
+  return {
+    naoVistos,
+    quantidade,
+    carregar,
+    marcarVistos,
+    pedidos: readonly(pedidos),
+    abrirNoAviso,
+  };
 }

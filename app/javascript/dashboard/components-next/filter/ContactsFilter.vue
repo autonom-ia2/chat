@@ -124,13 +124,13 @@ const outsideClickHandler = [
     <div
       v-if="comFundo"
       data-fundo-do-filtro
-      class="fixed inset-0 z-40 bg-n-alpha-black2 backdrop-blur-[4px]"
+      class="fixed inset-0 z-[60] bg-n-alpha-black2 backdrop-blur-[4px]"
       aria-hidden="true"
     />
     <div
       v-on-click-outside="outsideClickHandler"
       data-janela-de-filtro
-      class="z-40 overflow-visible border border-n-weak bg-n-alpha-3 backdrop-blur-[100px] shadow-lg rounded-xl"
+      class="overflow-visible border border-n-weak bg-n-alpha-3 backdrop-blur-[100px] shadow-lg rounded-xl"
       :class="classeDaJanela"
     >
       <h3 class="text-base font-medium leading-6 text-n-slate-12">

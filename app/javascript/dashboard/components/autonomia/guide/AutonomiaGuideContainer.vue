@@ -401,6 +401,10 @@ useAvisosNaConversa({
   falhouAoAbrir,
   abrirConversa,
   reabrirConversaAtual,
+  voltarParaAConversa: () => {
+    vendoHistorico.value = false;
+    vendoMemoria.value = false;
+  },
 });
 
 // The guide thread is a global module-level singleton; clear it when switching accounts so the

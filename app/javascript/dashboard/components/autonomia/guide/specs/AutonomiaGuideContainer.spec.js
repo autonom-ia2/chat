@@ -980,12 +980,14 @@ describe('AutonomiaGuideContainer', () => {
   it('opens the panel from the alert link and drops the parameter from the address', async () => {
     rotaAtual.query = { guia: 'aviso', outro: '1' };
     try {
+      mockPainel.value = false;
       wrapper = mountGuide();
       await flushPromises();
 
       expect(abrirGuia).toHaveBeenCalledTimes(1);
       expect(routerReplace).toHaveBeenCalledWith({ query: { outro: '1' } });
     } finally {
+      mockPainel.value = true;
       delete rotaAtual.query;
     }
   });
