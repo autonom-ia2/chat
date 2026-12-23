@@ -10,10 +10,13 @@ class Autonomia::Guide::PaginasSeguintes
   PRAZO = 3
 
   # `resumir`: do corpo para um `Resumo`. O bloco de `texto` lê a página de número n e devolve a resposta da plataforma.
-  def initialize(corpo:, filtros:, resumir:)
+  # `item`: o id do único item que interessa. A lista de várias páginas mostra o começo de um texto comprido, e a releitura
+  # dele não sabe em que página ele estava.
+  def initialize(corpo:, filtros:, resumir:, item: nil)
     @corpo = corpo
     @filtros = filtros
     @resumir = resumir
+    @item = item.presence&.to_s
     @paginas = 1
   end
 
@@ -28,7 +31,7 @@ class Autonomia::Guide::PaginasSeguintes
       @corpo, escolhido = proximo
       @paginas += 1
     end
-    "#{escolhido.texto}#{aviso}"
+    @item ? escolhido.texto : "#{escolhido.texto}#{aviso}"
   end
 
   private
@@ -40,12 +43,15 @@ class Autonomia::Guide::PaginasSeguintes
   # Existe mais, tudo o que veio coube e, pelo tamanho médio, outra página também cabe.
   def cabe_outra?(resumo)
     return false if @paginas >= MAX_PAGINAS || !falta_ler?
+    return !veio_o_item? if @item
 
     texto = resumo.texto
     itens = lista_em(dados_de(@corpo)).size
     !resumo.cortou? && itens + (itens / @paginas) <= ::Autonomia::Guide::Resumo::MAX_ITENS &&
       texto.length + (texto.length / @paginas) <= resumo.teto
   end
+
+  def veio_o_item? = lista_em(dados_de(@corpo)).any? { |item| item['id'].to_s == @item }
 
   def falta_ler?
     return false if @acabou
@@ -89,7 +95,12 @@ class Autonomia::Guide::PaginasSeguintes
     lidos + novos unless @acabou
   end
 
-  def dados_de(corpo) = JSON.parse(corpo.to_s)
+  # Resposta que não é JSON (planilha exportada) não tem página: nil, e vai o que o `Resumo` fez dela.
+  def dados_de(corpo)
+    JSON.parse(corpo.to_s)
+  rescue JSON::ParserError
+    nil
+  end
 
   def lista_em(dados) = ::Autonomia::Guide::Resumo.lista_em(dados)
 
