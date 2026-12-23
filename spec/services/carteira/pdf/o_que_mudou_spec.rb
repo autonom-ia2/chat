@@ -121,6 +121,60 @@ RSpec.describe Carteira::Pdf::OQueMudou do
       expect(apolice.eventos.order(:id).pluck(:tipo)).to eq(%w[pdf_anexado])
     end
 
+    # #4066: com o agente que conhece o seguro, guardar por aqui vale como conferência.
+    describe 'a conferência' do
+      let(:do_pdf) do
+        { 'seguradora' => 'Seguradora Exemplo', 'numero' => 'EX-000111', 'inicio_vigencia' => '2026-01-01', 'fim_vigencia' => '2027-02-01',
+          'segurado_nome' => 'Pessoa Exemplo', 'segurado_documento' => '10020030088' }
+      end
+      let(:da_renovacao) { do_pdf.merge('inicio_vigencia' => '2027-01-01', 'fim_vigencia' => '2028-01-01') }
+
+      before { allow(Carteira::Coberturas).to receive(:liberada?).and_return(true) }
+
+      def guardar(campos, usar = [])
+        item_lido(campos)
+        described_class.new(apolice, user: user).call(leitura.id, usar)
+        apolice.reload
+      end
+
+      it 'o que a pessoa deixou diferente fica conferido, e o PDF espera a leitura' do
+        expect(guardar(do_pdf)).to have_attributes(coberturas: { 'conferido' => { 'usar' => 'anexar' } }, coberturas_do_pdf: apolice.pdf.blob_id,
+                                                   coberturas_pedidas_em: nil, fim_vigencia: Date.new(2027, 1, 1), dono_documento: '10020030088')
+      end
+
+      it 'o PDF da renovação não muda campo nem dono, e fica com o aviso' do
+        guardar(da_renovacao)
+
+        expect(Carteira::Pdf::Conferencia.aviso(apolice)).to include('caso' => 'renovacao', 'fim_vigencia' => '2028-01-01')
+        expect(apolice).to have_attributes(numero: 'EX-000111', fim_vigencia: Date.new(2027, 1, 1), dono_documento: nil)
+      end
+
+      it 'o de outro segurado fica com o aviso' do
+        guardar(do_pdf.merge('numero' => 'EX-000333', 'segurado_nome' => 'Outra Pessoa'))
+        expect(Carteira::Pdf::Conferencia.aviso(apolice)['caso']).to eq('outro')
+      end
+
+      it 'o que tem o número de outro seguro também' do
+        criar_apolice(pessoa, seguradora: 'Seguradora Exemplo', numero: 'EX-000333', fim_vigencia: Date.new(2027, 2, 1))
+        guardar(do_pdf.merge('numero' => 'EX-000333'))
+
+        expect(Carteira::Pdf::Conferencia.aviso(apolice)['caso']).to eq('numero')
+      end
+
+      it 'sem número nem fim no PDF, quem confere é a leitura das coberturas' do
+        expect(guardar(do_pdf.except('numero', 'fim_vigencia'))).to have_attributes(coberturas: nil, coberturas_do_pdf: nil)
+      end
+
+      it 'sem o agente na conta, não há conferência nem aviso, e a leitura não fala em renovação' do
+        allow(Carteira::Coberturas).to receive(:liberada?).and_return(false)
+        item_lido(da_renovacao)
+
+        expect(Carteira::Pdf::Andamento.new(apolice, leitura.id).call).to include(estado: 'lido', renovacao: false)
+        described_class.new(apolice, user: user).call(leitura.id, [])
+        expect(apolice.reload.coberturas).to be_nil
+      end
+    end
+
     it 'recusa campo que não é da gaveta e leitura de outro seguro' do
       item_lido({ 'seguradora' => 'Seguradora Exemplo' })
       outro = criar_apolice(pessoa, numero: 'EX-000222')

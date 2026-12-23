@@ -14,6 +14,9 @@
 #   planilha), como no gravador único.
 # - O PDF do item vai para o seguro (troca o que estava, como guardar outro PDF) e a história ganha `pdf_anexado`. O
 #   arquivo não é copiado: o mesmo arquivo passa do item para o seguro, e a leitura sai.
+# - #4066: com o agente que conhece o seguro ligado na conta, guardar por aqui vale como conferência: o que ficou diferente do
+#   PDF foi escolha da pessoa, e as coberturas são lidas assim mesmo. O PDF da renovação, o de outro segurado e o que tem o
+#   número de outro seguro não são conferidos por aqui: o aviso já fica no seguro (Carteira::Pdf::Conferencia).
 # Tudo numa transação, com o seguro travado.
 class Carteira::Pdf::Aceitar
   DE_NOVO = Carteira::Guardar::DE_NOVO_DA.fetch('pdf')
@@ -48,8 +51,11 @@ class Carteira::Pdf::Aceitar
     o_que_mudou = Carteira::Pdf::OQueMudou.new(@apolice, item)
     antes = @apolice.numero_chave
     trocar(o_que_mudou.valores.slice(*usar))
-    dar_o_dono(item, outra: antes && antes != @apolice.numero_chave)
+    outra = antes && antes != @apolice.numero_chave
+    # O PDF da renovação que manteve o número não diz de quem é o seguro que está terminando.
+    dar_o_dono(item, outra: outra) if outra || !diferenca(item).emenda?
     passar_o_pdf(item)
+    conferir(item)
     item.leitura.destroy!
   end
 
@@ -70,6 +76,23 @@ class Carteira::Pdf::Aceitar
     documento = Carteira::DonoDoSeguro.do_pdf(@apolice, %w[numero segurado_documento].index_with { |nome| lido.certo(nome) })
     @apolice.update!(dono_documento: documento) if documento || outra
   end
+
+  # Depois de `trocar` e de `dar_o_dono`: vale o que continua diferente.
+  def conferir(item)
+    return Carteira::Coberturas.esquecer(@apolice) unless Carteira::Coberturas.liberada?(@apolice.account)
+
+    do_pdf = diferenca(item)
+    aviso = do_pdf.call
+    if aviso && aviso['caso'] != Carteira::Coberturas::Diferenca::IGUAL
+      Carteira::Coberturas.gravar(@apolice, **Carteira::Coberturas.a_conferir(@apolice.pdf.blob_id, aviso))
+    elsif do_pdf.comparavel?
+      Carteira::Coberturas.gravar(@apolice, **Carteira::Coberturas.conferido(@apolice.pdf.blob_id, { 'usar' => 'anexar' }))
+    else
+      Carteira::Coberturas.esquecer(@apolice)
+    end
+  end
+
+  def diferenca(item) = Carteira::Coberturas::Diferenca.do_item(@apolice, item)
 
   def coluna(campo)
     Carteira::Campos::COLUNAS.fetch(campo)
