@@ -1,0 +1,110 @@
+require 'rails_helper'
+
+# O Guia sabe o que já fez, o que a pessoa confirmou e o que está aberto (#4082, memória PR 2).
+# rubocop:disable RSpec/DescribeClass
+RSpec.describe 'Guia: o que já fez e o que está em andamento' do
+  let(:conta) { create(:account, name: 'Padaria [Sol]') }
+  let(:pessoa) { create(:user, account: conta, name: 'Ana Souza') }
+  let(:conversa) { Autonomia::Guide::Conversa.create!(account: conta, user: pessoa, titulo: 'teste') }
+
+  before { conta.update!(custom_attributes: { 'timezone' => 'America/Cuiaba' }) }
+
+  def fez(frase, feito: true, user: pessoa, **campos)
+    Autonomia::Guide::Execucao.abrir(account: conta, user: user).tap do |execucao|
+      execucao.registrar_passo(acao: 'POST labels', frase: frase, feito: feito)
+      execucao.update!(campos)
+    end
+  end
+
+  def propos(descricao, **)
+    turno = Autonomia::Guide::Turno.abrir(conversa: conversa, pedido_id: SecureRandom.uuid, pergunta: 'apaga', tela: 'home')
+    turno.update!(status: 'done', resposta: 'Confirma?', acao: { nome: 'DELETE labels/1', descricao: descricao }, **)
+  end
+
+  def tarefa(status, **)
+    Autonomia::Guide::Tarefa.create!(account: conta, user: pessoa, status: status, descricao: 'Arrumar os telefones', total: 50, feitos: 25, **)
+  end
+
+  def feitos(user = pessoa) = Autonomia::Guide::Memorias::Feitos.new(account: conta, user: user).bloco
+  def em_andamento(user = pessoa) = Autonomia::Guide::Memorias::EmAndamento.new(account: conta, user: user).bloco
+
+  describe 'o que já fez' do
+    it 'diz o desfecho de cada coisa: feito, desfeito e o que não deu certo', :aggregate_failures do
+      fez('Criar a etiqueta vip')
+      fez('Criar a etiqueta teste', desfeita_em: Time.current)
+      fez('Criar a caixa do site', feito: false)
+
+      expect(feitos).to include('Criar a etiqueta vip (feito)', 'Criar a etiqueta teste (feito, e depois desfeito)',
+                                'Criar a caixa do site (não deu certo)')
+    end
+
+    it 'sabe o que a pessoa confirmou no cartão' do
+      propos('Apagar a etiqueta antiga', acao_estado: 'feita', acao_resultado: 'Pronto.')
+
+      expect(feitos).to include('Apagar a etiqueta antiga (a pessoa confirmou no cartão, e foi feito)')
+    end
+
+    it 'uma tarefa longa é um item só, e não um por lote', :aggregate_failures do
+      longa = tarefa('concluida')
+      2.times { fez('Mudar um telefone', task_id: longa.id) }
+
+      expect(feitos).to include('Arrumar os telefones (tarefa concluída: 25 de 50 feitos)')
+      expect(feitos).not_to include('Mudar um telefone')
+    end
+
+    it 'mostra os 8 mais novos, com a hora no fuso da conta', :aggregate_failures do
+      travel_to(Time.utc(2026, 12, 23, 15, 0)) { 10.times { |n| fez("Item #{n}.") } }
+
+      travel_to(Time.utc(2026, 12, 23, 16, 0)) do
+        expect(feitos.scan('Item ').size).to eq(8)
+        expect(feitos).to include('- 23/12 11:00 Item')
+      end
+    end
+
+    it 'esquece o que passou de 5 dias e nunca mostra o que fez para outra pessoa', :aggregate_failures do
+      travel_to(6.days.ago) { fez('Coisa antiga') }
+      fez('Coisa do colega', user: create(:user, account: conta))
+
+      expect(feitos).to be_nil
+    end
+  end
+
+  describe 'em andamento' do
+    it 'mostra a tarefa que espera a pessoa e a que está andando', :aggregate_failures do
+      tarefa('aguardando_ok_canario')
+      tarefa('rodando')
+
+      expect(em_andamento).to include('esperando a pessoa conferir e tocar em seguir: 25 de 50 feitos', 'andando: 25 de 50 feitos')
+      expect(feitos).to be_nil
+    end
+
+    it 'mostra a ação que espera o toque, e ela sai depois da confirmação', :aggregate_failures do
+      propos('Apagar a etiqueta antiga')
+      expect(em_andamento).to include('Apagar a etiqueta antiga (você propôs no cartão, e ela ainda não confirmou')
+
+      Autonomia::Guide::Turno.last.update!(acao_estado: 'feita')
+      expect(em_andamento).to be_nil
+    end
+
+    it 'com muita coisa aberta, diz quantas ficaram de fora' do
+      7.times { tarefa('pausada') }
+
+      expect(em_andamento).to include('- e mais 2')
+    end
+  end
+
+  it 'sabe o nome da pessoa e o da empresa, sem deixar o nome fechar o bloco' do
+    account_user = conta.account_users.find_by(user_id: pessoa.id)
+    texto = Autonomia::Guide::Cabecalho.call(account: conta, role: 'agent', route_context: 'home', route_params: {}, account_user: account_user)
+
+    expect(texto).to include('Nome da pessoa: Ana Souza. Empresa (nome da conta): Padaria Sol. Tela atual: home.')
+  end
+
+  it 'a frase de "sem crédito" não volta como fala do Guia' do
+    turno = Autonomia::Guide::Turno.abrir(conversa: conversa, pedido_id: SecureRandom.uuid, pergunta: 'oi', tela: 'home')
+    turno.update!(status: 'done', resposta: 'Acabou o crédito.', diagnostico: { 'sem_resposta' => 'ia_sem_credito' })
+
+    expect(conversa.historico).to eq([{ role: 'user', content: 'oi' }])
+  end
+end
+# rubocop:enable RSpec/DescribeClass

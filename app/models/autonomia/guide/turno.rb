@@ -125,7 +125,13 @@ class Autonomia::Guide::Turno < ApplicationRecord
   def mensagens
     return [{ role: 'assistant', content: "#{resposta}\n(aviso #{aviso_id})" }] if aviso_id
 
-    [{ role: 'user', content: pergunta }, ({ role: 'assistant', content: resposta } if resposta.present?)].compact
+    [{ role: 'user', content: pergunta }, ({ role: 'assistant', content: resposta } if resposta.present? && !sem_resposta?)].compact
+  end
+
+  # O Guia só disse por que não respondeu (`Registro#sem_resposta`). Resolvido o motivo, essa frase não é fala dele: no
+  # histórico, faria o modelo achar que a IA da conta continua sem crédito.
+  def sem_resposta?
+    diagnostico.is_a?(Hash) && diagnostico['sem_resposta'].present?
   end
 
   # O pedido que leu esta mensagem e respondeu por ela (status `junto`).
