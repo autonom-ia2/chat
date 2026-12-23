@@ -9,7 +9,10 @@ import ListaDeSeguros from '../../components/carteira/ListaDeSeguros.vue';
 import { DO_RODAPE } from '../../carteira/rodapeDoSeguro';
 import { esquecerEscritasDaCarteira } from '../../demo/carteira';
 import { carteiraFonte } from '../../fonte/carteiraFonte';
-import { GRUPOS_DE_SEGUROS } from '../../fonte/gruposDeSeguros';
+import {
+  GRUPO_PDF_PARA_CONFERIR,
+  GRUPOS_DE_SEGUROS,
+} from '../../fonte/gruposDeSeguros';
 import { POR_PAGINA } from '../../fonte/listaFonte';
 import {
   assentar,
@@ -40,6 +43,7 @@ vi.mock('dashboard/api/relacionamentosSeguros', () => ({
     opcoesDeFiltro: vi.fn(),
     seguro: vi.fn(),
     historia: vi.fn(),
+    conferirPdf: vi.fn(),
   },
 }));
 const permissoes = vi.hoisted(() => ({ podeEditar: true }));
@@ -219,7 +223,10 @@ describe('os grupos e a lista', () => {
     const pilulas = w.findAll('[data-grupo]');
 
     expect(pilulas.map(pilula => pilula.attributes('data-grupo'))).toEqual(
-      GRUPOS_DE_SEGUROS.map(grupo => grupo.id)
+      GRUPOS_DE_SEGUROS.map(grupo => grupo.id).filter(
+        // Nenhum PDF para conferir na demonstração: o grupo não aparece.
+        id => id !== GRUPO_PDF_PARA_CONFERIR
+      )
     );
     expect(pilulas[0].text()).toContain('Todos');
     expect(pilulas[0].text()).toContain(String(carteira.resumo.total));
@@ -552,6 +559,73 @@ describe('fora da demonstração (o servidor)', () => {
       grupo: 'vencido',
       ordem: 'vence_primeiro',
       pagina: 1,
+    });
+  });
+
+  // #4066
+  describe('PDF para conferir', () => {
+    const PENDENTE = {
+      ...DO_SERVIDOR,
+      pdfParaConferir: {
+        caso: 'igual',
+        versao: 'v1',
+        segurado: 'Ana Albuquerino',
+        mudancas: [{ campo: 'numero', antes: 'AT-000451', noPdf: 'AT-000415' }],
+      },
+    };
+    const grupo = w => w.find('[data-grupo="pdf_para_conferir"]');
+
+    it('"Conferir" abre o primeiro e, conferido o último, a lista volta a "Todos"', async () => {
+      servidorResponde();
+      SegurosAPI.resumo.mockResolvedValue({
+        data: { total: 6, vence7: 0, pdfParaConferir: 1 },
+      });
+      SegurosAPI.contagens.mockResolvedValue({
+        data: { todos: 6, pdf_para_conferir: 1, vencido: 2 },
+      });
+      SegurosAPI.lista.mockResolvedValue({
+        data: { itens: [PENDENTE], total: 1, temMais: false },
+      });
+      SegurosAPI.seguro.mockResolvedValue({ data: PENDENTE });
+      const w = await abrir({ demo: null });
+
+      expect(textoDe(w, '[data-heroi-frase]')).toBe(
+        'Confira o PDF de 1 seguro.'
+      );
+      await clicar(w, daCarteira('heroi-acao'));
+
+      expect(grupo(w).attributes('aria-pressed')).toBe('true');
+      expect(rota.query.apolice).toBe(String(DO_SERVIDOR.id));
+      expect(textoDe(w, daCarteira('gaveta-acao'))).toBe(
+        'Usar o que está no PDF'
+      );
+
+      SegurosAPI.conferirPdf.mockResolvedValue({ data: DO_SERVIDOR });
+      SegurosAPI.resumo.mockResolvedValue({
+        data: { total: 6, vence7: 0, pdfParaConferir: 0 },
+      });
+      SegurosAPI.contagens.mockResolvedValue({
+        data: { todos: 6, pdf_para_conferir: 0, vencido: 2 },
+      });
+      SegurosAPI.lista.mockResolvedValue({
+        data: { itens: [DO_SERVIDOR], total: 6, temMais: false },
+      });
+      await clicar(w, daCarteira('gaveta-acao'));
+
+      expect(textoDe(w, daCarteira('gaveta-acao'))).not.toBe(
+        'Conferir o próximo'
+      );
+      expect(grupo(w).exists()).toBe(false);
+      expect(w.get('[data-grupo="todos"]').attributes('aria-pressed')).toBe(
+        'true'
+      );
+    });
+
+    it('sem a contagem (quem só pode ver), o grupo não aparece', async () => {
+      servidorResponde();
+      const w = await abrir({ demo: null });
+
+      expect(grupo(w).exists()).toBe(false);
     });
   });
 

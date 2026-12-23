@@ -32,6 +32,8 @@ class Carteira::Leitor::Campos
 
   # A chamada ao modelo quebrou, voltou cortada ou voltou fora do esquema.
   class Falhou < StandardError; end
+  # A falha em que a IA pode ter trabalhado e cobrado: passou do tempo, veio vazia, cortada ou fora do esquema.
+  FalhouPago = Class.new(Falhou)
   # A conta não tem a leitura liberada.
   class Desligada < StandardError; end
   # A conta não tem a IA configurada.
@@ -138,6 +140,14 @@ class Carteira::Leitor::Campos
     @cliente = cliente
   end
 
+  # A classe da falha desta chamada. O erro com status HTTP (sem crédito, chave recusada, fora do ar) e a conexão que não abriu não
+  # são cobrados.
+  def self.falha(erro)
+    return erro.is_a?(JSON::ParserError) ? FalhouPago : Falhou unless erro.is_a?(Crm::Ai::ResponsesClient::Error)
+
+    erro.status.nil? && (erro.tempo_esgotado? || !erro.passageira?) ? FalhouPago : Falhou
+  end
+
   # paginas: as de Carteira::Leitor::Paginas#escolhidas. Devolve Lido; levanta Desligada, SemIa ou Falhou.
   def ler(paginas)
     raise Desligada unless Carteira::Leitor::Liberado.para?(@account)
@@ -167,15 +177,15 @@ class Carteira::Leitor::Campos
     entrada = { paginas: paginas.map { |pagina| { numero: pagina.numero, texto: pagina.texto } } }.to_json
     saida = @cliente.create(model: MODEL, instructions: INSTRUCTIONS, input: entrada, schema: self.class.schema, reasoning_effort: EFFORT,
                             timeout: TIMEOUT, max_output_tokens: MAX_OUTPUT_TOKENS)
-    raise Falhou, 'resposta_cortada' if saida[:incomplete_reason].present?
+    raise FalhouPago, 'resposta_cortada' if saida[:incomplete_reason].present?
 
     resposta = JSON.parse(saida[:text].to_s)
-    raise Falhou, 'fora_do_esquema' unless resposta.is_a?(Hash) && [true, false].include?(resposta['e_apolice'])
+    raise FalhouPago, 'fora_do_esquema' unless resposta.is_a?(Hash) && [true, false].include?(resposta['e_apolice'])
 
     resposta
   rescue *FALHAS_DA_CHAMADA => e
     # Só a classe: a mensagem pode trazer o texto da apólice.
-    raise Falhou, e.class.name
+    raise self.class.falha(e), e.class.name
   end
 
   # Cada valor só passa se estiver escrito, inteiro, numa das páginas enviadas; senão é "não achei". O sexo e a classe de

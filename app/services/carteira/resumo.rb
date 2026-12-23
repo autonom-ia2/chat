@@ -5,20 +5,24 @@
 # está pronta: com ela, "Trazer do Agger" não pede login nenhum. `aggerPedeLogin`: o Agger recusou o login guardado
 # (Carteira::Conector.pede_login?); a tela pede o login de novo e diz isso no lugar do "Ligado". `leituraDePdf` (E6, #2899, decisão
 # D4) diz se a conta tem a leitura de PDF liberada: sem ela a tela não mostra nada de leitura (nem o "o que mudou" do
-# PDF anexado, nem Trazer por PDFs) e nem chama as rotas, que responderiam `leitura_desligada`.
+# PDF anexado, nem Trazer por PDFs) e nem chama as rotas, que responderiam `leitura_desligada`. `pdfParaConferir` (#4066) é
+# quantos seguros têm o PDF diferente do cadastro, zero para quem não pode editar; no topo ele vem depois dos que vencem em até
+# 7 dias e antes dos vencidos.
 class Carteira::Resumo
   VENCE_7_EM_RENOVACAO = "#{Carteira::Consulta::EM_RENOVACAO} AND carteira_apolices.fim_vigencia <= :em_7_dias".freeze
 
-  def initialize(account)
+  # quem: o contexto de quem pede, como o Pundit o recebe.
+  def initialize(account, quem: nil)
     @account = account
+    @quem = quem
   end
 
   def call
-    seguros = Carteira::Consulta.new(@account, {}).contagens
+    seguros = Carteira::Consulta.new(@account, {}, quem: @quem).contagens
     { total: seguros['todos'], vence7: seguros['vence_7_dias'], vence7EmRenovacao: vence_7_em_renovacao,
       emRenovacao: seguros['em_renovacao'], funilEscolhido: funil_escolhido?, aggerLigado: Carteira::Conector.ligado?(@account),
       aggerDisponivel: Carteira::Conector.disponivel?(@account), aggerPedeLogin: Carteira::Conector.pede_login?(@account),
-      leituraDePdf: Carteira::Leitor::Liberado.para?(@account) }
+      leituraDePdf: Carteira::Leitor::Liberado.para?(@account), pdfParaConferir: seguros['pdf_para_conferir'].to_i }
   end
 
   private

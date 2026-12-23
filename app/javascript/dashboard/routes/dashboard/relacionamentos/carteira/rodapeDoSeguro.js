@@ -29,6 +29,18 @@
 // para sair (`podeEnviar`, carteira/cotacaoDaRenovacao.js#podeEnviarProposta),
 // o próximo passo é mandá-la: o azul é "Enviar proposta" (que pergunta antes),
 // "Renovou" fica ao lado e "Não renovou" desce para o "⋯".
+// #4066 — com o PDF diferente do cadastro (`caso`, carteira/pdfParaConferir.js)
+// o próximo passo é conferir, e o azul resolve: "Usar o que está no PDF",
+// "Guardar a apólice nova" (o PDF é da renovação) ou "Trocar o PDF" (o PDF não é
+// deste seguro ou não é uma apólice). A ação do dia (conversar, dizer se
+// renovou) desce para o começo do "⋯". A exceção é quem não veio da fila de
+// conferir (`naFila`) e tem uma ação do dia: o rodapé fica o de sempre e "Usar o
+// que está no PDF" vai para dentro do aviso (`usarNoAviso`). Conferido, quem
+// está na fila e ainda tem outro (`temProximo`) ganha "Conferir o próximo". Quem
+// não pode guardar a apólice nova (`semPermissao`) também: não há o que tentar
+// de novo ali. E ninguém fica preso num PDF que não resolve agora: "Conferir o
+// próximo" fica ao lado do azul quando só trocar o PDF resolve, e no começo do
+// "⋯" nos outros casos.
 import {
   diasParaTerminar,
   estaValendo,
@@ -40,6 +52,7 @@ import {
   renovacaoSoDeLeitura,
   terminou,
 } from './situacaoDaRenovacao';
+import { CASOS } from './pdfParaConferir';
 import { venceLogo } from './tomDoSelo';
 
 export const DO_RODAPE = {
@@ -57,6 +70,11 @@ export const DO_RODAPE = {
   GUARDAR_APOLICE_NOVA: 'GUARDAR_APOLICE_NOVA',
   DESFAZER_RENOVACAO: 'DESFAZER_RENOVACAO',
   APAGAR_DE_FORA: 'APAGAR_DE_FORA',
+  USAR_O_PDF: 'USAR_O_PDF',
+  MANTER_O_CADASTRO: 'MANTER_O_CADASTRO',
+  PDF_CERTO: 'PDF_CERTO',
+  GUARDAR_NOVA_DO_PDF: 'GUARDAR_NOVA_DO_PDF',
+  CONFERIR_PROXIMO: 'CONFERIR_PROXIMO',
 };
 
 // O que não tem volta fácil aparece em vermelho no "⋯".
@@ -101,7 +119,7 @@ const pedeConversa = (seguro, agora) =>
   !renovacaoAberta(seguro) &&
   venceLogo(seloDoSeguro(seguro, agora), diasParaTerminar(seguro, agora));
 
-export const rodapeDoSeguro = (
+const rodapeDeSempre = (
   seguro,
   {
     podeEditar = true,
@@ -156,4 +174,109 @@ export const rodapeDoSeguro = (
     secundario: DO_RODAPE.CORRIGIR,
     menu: [...doPdf, ...desfazer, fimDoMenu],
   };
+};
+
+// O que a pessoa faz hoje por este seguro, na ordem em que aparece.
+const DO_DIA = [
+  DO_RODAPE.ENVIAR_PROPOSTA,
+  DO_RODAPE.CONVERSAR,
+  DO_RODAPE.GUARDAR_APOLICE_NOVA,
+  DO_RODAPE.RENOVOU,
+  DO_RODAPE.NAO_RENOVOU,
+];
+// A ordem do "⋯" enquanto a pessoa confere os PDFs.
+const ORDEM_DO_MENU = [
+  DO_RODAPE.CONFERIR_PROXIMO,
+  ...DO_DIA,
+  DO_RODAPE.VER_PDF,
+  DO_RODAPE.GUARDAR_PDF,
+  DO_RODAPE.GUARDAR_OUTRO_PDF,
+  DO_RODAPE.MANTER_O_CADASTRO,
+  DO_RODAPE.CORRIGIR,
+  DO_RODAPE.APAGAR_PDF,
+  DO_RODAPE.DESFAZER_RENOVACAO,
+  DO_RODAPE.DESFAZER_CANCELAMENTO,
+  DO_RODAPE.MARCAR_CANCELADO,
+  DO_RODAPE.APAGAR_DE_FORA,
+];
+const noMenu = (itens, fora = []) =>
+  ORDEM_DO_MENU.filter(item => itens.includes(item) && !fora.includes(item));
+
+const ehDoDia = item => DO_DIA.includes(item);
+const tudoDe = ({ azul, secundario, menu }) => [azul, secundario, ...menu];
+
+const BOTOES_DE_CONFERIR = {
+  [CASOS.IGUAL]: [DO_RODAPE.USAR_O_PDF, DO_RODAPE.GUARDAR_OUTRO_PDF],
+  [CASOS.RENOVACAO]: [
+    DO_RODAPE.GUARDAR_NOVA_DO_PDF,
+    DO_RODAPE.GUARDAR_OUTRO_PDF,
+  ],
+  [CASOS.OUTRO]: [DO_RODAPE.GUARDAR_OUTRO_PDF, DO_RODAPE.PDF_CERTO],
+  [CASOS.NUMERO]: [DO_RODAPE.GUARDAR_OUTRO_PDF, null],
+  [CASOS.NAO_E_APOLICE]: [DO_RODAPE.GUARDAR_OUTRO_PDF, null],
+};
+// Só nestes o cadastro pode ficar como está.
+const DEIXA_MANTER = [CASOS.IGUAL, CASOS.RENOVACAO];
+
+const rodapeDeConferir = (
+  deSempre,
+  { caso, naFila, vaiAoProximo, semPermissao }
+) => {
+  const manter = DEIXA_MANTER.includes(caso)
+    ? [DO_RODAPE.MANTER_O_CADASTRO]
+    : [];
+  if (caso === CASOS.IGUAL && !naFila && ehDoDia(deSempre.azul)) {
+    return {
+      ...deSempre,
+      menu: noMenu([...deSempre.menu, ...manter]),
+      usarNoAviso: true,
+    };
+  }
+  const proximo = vaiAoProximo ? DO_RODAPE.CONFERIR_PROXIMO : null;
+  const [doCaso, aoLado] = BOTOES_DE_CONFERIR[caso];
+  const azul = (semPermissao && proximo) || doCaso;
+  const secundario = aoLado ?? proximo;
+  // "Ver PDF" fica no aviso. No PDF da renovação, o azul já guarda a nova.
+  const fora = [doCaso, azul, secundario, DO_RODAPE.VER_PDF];
+  if (caso === CASOS.RENOVACAO) fora.push(DO_RODAPE.GUARDAR_APOLICE_NOVA);
+  return {
+    azul,
+    secundario,
+    menu: noMenu([proximo, ...tudoDe(deSempre), ...manter], fora),
+  };
+};
+
+const rodapeDoProximo = deSempre => {
+  const secundario = ehDoDia(deSempre.azul)
+    ? deSempre.azul
+    : DO_RODAPE.CORRIGIR;
+  return {
+    azul: DO_RODAPE.CONFERIR_PROXIMO,
+    secundario,
+    menu: noMenu(tudoDe(deSempre), [secundario]),
+  };
+};
+
+export const rodapeDoSeguro = (
+  seguro,
+  {
+    caso = '',
+    naFila = false,
+    temProximo = false,
+    semPermissao = false,
+    ...opcoes
+  } = {}
+) => {
+  const deSempre = rodapeDeSempre(seguro, opcoes);
+  if (opcoes.podeEditar === false) return deSempre;
+  const vaiAoProximo = naFila && temProximo;
+  if (caso) {
+    return rodapeDeConferir(deSempre, {
+      caso,
+      naFila,
+      vaiAoProximo,
+      semPermissao,
+    });
+  }
+  return vaiAoProximo ? rodapeDoProximo(deSempre) : deSempre;
 };
