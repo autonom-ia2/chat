@@ -345,3 +345,8 @@ As duas entregas passam pelo mesmo caminho. As regras, com teste:
 - **"Mandar para todos" não alcança quem é próximo,** nem o "Tentar de novo" para todos. O pedido aparece com o botão do cartão, e o dono decide um
   por um. Marcada depois do toque, enquanto espera a vez, a pessoa também fica com ele, sem receber.
 - **As instruções da IA não mudaram** nesta junção: as do pedido e do convite são as medidas aqui, e as da pessoa próxima são as da main.
+
+## Quando a pergunta da legenda é feita
+
+Vale para todo post cuidado que tenha legenda ou foto lida, e não só para os que oferecem um material: é ela que diz se há convite. A resposta fica
+guardada por 30 dias, então é uma pergunta por legenda e foto, não por comentário.
