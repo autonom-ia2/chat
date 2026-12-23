@@ -21,8 +21,6 @@ module Autonomia::Guide::SoNaTelaDosModulos
     # #3211: o login do corretor na seguradora do agente contratado (a senha não passa pela conversa do Guia).
     ::Autonomia::Agents::AcessoDaSeguradora::SO_NA_TELA_DO_GUIA,
     # #3719 PR 2: aceitar e parar a cobrança do agente contratado é dinheiro da conta, só na janela da tela.
-    ::Autonomia::PlanosDeAgente::Cobranca::SO_NA_TELA_DO_GUIA,
-    # #4012: as perguntas prontas do Direct vão ao Instagram do cliente só com o toque dele, na tela do canal.
-    ::Instagram::Portas::Perguntas::SO_NA_TELA_DO_GUIA
+    ::Autonomia::PlanosDeAgente::Cobranca::SO_NA_TELA_DO_GUIA
   ).freeze
 end
