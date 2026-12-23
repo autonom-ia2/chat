@@ -235,6 +235,49 @@ describe('AgentePage', () => {
     document.body.innerHTML = '';
   });
 
+  describe('#4011 · a linha Stories do Instagram', () => {
+    const abrirPagina = async ({ tipo, ligada = true, agente = bia() }) => {
+      preparar({ agente, caixas: [{ id: 1, channel_type: tipo }] });
+      store.state.getCurrentAccountId = 1;
+      store.state['accounts/getAccount'] = () => ({
+        features: { contato_relacao: true },
+      });
+      store.state['accounts/isFeatureEnabledonAccount'] = (_id, chave) =>
+        chave === 'contato_relacao' || ligada;
+      return montar();
+    };
+
+    it('aparece para o agente que atende uma caixa do Instagram', async () => {
+      const wrapper = await abrirPagina({ tipo: 'Channel::Instagram' });
+      expect(no('[data-linha="stories"]')).not.toBeNull();
+      wrapper.unmount();
+    });
+
+    it.each([
+      ['outra caixa', { tipo: 'Channel::Whatsapp' }],
+      ['conta sem a chave', { tipo: 'Channel::Instagram', ligada: false }],
+      [
+        'agente interno',
+        {
+          tipo: 'Channel::Instagram',
+          agente: bia({ actuation: 'internal' }),
+        },
+      ],
+      [
+        'a Lia',
+        {
+          tipo: 'Channel::Instagram',
+          agente: bia({ agent_type: 'insurance_quote' }),
+        },
+      ],
+    ])('não aparece: %s', async (_caso, cenario) => {
+      const wrapper = await abrirPagina(cenario);
+      expect(no('[data-bloco="resumo"]')).not.toBeNull();
+      expect(no('[data-linha="stories"]')).toBeNull();
+      wrapper.unmount();
+    });
+  });
+
   describe('#3306 · o agente que só responde comentários', () => {
     const SO = 'AGENTS.AGENTE_DO_POST.SO_COMENTARIOS';
     const bruno = (extra = {}) =>
