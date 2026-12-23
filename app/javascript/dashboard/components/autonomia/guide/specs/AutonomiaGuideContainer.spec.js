@@ -442,7 +442,7 @@ describe('AutonomiaGuideContainer', () => {
       falta: 'Hoje ninguém receberia esta campanha.',
       rotulo: 'Dizer quem recebe',
       pedido: 'Quais públicos?',
-      mesmo_assim: 'Deixar marcada assim mesmo',
+      mesmo_assim: 'Marcar mesmo assim',
     };
     store.addAssistantMessage({
       content: 'Hoje ninguém receberia.',

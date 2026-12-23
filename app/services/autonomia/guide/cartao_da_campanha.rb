@@ -36,17 +36,16 @@ class Autonomia::Guide::CartaoDaCampanha
     @lida = lida
   end
 
-  # O que muda no resto do cartão: a frase com o dia e a hora, se dá para cancelar e, faltando algo, o que falta e o botão
-  # que leva ao conserto no lugar do "Sim". O número de pessoas se repete junto do botão: no celular, a linha "Para quem"
-  # pode ter ficado para cima.
-  def decisao = { frase: @lida.frase, alcance: alcance, volta: @lida.volta, conserto: conserto }.compact
+  # O que muda no resto do cartão: a frase com quantas pessoas, o dia e a hora, se dá para cancelar e, faltando algo, o
+  # que falta e o botão que leva ao conserto no lugar do "Sim".
+  def decisao = { frase: frase, alcance: alcance, volta: @lida.volta, conserto: conserto }.compact
 
   # As linhas, já com o rótulo. O que não deu para saber não vira linha, e o que a frase já diz não se repete.
   def linhas
-    itens = { nome: (@lida.nome unless @lida.frase), canal: @lida.canal, para_quem: para_quem }
+    itens = { nome: (@lida.nome unless frase && pessoas.nil?), canal: @lida.canal, para_quem: para_quem }
     return rotuladas(itens) if !@lida.envia? || falta_o_publico?
 
-    rotuladas(itens.merge(quando: (@lida.quando unless @lida.frase), assina: @lida.assina, **assuntos))
+    rotuladas(itens.merge(quando: (@lida.quando unless frase), assina: @lida.assina, **assuntos))
   end
 
   # A mensagem vem separada, como o cliente a recebe. Com duas versões, as duas e quem recebe qual.
@@ -73,7 +72,13 @@ class Autonomia::Guide::CartaoDaCampanha
   # Público escolhido, mas ninguém nele receberia.
   def ninguem_hoje? = @lida.manda? && para_quem.present? && @lida.vazio?
 
-  def alcance = (@lida.alcance if para_quem && conserto.nil?)
+  # "até 312 pessoas", ou nil. Só depois de ler o público.
+  def pessoas = (@lida.pessoas if para_quem)
+
+  def frase = @lida.frase(pessoas)
+
+  # Ao mudar e ao retomar, a frase é a de quem entendeu o pedido e não traz o número: ele vai junto do botão.
+  def alcance = (@lida.alcance if pessoas && frase.nil? && conserto.nil?)
 
   def conserto
     return falta(:publico, :falta_o_publico) if falta_o_publico?

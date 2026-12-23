@@ -7,7 +7,9 @@ module Autonomia::Guide::CartaoDaCampanha::Publico
   def vazio? = @vazio.present?
 
   # Quantas pessoas vão receber, depois de lido o público. nil quando não dá para saber.
-  def alcance = (texto('alcance', pessoas: @pessoas) if @pessoas && envia? && sai?)
+  attr_reader :pessoas
+
+  def alcance = (texto('alcance', pessoas: pessoas) if envia? && sai?)
 
   private
 

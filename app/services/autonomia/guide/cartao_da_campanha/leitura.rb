@@ -40,12 +40,15 @@ class Autonomia::Guide::CartaoDaCampanha::Leitura
   # Falta algo que a plataforma exige da mensagem para mandar.
   def incompleta? = manda? && mensagem.blank?
 
-  # Escrita aqui, e não pelo modelo de IA: "Disparar" parece agora, mesmo com a hora marcada.
-  def frase
+  # Escrita aqui, e não pelo modelo de IA: "Disparar" parece agora, mesmo com a hora marcada. Com quantas pessoas, quando
+  # dá para saber: é o que mais pesa antes do "Sim". Sem isso, com o nome da campanha.
+  def frase(pessoas = nil)
     return unless manda? && nome.present?
-    return texto('frase.no_dia', nome: nome, dia: dia, hora: hora_curta) if marcada
 
-    texto(quando == agora ? 'frase.agora' : 'frase.sem_hora', nome: nome)
+    frases = pessoas ? 'frase_com_pessoas' : 'frase'
+    return texto("#{frases}.no_dia", nome: nome, pessoas: pessoas, dia: dia, hora: hora_curta) if marcada
+
+    texto("#{frases}.#{quando == agora ? 'agora' : 'sem_hora'}", nome: nome, pessoas: pessoas)
   end
 
   # Até a hora marcada dá para cancelar ou apagar, em todos os canais. nil: não tem volta.

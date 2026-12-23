@@ -231,6 +231,10 @@ en:
           no_dia: 'Send the campaign "%{nome}" on %{dia} at %{hora}.'
           agora: 'Send the campaign "%{nome}" now.'
           sem_hora: 'Send the campaign "%{nome}".'
+        frase_com_pessoas:
+          no_dia: 'Send to %{pessoas} on %{dia} at %{hora}.'
+          agora: 'Send to %{pessoas} now.'
+          sem_hora: 'Send to %{pessoas}.'
         dia: '%b %-d (%{semana})'
         dia_com_ano: '%b %-d, %Y (%{semana})'
         hora_quebrada: '%H:%M'
@@ -244,7 +248,7 @@ en:
           publico:
             rotulo: 'Say who gets it'
             pedido: 'I want to say who gets this campaign. Which audiences and labels can I use?'
-            mesmo_assim: 'Leave it scheduled anyway'
+            mesmo_assim: 'Schedule it anyway'
           mensagem:
             rotulo: 'Complete the message'
             pedido: 'I want to complete the message of this campaign. Ask me only for what is missing.'

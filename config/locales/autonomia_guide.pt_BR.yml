@@ -231,6 +231,10 @@ pt_BR:
           no_dia: 'Mandar a campanha "%{nome}" no dia %{dia}, às %{hora}.'
           agora: 'Mandar a campanha "%{nome}" agora.'
           sem_hora: 'Mandar a campanha "%{nome}".'
+        frase_com_pessoas:
+          no_dia: 'Mandar para %{pessoas} no dia %{dia}, às %{hora}.'
+          agora: 'Mandar para %{pessoas} agora.'
+          sem_hora: 'Mandar para %{pessoas}.'
         dia: '%d/%m (%{semana})'
         dia_com_ano: '%d/%m/%Y (%{semana})'
         hora_quebrada: '%-Hh%M'
@@ -244,7 +248,7 @@ pt_BR:
           publico:
             rotulo: 'Dizer quem recebe'
             pedido: 'Quero dizer quem recebe esta campanha. Quais públicos e etiquetas eu posso usar?'
-            mesmo_assim: 'Deixar marcada assim mesmo'
+            mesmo_assim: 'Marcar mesmo assim'
           mensagem:
             rotulo: 'Completar a mensagem'
             pedido: 'Quero completar a mensagem desta campanha. Me pergunte só o que falta.'

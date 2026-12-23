@@ -38,6 +38,7 @@ RSpec.describe Autonomia::Guide::CartaoDaCampanha do
       texto = descrever('POST campaigns', corpo: corpo)
 
       expect(texto[:detalhe]).to eq(<<~TEXTO.chomp)
+        Campanha: Natal
         Canal: Vendas (SMS)
         Para quem: até 2 pessoas com a etiqueta "vip"
 
@@ -51,8 +52,7 @@ RSpec.describe Autonomia::Guide::CartaoDaCampanha do
     it 'com hora marcada, a frase diz o dia e o cartão diz que dá para cancelar', :aggregate_failures do
       pessoa('Ana', '+5511911110001')
       travel_to(Time.zone.parse('2030-12-01T12:00:00Z')) do
-        expect(descrever('POST campaigns', corpo: corpo)).to include(frase: 'Mandar a campanha "Natal" no dia 24/12 (terça-feira), às 10h.',
-                                                                     alcance: 'Vai para até 1 pessoa.',
+        expect(descrever('POST campaigns', corpo: corpo)).to include(frase: 'Mandar para até 1 pessoa no dia 24/12 (terça-feira), às 10h.',
                                                                      volta: 'Dá para cancelar até a hora do envio.')
         expect(descrever('POST campaigns', corpo: corpo.merge(scheduled_at: '2030-12-24T13:30:00Z'))[:frase]).to end_with('às 10h30.')
         expect(descrever('POST campaigns', corpo: corpo.merge(scheduled_at: '2031-12-24T13:00:00Z'))[:frase]).to include('24/12/2031')
@@ -63,9 +63,8 @@ RSpec.describe Autonomia::Guide::CartaoDaCampanha do
       pessoa('Ana', '+5511911110001')
       texto = descrever('POST campaigns', corpo: corpo.except(:scheduled_at))
 
-      expect(texto[:frase]).to eq('Mandar a campanha "Natal" agora.')
-      expect(texto[:alcance]).to eq('Vai para até 1 pessoa.')
-      expect(texto.keys).not_to include(:volta, :conserto)
+      expect(texto[:frase]).to eq('Mandar para até 1 pessoa agora.')
+      expect(texto.keys).not_to include(:alcance, :volta, :conserto)
     end
 
     it 'sem etiqueta, pede o público e o botão leva a escolher', :aggregate_failures do
@@ -86,9 +85,10 @@ RSpec.describe Autonomia::Guide::CartaoDaCampanha do
     it 'etiqueta sem ninguém, com hora marcada, leva a escolher e deixa marcar assim mesmo', :aggregate_failures do
       texto = descrever('POST campaigns', corpo: corpo)
 
+      expect(texto[:frase]).to start_with('Mandar a campanha "Natal" no dia 24/12')
       expect(texto[:detalhe]).to include('Para quem: ninguém com a etiqueta "vip" por enquanto', 'Tem presente.')
       expect(texto[:conserto]).to include(falta: 'Hoje ninguém receberia esta campanha.', rotulo: 'Dizer quem recebe',
-                                          mesmo_assim: 'Deixar marcada assim mesmo')
+                                          mesmo_assim: 'Marcar mesmo assim')
       expect(texto.keys).not_to include(:alcance)
     end
 
@@ -156,8 +156,8 @@ RSpec.describe Autonomia::Guide::CartaoDaCampanha do
                 audience: [{ type: 'Label', id: etiqueta.id }].to_json }
       texto = descrever('POST whatsapp_api_campaigns', caminho: { id: antiga.id }, corpo: corpo)
 
-      expect(texto[:frase]).to start_with('Mandar a campanha "Nova" no dia 24/12')
-      expect(texto[:detalhe]).to include('com a etiqueta "vip"')
+      expect(texto[:frase]).to start_with('Mandar para até 1 pessoa no dia 24/12')
+      expect(texto[:detalhe]).to include('Campanha: Nova', 'com a etiqueta "vip"')
       expect(texto.values.join).not_to include(antiga.title)
     end
 
@@ -235,7 +235,7 @@ RSpec.describe Autonomia::Guide::CartaoDaCampanha do
     texto = descrever('POST campaign_journey/campaigns', corpo: corpo)
 
     expect(texto[:detalhe]).to include('Para quem: até 900 pessoas do público Clientes')
-    expect(texto[:alcance]).to eq('Vai para até 900 pessoas.')
+    expect(texto[:frase]).to eq('Mandar para até 900 pessoas agora.')
   end
 
   it 'variável do modelo sem ligação com o público leva a completar, mesmo preenchida no modelo' do
@@ -373,8 +373,9 @@ RSpec.describe Autonomia::Guide::CartaoDaCampanha do
       create(:campaign, account: conta, id: email.id, title: 'Outra campanha')
       texto = descrever('POST email_campaigns/campaigns/:id/send_now', caminho: { id: email.id })
 
-      expect(texto[:frase]).to eq('Mandar a campanha "Boletim" agora.')
+      expect(texto[:frase]).to eq('Mandar para até 2 pessoas agora.')
       expect(texto[:detalhe]).to eq(<<~TEXTO.chomp)
+        Campanha: Boletim
         Canal: E-mail (sender@example.org)
         Para quem: até 2 pessoas
         Assunto: Novidades para [#{rotulo('cliente.nome')}]
