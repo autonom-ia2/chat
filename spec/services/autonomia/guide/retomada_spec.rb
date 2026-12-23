@@ -264,6 +264,16 @@ RSpec.describe Autonomia::Guide::Retomada do
       expect { 2.times { vigiar } }.to have_enqueued_job(Autonomia::Guide::ChatJob).with(pedido, pergunta).once
     end
 
+    # O Guia só lê as falas do histórico com as chaves em que elas entraram na fila.
+    it 'devolve a conversa junto com o pedido' do
+      com_historico = pergunta.merge('historico' => [{ role: 'user', content: 'quantas etiquetas?' }])
+      described_class.guardar(pedido, com_historico)
+      Redis::Alfred.zadd(described_class::ABERTOS, 2.minutes.ago.to_f, pedido)
+      described_class.contar_tentativa(pedido)
+
+      expect { vigiar }.to have_enqueued_job(Autonomia::Guide::ChatJob).with(pedido, com_historico)
+    end
+
     it 'não mexe no pedido que alguém está respondendo, nem no que acabou de entrar na fila', :aggregate_failures do
       aberto_ha(2.minutes)
       expect { vigiar }.not_to have_enqueued_job(Autonomia::Guide::ChatJob)

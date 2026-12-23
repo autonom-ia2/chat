@@ -33,7 +33,8 @@ module Autonomia::Guide::Retomada
   module_function
 
   def guardar(id, pergunta)
-    Redis::Alfred.set(chave(id, :pergunta), pergunta.to_json, ex: validade)
+    # No formato da fila: em JSON puro, o histórico voltaria com outras chaves, e o Guia não o leria.
+    Redis::Alfred.set(chave(id, :pergunta), ActiveJob::Arguments.serialize([pergunta]).to_json, ex: validade)
     Redis::Alfred.zadd(ABERTOS, Time.current.to_f, id)
   end
 
@@ -98,7 +99,7 @@ module Autonomia::Guide::Retomada
     return unless Redis::Alfred.set(chave(id, :retomado), 1, nx: true, ex: ENTRE_RETOMADAS)
 
     Rails.logger.info("[autonomia][guide][retomada] pedido=#{id}")
-    ::Autonomia::Guide::ChatJob.perform_later(id, JSON.parse(bruto))
+    ::Autonomia::Guide::ChatJob.perform_later(id, *ActiveJob::Arguments.deserialize(JSON.parse(bruto)))
   end
 
   # O pedido venceu sem ninguém responder: a conversa reaberta mostra o "Tentar de novo", e não uma espera sem fim.
