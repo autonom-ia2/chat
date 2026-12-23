@@ -4,7 +4,7 @@ require 'rails_helper'
 # marca são os de verdade. Os dados são fictícios.
 RSpec.describe Autonomia::Agents::Operate::CoberturaLidaJob, :aggregate_failures, type: :job do
   let(:account) { com_a_carteira!(conta_da_fase2).tap { |conta| conta.enable_features!(Autonomia::Agents::Tools::Native::SegurosDoCliente::FLAG) } }
-  let(:agent) { criar_principal(account) }
+  let(:agent) { ligar_o_seguro_no!(criar_principal(account)) }
   let(:inbox) { create(:inbox, account: account) }
   let(:conversa) { create(:conversation, account: account, inbox: inbox, assignee: nil) }
   let(:vinculo) do

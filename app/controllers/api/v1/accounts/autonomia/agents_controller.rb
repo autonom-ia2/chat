@@ -200,8 +200,15 @@ class Api::V1::Accounts::Autonomia::AgentsController < Api::V1::Accounts::Autono
   def config_conferido(config)
     limpo = sanitized_config(config)
     recusar_ferramentas_de_outro_fluxo(limpo['native_tool_slugs'])
+    limpo = limpo.merge(opcao_do_seguro_conferida(limpo))
     # #1307 — `booking_agent_ids`: só pessoas da página escolhida, desta conta, como inteiros únicos (`AgendaPessoas`).
     limpo.merge(::Autonomia::Agents::Tools::Native::AgendaPessoas.liberacao_conferida(limpo, salvo: config_salvo, account: Current.account))
+  end
+
+  # #4066: gravada como booleano, que é como o banco a procura (`OpcaoDoSeguro.em_uso?`).
+  def opcao_do_seguro_conferida(config)
+    chave = ::Autonomia::Agents::OpcaoDoSeguro::CHAVE
+    config.key?(chave) ? { chave => ActiveModel::Type::Boolean.new.cast(config[chave]) == true } : {}
   end
 
   def recusar_ferramentas_de_outro_fluxo(pedidos)

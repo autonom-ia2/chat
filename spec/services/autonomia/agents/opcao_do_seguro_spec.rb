@@ -1,0 +1,62 @@
+require 'rails_helper'
+
+# #4066 — a opção "Responder sobre o seguro do cliente": o que a tela lê, e o passo que falta.
+RSpec.describe Autonomia::Agents::OpcaoDoSeguro, :aggregate_failures do
+  let(:account) do
+    com_a_carteira!(conta_da_fase2).tap { |conta| conta.enable_features!(Autonomia::Agents::Tools::Native::SegurosDoCliente::FLAG) }
+  end
+  let(:agent) { criar_principal(account) }
+
+  def oficial(nome)
+    canal = create(:channel_whatsapp, account: account, provider: 'whatsapp_cloud', sync_templates: false, validate_provider_config: false)
+    canal.inbox.tap { |inbox| inbox.update!(name: nome) }
+  end
+
+  def por_na(inbox)
+    Autonomia::Agents::AgentInbox.create!(agent: agent, inbox: inbox, account: account, agent_bot: create(:agent_bot, account: account))
+  end
+
+  it 'nasce desligada, e diz o que falta' do
+    create(:inbox, account: account)
+    expect(described_class.para(agent)).to eq('ligado' => false, 'tem_seguros' => false, 'oficiais' => [], 'do_celular' => false,
+                                              'atende_no' => nil)
+  end
+
+  it 'diz que há seguro guardado e em qual WhatsApp oficial ele atende' do
+    outro = oficial('Vendas')
+    dele = oficial('Atendimento')
+    create(:channel_whatsapp, account: account, provider: 'default', sync_templates: false, validate_provider_config: false)
+    create(:channel_api, account: account, additional_attributes: { 'provider' => 'waha' })
+    create(:carteira_apolice, account: account)
+    por_na(dele)
+    ligar_o_seguro_no!(agent)
+
+    canais = [{ 'id' => dele.id, 'nome' => 'Atendimento' }, { 'id' => outro.id, 'nome' => 'Vendas' }]
+    expect(described_class.para(agent.reload)).to eq('ligado' => true, 'tem_seguros' => true, 'oficiais' => canais, 'do_celular' => true,
+                                                     'atende_no' => canais.first)
+  end
+
+  it 'o canal de que ele saiu não conta' do
+    por_na(oficial('Atendimento')).update!(deleted_at: Time.current)
+    expect(described_class.para(agent.reload)['atende_no']).to be_nil
+  end
+
+  it 'não aparece sem a flag, sem a carteira nem para quem não fala com o cliente' do
+    expect(described_class.para(criar_ajudante(account))).to be_nil
+
+    sem_a_carteira!(account)
+    expect(described_class.da_conta(account)).to be_nil
+    com_a_carteira!(account).disable_features!(Autonomia::Agents::Tools::Native::SegurosDoCliente::FLAG)
+    expect(described_class.para(agent.reload)).to be_nil
+  end
+
+  it 'em uso só com um agente da própria conta, que não foi apagado' do
+    ligar_o_seguro_no!(criar_principal(create(:account)))
+    expect(described_class.em_uso?(account)).to be(false)
+
+    ligar_o_seguro_no!(agent)
+    expect(described_class.em_uso?(account)).to be(true)
+    agent.update!(deleted_at: Time.current)
+    expect(described_class.em_uso?(account)).to be(false)
+  end
+end
