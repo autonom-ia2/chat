@@ -27,9 +27,9 @@ module Meta::AdsGraphClient::PageComments
     get(post_id.to_s, fields: Meta::AdsGraphClient::PageComments.post_comments_fields(limit))
   end
 
-  def more_post_comments(post_id, after)
+  def more_post_comments(post_id, after, limit: COMMENTS_PAGE_SIZE)
     get("#{post_id}/comments", fields: COMMENT_FIELDS_WITH_REPLIES, filter: 'toplevel', order: 'reverse_chronological',
-                               limit: COMMENTS_PAGE_SIZE, after: after)
+                               limit: limit, after: after)
   end
 
   # O texto do post, para a IA que cuida dos comentários (#2424) saber do que o comentário fala.

@@ -102,6 +102,17 @@ RSpec.describe Instagram::RespostaPublica do
       expect(procura).not_to have_been_made
     end
 
+    it 'a requisição cortada no meio do envio também é lembrada' do
+      cliente = instance_double(Instagram::CommentsClient)
+      allow(cliente).to receive(:reply).and_raise(RuntimeError, 'cortada')
+      expect { described_class.new(channel, client: cliente, user: user).enviar('c1', texto) }.to raise_error('cortada')
+
+      envio = sem_confirmacao(host)
+      na_meta(host, { id: 'r1' })
+      expect(responder(channel)).to have_attributes(ok: true, data: { 'id' => 'r1' })
+      expect(envio).not_to have_been_made
+    end
+
     it 'nunca guarda o texto' do
       sem_confirmacao(host)
       na_meta(host)

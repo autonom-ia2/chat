@@ -44,13 +44,14 @@ class Crm::MetaAds::InstagramComments
     @management = management || Crm::MetaAds::AdManagement.new(connection)
   end
 
-  def payload(ad_id, after: nil, limit: Instagram::CommentsClient::PAGE_LIMIT)
+  # leitura: a de Cuidar dos comentários (Crm::MetaAds::ComentariosIa::LeituraEmPaginas), que lê mais de uma página de uma vez.
+  def payload(ad_id, after: nil, leitura: Crm::MetaAds::ComentariosIa::LeituraEmPaginas.da_tela)
     target = target(ad_id)
     return if target.nil?
     return empty(target) unless target[:status] == 'ready'
     return outsider(target) unless member?(target[:channel])
 
-    ready_payload(target, after, limit)
+    ready_payload(target, after, leitura)
   end
 
   # No Instagram a resposta fica num nível só: responder a uma resposta vai para o comentário de cima, como no app.
@@ -175,13 +176,13 @@ class Crm::MetaAds::InstagramComments
     { channel: target[:channel], comment: result.data }
   end
 
-  def ready_payload(target, after, limit)
+  def ready_payload(target, after, leitura)
     channel = target[:channel]
-    result = client(channel).comments(target[:media_id], after: after, limit: limit)
+    result = client(channel).comments(target[:media_id], after: after, limit: leitura.por_pagina)
     return empty(target.merge(status: 'needs_login')) if login_error?(result)
     raise Error, failure(result) unless result.ok
 
-    threads = threads(result, channel)
+    threads = threads(leitura.do_instagram(channel, target[:media_id], result.data), channel)
     {
       status: 'ready', account: target[:account], permalink_url: target[:permalink_url],
       comments: rows(channel).present(threads), total: total(channel, target[:media_id], threads), next_cursor: next_cursor(result.data)
@@ -197,7 +198,7 @@ class Crm::MetaAds::InstagramComments
   end
 
   # A resposta da própria conta vem em dobro da Graph: Crm::MetaAds::InstagramCommentThreads deixa uma só (#2313).
-  def threads(result, channel) = Crm::MetaAds::InstagramCommentThreads.build(Array(result.data['data']), channel, @connection.account_id)
+  def threads(linhas, channel) = Crm::MetaAds::InstagramCommentThreads.build(linhas, channel, @connection.account_id)
 
   def member?(channel)
     @member ||= {}

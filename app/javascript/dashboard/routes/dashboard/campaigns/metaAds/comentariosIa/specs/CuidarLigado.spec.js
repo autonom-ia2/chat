@@ -254,6 +254,29 @@ describe('CuidarLigado (#4059)', () => {
     );
   });
 
+  it('comentário recente que não deu para ler: não diz que ninguém precisa dela nem que está tudo em dia', () => {
+    const results = { sent: 3, replied: 1, public: 9 };
+    ['failed', 'limit'].forEach(motivo => {
+      const cuidando = topo(montar({ results, unread_recent: motivo }));
+      expect(cuidando).toContain('Ana está cuidando dos comentários');
+      expect(cuidando).not.toContain('Ninguém precisa de você');
+    });
+    // Sem ninguém ainda, também não promete que está começando.
+    expect(topo(montar({ unread_recent: 'limit' }))).toContain(
+      'Ana está cuidando dos comentários'
+    );
+    const parado = topo(
+      montar({
+        results,
+        modes: ['private'],
+        responders: [rede({ motivo: 'porta_parada' })],
+        unread_recent: 'failed',
+      })
+    );
+    expect(parado).toContain('Cuidar dos comentários');
+    expect(parado).not.toContain('Tudo em dia');
+  });
+
   it('comentário antigo: com tudo em dia, um aparece com a linha dele; vários abrem a lista', async () => {
     const results = { sent: 3, replied: 1, public: 9 };
     const um = montar({ results, to_see: [item('1', 'older')] });

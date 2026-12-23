@@ -24,13 +24,36 @@ class SeusPosts::ForaDaEspera
     fora('post', posts) + fora('ad', anuncios)
   end
 
+  # As mesmas pendentes, sem o `mais` de quem está em cuidado e só tem comentários de mais de 7 dias além dos lidos: o painel não os põe na
+  # fila, e a lista não diz "ou mais".
+  def sem_o_resto_antigo(pendentes)
+    return pendentes unless @account.feature_enabled?(Crm::MetaAds::ComentariosIa::Cuidar::FLAG)
+
+    posts = exatos('post', pendentes)
+    anuncios = exatos('ad', pendentes.values.flat_map { |pendente| pendente[:anuncios].to_a }.to_h)
+    posts.transform_values do |pendente|
+      pendente[:anuncios] ? pendente.merge(anuncios: anuncios.slice(*pendente[:anuncios].keys)) : pendente
+    end
+  end
+
   private
+
+  def exatos(kind, por_alvo)
+    cuidados = em_cuidado(kind, por_alvo.select { |_id, pendente| pendente[:resto_antigo] }.keys)
+    por_alvo.to_h { |id, pendente| [id, cuidados.include?(id.to_s) ? pendente.merge(mais: false) : pendente] }
+  end
+
+  def em_cuidado(kind, ids)
+    return [] if ids.empty?
+
+    Crm::MetaAdsCommentCare.where(account_id: @account.id, target_kind: kind, target_id: ids.map(&:to_s)).pluck(:target_id)
+  end
 
   def fora(kind, por_alvo)
     com_alguem = por_alvo.select { |_id, ids| ids.any? { |id| @linhas.key?(id) } }
     return [] if com_alguem.empty?
 
-    Crm::MetaAdsCommentCare.where(account_id: @account.id, target_kind: kind, target_id: com_alguem.keys).pluck(:target_id).flat_map do |alvo_id|
+    em_cuidado(kind, com_alguem.keys).flat_map do |alvo_id|
       ids = com_alguem[alvo_id].select { |id| @linhas.key?(id) }
       ids - painel(kind, alvo_id, ids).esperam(ids.filter_map { |id| linha(id) })
     end

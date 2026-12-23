@@ -561,6 +561,13 @@ describe('useCuidado: o privado do agente (#3489)', () => {
     await vi.advanceTimersByTimeAsync(ESPERA_DO_PRIVADO.cada);
     expect(cuidado.privados.value['c-1'].fase).toBe('na_fila');
 
+    // #4059: a Meta falhou no meio da lista.
+    ComentariosIaAPI.getCuidado.mockResolvedValue({
+      data: painel({ to_see: [], unread_recent: 'failed' }),
+    });
+    await vi.advanceTimersByTimeAsync(ESPERA_DO_PRIVADO.cada);
+    expect(cuidado.privados.value['c-1'].fase).toBe('na_fila');
+
     lista([]);
     await vi.advanceTimersByTimeAsync(ESPERA_DO_PRIVADO.cada);
     expect(cuidado.privados.value['c-1'].fase).toBe('saiu');

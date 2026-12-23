@@ -5,7 +5,7 @@ require 'rails_helper'
 RSpec.describe SeusPosts::ForaDaEspera do
   let(:account) { create(:account) }
   let(:admin) { create(:user, account: account, role: :administrator) }
-  let(:canal) { create(:channel_instagram, account: account, instagram_id: '900') }
+  let!(:canal) { create(:channel_instagram, account: account, instagram_id: '900') }
   let(:inbox) { canal.inbox }
   let(:momentos) do
     { 'c1' => 1.day.ago, 'c2' => 2.days.ago, 'c3' => 9.days.ago, 'c4' => 3.hours.ago, 'c5' => 1.minute.ago, 'c6' => 1.day.ago, 'c7' => 1.day.ago,
@@ -92,6 +92,32 @@ RSpec.describe SeusPosts::ForaDaEspera do
     account.enable_features!('meta_ads_comentarios_ia')
     care.destroy!
     expect(no_cartao).to eq(8)
+  end
+
+  describe 'post com mais comentários do que os lidos' do
+    let(:do_anuncio) { { ids: [], mais: true, resto_antigo: true } }
+    let(:pendentes) { { 'p1' => { ids: %w[c1], mais: true, resto_antigo: true, anuncios: { '903' => do_anuncio } } } }
+
+    def restam
+      described_class.new(account, canal, linhas).sem_o_resto_antigo(pendentes)
+    end
+
+    it 'com o cuidado, os de mais de 7 dias não viram "ou mais"; no anúncio sem cuidado, viram' do
+      expect(restam['p1']).to include(ids: %w[c1], mais: false)
+      expect(restam['p1'][:anuncios]['903'][:mais]).to be(true)
+
+      create(:crm_meta_ads_comment_care, account: account, target_kind: 'ad', target_id: '903', started_at: 5.days.ago)
+      expect(restam['p1'][:anuncios]['903'][:mais]).to be(false)
+    end
+
+    it 'sem o cuidado, ou com algum recente além dos lidos, continua "ou mais"' do
+      pendentes['p1'].delete(:resto_antigo)
+      expect(restam['p1'][:mais]).to be(true)
+
+      pendentes['p1'][:resto_antigo] = true
+      care.destroy!
+      expect(restam['p1'][:mais]).to be(true)
+    end
   end
 
   it 'no anúncio do post, vale o cuidado do anúncio' do

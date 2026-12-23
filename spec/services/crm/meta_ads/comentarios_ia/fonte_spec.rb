@@ -6,8 +6,12 @@ RSpec.describe Crm::MetaAds::ComentariosIa::Fonte do
       hidden: false, replies: [], private_reply: nil }.merge(mudancas)
   end
 
+  def leitura(ler)
+    { ler: ler, inbox_id: 3, post_id: '1790' }
+  end
+
   def fonte(**leituras)
-    described_class.new(leituras.transform_keys(&:to_s).transform_values { |payload| { ler: -> { payload }, inbox_id: 3, post_id: '1790' } })
+    described_class.new(leituras.transform_keys(&:to_s).transform_values { |payload| leitura(->(_paginas) { payload }) })
   end
 
   it 'só os comentários que esperam o dono: de outra pessoa, à mostra, sem resposta da conta e sem privado' do
@@ -95,8 +99,9 @@ RSpec.describe Crm::MetaAds::ComentariosIa::Fonte do
     end
 
     it 'erro da Meta numa rede vira o status dela; a outra segue lida' do
-      falha = -> { raise Crm::MetaAds::FacebookComments::Error, 'meta_unavailable' }
-      lido = described_class.new({ 'facebook' => { ler: falha }, 'instagram' => { ler: -> { { status: 'ready', comments: [row('ig')] } } } }).ler
+      falha = ->(_leitura) { raise Crm::MetaAds::FacebookComments::Error, 'meta_unavailable' }
+      le = ->(_paginas) { { status: 'ready', comments: [row('ig')] } }
+      lido = described_class.new({ 'facebook' => { ler: falha }, 'instagram' => { ler: le } }).ler
 
       expect(lido[:linhas].pluck(:id)).to eq(%w[ig])
       expect(lido[:status_das_redes]).to eq('facebook' => 'meta_unavailable', 'instagram' => 'ready')
@@ -110,14 +115,14 @@ RSpec.describe Crm::MetaAds::ComentariosIa::Fonte do
   end
 
   it 'erro da Meta vira o status do erro' do
-    leitura = -> { raise Crm::MetaAds::InstagramPrivateReply::Error, 'meta_unavailable' }
+    leitura = ->(_leitura) { raise Crm::MetaAds::InstagramPrivateReply::Error, 'meta_unavailable' }
 
     expect(described_class.new({ 'instagram' => { ler: leitura } }).ler).to include(status: 'meta_unavailable', linhas: [], escondidas: [])
   end
 
   it 'erro da leitura do Facebook (anúncio e Página do Seus posts) também vira o status, sem subir' do
     [Crm::MetaAds::FacebookComments::Error, SeusPosts::ComentariosPagina::Error].each do |erro|
-      leitura = -> { raise erro, 'meta_unavailable' }
+      leitura = ->(_leitura) { raise erro, 'meta_unavailable' }
 
       expect(described_class.new({ 'facebook' => { ler: leitura } }).ler).to include(status: 'meta_unavailable', linhas: [], escondidas: [])
     end

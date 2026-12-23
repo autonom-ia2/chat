@@ -304,9 +304,11 @@ export function useCuidado(alvo) {
     relogio = null;
   };
   // Só a leitura completa decide o que o comentário virou: com a Meta fora do ar o servidor devolve a lista vazia, e no
-  // anúncio das duas redes, só a de uma delas. Comentário que "sumiu" numa leitura assim não saiu nem foi apagado.
+  // anúncio das duas redes, só a de uma delas. Comentário que "sumiu" numa leitura assim não saiu nem foi apagado. O mesmo quando a Meta
+  // falhou no meio da lista (#4059, `unread_recent`).
   const leituraCompleta = data =>
     data?.status === 'ready' &&
+    data.unread_recent !== 'failed' &&
     Object.values(data.network_status || {}).every(
       status => status === 'ready'
     );

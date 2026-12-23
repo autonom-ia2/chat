@@ -2,11 +2,12 @@
 # pode ter saído. Sem o id dela gravado (`page_reply`), a releitura não a reconhece como da conta quando ela vem sem `from`
 # (Crm::MetaAds::InstagramCommentThreads): a tela diria que não saiu, e a pessoa mandaria a segunda. Então:
 #
+# - antes de mandar, lembra a tentativa por LEMBRAR (a hora e a impressão digital do texto, nunca o texto): vale também se a requisição for
+#   cortada no meio;
 # - sem a confirmação, procura no comentário uma resposta igual, feita depois da tentativa e que não é de outra pessoa. Achou: é ela, e o
 #   envio valeu;
-# - não achou: lembra a tentativa por LEMBRAR (a hora e a impressão digital do texto, nunca o texto) e, no envio seguinte, procura de novo
-#   antes de mandar. Se a primeira tinha saído com outro texto, a de agora não vai: volta como sem confirmação, e quem chama relê e vê o
-#   comentário já respondido.
+# - não achou: no envio seguinte, procura de novo antes de mandar. Se a primeira tinha saído com outro texto, a de agora não vai: volta como
+#   sem confirmação, e quem chama relê e vê o comentário já respondido.
 class Instagram::RespostaPublica
   LEMBRAR = 1.hour
   # Entre o nosso relógio e o da Meta.
@@ -27,27 +28,30 @@ class Instagram::RespostaPublica
     @chave = "instagram:resposta_publica:#{@channel.id}:#{comment_id}"
     da_vez = { digital: digital(texto), desde: Time.current }
     anterior = Rails.cache.read(@chave)
-    return mandar(comment_id, texto, da_vez) if anterior.nil?
+    return mandar(comment_id, texto, da_vez, nil) if anterior.nil?
 
     mesmo_texto = anterior[:digital] == da_vez[:digital]
     id = publicada(comment_id, anterior)
     return ja_saiu(id, mesmo_texto) if id
 
-    mandar(comment_id, texto, mesmo_texto ? anterior : da_vez)
+    mandar(comment_id, texto, mesmo_texto ? anterior : da_vez, anterior)
   end
 
   private
 
-  def mandar(comment_id, texto, da_vez)
+  def mandar(comment_id, texto, da_vez, anterior)
+    lembrar(da_vez)
     resultado = @client.reply(comment_id, texto)
     return confirmar(resultado) if resultado.ok
-    return resultado unless pode_ter_saido?(resultado)
+    return resultado.tap { lembrar(anterior) } unless pode_ter_saido?(resultado)
 
     id = publicada(comment_id, da_vez)
-    return ja_saiu(id, true) if id
+    id ? ja_saiu(id, true) : resultado
+  end
 
-    Rails.cache.write(@chave, da_vez, expires_in: LEMBRAR)
-    resultado
+  # Recusada pela Meta, a de agora não conta: volta a valer só a que já estava em dúvida.
+  def lembrar(tentativa)
+    tentativa ? Rails.cache.write(@chave, tentativa, expires_in: LEMBRAR) : Rails.cache.delete(@chave)
   end
 
   def ja_saiu(id, mesmo_texto)

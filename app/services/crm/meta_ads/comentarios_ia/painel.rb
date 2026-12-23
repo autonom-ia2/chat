@@ -116,12 +116,14 @@ class Crm::MetaAds::ComentariosIa::Painel # rubocop:disable Metrics/ClassLength 
 
   def payload
     acompanhar_o_criativo!
-    lido = @fonte.ler
+    lido = ler_os_comentarios
     return cuidado_payload.merge(status: lido[:status], unanswered: 0, older: 0, to_see: [], hidden: []) unless lido[:status] == 'ready'
 
     # #2522: no anúncio nas duas redes, a lista pode ser só a da rede que leu: a tela avisa qual faltou.
+    # #4059: `unread_recent`, há comentários de até 7 dias que não foram lidos (LeituraEmPaginas#incompleta): a tela não diz que não há
+    # mais ninguém.
     lista = lista(lido)
-    cuidado_payload(lista[:to_see]).merge(lista, network_status: lido[:status_das_redes])
+    cuidado_payload(lista[:to_see]).merge(lista, network_status: lido[:status_das_redes], unread_recent: lido[:incompleta])
   end
 
   # #4059: destas linhas (na forma da Fonte), os ids das que esperam o dono agora, pela régua da fila. Não lê a Meta: é a contagem da
@@ -274,13 +276,22 @@ class Crm::MetaAds::ComentariosIa::Painel # rubocop:disable Metrics/ClassLength 
     { read_old: desde.present?, read_old_at: desde&.iso8601 }
   end
 
+  def ler_os_comentarios
+    @fonte.ler(Crm::MetaAds::ComentariosIa::LeituraEmPaginas.new)
+  end
+
+  # Quem não está na lista: `comment_not_found` só quando a lista veio inteira.
+  def nao_achou(lido)
+    lido[:incompleta] == Crm::MetaAds::ComentariosIa::LeituraEmPaginas::FALHOU ? 'meta_unavailable' : 'comment_not_found'
+  end
+
   # O comentário de primeiro nível que espera o dono, lido agora na Meta. A leitura que falha (Meta fora do ar, sem permissão)
   # vira o código dela; o comentário que não está mais na lista (privado mandado, respondido, apagado) é `comment_not_found`.
   def linha_do_dono(comment_id)
-    lido = @fonte.ler
+    lido = ler_os_comentarios
     raise Error, lido[:status] unless lido[:status] == 'ready'
 
-    lido[:linhas].find { |linha| linha[:id].to_s == comment_id } || raise(Error, 'comment_not_found')
+    lido[:linhas].find { |linha| linha[:id].to_s == comment_id } || raise(Error, nao_achou(lido))
   end
 
   # O que a tela mostrou pode estar velho: o motivo de o comentário estar com o dono vale como agora.
@@ -308,12 +319,12 @@ class Crm::MetaAds::ComentariosIa::Painel # rubocop:disable Metrics/ClassLength 
 
   # marca: o que a lista diz de cada comentário que o botão alcança.
   def mandar_a_todos!(marca, primeira: false)
-    lido = @fonte.ler
+    lido = ler_os_comentarios
     raise Error, lido[:status] unless lido[:status] == 'ready'
 
     ids = lista(lido)[:to_see].select { |item| item[marca] }.pluck(:id)
     linhas = lido[:linhas].select { |linha| ids.include?(linha[:id].to_s) }.sort_by { |linha| linha[:momento] }
-    raise Error, 'comment_not_found' if linhas.empty?
+    raise Error, nao_achou(lido) if linhas.empty?
 
     Crm::MetaAds::ComentariosIa::EsperaDoLimite.entrar_todos!(linhas.map { |linha| comentario_na_fila(linha) },
                                                               care: cuidado, decisao: 'private', de_novo: true, para_todos: true,

@@ -6,7 +6,8 @@
 # ids, lidos da Meta. Quem já recebeu o privado e quem o painel do cuidado tira da fila (#4059, SeusPosts::ForaDaEspera) saem depois, em
 # SeusPosts::Leitura, que lê o banco a cada vez: para isso vai em `linhas`, de cada um, quem escreveu, quando e se tem texto. O texto nunca é
 # guardado. Post com
-# mais comentários do que os COMENTARIOS_POR_POST lidos vem com `mais: true`: a conta é "pelo menos".
+# mais comentários do que os COMENTARIOS_POR_POST lidos vem com `mais: true`: a conta é "pelo menos". Quando o último lido já passou de 7
+# dias, vai também `resto_antigo: true`: com o cuidado no post, que só fala dos de até 7 dias, a conta é exata (SeusPosts::ForaDaEspera).
 #
 # No Instagram, a resposta da conta vem em dobro e às vezes sem `from`: Crm::MetaAds::InstagramCommentThreads diz
 # qual é da conta (#2313). Sem a permissão de ler comentários, `needs_permission`, como no F1.
@@ -24,6 +25,7 @@ class SeusPosts::Esperando < Crm::MetaAds::Organico::Lugar
   ANUNCIOS_POR_LEITURA = 10
   # Teto de comentários da Página com mais respostas do que as que vieram, conferidos à parte (#4059): acima dele, contam como sem resposta.
   CONFERIDOS_POR_LEITURA = 10
+  LEITURA = Crm::MetaAds::ComentariosIa::LeituraEmPaginas
 
   private
 
@@ -108,7 +110,8 @@ class SeusPosts::Esperando < Crm::MetaAds::Organico::Lugar
     linhas = Array(edge['data'])
     ids = instagram? ? pendentes_instagram(linhas) : pendentes_pagina(linhas)
     @esperam.merge(ids)
-    { ids: ids, mais: edge.dig('paging', 'next').present? }
+    pendente = { ids: ids, mais: edge.dig('paging', 'next').present? }
+    pendente[:mais] && LEITURA.antiga?(linhas.last.to_h) ? pendente.merge(resto_antigo: true) : pendente
   end
 
   def pendentes_instagram(linhas)

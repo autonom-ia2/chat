@@ -280,10 +280,13 @@ const agenteDePe = computed(() => {
   const redes = props.data.responders || [];
   return redes.length > 0 && redes.every(rede => !rede.motivo);
 });
+// Há comentário recente que não deu para ler (#4059): a tela não diz que não falta ninguém.
+const faltaLer = computed(() => Boolean(props.data.unread_recent));
 const apoioEmDia = () => {
   if (devolvendo.value) return contado('DEVOLVENDO', devolvendo.value);
   const antigos = props.canManage ? fila.value.antigos.length : 0;
   if (antigos) return contado('ANTIGOS', antigos);
+  if (faltaLer.value) return '';
   return texto(
     noPrivado.value && props.data.delivery === SO_SEGUIDOR
       ? 'EM_DIA.SEGUIDOR'
@@ -293,6 +296,7 @@ const apoioEmDia = () => {
 const comecando = computed(
   () =>
     agenteDePe.value &&
+    !faltaLer.value &&
     !devolvendo.value &&
     !numeros.value.length &&
     !props.data.to_see?.length &&
@@ -311,6 +315,11 @@ const topo = computed(() => {
     };
   if (comecando.value)
     return { frase: texto('COMECO.TITULO'), apoio: texto('COMECO.TEXTO') };
+  if (faltaLer.value && !agenteDePe.value)
+    return {
+      frase: t('META_ADS_COMMENTS_AI.SCREEN.TITLE'),
+      apoio: apoioEmDia(),
+    };
   return {
     frase: texto(agenteDePe.value ? 'EM_DIA.TITULO' : 'EM_DIA.SEM_AGENTE'),
     apoio: apoioEmDia(),

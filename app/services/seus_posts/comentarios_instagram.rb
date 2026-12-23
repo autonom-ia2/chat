@@ -24,12 +24,13 @@ class SeusPosts::ComentariosInstagram
                                                           conversation_access: conversation_access)
   end
 
-  def payload(post_id, after: nil, limit: Instagram::CommentsClient::PAGE_LIMIT)
-    result = client.comments(post_id, after: after, limit: limit)
+  # leitura: a de Cuidar dos comentários (Crm::MetaAds::ComentariosIa::LeituraEmPaginas), que lê mais de uma página de uma vez.
+  def payload(post_id, after: nil, leitura: Crm::MetaAds::ComentariosIa::LeituraEmPaginas.da_tela)
+    result = client.comments(post_id, after: after, limit: leitura.por_pagina)
     return vazio if permission_error?(result)
     raise Error, failure(result) unless result.ok
 
-    threads = Crm::MetaAds::InstagramCommentThreads.build(Array(result.data['data']), @canal, @canal.account_id)
+    threads = Crm::MetaAds::InstagramCommentThreads.build(leitura.do_instagram(@canal, post_id, result.data), @canal, @canal.account_id)
     { status: 'ready', comments: @rows.present(threads), total: total(post_id, threads), next_cursor: next_cursor(result.data) }
   end
 

@@ -69,6 +69,16 @@ RSpec.describe SeusPosts::Esperando do
       expect(resultado[:pendentes]).to eq('p1' => { ids: [], mais: true })
     end
 
+    it 'o último lido já passou de 7 dias (#4059): diz que o resto é antigo' do
+      stub_comentarios([{ 'id' => 'p1', 'comments' => { 'data' => [
+                         comentario('c1', '501', 'timestamp' => 1.day.ago.iso8601), comentario('c2', '502', 'timestamp' => 8.days.ago.iso8601)
+                       ], 'paging' => { 'next' => 'https://graph.instagram.com/next' } } }])
+
+      resultado = described_class.new(channel: canal, periodo: periodo).perform
+
+      expect(resultado[:pendentes]).to eq('p1' => { ids: %w[c1 c2], mais: true, resto_antigo: true })
+    end
+
     # #2804: o post impulsionado por aqui tem os comentários do anúncio noutra mídia, uma por anúncio.
     describe 'comentários do anúncio do post' do
       let(:connection) { create_meta_ads_insights_connection(account) }

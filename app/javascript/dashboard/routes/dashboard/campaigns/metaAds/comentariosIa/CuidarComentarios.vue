@@ -860,6 +860,7 @@ const entrarEEnviar = async () => {
 };
 const leuARede = rede =>
   painel.value?.status === 'ready' &&
+  painel.value.unread_recent !== 'failed' &&
   (painel.value.network_status?.[rede] ?? 'ready') === 'ready';
 async function enviarPendente() {
   const pendente = tirarPendente();

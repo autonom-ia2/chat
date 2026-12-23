@@ -129,18 +129,19 @@ class SeusPosts::Leitura
     end
     return sem_esperando(posts, lidos[:status]) unless lidos[:status] == 'ok'
 
-    fora = nao_esperam(canal, lidos, posts)
-    { posts: posts.map { |post| post.merge(contagem(lidos[:pendentes][post[:id].to_s], fora)) }, waiting_status: 'ok' }
+    pendentes, fora = quem_espera(canal, lidos, posts)
+    { posts: posts.map { |post| post.merge(contagem(pendentes[post[:id].to_s], fora)) }, waiting_status: 'ok' }
   rescue Crm::MetaAds::Organico::Indisponivel => e
     Rails.logger.warn("[SeusPosts] conta=#{@account.id} perfil=#{id_do(canal)} esperando=unavailable code=#{e.codigo}")
     sem_esperando(posts, 'unavailable')
   end
 
-  # Só dos posts que vão para a tela.
-  def nao_esperam(canal, lidos, posts)
+  # [pendentes, ids que não esperam], só dos posts que vão para a tela.
+  def quem_espera(canal, lidos, posts)
     pendentes = lidos[:pendentes].slice(*posts.map { |post| post[:id].to_s })
     privado = com_privado(canal, pendentes)
-    privado + SeusPosts::ForaDaEspera.new(@account, canal, lidos[:linhas].to_h).ids(pendentes, privado)
+    espera = SeusPosts::ForaDaEspera.new(@account, canal, lidos[:linhas].to_h)
+    [espera.sem_o_resto_antigo(pendentes), privado + espera.ids(pendentes, privado)]
   end
 
   def sem_esperando(posts, status)
