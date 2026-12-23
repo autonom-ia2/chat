@@ -3,7 +3,8 @@
 #
 # O PDF só é lido quando é deste seguro (Carteira::Coberturas::Ler), e quem diz isso são o número, as datas e o dono. Mudou um
 # deles, a leitura de antes não vale: o seguro que tinha a data errada recebe a leitura que faltou, e o que foi corrigido para
-# outra apólice não fica com as coberturas da primeira.
+# outra apólice não fica com as coberturas da primeira. Quem muda um deles e grava `coberturas` junto já sabe o que vale
+# (Carteira::Pdf::Conferencia).
 module Carteira::ComCoberturas
   extend ActiveSupport::Concern
 
@@ -12,12 +13,17 @@ module Carteira::ComCoberturas
   included do
     self.filter_attributes += [:coberturas]
 
-    before_update :esquecer_coberturas, if: -> { coberturas_do_pdf && changed.intersect?(QUEM_E) }
+    before_update :esquecer_coberturas, if: -> { coberturas_do_pdf && changed.intersect?(quem_diz_que_e) && changed.exclude?('coberturas') }
   end
 
   def serializable_hash(options = nil)
     opcoes = options.to_h
     super(opcoes.merge(except: Array(opcoes[:except]) + [:coberturas]))
+  end
+
+  # O PDF que a corretora conferiu (#4066) é deste seguro, seja quem for o dono.
+  def quem_diz_que_e
+    coberturas.to_h.key?('conferido') ? QUEM_E - ['dono_documento'] : QUEM_E
   end
 
   private

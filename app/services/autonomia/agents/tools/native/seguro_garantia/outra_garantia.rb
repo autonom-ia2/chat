@@ -10,6 +10,9 @@ module Autonomia::Agents::Tools::Native::SeguroGarantia::OutraGarantia
   # Antes do número, só o anunciam: "UBS nº 01" é "UBS 01".
   NUMERAIS = %w[N NO NUM NUMERO].freeze
   LIGACAO = %w[A E O].freeze
+  # No número do documento.
+  SO_LIGAM = %w[DE DO DA].freeze
+  SIGLA = 3
 
   module_function
 
@@ -23,6 +26,28 @@ module Autonomia::Agents::Tools::Native::SeguroGarantia::OutraGarantia
   # O nome inteiro, com a descrição que a chave deixa de fora: "lote 1" e "garantia adicional do lote 1" têm a mesma chave.
   def mesmo_nome?(*textos)
     textos.map { |texto| (pedacos_de(texto) - COMUNS - NUMERAIS).map { |pedaco| sem_zeros(pedaco) } }.uniq.one?
+  end
+
+  # Duas cotações com a mesma chave são mesmo a mesma garantia? A chave junta "CT-A-123" e "CT-B-123" (só os números contam) e as judiciais
+  # do mesmo processo (#4061): aqui conta o que está escrito, e quem recebe.
+  def mesma?(uma, outra)
+    duas = [uma, outra].map do |cotacao|
+      cotacao.cotacao['garantia'].to_h.merge('segurado' => cotacao.para_emitir.dig('segurado', 'identity'),
+                                             'empresa' => cotacao.cotacao['cnpj_da_empresa'])
+    end
+    duas.map { |garantia| garantia.values_at('modalidade', 'acao', 'segurado', 'empresa').map(&:to_s) }.uniq.one? &&
+      mesmo_nome?(*duas.pluck('outra_garantia')) && mesmas_letras?(*duas.pluck('numero_do_documento'))
+  end
+
+  # Os dígitos já são os mesmos (a chave). A sigla é parte do número: "OS-123" e "123", ou "CT-A-123" e "CT-B-123", podem ser contratos
+  # diferentes. A palavra por extenso é descrição ("Pregão 12/2026" é "12/2026"), a não ser que cada um traga a sua.
+  def mesmas_letras?(*numeros)
+    siglas, palavras = numeros.map { |numero| letras(numero).partition { |pedaco| pedaco.length <= SIGLA } }.transpose
+    siglas.uniq.one? && ((palavras.first - palavras.last).empty? || (palavras.last - palavras.first).empty?)
+  end
+
+  def letras(numero)
+    (pedacos_de(numero) - NUMERAIS - SO_LIGAM).reject { |pedaco| numero?(pedaco) }
   end
 
   # "Lote SP-01" -> ["LOTE", "SP", "01"]: sem acento nem pontuação, e as letras separadas dos números.

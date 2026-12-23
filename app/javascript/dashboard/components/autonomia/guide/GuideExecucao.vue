@@ -4,7 +4,7 @@ import { useI18n } from 'vue-i18n';
 import { useRouter } from 'vue-router';
 import AutonomiaGuideAPI from 'dashboard/api/autonomiaGuide';
 import { useMapGetter } from 'dashboard/composables/store';
-import { avisarContaMudou } from './contaMudou';
+import { acoesFeitas, avisarContaMudou } from './contaMudou';
 import { motivoUtilizavel } from 'dashboard/store/modules/autonomiaGuide';
 import Button from 'dashboard/components-next/button/Button.vue';
 
@@ -90,7 +90,7 @@ const desfazer = async () => {
   try {
     const { data } = await AutonomiaGuideAPI.desfazer(atual.value.id);
     atual.value = data.execucao;
-    avisarContaMudou();
+    avisarContaMudou(acoesFeitas(data.execucao));
     // O botão Desfazer sai da tela: o foco vai para o resultado.
     await nextTick();
     desfechoRef.value?.focus();

@@ -36,6 +36,12 @@ class Carteira::Trazer::Pdfs::PessoaDoItem
     pessoa
   end
 
+  # O telefone confirmado, no formato da ficha (E.164), ou nil.
+  def telefone(lido)
+    numero = lido.certo('segurado_telefone')
+    Crm::BookingV2::PhoneLookup.normalize(numero) if numero
+  end
+
   private
 
   def donos(lido)
@@ -50,12 +56,6 @@ class Carteira::Trazer::Pdfs::PessoaDoItem
 
   def por_email(email)
     @account.contacts.where('LOWER(contacts.email) = ?', email.downcase).order(:id).first if email.present?
-  end
-
-  # O telefone confirmado, no formato da ficha (E.164), ou nil.
-  def telefone(lido)
-    numero = lido.certo('segurado_telefone')
-    Crm::BookingV2::PhoneLookup.normalize(numero) if numero
   end
 
   # O telefone e o e-mail que já são de outra pessoa da conta não vão para a que nasce (a ficha não tira o contato de ninguém,

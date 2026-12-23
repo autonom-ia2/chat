@@ -20,6 +20,7 @@ import AudioTranscription from './components/AudioTranscription.vue';
 import SectionLayout from './components/SectionLayout.vue';
 import { setDashboardLocale } from 'dashboard/i18n/localeLoader';
 import { rotuloDoFuso } from 'dashboard/helper/fusoDaConta';
+import { criarManterDigitado } from 'dashboard/helper/manterDigitado';
 
 export default {
   components: {
@@ -42,6 +43,7 @@ export default {
     const v$ = useVuelidate();
 
     return {
+      manterDigitado: criarManterDigitado(),
       i18n,
       updateUISettings,
       uiSettings,
@@ -125,7 +127,7 @@ export default {
     },
   },
   watch: {
-    'currentAccount.id'(id) {
+    currentAccount({ id }) {
       if (id) {
         this.initializeAccount();
       }
@@ -155,13 +157,16 @@ export default {
         if (effectiveLocale) {
           await setDashboardLocale(this.i18n, effectiveLocale);
         }
-        this.name = name;
-        this.locale = locale;
+        const doServidor = {
+          name,
+          locale,
+          domain,
+          supportEmail: support_email,
+          timezone:
+            customAttributes?.timezone || settings?.reporting_timezone || '',
+        };
+        Object.assign(this, this.manterDigitado(doServidor, this, id));
         this.id = id;
-        this.domain = domain;
-        this.supportEmail = support_email;
-        this.timezone =
-          customAttributes?.timezone || settings?.reporting_timezone || '';
         this.features = features;
       } catch (error) {
         // Ignore error

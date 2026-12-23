@@ -90,8 +90,6 @@ const rememberAd = value => {
   const query = { ...route.query };
   if (value) query.anuncio = value;
   else delete query.anuncio;
-  // #4039: o comentário procurado é do anúncio de antes.
-  ['comentario', 'rede', 'responder'].forEach(chave => delete query[chave]);
   router.replace({ query });
 };
 

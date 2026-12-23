@@ -11,6 +11,7 @@
 #
 # Anúncio nas duas redes com uma só lida (#2522): os comentários da rede que leu vão para a fila, e a falha da outra
 # segue a mesma regra (tenta de novo ou solta a marca). Pôr na fila de novo não repete nada: o motor tem a reserva.
+# Lê as mesmas páginas que a tela contou (#4059, LeituraEmPaginas): a página que falhou no meio também tenta de novo.
 class Crm::MetaAds::ComentariosIa::LerAntigosJob < ApplicationJob
   # A Meta não respondeu à leitura dos comentários.
   class MetaIndisponivel < StandardError; end
@@ -56,12 +57,13 @@ class Crm::MetaAds::ComentariosIa::LerAntigosJob < ApplicationJob
   def falha_de(lido)
     falhas = lido[:status_das_redes].to_h.values.reject { |status| status == 'ready' }
     falhas = [lido[:status]] if falhas.empty? && lido[:status] != 'ready'
+    falhas << PASSAGEIRO if lido[:incompleta] == Crm::MetaAds::ComentariosIa::LeituraEmPaginas::FALHOU
     falhas.include?(PASSAGEIRO) ? PASSAGEIRO : falhas.first
   end
 
   def ler(account, alvo)
     fonte = Crm::MetaAds::ComentariosIa::Fonte.do_alvo(account, alvo)
-    fonte ? fonte.ler : { status: SUMIU }
+    fonte ? fonte.ler(Crm::MetaAds::ComentariosIa::LeituraEmPaginas.no_job) : { status: SUMIU }
   rescue Crm::MetaAds::AdManagement::Error => e
     { status: e.code }
   end

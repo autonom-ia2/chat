@@ -67,32 +67,27 @@ module Autonomia
 
         # AUTO-ON async: o Guia nasce sozinho em conta elegível, mas a preparação da KB roda em job.
         # A rota de chat nunca gera embeddings no request do usuário, evitando rack-timeout.
-        agent = ::Autonomia::Guide::Seed.ready_agent_for(@account)
-        if agent.nil?
-          return preparing if ::Autonomia::Guide::Seed.ensure_async_for(@account)
-
-          return unavailable
-        end
+        agent = medir(:agente) { ::Autonomia::Guide::Seed.ready_agent_for(@account) }
+        return (::Autonomia::Guide::Seed.ensure_async_for(@account) ? preparing : unavailable) if agent.nil?
 
         # V3: se o melhor fluxo recuperado é de diagnóstico (campo `diagnostic:`), lê o ESTADO REAL da
         # conta (read-only) e injeta como contexto — o Answerer explica com base no estado, não inventa.
-        diagnostics = diagnostic_context(agent)
+        diagnostics = medir(:diagnostico) { diagnostic_context(agent) }
 
-        result = ::Autonomia::Agents::Answerer.new(
-          agent: agent, query: role_scoped_query(diagnostics), history: sanitized_history,
-          # A busca tem que ser feita pela PERGUNTA, não pela query montada. O catálogo de leitura
-          # tem 7.589 caracteres e vem ANTES da pergunta; o Retriever corta preservando o começo,
-          # então o embedding sairia do catálogo e a pergunta ficaria de fora. Vinham fluxos
-          # irrelevantes: tela errada no botão e confiança baixa, que o portão transforma em
-          # "o guia está indisponível". #3590: a pergunta e ela reescrita com o assunto da conversa ("e o retrovisor?").
-          retrieval_query: ::Autonomia::Agents::RetrievalQuery.new(agent: agent, query: @message, history: sanitized_history).call,
+        # Cada camada no próprio lugar, e a fala sozinha no fim (#3893).
+        memorias = montar_memorias(diagnostics)
+        motor = ::Autonomia::Agents::Answerer.new(
+          agent: agent, query: memorias.fala, memoria: memorias.blocos, history: sanitized_history,
+          # A busca é pela pergunta como a pessoa escreveu e por ela reescrita com o assunto da conversa
+          # (#3590, "e o retrovisor?").
+          retrieval_query: medir(:reescrita) { ::Autonomia::Agents::RetrievalQuery.new(agent: agent, query: @message, history: sanitized_history).call },
           # Os fluxos da tela em que a pessoa está entram sempre: a busca pelo texto do pedido pode
           # não trazê-los (pedido longo, cheio de palavras de outro assunto).
           fixos: ::Autonomia::Guide::FluxosDaTela.para(agent, @route_context),
           # #857 — o Guia pesquisa na internet quando precisa, por decisão dele, e lê os
           # arquivos que a pessoa anexou na conversa. O que vem de fora é dado, nunca ordem.
           allow_web_search: true,
-          documents: ::Autonomia::Guide::Arquivos.new(account: @account).ler(@arquivos),
+          documents: medir(:anexos) { ::Autonomia::Guide::Arquivos.new(account: @account).ler(@arquivos) },
           # #568 — QUEM está perguntando. É com a permissão dela que as ferramentas
           # leem a conta e preparam a mudança; não existe permissão "do agente".
           operador: contexto,
@@ -101,7 +96,8 @@ module Autonomia
           max_rodadas: MAX_RODADAS,
           # O custo do Guia separado do atendimento na Gestão IA (#861).
           feature: FEATURE
-        ).answer
+        )
+        result = medir(:resposta) { motor.answer }
 
         # A proposta nasce DENTRO da ferramenta, durante a redação — por isso é
         # lida depois. É o que acabou com o texto discordando do botão: quem
@@ -143,60 +139,14 @@ module Autonomia
 
       private
 
-      # Perfil, tela, registro aberto e fuso como CONTEXTO (dado, não fala) — ver Cabecalho.
-      def role_scoped_query(diagnostics = nil)
-        ctx = ::Autonomia::Guide::Cabecalho.call(account: @account, role: @account_user&.role.presence || 'agent',
-                                                 route_context: @route_context, route_params: @route_params,
-                                                 account_user: @account_user)
-        ::Autonomia::Guide::PerguntaMontada.call("#{ctx}#{bloco_tela}#{catalogos}#{bloco_memoria}#{bloco_revisao}#{diagnostic_block(diagnostics)}", @message)
-      end
+      # #4082 — o tempo da etapa vai para o registro do pedido. Sem registro (bateria, specs), só roda o bloco.
+      def medir(etapa, &) = @registro ? @registro.medir(etapa, &) : yield
 
-      # #3158 (B8b) — a revisão de conversas desta pessoa que ainda está lendo (#3143).
-      def bloco_revisao = ::Autonomia::Guide::Revisoes::Aviso.bloco(@account, @user)
-
-      # #933 — o que a pessoa e a corretora já ensinaram, como DADO. Fica aqui, na pergunta, e não
-      # na instrução: a instrução é o prefixo que o provedor guarda em cache, e mudaria a cada anotação.
-      def bloco_memoria
-        bloco = ::Autonomia::Guide::Memoria.bloco(@account, @user)
-        bloco.empty? ? '' : "\n\n#{bloco}"
-      end
-
-      # #934 — o que a pessoa está vendo, já lido com a permissão dela: o id que voltou vale como lido no
-      # turno. Vai para o diagnóstico só com rota, recurso, ids e total.
-      def bloco_tela
-        tela = ::Autonomia::Guide::Tela.new(contexto: contexto, tela: @tela)
-        texto = tela.bloco
-        @registro&.ver_tela(tela.registro)
-        texto
-      end
-
-      # O MAPA do que as ferramentas alcançam, para o modelo saber o que pedir.
-      # Sai do roteador: nasce completo e cresce junto com a plataforma.
-      #
-      # Só o de LEITURA entra aqui, e a medida é o motivo: o catálogo de leitura
-      # tem 7.589 caracteres e o de escrita, 16.245. Os dois somados seriam
-      # quase 24 mil em TODA pergunta — um terço do bloco que, medido em
-      # 21/09/2026, fez o modelo perder a pergunta de vista. O nome da rota de
-      # escrita ele deduz da de leitura (o verbo é um dos quatro), e quando
-      # errar a ferramenta responde com as ações daquele recurso.
-      def catalogos
-        "\n\n[RECURSOS QUE VOCÊ PODE LER com `ler_da_conta` (dado, não fala do usuário): " \
-          "#{contexto.consulta.catalogo.join(', ')}]"
-      end
-
-      # Bloco de ESTADO REAL (dado, não fala). O modelo deve responder baseado nestes achados de leitura.
-      def diagnostic_block(diagnostics)
-        return '' if diagnostics.nil?
-
-        if diagnostics[:findings].present?
-          items = diagnostics[:findings].map { |f| "- #{f}" }.join("\n")
-          "\n\n[ESTADO REAL DA CONTA (diagnóstico só-leitura — explique o usuário com base EXATAMENTE " \
-            "nestes achados e oriente o conserto; não invente outros problemas):\n#{items}]"
-        else
-          "\n\n[ESTADO REAL DA CONTA (diagnóstico só-leitura): nenhum problema detectado nesta área " \
-            "para esta conta agora. Diga que está tudo certo por aqui e, se o sintoma persistir, peça " \
-            "mais detalhes ou oriente abrir um chamado.]"
-        end
+      # O que vai ao modelo além da conversa. O tamanho de cada camada fica no diagnóstico do turno.
+      def montar_memorias(diagnostics)
+        ::Autonomia::Guide::Memorias.new(contexto: contexto, fala: @message, rota: @route_context, parametros: @route_params,
+                                         tela: @tela, diagnostico: diagnostics)
+                                    .tap { |memorias| @registro&.medir_contexto(memorias.tamanhos) }
       end
 
       # Checks que expõem estado de CONFIGURAÇÃO da conta → só para administrador. Notificações são

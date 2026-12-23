@@ -341,13 +341,16 @@ class Crm::Subjects::Identifier # rubocop:disable Metrics/ClassLength -- passou 
   # Reaberta (#1638) que não mudou nada (sem cota, Jev fora, nada para ler, dúvida, mantido, repetido ou vencido por
   # uma mais nova) volta ao que era: o que valia antes continua valendo, e o card do aviso fica como estava. Com o
   # horário de agora: já leu o texto real e não reabre outra vez.
+  # A sugestão foi gravada pelo Applier dentro da trava. Aqui, fora dela, só entram os outros dados: a hora fica, porque uma
+  # pessoa pode ter marcado o contato nesse instante, e é pela hora que o "Desfazer" acha o que a marca encerrou (#4063).
   def concluir(**atributos)
     if @retrato && SEM_MUDANCA.include?(atributos[:state])
       return @decisao.update_columns(@retrato.merge('updated_at' => Time.current)) # rubocop:disable Rails/SkipsModelValidations
     end
 
     padrao = { confidence: @jev&.certeza, decided_by: ('jev' if @jev), **medicao }
-    @decisao.update!(padrao.merge(atributos))
+    @decisao.assign_attributes(padrao.merge(atributos))
+    @decisao.save!(touch: atributos[:state] != 'suggested')
   end
 
   # O que o Jev respondeu e por que o modelo maior foi chamado (#2018): só registro, para medir o revisor. Nulos antes de
