@@ -613,11 +613,11 @@ onUnmounted(() => {
           </form>
 
           <div
-            class="flex flex-col items-center gap-1 sm:flex-row sm:justify-center sm:gap-6"
+            class="flex flex-col items-center gap-1 sm:flex-row sm:flex-wrap sm:justify-center sm:gap-x-6"
           >
             <div
               v-if="!escrevendo"
-              class="flex items-center justify-center w-full gap-1 sm:w-auto"
+              class="flex items-center justify-center w-full gap-1 sm:flex-wrap sm:w-auto"
             >
               <GrupoDeEscolha
                 v-model="ferramenta"
@@ -628,7 +628,7 @@ onUnmounted(() => {
               >
                 <template #default="{ opcao, escolhida }">
                   <span
-                    class="flex flex-col items-center justify-center gap-1 w-16 h-14 rounded-lg text-xs font-medium sm:w-20"
+                    class="flex flex-col items-center justify-center gap-1 w-16 h-14 rounded-lg text-xs font-medium lg:w-20"
                     :class="
                       escolhida
                         ? 'bg-n-brand/10 text-n-blue-11'
@@ -640,11 +640,11 @@ onUnmounted(() => {
                   </span>
                 </template>
               </GrupoDeEscolha>
-              <span class="w-px h-8 mx-1 bg-n-strong" />
+              <span class="w-px h-8 mx-1 bg-n-strong sm:max-lg:hidden" />
               <button
                 type="button"
                 :aria-disabled="!marcas.length || salvando"
-                class="flex flex-col items-center justify-center gap-1 w-16 h-14 p-0 rounded-lg text-xs font-medium sm:w-20 text-n-slate-12 outline-none focus-visible:ring-2 focus-visible:ring-n-brand"
+                class="flex flex-col items-center justify-center gap-1 w-16 h-14 p-0 rounded-lg text-xs font-medium lg:w-20 text-n-slate-12 outline-none focus-visible:ring-2 focus-visible:ring-n-brand"
                 :class="
                   marcas.length && !salvando
                     ? '[@media(hover:hover)]:hover:bg-n-alpha-2'
