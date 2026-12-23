@@ -11,6 +11,9 @@ class Autonomia::Guide::Arquivos
   VALIDADE = 1.day
   MAX_BYTES = 25.megabytes
   MAX_POR_TURNO = 5
+  # O texto dos arquivos do turno, somado. Dividido entre eles: um contrato sozinho pode ser cinco vezes maior do que quando
+  # vem com outros quatro, e o pior caso continua o mesmo (#4082, 1.7).
+  MAX_TEXTO_DO_TURNO = MAX_POR_TURNO * ::Autonomia::Agents::Config::MAX_DOCUMENT_CHARS
   # Marca no metadata do blob: é por ela que a limpeza acha os anexos do Guia.
   MARCA = 'autonomia_guide_arquivo'.freeze
 
@@ -37,7 +40,16 @@ class Autonomia::Guide::Arquivos
 
   # -> [{ name:, text: }], só dos arquivos que deram texto.
   def ler(signed_ids)
-    Array(signed_ids).first(MAX_POR_TURNO).filter_map { |signed_id| documento(signed_id) }
+    documentos = Array(signed_ids).first(MAX_POR_TURNO).filter_map { |signed_id| documento(signed_id) }
+    documentos.map { |doc| doc.merge(text: self.class.cabendo(doc[:text], MAX_TEXTO_DO_TURNO / documentos.size)) }
+  end
+
+  # O texto inteiro ou o que cabe, dizendo até onde veio: cortado calado, o Guia respondia como se tivesse lido tudo.
+  def self.cabendo(texto, limite)
+    return texto if texto.length <= limite
+
+    "#{texto.first(limite)}\n\n[ATÉ AQUI: vieram os primeiros #{limite} de #{texto.length} caracteres deste arquivo. Diga à " \
+      'pessoa até onde você leu e, se a resposta puder estar no resto, peça essa parte num arquivo separado.]'
   end
 
   # O blob deste signed_id, se for desta conta.
@@ -53,7 +65,7 @@ class Autonomia::Guide::Arquivos
     return if arquivo.nil?
 
     texto = ::Autonomia::Guide::LeitorDeMidia.new(account: @account).ler(arquivo)
-    { name: arquivo.filename.to_s, text: texto.first(::Autonomia::Agents::Config::MAX_DOCUMENT_CHARS) } if texto.present?
+    { name: arquivo.filename.to_s, text: texto } if texto.present?
   rescue StandardError => e
     Rails.logger.warn("[autonomia][guide][arquivo] account=#{@account.id} #{e.class}: #{e.message}")
     nil

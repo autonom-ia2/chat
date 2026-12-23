@@ -37,6 +37,56 @@ class Autonomia::Guide::TotalDaLeitura
   # A plataforma disse que existe outra página, sem dizer quantos itens há nela.
   def tem_mais? = @meta.present? && @meta['has_more'] == true
 
+  # Cortar sem dizer que cortou faz o modelo contar o pedaço. Quando a plataforma
+  # informa o total, ele vai junto; quando não informa e sobrou coisa de fora, o
+  # Guia diz que não sabe o total em vez de inventar um.
+  # Quando a plataforma informa o total, ele vai junto e o modelo pode contar.
+  # Quando NÃO informa, o silêncio é proibido: a lista pode ser uma página — a
+  # API pagina de 15, de 25, depende do recurso — e ninguém aqui tem como saber
+  # o tamanho da página. Usar o nosso teto de itens como sinal de "veio inteira"
+  # era um proxy errado: subi o teto de 25 para 100 e o aviso sumiu sozinho,
+  # fazendo o Guia entregar 25 de 30 avaliações como se fossem todas.
+  def nota(mostrados)
+    total = valor
+    # Total e corte NUNCA se excluem. A versão anterior devolvia o total e
+    # engolia o aviso: com 25 conversas na conta e 18 cabendo, o modelo ouvia
+    # "total: 25", listava 18 e ninguém sabia das outras 7. É o defeito original
+    # — contar a amostra — voltando por outra porta.
+    cortou = mostrados < @vieram
+    if total.present?
+      return " [NOTA INTERNA, não repita: são #{total} no total, com os filtros desta leitura.]" unless cortou
+
+      return " [NOTA INTERNA, não repita: são #{total} no total, com os filtros desta leitura, e só #{mostrados} couberam nesta " \
+             'lista. Diga o total e que está mostrando uma parte.]'
+    end
+
+    if cortou
+      return " [NOTA INTERNA, não repita: vieram #{@vieram} e mostrei #{mostrados}; o resto ficou " \
+             'de fora. NÃO afirme um total.]'
+    end
+
+    if tem_mais?
+      return " [NOTA INTERNA, não repita: vieram #{mostrados} nesta página e existem mais. NÃO afirme um total; " \
+             'para ver o resto, leia a página seguinte com `page`.]'
+    end
+
+    # Aqui a lista veio inteira do jeito que a plataforma entregou, e ela não
+    # disse quantos existem. Duas versões anteriores erraram nas duas pontas:
+    # uma proibia responder (e o Guia se recusava a dizer quantas caixas a
+    # pessoa tem), a outra MANDAVA afirmar (e ele dizia "25" para quem tinha 30,
+    # porque a plataforma tinha paginado sem avisar).
+    #
+    # O certo é dizer o que se sabe — quantos vieram — sem mandar tratar isso
+    # como o total da conta. Quem lê decide como dizer.
+    # A marca [NOTA INTERNA, não repita] existe porque o modelo estava PAPAGAIANDO
+    # este texto na tela: a pessoa perguntava quantas caixas tinha e ouvia "a
+    # consulta retornou 3; a plataforma não informou o total". Ela não fez
+    # consulta nenhuma, fez uma pergunta — e "plataforma não informou" é a minha
+    # encanação aparecendo na conversa dela.
+    " [NOTA INTERNA, não repita: vieram #{mostrados} e estão todos aqui. Diga quantos são; se " \
+      'achar que a conta pode ter mais, diga que podem existir outros fora desta lista.]'
+  end
+
   private
 
   # Procura no nível em que a lista mora, não só no topo: em notificações e conversas o `meta` fica dentro de `data`.

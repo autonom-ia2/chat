@@ -771,12 +771,15 @@ module Autonomia
 
       # P2.2(b): se a resposta não veio de fonte real (snippet) nem de âncora na instrução, tira a frase de
       # grounding ("com base no nosso material/catálogo/base") — ela afirma uma fonte inexistente (S08).
+      # #4082: só a frase sai. A quebra de linha que vinha depois dela fica, e o resto do texto não muda: juntar os espaços
+      # da resposta inteira grudava os parágrafos e desmontava as listas de toda resposta sem fonte.
       def sanitize_grounding_phrase(reply, used, grounded_by_instruction)
         text = reply.to_s
         return reply if text.blank? || used.any? || grounded_by_instruction
 
-        GROUNDING_PHRASE_PATTERNS.reduce(text) { |acc, re| acc.gsub(re, '') }
-                                 .gsub(/\s{2,}/, ' ').strip.presence || reply
+        GROUNDING_PHRASE_PATTERNS.reduce(text) do |acc, re|
+          acc.gsub(re) { |frase| frase[frase.rstrip.length..].then { |fim| fim.include?("\n") ? fim : '' } }
+        end.strip.presence || reply
       end
 
       # PORTÃO DE CONFIANÇA. handoff se: o agente pediu (should_handoff=true); OU confiança < threshold;

@@ -59,7 +59,9 @@ class Autonomia::Guide::Consulta
   # `teto` é o orçamento DESTA chamada. Ele é do chamador porque a saída de uma
   # ferramenta tem um limite próprio (`Tools::Bound::MAX_OUTPUT_CHARS`), e
   # estourar esse limite corta JSON no meio.
-  def ler(recurso, parametros = {}, filtros = {}, campos: nil, teto: TETO_PADRAO)
+  #
+  # `trecho`: o item e a parte de um texto comprido (`TextosLongos`).
+  def ler(recurso, parametros = {}, filtros = {}, campos: nil, teto: TETO_PADRAO, trecho: {}) # rubocop:disable Metrics/ParameterLists
     caminho = montar_caminho(recurso, parametros)
     recusa = parametros_recusados(recurso, parametros, filtros)
     raise Recusada, recusa if recusa
@@ -68,7 +70,7 @@ class Autonomia::Guide::Consulta
 
     return indisponivel(recurso, resposta.codigo) unless resposta.codigo.to_i == 200
 
-    ::Autonomia::Guide::Resumo.new(corpo: resposta.corpo, campos: campos, teto: teto,
+    ::Autonomia::Guide::Resumo.new(corpo: resposta.corpo, campos: campos, teto: teto, trecho: trecho,
                                    filtros: sobras(recurso, parametros).merge(filtros_enviados(filtros))).texto
   rescue Recusada => e
     e.message
