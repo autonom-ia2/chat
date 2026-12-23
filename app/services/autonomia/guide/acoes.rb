@@ -165,7 +165,7 @@ class Autonomia::Guide::Acoes
     garantir_permitida!(acao, dados)
     caminho = montar_caminho(acao, dados)
     conferencia = conferir_corpo!(acao, dados)
-    ao_ligar = ::Autonomia::Guide::LigaComEnvio.aviso(@account, acao.to_s, dados.merge(corpo: conferencia.corpo))
+    ao_ligar = aviso_ao_ligar(acao, dados, conferencia)
     resposta = requisitar(verbo_de(acao), caminho, conferencia.corpo)
 
     return concluida(acao, dados, resposta, conferencia, ao_ligar) if sucesso?(resposta)
@@ -185,6 +185,10 @@ class Autonomia::Guide::Acoes
   end
 
   private
+
+  def aviso_ao_ligar(acao, dados, conferencia)
+    ::Autonomia::Guide::LigaComEnvio.aviso(@account, acao.to_s, dados.merge(corpo: conferencia.corpo))
+  end
 
   def concluida(acao, dados, resposta, conferencia, ao_ligar)
     registro = identificador(resposta)

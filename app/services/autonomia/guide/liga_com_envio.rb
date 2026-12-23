@@ -7,9 +7,9 @@
 module Autonomia::Guide::LigaComEnvio
   REGRAS = ['PATCH automation_rules/:id', 'PUT automation_rules/:id'].freeze
   ETAPAS = ['PATCH crm/stage_automations/:id', 'PUT crm/stage_automations/:id'].freeze
-  # Para o modelo, nunca para a tela: o que ela manda está na resposta da plataforma.
+  # Para o modelo, nunca para a tela: o que ela manda costuma estar na resposta da plataforma.
   AVISO = 'a automação ficou ligada e manda sozinha a partir de agora. Diga à pessoa, numa frase simples, o que ela vai mandar, ' \
-          'para quem e quando.'.freeze
+          'para quem e quando. Se a resposta não trouxe as ações dela, leia a automação antes.'.freeze
 
   module_function
 
