@@ -10,7 +10,7 @@
 #
 # It's strongly recommended that you check this file into your version control system.
 
-ActiveRecord::Schema[8.0].define(version: 2026_12_23_141900) do
+ActiveRecord::Schema[8.0].define(version: 2026_12_23_161054) do
   # These extensions should be enabled to support this database
   enable_extension "pg_catalog.plpgsql"
   enable_extension "pg_stat_statements"
@@ -1303,6 +1303,29 @@ ActiveRecord::Schema[8.0].define(version: 2026_12_23_141900) do
     t.datetime "updated_at", null: false
     t.index ["account_id", "ativa"], name: "index_autonomia_guide_vigias_on_account_id_and_ativa"
     t.index ["criado_por_id"], name: "index_autonomia_guide_vigias_on_criado_por_id"
+  end
+
+  create_table "autonomia_guide_voice_sessions", force: :cascade do |t|
+    t.bigint "account_id", null: false
+    t.bigint "user_id", null: false
+    t.bigint "conversation_id"
+    t.string "sessao_id", null: false
+    t.string "modelo", null: false
+    t.string "origem_da_chave", null: false
+    t.string "status", default: "aberta", null: false
+    t.string "motivo"
+    t.integer "segundos", default: 0, null: false
+    t.decimal "custo", precision: 12, scale: 6, default: "0.0", null: false
+    t.datetime "batimento_em", null: false
+    t.datetime "encerrada_em"
+    t.datetime "created_at", null: false
+    t.datetime "updated_at", null: false
+    t.index ["account_id"], name: "index_autonomia_guide_voice_sessions_on_account_id"
+    t.index ["batimento_em"], name: "idx_autonomia_guide_voice_sessions_batimento", where: "((status)::text <> 'encerrada'::text)"
+    t.index ["conversation_id"], name: "index_autonomia_guide_voice_sessions_on_conversation_id"
+    t.index ["sessao_id"], name: "index_autonomia_guide_voice_sessions_on_sessao_id", unique: true
+    t.index ["user_id"], name: "idx_autonomia_guide_voice_sessions_uma_aberta", unique: true, where: "((status)::text = 'aberta'::text)"
+    t.index ["user_id"], name: "index_autonomia_guide_voice_sessions_on_user_id"
   end
 
   create_table "autonomia_insurance_connections", force: :cascade do |t|
@@ -6074,6 +6097,9 @@ ActiveRecord::Schema[8.0].define(version: 2026_12_23_141900) do
   add_foreign_key "autonomia_guide_turns", "autonomia_guide_executions", column: "execution_id", on_delete: :nullify
   add_foreign_key "autonomia_guide_vigias", "accounts", on_delete: :cascade
   add_foreign_key "autonomia_guide_vigias", "users", column: "criado_por_id", on_delete: :nullify
+  add_foreign_key "autonomia_guide_voice_sessions", "accounts", on_delete: :cascade
+  add_foreign_key "autonomia_guide_voice_sessions", "autonomia_guide_conversations", column: "conversation_id", on_delete: :nullify
+  add_foreign_key "autonomia_guide_voice_sessions", "users", on_delete: :cascade
   add_foreign_key "autonomia_insurance_connections", "accounts"
   add_foreign_key "autonomia_planos_de_agente", "accounts", on_delete: :cascade
   add_foreign_key "autonomia_prontas_proxies", "accounts", on_delete: :cascade
