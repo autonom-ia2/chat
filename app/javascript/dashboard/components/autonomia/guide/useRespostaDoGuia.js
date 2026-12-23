@@ -100,6 +100,11 @@ export function useRespostaDoGuia({
   const filaDepois = [];
   const esquecerFila = () => filaDepois.splice(0, filaDepois.length);
 
+  // As mensagens escritas no meio do trabalho, do envio até a tela saber o que
+  // houve com cada uma (`resolverDoMeio`).
+  // -> [{ registroId, texto, conta, conversa, pedido, falhou }]
+  const doMeio = [];
+
   // Quem desmonta o painel não quer mais a resposta.
   let desmontado = false;
   let requestSequence = 0;
@@ -342,6 +347,45 @@ export function useRespostaDoGuia({
     if (proxima) acompanharSozinho(proxima.id, conta, proxima.pergunta);
   };
 
+  // O que voltou das mensagens do meio vai para a conversa em que cada uma foi
+  // escrita. Se a pessoa está em outra, espera ela voltar. Se a conversa reabriu
+  // sem a mensagem, ela volta para a tela junto.
+  const resolverDoMeio = () => {
+    if (desmontado) return;
+    const naTela = ({ registroId }) =>
+      messages.some(item => item.id === registroId);
+    const prontas = doMeio.filter(
+      item =>
+        (item.pedido || item.falhou) &&
+        item.conta === accountId.value &&
+        (naTela(item) ||
+          (item.conversa && item.conversa === store.conversaAtual()))
+    );
+    prontas.forEach(item => {
+      const { pedido, texto, conta } = item;
+      doMeio.splice(doMeio.indexOf(item), 1);
+      let { registroId } = item;
+      if (!naTela(item)) {
+        // A conversa reaberta já veio com ela.
+        if (store.jaTemPergunta(pedido ? { pedidoId: pedido.id } : { texto }))
+          return;
+        registroId = store.devolverPergunta(texto, pedido?.junto_de);
+      }
+      if (!pedido) {
+        // O pedido anterior continua: a pessoa precisa saber que o "pare" não chegou.
+        avisarFalha({
+          content: t('AUTONOMIA_GUIDE.MID_WORK_NOT_SENT'),
+          repetir: texto,
+        });
+      } else if (pedido.junto_de) {
+        store.marcarJunto(registroId, pedido.id);
+      } else {
+        filaDepois.push({ id: pedido.id, pergunta: texto });
+        if (!ocupado.value) seguirFila(conta);
+      }
+    });
+  };
+
   // #861 — a conversa da tela pode não existir mais no servidor: apagada em
   // outra aba ou pelo próprio Guia. O 404 dela não pode
   // virar "não consegui" para sempre: a pergunta abre uma conversa nova, levando
@@ -435,8 +479,11 @@ export function useRespostaDoGuia({
   // #861 — põe uma conversa guardada na tela. `carregar` é a chamada à API (a
   // atual ou uma da lista). Falhou: `aoFalhar` decide o que a pessoa vê, e a
   // conversa que estava na tela continua lá.
+  let aberturas = 0;
   const abrirConversa = async (carregar, aoFalhar) => {
     const conta = accountId.value;
+    aberturas += 1;
+    const abertura = aberturas;
     requestSequence += 1;
     const vez = requestSequence;
     // A pergunta que esperava resposta era da conversa que sai da tela (#859).
@@ -456,17 +503,10 @@ export function useRespostaDoGuia({
       // Nenhuma conversa guardada: fica a tela de começo, com o que já estiver
       // no campo de digitar.
       if (!data?.id) return;
-      // As perguntas na fila eram da conversa que sai. Se é a mesma reaberta,
-      // fica a que o servidor aceitou depois de ler a conversa.
-      const ausentes = filaDepois.filter(
-        ({ id }) =>
-          data.id === store.conversaAtual() &&
-          !data.turnos?.some(turno => turno.pedido_id === id)
-      );
-      filaDepois.splice(0, filaDepois.length, ...ausentes);
+      // As perguntas na fila eram da conversa que sai, e estão guardadas nela.
+      esquecerFila();
       const pendente = store.hidratar(data, avisosDoTurno());
       if (pendente) retomarPendente(pendente, conta);
-      else seguirFila(conta);
     } catch {
       if (!aindaInteressa(conta, vez)) return;
       aoFalhar();
@@ -474,9 +514,11 @@ export function useRespostaDoGuia({
       seguirFila(conta);
     } finally {
       clearTimeout(esqueleto);
-      if (accountId.value === conta) {
+      // Só a última: com outra conversa ainda abrindo, a tela não é desta.
+      if (accountId.value === conta && abertura === aberturas) {
         abrindoConversa.value = false;
         mostrarEsqueleto.value = false;
+        resolverDoMeio();
       }
     }
   };
@@ -601,15 +643,6 @@ export function useRespostaDoGuia({
     return true;
   };
 
-  // A conversa reabriu sem a mensagem que ainda ia para o servidor: a resposta
-  // dela aparece agora ou, com algo em curso, logo depois.
-  const trazerDeVolta = (pedido, pergunta, conta) => {
-    if (store.pendente()?.id === pedido.id) return;
-    if (ocupado.value && pedido.junto_de) return;
-    filaDepois.push({ id: pedido.id, pergunta });
-    if (!ocupado.value) seguirFila(conta);
-  };
-
   // A pessoa escreveu enquanto o Guia ainda trabalhava. A mensagem entra no
   // trabalho em curso, e o Guia lê na próxima rodada e decide o que fazer com
   // ela — parar, mudar o caminho ou seguir. A resposta continua sendo a do
@@ -622,21 +655,15 @@ export function useRespostaDoGuia({
       return false;
     }
     const conta = accountId.value;
-    const registro = store.addUserMessage(message);
-    // A pessoa abriu outra conversa enquanto a mensagem ia: o que voltar é da
-    // anterior, guardada no servidor, e aparece quando ela for reaberta.
-    const naConversa = () =>
-      !desmontado &&
-      accountId.value === conta &&
-      messages.some(item => item.id === registro.id);
-    // Ou reabriu esta mesma, antes de o servidor ter a mensagem.
-    const conversa = store.conversaAtual();
-    const reabriuEsta = () =>
-      Boolean(conversa) &&
-      !desmontado &&
-      accountId.value === conta &&
-      !abrindoConversa.value &&
-      store.conversaAtual() === conversa;
+    const doEnvio = {
+      registroId: store.addUserMessage(message).id,
+      texto: message,
+      conta,
+      conversa: store.conversaAtual(),
+      pedido: null,
+      falhou: false,
+    };
+    doMeio.push(doEnvio);
     AutonomiaGuideAPI.chat({
       message,
       routeContext: route.name,
@@ -647,26 +674,14 @@ export function useRespostaDoGuia({
       juntoDe: pendente.id,
     })
       .then(({ data }) => {
-        if (!naConversa()) {
-          if (reabriuEsta()) trazerDeVolta(data, message, conta);
-          return;
-        }
-        if (data.junto_de) {
-          store.marcarJunto(registro.id, data.id);
-        } else if (store.temPendente() || abrindoConversa.value) {
-          // Outra conversa abrindo: buscar agora cancelaria a abertura.
-          filaDepois.push({ id: data.id, pergunta: message });
-        } else {
-          acompanharSozinho(data.id, conta, message);
-        }
+        doEnvio.pedido = data;
       })
       .catch(() => {
-        // O pedido anterior continua: a pessoa precisa saber que o "pare" não chegou.
-        if (naConversa() || reabriuEsta())
-          avisarFalha({
-            content: t('AUTONOMIA_GUIDE.MID_WORK_NOT_SENT'),
-            repetir: message,
-          });
+        doEnvio.falhou = true;
+      })
+      .finally(() => {
+        // Com uma conversa abrindo, quem resolve é a abertura, no fim dela.
+        if (!abrindoConversa.value) resolverDoMeio();
       });
     return true;
   };

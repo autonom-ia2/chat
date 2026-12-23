@@ -2504,6 +2504,77 @@ describe('AutonomiaGuideContainer — nunca no escuro', () => {
       expect(conteudos()).toEqual([]);
     });
 
+    it('não chegou: ao voltar à conversa, a mensagem está lá com o "Tentar de novo"', async () => {
+      cabecalho('reset');
+      falhar({ response: { status: 503 } });
+      await flushPromises();
+      AutonomiaGuideAPI.conversa.mockResolvedValueOnce(
+        guardada(1, [
+          turno('pedido-1', 'cria três etiquetas', 'Criei as três.'),
+        ])
+      );
+      await abrirGuardada(1);
+
+      expect(conteudos()).toEqual([
+        ['user', 'cria três etiquetas'],
+        ['assistant', 'Criei as três.'],
+        ['user', 'e mais uma'],
+        ['assistant', 'AUTONOMIA_GUIDE.MID_WORK_NOT_SENT'],
+      ]);
+      expect(useAutonomiaGuideStore().messages.at(-1).repetir).toBe(
+        'e mais uma'
+      );
+    });
+
+    it('o envio deu erro, mas chegou: a conversa reaberta não a repete', async () => {
+      cabecalho('reset');
+      falhar(new Error('rede'));
+      await flushPromises();
+      AutonomiaGuideAPI.conversa.mockResolvedValueOnce(
+        guardada(1, [turno('pedido-2', 'e mais uma', 'Criei a quarta.')])
+      );
+      await abrirGuardada(1);
+
+      expect(conteudos()).toEqual([
+        ['user', 'e mais uma'],
+        ['assistant', 'Criei a quarta.'],
+      ]);
+    });
+
+    it('a conversa reabriu já com a resposta: ela não aparece duas vezes', async () => {
+      AutonomiaGuideAPI.conversa.mockResolvedValueOnce(
+        guardada(1, [
+          turno('pedido-1', 'cria três etiquetas', 'Criei as três.'),
+          turno('pedido-2', 'e mais uma', 'Criei a quarta.'),
+        ])
+      );
+      await abrirGuardada(1);
+      voltar({ id: 'pedido-2', status: 'pending' });
+      await flushPromises();
+      await esperarUmaBusca();
+      await flushPromises();
+
+      expect(AutonomiaGuideAPI.resposta).not.toHaveBeenCalledWith('pedido-2');
+      expect(conteudos()).toHaveLength(4);
+    });
+
+    it('já respondida junto: a mensagem volta antes da resposta', async () => {
+      AutonomiaGuideAPI.conversa.mockResolvedValueOnce(
+        guardada(1, [
+          turno('pedido-1', 'cria três etiquetas', 'Criei as quatro.'),
+        ])
+      );
+      await abrirGuardada(1);
+      voltar({ id: 'pedido-2', status: 'pending', junto_de: 'pedido-1' });
+      await flushPromises();
+
+      expect(conteudos()).toEqual([
+        ['user', 'cria três etiquetas'],
+        ['user', 'e mais uma'],
+        ['assistant', 'Criei as quatro.'],
+      ]);
+    });
+
     it('a resposta está lá quando a pessoa reabre a conversa anterior', async () => {
       cabecalho('reset');
       voltar({ id: 'pedido-2', status: 'pending' });
@@ -2571,6 +2642,7 @@ describe('AutonomiaGuideContainer — nunca no escuro', () => {
       expect(conteudos()).toEqual([
         ['user', 'cria três etiquetas'],
         ['assistant', 'Criei as três.'],
+        ['user', 'e mais uma'],
         ['assistant', 'Criei a quarta.'],
       ]);
     });
@@ -2603,6 +2675,7 @@ describe('AutonomiaGuideContainer — nunca no escuro', () => {
         expect(conteudos()).toEqual([
           ['user', 'cria três etiquetas'],
           ['assistant', 'Criei as três.'],
+          ['user', 'e mais uma'],
           ['assistant', 'Criei a quarta.'],
         ]);
       });
@@ -2631,6 +2704,7 @@ describe('AutonomiaGuideContainer — nunca no escuro', () => {
         expect(AutonomiaGuideAPI.conversa).toHaveBeenCalledTimes(1);
         expect(conteudos().slice(2)).toEqual([
           ['user', 'quantas tenho?'],
+          ['user', 'e mais uma'],
           ['assistant', 'Tem 3.'],
           ['assistant', 'Criei a quarta.'],
         ]);
@@ -2695,6 +2769,62 @@ describe('AutonomiaGuideContainer — nunca no escuro', () => {
           repetir: 'e mais uma',
         });
       });
+    });
+
+    it('a pessoa perguntou outra coisa com uma conversa abrindo: as duas são respondidas', async () => {
+      let abrir;
+      AutonomiaGuideAPI.conversa.mockReturnValueOnce(
+        new Promise(resolve => {
+          abrir = resolve;
+        })
+      );
+      await abrirGuardada(7);
+      AutonomiaGuideAPI.chat.mockResolvedValueOnce({
+        data: { id: 'pedido-3', status: 'pending', conversa_id: 1 },
+      });
+      await perguntar(wrapper, 'quantas tenho?');
+      voltar({ id: 'pedido-2', status: 'pending' });
+      await flushPromises();
+      abrir(guardada(7, [turno('p7', 'quantos funis?', 'São 3.')]));
+      await flushPromises();
+      AutonomiaGuideAPI.resposta.mockImplementation(id =>
+        Promise.resolve({
+          data: { status: 'done', available: true, text: `resposta ${id}` },
+        })
+      );
+      await esperarUmaBusca();
+      await flushPromises();
+      await esperarUmaBusca();
+      await flushPromises();
+
+      expect(conteudos().slice(-2)).toEqual([
+        ['assistant', 'resposta pedido-3'],
+        ['assistant', 'resposta pedido-2'],
+      ]);
+    });
+
+    it('duas conversas abrindo: a mensagem que voltou não impede a última de abrir', async () => {
+      const abrir = [];
+      const abrindo = () =>
+        new Promise(resolve => {
+          abrir.push(resolve);
+        });
+      AutonomiaGuideAPI.conversa
+        .mockImplementationOnce(abrindo)
+        .mockImplementationOnce(abrindo);
+      await abrirGuardada(7);
+      await abrirGuardada(8);
+      voltar({ id: 'pedido-2', status: 'pending' });
+      await flushPromises();
+      abrir[0](guardada(7, [turno('p7', 'quantos funis?', 'São 3.')]));
+      await flushPromises();
+      abrir[1](guardada(8, [turno('p8', 'quantos times?', 'São 2.')]));
+      await flushPromises();
+
+      expect(conteudos()).toEqual([
+        ['user', 'quantos times?'],
+        ['assistant', 'São 2.'],
+      ]);
     });
 
     it('a outra conversa não abriu: a pergunta é respondida na que ficou', async () => {

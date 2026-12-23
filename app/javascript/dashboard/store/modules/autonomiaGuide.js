@@ -244,6 +244,39 @@ const marcarJunto = (id, pedidoId) => {
   state.messages.splice(resposta, 0, registro);
 };
 
+// A conversa reaberta já tem esta pergunta? Sem o número do pedido (o envio deu
+// erro, mas pode ter chegado), vale o texto.
+const jaTemPergunta = ({ pedidoId, texto }) =>
+  state.messages.some(
+    m =>
+      m.message_type === 'user' &&
+      (pedidoId ? m.pedidoDaPergunta === pedidoId : m.message.content === texto)
+  );
+
+// A mensagem do meio que faltou na conversa reaberta volta para a tela. Já
+// respondida junto com outra, fica antes daquela resposta. -> o id dela.
+const devolverPergunta = (texto, juntoDe = null) => {
+  const id = nextId;
+  nextId += 1;
+  const registro = {
+    id,
+    message_type: 'user',
+    message: { content: texto },
+    texto,
+    anexos: [],
+    voz: null,
+  };
+  const resposta = juntoDe
+    ? state.messages.findIndex(m => m.pedidoId === juntoDe)
+    : -1;
+  state.messages.splice(
+    resposta < 0 ? state.messages.length : resposta,
+    0,
+    registro
+  );
+  return id;
+};
+
 // O texto das mensagens que viraram a pergunta seguinte, como o servidor a
 // montou: é o que o "Tentar de novo" dela manda outra vez.
 const textoDosPedidos = pedidos =>
@@ -344,6 +377,7 @@ const mensagemDaPessoa = turno => {
     message_type: 'user',
     message: { content: turno.pergunta },
     texto: turno.pergunta,
+    pedidoDaPergunta: turno.pedido_id,
     // A mensagem do meio do trabalho: a resposta que veio antes dela a acha por aqui.
     pedidoJunto: turno.junto_de ? turno.pedido_id : null,
     anexos: (turno.anexos || []).map((anexo, indice) => ({
@@ -523,6 +557,8 @@ export const useAutonomiaGuideStore = () => ({
   marcarVoz,
   addAssistantMessage,
   marcarJunto,
+  jaTemPergunta,
+  devolverPergunta,
   textoDosPedidos,
   perguntaPendente,
   marcarAcao,
