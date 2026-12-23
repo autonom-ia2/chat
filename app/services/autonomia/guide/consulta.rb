@@ -67,9 +67,9 @@ class Autonomia::Guide::Consulta
     return indisponivel(recurso, resposta.codigo) unless resposta.codigo.to_i == 200
 
     resumir = ->(corpo) { ::Autonomia::Guide::Resumo.new(corpo: corpo, campos: campos, teto: teto, trecho: trecho, filtros: enviados) }
-    return resumir.call(resposta.corpo).texto unless a_lista_toda?(recurso, enviados, campos, trecho)
+    return resumir.call(resposta.corpo).texto unless outras_paginas?(recurso, enviados, campos, trecho)
 
-    com_as_paginas_seguintes(resposta.corpo, caminho, enviados, resumir)
+    com_as_paginas_seguintes(resposta.corpo, caminho, enviados, resumir, trecho)
   rescue Recusada => e
     e.message
   rescue StandardError => e
@@ -122,18 +122,18 @@ class Autonomia::Guide::Consulta
     [pedida.recurso, caminho, sobras(pedida.recurso, pedida.parametros).merge(filtros_enviados(filtros))]
   end
 
-  # Quem disse os campos e não disse a página nem o item quer a lista. Leitura sem lista conhecida de parâmetros pode ter
-  # página: a que não tem devolve os mesmos itens, e para ali.
-  def a_lista_toda?(recurso, enviados, campos, trecho)
-    return false if campos.blank? || trecho[:item].present? || enviados.key?('page')
+  # Quem disse os campos ou o item, e não disse a página, quer a lista toda ou o item onde ele estiver. Leitura sem lista
+  # conhecida de parâmetros pode ter página: a que não tem devolve os mesmos itens, e para ali.
+  def outras_paginas?(recurso, enviados, campos, trecho)
+    return false if (campos.blank? && trecho[:item].blank?) || enviados.key?('page')
 
     aceitos = ::Autonomia::Guide::Formatos.leituras.dig(recurso, 'parametros')
     aceitos.nil? || aceitos.include?('page')
   end
 
-  # As páginas seguintes vêm na mesma leitura, enquanto couberem.
-  def com_as_paginas_seguintes(corpo, caminho, enviados, resumir)
-    ::Autonomia::Guide::PaginasSeguintes.new(corpo: corpo, filtros: enviados, resumir: resumir)
+  # As páginas seguintes vêm na mesma leitura, enquanto couberem. Com `item`, só até a página em que ele está.
+  def com_as_paginas_seguintes(corpo, caminho, enviados, resumir, trecho)
+    ::Autonomia::Guide::PaginasSeguintes.new(corpo: corpo, filtros: enviados, resumir: resumir, item: trecho[:item])
                                         .texto { |pagina| requisitar(caminho, {}, enviados.merge('page' => pagina.to_s)) }
   end
 

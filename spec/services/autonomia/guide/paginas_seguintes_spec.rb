@@ -92,13 +92,36 @@ RSpec.describe Autonomia::Guide::PaginasSeguintes do
     expect(itens(ler).size).to eq(10)
   end
 
-  it 'lê uma página só quando a pessoa pediu a página, um item ou não disse os campos', :aggregate_failures do
+  it 'lê uma página só quando a pessoa pediu a página, ou não disse os campos nem o item', :aggregate_failures do
     plataforma_com(34)
     ler({ 'page' => '2' })
     ler(campos: nil)
-    ler(trecho: { item: '3' })
+    ler({ 'page' => '1' }, trecho: { item: '23' })
 
     expect(lidas).to eq([2, 1, 1])
+  end
+
+  it 'acha o item na página em que ele está, para ler a parte seguinte do texto', :aggregate_failures do
+    plataforma_com(34, extra: { about: "#{'a' * 4_400}fim do texto" })
+
+    expect(ler(campos: %w[about], trecho: { item: '23', parte: '2' })).to include('fim do texto [parte 2 de 2]')
+    expect(lidas).to eq([1, 2, 3])
+  end
+
+  it 'para na primeira página quando o item já está nela, e diz quando ele não existe', :aggregate_failures do
+    plataforma_com(34)
+
+    expect(ler(trecho: { item: '3' })).to include('Item 3')
+    expect(lidas).to eq([1])
+    expect(ler(trecho: { item: '999' })).to include('O item 999 não está')
+  end
+
+  it 'planilha exportada lida com campos chega como texto' do
+    planilha = Autonomia::Guide::ChamadaInterna::Resposta.new(codigo: '200', corpo: "nome,nota\nAna,5\n")
+    allow(Autonomia::Guide::ChamadaInterna).to receive(:new)
+      .and_return(instance_double(Autonomia::Guide::ChamadaInterna, chamar: planilha))
+
+    expect(consulta.ler('csat_survey_responses/download', {}, {}, campos: %w[nome], teto: 6_000)).to include('Ana,5')
   end
 
   # Contra a aplicação: contatos vêm de 15 em 15.
