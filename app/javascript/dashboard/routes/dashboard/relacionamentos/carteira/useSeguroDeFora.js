@@ -78,6 +78,7 @@ export const useSeguroDeFora = ({ fonte, pessoaId }) => {
   const abrir = async () => {
     zerar();
     ultimaOrigem.value = null;
+    arquivos.value = [];
     const minha = rodada;
     passo.value = PASSOS_DE_FORA.ABRINDO;
     try {
@@ -109,6 +110,9 @@ export const useSeguroDeFora = ({ fonte, pessoaId }) => {
   const ler = async origem => {
     if (origem.arquivo && !cabe(origem.arquivo)) {
       erro.value = chaveDaRecusa(ARQUIVO_GRANDE, NAO_LEU);
+      // "Tentar de novo" releria o PDF anterior, não este.
+      ultimaOrigem.value = null;
+      passo.value = PASSOS_DE_FORA.ARQUIVO;
       return;
     }
     zerar();

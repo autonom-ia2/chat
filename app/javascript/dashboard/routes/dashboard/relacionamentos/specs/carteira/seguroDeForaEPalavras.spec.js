@@ -52,6 +52,7 @@ const fonteDeFora = (mudar = {}) => ({
       id: ANEXO,
       nome: 'apolice-de-outra.pdf',
       quando: aoMeioDia(2026, 11, 2),
+      doCliente: true,
     },
   ]),
   lerDeFora: vi.fn().mockResolvedValue(LIDA),
@@ -160,13 +161,18 @@ describe('useSeguroDeFora', () => {
 });
 
 describe('EntradaDeFora', () => {
-  const montar = fonte =>
-    mount(EntradaDeFora, {
+  const montadas = [];
+  const montar = fonte => {
+    const peca = mount(EntradaDeFora, {
       props: { pessoaId: PESSOA, fonte, nome: 'Marina Exemplo de Souza' },
       attachTo: document.body,
     });
+    montadas.push(peca);
+    return peca;
+  };
 
   afterEach(() => {
+    montadas.splice(0).forEach(peca => peca.unmount());
     document.body.innerHTML = '';
   });
 
@@ -231,7 +237,125 @@ describe('EntradaDeFora', () => {
     await flushPromises();
 
     expect(arquivosDeFora).toHaveBeenCalledTimes(2);
-    expect(peca.text()).toContain('Qual é o PDF do seguro?');
+    expect(peca.find(daCarteira('soltar-pdf')).exists()).toBe(true);
+    expect(peca.find(daCarteira('escolher-pdf')).exists()).toBe(false);
+  });
+
+  describe('muitos PDFs na conversa', () => {
+    const umPdf = (doCliente, posicao) => ({
+      id: posicao,
+      nome: `arquivo-${posicao}.pdf`,
+      quando: aoMeioDia(2026, 11, posicao),
+      doCliente,
+    });
+    const abrirCom = async (quantos, mudar = {}) => {
+      const lista = Array.from({ length: quantos }, (_, i) =>
+        umPdf(i < 2, i + 1)
+      );
+      const fonte = fonteDeFora({
+        arquivosDeFora: vi.fn().mockResolvedValue(lista),
+        ...mudar,
+      });
+      const peca = montar(fonte);
+      await peca.find(daCarteira('entrada-de-fora')).trigger('click');
+      await flushPromises();
+      return { fonte, peca };
+    };
+    const linhas = peca => peca.findAll(daCarteira('de-fora-arquivo'));
+    const escolhido = async (peca, arquivo) => {
+      const seletor = peca.find('input[type="file"]');
+      Object.defineProperty(seletor.element, 'files', {
+        value: [arquivo],
+        configurable: true,
+      });
+      await seletor.trigger('change');
+      await flushPromises();
+    };
+
+    it('mostra três, diz quem mandou cada um, e "Ver mais" abre o resto com o foco no quarto', async () => {
+      const { peca } = await abrirCom(16);
+
+      expect(linhas(peca)).toHaveLength(3);
+      expect(linhas(peca)[0].text()).toContain('O cliente mandou em');
+      expect(linhas(peca)[2].text()).toContain('Sua corretora mandou em');
+      expect(peca.find(daCarteira('escolher-pdf')).exists()).toBe(true);
+
+      const mais = peca.find(daCarteira('de-fora-ver-mais'));
+      expect(mais.text()).toBe('Ver mais 13 PDFs');
+      await mais.trigger('click');
+      await flushPromises();
+
+      expect(linhas(peca)).toHaveLength(16);
+      expect(document.activeElement).toBe(linhas(peca)[3].element);
+      expect(peca.find(daCarteira('de-fora-ver-mais')).exists()).toBe(false);
+    });
+
+    it('com quatro mostra os quatro; com a lista cheia não diz quantos faltam', async () => {
+      const { peca } = await abrirCom(4);
+      expect(linhas(peca)).toHaveLength(4);
+      expect(peca.find(daCarteira('de-fora-ver-mais')).exists()).toBe(false);
+
+      const { peca: cheia } = await abrirCom(20);
+      expect(cheia.find(daCarteira('de-fora-ver-mais')).text()).toBe(
+        'Ver mais PDFs'
+      );
+    });
+
+    it('o PDF grande demais leva o foco ao erro, e "Tentar de novo" não relê o anterior', async () => {
+      const lerDeFora = vi
+        .fn()
+        .mockRejectedValueOnce(recusa('nao_deu_para_ler'));
+      const { peca } = await abrirCom(16, { lerDeFora });
+      await linhas(peca)[0].trigger('click');
+      await flushPromises();
+      expect(peca.find(daCarteira('de-fora-tentar')).exists()).toBe(true);
+
+      const grande = new File(['%PDF'], 'grande.pdf');
+      Object.defineProperty(grande, 'size', {
+        value: (LIMITE_EM_MB + 1) * 1024 * 1024,
+      });
+      await escolhido(peca, grande);
+
+      expect(lerDeFora).toHaveBeenCalledTimes(1);
+      expect(document.activeElement).toBe(
+        peca.find(daCarteira('de-fora-erro')).element
+      );
+      expect(peca.find(daCarteira('de-fora-tentar')).exists()).toBe(false);
+    });
+
+    it('a lista não abriu: dá para escolher do aparelho assim mesmo', async () => {
+      const { fonte, peca } = await abrirCom(0, {
+        arquivosDeFora: vi.fn().mockRejectedValue(new Error('rede')),
+      });
+      expect(peca.text()).toContain(
+        'Não consegui mostrar os PDFs da conversa.'
+      );
+
+      const arquivo = new File(['%PDF'], 'apolice.pdf');
+      await escolhido(peca, arquivo);
+
+      expect(fonte.lerDeFora).toHaveBeenCalledWith(PESSOA, { arquivo });
+      expect(peca.text()).toContain('O que eu li no PDF');
+    });
+
+    it('o PDF solto em qualquer ponto é lido uma vez só, e fora da escolha não', async () => {
+      const { fonte, peca } = await abrirCom(5);
+      const arquivo = new File(['%PDF'], 'apolice.pdf');
+      const soltar = async tipo => {
+        const evento = new Event(tipo, { bubbles: true, cancelable: true });
+        evento.dataTransfer = { types: ['Files'], files: [arquivo] };
+        document.body.dispatchEvent(evento);
+        await flushPromises();
+      };
+
+      await soltar('dragover');
+      expect(peca.find(daCarteira('de-fora-arrastando')).exists()).toBe(true);
+      await soltar('drop');
+      expect(peca.text()).toContain('O que eu li no PDF');
+      await soltar('drop');
+
+      expect(fonte.lerDeFora).toHaveBeenCalledTimes(1);
+    });
   });
 });
 
