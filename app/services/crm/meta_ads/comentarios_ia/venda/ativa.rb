@@ -65,7 +65,7 @@ module Crm::MetaAds::ComentariosIa::Venda::Ativa
 
   # A pessoa quer comprar, ou perguntou um preço, e a atendente segue com ela: a leitura da IA do CRM ("já chamei a equipe") não tira a
   # conversa no meio da venda (Crm::Ai::HandoffExecutor). Quem reclamou ou pediu uma pessoa depois disso passa como sempre: o aviso da
-  # atendente é mais novo, ou ela mesma já passou a conversa.
+  # atendente é mais novo, ou ela mesma já passou a conversa. O interesse antigo (Registrar::VOLTA) não segura mais ninguém.
   def segura?(conversation)
     return false if conversation.bot_handoff_waiting?
 
@@ -73,11 +73,18 @@ module Crm::MetaAds::ComentariosIa::Venda::Ativa
     cares = care ? [care] : no_direct(conversation)
     return false if cares.empty?
 
-    desde = Crm::MetaAdsCommentSale.where(conversation_id: conversation.id, care_id: cares.map(&:id), contacted_at: nil)
-                                   .pluck(:wants_at, :price_asked_at).flatten.compact.max
+    desde = ultimo_interesse(conversation, cares)
+    return false unless desde&.after?(VENDA::Registrar::VOLTA.ago)
+
     agente = Autonomia::Agents::QuemResponde.agent_inbox(conversation)&.agent
-    desde.present? && !Autonomia::Agents::AgenteSoInforma.avisou?(conversation, agente, desde: desde)
+    !Autonomia::Agents::AgenteSoInforma.avisou?(conversation, agente, desde: desde)
   end
+
+  def ultimo_interesse(conversation, cares)
+    Crm::MetaAdsCommentSale.where(conversation_id: conversation.id, care_id: cares.map(&:id), contacted_at: nil)
+                           .pluck(:wants_at, :price_asked_at).flatten.compact.max
+  end
+  private_class_method :ultimo_interesse
 
   # A conversa que nasceu de um comentário sem o privado.
   def da_equipe?(conversation)

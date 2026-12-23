@@ -149,6 +149,12 @@ RSpec.describe Crm::MetaAds::ComentariosIa::Venda::Ativa do
       expect(described_class.segura?(conversa)).to be(false)
     end
 
+    it 'o interesse de ontem não segura mais' do
+      Crm::MetaAdsCommentSale.sole.update!(wants_at: 25.hours.ago)
+
+      expect(described_class.segura?(conversa)).to be(false)
+    end
+
     it 'a atendente já passou a conversa, ou parou de vender: não segura', :aggregate_failures do
       conversa.update!(additional_attributes: conversa.additional_attributes.merge('bot_handoff_waiting_since' => Time.current.iso8601))
       expect(described_class.segura?(conversa)).to be(false)

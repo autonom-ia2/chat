@@ -65,7 +65,9 @@ class Api::V1::Accounts::SeusPostsCuidadoController < Api::V1::Accounts::SeusPos
   include CriaAgenteDeComentarios
   include VendeNaConversa
 
-  before_action :load_post, except: [:cuidados, :mudar_todos, :ler_post]
+  # Parar de vender não lê o post: o apagado, ou o de antes dos 90 dias da lista, seguiria vendendo no Direct.
+  before_action :load_post, except: [:cuidados, :mudar_todos, :ler_post], unless: :parando_de_vender?
+  before_action :ensure_cuidado_do_perfil, if: :parando_de_vender?
   skip_before_action :ensure_ids, only: [:cuidados, :mudar_todos]
 
   rescue_from Crm::MetaAds::ComentariosIa::Painel::Error, with: :render_error
@@ -168,7 +170,7 @@ class Api::V1::Accounts::SeusPostsCuidadoController < Api::V1::Accounts::SeusPos
 
   # Parar de vender também passa sem a flag da rede, como pausar.
   def pausando?
-    return true if action_name == 'parar_de_vender'
+    return true if parando_de_vender?
 
     %w[update mudar_todos].include?(action_name) && cuidado_params[:status].to_s == 'paused'
   end
@@ -194,6 +196,10 @@ class Api::V1::Accounts::SeusPostsCuidadoController < Api::V1::Accounts::SeusPos
 
   def cuidados_do_perfil
     Crm::MetaAdsCommentCare.where(account_id: Current.account.id, target_kind: 'post', inbox_id: @canal.inbox.id).order(:id)
+  end
+
+  def ensure_cuidado_do_perfil
+    render_error_code('post_not_found') unless cuidados_do_perfil.exists?(target_id: post_id)
   end
 
   def item_da_lista(care, resultados)

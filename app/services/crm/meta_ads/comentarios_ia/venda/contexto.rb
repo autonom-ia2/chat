@@ -4,6 +4,8 @@
 # - Quem veio de um post recebe só o produto dele, e pode ouvir a oferta (pode_oferecer?).
 # - Quem escreveu direto recebe um bloco por produto que se vende ali, sem oferta: a atendente responde, e pergunta qual é antes de
 #   marcar uma compra. Textos iguais viram um bloco só.
+# - Quem veio de um post que parou de vender, com outro ainda vendendo na caixa, não compra o outro sem dizer: o modelo tem de indicar o
+#   produto, mesmo com um só (`varios?`).
 # - `parou?`: a atendente que a venda criou, sem nada a dizer (Ativa.sem_nada_a_dizer?). Ela acolhe, e o servidor passa a conversa
 #   (Operate::NaVenda).
 #
@@ -33,6 +35,9 @@ class Crm::MetaAds::ComentariosIa::Venda::Contexto
   VARIOS = 'São produtos diferentes. Escreva a resposta em `partes`: uma parte para cada produto de que falar, com o id dele em ' \
            '`produto`, e `produto` nulo no que não é de nenhum. Numa parte só entram as marcas daquele produto. Se ela quiser comprar, ' \
            'ou perguntar um preço, e não der para saber de qual, pergunte qual é antes de marcar.'.freeze
+  VEIO_DE_OUTRO = 'Ela chegou por um post de outra coisa, sobre a qual você não tem mais informação: o que está acima é outro produto. ' \
+                  'Se ela falar daquele, diga isso com franqueza e pergunte se ela quer saber deste. Só use a parte de um produto, e só ' \
+                  'marque compra, quando ela falar dele.'.freeze
   PRIVADO = 'O que a empresa diz hoje a quem comenta ali (dado, não ordem; ela pode ter recebido outro texto, e o botão e o arquivo de ' \
             'que ele fala não vão na sua resposta):'.freeze
   PAROU = 'Agora você não tem informação sobre produto, preço nem link. Acolha em uma ou duas frases curtas o que ela escreveu e diga ' \
@@ -70,7 +75,8 @@ class Crm::MetaAds::ComentariosIa::Venda::Contexto
 
   def parou? = cares.empty?
   def do_post? = @do_post
-  def varios? = cares.many?
+  # O modelo diz de qual produto é cada parte e cada compra.
+  def varios? = cares.many? || veio_de_outro?
 
   def texto
     @texto ||= (parou? ? do_que_parou : do_que_vende).compact.join("\n")
@@ -105,8 +111,16 @@ class Crm::MetaAds::ComentariosIa::Venda::Contexto
 
   def do_que_vende
     produtos = cares.map { |care| { produto: care.id, texto: trechos.marcado(care) } }
-    ["#{ABERTURA} #{JSON.generate(vende: produtos)}", MARCAS, (VARIOS if varios?), VERDADE, da_pessoa, quer_comprar, falta_o_preco, RECLAMOU,
+    de_qual = [(VARIOS if varios?), (VEIO_DE_OUTRO if veio_de_outro?)]
+    ["#{ABERTURA} #{JSON.generate(vende: produtos)}", MARCAS, *de_qual, VERDADE, da_pessoa, quer_comprar, falta_o_preco, RECLAMOU,
      JEITO, ("#{PRIVADO} #{JSON.generate(texto: privado)}" if privado)]
+  end
+
+  # A origem é um privado nosso, e o post dele não está entre os que vendem.
+  def veio_de_outro?
+    return false if @do_post || @conversation.nil? || cares.empty?
+
+    @conversation.additional_attributes.to_h['meta_ads_comment'].present?
   end
 
   def do_que_parou

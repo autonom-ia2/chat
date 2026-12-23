@@ -4,7 +4,7 @@
 # - `do_texto`: instrução, base, data de hoje. O que está escrito vale; a data e o intervalo valem também por partes ("24/12/2026" é
 #   "24/12" e "dia 24"; "9h-18h" é "9h" e "18h").
 # - `da_ferramenta`: a saída de um sistema. Em JSON, cada valor é lido sozinho, e o número pode ser dinheiro: o catálogo devolve 189.9, e
-#   a fala diz "R$ 189,90".
+#   a fala diz "R$ 189,90". A hora com fuso vale também no fuso da conta: "18:00Z" é "15h" em São Paulo.
 module Crm::MetaAds::ComentariosIa::Venda::Fontes
   DITOS = Crm::MetaAds::ComentariosIa::Venda::Ditos
   PEDACOS = Crm::MetaAds::ComentariosIa::Pedacos
@@ -20,16 +20,24 @@ module Crm::MetaAds::ComentariosIa::Venda::Fontes
     lidos + lidos.select(&:valor?).map(&:sem_moeda) + PEDACOS.de(texto).flat_map { |pedaco| por_partes(DITOS.numero(pedaco).to_s) }
   end
 
-  def da_ferramenta(saida)
-    valores = folhas(JSON.parse(saida.to_s))
-    valores.flat_map { |valor| do_texto(valor.to_s) + do_numero(valor) }
+  def da_ferramenta(saida, fuso: nil)
+    valores(saida).flat_map { |valor| do_texto(valor.to_s) + do_numero(valor) + no_fuso(valor, fuso) }
+  end
+
+  # O que a saída diz, valor por valor. Sem JSON, o texto inteiro.
+  def valores(saida)
+    folhas(JSON.parse(saida.to_s))
   rescue JSON::ParserError
-    do_texto(saida)
+    [saida.to_s]
+  end
+
+  def fuso(account)
+    Crm::Timezone::Resolver.new(account: account).name_or_default
   end
 
   # O dia de hoje e os próximos, no fuso da conta.
   def do_calendario(account)
-    hoje = Time.current.in_time_zone(Crm::Timezone::Resolver.new(account: account).name_or_default).to_date
+    hoje = Time.current.in_time_zone(fuso(account)).to_date
     (hoje..(hoje + DIAS)).flat_map { |dia| do_dia(dia) }
   end
 
@@ -55,6 +63,16 @@ module Crm::MetaAds::ComentariosIa::Venda::Fontes
   def do_iso(numero)
     do_dia(Date.iso8601(numero.first(10))) + [igual(numero[11, 5])].compact
   rescue Date::Error
+    []
+  end
+
+  # Só a data com hora e fuso.
+  def no_fuso(valor, fuso)
+    return [] unless fuso && valor.is_a?(String)
+
+    hora = Time.iso8601(valor).in_time_zone(fuso)
+    do_dia(hora.to_date) + [igual(hora.strftime('%H:%M'))]
+  rescue ArgumentError
     []
   end
 

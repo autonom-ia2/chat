@@ -12,6 +12,8 @@ class Crm::MetaAds::ComentariosIa::Venda::Avisar
     return 0 if message.nil?
 
     conversation = sale.conversation
+    return 0 if conversation.contact.blocked?
+
     pessoas = VENDA::QuemRecebe.new(account: sale.account, conversation: conversation).pessoas(caso)
     aceitos = new(sale.account, pessoas).call(notification_type: 'venda_no_direct', primary_actor: conversation, secondary_actor: message,
                                               meta: { 'caso' => caso })

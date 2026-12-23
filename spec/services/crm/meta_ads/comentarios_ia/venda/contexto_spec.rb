@@ -199,4 +199,14 @@ RSpec.describe Crm::MetaAds::ComentariosIa::Venda::Contexto do
     expect(described_class.do_teste(atendente.reload).texto).to include("[#{care.id}.preco.1]")
     expect(described_class.do_teste(agente('Bruno'))).to be_nil
   end
+
+  it 'veio de um post que parou, com outro vendendo: o produto não é escolhido por ela', :aggregate_failures do
+    outro = create(:crm_meta_ads_comment_care, account: account, inbox: inbox, sells_text: 'Curso', selling_since: 1.hour.ago)
+    care.update!(selling_since: nil)
+
+    expect(contexto).to have_attributes(cares: [outro], varios?: true, pode_oferecer?: false)
+    expect(contexto.texto).to include(described_class::VEIO_DE_OUTRO)
+    expect(contexto.care_de(nil)).to be_nil
+    expect(contexto(direto)).to have_attributes(varios?: false)
+  end
 end

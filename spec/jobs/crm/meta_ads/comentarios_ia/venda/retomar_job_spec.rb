@@ -51,6 +51,13 @@ RSpec.describe Crm::MetaAds::ComentariosIa::Venda::RetomarJob do
     expect(varreu?).to be(false)
   end
 
+  it 'quem a equipe bloqueou não recebe' do
+    venda!
+    conversation.contact.update!(blocked: true)
+
+    expect(varreu?).to be(false)
+  end
+
   it 'duas varreduras juntas: uma mensagem' do
     sale = venda!
     2.times { described_class.perform_now(sale.id) }

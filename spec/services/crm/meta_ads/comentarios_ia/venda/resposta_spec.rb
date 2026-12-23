@@ -101,6 +101,19 @@ RSpec.describe Crm::MetaAds::ComentariosIa::Venda::Resposta do
     end
   end
 
+  it 'o histórico consultado não autoriza preço de outro dia' do
+    allow(cliente).to receive(:create).and_return({ text: { com_valores: 'Hoje é R$ 50.', sem_valores: 'O valor mudou.' }.to_json })
+    allow(cliente).to receive(:create_with_tool_executor) do |**_pedido, &executor|
+      executor.call([{ 'name' => 'consultar_historico', 'call_id' => 'c1', 'arguments' => '{}' }])
+      { text: { reply: 'Continua R$ 50.', confidence: 0.9, should_handoff: false, handoff_reason: nil, used_snippet_ids: [],
+                answered_from_knowledge: false, venda: {} }.to_json }
+    end
+    resposta = motor
+    allow(resposta).to receive(:dispatch_tool_call).and_return({ trechos: ['Você: o curso sai por R$ 50'] }.to_json)
+
+    expect(resposta.answer.reply).to eq('O valor mudou.')
+  end
+
   describe 'com vários produtos' do
     let!(:mentoria) do
       create(:crm_meta_ads_comment_care, account: account, inbox: inbox, sells_text: 'Mentoria por R$ 497', selling_since: 1.hour.ago,

@@ -671,6 +671,18 @@ RSpec.describe 'Seus posts: IA cuida dos comentários do post', type: :request d
                                                       'attendant' => include('only_welcomes' => true))
     end
 
+    it 'para de vender o post apagado ou antigo, que a Meta não mostra mais', :aggregate_failures do
+      pedir(:put, **da_venda)
+      allow(SeusPosts::Posts).to receive(:para).and_return(
+        instance_double(SeusPosts::PostsInstagram, perform: { status: 'ok', posts: [], normal: {} })
+      )
+      Rails.cache.clear
+      pedir(:delete)
+
+      expect(response).to have_http_status(:ok)
+      expect(Crm::MetaAdsCommentCare.sole.selling_since).to be_nil
+    end
+
     it 'mudou quem ia responder: 422 e nada é criado', :aggregate_failures do
       pedir(:put, **da_venda, entry: { action: 'cria', name: 'Clara' })
 

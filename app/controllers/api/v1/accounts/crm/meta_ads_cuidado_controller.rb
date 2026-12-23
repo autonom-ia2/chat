@@ -61,8 +61,9 @@ class Api::V1::Accounts::Crm::MetaAdsCuidadoController < Api::V1::Accounts::Crm:
   include CriaAgenteDeComentarios
   include VendeNaConversa
 
-  before_action :load_connection
-  before_action :load_anuncio, except: [:cuidados]
+  before_action :load_connection, unless: :parando_de_vender?
+  before_action :load_anuncio, except: [:cuidados], unless: :parando_de_vender?
+  before_action :load_o_que_houver, if: :parando_de_vender?
 
   rescue_from Crm::MetaAds::ComentariosIa::Painel::Error, Crm::MetaAds::AdManagement::Error, with: :render_error
 
@@ -149,7 +150,26 @@ class Api::V1::Accounts::Crm::MetaAdsCuidadoController < Api::V1::Accounts::Crm:
     return render_error_code('ad_not_found') if @anuncio.nil?
     return render_error_code(@anuncio.post? ? 'no_inbox' : 'no_post') if @anuncio.redes.empty?
 
-    render_error_code('not_inbox_member') unless @anuncio.redes.values.all? { |rede| Pundit.policy!(pundit_user, rede[:inbox]).show? }
+    render_error_code('not_inbox_member') unless ve_as_caixas?(@anuncio)
+  end
+
+  def ve_as_caixas?(anuncio)
+    anuncio.redes.values.all? { |rede| Pundit.policy!(pundit_user, rede[:inbox]).show? }
+  end
+
+  # Parar de vender não depende da Meta: sem a conexão ou sem o anúncio, vale o cuidado guardado, de uma caixa que a pessoa vê.
+  def load_o_que_houver
+    @connection = ::Crm::MetaAdsConnection.active.find_by(account_id: Current.account.id)
+    @anuncio = anuncio_com_rede if @connection&.ad_account_id.present?
+    caixa = painel.cuidado&.inbox
+    render_error_code('not_inbox_member') if caixa && !Pundit.policy!(pundit_user, caixa).show?
+  end
+
+  def anuncio_com_rede
+    anuncio = Crm::MetaAds::ComentariosIa::Anuncio.ler(@connection, params[:ad_id].to_s)
+    anuncio if anuncio&.redes.present? && ve_as_caixas?(anuncio)
+  rescue Crm::MetaAds::AdManagement::Error
+    nil
   end
 
   def salvar_o_cuidado!
@@ -159,6 +179,8 @@ class Api::V1::Accounts::Crm::MetaAdsCuidadoController < Api::V1::Accounts::Crm:
   end
 
   def render_o_painel
+    return render json: { sale: { selling_since: nil } } if @anuncio.nil?
+
     render json: com_a_venda(payload, pode_mudar: true)
   end
 
@@ -179,11 +201,11 @@ class Api::V1::Accounts::Crm::MetaAdsCuidadoController < Api::V1::Accounts::Crm:
   end
 
   def fonte
-    @fonte ||= Crm::MetaAds::ComentariosIa::Fonte.anuncio(@anuncio, alvo['networks'], desde: @desde)
+    @fonte ||= @anuncio && Crm::MetaAds::ComentariosIa::Fonte.anuncio(@anuncio, alvo['networks'], desde: @desde)
   end
 
   def alvo
-    @alvo ||= @anuncio.alvo
+    @alvo ||= @anuncio&.alvo || { 'kind' => 'ad', 'ad_id' => params[:ad_id].to_s, 'networks' => [], 'post_ids' => [] }
   end
 
   # "Ver conversa" só para quem enxerga a conversa (em caixa com restrição, só as dela).

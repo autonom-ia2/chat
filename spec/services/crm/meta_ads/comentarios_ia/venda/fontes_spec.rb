@@ -24,6 +24,13 @@ RSpec.describe Crm::MetaAds::ComentariosIa::Venda::Fontes do
     expect(sai?('Sai por R$ 189.', lidos)).to be(false)
   end
 
+  it 'a hora em UTC vale no fuso da conta, com o dia certo', :aggregate_failures do
+    lidos = described_class.da_ferramenta({ livre: '2026-12-25T01:00:00Z' }.to_json, fuso: 'America/Sao_Paulo')
+
+    expect(sai?('Tenho dia 24/12 às 22h.', lidos)).to be(true)
+    expect(sai?('Tenho às 21h.', lidos)).to be(false)
+  end
+
   it 'saída que não é JSON vale pelo que está escrito', :aggregate_failures do
     lidos = described_class.da_ferramenta('Temos 3 vagas, das 9h-18h')
 

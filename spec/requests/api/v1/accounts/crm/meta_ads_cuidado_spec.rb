@@ -487,6 +487,16 @@ RSpec.describe 'CRM meta_ads_connection: IA cuida dos comentários do anúncio',
       expect(response.parsed_body['sale']).to include('selling_since' => nil)
     end
 
+    it 'para de vender com a conta de anúncios desconectada', :aggregate_failures do
+      put "#{base}/cuidado/venda", params: corpo.merge(sells_text: 'Curso', entry: { action: 'cria', name: 'Ana' }),
+                                   headers: admin.create_new_auth_token, as: :json
+      Crm::MetaAdsConnection.where(account: account).delete_all
+      delete "#{base}/cuidado/venda", headers: admin.create_new_auth_token, as: :json
+
+      expect(response).to have_http_status(:ok)
+      expect(Crm::MetaAdsCommentCare.sole.selling_since).to be_nil
+    end
+
     it 'sem o cuidado ligado: 422 e nada é criado', :aggregate_failures do
       put "#{base}/cuidado/venda", params: { sells_text: 'Curso', entry: { action: 'cria', name: 'Ana' } },
                                    headers: admin.create_new_auth_token, as: :json

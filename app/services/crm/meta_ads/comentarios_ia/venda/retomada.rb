@@ -29,9 +29,9 @@ class Crm::MetaAds::ComentariosIa::Venda::Retomada
     @conversation ||= sale.conversation
   end
 
-  # true quando ainda é a hora, e ninguém cuidou dela.
+  # true quando ainda é a hora, e ninguém cuidou dela nem a bloqueou.
   def cabe?
-    interesse? && no_prazo? && !equipe_respondeu? && vendendo?
+    interesse? && !conversation.contact.blocked? && no_prazo? && !equipe_respondeu? && vendendo?
   end
 
   # O mesmo, com o que ela disse enquanto o modelo escrevia.

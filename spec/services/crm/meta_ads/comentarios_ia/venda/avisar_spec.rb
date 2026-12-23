@@ -66,6 +66,13 @@ RSpec.describe Crm::MetaAds::ComentariosIa::Venda::Avisar do
     expect(avisos).to be_empty
   end
 
+  it 'o contato bloqueado não chama ninguém' do
+    conversation.contact.update!(blocked: true)
+
+    expect(described_class.interesse(sale.reload, 'wants')).to eq(0)
+    expect(avisos).to be_empty
+  end
+
   it 'o texto do sino: o título em destaque e a fala dela' do
     I18n.with_locale(:pt_BR) do
       aviso = Notification.new(account: account, user: user, notification_type: 'venda_no_direct', primary_actor: conversation,
