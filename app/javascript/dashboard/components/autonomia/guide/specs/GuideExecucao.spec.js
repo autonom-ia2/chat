@@ -227,6 +227,12 @@ describe('GuideExecucao', () => {
       execucao: com([pausada, { motivo: 'has_children', texto: 'Ficou.' }]),
     });
     expect(titulo()).toBe('AUTONOMIA_GUIDE.DONE.UNDONE_PARTIAL');
+
+    // O que foi apagado sem cópia também não voltou.
+    await wrapper.setProps({
+      execucao: { ...com([pausada]), pendencias: [{ motivo: 'sem_copia' }] },
+    });
+    expect(titulo()).toBe('AUTONOMIA_GUIDE.DONE.UNDONE_PARTIAL');
   });
 
   // #3140: com algo que ficou, a frase de cima não pode dizer "tudo voltou".

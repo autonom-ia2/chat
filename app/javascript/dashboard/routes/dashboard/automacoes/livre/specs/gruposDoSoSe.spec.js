@@ -332,6 +332,10 @@ describe('LivreResumoDasCondicoes', () => {
       'AUTOMACAO_LIVRE.E_OU.LIGACAO_OU',
     ]);
     expect(wrapper.findAll('[data-resumo-grupo]')).toHaveLength(1);
+    // Quem ouve a tela sabe onde o grupo começa e onde termina.
+    const grupo = wrapper.find('[data-resumo-grupo]').text();
+    expect(grupo).toContain('AUTOMACAO_LIVRE.E_OU.GRUPO_ABRE');
+    expect(grupo).toContain('AUTOMACAO_LIVRE.E_OU.GRUPO_FECHA');
     expect(wrapper.text()).not.toContain('(');
   });
 

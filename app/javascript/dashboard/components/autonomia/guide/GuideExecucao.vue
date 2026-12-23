@@ -73,12 +73,14 @@ const textosDosConflitos = computed(() => [
 const pausadas = computed(() =>
   conflitos.value.filter(c => c.motivo === PAUSADA)
 );
+const temPendencias = computed(() => (atual.value.pendencias || []).length > 0);
 // Só faltou religar: o ajuste voltou inteiro, e o título diz o que falta.
 const aLigar = computed(() => pausadas.value.filter(c => !c.ligada).length);
 const soPausadas = computed(
   () =>
     pausadas.value.length > 0 &&
     pausadas.value.length === conflitos.value.length &&
+    !temPendencias.value &&
     atual.value.relatorio.desfeitas > 0
 );
 const conflitosSemTexto = computed(
@@ -92,7 +94,6 @@ const tudoCerto = computed(
   () => tudoVoltou.value || (soPausadas.value && !aLigar.value)
 );
 const voltouParte = computed(() => atual.value.relatorio?.desfeitas > 0);
-const temPendencias = computed(() => (atual.value.pendencias || []).length > 0);
 const podeDesfazer = computed(
   () => atual.value.desfazivel && !desfazendo.value
 );

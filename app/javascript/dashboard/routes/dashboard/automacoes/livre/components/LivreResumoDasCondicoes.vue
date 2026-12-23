@@ -69,6 +69,7 @@ const dados = computed(() =>
             </strong>
             <span>{{ emenda(filha.frase, posicao) }}</span>
           </template>
+          <span class="sr-only">{{ $t(`${P}.GRUPO_FECHA`) }}</span>
         </span>
         <span v-else>{{ emenda(parte.frase, indice) }}</span>
       </template>
