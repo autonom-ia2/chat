@@ -96,6 +96,7 @@ RSpec.describe 'Guia: nada cortado no caminho até o modelo' do
     expect(mensagens.last).to eq(['user', fala])
     # O diagnóstico sai em itens inteiros e diz quantos faltaram.
     inteiros = (0...30).count { |n| tudo.include?("INICIO-CAIXA#{n} #{'d' * 250} FIM-CAIXA#{n}\n") }
+    expect(inteiros).to eq(14)
     expect(tudo.scan('INICIO-CAIXA').size).to eq(inteiros)
     expect(tudo).to include("- e mais #{30 - inteiros} além destes")
     expect(registro.diagnostico['contexto']).to include('cortes' => ['diagnostico'], 'fala' => fala.length)
