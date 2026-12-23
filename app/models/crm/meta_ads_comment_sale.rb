@@ -35,11 +35,13 @@ class Crm::MetaAdsCommentSale < ApplicationRecord
     errors.add(:conversation, :invalid) if conversation && conversation.account_id != account_id
   end
 
-  # A fala é lida da mensagem: a de outra conversa mostraria o que outra pessoa escreveu.
+  # A fala é lida da mensagem: a de outra conversa, ou de outra conta, mostraria o que outra pessoa escreveu.
   def mensagens_desta_conversa
     %i[wants_message price_message].each do |qual|
       mensagem = public_send(qual)
-      errors.add(qual, :invalid) if mensagem && mensagem.conversation_id != conversation_id
+      next if mensagem.nil? || (mensagem.conversation_id == conversation_id && mensagem.account_id == account_id)
+
+      errors.add(qual, :invalid)
     end
   end
 end

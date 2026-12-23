@@ -25,7 +25,8 @@ RSpec.describe Crm::MetaAdsCommentSale do
   it 'só aponta para mensagem da própria conversa', :aggregate_failures do
     dela = create(:message, account: account, inbox: sale.conversation.inbox, conversation: sale.conversation)
     da_mesma_conta = create(:message, account: account, conversation: create(:conversation, account: account))
-    de_outra_conta = create(:message)
+    de_outra_conta = create(:message, account: account, inbox: sale.conversation.inbox, conversation: sale.conversation)
+    de_outra_conta.update_columns(account_id: create(:account).id) # rubocop:disable Rails/SkipsModelValidations
 
     %i[wants_message price_message].each do |qual|
       expect(sale.tap { |venda| venda.assign_attributes(qual => dela) }).to be_valid
