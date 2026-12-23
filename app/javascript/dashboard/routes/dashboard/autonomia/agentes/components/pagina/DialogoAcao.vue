@@ -64,7 +64,10 @@ const confirmarAgora = async () => {
   try {
     const resultado = await props.executar();
     rodando.value = false;
-    if (resultado === CONFIRMAR_DE_NOVO) return;
+    if (resultado === CONFIRMAR_DE_NOVO) {
+      falhou.value = false;
+      return;
+    }
     fechar();
     emit('confirmado');
   } catch {

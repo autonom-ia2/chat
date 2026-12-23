@@ -191,6 +191,22 @@ describe('SeguroNaPagina', () => {
     expect(tela.find('[data-dialogo]').exists()).toBe(false);
   });
 
+  it('falhou e, ao tentar de novo, quem atende é outro: volta a pedir a confirmação', async () => {
+    canaisApi.ondeAtende.mockRejectedValueOnce(new Error('500'));
+    const tela = montar();
+    await tela.get('[data-resolver]').trigger('click');
+    await tela.get('[data-confirmar]').trigger('click');
+    await flushPromises();
+    jornada.canaisOcupados.mockResolvedValue({
+      data: { payload: [DA_BIA, SITE] },
+    });
+    await tela.get('[data-erro] button').trigger('click');
+    await flushPromises();
+    expect(canaisApi.ondeAtende).toHaveBeenCalledTimes(1);
+    expect(tela.find('[data-erro]').exists()).toBe(false);
+    expect(tela.get('[data-confirmar]').text()).toBe('Trocar para Clara');
+  });
+
   it('o canal ficou com o robô de outro sistema: fecha e abre a gaveta de sempre', async () => {
     jornada.canaisOcupados.mockResolvedValue({
       data: { payload: [{ ...WHATS, occupied_by: { kind: 'external' } }] },
