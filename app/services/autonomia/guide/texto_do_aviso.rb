@@ -25,8 +25,12 @@ class Autonomia::Guide::TextoDoAviso
     end
   end
 
-  def pausada(vigia)
-    I18n.with_locale(@locale) { t('pausada', nome: vigia.nome) }
+  def passou(vigias)
+    I18n.with_locale(@locale) do
+      return t('passou_uma', nome: vigias.first.nome) if vigias.one?
+
+      t('passaram_varias', n: vigias.size, nomes: vigias.map { |vigia| "- #{vigia.nome}" }.join("\n"))
+    end
   end
 
   def whatsapp_api_caiu(inbox)

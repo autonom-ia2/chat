@@ -6,7 +6,7 @@
 # Cenário novo é dado (uma vigia nova), nunca código.
 #
 # A leitura sai com a permissão de quem criou a vigia, sempre um administrador. Quem deixa de ser
-# administrador tem as vigias pausadas no pulso seguinte (`Pulso`).
+# administrador passa as vigias a outro administrador no pulso seguinte (`Pulso`).
 #
 # O formato de `leitura`, `gatilho` e `para_quem` mora nos esquemas abaixo: o Guia lê esses esquemas
 # no `formato_da_acao` de `POST autonomia/vigias` e confere o corpo antes de gravar.
@@ -22,6 +22,11 @@ class Autonomia::Guide::Vigia < ApplicationRecord
   # A média acompanha a última semana de medições (a cada 15 min).
   AMOSTRAS_NA_MEDIA = 7 * 24 * 4
   JANELA_PADRAO_HORAS = 24
+
+  SEM_NUMERO = 'não devolveu um número agora; confira a rota, os parâmetros e o campo'.freeze
+
+  # A leitura da vigia não trouxe o número dela.
+  class SemMedida < StandardError; end
 
   ESCALAR = { 'type' => %w[string integer number boolean null] }.freeze
 
@@ -94,6 +99,23 @@ class Autonomia::Guide::Vigia < ApplicationRecord
     (momento.to_i / janela_horas.hours.to_i).to_s
   end
 
+  # O número da vigia agora (`Medida::Resultado`), com a permissão de quem a criou. Levanta `SemMedida` quando não sai um.
+  def medir_agora
+    ::Autonomia::Guide::Medida.new(medida).de(ler_agora(criado_por)) || raise(SemMedida, 'sem a medida')
+  end
+
+  # Antes de gravar (#4081): vigia que não devolve número ficaria ligada e calada para sempre, e a pessoa contando com ela.
+  def medivel?(user)
+    instrumento = ::Autonomia::Guide::Medida.new(medida)
+    corpo = ler_agora(user)
+    raise SemMedida, 'sem a medida' if instrumento.de(corpo).nil? || instrumento.campo_sem_numero?(corpo)
+
+    true
+  rescue SemMedida
+    errors.add(:leitura, SEM_NUMERO)
+    false
+  end
+
   def media = linha_de_base['media']&.to_f
 
   def historico_suficiente?(agora = Time.current)
@@ -131,8 +153,11 @@ class Autonomia::Guide::Vigia < ApplicationRecord
     update_columns(ultima_janela: janela(agora))
   end
 
-  def pausar!(agora = Time.current)
-    update_columns(ativa: false, updated_at: agora)
+  # O novo dono. Quando nenhum dos que recebiam o aviso ainda é administrador, ele passa a receber: sem isso, a vigia
+  # mediria sem avisar ninguém. `para_quem` vazio já é todo mundo.
+  def passar_para!(user_id, administradores, agora = Time.current)
+    recebem = para_quem.empty? || para_quem.intersect?(administradores) ? para_quem : [user_id]
+    update_columns(criado_por_id: user_id, para_quem: recebem, updated_at: agora)
   end
   # rubocop:enable Rails/SkipsModelValidations
 
@@ -143,6 +168,15 @@ class Autonomia::Guide::Vigia < ApplicationRecord
   end
 
   private
+
+  def ler_agora(user)
+    resposta = ::Autonomia::Guide::Consulta.new(account: account, user: user).ler_cru(leitura['rota'], leitura['parametros'] || {})
+    raise SemMedida, "http=#{resposta.codigo}" unless resposta.codigo.to_s == '200'
+
+    JSON.parse(resposta.corpo)
+  rescue ::Autonomia::Guide::Consulta::Recusada, JSON::ParserError => e
+    raise SemMedida, e.class.name
+  end
 
   # A leitura tem de ser uma das que o Guia faz na conta (`ler_da_conta`), com parâmetros que ela lê:
   # parâmetro inventado seria ignorado, e a vigia mediria outra coisa sem avisar (#942).

@@ -274,19 +274,36 @@ RSpec.describe 'Guia: pulso, vigias e avisos', type: :request do
       expect(conversa.historico.pluck(:role)).to eq(['assistant'])
     end
 
-    # AC-I10: quem criou perdeu o administrador; a vigia pausa e outro administrador fica sabendo.
-    it 'vigia órfã pausa no próximo pulso e avisa outro administrador', :aggregate_failures do
+    # #4081: quem criou perdeu o administrador; as vigias passam a outro, num aviso só, e seguem medindo como ele.
+    it 'as vigias de quem deixou de ser administrador passam a outro, que é avisado uma vez', :aggregate_failures do
       jev!
       criador = create(:user, account: conta, role: :administrator)
-      vigia = vigia!(criado_por: criador)
+      vigias = [vigia!(criado_por: criador), vigia!(nome: 'Outra conexão', criado_por: criador, para_quem: [criador.id])]
       conta.account_users.find_by(user: criador).update!(role: :agent)
+
+      2.times { pulso! }
+
+      expect(vigias.map { |vigia| vigia.reload.attributes.slice('ativa', 'criado_por_id', 'para_quem') })
+        .to eq([{ 'ativa' => true, 'criado_por_id' => admin.id, 'para_quem' => [] },
+                { 'ativa' => true, 'criado_por_id' => admin.id, 'para_quem' => [admin.id] }])
+      expect(vigias.first.linha_de_base['amostras']).to eq(2)
+      expect(avisos.sole).to have_attributes(user_id: admin.id, texto: a_string_including('Conexão caída', 'Outra conexão'))
+      expect(a_request(:post, jev_url)).not_to have_been_made
+    end
+
+    it 'a vigia sem dono vai para quem já recebia os avisos; senão, para quem usou o painel por último', :aggregate_failures do
+      jev!
+      criador, recente, avisado = Array.new(3) { create(:user, account: conta, role: :administrator) }
+      conta.account_users.find_by(user: recente).update!(active_at: 1.hour.ago)
+      de_todos = vigia!(criado_por: criador)
+      dirigida = vigia!(nome: 'Dirigida', criado_por: criador, para_quem: [criador.id, avisado.id])
+      conta.account_users.find_by(user: criador).destroy!
 
       pulso!
 
-      expect(vigia.reload.ativa).to be(false)
-      expect(avisos.pluck(:user_id)).to eq([admin.id])
-      expect(avisos.sole.texto).to include('Conexão caída')
-      expect(a_request(:post, jev_url)).not_to have_been_made
+      expect(de_todos.reload.criado_por_id).to eq(recente.id)
+      expect(dirigida.reload.criado_por_id).to eq(avisado.id)
+      expect(avisos.pluck(:user_id)).to contain_exactly(recente.id, avisado.id)
     end
   end
 

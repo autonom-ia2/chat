@@ -27,6 +27,15 @@ class Autonomia::Guide::Medida
     send(@tipo, lista) if lista && DA_LISTA.include?(@tipo)
   end
 
+  # Os itens vieram e nenhum tem um número no campo: a soma e o maior dariam zero para sempre, por erro no nome. Lista
+  # vazia não diz nada, e passa. A chave do `onde` não entra: muita leitura só a traz em alguns itens.
+  def campo_sem_numero?(corpo)
+    return false unless %w[soma maior].include?(@tipo)
+
+    todos = Array(lista_de(corpo)).grep(Hash)
+    todos.any? && todos.none? { |item| numero(item) }
+  end
+
   private
 
   def contagem(lista) = Resultado.new(valor: lista.size)

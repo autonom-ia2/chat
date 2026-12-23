@@ -21,13 +21,15 @@ class Api::V1::Accounts::Autonomia::VigiasController < Api::V1::Accounts::BaseCo
 
   def create
     vigia = escopo.new(vigia_params.merge(criado_por: Current.user))
-    return render json: vigia.para_tela, status: :created if vigia.save
+    return render json: vigia.para_tela, status: :created if vigia.valid? && vigia.medivel?(Current.user) && vigia.save
 
     render json: { error: vigia.errors.full_messages.to_sentence }, status: :unprocessable_entity
   end
 
   def update
-    return render json: @vigia.para_tela if @vigia.update(vigia_params)
+    @vigia.assign_attributes(vigia_params)
+    mede = @vigia.valid? && (!@vigia.leitura_changed? || @vigia.medivel?(Current.user))
+    return render json: @vigia.para_tela if mede && @vigia.save
 
     render json: { error: @vigia.errors.full_messages.to_sentence }, status: :unprocessable_entity
   end

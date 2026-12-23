@@ -56,6 +56,25 @@ RSpec.describe 'Guia da Plataforma — vigias e avisos', type: :request do
       expect(response.parsed_body['error']).to include('Campo is required')
     end
 
+    # #4081: a vigia que não devolve número ficaria ligada e calada para sempre.
+    it 'só aceita a vigia que devolve um número agora, ao criar e ao trocar a leitura', :aggregate_failures do
+      create(:automation_rule, account: account)
+      certa = { rota: 'automation_rules', medida: { tipo: 'maior', campo: 'disparos.ultimas_24h' } }
+      errada = certa.deep_merge(medida: { campo: 'disparos.ontem' })
+
+      post vigias, params: corpo.merge(leitura: errada), headers: admin.create_new_auth_token, as: :json
+      expect(response).to have_http_status(:unprocessable_entity)
+      expect(response.parsed_body['error']).to include('não devolveu um número agora')
+      expect(Autonomia::Guide::Vigia.count).to eq(0)
+
+      post vigias, params: corpo.merge(leitura: certa), headers: admin.create_new_auth_token, as: :json
+      expect(response).to have_http_status(:created)
+
+      patch "#{vigias}/#{response.parsed_body['id']}", params: { leitura: errada }, headers: admin.create_new_auth_token, as: :json
+      expect(response).to have_http_status(:unprocessable_entity)
+      expect(Autonomia::Guide::Vigia.last.medida['campo']).to eq('disparos.ultimas_24h')
+    end
+
     # AC-I4: no máximo 20 vigias por conta.
     it 'não passa de 20 vigias por conta', :aggregate_failures do
       20.times { |indice| Autonomia::Guide::Vigia.create!(corpo.deep_stringify_keys.merge('account' => account, 'nome' => "v#{indice}")) }
