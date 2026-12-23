@@ -31,7 +31,7 @@ class Autonomia::Guide::PaginasSeguintes
       @corpo, escolhido = proximo
       @paginas += 1
     end
-    @item ? escolhido.texto : "#{escolhido.texto}#{aviso}"
+    nao_achei_o_item || "#{escolhido.texto}#{aviso}"
   end
 
   private
@@ -104,8 +104,18 @@ class Autonomia::Guide::PaginasSeguintes
 
   def lista_em(dados) = ::Autonomia::Guide::Resumo.lista_em(dados)
 
+  # Diz até onde procurou: sem isso, o modelo relia de uma em uma as páginas que já foram lidas aqui.
+  def nao_achei_o_item
+    lista = lista_em(dados_de(@corpo))
+    return if @item.nil? || !lista.is_a?(Array) || !lista.all?(Hash) || veio_o_item?
+
+    lidas = @paginas == 1 ? 'na página 1' : "nas páginas 1 a #{@paginas}"
+    resto = falta_ler? ? "A próxima, se existir, é a página #{@paginas + 1}." : 'A lista acaba aí: confira o id e os filtros.'
+    "O item #{@item} não está #{lidas} desta leitura, já lidas até o fim: não leia de novo. #{resto}"
+  end
+
   def aviso
-    return if @paginas == 1 || !falta_ler?
+    return if @item || @paginas == 1 || !falta_ler?
 
     " [NOTA INTERNA, não repita: aqui estão as páginas 1 a #{@paginas}, e a lista NÃO está completa#{quantos_faltam}: não conte " \
       "estes itens como o total. Para ver o resto, leia a página #{@paginas + 1}.]"
