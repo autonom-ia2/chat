@@ -170,7 +170,6 @@
         "not_caught": "Não vi este comentário a tempo. Responda você.",
         "kept": "Não soube responder, ou é um assunto seu. Responda no comentário.",
         "close_person": "É um recado de alguém próximo. Deixei para você responder.",
-        "close_person_view": "É um recado pessoal. Não respondi: espera uma pessoa da equipe.",
         "skipped_comment": "Não era pergunta. Deixei como está.",
         "older_comment": "Mais de 7 dias: não respondo mais. Responda no comentário, se quiser.",
         "expired": "Muita gente comentou, e os 7 dias que a Meta dá para mandar no privado passaram antes da vez desta pessoa. Responda no comentário.",
@@ -206,7 +205,6 @@
       "SEE_ON_POST": "Ver no post",
       "CLOSE_PERSON_MATERIAL": "Também não recebeu. Como é alguém próximo, deixei para você decidir.",
       "ANSWER_IN_APP": "Responda pelo aplicativo do {rede}: procure por {quem} no post.",
-      "ANSWER_IN_APP_AD": "Responda pelo aplicativo do {rede}: procure por {quem} no anúncio.",
       "FIND_ON_NETWORK": "O {rede} vai abrir. Procure por {quem} nos comentários.",
       "FIND_ON_NETWORK_NO_NAME": "O {rede} vai abrir. Procure este comentário lá.",
       "THIS_COMMENT": "este comentário",
@@ -350,7 +348,54 @@
         "NONE_SENT": "{rede} não aceitou o envio. {count} pessoa continua sem receber. | {rede} não aceitou o envio. {count} pessoas continuam sem receber.",
         "NOT_STARTED": "Não consegui começar o envio. Confira a internet e toque em “Tentar de novo”. Ninguém recebe duas vezes."
       },
-      "REPLY_COMMENT": "Responder ao comentário"
+      "REPLY_COMMENT": "Responder ao comentário",
+      "VIEW": {
+        "TO_SEE": "Esperando a equipe ({count})",
+        "TO_SEE_TITLE": "Esperando a equipe",
+        "TO_SEE_EMPTY": "Por enquanto, nada espera a equipe.",
+        "TO_SEE_OFFLINE": "Quando {rede} voltar, eu mostro aqui quem espera a equipe.",
+        "BEFORE": "Chegaram antes de o cuidado ser ligado ({count})",
+        "BEFORE_TITLE": "Chegaram antes de o cuidado ser ligado",
+        "RESOLVED_HINT": "O que eu resolvi sozinho não precisa da equipe.",
+        "REPLIED_YOURS": "Quem respondeu está na caixa, esperando a equipe.",
+        "PAUSED_TEXT": "Os comentários novos ficam com a equipe, na caixa.",
+        "QUEUE": {
+          "PAUSED_HINT": "Continuo de onde parei quando o cuidado voltar.",
+          "LEAVING_HINT": "O envio foi desligado. Ela vai aparecer em “Esperando a equipe” em alguns minutos. | O envio foi desligado. Elas vão aparecer em “Esperando a equipe” em alguns minutos."
+        },
+        "RETRY_ALL": {
+          "MISSED": "Faltou {count}: veja em “Esperando a equipe”. | Faltaram {count}: veja em “Esperando a equipe”.",
+          "NONE": "Tentei de novo e {rede} não aceitou. {count} pessoa continua sem receber: espera uma pessoa da equipe. | Tentei de novo e {rede} não aceitou. {count} pessoas continuam sem receber: esperam uma pessoa da equipe."
+        },
+        "EXPIRED_ALL": {
+          "TEXT": "Muita gente comentou, e a Meta só deixa mandar no privado até 7 dias depois do comentário. Esses comentários esperam uma pessoa da equipe."
+        },
+        "KIND": {
+          "complaint": "Reclamação. Não respondi: espera uma pessoa da equipe, como urgente.",
+          "hidden": "Propaganda ou golpe. Escondi do post.",
+          "failed": "Não consegui mandar no privado. Espera uma pessoa da equipe.",
+          "already_sent": "Esta pessoa já recebeu o privado deste post. A conversa continua na caixa.",
+          "unread": "Não cheguei a ler este comentário. Espera uma pessoa da equipe.",
+          "unsure": "Não sei se o privado saiu: a Meta não respondeu. Uma pessoa da equipe precisa conferir no direct.",
+          "no_private": "Fez uma pergunta. Não respondi: espera uma pessoa da equipe.",
+          "no_permission": "Fez uma pergunta. A Meta não deixou mandar no privado: espera uma pessoa da equipe.",
+          "paused": "Chegou com o cuidado pausado. Espera uma pessoa da equipe.",
+          "waiting": "Chegou antes de o cuidado ser ligado. Espera uma pessoa da equipe.",
+          "older": "Mais de 7 dias: não dá mais para mandar no privado. Espera uma pessoa da equipe.",
+          "skipped": "Não pediu o que está sendo oferecido. Não mandei nada: espera uma pessoa da equipe.",
+          "not_caught": "Não vi este comentário a tempo. Espera uma pessoa da equipe.",
+          "kept": "Não respondi. Espera uma pessoa da equipe.",
+          "close_person": "É um recado pessoal. Não respondi: espera uma pessoa da equipe.",
+          "skipped_comment": "Não era pergunta. Deixei como está.",
+          "older_comment": "Mais de 7 dias: não respondo mais. Espera uma pessoa da equipe.",
+          "expired": "Muita gente comentou, e os 7 dias que a Meta dá para mandar no privado passaram antes da vez desta pessoa. Espera uma pessoa da equipe.",
+          "material": "Pediu o material. Este cuidado não manda no privado: espera uma pessoa da equipe.",
+          "material_pending": "Pediu o material e ainda não recebeu. Espera uma pessoa da equipe.",
+          "material_older": "Pediu o material, mas o prazo de 7 dias para mandar no privado acabou. Espera uma pessoa da equipe.",
+          "material_paused": "Pediu o material e ainda não recebeu.",
+          "queue_off": "Estava na fila para receber, mas o envio no privado foi desligado. Espera uma pessoa da equipe."
+        }
+      }
     },
     "DONO": {
       "STEP": "Passo {step} de {total}",
@@ -568,7 +613,7 @@
       },
       "CUSTOMER": {
         "WHAT": "Quem já é cliente:",
-        "THEN": "não falo como se fosse a primeira compra."
+        "THEN": "respondo, mas não como se fosse a primeira compra."
       },
       "UNKNOWN": {
         "WHAT": "O que eu não souber:",

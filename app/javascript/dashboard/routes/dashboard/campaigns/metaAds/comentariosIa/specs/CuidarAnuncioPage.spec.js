@@ -38,10 +38,7 @@ describe('CuidarAnuncioPage', () => {
     await flushPromises();
 
     expect(lerGestao).not.toHaveBeenCalled();
-    const tela = wrapper.findComponent(CuidarComentarios);
-    expect(tela.props('post')).toBeNull();
-    // #4009: sem a gestão, os comentários podem não aparecer no anúncio.
-    expect(tela.props('respostaCerta')).toBe(false);
+    expect(wrapper.findComponent(CuidarComentarios).props('post')).toBeNull();
   });
 
   it('o alvo é o anúncio, com o post da gestão no cabeçalho e a caixa vinda do servidor', async () => {
@@ -50,18 +47,15 @@ describe('CuidarAnuncioPage', () => {
       post: { message: 'E-book' },
     });
     const wrapper = shallowMount(CuidarAnuncioPage);
-    const tela = wrapper.findComponent(CuidarComentarios);
-    // #4009: enquanto lê, ainda não se sabe.
-    expect(tela.props('respostaCerta')).toBeNull();
     await flushPromises();
 
+    const tela = wrapper.findComponent(CuidarComentarios);
     expect(lerGestao).toHaveBeenCalledWith('120');
     expect(tela.props()).toMatchObject({
       target: { kind: 'ad', id: '120' },
       post: { text: 'E-book' },
       origin: 'anuncio',
       canManage: true,
-      respostaCerta: true,
     });
     expect(tela.props('inboxPathOf')(7)).toBe('/app/accounts/9/inbox/7');
   });
@@ -71,10 +65,7 @@ describe('CuidarAnuncioPage', () => {
     const wrapper = shallowMount(CuidarAnuncioPage);
     await flushPromises();
 
-    expect(wrapper.findComponent(CuidarComentarios).props()).toMatchObject({
-      post: null,
-      respostaCerta: false,
-    });
+    expect(wrapper.findComponent(CuidarComentarios).props('post')).toBeNull();
     wrapper.findComponent(CuidarComentarios).vm.$emit('back');
 
     expect(push).toHaveBeenCalledWith({

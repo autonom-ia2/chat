@@ -2075,50 +2075,15 @@ describe('CuidarComentarios (#2212)', () => {
       );
     });
 
-    it('sem saber se os comentários aparecem no anúncio, não promete: diz para responder pelo aplicativo', async () => {
-      const linha = await abrir({ origin: 'anuncio', respostaCerta: false });
-
-      expect(linha.find('[data-ia-reply-comment]').exists()).toBe(false);
-      expect(linha.find('[data-ia-answer-in-app]').text()).toBe(
-        'Responda pelo aplicativo do Instagram: procure por @tia.lu no anúncio.'
-      );
-    });
-
-    it('sem saber se os comentários aparecem no anúncio, abre o post na rede da pessoa', async () => {
-      const linha = await abrir(
-        { origin: 'anuncio', respostaCerta: false },
-        {
-          post_links: {
-            facebook: 'https://www.facebook.com/1',
-            instagram: 'https://www.instagram.com/p/abc/',
-          },
-        }
-      );
-
-      expect(linha.find('[data-ia-open-in-app]').attributes('href')).toBe(
-        'https://www.instagram.com/p/abc/'
-      );
-      expect(linha.find('[data-ia-reply-comment]').exists()).toBe(false);
-      expect(linha.find('[data-ia-answer-in-app]').text()).toBe(
-        'O Instagram vai abrir. Procure por @tia.lu nos comentários.'
-      );
-    });
-
-    it('enquanto lê o anúncio, nem promete nem manda ao aplicativo', async () => {
-      const linha = await abrir({ origin: 'anuncio', respostaCerta: null });
-
-      expect(linha.find('[data-ia-reply-comment]').text()).toBe(
-        'Ver no anúncio'
-      );
-      expect(linha.find('[data-ia-answer-in-app]').exists()).toBe(false);
-    });
-
     it('quem só vê o cuidado não recebe o pedido de responder', async () => {
       const linha = await abrir({ canManage: false });
 
       expect(linha.find('[data-ia-reply-comment]').text()).toBe('Ver no post');
       expect(linha.find('[data-ia-reason]').text()).toBe(
         'É um recado pessoal. Não respondi: espera uma pessoa da equipe.'
+      );
+      expect(wrapper.find('[data-ia-to-see="waiting"] h3').text()).toBe(
+        'Esperando a equipe (1)'
       );
 
       await linha.find('[data-ia-reply-comment]').trigger('click');

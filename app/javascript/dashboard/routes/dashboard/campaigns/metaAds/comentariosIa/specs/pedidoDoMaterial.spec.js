@@ -206,6 +206,56 @@ describe('quem pediu o material a um cuidado que só responde no comentário (#4
     }
   );
 
+  // #4049: todos os motivos, nos dois jeitos de responder e nos dois idiomas.
+  it.each([
+    ['pt_BR', ptBR, ['responda', 'toque em', 'esperando você', 'sua caixa']],
+    ['en', en, ['reply in the', 'reply on', 'tap “', 'waiting for you']],
+  ])(
+    'quem só vê não lê nenhuma ordem para responder (%s)',
+    (locale, textos, ordens) => {
+      const motivos = Object.keys(textos.META_ADS_COMMENTS_AI.ON.KIND).filter(
+        kind => !['hidden', 'skipped_comment', 'older_comment'].includes(kind)
+      );
+      [['comment'], ['private']].forEach(modes =>
+        motivos.forEach(kind => {
+          const lista = ['1', '2'].map(id =>
+            pediu(id, { kind, can_turn_on_private: false })
+          );
+          const wrapper = montar(lista, {
+            locale,
+            data: { modes, para_quem: 'quem pedir', hidden: lista },
+            props: { canManage: false },
+          });
+          const lido = wrapper
+            .findAll('[data-ia-to-see]')
+            .map(grupo => grupo.text().toLowerCase())
+            .join(' ');
+          expect(ordens.filter(ordem => lido.includes(ordem))).toEqual([]);
+          expect(wrapper.find('[data-ia-to-see-row]').exists()).toBe(true);
+          wrapper.unmount();
+        })
+      );
+    }
+  );
+
+  // #4049: o servidor recusa a resposta de quem só vê: nenhum cartão manda responder nem oferece a caixa de resposta.
+  it.each([
+    ['material', 'Este cuidado não manda no privado: espera uma pessoa da'],
+    ['material_pending', 'ainda não recebeu. Espera uma pessoa da equipe.'],
+    ['material_older', 'acabou. Espera uma pessoa da equipe.'],
+    ['queue_off', 'foi desligado. Espera uma pessoa da equipe.'],
+  ])('quem só vê lê que o pedido espera a equipe (%s)', (kind, texto) => {
+    const wrapper = montar([pediu('1', { kind, can_turn_on_private: false })], {
+      props: { canManage: false },
+    });
+
+    expect(wrapper.find('[data-ia-reason]').text()).toContain(texto);
+    expect(wrapper.find('[data-ia-material-none]').exists()).toBe(false);
+    expect(wrapper.find('[data-ia-reply-comment]').text()).toBe('Ver no post');
+    expect(wrapper.text().toLowerCase()).not.toContain('responda');
+    expect(wrapper.text()).not.toContain('Esperando você');
+  });
+
   it.each([1, 3])(
     'com o privado ligado e o cuidado pausado, o botão é "Voltar a cuidar" (%s)',
     async quantas => {

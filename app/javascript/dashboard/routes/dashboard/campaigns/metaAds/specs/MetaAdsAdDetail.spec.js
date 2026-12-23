@@ -47,8 +47,9 @@ vi.mock('../components/comentarios/comentariosInstagram', async () => {
     },
   };
 });
+const rota = vi.hoisted(() => ({ params: { accountId: '18' }, query: {} }));
 vi.mock('vue-router', () => ({
-  useRoute: () => ({ params: { accountId: '18' }, query: {} }),
+  useRoute: () => rota,
   useRouter: () => ({ push: vi.fn() }),
 }));
 
@@ -128,6 +129,7 @@ describe('Anúncios da Meta · o anúncio por dentro (#1088, F3b)', () => {
   beforeEach(() => {
     vi.clearAllMocks();
     flags.value = {};
+    rota.query = {};
     CrmMetaAdsConnectionAPI.panelAd.mockResolvedValue(answer(AD));
   });
 
@@ -677,6 +679,96 @@ describe('Anúncios da Meta · o anúncio por dentro (#1088, F3b)', () => {
     });
     const read = await mountDetail();
     expect(read.find('[data-ad-comments]').exists()).toBe(true);
+  });
+
+  // #4009: o cuidado leu esse comentário na Meta, e a pessoa tocou em "Responder ao comentário".
+  describe('chegada por um comentário, sem a gestão e sem gasto', () => {
+    const COMENTARIO = {
+      id: 'c-1',
+      text: 'Saudade de vocês!',
+      author: { name: 'tia.lu', is_page: false },
+      replies: [],
+      created_time: '2026-12-22T10:00:00Z',
+      hidden: false,
+      private_reply: null,
+      can_reply: true,
+    };
+    const LIDO = { ...READY, comments: [COMENTARIO], total: 1 };
+    const semGasto = answer({ ...AD, spend: null, people: [] });
+
+    beforeEach(() => {
+      Element.prototype.scrollIntoView = vi.fn();
+      rota.query = { comentario: 'c-1', rede: 'instagram', responder: '1' };
+      flags.value = COMMENT_FLAGS;
+      lerGestao.mockResolvedValue(null);
+      comentariosInstagram.listar.mockResolvedValue(LIDO);
+    });
+
+    it.each([
+      ['sem números no período', answer(null)],
+      ['com números, sem o gasto', semGasto],
+    ])('%s: abre no comentário da pessoa', async (_caso, painel) => {
+      CrmMetaAdsConnectionAPI.panelAd.mockResolvedValue(painel);
+      const wrapper = await mountDetail();
+
+      expect(wrapper.find('[data-comment-id="c-1"]').exists()).toBe(true);
+      expect(wrapper.find('[data-comment-id="c-1"] textarea').exists()).toBe(
+        true
+      );
+
+      wrapper.unmount();
+      rota.query = {};
+      const semPedido = await mountDetail();
+      expect(semPedido.find('[data-ad-comments]').exists()).toBe(false);
+    });
+
+    it('sem a chave dos comentários da rede, a chegada não os mostra', async () => {
+      flags.value = { meta_ads_gestao: true };
+      CrmMetaAdsConnectionAPI.panelAd.mockResolvedValue(answer(null));
+      const wrapper = await mountDetail();
+
+      expect(wrapper.find('[data-ad-comments]').exists()).toBe(false);
+      expect(wrapper.find('[data-ad-detail-empty]').exists()).toBe(true);
+    });
+
+    it('a leitura dos comentários falhou: diz e deixa tentar de novo, com o resto da página à vista', async () => {
+      CrmMetaAdsConnectionAPI.panelAd.mockResolvedValue(answer(null));
+      comentariosInstagram.listar.mockRejectedValueOnce(new Error('rede'));
+      const wrapper = await mountDetail();
+
+      const erro = wrapper.find('[data-ad-comments-error]');
+      expect(erro.exists()).toBe(true);
+      expect(wrapper.find('[data-ad-detail]').classes()).not.toContain(
+        '[&>:not([data-fica])]:hidden'
+      );
+
+      await erro.find('button').trigger('click');
+      await flushPromises();
+      expect(wrapper.find('[data-comment-id="c-1"]').exists()).toBe(true);
+    });
+
+    it.each([
+      ['sem números no período', answer(null)],
+      ['com números, sem o gasto', semGasto],
+    ])(
+      '%s: trocar o período não apaga a resposta que a pessoa escreve (#4051)',
+      async (_caso, painel) => {
+        CrmMetaAdsConnectionAPI.panelAd.mockResolvedValue(painel);
+        const wrapper = await mountDetail();
+        const caixa = () => wrapper.find('[data-comment-id="c-1"] textarea');
+        await caixa().setValue('Também estou com saudade!');
+
+        await wrapper.setProps({ period: '30d' });
+        expect(caixa().element.value).toBe('Também estou com saudade!');
+        await flushPromises();
+
+        expect(CrmMetaAdsConnectionAPI.panelAd).toHaveBeenLastCalledWith(
+          '1',
+          '30d'
+        );
+        expect(caixa().element.value).toBe('Também estou com saudade!');
+      }
+    );
   });
 
   it('without the meta_ads_gestao flag, asks nothing about the ad and shows no status or post (#2161)', async () => {

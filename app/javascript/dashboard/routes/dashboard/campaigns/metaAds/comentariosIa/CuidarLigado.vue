@@ -8,7 +8,6 @@ import { usePermissoesDaJornada } from 'dashboard/routes/dashboard/autonomia/age
 import Button from 'dashboard/components-next/button/Button.vue';
 import { intlLocale, relativeTime } from '../metaAdsHelpers';
 import { ESPERAM_O_MATERIAL, linhaDoResultado, nomeDoAutor } from './redes';
-import { linkSeguro } from '../../../seusPosts/seusPostsDados';
 import CaminhoResultado from './CaminhoResultado.vue';
 import SabeDoAgente from './SabeDoAgente.vue';
 import { CONVITE, SO_SEGUIDOR } from './caminhoDoPrivado';
@@ -49,11 +48,7 @@ const props = defineProps({
   // #2520: sem a tela do post por dentro (Seus posts sem seus_posts_comentarios), sem o "Ver no post".
   canReply: { type: Boolean, default: true },
   noAnuncio: { type: Boolean, default: false },
-  // #4009: falso quando não dá para saber se os comentários aparecem no destino do "Ver no anúncio", e nulo enquanto a página
-  // lê o anúncio (CuidarAnuncioPage).
-  respostaCerta: { type: Boolean, default: true },
-  // #4009: o endereço do post na rede, para responder por lá quando não há a tela do post por dentro. No anúncio vem do Painel, um por
-  // rede (`post_links`).
+  // #4009: o endereço do post na rede, para responder por lá quando não há a tela do post por dentro.
   linkDoPost: { type: String, default: '' },
   // #3489: o que a tela mostra no lugar do botão "Chamar no privado", por comentário (useCuidado.privados).
   privados: { type: Object, default: () => ({}) },
@@ -81,6 +76,9 @@ const emit = defineEmits([
 
 const { locale, t } = useI18n();
 const KEY = 'META_ADS_COMMENTS_AI.ON';
+// #4049: quem só vê não pode responder (o servidor recusa). Os textos que falam com "você" ou mandam responder têm outra versão,
+// que diz quem resolve: a equipe.
+const daqui = chave => `${KEY}.${props.canManage ? '' : 'VIEW.'}${chave}`;
 const on = computed(() => props.data.care === 'on');
 const modos = computed(() => props.data.modes || [NO_PRIVADO]);
 const noPrivado = computed(() => modos.value.includes(NO_PRIVADO));
@@ -174,10 +172,10 @@ const parado = computed(
 );
 const dicaDoResultado = computed(() => {
   const rede = (props.data.responders || []).find(soComeca);
-  if (!rede) return t(`${KEY}.RESOLVED_HINT`);
+  if (!rede) return t(daqui('RESOLVED_HINT'));
   return rede.direct
     ? t(`${KEY}.REPLIED_DIRECT`, { direct: rede.direct.name })
-    : t(`${KEY}.REPLIED_YOURS`);
+    : t(daqui('REPLIED_YOURS'));
 });
 const respondidos = computed(() => Number(props.data.results?.public) || 0);
 const format = value =>
@@ -307,7 +305,10 @@ const respondeAli = item =>
   !item.can_send_private &&
   !item.can_turn_on_private;
 const semPrivadoProMaterial = item =>
-  respondeAli(item) && item.kind !== 'material_older' && !privadoDe(item);
+  props.canManage &&
+  respondeAli(item) &&
+  item.kind !== 'material_older' &&
+  !privadoDe(item);
 // O bloco no alto de "Esperando você" para quem pediu o material. Cada um diz o que falta para ele sair: ligar o envio, voltar a cuidar
 // ou, com tudo ligado, mandar. Os casos não se misturam: é o cuidado que muda. `botao`: o que o bloco faz por todos;
 // `junta`: quando há mais de uma pessoa, os cartões iguais ficam recolhidos. O servidor traz um cartão por pessoa, e diz quem o botão de
@@ -377,25 +378,19 @@ const botaoNoCartao = item =>
   queremOMaterial.value.includes(item);
 const vendoOMaterial = ref(false);
 // #4009: no recado de quem é próximo não há "Chamar no privado": responder ao comentário é a ação do cartão, com cara de botão. Sem o
-// post por dentro, ou sem a certeza de que os comentários aparecem lá, o botão abre o post na rede; sem o endereço dele, uma linha
-// diz por onde responder.
+// post por dentro, o botão abre o post na rede; sem o endereço dele, uma linha diz por onde responder.
 const pedeResposta = item => item.kind === 'close_person' && props.canManage;
-const respondeAqui = item => pedeResposta(item) && props.respostaCerta;
 const respondeNoApp = item =>
-  pedeResposta(item) &&
-  (!props.canReply || props.respostaCerta === false) &&
-  !item.conversation_path;
-const linkNaRede = item =>
-  props.linkDoPost || linkSeguro(props.data.post_links?.[item.network]);
+  pedeResposta(item) && !props.canReply && !item.conversation_path;
 // Na rede, a pessoa cai no post e ainda procura o comentário: a linha diz de quem ele é.
 const ondeResponder = item => {
   const dados = {
     rede: NOMES[item.network],
     quem: item.author ? handle(item) : t(`${KEY}.THIS_COMMENT`),
   };
-  if (linkNaRede(item))
+  if (props.linkDoPost)
     return t(`${KEY}.FIND_ON_NETWORK${item.author ? '' : '_NO_NAME'}`, dados);
-  return t(`${KEY}.ANSWER_IN_APP${props.noAnuncio ? '_AD' : ''}`, dados);
+  return t(`${KEY}.ANSWER_IN_APP`, dados);
 };
 // Também não recebeu, e não está na conta do "Mandar para as N pessoas": o cartão diz por quê.
 const proximaForaDoEnvio = item =>
@@ -482,15 +477,12 @@ const COM_PRIVADO = [
   ...ESPERAM_O_MATERIAL,
 ];
 const textoDoMotivo = item => {
-  // Quem só vê não é a pessoa que o recado espera.
-  if (item.kind === 'close_person' && !props.canManage)
-    return `${KEY}.KIND.close_person_view`;
   if (proximaForaDoEnvio(item)) return `${KEY}.CLOSE_PERSON_MATERIAL`;
   if (noComentario.value && COM_RESPOSTA[item.kind])
-    return `${KEY}.KIND.${COM_RESPOSTA[item.kind]}`;
+    return daqui(`KIND.${COM_RESPOSTA[item.kind]}`);
   if (comBotao(item) && COM_PRIVADO.includes(item.kind))
     return `${KEY}.${conexao.value ? 'KIND_PRIVADO_SEM_CONEXAO' : 'KIND_PRIVADO'}.${item.kind}`;
-  return `${KEY}.KIND.${item.kind}`;
+  return daqui(`KIND.${item.kind}`);
 };
 // #4010: os que a rede recusou e ainda não ganharam outra tentativa. Um só fica no cartão dele, com o botão de sempre; com mais de um,
 // um botão para todos, e a lista recolhida. Com a conexão vencida todos falhariam igual: o caminho é conectar.
@@ -577,7 +569,7 @@ const avisosDaFila = computed(() => {
             key: 'paused',
             icon: 'i-lucide-pause',
             title: contado(`${KEY}.QUEUE.PAUSED`, parados),
-            text: t(`${KEY}.QUEUE.PAUSED_HINT`),
+            text: t(daqui('QUEUE.PAUSED_HINT')),
           },
         ]
       : [];
@@ -589,7 +581,7 @@ const avisosDaFila = computed(() => {
             key: 'leaving',
             icon: 'i-lucide-clock',
             title: contado(`${KEY}.QUEUE.LEAVING`, saindoDaFila.value),
-            text: contado(`${KEY}.QUEUE.LEAVING_HINT`, saindoDaFila.value),
+            text: contado(daqui('QUEUE.LEAVING_HINT'), saindoDaFila.value),
             // Quem já voltou para o dono traz o mesmo botão no bloco ou no cartão.
             ligar: props.canManage && !queremOMaterial.value.length,
           },
@@ -634,7 +626,7 @@ const resultado = computed(() => {
         ? contado(`${KEY}.MATERIAL.NONE_SENT`, missed, {
             rede: quemLimita.value,
           })
-        : contado(`${KEY}.RETRY_ALL.NONE`, missed, { rede: aRede.value }),
+        : contado(daqui('RETRY_ALL.NONE'), missed, { rede: aRede.value }),
     };
   const frase = contado(
     `${KEY}.RETRY_ALL.${soSeguidor.value ? 'SENT_BUTTON' : 'SENT'}`,
@@ -646,7 +638,7 @@ const resultado = computed(() => {
   return {
     ok: !missed,
     texto: missed
-      ? `${frase} ${contado(`${KEY}.RETRY_ALL.MISSED`, missed)}`
+      ? `${frase} ${contado(daqui('RETRY_ALL.MISSED'), missed)}`
       : t(`${KEY}.RETRY_ALL.DONE`, { frase }),
   };
 });
@@ -658,8 +650,8 @@ const ninguemRecebeu = computed(
 // #4039: a rede recusou o envio para todos, e o aviso do alto manda responder no comentário: o botão abre a caixa de resposta. O mesmo no
 // recado de quem é próximo (#4009).
 const abreAResposta = item =>
-  respondeAli(item) ||
-  respondeAqui(item) ||
+  (props.canManage && respondeAli(item)) ||
+  pedeResposta(item) ||
   (ninguemRecebeu.value && peloDeTodos(item));
 const rotuloDoComentario = item => {
   if (abreAResposta(item)) return `${KEY}.REPLY_COMMENT`;
@@ -718,6 +710,10 @@ const groups = computed(() => [
     ? [{ key: 'hidden', title: 'HIDDEN', items: hidden.value }]
     : []),
 ]);
+const tituloDoGrupo = group =>
+  ['TO_SEE', 'BEFORE'].includes(group.title)
+    ? daqui(group.title)
+    : `${KEY}.${group.title}`;
 // O que espera o dono vem antes dos números. O resultado do "Tentar de novo" e a pausa vêm antes dele. Com gente saindo da fila, "nada
 // esperando" seria mentira: o grupo vazio não aparece.
 const noAlto = computed(() =>
@@ -762,8 +758,8 @@ const startedText = computed(() => {
         <h3 class="m-0 text-base font-semibold text-n-slate-12">
           {{
             group.items.length
-              ? $t(`${KEY}.${group.title}`, { count: group.items.length })
-              : $t(`${KEY}.${group.title}_TITLE`)
+              ? $t(tituloDoGrupo(group), { count: group.items.length })
+              : $t(`${tituloDoGrupo(group)}_TITLE`)
           }}
         </h3>
         <Button
@@ -1039,15 +1035,15 @@ const startedText = computed(() => {
             {{ contado(`${KEY}.EXPIRED_ALL.TITLE`, vencidos.length) }}
           </p>
           <p class="m-0 text-sm leading-6 text-n-slate-12">
-            {{ $t(`${KEY}.EXPIRED_ALL.TEXT`, { ver: verNoPost }) }}
+            {{ $t(daqui('EXPIRED_ALL.TEXT'), { ver: verNoPost }) }}
           </p>
         </div>
       </div>
       <p v-if="!group.items.length" class="m-0 text-sm text-n-slate-11">
         {{
           semLeitura && group.key === 'waiting'
-            ? $t(`${KEY}.TO_SEE_OFFLINE`, { rede: aRede })
-            : $t(`${KEY}.TO_SEE_EMPTY`)
+            ? $t(daqui('TO_SEE_OFFLINE'), { rede: aRede })
+            : $t(daqui('TO_SEE_EMPTY'))
         }}
       </p>
       <ul
@@ -1190,8 +1186,8 @@ const startedText = computed(() => {
               @click="emit('inbox', item.conversation_path)"
             />
             <a
-              v-else-if="respondeNoApp(item) && linkNaRede(item)"
-              :href="linkNaRede(item)"
+              v-else-if="respondeNoApp(item) && linkDoPost"
+              :href="linkDoPost"
               target="_blank"
               rel="noopener noreferrer"
               data-ia-open-in-app
@@ -1394,7 +1390,7 @@ const startedText = computed(() => {
     </div>
 
     <p v-if="!on" class="m-0 text-base font-medium leading-6 text-n-slate-12">
-      {{ $t(`${KEY}.PAUSED_TEXT`) }}
+      {{ $t(daqui('PAUSED_TEXT')) }}
     </p>
     <CaminhoResultado
       v-else-if="soSeguidor && Number(data.results?.path?.asked)"

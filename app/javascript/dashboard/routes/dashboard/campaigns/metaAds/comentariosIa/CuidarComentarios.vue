@@ -53,8 +53,6 @@ const props = defineProps({
   facebookInboxId: { type: Number, default: null },
   // #2520: o "Ver no post" só quando a página tem para onde levar (CuidarLigado).
   canReply: { type: Boolean, default: true },
-  // #4009: falso quando a página não sabe se os comentários aparecem no destino, e nulo enquanto lê (CuidarLigado).
-  respostaCerta: { type: Boolean, default: true },
 });
 
 // 'reply': "Responder" no cuidado ligado, que leva ao comentário ({ id, network, responder }, #4039) no post ou no anúncio (#2479: mesmo quando o
@@ -754,7 +752,6 @@ const textoDosAntigos = computed(() =>
         :can-manage="canManage"
         :busy="salvando"
         :can-reply="canReply"
-        :resposta-certa="respostaCerta"
         :link-do-post="post?.link || ''"
         :no-anuncio="origin === 'anuncio'"
         :privados="privados"

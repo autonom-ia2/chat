@@ -58,6 +58,8 @@ const route = useRoute();
 const router = useRouter();
 const ad = ref(null);
 const loading = ref(true);
+// Este anúncio já foi lido uma vez, com ou sem números.
+const lido = ref(false);
 const failed = ref(false);
 const heading = ref(null);
 const quotesHeading = ref(null);
@@ -98,6 +100,7 @@ const live = useMetaAdsLive({
     }
     if (!isCurrent(asked)) return;
     ad.value = data.ad;
+    lido.value = true;
     failed.value = false;
     loading.value = false;
     // Quem abriu o anúncio pelo teclado ou leitor de tela cai no título dele, não no topo da página.
@@ -113,6 +116,12 @@ const retry = () => {
   live.reload();
 };
 
+watch(
+  () => props.adId,
+  () => {
+    lido.value = false;
+  }
+);
 watch(() => [props.adId, props.period], retry);
 
 const fmt = value => amount(value, ad.value?.currency, locale.value);
@@ -374,6 +383,11 @@ const procurado = computed(() =>
       }
     : null
 );
+// #4051: sem números, trocar o período punha o carregamento no lugar da página, e a resposta que a pessoa escrevia se perdia. Para quem
+// chegou por um comentário, a página fica enquanto lê: o painel já diz que está trocando o período.
+const carregando = computed(
+  () => loading.value && !ad.value && !(procurado.value && lido.value)
+);
 const voltarParaQuemEspera = () =>
   router.push({
     name: 'campaigns_meta_ads_cuidar',
@@ -389,10 +403,13 @@ const swappedImage = ref('');
 // gasto sozinho também não: anúncio que nunca rodou, ou parou antes do período, não tem número nenhum (#2335).
 // #2520: a flag da gestão não esconde os comentários (régua única: a dos comentários da rede). Sem a gestão não há a
 // leitura ao vivo, e o sinal fica só o gasto: o anúncio sem número no período fica sem os comentários aqui.
+// #4009: menos para quem chega por um comentário (?comentario=): o cuidado já o leu na Meta, e a pessoa veio responder.
 const showComments = computed(
   () =>
     commentTabs.value.length > 0 &&
-    Boolean(gestao.value || (ad.value && !withoutSpend.value))
+    Boolean(
+      procurado.value || gestao.value || (ad.value && !withoutSpend.value)
+    )
 );
 // Enquanto a lista procura e mostra esse comentário, a página fica só com o título e ele (`data-fica`).
 const soOProcurado = ref(false);
@@ -512,7 +529,7 @@ const image = computed(
       {{ $t('CRM_KANBAN.META_ADS_HUB.AD_DETAIL.BACK') }}
     </button>
 
-    <div v-if="loading && !ad" class="flex justify-center p-12">
+    <div v-if="carregando" class="flex justify-center p-12">
       <Spinner />
     </div>
 

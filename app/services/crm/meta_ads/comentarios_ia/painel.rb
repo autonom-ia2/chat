@@ -16,7 +16,7 @@
 #   `results.public`, quantas perguntas ela respondeu no próprio comentário. Com a resposta no comentário, o que o agente não
 #   soube responder e o assunto do dono vêm como `kept`, não como `no_private`.
 # - O recado pessoal de quem é próximo do dono vem como `close_person` (#4009), onde quer que o cuidado responda, também quando antes a
-#   pessoa tinha pedido o material. `post_links`: no anúncio, o endereço do post em cada rede, para responder por lá.
+#   pessoa tinha pedido o material.
 # - Quem pediu o material do post a um cuidado que só responde no comentário (#4039): `material`, e `can_turn_on_private` quando ligar o
 #   privado resolve. Ligado o privado, `material_pending`, com o "Chamar no privado"; pausado, `material_paused`; passados os 7 dias,
 #   `material_older`.
@@ -118,7 +118,7 @@ class Crm::MetaAds::ComentariosIa::Painel # rubocop:disable Metrics/ClassLength 
 
     # #2522: no anúncio nas duas redes, a lista pode ser só a da rede que leu: a tela avisa qual faltou.
     lista = lista(lido)
-    cuidado_payload(lista[:to_see]).merge(lista, network_status: lido[:status_das_redes], post_links: lido[:enderecos].to_h)
+    cuidado_payload(lista[:to_see]).merge(lista, network_status: lido[:status_das_redes])
   end
 
   # escrita (#2458): { temas:, assunto_proibido:, tom: } do passo 2, só os que vieram: o que não veio fica como estava.

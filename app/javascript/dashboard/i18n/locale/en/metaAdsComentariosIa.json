@@ -170,7 +170,6 @@
         "not_caught": "I missed this comment. Please reply yourself.",
         "kept": "I didn't know the answer, or it's a topic you kept. Reply in the comment.",
         "close_person": "It's a message from someone close to you. I left it for you to reply.",
-        "close_person_view": "It's a personal message. I didn't reply: it's waiting for someone on the team.",
         "skipped_comment": "It wasn't a question. I left it as is.",
         "older_comment": "Older than 7 days: I no longer reply. Reply in the comment if you want.",
         "expired": "Many people commented, and the 7 days Meta allows for private messages ended before this person's turn. Answer in the comment.",
@@ -206,7 +205,6 @@
       "SEE_ON_POST": "See it on the post",
       "CLOSE_PERSON_MATERIAL": "Hasn’t received it either. It’s someone close to you, so I left it for you to decide.",
       "ANSWER_IN_APP": "Reply in the {rede} app: look for {quem} on the post.",
-      "ANSWER_IN_APP_AD": "Reply in the {rede} app: look for {quem} on the ad.",
       "FIND_ON_NETWORK": "{rede} will open. Look for {quem} in the comments.",
       "FIND_ON_NETWORK_NO_NAME": "{rede} will open. Look for this comment there.",
       "THIS_COMMENT": "this comment",
@@ -350,7 +348,54 @@
         "NONE_SENT": "{rede} did not accept it. {count} person still did not get it. | {rede} did not accept it. {count} people still did not get it.",
         "NOT_STARTED": "I couldn’t start sending. Check your internet and tap “Try again”. No one gets it twice."
       },
-      "REPLY_COMMENT": "Reply to the comment"
+      "REPLY_COMMENT": "Reply to the comment",
+      "VIEW": {
+        "TO_SEE": "Waiting for the team ({count})",
+        "TO_SEE_TITLE": "Waiting for the team",
+        "TO_SEE_EMPTY": "Nothing is waiting for the team right now.",
+        "TO_SEE_OFFLINE": "When {rede} is back, I will show who is waiting for the team here.",
+        "BEFORE": "Came in before this was turned on ({count})",
+        "BEFORE_TITLE": "Came in before this was turned on",
+        "RESOLVED_HINT": "What I handled myself doesn't need the team.",
+        "REPLIED_YOURS": "Whoever replied is in the inbox, waiting for the team.",
+        "PAUSED_TEXT": "New comments stay with the team, in the inbox.",
+        "QUEUE": {
+          "PAUSED_HINT": "I will pick up where I stopped when this is resumed.",
+          "LEAVING_HINT": "Private messages were turned off. They will show up in “Waiting for the team” in a few minutes. | Private messages were turned off. They will show up in “Waiting for the team” in a few minutes."
+        },
+        "RETRY_ALL": {
+          "MISSED": "{count} did not get it: see “Waiting for the team”. | {count} did not get it: see “Waiting for the team”.",
+          "NONE": "I tried again and {rede} did not accept it. {count} person still did not get it and is waiting for someone on the team. | I tried again and {rede} did not accept it. {count} people still did not get it and are waiting for someone on the team."
+        },
+        "EXPIRED_ALL": {
+          "TEXT": "Many people commented, and Meta only allows private messages up to 7 days after the comment. These comments are waiting for someone on the team."
+        },
+        "KIND": {
+          "complaint": "Complaint. I didn't reply: it's waiting for someone on the team, marked urgent.",
+          "hidden": "Spam. I hid it from the post.",
+          "failed": "I couldn't send the private message. It's waiting for someone on the team.",
+          "already_sent": "This person already got the private message for this post. The conversation continues in the inbox.",
+          "unread": "I didn't get to read this comment. It's waiting for someone on the team.",
+          "unsure": "I'm not sure the private message went out: Meta didn't answer. Someone on the team needs to check the inbox.",
+          "no_private": "Asked a question. I didn't reply: it's waiting for someone on the team.",
+          "no_permission": "Asked a question. Meta didn't allow the private message: it's waiting for someone on the team.",
+          "paused": "Came in while paused. It's waiting for someone on the team.",
+          "waiting": "Came in before this was turned on. It's waiting for someone on the team.",
+          "older": "Older than 7 days: I can't send a private message anymore. It's waiting for someone on the team.",
+          "skipped": "Didn't ask for what is being offered. I didn't send anything: it's waiting for someone on the team.",
+          "not_caught": "I missed this comment. It's waiting for someone on the team.",
+          "kept": "I didn't reply. It's waiting for someone on the team.",
+          "close_person": "It's a personal message. I didn't reply: it's waiting for someone on the team.",
+          "skipped_comment": "It wasn't a question. I left it as is.",
+          "older_comment": "Older than 7 days: I no longer reply. It's waiting for someone on the team.",
+          "expired": "Many people commented, and the 7 days Meta allows for private messages ended before this person's turn. It's waiting for someone on the team.",
+          "material": "Asked for the material. This care doesn't send private messages: it's waiting for someone on the team.",
+          "material_pending": "Asked for the material and has not received it yet. It's waiting for someone on the team.",
+          "material_older": "Asked for the material, but the 7 days to send a private message are over. It's waiting for someone on the team.",
+          "material_paused": "Asked for the material and has not received it yet.",
+          "queue_off": "Was in line to get the message, but private messages were turned off. It's waiting for someone on the team."
+        }
+      }
     },
     "DONO": {
       "STEP": "Step {step} of {total}",
@@ -568,7 +613,7 @@
       },
       "CUSTOMER": {
         "WHAT": "Existing customers:",
-        "THEN": "I don’t talk as if it were their first purchase."
+        "THEN": "I reply, but not as if it were their first purchase."
       },
       "UNKNOWN": {
         "WHAT": "What I don't know:",
