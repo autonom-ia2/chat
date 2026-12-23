@@ -295,6 +295,8 @@ const exportCsv = async () => {
   try {
     const { data } = await CrmAiUsageAPI.export({
       ...requestParams.value,
+      // Até agora, e não até a abertura da tela: o que chegou ao vivo também sai.
+      until: new Date().toISOString(),
       export_format: 'csv',
     });
     const url = URL.createObjectURL(data);
@@ -424,7 +426,7 @@ const applyDeltaToSeries = delta => {
 };
 
 const applyDeltaToHistory = delta => {
-  const rows = historyRows.value.filter(row => row.id !== delta.id);
+  const rows = [...historyRows.value];
   rows.unshift({
     id: delta.id,
     created_at: delta.created_at,
@@ -447,6 +449,8 @@ const applyDeltaToHistory = delta => {
 
 const applyRealtimeUsage = delta => {
   if (!payload.value || isLoading.value) return;
+  // O aviso sai de uma fila: o uso pode já ter vindo no relatório.
+  if (historyRows.value.some(row => row.id === delta?.id)) return;
 
   const createdAt = new Date(delta?.created_at);
   if (Number.isNaN(createdAt.getTime()) || createdAt < periodStart.value)
@@ -575,7 +579,9 @@ onMounted(fetchUsage);
       />
 
       <div class="grid grid-cols-1 gap-6 lg:grid-cols-2">
-        <section class="p-5 border rounded-xl border-n-weak bg-n-solid-1">
+        <section
+          class="p-4 border rounded-xl sm:p-6 border-n-weak bg-n-solid-1"
+        >
           <h2 class="mb-4 text-sm font-medium text-n-slate-12">
             {{ resourceSectionLabel }}
           </h2>
@@ -637,7 +643,9 @@ onMounted(fetchUsage);
           </div>
         </section>
 
-        <section class="p-5 border rounded-xl border-n-weak bg-n-solid-1">
+        <section
+          class="p-4 border rounded-xl sm:p-6 border-n-weak bg-n-solid-1"
+        >
           <h2 class="mb-4 text-sm font-medium text-n-slate-12">
             {{ periodSeriesLabel }}
           </h2>
@@ -657,7 +665,7 @@ onMounted(fetchUsage);
       <section
         class="overflow-hidden border rounded-xl border-n-weak bg-n-solid-1"
       >
-        <div class="flex flex-col gap-1 p-5 border-b border-n-weak">
+        <div class="flex flex-col gap-1 p-4 border-b sm:p-6 border-n-weak">
           <h2 class="m-0 text-sm font-medium text-n-slate-12">
             {{ t('CRM_AI_USAGE.SECTIONS.HISTORY') }}
           </h2>
@@ -669,19 +677,22 @@ onMounted(fetchUsage);
           <table class="min-w-full text-sm">
             <thead class="bg-n-alpha-black2 text-n-slate-11">
               <tr>
-                <th class="px-5 py-3 font-medium text-left">
+                <th class="px-4 sm:px-6 py-3 font-medium text-left">
                   {{ t('CRM_AI_USAGE.TABLE.WHEN') }}
                 </th>
-                <th class="px-5 py-3 font-medium text-left">
+                <th class="px-4 sm:px-6 py-3 font-medium text-left">
                   {{ t('CRM_AI_USAGE.TABLE.RESOURCE') }}
                 </th>
-                <th class="px-5 py-3 font-medium text-left">
+                <th class="px-4 sm:px-6 py-3 font-medium text-left">
                   {{ t('CRM_AI_USAGE.TABLE.ACCOUNT') }}
                 </th>
-                <th class="px-5 py-3 font-medium text-right">
+                <th class="px-4 sm:px-6 py-3 font-medium text-right">
                   {{ t('CRM_AI_USAGE.TABLE.TOKENS') }}
                 </th>
-                <th v-if="comValores" class="px-5 py-3 font-medium text-right">
+                <th
+                  v-if="comValores"
+                  class="px-4 sm:px-6 py-3 font-medium text-right"
+                >
                   {{ t('CRM_AI_USAGE.TABLE.COST') }}
                 </th>
               </tr>
@@ -690,7 +701,7 @@ onMounted(fetchUsage);
               <tr v-if="!historyRows.length">
                 <td
                   :colspan="comValores ? 5 : 4"
-                  class="px-5 py-8 text-center text-n-slate-11"
+                  class="px-4 sm:px-6 py-8 text-center text-n-slate-11"
                 >
                   {{ t('CRM_AI_USAGE.EMPTY.HISTORY') }}
                 </td>
@@ -700,21 +711,21 @@ onMounted(fetchUsage);
                 :key="row.id"
                 class="border-t border-n-weak"
               >
-                <td class="px-5 py-3 text-n-slate-11">
+                <td class="px-4 sm:px-6 py-3 text-n-slate-11">
                   {{ formatDateTime(row.created_at) }}
                 </td>
-                <td class="px-5 py-3 font-medium text-n-slate-12">
+                <td class="px-4 sm:px-6 py-3 font-medium text-n-slate-12">
                   {{ row.resource }}
                 </td>
-                <td class="px-5 py-3 text-n-slate-11">
+                <td class="px-4 sm:px-6 py-3 text-n-slate-11">
                   {{ row.account?.name || '—' }}
                 </td>
-                <td class="px-5 py-3 text-right text-n-slate-11">
+                <td class="px-4 sm:px-6 py-3 text-right text-n-slate-11">
                   {{ formatTokens(row) }}
                 </td>
                 <td
                   v-if="comValores"
-                  class="px-5 py-3 text-right whitespace-nowrap"
+                  class="px-4 sm:px-6 py-3 text-right whitespace-nowrap"
                   :class="
                     row.por_nossa_conta
                       ? 'font-normal text-n-slate-11'

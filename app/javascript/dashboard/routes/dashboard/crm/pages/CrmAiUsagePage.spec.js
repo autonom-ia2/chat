@@ -240,6 +240,22 @@ describe('CrmAiUsagePage', () => {
     expect(wrapper.text()).toContain('R$42.98');
   });
 
+  it('does not count again a live use the report already brought', async () => {
+    const wrapper = await mountPage();
+
+    emitterHandlers[BUS_EVENTS.CRM_AI_USAGE_CREATED]({
+      id: 2,
+      resource: 'Assistente de respostas',
+      created_at: '2026-06-28T11:00:00Z',
+      total_tokens: 130,
+      cost_usd: 1,
+    });
+    await wrapper.vm.$nextTick();
+
+    expect(wrapper.text()).toContain('R$123.45');
+    expect(wrapper.text()).not.toContain('R$128.95');
+  });
+
   it('leaves the line out when nothing ran on us', async () => {
     const wrapper = await mountPage();
 
