@@ -38,7 +38,7 @@ class Autonomia::Guide::ChatJob < ApplicationJob
     user = User.find_by(id: pergunta['user_id'])
     return sem_dono(pedido_id) if account.nil? || user.nil?
 
-    @registro = ::Autonomia::Guide::Registro.new
+    @registro = ::Autonomia::Guide::Registro.new(enfileirado_em: enqueued_at)
     resultado = @registro.ativo do
       I18n.with_locale(pergunta['locale']) { responder(account, user, pedido_id, pergunta) }
     end

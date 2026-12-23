@@ -86,6 +86,30 @@ RSpec.describe Autonomia::Guide::Registro do
     end
   end
 
+  # #4082 — a ferramenta diz qual ida ao modelo a pediu, e a reescrita da busca não conta como ida da resposta.
+  describe 'os tempos' do
+    def ida(feature)
+      Crm::Ai::UsageRecorder.record(account: conta, feature: feature, model: 'gpt-6.2-sol', latency_ms: 40,
+                                    usage: { input_tokens: 100, output_tokens: 20 })
+    end
+
+    it 'numera as idas da resposta e liga cada ferramenta à ida que a pediu', :aggregate_failures do
+      registro.ativo do
+        registro.medir(:reescrita) { ida('agente_pergunta_da_busca') }
+        ida('guia')
+        registro.registrar_chamada(chamada('ler_da_conta', recurso: 'inboxes'), '[]', 5)
+        ida('guia')
+        registro.registrar_chamada(chamada('ler_da_conta', recurso: 'labels'), '[]', 5)
+      end
+
+      diagnostico = registro.diagnostico
+      expect(diagnostico['rodadas']).to eq(3)
+      expect(diagnostico['tempos']['idas'].pluck('ms', 'in')).to eq([[40, 100], [40, 100]])
+      expect(diagnostico['tempos']).to include('modelo_ms' => 80, 'reescrita_ms' => a_kind_of(Integer))
+      expect(diagnostico['chamadas'].pluck('ida')).to eq([1, 2])
+    end
+  end
+
   describe '#decidir' do
     it 'guarda o texto retido cortado, e só quando foi retido', :aggregate_failures do
       registro.decidir(fluxos: [{ id: 12, content: 'o texto do fluxo', source: 'Criar etiqueta' }], retido: true,
