@@ -18,6 +18,11 @@ vi.mock('vue-i18n', () => ({
   }),
 }));
 
+const acender = vi.fn();
+vi.mock('dashboard/store/modules/guideHighlight', () => ({
+  useGuideHighlight: () => ({ show: acender }),
+}));
+
 const alerta = vi.fn();
 vi.mock('dashboard/composables', () => ({
   useAlert: (...args) => alerta(...args),
@@ -59,6 +64,7 @@ const passo = (id, ordem, status, extra = {}) => ({
   acao: `Ação ${id}`,
   rota: `rota_${id}`,
   rota_params: {},
+  alvo_destaque: `alvo_${id}`,
   etapa: ETAPA[id] || 'ligar',
   minutos: 5,
   artigo: '00.03',
@@ -202,6 +208,26 @@ describe('FirstSteps', () => {
       name: 'settings_applications_integration',
       params: { accountId: 7, integration_id: 'crm_kanban_ai' },
     });
+  });
+
+  it('acende o lugar do passo só depois que a tela dele abre', async () => {
+    let abriu;
+    push.mockReturnValueOnce(
+      new Promise(resolve => {
+        abriu = resolve;
+      })
+    );
+    const wrapper = await montar();
+    await linha(wrapper, 'canal').trigger('click');
+
+    await botoes(wrapper, 'Ação canal')[0].trigger('click');
+    await flushPromises();
+    expect(acender).not.toHaveBeenCalled();
+
+    abriu();
+    await flushPromises();
+    expect(acender).toHaveBeenCalledOnce();
+    expect(acender).toHaveBeenCalledWith('alvo_canal');
   });
 
   it('mostra o vídeo da Central e o link do artigo no passo que tem vídeo', async () => {

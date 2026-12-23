@@ -7,6 +7,7 @@ import { useAlert } from 'dashboard/composables';
 import { useUISettings } from 'dashboard/composables/useUISettings';
 import { useMapGetter } from 'dashboard/composables/store';
 import { useOnboardingTrail } from 'dashboard/composables/useOnboardingTrail';
+import { useGuideHighlight } from 'dashboard/store/modules/guideHighlight';
 import Button from 'dashboard/components-next/button/Button.vue';
 import Spinner from 'dashboard/components-next/spinner/Spinner.vue';
 import FirstStepsFocus from './FirstStepsFocus.vue';
@@ -15,6 +16,7 @@ import FirstStepsTrail from './FirstStepsTrail.vue';
 const { t } = useI18n();
 const router = useRouter();
 const store = useStore();
+const destaque = useGuideHighlight();
 
 const {
   carregando,
@@ -77,11 +79,13 @@ const verOQueFalta = () => {
   verResto.value = true;
 };
 
-const irPara = passo => {
-  router.push({
+// A tela do passo abre com o "é aqui" no lugar de tocar.
+const irPara = async passo => {
+  await router.push({
     name: passo.rota,
     params: { accountId: accountId.value, ...(passo.rota_params || {}) },
   });
+  destaque.show(passo.alvo_destaque);
 };
 
 const aoPular = async passo => {
