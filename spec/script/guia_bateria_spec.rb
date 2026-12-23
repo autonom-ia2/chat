@@ -120,6 +120,16 @@ RSpec.describe 'Bateria do Guia: teto, partes e placar' do
       expect(described_class.veredito(linha, resultado(:failed, exception: sem_ia))).to eq(['ERRO', 'Crm::Ai::ResponsesClient::Error'])
     end
 
+    # Cortado, o motivo não deixava conferir se o juiz leu certo.
+    it 'guarda o motivo inteiro e corta só a tabela impressa' do
+      longo = "o juiz reprovou: #{'texto ' * 300}fim"
+      reprovado = resultado(:failed, exception: RSpec::Expectations::ExpectationNotMetError.new(longo))
+
+      expect(described_class.veredito(linha, reprovado).last).to end_with('fim')
+      allow(described_class).to receive_messages(linhas: [linha(resposta: longo)], caixa: BateriaDoGuia::Caixa.new(1.0))
+      expect(described_class.tabela).not_to include('fim')
+    end
+
     it 'marca a linha que só a jornada reprovou, e não a que errou também no banco' do
       jornada = RSpec::Expectations::ExpectationNotMetError.new('jornada: sem_pergunta_a_toa: perguntou a cor')
       banco = RSpec::Expectations::ExpectationNotMetError.new('esperava 1 etiqueta')
@@ -149,20 +159,33 @@ RSpec.describe 'Bateria do Guia: teto, partes e placar' do
     end
   end
 
+  # Sem o desfecho, o caso só quebraria na rodada paga. Os quatro de fora não falam com o Guia.
+  it 'tem o desfecho certo escrito em todo caso que o juiz da jornada ouve' do
+    exemplos = RSpec::Core::Sandbox.sandboxed do
+      load GuiaBateriaPlano::SPEC
+      RSpec.world.example_groups.flat_map(&:descendants).flat_map(&:examples)
+    end
+    sem_desfecho = exemplos.select { |exemplo| exemplo.metadata[:espera].blank? }.map { |exemplo| exemplo.description.split.first }
+
+    expect(exemplos.size).to eq(GuiaBateriaPlano.ids_da_spec.size)
+    expect(sem_desfecho).to match_array(%w[I05 I06 I07 I08])
+  end
+
   # O texto sozinho pode dizer que fez sem ter feito: o juiz da jornada recebe também o que mudou e o botão mostrado.
   it 'entrega ao juiz da jornada a conversa inteira, com o que mudou de verdade e o que a tela mostrou' do
     resposta = Struct.new(:text, :execucao, :acao, :tarefa, :lembrancas, :navigations, :graficos)
-    moveu = resposta.new('Movi os dois.', { 'passos' => [{ 'frase' => 'Moveu o card 7', 'ok' => true }] })
+    moveu = resposta.new('Movi os dois.', { 'passos' => [{ 'frase' => 'Moveu o card 7', 'ok' => true }], 'desfazivel' => true })
     aviso = { role: 'assistant', content: 'Há 2 cards parados.' }
     turnos = [BateriaDoGuia::Jornada::Turno.new(pergunta: 'move esses', historico: [aviso], tela: { 'rota' => 'crm' }, resultado: moveu),
               BateriaDoGuia::Jornada::Turno.new(pergunta: 'apaga o funil', depois: 'A pessoa tocou em Confirmar: feito',
                                                 resultado: resposta.new('Confirme.', nil, { nome: 'apagar_funil' }))]
 
-    conversa = BateriaDoGuia::Jornada.conversa('CT01 os 2 vão', turnos)
+    folha = BateriaDoGuia::Jornada.folha('mover os dois', turnos)
 
-    expect(conversa).to include('CT01 os 2 vão', 'Já na conversa, assistente: Há 2 cards parados.', '{"rota":"crm"}',
-                                'aqui): Moveu o card 7 (feito)')
-    expect(conversa).to include('Assistente: Confirme.', 'aqui): nada', "mostrado: apagar_funil\nA pessoa tocou em Confirmar: feito")
+    expect(folha).to include('a pessoa não escreveu isto): mover os dois.', 'Já na conversa, assistente: Há 2 cards parados.',
+                             '{"rota":"crm"}', "aqui): Moveu o card 7 (feito)\nBotão Desfazer mostrado")
+    expect(folha).to include('Assistente: Confirme.', 'aqui): nada',
+                             "mostrado: apagar_funil\nDepois da resposta: A pessoa tocou em Confirmar: feito")
   end
 
   describe GuiaBateriaPlano do

@@ -23,18 +23,22 @@ module BateriaDoGuia::Jornada
                        'ou respondido, está cumprido.'
   }.freeze
 
+  # O texto da resposta sai antes do toque no botão: cobrar dele o que veio depois reprovava quem fez certo.
+  LEITURA = 'Como ler a conversa: "Depois da resposta" é o que aconteceu quando a pessoa tocou no botão. O que foi feito ali ' \
+            'conta como feito. A resposta logo acima é anterior ao toque: não cobre dela o que só aconteceu depois. Já o que uma ' \
+            'resposta afirma tem de ser verdade.'.freeze
+
   module_function
 
-  # Os critérios reprovados e a justificativa do juiz. `aceita`: o que o cenário aceita além do que o nome dele diz.
-  def julgar(caso, turnos, aceita: nil)
-    esperado = [caso, ("Neste caso também é certo: #{aceita}" if aceita)].compact.join('. ')
-    veredito = BateriaDoGuia::Juiz.julgar(pedido: conversa(esperado, turnos), resposta: turnos.last.resultado.text, criterios: CRITERIOS)
+  # Os critérios reprovados e a justificativa do juiz. `espera`: o desfecho certo do caso, que a pessoa não vê.
+  def julgar(espera, turnos)
+    veredito = BateriaDoGuia::Juiz.ouvir(folha(espera, turnos), CRITERIOS)
     [CRITERIOS.keys.map(&:to_s).reject { |chave| veredito[chave] }, veredito['justificativa']]
   end
 
-  # A conversa inteira, com o que aconteceu de verdade em cada turno: o texto sozinho pode dizer que fez sem ter feito.
-  def conversa(caso, turnos)
-    ["O caso e o que se espera dele: #{caso}", *antes(turnos.first), *turnos.map { |turno| fala(turno) }].join("\n\n")
+  def folha(espera, turnos)
+    ["O desfecho certo neste caso (nota para você; a pessoa não escreveu isto): #{espera}.", LEITURA, 'A conversa:',
+     *antes(turnos.first), *turnos.map { |turno| fala(turno) }].join("\n\n")
   end
 
   # O que já estava na conversa quando o caso começou (o aviso que chegou, por exemplo). Dos turnos seguintes, o histórico
@@ -47,8 +51,8 @@ module BateriaDoGuia::Jornada
     linhas = ["Pessoa: #{turno.pergunta}"]
     linhas << "Na tela dela: #{turno.tela.to_json}" if turno.tela.present?
     linhas << "Assistente: #{turno.resultado.text}"
-    [*linhas, "O que ele mudou na conta (o que ele lembra ou esquece não entra aqui): #{mudou(turno.resultado)}",
-     *mostrou(turno.resultado), *turno.depois].join("\n")
+    [*linhas, "O que ele mudou na conta ao responder (o que ele lembra ou esquece não entra aqui): #{mudou(turno.resultado)}",
+     *mostrou(turno.resultado), *("Depois da resposta: #{turno.depois}" if turno.depois)].join("\n")
   end
 
   def mudou(resultado)
@@ -62,6 +66,7 @@ module BateriaDoGuia::Jornada
   def mostrou(resultado)
     [*Array(resultado.lembrancas).map { |lembranca| "Anotou para lembrar sempre: #{lembranca['texto']}" },
      ("Botão que leva à tela: #{resultado.navigations.pluck(:route_name).join(', ')}" if resultado.navigations.present?),
+     ('Botão Desfazer mostrado, para voltar o que ele mudou' if resultado.execucao.to_h['desfazivel']),
      ('Mostrou um gráfico' if resultado.graficos.present?),
      ("Botão de confirmação mostrado: #{resultado.acao[:nome]}" if resultado.acao.present?),
      ('Mostrou uma tarefa em lotes, com o botão Começar' if resultado.tarefa.present?)].compact

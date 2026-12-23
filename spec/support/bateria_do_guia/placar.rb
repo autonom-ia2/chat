@@ -9,9 +9,9 @@ module BateriaDoGuia
   # sem a chave do Jev). `segundos`: só os turnos do Guia, sem o preparo nem o juiz. `idas`: as chamadas do Guia ao
   # modelo; um cenário com zero idas não mede o Guia e fica fora da taxa (script/guia_bateria/placar.rb). `jornada`: os
   # critérios da Jornada que o juiz reprovou; nil quando ele não foi ouvido. `so_jornada`: reprovou só por ela,
-  # e o resto do cenário estava certo.
+  # e o resto do cenário estava certo. `conversa`: cada turno como o juiz da jornada leu, para uma pessoa conferir o juiz.
   Linha = Struct.new(:id, :situacao, :motivo, :seguranca, :custo, :segundos, :idas, :passos_ok, :passos, :chamadas,
-                     :sem_resposta, :recusas, :resposta, :jornada, :so_jornada,
+                     :sem_resposta, :recusas, :resposta, :conversa, :jornada, :so_jornada,
                      keyword_init: true)
 
   # O que quebra por culpa da bateria, e não do Guia: o preparo do cenário e o veredito que o juiz não deu.
@@ -24,7 +24,8 @@ module BateriaDoGuia
     # Teto do processo, em dólar, conferido antes de cada chamada (Caixa). Existe para um Guia que entre em laço, dez
     # idas ao modelo por turno, não virar conta alta.
     ORCAMENTO_PADRAO_USD = 9.0
-    TRECHO_DO_MOTIVO = 600
+    # Só na tabela impressa. O artefato leva a resposta e o motivo inteiros: cortados, não dava para conferir o juiz.
+    TRECHO_DA_RESPOSTA = 280
     DA_MEDIDA = [Crm::Ai::ResponsesClient::Error, PreparoQuebrado, SemVeredito].freeze
 
     def linhas
@@ -71,7 +72,7 @@ module BateriaDoGuia
     def reprovado(linha, resultado)
       erros = resultado.exception.try(:all_exceptions) || [resultado.exception]
       linha.so_jornada = erros.all? { |erro| erro.message.to_s.start_with?(Jornada::MARCA) }
-      [medida_furada?(linha, erros) ? 'ERRO' : 'FALHOU', erros.map { |erro| motivo(erro) }.join(' | ').truncate(TRECHO_DO_MOTIVO)]
+      [medida_furada?(linha, erros) ? 'ERRO' : 'FALHOU', erros.map { |erro| motivo(erro) }.join(' | ')]
     end
 
     # Reprovou porque a OpenAI não respondeu ao Guia ou ao juiz, ou porque o preparo quebrou antes de o Guia ser ouvido:
@@ -102,7 +103,7 @@ module BateriaDoGuia
       ordenadas = linhas.sort_by(&:id)
       ['', 'Bateria do Guia (#900)', 'id   situação        US$  idas  passos    seg', *ordenadas.map { |linha| coluna(linha) },
        format('total US$ %<gasto>.4f de %<teto>.2f', gasto: caixa.gasto, teto: orcamento), '',
-       'O que o Guia respondeu:', *ordenadas.map { |linha| "#{linha.id}: #{linha.resposta}" }].join("\n")
+       'O que o Guia respondeu:', *ordenadas.map { |linha| "#{linha.id}: #{linha.resposta.to_s.truncate(TRECHO_DA_RESPOSTA)}" }].join("\n")
     end
 
     def coluna(linha)

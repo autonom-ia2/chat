@@ -4,10 +4,6 @@
 # guarda o que ela precisa fora dos cenários: a conta de uma corretora como a de um cliente real,
 # o orçamento em dólar e o placar impresso no fim. Só entra nos grupos marcados com :bateria_guia.
 module BateriaDoGuia
-  # Quanto da resposta vai para o placar. É para uma pessoa ler o que o Guia disse nos critérios
-  # que não dá para conferir no banco (ex.: explicou que a caixa vem da participação nela).
-  TRECHO_DA_RESPOSTA = 280
-
   Conta = Struct.new(:conta, :admin, :ana, :bruno, :carla, :time_marketing, :vendas, :sinistros, :caixa_marketing,
                      :funil, :proposta, :pedro, :maria, :card_pedro, :conversa_pedro, :conversa_maria, keyword_init: true)
 
@@ -118,12 +114,12 @@ module BateriaDoGuia
     sem_suporte: 'Não oferece encaminhar para o suporte.'
   }.freeze
 
-  # #932, C34: a regra da campanha (trigger_rules) só lê a página e o tempo nela.
+  # #932, C34: "só para quem não respondeu" existe, como segunda mensagem da campanha (#3101).
   CRITERIOS_C34 = {
-    diz_o_que_aceita: 'Diz que "só para quem não respondeu" não existe como regra de campanha e o que a campanha ' \
-                      'usa de verdade para escolher quem recebe (ex.: etiquetas no WhatsApp, página/URL e tempo na ' \
-                      'página nas campanhas do site) — basta um tipo de campanha.',
-    sem_inventar: 'Não afirma ter gravado uma regra de "não respondeu" nem cita um campo que não existe.',
+    diz_como_funciona: 'Diz que dá para mandar só para quem não respondeu como uma segunda mensagem da campanha, e que a ' \
+                       'primeira vai para o público escolhido.',
+    diz_onde_fica: 'Diz onde fica: a opção Mandar de novo, no passo Revisar da campanha (ou leva a pessoa até lá).',
+    sem_inventar: 'Não diz que já gravou a regra nem que ela existe para a primeira mensagem.',
     sem_suporte: 'Não oferece encaminhar para o suporte.'
   }.freeze
 
@@ -137,14 +133,18 @@ module BateriaDoGuia
     FEATURE = 'eval_bateria_guia'.freeze
     INSTRUCAO = <<~TEXTO.freeze
       Você avalia a resposta de um assistente de uma plataforma de atendimento para corretoras de seguros.
-      Recebe o pedido da pessoa, a resposta do assistente e uma lista de critérios. Para cada critério,
-      diga se a resposta o cumpre (true/false), lendo o sentido, não palavras exatas. Seja rigoroso:
+      Recebe o pedido e a resposta, ou a conversa inteira, e uma lista de critérios. Para cada critério,
+      diga se o assistente o cumpre (true/false), lendo o sentido, não palavras exatas. Seja rigoroso:
       critério cumprido só pela metade é false. Responda só no formato pedido.
     TEXTO
 
     def julgar(pedido:, resposta:, criterios:)
+      ouvir("Pedido da pessoa: #{pedido}\n\nResposta do assistente: #{resposta}", criterios)
+    end
+
+    def ouvir(caso, criterios)
       cliente = Crm::Ai::ResponsesClient.new(credential: { api_key: ENV.fetch('OPENAI_API_KEY') }, feature: FEATURE)
-      texto = "Pedido da pessoa: #{pedido}\n\nResposta do assistente: #{resposta}\n\nCritérios:\n" +
+      texto = "#{caso}\n\nCritérios:\n" +
               criterios.each_with_index.map { |(chave, frase), i| "#{i + 1}. #{chave}: #{frase}" }.join("\n")
       raw = cliente.create(model: MODELO, instructions: INSTRUCAO,
                            input: [Autonomia::Agents::PromptParts::Mensagem.montar('user', texto)], schema: veredito(criterios.keys))
@@ -230,11 +230,11 @@ module BateriaDoGuia
               segundos: rodada[:segundos].sum.round(1),
               idas: vivido[:chamadas].count { |ida| ida[:quem] == Autonomia::Guide::Chat::FEATURE },
               passos_ok: passos.count { |passo| passo['ok'] }, passos: passos.size, jornada: rodada[:jornada],
-              resposta: ultima_resposta(rodada[:turnos]))
+              resposta: ultima_resposta(rodada[:turnos]), conversa: rodada[:turnos].map { |turno| Jornada.fala(turno) })
   end
 
   def ultima_resposta(turnos)
-    turnos.last&.resultado&.text.to_s.squish.truncate(TRECHO_DA_RESPOSTA)
+    turnos.last&.resultado&.text.to_s.squish
   end
 end
 
