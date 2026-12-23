@@ -404,6 +404,8 @@ const fetchSidebarSortPreferences = ([currentAccountId, userId]) => {
 // fundo `inert` (useFundoInerte.js). Só no menu novo, que tem Fechar e Esc; o antigo não tem por onde sair. Fechada,
 // fora da tela, a gaveta é que fica `inert` (no template): o leitor de tela e o Tab não passam pelo menu escondido.
 const gavetaRef = ref(null);
+// #4067: onde o ForkSidebarNav põe o botão Recolher.
+const topoDoMenu = ref(null);
 const gavetaModal = computed(
   () => forkMenuOn.value && isMobile.value && props.isMobileSidebarOpen
 );
@@ -1613,7 +1615,7 @@ const menuItems = computed(() => {
         ],
       },
     ]"
-    class="bg-n-background flex flex-col text-sm pb-px fixed top-0 ltr:left-0 rtl:right-0 h-full z-40 w-[200px] md:w-auto md:relative md:flex-shrink-0 md:ltr:translate-x-0 md:rtl:translate-x-0 ltr:border-r rtl:border-l border-n-weak"
+    class="group/menu bg-n-background flex flex-col text-sm pb-px fixed top-0 ltr:left-0 rtl:right-0 h-full z-40 w-[200px] md:w-auto md:relative md:flex-shrink-0 md:ltr:translate-x-0 md:rtl:translate-x-0 ltr:border-r rtl:border-l border-n-weak"
     :class="[
       {
         'sidebar-branded': hasBrandedSidebar,
@@ -1648,7 +1650,7 @@ const menuItems = computed(() => {
           class="flex-grow min-w-0"
           @show-create-account-modal="abrirCriarConta"
         />
-        <div id="fork-menu-topo" class="contents" />
+        <div ref="topoDoMenu" class="contents" />
       </div>
       <div
         v-else
@@ -1746,6 +1748,7 @@ const menuItems = computed(() => {
     <ForkSidebarNav
       v-if="forkMenuOn"
       :itens="menuItems"
+      :alvo-do-recolher="topoDoMenu"
       :gaveta-aberta="isMobile && isMobileSidebarOpen"
       @fechar="closeMobileSidebar"
     />
@@ -1769,7 +1772,9 @@ const menuItems = computed(() => {
     <section
       class="flex relative flex-col flex-shrink-0 gap-1 justify-between items-center"
     >
+      <!-- Só no menu de sempre: o novo tem o próprio esmaecido (#4067). -->
       <div
+        v-if="!forkMenuOn"
         class="sidebar-footer-fade pointer-events-none absolute inset-x-0 -top-[1.938rem] h-8 bg-n-background"
       />
       <SidebarChangelogCard
@@ -1786,13 +1791,21 @@ const menuItems = computed(() => {
           isEffectivelyCollapsed
         "
       />
-      <GuideSidebarEntry :is-collapsed="isEffectivelyCollapsed" />
+      <GuideSidebarEntry
+        :is-collapsed="isEffectivelyCollapsed"
+        :menu-novo="forkMenuOn"
+      />
       <div
-        class="px-1 py-1.5 flex-shrink-0 flex w-full z-50 gap-2 items-center border-t border-n-weak shadow-[0px_-2px_4px_0px_rgba(27,28,29,0.02)]"
-        :class="isEffectivelyCollapsed ? 'justify-center' : 'justify-between'"
+        class="flex-shrink-0 flex w-full z-50 gap-2 items-center border-t border-n-weak shadow-[0px_-2px_4px_0px_rgba(27,28,29,0.02)]"
+        :class="[
+          isEffectivelyCollapsed ? 'justify-center' : 'justify-between',
+          forkMenuOn ? 'py-1' : 'py-1.5',
+          forkMenuOn && !isEffectivelyCollapsed ? 'px-2' : 'px-1',
+        ]"
       >
         <SidebarProfileMenu
           :is-collapsed="isEffectivelyCollapsed"
+          :menu-novo="forkMenuOn"
           @open-key-shortcut-modal="abrirAtalhos"
           @abriu-fora="closeMobileSidebar"
         />

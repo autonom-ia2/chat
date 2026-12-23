@@ -23,6 +23,8 @@ import { openCommandBar } from 'dashboard/modules/command-bar/openCommandBar';
 
 defineProps({
   isCollapsed: { type: Boolean, default: false },
+  // Menu novo (#4067): 44 px de altura e o nome no mesmo começo de texto dos itens acima.
+  menuNovo: { type: Boolean, default: false },
 });
 
 // `abriuFora`: o item abre algo fora do menu (suporte, aparência); no celular a gaveta fecha antes (#3856).
@@ -205,10 +207,11 @@ const sidebarDropdownStyle = computed(() =>
     <template #trigger="{ toggle, isOpen }">
       <button
         data-menu-da-foto
-        class="flex gap-2 items-center p-1 text-left rounded-lg cursor-pointer hover:bg-n-alpha-1"
+        class="flex items-center p-1 text-left rounded-lg cursor-pointer hover:bg-n-alpha-1"
         :class="[
           { 'bg-n-alpha-1': isOpen },
           isCollapsed ? 'justify-center' : 'w-full',
+          menuNovo ? 'gap-3 min-h-11 min-w-11' : 'gap-2',
         ]"
         :title="isCollapsed ? currentUser.available_name : undefined"
         @click="toggle"

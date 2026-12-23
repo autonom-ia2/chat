@@ -87,6 +87,7 @@ const emitNewAccount = () => {
           :data-account-id="accountId"
           aria-haspopup="listbox"
           aria-controls="account-options"
+          :title="currentAccount.name"
           class="flex w-full min-w-0 items-center gap-1 rounded-lg px-2"
           :class="[
             emLinha
