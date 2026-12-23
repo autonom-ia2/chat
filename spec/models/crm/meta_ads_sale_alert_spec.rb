@@ -30,6 +30,14 @@ RSpec.describe Crm::MetaAdsSaleAlert do
     expect { avisos.save!(validate: false) }.to raise_error(ActiveRecord::RecordNotUnique)
   end
 
+  it 'não guarda aviso de quem não é da conta, nem de quem saiu com a tela aberta', :aggregate_failures do
+    abertos = avisos(phone: '+5511987654321')
+    account.account_users.find_by!(user: user).destroy!
+
+    expect(abertos).not_to be_valid
+    expect(described_class.new(account: account, user: create(:user))).not_to be_valid
+  end
+
   it 'guarda o WhatsApp só em E.164', :aggregate_failures do
     expect(avisos(phone: '+5511987654321')).to be_valid
     expect(avisos(phone: '11987654321')).not_to be_valid

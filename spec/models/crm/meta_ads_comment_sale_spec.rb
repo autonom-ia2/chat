@@ -22,8 +22,29 @@ RSpec.describe Crm::MetaAdsCommentSale do
     expect(build(:crm_meta_ads_comment_sale, account: account, conversation: create(:conversation))).not_to be_valid
   end
 
-  it 'guarda o WhatsApp só em E.164, e o vazio como nulo', :aggregate_failures do
-    expect(build(:crm_meta_ads_comment_sale, account: account, phone: ' +5511987654321 ')).to be_valid
+  it 'só aponta para mensagem da própria conversa', :aggregate_failures do
+    dela = create(:message, account: account, inbox: sale.conversation.inbox, conversation: sale.conversation)
+    da_mesma_conta = create(:message, account: account, conversation: create(:conversation, account: account))
+    de_outra_conta = create(:message)
+
+    %i[wants_message price_message].each do |qual|
+      expect(sale.tap { |venda| venda.assign_attributes(qual => dela) }).to be_valid
+      [da_mesma_conta, de_outra_conta].each { |alheia| expect(sale.tap { |venda| venda.assign_attributes(qual => alheia) }).not_to be_valid }
+      sale.reload
+    end
+  end
+
+  it 'a mensagem apagada sozinha não trava a venda' do
+    sale.update_columns(wants_message_id: 0) # rubocop:disable Rails/SkipsModelValidations
+
+    expect(sale.reload).to be_valid
+  end
+
+  it 'guarda o WhatsApp em E.164, sem o que vier em volta, e o vazio como nulo', :aggregate_failures do
+    ['+55 11 98765-4322', ' +5511987654322 à tarde'].each do |numero|
+      sale.update!(phone: numero)
+      expect(sale.reload.phone).to eq('+5511987654322')
+    end
     ['11987654321', '+551198', 'me chama lá'].each do |numero|
       expect(build(:crm_meta_ads_comment_sale, account: account, phone: numero)).not_to be_valid
     end

@@ -26,11 +26,20 @@ class Crm::MetaAdsCommentSale < ApplicationRecord
   validates :conversation_id, uniqueness: { scope: :care_id }
   validates :best_time, length: { maximum: BEST_TIME_LIMIT }
   validate :tudo_da_mesma_conta
+  validate :mensagens_desta_conversa
 
   private
 
   def tudo_da_mesma_conta
     errors.add(:care, :invalid) if care && care.account_id != account_id
     errors.add(:conversation, :invalid) if conversation && conversation.account_id != account_id
+  end
+
+  # A fala é lida da mensagem: a de outra conversa mostraria o que outra pessoa escreveu.
+  def mensagens_desta_conversa
+    %i[wants_message price_message].each do |qual|
+      mensagem = public_send(qual)
+      errors.add(qual, :invalid) if mensagem && mensagem.conversation_id != conversation_id
+    end
   end
 end
