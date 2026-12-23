@@ -5,6 +5,9 @@ module Crm::MetaAds::ComentariosIa::Pedacos
   PONTUACAO = '.,;:!?()[]"\'“”*'.freeze
   # Dentro de um número, não o terminam: "1.497,00".
   DO_NUMERO = %w[. ,].freeze
+  # Dentro de um endereço de site. A segunda lista, só com letra ou número depois: "site.example?a=1", mas não "site.example?".
+  DO_ENDERECO = %w[/ - _ @ % & = + # ~].freeze
+  DO_ENDERECO_NO_MEIO = %w[. , : ; ? !].freeze
 
   module_function
 
@@ -36,6 +39,26 @@ module Crm::MetaAds::ComentariosIa::Pedacos
     !continua?(*antes) && !continua?(*depois)
   end
 
+  # O mesmo para um endereço: "site.example" não está inteiro em "site.example/curso", e está em "👉site.example!".
+  def endereco_inteiro?(texto, endereco)
+    inicio = -1
+    while (inicio = texto.index(endereco, inicio + 1))
+      return true if endereco_inteiro_em?(texto, inicio, endereco.length)
+    end
+    false
+  end
+
+  def endereco_inteiro_em?(texto, inicio, tamanho)
+    antes = inicio.positive? ? texto[inicio - 1] : nil
+    depois = texto[inicio + tamanho, 2].to_s.chars
+    !do_endereco?(antes) && antes != '.' && !do_endereco?(depois.first) &&
+      !(DO_ENDERECO_NO_MEIO.include?(depois.first) && do_endereco?(depois.second))
+  end
+
+  def do_endereco?(caractere)
+    digito?(caractere) || letra?(caractere) || DO_ENDERECO.include?(caractere)
+  end
+
   # vizinho: o caractere colado ao trecho. seguinte: o que vem depois dele, afastando-se do trecho.
   def continua?(vizinho = nil, seguinte = nil)
     return false if vizinho.nil?
@@ -45,6 +68,10 @@ module Crm::MetaAds::ComentariosIa::Pedacos
 
   def digito?(caractere)
     caractere.present? && caractere.between?('0', '9')
+  end
+
+  def so_digitos?(texto)
+    texto.present? && texto.each_char.all? { |caractere| digito?(caractere) }
   end
 
   def letra?(caractere)

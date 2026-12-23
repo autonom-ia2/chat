@@ -82,6 +82,18 @@ RSpec.describe Crm::MetaAds::ComentariosIa::Venda::Comecar do
     expect(agentes.count).to eq(1)
   end
 
+  it 'o toque que leu o cuidado antes do outro grava o texto dele inteiro, e a data do primeiro fica', :aggregate_failures do
+    care.update!(sells_text: texto)
+    atrasado = painel
+    atrasado.cuidado
+    comecar(sells_text: 'Curso novo')
+    desde = care.reload.selling_since
+
+    travel_to(1.minute.from_now) { comecar(no_painel: atrasado) }
+
+    expect(care.reload).to have_attributes(sells_text: texto, sells_excerpts: [{ 'kind' => 'price', 'text' => 'R$ 497' }], selling_since: desde)
+  end
+
   it 'a porta ocupada no meio: tenta uma vez mais, sem deixar a primeira para trás', :aggregate_failures do
     ocupada = Autonomia::Agents::Operate::InboxConnector::Result.new(status: :error, error: :inbox_already_connected)
     conector = instance_double(Autonomia::Agents::Operate::InboxConnector, perform: ocupada)
@@ -178,5 +190,15 @@ RSpec.describe Crm::MetaAds::ComentariosIa::Venda::Comecar do
 
     do_anuncio.salvar!(message: 'Oi!', para_quem: 'quem pedir', phrases: anuncio.phrases, status: 'on', user: user)
     expect(anuncio.reload.inbox_id).to eq(inbox.id)
+  end
+
+  it 'apagar a caixa para a venda do anúncio, mas não apaga o cuidado dele', :aggregate_failures do
+    anuncio = create(:crm_meta_ads_comment_care, account: account, target_kind: 'ad', target_id: '6100', inbox: inbox, network: 'both',
+                                                 sells_text: texto, selling_since: 1.day.ago)
+
+    inbox.destroy!
+
+    expect(anuncio.reload).to have_attributes(inbox_id: nil, selling_since: nil, status: 'on')
+    expect(Crm::MetaAdsCommentCare.exists?(care.id)).to be(false)
   end
 end

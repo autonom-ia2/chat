@@ -3,7 +3,8 @@
 # - Uma linha por conversa em cada cuidado, também com dois turnos ao mesmo tempo. Refazer o turno não muda nada.
 # - `avisos` diz o que a dona precisa saber agora ('wants', 'price'): só quando nasce um interesse. Quem segue dizendo que quer é o
 #   mesmo interesse, e não vira outro aviso. Volta a ser novo depois de um "não", ou VOLTA depois do último.
-# - A última fala manda: o "não" tira a pessoa da espera, e o "quero" de depois a põe de volta.
+# - A última fala manda: o "não" tira a pessoa da espera, e o "quero" de depois a põe de volta. Vale a ordem das mensagens, não a dos
+#   turnos: `declined_at` é a hora da mensagem do "não".
 # - Reclamação e pedido de uma pessoa são a passagem de sempre, nunca compra.
 # - O WhatsApp só entra se a própria pessoa o escreveu (ou ditou) na conversa.
 #
@@ -14,6 +15,8 @@ class Crm::MetaAds::ComentariosIa::Venda::Registrar
   # Quantas mensagens da pessoa são lidas para achar o número que ela deu.
   ONDE_ESTA_O_NUMERO = 20
   BRASIL = '55'.freeze
+  # "não" é da mensagem; "quero" e a pergunta de preço guardam a delas.
+  MENSAGENS_DO_INTERESSE = %i[wants_message_id price_message_id].freeze
 
   # numero_recusado: o modelo leu um número que não vale ou que a pessoa não escreveu; a atendente confere com ela.
   Resultado = Struct.new(:sale, :avisos, :numero_recusado, keyword_init: true)
@@ -77,14 +80,18 @@ class Crm::MetaAds::ComentariosIa::Venda::Registrar
   end
 
   def desistiu!(sale)
-    sale.declined_at ||= Time.current
+    return if MENSAGENS_DO_INTERESSE.any? { |qual| sale[qual].to_i > @message.id } || sale.declined_at&.>=(hora)
+
+    sale.declined_at = hora
     sale.assign_attributes(wants_at: nil, wants_message_id: nil, price_asked_at: nil, price_message_id: nil)
   end
 
   # true quando este interesse é novo. O que volta depois de VOLTA espera a dona de novo, e o aviso antigo não vale por ele.
   def interesse!(sale, quando, qual)
-    sale.declined_at = nil
-    return false if sale[qual] == @message.id || sale[quando]&.after?(VOLTA.ago)
+    return false if passou?(sale, qual)
+
+    sale.declined_at = nil if sale.declined_at&.before?(hora)
+    return false if sale[quando]&.after?(VOLTA.ago)
 
     sale.assign_attributes(alerted_at: nil, contacted_at: nil)
     sale[quando] = Time.current
@@ -92,12 +99,22 @@ class Crm::MetaAds::ComentariosIa::Venda::Registrar
     true
   end
 
+  # Um turno refeito: a pessoa já disse outra coisa depois desta mensagem, ou esta já foi guardada.
+  def passou?(sale, qual)
+    sale.declined_at&.after?(hora) || sale[qual].to_i >= @message.id
+  end
+
+  # Na precisão do banco.
+  def hora
+    @message.created_at.floor(6)
+  end
+
   def numero_da_pessoa(bruto)
     digitos = bruto.to_s.delete('^0-9')
     return if digitos.empty?
 
     numero = em_e164(bruto.to_s.strip, digitos)
-    numero if numero && escrito_por_ela?(digitos)
+    numero if numero && escrito_por_ela?(numero)
   end
 
   # Sem o código do país, é do Brasil. Um número de fora vale com o +.
@@ -112,11 +129,35 @@ class Crm::MetaAds::ComentariosIa::Venda::Registrar
     lido.e164_number if lido.valid?
   end
 
-  # Dígito a dígito, contra tudo o que ela mandou: o DDD pode ter vindo numa mensagem e o resto em outra. O modelo pode ter posto o
-  # código do Brasil que ela não escreveu.
-  def escrito_por_ela?(digitos)
-    escrito = @conversation.messages.incoming.reorder(id: :desc).limit(ONDE_ESTA_O_NUMERO)
-                           .to_a.reverse.map { |mensagem| mensagem.content_for_llm.to_s.delete('^0-9') }.join
-    [digitos, digitos.delete_prefix(BRASIL)].any? { |numero| escrito.include?(numero) }
+  # Dígito a dígito, contra os números inteiros que ela mandou, na ordem: o telefone pode vir partido ("11 98765 4321"), até em duas
+  # mensagens, mas nunca do meio de outro número. O DDD tem de ser dela; o código do Brasil, não.
+  def escrito_por_ela?(numero)
+    formas = formas_de(numero)
+    dela = numeros_dela
+    dela.each_index.any? { |inicio| comeca_em?(dela, inicio, formas) }
+  end
+
+  def comeca_em?(dela, inicio, formas)
+    junto = +''
+    dela[inicio..].each do |digitos|
+      junto << digitos
+      return true if formas.include?(junto)
+      return false if junto.length > formas.map(&:length).max
+    end
+    false
+  end
+
+  def formas_de(numero)
+    digitos = numero.delete('+')
+    formas = [digitos, "00#{digitos}"]
+    return formas unless digitos.start_with?(BRASIL)
+
+    formas + [digitos.delete_prefix(BRASIL), "0#{digitos.delete_prefix(BRASIL)}"]
+  end
+
+  def numeros_dela
+    @conversation.messages.incoming.reorder(id: :desc).limit(ONDE_ESTA_O_NUMERO).to_a.reverse
+                 .flat_map { |mensagem| mensagem.content_for_llm.to_s.split }
+                 .map { |pedaco| pedaco.delete('^0-9') }.reject(&:empty?)
   end
 end

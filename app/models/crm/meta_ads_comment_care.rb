@@ -43,7 +43,8 @@ class Crm::MetaAdsCommentCare < ApplicationRecord
   FRASE_DO_DONO_LIMIT = 300
   # O que a dona vende, e os dois tipos de trecho que saem dele sem mudar uma letra.
   SELLS_TEXT_LIMIT = 2_000
-  EXCERPT_KINDS = %w[price link].freeze
+  # broken_link: o endereço que não abre. Fica anotado para não ir a ninguém.
+  EXCERPT_KINDS = %w[price link broken_link].freeze
 
   include Crm::EntregaDoPrivado
 

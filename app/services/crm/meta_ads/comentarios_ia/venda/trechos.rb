@@ -1,17 +1,21 @@
 # Vender na conversa (#4010): preço e link saem iguais ao texto da dona, conferidos por comparação, sem IA.
 #
 # - O modelo não copia o preço: recebe o texto dela com uma marca no lugar de cada trecho (`[12.preco.1]`) e escreve a marca. Aqui
-#   a marca vira o trecho original.
-# - Todo número e todo endereço da fala tem de existir no texto do produto de que ela fala ou numa das fontes (instrução, base usada,
-#   conversa). O que é de outro produto não entra, mesmo que já tenha aparecido na conversa.
-# - O link que não abre está no texto dela, mas não nos trechos: não vai ao modelo nem ao cliente.
+#   a marca vira o trecho original. O link que não abre sai do texto antes de ir ao modelo.
+# - Todo número e todo endereço da fala tem de existir no texto do produto de que ela fala ou numa das fontes (instrução, base usada, o
+#   que a empresa já disse na conversa). O que é de outro produto não entra, mesmo que já tenha aparecido na conversa.
+# - Valor (dinheiro, porcentagem, parcela) só vale contra outro valor igual: "3 aulas" não autoriza "R$ 3". E o valor que a pessoa
+#   propôs ("faz por R$ 50?") não é fonte.
 # - Não bateu: `texto` nil e o motivo, e quem chama pede outra versão ao modelo. Nada fora do lugar vai ao cliente.
 #
-# O que isto não pega: preço por extenso ("noventa e sete reais") e um produto chamado pelo nome do outro. A regra do turno cuida, e
-# a prova mede.
+# O que isto não pega: preço por extenso ("noventa e sete reais"), valor sem moeda e um produto chamado pelo nome do outro. A regra do
+# turno cuida, e a prova mede.
 class Crm::MetaAds::ComentariosIa::Venda::Trechos
   PEDACOS = Crm::MetaAds::ComentariosIa::Pedacos
+  DITOS = Crm::MetaAds::ComentariosIa::Venda::Ditos
   NA_MARCA = { 'price' => 'preco', 'link' => 'link' }.freeze
+  PRECO = 'price'.freeze
+  QUEBRADO = 'broken_link'.freeze
   MARCA_ERRADA = 'marca'.freeze
   OUTRO_PRODUTO = 'outro_produto'.freeze
   SEM_FONTE = 'sem_fonte'.freeze
@@ -26,25 +30,23 @@ class Crm::MetaAds::ComentariosIa::Venda::Trechos
   # O texto da dona para o modelo, com as marcas no lugar do preço e do link.
   def marcado(care)
     texto = care.sells_text.to_s
-    marcas = marcas_de(care).sort_by { |_marca, trecho| -trecho.length }
+    trocas = trocas_de(care)
     saida = +''
     inicio = 0
     while inicio < texto.length
-      lido, no_lugar = na_posicao(texto, inicio, marcas)
-      saida << no_lugar
-      inicio += lido.length
+      trecho, no_lugar = trocas.find { |kind, candidato, _| esta_aqui?(texto, inicio, kind, candidato) }&.drop(1)
+      saida << (no_lugar || texto[inicio])
+      inicio += trecho ? trecho.length : 1
     end
     saida
   end
 
-  # partes: [{ produto: id do cuidado ou nil, texto: }], na ordem em que a pessoa vai ler. fontes: os textos de onde a atendente pode
-  # tirar um número ou um endereço, além do produto.
-  def publicar(partes, fontes: [])
-    da_conversa = Array(fontes).flat_map { |fonte| conferiveis(fonte) }.to_set
+  # partes: [{ produto: id do cuidado ou nil, texto: }], na ordem em que a pessoa vai ler. fontes: os textos da empresa de onde a
+  # atendente pode tirar um número ou um endereço, além do produto. da_pessoa: o que a pessoa escreveu, que não autoriza valor.
+  def publicar(partes, fontes: [], da_pessoa: [])
+    permitidos = permitidos(fontes, da_pessoa)
     textos = partes.map do |parte|
-      care = @cares.find { |um| um.id == parte[:produto] }
-      texto = sem_marcas(parte[:texto].to_s, care)
-      motivo = texto.nil? ? MARCA_ERRADA : problema(texto, care, da_conversa)
+      texto, motivo = conferir(parte, permitidos)
       return Resultado.new(motivo: motivo) if motivo
 
       texto.strip
@@ -54,38 +56,37 @@ class Crm::MetaAds::ComentariosIa::Venda::Trechos
 
   private
 
+  def permitidos(fontes, da_pessoa)
+    Array(fontes).flat_map { |fonte| fonte_de(fonte) } + Array(da_pessoa).flat_map { |fala| DITOS.de(fala) }.reject(&:valor?)
+  end
+
+  # [texto, nil] ou [nil, motivo].
+  def conferir(parte, permitidos)
+    care = @cares.find { |um| um.id == parte[:produto] }
+    texto = sem_marcas(parte[:texto].to_s, care)
+    motivo = texto.nil? ? MARCA_ERRADA : problema(texto, care, permitidos)
+    motivo ? [nil, motivo] : [texto, nil]
+  end
+
   # { '12.preco.1' => 'R$ 97' }
   def marcas_de(care)
-    care.sells_excerpts.group_by { |trecho| trecho['kind'] }.each_with_object({}) do |(kind, trechos), marcas|
-      trechos.each.with_index(1) { |trecho, vez| marcas["#{care.id}.#{NA_MARCA.fetch(kind)}.#{vez}"] = trecho['text'] }
+    care.sells_excerpts.group_by { |trecho| trecho['kind'] }.slice(*NA_MARCA.keys).each_with_object({}) do |(kind, trechos), marcas|
+      trechos.each.with_index(1) { |trecho, vez| marcas["#{care.id}.#{NA_MARCA[kind]}.#{vez}"] = trecho['text'] }
     end
   end
 
-  def esta_aqui?(texto, inicio, trecho)
-    texto[inicio, trecho.length] == trecho && PEDACOS.inteiro_em?(texto, inicio, trecho.length)
+  # [tipo, trecho, o que vai no lugar], do maior para o menor.
+  def trocas_de(care)
+    marcas = marcas_de(care).invert
+    care.sells_excerpts.map { |trecho| [trecho['kind'], trecho['text'], trecho['kind'] == QUEBRADO ? '' : "[#{marcas[trecho['text']]}]"] }
+        .sort_by { |_kind, trecho, _| -trecho.length }
   end
 
-  # [o que está aqui, o que vai ao modelo no lugar].
-  def na_posicao(texto, inicio, marcas)
-    site = site_fora_dos_trechos(texto, inicio, marcas)
-    return [site, ''] if site
+  def esta_aqui?(texto, inicio, kind, trecho)
+    return false unless texto[inicio, trecho.length] == trecho
+    return PEDACOS.inteiro_em?(texto, inicio, trecho.length) if kind == PRECO
 
-    marca, trecho = marcas.find { |_marca, candidato| esta_aqui?(texto, inicio, candidato) }
-    marca ? [trecho, "[#{marca}]"] : [texto[inicio], texto[inicio]]
-  end
-
-  # O endereço de site que começa aqui e não é um trecho: não abriu, ou a IA não o leu.
-  def site_fora_dos_trechos(texto, inicio, marcas)
-    return unless comeca_palavra?(texto, inicio)
-
-    palavra = texto[inicio..].split.first
-    return if palavra.include?('@') || marcas.any? { |_marca, trecho| trecho == PEDACOS.limpo(palavra) }
-
-    palavra if site?(palavra)
-  end
-
-  def comeca_palavra?(texto, inicio)
-    texto[inicio].present? && (inicio.zero? || texto[inicio - 1].blank?)
+    PEDACOS.endereco_inteiro_em?(texto, inicio, trecho.length)
   end
 
   # As marcas do produto viram o trecho dela. nil quando sobra marca (de outro produto, inventada ou quebrada) ou colchete, que só
@@ -97,52 +98,37 @@ class Crm::MetaAds::ComentariosIa::Venda::Trechos
 
   def marca?(pedaco)
     partes = pedaco.split('.')
-    partes.size == 3 && NA_MARCA.value?(partes.second) && [partes.first, partes.last].all? { |parte| so_digitos?(parte) }
+    partes.size == 3 && NA_MARCA.value?(partes.second) && [partes.first, partes.last].all? { |parte| PEDACOS.so_digitos?(parte) }
   end
 
-  def problema(texto, care, da_conversa)
-    do_produto = care ? conferiveis(marcado(care)) + dos_trechos(care) : []
-    ditos = conferiveis(texto) - do_produto
-    return OUTRO_PRODUTO if ditos.intersect?((@cares - [care]).flat_map { |outro| dos_trechos(outro) })
+  def problema(texto, care, permitidos)
+    do_produto = care ? fonte_de(marcado(care)) + dos_trechos(care) : []
+    restam = DITOS.de(texto) - do_produto
+    return OUTRO_PRODUTO if restam.intersect?((@cares - [care]).flat_map { |outro| so_dele(outro) })
 
-    SEM_FONTE unless ditos.all? { |dito| da_conversa.include?(dito) }
+    SEM_FONTE if (restam - permitidos).any?
   end
 
+  # O que só pode sair na parte dele: os trechos e, se a IA não os leu, os valores do texto.
+  def so_dele(care)
+    dos_trechos(care) + com_numero(DITOS.de(care.sells_text).select(&:valor?))
+  end
+
+  # A dona pode ter escrito o preço sem a moeda: "Mentoria 497" autoriza "R$ 497".
   def dos_trechos(care)
-    care.sells_excerpts.flat_map { |trecho| conferiveis(trecho['text']) }
-  end
-
-  # O que se confere: o número sem o que vem colado ("R$97" e "97%" são 97) e o endereço inteiro.
-  def conferiveis(texto)
-    PEDACOS.de(texto).filter_map do |pedaco|
-      endereco?(pedaco) ? pedaco : numero(pedaco)
+    care.sells_excerpts.reject { |trecho| trecho['kind'] == QUEBRADO }.flat_map do |trecho|
+      lidos = DITOS.de(trecho['text'])
+      sem_moeda = trecho['kind'] == PRECO && lidos.none?(&:valor?)
+      com_numero(sem_moeda ? lidos.map { |dito| dito.com(:dinheiro) } : lidos)
     end
   end
 
-  def numero(pedaco)
-    letras = pedaco.chars
-    primeiro = letras.index { |letra| PEDACOS.digito?(letra) }
-    primeiro && letras[primeiro..(letras.rindex { |letra| PEDACOS.digito?(letra) })].join
+  def fonte_de(texto)
+    com_numero(DITOS.de(texto))
   end
 
-  # Site, e-mail ou perfil: "casalume.example/mentoria", "https://…", "oi@casalume.example", "@casalume".
-  def endereco?(pedaco)
-    pedaco.include?('@') || site?(pedaco)
-  end
-
-  def site?(pedaco)
-    pedaco.include?('://') || PEDACOS.limpo(pedaco).tr('/?#:', ' ').split.any? { |parte| nome_de_site?(parte) }
-  end
-
-  # "casalume.example": nomes separados por ponto, e o último só de letras.
-  def nome_de_site?(parte)
-    nomes = parte.split('.')
-    return false if nomes.size < 2 || nomes.any?(&:empty?)
-
-    nomes.last.length > 1 && nomes.last.each_char.all? { |letra| PEDACOS.letra?(letra) }
-  end
-
-  def so_digitos?(texto)
-    texto.present? && texto.each_char.all? { |letra| PEDACOS.digito?(letra) }
+  # Quem pode dizer "R$ 97" pode dizer "97".
+  def com_numero(lidos)
+    lidos + lidos.select(&:valor?).map { |dito| dito.com(:numero) }
   end
 end

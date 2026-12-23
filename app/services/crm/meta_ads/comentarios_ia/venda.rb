@@ -3,7 +3,7 @@
 # - Ativa: quem vende, onde e quando. A régua única da tela e do turno.
 # - LerOTexto: o preço e o link do texto da dona, letra por letra.
 # - ComoEntra e Comecar: quem atende o Direct depois do "Começar a vender", e o botão.
-# - Trechos: preço e link saem na conversa iguais ao texto dela.
+# - Trechos (e Ditos): preço e link saem na conversa iguais ao texto dela.
 # - Registrar: o que cada resposta contou da pessoa (Crm::MetaAdsCommentSale).
 module Crm::MetaAds::ComentariosIa::Venda
   # A chave da conta. O nome só é escrito aqui e no config/features.yml.

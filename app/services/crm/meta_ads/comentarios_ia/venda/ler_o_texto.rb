@@ -1,11 +1,11 @@
 # Vender na conversa (#4010): o preço e o link que a dona escreveu em "O que você vende?".
 #
 # Uma ida à IA aponta os trechos. Só vale o que está no texto dela, igual e inteiro ("R$ 49" não vale num texto que diz "R$ 497"):
-# é esse trecho que a atendente vai copiar (Trechos). A IA fora do ar não trava a dona: sem trechos, a atendente trata a pergunta
-# de preço como a que ela não sabe responder.
+# é esse trecho que a atendente vai copiar (Trechos). A IA fora do ar não trava a dona: sem trechos, o texto vai ao modelo como ela o
+# escreveu, e o que a atendente disser é conferido contra ele.
 #
 # O link é aberto na hora, com o cliente que recusa rede interna. O que não existe (site que não responde, página que diz 404 ou
-# 410) fica fora, e a tela avisa. Site que recusa robô (403) ou demora existe: fica.
+# 410) fica anotado como quebrado: a tela avisa, e ele não vai a ninguém. Site que recusa robô (403) ou demora existe: fica.
 #
 # A resposta da IA fica no Rails.cache, pela conta e pelo texto: salvar o mesmo texto de novo não gasta outra ida, e o link é
 # conferido outra vez, porque ela pode ter arrumado o site. A chave é a da própria conta. Nada do texto vai ao log.
@@ -21,10 +21,13 @@ class Crm::MetaAds::ComentariosIa::Venda::LerOTexto
   GUARDA = 30.days
   PRECO = 'price'.freeze
   LINK = 'link'.freeze
+  QUEBRADO = 'broken_link'.freeze
   NAO_EXISTE = [404, 410].freeze
   # Conectou, mas demorou a responder ou levou de um endereço a outro: existe.
   EXISTE = [Net::ReadTimeout, SsrfFilter::TooManyRedirects].freeze
-  ESQUEMAS = %w[http:// https://].freeze
+  # Respondeu fora do padrão: existe também. O SafeFetch deixa passar estes erros.
+  RESPOSTA_ESTRANHA = [Net::HTTPBadResponse, Net::HTTPHeaderSyntaxError, Zlib::Error].freeze
+  ESQUEMAS = %w[https:// http://].freeze
   SCHEMA = {
     name: 'meta_ads_sale_text',
     schema: {
@@ -44,7 +47,7 @@ class Crm::MetaAds::ComentariosIa::Venda::LerOTexto
     When there is none, return an empty list.
   TEXTO
 
-  # excerpts: [{ 'kind' => 'price' | 'link', 'text' }], a forma de Crm::MetaAdsCommentCare#sells_excerpts.
+  # excerpts: [{ 'kind' => 'price' | 'link' | 'broken_link', 'text' }], a forma de Crm::MetaAdsCommentCare#sells_excerpts.
   Lido = Struct.new(:excerpts, :broken_link, keyword_init: true)
 
   def initialize(account:, texto:)
@@ -55,17 +58,18 @@ class Crm::MetaAds::ComentariosIa::Venda::LerOTexto
   def call
     lido = apontados
     precos = lido['prices'].select { |trecho| PEDACOS.inteiro?(@texto, trecho) }
-    links = no_texto(lido['links'])
-    abrem = links.select { |link| abre?(link) }
-    Lido.new(excerpts: trechos(PRECO, precos) + trechos(LINK, abrem), broken_link: abrem.size < links.size)
+    abrem, quebrados = no_texto(lido['links']).partition { |link| abre?(link) }
+    Lido.new(excerpts: trechos(PRECO, precos) + trechos(LINK, abrem) + trechos(QUEBRADO, quebrados), broken_link: quebrados.any?)
   end
 
   private
 
   # O endereço como está no texto: a IA às vezes tira a barra do fim.
   def no_texto(links)
-    apontados = links.map { |link| link.chomp('/') }
-    PEDACOS.de(@texto).uniq.select { |pedaco| apontados.include?(pedaco.chomp('/')) }
+    links.filter_map do |link|
+      sem_barra = link.chomp('/')
+      ["#{sem_barra}/", sem_barra].find { |endereco| PEDACOS.endereco_inteiro?(@texto, endereco) }
+    end.uniq
   end
 
   def trechos(kind, textos)
@@ -120,14 +124,11 @@ class Crm::MetaAds::ComentariosIa::Venda::LerOTexto
     resta < 1 || enderecos(link).any? { |endereco| responde?(endereco) }
   end
 
-  # Como ela escreveu e as formas comuns: com e sem www e, quando falta o começo, com https ou http.
+  # O endereço que ela escreveu, que é o que o cliente vai abrir. Sem o começo, com https ou http, como o navegador faz.
   def enderecos(link)
-    esquema = ESQUEMAS.find { |inicio| link.downcase.start_with?(inicio) }
-    resto = link[esquema.to_s.length..]
-    outro = resto.downcase.start_with?('www.') ? resto[4..] : "www.#{resto}"
-    return [resto, outro].map { |lugar| "#{esquema}#{lugar}" } if esquema
+    return [link] if ESQUEMAS.any? { |inicio| link.downcase.start_with?(inicio) }
 
-    ["https://#{resto}", "https://#{outro}", "http://#{resto}"]
+    ESQUEMAS.map { |inicio| "#{inicio}#{link}" }
   end
 
   def responde?(endereco)
@@ -136,6 +137,8 @@ class Crm::MetaAds::ComentariosIa::Venda::LerOTexto
     NAO_EXISTE.exclude?(e.status)
   rescue SafeFetch::Error => e
     e.is_a?(SafeFetch::TotalTimeoutError) || EXISTE.any? { |classe| e.cause.is_a?(classe) }
+  rescue *RESPOSTA_ESTRANHA
+    true
   rescue *Autonomia::Agents::Interacao::Enderecos::INVALIDO
     false
   end

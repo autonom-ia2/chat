@@ -24,9 +24,8 @@ RSpec.describe Crm::MetaAds::ComentariosIa::Venda::LerOTexto do
     stub_request(:get, endereco).to_return(status: status, body: '<html></html>', headers: { 'Content-Type' => 'text/html' })
   end
 
-  # Com e sem www, com https e http.
   def nenhuma_abre
-    %w[https://casalume.example https://www.casalume.example http://casalume.example].each { |site| pagina("#{site}/mentoria", status: 404) }
+    %w[https://casalume.example http://casalume.example].each { |site| pagina("#{site}/mentoria", status: 404) }
   end
 
   def ler(escrito = texto)
@@ -66,20 +65,26 @@ RSpec.describe Crm::MetaAds::ComentariosIa::Venda::LerOTexto do
   describe 'o link' do
     before { ia_aponta(links: ['casalume.example/mentoria']) }
 
-    it 'que só abre com www, ou só com http, vale', :aggregate_failures do
-      pagina('https://casalume.example/mentoria', status: 404)
-      pagina('https://www.casalume.example/mentoria')
-      expect(ler.broken_link).to be(false)
+    let(:quebrado) { { excerpts: [{ 'kind' => 'broken_link', 'text' => 'casalume.example/mentoria' }], broken_link: true } }
 
-      pagina('https://www.casalume.example/mentoria', status: 404)
+    it 'que só abre com http vale' do
+      pagina('https://casalume.example/mentoria', status: 404)
       pagina('http://casalume.example/mentoria')
+
       expect(ler.broken_link).to be(false)
     end
 
-    it 'que não existe fica fora, e a tela avisa' do
+    it 'que não existe fica anotado, e a tela avisa, mesmo que com www abra' do
       nenhuma_abre
+      pagina('https://www.casalume.example/mentoria')
 
-      expect(ler).to have_attributes(excerpts: [], broken_link: true)
+      expect(ler).to have_attributes(quebrado)
+    end
+
+    it 'colado a um emoji vale' do
+      pagina('https://casalume.example/mentoria')
+
+      expect(trechos(ler('Entre 👉casalume.example/mentoria'), 'link')).to eq(['casalume.example/mentoria'])
     end
 
     it 'com acento no endereço é aberto como o navegador abre' do
@@ -92,13 +97,15 @@ RSpec.describe Crm::MetaAds::ComentariosIa::Venda::LerOTexto do
     it 'de rede interna nunca é aberto' do
       allow(Resolv).to receive(:getaddresses).and_return(['127.0.0.1'])
 
-      expect(ler).to have_attributes(excerpts: [], broken_link: true)
+      expect(ler).to have_attributes(quebrado)
     end
 
-    it 'de site que recusa robô ou demora vale', :aggregate_failures do
+    it 'de site que recusa robô, demora ou responde fora do padrão vale', :aggregate_failures do
       pagina('https://casalume.example/mentoria', status: 403)
       expect(ler.broken_link).to be(false)
       stub_request(:get, 'https://casalume.example/mentoria').to_raise(Net::ReadTimeout)
+      expect(ler.broken_link).to be(false)
+      stub_request(:get, 'https://casalume.example/mentoria').to_raise(Net::HTTPBadResponse)
       expect(ler.broken_link).to be(false)
     end
   end

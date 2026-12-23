@@ -11,8 +11,8 @@ RSpec.describe Crm::MetaAds::ComentariosIa::Venda::Trechos do
                                        sells_excerpts: trechos.map { |kind, trecho| { 'kind' => kind, 'text' => trecho } })
   end
 
-  def publicar(*partes, cares: [curso, mentoria], fontes: [])
-    described_class.new(cares).publicar(partes.map { |care, texto| { produto: care&.id, texto: texto } }, fontes: fontes)
+  def publicar(*partes, cares: [curso, mentoria], **de_onde)
+    described_class.new(cares).publicar(partes.map { |care, texto| { produto: care&.id, texto: texto } }, **de_onde)
   end
 
   describe '#marcado' do
@@ -21,9 +21,16 @@ RSpec.describe Crm::MetaAds::ComentariosIa::Venda::Trechos do
     end
 
     it 'o link que não abre não vai ao modelo, nem quando começa como um que abre' do
-      care = cuidado('Curso por R$ 97 em casalume.example/velho ou casalume.example', 'price' => 'R$ 97', 'link' => 'casalume.example')
+      care = cuidado('Curso por R$ 97 em casalume.example/velho ou casalume.example', 'price' => 'R$ 97', 'link' => 'casalume.example',
+                                                                                      'broken_link' => 'casalume.example/velho')
 
       expect(described_class.new(care).marcado(care)).to eq("Curso por [#{care.id}.preco.1] em  ou [#{care.id}.link.1]")
+    end
+
+    it 'faltou o espaço depois do ponto: nenhuma palavra some' do
+      care = cuidado('Curso online.Mentoria inclusa por R$ 97', 'price' => 'R$ 97')
+
+      expect(described_class.new(care).marcado(care)).to eq("Curso online.Mentoria inclusa por [#{care.id}.preco.1]")
     end
 
     it 'um preço dentro de outro não se confunde' do
@@ -53,6 +60,30 @@ RSpec.describe Crm::MetaAds::ComentariosIa::Venda::Trechos do
       expect(publicar([mentoria, 'A mentoria sai por R$ 97'], fontes: ['O curso é R$ 97'])).to have_attributes(texto: nil, motivo: 'outro_produto')
     end
 
+    it 'o preço do outro é barrado mesmo quando a IA não leu os trechos dele' do
+      sem_trechos = cuidado('Curso por R$ 97', {})
+
+      expect(publicar([mentoria, 'Sai por R$ 97'], cares: [sem_trechos, mentoria], fontes: ['O curso é R$ 97']).motivo).to eq('outro_produto')
+    end
+
+    it 'quantidade não autoriza valor, e o valor que a pessoa propôs também não', :aggregate_failures do
+      expect(publicar([curso, 'O curso custa R$ 3']).motivo).to eq('sem_fonte')
+      ['Fechado, R$ 50', 'Fechado, 50 reais', 'Dou 50% de desconto', 'Faço em 50x'].each do |fala|
+        expect(publicar([curso, fala], da_pessoa: ['faz por R$ 50? ou 50 reais, 50% ou 50x']).motivo).to eq('sem_fonte')
+      end
+      expect(publicar([curso, 'Para 4 pessoas, certo?'], da_pessoa: ['somos 4']).texto).to eq('Para 4 pessoas, certo?')
+    end
+
+    it 'o preço que a dona escreveu sem a moeda sai com ela' do
+      care = cuidado('Mentoria 497', 'price' => '497')
+
+      expect(publicar([care, "Fica R$ [#{care.id}.preco.1]"], cares: [care]).texto).to eq('Fica R$ 497')
+    end
+
+    it 'o link com um emoji colado passa' do
+      expect(publicar([curso, "Aqui 👉[#{curso.id}.link.1]"]).texto).to eq('Aqui 👉casalume.example/curso')
+    end
+
     it 'número só sai se estiver no texto do produto ou numa das fontes', :aggregate_failures do
       expect(publicar([curso, 'São 3 aulas.']).texto).to eq('São 3 aulas.')
       expect(publicar([nil, 'Atendemos até as 18h.'], fontes: ['Aberto das 9h às 18h']).texto).to eq('Atendemos até as 18h.')
@@ -61,7 +92,7 @@ RSpec.describe Crm::MetaAds::ComentariosIa::Venda::Trechos do
     end
 
     it 'endereço trocado por uma letra, ou que não abre, é barrado', :aggregate_failures do
-      quebrado = cuidado('Aula em casalume.example/velho', {})
+      quebrado = cuidado('Aula em casalume.example/velho', 'broken_link' => 'casalume.example/velho')
 
       expect(publicar([curso, 'Veja casalume.example/curs']).motivo).to eq('sem_fonte')
       expect(publicar([quebrado, 'Veja casalume.example/velho'], cares: [quebrado]).motivo).to eq('sem_fonte')

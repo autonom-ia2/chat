@@ -37,12 +37,14 @@ class Crm::MetaAds::ComentariosIa::Venda::Comecar
     Resultado.new(agente: entrada.agente, criou: entrada.acao == 'cria', broken_link: @lido.broken_link)
   rescue ActiveRecord::RecordInvalid => e
     raise Error, "invalid_#{e.record.errors.attribute_names.first}"
+  rescue ActiveRecord::RecordNotFound
+    raise Error, 'not_on'
   end
 
   def self.parar!(painel)
     raise Error, 'not_on' if painel.cuidado.nil?
 
-    painel.cuidado.update!(selling_since: nil)
+    painel.cuidado.with_lock { painel.cuidado.update!(selling_since: nil) }
   end
 
   private
@@ -87,6 +89,8 @@ class Crm::MetaAds::ComentariosIa::Venda::Comecar
   def gravar!
     uma_vez_por_caixa!
     yield if block_given?
+    # O outro toque pode ter mudado o cuidado enquanto este esperava.
+    @painel.cuidado&.lock!
     raise Error, 'not_on' unless cuidando?
 
     entrada = quem_entra!
