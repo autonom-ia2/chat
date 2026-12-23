@@ -479,16 +479,17 @@ export function useCuidado(alvo) {
     const vao = lista.filter(item => item[ALCANCA[qual]]);
     // Uma leitura que chegou durante o pedido já as pôs na fila.
     if (!vao.length) return;
+    const antes = naFilaDoLimite();
+    const novas = Array.from({ length: quantas }, (_, i) => vao[i]?.id).filter(
+      id => !id || !antes.includes(id)
+    );
     painel.value = {
       ...painel.value,
       to_see: lista.filter(item => !vao.includes(item)),
       queue: {
         ...queue,
-        // Quem ainda está indo num pedido anterior continua na conta.
-        retrying: [
-          ...naFilaDoLimite(),
-          ...Array.from({ length: quantas }, (_, i) => vao[i]?.id),
-        ],
+        // Quem ainda está indo num pedido anterior continua na conta, uma vez só.
+        retrying: [...antes, ...novas],
       },
     };
   };
