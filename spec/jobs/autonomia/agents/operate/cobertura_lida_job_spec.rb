@@ -99,6 +99,7 @@ RSpec.describe Autonomia::Agents::Operate::CoberturaLidaJob, :aggregate_failures
 
   it 'a conversa que passou para outro agente que consulta os seguros, antes ou durante a escrita: ele responde' do
     lida!
+    ligar_o_seguro_no!(area.agent)
     resposta = Autonomia::Agents::AnswerResult.new(reply: 'Cobre, sim.', confidence: 0.9, handoff: { should: false })
     allow(Autonomia::Agents::Answerer).to receive(:new) do
       conversa.reload.update!(ai_assignee: area.agent_bot)
@@ -115,7 +116,6 @@ RSpec.describe Autonomia::Agents::Operate::CoberturaLidaJob, :aggregate_failures
 
   it 'a conversa que passou para um agente sem os seguros fica com ele, e a equipe lê numa nota o que falta responder' do
     lida!
-    allow(Autonomia::Agents::Tools::Native::SegurosDoCliente).to receive(:ligada?).and_return(false)
     conversa.update!(ai_assignee: area.agent_bot)
     2.times { rodar }
 
