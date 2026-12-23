@@ -33,6 +33,9 @@ class ContactInbox < ApplicationRecord
 
   has_many :conversations, dependent: :destroy_async
 
+  # #4066: o canal sai da ficha, e o telefone que a pessoa pode ter posto por ele continua marcado.
+  before_destroy { Carteira::TelefoneDeclarado.guardar(ContactInbox.where(id: id)) }
+
   # contact_inboxes that are not associated with any conversation
   scope :stale_without_conversations, lambda { |time_period|
     left_joins(:conversations)

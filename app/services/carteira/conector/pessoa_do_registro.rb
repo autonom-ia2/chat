@@ -7,7 +7,9 @@
 #    ainda não tem um desse tipo e o seguro não chegou a ela só pelo e-mail (Carteira::SoPeloEmail; a empresa guarda). Sem isso,
 #    o mesmo seguro nasceria de novo numa pessoa nova (ou seria recusado);
 # 3. o CPF/CNPJ do segurado (só dígitos, conferido) é procurado na tabela de documentos da conta (decisão R1, como nos
-#    PDFs: Carteira::Trazer::Pdfs::PessoaDoItem). O CNPJ de uma empresa da conta (Enterprise) é a empresa segurada;
+#    PDFs: Carteira::Trazer::Pdfs::PessoaDoItem). O CNPJ de uma empresa da conta (Enterprise) é a empresa segurada. O CPF que
+#    só está num seguro que chegou à ficha pelo e-mail também diz quem é: a pessoa é a mesma, e o seguro novo nasce com a mesma
+#    dúvida (Carteira::SoPeloEmail);
 # 4. documento que ninguém tem, com o nome do segurado: a pessoa nasce agora (sem telefone, que a plataforma não tem; o
 #    e-mail só se ainda não é de outra pessoa da conta), e o documento fica guardado nela.
 # NUNCA pelo nome: sem seguro guardado e sem documento, não há como saber quem é, e o registro não entra.
@@ -72,7 +74,19 @@ class Carteira::Conector::PessoaDoRegistro
     return unless documento?(lido)
 
     pessoa = @do_pdf.achar(lido)
-    Dono.new(pessoa: pessoa, empresa: @do_pdf.empresa(lido), nova: false, ja_na_carteira: false) if pessoa
+    return Dono.new(pessoa: pessoa, empresa: @do_pdf.empresa(lido), nova: false, ja_na_carteira: false) if pessoa
+
+    guardada = so_pelo_email(lido)
+    Dono.new(pessoa: guardada.contact, nova: false, ja_na_carteira: false, apolice: guardada) if guardada
+  end
+
+  # O seguro mais novo do mesmo CPF que chegou a uma ficha só pelo e-mail: o CPF não foi para ela, e está nele.
+  def so_pelo_email(lido)
+    documento = Carteira::DonoDoSeguro.canonico(lido.certo('segurado_documento'))
+    return unless Relacionamentos::NumeroDeDocumento.guardado(documento).cpf?
+
+    Carteira::Apolice.where(account_id: @account.id, dono_documento: documento).includes(:contact).order(id: :desc)
+                     .find { |apolice| Carteira::SoPeloEmail.chegou_assim?(apolice) }
   end
 
   def nova(lido)
