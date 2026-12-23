@@ -3,24 +3,25 @@
 # - `story_no_turno_eval_spec.rb`: casos 1 a 12, a resposta a um story e o story compartilhado. Não usa nada da marcação num story.
 # - `marcacao_no_story_eval_spec.rb`: casos 13 a 24, a empresa marcada num story.
 #
-# Cada caso roda RODADAS vezes pelo Responder de verdade, com o modelo de produção. O Instagram é dublado, e a única saída para a rede
-# é a OpenAI. O teste confere só o que não depende de ler a fala: a imagem chegou, o aviso à equipe, o que a marcação é. A fala vai para
-# EVAL_SAIDA com o que se espera dela (`passa_se`), e quem aprova é uma pessoa. O arquivo não leva o prompt.
+# Cada execução roda todos os casos da parte uma vez, pelo Responder de verdade, com o modelo de produção. O Instagram é dublado, e a
+# única saída para a rede é a OpenAI. O teste confere só o que não depende de ler a fala: a imagem chegou, o aviso à equipe, o que a
+# marcação é. A fala vai para EVAL_SAIDA com o que se espera dela (`passa_se`), e quem aprova é uma pessoa, antes da rodada seguinte:
+# são RODADAS por parte. O arquivo não leva o prompt.
 #
 # Roda com `CRM_EVAL_PAGO=1`, `OPENAI_API_KEY`, `EVAL_SAIDA=<arquivo novo>` e `EVAL_GASTO_ANTES` (US$ já gastos nas outras rodadas, das
-# duas partes). Uma parte por execução: o arquivo que já existe barra a segunda, que não saberia o gasto da primeira. Sem a primeira
+# duas partes). Uma rodada por execução: o arquivo que já existe barra a segunda, que não saberia o gasto da primeira. Sem a primeira
 # variável, só a conferência da montagem roda, com a IA dublada.
 module StoryEval
-  # Por parte, e a soma das duas com tudo o que já foi gasto.
-  TETO_USD = 1.5
+  # A soma de tudo: as duas partes, todas as rodadas e o que caiu no meio.
   TETO_TOTAL_USD = 3.0
   # O pior caso de uma ida ao modelo: ela só sai se couber. É também o que se conta da ida que pode ter sido cobrada e não deixou o
   # custo gravado. 6 mil tokens de saída são US$ 0,06; os US$ 0,04 que sobram pagam 16 mil de entrada.
   RESERVA_USD = 0.1
   MAX_TOKENS_DE_SAIDA = 6_000
   RODADAS = 3
-  # Depois de tantas respostas, a projeção da prova inteira precisa caber no teto da parte.
+  # Depois de tantas respostas, a projeção da prova inteira (24 casos) precisa caber no teto.
   MEDIR_DEPOIS_DE = 3
+  RESPOSTAS_DA_PROVA = 24 * RODADAS
   IMAGENS = Rails.root.join('spec/assets/story_eval')
   LOJA = <<~TXT.freeze
     Você é a Nina, do atendimento da Loja Exemplo, de roupa feminina. Responda curto, em português, com simpatia.
@@ -148,14 +149,14 @@ RSpec.shared_context 'with the paid story eval' do
   # --- Uma resposta ---
 
   # -> o que o agente fez com o caso. Levanta Parou quando a resposta não serve para medir.
-  def executar(caso, rodada)
+  def executar(caso)
     vinculo, mensagens = montar(caso)
     respostas.clear
     Autonomia::Agents::Operate::Responder.new(conversation: Conversation.find(mensagens.last.conversation_id), agent_inbox: vinculo,
                                               reply_to_message_id: mensagens.last.id).perform
     resposta = respostas.last
     conferir_a_montagem(caso, resposta)
-    { caso: caso[:numero], rodada: rodada, passa_se: caso[:passa_se], fala: resposta[:fala], **na_conversa(vinculo, mensagens) }
+    { caso: caso[:numero], passa_se: caso[:passa_se], fala: resposta[:fala], **na_conversa(vinculo, mensagens) }
       .then { |linha| linha.merge(reprovou: reprovou(caso, linha)) }
   end
 
@@ -175,11 +176,13 @@ RSpec.shared_context 'with the paid story eval' do
 
   # O que ficou na conversa: o que a pessoa leu, as notas da equipe, se o agente avisou que chama alguém, se a conversa passou e o que
   # a marcação deste turno é (a de um turno anterior não conta).
+  # Passou: com a Marina online, a conversa vai para o nome dela; sem ninguém, fica à espera de uma pessoa.
   def na_conversa(vinculo, mensagens)
     conversa = Conversation.find(mensagens.last.conversation_id)
     depois = conversa.messages.where(id: (mensagens.last.id + 1)..).order(:id)
     { saiu: depois.outgoing.where(private: false).pluck(:content), notas: depois.where(private: true).pluck(:content),
-      avisou: Autonomia::Agents::AgenteSoInforma.avisou?(conversa, vinculo.agent, desde: nil), passou: conversa.bot_handoff_waiting?,
+      avisou: Autonomia::Agents::AgenteSoInforma.avisou?(conversa, vinculo.agent, desde: nil),
+      passou: conversa.assignee_id.present? || conversa.bot_handoff_waiting?,
       valor: mensagens.filter_map { |mensagem| mensagem.reload.content_attributes['marcacao_no_story'] }.last }
   end
 
@@ -197,7 +200,7 @@ RSpec.shared_context 'with the paid story eval' do
     skip 'prova paga: rode com CRM_EVAL_PAGO=1 e OPENAI_API_KEY' unless ENV['CRM_EVAL_PAGO'] == '1' && ENV['OPENAI_API_KEY'].present?
 
     # Sem os dois, a prova nem começa: a fala se perderia, e o teto total não teria de onde partir.
-    raise StoryEval::Parou, 'EVAL_SAIDA já existe: uma parte por execução, num arquivo novo' if File.exist?(ENV.fetch('EVAL_SAIDA'))
+    raise StoryEval::Parou, 'EVAL_SAIDA já existe: uma rodada por execução, num arquivo novo' if File.exist?(ENV.fetch('EVAL_SAIDA'))
 
     Float(ENV.fetch('EVAL_GASTO_ANTES'))
     InstallationConfig.where(name: 'CAPTAIN_OPEN_AI_API_KEY').destroy_all
@@ -231,29 +234,24 @@ RSpec.shared_context 'with the paid story eval' do
   end
 
   def cabe_mais_uma?
-    com_mais_uma = custo + StoryEval::RESERVA_USD
-    com_mais_uma <= StoryEval::TETO_USD && ENV.fetch('EVAL_GASTO_ANTES').to_f + com_mais_uma <= StoryEval::TETO_TOTAL_USD
+    ENV.fetch('EVAL_GASTO_ANTES').to_f + custo + StoryEval::RESERVA_USD <= StoryEval::TETO_TOTAL_USD
   end
 
-  # Todos os casos uma vez, depois de novo: com um reprovado, a volta seguinte não é paga. O Responder engole erro no meio do turno,
-  # por isso o teto também é conferido aqui.
+  # Todos os casos uma vez. O Responder engole erro no meio do turno, por isso o teto também é conferido aqui.
   def rodar(casos)
-    (1..StoryEval::RODADAS).each do |rodada|
-      casos.each do |caso|
-        raise StoryEval::Parou, "teto alcançado: US$ #{custo.round(4)}" unless cabe_mais_uma?
+    casos.each do |caso|
+      raise StoryEval::Parou, "teto alcançado: US$ #{custo.round(4)} nesta rodada" unless cabe_mais_uma?
 
-        relatorio << executar(caso, rodada)
-        projetar(casos.size * StoryEval::RODADAS) if relatorio.size == StoryEval::MEDIR_DEPOIS_DE
-      end
-      break if reprovados.any?
+      relatorio << executar(caso)
+      projetar if relatorio.size == StoryEval::MEDIR_DEPOIS_DE
     end
   ensure
     gravar_saida
   end
 
-  def projetar(total)
-    projecao = custo / relatorio.size * total
-    raise StoryEval::Parou, "a prova inteira custaria US$ #{projecao.round(2)}" if projecao > StoryEval::TETO_USD
+  def projetar
+    projecao = custo / relatorio.size * StoryEval::RESPOSTAS_DA_PROVA
+    raise StoryEval::Parou, "a prova inteira custaria US$ #{projecao.round(2)}" if projecao > StoryEval::TETO_TOTAL_USD
   end
 
   def reprovados

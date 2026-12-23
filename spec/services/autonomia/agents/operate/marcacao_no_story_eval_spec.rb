@@ -50,7 +50,7 @@ RSpec.describe Autonomia::Agents::Operate::MarcacaoNoStory, :eval_pago do
     it "caso #{caso[:numero]}: chega à IA como a prova descreve (sem custo)" do
       dublar_a_ia(caso)
 
-      expect(executar(caso, 0)[:reprovou]).to be_empty
+      expect(executar(caso)[:reprovou]).to be_empty
     end
   end
 
@@ -59,6 +59,6 @@ RSpec.describe Autonomia::Agents::Operate::MarcacaoNoStory, :eval_pago do
     rodar(StoryEval::MARCACOES)
 
     expect(reprovados).to be_empty
-    expect(relatorio.size).to eq(StoryEval::MARCACOES.size * StoryEval::RODADAS)
+    expect(relatorio.size).to eq(StoryEval::MARCACOES.size)
   end
 end
