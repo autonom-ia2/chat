@@ -27,6 +27,12 @@ export const useComentarioProcurado = ({ lista, temMais, lerMais }) => {
       // eslint-disable-next-line no-await-in-loop
       leu = await lerMais();
       if (minha !== procura) return;
+      if (leu === false) {
+        // A Meta costuma responder na segunda vez: só então a pessoa lê que falhou.
+        // eslint-disable-next-line no-await-in-loop
+        leu = await lerMais();
+        if (minha !== procura) return;
+      }
       if (leu === false) break;
     }
     if (achou()) fase.value = 'achou';

@@ -13,7 +13,7 @@
       "AGORA_NAO": "Not now",
       "SALVANDO": "Saving…",
       "ERRO": "Couldn’t save. Tap your answer again.",
-      "JA_RESPONDIDA": "Someone has already answered about {nome}. See “This contact is” in the contact panel."
+      "JA_RESPONDIDA": "Someone on the team already answered about {nome}."
     },
     "PRONTO": {
       "SIM": {

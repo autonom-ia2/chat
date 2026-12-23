@@ -240,16 +240,16 @@ describe('quem pediu o material a um cuidado que só responde no comentário (#4
 
   // #4049: o servidor recusa a resposta de quem só vê: nenhum cartão manda responder nem oferece a caixa de resposta.
   it.each([
-    ['material', 'aqui eu só respondo no comentário. Fica com a equipe.'],
-    ['material_pending', 'ainda não recebeu. Fica com a equipe.'],
-    ['material_older', 'acabou. Fica com a equipe.'],
-    ['queue_off', 'foi desligado. Fica com a equipe.'],
-  ])('quem só vê lê que o pedido espera a equipe (%s)', (kind, texto) => {
+    ['material', 'Pediu o material.'],
+    ['material_pending', 'Pediu o material e ainda não recebeu.'],
+    ['material_older', 'Pediu o material, mas passou do prazo de 7 dias.'],
+    ['queue_off', 'Estava na fila, mas o envio no privado foi desligado.'],
+  ])('quem só vê lê só o motivo (%s)', (kind, texto) => {
     const wrapper = montar([pediu('1', { kind, can_turn_on_private: false })], {
       props: { canManage: false },
     });
 
-    expect(wrapper.find('[data-ia-reason]').text()).toContain(texto);
+    expect(wrapper.find('[data-ia-reason]').text()).toBe(texto);
     expect(wrapper.find('[data-ia-material-none]').exists()).toBe(false);
     expect(wrapper.find('[data-ia-reply-comment]').text()).toBe('Ver no post');
     expect(wrapper.text().toLowerCase()).not.toContain('responda');

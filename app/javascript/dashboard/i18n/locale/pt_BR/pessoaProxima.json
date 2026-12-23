@@ -13,7 +13,7 @@
       "AGORA_NAO": "Agora não",
       "SALVANDO": "Salvando…",
       "ERRO": "Não deu para salvar. Toque na resposta de novo.",
-      "JA_RESPONDIDA": "Alguém já respondeu sobre {nome}. Veja em “Este contato é”, no painel do contato."
+      "JA_RESPONDIDA": "Alguém da equipe já respondeu sobre {nome}."
     },
     "PRONTO": {
       "SIM": {

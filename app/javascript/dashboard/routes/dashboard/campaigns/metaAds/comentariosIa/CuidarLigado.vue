@@ -7,7 +7,12 @@ import { usePermissionGranted } from 'dashboard/composables/useCanManage';
 import { usePermissoesDaJornada } from 'dashboard/routes/dashboard/autonomia/agentes/composables/usePermissoesDaJornada';
 import Button from 'dashboard/components-next/button/Button.vue';
 import { intlLocale, relativeTime } from '../metaAdsHelpers';
-import { ESPERAM_O_MATERIAL, linhaDoResultado, nomeDoAutor } from './redes';
+import {
+  ESPERAM_O_MATERIAL,
+  SITES,
+  linhaDoResultado,
+  nomeDoAutor,
+} from './redes';
 import CaminhoResultado from './CaminhoResultado.vue';
 import SabeDoAgente from './SabeDoAgente.vue';
 import { CONVITE, SO_SEGUIDOR } from './caminhoDoPrivado';
@@ -378,20 +383,20 @@ const botaoNoCartao = item =>
   queremOMaterial.value.includes(item);
 const vendoOMaterial = ref(false);
 // #4009: no recado de quem é próximo não há "Chamar no privado": responder ao comentário é a ação do cartão, com cara de botão. Sem o
-// post por dentro, o botão abre o post na rede; sem o endereço dele, uma linha diz por onde responder.
+// post por dentro, o botão abre o post na rede; sem o endereço dele, abre a rede.
 const pedeResposta = item => item.kind === 'close_person' && props.canManage;
 const respondeNoApp = item =>
   pedeResposta(item) && !props.canReply && !item.conversation_path;
 // Na rede, a pessoa cai no post e ainda procura o comentário: a linha diz de quem ele é.
 const ondeResponder = item => {
-  const dados = {
-    rede: NOMES[item.network],
-    quem: item.author ? handle(item) : t(`${KEY}.THIS_COMMENT`),
-  };
-  if (props.linkDoPost)
-    return t(`${KEY}.FIND_ON_NETWORK${item.author ? '' : '_NO_NAME'}`, dados);
-  return t(`${KEY}.ANSWER_IN_APP`, dados);
+  return item.author
+    ? t(`${KEY}.FIND_ON_NETWORK`, { quem: handle(item) })
+    : t(`${KEY}.FIND_ON_NETWORK_NO_NAME`);
 };
+const rotuloNaRede = item =>
+  t(`${KEY}.${props.linkDoPost ? 'REPLY_ON_NETWORK' : 'OPEN_NETWORK'}`, {
+    rede: NOMES[item.network],
+  });
 // Também não recebeu, e não está na conta do "Mandar para as N pessoas": o cartão diz por quê.
 const proximaForaDoEnvio = item =>
   item.close_person && mandaATodas.value && esperamOEnvio.value.includes(item);
@@ -1072,7 +1077,11 @@ const startedText = computed(() => {
             {{ citado(item) }}
           </p>
           <p
-            v-if="mostraMotivo(item) && !ditoNoAlto(item)"
+            v-if="
+              mostraMotivo(item) &&
+              !ditoNoAlto(item) &&
+              (canManage || group.key !== 'before')
+            "
             data-ia-reason
             class="m-0 text-sm"
             :class="
@@ -1135,7 +1144,7 @@ const startedText = computed(() => {
           </p>
           <p
             v-if="respondeNoApp(item)"
-            data-ia-answer-in-app
+            data-ia-find-on-network
             class="m-0 break-words text-sm text-n-slate-12"
           >
             {{ ondeResponder(item) }}
@@ -1186,28 +1195,24 @@ const startedText = computed(() => {
               @click="emit('inbox', item.conversation_path)"
             />
             <a
-              v-else-if="respondeNoApp(item) && linkDoPost"
-              :href="linkDoPost"
+              v-else-if="respondeNoApp(item)"
+              :href="linkDoPost || SITES[item.network]"
               target="_blank"
               rel="noopener noreferrer"
               data-ia-open-in-app
               :aria-label="
                 $t(`${KEY}.ANSWER_ARIA`, {
-                  acao: $t(`${KEY}.REPLY_ON_NETWORK`, {
-                    rede: NOMES[item.network],
-                  }),
+                  acao: rotuloNaRede(item),
                   nome: handle(item),
                 })
               "
               class="inline-flex min-h-11 w-full items-center justify-center gap-2 whitespace-nowrap rounded-xl bg-n-blue-11 px-4 text-sm font-medium text-white no-underline transition hover:bg-n-blue-12 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-n-brand focus-visible:ring-offset-2 focus-visible:ring-offset-n-solid-1 dark:bg-n-blue-9 dark:text-n-slate-1 dark:hover:bg-n-blue-11 sm:w-auto"
             >
               <span class="i-lucide-external-link size-4" aria-hidden="true" />
-              {{ $t(`${KEY}.REPLY_ON_NETWORK`, { rede: NOMES[item.network] }) }}
+              {{ rotuloNaRede(item) }}
             </a>
             <Button
-              v-else-if="
-                item.kind !== 'hidden' && canReply && !respondeNoApp(item)
-              "
+              v-else-if="item.kind !== 'hidden' && canReply"
               data-ia-reply-comment
               :variant="abreAResposta(item) ? 'solid' : 'link'"
               :color="abreAResposta(item) ? 'blue' : 'slate'"

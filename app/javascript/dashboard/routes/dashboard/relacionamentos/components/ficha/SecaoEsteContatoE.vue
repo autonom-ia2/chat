@@ -14,7 +14,6 @@ import CartaoDaSecao from './CartaoDaSecao.vue';
 defineProps({
   pessoaId: { type: Number, required: true },
   podeEditar: { type: Boolean, default: false },
-  nome: { type: String, default: '' },
 });
 
 const { t } = useI18n();
@@ -33,7 +32,6 @@ const visivel = computed(
     <EscolhaDaRelacao
       :contact-id="pessoaId"
       :pode-editar="podeEditar"
-      :nome="nome"
       @estado="estado = $event"
     />
   </CartaoDaSecao>

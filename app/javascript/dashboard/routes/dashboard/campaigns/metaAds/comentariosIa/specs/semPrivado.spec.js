@@ -282,9 +282,7 @@ describe('CuidarLigado: "Mandar para as N pessoas" (#4039)', () => {
     const motivo = wrapper => wrapper.find('[data-ia-reason]').text();
     const wrapper = montar([pediu('1'), pediu('2'), proxima]);
 
-    expect(motivo(wrapper)).toBe(
-      'Também não recebeu. Como é alguém próximo, deixei para você decidir.'
-    );
+    expect(motivo(wrapper)).toBe('É alguém próximo. Quer mandar também?');
     const botao = wrapper.findAll('[data-ia-send-private]');
     expect(botao).toHaveLength(1);
     expect(botao[0].text()).toBe('Mandar para esta pessoa');

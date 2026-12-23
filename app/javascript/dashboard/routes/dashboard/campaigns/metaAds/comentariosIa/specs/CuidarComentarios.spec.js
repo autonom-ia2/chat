@@ -2021,16 +2021,14 @@ describe('CuidarComentarios (#2212)', () => {
     it('fica com o dono, com um botão para responder, sem oferecer o material', async () => {
       const linha = await abrir({ origin: 'anuncio' });
 
-      expect(linha.text()).toContain(
-        'É um recado de alguém próximo. Deixei para você responder.'
-      );
+      expect(linha.text()).toContain('Recado de alguém próximo.');
       expect(linha.find('[data-ia-send-private]').exists()).toBe(false);
       const responder = linha.find('[data-ia-reply-comment]');
       expect(responder.text()).toBe('Responder ao comentário');
       expect(responder.attributes('aria-label')).toBe(
         'Responder ao comentário: @tia.lu'
       );
-      expect(linha.find('[data-ia-answer-in-app]').exists()).toBe(false);
+      expect(linha.find('[data-ia-find-on-network]').exists()).toBe(false);
 
       // #4039: abre no comentário da pessoa, com a caixa de resposta pronta.
       await responder.trigger('click');
@@ -2050,8 +2048,8 @@ describe('CuidarComentarios (#2212)', () => {
         'Responder no Instagram: @tia.lu'
       );
       expect(linha.find('[data-ia-reply-comment]').exists()).toBe(false);
-      expect(linha.find('[data-ia-answer-in-app]').text()).toBe(
-        'O Instagram vai abrir. Procure por @tia.lu nos comentários.'
+      expect(linha.find('[data-ia-find-on-network]').text()).toBe(
+        'Procure por @tia.lu nos comentários.'
       );
     });
 
@@ -2066,13 +2064,38 @@ describe('CuidarComentarios (#2212)', () => {
       );
     });
 
-    it('sem o post por dentro e sem o endereço dele, diz por onde responder', async () => {
+    it('sem o post por dentro e sem o endereço dele, abre a rede', async () => {
       const linha = await abrir({ canReply: false });
 
       expect(linha.find('[data-ia-reply-comment]').exists()).toBe(false);
-      expect(linha.find('[data-ia-answer-in-app]').text()).toBe(
-        'Responda pelo aplicativo do Instagram: procure por @tia.lu no post.'
+      expect(linha.find('[data-ia-find-on-network]').text()).toBe(
+        'Procure por @tia.lu nos comentários.'
       );
+      const abrirARede = linha.find('[data-ia-open-in-app]');
+      expect(abrirARede.text()).toBe('Abrir o Instagram');
+      expect(abrirARede.attributes('href')).toBe('https://www.instagram.com/');
+    });
+
+    it('quem só vê: o que chegou antes de ligar não traz texto, só o comentário', async () => {
+      const antes = {
+        care: 'on',
+        para_quem: 'Quem pedir o e-book',
+        to_see: [
+          {
+            id: 'c-2',
+            network: 'instagram',
+            author: 'lu',
+            text: 'Oi',
+            kind: 'waiting',
+          },
+        ],
+      };
+      ComentariosIaAPI.getCuidado.mockResolvedValue({ data: painel(antes) });
+      const motivo = tela =>
+        tela.find('[data-ia-to-see="before"] [data-ia-reason]').exists();
+
+      expect(motivo(await montar({ canManage: false }))).toBe(false);
+      expect(motivo(await montar())).toBe(true);
     });
 
     it('quem só vê o cuidado não recebe o pedido de responder', async () => {
@@ -2080,7 +2103,7 @@ describe('CuidarComentarios (#2212)', () => {
 
       expect(linha.find('[data-ia-reply-comment]').text()).toBe('Ver no post');
       expect(linha.find('[data-ia-reason]').text()).toBe(
-        'É um recado pessoal. Não respondi: fica com a equipe.'
+        'Recado de alguém próximo.'
       );
       expect(wrapper.find('[data-ia-to-see="waiting"] h3').text()).toBe(
         'Esperando a equipe (1)'

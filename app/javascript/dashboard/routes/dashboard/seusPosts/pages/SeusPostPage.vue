@@ -104,7 +104,7 @@ const guardarComentarios = (dadosDosComentarios, juntar = false) => {
 let leitura = 0;
 // Quantas páginas de comentários estão à vista: depois de uma ação, a lista volta com as mesmas (#4039).
 let paginas = 1;
-const lerMaisComentarios = async () => {
+const lerMaisComentarios = async ({ avisar = true } = {}) => {
   const minha = leitura;
   try {
     const { data } = await SeusPostsAPI.getComments({
@@ -117,7 +117,7 @@ const lerMaisComentarios = async () => {
     paginas += 1;
     return true;
   } catch {
-    useAlert(t('SEUS_POSTS.POST.COMMENTS.ERROR'));
+    if (avisar) useAlert(t('SEUS_POSTS.POST.COMMENTS.ERROR'));
     return false;
   }
 };
@@ -128,7 +128,7 @@ const comentarioProcurado = computed(() =>
 const { fase: faseDaProcura, procurar } = useComentarioProcurado({
   lista: () => comentarios.value.lista,
   temMais: () => Boolean(comentarios.value.proximo),
-  lerMais: lerMaisComentarios,
+  lerMais: () => lerMaisComentarios({ avisar: false }),
 });
 // Quem comentou depois pode empurrar o comentário procurado para a página seguinte: a releitura vai até ela.
 const perdeuOProcurado = lidos =>
@@ -169,6 +169,18 @@ const lerPost = async () => {
   paginas = Math.max(paginas, lidas);
   dados.value = data;
   guardarComentarios(lidos);
+};
+// Quem veio por uma pessoa: a leitura que falhou uma vez é repetida antes de qualquer aviso. Sem acesso e post apagado não mudam na segunda.
+const lerParaAPessoa = async () => {
+  try {
+    await lerPost();
+  } catch (error) {
+    if ([403, 404].includes(error?.response?.status)) throw error;
+    await lerPost();
+    return;
+  }
+  if ([dados.value?.status, comentarios.value.status].includes('unavailable'))
+    await lerPost();
 };
 const procurarComentario = () =>
   procurar(
@@ -211,7 +223,7 @@ const carregar = async () => {
   erro.value = null;
   paginas = 1;
   try {
-    await lerPost();
+    await (comentarioProcurado.value ? lerParaAPessoa() : lerPost());
   } catch (error) {
     const status = error?.response?.status;
     if (status === 403) erro.value = 'acesso';

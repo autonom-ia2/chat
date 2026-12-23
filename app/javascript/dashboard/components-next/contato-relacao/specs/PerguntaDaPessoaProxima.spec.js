@@ -65,6 +65,11 @@ const gravou = relacao =>
   CrmContatoRelacaoAPI.update.mockResolvedValueOnce({
     data: { relacao, perguntar: true },
   });
+// A gravação que falha é repetida uma vez por dentro: só a segunda falha aparece.
+const naoGravou = () =>
+  CrmContatoRelacaoAPI.update
+    .mockRejectedValueOnce(new Error('x'))
+    .mockRejectedValueOnce(new Error('x'));
 const faixa = w => w.find('[data-pergunta-da-pessoa-proxima]');
 // Cada toque vem depois do anterior com folga; `tocarDeNovo` é o segundo toque de quem toca duas vezes.
 let agora = 0;
@@ -186,7 +191,7 @@ describe('PerguntaDaPessoaProxima', () => {
 
     expect(faixa(w).exists()).toBe(false);
     expect(useAlert).toHaveBeenCalledWith(
-      'Alguém já respondeu sobre Ana. Veja em “Este contato é”, no painel do contato.'
+      'Alguém da equipe já respondeu sobre Ana.'
     );
     expect(loja.dados.contatos[contactId].relacao).toBe('proxima');
   });
@@ -212,9 +217,62 @@ describe('PerguntaDaPessoaProxima', () => {
     expect(faixa(w).exists()).toBe(false);
     expect(useAlert).toHaveBeenCalledTimes(1);
     expect(useAlert).toHaveBeenCalledWith(
-      'Alguém já respondeu sobre Ana. Veja em “Este contato é”, no painel do contato.'
+      'Alguém da equipe já respondeu sobre Ana.'
     );
   });
+
+  it('a rede falhou uma vez: grava na segunda, sem aviso nenhum', async () => {
+    perguntar(true);
+    const w = montar();
+    await flushPromises();
+    CrmContatoRelacaoAPI.update.mockRejectedValueOnce(new Error('rede'));
+    gravou('proxima');
+    await tocar(w, SIM);
+
+    expect(faixa(w).text()).toContain('Pronto. Ana é uma pessoa próxima.');
+  });
+
+  it('o servidor recusou o pedido: não insiste', async () => {
+    perguntar(true);
+    const w = montar();
+    await flushPromises();
+    CrmContatoRelacaoAPI.update.mockRejectedValueOnce(
+      Object.assign(new Error('x'), { response: { status: 403 } })
+    );
+    await tocar(w, SIM);
+
+    expect(CrmContatoRelacaoAPI.update).toHaveBeenCalledTimes(1);
+    expect(w.find('[data-erro]').exists()).toBe(true);
+  });
+
+  it.each([
+    ['da própria pessoa: está pronto', 7, true],
+    ['de outra pessoa: diz que já responderam', 8, false],
+  ])(
+    'gravou, a resposta se perdeu e a segunda vez foi recusada; a marca é %s',
+    async (_c, id, pronto) => {
+      perguntar(true);
+      const w = montar();
+      await flushPromises();
+      CrmContatoRelacaoAPI.update
+        .mockRejectedValueOnce(new Error('rede'))
+        .mockResolvedValueOnce({
+          data: { relacao: 'proxima', marcadaEm: 5, recusada: true },
+        });
+      CrmContatoRelacaoAPI.show.mockResolvedValue({
+        data: {
+          relacao: 'proxima',
+          marcadaPor: { id, name: 'Bia' },
+          marcadaEm: 5,
+          caixasComAgente: [5],
+        },
+      });
+      await tocar(w, SIM);
+
+      expect(faixa(w).exists()).toBe(pronto);
+      expect(useAlert).toHaveBeenCalledTimes(pronto ? 0 : 1);
+    }
+  );
 
   it('já desfeito em outra aba: a pergunta volta, sem dizer que alguém respondeu', async () => {
     perguntar(true);
@@ -273,7 +331,7 @@ describe('PerguntaDaPessoaProxima', () => {
     perguntar(true);
     const w = montar();
     await flushPromises();
-    CrmContatoRelacaoAPI.update.mockRejectedValueOnce(new Error('x'));
+    naoGravou();
     await tocar(w, SIM);
 
     expect(w.find('[data-erro]').text()).toBe(
@@ -288,7 +346,7 @@ describe('PerguntaDaPessoaProxima', () => {
 
   it.each([
     [SIM, 'proxima', 'Ana continua como Pessoa próxima.'],
-    [NAO, 'interessado', 'A IA continua atendendo normalmente.'],
+    [NAO, 'interessado', 'Nada mudou com Ana.'],
   ])(
     'falhou ao desfazer: diz o que continua valendo e tenta de novo',
     async (botao, relacao, apoio) => {
@@ -297,7 +355,7 @@ describe('PerguntaDaPessoaProxima', () => {
       await flushPromises();
       gravou(relacao);
       await tocar(w, botao);
-      CrmContatoRelacaoAPI.update.mockRejectedValueOnce(new Error('x'));
+      naoGravou();
       await tocar(w, '[data-desfazer]');
 
       expect(faixa(w).text()).toContain('Não deu para desfazer.');
@@ -606,12 +664,8 @@ describe('PerguntaDaPessoaProxima', () => {
     const ESPERANDO = com(IA, 'AgentBot', {
       bot_handoff_waiting_since: '2026-12-22T12:00:00Z',
     });
-    const FRASE = {
-      ia: 'Conversa pessoal fica com você. Se for sobre a empresa, a IA responde.',
-      voce: 'Enquanto a conversa estiver com você, a IA não responde. Para ela voltar, passe a conversa para a IA.',
-      marina: 'Enquanto a conversa estiver com Marina, a IA não responde.',
-      espera: 'Até alguém da equipe assumir, a IA só responde sobre a empresa.',
-    };
+    const DA_IA =
+      'Conversa pessoal fica com você. Se for sobre a empresa, a IA responde.';
     const apoio = w => w.find('[data-apoio]');
     const responder = async (conversa, seletor, relacao, caixas) => {
       perguntar(true, caixas);
@@ -623,13 +677,15 @@ describe('PerguntaDaPessoaProxima', () => {
     };
 
     it.each([
-      ['com a IA', COM_IA, FRASE.ia],
-      ['com você', COM_VOCE, FRASE.voce],
-      ['com outra pessoa', COM_MARINA, FRASE.marina],
-      ['esperando a equipe', ESPERANDO, FRASE.espera],
+      ['com a IA', COM_IA, DA_IA],
+      ['com você', COM_VOCE, ''],
+      ['com outra pessoa', COM_MARINA, ''],
+      ['esperando a equipe', ESPERANDO, ''],
     ])('Sim, %s', async (_c, conversa, frase) => {
       const w = await responder(conversa, SIM, 'proxima');
-      expect(apoio(w).text()).toBe(frase);
+      expect(faixa(w).text()).toContain('Pronto. Ana é uma pessoa próxima.');
+      expect(apoio(w).exists()).toBe(Boolean(frase));
+      if (frase) expect(apoio(w).text()).toBe(frase);
     });
 
     it.each([
@@ -658,21 +714,18 @@ describe('PerguntaDaPessoaProxima', () => {
     });
 
     it.each([
-      ['com um robô de fora', COM_IA, 'Conversa pessoal fica com você.'],
-      ['com você', COM_VOCE, 'Conversa pessoal fica com você.'],
-      ['com a Marina', COM_MARINA, 'Conversa pessoal fica com Marina.'],
-      ['ninguém', com(null), 'Quem responde esta conversa é a equipe.'],
-    ])(
-      'sem agente, a mesma frase do painel: %s',
-      async (_c, conversa, frase) => {
-        const sim = await responder(conversa, SIM, 'proxima', [6]);
-        expect(apoio(sim).text()).toBe(frase);
+      ['com um robô de fora', COM_IA],
+      ['com você', COM_VOCE],
+      ['ninguém', com(null)],
+    ])('sem agente, só a confirmação: %s', async (_c, conversa) => {
+      const sim = await responder(conversa, SIM, 'proxima', [6]);
+      expect(faixa(sim).text()).toContain('Pronto. Ana é uma pessoa próxima.');
+      expect(apoio(sim).exists()).toBe(false);
 
-        const nao = await responder(conversa, NAO, 'interessado', []);
-        expect(faixa(nao).text()).toContain('Pronto. Nada muda com Ana.');
-        expect(apoio(nao).exists()).toBe(false);
-      }
-    );
+      const nao = await responder(conversa, NAO, 'interessado', []);
+      expect(faixa(nao).text()).toContain('Pronto. Nada muda com Ana.');
+      expect(apoio(nao).exists()).toBe(false);
+    });
 
     it.each([
       ['com você', COM_VOCE, [5]],
@@ -681,7 +734,7 @@ describe('PerguntaDaPessoaProxima', () => {
       'não desfez o "Não", %s: diz o que continua valendo e tenta de novo',
       async (_c, conversa, caixas) => {
         const w = await responder(conversa, NAO, 'interessado', caixas);
-        CrmContatoRelacaoAPI.update.mockRejectedValueOnce(new Error('x'));
+        naoGravou();
         await tocar(w, '[data-desfazer]');
 
         expect(faixa(w).text()).toContain('Não deu para desfazer.');
@@ -692,10 +745,11 @@ describe('PerguntaDaPessoaProxima', () => {
 
     it('a conversa mudou de mão com a faixa aberta: o texto acompanha', async () => {
       const w = await responder(COM_IA, SIM, 'proxima');
+      expect(apoio(w).text()).toBe(DA_IA);
       await w.setProps({ conversa: COM_MARINA });
-      expect(apoio(w).text()).toBe(FRASE.marina);
-      await w.setProps({ conversa: ESPERANDO });
-      expect(apoio(w).text()).toBe(FRASE.espera);
+      expect(apoio(w).exists()).toBe(false);
+      await w.setProps({ conversa: COM_IA });
+      expect(apoio(w).text()).toBe(DA_IA);
     });
   });
 
@@ -752,7 +806,7 @@ describe('PerguntaDaPessoaProxima', () => {
     await flushPromises();
     gravou('proxima');
     await tocar(w, SIM);
-    CrmContatoRelacaoAPI.update.mockRejectedValueOnce(new Error('x'));
+    naoGravou();
     await tocar(w, '[data-desfazer]');
     await tocar(w, '[data-fechar]');
     emitter.emit(RELACAO_MUDOU, { contactId, origem: 'painel' });

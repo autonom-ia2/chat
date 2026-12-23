@@ -121,7 +121,7 @@ const canShowMore = computed(
 
 // Quantas páginas de cada aba estão à vista: depois de uma ação, a lista volta com as mesmas (#4039).
 const pages = {};
-const nextPage = async (aba = current.value) => {
+const nextPage = async (aba = current.value, { avisar = true } = {}) => {
   const { adId } = props;
   loadingMore.value = true;
   try {
@@ -147,7 +147,7 @@ const nextPage = async (aba = current.value) => {
     pages[aba.key] = (pages[aba.key] || 1) + 1;
     return true;
   } catch {
-    useAlert(t(`${KEY}.ERROR`));
+    if (avisar) useAlert(t(`${KEY}.ERROR`));
     return false;
   } finally {
     loadingMore.value = false;
@@ -162,7 +162,7 @@ const wantedResult = () => results.value[wantedTab.value?.key];
 const { fase, procurar, marcar } = useComentarioProcurado({
   lista: () => wantedResult()?.comments || [],
   temMais: () => Boolean(wantedResult()?.next_cursor),
-  lerMais: () => nextPage(wantedTab.value),
+  lerMais: () => nextPage(wantedTab.value, { avisar: false }),
 });
 // Quem comentou depois pode empurrar o comentário procurado para a página seguinte: a releitura vai até ela.
 const lostWanted = (aba, data) =>
@@ -210,25 +210,24 @@ const read = async (aba, { keep = false } = {}) => {
   }
 };
 
+let loads = 0;
 const find = async () => {
   if (wantedTab.value) active.value = wantedTab.value.key;
-  // #4009: a leitura falhou: quem veio por uma pessoa fica no aviso, com o que fazer, e não no topo do anúncio.
+  // #4009: a leitura falhou: lê mais uma vez antes de dizer. Se falhar de novo, quem veio por uma pessoa fica no aviso, com o que fazer, e
+  // não no topo do anúncio.
   if (props.procurado && failed.value[wantedTab.value?.key]) {
-    marcar('falhou');
-    return;
+    const turn = loads;
+    marcar('procurando');
+    await read(wantedTab.value);
+    // Nesse meio-tempo a lista pode ter recomeçado, ou a pessoa pode ter trocado de aba.
+    if (turn !== loads || fase.value !== 'procurando') return;
+    if (failed.value[wantedTab.value?.key]) {
+      marcar('falhou');
+      return;
+    }
   }
   const ready = wantedResult()?.status === 'ready';
   await procurar(ready ? props.procurado.id : null);
-};
-const keepLooking = async () => {
-  if (!failed.value[wantedTab.value?.key]) {
-    await find();
-    return;
-  }
-  marcar('procurando');
-  await read(wantedTab.value);
-  // Nesse meio-tempo a pessoa pode ter pedido todos os comentários.
-  if (fase.value === 'procurando') await find();
 };
 // Quem comentou depois empurra a lista para baixo: o comentário procurado continua à vista.
 watch(
@@ -274,7 +273,6 @@ const retry = async () => {
 };
 
 // O carregamento que ficou para trás não encerra o mais novo: a tela diria que não há comentários antes de ler.
-let loads = 0;
 const load = async () => {
   loads += 1;
   const turn = loads;
@@ -621,7 +619,7 @@ const tabCount = aba => {
             :rede="procurado?.rede"
             no-anuncio
             :resolvido="wantedDone"
-            @continuar="keepLooking"
+            @continuar="find"
             @voltar="emit('voltar')"
             @ver-todos="seeAll"
           />

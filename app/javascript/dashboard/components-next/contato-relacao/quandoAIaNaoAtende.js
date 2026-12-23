@@ -1,6 +1,7 @@
 // #4009 — o que dizer da pessoa próxima quando a IA não está livre para atender. Com uma pessoa na conversa, a IA não
 // responde nada, nem o que é da empresa, até a conversa voltar para ela. Esperando a equipe, só o que é da empresa.
-// O painel e a pergunta na conversa usam a mesma frase. Devolve [chave, valores] do texto, ou null com a IA livre.
+// O painel mostra a frase; a pergunta na conversa só precisa saber se a IA está livre. Devolve [chave, valores] do texto, ou null com
+// a IA livre.
 // Sem um agente ligado na caixa (só a IA dos comentários, por exemplo), `temAgente` diz false, e a frase não fala da IA.
 import {
   QUEM_ESTA,

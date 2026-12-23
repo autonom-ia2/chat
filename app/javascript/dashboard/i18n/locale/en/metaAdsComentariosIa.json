@@ -169,7 +169,7 @@
         "skipped": "They didn't ask for what you offer. I didn't send anything: reply in the comment if you want.",
         "not_caught": "I missed this comment. Please reply yourself.",
         "kept": "I didn't know the answer, or it's a topic you kept. Reply in the comment.",
-        "close_person": "It's a message from someone close to you. I left it for you to reply.",
+        "close_person": "Message from someone close.",
         "skipped_comment": "It wasn't a question. I left it as is.",
         "older_comment": "Older than 7 days: I no longer reply. Reply in the comment if you want.",
         "expired": "Many people commented, and the 7 days Meta allows for private messages ended before this person's turn. Answer in the comment.",
@@ -203,12 +203,11 @@
       },
       "OPEN_INBOX": "Open in inbox",
       "SEE_ON_POST": "See it on the post",
-      "CLOSE_PERSON_MATERIAL": "Hasn’t received it either. It’s someone close to you, so I left it for you to decide.",
-      "ANSWER_IN_APP": "Reply in the {rede} app: look for {quem} on the post.",
-      "FIND_ON_NETWORK": "{rede} will open. Look for {quem} in the comments.",
-      "FIND_ON_NETWORK_NO_NAME": "{rede} will open. Look for this comment there.",
-      "THIS_COMMENT": "this comment",
+      "CLOSE_PERSON_MATERIAL": "Someone close to you. Send it to them too?",
+      "FIND_ON_NETWORK": "Look for {quem} in the comments.",
+      "FIND_ON_NETWORK_NO_NAME": "Look for this comment on the post.",
       "REPLY_ON_NETWORK": "Reply on {rede}",
+      "OPEN_NETWORK": "Open {rede}",
       "ANSWER_ARIA": "{acao}: {nome}",
       "CHANGE": "Change what I reply",
       "SAVE_CHANGES": "Save changes",
@@ -365,35 +364,35 @@
         },
         "RETRY_ALL": {
           "MISSED": "{count} did not get it: see “Waiting for the team”. | {count} did not get it: see “Waiting for the team”.",
-          "NONE": "I tried again and {rede} did not accept it. {count} person still did not get it and stays with the team. | I tried again and {rede} did not accept it. {count} people still did not get it and stay with the team."
+          "NONE": "I tried again and {rede} did not accept it. {count} person still did not get it. | I tried again and {rede} did not accept it. {count} people still did not get it."
         },
         "EXPIRED_ALL": {
-          "TEXT": "Many people commented, and Meta only allows private messages up to 7 days after the comment. These comments stay with the team."
+          "TEXT": "Many people commented, and Meta only allows private messages up to 7 days after the comment."
         },
         "KIND": {
-          "complaint": "Complaint. I didn't reply: it stays with the team, marked urgent.",
+          "complaint": "Complaint. It's urgent.",
           "hidden": "Spam. I hid it from the post.",
-          "failed": "I couldn't send the private message. It stays with the team.",
-          "already_sent": "This person already got the private message for this post. The conversation continues in the inbox.",
-          "unread": "I didn't get to read this comment. It stays with the team.",
-          "unsure": "I'm not sure the private message went out: Meta didn't answer. Someone on the team needs to check the private chat.",
-          "no_private": "Asked a question. I didn't reply: it stays with the team.",
-          "no_permission": "Asked a question. Meta didn't allow the private message: it stays with the team.",
-          "paused": "Came in while paused. It stays with the team.",
-          "waiting": "Came in before I started. It stays with the team.",
-          "older": "Older than 7 days: I no longer reply. It stays with the team.",
-          "skipped": "Didn't ask for what is being offered. I didn't send anything: it stays with the team.",
-          "not_caught": "I missed this comment. It stays with the team.",
-          "kept": "I didn't reply. It stays with the team.",
-          "close_person": "It's a personal message. I didn't reply: it stays with the team.",
+          "failed": "I couldn't send the private message.",
+          "already_sent": "Already got the private message for this post.",
+          "unread": "I didn't get to read this comment.",
+          "unsure": "I'm not sure the private message went out: Meta didn't answer.",
+          "no_private": "Asked a question.",
+          "no_permission": "Asked a question. Meta didn't allow the private message.",
+          "paused": "Came in while I was paused.",
+          "waiting": "Came in before I started.",
+          "older": "Past the 7-day limit.",
+          "skipped": "Didn't ask for what is being offered.",
+          "not_caught": "I missed this comment.",
+          "kept": "A topic I don't answer.",
+          "close_person": "Message from someone close.",
           "skipped_comment": "It wasn't a question. I left it as is.",
-          "older_comment": "Older than 7 days: I no longer reply. It stays with the team.",
-          "expired": "Many people commented, and the 7 days Meta allows for private messages ended before this person's turn. It stays with the team.",
-          "material": "Asked for the material, but here I only reply in comments. It stays with the team.",
-          "material_pending": "Asked for the material and has not received it yet. It stays with the team.",
-          "material_older": "Asked for the material, but the 7 days to send a private message are over. It stays with the team.",
+          "older_comment": "Past the 7-day limit.",
+          "expired": "Past the 7-day limit for private messages.",
+          "material": "Asked for the material.",
+          "material_pending": "Asked for the material and has not received it yet.",
+          "material_older": "Asked for the material, but it's past the 7-day limit.",
           "material_paused": "Asked for the material and has not received it yet.",
-          "queue_off": "Was in line to get the message, but private messages were turned off. It stays with the team."
+          "queue_off": "Was in line, but private messages were turned off."
         }
       }
     },
@@ -608,7 +607,7 @@
         "THEN": "stay with you, marked urgent."
       },
       "CLOSE": {
-        "WHAT": "Close contacts:",
+        "WHAT": "People you marked as close contacts:",
         "THEN": "personal chat stays with you."
       },
       "UNKNOWN": {
@@ -777,10 +776,11 @@
       "STOPPED_POST": "This post has many comments and I haven’t found this one yet.",
       "STOPPED_AD": "This ad has many comments and I haven’t found this one yet.",
       "KEEP": "Keep looking",
+      "RETRY": "Try again",
       "GONE": "I couldn’t find this comment. It may have been deleted on {rede}.",
       "BACK": "Back to who’s waiting for you",
       "ALL": "See all comments",
-      "FAILED": "I couldn’t read all the comments right now.",
+      "FAILED": "I couldn’t open the comment right now.",
       "AD_TITLE": "Comment on the ad"
     },
     "SEM_PRIVADO": {

@@ -27,7 +27,6 @@ import BlocoEtiquetas from './etiquetas/BlocoEtiquetas.vue';
 import BlocoCamposDaConversa from './BlocoCamposDaConversa.vue';
 import { useRelacaoLigada } from 'dashboard/components-next/contato-relacao/useRelacaoLigada';
 import { ehProxima } from 'dashboard/components-next/contato-relacao/relacaoDoContato';
-import { primeiroNomeDoContato } from 'dashboard/components-next/contato-relacao/primeiroNome';
 import { esperandoAEquipe } from 'dashboard/components-next/conversa-canal/atribuir/quemEstaComAConversa';
 import BlocoDoPainel from './BlocoDoPainel.vue';
 import LinhaQueAbre from './LinhaQueAbre.vue';
@@ -247,7 +246,6 @@ const verPagina = () => router.push(ficha.pessoa(props.contact.id));
           "
           :contact-id="contact.id"
           :pode-editar="canManageRelationshipRecords && podeOperar"
-          :nome="primeiroNomeDoContato(contact)"
           :conversa="conversation"
         />
         <BlocoAssunto

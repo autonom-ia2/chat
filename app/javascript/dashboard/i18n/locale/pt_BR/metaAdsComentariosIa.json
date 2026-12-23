@@ -169,7 +169,7 @@
         "skipped": "Não pediu o que você oferece. Não mandei nada: responda no comentário, se quiser.",
         "not_caught": "Não vi este comentário a tempo. Responda você.",
         "kept": "Não soube responder, ou é um assunto seu. Responda no comentário.",
-        "close_person": "É um recado de alguém próximo. Deixei para você responder.",
+        "close_person": "Recado de alguém próximo.",
         "skipped_comment": "Não era pergunta. Deixei como está.",
         "older_comment": "Mais de 7 dias: não respondo mais. Responda no comentário, se quiser.",
         "expired": "Muita gente comentou, e os 7 dias que a Meta dá para mandar no privado passaram antes da vez desta pessoa. Responda no comentário.",
@@ -203,12 +203,11 @@
       },
       "OPEN_INBOX": "Abrir na caixa",
       "SEE_ON_POST": "Ver no post",
-      "CLOSE_PERSON_MATERIAL": "Também não recebeu. Como é alguém próximo, deixei para você decidir.",
-      "ANSWER_IN_APP": "Responda pelo aplicativo do {rede}: procure por {quem} no post.",
-      "FIND_ON_NETWORK": "O {rede} vai abrir. Procure por {quem} nos comentários.",
-      "FIND_ON_NETWORK_NO_NAME": "O {rede} vai abrir. Procure este comentário lá.",
-      "THIS_COMMENT": "este comentário",
+      "CLOSE_PERSON_MATERIAL": "É alguém próximo. Quer mandar também?",
+      "FIND_ON_NETWORK": "Procure por {quem} nos comentários.",
+      "FIND_ON_NETWORK_NO_NAME": "Procure este comentário no post.",
       "REPLY_ON_NETWORK": "Responder no {rede}",
+      "OPEN_NETWORK": "Abrir o {rede}",
       "ANSWER_ARIA": "{acao}: {nome}",
       "CHANGE": "Mudar o que eu respondo",
       "SAVE_CHANGES": "Guardar mudanças",
@@ -365,35 +364,35 @@
         },
         "RETRY_ALL": {
           "MISSED": "Faltou {count}: veja em “Esperando a equipe”. | Faltaram {count}: veja em “Esperando a equipe”.",
-          "NONE": "Tentei de novo e {rede} não aceitou. {count} pessoa continua sem receber: fica com a equipe. | Tentei de novo e {rede} não aceitou. {count} pessoas continuam sem receber: ficam com a equipe."
+          "NONE": "Tentei de novo e {rede} não aceitou. {count} pessoa continua sem receber. | Tentei de novo e {rede} não aceitou. {count} pessoas continuam sem receber."
         },
         "EXPIRED_ALL": {
-          "TEXT": "Muita gente comentou, e a Meta só deixa mandar no privado até 7 dias depois do comentário. Esses comentários ficam com a equipe."
+          "TEXT": "Muita gente comentou, e a Meta só deixa mandar no privado até 7 dias depois do comentário."
         },
         "KIND": {
-          "complaint": "Reclamação. Não respondi: fica com a equipe, como urgente.",
+          "complaint": "Reclamação. É urgente.",
           "hidden": "Propaganda ou golpe. Escondi do post.",
-          "failed": "Não consegui mandar no privado. Fica com a equipe.",
-          "already_sent": "Esta pessoa já recebeu o privado deste post. A conversa continua na caixa.",
-          "unread": "Não cheguei a ler este comentário. Fica com a equipe.",
-          "unsure": "Não sei se o privado saiu: a Meta não respondeu. Uma pessoa da equipe precisa conferir a conversa no privado.",
-          "no_private": "Fez uma pergunta. Não respondi: fica com a equipe.",
-          "no_permission": "Fez uma pergunta. A Meta não deixou mandar no privado: fica com a equipe.",
-          "paused": "Chegou enquanto eu estava parado. Fica com a equipe.",
-          "waiting": "Chegou antes de eu começar. Fica com a equipe.",
-          "older": "Mais de 7 dias: não respondo mais. Fica com a equipe.",
-          "skipped": "Não pediu o que está sendo oferecido. Não mandei nada: fica com a equipe.",
-          "not_caught": "Não vi este comentário a tempo. Fica com a equipe.",
-          "kept": "Não respondi. Fica com a equipe.",
-          "close_person": "É um recado pessoal. Não respondi: fica com a equipe.",
+          "failed": "Não consegui mandar no privado.",
+          "already_sent": "Já recebeu o privado deste post.",
+          "unread": "Não cheguei a ler este comentário.",
+          "unsure": "Não sei se o privado saiu: a Meta não respondeu.",
+          "no_private": "Fez uma pergunta.",
+          "no_permission": "Fez uma pergunta. A Meta não deixou mandar no privado.",
+          "paused": "Chegou enquanto eu estava parado.",
+          "waiting": "Chegou antes de eu começar.",
+          "older": "Passou do prazo de 7 dias.",
+          "skipped": "Não pediu o que está sendo oferecido.",
+          "not_caught": "Não vi este comentário a tempo.",
+          "kept": "Assunto que eu não respondo.",
+          "close_person": "Recado de alguém próximo.",
           "skipped_comment": "Não era pergunta. Deixei como está.",
-          "older_comment": "Mais de 7 dias: não respondo mais. Fica com a equipe.",
-          "expired": "Muita gente comentou, e os 7 dias que a Meta dá para mandar no privado passaram antes da vez desta pessoa. Fica com a equipe.",
-          "material": "Pediu o material, e aqui eu só respondo no comentário. Fica com a equipe.",
-          "material_pending": "Pediu o material e ainda não recebeu. Fica com a equipe.",
-          "material_older": "Pediu o material, mas o prazo de 7 dias para mandar no privado acabou. Fica com a equipe.",
+          "older_comment": "Passou do prazo de 7 dias.",
+          "expired": "Passou do prazo de 7 dias para mandar no privado.",
+          "material": "Pediu o material.",
+          "material_pending": "Pediu o material e ainda não recebeu.",
+          "material_older": "Pediu o material, mas passou do prazo de 7 dias.",
           "material_paused": "Pediu o material e ainda não recebeu.",
-          "queue_off": "Estava na fila para receber, mas o envio no privado foi desligado. Fica com a equipe."
+          "queue_off": "Estava na fila, mas o envio no privado foi desligado."
         }
       }
     },
@@ -608,7 +607,7 @@
         "THEN": "fica com você, como urgente."
       },
       "CLOSE": {
-        "WHAT": "Pessoa próxima:",
+        "WHAT": "Quem você marcou como Pessoa próxima:",
         "THEN": "conversa pessoal fica com você."
       },
       "UNKNOWN": {
@@ -777,10 +776,11 @@
       "STOPPED_POST": "Este post tem muitos comentários e ainda não achei este.",
       "STOPPED_AD": "Este anúncio tem muitos comentários e ainda não achei este.",
       "KEEP": "Continuar procurando",
+      "RETRY": "Tentar de novo",
       "GONE": "Não achei este comentário. Ele pode ter sido apagado no {rede}.",
       "BACK": "Voltar para quem espera você",
       "ALL": "Ver todos os comentários",
-      "FAILED": "Não consegui ler todos os comentários agora.",
+      "FAILED": "Não consegui abrir o comentário agora.",
       "AD_TITLE": "Comentário no anúncio"
     },
     "SEM_PRIVADO": {

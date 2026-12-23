@@ -23,11 +23,7 @@ import {
 } from './relacaoDoContato';
 import { deixadaParaDepois, deixarParaDepois } from './agoraNao';
 import { primeiroNomeDoContato } from './primeiroNome';
-import {
-  quandoAIaNaoAtende,
-  quemRespondeSemAgente,
-  temAgente,
-} from './quandoAIaNaoAtende';
+import { quandoAIaNaoAtende, temAgente } from './quandoAIaNaoAtende';
 import { useGravarRelacao } from './useGravarRelacao';
 
 const props = defineProps({
@@ -123,6 +119,13 @@ const avisarJaRespondida = () => {
   fechar();
   useAlert(t('PESSOA_PROXIMA.PERGUNTA.JA_RESPONDIDA', { nome: nome.value }));
 };
+// A gravação que chegou sem a resposta voltar é recusada na segunda vez: quem marcou foi a própria pessoa, e está pronto.
+const jaEraMinha = async relacao => {
+  const agora = await ler(props.contactId);
+  return (
+    agora.relacao === relacao && agora.marcadaPor?.id === usuario.value?.id
+  );
+};
 const responder = async resposta => {
   if (toqueRepetido()) return;
   leitura += 1;
@@ -135,7 +138,7 @@ const responder = async resposta => {
       RELACAO_DA_RESPOSTA[resposta],
       { marcaVista: null }
     );
-    if (recusada) {
+    if (recusada && !(await jaEraMinha(RELACAO_DA_RESPOSTA[resposta]))) {
       avisarJaRespondida();
       return;
     }
@@ -261,34 +264,24 @@ const titulo = computed(() => {
     ? t('PESSOA_PROXIMA.PRONTO.SIM.TITULO', { nome: nome.value })
     : t('PESSOA_PROXIMA.PRONTO.NAO.TITULO', { nome: nome.value });
 });
-// Com a conversa na mão de uma pessoa, ou esperando a equipe, a confirmação não promete uma resposta da IA.
-const semIa = computed(() =>
-  quandoAIaNaoAtende(props.conversa, usuario.value?.id)
+// Só com a IA atendendo há o que dizer dela. Com a conversa na mão da equipe, ou sem agente, o título basta; na falha do "Desfazer", a
+// frase diz o que continua valendo.
+const comAgente = computed(() =>
+  temAgente(caixasComAgente.value, props.conversa)
 );
-const semAgente = computed(
-  () => !temAgente(caixasComAgente.value, props.conversa)
+const iaAtende = computed(
+  () =>
+    comAgente.value && !quandoAIaNaoAtende(props.conversa, usuario.value?.id)
 );
-const apoioDoNao = () => {
-  if (!semAgente.value && !semIa.value)
-    return t('PESSOA_PROXIMA.PRONTO.NAO.APOIO');
-  // O título do "Não" já diz tudo; o da falha não diz o que continua valendo.
-  return falhou.value
-    ? t('PESSOA_PROXIMA.PRONTO.NAO.AINDA', { nome: nome.value })
-    : '';
-};
 const apoio = computed(() => {
   if (perguntando.value)
-    return semAgente.value
-      ? t('PESSOA_PROXIMA.PERGUNTA.APOIO_SEM_AGENTE')
-      : t('PESSOA_PROXIMA.PERGUNTA.APOIO');
-  if (estado.value === ESTADO.NAO) return apoioDoNao();
+    return comAgente.value
+      ? t('PESSOA_PROXIMA.PERGUNTA.APOIO')
+      : t('PESSOA_PROXIMA.PERGUNTA.APOIO_SEM_AGENTE');
+  const resposta = estado.value === ESTADO.SIM ? 'SIM' : 'NAO';
   if (falhou.value)
-    return t('PESSOA_PROXIMA.PRONTO.SIM.AINDA', { nome: nome.value });
-  if (semAgente.value)
-    return t(
-      ...quemRespondeSemAgente(props.conversa, usuario.value, usuario.value?.id)
-    );
-  return semIa.value ? t(...semIa.value) : t('PESSOA_PROXIMA.PRONTO.SIM.APOIO');
+    return t(`PESSOA_PROXIMA.PRONTO.${resposta}.AINDA`, { nome: nome.value });
+  return iaAtende.value ? t(`PESSOA_PROXIMA.PRONTO.${resposta}.APOIO`) : '';
 });
 const respostas = computed(() => [
   {

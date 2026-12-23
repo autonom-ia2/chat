@@ -733,7 +733,9 @@ describe('Anúncios da Meta · o anúncio por dentro (#1088, F3b)', () => {
 
     it('a leitura dos comentários falhou: diz e deixa tentar de novo, sem largar a pessoa no topo do anúncio', async () => {
       CrmMetaAdsConnectionAPI.panelAd.mockResolvedValue(answer(null));
-      comentariosInstagram.listar.mockRejectedValueOnce(new Error('rede'));
+      comentariosInstagram.listar
+        .mockRejectedValueOnce(new Error('rede'))
+        .mockRejectedValueOnce(new Error('rede'));
       const wrapper = await mountDetail();
 
       expect(wrapper.find('[data-fase="falhou"]').exists()).toBe(true);

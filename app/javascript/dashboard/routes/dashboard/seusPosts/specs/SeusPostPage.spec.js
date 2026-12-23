@@ -634,12 +634,42 @@ describe('Seus posts: o post (#2305)', () => {
       expect(SeusPostsAPI.getComments).toHaveBeenCalledTimes(10);
     });
 
-    it('a Meta falhou no meio: não diz que sumiu', async () => {
+    it.each([
+      [
+        'a rede caiu',
+        () => SeusPostsAPI.getPost.mockRejectedValueOnce(new Error('rede')),
+      ],
+      [
+        'a Meta não mandou os comentários',
+        () =>
+          SeusPostsAPI.getPost.mockResolvedValueOnce({
+            data: {
+              perfil: { id: 'instagram-1', network: 'instagram', inbox_id: 7 },
+              status: 'unavailable',
+              can_manage: true,
+            },
+          }),
+      ],
+    ])(
+      '%s na primeira leitura: lê de novo e cai no comentário',
+      async (_caso, falhar) => {
+        route.query = { ...route.query, comentario: '1' };
+        responder();
+        falhar();
+        const wrapper = await montar();
+
+        expect(SeusPostsAPI.getPost).toHaveBeenCalledTimes(2);
+        expect(wrapper.find('[data-destaque]').exists()).toBe(true);
+      }
+    );
+
+    it('a Meta falhou duas vezes no meio: não diz que sumiu', async () => {
       comCursor();
       SeusPostsAPI.getComments.mockRejectedValue(new Error('rede'));
       const wrapper = await montar();
 
-      expect(SeusPostsAPI.getComments).toHaveBeenCalledTimes(1);
+      expect(SeusPostsAPI.getComments).toHaveBeenCalledTimes(2);
+      expect(wrapper.find('[data-ia-find-more]').exists()).toBe(true);
       expect(wrapper.find('[data-ia-find]').attributes('data-fase')).toBe(
         'falhou'
       );

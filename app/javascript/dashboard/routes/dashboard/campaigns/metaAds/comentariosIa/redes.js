@@ -6,6 +6,12 @@ const SUFFIX = { instagram: '', facebook: '_FACEBOOK', both: '_BOTH' };
 
 export const porRede = (key, network) => `${key}${SUFFIX[network] ?? ''}`;
 
+// A página inicial de cada rede, para quando não há o endereço do post.
+export const SITES = {
+  instagram: 'https://www.instagram.com/',
+  facebook: 'https://www.facebook.com/',
+};
+
 // Quem comentou, do jeito que a rede mostra: @usuario no Instagram, o nome no Facebook.
 export const nomeDoAutor = item =>
   item.network === 'facebook' ? item.author : `@${item.author}`;

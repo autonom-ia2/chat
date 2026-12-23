@@ -48,8 +48,6 @@ import { useProximaLigada } from './useProximaLigada';
 const props = defineProps({
   contactId: { type: [Number, String], required: true },
   podeEditar: { type: Boolean, default: false },
-  // O primeiro nome do contato, para a pergunta de arquivar.
-  nome: { type: String, default: '' },
   // A conversa aberta, no painel; na página do contato não há uma.
   conversa: { type: Object, default: null },
 });
@@ -178,11 +176,11 @@ const devolverOFoco = async () => {
 };
 // A relação mudou durante a gravação: confere quando ela termina.
 let mudouAoSalvar = false;
-// O pedido de "Pessoa próxima" que falhou, para o "Tentar de novo"; null: nada falhou.
-const falhou = ref(null);
+// O pedido de "Pessoa próxima" falhou, para o "Tentar de novo".
+const falhou = ref(false);
 const salvar = async (contactId, relacao, arquivarCards) => {
   salvando.value = true;
-  falhou.value = null;
+  falhou.value = false;
   try {
     const resposta = await gravar(contactId, relacao, { arquivarCards });
     if (contactId !== props.contactId) return;
@@ -191,7 +189,7 @@ const salvar = async (contactId, relacao, arquivarCards) => {
   } catch {
     if (contactId !== props.contactId) return;
     escolhida.value = dados.value?.relacao || RELACAO.INTERESSADO;
-    if (relacao === RELACAO.PROXIMA) falhou.value = { arquivarCards };
+    if (relacao === RELACAO.PROXIMA) falhou.value = true;
     else useAlert(t('PAINEL_DO_CONTATO.RELACAO.ERRO'));
   } finally {
     salvando.value = false;
@@ -199,8 +197,7 @@ const salvar = async (contactId, relacao, arquivarCards) => {
   }
 };
 
-const tentarDeNovo = () =>
-  salvar(props.contactId, RELACAO.PROXIMA, falhou.value.arquivarCards);
+const tentarDeNovo = () => salvar(props.contactId, RELACAO.PROXIMA, false);
 
 // Ao tirar do funil um contato Interessado com card aberto, pergunta antes:
 // arquivar ou deixar. Entre Parceiro e Não é negócio não pergunta de novo.
@@ -208,41 +205,15 @@ const pergunta = ref(null);
 const cardsAbertos = computed(() => dados.value?.cardsAbertos || 0);
 // O contato e a relação da pergunta aberta; null: nada esperando resposta.
 const pendente = ref(null);
-// "Pessoa próxima" tem a pergunta com o nome: a marca vale nas duas respostas, e a venda ao amigo continua contando.
-const perguntaDaProxima = computed(
-  () => pendente.value?.relacao === RELACAO.PROXIMA && Boolean(props.nome)
-);
-
-const textoDaPergunta = computed(() => {
-  const count = cardsAbertos.value;
-  const { nome } = props;
-  if (perguntaDaProxima.value) {
-    return {
-      titulo: t(
-        'PAINEL_DO_CONTATO.RELACAO.PROXIMA.ARQUIVAR.TITULO',
-        { nome, count },
-        count
-      ),
-      texto: t(
-        'PAINEL_DO_CONTATO.RELACAO.PROXIMA.ARQUIVAR.TEXTO',
-        { nome },
-        count
-      ),
-      sim: t('PAINEL_DO_CONTATO.RELACAO.PROXIMA.ARQUIVAR.SIM'),
-      nao: t('PAINEL_DO_CONTATO.RELACAO.PROXIMA.ARQUIVAR.NAO', count),
-    };
-  }
-  return {
-    titulo: t('PAINEL_DO_CONTATO.RELACAO.ARQUIVAR.TITULO', { count }, count),
-    texto: t('PAINEL_DO_CONTATO.RELACAO.ARQUIVAR.TEXTO'),
-    sim: t('PAINEL_DO_CONTATO.RELACAO.ARQUIVAR.SIM'),
-    nao: t('PAINEL_DO_CONTATO.RELACAO.ARQUIVAR.NAO'),
-  };
-});
+// "Pessoa próxima" não pergunta: marca direto, com o card aberto, como a faixa da conversa. Quem sai dela para
+// Parceiro ou Não é negócio ainda não respondeu sobre o card.
+const perguntaDoCard = relacao =>
+  [RELACAO.PARCEIRO, RELACAO.NAO_E_NEGOCIO].includes(relacao);
 
 const aoEscolher = () => {
   const relacao = escolhida.value;
-  const saiDoFunil = !foraDoFunil(dados.value?.relacao) && foraDoFunil(relacao);
+  const saiDoFunil =
+    perguntaDoCard(relacao) && !perguntaDoCard(dados.value?.relacao);
   if (saiDoFunil && cardsAbertos.value > 0) {
     pendente.value = { contactId: props.contactId, relacao };
     pergunta.value?.open();
@@ -257,17 +228,12 @@ const responder = arquivarCards => {
   pendente.value = null;
   salvar(resposta.contactId, resposta.relacao, arquivarCards);
 };
-// Os dois botões gravam; "Deixar aberto" não mexe no card.
-const escolherOCard = arquivarCards => {
-  responder(arquivarCards);
+const arquivar = () => {
+  responder(true);
   pergunta.value?.close();
 };
-// Esc ou tocar fora: a pessoa desistiu. Nada é gravado, e a escolha volta ao que era.
-const desistir = () => {
-  if (!pendente.value) return;
-  pendente.value = null;
-  escolhida.value = dados.value?.relacao || RELACAO.INTERESSADO;
-};
+// "Deixar", Esc ou tocar fora: muda a escolha e o card continua aberto.
+const deixar = () => responder(false);
 // A pergunta aberta some sem gravar nada.
 const largarPergunta = () => {
   if (!pendente.value) return;
@@ -282,7 +248,7 @@ const lerDeNovo = () => {
     mudouAoSalvar = true;
     return;
   }
-  falhou.value = null;
+  falhou.value = false;
   largarPergunta();
   carregar(props.contactId);
 };
@@ -322,7 +288,7 @@ watch(salvando, agora => {
 watch(
   () => props.contactId,
   contactId => {
-    falhou.value = null;
+    falhou.value = false;
     largarPergunta();
     carregar(contactId);
   },
@@ -394,33 +360,18 @@ watch(
     <Dialog
       ref="pergunta"
       type="edit"
-      :mobile-margin="proximaLigada"
-      :title="textoDaPergunta.titulo"
-      :description="textoDaPergunta.texto"
-      @confirm="escolherOCard(true)"
-      @close="desistir"
-    >
-      <template #footer>
-        <div class="flex w-full items-center justify-between gap-3">
-          <Button
-            type="button"
-            variant="faded"
-            color="slate"
-            class="w-full"
-            :class="proximaLigada && 'min-h-11'"
-            :label="textoDaPergunta.nao"
-            data-test-id="deixar-aberto"
-            @click="escolherOCard(false)"
-          />
-          <Button
-            type="submit"
-            color="blue"
-            class="w-full"
-            :class="proximaLigada && 'min-h-11'"
-            :label="textoDaPergunta.sim"
-          />
-        </div>
-      </template>
-    </Dialog>
+      :title="
+        t(
+          'PAINEL_DO_CONTATO.RELACAO.ARQUIVAR.TITULO',
+          { count: cardsAbertos },
+          cardsAbertos
+        )
+      "
+      :description="t('PAINEL_DO_CONTATO.RELACAO.ARQUIVAR.TEXTO')"
+      :confirm-button-label="t('PAINEL_DO_CONTATO.RELACAO.ARQUIVAR.SIM')"
+      :cancel-button-label="t('PAINEL_DO_CONTATO.RELACAO.ARQUIVAR.NAO')"
+      @confirm="arquivar"
+      @close="deixar"
+    />
   </div>
 </template>
