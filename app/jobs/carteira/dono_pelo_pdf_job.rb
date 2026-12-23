@@ -4,7 +4,7 @@
 class Carteira::DonoPeloPdfJob < ApplicationJob
   queue_as AgentToolsQueue::LEITURAS_AGORA.to_sym
   # A IA fora do ar ou o arquivo ainda subindo: ninguém mais pede esta leitura, então ela tenta de novo por umas horas.
-  DE_PASSAGEM = %i[modelo_falhou sem_arquivo].freeze
+  DE_PASSAGEM = %i[modelo_falhou ia_fora_do_ar sem_arquivo].freeze
   retry_on(Carteira::Leitor::Campos::Falhou, wait: 1.hour, attempts: 4) do |job, _erro|
     Rails.logger.warn("[carteira][dono_pelo_pdf] apolice=#{job.arguments.first} desistiu")
   end
@@ -13,9 +13,11 @@ class Carteira::DonoPeloPdfJob < ApplicationJob
     perform_later(apolice.id, apolice.pdf.blob_id) if falta?(apolice)
   end
 
-  # A conta tem o agente, o seguro tem PDF (o que foi pedido, `arquivo_id`) e ninguém disse ainda de quem ele é.
+  # A conta tem o agente, o seguro tem PDF (o que foi pedido, `arquivo_id`) e ninguém disse ainda de quem ele é. O PDF que espera a
+  # corretora conferir (#4066) ainda não diz, nem com o seguro cancelado: gravar o dono apagaria o aviso (Carteira::ComCoberturas).
   def self.falta?(apolice, arquivo_id = apolice.pdf.blob_id)
-    apolice.dono_documento.nil? && apolice.pdf.attached? && apolice.pdf.blob_id == arquivo_id && Carteira::Coberturas.liberada?(apolice.account)
+    apolice.dono_documento.nil? && apolice.pdf.attached? && apolice.pdf.blob_id == arquivo_id &&
+      Carteira::Coberturas.de(apolice).to_h['diferente'].nil? && Carteira::Coberturas.liberada?(apolice.account)
   end
 
   delegate :falta?, to: :class

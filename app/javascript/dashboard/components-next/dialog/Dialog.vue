@@ -74,6 +74,11 @@ const props = defineProps({
     type: Boolean,
     default: false,
   },
+  // Fork #4066: the id of the heading inside the slot that names the dialog, for who draws its own title.
+  labelledBy: {
+    type: String,
+    default: '',
+  },
 });
 
 const emit = defineEmits(['confirm', 'close']);
@@ -173,7 +178,7 @@ defineExpose({ open, close });
         positionClass,
         overflowYAuto ? 'overflow-y-auto' : 'overflow-visible',
       ]"
-      :aria-labelledby="titleId"
+      :aria-labelledby="labelledBy || titleId"
       :aria-describedby="descriptionId"
       @close.prevent="handleDialogClose"
       @cancel="handleDialogCancel"

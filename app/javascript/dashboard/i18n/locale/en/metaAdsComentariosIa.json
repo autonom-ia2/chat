@@ -20,9 +20,9 @@
     },
     "SCREEN": {
       "TITLE": "Take care of comments",
-      "BACK_POSTS": "Back to Your posts",
-      "BACK_POST": "Back to the post",
-      "BACK_AD": "Back to the ad",
+      "BACK_POSTS": "Your posts",
+      "BACK_POST": "Post",
+      "BACK_AD": "Ad",
       "FROM_POST": "Instagram post",
       "FROM_AD": "Ad on Instagram",
       "FROM_AD_FACEBOOK": "Ad on Facebook",
@@ -52,49 +52,46 @@
         "TEXT": "Someone who manages the account's posts can turn it on."
       },
       "AVISO_IG": {
-        "VOLTOU": "Done, Instagram is back. I’m reading the comments again.",
         "ENTRAR": "Sign in to Instagram",
         "DE_NOVO": "Sign in again",
         "ERRO_RETRY": "Instagram still isn’t answering. Tap “{botao}” in a little while.",
         "DESCONECTOU": {
           "TITULO": "Instagram disconnected",
-          "TEXTO": "Until then, I can’t read the comments. Sign in again with {'@'}{perfil}: it takes a minute, and this screen opens by itself afterwards.",
-          "TEXTO_SEM_PERFIL": "Until then, I can’t read the comments. Sign in again with your business Instagram: it takes a minute, and this screen opens by itself afterwards.",
-          "DICA": "If Instagram asks whether it may, say yes.",
-          "TEXTO_PRIVADO": "So I can’t send private messages. Sign in again with {'@'}{perfil}: it takes a minute, and this screen opens by itself afterwards.",
-          "TEXTO_PRIVADO_SEM_PERFIL": "So I can’t send private messages. Sign in again with your business Instagram: it takes a minute, and this screen opens by itself afterwards."
+          "TEXTO": "Sign in again with {'@'}{perfil}. It takes a minute, and {quem} goes back to replying.",
+          "TEXTO_SEM_PERFIL": "Sign in again with your business Instagram. It takes a minute, and {quem} goes back to replying.",
+          "NO_MEIO": "{count} person to go. Sign in again, and {quem} picks up where it stopped. | {count} people to go. Sign in again, and {quem} picks up where it stopped."
         },
         "NAO_DEU": {
           "TITULO": "Signing in to Instagram didn’t work",
-          "TEXTO": "Your comments and replies are still here. Sign in again with {'@'}{perfil}. If Instagram opens with another profile, switch to {'@'}{perfil} before going on.",
-          "TEXTO_SEM_PERFIL": "Your comments and replies are still here. Sign in again with your business Instagram. If Instagram opens with another profile, switch to the business one before going on.",
+          "TEXTO": "Sign in again with {'@'}{perfil}. If another profile opens, switch before going on.",
+          "TEXTO_SEM_PERFIL": "Sign in again with your business Instagram. If another profile opens, switch before going on.",
           "AINDA_NAO": "I signed in with {'@'}{perfil} and it still didn’t work",
           "AINDA_NAO_SEM_PERFIL": "I signed in with the right Instagram and it still didn’t work",
-          "LIBERACAO": "Reading comments may not be released for {'@'}{perfil} yet. We are the ones who request the release: send the ready-made request.",
-          "LIBERACAO_SEM_PERFIL": "Reading comments may not be released for your Instagram yet. We are the ones who request the release: send the ready-made request."
+          "LIBERACAO": "Meta may still have to release {'@'}{perfil}. Send the ready-made request by email.",
+          "LIBERACAO_SEM_PERFIL": "Meta may still have to release your Instagram. Send the ready-made request by email.",
+          "LIBERACAO_COPIA": "Meta may still have to release {'@'}{perfil}. Copy the request and send it to us, on the usual WhatsApp or email.",
+          "LIBERACAO_COPIA_SEM_PERFIL": "Meta may still have to release your Instagram. Copy the request and send it to us, on the usual WhatsApp or email."
         },
         "EM_TESTE": {
-          "TITULO": "One step left: release {'@'}{perfil}",
-          "TITULO_SEM_PERFIL": "One step left: release your Instagram",
-          "TEXTO": "You signed in just fine. Meta, Instagram’s owner, still releases comment reading little by little, and we are the ones who request the release. Send the ready-made request and we take care of the rest.",
-          "JA_LIBERADO": "Did we tell you it’s released? Tap “Sign in to Instagram”.",
-          "TEXTO_SEM_EMAIL": "You signed in just fine. Meta, Instagram’s owner, still has to release comment reading, and we are the ones who request it."
+          "TITULO": "{'@'}{perfil} still has to be released",
+          "TITULO_SEM_PERFIL": "Your Instagram still has to be released",
+          "TEXTO": "Send the ready-made request by email. We sort it out with Meta.",
+          "JA_LIBERADO": "Did we tell you it’s released? Sign in to Instagram",
+          "TEXTO_SEM_EMAIL": "Copy the request and send it to us, on the usual WhatsApp or email. We sort it out with Meta."
         },
         "PEDIR": {
-          "TEXTO": "Only the account administrator can sign in to Instagram again. Copy the link to this screen and send it to them, on WhatsApp for example: they tap “Sign in to Instagram” and that’s it.",
-          "COPIAR": "Copy the link to this screen",
-          "COPIADO": "Link copied. Now just send it.",
-          "NAO_COPIOU": "I couldn’t copy it. Copy the address from the browser bar."
+          "TEXTO": "Send the link to this screen to whoever manages the account to sign in again."
         },
         "ERRO_RETRY_AUTO": "Instagram didn’t answer. I’ll try again by myself in 1 minute; if you prefer, tap “{botao}”.",
         "SUPORTE": {
-          "TITULO": "I couldn’t open the Instagram sign-in",
-          "TEXTO": "The problem is on our side, and trying again won’t fix it. Send the ready-made request to our team."
+          "TITULO": "Instagram didn’t open",
+          "TEXTO": "Send the ready-made request by email. We sort it out.",
+          "TEXTO_SEM_EMAIL": "Copy the request and send it to us, on the usual WhatsApp or email. We sort it out."
         }
       },
       "PEDIDO": {
         "LIBERAR": {
-          "BOTAO": "Request the release by email",
+          "BOTAO": "Request by email",
           "ASSUNTO": "Release Instagram for comments: {perfil} (account {conta})",
           "INTRO": "Hi! I want to release my Instagram for comment reading. Can you request the release?",
           "FRASE": "Release Instagram {perfil} for comment reading (account {conta})."
@@ -110,30 +107,16 @@
         "COPIAR": "Copy",
         "COPIADO": "Copied",
         "NAO_COPIOU": "I couldn’t copy it. Select the email and copy it.",
-        "SEM_EMAIL": "Copy this sentence and send it to whoever serves your business on the platform, through the channel you already use (WhatsApp or email):",
         "EMAIL": {
           "CONTA": "Account: {nome} (ID {id})",
           "PERFIL": "Instagram: {perfil}",
           "QUEM": "Requested by: {nome}",
           "CAIXA": "inbox {id}"
         },
-        "COPIAR_FRASE": "Copy the sentence"
-      },
-      "PROBLEM_FACEBOOK": "Facebook disconnected. Connect it again so I can read the comments and send the messages.",
-      "PROBLEM_FACEBOOK_AGAIN": "You are in, but Facebook has not released this Page’s comments yet. Tap again and accept everything. If it stays like this, talk to support.",
-      "PROBLEM_FACEBOOK_NO_PAGE": "You are in, but I did not find this Page on that Facebook account. Tap again, sign in as whoever manages the Page and keep it selected.",
-      "FACEBOOK_BACK": "Done, Facebook is back. I am reading the comments again.",
-      "PROBLEM_ADS": "The Meta Ads connection dropped. That is how I read this ad’s comments.",
-      "PROBLEM_ADS_GO": "The button opens another screen: connect again there and come back here."
-    },
-    "OLD_DIALOG": {
-      "OLDER": "1 more comment is older than 7 days and can't get a DM. It stays with you: reply in the comment. | {count} more comments are older than 7 days and can't get a DM. They stay with you: reply in the comment.",
-      "OLDER_FACEBOOK": "1 more comment is older than 7 days and can't get a Messenger message. It stays with you: reply in the comment. | {count} more comments are older than 7 days and can't get a Messenger message. They stay with you: reply in the comment.",
-      "OLDER_BOTH": "1 more comment is older than 7 days and can't get a message. It stays with you: reply in the comment. | {count} more comments are older than 7 days and can't get a message. They stay with you: reply in the comment."
+        "COPIAR_FRASE": "Copy the request"
+      }
     },
     "ON": {
-      "STARTED": "Done. I take care of new comments from now on.",
-      "STARTED_DONO": "Done. I'll send your message to: {who}.",
       "RESULT": "{sent} got a DM",
       "RESULT_FACEBOOK": "{sent} got a Messenger message",
       "RESULT_BOTH": "{sent} got a message",
@@ -142,18 +125,6 @@
       "RESULT_BOTH_ONE": "1 got a message",
       "REPLIED": "{replied} replied",
       "REPLIED_ONE": "1 replied",
-      "NO_RESULT": "No new comments yet. The numbers show up here.",
-      "PAUSED_TEXT": "New comments stay with you in the inbox.",
-      "PAUSE": "Pause",
-      "RESUME": "Resume",
-      "INBOX": "See in inbox",
-      "TO_SEE": "Waiting for you ({count})",
-      "TO_SEE_TITLE": "Waiting for you",
-      "TO_SEE_EMPTY": "Nothing needs you right now.",
-      "BEFORE": "Came in before you turned it on ({count})",
-      "BEFORE_TITLE": "Came in before you turned it on",
-      "LEFT": "Didn't need a reply ({count})",
-      "HIDDEN": "Hidden by me ({count})",
       "KIND": {
         "complaint": "Complaint. I didn't reply. It's in your inbox, marked urgent.",
         "hidden": "Spam. I hid it from the post.",
@@ -179,224 +150,10 @@
         "material_paused": "Asked for the material and has not received it yet.",
         "queue_off": "Was in line to get the message, but private messages were turned off."
       },
-      "KIND_PRIVADO": {
-        "skipped": "It didn’t look like a request, so I didn’t send.",
-        "unread": "Commented and I never got to read it, so I sent nothing.",
-        "not_caught": "Commented and I didn’t see it in time, so I sent nothing.",
-        "no_private": "Asked a question and I left it to you. Tap “Message in private” or reply on the comment.",
-        "kept": "Asked a question I couldn’t answer, so I left it to you. Tap “Message in private” or reply on the comment.",
-        "waiting": "Commented before the care was turned on, so I sent nothing.",
-        "failed": "I tried to send in private and it didn’t work. Tap “Message in private” to try again, or reply on the comment.",
-        "material_pending": "Asked for the material and has not received it yet.",
-        "queue_off": "Was in line when private messages were turned off. Hasn’t received it yet."
-      },
-      "KIND_PRIVADO_SEM_CONEXAO": {
-        "skipped": "It didn’t look like a request, so I didn’t send.",
-        "unread": "Commented and I never got to read it, so I sent nothing.",
-        "not_caught": "Commented and I didn’t see it in time, so I sent nothing.",
-        "no_private": "Asked a question and I left it to you.",
-        "kept": "Asked a question I couldn’t answer, so I left it to you.",
-        "waiting": "Commented before the care was turned on, so I sent nothing.",
-        "failed": "I tried to send in private and it didn’t work.",
-        "material_pending": "Asked for the material and has not received it yet.",
-        "queue_off": "Was in line when private messages were turned off. Hasn’t received it yet."
-      },
-      "OPEN_INBOX": "Open in inbox",
-      "SEE_ON_POST": "See it on the post",
-      "CLOSE_PERSON_MATERIAL": "Someone close to you. Send it to them too?",
-      "FIND_ON_NETWORK": "Look for {quem} in the comments.",
-      "FIND_ON_NETWORK_NO_NAME": "Look for this comment on the post.",
-      "OPEN_POST_AND_FIND": "On {rede}, open this post and look for {quem}.",
-      "OPEN_POST_AND_FIND_NO_NAME": "On {rede}, open this post and look for this comment.",
-      "REPLY_ON_NETWORK": "Reply on {rede}",
-      "OPEN_NETWORK": "Open {rede}",
-      "ANSWER_ARIA": "{acao}: {nome}",
-      "CHANGE": "Change what I reply",
       "SAVE_CHANGES": "Save changes",
       "LEAVE_CHANGES": "Leave without changes",
-      "SAVED": "Done, I saved your changes.",
-      "RESOLVED_HINT": "What I handled myself doesn't need you.",
-      "READ_OLD": "Read and send",
-      "STARTED_OLD_QUEUED": "Done. I'm reading the comments that were already here and I'll send it only to the people who asked.",
-      "REPLIED_YOURS": "Whoever replied is in your inbox, waiting for you.",
-      "REPLIED_DIRECT": "Whoever replied continues with {direct}.",
-      "SEE_ON_AD": "See it on the ad",
       "SAVE_AND_RESUME": "Save and resume",
-      "SAVE_PAUSED": "Save and keep paused",
-      "SAVED_AND_RESUMED": "Done. I saved it and I'm taking care of the comments again.",
-      "SEND_PRIVATE": {
-        "BUTTON": "Message in private",
-        "THIS_PERSON": "Send to this person",
-        "RETRY": "Try again",
-        "ARIA": "Message {nome} in private",
-        "QUEUED": "Sending to {nome}. In 1 minute it arrives, and this comment leaves here.",
-        "DONE": "Done. {nome} got the message in private.",
-        "GONE": "This comment no longer needs you: it was already answered or deleted.",
-        "NONE": "You can’t message in private here: reply on the comment.",
-        "DIALOG": {
-          "TITLE": "Message {nome} in private?",
-          "TITLE_FILE": "Message {nome} in private with “{material}”?",
-          "COMMENTED": "{nome} commented: “{comentario}”",
-          "ARRIVES": "In private, it arrives like this:",
-          "CHANNEL": "{rede} · message",
-          "IN_COMMENT": "On the comment, it shows: “{frase}”.",
-          "IN_COMMENT_MANY": "On the comment, a reply like this shows: “{frase}”.",
-          "MAY_CHANGE": "The agent may change a few words of the message to fit what the person wrote.",
-          "NO_UNDO": "Once sent, it can’t be deleted.",
-          "CONFIRM": "Send",
-          "BACK": "Back",
-          "NO_MATERIAL": "The message goes out with text only. The file or link is missing.",
-          "NO_MATERIAL_FOLLOWERS": "After the invitation, the message goes out with text only. The file or link is missing.",
-          "ADD_MATERIAL": "Add the material",
-          "ALL": {
-            "TITLE": "Send to the {count} person who asked? | Send to the {count} people who asked?",
-            "TITLE_FILE": "Send “{material}” to the {count} person who asked? | Send “{material}” to the {count} people who asked?",
-            "MAY_CHANGE": "The agent may change a few words to fit what each person wrote.",
-            "IN_COMMENT": "Each person also gets a reply on the comment, like this: “{frase}”.",
-            "CONFIRM": "Send to {count} | Send to all {count}",
-            "CONFIRM_TEXT_ONLY": "Send only the text to {count} | Send only the text to all {count}"
-          },
-          "CONFIRM_TEXT_ONLY": "Send only the text"
-        },
-        "ERRORS": {
-          "not_on": "Care is paused. Turn it back on and tap again.",
-          "no_private_mode": "This care replies only on the comment. To send DMs, tap “Change what I reply”.",
-          "too_old": "Older than 7 days and Meta no longer allows a private message. Tap “{ver}” and reply on the comment.",
-          "already_sent": "This person already got the message. Tap “See in inbox” to continue the conversation.",
-          "not_waiting": "This comment no longer needs you. The list was updated.",
-          "private_unavailable": "On this network a private message can’t be sent from here yet. Tap “{ver}” and reply on the comment.",
-          "ai_working": "The agent is looking at this comment right now. Tap “Try again” in a few minutes.",
-          "comment_not_found": "This comment is no longer here (deleted or already answered). The list was updated.",
-          "meta_unavailable": "Meta didn’t answer just now. Tap “Try again” in a few moments.",
-          "meta_recusou": "Meta didn’t let it through right now. Tap “Try again” or reply on the comment.",
-          "unsure": "I’m not sure it arrived: Meta didn’t answer. Tap “See in inbox” and check that the message is there.",
-          "nao_saiu": "The private message didn’t go out. Tap “Try again” or reply on the comment.",
-          "demorou": "I haven’t managed to send it yet. Tap “Try again” in a little while.",
-          "servidor": "We had a problem on our side. Tap “Try again”; if it continues, contact support.",
-          "outro": "I couldn’t send it just now. Tap “Try again”; if it continues, reply on the comment.",
-          "acesso": "Only people who can change the care message in private. Ask whoever manages the account.",
-          "rede": "I couldn’t send the request. Check your connection and tap “Try again”."
-        },
-        "CONNECT": {
-          "LOGIN": "The message to {nome} didn’t go: {rede} disconnected. Tap “Connect {rede}”. | The messages to {count} people didn’t go: {rede} disconnected. Tap “Connect {rede}”.",
-          "PERMISSION": "The message to {nome} didn’t go: {rede} asked for your permission again. Tap “Connect {rede}” and accept everything. | The messages to {count} people didn’t go: {rede} asked for your permission again. Tap “Connect {rede}” and accept everything.",
-          "AFTER": "Then come back here and tap “Message in private”.",
-          "BUTTON": "Connect {rede}",
-          "CURTO": "The message to {nome} wasn't sent. | The messages to {count} people weren't sent.",
-          "ANUNCIOS": "The message to {nome} didn’t go: the Meta Ads connection dropped. Tap “Connect Meta Ads”. | The messages to {count} people didn’t go: the Meta Ads connection dropped. Tap “Connect Meta Ads”.",
-          "ANUNCIOS_BUTTON": "Connect Meta Ads",
-          "NO_AVISO": "What to do is in the notice at the top of the screen.",
-          "VER_AVISO": "See the notice"
-        },
-        "TOAST": "Done. {nome} got the private message."
-      },
-      "QUEUE": {
-        "LEFT": "{count} person to go. | {count} people to go.",
-        "HOURS": "I will finish within {count} hour. | I will finish in about {count} hours.",
-        "HINT": "{rede} limits messages per hour. I keep going on my own.",
-        "PAUSED": "{count} person is in line. | {count} people are in line.",
-        "PAUSED_HINT": "Tap “Resume” and I will pick up where I stopped.",
-        "WHO": {
-          "instagram": "Instagram",
-          "facebook": "Facebook",
-          "both": "Meta"
-        },
-        "WHO_MIDDLE": {
-          "instagram": "Instagram",
-          "facebook": "Facebook",
-          "both": "Meta"
-        },
-        "LEAVING": "{count} person won’t get a private message | {count} people won’t get a private message",
-        "LEAVING_HINT": "Private messages were turned off. They will show up in “Waiting for you” in a few minutes. | Private messages were turned off. They will show up in “Waiting for you” in a few minutes."
-      },
-      "RETRY_ALL": {
-        "TITLE": "{count} person did not get it | {count} people did not get it",
-        "TEXT": "{rede} did not accept it right away. Tap “Try again” and I will send it once more.",
-        "BUTTON": "Try again",
-        "SEE": "See the person | See all {count} people",
-        "MORE": "See {count} more person | See {count} more people",
-        "CLOSE": "Close",
-        "GOING": "Sending again to {count} person | Sending again to {count} people",
-        "GOING_HINT": "You can leave this screen. I will let you know here when it is done.",
-        "GOING_REST": "You can leave this screen. I will keep sending.",
-        "DONE": "Done. {frase}",
-        "SENT_BUTTON": "I sent the button to {count} person. | I sent the button to {count} people.",
-        "SENT": "{count} person got it. | {count} people got it.",
-        "MISSED": "{count} did not get it: see “Waiting for you”. | {count} did not get it: see “Waiting for you”.",
-        "NONE": "I tried again and {rede} did not accept it. {count} person still did not get it. Tap “Message in private” or reply on the comment. | I tried again and {rede} did not accept it. {count} people still did not get it. Tap “Message in private” on each one or reply on the comment.",
-        "STILL_TITLE": "{count} person still did not get it | {count} people still did not get it",
-        "STILL_TEXT": "{rede} did not accept it. Tap “Try again”. If it still doesn’t work, open the list below and reply on the comment."
-      },
-      "TO_SEE_OFFLINE": "When {rede} is back, I will show who is waiting for you here.",
-      "EXPIRED_ALL": {
-        "TITLE": "{count} person is past the 7 days | {count} people are past the 7 days",
-        "TEXT": "Many people commented, and Meta only allows private messages up to 7 days after the comment. Tap “{ver}” and reply on the comment."
-      },
-      "MATERIAL": {
-        "TITLE": "{count} person asked for the material | {count} people asked for the material",
-        "TEXT": "Right now I only reply in the comment. Turn on private messages, then send it to everyone at once.",
-        "BUTTON": "Turn on private messages",
-        "ASK": "Private messages need to be turned on. Ask whoever manages the account.",
-        "NONE": "This network doesn’t allow it yet. Reply in the comment and say where to get the material.",
-        "PAUSED": "This care is paused. Resume it, then send it to everyone at once.",
-        "PENDING_TITLE": "{count} person hasn’t received the material yet | {count} people haven’t received the material yet",
-        "PENDING_TEXT": "Private messages are on. Tap “Message in private” to send it.",
-        "ASK_PAUSED": "This care is paused. To send the material, ask whoever manages the account.",
-        "WAITING_TITLE": "{count} person hasn’t received the private message yet | {count} people haven’t received the private message yet",
-        "PENDING_ALL_TEXT": "Private messages are on. The people who had already asked are still waiting.",
-        "SEND_ALL": "Send to {count} person | Send to all {count} people",
-        "GOING": "Sending to {count} person | Sending to {count} people",
-        "NONE_SENT": "{rede} did not accept it. {count} person still did not get it. | {rede} did not accept it. {count} people still did not get it.",
-        "NOT_STARTED": "I couldn’t start sending. Check your internet and tap “Try again”. No one gets it twice."
-      },
-      "REPLY_COMMENT": "Reply to the comment",
-      "VIEW": {
-        "TO_SEE": "Waiting for the team ({count})",
-        "TO_SEE_TITLE": "Waiting for the team",
-        "TO_SEE_EMPTY": "Nothing new for the team right now.",
-        "TO_SEE_OFFLINE": "When {rede} is back, I will show who is waiting for the team here.",
-        "BEFORE": "Came in before I started ({count})",
-        "BEFORE_TITLE": "Came in before I started",
-        "RESOLVED_HINT": "What I handled myself doesn't need the team.",
-        "REPLIED_YOURS": "Whoever replied is in the inbox, waiting for the team.",
-        "PAUSED_TEXT": "New comments stay with the team, in the inbox.",
-        "QUEUE": {
-          "PAUSED_HINT": "I will pick up where I stopped when this is resumed.",
-          "LEAVING_HINT": "Private messages were turned off. They will show up in “Waiting for the team” in a few minutes. | Private messages were turned off. They will show up in “Waiting for the team” in a few minutes."
-        },
-        "RETRY_ALL": {
-          "MISSED": "{count} did not get it: see “Waiting for the team”. | {count} did not get it: see “Waiting for the team”.",
-          "NONE": "I tried again and {rede} did not accept it. {count} person still did not get it. | I tried again and {rede} did not accept it. {count} people still did not get it."
-        },
-        "EXPIRED_ALL": {
-          "TEXT": "Many people commented, and Meta only allows private messages up to 7 days after the comment."
-        },
-        "KIND": {
-          "complaint": "Complaint. It's urgent.",
-          "hidden": "Spam. I hid it from the post.",
-          "failed": "I couldn't send the private message.",
-          "already_sent": "Already got the private message for this post.",
-          "unread": "I didn't get to read this comment.",
-          "unsure": "I'm not sure the private message went out: Meta didn't answer.",
-          "no_private": "Asked a question.",
-          "no_permission": "Asked a question. Meta didn't allow the private message.",
-          "paused": "Came in while I was paused.",
-          "waiting": "Came in before I started.",
-          "older": "Older than 7 days. I no longer reply.",
-          "skipped": "Didn't ask for what is being offered.",
-          "not_caught": "I didn't get to read this comment.",
-          "kept": "A topic I don't answer.",
-          "close_person": "Message from someone close.",
-          "skipped_comment": "It wasn't a question. I left it as is.",
-          "older_comment": "Older than 7 days. I no longer reply.",
-          "expired": "Past the 7-day limit for private messages.",
-          "material": "Asked for the material.",
-          "material_pending": "Asked for the material and has not received it yet.",
-          "material_older": "Asked for the material, but it's past the 7-day limit.",
-          "material_paused": "Asked for the material and has not received it yet.",
-          "queue_off": "Was in line, but private messages were turned off."
-        }
-      }
+      "SAVE_PAUSED": "Save and keep paused"
     },
     "DONO": {
       "STEP": "Step {step} of {total}",
@@ -467,13 +224,7 @@
         "REQUESTS": "People who don't follow you get it in “Requests”, in Direct."
       },
       "PREVIOUS": "Previous step",
-      "OLD_NOTE": "The one already here: I'll ask after you turn it on. | The {count} already here: I'll ask after you turn it on.",
-      "OLD_DIALOG": {
-        "TITLE": "Also read the comment already here? | Also read the {count} comments already here?",
-        "TEXT": "I'll read it and send the message if the person asked. | I'll read the {count} and send the message only to the people who asked.",
-        "CONFIRM": "Read and send",
-        "BACK": "Not now"
-      },
+      "OLD_NOTE": "The one already here: you decide after you turn it on. | The {count} already here: you decide after you turn it on.",
       "TONE": {
         "PLACEHOLDER": "E.g.: more formal, no emoji"
       }
@@ -506,19 +257,6 @@
         "CALLED": "Gets a DM"
       },
       "NONE": "Pick at least one.",
-      "BADGE_COMMENT": "I reply in the comment",
-      "STARTED": "Done. I'll answer the questions in the comment itself.",
-      "STARTED_BOTH": "Done. I'll reply in the comment and send your message to: {who}.",
-      "STARTED_OLD": "Done. I'm reading the comments that were already here and I'll answer the ones I can.",
-      "OLD": {
-        "TEXT": "I'll read it and reply in the comment, if I know the answer. | I'll read the {count} and reply in the comment to the ones I can.",
-        "CONFIRM": "Read and reply"
-      },
-      "OLD_BOTH": {
-        "TEXT": "I'll read it and reply in the comment or by DM, if I know the answer. | I'll read the {count} and reply in the comment or by DM to the ones I can.",
-        "CONFIRM": "Read and reply"
-      },
-      "OLDER": "1 more comment is older than 7 days. It stays with you. | {count} more comments are older than 7 days. They stay with you.",
       "RESULT": "{count} question answered in the comment | {count} questions answered in the comment",
       "SEE": {
         "TITLE": "The other questions",
@@ -731,26 +469,11 @@
         "OTHER_TOPIC": "If they write something else, the conversation continues with you or with your agent.",
         "ONCE_AD": "Each person goes through this path once on this ad."
       },
-      "STARTED": "Done. Whoever asks gets a button. Your message goes out after the person follows you.",
-      "RESULT": {
-        "NEW": "{count} new person following you | {count} new people following you",
-        "NEW_HINT": "They didn't follow you when they commented. Now they do.",
-        "ASKED": "Got the button",
-        "TAPPED": "Tapped the button",
-        "RECEIVED": "Got your message",
-        "MISSING": "{count} person tapped and hasn't got it yet. If they follow and tap again, I send it. | {count} people tapped and haven't got it yet. If they follow and tap again, I send it.",
-        "NONE_NEW": "{count} person got your message | {count} people got your message",
-        "FACEBOOK": "On Facebook, {count} got it right away. | On Facebook, {count} got it right away.",
-        "NONE_YET": "The button is already reaching people"
-      },
       "FACEBOOK": "On Facebook, whoever asks gets it right away.",
       "ON_AD": "On your ad",
       "ON_SAMPLE": "Example comment",
       "END": "End of the test. This is what people get.",
-      "STARTED_OLD": "Done. I'm reading the comments that were already here. Whoever asked gets the button.",
-      "OLD_TEXT": "I'll read it and send the button if the person asked. Your message goes out after they follow you. | I'll read the {count} and send the button to whoever asked. Your message goes out after the person follows you.",
-      "END_ONLY_TEXT": "End of the test. People get only this text, with no file and no link.",
-      "OLD_TEXT_BOTH": "I'll read it and reply in the comment, if I know the answer, or send the button if the person asked. Your message goes out after they follow you. | I'll read the {count}, reply in the comment to the ones I can and send the button to whoever asked. Your message goes out after the person follows you."
+      "END_ONLY_TEXT": "End of the test. People get only this text, with no file and no link."
     },
     "ARQUIVO": {
       "TITLE": "Want to send something along?",
@@ -773,18 +496,6 @@
       "PROMISED_MISSING": "The material is missing: add the file or the link."
     },
     "BADGE_SEM_LEITURA": "Stopped until {rede} is back",
-    "FIND": {
-      "LOOKING": "Looking for the comment…",
-      "STOPPED_POST": "This post has many comments and I haven’t found this one yet.",
-      "STOPPED_AD": "This ad has many comments and I haven’t found this one yet.",
-      "KEEP": "Keep looking",
-      "RETRY": "Try again",
-      "GONE": "I couldn’t find this comment. It may have been deleted on {rede}.",
-      "BACK": "Back to who’s waiting for you",
-      "ALL": "See all comments",
-      "FAILED": "I couldn’t open the comment right now.",
-      "AD_TITLE": "Comment on the ad"
-    },
     "SEM_PRIVADO": {
       "TITLE_POST": "Your post promises something to people who comment",
       "TITLE_AD": "Your ad promises something to people who comment",
@@ -793,7 +504,7 @@
         "BUTTON": "Turn on private messages"
       },
       "NOT_HERE": {
-        "TEXT": "This network doesn’t allow private messages yet. Whoever asks shows up in “Waiting for you”, and you reply in the comment."
+        "TEXT": "This network doesn’t allow private messages yet. Whoever asks shows up on this screen, and you reply in the comment."
       },
       "QUEUE": {
         "TITLE": "{count} person is in line to get a private message | {count} people are in line to get a private message",
@@ -804,6 +515,274 @@
       "TURNED_ON": {
         "DELIVERY": "To turn on private messages, finish the steps. Now choose how people get it.",
         "MESSAGE": "To turn on private messages, finish the steps. Now prepare the message."
+      }
+    },
+    "FILA": {
+      "ABRINDO": "Checking who is waiting for you…",
+      "VOLTAR": "Back",
+      "FECHAR": "Close",
+      "VER": "See",
+      "COPIAR": "Copy the link",
+      "COPIADO": "Link copied",
+      "NAO_COPIOU": "Couldn’t copy. Copy the address from the browser bar.",
+      "AGENTE": {
+        "INICIO": "The agent",
+        "MEIO": "the agent",
+        "DELE": "{nome}’s",
+        "DELE_SEM_NOME": "the agent’s"
+      },
+      "ALGUEM": {
+        "INICIO": "Someone",
+        "MEIO": "this person"
+      },
+      "TITULO": {
+        "RECLAMOU": "A complaint without a reply",
+        "PERGUNTOU": "A question without a reply",
+        "SEM_RESPOSTA": "A comment without a reply",
+        "ANTIGO": "A comment without a reply",
+        "PROXIMO": "A note from someone close to you",
+        "NAO_RECEBEU": "One person hasn’t got the material yet",
+        "NAO_RECEBEU_MENSAGEM": "One person hasn’t got the message yet",
+        "PRAZO": "One person hasn’t got the material yet",
+        "PRAZO_MENSAGEM": "One person hasn’t got the message yet",
+        "NAO_DEIXOU": "{rede} didn’t let the material through",
+        "NAO_DEIXOU_MENSAGEM": "{rede} didn’t let the message through",
+        "NAO_SEI": "Check whether the message arrived",
+        "MANDAR_TODOS": "{count} person hasn’t got the material yet | {count} people haven’t got the material yet",
+        "MANDAR_TODOS_MENSAGEM": "{count} person hasn’t got the message yet | {count} people haven’t got the message yet",
+        "DE_NOVO": "{count} person didn’t get the message | {count} people didn’t get the message",
+        "LIGAR": "One person asked for the material | {count} people asked for the material",
+        "LIGAR_FILA": "One person hasn’t got the message yet | {count} people haven’t got the message yet",
+        "ANTES": "{Quem} hasn’t read {count} comment yet | {Quem} hasn’t read {count} comments yet"
+      },
+      "MOTIVO": {
+        "RECLAMOU": "{Nome} complained",
+        "PERGUNTOU": "{Nome} asked",
+        "SEM_RESPOSTA": "{Nome} has no reply",
+        "ANTIGO": "{Nome}",
+        "PROXIMO": "{Nome} is close to you",
+        "NAO_RECEBEU": "{Nome} hasn’t got it yet",
+        "PRAZO": "{Nome} hasn’t got it yet",
+        "NAO_DEIXOU": "{Nome} didn’t get it",
+        "NAO_SEI": "{Nome} may not have got it"
+      },
+      "DICA": {
+        "PECA": "Ask {nome} to message you on Instagram.",
+        "PECA_MESSENGER": "Ask {nome} to message you on Messenger.",
+        "CONFIRA": "If it didn’t arrive, send it there.",
+        "PERGUNTE": "Ask whether it arrived.",
+        "PROXIMO": "This is someone close to you. Send it to them too?",
+        "NAO_SAIU": "It hasn’t gone out yet. Try once more.",
+        "NA_REDE": "The post opens on {rede}. Look for {nome} in the comments.",
+        "NA_REDE_SEM_POST": "On {rede}, open this post and look for {nome}."
+      },
+      "GRUPO": {
+        "NOMES": "{um}, {dois} and {count} more person | {um}, {dois} and {count} more people",
+        "DOIS": "{um} and {dois}",
+        "DE_NOVO": "It didn’t arrive the first time. Just send it again.",
+        "LIGAR": "Today {quem} only replies in the comments. Turn on private messages and send it. | Today {quem} only replies in the comments. Turn on private messages and send it to all {count}.",
+        "LIGAR_FILA": "Private messages are off. Turn them on again and send it. | Private messages are off. Turn them on again and send it to all {count}.",
+        "ANTES": "{Quem} replies to whoever needs it, and you only see what’s left."
+      },
+      "BOTAO": {
+        "RESPONDER": "Reply",
+        "MANDAR": "Send privately",
+        "ABRIR": "Open the conversation",
+        "MANDAR_TODOS": "Send to {count} | Send to all {count}",
+        "DE_NOVO": "Send again",
+        "LIGAR": "Turn on messages",
+        "DEIXAR_COM_O_AGENTE": "Leave it to {quem}",
+        "NA_REDE": "Reply on {rede}"
+      },
+      "SO_VE": "Only whoever manages the account can reply here. Send them the link to this screen.",
+      "SO_VE_GRUPO": "Only whoever manages the account can send from here. Send them the link to this screen.",
+      "OUTRAS": "Also waiting for you",
+      "OUTRAS_SO_VE": "Also without a reply",
+      "VER_MAIS": "See {count} more",
+      "VER_MAIS_PESSOAS": "See {count} more person | See {count} more people",
+      "ANTIGOS": "{count} old comment was left without a reply. | {count} old comments were left without a reply.",
+      "COMENTARIOS_ANTIGOS": "Older comments",
+      "EM_DIA": {
+        "TITULO": "{Quem} is looking after the comments",
+        "SEM_AGENTE": "All caught up",
+        "TEXTO": "Nobody needs you right now.",
+        "SEGUIDOR": "Whoever asks gets it after following you."
+      },
+      "COMECO": {
+        "TITULO": "All set",
+        "TEXTO": "As soon as someone comments, {quem} replies."
+      },
+      "LENDO": "{Quem} is reading {count} comment | {Quem} is reading {count} comments",
+      "MANDANDO": "{Quem} is sending to {count} person | {Quem} is sending to {count} people",
+      "TERMINA": "Done within {count} hour. | Done in about {count} hours.",
+      "PODE_SAIR": "You can leave this screen.",
+      "DEVOLVENDO": "Private messages were turned off. {count} person comes back to you in a few minutes. | Private messages were turned off. {count} people come back to you in a few minutes.",
+      "PAUSADO": {
+        "TITULO": "You paused the replies",
+        "TITULO_SO_VE": "The replies are paused",
+        "TEXTO": "{Quem} stopped replying to comments here.",
+        "COM_FILA": "{count} person still has to get it. Resume, and {quem} picks up where it stopped. | {count} people still have to get it. Resume, and {quem} picks up where it stopped.",
+        "SEM_ACESSO": "Send the link to this screen to whoever manages the account so the replies resume.",
+        "BOTAO": "Resume"
+      },
+      "PAROU": {
+        "TITULO": "{Quem} stopped replying",
+        "TEXTO": "Turn it on again on {deQuem} page.",
+        "SEM_ACESSO": "Send the link to this screen to whoever manages the account to turn {quem} on again.",
+        "BOTAO": "Open {deQuem} page"
+      },
+      "SEM_QUEM": {
+        "TITULO": "Choose who replies",
+        "TEXTO": "Without an agent, nobody replies to comments here.",
+        "SEM_ACESSO": "Send the link to this screen to whoever manages the account to sort it out.",
+        "BOTAO": "Choose the agent"
+      },
+      "FALTA": {
+        "TITULO": "Nobody is replying here",
+        "sem_chave": "The account’s AI isn’t connected yet.",
+        "sem_caixa": "{rede} isn’t connected yet.",
+        "outra_conta": "{rede} isn’t connected yet.",
+        "agentes_desligados": "Agents are turned off in this account.",
+        "BOTAO": "See what’s missing"
+      },
+      "QUEDA": {
+        "SEM_ACESSO": "Send the link to this screen to whoever manages the account to sign in again.",
+        "FACEBOOK": {
+          "TITULO": "Facebook disconnected",
+          "TEXTO": "Sign in again. It takes a minute, and {quem} goes back to replying.",
+          "DE_NOVO": "You signed in, but Facebook hasn’t cleared this Page yet. Sign in once more and accept everything.",
+          "SEM_PAGINA": "This Page isn’t on that Facebook. Sign in with whoever manages the Page and keep it checked.",
+          "BOTAO": "Sign in to Facebook"
+        },
+        "META_ADS": {
+          "TITULO": "Meta Ads disconnected",
+          "TEXTO": "Connect again on the next screen and come back here.",
+          "BOTAO": "Connect Ads"
+        }
+      },
+      "NAO_ABRIU": {
+        "TITULO": "Couldn’t open it right now",
+        "FALTA": "These comments can’t be opened",
+        "INSTAGRAM": "Instagram didn’t answer.",
+        "FACEBOOK": "Facebook didn’t answer.",
+        "CONECTAR": "Connect"
+      },
+      "RECADO": {
+        "LIGOU": "Done. {Quem} is now looking after new comments.",
+        "GUARDOU": "Done. Change saved.",
+        "GUARDOU_E_VOLTOU": "Done. {Quem} is looking after the comments again.",
+        "MANDANDO": "Sending to {nome}. It arrives in 1 minute.",
+        "RECEBEU": "Done. {Nome} got it.",
+        "RESOLVIDO": "All good. {Nome} no longer needs a reply.",
+        "RECEBERAM": "Done. {count} person got it. | Done. {count} people got it.",
+        "CONVITE_CHEGOU": "Done. The invite reached {count} person. | Done. The invite reached {count} people.",
+        "ENVIOU": "Sent. {Nome} can already see it on the post.",
+        "ENVIOU_ANUNCIO": "Sent. {Nome} can already see it on the ad.",
+        "APAGOU": "{Nome} deleted the comment. No reply needed anymore.",
+        "MOSTROU": "Done. The comment is showing on the post again.",
+        "MOSTROU_ANUNCIO": "Done. The comment is showing on the ad again.",
+        "NAO_MOSTROU": "The comment is still hidden. Tap Show on the post again.",
+        "NAO_SAIU": "It didn’t go out. Tap Send again. Nobody gets it twice.",
+        "CONEXAO_VOLTOU": "Done. {rede} is back, and {quem} is already looking after the comments.",
+        "NAO_ENVIOU": "The reply to {nome} didn’t go out. Your text is saved: tap Reply.",
+        "NAO_SEI_SE_ENVIOU": "The reply to {nome} may have gone out. Tap Reply to check."
+      },
+      "RESULTADO": "Results",
+      "NUMEROS": {
+        "RECEBERAM": "got it | got it",
+        "RESPONDERAM": "replied | replied",
+        "RESPONDIDOS": "comment answered | comments answered",
+        "PEDIRAM": "asked | asked",
+        "NOVOS": "new follower | new followers"
+      },
+      "AJUSTES_POST": "Settings for this post",
+      "AJUSTES_ANUNCIO": "Settings for this ad"
+    },
+    "RESPONDER": {
+      "TITULO": "Reply",
+      "CAMPO": "Your reply",
+      "PLACEHOLDER": "Write your reply",
+      "EXEMPLO_DIRECT": "E.g.: Hi! Message me on Instagram and I’ll send it",
+      "EXEMPLO_MESSENGER": "E.g.: Hi! Message me on Messenger and I’ll send it",
+      "PUBLICO": "It shows on the post, for everyone.",
+      "PUBLICO_ANUNCIO": "It shows on the ad, for everyone.",
+      "VAZIO": "Write your reply first.",
+      "ENVIAR": "Send",
+      "ENVIANDO": "Sending…",
+      "DE_NOVO": "Send again",
+      "CONFERIR": "Check",
+      "CONFERINDO": "Checking…",
+      "ENTRAR": "Sign in and send",
+      "ENTRAR_FORA": "Connect {rede}",
+      "MANDAR": "Send the material privately",
+      "AVISO": {
+        "NAO_SAIU": "It didn’t go out. Tap Send again.",
+        "NAO_SEI": "Your reply may have gone out. Tap Check.",
+        "NAO_RESPONDEU": "{rede} still isn’t answering. Try again in a little while.",
+        "CAIU": "{rede} disconnected. Sign in again, and your reply goes along.",
+        "CAIU_FORA": "{rede} disconnected. Connect again on the next screen and come back here. Your reply is kept.",
+        "SEM_ACESSO": "{rede} disconnected. Send the link to whoever manages the account to sign in again. Your reply is kept.",
+        "SEM_PERMISSAO": "You don’t have access to reply on this {rede}. Send the link to whoever manages the account.",
+        "NAO_ENTROU": "Not signed in yet. Tap Sign in and send again.",
+        "SEM_PAGINA": "This Page isn’t on that Facebook. Sign in with whoever manages the Page and keep it checked."
+      }
+    },
+    "MANDAR": {
+      "TITULO": "Send privately",
+      "RECEBE": "{nome} gets this:",
+      "RECEBE_TODOS": "This person gets this: | All {count} people get this:",
+      "ESCREVA": "Write the message, without the material. {nome} and whoever asks later will get it.",
+      "ESCREVA_TODOS": "Write the message, without the material. This person and whoever asks later will get it. | Write the message, without the material. All {count} people and whoever asks later will get it.",
+      "ESCREVA_SEGUE": "Write the message, without the material. {nome} and whoever asks later will get it once they follow you.",
+      "ESCREVA_SEGUE_TODOS": "Write the message, without the material. This person and whoever asks later will get it once they follow you. | Write the message, without the material. All {count} people and whoever asks later will get it once they follow you.",
+      "CAMPO": "Private message",
+      "EXEMPLO": "E.g.: Hi! I saw your comment. What are you looking for?",
+      "VAZIO": "Write the message first.",
+      "TROCA": "{Quem} may change a few words to match the comment.",
+      "SEGUE": "The person follows you, taps the button and gets the material.",
+      "SEGUE_SEM": "The person follows you, taps the button and gets your message.",
+      "NO_COMENTARIO": "The comment shows: “{frase}”",
+      "NO_COMENTARIO_VARIA": "The comment shows something like: “{frase}”",
+      "SEM_VOLTA": "Once sent, it can’t be deleted.",
+      "BOTAO": "Send",
+      "BOTAO_TODOS": "Send | Send to all {count}",
+      "DE_NOVO": "Send again",
+      "ERRO": "It didn’t go out. Tap Send again. Nobody gets it twice.",
+      "FALTA": {
+        "TITULO": "The material is missing",
+        "TEXTO": "Without the file or the link, you write what {nome} will get.",
+        "TEXTO_TODOS": "Without the file or the link, you write what this person will get. | Without the file or the link, you write what all {count} people will get.",
+        "COLOCAR": "Add the material",
+        "SEM_ELE": "Continue without it"
+      }
+    },
+    "AJUSTES_DO_CUIDADO": {
+      "MATERIAL": "Material and first message",
+      "QUEM": {
+        "TITULO": "Who replies",
+        "NINGUEM": "Without an agent, only your message goes out",
+        "DOIS": "{nomes}, in the comments and privately",
+        "COMENTARIO": "{nomes}, in the comments",
+        "PRIVADO": "{nomes}, privately"
+      },
+      "PAUSAR": {
+        "TITULO": "Pause the replies",
+        "POST": "The post stays up. Only {quem} stops replying.",
+        "ANUNCIO": "The ad keeps running. Only {quem} stops replying."
+      },
+      "VOLTAR": {
+        "TITULO": "Resume",
+        "TEXTO": "{Quem} goes back to replying to comments here."
+      },
+      "OUTROS": {
+        "TITULO": "Other comments",
+        "QUANTOS": "{count} without a reply for more than 7 days",
+        "NENHUM": "None of them needs you",
+        "ANTIGOS": "Without a reply for more than 7 days",
+        "NAO_PEDIAM": "Didn’t need a reply",
+        "ESCONDIDOS": "Hidden by {quem}",
+        "MOSTRAR": "Show on the post",
+        "MOSTRAR_ANUNCIO": "Show on the ad"
       }
     }
   }

@@ -54,8 +54,9 @@ module Autonomia::Guide::Formatos::Fontes
     arquivo.to_s.delete_prefix(Rails.root.to_s + File::SEPARATOR)
   end
 
-  def origem(arquivo, node)
-    "#{relativo(arquivo)}:#{node.location.start_line}"
+  # Arquivo e método, nunca a linha: com ela, um comentário a mais no controller mudava o gerado (#2582).
+  def origem(arquivo, metodo)
+    "#{relativo(arquivo)}##{metodo}"
   end
 
   def definicoes(arquivo)

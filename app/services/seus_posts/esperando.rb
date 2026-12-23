@@ -3,8 +3,11 @@
 # chamada por post.
 #
 # Espera a conta o comentário de primeiro nível de outra pessoa, não escondido e sem resposta da conta. Aqui saem só os
-# ids, lidos da Meta. Quem já recebeu o privado sai depois, em SeusPosts::Leitura, que lê o banco a cada vez. Post com
-# mais comentários do que os COMENTARIOS_POR_POST lidos vem com `mais: true`: a conta é "pelo menos".
+# ids, lidos da Meta. Quem já recebeu o privado e quem o painel do cuidado tira da fila (#4059, SeusPosts::ForaDaEspera) saem depois, em
+# SeusPosts::Leitura, que lê o banco a cada vez: para isso vai em `linhas`, de cada um, quem escreveu, quando e se tem texto. O texto nunca é
+# guardado. Post com
+# mais comentários do que os COMENTARIOS_POR_POST lidos vem com `mais: true`: a conta é "pelo menos". Quando o último lido já passou de 7
+# dias, vai também `resto_antigo: true`: com o cuidado no post, que só fala dos de até 7 dias, a conta é exata (SeusPosts::ForaDaEspera).
 #
 # No Instagram, a resposta da conta vem em dobro e às vezes sem `from`: Crm::MetaAds::InstagramCommentThreads diz
 # qual é da conta (#2313). Sem a permissão de ler comentários, `needs_permission`, como no F1.
@@ -20,16 +23,33 @@ class SeusPosts::Esperando < Crm::MetaAds::Organico::Lugar
   # Teto de mídias de anúncio lidas por leitura (os anúncios mais recentemente ativados primeiro): a leitura fica
   # guardada 15 minutos (SeusPosts::Leitura), e o teto segura o tempo dela.
   ANUNCIOS_POR_LEITURA = 10
+  # Teto de comentários da Página com mais respostas do que as que vieram, conferidos à parte (#4059): acima dele, contam como sem resposta.
+  CONFERIDOS_POR_LEITURA = 10
+  LEITURA = Crm::MetaAds::ComentariosIa::LeituraEmPaginas
 
   private
 
   def numeros
     posts = Array(ler(chamada).to_h['data'])
     @sem_leitura = Set.new
+    @esperam = Set.new
     anuncios = instagram? ? midias_dos_anuncios(posts.pluck('id').map(&:to_s)) : []
-    @respostas_do_painel = respostas_do_painel(posts + anuncios.pluck(:midia)) if instagram?
+    lidos = posts + anuncios.pluck(:midia)
+    @respostas_do_painel = respostas_do_painel(lidos) if instagram?
     pendentes = posts.to_h { |post| [post['id'].to_s, pendentes_do_post(post['comments'].to_h)] }
-    { status: 'ok', pendentes: incompletos(com_anuncios(pendentes, anuncios)) }
+    { status: 'ok', pendentes: incompletos(com_anuncios(pendentes, anuncios)), linhas: linhas(lidos) }
+  end
+
+  # { comment_id => { from_id:, momento:, texto:, post_id: } }, só de quem espera.
+  def linhas(posts)
+    posts.each_with_object({}) do |post, todas|
+      Array(post.dig('comments', 'data')).each do |comentario|
+        next unless @esperam.include?(comentario['id'].to_s)
+
+        todas[comentario['id'].to_s] = { from_id: comentario.dig('from', 'id')&.to_s, momento: comentario['timestamp'] || comentario['created_time'],
+                                         texto: (comentario['text'] || comentario['message']).present?, post_id: post['id'].to_s }
+      end
+    end
   end
 
   # Post com anúncio cuja mídia não foi lida nesta leitura (sem a mídia guardada, além do teto ou fora do ar): a conta é
@@ -88,7 +108,10 @@ class SeusPosts::Esperando < Crm::MetaAds::Organico::Lugar
 
   def pendentes_do_post(edge)
     linhas = Array(edge['data'])
-    { ids: instagram? ? pendentes_instagram(linhas) : pendentes_pagina(linhas), mais: edge.dig('paging', 'next').present? }
+    ids = instagram? ? pendentes_instagram(linhas) : pendentes_pagina(linhas)
+    @esperam.merge(ids)
+    pendente = { ids: ids, mais: edge.dig('paging', 'next').present? }
+    pendente[:mais] && LEITURA.antiga?(linhas.last.to_h) ? pendente.merge(resto_antigo: true) : pendente
   end
 
   def pendentes_instagram(linhas)
@@ -111,14 +134,30 @@ class SeusPosts::Esperando < Crm::MetaAds::Organico::Lugar
   end
 
   def pendentes_pagina(linhas)
-    pagina = channel.page_id.to_s
-    linhas.filter_map do |comentario|
-      respostas = Array(comentario.dig('comments', 'data'))
-      next if comentario.dig('from', 'id').to_s == pagina || comentario['is_hidden'] == true ||
-              respostas.any? { |resposta| resposta.dig('from', 'id').to_s == pagina }
+    linhas.reject { |comentario| da_pagina?(comentario) || comentario['is_hidden'] == true || respondido_pela_pagina?(comentario) }
+          .map { |comentario| comentario['id'].to_s }
+  end
 
-      comentario['id'].to_s
-    end
+  def da_pagina?(item)
+    item.dig('from', 'id').to_s == channel.page_id.to_s
+  end
+
+  # O painel lê mais respostas de cada comentário do que as que vêm com os posts: a da conta pode estar entre elas.
+  def respondido_pela_pagina?(comentario)
+    respostas = comentario['comments'].to_h
+    return true if Array(respostas['data']).any? { |resposta| da_pagina?(resposta) }
+
+    respostas.dig('paging', 'next').present? && respondido_mais_adiante?(comentario['id'])
+  end
+
+  def respondido_mais_adiante?(comment_id)
+    @conferidos = @conferidos.to_i + 1
+    return false if @conferidos > CONFERIDOS_POR_LEITURA
+
+    Array(ler_do_post(api.seus_posts_page_replies(comment_id)).to_h['data']).any? { |resposta| da_pagina?(resposta) }
+  rescue Crm::MetaAds::Organico::Indisponivel => e
+    Rails.logger.warn("[SeusPosts] conta=#{channel.account_id} respostas=unavailable code=#{e.codigo}")
+    false
   end
 
   def chamada

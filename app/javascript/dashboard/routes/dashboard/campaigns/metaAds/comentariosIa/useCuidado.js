@@ -1,5 +1,15 @@
-import { getCurrentScope, onScopeDispose, ref, toValue, watch } from 'vue';
+import {
+  computed,
+  getCurrentScope,
+  onScopeDispose,
+  ref,
+  toValue,
+  triggerRef,
+  watch,
+} from 'vue';
 import ComentariosIaAPI from 'dashboard/api/comentariosIa';
+import { comPrazo } from './comPrazo';
+import { lendoAgora } from './filaDoCuidado';
 
 // Comentários que viram cliente (#2212): o cuidado de um post (Seus posts, B1) ou de um anúncio (B2). Recebe o alvo
 // { kind: 'post' | 'ad', id, perfil } (valor, ref ou getter; null não lê nada) e guarda o Painel do servidor. As escritas devolvem true
@@ -139,7 +149,7 @@ export function useCuidado(alvo) {
     erro.value = null;
     motivo.value = null;
     try {
-      const { data } = await ComentariosIaAPI.getCuidado(target());
+      const { data } = await comPrazo(ComentariosIaAPI.getCuidado(target()));
       if (minha === leitura) painel.value = data;
     } catch (error) {
       if (minha === leitura) {
@@ -157,7 +167,7 @@ export function useCuidado(alvo) {
     salvando.value = true;
     falhaAoSalvar.value = null;
     try {
-      const { data } = await chamada();
+      const { data } = await comPrazo(chamada());
       if (data && deQuem === lido) {
         releitura += 1;
         painel.value = data;
@@ -251,7 +261,7 @@ export function useCuidado(alvo) {
   // e a tela diz que não conseguiu ver ou guardar, sem travar o passo.
   const lerOuNull = async chamada => {
     try {
-      const { data } = await chamada();
+      const { data } = await comPrazo(chamada());
       return data;
     } catch {
       return null;
@@ -264,7 +274,7 @@ export function useCuidado(alvo) {
   // "Ler e mandar" os comentários que chegaram antes de ligar: o servidor põe na fila e o Painel é lido de novo.
   const lerAntigos = async () => {
     const valeu = await escrever(async () => {
-      await ComentariosIaAPI.lerAntigos(target());
+      await comPrazo(ComentariosIaAPI.lerAntigos(target()));
       return { data: null };
     });
     if (valeu) await carregar();
@@ -296,18 +306,27 @@ export function useCuidado(alvo) {
     relogio = null;
   };
   // Só a leitura completa decide o que o comentário virou: com a Meta fora do ar o servidor devolve a lista vazia, e no
-  // anúncio das duas redes, só a de uma delas. Comentário que "sumiu" numa leitura assim não saiu nem foi apagado.
+  // anúncio das duas redes, só a de uma delas. Comentário que "sumiu" numa leitura assim não saiu nem foi apagado. O mesmo quando a Meta
+  // falhou no meio da lista (#4059, `unread_recent`).
   const leituraCompleta = data =>
     data?.status === 'ready' &&
+    data.unread_recent !== 'failed' &&
     Object.values(data.network_status || {}).every(
       status => status === 'ready'
     );
+  // Com mais comentários recentes do que o teto da leitura ('limit'), só o que é mais novo que o último lido (`read_until`) se sabe que
+  // deixou a lista: o mais velho pode só ter passado para depois do teto.
+  const foiAlcancado = hora => {
+    const { unread_recent: falta, read_until: ate } = painel.value || {};
+    if (falta !== 'limit') return true;
+    return Boolean(hora && ate) && new Date(hora) > new Date(ate);
+  };
   const lerSemErro = async () => {
     const deQuem = chaveDo(target());
     releitura += 1;
     const minha = releitura;
     try {
-      const { data } = await ComentariosIaAPI.getCuidado(target());
+      const { data } = await comPrazo(ComentariosIaAPI.getCuidado(target()));
       if (deQuem !== chaveDo(target()) || minha !== releitura) return false;
       painel.value = data;
       return leituraCompleta(data);
@@ -330,10 +349,14 @@ export function useCuidado(alvo) {
       .forEach(id => guardarPrivado(id, null));
   const naFilaDoLimite = () => painel.value?.queue?.retrying || [];
   const acabou = (id, estado, item, completa) => {
-    if (!item && !completa) return;
     // #4010: bateu no limite por hora da Meta. Não saiu ainda: quem conta é o aviso da fila.
     if (!item && naFilaDoLimite().includes(id)) {
       guardarPrivado(id, null);
+      return;
+    }
+    // Não se sabe se saiu (a leitura não veio inteira ou não chega até ele): a tela não diz que sim, e depois da espera não diz mais nada.
+    if (!item && !(completa && foiAlcancado(estado.hora))) {
+      if (Date.now() > estado.ate) guardarPrivado(id, null);
       return;
     }
     if (!item) {
@@ -352,8 +375,10 @@ export function useCuidado(alvo) {
       guardarPrivado(id, { ...estado, fase: 'recusou', erro: 'demorou' });
     }
   };
+  let fechada = false;
   const acompanhar = () => {
-    if (relogio) return;
+    // A leitura em andamento quando a tela fechou não arma outra.
+    if (relogio || fechada) return;
     relogio = setTimeout(async () => {
       relogio = null;
       if (!naFila().length) return;
@@ -372,7 +397,8 @@ export function useCuidado(alvo) {
     if (!DO_COMENTARIO.includes(codigo)) return;
     const completa = await lerSemErro();
     const item = itemDe(id);
-    if (!item && completa) guardarPrivado(id, { fase: 'sumiu' });
+    if (!item && completa && foiAlcancado(estado.hora))
+      guardarPrivado(id, { ...estado, fase: 'sumiu' });
     else if (item?.can_send_private) guardarPrivado(id, null);
   };
   const mandarPrivado = async id => {
@@ -384,10 +410,11 @@ export function useCuidado(alvo) {
       antes: item?.owner_tried_at || null,
       autor: item?.author,
       network: item?.network,
+      hora: item?.created_time,
     };
     guardarPrivado(id, { ...estado, fase: 'enviando' });
     try {
-      await ComentariosIaAPI.mandarPrivado(target(), id);
+      await comPrazo(ComentariosIaAPI.mandarPrivado(target(), id));
     } catch (error) {
       if (deQuem !== chaveDo(target())) return false;
       const codigo = falhaDoPrivado(error);
@@ -413,16 +440,15 @@ export function useCuidado(alvo) {
   const deNovo = ref(PARADO);
   let relogioDaFila = null;
   let leiturasDaFila = 0;
-  // O servidor aceitou o pedido, e a leitura seguinte falhou: a tela ainda não sabe da fila, e o botão continua girando até ler.
-  let aceitoSemLer = false;
-  let fechada = false;
   const pararDeOlharAFila = () => {
     clearTimeout(relogioDaFila);
     relogioDaFila = null;
   };
   const olharAFila = () => {
     pararDeOlharAFila();
-    const mandando = aceitoSemLer || naFilaDoLimite().length > 0;
+    // #4059: com o agente lendo os comentários de antes de ligar, também: a tela mostra quem sobrou para a dona.
+    const mandando =
+      naFilaDoLimite().length > 0 || lendoAgora(painel.value) > 0;
     const esperando =
       painel.value?.care === 'on' && painel.value?.queue?.waiting > 0;
     if (!mandando) leiturasDaFila = 0;
@@ -432,24 +458,54 @@ export function useCuidado(alvo) {
       mandando && leiturasDaFila < ESPERA_DA_FILA.depressa
         ? ESPERA_DA_FILA.cada
         : ESPERA_DA_FILA.devagar;
+    const agenteLendo = lendoAgora(painel.value) > 0;
     relogioDaFila = setTimeout(async () => {
       leiturasDaFila += 1;
+      const antes = painel.value;
       if (!document.hidden) await lerSemErro();
+      // O tempo do agente acabou, e nenhuma leitura chegou: a tela refaz a conta com o que já sabe, e quem ele não leu volta para a fila.
+      if (agenteLendo && painel.value === antes && !lendoAgora(antes))
+        triggerRef(painel);
       olharAFila();
     }, espera);
   };
-  watch(painel, () => {
-    if (aceitoSemLer) deNovo.value = PARADO;
-    aceitoSemLer = false;
-    olharAFila();
-  });
+  watch(painel, olharAFila);
+  // Quem cada pedido por todos alcança.
+  const ALCANCA = { mandarDeNovo: 'can_retry', mandarATodos: 'can_send_all' };
+  // O servidor aceitou, e a leitura seguinte falhou: estas pessoas já estão na fila dele, e a tela as mostra assim até ler de novo.
+  // Quantas são, é ele quem diz: a lista pode ter mudado entre a leitura e o toque.
+  // `pedidas`: quem o botão alcançava no toque; o comentário que chegou depois não entra.
+  const porNaFila = (pedidas, quantas) => {
+    const { to_see: lista = [], queue } = painel.value || {};
+    const vao = lista.filter(({ id }) => pedidas.includes(id));
+    // Uma leitura que chegou durante o pedido já as tirou da lista.
+    if (!vao.length) return;
+    const antes = naFilaDoLimite();
+    const novas = Array.from({ length: quantas }, (_, i) => vao[i]?.id).filter(
+      id => !id || !antes.includes(id)
+    );
+    painel.value = {
+      ...painel.value,
+      to_see: lista.filter(item => !vao.includes(item)),
+      queue: {
+        ...queue,
+        // Quem ainda está indo num pedido anterior continua na conta, uma vez só.
+        retrying: [...antes, ...novas],
+      },
+    };
+  };
   const pedirPorTodos = async qual => {
     if (deNovo.value.indo) return false;
     const deQuem = chaveDo(target());
     deNovo.value = { indo: true, erro: null, qual };
     let erroDoPedido = null;
+    let naFilaDele = 0;
+    const pedidas = (painel.value?.to_see || [])
+      .filter(item => item[ALCANCA[qual]])
+      .map(({ id }) => id);
     try {
-      await ComentariosIaAPI[qual](target());
+      const { data } = await comPrazo(ComentariosIaAPI[qual](target()));
+      naFilaDele = data.queued;
     } catch (error) {
       erroDoPedido = falhaDoPrivado(error);
     }
@@ -461,9 +517,9 @@ export function useCuidado(alvo) {
     if (!erroDoPedido) await lerSemErro();
     if (deQuem !== chaveDo(target())) return false;
     if (!erroDoPedido && !caiu && painel.value === antes) {
-      aceitoSemLer = true;
-      olharAFila();
-      return true;
+      // Ninguém entrou na fila, e a tela não sabe por quê: diz que não saiu.
+      if (naFilaDele) porNaFila(pedidas, naFilaDele);
+      else erroDoPedido = 'meta_unavailable';
     }
     // A conexão falhou no toque e voltou na leitura: nada saiu, e a tela diz.
     if (caiu && painel.value?.status === 'ready')
@@ -474,6 +530,27 @@ export function useCuidado(alvo) {
   const mandarDeNovo = () => pedirPorTodos('mandarDeNovo');
   const mandarATodos = () => pedirPorTodos('mandarATodos');
 
+  // #4059: o comentário que a pessoa acabou de responder sai da fila na hora, e não volta numa leitura atrasada. O que ela mostrou de novo sai
+  // só dos escondidos: se ainda espera resposta, a releitura o põe na fila.
+  const resolvidos = ref([]);
+  const resolver = id => {
+    resolvidos.value = [...resolvidos.value, id];
+  };
+  const mostrados = ref([]);
+  const tirarDosEscondidos = id => {
+    mostrados.value = [...mostrados.value, id];
+  };
+  const sem = (lista, ids) =>
+    (lista || []).filter(({ id }) => !ids.value.includes(id));
+  const naTela = computed(
+    () =>
+      painel.value && {
+        ...painel.value,
+        to_see: sem(painel.value.to_see, resolvidos),
+        hidden: sem(painel.value.hidden, mostrados),
+      }
+  );
+
   watch(target, carregar, { immediate: true, deep: true });
   // Outro alvo: o que valia para o anterior sai, e nenhuma releitura pendente cai no novo.
   watch(
@@ -481,8 +558,9 @@ export function useCuidado(alvo) {
     () => {
       parar();
       pararDeOlharAFila();
-      aceitoSemLer = false;
       privados.value = {};
+      resolvidos.value = [];
+      mostrados.value = [];
       deNovo.value = PARADO;
     }
   );
@@ -495,6 +573,9 @@ export function useCuidado(alvo) {
 
   return {
     painel,
+    naTela,
+    resolver,
+    tirarDosEscondidos,
     carregando,
     erro,
     motivo,
@@ -517,6 +598,7 @@ export function useCuidado(alvo) {
     mandarDeNovo,
     mandarATodos,
     relerSemErro: lerSemErro,
+    foiAlcancado,
   };
 }
 

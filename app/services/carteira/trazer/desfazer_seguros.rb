@@ -16,10 +16,12 @@ class Carteira::Trazer::DesfazerSeguros
   BLOCO = Carteira::Trazer::SegurosDaLista::BLOCO
 
   def initialize(importacao)
+    @importacao = importacao
     @lista = Carteira::Trazer::SegurosDaLista.new(importacao)
   end
 
   def call(&)
+    Carteira::SoPeloEmail.desfazer(@importacao)
     return unless @lista.tem?
 
     devolver(&)

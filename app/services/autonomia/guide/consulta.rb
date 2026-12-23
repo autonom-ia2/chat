@@ -68,7 +68,8 @@ class Autonomia::Guide::Consulta
 
     return indisponivel(recurso, resposta.codigo) unless resposta.codigo.to_i == 200
 
-    ::Autonomia::Guide::Resumo.new(corpo: resposta.corpo, campos: campos, teto: teto).texto
+    ::Autonomia::Guide::Resumo.new(corpo: resposta.corpo, campos: campos, teto: teto,
+                                   filtros: sobras(recurso, parametros).merge(filtros_enviados(filtros))).texto
   rescue Recusada => e
     e.message
   rescue StandardError => e

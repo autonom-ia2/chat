@@ -14,6 +14,18 @@ class Autonomia::Agents::Tools::Native::CotarSeguroGarantia < Autonomia::Agents:
   TEXTO_DOS_DADOS = 'Para cotar ainda falta, ou veio fora do formato: %<campos>s. Peça ao cliente só isso, sem repetir o que ele já ' \
                     'disse, e chame de novo com tudo o que já tem. Ele já disse que não sabe: use a suposição da sua instrução (4.4) e ' \
                     'ponha o campo em supostos. O resto que ele não disse vai como null, nunca inventado.'.freeze
+  TEXTO_DO_PROCESSO = ' O número do processo tem 20 dígitos (0000000-00.0000.0.00.0000): mande só ele, inteiro, sem a vara nem outro texto. ' \
+                      'Se você já tem o número inteiro, não pergunte ao cliente: chame de novo com ele.'.freeze
+  TEXTO_DO_ADMINISTRATIVO = ' O número é o do processo administrativo do débito, sem outro texto; ele costuma estar na CDA ou no auto de ' \
+                            'infração.'.freeze
+  TEXTO_SEM_NUMERO = ' O número nunca é suposto. O cliente não tem: não pergunte de novo, chame montar_caso_garantia com caso %<caso>s e o ' \
+                     'que você já sabe, e ela leva o caso à equipe.'.freeze
+  TEXTO_DO_ACRESCIMO = 'O acréscimo passa de 30%%, e esta seguradora não faz. Nada foi cotado. Não peça o percentual de novo: diga ao cliente ' \
+                       'em uma frase que a equipe cota esse caso com ele, e chame montar_caso_garantia com caso %<caso>s e o que você já ' \
+                       'sabe, com o percentual em o_que_o_cliente_contou. Ela leva o caso à equipe e diz se falta algo.'.freeze
+  # O caso de `montar_caso_garantia` de cada garantia de processo.
+  CASOS = { 'recursal' => 'outra', 'civel' => 'judicial_civel', 'trabalhista' => 'execucao_trabalhista', 'execucao_fiscal' => 'judicial_fiscal',
+            'fiscal_antecipatoria' => 'judicial_fiscal' }.freeze
   TEXTO_DO_TETO = 'A garantia passa de 30% do valor do documento, e esta seguradora não cobre mais que isso. Diga ao cliente em uma ' \
                   'frase que esse valor precisa da equipe e passe a conversa. A nota para a equipe já foi deixada.'.freeze
   TEXTO_DO_VALOR = 'Para esse valor a equipe precisa pedir um aumento à seguradora. Diga isso ao cliente em uma frase, sem falar de ' \
@@ -77,10 +89,26 @@ class Autonomia::Agents::Tools::Native::CotarSeguroGarantia < Autonomia::Agents:
   private
 
   def recusa_do_pedido
+    return acrescimo_com_a_equipe if pedido_da_garantia.acrescimo_acima_do_teto?
+
     faltando = pedido_da_garantia.faltando
-    return recusar('dados_da_garantia', format(TEXTO_DOS_DADOS, campos: faltando.join(', ')), faltando: faltando) if faltando.any?
+    return recusar('dados_da_garantia', texto_dos_dados(faltando), faltando: faltando) if faltando.any?
 
     com_a_equipe(TEXTO_DO_TETO) if pedido_da_garantia.acima_do_teto?
+  end
+
+  # Sem nota daqui: quem deixa é `montar_caso_garantia`, com o caso inteiro.
+  def acrescimo_com_a_equipe
+    recusar('acrescimo_com_a_equipe', format(TEXTO_DO_ACRESCIMO, caso: CASOS.fetch(pedido_da_garantia.modalidade)))
+  end
+
+  def texto_dos_dados(faltando)
+    texto = format(TEXTO_DOS_DADOS, campos: faltando.join(', '))
+    caso = CASOS[pedido_da_garantia.modalidade]
+    return texto unless caso && faltando.include?('numero_do_documento')
+
+    do_numero = pedido_da_garantia.modalidade == 'fiscal_antecipatoria' ? TEXTO_DO_ADMINISTRATIVO : TEXTO_DO_PROCESSO
+    "#{texto}#{do_numero}#{format(TEXTO_SEM_NUMERO, caso: caso)}"
   end
 
   # A garantia de um contrato que já começou há meses (#3991).
@@ -163,6 +191,7 @@ class Autonomia::Agents::Tools::Native::CotarSeguroGarantia < Autonomia::Agents:
   def responder(feita)
     return if feita.nil?
 
+    nota_da_vara(feita, garantia['tribunal'])
     if feita.cotacao['pendente']
       nota('cotacao_em_analise', feita.id, numero: feita.cotacao['numero'])
       return recusar('garantia_em_analise', TEXTO_EM_ANALISE)
@@ -183,7 +212,8 @@ class Autonomia::Agents::Tools::Native::CotarSeguroGarantia < Autonomia::Agents:
   # garantia, maior, para assinar o contrato: o aviso vai em toda cotação dela, não só quando o agente lembra (#3991).
   def avisos(feita)
     garantia = feita.cotacao['garantia']
-    { emissao: ('precisa_da_equipe' if garantia.values_at(*SeguroGarantia::ResumoDaGarantia::COM_A_EQUIPE).any?),
+    { emissao: ('precisa_da_equipe' if SeguroGarantia::ResumoDaGarantia.com_a_equipe?(garantia) ||
+                                       SeguroGarantia::UmaPorProcesso.com_a_equipe?(feita)),
       prazo_minimo_de_90_dias: (true if garantia['estendida']),
       se_ganhar_pede_outra_garantia: (true if garantia['modalidade'] == 'licitante') }
   end

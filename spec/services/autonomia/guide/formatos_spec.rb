@@ -14,6 +14,15 @@ RSpec.describe Autonomia::Guide::Formatos do
     expect(fora).to eq([]), "fora de dia: #{fora.join(', ')}\n#{described_class.diferencas.join("\n")}"
   end
 
+  # #2582 — com número de linha, um comentário a mais num controller deixava o gerado fora de dia.
+  it 'a origem é arquivo e método, sem número de linha', :aggregate_failures do
+    origens = described_class.todos.values.flat_map { |item| Array(item['origem']) }
+
+    expect(formato('POST custom_roles')['origem']).to include(a_string_ending_with('custom_roles_controller.rb#create'))
+    expect(origens.reject { |origem| origem.split('.rb#').size == 2 }).to eq([])
+    expect(described_class::RELATORIO.read).not_to include('.rb:')
+  end
+
   # O CI instala as gems em `vendor/bundle`, dentro do Rails.root; o formato não pode mudar por isso.
   it 'gem instalada dentro do projeto não conta como código do repositório', :aggregate_failures do
     gems = Rails.root.join('vendor/bundle')

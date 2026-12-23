@@ -33,6 +33,7 @@ class Carteira::Trazer::Pdfs::Desfazer
   def call
     return unless @leitura.estado == 'desfazendo'
 
+    Carteira::SoPeloEmail.desfazer(@leitura)
     seguros = Carteira::Trazer::Pdfs::SegurosDoLote.new(@leitura)
     voltar(seguros)
     tirar(seguros)

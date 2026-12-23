@@ -107,8 +107,8 @@ class Autonomia::Guide::Formatos::Acao
   end
 
   def origem
-    definicao = @klass.instance_method(@rota.action).source_location
-    inicio = definicao && Formatos::Fontes.do_controller?(definicao.first) ? ["#{Formatos::Fontes.relativo(definicao.first)}:#{definicao.last}"] : []
+    arquivo = @klass.instance_method(@rota.action).source_location&.first
+    inicio = arquivo && Formatos::Fontes.do_controller?(arquivo) ? [Formatos::Fontes.origem(arquivo, @rota.action)] : []
     (inicio + @coleta.origens).uniq
   rescue NameError
     @coleta.origens

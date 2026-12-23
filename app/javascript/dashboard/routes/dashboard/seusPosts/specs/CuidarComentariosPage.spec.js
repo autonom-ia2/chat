@@ -34,9 +34,8 @@ const CuidarComentarios = {
     'post',
     'origin',
     'canManage',
-    'inboxPath',
     'backLabel',
-    'canReply',
+    'redesQueRespondem',
   ],
   template: '<div data-tela-de-cuidar :data-pode="String(canManage)" />',
 };
@@ -155,8 +154,8 @@ describe('CuidarComentariosPage (#2212)', () => {
     });
   });
 
-  // #2479: aberto pelo "Qual post?" de Agentes, o "Voltar" leva a Agentes; "Ver no post" segue indo ao post.
-  it('aberto de Agentes: voltar leva a Agentes; responder vai ao post', async () => {
+  // #2479: aberto pelo "Qual post?" de Agentes, o "Voltar" leva a Agentes.
+  it('aberto de Agentes: voltar leva a Agentes', async () => {
     route.query.de = 'agentes';
     ComentariosIaAPI.getPostDoCuidado.mockResolvedValue(postLido());
     const wrapper = await montar();
@@ -169,22 +168,6 @@ describe('CuidarComentariosPage (#2212)', () => {
     expect(push).toHaveBeenLastCalledWith({
       name: 'autonomia_agents_index',
       params: { accountId: 1 },
-    });
-
-    tela.vm.$emit('reply', {
-      id: 'c1',
-      network: 'instagram',
-      responder: true,
-    });
-    expect(push).toHaveBeenLastCalledWith({
-      name: 'seus_posts_post',
-      params: { accountId: 1, postId: '17900000000000001' },
-      query: {
-        perfil: 'instagram-1',
-        dias: '30',
-        comentario: 'c1',
-        responder: '1',
-      },
     });
   });
 
@@ -209,14 +192,14 @@ describe('CuidarComentariosPage (#2212)', () => {
   });
 
   // #2520: o cuidado abre sem seus_posts_comentarios; o post por dentro, não.
-  it('sem seus_posts_comentarios: voltar leva à lista do Seus posts e não há "Ver no post"', async () => {
+  it('sem seus_posts_comentarios: voltar leva à lista do Seus posts e "Responder" abre a rede', async () => {
     flags.ligadas = [];
     ComentariosIaAPI.getPostDoCuidado.mockResolvedValue(postLido());
     const wrapper = await montar();
 
     const tela = wrapper.findComponent({ name: 'CuidarComentarios' });
-    expect(tela.props('canReply')).toBe(false);
-    expect(tela.props('backLabel')).toBe('Voltar para Seus posts');
+    expect(tela.props('redesQueRespondem')).toEqual([]);
+    expect(tela.props('backLabel')).toBe('Seus posts');
     tela.vm.$emit('back');
     expect(push).toHaveBeenLastCalledWith({
       name: 'seus_posts_index',
