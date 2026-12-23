@@ -4,26 +4,44 @@
 #
 # Vale o seguro de hoje. A placa é a guardada na apólice ou a escrita na descrição do carro (Carteira::BemSemPlaca). A
 # apólice que ainda não foi lida entra na fila agora, e a resposta vai só com a seguradora.
+#
+# Cada número consulta até PLACAS_POR_DIA placas diferentes: sobra para quem erra ao digitar, e ninguém descobre a carteira
+# testando uma placa atrás da outra. A placa que ele já consultou não conta de novo, e no Redis fica só o resumo dela.
 class Carteira::AssistenciaPelaPlaca
   SEM_SEPARADOR = "TRANSLATE(UPPER(carteira_apolices.bem), '#{Carteira::BemSemPlaca::EM_VOLTA}', '')".freeze
   # Cabe na folga que Carteira::SegurosParaOAgente::ESPACO deixa na saída da ferramenta.
   TELEFONES = 5
   NOME_MAXIMO = 50
+  PLACAS_POR_DIA = 5
 
-  def initialize(account, placa)
+  def initialize(account, placa, contact_inbox)
     @account = account
+    @contact_inbox = contact_inbox
     @placa = Carteira::ClienteDoNumero.placa(placa)
   end
 
   # -> { seguradora:, telefones: ['Guincho: 0800 000 0004'] } ou nil.
   def call
-    return unless Carteira::DadosDoSegurado.placa?(@placa)
+    return unless Carteira::DadosDoSegurado.placa?(@placa) && dentro_do_limite?
 
     apolice = de_hoje.find { |uma| Carteira::BemSemPlaca.new(uma).placas.include?(@placa) }
     apolice && { seguradora: apolice.seguradora, telefones: telefones(apolice) }
   end
 
   private
+
+  def dentro_do_limite?
+    chave = "carteira:placas_consultadas:#{@contact_inbox.id}"
+    resumo = Digest::SHA256.hexdigest("#{@contact_inbox.id}:#{@placa}")
+    Redis::Alfred.with do |redis|
+      next true if redis.sismember(chave, resumo)
+      next false if redis.scard(chave) >= PLACAS_POR_DIA
+
+      redis.sadd(chave, [resumo])
+      redis.expire(chave, 1.day.to_i)
+      true
+    end
+  end
 
   def de_hoje
     hoje = Carteira::Selo.hoje(@account)

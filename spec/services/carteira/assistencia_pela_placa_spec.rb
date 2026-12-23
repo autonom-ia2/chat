@@ -4,6 +4,7 @@ require 'rails_helper'
 RSpec.describe Carteira::AssistenciaPelaPlaca, :aggregate_failures do
   let(:account) { conta_com_carteira }
   let(:hoje) { Carteira::Selo.hoje(account) }
+  let(:numero) { create(:contact_inbox, contact: create(:contact, account: account), inbox: create(:inbox, account: account)) }
 
   def seguro(**campos)
     create(:carteira_apolice, account: account, seguradora: 'Seguradora Exemplo', **campos)
@@ -17,7 +18,7 @@ RSpec.describe Carteira::AssistenciaPelaPlaca, :aggregate_failures do
     apolice.update!(coberturas: { 'linhas' => linhas }, coberturas_do_pdf: apolice.pdf.blob_id)
   end
 
-  def da_placa(placa) = described_class.new(account, placa).call
+  def da_placa(placa, quem = numero) = described_class.new(account, placa, quem).call
 
   it 'traz a seguradora e o telefone do que foi contratado, pela placa guardada ou pela escrita no carro' do
     com_telefone(seguro(placa: 'ABC1D23'))
@@ -44,6 +45,17 @@ RSpec.describe Carteira::AssistenciaPelaPlaca, :aggregate_failures do
 
     expect { expect(da_placa('ABC1D23')).to eq(seguradora: 'Seguradora Exemplo', telefones: []) }
       .to have_enqueued_job(Carteira::LerCoberturasJob).on_queue('leituras_agora')
+  end
+
+  it 'cada número consulta cinco placas por dia; a que ele já consultou não conta de novo, e o outro número tem as dele' do
+    seguro(placa: 'ABC1D23')
+    seguro(placa: 'DEF4G56')
+    expect(da_placa('ABC1D23')).to be_present
+    4.times { |n| da_placa("AAA1B2#{n}") }
+
+    expect(da_placa('DEF4G56')).to be_nil
+    expect(da_placa('ABC1D23')).to be_present
+    expect(da_placa('DEF4G56', create(:contact_inbox, contact: numero.contact, inbox: create(:inbox, account: account)))).to be_present
   end
 
   it 'nada para o seguro que não vale hoje, o de outra conta e a placa fora da forma' do
