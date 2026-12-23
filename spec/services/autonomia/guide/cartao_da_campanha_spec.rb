@@ -299,7 +299,7 @@ RSpec.describe Autonomia::Guide::CartaoDaCampanha do
     canal = create(:channel_whatsapp, account: conta, provider: 'whatsapp_cloud', sync_templates: false, validate_provider_config: false)
     pessoa('Ana', '+5511911110001')
     corpo = { title: 'Entrega', inbox_id: canal.inbox.id, audience: [{ type: 'Label', id: etiqueta.id }],
-              template_params: { name: 'sample_shipping_confirmation', language: 'id' } }
+              template_params: { name: 'sample_shipping_confirmation', language: 'id', processed_params: { body: { '1' => '' } } } }
 
     texto = descrever('POST campaigns', corpo: corpo)
 

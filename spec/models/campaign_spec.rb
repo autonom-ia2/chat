@@ -192,14 +192,14 @@ RSpec.describe Campaign do
       end
     end
 
-    # #4085: quem sai é o modelo aprovado; o texto dele vale como a mensagem da campanha.
-    it 'keeps the approved template text when a WhatsApp campaign comes without a message' do
+    # #4085: quem sai é o modelo; o texto dele vale como a mensagem da campanha.
+    it 'keeps the filled template text when a WhatsApp campaign comes without a message' do
       channel = create(:channel_whatsapp, provider: 'whatsapp_cloud', sync_templates: false, validate_provider_config: false)
-      params = { 'name' => 'sample_shipping_confirmation', 'language' => 'id' }
+      params = { 'name' => 'sample_shipping_confirmation', 'language' => 'id', 'processed_params' => { 'body' => { '1' => '3' } } }
       campaign = build(:campaign, account: channel.account, inbox: channel.inbox, message: nil, template_params: params)
 
       expect(campaign).to be_valid
-      expect(campaign.message).to include('{{1}}')
+      expect(campaign.message).to eq('Paket Anda sudah dikirim. Paket akan sampai dalam 3 hari kerja.')
     end
 
     it 'still asks for the message on a WhatsApp inbox without templates' do

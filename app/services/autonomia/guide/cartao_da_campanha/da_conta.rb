@@ -38,8 +38,8 @@ class Autonomia::Guide::CartaoDaCampanha::DaConta < Autonomia::Guide::CartaoDaCa
     (do_modelo(caixa, campanha.template_params, variaveis) if tipo == 'Whatsapp') || legivel(campanha.message.to_s)
   end
 
-  # No WhatsApp Oficial, sem modelo aprovado ninguém recebe. E o botão de link que muda de pessoa para pessoa, sem o
-  # endereço, a Meta recusa no envio.
+  # No WhatsApp Oficial, sem modelo ninguém recebe; se ele está aprovado, o disparo confere na Meta. O botão de link que
+  # muda de pessoa para pessoa, sem o endereço, a Meta recusa.
   def incompleta?
     return true if super
     return false unless manda? && caixa&.channel.is_a?(::Channel::Whatsapp)

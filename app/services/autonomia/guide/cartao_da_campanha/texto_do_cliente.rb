@@ -30,7 +30,7 @@ module Autonomia::Guide::CartaoDaCampanha::TextoDoCliente
 
   # O pedido vem do modelo de IA: o que não for um conjunto de campos vale como vazio.
   def campos(valor) = valor.is_a?(Hash) ? valor.with_indifferent_access : {}.with_indifferent_access
-  def preenchidos(valor) = campos(valor).select { |_, item| item.is_a?(String) || item.is_a?(Numeric) }
+  def preenchidos(valor) = campos(valor).select { |_, item| item.is_a?(String) || item.is_a?(Numeric) }.compact_blank
 
   def inteiro(valor) = Integer(valor.to_s, 10, exception: false)
 
@@ -60,11 +60,9 @@ module Autonomia::Guide::CartaoDaCampanha::TextoDoCliente
       .compact_blank.join("\n").presence
   end
 
-  # Só o aprovado, como no envio.
   def modelo_da(caixa, parametros)
     Array(caixa&.channel.try(:message_templates)).find do |um|
-      um['name'] == parametros['name'] && um['language'].to_s.casecmp?(parametros['language'].to_s) &&
-        um['status'].to_s.casecmp?('approved')
+      um['name'] == parametros['name'] && um['language'].to_s.casecmp?(parametros['language'].to_s)
     end
   end
 

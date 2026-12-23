@@ -126,21 +126,23 @@ class Campaign < ApplicationRecord
     if ['Twilio SMS', 'Sms', 'Whatsapp'].include?(inbox.inbox_type)
       self.campaign_type = 'one_off'
       self.scheduled_at ||= Time.now.utc
-      self.message = approved_template_body if message.blank? && inbox.inbox_type == 'Whatsapp'
+      self.message = template_text if message.blank? && inbox.inbox_type == 'Whatsapp'
     else
       self.campaign_type = 'ongoing'
       self.scheduled_at = nil
     end
   end
 
-  # Fork (#4085): what goes out on WhatsApp is the approved template, so a campaign without a message keeps the template's
-  # text, as CampaignJourney::WhatsappCampaignCreator does.
-  def approved_template_body
+  # Fork (#4085): what goes out on WhatsApp is the template, so a campaign without a message keeps the template's text,
+  # already filled in: the sending history reads the message.
+  def template_text
     params = template_params.to_h
     template = Array(inbox.channel.try(:message_templates)).find do |candidate|
       candidate['name'] == params['name'] && candidate['language'].to_s.casecmp?(params['language'].to_s)
     end
-    CampaignJourney::TemplateVariableKeys.component(template, 'BODY')&.dig('text')
+    text = CampaignJourney::TemplateVariableKeys.component(template, 'BODY')&.dig('text')
+    values = params.dig('processed_params', 'body') if params['processed_params'].is_a?(Hash)
+    CampaignJourney::TemplatePlaceholders.render(text, values.is_a?(Hash) ? values : {})
   end
 
   def validate_url
