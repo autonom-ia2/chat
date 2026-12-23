@@ -243,8 +243,9 @@ describe('CrmAiUsagePage', () => {
   it('does not count again a live use the report already brought', async () => {
     const wrapper = await mountPage();
 
+    // Mais antigo que a primeira linha do histórico e fora dela: já está no total.
     emitterHandlers[BUS_EVENTS.CRM_AI_USAGE_CREATED]({
-      id: 2,
+      id: 1,
       resource: 'Assistente de respostas',
       created_at: '2026-06-28T11:00:00Z',
       total_tokens: 130,

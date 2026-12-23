@@ -59,6 +59,7 @@ const WIDTH_CLASSES = [
 
 const selectedPeriodKey = ref('WEEK');
 const payload = ref(null);
+const ultimoDoRelatorio = ref(0);
 const isLoading = ref(true);
 const loadError = ref(false);
 const isExporting = ref(false);
@@ -283,6 +284,7 @@ const fetchUsage = async () => {
   try {
     const { data } = await CrmAiUsageAPI.get(requestParams.value);
     payload.value = data.payload;
+    ultimoDoRelatorio.value = historyRows.value[0]?.id || 0;
   } catch (error) {
     loadError.value = true;
   } finally {
@@ -449,7 +451,8 @@ const applyDeltaToHistory = delta => {
 
 const applyRealtimeUsage = delta => {
   if (!payload.value || isLoading.value) return;
-  // O aviso sai de uma fila: o uso pode já ter vindo no relatório.
+  // O aviso sai de uma fila: o uso pode já ter vindo no relatório, até fora da primeira página do histórico.
+  if (delta?.id <= ultimoDoRelatorio.value) return;
   if (historyRows.value.some(row => row.id === delta?.id)) return;
 
   const createdAt = new Date(delta?.created_at);
