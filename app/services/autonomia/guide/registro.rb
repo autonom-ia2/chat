@@ -25,7 +25,9 @@ class Autonomia::Guide::Registro
 
   attr_reader :chamadas
 
-  def initialize
+  # `enfileirado_em` (#4082): quando o pedido entrou na fila, para o tempo de espera (`Tempos`).
+  def initialize(enfileirado_em: nil)
+    @tempos = ::Autonomia::Guide::Tempos.new(enfileirado_em: enfileirado_em)
     @chamadas = []
     @custos = []
     @decisoes = {}
@@ -48,12 +50,16 @@ class Autonomia::Guide::Registro
     Thread.current[CHAVE] = anterior
   end
 
+  # #4082 — o tempo de uma etapa do preparo. Devolve o que o bloco devolver.
+  def medir(etapa, &) = @tempos.medir(etapa, &)
+
   # Uma chamada de ferramenta. `call` é o pedido do modelo (nome e argumentos em
   # JSON); da saída fica só o tamanho, se era dado e, se foi recusa, o código.
   def registrar_chamada(call, output, milissegundos)
     nome = call['name'].to_s
     texto = output.to_s
     @chamadas << { 'ferramenta' => nome, **argumentos(nome, call['arguments']), 'ms' => milissegundos.to_i,
+                   'ida' => @tempos.ida_atual,
                    'saida_chars' => texto.length, 'dados' => texto.start_with?('[', '{'),
                    'recusa' => recusa(texto) }.compact
   rescue StandardError => e
@@ -92,13 +98,15 @@ class Autonomia::Guide::Registro
     { 'modelo' => ultimo[:model], 'effort' => ultimo[:effort], 'rodadas' => @custos.size, 'ms' => @ms,
       'custo_usd' => @custos.sum { |item| item[:cost].to_f }.round(6), 'tokens' => tokens,
       'chamadas' => @chamadas, **@decisoes, **({ 'tela' => @tela } if @tela).to_h,
-      **({ 'numeros_sem_fonte' => @numeros_sem_fonte } if @numeros_sem_fonte).to_h, 'erro' => erro }
+      **({ 'numeros_sem_fonte' => @numeros_sem_fonte } if @numeros_sem_fonte).to_h, 'tempos' => @tempos.to_h, 'erro' => erro }
   end
 
   private
 
   def custo(payload)
     @custos << payload.slice(:model, :effort, :cost, :tokens)
+    # Só as idas da resposta: a reescrita da busca e a leitura de anexo já têm a etapa delas.
+    @tempos.ida(**payload.slice(:tokens, :latency_ms, :terminou_em)) if payload[:feature] == ::Autonomia::Guide::Chat::FEATURE
   end
 
   def tokens
