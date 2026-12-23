@@ -141,7 +141,7 @@ const interpolar = (modelo, params) =>
     modelo
   );
 
-// As MESMAS strings de `app/javascript/dashboard/i18n/locale/pt_BR/crm.json`, só para as chaves
+// As MESMAS strings de `app/javascript/dashboard/i18n/locale/pt_BR/guia.json`, só para as chaves
 // que os testes de interpolação usam — duplicar aqui é o preço de testar o texto final sem montar
 // o vue-i18n de verdade.
 const MENSAGENS_PT = {
