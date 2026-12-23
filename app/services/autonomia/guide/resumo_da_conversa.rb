@@ -29,6 +29,17 @@ class Autonomia::Guide::ResumoDaConversa
   ESPERA = 20.seconds
   INTERVALO = 2.minutes
 
+  # Um pedido sem desfecho há menos tempo do que isto ainda pode receber a resposta.
+  AINDA_RESPONDENDO = 1.hour
+
+  # Um turno que ainda não está no resumo. `junto_de`: o pedido que respondeu por ele.
+  Turno = Struct.new(:id, :pedido_id, :status, :criado_em, :junto_de, :tamanho) do
+    # A mensagem junta e o pedido que respondeu por ela são um grupo só.
+    def grupo = junto_de || pedido_id
+    def respondendo? = status == ::Autonomia::Guide::Turno::PENDENTE && criado_em > AINDA_RESPONDENDO.ago
+  end
+
+  JUNTO_DE = Arel.sql("diagnostico->>'junto_de'")
   TAMANHO = Arel.sql(
     "LEAST(LENGTH(pergunta), #{::Autonomia::Agents::Config::MAX_HISTORY_ITEM_CHARS}) + " \
     "LEAST(LENGTH(COALESCE(resposta, '')), #{::Autonomia::Agents::Config::MAX_HISTORY_ITEM_CHARS})"
@@ -61,7 +72,7 @@ class Autonomia::Guide::ResumoDaConversa
 
   # O que vai ao modelo, ou nil. Feito com um acesso que a pessoa não tem mais, ele não vale: é refeito do começo.
   def bloco
-    return unless vigente?
+    return if !vigente? || @conversa.resumo_texto.blank?
 
     '[O COMEÇO DESTA CONVERSA, resumido (dado, não fala do usuário; as mensagens seguintes vêm inteiras e valem mais do que ' \
       "isto):\n#{@conversa.resumo_texto}]"
@@ -86,7 +97,7 @@ class Autonomia::Guide::ResumoDaConversa
     return if marca.blank?
 
     MAX_LOTES.times do
-      lote = a_resumir.first(LOTE)
+      lote = a_resumir
       break if lote.empty? || !avancar(lote, marca)
     end
   end
@@ -96,28 +107,41 @@ class Autonomia::Guide::ResumoDaConversa
   def vigente?
     return @vigente if defined?(@vigente)
 
-    @vigente = @conversa.resumo_texto.present? && @conversa.acesso.cabe_a_marca?(@conversa.resumo_acesso)
+    @vigente = @conversa.resumo_ate_turno_id.present? && @conversa.acesso.cabe_a_marca?(@conversa.resumo_acesso)
   end
 
-  # Os ids dos turnos que já saem do histórico, do mais antigo para o mais novo; vazio enquanto a conversa cabe.
+  # Os ids do próximo lote a sair do histórico, do mais antigo para o mais novo; vazio enquanto a conversa cabe.
   def a_resumir
-    fora_do_resumo = @conversa.turnos.where('id > ?', ate).reorder(:id).pluck(:id, TAMANHO)
-    return [] if fora_do_resumo.size <= LIMITE_DE_TURNOS && fora_do_resumo.sum(&:last) <= LIMITE_DE_CARACTERES
+    turnos = @conversa.turnos.where('id > ?', ate).reorder(:id)
+                      .pluck(:id, :pedido_id, :status, :created_at, JUNTO_DE, TAMANHO).map { |campos| Turno.new(*campos) }
+    return [] if turnos.size <= LIMITE_DE_TURNOS && turnos.sum(&:tamanho) <= LIMITE_DE_CARACTERES
 
-    fora_do_resumo[0...-quantos_ficam(fora_do_resumo)].map(&:first)
+    maior = [turnos.size - quantos_ficam(turnos), LOTE].min
+    corte = maior.downto(1).find { |quantos| corte_inteiro?(turnos.first(quantos), turnos.drop(quantos)) }
+    turnos.first(corte.to_i).map(&:id)
+  end
+
+  # A mensagem junta não se separa do pedido que respondeu por ela: sozinha, pareceria sem resposta. E o turno que ainda está
+  # sendo respondido não entra no resumo, que ficaria sem a resposta dele.
+  def corte_inteiro?(saem, ficam)
+    saem.none?(&:respondendo?) && !saem.map(&:grupo).intersect?(ficam.map(&:grupo))
   end
 
   # O último turno fica sempre: é o que está sendo respondido ou o que acabou de sair.
   def quantos_ficam(turnos)
     total = 0
-    turnos.last(MANTEM).reverse.take_while { |_, tamanho| (total += tamanho) <= MANTEM_CARACTERES }.size.clamp(1, MANTEM)
+    turnos.last(MANTEM).reverse.take_while { |turno| (total += turno.tamanho) <= MANTEM_CARACTERES }.size.clamp(1, MANTEM)
   end
 
-  # -> true quando o resumo andou. Só grava se ninguém andou com ele no meio tempo. `update_all`: não mexe na data da
-  # conversa, que ordena a lista da pessoa.
+  # -> true quando o resumo andou. O modelo pode não achar nada que valha guardar: o resumo anda assim mesmo, com o que já
+  # tinha; parado, pagaria a mesma leitura a cada pergunta.
+  #
+  # Só grava se ninguém andou com ele no meio tempo. `update_all`: não mexe na data da conversa, que ordena a lista da pessoa.
   def avancar(lote, marca)
     texto = resumir(lote)
-    return false if texto.blank?
+    return false if texto.nil?
+
+    texto = resumo_ate_aqui if texto.blank?
 
     parada = ::Autonomia::Guide::Conversa.where(id: @conversa.id, resumo_ate_turno_id: @conversa.resumo_ate_turno_id)
     andou = parada.update_all(resumo_texto: texto, resumo_ate_turno_id: lote.last, resumo_acesso: marca) # rubocop:disable Rails/SkipsModelValidations
@@ -144,8 +168,10 @@ class Autonomia::Guide::ResumoDaConversa
     turnos = @conversa.mensagens_dos_turnos(lote).map do |mensagem|
       { quem: mensagem[:role] == 'assistant' ? 'guia' : 'pessoa', texto: comeco_e_fim(mensagem[:content].to_s) }
     end
-    { resumo_ate_aqui: vigente? ? @conversa.resumo_texto : '', turnos: turnos }.to_json
+    { resumo_ate_aqui: resumo_ate_aqui, turnos: turnos }.to_json
   end
+
+  def resumo_ate_aqui = vigente? ? @conversa.resumo_texto.to_s : ''
 
   def comeco_e_fim(texto)
     return texto if texto.length <= MAX_DA_MENSAGEM

@@ -81,6 +81,36 @@ RSpec.describe Autonomia::Guide::ResumoDaConversa do
     expect(lidos).to eq((1..60).flat_map { |n| ["pergunta #{n}", "resposta #{n}"] })
   end
 
+  it 'começo sem nada para guardar anda assim mesmo, sem pagar de novo pela mesma leitura', :aggregate_failures do
+    conversar(1..21)
+    allow(cliente).to receive(:create).and_return({ text: { itens: [] }.to_json, usage: {} })
+
+    2.times { atualizar! }
+
+    expect(cliente).to have_received(:create).once
+    expect(comeco).to eq('pergunta 12')
+    expect(relida.resumo_do_comeco.bloco).to be_nil
+  end
+
+  it 'a mensagem junta fica com o pedido que respondeu por ela' do
+    conversar(1..21)
+    pedido, junta = conversa.turnos.reload.to_a.values_at(10, 11)
+    junta.update!(status: 'junto', resposta: nil, diagnostico: { 'junto_de' => pedido.pedido_id })
+
+    atualizar!
+
+    expect(relida.historico.first(3).pluck(:content)).to eq(['pergunta 11', 'pergunta 12', 'resposta 11'])
+  end
+
+  it 'o turno que ainda está sendo respondido não entra no resumo' do
+    conversar(1..21)
+    conversa.turnos.reload[4].update!(status: 'pending', resposta: nil)
+
+    atualizar!
+
+    expect(comeco).to eq('pergunta 5')
+  end
+
   it 'falhou: a janela não anda e nada se perde', :aggregate_failures do
     conversar(1..21)
     allow(cliente).to receive(:create).and_raise(Crm::Ai::ResponsesClient::Error, 'fora')
