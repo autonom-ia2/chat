@@ -209,16 +209,28 @@ class DeployImageBuildTest(unittest.TestCase):
             self.assertIn(flag, command)
 
     def test_both_stacks_build_the_image_the_same_way(self):
-        self.assertEqual(build_step(WORKFLOWS[0]), build_step(WORKFLOWS[1]))
-
-    def test_layer_cache_stays_in_the_private_ecr(self):
-        # O cache do Actions (type=gha) de um repositório público é restaurável por PR de fork; o do ECR privado, não.
+        # Só o lugar do cache muda (#4069): o que entra na imagem é igual.
+        inputs = []
         for workflow in WORKFLOWS:
-            step = '\n'.join(build_step(workflow))
+            step = build_step(workflow)
+            cache = next(i for i, line in enumerate(step) if line.startswith('          cache-from:'))
+            inputs.append([line for line in step[:cache] if not line.lstrip().startswith('#')])
+            self.assertTrue(all(line.startswith(('            type=registry,', '          cache-')) for line in step[cache:] if line))
+        self.assertEqual(inputs[0], inputs[1])
+
+    def test_layer_cache_stays_in_a_private_registry(self):
+        # O cache do Actions (type=gha) de um repositório público é restaurável por PR de fork.
+        ecr = 'type=registry,ref=${{ steps.ecr.outputs.registry }}/${{ env.ECR_REPOSITORY }}:buildcache'
+        ghcr = 'type=registry,ref=ghcr.io/autonom-ia2/chat-build-cache:hub2you'
+        expected = {'deploy-hub2you-blue-green.yml': (['cache-from: |', ghcr, ecr], ghcr),
+                    'deploy-autonomia-blue-green.yml': (['cache-from: ' + ecr], ecr)}
+        self.assertEqual(set(expected), set(WORKFLOWS))
+        for workflow, (reads, write) in expected.items():
+            lines = [line.strip() for line in build_step(workflow)]
+            step = '\n'.join(lines)
             with self.subTest(workflow=workflow):
-                self.assertIn('cache-from: type=registry,ref=${{ steps.ecr.outputs.registry }}/', step)
-                self.assertIn('cache-to: type=registry,ref=${{ steps.ecr.outputs.registry }}/', step)
-                self.assertIn('mode=max', step)
+                self.assertIn('\n'.join(reads) + '\ncache-to: ' + write + ',mode=max,', step)
+                self.assertIn(',ignore-error=true', step)
                 for leak in ('type=gha', 'type=local', 'type=inline', 'build-args', 'secrets', 'secret-files'):
                     self.assertNotIn(leak, step)
 

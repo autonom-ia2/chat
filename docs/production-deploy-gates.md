@@ -71,17 +71,25 @@ Onde moram as variáveis de ambiente de produção, e o que não pode sumir dela
 
 ## Cache do build
 
-Cada stack guarda o cache das camadas no próprio ECR (tag `buildcache` no repositório `chatwoot-autonomia-prod`
-de cada conta), com `type=registry` e `mode=max`. O modo `max` guarda também as etapas intermediárias do Dockerfile:
+O Hub2You guarda o cache das camadas no pacote privado `ghcr.io/autonom-ia2/chat-build-cache:hub2you` (#4069), para não
+pagar armazenamento e saída na AWS. O Autonomia guarda no próprio ECR (tag `buildcache` no repositório
+`chatwoot-autonomia-prod`). Os dois usam `type=registry` e `mode=max`. O modo `max` guarda também as etapas intermediárias do Dockerfile:
 medido em 25/09, o `bundle install` da etapa `pre-builder` levava cerca de 19 dos 24 minutos do build porque o modo
 `min` (cache do GitHub) não o guardava. O cache do GitHub não serve para isso: o repositório já passa do limite de
-10 GB, e o modo `max` despejaria o cache dos testes a cada push; além disso, PR de fork lê esse cache, e o ECR não.
+10 GB, e o modo `max` despejaria o cache dos testes a cada push; além disso, PR de fork lê esse cache.
+
+O pacote do Hub2You é do repositório privado `autonom-ia2/chat-build-cache`, e o acesso deste repositório é dado em
+"Manage Actions access", com papel Write. PR de fork não grava nele, porque o token dele é só de leitura. O conteúdo sai
+deste repositório, que é público, e não leva segredo. Sem o login ou com o GitHub Packages fora, o build só fica mais
+lento. O `buildcache` do ECR do Hub2You é só reserva de leitura: ninguém o grava mais, e a regra das 10 últimas imagens
+o apaga. O armazenamento desse registro é grátis hoje, e o GitHub avisa um mês antes se passar a cobrar.
+Voltar atrás no Hub2You: reverter o PR; o primeiro deploy pode ser lento se o `buildcache` do ECR já tiver saído.
 
 A etapa das gems é refeita quando `Gemfile`/`Gemfile.lock` mudam e também quando muda uma camada anterior a ela. A
 imagem `node:24-alpine` não é fixada por digest, então uma republicação dela invalida o cache das gems mesmo com o
 Gemfile igual. O ganho de ~19 minutos vale para a maior parte dos deploys, não para todos.
 
-A tag `buildcache` é regravada a cada deploy e nunca é a mais antiga, mas o manifesto de cache anterior vira uma imagem
+No Autonomia, a tag `buildcache` é regravada a cada deploy e nunca é a mais antiga, mas o manifesto de cache anterior vira uma imagem
 sem tag, e a regra "manter as últimas 10 imagens" conta essas também. Na prática sobram cerca de 5 imagens por SHA em vez
 de 10. O rollback blue-green troca o target group e não depende delas; o redeploy manual de uma versão antiga sim.
 Uma regra de maior prioridade que expire imagens sem tag resolveria (mudança de infra, pendente de OK do Rodrigo).
@@ -98,7 +106,7 @@ Voltar ao comportamento anterior: `cache-from`/`cache-to` com `type=gha`, `mode=
 Os blue/green não reescrevem mais as linhas `FROM` para o registry público da AWS.
 O Dockerfile versionado é a fonte de verdade e usa as imagens oficiais de Ruby/Node via
 Docker Hub. O ECR privado de cada stack continua sendo o destino da imagem final e do
-cache `buildcache`; essa mudança não altera autenticação, tags, SSM, EC2, ALB ou rollback.
+cache `buildcache` do Autonomia; essa mudança não altera autenticação, tags, SSM, EC2, ALB ou rollback.
 
 Motivo operacional: em 29/09/2026 o deploy Autonom.ia do SHA
 `585712e44ae2f083a86f2ede4bc8608cf954e199` falhou antes de criar o green porque
