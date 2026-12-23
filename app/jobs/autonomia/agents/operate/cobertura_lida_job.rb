@@ -47,7 +47,7 @@ class Autonomia::Agents::Operate::CoberturaLidaJob < ApplicationJob
   def lida? = @apolice.present? && Carteira::Coberturas.de(@apolice).to_h['linhas'].present?
 
   def lendo?
-    @apolice.present? && @apolice.pdf.attached? && @apolice.coberturas.nil? && !Carteira::Coberturas.desistiu?(@apolice)
+    @apolice.present? && @apolice.pdf.attached? && !Carteira::Coberturas.lidas?(@apolice) && !Carteira::Coberturas.desistiu?(@apolice)
   end
 
   # -> o contador que anda, ou nil quando dá para falar.
