@@ -125,6 +125,18 @@ describe('conversaPorVoz', () => {
       expect(enviar).toHaveBeenCalledTimes(1);
     });
 
+    it('não volta a contar o passo que continua na tela enquanto o texto chega', () => {
+      const frase = 'Lendo os funis…';
+      andar({ frase, texto: '' });
+      andar({ frase, texto: TEXTO });
+      andar({ frase, texto: `${TEXTO} abrir` });
+      relogio = SILENCIO_COM_PASSO_MS;
+      conversa.lembrar();
+
+      expect(ditos()).toHaveLength(2);
+      expect(ditos().join(' ')).not.toContain(frase);
+    });
+
     it('fala cada frase quando ela fica pronta, e no fim só o que falta', async () => {
       andar({ texto: TEXTO });
       expect(ditos()).toEqual([

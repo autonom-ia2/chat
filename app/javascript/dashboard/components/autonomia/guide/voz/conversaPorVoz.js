@@ -59,6 +59,7 @@ export const criarConversaPorVoz = ({
   // O que o Guia está fazendo agora, na frase que a tela mostra, e se a voz já contou.
   let passo = '';
   let passoNovo = false;
+  let fraseVista = '';
   let ultimaDelegacao = null;
   const delegacoes = new Set();
   let ultimaAtividade = agora();
@@ -98,7 +99,9 @@ export const criarConversaPorVoz = ({
     (id, fala) =>
     ({ frase, texto }) => {
       if (encerrada) return;
-      if (frase && frase !== passo) {
+      // A frase continua na tela enquanto o texto chega: só a que mudou é passo novo.
+      if (frase && frase !== fraseVista) {
+        fraseVista = frase;
         passo = frase;
         passoNovo = true;
       }
@@ -108,6 +111,7 @@ export const criarConversaPorVoz = ({
       if (!frases.length) return;
       ultimaVoz = agora();
       passo = '';
+      passoNovo = false;
       frases.forEach(dita => responder(id, dita));
     };
 
@@ -124,6 +128,7 @@ export const criarConversaPorVoz = ({
     if (delegacoes.has(id)) return;
     delegacoes.add(id);
     ultimaDelegacao = id;
+    fraseVista = '';
     const fala = criarFalaPorFrase();
     const pedido = faladoSemPedido.trim();
     faladoSemPedido = '';
