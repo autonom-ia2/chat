@@ -132,7 +132,7 @@ RSpec.describe Autonomia::Agents::DeOndeVeio do
       conversation.update!(additional_attributes: { 'meta_ads_comment' => origem.merge(marca.stringify_keys), 'campaign_touches' => cliques })
     end
 
-    it 'leva o tipo, a hora do privado e a mensagem do dono, com as regras de quem já a recebeu' do
+    it 'leva o tipo, a hora do privado e a mensagem do dono, com as regras de quem já foi chamada no privado' do
       com_privado
       expect(dado.keys).to eq(%w[tipo quando texto_do_dono])
       expect(dado).to include('tipo' => 'comentário num post', 'texto_do_dono' => 'O guia está no botão. A mentoria sai por R$ 497.')
@@ -179,6 +179,14 @@ RSpec.describe Autonomia::Agents::DeOndeVeio do
       Crm::MetaAdsCommentAction.delete_all
       com_privado(cuidado: care, network: 'facebook')
       expect(dado['texto_do_dono']).to eq(care.texto_do_privado)
+    end
+
+    it 'fica fora de quem só recebeu o botão, mesmo depois de o dono mudar para a entrega direta' do
+      com_privado
+      caminho = Crm::MetaAdsCommentPath.create!(account: account, care: care, inbox: conversation.inbox, comment_id: '101', asked_at: 1.hour.ago)
+      expect(contexto).to be_nil
+      caminho.update!(received_at: Time.current)
+      expect(dado['tipo']).to eq('comentário num post')
     end
 
     it 'entre o anúncio e o comentário, vale o mais recente' do

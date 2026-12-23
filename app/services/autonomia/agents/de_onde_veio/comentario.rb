@@ -3,19 +3,23 @@
 #
 # Só com o privado enviado: a conversa aberta para a equipe (reclamação, privado recusado) não leva a mensagem de venda. O texto
 # é o do cuidado LIGADO (Crm::MetaAdsCommentCare#texto_do_privado), nunca a ficha antiga (`offer`). Onde o dono só entrega a quem
-# segue, não entra: o agente entregaria sem conferir. Sem esse texto não há o que dizer, e a origem é nil.
+# segue, não entra: o agente entregaria sem conferir. Nem para quem só recebeu o botão desse caminho, mesmo que o dono tenha
+# trocado o jeito de entregar depois. Sem esse texto não há o que dizer, e a origem é nil.
 #
 # O texto do comentário não vai: o agente sabe que ela comentou, não o que ela escreveu.
 module Autonomia::Agents::DeOndeVeio::Comentario
   VALE_POR = Crm::MetaAds::ComentariosIa::Conversa::VOLTA
-  REGRA = 'Ela comentou ali, e a empresa a chamou no privado com o "texto_do_dono", que pode ter saído com outras palavras. ' \
-          'Continue a conversa desse ponto, sem se apresentar de novo nem repetir a mensagem. Você pode dizer que ela ' \
-          'comentou, mas não o que ela escreveu.'.freeze
-  # No lugar da REGRA_DO_DONO: aqui o botão e o arquivo foram com a mensagem, e mandar procurar lá é a resposta certa.
-  REGRA_DO_DONO = 'O "texto_do_dono" foi escrito pela empresa para quem comenta ali e vale como informação dela: responda com ' \
-                  'o que está nele, com as suas palavras, copiando preço e link como estão. O botão e o arquivo de que ele ' \
-                  'falar não vão na sua resposta: se ela procurar por eles e a mensagem do privado estiver na conversa, ' \
-                  'diga que estão nela. Se as suas instruções ou o seu material disserem outra coisa, valem eles.'.freeze
+  REGRA = 'Ela comentou ali, e a empresa a chamou no privado. O que já foi dito a ela é o que está na conversa: continue ' \
+          'desse ponto, sem se apresentar de novo nem repetir a mensagem. Você pode dizer que ela comentou, mas não o que ' \
+          'ela escreveu.'.freeze
+  # No lugar da REGRA_DO_DONO. O texto é o de hoje, e o dono pode tê-lo mudado depois do privado: o que a pessoa recebeu é o que a
+  # conversa mostra, inclusive o botão, que a Meta pode ter recusado.
+  REGRA_DO_DONO = 'O "texto_do_dono" é o que a empresa diz hoje a quem comenta ali e vale como informação dela: responda com ' \
+                  'o que está nele, com as suas palavras, copiando preço e link como estão. Ele pode ter mudado depois do ' \
+                  'privado: não diga que ela o recebeu. Se um preço ou condição dele for diferente do que a conversa mostra, ' \
+                  'reconheça a diferença e diga qual vale hoje. O botão e o arquivo de que ele falar não vão na sua ' \
+                  'resposta: só diga que estão na mensagem do privado se ela, na conversa, mostrar o botão, o arquivo ou o ' \
+                  'endereço. Se as suas instruções ou o seu material disserem outra coisa, valem eles.'.freeze
 
   module_function
 
@@ -44,6 +48,8 @@ module Autonomia::Agents::DeOndeVeio::Comentario
 
   def texto_do_dono(account_id, marca)
     care = ::Crm::MetaAdsCommentCare.on.find_by(account_id: account_id, id: marca['care_id'])
-    care.texto_do_privado if care&.no_privado? && !care.caminho_na?(marca['network'])
+    return unless care&.no_privado? && !care.caminho_na?(marca['network'])
+
+    care.texto_do_privado unless ::Crm::MetaAdsCommentPath.exists?(account_id: account_id, comment_id: marca['comment_id'], received_at: nil)
   end
 end
