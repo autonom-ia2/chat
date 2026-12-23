@@ -96,7 +96,8 @@ import PalavrasSimples from './renovacao/PalavrasSimples.vue';
 // quem abriu a gaveta troca para ele (`abrirSeguro`). Na fila de conferir
 // (`naFila`: veio de "Conferir" ou do grupo), com outro seguro esperando
 // (`temProximo`), o azul vira "Conferir o próximo" (`conferirProximo`), também
-// quando quem abriu não pode guardar a apólice nova.
+// quando quem abriu não pode guardar a apólice nova. Quando a conexão cai, o
+// "Desfazer" que estava na tela continua: só ele sabe a `versao` a devolver.
 const props = defineProps({
   apoliceId: { type: Number, default: null },
   fonte: { type: Object, required: true },
@@ -165,7 +166,8 @@ const dialogoDeApagarDeFora = useTemplateRef('dialogoDeApagarDeFora');
 const dialogoDaProposta = useTemplateRef('dialogoDaProposta');
 const dialogoDoAviso = useTemplateRef('dialogoDoAviso');
 const avisoNaTela = useTemplateRef('avisoNaTela');
-// A pergunta aberta sobre o PDF para conferir: os textos e o que ela confirma.
+// A pergunta aberta sobre o PDF para conferir: os textos e o que ela confirma,
+// que é o seguro e o aviso (a `versao`) de quando ela abriu.
 const perguntaDoPdf = ref({ titulo: '', aviso: '', confirmar: '' });
 // O aviso (a `versao` dele) que quem está aqui não tem permissão de resolver.
 const semPermissao = ref('');
@@ -244,8 +246,12 @@ const dizer = (texto, desfazer = null) => {
   aviso.value = { texto, desfazer };
   alerta.value = '';
 };
-const alertar = texto => {
-  aviso.value = { texto: '', desfazer: null };
+// `podeRepetir`: nada foi decidido (a conexão caiu), e o "Desfazer" que estava
+// na tela ainda vale.
+const alertar = (texto, podeRepetir = false) => {
+  if (!podeRepetir || !aviso.value.desfazer) {
+    aviso.value = { texto: '', desfazer: null };
+  }
   alerta.value = texto;
 };
 const focarTitulo = async () => {
@@ -273,13 +279,14 @@ const noMesmoSeguro = async acao => {
 // frase de quando o servidor diz que quem pediu não pode fazer aquilo.
 const dizerRecusa = async (padrao, semAcesso = padrao) => {
   const codigo = aberto.recusa.value;
+  const caiu = !codigo && !aberto.semAcesso.value;
   const texto = t(
     aberto.semAcesso.value ? semAcesso : chaveDaRecusa(codigo, padrao)
   );
   // #4066 — o PDF já estava resolvido: a gaveta mostra como ficou, sem dizer em
   // vermelho que algo deu errado.
   const atrasada = telaAtrasada(codigo);
-  if (!atrasada) alertar(texto);
+  if (!atrasada) alertar(texto, caiu);
   if (!seguroJaMudou(codigo)) return;
   const { vale, certo } = await noMesmoSeguro(aberto.reler);
   if (!vale) return;
@@ -383,8 +390,7 @@ const CONFERIDO = {
 };
 // Pode sobrar diferença depois de "Sim, é deste seguro": aí o aviso continua,
 // com o que sobrou, e nada é dito no rodapé.
-const conferirPdf = async usar => {
-  const { versao } = paraConferir.value;
+const conferirPdf = async (usar, versao = paraConferir.value.versao) => {
   // O botão que a pessoa tocou some, e levaria o foco junto.
   const botaoVaiSumir = rodape.value.usarNoAviso || usar === USAR.CERTO;
   const certo = await agir(() => aberto.conferirPdf({ usar, versao }), '');
@@ -397,8 +403,7 @@ const conferirPdf = async usar => {
   dizer(tg(`AVISOS.${CONFERIDO[usar]}`), desfazerConferencia(versao));
   if (botaoVaiSumir) focarTitulo();
 };
-const guardarNovaDoPdf = async () => {
-  const { versao } = paraConferir.value;
+const guardarNovaDoPdf = async versao => {
   let nova = null;
   const certo = await agir(
     async () => {
@@ -419,7 +424,8 @@ const guardarNovaDoPdf = async () => {
 };
 const perguntarDoPdf = () => {
   if (emAndamento()) return;
-  const { caso, segurado: nome, soODocumento } = paraConferir.value;
+  const { caso, versao, segurado: nome, soODocumento } = paraConferir.value;
+  const alvo = props.apoliceId;
   const outro = caso === CASOS.OUTRO;
   // O nome no PDF não mostra que o segurado é outro, ou nem veio.
   const semNome = outro && (soODocumento || !nome);
@@ -432,7 +438,11 @@ const perguntarDoPdf = () => {
     titulo: tp('TITULO'),
     aviso: semNome ? '' : tp('AVISO'),
     confirmar: tp('CONFIRMAR'),
-    fazer: outro ? () => conferirPdf(USAR.CERTO) : guardarNovaDoPdf,
+    fazer: () => {
+      if (props.apoliceId !== alvo) return;
+      if (outro) conferirPdf(USAR.CERTO, versao);
+      else guardarNovaDoPdf(versao);
+    },
   };
   dialogoDoAviso.value?.abrir();
 };
@@ -443,7 +453,7 @@ const verPdf = async () => {
   const naoAbriu = await verPdfDe(alvo);
   abrindoPdf.value = false;
   if (!naoAbriu || props.apoliceId !== alvo) return;
-  alertar(naoAbriu);
+  alertar(naoAbriu, true);
   if (await aberto.reler()) emit('mudou');
 };
 const guardarPdf = () => dialogoDoPdf.value?.abrir(seguro.value);
@@ -666,6 +676,7 @@ const MARCA_DO_SECUNDARIO = {
   [DO_RODAPE.GUARDAR_APOLICE_NOVA]: 'guardar-apolice-nova',
   [DO_RODAPE.GUARDAR_OUTRO_PDF]: 'trocar-o-pdf',
   [DO_RODAPE.PDF_CERTO]: 'pdf-certo',
+  [DO_RODAPE.CONFERIR_PROXIMO]: 'conferir-proximo',
 };
 const conferindoPdf = computed(() => aberto.ocupado.value === 'conferirPdf');
 const azulOcupado = computed(
@@ -714,6 +725,14 @@ watch(
     paraApoliceNova.value = false;
     saidaPendente.value = null;
     semPermissao.value = '';
+    // O "Voltar" do navegador troca de seguro com a pergunta aberta: o "sim"
+    // dela valeria para o outro.
+    [
+      dialogoDoAviso,
+      dialogoDeApagar,
+      dialogoDeApagarDeFora,
+      dialogoDaProposta,
+    ].forEach(pergunta => pergunta.value?.fechar());
     dizer(id && chegada?.id === id ? chegada.texto : '');
     chegada = null;
     if (!id) return;

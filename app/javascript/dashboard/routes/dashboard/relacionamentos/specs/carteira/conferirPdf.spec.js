@@ -2,9 +2,12 @@ import { mount } from '@vue/test-utils';
 import { withFullI18n } from 'test-i18n';
 import { nextTick, ref } from 'vue';
 import SegurosAPI from 'dashboard/api/relacionamentosSeguros';
+import DialogoAnexarPdf from '../../components/carteira/DialogoAnexarPdf.vue';
 import GavetaDoSeguro from '../../components/carteira/GavetaDoSeguro.vue';
 import LinhaDeSeguro from '../../components/carteira/LinhaDeSeguro.vue';
+import LinhaDoSeguroNaFicha from '../../components/carteira/LinhaDoSeguroNaFicha.vue';
 import OQueMudou from '../../components/carteira/OQueMudou.vue';
+import { abrirPdf } from '../../carteira/abrirPdf';
 import { pedacosQueDiferem } from '../../carteira/pdfParaConferir';
 import { DO_RODAPE, rodapeDoSeguro } from '../../carteira/rodapeDoSeguro';
 import { useFilaDePdfs } from '../../carteira/useFilaDePdfs';
@@ -167,6 +170,45 @@ describe('o rodapé', () => {
       DO_RODAPE.RENOVOU,
       DO_RODAPE.NAO_RENOVOU,
     ]);
+  });
+
+  describe('com outro na fila, ninguém fica preso num PDF que não resolve agora', () => {
+    const NA_FILA = { naFila: true, temProximo: true };
+
+    it.each(['numero', 'nao_e_apolice'])(
+      'no caso %s, "Conferir o próximo" fica ao lado',
+      caso => {
+        const { azul, secundario, menu } = rodape(SEGURO, { caso, ...NA_FILA });
+
+        expect(azul).toBe(DO_RODAPE.GUARDAR_OUTRO_PDF);
+        expect(secundario).toBe(DO_RODAPE.CONFERIR_PROXIMO);
+        expect(menu).not.toContain(DO_RODAPE.CONFERIR_PROXIMO);
+      }
+    );
+
+    it.each(['igual', 'renovacao', 'outro'])(
+      'no caso %s, ele abre o "⋯", antes da ação do dia',
+      caso => {
+        const comProximo = rodape(EM_RENOVACAO, { caso, ...NA_FILA });
+        const semProximo = rodape(EM_RENOVACAO, { caso, naFila: true });
+
+        expect(comProximo).toEqual({
+          ...semProximo,
+          menu: [DO_RODAPE.CONFERIR_PROXIMO, ...semProximo.menu],
+        });
+      }
+    );
+
+    it('sem permissão ele já é o azul, e não se repete no "⋯"', () => {
+      const { azul, menu } = rodape(SEGURO, {
+        caso: 'renovacao',
+        semPermissao: true,
+        ...NA_FILA,
+      });
+
+      expect(azul).toBe(DO_RODAPE.CONFERIR_PROXIMO);
+      expect(menu).not.toContain(DO_RODAPE.CONFERIR_PROXIMO);
+    });
   });
 
   it('conferido, "Conferir o próximo" só na fila e com outro esperando', () => {
@@ -343,6 +385,74 @@ describe('a gaveta', () => {
     expect(temAlerta(w)).toBe(false);
   });
 
+  it('se a conexão cai no "Desfazer", ele continua ali, e o segundo toque funciona', async () => {
+    const desfazerConferencia = vi
+      .fn()
+      .mockRejectedValueOnce(new Error('rede'))
+      .mockResolvedValue(SEGURO);
+    const w = await abrir(SEGURO, {
+      conferirPdf: vi.fn().mockResolvedValue(CONFERIDO),
+      desfazerConferencia,
+    });
+
+    await clicar(w, daCarteira('gaveta-acao'));
+    await clicar(w, daCarteira('desfazer'));
+
+    expect(textoDe(w, daCarteira('alerta-da-gaveta'))).toBe(
+      'Não consegui fazer isso. Tente de novo.'
+    );
+    expect(avisoVivo(w)).toContain('Cadastro corrigido.');
+
+    await clicar(w, daCarteira('desfazer'));
+
+    expect(desfazerConferencia.mock.calls).toEqual([
+      [7, 'v1'],
+      [7, 'v1'],
+    ]);
+    expect(w.find(AVISO).exists()).toBe(true);
+    expect(temAlerta(w)).toBe(false);
+    expect(w.find(daCarteira('desfazer')).exists()).toBe(false);
+  });
+
+  it('"Ver PDF" que não abre não leva o "Desfazer" embora', async () => {
+    abrirPdf.mockResolvedValueOnce(new Error('rede'));
+    const w = await abrir(SEGURO, {
+      conferirPdf: vi.fn().mockResolvedValue(CONFERIDO),
+      seguro: vi
+        .fn()
+        .mockResolvedValueOnce(SEGURO)
+        .mockResolvedValue(CONFERIDO),
+    });
+
+    await clicar(w, daCarteira('gaveta-acao'));
+    await clicar(w, daCarteira('gaveta-acao'));
+
+    expect(textoDe(w, daCarteira('alerta-da-gaveta'))).toBe(
+      'Não consegui abrir o PDF. Tente de novo.'
+    );
+    expect(w.find(daCarteira('desfazer')).exists()).toBe(true);
+  });
+
+  it('o "Desfazer" do cancelamento também continua quando a conexão cai, e sai quando falta permissão', async () => {
+    const voltarAAtivo = vi
+      .fn()
+      .mockRejectedValueOnce(new Error('rede'))
+      .mockRejectedValue(Object.assign(new Error('401'), { name: SEM_ACESSO }));
+    const w = await abrir(CONFERIDO, {
+      cancelar: vi.fn().mockResolvedValue({ ...CONFERIDO, canceladoEm: 1 }),
+      voltarAAtivo,
+    });
+
+    await noMenu(w, DO_RODAPE.MARCAR_CANCELADO);
+    await clicar(w, daCarteira('desfazer'));
+    expect(w.find(daCarteira('desfazer')).exists()).toBe(true);
+
+    await clicar(w, daCarteira('desfazer'));
+    expect(voltarAAtivo).toHaveBeenCalledTimes(2);
+    expect(temAlerta(w)).toBe(true);
+    expect(w.find(daCarteira('desfazer')).exists()).toBe(false);
+  });
+
   it('quando não deu certo, diz e deixa tentar de novo', async () => {
     const w = await abrir(SEGURO, {
       conferirPdf: vi.fn().mockRejectedValue(new Error('500')),
@@ -376,6 +486,47 @@ describe('a gaveta', () => {
         versao: 'v1',
       });
       expect(avisoVivo(w)).toContain('PDF conferido.');
+    });
+
+    it('o "Voltar" do navegador fecha a pergunta, e o "sim" dela não vale para outro seguro', async () => {
+      const conferirPdf = vi.fn();
+      const seguro = vi.fn(async id =>
+        id === 7 ? SEGURO_DE_OUTRO : { ...CONFERIDO, id }
+      );
+      const w = await abrir(SEGURO_DE_OUTRO, { conferirPdf, seguro });
+      await clicar(w, daCarteira('pdf-certo'));
+      const sim = pergunta(w).getComponent({ name: 'DialogoFalso' });
+
+      await w.setProps({ apoliceId: 8 });
+      await assentar();
+      expect(pergunta(w)).toBeUndefined();
+
+      sim.vm.$emit('confirm');
+      await assentar();
+      expect(conferirPdf).not.toHaveBeenCalled();
+      expect(temAlerta(w)).toBe(false);
+    });
+
+    it('a pergunta confirma o aviso de quando abriu, mesmo que ele já tenha saído', async () => {
+      const conferirPdf = vi.fn().mockRejectedValue(recusa('pdf_ja_conferido'));
+      const seguro = vi
+        .fn()
+        .mockResolvedValueOnce(SEGURO_DE_OUTRO)
+        .mockResolvedValue(CONFERIDO);
+      const w = await abrir(SEGURO_DE_OUTRO, { conferirPdf, seguro });
+      await clicar(w, daCarteira('pdf-certo'));
+      // A gaveta relê com a pergunta aberta: o aviso já saiu.
+      abrirPdf.mockResolvedValueOnce(new Error('rede'));
+      await clicar(w, daCarteira('ver-pdf-do-aviso'));
+      expect(w.find(AVISO).exists()).toBe(false);
+
+      await confirmar(w);
+
+      expect(conferirPdf).toHaveBeenCalledWith(7, {
+        usar: 'certo',
+        versao: 'v1',
+      });
+      expect(avisoVivo(w)).toBe('Este PDF já foi conferido. Atualizei a tela.');
     });
 
     it('sem o nome no PDF, a pergunta vai sem a segunda frase', async () => {
@@ -543,6 +694,118 @@ describe('o que mudou, ao trocar o PDF', () => {
   });
 });
 
+describe('o diálogo de trocar o PDF', () => {
+  const mudanca = (campo, antes, noPdf, extra = {}) => ({
+    campo,
+    antes,
+    noPdf,
+    corrigidoAMao: false,
+    confira: false,
+    usar: true,
+    ...extra,
+  });
+  const NUMERO = mudanca('numero', '0531.448-1', '0531.484-1');
+  let aberto;
+  const comparar = async leitura => {
+    const fonte = {
+      resumo: vi.fn().mockResolvedValue({ leituraDePdf: true }),
+      lerPdf: vi.fn().mockResolvedValue({ leituraId: 3, ...leitura }),
+      guardarPdfLido: vi.fn().mockResolvedValue(CONFERIDO),
+    };
+    const w = mount(DialogoAnexarPdf, {
+      attachTo: document.body,
+      props: { fonte },
+    });
+    aberto = w;
+    w.vm.abrir({ ...SEGURO, temPdf: false });
+    await assentar();
+    w.findComponent({ name: 'SoltarPdf' }).vm.$emit('arquivo', {
+      name: 'apolice.pdf',
+      size: 10,
+    });
+    await assentar();
+    return { w, fonte };
+  };
+  const botoes = w =>
+    w
+      .get(daCarteira('rodape-do-dialogo'))
+      .findAll('button')
+      .map(botao => botao.text());
+
+  beforeEach(() => {
+    vi.useFakeTimers({ toFake: ['setTimeout', 'clearTimeout'] });
+  });
+  afterEach(() => {
+    vi.useRealTimers();
+    aberto.unmount();
+  });
+
+  it('sem nada escolhido, só "Manter"; escolher um campo traz "Guardar", sem mexer no foco', async () => {
+    const { w, fonte } = await comparar({
+      outraApolice: false,
+      mudancas: [NUMERO],
+    });
+    const interruptor = w.get('[role="switch"]');
+    interruptor.element.focus();
+    expect(botoes(w)).toEqual(['Guardar', 'Manter o cadastro como está']);
+
+    await interruptor.trigger('click');
+    expect(botoes(w)).toEqual(['Manter o cadastro como está']);
+    expect(document.activeElement).toBe(interruptor.element);
+
+    await interruptor.trigger('click');
+    expect(botoes(w)).toEqual(['Guardar', 'Manter o cadastro como está']);
+    expect(document.activeElement).toBe(interruptor.element);
+
+    await w.get(daCarteira('guardar-o-que-mudou')).trigger('click');
+    expect(fonte.guardarPdfLido).toHaveBeenCalledWith(7, 3, ['numero']);
+  });
+
+  it('tem um título só, que recebe o foco e dá nome ao diálogo, e o X fecha', async () => {
+    const { w } = await comparar({ outraApolice: false, mudancas: [NUMERO] });
+    const titulo = w.get('h3');
+
+    expect(w.findAll('h3')).toHaveLength(1);
+    expect(titulo.text()).toBe('O PDF está diferente do cadastro');
+    expect(document.activeElement).toBe(titulo.element);
+    expect(
+      w.getComponent({ name: 'DialogoFalso' }).vm.$attrs['labelled-by']
+    ).toBe(titulo.attributes('id'));
+
+    const fechar = w.get(daCarteira('fechar-dialogo'));
+    expect(fechar.attributes('aria-label')).toBe('Fechar');
+    await fechar.trigger('click');
+    expect(w.find(daCarteira('guardar-pdf')).exists()).toBe(false);
+  });
+
+  it('com a seguradora diferente, avisa disso; só com o número, a frase de sempre', async () => {
+    const outra = await comparar({
+      outraApolice: true,
+      mudancas: [
+        mudanca('seguradora', 'Seguradora Exemplo', 'Seguradora Aurora', {
+          usar: false,
+        }),
+      ],
+    });
+    expect(textoDe(outra.w, daCarteira('outra-apolice'))).toBe(
+      'A seguradora no PDF é outra. Confira antes de guardar.'
+    );
+    expect(botoes(outra.w)).toEqual(['Manter o cadastro como está']);
+    outra.w.unmount();
+
+    const soONumero = await comparar({
+      outraApolice: true,
+      mudancas: [
+        mudanca('seguradora', 'Itaú Exemplo', 'ITAU EXEMPLO', { usar: false }),
+        { ...NUMERO, usar: false },
+      ],
+    });
+    expect(textoDe(soONumero.w, daCarteira('outra-apolice'))).toContain(
+      'Este PDF pode ser de outra apólice'
+    );
+  });
+});
+
 describe('a fila de "Conferir"', () => {
   const PENDE = id => ({ id, pdfParaConferir: IGUAL });
   const comLista = (itens, grupo = 'todos') => {
@@ -556,16 +819,16 @@ describe('a fila de "Conferir"', () => {
       }),
     };
     const apolice = ref(null);
-    const abrir = vi.fn(id => {
+    const abrir = id => {
       apolice.value = id;
-    });
-    const fechar = vi.fn(() => {
+    };
+    const fechar = () => {
       apolice.value = null;
-    });
+    };
     return {
       lista,
       apolice,
-      ...useFilaDePdfs({ lista, apolice, abrir, fechar }),
+      ...useFilaDePdfs({ lista, abrir, fechar }),
     };
   };
   // Como a lista relida depois do toque: o seguro resolvido sai dela.
@@ -604,6 +867,56 @@ describe('a fila de "Conferir"', () => {
     await resolver(fila, 3);
     fila.conferirProximo();
     expect(fila.apolice.value).toBe(1);
+  });
+
+  // Abre os que faltam, sem resolver nenhum, e devolve a ordem.
+  const andar = fila => {
+    const ordem = [fila.apolice.value];
+    while (fila.temProximo.value && ordem.length < 10) {
+      fila.conferirProximo();
+      ordem.push(fila.apolice.value);
+    }
+    return ordem;
+  };
+
+  it('a fila acaba: duas renovações sem permissão são oferecidas uma vez só', async () => {
+    const fila = comLista([PENDE(1), PENDE(2)]);
+
+    await fila.conferir();
+
+    expect(andar(fila)).toEqual([1, 2]);
+    // "Conferir" de novo começa outra passada.
+    await fila.conferir();
+    expect(andar(fila)).toEqual([1, 2]);
+  });
+
+  it('o PDF errado do começo não volta quando os outros são resolvidos', async () => {
+    const fila = comLista([PENDE(1), PENDE(2), PENDE(3)]);
+
+    await fila.conferir();
+    fila.conferirProximo();
+    expect(fila.apolice.value).toBe(2);
+    await resolver(fila, 2);
+    fila.conferirProximo();
+    expect(fila.apolice.value).toBe(3);
+    await resolver(fila, 3);
+
+    expect(fila.temProximo.value).toBe(false);
+  });
+
+  it('pela linha do meio, primeiro os de baixo e depois os de cima, com a lista relendo no caminho', async () => {
+    const itens = [1, 2, 3, 4, 5].map(PENDE);
+    const fila = comLista(itens, 'pdf_para_conferir');
+
+    fila.abrirDaLinha(3);
+    expect(andar(fila)).toEqual([3, 4, 5, 1, 2]);
+
+    // O 3 sai da lista só depois de o 4 abrir: o 5 não é pulado.
+    fila.abrirDaLinha(3);
+    fila.conferirProximo();
+    await resolver(fila, 3);
+    await resolver(fila, 4);
+    expect(andar(fila)).toEqual([4, 5, 1, 2]);
   });
 
   it('por outro grupo não há fila, e fechar sai dela', async () => {
@@ -649,6 +962,16 @@ describe('na lista e na fonte', () => {
     expect(selo().text()).toBe('PDF para conferir');
     expect(selo({ dizPdfParaConferir: false }).exists()).toBe(false);
     expect(selo({ seguro: CONFERIDO }).exists()).toBe(false);
+  });
+
+  it('a linha da ficha ganha o mesmo selo, só quando há o que conferir', () => {
+    const selo = seguro =>
+      mount(LinhaDoSeguroNaFicha, { props: { seguro, agora: AGORA } }).find(
+        daCarteira('selo-pdf-para-conferir')
+      );
+
+    expect(selo(SEGURO).text()).toBe('PDF para conferir');
+    expect(selo(CONFERIDO).exists()).toBe(false);
   });
 
   it('traduz as datas do aviso como as do seguro', async () => {
