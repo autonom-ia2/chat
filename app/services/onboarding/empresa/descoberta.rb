@@ -42,7 +42,9 @@ class Onboarding::Empresa::Descoberta
   def perform
     @prazo = Onboarding::Empresa::Prazo.new(TEMPO_TOTAL)
     situacao, achadas = pelo_cnpj || pelo_dominio || pelo_nome || :nada
-    registrar(Resultado.new(situacao: situacao, achadas: Array(achadas), fontes: @fontes.uniq, tempo_ms: @prazo.gasto_ms))
+    achadas = Array(achadas)
+    achadas = achadas.map(&:candidata) if situacao == :duvida
+    registrar(Resultado.new(situacao: situacao, achadas: achadas, fontes: @fontes.uniq, tempo_ms: @prazo.gasto_ms))
   rescue StandardError => e
     ChatwootExceptionTracker.new(e).capture_exception
     Resultado.new(situacao: :nada, achadas: [], fontes: @fontes.uniq, tempo_ms: @prazo.gasto_ms)

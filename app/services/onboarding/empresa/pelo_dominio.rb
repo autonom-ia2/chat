@@ -41,9 +41,10 @@ class Onboarding::Empresa::PeloDominio
   end
 
   # O CNPJ do rodapé ou do registro do domínio pode ser da agência que fez o site. É da empresa quando o nome bate, ou
-  # quando o rodapé e o registro do domínio dizem o mesmo.
+  # quando o rodapé e o registro do domínio dizem o mesmo e o nome fantasia não é de outro negócio.
   def da_empresa?(cadastro)
-    cadastro.bate?(@nome || Site.rotulo_de(@dominio)) || (no_rodape?(cadastro) && cadastro.mesma_empresa?(@dono))
+    nome = @nome || Site.rotulo_de(@dominio)
+    cadastro.bate?(nome) || (no_rodape?(cadastro) && cadastro.mesma_empresa?(@dono) && !cadastro.outra_marca?(nome))
   end
 
   def no_rodape?(cadastro)
@@ -71,9 +72,9 @@ class Onboarding::Empresa::PeloDominio
     meu? ? [:clara, [achada(nil, @nome)]] : [:duvida, [achada(nil, @site.titulo || @site.rotulo)]]
   end
 
-  # O site não abriu e o dono do domínio tem outro nome: vira a pergunta.
+  # O site não abriu e o dono do domínio tem outro nome: vira a pergunta, com o nome que está no cadastro.
   def so_com_o_dono(cadastro)
-    [:duvida, [achada(cadastro, @nome)]] if cadastro
+    [:duvida, [achada(cadastro, cadastro.nome || @nome)]] if cadastro
   end
 
   def achada(cadastro, nome)

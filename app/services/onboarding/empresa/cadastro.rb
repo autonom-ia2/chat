@@ -69,6 +69,11 @@ class Onboarding::Empresa::Cadastro
     [@dados['nome_fantasia'], @dados['razao_social']].compact.any? { |oficial| Nome.bate?(nome, oficial) }
   end
 
+  # O nome fantasia é de outro negócio? Sem nome fantasia, não dá para dizer.
+  def outra_marca?(nome)
+    @dados['nome_fantasia'].present? && !Nome.bate?(nome, @dados['nome_fantasia'])
+  end
+
   # A razão social de empresário individual é o nome da pessoa (às vezes com o CPF): nunca aparece.
   def nome
     Nome.para_mostrar(@dados['nome_fantasia'] || (@dados['razao_social'] unless individual?)).presence

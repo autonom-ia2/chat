@@ -86,11 +86,22 @@ RSpec.describe Onboarding::Empresa::Descoberta do
       expect(resultado.achadas.sole).to have_attributes(nome: 'Pneus Sul', cnpj: nil, atividade: nil)
     end
 
-    it 'o site fora do ar e o domínio em nome de outra empresa viram uma pergunta' do
+    it 'nem quando a agência está no rodapé e no registro do domínio' do
+      abre('https://pneussul.com.br', "#{sobre} CNPJ 45.987.005/0001-98")
       dono('pneussul.com.br', '45.987.005/0001-98')
-      cadastro(agencia, 'AGENCIA WEB LTDA')
+      cadastro(agencia, 'AW SERVICOS LTDA', nome_fantasia: 'AGENCIA WEB')
 
-      expect(descobrir.situacao).to eq(:duvida)
+      expect(descobrir.achadas.sole).to have_attributes(nome: 'Pneus Sul', cnpj: nil, atividade: nil)
+    end
+
+    it 'o site fora do ar e o domínio em nome de outra empresa viram uma pergunta, com o nome do cadastro' do
+      dono('pneussul.com.br', '45.987.005/0001-98')
+      cadastro(agencia, 'AGENCIA WEB LTDA', cnae_fiscal_descricao: 'Marketing direto')
+
+      resultado = descobrir
+
+      expect(resultado.situacao).to eq(:duvida)
+      expect(resultado.achadas.sole).to have_attributes(nome: 'Agencia Web', cnpj: agencia, atividade: 'Marketing direto')
     end
 
     it 'quem escreveu um nome que o site não tem recebe a pergunta, com o que foi achado' do
@@ -100,7 +111,7 @@ RSpec.describe Onboarding::Empresa::Descoberta do
       resultado = descobrir(nome: 'Oficina do João')
 
       expect(resultado.situacao).to eq(:duvida)
-      expect(resultado.achadas.sole.nome).to eq('Pneus Sul')
+      expect(resultado.achadas.sole).to have_attributes(nome: 'Pneus Sul', trecho: nil, descricao: nil)
     end
 
     it 'sem nome de empresa, o domínio que leva a uma página de outro não vale' do
@@ -201,18 +212,15 @@ RSpec.describe Onboarding::Empresa::Descoberta do
     end
   end
 
-  it 'a razão social de empresário individual, que é o nome da pessoa, nunca sai' do
-    dono('pneussul.com.br', '81.403.412/0001-74')
-    cadastro(pneus, 'JOSE PEREIRA 12345678909', natureza_juridica: 'Empresário (Individual)')
+  ['Empresário (Individual)', nil].each do |natureza|
+    it "a razão social que é o nome da pessoa nunca sai (natureza jurídica: #{natureza || 'ausente'})" do
+      cadastro(pneus, 'JOSE PEREIRA 12345678909', natureza_juridica: natureza)
 
-    expect(descobrir.to_json.upcase).not_to include('PEREIRA')
-  end
+      achada = descobrir(nome: nil, email: 'jose@gmail.com', resposta: { cnpj: '81.403.412/0001-74' }).achadas.sole
 
-  it 'sem a natureza jurídica, a razão social também não sai' do
-    dono('pneussul.com.br', '81.403.412/0001-74')
-    cadastro(pneus, 'JOSE PEREIRA 12345678909', natureza_juridica: nil)
-
-    expect(descobrir.to_json.upcase).not_to include('PEREIRA')
+      expect(achada).to have_attributes(cnpj: pneus, atividade: 'Comércio a varejo de pneumáticos', nome: nil)
+      expect(achada.to_h.values.join(' ')).not_to include('12345678909')
+    end
   end
 
   it 'o CPF de quem registrou o domínio não é usado' do
