@@ -32,7 +32,10 @@ class Api::V1::Accounts::Autonomia::TarefasController < Api::V1::Accounts::BaseC
   end
 
   def retomar
-    mudar('retomar', motivo_pausa: nil, mensagens_conferidas_ate: Time.current, batimento_em: Time.current) { andar }
+    return estado_nao_deixa unless @tarefa.retomar!
+
+    andar
+    render json: @tarefa.para_tela
   end
 
   def cancelar
@@ -47,10 +50,14 @@ class Api::V1::Accounts::Autonomia::TarefasController < Api::V1::Accounts::BaseC
 
   def mudar(comando, **extra)
     return render(json: { error: I18n.t("autonomia.guide.tarefa.nao_da.#{comando}") }, status: :unprocessable_entity) unless pode?(comando)
-    return render(json: { error: I18n.t('autonomia.guide.tarefa.nao_da.estado') }, status: :conflict) unless @tarefa.mudar!(comando, **extra)
+    return estado_nao_deixa unless @tarefa.mudar!(comando, **extra)
 
     yield
     render json: @tarefa.para_tela
+  end
+
+  def estado_nao_deixa
+    render json: { error: I18n.t('autonomia.guide.tarefa.nao_da.estado') }, status: :conflict
   end
 
   # Desfazer só existe com algum lote ainda dentro dos 5 dias.

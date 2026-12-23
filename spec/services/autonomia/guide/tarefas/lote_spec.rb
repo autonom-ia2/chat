@@ -119,7 +119,8 @@ RSpec.describe Autonomia::Guide::Tarefas::Lote do
     end
 
     it 'pausa quando sai mensagem da conta durante o lote' do
-      conversa = create(:conversation, account: conta)
+      tarefa
+      conversa = create(:conversation, account: conta, contact: contatos.first)
       allow_any_instance_of(Autonomia::Guide::Acoes).to receive(:executar).and_wrap_original do |original, *argumentos| # rubocop:disable RSpec/AnyInstance
         create(:message, :bot_message, conversation: conversa, account: conta) unless Message.outgoing.exists?
         original.call(*argumentos)
@@ -130,7 +131,7 @@ RSpec.describe Autonomia::Guide::Tarefas::Lote do
     end
 
     it 'não pausa por mensagem de atividade nem de pessoa da equipe', :aggregate_failures do
-      conversa = create(:conversation, account: conta)
+      conversa = create(:conversation, account: conta, contact: contatos.first)
       create(:message, conversation: conversa, account: conta, message_type: :activity, content: 'etiqueta posta')
       create(:message, conversation: conversa, account: conta, message_type: :outgoing, sender: admin)
 
@@ -138,11 +139,20 @@ RSpec.describe Autonomia::Guide::Tarefas::Lote do
       expect(tarefa.reload.status).to eq('aguardando_ok_canario')
     end
 
-    it 'pausa quando o custo passa do teto' do
+    # #4085: o novo limite é o que a tela mostrou, e basta aceitar uma vez.
+    it 'pede um novo limite uma vez só e vai até o fim', :aggregate_failures do
       tarefa.update!(teto_custo: 0.0000001)
-
       rodar_lote!(tarefa)
-      expect_pausou_por('custo')
+      expect(tarefa.reload).to have_attributes(status: 'pausada', motivo_pausa: 'custo')
+      limite = tarefa.novo_limite
+      expect(tarefa.para_tela['motivo']).to include(format('%.2f', limite))
+
+      expect(tarefa.retomar!).to be(true)
+      3.times { rodar_lote!(tarefa) if tarefa.reload.itens.pendentes.exists? }
+
+      expect(tarefa.reload.status).to eq('concluida')
+      expect(tarefa.teto_custo).to eq(limite)
+      expect(tarefa.custo).to be <= limite
     end
 
     it 'pausa quando a cota do Jev acaba' do
@@ -168,6 +178,57 @@ RSpec.describe Autonomia::Guide::Tarefas::Lote do
 
       rodar_lote!(tarefa)
       expect_pausou_por('pendencia')
+    end
+  end
+
+  # #4085: numa conta com robô atendendo, o lote grande anda até o fim.
+  describe 'as mensagens da conta durante o lote' do
+    let(:conversa) { create(:conversation, account: conta, contact: contatos.first) }
+
+    def rodar_ate_o_fim!
+      rodar_lote!(tarefa)
+      expect(tarefa.reload.status).to eq('aguardando_ok_canario')
+      tarefa.mudar!('seguir')
+      3.times { rodar_lote!(tarefa) if tarefa.reload.itens.pendentes.exists? }
+      expect(tarefa.reload.status).to eq('concluida')
+    end
+
+    # Uma mensagem a cada item, como numa conta movimentada.
+    def durante_o_lote
+      allow_any_instance_of(Autonomia::Guide::Acoes).to receive(:executar).and_wrap_original do |original, *argumentos| # rubocop:disable RSpec/AnyInstance
+        yield
+        original.call(*argumentos)
+      end
+    end
+
+    it 'não para pela resposta do robô a quem acabou de escrever', :aggregate_failures do
+      durante_o_lote do
+        create(:message, conversation: conversa, account: conta, message_type: :incoming)
+        create(:message, :bot_message, conversation: conversa, account: conta)
+      end
+
+      rodar_ate_o_fim!
+    end
+
+    it 'não para por mensagem a quem o lote não mexeu nem por nota interna', :aggregate_failures do
+      de_fora = create(:conversation, account: conta)
+      durante_o_lote do
+        create(:message, :bot_message, conversation: de_fora, account: conta)
+        create(:message, :bot_message, conversation: conversa, account: conta, private: true)
+      end
+
+      rodar_ate_o_fim!
+    end
+
+    it 'para uma vez pela automação que o lote acordou, e não de novo depois do sim', :aggregate_failures do
+      durante_o_lote { create(:message, :bot_message, conversation: conversa, account: conta) }
+
+      rodar_lote!(tarefa)
+      expect(tarefa.reload.motivo_pausa).to eq('mensagens')
+      tarefa.retomar!
+      3.times { rodar_lote!(tarefa) if tarefa.reload.itens.pendentes.exists? }
+
+      expect(tarefa.reload.status).to eq('concluida')
     end
   end
 

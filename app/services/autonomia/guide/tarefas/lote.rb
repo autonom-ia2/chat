@@ -5,8 +5,9 @@
 # nunca repete. Entre um item e outro o lote confere se a pessoa pausou ou cancelou.
 #
 # Depois do lote, a tarefa para sozinha quando: é o primeiro lote (pausa de segurança), as falhas
-# passam de 20%, ficou pendência sem desfazer, saiu mensagem da conta, o custo passou do teto, a
-# cota do Jev acabou ou o dono saiu da conta. Cada parada leva o motivo.
+# passam de 20%, ficou pendência sem desfazer, o lote acordou mensagem para cliente, o custo passou do
+# teto, a cota do Jev acabou ou o dono saiu da conta. Cada parada leva o motivo. O que a pessoa já
+# aceitou ao retomar não para de novo (`Tarefa#retomar!`, #4085).
 class Autonomia::Guide::Tarefas::Lote
   Tarefa = ::Autonomia::Guide::Tarefa
   Item = ::Autonomia::Guide::TarefaItem
@@ -44,7 +45,7 @@ class Autonomia::Guide::Tarefas::Lote
     return 'fora_da_conta' if @contexto.account_user.nil?
 
     anterior = @tarefa.execucoes.order(:id).last
-    'mensagens' if anterior && @tarefa.mensagem_saiu?(anterior.created_at, anterior.updated_at + JANELA_DE_MENSAGENS)
+    'mensagens' if anterior && falou_com_cliente?(anterior, anterior.created_at, anterior.updated_at + JANELA_DE_MENSAGENS)
   end
 
   def executar_lote(itens)
@@ -108,12 +109,19 @@ class Autonomia::Guide::Tarefas::Lote
   end
 
   def motivo_depois(execucao, inicio, contagem)
-    return 'pendencia' if execucao.pendencias.any?
-    return 'mensagens' if @tarefa.mensagem_saiu?(inicio, Time.current)
+    return 'pendencia' if execucao.pendencias.any? && !@tarefa.aceito?('pendencia')
+    return 'mensagens' if falou_com_cliente?(execucao, inicio, Time.current)
     return 'falhas' if contagem[Item::FALHOU] > contagem.values.sum * MAX_FALHAS
     return 'custo' if @tarefa.custo > @tarefa.teto_custo
 
     'canario' if @tarefa.lotes == 1 && @tarefa.itens.pendentes.exists?
+  end
+
+  def falou_com_cliente?(execucao, desde, ate)
+    return false if @tarefa.aceito?('mensagens')
+
+    inicio = [desde, @tarefa.mensagens_conferidas_ate].compact.max
+    ::Autonomia::Guide::Tarefas::MensagensDoLote.new(execucao).saiu?(inicio, ate)
   end
 
   def pausar_ou_seguir(motivo)
