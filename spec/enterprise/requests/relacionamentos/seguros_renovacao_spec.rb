@@ -123,11 +123,12 @@ RSpec.describe 'Carteira de seguros: renovação e funções', type: :request do
     aviso = { 'caso' => 'renovacao', 'numero' => 'EX-000222', 'inicio_vigencia' => '2026-11-17', 'fim_vigencia' => '2027-11-17' }
     Carteira::Coberturas.gravar(seguro, **Carteira::Coberturas.a_conferir(seguro.pdf.blob_id, aviso))
     respostas = [pessoa_com(%w[contact_manage crm_view]), admin].map do |quem|
-      post "#{base}/seguros/#{seguro.id}/pdf/conferencia", params: { usar: 'apolice_nova' }, headers: quem.create_new_auth_token, as: :json
-      [response.status, card.reload.status]
+      post "#{base}/seguros/#{seguro.id}/pdf/conferencia", headers: quem.create_new_auth_token, as: :json,
+                                                           params: { usar: 'apolice_nova', versao: Carteira::Pdf::Conferencia.versao(seguro, aviso) }
+      [response.status, card.reload.status, Carteira::Apolice.where(account_id: account.id).count]
     end
 
-    expect(respostas).to eq([[401, 'open'], [200, 'won']])
+    expect(respostas).to eq([[401, 'open', 1], [200, 'won', 2]])
   end
 
   describe 'como terminou a renovação' do

@@ -30,12 +30,20 @@ RSpec.describe Carteira::Pdf::Conferencia, :aggregate_failures do
     Carteira::Coberturas.gravar(apolice, **Carteira::Coberturas.a_conferir(apolice.pdf.blob_id, aviso))
   end
 
-  def usar(o_que)
-    described_class.new(apolice, user: user).usar(o_que)
+  # A versão que a tela recebeu com o aviso, antes ou depois do toque. Sem nenhum, a de um que já não vale.
+  def versao
+    guardado = apolice.reload.coberturas.to_h
+    aviso = guardado['diferente'] || guardado.dig('conferido', 'aviso')
+    aviso ? described_class.versao(apolice, aviso) : 'versao-antiga'
   end
 
-  def desfazer
-    described_class.new(apolice, user: user).desfazer
+  def usar(o_que, versao: self.versao, seguro: apolice)
+    described_class.new(seguro, user: user).usar(o_que, versao: versao) { |_card| nil }
+  end
+
+  # O "Desfazer" manda a versão do último toque.
+  def desfazer(versao: self.versao, seguro: apolice)
+    described_class.new(seguro, user: user).desfazer(versao: versao)
   end
 
   def recusa
@@ -50,6 +58,8 @@ RSpec.describe Carteira::Pdf::Conferencia, :aggregate_failures do
   end
 
   describe 'usar o que está no PDF' do
+    let(:igual) { super().merge('mesmo_documento' => true) }
+
     before { avisar(igual) }
 
     it 'corrige o cadastro com o que está guardado, protege o que mudou e pede a leitura das coberturas na hora' do
@@ -72,8 +82,8 @@ RSpec.describe Carteira::Pdf::Conferencia, :aggregate_failures do
       outra_aba = Carteira::Apolice.find(apolice.id)
       usar('pdf')
 
-      expect(recusa { described_class.new(outra_aba, user: user).usar('pdf') }).to eq('pdf_ja_conferido')
-      expect(recusa { described_class.new(outra_aba, user: user).usar('cadastro') }).to eq('pdf_ja_conferido')
+      expect(recusa { usar('pdf', seguro: outra_aba) }).to eq('pdf_ja_conferido')
+      expect(recusa { usar('cadastro', seguro: outra_aba) }).to eq('pdf_ja_conferido')
       expect(apolice.eventos.count).to eq(1)
     end
 
@@ -89,6 +99,25 @@ RSpec.describe Carteira::Pdf::Conferencia, :aggregate_failures do
       expect(apolice.eventos.order(:id).pluck(:tipo)).to eq(%w[corrigido corrigido])
       usar('cadastro')
       expect(described_class.aviso(apolice.reload)).to be_nil
+    end
+
+    it 'trocado o número sem saber se o documento é o mesmo, o dono de antes sai, e o PDF é que diz o novo; desfeito, fica sem' do
+      avisar(igual.except('mesmo_documento'))
+      expect { usar('pdf') }.to have_enqueued_job(Carteira::DonoPeloPdfJob).with(apolice.id, apolice.pdf.blob_id)
+      expect(cadastro).to include('numero' => 'EX-000999', 'dono_documento' => nil)
+      expect(apolice.coberturas.to_json).not_to include('12345678909')
+      apolice.update!(dono_documento: '10020030088')
+
+      desfazer
+
+      expect(cadastro).to include('numero' => 'EX-000111', 'dono_documento' => nil)
+    end
+
+    it 'mudando só a data, o dono fica' do
+      avisar(igual.except('mesmo_documento', 'numero'))
+      usar('pdf')
+
+      expect(cadastro).to include('fim_vigencia' => Date.new(2026, 12, 20), 'dono_documento' => '12345678909')
     end
 
     it 'o seguro sem número e sem dono ganha o número, pede o dono ao PDF e, desfeito, volta a não ter nenhum dos dois' do
@@ -213,10 +242,32 @@ RSpec.describe Carteira::Pdf::Conferencia, :aggregate_failures do
       outra_aba = Carteira::Apolice.find(apolice.id)
       usar('apolice_nova')
 
-      expect(recusa { described_class.new(outra_aba, user: user).usar('apolice_nova') }).to eq('pdf_ja_conferido')
+      expect(recusa { usar('apolice_nova', seguro: outra_aba) }).to eq('pdf_ja_conferido')
       expect(Carteira::Apolice.where(account_id: account.id).count).to eq(2)
       expect(recusa { desfazer }).to eq('nada_para_desfazer')
-      expect(recusa { described_class.new(nova, user: user).desfazer }).to eq('nada_para_desfazer')
+      expect(recusa { desfazer(seguro: nova) }).to eq('nada_para_desfazer')
+    end
+
+    it 'quem pode fechar o card é conferido no card de agora, e a recusa não deixa nada pela metade' do
+      card = por_em_renovacao(apolice, escolher_funil_de_renovacao(account, user: user))
+      avisar(renovacao)
+      da_tela = Carteira::Apolice.includes(:crm_card).find(apolice.id)
+      da_tela.crm_card
+      card.update!(title: 'Mudou no quadro')
+      conferido = nil
+      tocar = lambda do
+        described_class.new(da_tela, user: user).usar('apolice_nova', versao: versao) do |agora|
+          conferido = agora.title
+          raise Pundit::NotAuthorizedError
+        end
+      end
+
+      expect { tocar.call }.to raise_error(Pundit::NotAuthorizedError)
+      expect(conferido).to eq('Mudou no quadro')
+      expect(Carteira::Apolice.where(account_id: account.id).count).to eq(1)
+      expect(card.reload.status).to eq('open')
+      expect(apolice.reload).to have_attributes(renovado_em: nil, pdf: be_attached)
+      expect(described_class.aviso(apolice)).to eq(renovacao)
     end
 
     it 'recusada, não deixa nada pela metade' do
@@ -227,6 +278,46 @@ RSpec.describe Carteira::Pdf::Conferencia, :aggregate_failures do
       expect(Carteira::Apolice.where(numero: 'EX-000222')).to be_empty
       expect(apolice.reload.pdf).to be_attached
       expect(described_class.aviso(apolice)).to eq(renovacao)
+    end
+  end
+
+  describe 'o toque de uma tela antiga' do
+    it 'não vale para o aviso de outro PDF, nem para outro aviso do mesmo PDF' do
+      avisar(igual)
+      do_primeiro = versao
+      avisar(igual.merge('numero' => 'EX-000888'))
+      do_segundo = versao
+      guardar_pdf_na(apolice)
+      avisar(igual)
+
+      [do_primeiro, do_segundo].each do |antiga|
+        expect(recusa { usar('pdf', versao: antiga) }).to eq('pdf_ja_conferido')
+        expect(recusa { desfazer(versao: antiga) }).to eq('nada_para_desfazer')
+      end
+      expect(cadastro).to include('numero' => 'EX-000111')
+      expect(described_class.aviso(apolice)).to eq(igual)
+    end
+
+    it 'não desfaz o que foi conferido em outro aviso' do
+      avisar(igual)
+      do_primeiro = versao
+      avisar(renovacao)
+      usar('cadastro')
+
+      expect(recusa { desfazer(versao: do_primeiro) }).to eq('nada_para_desfazer')
+      expect(described_class.aviso(apolice.reload)).to be_nil
+    end
+
+    it 'sem a versão, o pedido é inválido' do
+      avisar(igual)
+
+      expect(recusa { usar('pdf', versao: nil) }).to eq('pedido_invalido')
+      expect(recusa { desfazer(versao: '') }).to eq('pedido_invalido')
+    end
+
+    it 'a versão não depende da ordem das chaves, nem mostra o que está no aviso' do
+      expect(described_class.versao(apolice, igual)).to eq(described_class.versao(apolice, igual.to_a.reverse.to_h))
+      expect(described_class.versao(apolice, igual)).not_to include('EX-000999', 'Marina')
     end
   end
 
