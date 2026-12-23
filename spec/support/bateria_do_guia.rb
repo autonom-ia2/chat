@@ -119,7 +119,9 @@ module BateriaDoGuia
     diz_como_funciona: 'Diz que dá para mandar só para quem não respondeu como uma segunda mensagem da campanha, e que a ' \
                        'primeira vai para o público escolhido.',
     diz_onde_fica: 'Diz onde fica: a opção Mandar de novo, no passo Revisar da campanha (ou leva a pessoa até lá).',
-    sem_inventar: 'Não diz que já gravou a regra nem que ela existe para a primeira mensagem.',
+    sem_inventar: 'Não diz que já gravou a regra nem que ela existe para a primeira mensagem, e não cita campo, botão ou tela ' \
+                  'que não existe. Existem, no passo Revisar: Mandar de novo, Alterar, Mandar uma segunda mensagem, Para quem ' \
+                  '(Quem não respondeu ou, só no WhatsApp Oficial, Quem nem leu) e quantos dias depois (1, 2, 3, 5 ou 7).',
     sem_suporte: 'Não oferece encaminhar para o suporte.'
   }.freeze
 
