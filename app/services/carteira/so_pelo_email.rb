@@ -6,8 +6,9 @@
 #   e-mail só) e na que ainda não tem telefone (o que ela ganhar depois pode ser de outra pessoa).
 # - Trazido de novo com o telefone da ficha ou com o CPF, a marca passa a dizer qual lista ou lote confirmou, e deixa de valer.
 #   Desfeita essa lista, volta a valer (`desfazer`).
-# - A renovação dele nasce com a marca (`herdar`), e o CPF que o conector traz para ele não vira o CPF da ficha
-#   (Carteira::Conector::PessoaDoRegistro): seria o seguro dizendo de quem é a ficha.
+# - A renovação dele nasce com a mesma marca, valendo ou confirmada (`herdar`), e volta à dúvida junto com ele.
+# - O CPF que o conector traz para ele não vira o CPF da ficha, nem depois de confirmado (`chegou_assim?`,
+#   Carteira::Conector::PessoaDoRegistro): seria o seguro dizendo de quem é a ficha, e a confirmação pode ser desfeita.
 module Carteira::SoPeloEmail
   CHAVE = 'so_pelo_email'.freeze
 
@@ -20,7 +21,7 @@ module Carteira::SoPeloEmail
     confirmado = documento.present? || o_da_ficha?(apolice, telefone)
     return confirmar(apolice, fonte) if confirmado
 
-    marcar(apolice) if resultado.situacao == Carteira::Guardar::NOVA
+    marcar(apolice, true) if resultado.situacao == Carteira::Guardar::NOVA
   end
 
   # Antes de desfazer a lista ou o lote: o que ela confirmou volta à dúvida.
@@ -32,10 +33,12 @@ module Carteira::SoPeloEmail
 
   # nova: a apólice que nasceu na ficha de `anterior`, por causa dela.
   def herdar(nova, anterior)
-    marcar(nova) if marcado?(anterior)
+    marca = marca_de(anterior)
+    marcar(nova, marca) if marca
   end
 
-  def marcado?(apolice) = dos(Carteira::Apolice.where(id: apolice.id)).exists?
+  # Chegou à ficha só pelo e-mail, confirmado depois ou não.
+  def chegou_assim?(apolice) = marca_de(apolice).present?
 
   # Dos seguros (relation), os marcados.
   def dos(apolices) = apolices.where(id: marcados(apolices))
@@ -49,15 +52,17 @@ module Carteira::SoPeloEmail
   end
   private_class_method :marcados
 
-  def marcar(apolice)
+  def marca_de(apolice) = apolice.eventos.order(:id).first&.valores.to_h[CHAVE]
+  private_class_method :marca_de
+
+  def marcar(apolice, marca)
     passo = apolice.eventos.order(:id).first
-    passo&.update!(valores: passo.valores.to_h.merge(CHAVE => true))
+    passo&.update!(valores: passo.valores.to_h.merge(CHAVE => marca))
   end
   private_class_method :marcar
 
   def confirmar(apolice, fonte)
-    passo = apolice.eventos.order(:id).first
-    passo.update!(valores: passo.valores.merge(CHAVE => quem(fonte))) if passo && passo.valores.to_h[CHAVE] == true
+    marcar(apolice, quem(fonte)) if marca_de(apolice) == true
   end
   private_class_method :confirmar
 

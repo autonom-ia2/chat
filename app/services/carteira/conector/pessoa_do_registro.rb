@@ -117,6 +117,6 @@ class Carteira::Conector::PessoaDoRegistro
   def de_quem_e(numero, dono)
     return dono.empresa if !numero.cpf? && dono.empresa
 
-    dono.pessoa unless Carteira::SoPeloEmail.marcado?(dono.apolice)
+    dono.pessoa unless Carteira::SoPeloEmail.chegou_assim?(dono.apolice)
   end
 end
