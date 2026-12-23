@@ -474,10 +474,11 @@ export function useCuidado(alvo) {
   const ALCANCA = { mandarDeNovo: 'can_retry', mandarATodos: 'can_send_all' };
   // O servidor aceitou, e a leitura seguinte falhou: estas pessoas já estão na fila dele, e a tela as mostra assim até ler de novo.
   // Quantas são, é ele quem diz: a lista pode ter mudado entre a leitura e o toque.
-  const porNaFila = (qual, quantas) => {
+  // `pedidas`: quem o botão alcançava no toque; o comentário que chegou depois não entra.
+  const porNaFila = (pedidas, quantas) => {
     const { to_see: lista = [], queue } = painel.value || {};
-    const vao = lista.filter(item => item[ALCANCA[qual]]);
-    // Uma leitura que chegou durante o pedido já as pôs na fila.
+    const vao = lista.filter(({ id }) => pedidas.includes(id));
+    // Uma leitura que chegou durante o pedido já as tirou da lista.
     if (!vao.length) return;
     const antes = naFilaDoLimite();
     const novas = Array.from({ length: quantas }, (_, i) => vao[i]?.id).filter(
@@ -499,6 +500,9 @@ export function useCuidado(alvo) {
     deNovo.value = { indo: true, erro: null, qual };
     let erroDoPedido = null;
     let naFilaDele = 0;
+    const pedidas = (painel.value?.to_see || [])
+      .filter(item => item[ALCANCA[qual]])
+      .map(({ id }) => id);
     try {
       const { data } = await comPrazo(ComentariosIaAPI[qual](target()));
       naFilaDele = data.queued;
@@ -514,7 +518,7 @@ export function useCuidado(alvo) {
     if (deQuem !== chaveDo(target())) return false;
     if (!erroDoPedido && !caiu && painel.value === antes) {
       // Ninguém entrou na fila, e a tela não sabe por quê: diz que não saiu.
-      if (naFilaDele) porNaFila(qual, naFilaDele);
+      if (naFilaDele) porNaFila(pedidas, naFilaDele);
       else erroDoPedido = 'meta_unavailable';
     }
     // A conexão falhou no toque e voltou na leitura: nada saiu, e a tela diz.

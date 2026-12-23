@@ -988,7 +988,12 @@ describe('useCuidado: "Tentar de novo" para todos (#4010)', () => {
   it('uma leitura já mostrou o pedido na fila antes de ele responder: ninguém é contado duas vezes', async () => {
     ComentariosIaAPI.getCuidado
       .mockResolvedValueOnce({ data: comRecusadas() })
-      .mockResolvedValueOnce({ data: painel(fila({ retrying: ['1', '2'] })) })
+      .mockResolvedValueOnce({
+        data: painel({
+          to_see: [{ id: '4', kind: 'failed', can_retry: true }],
+          ...fila({ retrying: ['1', '2'] }),
+        }),
+      })
       .mockRejectedValue(new Error('rede'));
     let aceitar;
     ComentariosIaAPI.mandarDeNovo.mockReturnValue(
@@ -1003,6 +1008,8 @@ describe('useCuidado: "Tentar de novo" para todos (#4010)', () => {
     aceitar({ data: { queued: 2 } });
     expect(await pedido).toBe(true);
     expect(cuidado.painel.value.queue.retrying).toEqual(['1', '2']);
+    // Quem chegou depois do toque não foi no pedido: continua esperando a dona.
+    expect(cuidado.painel.value.to_see.map(({ id }) => id)).toEqual(['4']);
   });
 
   it.each(['mandarDeNovo', 'mandarATodos'])(
