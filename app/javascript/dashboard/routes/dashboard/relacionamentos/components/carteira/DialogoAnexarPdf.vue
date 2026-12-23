@@ -117,7 +117,9 @@ defineExpose({
 </script>
 
 <template>
-  <Dialog ref="dialogo" width="lg">
+  <!-- Com muitos campos diferentes, os botões ficam abaixo da tela: o diálogo
+       rola até eles. -->
+  <Dialog ref="dialogo" width="lg" overflow-y-auto>
     <div data-carteira="guardar-pdf" class="flex flex-col gap-5">
       <TituloDoDialogo :titulo="titulo" />
       <p
@@ -153,7 +155,7 @@ defineExpose({
         >
           {{ t(pdf.erro.value) }}
         </p>
-        <div class="flex flex-col gap-3 sm:flex-row sm:justify-end">
+        <div class="flex flex-col-reverse gap-3 sm:flex-row sm:justify-end">
           <Button
             slate
             faded

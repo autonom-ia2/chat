@@ -4,6 +4,7 @@ import { nextTick, ref } from 'vue';
 import SegurosAPI from 'dashboard/api/relacionamentosSeguros';
 import GavetaDoSeguro from '../../components/carteira/GavetaDoSeguro.vue';
 import LinhaDeSeguro from '../../components/carteira/LinhaDeSeguro.vue';
+import OQueMudou from '../../components/carteira/OQueMudou.vue';
 import { pedacosQueDiferem } from '../../carteira/pdfParaConferir';
 import { DO_RODAPE, rodapeDoSeguro } from '../../carteira/rodapeDoSeguro';
 import { useFilaDePdfs } from '../../carteira/useFilaDePdfs';
@@ -469,6 +470,34 @@ describe('a gaveta', () => {
     await clicar(w, daCarteira('gaveta-acao'));
 
     expect(w.emitted('conferirProximo')).toHaveLength(1);
+  });
+});
+
+describe('o que mudou, ao trocar o PDF', () => {
+  it('cada campo mostra o cadastro e o PDF, com o que difere marcado, e o seu interruptor', async () => {
+    const w = mount(OQueMudou, {
+      attachTo: document.body,
+      props: { mudancas: IGUAL.mudancas, escolhidos: ['numero'] },
+    });
+    const numero = w.get('[data-mudanca="numero"]');
+    const comeca = w.get('[data-mudanca="comeca"]');
+    const interruptor = numero.get('[role="switch"]');
+
+    expect(numero.get('[data-valor="cadastro"]').text()).toBe('0531.448-1');
+    expect(numero.get('[data-valor="pdf"]').text()).toBe('0531.484-1');
+    expect(numero.get('mark').text()).toBe('84');
+    expect(comeca.get('[data-valor="cadastro"]').text()).toBe('Em branco');
+    expect(interruptor.attributes('aria-checked')).toBe('true');
+    expect(
+      interruptor
+        .attributes('aria-labelledby')
+        .split(' ')
+        .map(id => document.getElementById(id).textContent.trim())
+    ).toEqual(['Número da apólice', 'Usar o que está no PDF']);
+
+    await comeca.get('[role="switch"]').trigger('click');
+    expect(w.emitted('trocar')).toEqual([['comeca']]);
+    w.unmount();
   });
 });
 
