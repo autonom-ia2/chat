@@ -1050,7 +1050,11 @@ describe('CuidarComentarios (#2212)', () => {
     });
 
     it.each([
-      ['ela saiu da lista: saiu', [], 'Enviado. @mari já pode ver no post.'],
+      [
+        'ela saiu da lista: não espera mais',
+        [],
+        '@mari não precisa mais de resposta.',
+      ],
       ['ela continua lá: não saiu', [pergunta()], null],
     ])(
       'sem resposta da rede, a lista lida agora decide · %s',
@@ -1088,7 +1092,7 @@ describe('CuidarComentarios (#2212)', () => {
       await mandar(wrapper);
       expect(SeusPostsAPI.reply).toHaveBeenCalledTimes(1);
       expect(janela(wrapper).exists()).toBe(false);
-      expect(recado(wrapper)).toBe('Enviado. @mari já pode ver no post.');
+      expect(recado(wrapper)).toBe('@mari não precisa mais de resposta.');
     });
 
     it('comentário só com figurinha: a tela diz, sem aspas vazias', async () => {

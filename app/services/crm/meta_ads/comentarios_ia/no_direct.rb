@@ -8,6 +8,7 @@
 class Crm::MetaAds::ComentariosIa::NoDirect
   NAO_SE_SABE = 'private_reply_unsure'.freeze
   EQUIPE = Autonomia::Agents::Operate::PessoaDaEquipe
+  JANELA = Conversations::MessageWindowService::MESSAGING_WINDOW_24_HOURS
 
   # acoes: as da IA nos comentários da lista (Crm::MetaAdsCommentAction). Vale a mais nova com conversa em cada comentário.
   def initialize(acoes)
@@ -17,7 +18,9 @@ class Crm::MetaAds::ComentariosIa::NoDirect
 
   def aberto?(comment_id)
     conversa = @acoes[comment_id.to_s]&.conversation
-    conversa.present? && Conversations::MessageWindowService.new(conversa, automatic: true).can_reply?
+    return false if conversa.nil?
+
+    escreveram.include?(conversa.id) || Crm::MetaAds::ComentariosIa::JanelaDoToque.toque(conversa).to_i > JANELA.ago.to_i
   end
 
   def atendido?(comment_id)
@@ -36,10 +39,20 @@ class Crm::MetaAds::ComentariosIa::NoDirect
     da_equipe.fetch(acao.conversation_id, []).any? { |mensagem| mensagem.created_at > acao.at }
   end
 
-  # Uma consulta para todas as conversas da lista.
+  # As conversas em que a pessoa escreveu nas últimas 24 h: uma consulta para a lista toda.
+  def escreveram
+    @escreveram ||= Message.unscope(:order).where(conversation_id: conversas, message_type: :incoming, created_at: JANELA.ago..)
+                           .distinct.pluck(:conversation_id).to_set
+  end
+
+  def conversas
+    @acoes.values.map(&:conversation_id).uniq
+  end
+
+  # Uma consulta para todas as conversas da lista. O eco do aplicativo vem sem remetente; robô e modelo ficam de fora já no banco.
   def da_equipe
     @da_equipe ||= Message.unscope(:order)
-                          .where(conversation_id: @acoes.values.map(&:conversation_id).uniq, message_type: :outgoing, private: false)
+                          .where(conversation_id: conversas, message_type: :outgoing, private: false, sender_type: ['User', nil])
                           .where(created_at: (@acoes.values.map(&:at).min || Time.current)..)
                           .select { |mensagem| !mensagem.failed? && (EQUIPE.da_pessoa?(mensagem) || EQUIPE.eco_do_celular?(mensagem)) }
                           .group_by(&:conversation_id)

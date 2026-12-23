@@ -20,6 +20,7 @@
 module Crm::MetaAds::ComentariosIa::Esperando
   COM_O_DONO = %w[ai_unread kept_for_owner to_you private_reply_failed private_reply_unsure private_reply_already
                   private_reply_expired].freeze
+  LOTE = 200
 
   module_function
 
@@ -43,9 +44,11 @@ module Crm::MetaAds::ComentariosIa::Esperando
   end
 
   def atendidos_no_direct(escopo)
-    acoes = escopo.where.not(conversation_id: nil).includes(:conversation).to_a
-    no_direct = Crm::MetaAds::ComentariosIa::NoDirect.new(acoes)
-    acoes.map(&:comment_id).uniq.select { |id| no_direct.atendido?(id) }
+    com_conversa = escopo.where.not(conversation_id: nil)
+    com_conversa.distinct.pluck(:comment_id).each_slice(LOTE).flat_map do |ids|
+      no_direct = Crm::MetaAds::ComentariosIa::NoDirect.new(com_conversa.where(comment_id: ids).includes(:conversation).to_a)
+      ids.select { |id| no_direct.atendido?(id) }
+    end
   end
 
   def esperam(account_id)

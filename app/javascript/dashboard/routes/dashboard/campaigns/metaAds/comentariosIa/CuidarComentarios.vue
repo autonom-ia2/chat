@@ -744,14 +744,13 @@ const ficouNaTela = (item, estado) => {
       'neutro'
     );
 };
-const enviou = item =>
-  saiuDaTela(item, props.origin === 'anuncio' ? 'ENVIOU_ANUNCIO' : 'ENVIOU');
-// Sem a confirmação da rede, ela pode ter saído: a lista lida agora diz, antes de a pessoa mandar duas vezes.
+// Sem a confirmação da rede, ela pode ter saído: a lista lida agora diz, antes de a pessoa mandar duas vezes. Fora da lista, o comentário
+// não espera mais: pela resposta dela ou pela de um colega, e a tela não diz qual.
 const verSeSaiu = async item => {
   const deQuem = props.target.id;
   const leu = await relerSemErro();
   if (deQuem !== props.target.id) return;
-  if (leu && !naLista(item.id)) enviou(item);
+  if (leu && !naLista(item.id)) saiuDaTela(item, 'RESOLVIDO');
   else ficouNaTela(item, leu ? 'nao_saiu' : 'nao_sei');
 };
 const conferirResposta = async () => {
@@ -772,7 +771,7 @@ const enviarResposta = async () => {
     return;
   }
   if (!falha) {
-    enviou(item);
+    saiuDaTela(item, props.origin === 'anuncio' ? 'ENVIOU_ANUNCIO' : 'ENVIOU');
     return;
   }
   if (falha === 'nao_sei') {
