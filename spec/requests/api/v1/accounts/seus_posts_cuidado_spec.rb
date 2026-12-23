@@ -633,4 +633,75 @@ RSpec.describe 'Seus posts: IA cuida dos comentários do post', type: :request d
     put "#{base}/cuidado", params: corpo, headers: agente.create_new_auth_token, as: :json
     expect(response).to have_http_status(:forbidden)
   end
+
+  describe 'vender na conversa (#4010)' do
+    let(:venda) { Crm::MetaAds::ComentariosIa::Venda }
+    let(:lido) { venda::LerOTexto::Lido.new(excerpts: [{ 'kind' => 'price', 'text' => 'R$ 97' }], broken_link: false) }
+    let(:da_venda) { { perfil: perfil, sells_text: 'Curso por R$ 97', entry: { action: 'cria', name: 'Ana' } } }
+
+    before do
+      account.enable_features!(venda::FLAG)
+      allow(Autonomia::Agents::Config).to receive(:enabled?).and_call_original
+      allow(Autonomia::Agents::Config).to receive(:enabled?).with(account).and_return(true)
+      allow(Crm::MetaAds::ComentariosIa::ChaveDaConta).to receive(:de).and_return('chave-de-teste')
+      allow(venda::LerOTexto).to receive(:new).and_return(instance_double(venda::LerOTexto, call: lido))
+      put "#{base}/cuidado", params: corpo, headers: admin.create_new_auth_token, as: :json
+    end
+
+    def pedir(verbo, quem: admin, **corpo)
+      public_send(verbo, "#{base}/cuidado#{'/venda' unless verbo == :get}", params: { perfil: perfil }.merge(corpo),
+                                                                            headers: quem.create_new_auth_token, as: :json)
+    end
+
+    it 'lê, começa, muda e para', :aggregate_failures do
+      pedir(:get)
+      expect(response.parsed_body['sale']).to include('available' => true, 'selling_since' => nil, 'entry' => { 'action' => 'cria', 'name' => 'Ana' })
+
+      pedir(:put, **da_venda)
+      expect(response).to have_http_status(:ok)
+      expect(response.parsed_body['sale']).to include('sells_text' => 'Curso por R$ 97',
+                                                      'attendant' => include('name' => 'Ana', 'only_welcomes' => false))
+      comecou = response.parsed_body.dig('sale', 'selling_since')
+
+      pedir(:put, sells_text: 'Curso por R$ 97, com 3 aulas')
+      expect(response.parsed_body['sale']).to include('sells_text' => 'Curso por R$ 97, com 3 aulas', 'selling_since' => comecou)
+
+      pedir(:delete)
+      expect(response.parsed_body['sale']).to include('sells_text' => 'Curso por R$ 97, com 3 aulas', 'selling_since' => nil,
+                                                      'attendant' => include('only_welcomes' => true))
+    end
+
+    it 'mudou quem ia responder: 422 e nada é criado', :aggregate_failures do
+      pedir(:put, **da_venda, entry: { action: 'cria', name: 'Clara' })
+
+      expect(response).to have_http_status(:unprocessable_content)
+      expect(response.parsed_body['error']).to eq('attendant_changed')
+      expect(Autonomia::Agents::Agent.where(account: account)).to be_empty
+    end
+
+    it 'quem só vê recebe 403 ao escrever; quem não mexe em agentes não põe ninguém no Direct', :aggregate_failures do
+      quem = create(:user, account: account, role: :agent)
+      create(:inbox_member, user: quem, inbox: canal.inbox)
+      funcao = CustomRole.create!(account: account, name: 'Posts', permissions: %w[posts_view])
+      AccountUser.find_by(account: account, user: quem).update!(custom_role: funcao)
+      %i[put delete].each do |verbo|
+        pedir(verbo, quem: quem, **da_venda)
+        expect(response).to have_http_status(:forbidden)
+      end
+
+      funcao.update!(permissions: %w[posts_manage])
+      pedir(:put, quem: quem, **da_venda)
+      expect(response).to have_http_status(:forbidden)
+      expect(Autonomia::Agents::Agent.where(account: account)).to be_empty
+    end
+
+    it 'com a chave desligada: sem o campo no painel, e 404 ao começar', :aggregate_failures do
+      account.disable_features!(venda::FLAG)
+      pedir(:get)
+      expect(response.parsed_body).not_to have_key('sale')
+
+      pedir(:put, **da_venda)
+      expect(response).to have_http_status(:not_found)
+    end
+  end
 end

@@ -124,4 +124,37 @@ RSpec.describe Crm::MetaAds::ComentariosIa::Venda::Ativa do
       expect(sem_nada?).to be(false)
     end
   end
+
+  # "Já chamei a equipe" lido pela IA do CRM não tira a conversa no meio da venda.
+  describe '.segura?' do
+    let(:cuidado) { create(:crm_meta_ads_comment_care, account: account, inbox: inbox, sells_text: 'Curso', selling_since: 1.day.ago) }
+    let(:conversa) { do_post(cuidado).tap { |criada| criada.update!(assignee: nil) } }
+    let(:ana) { na_porta(agente('Ana')) }
+
+    before do
+      ana
+      Crm::MetaAdsCommentSale.create!(account: account, care: cuidado, conversation: conversa, wants_at: 1.hour.ago)
+    end
+
+    def avisou!(quando)
+      Autonomia::Agents::AgentEvent.create!(account: account, agent: ana, conversation_id: conversa.id,
+                                            event_type: :avisou_que_chama_alguem, created_at: quando)
+    end
+
+    it 'segura quem quer comprar, também com um aviso antigo; o aviso mais novo passa', :aggregate_failures do
+      expect(described_class.segura?(conversa)).to be(true)
+      avisou!(2.hours.ago)
+      expect(described_class.segura?(conversa)).to be(true)
+      avisou!(1.minute.ago)
+      expect(described_class.segura?(conversa)).to be(false)
+    end
+
+    it 'a atendente já passou a conversa, ou parou de vender: não segura', :aggregate_failures do
+      conversa.update!(additional_attributes: conversa.additional_attributes.merge('bot_handoff_waiting_since' => Time.current.iso8601))
+      expect(described_class.segura?(conversa)).to be(false)
+      conversa.update!(additional_attributes: conversa.additional_attributes.except('bot_handoff_waiting_since'))
+      cuidado.update!(selling_since: nil)
+      expect(described_class.segura?(conversa)).to be(false)
+    end
+  end
 end
