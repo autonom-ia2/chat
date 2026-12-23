@@ -35,6 +35,8 @@ De onde vem o estado de uma conta nova (`before_create`):
   23/12/2026 (a lista está na migration). As contas que já existiam foram ligadas pela Orquestração. Continuam
   desligadas, por ainda não estarem prontas: `agente_seguro_garantia_akad`, `last_message_sort`, `captain_classifier` e
   `conversation_monitors`.
+- Desde a migration `20261223183651` a conta nova nasce com `agente_conhece_seguro` (#4066), decisão do Rodrigo em 23/12/2026
+  para todas as contas do nicho seguros. Fora do nicho ela não faz nada. As contas que já existiam são ligadas pela Orquestração.
 - Super Admin → liga e desliga por conta.
 - Lista de contas por variável de ambiente (`INSTAGRAM_TESTER_ALLOWED_ACCOUNT_IDS` e afins) → não aparece no SQL;
   conferir a variável.

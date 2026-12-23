@@ -99,6 +99,14 @@ class Carteira::ClienteDoNumero
     na_confirmacao { |guardada| errou(guardada) }
   end
 
+  # A conta tem seguro atual que algum cliente consegue ver, pelo CPF ou pelo telefone da ficha. Sem nenhum, pedir o CPF não
+  # leva a nada, e o agente nem recebe a consulta (Native::SegurosDoCliente).
+  def self.alguem_na_carteira?(account)
+    atuais = Carteira::Apolice.where(account_id: account.id, fim_vigencia: Carteira::SegurosParaOAgente.desde(account)..)
+    atuais.where.not(dono_documento: nil).exists? ||
+      atuais.joins(:contact).where.not(contacts: { phone_number: [nil, ''] }).exists?
+  end
+
   def self.placa(texto) = texto.to_s.upcase.delete(FORA_DA_PLACA)
 
   private

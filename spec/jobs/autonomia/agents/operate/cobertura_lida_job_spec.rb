@@ -10,7 +10,7 @@ RSpec.describe Autonomia::Agents::Operate::CoberturaLidaJob, :aggregate_failures
   let(:vinculo) do
     Autonomia::Agents::AgentInbox.create!(agent: agent, inbox: inbox, account: account, agent_bot: create(:agent_bot, account: account))
   end
-  let(:apolice) { create(:carteira_apolice, account: account, bem: 'Carro Exemplo 2022 Placa: ABC1D23') }
+  let(:apolice) { create(:carteira_apolice, account: account, dono_documento: '10020030088', bem: 'Carro Exemplo 2022 Placa: ABC1D23') }
   let(:pedida_em) { 1.minute.ago.to_i }
   let!(:pergunta) { create(:message, account: account, conversation: conversa, inbox: inbox, message_type: :incoming, content: 'Cobre vidro?') }
   let(:notas) { [] }

@@ -11,8 +11,10 @@
 # Carteira::AssistenciaPelaPlaca). Ela não muda a pergunta seguinte: a dúvida sobre o seguro segue a jornada de sempre.
 #
 # QUEM RECEBE (`com_seguros`, lido por `Agent#ferramentas_nativas`): com a flag `agente_conhece_seguro` na conta que tem a
-# carteira, o agente da própria conta que fala com o cliente. Ficam de fora o interno, o Guia, o contratado e a Lia (que
-# seguem a instrução do modelo deles) e o Copiloto (`Answerer#fora_do_atendimento?`).
+# carteira, o agente da própria conta que fala com o cliente. Enquanto a corretora não guardou seguro nenhum que um cliente possa
+# ver, ele não recebe e atende como antes: pediria o CPF à toa (`Carteira::ClienteDoNumero.alguem_na_carteira?`). Ficam de fora
+# o interno, o Guia, o contratado e a Lia (que seguem a instrução do modelo deles) e o Copiloto
+# (`Answerer#fora_do_atendimento?`).
 #
 # ONDE (`na_conversa?`): no WhatsApp oficial, em que o número de quem escreve vem da Meta. Nos outros canais ela não
 # aparece no texto. Na ligação ela não vai (`Voz::Ferramentas::DoModelo`), e chamada mesmo assim responde que ali não dá.
@@ -133,6 +135,7 @@ class Autonomia::Agents::Tools::Native::SegurosDoCliente < Autonomia::Agents::To
     def com_seguros(agent, slugs)
       return slugs unless ligada?(agent.account) && atende_com_a_carteira?(agent)
       return slugs if agent.persisted? && agent.tools.exists?(slug: SLUG)
+      return slugs unless ::Carteira::ClienteDoNumero.alguem_na_carteira?(agent.account)
 
       (Array(slugs) + [SLUG]).uniq
     end
