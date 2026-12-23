@@ -53,6 +53,19 @@ RSpec.describe Autonomia::Guide::ChatJob do
     expect(turno.diagnostico['chamadas'].first).to include('ferramenta' => 'executar_acao', 'omitidos' => ['corpo_json'])
   end
 
+  it 'grava os tempos do turno, com a espera na fila', :aggregate_failures do
+    guia_que_age
+    job = described_class.new(pedido, { 'account_id' => conta.id, 'user_id' => admin.id, 'mensagem' => 'cria a etiqueta vip',
+                                        'historico' => [], 'tela' => 'home', 'locale' => 'pt_BR' })
+    job.enqueued_at = 3.seconds.ago
+
+    job.perform_now
+
+    tempos = turno.reload.diagnostico['tempos']
+    expect(tempos['fila_ms']).to be >= 3_000
+    expect(tempos['idas'].size).to eq(1)
+  end
+
   # Dentro de `Diario.gravando` toda escrita vira mudança do Guia, e o desfazer
   # apagaria o próprio registro. O turno é gravado depois, fora do caderno.
   it 'não anota o registro como mudança do Guia' do

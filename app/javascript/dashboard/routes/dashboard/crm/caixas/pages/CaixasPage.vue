@@ -2,6 +2,7 @@
 import { computed, onMounted, ref } from 'vue';
 import { useRoute, useRouter } from 'vue-router';
 import Button from 'dashboard/components-next/button/Button.vue';
+import { useContaMudou } from 'dashboard/components/autonomia/guide/contaMudou';
 import CrmCaixasAPI from 'dashboard/api/crmCaixas';
 import CaixaCartao from '../components/CaixaCartao.vue';
 
@@ -31,6 +32,7 @@ const carregar = async () => {
   }
 };
 
+useContaMudou(['crm/caixas', 'inboxes'], carregar);
 onMounted(carregar);
 
 const ligadas = computed(() => caixas.value.filter(c => c.crm_enabled).length);

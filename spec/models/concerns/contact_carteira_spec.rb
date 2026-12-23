@@ -96,6 +96,7 @@ RSpec.describe ContactCarteira, type: :request do
     expect(trava.keys).to contain_exactly(
       'POST relacionamentos/seguros/:id/pdf', 'DELETE relacionamentos/seguros/:id/pdf', 'GET relacionamentos/seguros/:id/pdf',
       'POST relacionamentos/seguros/:id/pdf/leitura', 'GET relacionamentos/seguros/:id/pdf/leitura/:leitura_id',
+      'POST relacionamentos/seguros/:id/pdf/conferencia', 'DELETE relacionamentos/seguros/:id/pdf/conferencia',
       'POST relacionamentos/trazer/seguros/leituras', 'POST relacionamentos/trazer/seguros/leituras/:id/trazer',
       'POST relacionamentos/trazer/seguros/leituras/:id/desfazer',
       'PATCH relacionamentos/trazer/seguros/leituras/:leitura_id/itens/:id',
