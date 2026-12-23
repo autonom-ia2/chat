@@ -38,18 +38,18 @@ class Autonomia::Guide::CartaoDaCampanha
 
   # As linhas, já com o rótulo. O que não deu para saber não vira linha.
   def linhas
-    itens = { nome: @lida.nome, canal: @lida.canal, para_quem: @lida.para_quem }
-    itens.merge!(quando: @lida.quando, assina: @lida.assina, assunto: @lida.assunto, outro_assunto: @lida.outro_assunto) if @lida.envia?
-    itens.compact_blank.map { |item, valor| "#{rotulo(item)}: #{valor}" }
+    itens = { nome: @lida.nome, canal: @lida.canal, para_quem: para_quem }
+    return rotuladas(itens) if !@lida.envia? || falta_o_publico?
+
+    rotuladas(itens.merge(quando: @lida.quando, assina: @lida.assina, assunto: @lida.assunto, outro_assunto: @lida.outro_assunto))
   end
 
-  # A mensagem fecha o cartão, separada, como o cliente a recebe. Com duas versões, as duas.
+  # A mensagem fecha o cartão, separada, como o cliente a recebe. Com duas versões, as duas e quem recebe qual.
   def mensagem
-    return if !@lida.envia? || @lida.mensagem.blank?
+    return unless @lida.envia?
+    return "\n#{rotulo(:falta_o_publico)}" if falta_o_publico?
 
-    textos = { @lida.titulo_da_mensagem => @lida.mensagem }
-    textos = { uma_parte: @lida.mensagem, outra_parte: @lida.segunda } if @lida.segunda.present?
-    textos.map { |titulo, conteudo| "\n#{rotulo(titulo)}:\n#{conteudo}" }.join("\n")
+    [("\n#{@lida.divisao}" if duas_versoes?), *textos].compact_blank.join("\n").presence
   end
 
   # Os campos do pedido que as linhas já contam; o resto continua aparecendo como em qualquer ação.
@@ -57,5 +57,18 @@ class Autonomia::Guide::CartaoDaCampanha
 
   private
 
+  def para_quem = (@para_quem ||= @lida.para_quem)
+
+  # Só quando a campanha sabe para quem ia e ninguém foi escolhido: não há o que conferir antes disso.
+  def falta_o_publico? = @lida.envia? && @lida.pede_publico? && para_quem.blank?
+  def duas_versoes? = @lida.segunda.present? || @lida.outro_assunto.present?
+
+  def textos
+    primeira = @lida.segunda.present? ? :versao_1 : @lida.titulo_da_mensagem
+    itens = { versao_2: @lida.segunda, nas_24h: @lida.texto_livre }
+    { primeira => @lida.mensagem }.merge(itens).compact_blank.map { |titulo, conteudo| "\n#{rotulo(titulo)}:\n#{conteudo}" }
+  end
+
+  def rotuladas(itens) = itens.compact_blank.map { |item, valor| "#{rotulo(item)}: #{valor}" }
   def rotulo(item) = I18n.t("autonomia.guide.campanha.#{item}")
 end

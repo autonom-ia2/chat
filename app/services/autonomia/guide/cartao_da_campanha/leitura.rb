@@ -16,10 +16,13 @@ class Autonomia::Guide::CartaoDaCampanha::Leitura
 
   def envia? = NAO_ENVIAM.exclude?(@acao)
   def existe? = true
+  def pede_publico? = false
   def assunto = nil
   def outro_assunto = nil
   def mensagem = nil
   def segunda = nil
+  def divisao = nil
+  def texto_livre = nil
   def titulo_da_mensagem = :mensagem
   def assina = nil
   def contados = []

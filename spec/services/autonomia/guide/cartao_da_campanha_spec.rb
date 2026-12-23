@@ -54,8 +54,18 @@ RSpec.describe Autonomia::Guide::CartaoDaCampanha do
       expect(descrever('POST campaigns', corpo: corpo.except(:scheduled_at))[:detalhe]).to include("\nQuando: agora, assim que você confirmar\n")
     end
 
-    it 'sem etiqueta, diz que ninguém recebe' do
-      expect(descrever('POST campaigns', corpo: corpo.merge(audience: []))[:detalhe]).to include('Para quem: ninguém')
+    it 'sem etiqueta, pede o público e não mostra o resto' do
+      expect(descrever('POST campaigns', corpo: corpo.merge(audience: []))[:detalhe]).to eq(<<~TEXTO.chomp)
+        Campanha: Natal
+        Canal: Vendas (SMS)
+
+        Falta escolher quem vai receber. Toque em "Não, deixa como está" e me diga quem é.
+      TEXTO
+    end
+
+    it 'etiqueta sem ninguém diz o próximo passo' do
+      expect(descrever('POST campaigns', corpo: corpo)[:detalhe])
+        .to include('Para quem: ninguém por enquanto. Toque em "Não, deixa como está" e me diga quem deve receber')
     end
 
     it 'não monta campanha na conta nem revela caixa ou etiqueta de outra conta', :aggregate_failures do
@@ -80,7 +90,7 @@ RSpec.describe Autonomia::Guide::CartaoDaCampanha do
                           template_params: { name: 'sample_shipping_confirmation', language: 'id', processed_params: { body: { '1' => '3' } } }
                         })[:detalhe]
 
-    expect(detalhe).to include('Canal: Loja (WhatsApp Oficial)', 'Para quem: até 2 pessoas com a etiqueta "vip"',
+    expect(detalhe).to include('Canal: Loja (WhatsApp oficial)', 'Para quem: até 2 pessoas com a etiqueta "vip"',
                                "Mensagem que o cliente recebe:\nPaket Anda sudah dikirim. Paket akan sampai dalam 3 hari kerja.")
     expect(detalhe).not_to include('texto que não sai')
   end
@@ -115,6 +125,7 @@ RSpec.describe Autonomia::Guide::CartaoDaCampanha do
     let(:caixa) { create_whatsapp_api_inbox(account: conta) }
 
     it 'aceita o público em texto JSON e ignora um id que a rota não tem', :aggregate_failures do
+      pessoa('Ana', '+5511911110001')
       antiga = create_whatsapp_api_campaign(account: conta, user: admin, inbox: caixa, label: etiqueta)
       corpo = { title: 'Nova', inbox_id: caixa.id, message_body: 'Oi', scheduled_at: '2030-12-24T10:00',
                 audience: [{ type: 'Label', id: etiqueta.id }].to_json }
@@ -151,7 +162,8 @@ RSpec.describe Autonomia::Guide::CartaoDaCampanha do
     canal = create(:channel_whatsapp, account: conta, provider: 'whatsapp_cloud', sync_templates: false, validate_provider_config: false)
     canal.update!(message_templates: [{ 'name' => 'chegou', 'language' => 'pt_BR', 'status' => 'APPROVED', 'components' => partes }])
     parametros = { name: 'chegou', language: 'pt_BR', processed_params: { body: { '1' => '{{contact.first_name}}' } } }
-    detalhe = descrever('POST campaigns', corpo: { title: 'Chegou', inbox_id: canal.inbox.id, template_params: parametros })[:detalhe]
+    detalhe = descrever('POST campaigns', corpo: { title: 'Chegou', inbox_id: canal.inbox.id, template_params: parametros,
+                                                   audience: [{ type: 'Label', id: etiqueta.id }] })[:detalhe]
 
     expect(detalhe).to end_with(<<~TEXTO.chomp)
       Mensagem que o cliente recebe:
@@ -176,19 +188,68 @@ RSpec.describe Autonomia::Guide::CartaoDaCampanha do
     expect(detalhe).not_to include('dalam 10')
   end
 
-  it 'com duas versões, mostra as duas' do
-    caixa = create(:inbox, account: conta, channel: create(:channel_sms, account: conta))
-    corpo = { channel: 'sms', campaign: { title: 'Teste', inbox_id: caixa.id, message: '10% hoje',
-                                          duas_versoes: { criterio: 'respostas', segunda: { message_body: '20% hoje' } } } }
+  describe 'com duas versões' do
+    let(:caixa) { create(:inbox, account: conta, channel: create(:channel_sms, account: conta)) }
 
-    expect(descrever('POST campaign_journey/campaigns', corpo: corpo)[:detalhe])
-      .to end_with("Uma parte dos clientes recebe:\n10% hoje\n\nA outra parte recebe:\n20% hoje")
+    def com_publico_de(total, criterio)
+      publico = conta.campaign_imports.create!(user: admin, status: :completed, mode: 'single_label', name: 'Clientes',
+                                               campaign_name: 'Clientes', channels: { 'sms' => { 'enabled' => true, 'count' => total } })
+      corpo = { channel: 'sms', campaign_import_id: publico.id,
+                campaign: { title: 'Teste', inbox_id: caixa.id, message: '10% hoje',
+                            duas_versoes: { criterio: criterio, segunda: { message_body: '20% hoje' } } } }
+      descrever('POST campaign_journey/campaigns', corpo: corpo)[:detalhe]
+    end
+
+    it 'com muita gente, conta o teste e a escolha' do
+      expect(com_publico_de(1284, 'compras')).to end_with(<<~TEXTO.chomp)
+        Primeiro, uma parte recebe uma das duas versões. Depois, as outras pessoas recebem a que tiver mais compras.
+
+        Versão 1:
+        10% hoje
+
+        Versão 2:
+        20% hoje
+      TEXTO
+    end
+
+    it 'com pouca gente, cada pessoa recebe uma' do
+      expect(com_publico_de(120, 'respostas')).to include('Cada pessoa recebe uma das duas versões.')
+    end
   end
 
-  it 'variável em formato inesperado não derruba o cartão' do
-    corpo = { channel: 'sms', campaign: { title: 'Teste', message: 'Oi', variable_bindings: { '1' => '20' }, template_params: 'x' } }
+  it 'variável do modelo sem valor aparece como falta, e não como código' do
+    canal = create(:channel_whatsapp, account: conta, provider: 'whatsapp_cloud', sync_templates: false, validate_provider_config: false)
+    pessoa('Ana', '+5511911110001')
+    corpo = { title: 'Entrega', inbox_id: canal.inbox.id, audience: [{ type: 'Label', id: etiqueta.id }],
+              template_params: { name: 'sample_shipping_confirmation', language: 'id' } }
 
-    expect(descrever('POST campaign_journey/campaigns', corpo: corpo)[:detalhe]).to include('Campanha: Teste')
+    expect(descrever('POST campaigns', corpo: corpo)[:detalhe]).to include('dalam [falta preencher] hari kerja')
+  end
+
+  it 'campo em formato inesperado não derruba o cartão', :aggregate_failures do
+    publico = conta.campaign_imports.create!(user: admin, status: :completed, mode: 'single_label', name: 'Clientes', campaign_name: 'Clientes',
+                                             channels: { 'sms' => { 'enabled' => true, 'count' => 5 } })
+    corpo = { channel: 'sms', campaign_import_id: publico.id,
+              campaign: { title: 'Teste', message: 'Oi', variable_bindings: { '1' => '20' }, template_params: 'x', duas_versoes: 'x' } }
+    site = create(:inbox, account: conta, channel: create(:channel_widget, account: conta))
+    no_site = { title: 'Ajuda', inbox_id: site.id, enabled: true, message: 'Oi', trigger_rules: '10 segundos' }
+
+    expect(descrever('POST campaign_journey/campaigns', corpo: corpo)[:detalhe]).to end_with("recebe:\nOi")
+    expect(descrever('POST campaigns', corpo: no_site)[:detalhe]).to include('Para quem: quem visitar o site')
+  end
+
+  it 'ao retomar, mostra o texto de quem conversou há pouco e a etiqueta que fica de fora', :aggregate_failures do
+    canal = create(:channel_whatsapp, account: conta, provider: 'whatsapp_cloud', sync_templates: false, validate_provider_config: false)
+    publico = conta.campaign_imports.create!(user: admin, status: :completed, mode: 'single_label', name: 'Clientes', campaign_name: 'Clientes',
+                                             channels: { 'whatsapp' => { 'enabled' => true, 'count' => 100 } })
+    campanha = create(:campaign, account: conta, inbox: canal.inbox, audience: [{ type: 'ExcludeLabel', id: etiqueta.id }],
+                                 template_params: { name: 'sample_shipping_confirmation', language: 'id' })
+    CampaignAudienceLink.create!(account: conta, campaign: campanha, campaign_import: publico)
+    CampaignFreeText.create!(account: conta, campaign: campanha, content: 'Oi de novo!')
+    detalhe = descrever('PATCH campaigns/:id', caminho: { id: campanha.display_id }, corpo: { title: 'Volta' })[:detalhe]
+
+    expect(detalhe).to include('Para quem: até 100 pessoas do público Clientes, menos quem tem a etiqueta "vip"')
+    expect(detalhe).to end_with("Quem conversou com você nas últimas 24 horas recebe:\nOi de novo!")
   end
 
   describe 'campanha que já existe' do

@@ -3,6 +3,7 @@ class Autonomia::Guide::CartaoDaCampanha::DoWhatsappApi < Autonomia::Guide::Cart
   CAMPOS = %w[title inbox_id template_id message_body scheduled_at audience].freeze
 
   def existe? = @id.nil? || gravada.present?
+  def pede_publico? = true
   def nome = gravada ? gravada.title : @valores['title']
   def canal = caixa_e_canal(caixa, 'whatsapp_api')
   def contados = @valores.keys & CAMPOS
@@ -32,14 +33,16 @@ class Autonomia::Guide::CartaoDaCampanha::DoWhatsappApi < Autonomia::Guide::Cart
   end
 
   def segunda = (da_segunda(caixa, segunda_gravada(ligacao)) if gravada)
+  def divisao = como_dividiu(ligacao, publico_salvo&.channels.to_h.dig('whatsapp', 'count'))
 
   private
 
   def ligacao = (@ligacao ||= ::CampaignAudienceLink.for_campaign(gravada))
 
+  def publico_salvo = ligacao&.campaign_import
+
   def do_publico_escolhido
-    publico = ligacao&.campaign_import
-    publico ? pelo_publico(publico, 'whatsapp') : pelas_etiquetas(gravada.audience)
+    publico_salvo ? pelo_publico(publico_salvo, 'whatsapp') : pelas_etiquetas(gravada.audience)
   end
 
   def gravada

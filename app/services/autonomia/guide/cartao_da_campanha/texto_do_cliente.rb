@@ -8,17 +8,23 @@ module Autonomia::Guide::CartaoDaCampanha::TextoDoCliente
 
   def legivel(mensagem, valores = {})
     preenchida = ::CampaignJourney::TemplatePlaceholders.render(mensagem, valores)
-    campos = ::CampaignJourney::TemplatePlaceholders.keys(preenchida).index_with { |campo| entre_colchetes(campo) }.compact
+    campos = ::CampaignJourney::TemplatePlaceholders.keys(preenchida).index_with { |campo| entre_colchetes(campo) }
     ::CampaignJourney::TemplatePlaceholders.render(preenchida, campos)
   end
 
-  # "[Primeiro nome do cliente]" ou, na coluna do público, "[Vencimento]"; nil quando não é campo conhecido.
+  # "[Primeiro nome do cliente]" ou, na coluna do público, "[Vencimento]". `{{ contact.name | upcase }}` é o mesmo campo.
   def entre_colchetes(campo)
+    campo = campo.split('|').first.to_s.strip
     catalogo = ::TemplateFields::Catalog
     return "[#{catalogo.audience_column(campo)}]" if catalogo.audience_key?(campo)
 
     chave = CAMPOS_DO_CLIENTE.fetch(campo, campo)
-    "[#{catalogo.label(chave)}]" if catalogo.known?(chave)
+    catalogo.known?(chave) ? "[#{catalogo.label(chave)}]" : desconhecido(campo)
+  end
+
+  # `contact.cidade` é um dado que o envio preenche; `1`, sem valor, é uma variável do modelo que ficou sem preencher.
+  def desconhecido(campo)
+    campo.include?('.') ? "[#{campo.split('.').last.tr('_', ' ').capitalize}]" : texto('falta_preencher')
   end
 
   # O pedido vem do modelo de IA: o que não for um conjunto de campos vale como vazio.
@@ -98,5 +104,21 @@ module Autonomia::Guide::CartaoDaCampanha::TextoDoCliente
   def segunda_gravada(ligacao)
     versoes = ::CampaignJourney::DuasVersoes.new(ligacao)
     versoes.segunda if versoes.ativo?
+  end
+
+  # Com pouca gente cada pessoa recebe uma das duas; com muita, uma parte testa e as outras recebem a vencedora.
+  def como_divide(regra, total)
+    regra = campos(regra)
+    motor = ::CampaignJourney::DuasVersoes
+    divisao = motor::DIVISOES.find { |parte| parte == regra[:divisao].to_i } || motor::DIVISOES.first
+    return texto('versoes.todos') if total && motor.plano(total, divisao)[:modo] == 'todos'
+
+    texto("versoes.#{motor::CRITERIOS.find { |criterio| criterio == regra[:criterio] } || motor::CRITERIOS.first}")
+  end
+
+  def como_dividiu(ligacao, total)
+    return texto('versoes.todos') if ligacao.teste_estado == 'todos'
+
+    como_divide({ criterio: ligacao.teste_criterio, divisao: ligacao.teste_divisao }, total)
   end
 end

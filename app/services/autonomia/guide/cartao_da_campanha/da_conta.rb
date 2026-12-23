@@ -4,6 +4,7 @@ class Autonomia::Guide::CartaoDaCampanha::DaConta < Autonomia::Guide::CartaoDaCa
   CANAIS = { 'Whatsapp' => 'whatsapp', 'Sms' => 'sms', 'Twilio SMS' => 'sms', 'Website' => 'site' }.freeze
 
   def existe? = campanha.present?
+  def pede_publico? = caixa.present? && !no_site?
   def nome = campanha.title
   def canal = CANAIS[tipo] ? caixa_e_canal(caixa, CANAIS[tipo]) : caixa&.name
   def contados = @valores.keys & [*CAMPOS, 'inbox_id', 'sender_id']
@@ -11,8 +12,10 @@ class Autonomia::Guide::CartaoDaCampanha::DaConta < Autonomia::Guide::CartaoDaCa
   def para_quem
     return visitante if no_site?
 
-    publico = ligacao&.campaign_import
-    publico ? pelo_publico(publico, CANAIS[tipo]) : pelas_etiquetas(campanha.audience, caixa: (caixa if tipo == 'Whatsapp'))
+    oficial = caixa if tipo == 'Whatsapp'
+    return pelas_etiquetas(campanha.audience, caixa: oficial) unless publico
+
+    menos(pelo_publico(publico, CANAIS[tipo]), titulos(itens_do(campanha.audience, oficial), FORA))
   end
 
   def quando
@@ -20,7 +23,7 @@ class Autonomia::Guide::CartaoDaCampanha::DaConta < Autonomia::Guide::CartaoDaCa
 
     return texto('no_site_desligada') unless campanha.enabled?
 
-    segundos = campanha.trigger_rules.to_h['time_on_page'].to_i
+    segundos = campos(campanha.trigger_rules)['time_on_page'].to_i
     aparece = segundos.positive? ? texto('no_site_depois', count: segundos) : texto('no_site')
     campanha.trigger_only_during_business_hours? ? "#{aparece}, #{texto('so_no_horario')}" : aparece
   end
@@ -33,8 +36,19 @@ class Autonomia::Guide::CartaoDaCampanha::DaConta < Autonomia::Guide::CartaoDaCa
 
   def segunda = da_segunda(caixa, segunda_gravada(ligacao), parametros: campanha.template_params, variaveis: variaveis)
 
+  def divisao = como_dividiu(ligacao, publico&.channels.to_h.dig(CANAIS[tipo], 'count'))
+
+  # A mensagem de quem conversou nas últimas 24 horas (#1335), que sai no lugar do modelo.
+  def texto_livre
+    return unless campanha.persisted?
+
+    livre = ::CampaignFreeText.find_by(account_id: @account.id, campaign_id: campanha.id)
+    legivel(livre.content.to_s) if livre
+  end
+
   private
 
+  def publico = ligacao&.campaign_import
   def variaveis = do_publico(ligacao&.variable_bindings, ligacao&.variable_defaults)
 
   # `:id` de campaigns é o número que a conta vê (display_id), e não o do banco.
@@ -62,7 +76,7 @@ class Autonomia::Guide::CartaoDaCampanha::DaConta < Autonomia::Guide::CartaoDaCa
   def no_site? = tipo == 'Website'
 
   def visitante
-    endereco = campanha.trigger_rules.to_h['url']
+    endereco = campos(campanha.trigger_rules)['url']
     endereco.present? ? texto('visitante_de', endereco: endereco) : texto('visitante')
   end
 end

@@ -13,6 +13,7 @@ class Autonomia::Guide::CartaoDaCampanha::DoEmail < Autonomia::Guide::CartaoDaCa
   def nome = campanha.name
   def assunto = legivel(campanha.subject.to_s)
   def outro_assunto = legivel(segunda_gravada(ligacao).to_h['subject'].to_s)
+  def divisao = (como_dividiu(ligacao, campanha.email_campaign_recipients.pending.count) if outro_assunto.present?)
   def titulo_da_mensagem = :comeco_do_email
   def contados = @valores.keys & %w[scheduled_at]
 
@@ -57,9 +58,10 @@ class Autonomia::Guide::CartaoDaCampanha::DoEmail < Autonomia::Guide::CartaoDaCa
     pagina.text.lines.map(&:squish).compact_blank.join("\n")
   end
 
-  # Coluna da planilha aparece pelo nome dela. `{{ nome | upcase }}` é o mesmo campo.
   def entre_colchetes(campo)
-    campo = campo.split('|').first.to_s.strip
-    super(CAMPOS_DO_EMAIL.fetch(campo, campo)) || "[#{colunas[campo] || campo.tr('_', ' ').capitalize}]"
+    super(CAMPOS_DO_EMAIL.fetch(campo.split('|').first.to_s.strip, campo))
   end
+
+  # O e-mail aceita qualquer coluna da planilha, e ela aparece pelo nome dela.
+  def desconhecido(campo) = "[#{colunas[campo] || campo.tr('_', ' ').capitalize}]"
 end

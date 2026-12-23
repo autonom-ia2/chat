@@ -1,10 +1,11 @@
 # A campanha que sai para um público salvo (`campaign_journey`). A de e-mail nasce rascunho e não manda nada.
 class Autonomia::Guide::CartaoDaCampanha::DaJornada < Autonomia::Guide::CartaoDaCampanha::Leitura
   CAMPOS = %w[title channel inbox_id campaign_import_id scheduled_at message message_body template_params subject draft_id
-              variable_bindings variable_defaults].freeze
+              variable_bindings variable_defaults free_text duas_versoes].freeze
   CANAIS = { 'whatsapp_cloud' => 'whatsapp', 'whatsapp_api' => 'whatsapp_api', 'sms' => 'sms', 'email' => 'email' }.freeze
   NO_PUBLICO = { 'whatsapp_cloud' => 'whatsapp', 'whatsapp_api' => 'whatsapp', 'sms' => 'sms', 'email' => 'email' }.freeze
 
+  def pede_publico? = true
   def nome = @valores['title']
   def contados = @valores.keys & CAMPOS
   def assunto = (@valores['subject'] if email?)
@@ -16,10 +17,7 @@ class Autonomia::Guide::CartaoDaCampanha::DaJornada < Autonomia::Guide::CartaoDa
     caixa_e_canal(caixa, tipo) || texto("canais.#{tipo}")
   end
 
-  def para_quem
-    publico = @account.campaign_imports.campaign_flows.find_by(id: @valores['campaign_import_id'])
-    pelo_publico(publico, NO_PUBLICO[@valores['channel']])
-  end
+  def para_quem = pelo_publico(publico, NO_PUBLICO[@valores['channel']])
 
   def quando
     return texto('rascunho') if email?
@@ -39,8 +37,12 @@ class Autonomia::Guide::CartaoDaCampanha::DaJornada < Autonomia::Guide::CartaoDa
     da_segunda(caixa, campos(@valores['duas_versoes'])[:segunda], parametros: @valores['template_params'], variaveis: variaveis) unless email?
   end
 
+  def divisao = como_divide(@valores['duas_versoes'], publico&.channels.to_h.dig(NO_PUBLICO[@valores['channel']], 'count'))
+  def texto_livre = (legivel(@valores['free_text'].to_s) unless email?)
+
   private
 
+  def publico = (@publico ||= @account.campaign_imports.campaign_flows.find_by(id: @valores['campaign_import_id']))
   def variaveis = do_publico(@valores['variable_bindings'], @valores['variable_defaults'])
 
   def email? = @valores['channel'] == 'email'

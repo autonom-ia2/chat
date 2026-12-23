@@ -11,12 +11,20 @@ module Autonomia::Guide::CartaoDaCampanha::Publico
     itens = itens_do(publico, caixa)
     dentro = titulos(itens, 'Label')
     todos = itens.any? { |item| item[:type] == TODOS }
-    return texto(envia? ? 'sem_etiqueta' : 'ninguem') unless todos || dentro.any?
+    return ninguem_escolhido unless todos || dentro.any?
 
     fora = titulos(itens, FORA)
-    quem = quem_recebe(dentro, todos, ate(quantas_recebem(escolhidos(dentro, fora, todos), caixa)))
-    [quem, (texto('menos', nomes: entre_aspas(fora)) if fora.any?)].compact.join(', ')
+    total = quantas_recebem(escolhidos(dentro, fora, todos), caixa)
+    total.zero? ? ninguem : menos(quem_recebe(dentro, todos, ate(total)), fora)
   end
+
+  # nil ao mandar: o cartão pede o público em vez de mostrar o resto.
+  def ninguem_escolhido = (texto('ninguem') unless envia?)
+
+  # Mandar para ninguém não leva a lugar nenhum: a linha já diz o próximo passo.
+  def ninguem = texto(envia? ? 'ninguem_por_enquanto' : 'ninguem')
+
+  def menos(quem, fora) = fora.empty? ? quem : "#{quem}, #{texto('menos', nomes: entre_aspas(fora))}"
 
   def itens_do(publico, caixa)
     itens = em_lista(publico).grep(Hash).map(&:with_indifferent_access)
@@ -69,10 +77,12 @@ module Autonomia::Guide::CartaoDaCampanha::Publico
 
     nome = publico.name.presence || publico.campaign_name
     total = publico.channels.to_h.dig(canal, 'count')
+    return ninguem if total&.zero?
+
     total ? texto('publico', nome: nome, pessoas: ate(total)) : nome
   end
 
   def ate(total) = texto('ate_pessoas', count: total, total: numero(total))
-  def faltam(total) = texto('faltam_pessoas', count: total, total: numero(total))
+  def faltam(total) = total.zero? ? ninguem : texto('faltam_pessoas', count: total, total: numero(total))
   def numero(total) = ActiveSupport::NumberHelper.number_to_delimited(total, delimiter: texto('milhar'))
 end
