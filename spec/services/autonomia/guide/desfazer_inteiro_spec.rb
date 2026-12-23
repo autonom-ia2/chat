@@ -145,6 +145,37 @@ RSpec.describe 'Desfazer inteiro do Guia' do
     end
   end
 
+  describe 'a conversa que o agente de IA pegou antes de a pessoa desfazer' do
+    let(:caixa) { create(:inbox, account: conta) }
+    let(:agente) { criar_agente_ia(conta, 'Bia').tap { |bia| bia.update!(enabled: false) } }
+
+    def conectar! = Autonomia::Agents::Operate::InboxConnector.new(agent: agente, inbox: caixa, ativar: true).perform(connect: true)
+
+    it 'vai para a equipe quando ele sai da caixa', :aggregate_failures do
+      gravando { conectar! }
+      pega = create(:conversation, account: conta, inbox: caixa.reload)
+      expect(pega.ai_assignee).to be_present
+
+      desfazer
+
+      expect(pega.reload).to have_attributes(ai_assignee: nil, status: 'open')
+      expect(Autonomia::Agents::AgentInbox.exists?(inbox_id: caixa.id)).to be(false)
+    end
+
+    it 'vai para a equipe quando ele volta a ficar parado', :aggregate_failures do
+      conectar!
+      agente.update!(enabled: false)
+      gravando { agente.update!(enabled: true) }
+      pega = create(:conversation, account: conta, inbox: caixa.reload)
+      expect(pega.ai_assignee).to be_present
+
+      desfazer
+
+      expect(pega.reload).to have_attributes(ai_assignee: nil, status: 'open')
+      expect(agente.reload.enabled).to be(false)
+    end
+  end
+
   it 'devolve o ritmo de envio de antes', :aggregate_failures do
     ritmo = { 'intervalo' => { 'horas' => 4 } }
     conta.update_columns(settings: conta.settings.to_h.merge('ritmo_de_envio' => ritmo)) # rubocop:disable Rails/SkipsModelValidations

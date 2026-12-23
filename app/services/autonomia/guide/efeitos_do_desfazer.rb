@@ -5,7 +5,8 @@
 # - empresa que volta ao nome antigo: o nome copiado nos contatos dela;
 # - etiqueta posta ou tirada de uma conversa: a cópia que a conversa guarda para a lista;
 # - etiqueta, caixa, time ou resposta pronta: o painel aberto relê a lista que ele guarda. Quem entra ou sai de uma caixa
-#   ou de um time também muda a lista que vê, e a contagem de não lidas dele.
+#   ou de um time também muda a lista que vê, e a contagem de não lidas dele;
+# - agente de IA que volta a ficar parado: as conversas que ele pegou nesse meio-tempo vão para a equipe, como ao pausar.
 class Autonomia::Guide::EfeitosDoDesfazer
   # A troca do nome que o Guia fez pode ainda estar andando, em job, quando a pessoa desfaz: a segunda passada pega o
   # que ela renomeou depois da primeira.
@@ -20,6 +21,7 @@ class Autonomia::Guide::EfeitosDoDesfazer
     @empresas = Set.new
     @listas = Set.new
     @membros = Set.new
+    @agentes = Set.new
   end
 
   def anotar(mudanca)
@@ -33,6 +35,7 @@ class Autonomia::Guide::EfeitosDoDesfazer
   def aplicar
     refazer_copia_das_etiquetas
     devolver_nomes if @trocas.any?
+    acertar_quem_atende
     @empresas.each { |id| ::Companies::SyncContactNamesJob.perform_later(company_id: id) }
     ::Conversations::UnreadCounts::FilteredCountInvalidator.new(@account).users_visibility_changed!(user_ids: @membros.to_a)
     @listas.compact.each { |lista| @account.update_cache_key(lista) }
@@ -43,8 +46,9 @@ class Autonomia::Guide::EfeitosDoDesfazer
   def anotar_copias(mudanca, dados)
     case mudanca.record_type
     when 'ActsAsTaggableOn::Tagging' then @conversas << dados['taggable_id'] if dados['taggable_type'] == 'Conversation'
-    when 'Label' then @trocas << [mudanca.record_id, dados['title'], mudanca.antes['title']] if renomeou?(mudanca, 'title')
-    when 'Company' then @empresas << mudanca.record_id if renomeou?(mudanca, 'name')
+    when 'Label' then @trocas << [mudanca.record_id, dados['title'], mudanca.antes['title']] if mudou?(mudanca, 'title')
+    when 'Company' then @empresas << mudanca.record_id if mudou?(mudanca, 'name')
+    when 'Autonomia::Agents::Agent' then @agentes << mudanca.record_id if mudou?(mudanca, 'enabled') || mudou?(mudanca, 'status')
     end
   end
 
@@ -56,7 +60,15 @@ class Autonomia::Guide::EfeitosDoDesfazer
     LISTA_DO_MEMBRO[record_type]
   end
 
-  def renomeou?(mudanca, coluna) = mudanca.operacao == 'update' && mudanca.antes.key?(coluna)
+  def mudou?(mudanca, coluna) = mudanca.operacao == 'update' && mudanca.antes.key?(coluna)
+
+  # O agente voltou por SQL, sem o callback que acerta o espelho dele em cada caixa (`Espelhos#sync_mirror_bots`). Sem
+  # isto, a conversa ficaria com um agente parado, que não responde.
+  def acertar_quem_atende
+    ::Autonomia::Agents::AgentInbox.kept.where(account_id: @account.id, autonomia_agent_id: @agentes.to_a).includes(:agent).find_each do |vinculo|
+      vinculo.sync_mirror!(operating: vinculo.agent.operating?)
+    end
+  end
 
   def devolver_nomes
     ::Autonomia::Guide::DevolverNomeDaEtiquetaJob.perform_later(@account.id, @trocas)
