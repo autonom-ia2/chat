@@ -161,7 +161,7 @@ module Autonomia
         parsed = generate(snippets)
         log_retrieval(snippets, parsed)
         return trust_instruction_result(conferir_fala(parsed), snippets) if @trust_instruction
-        return safe_handoff if parsed.nil?
+        return safe_handoff(@motivo_da_falha || 'ai_unavailable') if parsed.nil?
 
         build_result(parsed, snippets)
       rescue Autonomia::Agents::Retriever::RetrievalError
@@ -369,7 +369,7 @@ module Autonomia
       # falha de IA (credencial vazia, erro do cliente, timeout, JSON inválido) -> handoff seguro.
       def generate(snippets)
         credential = Crm::Ai::CredentialResolver.new(account: @agent.account).resolve
-        return nil if credential.blank?
+        return sem_credencial if credential.blank?
 
         # O prompt e o cliente ficam na instância: a reescrita pedida pela conferência de preços os reusa.
         @prompt = montar_prompt(snippets)
@@ -428,6 +428,13 @@ module Autonomia
       # saem no log do próprio cliente (`[crm][ai][openai_error]`); aqui fica de quem foi a falha (#941).
       def ia_indisponivel(erro)
         Rails.logger.warn("[autonomia][answerer] ia indisponivel agent=#{@agent.id} feature=#{@feature} #{erro.class}")
+        # #4082 — só o Guia (`operador`) diz à pessoa por que não respondeu. No atendimento, o cliente não tem o que fazer.
+        @motivo_da_falha = ::Autonomia::Guide::MotivoDaIa.do_erro(erro) if @operador
+        nil
+      end
+
+      def sem_credencial
+        @motivo_da_falha = ::Autonomia::Guide::MotivoDaIa::SEM_CHAVE if @operador
         nil
       end
 

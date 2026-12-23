@@ -27,10 +27,12 @@ class Crm::MetaAds::ComentariosIa::Rede::PermissaoDoMessenger
     @channel = channel
   end
 
-  def liberada?
+  # so_guardada (#4059): só o que já se sabe, sem ir à Meta (a lista de Seus posts conta vários posts de uma vez). Sem nada guardado, é
+  # como a lista sem resposta: libera.
+  def liberada?(so_guardada: false)
     return false unless @channel.is_a?(Channel::FacebookPage)
 
-    lida != NAO
+    (so_guardada ? Rails.cache.read(chave) : lida) != NAO
   end
 
   private

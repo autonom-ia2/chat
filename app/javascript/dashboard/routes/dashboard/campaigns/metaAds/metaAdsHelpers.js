@@ -46,7 +46,7 @@ export const latestPixel = list =>
   )[0];
 
 // "há 2 horas", do próprio timestamp; null quando não há data válida.
-export const relativeTime = (value, locale) => {
+export const relativeTime = (value, locale, style = 'long') => {
   const date = new Date(value || '');
   if (!value || Number.isNaN(date.getTime())) return null;
 
@@ -56,6 +56,7 @@ export const relativeTime = (value, locale) => {
     RELATIVE_UNITS.at(-1);
   return new Intl.RelativeTimeFormat(intlLocale(locale), {
     numeric: 'auto',
+    style,
   }).format(Math.round(seconds / size), unit);
 };
 

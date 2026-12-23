@@ -15,7 +15,11 @@
 // última ação falhou porque quem pediu não pode fazê-la (401 ou 403): fechar a
 // renovação pede poder mexer no card dela no quadro, e quem não mexe naquele
 // funil merece uma frase que diga isso, não "tente de novo".
+// #4066 — o PDF diferente do cadastro: `conferirPdf({ usar, versao })` resolve,
+// `desfazerConferencia(versao)` devolve o aviso, e `guardarNovaDoPdf(versao)`
+// guarda a renovação que o PDF trouxe e devolve o seguro novo (ou `null`).
 import { ref, watch } from 'vue';
+import { USAR } from './pdfParaConferir';
 import { SEM_ACESSO } from '../ficha/falhas';
 import { useEstadoDaFicha } from '../ficha/useEstadoDaFicha';
 import { codigoDaRecusa } from './recusas';
@@ -115,6 +119,19 @@ export const useSeguroAberto = (fonte, id) => {
     return certo ? nova : null;
   };
 
+  const guardarNovaDoPdf = async versao => {
+    let nova = null;
+    // O seguro novo não é o que está aberto: não entra no lugar dele.
+    const certo = await executar('conferirPdf', async alvo => {
+      nova = await fonte.conferirPdf(alvo, {
+        usar: USAR.APOLICE_NOVA,
+        versao,
+      });
+      return nova;
+    });
+    return certo ? nova : null;
+  };
+
   return {
     estado,
     seguro,
@@ -138,5 +155,8 @@ export const useSeguroAberto = (fonte, id) => {
     // #2901 (E8) — "Enviar proposta" da cotação da renovação.
     enviarProposta: acao('enviarProposta'),
     guardarApoliceNova,
+    conferirPdf: acao('conferirPdf'),
+    desfazerConferencia: acao('desfazerConferencia'),
+    guardarNovaDoPdf,
   };
 };

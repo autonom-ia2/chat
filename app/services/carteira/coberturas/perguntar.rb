@@ -71,8 +71,7 @@ class Carteira::Coberturas::Perguntar
   # A resposta não coube: tentar de novo daria o mesmo, e é paga.
   Cortada = Class.new(StandardError)
 
-  # A falha em que a IA pode ter trabalhado e cobrado: passou do tempo, veio vazia ou fora do esquema.
-  FalhouPago = Class.new(LEITURA::Falhou)
+  FalhouPago = LEITURA::FalhouPago
 
   def initialize(account:, cliente: nil)
     @account = account
@@ -109,7 +108,7 @@ class Carteira::Coberturas::Perguntar
     raise Cortada if e.try(:incomplete_reason).present?
 
     # Só a classe: a mensagem pode trazer o texto da apólice.
-    raise (pode_ter_cobrado?(e) ? FalhouPago : LEITURA::Falhou), e.class.name
+    raise LEITURA.falha(e), e.class.name
   end
 
   def chamar(paginas, documento)
@@ -119,13 +118,6 @@ class Carteira::Coberturas::Perguntar
     raise Cortada if saida[:incomplete_reason].present?
 
     saida[:text].to_s
-  end
-
-  # O erro com status HTTP (sem crédito, chave recusada, fora do ar) e a conexão que não abriu não são cobrados.
-  def pode_ter_cobrado?(erro)
-    return erro.is_a?(JSON::ParserError) unless erro.is_a?(Crm::Ai::ResponsesClient::Error)
-
-    erro.status.nil? && (erro.tempo_esgotado? || !erro.passageira?)
   end
 
   # Quando passa do teto, a linha com telefone fica: é a assistência, que na apólice costuma vir por último.

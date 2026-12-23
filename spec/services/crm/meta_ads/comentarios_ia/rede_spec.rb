@@ -556,16 +556,21 @@ RSpec.describe Crm::MetaAds::ComentariosIa::Rede do
       end
     end
 
-    it 'responde e esconde; só grava o que a Meta aceitou' do
-      allow(cliente).to receive_messages(reply: Meta::AdsGraphClient::Result.new(ok: true, data: { 'id' => '555_999' }), hide: recusa)
+    # A caixa de verdade: a resposta guarda o envio pela caixa e grava a linha na conta dela (RespostaPublica).
+    describe 'responder e esconder, com a caixa gravada' do
+      let(:channel) { create(:channel_instagram, account: account) }
 
-      expect(rede.responder('Te chamei no privado')).to be(true)
-      expect(rede.esconder).to be(false)
-      expect(cliente).to have_received(:hide).with('555_777', hidden: true)
-      expect(registro).to have_received(:gravar!).with(anything, 'reply')
-      expect(registro).not_to have_received(:gravar!).with(anything, 'hide')
-      # A resposta da IA fica marcada como da conta, para não voltar como comentário de cliente.
-      expect(Crm::MetaAdsCommentAction.find_by(action: 'page_reply')).to have_attributes(comment_id: '555_999', actor: 'ai')
+      it 'responde e esconde; só grava o que a Meta aceitou' do
+        allow(cliente).to receive_messages(reply: Meta::AdsGraphClient::Result.new(ok: true, data: { 'id' => '555_999' }), hide: recusa)
+
+        expect(rede.responder('Te chamei no privado')).to be(true)
+        expect(rede.esconder).to be(false)
+        expect(cliente).to have_received(:hide).with('555_777', hidden: true)
+        expect(registro).to have_received(:gravar!).with(anything, 'reply')
+        expect(registro).not_to have_received(:gravar!).with(anything, 'hide')
+        # A resposta da IA fica marcada como da conta, para não voltar como comentário de cliente.
+        expect(Crm::MetaAdsCommentAction.find_by(action: 'page_reply')).to have_attributes(comment_id: '555_999', actor: 'ai')
+      end
     end
   end
 

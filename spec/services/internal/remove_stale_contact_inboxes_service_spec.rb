@@ -28,5 +28,18 @@ RSpec.describe Internal::RemoveStaleContactInboxesService do
         expect { service.perform }.to change(ContactInbox, :count).by(-4)
       end
     end
+
+    # Fork (#4066)
+    it 'guarda na ficha o telefone que ela tinha com o canal em que a própria pessoa diz quem é' do
+      with_modified_env REMOVE_STALE_CONTACT_INBOX_JOB_STATUS: 'true' do
+        pessoa = create(:contact, phone_number: '+5511987654321')
+        create(:contact_inbox, contact: pessoa, inbox: create(:inbox, account: pessoa.account), created_at: 91.days.ago)
+
+        described_class.new.perform
+
+        expect(pessoa.contact_inboxes.count).to eq(0)
+        expect(Carteira::TelefoneDeclarado.vale?(pessoa.reload)).to be(true)
+      end
+    end
   end
 end

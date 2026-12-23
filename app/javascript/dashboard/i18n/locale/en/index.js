@@ -71,6 +71,7 @@ import contactFilters from './contactFilters.json';
 import contactImportJourney from './contactImportJourney.json';
 import conversation from './conversation.json';
 import crm from './crm.json';
+import guia from './guia.json';
 import csatMgmt from './csatMgmt.json';
 import customRole from './customRole.json';
 import datePicker from './datePicker.json';
@@ -186,6 +187,7 @@ export default {
   ...contactImportJourney,
   ...conversation,
   ...crm,
+  ...guia,
   ...csatMgmt,
   ...customRole,
   ...datePicker,

@@ -27,6 +27,8 @@ import SecaoSeguros from './SecaoSeguros.vue';
 // #2899 (E6.5) — na ficha da pessoa, quem pode editar, na conta que lê PDF,
 // tem embaixo do bloco "Guardar seguro de outra corretora". A ficha da empresa
 // não tem: o seguro de fora é sempre da pessoa.
+// #4066 — o PDF guardado pela linha que ficou para conferir (é da renovação, ou
+// não é deste seguro) abre a gaveta, onde está o aviso.
 const props = defineProps({
   donoId: { type: Number, required: true },
   daEmpresa: { type: Boolean, default: false },
@@ -63,9 +65,13 @@ const verPdf = async seguro => {
   useAlert(naoAbriu);
   lista.atualizar();
 };
-const aoGuardarPdf = () => {
-  useAlert(t('RELACIONAMENTOS_CARTEIRA.GAVETA.AVISOS.PDF_GUARDADO'));
+const aoGuardarPdf = ({ seguro }) => {
   lista.atualizar();
+  if (seguro.pdfParaConferir) {
+    abrir(seguro.id);
+    return;
+  }
+  useAlert(t('RELACIONAMENTOS_CARTEIRA.GAVETA.AVISOS.PDF_GUARDADO'));
 };
 
 watch(() => props.donoId, lista.carregar);
@@ -115,6 +121,7 @@ onMounted(async () => {
     @mudou="lista.atualizar"
     @abrir-segurado="emit('abrirSegurado', $event)"
     @abrir-card="abrirCard"
+    @abrir-seguro="abrir"
   />
   <DialogoAnexarPdf
     v-if="podeEditar"

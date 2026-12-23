@@ -37,6 +37,8 @@ class Autonomia::Guide::Conversa < ApplicationRecord
   # respondeu, na ordem em que ela escreveu e antes da resposta: é assim que o modelo entende que a resposta já
   # cuidou dela. Junta cujo turno ficou fora da janela entra sozinha, como fala da pessoa.
   #
+  # A resposta dada com um acesso que a pessoa não tem mais fica fora; a pergunta dela, não (`AcessoDoTurno`).
+  #
   # `exceto`: o pedido que vai ser respondido agora fica fora, com as mensagens juntas a ele — elas são a pergunta.
   def historico(limite: ::Autonomia::Guide::Chat::MAX_HISTORY, exceto: nil)
     recentes = turnos.reorder(created_at: :desc, id: :desc).limit(limite)
@@ -50,9 +52,11 @@ class Autonomia::Guide::Conversa < ApplicationRecord
     { 'id' => id, 'titulo' => titulo, 'atualizada_em' => updated_at.iso8601 }
   end
 
+  # O painel segue o acesso de hoje: o turno respondido com um acesso perdido não aparece. O turno sem marca, de antes
+  # dela existir, continua na tela.
   def para_tela
     { 'id' => id, 'titulo' => titulo, 'atualizada_em' => updated_at.iso8601,
-      'turnos' => turnos.includes(:execucao).map(&:para_tela) }
+      'turnos' => turnos_na_tela.map(&:para_tela) }
   end
 
   private
@@ -67,9 +71,31 @@ class Autonomia::Guide::Conversa < ApplicationRecord
   end
 
   def com_juntas(turno, juntas)
-    return turno.mensagens if juntas.blank? || turno.aviso_id
+    return mensagens_de(turno) if juntas.blank? || turno.aviso_id
 
     falas = (juntas + [turno]).sort_by { |t| [t.created_at, t.id] }.map { |t| { role: 'user', content: t.pergunta } }
-    falas + turno.mensagens.drop(1)
+    falas + mensagens_de(turno).drop(1)
+  end
+
+  def turnos_na_tela
+    todos = turnos.includes(:execucao).to_a
+    fora = todos.select { |turno| acesso.esconde?(turno) }.map(&:pedido_id)
+    todos.reject { |turno| fora.include?(turno.pedido_id) || fora.include?(turno.junto_de) }
+  end
+
+  # O acesso de hoje de quem é dono da conversa.
+  def acesso
+    @acesso ||= ::Autonomia::Guide::AcessoDoTurno.new(account.account_users.find_by(user_id: user_id))
+  end
+
+  # O Guia que só disse por que não respondeu (`Registro#sem_resposta`) fica sem fala: resolvido o motivo, a frase faria o
+  # modelo achar que a IA da conta continua sem crédito.
+  def mensagens_de(turno)
+    sem_resposta = turno.diagnostico.is_a?(Hash) && turno.diagnostico['sem_resposta'].present?
+    return turno.mensagens.first(1) if sem_resposta
+    return turno.mensagens if acesso.cabe?(turno)
+    return acesso.recebe_aviso?(turno.aviso_id) ? turno.mensagens : [] if turno.aviso_id
+
+    turno.mensagens.first(1)
   end
 end

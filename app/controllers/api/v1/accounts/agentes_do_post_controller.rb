@@ -170,12 +170,13 @@ class Api::V1::Accounts::AgentesDoPostController < Api::V1::Accounts::BaseContro
 
   # O mesmo do Crm::MetaAdsCuidadoController#load_anuncio: o criativo diz as redes e as caixas.
   def alvo_do_anuncio
+    desde = Crm::MetaAds::ComentariosIa::LeituraEmPaginas.agora
     anuncio = ler_anuncio
     raise Recusa, anuncio.post? ? 'no_inbox' : 'no_post' if anuncio.redes.empty?
     raise Recusa, 'not_inbox_member' unless anuncio.redes.values.all? { |rede| Pundit.policy!(pundit_user, rede[:inbox]).show? }
 
     @alvo = anuncio.alvo
-    @fonte = Crm::MetaAds::ComentariosIa::Fonte.anuncio(anuncio, @alvo['networks'])
+    @fonte = Crm::MetaAds::ComentariosIa::Fonte.anuncio(anuncio, @alvo['networks'], desde: desde)
   end
 
   def conexao

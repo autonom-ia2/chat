@@ -45,7 +45,8 @@ class Autonomia::Guide::Memoria < ApplicationRecord
     def bloco(account, user)
       return '' if account.nil? || user.nil?
 
-      secoes = [secao('Sobre a pessoa:', pessoais(account, user)), secao('Sobre a empresa:', da_corretora(account))].compact
+      # A da empresa primeiro: é igual para todos da conta, e o provedor guarda em cache o começo que se repete.
+      secoes = [secao('Sobre a empresa:', da_corretora(account)), secao('Sobre a pessoa:', pessoais(account, user))].compact
       secoes.empty? ? '' : "[#{[CABECALHO, *secoes].join("\n")}]"
     end
 

@@ -66,6 +66,19 @@ RSpec.describe Crm::MetaAds::ComentariosIa::Esperando do
     expect(contar).to eq('120' => 1, '121' => 0)
   end
 
+  # #4059: a lista tira quem a equipe já respondeu no Direct; o número do anúncio tem de bater com ela.
+  it 'sai da conta quando a equipe respondeu no Direct depois de o comentário ficar com o dono' do
+    inbox = create(:channel_instagram, account: account).inbox
+    respondida, parada = Array.new(2) { create(:conversation, account: account, inbox: inbox) }
+    acao('c-1', 'to_you').update!(conversation: respondida)
+    acao('c-2', 'to_you').update!(conversation: parada)
+    create(:message, account: account, inbox: inbox, conversation: respondida, message_type: :outgoing,
+                     sender: create(:user, account: account), content: 'Já resolvi')
+
+    expect(contar).to eq('120' => 1, '121' => 0)
+    expect(described_class.anuncios_com_espera(account.id)).to eq('120' => 1)
+  end
+
   it 'sem anúncio pedido, nada' do
     expect(contar([])).to eq({})
   end
