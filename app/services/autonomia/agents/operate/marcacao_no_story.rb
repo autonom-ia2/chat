@@ -40,7 +40,7 @@ class Autonomia::Agents::Operate::MarcacaoNoStory
 
     turno = mensagens.reject { |message| apagada?(message) }
     mencoes = turno.select { |message| mencao?(message) && message.content_attributes[CAMPO].blank? }
-    new(conversation: delivery.conversation, mencoes: mencoes, escreveu: !turno.all? { |message| mencao?(message) }) if mencoes.any?
+    new(delivery: delivery, turno: turno, mencoes: mencoes, ids: mensagens.map(&:id)) if mencoes.any?
   end
 
   def self.mencao?(message)
@@ -72,20 +72,28 @@ class Autonomia::Agents::Operate::MarcacaoNoStory
     ChatwootExceptionTracker.new(e, account: conversation.account).capture_exception
   end
 
-  # escreveu: a pessoa mandou mais alguma coisa no turno. O texto da própria menção é do canal.
-  def initialize(conversation:, mencoes:, escreveu:)
-    @conversation = conversation
+  # turno: as mensagens da pessoa que abriram o turno, com as marcações entre elas. ids: os delas e os das apagadas.
+  def initialize(delivery:, turno:, mencoes:, ids:)
+    @delivery = delivery
+    @conversation = delivery.conversation
+    @turno = turno
     @mencoes = mencoes
-    @escreveu = escreveu
+    @ids = ids
+  end
+
+  # A pessoa mandou mais alguma coisa, no começo do turno ou no meio dele (#3225: o agente só lê ali texto e áudio). O texto da
+  # própria menção é do canal.
+  def escreveu?
+    !@turno.all? { |message| self.class.mencao?(message) } || (@delivery.lidas_no_turno - @ids).any?
   end
 
   def so_ela?
-    !@escreveu
+    !escreveu?
   end
 
   def regra
     Regras.texto(imagens: @mencoes.map { |mencao| imagem(mencao) }, ouviu: @mencoes.any? { |mencao| ouviu?(mencao) },
-                 escreveu: @escreveu, ja_agradeceu: hoje.include?(ELOGIO))
+                 escreveu: escreveu?, ja_agradeceu: hoje.include?(ELOGIO))
   end
 
   def schema(base)
@@ -101,7 +109,7 @@ class Autonomia::Agents::Operate::MarcacaoNoStory
 
   # Sem ver nem ouvir o story, o que o modelo declarou é palpite. Vale só a reclamação que a pessoa escreveu.
   def valor
-    @valor ||= percebeu? || (@escreveu && @declarado == RECLAMACAO) ? @declarado || EM_DUVIDA : NAO_VIU
+    @valor ||= percebeu? || (escreveu? && @declarado == RECLAMACAO) ? @declarado || EM_DUVIDA : NAO_VIU
   end
 
   def reclamacao?
@@ -115,7 +123,7 @@ class Autonomia::Agents::Operate::MarcacaoNoStory
   # Só o agradecimento e a frase de quem não viu são uma vez por dia: a reclamação e a dúvida são sempre tratadas. Depois de uma
   # reclamação, a frase de quem não viu ainda não foi dita.
   def repetida?
-    return false if @escreveu
+    return false if escreveu?
 
     valor == NAO_VIU ? (hoje - [RECLAMACAO]).any? : valor == ELOGIO && hoje.include?(ELOGIO)
   end
@@ -131,17 +139,18 @@ class Autonomia::Agents::Operate::MarcacaoNoStory
   # o abriria. falhou: a IA não respondeu, então ninguém olhou o story.
   def nota(chamou_a_equipe: false, falhou: false)
     no_ar = @mencoes.reject { |mencao| fora_do_ar?(mencao) }
-    return if no_ar.empty? || ja_tem_nota?
+    return if no_ar.empty?
 
-    falhou ? NOTA_DE_QUEM_NAO_VIU : nota_do_valor(no_ar, chamou_a_equipe)
+    chave = falhou ? NOTA_DE_QUEM_NAO_VIU : nota_do_valor(no_ar, chamou_a_equipe)
+    chave unless ja_tem_nota?(chave)
   end
 
   def gravar_valor
     self.class.gravar(@mencoes, CAMPO => valor)
   end
 
-  def gravar_nota
-    self.class.gravar(@mencoes, COM_NOTA => true)
+  def gravar_nota(chave)
+    self.class.gravar(@mencoes, COM_NOTA => chave)
   end
 
   # Só ids e o rótulo: os argumentos do job vão ao log.
@@ -165,15 +174,17 @@ class Autonomia::Agents::Operate::MarcacaoNoStory
     Time.current.in_time_zone(::Crm::Timezone::Resolver.new(account: @conversation.account).name_or_default).beginning_of_day
   end
 
-  def ja_tem_nota?
-    @mencoes.any? { |mencao| mencao.content_attributes[COM_NOTA] }
+  # A equipe já leu sobre todas as marcações deste turno. A reclamação é avisada mesmo depois de outra nota.
+  def ja_tem_nota?(chave)
+    notas = @mencoes.map { |mencao| mencao.content_attributes[COM_NOTA] }
+    notas.all?(&:present?) && (chave != NOTAS[RECLAMACAO] || notas.include?(chave))
   end
 
   # A reclamação vem antes de tudo; depois, o story que ficou sem ser visto.
   def nota_do_valor(no_ar, chamou_a_equipe)
     return NOTA_DE_QUEM_NAO_VIU unless reclamacao? || no_ar.all? { |mencao| imagem(mencao) }
 
-    NOTAS[valor] || ('with_message_note' if @escreveu && chamou_a_equipe)
+    NOTAS[valor] || ('with_message_note' if escreveu? && chamou_a_equipe)
   end
 
   def percebeu?

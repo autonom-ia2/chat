@@ -126,9 +126,11 @@ RSpec.describe Autonomia::Agents::Operate::Responder do
 
   it 'o turno que já tinha resposta não troca o valor nem deixa nota', :aggregate_failures do
     mencao = marca
-    create(:message, account: account, conversation: conversation, inbox: inbox, message_type: :outgoing, sender: agent_bot,
-                     content: 'Obrigada!', content_attributes: { autonomia_agent_id: agent.id, autonomia_reply_to_message_id: mencao.id })
-    allow_any_instance_of(described_class).to receive(:recent_messages).and_return([mencao]) # rubocop:disable RSpec/AnyInstance
+    stub_request(:get, link).to_return do
+      create(:message, account: account, conversation: conversation, inbox: inbox, message_type: :outgoing, sender: agent_bot,
+                       content: 'Obrigada!', content_attributes: { autonomia_agent_id: agent.id, autonomia_reply_to_message_id: mencao.id })
+      { status: 500 }
+    end
 
     responder(mencao)
 
@@ -208,6 +210,21 @@ RSpec.describe Autonomia::Agents::Operate::Responder do
 
   describe 'reclamação' do
     let(:resposta) { { reply: 'Sinto muito pela demora. Passei para a nossa equipe.', marcacao_no_story: 'reclamacao' } }
+
+    it 'o PDF do cartão `antes` vai para o canal antes da fala' do
+      ordem = []
+      cartoes = Autonomia::Agents::Operate::CartoesAntesDaFala
+      allow(cartoes).to receive(:antes).and_return([{ 'tipo' => 'x', 'token' => 't' }])
+      allow(cartoes).to receive(:postar!) do
+        ordem << publicas.size
+        nil
+      end
+      allow(cartoes).to receive(:esperar_no_turno)
+
+      responder(marca)
+
+      expect(ordem + [publicas.size]).to eq([0, 1])
+    end
 
     it 'com alguém online: fala, passa e deixa a nota, e o cliente continua esperando', :aggregate_failures do
       online(marina)
@@ -308,6 +325,22 @@ RSpec.describe Autonomia::Agents::Operate::Responder do
       expect(notas).to eq([notas_do_produto[:complaint_note]])
     end
 
+    it 'sem fala, e outro turno já tinha respondido: nem passagem, nem nota, nem marca', :aggregate_failures do
+      resposta[:reply] = described_class::SILENCE_TOKEN
+      mencao = marca
+      stub_request(:get, link).to_return do
+        create(:message, account: account, conversation: conversation, inbox: inbox, message_type: :outgoing, sender: agent_bot,
+                         content: 'Oi!', content_attributes: { autonomia_agent_id: agent.id, autonomia_reply_to_message_id: mencao.id })
+        { status: 200, body: Rails.root.join('spec/assets/avatar.png').binread, headers: { 'Content-Type' => 'image/png' } }
+      end
+
+      responder(mencao)
+
+      expect(conversation.reload).not_to be_bot_handoff_waiting
+      expect(notas).to be_empty
+      expect(valor_de(mencao)).to be_nil
+    end
+
     it 'sem fala e sem robô no nome da conversa, passa do mesmo jeito', :aggregate_failures do
       conversation.update!(ai_assignee: nil)
       resposta[:reply] = ''
@@ -361,6 +394,15 @@ RSpec.describe Autonomia::Agents::Operate::Responder do
       responder(marca)
 
       expect(conversation.reload).to be_bot_handoff_waiting
+      expect(notas).to eq([notas_do_produto[:unsure_note]])
+    end
+
+    it 'a passagem falhou: a fala, que não promete a equipe, sai do mesmo jeito', :aggregate_failures do
+      allow_any_instance_of(Conversation).to receive(:bot_handoff!).and_raise(ActiveRecord::StatementInvalid) # rubocop:disable RSpec/AnyInstance
+
+      responder(marca)
+
+      expect(publicas).to eq([resposta[:reply]])
       expect(notas).to eq([notas_do_produto[:unsure_note]])
     end
 
@@ -427,6 +469,30 @@ RSpec.describe Autonomia::Agents::Operate::Responder do
       responder(escreve('Olha o estado em que chegou'))
 
       expect(conversation.reload).to be_bot_handoff_waiting
+      expect(notas).to eq([notas_do_produto[:complaint_note]])
+    end
+
+    it 'a reclamação escrita enquanto o agente respondia também vale', :aggregate_failures do
+      stub_request(:get, link).to_return(status: 500)
+      resposta.merge!(reply: 'Sinto muito. Passei para a nossa equipe.', marcacao_no_story: 'reclamacao')
+      mencao = marca
+      allow_any_instance_of(Autonomia::Agents::Tools::Delivery) # rubocop:disable RSpec/AnyInstance
+        .to receive(:lidas_no_turno).and_return([mencao.id, mencao.id + 1])
+
+      responder(mencao)
+
+      expect(publicas).to eq([resposta[:reply]])
+      expect(conversation.reload).to be_bot_handoff_waiting
+      expect(notas).to eq([notas_do_produto[:complaint_note]])
+    end
+
+    it 'a IA falhou e veio outra marcação, uma reclamação: a nota urgente sai', :aggregate_failures do
+      primeira = marca
+      primeira.update!(content_attributes: primeira.content_attributes.merge('marcacao_no_story_nota' => 'not_seen_note'))
+      resposta.merge!(reply: 'Sinto muito. Passei para a nossa equipe.', marcacao_no_story: 'reclamacao')
+
+      responder(marca)
+
       expect(notas).to eq([notas_do_produto[:complaint_note]])
     end
 

@@ -40,13 +40,14 @@ module Autonomia::Agents::Operate::ComMarcacaoNoStory
   # são as de sempre, e a conversa que já esperava uma pessoa não é passada de novo. Sem return/break dentro do with_lock.
   def falar_e_passar(result)
     passou = false
-    outcome = @conversation.with_lock do
+    outcome = pdf_antes_no_canal
+    outcome ||= @conversation.with_lock do
       parada_na_hora_de_postar || self.class::Result.replied(falar_antes_de_passar!(result)).tap { passou = passar_a_equipe! }
     end
     registrar_a_fala(result, outcome, passou)
     outcome
   rescue StandardError => e
-    fala_sem_passagem(e)
+    fala_sem_passagem(e, result)
   ensure
     result.handoff[:should] = false # a passagem foi decidida aqui: `handoff_if_signaled` não repete
   end
@@ -80,11 +81,14 @@ module Autonomia::Agents::Operate::ComMarcacaoNoStory
     ::Autonomia::Agents::NotaDoEncaminhamento.postar(@conversation)
   end
 
-  # A fala foi desfeita junto com a passagem. A nota avisa a equipe, e o turno pode ser retomado.
-  def fala_sem_passagem(erro)
+  # A fala foi desfeita junto com a passagem. A da dúvida não promete a equipe: sai sozinha. A da reclamação não sai: a nota avisa a
+  # equipe, e o turno pode ser retomado.
+  def fala_sem_passagem(erro, result)
     Rails.logger.warn("[autonomia][operate] fala_sem_passagem agent=#{@agent.id} conv=#{@conversation.id} #{erro.class}")
     ChatwootExceptionTracker.new(erro, account: @conversation.account).capture_exception
     @conversation.reload
+    return deliver(result) if marcacao.em_duvida?
+
     registrar_silencio('fala_sem_passagem')
     soltar_posse
     nota_da_marcacao
@@ -132,9 +136,10 @@ module Autonomia::Agents::Operate::ComMarcacaoNoStory
     false
   end
 
-  # Uma pessoa da equipe, outro agente ou o turno da mensagem nova: a marcação é de quem responder.
+  # As guardas da hora de postar, sem o silêncio delas: uma pessoa da equipe, outro agente, o turno da mensagem nova ou o que já
+  # respondeu esta. A marcação é de quem responder.
   def outro_responde?
-    !still_eligible? || turno_superado? || pessoa_respondeu?
+    !still_eligible? || turno_superado? || respondida_junto? || already_replied? || pessoa_respondeu?
   end
 
   def nota_da_marcacao(**)
@@ -145,7 +150,7 @@ module Autonomia::Agents::Operate::ComMarcacaoNoStory
       nome = primeiro_nome(@conversation.contact.name) || I18n.t("#{::Autonomia::Agents::Operate::ComPessoaProxima::NOTAS}.someone")
       I18n.t("#{NOTAS_DA_MARCACAO}.#{chave}", name: nome)
     end)
-    marcacao.gravar_nota
+    marcacao.gravar_nota(chave)
   rescue StandardError => e
     marcacao_falhou(e)
   end
