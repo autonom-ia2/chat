@@ -163,7 +163,31 @@ describe('GuideExecucao', () => {
     expect(push).toHaveBeenCalledWith({
       name: 'automacoes_guia_editar',
       params: { accountId: 18, id: 42 },
+      query: { ligar: '1' },
     });
+  });
+
+  it('a que alguém já ligou aparece sem botão', () => {
+    const wrapper = montar({
+      execucao: execucao({
+        desfazivel: false,
+        desfeita_em: '2026-10-02T18:05:00Z',
+        relatorio: {
+          desfeitas: 1,
+          conflitos: [
+            {
+              motivo: 'ficou_pausada',
+              id: 42,
+              ligada: true,
+              texto: 'Já ligada.',
+            },
+          ],
+        },
+      }),
+    });
+
+    expect(wrapper.text()).toContain('Já ligada.');
+    expect(wrapper.find('[data-test="pausada"] button').exists()).toBe(false);
   });
 
   // #3140: com algo que ficou, a frase de cima não pode dizer "tudo voltou".

@@ -182,7 +182,8 @@ class Autonomia::Guide::Desfazer
 
   def conflito(mudanca, motivo, colunas = [], nome: nil)
     @relatorio['conflitos'] << { 'tipo' => mudanca.record_type, 'id' => mudanca.record_id,
-                                 'motivo' => motivo, 'campos' => colunas, 'texto' => texto_do_conflito(motivo, nome) }.compact
+                                 'motivo' => motivo, 'campos' => colunas, 'nome' => nome,
+                                 'texto' => texto_do_conflito(motivo, nome) }.compact
   end
 
   # #2889: o motivo com frase para a pessoa, quando há (autonomia.guide.undo.conflitos.*).

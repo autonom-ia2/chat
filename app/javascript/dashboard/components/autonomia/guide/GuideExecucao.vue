@@ -1,5 +1,5 @@
 <script setup>
-import { ref, computed } from 'vue';
+import { ref, computed, nextTick } from 'vue';
 import { useI18n } from 'vue-i18n';
 import { useRouter } from 'vue-router';
 import AutonomiaGuideAPI from 'dashboard/api/autonomiaGuide';
@@ -44,6 +44,7 @@ const PAUSADA = 'ficou_pausada';
 const atual = ref({ ...props.execucao });
 const desfazendo = ref(false);
 const erro = ref('');
+const desfechoRef = ref(null);
 
 const passos = computed(() => atual.value.passos || []);
 const conflitos = computed(() => atual.value.relatorio?.conflitos || []);
@@ -79,6 +80,7 @@ const verELigar = id =>
   router.push({
     name: 'automacoes_guia_editar',
     params: { accountId: accountId.value, id },
+    query: { ligar: '1' },
   });
 
 const desfazer = async () => {
@@ -89,6 +91,9 @@ const desfazer = async () => {
     const { data } = await AutonomiaGuideAPI.desfazer(atual.value.id);
     atual.value = data.execucao;
     avisarContaMudou();
+    // O botão Desfazer sai da tela: o foco vai para o resultado.
+    await nextTick();
+    desfechoRef.value?.focus();
   } catch (error) {
     erro.value =
       motivoUtilizavel(error?.response?.data?.error) ||
@@ -144,6 +149,8 @@ const desfazer = async () => {
     </p>
     <template v-if="atual.desfeita_em">
       <p
+        ref="desfechoRef"
+        tabindex="-1"
         data-test="desfecho"
         class="mb-0 text-sm font-medium"
         :class="tudoVoltou ? 'text-n-teal-11' : 'text-n-slate-12'"
@@ -162,27 +169,39 @@ const desfazer = async () => {
       >
         <li v-for="texto in textosDosConflitos" :key="texto">{{ texto }}</li>
       </ul>
-      <div
-        v-for="pausada in pausadas"
-        :key="pausada.id"
-        data-test="pausada"
-        class="flex flex-col items-start gap-2"
-      >
-        <p class="mb-0 text-sm break-words text-n-amber-11">
-          {{ pausada.texto }}
-        </p>
-        <Button
-          :label="$t('AUTONOMIA_GUIDE.DONE.SEE_AND_TURN_ON')"
-          icon="i-lucide-power"
-          class="min-h-11"
-          @click="verELigar(pausada.id)"
-        />
+      <div v-if="pausadas.length" class="flex flex-col gap-4">
+        <div
+          v-for="pausada in pausadas"
+          :key="pausada.id"
+          data-test="pausada"
+          class="flex flex-col items-start gap-2"
+        >
+          <p class="max-w-full mb-0 text-sm break-words text-n-slate-12">
+            {{ pausada.texto }}
+          </p>
+          <Button
+            v-if="!pausada.ligada"
+            :label="$t('AUTONOMIA_GUIDE.DONE.SEE_AND_TURN_ON')"
+            :aria-label="
+              $t('AUTONOMIA_GUIDE.DONE.SEE_AND_TURN_ON_NAMED', {
+                name: pausada.nome,
+              })
+            "
+            :faded="pausadas.length > 1"
+            icon="i-lucide-arrow-right"
+            trailing-icon
+            class="min-h-11"
+            @click="verELigar(pausada.id)"
+          />
+        </div>
       </div>
       <p v-if="conflitosSemTexto" class="mb-0 text-sm text-n-amber-11">
         {{ $t('AUTONOMIA_GUIDE.DONE.CONFLICTS', { count: conflitosSemTexto }) }}
       </p>
     </template>
-    <p v-if="erro" class="mb-0 text-sm text-n-ruby-11">{{ erro }}</p>
+    <p v-if="erro" role="alert" class="mb-0 text-sm text-n-ruby-11">
+      {{ erro }}
+    </p>
     <div v-if="atual.desfazivel" class="flex flex-wrap items-center gap-2">
       <Button
         :label="

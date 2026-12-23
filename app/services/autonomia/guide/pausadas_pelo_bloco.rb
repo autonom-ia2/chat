@@ -9,6 +9,20 @@ class Autonomia::Guide::PausadasPeloBloco
   AUTOMACAO = 'Autonomia::Automacao::Definicao'.freeze
   MOTIVO = 'ficou_pausada'.freeze
 
+  # O relatório guarda o momento do desfazer. Quando alguém já ligou a automação, o cartão diz isso e tira o botão.
+  def self.atualizar(relatorio)
+    ids = Array(relatorio['conflitos']).filter_map { |conflito| conflito['id'] if conflito['motivo'] == MOTIVO }
+    return relatorio if ids.empty?
+
+    ligadas = ::Autonomia::Automacao::Definicao.where(id: ids, ativa: true).pluck(:id, :nome).to_h
+    conflitos = relatorio['conflitos'].map do |conflito|
+      next conflito unless conflito['motivo'] == MOTIVO && ligadas.key?(conflito['id'])
+
+      conflito.merge('ligada' => true, 'texto' => I18n.t('autonomia.guide.undo.ja_ligada', nome: ligadas[conflito['id']]))
+    end
+    relatorio.merge('conflitos' => conflitos)
+  end
+
   def initialize(mudancas)
     @mudancas = mudancas.select { |mudanca| mudanca.record_type == AUTOMACAO && mudanca.operacao == 'update' }
     @guardadas = []
@@ -62,9 +76,10 @@ class Autonomia::Guide::PausadasPeloBloco
       !desfeitos_depois?(outros.map(&:id), pausada_em)
   end
 
-  # O desfazer de outra execução devolve o bloco a uma versão mais velha que a pausa: a data da versão não mostra.
+  # O ajuste de antes da pausa, desfeito depois dela, devolve o bloco a uma versão que a data não mostra. O ajuste feito
+  # depois da pausa e desfeito volta à versão que valia nela: não conta.
   def desfeitos_depois?(ids, pausada_em)
-    ::Autonomia::Guide::Mudanca.joins(:execucao).where(record_type: AUTOMACAO, record_id: ids)
+    ::Autonomia::Guide::Mudanca.joins(:execucao).where(record_type: AUTOMACAO, record_id: ids, created_at: ..pausada_em)
                                .exists?(autonomia_guide_executions: { desfeita_em: pausada_em.. })
   end
 

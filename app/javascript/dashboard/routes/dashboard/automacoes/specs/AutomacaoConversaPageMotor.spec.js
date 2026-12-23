@@ -175,6 +175,18 @@ describe('AutomacaoConversaPage no motor novo', () => {
     expect(useAlert).toHaveBeenCalledWith('AUTOMACOES.LISTA.LIGOU');
   });
 
+  // #4085: quem vem do "Ver e ligar" do Guia não precisa rolar para achar a automação e o botão.
+  it('com ?ligar=1, a automação vem antes da conversa e o Ligar fica à vista', async () => {
+    abrirNoMotor(7);
+    rota.query = { ligar: '1' };
+    const wrapper = montar();
+    await flushPromises();
+    expect(wrapper.find('aside').classes()).toContain('max-lg:order-first');
+    expect(
+      wrapper.find('[data-ligar]').element.closest('.sticky')
+    ).not.toBeNull();
+  });
+
   it('outra pessoa salvou no meio: lê de novo e avisa', async () => {
     abrirNoMotor(7);
     AutomacoesAPI.ligar.mockRejectedValue({ response: { status: 409 } });

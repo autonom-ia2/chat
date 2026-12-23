@@ -50,6 +50,8 @@ const idDaRota = computed(() => {
 });
 const regraId = computed(() => (naTelaDoMotor.value ? null : idDaRota.value));
 const motorId = computed(() => (naTelaDoMotor.value ? idDaRota.value : null));
+// #4085: quem vem do "Ver e ligar" do Guia vê a automação antes da conversa, com o botão de ligar sempre à vista.
+const veioLigar = computed(() => route.query.ligar === '1');
 const motor = useAutomacaoDoMotor(motorId);
 const { ligada: portaLigada } = usePorta();
 const motorRef = ref(null);
@@ -431,7 +433,10 @@ const mudarLigada = async ligar => {
             </div>
           </div>
 
-          <aside class="flex flex-col min-w-0 gap-5">
+          <aside
+            class="flex flex-col min-w-0 gap-5"
+            :class="{ 'max-lg:order-first': veioLigar }"
+          >
             <div
               v-if="estadoDaTela === 'carregando'"
               data-carregando
@@ -469,6 +474,7 @@ const mudarLigada = async ligar => {
               :automacao="automacaoDoMotor"
               :pode-mudar="podeMudar"
               :ocupado="ocupadoNoMotor"
+              :ligar-a-vista="veioLigar"
               @ligar="motor.ligar"
               @desligar="motor.desligar"
               @modo-manual="modoManual"

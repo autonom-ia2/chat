@@ -14,6 +14,8 @@ const props = defineProps({
   automacao: { type: Object, required: true },
   podeMudar: { type: Boolean, default: false },
   ocupado: { type: Boolean, default: false },
+  // O botão Ligar fica preso no rodapé enquanto a pessoa lê a automação.
+  ligarAVista: { type: Boolean, default: false },
 });
 const emit = defineEmits(['ligar', 'desligar', 'modoManual']);
 
@@ -88,7 +90,11 @@ defineExpose({ focarLigar });
     </template>
 
     <template v-if="podeMudar">
-      <div v-if="!automacao.ativa" class="flex flex-col gap-2.5">
+      <div
+        v-if="!automacao.ativa"
+        class="flex flex-col gap-2.5"
+        :class="{ 'sticky bottom-0 z-10 py-3 bg-n-surface-1': ligarAVista }"
+      >
         <Button
           ref="ligarRef"
           data-ligar

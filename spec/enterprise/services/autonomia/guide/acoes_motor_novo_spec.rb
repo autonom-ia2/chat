@@ -272,14 +272,35 @@ RSpec.describe Autonomia::Guide::Acoes do
         espera_continuar_pausada(desfazer)
       end
 
-      it 'fica pausada quando o desfazer de outra pessoa devolveu outro bloco a uma versão antiga', :aggregate_failures do
-        antiga = outro_bloco.versao_ativa_id
+      # Outra execução ajustou o outro bloco e foi desfeita agora, com a automação já pausada.
+      def outro_bloco_desfeito!(ajustado_em)
         outra = Autonomia::Guide::Execucao.abrir(account: account, user: admin)
         outra.mudancas.create!(passo: 0, ordem: 1, tabela: 'autonomia_automacoes', record_type: 'Autonomia::Automacao::Definicao',
-                               record_id: outro_bloco.id, operacao: 'update', antes: { 'versao_ativa_id' => antiga }, depois: {})
+                               record_id: outro_bloco.id, operacao: 'update', created_at: ajustado_em,
+                               antes: { 'versao_ativa_id' => outro_bloco.versao_ativa_id }, depois: { 'versao_ativa_id' => 0 })
         outra.update!(desfeita_em: Time.current)
+      end
+
+      it 'fica pausada quando outro bloco voltou a uma versão de antes da pausa', :aggregate_failures do
+        outro_bloco_desfeito!(1.hour.ago)
 
         espera_continuar_pausada(desfazer)
+      end
+
+      it 'volta a rodar quando outro bloco mudou e voltou durante a pausa', :aggregate_failures do
+        outro_bloco_desfeito!(Time.current)
+
+        expect(desfazer['conflitos']).to eq([])
+        expect(automacao.reload.ativa).to be(true)
+      end
+
+      it 'o cartão deixa de pedir para ligar quando alguém já ligou', :aggregate_failures do
+        outro_bloco.reload.salvar_versao!(receita: outra_receita, autor: admin)
+        espera_continuar_pausada(desfazer)
+        automacao.assumir_e_religar!(admin, versao_id: automacao.versao_ativa_id)
+
+        conflito = execucao.reload.resumo['relatorio']['conflitos'].find { |item| item['motivo'] == 'ficou_pausada' }
+        expect(conflito).to include('ligada' => true, 'texto' => I18n.t('autonomia.guide.undo.ja_ligada', nome: 'Lembrete da casa'))
       end
 
       it 'quem salvou a automação no instante do desfazer ganha' do

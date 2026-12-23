@@ -1144,8 +1144,9 @@ en:
       undo:
         already_undone: 'This was already undone.'
         expired: 'The 5 days to undo this have passed.'
+        ja_ligada: 'The automation "%{nome}" is already on.'
         conflitos:
-          ficou_pausada: 'The automation "%{nome}" stayed paused because something changed afterwards. Check it and turn it on again.'
+          ficou_pausada: 'The automation "%{nome}" is still paused. See how it is and turn it on again.'
           ficou_desligada: 'The automation stayed off. To bring it back, ask to turn it on again.'
           automacao_ja_ligada: 'The automation was already turned on, so it stayed as it is.'
           automacao_ja_executada: 'The automation already ran, so it stayed as it is.'
