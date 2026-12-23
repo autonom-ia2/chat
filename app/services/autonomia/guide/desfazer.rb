@@ -34,7 +34,7 @@ class Autonomia::Guide::Desfazer
     raise Recusado, I18n.t('autonomia.guide.undo.expired') if @execucao.vencida?
 
     ActiveRecord::Base.transaction do
-      @execucao.mudancas.reorder(ordem: :desc).each { |mudanca| voltar(mudanca) }
+      voltar_tudo(@execucao.mudancas.reorder(ordem: :desc).to_a)
       @execucao.update!(desfeita_em: Time.current, desfeita_por: @user, relatorio_desfazer: @relatorio)
     end
     @efeitos.aplicar
@@ -42,6 +42,14 @@ class Autonomia::Guide::Desfazer
   end
 
   private
+
+  def voltar_tudo(mudancas)
+    pausadas = ::Autonomia::Guide::PausadasPeloBloco.new(mudancas)
+    mudancas.each { |mudanca| voltar(mudanca) unless pausadas.guardar?(mudanca) }
+    pausadas.resolver do |mudanca, nome|
+      nome ? conflito(mudanca, ::Autonomia::Guide::PausadasPeloBloco::MOTIVO, nome: nome) : voltou(mudanca)
+    end
+  end
 
   def voltar(mudanca)
     case mudanca.operacao
@@ -172,14 +180,14 @@ class Autonomia::Guide::Desfazer
     anexo&.macro == :has_one_attached && ActiveStorage::Attachment.exists?(campo)
   end
 
-  def conflito(mudanca, motivo, colunas = [])
+  def conflito(mudanca, motivo, colunas = [], nome: nil)
     @relatorio['conflitos'] << { 'tipo' => mudanca.record_type, 'id' => mudanca.record_id,
-                                 'motivo' => motivo, 'campos' => colunas, 'texto' => texto_do_conflito(motivo) }.compact
+                                 'motivo' => motivo, 'campos' => colunas, 'texto' => texto_do_conflito(motivo, nome) }.compact
   end
 
   # #2889: o motivo com frase para a pessoa, quando há (autonomia.guide.undo.conflitos.*).
-  def texto_do_conflito(motivo)
-    I18n.t("autonomia.guide.undo.conflitos.#{motivo}", default: nil)
+  def texto_do_conflito(motivo, nome)
+    I18n.t("autonomia.guide.undo.conflitos.#{motivo}", nome: nome, default: nil)
   end
 
   def conexao

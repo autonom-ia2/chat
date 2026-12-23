@@ -71,7 +71,8 @@ class Autonomia::Automacao::Definicao < ApplicationRecord
     []
   end
 
-  # O desfazer nunca deixa a automação ligada de novo (#2889): ligar é "assumir" (assumir_e_religar!), com a versão que
+  # O desfazer nunca deixa ligada de novo a automação que alguém desligou (#2889; a que o bloco pausou volta por
+  # `religar_como_antes!`): ligar é "assumir" (assumir_e_religar!), com a versão que
   # a pessoa viu e a confirmação dela. Nem troca a versão de uma automação ligada: ela rodaria uma versão que quem ligou
   # não viu.
   def self.recusa_ao_restaurar(antes, atual)
@@ -106,6 +107,17 @@ class Autonomia::Automacao::Definicao < ApplicationRecord
 
       update!(ligada_por: usuario, ativa: true)
       nil
+    end
+  end
+
+  # O desfazer do Guia devolveu o bloco que tinha pausado esta automação (#4085, Autonomia::Guide::PausadasPeloBloco): ela
+  # volta a rodar por quem já a tinha ligado, sem assumir de novo, só se nada do que ela usa mudou desde a pausa e essa
+  # pessoa ainda pode ligá-la. `ligada_em` recomeça: o que venceu enquanto ela estava pausada não sai atrasado.
+  def religar_como_antes!(pausada_em)
+    with_lock do
+      next false if ativa || blocos_mudaram_desde?(pausada_em) || recusa_para_ligar(ligada_por)
+
+      update!(ativa: true)
     end
   end
 
@@ -157,6 +169,13 @@ class Autonomia::Automacao::Definicao < ApplicationRecord
       Rails.logger.info("[automacao][motor] pausada automacao=#{automacao.id} conta=#{account_id} motivo=bloco_mudou bloco=#{id}")
       automacao.update!(ativa: false)
     end
+  end
+
+  # Os blocos em que ela chega, direto ou por outro bloco.
+  def blocos_mudaram_desde?(hora)
+    diretos = self.class.where(account_id: account_id, bloco: true, id: ::Autonomia::Automacao::Bloco.usados(versao_ativa&.receita))
+    blocos = diretos.flat_map { |usado| ::Autonomia::Automacao::Bloco.conferir_cadeia(usado, account).last }
+    blocos.any? { |usado| usado.versao_ativa.nil? || usado.versao_ativa.created_at > hora }
   end
 
   # #2933: o bloco não tem gatilho próprio e nunca liga sozinho: roda quando outra automação o usa, como quem a ligou.

@@ -1,7 +1,9 @@
 <script setup>
 import { ref, computed } from 'vue';
 import { useI18n } from 'vue-i18n';
+import { useRouter } from 'vue-router';
 import AutonomiaGuideAPI from 'dashboard/api/autonomiaGuide';
+import { useMapGetter } from 'dashboard/composables/store';
 import { avisarContaMudou } from './contaMudou';
 import { motivoUtilizavel } from 'dashboard/store/modules/autonomiaGuide';
 import Button from 'dashboard/components-next/button/Button.vue';
@@ -22,6 +24,8 @@ const props = defineProps({
 });
 
 const { t, locale } = useI18n();
+const router = useRouter();
+const accountId = useMapGetter('getCurrentAccountId');
 
 // Data e hora no formato do idioma de quem está olhando. O idioma vem como o
 // Chatwoot guarda (`pt_BR`), e o Intl só aceita a tag BCP 47 (`pt-BR`): com o
@@ -32,6 +36,8 @@ const quando = iso =>
     dateStyle: 'short',
     timeStyle: 'short',
   }).format(new Date(iso));
+
+const PAUSADA = 'ficou_pausada';
 
 // Cópia local: o desfazer devolve a execução atualizada e o cartão passa a
 // mostrar o desfecho sem depender de quem o desenhou.
@@ -44,8 +50,18 @@ const conflitos = computed(() => atual.value.relatorio?.conflitos || []);
 // O servidor explica alguns conflitos em frase (#2889); os sem frase ficam na
 // contagem genérica de "alguém mexeu depois".
 const textosDosConflitos = computed(() => [
-  ...new Set(conflitos.value.map(c => c.texto).filter(Boolean)),
+  ...new Set(
+    conflitos.value
+      .filter(c => c.motivo !== PAUSADA)
+      .map(c => c.texto)
+      .filter(Boolean)
+  ),
 ]);
+// #4085: a automação que o ajuste de um bloco pausou e que não pôde voltar
+// sozinha. O botão abre a automação, onde a pessoa vê o que mudou e liga.
+const pausadas = computed(() =>
+  conflitos.value.filter(c => c.motivo === PAUSADA)
+);
 const conflitosSemTexto = computed(
   () => conflitos.value.filter(c => !c.texto).length
 );
@@ -58,6 +74,12 @@ const temPendencias = computed(() => (atual.value.pendencias || []).length > 0);
 const podeDesfazer = computed(
   () => atual.value.desfazivel && !desfazendo.value
 );
+
+const verELigar = id =>
+  router.push({
+    name: 'automacoes_guia_editar',
+    params: { accountId: accountId.value, id },
+  });
 
 const desfazer = async () => {
   if (!podeDesfazer.value) return;
@@ -140,6 +162,22 @@ const desfazer = async () => {
       >
         <li v-for="texto in textosDosConflitos" :key="texto">{{ texto }}</li>
       </ul>
+      <div
+        v-for="pausada in pausadas"
+        :key="pausada.id"
+        data-test="pausada"
+        class="flex flex-col items-start gap-2"
+      >
+        <p class="mb-0 text-sm break-words text-n-amber-11">
+          {{ pausada.texto }}
+        </p>
+        <Button
+          :label="$t('AUTONOMIA_GUIDE.DONE.SEE_AND_TURN_ON')"
+          icon="i-lucide-power"
+          class="min-h-11"
+          @click="verELigar(pausada.id)"
+        />
+      </div>
       <p v-if="conflitosSemTexto" class="mb-0 text-sm text-n-amber-11">
         {{ $t('AUTONOMIA_GUIDE.DONE.CONFLICTS', { count: conflitosSemTexto }) }}
       </p>

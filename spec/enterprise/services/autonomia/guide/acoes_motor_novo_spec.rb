@@ -207,6 +207,85 @@ RSpec.describe Autonomia::Guide::Acoes do
       expect(relatorio['conflitos'].first['texto']).to eq(I18n.t('autonomia.guide.undo.conflitos.ficou_desligada'))
       expect(automacao.reload.ativa).to be(false)
     end
+
+    # #4085: ajustar o bloco pausa a automação que outra pessoa ligou. Desfeito o ajuste, ela volta a rodar por essa
+    # pessoa, só se tudo o que ela usa está como estava.
+    describe 'a automação que o ajuste de um bloco pausou' do
+      let(:quem_ligou) { create_crm_agent(account: account, name: 'Quem ligou').first }
+      let(:outro_bloco) { novo_bloco }
+      let(:bloco) { novo_bloco }
+      let(:automacao) do
+        create(:autonomia_automacao, account: account, nome: 'Lembrete da casa').tap do |definicao|
+          passos = [bloco, outro_bloco].map { |usado| { 'id' => "usar_#{usado.id}", 'tipo' => 'usar_bloco', 'bloco_id' => usado.id } }
+          definicao.salvar_versao!(receita: receita.merge('passos' => passos), autor: quem_ligou)
+          definicao.assumir_e_religar!(quem_ligou, versao_id: definicao.versao_ativa_id)
+        end
+      end
+
+      before do
+        account.enable_features!('automacao_passos_novos')
+        quem_ligou.account_users.find_by(account: account).update!(role: :administrator)
+        expect(automacao.ativa).to be(true)
+        gravando(0) do
+          para(admin).executar('PATCH autonomia/automacoes/:id',
+                               { caminho: { id: bloco.id }, corpo: { 'receita' => outra_receita, 'base_versao_id' => bloco.versao_ativa_id } })
+        end
+      end
+
+      def novo_bloco
+        create(:autonomia_automacao, account: account, bloco: true).tap { |definicao| definicao.salvar_versao!(receita: receita, autor: admin) }
+      end
+
+      def espera_continuar_pausada(relatorio)
+        texto = I18n.t('autonomia.guide.undo.conflitos.ficou_pausada', nome: 'Lembrete da casa')
+        expect(relatorio['conflitos']).to include(a_hash_including('motivo' => 'ficou_pausada', 'id' => automacao.id, 'texto' => texto))
+        expect(automacao.reload.ativa).to be(false)
+      end
+
+      it 'volta a rodar por quem a ligou, e o que venceu na pausa não sai atrasado', :aggregate_failures do
+        expect(automacao.reload.ativa).to be(false)
+        ligada_antes = automacao.ligada_em
+
+        relatorio = desfazer
+
+        expect(relatorio['conflitos']).to eq([])
+        expect(automacao.reload).to have_attributes(ativa: true, ligada_por_id: quem_ligou.id)
+        expect(automacao.ligada_em).to be > ligada_antes
+        expect(bloco.reload.versoes.count).to eq(1)
+      end
+
+      it 'fica pausada quando alguém mexeu nela depois', :aggregate_failures do
+        automacao.reload.salvar_versao!(receita: automacao.versao_ativa.receita, autor: quem_ligou)
+
+        espera_continuar_pausada(desfazer)
+      end
+
+      it 'fica pausada quando o bloco não voltou, porque alguém salvou por cima', :aggregate_failures do
+        bloco.reload.salvar_versao!(receita: receita, autor: admin)
+
+        espera_continuar_pausada(desfazer)
+      end
+
+      it 'fica pausada quando outro bloco que ela usa mudou no meio', :aggregate_failures do
+        outro_bloco.reload.salvar_versao!(receita: outra_receita, autor: admin)
+
+        espera_continuar_pausada(desfazer)
+      end
+
+      it 'fica pausada quando quem a ligou perdeu o acesso', :aggregate_failures do
+        quem_ligou.account_users.find_by(account: account).update!(role: :agent)
+
+        espera_continuar_pausada(desfazer)
+      end
+
+      it 'a que alguém já ligou de novo segue ligada', :aggregate_failures do
+        automacao.reload.assumir_e_religar!(admin, versao_id: automacao.versao_ativa_id)
+
+        desfazer
+
+        expect(automacao.reload).to have_attributes(ativa: true, ligada_por_id: admin.id)
+      end
+    end
   end
 
   describe 'ligar' do

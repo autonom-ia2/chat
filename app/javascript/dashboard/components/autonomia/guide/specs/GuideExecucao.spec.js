@@ -7,6 +7,11 @@ vi.mock('vue-i18n', () => ({
   // O valor real que o Chatwoot guarda, com sublinhado (o Intl não aceita).
   useI18n: () => ({ t: key => key, locale: ref('pt_BR') }),
 }));
+const push = vi.fn();
+vi.mock('vue-router', () => ({ useRouter: () => ({ push }) }));
+vi.mock('dashboard/composables/store', () => ({
+  useMapGetter: () => ref(18),
+}));
 vi.mock('dashboard/api/autonomiaGuide', () => ({
   default: { desfazer: vi.fn() },
 }));
@@ -135,6 +140,30 @@ describe('GuideExecucao', () => {
 
     expect(wrapper.text()).toContain('Ficou desligada.');
     expect(wrapper.text()).not.toContain('AUTONOMIA_GUIDE.DONE.CONFLICTS');
+  });
+
+  // #4085: a automação que ficou pausada tem o botão que leva a ela.
+  it('mostra o botão para ver e ligar a automação que ficou pausada', async () => {
+    const texto = 'A automação "Lembrete" ficou pausada.';
+    const wrapper = montar({
+      execucao: execucao({
+        desfazivel: false,
+        desfeita_em: '2026-10-02T18:05:00Z',
+        relatorio: {
+          desfeitas: 1,
+          conflitos: [{ motivo: 'ficou_pausada', id: 42, texto }],
+        },
+      }),
+    });
+
+    expect(wrapper.text().split(texto)).toHaveLength(2);
+    expect(wrapper.text()).not.toContain('AUTONOMIA_GUIDE.DONE.CONFLICTS');
+    await wrapper.find('[data-test="pausada"] button').trigger('click');
+
+    expect(push).toHaveBeenCalledWith({
+      name: 'automacoes_guia_editar',
+      params: { accountId: 18, id: 42 },
+    });
   });
 
   // #3140: com algo que ficou, a frase de cima não pode dizer "tudo voltou".

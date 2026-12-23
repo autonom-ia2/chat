@@ -2414,6 +2414,7 @@ pt_BR:
         already_undone: 'Isto já foi desfeito.'
         expired: 'Os 5 dias para desfazer isto já passaram.'
         conflitos:
+          ficou_pausada: 'A automação "%{nome}" ficou pausada, porque algo mudou depois. Confira e ligue de novo.'
           ficou_desligada: 'A automação ficou desligada. Para ela voltar, peça para ligar de novo.'
           automacao_ja_ligada: 'A automação já tinha sido ligada, então ficou como está.'
           automacao_ja_executada: 'A automação já rodou, então ficou como está.'
