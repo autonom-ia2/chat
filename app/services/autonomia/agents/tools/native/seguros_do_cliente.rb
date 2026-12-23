@@ -162,10 +162,22 @@ class Autonomia::Agents::Tools::Native::SegurosDoCliente < Autonomia::Agents::To
     apolices = cliente.seguros
     return sem_os_seguros(cliente.bloqueado? ? :muitas_tentativas : :precisa_confirmar) if apolices.nil?
 
-    dele = ::Carteira::SegurosParaOAgente.new(conversa.account, apolices, seguro: params['seguro'], placa: params['placa']).call
+    dele = com_as_coberturas(apolices)
     return sem_os_seguros(:sem_seguro) if dele[:seguros].empty?
 
     resposta(:seguros, hoje: ::Carteira::Selo.hoje(conversa.account).iso8601, **dele, **assistencia)
+  end
+
+  def com_as_coberturas(apolices)
+    seguros = ::Carteira::SegurosParaOAgente.new(conversa.account, apolices, seguro: params['seguro'], placa: params['placa'],
+                                                                             volta: !delivery.turno_de_evento?)
+    seguros.call.tap { voltar_com(seguros.lendo) if seguros.lendo }
+  end
+
+  # A apólice está sendo lida: o agente volta sozinho com a resposta.
+  def voltar_com(apolice)
+    job = ::Autonomia::Agents::Operate::CoberturaLidaJob
+    job.set(wait: job::ESPERA).perform_later(conversa.id, agent.id, apolice.id, apolice.coberturas_pedidas_em.to_i)
   end
 
   def sem_os_seguros(situacao) = resposta(situacao, **assistencia)

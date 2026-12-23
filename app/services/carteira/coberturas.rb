@@ -14,6 +14,8 @@ module Carteira::Coberturas
   PERDIDA = 24.hours
   INSISTE = 3
   PERDIDA_DE_VEZ = 30.days
+  # Com o cliente perguntando, a leitura que não terminou neste prazo é pedida de novo, e ele não espera mais do que isto.
+  NA_HORA = 10.minutes
 
   module_function
 
@@ -32,10 +34,16 @@ module Carteira::Coberturas
   def pedir(apolice, agora: false)
     return false unless liberada?(apolice.account) && apolice.pdf.attached?
 
-    pediu = apolice.with_lock { marcar(apolice) }
+    pediu = apolice.with_lock { marcar(apolice, agora ? NA_HORA : PERDIDA) }
     fila = agora ? AgentToolsQueue::LEITURAS_AGORA : AgentToolsQueue::LEITURAS
     Carteira::LerCoberturasJob.set(queue: fila).perform_later(apolice.id, apolice.coberturas_do_pdf) if pediu
     pediu
+  end
+
+  # Pedida há pouco e ainda sem resposta: dá para dizer ao cliente que ela já vem.
+  def lendo?(apolice)
+    liberada?(apolice.account) && apolice.pdf.attached? && apolice.coberturas.nil? &&
+      apolice.coberturas_do_pdf == apolice.pdf.blob_id && apolice.coberturas_pedidas_em&.after?(NA_HORA.ago) == true
   end
 
   # O PDF saiu do seguro: o que foi lido dele sai junto.
@@ -48,18 +56,18 @@ module Carteira::Coberturas
     apolice.update_columns(colunas) # rubocop:disable Rails/SkipsModelValidations
   end
 
-  def marcar(apolice)
+  def marcar(apolice, prazo)
     arquivo = apolice.pdf.blob_id
     mesmo = apolice.coberturas_do_pdf == arquivo
-    return false if arquivo.nil? || (mesmo && !perdida?(apolice))
+    return false if arquivo.nil? || (mesmo && !perdida?(apolice, prazo))
 
     gravar(apolice, coberturas: nil, coberturas_do_pdf: arquivo, coberturas_pedidas_em: Time.current,
                     coberturas_falhas: mesmo ? apolice.coberturas_falhas.to_i : 0)
   end
   private_class_method :marcar
 
-  def perdida?(apolice)
-    espera = apolice.coberturas_falhas.to_i >= INSISTE ? PERDIDA_DE_VEZ : PERDIDA
+  def perdida?(apolice, prazo)
+    espera = apolice.coberturas_falhas.to_i >= INSISTE ? PERDIDA_DE_VEZ : prazo
     apolice.coberturas.nil? && apolice.coberturas_pedidas_em < espera.ago
   end
   private_class_method :perdida?

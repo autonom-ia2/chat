@@ -69,6 +69,17 @@ RSpec.describe Carteira::Coberturas, :aggregate_failures do
       expect(described_class.pedir(apolice)).to be(true)
     end
 
+    it 'com o cliente perguntando, a que não terminou em dez minutos é pedida de novo' do
+      described_class.pedir(apolice)
+      expect(described_class.lendo?(apolice)).to be(true)
+
+      travel(11.minutes)
+      expect(described_class.lendo?(apolice)).to be(false)
+      expect(described_class.pedir(apolice)).to be(false)
+      expect(described_class.pedir(apolice, agora: true)).to be(true)
+      expect(described_class.lendo?(apolice)).to be(true)
+    end
+
     it 'a que terminou não é pedida de novo, nem a que não achou nada' do
       described_class.pedir(apolice)
       apolice.update!(coberturas: { 'linhas' => [] })

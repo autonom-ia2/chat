@@ -142,6 +142,19 @@ RSpec.describe Autonomia::Agents::Tools::Native::SegurosDoCliente, :aggregate_fa
       expect(consultar(placa: 'DEF4G56')).to include('situacao' => 'seguros', 'assistencia' => include('seguradora' => 'Outra Exemplo'))
     end
 
+    it 'a apólice ainda não lida: a consulta marca a volta com a resposta, e o turno da volta não marca outra' do
+      allow(Carteira::Coberturas).to receive(:liberada?).and_return(true)
+      apolice = Carteira::Apolice.find_by!(numero: 'EX-000111')
+      guardar_pdf_na(apolice)
+      volta = Autonomia::Agents::Operate::CoberturaLidaJob
+
+      expect { expect(consultar(cpf: cpf, placa: 'ABC1D23').dig('seguros', 0, 'coberturas')).to eq(Carteira::SegurosParaOAgente::LENDO) }
+        .to have_enqueued_job(volta).with(conversa.id, agent.id, apolice.id, kind_of(Integer))
+
+      entrega = Autonomia::Agents::Tools::Delivery.new(conversation: conversa, agent_inbox: nil, evento: 'cobertura_lida', marca_do_evento: 'x')
+      expect { described_class.new(agent: agent, params: {}, delivery: entrega).call }.not_to have_enqueued_job(volta)
+    end
+
     it 'deixa no log a conversa e o resultado, sem nada do cliente' do
       linhas = []
       allow(Rails.logger).to receive(:info) { |linha| linhas << linha.to_s }

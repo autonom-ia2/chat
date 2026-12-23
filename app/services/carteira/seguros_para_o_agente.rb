@@ -11,7 +11,8 @@
 # deles, só do último ano: o cliente pergunta por eles, e o agente não pode dizer que não existem.
 #
 # As coberturas (Carteira::Coberturas) são longas: vão as do `seguro` pedido (a posição dele nesta lista) ou, sem pedido,
-# as do único que vale hoje. Nos outros, `coberturas` diz como pedir. A que ainda não foi lida entra na fila agora. Tudo junto cabe
+# as do único que vale hoje. Nos outros, `coberturas` diz como pedir. A que ainda não foi lida entra na fila agora: `lendo` diz
+# de qual seguro, e quem chama volta com a resposta (Autonomia::Agents::Operate::CoberturaLidaJob). Tudo junto cabe
 # no teto da saída de uma ferramenta (`Tools::Bound::MAX_OUTPUT_CHARS`): cortada no meio, ela perderia os outros seguros.
 class Carteira::SegurosParaOAgente
   MAXIMO = 8
@@ -21,6 +22,8 @@ class Carteira::SegurosParaOAgente
   ESPACO = 4_900
   PARA_VER = 'consulte de novo com este `seguro`'.freeze
   SEM_COBERTURAS = 'não lidas: passe a pergunta para a equipe'.freeze
+  LENDO = 'a apólice está sendo lida agora: diga só que você está olhando a apólice e já responde por aqui, sem passar para a ' \
+          'equipe. A resposta sai sozinha, numa mensagem sua, daqui a pouco'.freeze
   HA_MAIS_COBERTURAS = 'esta lista pode estar incompleta: o que não está aqui, diga que não conseguiu confirmar e passe para a equipe'.freeze
   E_A_DELE = 'é a que o cliente mandou; se ele não falou de outro bem, é deste seguro que ele fala'.freeze
   A_CONFERIR = 'a conferir com a equipe'.freeze
@@ -33,12 +36,16 @@ class Carteira::SegurosParaOAgente
   # O primeiro fim de vigência que ainda aparece.
   def self.desde(account) = Carteira::Selo.hoje(account) - ANTIGO
 
-  # apolices: os seguros dele (relation).
-  def initialize(account, apolices, seguro: nil, placa: nil)
+  # O seguro cuja leitura foi pedida agora, depois do `call`. nil quando não há o que esperar.
+  attr_reader :lendo
+
+  # apolices: os seguros dele (relation). volta: quem chama consegue voltar a falar com o cliente quando a leitura terminar.
+  def initialize(account, apolices, seguro: nil, placa: nil, volta: false)
     @account = account
     @apolices = apolices
     @seguro = seguro.to_i
     @placa = Carteira::ClienteDoNumero.placa(placa)
+    @volta = volta
     @hoje = Carteira::Selo.hoje(account)
   end
 
@@ -93,8 +100,15 @@ class Carteira::SegurosParaOAgente
     return PARA_VER unless apolice == @detalhado
 
     lidas = Carteira::Coberturas.de(apolice)
-    Carteira::Coberturas.pedir(apolice, agora: true) if lidas.nil?
-    lidas && lidas['linhas'].any? ? que_cabem(lidas) : SEM_COBERTURAS
+    return pedir_a_leitura(apolice) if lidas.nil?
+
+    lidas['linhas'].any? ? que_cabem(lidas) : SEM_COBERTURAS
+  end
+
+  def pedir_a_leitura(apolice)
+    Carteira::Coberturas.pedir(apolice, agora: true)
+    @lendo = apolice if @volta && Carteira::Coberturas.lendo?(apolice)
+    @lendo ? LENDO : SEM_COBERTURAS
   end
 
   # A posição que não existe não esconde as coberturas do único que vale.

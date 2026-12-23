@@ -116,6 +116,20 @@ RSpec.describe Carteira::SegurosParaOAgente, :aggregate_failures do
       expect { do_agente }.to have_enqueued_job(Carteira::LerCoberturasJob).on_queue('leituras_agora')
     end
 
+    it 'enquanto lê, só diz que já responde quem consegue voltar, e por dez minutos' do
+      allow(Carteira::Coberturas).to receive(:liberada?).and_return(true)
+      apolice = seguro('VALE')
+      guardar_pdf_na(apolice)
+      quem_volta = described_class.new(account, dele, volta: true)
+
+      expect(quem_volta.call[:seguros].sole[:coberturas]).to eq(described_class::LENDO)
+      expect(quem_volta.lendo).to eq(apolice)
+      expect(do_agente['VALE']).to eq(described_class::SEM_COBERTURAS)
+
+      apolice.reload.update!(coberturas: { 'linhas' => [] })
+      expect(described_class.new(account, dele, volta: true).call[:seguros].sole[:coberturas]).to eq(described_class::SEM_COBERTURAS)
+    end
+
     it 'na lista que não cabe, o telefone da assistência vem primeiro, mesmo sendo a última linha da apólice' do
       guincho = { 'nome' => 'Guincho', 'contratada' => true, 'telefone' => '0800 000 0004' }
       longa = Array.new(60) { |n| { 'nome' => "#{n} #{'x' * 100}", 'contratada' => true } }
