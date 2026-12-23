@@ -377,10 +377,11 @@ class Crm::MetaAds::ComentariosIa::Painel # rubocop:disable Metrics/ClassLength 
 
     pode = privado_do_dono.pode?(linha, kind)
     tentou = privado_do_dono.tentou_em(linha)
-    comentario(linha).merge(kind: kind, conversation_path: caminho(acoes.values.compact.first), can_send_private: pode,
+    conversa = caminho(acoes.values.compact.first)
+    comentario(linha).merge(kind: kind, conversation_path: conversa, can_send_private: pode,
                             can_turn_on_private: falta_ligar_o_privado?(linha, kind), close_person: @proximas.include?(linha[:id].to_s),
                             can_retry: pode && kind == 'failed' && pode_tentar_de_novo?(linha, tentou), owner_tried_at: tentou&.iso8601,
-                            direct_open: @no_direct.aberto?(linha[:id]),
+                            direct_open: conversa.present? && @no_direct.aberto?(linha[:id]),
                             read: acoes.key?(Crm::MetaAds::ComentariosIa::Registro::LIDO))
   end
 

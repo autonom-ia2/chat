@@ -681,9 +681,11 @@
         "NAO_MOSTROU": "The comment is still hidden. Tap Show on the post again.",
         "NAO_SAIU": "It didn’t go out. Tap Send again. Nobody gets it twice.",
         "CONEXAO_VOLTOU": "Done. {rede} is back, and {quem} is already looking after the comments.",
-        "NAO_ENVIOU": "The reply to {nome} didn’t go out. Your text is saved: tap Reply."
+        "NAO_ENVIOU": "The reply to {nome} didn’t go out. Your text is saved: tap Reply.",
+        "NAO_SEI_SE_ENVIOU": "The reply to {nome} may have gone out. Tap Reply to check."
       },
       "RESULTADO": "Results",
+      "SEM_TEXTO": "Photo or sticker, no text",
       "NUMEROS": {
         "RECEBERAM": "got it | got it",
         "RESPONDERAM": "replied | replied",
@@ -706,11 +708,14 @@
       "ENVIAR": "Send",
       "ENVIANDO": "Sending…",
       "DE_NOVO": "Send again",
+      "CONFERIR": "Check",
+      "CONFERINDO": "Checking…",
       "ENTRAR": "Sign in and send",
       "ENTRAR_FORA": "Connect {rede}",
       "MANDAR": "Send the material privately",
       "AVISO": {
         "NAO_SAIU": "It didn’t go out. Tap Send again.",
+        "NAO_SEI": "It may have gone out. Tap Check before sending again.",
         "CAIU": "{rede} disconnected. Sign in again, and your reply goes along.",
         "CAIU_FORA": "{rede} disconnected. Connect again on the next screen and come back here. Your reply is kept.",
         "SEM_ACESSO": "{rede} disconnected. Send the link to whoever manages the account to sign in again. Your reply is kept.",

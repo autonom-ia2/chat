@@ -681,9 +681,11 @@
         "NAO_MOSTROU": "O comentário continua escondido. Toque em Mostrar no post de novo.",
         "NAO_SAIU": "Não saiu. Toque em Mandar de novo. Ninguém recebe duas vezes.",
         "CONEXAO_VOLTOU": "Pronto. O {rede} voltou, e {quem} já está cuidando dos comentários.",
-        "NAO_ENVIOU": "A resposta para {nome} não saiu. O texto ficou guardado: toque em Responder."
+        "NAO_ENVIOU": "A resposta para {nome} não saiu. O texto ficou guardado: toque em Responder.",
+        "NAO_SEI_SE_ENVIOU": "A resposta para {nome} pode ter saído. Toque em Responder para conferir."
       },
       "RESULTADO": "Resultado",
+      "SEM_TEXTO": "Foto ou figurinha, sem texto",
       "NUMEROS": {
         "RECEBERAM": "recebeu | receberam",
         "RESPONDERAM": "respondeu | responderam",
@@ -706,11 +708,14 @@
       "ENVIAR": "Enviar",
       "ENVIANDO": "Enviando…",
       "DE_NOVO": "Enviar de novo",
+      "CONFERIR": "Conferir",
+      "CONFERINDO": "Conferindo…",
       "ENTRAR": "Entrar e enviar",
       "ENTRAR_FORA": "Conectar o {rede}",
       "MANDAR": "Mandar o material no privado",
       "AVISO": {
         "NAO_SAIU": "Não saiu. Toque em Enviar de novo.",
+        "NAO_SEI": "Pode ter saído. Toque em Conferir antes de enviar de novo.",
         "CAIU": "O {rede} desconectou. Entre de novo, e a sua resposta vai junto.",
         "CAIU_FORA": "O {rede} desconectou. Conecte de novo na tela que vai abrir e volte aqui. A sua resposta fica guardada.",
         "SEM_ACESSO": "O {rede} desconectou. Mande o link para quem cuida da conta entrar de novo. A sua resposta fica guardada.",

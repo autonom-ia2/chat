@@ -6,7 +6,7 @@ import ListaDaFila from './ListaDaFila.vue';
 import TopoDoCuidado from './TopoDoCuidado.vue';
 import { montarFila } from './filaDoCuidado';
 import { NO_COMENTARIO, NO_PRIVADO, NOMES } from './quemResponde';
-import { SITES } from './redes';
+import { falaDe, SITES } from './redes';
 
 // Os ajustes de um post ou anúncio cuidado (#4059): cada linha diz como está hoje e abre só aquilo. "Outros comentários" guarda o que
 // não precisa da dona agora: o que passou de 7 dias, o que não pedia resposta e o que o agente escondeu.
@@ -88,7 +88,7 @@ const doComentario = (item, acao) => ({
   acao,
   quem: props.nomesDe(item).Nome,
   quando: relativeTime(item.created_time, locale.value, 'short'),
-  fala: item.text,
+  fala: falaDe(t, item),
 });
 const paraResponder = item => {
   const fora = !item.direct_open && !props.respondeAqui(item);

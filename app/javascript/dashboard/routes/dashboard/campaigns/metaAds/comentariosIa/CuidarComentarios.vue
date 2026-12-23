@@ -684,8 +684,11 @@ const {
   responder,
   mostrarDeNovo,
 } = useRespostas(() => props.target);
+// Só a volta do login que deu certo manda a resposta que esperava por ele. Quem desistiu no caminho a acha no rascunho.
+if (conexaoDaVolta.value !== 'ok') tirarPendente();
+watch(() => props.target.id, tirarPendente);
 const respondendo = ref(null);
-// Por comentário, como está a resposta: 'enviando', 'nao_saiu', 'caiu' (a conexão), 'nao_entrou' e 'sem_pagina' (tentou entrar e não
+// Por comentário, como está a resposta: 'enviando', 'nao_saiu', 'nao_sei' (pode ter saído), 'conferindo', 'caiu' (a conexão), 'nao_entrou' e 'sem_pagina' (tentou entrar e não
 // deu) ou 'sem_permissao'. Fechar a janela no meio do envio não perde o resultado, e reabrir não manda duas vezes.
 const respostas = ref({});
 const marcarResposta = (id, estado) => {
@@ -710,14 +713,15 @@ const estadoDaResposta = computed(() => {
   return estado === 'caiu' ? quedaDaResposta(item) : estado || '';
 });
 const abrirResposta = item => {
-  if (respostas.value[item.id] !== 'enviando') marcarResposta(item.id, '');
+  if (!['enviando', 'nao_sei', 'conferindo'].includes(respostas.value[item.id]))
+    marcarResposta(item.id, '');
   respondendo.value = item;
 };
 const fecharResposta = () => {
   respondendo.value = null;
   respostaSemFacebook.value = false;
   // Fechou sem entrar: a resposta fica no rascunho, e não sai sozinha depois.
-  deixarPendente(null);
+  if (tirarPendente()) reconectar.desistir();
 };
 const saiuDaTela = (item, chave, tom) => {
   guardar(item.id, '');
@@ -730,6 +734,31 @@ const saiuDaTela = (item, chave, tom) => {
   focusHeading();
 };
 const naLista = id => painel.value?.to_see?.some(item => item.id === id);
+// A resposta não saiu, ou não se sabe. Com a janela já fechada, a linha do alto diz.
+const ficouNaTela = (item, estado) => {
+  marcarResposta(item.id, estado);
+  if (respondendo.value?.id !== item.id)
+    avisar(
+      estado === 'nao_sei' ? 'NAO_SEI_SE_ENVIOU' : 'NAO_ENVIOU',
+      nomesDe(item),
+      'neutro'
+    );
+};
+const enviou = item =>
+  saiuDaTela(item, props.origin === 'anuncio' ? 'ENVIOU_ANUNCIO' : 'ENVIOU');
+// Sem a confirmação da rede, ela pode ter saído: a lista lida agora diz, antes de a pessoa mandar duas vezes.
+const verSeSaiu = async item => {
+  const deQuem = props.target.id;
+  const leu = await relerSemErro();
+  if (deQuem !== props.target.id) return;
+  if (leu && !naLista(item.id)) enviou(item);
+  else ficouNaTela(item, leu ? 'nao_saiu' : 'nao_sei');
+};
+const conferirResposta = async () => {
+  const item = respondendo.value;
+  marcarResposta(item.id, 'conferindo');
+  await verSeSaiu(item);
+};
 const enviarResposta = async () => {
   const item = respondendo.value;
   const texto = textoDe(item.id).trim();
@@ -742,24 +771,20 @@ const enviarResposta = async () => {
     saiuDaTela(item, 'APAGOU', 'neutro');
     return;
   }
-  // Sem a confirmação da rede, ela pode ter saído: a lista lida agora diz, antes de a pessoa mandar duas vezes.
-  const saiu =
-    !falha ||
-    (falha === 'nao_sei' && (await relerSemErro()) && !naLista(item.id));
-  if (deQuem !== props.target.id) return;
-  if (saiu) {
-    saiuDaTela(item, props.origin === 'anuncio' ? 'ENVIOU_ANUNCIO' : 'ENVIOU');
+  if (!falha) {
+    enviou(item);
+    return;
+  }
+  if (falha === 'nao_sei') {
+    await verSeSaiu(item);
     return;
   }
   if (falha === 'caiu' && item.network === 'facebook')
     respostaSemFacebook.value = true;
-  marcarResposta(
-    item.id,
+  ficouNaTela(
+    item,
     ['caiu', 'sem_permissao'].includes(falha) ? falha : 'nao_saiu'
   );
-  // A janela já estava fechada: a linha do alto diz que a resposta ficou.
-  if (respondendo.value?.id !== item.id)
-    avisar('NAO_ENVIOU', nomesDe(item), 'neutro');
 };
 // "Entrar e enviar": a resposta fica guardada, e a volta do login a manda uma vez só.
 const entrarEEnviar = async () => {
@@ -773,7 +798,11 @@ const entrarEEnviar = async () => {
   // Ainda aqui, com a resposta esperando: o login não abriu, ou não valeu.
   if (respondendo.value?.id !== id || respostas.value[id] === 'enviando')
     return;
-  if (rede === 'instagram' && !reconectar.falha.value) return;
+  if (rede === 'instagram') {
+    if (!reconectar.falha.value) return;
+    // O próximo passo é o botão da janela: a tela não vai ao login sozinha enquanto a pessoa escreve.
+    reconectar.desistir();
+  }
   marcarResposta(
     id,
     noFacebook.value === 'sem_pagina' ? 'sem_pagina' : 'nao_entrou'
@@ -782,7 +811,13 @@ const entrarEEnviar = async () => {
 async function enviarPendente() {
   const pendente = tirarPendente();
   const item = naTela.value?.to_see?.find(({ id }) => id === pendente);
-  if (!item || !textoDe(item.id).trim()) return;
+  if (!item) {
+    // Entrou com a janela aberta, e o comentário já não espera: alguém respondeu, ou ele foi apagado.
+    if (pendente && respondendo.value?.id === pendente)
+      saiuDaTela(respondendo.value, 'RESOLVIDO', 'neutro');
+    return;
+  }
+  if (!textoDe(item.id).trim()) return;
   abrirResposta(item);
   await enviarResposta();
 }
@@ -1191,6 +1226,7 @@ const voltarPara = computed(() => {
       :no-anuncio="origin === 'anuncio'"
       @fechar="fecharResposta"
       @enviar="enviarResposta"
+      @conferir="conferirResposta"
       @entrar="entrarEEnviar"
       @mandar="mandarDaResposta"
     />

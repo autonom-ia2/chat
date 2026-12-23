@@ -5,16 +5,15 @@
 # Esperando: o que a IA deixou com o dono nos últimos 7 dias (Registro: reclamação, privado recusado ou incerto, já
 # tinha o privado, era o caso mas não sai ali, não cuidou) e o que chegou sem cuidado ligado (`no_care`) e a IA não pegou
 # depois. Sai da conta quando a pessoa age no comentário pela plataforma (qualquer ação com actor `user`: responder,
-# privado, esconder, apagar — no Instagram, InstagramComments e SeusPosts::ComentariosInstagram gravam as quatro), e enquanto o
-# "Tentar de novo" espera a vez no limite por hora da Meta (#4010).
+# privado, esconder, apagar — no Instagram, InstagramComments e SeusPosts::ComentariosInstagram gravam as quatro), quando a
+# equipe já atendeu a pessoa no Direct (NoDirect, a mesma régua da lista, #4059), e enquanto o "Tentar de novo" espera a vez no
+# limite por hora da Meta (#4010).
 #
 # Limites, ditos no PR:
 # - conta a partir do deploy do #2519 (antes dele, o comentário sem cuidado não deixava registro);
 # - o anúncio vem no evento do Instagram; no Facebook não vem, e o Cuidar grava o anúncio do cuidado (Cuidar#registrado).
 #   Facebook SEM cuidado: nada no banco liga o post ao anúncio, e o painel mostra o total dos insights;
 # - só o primeiro nível, como a lista "Esperando você": a resposta dentro de um comentário (#2454) vai sem anúncio;
-# - reclamação e "já recebeu" resolvidos na caixa seguem contados até os 7 dias: responder na conversa não grava ação no
-#   comentário (a lista "Esperando você" também os mostra);
 # - o comentário cujo evento nunca chegou não tem linha: só o "Esperando você" do Painel (que lê a Meta) o mostra;
 # - a resposta dada direto no app do Instagram (fora da plataforma) não deixa linha: o comentário segue contado até os
 #   7 dias.
@@ -40,7 +39,13 @@ module Crm::MetaAds::ComentariosIa::Esperando
   end
 
   def contar(escopo)
-    escopo.group(:ad_id).distinct.count(:comment_id)
+    escopo.where.not(comment_id: atendidos_no_direct(escopo)).group(:ad_id).distinct.count(:comment_id)
+  end
+
+  def atendidos_no_direct(escopo)
+    acoes = escopo.where.not(conversation_id: nil).includes(:conversation).to_a
+    no_direct = Crm::MetaAds::ComentariosIa::NoDirect.new(acoes)
+    acoes.map(&:comment_id).uniq.select { |id| no_direct.atendido?(id) }
   end
 
   def esperam(account_id)

@@ -9,7 +9,6 @@ defineProps({
 });
 const emit = defineEmits(['tocar']);
 const PONTO = '·';
-const citado = fala => `“${fala}”`;
 const elemento = (linha, separada) => {
   if (!linha.botao || separada) return 'div';
   return linha.href ? 'a' : 'button';
@@ -49,7 +48,7 @@ const elemento = (linha, separada) => {
           <span
             class="line-clamp-2 break-words text-base font-medium leading-6 text-n-slate-12"
           >
-            {{ citado(linha.fala) }}
+            {{ linha.fala }}
           </span>
           <button
             v-if="acaoSeparada && linha.botao"

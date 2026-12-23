@@ -79,6 +79,15 @@ RSpec.describe Crm::MetaAds::ComentariosIa::Painel do
         .to eq('1' => true, '2' => false, '3' => false, '4' => false)
     end
 
+    it 'quem não vê a conversa não é levado ao Direct, mesmo com ele aberto' do
+      aberta = conversa(private_reply: nil)
+      acao('1', 'to_you', conversation: aberta)
+      mensagem(aberta, message_type: :incoming, created_at: 2.hours.ago)
+      sem_acesso = described_class.new(account: account, alvo: alvo, fonte: fonte, conversation_access: ->(_conversation) { false }, viewer: admin)
+
+      expect(sem_acesso.payload[:to_see].find { |item| item[:id] == '1' }).to include(conversation_path: nil, direct_open: false)
+    end
+
     it 'quem a equipe respondeu por lá sai da lista; a nota, a mensagem que falhou e a de antes não contam' do
       { '1' => { sender: admin }, '2' => { sender: admin, private: true }, '3' => { sender: admin, status: :failed },
         '4' => { sender: admin, created_at: 2.days.ago } }.each do |id, atributos|

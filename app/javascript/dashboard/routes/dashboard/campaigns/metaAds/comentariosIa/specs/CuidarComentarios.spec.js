@@ -1068,6 +1068,38 @@ describe('CuidarComentarios (#2212)', () => {
       }
     );
 
+    it('sem a rede também na releitura: a tela não diz que não saiu, e o botão confere sem mandar de novo', async () => {
+      naFila([pergunta()]);
+      SeusPostsAPI.reply.mockRejectedValue(falha());
+      const wrapper = await montar();
+      await abrir(wrapper, 'Tem sim!');
+      ComentariosIaAPI.getCuidado.mockRejectedValue(falha());
+      await mandar(wrapper);
+      expect(wrapper.find('[data-ia-responder-aviso]').text()).toBe(
+        'Pode ter saído. Toque em Conferir antes de enviar de novo.'
+      );
+
+      // Fechar e abrir não apaga a dúvida.
+      await wrapper.find('[data-ia-janela-fechar]').trigger('click');
+      await abrir(wrapper);
+      expect(enviar(wrapper).text()).toBe('Conferir');
+
+      naFila([]);
+      await mandar(wrapper);
+      expect(SeusPostsAPI.reply).toHaveBeenCalledTimes(1);
+      expect(janela(wrapper).exists()).toBe(false);
+      expect(recado(wrapper)).toBe('Enviado. @mari já pode ver no post.');
+    });
+
+    it('comentário só com figurinha: a tela diz, sem aspas vazias', async () => {
+      naFila([pergunta({ text: '' })]);
+      const wrapper = await montar();
+      expect(topo(wrapper)).toContain('Foto ou figurinha, sem texto');
+      await abrir(wrapper);
+      expect(janela(wrapper).text()).toContain('Foto ou figurinha, sem texto');
+      expect(wrapper.text()).not.toContain('“”');
+    });
+
     it('a pessoa apagou o comentário: a linha do alto diz, e a fila anda', async () => {
       naFila([pergunta()]);
       SeusPostsAPI.reply.mockRejectedValue(falha(404, 'comment_not_found'));
@@ -1153,6 +1185,66 @@ describe('CuidarComentarios (#2212)', () => {
       }
     });
 
+    it('foi ao login e voltou sem entrar: uma entrada de depois não manda a resposta antiga', async () => {
+      vi.stubGlobal('location', { assign: vi.fn(), href: 'https://painel' });
+      try {
+        naFila([pergunta()]);
+        instagramClient.generateAuthorization.mockResolvedValue({
+          data: { url: 'https://instagram.example/login' },
+        });
+        SeusPostsAPI.reply.mockRejectedValue(falha(422, 'needs_login'));
+        const wrapper = await montar({ instagramInboxId: 7 });
+        await abrir(wrapper, 'Tem sim!');
+        await mandar(wrapper);
+        await mandar(wrapper);
+        wrapper.unmount();
+        montadas.pop();
+        SeusPostsAPI.reply.mockClear();
+
+        // O "voltar" do navegador, e só depois a entrada pelo alto da tela.
+        (await montar({ instagramInboxId: 7 })).unmount();
+        montadas.pop();
+        rota.query = { conexao: 'ok' };
+        const volta = await montar({ instagramInboxId: 7 });
+        expect(SeusPostsAPI.reply).not.toHaveBeenCalled();
+        await abrir(volta);
+        expect(volta.find('[data-ia-responder-campo]').element.value).toBe(
+          'Tem sim!'
+        );
+      } finally {
+        vi.unstubAllGlobals();
+      }
+    });
+
+    it('o login não abriu: a janela diz, e a tela não vai ao Instagram sozinha depois', async () => {
+      const assign = vi.fn();
+      vi.stubGlobal('location', { assign, href: 'https://painel' });
+      vi.useFakeTimers();
+      try {
+        naFila([pergunta()]);
+        instagramClient.generateAuthorization.mockRejectedValue(falha(503));
+        SeusPostsAPI.reply.mockRejectedValue(falha(422, 'needs_login'));
+        const wrapper = await montar({ instagramInboxId: 7 });
+        await abrir(wrapper, 'Tem sim!');
+        await mandar(wrapper);
+        await enviar(wrapper).trigger('click');
+        await vi.advanceTimersByTimeAsync(3000);
+        expect(wrapper.find('[data-ia-responder-aviso]').text()).toBe(
+          'Ainda não entrou. Toque em Entrar e enviar de novo.'
+        );
+        instagramClient.generateAuthorization.mockClear();
+        instagramClient.generateAuthorization.mockResolvedValue({
+          data: { url: 'https://instagram.example/login' },
+        });
+        await vi.advanceTimersByTimeAsync(61000);
+        expect(instagramClient.generateAuthorization).not.toHaveBeenCalled();
+        expect(assign).not.toHaveBeenCalled();
+      } finally {
+        vi.useRealTimers();
+        vi.unstubAllGlobals();
+      }
+    });
+
     it('fechou a janela depois de tentar entrar: a volta do login não manda sozinha', async () => {
       naFila([pergunta({ network: 'facebook' })], { network: 'facebook' });
       SeusPostsAPI.reply.mockRejectedValue(falha(422, 'needs_login'));
@@ -1185,6 +1277,20 @@ describe('CuidarComentarios (#2212)', () => {
       expect(FBChannel.reauthorizeFacebookPage).toHaveBeenCalled();
       expect(SeusPostsAPI.reply).toHaveBeenCalledTimes(2);
       expect(janela(wrapper).exists()).toBe(false);
+    });
+
+    it('no Facebook, entrou e o comentário já não espera: a janela fecha e o alto diz', async () => {
+      naFila([pergunta({ network: 'facebook' })], { network: 'facebook' });
+      SeusPostsAPI.reply.mockRejectedValue(falha(422, 'needs_login'));
+      const wrapper = await montar({ facebookInboxId: 9 });
+      await abrir(wrapper, 'Tem sim!');
+      await mandar(wrapper);
+      naFila([], { network: 'facebook' });
+      await mandar(wrapper);
+
+      expect(SeusPostsAPI.reply).toHaveBeenCalledTimes(1);
+      expect(janela(wrapper).exists()).toBe(false);
+      expect(recado(wrapper)).toContain('não precisa mais de resposta.');
     });
 
     it('quem não pode entrar copia o link, e a resposta fica guardada', async () => {

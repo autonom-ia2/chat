@@ -6,6 +6,7 @@ import BotaoDaJanela from './BotaoDaJanela.vue';
 import JanelaDaTela from './JanelaDaTela.vue';
 import { useCopiarLink } from './useCopiarLink';
 import { NOMES } from './quemResponde';
+import { falaDe } from './redes';
 
 // Responder ao comentário sem sair de Cuidar dos comentários (#4059): a mesma janela no post e no anúncio. O que a pessoa escreveu
 // fica aqui até sair: a falha troca o botão, nunca o texto.
@@ -14,7 +15,7 @@ const props = defineProps({
   item: { type: Object, required: true },
   // Quem comentou, como a tela o chama.
   nome: { type: String, required: true },
-  // '', 'enviando', 'nao_saiu', 'nao_entrou', 'sem_pagina' (o login não valeu), 'caiu' (entra de novo, e a resposta vai junto), 'caiu_fora' (entra em outra tela), 'sem_acesso' (caiu, e quem
+  // '', 'enviando', 'nao_saiu', 'nao_sei' (pode ter saído: o botão confere antes), 'conferindo', 'nao_entrou', 'sem_pagina' (o login não valeu), 'caiu' (entra de novo, e a resposta vai junto), 'caiu_fora' (entra em outra tela), 'sem_acesso' (caiu, e quem
   // entra é outra pessoa) ou 'sem_permissao' (não participa da caixa).
   estado: { type: String, default: '' },
   // Dá para mandar o material no privado a esta pessoa.
@@ -23,7 +24,7 @@ const props = defineProps({
   pedeODirect: { type: Boolean, default: false },
   noAnuncio: { type: Boolean, default: false },
 });
-const emit = defineEmits(['fechar', 'enviar', 'entrar', 'mandar']);
+const emit = defineEmits(['fechar', 'enviar', 'conferir', 'entrar', 'mandar']);
 const texto = defineModel({ type: String, default: '' });
 
 // O que o servidor aceita numa resposta (o Instagram corta antes do Facebook).
@@ -40,9 +41,11 @@ const quando = computed(() => {
 const soCopia = computed(() =>
   ['sem_acesso', 'sem_permissao'].includes(props.estado)
 );
-const citado = computed(() => `“${props.item.text}”`);
+const citado = computed(() => falaDe(t, props.item));
+const indo = computed(() => ['enviando', 'conferindo'].includes(props.estado));
 const AVISOS = {
   nao_saiu: 'i-lucide-circle-alert',
+  nao_sei: 'i-lucide-circle-help',
   caiu: 'i-lucide-unplug',
   caiu_fora: 'i-lucide-unplug',
   nao_entrou: 'i-lucide-circle-alert',
@@ -69,8 +72,13 @@ const botao = computed(() => {
     };
   if (props.estado === 'nao_saiu')
     return { texto: t(`${KEY}.DE_NOVO`), icone: 'i-lucide-refresh-cw' };
+  if (['nao_sei', 'conferindo'].includes(props.estado))
+    return {
+      texto: t(`${KEY}.${indo.value ? 'CONFERINDO' : 'CONFERIR'}`),
+      icone: 'i-lucide-search-check',
+    };
   return {
-    texto: t(`${KEY}.${props.estado === 'enviando' ? 'ENVIANDO' : 'ENVIAR'}`),
+    texto: t(`${KEY}.${indo.value ? 'ENVIANDO' : 'ENVIAR'}`),
     icone: 'i-lucide-send',
   };
 });
@@ -81,9 +89,13 @@ watch(texto, () => {
   tocouVazio.value = false;
 });
 const tocar = () => {
-  if (props.estado === 'enviando') return;
+  if (indo.value) return;
   if (soCopia.value) {
     copiar();
+    return;
+  }
+  if (props.estado === 'nao_sei') {
+    emit('conferir');
     return;
   }
   if (!texto.value.trim()) {
@@ -144,7 +156,7 @@ onMounted(() => {
           v-model="texto"
           data-ia-responder-campo
           :maxlength="LIMITE"
-          :readonly="estado === 'enviando'"
+          :readonly="indo"
           :aria-label="$t(`${KEY}.CAMPO`)"
           aria-describedby="resposta-do-cuidado-dica"
           :aria-invalid="tocouVazio ? 'true' : undefined"
@@ -196,7 +208,7 @@ onMounted(() => {
       <BotaoDaJanela
         :texto="botao.texto"
         :icone="botao.icone"
-        :indo="estado === 'enviando'"
+        :indo="indo"
         data-ia-responder-enviar
         @click="tocar"
       />

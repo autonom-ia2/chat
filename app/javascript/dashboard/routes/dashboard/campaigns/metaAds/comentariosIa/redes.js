@@ -16,6 +16,12 @@ export const SITES = {
 export const nomeDoAutor = item =>
   item.network === 'facebook' ? item.author : `@${item.author}`;
 
+// O comentário entre aspas. Só com foto ou figurinha, ele vem sem texto: a tela diz isso, em vez de aspas vazias.
+export const falaDe = (t, item) =>
+  item.text?.trim()
+    ? `“${item.text}”`
+    : t('META_ADS_COMMENTS_AI.FILA.SEM_TEXTO');
+
 // "1 recebeu no privado · 0 responderam": a forma de cada número escolhida aqui (1 = singular), sem depender da escolha
 // de plural do vue-i18n, que pegava o singular para o 0. A tela ligada e a faixa de Seus posts usam a mesma linha.
 const KEY = 'META_ADS_COMMENTS_AI.ON';
