@@ -38,7 +38,7 @@ RSpec.describe WhatsappProxy::Alert do
 
     before do
       create(:user, account: client_account, role: :administrator)
-      Redis::Alfred.delete('whatsapp_proxy:alert:troca_desfeita:5511987654321')
+      Redis::Alfred.delete('whatsapp_proxy:alert:volta_falhou:5511987654321')
     end
 
     def avisos(account)
@@ -48,7 +48,7 @@ RSpec.describe WhatsappProxy::Alert do
     it 'warns the platform admins, never the client account, with inbox/account numbers and a masked IP only' do
       channel
       with_modified_env(WHATSAPP_PROXY_ALERT_ACCOUNT_ID: platform.id.to_s) do
-        described_class.notify!('troca_desfeita', 'detalhe técnico com 5511987654321',
+        described_class.notify!('volta_falhou', 'detalhe técnico com 5511987654321',
                                 level: :error, session: '5511987654321', ip: '10.20.30.40:6000')
       end
 
@@ -59,26 +59,39 @@ RSpec.describe WhatsappProxy::Alert do
       expect(avisos(client_account)).to be_empty
     end
 
+    # #4130: o que já se resolveu sozinho, ou só quem está com o celular resolve, não chama a equipe.
+    it 'keeps in the log what nobody on the platform team can act on', :aggregate_failures do
+      channel
+      log = capture_log do
+        with_modified_env(WHATSAPP_PROXY_ALERT_ACCOUNT_ID: platform.id.to_s) do
+          described_class::SO_NO_LOG.each { |code| described_class.notify!(code, 'x', session: '5511987654321', subject: SecureRandom.hex(4)) }
+        end
+      end
+
+      expect(avisos(platform)).to be_empty
+      expect(described_class::SO_NO_LOG).to all(satisfy { |code| log.include?("[alerta] #{code}") })
+    end
+
     it 'only logs without the variable' do
       channel
       log = capture_log do
-        with_modified_env(WHATSAPP_PROXY_ALERT_ACCOUNT_ID: nil) { described_class.notify!('troca_desfeita', 'x', session: '5511987654321') }
+        with_modified_env(WHATSAPP_PROXY_ALERT_ACCOUNT_ID: nil) { described_class.notify!('volta_falhou', 'x', session: '5511987654321') }
       end
 
       expect(Autonomia::Guide::Aviso.count).to eq(0)
-      expect(log).to include('troca_desfeita')
+      expect(log).to include('volta_falhou')
     end
 
     it 'sends the same alert at most once per hour (the log keeps every one)' do
       channel
       log = capture_log do
         with_modified_env(WHATSAPP_PROXY_ALERT_ACCOUNT_ID: platform.id.to_s) do
-          3.times { described_class.notify!('troca_desfeita', 'x', level: :error, session: '5511987654321') }
+          3.times { described_class.notify!('volta_falhou', 'x', level: :error, session: '5511987654321') }
         end
       end
 
       expect(avisos(platform).count).to eq(1)
-      expect(log.scan('troca_desfeita').size).to eq(3)
+      expect(log.scan('volta_falhou').size).to eq(3)
     end
   end
 end

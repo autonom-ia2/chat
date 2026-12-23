@@ -9,6 +9,8 @@
 # nem chega ao Jev. Leitura que passa de 2 s é pulada neste pulso, com log: o pulso roda para muitas
 # contas e não pode ficar preso numa. Um pulso por conta por vez (trava no Redis).
 #
+# A vigia padrão da conexão caída não é medida: o canal que caiu avisa na hora, com o nome da caixa (`ConexaoCaida`).
+#
 # Vigia de quem deixou de ser administrador pausa aqui, e os outros administradores ficam sabendo.
 class Autonomia::Guide::Pulso
   LIMITE_DE_LEITURA = 2.0
@@ -89,9 +91,8 @@ class Autonomia::Guide::Pulso
   end
 
   def medir
-    VIGIA.da_conta(@account).medindo.includes(:criado_por).order(:id).limit(VIGIA::TETO_POR_CONTA).filter_map do |vigia|
-      medir_uma(vigia)
-    end
+    vigias = VIGIA.da_conta(@account).medindo.includes(:criado_por).order(:id).limit(VIGIA::TETO_POR_CONTA)
+    vigias.reject(&:da_conexao?).filter_map { |vigia| medir_uma(vigia) }
   end
 
   # O sinal da vigia quando ela cruzou o gatilho e ainda não avisou nesta janela; senão nil.

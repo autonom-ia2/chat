@@ -38,12 +38,27 @@ class Autonomia::Guide::Entrega
     end
   end
 
-  # O WhatsApp API (sessão auxiliar do WhatsApp Híbrido, chat#1067) caiu: urgente, para todos os administradores.
+  # A caixa do Facebook, do Instagram ou do TikTok perdeu a conexão (#4130): urgente, uma vez por queda. `para_quem` é o da
+  # vigia "Conexão caída"; sem nenhum administrador nela, vão todos. A falha com uma pessoa não tira o aviso das outras.
+  def canal_caiu!(inbox, canal, para_quem)
+    texto = @texto.canal_caiu(inbox, canal)
+    (administradores.where(id: para_quem).presence || administradores).each do |user|
+      entregar(user, chave: "canal_caiu:#{user.id}:#{inbox.id}:#{@agora.to_i}", gravidade: AVISO::URGENTE,
+                     sinal: { 'inbox_id' => inbox.id }, texto: texto)
+    rescue StandardError => e
+      Rails.logger.error("[autonomia][guide][entrega] canal_caiu inbox=#{inbox.id} user=#{user.id}: #{e.class}")
+    end
+  end
+
+  # O WhatsApp API (sessão auxiliar do WhatsApp Híbrido, chat#1067) caiu, para todos os administradores.
   # `chave` leva o instante da queda: uma queda é um aviso só, mesmo com vários eventos do motor.
-  def whatsapp_api_caiu!(inbox, caiu_em)
+  # `parou` (#4130): `respostas`, `ligacoes`, `respostas_e_ligacoes` ou `sem_oficial`. Só as respostas depois de 24 horas não
+  # chamam ninguém: a caixa segue atendendo pelo oficial.
+  def whatsapp_api_caiu!(inbox, caiu_em, parou)
+    gravidade = parou == 'respostas' ? 'agir' : AVISO::URGENTE
     administradores.find_each do |user|
-      entregar(user, chave: "whatsapp_api:#{user.id}:#{inbox.id}:#{caiu_em.to_i}", gravidade: AVISO::URGENTE,
-                     sinal: { 'inbox_id' => inbox.id }, texto: @texto.whatsapp_api_caiu(inbox))
+      entregar(user, chave: "whatsapp_api:#{user.id}:#{inbox.id}:#{caiu_em.to_i}", gravidade: gravidade,
+                     sinal: { 'inbox_id' => inbox.id }, texto: @texto.whatsapp_api_caiu(inbox, parou))
     end
   end
 

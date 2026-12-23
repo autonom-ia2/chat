@@ -15,6 +15,14 @@ module Reauthorizable
 
   AUTHORIZATION_ERROR_THRESHOLD = 2
 
+  CHANNEL_DISCONNECT_EMAILS = {
+    'Channel::FacebookPage' => 'facebook_disconnect',
+    'Channel::Instagram' => 'instagram_disconnect',
+    'Channel::Tiktok' => 'tiktok_disconnect',
+    'Channel::Whatsapp' => 'whatsapp_disconnect',
+    'Channel::Email' => 'email_disconnect'
+  }.freeze
+
   # model attribute
   def reauthorization_required?
     ::Redis::Alfred.get(reauthorization_required_key).present?
@@ -47,6 +55,7 @@ module Reauthorizable
     dispatch_inbox_reauthorization_event(true) if state_changed
     # #935 — o Guia mede já, em vez de esperar o próximo pulso (só antecipa).
     ::Autonomia::Guide::Pulso.agora(try(:account)) if state_changed
+    avisar_canal_desconectado if state_changed
   end
 
   def process_integration_hook_reauthorization_emails
@@ -57,8 +66,13 @@ module Reauthorizable
     end
   end
 
-  def send_channel_reauthorization_email(disconnect_type)
-    AdministratorNotifications::ChannelNotificationsMailer.with(account: account).public_send(disconnect_type, inbox).deliver_later
+  # #4130 — uma vez por queda: o aviso do Guia com o nome da caixa e, para quem não o recebeu, o e-mail antigo.
+  def avisar_canal_desconectado
+    email = CHANNEL_DISCONNECT_EMAILS[self.class.name]
+    return if email.nil?
+
+    Inboxes::EmailDaQuedaJob.set(wait: Inboxes::EmailDaQuedaJob::ESPERA).perform_later(self, email, Time.current.to_i)
+    ::Autonomia::Guide::ConexaoCaida.avisar!(self)
   end
 
   def handle_automation_rule_reauthorization
@@ -89,11 +103,6 @@ module Reauthorizable
   def reauthorization_handlers
     {
       'Integrations::Hook' => ->(obj) { obj.process_integration_hook_reauthorization_emails },
-      'Channel::FacebookPage' => ->(obj) { obj.send_channel_reauthorization_email(:facebook_disconnect) },
-      'Channel::Instagram' => ->(obj) { obj.send_channel_reauthorization_email(:instagram_disconnect) },
-      'Channel::Tiktok' => ->(obj) { obj.send_channel_reauthorization_email(:tiktok_disconnect) },
-      'Channel::Whatsapp' => ->(obj) { obj.send_channel_reauthorization_email(:whatsapp_disconnect) },
-      'Channel::Email' => ->(obj) { obj.send_channel_reauthorization_email(:email_disconnect) },
       'AutomationRule' => ->(obj) { obj.handle_automation_rule_reauthorization }
     }
   end

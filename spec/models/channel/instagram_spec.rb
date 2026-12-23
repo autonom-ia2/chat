@@ -77,15 +77,10 @@ RSpec.describe Channel::Instagram do
     it_behaves_like 'reauthorizable'
 
     context 'when prompt_reauthorization!' do
-      it 'calls channel notifier mail for instagram' do
-        admin_mailer = double
-        mailer_double = double
-
-        expect(AdministratorNotifications::ChannelNotificationsMailer).to receive(:with).and_return(admin_mailer)
-        expect(admin_mailer).to receive(:instagram_disconnect).with(channel.inbox).and_return(mailer_double)
-        expect(mailer_double).to receive(:deliver_later)
-
-        channel.prompt_reauthorization!
+      # #4130: uma vez por queda, mesmo com a marca repetida.
+      it 'schedules the disconnect e-mail for instagram once' do
+        expect { 2.times { channel.prompt_reauthorization! } }
+          .to have_enqueued_job(Inboxes::EmailDaQuedaJob).with(channel, 'instagram_disconnect', kind_of(Integer)).once
       end
     end
   end

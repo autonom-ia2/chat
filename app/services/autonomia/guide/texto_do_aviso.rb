@@ -29,8 +29,12 @@ class Autonomia::Guide::TextoDoAviso
     I18n.with_locale(@locale) { t('pausada', nome: vigia.nome) }
   end
 
-  def whatsapp_api_caiu(inbox)
-    I18n.with_locale(@locale) { t('whatsapp_api_caiu', caixa: inbox.name) }
+  def canal_caiu(inbox, canal)
+    I18n.with_locale(@locale) { t('canal_caiu', caixa: inbox.name, canal: canal) }
+  end
+
+  def whatsapp_api_caiu(inbox, parou)
+    I18n.with_locale(@locale) { t("whatsapp_api_caiu.#{parou}", caixa: inbox.name) }
   end
 
   def whatsapp_oficial_sem_acesso(inbox)

@@ -41,7 +41,6 @@ RSpec.describe WhatsappHybrid::DownAlertJob do
     travel_to(queda + WhatsappHybrid::DownAlert::CARENCIA) { conferir_todas }
 
     expect(avisos.count).to eq(1)
-    expect(avisos.first.gravidade).to eq('urgente')
     expect(avisos.first.texto).to include(inbox.name)
     expect(connection.reload.down_alerted_at).to eq(queda)
   end
@@ -117,6 +116,62 @@ RSpec.describe WhatsappHybrid::DownAlertJob do
 
     expect(avisos.count).to eq(0)
     expect(connection.reload.down_alerted_at).to be_nil
+  end
+
+  # #4130: a caixa híbrida atende pelo oficial. O aviso diz só o que parou, e só chama quando alguém deixa de ser atendido.
+  describe 'o que parou' do
+    def caiu!
+      estado('FAILED')
+      conferir_todas
+    end
+
+    def atende_ligacoes!
+      channel.update_columns(provider_config: channel.provider_config.merge('c2y_calls' => true)) # rubocop:disable Rails/SkipsModelValidations
+      connection.reload
+    end
+
+    it 'só as respostas depois de 24 horas: avisa sem sino nem e-mail', :aggregate_failures do
+      caiu!
+
+      expect(avisos.sole).to have_attributes(gravidade: 'agir', texto: a_string_including('after 24 hours', 'Everything else works'))
+      expect(Notification.where(notification_type: :guide_alert)).to be_empty
+    end
+
+    it 'só as ligações, com o envio desligado: urgente, e fala das ligações', :aggregate_failures do
+      connection.update!(routing_enabled: false)
+      atende_ligacoes!
+
+      caiu!
+
+      expect(avisos.sole).to have_attributes(gravidade: 'urgente', texto: a_string_including('stopped ringing', 'Messages work'))
+      expect(avisos.sole.texto).not_to include('24 hours')
+    end
+
+    it 'respostas e ligações: urgente, e fala das duas', :aggregate_failures do
+      atende_ligacoes!
+
+      caiu!
+
+      expect(avisos.sole).to have_attributes(gravidade: 'urgente', texto: a_string_including('stopped ringing', '24 hours'))
+    end
+
+    it 'com o oficial também sem acesso: urgente, e não diz que o resto funciona', :aggregate_failures do
+      channel.prompt_reauthorization!
+
+      caiu!
+
+      expect(avisos.sole).to have_attributes(gravidade: 'urgente', texto: a_string_including('may be down'))
+      expect(avisos.sole.texto).not_to include('works')
+    end
+
+    it 'a caixa que não usa o celular para nada não avisa', :aggregate_failures do
+      connection.update!(routing_enabled: false)
+      caiu!
+      connection.update!(routing_enabled: true, status: 'connected')
+      with_modified_env(WHATSAPP_HYBRID_ROUTING_ENABLED: 'false') { caiu! }
+
+      expect(avisos).to be_empty
+    end
   end
 
   it 'caixa pausada durante a carência não avisa' do
