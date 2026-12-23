@@ -36,7 +36,7 @@ const emit = defineEmits([
 
 <template>
   <header
-    class="sticky top-0 z-20 px-6 max-sm:has-[[data-janela-de-filtro]]:z-50"
+    class="sticky top-0 z-20 px-6 max-md:has-[[data-janela-de-filtro]]:z-50"
   >
     <!-- Com o filtro aberto, ele fica na frente do botão do menu do celular. -->
     <div

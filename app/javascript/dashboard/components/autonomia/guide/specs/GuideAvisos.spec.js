@@ -370,6 +370,35 @@ describe('avisos do Guia', () => {
       wrapper.unmount();
     });
 
+    it('a pergunta que não chegou ao servidor continua na tela, com "Tentar de novo"', async () => {
+      const { API, emitter, BUS_EVENTS, useAvisosDoGuia } =
+        await carregarModulos();
+      API.avisos.mockResolvedValue({ data: { avisos: [], novos: 0 } });
+      await useAvisosDoGuia().carregar();
+      const wrapper = await abrirPainel(API, { id: 3, turnos: [PERGUNTA] });
+      const { useAutonomiaGuideStore } = await import(
+        'dashboard/store/modules/autonomiaGuide'
+      );
+      const store = useAutonomiaGuideStore();
+      store.addUserMessage('A que não saiu');
+      store.addAssistantMessage({
+        content: 'falhou',
+        repetir: 'A que não saiu',
+      });
+      API.conversaAtual.mockResolvedValue({
+        data: { id: 3, turnos: [PERGUNTA, turnoDeAviso(9, 'Conexão caída.')] },
+      });
+
+      await chegarAviso(emitter, BUS_EVENTS, 9);
+
+      expect(wrapper.text()).toContain('A que não saiu');
+      expect(store.messages.some(m => m.repetir === 'A que não saiu')).toBe(
+        true
+      );
+      expect(wrapper.findAll('[data-aviso]')).toHaveLength(1);
+      wrapper.unmount();
+    });
+
     it('aviso que ficou acima, fora da vista, só vira visto quando a pessoa chega nele', async () => {
       const { API, useAvisosDoGuia } = await carregarModulos();
       comDoisNovos(API);

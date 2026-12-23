@@ -100,31 +100,32 @@ export function useAvisosNaConversa({
     });
   };
 
+  // O aviso é da conversa que está na tela: entra no fim dela, e o que a pessoa
+  // escreveu e ainda não chegou ao servidor continua lá.
+  const juntarNaConversaAberta = async () => {
+    const lendo = store.conversaAtual();
+    if (ocupada() || !lendo) return false;
+    try {
+      const { data } = await AutonomiaGuideAPI.conversaAtual();
+      const continuaLendo = store.conversaAtual() === lendo && !ocupada();
+      if (data?.id !== lendo || !continuaLendo) return false;
+      store.acrescentarAvisos(data);
+    } catch {
+      // o número continua na entrada do Guia
+    }
+    return novosNaConversa.value.length > 0;
+  };
+
   const trazerAviso = async () => {
+    if (messages.length && (await juntarNaConversaAberta())) {
+      mostrarPrimeiroAviso();
+      return;
+    }
     if (ocupada()) return;
     await abrirConversa(conversaDoAviso, () => {
       falhouAoAbrir.value = true;
     });
     mostrarPrimeiroAviso();
-  };
-
-  // Chegou com a pessoa lendo: entra no fim da conversa que está na tela. Se ele
-  // é de outra, nada muda aqui, e o número segue na entrada do Guia.
-  const trazerParaAConversaAberta = async () => {
-    if (ocupada() || store.arquivos.length) return;
-    const lendo = store.conversaAtual();
-    try {
-      const resposta = await AutonomiaGuideAPI.conversaAtual();
-      const mesma = resposta.data?.id === lendo;
-      const continuaLendo = store.conversaAtual() === lendo && !ocupada();
-      if (mesma && continuaLendo)
-        abrirConversa(
-          async () => resposta,
-          () => {}
-        );
-    } catch {
-      // o número continua na entrada do Guia
-    }
   };
 
   // #861 — abrir o painel reabre a conversa guardada. Aqui embaixo, e não junto
@@ -142,7 +143,8 @@ export function useAvisosNaConversa({
   watch(naoVistos, (novos, antes) => {
     if (embutido || !showPanel.value || novos.length <= antes.length) return;
     if (novosNaConversa.value.length === novos.length) return;
-    if (messages.length) trazerParaAConversaAberta();
+    // Com a pessoa lendo outra conversa nada muda, e o número segue no Guia.
+    if (messages.length) juntarNaConversaAberta();
     else trazerAviso();
   });
 

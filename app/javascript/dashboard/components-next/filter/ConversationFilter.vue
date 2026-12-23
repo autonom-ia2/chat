@@ -10,7 +10,7 @@ import { useSnakeCase } from 'dashboard/composables/useTransformKeys';
 
 import Button from 'next/button/Button.vue';
 import Input from 'dashboard/components-next/input/Input.vue';
-import { usarListasForaDaJanela } from './janelaDoFiltro';
+import { useJanelaDoFiltro } from './janelaDoFiltro';
 import ConditionRow from './ConditionRow.vue';
 
 const props = defineProps({
@@ -55,13 +55,14 @@ const removeFilter = index => {
   }
 };
 
-usarListasForaDaJanela();
+const { classeDaJanela, classeDaLista, classeDoPe, classeDosBotoes } =
+  useJanelaDoFiltro();
 const conditionsRef = useTemplateRef('conditionsRef');
 
 const addFilter = async () => {
   filters.value.push({ ...DEFAULT_FILTER });
   await nextTick();
-  // No celular a lista rola: a linha nova aparece.
+  // Quando a lista rola, a linha nova aparece.
   conditionsRef.value?.at(-1)?.$el.scrollIntoView?.({ block: 'nearest' });
 };
 
@@ -117,7 +118,8 @@ const outsideClickHandler = [
   <div
     v-on-click-outside="outsideClickHandler"
     data-janela-de-filtro
-    class="z-40 w-[min(34rem,calc(100vw-2rem))] lg:w-[750px] overflow-visible border border-n-weak bg-n-alpha-3 backdrop-blur-[100px] shadow-lg rounded-xl p-6 grid gap-6 max-sm:fixed max-sm:inset-x-4 max-sm:top-4 max-sm:w-auto max-sm:max-h-[calc(100dvh-2rem-var(--guia-embaixo,0px))] max-sm:p-4 max-sm:gap-4 max-sm:flex max-sm:flex-col"
+    class="z-40 overflow-visible border border-n-weak bg-n-alpha-3 backdrop-blur-[100px] shadow-lg rounded-xl"
+    :class="classeDaJanela"
   >
     <h3 class="text-base font-medium leading-6 text-n-slate-12">
       {{ filterModalHeaderTitle }}
@@ -131,9 +133,7 @@ const outsideClickHandler = [
         />
       </div>
     </div>
-    <ul
-      class="grid gap-4 list-none min-w-0 max-sm:min-h-0 max-sm:-m-1 max-sm:p-1 max-sm:overflow-y-auto"
-    >
+    <ul class="grid gap-4 list-none min-w-0" :class="classeDaLista">
       <template v-for="(filter, index) in filters" :key="filter.id">
         <ConditionRow
           v-if="index === 0"
@@ -160,11 +160,11 @@ const outsideClickHandler = [
         />
       </template>
     </ul>
-    <div class="flex gap-2 justify-between max-sm:flex-col max-sm:items-start">
+    <div class="flex gap-2" :class="classeDoPe">
       <Button sm ghost blue @click="addFilter">
         {{ $t('FILTER.ADD_NEW_FILTER') }}
       </Button>
-      <div class="flex gap-2 max-sm:w-full max-sm:[&>button]:flex-1">
+      <div class="flex gap-2" :class="classeDosBotoes">
         <Button sm faded slate @click="resetFilter">
           {{ t('FILTER.CLEAR_BUTTON_LABEL') }}
         </Button>
