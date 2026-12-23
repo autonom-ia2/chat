@@ -25,4 +25,11 @@ class Autonomia::Guide::SessaoDeVoz < ApplicationRecord
   scope :de, ->(account, user) { where(account: account, user: user) }
   scope :abertas, -> { where(status: ABERTA) }
   scope :por_encerrar, -> { where.not(status: ENCERRADA) }
+
+  # A pessoa deixou esta voz; falta encerrar na OpenAI (`EncerrarVozJob`). Só mexe nas abertas. -> quantas saíram.
+  def self.tirar_do_ar(sessoes, motivo:)
+    sessoes.abertas.update_all(status: ENCERRANDO, motivo: motivo, updated_at: Time.current) # rubocop:disable Rails/SkipsModelValidations
+  end
+
+  def encerrada? = status == ENCERRADA
 end
