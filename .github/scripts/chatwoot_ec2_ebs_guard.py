@@ -1,367 +1,121 @@
 #!/usr/bin/env python3
+"""Termina as máquinas de rollback antigas que um deploy deixou para trás (#4064).
+
+Quando o "Desligar a blue" de um deploy é cancelado, a máquina mais antiga que ele ia terminar fica parada para sempre,
+pagando disco. Aqui só sai máquina do stack, parada há mais de N horas, que não é a atual nem a de rollback. Na dúvida
+(parâmetro vazio, congelamento, erro de leitura, data ilegível), nada é terminado. O disco sai junto com a máquina
+(DeleteOnTermination do deploy).
+
+O log do repositório é público (#2032): nunca sai ID, ARN nem o texto cru de um erro da AWS.
+"""
 import argparse
 import json
-import os
-import re
 import subprocess
 import sys
 from datetime import datetime, timezone
 
 
-def aws_json(args):
-    completed = subprocess.run(
-        ["aws", *args, "--output", "json"],
-        check=True,
-        text=True,
-        stdout=subprocess.PIPE,
-        stderr=subprocess.PIPE,
-    )
-    if not completed.stdout.strip():
+class GuardError(Exception):
+    """Mensagem segura para o log público."""
+
+
+def aws(*args):
+    done = subprocess.run(["aws", *args, "--output", "json"], check=False, text=True, capture_output=True)
+    if done.returncode == 0:
+        return json.loads(done.stdout) if done.stdout.strip() else {}
+    code = done.stderr.partition("An error occurred (")[2].partition(")")[0] or "desconhecido"
+    if code == "ParameterNotFound":
         return None
-    return json.loads(completed.stdout)
+    raise GuardError(f"{args[0]} {args[1]}: {code}")
 
 
-def aws_text(args, allow_failure=False):
-    completed = subprocess.run(
-        ["aws", *args, "--output", "text"],
-        check=not allow_failure,
-        text=True,
-        stdout=subprocess.PIPE,
-        stderr=subprocess.PIPE,
-    )
-    if completed.returncode != 0:
-        return ""
-    value = completed.stdout.strip()
-    return "" if value == "None" else value
+def parameter(name):
+    found = aws("ssm", "get-parameter", "--name", name)
+    return found["Parameter"]["Value"].strip() if found else ""
 
 
-def aws_run(args, allow_failure=False):
-    return subprocess.run(
-        ["aws", *args],
-        check=not allow_failure,
-        text=True,
-    )
+def protected_instances(args):
+    pair = [parameter(args.current_instance_parameter), parameter(args.previous_instance_parameter)]
+    if not all(value.startswith("i-") for value in pair):
+        raise GuardError("a máquina atual ou a de rollback não está nos parâmetros")
+    return set(pair)
 
 
-def get_parameter(name):
-    if not name:
-        return ""
-    return aws_text(
-        ["ssm", "get-parameter", "--name", name, "--query", "Parameter.Value"],
-        allow_failure=True,
-    )
-
-
-# #1979: com a produção congelada por um rollback, a instância que o Desligar a blue deixou de terminar pode ser a
-# volta manual. Mesma regra de duas chaves do scripts/deploy/blue-green-recovery.sh: congelada = há pedido e ele não é
-# o liberado. Chave que não existe conta como vazia; qualquer outro erro sobe, para a limpeza não seguir sem saber.
-def read_ssm_strict(name):
-    completed = subprocess.run(
-        ["aws", "ssm", "get-parameter", "--name", name, "--query", "Parameter.Value", "--output", "text"],
-        check=False,
-        text=True,
-        stdout=subprocess.PIPE,
-        stderr=subprocess.PIPE,
-    )
-    if completed.returncode != 0:
-        if "ParameterNotFound" in completed.stderr:
-            return ""
-        raise RuntimeError(f"ssm_read_failed:{name}")
-    return completed.stdout.strip()
-
-
-def deploy_freeze_state(args):
-    released = read_ssm_strict(args.deploy_freeze_released_parameter)
-    request = read_ssm_strict(args.deploy_freeze_parameter)
+# Mesma regra do scripts/deploy/blue-green-recovery.sh (#1979): congelada = há pedido e ele não é o liberado.
+def frozen(args):
+    released = parameter(args.deploy_freeze_released_parameter)
+    request = parameter(args.deploy_freeze_parameter)
     if request in ("", "off"):
-        return "off"
+        return False
     if request == "on" or request.startswith("on:"):
-        return "off" if request == released else "on"
-    raise RuntimeError(f"deploy_freeze_invalid:{request}")
+        return request != released
+    raise GuardError("pedido de congelamento inválido")
 
 
-def tag_value(tags, key):
-    for tag in tags or []:
-        if tag.get("Key") == key:
-            return tag.get("Value", "")
-    return ""
+def stopped_instances(prefix, instance_id=None):
+    only = ["--instance-ids", instance_id] if instance_id else []
+    found = aws("ec2", "describe-instances", *only, "--filters", f"Name=tag:Name,Values={prefix}*",
+                "Name=instance-state-name,Values=stopped")
+    return [item for group in found.get("Reservations", []) for item in group["Instances"]]
 
 
-def parse_stopped_at(instance):
-    reason = instance.get("StateTransitionReason") or ""
-    match = re.search(r"\(([^)]+) GMT\)", reason)
-    if match:
-        try:
-            return datetime.strptime(match.group(1), "%Y-%m-%d %H:%M:%S").replace(
-                tzinfo=timezone.utc
-            )
-        except ValueError:
-            pass
-
-    launch_time = instance.get("LaunchTime")
-    if launch_time:
-        return datetime.fromisoformat(launch_time.replace("Z", "+00:00"))
-    return datetime.now(timezone.utc)
-
-
-def discover_instances(prefix):
-    payload = aws_json(
-        [
-            "ec2",
-            "describe-instances",
-            "--filters",
-            f"Name=tag:Name,Values={prefix}*",
-            "Name=instance-state-name,Values=stopped",
-        ]
-    )
-    instances = []
-    for reservation in payload.get("Reservations", []):
-        instances.extend(reservation.get("Instances", []))
-    return instances
-
-
-def discover_available_volumes(prefixes):
-    filters = ["Name=status,Values=available", "Name=volume-type,Values=gp3"]
-    payload = aws_json(["ec2", "describe-volumes", "--filters", *filters])
-    volumes = []
-    for volume in payload.get("Volumes", []):
-        name = tag_value(volume.get("Tags"), "Name")
-        if any(name.startswith(prefix) for prefix in prefixes):
-            volumes.append(
-                {
-                    "volume_id": volume["VolumeId"],
-                    "name": name,
-                    "size_gb": volume.get("Size"),
-                    "state": volume.get("State"),
-                    "volume_type": volume.get("VolumeType"),
-                }
-            )
-    return volumes
-
-
-def build_inventory(args):
-    current_instance_id = get_parameter(args.current_instance_parameter)
-    previous_instance_id = get_parameter(args.previous_instance_parameter)
-    protected = {item for item in [current_instance_id, previous_instance_id] if item}
-    now = datetime.now(timezone.utc)
-    candidates = []
-
-    for prefix in args.name_prefix:
-        for instance in discover_instances(prefix):
-            instance_id = instance["InstanceId"]
-            stopped_at = parse_stopped_at(instance)
-            stopped_hours = (now - stopped_at).total_seconds() / 3600
-            block_devices = []
-
-            for mapping in instance.get("BlockDeviceMappings", []):
-                ebs = mapping.get("Ebs") or {}
-                volume_id = ebs.get("VolumeId")
-                if not volume_id:
-                    continue
-                block_devices.append(
-                    {
-                        "device_name": mapping.get("DeviceName"),
-                        "volume_id": volume_id,
-                        "delete_on_termination": ebs.get("DeleteOnTermination"),
-                    }
-                )
-
-            if instance_id not in protected and stopped_hours >= args.min_stopped_hours:
-                candidates.append(
-                    {
-                        "instance_id": instance_id,
-                        "name": tag_value(instance.get("Tags"), "Name"),
-                        "state": instance.get("State", {}).get("Name"),
-                        "stopped_at": stopped_at.isoformat(),
-                        "stopped_hours": round(stopped_hours, 2),
-                        "launch_time": instance.get("LaunchTime"),
-                        "instance_type": instance.get("InstanceType"),
-                        "block_devices": block_devices,
-                    }
-                )
-
-    available_volumes = discover_available_volumes(args.name_prefix)
-
-    return {
-        "tenant": args.tenant,
-        "mode": args.mode,
-        "region": args.region,
-        "min_stopped_hours": args.min_stopped_hours,
-        "protected": {
-            "current_instance_id": current_instance_id,
-            "previous_instance_id": previous_instance_id,
-        },
-        "candidate_instances": candidates,
-        "candidate_available_volumes": available_volumes,
-    }
-
-
-def create_rollback_ami(args, current_instance_id):
-    if not current_instance_id:
-        return ""
-
-    timestamp = datetime.now(timezone.utc).strftime("%Y%m%d%H%M%S")
-    name = f"chatwoot-{args.tenant}-rollback-{timestamp}-{current_instance_id}"
-    image_id = aws_text(
-        [
-            "ec2",
-            "create-image",
-            "--instance-id",
-            current_instance_id,
-            "--name",
-            name,
-            "--description",
-            f"Rollback AMI before Chatwoot EBS guard cleanup for {args.tenant}",
-            "--no-reboot",
-            "--tag-specifications",
-            (
-                "ResourceType=image,Tags="
-                f"[{{Key=Name,Value={name}}},{{Key=Project,Value=chatwoot-autonomia}},"
-                f"{{Key=Tenant,Value={args.tenant}}},{{Key=Purpose,Value=rollback-before-ebs-cleanup}}]"
-            ),
-            "--query",
-            "ImageId",
-        ]
-    )
-    aws_run(["ec2", "wait", "image-available", "--image-ids", image_id])
-    return image_id
-
-
-def current_freeze(args):
+def stopped_hours(instance, now):
+    """Horas desde a parada, ou None quando a AWS não diz quando foi."""
+    text = instance.get("StateTransitionReason", "").partition("(")[2].partition(" GMT)")[0]
     try:
-        return deploy_freeze_state(args)
-    except RuntimeError as error:
-        print(f"::error::Não deu para ler o congelamento ({error}).", file=sys.stderr)
-        return "unknown"
+        stopped_at = datetime.strptime(text, "%Y-%m-%d %H:%M:%S").replace(tzinfo=timezone.utc)
+    except ValueError:
+        return None
+    return (now - stopped_at).total_seconds() / 3600
 
 
-def cleanup(args, inventory):
-    has_cleanup_candidates = bool(
-        inventory["candidate_instances"] or inventory["candidate_available_volumes"]
-    )
-    rollback_ami_id = ""
-    if has_cleanup_candidates:
-        rollback_ami_id = create_rollback_ami(
-            args, inventory["protected"]["current_instance_id"]
-        )
-    terminated_instances = []
-    deleted_volumes = []
-    stopped_by_freeze = None
+def candidates(args, now, instance_id=None):
+    protected = protected_instances(args)
+    found = []
+    for instance in stopped_instances(args.name_prefix, instance_id):
+        hours = stopped_hours(instance, now)
+        if instance["InstanceId"] not in protected and hours is not None and hours >= args.min_stopped_hours:
+            found.append((instance, hours))
+    return found
 
-    for candidate in inventory["candidate_instances"]:
-        instance_id = candidate["instance_id"]
-        # A limpeza pode levar quase uma hora: um rollback que congelou no meio dela para a próxima terminação.
-        freeze = current_freeze(args)
-        if freeze != "off":
-            stopped_by_freeze = freeze
-            break
-        volume_ids = [
-            item["volume_id"]
-            for item in candidate.get("block_devices", [])
-            if item.get("volume_id")
-        ]
-        aws_run(["ec2", "terminate-instances", "--instance-ids", instance_id])
-        terminated_instances.append(instance_id)
-        aws_run(["ec2", "wait", "instance-terminated", "--instance-ids", instance_id])
 
-        for volume_id in volume_ids:
-            state = aws_text(
-                [
-                    "ec2",
-                    "describe-volumes",
-                    "--volume-ids",
-                    volume_id,
-                    "--query",
-                    "Volumes[0].State",
-                ],
-                allow_failure=True,
-            )
-            if state == "available":
-                freeze = current_freeze(args)
-                if freeze != "off":
-                    stopped_by_freeze = freeze
-                    break
-                aws_run(["ec2", "delete-volume", "--volume-id", volume_id])
-                deleted_volumes.append(volume_id)
-        if stopped_by_freeze:
-            break
+def run(args, now):
+    found = candidates(args, now)
+    print(f"Máquinas esquecidas: {len(found)}")
+    for instance, hours in found:
+        print(f"- criada em {instance['LaunchTime'][:16]}, parada há {hours:.0f} h")
+    if args.mode != "cleanup":
+        return
 
-    for volume in inventory["candidate_available_volumes"]:
-        if stopped_by_freeze:
-            break
-        # Também sem instância candidata: a AMI pode levar minutos, e um rollback pode congelar nesse meio.
-        freeze = current_freeze(args)
-        if freeze != "off":
-            stopped_by_freeze = freeze
-            break
-        volume_id = volume["volume_id"]
-        aws_run(["ec2", "delete-volume", "--volume-id", volume_id])
-        deleted_volumes.append(volume_id)
-
-    return {
-        "rollback_ami_id": rollback_ami_id,
-        "terminated_instances": terminated_instances,
-        "deleted_volumes": sorted(set(deleted_volumes)),
-        "stopped_by_freeze": stopped_by_freeze,
-    }
+    for instance, _hours in found:
+        instance_id = instance["InstanceId"]
+        # Relidos a cada uma: um rollback pode ter congelado a produção ou religado esta máquina no meio da limpeza.
+        if frozen(args):
+            print("::warning::Produção congelada por um rollback: a limpeza parou aqui.")
+            return
+        if not candidates(args, now, instance_id):
+            print("Uma delas voltou a ser usada: fica.")
+            continue
+        aws("ec2", "terminate-instances", "--instance-ids", instance_id)
+        print(f"Terminada a que foi criada em {instance['LaunchTime'][:16]}.")
 
 
 def main():
     parser = argparse.ArgumentParser()
-    parser.add_argument("--tenant", required=True)
-    parser.add_argument("--region", required=True)
     parser.add_argument("--mode", choices=["inventory", "cleanup"], default="inventory")
     parser.add_argument("--min-stopped-hours", type=float, default=24)
-    parser.add_argument("--name-prefix", action="append", required=True)
+    parser.add_argument("--name-prefix", required=True)
     parser.add_argument("--current-instance-parameter", required=True)
     parser.add_argument("--previous-instance-parameter", required=True)
     parser.add_argument("--deploy-freeze-parameter", required=True)
     parser.add_argument("--deploy-freeze-released-parameter", required=True)
-    parser.add_argument("--output", required=True)
     args = parser.parse_args()
-    os.environ["AWS_REGION"] = args.region
-    os.environ["AWS_DEFAULT_REGION"] = args.region
-
-    inventory = build_inventory(args)
-    result = {"inventory": inventory, "cleanup": None}
-
-    freeze = "off"
-    if args.mode == "cleanup":
-        freeze = current_freeze(args)
-        if freeze == "off":
-            result["cleanup"] = cleanup(args, inventory)
-            freeze = result["cleanup"]["stopped_by_freeze"] or "off"
-            if freeze != "off":
-                print(
-                    f"::warning::Limpeza parou no meio: congelamento {freeze}. O que já foi terminado está no artefato.",
-                    file=sys.stderr,
-                )
-        else:
-            result["cleanup"] = {"skipped": f"deploy_freeze_{freeze}"}
-            print(
-                f"::warning::Limpeza não rodou: congelamento {freeze}. Nada foi terminado; o inventário segue no artefato.",
-                file=sys.stderr,
-            )
-
-    with open(args.output, "w", encoding="utf-8") as output:
-        json.dump(result, output, indent=2, sort_keys=True)
-        output.write("\n")
-
-    summary = {
-        "tenant": inventory["tenant"],
-        "mode": args.mode,
-        "region": inventory["region"],
-        "protected": inventory["protected"],
-        "candidate_instance_count": len(inventory["candidate_instances"]),
-        "candidate_available_volume_count": len(
-            inventory["candidate_available_volumes"]
-        ),
-        "cleanup": result["cleanup"],
-        "output": args.output,
-    }
-    json.dump(summary, sys.stdout, indent=2, sort_keys=True)
-    sys.stdout.write("\n")
-    if freeze == "unknown":
+    if args.min_stopped_hours < 24:
+        parser.error("o mínimo é 24 horas parada")
+    try:
+        run(args, datetime.now(timezone.utc))
+    except GuardError as error:
+        print(f"::error::Limpeza interrompida: {error}")
         sys.exit(1)
 
 

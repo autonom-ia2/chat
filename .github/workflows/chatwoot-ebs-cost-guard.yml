@@ -1,30 +1,26 @@
 name: Chatwoot EC2 EBS Cost Guard
 
+# #4064: termina a máquina de rollback antiga que sobra quando o "Desligar a blue" de um deploy é cancelado. O agendado só
+# limpa o Hub2You; o Autonomia roda à mão. Regras e proteções em .github/scripts/chatwoot_ec2_ebs_guard.py.
 on:
   workflow_dispatch:
     inputs:
       tenant:
-        description: Tenant to inspect or clean.
+        description: Stack to inspect or clean.
         required: true
-        default: all
+        default: hub2you
         type: choice
         options:
-          - all
-          - autonomia
           - hub2you
+          - autonomia
       mode:
-        description: Use inventory first. Cleanup creates a rollback AMI before termination.
+        description: Inventory only lists. Cleanup terminates.
         required: true
         default: inventory
         type: choice
         options:
           - inventory
           - cleanup
-      min_stopped_hours:
-        description: Minimum stopped age for cleanup candidates.
-        required: true
-        default: '24'
-        type: string
   schedule:
     - cron: '27 */12 * * *'
 
@@ -32,64 +28,37 @@ permissions:
   contents: read
   id-token: write
 
+concurrency:
+  group: chatwoot-ebs-cost-guard
+  cancel-in-progress: false
+
 jobs:
   guard:
-    name: ${{ matrix.tenant }} cost guard
+    name: Máquinas esquecidas
     runs-on: ubuntu-24.04
-    timeout-minutes: 60
-    strategy:
-      fail-fast: false
-      matrix:
-        include:
-          - tenant: autonomia
-            role_arn: arn:aws:iam::140023375763:role/chatwoot-autonomia-prod-github-actions-deploy
-            name_prefix: chatwoot-autonomia-prod-ec2-green-
-          - tenant: hub2you
-            role_arn: arn:aws:iam::354307071110:role/chatwoot-autonomia-prod-github-actions-deploy
-            name_prefix: chatwoot-hub2you-prod-ec2-green-
-    if: >-
-      github.event_name == 'schedule' ||
-      github.event.inputs.tenant == 'all' ||
-      github.event.inputs.tenant == matrix.tenant
-
+    timeout-minutes: 15
     env:
       AWS_REGION: us-east-1
-      MODE: ${{ github.event_name == 'schedule' && 'cleanup' || github.event.inputs.mode || 'inventory' }}
-      MIN_STOPPED_HOURS: ${{ github.event.inputs.min_stopped_hours || '24' }}
-      CURRENT_INSTANCE_PARAMETER: /chatwoot/prod/blue-green/current-instance-id
-      PREVIOUS_INSTANCE_PARAMETER: /chatwoot/prod/blue-green/previous-instance-id
-      DEPLOY_FREEZE_PARAMETER: /chatwoot/prod/blue-green/deploy-freeze
-      DEPLOY_FREEZE_RELEASED_PARAMETER: /chatwoot/prod/blue-green/deploy-freeze-released
-
+      TENANT: ${{ inputs.tenant || 'hub2you' }}
+      MODE: ${{ github.event_name == 'schedule' && 'cleanup' || inputs.mode || 'inventory' }}
     steps:
       - name: Checkout
         uses: actions/checkout@v4
+        with:
+          persist-credentials: false
 
       - name: Configure AWS credentials
         uses: aws-actions/configure-aws-credentials@v4
         with:
-          role-to-assume: ${{ matrix.role_arn }}
+          role-to-assume: ${{ inputs.tenant == 'autonomia' && 'arn:aws:iam::140023375763:role/chatwoot-autonomia-prod-github-actions-deploy' || 'arn:aws:iam::354307071110:role/chatwoot-autonomia-prod-github-actions-deploy' }}
           aws-region: ${{ env.AWS_REGION }}
 
-      - name: Inventory or cleanup stopped Chatwoot EC2/EBS
+      - name: Inventory or cleanup
         run: |
-          mkdir -p artifacts
           python3 .github/scripts/chatwoot_ec2_ebs_guard.py \
-            --tenant "${{ matrix.tenant }}" \
-            --region "$AWS_REGION" \
             --mode "$MODE" \
-            --min-stopped-hours "$MIN_STOPPED_HOURS" \
-            --name-prefix "${{ matrix.name_prefix }}" \
-            --current-instance-parameter "$CURRENT_INSTANCE_PARAMETER" \
-            --previous-instance-parameter "$PREVIOUS_INSTANCE_PARAMETER" \
-            --deploy-freeze-parameter "$DEPLOY_FREEZE_PARAMETER" \
-            --deploy-freeze-released-parameter "$DEPLOY_FREEZE_RELEASED_PARAMETER" \
-            --output "artifacts/${{ matrix.tenant }}-ebs-cost-guard.json"
-
-      # Também quando a leitura do congelamento falha: o inventário já foi escrito.
-      - name: Upload inventory artifact
-        if: always()
-        uses: actions/upload-artifact@v4
-        with:
-          name: ${{ matrix.tenant }}-ebs-cost-guard
-          path: artifacts/${{ matrix.tenant }}-ebs-cost-guard.json
+            --name-prefix "chatwoot-$TENANT-prod-ec2-green-" \
+            --current-instance-parameter /chatwoot/prod/blue-green/current-instance-id \
+            --previous-instance-parameter /chatwoot/prod/blue-green/previous-instance-id \
+            --deploy-freeze-parameter /chatwoot/prod/blue-green/deploy-freeze \
+            --deploy-freeze-released-parameter /chatwoot/prod/blue-green/deploy-freeze-released

@@ -56,6 +56,17 @@ arquivo, preencha a coluna do projeto e mande o PR. Campo sem resposta conhecida
 - **Rollback.** Reverter o PR do #3741; a próxima green sobe sem swap e sem agente. A policy sai com
   `aws iam detach-role-policy` na role da EC2 de cada stack.
 
+## Máquinas esquecidas e zona da green (#4064)
+
+- **Máquinas esquecidas.** O workflow `Chatwoot EC2 EBS Cost Guard` roda a cada 12 h no Hub2You e termina a máquina do
+  stack parada há mais de 24 h que não é a atual nem a de rollback. Congelamento, parâmetro vazio ou erro de leitura: não
+  termina nada. Para só listar: `gh workflow run chatwoot-ebs-cost-guard.yml -f tenant=hub2you -f mode=inventory`.
+- **Zona da green (só Hub2You).** O parâmetro SSM `/chatwoot/prod/blue-green/green-subnet-id` define a sub-rede das
+  próximas greens. Sem ele, a green nasce na sub-rede da blue. A sub-rede precisa ser pública e a zona precisa estar
+  ligada no balanceador. O ideal é a zona do banco; se o banco voltar em outra zona, troque o parâmetro.
+- **Voltar atrás.** Apague o parâmetro e a próxima green segue a blue. Com um valor errado, o deploy para antes de criar
+  a green e a blue segue no ar.
+
 ## Trocar o `SECRET_KEY_BASE` (#2670)
 
 Além das sessões e dos tokens assinados de sempre, o `SECRET_KEY_BASE` gera o segredo da assinatura do passo "webhook"
