@@ -7,8 +7,8 @@ module Autonomia::Guide::Cabecalho
   # `account_user` é quem pergunta: o bloco da automação aberta (do motor novo ou regra antiga) só vai para quem pode vê-la.
   def self.call(account:, role:, route_context:, route_params:, account_user: nil)
     aberto = (automacao_aberta(account, route_context, route_params) if ve_automacoes?(account_user))
-    "[CONTEXTO INTERNO (não é fala do usuário). Perfil do usuário: #{role}. " \
-      "Tela atual: #{route_context.presence || 'não informada'}." \
+    "[CONTEXTO INTERNO (não é fala do usuário). Perfil do usuário: #{role}." \
+      "#{nomes(account, account_user)} Tela atual: #{route_context.presence || 'não informada'}." \
       "#{aberto || registro_aberto(route_params)}#{fuso(account)}" \
       "#{motor_das_automacoes(account)} " \
       'Adapte a resposta a este perfil. Você faz por ele o que a permissão dele alcança na tela; quem decide é a ' \
@@ -69,10 +69,26 @@ module Autonomia::Guide::Cabecalho
     " Registro aberto na tela: regra antiga de automação id=#{regra.id} (automation_rules), #{regra.active ? 'ligada' : 'desligada'}."
   end
 
+  def self.nome_do_fuso(account)
+    account.custom_attributes&.dig('timezone').presence || account.reporting_timezone.presence
+  end
+
+  # #4082 — com quem o Guia fala e de que empresa. Os dois nomes são digitados por gente: numa linha só, curtos e sem os
+  # colchetes que fecham este bloco.
+  MAX_NOME = 80
+
+  def self.nomes(account, account_user)
+    pessoa = nome_limpo(account_user&.user&.name)
+    empresa = nome_limpo(account.name)
+    "#{" Nome da pessoa: #{pessoa}." if pessoa}#{" Empresa (nome da conta): #{empresa}." if empresa}"
+  end
+
+  def self.nome_limpo(nome) = nome.to_s.delete('[]').squish.truncate(MAX_NOME).presence
+
   # #954 — o fuso da conta, que a tela grava sozinha a partir do navegador. Com ele o Guia marca
   # "às 9h" no horário de quem pediu, e não em UTC nem em São Paulo para quem está em Cuiabá.
   def self.fuso(account)
-    fuso = account.custom_attributes&.dig('timezone').presence || account.reporting_timezone.presence
+    fuso = nome_do_fuso(account)
     fuso ? " Fuso da conta: #{fuso}." : ''
   end
 end

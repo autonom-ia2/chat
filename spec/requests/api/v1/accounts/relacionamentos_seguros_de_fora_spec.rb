@@ -70,7 +70,19 @@ RSpec.describe 'Carteira de seguros: seguro de outra corretora', type: :request 
       get "#{caminho}/arquivos", headers: admin.create_new_auth_token
 
       expect(response).to have_http_status(:ok)
-      expect(response.parsed_body).to eq([{ 'id' => anexo.id, 'nome' => 'apolice-de-outra.pdf', 'quando' => anexo.created_at.to_i }])
+      expect(response.parsed_body.sole).to eq('id' => anexo.id, 'nome' => 'apolice-de-outra.pdf', 'quando' => anexo.created_at.to_i,
+                                              'doCliente' => true)
+    end
+
+    it 'os que a pessoa mandou vêm antes dos da corretora, mesmo mais antigos, e não caem no limite' do
+      stub_const('Carteira::DeFora::Arquivos::TETO', 2)
+      dela = pdf_na_conversa
+      cotacoes = %w[cotacao-1.pdf cotacao-2.pdf].map { |nome| pdf_na_conversa(nome: nome) }
+      cotacoes.each { |anexo| anexo.message.update!(message_type: :outgoing) }
+
+      get "#{caminho}/arquivos", headers: admin.create_new_auth_token
+
+      expect(response.parsed_body.map { |arquivo| arquivo.values_at('id', 'doCliente') }).to eq([[dela.id, true], [cotacoes.last.id, false]])
     end
 
     it 'lê o PDF enviado em segundo plano, só com o id do item na fila, com nome neutro e o contato da tela' do

@@ -18,9 +18,19 @@ module Autonomia::Agents::Tools::Native::SeguroGarantia::ResumoDaGarantia
       pagamento: 'boleto', cotacao_vale_ate: validade(cotacao, fuso), numero_da_minuta: dados['numero'], **pendencias(garantia) }
   end
 
+  def com_a_equipe?(garantia)
+    garantia.values_at(*COM_A_EQUIPE).any? || sem_a_vara?(garantia)
+  end
+
+  # No cível, a Akad recebe a vara e não a escreve na apólice; no lugar dela sai o nome do segurado (visto na homologação em 23/12/2026,
+  # #4061). A equipe acerta com a Akad antes de emitir. Pela modalidade, e não por uma marca: vale para a cotação feita antes disto.
+  def sem_a_vara?(garantia)
+    garantia['modalidade'] == 'civel'
+  end
+
   # O que a emissão vai pedir além do "sim": a equipe, ou a confirmação do que o cliente não soube (#3984).
   def pendencias(garantia)
-    { emissao_com_a_equipe: (true if garantia.values_at(*COM_A_EQUIPE).any?),
+    { emissao_com_a_equipe: (true if com_a_equipe?(garantia)),
       supostos: garantia['supostos'].presence }.compact
   end
 

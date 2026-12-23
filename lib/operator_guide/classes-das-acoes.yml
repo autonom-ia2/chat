@@ -1,0 +1,313 @@
+# A classe de cada ação de escrita do Guia da Plataforma, com o motivo (#4085). `Autonomia::Guide::ClassesDasAcoes` lê
+# este arquivo, e `Autonomia::Guide::Acoes` decide por ele o que o Guia faz na hora e o que espera o toque da pessoa.
+# Os nomes são os do catálogo do Guia (verbo e rota), os mesmos de formatos-das-acoes.json.
+#
+# confirma: gasta fora, fala com gente ou não volta. O Guia mostra o cartão, e no MCP vai o `confirmed`.
+#
+# O que não está aqui tem desfazer por 5 dias e o Guia faz na hora. Algumas dessas confirmam pelo que o corpo faz
+# (`Autonomia::Guide::PeloQueFaz`): promover a administrador, trocar credencial da caixa, ligar automação que manda.
+#
+# Fica de fora, de propósito (#3106): o evento que toda escrita manda aos webhooks que a própria conta configurou, a IA
+# da plataforma, os jobs internos, quem da conta enxerga o quê (membros de caixa, time e conversa), publicar página,
+# artigo ou perfil próprios, esconder comentário (o desfazer despublica) e o envio agendado de follow-up e campanha (o
+# desfazer cancela antes da hora).
+
+confirma:
+  - motivo: >-
+      Fala com o cliente na hora: mensagem, reação, ligação ou pedido de dados. O desfazer apaga a linha aqui, não o
+      que a pessoa já recebeu (#855, #3106).
+    acoes:
+      - POST conversations
+      - POST conversations/:conversation_id/messages
+      - POST conversations/:conversation_id/messages/:id/retry
+      - POST conversations/:conversation_id/messages/:id/reaction
+      - POST conversations/:conversation_id/contact_info_request
+      - POST contacts/:id/call
+      - POST conversa_canal/reacoes
+      - POST whatsapp_calls/initiate
+  - motivo: >-
+      Solta ou agenda campanha, ou manda as instruções do portal por e-mail: sai para muita gente (#855).
+    acoes:
+      - POST campaigns
+      - POST whatsapp_api_campaigns
+      - POST whatsapp_api_campaigns/:id/resume
+      - POST email_campaigns/campaigns/:id/send_now
+      - POST email_campaigns/campaigns/:id/schedule
+      - POST email_campaigns/campaigns/:id/resume
+      - POST portals/:id/send_instructions
+  - motivo: >-
+      Troca credencial ou segredo em uso: o que está conectado com o antigo para de funcionar (#855, #1034).
+    acoes:
+      - POST crm/integration_tokens/:id/rotate
+      - POST agent_bots/:id/reset_access_token
+      - POST agent_bots/:id/reset_secret
+      - POST inboxes/:id/reset_secret
+      - POST autonomia/automacoes/:id/trocar_segredo_do_webhook
+      - POST inboxes/:id/rotate_hmac_token
+      - PUT inboxes/:id/whatsapp_business_management_token
+      - PUT crm/meta_ads_connection
+      - PATCH crm/meta_ads_connection
+      - POST crm/meta_ads_connection/facebook_login
+  - motivo: >-
+      Liga ou desliga automação. Ligar é assumir: ela passa a agir com os direitos de quem ligou, na versão que a
+      pessoa viu (versao_id). Desfazer o desligar religaria sem esse assumir (#2889).
+    acoes:
+      - POST autonomia/automacoes/:id/desligar
+      - POST autonomia/automacoes/:id/ligar
+  - motivo: >-
+      A cópia de uma regra nasce ligada, porque o `active` vem junto, e passa a agir sozinha (#2414 F1.3).
+    acoes:
+      - POST automation_rules/:automation_rule_id/clone
+  - motivo: >-
+      Parar a automação só neste card fecha as execuções abertas, que não reabrem (#2499 F6.3).
+    acoes:
+      - POST crm/cards/:card_id/automacoes/:id/parar
+  - motivo: >-
+      Grava em lote fora da requisição, onde o caderno do desfazer não chega: importação, ação em massa e macro.
+      Criar cards e etiquetar as pessoas marcadas na Lista de Relacionamentos também (#855, #2894).
+    acoes:
+      - POST contacts/import
+      - POST data_imports/:id/start
+      - POST campaign_imports/:id/confirm
+      - POST contact_imports/:id/confirm
+      - POST bulk_actions
+      - POST relacionamentos/cards
+      - POST relacionamentos/etiqueta
+      - POST captain/bulk_actions
+      - POST macros/:id/execute
+  - motivo: >-
+      A plataforma termina a exclusão num job (DeleteObjectJob, dependent: :destroy_async,
+      Labels::RemoveAssociationsJob): o desfazer traria de volta só metade (#855, #1809).
+    acoes:
+      - DELETE inboxes/:id
+      - DELETE companies/:id
+      - DELETE conversations/:id
+      - DELETE teams/:id
+      - DELETE portals/:id
+      - DELETE sla_policies/:id
+      - DELETE labels/:id
+      - DELETE conversa_canal/pastas_do_email/:conversation_id
+  - motivo: >-
+      Resolver um caso parado do Decisor retoma a automação num job, que pode mandar mensagem ou mover card fora do
+      caderno (#858).
+    acoes:
+      - POST autonomia/decisoes/:id/resolver
+  - motivo: >-
+      Começar e seguir uma tarefa longa soltam lotes em centenas de registros: só a pessoa autoriza (#936).
+    acoes:
+      - POST autonomia/tarefas/:id/comecar
+      - POST autonomia/tarefas/:id/seguir
+  - motivo: >-
+      Escolher a conta de anúncios troca de onde a plataforma lê e atribui o usuário do sistema na Meta; avisar a
+      Meta grava etapas do funil e liga envio de eventos para fora; destinos mudam a conexão (#1047).
+    acoes:
+      - POST crm/meta_ads_connection/selection
+      - PATCH crm/meta_ads_connection/funnel
+      - PATCH crm/meta_ads_connection/destinations
+  - motivo: >-
+      "Este contato é" fora do funil expira as sugestões de card do contato e, com arquivar_cards, arquiva os cards
+      abertos dele em lote (#2084).
+    acoes:
+      - PUT crm/contacts/:contact_id/relacao
+  - motivo: >-
+      Trazer minha lista: a conferência grava com update_all, anexo e job, onde o caderno não chega. O Desfazer de
+      uma lista apaga pessoas e esvazia campos em lote, num job, e não tem desfazer do desfazer (#2896).
+    acoes:
+      - POST relacionamentos/trazer/leituras
+      - POST relacionamentos/trazer/leituras/:id/trazer
+      - PATCH relacionamentos/trazer/leituras/:id/respostas
+      - PATCH relacionamentos/trazer/leituras/:leitura_id/colunas/:indice
+      - PUT relacionamentos/trazer/leituras/:leitura_id/colunas/:indice
+      - PATCH relacionamentos/trazer/leituras/:leitura_id/linhas/:linha
+      - PUT relacionamentos/trazer/leituras/:leitura_id/linhas/:linha
+      - POST relacionamentos/trazer/leituras/:leitura_id/linhas/:linha/deixar_de_fora
+      - POST relacionamentos/trazer/leituras/:leitura_id/linhas/:linha/reabrir
+      - POST relacionamentos/trazer/listas/:id/desfazer
+  - motivo: >-
+      Agentes: criar manda o convite por e-mail e, se o e-mail já tem cadastro, dá o acesso na hora. Editar só
+      confirma quando promove a administrador (SaiDaPlataforma.vira_administrador?) (#3106).
+    acoes:
+      - POST agents
+      - POST agents/bulk_create
+  - motivo: >-
+      Ferramentas HTTP dos agentes de IA: o agente passa a mandar dado das conversas à URL, e o teste chama a URL na
+      hora, do servidor (#3106).
+    acoes:
+      - POST captain/custom_tools
+      - PATCH captain/custom_tools/:id
+      - PUT captain/custom_tools/:id
+      - POST captain/custom_tools/test
+      - POST autonomia/agents/:agent_id/tools
+      - PATCH autonomia/agents/:agent_id/tools/:id
+      - PUT autonomia/agents/:agent_id/tools/:id
+      - POST autonomia/agents/:agent_id/tools/:id/test
+  - motivo: >-
+      Webhook, bot, integração e app de painel: a URL ou o sistema do outro lado passa a receber conversas, eventos
+      ou dados do contato (#3106).
+    acoes:
+      - POST webhooks
+      - PATCH webhooks/:id
+      - PUT webhooks/:id
+      - POST agent_bots
+      - PATCH agent_bots/:id
+      - PUT agent_bots/:id
+      - POST inboxes/:id/set_agent_bot
+      - POST integrations/hooks
+      - PATCH integrations/hooks/:id
+      - PUT integrations/hooks/:id
+      - POST integrations/slack
+      - PATCH integrations/slack
+      - PUT integrations/slack
+      - POST dashboard_apps
+      - PATCH dashboard_apps/:id
+      - PUT dashboard_apps/:id
+  - motivo: >-
+      Vai ao e-mail ou ao número que o pedido diz: transcrição da conversa, teste de campanha e relatório de
+      anúncios por WhatsApp (#3106).
+    acoes:
+      - POST conversations/:id/transcript
+      - POST email_campaigns/campaigns/:id/test_send
+      - PATCH crm/meta_ads_connection/whatsapp_report
+      - POST crm/meta_ads_connection/whatsapp_report/test
+  - motivo: >-
+      App OAuth do e-mail da conta: quem reconectar a caixa manda o código de autorização ao app configurado
+      (#3106).
+    acoes:
+      - PATCH email_oauth_apps/:provider
+      - PUT email_oauth_apps/:provider
+  - motivo: >-
+      SAML: URL, certificado do provedor e role_mappings decidem quem entra, e com que papel, no próximo login
+      (#3106).
+    acoes:
+      - POST saml_settings
+      - PATCH saml_settings
+      - PUT saml_settings
+      - DELETE saml_settings
+  - motivo: >-
+      Responder ou apagar comentário, em público ou no privado, sai na rede social na hora. "Tentar de novo" manda o
+      privado a todas as pessoas recusadas do post (#3106, #4010).
+    acoes:
+      - POST seus_posts/posts/:post_id/comments/:comment_id/reply
+      - POST seus_posts/posts/:post_id/comments/:comment_id/private_reply
+      - DELETE seus_posts/posts/:post_id/comments/:comment_id
+      - POST crm/meta_ads_connection/ads/:ad_id/facebook_comments/:comment_id/reply
+      - POST crm/meta_ads_connection/ads/:ad_id/instagram_comments/:comment_id/reply
+      - POST crm/meta_ads_connection/ads/:ad_id/instagram_comments/:comment_id/private_reply
+      - POST seus_posts/posts/:post_id/cuidado/mandar_de_novo
+      - POST crm/meta_ads_connection/ads/:ad_id/cuidado/mandar_de_novo
+      - POST seus_posts/posts/:post_id/cuidado/mandar_a_quem_pediu
+      - POST crm/meta_ads_connection/ads/:ad_id/cuidado/mandar_a_quem_pediu
+  - motivo: >-
+      Cria ou vincula issue no Linear: título e descrição vão para fora, e o vínculo muda lá (#3106).
+    acoes:
+      - POST integrations/linear/create_issue
+      - POST integrations/linear/link_issue
+  - motivo: >-
+      Conexão com o provedor: sessão do WhatsApp (híbrida, convite, manual, Embedded Signup), webhook e chamadas na
+      Meta, token da página, conector de seguros e modelo apagado na Meta (#3106).
+    acoes:
+      - POST whatsapp_hybrid_connections/:inbox_id/connect
+      - POST whatsapp_hybrid_connections/:inbox_id/reconnect
+      - POST whatsapp_hybrid_connections/:inbox_id/pause
+      - POST whatsapp_hybrid_connections/:inbox_id/resume
+      - POST whatsapp_hybrid_connections/:inbox_id/request_code
+      - PATCH whatsapp_hybrid_connections/:inbox_id
+      - PUT whatsapp_hybrid_connections/:inbox_id
+      - DELETE whatsapp_hybrid_connections/:inbox_id
+      - POST autonomia/invite_connection/:inbox_id/reconnect
+      - POST autonomia/invite_connection/:inbox_id/request_code
+      - POST whatsapp/manual/connect
+      - POST whatsapp/manual/:inbox_id/setup_webhook
+      - POST whatsapp/authorization
+      - POST inboxes/:id/register_webhook
+      - POST inboxes/:id/enable_whatsapp_calling
+      - POST inboxes/:id/disable_whatsapp_calling
+      - POST callbacks/reauthorize_page
+      - POST autonomia/insurance/connection
+      - POST autonomia/insurance/connection/reconnect
+      - DELETE inboxes/:inbox_id/whatsapp_templates/:id
+  - motivo: >-
+      Chamada ao vivo e conferência: atender, recusar e encerrar acontece na hora com quem está na linha (#3106).
+    acoes:
+      - POST whatsapp_calls/:id/accept
+      - POST whatsapp_calls/:id/reject
+      - POST whatsapp_calls/:id/terminate
+      - POST inboxes/:inbox_id/conference
+      - DELETE inboxes/:inbox_id/conference
+  - motivo: >-
+      Destino ou acesso dado no pedido: feed público de conversões, token de integração, participante de reunião,
+      consulta a URL externa no teste da automação e robô externo que atende a caixa (#3106).
+    acoes:
+      - POST crm/google_conversion_feed
+      - POST crm/integration_tokens
+      - POST integrations/dyte/add_participant_to_meeting
+      - POST autonomia/automacoes/testar_consulta
+      - PUT autonomia/inboxes/:inbox_id/quem_atende
+  - motivo: >-
+      Contratar o agente pronto do catálogo enfileira a semeadura da base, com a chamada paga de embedding da
+      própria conta (#3211).
+    acoes:
+      - POST autonomia/contratados/:modelo
+  - motivo: >-
+      Fala com gente de fora: encaminhar, responder comentário, editar mensagem no WhatsApp, convite e lembrete de
+      reunião, publicar post, campanha da jornada, resposta de presença por e-mail e convite de tester (#3106).
+    acoes:
+      - POST conversa_canal/encaminhamentos
+      - POST conversations/:conversation_id/comentario/responder
+      - PATCH conversations/:conversation_id/messages/:id/content
+      - POST crm/booking_invites/:id/deliver
+      - POST crm/booking_pages/:id/test_invite
+      - POST crm/booking_stats/opened_not_booked/:invite_id/resend
+      - POST crm/meetings/:id/rebook_link
+      - POST crm/meetings/:id/remind
+      - POST crm/meetings
+      - POST crm/booking_pages/:id/meetings
+      - POST crm/meta_ads_connection/posts
+      - POST campaign_journey/campaigns
+      - POST campaign_journey/campaign_pauses/:id/resume
+      - PATCH conversa_canal/convites_do_email/:id
+      - PUT conversa_canal/convites_do_email/:id
+      - POST instagram/testers/invite
+  - motivo: >-
+      Reunião: mudar ou cancelar avisa os convidados, e criar a sala abre a reunião no provedor (#3106).
+    acoes:
+      - PATCH crm/meetings/:id
+      - PUT crm/meetings/:id
+      - DELETE crm/meetings/:id
+      - POST integrations/dyte/create_a_meeting
+  - motivo: >-
+      Anúncio no ar ou criativo trocado na Meta, e comentário apagado na rede social (#3106).
+    acoes:
+      - POST crm/meta_ads_connection/ads/:ad_id/status
+      - PUT crm/meta_ads_connection/ads/:ad_id/creative
+      - DELETE crm/meta_ads_connection/ads/:ad_id/facebook_comments/:comment_id
+      - DELETE crm/meta_ads_connection/ads/:ad_id/instagram_comments/:comment_id
+      - DELETE conversations/:conversation_id/comentario
+  - motivo: >-
+      Importação que valida a chave no domínio que o pedido diz (#3106).
+    acoes:
+      - POST data_imports/validate_source
+      - POST data_imports
+  - motivo: >-
+      Conecta ou desconecta provedor: desconectar revoga lá fora, e a volta é conectar de novo (#3106).
+    acoes:
+      - POST waha_inboxes
+      - POST waha_inboxes/:inbox_id/reconnect
+      - POST waha_member_connections/:inbox_id/reconnect
+      - POST waha_inboxes/:inbox_id/request_code
+      - POST waha_member_connections/:inbox_id/request_code
+      - POST channels/twilio_channel
+      - POST callbacks/register_facebook_page
+      - POST crm/meta_ads_connection/pagina
+      - POST crm/meta_ads_connection/instagram
+      - POST crm/meta_ads_lead_forms/pages/:page_id/receive
+      - DELETE crm/meta_ads_lead_forms/pages/:page_id/receive
+      - DELETE integrations/linear
+      - DELETE integrations/hooks/:id
+      - DELETE integrations/slack
+      - DELETE integrations/notion
+      - DELETE integrations/shopify
+      - DELETE email_oauth_apps/:provider
+      - DELETE autonomia/insurance/connection
+      - DELETE crm/meta_ads_connection
+      - DELETE crm/integration_tokens/:id

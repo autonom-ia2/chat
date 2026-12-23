@@ -1,160 +1,75 @@
 <script setup>
-// #3492: o pedido à nossa equipe, por e-mail, com a mensagem pronta (conta, @ ou id da caixa, quem pede). Dois casos:
-// - 'liberar': a leitura de comentários do Instagram ainda é liberada aos poucos pela Meta (a permissão está em teste: só
-//   os Instagrams cadastrados como testadores do app têm). Entrar de novo não resolve; quem libera somos nós.
-// - 'login': o botão "Entrar no Instagram" não abriu o login, e tentar de novo não resolve (recusa do servidor).
-// O endereço é o do atendimento de cada instalação (WHATSAPP_CONNECTION_HELP_EMAIL, o mesmo do "Pedir ajuda" do WhatsApp,
-// PedirAjudaPorEmail). Muita gente no computador não tem aplicativo de e-mail: o endereço fica escrito, com o Copiar, e
-// depois do toque a caixa do endereço ganha destaque e o foco. Sem o endereço, ninguém recebe nada: a tela dá a frase
-// pronta para copiar e mandar a quem atende a empresa; a Central de Ajuda não tem conversa com o atendimento, então nada de "Ver a ajuda".
-import { computed, nextTick, onBeforeUnmount, ref } from 'vue';
-import { useI18n } from 'vue-i18n';
-import { useRoute } from 'vue-router';
-import { useMapGetter } from 'dashboard/composables/store';
-import { useAlert } from 'dashboard/composables';
-import { copyTextToClipboard } from 'shared/helpers/clipboard';
+// #3492: o que acompanha o pedido à nossa equipe (usePedidoDaLiberacao): a frase para copiar ou, com o e-mail do atendimento, o
+// endereço escrito, com o Copiar. Muita gente no computador não tem aplicativo de e-mail: depois do toque, a caixa do endereço ganha
+// destaque e o foco. `noAlto` (#4059): o botão do passo está no topo da tela, e aqui fica só o resto.
+import { nextTick, ref, watch } from 'vue';
 import Button from 'dashboard/components-next/button/Button.vue';
 
 const props = defineProps({
-  caso: { type: String, default: 'liberar' },
-  perfil: { type: String, default: '' },
-  // Sem o @ (quem não participa da caixa), o e-mail leva o id da caixa: a equipe acha o Instagram por ele.
-  caixaId: { type: Number, default: null },
-  // O botão é o passo principal do aviso (azul) ou divide a vez com outro (cinza).
-  principal: { type: Boolean, default: false },
+  // O que usePedidoDaLiberacao devolve, com os valores já lidos.
+  pedido: { type: Object, required: true },
+  noAlto: { type: Boolean, default: false },
 });
-
 const KEY = 'META_ADS_COMMENTS_AI.SCREEN.PEDIDO';
-const { t } = useI18n();
-const route = useRoute();
-const globalConfig = useMapGetter('globalConfig/get');
-const currentUser = useMapGetter('getCurrentUser');
-const getAccount = useMapGetter('accounts/getAccount');
-
-const endereco = computed(
-  () => globalConfig.value?.whatsappConnectionHelpEmail?.trim() || ''
-);
-const caso = computed(() => (props.caso === 'login' ? 'LOGIN' : 'LIBERAR'));
-
-const perfilOuCaixa = computed(() =>
-  props.perfil
-    ? `@${props.perfil}`
-    : t(`${KEY}.EMAIL.CAIXA`, { id: props.caixaId || '' })
-);
-const frase = computed(() =>
-  t(`${KEY}.${caso.value}.FRASE`, {
-    perfil: perfilOuCaixa.value,
-    conta: route.params.accountId,
-  })
-);
-
-const mailto = computed(() => {
-  const { accountId } = route.params;
-  const conta = getAccount.value?.(Number(accountId)) || {};
-  const quem =
-    currentUser.value?.available_name || currentUser.value?.name || '';
-  const perfil = perfilOuCaixa.value;
-  const linhas = [
-    t(`${KEY}.${caso.value}.INTRO`),
-    '',
-    t(`${KEY}.EMAIL.CONTA`, { nome: conta.name || '', id: accountId }),
-    t(`${KEY}.EMAIL.PERFIL`, { perfil }),
-    t(`${KEY}.EMAIL.QUEM`, { nome: quem }),
-  ];
-  const assunto = t(`${KEY}.${caso.value}.ASSUNTO`, {
-    perfil,
-    conta: accountId,
-  });
-  return `mailto:${endereco.value}?subject=${encodeURIComponent(assunto)}&body=${encodeURIComponent(linhas.join('\r\n'))}`;
-});
 
 const raiz = ref(null);
-const tocou = ref(false);
-const pedir = async () => {
-  // Em outra aba: quem usa o e-mail no navegador não perde esta tela.
-  window.open(mailto.value, '_blank', 'noopener');
-  tocou.value = true;
-  await nextTick();
-  raiz.value?.querySelector('[data-ia-pedido-copiar]')?.focus();
-};
-
-const copiado = ref(false);
-let voltaDoCopiado = null;
-const copiar = async () => {
-  try {
-    await copyTextToClipboard(endereco.value || frase.value);
-    copiado.value = true;
-    clearTimeout(voltaDoCopiado);
-    voltaDoCopiado = setTimeout(() => {
-      copiado.value = false;
-    }, 3000);
-  } catch {
-    useAlert(t(`${KEY}.NAO_COPIOU`));
+watch(
+  () => props.pedido.tocou,
+  async tocou => {
+    if (!tocou) return;
+    await nextTick();
+    raiz.value?.querySelector('[data-ia-pedido-copiar]')?.focus();
   }
-};
-onBeforeUnmount(() => clearTimeout(voltaDoCopiado));
+);
 </script>
 
 <template>
   <div
     ref="raiz"
     data-ia-pedido
-    :data-caso="caso"
+    :data-caso="pedido.caso"
     class="flex w-full flex-col items-start gap-3"
   >
-    <div
-      v-if="!endereco"
-      data-ia-pedido-sem-email
-      class="flex w-full max-w-md flex-col gap-2 rounded-xl bg-n-alpha-1 p-3"
-    >
-      <p class="m-0 text-sm leading-6 text-n-slate-12">
-        {{ t(`${KEY}.SEM_EMAIL`) }}
-      </p>
+    <template v-if="!pedido.endereco">
       <p
         data-ia-pedido-frase
-        class="m-0 select-all text-sm font-medium leading-6 text-n-slate-12"
+        class="m-0 select-all break-words text-base font-medium leading-6 text-n-slate-12"
       >
-        {{ frase }}
+        {{ pedido.frase }}
       </p>
-      <Button
-        type="button"
-        size="sm"
-        data-ia-pedido-copiar
-        :color="principal ? 'blue' : 'slate'"
-        :variant="principal ? 'solid' : 'faded'"
-        :icon="copiado ? 'i-lucide-check' : 'i-lucide-copy'"
-        :label="copiado ? t(`${KEY}.COPIADO`) : t(`${KEY}.COPIAR_FRASE`)"
-        class="!min-h-11 w-full !rounded-xl sm:w-auto sm:self-start"
-        @click="copiar"
-      />
-    </div>
+    </template>
     <Button
-      v-if="endereco"
+      v-if="!noAlto"
       type="button"
       data-ia-pedido-botao
-      :color="principal ? 'blue' : 'slate'"
-      :variant="principal ? 'solid' : 'faded'"
-      icon="i-lucide-mail"
-      :label="t(`${KEY}.${caso}.BOTAO`)"
+      color="slate"
+      variant="faded"
+      :icon="pedido.passo.icone"
+      :label="pedido.passo.texto"
       class="!min-h-11 w-full !rounded-xl sm:w-auto"
-      @click="pedir"
+      @click="pedido.passo.fazer"
     />
     <div
-      v-if="endereco"
+      v-if="pedido.endereco"
       data-ia-pedido-endereco
-      :data-tocou="tocou || undefined"
-      class="flex w-full max-w-md flex-col gap-2 rounded-xl border bg-n-alpha-1 p-3"
-      :class="tocou ? 'border-n-amber-7' : 'border-transparent'"
+      :data-tocou="pedido.tocou || undefined"
+      class="flex w-full flex-col gap-2"
     >
-      <p class="m-0 text-sm leading-6 text-n-slate-12" aria-live="polite">
-        {{ tocou ? t(`${KEY}.DEPOIS_DO_TOQUE`) : t(`${KEY}.SE_NAO_ABRIR`) }}
+      <p
+        class="m-0 text-base leading-6"
+        :class="
+          pedido.tocou ? 'font-medium text-n-amber-12' : 'text-n-slate-11'
+        "
+        aria-live="polite"
+      >
+        {{ $t(`${KEY}.${pedido.tocou ? 'DEPOIS_DO_TOQUE' : 'SE_NAO_ABRIR'}`) }}
       </p>
-      <div class="flex flex-wrap items-center gap-2">
+      <div class="flex flex-wrap items-center gap-x-4 gap-y-2">
         <span
           data-ia-pedido-email
-          class="select-all break-all text-sm font-medium text-n-slate-12"
+          class="select-all break-all text-base font-medium text-n-slate-12"
         >
-          {{ endereco }}
+          {{ pedido.endereco }}
         </span>
         <Button
           type="button"
@@ -162,10 +77,10 @@ onBeforeUnmount(() => clearTimeout(voltaDoCopiado));
           data-ia-pedido-copiar
           color="slate"
           variant="faded"
-          :icon="copiado ? 'i-lucide-check' : 'i-lucide-copy'"
-          :label="copiado ? t(`${KEY}.COPIADO`) : t(`${KEY}.COPIAR`)"
+          :icon="pedido.copiado ? 'i-lucide-check' : 'i-lucide-copy'"
+          :label="$t(`${KEY}.${pedido.copiado ? 'COPIADO' : 'COPIAR'}`)"
           class="!min-h-11 !rounded-xl"
-          @click="copiar"
+          @click="pedido.copiar"
         />
       </div>
     </div>

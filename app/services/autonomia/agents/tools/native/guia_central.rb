@@ -36,10 +36,13 @@ class Autonomia::Agents::Tools::Native::GuiaCentral < Autonomia::Agents::Tools::
         'você já sabe. Informe "ref" quando já souber qual artigo (de uma busca anterior ou dos ' \
         'fluxos que você recebeu); informe "termo" para buscar pelo que a pessoa perguntou. A busca ' \
         'por termo devolve a LISTA de resultados e o corpo do primeiro, só para você ler rápido — ' \
-        'ele nem sempre é o artigo certo. Depois de buscar, chame de novo com o "ref" do artigo da ' \
-        'lista que responde aquela parte da pergunta: só essa chamada por "ref" vira o link "Ler o ' \
-        'artigo" que a pessoa vê.'
+        'ele nem sempre é o artigo certo. Se o certo for outro da lista, chame de novo com o "ref" dele ' \
+        'para ler o texto. Se for o primeiro, você já leu: não chame de novo. O link "Ler o artigo" ' \
+        'que a pessoa vê sai do campo `artigos` da resposta final.'
     end
+
+    # Como começa o texto de um artigo na saída desta ferramenta: é por aqui que se sabe quais foram lidos no turno.
+    def cabecalho(ref) = "Artigo #{ref} — "
 
     def params
       [
@@ -110,7 +113,7 @@ class Autonomia::Agents::Tools::Native::GuiaCentral < Autonomia::Agents::Tools::
   # Só formata e corta pelo teto — não registra nada (ver `guardar_artigo_lido`).
   def formatar(artigo)
     resumo = leitura.resumo(artigo)
-    cabendo("Artigo #{resumo[:ref]} — #{resumo[:titulo]}\n\n#{artigo.content}")
+    cabendo("#{self.class.cabecalho(resumo[:ref])}#{resumo[:titulo]}\n\n#{artigo.content}")
   end
 
   def cabendo(texto)

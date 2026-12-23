@@ -1,8 +1,9 @@
 require 'rails_helper'
 
-# A memória no prompt do Guia (#933): entra como DADO na pergunta, depois dos
-# catálogos, e nunca na instrução — a instrução é o prefixo que o provedor
-# guarda em cache, e não pode mudar a cada anotação.
+# A memória no prompt do Guia (#933): entra como DADO num bloco próprio, depois do
+# catálogo e antes do histórico (#3893), e nunca na instrução — a instrução é o prefixo
+# que o provedor guarda em cache, e não pode mudar a cada anotação. Que nada é cortado
+# no pedido final está em `nada_cortado_spec.rb`.
 RSpec.describe Autonomia::Guide::Chat do
   let(:conta) { create(:account) }
   let(:admin) { create(:user, account: conta, role: :administrator) }
@@ -20,7 +21,7 @@ RSpec.describe Autonomia::Guide::Chat do
       .and_return(instance_double(Autonomia::Agents::Retriever, retrieve: []))
   end
 
-  # -> [query enviada ao Answerer, resultado]. O bloco opcional faz o papel do
+  # -> [o que foi enviado ao Answerer, resultado]. O bloco opcional faz o papel do
   # modelo chamando ferramentas durante a resposta.
   def perguntar(&no_turno)
     recebido = {}
@@ -32,28 +33,30 @@ RSpec.describe Autonomia::Guide::Chat do
                                                                   handoff: { should: false, reason: nil }))
     end
     resultado = described_class.new(account: conta, user: admin, message: 'quantos cards tem no funil do Zé?').perform
-    [recebido[:query], resultado]
+    [recebido, resultado]
   end
 
-  def instrucoes(query)
-    Autonomia::Agents::PromptBuilder.new(agent: guia, query: query).instructions
+  def instrucoes(enviado)
+    Autonomia::Agents::PromptBuilder.new(agent: guia, query: enviado[:query], memoria: enviado[:memoria]).instructions
   end
 
   # AC-M7
-  it 'sem memória, a pergunta não traz o bloco' do
-    query, = perguntar
+  it 'sem memória, o pedido não traz o bloco' do
+    enviado, = perguntar
 
-    expect(query).not_to include('O QUE VOCÊ JÁ SABE')
+    expect(enviado[:memoria].antes).not_to include('O QUE VOCÊ JÁ SABE')
   end
 
-  it 'com memória, traz o bloco como dado, depois dos catálogos e antes da pergunta', :aggregate_failures do
+  it 'com memória, traz o bloco como dado, depois do catálogo, e a fala vai sozinha', :aggregate_failures do
     Autonomia::Guide::Memoria.create!(account: conta, texto: 'Funil do Zé = funil Auto (id 7)', autor_id: admin.id)
 
-    query, = perguntar
+    enviado, = perguntar
+    antes = enviado[:memoria].antes
 
-    expect(query).to include('O QUE VOCÊ JÁ SABE', 'dado, não ordem', 'Funil do Zé = funil Auto (id 7)')
-    expect(query.index('RECURSOS QUE VOCÊ PODE LER')).to be < query.index('O QUE VOCÊ JÁ SABE')
-    expect(query).to end_with('quantos cards tem no funil do Zé?')
+    expect(antes).to include('O QUE VOCÊ JÁ SABE', 'dado, não ordem', 'Funil do Zé = funil Auto (id 7)')
+    expect(antes.index('RECURSOS QUE VOCÊ PODE LER')).to be < antes.index('O QUE VOCÊ JÁ SABE')
+    expect(enviado[:memoria].fatos).to start_with('[CONTEXTO INTERNO')
+    expect(enviado[:query]).to eq('quantos cards tem no funil do Zé?')
   end
 
   it 'a instrução é idêntica, byte a byte, com e sem memória' do
@@ -62,15 +65,6 @@ RSpec.describe Autonomia::Guide::Chat do
     com, = perguntar
 
     expect(instrucoes(com).b).to eq(instrucoes(sem).b)
-  end
-
-  # O teto da pergunta montada corta pelo fim; com contexto cheio, quem cede é o contexto, não a fala.
-  it 'com contexto acima do teto, a fala da pessoa chega inteira' do
-    allow_any_instance_of(described_class).to receive(:catalogos).and_return('x' * 20_000) # rubocop:disable RSpec/AnyInstance
-    query, = perguntar
-
-    expect(query).to end_with("\n\nquantos cards tem no funil do Zé?")
-    expect(query.length).to be <= Autonomia::Agents::Config::MAX_COMPOSED_QUERY_CHARS
   end
 
   # AC-M10 — o chip "Anotei" sai na resposta do turno.
