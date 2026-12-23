@@ -2,6 +2,7 @@
 import { ref } from 'vue';
 import { useResizeObserver } from '@vueuse/core';
 import { useDropdownPosition } from 'dashboard/composables/useDropdownPosition';
+import { useParteVisivel } from 'dashboard/composables/useParteVisivel';
 import TeleportWithDirection from 'dashboard/components-next/TeleportWithDirection.vue';
 
 const { trigger } = defineProps({
@@ -14,23 +15,34 @@ const { trigger } = defineProps({
 const menuRef = ref(null);
 
 // O lado em que a lista abre depende da altura que ela teria com lugar de sobra: a
-// lista já encolhida caberia sempre embaixo, com três opções. 17.6875rem é o máximo.
+// lista já encolhida caberia sempre embaixo. Com menos de três opções e meia dos dois
+// lados, ela cobre o botão que a abriu. As medidas são as das classes abaixo, e só
+// crescem: a lista não pula de lugar enquanto a pessoa pesquisa.
 const MAIOR_LISTA_REM = 17.6875;
+const TRES_OPCOES_REM = 9.4375;
+const TITULO_REM = 2.25;
 const alturaInteira = ref(0);
+const alturaMinima = ref(0);
 useResizeObserver(menuRef, () => {
   const menu = menuRef.value;
   if (!menu) return;
   const opcoes = menu.querySelector('.n-dropdown-section > ul');
   const rem = parseFloat(getComputedStyle(document.documentElement).fontSize);
-  const escondido = opcoes
-    ? Math.min(opcoes.scrollHeight, MAIOR_LISTA_REM * rem) - opcoes.clientHeight
-    : 0;
-  alturaInteira.value = menu.offsetHeight + Math.max(0, escondido);
+  const resto = menu.offsetHeight - (opcoes?.clientHeight || 0);
+  const lista = Math.min(opcoes?.scrollHeight || 0, MAIOR_LISTA_REM * rem);
+  if (resto + lista <= alturaInteira.value) return;
+  alturaInteira.value = resto + lista;
+  const temTitulo =
+    opcoes?.firstElementChild?.classList.contains('n-dropdown-item') === false;
+  alturaMinima.value =
+    resto + (TRES_OPCOES_REM + (temTitulo ? TITULO_REM : 0)) * rem;
 });
 
 const { fixedPosition } = useDropdownPosition(trigger, menuRef, true, {
   align: 'start',
   fullHeight: alturaInteira,
+  minHeight: alturaMinima,
+  visibleArea: useParteVisivel(),
 });
 </script>
 
