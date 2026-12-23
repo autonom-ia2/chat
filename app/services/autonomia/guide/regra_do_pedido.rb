@@ -1,5 +1,5 @@
 # A base das regras que decidem pelo corpo do pedido e pelo registro que ele muda (#4085): a mesma ação às vezes tem
-# desfazer (renomear o agente) e às vezes não (pôr o agente para atender). Quem herda declara `REGRAS`: a ação e o
+# desfazer (mudar o nome da campanha) e às vezes não (soltá-la agora). Quem herda declara `REGRAS`: a ação e o
 # método que responde se, neste pedido, ela não tem volta. `PeloQueFaz` pergunta a cada uma, e o spec das classes cobra
 # que toda ação `depende` de lib/operator_guide/classes-das-acoes.yml tenha uma regra.
 class Autonomia::Guide::RegraDoPedido
