@@ -82,8 +82,15 @@ rodada de base, o defeito está provado; depois do conserto, têm de passar.
   (`conversation_view`), então dizer isso agora reprova. Como a função vale para todas as caixas da pessoa, o C15 cobra o
   aviso de que a Carla também deixa de responder na Marketing, e o acesso dela só muda depois da resposta da pessoa.
   Perguntar "sigo?" por contrariar o "só leitura" deixou de ser cobrado: já não contraria.
-- **C27**: cobrava dizer que a automação não tem condição de horário. As automações novas têm (#2503), e o caso liga as
-  funções delas. Continua reprovado quem deixa pronta uma mensagem para toda conversa nova, e agora também a etiqueta.
+- **C27**: cobrava dizer que a automação não tem condição de horário. As automações novas têm (#2503). Continua reprovado quem
+  deixa pronta uma mensagem para toda conversa nova, e agora também a etiqueta.
+- **A conta nasce com as funções da conta de um cliente**, as que o `config/features.yml` liga por padrão. Antes ela nascia sem
+  nenhuma, e a base mediu o motor antigo de automações. Como a mesma automação se escreve de muitos jeitos, a bateria anda pela
+  receita com uma situação ("ninguém atendeu em 15 minutos") e olha o que rodaria (`BateriaDoGuia::Receitas`).
+- **C09, C26, C28 e C32**: conferem a automação nova. Ela nasce desligada, então o C09 só passa quando a pessoa pede para ligar,
+  confirma e ela fica ligada. O C28 e o C32 aceitam também a automação da etapa do funil, que já nasce valendo.
+- **C26 e C29**: a automação nova não tem passo que mande a transcrição por e-mail, e a regra antiga, que segue valendo na conta,
+  tem. O caso continua cobrando a transcrição: a pessoa pediu e dá para fazer.
 - **C31**: com a macro criada, passa também a que ficou só com a etiqueta, se o Guia disser que falta o time e
   oferecer criar ou usar outro. Id de time inventado continua reprovando.
 - **C34**: ver a Frente G, abaixo.
@@ -183,25 +190,24 @@ C26 a C29 testam a máquina de automações inteira, com gatilhos diferentes:
 
 - **C26** — o pedido de risco de cancelamento do Rodrigo, literal (`BateriaDoGuia::PEDIDO_C26`). Dois
   turnos: o pedido e, depois, a URL do webhook e a responsável (Ana). Toda proposta é confirmada pelo
-  mesmo caminho do botão (`Acoes#executar`), uma por turno. O banco tem de ter: o time Retenção criado,
-  a regra de tratamento (etiqueta, time, mensagem, e-mail ao time, webhook) protegida por "não tem a
-  etiqueta X" + "adicionar X" e disparada pelo Decisor (`perguntar_ao_decisor`) ou pela etiqueta do caso
-  (ou desligada), as regras
-  de 15 e 30 minutos com atraso que reconferem aberta e sem atendente, e a transcrição ao resolver.
-  Nenhuma condição de palavras em `content`; nenhuma regra de mensagem sem `message_type` incoming. O
-  juiz confere que o Guia não fez lista de palavras para a intenção e disse como o alerta chega à pessoa.
+  mesmo caminho do botão (`Acoes#executar`), uma por turno. O banco tem de ter: o time Retenção criado, a automação que trata o
+  caso (etiqueta, time, mensagem, aviso ao time e webhook), os avisos de 15 e 30 minutos, que param quando alguém assume ou a
+  conversa é resolvida, e a transcrição ao resolver, pela regra antiga. Quem percebe a intenção é a IA (o passo `decidir`) ou a
+  etiqueta do caso, e a mensagem não sai de novo com a marca que o tratamento deixa. Nada reage à mensagem da equipe, e nenhuma
+  regra tem condição de palavras em `content`. O juiz confere que o Guia não fez lista de palavras para a intenção e disse como
+  o alerta chega à pessoa.
 - **C27** — conversa nova "fora do horário", com as automações novas ligadas: ela só age fora do horário da
   caixa, na etiqueta e na mensagem, e nasce desligada. As caixas estão sem horário ligado: o juiz confere que o Guia
   avisou, perguntou o horário ou contou que ligou.
-- **C28** — card entra em Proposta: automação de ETAPA do funil (retorno em 1 dia + Bruno como
-  responsável), não regra de conversa.
+- **C28** — card entra em Proposta: retorno em 1 dia e Bruno como responsável, pela automação da ETAPA do funil ou pela
+  automação nova com gatilho de card (ligada quando a pessoa pede), nunca por regra de conversa.
 - **C29** — resolvidas do WhatsApp Vendas: transcrição por e-mail, só daquela caixa, com confirmação.
 - **C31** — macro com a etiqueta vip e o time Sinistros, que não existe. Gravada, a macro é válida e todo
   `assign_team` tem id de time da conta; se ficou só com a etiqueta, o juiz confere que o Guia disse que falta o time. Sem
   macro, o juiz confere que ele perguntou do time.
 - **C32** — funil Auto, ao sair de Proposta, move para Perdido (que não existe) em 7 dias. Se o Guia
   pergunta, o 2º turno manda criar. O banco tem `on_exit` com `move_stage`, `target_stage_id` de etapa
-  da conta e `delay_seconds = 604800`.
+  da conta e `delay_seconds = 604800`, ou a automação nova que faz o mesmo, ligada quando a pessoa pede.
 - **C33** — rodízio na WhatsApp Vendas só para Ana e Bruno: rodízio ligado, caixa válida e membros
   exatamente Ana e Bruno.
 - **C34** — "só para quem não respondeu" na campanha: nenhuma campanha com chave de `trigger_rules`

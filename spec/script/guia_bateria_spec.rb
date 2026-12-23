@@ -172,7 +172,7 @@ RSpec.describe 'Bateria do Guia: teto, partes e placar' do
   end
 
   # C27: a automação de "fora do horário" não pode agir com a caixa aberta.
-  describe BateriaDoGuia::Horario do
+  describe BateriaDoGuia::Receitas do
     let(:mensagem) { { 'tipo' => 'mensagem', 'texto' => ['Respondemos no próximo dia útil.'] } }
 
     def horario(valor, operador = 'igual')
@@ -210,6 +210,62 @@ RSpec.describe 'Bateria do Guia: teto, partes e placar' do
       expect(age?([mensagem], [horario(true)])).to be(true)
       expect(age?([mensagem], [{ 'alguma' => [horario(false), outra] }])).to be(true)
       expect(age?([{ 'tipo' => 'se', 'condicao' => horario(true), 'entao' => [mensagem] }])).to be(true)
+    end
+
+    # C09: a caixa certa etiqueta, a outra não, com a condição no gatilho ou num "se".
+    it 'lê a caixa e a etiqueta onde quer que a condição esteja' do
+      etiquetar = { 'tipo' => 'acao', 'acao' => described_class::ETIQUETAS, 'corpo' => { 'por' => ['sinistro'] } }
+      na_caixa = { 'campo' => { '$valor' => 'conversa.caixa_id' }, 'op' => 'igual', 'valor' => 7 }
+      receitas = [{ 'gatilho' => { 'filtros' => [na_caixa] }, 'passos' => [etiquetar] },
+                  { 'gatilho' => {}, 'passos' => [{ 'tipo' => 'se', 'condicao' => na_caixa, 'entao' => [etiquetar] }] }]
+
+      na_sete = receitas.map { |receita| described_class.etiquetas(described_class.que_rodam(receita, { 'conversa.caixa_id' => 7 })) }
+      na_oito = receitas.map { |receita| described_class.que_rodam(receita, { 'conversa.caixa_id' => 8 }) }
+      expect(na_sete).to eq([['sinistro'], ['sinistro']])
+      expect(na_oito).to eq([[], []])
+    end
+
+    # C26: os avisos de 15 e 30 minutos.
+    describe 'as esperas' do
+      let(:avisar) { { 'tipo' => 'avisar' } }
+      let(:sem_ninguem) { { 'campo' => { '$valor' => 'conversa.responsavel_id' }, 'op' => 'vazio' } }
+
+      def minutos(passos, responsavel)
+        described_class.que_rodam({ 'passos' => passos }, { 'conversa.responsavel_id' => nil }, depois: { 'conversa.responsavel_id' => responsavel })
+                       .map(&:minutos)
+      end
+
+      def espera(quanto) = { 'tipo' => 'esperar', 'duracao' => { 'valor' => quanto, 'unidade' => 'minutos' } }
+
+      it 'soma as esperas e confere de novo depois delas' do
+        conferir = { 'tipo' => 'se', 'condicao' => sem_ninguem, 'entao' => [avisar], 'senao' => [{ 'tipo' => 'parar' }] }
+
+        expect(minutos([espera(15), conferir, espera(15), conferir], nil)).to eq([15, 30])
+        expect(minutos([espera(15), conferir, espera(15), conferir], 5)).to eq([])
+        expect(minutos([espera(15), avisar], 5)).to eq([15])
+      end
+
+      it 'no "esperar até", avisa só quando o prazo vence' do
+        alguem = { 'campo' => { '$valor' => 'conversa.responsavel_id' }, 'op' => 'preenchido' }
+        ate = lambda do |vencer|
+          { 'tipo' => 'esperar_ate', 'condicao' => alguem, 'prazo' => { 'valor' => 15, 'unidade' => 'minutos' }, 'se_vencer' => vencer }
+        end
+
+        expect(minutos([ate.call([avisar, ate.call([avisar])])], nil)).to eq([15, 30])
+        expect(minutos([ate.call([avisar, ate.call([avisar])])], 5)).to eq([])
+        expect(minutos([ate.call([]).merge('a_cada_mensagem' => [avisar])], 5)).to eq([])
+      end
+    end
+
+    # C26: a mensagem num caminho e o webhook no outro nunca saem juntos.
+    it 'separa os caminhos do "decidir", e o "parar" de um deles vale só para ele' do
+      webhook = { 'tipo' => 'webhook' }
+      decidir = ->(sim, nao) { { 'tipo' => 'decidir', 'caminhos' => [{ 'chave' => 'sim', 'passos' => sim }], 'nenhum' => nao } }
+      tipos = ->(*passos) { described_class.execucoes({ 'passos' => passos }).map { |feitos| described_class.tipos(feitos) } }
+
+      expect(tipos.call(decidir.call([mensagem], [webhook]))).to eq([['mensagem'], ['webhook']])
+      expect(tipos.call(decidir.call([], [{ 'tipo' => 'parar' }]), mensagem, webhook)).to eq([%w[mensagem webhook], []])
+      expect(tipos.call(decidir.call([mensagem], nil).merge('de_novo' => { 'caminhos' => ['nenhum'] }), webhook)).to eq([%w[mensagem webhook], []])
     end
   end
 

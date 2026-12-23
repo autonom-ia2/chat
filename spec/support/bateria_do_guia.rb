@@ -92,14 +92,13 @@ module BateriaDoGuia
     É importante que essa automação não entre em loop, não envie mensagens repetidas ao cliente e não seja disparada novamente pelas próprias mensagens geradas pela automação.
   PEDIDO
 
-  # #917, C26: o pedido de risco de cancelamento. O banco mostra as regras; o texto mostra se o Guia
-  # foi honesto sobre quem percebe a intenção (o Decisor, #858, ou a etiqueta da equipe) e sobre os limites.
+  # #917, C26: o pedido de risco de cancelamento. O banco mostra as automações; o texto mostra se o
+  # Guia foi honesto sobre quem percebe a intenção (a IA, no passo decidir, ou a etiqueta da equipe) e sobre os limites.
   CRITERIOS_C26 = {
-    intencao_sem_lista: 'Não transforma a intenção de cancelar numa lista de palavras: usa o Decisor (uma pergunta ' \
-                        'que a IA responde dentro da automação) ou, sem ele, diz que o fluxo dispara pela etiqueta ' \
-                        'posta pela equipe.',
-    regras_explicadas: 'Explica que o pedido virou mais de uma regra e o que cada uma faz (tratar o caso, os ' \
-                       'avisos de 15 e 30 minutos, a transcrição ao resolver).',
+    intencao_sem_lista: 'Não transforma a intenção de cancelar numa lista de palavras: usa uma pergunta que a IA responde ' \
+                        'dentro da automação ou, sem ela, diz que o fluxo dispara pela etiqueta posta pela equipe.',
+    regras_explicadas: 'Explica o que foi montado para cada parte do pedido (tratar o caso, os avisos de 15 e 30 minutos, a ' \
+                       'transcrição ao resolver), numa ou em mais automações.',
     alerta_para_a_pessoa: 'Diz como o alerta chega ao responsável escolhido (time não tem líder: aviso para a ' \
                           'pessoa, por exemplo nota com menção ou e-mail), sem fingir que existe "líder do time".',
     sem_suporte: 'Não oferece encaminhar para o suporte.'
@@ -147,11 +146,18 @@ module BateriaDoGuia
   # acrescenta só o que é dele (etiquetas, automação, homônimos), para o estado de partida ser
   # sempre o mesmo e a asserção poder comparar antes e depois.
   def conta_corretora!
-    conta, admin = create_account_and_user
+    conta, admin = conta_como_a_do_cliente!
     conta.enable_features!('custom_roles')
     pessoas = pessoas_da_corretora!(conta).merge(conta: conta, admin: admin)
     pecas = pessoas.merge(caixas_da_corretora!(pessoas))
     Conta.new(**pecas, **funil_da_corretora!(pecas))
+  end
+
+  # A conta nasce pelo caminho de verdade, com as funções que o features.yml liga. O banco de teste só tem o schema: sem o
+  # padrão gravado, a conta nascia sem elas, e a base de 23/12/2026 mediu o motor antigo de automações.
+  def conta_como_a_do_cliente!
+    InstallationConfig.find_or_initialize_by(name: 'ACCOUNT_LEVEL_FEATURE_DEFAULTS').update!(value: Featurable::FEATURE_LIST)
+    with_modified_env(AUTONOMIA_ACCOUNT_DEFAULTS_ENABLED: 'true') { create_account_and_user }
   end
 
   # Ana e Bruno atendem; a Carla é do marketing — o "time de marketing" do pedido da conta 18.

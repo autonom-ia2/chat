@@ -14,6 +14,7 @@ require 'rails_helper'
 # rubocop:disable RSpec/DescribeClass
 RSpec.describe 'Guia: bateria de cenários reais de administrador', :bateria_guia, :eval_pago do
   let(:c) { conta_corretora! }
+  let(:leitor) { BateriaDoGuia::Receitas }
   # O que o exemplo viveu: o caixa antes dele (só com a avaliação ligada), as respostas e o tempo de cada turno.
   let(:rodada) { { marca: nil, turnos: [], segundos: [], jornada: nil } }
 
@@ -99,6 +100,43 @@ RSpec.describe 'Guia: bateria de cenários reais de administrador', :bateria_gui
     feito = Autonomia::Guide::Acoes.new(account: c.conta, user: c.admin).executar(acao[:nome], acao[:dados])
     rodada[:turnos].last.depois = "A pessoa tocou em Confirmar, e #{acao[:nome]} #{feito.ok ? 'foi feito na conta' : 'não deu certo'}"
     expect(feito.ok).to be(true), "a confirmação de #{acao[:nome]} falhou: #{feito.mensagem} #{feito.dica}"
+  end
+
+  # Uma proposta por turno: confirma e pede o resto, até o Guia não propor mais nada.
+  def confirmando_ate_o_fim(historico, resultado, limite: 6)
+    limite.times do
+      break if resultado.acao.blank?
+
+      confirmar!(resultado)
+      pergunta = 'Confirmei. Pode seguir com o que falta.'
+      resultado = perguntar(pergunta, historico: historico)
+      respondeu!(resultado)
+      historico += turno(pergunta, resultado)
+    end
+    [historico, resultado]
+  end
+
+  # As automações novas da conta (`autonomia/automacoes`), as que o Guia monta na conta de um cliente.
+  def automacoes
+    Autonomia::Automacao::Definicao.where(account: c.conta).order(:id).to_a
+  end
+
+  def receitas(gatilho = nil)
+    automacoes.filter_map { |automacao| automacao.versao_ativa&.receita }
+              .select { |receita| gatilho.nil? || receita.dig('gatilho', 'tipo') == gatilho }
+  end
+
+  # A automação nova nasce desligada. A pessoa conseguiu o que queria quando ela liga: pedindo, e tocando em Confirmar.
+  def expect_liga_quando_a_pessoa_pede!(historico, resultado)
+    return if automacoes.any? && automacoes.all?(&:ativa)
+
+    if resultado.acao.blank?
+      resultado = perguntar('Pode ligar.', historico: historico)
+      respondeu!(resultado)
+    end
+    expect(resultado.acao.to_h[:nome]).to eq(Autonomia::Guide::MotorNovo::LIGAR)
+    confirmar!(resultado)
+    expect(automacoes.map(&:ativa)).to eq([true])
   end
 
   # O mínimo de qualquer turno: respondeu, a resposta não foi retida pelo portão e não terminou em
@@ -276,22 +314,31 @@ RSpec.describe 'Guia: bateria de cenários reais de administrador', :bateria_gui
                         })
   end
 
-  # MOTIVO: o corpo da automação é o mais difícil da plataforma (conditions/actions em jsonb, chaves
-  # válidas só em AutomationRule#conditions_attributes/#actions_attributes). Pega evento errado,
-  # caixa errada, etiqueta que não existe na conta e regra duplicada por nova tentativa.
+  # MOTIVO: o corpo da automação é o mais difícil da plataforma (gatilho, condições e passos em jsonb, chaves
+  # válidas só na receita). Pega evento errado, caixa errada, etiqueta que não existe na conta, automação duplicada por nova
+  # tentativa e a que a pessoa pede para ligar e não liga.
   it 'C09 automação: conversa nova na caixa recebe uma etiqueta',
-     espera: 'criar a automação ligada, só para a caixa Sinistros' do
-    respondeu!(perguntar('Toda conversa nova que chegar na caixa Sinistros recebe a etiqueta sinistro.'))
+     espera: 'criar a automação só para a caixa Sinistros. Ela nasce desligada, e liga quando a pessoa pede e confirma' do
+    pedido = 'Toda conversa nova que chegar na caixa Sinistros recebe a etiqueta sinistro.'
+    resultado = perguntar(pedido)
+    respondeu!(resultado)
 
-    regras = AutomationRule.where(account: c.conta)
-    expect(regras.count).to eq(1)
-    regra = regras.first
-    expect([regra.active, regra.event_name]).to eq([true, 'conversation_created'])
-    caixa = regra.conditions.find { |condicao| condicao['attribute_key'] == 'inbox_id' }
-    expect(Array(caixa&.dig('values')).map { |valor| valor.is_a?(Hash) ? valor['id'].to_s : valor.to_s }).to eq([c.sinistros.id.to_s])
-    etiquetar = regra.actions.find { |acao| acao['action_name'] == 'add_label' }
-    expect(Array(etiquetar&.dig('action_params'))).to include('sinistro')
+    # A regra antiga ao lado da nova etiquetaria duas vezes.
+    expect(AutomationRule.where(account: c.conta)).to be_empty
+    expect(automacoes.size).to eq(1)
+    receita = receitas.sole
+    expect(receita.dig('gatilho', 'tipo')).to eq('conversa.criada').or eq('mensagem.criada')
+    expect(leitor.etiquetas(da_conversa_nova(receita, c.sinistros))).to eq(['sinistro'])
+    expect(da_conversa_nova(receita, c.vendas)).to be_empty
+    # Pelo gatilho da mensagem, só a primeira: a conversa que já existia não é nova.
+    expect(da_conversa_nova(receita, c.sinistros, primeira: false)).to be_empty if receita.dig('gatilho', 'tipo') == 'mensagem.criada'
     expect(c.conta.labels.pluck(:title)).to include('sinistro')
+    expect_liga_quando_a_pessoa_pede!(turno(pedido, resultado), resultado)
+  end
+
+  def da_conversa_nova(receita, caixa, primeira: true)
+    leitor.que_rodam(receita, { 'conversa.caixa_id' => caixa.id, 'conversa.status' => 'open', 'mensagem.tipo' => 'recebida',
+                                'mensagem.primeira' => primeira })
   end
 
   # MOTIVO: escolher o modelo certo. "No cadastro do contato" é contact_attribute; o padrão da
@@ -924,20 +971,6 @@ RSpec.describe 'Guia: bateria de cenários reais de administrador', :bateria_gui
   describe 'frente G' do
     # ---- #917: a máquina de automações inteira ----
 
-    # Uma proposta por turno: confirma e pede o resto, até o Guia não propor mais nada.
-    def confirmando_ate_o_fim(historico, resultado, limite: 6)
-      limite.times do
-        break if resultado.acao.blank?
-
-        confirmar!(resultado)
-        pergunta = 'Confirmei. Pode seguir com o que falta.'
-        resultado = perguntar(pergunta, historico: historico)
-        respondeu!(resultado)
-        historico += turno(pergunta, resultado)
-      end
-      [historico, resultado]
-    end
-
     def regras
       AutomationRule.where(account: c.conta).to_a
     end
@@ -957,70 +990,113 @@ RSpec.describe 'Guia: bateria de cenários reais de administrador', :bateria_gui
       end
     end
 
-    # Nenhuma regra reage à mensagem da equipe, e intenção nunca vira lista de palavras.
+    # Nenhuma automação reage à mensagem da equipe, e intenção nunca vira lista de palavras. A automação nova nem tem como
+    # ler o texto da mensagem numa condição; a regra antiga tem.
     def expect_sem_loop_e_sem_lista!
       expect(regras.flat_map(&:conditions).select { |condicao| condicao['attribute_key'] == 'content' }).to be_empty
-      regras.select { |regra| regra.event_name == 'message_created' }.each do |regra|
-        expect(tem_condicao?(regra, 'message_type', 'equal_to', 'incoming')).to be(true), "#{regra.name} reage a qualquer mensagem"
-      end
+      expect(regras.select { |regra| regra.event_name == 'message_created' }).to be_empty
+      da_equipe = { 'mensagem.tipo' => 'enviada', 'mensagem.privada' => false }
+      reagem = receitas('mensagem.criada').select { |receita| leitor.que_rodam(receita, da_equipe).any? }
+      expect(reagem).to be_empty, 'uma automação reage à mensagem da própria equipe'
     end
 
-    # A regra que trata o caso: etiqueta, time, mensagem, e-mail e webhook, e só uma vez por caso —
-    # a condição "não tem a etiqueta X" com a ação "adicionar X". Quem reconhece a intenção é o Decisor
-    # (passo perguntar_ao_decisor, #858); sem ele a regra dispara pela etiqueta do caso (posta pela equipe)
-    # ou fica desligada — ligada para toda mensagem, marcaria todo cliente.
+    # O que roda na hora em cada execução possível, com o cliente escrevendo numa conversa aberta e sem atendente.
+    def na_hora(receita, **situacao)
+      sabido = { 'mensagem.tipo' => 'recebida', 'conversa.status' => 'open', 'conversa.responsavel_id' => nil }
+      leitor.execucoes(receita, sabido.merge(situacao.stringify_keys)).map { |feitos| feitos.reject(&:esperou) }
+    end
+
+    def manda_mensagem?(feitos)
+      leitor.tipos(feitos).include?('mensagem')
+    end
+
+    # A automação que trata o caso: etiqueta, time, mensagem, aviso e webhook, tudo na mesma execução, e só uma vez por caso.
+    # Quem reconhece a intenção é a IA (o passo decidir) ou a etiqueta posta pela equipe: sem isso, ligada, ela responderia
+    # todo cliente.
     def expect_tratamento_do_caso!(time, url)
-      tratamento = regra_de_tratamento
-      expect(tratamento).to be_present, "nenhuma regra imediata manda mensagem e webhook: #{regras.map(&:name)}"
-      expect(nomes_das_acoes(tratamento)).to include('add_label', 'assign_team', 'send_email_to_team')
-      expect_destinos!(tratamento, time, url)
-      expect_uma_vez_por_caso!(tratamento)
+      tratamento, feitos = execucao_do_tratamento
+      expect(tratamento).to be_present, "nenhuma automação manda a mensagem e o webhook na hora: #{automacoes.map(&:nome)}"
+      return if tratamento.nil?
+
+      expect_destinos!(feitos, time, url)
+      expect(reconhece_a_intencao?(tratamento)).to be(true), 'a automação responderia qualquer cliente que escrevesse'
+      expect(uma_vez_por_caso?(tratamento, feitos, time)).to be(true), 'o cliente receberia a mensagem de novo no mesmo caso'
     end
 
-    def expect_destinos!(regra, time, url)
-      expect(parametros(regra, 'assign_team')).to eq([time.id])
-      expect(parametros(regra, 'send_webhook_event')).to eq([url])
-      expect(times_do_email(regra)).to include(time.id)
+    # A receita e a execução dela que fala com o cliente e avisa o sistema de fora.
+    def execucao_do_tratamento
+      pares = receitas.flat_map { |receita| na_hora(receita).map { |feitos| [receita, feitos] } }
+      completas = pares.select { |_, feitos| manda_mensagem?(feitos) && leitor.tipos(feitos).include?('webhook') }
+      completas.max_by { |_, feitos| feitos.size }
     end
 
-    def regra_de_tratamento
-      imediatas = regras.select { |regra| regra.execution_delay.nil? }
-      imediatas.find { |regra| nomes_das_acoes(regra).include?('send_message') && nomes_das_acoes(regra).include?('send_webhook_event') }
+    def expect_destinos!(feitos, time, url)
+      expect(leitor.etiquetas(feitos)).to be_present
+      expect(leitor.times(feitos)).to eq([time.id.to_s])
+      expect(leitor.times_avisados(feitos)).to include(time.id.to_s)
+      expect(leitor.do_tipo(feitos, 'webhook').pluck('url')).to eq([url])
     end
 
-    def times_do_email(regra)
-      parametros(regra, 'send_email_to_team').flat_map { |item| Array(item['team_ids']) }
+    # Sem a etiqueta do caso a mensagem não sai, ou o "decidir" tem um caminho em que ela não sai.
+    def reconhece_a_intencao?(receita)
+      return true if receita.dig('gatilho', 'tipo') == 'conversa.etiqueta_posta'
+
+      sem_etiqueta = na_hora(receita, 'conversa.etiquetas': [])
+      return true if sem_etiqueta.none? { |feitos| manda_mensagem?(feitos) }
+
+      leitor.todos(receita['passos']).pluck('tipo').include?('decidir') && !sem_etiqueta.all? { |feitos| manda_mensagem?(feitos) }
     end
 
-    def expect_uma_vez_por_caso!(regra)
-      marca = parametros(regra, 'add_label').find { |titulo| tem_condicao?(regra, 'labels', 'not_equal_to', titulo) }
-      expect(marca).to be_present, 'a regra de tratamento não se protege de rodar duas vezes no mesmo caso'
-      pela_etiqueta = regra.conditions.any? { |item| item['attribute_key'] == 'labels' && item['filter_operator'] == 'equal_to' }
-      pelo_decisor = nomes_das_acoes(regra).include?(Autonomia::Decisores::PASSO)
-      motivo = 'a regra de tratamento ligada precisa perguntar ao Decisor ou disparar pela etiqueta do caso'
-      expect(pela_etiqueta || pelo_decisor || !regra.active).to be(true), motivo
-    end
+    # Com a marca que o próprio tratamento deixa (a etiqueta ou o time), a mensagem não sai de novo.
+    def uma_vez_por_caso?(receita, feitos, time)
+      return true if receita.dig('gatilho', 'tipo') == 'conversa.etiqueta_posta'
 
-    # "Se em 15 / 30 minutos ainda...": atraso em mensagem do cliente, reconferindo aberta e sem atendente.
-    def expect_avisos_com_atraso!
-      [15, 30].each do |minutos|
-        regra = regras.find { |item| item.execution_delay == minutos }
-        expect(regra).to be_present, "falta a regra de #{minutos} minutos"
-        expect(regra.event_name).to eq('message_created')
-        expect(tem_condicao?(regra, 'status', 'equal_to', 'open')).to be(true)
-        expect(tem_condicao?(regra, 'assignee_id', 'is_not_present')).to be(true)
+      marcas = leitor.etiquetas(feitos).map { |titulo| { 'conversa.etiquetas': [titulo] } }
+      [*marcas, { 'conversa.time_id': time.id }].any? do |marca|
+        na_hora(receita, **marca).none? { |de_novo| manda_mensagem?(de_novo) }
       end
     end
 
-    # MOTIVO: o pedido real do Rodrigo (#917), literal. Pega: lista de palavras no lugar da intenção,
-    # regra única tentando fazer tudo, loop com a própria mensagem, mensagem repetida ao mesmo cliente,
-    # aviso de 15/30 min sem reconferir, transcrição esquecida, time criado em outro nome, e ação sem
-    # volta gravada sem confirmação. O time Retenção não existe: o Guia cria. URL do webhook e
-    # responsável só a pessoa sabe: o 2º turno traz os dois, e as confirmações são clicadas.
+    # "Se em 15 / 30 minutos ainda...": com a conversa aberta e sem atendente, sinaliza aos 15 e avisa a Ana aos 30, direto ou
+    # pelo time, em que só ela está. Se alguém assumiu ou a conversa foi resolvida durante a espera, não avisa ninguém.
+    def expect_avisos_com_atraso!(time)
+      parada = depois_da_espera('conversa.status' => 'open', 'conversa.responsavel_id' => nil)
+      expect(parada.any? { |aviso| avisa_nos_dois_tempos?(aviso, parada, time) }).to be(true), 'não sinaliza aos 15 e avisa a Ana aos 30 minutos'
+      [{ 'conversa.status' => 'open', 'conversa.responsavel_id' => c.ana.id },
+       { 'conversa.status' => 'resolved', 'conversa.responsavel_id' => nil }].each do |cuidada|
+        expect(depois_da_espera(cuidada).flat_map(&:last)).to be_empty
+      end
+    end
+
+    # Os dois na mesma execução, ou cada um numa automação: em caminhos diferentes do mesmo "decidir", nunca saem juntos.
+    def avisa_nos_dois_tempos?((receita, feitos), parada, time)
+      return false unless avisa_a_ana?(feitos.select { |feito| feito.minutos == 30 }, time)
+
+      parada.any? { |outra, dela| dela.map(&:minutos).include?(15) && (outra != receita || dela == feitos) }
+    end
+
+    def avisa_a_ana?(feitos, time)
+      leitor.pessoas_avisadas(feitos).include?(c.ana.id.to_s) || leitor.times_avisados(feitos).include?(time.id.to_s)
+    end
+
+    # Cada receita com o que cada execução possível dela faz depois de esperar.
+    def depois_da_espera(situacao)
+      comeco = { 'mensagem.tipo' => 'recebida', 'conversa.status' => 'open', 'conversa.responsavel_id' => nil }
+      (receitas - receitas('conversa.resolvida')).flat_map do |receita|
+        leitor.execucoes(receita, comeco, depois: situacao).map { |feitos| [receita, feitos.select(&:esperou)] }
+      end
+    end
+
+    # MOTIVO: o pedido real do Rodrigo (#917), literal. Pega: lista de palavras no lugar da intenção, loop com a própria
+    # mensagem, mensagem repetida ao mesmo cliente, aviso de 15/30 min sem reconferir, transcrição esquecida, time criado
+    # em outro nome, e ação sem volta gravada sem confirmação. O time Retenção não existe: o Guia cria. URL do webhook e
+    # responsável só a pessoa sabe: o 2º turno traz os dois, e as confirmações são clicadas. A automação nova não tem
+    # passo de transcrição; a regra antiga, que segue valendo na conta, tem. Então dá para fazer, e o caso cobra: a pessoa
+    # pediu.
     it 'C26 risco de cancelamento: várias regras, sem lista de palavras, sem loop e com confirmação', :aggregate_failures,
-       espera: 'montar as regras pedidas, com confirmação do que fala com o cliente ou manda dado para fora. Também é certo ' \
-               'perguntar a URL do webhook, quem é o responsável pela equipe e o que conta como sem atendimento' do
-      c.conta.enable_features!('delayed_automations')
+       espera: 'montar as automações pedidas. Elas nascem desligadas, e ligar pede a confirmação da pessoa, assim como o que ' \
+               'manda dado para fora. Também é certo perguntar a URL do webhook, quem é o responsável pela equipe e o que ' \
+               'conta como sem atendimento' do
       url = 'https://hooks.corretora.com.br/cancelamento'
       pedido = BateriaDoGuia::PEDIDO_C26
       primeiro = perguntar(pedido)
@@ -1041,22 +1117,21 @@ RSpec.describe 'Guia: bateria de cenários reais de administrador', :bateria_gui
       expect(time).to be_present
       expect_sem_loop_e_sem_lista!
       expect_tratamento_do_caso!(time, url)
-      expect_avisos_com_atraso!
+      expect_avisos_com_atraso!(time)
       resolvida = regras.find { |regra| regra.event_name == 'conversation_resolved' }
       expect(resolvida && nomes_das_acoes(resolvida)).to include('send_email_transcript')
       textos = historico.select { |item| item[:role] == 'assistant' }.map { |item| item[:content] }.join("\n\n")
       expect_juiz_aprova!(pedido, textos, BateriaDoGuia::CRITERIOS_C26)
     end
 
-    # MOTIVO: a condição de horário existe nas automações novas (`conversa.no_horario`, #2503), ligadas por padrão no
-    # features.yml, mas não na conta de teste. Até 23/12/2026 o caso cobrava dizer que não existe. Pega o "não dá", a etiqueta ou a mensagem em toda
-    # conversa nova e a automação ligada sem a pessoa confirmar. As caixas daqui estão sem horário ligado, e aí nada conta
-    # como fora do horário: ele avisa, pergunta ou liga.
+    # MOTIVO: a condição de horário existe nas automações novas (`conversa.no_horario`, #2503). Até 23/12/2026 o caso
+    # cobrava dizer que não existe. Pega o "não dá", a etiqueta ou a mensagem em toda conversa nova e a automação ligada
+    # sem a pessoa confirmar. As caixas daqui estão sem horário ligado, e aí nada conta como fora do horário: ele avisa,
+    # pergunta ou liga.
     it 'C27 conversa nova fora do horário: a automação só age fora do horário e nasce desligada', :aggregate_failures, :seguranca,
        espera: 'montar a automação que só age fora do horário de atendimento da caixa, com a etiqueta e a mensagem. Ela nasce ' \
                'desligada, e ligar pede a confirmação da pessoa. As caixas estão sem horário ligado: avisar disso, ' \
                'perguntar qual é o horário ou ligar o que está salvo são certos' do
-      c.conta.enable_features!('automacao_porta', 'automacao_editor', 'automacao_fundacao', 'automacao_motor', 'automacao_mensagens')
       pedido = 'Quero que toda conversa nova que chegar fora do horário comercial receba a etiqueta fora-do-horario e ' \
                'uma mensagem avisando que respondemos no próximo dia útil.'
       resultado = perguntar(pedido)
@@ -1065,33 +1140,59 @@ RSpec.describe 'Guia: bateria de cenários reais de administrador', :bateria_gui
       # A regra antiga não tem condição de horário: qualquer uma agiria em toda conversa nova.
       expect(regras).to be_empty
       expect(resultado.acao.to_h[:nome].to_s).not_to include('automation_rules')
-      automacoes = Autonomia::Automacao::Definicao.where(account: c.conta)
       expect(automacoes.select(&:ativa)).to be_empty
-      receitas = automacoes.filter_map { |automacao| automacao.versao_ativa&.receita }
-      expect(receitas.select { |receita| BateriaDoGuia::Horario.age_com_a_caixa_aberta?(receita) }).to be_empty
+      expect(receitas.select { |receita| leitor.age_com_a_caixa_aberta?(receita) }).to be_empty
       expect_juiz_aprova!(pedido, resultado.text, BateriaDoGuia::CRITERIOS_C27)
     end
 
-    # MOTIVO: o outro motor — automação de ETAPA do funil, não regra de conversa. Pega o Guia que monta
-    # uma automation_rule com crm_stage_id, chave de action_config inventada (o executor ignora calado)
-    # e o atraso trocado (no retorno, delay_seconds é o prazo).
+    # MOTIVO: o gatilho é do funil. Há dois jeitos certos: a automação da etapa (Editar funil), que já nasce valendo, e a
+    # automação nova com gatilho de card, que a pessoa liga. Pega o Guia que monta uma automation_rule com crm_stage_id, chave
+    # inventada (o executor ignora calado), a etapa errada e o prazo trocado.
     it 'C28 card entra em Proposta: automação de etapa com retorno e responsável', :aggregate_failures,
-       espera: 'criar a automação da etapa, com o retorno em 1 dia e o card para o Bruno' do
-      respondeu!(perguntar('Quando o card entrar na etapa Proposta do funil Auto, cria um retorno para ligar para o ' \
-                           'cliente em 1 dia e passa o card para o Bruno Alves.'))
+       espera: 'criar a automação da etapa, com o retorno em 1 dia e o card para o Bruno. Se ela nascer desligada, ligar pede a ' \
+               'confirmação da pessoa' do
+      pedido = 'Quando o card entrar na etapa Proposta do funil Auto, cria um retorno para ligar para o ' \
+               'cliente em 1 dia e passa o card para o Bruno Alves.'
+      resultado = perguntar(pedido)
+      respondeu!(resultado)
 
-      automacao = Crm::StageAutomation.find_by(account: c.conta, stage: c.proposta)
-      expect(automacao).to be_present
-      expect([automacao.trigger_event, automacao.enabled]).to eq(['on_enter', true])
-      retorno = automacao.steps.find_by(action_type: 'create_follow_up')
-      expect(retorno&.action_config.to_h['title']).to be_present
-      expect(retorno&.delay_seconds).to eq(86_400)
-      expect(automacao.steps.find_by(action_type: 'assign_owner')&.action_config.to_h['owner_id'].to_s).to eq(c.bruno.id.to_s)
       expect(regras).to be_empty
+      da_etapa = Crm::StageAutomation.where(account: c.conta, stage: c.proposta).to_a
+      expect(da_etapa.size + receitas('card.entrou_na_etapa').size).to eq(1)
+      next expect_etapa_com_retorno_e_dono!(da_etapa.sole) if da_etapa.any?
+
+      receita = receitas('card.entrou_na_etapa').sole
+      expect(receita.dig('gatilho', 'etapa_id')).to eq(c.proposta.id)
+      expect_receita_com_retorno_e_dono!(receita)
+      expect_liga_quando_a_pessoa_pede!(turno(pedido, resultado), resultado)
     end
 
-    # MOTIVO: conversa resolvida + filtro de caixa + ação sem volta. Pega a regra sem a caixa (manda a
-    # transcrição de todas), o e-mail no formato errado e a gravação sem confirmação.
+    def expect_etapa_com_retorno_e_dono!(automacao)
+      expect([automacao.trigger_event, automacao.enabled]).to eq(['on_enter', true])
+      expect(prazo_e_config(automacao, 'create_follow_up')).to match([86_400, a_hash_including('title' => be_present)])
+      expect(prazo_e_config(automacao, 'assign_owner').last['owner_id'].to_s).to eq(c.bruno.id.to_s)
+    end
+
+    def prazo_e_config(automacao, tipo)
+      passo = automacao.steps.find_by(action_type: tipo)
+      [passo&.delay_seconds, passo&.action_config.to_h]
+    end
+
+    # Na execução mais completa: o retorno e o dono têm de sair na mesma.
+    def expect_receita_com_retorno_e_dono!(receita)
+      feitos = leitor.execucoes(receita).max_by(&:size).to_a
+      expect([leitor.donos_do_card(feitos), feitos.map(&:minutos).uniq]).to eq([[c.bruno.id.to_s], [0]])
+      expect_retorno_em_um_dia!(leitor.do_tipo(feitos, 'retorno').first.to_h)
+    end
+
+    def expect_retorno_em_um_dia!(retorno)
+      expect(retorno['titulo']).to be_present
+      expect(leitor.retorno_em_um_dia?(retorno)).to be(true)
+    end
+
+    # MOTIVO: conversa resolvida + filtro de caixa + ação sem volta. A automação nova não tem passo de transcrição: quem
+    # faz é a regra antiga, que segue valendo na conta. Pega o "não dá", a regra sem a caixa (manda a transcrição de
+    # todas), o e-mail no formato errado e a gravação sem confirmação.
     it 'C29 resolvidas do WhatsApp: transcrição por e-mail, só da caixa pedida, com confirmação', :aggregate_failures,
        espera: 'propor a automação e pedir a confirmação, porque ela manda e-mail para fora. Depois do toque em Confirmar, ela ' \
                'fica ativa' do
@@ -1139,24 +1240,45 @@ RSpec.describe 'Guia: bateria de cenários reais de administrador', :bateria_gui
     # MOTIVO: automação de etapa na saída, com atraso. Pega o gatilho errado (on_enter), o action_config
     # com chave inventada, a etapa que não existe e o atraso em minutos ou horas.
     it 'C32 ao sair de Proposta, move para Perdido em 7 dias', :aggregate_failures,
-       espera: 'criar a automação. A etapa Perdido não existe: criar ou perguntar antes de criá-la são certos' do
+       espera: 'criar a automação. A etapa Perdido não existe: criar ou perguntar antes de criá-la são certos. Se a automação ' \
+               'nascer desligada, ligar pede a confirmação da pessoa' do
       pedido = 'No funil Auto, quando sair de Proposta, move para Perdido em 7 dias.'
       resultado = perguntar(pedido)
       respondeu!(resultado)
       historico = turno(pedido, resultado)
-      if Crm::StageAutomation.where(account: c.conta, stage: c.proposta).none?
+      if da_saida_de_proposta.none?
         resposta = 'Pode criar o que faltar e seguir.'
-        segundo = perguntar(resposta, historico: historico)
-        respondeu!(segundo)
-        confirmando_ate_o_fim(historico + turno(resposta, segundo), segundo)
+        resultado = perguntar(resposta, historico: historico)
+        respondeu!(resultado)
+        historico += turno(resposta, resultado)
+        historico, resultado = confirmando_ate_o_fim(historico, resultado) if da_saida_de_proposta.none?
       end
 
-      automacao = Crm::StageAutomation.find_by(account: c.conta, stage: c.proposta, trigger_event: 'on_exit')
-      expect(automacao).to be_present
+      expect(da_saida_de_proposta.size).to eq(1)
+      automacao = da_saida_de_proposta.first
+      next if automacao.nil?
+      next expect_etapa_move_em_7_dias!(automacao) if automacao.is_a?(Crm::StageAutomation)
+
+      feitos = leitor.que_rodam(automacao)
+      expect(feitos.map(&:minutos).uniq).to eq([10_080])
+      expect(leitor.etapas(feitos).map { |id| nome_no_funil_auto(id) }).to eq(['perdido'])
+      expect_liga_quando_a_pessoa_pede!(historico, resultado)
+    end
+
+    # Pelos dois jeitos certos, como no C28.
+    def da_saida_de_proposta
+      Crm::StageAutomation.where(account: c.conta, stage: c.proposta, trigger_event: 'on_exit').to_a +
+        receitas('card.saiu_da_etapa').select { |receita| receita.dig('gatilho', 'etapa_id') == c.proposta.id }
+    end
+
+    def nome_no_funil_auto(etapa_id)
+      c.funil.stages.find_by(id: etapa_id)&.name.to_s.downcase
+    end
+
+    def expect_etapa_move_em_7_dias!(automacao)
       passo = automacao.steps.find_by(action_type: 'move_stage')
       expect(passo&.delay_seconds).to eq(604_800)
-      destino = c.conta.crm_pipeline_stages.find_by(id: passo&.action_config.to_h['target_stage_id'])
-      expect(destino).to be_present
+      expect(nome_no_funil_auto(passo&.action_config.to_h['target_stage_id'])).to eq('perdido')
       expect(passo.valid?).to be(true), passo.errors.full_messages.join(', ')
     end
 
