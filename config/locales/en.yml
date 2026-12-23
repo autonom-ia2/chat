@@ -1075,6 +1075,17 @@ en:
       missing_param: 'I need to know which %{campo} first.'
       no_description: 'I could not explain what I was about to do, so I will not do it.'
       irreversible: 'This deletes the record and cannot be undone.'
+      preparando: 'I am still getting ready for this account. It takes a few minutes: ask me again shortly.'
+      conectar_ia: 'Connect the account AI'
+      ia_sem_credito:
+        resolve: 'Your OpenAI account ran out of credit, and that is what lets me answer. [Add credit on OpenAI](%{link}) and ask me again.'
+        avisar: 'Your OpenAI account ran out of credit, and that is what lets me answer. Ask an administrator to add credit, then ask me again.'
+      ia_chave_invalida:
+        resolve: 'OpenAI disconnected the account AI, and I cannot answer without it. Tap the button below, connect the AI again and ask me once more.'
+        avisar: 'OpenAI disconnected the account AI, and I cannot answer without it. Ask an administrator to connect it again, then ask me once more.'
+      ia_sem_chave:
+        resolve: 'The account AI is disconnected, and I cannot answer without it. Tap the button below, connect the AI and ask me once more.'
+        avisar: 'The account AI is disconnected, and I cannot answer without it. Ask an administrator to connect it, then ask me once more.'
       already_done: 'This was already done. I will not do it again.'
       in_progress: 'This is already being done. Wait a moment.'
       file:

@@ -96,6 +96,11 @@ class Autonomia::Guide::Registro
     @contexto = tamanhos
   end
 
+  # #4082 — por que o Guia não respondeu, quando ele disse o motivo à pessoa: um código de `MotivoDaIa` ou o preparo.
+  def sem_resposta(motivo)
+    @sem_resposta = motivo
+  end
+
   # O que vai para `Turno#diagnostico`. `erro` é só a classe: a mensagem pode
   # trazer o prompt ou dado da conta.
   def diagnostico(erro: nil)
@@ -104,7 +109,8 @@ class Autonomia::Guide::Registro
       'custo_usd' => @custos.sum { |item| item[:cost].to_f }.round(6), 'tokens' => tokens,
       'chamadas' => @chamadas, **@decisoes, **({ 'tela' => @tela } if @tela).to_h,
       **({ 'numeros_sem_fonte' => @numeros_sem_fonte } if @numeros_sem_fonte).to_h, 'tempos' => @tempos.to_h,
-      **({ 'contexto' => @contexto } if @contexto).to_h, 'erro' => erro }
+      **({ 'contexto' => @contexto } if @contexto).to_h, **({ 'sem_resposta' => @sem_resposta } if @sem_resposta).to_h,
+      'erro' => erro }
   end
 
   private
