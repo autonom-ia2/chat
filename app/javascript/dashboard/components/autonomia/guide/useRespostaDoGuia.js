@@ -601,19 +601,13 @@ export function useRespostaDoGuia({
     return true;
   };
 
-  // A conversa reabriu sem a mensagem que ainda ia para o servidor. Sem nada em
-  // curso, ela é relida com a mensagem dentro. Com um áudio ou uma resposta em
-  // curso, nada é interrompido: a resposta desta vem depois, pela fila.
-  const trazerDeVolta = (conversa, pedido, pergunta) => {
+  // A conversa reabriu sem a mensagem que ainda ia para o servidor: a resposta
+  // dela aparece agora ou, com algo em curso, logo depois.
+  const trazerDeVolta = (pedido, pergunta, conta) => {
     if (store.pendente()?.id === pedido.id) return;
     if (ocupado.value && pedido.junto_de) return;
     filaDepois.push({ id: pedido.id, pergunta });
-    if (ocupado.value) return;
-    // Não releu: a fila segue, e a resposta aparece do mesmo jeito.
-    abrirConversa(
-      () => AutonomiaGuideAPI.conversa(conversa),
-      () => {}
-    );
+    if (!ocupado.value) seguirFila(conta);
   };
 
   // A pessoa escreveu enquanto o Guia ainda trabalhava. A mensagem entra no
@@ -654,7 +648,7 @@ export function useRespostaDoGuia({
     })
       .then(({ data }) => {
         if (!naConversa()) {
-          if (reabriuEsta()) trazerDeVolta(conversa, data, message);
+          if (reabriuEsta()) trazerDeVolta(data, message, conta);
           return;
         }
         if (data.junto_de) {

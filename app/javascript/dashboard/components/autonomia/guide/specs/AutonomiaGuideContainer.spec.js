@@ -2590,17 +2590,7 @@ describe('AutonomiaGuideContainer — nunca no escuro', () => {
         await abrirGuardada(1);
       });
 
-      it('a mensagem chegou: ela e a resposta aparecem', async () => {
-        AutonomiaGuideAPI.conversa.mockResolvedValueOnce(
-          guardada(1, [
-            criadas,
-            {
-              pedido_id: 'pedido-2',
-              pergunta: 'e mais uma',
-              status: 'pending',
-            },
-          ])
-        );
+      it('a mensagem chegou: a resposta aparece, sem apagar o que está na tela', async () => {
         AutonomiaGuideAPI.resposta.mockResolvedValue({
           data: { status: 'done', available: true, text: 'Criei a quarta.' },
         });
@@ -2609,10 +2599,10 @@ describe('AutonomiaGuideContainer — nunca no escuro', () => {
         await esperarUmaBusca();
         await flushPromises();
 
+        expect(AutonomiaGuideAPI.conversa).toHaveBeenCalledTimes(1);
         expect(conteudos()).toEqual([
           ['user', 'cria três etiquetas'],
           ['assistant', 'Criei as três.'],
-          ['user', 'e mais uma'],
           ['assistant', 'Criei a quarta.'],
         ]);
       });
@@ -2693,19 +2683,6 @@ describe('AutonomiaGuideContainer — nunca no escuro', () => {
         await flushPromises();
 
         expect(wrapper.text()).toContain('AUTONOMIA_GUIDE.VOICE.FAILED');
-        expect(conteudos().at(-1)).toEqual(['assistant', 'Criei a quarta.']);
-      });
-
-      it('não deu para reler a conversa: a resposta aparece do mesmo jeito', async () => {
-        AutonomiaGuideAPI.conversa.mockRejectedValueOnce(new Error('sem rede'));
-        AutonomiaGuideAPI.resposta.mockResolvedValue({
-          data: { status: 'done', available: true, text: 'Criei a quarta.' },
-        });
-        voltar({ id: 'pedido-2', status: 'pending' });
-        await flushPromises();
-        await esperarUmaBusca();
-        await flushPromises();
-
         expect(conteudos().at(-1)).toEqual(['assistant', 'Criei a quarta.']);
       });
 
