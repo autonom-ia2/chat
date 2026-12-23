@@ -62,6 +62,11 @@ class Crm::MetaAds::ComentariosIa::Venda::Resposta < Autonomia::Agents::Answerer
 
   private
 
+  # A conta pode tirar a chave dela com o turno já andando, e o Answerer cairia na da plataforma. nil é a falha de IA de sempre.
+  def generate(snippets)
+    super if Crm::MetaAds::ComentariosIa::ChaveDaConta.de(@agent.account)
+  end
+
   def montar_prompt(snippets)
     @interacao = @localizacao = false
     super

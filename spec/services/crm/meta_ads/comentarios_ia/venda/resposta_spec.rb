@@ -42,6 +42,16 @@ RSpec.describe Crm::MetaAds::ComentariosIa::Venda::Resposta do
     expect(cliente).not_to have_received(:create)
   end
 
+  it 'a chave da conta saiu com o turno andando: não vai ao modelo com a da plataforma', :aggregate_failures do
+    create(:installation_config, name: 'CAPTAIN_OPEN_AI_API_KEY', value: 'chave-da-plataforma')
+    modelo({ reply: 'Oi!', venda: {} })
+    resposta = motor
+    account.hooks.where(app_id: 'crm_kanban_ai').destroy_all
+
+    expect(resposta.answer.reply).to be_blank
+    expect(cliente).not_to have_received(:create_with_tool_executor)
+  end
+
   it 'preço inventado: sai a primeira das duas versões que passar' do
     modelo({ reply: 'Sai por R$ 50.', venda: {} }, reescrita: { com_valores: 'Sai por R$ 51.', sem_valores: 'Vou confirmar o valor.' })
 

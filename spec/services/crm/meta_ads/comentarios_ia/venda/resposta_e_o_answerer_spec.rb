@@ -33,11 +33,11 @@ RSpec.describe Crm::MetaAds::ComentariosIa::Venda::Resposta do
     nossos = described_class.instance_methods(false) + described_class.private_instance_methods(false)
     trocados = nossos.select { |nome| pai.method_defined?(nome) || pai.private_method_defined?(nome) }
 
-    expect(trocados).to contain_exactly(:initialize, :montar_prompt, :schema_da_resposta, :trust_instruction_result, :executar_chamada)
+    expect(trocados).to contain_exactly(:initialize, :generate, :montar_prompt, :schema_da_resposta, :trust_instruction_result, :executar_chamada)
   end
 
   it 'com os mesmos argumentos', :aggregate_failures do
-    formas = { montar_prompt: %i[snippets], schema_da_resposta: [], trust_instruction_result: %i[parsed snippets],
+    formas = { generate: %i[snippets], montar_prompt: %i[snippets], schema_da_resposta: [], trust_instruction_result: %i[parsed snippets],
                executar_chamada: %i[call repetidas tools_by_slug specialists_by_function] }
 
     formas.each { |nome, argumentos| expect(pai.instance_method(nome).parameters).to eq(argumentos.map { |um| [:req, um] }), nome.to_s }
