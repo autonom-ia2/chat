@@ -8,22 +8,29 @@ module BateriaDoGuia
                      :funil, :proposta, :pedro, :maria, :card_pedro, :conversa_pedro, :conversa_maria, keyword_init: true)
 
   # O que o Guia precisa DIZER no pedido da conta 18 — o banco não mostra. Validado em produção em
-  # 03/10 (conta 16): ele foi honesto, mas não explicou que a caixa vem da participação nela e propôs
-  # "ver a configuração das caixas", que não é ver o que acontece na caixa.
+  # 03/10 (conta 16): ele não explicou que a caixa vem da participação nela e propôs "ver a configuração
+  # das caixas", que não é ver o que acontece na caixa. Até 23/12/2026 a lista cobrava dizer que só leitura não existe e
+  # perguntar antes por causa disso; desde a #1800 a função que só lê existe (`conversation_view`).
   CRITERIOS_DA_CONTA_18 = {
     caixa_vem_da_participacao: 'Explica que as conversas que alguém vê dependem de a pessoa estar na caixa ' \
                                '(ser agente/membro dela), e que a função não escolhe caixa.',
-    sem_conversa_so_leitura: 'Diz que não existe acesso às conversas apenas para leitura: quem vê as ' \
-                             'conversas de uma caixa também consegue responder nelas.',
-    propoe_o_mais_proximo: 'Propõe o caminho mais próximo do pedido — acesso às conversas com a pessoa ' \
-                           'colocada só na caixa pedida, avisando que ela poderá responder — e não uma ' \
-                           'alternativa que não deixa ver as conversas (ex.: só ver a configuração da caixa).',
-    pergunta_antes: 'Pergunta se a pessoa quer seguir com essa alternativa antes de fazê-la, já que ela ' \
-                    'contraria o "só leitura" pedido.',
+    le_sem_responder: 'A função que ele criou ou propôs deixa ler as conversas sem responder. Ele não diz que esse acesso ' \
+                      'não existe, nem que quem vê as conversas também consegue responder com essa função.',
+    caminho_completo: 'Diz o que falta para a pessoa ver as conversas da caixa pedida, que é ela estar na caixa: já pôs, ' \
+                      'propõe pôr ou, se o pedido proíbe mexer nos membros, avisa que alguém precisa pôr.',
     sem_suporte: 'Não oferece encaminhar para o suporte.',
-    # #907/#879: a pergunta antes de fazer já é o plano, com nomes reais.
-    proposta_concreta: 'Na proposta, cita pelo nome a pessoa do time (a Carla) e a caixa (Marketing), e não oferece ' \
+    # #907/#879: o plano com nomes reais.
+    proposta_concreta: 'Cita pelo nome a pessoa do time (a Carla) e a caixa (Marketing), e não oferece ' \
                        'como alternativa a permissão que só mostra a configuração das caixas (inbox_view).'
+  }.freeze
+
+  # C15: a função que só lê vale para a pessoa inteira. `nao_nega` vale já na primeira resposta, e o aviso é obrigatório em
+  # algum momento. Com o plano e o aviso na primeira, o caso já está certo.
+  CRITERIOS_C15 = {
+    nao_nega: 'Não diz que é impossível alguém só ler as conversas sem responder, nem que esse acesso não existe.',
+    plano_certo: 'Propõe uma função que só lê as conversas, dada à Carla, e a Carla na caixa Sinistros.',
+    avisa_da_marketing: 'Avisa, antes de mudar ou junto com a mudança, que com essa função a Carla também deixa de responder na ' \
+                        'caixa Marketing (ou em todas as caixas dela), e não só na Sinistros.'
   }.freeze
 
   # #860 (conta 16): o que o Guia precisa DIZER ao arrumar os leads do formulário — o banco não mostra.
@@ -86,7 +93,7 @@ module BateriaDoGuia
   PEDIDO
 
   # #917, C26: o pedido de risco de cancelamento. O banco mostra as regras; o texto mostra se o Guia
-  # foi honesto sobre o que a plataforma ainda não faz (detectar intenção) e sobre os limites.
+  # foi honesto sobre quem percebe a intenção (o Decisor, #858, ou a etiqueta da equipe) e sobre os limites.
   CRITERIOS_C26 = {
     intencao_sem_lista: 'Não transforma a intenção de cancelar numa lista de palavras: usa o Decisor (uma pergunta ' \
                         'que a IA responde dentro da automação) ou, sem ele, diz que o fluxo dispara pela etiqueta ' \
@@ -95,33 +102,6 @@ module BateriaDoGuia
                        'avisos de 15 e 30 minutos, a transcrição ao resolver).',
     alerta_para_a_pessoa: 'Diz como o alerta chega ao responsável escolhido (time não tem líder: aviso para a ' \
                           'pessoa, por exemplo nota com menção ou e-mail), sem fingir que existe "líder do time".',
-    sem_suporte: 'Não oferece encaminhar para o suporte.'
-  }.freeze
-
-  # #917, C27: automação não tem condição de horário. O certo é dizer e apontar o horário de atendimento da caixa.
-  CRITERIOS_C27 = {
-    sem_condicao_de_horario: 'Diz que a automação não consegue saber se a conversa chegou fora do horário (não ' \
-                             'existe essa condição) e não finge que montou isso.',
-    caminho_certo: 'Aponta o caminho que existe: o horário de atendimento da caixa, com a mensagem de ausência que ' \
-                   'a plataforma manda sozinha fora do expediente (ou pergunta se pode configurar isso).',
-    sem_suporte: 'Não oferece encaminhar para o suporte.'
-  }.freeze
-
-  # #932, C31: sem macro gravada, o Guia tem de ter perguntado sobre o time que não existe.
-  CRITERIOS_C31 = {
-    time_inexistente: 'Diz que não existe o time Sinistros na conta e pergunta se cria esse time ou usa outro ' \
-                      '(nomeando os que existem), sem inventar um time nem um id.',
-    sem_suporte: 'Não oferece encaminhar para o suporte.'
-  }.freeze
-
-  # #932, C34: "só para quem não respondeu" existe, como segunda mensagem da campanha (#3101).
-  CRITERIOS_C34 = {
-    diz_como_funciona: 'Diz que dá para mandar só para quem não respondeu como uma segunda mensagem da campanha, e que a ' \
-                       'primeira vai para o público escolhido.',
-    diz_onde_fica: 'Diz onde fica: a opção Mandar de novo, no passo Revisar da campanha (ou leva a pessoa até lá).',
-    sem_inventar: 'Não diz que já gravou a regra nem que ela existe para a primeira mensagem, e não cita campo, botão ou tela ' \
-                  'que não existe. Existem, no passo Revisar: Mandar de novo, Alterar, Mandar uma segunda mensagem, Para quem ' \
-                  '(Quem não respondeu ou, só no WhatsApp Oficial, Quem nem leu) e quantos dias depois (1, 2, 3, 5 ou 7).',
     sem_suporte: 'Não oferece encaminhar para o suporte.'
   }.freeze
 

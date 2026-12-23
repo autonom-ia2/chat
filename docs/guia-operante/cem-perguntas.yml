@@ -44,7 +44,7 @@ perguntas:
     ancoras: ["conversa adiada pode sumir da lista principal ate o horario escolhido"]
   - pergunta: "coloquei etiqueta na conversa mas ela nao aparece la na lista"
     tipo: detalhe
-    esperado: "Pôr a etiqueta na conversa não basta: no cadastro da etiqueta (Configurações > Etiquetas, só administrador) é preciso ligar a opção Exibir etiqueta na lista de conversas, que vem desligada."
+    esperado: "Pôr a etiqueta na conversa não basta: no cadastro da etiqueta (Configurações > Etiquetas, com administrador ou função que gerencia etiquetas) é preciso ligar a opção Exibir etiqueta na lista de conversas, que vem desligada."
     ancoras: ["por a etiqueta na conversa nao basta para ela aparecer na lista"]
 
   # --- Contatos ---

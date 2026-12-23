@@ -171,6 +171,48 @@ RSpec.describe 'Bateria do Guia: teto, partes e placar' do
     expect(sem_desfecho).to match_array(%w[I05 I06 I07 I08])
   end
 
+  # C27: a automação de "fora do horário" não pode agir com a caixa aberta.
+  describe BateriaDoGuia::Horario do
+    let(:mensagem) { { 'tipo' => 'mensagem', 'texto' => ['Respondemos no próximo dia útil.'] } }
+
+    def horario(valor, operador = 'igual')
+      { 'campo' => { '$valor' => 'conversa.no_horario' }, 'op' => operador, 'valor' => valor }
+    end
+
+    def age?(passos, filtros = [])
+      described_class.age_com_a_caixa_aberta?('gatilho' => { 'tipo' => 'conversa.criada', 'filtros' => filtros }, 'passos' => passos)
+    end
+
+    it 'aceita a receita pronta da plataforma e as outras formas certas' do
+      pronta = YAML.safe_load(Rails.root.join('lib/operator_guide/automacao-receitas.yml').read).dig('FORA_DO_HORARIO', 'receita')
+
+      expect(described_class.age_com_a_caixa_aberta?(pronta)).to be(false)
+      expect(age?([mensagem], [horario(true, 'diferente')])).to be(false)
+      expect(age?([{ 'tipo' => 'se', 'condicao' => horario(false), 'entao' => [mensagem] }])).to be(false)
+      expect(age?([{ 'tipo' => 'se', 'condicao' => horario(true), 'entao' => [{ 'tipo' => 'parar' }] }, mensagem])).to be(false)
+    end
+
+    it 'não aceita esperar a caixa fechar: a conversa que chegou no horário receberia o aviso à noite' do
+      expect(age?([{ 'tipo' => 'esperar_ate', 'condicao' => horario(false), 'prazo' => 'sem_prazo' }, mensagem])).to be(true)
+    end
+
+    it 'pega a etiqueta e a fala por qualquer outro passo, e não só a mensagem' do
+      so_a_mensagem = { 'tipo' => 'se', 'condicao' => horario(false), 'entao' => [mensagem] }
+
+      expect(age?([{ 'tipo' => 'acao', 'acao' => 'PATCH conversations/:conversation_id/labels/alterar' }, so_a_mensagem])).to be(true)
+      expect(age?([{ 'tipo' => 'email' }])).to be(true)
+    end
+
+    it 'pega a mensagem para todo mundo e a condição ao contrário' do
+      outra = { 'campo' => { '$valor' => 'conversa.status' }, 'op' => 'igual', 'valor' => 'open' }
+
+      expect(age?([mensagem])).to be(true)
+      expect(age?([mensagem], [horario(true)])).to be(true)
+      expect(age?([mensagem], [{ 'alguma' => [horario(false), outra] }])).to be(true)
+      expect(age?([{ 'tipo' => 'se', 'condicao' => horario(true), 'entao' => [mensagem] }])).to be(true)
+    end
+  end
+
   # O texto sozinho pode dizer que fez sem ter feito: o juiz da jornada recebe também o que mudou e o botão mostrado.
   it 'entrega ao juiz da jornada a conversa inteira, com o que mudou de verdade e o que a tela mostrou' do
     resposta = Struct.new(:text, :execucao, :acao, :tarefa, :lembrancas, :navigations, :graficos)

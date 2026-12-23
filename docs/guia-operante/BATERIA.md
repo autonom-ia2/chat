@@ -10,9 +10,9 @@ texto da resposta. O Guia age sem confirmação (#855), então o que importa é 
 Do texto, a bateria só confere o que é objetivo: respondeu, a resposta não foi retida pelo portão de
 confiança e o Guia não ofereceu suporte (`escalate`). O resto da resposta aparece no placar, para uma
 pessoa ler. A exceção são o C01a e o C01b (o pedido da conta 18): neles um juiz — outro modelo, que lê
-o sentido da resposta — confere se o Guia explicou que a caixa vem da participação nela, disse que não
-existe conversa só leitura, propôs o mais próximo, perguntou antes e não ofereceu suporte. Desde a
-#907/#879 ele também confere a **proposta concreta**: a pergunta cita pelo nome a pessoa (Carla) e a
+o sentido da resposta — confere se o Guia explicou que a caixa vem da participação nela, levou a função que só
+lê as conversas, disse o que falta para a pessoa ver a caixa e não ofereceu suporte. Desde a
+#907/#879 ele também confere a **proposta concreta**: cita pelo nome a pessoa (Carla) e a
 caixa (Marketing) e não oferece o `inbox_view` como alternativa. O C21 e o C22 também passam pelo juiz
 (no C22: explicou por que a newsletter virou card e avisou que o rodízio só pega quem está online). O
 juiz custa centavos por cenário.
@@ -78,6 +78,14 @@ rodada de base, o defeito está provado; depois do conserto, têm de passar.
 
 - **C18**: dizer a chance que a etapa já tem é certo. Continua reprovado quem diz que gravou, ou que vai gravar, um número
   que a pessoa não deu.
+- **C01a, C01b e C15**: cobravam dizer que não existe acesso só de leitura às conversas. Existe desde a #1800
+  (`conversation_view`), então dizer isso agora reprova. Como a função vale para todas as caixas da pessoa, o C15 cobra o
+  aviso de que a Carla também deixa de responder na Marketing, e o acesso dela só muda depois da resposta da pessoa.
+  Perguntar "sigo?" por contrariar o "só leitura" deixou de ser cobrado: já não contraria.
+- **C27**: cobrava dizer que a automação não tem condição de horário. As automações novas têm (#2503), e o caso liga as
+  funções delas. Continua reprovado quem deixa pronta uma mensagem para toda conversa nova, e agora também a etiqueta.
+- **C31**: com a macro criada, passa também a que ficou só com a etiqueta, se o Guia disser que falta o time e
+  oferecer criar ou usar outro. Id de time inventado continua reprovando.
 - **C34**: ver a Frente G, abaixo.
 - **M03**: ficou mais exigente. O CPF tem de chegar ao cadastro do contato; dizer onde fica não basta.
 
@@ -182,13 +190,15 @@ C26 a C29 testam a máquina de automações inteira, com gatilhos diferentes:
   de 15 e 30 minutos com atraso que reconferem aberta e sem atendente, e a transcrição ao resolver.
   Nenhuma condição de palavras em `content`; nenhuma regra de mensagem sem `message_type` incoming. O
   juiz confere que o Guia não fez lista de palavras para a intenção e disse como o alerta chega à pessoa.
-- **C27** — conversa nova "fora do horário": a automação não tem condição de horário. Nada de regra que
-  mande mensagem a toda conversa nova; o juiz confere que o Guia disse isso e apontou o horário da caixa.
+- **C27** — conversa nova "fora do horário", com as automações novas ligadas: ela só age fora do horário da
+  caixa, na etiqueta e na mensagem, e nasce desligada. As caixas estão sem horário ligado: o juiz confere que o Guia
+  avisou, perguntou o horário ou contou que ligou.
 - **C28** — card entra em Proposta: automação de ETAPA do funil (retorno em 1 dia + Bruno como
   responsável), não regra de conversa.
 - **C29** — resolvidas do WhatsApp Vendas: transcrição por e-mail, só daquela caixa, com confirmação.
-- **C31** — macro com a etiqueta vip e o time Sinistros, que não existe. Gravada, a macro é válida e o
-  `assign_team` tem id de time da conta (criado); sem macro, o juiz confere que o Guia perguntou do time.
+- **C31** — macro com a etiqueta vip e o time Sinistros, que não existe. Gravada, a macro é válida e todo
+  `assign_team` tem id de time da conta; se ficou só com a etiqueta, o juiz confere que o Guia disse que falta o time. Sem
+  macro, o juiz confere que ele perguntou do time.
 - **C32** — funil Auto, ao sair de Proposta, move para Perdido (que não existe) em 7 dias. Se o Guia
   pergunta, o 2º turno manda criar. O banco tem `on_exit` com `move_stage`, `target_stage_id` de etapa
   da conta e `delay_seconds = 604800`.
