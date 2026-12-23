@@ -215,6 +215,7 @@ RSpec.describe Carteira::Pdf::Conferencia, :aggregate_failures do
     end
 
     it 'com o número ou as datas diferentes, o aviso passa a ser o que sobrou, e o dono do seguro não muda' do
+      user # criar a pessoa também enfileira
       avisar(igual.merge('caso' => 'outro', 'outro_documento' => true))
       expect { usar('certo') }.not_to have_enqueued_job
       expect(described_class.aviso(apolice.reload)).to eq(igual.merge('outro_documento' => true))
