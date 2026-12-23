@@ -14,17 +14,25 @@ module Autonomia::Agents::Operate::MarcacaoNoStory::Regras
 
   module_function
 
-  # imagens: por marcação, o número da imagem dela no turno, ou nil quando não abriu.
-  def texto(imagens:, ouviu:, escreveu:, ja_agradeceu:)
-    dados = imagens.map { |numero| { story: 'da pessoa, com a empresa marcada', imagem: numero ? "imagem #{numero} deste turno" : 'não abriu' } }
-    regras = [*do_story(imagens, ouviu), (ESCREVEU if escreveu), (JA_AGRADECEU if ja_agradeceu)].compact
+  # stories: por marcação, `imagem` (o número dela no turno, ou nil) e `ouviu` (a fala do vídeo chegou).
+  def texto(stories:, escreveu:, ja_agradeceu:)
+    dados = stories.map { |story| { story: 'da pessoa, com a empresa marcada', chegou: o_que_chegou(story) } }
+    regras = [*do_story(stories), (ESCREVEU if escreveu), (JA_AGRADECEU if ja_agradeceu)].compact
     "#{ABERTURA} #{JSON.generate(marcacoes: dados)}\n#{regras.join(' ')}"
   end
 
-  def do_story(imagens, ouviu)
-    return [NAO_VIU] unless imagens.any? || ouviu
-    return [VIU, OUVIU] if imagens.none?
+  def o_que_chegou(story)
+    return "imagem #{story[:imagem]} deste turno" if story[:imagem]
 
-    [VIU, (OUVIU if ouviu), (NAO_VIU if imagens.include?(nil)), ::Autonomia::Agents::Operate::StoryNoTurno::Regras::A_IMAGEM]
+    story[:ouviu] ? 'só a fala do vídeo' : 'não abriu'
+  end
+
+  def do_story(stories)
+    com_imagem, sem_imagem = stories.partition { |story| story[:imagem] }
+    so_a_fala, fechados = sem_imagem.partition { |story| story[:ouviu] }
+    return [NAO_VIU] if fechados.size == stories.size
+
+    [VIU, (OUVIU if so_a_fala.any?), (NAO_VIU if fechados.any?),
+     (::Autonomia::Agents::Operate::StoryNoTurno::Regras::A_IMAGEM if com_imagem.any?)]
   end
 end

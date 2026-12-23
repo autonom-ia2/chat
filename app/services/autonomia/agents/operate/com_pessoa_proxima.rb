@@ -43,7 +43,8 @@ module Autonomia::Agents::Operate::ComPessoaProxima
     @conversation.with_lock do
       # Enquanto o modelo lia, a equipe pode ter respondido, ou a pessoa ter escrito de novo: aí quem decide é o turno da mensagem
       # nova, que pode ser um pedido da empresa.
-      if bot_still_in_command? && !pessoa_respondeu? && !turno_superado?
+      if com_o_agente? && !pessoa_respondeu? && !turno_superado?
+        robo_no_nome!
         @conversation.bot_handoff!(motivo: MOTIVO, dono: quem_fala.marcou)
         passou = true
       end
@@ -55,6 +56,17 @@ module Autonomia::Agents::Operate::ComPessoaProxima
   rescue StandardError => e
     Rails.logger.warn("[autonomia][operate] pessoa_proxima_falhou agent=#{@agent.id} conv=#{@conversation.id} #{e.class}")
     ChatwootExceptionTracker.new(e, account: @conversation.account).capture_exception
+  end
+
+  # A conversa aberta sem robô nem pessoa no nome também é do agente que a responderia. À espera de uma pessoa, já foi passada.
+  def com_o_agente?
+    bot_still_in_command? ||
+      (@conversation.assignee_agent_bot_id.nil? && !@conversation.bot_handoff_waiting? && still_eligible?)
+  end
+
+  # Sem robô no nome, a passagem não deixa a marca de espera.
+  def robo_no_nome!
+    @conversation.update!(ai_assignee: @agent_inbox.agent_bot) if @conversation.assignee_agent_bot_id.nil?
   end
 
   def nota_da_pessoa_proxima

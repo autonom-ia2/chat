@@ -63,7 +63,7 @@ module Autonomia::Agents::Operate::ComMarcacaoNoStory
   def passar_a_equipe!
     return false if @conversation.bot_handoff_waiting?
 
-    @conversation.update!(ai_assignee: @agent_inbox.agent_bot) if @conversation.assignee_agent_bot_id.nil?
+    robo_no_nome!
     @conversation.bot_handoff!
     true
   end

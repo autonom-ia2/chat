@@ -172,6 +172,29 @@ RSpec.describe Autonomia::Agents::Operate::Responder do
     expect(notas).to be_empty
   end
 
+  it 'o valor que outro turno gravou enquanto a IA respondia não é trocado' do
+    mencao = marca
+    stub_request(:get, link).to_return do
+      Autonomia::Agents::Operate::MarcacaoNoStory.gravar([Message.find(mencao.id)], 'marcacao_no_story' => 'reclamacao')
+      { status: 200, body: Rails.root.join('spec/assets/avatar.png').binread, headers: { 'Content-Type' => 'image/png' } }
+    end
+
+    responder(mencao)
+
+    expect(valor_de(mencao)).to eq('reclamacao')
+  end
+
+  it 'de story em vídeo, o agente sabe que tem só a fala', :aggregate_failures do
+    mencao = marca
+    mencao.attachments.first.update!(meta: { 'transcribed_text' => 'amei o atendimento' })
+
+    responder(mencao)
+
+    expect(contexto).to include(regras::VIU, regras::OUVIU, 'só a fala do vídeo')
+    expect(contexto).not_to include(regras::NAO_VIU)
+    expect(contexto).not_to include('não abriu')
+  end
+
   it 'sem marcação no turno, o schema é o de antes', :aggregate_failures do
     responder(escreve('Oi'))
 
@@ -345,12 +368,17 @@ RSpec.describe Autonomia::Agents::Operate::Responder do
     end
 
     it 'sem fala, e alguém respondeu na hora de passar: nem passagem, nem nota, nem marca', :aggregate_failures do
+      Autonomia::Agents::Fase2.ligar!(account)
       resposta[:reply] = described_class::SILENCE_TOKEN
-      allow_any_instance_of(described_class).to receive(:outro_responde?).and_return(false, true) # rubocop:disable RSpec/AnyInstance
+      allow_any_instance_of(described_class).to receive(:passar_sem_fala).and_wrap_original do |original, *args| # rubocop:disable RSpec/AnyInstance
+        create(:message, account: account, conversation: conversation, inbox: inbox, message_type: :outgoing, sender: marina, content: 'Oi, Ana!')
+        original.call(*args)
+      end
       mencao = marca
 
       responder(mencao)
 
+      expect(publicas).to eq(['Oi, Ana!'])
       expect(conversation.reload).not_to be_bot_handoff_waiting
       expect(notas).to be_empty
       expect(valor_de(mencao)).to be_nil
@@ -554,6 +582,15 @@ RSpec.describe Autonomia::Agents::Operate::Responder do
       expect(assunto).not_to have_received(:da_empresa?)
       expect(pedidos).to be_empty
       expect(publicas).to be_empty
+      expect(conversation.reload.assignee).to eq(marina)
+      expect(notas.size).to eq(1)
+    end
+
+    it 'só marcou, numa conversa sem robô no nome: passa do mesmo jeito', :aggregate_failures do
+      conversation.update!(ai_assignee: nil)
+
+      responder(marca)
+
       expect(conversation.reload.assignee).to eq(marina)
       expect(notas.size).to eq(1)
     end

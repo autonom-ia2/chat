@@ -52,11 +52,14 @@ class Autonomia::Agents::Operate::MarcacaoNoStory
     message.content_attributes.values_at('deleted', 'deleted_by_contact_at').any?
   end
 
-  # Sem o evento de mensagem atualizada: a marca é nossa, não uma mudança da mensagem para o painel e os webhooks.
+  # Sem o evento de mensagem atualizada: a marca é nossa, não uma mudança da mensagem para o painel e os webhooks. O valor que outro
+  # turno já gravou fica: foi ele que tratou a marcação.
   def self.gravar(mencoes, marca)
     mencoes.each do |mencao|
       mencao.with_lock do
-        mencao.update_columns(content_attributes: mencao.content_attributes.to_h.merge(marca)) # rubocop:disable Rails/SkipsModelValidations
+        atual = mencao.content_attributes.to_h
+        nova = atual[CAMPO].present? ? marca.except(CAMPO) : marca
+        mencao.update_columns(content_attributes: atual.merge(nova)) if nova.any? # rubocop:disable Rails/SkipsModelValidations
       end
     end
   end
@@ -92,7 +95,7 @@ class Autonomia::Agents::Operate::MarcacaoNoStory
   end
 
   def regra
-    Regras.texto(imagens: @mencoes.map { |mencao| imagem(mencao) }, ouviu: @mencoes.any? { |mencao| ouviu?(mencao) },
+    Regras.texto(stories: @mencoes.map { |mencao| { imagem: imagem(mencao), ouviu: ouviu?(mencao) } },
                  escreveu: escreveu?, ja_agradeceu: hoje.include?(ELOGIO))
   end
 
@@ -174,9 +177,10 @@ class Autonomia::Agents::Operate::MarcacaoNoStory
     Time.current.in_time_zone(::Crm::Timezone::Resolver.new(account: @conversation.account).name_or_default).beginning_of_day
   end
 
-  # A equipe já leu sobre todas as marcações deste turno. A reclamação é avisada mesmo depois de outra nota.
+  # A equipe já leu sobre todas as marcações deste turno. A reclamação é avisada mesmo depois de outra nota. Lido do banco: outro turno
+  # pode ter deixado a nota enquanto a IA respondia.
   def ja_tem_nota?(chave)
-    notas = @mencoes.map { |mencao| mencao.content_attributes[COM_NOTA] }
+    notas = Message.where(id: @mencoes.map(&:id)).map { |mencao| mencao.content_attributes[COM_NOTA] }
     notas.all?(&:present?) && (chave != NOTAS[RECLAMACAO] || notas.include?(chave))
   end
 
