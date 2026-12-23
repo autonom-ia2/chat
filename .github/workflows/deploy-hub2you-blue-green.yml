@@ -1000,7 +1000,15 @@ jobs:
       - name: Set up Docker Buildx
         uses: docker/setup-buildx-action@v3
 
+      # Cache das camadas em mode=max: guarda também a etapa pre-builder, cujo bundle install levava ~19 dos ~24 min do
+      # build (medido em 25/09). #4069: fica no pacote privado do GitHub, fora da AWS, que cobrava armazenamento e saída.
+      # O ECR é reserva de leitura até a regra das 10 últimas imagens apagar o cache antigo de lá.
+      # Uma camada do cache que não baixa derruba o build, e um registro lento o segura: por isso o teto e a segunda
+      # tentativa, sem o pacote. O que a primeira já montou fica no builder e não é refeito.
       - name: Build and push image
+        id: build
+        continue-on-error: true
+        timeout-minutes: 35
         uses: docker/build-push-action@v6
         with:
           context: .
@@ -1010,15 +1018,22 @@ jobs:
           tags: |
             ${{ steps.ecr.outputs.registry }}/${{ env.ECR_REPOSITORY }}:${{ github.sha }}
             ${{ steps.ecr.outputs.registry }}/${{ env.ECR_REPOSITORY }}:${{ env.STABLE_IMAGE_TAG }}
-          # Cache das camadas em mode=max: guarda também a etapa pre-builder, cujo bundle install levava ~19 dos ~24 min
-          # do build (medido em 25/09). #4069: fica no pacote privado do GitHub, fora da conta da AWS, que cobrava
-          # armazenamento e saída. PR de fork só tem token de leitura: não grava aqui. O ECR é a reserva de leitura até
-          # a regra das 10 últimas imagens apagar o cache antigo de lá.
-          # ignore-error mantém o deploy de pé se a gravação do cache falhar.
           cache-from: |
             type=registry,ref=ghcr.io/autonom-ia2/chat-build-cache:hub2you
             type=registry,ref=${{ steps.ecr.outputs.registry }}/${{ env.ECR_REPOSITORY }}:buildcache
-          cache-to: type=registry,ref=ghcr.io/autonom-ia2/chat-build-cache:hub2you,mode=max,image-manifest=true,oci-mediatypes=true,ignore-error=true
+
+      - name: Build and push image without the private cache
+        if: steps.build.outcome == 'failure'
+        uses: docker/build-push-action@v6
+        with:
+          context: .
+          file: docker/Dockerfile
+          platforms: linux/amd64
+          push: true
+          tags: |
+            ${{ steps.ecr.outputs.registry }}/${{ env.ECR_REPOSITORY }}:${{ github.sha }}
+            ${{ steps.ecr.outputs.registry }}/${{ env.ECR_REPOSITORY }}:${{ env.STABLE_IMAGE_TAG }}
+          cache-from: type=registry,ref=${{ steps.ecr.outputs.registry }}/${{ env.ECR_REPOSITORY }}:buildcache
 
       - name: Publish runtime image parameter
         env:
@@ -1032,6 +1047,22 @@ jobs:
             --type String \
             --value "$IMAGE_URI" \
             --overwrite
+
+      # A green já tem a imagem e está subindo: gravar o cache aqui, com teto, não segura nem derruba o deploy (#4069).
+      # cache-from de novo, para as camadas que vieram do registro não serem refeitas.
+      - name: Save the private build cache
+        continue-on-error: true
+        timeout-minutes: 10
+        uses: docker/build-push-action@v6
+        with:
+          context: .
+          file: docker/Dockerfile
+          platforms: linux/amd64
+          outputs: type=cacheonly
+          cache-from: |
+            type=registry,ref=ghcr.io/autonom-ia2/chat-build-cache:hub2you
+            type=registry,ref=${{ steps.ecr.outputs.registry }}/${{ env.ECR_REPOSITORY }}:buildcache
+          cache-to: type=registry,ref=ghcr.io/autonom-ia2/chat-build-cache:hub2you,mode=max,image-manifest=true,oci-mediatypes=true
 
       - name: Wait for green SSM and local health
         run: |

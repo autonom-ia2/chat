@@ -6,6 +6,9 @@ import unittest
 
 ROOT = Path(__file__).resolve().parents[2]
 WORKFLOWS = ('deploy-autonomia-blue-green.yml', 'deploy-hub2you-blue-green.yml')
+HUB2YOU_BUILDS = ('Build and push image', 'Build and push image without the private cache', 'Save the private build cache')
+ECR_CACHE = 'type=registry,ref=${{ steps.ecr.outputs.registry }}/${{ env.ECR_REPOSITORY }}:buildcache'
+GITHUB_CACHE = 'type=registry,ref=ghcr.io/autonom-ia2/chat-build-cache:hub2you'
 VPS_ONLY = (
     'scripts/instagram_testers/session-manager.mjs',
     'scripts/instagram_testers/browser-operations.mjs',
@@ -136,9 +139,9 @@ class DeployRoutingTest(unittest.TestCase):
             self.assertIn("inputs.action == 'rollback'", source)
 
 
-def build_step(workflow):
+def build_step(workflow, name='Build and push image'):
     lines = (ROOT / '.github/workflows' / workflow).read_text().splitlines()
-    start = lines.index('      - name: Build and push image')
+    start = lines.index(f'      - name: {name}')
     step = [lines[start]]
     for line in lines[start + 1:]:
         if line.startswith(('      - ', '      #')) or (line and not line.startswith('        ')):
@@ -209,30 +212,44 @@ class DeployImageBuildTest(unittest.TestCase):
             self.assertIn(flag, command)
 
     def test_both_stacks_build_the_image_the_same_way(self):
-        # Só o lugar do cache muda (#4069): o que entra na imagem é igual.
-        inputs = []
-        for workflow in WORKFLOWS:
-            step = build_step(workflow)
-            cache = next(i for i, line in enumerate(step) if line.startswith('          cache-from:'))
-            inputs.append([line for line in step[:cache] if not line.lstrip().startswith('#')])
-            self.assertTrue(all(line.startswith(('            type=registry,', '          cache-')) for line in step[cache:] if line))
-        self.assertEqual(inputs[0], inputs[1])
+        # Só o cache muda entre os stacks (#4069): o que entra na imagem e onde ela é publicada são iguais.
+        def image(step):
+            start = step.index('        uses: docker/build-push-action@v6')
+            return step[start:next(i for i, line in enumerate(step) if 'Cache das camadas' in line or 'cache-from:' in line)]
+
+        autonomia, hub2you = (image(build_step(workflow)) for workflow in WORKFLOWS)
+        self.assertEqual(autonomia, hub2you)
+        self.assertEqual(hub2you, image(build_step(WORKFLOWS[1], 'Build and push image without the private cache')))
 
     def test_layer_cache_stays_in_a_private_registry(self):
         # O cache do Actions (type=gha) de um repositório público é restaurável por PR de fork.
-        ecr = 'type=registry,ref=${{ steps.ecr.outputs.registry }}/${{ env.ECR_REPOSITORY }}:buildcache'
-        ghcr = 'type=registry,ref=ghcr.io/autonom-ia2/chat-build-cache:hub2you'
-        expected = {'deploy-hub2you-blue-green.yml': (['cache-from: |', ghcr, ecr], ghcr),
-                    'deploy-autonomia-blue-green.yml': (['cache-from: ' + ecr], ecr)}
-        self.assertEqual(set(expected), set(WORKFLOWS))
-        for workflow, (reads, write) in expected.items():
-            lines = [line.strip() for line in build_step(workflow)]
-            step = '\n'.join(lines)
-            with self.subTest(workflow=workflow):
-                self.assertIn('\n'.join(reads) + '\ncache-to: ' + write + ',mode=max,', step)
-                self.assertIn(',ignore-error=true', step)
-                for leak in ('type=gha', 'type=local', 'type=inline', 'build-args', 'secrets', 'secret-files'):
-                    self.assertNotIn(leak, step)
+        for workflow, names in ((WORKFLOWS[0], ['Build and push image']), (WORKFLOWS[1], HUB2YOU_BUILDS)):
+            for name in names:
+                step = '\n'.join(build_step(workflow, name))
+                with self.subTest(workflow=workflow, name=name):
+                    for leak in ('type=gha', 'type=local', 'type=inline', 'build-args', 'secrets', 'secret-files'):
+                        self.assertNotIn(leak, step)
+        autonomia = '\n'.join(build_step(WORKFLOWS[0]))
+        self.assertIn(f'cache-from: {ECR_CACHE}', autonomia)
+        self.assertIn(f'cache-to: {ECR_CACHE},mode=max,', autonomia)
+
+    def test_the_github_cache_never_holds_or_breaks_the_hub2you_deploy(self):
+        source = (ROOT / '.github/workflows' / WORKFLOWS[1]).read_text()
+        first, retry, save = ('\n'.join(build_step(WORKFLOWS[1], name)) for name in HUB2YOU_BUILDS)
+        both = f'cache-from: |\n            {GITHUB_CACHE}\n            {ECR_CACHE}'
+        for step in (first, save):
+            self.assertIn('        continue-on-error: true\n        timeout-minutes: ', step)
+            self.assertIn(both, step)
+        self.assertIn("        if: steps.build.outcome == 'failure'", retry)
+        self.assertNotIn('continue-on-error', retry)
+        self.assertNotIn('ghcr.io', retry)
+        self.assertNotIn('cache-to', first + retry)
+        self.assertIn(f'cache-to: {GITHUB_CACHE},mode=max,', save)
+        self.assertNotIn('push: true', save)
+        order = [source.index(f'      - name: {name}\n') for name in (
+            HUB2YOU_BUILDS[0], HUB2YOU_BUILDS[1], 'Publish runtime image parameter', HUB2YOU_BUILDS[2],
+            'Wait for green SSM and local health')]
+        self.assertEqual(order, sorted(order))
 
 
 if __name__ == '__main__':

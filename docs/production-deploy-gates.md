@@ -80,8 +80,8 @@ medido em 25/09, o `bundle install` da etapa `pre-builder` levava cerca de 19 do
 
 O pacote do Hub2You é do repositório privado `autonom-ia2/chat-build-cache`, e o acesso deste repositório é dado em
 "Manage Actions access", com papel Write. PR de fork não grava nele, porque o token dele é só de leitura. O conteúdo sai
-deste repositório, que é público, e não leva segredo. Sem o login ou com o GitHub Packages fora, o build só fica mais
-lento. O `buildcache` do ECR do Hub2You é só reserva de leitura: ninguém o grava mais, e a regra das 10 últimas imagens
+deste repositório, que é público, e não leva segredo. Se o GitHub Packages falhar ou demorar, o
+deploy repete o build sem ele, e o cache é gravado só depois que a green já tem a imagem, com teto de 10 min. O `buildcache` do ECR do Hub2You é só reserva de leitura: ninguém o grava mais, e a regra das 10 últimas imagens
 o apaga. O armazenamento desse registro é grátis hoje, e o GitHub avisa um mês antes se passar a cobrar.
 Voltar atrás no Hub2You: reverter o PR; o primeiro deploy pode ser lento se o `buildcache` do ECR já tiver saído.
 
