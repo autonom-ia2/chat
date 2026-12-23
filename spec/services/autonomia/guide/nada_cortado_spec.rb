@@ -175,11 +175,12 @@ RSpec.describe 'Guia: nada cortado no caminho até o modelo' do
     describe 'e ela pergunta sobre o aviso' do
       let(:fala) { 'o que é esse aviso?' }
 
-      it 'o modelo recebe o último aviso com o número dele, logo antes da pergunta' do
-        ultimo = Autonomia::Guide::Aviso.order(:id).last
+      it 'o modelo recebe os três últimos avisos com o número, logo depois da conversa', :aggregate_failures do
+        ultimos = Autonomia::Guide::Aviso.order(:id).last(3).map { |aviso| "#{aviso.texto}\n(aviso #{aviso.id})" }
 
-        expect(chegou.last(2)).to eq(["Aviso 29.\n(aviso #{ultimo.id})", fala])
+        expect(chegou[chegou.index('Vendas e Renovação.') + 1, 3]).to eq(ultimos)
         expect(chegou.count { |texto| texto.include?("\n(aviso ") }).to eq(3)
+        expect(chegou.last).to eq(fala)
       end
     end
   end

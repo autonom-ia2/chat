@@ -78,7 +78,7 @@ class Autonomia::Guide::Conversa < ApplicationRecord
   # O aviso de uma pergunta que já saiu pelo limite sai com ela.
   def avisos(recentes, ditas)
     a_vista = ditas.empty? ? recentes : recentes.select { |turno| (lugar(turno) <=> ditas.first.first) >= 0 }
-    escolhidos = ::Autonomia::Guide::AvisosNoHistorico.new(turnos).escolher(a_vista.map(&:id))
+    escolhidos = ::Autonomia::Guide::AvisosNoHistorico.new(turnos, acesso).escolher(a_vista.map(&:id))
     do_historico(turnos.where(id: escolhidos)).flat_map { |turno| mensagens_de(turno).map { |mensagem| [lugar(turno), mensagem] } }
   end
 
