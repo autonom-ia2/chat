@@ -7,8 +7,8 @@
 # DELETE …/cuidado/venda  → o Painel. Para de vender; o texto fica guardado e a atendente continua no Direct. Vale também para o post
 #        apagado ou antigo e para o anúncio que a Meta não mostra mais: o cuidado é achado aqui, sem depender dela.
 #
-# Quem inclui tem `painel`, `salvar_o_cuidado!`, `render_o_painel` e `audit_care!`, e confere a chave de mudar (`ensure_manage`) nas
-# duas. Pôr alguém no Direct pede também `autonomia_manage` (Venda::Comecar).
+# Quem inclui tem `painel`, `salvar_o_cuidado!`, `render_o_painel`, `audit_care!` e `load_para_parar` (acha o cuidado sem a Meta), e confere
+# a chave de mudar (`ensure_manage`) nas duas. Pôr alguém no Direct pede também `autonomia_manage` (Venda::Comecar).
 module VendeNaConversa
   extend ActiveSupport::Concern
 
@@ -16,6 +16,7 @@ module VendeNaConversa
 
   included do
     before_action :ensure_venda, only: [:vender, :parar_de_vender]
+    before_action :load_para_parar, only: [:parar_de_vender]
   end
 
   def vender

@@ -63,7 +63,6 @@ class Api::V1::Accounts::Crm::MetaAdsCuidadoController < Api::V1::Accounts::Crm:
 
   before_action :load_connection, unless: :parando_de_vender?
   before_action :load_anuncio, except: [:cuidados], unless: :parando_de_vender?
-  before_action :load_o_que_houver, if: :parando_de_vender?
 
   rescue_from Crm::MetaAds::ComentariosIa::Painel::Error, Crm::MetaAds::AdManagement::Error, with: :render_error
 
@@ -158,7 +157,7 @@ class Api::V1::Accounts::Crm::MetaAdsCuidadoController < Api::V1::Accounts::Crm:
   end
 
   # Parar de vender não depende da Meta: sem a conexão ou sem o anúncio, vale o cuidado guardado, de uma caixa que a pessoa vê.
-  def load_o_que_houver
+  def load_para_parar
     @connection = ::Crm::MetaAdsConnection.active.find_by(account_id: Current.account.id)
     @anuncio = anuncio_com_rede if @connection&.ad_account_id.present?
     caixa = painel.cuidado&.inbox
