@@ -5,6 +5,7 @@ class Autonomia::Guide::CartaoDaCampanha::DaConta < Autonomia::Guide::CartaoDaCa
 
   def existe? = campanha.present?
   def pede_publico? = caixa.present? && !no_site?
+  def por_etiqueta? = publico.nil?
   def nome = campanha.title
   def canal = CANAIS[tipo] ? caixa_e_canal(caixa, CANAIS[tipo]) : caixa&.name
   def contados = @valores.keys & [*CAMPOS, 'inbox_id', 'sender_id']
@@ -37,14 +38,16 @@ class Autonomia::Guide::CartaoDaCampanha::DaConta < Autonomia::Guide::CartaoDaCa
     (do_modelo(caixa, campanha.template_params, variaveis) if tipo == 'Whatsapp') || legivel(campanha.message.to_s)
   end
 
-  # Botão de link que muda de pessoa para pessoa e veio sem o endereço: a Meta recusa no envio.
+  # No WhatsApp Oficial, sem modelo aprovado ninguém recebe. E o botão de link que muda de pessoa para pessoa, sem o
+  # endereço, a Meta recusa no envio.
   def incompleta?
     return true if super
-    return false unless manda? && tipo == 'Whatsapp'
+    return false unless manda? && caixa&.channel.is_a?(::Channel::Whatsapp)
 
     parametros = campos(campanha.template_params)
-    preenchidos_nos_botoes = Array(campos(parametros[:processed_params])[:buttons])
-    botoes_com_variavel(modelo_da(caixa, parametros)).any? { |indice| campos(preenchidos_nos_botoes[indice])[:parameter].blank? }
+    modelo = modelo_da(caixa, parametros)
+    botoes = Array(campos(parametros[:processed_params])[:buttons])
+    modelo.nil? || botoes_com_variavel(modelo).any? { |indice| campos(botoes[indice])[:parameter].blank? }
   end
 
   def segunda = da_segunda(caixa, segunda_gravada(ligacao), parametros: campanha.template_params, variaveis: variaveis)

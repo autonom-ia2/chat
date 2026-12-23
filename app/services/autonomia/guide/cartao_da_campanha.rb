@@ -79,8 +79,9 @@ class Autonomia::Guide::CartaoDaCampanha
     falta(:publico, :hoje_ninguem).merge(mesmo_assim).compact if ninguem_hoje?
   end
 
-  # Com hora marcada, a etiqueta ainda pode ganhar gente até lá: dá para deixar marcada.
-  def mesmo_assim = { mesmo_assim: (rotulo('conserto.publico.mesmo_assim') if @lida.marcada) }
+  # Com hora marcada, a etiqueta ainda pode ganhar gente até lá: dá para deixar marcada. O e-mail e o público salvo
+  # sem ninguém a plataforma recusa.
+  def mesmo_assim = { mesmo_assim: (rotulo('conserto.publico.mesmo_assim') if @lida.por_etiqueta? && @lida.marcada) }
 
   def falta(qual, frase)
     { falta: rotulo(frase), rotulo: rotulo("conserto.#{qual}.rotulo"), pedido: rotulo("conserto.#{qual}.pedido") }

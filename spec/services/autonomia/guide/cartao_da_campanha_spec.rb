@@ -225,6 +225,16 @@ RSpec.describe Autonomia::Guide::CartaoDaCampanha do
     expect(descrever('POST campaign_journey/campaigns', corpo: corpo)[:conserto]).to include(rotulo: 'Completar a mensagem')
   end
 
+  it 'no WhatsApp Oficial, modelo que não existe leva a completar, mesmo com texto na mensagem' do
+    canal = create(:channel_whatsapp, account: conta, provider: 'whatsapp_cloud', sync_templates: false, validate_provider_config: false)
+    pessoa('Ana', '+5511911110001')
+    texto = descrever('POST campaigns', corpo: { title: 'Natal', inbox_id: canal.inbox.id, message: 'Oi',
+                                                 audience: [{ type: 'Label', id: etiqueta.id }],
+                                                 template_params: { name: 'inventado', language: 'pt_BR' } })
+
+    expect(texto[:conserto]).to include(rotulo: 'Completar a mensagem')
+  end
+
   it 'botão de link sem o endereço leva a completar', :aggregate_failures do
     partes = [{ 'type' => 'BODY', 'text' => 'Seu pedido saiu.' },
               { 'type' => 'BUTTONS', 'buttons' => [{ 'type' => 'URL', 'text' => 'Ver', 'url' => 'https://loja.test/{{1}}' }] }]
@@ -356,6 +366,15 @@ RSpec.describe Autonomia::Guide::CartaoDaCampanha do
 
       expect(texto[:frase]).to end_with('(quinta-feira), às 9h.')
       expect(texto[:volta]).to eq('Dá para cancelar até a hora do envio.')
+    end
+
+    it 'e-mail sem ninguém não oferece deixar marcado, porque a plataforma recusa', :aggregate_failures do
+      email.email_campaign_recipients.destroy_all
+      conserto = descrever('POST email_campaigns/campaigns/:id/schedule', caminho: { id: email.id },
+                                                                          corpo: { scheduled_at: '2030-12-26T12:00:00Z' })[:conserto]
+
+      expect(conserto).to include(rotulo: 'Dizer quem recebe')
+      expect(conserto.keys).not_to include(:mesmo_assim)
     end
 
     it 'ao retomar, conta só quem ainda não recebeu' do

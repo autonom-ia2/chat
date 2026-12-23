@@ -192,6 +192,25 @@ RSpec.describe Campaign do
       end
     end
 
+    # #4085: quem sai é o modelo aprovado; o texto dele vale como a mensagem da campanha.
+    it 'keeps the approved template text when a WhatsApp campaign comes without a message' do
+      channel = create(:channel_whatsapp, provider: 'whatsapp_cloud', sync_templates: false, validate_provider_config: false)
+      params = { 'name' => 'sample_shipping_confirmation', 'language' => 'id' }
+      campaign = build(:campaign, account: channel.account, inbox: channel.inbox, message: nil, template_params: params)
+
+      expect(campaign).to be_valid
+      expect(campaign.message).to include('{{1}}')
+    end
+
+    it 'still asks for the message on a WhatsApp inbox without templates' do
+      channel = create(:channel_twilio_sms, medium: :whatsapp)
+      inbox = create(:inbox, channel: channel, account: channel.account)
+      campaign = build(:campaign, account: channel.account, inbox: inbox, message: nil)
+
+      expect(campaign).not_to be_valid
+      expect(campaign.errors[:message]).to be_present
+    end
+
     context 'when Website campaign' do
       let(:campaign) { build(:campaign) }
 

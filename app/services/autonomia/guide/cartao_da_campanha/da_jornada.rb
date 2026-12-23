@@ -43,13 +43,15 @@ class Autonomia::Guide::CartaoDaCampanha::DaJornada < Autonomia::Guide::CartaoDa
   # Só o WhatsApp Oficial tem a mensagem de quem conversou nas últimas 24 horas.
   def texto_livre = (legivel(@valores['free_text'].to_s) if oficial?)
 
-  # O envio pede cada variável do modelo ligada a um dado do público ou com um texto padrão; o que vier no modelo não conta.
-  def incompleta? = super || (oficial? && (variaveis_do_modelo - variaveis.keys).any?)
+  # O envio pede um modelo aprovado e cada variável dele ligada a um dado do público ou com um texto padrão; o que vier
+  # preenchido no modelo não conta.
+  def incompleta? = super || (oficial? && (modelo.nil? || falta_variavel?))
 
   private
 
   def oficial? = @valores['channel'] == 'whatsapp_cloud'
-  def variaveis_do_modelo = ::CampaignJourney::TemplateVariableKeys.keys(modelo_da(caixa, campos(@valores['template_params'])))
+  def modelo = modelo_da(caixa, campos(@valores['template_params']))
+  def falta_variavel? = (::CampaignJourney::TemplateVariableKeys.keys(modelo) - variaveis.compact_blank.keys).any?
 
   def hora = (Time.zone.parse(@valores['scheduled_at'].to_s) if @valores['scheduled_at'].present? && !email?)
 

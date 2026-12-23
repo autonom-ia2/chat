@@ -60,9 +60,11 @@ module Autonomia::Guide::CartaoDaCampanha::TextoDoCliente
       .compact_blank.join("\n").presence
   end
 
+  # Só o aprovado, como no envio.
   def modelo_da(caixa, parametros)
     Array(caixa&.channel.try(:message_templates)).find do |um|
-      um['name'] == parametros['name'] && um['language'].to_s.casecmp?(parametros['language'].to_s)
+      um['name'] == parametros['name'] && um['language'].to_s.casecmp?(parametros['language'].to_s) &&
+        um['status'].to_s.casecmp?('approved')
     end
   end
 
