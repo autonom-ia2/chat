@@ -1,5 +1,5 @@
 <script setup>
-import { computed, nextTick, ref, watch } from 'vue';
+import { computed, nextTick, onMounted, ref, watch } from 'vue';
 import { useI18n } from 'vue-i18n';
 import { privadoLongoDemais } from 'dashboard/helper/privadoDoInstagram';
 import BotaoDaJanela from './BotaoDaJanela.vue';
@@ -20,6 +20,8 @@ const props = defineProps({
   pessoas: { type: Number, default: 0 },
   // Pediu o material, e o cuidado não tem arquivo nem link.
   faltaOMaterial: { type: Boolean, default: false },
+  // O envio falhou, ela mudou o texto e fechou: a janela reabre no campo, com o que ela escreveu por último.
+  retomarOTexto: { type: Boolean, default: false },
   // Quem responde, para dizer quem troca as palavras.
   agente: { type: Object, required: true },
   indo: { type: Boolean, default: false },
@@ -32,7 +34,7 @@ const texto = defineModel({ type: String, default: '' });
 
 const KEY = 'META_ADS_COMMENTS_AI.MANDAR';
 const { t } = useI18n();
-const semEle = ref(false);
+const semEle = ref(props.retomarOTexto);
 const falta = computed(() => props.faltaOMaterial && !semEle.value);
 // Guardada a mensagem dela, o cuidado já não pede o material: a janela continua no campo até o envio acabar.
 const escreve = semEle;
@@ -51,6 +53,7 @@ const continuarSemEle = async () => {
   await nextTick();
   campo.value?.focus();
 };
+onMounted(() => campo.value?.focus());
 const seguidor = computed(() => props.data.delivery === SO_SEGUIDOR);
 const mensagem = computed(() =>
   seguidor.value ? props.data.path_texts?.opening : props.data.message

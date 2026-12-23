@@ -484,6 +484,48 @@ describe('CuidarComentarios (#2212)', () => {
       );
     });
 
+    it('sem o material: o envio falhou e ela mudou o texto; reabrir mostra e manda o novo, não o guardado', async () => {
+      const com = message =>
+        painel({
+          care: 'on',
+          care_id: 9,
+          modes: ['comment', 'private'],
+          message,
+          to_see: [esperando()],
+        });
+      ComentariosIaAPI.getCuidado.mockResolvedValue({
+        data: com('Oi! Aqui está o e-book.'),
+      });
+      ComentariosIaAPI.saveCuidado.mockImplementation((_, { message }) => {
+        ComentariosIaAPI.getCuidado.mockResolvedValue({ data: com(message) });
+        return Promise.resolve({ data: com(message) });
+      });
+      recusa(500, 'x');
+      const wrapper = await montar();
+      const campo = () => wrapper.find('[data-ia-mandar-campo]');
+      const mandar = async () => {
+        await wrapper.find('[data-ia-mandar-confirmar]').trigger('click');
+        await flushPromises();
+      };
+      await wrapper.find('[data-ia-botao]').trigger('click');
+      await wrapper.find('[data-ia-mandar-sem-ele]').trigger('click');
+      await campo().setValue('Oi! Versão antiga.');
+      await mandar();
+      expect(wrapper.find('[data-ia-mandar-erro]').exists()).toBe(true);
+      await campo().setValue('Oi! Versão nova.');
+      await wrapper.find('[data-ia-janela-fechar]').trigger('click');
+
+      await wrapper.find('[data-ia-botao]').trigger('click');
+      expect(campo().element.value).toBe('Oi! Versão nova.');
+      aceito();
+      await mandar();
+      expect(ComentariosIaAPI.saveCuidado.mock.lastCall[1].message).toBe(
+        'Oi! Versão nova.'
+      );
+      expect(ComentariosIaAPI.mandarPrivado).toHaveBeenCalledTimes(2);
+      expect(janela(wrapper).exists()).toBe(false);
+    });
+
     it('"Colocar o material" abre a mensagem, e guardar volta para a janela de mandar', async () => {
       ligado([esperando()], {
         modes: ['comment', 'private'],

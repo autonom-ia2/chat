@@ -232,6 +232,13 @@ const esperaOMaterial = item => ESPERAM_O_MATERIAL.includes(item?.kind);
 // Por cuidado, a mensagem que a dona escreveu para ir sem o material: enquanto for ela, a janela não pede o material de novo.
 const semMaterial = useLocalStorage('cuidado-mensagem-sem-material', {});
 const escritaSemMaterial = ref('');
+// A mensagem dela já é a do cuidado, e o texto na janela é outro: mudou depois de um envio que falhou.
+const mudouOTexto = computed(() => {
+  const { care_id: care, message, file, button } = painel.value || {};
+  const texto = escritaSemMaterial.value.trim();
+  if (!texto || file || button) return false;
+  return semMaterial.value[care] === message && texto !== message;
+});
 const faltaMaterial = computed(
   () =>
     Boolean(painel.value) &&
@@ -1286,6 +1293,7 @@ const voltarPara = computed(() => {
       :nome="nomesDe(paraQuemMandar).Nome"
       :pessoas="aMandar.todos ? recebemJuntas.length : 0"
       :falta-o-material="esperaOMaterial(paraQuemMandar) && faltaMaterial"
+      :retomar-o-texto="mudouOTexto"
       :agente="agente"
       :indo="mandando"
       :erro="falhouAoMandar"
