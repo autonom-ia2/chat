@@ -24,6 +24,14 @@ const conta = letra =>
 const soOQueConta = texto =>
   [...texto].filter(conta).map(letra => letra.toUpperCase());
 
+// Os dois textos dizem a mesma coisa? Acento também não conta.
+export const mesmoTexto = (um, outro) => {
+  const [a, b] = [um, outro].map(texto =>
+    soOQueConta(String(texto ?? '').normalize('NFD')).join('')
+  );
+  return a === b;
+};
+
 // O valor do PDF em pedaços, dizendo quais diferem do cadastro: `[{ texto,
 // difere }]`. Com tamanhos diferentes não dá para casar letra com letra: volta
 // um pedaço só, sem marca.
