@@ -2,7 +2,8 @@
 # ficariam sem ela. Usa pela etiqueta em si (conversa e contato), pelo título ou pelo id, conforme a tela que a guardou.
 class Onboarding::Montagem::EtiquetaEmUso
   PELO_TITULO = {
-    'AutomationRule' => %w[conditions actions], 'Macro' => %w[actions], 'CustomFilter' => %w[query], 'Inbox' => %w[csat_config]
+    'AutomationRule' => %w[conditions actions], 'Macro' => %w[actions], 'CustomFilter' => %w[query], 'Inbox' => %w[csat_config],
+    'Autonomia::Agents::Agent' => %w[config]
   }.freeze
   # A receita da automação guarda título no gatilho e id na campanha.
   PELO_TITULO_OU_ID = {

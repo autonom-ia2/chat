@@ -149,16 +149,22 @@ class Onboarding::Montagem::Montador
 
   # O ramo e o que ele sabe podem ter saído de um site: só entram entre colchetes, onde nada é ordem.
   def trocar(instrucao, qual, antes, depois)
+    return instrucao.sub(antes.to_s, '') if depois.blank?
+
     dado = FATOS.include?(qual)
-    return instrucao.sub(antes) { depois.to_s } if antes.present? && instrucao.include?(antes) && (!dado || entre_colchetes?(instrucao, antes))
-    return instrucao if depois.blank?
+    no_lugar = antes.present? && instrucao.include?(antes) && (!dado || entre_colchetes?(instrucao, antes))
+    return instrucao.sub(antes) { depois } if no_lugar
 
     "#{instrucao.chomp}\n#{I18n.t(dado ? 'onboarding.montagem.ajuste_dado' : 'onboarding.montagem.ajuste', trecho: depois.chomp)}\n"
   end
 
   def entre_colchetes?(instrucao, trecho)
-    ate = instrucao[0...instrucao.index(trecho)]
-    ate.rindex('[').to_i > ate.rindex(']').to_i
+    ate, _, resto = instrucao.partition(trecho)
+    abre = ate.rindex('[')
+    fecha = resto.index(']')
+    return false if abre.nil? || fecha.nil?
+
+    ate.index(']', abre).nil? && resto[0...fecha].exclude?('[')
   end
 
   # Quem ele é, o que sabe e o horário, como estão escritos na instrução.

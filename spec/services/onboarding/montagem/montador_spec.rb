@@ -147,12 +147,30 @@ RSpec.describe Onboarding::Montagem::Montador do
 
       expect(ordens(instrucao)).not_to include(ordem)
     end
+
+    it 'com um colchete aberto e nunca fechado, também entra em outro bloco' do
+      montar.agente.update!(instruction: "Você atende a loja [de pneus.\n- #{proposta['ramo']}\nSeja breve.")
+      instrucao = corrigir_com_a_ordem
+
+      expect(instrucao).to include("- #{proposta['ramo']}\nSeja breve.")
+      expect(instrucao.scan(ordem).size).to eq(2)
+    end
+
+    it 'o que ela pediu para tirar sai, mesmo fora dos colchetes' do
+      montar.agente.update!(instruction: "Você atende a loja.\n- Faz alinhamento.\nSeja breve.")
+      instrucao = corrigir { |nova| nova['agente']['sobre'] = '' }.agente.instruction
+
+      expect(instrucao).not_to include('Faz alinhamento')
+    end
   end
 
   describe 'a etiqueta que saiu da lista dela' do
     let(:etiqueta) { account.labels.find_by!(title: 'orçamento') }
 
-    before { montar }
+    before do
+      proposta['etiquetas'].first['nome'] = 'Orçamento'
+      montar
+    end
 
     def tirar_as_duas
       corrigir { |nova| nova['etiquetas'] = [{ 'nome' => 'Pneu novo', 'quando' => 'Quer comprar pneu', 'exemplo' => 'Tem?' }] }
@@ -169,6 +187,11 @@ RSpec.describe Onboarding::Montagem::Montador do
         create(:macro, account: conta, actions: [{ 'action_name' => 'add_label', 'action_params' => [titulo] }])
       },
       'uma campanha' => ->(conta, _titulo, id) { create(:campaign, account: conta, audience: [{ 'type' => 'Label', 'id' => id }]) },
+      'o público de um agente' => lambda { |conta, titulo, _id|
+        agente = described_class.montado(conta).agente
+        regra = { 'attribute_key' => 'labels', 'filter_operator' => 'equal_to', 'values' => [titulo] }
+        agente.update!(config: agente.config.merge('audience' => { 'operator' => 'and', 'conditions' => [regra] }))
+      },
       'o encerramento sozinho da conta' => ->(conta, titulo, _id) { conta.update!(auto_resolve_label: titulo) }
     }.each do |quem, usar|
       it "fica quando #{quem} usa" do
