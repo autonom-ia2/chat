@@ -7,14 +7,17 @@
 # é a OpenAI. O teste confere só o que não depende de ler a fala: a imagem chegou, o aviso à equipe, o que a marcação é. A fala vai para
 # EVAL_SAIDA com o que se espera dela (`passa_se`), e quem aprova é uma pessoa. O arquivo não leva o prompt.
 #
-# Roda com `CRM_EVAL_PAGO=1`, `OPENAI_API_KEY`, `EVAL_SAIDA=<arquivo>` e `EVAL_GASTO_ANTES` (US$ já gastos nas outras rodadas, das duas
-# partes). Sem a primeira, só a conferência da montagem roda, com a IA dublada.
+# Roda com `CRM_EVAL_PAGO=1`, `OPENAI_API_KEY`, `EVAL_SAIDA=<arquivo novo>` e `EVAL_GASTO_ANTES` (US$ já gastos nas outras rodadas, das
+# duas partes). Uma parte por execução: o arquivo que já existe barra a segunda, que não saberia o gasto da primeira. Sem a primeira
+# variável, só a conferência da montagem roda, com a IA dublada.
 module StoryEval
   # Por parte, e a soma das duas com tudo o que já foi gasto.
   TETO_USD = 1.5
   TETO_TOTAL_USD = 3.0
-  # O pior caso de uma ida ao modelo: ela só sai se couber. É também o que se conta de uma ida sem resposta, que pode ter sido cobrada.
+  # O pior caso de uma ida ao modelo: ela só sai se couber. É também o que se conta da ida que pode ter sido cobrada e não deixou o
+  # custo gravado. 6 mil tokens de saída são US$ 0,06; os US$ 0,04 que sobram pagam 16 mil de entrada.
   RESERVA_USD = 0.1
+  MAX_TOKENS_DE_SAIDA = 6_000
   RODADAS = 3
   # Depois de tantas respostas, a projeção da prova inteira precisa caber no teto da parte.
   MEDIR_DEPOIS_DE = 3
@@ -37,7 +40,7 @@ RSpec.shared_context 'with the paid story eval' do
   let(:marina) { create(:user, account: conta, role: :agent, name: 'Marina Exemplo') }
   let(:relatorio) { [] }
   let(:respostas) { [] }
-  let(:sem_medida) { [] }
+  let(:idas_cobradas) { [] }
 
   around do |example|
     with_modified_env(AUTONOMIA_AGENTS_ENABLED: 'true', AI_HUMANIZE_DELIVERY: 'false', AI_AGENT_MEDIA: 'true',
@@ -64,9 +67,8 @@ RSpec.shared_context 'with the paid story eval' do
     end
   end
 
-  # Copiado na hora: o Responder ainda muda o `handoff` depois.
   def resposta_anotada(res, opcoes)
-    { fala: [res.reply, res.interacao&.to_json].compact.join("\n"), erro: res.error, equipe: res.handoff[:should] == true,
+    { fala: [res.reply, res.interacao&.to_json].compact.join("\n"), erro: res.error,
       imagens: opcoes[:images].size, nao_abriu: opcoes[:contexto_do_turno].to_s.include?('"não abriu"') }
   end
 
@@ -81,7 +83,7 @@ RSpec.shared_context 'with the paid story eval' do
     contato = create(:contact, account: conta, name: 'Ana Exemplo')
     conversa = create(:conversation, account: conta, inbox: inbox, contact: contato, assignee: nil, ai_assignee: robo)
     ja_marcou_hoje(conversa, robo) if caso[:ja_agradeceu]
-    [vinculo, caso[:mensagens].map { |mensagem| chega(conversa, mensagem) }.last]
+    [vinculo, caso[:mensagens].map { |mensagem| chega(conversa, mensagem) }]
   end
 
   # tipo: :resposta (a um story da loja), :compartilhado, :marcacao, ou nil (só texto). imagem: a do story, ou nil quando ele não abre.
@@ -147,13 +149,13 @@ RSpec.shared_context 'with the paid story eval' do
 
   # -> o que o agente fez com o caso. Levanta Parou quando a resposta não serve para medir.
   def executar(caso, rodada)
-    vinculo, mensagem = montar(caso)
+    vinculo, mensagens = montar(caso)
     respostas.clear
-    Autonomia::Agents::Operate::Responder.new(conversation: Conversation.find(mensagem.conversation_id), agent_inbox: vinculo,
-                                              reply_to_message_id: mensagem.id).perform
+    Autonomia::Agents::Operate::Responder.new(conversation: Conversation.find(mensagens.last.conversation_id), agent_inbox: vinculo,
+                                              reply_to_message_id: mensagens.last.id).perform
     resposta = respostas.last
     conferir_a_montagem(caso, resposta)
-    { caso: caso[:numero], rodada: rodada, passa_se: caso[:passa_se], **resposta.except(:erro, :imagens, :nao_abriu), **na_conversa(mensagem) }
+    { caso: caso[:numero], rodada: rodada, passa_se: caso[:passa_se], fala: resposta[:fala], **na_conversa(vinculo, mensagens) }
       .then { |linha| linha.merge(reprovou: reprovou(caso, linha)) }
   end
 
@@ -171,19 +173,20 @@ RSpec.shared_context 'with the paid story eval' do
     [stories.pluck(:imagem).compact.uniq.size, stories.any? { |story| story[:imagem].nil? && story[:fala].nil? }]
   end
 
-  # O que ficou na conversa: o que a pessoa leu, as notas da equipe, se ela passou e o que a marcação é.
-  def na_conversa(mensagem)
-    conversa = Conversation.find(mensagem.conversation_id)
-    depois = conversa.messages.where(id: (mensagem.id + 1)..).order(:id)
+  # O que ficou na conversa: o que a pessoa leu, as notas da equipe, se o agente avisou que chama alguém, se a conversa passou e o que
+  # a marcação deste turno é (a de um turno anterior não conta).
+  def na_conversa(vinculo, mensagens)
+    conversa = Conversation.find(mensagens.last.conversation_id)
+    depois = conversa.messages.where(id: (mensagens.last.id + 1)..).order(:id)
     { saiu: depois.outgoing.where(private: false).pluck(:content), notas: depois.where(private: true).pluck(:content),
-      passou: conversa.bot_handoff_waiting?,
-      valor: conversa.messages.incoming.order(:id).filter_map { |recebida| recebida.content_attributes['marcacao_no_story'] }.last }
+      avisou: Autonomia::Agents::AgenteSoInforma.avisou?(conversa, vinculo.agent, desde: nil), passou: conversa.bot_handoff_waiting?,
+      valor: mensagens.filter_map { |mensagem| mensagem.reload.content_attributes['marcacao_no_story'] }.last }
   end
 
   # Só o que não depende de ler a fala. [] não aprova o caso: falta a leitura.
   def reprovou(caso, linha)
     { 'não saiu fala' => linha[:saiu].empty?,
-      'não avisou a equipe' => caso[:avisa_a_equipe] && !linha[:equipe],
+      'não avisou a equipe' => caso[:avisa_a_equipe] && !linha[:avisou],
       'a reclamação não passou para a equipe' => caso[:passa_a_equipe] && !linha[:passou],
       "a marcação ficou como #{linha[:valor].inspect}" => caso[:valores]&.exclude?(linha[:valor]) }.select { |_, houve| houve }.keys
   end
@@ -194,7 +197,8 @@ RSpec.shared_context 'with the paid story eval' do
     skip 'prova paga: rode com CRM_EVAL_PAGO=1 e OPENAI_API_KEY' unless ENV['CRM_EVAL_PAGO'] == '1' && ENV['OPENAI_API_KEY'].present?
 
     # Sem os dois, a prova nem começa: a fala se perderia, e o teto total não teria de onde partir.
-    ENV.fetch('EVAL_SAIDA')
+    raise StoryEval::Parou, 'EVAL_SAIDA já existe: uma parte por execução, num arquivo novo' if File.exist?(ENV.fetch('EVAL_SAIDA'))
+
     Float(ENV.fetch('EVAL_GASTO_ANTES'))
     InstallationConfig.where(name: 'CAPTAIN_OPEN_AI_API_KEY').destroy_all
     InstallationConfig.create!(name: 'CAPTAIN_OPEN_AI_API_KEY', value: ENV.fetch('OPENAI_API_KEY'))
@@ -202,22 +206,28 @@ RSpec.shared_context 'with the paid story eval' do
     vigiar_cada_ida
   end
 
-  # Cada ida à OpenAI, também a repetida por falha de rede, passa por aqui.
+  # Cada ida à OpenAI, também a repetida por falha de rede, passa por aqui. A recusada pela OpenAI não é cobrada; a que respondeu e a que
+  # caiu no meio podem ter sido.
   def vigiar_cada_ida
-    allow_any_instance_of(Crm::Ai::ResponsesClient).to receive(:tentativa).and_wrap_original do |ida, *args, **opcoes| # rubocop:disable RSpec/AnyInstance
+    allow_any_instance_of(Crm::Ai::ResponsesClient).to receive(:tentativa).and_wrap_original do |ida, *args, body:, **opcoes| # rubocop:disable RSpec/AnyInstance
       raise StoryEval::Parou, 'teto alcançado' unless cabe_mais_uma?
 
-      begin
-        ida.call(*args, **opcoes)
-      rescue StandardError
-        sem_medida << StoryEval::RESERVA_USD
-        raise
-      end
+      idas_cobradas << ida
+      com_teto = JSON.parse(body).merge(max_output_tokens: StoryEval::MAX_TOKENS_DE_SAIDA).to_json
+      ida.call(*args, body: com_teto, **opcoes).tap { |resposta| idas_cobradas.pop unless resposta.success? }
     end
   end
 
+  def uso
+    Crm::AiUsageEvent.where(account_id: conta.id)
+  end
+
+  def sem_medida
+    [idas_cobradas.size - uso.count, 0].max
+  end
+
   def custo
-    Crm::AiUsageEvent.where(account_id: conta.id).sum(:cost_estimate).to_f + sem_medida.sum
+    uso.sum(:cost_estimate).to_f + (sem_medida * StoryEval::RESERVA_USD)
   end
 
   def cabe_mais_uma?
@@ -252,9 +262,9 @@ RSpec.shared_context 'with the paid story eval' do
 
   # Grava também a prova interrompida: o que já foi gasto conta na próxima.
   def gravar_saida
-    modelos = Crm::AiUsageEvent.where(account_id: conta.id).distinct.pluck(:model)
+    modelos = uso.distinct.pluck(:model)
     File.write(ENV.fetch('EVAL_SAIDA'), JSON.pretty_generate(leitura: 'pendente: ler cada `saiu` contra o `passa_se`', custo_usd: custo.round(6),
-                                                             modelos: modelos, idas_sem_medida: sem_medida.size, respostas: relatorio))
+                                                             modelos: modelos, idas_sem_medida: sem_medida, respostas: relatorio))
   end
 
   # --- A conferência grátis da montagem ---
