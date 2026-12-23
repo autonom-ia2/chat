@@ -14,10 +14,10 @@ class Carteira::DonoPeloPdfJob < ApplicationJob
   end
 
   # A conta tem o agente, o seguro tem PDF (o que foi pedido, `arquivo_id`) e ninguém disse ainda de quem ele é. O PDF que espera a
-  # corretora conferir (#4066) ainda não diz: gravar o dono apagaria o aviso (Carteira::ComCoberturas).
+  # corretora conferir (#4066) ainda não diz, nem com o seguro cancelado: gravar o dono apagaria o aviso (Carteira::ComCoberturas).
   def self.falta?(apolice, arquivo_id = apolice.pdf.blob_id)
     apolice.dono_documento.nil? && apolice.pdf.attached? && apolice.pdf.blob_id == arquivo_id &&
-      Carteira::Pdf::Conferencia.aviso(apolice).nil? && Carteira::Coberturas.liberada?(apolice.account)
+      Carteira::Coberturas.de(apolice).to_h['diferente'].nil? && Carteira::Coberturas.liberada?(apolice.account)
   end
 
   delegate :falta?, to: :class

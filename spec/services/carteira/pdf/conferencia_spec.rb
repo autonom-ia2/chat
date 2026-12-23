@@ -113,6 +113,14 @@ RSpec.describe Carteira::Pdf::Conferencia, :aggregate_failures do
       expect(cadastro).to include('numero' => 'EX-000111', 'dono_documento' => nil)
     end
 
+    it 'o seguro sem número que ganha o de outro documento também perde o dono de antes' do
+      apolice.update_columns(numero: nil, numero_chave: nil) # rubocop:disable Rails/SkipsModelValidations
+      avisar(igual.except('mesmo_documento').merge('outro_documento' => true))
+      expect { usar('pdf') }.to have_enqueued_job(Carteira::DonoPeloPdfJob).with(apolice.id, apolice.pdf.blob_id)
+
+      expect(cadastro).to include('numero' => 'EX-000999', 'dono_documento' => nil)
+    end
+
     it 'mudando só a data, o dono fica' do
       avisar(igual.except('mesmo_documento', 'numero'))
       usar('pdf')
@@ -177,6 +185,22 @@ RSpec.describe Carteira::Pdf::Conferencia, :aggregate_failures do
       desfazer
       expect(apolice.reload.dono_documento).to be_nil
       expect(described_class.aviso(apolice)['caso']).to eq('outro')
+    end
+
+    it 'de outro documento e sem o número, o dono de antes também sai' do
+      avisar({ 'caso' => 'outro', 'fim_vigencia' => '2026-12-02', 'segurado' => 'Outra Pessoa', 'outro_documento' => true })
+      usar('certo')
+
+      expect(apolice.reload.dono_documento).to be_nil
+    end
+
+    it 'manter o cadastro do seguro sem dono pede o dono ao PDF que tem o número dele, e só a esse' do
+      apolice.update!(dono_documento: nil)
+      avisar(igual.merge('numero' => 'EX-000111'))
+      expect { usar('cadastro') }.to have_enqueued_job(Carteira::DonoPeloPdfJob).with(apolice.id, apolice.pdf.blob_id).once
+
+      avisar(igual)
+      expect { usar('cadastro') }.not_to have_enqueued_job(Carteira::DonoPeloPdfJob)
     end
 
     it 'o que sobrou só nas datas, resolvido pelos dois caminhos, também tira o dono de antes' do

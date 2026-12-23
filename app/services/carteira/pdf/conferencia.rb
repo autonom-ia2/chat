@@ -14,8 +14,8 @@
 # `desfazer` devolve o cadastro e o aviso, sem ler de novo. Pedir de novo não muda nada. A apólice nova não se desfaz por aqui.
 #
 # O CPF lido no PDF não é guardado. Quando o número muda para o de outra apólice, o dono do seguro (Carteira::DonoDoSeguro) só fica
-# se o documento do PDF era o mesmo; se não, sai, como em Carteira::Corrigir. Também sai quando o PDF conferido tem o número deste
-# seguro e outro documento. O desfazer não o devolve. O seguro sem dono, e a apólice nova que o PDF diz ser de outro documento, têm
+# se o documento do PDF era o mesmo; se não, sai, como em Carteira::Corrigir. Também sai quando o PDF conferido tem outro documento
+# e não tem outro número. O desfazer não o devolve. O seguro sem dono, e a apólice nova que o PDF diz ser de outro documento, têm
 # o dono lido no próprio PDF (Carteira::DonoPeloPdfJob).
 #
 # Recusas (CustomExceptions::CarteiraRecusa): `pdf_ja_conferido` (outra pessoa já resolveu, ou o aviso agora é outro),
@@ -59,7 +59,7 @@ class Carteira::Pdf::Conferencia
 
     @pode_fechar = pode_fechar
     seguro = @apolice.with_lock(requires_new: true) { resolver(o_que, versao) }
-    Carteira::DonoPeloPdfJob.pedir(seguro) if o_que != CADASTRO || @dono_saiu
+    Carteira::DonoPeloPdfJob.pedir(seguro) if o_que != CADASTRO || tem_o_numero?
     COBERTURAS.pedir(seguro, agora: true)
     seguro
   rescue ActiveRecord::RecordNotUnique
@@ -110,9 +110,8 @@ class Carteira::Pdf::Conferencia
 
   # Nada muda no número nem nas datas.
   def so_conferir(o_que)
-    @dono_saiu = de_outro_dono?
-    sem_dono = @dono_saiu || (o_que == CERTO && @apolice.dono_documento.nil?)
-    COBERTURAS.gravar(@apolice, **conferido(o_que, 'sem_dono' => sem_dono), **(@dono_saiu ? { dono_documento: nil } : {}))
+    dono = @apolice.dono_documento unless de_outro_dono?
+    COBERTURAS.gravar(@apolice, dono_documento: dono, **conferido(o_que, 'sem_dono' => dono.nil?))
   end
 
   def usar_o_pdf
@@ -125,14 +124,21 @@ class Carteira::Pdf::Conferencia
     trocar(novos, corrigido_a_mao: @apolice.corrigido_a_mao | campos, dono_documento: dono, **marca)
   end
 
-  # O número que o seguro já tinha muda para outro, e o PDF não disse que o segurado é o mesmo: o nome igual pode ser de outra pessoa.
+  # O número muda, e o PDF tem outro documento, ou o seguro já tinha número e o PDF não disse que o segurado é o mesmo: o nome igual
+  # pode ser de outra pessoa.
   def outra_apolice?(novos)
-    novos.key?('numero') && @apolice.numero_chave.present? && !@aviso['mesmo_documento']
+    novos.key?('numero') && (@aviso['outro_documento'] || (@apolice.numero_chave.present? && !@aviso['mesmo_documento']))
   end
 
-  # O PDF tem o número deste seguro e outro CPF ou CNPJ, e a corretora disse que ele está certo: o dono é o que está no PDF.
+  # O PDF tem outro CPF ou CNPJ, e não outro número, e a corretora disse que ele está certo: o dono é o que está no PDF. Se ele não
+  # traz o número, não se sabe quem é.
   def de_outro_dono?
-    @aviso['outro_documento'].present? && @aviso['numero'].present? && DIFERENCA.diferentes(@apolice, @aviso).exclude?('numero')
+    @aviso['outro_documento'].present? && DIFERENCA.diferentes(@apolice, @aviso).exclude?('numero')
+  end
+
+  # O PDF tem o número deste seguro: pode dizer de quem ele é.
+  def tem_o_numero?
+    @aviso['numero'].present? && DIFERENCA.diferentes(@apolice, @aviso).exclude?('numero')
   end
 
   def e_deste_seguro
