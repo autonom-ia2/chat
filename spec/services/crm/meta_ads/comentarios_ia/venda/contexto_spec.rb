@@ -96,9 +96,12 @@ RSpec.describe Crm::MetaAds::ComentariosIa::Venda::Contexto do
 
   describe '"já chamei"' do
     it 'só com um aparelho inscrito de quem recebe aquele aviso', :aggregate_failures do
-      expect(contexto.texto).not_to include('diga que já chamou')
+      user.update!(display_name: 'Carla Souza')
+      expect(contexto.texto).to include('peça o WhatsApp dela', 'Nunca diga que já chamou')
+      expect(contexto.texto).not_to include('diga que já chamou Carla')
       aparelho!
-      expect(contexto.texto).to include('diga que já chamou')
+      expect(contexto.texto).to include('diga que já chamou Carla para combinar a compra', 'diga que já chamou Carla para responder')
+      expect(contexto.texto).not_to include('Nunca diga que já chamou')
 
       Crm::MetaAdsSaleAlert.create!(account: account, user: user, wants: false)
       expect([contexto.chama?('wants'), contexto.chama?('price')]).to eq([false, true])

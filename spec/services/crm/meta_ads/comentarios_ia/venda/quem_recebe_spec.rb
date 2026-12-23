@@ -7,7 +7,7 @@ RSpec.describe Crm::MetaAds::ComentariosIa::Venda::QuemRecebe do
   let(:conversation) { create(:conversation, account: account, inbox: inbox, assignee: nil) }
   let(:quem) { described_class.new(account: account, conversation: conversation) }
 
-  before { user.update!(name: 'Carla Souza') }
+  before { user.update!(display_name: 'Carla Souza') }
 
   it 'sem ninguém na conversa, quem administra a conta; com alguém, só ela', :aggregate_failures do
     atendente = create(:user, account: account, role: :agent, name: 'Beto Lima')

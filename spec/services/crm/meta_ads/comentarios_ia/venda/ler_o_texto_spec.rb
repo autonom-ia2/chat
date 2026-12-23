@@ -7,10 +7,12 @@ RSpec.describe Crm::MetaAds::ComentariosIa::Venda::LerOTexto do
   let(:url) { 'https://api.openai.com/v1/responses' }
   let(:texto) { 'Mentoria por R$ 497 ou 12x de R$ 49,90. Entre em casalume.example/mentoria.' }
 
+  # O cliente da IA também confere o endereço dele no DNS antes de chamar (ApiBaseGuard).
+  let(:dns) { %w[api.openai.com casalume.example www.casalume.example].index_with { ['93.184.216.34'] } }
+
   before do
     allow(Rails).to receive(:cache).and_return(ActiveSupport::Cache::MemoryStore.new)
-    allow(Resolv).to receive(:getaddresses).and_return([])
-    %w[casalume.example www.casalume.example].each { |site| allow(Resolv).to receive(:getaddresses).with(site).and_return(['93.184.216.34']) }
+    allow(Resolv).to receive(:getaddresses) { |site| dns.fetch(site, []) }
   end
 
   def ia_aponta(prices: [], links: [])
@@ -73,13 +75,14 @@ RSpec.describe Crm::MetaAds::ComentariosIa::Venda::LerOTexto do
   describe 'o link' do
     before { ia_aponta(links: ['casalume.example/mentoria']) }
 
+    let(:vale) { { excerpts: [{ 'kind' => 'link', 'text' => 'casalume.example/mentoria' }], broken_link: false } }
     let(:quebrado) { { excerpts: [{ 'kind' => 'broken_link', 'text' => 'casalume.example/mentoria' }], broken_link: true } }
 
     it 'que só abre com http vale' do
       pagina('https://casalume.example/mentoria', status: 404)
       pagina('http://casalume.example/mentoria')
 
-      expect(ler.broken_link).to be(false)
+      expect(ler).to have_attributes(vale)
     end
 
     it 'que não existe fica anotado, e a tela avisa, mesmo que com www abra' do
@@ -103,17 +106,17 @@ RSpec.describe Crm::MetaAds::ComentariosIa::Venda::LerOTexto do
     end
 
     it 'de rede interna nunca é aberto' do
-      allow(Resolv).to receive(:getaddresses).and_return(['127.0.0.1'])
+      dns['casalume.example'] = ['127.0.0.1']
 
       expect(ler).to have_attributes(quebrado)
     end
 
     it 'de site que recusa robô, demora ou responde fora do padrão vale', :aggregate_failures do
       pagina('https://casalume.example/mentoria', status: 403)
-      expect(ler.broken_link).to be(false)
+      expect(ler).to have_attributes(vale)
       [Net::OpenTimeout, Net::ReadTimeout, Errno::ECONNRESET, OpenSSL::SSL::SSLError, Net::HTTPBadResponse].each do |erro|
         stub_request(:get, 'https://casalume.example/mentoria').to_raise(erro)
-        expect(ler.broken_link).to be(false), erro.name
+        expect(ler).to have_attributes(vale), erro.name
       end
     end
 
@@ -121,22 +124,22 @@ RSpec.describe Crm::MetaAds::ComentariosIa::Venda::LerOTexto do
       %w[https http].each { |esquema| stub_request(:get, "#{esquema}://casalume.example/mentoria").to_raise(Errno::ECONNREFUSED) }
       expect(ler).to have_attributes(quebrado)
 
-      allow(Resolv).to receive(:getaddresses).and_return([])
+      dns.delete('casalume.example')
       allow(Addrinfo).to receive(:getaddrinfo).and_raise(sem_dns(Socket::EAI_NONAME))
       expect(ler).to have_attributes(quebrado)
     end
 
     it 'com o DNS fora do ar vale: não prova nada' do
-      allow(Resolv).to receive(:getaddresses).and_return([])
+      dns.delete('casalume.example')
       allow(Addrinfo).to receive(:getaddrinfo).and_raise(sem_dns(Socket::EAI_AGAIN))
 
-      expect(ler.broken_link).to be(false)
+      expect(ler).to have_attributes(vale)
     end
 
     it 'que leva a um caminho relativo ou a um aplicativo vale', :aggregate_failures do
       ['inicio.html', 'intent://curso'].each do |destino|
         stub_request(:get, 'https://casalume.example/mentoria').to_return(status: 302, headers: { 'Location' => destino })
-        expect(ler.broken_link).to be(false), destino
+        expect(ler).to have_attributes(vale), destino
       end
     end
 

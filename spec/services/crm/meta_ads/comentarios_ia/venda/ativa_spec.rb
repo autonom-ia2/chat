@@ -129,15 +129,11 @@ RSpec.describe Crm::MetaAds::ComentariosIa::Venda::Ativa do
   describe '.segura?' do
     let(:cuidado) { create(:crm_meta_ads_comment_care, account: account, inbox: inbox, sells_text: 'Curso', selling_since: 1.day.ago) }
     let(:conversa) { do_post(cuidado).tap { |criada| criada.update!(assignee: nil) } }
-    let(:ana) { na_porta(agente('Ana')) }
 
-    before do
-      ana
-      Crm::MetaAdsCommentSale.create!(account: account, care: cuidado, conversation: conversa, wants_at: 1.hour.ago)
-    end
+    before { Crm::MetaAdsCommentSale.create!(account: account, care: cuidado, conversation: conversa, wants_at: 1.hour.ago) }
 
     def avisou!(quando)
-      Autonomia::Agents::AgentEvent.create!(account: account, agent: ana, conversation_id: conversa.id,
+      Autonomia::Agents::AgentEvent.create!(account: account, agent: atendente, conversation_id: conversa.id,
                                             event_type: :avisou_que_chama_alguem, created_at: quando)
     end
 
