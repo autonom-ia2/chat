@@ -180,7 +180,7 @@ describe('CrmAiUsagePage', () => {
     expect(wrapper.text()).toContain('Criação de e-mail');
     expect(wrapper.text()).toContain('R$128.95');
     expect(wrapper.text()).toContain('3');
-    expect(wrapper.text()).toContain('90');
+    expect(wrapper.find('tbody tr').text()).toContain('Criação de e-mail');
   });
 
   // #4085: o que roda na chave da plataforma conta como uso, à parte, e nunca entra no gasto da conta.

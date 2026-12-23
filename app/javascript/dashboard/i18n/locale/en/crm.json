@@ -212,8 +212,6 @@
     "TABLE": {
       "WHEN": "When",
       "RESOURCE": "Resource",
-      "ACCOUNT": "Account",
-      "TOKENS": "Tokens",
       "COST": "Cost"
     },
     "EMPTY": {
@@ -226,7 +224,6 @@
       "HINT": "You don't pay for this."
     },
     "TABLE_NOTICE": "We only show usage. Conversation content never appears here.",
-    "PRIVACY_FOOTER": "We never show the content of conversations with AI.",
     "RATE_UNAVAILABLE": "BRL exchange rate is unavailable right now; showing values in USD.",
     "RESOURCE_FALLBACK": "Other",
     "IA_VS_HUMANO": {

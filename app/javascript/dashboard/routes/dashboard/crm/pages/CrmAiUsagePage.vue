@@ -128,14 +128,19 @@ const formatMoneyPayload = value => {
   return formatMoney(value.cost_brl, 'BRL');
 };
 
-const formatDateTime = value => {
+// No celular a data cabe numa linha: "23/12, 14:12".
+const DATA_CURTA = {
+  day: '2-digit',
+  month: '2-digit',
+  hour: '2-digit',
+  minute: '2-digit',
+};
+const DATA_INTEIRA = { dateStyle: 'medium', timeStyle: 'short' };
+const formatDateTime = (value, formato = DATA_INTEIRA) => {
   if (!value) return '—';
   const date = new Date(value);
   if (Number.isNaN(date.getTime())) return '—';
-  return new Intl.DateTimeFormat(resolvedLocale.value, {
-    dateStyle: 'medium',
-    timeStyle: 'short',
-  }).format(date);
+  return new Intl.DateTimeFormat(resolvedLocale.value, formato).format(date);
 };
 
 const formatBucket = value => {
@@ -149,11 +154,9 @@ const formatBucket = value => {
   }
   return new Intl.DateTimeFormat(resolvedLocale.value, {
     day: '2-digit',
-    month: 'short',
+    month: '2-digit',
   }).format(date);
 };
-
-const formatTokens = row => formatNumber(row?.total_tokens || 0);
 
 const moneyForDelta = delta => {
   const costUsd = Number(delta?.cost_usd || 0);
@@ -475,7 +478,7 @@ onMounted(fetchUsage);
 <template>
   <div class="flex flex-col w-full h-full overflow-auto bg-n-background">
     <header
-      class="flex flex-col gap-4 px-6 py-5 border-b sm:flex-row sm:items-center sm:justify-between border-n-weak"
+      class="flex flex-col gap-4 px-4 py-5 border-b sm:px-8 sm:flex-row sm:items-center sm:justify-between border-n-weak"
     >
       <div class="min-w-0">
         <div class="flex items-center gap-2 mb-1">
@@ -507,10 +510,11 @@ onMounted(fetchUsage);
             v-for="period in PERIODS"
             :key="period.key"
             type="button"
+            :aria-pressed="selectedPeriodKey === period.key"
             class="h-11 px-4 text-sm rounded-md text-n-slate-11"
             :class="
               selectedPeriodKey === period.key
-                ? 'bg-n-solid-1 text-n-slate-12 shadow-sm'
+                ? 'bg-n-solid-1 dark:bg-n-solid-3 text-n-slate-12 shadow-sm'
                 : 'hover:bg-n-alpha-2'
             "
             @click="selectedPeriodKey = period.key"
@@ -524,6 +528,7 @@ onMounted(fetchUsage);
           slate
           faded
           sm
+          class="min-h-11"
           :is-loading="isExporting"
           @click="exportCsv"
         />
@@ -546,7 +551,7 @@ onMounted(fetchUsage);
       <Button :label="t('CRM_AI_USAGE.ACTIONS.RETRY')" sm @click="fetchUsage" />
     </div>
 
-    <div v-else class="flex flex-col gap-6 p-6">
+    <div v-else class="flex flex-col gap-4 p-4 sm:gap-6 sm:p-8">
       <p
         v-if="comValores && rateUnavailable"
         class="px-3 py-2 m-0 text-sm border rounded-lg border-n-amber-5 bg-n-amber-2 text-n-amber-11"
@@ -562,11 +567,13 @@ onMounted(fetchUsage);
         {{ t('CRM_AI_USAGE.SEM_VALORES.AVISO') }}
       </p>
 
-      <div class="grid grid-cols-1 gap-4 sm:grid-cols-2 xl:grid-cols-4">
+      <div
+        class="grid grid-cols-1 gap-4 sm:gap-6 sm:grid-cols-2 xl:grid-cols-4"
+      >
         <div
           v-for="card in topCards"
           :key="card.key"
-          class="p-4 border rounded-xl border-n-weak bg-n-solid-1"
+          class="p-4 border rounded-xl sm:p-6 border-n-weak bg-n-solid-1"
         >
           <ReportMetricCard
             :label="card.label"
@@ -581,7 +588,7 @@ onMounted(fetchUsage);
         :until="requestParams.until"
       />
 
-      <div class="grid grid-cols-1 gap-6 lg:grid-cols-2">
+      <div class="grid grid-cols-1 gap-4 sm:gap-6 lg:grid-cols-2">
         <section
           class="p-4 border rounded-xl sm:p-6 border-n-weak bg-n-solid-1"
         >
@@ -686,12 +693,6 @@ onMounted(fetchUsage);
                 <th class="px-4 sm:px-6 py-3 font-medium text-left">
                   {{ t('CRM_AI_USAGE.TABLE.RESOURCE') }}
                 </th>
-                <th class="px-4 sm:px-6 py-3 font-medium text-left">
-                  {{ t('CRM_AI_USAGE.TABLE.ACCOUNT') }}
-                </th>
-                <th class="px-4 sm:px-6 py-3 font-medium text-right">
-                  {{ t('CRM_AI_USAGE.TABLE.TOKENS') }}
-                </th>
                 <th
                   v-if="comValores"
                   class="px-4 sm:px-6 py-3 font-medium text-right"
@@ -703,7 +704,7 @@ onMounted(fetchUsage);
             <tbody>
               <tr v-if="!historyRows.length">
                 <td
-                  :colspan="comValores ? 5 : 4"
+                  :colspan="comValores ? 3 : 2"
                   class="px-4 sm:px-6 py-8 text-center text-n-slate-11"
                 >
                   {{ t('CRM_AI_USAGE.EMPTY.HISTORY') }}
@@ -714,17 +715,16 @@ onMounted(fetchUsage);
                 :key="row.id"
                 class="border-t border-n-weak"
               >
-                <td class="px-4 sm:px-6 py-3 text-n-slate-11">
-                  {{ formatDateTime(row.created_at) }}
+                <td class="px-4 sm:px-6 py-3 whitespace-nowrap text-n-slate-11">
+                  <span class="sm:hidden">
+                    {{ formatDateTime(row.created_at, DATA_CURTA) }}
+                  </span>
+                  <span class="max-sm:hidden">
+                    {{ formatDateTime(row.created_at) }}
+                  </span>
                 </td>
                 <td class="px-4 sm:px-6 py-3 font-medium text-n-slate-12">
                   {{ row.resource }}
-                </td>
-                <td class="px-4 sm:px-6 py-3 text-n-slate-11">
-                  {{ row.account?.name || '—' }}
-                </td>
-                <td class="px-4 sm:px-6 py-3 text-right text-n-slate-11">
-                  {{ formatTokens(row) }}
                 </td>
                 <td
                   v-if="comValores"
@@ -746,10 +746,6 @@ onMounted(fetchUsage);
           </table>
         </div>
       </section>
-
-      <p class="m-0 text-sm text-center text-n-slate-11">
-        {{ t('CRM_AI_USAGE.PRIVACY_FOOTER') }}
-      </p>
     </div>
   </div>
 </template>
