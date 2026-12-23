@@ -47,6 +47,12 @@ RSpec.describe Autonomia::Agents::Operate::CoberturaLidaJob, :aggregate_failures
 
   def rodar(contadores = {}, **outros) = described_class.new.perform(conversa.id, pedido(**outros), passo(**contadores))
 
+  def area
+    @area ||= Autonomia::Agents::Areas.vincular!(agent: criar_principal(account, nome: 'Área'), inbox: inbox)
+  end
+
+  def notas_da_equipe = conversa.messages.reload.where(private: true).pluck(:content)
+
   def falas = conversa.messages.reload.where(sender_type: 'AgentBot', private: false).pluck(:content)
 
   it 'espera a leitura terminar e volta uma vez só, falando do carro sem dizer a placa' do
@@ -91,18 +97,50 @@ RSpec.describe Autonomia::Agents::Operate::CoberturaLidaJob, :aggregate_failures
     expect(notas.sole).to include('Não deu para ler')
   end
 
-  it 'a conversa que passou para outro agente que consulta os seguros: ele responde' do
+  it 'a conversa que passou para outro agente que consulta os seguros, antes ou durante a escrita: ele responde' do
     lida!
-    rodar(agente: agent.id + 1)
-    expect(falas.size).to eq(1)
+    resposta = Autonomia::Agents::AnswerResult.new(reply: 'Cobre, sim.', confidence: 0.9, handoff: { should: false })
+    allow(Autonomia::Agents::Answerer).to receive(:new) do
+      conversa.reload.update!(ai_assignee: area.agent_bot)
+      instance_double(Autonomia::Agents::Answerer, answer: resposta)
+    end
+
+    expect { rodar }.to have_enqueued_job(described_class).with(conversa.id, pedido, passo(tentativa: 1))
+    expect(falas).to be_empty
+
+    rodar({ tentativa: 1 })
+    expect(conversa.messages.where(sender: area.agent_bot, private: false).pluck(:content)).to eq(['Cobre, sim.'])
+    expect(notas_da_equipe).to be_empty
   end
 
-  it 'a conversa que passou para um agente sem os seguros: a equipe é chamada, e o cliente não fica sem resposta' do
+  it 'a conversa que passou para um agente sem os seguros fica com ele, e a equipe lê numa nota o que falta responder' do
     lida!
     allow(Autonomia::Agents::Tools::Native::SegurosDoCliente).to receive(:ligada?).and_return(false)
-    rodar(agente: agent.id + 1)
+    conversa.update!(ai_assignee: area.agent_bot)
+    2.times { rodar }
+
+    expect(falas).to be_empty
+    expect(notas_da_equipe.size).to eq(1)
+    expect(conversa.reload).to have_attributes(bot_handoff_waiting?: false, ai_assignee: area.agent_bot)
+  end
+
+  it 'o agente que prometeu e perdeu a ferramenta passa a conversa para a equipe' do
+    lida!
+    allow(Autonomia::Agents::Tools::Native::SegurosDoCliente).to receive(:ligada?).and_return(false)
+    rodar
     expect(falas).to be_empty
     expect(conversa.reload.bot_handoff_waiting?).to be(true)
+  end
+
+  it 'a promessa mais nova é a que vale: a volta da leitura anterior não responde em dobro' do
+    lida!
+    anterior = pedido(pedida_em: pedida_em - 60)
+    Autonomia::Agents::Tools::EventoDaCobertura.do_pedido(apolice).prometida!(conversa)
+
+    described_class.new.perform(conversa.id, anterior)
+    expect(falas).to be_empty
+    rodar
+    expect(falas.size).to eq(1)
   end
 
   it 'a leitura que passou do prazo também tem resposta' do
@@ -123,6 +161,8 @@ RSpec.describe Autonomia::Agents::Operate::CoberturaLidaJob, :aggregate_failures
     conversa.update!(status: :open, assignee: create(:user, account: account, role: :agent))
     expect { rodar }.not_to have_enqueued_job(described_class)
     expect(notas).to be_empty
+    expect(falas).to be_empty
+    expect(notas_da_equipe.sole).to include('ainda não teve resposta')
   end
 
   it 'a pessoa da equipe que respondeu sem assumir a conversa também cala a volta, até enquanto a IA escreve' do
@@ -142,8 +182,9 @@ RSpec.describe Autonomia::Agents::Operate::CoberturaLidaJob, :aggregate_failures
 
   it 'o turno do cliente que já respondeu com as coberturas não ganha uma segunda resposta' do
     lida!
-    Autonomia::Agents::Tools::EventoDaCobertura.do_pedido(apolice).entregue!(conversa)
-    create(:message, account: account, conversation: conversa, inbox: inbox, message_type: :outgoing, sender: vinculo.agent_bot)
+    Autonomia::Agents::Tools::EventoDaCobertura.do_pedido(apolice).entregue!(conversa, pergunta.id)
+    create(:message, account: account, conversation: conversa, inbox: inbox, message_type: :outgoing, sender: vinculo.agent_bot,
+                     content_attributes: { 'autonomia_reply_to_message_id' => pergunta.id })
 
     expect { rodar }.not_to have_enqueued_job(described_class)
     expect(notas).to be_empty
@@ -158,12 +199,14 @@ RSpec.describe Autonomia::Agents::Operate::CoberturaLidaJob, :aggregate_failures
     expect(falas.size).to eq(1)
   end
 
-  it 'o turno do cliente que trouxe as coberturas e não falou não vale por resposta' do
+  it 'o turno do cliente que trouxe as coberturas e não falou não vale por resposta, nem com a fala de outro turno depois' do
     lida!
-    Autonomia::Agents::Tools::EventoDaCobertura.do_pedido(apolice).entregue!(conversa)
+    Autonomia::Agents::Tools::EventoDaCobertura.do_pedido(apolice).entregue!(conversa, pergunta.id)
+    create(:message, account: account, conversation: conversa, inbox: inbox, message_type: :outgoing, sender: vinculo.agent_bot,
+                     content: 'Vence em março.', content_attributes: { 'autonomia_reply_to_message_id' => pergunta.id + 1 })
 
     rodar
-    expect(falas.size).to eq(1)
+    expect(falas).to contain_exactly('Vence em março.', 'Cobre, sim: a franquia do para-brisa é R$ 350,00.')
   end
 
   it 'o sinal de silêncio também é falha: o agente prometeu a resposta' do

@@ -157,12 +157,15 @@ RSpec.describe Autonomia::Agents::Tools::Native::SegurosDoCliente, :aggregate_fa
 
       evento = Autonomia::Agents::Tools::EventoDaCobertura.do_pedido(apolice.reload)
       apolice.update!(coberturas: { 'linhas' => [{ 'nome' => 'Vidros', 'contratada' => true }] })
-      fala = -> { create(:message, account: account, conversation: conversa, message_type: :outgoing, sender: create(:agent_bot, account: account)) }
+      fala = lambda do
+        create(:message, account: account, conversation: conversa, message_type: :outgoing, sender: create(:agent_bot, account: account),
+                         content_attributes: { 'autonomia_reply_to_message_id' => 1 })
+      end
       consultar
       fala.call
       expect(evento.motivo_para_calar(conversa)).to be_nil
 
-      travel(1.minute)
+      conversa.messages.outgoing.destroy_all
       consultar(cobertura: true)
       expect(evento.motivo_para_calar(conversa)).to be_nil
       fala.call

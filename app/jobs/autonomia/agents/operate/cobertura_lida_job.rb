@@ -1,7 +1,8 @@
 # O AGENTE VOLTA COM A RESPOSTA DA COBERTURA (#4066). Quem enfileira é a consulta (`Native::SegurosDoCliente`), quando o cliente
 # perguntou de cobertura, a apólice ainda não foi lida e o agente disse que já responde. O job espera a leitura
 # (Carteira::LerCoberturasJob) terminar e aciona um turno do agente. O cliente não fica esperando: sem leitura no prazo, o agente
-# avisa e chama a equipe, e se nem isso ele consegue, a conversa vai para a equipe.
+# avisa e chama a equipe, e se nem isso ele consegue, a conversa vai para a equipe. Quando quem está com a conversa é uma pessoa, ou um
+# agente que não consulta os seguros, ela fica onde está, com uma nota privada dizendo o que o cliente ainda espera.
 #
 # Antes de falar: a ligação e o turno do cliente em curso esperam, e ninguém fala por cima de quem já respondeu
 # (`EventoDaCobertura#motivo_para_calar`).
@@ -63,12 +64,12 @@ class Autonomia::Agents::Operate::CoberturaLidaJob < ApplicationJob
 
   def falar
     vinculo = Operate.eligible_agent_inbox(@conversa.reload, iniciado_em: @evento.pedida_em)
-    return anotar('inelegivel') if vinculo.nil?
-    return chamar_a_equipe(vinculo) unless consulta_os_seguros?(vinculo)
+    return deixar_nota if vinculo.nil?
+    return sem_a_ferramenta(vinculo) unless consulta_os_seguros?(vinculo)
 
     resultado = Operate::ResponderAoEventoDaCobertura.new(conversation: @conversa, agent_inbox: vinculo, evento: @evento).perform
     return anotar('falou') if resultado.status == :replied
-    return anotar(resultado.error) if resultado.error == 'nao_elegivel'
+    return deixar_nota if resultado.error == 'nao_elegivel' && !mudou_de_agente?(vinculo)
     # O silêncio aqui também é falha: o agente prometeu a resposta.
     return de_novo('tentativa') if @passo['tentativa'] + 1 < TENTATIVAS
 
@@ -77,8 +78,18 @@ class Autonomia::Agents::Operate::CoberturaLidaJob < ApplicationJob
 
   # A conversa pode ter passado para outro agente durante a leitura. Quem está com ela responde, se também consulta os seguros.
   def consulta_os_seguros?(vinculo)
-    vinculo.autonomia_agent_id == @pedido['agente'] ||
-      vinculo.agent.ferramentas_nativas.include?(Autonomia::Agents::Tools::Native::SegurosDoCliente::SLUG)
+    vinculo.agent.ferramentas_nativas.include?(Autonomia::Agents::Tools::Native::SegurosDoCliente::SLUG)
+  end
+
+  # O outro agente (o da cotação, por exemplo) está no meio do atendimento dele: a conversa não sai da mão dele.
+  def sem_a_ferramenta(vinculo)
+    vinculo.autonomia_agent_id == @pedido['agente'] ? chamar_a_equipe(vinculo) : deixar_nota
+  end
+
+  # Enquanto a IA escrevia: a nova tentativa fala por quem ficou com a conversa.
+  def mudou_de_agente?(vinculo)
+    atual = Operate.eligible_agent_inbox(@conversa.reload, iniciado_em: @evento.pedida_em)
+    atual.present? && atual.id != vinculo.id
   end
 
   def de_novo(contador)
@@ -93,10 +104,30 @@ class Autonomia::Agents::Operate::CoberturaLidaJob < ApplicationJob
       @conversa.bot_handoff!
       passou = true
     end
-    return anotar('ja_atendida') unless passou
+    return deixar_nota unless passou
 
     Operate::EventLogger.handed_off(agent: vinculo.agent, conversation: @conversa, result: nil, reason: 'ai_unavailable')
     anotar('com_a_equipe')
+  end
+
+  # Para quem está com a conversa. Leva a marca do evento: a volta tem um desfecho só.
+  def deixar_nota
+    motivo = @conversa.with_lock do
+      @evento.motivo_para_calar(@conversa) || (postar_a_nota && 'nota')
+    end
+    anotar(motivo)
+  end
+
+  def postar_a_nota
+    Messages::MessageBuilder.new(
+      nil, @conversa,
+      ActionController::Parameters.new(
+        content: I18n.with_locale(@conversa.account.locale) { I18n.t('carteira.agente.cobertura_sem_resposta') },
+        message_type: 'outgoing', private: true, sender_type: 'AgentBot',
+        sender_id: Autonomia::Agents::QuemResponde.agent_inbox(@conversa)&.agent_bot_id,
+        content_attributes: { 'autonomia_agent_id' => @pedido['agente'], Autonomia::Agents::Tools::EventoDaCobertura::CHAVE => @evento.marca }
+      )
+    ).perform
   end
 
   # Só ids e rótulos.

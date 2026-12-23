@@ -23,7 +23,8 @@ class Carteira::LerCoberturasJob < ApplicationJob
   Ocupada = Class.new(StandardError)
   retry_on(Ocupada, wait: 1.minute, attempts: 35) { |job, _| Rails.logger.warn("[carteira][coberturas] apolice=#{job.arguments.first} ocupada") }
 
-  def perform(apolice_id, arquivo_id)
+  # pedida_em: o instante do pedido, em segundos (`desistir`).
+  def perform(apolice_id, arquivo_id, _pedida_em = nil)
     apolice = Carteira::Apolice.find_by(id: apolice_id)
     return if apolice.nil?
 
@@ -38,10 +39,13 @@ class Carteira::LerCoberturasJob < ApplicationJob
     super(logo ? options.merge(wait: ESPERA_DO_CLIENTE) : options)
   end
 
-  # Público: o bloco do `retry_on` chama.
+  # Público: o bloco do `retry_on` chama. Só a leitura de quem está esperando, e só do pedido que ainda vale: a da rotina, ou a de um
+  # pedido anterior, não encerra a espera do cliente.
   def desistir
-    apolice_id, arquivo_id = arguments
+    return unless queue_name == AgentToolsQueue::LEITURAS_AGORA
+
+    apolice_id, arquivo_id, pedida_em = arguments
     apolice = Carteira::Apolice.find_by(id: apolice_id, coberturas_do_pdf: arquivo_id)
-    Carteira::Coberturas.desistiu!(apolice) if apolice
+    Carteira::Coberturas.desistiu!(apolice) if apolice && apolice.coberturas_pedidas_em.to_i == pedida_em
   end
 end

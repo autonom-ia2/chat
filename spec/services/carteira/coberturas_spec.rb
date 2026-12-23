@@ -49,7 +49,7 @@ RSpec.describe Carteira::Coberturas, :aggregate_failures do
 
     it 'põe na fila uma vez por PDF, só com os ids, e de novo quando o PDF muda' do
       expect { described_class.pedir(apolice) }
-        .to have_enqueued_job(Carteira::LerCoberturasJob).with(apolice.id, apolice.pdf.blob_id).on_queue('leituras_longas').once
+        .to have_enqueued_job(Carteira::LerCoberturasJob).with(apolice.id, apolice.pdf.blob_id, Time.current.to_i).on_queue('leituras_longas').once
       expect { described_class.pedir(apolice) }.not_to have_enqueued_job
 
       guardar_pdf('apolice_empresarial.pdf')
@@ -104,7 +104,7 @@ RSpec.describe Carteira::Coberturas, :aggregate_failures do
       allow(described_class::Ler).to receive(:new).and_raise(Carteira::Leitor::Campos::Falhou, 'fora do ar')
       { AgentToolsQueue::LEITURAS_AGORA => 30.seconds, AgentToolsQueue::LEITURAS => 5.minutes }.each do |fila, espera|
         job = Carteira::LerCoberturasJob.new(apolice.id, apolice.coberturas_do_pdf).tap { |novo| novo.queue_name = fila }
-        na_hora = a_value_within(1.minute).of(espera.from_now)
+        na_hora = a_value_within(espera / 5).of(espera.from_now)
         expect { job.perform_now }.to have_enqueued_job(Carteira::LerCoberturasJob).on_queue(fila).at(na_hora)
       end
     end
@@ -112,9 +112,16 @@ RSpec.describe Carteira::Coberturas, :aggregate_failures do
     it 'a que desistiu não é prometida ao cliente, e a pergunta dele pede outra na hora' do
       described_class.pedir(apolice, agora: true)
       allow(described_class::Ler).to receive(:new).and_raise(Carteira::Leitor::Campos::Falhou, 'fora do ar')
-      job = Carteira::LerCoberturasJob.new(apolice.id, apolice.coberturas_do_pdf)
-      2.times { job.perform_now }
+      desistir = lambda do |fila, pedida_em|
+        job = Carteira::LerCoberturasJob.new(apolice.id, apolice.coberturas_do_pdf, pedida_em.to_i).tap { |novo| novo.queue_name = fila }
+        2.times { job.perform_now }
+      end
 
+      desistir.call('leituras_longas', apolice.coberturas_pedidas_em)
+      desistir.call('leituras_agora', apolice.coberturas_pedidas_em - 1.minute)
+      expect(described_class.lendo?(apolice)).to be(true)
+
+      desistir.call('leituras_agora', apolice.coberturas_pedidas_em)
       expect(described_class.lendo?(apolice)).to be(false)
       travel(2.minutes)
       expect(described_class.pedir(apolice)).to be(false)

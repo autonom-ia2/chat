@@ -42,7 +42,7 @@ module Carteira::Coberturas
   end
 
   def enfileirar(apolice, fila)
-    Carteira::LerCoberturasJob.set(queue: fila).perform_later(apolice.id, apolice.coberturas_do_pdf)
+    Carteira::LerCoberturasJob.set(queue: fila).perform_later(apolice.id, apolice.coberturas_do_pdf, apolice.coberturas_pedidas_em.to_i)
   end
   private_class_method :enfileirar
 

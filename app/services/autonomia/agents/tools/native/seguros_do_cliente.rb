@@ -196,7 +196,7 @@ class Autonomia::Agents::Tools::Native::SegurosDoCliente < Autonomia::Agents::To
     return if seguros.lida.nil?
 
     evento = ::Autonomia::Agents::Tools::EventoDaCobertura.do_pedido(seguros.lida)
-    return evento.entregue!(conversa) if perguntou_da_cobertura? && !delivery.turno_de_evento?
+    return evento.entregue!(conversa, delivery.origin_message_id) if perguntou_da_cobertura? && !delivery.turno_de_evento?
 
     delivery.cobertura_em_maos! if delivery.turno == evento.marca && seguros.lida.coberturas['linhas'].any?
   end
@@ -206,6 +206,7 @@ class Autonomia::Agents::Tools::Native::SegurosDoCliente < Autonomia::Agents::To
     pedido = { 'agente' => agent.id, 'apolice' => apolice.id, 'pedida_em' => apolice.coberturas_pedidas_em.to_i,
                'mensagem' => delivery.origin_message_id }
     job.set(wait: job::ESPERA).perform_later(conversa.id, pedido)
+    ::Autonomia::Agents::Tools::EventoDaCobertura.do_pedido(apolice).prometida!(conversa)
   end
 
   def sem_os_seguros(situacao) = resposta(situacao, **assistencia)
