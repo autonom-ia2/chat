@@ -31,7 +31,8 @@ RSpec.describe SeusPosts::ForaDaEspera do
                              .update_columns(at: quando) # rubocop:disable Rails/SkipsModelValidations
   end
 
-  def no_cartao
+  # O que a Meta devolve para a lista de Seus posts: o perfil, o post e quem espera nele.
+  def ler_da_meta
     allow(SeusPosts::NumerosInstagram).to receive(:new)
       .and_return(instance_double(SeusPosts::NumerosInstagram, perform: { status: 'ok', username: 'studioacme' }))
     allow(SeusPosts::Posts).to receive(:para)
@@ -39,6 +40,10 @@ RSpec.describe SeusPosts::ForaDaEspera do
                                   perform: { status: 'ok', posts: [{ id: 'p1', created_time: 10.days.ago.iso8601 }], normal: {} }))
     allow(SeusPosts::Esperando).to receive(:new)
       .and_return(instance_double(SeusPosts::Esperando, perform: { status: 'ok', pendentes: pendentes, linhas: linhas }))
+  end
+
+  def no_cartao
+    ler_da_meta
     Current.user = admin
     viewer = { user: admin, account: account, account_user: AccountUser.find_by(account: account, user: admin) }
     SeusPosts::Leitura.new(account: account, perfil: nil, days: 30, viewer: viewer).perform[:perfil][:posts].first[:waiting]

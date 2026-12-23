@@ -30,9 +30,10 @@ class SeusPosts::Esperando < Crm::MetaAds::Organico::Lugar
     @sem_leitura = Set.new
     @esperam = Set.new
     anuncios = instagram? ? midias_dos_anuncios(posts.pluck('id').map(&:to_s)) : []
-    @respostas_do_painel = respostas_do_painel(posts + anuncios.pluck(:midia)) if instagram?
+    lidos = posts + anuncios.pluck(:midia)
+    @respostas_do_painel = respostas_do_painel(lidos) if instagram?
     pendentes = posts.to_h { |post| [post['id'].to_s, pendentes_do_post(post['comments'].to_h)] }
-    { status: 'ok', pendentes: incompletos(com_anuncios(pendentes, anuncios)), linhas: linhas(posts + anuncios.pluck(:midia)) }
+    { status: 'ok', pendentes: incompletos(com_anuncios(pendentes, anuncios)), linhas: linhas(lidos) }
   end
 
   # { comment_id => { from_id:, momento:, texto:, post_id: } }, só de quem espera.

@@ -262,11 +262,15 @@ class Crm::MetaAds::ComentariosIa::Painel # rubocop:disable Metrics/ClassLength 
       private_available: @networks.any? { |rede| Crm::MetaAds::ComentariosIa::Rede.privado_na_fonte?(@account, rede, @fonte) },
       network: rede_do_cuidado, care: cuidado ? escrito.status : 'off',
       message: escrito.message.to_s, para_quem: escrito.para_quem.to_s, phrases: Array(escrito.phrases),
-      read_old: escrito.read_old_at.present?, read_old_at: escrito.read_old_at&.iso8601, results: resultados.merge(skipped: 0),
+      results: resultados.merge(skipped: 0),
       # #2487: o id do cuidado gravado (nil antes de ligar), para anexar o material só deste post ou anúncio.
       care_id: cuidado&.id, queue: na_fila(to_see)
-    }.merge(Crm::MetaAds::ComentariosIa::Escrita.no_painel(@account, escrito))
+    }.merge(leitura_dos_antigos(escrito.read_old_at)).merge(Crm::MetaAds::ComentariosIa::Escrita.no_painel(@account, escrito))
       .merge(escolhas(escrito))
+  end
+
+  def leitura_dos_antigos(desde)
+    { read_old: desde.present?, read_old_at: desde&.iso8601 }
   end
 
   # O comentário de primeiro nível que espera o dono, lido agora na Meta. A leitura que falha (Meta fora do ar, sem permissão)
@@ -394,8 +398,12 @@ class Crm::MetaAds::ComentariosIa::Painel # rubocop:disable Metrics/ClassLength 
     comentario(linha).merge(kind: kind, conversation_path: conversa, can_send_private: pode,
                             can_turn_on_private: falta_ligar_o_privado?(linha, kind), close_person: @proximas.include?(linha[:id].to_s),
                             can_retry: pode && kind == 'failed' && pode_tentar_de_novo?(linha, tentou), owner_tried_at: tentou&.iso8601,
-                            direct_open: conversa.present? && @no_direct.aberto?(linha[:id]),
+                            direct_open: aberto_no_direct?(linha, conversa),
                             read: acoes.key?(Crm::MetaAds::ComentariosIa::Registro::LIDO))
+  end
+
+  def aberto_no_direct?(linha, conversa)
+    conversa.present? && @no_direct.aberto?(linha[:id])
   end
 
   def falta_ligar_o_privado?(linha, kind)
