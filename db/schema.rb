@@ -3940,6 +3940,7 @@ ActiveRecord::Schema[8.0].define(version: 2026_12_23_174003) do
     t.datetime "updated_at", null: false
     t.index ["account_id"], name: "index_crm_meta_ads_comment_sales_on_account_id"
     t.index ["care_id", "conversation_id"], name: "idx_crm_meta_ads_comment_sales_once", unique: true
+    t.index ["conversation_id"], name: "idx_crm_meta_ads_comment_sales_no_phone", where: "((phone IS NULL) AND (asked_phone_again_at IS NULL) AND ((wants_at IS NOT NULL) OR (price_asked_at IS NOT NULL)))"
     t.index ["conversation_id"], name: "index_crm_meta_ads_comment_sales_on_conversation_id"
   end
 

@@ -6,7 +6,11 @@
 #
 # Tabela nova e vazia, em migration própria: as chaves travam a escrita em `accounts` e `conversations` só enquanto são
 # criadas, sem segurar as tabelas das outras duas migrations da venda.
+# `idx_crm_meta_ads_comment_sales_no_phone`: a varredura que pede o WhatsApp de novo antes de o prazo do Direct acabar olha
+# todas as contas de uma vez. O índice guarda só quem quis comprar, ou perguntou o preço, e ainda não deixou o número.
 class CreateCrmMetaAdsCommentSales < ActiveRecord::Migration[8.0]
+  SEM_TELEFONE = 'phone IS NULL AND asked_phone_again_at IS NULL AND (wants_at IS NOT NULL OR price_asked_at IS NOT NULL)'.freeze
+
   def change
     create_table :crm_meta_ads_comment_sales do |t|
       t.references :account, null: false, foreign_key: { on_delete: :cascade }
@@ -19,6 +23,7 @@ class CreateCrmMetaAdsCommentSales < ActiveRecord::Migration[8.0]
       t.string :best_time
       t.timestamps
       t.index [:care_id, :conversation_id], unique: true, name: 'idx_crm_meta_ads_comment_sales_once'
+      t.index :conversation_id, where: SEM_TELEFONE, name: 'idx_crm_meta_ads_comment_sales_no_phone'
     end
   end
 
