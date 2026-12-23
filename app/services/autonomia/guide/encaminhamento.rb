@@ -15,11 +15,17 @@ module Autonomia::Guide::Encaminhamento
 
   # A conversa é de quem perguntou, na conta dele (`Conversa.de`): é dela que sai o dono do pedido.
   # -> o pedido em curso que vai ler a mensagem, ou nil quando ela abriu um pedido próprio.
-  def encaminhar(pedido, conversa:, junto_de:, pergunta:)
-    candidatos(conversa, junto_de, pedido, pergunta).each do |em_curso|
-      return em_curso if junto?(pedido, conversa, em_curso, pergunta['mensagem'])
+  #
+  # `procurar`: a tela sabe acompanhar um pedido que ela não pediu para juntar. A aba aberta antes do deploy não sabe.
+  def encaminhar(pedido, conversa:, junto_de:, pergunta:, procurar: false)
+    um_de_cada_vez(conversa) do
+      candidatos = [junto_de, (em_curso(conversa, pedido) if procurar && pergunta['arquivos'].blank?)].compact_blank.uniq
+      candidatos.find { |candidato| junto?(pedido, conversa, candidato, pergunta['mensagem']) } || abrir(pedido, conversa, pergunta)
     end
+  end
 
+  # -> nil: a pergunta tem pedido próprio.
+  def abrir(pedido, conversa, pergunta)
     ::Autonomia::Guide::Pedido.abrir(account: conversa.account, user: conversa.user, id: pedido)
     ::Autonomia::Guide::ChatJob.enfileirar(pedido, pergunta)
     nil
@@ -28,12 +34,19 @@ module Autonomia::Guide::Encaminhamento
   # #4083 — a outra aba não sabe que o Guia está trabalhando nesta conversa, então o pedido em curso também sai do
   # banco: dois Guias ao mesmo tempo fariam a mesma coisa duas vezes. Com anexo, a pergunta segue sozinha: o Guia só lê
   # arquivo no começo do turno.
-  def candidatos(conversa, junto_de, pedido, pergunta)
-    return [junto_de].compact_blank if pergunta['arquivos'].present?
+  # Só o pedido que o vigia conhece: o que se perdeu antes disso não volta, e levaria a pergunta nova com ele.
+  def em_curso(conversa, pedido)
+    conversa.turnos.where(status: ::Autonomia::Guide::Turno::PENDENTE).where.not(pedido_id: pedido)
+            .where(created_at: ::Autonomia::Guide::Pedido::VALIDADE.ago..).reorder(id: :desc).pluck(:pedido_id)
+            .find { |id| ::Autonomia::Guide::Retomada.aberto?(id) }
+  end
 
-    em_curso = conversa.turnos.where(status: ::Autonomia::Guide::Turno::PENDENTE).where.not(pedido_id: pedido)
-                       .where(created_at: ::Autonomia::Guide::Pedido::VALIDADE.ago..).last
-    [junto_de, em_curso&.pedido_id].compact_blank.uniq
+  # Duas abas perguntando no mesmo instante: a segunda só procura o pedido em curso depois de a primeira abrir o dela.
+  # Se a trava não abrir, a pergunta segue sem ela.
+  def um_de_cada_vez(conversa, &)
+    ::Autonomia::Guide::Pedido.com_trava("conversa:#{conversa.id}", &)
+  rescue ::Autonomia::Guide::Pedido::TravaOcupada
+    yield
   end
 
   # Só o pedido da MESMA conversa: a mensagem de uma conversa não pode ser respondida dentro de outra.

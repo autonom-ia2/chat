@@ -142,7 +142,7 @@ RSpec.describe 'Guia da Plataforma — pergunta em segundo plano', type: :reques
       expect(response).to have_http_status(:accepted)
       expect(response.parsed_body['junto_de']).to eq(pedido)
       nova = response.parsed_body['id']
-      expect(Autonomia::Guide::Pedido.retirar_juntas(pedido)).to eq([{ 'id' => nova, 'texto' => 'pensei melhor, pare' }])
+      expect(Autonomia::Guide::Pedido.juntas(pedido)).to eq([{ 'id' => nova, 'texto' => 'pensei melhor, pare' }])
       expect(Autonomia::Guide::Turno.find_by(pedido_id: nova)).to have_attributes(status: 'junto', junto_de: pedido)
     end
 
@@ -162,11 +162,27 @@ RSpec.describe 'Guia da Plataforma — pergunta em segundo plano', type: :reques
     end
 
     # #4083 — a segunda aba não sabe que o Guia está trabalhando nesta conversa, e não manda `junto_de`.
+    def de_outra_aba(conversa_id, **extra)
+      post rota, params: { message: 'e quais são?', route_context: 'home', conversa_id: conversa_id }.merge(extra),
+                 headers: admin.create_new_auth_token, as: :json
+      response.parsed_body
+    end
+
     it 'de outra aba, sem dizer o pedido, entra no trabalho em curso', :aggregate_failures do
       pedido, conversa_id = primeira_pergunta
 
-      expect { junto(admin, nil, conversa_id) }.not_to have_enqueued_job(Autonomia::Guide::ChatJob)
+      expect { de_outra_aba(conversa_id, pedido_id: SecureRandom.uuid) }.not_to have_enqueued_job(Autonomia::Guide::ChatJob)
       expect(response.parsed_body['junto_de']).to eq(pedido)
+    end
+
+    # A aba aberta antes do deploy não manda o id e não acompanha o pedido de outra: a pergunta dela tem resposta própria.
+    it 'de uma aba antiga, ou com o pedido em curso perdido, vira pergunta comum', :aggregate_failures do
+      _, conversa_id = primeira_pergunta
+
+      expect(de_outra_aba(conversa_id)).not_to have_key('junto_de')
+
+      Autonomia::Guide::Turno.pluck(:pedido_id).each { |id| Autonomia::Guide::Retomada.esquecer(id) }
+      expect(de_outra_aba(conversa_id, pedido_id: SecureRandom.uuid)).not_to have_key('junto_de')
     end
 
     # Revisão do #3144: trava ocupada não pode pôr um segundo Guia na conversa. A tela diz que não deu.
@@ -201,11 +217,14 @@ RSpec.describe 'Guia da Plataforma — pergunta em segundo plano', type: :reques
       expect(Autonomia::Guide::Conversa.where(user: admin).sole.turnos.count).to eq(1)
     end
 
-    it 'a ida que parou antes da fila termina na segunda' do
+    it 'a ida que parou antes da fila termina na segunda', :aggregate_failures do
+      allow(Autonomia::Guide::ChatJob).to receive(:enfileirar).and_raise(Redis::CannotConnectError)
       mandar
-      Redis::Alfred.delete("#{Autonomia::Guide::Pedido::PREFIXO}#{id_da_tela}")
+      expect(response).to have_http_status(:service_unavailable)
+      allow(Autonomia::Guide::ChatJob).to receive(:enfileirar).and_call_original
 
       expect { mandar }.to have_enqueued_job(Autonomia::Guide::ChatJob).with(id_da_tela, anything)
+      expect(Autonomia::Guide::Turno.find_by(pedido_id: id_da_tela).status).to eq('pending')
     end
 
     it 'id que não é id: o servidor sorteia', :aggregate_failures do

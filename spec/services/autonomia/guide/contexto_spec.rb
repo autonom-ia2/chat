@@ -126,7 +126,7 @@ RSpec.describe Autonomia::Guide::Contexto do
 
       expect(com_pedido.mensagens_novas).to eq(['pensei melhor', 'pare'])
       expect(com_pedido.mensagens_novas).to eq([])
-      expect(Autonomia::Guide::Pedido.retirar_lidas(pedido).pluck('id')).to eq([primeira, segunda])
+      expect(Autonomia::Guide::Pedido.lidas(pedido).pluck('id')).to eq([primeira, segunda])
     end
 
     # #4083 — o passo aparece quando começa, com o que está sendo lido.

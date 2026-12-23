@@ -24,13 +24,7 @@ class Autonomia::Guide::ChatJob < ApplicationJob
   # entregaria uma resposta que ela já desistiu de esperar — e a tela só busca
   # durante a validade do pedido. Falhou, falhou: a tela diz, e ela pergunta de
   # novo se quiser.
-  discard_on StandardError do |job, error|
-    Rails.logger.error(
-      "[autonomia][guide][chat_job] pedido=#{job.arguments.first} #{error.class}: #{error.message}\n" \
-      "#{Array(error.backtrace).first(5).join("\n")}"
-    )
-    job.send(:falhou, error)
-  end
+  discard_on(StandardError) { |job, error| job.send(:falhou, error) }
 
   # `pergunta` traz quem perguntou, o quê, o histórico da conversa, a tela em
   # que a pessoa estava e o idioma dela. O idioma vem da requisição: a frase do
@@ -41,11 +35,10 @@ class Autonomia::Guide::ChatJob < ApplicationJob
   # que já foi feito não se repete, e a resposta que já tinha saído é a que vale.
   def perform(pedido_id, pergunta)
     ::Autonomia::Guide::Retomada.com_vez(pedido_id) do |tentativa|
-      next ::Autonomia::Guide::Retomada.esquecer(pedido_id) if ::Autonomia::Guide::Pedido.encerrado?(pedido_id)
-      next if entregar_a_guardada(pedido_id, pergunta)
-
-      retomar(pedido_id, tentativa) if tentativa > 1
-      atender(pedido_id, pergunta)
+      cuidar(pedido_id, pergunta, tentativa)
+    rescue StandardError => e
+      # Ainda com a vez: solta antes de gravar a falha, outro job veria o pedido em aberto e recomeçaria.
+      falhou(e)
     end
   end
 
@@ -57,6 +50,17 @@ class Autonomia::Guide::ChatJob < ApplicationJob
 
   private
 
+  def cuidar(pedido_id, pergunta, tentativa)
+    return ::Autonomia::Guide::Retomada.esquecer(pedido_id) if ::Autonomia::Guide::Pedido.encerrado?(pedido_id)
+
+    # O pedido que veio da versão de antes do deploy não passou por `enfileirar`: o vigia passa a conhecê-lo aqui.
+    ::Autonomia::Guide::Retomada.guardar(pedido_id, pergunta) unless ::Autonomia::Guide::Retomada.aberto?(pedido_id)
+    return if entregar_a_guardada(pedido_id, pergunta)
+
+    retomar(pedido_id, tentativa) if tentativa > 1
+    atender(pedido_id, pergunta)
+  end
+
   def atender(pedido_id, pergunta)
     @registro = ::Autonomia::Guide::Registro.new(enfileirado_em: enqueued_at)
     account = Account.find_by(id: pergunta['account_id'])
@@ -66,6 +70,7 @@ class Autonomia::Guide::ChatJob < ApplicationJob
     resultado = @registro.ativo do
       I18n.with_locale(pergunta['locale']) { responder(account, user, pedido_id, pergunta) }
     end
+    ::Autonomia::Guide::Retomada.conferir_vez!
     # Daqui em diante a resposta existe: um erro no fim do turno não pode reescrevê-la como falha.
     @resultado = resultado
     ::Autonomia::Guide::Turno.concluir(pedido_id, resultado.to_h, diagnostico_de(resultado))
@@ -95,6 +100,9 @@ class Autonomia::Guide::ChatJob < ApplicationJob
 
   def falhou(error)
     pedido_id, pergunta = arguments
+    Rails.logger.error("[autonomia][guide][chat_job] pedido=#{pedido_id} #{error.class}: #{error.message}\n" \
+                       "#{Array(error.backtrace).first(5).join("\n")}")
+    ::Autonomia::Guide::Retomada.conferir_vez!
     turno_falhou(pedido_id, error) unless @resultado
     encerrar(pedido_id, pergunta, respondeu: @resultado.present? && respondeu?(@resultado)) { |seguinte| fechar(pedido_id, seguinte) }
   rescue StandardError => e
@@ -142,15 +150,19 @@ class Autonomia::Guide::ChatJob < ApplicationJob
   # turno não se perde. O que o Guia não respondeu vira a pergunta seguinte, que roda logo depois desta e já lê esta
   # resposta no histórico; a tela sabe dela por `seguinte`. Trava ocupada: encaminha mesmo assim, sem ela — uma
   # mensagem que chegue nesse instante pode ficar sem resposta, mas as que já estão na fila não.
+  #
+  # As filas só são limpas com o pedido fechado (#4083): o processo que cair antes disso as deixa para a retomada.
   def encerrar(pedido_id, pergunta, respondeu:)
     ::Autonomia::Guide::Pedido.com_trava(pedido_id) { yield encaminhado(pedido_id, pergunta, respondeu) }
+    ::Autonomia::Guide::Pedido.limpar_filas(pedido_id)
   rescue ::Autonomia::Guide::Pedido::TravaOcupada
     Rails.logger.error("[autonomia][guide][chat_job] trava ocupada no fim do turno pedido=#{pedido_id}")
     yield encaminhado(pedido_id, pergunta, respondeu)
+    ::Autonomia::Guide::Pedido.limpar_filas(pedido_id)
   end
 
-  # A fila anda uma vez só. Se o pedido não gravou depois de ela andar, o `falhou` encerra de novo: tirar a fila outra
-  # vez a acharia vazia, e o pedido sairia sem `seguinte` — a tela nunca buscaria a pergunta que já está rodando.
+  # A fila anda uma vez só. Se o pedido não gravou depois de ela andar, o `falhou` encerra de novo, com o mesmo
+  # `seguinte`: a tela precisa dele para buscar a pergunta que já está rodando.
   def encaminhado(pedido_id, pergunta, respondeu)
     @encaminhado ||= encaminhar(pedido_id, pergunta, respondeu)
   end
@@ -159,20 +171,17 @@ class Autonomia::Guide::ChatJob < ApplicationJob
   # resposta retida) e as que chegaram depois da última rodada seguem adiante.
   # -> { 'seguinte' => pedido que vai responder, 'tardias' => pedidos das mensagens que ele cobre } ou {}.
   def encaminhar(pedido_id, pergunta, respondeu)
-    lidas = ::Autonomia::Guide::Pedido.retirar_lidas(pedido_id)
+    lidas = ::Autonomia::Guide::Pedido.lidas(pedido_id)
     lidas.each { |junta| ::Autonomia::Guide::Pedido.concluir(junta['id'], { 'junto_de' => pedido_id }) } if respondeu
-    adiante = (respondeu ? [] : lidas) + ::Autonomia::Guide::Pedido.retirar_juntas(pedido_id)
+    adiante = (respondeu ? [] : lidas) + ::Autonomia::Guide::Pedido.juntas(pedido_id)
     adiante.empty? ? {} : seguir(adiante, pergunta)
   end
 
   def seguir(adiante, pergunta)
+    adiante = por_seguir(adiante)
     seguinte = adiante.last['id']
-    adiante[0...-1].each do |junta|
-      ::Autonomia::Guide::Pedido.concluir(junta['id'], { 'junto_de' => seguinte })
-      ::Autonomia::Guide::Turno.juntar(junta['id'], seguinte)
-    end
-    ::Autonomia::Guide::Turno.reabrir(seguinte)
-    self.class.enfileirar(seguinte, pergunta_seguinte(seguinte, adiante, pergunta))
+    abrir_seguinte(seguinte, adiante, pergunta) unless andando?(seguinte)
+    adiante[0...-1].each { |junta| ::Autonomia::Guide::Pedido.concluir(junta['id'], { 'junto_de' => seguinte }) }
     { 'seguinte' => seguinte, 'tardias' => adiante.pluck('id') }
   rescue StandardError => e
     # A resposta deste pedido sai mesmo assim. A pergunta seguinte termina em falha: ao reabrir a conversa, a tela
@@ -181,6 +190,21 @@ class Autonomia::Guide::ChatJob < ApplicationJob
     ::Autonomia::Guide::Turno.falhar(seguinte, ::Autonomia::Guide::Registro.new.diagnostico(erro: e.class.name)) if seguinte
     {}
   end
+
+  def abrir_seguinte(seguinte, adiante, pergunta)
+    adiante[0...-1].each { |junta| ::Autonomia::Guide::Turno.juntar(junta['id'], seguinte) }
+    ::Autonomia::Guide::Turno.reabrir(seguinte)
+    self.class.enfileirar(seguinte, pergunta_seguinte(seguinte, adiante, pergunta))
+  end
+
+  # O processo caiu depois de mandar a pergunta seguinte e antes de fechar este pedido (#4083): ela já anda, e não abre
+  # outra vez. Se a pessoa escreveu mais alguma coisa nesse meio-tempo, só o que veio depois dela segue adiante.
+  def por_seguir(adiante)
+    ultima = adiante.rindex { |junta| andando?(junta['id']) }
+    ultima.nil? || ultima == adiante.size - 1 ? adiante : adiante.drop(ultima + 1)
+  end
+
+  def andando?(id) = ::Autonomia::Guide::Retomada.aberto?(id) || ::Autonomia::Guide::Pedido.encerrado?(id)
 
   # A mesma pessoa, tela e idioma; o texto é o que ela escreveu, e o histórico já traz a resposta que acabou de sair.
   # Os anexos eram da pergunta anterior: o Guia não os relê.

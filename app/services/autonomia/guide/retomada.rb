@@ -6,6 +6,7 @@
 #
 # - A VEZ: quem responde segura uma chave que vence sozinha e é renovada enquanto o processo vive. É ela que impede o
 #   mesmo pedido de andar duas vezes ao mesmo tempo, e é a falta dela que diz que ninguém está cuidando.
+#   Quem a perdeu (ficou parado tempo demais) larga o pedido antes de mexer na conta: já há outro cuidando dele.
 # - AS TENTATIVAS: um pedido que derruba o processo toda vez não volta para sempre. Esgotou, a tela avisa.
 #
 # Tudo no Redis, com a validade do pedido: é estado de minutos.
@@ -27,6 +28,7 @@ module Autonomia::Guide::Retomada
   # Quem acabou de abrir ainda está a caminho do worker.
   RECENTE = 1.minute
   ENTRE_RETOMADAS = 90
+  NA_THREAD = :autonomia_guia_vez
 
   module_function
 
@@ -40,17 +42,36 @@ module Autonomia::Guide::Retomada
     %i[pergunta tentativas].each { |parte| Redis::Alfred.delete(chave(id, parte)) }
   end
 
+  # O vigia conhece este pedido, e ele ainda não terminou.
+  def aberto?(id) = Redis::Alfred.zscore(ABERTOS, id).present?
+
   # Roda o bloco com o número da tentativa, se ninguém mais estiver cuidando deste pedido.
   def com_vez(id)
+    anterior = Thread.current[NA_THREAD]
     dono = SecureRandom.hex
     return unless pegar_a_vez(id, dono)
 
-    batimento = Concurrent::TimerTask.new(execution_interval: BATIDA) { Redis::Alfred.expire(chave(id, :vez), FOLEGO) }
+    batimento = Concurrent::TimerTask.new(execution_interval: BATIDA) { renovar(id, dono) }
     batimento.execute
-    yield contar_tentativa(id)
+    Thread.current[NA_THREAD] = [id, dono]
+    catch(:perdeu_a_vez) { yield contar_tentativa(id) }
   ensure
+    Thread.current[NA_THREAD] = anterior
     batimento&.shutdown
     Redis::Alfred.delete_if_equals(chave(id, :vez), dono) if dono
+  end
+
+  # Chamado antes de cada ação na conta e antes de gravar o desfecho. Fora de um pedido (bateria, specs), não há vez.
+  # `throw`, e não exceção: ninguém no caminho pode tratar isto como erro da ferramenta e seguir adiante.
+  def conferir_vez!
+    id, dono = Thread.current[NA_THREAD]
+    return if id.nil? || Redis::Alfred.get(chave(id, :vez)) == dono
+
+    Rails.logger.warn("[autonomia][guide][retomada] perdeu a vez pedido=#{id}")
+    throw :perdeu_a_vez
+  rescue Redis::BaseError
+    # Sem o Redis não dá para saber; a resposta que já existe não se perde por isso.
+    nil
   end
 
   def da_tempo?(id, tentativa)
@@ -86,6 +107,18 @@ module Autonomia::Guide::Retomada
     return false if Redis::Alfred.exists?(chave(id, :vez))
 
     Redis::Alfred.exists?(chave(id, :tentativas)) || Redis::Alfred.zscore(ABERTOS, id).to_f < SEM_COMECAR.ago.to_f
+  end
+
+  # Só a própria vez: quem ficou parado e a perdeu não pode segurar a de quem assumiu.
+  def renovar(id, dono)
+    vez = chave(id, :vez)
+    Redis::Alfred.with do |redis|
+      redis.watch(vez) do
+        next redis.unwatch unless redis.get(vez) == dono
+
+        redis.multi { |transacao| transacao.expire(vez, FOLEGO) }
+      end
+    end
   end
 
   def pegar_a_vez(id, dono)

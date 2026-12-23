@@ -41,6 +41,9 @@ class AutonomiaGuideAPI extends ApiClient {
   // A mensagem entra no trabalho em curso, e o Guia decide o que fazer com ela;
   // a resposta traz `junto_de`. Sem `junto_de` na resposta, o anterior já tinha
   // terminado e a mensagem virou pergunta comum.
+  //
+  // #4083 — `pedidoId`: o id que a tela sorteou para esta pergunta. A mesma
+  // pergunta mandada outra vez com ele é uma só para o servidor.
   chat({
     message,
     history,
@@ -51,6 +54,7 @@ class AutonomiaGuideAPI extends ApiClient {
     conversaId = null,
     anexos = [],
     juntoDe = null,
+    pedidoId = null,
   } = {}) {
     return axios.post(`${this.url}/chat`, {
       message,
@@ -62,6 +66,7 @@ class AutonomiaGuideAPI extends ApiClient {
       conversa_id: conversaId,
       anexos,
       ...(juntoDe ? { junto_de: juntoDe } : {}),
+      ...(pedidoId ? { pedido_id: pedidoId } : {}),
     });
   }
 

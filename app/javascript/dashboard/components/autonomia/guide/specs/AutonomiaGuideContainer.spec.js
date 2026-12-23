@@ -2108,6 +2108,7 @@ describe('AutonomiaGuideContainer — nunca no escuro', () => {
     await esperarUmaBusca();
     await flushPromises();
 
+    expect(AutonomiaGuideAPI.chat.mock.calls[0][0].pedidoId).toBeTruthy();
     expect(AutonomiaGuideAPI.resposta).toHaveBeenCalledWith('pedido-1');
     expect(conteudos()).toEqual([
       ['user', 'quantos funis?'],

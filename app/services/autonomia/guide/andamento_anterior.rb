@@ -25,9 +25,13 @@ class Autonomia::Guide::AndamentoAnterior
   # Os registros que ele criou ou mudou: valem como lidos no passo seguinte.
   def registros = @feitos.pluck('registro').compact
 
-  # Cada passo de antes responde por UMA repetição: duas etiquetas iguais pedidas de propósito continuam sendo duas.
-  # -> o resultado daquele passo, ou nil quando a ação é nova.
-  def ja_feito(marca)
+  # Só o que CRIA: repetir uma alteração com os mesmos dados não duplica nada, e dá-la como feita sem rodar mentiria
+  # quando um passo depois dela mudou o mesmo registro. Cada passo de antes responde por UMA repetição: duas etiquetas
+  # iguais pedidas de propósito continuam sendo duas.
+  # -> o resultado daquele passo, ou nil quando a ação tem que rodar.
+  def ja_feito(acao, marca)
+    return unless cria?(acao)
+
     indice = @por_repetir.index { |passo| passo['marca'] == marca }
     return if indice.nil?
 
@@ -49,6 +53,12 @@ class Autonomia::Guide::AndamentoAnterior
   private
 
   def passos = @execucao&.passos || []
+
+  # `POST labels` cria; `POST conversations/:id/toggle_status` muda o registro do caminho.
+  def cria?(acao)
+    verbo, caminho = acao.to_s.split(' ', 2)
+    verbo == 'POST' && caminho.to_s.split('/').exclude?(':id')
+  end
 
   def descrever(passo)
     [passo['frase'], "(#{[passo['acao'], ("id #{passo['registro']}" if passo['registro'])].compact.join(', ')})"].join(' ')

@@ -40,6 +40,10 @@ const ESPERA_DO_ESQUELETO_MS = 300;
 const anexosDe = registro =>
   (registro?.anexos || []).map(({ nome, tipo }) => ({ nome, tipo }));
 
+// #4083 — o id que a tela sorteia para a pergunta. Navegador sem o sorteio: o
+// servidor sorteia.
+const novoPedidoId = () => window.crypto?.randomUUID?.();
+
 // O envio da pergunta (texto, voz e anexos), a busca da resposta e a conversa
 // que está na tela (#4084). Tudo isto divide a mesma vez de pergunta
 // (`requestSequence`), por isso mora junto.
@@ -363,6 +367,7 @@ export function useRespostaDoGuia({
         arquivos: store.arquivosProntos(),
         conversaId: store.conversaAtual(),
         anexos: anexosDe(registro),
+        pedidoId: novoPedidoId(),
       }));
     } catch {
       // A pergunta nem chegou ao servidor. A falha fica escrita na conversa, mesmo

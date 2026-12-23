@@ -9,7 +9,8 @@ module Autonomia::AbrePerguntaAoGuia
   # termina em falha — ao reabrir, a conversa mostra o "Tentar de novo" — e a tela diz que não deu.
   def encaminhar(pedido, conversa, historico)
     junto_de = ::Autonomia::Guide::Encaminhamento.encaminhar(pedido, conversa: conversa, junto_de: params[:junto_de].to_s,
-                                                                     pergunta: pergunta(historico))
+                                                                     pergunta: pergunta(historico),
+                                                                     procurar: pedido_da_tela.present?)
     aceitar(pedido, conversa, junto_de)
   rescue ::Autonomia::Guide::Encaminhamento::Ocupado, Redis::BaseError => e
     ::Autonomia::Guide::Turno.falhar(pedido, ::Autonomia::Guide::Registro.new.diagnostico(erro: e.class.name))
@@ -42,13 +43,18 @@ module Autonomia::AbrePerguntaAoGuia
     ::Autonomia::Guide::Turno.de(Current.account, Current.user).find_by(pedido_id: pedido_da_tela) if pedido_da_tela
   end
 
-  # O pedido já existe: a tela segue esperando por ele. Se a primeira ida parou entre o turno e a fila, ela termina aqui.
+  # O pedido já existe: a tela segue esperando por ele. Se a primeira ida parou antes da fila, ela termina aqui.
   def receber_de_novo(turno)
     pedido = turno.pedido_id
-    sem_fila = (turno.pendente? || turno.status == ::Autonomia::Guide::Turno::FALHOU) && !::Autonomia::Guide::Pedido.existe?(pedido)
-    return aceitar(pedido, turno.conversa, turno.junto_de) unless sem_fila
+    return aceitar(pedido, turno.conversa, turno.junto_de) unless parou_no_caminho?(turno)
 
     ::Autonomia::Guide::Turno.reabrir(pedido)
     encaminhar(pedido, turno.conversa, turno.conversa.historico(exceto: pedido))
+  end
+
+  # Sem resposta, e ninguém vai trabalhar nele: nem o vigia o conhece, nem a tela tem um desfecho para buscar.
+  def parou_no_caminho?(turno)
+    (turno.pendente? || turno.status == ::Autonomia::Guide::Turno::FALHOU) &&
+      !::Autonomia::Guide::Retomada.aberto?(turno.pedido_id) && !::Autonomia::Guide::Pedido.encerrado?(turno.pedido_id)
   end
 end

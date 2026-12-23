@@ -32,3 +32,26 @@ describe('#AutonomiaGuideAPI.transcrever', () => {
     expect(nomeEnviado()).toBe(nome);
   });
 });
+
+// #4083 — a mesma pergunta mandada outra vez é uma só para o servidor.
+describe('#AutonomiaGuideAPI.chat', () => {
+  const originalAxios = window.axios;
+  const post = vi.fn(() => Promise.resolve());
+
+  beforeEach(() => {
+    window.axios = { post };
+  });
+
+  afterEach(() => {
+    window.axios = originalAxios;
+    post.mockClear();
+  });
+
+  it('manda o id que a tela sorteou, e só quando há um', () => {
+    AutonomiaGuideAPI.chat({ message: 'oi', pedidoId: 'p-1' });
+    AutonomiaGuideAPI.chat({ message: 'oi' });
+
+    expect(post.mock.calls[0][1].pedido_id).toBe('p-1');
+    expect(post.mock.calls[1][1]).not.toHaveProperty('pedido_id');
+  });
+});

@@ -49,6 +49,10 @@ RSpec.describe Autonomia::Guide::Retomada do
     guia.executar('POST labels', { caminho: {}, corpo: { title: titulo }, descricao: "Criei a etiqueta #{titulo}." })
   end
 
+  def descrever(etiqueta, texto)
+    contexto.executar('PATCH labels/:id', { caminho: { id: etiqueta.id }, corpo: { description: texto }, descricao: "Pus #{texto}." })
+  end
+
   describe 'o deploy no meio da resposta' do
     before { described_class.guardar(pedido, pergunta) }
 
@@ -75,6 +79,16 @@ RSpec.describe Autonomia::Guide::Retomada do
       expect(retomado.execucao).to eq(turno.reload.execucao)
       expect(retomado.execucao.resumo['passos'].pluck('frase')).to eq(['Criei a etiqueta vip.', 'Criei a etiqueta ouro.'])
       expect(retomado.leu?(conta.labels.find_by(title: 'vip').id)).to be(true)
+    end
+
+    # Dizer "feito" sem rodar deixaria o registro no valor do passo seguinte.
+    it 'a alteração repetida roda de novo', :aggregate_failures do
+      etiqueta = conta.labels.create!(title: 'vip')
+      cair_no_meio { %w[primeira segunda].each { |texto| descrever(etiqueta, texto) } }
+
+      descrever(etiqueta, 'primeira')
+
+      expect(etiqueta.reload.description).to eq('primeira')
     end
 
     it 'o passo interrompido no meio não aparece como feito, e o modelo sabe que precisa conferir', :aggregate_failures do
@@ -110,11 +124,72 @@ RSpec.describe Autonomia::Guide::Retomada do
       expect(lidas).to eq(%w[primeira segunda])
     end
 
+    # O worker cai depois de mandar a pergunta seguinte para a fila e antes de fechar este pedido.
+    it 'a mensagem do fim do turno não se perde nem anda duas vezes', :aggregate_failures do
+      nova = SecureRandom.uuid
+      Autonomia::Guide::Turno.abrir(conversa: conversa, pedido_id: nova, pergunta: 'e mais uma', tela: 'home')
+      guia { Autonomia::Guide::Pedido.acrescentar(pedido, account: conta, user: admin, nova: nova, mensagem: 'e mais uma') }
+      allow(Autonomia::Guide::Pedido).to receive(:concluir).and_raise(Interrupt)
+
+      expect do
+        expect { rodar }.to raise_error(Interrupt)
+        allow(Autonomia::Guide::Pedido).to receive(:concluir).and_call_original
+        rodar
+      end.to have_enqueued_job(Autonomia::Guide::ChatJob).with(nova, anything).once
+
+      expect(lido).to include('status' => 'done', 'text' => 'Criei.', 'seguinte' => nova, 'tardias' => [nova])
+    end
+
     it 'a tela não descarta o andamento da retomada como antigo' do
       Autonomia::Guide::Pedido.anotar_andamento(pedido, { 'rodada' => 4, 'texto' => 'Você' })
 
       expect(Autonomia::Guide::Pedido.rodada_de_partida(pedido)).to be > 4
     end
+  end
+
+  # Um worker parado além do fôlego da vez: outro já assumiu o pedido.
+  describe 'quem perdeu a vez' do
+    def passar_a_vez = Redis::Alfred.set(described_class.chave(pedido, :vez), 'outro', ex: 45)
+
+    after { Redis::Alfred.delete(described_class.chave(pedido, :vez)) }
+
+    it 'larga o pedido antes de mexer na conta, sem gravar desfecho', :aggregate_failures do
+      guia do
+        passar_a_vez
+        criar_etiqueta('vip')
+      end
+
+      rodar
+
+      expect(conta.labels.count).to eq(0)
+      expect(lido['status']).to eq('pending')
+      expect(turno.reload.status).to eq('pending')
+    end
+
+    it 'não renova nem solta a vez de quem assumiu', :aggregate_failures do
+      described_class.com_vez(pedido) do
+        passar_a_vez
+        Redis::Alfred.expire(described_class.chave(pedido, :vez), 5)
+        described_class.renovar(pedido, 'quem perdeu')
+      end
+
+      expect(Redis::Alfred.get(described_class.chave(pedido, :vez))).to eq('outro')
+      expect(Redis::Alfred.ttl(described_class.chave(pedido, :vez))).to be <= 5
+    end
+  end
+
+  # O erro solta a vez só depois de gravado: o job repetido que espera por ela encontra o pedido encerrado.
+  it 'a falha é gravada ainda com a vez' do
+    com_a_vez = nil
+    guia { raise StandardError, 'caiu' }
+    allow(Autonomia::Guide::Pedido).to receive(:falhar).and_wrap_original do |original, *args|
+      com_a_vez = Redis::Alfred.exists?(described_class.chave(pedido, :vez))
+      original.call(*args)
+    end
+
+    rodar
+
+    expect(com_a_vez).to be(true)
   end
 
   describe 'o vigia' do
@@ -139,6 +214,12 @@ RSpec.describe Autonomia::Guide::Retomada do
       guia { expect { vigiar }.not_to have_enqueued_job(Autonomia::Guide::ChatJob) }
       rodar
       expect { vigiar }.not_to have_enqueued_job(Autonomia::Guide::ChatJob)
+    end
+
+    it 'conhece o pedido que chegou da versão de antes do deploy' do
+      cair_no_meio
+
+      expect(described_class.aberto?(pedido)).to be(true)
     end
 
     it 'o job que se perdeu na fila também volta' do

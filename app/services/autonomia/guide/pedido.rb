@@ -82,23 +82,30 @@ class Autonomia::Guide::Pedido
       lidas
     end
 
-    # As que chegaram e o Guia não leu, na ordem em que chegaram; saem da fila.
-    def retirar_juntas(id)
-      esvaziar { Redis::Alfred.rpop(chave_das_juntas(id)) }
-    end
+    # As que chegaram e o Guia não leu, na ordem em que chegaram. Continuam na fila: quem fecha o pedido a limpa
+    # (`limpar_filas`), e o processo que cair antes disso não leva a mensagem junto.
+    def juntas(id) = na_ordem(chave_das_juntas(id))
 
-    # As que o Guia leu neste turno, na ordem em que chegaram; saem da fila.
-    def retirar_lidas(id)
-      esvaziar { Redis::Alfred.rpop(chave_das_lidas(id)) }
+    # As que o Guia leu neste turno, na ordem em que chegaram.
+    def lidas(id) = na_ordem(chave_das_lidas(id))
+
+    def limpar_filas(id)
+      [chave_das_juntas(id), chave_das_lidas(id)].each { |fila| Redis::Alfred.delete(fila) }
     end
 
     # O pedido foi retomado (`Retomada`): o que o Guia tinha lido na tentativa que caiu volta para a frente da fila, na
-    # ordem, para ele ler de novo.
+    # ordem, para ele ler de novo. Tudo de uma vez: no meio do caminho, a mensagem não estaria em fila nenhuma.
     def devolver_lidas(id)
-      while (bruta = Redis::Alfred.with { |redis| redis.lpop(chave_das_lidas(id)) })
-        Redis::Alfred.with { |redis| redis.rpush(chave_das_juntas(id), bruta) }
+      brutas = Redis::Alfred.lrange(chave_das_lidas(id))
+      return if brutas.empty?
+
+      Redis::Alfred.with do |redis|
+        redis.multi do |transacao|
+          transacao.rpush(chave_das_juntas(id), brutas)
+          transacao.expire(chave_das_juntas(id), VALIDADE.to_i)
+          transacao.del(chave_das_lidas(id))
+        end
       end
-      Redis::Alfred.expire(chave_das_juntas(id), VALIDADE.to_i)
     end
 
     # O fim do turno e a mensagem que chega disputam a mesma fila: sem a trava, uma mensagem gravada entre a última
@@ -134,8 +141,6 @@ class Autonomia::Guide::Pedido
     rescue Redis::BaseError
       0
     end
-
-    def existe?(id) = Redis::Alfred.exists?(chave(id))
 
     def encerrado?(id)
       pedido = carregar(id)
@@ -173,6 +178,9 @@ class Autonomia::Guide::Pedido
     def chave_das_juntas(id) = "#{chave(id)}:juntas"
 
     def chave_das_lidas(id) = "#{chave(id)}:lidas"
+
+    # A mais nova entra pela esquerda. -> as mensagens, da mais velha para a mais nova.
+    def na_ordem(fila) = Redis::Alfred.lrange(fila).reverse.filter_map { |bruto| ler_junta(bruto) }
 
     # Tira item a item até a fila acabar. -> as mensagens, na ordem em que saíram.
     def esvaziar
@@ -217,6 +225,7 @@ class Autonomia::Guide::Pedido
     # pedido vencer não ressuscita a chave — a tela já desistiu dela.
     def atualizar(id)
       pedido = carregar(id)
+      ::Autonomia::Guide::Retomada.esquecer(id) if pedido.nil?
       return if pedido.nil?
 
       gravar(id, yield(pedido))

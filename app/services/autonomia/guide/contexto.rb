@@ -115,16 +115,17 @@ class Autonomia::Guide::Contexto
   # execução por turno, com quantos passos o pedido precisar: criar a função,
   # aplicá-la a três agentes e ajustar a caixa cabem no mesmo turno.
   def executar(acao, dados)
+    ::Autonomia::Guide::Retomada.conferir_vez!
     acoes.conferir!(acao, dados)
     marca = ::Autonomia::Guide::AndamentoAnterior.marca(acao, dados)
-    ja_feito = @andamento_anterior.ja_feito(marca)
+    ja_feito = @andamento_anterior.ja_feito(acao, marca)
     return ja_feito if ja_feito
 
     @execucao ||= abrir_execucao
     passo = @execucao.comecar_passo(acao: acao, frase: dados[:descricao], marca: marca)
-    resultado = ::Autonomia::Guide::Diario.gravando(@execucao, passo) { acoes.executar(acao, dados) }
-    @execucao.terminar_passo(passo, feito: resultado.ok, registro: resultado.registro)
-    resultado
+    # O desfecho do passo e o que dá para desfazer dele são gravados juntos.
+    concluir = ->(feito) { @execucao.terminar_passo(passo, feito: feito.ok, registro: feito.registro) }
+    ::Autonomia::Guide::Diario.gravando(@execucao, passo, ao_persistir: concluir) { acoes.executar(acao, dados) }
   end
 
   # UMA proposta por turno, e só para o que não tem desfazer. O modelo pode chamar a ferramenta mais de uma vez
