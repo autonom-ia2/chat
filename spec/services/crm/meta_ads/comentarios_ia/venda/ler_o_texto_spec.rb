@@ -55,6 +55,14 @@ RSpec.describe Crm::MetaAds::ComentariosIa::Venda::LerOTexto do
     expect(lido).to have_attributes(excerpts: [{ 'kind' => 'price', 'text' => 'R$ 497' }], broken_link: false)
   end
 
+  it 'o preço cortado na grandeza ou na moeda não vale' do
+    ia_aponta(prices: ['R$ 97', '97'])
+    expect(ler('Casa por R$ 97 mil').excerpts).to eq([])
+
+    ia_aponta(prices: ['R$ 97 mil'])
+    expect(trechos(ler('A casa sai por R$ 97 mil'), 'price')).to eq(['R$ 97 mil'])
+  end
+
   it 'a barra do fim que a IA tirou volta como a dona escreveu' do
     ia_aponta(links: ['https://casalume.example/curso'])
     pagina('https://casalume.example/curso/')

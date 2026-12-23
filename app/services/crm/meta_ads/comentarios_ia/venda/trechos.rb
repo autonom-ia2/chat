@@ -108,7 +108,7 @@ class Crm::MetaAds::ComentariosIa::Venda::Trechos
   end
 
   def problema(texto, care, permitidos)
-    do_produto = care ? fonte_de(marcado(care)) + dos_trechos(care) : []
+    do_produto = care ? fonte_de(care.sells_text) + dos_trechos(care) - quebrados : []
     restam = DITOS.de(texto) - do_produto
     return OUTRO_PRODUTO if restam.intersect?((@cares - [care]).flat_map { |outro| so_dele(outro) })
 

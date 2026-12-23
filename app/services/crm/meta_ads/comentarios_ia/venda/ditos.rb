@@ -14,7 +14,8 @@ module Crm::MetaAds::ComentariosIa::Venda::Ditos
   # tipo: :dinheiro, :porcento, :vezes, :numero ou :endereco.
   Dito = Struct.new(:tipo, :texto, :moeda) do
     def valor? = VALORES.include?(tipo)
-    def site? = tipo == :endereco && texto.exclude?('@')
+    # E-mail e perfil não são site; "youtube.com/@curso" é.
+    def site? = tipo == :endereco && (texto.exclude?('@') || texto.include?('/'))
     def sem_moeda = self.class.new(:numero, texto)
   end
 

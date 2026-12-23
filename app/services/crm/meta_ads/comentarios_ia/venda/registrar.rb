@@ -11,6 +11,7 @@
 # No log, só ids e códigos: nunca a fala nem o número.
 class Crm::MetaAds::ComentariosIa::Venda::Registrar
   VENDA = Crm::MetaAdsCommentSale
+  PEDACOS = Crm::MetaAds::ComentariosIa::Pedacos
   VOLTA = 24.hours
   # Quantas mensagens da pessoa são lidas para achar o número que ela deu.
   ONDE_ESTA_O_NUMERO = 20
@@ -63,11 +64,19 @@ class Crm::MetaAds::ComentariosIa::Venda::Registrar
   end
 
   def guardar!(sale, lido, numero)
+    antigo = turno_antigo?(sale)
     avisos = interesses!(sale, lido)
-    sale.phone = numero || sale.phone
-    sale.best_time = lido[:melhor_horario].to_s.strip.first(VENDA::BEST_TIME_LIMIT).presence || sale.best_time
+    { phone: numero, best_time: lido[:melhor_horario].to_s.strip.first(VENDA::BEST_TIME_LIMIT).presence }.each do |campo, novo|
+      sale[campo] = novo if novo && (sale[campo].blank? || !antigo)
+    end
     sale.save!
     avisos
+  end
+
+  # A pessoa já escreveu depois desta mensagem, e outro turno gravou depois disso: o que está guardado é mais novo.
+  def turno_antigo?(sale)
+    seguinte = @conversation.messages.incoming.where('messages.id > ?', @message.id).minimum(:created_at)
+    seguinte.present? && sale.updated_at > seguinte
   end
 
   def interesses!(sale, lido)
@@ -156,15 +165,11 @@ class Crm::MetaAds::ComentariosIa::Venda::Registrar
     formas + [digitos.delete_prefix(BRASIL), "0#{digitos.delete_prefix(BRASIL)}"]
   end
 
-  # Os grupos de números sem palavra no meio.
+  # Os grupos de números sem letra no meio: "WhatsApp:11 98765-4321" é um grupo só.
   def numeros_dela
     falas = @conversation.messages.incoming.reorder(id: :desc).limit(ONDE_ESTA_O_NUMERO).to_a.reverse
-    pedacos = falas.flat_map { |mensagem| mensagem.content_for_llm.to_s.split }
-    pedacos.chunk_while { |um, outro| [um, outro].none? { |pedaco| palavra?(pedaco) } }
-           .map { |seguidos| seguidos.map { |pedaco| pedaco.delete('^0-9') }.reject(&:empty?) }
-  end
-
-  def palavra?(pedaco)
-    pedaco.each_char.any? { |letra| Crm::MetaAds::ComentariosIa::Pedacos.letra?(letra) }
+    escrito = falas.map { |mensagem| mensagem.content_for_llm.to_s }.join("\n")
+    escrito.each_char.slice_when { |um, outro| PEDACOS.letra?(um) != PEDACOS.letra?(outro) }
+           .map { |seguidos| seguidos.map { |letra| PEDACOS.digito?(letra) ? letra : ' ' }.join.split }
   end
 end

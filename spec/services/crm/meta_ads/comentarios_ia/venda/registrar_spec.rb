@@ -135,6 +135,17 @@ RSpec.describe Crm::MetaAds::ComentariosIa::Venda::Registrar do
       expect(sale.phone).to eq('+5511987654321')
     end
 
+    it 'a correção dela não é desfeita por um turno antigo, nem no horário', :aggregate_failures do
+      errado = travel_to(2.minutes.ago) { dela('11 98765-4321, de manhã') }
+      certo = travel_to(1.minute.ago) { dela('WhatsApp:11 91234-5678, à tarde') }
+      registrar(certo, whatsapp: '11912345678', melhor_horario: 'à tarde')
+      registrar(errado, whatsapp: '11987654321', melhor_horario: 'de manhã')
+      expect(sale).to have_attributes(phone: '+5511912345678', best_time: 'à tarde')
+
+      registrar(dela('melhor no 11 98765-4321'), whatsapp: '11987654321')
+      expect(sale.reload.phone).to eq('+5511987654321')
+    end
+
     it 'não entra o que ela não escreveu nem o que não vale, e o que já estava fica', :aggregate_failures do
       registrar(dela('11 98765-4321'), whatsapp: '11987654321')
 
@@ -146,6 +157,7 @@ RSpec.describe Crm::MetaAds::ComentariosIa::Venda::Registrar do
     it 'sem o DDD, ou no meio de outro número, não entra', :aggregate_failures do
       expect(registrar(dela('99999-1234'), whatsapp: '55999991234').numero_recusado).to be(true)
       expect(registrar(dela('pedido 4411987654321'), whatsapp: '11987654321').numero_recusado).to be(true)
+      expect(registrar(dela('11unidades987654321'), whatsapp: '11987654321').numero_recusado).to be(true)
       dela('quero 11 unidades')
       expect(registrar(dela('meu WhatsApp é 98765-4321'), whatsapp: '11987654321').numero_recusado).to be(true)
       expect(registrar(dela('55 99999-1234'), whatsapp: '55999991234').sale.phone).to eq('+5555999991234')

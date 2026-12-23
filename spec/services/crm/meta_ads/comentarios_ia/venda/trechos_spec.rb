@@ -78,6 +78,8 @@ RSpec.describe Crm::MetaAds::ComentariosIa::Venda::Trechos do
       antes = ['O curso sai por R$ 80 em casalume.example/antigo']
       expect(publicar([curso, 'Sai por R$ 80'], conversa: antes).motivo).to eq('sem_fonte')
       expect(publicar([curso, 'Veja casalume.example/antigo'], conversa: antes).motivo).to eq('sem_fonte')
+      canal = 'https://video.example/@antigo'
+      expect(publicar([curso, "Veja #{canal}"], conversa: [canal]).motivo).to eq('sem_fonte')
       expect(publicar([curso, 'Anotei: ana@casalume.example'], conversa: ['ana@casalume.example']).texto).to be_present
 
       quebrado = cuidado('Aula em casalume.example/velho', 'broken_link' => 'casalume.example/velho')
@@ -94,6 +96,9 @@ RSpec.describe Crm::MetaAds::ComentariosIa::Venda::Trechos do
       casa = cuidado('Casa por 97 mil reais', 'price' => '97 mil reais')
       expect(publicar([casa, 'Sai por R$ 97'], cares: [casa]).motivo).to eq('sem_fonte')
       expect(publicar([casa, 'Sai por R$ 97 mil'], cares: [casa]).texto).to eq('Sai por R$ 97 mil')
+
+      duas = cuidado('Sinal de R$ 97 e casa por R$ 97 mil', 'price' => 'R$ 97')
+      expect(publicar([duas, "A casa, [#{duas.id}.preco.1] mil"], cares: [duas]).texto).to eq('A casa, R$ 97 mil')
     end
 
     it 'o preço que a dona escreveu sem a moeda sai com ela' do

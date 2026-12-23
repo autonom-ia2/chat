@@ -57,12 +57,18 @@ class Crm::MetaAds::ComentariosIa::Venda::LerOTexto
 
   def call
     lido = apontados
-    precos = lido['prices'].select { |trecho| PEDACOS.inteiro?(@texto, trecho) }
+    precos = lido['prices'].select { |trecho| preco_inteiro?(trecho) }
     abrem, quebrados = no_texto(lido['links']).partition { |link| abre?(link) }
     Lido.new(excerpts: trechos(PRECO, precos) + trechos(LINK, abrem) + trechos(QUEBRADO, quebrados), broken_link: quebrados.any?)
   end
 
   private
+
+  # Inteiro também no valor: "R$ 97" não vale num texto que só diz "R$ 97 mil". O que não vale fica no texto sem marca.
+  def preco_inteiro?(trecho)
+    ditos = Crm::MetaAds::ComentariosIa::Venda::Ditos
+    PEDACOS.inteiro?(@texto, trecho) && (ditos.de(trecho) - ditos.de(@texto)).empty?
+  end
 
   # O endereço como está no texto: a IA às vezes tira a barra do fim.
   def no_texto(links)
