@@ -766,6 +766,13 @@ describe('Anúncios da Meta · o anúncio por dentro (#1088, F3b)', () => {
           '30d'
         );
         expect(caixa().element.value).toBe('Também estou com saudade!');
+
+        // A releitura dos números que falha também não.
+        CrmMetaAdsConnectionAPI.panelAd.mockRejectedValue(new Error('rede'));
+        await wrapper.setProps({ period: '90d' });
+        await flushPromises();
+        expect(wrapper.find('[data-ad-detail-error]').exists()).toBe(false);
+        expect(caixa().element.value).toBe('Também estou com saudade!');
       }
     );
   });

@@ -280,9 +280,11 @@ RSpec.describe 'CRM contato relação API', type: :request do
       contact.update!(relacao: :parceiro, relacao_marcada_em: Time.zone.at(1_800_000_000), relacao_marcada_por_id: admin.id)
 
       put url, params: { relacao: 'interessado', desfazer: true, marca_vista: 1_700_000_000 }, headers: auth_headers(admin), as: :json
+      expect(response.parsed_body).to include('relacao' => 'parceiro', 'recusada' => true)
       expect(contact.reload).to be_relacao_parceiro
 
       put url, params: { relacao: 'interessado', desfazer: true, marca_vista: 1_800_000_000 }, headers: auth_headers(admin), as: :json
+      expect(response.parsed_body).not_to have_key('recusada')
       expect(contact.reload).to have_attributes(relacao: 'interessado', relacao_marcada_em: nil)
     end
 

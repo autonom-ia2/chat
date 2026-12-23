@@ -383,11 +383,9 @@ const procurado = computed(() =>
       }
     : null
 );
-// #4051: sem números, trocar o período punha o carregamento no lugar da página, e a resposta que a pessoa escrevia se perdia. Para quem
-// chegou por um comentário, a página fica enquanto lê: o painel já diz que está trocando o período.
-const carregando = computed(
-  () => loading.value && !ad.value && !(procurado.value && lido.value)
-);
+// #4051: sem números, reler (o período novo, ou a releitura de tempos em tempos) punha o carregamento ou o erro no lugar da página, e a
+// resposta que a pessoa escrevia se perdia. Para quem chegou por um comentário, a página fica; a próxima releitura tenta de novo.
+const semPagina = computed(() => !ad.value && !(procurado.value && lido.value));
 const voltarParaQuemEspera = () =>
   router.push({
     name: 'campaigns_meta_ads_cuidar',
@@ -529,12 +527,12 @@ const image = computed(
       {{ $t('CRM_KANBAN.META_ADS_HUB.AD_DETAIL.BACK') }}
     </button>
 
-    <div v-if="carregando" class="flex justify-center p-12">
+    <div v-if="loading && semPagina" class="flex justify-center p-12">
       <Spinner />
     </div>
 
     <div
-      v-else-if="failed && !ad"
+      v-else-if="failed && semPagina"
       data-ad-detail-error
       role="alert"
       class="flex flex-wrap items-center justify-between gap-3 rounded-2xl bg-n-solid-1 p-6 ring-1 ring-inset ring-n-weak"

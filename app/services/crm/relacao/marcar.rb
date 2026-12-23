@@ -63,12 +63,15 @@ class Crm::Relacao::Marcar
 
   # A conferência e a gravação com o contato travado: a marca que outra pessoa pôs um instante antes não se perde.
   def desfazer
-    @contact.with_lock do
-      if @user.present? && @contact.relacao_marcada_por_id == @user.id && !tela_velha?
+    velha = @contact.with_lock do
+      next true if tela_velha?
+
+      if @user.present? && @contact.relacao_marcada_por_id == @user.id
         @contact.update!(relacao: :interessado, relacao_marcada_em: nil, relacao_marcada_por_id: nil)
       end
+      false
     end
-    sem_mudar
+    velha ? sem_mudar(recusada: true) : sem_mudar
   end
 
   def sem_mudar(**extra)
