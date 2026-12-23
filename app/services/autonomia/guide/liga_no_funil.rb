@@ -32,14 +32,16 @@ class Autonomia::Guide::LigaNoFunil < Autonomia::Guide::RegraDoPedido
     return false unless (valores['action_name'].presence || valores['bulk_action']) == 'move'
 
     destino = numero(valores['stage_id'])
-    return false if destino.nil?
-
-    saindo = account.crm_cards.where(id: Array(valores['ids'])).where.not(stage_id: destino).distinct.pluck(:stage_id)
-    ligadas = account.crm_stage_automations.enabled.includes(:steps)
-    ligadas.on_enter.where(stage_id: destino).or(ligadas.on_exit.where(stage_id: saindo)).any? { |automacao| manda?(automacao) }
+    destino.present? && automacoes_do_movimento(destino).any? { |automacao| manda?(automacao) }
   end
 
   private
+
+  def automacoes_do_movimento(destino)
+    saindo = account.crm_cards.where(id: Array(valores['ids'])).where.not(stage_id: destino).distinct.pluck(:stage_id)
+    ligadas = account.crm_stage_automations.enabled.includes(:steps)
+    ligadas.on_enter.where(stage_id: destino).or(ligadas.on_exit.where(stage_id: saindo))
+  end
 
   def follow_up = account.crm_follow_ups.find_by(id: caminho[:id])
   def agora?(modo, quando) = ENVIO.include?(modo.to_s) && em_breve?(quando)

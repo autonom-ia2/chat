@@ -339,10 +339,6 @@ confirma:
       - DELETE autonomia/agents/:agent_id/sources/:id
       - DELETE agentes_do_post/:id/materiais/:material_id
   - motivo: >-
-      Tarefa longa: desfazer mexe de uma vez em todos os lotes e não tem volta (#936).
-    acoes:
-      - POST autonomia/tarefas/:id/desfazer
-  - motivo: >-
       Consulta paga por busca ou por empresa, fora da plataforma (Google e base de CNPJ).
     acoes:
       - POST autonomia/prospecting/searches
@@ -372,8 +368,8 @@ depende:
       - PATCH agents/:id
       - PUT agents/:id
   - motivo: >-
-      Automação: a que passa a mandar mensagem ou fica ligada com Decisor (x-sem-volta, RegraComDecisor,
-      LigaComEnvio); o motor novo, ligado (MotorNovo).
+      Automação: a que ganha no pedido uma ação que manda mensagem, ou fica ligada com Decisor (x-sem-volta,
+      RegraComDecisor); o motor novo, ligado (MotorNovo). Ligar a que já estava gravada segue na hora.
     acoes:
       - POST automation_rules
       - PATCH automation_rules/:id
@@ -461,6 +457,11 @@ parcial:
       Só para a máquina: status fora do caderno; volta com pausar, e cada lote feito tem o desfazer dele.
     acoes:
       - POST autonomia/tarefas/:id/retomar
+  - motivo: >-
+      Quem pede para desfazer já decidiu. Cada lote volta pelo desfazer do Guia, e o que alguém mudou depois fica como
+      está. Não há desfazer do desfazer.
+    acoes:
+      - POST autonomia/tarefas/:id/desfazer
   - motivo: >-
       A foto não volta: purge apaga o anexo e o arquivo, e o anexo não passa pelo caderno.
     acoes:

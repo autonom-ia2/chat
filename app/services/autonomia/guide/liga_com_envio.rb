@@ -1,16 +1,22 @@
-# #3106 (revisão do Codex) — ligar uma automação que já está gravada com ação que sai da plataforma (mandar mensagem,
-# e-mail, webhook; o retorno que manda mensagem sozinho) faz ela agir sozinha dali em diante, e o desfazer não recolhe
-# o que ela mandou. O nó `x-sem-volta` do esquema só via o corpo do pedido; com `{active: true}` sem as ações, as
-# gravadas passavam sem confirmação. Aqui elas são conferidas pelo mesmo esquema, como se viessem no corpo.
+# Ligar uma automação que já está gravada com ação que sai da plataforma (mandar mensagem, e-mail, webhook; o retorno que
+# manda mensagem sozinho) faz ela agir sozinha dali em diante. A pessoa pediu e dá para desligar: o Guia faz na hora, com
+# o Desfazer (#4085), e conta o que ela manda e a partir de quando. As ações gravadas são conferidas pelo mesmo esquema
+# que marca o envio no corpo (`x-sem-volta`).
 #
-# Só a passagem de desligada para ligada conta: renomear uma automação que já estava ligada segue com desfazer.
+# Só a passagem de desligada para ligada conta: renomear uma automação que já estava ligada não muda o que ela manda.
 module Autonomia::Guide::LigaComEnvio
   REGRAS = ['PATCH automation_rules/:id', 'PUT automation_rules/:id'].freeze
   ETAPAS = ['PATCH crm/stage_automations/:id', 'PUT crm/stage_automations/:id'].freeze
+  # Para o modelo, nunca para a tela: o que ela manda está na resposta da plataforma.
+  AVISO = 'a automação ficou ligada e manda sozinha a partir de agora. Diga à pessoa, numa frase simples, o que ela vai mandar, ' \
+          'para quem e quando.'.freeze
 
   module_function
 
-  # `dados` com o corpo já como a plataforma vai recebê-lo (`PeloQueFaz.sem_volta?` normaliza antes).
+  # Perguntado ANTES de executar: depois, ela já está ligada.
+  def aviso(account, acao, dados) = (AVISO if liga?(account, acao, dados))
+
+  # `dados` com o corpo já como a plataforma vai recebê-lo (`Conferencia#corpo`).
   def liga?(account, acao, dados)
     return false unless dados && (REGRAS + ETAPAS).include?(acao)
 
