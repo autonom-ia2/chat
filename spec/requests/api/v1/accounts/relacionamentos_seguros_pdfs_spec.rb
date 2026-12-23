@@ -60,7 +60,7 @@ RSpec.describe 'Carteira de seguros: leitura de PDF', type: :request do
       leitura_id = ler_e_responder('seguradora' => 'Seguradora Exemplo', 'numero' => 'EX-000111', 'fim_vigencia' => '2027-02-01')
 
       get "#{base}/seguros/#{seguro.id}/pdf/leitura/#{leitura_id}", headers: admin.create_new_auth_token
-      expect(response.parsed_body).to include('estado' => 'lido', 'renovacao' => false, 'outraApolice' => false)
+      expect(response.parsed_body).to include('estado' => 'lido', 'ficaParaConferir' => false, 'outraApolice' => false)
       expect(response.parsed_body['mudancas']).to eq([{ 'campo' => 'termina', 'antes' => '2027-01-01', 'noPdf' => '2027-02-01',
                                                         'corrigidoAMao' => false, 'confira' => false, 'usar' => true }])
 
@@ -72,12 +72,12 @@ RSpec.describe 'Carteira de seguros: leitura de PDF', type: :request do
     end
 
     # #4066: a tela pula a comparação e guarda só o PDF; o aviso já volta no seguro.
-    it 'diz quando o PDF é da renovação, e guardar só ele traz o aviso' do
+    it 'diz quando o PDF fica para conferir, e guardar só ele traz o aviso' do
       allow(Carteira::Coberturas).to receive(:liberada?).and_return(true)
       leitura_id = ler_e_responder('numero' => 'EX-000222', 'inicio_vigencia' => '2027-01-01', 'fim_vigencia' => '2028-01-01')
 
       get "#{base}/seguros/#{seguro.id}/pdf/leitura/#{leitura_id}", headers: admin.create_new_auth_token
-      expect(response.parsed_body).to include('estado' => 'lido', 'renovacao' => true)
+      expect(response.parsed_body).to include('estado' => 'lido', 'ficaParaConferir' => true, 'mudancas' => [])
 
       post "#{base}/seguros/#{seguro.id}/pdf", params: { leituraId: leitura_id, usar: [] }, headers: admin.create_new_auth_token, as: :json
       expect(response.parsed_body).to include('numero' => 'EX-000111', 'termina' => '2027-01-01')

@@ -60,6 +60,29 @@ RSpec.describe Carteira::Pdf::OQueMudou do
     expect(resposta[:mudancas].pluck(:campo)).to include('numero', 'termina')
   end
 
+  # #4066: quem diz se o PDF é deste seguro é o Carteira::Coberturas::Diferenca.
+  describe 'na conta com o agente que conhece o seguro' do
+    before { allow(Carteira::Coberturas).to receive(:liberada?).and_return(true) }
+
+    it 'o número diferente vem escolhido com a data; o corrigido à mão e o sem certeza, não' do
+      apolice.update!(corrigido_a_mao: ['bem'])
+      item = item_lido({ 'seguradora' => 'SEGURADORA EXEMPLO', 'numero' => 'EX-000222', 'fim_vigencia' => '2027-02-01', 'bem' => 'Moto',
+                         'valor_centavos' => 250_000 }, %w[valor_centavos])
+
+      resposta = mudancas(item)
+      expect(resposta[:outraApolice]).to be(false)
+      expect(resposta[:mudancas].index_by { |mudanca| mudanca[:campo] }.transform_values { |mudanca| mudanca[:usar] })
+        .to include('numero' => true, 'termina' => true, 'bem' => false, 'valor' => false)
+    end
+
+    it 'com a seguradora diferente, avisa e não escolhe nada' do
+      resposta = mudancas(item_lido({ 'seguradora' => 'Outra Seguradora', 'numero' => 'EX-000111', 'fim_vigencia' => '2027-02-01' }))
+
+      expect(resposta[:outraApolice]).to be(true)
+      expect(resposta[:mudancas].pluck(:campo, :usar)).to eq([['seguradora', false], ['termina', false]])
+    end
+  end
+
   # E8.1 (#3043): os dados do segurado da cotação aparecem no "o que mudou" como os outros campos.
   describe 'nascimento, sexo, CEP, placa e classe de bônus' do
     let(:do_pdf) do
@@ -187,15 +210,44 @@ RSpec.describe Carteira::Pdf::OQueMudou do
         expect(Carteira::Pdf::Conferencia.aviso(apolice)['caso']).to eq('numero')
       end
 
+      # O que a tela pergunta antes de guardar: nestes, ela não compara, e o aviso fica com o mesmo caso.
+      it 'a leitura diz que fica para conferir nos três casos em que o aviso fica, sem comparar nada' do
+        criar_apolice(pessoa, seguradora: 'Seguradora Exemplo', numero: 'EX-000333', fim_vigencia: Date.new(2027, 2, 1))
+        { 'renovacao' => da_renovacao, 'numero' => do_pdf.merge('numero' => 'EX-000333'),
+          'outro' => do_pdf.merge('segurado_nome' => 'Outra Pessoa') }.each do |caso, campos|
+          lida = create(:carteira_leitura, account: account, estado: 'lida', totais: { Carteira::Leitura::DO_ANEXAR => 1 })
+          item_lido(campos).update!(leitura: lida)
+
+          expect(Carteira::Pdf::Andamento.new(apolice, lida.id).call)
+            .to eq(leituraId: lida.id, estado: 'lido', ficaParaConferir: true, outraApolice: false, mudancas: [])
+          described_class.new(apolice, user: user).call(lida.id, [])
+          expect(Carteira::Pdf::Conferencia.aviso(apolice.reload)).to include('caso' => caso)
+        end
+      end
+
+      it 'o PDF deste seguro é comparado, e aceitar o número dele deixa conferido' do
+        campos = do_pdf.merge('numero' => 'EX-000222')
+        item_lido(campos)
+        lido = Carteira::Pdf::Andamento.new(apolice, leitura.id).call
+
+        expect(lido).to include(ficaParaConferir: false, outraApolice: false)
+        expect(lido[:mudancas].pluck(:campo, :usar)).to eq([['numero', true], ['termina', true]])
+        described_class.new(apolice, user: user).call(leitura.id, %w[numero termina])
+        expect(apolice.reload).to have_attributes(numero: 'EX-000222', fim_vigencia: Date.new(2027, 2, 1),
+                                                  coberturas: { 'conferido' => { 'usar' => 'anexar' } })
+      end
+
       it 'sem número nem fim no PDF, quem confere é a leitura das coberturas' do
         expect(guardar(do_pdf.except('numero', 'fim_vigencia'))).to have_attributes(coberturas: nil, coberturas_do_pdf: nil)
       end
 
-      it 'sem o agente na conta, não há conferência nem aviso, e a leitura não fala em renovação' do
+      it 'sem o agente na conta, não há conferência nem aviso, e a leitura compara como sempre' do
         allow(Carteira::Coberturas).to receive(:liberada?).and_return(false)
         item_lido(da_renovacao)
 
-        expect(Carteira::Pdf::Andamento.new(apolice, leitura.id).call).to include(estado: 'lido', renovacao: false)
+        lido = Carteira::Pdf::Andamento.new(apolice, leitura.id).call
+        expect(lido).to include(estado: 'lido', ficaParaConferir: false)
+        expect(lido[:mudancas].pluck(:campo)).to eq(%w[comeca termina])
         described_class.new(apolice, user: user).call(leitura.id, [])
         expect(apolice.reload.coberturas).to be_nil
       end

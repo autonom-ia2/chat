@@ -51,14 +51,14 @@ describe('useAnexarPdf com a leitura', () => {
     expect(fonte.guardarPdfLido).toHaveBeenCalledWith(7, 3, []);
   });
 
-  // #4066 — escolher campo por campo gravaria a apólice nova por cima da antiga.
-  it('o PDF da renovação é guardado sem comparar nada', async () => {
+  // #4066 — escolher campo por campo gravaria uma apólice por cima da outra.
+  it('o PDF que fica para conferir é guardado sem comparar nada', async () => {
     const fonte = {
       lerPdf: vi.fn().mockResolvedValue({
         leituraId: 3,
-        outraApolice: true,
-        renovacao: true,
-        mudancas: [mudanca('termina', true)],
+        outraApolice: false,
+        ficaParaConferir: true,
+        mudancas: [],
       }),
       guardarPdfLido: vi.fn().mockResolvedValue({ id: 7, temPdf: true }),
     };

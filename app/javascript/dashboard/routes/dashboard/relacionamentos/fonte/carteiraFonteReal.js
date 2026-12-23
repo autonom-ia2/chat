@@ -188,8 +188,9 @@ const lerPdf = async (id, arquivo) => {
   return {
     leituraId,
     outraApolice: Boolean(leitura.outraApolice),
-    // #4066 — o PDF é da renovação: nada dele se compara com este seguro.
-    renovacao: Boolean(leitura.renovacao),
+    // #4066 — o PDF não é deste seguro: nada dele se compara, e a gaveta mostra
+    // o aviso.
+    ficaParaConferir: Boolean(leitura.ficaParaConferir),
     mudancas: (leitura.mudancas || []).map(mudancaDoPdf),
   };
 };
@@ -258,7 +259,8 @@ export const carteiraFonteReal = () => ({
     umSeguro(() => SegurosAPI.guardarPdf(id, arquivo)),
   tirarPdf: id => umSeguro(() => SegurosAPI.tirarPdf(id)),
   // #2899 (E6.2) — ler o PDF antes de guardar: `{ leituraId, outraApolice,
-  // renovacao, mudancas }`, e guardar com os campos escolhidos (devolve o seguro).
+  // ficaParaConferir, mudancas }`, e guardar com os campos escolhidos (devolve o
+  // seguro).
   lerPdf,
   guardarPdfLido: (id, leituraId, usar) =>
     umSeguro(() => SegurosAPI.guardarPdfLido(id, leituraId, usar)),
