@@ -1,0 +1,106 @@
+require 'rails_helper'
+
+# O que a pessoa vê enquanto o Guia trabalha (#4083).
+RSpec.describe Autonomia::Guide::AoVivo do
+  let(:conta_e_admin) { create_account_and_user }
+  let(:conta) { conta_e_admin.first }
+  let(:admin) { conta_e_admin.last }
+  let(:pedido) { Autonomia::Guide::Pedido.abrir(account: conta, user: admin) }
+  let(:registro) { Autonomia::Guide::Registro.new }
+  let(:ao_vivo) { described_class.new(pedido_id: pedido, account: conta, user: admin, registro: registro) }
+  let(:avisos) { [] }
+
+  before do
+    pedido
+    allow(ActionCable.server).to receive(:broadcast) { |canal, corpo| avisos << [canal, corpo] }
+  end
+
+  def dados = avisos.map { |_canal, corpo| corpo[:data].except('account_id', 'pedido_id') }
+
+  def escrever(*pedacos)
+    stub_const("#{described_class}::LOTE", 0)
+    pedacos.each { |pedaco| ao_vivo.texto(pedaco) }
+  end
+
+  def na_busca = Autonomia::Guide::Pedido.ler(pedido, account: conta, user: admin)
+
+  it 'sai só no canal da pessoa que perguntou, com a conta e o pedido', :aggregate_failures do
+    ao_vivo.nova_rodada
+
+    canal, corpo = avisos.first
+    expect(canal).to eq(admin.pubsub_token)
+    expect(corpo).to eq(event: 'guide.pedido.andamento', data: { 'account_id' => conta.id, 'pedido_id' => pedido, 'rodada' => 1 })
+  end
+
+  it 'manda cada pedaço com a posição dele, contada como o JavaScript conta' do
+    ao_vivo.nova_rodada
+    escrever('{"reply":"Oi 🎉', ' tudo', ' bem"')
+
+    expect(dados.drop(1)).to eq([{ 'rodada' => 1, 'de' => 0, 'texto' => 'Oi 🎉' }, { 'rodada' => 1, 'de' => 5, 'texto' => ' tudo' },
+                                 { 'rodada' => 1, 'de' => 10, 'texto' => ' bem' }])
+  end
+
+  it 'junta os pedaços miúdos num envio só, e o fim do texto sai na hora' do
+    stub_const("#{described_class}::LOTE", 60)
+    ao_vivo.nova_rodada
+    ['{"reply":"a', 'b', 'c', 'd"'].each { |pedaco| ao_vivo.texto(pedaco) }
+
+    expect(dados.filter_map { |item| item['texto'] }).to eq(%w[a bcd])
+  end
+
+  it 'diz que está juntando as informações depois de usar uma ferramenta, e só então' do
+    ao_vivo.nova_rodada
+    ao_vivo.ferramenta('ler_da_conta')
+    ao_vivo.etapa('ler_da_conta', sobre: 'conversations')
+    ao_vivo.nova_rodada
+    ao_vivo.nova_rodada
+
+    expect(dados).to eq([{ 'rodada' => 1 }, { 'rodada' => 1, 'etapa' => 'ler_da_conta' },
+                         { 'rodada' => 1, 'etapa' => 'ler_da_conta', 'sobre' => 'conversations' },
+                         { 'rodada' => 2, 'etapa' => 'juntando' }, { 'rodada' => 3 }])
+  end
+
+  # Texto que aparece e some assusta: o que o modelo diz antes de usar uma ferramenta não é a resposta.
+  it 'o comentário do modelo não vai para a tela' do
+    ao_vivo.nova_rodada
+    ao_vivo.nova_mensagem(comentario: true)
+    escrever('{"reply":"vou olhar"')
+
+    expect(dados).to eq([{ 'rodada' => 1 }])
+  end
+
+  it 'quem está sem o cabo acha a etapa e o texto na busca, só enquanto o Guia trabalha', :aggregate_failures do
+    ao_vivo.nova_rodada
+    ao_vivo.etapa('ler_da_conta', sobre: 'contacts')
+    expect(na_busca).to include('etapa' => 'ler_da_conta', 'andamento' => { 'rodada' => 1, 'etapa' => 'ler_da_conta', 'sobre' => 'contacts' })
+
+    escrever('{"reply":"Você tem', ' 48."')
+    expect(na_busca['andamento']).to eq('rodada' => 1, 'texto' => 'Você tem 48.')
+
+    Autonomia::Guide::Pedido.concluir(pedido, { text: 'Você tem 48.' })
+    expect(na_busca).not_to have_key('andamento')
+  end
+
+  it 'o fim do pedido avisa a tela para buscar, na falha também', :aggregate_failures do
+    Autonomia::Guide::Pedido.falhar(pedido)
+
+    expect(avisos.last.first).to eq(admin.pubsub_token)
+    expect(dados).to eq([{ 'fim' => true }])
+  end
+
+  it 'mede a primeira etapa e a primeira palavra, uma vez' do
+    ao_vivo.nova_rodada
+    ao_vivo.etapa('ler_da_conta')
+    escrever('{"reply":"Oi')
+
+    expect(registro.diagnostico['tempos']).to include('primeira_etapa_ms' => be >= 0, 'primeira_palavra_ms' => be >= 0)
+  end
+
+  it 'o cabo fora do ar não derruba a resposta, mas o relógio da ida ao modelo passa', :aggregate_failures do
+    allow(ActionCable.server).to receive(:broadcast).and_raise(Redis::CannotConnectError)
+    expect { ao_vivo.nova_rodada }.not_to raise_error
+
+    allow(ActionCable.server).to receive(:broadcast).and_raise(Crm::Ai::ResponsesClient::AttemptTimeout)
+    expect { ao_vivo.nova_rodada }.to raise_error(Crm::Ai::ResponsesClient::AttemptTimeout)
+  end
+end

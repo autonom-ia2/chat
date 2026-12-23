@@ -42,6 +42,8 @@ import { useAcaoDoGuia } from './useAcaoDoGuia';
 import { useNavegacaoDoGuia } from './useNavegacaoDoGuia';
 import { useAvisosNaConversa } from './useAvisosNaConversa';
 import GuideResposta from './GuideResposta.vue';
+import GuideAoVivo from './GuideAoVivo.vue';
+import { useRolagemDoGuia } from './useRolagemDoGuia';
 import Button from 'dashboard/components-next/button/Button.vue';
 
 // V1 — global "Guia da Plataforma" widget. Reuses the copilot presentational pieces but is NOT
@@ -247,12 +249,8 @@ watch(
   { immediate: true }
 );
 
-const scrollToBottom = async () => {
-  await nextTick();
-  if (chatContainer.value) {
-    chatContainer.value.scrollTop = chatContainer.value.scrollHeight;
-  }
-};
+const { aoFim, acompanharResposta, pessoaRolou } =
+  useRolagemDoGuia(chatContainer);
 
 const closePanel = () => {
   updateUISettings({
@@ -281,7 +279,7 @@ const {
   abrindoConversa,
   mostrarEsqueleto,
   falhouAoAbrir,
-  fraseDaEtapa,
+  andamento,
   telaAtual,
   semTelaNaProxima,
   abrirConversa,
@@ -343,7 +341,18 @@ const scrollSignal = computed(() =>
     .join('|')
 );
 
-watch([scrollSignal, ocupado], () => scrollToBottom());
+// #4083 — a fala do Guia aparece pelo começo (`useRolagemDoGuia`); o resto (a
+// pergunta que saiu, o desfecho de um cartão) fica no fim.
+watch([scrollSignal, () => messages.length], (_, [, antes]) => {
+  const ultima = messages[messages.length - 1];
+  const falouAgora =
+    messages.length === antes + 1 && ultima?.message_type === 'assistant';
+  if (falouAgora) acompanharResposta();
+  else aoFim();
+});
+watch(ocupado, trabalhando => {
+  if (trabalhando) aoFim();
+});
 
 // Esc fecha o painel de onde quer que o foco esteja (o painel é uma região
 // lateral, não um modal, então o foco pode estar fora dele).
@@ -533,6 +542,9 @@ const classeDoPainel = computed(() =>
         :aria-busy="ocupado ? 'true' : 'false'"
         :aria-label="$t('AUTONOMIA_GUIDE.A11Y.LOG')"
         class="flex-1 flex px-4 py-4 overflow-y-auto items-start bg-n-slate-2"
+        @pointerdown.self="pessoaRolou"
+        @wheel.passive="pessoaRolou"
+        @touchmove.passive="pessoaRolou"
       >
         <!-- #861 — reabrindo a conversa guardada: dois balões de esqueleto. -->
         <div
@@ -577,7 +589,7 @@ const classeDoPainel = computed(() =>
               destaque
               @tentar-de-novo="tentarVozDeNovo(item)"
             />
-            <div v-else class="flex flex-col gap-2 w-full">
+            <div v-else data-fala-do-guia class="flex flex-col gap-2 w-full">
               <!-- #935 — o Guia falou primeiro: um aviso do que ele mediu na conta. -->
               <span
                 v-if="item.aviso"
@@ -861,30 +873,12 @@ const classeDoPainel = computed(() =>
               {{ resposta.rotulo }}
             </button>
           </div>
-          <!-- #3184 — a etapa escrita, num cartão do Guia: "Lendo os relatórios
-               da conta…". Sem as bolinhas de "digitando", que são de gente. -->
-          <div
+          <!-- #4083 — o que ele está fazendo e, no mesmo cartão, o texto surgindo. -->
+          <GuideAoVivo
             v-if="ocupado && !transcrevendo"
-            data-etapa
-            role="status"
-            class="flex items-start gap-2 w-full"
-          >
-            <span
-              class="grid place-content-center size-7 mt-1 shrink-0 rounded-lg bg-n-blue-3 text-n-blue-11"
-              aria-hidden="true"
-            >
-              <span class="i-lucide-sparkles size-4" />
-            </span>
-            <p
-              class="flex flex-1 items-center gap-3 mb-0 min-w-0 rounded-xl border border-dashed border-n-strong bg-n-solid-1 px-4 py-3 text-[0.9375rem] text-n-slate-11"
-            >
-              <span
-                class="i-lucide-loader-circle animate-spin size-4 shrink-0"
-                aria-hidden="true"
-              />
-              {{ fraseDaEtapa || $t('AUTONOMIA_GUIDE.THINKING') }}
-            </p>
-          </div>
+            :andamento="andamento"
+            @cresceu="acompanharResposta"
+          />
         </div>
         <div
           v-else-if="!abrindoConversa"

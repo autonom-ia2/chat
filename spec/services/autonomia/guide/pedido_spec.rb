@@ -139,11 +139,11 @@ RSpec.describe Autonomia::Guide::Pedido do
     end
   end
 
-  describe '.anotar_etapa' do
+  describe '.anotar_andamento' do
     it 'mostra o que o Guia está fazendo só enquanto ele trabalha', :aggregate_failures do
       id = described_class.abrir(account: conta, user: admin)
 
-      described_class.anotar_etapa(id, 'ler_da_conta')
+      described_class.anotar_andamento(id, { 'rodada' => 1, 'etapa' => 'ler_da_conta' })
       expect(described_class.ler(id, account: conta, user: admin)['etapa']).to eq('ler_da_conta')
 
       described_class.concluir(id, { text: 'pronto' })
@@ -151,7 +151,7 @@ RSpec.describe Autonomia::Guide::Pedido do
     end
 
     it 'não anota sem pedido (bateria e specs)' do
-      expect { described_class.anotar_etapa(nil, 'ler_da_conta') }.not_to raise_error
+      expect { described_class.anotar_andamento(nil, { 'etapa' => 'ler_da_conta' }) }.not_to raise_error
     end
   end
 

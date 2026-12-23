@@ -1,6 +1,8 @@
 import { defineComponent, h, ref } from 'vue';
 import { mount, flushPromises } from '@vue/test-utils';
 import { useAlert } from 'dashboard/composables';
+import { emitter } from 'shared/helpers/mitt';
+import { BUS_EVENTS } from 'shared/constants/busEvents';
 import AutonomiaGuideAPI from 'dashboard/api/autonomiaGuide';
 import CentralDeAjudaAPI from 'dashboard/api/centralDeAjuda';
 import {
@@ -2144,6 +2146,36 @@ describe('AutonomiaGuideContainer — nunca no escuro', () => {
 
     expect(wrapper.text()).toContain('AUTONOMIA_GUIDE.STEP.READ_ACCOUNT');
     expect(wrapper.text()).not.toContain('AUTONOMIA_GUIDE.THINKING');
+  });
+
+  it('mostra a resposta enquanto ela é escrita e a troca pela final', async () => {
+    const chegou = dados =>
+      emitter.emit(BUS_EVENTS.GUIDE_PEDIDO_ANDAMENTO, {
+        pedido_id: 'pedido-ao-vivo',
+        rodada: 1,
+        ...dados,
+      });
+    AutonomiaGuideAPI.chat.mockResolvedValue({
+      data: { id: 'pedido-ao-vivo', status: 'pending' },
+    });
+    AutonomiaGuideAPI.resposta.mockResolvedValue({
+      data: { status: 'done', available: true, text: 'Você tem 12 contatos.' },
+    });
+    wrapper = mountGuide();
+
+    await perguntar(wrapper, 'quantos contatos tenho?');
+    chegou({ de: 0, texto: 'Você tem 12' });
+    await flushPromises();
+    expect(wrapper.find('[data-escrevendo]').exists()).toBe(true);
+    expect(AutonomiaGuideAPI.resposta).not.toHaveBeenCalled();
+
+    chegou({ fim: true });
+    await flushPromises();
+    expect(wrapper.find('[data-ao-vivo]').exists()).toBe(false);
+    expect(conteudos()).toEqual([
+      ['user', 'quantos contatos tenho?'],
+      ['assistant', 'Você tem 12 contatos.'],
+    ]);
   });
 
   it('Guia fora do ar fica escrito na conversa, com o Tentar de novo', async () => {

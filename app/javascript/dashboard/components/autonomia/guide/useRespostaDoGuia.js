@@ -12,7 +12,13 @@ import {
   MAX_ANEXOS_POR_CONVERSA,
 } from 'dashboard/store/modules/autonomiaGuide';
 import { avisarContaMudou, execucaoMudouConta } from './contaMudou';
-import { useFraseDaEtapa } from './useFraseDaEtapa';
+import {
+  andamentoDaBusca,
+  andamentoDoPedido,
+  esperarBusca,
+  esquecerAndamento,
+  ouvirAndamento,
+} from './andamentoDoGuia';
 
 // #572 — o Guia responde num job, e a tela busca a resposta. Antes ela vinha da
 // própria requisição, que o servidor mata aos 15 segundos: pergunta que pedia
@@ -20,15 +26,13 @@ import { useFraseDaEtapa } from './useFraseDaEtapa';
 //
 // A janela acompanha o TTL de 30 minutos do pedido no servidor, para a tela
 // nunca desistir de uma resposta que ainda vai chegar.
-const ESPERA_ENTRE_BUSCAS_MS = 1500;
-const MAX_BUSCAS = Math.floor((30 * 60 * 1000) / ESPERA_ENTRE_BUSCAS_MS);
+//
+// #4083 — com o cabo do painel vivo, o andamento e o fim chegam por ele, e a
+// busca só confirma de vez em quando.
+const ESPERA_ENTRE_BUSCAS = { semAviso: 1500, comAviso: 5000 };
+const JANELA_DE_BUSCA_MS = 30 * 60 * 1000;
 const PENDENTE = 'pending';
 const PRONTO = 'done';
-
-const esperar = ms =>
-  new Promise(resolve => {
-    setTimeout(resolve, ms);
-  });
 
 const ESPERA_DO_ESQUELETO_MS = 300;
 
@@ -86,10 +90,9 @@ export function useRespostaDoGuia({
   // de novo, trocar de conta pede.
   let contaCarregada = null;
 
-  // O que o Guia está fazendo agora (a última ferramenta que ele chamou), para a
-  // tela dizer mais do que "Pensando…" enquanto ele trabalha.
-  const etapa = ref(null);
-  const fraseDaEtapa = useFraseDaEtapa(etapa);
+  // #4083 — o que o Guia está fazendo e já escreveu no pedido em curso.
+  ouvirAndamento();
+  const andamento = computed(() => andamentoDoPedido(store.pendente()?.id));
 
   // As perguntas que viraram comuns enquanto outra esperava resposta (a pessoa
   // escreveu bem quando o Guia terminava): a tela as busca depois, na ordem.
@@ -126,17 +129,18 @@ export function useRespostaDoGuia({
     id,
     requestAccount,
     requestId,
-    tentativa = 0
+    desde = Date.now()
   ) => {
+    const venceu = Date.now() - desde >= JANELA_DE_BUSCA_MS;
     if (
-      tentativa >= MAX_BUSCAS ||
+      venceu ||
       desmontado ||
       requestId !== requestSequence ||
       accountId.value !== requestAccount
     )
       // O prazo acabou sem resposta: o Guia pode estar trabalhando ainda.
-      return tentativa >= MAX_BUSCAS ? { perdida: true } : null;
-    await esperar(ESPERA_ENTRE_BUSCAS_MS);
+      return venceu ? { perdida: true } : null;
+    await esperarBusca(id, ESPERA_ENTRE_BUSCAS);
     if (
       desmontado ||
       requestId !== requestSequence ||
@@ -151,8 +155,8 @@ export function useRespostaDoGuia({
     )
       return null;
     if (data.status !== PENDENTE) return data;
-    etapa.value = data.etapa || null;
-    return buscarResposta(id, requestAccount, requestId, tentativa + 1);
+    andamentoDaBusca(id, data);
+    return buscarResposta(id, requestAccount, requestId, desde);
   };
 
   // A falha fica ESCRITA na conversa. Antes era um aviso que sumia sozinho em
@@ -286,8 +290,8 @@ export function useRespostaDoGuia({
     }
     if (requestId === requestSequence) isSending.value = false;
     if (!data || !aindaInteressa(requestAccount, requestId)) return;
-    etapa.value = null;
     store.fecharPendente(chave);
+    esquecerAndamento(id);
     // O Guia pode continuar trabalhando: o "Tentar de novo" volta a buscar a
     // resposta do MESMO pedido, em vez de mandar a pergunta outra vez.
     if (data.perdida) {
@@ -744,7 +748,7 @@ export function useRespostaDoGuia({
     abrindoConversa,
     mostrarEsqueleto,
     falhouAoAbrir,
-    fraseDaEtapa,
+    andamento,
     telaAtual,
     semTelaNaProxima,
     // conversa

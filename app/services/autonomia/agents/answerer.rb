@@ -383,7 +383,8 @@ module Autonomia
           reasoning_effort: Config::ANSWERER_REASONING_EFFORT,
           tools: answer_tools,
           max_rodadas: @max_rodadas,
-          **{ max_segundos: @max_segundos, timeout: (PROVA_TIMEOUT_S if @prova), leitura: leitura_no_turno }.compact
+          **{ max_segundos: @max_segundos, timeout: (PROVA_TIMEOUT_S if @prova), leitura: leitura_no_turno,
+              ouvinte: ouvinte_do_operador }.compact
         ) { |calls| execute_tool_calls(calls) }
         resposta_do_modelo(raw[:text])
       rescue Crm::Ai::ResponsesClient::Error, JSON::ParserError => e
@@ -395,6 +396,9 @@ module Autonomia
       def leitura_no_turno
         @delivery&.leitura
       end
+
+      # #4083: o Guia mostra a resposta enquanto ela é escrita. Só ele tem `operador`: nos demais, a ida é a de sempre.
+      def ouvinte_do_operador = @operador.try(:ao_vivo)
 
       # O texto do modelo como hash, ou nil se não for objeto JSON (ex.: "[]") -> handoff seguro, nunca 500.
       # #3237: a busca na web põe `utm_source=openai` nos links; sai aqui, antes de a resposta ir a qualquer caminho.
@@ -527,6 +531,7 @@ module Autonomia
       def saidas_das_chamadas(calls, repetidas, tools_by_slug, specialists_by_function)
         Array(calls).map do |call|
           inicio = Process.clock_gettime(Process::CLOCK_MONOTONIC)
+          @operador.try(:comecar_chamada, call)
           output = executar_chamada(call, repetidas, tools_by_slug, specialists_by_function)
           registrar_chamada(call, output, inicio)
           saida = output.to_s.truncate(Tools::Bound::MAX_OUTPUT_CHARS)
