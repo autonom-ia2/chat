@@ -126,7 +126,7 @@ defineExpose({ abrir, fechar, focarTitulo });
       ref="dialogo"
       :aria-labelledby="`${id}-titulo`"
       :aria-describedby="`${id}-texto`"
-      class="end-[var(--guia-ao-lado,0px)] bottom-[var(--guia-embaixo,0px)] w-[calc(100%-var(--guia-ao-lado,0px))] max-h-[calc(100%-var(--guia-embaixo,0px)-2rem)] p-0 bg-transparent max-w-md rounded-2xl shadow-xl backdrop:bg-n-alpha-black1 max-sm:m-0 max-sm:mt-auto max-sm:max-w-none max-sm:rounded-b-none"
+      class="end-[var(--guia-ao-lado,0px)] bottom-[var(--guia-embaixo,0px)] w-[calc(100%-var(--guia-ao-lado,0px))] sm:w-[calc(100%-var(--guia-ao-lado,0px)-3rem)] max-h-[calc(100%-var(--guia-embaixo,0px)-2rem)] p-0 bg-transparent max-w-md rounded-2xl shadow-xl backdrop:bg-n-alpha-black1 max-sm:m-0 max-sm:mt-auto max-sm:max-w-none max-sm:rounded-b-none"
       @cancel="aoCancelar"
       @keydown.esc="aoEsc"
     >
@@ -134,7 +134,7 @@ defineExpose({ abrir, fechar, focarTitulo });
         class="flex flex-col gap-4 p-6 rounded-2xl max-sm:rounded-b-none bg-n-solid-1"
       >
         <span
-          class="grid place-items-center size-11 rounded-xl"
+          class="grid place-items-center size-11 rounded-xl [@media(max-height:30rem)]:hidden"
           :class="estilo.tom"
         >
           <span
@@ -168,7 +168,10 @@ defineExpose({ abrir, fechar, focarTitulo });
           </p>
           <slot />
         </div>
-        <div class="flex flex-col gap-2 sm:flex-row sm:justify-end">
+        <!-- Preso no pé da caixa: os botões ficam à vista quando o texto não cabe (#4084). -->
+        <div
+          class="sticky bottom-0 z-10 flex flex-col gap-2 px-6 pt-4 pb-6 -mx-6 -mt-4 -mb-6 bg-n-solid-1 rounded-b-2xl max-sm:rounded-b-none sm:flex-row sm:flex-wrap sm:justify-end"
+        >
           <Button
             ref="botaoSeguro"
             data-seguro

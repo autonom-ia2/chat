@@ -58,7 +58,7 @@ const { height: altura } = useElementSize(raiz, undefined, {
 });
 useReservarEspaco(
   'embaixo',
-  computed(() => (visivel.value ? Math.ceil(altura.value) : 0))
+  computed(() => (visivel.value ? altura.value : 0))
 );
 
 // Lista mais alta que o espaço: a seta diz que tem mais passo embaixo.

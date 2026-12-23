@@ -438,10 +438,15 @@ describe('Funções da equipe: apagar', () => {
       agentes: [{ id: 10, name: 'Ana', role: 'agent', custom_role_id: 4 }],
     });
 
+    const rolar = vi.fn();
+    Element.prototype.scrollIntoView = rolar;
     await pedirApagar(wrapper.find('[data-cartao-funcao]'));
     wrapper.findComponent(ChoiceSelect).vm.$emit('update:modelValue', 'none');
     await flushPromises();
+    delete Element.prototype.scrollIntoView;
     const diff = dialogo(wrapper).find('[data-diff]');
+    // #4084: a caixa rola até o quadro, para ele não ficar atrás dos botões.
+    expect(rolar.mock.contexts).toEqual([diff.element]);
     const itens = grupo =>
       diff.findAll(`[data-grupo="${grupo}"] [data-item]`).map(i => i.text());
 

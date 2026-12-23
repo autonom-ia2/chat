@@ -64,7 +64,7 @@ useModalFocus({
       aria-modal="true"
       :aria-labelledby="tituloId"
       tabindex="-1"
-      class="fixed inset-x-0 bottom-[var(--guia-embaixo,0px)] z-40 flex flex-col max-h-[calc(90vh-var(--guia-embaixo,0px))] rounded-t-2xl bg-n-solid-1 shadow-xl outline-none sm:start-auto sm:end-[var(--guia-ao-lado,0px)] sm:top-0 sm:max-h-none sm:w-[40rem] sm:max-w-[calc(100%-var(--guia-ao-lado,0px))] sm:rounded-none ltr:sm:border-l rtl:sm:border-r border-n-weak"
+      class="fixed inset-x-0 bottom-[var(--guia-embaixo,0px)] z-40 flex flex-col max-h-[calc(90vh-var(--guia-embaixo,0px))] rounded-t-2xl bg-n-solid-1 sm:shadow-xl outline-none sm:start-auto sm:end-[var(--guia-ao-lado,0px)] sm:top-0 sm:max-h-none sm:w-[40rem] sm:max-w-[calc(100%-var(--guia-ao-lado,0px))] sm:rounded-none ltr:sm:border-l rtl:sm:border-r border-n-weak"
     >
       <header
         class="flex items-center justify-between gap-3 px-5 py-3 border-b border-n-weak"

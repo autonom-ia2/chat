@@ -1,5 +1,5 @@
 <script setup>
-import { computed, ref, useId } from 'vue';
+import { computed, nextTick, ref, useId, watch } from 'vue';
 import { useI18n } from 'vue-i18n';
 import { useMapGetter } from 'dashboard/composables/store';
 import { usePeopleAccess } from 'dashboard/composables/usePeopleAccess';
@@ -73,6 +73,15 @@ const opcoes = computed(() => [
 ]);
 
 const mudanca = computed(() => diff(funcao.value?.permissions));
+
+// Com os botões presos no pé da caixa, o que muda no acesso das pessoas pode nascer atrás deles: a caixa rola até o
+// quadro, e quem apaga lê antes de decidir (#4084).
+const quadro = ref(null);
+watch(destino, async valor => {
+  if (valor !== SEM_FUNCAO) return;
+  await nextTick();
+  quadro.value?.$el?.scrollIntoView?.({ block: 'start', behavior: 'smooth' });
+});
 
 const textos = computed(() =>
   comGente.value
@@ -203,6 +212,8 @@ defineExpose({ abrir });
       </p>
       <DiffDeAcesso
         v-if="destino === SEM_FUNCAO"
+        ref="quadro"
+        class="scroll-mt-16"
         :ganha="mudanca.ganha"
         :perde="mudanca.perde"
         :pessoas="quantas"
