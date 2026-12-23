@@ -23,7 +23,11 @@ class Autonomia::Guide::Vigia < ApplicationRecord
   AMOSTRAS_NA_MEDIA = 7 * 24 * 4
   JANELA_PADRAO_HORAS = 24
 
-  SEM_NUMERO = 'não devolveu um número agora; confira a rota, os parâmetros e o campo'.freeze
+  # Quanto a vigia sem dono espera uma leitura que falha, antes de ser desligada (#4081).
+  ESPERA_POR_DONO = 1.day
+  SEM_DONO_DESDE = 'sem_dono_desde'.freeze
+
+  SEM_NUMERO = 'não traz o número pedido; confira a rota, os parâmetros e o campo'.freeze
 
   # A leitura da vigia não trouxe o número dela. `SemAcesso`: a pessoa não abre o item que a vigia acompanha (a tarefa de
   # outra, por exemplo). Leitura sem item não entra: recurso desligado na conta também dá 404, e pode voltar.
@@ -107,11 +111,10 @@ class Autonomia::Guide::Vigia < ApplicationRecord
     ::Autonomia::Guide::Medida.new(medida).de(ler_agora) || raise(SemMedida, 'sem a medida')
   end
 
-  # Antes de gravar (#4081): vigia que não devolve número ficaria ligada e calada para sempre, e a pessoa contando com ela.
+  # Antes de gravar (#4081): vigia de um campo que não existe ficaria ligada e calada para sempre, e a pessoa contando com
+  # ela. O número que ainda não apareceu não impede.
   def medivel?
-    instrumento = ::Autonomia::Guide::Medida.new(medida)
-    corpo = ler_agora
-    raise SemMedida, 'sem a medida' if instrumento.de(corpo).nil? || instrumento.campo_sem_numero?(corpo)
+    raise SemMedida, 'sem o campo' unless ::Autonomia::Guide::Medida.new(medida).cabe_em?(ler_agora)
 
     true
   rescue SemMedida
@@ -119,14 +122,22 @@ class Autonomia::Guide::Vigia < ApplicationRecord
     false
   end
 
-  # Falha passageira da leitura não conta: só o item que a pessoa não abre.
-  def legivel_por?(user)
+  # Este administrador abre o que a vigia acompanha? `:sim`, `:nao` ou `:falhou`, quando a leitura não respondeu e ainda não
+  # dá para saber. Só o item pode ser de uma pessoa só; o resto da conta todo administrador lê.
+  def aberta_por(user)
+    return :sim unless de_um_item?
+
     ler_agora(user)
-    true
+    :sim
   rescue SemAcesso
-    false
+    :nao
   rescue SemMedida
-    true
+    :falhou
+  end
+
+  def esperou_demais_por_dono?(agora = Time.current)
+    desde = linha_de_base[SEM_DONO_DESDE]
+    desde.present? && Time.zone.parse(desde) <= agora - ESPERA_POR_DONO
   end
 
   def media = linha_de_base['media']&.to_f
@@ -170,11 +181,18 @@ class Autonomia::Guide::Vigia < ApplicationRecord
   # mediria sem avisar ninguém. `para_quem` vazio já é todo mundo.
   def passar_para!(user_id, administradores, agora = Time.current)
     recebem = para_quem.empty? || para_quem.intersect?(administradores) ? para_quem : [user_id]
-    update_columns(criado_por_id: user_id, para_quem: recebem, updated_at: agora)
+    update_columns(criado_por_id: user_id, para_quem: recebem, linha_de_base: linha_de_base.except(SEM_DONO_DESDE), updated_at: agora)
   end
 
   def desligar!(agora = Time.current)
-    update_columns(ativa: false, updated_at: agora)
+    update_columns(ativa: false, linha_de_base: linha_de_base.except(SEM_DONO_DESDE), updated_at: agora)
+  end
+
+  # A leitura falhou na hora da troca: fica para o próximo pulso, contando desde a primeira falha.
+  def esperar_dono!(agora = Time.current)
+    return if linha_de_base.key?(SEM_DONO_DESDE)
+
+    update_columns(linha_de_base: linha_de_base.merge(SEM_DONO_DESDE => agora.iso8601))
   end
   # rubocop:enable Rails/SkipsModelValidations
 
@@ -186,9 +204,11 @@ class Autonomia::Guide::Vigia < ApplicationRecord
 
   private
 
+  def de_um_item? = leitura['rota'].include?(':')
+
   def ler_agora(user = criado_por)
     resposta = ::Autonomia::Guide::Consulta.new(account: account, user: user).ler_cru(leitura['rota'], leitura['parametros'] || {})
-    raise SemAcesso, "http=#{resposta.codigo}" if leitura['rota'].include?(':') && CODIGOS_SEM_ACESSO.include?(resposta.codigo.to_s)
+    raise SemAcesso, "http=#{resposta.codigo}" if de_um_item? && CODIGOS_SEM_ACESSO.include?(resposta.codigo.to_s)
     raise SemMedida, "http=#{resposta.codigo}" unless resposta.codigo.to_s == '200'
 
     JSON.parse(resposta.corpo)

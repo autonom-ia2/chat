@@ -27,19 +27,37 @@ class Autonomia::Guide::Medida
     send(@tipo, lista) if lista && DA_LISTA.include?(@tipo)
   end
 
-  # Os itens vieram e nenhum tem um número no campo: a soma e o maior dariam zero para sempre, por erro no nome. Lista
-  # vazia não diz nada, e passa. A chave do `onde` não entra: muita leitura só a traz em alguns itens.
-  def campo_sem_numero?(corpo)
-    return false unless %w[soma maior].include?(@tipo)
+  # A resposta tem o que a medida pede? Campo que veio vazio serve: muita leitura só traz o número depois do primeiro
+  # movimento, e a vigia mede quando ele aparecer (#4081). Lista vazia também. O que não serve é o campo que não existe.
+  # A chave do `onde` não entra: muita leitura só a traz em alguns itens.
+  def cabe_em?(corpo)
+    return tem_o_campo?(corpo, @campo.split('.')) if @tipo == 'valor'
 
-    todos = Array(lista_de(corpo)).grep(Hash)
-    todos.any? && todos.none? { |item| numero(item) }
+    lista = lista_de(corpo)
+    return !lista.nil? if @tipo == 'contagem' || lista.blank?
+
+    lista.any? { |item| tem_o_campo?(item, @campo.split('.')) }
   end
 
   private
 
   def contagem(lista) = Resultado.new(valor: lista.size)
-  def soma(lista) = Resultado.new(valor: lista.sum { |item| numero(item) || 0 })
+
+  def soma(lista)
+    Resultado.new(valor: lista.sum { |item| numero(item) || 0 }) unless sem_numero?(lista)
+  end
+
+  # Os itens vieram e nenhum tem o número: ainda não há o que medir. Zero aqui faria o "abaixo de" avisar à toa.
+  def sem_numero?(lista) = lista.any? && lista.none? { |item| numero(item) }
+
+  # Vazio no meio do caminho também serve: não dá para saber o que viria dentro.
+  def tem_o_campo?(objeto, chaves)
+    return objeto.nil? || objeto.is_a?(Numeric) if chaves.empty?
+    return false unless objeto.is_a?(Hash) && objeto.key?(chaves.first)
+
+    dentro = objeto[chaves.first]
+    dentro.nil? || tem_o_campo?(dentro, chaves.drop(1))
+  end
 
   def itens(corpo)
     lista = lista_de(corpo)
@@ -54,8 +72,10 @@ class Autonomia::Guide::Medida
     corpo.values.find { |valor| valor.is_a?(Array) }
   end
 
-  # O maior e qual item é; lista sem o campo, zero.
+  # O maior e qual item é; lista vazia, zero.
   def maior(lista)
+    return if sem_numero?(lista)
+
     item = lista.select { |candidato| numero(candidato) }.max_by { |candidato| numero(candidato) }
     return Resultado.new(valor: 0) if item.nil?
 

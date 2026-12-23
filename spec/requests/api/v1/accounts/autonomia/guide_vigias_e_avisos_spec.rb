@@ -56,15 +56,15 @@ RSpec.describe 'Guia da Plataforma — vigias e avisos', type: :request do
       expect(response.parsed_body['error']).to include('Campo is required')
     end
 
-    # #4081: a vigia que não devolve número ficaria ligada e calada para sempre.
-    it 'só aceita a vigia que devolve um número agora, ao criar e ao trocar a leitura', :aggregate_failures do
+    # #4081: a vigia de um campo que não existe ficaria ligada e calada para sempre.
+    it 'só aceita a vigia de um campo que a leitura traz, ao criar e ao trocar a leitura', :aggregate_failures do
       create(:automation_rule, account: account)
       certa = { rota: 'automation_rules', medida: { tipo: 'maior', campo: 'disparos.ultimas_24h' } }
       errada = certa.deep_merge(medida: { campo: 'disparos.ontem' })
 
       post vigias, params: corpo.merge(leitura: errada), headers: admin.create_new_auth_token, as: :json
       expect(response).to have_http_status(:unprocessable_entity)
-      expect(response.parsed_body['error']).to include('não devolveu um número agora')
+      expect(response.parsed_body['error']).to include('não traz o número pedido')
       expect(Autonomia::Guide::Vigia.count).to eq(0)
 
       post vigias, params: corpo.merge(leitura: certa), headers: admin.create_new_auth_token, as: :json
@@ -73,6 +73,23 @@ RSpec.describe 'Guia da Plataforma — vigias e avisos', type: :request do
       patch "#{vigias}/#{response.parsed_body['id']}", params: { leitura: errada }, headers: admin.create_new_auth_token, as: :json
       expect(response).to have_http_status(:unprocessable_entity)
       expect(Autonomia::Guide::Vigia.last.medida['campo']).to eq('disparos.ultimas_24h')
+    end
+
+    # O agente que ainda não respondeu ninguém não tem confiança média: o campo vem vazio, e o pedido está certo.
+    it 'aceita a vigia de um número que ainda não apareceu', :aggregate_failures do
+      account.update!(internal_attributes: account.internal_attributes.merge('autonomia_agents_enabled' => true))
+      agente = Autonomia::Agents::Agent.create!(account: account, name: 'Bia', agent_type: 'custom', status: :active, enabled: true,
+                                                instruction: 'Atenda.')
+      confianca = { rota: 'autonomia/agents/:id/analytics', parametros: { id: agente.id }, medida: { tipo: 'valor', campo: 'avg_confidence' } }
+
+      with_modified_env AUTONOMIA_AGENTS_ENABLED: 'true' do
+        post vigias, params: corpo.merge(leitura: confianca, gatilho: { abaixo_de: 0.6 }), headers: admin.create_new_auth_token, as: :json
+        expect(response).to have_http_status(:created)
+
+        post vigias, params: corpo.merge(leitura: confianca.deep_merge(medida: { campo: 'confianca' })),
+                     headers: admin.create_new_auth_token, as: :json
+        expect(response).to have_http_status(:unprocessable_entity)
+      end
     end
 
     # A leitura é medida com a permissão do dono: conferir com uma pessoa e medir com outra aceitaria vigia que nunca mede.

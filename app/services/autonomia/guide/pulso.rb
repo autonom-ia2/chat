@@ -10,7 +10,7 @@
 # contas e não pode ficar preso numa. Um pulso por conta por vez (trava no Redis).
 #
 # Vigia de quem deixou de ser administrador passa aqui para outro administrador, que fica sabendo, e a leitura
-# seguinte já sai com a permissão dele (#4081). Conta sem administrador nenhum não mede nada.
+# seguinte já sai com a permissão dele (#4081). Até lá ela não mede. Conta sem administrador nenhum não mede nada.
 class Autonomia::Guide::Pulso
   LIMITE_DE_LEITURA = 2.0
   ATIVIDADE_DO_ADMIN = 7.days
@@ -84,19 +84,28 @@ class Autonomia::Guide::Pulso
     @administradores ||= @account.account_users.administrator.order(Arel.sql('active_at DESC NULLS LAST'), :id).pluck(:user_id)
   end
 
-  # Um aviso só por herdeiro, com todas as que ele recebeu. O aviso sai antes, e a troca é do grupo inteiro ou de nenhuma:
-  # se o pulso cair no meio, o próximo acha o mesmo grupo, e a chave do aviso não o deixa repetir. A vigia de um item
-  # que o novo dono não abre é desligada, e o aviso diz: ligada, ela ficaria calada para sempre.
+  # A vigia de um item que o novo dono não abre é desligada: ligada, ela ficaria calada para sempre. Quando a leitura falha,
+  # ainda não dá para saber: a troca fica para o próximo pulso, e só depois de um dia falhando ela é desligada.
   def passar_orfas
     orfas = VIGIA.da_conta(@account).medindo.order(:id).reject { |vigia| administradores.include?(vigia.criado_por_id) }
     orfas.group_by { |vigia| herdeiro(vigia) }.each do |user_id, vigias|
       user = User.find(user_id)
-      ficam, saem = vigias.partition { |vigia| vigia.legivel_por?(user) }
-      entrega.passou!(user, ficam, saem)
-      VIGIA.transaction do
-        ficam.each { |vigia| vigia.passar_para!(user_id, administradores, @agora) }
-        saem.each { |vigia| vigia.desligar!(@agora) }
-      end
+      acesso = vigias.group_by { |vigia| vigia.aberta_por(user) }
+      desistir, esperar = acesso.fetch(:falhou, []).partition { |vigia| vigia.esperou_demais_por_dono?(@agora) }
+      esperar.each { |vigia| vigia.esperar_dono!(@agora) }
+      trocar_dono(user, acesso.fetch(:sim, []), acesso.fetch(:nao, []) + desistir)
+    end
+  end
+
+  # Um aviso só, com todas as que ele recebeu. O aviso sai antes, e a troca é do grupo inteiro ou de nenhuma: se o pulso
+  # cair no meio, o próximo acha o mesmo grupo, e a chave do aviso não o deixa repetir.
+  def trocar_dono(user, ficam, saem)
+    return if ficam.empty? && saem.empty?
+
+    entrega.passou!(user, ficam, saem)
+    VIGIA.transaction do
+      ficam.each { |vigia| vigia.passar_para!(user.id, administradores, @agora) }
+      saem.each { |vigia| vigia.desligar!(@agora) }
     end
   end
 
@@ -105,10 +114,10 @@ class Autonomia::Guide::Pulso
     (administradores & vigia.para_quem).first || administradores.first
   end
 
+  # Só com a permissão de quem ainda é administrador: a que espera novo dono fica de fora.
   def medir
-    VIGIA.da_conta(@account).medindo.includes(:criado_por).order(:id).limit(VIGIA::TETO_POR_CONTA).filter_map do |vigia|
-      medir_uma(vigia)
-    end
+    VIGIA.da_conta(@account).medindo.where(criado_por_id: administradores).includes(:criado_por)
+         .order(:id).limit(VIGIA::TETO_POR_CONTA).filter_map { |vigia| medir_uma(vigia) }
   end
 
   # O sinal da vigia quando ela cruzou o gatilho e ainda não avisou nesta janela; senão nil.

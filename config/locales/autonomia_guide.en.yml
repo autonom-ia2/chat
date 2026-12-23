@@ -104,8 +104,8 @@ en:
           one: "The watch %{nomes} is now yours.\n\nThe person who created it is no longer an admin. It keeps warning as before. If you no longer want it, just ask me to turn it off."
           other: "The watches %{nomes} are now yours.\n\nThe person who created them is no longer an admin. They keep warning as before. If you do not want one of them, just ask me to turn it off."
         vigias_desligadas:
-          one: 'I turned off the watch %{nomes}: it followed something you cannot open, and the person who created it is no longer an admin.'
-          other: 'I turned off the watches %{nomes}: they followed something you cannot open, and the person who created them is no longer an admin.'
+          one: 'I turned off the watch %{nomes}: I could not open what it followed with your access, and the person who created it is no longer an admin.'
+          other: 'I turned off the watches %{nomes}: I could not open what they followed with your access, and the person who created them is no longer an admin.'
         whatsapp_api_caiu: 'WhatsApp API on the inbox "%{caixa}" disconnected. Until you reconnect it in the inbox WhatsApp API tab, replies after 24 hours need an approved template. Do you want me to show you how to reconnect?'
         whatsapp_api_perto_do_limite: 'WhatsApp is close to limiting new conversations on the inbox "%{caixa}" (cycle ends on %{fim}). I already slowed down sending through WhatsApp API. Avoid starting conversations with new contacts there for now. Want to see the numbers?'
         whatsapp_api_bloqueado: 'WhatsApp blocked new conversations through WhatsApp API on the inbox "%{caixa}" until %{fim}. Replies to people you already talk to keep going; for new contacts use an approved template. Want me to explain?'
