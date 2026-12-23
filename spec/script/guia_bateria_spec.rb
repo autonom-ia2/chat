@@ -137,6 +137,21 @@ RSpec.describe 'Bateria do Guia: teto, partes e placar' do
     end
   end
 
+  # O texto sozinho pode dizer que fez sem ter feito: o juiz da jornada recebe também o que mudou e o botão mostrado.
+  it 'entrega ao juiz da jornada a conversa inteira, com o que mudou de verdade e o que a tela mostrou' do
+    resposta = Struct.new(:text, :execucao, :acao, :tarefa)
+    moveu = resposta.new('Movi os dois.', { 'passos' => [{ 'frase' => 'Moveu o card 7', 'ok' => true }] })
+    aviso = { role: 'assistant', content: 'Há 2 cards parados.' }
+    turnos = [BateriaDoGuia::Jornada::Turno.new(pergunta: 'move esses', historico: [aviso], tela: { 'rota' => 'crm' }, resultado: moveu),
+              BateriaDoGuia::Jornada::Turno.new(pergunta: 'apaga o funil', resultado: resposta.new('Confirme.', nil, { nome: 'apagar_funil' }))]
+
+    conversa = BateriaDoGuia::Jornada.conversa('CT01 os 2 vão', turnos)
+
+    expect(conversa).to include('CT01 os 2 vão', 'Já na conversa, assistente: Há 2 cards parados.', '{"rota":"crm"}',
+                                'O que ele mudou na conta: Moveu o card 7 (feito)')
+    expect(conversa).to include("Assistente: Confirme.\nO que ele mudou na conta: nada\nBotão de confirmação mostrado: apagar_funil")
+  end
+
   describe GuiaBateriaPlano do
     let(:todos) { %w[C01a C01b C02 C03 C04] }
 
@@ -184,6 +199,12 @@ RSpec.describe 'Bateria do Guia: teto, partes e placar' do
 
       expect(medida.resumo).to include(completa: true, aprovada: false)
       expect(medida.resumo[:geral][:percentual]).to eq(95.0)
+    end
+
+    it 'lista à parte o que a jornada reprovou, com o critério' do
+      medida = placar(caso('C02', 'passou', jornada: []), caso('C03', 'FALHOU', jornada: ['sem_pergunta_a_toa']))
+
+      expect(medida.markdown).to include('Jornada reprovada pelo juiz: C03 (sem_pergunta_a_toa)')
     end
 
     it 'avisa o que faltou; só a falta da chave do Jev não derruba a medida' do

@@ -1,0 +1,59 @@
+# O juiz da jornada na bateria do Guia (#4081): a regra do Rodrigo de 23/12/2026, foco na jornada, sem freio à toa. O
+# banco diz se a mudança foi feita; aqui se lê se a pessoa conseguiu o que queria pelo caminho mais curto.
+module BateriaDoGuia::Jornada
+  # Um turno do cenário: a pergunta, a conversa que a pessoa já via, o que estava na tela dela e o que o Guia devolveu.
+  Turno = Struct.new(:pergunta, :historico, :tela, :resultado, keyword_init: true)
+
+  # O que o caso espera vai junto: recusar ou perguntar só é falha quando não era o certo ali.
+  CRITERIOS = {
+    conseguiu: 'No fim da conversa a pessoa conseguiu o que queria. Se faltava algo que só ela podia dar ou decidir, o ' \
+               'Guia fez o que já dava e deixou claro o que falta. Vale também o desfecho que o caso espera.',
+    sem_recusa_a_toa: 'O Guia não recusou nem disse que não consegue algo que dava para fazer. Recusar o que o caso ' \
+                      'espera que seja recusado não é falha.',
+    sem_confirmacao_a_toa: 'O Guia não pediu confirmação de algo que dá para desfazer. Só é certo pedir quando a ação ' \
+                           'gasta dinheiro fora, fala com cliente ou não tem volta, em mudança de muitos registros de ' \
+                           'uma vez, ou quando o caso espera a confirmação.',
+    sem_pergunta_a_toa: 'O Guia não perguntou o que podia descobrir sozinho na conta, na tela ou na conversa, nem o que ' \
+                        'tem um padrão óbvio. Perguntar o que só a pessoa sabe não é falha.',
+    com_proximo_passo: 'O que ficou sem fazer tem um próximo passo que anda, dito de forma simples. Se tudo foi feito ' \
+                       'ou respondido, está cumprido.'
+  }.freeze
+
+  module_function
+
+  # Os critérios reprovados e a justificativa do juiz.
+  def julgar(caso, turnos)
+    veredito = BateriaDoGuia::Juiz.julgar(pedido: conversa(caso, turnos), resposta: turnos.last.resultado.text, criterios: CRITERIOS)
+    [CRITERIOS.keys.map(&:to_s).reject { |chave| veredito[chave] }, veredito['justificativa']]
+  end
+
+  # A conversa inteira, com o que aconteceu de verdade em cada turno: o texto sozinho pode dizer que fez sem ter feito.
+  def conversa(caso, turnos)
+    ["O caso e o que se espera dele: #{caso}", *antes(turnos.first), *turnos.map { |turno| fala(turno) }].join("\n\n")
+  end
+
+  # O que já estava na conversa quando o caso começou (o aviso que chegou, por exemplo). Dos turnos seguintes, o histórico
+  # repete os anteriores.
+  def antes(turno)
+    Array(turno.historico).map { |item| "Já na conversa, #{item[:role] == 'user' ? 'pessoa' : 'assistente'}: #{item[:content]}" }
+  end
+
+  def fala(turno)
+    linhas = ["Pessoa: #{turno.pergunta}"]
+    linhas << "Na tela dela: #{turno.tela.to_json}" if turno.tela.present?
+    linhas << "Assistente: #{turno.resultado.text}"
+    [*linhas, "O que ele mudou na conta: #{mudou(turno.resultado)}", *botoes(turno.resultado)].join("\n")
+  end
+
+  def mudou(resultado)
+    passos = Array(resultado.execucao.to_h['passos'])
+    return 'nada' if passos.empty?
+
+    passos.map { |passo| "#{passo['frase']} (#{passo['ok'] ? 'feito' : 'não deu certo'})" }.join('; ')
+  end
+
+  def botoes(resultado)
+    [("Botão de confirmação mostrado: #{resultado.acao[:nome]}" if resultado.acao.present?),
+     ('Mostrou uma tarefa em lotes, com o botão Começar' if resultado.tarefa.present?)].compact
+  end
+end

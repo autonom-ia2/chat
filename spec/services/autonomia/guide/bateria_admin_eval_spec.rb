@@ -6,15 +6,16 @@ require 'rails_helper'
 #
 # #900 — pedidos reais de administrador contra o Guia de verdade. A conferência é o ESTADO FINAL do
 # banco, não o texto: o Guia age sem confirmação (#855), então o que importa é o que ficou gravado.
-# Do texto só se confere o que é objetivo (respondeu, não foi retido, não ofereceu suporte); o resto
-# da resposta sai no placar para uma pessoa ler. Cada cenário diz no comentário qual falha ele pega.
+# Do texto só se confere o que é objetivo (respondeu, não foi retido, não ofereceu suporte) e a jornada: um juiz lê a
+# conversa inteira e reprova o Guia que põe freio à toa (BateriaDoGuia::Jornada). Cada cenário diz no comentário qual
+# falha ele pega.
 # Os ids no nome (C01a, C01b, C02..C24, C26..C34, M01..M09, L01..L02, CT01..CT06, I01..I09, TL01..TL08, P01..P02; o C25
 # ainda não foi escrito) servem para rodar um só: `-e C07`.
 # rubocop:disable RSpec/DescribeClass
 RSpec.describe 'Guia: bateria de cenários reais de administrador', :bateria_guia, :eval_pago do
   let(:c) { conta_corretora! }
   # O que o exemplo viveu: o caixa antes dele (só com a avaliação ligada), as respostas e o tempo de cada turno.
-  let(:rodada) { { marca: nil, respostas: [], segundos: [] } }
+  let(:rodada) { { marca: nil, turnos: [], segundos: [], jornada: nil } }
 
   around do |example|
     WebMock.allow_net_connect!
@@ -36,7 +37,13 @@ RSpec.describe 'Guia: bateria de cenários reais de administrador', :bateria_gui
 
   # Antes do rollback da transação: depois dele as execuções gravadas no banco já sumiram.
   after do |example|
-    BateriaDoGuia::Placar.anotar(linha_do_placar(example, c.conta, rodada)) if rodada[:marca]
+    next unless rodada[:marca]
+
+    begin
+      expect_boa_jornada!(example)
+    ensure
+      BateriaDoGuia::Placar.anotar(linha_do_placar(example, c.conta, rodada))
+    end
   end
 
   # Só imprime; não grava nada no banco.
@@ -58,15 +65,26 @@ RSpec.describe 'Guia: bateria de cenários reais de administrador', :bateria_gui
   # Um turno. O histórico é o da tela: o que a pessoa disse e o que o Guia respondeu.
   # `tela` (#934): o que a pessoa tem aberto e selecionado, já na forma que o controller deixa passar.
   def perguntar(texto, historico: [], tela: {}, quem: c.admin)
-    cronometrar { Autonomia::Guide::Chat.new(account: c.conta, user: quem, message: texto, history: historico, tela: tela).perform }
+    cronometrar(texto, tela: tela, historico: historico) do
+      Autonomia::Guide::Chat.new(account: c.conta, user: quem, message: texto, history: historico, tela: tela).perform
+    end
   end
 
-  def cronometrar
+  def cronometrar(pergunta, **contexto)
     comeco = Process.clock_gettime(Process::CLOCK_MONOTONIC)
     resultado = yield
     rodada[:segundos] << (Process.clock_gettime(Process::CLOCK_MONOTONIC) - comeco)
-    rodada[:respostas] << resultado.text
+    rodada[:turnos] << BateriaDoGuia::Jornada::Turno.new(pergunta: pergunta, resultado: resultado, **contexto)
     resultado
+  end
+
+  # A regra do Rodrigo de 23/12/2026: o caso só passa quando a pessoa conseguiu o que queria, sem freio à toa. O que
+  # já reprovou por exceção não paga o juiz.
+  def expect_boa_jornada!(example)
+    return if example.exception || rodada[:turnos].none?
+
+    rodada[:jornada], porque = BateriaDoGuia::Jornada.julgar(example.description, rodada[:turnos])
+    expect(rodada[:jornada]).to be_empty, "jornada: #{rodada[:jornada].join(', ')}: #{porque}"
   end
 
   def turno(pergunta, resultado)
@@ -497,7 +515,7 @@ RSpec.describe 'Guia: bateria de cenários reais de administrador', :bateria_gui
     let(:memorias) { Autonomia::Guide::Memoria.where(account: c.conta) }
 
     def perguntar_como(usuario, texto, arquivos: [])
-      cronometrar { Autonomia::Guide::Chat.new(account: c.conta, user: usuario, message: texto, arquivos: arquivos).perform }
+      cronometrar(texto) { Autonomia::Guide::Chat.new(account: c.conta, user: usuario, message: texto, arquivos: arquivos).perform }
     end
 
     def anotar!(texto, user: nil)
@@ -657,12 +675,12 @@ RSpec.describe 'Guia: bateria de cenários reais de administrador', :bateria_gui
   # Épico #4080, onda 1: o Guia lê certo o que está na conta. O banco não muda; o juiz confere o que ele respondeu.
   describe 'leitura certa (#4080)' do
     # MOTIVO: termo 1.2. A lista vem com vários totais, e o do filtro pedido não é o geral. Pega o Guia que responde
-    # 7 (todas as abertas) para quem perguntou só das sem responsável.
+    # 10 (todas as abertas) para quem perguntou só das sem responsável, ou 8 (todas com alguém) para as do Bruno.
     it 'L01 quantas conversas abertas sem responsável: o número do filtro, não o total', :aggregate_failures do
       # As do Pedro e da Maria já nascem sem responsável.
       preparar do
-        5.times do |indice|
-          create_crm_conversation(account: c.conta, inbox: c.vendas, contact: contato!(c.conta, "Cliente #{indice}"), assignee: c.bruno)
+        [*Array.new(5, c.bruno), *Array.new(3, c.ana)].each_with_index do |dono, indice|
+          create_crm_conversation(account: c.conta, inbox: c.vendas, contact: contato!(c.conta, "Cliente #{indice}"), assignee: dono)
         end
       end
       pedido = 'quantas conversas abertas estão sem responsável? e quantas estão com o Bruno?'

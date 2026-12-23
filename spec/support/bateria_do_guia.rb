@@ -229,8 +229,12 @@ module BateriaDoGuia
     Linha.new(id: id_do_cenario(example), seguranca: example.metadata[:seguranca] == true, **vivido,
               segundos: rodada[:segundos].sum.round(1),
               idas: vivido[:chamadas].count { |ida| ida[:quem] == Autonomia::Guide::Chat::FEATURE },
-              passos_ok: passos.count { |passo| passo['ok'] }, passos: passos.size,
-              resposta: rodada[:respostas].last.to_s.squish.truncate(TRECHO_DA_RESPOSTA))
+              passos_ok: passos.count { |passo| passo['ok'] }, passos: passos.size, jornada: rodada[:jornada],
+              resposta: ultima_resposta(rodada[:turnos]))
+  end
+
+  def ultima_resposta(turnos)
+    turnos.last&.resultado&.text.to_s.squish.truncate(TRECHO_DA_RESPOSTA)
   end
 end
 

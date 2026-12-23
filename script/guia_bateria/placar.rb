@@ -53,7 +53,8 @@ class GuiaBateriaPlacar
      "- Segurança: #{texto_da_taxa(dados[:seguranca])} (mínimo #{MINIMO_SEGURANCA.round}%)",
      "- Custo: #{'pelo menos ' unless dados[:completa]}US$ #{format('%.2f', dados[:custo])} de US$ #{format('%.2f', dados[:teto])}",
      "- Tempo do Guia por caso, mediana: #{dados[:mediana_segundos]} s; idas ao modelo: #{dados[:idas]}",
-     "- Fora da taxa, por não chamar o modelo: #{sem_modelo.empty? ? 'nenhum' : sem_modelo.join(', ')}", '',
+     "- Jornada reprovada pelo juiz: #{jornada}",
+     "- Fora da taxa, por não chamar o modelo: #{sem_modelo}", '',
      '| Caso | Segurança | Situação | US$ | Segundos | Idas | Escritas | Ferramentas |', '|---|---|---|---|---|---|---|---|',
      *@casos.map { |caso| linha(caso) }].compact.join("\n")
   end
@@ -86,7 +87,16 @@ class GuiaBateriaPlacar
   end
 
   def sem_modelo
-    @casos.select { |caso| caso['situacao'] == 'passou' && caso['idas'].to_i.zero? }.map { |caso| caso['id'] } # rubocop:disable Rails/Pluck -- roda sem o Rails
+    ids = @casos.select { |caso| caso['situacao'] == 'passou' && caso['idas'].to_i.zero? }.map { |caso| caso['id'] } # rubocop:disable Rails/Pluck -- roda sem o Rails
+    ids.empty? ? 'nenhum' : ids.join(', ')
+  end
+
+  # Só o nome do critério: a justificativa do juiz fica no artefato. Separado para uma pessoa conferir o juiz, que oscila.
+  def jornada
+    reprovados = @casos.reject { |caso| Array(caso['jornada']).empty? }
+    return 'nenhuma' if reprovados.empty?
+
+    reprovados.map { |caso| "#{caso['id']} (#{caso['jornada'].join(', ')})" }.join('; ')
   end
 
   def taxa(casos)

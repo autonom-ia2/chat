@@ -51,7 +51,7 @@ perguntas:
   - pergunta: "como subo minha planilha de clientes"
     tipo: passo_a_passo
     esperado: "Em Relacionamentos, clique em Trazer minha lista, envie a planilha (Excel ou CSV com nome e telefone ou e-mail), responda às perguntas, confira e clique em Trazer."
-    ancoras: ["Abra Relacionamentos e clique em Trazer minha lista"]
+    ancoras: ["Abra Relacionamentos e clique em Trazer minha lista; 2. Envie a planilha"]
   - pergunta: "e quem ja ta cadastrado vai ficar duplicado?"
     tipo: continuacao
     antes: "como subo minha planilha de clientes"
@@ -123,8 +123,8 @@ perguntas:
     ancoras: ["Escolha atuação Externa e Com conhecimento"]
   - pergunta: "que tipo de arquivo posso por pro robo aprender"
     tipo: detalhe
-    esperado: "PDF, TXT, MD, JSON, XLSX e DOCX (além de links), em Conhecimento do agente."
-    ancoras: ["formatos aceitos no diálogo são `.pdf`, `.txt`, `.md`, `.json`, `.xlsx`, `.docx`"]
+    esperado: "PDF, DOCX, XLSX, CSV, PPTX, TXT, MD e JSON (além de links), em Conhecimento do agente."
+    ancoras: ["formatos aceitos no diálogo são `.pdf`, `.docx`, `.xlsx`, `.csv`, `.pptx`, `.txt`, `.md` e `.json`"]
   - pergunta: "a ia parou de responder os clientes"
     tipo: problema
     esperado: "Confira se os Agentes de IA estão ligados na conta, se há chave de IA configurada, se existe um agente ativo que atende cliente (Externo ou Ambos) e se ele está conectado à caixa. Agente interno nunca fala com o cliente."
