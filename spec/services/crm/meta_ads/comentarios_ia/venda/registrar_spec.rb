@@ -84,6 +84,15 @@ RSpec.describe Crm::MetaAds::ComentariosIa::Venda::Registrar do
     expect(sale).to have_attributes(wants_message_id: segundo.id, wants_at: be_present, declined_at: nil)
   end
 
+  it 'o "não" atrasado tira o "quero" de antes e deixa a pergunta de preço de depois', :aggregate_failures do
+    quero, nao, preco = ['Quero!', 'Melhor não', 'E quanto custa o avançado?'].map { |texto| dela(texto) }
+    registrar(quero, quer_comprar: true)
+    registrar(preco, perguntou_preco_que_nao_sei: true)
+    registrar(nao, disse_nao: true)
+
+    expect(sale).to have_attributes(wants_at: nil, wants_message_id: nil, price_message_id: preco.id, declined_at: nil)
+  end
+
   it 'perguntou um preço que ela não sabe: guarda a pergunta e pede o aviso dela' do
     message = dela('Quanto custa o avançado?')
 
@@ -136,14 +145,26 @@ RSpec.describe Crm::MetaAds::ComentariosIa::Venda::Registrar do
     end
 
     it 'a correção dela não é desfeita por um turno antigo, nem no horário', :aggregate_failures do
-      errado = travel_to(2.minutes.ago) { dela('11 98765-4321, de manhã') }
-      certo = travel_to(1.minute.ago) { dela('WhatsApp:11 91234-5678, à tarde') }
+      allow(Rails).to receive(:cache).and_return(ActiveSupport::Cache::MemoryStore.new)
+      errado = dela('11 98765-4321, de manhã')
+      certo = dela('WhatsApp:11 91234-5678, à tarde')
       registrar(certo, whatsapp: '11912345678', melhor_horario: 'à tarde')
       registrar(errado, whatsapp: '11987654321', melhor_horario: 'de manhã')
       expect(sale).to have_attributes(phone: '+5511912345678', best_time: 'à tarde')
 
       registrar(dela('melhor no 11 98765-4321'), whatsapp: '11987654321')
       expect(sale.reload.phone).to eq('+5511987654321')
+    end
+
+    it 'a correção vale mesmo com outra mensagem depois dela e outra gravação no meio', :aggregate_failures do
+      allow(Rails).to receive(:cache).and_return(ActiveSupport::Cache::MemoryStore.new)
+      errado, certo, = ['11 98765-4321, de manhã', 'é 11 91234-5678, à tarde', 'obrigada'].map { |texto| dela(texto) }
+      registrar(errado, whatsapp: '11987654321', melhor_horario: 'de manhã')
+      described_class.new(conversation: conversation, care: care, message: errado).ofereceu!
+
+      registrar(certo, whatsapp: '11912345678', melhor_horario: 'à tarde')
+
+      expect(sale).to have_attributes(phone: '+5511912345678', best_time: 'à tarde')
     end
 
     it 'não entra o que ela não escreveu nem o que não vale, e o que já estava fica', :aggregate_failures do

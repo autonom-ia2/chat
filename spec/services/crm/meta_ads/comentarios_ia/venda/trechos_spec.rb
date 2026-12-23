@@ -87,6 +87,10 @@ RSpec.describe Crm::MetaAds::ComentariosIa::Venda::Trechos do
       expect(resultado.motivo).to eq('sem_fonte')
     end
 
+    it 'o link colado a um rótulo é o mesmo link' do
+      expect(publicar([curso, "Link:[#{curso.id}.link.1]"]).texto).to eq('Link:casalume.example/curso')
+    end
+
     it 'outra moeda ou outra grandeza não é o mesmo preço', :aggregate_failures do
       ['Custa € 97', 'Custa US$ 97', 'Custa $97', 'Custa R$ 97 mil', 'Custa R$ 97k'].each do |fala|
         expect(publicar([curso, fala]).motivo).to eq('sem_fonte')

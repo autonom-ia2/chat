@@ -93,12 +93,21 @@ module Crm::MetaAds::ComentariosIa::Venda::Ditos
     pedaco.include?('@') || site?(pedaco)
   end
 
-  # Sem o emoji colado: "👉casalume.example".
+  # Sem o emoji nem o rótulo colado: "👉casalume.example", "Link:https://casalume.example".
   def so_o_endereco(pedaco)
-    letras = pedaco.chars
+    letras = sem_rotulo(pedaco).chars
     letras.shift until letras.empty? || do_endereco?(letras.first)
     letras.pop until letras.empty? || do_endereco?(letras.last)
     letras.join
+  end
+
+  def sem_rotulo(pedaco)
+    return pedaco unless pedaco.include?(':')
+
+    rotulo, _, resto = pedaco.partition(':')
+    return pedaco if resto.start_with?('//') || endereco?(rotulo) || !endereco?(resto)
+
+    resto
   end
 
   def do_endereco?(letra)

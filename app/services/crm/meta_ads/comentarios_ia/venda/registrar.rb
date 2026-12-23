@@ -16,8 +16,8 @@ class Crm::MetaAds::ComentariosIa::Venda::Registrar
   # Quantas mensagens da pessoa são lidas para achar o número que ela deu.
   ONDE_ESTA_O_NUMERO = 20
   BRASIL = '55'.freeze
-  # "não" é da mensagem; "quero" e a pergunta de preço guardam a delas.
-  MENSAGENS_DO_INTERESSE = %i[wants_message_id price_message_id].freeze
+  # Cada interesse: quando, e em qual mensagem.
+  INTERESSES = [%i[wants_at wants_message_id], %i[price_asked_at price_message_id]].freeze
 
   # numero_recusado: o modelo leu um número que não vale ou que a pessoa não escreveu; a atendente confere com ela.
   Resultado = Struct.new(:sale, :avisos, :numero_recusado, keyword_init: true)
@@ -64,19 +64,22 @@ class Crm::MetaAds::ComentariosIa::Venda::Registrar
   end
 
   def guardar!(sale, lido, numero)
-    antigo = turno_antigo?(sale)
     avisos = interesses!(sale, lido)
     { phone: numero, best_time: lido[:melhor_horario].to_s.strip.first(VENDA::BEST_TIME_LIMIT).presence }.each do |campo, novo|
-      sale[campo] = novo if novo && (sale[campo].blank? || !antigo)
+      sale[campo] = novo if novo && mais_nova?(sale, campo)
     end
     sale.save!
     avisos
   end
 
-  # A pessoa já escreveu depois desta mensagem, e outro turno gravou depois disso: o que está guardado é mais novo.
-  def turno_antigo?(sale)
-    seguinte = @conversation.messages.incoming.where('messages.id > ?', @message.id).minimum(:created_at)
-    seguinte.present? && sale.updated_at > seguinte
+  # De qual mensagem veio o telefone ou o horário guardado: um turno refeito ou atrasado não desfaz a correção dela. Fica no cache, só
+  # pelo tempo em que dois turnos podem se cruzar, e dentro da trava da linha. Sem ele, vale o último turno.
+  def mais_nova?(sale, campo)
+    chave = "comentarios_ia/venda/#{sale.id}/#{campo}"
+    return false if Rails.cache.read(chave).to_i > @message.id
+
+    Rails.cache.write(chave, @message.id, expires_in: VOLTA)
+    true
   end
 
   def interesses!(sale, lido)
@@ -89,10 +92,11 @@ class Crm::MetaAds::ComentariosIa::Venda::Registrar
   end
 
   def desistiu!(sale)
-    return if MENSAGENS_DO_INTERESSE.any? { |qual| sale[qual].to_i > @message.id } || sale.declined_at&.>=(hora)
+    return if sale.declined_at&.>=(hora)
 
-    sale.declined_at = hora
-    sale.assign_attributes(wants_at: nil, wants_message_id: nil, price_asked_at: nil, price_message_id: nil)
+    depois, antes = INTERESSES.partition { |_quando, qual| sale[qual].to_i > @message.id }
+    antes.flatten.each { |campo| sale[campo] = nil }
+    sale.declined_at = hora if depois.empty?
   end
 
   # true quando este interesse é novo. O que volta depois de VOLTA espera a dona de novo, e o aviso antigo não vale por ele.
