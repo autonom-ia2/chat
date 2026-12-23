@@ -202,10 +202,11 @@ class Autonomia::Agents::Tools::Native::SegurosDoCliente < Autonomia::Agents::To
     delivery.cobertura_em_maos! if delivery.turno == evento.marca && seguros.lida.coberturas['linhas'].any?
   end
 
+  # Sem mensagem de origem (o turno da passagem), conta a última da conversa: quem escreveu antes da promessa não a cumpriu.
   def voltar_com(apolice)
     job = ::Autonomia::Agents::Operate::CoberturaLidaJob
     pedido = { 'agente' => agent.id, 'apolice' => apolice.id, 'pedida_em' => apolice.coberturas_pedidas_em.to_i,
-               'mensagem' => delivery.origin_message_id || conversa.messages.incoming.maximum(:id) }
+               'mensagem' => delivery.origin_message_id || conversa.messages.maximum(:id) }
     job.set(wait: job::ESPERA).perform_later(conversa.id, pedido)
     ::Autonomia::Agents::Tools::EventoDaCobertura.do_pedido(apolice).prometida!(conversa)
   end
