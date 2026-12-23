@@ -372,6 +372,74 @@ describe('avisos do Guia', () => {
       wrapper.unmount();
     });
 
+    it('tocar no aviso no meio de uma resposta mostra o aviso quando ela chega', async () => {
+      const { API, emitter, BUS_EVENTS, useAvisosDoGuia } =
+        await carregarModulos();
+      API.avisos.mockResolvedValue({ data: { avisos: [], novos: 0 } });
+      const avisos = useAvisosDoGuia();
+      await avisos.carregar();
+      const wrapper = await abrirPainel(API, { id: 3, turnos: [PERGUNTA] });
+      let falhar;
+      API.chat.mockReturnValue(
+        new Promise((_, rejeitar) => {
+          falhar = rejeitar;
+        })
+      );
+      wrapper.getComponent({ name: 'GuideComposer' }).props('onSend')('Oi');
+      await flushPromises();
+      expect(API.chat).toHaveBeenCalledTimes(1);
+      API.conversaAtual.mockResolvedValue({
+        data: { id: 3, turnos: [PERGUNTA, turnoDeAviso(9, 'Conexão caída.')] },
+      });
+      await chegarAviso(emitter, BUS_EVENTS, 9);
+
+      avisos.abrirNoAviso();
+      await flushPromises();
+      expect(wrapper.findAll('[data-aviso]')).toHaveLength(0);
+
+      falhar(new Error('sem rede'));
+      await flushPromises();
+      await flushPromises();
+      expect(wrapper.findAll('[data-aviso]')).toHaveLength(1);
+      expect(wrapper.text()).toContain('Oi');
+      wrapper.unmount();
+    });
+
+    it('reabrir com a busca falhando não apaga a pergunta que não saiu', async () => {
+      const { API, emitter, BUS_EVENTS, useAvisosDoGuia } =
+        await carregarModulos();
+      API.avisos.mockResolvedValue({ data: { avisos: [], novos: 0 } });
+      await useAvisosDoGuia().carregar();
+      const wrapper = await abrirPainel(API, { id: 3, turnos: [PERGUNTA] });
+      const { useAutonomiaGuideStore } = await import(
+        'dashboard/store/modules/autonomiaGuide'
+      );
+      useAutonomiaGuideStore().addUserMessage('A que não saiu');
+      painelAberto.value = false;
+      await nextTick();
+      await chegarAviso(emitter, BUS_EVENTS, 9);
+      API.conversaAtual
+        .mockRejectedValueOnce(new Error('sem rede'))
+        .mockResolvedValue({
+          data: {
+            id: 3,
+            turnos: [PERGUNTA, turnoDeAviso(9, 'Conexão caída.')],
+          },
+        });
+
+      painelAberto.value = true;
+      await flushPromises();
+      expect(wrapper.text()).toContain('A que não saiu');
+
+      // Tocou de novo: agora a rede voltou.
+      useAvisosDoGuia().abrirNoAviso();
+      await flushPromises();
+      await flushPromises();
+      expect(wrapper.text()).toContain('A que não saiu');
+      expect(wrapper.findAll('[data-aviso]')).toHaveLength(1);
+      wrapper.unmount();
+    });
+
     it('a busca lenta do aviso não troca a conversa aberta nesse meio tempo', async () => {
       const { API, emitter, BUS_EVENTS, useAvisosDoGuia } =
         await carregarModulos();

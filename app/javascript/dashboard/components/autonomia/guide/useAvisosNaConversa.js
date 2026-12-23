@@ -5,6 +5,7 @@ import {
   useDocumentVisibility,
   useIntersectionObserver,
 } from '@vueuse/core';
+import { useMapGetter } from 'dashboard/composables/store';
 import AutonomiaGuideAPI from 'dashboard/api/autonomiaGuide';
 import { useAutonomiaGuideStore } from 'dashboard/store/modules/autonomiaGuide';
 import { useAvisosDoGuia } from './useAvisosDoGuia';
@@ -28,6 +29,7 @@ export function useAvisosNaConversa({
 }) {
   const route = useRoute();
   const router = useRouter();
+  const accountId = useMapGetter('getCurrentAccountId');
   const store = useAutonomiaGuideStore();
   const { messages } = store;
   const paginaVisivel = useDocumentVisibility();
@@ -104,36 +106,43 @@ export function useAvisosNaConversa({
     });
   };
 
-  // O aviso é da conversa que está na tela: entra no fim dela, e o que a pessoa
-  // escreveu e ainda não chegou ao servidor continua lá.
-  const juntarNaConversaAberta = async () => {
+  // Busca sem mexer no que está na tela. A conversa que veio é a que a pessoa lê?
+  // O aviso entra no fim dela, e o que ela escreveu e ainda não chegou ao servidor
+  // continua lá. `outra`: a que veio é diferente, e a pessoa ficou parada na dela.
+  const juntarNaConversaAberta = async buscar => {
     const lendo = store.conversaAtual();
-    if (ocupada() || !lendo) return false;
+    const mensagens = messages.length;
+    if (ocupada()) return null;
     try {
-      const { data } = await AutonomiaGuideAPI.conversaAtual();
-      const continuaLendo = store.conversaAtual() === lendo && !ocupada();
-      if (data?.id !== lendo || !continuaLendo) return false;
-      store.acrescentarAvisos(
-        data.turnos.filter(turno => naoVistos.value.includes(turno.aviso_id))
-      );
+      const resposta = await buscar();
+      if (ocupada() || store.conversaAtual() !== lendo) return null;
+      if (lendo && resposta.data?.id === lendo) {
+        store.acrescentarAvisos(
+          resposta.data.turnos.filter(turno =>
+            naoVistos.value.includes(turno.aviso_id)
+          )
+        );
+        return null;
+      }
+      return messages.length === mensagens ? { outra: resposta } : null;
     } catch {
       // o número continua na entrada do Guia
+      return null;
     }
-    return novosNaConversa.value.length > 0;
   };
 
   const trazerAviso = async () => {
-    const lendo = store.conversaAtual();
-    const mensagens = messages.length;
-    if (mensagens && (await juntarNaConversaAberta())) {
-      mostrarPrimeiroAviso();
-      return;
+    if (ocupada()) return;
+    let buscar = conversaDoAviso;
+    if (messages.length) {
+      const veio = await juntarNaConversaAberta(conversaDoAviso);
+      if (!veio) {
+        mostrarPrimeiroAviso();
+        return;
+      }
+      buscar = async () => veio.outra;
     }
-    // Durante a espera a pessoa abriu outra conversa ou escreveu: fica onde está.
-    const mudou =
-      store.conversaAtual() !== lendo || messages.length !== mensagens;
-    if (ocupada() || mudou) return;
-    await abrirConversa(conversaDoAviso, () => {
+    await abrirConversa(buscar, () => {
       falhouAoAbrir.value = true;
     });
     mostrarPrimeiroAviso();
@@ -155,15 +164,20 @@ export function useAvisosNaConversa({
     if (embutido || !showPanel.value || novos.length <= antes.length) return;
     if (novosNaConversa.value.length === novos.length) return;
     // Com a pessoa lendo outra conversa nada muda, e o número segue no Guia.
-    if (messages.length) juntarNaConversaAberta();
+    if (messages.length)
+      juntarNaConversaAberta(() => AutonomiaGuideAPI.conversaAtual());
     else trazerAviso();
   });
 
-  watch(pedidos, async () => {
+  // Tocou no aviso com o Guia aberto. No meio de uma resposta, espera ela chegar.
+  watch(pedidos, async pedido => {
     if (embutido || !showPanel.value) return;
+    const conta = accountId.value;
     voltarParaAConversa();
-    await until(abrindoConversa).toBe(false);
-    trazerAviso();
+    await until(ocupada).toBe(false);
+    const aindaQuer =
+      showPanel.value && pedidos.value === pedido && accountId.value === conta;
+    if (aindaQuer) trazerAviso();
   });
 
   // #944 — o link do push e do e-mail do aviso urgente (`?guia=aviso`) abre o
