@@ -164,7 +164,12 @@ watch(
           />
         </template>
       </Button>
-      <GuideDot v-if="avisosNovos > 0 || mostrarPonto" :numero="avisosNovos" />
+      <!-- Recolhido no menu novo, o botão vai quase até a borda: a bolinha entra um pouco para não sair da barra. -->
+      <GuideDot
+        v-if="avisosNovos > 0 || mostrarPonto"
+        :numero="avisosNovos"
+        :class="{ 'ltr:!-right-0.5 rtl:!-left-0.5': menuNovo && isCollapsed }"
+      />
     </div>
     <TeleportWithDirection>
       <div
