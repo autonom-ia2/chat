@@ -152,11 +152,10 @@ RSpec.describe Autonomia::Agents::Tools::Native::SegurosDoCliente, :aggregate_fa
       expect { expect(consultar(cobertura: true)['situacao']).to eq('lendo') }
         .to have_enqueued_job(volta).with(conversa.id, include('agente' => agent.id, 'apolice' => apolice.id, 'pedida_em' => kind_of(Integer)))
 
-      da_equipe = create(:message, account: account, inbox: canal.inbox, conversation: conversa, message_type: :outgoing,
-                                   sender: create(:user, account: account), content: 'Vou te passar para quem vê isso')
       passagem = Autonomia::Agents::Tools::Delivery.new(conversation: conversa, agent_inbox: nil, passagem: 7)
+      passagem.janela = [41, 42]
       expect { described_class.new(agent: agent, params: { cobertura: true }, delivery: passagem).call }
-        .to have_enqueued_job(volta).with(conversa.id, include('mensagem' => da_equipe.id))
+        .to have_enqueued_job(volta).with(conversa.id, include('mensagem' => 42))
 
       entrega = Autonomia::Agents::Tools::Delivery.new(conversation: conversa, agent_inbox: nil, evento: 'cobertura_lida', marca_do_evento: 'x')
       expect { described_class.new(agent: agent, params: { cobertura: true }, delivery: entrega).call }.not_to have_enqueued_job(volta)
