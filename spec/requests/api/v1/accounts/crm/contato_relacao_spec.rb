@@ -269,7 +269,7 @@ RSpec.describe 'CRM contato relação API', type: :request do
     end
 
     it 'marca vista que não é número inteiro nem nula é recusada, e nada é gravado', :aggregate_failures do
-      [true, false, '', 'ontem', 5.9, ['5'], { a: 1 }].each do |valor|
+      [true, false, '', 'ontem', '5', '0x10', 5.9, ['5'], { a: 1 }].each do |valor|
         put url, params: { relacao: 'proxima', marca_vista: valor }, headers: auth_headers(admin), as: :json
         expect(response).to have_http_status(:unprocessable_entity)
       end
