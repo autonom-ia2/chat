@@ -2546,6 +2546,35 @@ describe('AutonomiaGuideContainer — nunca no escuro', () => {
       ]);
     });
 
+    it('a mesma conversa abria com o histórico de antes: a resposta aparece', async () => {
+      let abrir;
+      AutonomiaGuideAPI.conversa.mockReturnValueOnce(
+        new Promise(resolve => {
+          abrir = resolve;
+        })
+      );
+      AutonomiaGuideAPI.resposta.mockResolvedValue({
+        data: { status: 'done', available: true, text: 'Criei a quarta.' },
+      });
+      await abrirGuardada(1);
+      voltar({ id: 'pedido-2', status: 'pending' });
+      await flushPromises();
+      abrir(
+        guardada(1, [
+          turno('pedido-1', 'cria três etiquetas', 'Criei as três.'),
+        ])
+      );
+      await flushPromises();
+      await esperarUmaBusca();
+      await flushPromises();
+
+      expect(conteudos()).toEqual([
+        ['user', 'cria três etiquetas'],
+        ['assistant', 'Criei as três.'],
+        ['assistant', 'Criei a quarta.'],
+      ]);
+    });
+
     // O servidor ainda não tinha a mensagem quando a conversa reabriu.
     describe('a pessoa reabriu a mesma conversa', () => {
       const criadas = turno(

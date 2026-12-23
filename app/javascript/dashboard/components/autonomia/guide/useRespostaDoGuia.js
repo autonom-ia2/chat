@@ -456,10 +456,17 @@ export function useRespostaDoGuia({
       // Nenhuma conversa guardada: fica a tela de começo, com o que já estiver
       // no campo de digitar.
       if (!data?.id) return;
-      // As perguntas na fila eram da conversa que sai.
-      esquecerFila();
+      // As perguntas na fila eram da conversa que sai. Se é a mesma reaberta,
+      // fica a que o servidor aceitou depois de ler a conversa.
+      const ausentes = filaDepois.filter(
+        ({ id }) =>
+          data.id === store.conversaAtual() &&
+          !data.turnos?.some(turno => turno.pedido_id === id)
+      );
+      filaDepois.splice(0, filaDepois.length, ...ausentes);
       const pendente = store.hidratar(data, avisosDoTurno());
       if (pendente) retomarPendente(pendente, conta);
+      else seguirFila(conta);
     } catch {
       if (!aindaInteressa(conta, vez)) return;
       aoFalhar();
