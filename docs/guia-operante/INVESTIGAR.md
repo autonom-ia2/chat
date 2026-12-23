@@ -11,6 +11,9 @@ O tempo fica em `diagnostico['tempos']` (fila, preparo, cada ida ao modelo e fer
 explicados em `app/services/autonomia/guide/tempos.rb`). Cada item de `chamadas` diz em `ida` qual ida ao
 modelo pediu aquela ferramenta.
 
+`diagnostico['contexto']` traz quantos caracteres cada camada do pedido levou (catálogo, memória, tela,
+diagnóstico, fala) e, em `cortes`, o que não coube inteiro. A memória nunca aparece ali.
+
 O diagnóstico **não** guarda instrução, catálogo, trecho da base, o conteúdo do que foi lido nem o
 valor que a pessoa mandou gravar. Dos argumentos de cada ferramenta só ficam os que ela declara
 seguros (`args_registraveis` em `app/services/autonomia/agents/tools/native/guia_*.rb`); dos outros
