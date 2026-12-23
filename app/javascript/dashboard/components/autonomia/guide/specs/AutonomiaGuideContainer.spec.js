@@ -2588,6 +2588,48 @@ describe('AutonomiaGuideContainer — nunca no escuro', () => {
         ]);
       });
 
+      it('há outra pergunta em curso: ela não é interrompida, e as duas são respondidas', async () => {
+        AutonomiaGuideAPI.chat.mockResolvedValueOnce({
+          data: { id: 'pedido-3', status: 'pending', conversa_id: 1 },
+        });
+        await perguntar(wrapper, 'quantas tenho?');
+        AutonomiaGuideAPI.resposta.mockImplementation(id =>
+          Promise.resolve({
+            data: {
+              status: 'done',
+              available: true,
+              text: id === 'pedido-3' ? 'Tem 3.' : 'Criei a quarta.',
+            },
+          })
+        );
+        voltar({ id: 'pedido-2', status: 'pending' });
+        await flushPromises();
+        await esperarUmaBusca();
+        await flushPromises();
+        await esperarUmaBusca();
+        await flushPromises();
+
+        expect(AutonomiaGuideAPI.conversa).toHaveBeenCalledTimes(1);
+        expect(conteudos().slice(2)).toEqual([
+          ['user', 'quantas tenho?'],
+          ['assistant', 'Tem 3.'],
+          ['assistant', 'Criei a quarta.'],
+        ]);
+      });
+
+      it('não deu para reler a conversa: a resposta aparece do mesmo jeito', async () => {
+        AutonomiaGuideAPI.conversa.mockRejectedValueOnce(new Error('sem rede'));
+        AutonomiaGuideAPI.resposta.mockResolvedValue({
+          data: { status: 'done', available: true, text: 'Criei a quarta.' },
+        });
+        voltar({ id: 'pedido-2', status: 'pending' });
+        await flushPromises();
+        await esperarUmaBusca();
+        await flushPromises();
+
+        expect(conteudos().at(-1)).toEqual(['assistant', 'Criei a quarta.']);
+      });
+
       it('a mensagem não chegou: dá para tentar de novo', async () => {
         falhar({ response: { status: 503 } });
         await flushPromises();
