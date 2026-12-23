@@ -98,15 +98,18 @@ export function useDropdownPosition(
 
     const needed = dh + margin + (unref(fullHeight) ? GAP : 0);
     const mostSpace = Math.max(spaceBelow, spaceAbove);
+    const triggerOutOfSight =
+      trigger.top.value > bottomEdge || trigger.bottom.value < topEdge;
     const tooTight =
       mostSpace < needed && mostSpace - GAP - margin < unref(minHeight);
+    const coverTrigger = unref(fullHeight) && (triggerOutOfSight || tooTight);
 
     // Vertical: prefer below, flip above only if it fits, else pick the larger side
     const placeAbove =
       spaceBelow < needed && (spaceAbove >= needed || spaceAbove > spaceBelow);
 
-    if (tooTight) {
-      // Neither side shows enough: cover the trigger and use the whole height.
+    if (coverTrigger) {
+      // The trigger is gone or neither side shows enough: use the whole height.
       const top = Math.max(topEdge + margin, bottomEdge - margin - dh);
       style.top = `${top}px`;
       style.maxHeight = `${bottomEdge - margin - top}px`;
