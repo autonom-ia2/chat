@@ -88,7 +88,7 @@ RSpec.describe Carteira::Trazer::Pdfs::Conferir do
       trazer!
 
       marcados = %w[EX-000777 EX-000778].map do |numero|
-        Carteira::SoPeloEmail.algum?(Carteira::Apolice.where(account_id: account.id, contact: pessoa, numero: numero))
+        Carteira::SoPeloEmail.dos(Carteira::Apolice.where(account_id: account.id, contact: pessoa, numero: numero)).exists?
       end
       expect(marcados).to eq([true, false])
     end

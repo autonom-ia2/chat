@@ -29,16 +29,17 @@ class Carteira::Trazer::Pdfs::PessoaDoItem
     donos(lido).find { |dono| !dono.is_a?(Contact) }
   end
 
-  # Sem documento lido, a pessoa foi achada pelo e-mail, e o telefone dela não é o do PDF (Carteira::SoPeloEmail).
-  def so_pelo_email?(lido, pessoa)
-    lido.certo('segurado_documento').nil? && Carteira::SoPeloEmail.outro_telefone?(pessoa, telefone(lido))
-  end
-
   def criar!(lido)
     pessoa = @account.contacts.create!(name: lido.certo('segurado_nome'), phone_number: telefone_livre(lido), email: email_livre(lido),
                                        contact_type: :customer)
     guardar_documento(pessoa, lido)
     pessoa
+  end
+
+  # O telefone confirmado, no formato da ficha (E.164), ou nil.
+  def telefone(lido)
+    numero = lido.certo('segurado_telefone')
+    Crm::BookingV2::PhoneLookup.normalize(numero) if numero
   end
 
   private
@@ -55,12 +56,6 @@ class Carteira::Trazer::Pdfs::PessoaDoItem
 
   def por_email(email)
     @account.contacts.where('LOWER(contacts.email) = ?', email.downcase).order(:id).first if email.present?
-  end
-
-  # O telefone confirmado, no formato da ficha (E.164), ou nil.
-  def telefone(lido)
-    numero = lido.certo('segurado_telefone')
-    Crm::BookingV2::PhoneLookup.normalize(numero) if numero
   end
 
   # O telefone e o e-mail que já são de outra pessoa da conta não vão para a que nasce (a ficha não tira o contato de ninguém,

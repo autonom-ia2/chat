@@ -171,7 +171,7 @@ class Autonomia::Agents::Tools::Native::SegurosDoCliente < Autonomia::Agents::To
 
   def seguros_do(cliente)
     apolices = cliente.seguros
-    return sem_os_seguros(cliente.bloqueado? ? :muitas_tentativas : :precisa_confirmar) if apolices.nil?
+    return sem_os_seguros(por_que_nao(cliente)) if apolices.nil?
 
     seguros = para_o_agente(apolices)
     dele = seguros.call
@@ -180,6 +180,12 @@ class Autonomia::Agents::Tools::Native::SegurosDoCliente < Autonomia::Agents::To
     volta_da_cobertura(seguros)
     @reconhecido = cliente.documento ? :cpf : :ficha
     resposta(seguros.lendo ? :lendo : :seguros, hoje: ::Carteira::Selo.hoje(conversa.account).iso8601, **dele, **assistencia)
+  end
+
+  def por_que_nao(cliente)
+    return :muitas_tentativas if cliente.bloqueado?
+
+    cliente.so_com_a_equipe? ? :sem_seguro : :precisa_confirmar
   end
 
   # No turno da volta não se promete outra.

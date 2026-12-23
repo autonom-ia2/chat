@@ -48,8 +48,7 @@ RSpec.describe 'Trazer minha lista: desfazer a lista que trouxe seguros (Relacio
       create(:contact, account: account, phone_number: '+5511987650099', email: 'ana.albuquerino@exemplo.com.br')
       importacao = trazer_tudo(planilha_de(seguros_bons))
 
-      marcados = apolices.select { |uma| Carteira::SoPeloEmail.algum?(apolices.where(id: uma.id)) }
-      expect(marcados.map(&:numero)).to contain_exactly('EX-001234', 'EX-005678', 'VD-000042')
+      expect(Carteira::SoPeloEmail.dos(apolices).pluck(:numero)).to contain_exactly('EX-001234', 'EX-005678', 'VD-000042')
       desfazer(importacao)
       expect(apolices.count).to eq(0)
     end

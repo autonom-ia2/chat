@@ -435,7 +435,10 @@ RSpec.describe Carteira::Coberturas, :aggregate_failures do
       expect { ler }.to raise_error(Carteira::Leitor::Campos::Falhou, 'diferenca')
       expect(apolice.reload).to have_attributes(coberturas: nil, coberturas_falhas: 0)
 
-      # Com as datas certas e outro número, a pergunta das coberturas foi paga antes.
+      # Com as datas e o documento dele no PDF e outro número, a pergunta das coberturas foi paga antes.
+      allow(Carteira::Leitor::Ancora).to receive(:new).and_wrap_original do |original, *args|
+        original.call(*args).tap { |ancora| allow(ancora).to receive(:documento).and_return('12345678909') }
+      end
       apolice.update!(numero: 'EX-9', numero_chave: 'EX9', inicio_vigencia: '2026-11-12', fim_vigencia: '2027-11-12')
       described_class.pedir(apolice)
       responde({ 'nome' => 'Danos materiais a terceiros' })

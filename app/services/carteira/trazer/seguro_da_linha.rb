@@ -41,16 +41,16 @@ class Carteira::Trazer::SeguroDaLinha
   end
 
   # valores: as outras colunas da linha (extra_values); empresa: o que o vinculador de empresas respondeu, ou nil;
-  # so_pelo_email: a pessoa foi achada só pelo e-mail (Carteira::SoPeloEmail).
+  # telefone: o que a linha traz, ou nil (Carteira::SoPeloEmail).
   # Devolve a apólice da linha (a nova ou a que já existia), ou nil quando a linha não tem um seguro inteiro ou a
   # apólice dela está cancelada na carteira.
-  def gravar(contato, valores, empresa: nil, so_pelo_email: false)
+  def gravar(contato, valores, empresa: nil, telefone: nil)
     lido = Carteira::Trazer::SeguroLido.call(@colunas.valores(valores))
     return unless lido.completo?
 
     dados = lido.atributos.merge(tipo: @tipos.de(lido.ramo), ramo_original: lido.ramo)
     guardado = @gravador.call(dados, contato: contato, empresa: segurada(dados[:tipo], empresa))
-    Carteira::SoPeloEmail.marcar(guardado) if so_pelo_email
+    Carteira::SoPeloEmail.conferir(guardado, telefone: telefone)
     guardado.apolice unless guardado.situacao == Carteira::Guardar::CANCELADA
   end
 

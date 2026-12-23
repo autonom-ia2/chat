@@ -1,26 +1,54 @@
-# O seguro que chegou a uma ficha só porque o e-mail era o mesmo (#4066): a planilha ou o PDF não traziam o telefone dela, nem um
-# CPF que a achasse. A ficha continua sendo da pessoa para a corretora. Para o agente, o número dessa ficha não basta para dizer
-# de quem é o seguro, e ele pede o CPF uma vez (Carteira::ClienteDoNumero). Fica no primeiro passo da história do seguro.
+# O seguro que chegou a uma ficha só porque o e-mail era o mesmo (#4066), sem CPF na planilha ou no PDF: não dá para saber se é da
+# pessoa que tem o telefone dessa ficha. Fica marcado no primeiro passo da história dele, e o agente não o mostra só pelo número
+# (Carteira::ClienteDoNumero). Os outros seguros da ficha seguem como estavam, e para a corretora nada muda.
+#
+# - Com outro telefone na fonte: marca.
+# - Sem telefone na fonte: marca só na ficha que ainda não tem outro seguro. Na que tem, o número já é de um cliente.
+# - Trazido de novo com o telefone da ficha ou com o CPF: a marca sai.
 module Carteira::SoPeloEmail
   CHAVE = 'so_pelo_email'.freeze
 
   module_function
 
-  # A ficha achada pelo e-mail já tinha telefone, e não é o que a fonte traz (`telefone`: E.164, ou nil)?
-  def outro_telefone?(pessoa, telefone)
-    pessoa.phone_number.present? && Crm::BookingV2::PhoneLookup.candidates(telefone).exclude?(pessoa.phone_number)
+  # Depois de gravar. resultado: o de Carteira::Guardar. telefone (E.164) e documento: os que a fonte traz, ou nil.
+  def conferir(resultado, telefone:, documento: nil)
+    apolice = resultado.apolice
+    return marcar(apolice, false) if documento.present? || o_da_ficha?(apolice, telefone)
+
+    marcar(apolice, true) if resultado.situacao == Carteira::Guardar::NOVA && duvida?(apolice, telefone)
   end
 
-  # Só no seguro que nasceu agora: o que já estava na ficha foi posto nela de outro jeito.
-  def marcar(resultado)
-    return unless resultado.situacao == Carteira::Guardar::NOVA
+  # Dos seguros (relation), os marcados.
+  def dos(apolices) = apolices.where(id: marcados(apolices))
 
-    passo = resultado.apolice.eventos.order(:id).first
-    passo.update!(valores: passo.valores.to_h.merge(CHAVE => true))
-  end
+  # E os que não estão.
+  def fora_dos(apolices) = apolices.where.not(id: marcados(apolices))
 
-  # Algum destes seguros (relation) chegou assim?
-  def algum?(apolices)
-    Carteira::ApoliceEvento.where(apolice_id: apolices.select(:id)).exists?(['carteira_apolice_eventos.valores ->> ? = ?', CHAVE, 'true'])
+  def marcados(apolices)
+    Carteira::ApoliceEvento.where(apolice_id: apolices.select(:id))
+                           .where('carteira_apolice_eventos.valores ->> ? = ?', CHAVE, 'true').select(:apolice_id)
   end
+  private_class_method :marcados
+
+  def marcar(apolice, com_duvida)
+    passo = apolice.eventos.order(:id).first
+    valores = passo&.valores.to_h
+    return if passo.nil? || valores.key?(CHAVE) == com_duvida
+
+    passo.update!(valores: com_duvida ? valores.merge(CHAVE => true) : valores.except(CHAVE))
+  end
+  private_class_method :marcar
+
+  def o_da_ficha?(apolice, telefone)
+    telefone.present? && Crm::BookingV2::PhoneLookup.candidates(telefone).include?(apolice.contact.phone_number)
+  end
+  private_class_method :o_da_ficha?
+
+  def duvida?(apolice, telefone)
+    return false if apolice.contact.phone_number.blank?
+
+    outros = Carteira::Apolice.where(account_id: apolice.account_id, contact_id: apolice.contact_id).where.not(id: apolice.id)
+    telefone.present? || fora_dos(outros).none?
+  end
+  private_class_method :duvida?
 end

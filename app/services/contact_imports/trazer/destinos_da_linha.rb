@@ -63,19 +63,19 @@ class ContactImports::Trazer::DestinosDaLinha
   # A gravação de uma linha, dentro da transação dela. linha: a linha da importação. gravada: o que o importador
   # escreveu (CampaignImports::ContactRow::Result). informacoes: o que ContactImports::CustomAttributes#merge! acrescentou.
   def gravar(linha, gravada, informacoes)
-    postos = aplicar(gravada.contact, linha.extra_values, empresa: gravada.company, so_pelo_email: gravada.other_phone)
+    postos = aplicar(gravada.contact, linha.extra_values, empresa: gravada.company, telefone: gravada.phone_number)
     @preenchidos.registrar(linha, gravada, informacoes, postos)
   end
 
   # empresa: o que o vinculador de empresas respondeu para esta linha (CampaignImports::CompanyLinker::Result) ou nil.
-  # so_pelo_email: a pessoa foi achada só pelo e-mail (Carteira::SoPeloEmail).
-  def aplicar(contato, valores, empresa: nil, so_pelo_email: false)
+  # telefone: o que a linha traz, ou nil.
+  def aplicar(contato, valores, empresa: nil, telefone: nil)
     valores = valores.to_h
     cidade = preencher_cidade(contato, primeiro(valores, 'cidade'))
-    telefone = preencher_telefone_da_empresa(empresa, primeiro(valores, 'telefone_da_empresa'))
-    apolice = @seguro&.gravar(contato, valores, empresa: empresa, so_pelo_email: so_pelo_email)
+    da_empresa = preencher_telefone_da_empresa(empresa, primeiro(valores, 'telefone_da_empresa'))
+    apolice = @seguro&.gravar(contato, valores, empresa: empresa, telefone: telefone)
     cliente = virar_cliente(contato, desde: apolice&.inicio_vigencia) if apolice || cliente?(valores)
-    Postos.new(cidade: cidade, telefone_da_empresa: telefone, cliente: (cliente if cliente.is_a?(Promocao)),
+    Postos.new(cidade: cidade, telefone_da_empresa: da_empresa, cliente: (cliente if cliente.is_a?(Promocao)),
                adiantou: (cliente unless cliente.is_a?(Promocao)))
   end
 

@@ -235,6 +235,15 @@ RSpec.describe Autonomia::Agents::Tools::Native::SegurosDoCliente, :aggregate_fa
       expect(consultar['situacao']).to eq('sem_seguro')
     end
 
+    # #4066
+    it 'a ficha que só tem um seguro que chegou pelo e-mail vai para a equipe, sem pedir um CPF que não resolve' do
+      conversa.contact.update!(phone_number: '+5511900000031')
+      apolice = create(:carteira_apolice, account: account, contact: conversa.contact, dono_documento: nil)
+      apolice.eventos.create!(tipo: 'chegou_planilha', quando: Time.current, valores: { Carteira::SoPeloEmail::CHAVE => true })
+
+      expect(consultar['situacao']).to eq('sem_seguro')
+    end
+
     it 'toda orientação em que o cliente fica sem os seguros começa pela emergência' do
       expect(described_class::ORIENTACOES.except(:teste, :outro_canal, :lendo, :seguros).values).to all(start_with(described_class::EMERGENCIA))
     end

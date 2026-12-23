@@ -14,7 +14,7 @@
 #   before touching anything.
 class CampaignImports::ContactRow
   NotAllowed = Class.new(StandardError)
-  Result = Struct.new(:contact, :existing, :company, :filled, :other_phone, keyword_init: true)
+  Result = Struct.new(:contact, :existing, :company, :filled, :phone_number, keyword_init: true)
   # Públicos and the campaign base flow are not a contact import: their controller asks
   # CampaignImportPolicy, and the Importer passes this instead of an actor.
   UNCHECKED = :unchecked
@@ -40,8 +40,7 @@ class CampaignImports::ContactRow
   end
 
   # Result: the contact, whether it already existed, the CompanyLinker::Result (nil without a
-  # linker), the fields the row filled in it (ContactBlankFields#fill!) and whether it was found only by the
-  # e-mail, with a phone that is not the row's (#4066).
+  # linker), the fields the row filled in it (ContactBlankFields#fill!) and the row's own phone (#4066).
   # row: { name:, phone_number: (normalized, with +), email:, company_name: }.
   def write(row)
     raise NotAllowed unless allowed?
@@ -49,9 +48,9 @@ class CampaignImports::ContactRow
     contact = find(row)
     existing = contact.present?
     contact ||= @account.contacts.create!(name: row[:name], phone_number: row[:phone_number], email: row[:email])
-    other_phone = existing && Carteira::SoPeloEmail.outro_telefone?(contact, row[:phone_number])
     filled = blank_fields.fill!(contact, row)
-    Result.new(contact: contact, existing: existing, company: link_company(contact, row), filled: filled, other_phone: other_phone)
+    Result.new(contact: contact, existing: existing, company: link_company(contact, row), filled: filled,
+               phone_number: row[:phone_number])
   end
 
   private
