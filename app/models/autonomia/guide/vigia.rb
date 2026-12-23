@@ -23,9 +23,11 @@ class Autonomia::Guide::Vigia < ApplicationRecord
   AMOSTRAS_NA_MEDIA = 7 * 24 * 4
   JANELA_PADRAO_HORAS = 24
 
-  # Quanto a vigia sem dono espera uma leitura que falha, antes de ser desligada (#4081).
+  # Quanto a vigia sem dono espera uma leitura que falha, antes de ser desligada (#4081). Conta só o tempo tentando: depois
+  # de um intervalo sem tentativa (silenciada, conta parada), começa de novo.
   ESPERA_POR_DONO = 1.day
-  SEM_DONO_DESDE = 'sem_dono_desde'.freeze
+  INTERVALO_SEM_TENTAR = 6.hours
+  SEM_DONO = 'sem_dono'.freeze
 
   SEM_NUMERO = 'não traz o número pedido; confira a rota, os parâmetros e o campo'.freeze
 
@@ -136,8 +138,15 @@ class Autonomia::Guide::Vigia < ApplicationRecord
   end
 
   def esperou_demais_por_dono?(agora = Time.current)
-    desde = linha_de_base[SEM_DONO_DESDE]
-    desde.present? && Time.zone.parse(desde) <= agora - ESPERA_POR_DONO
+    falhando_desde(agora) <= agora - ESPERA_POR_DONO
+  end
+
+  # Os ids de quem recebe o aviso. Quando ninguém da `para_quem` é mais administrador, recebe o dono: sem isso, a vigia
+  # mediria sem avisar ninguém.
+  def quem_recebe(administradores)
+    return administradores if para_quem.empty?
+
+    (para_quem & administradores).presence || [criado_por_id]
   end
 
   def media = linha_de_base['media']&.to_f
@@ -177,22 +186,18 @@ class Autonomia::Guide::Vigia < ApplicationRecord
     update_columns(ultima_janela: janela(agora))
   end
 
-  # O novo dono. Quando nenhum dos que recebiam o aviso ainda é administrador, ele passa a receber: sem isso, a vigia
-  # mediria sem avisar ninguém. `para_quem` vazio já é todo mundo.
-  def passar_para!(user_id, administradores, agora = Time.current)
-    recebem = para_quem.empty? || para_quem.intersect?(administradores) ? para_quem : [user_id]
-    update_columns(criado_por_id: user_id, para_quem: recebem, linha_de_base: linha_de_base.except(SEM_DONO_DESDE), updated_at: agora)
+  def passar_para!(user_id, agora = Time.current)
+    update_columns(criado_por_id: user_id, linha_de_base: linha_de_base.except(SEM_DONO), updated_at: agora)
   end
 
   def desligar!(agora = Time.current)
-    update_columns(ativa: false, linha_de_base: linha_de_base.except(SEM_DONO_DESDE), updated_at: agora)
+    update_columns(ativa: false, linha_de_base: linha_de_base.except(SEM_DONO), updated_at: agora)
   end
 
-  # A leitura falhou na hora da troca: fica para o próximo pulso, contando desde a primeira falha.
+  # A leitura falhou na hora da troca: fica para o próximo pulso.
   def esperar_dono!(agora = Time.current)
-    return if linha_de_base.key?(SEM_DONO_DESDE)
-
-    update_columns(linha_de_base: linha_de_base.merge(SEM_DONO_DESDE => agora.iso8601))
+    falhas = { 'desde' => falhando_desde(agora).iso8601, 'ultima' => agora.iso8601 }
+    update_columns(linha_de_base: linha_de_base.merge(SEM_DONO => falhas))
   end
   # rubocop:enable Rails/SkipsModelValidations
 
@@ -205,6 +210,11 @@ class Autonomia::Guide::Vigia < ApplicationRecord
   private
 
   def de_um_item? = leitura['rota'].include?(':')
+
+  def falhando_desde(agora)
+    desde, ultima = linha_de_base.fetch(SEM_DONO, {}).values_at('desde', 'ultima').compact.map { |hora| Time.zone.parse(hora) }
+    ultima && ultima >= agora - INTERVALO_SEM_TENTAR ? desde : agora
+  end
 
   def ler_agora(user = criado_por)
     resposta = ::Autonomia::Guide::Consulta.new(account: account, user: user).ler_cru(leitura['rota'], leitura['parametros'] || {})

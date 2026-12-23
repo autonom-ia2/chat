@@ -1,6 +1,6 @@
 # Leva o aviso do Guia a quem deve recebê-lo (#935).
 #
-# - Só administradores (ou os da `para_quem` da vigia que forem administradores). Agente comum: nada.
+# - Só administradores (ou os da `para_quem` da vigia que forem administradores; se nenhum for, o dono). Agente comum: nada.
 # - Um aviso por pessoa por pulso, juntando tudo o que cruzou: dez vigias juntas são um aviso só.
 # - A `chave` é única: o mesmo aviso nunca nasce duas vezes.
 # - Orçamento: 3 avisos por pessoa por dia. O excedente fica `adiado` e sai num resumo no dia seguinte.
@@ -145,8 +145,8 @@ class Autonomia::Guide::Entrega
   def por_pessoa(sinais)
     admins = administradores.to_a
     sinais.each_with_object(Hash.new { |hash, chave| hash[chave] = [] }) do |sinal, grupos|
-      para_quem = Array(sinal[:vigia].para_quem)
-      admins.each { |user| grupos[user] << sinal if para_quem.empty? || para_quem.include?(user.id) }
+      recebem = sinal[:vigia].quem_recebe(admins.map(&:id))
+      admins.each { |user| grupos[user] << sinal if recebem.include?(user.id) }
     end
   end
 

@@ -104,7 +104,7 @@ class Autonomia::Guide::Pulso
 
     entrega.passou!(user, ficam, saem)
     VIGIA.transaction do
-      ficam.each { |vigia| vigia.passar_para!(user.id, administradores, @agora) }
+      ficam.each { |vigia| vigia.passar_para!(user.id, @agora) }
       saem.each { |vigia| vigia.desligar!(@agora) }
     end
   end

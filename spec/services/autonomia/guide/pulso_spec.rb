@@ -284,12 +284,24 @@ RSpec.describe 'Guia: pulso, vigias e avisos', type: :request do
 
       2.times { pulso! }
 
-      expect(vigias.map { |vigia| vigia.reload.attributes.slice('ativa', 'criado_por_id', 'para_quem') })
-        .to eq([{ 'ativa' => true, 'criado_por_id' => admin.id, 'para_quem' => [] },
-                { 'ativa' => true, 'criado_por_id' => admin.id, 'para_quem' => [admin.id] }])
+      expect(vigias.map { |vigia| vigia.reload.attributes.slice('ativa', 'criado_por_id') })
+        .to all(eq('ativa' => true, 'criado_por_id' => admin.id))
       expect(vigias.first.linha_de_base['amostras']).to eq(2)
       expect(avisos.sole).to have_attributes(user_id: admin.id, texto: a_string_including('"Conexão caída", "Outra conexão" agora são suas'))
       expect(a_request(:post, jev_url)).not_to have_been_made
+    end
+
+    # O único que recebia saiu: trocada de dono pelo pulso ou por uma edição, a vigia mediria sem avisar ninguém.
+    it 'quando ninguém da para_quem é mais administrador, o aviso vai ao dono', :aggregate_failures do
+      jev!
+      instagram_caido!
+      create(:user, account: conta, role: :administrator)
+      saiu = create(:user, account: conta, role: :agent)
+      vigia!(para_quem: [saiu.id])
+
+      pulso!
+
+      expect(avisos.pluck(:user_id)).to eq([admin.id])
     end
 
     it 'a vigia sem dono vai para quem já recebia os avisos; senão, para quem usou o painel por último', :aggregate_failures do
@@ -353,14 +365,13 @@ RSpec.describe 'Guia: pulso, vigias e avisos', type: :request do
         pulso!(agora: 15.minutes.from_now)
 
         expect(vigia.reload).to have_attributes(ativa: true, criado_por_id: admin.id, linha_de_base: include('amostras' => 1))
-        expect(vigia.linha_de_base).not_to include('sem_dono_desde')
+        expect(vigia.linha_de_base).not_to include('sem_dono')
         expect(avisos.sole.texto).to include('is now yours')
       end
 
       it 'depois de um dia falhando, ela é desligada, e o novo dono fica sabendo', :aggregate_failures do
         comeco = Time.current
-        pulso!(agora: comeco)
-        pulso!(agora: comeco + 23.hours)
+        [0, 5, 10, 15, 20].each { |horas| pulso!(agora: comeco + horas.hours) }
         expect(vigia.reload.ativa).to be(true)
         expect(avisos).to be_empty
 
@@ -368,6 +379,13 @@ RSpec.describe 'Guia: pulso, vigias e avisos', type: :request do
 
         expect(vigia.reload.ativa).to be(false)
         expect(avisos.sole).to have_attributes(user_id: admin.id, texto: a_string_including('I turned off', 'Minha etiqueta'))
+      end
+
+      it 'duas falhas com dias sem tentar no meio não são um dia falhando', :aggregate_failures do
+        [0, 3].each { |dias| pulso!(agora: dias.days.from_now) }
+
+        expect(vigia.reload.ativa).to be(true)
+        expect(avisos).to be_empty
       end
     end
 
