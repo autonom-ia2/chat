@@ -99,6 +99,29 @@ RSpec.describe Carteira::Coberturas, :aggregate_failures do
       expect { described_class.pedir(apolice, agora: true) }.to have_enqueued_job(Carteira::LerCoberturasJob).once
     end
 
+    it 'a que falhou tenta de novo em segundos com o cliente esperando, e em minutos na rotina' do
+      described_class.pedir(apolice)
+      allow(described_class::Ler).to receive(:new).and_raise(Carteira::Leitor::Campos::Falhou, 'fora do ar')
+      { AgentToolsQueue::LEITURAS_AGORA => 30.seconds, AgentToolsQueue::LEITURAS => 5.minutes }.each do |fila, espera|
+        job = Carteira::LerCoberturasJob.new(apolice.id, apolice.coberturas_do_pdf).tap { |novo| novo.queue_name = fila }
+        na_hora = a_value_within(1.minute).of(espera.from_now)
+        expect { job.perform_now }.to have_enqueued_job(Carteira::LerCoberturasJob).on_queue(fila).at(na_hora)
+      end
+    end
+
+    it 'a que desistiu não é prometida ao cliente, e a pergunta dele pede outra na hora' do
+      described_class.pedir(apolice, agora: true)
+      allow(described_class::Ler).to receive(:new).and_raise(Carteira::Leitor::Campos::Falhou, 'fora do ar')
+      job = Carteira::LerCoberturasJob.new(apolice.id, apolice.coberturas_do_pdf)
+      2.times { job.perform_now }
+
+      expect(described_class.lendo?(apolice)).to be(false)
+      travel(2.minutes)
+      expect(described_class.pedir(apolice)).to be(false)
+      expect { described_class.pedir(apolice, agora: true) }.to have_enqueued_job(Carteira::LerCoberturasJob).on_queue('leituras_agora').once
+      expect(described_class.lendo?(apolice)).to be(true)
+    end
+
     it 'duas leituras do mesmo PDF não acontecem ao mesmo tempo' do
       described_class.pedir(apolice)
       leituras = 0

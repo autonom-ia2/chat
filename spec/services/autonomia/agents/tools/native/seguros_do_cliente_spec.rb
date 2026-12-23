@@ -167,6 +167,12 @@ RSpec.describe Autonomia::Agents::Tools::Native::SegurosDoCliente, :aggregate_fa
       expect(evento.motivo_para_calar(conversa)).to be_nil
       fala.call
       expect(evento.motivo_para_calar(conversa)).to eq('ja_respondida')
+
+      { 'x' => false, evento.marca => true }.each do |marca, em_maos|
+        entrega = Autonomia::Agents::Tools::Delivery.new(conversation: conversa, agent_inbox: nil, evento: 'cobertura_lida', marca_do_evento: marca)
+        described_class.new(agent: agent, params: { cobertura: true }, delivery: entrega).call
+        expect(entrega.cobertura_em_maos?).to be(em_maos)
+      end
     end
 
     it 'deixa no log a conversa e o resultado, sem nada do cliente' do

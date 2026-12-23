@@ -9,9 +9,10 @@ class Autonomia::Agents::Operate::CoberturaLidaJob < ApplicationJob
   queue_as :medium
 
   Operate = ::Autonomia::Agents::Operate
-  # A leitura leva de segundos a três minutos (Carteira::Coberturas::Perguntar::TIMEOUT).
+  # 7 minutos: a leitura leva de segundos a três minutos (Carteira::Coberturas::Perguntar::TIMEOUT), e cabem as duas tentativas dela.
+  # Quando ela desiste antes, a espera acaba na hora.
   ESPERA = 15.seconds
-  PASSADAS = 20
+  PASSADAS = 28
   # Quem espera o turno do cliente espera além do prazo da leitura.
   PASSADAS_DO_TURNO = 40
   # 15 minutos: a ligação que dura mais que isso não segura a resposta para sempre.
@@ -44,7 +45,9 @@ class Autonomia::Agents::Operate::CoberturaLidaJob < ApplicationJob
 
   def lida? = @apolice.present? && Carteira::Coberturas.de(@apolice).to_h['linhas'].present?
 
-  def lendo? = @apolice.present? && @apolice.pdf.attached? && @apolice.coberturas.nil?
+  def lendo?
+    @apolice.present? && @apolice.pdf.attached? && @apolice.coberturas.nil? && !Carteira::Coberturas.desistiu?(@apolice)
+  end
 
   # -> o contador que anda, ou nil quando dá para falar.
   def o_que_esperar
@@ -60,7 +63,8 @@ class Autonomia::Agents::Operate::CoberturaLidaJob < ApplicationJob
 
   def falar
     vinculo = Operate.eligible_agent_inbox(@conversa.reload, iniciado_em: @evento.pedida_em)
-    return anotar('inelegivel') if vinculo.nil? || vinculo.autonomia_agent_id != @pedido['agente']
+    return anotar('inelegivel') if vinculo.nil?
+    return chamar_a_equipe(vinculo) unless consulta_os_seguros?(vinculo)
 
     resultado = Operate::ResponderAoEventoDaCobertura.new(conversation: @conversa, agent_inbox: vinculo, evento: @evento).perform
     return anotar('falou') if resultado.status == :replied
@@ -69,6 +73,12 @@ class Autonomia::Agents::Operate::CoberturaLidaJob < ApplicationJob
     return de_novo('tentativa') if @passo['tentativa'] + 1 < TENTATIVAS
 
     chamar_a_equipe(vinculo)
+  end
+
+  # A conversa pode ter passado para outro agente durante a leitura. Quem está com ela responde, se também consulta os seguros.
+  def consulta_os_seguros?(vinculo)
+    vinculo.autonomia_agent_id == @pedido['agente'] ||
+      vinculo.agent.ferramentas_nativas.include?(Autonomia::Agents::Tools::Native::SegurosDoCliente::SLUG)
   end
 
   def de_novo(contador)

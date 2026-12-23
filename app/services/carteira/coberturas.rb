@@ -59,8 +59,19 @@ module Carteira::Coberturas
   # Pedida há pouco e ainda sem resposta: dá para dizer ao cliente que ela já vem.
   def lendo?(apolice)
     liberada?(apolice.account) && apolice.pdf.attached? && apolice.coberturas.nil? &&
-      apolice.coberturas_do_pdf == apolice.pdf.blob_id && apolice.coberturas_pedidas_em&.after?(NA_HORA.ago) == true
+      apolice.coberturas_do_pdf == apolice.pdf.blob_id && apolice.coberturas_pedidas_em&.after?(NA_HORA.ago) == true && !desistiu?(apolice)
   end
+
+  # As tentativas deste pedido acabaram (Carteira::LerCoberturasJob): ninguém mais espera por ele, e o cliente que perguntar agora
+  # abre outro.
+  def desistiu!(apolice)
+    Redis::Alfred.set(chave_da_desistencia(apolice), 1, ex: PERDIDA.to_i)
+  end
+
+  def desistiu?(apolice) = Redis::Alfred.exists?(chave_da_desistencia(apolice))
+
+  def chave_da_desistencia(apolice) = "carteira:coberturas:desistiu:#{apolice.id}:#{apolice.coberturas_pedidas_em.to_i}"
+  private_class_method :chave_da_desistencia
 
   # O PDF saiu do seguro: o que foi lido dele sai junto.
   def esquecer(apolice)
@@ -83,8 +94,10 @@ module Carteira::Coberturas
   private_class_method :marcar
 
   def perdida?(apolice, prazo)
-    espera = apolice.coberturas_falhas.to_i >= INSISTE ? PERDIDA_DE_VEZ : prazo
-    apolice.coberturas.nil? && apolice.coberturas_pedidas_em < espera.ago
+    return false unless apolice.coberturas.nil?
+    return apolice.coberturas_pedidas_em < PERDIDA_DE_VEZ.ago if apolice.coberturas_falhas.to_i >= INSISTE
+
+    apolice.coberturas_pedidas_em < prazo.ago || (prazo == NA_HORA && desistiu?(apolice))
   end
   private_class_method :perdida?
 end

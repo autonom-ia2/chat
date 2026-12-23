@@ -8,7 +8,10 @@ class Carteira::LerCoberturasJob < ApplicationJob
   # dia seguinte (Carteira::Coberturas::PERDIDA).
   retry_on(Carteira::Leitor::Campos::Falhou, ActiveStorage::FileNotFoundError, wait: 5.minutes, attempts: 2) do |job, erro|
     Rails.logger.warn("[carteira][coberturas] apolice=#{job.arguments.first} desistiu #{erro.class}")
+    job.desistir
   end
+  # Com o cliente esperando, a nova tentativa vem logo (`retry_job`).
+  ESPERA_DO_CLIENTE = 30.seconds
 
   # A conta foi desligada, ou ficou sem a IA, entre o pedido e a leitura.
   discard_on Carteira::Leitor::Campos::Desligada, Carteira::Leitor::Campos::SemIa
@@ -28,5 +31,17 @@ class Carteira::LerCoberturasJob < ApplicationJob
       Carteira::Coberturas::Ler.new(apolice, arquivo_id).call
     end
     raise Ocupada unless leu
+  end
+
+  def retry_job(options = {})
+    logo = queue_name == AgentToolsQueue::LEITURAS_AGORA && !options[:error].is_a?(Ocupada)
+    super(logo ? options.merge(wait: ESPERA_DO_CLIENTE) : options)
+  end
+
+  # Público: o bloco do `retry_on` chama.
+  def desistir
+    apolice_id, arquivo_id = arguments
+    apolice = Carteira::Apolice.find_by(id: apolice_id, coberturas_do_pdf: arquivo_id)
+    Carteira::Coberturas.desistiu!(apolice) if apolice
   end
 end

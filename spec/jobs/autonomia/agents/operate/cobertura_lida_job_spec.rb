@@ -71,6 +71,40 @@ RSpec.describe Autonomia::Agents::Operate::CoberturaLidaJob, :aggregate_failures
     expect(conversa.reload.bot_handoff_waiting?).to be(true)
   end
 
+  it 'a leitura que terminou enquanto a IA escrevia: o agente já respondeu, e a equipe não é chamada' do
+    account.disable_features!('agente_so_informa')
+    resposta = Autonomia::Agents::AnswerResult.new(reply: 'Cobre, sim.', confidence: 0.9, handoff: { should: false })
+    allow(Autonomia::Agents::Answerer).to receive(:new) do |**opcoes|
+      opcoes[:delivery].cobertura_em_maos!
+      instance_double(Autonomia::Agents::Answerer, answer: resposta)
+    end
+
+    rodar({ passada: described_class::PASSADAS })
+    expect(falas).to eq(['Cobre, sim.'])
+    expect(conversa.reload.bot_handoff_waiting?).to be(false)
+  end
+
+  it 'a leitura que desistiu não deixa o cliente esperando o resto do prazo' do
+    Carteira::Coberturas.desistiu!(apolice)
+
+    expect { rodar }.not_to have_enqueued_job(described_class)
+    expect(notas.sole).to include('Não deu para ler')
+  end
+
+  it 'a conversa que passou para outro agente que consulta os seguros: ele responde' do
+    lida!
+    rodar(agente: agent.id + 1)
+    expect(falas.size).to eq(1)
+  end
+
+  it 'a conversa que passou para um agente sem os seguros: a equipe é chamada, e o cliente não fica sem resposta' do
+    lida!
+    allow(Autonomia::Agents::Tools::Native::SegurosDoCliente).to receive(:ligada?).and_return(false)
+    rodar(agente: agent.id + 1)
+    expect(falas).to be_empty
+    expect(conversa.reload.bot_handoff_waiting?).to be(true)
+  end
+
   it 'a leitura que passou do prazo também tem resposta' do
     rodar({ passada: described_class::PASSADAS })
     expect(notas.sole).to include('Não deu para ler')
