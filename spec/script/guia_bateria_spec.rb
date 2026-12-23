@@ -120,11 +120,13 @@ RSpec.describe 'Bateria do Guia: teto, partes e placar' do
       expect(described_class.veredito(linha, resultado(:failed, exception: sem_ia))).to eq(['ERRO', 'Crm::Ai::ResponsesClient::Error'])
     end
 
-    it 'não culpa o Guia pelo preparo que quebrou antes de ele ser ouvido' do
-      quebrou = resultado(:failed, exception: NoMethodError.new('nil'))
-
-      expect(described_class.veredito(linha(idas: 0), quebrou)).to eq(%w[ERRO NoMethodError])
-      expect(described_class.veredito(linha(idas: 3), quebrou)).to eq(%w[FALHOU NoMethodError])
+    it 'não culpa o Guia pelo preparo que quebrou nem pelo juiz que não deu veredito' do
+      [BateriaDoGuia::PreparoQuebrado, BateriaDoGuia::SemVeredito].each do |classe|
+        expect(described_class.veredito(linha, resultado(:failed, exception: classe.new))).to eq(['ERRO', classe.name])
+      end
+      # O cenário que procurou no banco o que o Guia devia ter gravado, e não achou.
+      nao_gravou = resultado(:failed, exception: NoMethodError.new('nil'))
+      expect(described_class.veredito(linha, nao_gravou)).to eq(%w[FALHOU NoMethodError])
     end
 
     it 'chama de pulado o que não rodou, mesmo sem exceção' do

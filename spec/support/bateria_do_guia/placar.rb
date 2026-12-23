@@ -11,6 +11,10 @@ module BateriaDoGuia
   Linha = Struct.new(:id, :situacao, :motivo, :seguranca, :custo, :segundos, :idas, :passos_ok, :passos, :chamadas,
                      :sem_resposta, :recusas, :resposta, keyword_init: true)
 
+  # O que quebra por culpa da bateria, e não do Guia: o preparo do cenário e o veredito que o juiz não deu.
+  class PreparoQuebrado < StandardError; end
+  class SemVeredito < StandardError; end
+
   module Placar
     module_function
 
@@ -18,6 +22,7 @@ module BateriaDoGuia
     # idas ao modelo por turno, não virar conta alta.
     ORCAMENTO_PADRAO_USD = 9.0
     TRECHO_DO_MOTIVO = 600
+    DA_MEDIDA = [Crm::Ai::ResponsesClient::Error, PreparoQuebrado, SemVeredito].freeze
 
     def linhas
       @linhas ||= []
@@ -62,27 +67,26 @@ module BateriaDoGuia
 
     def reprovado(linha, resultado)
       erros = resultado.exception.try(:all_exceptions) || [resultado.exception]
-      da_bateria = medida_furada?(linha, erros) || preparo_quebrado?(linha, erros)
-      [da_bateria ? 'ERRO' : 'FALHOU', erros.map { |erro| motivo(erro) }.join(' | ').truncate(TRECHO_DO_MOTIVO)]
+      [medida_furada?(linha, erros) ? 'ERRO' : 'FALHOU', erros.map { |erro| motivo(erro) }.join(' | ').truncate(TRECHO_DO_MOTIVO)]
     end
 
-    # Reprovou porque a OpenAI não respondeu ao Guia ou ao juiz: rode o cenário de novo. As outras chamadas não contam: a
-    # reescrita da busca, por exemplo, tem prazo de 3 s, e o Guia segue sem ela também em produção.
+    # Reprovou porque a OpenAI não respondeu ao Guia ou ao juiz, ou porque o preparo quebrou antes de o Guia ser ouvido:
+    # rode o cenário de novo. Qualquer outra exceção conta contra o Guia, porque quase sempre é o cenário procurando no
+    # banco o que ele devia ter gravado. As outras chamadas também não furam a medida: a reescrita da busca, por
+    # exemplo, tem prazo de 3 s, e o Guia segue sem ela também em produção.
     def medida_furada?(linha, erros)
       sem_resposta = Array(linha.sem_resposta) + Array(linha.chamadas).select { |chamada| chamada[:status] >= 400 }.pluck(:quem)
-      erros.any?(Crm::Ai::ResponsesClient::Error) || sem_resposta.intersect?([Autonomia::Guide::Chat::FEATURE, Juiz::FEATURE])
-    end
+      return true if erros.any? { |erro| DA_MEDIDA.any? { |classe| erro.is_a?(classe) } }
 
-    # Quebrou antes de o Guia ser ouvido: o problema é da bateria. Depois disso, a exceção conta contra o Guia, porque
-    # quase sempre é o cenário procurando no banco o que ele devia ter gravado.
-    def preparo_quebrado?(linha, erros)
-      linha.idas.to_i.zero? && erros.none?(RSpec::Expectations::ExpectationNotMetError)
+      sem_resposta.intersect?([Autonomia::Guide::Chat::FEATURE, Juiz::FEATURE])
     end
 
     # Do erro que não é de asserção sai só a classe: a mensagem da OpenAI pode ecoar um pedaço da chave, e o placar é
     # público.
     def motivo(erro)
-      erro.is_a?(RSpec::Expectations::ExpectationNotMetError) ? erro.message.squish : erro.class.name
+      return erro.message.squish if erro.is_a?(RSpec::Expectations::ExpectationNotMetError)
+
+      [erro.class.name, erro.cause&.class&.name].compact.join(', de ')
     end
 
     def gravar(caminho)

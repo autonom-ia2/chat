@@ -149,6 +149,8 @@ module BateriaDoGuia
       raw = cliente.create(model: MODELO, instructions: INSTRUCAO,
                            input: [Autonomia::Agents::PromptParts::Mensagem.montar('user', texto)], schema: veredito(criterios.keys))
       JSON.parse(raw[:text])
+    rescue JSON::ParserError, TypeError
+      raise SemVeredito
     end
 
     def veredito(chaves)

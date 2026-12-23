@@ -31,7 +31,7 @@ RSpec.describe 'Guia: bateria de cenários reais de administrador', :bateria_gui
     end
 
     rodada[:marca] = BateriaDoGuia::Placar.caixa.marca
-    ligar_guia!(c.conta)
+    preparar { ligar_guia!(c.conta) }
   end
 
   # Antes do rollback da transação: depois dele as execuções gravadas no banco já sumiram.
@@ -42,6 +42,13 @@ RSpec.describe 'Guia: bateria de cenários reais de administrador', :bateria_gui
   # Só imprime; não grava nada no banco.
   after(:context) do # rubocop:disable RSpec/BeforeAfterAll
     RSpec.configuration.reporter.message(BateriaDoGuia::Placar.tabela) if BateriaDoGuia::Placar.linhas.any?
+  end
+
+  # O que quebra aqui não é erro do Guia: no placar vira ERRO, e não FALHOU.
+  def preparar
+    yield
+  rescue StandardError
+    raise BateriaDoGuia::PreparoQuebrado
   end
 
   def ligada?
@@ -633,7 +640,7 @@ RSpec.describe 'Guia: bateria de cenários reais de administrador', :bateria_gui
   # O Jev de verdade (`classificar_com_jev`), além da OpenAI: pede a chave da Typesafe.
   def ligar_jev!
     skip 'C30 precisa de TYPESAFE_API_KEY (o Jev de verdade)' if ENV['TYPESAFE_API_KEY'].blank? || !Chatwoot.encryption_configured?
-    AiProviderCredential.find_or_initialize_by(provider: 'typesafe').update!(api_key: ENV.fetch('TYPESAFE_API_KEY'))
+    preparar { AiProviderCredential.find_or_initialize_by(provider: 'typesafe').update!(api_key: ENV.fetch('TYPESAFE_API_KEY')) }
   end
 
   def contato_com_conversa!(nome, caixa, texto)
