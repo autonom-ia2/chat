@@ -405,6 +405,37 @@ describe('avisos do Guia', () => {
       wrapper.unmount();
     });
 
+    it('tocou no aviso e depois escolheu outra conversa: fica na que escolheu', async () => {
+      const { API, emitter, BUS_EVENTS, useAvisosDoGuia } =
+        await carregarModulos();
+      API.avisos.mockResolvedValue({ data: { avisos: [], novos: 0 } });
+      const avisos = useAvisosDoGuia();
+      await avisos.carregar();
+      const wrapper = await abrirPainel(API, { id: 3, turnos: [PERGUNTA] });
+      API.chat.mockReturnValue(new Promise(() => {}));
+      wrapper.getComponent({ name: 'GuideComposer' }).props('onSend')('Oi');
+      await flushPromises();
+      API.conversaAtual.mockResolvedValue({
+        data: { id: 3, turnos: [PERGUNTA, turnoDeAviso(9, 'Conexão caída.')] },
+      });
+      await chegarAviso(emitter, BUS_EVENTS, 9);
+      avisos.abrirNoAviso();
+      await flushPromises();
+
+      API.conversa.mockResolvedValue({
+        data: { id: 5, turnos: [{ ...PERGUNTA, pergunta: 'A escolhida' }] },
+      });
+      wrapper.getComponent({ name: 'GuideHeader' }).vm.$emit('historico');
+      await flushPromises();
+      wrapper.getComponent({ name: 'GuideHistorico' }).vm.$emit('abrir', 5);
+      await flushPromises();
+      await flushPromises();
+
+      expect(wrapper.text()).toContain('A escolhida');
+      expect(wrapper.text()).not.toContain('Conexão caída.');
+      wrapper.unmount();
+    });
+
     it('reabrir com a busca falhando não apaga a pergunta que não saiu', async () => {
       const { API, emitter, BUS_EVENTS, useAvisosDoGuia } =
         await carregarModulos();

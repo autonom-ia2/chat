@@ -33,12 +33,18 @@ export const useJanelaDoFiltro = () => {
     ]),
     classeDaJanela: computed(() =>
       naPagina.value
-        ? 'fixed z-[60] top-4 end-4 w-[min(750px,calc(100%-2rem))] max-h-[calc(100dvh-2rem-var(--guia-embaixo,0px))] flex flex-col gap-4 p-4'
+        ? [
+            'fixed z-[60] top-4 end-4 w-[min(750px,calc(100%-2rem))] max-h-[calc(100dvh-2rem-var(--guia-embaixo,0px))] flex flex-col',
+            estreita.value ? 'gap-4 p-4' : 'gap-6 p-6',
+          ]
         : 'z-40 w-[min(34rem,calc(100vw-2rem))] lg:w-[750px] grid gap-6 p-6'
     ),
-    classeDaLista: computed(() =>
-      naPagina.value ? 'min-h-0 -m-1 p-1 overflow-y-auto' : ''
-    ),
+    // No celular, tudo o que se toca tem altura de dedo.
+    classeDaLista: computed(() => [
+      naPagina.value && 'min-h-0 -m-1 p-1 overflow-y-auto',
+      estreita.value &&
+        '[&_button]:min-h-11 [&_input]:min-h-11 [&_button:has(.i-lucide-trash)]:min-w-11',
+    ]),
     classeDoPe: computed(() =>
       estreita.value ? 'flex-col items-start' : 'justify-between'
     ),

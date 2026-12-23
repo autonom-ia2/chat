@@ -184,7 +184,7 @@ const outsideClickHandler = [
         >
           {{ $t('FILTER.ADD_NEW_FILTER') }}
         </Button>
-        <div class="flex gap-2" :class="classeDosBotoes">
+        <div class="flex gap-3" :class="classeDosBotoes">
           <Button sm faded slate @click="resetFilter">
             {{ t('FILTER.CLEAR_BUTTON_LABEL') }}
           </Button>

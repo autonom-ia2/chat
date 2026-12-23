@@ -173,11 +173,26 @@ export function useAvisosNaConversa({
   watch(pedidos, async pedido => {
     if (embutido || !showPanel.value) return;
     const conta = accountId.value;
+    const lendo = store.conversaAtual();
+    let escolheuOutra = false;
+    const parar = watch(
+      abrindoConversa,
+      abrindo => {
+        if (abrindo) escolheuOutra = true;
+      },
+      { flush: 'sync' }
+    );
     voltarParaAConversa();
     await until(ocupada).toBe(false);
-    const aindaQuer =
-      showPanel.value && pedidos.value === pedido && accountId.value === conta;
-    if (aindaQuer) trazerAviso();
+    parar();
+    // Vale a última escolha: outra conversa, conversa nova ou o painel fechado.
+    const mudou =
+      escolheuOutra ||
+      Boolean(lendo && !store.conversaAtual()) ||
+      !showPanel.value ||
+      pedidos.value !== pedido ||
+      accountId.value !== conta;
+    if (!mudou) trazerAviso();
   });
 
   // #944 — o link do push e do e-mail do aviso urgente (`?guia=aviso`) abre o

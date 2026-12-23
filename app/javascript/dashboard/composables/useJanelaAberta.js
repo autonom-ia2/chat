@@ -8,7 +8,7 @@ import { onBeforeUnmount, readonly, ref, shallowRef, watch } from 'vue';
 // As janelas que o próprio Guia abre (apagar uma conversa) ficam de fora: ele não
 // entra nelas, elas é que ficam na frente dele.
 const DA_PAGINA = 'dialog[open]:not([data-do-guia])';
-const OUTRAS = '.modal-mask, [aria-modal="true"]';
+const OUTRAS = '.modal-mask, [aria-modal="true"], [data-janela-de-filtro]';
 export const JANELA_DO_GUIA = Symbol('janela-do-guia');
 
 const janela = shallowRef(null);

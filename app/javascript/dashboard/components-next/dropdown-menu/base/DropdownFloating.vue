@@ -23,9 +23,18 @@ const { fixedPosition } = useDropdownPosition(trigger, menuRef, true, {
       data-dropdown-menu
       class="overflow-y-auto"
       :class="fixedPosition.class"
-      :style="fixedPosition.style"
+      :style="[
+        fixedPosition.style,
+        { '--altura-da-lista': fixedPosition.style.maxHeight },
+      ]"
     >
-      <div ref="menuRef" class="[&>*]:!static">
+      <!-- #4084: a moldura fica inteira e só as opções rolam. A altura para no meio
+        de uma opção (2.75rem cada, depois do título), sinal de que tem mais. A
+        busca e as bordas ocupam 4rem. -->
+      <div
+        ref="menuRef"
+        class="[&>*]:!static [&_.n-dropdown-section>ul]:max-h-[clamp(8rem,calc(3.4375rem_+_round(down,var(--altura-da-lista)_-_7.4375rem,2.75rem)),17.1875rem)]"
+      >
         <slot />
       </div>
     </div>

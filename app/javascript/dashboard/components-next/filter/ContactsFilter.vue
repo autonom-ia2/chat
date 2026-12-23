@@ -183,7 +183,7 @@ const outsideClickHandler = [
         >
           {{ $t('CONTACTS_LAYOUT.FILTER.BUTTONS.ADD_FILTER') }}
         </Button>
-        <div class="flex gap-2" :class="classeDosBotoes">
+        <div class="flex gap-3" :class="classeDosBotoes">
           <Button sm faded slate @click="resetFilter">
             {{ $t('CONTACTS_LAYOUT.FILTER.BUTTONS.CLEAR_FILTERS') }}
           </Button>
