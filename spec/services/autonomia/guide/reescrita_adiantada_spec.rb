@@ -34,6 +34,21 @@ RSpec.describe Autonomia::Guide::ReescritaAdiantada, :reescrita_da_busca do
     expect(adiantada.perguntas).to eq(['a de vendas'])
   end
 
+  it 'a chave é lida antes, fora da thread: a chamada ao modelo não espera conexão do banco', :aggregate_failures do
+    chave = { api_key: 'chave-de-teste', api_base: 'https://api.openai.com', source: :system }
+    lida_em = nil
+    allow(Crm::Ai::CredentialResolver).to receive(:new) do
+      lida_em = Thread.current
+      instance_double(Crm::Ai::CredentialResolver, resolve: chave)
+    end
+    allow(Autonomia::Agents::RetrievalQuery).to receive(:reescrever).and_return(nil)
+
+    adiantada.perguntas
+
+    expect(lida_em).to eq(Thread.current)
+    expect(Autonomia::Agents::RetrievalQuery).to have_received(:reescrever).with(hash_including(credencial: chave))
+  end
+
   it 'sem conversa antes, não chama o modelo', :aggregate_failures do
     allow(Autonomia::Agents::RetrievalQuery).to receive(:reescrever)
 

@@ -4,7 +4,9 @@
 # junto com eles, e a resposta espera por ela só até ESPERA, contado do começo. Não chegou: a busca segue com a mensagem como
 # a pessoa escreveu, o mesmo caminho de quando a reescrita falha.
 #
-# A thread leva o `Registro` do turno, para o consumo entrar nele, e devolve a conexão do banco no fim (`executor`).
+# A thread leva o `Registro` do turno, para o consumo entrar nele. O banco só é usado depois da resposta do modelo, para
+# gravar o consumo, e a conexão volta no fim (`executor`): o pool do worker não tem folga para mais threads
+# (`AgentToolsQueue`), e esperar por ele antes da chamada perderia a reescrita.
 class Autonomia::Guide::ReescritaAdiantada
   ESPERA = 1.5
 
@@ -29,12 +31,12 @@ class Autonomia::Guide::ReescritaAdiantada
   private
 
   def comecar(agent, historico, registro)
-    # Lida aqui: a associação não é carregada por duas threads ao mesmo tempo.
-    agent.account
+    # Lidas aqui, e não na thread: a conta (que o agente carrega uma vez) e a chave.
+    credencial = ::Crm::Ai::CredentialResolver.new(account: agent.account).resolve
     Concurrent::Promises.future do
       Rails.application.executor.wrap do
-        busca = -> { ::Autonomia::Agents::RetrievalQuery.new(agent: agent, query: @mensagem, history: historico).call }
-        registro ? registro.acompanhar(&busca) : busca.call
+        busca = ::Autonomia::Agents::RetrievalQuery.new(agent: agent, query: @mensagem, history: historico, credencial: credencial)
+        registro ? registro.acompanhar { busca.call } : busca.call
       end
     end
   end
