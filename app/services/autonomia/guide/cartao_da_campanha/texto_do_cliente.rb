@@ -24,7 +24,8 @@ module Autonomia::Guide::CartaoDaCampanha::TextoDoCliente
 
   # `contact.cidade` é um dado que o envio preenche; `1`, sem valor, é uma variável do modelo que ficou sem preencher.
   def desconhecido(campo)
-    campo.include?('.') ? "[#{campo.split('.').last.tr('_', ' ').capitalize}]" : texto('falta_preencher')
+    nome = campo.split('.').last if campo.include?('.')
+    nome.present? ? "[#{nome.tr('_', ' ').capitalize}]" : texto('falta_preencher')
   end
 
   # O pedido vem do modelo de IA: o que não for um conjunto de campos vale como vazio.
@@ -84,6 +85,12 @@ module Autonomia::Guide::CartaoDaCampanha::TextoDoCliente
   def botoes_do_modelo(modelo)
     nomes = Array(parte(modelo, 'BUTTONS')&.dig('buttons')).filter_map { |botao| botao['text'].presence }
     texto('botoes', count: nomes.size, nomes: nomes.join(', ')) if nomes.any?
+  end
+
+  # A posição de cada botão de link com variável.
+  def botoes_com_variavel(modelo)
+    chaves = ::CampaignJourney::TemplateVariableKeys
+    chaves.button_keys(modelo).map { |chave| inteiro(chave.delete_prefix(chaves::BUTTON_PREFIX)) }
   end
 
   def cartoes_do_modelo(modelo)

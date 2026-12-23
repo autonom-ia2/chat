@@ -37,6 +37,16 @@ class Autonomia::Guide::CartaoDaCampanha::DaConta < Autonomia::Guide::CartaoDaCa
     (do_modelo(caixa, campanha.template_params, variaveis) if tipo == 'Whatsapp') || legivel(campanha.message.to_s)
   end
 
+  # Botão de link que muda de pessoa para pessoa e veio sem o endereço: a Meta recusa no envio.
+  def incompleta?
+    return true if super
+    return false unless manda? && tipo == 'Whatsapp'
+
+    parametros = campos(campanha.template_params)
+    preenchidos_nos_botoes = Array(campos(parametros[:processed_params])[:buttons])
+    botoes_com_variavel(modelo_da(caixa, parametros)).any? { |indice| campos(preenchidos_nos_botoes[indice])[:parameter].blank? }
+  end
+
   def segunda = da_segunda(caixa, segunda_gravada(ligacao), parametros: campanha.template_params, variaveis: variaveis)
 
   def divisao = como_dividiu(ligacao)

@@ -389,7 +389,7 @@ describe('AutonomiaGuideContainer', () => {
   // #4085 — a campanha marcada dá para cancelar até a hora: o cartão diz isso.
   it('says until when the action can be cancelled when the server knows', async () => {
     const store = useAutonomiaGuideStore();
-    const volta = 'Dá para cancelar até 26/12, às 9h.';
+    const volta = 'Dá para cancelar até a hora do envio.';
     store.addAssistantMessage({
       content: 'Confira.',
       acao: { ...ACAO, descricao: { ...ACAO.descricao, volta } },
@@ -403,7 +403,11 @@ describe('AutonomiaGuideContainer', () => {
   // #4085 — faltando o público, o botão principal resolve e o "Sim" não aparece.
   it('leads to the fix instead of offering confirm when something is missing', async () => {
     const store = useAutonomiaGuideStore();
-    const conserto = { rotulo: 'Dizer quem recebe', pedido: 'Quais públicos?' };
+    const conserto = {
+      falta: 'Falta escolher quem vai receber.',
+      rotulo: 'Dizer quem recebe',
+      pedido: 'Quais públicos?',
+    };
     store.addAssistantMessage({
       content: 'Falta dizer quem recebe.',
       acao: { ...ACAO, descricao: { ...ACAO.descricao, conserto } },
@@ -413,7 +417,11 @@ describe('AutonomiaGuideContainer', () => {
     await flushPromises();
 
     expect(findByLabel(wrapper, 'AUTONOMIA_GUIDE.ACTION.CONFIRM')).toBeFalsy();
-    expect(wrapper.find('[data-sem-desfazer]').exists()).toBe(false);
+    expect(wrapper.get('[data-sem-desfazer]').text()).toBe(conserto.falta);
+    expect(wrapper.find('[data-mesmo-assim]').exists()).toBe(false);
+
+    store.addAssistantMessage({ content: 'Um aviso do Guia.' });
+    await flushPromises();
 
     await findByLabel(wrapper, conserto.rotulo).trigger('click');
     await flushPromises();
@@ -422,6 +430,31 @@ describe('AutonomiaGuideContainer', () => {
     expect(AutonomiaGuideAPI.chat).toHaveBeenCalledOnce();
     expect(wrapper.text()).toContain(conserto.pedido);
     expect(findByLabel(wrapper, conserto.rotulo)).toBeFalsy();
+  });
+
+  // #4085 — a etiqueta sem ninguém hoje pode ganhar gente até a hora marcada.
+  it('still lets the person keep the schedule when the fix is optional', async () => {
+    const store = useAutonomiaGuideStore();
+    const conserto = {
+      falta: 'Hoje ninguém receberia esta campanha.',
+      rotulo: 'Dizer quem recebe',
+      pedido: 'Quais públicos?',
+      mesmo_assim: 'Deixar marcada assim mesmo',
+    };
+    store.addAssistantMessage({
+      content: 'Hoje ninguém receberia.',
+      acao: { ...ACAO, descricao: { ...ACAO.descricao, conserto } },
+    });
+    AutonomiaGuideAPI.executarAcao.mockResolvedValue({
+      data: { mensagem: 'Pronto, feito.' },
+    });
+    wrapper = mountGuide();
+    await flushPromises();
+
+    await findByLabel(wrapper, conserto.mesmo_assim).trigger('click');
+    await flushPromises();
+
+    expect(AutonomiaGuideAPI.executarAcao).toHaveBeenCalledOnce();
   });
 
   it('sends a single request when confirm is clicked twice', async () => {

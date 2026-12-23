@@ -325,11 +325,15 @@ const { mostraBotoes, confirmarAcao } = useAcaoDoGuia({
 });
 
 // #4085 — faltando algo na campanha, o cartão leva ao conserto. Depois que a
-// conversa segue, ele já não tem o que decidir: quem decide é o próximo cartão.
+// pessoa responde, ele já não tem o que decidir: quem decide é o próximo cartão.
+// Um aviso do Guia no meio não conta como resposta.
+const respondida = item =>
+  messages
+    .slice(messages.findIndex(({ id }) => id === item.id))
+    .some(({ message_type: tipo }) => tipo === 'user');
 const decidindo = item =>
   mostraBotoes(item.acaoEstado) &&
-  (!item.acao.descricao.conserto ||
-    item.id === messages[messages.length - 1].id);
+  !(item.acao.descricao.conserto && respondida(item));
 
 const { telasValidas, layoutMultiplo, chaveDaTela, navigateTo, abrirArtigo } =
   useNavegacaoDoGuia({
@@ -698,11 +702,12 @@ const classeDoPainel = computed(() =>
                      Guia faz direto, com desfazer por 5 dias). Dizer isso antes
                      do "Sim" é o que torna a decisão informada. -->
                 <p
-                  v-if="decidindo(item) && !item.acao.descricao.conserto"
+                  v-if="decidindo(item)"
                   data-sem-desfazer
-                  class="mb-0 text-sm font-medium text-n-amber-12"
+                  class="mb-0 mt-4 text-sm font-medium text-n-amber-12"
                 >
                   {{
+                    item.acao.descricao.conserto?.falta ||
                     item.acao.descricao.volta ||
                     $t('AUTONOMIA_GUIDE.ACTION_CARD.NO_UNDO')
                   }}
@@ -742,6 +747,7 @@ const classeDoPainel = computed(() =>
                     v-if="item.acao.descricao.conserto"
                     data-conserto
                     :label="item.acao.descricao.conserto.rotulo"
+                    :disabled="item.acaoEstado === 'executando'"
                     class="w-full min-h-12"
                     blue
                     @click="sendMessage(item.acao.descricao.conserto.pedido)"
@@ -752,6 +758,16 @@ const classeDoPainel = computed(() =>
                     :disabled="item.acaoEstado === 'executando'"
                     class="w-full min-h-12"
                     blue
+                    @click="confirmarAcao(item)"
+                  />
+                  <Button
+                    v-if="item.acao.descricao.conserto?.mesmo_assim"
+                    data-mesmo-assim
+                    :label="item.acao.descricao.conserto.mesmo_assim"
+                    :disabled="item.acaoEstado === 'executando'"
+                    class="w-full min-h-12 bg-n-solid-1"
+                    slate
+                    outline
                     @click="confirmarAcao(item)"
                   />
                   <Button

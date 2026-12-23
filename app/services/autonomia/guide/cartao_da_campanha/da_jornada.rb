@@ -40,9 +40,16 @@ class Autonomia::Guide::CartaoDaCampanha::DaJornada < Autonomia::Guide::CartaoDa
 
   def divisao = como_divide(@valores['duas_versoes'], sorteados)
 
-  def texto_livre = (legivel(@valores['free_text'].to_s) unless email?)
+  # Só o WhatsApp Oficial tem a mensagem de quem conversou nas últimas 24 horas.
+  def texto_livre = (legivel(@valores['free_text'].to_s) if oficial?)
+
+  # O envio pede cada variável do modelo ligada a um dado do público ou com um texto padrão; o que vier no modelo não conta.
+  def incompleta? = super || (oficial? && (variaveis_do_modelo - variaveis.keys).any?)
 
   private
+
+  def oficial? = @valores['channel'] == 'whatsapp_cloud'
+  def variaveis_do_modelo = ::CampaignJourney::TemplateVariableKeys.keys(modelo_da(caixa, campos(@valores['template_params'])))
 
   def hora = (Time.zone.parse(@valores['scheduled_at'].to_s) if @valores['scheduled_at'].present? && !email?)
 

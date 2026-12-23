@@ -36,24 +36,23 @@ class Autonomia::Guide::CartaoDaCampanha
     @lida = lida
   end
 
-  # O que muda no resto do cartão: a frase com a hora marcada, até quando dá para cancelar e, faltando algo, o botão que
-  # leva ao conserto no lugar do "Sim".
+  # O que muda no resto do cartão: a frase com o dia e a hora, se dá para cancelar e, faltando algo, o que falta e o botão
+  # que leva ao conserto no lugar do "Sim".
   def decisao = { frase: @lida.frase, volta: @lida.volta, conserto: conserto }.compact
 
-  # As linhas, já com o rótulo. O que não deu para saber não vira linha, e o nome só entra quando a frase não o diz.
+  # As linhas, já com o rótulo. O que não deu para saber não vira linha, e o que a frase já diz não se repete.
   def linhas
     itens = { nome: (@lida.nome unless @lida.frase), canal: @lida.canal, para_quem: para_quem }
     return rotuladas(itens) if !@lida.envia? || falta_o_publico?
 
-    rotuladas(itens.merge(quando: @lida.quando, assina: @lida.assina, **assuntos))
+    rotuladas(itens.merge(quando: (@lida.quando unless @lida.frase), assina: @lida.assina, **assuntos))
   end
 
   # A mensagem vem separada, como o cliente a recebe. Com duas versões, as duas e quem recebe qual.
   def mensagem
-    return unless @lida.envia?
-    return "\n#{rotulo(:falta_o_publico)}" if falta_o_publico?
+    return if !@lida.envia? || falta_o_publico?
 
-    [("\n#{@lida.divisao}" if duas_versoes?), *textos, *proximo_passo].compact_blank.join("\n").presence
+    [("\n#{@lida.divisao}" if duas_versoes?), *textos].compact_blank.join("\n").presence
   end
 
   # Os campos do pedido que as linhas já contam; o resto continua aparecendo como em qualquer ação.
@@ -65,14 +64,26 @@ class Autonomia::Guide::CartaoDaCampanha
 
   # Só quando a campanha sabe para quem ia e ninguém foi escolhido: não há o que conferir antes disso.
   def falta_o_publico? = @lida.envia? && @lida.pede_publico? && para_quem.blank?
-  def falta_a_mensagem? = @lida.envia? && textos.any? { |texto| texto.include?(rotulo(:falta_preencher)) }
 
-  # Público escolhido, mas ninguém nele receberia. Com hora marcada, ainda pode ganhar gente até lá.
-  def ninguem_agora? = para_quem.present? && @lida.vazio? && @lida.manda_agora?
+  def falta_a_mensagem?
+    @lida.envia? && (@lida.incompleta? || textos.any? { |texto| texto.include?(rotulo(:falta_preencher)) })
+  end
+
+  # Público escolhido, mas ninguém nele receberia.
+  def ninguem_hoje? = @lida.manda? && para_quem.present? && @lida.vazio?
 
   def conserto
-    qual = falta_o_publico? || ninguem_agora? ? 'publico' : ('mensagem' if falta_a_mensagem?)
-    { rotulo: rotulo("conserto.#{qual}.rotulo"), pedido: rotulo("conserto.#{qual}.pedido") } if qual
+    return falta(:publico, :falta_o_publico) if falta_o_publico?
+    return falta(:mensagem, :falta_a_mensagem) if falta_a_mensagem?
+
+    falta(:publico, :hoje_ninguem).merge(mesmo_assim).compact if ninguem_hoje?
+  end
+
+  # Com hora marcada, a etiqueta ainda pode ganhar gente até lá: dá para deixar marcada.
+  def mesmo_assim = { mesmo_assim: (rotulo('conserto.publico.mesmo_assim') if @lida.marcada) }
+
+  def falta(qual, frase)
+    { falta: rotulo(frase), rotulo: rotulo("conserto.#{qual}.rotulo"), pedido: rotulo("conserto.#{qual}.pedido") }
   end
 
   def duas_versoes? = @lida.segunda.present? || @lida.outro_assunto.present?
@@ -88,13 +99,6 @@ class Autonomia::Guide::CartaoDaCampanha
   end
 
   def com_titulo(itens) = itens.map { |titulo, conteudo| "\n#{rotulo(titulo)}:\n#{conteudo}" }
-
-  # O que falta fica no fim, perto do botão que resolve.
-  def proximo_passo
-    return "\n#{rotulo(ninguem_agora? ? :agora_ninguem : :hoje_ninguem)}" if @lida.vazio?
-
-    "\n#{rotulo(:falta_a_mensagem)}" if falta_a_mensagem?
-  end
 
   def assuntos
     return { assunto: @lida.assunto } if @lida.outro_assunto.blank?

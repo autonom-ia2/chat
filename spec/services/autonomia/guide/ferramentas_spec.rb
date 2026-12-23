@@ -219,8 +219,8 @@ RSpec.describe 'Ferramentas do Guia' do
       propor(pedido)
 
       expect(operador.proposta[:nome]).to eq('POST campaigns')
-      expect(operador.proposta[:descricao][:frase]).to eq('Disparar a campanha Boas-vindas.')
-      expect(operador.proposta[:descricao][:detalhe]).to include('Boas-vindas')
+      expect(operador.proposta[:descricao][:frase]).to eq(I18n.t('autonomia.guide.campanha.frase.agora', nome: 'Boas-vindas'))
+      expect(operador.proposta[:descricao][:detalhe]).to include('Campanhas')
     end
 
     # O que tem desfazer o Guia faz direto (#855); propor só atrasaria.

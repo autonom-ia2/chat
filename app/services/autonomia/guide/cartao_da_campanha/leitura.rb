@@ -33,36 +33,45 @@ class Autonomia::Guide::CartaoDaCampanha::Leitura
 
   # A campanha que sai mesmo para as pessoas: o convite no site e o rascunho de e-mail não saem.
   def sai? = true
-  def manda_agora? = manda? && quando == agora
+  def manda? = MANDAM.include?(@acao) && sai?
+
+  # Falta algo que a plataforma exige da mensagem para mandar.
+  def incompleta? = manda? && mensagem.blank?
 
   # Escrita aqui, e não pelo modelo de IA: "Disparar" parece agora, mesmo com a hora marcada.
   def frase
     return unless manda? && nome.present?
-    return texto('frase.no_dia', nome: nome, quando: dia_e_hora) if marcada
+    return texto('frase.no_dia', nome: nome, dia: dia, hora: hora_curta) if marcada
 
-    texto(manda_agora? ? 'frase.agora' : 'frase.sem_hora', nome: nome)
+    texto(quando == agora ? 'frase.agora' : 'frase.sem_hora', nome: nome)
   end
 
   # Até a hora marcada dá para cancelar ou apagar, em todos os canais. nil: não tem volta.
-  def volta = (texto('volta.agendada', quando: dia_e_hora) if envia? && marcada)
+  def volta = (texto('volta.agendada') if envia? && marcada)
+
+  # A hora marcada que ainda vai chegar, no fuso da conta. Lida uma vez só: ela pode passar com o cartão pela metade.
+  def marcada
+    return @marcada if defined?(@marcada)
+
+    prevista = hora
+    @marcada = (prevista.in_time_zone(fuso) if prevista&.future?)
+  rescue ArgumentError
+    @marcada = nil
+  end
 
   private
-
-  def manda? = MANDAM.include?(@acao) && sai?
 
   # A hora marcada, como a plataforma a lê; ArgumentError quando não é uma hora.
   def hora = nil
 
-  # Só a que ainda vai chegar, no fuso da conta.
-  def marcada
-    prevista = hora
-    prevista.in_time_zone(fuso) if prevista&.future?
-  rescue ArgumentError
-    nil
+  # "24/12 (quinta-feira)". Longe de hoje, com o ano: um ano trocado não pode passar despercebido.
+  def dia
+    formato = marcada > 6.months.from_now ? 'dia_com_ano' : 'dia'
+    marcada.strftime(texto(formato, semana: texto('dias')[marcada.wday]))
   end
 
-  # "24/12, às 10h", ou "24/12, às 10h30".
-  def dia_e_hora = marcada.strftime(texto(marcada.min.zero? ? 'dia_e_hora_cheia' : 'dia_e_hora'))
+  # "10h", ou "10h30".
+  def hora_curta = marcada.strftime(texto(marcada.min.zero? ? 'hora_cheia' : 'hora_quebrada'))
 
   def texto(chave, **valores) = I18n.t("autonomia.guide.campanha.#{chave}", **valores)
 

@@ -113,9 +113,18 @@ class Autonomia::Agents::Tools::Native::GuiaAcao < Autonomia::Agents::Tools::Nat
 
   # A campanha sem público ou com a mensagem pela metade (#4085): o cartão mostra o que falta e o botão que resolve.
   def falta_algo(descricao)
+    return ninguem_hoje(descricao) if descricao[:conserto][:mesmo_assim]
+
     "Ainda não dá para confirmar \"#{descricao[:frase]}\". A tela já está mostrando o que falta e o botão " \
       "\"#{descricao[:conserto][:rotulo]}\" logo abaixo da sua resposta. Diga em UMA frase curta o que falta e que é só " \
       'tocar no botão ou responder aqui; não diga que está pronto.'
+  end
+
+  # Com hora marcada dá para deixar assim: a etiqueta pode ganhar gente até lá.
+  def ninguem_hoje(descricao)
+    "A tela já está mostrando \"#{descricao[:frase]}\" e o botão \"#{descricao[:conserto][:rotulo]}\" logo abaixo da sua " \
+      'resposta. Diga em UMA frase curta que hoje ninguém receberia e que dá para escolher outras pessoas no botão; ' \
+      'não diga que está pronto.'
   end
 
   # Alterar ou apagar aponta para UM registro, e o id dele sai de uma leitura da

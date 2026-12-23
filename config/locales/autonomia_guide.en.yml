@@ -228,25 +228,27 @@ en:
         ou: ' or '
         milhar: ','
         frase:
-          no_dia: 'Send the campaign "%{nome}" on %{quando}.'
+          no_dia: 'Send the campaign "%{nome}" on %{dia} at %{hora}.'
           agora: 'Send the campaign "%{nome}" now.'
           sem_hora: 'Send the campaign "%{nome}".'
-        dia_e_hora: '%b %-d at %H:%M'
-        dia_e_hora_cheia: '%b %-d at %H:%M'
+        dia: '%b %-d (%{semana})'
+        dia_com_ano: '%b %-d, %Y (%{semana})'
+        hora_quebrada: '%H:%M'
+        hora_cheia: '%H:%M'
         volta:
-          agendada: 'You can cancel it until %{quando}.'
+          agendada: 'You can cancel it until it goes out.'
           site: 'You can change it or turn it off anytime.'
           rascunho: 'You can change or delete the draft anytime.'
         conserto:
           publico:
             rotulo: 'Say who gets it'
             pedido: 'I want to say who gets this campaign. Which audiences and labels can I use?'
+            mesmo_assim: 'Leave it scheduled anyway'
           mensagem:
             rotulo: 'Complete the message'
-            pedido: 'I want to complete the message of this campaign. What still needs to be filled in?'
+            pedido: 'I want to complete the message of this campaign. Ask me only for what is missing.'
         falta_o_publico: 'You still need to choose who gets it.'
-        agora_ninguem: 'Nobody would get this campaign today.'
-        hoje_ninguem: 'Nobody would get this campaign today. Tap "No, leave it as is" and tell me who should get it.'
+        hoje_ninguem: 'Nobody would get this campaign today.'
         falta_a_mensagem: 'Part of the message still needs to be filled in.'
         ninguem_por_enquanto: 'nobody for now'
         ninguem_com_etiqueta:
@@ -256,8 +258,8 @@ en:
         falta_preencher: '[to be filled in]'
         versoes:
           todos: 'Each person gets version 1 or version 2.'
-          respostas: 'First, some people get version 1 or version 2. After %{horas} hours, the others get the best one in replies.'
-          compras: 'First, some people get version 1 or version 2. After %{horas} hours, the others get the best one in purchases.'
+          respostas: 'First, some people get version 1 or version 2. After %{horas} hours, the others get the one that had more replies.'
+          compras: 'First, some people get version 1 or version 2. After %{horas} hours, the others get the one that had more purchases.'
           eu_escolho: 'First, some people get version 1 or version 2. Then you choose which one goes to the others.'
           escolhida: 'The others get version %{versao}, which was already chosen.'
         todos: '%{pessoas}, out of all your contacts'

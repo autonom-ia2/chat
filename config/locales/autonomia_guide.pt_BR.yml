@@ -228,25 +228,27 @@ pt_BR:
         ou: ' ou '
         milhar: '.'
         frase:
-          no_dia: 'Mandar a campanha "%{nome}" no dia %{quando}.'
+          no_dia: 'Mandar a campanha "%{nome}" no dia %{dia}, às %{hora}.'
           agora: 'Mandar a campanha "%{nome}" agora.'
           sem_hora: 'Mandar a campanha "%{nome}".'
-        dia_e_hora: '%d/%m, às %-Hh%M'
-        dia_e_hora_cheia: '%d/%m, às %-Hh'
+        dia: '%d/%m (%{semana})'
+        dia_com_ano: '%d/%m/%Y (%{semana})'
+        hora_quebrada: '%-Hh%M'
+        hora_cheia: '%-Hh'
         volta:
-          agendada: 'Dá para cancelar até %{quando}.'
+          agendada: 'Dá para cancelar até a hora do envio.'
           site: 'Dá para mudar ou desligar quando quiser.'
           rascunho: 'Dá para mudar ou apagar o rascunho quando quiser.'
         conserto:
           publico:
             rotulo: 'Dizer quem recebe'
             pedido: 'Quero dizer quem recebe esta campanha. Quais públicos e etiquetas eu posso usar?'
+            mesmo_assim: 'Deixar marcada assim mesmo'
           mensagem:
             rotulo: 'Completar a mensagem'
-            pedido: 'Quero completar a mensagem desta campanha. O que falta preencher?'
+            pedido: 'Quero completar a mensagem desta campanha. Me pergunte só o que falta.'
         falta_o_publico: 'Falta escolher quem vai receber.'
-        agora_ninguem: 'Hoje ninguém receberia esta campanha.'
-        hoje_ninguem: 'Hoje ninguém receberia esta campanha. Toque em "Não, deixa como está" e me diga quem deve receber.'
+        hoje_ninguem: 'Hoje ninguém receberia esta campanha.'
         falta_a_mensagem: 'Falta preencher uma parte da mensagem.'
         ninguem_por_enquanto: 'ninguém por enquanto'
         ninguem_com_etiqueta:
@@ -256,8 +258,8 @@ pt_BR:
         falta_preencher: '[falta preencher]'
         versoes:
           todos: 'Cada pessoa recebe a versão 1 ou a versão 2.'
-          respostas: 'Primeiro, uma parte das pessoas recebe a versão 1 ou a versão 2. Depois de %{horas} horas, as outras recebem a melhor em respostas.'
-          compras: 'Primeiro, uma parte das pessoas recebe a versão 1 ou a versão 2. Depois de %{horas} horas, as outras recebem a melhor em compras.'
+          respostas: 'Primeiro, uma parte das pessoas recebe a versão 1 ou a versão 2. Depois de %{horas} horas, as outras recebem a que teve mais respostas.'
+          compras: 'Primeiro, uma parte das pessoas recebe a versão 1 ou a versão 2. Depois de %{horas} horas, as outras recebem a que teve mais compras.'
           eu_escolho: 'Primeiro, uma parte das pessoas recebe a versão 1 ou a versão 2. Depois, você escolhe qual vai para as outras.'
           escolhida: 'As outras pessoas recebem a versão %{versao}, que já foi escolhida.'
         todos: '%{pessoas}, de todos os seus contatos'

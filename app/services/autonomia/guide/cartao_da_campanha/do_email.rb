@@ -24,8 +24,11 @@ class Autonomia::Guide::CartaoDaCampanha::DoEmail < Autonomia::Guide::CartaoDaCa
       mudanca = ::CampaignJourney::EmailAudienceRecipients.new(campanha).preview
       total = [total + mudanca[:to_add] - mudanca[:to_remove], 0].max
     end
-    faltam(total)
+    faltam(total, ja_saiu: campanha.email_campaign_recipients.where.not(sent_at: nil).exists?)
   end
+
+  # Um e-mail só com imagens não tem texto para mostrar, e pode sair.
+  def incompleta? = manda? && (campanha.subject.blank? || campanha.body_html.blank?)
 
   def canal
     remetente = campanha.sender_address

@@ -40,7 +40,6 @@ RSpec.describe Autonomia::Guide::CartaoDaCampanha do
       expect(texto[:detalhe]).to eq(<<~TEXTO.chomp)
         Canal: Vendas (SMS)
         Para quem: até 2 pessoas com a etiqueta "vip"
-        Quando: terça-feira, 24/12/2030, às 10:00
 
         Mensagem que o cliente recebe:
         Oi [#{rotulo('cliente.primeiro_nome')}]!
@@ -49,11 +48,14 @@ RSpec.describe Autonomia::Guide::CartaoDaCampanha do
       expect(texto[:ajustes]).to eq(0)
     end
 
-    it 'com hora marcada, a frase diz o dia e o cartão diz até quando dá para cancelar', :aggregate_failures do
+    it 'com hora marcada, a frase diz o dia e o cartão diz que dá para cancelar', :aggregate_failures do
       pessoa('Ana', '+5511911110001')
-      expect(descrever('POST campaigns', corpo: corpo)).to include(frase: 'Mandar a campanha "Natal" no dia 24/12, às 10h.',
-                                                                   volta: 'Dá para cancelar até 24/12, às 10h.')
-      expect(descrever('POST campaigns', corpo: corpo.merge(scheduled_at: '2030-12-24T13:30:00Z'))[:volta]).to end_with('às 10h30.')
+      travel_to(Time.zone.parse('2030-12-01T12:00:00Z')) do
+        expect(descrever('POST campaigns', corpo: corpo)).to include(frase: 'Mandar a campanha "Natal" no dia 24/12 (terça-feira), às 10h.',
+                                                                     volta: 'Dá para cancelar até a hora do envio.')
+        expect(descrever('POST campaigns', corpo: corpo.merge(scheduled_at: '2030-12-24T13:30:00Z'))[:frase]).to end_with('às 10h30.')
+        expect(descrever('POST campaigns', corpo: corpo.merge(scheduled_at: '2031-12-24T13:00:00Z'))[:frase]).to include('24/12/2031')
+      end
     end
 
     it 'sem hora, diz que sai agora e não promete cancelar', :aggregate_failures do
@@ -61,32 +63,30 @@ RSpec.describe Autonomia::Guide::CartaoDaCampanha do
       texto = descrever('POST campaigns', corpo: corpo.except(:scheduled_at))
 
       expect(texto[:frase]).to eq('Mandar a campanha "Natal" agora.')
-      expect(texto[:detalhe]).to include("\nQuando: agora, assim que você confirmar\n")
-      expect(texto).not_to include(:volta, :conserto)
+      expect(texto.keys).not_to include(:volta, :conserto)
     end
 
     it 'sem etiqueta, pede o público e o botão leva a escolher', :aggregate_failures do
       texto = descrever('POST campaigns', corpo: corpo.merge(audience: []))
 
-      expect(texto[:detalhe]).to eq("Canal: Vendas (SMS)\n\nFalta escolher quem vai receber.")
-      expect(texto[:conserto]).to include(rotulo: 'Dizer quem recebe', pedido: a_string_including('públicos e etiquetas'))
+      expect(texto[:detalhe]).to eq('Canal: Vendas (SMS)')
+      expect(texto[:conserto]).to include(falta: 'Falta escolher quem vai receber.', rotulo: 'Dizer quem recebe',
+                                          pedido: a_string_including('públicos e etiquetas'))
     end
 
     it 'mandar agora para ninguém também leva a escolher', :aggregate_failures do
-      texto = descrever('POST campaigns', corpo: corpo.except(:scheduled_at))
+      conserto = descrever('POST campaigns', corpo: corpo.except(:scheduled_at))[:conserto]
 
-      expect(texto[:detalhe]).to end_with("\n\nHoje ninguém receberia esta campanha.")
-      expect(texto[:conserto]).to include(rotulo: 'Dizer quem recebe')
+      expect(conserto).to include(falta: 'Hoje ninguém receberia esta campanha.', rotulo: 'Dizer quem recebe')
+      expect(conserto.keys).not_to include(:mesmo_assim)
     end
 
-    it 'etiqueta sem ninguém, com hora marcada, diz qual é e ainda deixa confirmar', :aggregate_failures do
+    it 'etiqueta sem ninguém, com hora marcada, leva a escolher e deixa marcar assim mesmo', :aggregate_failures do
       texto = descrever('POST campaigns', corpo: corpo)
-      detalhe = texto[:detalhe]
 
-      expect(texto).not_to include(:conserto)
-
-      expect(detalhe).to include('Para quem: ninguém com a etiqueta "vip" por enquanto', "Tem presente.\n")
-      expect(detalhe).to end_with("\n\nHoje ninguém receberia esta campanha. Toque em \"Não, deixa como está\" e me diga quem deve receber.")
+      expect(texto[:detalhe]).to include('Para quem: ninguém com a etiqueta "vip" por enquanto', 'Tem presente.')
+      expect(texto[:conserto]).to include(falta: 'Hoje ninguém receberia esta campanha.', rotulo: 'Dizer quem recebe',
+                                          mesmo_assim: 'Deixar marcada assim mesmo')
     end
 
     it 'não monta campanha na conta nem revela caixa ou etiqueta de outra conta', :aggregate_failures do
@@ -133,14 +133,14 @@ RSpec.describe Autonomia::Guide::CartaoDaCampanha do
     TEXTO
   end
 
-  it 'no WhatsApp API lê a hora no fuso da conta, como o envio' do
+  it 'no WhatsApp API lê a hora no fuso da conta, como o envio', :aggregate_failures do
     caixa = create_whatsapp_api_inbox(account: conta, name: 'Balcão')
-    detalhe = descrever('POST whatsapp_api_campaigns', corpo: { title: 'Volta', inbox_id: caixa.id, message_body: 'Olá {{contact.name}}',
-                                                                scheduled_at: '2030-12-24T10:00',
-                                                                audience: [{ type: 'Label', id: etiqueta.id }] })[:detalhe]
+    texto = descrever('POST whatsapp_api_campaigns', corpo: { title: 'Volta', inbox_id: caixa.id, message_body: 'Olá {{contact.name}}',
+                                                              scheduled_at: '2030-12-24T10:00',
+                                                              audience: [{ type: 'Label', id: etiqueta.id }] })
 
-    expect(detalhe).to include('Canal: Balcão (WhatsApp do celular)', 'Quando: terça-feira, 24/12/2030, às 10:00',
-                               "Mensagem que o cliente recebe:\nOlá [#{rotulo('cliente.nome')}]")
+    expect(texto[:frase]).to end_with('(terça-feira), às 10h.')
+    expect(texto[:detalhe]).to include('Canal: Balcão (WhatsApp do celular)', "Mensagem que o cliente recebe:\nOlá [#{rotulo('cliente.nome')}]")
   end
 
   describe 'WhatsApp API' do
@@ -153,7 +153,7 @@ RSpec.describe Autonomia::Guide::CartaoDaCampanha do
                 audience: [{ type: 'Label', id: etiqueta.id }].to_json }
       texto = descrever('POST whatsapp_api_campaigns', caminho: { id: antiga.id }, corpo: corpo)
 
-      expect(texto[:frase]).to eq('Mandar a campanha "Nova" no dia 24/12, às 10h.')
+      expect(texto[:frase]).to start_with('Mandar a campanha "Nova" no dia 24/12')
       expect(texto[:detalhe]).to include('com a etiqueta "vip"')
       expect(texto.values.join).not_to include(antiga.title)
     end
@@ -214,6 +214,41 @@ RSpec.describe Autonomia::Guide::CartaoDaCampanha do
     expect(detalhe).not_to include('dalam 10')
   end
 
+  it 'variável do modelo sem ligação com o público leva a completar, mesmo preenchida no modelo' do
+    canal = create(:channel_whatsapp, account: conta, provider: 'whatsapp_cloud', sync_templates: false, validate_provider_config: false)
+    publico = conta.campaign_imports.create!(user: admin, status: :completed, mode: 'single_label', name: 'Clientes', campaign_name: 'Clientes',
+                                             channels: { 'whatsapp' => { 'enabled' => true, 'count' => 10 } })
+    corpo = { channel: 'whatsapp_cloud', campaign_import_id: publico.id,
+              campaign: { title: 'Entrega', inbox_id: canal.inbox.id,
+                          template_params: { name: 'sample_shipping_confirmation', language: 'id', processed_params: { body: { '1' => '10' } } } } }
+
+    expect(descrever('POST campaign_journey/campaigns', corpo: corpo)[:conserto]).to include(rotulo: 'Completar a mensagem')
+  end
+
+  it 'botão de link sem o endereço leva a completar', :aggregate_failures do
+    partes = [{ 'type' => 'BODY', 'text' => 'Seu pedido saiu.' },
+              { 'type' => 'BUTTONS', 'buttons' => [{ 'type' => 'URL', 'text' => 'Ver', 'url' => 'https://loja.test/{{1}}' }] }]
+    canal = create(:channel_whatsapp, account: conta, provider: 'whatsapp_cloud', sync_templates: false, validate_provider_config: false)
+    canal.update!(message_templates: [{ 'name' => 'saiu', 'language' => 'pt_BR', 'status' => 'APPROVED', 'components' => partes }])
+    pessoa('Ana', '+5511911110001')
+    pedir = lambda do |processados|
+      descrever('POST campaigns', corpo: { title: 'Saiu', inbox_id: canal.inbox.id, audience: [{ type: 'Label', id: etiqueta.id }],
+                                           template_params: { name: 'saiu', language: 'pt_BR', processed_params: processados } })
+    end
+
+    expect(pedir.call({})[:conserto]).to include(rotulo: 'Completar a mensagem')
+    expect(pedir.call({ buttons: [{ type: 'url', parameter: '10' }] }).keys).not_to include(:conserto)
+  end
+
+  it 'campo vazio na mensagem pede para completar, sem derrubar o cartão' do
+    caixa = create(:inbox, account: conta, channel: create(:channel_sms, account: conta))
+    pessoa('Ana', '+5511911110001')
+    texto = descrever('POST campaigns', corpo: { title: 'Oi', inbox_id: caixa.id, message: 'Oi {{.}}',
+                                                 audience: [{ type: 'Label', id: etiqueta.id }] })
+
+    expect(texto[:conserto]).to include(rotulo: 'Completar a mensagem')
+  end
+
   describe 'com duas versões' do
     let(:caixa) { create(:inbox, account: conta, channel: create(:channel_sms, account: conta)) }
 
@@ -230,7 +265,7 @@ RSpec.describe Autonomia::Guide::CartaoDaCampanha do
 
     it 'com muita gente, conta o teste e a escolha' do
       expect(com_publico_de(1284, 'compras')).to end_with(<<~TEXTO.chomp)
-        Primeiro, uma parte das pessoas recebe a versão 1 ou a versão 2. Depois de 24 horas, as outras recebem a melhor em compras.
+        Primeiro, uma parte das pessoas recebe a versão 1 ou a versão 2. Depois de 24 horas, as outras recebem a que teve mais compras.
 
         Versão 1:
         10% hoje
@@ -259,8 +294,7 @@ RSpec.describe Autonomia::Guide::CartaoDaCampanha do
     texto = descrever('POST campaigns', corpo: corpo)
 
     expect(texto[:detalhe]).to include('dalam [falta preencher] hari kerja')
-    expect(texto[:detalhe]).to end_with('Falta preencher uma parte da mensagem.')
-    expect(texto[:conserto]).to include(rotulo: 'Completar a mensagem')
+    expect(texto[:conserto]).to include(falta: 'Falta preencher uma parte da mensagem.', rotulo: 'Completar a mensagem')
   end
 
   it 'campo em formato inesperado não derruba o cartão', :aggregate_failures do
@@ -308,8 +342,7 @@ RSpec.describe Autonomia::Guide::CartaoDaCampanha do
       expect(texto[:frase]).to eq('Mandar a campanha "Boletim" agora.')
       expect(texto[:detalhe]).to eq(<<~TEXTO.chomp)
         Canal: E-mail (sender@example.org)
-        Para quem: até 2 pessoas que ainda não receberam
-        Quando: agora, assim que você confirmar
+        Para quem: até 2 pessoas
         Assunto: Novidades para [#{rotulo('cliente.nome')}]
 
         Começo do e-mail:
@@ -318,10 +351,25 @@ RSpec.describe Autonomia::Guide::CartaoDaCampanha do
       TEXTO
     end
 
-    it 'e-mail agendado diz até quando dá para cancelar' do
+    it 'e-mail agendado diz o dia e que dá para cancelar', :aggregate_failures do
       texto = descrever('POST email_campaigns/campaigns/:id/schedule', caminho: { id: email.id }, corpo: { scheduled_at: '2030-12-26T12:00:00Z' })
 
-      expect(texto).to include(frase: 'Mandar a campanha "Boletim" no dia 26/12, às 9h.', volta: 'Dá para cancelar até 26/12, às 9h.')
+      expect(texto[:frase]).to end_with('(quinta-feira), às 9h.')
+      expect(texto[:volta]).to eq('Dá para cancelar até a hora do envio.')
+    end
+
+    it 'ao retomar, conta só quem ainda não recebeu' do
+      email.email_campaign_recipients.first.update!(status: :sent, sent_at: Time.current)
+
+      expect(descrever('POST email_campaigns/campaigns/:id/resume', caminho: { id: email.id })[:detalhe])
+        .to include('Para quem: até 1 pessoa que ainda não recebeu')
+    end
+
+    it 'e-mail sem assunto leva a completar em vez de falhar no toque' do
+      email.update!(subject: '')
+
+      expect(descrever('POST email_campaigns/campaigns/:id/send_now', caminho: { id: email.id })[:conserto])
+        .to include(rotulo: 'Completar a mensagem')
     end
 
     it 'apagar não diz quando sai' do
