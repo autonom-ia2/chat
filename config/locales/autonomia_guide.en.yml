@@ -195,18 +195,23 @@ en:
         canal: 'Channel'
         para_quem: 'To'
         quando: 'When'
-        mensagem: 'Message'
+        mensagem: 'Message the customer gets'
+        uma_parte: 'Some of the customers get'
+        outra_parte: 'The others get'
+        comeco_do_email: 'Start of the email'
         assina: 'Signed by'
         assunto: 'Subject'
+        outro_assunto: 'Subject for the others'
         canais:
           whatsapp: 'Official WhatsApp'
-          whatsapp_api: 'WhatsApp API'
+          whatsapp_api: 'WhatsApp on the phone'
           sms: 'SMS'
           email: 'E-mail'
           site: 'website'
         agora: 'now, as soon as you confirm'
         rascunho: 'stays as a draft, nothing goes out now'
-        formato_da_hora: '%b %-d, %Y at %H:%M'
+        formato_da_hora: '%{dia}, %b %-d, %Y at %H:%M'
+        dias: [Sunday, Monday, Tuesday, Wednesday, Thursday, Friday, Saturday]
         no_site: 'as soon as the person opens the page'
         no_site_desligada: 'stays off, nobody sees it'
         so_no_horario: 'only during business hours'
@@ -219,7 +224,11 @@ en:
           one: '%{pessoas} with the label %{nomes}'
           other: '%{pessoas} with the labels %{nomes}'
         ou: ' or '
-        sem_etiqueta: 'nobody, because no label was chosen'
+        milhar: ','
+        sem_etiqueta: 'nobody yet. Tap "No, leave it as is" and tell me who should get it'
+        ninguem: 'nobody'
+        todos: '%{pessoas}, out of all your contacts'
+        menos: 'except whoever has the label %{nomes}'
         publico: '%{pessoas} from the audience %{nome}'
         ate_pessoas:
           zero: 'nobody right now'
@@ -229,6 +238,18 @@ en:
           zero: 'nobody waiting to receive it'
           one: '1 person who has not received it yet'
           other: '%{total} people who have not received it yet'
+        topo:
+          image: '[Photo]'
+          video: '[Video]'
+          document: '[Document]'
+          location: '[Location]'
+          product: '[Product]'
+        botoes:
+          one: 'Button: %{nomes}'
+          other: 'Buttons: %{nomes}'
+        cartoes:
+          one: '[1 card to swipe]'
+          other: '[%{count} cards to swipe]'
       tarefa:
         motivo:
           pessoa: 'You paused it.'

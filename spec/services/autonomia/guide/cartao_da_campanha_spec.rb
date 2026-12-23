@@ -40,10 +40,10 @@ RSpec.describe Autonomia::Guide::CartaoDaCampanha do
       expect(texto[:detalhe]).to eq(<<~TEXTO.chomp)
         Campanha: Natal
         Canal: Vendas (SMS)
-        Para quem: até 2 pessoas com a etiqueta vip
-        Quando: 24/12/2030 às 10:00
+        Para quem: até 2 pessoas com a etiqueta "vip"
+        Quando: terça-feira, 24/12/2030, às 10:00
 
-        Mensagem:
+        Mensagem que o cliente recebe:
         Oi [#{rotulo('cliente.primeiro_nome')}]!
         Tem presente.
       TEXTO
@@ -73,14 +73,15 @@ RSpec.describe Autonomia::Guide::CartaoDaCampanha do
     canal.inbox.update!(name: 'Loja')
     pessoa('Com telefone', '+5511911110001')
     pessoa('Sem telefone', nil, email: 'nada@example.org')
-    create(:contact_inbox, inbox: canal.inbox, contact: pessoa('Só no WhatsApp', nil), source_id: '5511911110009')
+    create(:contact_inbox, inbox: canal.inbox, contact: pessoa('Só no WhatsApp', nil), source_id: 'BR.abc123')
+    create(:contact_inbox, inbox: canal.inbox, contact: pessoa('Número sem identidade', nil), source_id: '5511911110009')
     detalhe = descrever('POST campaigns', corpo: {
                           title: 'Entrega', inbox_id: canal.inbox.id, message: 'texto que não sai', audience: [{ type: 'Label', id: etiqueta.id }],
                           template_params: { name: 'sample_shipping_confirmation', language: 'id', processed_params: { body: { '1' => '3' } } }
                         })[:detalhe]
 
-    expect(detalhe).to include('Canal: Loja (WhatsApp Oficial)', 'Para quem: até 2 pessoas com a etiqueta vip',
-                               "Mensagem:\nPaket Anda sudah dikirim. Paket akan sampai dalam 3 hari kerja.")
+    expect(detalhe).to include('Canal: Loja (WhatsApp Oficial)', 'Para quem: até 2 pessoas com a etiqueta "vip"',
+                               "Mensagem que o cliente recebe:\nPaket Anda sudah dikirim. Paket akan sampai dalam 3 hari kerja.")
     expect(detalhe).not_to include('texto que não sai')
   end
 
@@ -95,7 +96,7 @@ RSpec.describe Autonomia::Guide::CartaoDaCampanha do
       Para quem: quem visitar https://loja.test
       Quando: 10 segundos depois que a pessoa abrir a página
 
-      Mensagem:
+      Mensagem que o cliente recebe:
       Precisa de ajuda?
     TEXTO
   end
@@ -106,7 +107,8 @@ RSpec.describe Autonomia::Guide::CartaoDaCampanha do
                                                                 scheduled_at: '2030-12-24T10:00',
                                                                 audience: [{ type: 'Label', id: etiqueta.id }] })[:detalhe]
 
-    expect(detalhe).to include('Canal: Balcão (WhatsApp API)', 'Quando: 24/12/2030 às 10:00', "Mensagem:\nOlá [#{rotulo('cliente.nome')}]")
+    expect(detalhe).to include('Canal: Balcão (WhatsApp do celular)', 'Quando: terça-feira, 24/12/2030, às 10:00',
+                               "Mensagem que o cliente recebe:\nOlá [#{rotulo('cliente.nome')}]")
   end
 
   describe 'WhatsApp API' do
@@ -118,7 +120,7 @@ RSpec.describe Autonomia::Guide::CartaoDaCampanha do
                 audience: [{ type: 'Label', id: etiqueta.id }].to_json }
       detalhe = descrever('POST whatsapp_api_campaigns', caminho: { id: antiga.id }, corpo: corpo)[:detalhe]
 
-      expect(detalhe).to include('Campanha: Nova', 'com a etiqueta vip')
+      expect(detalhe).to include('Campanha: Nova', 'com a etiqueta "vip"')
       expect(detalhe).not_to include(antiga.title)
     end
 
@@ -127,8 +129,37 @@ RSpec.describe Autonomia::Guide::CartaoDaCampanha do
       pessoa('Ana', '+5511911110001')
 
       expect(descrever('POST whatsapp_api_campaigns/:id/cancel', caminho: { id: agendada.id })[:detalhe])
-        .to include('Para quem: até 1 pessoa com a etiqueta vip')
+        .to include('Para quem: até 1 pessoa com a etiqueta "vip"')
     end
+  end
+
+  # As campanhas da Automação dizem o público com "todos os contatos" e etiquetas de fora.
+  it 'conta todos os contatos, menos a etiqueta de fora' do
+    canal = create(:channel_whatsapp, account: conta, provider: 'whatsapp_cloud', sync_templates: false, validate_provider_config: false)
+    pessoa('De fora', '+5511911110001')
+    create(:contact, account: conta, phone_number: '+5511911110002')
+    detalhe = descrever('POST campaigns', corpo: { title: 'Todos', inbox_id: canal.inbox.id,
+                                                   audience: [{ type: 'AllContacts' }, { type: 'ExcludeLabel', id: etiqueta.id }] })[:detalhe]
+
+    expect(detalhe).to include('Para quem: até 1 pessoa, de todos os seus contatos, menos quem tem a etiqueta "vip"')
+  end
+
+  it 'mostra o modelo inteiro: foto, texto, rodapé e botões' do
+    partes = [{ 'type' => 'HEADER', 'format' => 'IMAGE' }, { 'type' => 'BODY', 'text' => 'Oi {{1}}, chegou!' },
+              { 'type' => 'FOOTER', 'text' => 'Loja Centro' },
+              { 'type' => 'BUTTONS', 'buttons' => ['Quero', 'Agora não'].map { |nome| { 'type' => 'QUICK_REPLY', 'text' => nome } } }]
+    canal = create(:channel_whatsapp, account: conta, provider: 'whatsapp_cloud', sync_templates: false, validate_provider_config: false)
+    canal.update!(message_templates: [{ 'name' => 'chegou', 'language' => 'pt_BR', 'status' => 'APPROVED', 'components' => partes }])
+    parametros = { name: 'chegou', language: 'pt_BR', processed_params: { body: { '1' => '{{contact.first_name}}' } } }
+    detalhe = descrever('POST campaigns', corpo: { title: 'Chegou', inbox_id: canal.inbox.id, template_params: parametros })[:detalhe]
+
+    expect(detalhe).to end_with(<<~TEXTO.chomp)
+      Mensagem que o cliente recebe:
+      [Foto]
+      Oi [#{rotulo('cliente.primeiro_nome')}], chegou!
+      Loja Centro
+      Botões: Quero, Agora não
+    TEXTO
   end
 
   # As variáveis do público valem no envio por cima das do modelo: o cartão mostra as que saem.
@@ -145,9 +176,28 @@ RSpec.describe Autonomia::Guide::CartaoDaCampanha do
     expect(detalhe).not_to include('dalam 10')
   end
 
+  it 'com duas versões, mostra as duas' do
+    caixa = create(:inbox, account: conta, channel: create(:channel_sms, account: conta))
+    corpo = { channel: 'sms', campaign: { title: 'Teste', inbox_id: caixa.id, message: '10% hoje',
+                                          duas_versoes: { criterio: 'respostas', segunda: { message_body: '20% hoje' } } } }
+
+    expect(descrever('POST campaign_journey/campaigns', corpo: corpo)[:detalhe])
+      .to end_with("Uma parte dos clientes recebe:\n10% hoje\n\nA outra parte recebe:\n20% hoje")
+  end
+
+  it 'variável em formato inesperado não derruba o cartão' do
+    corpo = { channel: 'sms', campaign: { title: 'Teste', message: 'Oi', variable_bindings: { '1' => '20' }, template_params: 'x' } }
+
+    expect(descrever('POST campaign_journey/campaigns', corpo: corpo)[:detalhe]).to include('Campanha: Teste')
+  end
+
   describe 'campanha que já existe' do
     # O `:id` do e-mail é o de email_campaigns: antes, o cartão procurava em campaigns e podia dizer o nome de outra.
-    let(:email) { create(:email_campaign, account: conta, name: 'Boletim', subject: 'Novidades') }
+    let(:email) { create(:email_campaign, account: conta, name: 'Boletim', subject: 'Novidades para {{ nome }}', body_html: corpo) }
+    let(:corpo) do
+      '<html><head><title>x</title><style>p{}</style></head><body><p>Oi <b>{{ primeiro_nome }}</b>!</p><p>Frete grátis até sexta.</p>' \
+        '<div class="footer-locked"><a href="{{ unsubscribe_url }}">Descadastrar</a></div></body></html>'
+    end
 
     before { create_list(:email_campaign_recipient, 2, email_campaign: email) }
 
@@ -160,7 +210,11 @@ RSpec.describe Autonomia::Guide::CartaoDaCampanha do
         Canal: E-mail (sender@example.org)
         Para quem: 2 pessoas que ainda não receberam
         Quando: agora, assim que você confirmar
-        Assunto: Novidades
+        Assunto: Novidades para [#{rotulo('cliente.nome')}]
+
+        Começo do e-mail:
+        Oi [#{rotulo('cliente.primeiro_nome')}]!
+        Frete grátis até sexta.
       TEXTO
     end
 

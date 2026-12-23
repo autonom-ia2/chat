@@ -31,10 +31,14 @@ class Autonomia::Guide::CartaoDaCampanha::DoWhatsappApi < Autonomia::Guide::Cart
     legivel(modelo&.body.presence || @valores['message_body'].to_s)
   end
 
+  def segunda = (da_segunda(caixa, segunda_gravada(ligacao)) if gravada)
+
   private
 
+  def ligacao = (@ligacao ||= ::CampaignAudienceLink.for_campaign(gravada))
+
   def do_publico_escolhido
-    publico = ::CampaignAudienceLink.for_campaign(gravada)&.campaign_import
+    publico = ligacao&.campaign_import
     publico ? pelo_publico(publico, 'whatsapp') : pelas_etiquetas(gravada.audience)
   end
 

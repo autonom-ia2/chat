@@ -28,11 +28,14 @@ class Autonomia::Guide::CartaoDaCampanha::DaConta < Autonomia::Guide::CartaoDaCa
   def assina = (@account.users.find_by(id: @valores['sender_id'])&.name if @valores['sender_id'])
 
   def mensagem
-    variaveis = do_publico(ligacao&.variable_bindings, ligacao&.variable_defaults)
     (do_modelo(caixa, campanha.template_params, variaveis) if tipo == 'Whatsapp') || legivel(campanha.message.to_s)
   end
 
+  def segunda = da_segunda(caixa, segunda_gravada(ligacao), parametros: campanha.template_params, variaveis: variaveis)
+
   private
+
+  def variaveis = do_publico(ligacao&.variable_bindings, ligacao&.variable_defaults)
 
   # `:id` de campaigns é o número que a conta vê (display_id), e não o do banco.
   def campanha

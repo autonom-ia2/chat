@@ -20,9 +20,6 @@ class Autonomia::Guide::CartaoDaCampanha
     'POST email_campaigns/campaigns/:id/cancel' => :DoEmail,
     'DELETE email_campaigns/campaigns/:id' => :DoEmail
   }.freeze
-  # Apagar e cancelar não mandam nada: "quando sai" ali seria mentira.
-  NAO_ENVIAM = ['DELETE campaigns/:id', 'POST whatsapp_api_campaigns/:id/cancel',
-                'POST email_campaigns/campaigns/:id/cancel', 'DELETE email_campaigns/campaigns/:id'].freeze
   # Quem não alcança as campanhas não lê o conteúdo delas pelo cartão.
   CHAVE = 'campaign_view'.freeze
 
@@ -32,24 +29,27 @@ class Autonomia::Guide::CartaoDaCampanha
     return unless leitor && account_user&.permission_granted?(CHAVE)
 
     lida = const_get(leitor).new(account: account, acao: acao.to_s, id: caminho['id'], valores: valores)
-    new(acao.to_s, lida) if lida.existe?
+    new(lida) if lida.existe?
   end
 
-  def initialize(acao, lida)
-    @acao = acao
+  def initialize(lida)
     @lida = lida
   end
 
-  # As linhas, já com o rótulo. O que não deu para saber não vira linha. A mensagem fecha o cartão, separada, como o cliente
-  # a recebe.
+  # As linhas, já com o rótulo. O que não deu para saber não vira linha.
   def linhas
     itens = { nome: @lida.nome, canal: @lida.canal, para_quem: @lida.para_quem }
-    itens.merge!(quando: @lida.quando, assina: @lida.assina, assunto: @lida.assunto) if envia?
+    itens.merge!(quando: @lida.quando, assina: @lida.assina, assunto: @lida.assunto, outro_assunto: @lida.outro_assunto) if @lida.envia?
     itens.compact_blank.map { |item, valor| "#{rotulo(item)}: #{valor}" }
   end
 
+  # A mensagem fecha o cartão, separada, como o cliente a recebe. Com duas versões, as duas.
   def mensagem
-    "\n#{rotulo(:mensagem)}:\n#{@lida.mensagem}" if envia? && @lida.mensagem.present?
+    return if !@lida.envia? || @lida.mensagem.blank?
+
+    textos = { @lida.titulo_da_mensagem => @lida.mensagem }
+    textos = { uma_parte: @lida.mensagem, outra_parte: @lida.segunda } if @lida.segunda.present?
+    textos.map { |titulo, conteudo| "\n#{rotulo(titulo)}:\n#{conteudo}" }.join("\n")
   end
 
   # Os campos do pedido que as linhas já contam; o resto continua aparecendo como em qualquer ação.
@@ -57,6 +57,5 @@ class Autonomia::Guide::CartaoDaCampanha
 
   private
 
-  def envia? = NAO_ENVIAM.exclude?(@acao)
   def rotulo(item) = I18n.t("autonomia.guide.campanha.#{item}")
 end

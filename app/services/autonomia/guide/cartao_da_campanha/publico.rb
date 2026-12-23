@@ -1,0 +1,78 @@
+# Para quem a campanha vai, com quantas pessoas podem receber. A mesma regra do envio, sem gravar nada.
+module Autonomia::Guide::CartaoDaCampanha::Publico
+  TODOS = ::Autonomia::Automacao::CampanhaSemEtiquetas::TODOS
+  FORA = ::Autonomia::Automacao::CampanhaSemEtiquetas::TIPO
+
+  private
+
+  # O público escolhido por etiqueta. O número é o de agora: o público é lido no envio. `caixa` é a do WhatsApp Oficial,
+  # que também aceita "todos os contatos" e etiquetas de fora (as campanhas da Automação).
+  def pelas_etiquetas(publico, caixa: nil)
+    itens = itens_do(publico, caixa)
+    dentro = titulos(itens, 'Label')
+    todos = itens.any? { |item| item[:type] == TODOS }
+    return texto(envia? ? 'sem_etiqueta' : 'ninguem') unless todos || dentro.any?
+
+    fora = titulos(itens, FORA)
+    quem = quem_recebe(dentro, todos, ate(quantas_recebem(escolhidos(dentro, fora, todos), caixa)))
+    [quem, (texto('menos', nomes: entre_aspas(fora)) if fora.any?)].compact.join(', ')
+  end
+
+  def itens_do(publico, caixa)
+    itens = em_lista(publico).grep(Hash).map(&:with_indifferent_access)
+    caixa ? itens : itens.select { |item| item[:type] == 'Label' }
+  end
+
+  def quem_recebe(dentro, todos, pessoas)
+    todos ? texto('todos', pessoas: pessoas) : texto('etiquetas', count: dentro.size, nomes: entre_aspas(dentro), pessoas: pessoas)
+  end
+
+  def titulos(itens, tipo)
+    ids = itens.filter_map { |item| item[:id] if item[:type] == tipo }
+    @account.labels.where(id: ids).order(:title).pluck(:title)
+  end
+
+  def entre_aspas(nomes)
+    nomes.map { |nome| "\"#{nome}\"" }.to_sentence(two_words_connector: texto('ou'), last_word_connector: texto('ou'))
+  end
+
+  def escolhidos(dentro, fora, todos)
+    contatos = todos ? @account.contacts : @account.contacts.tagged_with(dentro, any: true)
+    fora.empty? ? contatos : contatos.where.not(id: @account.contacts.tagged_with(fora, any: true).reselect(:id))
+  end
+
+  # Sem quem recusou, está bloqueado ou não tem para onde mandar.
+  def quantas_recebem(contatos, caixa)
+    alcancaveis = contatos.campaign_reachable
+    com_telefone = alcancaveis.where.not(phone_number: [nil, '']).distinct.count(:id)
+    caixa ? com_telefone + so_pelo_whatsapp(alcancaveis, caixa) : com_telefone
+  end
+
+  # O WhatsApp Oficial também manda para quem não tem telefone e tem uma só identidade do WhatsApp nesta caixa.
+  def so_pelo_whatsapp(alcancaveis, caixa)
+    sem_telefone = alcancaveis.where(phone_number: [nil, '']).reselect(:id)
+    ligados = caixa.contact_inboxes.where(contact_id: sem_telefone).pluck(:contact_id, :source_id)
+    identidades = ligados.select { |_, id| id.to_s.delete_prefix('whatsapp:').match?(RegexHelper::WHATSAPP_BSUID_REGEX) }
+    identidades.group_by(&:first).count { |_, da_pessoa| da_pessoa.one? }
+  end
+
+  # O WhatsApp API aceita o público como texto JSON; o que não se lê é público vazio, como no envio.
+  def em_lista(publico)
+    Array.wrap(publico.is_a?(String) ? JSON.parse(publico) : publico)
+  rescue JSON::ParserError
+    []
+  end
+
+  # O público salvo e quantas pessoas ele tem no canal, contadas quando ele foi salvo.
+  def pelo_publico(publico, canal)
+    return if publico.nil?
+
+    nome = publico.name.presence || publico.campaign_name
+    total = publico.channels.to_h.dig(canal, 'count')
+    total ? texto('publico', nome: nome, pessoas: ate(total)) : nome
+  end
+
+  def ate(total) = texto('ate_pessoas', count: total, total: numero(total))
+  def faltam(total) = texto('faltam_pessoas', count: total, total: numero(total))
+  def numero(total) = ActiveSupport::NumberHelper.number_to_delimited(total, delimiter: texto('milhar'))
+end

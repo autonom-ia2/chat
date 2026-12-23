@@ -195,18 +195,23 @@ pt_BR:
         canal: 'Canal'
         para_quem: 'Para quem'
         quando: 'Quando'
-        mensagem: 'Mensagem'
+        mensagem: 'Mensagem que o cliente recebe'
+        uma_parte: 'Uma parte dos clientes recebe'
+        outra_parte: 'A outra parte recebe'
+        comeco_do_email: 'Começo do e-mail'
         assina: 'Quem assina'
         assunto: 'Assunto'
+        outro_assunto: 'Assunto para a outra parte'
         canais:
           whatsapp: 'WhatsApp Oficial'
-          whatsapp_api: 'WhatsApp API'
+          whatsapp_api: 'WhatsApp do celular'
           sms: 'SMS'
           email: 'E-mail'
           site: 'site'
         agora: 'agora, assim que você confirmar'
         rascunho: 'fica em rascunho, nada sai agora'
-        formato_da_hora: '%d/%m/%Y às %H:%M'
+        formato_da_hora: '%{dia}, %d/%m/%Y, às %H:%M'
+        dias: [domingo, segunda-feira, terça-feira, quarta-feira, quinta-feira, sexta-feira, sábado]
         no_site: 'assim que a pessoa abrir a página'
         no_site_desligada: 'fica desligada, não aparece para ninguém'
         so_no_horario: 'só no horário de atendimento'
@@ -219,7 +224,11 @@ pt_BR:
           one: '%{pessoas} com a etiqueta %{nomes}'
           other: '%{pessoas} com as etiquetas %{nomes}'
         ou: ' ou '
-        sem_etiqueta: 'ninguém, porque nenhuma etiqueta foi escolhida'
+        milhar: '.'
+        sem_etiqueta: 'ninguém ainda. Toque em "Não, deixa como está" e me diga quem deve receber'
+        ninguem: 'ninguém'
+        todos: '%{pessoas}, de todos os seus contatos'
+        menos: 'menos quem tem a etiqueta %{nomes}'
         publico: '%{pessoas} do público %{nome}'
         ate_pessoas:
           zero: 'ninguém agora'
@@ -229,6 +238,18 @@ pt_BR:
           zero: 'ninguém na fila para receber'
           one: '1 pessoa que ainda não recebeu'
           other: '%{total} pessoas que ainda não receberam'
+        topo:
+          image: '[Foto]'
+          video: '[Vídeo]'
+          document: '[Documento]'
+          location: '[Localização]'
+          product: '[Produto]'
+        botoes:
+          one: 'Botão: %{nomes}'
+          other: 'Botões: %{nomes}'
+        cartoes:
+          one: '[1 cartão para passar para o lado]'
+          other: '[%{count} cartões para passar para o lado]'
       tarefa:
         motivo:
           pessoa: 'Você pausou.'

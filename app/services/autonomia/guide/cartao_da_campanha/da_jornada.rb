@@ -32,11 +32,16 @@ class Autonomia::Guide::CartaoDaCampanha::DaJornada < Autonomia::Guide::CartaoDa
   def mensagem
     return if email?
 
-    do_modelo(caixa, @valores['template_params'], do_publico(@valores['variable_bindings'], @valores['variable_defaults'])) ||
-      legivel((@valores['message_body'] || @valores['message']).to_s)
+    do_modelo(caixa, @valores['template_params'], variaveis) || legivel((@valores['message_body'] || @valores['message']).to_s)
+  end
+
+  def segunda
+    da_segunda(caixa, campos(@valores['duas_versoes'])[:segunda], parametros: @valores['template_params'], variaveis: variaveis) unless email?
   end
 
   private
+
+  def variaveis = do_publico(@valores['variable_bindings'], @valores['variable_defaults'])
 
   def email? = @valores['channel'] == 'email'
   def caixa = (@caixa ||= @account.inboxes.find_by(id: @valores['inbox_id']))
