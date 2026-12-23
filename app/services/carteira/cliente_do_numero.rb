@@ -42,7 +42,7 @@ class Carteira::ClienteDoNumero
     @ficha = Carteira::FichaDoNumero.new(account, contact_inbox)
   end
 
-  delegate :so_com_a_equipe?, to: :@ficha
+  delegate :so_com_a_equipe?, :atencao, to: :@ficha
 
   # -> os seguros (relation) de quem escreve: os do CPF confirmado e os da ficha deste número. nil quando não se sabe quem é.
   def seguros

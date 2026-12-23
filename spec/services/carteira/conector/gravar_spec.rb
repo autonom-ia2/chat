@@ -207,6 +207,23 @@ RSpec.describe Carteira::Conector::Gravar, :aggregate_failures do
     expect(Relacionamentos::Documentos.new(account).donos('40050060007')).to eq([pessoa])
   end
 
+  # #4066
+  it 'o seguro que chegou à ficha só pelo e-mail não dá o CPF dele a ela, e a renovação dele nasce com a mesma dúvida' do
+    pessoa = create(:contact, account: account, name: 'Pessoa Exemplo Seis', phone_number: '+5511900000066')
+    velho_comeca = agora.to_date - 300
+    velho = criar_apolice(pessoa, seguradora: 'Seguradora Azul (exemplo)', numero: '2001', origem: 'planilha', origem_ref: 'ref-email',
+                                  inicio_vigencia: velho_comeca, fim_vigencia: velho_comeca + 1.year)
+    velho.eventos.create!(tipo: 'chegou_planilha', quando: Time.current, valores: { Carteira::SoPeloEmail::CHAVE => true })
+    gravar_a_busca(busca_com(registro(ref: 'ref-email', inicio: velho_comeca)))
+    gravar_a_busca(busca_com(registro(ref: 'ref-email', inicio: velho_comeca + 1.year)))
+
+    expect(velho.reload.dono_documento).to eq('10020030088')
+    expect(Relacionamentos::Documentos.new(account).ler(pessoa)).to be_nil
+    novo = Carteira::Apolice.find_by!(account_id: account.id, inicio_vigencia: velho_comeca + 1.year)
+    expect(novo.contact).to eq(pessoa)
+    expect(Carteira::SoPeloEmail.dos(Carteira::Apolice.where(account_id: account.id))).to contain_exactly(velho, novo)
+  end
+
   # G3 do #3030: dois termos da mesma apólice, na mesma busca, em ordem inversa.
   it 'o termo velho entra antes do novo: saem ligados, e o velho não fica esperando renovação' do
     velho_comeca = agora.to_date - 300

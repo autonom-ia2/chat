@@ -85,8 +85,13 @@ class Carteira::Conector::Gravar
     resultado = guardar(lido, dono)
     return item.update!(estado: IGUAL) if nada_mudou?(resultado)
 
-    Carteira::Renovacao::Ligar.new(resultado.apolice, user: @leitura.user).sozinha if resultado.situacao == Carteira::Guardar::NOVA
+    nasceu(resultado.apolice, dono) if resultado.situacao == Carteira::Guardar::NOVA
     item.update!(estado: 'trazido', apolice: resultado.apolice, contact: dono.pessoa, **campos_depois(lido, dono))
+  end
+
+  def nasceu(apolice, dono)
+    Carteira::SoPeloEmail.herdar(apolice, dono.apolice) if dono.apolice
+    Carteira::Renovacao::Ligar.new(apolice, user: @leitura.user).sozinha
   end
 
   # `igual` com um passo desta busca no seguro é a origem que subiu (da planilha ou do PDF para o conector): mudou, e liga.

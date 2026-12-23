@@ -42,6 +42,7 @@ class Carteira::Renovacao::ApoliceNova
     Carteira::Apolice.transaction(requires_new: true) do
       guardada = gravador.call(dados, contato: @anterior.contact, empresa: @anterior.company, documento: @documento)
       conferir_que_nasceu(guardada.situacao)
+      Carteira::SoPeloEmail.herdar(guardada.apolice, @anterior)
       Carteira::Renovacao::Ligar.new(guardada.apolice, user: @user).com(@anterior, anotar: false)
     end
   end

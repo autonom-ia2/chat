@@ -17,9 +17,9 @@
 class Carteira::SegurosParaOAgente
   MAXIMO = 8
   COBERTURAS_MAXIMO = 2_800
-  # O que os seguros e as coberturas podem ocupar: o teto da saída sem a orientação, os nomes dos campos e a assistência de
-  # outro carro (Carteira::AssistenciaPelaPlaca).
-  ESPACO = 4_900
+  # O que os seguros e as coberturas podem ocupar: o teto da saída sem a orientação, os nomes dos campos, a assistência de
+  # outro carro (Carteira::AssistenciaPelaPlaca) e o aviso de outro seguro a conferir (Carteira::FichaDoNumero#atencao).
+  ESPACO = 4_650
   PARA_VER = 'consulte de novo com este `seguro`'.freeze
   SEM_COBERTURAS = 'não lidas: passe a pergunta para a equipe'.freeze
   A_LER = 'ainda não lidas: se ele perguntou disso, consulte de novo com `cobertura` true'.freeze

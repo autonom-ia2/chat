@@ -176,8 +176,8 @@ class Autonomia::Agents::Tools::Native::SegurosDoCliente < Autonomia::Agents::To
     return sem_os_seguros(ou_com_a_equipe(cliente.bloqueado? ? :muitas_tentativas : :precisa_confirmar, cliente)) if apolices.nil?
 
     seguros = para_o_agente(apolices)
-    dele = seguros.call
-    return sem_os_seguros(:sem_seguro) if dele[:seguros].empty?
+    dele = { **seguros.call, **cliente.atencao(apolices) }
+    return sem_os_seguros(dele.key?(:atencao) ? :a_conferir : :sem_seguro) if dele[:seguros].empty?
 
     volta_da_cobertura(seguros)
     @reconhecido = cliente.documento ? :cpf : :ficha

@@ -4,6 +4,8 @@
 #
 # - Fonte com outro telefone ou sem telefone: marca, também na ficha que já tem outros (a família usa um e-mail só).
 # - Trazido de novo com o telefone da ficha ou com o CPF: a marca sai.
+# - A renovação dele nasce com a marca (`herdar`), e o CPF que o conector traz para ele não vira o CPF da ficha
+#   (Carteira::Conector::PessoaDoRegistro): seria o seguro dizendo de quem é a ficha.
 module Carteira::SoPeloEmail
   CHAVE = 'so_pelo_email'.freeze
 
@@ -16,6 +18,13 @@ module Carteira::SoPeloEmail
 
     marcar(apolice, true) if resultado.situacao == Carteira::Guardar::NOVA && apolice.contact.phone_number.present?
   end
+
+  # nova: a apólice que nasceu na ficha de `anterior`, por causa dela.
+  def herdar(nova, anterior)
+    marcar(nova, true) if marcado?(anterior)
+  end
+
+  def marcado?(apolice) = dos(Carteira::Apolice.where(id: apolice.id)).exists?
 
   # Dos seguros (relation), os marcados.
   def dos(apolices) = apolices.where(id: marcados(apolices))

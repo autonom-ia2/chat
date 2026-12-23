@@ -4,18 +4,19 @@
 # 2. o seguro que já está na carteira com a mesma seguradora e o mesmo número, do mesmo termo, pela MESMA regra do
 #    gravador (Carteira::Termo.achar, a de Carteira::Guardar#achar). É o seguro que veio antes pela planilha ou à mão, cuja
 #    pessoa pode não ter o documento guardado: ela é a dona, e o CPF/CNPJ do registro fica guardado nela (`de`), se ela
-#    ainda não tem um desse tipo. Sem isso, o mesmo seguro nasceria de novo numa pessoa nova (ou seria recusado);
+#    ainda não tem um desse tipo e o seguro não chegou a ela só pelo e-mail (Carteira::SoPeloEmail). Sem isso,
+#    o mesmo seguro nasceria de novo numa pessoa nova (ou seria recusado);
 # 3. o CPF/CNPJ do segurado (só dígitos, conferido) é procurado na tabela de documentos da conta (decisão R1, como nos
 #    PDFs: Carteira::Trazer::Pdfs::PessoaDoItem). O CNPJ de uma empresa da conta (Enterprise) é a empresa segurada;
 # 4. documento que ninguém tem, com o nome do segurado: a pessoa nasce agora (sem telefone, que a plataforma não tem; o
 #    e-mail só se ainda não é de outra pessoa da conta), e o documento fica guardado nela.
 # NUNCA pelo nome: sem seguro guardado e sem documento, não há como saber quem é, e o registro não entra.
 #
-# `de` devolve um Dono(pessoa:, empresa:, nova:, ja_na_carteira:) ou nil. `ja_na_carteira`: o registro é um seguro que já
-# está na carteira (o mesmo termo), que a gravação atualiza. `achar` é o mesmo sem criar ninguém e sem guardar documento:
-# é o que o Conferir usa para contar. Nada daqui vai para log.
+# `de` devolve um Dono(pessoa:, empresa:, nova:, ja_na_carteira:, apolice:) ou nil. `ja_na_carteira`: o registro é um seguro que
+# já está na carteira (o mesmo termo), que a gravação atualiza. `apolice`: o seguro guardado que disse quem é.
+# `achar` é o mesmo sem criar ninguém e sem guardar documento: é o que o Conferir usa para contar. Nada daqui vai para log.
 class Carteira::Conector::PessoaDoRegistro
-  Dono = Struct.new(:pessoa, :empresa, :nova, :ja_na_carteira, keyword_init: true)
+  Dono = Struct.new(:pessoa, :empresa, :nova, :ja_na_carteira, :apolice, keyword_init: true)
 
   def initialize(account)
     @account = account
@@ -27,7 +28,7 @@ class Carteira::Conector::PessoaDoRegistro
     dono = achar(lido)
     return nova(lido) unless dono
 
-    guardar_o_documento(dono, lido) if dono.ja_na_carteira
+    guardar_o_documento(dono, lido) if dono.ja_na_carteira && !Carteira::SoPeloEmail.marcado?(dono.apolice)
     dono
   end
 
@@ -64,7 +65,7 @@ class Carteira::Conector::PessoaDoRegistro
   private
 
   def dono_do(apolice, ja_na_carteira)
-    Dono.new(pessoa: apolice.contact, empresa: apolice.company, nova: false, ja_na_carteira: ja_na_carteira)
+    Dono.new(pessoa: apolice.contact, empresa: apolice.company, nova: false, ja_na_carteira: ja_na_carteira, apolice: apolice)
   end
 
   def pelo_documento(lido)

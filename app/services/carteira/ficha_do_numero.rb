@@ -5,6 +5,9 @@
 # (`de_quem_se_declara?`) e a que tem seguros de mais de um CPF (`de_uma_pessoa_so?`). O seguro que chegou à ficha só pelo e-mail
 # não aparece por aqui (Carteira::SoPeloEmail), a não ser que o CPF dele seja o da ficha; os outros dela, sim.
 class Carteira::FichaDoNumero
+  # O que o agente lê junto dos seguros quando há outro que o cliente não vê.
+  OUTRO_A_CONFERIR = 'há outro seguro que a equipe precisa conferir. Não diga que ele está sem seguro nem que não renovou: se a ' \
+                     'pergunta depende disso, diga que a equipe já vai responder e passe para ela.'.freeze
   CANAIS_DE_QUEM_SE_DECLARA = %w[Channel::WebWidget Channel::Email].freeze
 
   def initialize(account, contact_inbox)
@@ -26,6 +29,15 @@ class Carteira::FichaDoNumero
   def so_com_a_equipe?
     dela = atuais(@na_ficha)
     telefone_da_ficha? && dela.exists? && dela.where.not(id: Carteira::SoPeloEmail.dos(dela).where(dono_documento: nil).select(:id)).none?
+  end
+
+  # -> { atencao: } quando, além dos `mostrados` (relation), a ficha tem um seguro que vale e que chegou só pelo e-mail: ele pode ser
+  # a renovação do que venceu. Senão, {}.
+  def atencao(mostrados)
+    escondidos = Carteira::SoPeloEmail.dos(@na_ficha).where.not(id: mostrados.select(:id))
+    return {} unless telefone_da_ficha? && escondidos.exists?(cancelado_em: nil, fim_vigencia: Carteira::Selo.hoje(@account)..)
+
+    { atencao: OUTRO_A_CONFERIR }
   end
 
   private
