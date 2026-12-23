@@ -714,7 +714,8 @@
         },
         "OUTRO": {
           "TITULO": "Este PDF não parece ser deste seguro",
-          "APOIO": "Guarde aqui o PDF certo."
+          "APOIO": "Guarde aqui o PDF certo.",
+          "APOIO_DO_DOCUMENTO": "O CPF ou CNPJ dele é de outra pessoa. Guarde aqui o PDF certo."
         },
         "NUMERO": {
           "TITULO": "Este PDF não parece ser deste seguro",

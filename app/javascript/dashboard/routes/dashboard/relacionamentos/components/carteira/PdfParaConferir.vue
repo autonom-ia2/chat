@@ -10,7 +10,8 @@ import CadastroEPdf from './CadastroEPdf.vue';
 // botões que resolvem ficam no rodapé da gaveta; só quando ele é do dia
 // (`usarAqui`, carteira/rodapeDoSeguro.js) "Usar o que está no PDF" vem aqui
 // dentro, cinza. `verPdf` falso: o rodapé já tem "Ver PDF".
-//   aviso: { caso, segurado, mudancas: [{ campo, antes, noPdf }] }
+// `soODocumento`: o segurado é outro, e o nome no PDF não mostra a diferença.
+//   aviso: { caso, segurado, soODocumento, mudancas: [{ campo, antes, noPdf }] }
 const props = defineProps({
   aviso: { type: Object, required: true },
   verPdf: { type: Boolean, default: true },
@@ -58,7 +59,7 @@ defineExpose({ focar: () => titulo.value?.focus() });
         </h3>
       </div>
       <p class="m-0 text-base leading-6 text-n-slate-12">
-        {{ doCaso('APOIO') }}
+        {{ doCaso(aviso.soODocumento ? 'APOIO_DO_DOCUMENTO' : 'APOIO') }}
       </p>
     </div>
     <dl

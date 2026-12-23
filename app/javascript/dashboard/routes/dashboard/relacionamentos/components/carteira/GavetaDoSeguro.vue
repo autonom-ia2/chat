@@ -412,8 +412,10 @@ const guardarNovaDoPdf = async () => {
 };
 const perguntarDoPdf = () => {
   if (emAndamento()) return;
-  const { caso, segurado: nome } = paraConferir.value;
+  const { caso, segurado: nome, soODocumento } = paraConferir.value;
   const outro = caso === CASOS.OUTRO;
+  // O nome no PDF não mostra que o segurado é outro, ou nem veio.
+  const semNome = outro && (soODocumento || !nome);
   const tp = chave =>
     tCarteira(
       `PDF.CONFERIR.${outro ? 'PERGUNTA_OUTRO' : 'PERGUNTA_RENOVACAO'}.${chave}`,
@@ -421,8 +423,7 @@ const perguntarDoPdf = () => {
     );
   perguntaDoPdf.value = {
     titulo: tp('TITULO'),
-    // O PDF não diz o segurado: a pergunta vai sem a segunda frase.
-    aviso: outro && !nome ? '' : tp('AVISO'),
+    aviso: semNome ? '' : tp('AVISO'),
     confirmar: tp('CONFIRMAR'),
     fazer: outro ? () => conferirPdf(USAR.CERTO) : guardarNovaDoPdf,
   };

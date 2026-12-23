@@ -390,6 +390,24 @@ describe('a gaveta', () => {
       expect(pergunta(w).text()).not.toContain('o segurado é');
     });
 
+    it('com o mesmo nome, diz que o CPF ou CNPJ é de outra pessoa', async () => {
+      const w = await abrir({
+        ...SEGURO,
+        pdfParaConferir: {
+          ...OUTRO,
+          segurado: 'Marina Alves Prado',
+          soODocumento: true,
+          mudancas: [],
+        },
+      });
+
+      expect(w.get(AVISO).text()).toContain(
+        'O CPF ou CNPJ dele é de outra pessoa. Guarde aqui o PDF certo.'
+      );
+      await clicar(w, daCarteira('pdf-certo'));
+      expect(pergunta(w).text()).not.toContain('o segurado é');
+    });
+
     it('o que sobrou de diferente aparece no mesmo lugar, com a versão nova', async () => {
       const conferirPdf = vi
         .fn()

@@ -714,7 +714,8 @@
         },
         "OUTRO": {
           "TITULO": "This PDF does not seem to be from this policy",
-          "APOIO": "Save the right PDF here."
+          "APOIO": "Save the right PDF here.",
+          "APOIO_DO_DOCUMENTO": "The CPF or CNPJ in it belongs to someone else. Save the right PDF here."
         },
         "NUMERO": {
           "TITULO": "This PDF does not seem to be from this policy",
