@@ -195,6 +195,8 @@ RSpec.describe Autonomia::Guide::CartaoDaCampanha do
     let(:caixa) { create(:inbox, account: conta, channel: create(:channel_sms, account: conta)) }
 
     def com_publico_de(total, criterio, **escolhas)
+      allow(CampaignJourney::RecipientPreview).to receive(:new)
+        .and_return(instance_double(CampaignJourney::RecipientPreview, receive_ids: (1..total).to_a))
       publico = conta.campaign_imports.create!(user: admin, status: :completed, mode: 'single_label', name: 'Clientes',
                                                campaign_name: 'Clientes', channels: { 'sms' => { 'enabled' => true, 'count' => total } })
       corpo = { channel: 'sms', campaign_import_id: publico.id,
@@ -205,7 +207,7 @@ RSpec.describe Autonomia::Guide::CartaoDaCampanha do
 
     it 'com muita gente, conta o teste e a escolha' do
       expect(com_publico_de(1284, 'compras')).to end_with(<<~TEXTO.chomp)
-        Primeiro, uma parte das pessoas recebe a versão 1 ou a versão 2. Depois de 24 horas, as outras recebem a que tiver mais compras.
+        Primeiro, uma parte das pessoas recebe a versão 1 ou a versão 2. Depois de 24 horas, as outras recebem a melhor em compras.
 
         Versão 1:
         10% hoje

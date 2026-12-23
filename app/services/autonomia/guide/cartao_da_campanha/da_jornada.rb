@@ -37,18 +37,26 @@ class Autonomia::Guide::CartaoDaCampanha::DaJornada < Autonomia::Guide::CartaoDa
     da_segunda(caixa, campos(@valores['duas_versoes'])[:segunda], parametros: @valores['template_params'], variaveis: variaveis) unless email?
   end
 
-  # O sorteio das versões tira antes o grupo que não recebe.
-  def divisao
-    total = publico&.channels.to_h.dig(NO_PUBLICO[@valores['channel']], 'count')
-    total -= total * inteiro(@valores['grupo_de_controle_pct']).to_i / 100 if total
-    como_divide(@valores['duas_versoes'], total)
-  end
+  def divisao = como_divide(@valores['duas_versoes'], sorteados)
 
   def texto_livre = (legivel(@valores['free_text'].to_s) unless email?)
 
   private
 
   def publico = (@publico ||= @account.campaign_imports.campaign_flows.find_by(id: @valores['campaign_import_id']))
+
+  # Quem entra no sorteio das versões, pela conta do próprio envio (`CampaignJourney::Medicao`), já sem o grupo que não recebe.
+  def sorteados
+    return unless publico && CANAIS.key?(@valores['channel'])
+
+    recebem = ::CampaignJourney::RecipientPreview.new(
+      publico, channel: @valores['channel'], message_body: @valores['message_body'] || @valores['message'],
+               variable_bindings: campos(@valores['variable_bindings']).select { |_, ligacao| ligacao.is_a?(Hash) },
+               variable_defaults: preenchidos(@valores['variable_defaults'])
+    ).receive_ids.size
+    recebem - (recebem * inteiro(@valores['grupo_de_controle_pct']).to_i / 100)
+  end
+
   def variaveis = do_publico(@valores['variable_bindings'], @valores['variable_defaults'])
 
   def email? = @valores['channel'] == 'email'

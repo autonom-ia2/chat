@@ -238,8 +238,8 @@ en:
         falta_preencher: '[to be filled in]'
         versoes:
           todos: 'Each person gets version 1 or version 2.'
-          respostas: 'First, some people get version 1 or version 2. After %{horas} hours, the others get the one with more replies.'
-          compras: 'First, some people get version 1 or version 2. After %{horas} hours, the others get the one with more purchases.'
+          respostas: 'First, some people get version 1 or version 2. After %{horas} hours, the others get the best one in replies.'
+          compras: 'First, some people get version 1 or version 2. After %{horas} hours, the others get the best one in purchases.'
           eu_escolho: 'First, some people get version 1 or version 2. Then you choose which one goes to the others.'
           escolhida: 'The others get version %{versao}, which was already chosen.'
         todos: '%{pessoas}, out of all your contacts'

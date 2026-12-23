@@ -238,8 +238,8 @@ pt_BR:
         falta_preencher: '[falta preencher]'
         versoes:
           todos: 'Cada pessoa recebe a versão 1 ou a versão 2.'
-          respostas: 'Primeiro, uma parte das pessoas recebe a versão 1 ou a versão 2. Depois de %{horas} horas, as outras recebem a que tiver mais respostas.'
-          compras: 'Primeiro, uma parte das pessoas recebe a versão 1 ou a versão 2. Depois de %{horas} horas, as outras recebem a que tiver mais compras.'
+          respostas: 'Primeiro, uma parte das pessoas recebe a versão 1 ou a versão 2. Depois de %{horas} horas, as outras recebem a melhor em respostas.'
+          compras: 'Primeiro, uma parte das pessoas recebe a versão 1 ou a versão 2. Depois de %{horas} horas, as outras recebem a melhor em compras.'
           eu_escolho: 'Primeiro, uma parte das pessoas recebe a versão 1 ou a versão 2. Depois, você escolhe qual vai para as outras.'
           escolhida: 'As outras pessoas recebem a versão %{versao}, que já foi escolhida.'
         todos: '%{pessoas}, de todos os seus contatos'
