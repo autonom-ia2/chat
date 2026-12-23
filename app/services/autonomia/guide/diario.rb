@@ -11,10 +11,12 @@
 # O caderno só existe dentro de `gravando`, na thread que executa a ação. Fora
 # dele, os callbacks não fazem nada além de olhar uma variável da thread.
 #
-# O que ele NÃO enxerga, ele diz: apagar sem callback (`delete_all`,
-# `dependent: :delete_all`, SQL direto) não passa pelo model, então não há
-# "antes" para pôr de volta. Essas tabelas viram `pendencias` na execução, e a
-# tela avisa que aquela parte não volta.
+# O que ele NÃO enxerga, ele diz: apagar sem callback (`delete_all`, SQL
+# direto) não passa pelo model, então não há "antes" para pôr de volta. Essas
+# tabelas viram `pendencias` na execução, e a tela avisa que aquela parte não
+# volta. As exceções que ele aprendeu a ver (#4085): o que o Rails solta ou
+# apaga por SQL junto com um registro (`Pendurados`), a gravação direta que
+# avisa (`anotando`), as etiquetas e os arquivos (`config/initializers/autonomia_guide_diario.rb`).
 module Autonomia::Guide::Diario
   CHAVE = :autonomia_guide_diario
 
@@ -51,9 +53,17 @@ module Autonomia::Guide::Diario
       @entradas = []
       @antes = {}.compare_by_identity
       @apagadas_por_sql = Hash.new(0)
+      @sem_filhos = Hash.new(0)
       @jobs_que_apagam = []
+      @nao_voltam = []
       @jobs = Hash.new(0)
     end
+
+    # Tabela que perdeu mais linhas do que o caderno guarda.
+    def nao_volta(tabela) = @nao_voltam << tabela
+
+    # O DELETE dos filhos roda mesmo sem filho nenhum: não é parte que deixa de voltar.
+    def sem_filhos(tabela) = @sem_filhos[tabela] += 1
 
     def guardar_antes(objeto, linha)
       @antes[objeto] = linha
@@ -84,8 +94,8 @@ module Autonomia::Guide::Diario
     # Tabelas em que o banco apagou mais linhas do que os models anotaram.
     def pendencias
       anotadas = @entradas.select { |entrada| entrada.operacao == 'destroy' }.map(&:tabela).tally
-      tabelas = @apagadas_por_sql.filter_map { |tabela, total| tabela if total > anotadas.fetch(tabela, 0) }
-      tabelas + @jobs_que_apagam.uniq
+      tabelas = @apagadas_por_sql.filter_map { |tabela, total| tabela if total > anotadas.fetch(tabela, 0) + @sem_filhos[tabela] }
+      (tabelas + @nao_voltam + @jobs_que_apagam).uniq
     end
   end
 
@@ -139,12 +149,11 @@ module Autonomia::Guide::Diario
     [sql, *jobs]
   end
 
-  # Só vira mudança o que de fato ficou no banco. Uma transação que voltou atrás
-  # dentro do endpoint deixou anotação de algo que não aconteceu; a conferência
-  # é feita aqui, na hora, quando ninguém mais mexeu naquelas linhas.
+  # Só vira mudança o que de fato ficou no banco (`Conferencia`), conferido aqui, na hora, quando ninguém mais mexeu
+  # naquelas linhas.
   def persistir(execucao, passo, atual)
     base = execucao.mudancas.maximum(:ordem).to_i
-    linhas = conferidas(atual.entradas).each_with_index.map do |entrada, indice|
+    linhas = Conferencia.new(atual.entradas).mudancas.each_with_index.map do |entrada, indice|
       { execution_id: execucao.id, passo: passo, ordem: base + indice + 1, tabela: entrada.tabela,
         record_type: entrada.record_type, record_id: entrada.record_id, operacao: entrada.operacao,
         antes: entrada.antes, depois: entrada.depois, created_at: Time.current, updated_at: Time.current }
@@ -167,7 +176,24 @@ module Autonomia::Guide::Diario
   end
 
   def registravel?(objeto)
-    ativo? && objeto.class.primary_key.is_a?(String) && FORA.exclude?(objeto.class.table_name)
+    ativo? && registravel_da?(objeto.class)
+  end
+
+  def registravel_da?(classe)
+    classe.primary_key.is_a?(String) && FORA.exclude?(classe.table_name)
+  end
+
+  # A gravação que pula os callbacks de propósito (`update_all`, `update_columns`) e quer voltar no desfazer: quem grava
+  # envolve a escrita aqui. Fora de uma ação do Guia, só roda o bloco.
+  def anotando(objeto)
+    return yield unless registravel?(objeto)
+
+    antes = linha(objeto)
+    yield.tap do
+      agora = linha(objeto)
+      colunas = agora.keys.reject { |coluna| agora[coluna] == antes[coluna] }
+      anotar(objeto, 'update', antes: antes.slice(*colunas), depois: agora.slice(*colunas)) if colunas.any?
+    end
   end
 
   def antes_de_alterar(objeto)
@@ -178,7 +204,8 @@ module Autonomia::Guide::Diario
     return unless registravel?(objeto)
 
     antes = sessao.antes_de(objeto)
-    colunas = objeto.saved_changes.keys
+    # Só coluna de verdade: a lista de etiquetas aparece nas mudanças do model, mas mora em outra tabela.
+    colunas = objeto.saved_changes.keys & objeto.class.column_names
     return if colunas.empty?
 
     anotar(objeto, 'update', antes: antes.slice(*colunas), depois: linha(objeto, colunas))
@@ -188,51 +215,16 @@ module Autonomia::Guide::Diario
     anotar(objeto, 'create', depois: linha(objeto)) if registravel?(objeto)
   end
 
+  # Os filhos entram antes do pai: o desfazer anda de trás para frente e recria o pai primeiro.
   def antes_de_apagar(objeto)
-    sessao.guardar_antes(objeto, linha(objeto)) if registravel?(objeto)
+    return unless registravel?(objeto)
+
+    sessao.guardar_antes(objeto, linha(objeto))
+    Pendurados.new(objeto, sessao).anotar
   end
 
   def depois_de_apagar(objeto)
     anotar(objeto, 'destroy', antes: sessao.antes_de(objeto)) if registravel?(objeto)
-  end
-
-  # A mesma linha alterada duas vezes: só a última alteração se compara com o
-  # banco, as anteriores valem por ela.
-  #
-  # Linha que NASCEU neste passo não tem "antes" a restaurar: o que existia antes
-  # do Guia era nada. Alterá-la ou apagá-la no mesmo passo não vira mudança — só
-  # a criação conta, e só se a linha ainda existe. Sem isto, criar e apagar na
-  # mesma requisição deixava só o "apagou", e o desfazer recriava uma linha que
-  # nunca existiu (teste de produção, 03/10/2026).
-  def conferidas(entradas)
-    proprias = sem_o_que_nasceu_no_passo(entradas)
-    ultima = ultima_alteracao(proprias)
-
-    proprias.each_with_index.select do |entrada, indice|
-      next true if entrada.operacao == 'update' && ultima[entrada.objeto] != indice
-
-      ficou?(entrada)
-    end.map(&:first)
-  end
-
-  def sem_o_que_nasceu_no_passo(entradas)
-    nascidas = entradas.select { |entrada| entrada.operacao == 'create' }.to_set(&:objeto).compare_by_identity
-    entradas.reject { |entrada| entrada.operacao != 'create' && nascidas.include?(entrada.objeto) }
-  end
-
-  def ultima_alteracao(entradas)
-    ultima = {}.compare_by_identity
-    entradas.each_with_index { |entrada, indice| ultima[entrada.objeto] = indice if entrada.operacao == 'update' }
-    ultima
-  end
-
-  def ficou?(entrada)
-    atual = linha(entrada.objeto)
-    case entrada.operacao
-    when 'create' then atual.present?
-    when 'destroy' then atual.blank?
-    else atual.slice(*entrada.depois.keys) == entrada.depois
-    end
   end
 
   def anotar(objeto, operacao, antes: {}, depois: {})

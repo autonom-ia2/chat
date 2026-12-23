@@ -1153,6 +1153,8 @@ en:
           mudou_depois: 'Someone changed the automation after this, so it stayed as it is.'
           has_children: 'Other things were linked to this later (like conversations or cards), so it stayed. To remove it, delete it on the screen.'
           not_destroyed: 'The platform did not allow deleting this, so it stayed as it is.'
+          already_taken: 'Another record is already using this name or data, so this stayed as it is.'
+          missing_parent: 'What this depended on no longer exists, so it did not come back.'
       records:
         automation_rule: 'Automation'
       fields:

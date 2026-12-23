@@ -141,7 +141,9 @@ module Autonomia::Agents::OndeTrabalhar
       agent_inboxes.reset # o vínculo acabou de sair: lê do banco, nunca da associação carregada antes
       next if tem_onde_trabalhar?
 
-      update_columns(status: self.class.statuses[:paused], enabled: false, updated_at: Time.current) # rubocop:disable Rails/SkipsModelValidations
+      ::Autonomia::Guide::Diario.anotando(self) do
+        update_columns(status: self.class.statuses[:paused], enabled: false, updated_at: Time.current) # rubocop:disable Rails/SkipsModelValidations
+      end
       sync_mirror_bots
       registrar_parada(vinculo)
     end
