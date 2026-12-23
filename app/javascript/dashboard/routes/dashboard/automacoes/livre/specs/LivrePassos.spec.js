@@ -16,12 +16,12 @@ const CATALOGO = {
   operadores: [],
   unidades: [],
   valores: [],
-  passos: [],
+  passos: [{ nome: 'mensagem', tipo: 'mensagem', campos: [] }],
 };
 
-const montar = passos =>
+const montar = (passos, podeMudar = true) =>
   mount(LivrePassos, {
-    props: { passos, listaId: 'raiz', catalogo: CATALOGO, podeMudar: true },
+    props: { passos, listaId: 'raiz', catalogo: CATALOGO, podeMudar },
     global: { mocks: { $t: chave => chave }, stubs: { Button: true } },
   });
 
@@ -50,5 +50,15 @@ describe('LivrePassos com o decidir', () => {
     expect(rotulos[0]).toContain('Sinistro');
     expect(rotulos[1]).toContain('AUTOMACAO_LIVRE.RAMOS.CAMINHO {"n":2}');
     expect(rotulos[2]).toContain('AUTOMACAO_LIVRE.RAMOS.NENHUM');
+  });
+});
+
+describe('LivrePassos com a mensagem comprida', () => {
+  const texto = `${'Já vou te atender. '.repeat(6)}Até logo!`;
+  const passos = [{ id: 'm1', tipo: 'mensagem', texto: [texto] }];
+
+  it('quem só lê vê a mensagem inteira; quem muda vê o começo', () => {
+    expect(montar(passos, false).text()).toContain('Até logo!');
+    expect(montar(passos).text()).not.toContain('Até logo!');
   });
 });

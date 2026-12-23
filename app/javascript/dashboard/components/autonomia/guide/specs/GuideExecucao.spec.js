@@ -202,10 +202,31 @@ describe('GuideExecucao', () => {
     });
 
     expect(wrapper.text()).toContain(
-      'AUTONOMIA_GUIDE.DONE.ALREADY_ON:{"name":"Lembrete"}'
+      'AUTONOMIA_GUIDE.DONE.IS_ON:{"name":"Lembrete"}'
     );
     expect(wrapper.text()).not.toContain('Ficou pausada.');
     expect(wrapper.find('[data-test="pausada"] button').exists()).toBe(false);
+    expect(wrapper.find('[data-test="desfecho"]').text()).toBe(
+      'AUTONOMIA_GUIDE.DONE.UNDONE_ALL_ON'
+    );
+  });
+
+  it('só faltou religar: o título diz o que falta, e com outro conflito diz que foi só uma parte', async () => {
+    const pausada = { motivo: 'ficou_pausada', id: 42, texto: 'Desligada.' };
+    const com = conflitos =>
+      execucao({
+        desfazivel: false,
+        desfeita_em: '2026-10-02T18:05:00Z',
+        relatorio: { desfeitas: 1, conflitos },
+      });
+    const wrapper = montar({ execucao: com([pausada]) });
+    const titulo = () => wrapper.find('[data-test="desfecho"]').text();
+    expect(titulo()).toContain('AUTONOMIA_GUIDE.DONE.UNDONE_TURN_ON');
+
+    await wrapper.setProps({
+      execucao: com([pausada, { motivo: 'has_children', texto: 'Ficou.' }]),
+    });
+    expect(titulo()).toBe('AUTONOMIA_GUIDE.DONE.UNDONE_PARTIAL');
   });
 
   // #3140: com algo que ficou, a frase de cima não pode dizer "tudo voltou".

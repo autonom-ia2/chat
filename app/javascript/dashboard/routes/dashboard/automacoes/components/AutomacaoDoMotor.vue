@@ -63,9 +63,9 @@ watch(
 </script>
 
 <template>
-  <div data-motor-novo class="flex flex-col gap-5">
+  <div data-motor-novo class="flex flex-col gap-4 md:gap-6">
     <div
-      class="flex flex-col gap-5 p-5 border shadow-sm rounded-3xl border-n-weak bg-n-solid-1"
+      class="flex flex-col gap-4 p-4 border shadow-sm md:gap-6 md:p-6 rounded-3xl border-n-weak bg-n-solid-1"
     >
       <p
         v-if="semResumo"
@@ -107,7 +107,7 @@ watch(
     <template v-if="podeMudar">
       <div
         v-if="!automacao.ativa"
-        class="flex flex-col gap-2.5"
+        class="flex flex-col gap-2"
         :class="{ [PRESO]: ligarAVista }"
       >
         <Button
@@ -144,7 +144,7 @@ watch(
             <p class="mb-0 text-base font-semibold text-n-teal-12">
               {{ $t('AUTOMACOES.CONVERSA.LIGADA_TITULO') }}
             </p>
-            <p data-situacao class="mb-0 text-[0.9375rem] text-n-teal-11">
+            <p data-situacao class="mb-0 text-[0.9375rem] text-n-teal-12">
               {{ $t('AUTOMACOES.CONVERSA.LIGADA_AVISO') }}
             </p>
           </div>
@@ -153,7 +153,7 @@ watch(
             :label="$t('AUTOMACOES.CONVERSA.DESLIGAR')"
             teal
             link
-            class="min-h-11 shrink-0 !font-semibold"
+            class="min-h-11 shrink-0 !font-semibold !text-n-teal-12"
             :is-loading="ocupado"
             :disabled="ocupado"
             @click="emit('desligar')"
@@ -161,12 +161,13 @@ watch(
         </div>
       </div>
     </template>
-    <p
-      v-else
-      class="mb-0 p-4 text-[0.9375rem] rounded-2xl bg-n-alpha-1 text-n-slate-11"
-    >
-      {{ $t('AUTOMACOES.CONVERSA.SO_LEITURA') }}
-    </p>
+    <div v-else :class="{ [PRESO]: ligarAVista }">
+      <p
+        class="mb-0 p-4 text-[0.9375rem] rounded-2xl bg-n-alpha-1 text-n-slate-11"
+      >
+        {{ $t('AUTOMACOES.CONVERSA.SO_LEITURA') }}
+      </p>
+    </div>
 
     <Button
       v-if="ligarAVista && podeMudar && !automacao.ativa"

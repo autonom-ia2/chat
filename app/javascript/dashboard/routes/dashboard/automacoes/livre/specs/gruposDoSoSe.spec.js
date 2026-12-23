@@ -294,6 +294,10 @@ describe('LivreSoSe', () => {
       podeMudar: false,
     });
 
+    // Uma frase só, sem repetir cada condição embaixo.
+    expect(wrapper.find('[data-resumo-das-condicoes]').exists()).toBe(true);
+    expect(wrapper.find('[data-filtro]').exists()).toBe(false);
+    expect(wrapper.find('[data-modo-do-topo]').exists()).toBe(false);
     expect(wrapper.find('[data-por-grupo]').exists()).toBe(false);
     expect(wrapper.find('[data-adicionar-condicao]').exists()).toBe(false);
     expect(wrapper.find('[data-tirar-grupo]').exists()).toBe(false);
@@ -329,6 +333,26 @@ describe('LivreResumoDasCondicoes', () => {
     ]);
     expect(wrapper.findAll('[data-resumo-grupo]')).toHaveLength(1);
     expect(wrapper.text()).not.toContain('(');
+  });
+
+  it('depois do "e", só o nome do nosso catálogo vira minúscula', () => {
+    const catalogo = {
+      ...CATALOGO,
+      valores: [
+        ...CATALOGO.valores,
+        { caminho: 'ia.canal', rotulo: 'WhatsApp usado' },
+      ],
+    };
+    const wrapper = mount(LivreResumoDasCondicoes, {
+      props: {
+        filtros: [AUTO, FORA, cond('ia.canal', 'igual', 'x')],
+        catalogo,
+      },
+      global: { mocks: { $t: chave => chave } },
+    });
+
+    expect(wrapper.text()).toContain('aUTOMACAO_LIVRE.FRASES.PRONTAS');
+    expect(wrapper.text()).toContain('LIGACAO_EAUTOMACAO_LIVRE.FRASES.');
   });
 
   it('resumo: topo em "ou" com um grupo "e"', () => {

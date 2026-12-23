@@ -64,7 +64,8 @@ const galhos = passo =>
     }))
     .filter(galho => props.podeMudar || galho.passos.length);
 
-const frase = passo => fraseDoPasso(passo, props.catalogo, t);
+const frase = passo =>
+  fraseDoPasso(passo, props.catalogo, t, { inteiro: !props.podeMudar });
 // O galho do caminho do "decidir" leva o nome que a pessoa deu; sem nome,
 // "Caminho N".
 const rotuloDoGalho = galho => {

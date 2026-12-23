@@ -73,6 +73,14 @@ const textosDosConflitos = computed(() => [
 const pausadas = computed(() =>
   conflitos.value.filter(c => c.motivo === PAUSADA)
 );
+// Só faltou religar: o ajuste voltou inteiro, e o título diz o que falta.
+const aLigar = computed(() => pausadas.value.filter(c => !c.ligada).length);
+const soPausadas = computed(
+  () =>
+    pausadas.value.length > 0 &&
+    pausadas.value.length === conflitos.value.length &&
+    atual.value.relatorio.desfeitas > 0
+);
 const conflitosSemTexto = computed(
   () => conflitos.value.filter(c => !c.texto).length
 );
@@ -80,6 +88,9 @@ const conflitosSemTexto = computed(
 // se voltou uma parte ou nada; antes ela dizia "tudo voltou" em verde logo
 // acima do aviso de que algo ficou.
 const tudoVoltou = computed(() => !conflitos.value.length);
+const tudoCerto = computed(
+  () => tudoVoltou.value || (soPausadas.value && !aLigar.value)
+);
 const voltouParte = computed(() => atual.value.relatorio?.desfeitas > 0);
 const temPendencias = computed(() => (atual.value.pendencias || []).length > 0);
 const podeDesfazer = computed(
@@ -117,7 +128,7 @@ const desfazer = async () => {
 
 <template>
   <div
-    class="rounded-xl border border-n-weak bg-n-solid-1 px-4 py-3 flex flex-col gap-2"
+    class="rounded-xl border border-n-weak bg-n-solid-1 p-4 flex flex-col gap-2"
   >
     <p class="mb-0 text-sm font-medium text-n-teal-11">
       {{
@@ -163,11 +174,18 @@ const desfazer = async () => {
         ref="desfechoRef"
         tabindex="-1"
         data-test="desfecho"
-        class="mb-0 text-sm font-medium"
-        :class="tudoVoltou ? 'text-n-teal-11' : 'text-n-slate-12'"
+        class="mt-2 mb-0 text-sm font-medium"
+        :class="tudoCerto ? 'text-n-teal-11' : 'text-n-slate-12'"
       >
         <template v-if="tudoVoltou">
           {{ $t('AUTONOMIA_GUIDE.DONE.UNDONE') }}
+        </template>
+        <template v-else-if="soPausadas">
+          {{
+            aLigar
+              ? $t('AUTONOMIA_GUIDE.DONE.UNDONE_TURN_ON', aLigar)
+              : $t('AUTONOMIA_GUIDE.DONE.UNDONE_ALL_ON')
+          }}
         </template>
         <template v-else-if="voltouParte">
           {{ $t('AUTONOMIA_GUIDE.DONE.UNDONE_PARTIAL') }}
@@ -185,12 +203,12 @@ const desfazer = async () => {
           v-for="pausada in pausadas"
           :key="pausada.id"
           data-test="pausada"
-          class="flex flex-col items-start gap-2"
+          class="flex flex-col items-start gap-3"
         >
           <p class="max-w-full mb-0 text-sm break-words text-n-slate-12">
             {{
               pausada.ligada
-                ? $t('AUTONOMIA_GUIDE.DONE.ALREADY_ON', { name: pausada.nome })
+                ? $t('AUTONOMIA_GUIDE.DONE.IS_ON', { name: pausada.nome })
                 : pausada.texto
             }}
           </p>

@@ -364,7 +364,7 @@ const mudarLigada = async ligar => {
   <section class="flex flex-col w-full h-full overflow-hidden bg-n-surface-1">
     <main class="flex-1 overflow-y-auto">
       <div
-        class="flex flex-col w-full gap-7 px-5 py-6 mx-auto md:px-8 md:py-8"
+        class="flex flex-col w-full gap-6 px-4 py-6 mx-auto md:gap-8 md:px-8 md:py-8"
         :class="soLigar ? 'max-w-3xl' : 'max-w-7xl'"
       >
         <header class="flex flex-col gap-4">
@@ -395,7 +395,7 @@ const mudarLigada = async ligar => {
         </header>
 
         <div
-          class="grid gap-7 items-start"
+          class="grid gap-6 items-start md:gap-8"
           :class="{
             'lg:grid-cols-[minmax(0,1fr)_minmax(0,27rem)]': !soLigar,
           }"
