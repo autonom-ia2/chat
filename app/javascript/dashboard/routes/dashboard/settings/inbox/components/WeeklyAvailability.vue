@@ -16,6 +16,11 @@ import {
 import NextButton from 'dashboard/components-next/button/Button.vue';
 import { useCanManage } from 'dashboard/composables/useCanManage';
 import ComboBox from 'dashboard/components-next/combobox/ComboBox.vue';
+import {
+  criarManterDigitado,
+  juntarItens,
+  separarItens,
+} from 'dashboard/helper/manterDigitado';
 
 // Sem fuso salvo, sugere o do navegador em vez de um fuso fixo dos EUA.
 const defaultTimeZone = options => {
@@ -45,7 +50,10 @@ export default {
     },
   },
   setup() {
-    return { canManage: useCanManage('inbox_manage') };
+    return {
+      canManage: useCanManage('inbox_manage'),
+      manterDigitado: criarManterDigitado(),
+    };
   },
   data() {
     return {
@@ -118,12 +126,25 @@ export default {
       const slots = timeSlotParse(timeSlots).length
         ? timeSlotParse(timeSlots)
         : defaultTimeSlot;
-      this.isBusinessHoursEnabled = isEnabled;
-      this.unavailableMessage = unavailableMessage || '';
-      this.timeSlots = slots;
-      this.timeZone =
-        this.timeZones.find(item => timeZone === item.value) ||
-        defaultTimeZone(this.timeZones);
+      const doServidor = {
+        isBusinessHoursEnabled: isEnabled,
+        unavailableMessage: unavailableMessage || '',
+        ...separarItens('timeSlots', slots),
+        timeZone:
+          this.timeZones.find(item => timeZone === item.value) ||
+          defaultTimeZone(this.timeZones),
+      };
+      const naTela = {
+        isBusinessHoursEnabled: this.isBusinessHoursEnabled,
+        unavailableMessage: this.unavailableMessage,
+        timeZone: this.timeZone,
+        ...separarItens('timeSlots', this.timeSlots),
+      };
+      const campos = this.manterDigitado(doServidor, naTela, this.inbox.id);
+      this.isBusinessHoursEnabled = campos.isBusinessHoursEnabled;
+      this.unavailableMessage = campos.unavailableMessage;
+      this.timeZone = campos.timeZone;
+      this.timeSlots = juntarItens('timeSlots', campos);
     },
     onSlotUpdate(slotIndex, slotData) {
       this.timeSlots = this.timeSlots.map(item =>

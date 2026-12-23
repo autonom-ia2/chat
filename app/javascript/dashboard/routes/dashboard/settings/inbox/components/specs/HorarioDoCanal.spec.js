@@ -190,6 +190,30 @@ describe('HorarioDoCanal', () => {
     );
   });
 
+  it('o dia que a pessoa mexeu fica, e o que mudou por fora entra nos outros (#4084)', async () => {
+    const { wrapper, dispatch } = montar();
+    const segunda = { ...diasDaCaixa(CAIXA)[1], abre: '10:00' };
+    wrapper
+      .findAllComponents({ name: 'DiaDoHorario' })
+      .find(item => item.props('modelValue').dia === 1)
+      .vm.$emit('update:modelValue', segunda);
+    await flushPromises();
+    await wrapper.setProps({
+      inbox: {
+        ...CAIXA,
+        working_hours: CAIXA.working_hours.map(item =>
+          item.day_of_week === 5 ? linha(5, 540, 960) : item
+        ),
+      },
+    });
+    await wrapper.find('form').trigger('submit');
+    await flushPromises();
+    const enviado = dispatch.mock.calls.at(-1)[1].working_hours;
+    const doDia = dia => enviado.find(item => item.day_of_week === dia);
+    expect(doDia(1)).toMatchObject({ open_hour: 10, close_hour: 18 });
+    expect(doDia(5)).toMatchObject({ open_hour: 9, close_hour: 16 });
+  });
+
   it('fechar antes de abrir mostra o erro e trava o salvar', async () => {
     const inbox = {
       ...CAIXA,

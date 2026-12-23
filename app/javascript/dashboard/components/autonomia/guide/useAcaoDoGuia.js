@@ -52,7 +52,7 @@ export function useAcaoDoGuia({ aoConfirmar }) {
         dados: item.acao.dados,
         pedidoId: item.pedidoId,
       });
-      avisarContaMudou();
+      avisarContaMudou([item.acao.nome]);
       entregarDesfecho({
         conta,
         id: item.id,
@@ -74,6 +74,7 @@ export function useAcaoDoGuia({ aoConfirmar }) {
           avisoSeSumiu: t('AUTONOMIA_GUIDE.ACTION.LOST'),
         });
         // Feita em outra aba também mudou o registro: a tela que o mostra relê.
+        avisarContaMudou([item.acao.nome]);
         aoConfirmar(item.acao.nome);
         return;
       }

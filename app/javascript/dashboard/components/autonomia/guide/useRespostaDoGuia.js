@@ -11,7 +11,7 @@ import {
   fezAlgo,
   MAX_ANEXOS_POR_CONVERSA,
 } from 'dashboard/store/modules/autonomiaGuide';
-import { avisarContaMudou, execucaoMudouConta } from './contaMudou';
+import { acoesFeitas, avisarContaMudou } from './contaMudou';
 import { useFraseDaEtapa } from './useFraseDaEtapa';
 
 // #572 — o Guia responde num job, e a tela busca a resposta. Antes ela vinha da
@@ -178,7 +178,8 @@ export function useRespostaDoGuia({
   const contarOQueFez = execucao => {
     if (!execucao) return;
     aoContarExecucao(execucao);
-    if (execucaoMudouConta(execucao)) avisarContaMudou();
+    const acoes = acoesFeitas(execucao);
+    if (acoes.length) avisarContaMudou(acoes);
   };
 
   // A resposta ainda interessa: o painel está na tela, na mesma conta e na

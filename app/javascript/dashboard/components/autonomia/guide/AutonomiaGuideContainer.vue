@@ -488,6 +488,7 @@ const classeDoPainel = computed(() =>
     v-if="showPanel"
     ref="panelRef"
     v-on-click-outside="handleClickOutside"
+    data-guia-painel
     :role="embutido ? 'region' : 'complementary'"
     :tabindex="embutido ? undefined : -1"
     :aria-label="$t('AUTONOMIA_GUIDE.A11Y.PANEL')"
