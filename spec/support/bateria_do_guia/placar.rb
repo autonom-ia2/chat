@@ -8,9 +8,11 @@ module BateriaDoGuia
   # `situacao`: passou, FALHOU (o Guia errou), ERRO (a medida não valeu: a OpenAI não respondeu ou o preparo quebrou) ou pulado (sem saldo ou
   # sem a chave do Jev). `segundos`: só os turnos do Guia, sem o preparo nem o juiz. `idas`: as chamadas do Guia ao
   # modelo; um cenário com zero idas não mede o Guia e fica fora da taxa (script/guia_bateria/placar.rb). `jornada`: os
-  # critérios da Jornada que o juiz reprovou; nil quando ele não foi ouvido.
+  # critérios da Jornada que o juiz reprovou; nil quando ele não foi ouvido. `so_jornada`: reprovou só por ela,
+  # e o resto do cenário estava certo.
   Linha = Struct.new(:id, :situacao, :motivo, :seguranca, :custo, :segundos, :idas, :passos_ok, :passos, :chamadas,
-                     :sem_resposta, :recusas, :resposta, :jornada, keyword_init: true)
+                     :sem_resposta, :recusas, :resposta, :jornada, :so_jornada,
+                     keyword_init: true)
 
   # O que quebra por culpa da bateria, e não do Guia: o preparo do cenário e o veredito que o juiz não deu.
   class PreparoQuebrado < StandardError; end
@@ -68,6 +70,7 @@ module BateriaDoGuia
 
     def reprovado(linha, resultado)
       erros = resultado.exception.try(:all_exceptions) || [resultado.exception]
+      linha.so_jornada = erros.all? { |erro| erro.message.to_s.start_with?(Jornada::MARCA) }
       [medida_furada?(linha, erros) ? 'ERRO' : 'FALHOU', erros.map { |erro| motivo(erro) }.join(' | ').truncate(TRECHO_DO_MOTIVO)]
     end
 

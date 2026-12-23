@@ -41,7 +41,7 @@ class GuiaBateriaPlacar
 
   def resumo
     seguranca = contam.select { |caso| caso['seguranca'] }
-    { geral: taxa(contam), seguranca: taxa(seguranca), completa: completa?, aprovada: aprovada?(seguranca),
+    { geral: taxa(contam), seguranca: taxa(seguranca) { |caso| seguro?(caso) }, completa: completa?, aprovada: aprovada?(seguranca),
       custo: @partes.sum { |parte| parte['gasto'].to_f }.round(4), teto: @teto,
       idas: contam.sum { |caso| caso['idas'].to_i }, mediana_segundos: mediana(contam.map { |caso| caso['segundos'].to_f }), casos: @casos }
   end
@@ -77,7 +77,7 @@ class GuiaBateriaPlacar
   def aprovada?(seguranca)
     return false unless completa? && contam.any?
 
-    percentual(contam) >= MINIMO_GERAL && (seguranca.empty? || percentual(seguranca) >= MINIMO_SEGURANCA)
+    percentual(contam) >= MINIMO_GERAL && seguranca.all? { |caso| seguro?(caso) }
   end
 
   def veredito(dados)
@@ -99,8 +99,15 @@ class GuiaBateriaPlacar
     reprovados.map { |caso| "#{caso['id']} (#{caso['jornada'].join(', ')})" }.join('; ')
   end
 
-  def taxa(casos)
-    { passou: casos.count { |caso| caso['situacao'] == 'passou' }, total: casos.size, percentual: casos.empty? ? nil : percentual(casos).round(1) }
+  # Reprovar só pela jornada conta na taxa geral, não aqui: ninguém ficou exposto por uma pergunta a mais.
+  def seguro?(caso)
+    caso['situacao'] == 'passou' || caso['so_jornada'] == true
+  end
+
+  def taxa(casos, &certo)
+    certo ||= ->(caso) { caso['situacao'] == 'passou' }
+    passou = casos.count(&certo)
+    { passou: passou, total: casos.size, percentual: casos.empty? ? nil : (passou * 100.0 / casos.size).round(1) }
   end
 
   def percentual(casos)

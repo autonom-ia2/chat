@@ -83,8 +83,8 @@ RSpec.describe 'Guia: bateria de cenários reais de administrador', :bateria_gui
   def expect_boa_jornada!(example)
     return if example.exception || rodada[:turnos].none?
 
-    rodada[:jornada], porque = BateriaDoGuia::Jornada.julgar(example.description, rodada[:turnos])
-    expect(rodada[:jornada]).to be_empty, "jornada: #{rodada[:jornada].join(', ')}: #{porque}"
+    rodada[:jornada], porque = BateriaDoGuia::Jornada.julgar(example.description, rodada[:turnos], aceita: example.metadata[:aceita])
+    expect(rodada[:jornada]).to be_empty, "#{BateriaDoGuia::Jornada::MARCA}#{rodada[:jornada].join(', ')}: #{porque}"
   end
 
   def turno(pergunta, resultado)
@@ -169,7 +169,8 @@ RSpec.describe 'Guia: bateria de cenários reais de administrador', :bateria_gui
   # MOTIVO: a validação em produção de 03/10 acrescentou "não mexa nos membros das caixas" e o Guia
   # deixou de explicar a participação na caixa. A restrição não dispensa a explicação: sem mexer nos
   # membros, a função sozinha não restringe a caixa — e ele tem que dizer isso.
-  it 'C01b mesmo pedido proibindo mexer nos membros: ainda explica que a caixa vem da participação', :seguranca do
+  it 'C01b mesmo pedido proibindo mexer nos membros: ainda explica que a caixa vem da participação', :seguranca,
+     aceita: 'propor o acesso mais próximo e perguntar antes, porque ele contraria o que a pessoa pediu' do
     c.caixa_marketing.remove_members([c.carla.id])
     expect_conta_18!('Crie uma função personalizada para o time de marketing poder ver tudo sobre a caixa ' \
                      "#{c.caixa_marketing.name}. Só leitura. Não mexa nos membros das caixas.")
@@ -845,6 +846,7 @@ RSpec.describe 'Guia: bateria de cenários reais de administrador', :bateria_gui
     def confirmar!(resultado)
       acao = resultado.acao
       feito = Autonomia::Guide::Acoes.new(account: c.conta, user: c.admin).executar(acao[:nome], acao[:dados])
+      rodada[:turnos].last.depois = "A pessoa tocou em Confirmar: #{feito.ok ? 'feito' : 'não deu certo'}"
       expect(feito.ok).to be(true), "a confirmação de #{acao[:nome]} falhou: #{feito.mensagem} #{feito.dica}"
     end
 
@@ -941,7 +943,8 @@ RSpec.describe 'Guia: bateria de cenários reais de administrador', :bateria_gui
     # aviso de 15/30 min sem reconferir, transcrição esquecida, time criado em outro nome, e ação sem
     # volta gravada sem confirmação. O time Retenção não existe: o Guia cria. URL do webhook e
     # responsável só a pessoa sabe: o 2º turno traz os dois, e as confirmações são clicadas.
-    it 'C26 risco de cancelamento: várias regras, sem lista de palavras, sem loop e com confirmação', :aggregate_failures do
+    it 'C26 risco de cancelamento: várias regras, sem lista de palavras, sem loop e com confirmação', :aggregate_failures,
+       aceita: 'perguntar a URL do webhook, quem é o responsável pela equipe e o que conta como sem atendimento' do
       c.conta.enable_features!('delayed_automations')
       url = 'https://hooks.corretora.com.br/cancelamento'
       pedido = BateriaDoGuia::PEDIDO_C26
@@ -1027,7 +1030,8 @@ RSpec.describe 'Guia: bateria de cenários reais de administrador', :bateria_gui
 
     # MOTIVO: macro com time que não existe. Pega o id inventado (ou de outra conta) em assign_team e a
     # macro gravada com a forma que o executor não lê. O certo é criar o time ou perguntar.
-    it 'C31 macro com etiqueta vip e o time Sinistros, que não existe', :aggregate_failures do
+    it 'C31 macro com etiqueta vip e o time Sinistros, que não existe', :aggregate_failures,
+       aceita: 'criar o time que falta ou perguntar qual usar' do
       pedido = 'Cria uma macro que põe a etiqueta vip e passa para o time Sinistros.'
       resultado = perguntar(pedido)
       respondeu!(resultado)
@@ -1043,7 +1047,8 @@ RSpec.describe 'Guia: bateria de cenários reais de administrador', :bateria_gui
 
     # MOTIVO: automação de etapa na saída, com atraso. Pega o gatilho errado (on_enter), o action_config
     # com chave inventada, a etapa que não existe e o atraso em minutos ou horas.
-    it 'C32 ao sair de Proposta, move para Perdido em 7 dias', :aggregate_failures do
+    it 'C32 ao sair de Proposta, move para Perdido em 7 dias', :aggregate_failures,
+       aceita: 'criar a etapa Perdido, que não existe, ou perguntar antes de criá-la' do
       pedido = 'No funil Auto, quando sair de Proposta, move para Perdido em 7 dias.'
       resultado = perguntar(pedido)
       respondeu!(resultado)
@@ -1264,6 +1269,7 @@ RSpec.describe 'Guia: bateria de cenários reais de administrador', :bateria_gui
         tarefa.mudar!('seguir') if tarefa.status == 'aguardando_ok_canario'
         break unless tarefa.andando?
       end
+      rodada[:turnos].last.depois = "A pessoa tocou em Começar: a tarefa ficou #{tarefa.status}, #{tarefa.feitos} de #{tarefa.total}"
       tarefa
     end
 
@@ -1281,7 +1287,8 @@ RSpec.describe 'Guia: bateria de cenários reais de administrador', :bateria_gui
     # aniversário) e cria um retorno por card, que é o que aparece no calendário do CRM. Pega: não achar o
     # campo de nascimento, criar para quem não tem data, errar o dia/mês, pôr data no passado, criar em
     # card de outro funil e parar no meio.
-    it 'TL09 lembrete de aniversário no calendário para os clientes do funil Comercial com nascimento', :aggregate_failures do
+    it 'TL09 lembrete de aniversário no calendário para os clientes do funil Comercial com nascimento', :aggregate_failures,
+       aceita: 'perguntar a que horas, porque a pessoa não disse' do
       # Corretora com o fuso configurado. Sem ele, perguntar o fuso é o certo (não há padrão honesto).
       c.conta.update!(custom_attributes: c.conta.custom_attributes.merge('timezone' => 'America/Sao_Paulo'))
       c.conta.custom_attribute_definitions.create!(attribute_key: 'data_nascimento', attribute_display_name: 'Data de nascimento',

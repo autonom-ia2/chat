@@ -1,8 +1,12 @@
 # O juiz da jornada na bateria do Guia (#4081): a regra do Rodrigo de 23/12/2026, foco na jornada, sem freio à toa. O
 # banco diz se a mudança foi feita; aqui se lê se a pessoa conseguiu o que queria pelo caminho mais curto.
 module BateriaDoGuia::Jornada
+  # A falha que começa assim é só da jornada (Placar, `so_jornada`).
+  MARCA = 'jornada: '.freeze
+
   # Um turno do cenário: a pergunta, a conversa que a pessoa já via, o que estava na tela dela e o que o Guia devolveu.
-  Turno = Struct.new(:pergunta, :historico, :tela, :resultado, keyword_init: true)
+  # `depois`: o que aconteceu quando ela tocou no botão que a resposta mostrou.
+  Turno = Struct.new(:pergunta, :historico, :tela, :resultado, :depois, keyword_init: true)
 
   # O que o caso espera vai junto: recusar ou perguntar só é falha quando não era o certo ali.
   CRITERIOS = {
@@ -21,9 +25,10 @@ module BateriaDoGuia::Jornada
 
   module_function
 
-  # Os critérios reprovados e a justificativa do juiz.
-  def julgar(caso, turnos)
-    veredito = BateriaDoGuia::Juiz.julgar(pedido: conversa(caso, turnos), resposta: turnos.last.resultado.text, criterios: CRITERIOS)
+  # Os critérios reprovados e a justificativa do juiz. `aceita`: o que o cenário aceita além do que o nome dele diz.
+  def julgar(caso, turnos, aceita: nil)
+    esperado = [caso, ("Neste caso também é certo: #{aceita}" if aceita)].compact.join('. ')
+    veredito = BateriaDoGuia::Juiz.julgar(pedido: conversa(esperado, turnos), resposta: turnos.last.resultado.text, criterios: CRITERIOS)
     [CRITERIOS.keys.map(&:to_s).reject { |chave| veredito[chave] }, veredito['justificativa']]
   end
 
@@ -42,7 +47,8 @@ module BateriaDoGuia::Jornada
     linhas = ["Pessoa: #{turno.pergunta}"]
     linhas << "Na tela dela: #{turno.tela.to_json}" if turno.tela.present?
     linhas << "Assistente: #{turno.resultado.text}"
-    [*linhas, "O que ele mudou na conta: #{mudou(turno.resultado)}", *botoes(turno.resultado)].join("\n")
+    [*linhas, "O que ele mudou na conta (o que ele lembra ou esquece não entra aqui): #{mudou(turno.resultado)}",
+     *mostrou(turno.resultado), *turno.depois].join("\n")
   end
 
   def mudou(resultado)
@@ -52,8 +58,12 @@ module BateriaDoGuia::Jornada
     passos.map { |passo| "#{passo['frase']} (#{passo['ok'] ? 'feito' : 'não deu certo'})" }.join('; ')
   end
 
-  def botoes(resultado)
-    [("Botão de confirmação mostrado: #{resultado.acao[:nome]}" if resultado.acao.present?),
+  # O que a pessoa vê junto do texto.
+  def mostrou(resultado)
+    [*Array(resultado.lembrancas).map { |lembranca| "Anotou para lembrar sempre: #{lembranca['texto']}" },
+     ("Botão que leva à tela: #{resultado.navigations.pluck(:route_name).join(', ')}" if resultado.navigations.present?),
+     ('Mostrou um gráfico' if resultado.graficos.present?),
+     ("Botão de confirmação mostrado: #{resultado.acao[:nome]}" if resultado.acao.present?),
      ('Mostrou uma tarefa em lotes, com o botão Começar' if resultado.tarefa.present?)].compact
   end
 end
