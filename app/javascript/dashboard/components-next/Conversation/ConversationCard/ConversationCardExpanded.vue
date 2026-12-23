@@ -16,6 +16,8 @@ import CrmConversationStageChip from './CrmConversationStageChip.vue';
 import { useCrmPermissions } from 'dashboard/routes/dashboard/crm/composables/useCrmPermissions';
 import { useCrmConversationStage } from 'dashboard/routes/dashboard/crm/composables/useCrmConversationStages';
 import CustomerBadge from 'dashboard/components-next/customer-badge/CustomerBadge.vue';
+import SeloDePessoaProxima from 'dashboard/components-next/contato-relacao/SeloDePessoaProxima.vue';
+import { ehProxima } from 'dashboard/components-next/contato-relacao/relacaoDoContato';
 import { nomeDoContatoNaTela } from 'dashboard/components-next/conversa-canal/mais/telefoneDoPais';
 
 const props = defineProps({
@@ -243,7 +245,11 @@ const selectedModel = computed({
           {{ nomeDoContatoNaTela(currentContact) }}
         </h4>
         <!-- Selo "Cliente" (#1258): na coluna estreita do modo expandido, vai abaixo do nome. -->
-        <CustomerBadge :contact="currentContact" />
+        <SeloDePessoaProxima :contact="currentContact" />
+        <CustomerBadge
+          v-if="!ehProxima(currentContact)"
+          :contact="currentContact"
+        />
       </div>
 
       <CardContent

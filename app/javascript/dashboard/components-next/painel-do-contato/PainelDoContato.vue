@@ -26,6 +26,8 @@ import BlocoRelacao from './BlocoRelacao.vue';
 import BlocoEtiquetas from './etiquetas/BlocoEtiquetas.vue';
 import BlocoCamposDaConversa from './BlocoCamposDaConversa.vue';
 import { useRelacaoLigada } from 'dashboard/components-next/contato-relacao/useRelacaoLigada';
+import { ehProxima } from 'dashboard/components-next/contato-relacao/relacaoDoContato';
+import { esperandoAEquipe } from 'dashboard/components-next/conversa-canal/atribuir/quemEstaComAConversa';
 import BlocoDoPainel from './BlocoDoPainel.vue';
 import LinhaQueAbre from './LinhaQueAbre.vue';
 import TelaDaLista from './TelaDaLista.vue';
@@ -104,6 +106,11 @@ const lerContatoDeNovo = () => {
   const id = props.conversation.meta?.sender?.id;
   if (id) store.dispatch('contacts/show', { id });
 };
+
+// #4009: a IA não respondeu à pessoa próxima e chamou a equipe. "Está com a IA" não diria que falta alguém responder.
+const esperandoEquipe = computed(
+  () => ehProxima(contato.value) && esperandoAEquipe(props.conversation)
+);
 
 const listas = useListasDoContato({
   contact: computed(() =>
@@ -220,6 +227,7 @@ const verPagina = () => router.push(ficha.pessoa(props.contact.id));
           :conversation="conversation"
           :pode-operar="podeOperar"
           :fase2="fase2"
+          :esperando-equipe="esperandoEquipe"
         />
         <!-- #2202 (PR 3): as etiquetas da conversa, só quando ela tem alguma. -->
         <BlocoEtiquetas
@@ -238,6 +246,7 @@ const verPagina = () => router.push(ficha.pessoa(props.contact.id));
           "
           :contact-id="contact.id"
           :pode-editar="canManageRelationshipRecords && podeOperar"
+          :conversa="conversation"
         />
         <BlocoAssunto
           v-if="crmLigado && !podeOperar"

@@ -10,9 +10,14 @@
 # volta ao contato que ninguém marcou, e a pergunta pode aparecer outra vez. Só desfaz a marca da própria pessoa: se outra
 # marcou nesse meio-tempo, nada muda.
 #
-#   Crm::Relacao::Marcar.new(contact:, user:, account_user:, relacao:, arquivar_cards:, desfazer:).perform
-#   -> { relacao:, cards_arquivados:, cards_nao_arquivados: }
+# `marca_vista`: a hora da marca que a tela mostrava, em segundos, ou nil quando ninguém tinha marcado. Se o contato já tem outra, a
+# tela está velha: nada é gravado, e o resultado traz `recusada`. Sem ela, vale a escolha de agora, como em "Este contato é".
+#
+#   Crm::Relacao::Marcar.new(contact:, user:, account_user:, relacao:, arquivar_cards:, desfazer:, marca_vista:).perform
+#   -> { relacao:, cards_arquivados:, cards_nao_arquivados: }, e `recusada: true` quando a tela estava velha
 class Crm::Relacao::Marcar
+  QUALQUER_MARCA = Object.new.freeze
+
   def self.arquivaveis(contact:, user:, account_user:)
     abertos = contact.account.crm_cards.where(contact_id: contact.id, status: :open)
     visiveis = Crm::Cards::VisibleScopeQuery.new(scope: abertos, account: contact.account, user: user, account_user: account_user).perform
@@ -20,43 +25,67 @@ class Crm::Relacao::Marcar
     visiveis.order(:id).select { |card| Pundit.policy!(contexto, card).destroy? }
   end
 
-  def initialize(contact:, user:, account_user:, relacao:, arquivar_cards: false, desfazer: false) # rubocop:disable Metrics/ParameterLists -- o pedido da tela
+  # rubocop:disable Metrics/ParameterLists -- o pedido da tela
+  def initialize(contact:, user:, account_user:, relacao:, arquivar_cards: false, desfazer: false, marca_vista: QUALQUER_MARCA)
     @contact = contact
     @user = user
     @account_user = account_user
     @desfazer = desfazer
     @relacao = relacao.to_s
     @arquivar_cards = arquivar_cards
+    @marca_vista = marca_vista
   end
+  # rubocop:enable Metrics/ParameterLists
 
   def perform
     return desfazer if @desfazer
 
-    conversas = []
+    conversas = nil
     # Travado e relido: sem isso, quem confirma "Interessado" numa tela velha poria o nome dele na marca que outra pessoa acabou de pôr.
     @contact.with_lock do
+      next if tela_velha?
+
       @contact.update!(relacao: @relacao, **marcacao)
-      conversas = expirar_sugestoes if fora?
+      conversas = fora? ? expirar_sugestoes : []
     end
+    return sem_mudar(recusada: true) if conversas.nil?
+
     conversas.each { |conversa| Crm::Subjects::Notifier.notify(conversa) }
-    arquivados = fora? && @arquivar_cards ? arquivar : { updated: [], failed: [] }
-    { relacao: @contact.relacao, cards_arquivados: arquivados[:updated].size, cards_nao_arquivados: arquivados[:failed].size }
+    com_os_cards
   end
 
   private
 
+  def com_os_cards
+    arquivados = fora? && @arquivar_cards ? arquivar : { updated: [], failed: [] }
+    { relacao: @contact.relacao, cards_arquivados: arquivados[:updated].size, cards_nao_arquivados: arquivados[:failed].size }
+  end
+
   # A conferência e a gravação com o contato travado: a marca que outra pessoa pôs um instante antes não se perde.
   def desfazer
-    @contact.with_lock do
+    velha = @contact.with_lock do
+      next true if tela_velha?
+
       if @user.present? && @contact.relacao_marcada_por_id == @user.id
         @contact.update!(relacao: :interessado, relacao_marcada_em: nil, relacao_marcada_por_id: nil)
       end
+      false
     end
-    { relacao: Crm::Relacao.que_vale(@contact), cards_arquivados: 0, cards_nao_arquivados: 0 }
+    velha ? sem_mudar(recusada: true) : sem_mudar
   end
 
+  def sem_mudar(**extra)
+    { relacao: Crm::Relacao.que_vale(@contact), cards_arquivados: 0, cards_nao_arquivados: 0, **extra }
+  end
+
+  def tela_velha?
+    !@marca_vista.equal?(QUALQUER_MARCA) && @contact.relacao_marcada_em&.to_i != @marca_vista
+  end
+
+  # A tela confere a marca pela hora em segundos: duas no mesmo segundo pareceriam a mesma, e o "Desfazer" de uma apagaria a outra.
   def marcacao
-    { relacao_marcada_em: Time.current, relacao_marcada_por_id: @user&.id }
+    anterior = @contact.relacao_marcada_em
+    { relacao_marcada_em: [Time.current, anterior && (anterior + 1.second)].compact.max, relacao_marcada_por_id: @user&.id }
   end
 
   def fora?

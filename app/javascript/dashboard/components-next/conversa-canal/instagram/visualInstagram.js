@@ -43,6 +43,12 @@ export const LISTA = [
   '[&_.message-bubble-container]:!mb-0',
 ].join(' ');
 
+// Avisos acima da lista (#4009): na coluna das mensagens, a 16 px delas e no mesmo fundo. As margens de dois avisos
+// seguidos viram uma só. O esmaecido, só com aviso na tela, suaviza a mensagem cortada pela rolagem.
+export const AVISOS = `${FUNDO} [&>*]:my-4 [&>*]:ms-4`;
+export const ESMAECIDO =
+  "relative after:pointer-events-none after:absolute after:inset-x-0 after:top-full after:z-10 after:h-4 after:bg-gradient-to-b after:from-white after:to-transparent after:content-[''] dark:after:from-[#0C1014]";
+
 // Barra da resposta: fundo do app, sem a alça de arrastar a altura (o campo cresce sozinho).
 export const BARRA_DA_RESPOSTA =
   '!bg-white dark:!bg-[#0C1014] !border-t-0 [&_.cursor-row-resize]:!hidden';

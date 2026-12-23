@@ -46,6 +46,7 @@ import NovaEmpresaNaLista from '../components/lista/NovaEmpresaNaLista.vue';
 import MeusGrupos from '../components/lista/MeusGrupos.vue';
 import DialogoNomeDoGrupo from '../components/lista/DialogoNomeDoGrupo.vue';
 import DialogoApagarGrupo from '../components/lista/DialogoApagarGrupo.vue';
+import { useProximaLigada } from 'dashboard/components-next/contato-relacao/useProximaLigada';
 import { useRelacaoLigada } from 'dashboard/components-next/contato-relacao/useRelacaoLigada';
 import {
   GUARDADOS_DE_EXEMPLO,
@@ -561,6 +562,7 @@ const barraVisivel = computed(() => marcados.quantos.value > 0);
 // informação": só ela pergunta à conta, e só quando a seção existe (a
 // demonstração mostra sempre).
 const relacaoLigada = useRelacaoLigada();
+const proximaLigada = useProximaLigada();
 const comCondicoes = computed(() => comMeusGrupos && !ehEmpresas.value);
 const comRelacao = computed(
   () => comCondicoes.value && (naDemonstracao || relacaoLigada.value)
@@ -584,6 +586,7 @@ const resumoDe = useResumoDoGrupo({
   opcoes: maisFiltros.opcoes,
   definicoes: definicoesDasCondicoes,
   comRelacao,
+  comProxima: proximaLigada,
   nomeDoGrupo,
 });
 const resumoDoEscolhido = computed(() =>
@@ -957,6 +960,7 @@ watch(naAbaDeSeguros, estaNela => {
       :com-condicoes="comCondicoes"
       :definicoes="definicoesDasCondicoes()"
       :com-relacao="comRelacao"
+      :com-proxima="proximaLigada"
       :do-grupo="maisFiltros.doGrupo.value?.nome ?? ''"
       @fechar="maisFiltros.aberta.value = false"
       @aplicar="maisFiltros.aplicar"

@@ -292,6 +292,20 @@ RSpec.describe Crm::MetaAds::ComentariosIa::Painel do
       de_novo = described_class.new(account: account, alvo: alvo, fonte: fonte, conversation_access: ve_tudo, viewer: admin)
       expect(de_novo.payload[:to_see].find { |item| item[:id] == '3' }[:kind]).to eq('kept')
     end
+
+    it 'pessoa próxima (#4009): o recado pessoal vem como `close_person`; o pedido da empresa que ficou com o dono, não', :aggregate_failures do
+      { '2' => 'pessoal', '3' => 'empresa' }.each do |id, assunto|
+        acao(id, 'ai_seen')
+        acao(id, 'close_person_topic').update!(ai_decision: assunto, ai_confidence: 0.95)
+        acao(id, 'kept_for_owner')
+      end
+      motivos = ->(vista) { vista.payload[:to_see].to_h { |item| [item[:id], item[:kind]] } }
+      expect(motivos.call(painel)).to include('2' => 'close_person', '3' => 'no_private')
+
+      care.update!(modes: ['comment'])
+      de_novo = described_class.new(account: account, alvo: alvo, fonte: fonte, conversation_access: ve_tudo, viewer: admin)
+      expect(motivos.call(de_novo)).to include('2' => 'close_person', '3' => 'kept')
+    end
   end
 
   describe 'pediu o material a um cuidado que só responde no comentário (#4039)' do
@@ -414,7 +428,8 @@ RSpec.describe Crm::MetaAds::ComentariosIa::Painel do
         end
 
         it 'o pedido aparece com o botão dele, fora do envio para todos; com a chave desligada, entra', :aggregate_failures do
-          expect(item('2')).to include(kind: 'material_pending', can_send_private: true, can_send_all: false)
+          expect(item('2')).to include(kind: 'material_pending', can_send_private: true, can_send_all: false, close_person: true)
+          expect(item('3')).to include(close_person: false)
           expect(para_todos).to eq(['3'])
           expect(painel.mandar_a_quem_pediu!).to eq(1)
           expect(Crm::MetaAdsCommentAction.where(action: 'private_reply_waiting').pluck(:comment_id)).to eq(['3'])
@@ -427,8 +442,14 @@ RSpec.describe Crm::MetaAds::ComentariosIa::Painel do
           Crm::MetaAdsCommentAction.where(comment_id: %w[1 2], action: 'ai_seen').update_all(ai_decision: nil) # rubocop:disable Rails/SkipsModelValidations
           acao('2', 'close_person_topic').update!(ai_decision: 'pessoal', ai_confidence: 0.95)
 
-          expect(item('2')).to include(kind: 'kept', can_send_all: false)
+          expect(item('2')).to include(kind: 'close_person', can_send_private: false, can_send_all: false)
           expect(para_todos).to eq(['3'])
+        end
+
+        it 'pediu o material e depois a IA leu um recado pessoal: vale o recado, sem o privado', :aggregate_failures do
+          acao('2', 'close_person_topic').update!(ai_decision: 'pessoal', ai_confidence: 0.95)
+
+          expect(item('2')).to include(kind: 'close_person', can_send_private: false, can_turn_on_private: false, can_send_all: false)
         end
 
         it 'recusada pela rede, também fica fora do "Tentar de novo" para todos, com o botão dela', :aggregate_failures do

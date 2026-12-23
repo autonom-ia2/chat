@@ -25,6 +25,9 @@ vi.mock('vue-router', () => ({
   }),
   useRoute: () => rota,
 }));
+vi.mock('dashboard/components-next/contato-relacao/useProximaLigada', () => ({
+  useProximaLigada: () => ({ value: false }),
+}));
 vi.mock('dashboard/composables/useAccount', () => ({
   useAccount: () => ({
     accountScopedRoute: (name, params, query) => ({ name, params, query }),

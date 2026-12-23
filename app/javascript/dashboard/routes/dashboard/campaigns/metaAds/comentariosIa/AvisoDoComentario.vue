@@ -79,13 +79,13 @@ watch(
     </div>
     <div
       v-if="fase && fase !== 'procurando'"
-      class="flex w-full flex-col items-start gap-x-5 gap-y-1 sm:flex-row sm:flex-wrap sm:items-center"
+      class="flex w-full flex-col items-start gap-3 sm:flex-row sm:flex-wrap sm:items-center"
     >
       <Button
         v-if="podeContinuar"
         data-ia-find-more
-        icon="i-lucide-search"
-        :label="$t(`${KEY}.KEEP`)"
+        :icon="fase === 'falhou' ? 'i-lucide-refresh-cw' : 'i-lucide-search'"
+        :label="$t(`${KEY}.${fase === 'falhou' ? 'RETRY' : 'KEEP'}`)"
         class="!min-h-11 w-full !rounded-xl sm:w-auto"
         @click="emit('continuar')"
       />
@@ -98,7 +98,9 @@ watch(
         :class="semMaisNada && 'w-full sm:w-auto'"
         @click="emit('voltar')"
       />
+      <!-- Sem leitura, a lista inteira cairia no mesmo erro. -->
       <Button
+        v-if="fase !== 'falhou'"
         data-ia-find-all
         variant="link"
         icon="i-lucide-messages-square"

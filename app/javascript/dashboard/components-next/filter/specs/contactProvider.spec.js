@@ -90,4 +90,14 @@ describe('useContactFilterContext — Este contato é (#2084)', () => {
       'nao_e_negocio',
     ]);
   });
+
+  it('com a chave de pessoa próxima também (#4009), filtra por ela', () => {
+    state.features = ['contato_relacao', 'agente_sabe_quem_fala'];
+    expect(relacao().options.map(opcao => opcao.id)).toEqual([
+      'interessado',
+      'proxima',
+      'parceiro',
+      'nao_e_negocio',
+    ]);
+  });
 });

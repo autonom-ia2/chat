@@ -31,11 +31,12 @@ const isSmallScreen = computed(
   () => windowWidth.value < wootConstants.SMALL_SCREEN_BREAKPOINT
 );
 
-// #2138: com o painel novo, um clique dentro de um Dialog aberto não fecha o painel.
+// #2138: com o painel novo, um clique num Dialog não fecha o painel. Sem `[open]`: no toque fora, que fecha o Dialog, ele
+// já pode estar fechado aqui (#4009).
 // #2897: nem com a gaveta do seguro aberta por cima dele (ela fica no body, fora do painel).
 const painelNovo = usePainelNovo();
 const closeContactPanel = event => {
-  if (painelNovo.value && event?.target?.closest?.('dialog[open]')) return;
+  if (painelNovo.value && event?.target?.closest?.('dialog')) return;
   if (gavetaDoSeguroAberta()) return;
   if (isSmallScreen.value && uiSettings.value?.is_contact_sidebar_open) {
     updateUISettings({

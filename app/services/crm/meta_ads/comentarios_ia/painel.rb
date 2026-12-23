@@ -15,6 +15,8 @@
 # - Onde a IA responde e quem responde (#3306): `modes` ([] antes de ligar), `responders` e `agents` (Respondentes), e
 #   `results.public`, quantas perguntas ela respondeu no próprio comentário. Com a resposta no comentário, o que o agente não
 #   soube responder e o assunto do dono vêm como `kept`, não como `no_private`.
+# - O recado pessoal de quem é próximo do dono vem como `close_person` (#4009), onde quer que o cuidado responda, também quando antes a
+#   pessoa tinha pedido o material.
 # - Quem pediu o material do post a um cuidado que só responde no comentário (#4039): `material`, e `can_turn_on_private` quando ligar o
 #   privado resolve. Ligado o privado, `material_pending`, com o "Chamar no privado"; pausado, `material_paused`; passados os 7 dias,
 #   `material_older`.
@@ -374,7 +376,7 @@ class Crm::MetaAds::ComentariosIa::Painel # rubocop:disable Metrics/ClassLength 
     pode = privado_do_dono.pode?(linha, kind)
     tentou = privado_do_dono.tentou_em(linha)
     comentario(linha).merge(kind: kind, conversation_path: caminho(acoes.values.compact.first), can_send_private: pode,
-                            can_turn_on_private: falta_ligar_o_privado?(linha, kind),
+                            can_turn_on_private: falta_ligar_o_privado?(linha, kind), close_person: @proximas.include?(linha[:id].to_s),
                             can_retry: pode && kind == 'failed' && pode_tentar_de_novo?(linha, tentou), owner_tried_at: tentou&.iso8601)
   end
 
@@ -397,9 +399,15 @@ class Crm::MetaAds::ComentariosIa::Painel # rubocop:disable Metrics/ClassLength 
     return motivo_na_fila(linha) if acoes.key?(Crm::MetaAds::ComentariosIa::Registro::NA_FILA)
 
     kind = acoes.keys.filter_map { |acao| MOTIVO_DA_ACAO[acao] }.first || tipo_sem_acao(linha, acoes)
+    kind && do_dono(kind, linha)
+  end
+
+  # O recado pessoal (#4009) vale antes do material: o privado não sai para ele (PrivadoDoDono), nem quando a pessoa tinha pedido antes.
+  def do_dono(kind, linha)
+    return Crm::MetaAds::ComentariosIa::PrivadoDoDono::PESSOA_PROXIMA if privado_do_dono.recado_pessoal?(linha, kind)
     return do_material(linha) if kind == 'no_private' && esperava_o_material?(linha)
 
-    kind && explicado(kind, linha)
+    explicado(kind, linha)
   end
 
   # #4010: quem espera a vez não está com o dono, mesmo com o cuidado pausado (a fila continua quando ele volta), a não ser que os 7

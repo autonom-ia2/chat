@@ -50,6 +50,17 @@ export const rotuloDoDia = ({ quando, agora, fuso, t, idioma = 'pt-BR' }) => {
   );
 };
 
+// Só o dia, como se escreve no idioma: "21/12/2026"; em inglês, por extenso ("Dec 21, 2026"), porque dia e mês trocam
+// de lugar entre os países.
+export const dataDoDia = (quando, fuso, idioma = 'pt-BR') =>
+  formatador(idioma, {
+    timeZone: fuso,
+    calendar: 'gregory',
+    ...(idioma.startsWith('pt')
+      ? { day: '2-digit', month: '2-digit', year: 'numeric' }
+      : { dateStyle: 'medium' }),
+  }).format(new Date(quando * 1000));
+
 // Data e hora completas da dica (ao parar o mouse na hora do balão), no fuso da conta
 // e no idioma do painel: "17 de out. de 2026, 14:32". Sem o nome do fuso (regra #1456).
 export const dataEHoraDaMensagem = (quando, fuso, idioma = 'pt-BR') =>

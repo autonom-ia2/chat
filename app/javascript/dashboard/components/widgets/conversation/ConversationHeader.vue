@@ -26,6 +26,8 @@ import { useAlert } from 'dashboard/composables';
 import { useI18n } from 'vue-i18n';
 import { copyTextToClipboard } from 'shared/helpers/clipboard';
 import CustomerBadge from 'dashboard/components-next/customer-badge/CustomerBadge.vue';
+import SeloDePessoaProxima from 'dashboard/components-next/contato-relacao/SeloDePessoaProxima.vue';
+import { ehProxima } from 'dashboard/components-next/contato-relacao/relacaoDoContato';
 import { usePeleDoTopo } from 'dashboard/components-next/conversa-canal/usePeleDaConversa';
 import { useTopoDoInstagram } from 'dashboard/components-next/conversa-canal/instagram/useConversaDoInstagram';
 import { useCanOperateConversation } from 'dashboard/composables/useCanOperateConversation';
@@ -99,6 +101,18 @@ const usuarioDoInstagram = computed(
     currentContact.value?.additional_attributes?.social_instagram_user_name
 );
 
+// #4009: "Pessoa próxima" é largo. No celular, e no computador com o painel do contato aberto, os selos descem para a
+// segunda linha, senão cortam o nome. Lá eles tomam a linha: sai o número, e com o nome da caixa junto, também o @.
+// Com "Cliente" junto, sai tudo menos os dois selos; no xl os botões ficam ao lado, só cabe um, e o "Cliente" sai.
+const LARGURA_DO_SELO_AO_LADO = 640;
+const proxima = computed(() => ehProxima(currentContact.value));
+const selosEmbaixo = computed(
+  () => proxima.value && width.value < LARGURA_DO_SELO_AO_LADO
+);
+const doisSelos = computed(
+  () => selosEmbaixo.value && currentContact.value.contact_type === 'customer'
+);
+
 const isSnoozed = computed(
   () => currentChat.value.status === wootConstants.STATUS_TYPE.SNOOZED
 );
@@ -170,9 +184,11 @@ const copyConversationId = async () => {
           </span>
           <!-- #3192 — no celular o selo desce para a linha do #número: na
           linha do nome mora o Guia, e o nome não pode sumir. -->
+          <SeloDePessoaProxima v-if="!selosEmbaixo" :contact="currentContact" />
           <CustomerBadge
+            v-if="!selosEmbaixo"
             :contact="currentContact"
-            show-since
+            :show-since="!proxima"
             class="hidden md:inline-flex"
           />
           <fluent-icon
@@ -189,23 +205,38 @@ const copyConversationId = async () => {
         >
           <!-- #3192 — selo primeiro: quem corta com "…" é o @ do Instagram. Sem
           o "desde mm/aaaa": no celular não cabe ao lado do #número. -->
-          <CustomerBadge :contact="currentContact" class="md:hidden" />
+          <SeloDePessoaProxima v-if="selosEmbaixo" :contact="currentContact" />
+          <CustomerBadge
+            :contact="currentContact"
+            :class="selosEmbaixo ? 'xl:hidden' : 'md:hidden'"
+          />
           <span
-            v-if="usuarioDoInstagram"
+            v-if="
+              usuarioDoInstagram &&
+              !doisSelos &&
+              !(selosEmbaixo && hasMultipleInboxes)
+            "
             class="truncate text-xs text-[#6A717A] dark:text-[#A8A8A8]"
+            :class="selosEmbaixo && 'xl:hidden'"
           >
             {{ usuarioDoInstagram }}
           </span>
-          <span v-if="usuarioDoInstagram">{{ BULLET }}</span>
+          <span v-if="usuarioDoInstagram && !selosEmbaixo">{{ BULLET }}</span>
           <button
+            v-if="!selosEmbaixo"
             type="button"
             class="truncate text-label-small text-n-slate-11 hover:text-n-slate-12 !p-0 cucursor-pointer"
             @click="copyConversationId"
           >
             {{ `#${chat.id}` }}
           </button>
-          <span v-if="hasMultipleInboxes">{{ BULLET }}</span>
-          <InboxName v-if="hasMultipleInboxes" :inbox="inbox" class="!mx-0" />
+          <span v-if="hasMultipleInboxes && !selosEmbaixo">{{ BULLET }}</span>
+          <InboxName
+            v-if="hasMultipleInboxes && !doisSelos"
+            :inbox="inbox"
+            class="!mx-0"
+            :class="selosEmbaixo && 'xl:hidden'"
+          />
           <span v-if="isSnoozed">{{ BULLET }}</span>
           <span v-if="isSnoozed" class="font-medium text-n-amber-10">
             {{ snoozedDisplayText }}

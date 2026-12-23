@@ -17,6 +17,8 @@ import CrmConversationStageChip from 'dashboard/components-next/Conversation/Con
 import { useCrmPermissions } from 'dashboard/routes/dashboard/crm/composables/useCrmPermissions';
 import { useCrmConversationStage } from 'dashboard/routes/dashboard/crm/composables/useCrmConversationStages';
 import CustomerBadge from 'dashboard/components-next/customer-badge/CustomerBadge.vue';
+import SeloDePessoaProxima from 'dashboard/components-next/contato-relacao/SeloDePessoaProxima.vue';
+import { ehProxima } from 'dashboard/components-next/contato-relacao/relacaoDoContato';
 import { nomeDoContatoNaTela } from 'dashboard/components-next/conversa-canal/mais/telefoneDoPais';
 
 const props = defineProps({
@@ -100,7 +102,10 @@ const hasCrmStage = computed(() => !!crmStage.value?.stage_name);
 
 const showLabelsSection = computed(() => {
   return (
-    props.chat.labels?.length > 0 || hasSlaPolicyId.value || hasCrmStage.value
+    props.chat.labels?.length > 0 ||
+    hasSlaPolicyId.value ||
+    hasCrmStage.value ||
+    ehProxima(props.currentContact)
   );
 });
 
@@ -222,7 +227,10 @@ watch(
         >
           {{ nomeDoContatoNaTela(currentContact) }}
         </h4>
-        <CustomerBadge :contact="currentContact" />
+        <CustomerBadge
+          v-if="!ehProxima(currentContact)"
+          :contact="currentContact"
+        />
       </div>
       <VoiceCallStatus
         v-if="voiceCallData.status"
@@ -275,7 +283,14 @@ watch(
         :conversation-labels="chat.labels"
         class="mt-0.5 mx-2 mb-0"
       >
-        <template v-if="hasSlaPolicyId || hasCrmStage" #before>
+        <template
+          v-if="hasSlaPolicyId || hasCrmStage || ehProxima(currentContact)"
+          #before
+        >
+          <SeloDePessoaProxima
+            :contact="currentContact"
+            class="ltr:mr-1 rtl:ml-1"
+          />
           <CrmConversationStageChip
             v-if="hasCrmStage"
             :conversation-id="chat.id"

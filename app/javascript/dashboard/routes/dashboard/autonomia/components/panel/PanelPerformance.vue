@@ -162,6 +162,7 @@ const REASON_LABEL_KEYS = {
   recuperada_so_contexto:
     'AGENTS.PERFORMANCE.REASONS.CODES.recuperada_so_contexto',
   contratado_pausado: 'AGENTS.PERFORMANCE.REASONS.CODES.contratado_pausado',
+  pessoa_proxima: 'AGENTS.PERFORMANCE.REASONS.CODES.pessoa_proxima',
   other: 'AGENTS.PERFORMANCE.REASONS.OTHER',
 };
 const reasonLabel = reason =>

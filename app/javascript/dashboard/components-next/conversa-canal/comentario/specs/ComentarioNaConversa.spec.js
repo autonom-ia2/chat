@@ -44,9 +44,9 @@ const ok = (extra = {}) => ({
   },
 });
 
-const montar = async () => {
+const montar = async (props = {}) => {
   const wrapper = mount(ComentarioNaConversa, {
-    props: { conversationId: 22, inboxId: 7 },
+    props: { conversationId: 22, inboxId: 7, ...props },
     global: {
       plugins: [
         createI18n({
@@ -83,6 +83,57 @@ describe('ComentarioNaConversa', () => {
     );
     expect(wrapper.text()).toContain('Comentário no post');
     expect(acoes(wrapper)).toEqual(['responder', 'esconder', 'apagar']);
+  });
+
+  describe('com a pergunta da pessoa próxima abaixo (#4009)', () => {
+    const LARGURA = window.innerWidth;
+    const larguraDaJanela = largura => {
+      window.innerWidth = largura;
+    };
+    afterEach(() => larguraDaJanela(LARGURA));
+
+    it('no celular o comentário fica numa linha, e um toque abre o resto', async () => {
+      larguraDaJanela(390);
+      api.get.mockResolvedValue(ok());
+      const wrapper = await montar({ comPergunta: true });
+
+      const linha = wrapper.find('[data-comentario-alternar]');
+      expect(linha.text()).toBe('Comentou: Quanto custa?');
+      expect(acoes(wrapper)).toEqual([]);
+
+      await linha.trigger('click');
+      expect(acoes(wrapper)).toEqual(['responder', 'esconder', 'apagar']);
+
+      const seta = wrapper.find('[data-comentario-alternar]');
+      expect(seta.attributes('aria-expanded')).toBe('true');
+      await seta.trigger('click');
+      expect(acoes(wrapper)).toEqual([]);
+      await wrapper.find('[data-comentario-alternar]').trigger('click');
+
+      await wrapper.setProps({ conversationId: 23 });
+      await flushPromises();
+      expect(acoes(wrapper)).toEqual([]);
+    });
+
+    it('a pergunta que chega depois não fecha a resposta já começada', async () => {
+      larguraDaJanela(390);
+      api.get.mockResolvedValue(ok());
+      const wrapper = await montar();
+      await wrapper.find('[data-comentario-acao="responder"]').trigger('click');
+      await wrapper.setProps({ comPergunta: true });
+
+      expect(wrapper.find('textarea').exists()).toBe(true);
+      expect(wrapper.find('[data-comentario-alternar]').exists()).toBe(false);
+    });
+
+    it('no computador continua aberto', async () => {
+      larguraDaJanela(1440);
+      api.get.mockResolvedValue(ok());
+      const wrapper = await montar({ comPergunta: true });
+
+      expect(wrapper.find('[data-comentario-alternar]').exists()).toBe(false);
+      expect(acoes(wrapper)).toHaveLength(3);
+    });
   });
 
   it('conversa que o servidor não reconhece (404): o cartão some', async () => {

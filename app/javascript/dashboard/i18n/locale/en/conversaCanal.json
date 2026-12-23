@@ -909,6 +909,8 @@
       "NO_ANUNCIO": "Comment on the ad",
       "ALGUEM": "Someone",
       "ESCONDIDO": "Hidden",
+      "RECOLHIDO": "Commented: {texto}",
+      "RECOLHER": "Collapse the comment",
       "CARREGANDO": "Loading the comment…",
       "POR_QUE_ESCONDIDO": "Only you see this comment. Tap Show again to bring it back.",
       "SUA_RESPOSTA": "Your public reply:",

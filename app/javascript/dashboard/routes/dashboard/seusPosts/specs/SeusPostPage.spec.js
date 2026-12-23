@@ -634,12 +634,74 @@ describe('Seus posts: o post (#2305)', () => {
       expect(SeusPostsAPI.getComments).toHaveBeenCalledTimes(10);
     });
 
-    it('a Meta falhou no meio: não diz que sumiu', async () => {
+    it.each([
+      [
+        'a rede caiu',
+        () => SeusPostsAPI.getPost.mockRejectedValueOnce(new Error('rede')),
+      ],
+      [
+        'a Meta não mandou os comentários',
+        () =>
+          SeusPostsAPI.getPost.mockResolvedValueOnce({
+            data: {
+              perfil: { id: 'instagram-1', network: 'instagram', inbox_id: 7 },
+              status: 'unavailable',
+              can_manage: true,
+            },
+          }),
+      ],
+    ])(
+      '%s na primeira leitura: lê de novo e cai no comentário',
+      async (_caso, falhar) => {
+        route.query = { ...route.query, comentario: '1' };
+        responder();
+        falhar();
+        const wrapper = await montar();
+
+        expect(SeusPostsAPI.getPost).toHaveBeenCalledTimes(2);
+        expect(wrapper.find('[data-destaque]').exists()).toBe(true);
+      }
+    );
+
+    it('sem os comentários na primeira, e a rede cai na segunda: o post continua na tela', async () => {
+      responder({ comments: { status: 'unavailable' } });
+      const primeira = await SeusPostsAPI.getPost();
+      SeusPostsAPI.getPost
+        .mockClear()
+        .mockResolvedValueOnce(primeira)
+        .mockRejectedValueOnce(new Error('rede'));
+      const wrapper = await montar();
+
+      expect(SeusPostsAPI.getPost).toHaveBeenCalledTimes(2);
+      expect(wrapper.find('[data-seus-posts-post-erro]').exists()).toBe(false);
+    });
+
+    it('trocou de post antes de a leitura falhar: não lê o novo duas vezes, nem diz que falhou', async () => {
+      let falhar;
+      SeusPostsAPI.getPost.mockReturnValueOnce(
+        new Promise((_resolve, reject) => {
+          falhar = reject;
+        })
+      );
+      const wrapper = await montar();
+      responder();
+      route.params.postId = '17900000000000002';
+      await flushPromises();
+      falhar(new Error('rede'));
+      await flushPromises();
+
+      expect(SeusPostsAPI.getPost).toHaveBeenCalledTimes(2);
+      expect(wrapper.find('[data-seus-posts-post-erro]').exists()).toBe(false);
+      route.params.postId = '17900000000000001';
+    });
+
+    it('a Meta falhou duas vezes no meio: não diz que sumiu', async () => {
       comCursor();
       SeusPostsAPI.getComments.mockRejectedValue(new Error('rede'));
       const wrapper = await montar();
 
-      expect(SeusPostsAPI.getComments).toHaveBeenCalledTimes(1);
+      expect(SeusPostsAPI.getComments).toHaveBeenCalledTimes(2);
+      expect(wrapper.find('[data-ia-find-more]').exists()).toBe(true);
       expect(wrapper.find('[data-ia-find]').attributes('data-fase')).toBe(
         'falhou'
       );

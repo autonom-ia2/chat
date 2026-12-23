@@ -1,7 +1,7 @@
 import { attributeDate } from 'dashboard/helper/attributeDate';
 import {
-  RELACOES,
   chaveDoTexto,
+  relacoesDaConta,
 } from 'dashboard/components-next/contato-relacao/relacaoDoContato';
 import { opcoesDePais } from '../ficha/paises';
 
@@ -156,10 +156,10 @@ const TIPO_DO_CAMPO = {
 
 const comoOpcao = valor => ({ value: valor, label: valor });
 
-const opcoesDaPessoa = ({ t, idioma, etiquetas }) => ({
+const opcoesDaPessoa = ({ t, idioma, etiquetas, comProxima }) => ({
   paises: opcoesDePais(idioma, ''),
   etiquetas,
-  relacao: RELACOES.map(relacao => ({
+  relacao: relacoesDaConta(comProxima).map(relacao => ({
     value: relacao,
     label: t(chaveDoTexto(relacao, 'ROTULO')),
   })),
@@ -170,15 +170,16 @@ const CI = 'RELACIONAMENTOS.LISTA.CONDICOES.INFORMACOES';
 // `definicoes`: os campos personalizados de contato da conta (snake_case, como
 // o servidor manda). Campo com a chave de uma informação da pessoa fica de
 // fora, como em buildAttributesFilterTypes. `comRelacao`: a conta tem a chave
-// `contato_relacao`. `etiquetas`: [{ value, label }] da conta.
+// `contato_relacao`; `comProxima` (#4009), também a de "Pessoa próxima". `etiquetas`: [{ value, label }] da conta.
 export const catalogoDeInformacoes = ({
   t,
   idioma,
   definicoes = [],
   comRelacao = false,
+  comProxima = false,
   etiquetas = [],
 }) => {
-  const listas = opcoesDaPessoa({ t, idioma, etiquetas });
+  const listas = opcoesDaPessoa({ t, idioma, etiquetas, comProxima });
   const daPessoa = DA_PESSOA.filter(
     item => comRelacao || item.chave !== 'relacao'
   ).map(({ chave, rotulo, tipo, modelo = MODELOS.PADRAO, opcoes }) => ({

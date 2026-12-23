@@ -14,6 +14,8 @@
 class Crm::MetaAds::ComentariosIa::PrivadoDoDono
   # Os motivos (Painel, `kind`) em que o privado resolve.
   MOTIVOS = %w[unread skipped no_private kept not_caught waiting failed material material_pending queue_off].freeze
+  # #4009: o recado pessoal de quem é próximo do dono. Fora dos MOTIVOS: o privado leva o material da empresa, e quem responde é ele.
+  PESSOA_PROXIMA = 'close_person'.freeze
   # Os motivos em que o privado já saiu, ou pode ter saído.
   JA_SAIU = %w[already_sent unsure].freeze
   ACAO_DO_PRIVADO = 'private_reply'.freeze
@@ -62,7 +64,17 @@ class Crm::MetaAds::ComentariosIa::PrivadoDoDono
   def motivo_gravado(linha)
     da_ia = acoes_do(linha).select { |acao| acao.actor == 'ai' }.map(&:action)
     motivo = da_ia.filter_map { |acao| Crm::MetaAds::ComentariosIa::Painel::MOTIVO_DA_ACAO[acao] }.first
+    return PESSOA_PROXIMA if recado_pessoal?(linha, motivo)
+
     motivo || (da_ia.include?(Crm::MetaAds::ComentariosIa::Registro::LIDO) ? 'skipped' : 'waiting')
+  end
+
+  # #4009: ficou com o dono (`kept_for_owner`) porque a IA leu um recado pessoal. A pergunta da empresa que ficou com ele não é.
+  def recado_pessoal?(linha, motivo)
+    return false unless motivo == 'no_private'
+
+    assunto = acoes_do(linha).find { |acao| acao.action == Crm::MetaAds::ComentariosIa::Registro::ASSUNTO }
+    assunto.present? && assunto.ai_decision != Crm::MetaAds::ComentariosIa::AssuntoPessoal::DA_EMPRESA
   end
 
   # A hora em que o último pedido do dono terminou, ou nil: a tela a compara com a que viu quando tocou.

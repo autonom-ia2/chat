@@ -145,6 +145,16 @@ describe('ConversationSidebar com a chave da conta (celular, 390 px)', () => {
     await flushPromises();
     expect(ui.updateUISettings).not.toHaveBeenCalled();
 
+    // #4009: o toque fora fecha o Dialog antes de chegar aqui, e o painel continua aberto.
+    await new Promise(resolve => {
+      setTimeout(resolve, 0);
+    });
+    dialogo.removeAttribute('open');
+    dialogo.dispatchEvent(new MouseEvent('pointerdown', { bubbles: true }));
+    dialogo.click();
+    await flushPromises();
+    expect(ui.updateUISettings).not.toHaveBeenCalled();
+
     // Fora do Dialog, fecha como sempre. O onClickOutside do vueuse ignora um
     // segundo clique no mesmo ciclo (setTimeout 0): espera o ciclo passar.
     dialogo.remove();

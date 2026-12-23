@@ -10,9 +10,10 @@ import {
 import { groupFilterTypes } from './helper/filterAttributeIcons.js';
 import countries from 'shared/constants/countries.js';
 import { useRelacaoLigada } from 'dashboard/components-next/contato-relacao/useRelacaoLigada';
+import { useProximaLigada } from 'dashboard/components-next/contato-relacao/useProximaLigada';
 import {
-  RELACOES,
   chaveDoTexto,
+  relacoesDaConta,
 } from 'dashboard/components-next/contato-relacao/relacaoDoContato';
 
 /**
@@ -60,6 +61,7 @@ export function useContactFilterContext() {
   const contactAttributes = useMapGetter('attributes/getContactAttributes');
   const labels = useMapGetter('labels/getLabels');
   const relacaoLigada = useRelacaoLigada();
+  const proximaLigada = useProximaLigada();
 
   const {
     equalityOperators,
@@ -79,7 +81,7 @@ export function useContactFilterContext() {
             label: t('PAINEL_DO_CONTATO.RELACAO.TITULO'),
             icon: 'i-lucide-handshake',
             inputType: 'searchSelect',
-            options: RELACOES.map(relacao => ({
+            options: relacoesDaConta(proximaLigada.value).map(relacao => ({
               id: relacao,
               name: t(chaveDoTexto(relacao, 'ROTULO')),
             })),

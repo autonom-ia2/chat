@@ -148,6 +148,8 @@ export const FEATURE_FLAGS = {
   COTACAO_TELA_NOVA: 'cotacao_tela_nova',
   // #4025 — o eco do WhatsApp (mandado pelo app do celular) mostra "Enviado pelo WhatsApp", sem autor.
   ECO_DO_WHATSAPP_SEM_AUTOR: 'eco_do_whatsapp_sem_autor',
+  // #4009 — "Pessoa próxima" em "Este contato é", a pergunta na conversa e o selo.
+  AGENTE_SABE_QUEM_FALA: 'agente_sabe_quem_fala',
   CHANNEL_TIKTOK: 'channel_tiktok',
   CHANNEL_VOICE: 'channel_voice',
   MOBILE_VOICE_PUSH: 'mobile_voice_push',

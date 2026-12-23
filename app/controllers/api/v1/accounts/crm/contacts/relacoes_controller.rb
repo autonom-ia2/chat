@@ -6,13 +6,15 @@
 #
 #   GET /api/v1/accounts/:account_id/crm/contacts/:contact_id/relacao
 #     -> { relacao, cardsAbertos, podeEditar }  (cardsAbertos: os abertos que a pessoa pode arquivar, para perguntar "Arquivar?")
-#   PUT /api/v1/accounts/:account_id/crm/contacts/:contact_id/relacao  { relacao, arquivar_cards, desfazer }
+#   PUT /api/v1/accounts/:account_id/crm/contacts/:contact_id/relacao  { relacao, arquivar_cards, desfazer, marca_vista }
 #     -> { relacao, cardsArquivados, cardsNaoArquivados }; com desfazer, também { perguntar }, conferido depois de desfazer
 #
 # Pessoa próxima (#4009), só com a flag `agente_sabe_quem_fala`: a relação `proxima` é aceita, e o GET leva também
 # { marcadaEm, marcadaPor: { id, name }, perguntar, caixasComAgente }; o PUT, só { marcadaEm }. `desfazer` volta ao contato
 # que ninguém marcou, e vale também com a flag desligada depois: a tela que ficou aberta nunca grava uma marca no lugar de
 # desfazer a dela.
+# `marca_vista` é a `marcadaEm` que a tela mostrava (nula: ninguém tinha marcado). Se já há outra, nada é gravado, e o PUT responde a
+# relação que vale com `recusada: true`. Sem a chave no pedido, a escolha é gravada.
 # `caixasComAgente` traz as caixas do contato com um agente ligado: nas outras a IA não responde ali, e a tela não promete.
 # `marcadaPor` é nil quando quem marcou saiu da conta. `perguntar` (Crm::Relacao::Pergunta) só vem true para administrador
 # que pode editar: a pergunta é sobre quem é próximo do dono, e o "Não" de outra pessoa a calaria para ele.
@@ -27,12 +29,13 @@ class Api::V1::Accounts::Crm::Contacts::RelacoesController < Api::V1::Accounts::
 
   def update
     authorize @contact, :update?
-    return render_unprocessable('crm.relacao.invalid') unless relacao_aceita? && desfazer_aceito?
+    return render_unprocessable('crm.relacao.invalid') unless relacao_aceita? && desfazer_aceito? && marca_vista_aceita?
 
     resultado = ::Crm::Relacao::Marcar.new(contact: @contact, user: Current.user, account_user: Current.account_user,
-                                           relacao: params[:relacao], arquivar_cards: arquivar_cards?, desfazer: desfazer?).perform
+                                           relacao: params[:relacao], arquivar_cards: arquivar_cards?, desfazer: desfazer?, **marca_vista).perform
     render json: { relacao: resultado[:relacao], cardsArquivados: resultado[:cards_arquivados],
-                   cardsNaoArquivados: resultado[:cards_nao_arquivados], **quando, **(desfazer? ? { perguntar: perguntar? } : {}) }
+                   cardsNaoArquivados: resultado[:cards_nao_arquivados], **quando, **resultado.slice(:recusada),
+                   **(desfazer? ? { perguntar: perguntar? } : {}) }
   end
 
   private
@@ -60,6 +63,15 @@ class Api::V1::Accounts::Crm::Contacts::RelacoesController < Api::V1::Accounts::
   # Só sim ou não: o Boolean do Rails lê qualquer outro texto como sim, e apagaria a marca.
   def desfazer_aceito?
     ['', 'true', 'false'].include?(params[:desfazer].to_s)
+  end
+
+  # Nula ou um número inteiro. O resto não vira "ninguém tinha marcado": seria gravar sem saber o que a tela mostrava.
+  def marca_vista_aceita?
+    params[:marca_vista].nil? || params[:marca_vista].is_a?(Integer)
+  end
+
+  def marca_vista
+    params.key?(:marca_vista) ? { marca_vista: params[:marca_vista]&.to_i } : {}
   end
 
   def quando

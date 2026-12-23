@@ -35,6 +35,7 @@ import conectarMeta from './conectarMeta.json';
 import seusPosts from './seusPosts.json';
 import metaAdsComentariosIa from './metaAdsComentariosIa.json';
 import painelDoContato from './painelDoContato.json';
+import pessoaProxima from './pessoaProxima.json';
 import listaDeConversas from './listaDeConversas.json';
 import metaAdsOrganico from './metaAdsOrganico.json';
 import funcoesDaEquipe from './funcoesDaEquipe.json';
@@ -145,6 +146,7 @@ export default {
   ...seusPosts,
   ...metaAdsComentariosIa,
   ...painelDoContato,
+  ...pessoaProxima,
   ...listaDeConversas,
   ...metaAdsOrganico,
   ...funcoesDaEquipe,

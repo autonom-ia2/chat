@@ -17,6 +17,9 @@ vi.mock('vue-router', () => ({
   }),
   useRoute: () => ({ path: '/cuidar', params: {}, query: {} }),
 }));
+vi.mock('dashboard/components-next/contato-relacao/useProximaLigada', () => ({
+  useProximaLigada: () => ({ value: false }),
+}));
 vi.mock('dashboard/composables/useAccount', () => ({
   useAccount: () => ({
     accountScopedRoute: (name, params) => ({ name, params }),
@@ -274,6 +277,27 @@ describe('CuidarLigado: "Mandar para as N pessoas" (#4039)', () => {
     expect(wrapper.findAll('[data-ia-send-private]')).toHaveLength(3);
   });
 
+  it('quem é próximo do dono fica fora do envio para todos, e o cartão diz por quê (#4009)', () => {
+    const proxima = pediu('3', { can_send_all: false, close_person: true });
+    const motivo = wrapper => wrapper.find('[data-ia-reason]').text();
+    const wrapper = montar([pediu('1'), pediu('2'), proxima]);
+
+    expect(motivo(wrapper)).toBe('É alguém próximo. Quer mandar também?');
+    const botao = wrapper.findAll('[data-ia-send-private]');
+    expect(botao).toHaveLength(1);
+    expect(botao[0].text()).toBe('Mandar para esta pessoa');
+    expect(botao[0].attributes('aria-label')).toContain(
+      'Mandar para esta pessoa: '
+    );
+
+    // Sem o envio para todos na tela, não há conta para explicar.
+    expect(wrapper.find('[data-ia-send-all]').exists()).toBe(true);
+    const sozinha = montar([proxima]);
+    expect(sozinha.find('[data-ia-send-all]').exists()).toBe(false);
+    expect(sozinha.text()).not.toContain('alguém próximo');
+    expect(sozinha.text()).not.toContain('Mandar para esta pessoa');
+  });
+
   it('quem saiu da fila porque o privado foi desligado: o motivo certo, e o caminho de ligar', () => {
     const saiu = pediu('1', {
       kind: 'queue_off',
@@ -353,7 +377,7 @@ describe('CuidarLigado: "Mandar para as N pessoas" (#4039)', () => {
     // O aviso manda abrir a lista e responder no comentário: o botão do cartão faz isso.
     await wrapper.find('[data-ia-retry-all-see]').trigger('click');
     const responder = wrapper.find('[data-ia-reply-comment]');
-    expect(responder.text()).toBe('Responder no post');
+    expect(responder.text()).toBe('Responder ao comentário');
     await responder.trigger('click');
     expect(wrapper.emitted('reply')[0][0]).toEqual({
       id: '1',

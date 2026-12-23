@@ -50,6 +50,8 @@ import {
   useConversaDeEmail,
 } from 'dashboard/components-next/conversa-canal/email/useConversaDeEmail';
 import { useConversaDoInstagram } from 'dashboard/components-next/conversa-canal/instagram/useConversaDoInstagram';
+import PerguntaDaPessoaProxima from 'dashboard/components-next/contato-relacao/PerguntaDaPessoaProxima.vue';
+import { useProximaLigada } from 'dashboard/components-next/contato-relacao/useProximaLigada';
 import { useImpersonation } from 'dashboard/composables/useImpersonation';
 import AvisoJanelaFechada from 'dashboard/components-next/conversa-canal/AvisoJanelaFechada.vue';
 import HistoricoQueNaoAbriu from 'dashboard/components-next/conversa-canal/HistoricoQueNaoAbriu.vue';
@@ -97,6 +99,7 @@ export default {
     EncaminharDaConversa,
     FaixaDeNaoLidas,
     ComentarioNaConversa,
+    PerguntaDaPessoaProxima,
     LugarDaLigacaoNaConversa,
   },
   mixins: [inboxMixin],
@@ -135,10 +138,14 @@ export default {
     // #2079: conversa do Instagram com a cara do Direct, atrás da chave própria.
     const {
       classesDaLista: classesDoInstagram,
+      classesDosAvisos,
+      classesDoEsmaecido,
       classesDaBarra: classesDaRespostaDoInstagram,
     } = useConversaDoInstagram();
     // #1702: superadmin entrando como o usuário não marca a mensagem como lida no WhatsApp do cliente.
     const { isImpersonating } = useImpersonation();
+    // #4009: "é uma pessoa próxima de você?", só com a chave da conta.
+    const proximaLigada = useProximaLigada();
 
     return {
       aoFicar: useAoFicar(),
@@ -161,14 +168,19 @@ export default {
       classesDoEmail,
       classesDaRespostaDoEmail,
       classesDoInstagram,
+      classesDosAvisos,
+      classesDoEsmaecido,
       classesDaRespostaDoInstagram,
       isImpersonating,
+      proximaLigada,
       selecaoParaEncaminhar,
     };
   },
   data() {
     return {
       isLoadingPrevious: true,
+      // #4009: a pergunta "é uma pessoa próxima?" está na tela, e o aviso do comentário abre espaço para ela.
+      perguntaNaTela: false,
       heightBeforeLoad: null,
       conversationPanel: null,
       hasUserScrolled: false,
@@ -776,6 +788,7 @@ export default {
       // quem estava no fim continua vendo a última mensagem (#2113).
       this.noFimDoPainel = true;
       this.estavaPertoDoFim = true;
+      this.alturaDoPainel = this.conversationPanel.clientHeight;
       if (window.ResizeObserver) {
         this.observadorDoPainel = new ResizeObserver(this.manterNoFim);
         this.observadorDoPainel.observe(this.conversationPanel);
@@ -793,6 +806,7 @@ export default {
       this.seguidorDeMidia?.parar();
     },
     manterNoFim() {
+      this.alturaDoPainel = this.conversationPanel.clientHeight;
       if (this.emailNovo || !this.noFimDoPainel) return;
       this.isProgrammaticScroll = true;
       this.conversationPanel.scrollTop = this.conversationPanel.scrollHeight;
@@ -933,7 +947,10 @@ export default {
       }
       emitter.emit(BUS_EVENTS.ON_MESSAGE_LIST_SCROLL);
       const alvo = e.target;
-      this.noFimDoPainel = pertoDoFim(alvo, NO_FIM_DO_PAINEL);
+      // #4009: um aviso que cresce no alto encolhe a lista, e o navegador ajusta a rolagem antes de `manterNoFim`: a pessoa não saiu do fim.
+      const encolheu = alvo.clientHeight < this.alturaDoPainel;
+      this.noFimDoPainel =
+        pertoDoFim(alvo, NO_FIM_DO_PAINEL) || (encolheu && this.noFimDoPainel);
       this.estavaPertoDoFim = pertoDoFim(alvo);
       this.buscarTrechoQueFalta();
       this.buscarAnteriores();
@@ -976,11 +993,28 @@ export default {
     :class="{ relative: pele }"
     :data-conversa-da-pele="pele ? '' : undefined"
   >
-    <div ref="topBannerRef">
+    <!-- #4009: com a chave da pergunta, os avisos do alto seguem o desenho do Direct. -->
+    <div
+      ref="topBannerRef"
+      :class="
+        proximaLigada && [
+          classesDosAvisos,
+          topBannerHeight > 0 && classesDoEsmaecido,
+        ]
+      "
+    >
       <ComentarioNaConversa
         v-if="nasceuDeComentarioDoInstagram"
         :conversation-id="currentChat.id"
         :inbox-id="currentChat.inbox_id"
+        :com-pergunta="perguntaNaTela"
+      />
+      <PerguntaDaPessoaProxima
+        v-if="proximaLigada && isAnInstagramChannel && canOperate"
+        :key="currentChat.id"
+        :contact-id="currentChat.meta?.sender?.id"
+        :conversa="currentChat"
+        @aparece="perguntaNaTela = $event"
       />
       <Banner
         v-if="isInstagramRestrictionBannerVisible"

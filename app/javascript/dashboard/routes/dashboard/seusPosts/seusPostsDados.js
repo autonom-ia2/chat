@@ -10,7 +10,7 @@ const UM_DIA = 24 * 60 * 60 * 1000;
 const ouNulo = valor => (valor === undefined ? null : valor);
 
 // Link de post ou perfil vem da Meta; só o https vira link na tela.
-const linkSeguro = endereco => {
+export const linkSeguro = endereco => {
   try {
     return new URL(endereco).protocol === 'https:' ? endereco : null;
   } catch {

@@ -169,6 +169,7 @@
         "skipped": "Não pediu o que você oferece. Não mandei nada: responda no comentário, se quiser.",
         "not_caught": "Não vi este comentário a tempo. Responda você.",
         "kept": "Não soube responder, ou é um assunto seu. Responda no comentário.",
+        "close_person": "Recado de alguém próximo.",
         "skipped_comment": "Não era pergunta. Deixei como está.",
         "older_comment": "Mais de 7 dias: não respondo mais. Responda no comentário, se quiser.",
         "expired": "Muita gente comentou, e os 7 dias que a Meta dá para mandar no privado passaram antes da vez desta pessoa. Responda no comentário.",
@@ -202,6 +203,14 @@
       },
       "OPEN_INBOX": "Abrir na caixa",
       "SEE_ON_POST": "Ver no post",
+      "CLOSE_PERSON_MATERIAL": "É alguém próximo. Quer mandar também?",
+      "FIND_ON_NETWORK": "Procure por {quem} nos comentários.",
+      "FIND_ON_NETWORK_NO_NAME": "Procure este comentário no post.",
+      "OPEN_POST_AND_FIND": "No {rede}, abra este post e procure por {quem}.",
+      "OPEN_POST_AND_FIND_NO_NAME": "No {rede}, abra este post e procure este comentário.",
+      "REPLY_ON_NETWORK": "Responder no {rede}",
+      "OPEN_NETWORK": "Abrir o {rede}",
+      "ANSWER_ARIA": "{acao}: {nome}",
       "CHANGE": "Mudar o que eu respondo",
       "SAVE_CHANGES": "Guardar mudanças",
       "LEAVE_CHANGES": "Sair sem mudar",
@@ -217,6 +226,7 @@
       "SAVED_AND_RESUMED": "Pronto. Guardei e voltei a cuidar dos comentários.",
       "SEND_PRIVATE": {
         "BUTTON": "Chamar no privado",
+        "THIS_PERSON": "Mandar para esta pessoa",
         "RETRY": "Tentar de novo",
         "ARIA": "Chamar {nome} no privado",
         "QUEUED": "Mandando para {nome}. Em 1 minuto chega, e este comentário sai daqui.",
@@ -339,8 +349,54 @@
         "NONE_SENT": "{rede} não aceitou o envio. {count} pessoa continua sem receber. | {rede} não aceitou o envio. {count} pessoas continuam sem receber.",
         "NOT_STARTED": "Não consegui começar o envio. Confira a internet e toque em “Tentar de novo”. Ninguém recebe duas vezes."
       },
-      "REPLY_ON_POST": "Responder no post",
-      "REPLY_ON_AD": "Responder no anúncio"
+      "REPLY_COMMENT": "Responder ao comentário",
+      "VIEW": {
+        "TO_SEE": "Esperando a equipe ({count})",
+        "TO_SEE_TITLE": "Esperando a equipe",
+        "TO_SEE_EMPTY": "Por enquanto, nada novo para a equipe.",
+        "TO_SEE_OFFLINE": "Quando {rede} voltar, eu mostro aqui quem espera a equipe.",
+        "BEFORE": "Chegaram antes de eu começar ({count})",
+        "BEFORE_TITLE": "Chegaram antes de eu começar",
+        "RESOLVED_HINT": "O que eu resolvi sozinho não precisa da equipe.",
+        "REPLIED_YOURS": "Quem respondeu está na caixa, esperando a equipe.",
+        "PAUSED_TEXT": "Os comentários novos ficam com a equipe, na caixa.",
+        "QUEUE": {
+          "PAUSED_HINT": "Continuo de onde parei quando me ligarem de novo.",
+          "LEAVING_HINT": "O envio foi desligado. Ela vai aparecer em “Esperando a equipe” em alguns minutos. | O envio foi desligado. Elas vão aparecer em “Esperando a equipe” em alguns minutos."
+        },
+        "RETRY_ALL": {
+          "MISSED": "Faltou {count}: veja em “Esperando a equipe”. | Faltaram {count}: veja em “Esperando a equipe”.",
+          "NONE": "Tentei de novo e {rede} não aceitou. {count} pessoa continua sem receber. | Tentei de novo e {rede} não aceitou. {count} pessoas continuam sem receber."
+        },
+        "EXPIRED_ALL": {
+          "TEXT": "Muita gente comentou, e a Meta só deixa mandar no privado até 7 dias depois do comentário."
+        },
+        "KIND": {
+          "complaint": "Reclamação. É urgente.",
+          "hidden": "Propaganda ou golpe. Escondi do post.",
+          "failed": "Não consegui mandar no privado.",
+          "already_sent": "Já recebeu o privado deste post.",
+          "unread": "Não cheguei a ler este comentário.",
+          "unsure": "Não sei se o privado saiu: a Meta não respondeu.",
+          "no_private": "Fez uma pergunta.",
+          "no_permission": "Fez uma pergunta. A Meta não deixou mandar no privado.",
+          "paused": "Chegou enquanto eu estava parado.",
+          "waiting": "Chegou antes de eu começar.",
+          "older": "Tem mais de 7 dias. Eu não respondo mais.",
+          "skipped": "Não pediu o que está sendo oferecido.",
+          "not_caught": "Não cheguei a ler este comentário.",
+          "kept": "Assunto que eu não respondo.",
+          "close_person": "Recado de alguém próximo.",
+          "skipped_comment": "Não era pergunta. Deixei como está.",
+          "older_comment": "Tem mais de 7 dias. Eu não respondo mais.",
+          "expired": "Passou do prazo de 7 dias para mandar no privado.",
+          "material": "Pediu o material.",
+          "material_pending": "Pediu o material e ainda não recebeu.",
+          "material_older": "Pediu o material, mas passou do prazo de 7 dias.",
+          "material_paused": "Pediu o material e ainda não recebeu.",
+          "queue_off": "Estava na fila, mas o envio no privado foi desligado."
+        }
+      }
     },
     "DONO": {
       "STEP": "Passo {step} de {total}",
@@ -552,6 +608,10 @@
         "WHAT": "Reclamação:",
         "THEN": "fica com você, como urgente."
       },
+      "CLOSE": {
+        "WHAT": "Pessoa próxima:",
+        "THEN": "conversa pessoal fica com você."
+      },
       "UNKNOWN": {
         "WHAT": "O que eu não souber:",
         "THEN": "não invento, fica com você."
@@ -718,10 +778,12 @@
       "STOPPED_POST": "Este post tem muitos comentários e ainda não achei este.",
       "STOPPED_AD": "Este anúncio tem muitos comentários e ainda não achei este.",
       "KEEP": "Continuar procurando",
+      "RETRY": "Tentar de novo",
       "GONE": "Não achei este comentário. Ele pode ter sido apagado no {rede}.",
       "BACK": "Voltar para quem espera você",
       "ALL": "Ver todos os comentários",
-      "FAILED": "Não consegui ler todos os comentários agora."
+      "FAILED": "Não consegui abrir o comentário agora.",
+      "AD_TITLE": "Comentário no anúncio"
     },
     "SEM_PRIVADO": {
       "TITLE_POST": "Seu post promete algo a quem comentar",
