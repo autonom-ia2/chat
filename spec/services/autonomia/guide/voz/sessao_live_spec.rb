@@ -21,7 +21,7 @@ RSpec.describe Autonomia::Guide::Voz::SessaoLive do
       stub_request(:post, url).to_return(status: 201, headers: { 'Content-Type' => 'application/json' },
                                          body: { session: { id: 'live_1' }, transport: { type: 'webrtc', sdp: 'volta' } }.to_json)
 
-      expect(abrir.to_h).to eq(id: 'live_1', sdp: 'volta')
+      expect(abrir.to_h).to eq(id: 'live_1', sdp: 'volta', origem_da_chave: :hook)
       expect(WebMock).to(have_requested(:post, url).with(headers: { 'Authorization' => 'Bearer chave-de-teste' }) do |pedido|
         corpo = JSON.parse(pedido.body)
         sessao = corpo['session']

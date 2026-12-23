@@ -26,6 +26,6 @@ RSpec.describe Autonomia::Guide::SessaoDeVoz do
     conversa.destroy!
 
     expect(aberta.reload.conversation_id).to be_nil
-    expect(aberta.custo).to eq(0.05.to_d)
+    expect(aberta.custo).to eq(BigDecimal('0.05'))
   end
 end

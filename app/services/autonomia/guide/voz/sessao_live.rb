@@ -21,7 +21,7 @@ class Autonomia::Guide::Voz::SessaoLive
   PODE_RECEBER = %w[session.started session.input_transcript.delta session.output_transcript.delta session.delegation.created
                     session.usage.updated session.closed error].freeze
 
-  Aberta = Struct.new(:id, :sdp, keyword_init: true)
+  Aberta = Struct.new(:id, :sdp, :origem_da_chave, keyword_init: true)
 
   def initialize(account:)
     @account = account
@@ -29,7 +29,10 @@ class Autonomia::Guide::Voz::SessaoLive
 
   # -> Aberta. Levanta `Falhou`: a tela segue pelo texto.
   def abrir(sdp:, historico: [], locale: I18n.locale)
-    resposta = pedir(corpo(sdp, historico, locale))
+    credencial = ::Crm::Ai::CredentialResolver.new(account: @account).resolve
+    raise Falhou, 'sem_chave' if credencial.blank?
+
+    resposta = pedir(corpo(sdp, historico, locale), credencial)
     raise Falhou, "http_#{resposta.code}" unless resposta.success?
 
     dados = resposta.parsed_response.to_h
@@ -37,15 +40,12 @@ class Autonomia::Guide::Voz::SessaoLive
     sdp_de_volta = dados.dig('transport', 'sdp')
     raise Falhou, 'resposta_incompleta' if id.blank? || sdp_de_volta.blank?
 
-    Aberta.new(id: id, sdp: sdp_de_volta)
+    Aberta.new(id: id, sdp: sdp_de_volta, origem_da_chave: credencial[:source])
   end
 
   private
 
-  def pedir(corpo)
-    credencial = ::Crm::Ai::CredentialResolver.new(account: @account).resolve
-    raise Falhou, 'sem_chave' if credencial.blank?
-
+  def pedir(corpo, credencial)
     Timeout.timeout(PRAZO, Falhou, 'prazo') do
       base = ::Crm::Ai::ApiBaseGuard.validate!(credencial[:api_base])
       HTTParty.post("#{base}#{CAMINHO}", body: corpo.to_json, timeout: PRAZO, max_retries: 0, follow_redirects: false,
