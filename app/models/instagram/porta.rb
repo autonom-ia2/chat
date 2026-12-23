@@ -38,6 +38,8 @@
 
 # Uma porta de entrada do Direct do Instagram (#4012): por onde a pessoa chega e o que ela encontra.
 #
+# Hoje nada escreve nem lê esta tabela: as perguntas prontas saíram do produto, e o link espera o teste no celular.
+#
 # - `perguntas`: até quatro perguntas prontas que aparecem para quem abre o Direct pela primeira vez. Uma linha por caixa.
 # - `link`: o link do Direct (e o QR Code), reconhecido pelo `codigo`, com a mensagem de boas-vindas. Uma linha por caixa.
 # - `anuncio`: a mensagem de boas-vindas de quem escreve por um anúncio (`ad_id`). Uma linha por anúncio.
@@ -46,9 +48,8 @@
 # tocou numa pergunta; só abrir o link não conta.
 #
 # Das perguntas: `perguntas` é o texto do dono; `sugestao`, o que a IA escreveu e ele ainda não aceitou; `antes`, a cópia
-# do que estava no Instagram, como a Meta a devolve (Instagram::Portas::Grupos). `antes` nulo quer dizer que nunca foi lido,
-# e lista vazia, que não havia nada: sem ler, não se publica. `estado`, `erro_codigo` e `tentativas` (as recusas seguidas)
-# dizem em que pé está a publicação.
+# crua do que estava no Instagram antes de publicarmos. `antes` nulo quer dizer que nunca foi lido, e lista vazia, que não
+# havia nada: sem ler, não se publica. `estado`, `erro_codigo` e `tentativas` dizem em que pé está a publicação.
 #
 # Do link: `arroba` é o usuário que estava no link quando o dono o copiou, para avisar quando o @ mudar.
 class Instagram::Porta < ApplicationRecord
@@ -112,16 +113,14 @@ class Instagram::Porta < ApplicationRecord
     errors.add(:mensagem, :invalid) if mensagem.to_s.bytesize > Crm::MetaAdsCommentCare::MESSAGE_LIMIT
   end
 
-  # O limite de 80 é nosso: a pergunta que já estava no Instagram passa mesmo maior, para o dono poder ficar com a dele.
   def perguntas_validas
-    aceitas = Array(perguntas_was) + [antes, antes_was].flat_map { |grupos| Instagram::Portas::Grupos.textos(grupos) }
-    errors.add(:perguntas, :invalid) unless lista_de_perguntas?(perguntas, aceitas)
+    errors.add(:perguntas, :invalid) unless lista_de_perguntas?(perguntas)
     errors.add(:sugestao, :invalid) unless lista_de_perguntas?(sugestao)
   end
 
-  def lista_de_perguntas?(lista, aceitas = [])
+  def lista_de_perguntas?(lista)
     lista.is_a?(Array) && lista.size <= PERGUNTAS_LIMITE &&
-      lista.all? { |pergunta| pergunta.is_a?(String) && pergunta.present? && (pergunta.length <= PERGUNTA_LIMITE || aceitas.include?(pergunta)) }
+      lista.all? { |pergunta| pergunta.is_a?(String) && pergunta.present? && pergunta.length <= PERGUNTA_LIMITE }
   end
 
   def caixa_do_instagram_da_conta

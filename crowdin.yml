@@ -63,7 +63,6 @@ files:
       - /app/javascript/dashboard/i18n/locale/en/canaisDeAtendimento.json
       - /app/javascript/dashboard/i18n/locale/en/conectarEmail.json
       - /app/javascript/dashboard/i18n/locale/en/conectarMeta.json
-      - /app/javascript/dashboard/i18n/locale/en/instagramPortas.json
       - /app/javascript/dashboard/i18n/locale/en/ligacaoNoPainel.json
       - /app/javascript/dashboard/i18n/locale/en/listaDeConversas.json
       - /app/javascript/dashboard/i18n/locale/en/seusPosts.json

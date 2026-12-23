@@ -19,14 +19,6 @@ export const PARTES = [
     refeita: true,
   },
   {
-    // #4012: só no Instagram, com a flag; não vem de nenhuma aba de sempre.
-    chave: 'trazer-conversas',
-    icone: 'i-lucide-message-circle-plus',
-    abas: ['trazer-conversas'],
-    refeita: true,
-    frase: 'FRASE',
-  },
-  {
     chave: 'horario',
     icone: 'i-lucide-clock',
     abas: ['business-hours', 'csat'],

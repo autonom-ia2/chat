@@ -32,7 +32,6 @@ import reenvioHorario from './reenvioHorario.json';
 import canaisDeAtendimento from './canaisDeAtendimento.json';
 import conectarEmail from './conectarEmail.json';
 import conectarMeta from './conectarMeta.json';
-import instagramPortas from './instagramPortas.json';
 import seusPosts from './seusPosts.json';
 import metaAdsComentariosIa from './metaAdsComentariosIa.json';
 import painelDoContato from './painelDoContato.json';
@@ -144,7 +143,6 @@ export default {
   ...canaisDeAtendimento,
   ...conectarEmail,
   ...conectarMeta,
-  ...instagramPortas,
   ...seusPosts,
   ...metaAdsComentariosIa,
   ...painelDoContato,

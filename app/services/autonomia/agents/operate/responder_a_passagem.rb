@@ -100,7 +100,7 @@ class Autonomia::Agents::Operate::ResponderAPassagem < Autonomia::Agents::Operat
 
   # A passagem deste turno, com o sinal de silêncio (no turno normal ela vem sem ele).
   def contexto_da_passagem
-    ::Autonomia::Agents::Operate::AoReceberPassagem.contexto(@passagem, silencio: silence_tokens.first)
+    ::Autonomia::Agents::Operate::AoReceberPassagem.contexto(@passagem, @agent_inbox, silencio: silence_tokens.first)
   end
 
   def cliente_escreveu_depois?

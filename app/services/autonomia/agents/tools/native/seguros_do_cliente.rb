@@ -52,8 +52,12 @@ class Autonomia::Agents::Tools::Native::SegurosDoCliente < Autonomia::Agents::To
                 'equipe vai conferir e passe para ela, com o que ele quer saber.',
     seguros: 'Estes são os seguros do cliente. Responda só o que ele perguntou, com estes dados e em palavras simples, dizendo de ' \
              'qual carro ou bem é o seguro. Se ele falou de um carro ou bem que não está aqui, diga qual você achou e pergunte, ' \
-             'uma vez só, se é desse que ele fala: se for, responda; se não for, passe para a equipe. Batida, roubo ou guincho ' \
-             'agora não espera essa pergunta: ajude e chame a equipe na hora. ' \
+             'uma vez só, se é desse que ele fala: se for, responda; se ele disser que é outro, não peça mais dados e passe para ' \
+             'a equipe. Placa que não bate costuma ser engano: se foi só ela, há um carro só aqui e ele seguir sem dizer que é ' \
+             'outro, responda por esse carro, dizendo qual é, sem voltar na placa nem chamar a equipe por causa dela. Com mais ' \
+             'de um carro aqui e sem dar para saber de qual ele fala, não escolha: pergunte. Com `ha_mais`, ele tem outros ' \
+             'seguros que não aparecem aqui: aí a placa que não bate vai para a equipe. ' \
+             'Batida, roubo ou guincho agora não espera essa pergunta: ajude e chame a equipe na hora. ' \
              'Cobertura e franquia: responda pelo que está em `coberturas`, dizendo o limite e a franquia quando houver. A que não ' \
              'está lá, não deduza: diga que não achou isso na apólice e passe a pergunta para a equipe. Quando `coberturas` diz ' \
              'para consultar de novo, consulte com o número do `seguro` de que ele fala; se não souber qual é, pergunte. Ter a ' \
@@ -76,8 +80,9 @@ class Autonomia::Agents::Tools::Native::SegurosDoCliente < Autonomia::Agents::To
         'começa e termina, situação, preço, coberturas e franquia. Use quando ele perguntar do seguro dele ou disser algo ' \
         'que dependa dele (vencimento, renovação, o que está coberto, quanto é a franquia). Se ele acabou de escrever o ' \
         'CPF e o outro dado, mande os dois já na primeira chamada. Se não escreveu, chame sem nenhum dado: número já ' \
-        'conhecido traz os seguros na hora, e para o novo a resposta diz o que pedir. Quem bateu o carro, ' \
-        'foi roubado ou precisa de guincho agora: consulte logo, sem nenhum dado, porque a resposta pode trazer o ' \
+        'conhecido traz os seguros na hora, e para o novo a resposta diz o que pedir. Mande a placa que ele escreveu. ' \
+        'Se você já disse qual carro achou e ele respondeu que é outro, não peça a placa: passe para a ' \
+        'equipe. Quem bateu o carro, foi roubado ou precisa de guincho agora: consulte logo, sem nenhum dado, porque a resposta pode trazer o ' \
         'telefone da assistência; se não trouxer, ajude sem pedir documento.'
     end
 

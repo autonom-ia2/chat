@@ -567,10 +567,10 @@ describe Webhooks::InstagramEventsJob do
         expect(instagram_inbox.messages.last.content).to eq 'Buy Now'
       end
 
-      # #4012: a pergunta pronta que a pessoa tocou chega como a mensagem dela, e não é chegada de campanha.
+      # #4012: a pergunta pronta que o dono criou no próprio Instagram chega como a mensagem de quem tocou, e não é chegada de campanha.
       it 'turns the tap on a ready question into a message with its text, with no campaign attached' do
         postback_event = build(:instagram_postback_event).with_indifferent_access
-        postback_event[:entry][0][:messaging][0][:postback].merge!(title: 'Vocês entregam aqui?', payload: 'c2y-pergunta-1')
+        postback_event[:entry][0][:messaging][0][:postback].merge!(title: 'Vocês entregam aqui?', payload: 'pergunta-1')
 
         instagram_webhook.perform_now(postback_event[:entry])
 

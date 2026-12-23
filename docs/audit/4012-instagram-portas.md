@@ -25,6 +25,15 @@ Issue: #4012 (épico #4008).
   as rotas ficam fora dos arquivos de formatos.
 - Histórico de auditoria: mostrar, trocar e tirar gravam `instagram_ready_questions`.
 
+## As perguntas prontas saíram (22/12/2026)
+
+- Decisão do Rodrigo: tudo por conversa, sem pergunta pronta. O que o PR 2 trouxe saiu inteiro: a parte "Trazer conversas",
+  as rotas, os dois jobs e a rotina diária, os serviços, os textos e o bloco do Guia. A chave nunca chegou a ser ligada por
+  este trabalho.
+- Ficam a tabela `instagram_portas`, o modelo e a chave 24, desligada, que guarda a posição das seguintes. Sem migration.
+- Fica o teste do toque numa pergunta pronta: o dono pode criar as dele no próprio Instagram, e o toque segue virando mensagem.
+- O link com QR Code e o anúncio não seguem por esta chave.
+
 ## Decisões da coordenação (21/12/2026)
 
 - Ordem: tabela, perguntas, link com QR Code, anúncio. A Meta só reconhece quem é novo pelo link quando a conta tem perguntas
