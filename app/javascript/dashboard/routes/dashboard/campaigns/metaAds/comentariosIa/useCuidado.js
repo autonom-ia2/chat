@@ -473,14 +473,17 @@ export function useCuidado(alvo) {
   // Quem cada pedido por todos alcança.
   const ALCANCA = { mandarDeNovo: 'can_retry', mandarATodos: 'can_send_all' };
   // O servidor aceitou, e a leitura seguinte falhou: estas pessoas já estão na fila dele, e a tela as mostra assim até ler de novo.
-  const porNaFila = qual => {
+  // Quantas são, é ele quem diz: a lista pode ter mudado entre a leitura e o toque.
+  const porNaFila = (qual, quantas) => {
     const { to_see: lista = [], queue } = painel.value || {};
     const vao = lista.filter(item => item[ALCANCA[qual]]);
-    if (!vao.length) return;
     painel.value = {
       ...painel.value,
       to_see: lista.filter(item => !vao.includes(item)),
-      queue: { ...queue, retrying: vao.map(({ id }) => id) },
+      queue: {
+        ...queue,
+        retrying: Array.from({ length: quantas }, (_, i) => vao[i]?.id),
+      },
     };
   };
   const pedirPorTodos = async qual => {
@@ -488,8 +491,10 @@ export function useCuidado(alvo) {
     const deQuem = chaveDo(target());
     deNovo.value = { indo: true, erro: null, qual };
     let erroDoPedido = null;
+    let naFilaDele = 0;
     try {
-      await comPrazo(ComentariosIaAPI[qual](target()));
+      const { data } = await comPrazo(ComentariosIaAPI[qual](target()));
+      naFilaDele = data.queued;
     } catch (error) {
       erroDoPedido = falhaDoPrivado(error);
     }
@@ -500,7 +505,11 @@ export function useCuidado(alvo) {
     const antes = painel.value;
     if (!erroDoPedido) await lerSemErro();
     if (deQuem !== chaveDo(target())) return false;
-    if (!erroDoPedido && !caiu && painel.value === antes) porNaFila(qual);
+    if (!erroDoPedido && !caiu && painel.value === antes) {
+      // Ninguém entrou na fila, e a tela não sabe por quê: diz que não saiu.
+      if (naFilaDele) porNaFila(qual, naFilaDele);
+      else erroDoPedido = 'meta_unavailable';
+    }
     // A conexão falhou no toque e voltou na leitura: nada saiu, e a tela diz.
     if (caiu && painel.value?.status === 'ready')
       erroDoPedido = 'meta_unavailable';

@@ -956,6 +956,39 @@ describe('useCuidado: "Tentar de novo" para todos (#4010)', () => {
     expect(ComentariosIaAPI.getCuidado).toHaveBeenCalledTimes(4);
   });
 
+  it('a lista mudou antes do toque, e a leitura falhou: vale quantas pessoas o servidor pôs na fila', async () => {
+    ComentariosIaAPI.getCuidado
+      .mockResolvedValueOnce({ data: comRecusadas() })
+      .mockRejectedValue(new Error('rede'));
+    ComentariosIaAPI.mandarDeNovo.mockResolvedValue({ data: { queued: 1 } });
+    const cuidado = abrir();
+    await flushPromises();
+    await cuidado.mandarDeNovo();
+    expect(cuidado.painel.value.queue.retrying).toHaveLength(1);
+    expect(cuidado.painel.value.to_see.map(({ id }) => id)).toEqual(['3']);
+  });
+
+  it.each(['mandarDeNovo', 'mandarATodos'])(
+    '%s: ninguém mais espera, e a leitura falhou: a tela diz que não saiu, sem inventar envio',
+    async pedido => {
+      ComentariosIaAPI.getCuidado
+        .mockResolvedValueOnce({ data: comRecusadas() })
+        .mockRejectedValue(new Error('rede'));
+      ComentariosIaAPI[pedido].mockRejectedValue(
+        falha(422, { error: 'comment_not_found' })
+      );
+      const cuidado = abrir();
+      await flushPromises();
+      expect(await cuidado[pedido]()).toBe(false);
+      expect(cuidado.deNovo.value).toMatchObject({
+        indo: false,
+        erro: 'meta_unavailable',
+      });
+      expect(cuidado.painel.value.to_see).toHaveLength(3);
+      expect(cuidado.painel.value.queue.retrying).toEqual([]);
+    }
+  );
+
   it('o pedido foi aceito e nenhuma leitura funciona: a tela lê devagar, e a primeira que volta diz o que houve', async () => {
     ComentariosIaAPI.getCuidado
       .mockResolvedValueOnce({ data: comRecusadas() })
