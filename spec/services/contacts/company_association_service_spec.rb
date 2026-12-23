@@ -57,6 +57,22 @@ RSpec.describe Contacts::CompanyAssociationService, type: :service do
         expect(contact.company).to eq(existing_company)
       end
 
+      # Fork (#4066)
+      it 'keeps what was written to the contact after it was loaded' do
+        contact = create(:contact, email: nil, account: account)
+        # rubocop:disable Rails/SkipsModelValidations
+        contact.update_column(:email, 'jane@techcorp.com')
+        Contact.where(id: contact.id).update_all(additional_attributes: { 'telefones_declarados' => { '+5511987654321' => true } })
+        # rubocop:enable Rails/SkipsModelValidations
+        allow(EmailProviderInfo).to receive(:call).with('jane@techcorp.com').and_return(nil)
+        allow(ValidEmail2::Address).to receive(:new).with('jane@techcorp.com')
+                                                    .and_return(instance_double(ValidEmail2::Address, valid?: true, disposable_domain?: false))
+
+        service.associate_company_from_email(contact)
+
+        expect(contact.reload.additional_attributes).to eq('telefones_declarados' => { '+5511987654321' => true }, 'company_name' => 'Techcorp')
+      end
+
       it 'increments company contacts_count when associating contact' do
         # Create contact without email to avoid auto-association
         contact = create(:contact, email: nil, account: account)
