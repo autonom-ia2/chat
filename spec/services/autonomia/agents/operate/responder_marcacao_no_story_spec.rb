@@ -422,6 +422,19 @@ RSpec.describe Autonomia::Agents::Operate::Responder do
       expect(rastreador).to have_received(:capture_exception)
     end
 
+    it 'um vídeo já tratado no mesmo turno não toma a vaga do que reclama', :aggregate_failures do
+      tratada, nova = %w[amei quebrou].map do |fala|
+        marca.tap { |mencao| mencao.attachments.first.update!(meta: { 'transcribed_text' => fala }) }
+      end
+      tratada.update!(content_attributes: tratada.content_attributes.merge('marcacao_no_story' => 'elogio'))
+
+      responder(nova)
+
+      expect(valor_de(nova)).to eq('reclamacao')
+      expect(conversation.reload).to be_bot_handoff_waiting
+      expect(notas).to eq([notas_do_produto[:complaint_note]])
+    end
+
     it 'depois de um agradecimento no mesmo dia, a reclamação não some' do
       resposta[:marcacao_no_story] = 'elogio'
       responder(marca)

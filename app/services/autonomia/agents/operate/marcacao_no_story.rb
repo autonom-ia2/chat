@@ -43,6 +43,13 @@ class Autonomia::Agents::Operate::MarcacaoNoStory
     new(delivery: delivery, turno: turno, mencoes: mencoes, ids: mensagens.map(&:id)) if mencoes.any?
   end
 
+  # A ordem em que o leitor de mídia abre o turno: a marcação já tratada vai para o fim, para não tomar da nova a vaga do vídeo.
+  def self.novas_primeiro(delivery:, mensagens:)
+    return mensagens unless ::Autonomia::Agents::Operate::StoryNoTurno.aplica?(delivery)
+
+    mensagens.partition { |message| !mencao?(message) || message.content_attributes[CAMPO].blank? }.flatten(1)
+  end
+
   def self.mencao?(message)
     message.content_attributes['image_type'] == TIPO
   end

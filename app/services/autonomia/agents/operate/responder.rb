@@ -847,7 +847,7 @@ module Autonomia
         # perform (roda FORA do lock, junto da chamada lenta de IA).
         def media
           @media ||= if ::Autonomia::Agents::Config.operate_media_enabled?(@agent)
-                       @leitor_de_midia = MessageMedia.new(messages: current_turn_incoming, agent: @agent)
+                       @leitor_de_midia = MessageMedia.new(messages: mensagens_para_ler, agent: @agent)
                        com_anexos_anteriores(@leitor_de_midia.extract)
                      else
                        MessageMedia::EMPTY

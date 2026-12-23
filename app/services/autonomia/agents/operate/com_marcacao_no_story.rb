@@ -18,6 +18,10 @@ module Autonomia::Agents::Operate::ComMarcacaoNoStory
     @marcacao = ::Autonomia::Agents::Operate::MarcacaoNoStory.do_turno(delivery: delivery, mensagens: current_turn_incoming)
   end
 
+  def mensagens_para_ler
+    ::Autonomia::Agents::Operate::MarcacaoNoStory.novas_primeiro(delivery: delivery, mensagens: current_turn_incoming)
+  end
+
   # Com o que o leitor de mídia abriu: só vale depois de `media`.
   def marcacao_lida
     media
