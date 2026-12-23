@@ -48,8 +48,16 @@ RSpec.describe 'Guia da Plataforma — conversa por voz', type: :request do
     alheia = Autonomia::Guide::Conversa.create!(account: account, user: outra, titulo: 'Outra')
 
     expect(sessao(abrir(conversa_id: minha.id)).conversation_id).to eq(minha.id)
-    abrir(conversa_id: alheia.id)
-    expect(response).to have_http_status(:not_found)
+    expect(sessao(abrir(conversa_id: alheia.id)).conversation_id).to be_nil
+    expect(live).to have_received(:abrir).with(hash_including(historico: [])).twice
+  end
+
+  it 'abre sem a conversa que foi apagada em outra aba', :aggregate_failures do
+    apagada = Autonomia::Guide::Conversa.create!(account: account, user: dona, titulo: 'Funil')
+    apagada.destroy!
+
+    expect(sessao(abrir(conversa_id: apagada.id)).conversation_id).to be_nil
+    expect(response).to have_http_status(:created)
   end
 
   it 'o sinal de vida renova o prazo e guarda a conversa que nasceu no meio', :aggregate_failures do

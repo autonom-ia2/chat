@@ -54,11 +54,10 @@ class Api::V1::Accounts::Autonomia::GuideVozController < Api::V1::Accounts::Base
     head :unprocessable_entity unless params[:sdp].is_a?(String) && params[:sdp].size.between?(1, MAX_SDP)
   end
 
+  # A conversa da tela pode ter sido apagada em outra aba: a voz abre sem o que foi dito antes, e o primeiro pedido começa
+  # outra, como no texto. A de outra pessoa também não é achada aqui.
   def carregar_conversa
-    return if params[:conversa_id].blank?
-
-    @conversa = conversas.find_by(id: params[:conversa_id])
-    head :not_found if @conversa.nil?
+    @conversa = conversas.find_by(id: params[:conversa_id]) if params[:conversa_id].present?
   end
 
   def ensure_voz_ligada
