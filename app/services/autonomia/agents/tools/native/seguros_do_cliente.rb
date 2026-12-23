@@ -165,6 +165,7 @@ class Autonomia::Agents::Tools::Native::SegurosDoCliente < Autonomia::Agents::To
     dele = ::Carteira::SegurosParaOAgente.new(conversa.account, apolices, seguro: params['seguro'], placa: params['placa']).call
     return sem_os_seguros(:sem_seguro) if dele[:seguros].empty?
 
+    @reconhecido = cliente.documento ? :cpf : :ficha
     resposta(:seguros, hoje: ::Carteira::Selo.hoje(conversa.account).iso8601, **dele, **assistencia)
   end
 
@@ -172,7 +173,7 @@ class Autonomia::Agents::Tools::Native::SegurosDoCliente < Autonomia::Agents::To
 
   # O telefone da assistência do carro da placa, saiba-se ou não quem é o cliente.
   def assistencia
-    { assistencia: ::Carteira::AssistenciaPelaPlaca.new(conversa.account, params['placa']).call }.compact
+    { assistencia: ::Carteira::AssistenciaPelaPlaca.new(conversa.account, params['placa'], conversa.contact_inbox).call }.compact
   end
 
   def resposta(situacao, **dados)
@@ -180,8 +181,10 @@ class Autonomia::Agents::Tools::Native::SegurosDoCliente < Autonomia::Agents::To
     { situacao: situacao, orientacao: ORIENTACOES.fetch(situacao), **dados }.to_json
   end
 
+  # assistencia: saiu algum telefone. reconhecido: pela ficha ou pelo CPF.
   def anotar(situacao, dados)
     ::Autonomia::Agents::Operate::TelemetriaDoTurno.registrar(:consulta_de_seguro, conversation_id: conversa.id, agent: agent.id,
-                                                                                   situacao: situacao, assistencia: dados.key?(:assistencia))
+                                                                                   situacao: situacao, reconhecido: @reconhecido,
+                                                                                   assistencia: dados.dig(:assistencia, :telefones).present?)
   end
 end

@@ -148,7 +148,7 @@ RSpec.describe Autonomia::Agents::Tools::Native::SegurosDoCliente, :aggregate_fa
       consultar(cpf: cpf, placa: 'ABC1D23')
 
       linha = linhas.find { |uma| uma.include?('consulta_de_seguro') }
-      expect(linha).to include("conv=#{conversa.id}", 'situacao=seguros')
+      expect(linha).to include("conv=#{conversa.id}", 'situacao=seguros', 'reconhecido=cpf', 'assistencia=false')
       expect(linha).not_to include(cpf)
       expect(linha).not_to include('ABC1D23')
     end
