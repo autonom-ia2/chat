@@ -4,6 +4,7 @@ import {
   onScopeDispose,
   ref,
   toValue,
+  triggerRef,
   watch,
 } from 'vue';
 import ComentariosIaAPI from 'dashboard/api/comentariosIa';
@@ -473,11 +474,9 @@ export function useCuidado(alvo) {
           deNovo.value = { ...deNovo.value, indo: false, erro: 'sem_leitura' };
         }
       }
-      // O tempo do agente acabou, e nenhuma leitura chegou: quem ele não leu volta para a fila com o que a tela já sabe.
-      if (agenteLendo && painel.value === antes && !lendoAgora(antes)) {
-        painel.value = { ...antes };
-        return;
-      }
+      // O tempo do agente acabou, e nenhuma leitura chegou: a tela refaz a conta com o que já sabe, e quem ele não leu volta para a fila.
+      if (agenteLendo && painel.value === antes && !lendoAgora(antes))
+        triggerRef(painel);
       olharAFila();
     }, espera);
   };

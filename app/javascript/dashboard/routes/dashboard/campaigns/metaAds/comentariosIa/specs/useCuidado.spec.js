@@ -1023,13 +1023,17 @@ describe('useCuidado: "Tentar de novo" para todos (#4010)', () => {
         }),
       })
       .mockRejectedValue(new Error('rede'));
+    ComentariosIaAPI.mandarDeNovo.mockResolvedValue({ data: { queued: 2 } });
     const cuidado = abrir();
     const lendo = computed(() => lendoAgora(cuidado.naTela.value));
     await flushPromises();
     expect(lendo.value).toBe(1);
+    await cuidado.mandarDeNovo();
 
     await vi.advanceTimersByTimeAsync(12 * 60 * 1000);
     expect(lendo.value).toBe(0);
+    // Não foi uma leitura: o que não se sabe do pedido para todos continua dito.
+    expect(cuidado.deNovo.value.erro).toBe('sem_leitura');
     ComentariosIaAPI.getCuidado.mockClear();
     await vi.advanceTimersByTimeAsync(ESPERA_DA_FILA.devagar * 3);
     expect(ComentariosIaAPI.getCuidado).not.toHaveBeenCalled();
