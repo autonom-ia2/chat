@@ -67,6 +67,19 @@ RSpec.describe Crm::Ai::ResponsesClient do
     expect(pedido).to have_been_requested.once
   end
 
+  it 'o consumo é anotado uma vez só, mesmo com uma tentativa cortada no meio' do
+    conta = create(:account)
+    anotando = described_class.new(credential: { api_key: 'chave-de-teste', source: 'spec' }, account: conta, feature: 'guia')
+    allow(anotando).to receive(:sleep)
+    allow(Crm::Ai::UsageRecorder).to receive(:record)
+    stub_request(:post, url).to_return(eventos(pedaco('Olá'))).then.to_return(eventos(completa('Olá!')))
+
+    anotando.create_with_tool_executor(model: 'm', instructions: 'i', input: 'oi', schema: nil, tools: ferramentas, ouvinte: ouvinte) { [] }
+
+    esperado = { account: conta, feature: 'guia', usage: { 'input_tokens' => 3 } }
+    expect(Crm::Ai::UsageRecorder).to have_received(:record).once.with(hash_including(esperado))
+  end
+
   it 'a conexão que fecha no meio é refeita, e o texto recomeça', :aggregate_failures do
     stub_request(:post, url).to_return(eventos(pedaco('Olá'))).then.to_return(eventos(pedaco('Olá!'), completa('Olá!')))
 

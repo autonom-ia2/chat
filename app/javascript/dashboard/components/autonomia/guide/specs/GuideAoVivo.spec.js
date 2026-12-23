@@ -78,6 +78,7 @@ describe('GuideAoVivo', () => {
 
     const bolinha = wrapper.find('[data-trecho] span');
     expect(bolinha.text()).toBe('●');
+    expect(bolinha.attributes('aria-hidden')).toBe('true');
     expect(bolinha.element.parentElement.tagName).toBe(dono);
     expect(bolinha.element.previousSibling.textContent.trim()).not.toBe('');
     expect(wrapper.findAll('[data-trecho] span')).toHaveLength(1);

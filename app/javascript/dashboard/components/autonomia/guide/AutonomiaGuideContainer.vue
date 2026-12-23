@@ -252,6 +252,7 @@ watch(
 const {
   aoFim,
   acompanharResposta,
+  manterResposta,
   pessoaRolou,
   pegouABarra,
   rolouPeloTeclado,
@@ -349,11 +350,12 @@ const scrollSignal = computed(() =>
 // #4083 — a fala do Guia aparece pelo começo (`useRolagemDoGuia`); o resto (a
 // pergunta que saiu, o desfecho de um cartão) fica no fim.
 watch([scrollSignal, () => messages.length], (_, [, antes]) => {
-  const ultima = messages[messages.length - 1];
+  const nova = messages.reduce((a, b) => (b.id > a.id ? b : a), { id: 0 });
   const falouAgora =
-    messages.length === antes + 1 && ultima?.message_type === 'assistant';
-  if (falouAgora) acompanharResposta();
-  else aoFim();
+    messages.length === antes + 1 && nova.message_type === 'assistant';
+  if (!falouAgora) aoFim();
+  else if (nova === messages[messages.length - 1]) acompanharResposta();
+  else manterResposta();
 });
 watch(ocupado, trabalhando => {
   if (trabalhando) aoFim();

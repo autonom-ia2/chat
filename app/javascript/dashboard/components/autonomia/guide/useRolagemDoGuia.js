@@ -14,8 +14,13 @@ const TECLAS_DE_ROLAR = [
   ' ',
 ];
 
+const topoDe = no => no?.getBoundingClientRect().top;
+
 export const useRolagemDoGuia = recipiente => {
   let soltou = false;
+
+  const ultimo = seletor =>
+    [...(recipiente.value?.querySelectorAll(seletor) || [])].pop();
 
   const aoFim = async () => {
     soltou = false;
@@ -28,16 +33,24 @@ export const useRolagemDoGuia = recipiente => {
     if (soltou) return;
     await nextTick();
     const el = recipiente.value;
-    const alvo = [
-      ...(el?.querySelectorAll('[data-ao-vivo], [data-fala-do-guia]') || []),
-    ].pop();
+    const alvo = ultimo('[data-ao-vivo], [data-fala-do-guia]');
     if (!alvo) return;
-    const topo =
-      el.scrollTop +
-      alvo.getBoundingClientRect().top -
-      el.getBoundingClientRect().top -
-      FOLGA_PX;
+    const topo = el.scrollTop + topoDe(alvo) - topoDe(el) - FOLGA_PX;
     el.scrollTop = Math.min(topo, el.scrollHeight - el.clientHeight);
+  };
+
+  // A pessoa já tinha escrito de novo: a resposta fica pronta acima da pergunta
+  // nova, e a tela sobe junto com ela, para a leitura não sair do lugar.
+  const manterResposta = async () => {
+    const antes = topoDe(ultimo('[data-ao-vivo]'));
+    await nextTick();
+    const depois = topoDe(ultimo('[data-fala-do-guia]'));
+    if (antes === undefined || depois === undefined) return;
+    const el = recipiente.value;
+    el.scrollTop += depois - antes;
+    // A próxima resposta começa fora da vista: a pessoa ainda está nesta.
+    const proxima = topoDe(ultimo('[data-ao-vivo]'));
+    if (proxima >= topoDe(el) + el.clientHeight) soltou = true;
   };
 
   const pessoaRolou = () => {
@@ -57,6 +70,7 @@ export const useRolagemDoGuia = recipiente => {
   return {
     aoFim,
     acompanharResposta,
+    manterResposta,
     pessoaRolou,
     pegouABarra,
     rolouPeloTeclado,

@@ -47,7 +47,7 @@ const pedacos = computed(() =>
 // quebra a segura na linha da palavra.
 const MARCA = '\u2060';
 const BOLINHA =
-  '<span class="relative -top-px text-[0.7em] text-n-brand">●</span>';
+  '<span aria-hidden="true" class="relative -top-px text-[0.7em] text-n-brand">●</span>';
 
 const formatar = texto => {
   const { formattedMessage } = new MessageFormatter(
