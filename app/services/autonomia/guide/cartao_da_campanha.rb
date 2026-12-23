@@ -41,15 +41,15 @@ class Autonomia::Guide::CartaoDaCampanha
     itens = { nome: @lida.nome, canal: @lida.canal, para_quem: para_quem }
     return rotuladas(itens) if !@lida.envia? || falta_o_publico?
 
-    rotuladas(itens.merge(quando: @lida.quando, assina: @lida.assina, assunto: @lida.assunto, outro_assunto: @lida.outro_assunto))
+    rotuladas(itens.merge(quando: @lida.quando, assina: @lida.assina, **assuntos))
   end
 
-  # A mensagem fecha o cartão, separada, como o cliente a recebe. Com duas versões, as duas e quem recebe qual.
+  # A mensagem vem separada, como o cliente a recebe. Com duas versões, as duas e quem recebe qual.
   def mensagem
     return unless @lida.envia?
     return "\n#{rotulo(:falta_o_publico)}" if falta_o_publico?
 
-    [("\n#{@lida.divisao}" if duas_versoes?), *textos].compact_blank.join("\n").presence
+    [("\n#{@lida.divisao}" if duas_versoes?), *textos, *proximo_passo].compact_blank.join("\n").presence
   end
 
   # Os campos do pedido que as linhas já contam; o resto continua aparecendo como em qualquer ação.
@@ -67,6 +67,19 @@ class Autonomia::Guide::CartaoDaCampanha
     primeira = @lida.segunda.present? ? :versao_1 : @lida.titulo_da_mensagem
     itens = { versao_2: @lida.segunda, nas_24h: @lida.texto_livre }
     { primeira => @lida.mensagem }.merge(itens).compact_blank.map { |titulo, conteudo| "\n#{rotulo(titulo)}:\n#{conteudo}" }
+  end
+
+  # O que falta fica no fim, perto dos botões, com o que a pessoa pode fazer.
+  def proximo_passo
+    return "\n#{rotulo(:hoje_ninguem)}" if @lida.vazio?
+
+    "\n#{rotulo(:falta_a_mensagem)}" if textos.any? { |texto| texto.include?(rotulo(:falta_preencher)) }
+  end
+
+  def assuntos
+    return { assunto: @lida.assunto } if @lida.outro_assunto.blank?
+
+    { assunto_1: @lida.assunto, assunto_2: @lida.outro_assunto }
   end
 
   def rotuladas(itens) = itens.compact_blank.map { |item, valor| "#{rotulo(item)}: #{valor}" }

@@ -13,7 +13,7 @@ class Autonomia::Guide::CartaoDaCampanha::DoEmail < Autonomia::Guide::CartaoDaCa
   def nome = campanha.name
   def assunto = legivel(campanha.subject.to_s)
   def outro_assunto = legivel(segunda_gravada(ligacao).to_h['subject'].to_s)
-  def divisao = (como_dividiu(ligacao, campanha.email_campaign_recipients.pending.count) if outro_assunto.present?)
+  def divisao = (como_dividiu(ligacao) if outro_assunto.present?)
   def titulo_da_mensagem = :comeco_do_email
   def contados = @valores.keys & %w[scheduled_at]
 

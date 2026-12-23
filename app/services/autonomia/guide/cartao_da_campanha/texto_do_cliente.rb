@@ -31,6 +31,8 @@ module Autonomia::Guide::CartaoDaCampanha::TextoDoCliente
   def campos(valor) = valor.is_a?(Hash) ? valor.with_indifferent_access : {}.with_indifferent_access
   def preenchidos(valor) = campos(valor).select { |_, item| item.is_a?(String) || item.is_a?(Numeric) }
 
+  def inteiro(valor) = Integer(valor.to_s, 10, exception: false)
+
   # As variáveis de quem sai para um público salvo: valem estas, e não as do modelo, como no envio.
   def do_publico(ligacoes, padroes)
     preenchidos(padroes).merge(campos(ligacoes).transform_values { |ligacao| da_ligacao(campos(ligacao)) }.compact)
@@ -49,14 +51,18 @@ module Autonomia::Guide::CartaoDaCampanha::TextoDoCliente
   # No WhatsApp Oficial quem sai é o modelo aprovado, e não o texto do campo mensagem.
   def do_modelo(caixa, parametros, do_publico = {})
     parametros = campos(parametros)
-    modelo = Array(caixa&.channel.try(:message_templates)).find do |um|
-      um['name'] == parametros[:name] && um['language'].to_s.casecmp?(parametros[:language].to_s)
-    end
+    modelo = modelo_da(caixa, parametros)
     return if modelo.nil?
 
     processados = campos(parametros[:processed_params])
     partes_do_modelo(modelo, preenchidos(processados[:header]).merge(so_do_topo(do_publico)), do_corpo(processados).merge(do_publico))
       .compact_blank.join("\n").presence
+  end
+
+  def modelo_da(caixa, parametros)
+    Array(caixa&.channel.try(:message_templates)).find do |um|
+      um['name'] == parametros['name'] && um['language'].to_s.casecmp?(parametros['language'].to_s)
+    end
   end
 
   # Na ordem em que chegam no WhatsApp do cliente.
@@ -91,34 +97,5 @@ module Autonomia::Guide::CartaoDaCampanha::TextoDoCliente
   def so_do_topo(valores)
     prefixo = ::CampaignJourney::TemplateVariableKeys::HEADER_PREFIX
     valores.select { |chave, _| chave.start_with?(prefixo) }.transform_keys { |chave| chave.delete_prefix(prefixo) }
-  end
-
-  # A segunda versão da mensagem (#3099): outro modelo aprovado com as mesmas variáveis, ou outro texto.
-  def da_segunda(caixa, dados, parametros: nil, variaveis: {})
-    dados = campos(dados)
-    return legivel(dados[:message_body].to_s).presence if dados[:template_name].blank?
-
-    do_modelo(caixa, campos(parametros).merge(name: dados[:template_name], language: dados[:template_language]), variaveis)
-  end
-
-  def segunda_gravada(ligacao)
-    versoes = ::CampaignJourney::DuasVersoes.new(ligacao)
-    versoes.segunda if versoes.ativo?
-  end
-
-  # Com pouca gente cada pessoa recebe uma das duas; com muita, uma parte testa e as outras recebem a vencedora.
-  def como_divide(regra, total)
-    regra = campos(regra)
-    motor = ::CampaignJourney::DuasVersoes
-    divisao = motor::DIVISOES.find { |parte| parte == regra[:divisao].to_i } || motor::DIVISOES.first
-    return texto('versoes.todos') if total && motor.plano(total, divisao)[:modo] == 'todos'
-
-    texto("versoes.#{motor::CRITERIOS.find { |criterio| criterio == regra[:criterio] } || motor::CRITERIOS.first}")
-  end
-
-  def como_dividiu(ligacao, total)
-    return texto('versoes.todos') if ligacao.teste_estado == 'todos'
-
-    como_divide({ criterio: ligacao.teste_criterio, divisao: ligacao.teste_divisao }, total)
   end
 end

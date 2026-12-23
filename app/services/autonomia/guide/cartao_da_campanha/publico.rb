@@ -3,6 +3,9 @@ module Autonomia::Guide::CartaoDaCampanha::Publico
   TODOS = ::Autonomia::Automacao::CampanhaSemEtiquetas::TODOS
   FORA = ::Autonomia::Automacao::CampanhaSemEtiquetas::TIPO
 
+  # Há público escolhido, mas hoje ninguém nele receberia.
+  def vazio? = @vazio.present?
+
   private
 
   # O público escolhido por etiqueta. O número é o de agora: o público é lido no envio. `caixa` é a do WhatsApp Oficial,
@@ -15,16 +18,21 @@ module Autonomia::Guide::CartaoDaCampanha::Publico
 
     fora = titulos(itens, FORA)
     total = quantas_recebem(escolhidos(dentro, fora, todos), caixa)
-    total.zero? ? ninguem : menos(quem_recebe(dentro, todos, ate(total)), fora)
+    return ninguem(('com_etiqueta' unless todos), count: dentro.size, nomes: entre_aspas(dentro)) if total.zero?
+
+    menos(quem_recebe(dentro, todos, ate(total)), fora)
   end
 
   # nil ao mandar: o cartão pede o público em vez de mostrar o resto.
-  def ninguem_escolhido = (texto('ninguem') unless envia?)
+  def ninguem_escolhido = (ninguem unless envia?)
 
-  # Mandar para ninguém não leva a lugar nenhum: a linha já diz o próximo passo.
-  def ninguem = texto(envia? ? 'ninguem_por_enquanto' : 'ninguem')
+  # A linha diz o fato; o que fazer vai no fim do cartão (`vazio?`).
+  def ninguem(quem = nil, **valores)
+    @vazio = true
+    texto(['ninguem', quem || 'por_enquanto'].join('_'), **valores)
+  end
 
-  def menos(quem, fora) = fora.empty? ? quem : "#{quem}, #{texto('menos', nomes: entre_aspas(fora))}"
+  def menos(quem, fora) = fora.empty? || vazio? ? quem : "#{quem}, #{texto('menos', nomes: entre_aspas(fora))}"
 
   def itens_do(publico, caixa)
     itens = em_lista(publico).grep(Hash).map(&:with_indifferent_access)
@@ -77,7 +85,7 @@ module Autonomia::Guide::CartaoDaCampanha::Publico
 
     nome = publico.name.presence || publico.campaign_name
     total = publico.channels.to_h.dig(canal, 'count')
-    return ninguem if total&.zero?
+    return ninguem('do_publico', nome: nome) if total&.zero?
 
     total ? texto('publico', nome: nome, pessoas: ate(total)) : nome
   end

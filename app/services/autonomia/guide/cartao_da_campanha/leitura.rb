@@ -2,6 +2,7 @@
 class Autonomia::Guide::CartaoDaCampanha::Leitura
   include Autonomia::Guide::CartaoDaCampanha::Publico
   include Autonomia::Guide::CartaoDaCampanha::TextoDoCliente
+  include Autonomia::Guide::CartaoDaCampanha::Versoes
 
   # Apagar e cancelar não mandam nada: "quando sai" ali seria mentira.
   NAO_ENVIAM = ['DELETE campaigns/:id', 'POST whatsapp_api_campaigns/:id/cancel',

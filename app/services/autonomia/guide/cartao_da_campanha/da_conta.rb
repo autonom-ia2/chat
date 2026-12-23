@@ -23,7 +23,7 @@ class Autonomia::Guide::CartaoDaCampanha::DaConta < Autonomia::Guide::CartaoDaCa
 
     return texto('no_site_desligada') unless campanha.enabled?
 
-    segundos = campos(campanha.trigger_rules)['time_on_page'].to_i
+    segundos = inteiro(campos(campanha.trigger_rules)['time_on_page']).to_i
     aparece = segundos.positive? ? texto('no_site_depois', count: segundos) : texto('no_site')
     campanha.trigger_only_during_business_hours? ? "#{aparece}, #{texto('so_no_horario')}" : aparece
   end
@@ -36,11 +36,12 @@ class Autonomia::Guide::CartaoDaCampanha::DaConta < Autonomia::Guide::CartaoDaCa
 
   def segunda = da_segunda(caixa, segunda_gravada(ligacao), parametros: campanha.template_params, variaveis: variaveis)
 
-  def divisao = como_dividiu(ligacao, publico&.channels.to_h.dig(CANAIS[tipo], 'count'))
+  def divisao = como_dividiu(ligacao)
 
-  # A mensagem de quem conversou nas últimas 24 horas (#1335), que sai no lugar do modelo.
+  # A mensagem de quem conversou nas últimas 24 horas (#1335), que sai no lugar do modelo. As condições são as do envio.
   def texto_livre
-    return unless campanha.persisted?
+    return unless publico && ::CampaignJourney::ConversaAberta.enabled?(@account)
+    return if ::Whatsapp::Templates::SendableFormat.offer_format?(modelo_da(caixa, campos(campanha.template_params)))
 
     livre = ::CampaignFreeText.find_by(account_id: @account.id, campaign_id: campanha.id)
     legivel(livre.content.to_s) if livre

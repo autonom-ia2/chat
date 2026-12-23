@@ -37,7 +37,13 @@ class Autonomia::Guide::CartaoDaCampanha::DaJornada < Autonomia::Guide::CartaoDa
     da_segunda(caixa, campos(@valores['duas_versoes'])[:segunda], parametros: @valores['template_params'], variaveis: variaveis) unless email?
   end
 
-  def divisao = como_divide(@valores['duas_versoes'], publico&.channels.to_h.dig(NO_PUBLICO[@valores['channel']], 'count'))
+  # O sorteio das versões tira antes o grupo que não recebe.
+  def divisao
+    total = publico&.channels.to_h.dig(NO_PUBLICO[@valores['channel']], 'count')
+    total -= total * inteiro(@valores['grupo_de_controle_pct']).to_i / 100 if total
+    como_divide(@valores['duas_versoes'], total)
+  end
+
   def texto_livre = (legivel(@valores['free_text'].to_s) unless email?)
 
   private

@@ -33,7 +33,7 @@ class Autonomia::Guide::CartaoDaCampanha::DoWhatsappApi < Autonomia::Guide::Cart
   end
 
   def segunda = (da_segunda(caixa, segunda_gravada(ligacao)) if gravada)
-  def divisao = como_dividiu(ligacao, publico_salvo&.channels.to_h.dig('whatsapp', 'count'))
+  def divisao = como_dividiu(ligacao)
 
   private
 
