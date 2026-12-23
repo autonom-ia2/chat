@@ -23,6 +23,14 @@ RSpec.describe Autonomia::Guide::Tarefas::Lote do
     Contact.where(id: contatos.map(&:id)).order(:id).pluck(:name)
   end
 
+  # `rodar_lote!` põe a tarefa para andar na marra: sem conferir o estado depois de cada lote, uma pausa passaria batida.
+  def rodar_sem_parar!
+    while tarefa.reload.itens.pendentes.exists?
+      rodar_lote!(tarefa)
+      expect(tarefa.reload.status).to be_in(%w[rodando concluida])
+    end
+  end
+
   # AC-TL5 — depois do 1º lote de 25, para e mostra o que mudou por tabela e os jobs na fila.
   describe 'a pausa de segurança' do
     it 'para depois do primeiro lote, com as contagens', :aggregate_failures do
@@ -147,8 +155,8 @@ RSpec.describe Autonomia::Guide::Tarefas::Lote do
       limite = tarefa.novo_limite
       expect(tarefa.para_tela['motivo']).to include(format('%.2f', limite))
 
-      expect(tarefa.retomar!).to be(true)
-      3.times { rodar_lote!(tarefa) if tarefa.reload.itens.pendentes.exists? }
+      expect(tarefa.mudar!('retomar', **tarefa.ao_retomar)).to be(true)
+      rodar_sem_parar!
 
       expect(tarefa.reload.status).to eq('concluida')
       expect(tarefa.teto_custo).to eq(limite)
@@ -189,7 +197,7 @@ RSpec.describe Autonomia::Guide::Tarefas::Lote do
       rodar_lote!(tarefa)
       expect(tarefa.reload.status).to eq('aguardando_ok_canario')
       tarefa.mudar!('seguir')
-      3.times { rodar_lote!(tarefa) if tarefa.reload.itens.pendentes.exists? }
+      rodar_sem_parar!
       expect(tarefa.reload.status).to eq('concluida')
     end
 
@@ -220,13 +228,57 @@ RSpec.describe Autonomia::Guide::Tarefas::Lote do
       rodar_ate_o_fim!
     end
 
-    it 'para uma vez pela automação que o lote acordou, e não de novo depois do sim', :aggregate_failures do
-      durante_o_lote { create(:message, :bot_message, conversation: conversa, account: conta) }
+    it 'para pela automação mesmo quando o cliente acabou de escrever', :aggregate_failures do
+      durante_o_lote do
+        create(:message, conversation: conversa, account: conta, message_type: :incoming)
+        create(:message, :bot_message, conversation: conversa, account: conta, content_attributes: { automation_rule_id: 1 })
+      end
 
       rodar_lote!(tarefa)
       expect(tarefa.reload.motivo_pausa).to eq('mensagens')
-      tarefa.retomar!
-      3.times { rodar_lote!(tarefa) if tarefa.reload.itens.pendentes.exists? }
+    end
+
+    it 'vê no lote seguinte a mensagem que o anterior acordou tarde', :aggregate_failures do
+      rodar_lote!(tarefa)
+      tarefa.reload.mudar!('seguir')
+      vez = 0
+      durante_o_lote do
+        vez += 1
+        create(:message, :bot_message, conversation: conversa, account: conta) if vez == 1
+      end
+
+      rodar_lote!(tarefa)
+      expect(tarefa.reload.status).to eq('rodando')
+      rodar_lote!(tarefa)
+      expect(tarefa.reload).to have_attributes(status: 'pausada', motivo_pausa: 'mensagens', feitos: 50)
+    end
+
+    it 'o lote em que tudo foi pulado não olha as mensagens da conta' do
+      create(:message, :bot_message, conversation: conversa, account: conta)
+      vazia = Autonomia::Guide::Execucao.abrir(account: conta, user: admin)
+
+      expect(Autonomia::Guide::Tarefas::MensagensDoLote.new(vazia)).not_to be_saiu(1.minute.ago, 1.minute.from_now)
+    end
+
+    it 'vê a mensagem a quem era dono do registro que o lote apagou' do
+      nota = create(:note, account: conta, contact: contatos.last, user: admin)
+      do_contato = create(:conversation, account: conta, contact: contatos.last)
+      execucao = Autonomia::Guide::Execucao.abrir(account: conta, user: admin)
+      Autonomia::Guide::Diario.gravando(execucao, 0) { nota.destroy! }
+      create(:message, :bot_message, conversation: do_contato, account: conta)
+
+      expect(Autonomia::Guide::Tarefas::MensagensDoLote.new(execucao)).to be_saiu(1.minute.ago, 1.minute.from_now)
+    end
+
+    it 'para uma vez pela automação que o lote acordou, e não de novo depois do sim', :aggregate_failures do
+      # Um cliente de cada lote: a automação fala com alguém em todos eles.
+      conversas = [0, 25, 50].map { |indice| create(:conversation, account: conta, contact: contatos[indice]) }
+      durante_o_lote { conversas.each { |cada| create(:message, :bot_message, conversation: cada, account: conta) } }
+
+      rodar_lote!(tarefa)
+      expect(tarefa.reload.motivo_pausa).to eq('mensagens')
+      tarefa.mudar!('retomar', **tarefa.ao_retomar)
+      rodar_sem_parar!
 
       expect(tarefa.reload.status).to eq('concluida')
     end

@@ -7,7 +7,7 @@
 # Depois do lote, a tarefa para sozinha quando: é o primeiro lote (pausa de segurança), as falhas
 # passam de 20%, ficou pendência sem desfazer, o lote acordou mensagem para cliente, o custo passou do
 # teto, a cota do Jev acabou ou o dono saiu da conta. Cada parada leva o motivo. O que a pessoa já
-# aceitou ao retomar não para de novo (`Tarefa#retomar!`, #4085).
+# aceitou ao retomar não para de novo (`Tarefa#ao_retomar`, #4085).
 class Autonomia::Guide::Tarefas::Lote
   Tarefa = ::Autonomia::Guide::Tarefa
   Item = ::Autonomia::Guide::TarefaItem
@@ -44,8 +44,13 @@ class Autonomia::Guide::Tarefas::Lote
     # #3117: a tarefa vale para quem não administra; cada item sai com a permissão dela. Quem saiu da conta não segue.
     return 'fora_da_conta' if @contexto.account_user.nil?
 
+    'mensagens' if lotes_na_janela.any? { |lote| falou_com_cliente?(lote, lote.created_at, lote.updated_at + JANELA_DE_MENSAGENS) }
+  end
+
+  # O lote anterior e os que ainda estavam na janela enquanto ele rodava: a automação de um pode falar durante o outro.
+  def lotes_na_janela
     anterior = @tarefa.execucoes.order(:id).last
-    'mensagens' if anterior && falou_com_cliente?(anterior, anterior.created_at, anterior.updated_at + JANELA_DE_MENSAGENS)
+    anterior ? @tarefa.execucoes.where(updated_at: (anterior.created_at - JANELA_DE_MENSAGENS)..) : []
   end
 
   def executar_lote(itens)
