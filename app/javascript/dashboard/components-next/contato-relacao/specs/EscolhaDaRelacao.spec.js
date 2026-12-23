@@ -333,13 +333,6 @@ describe('EscolhaDaRelacao: pessoa próxima', () => {
       null,
       'Conversa pessoal vai para alguém da equipe. Se for sobre a empresa, a IA responde, sem oferecer nada.',
     ],
-    ['a conversa está comigo', com(EU), EU, 'Esta conversa está com você.'],
-    [
-      'a conversa está com um colega',
-      com(MARINA),
-      EU,
-      'Esta conversa está com Marina.',
-    ],
     [
       'esperando alguém da equipe',
       com(IA, {
@@ -365,8 +358,6 @@ describe('EscolhaDaRelacao: pessoa próxima', () => {
       null,
       'Quem responde esta conversa é a equipe.',
     ],
-    ['com você', com(EU), MARINA, 'Conversa pessoal fica com você.'],
-    ['com a Marina', com(MARINA), EU, 'Conversa pessoal fica com Marina.'],
     [
       'com um robô de fora',
       com(IA, { tipo: 'AgentBot' }),
@@ -396,6 +387,29 @@ describe('EscolhaDaRelacao: pessoa próxima', () => {
       await flushPromises();
 
       expect(efeito(wrapper)).toBe(frase);
+    }
+  );
+
+  it.each([
+    ['comigo', com(EU), [5]],
+    ['com um colega', com(MARINA), [5]],
+    ['com um colega, sem agente na caixa', com(MARINA), []],
+  ])(
+    'a conversa está %s: "Quem cuida" já diz, e não há frase',
+    async (_c, conversa, caixasComAgente) => {
+      CrmContatoRelacaoAPI.show.mockResolvedValue(
+        proxima({ marcadaPor: EU, caixasComAgente })
+      );
+      const wrapper = montar({ conversa }, LIGADA);
+      await flushPromises();
+
+      expect(wrapper.find('[data-test-id="efeito-da-relacao"]').exists()).toBe(
+        false
+      );
+      expect(
+        wrapper.find('[role="combobox"]').attributes('aria-describedby')
+      ).toBeUndefined();
+      expect(marca(wrapper).text()).toBe('Marcado por você em 21/12/2026');
     }
   );
 

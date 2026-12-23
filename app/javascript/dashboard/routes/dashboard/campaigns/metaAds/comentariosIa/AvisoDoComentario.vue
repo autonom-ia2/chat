@@ -79,7 +79,7 @@ watch(
     </div>
     <div
       v-if="fase && fase !== 'procurando'"
-      class="flex w-full flex-col items-start gap-x-5 gap-y-1 sm:flex-row sm:flex-wrap sm:items-center"
+      class="flex w-full flex-col items-start gap-3 sm:flex-row sm:flex-wrap sm:items-center"
     >
       <Button
         v-if="podeContinuar"

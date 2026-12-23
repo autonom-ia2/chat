@@ -197,6 +197,9 @@ const quando = item => relativeTime(item.created_time, locale.value);
 const BEFORE_KINDS = ['waiting', 'older'];
 // Pedem atenção do dono: a reclamação e o privado que pode ter saído (conferir no direct antes de responder).
 const ALERT_KINDS = ['complaint', 'unsure', 'not_caught', 'expired'];
+// Quem só vê não responde aqui: em destaque, só a reclamação.
+const emDestaque = ({ kind }) =>
+  props.canManage ? ALERT_KINDS.includes(kind) : kind === 'complaint';
 // Com a resposta no comentário, o que ficou de fora tem outro motivo: não era pergunta, ou passou do prazo de responder.
 const COM_RESPOSTA = { skipped: 'skipped_comment', older: 'older_comment' };
 const toSee = computed(() => props.data.to_see || []);
@@ -387,11 +390,14 @@ const vendoOMaterial = ref(false);
 const pedeResposta = item => item.kind === 'close_person' && props.canManage;
 const respondeNoApp = item =>
   pedeResposta(item) && !props.canReply && !item.conversation_path;
-// Na rede, a pessoa cai no post e ainda procura o comentário: a linha diz de quem ele é.
+// Na rede, a pessoa cai no post e ainda procura o comentário: a linha diz de quem ele é. Sem o endereço do post, ela cai no
+// começo da rede, e a linha diz também que é preciso abrir o post.
 const ondeResponder = item => {
-  return item.author
-    ? t(`${KEY}.FIND_ON_NETWORK`, { quem: handle(item) })
-    : t(`${KEY}.FIND_ON_NETWORK_NO_NAME`);
+  const chave = props.linkDoPost ? 'FIND_ON_NETWORK' : 'OPEN_POST_AND_FIND';
+  return t(`${KEY}.${chave}${item.author ? '' : '_NO_NAME'}`, {
+    rede: NOMES[item.network],
+    quem: handle(item),
+  });
 };
 const rotuloNaRede = item =>
   t(`${KEY}.${props.linkDoPost ? 'REPLY_ON_NETWORK' : 'OPEN_NETWORK'}`, {
@@ -1084,11 +1090,7 @@ const startedText = computed(() => {
             "
             data-ia-reason
             class="m-0 text-sm"
-            :class="
-              ALERT_KINDS.includes(item.kind)
-                ? 'text-n-amber-11'
-                : 'text-n-slate-11'
-            "
+            :class="emDestaque(item) ? 'text-n-amber-11' : 'text-n-slate-11'"
           >
             {{ $t(textoDoMotivo(item)) }}
           </p>
@@ -1208,7 +1210,10 @@ const startedText = computed(() => {
               "
               class="inline-flex min-h-11 w-full items-center justify-center gap-2 whitespace-nowrap rounded-xl bg-n-blue-11 px-4 text-sm font-medium text-white no-underline transition hover:bg-n-blue-12 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-n-brand focus-visible:ring-offset-2 focus-visible:ring-offset-n-solid-1 dark:bg-n-blue-9 dark:text-n-slate-1 dark:hover:bg-n-blue-11 sm:w-auto"
             >
-              <span class="i-lucide-external-link size-4" aria-hidden="true" />
+              <span
+                class="i-lucide-external-link size-3.5"
+                aria-hidden="true"
+              />
               {{ rotuloNaRede(item) }}
             </a>
             <Button

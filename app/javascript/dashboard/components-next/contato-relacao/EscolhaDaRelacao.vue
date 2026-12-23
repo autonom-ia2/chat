@@ -28,6 +28,7 @@ import {
   dataDoDia,
   idiomaDoPainel,
 } from 'dashboard/components-next/conversa-canal/dataDaConversa';
+import { esperandoAEquipe } from 'dashboard/components-next/conversa-canal/atribuir/quemEstaComAConversa';
 import {
   RELACAO,
   RELACAO_MUDOU,
@@ -37,11 +38,7 @@ import {
   marcaDoContato,
   relacoesDaConta,
 } from './relacaoDoContato';
-import {
-  quandoAIaNaoAtende,
-  quemRespondeSemAgente,
-  temAgente,
-} from './quandoAIaNaoAtende';
+import { comUmaPessoa, quemRespondeSemAgente, temAgente } from './quemAtende';
 import { useGravarRelacao } from './useGravarRelacao';
 import { useProximaLigada } from './useProximaLigada';
 
@@ -99,19 +96,20 @@ const editavel = computed(
   () => props.podeEditar && Boolean(dados.value?.podeEditar)
 );
 
-// Primeiro, com quem está a conversa: com uma pessoa, a IA não responde nada, nem o que é da empresa, até a conversa
-// voltar para ela. Com a IA (ou sem conversa aberta), para quem vai a conversa pessoal: quem marcou.
+// Com uma pessoa na conversa, não há frase: "Quem cuida", logo acima, já diz com quem ela está. Com a IA (ou sem
+// conversa aberta), para quem vai a conversa pessoal: quem marcou.
 const marcadaPor = computed(() => dados.value?.marcadaPor);
 const fuiEu = computed(
   () => Boolean(marcadaPor.value) && marcadaPor.value.id === eu.value?.id
 );
 const efeitoDaProxima = () => {
+  if (comUmaPessoa(props.conversa)) return '';
   if (!temAgente(dados.value.caixasComAgente, props.conversa))
     return t(
       ...quemRespondeSemAgente(props.conversa, marcadaPor.value, eu.value?.id)
     );
-  const semIa = quandoAIaNaoAtende(props.conversa, eu.value?.id);
-  if (semIa) return t(...semIa);
+  if (esperandoAEquipe(props.conversa))
+    return t('PAINEL_DO_CONTATO.RELACAO.PROXIMA.EFEITO.ESPERA');
   if (!marcadaPor.value)
     return t('PAINEL_DO_CONTATO.RELACAO.PROXIMA.EFEITO.SAIU');
   if (fuiEu.value) return t('PAINEL_DO_CONTATO.RELACAO.PROXIMA.EFEITO.VOCE');
@@ -297,7 +295,7 @@ watch(
 </script>
 
 <template>
-  <div ref="raiz" class="flex flex-col gap-2" data-test-id="escolha-da-relacao">
+  <div ref="raiz" class="flex flex-col gap-1" data-test-id="escolha-da-relacao">
     <EsqueletoOuErro
       v-if="!dados && estado !== ESTADO.PRONTO"
       :estado="estado"
@@ -310,7 +308,7 @@ watch(
         v-model="escolhida"
         :options="opcoes"
         :aria-label="t('PAINEL_DO_CONTATO.RELACAO.TITULO')"
-        :aria-describedby="idDoEfeito"
+        :aria-describedby="efeito ? idDoEfeito : undefined"
         :disabled="salvando"
         @change="aoEscolher"
       />
@@ -320,7 +318,7 @@ watch(
       <div v-if="falhou" class="flex flex-col items-start">
         <p
           role="alert"
-          class="m-0 flex items-start gap-1.5 text-sm font-medium text-n-ruby-11"
+          class="m-0 flex items-start gap-2 text-sm font-medium text-n-ruby-11"
           data-test-id="erro-da-relacao"
         >
           <span
@@ -331,14 +329,21 @@ watch(
         </p>
         <Button
           variant="link"
-          icon="i-lucide-refresh-cw"
           class="min-h-11"
           :label="t('PAINEL_DO_CONTATO.TENTAR_DE_NOVO')"
           data-test-id="tentar-de-novo"
           @click="tentarDeNovo"
-        />
+        >
+          <template #icon>
+            <span
+              class="i-lucide-refresh-cw size-4 shrink-0"
+              aria-hidden="true"
+            />
+          </template>
+        </Button>
       </div>
       <p
+        v-if="efeito"
         :id="idDoEfeito"
         class="m-0 text-sm text-n-slate-11"
         data-test-id="efeito-da-relacao"
@@ -347,11 +352,11 @@ watch(
       </p>
       <p
         v-if="marcado"
-        class="m-0 flex items-start gap-1.5 text-sm text-n-slate-11"
+        class="m-0 mt-1 flex items-start gap-2 text-sm text-n-slate-11"
         data-test-id="quem-marcou"
       >
         <span
-          class="i-lucide-user-round mt-0.5 size-3.5 shrink-0"
+          class="i-lucide-user-round mt-0.5 size-4 shrink-0"
           aria-hidden="true"
         />
         {{ marcado }}

@@ -2069,7 +2069,7 @@ describe('CuidarComentarios (#2212)', () => {
 
       expect(linha.find('[data-ia-reply-comment]').exists()).toBe(false);
       expect(linha.find('[data-ia-find-on-network]').text()).toBe(
-        'Procure por @tia.lu nos comentários.'
+        'No Instagram, abra este post e procure por @tia.lu.'
       );
       const abrirARede = linha.find('[data-ia-open-in-app]');
       expect(abrirARede.text()).toBe('Abrir o Instagram');
@@ -2096,6 +2096,35 @@ describe('CuidarComentarios (#2212)', () => {
 
       expect(motivo(await montar({ canManage: false }))).toBe(false);
       expect(motivo(await montar())).toBe(true);
+    });
+
+    it('quem só vê: em destaque, só a reclamação', async () => {
+      const comentario = (id, kind) => ({
+        id,
+        network: 'instagram',
+        author: 'lu',
+        text: 'Oi',
+        kind,
+      });
+      ComentariosIaAPI.getCuidado.mockResolvedValue({
+        data: painel({
+          care: 'on',
+          para_quem: 'Quem pedir o e-book',
+          to_see: [
+            comentario('c-2', 'complaint'),
+            comentario('c-3', 'not_caught'),
+          ],
+        }),
+      });
+      const tela = await montar({ canManage: false });
+      const motivo = kind =>
+        tela.find(`[data-ia-to-see-row="${kind}"] [data-ia-reason]`);
+
+      expect(motivo('complaint').classes()).toContain('text-n-amber-11');
+      expect(motivo('not_caught').classes()).toContain('text-n-slate-11');
+      expect(motivo('not_caught').text()).toBe(
+        'Não cheguei a ler este comentário.'
+      );
     });
 
     it('quem só vê o cuidado não recebe o pedido de responder', async () => {

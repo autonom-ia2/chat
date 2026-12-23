@@ -103,7 +103,7 @@ const usuarioDoInstagram = computed(
 
 // #4009: "Pessoa próxima" é largo. No celular, e no computador com o painel do contato aberto, os selos descem para a
 // segunda linha, senão cortam o nome. Lá eles tomam a linha: sai o número, e com o nome da caixa junto, também o @.
-// Com "Cliente" junto, sai tudo menos os dois selos.
+// Com "Cliente" junto, sai tudo menos os dois selos; no xl os botões ficam ao lado, só cabe um, e o "Cliente" sai.
 const LARGURA_DO_SELO_AO_LADO = 640;
 const proxima = computed(() => ehProxima(currentContact.value));
 const selosEmbaixo = computed(
@@ -205,22 +205,10 @@ const copyConversationId = async () => {
         >
           <!-- #3192 — selo primeiro: quem corta com "…" é o @ do Instagram. Sem
           o "desde mm/aaaa": no celular não cabe ao lado do #número. -->
-          <!-- #4009: no xl os botões ficam ao lado e sobra pouco: os dois selos só cabem com o nome curto, e o @ sai. -->
-          <template v-if="selosEmbaixo">
-            <SeloDePessoaProxima
-              :contact="currentContact"
-              :class="doisSelos && 'xl:hidden'"
-            />
-            <SeloDePessoaProxima
-              v-if="doisSelos"
-              :contact="currentContact"
-              curto
-              class="hidden xl:inline-flex"
-            />
-          </template>
+          <SeloDePessoaProxima v-if="selosEmbaixo" :contact="currentContact" />
           <CustomerBadge
             :contact="currentContact"
-            :class="!selosEmbaixo && 'md:hidden'"
+            :class="selosEmbaixo ? 'xl:hidden' : 'md:hidden'"
           />
           <span
             v-if="

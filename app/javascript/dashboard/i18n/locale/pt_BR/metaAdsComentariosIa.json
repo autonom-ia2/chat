@@ -206,6 +206,8 @@
       "CLOSE_PERSON_MATERIAL": "É alguém próximo. Quer mandar também?",
       "FIND_ON_NETWORK": "Procure por {quem} nos comentários.",
       "FIND_ON_NETWORK_NO_NAME": "Procure este comentário no post.",
+      "OPEN_POST_AND_FIND": "No {rede}, abra este post e procure por {quem}.",
+      "OPEN_POST_AND_FIND_NO_NAME": "No {rede}, abra este post e procure este comentário.",
       "REPLY_ON_NETWORK": "Responder no {rede}",
       "OPEN_NETWORK": "Abrir o {rede}",
       "ANSWER_ARIA": "{acao}: {nome}",
@@ -380,13 +382,13 @@
           "no_permission": "Fez uma pergunta. A Meta não deixou mandar no privado.",
           "paused": "Chegou enquanto eu estava parado.",
           "waiting": "Chegou antes de eu começar.",
-          "older": "Passou do prazo de 7 dias.",
+          "older": "Tem mais de 7 dias. Eu não respondo mais.",
           "skipped": "Não pediu o que está sendo oferecido.",
-          "not_caught": "Não vi este comentário a tempo.",
+          "not_caught": "Não cheguei a ler este comentário.",
           "kept": "Assunto que eu não respondo.",
           "close_person": "Recado de alguém próximo.",
           "skipped_comment": "Não era pergunta. Deixei como está.",
-          "older_comment": "Passou do prazo de 7 dias.",
+          "older_comment": "Tem mais de 7 dias. Eu não respondo mais.",
           "expired": "Passou do prazo de 7 dias para mandar no privado.",
           "material": "Pediu o material.",
           "material_pending": "Pediu o material e ainda não recebeu.",
@@ -607,7 +609,7 @@
         "THEN": "fica com você, como urgente."
       },
       "CLOSE": {
-        "WHAT": "Quem você marcou como Pessoa próxima:",
+        "WHAT": "Pessoa próxima:",
         "THEN": "conversa pessoal fica com você."
       },
       "UNKNOWN": {

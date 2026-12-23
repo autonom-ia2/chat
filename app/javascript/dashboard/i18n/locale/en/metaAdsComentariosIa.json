@@ -206,6 +206,8 @@
       "CLOSE_PERSON_MATERIAL": "Someone close to you. Send it to them too?",
       "FIND_ON_NETWORK": "Look for {quem} in the comments.",
       "FIND_ON_NETWORK_NO_NAME": "Look for this comment on the post.",
+      "OPEN_POST_AND_FIND": "On {rede}, open this post and look for {quem}.",
+      "OPEN_POST_AND_FIND_NO_NAME": "On {rede}, open this post and look for this comment.",
       "REPLY_ON_NETWORK": "Reply on {rede}",
       "OPEN_NETWORK": "Open {rede}",
       "ANSWER_ARIA": "{acao}: {nome}",
@@ -380,13 +382,13 @@
           "no_permission": "Asked a question. Meta didn't allow the private message.",
           "paused": "Came in while I was paused.",
           "waiting": "Came in before I started.",
-          "older": "Past the 7-day limit.",
+          "older": "Older than 7 days. I no longer reply.",
           "skipped": "Didn't ask for what is being offered.",
-          "not_caught": "I missed this comment.",
+          "not_caught": "I didn't get to read this comment.",
           "kept": "A topic I don't answer.",
           "close_person": "Message from someone close.",
           "skipped_comment": "It wasn't a question. I left it as is.",
-          "older_comment": "Past the 7-day limit.",
+          "older_comment": "Older than 7 days. I no longer reply.",
           "expired": "Past the 7-day limit for private messages.",
           "material": "Asked for the material.",
           "material_pending": "Asked for the material and has not received it yet.",
@@ -607,7 +609,7 @@
         "THEN": "stay with you, marked urgent."
       },
       "CLOSE": {
-        "WHAT": "People you marked as close contacts:",
+        "WHAT": "Close contact:",
         "THEN": "personal chat stays with you."
       },
       "UNKNOWN": {

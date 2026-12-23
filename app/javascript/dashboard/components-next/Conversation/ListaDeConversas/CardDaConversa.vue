@@ -227,7 +227,8 @@ const dicaDaEtapa = computed(() => {
 const temLinha3 = computed(
   () =>
     Boolean(linha3.value.prioridade || linha3.value.sinal) ||
-    Boolean(textoDaEtapa.value)
+    Boolean(textoDaEtapa.value) ||
+    ehProxima(props.currentContact)
 );
 
 // Ícone do canal só quando a conta tem mais de um tipo de canal.
@@ -284,9 +285,7 @@ const rotulo = computed(() =>
   [
     props.fixada ? `${t('LISTA_DE_CONVERSAS.FIXAR.SELO')}.` : '',
     `${nome.value}.`,
-    ehProxima(props.currentContact)
-      ? `${t('PESSOA_PROXIMA.SELO.COMPLETO')}.`
-      : '',
+    ehProxima(props.currentContact) ? `${t('PESSOA_PROXIMA.SELO')}.` : '',
     t('LISTA_DE_CONVERSAS.ARIA.ULTIMA', { quando: hora.value }),
     quemEscreveu.value
       ? `${quemEscreveu.value} ${textoDaUltima.value || ''}`.trim()
@@ -378,7 +377,6 @@ const selecionada = computed({
           <span class="text-sm font-medium truncate text-n-slate-12" data-nome>
             {{ nome }}
           </span>
-          <SeloDePessoaProxima :contact="currentContact" curto />
           <CustomerBadge
             v-if="!ehProxima(currentContact)"
             :contact="currentContact"
@@ -450,6 +448,8 @@ const selecionada = computed({
           class="flex flex-wrap items-center min-w-0 text-xs gap-x-2 gap-y-0.5 leading-5"
           data-linha="3"
         >
+          <!-- #4009: aqui, e não ao lado do nome, que ele cortaria. -->
+          <SeloDePessoaProxima :contact="currentContact" />
           <span
             class="flex items-center max-w-full gap-1.5"
             :class="linha3.sinal?.complemento && 'w-full'"

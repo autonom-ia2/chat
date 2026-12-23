@@ -18,12 +18,13 @@ import Button from 'dashboard/components-next/button/Button.vue';
 import {
   RELACAO,
   RELACAO_MUDOU,
+  chaveDoTexto,
   ler,
   marcaDoContato,
 } from './relacaoDoContato';
 import { deixadaParaDepois, deixarParaDepois } from './agoraNao';
 import { primeiroNomeDoContato } from './primeiroNome';
-import { quandoAIaNaoAtende, temAgente } from './quandoAIaNaoAtende';
+import { iaLivre, temAgente } from './quemAtende';
 import { useGravarRelacao } from './useGravarRelacao';
 
 const props = defineProps({
@@ -115,15 +116,20 @@ const fechar = () => {
   estado.value = null;
   falhou.value = false;
 };
-const avisarJaRespondida = () => {
+const fuiEu = ({ marcadaPor }) => marcadaPor?.id === usuario.value?.id;
+// `agora`: o que vale no servidor. Sem ele, ou sem quem marcou (saiu da conta), o aviso não diz quem foi.
+const avisarJaRespondida = agora => {
   fechar();
-  useAlert(t('PESSOA_PROXIMA.PERGUNTA.JA_RESPONDIDA', { nome: nome.value }));
-};
-// A gravação que chegou sem a resposta voltar é recusada na segunda vez: quem marcou foi a própria pessoa, e está pronto.
-const jaEraMinha = async relacao => {
-  const agora = await ler(props.contactId);
-  return (
-    agora.relacao === relacao && agora.marcadaPor?.id === usuario.value?.id
+  if (!agora?.marcadaPor) {
+    useAlert(t('PESSOA_PROXIMA.PERGUNTA.JA_RESPONDIDA', { nome: nome.value }));
+    return;
+  }
+  useAlert(
+    t(`PESSOA_PROXIMA.PERGUNTA.JA_MARCOU.${fuiEu(agora) ? 'VOCE' : 'COLEGA'}`, {
+      quem: agora.marcadaPor.name,
+      nome: nome.value,
+      relacao: t(chaveDoTexto(agora.relacao, 'ROTULO')),
+    })
   );
 };
 const responder = async resposta => {
@@ -138,9 +144,13 @@ const responder = async resposta => {
       RELACAO_DA_RESPOSTA[resposta],
       { marcaVista: null }
     );
-    if (recusada && !(await jaEraMinha(RELACAO_DA_RESPOSTA[resposta]))) {
-      avisarJaRespondida();
-      return;
+    if (recusada) {
+      const agora = await ler(props.contactId);
+      // A gravação que chegou sem a resposta voltar é recusada na segunda vez: quem marcou foi a própria pessoa, e está pronto.
+      if (agora.relacao !== RELACAO_DA_RESPOSTA[resposta] || !fuiEu(agora)) {
+        avisarJaRespondida(agora);
+        return;
+      }
     }
     respondidoEm = marcadaEm;
     mostrar(resposta);
@@ -167,7 +177,7 @@ const desfazer = async () => {
     falhou.value = false;
     // Já há outra marca, e nada foi desfeito: a faixa não some calada. Sem marca, a resposta já tinha sido desfeita em outra aba.
     if (recusada && marcadaEm) {
-      avisarJaRespondida();
+      avisarJaRespondida(await ler(props.contactId).catch(() => null));
       return;
     }
     // Outra pessoa marcou nesse meio-tempo, ou a conta deixou de seguir a pessoa: a pergunta já não vale, e a faixa sai.
@@ -269,10 +279,7 @@ const titulo = computed(() => {
 const comAgente = computed(() =>
   temAgente(caixasComAgente.value, props.conversa)
 );
-const iaAtende = computed(
-  () =>
-    comAgente.value && !quandoAIaNaoAtende(props.conversa, usuario.value?.id)
-);
+const iaAtende = computed(() => comAgente.value && iaLivre(props.conversa));
 const apoio = computed(() => {
   if (perguntando.value)
     return comAgente.value
@@ -306,16 +313,16 @@ const respostas = computed(() => [
     :aria-label="titulo"
     :data-estado="estado"
     data-pergunta-da-pessoa-proxima
-    class="relative me-16 ms-2 mt-2 flex flex-wrap rounded-xl border border-n-weak bg-n-solid-2 px-4 py-3 text-sm text-n-slate-12 focus:outline-none focus-visible:ring-2 focus-visible:ring-n-brand"
+    class="relative my-4 me-16 ms-4 flex flex-wrap rounded-xl border border-n-weak bg-n-solid-2 p-4 text-sm text-n-slate-12 focus:outline-none focus-visible:ring-2 focus-visible:ring-n-brand"
     :class="[
-      perguntando ? 'gap-x-4 gap-y-3' : 'gap-x-3 gap-y-1',
+      perguntando ? 'gap-4' : 'gap-x-3 gap-y-1',
       larga || perguntando ? 'items-center' : 'items-start',
     ]"
     :data-larga="larga"
   >
     <span
       v-if="!perguntando"
-      class="grid size-8 shrink-0 place-items-center rounded-full"
+      class="-my-1 grid size-8 shrink-0 place-items-center rounded-full"
       :class="
         falhou ? 'bg-n-ruby-3 text-n-ruby-11' : 'bg-n-teal-3 text-n-teal-11'
       "
@@ -335,7 +342,7 @@ const respostas = computed(() => [
       </p>
       <p
         v-if="apoio"
-        class="m-0 text-pretty leading-5 text-n-slate-11"
+        class="m-0 mt-2 text-pretty leading-5 text-n-slate-11"
         data-apoio
       >
         {{ apoio }}
@@ -343,7 +350,7 @@ const respostas = computed(() => [
     </div>
     <div
       v-if="!perguntando"
-      :class="larga ? 'shrink-0' : 'order-last -mb-1.5 ms-11 basis-full'"
+      :class="larga ? 'shrink-0' : 'order-last -mb-3 ms-11 basis-full'"
     >
       <Button
         type="button"
@@ -363,7 +370,7 @@ const respostas = computed(() => [
     </div>
     <div
       v-if="perguntando"
-      class="flex gap-2"
+      class="flex gap-3"
       :class="[larga ? 'shrink-0' : 'w-full max-w-sm', empilhada && 'flex-col']"
     >
       <Button
@@ -394,7 +401,7 @@ const respostas = computed(() => [
       color="slate"
       icon="i-lucide-x"
       class="!size-11 shrink-0"
-      :class="larga ? '-mx-2' : 'absolute end-0.5 top-0.5'"
+      :class="larga ? '-mx-2' : 'absolute end-0.5 top-1.5'"
       :title="
         perguntando
           ? t('PESSOA_PROXIMA.PERGUNTA.AGORA_NAO')
@@ -412,7 +419,7 @@ const respostas = computed(() => [
     <p
       v-if="perguntando && falhou"
       role="alert"
-      class="m-0 flex basis-full items-start gap-1.5 font-medium leading-5 text-n-ruby-11"
+      class="m-0 flex basis-full items-start gap-2 font-medium leading-5 text-n-ruby-11"
       data-erro
     >
       <span

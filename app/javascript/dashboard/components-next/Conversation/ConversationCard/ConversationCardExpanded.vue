@@ -245,7 +245,7 @@ const selectedModel = computed({
           {{ nomeDoContatoNaTela(currentContact) }}
         </h4>
         <!-- Selo "Cliente" (#1258): na coluna estreita do modo expandido, vai abaixo do nome. -->
-        <SeloDePessoaProxima :contact="currentContact" curto />
+        <SeloDePessoaProxima :contact="currentContact" />
         <CustomerBadge
           v-if="!ehProxima(currentContact)"
           :contact="currentContact"

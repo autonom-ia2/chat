@@ -178,8 +178,6 @@
           "VOCE": "Conversa pessoal fica com você. Se for sobre a empresa, a IA responde, sem oferecer nada.",
           "COLEGA": "Conversa pessoal fica com {quem}. Se for sobre a empresa, a IA responde, sem oferecer nada.",
           "SAIU": "Conversa pessoal vai para alguém da equipe. Se for sobre a empresa, a IA responde, sem oferecer nada.",
-          "COM_VOCE": "Esta conversa está com você.",
-          "COM_COLEGA": "Esta conversa está com {quem}.",
           "ESPERA": "Até alguém da equipe assumir, a IA só responde sobre a empresa.",
           "SEM_AGENTE": {
             "NINGUEM": "Quem responde esta conversa é a equipe.",

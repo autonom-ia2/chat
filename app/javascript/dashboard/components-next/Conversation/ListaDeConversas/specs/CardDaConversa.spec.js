@@ -148,7 +148,9 @@ describe('CardDaConversa (#2202)', () => {
     const proxima = montar({
       currentContact: { ...cliente, relacao: 'proxima' },
     });
-    expect(proxima.find('[data-selo-proxima]').text()).toContain('Próxima');
+    expect(proxima.find('[data-linha="3"] [data-selo-proxima]').text()).toBe(
+      'Pessoa próxima'
+    );
     expect(proxima.find('customer-badge-stub').exists()).toBe(false);
     expect(proxima.find('[data-card-texto]').attributes('aria-label')).toMatch(
       'Ana. Pessoa próxima.'

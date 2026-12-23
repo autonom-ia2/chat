@@ -61,6 +61,11 @@ const perguntar = (sim, caixasComAgente = [5]) =>
       caixasComAgente,
     },
   });
+const MARINA = { id: 8, name: 'Marina' };
+const marcadoAgora = marca =>
+  CrmContatoRelacaoAPI.show.mockResolvedValue({
+    data: { marcadaEm: 9, caixasComAgente: [5], ...marca },
+  });
 const gravou = relacao =>
   CrmContatoRelacaoAPI.update.mockResolvedValueOnce({
     data: { relacao, perguntar: true },
@@ -138,7 +143,7 @@ describe('PerguntaDaPessoaProxima', () => {
       arquivarCards: false,
       marcaVista: null,
     });
-    expect(faixa(w).text()).toContain('Pronto. Ana é uma pessoa próxima.');
+    expect(faixa(w).text()).toContain('Ana é pessoa próxima.');
     expect(document.activeElement).toBe(faixa(w).element);
 
     gravou('interessado');
@@ -179,11 +184,12 @@ describe('PerguntaDaPessoaProxima', () => {
     });
   });
 
-  it('outra pessoa respondeu antes: a faixa sai e diz onde ver a resposta', async () => {
+  it('outra pessoa respondeu antes: a faixa sai e diz quem marcou, e como', async () => {
     perguntar(true);
     const w = montar();
     await flushPromises();
 
+    marcadoAgora({ relacao: 'proxima', marcadaPor: MARINA });
     CrmContatoRelacaoAPI.update.mockResolvedValueOnce({
       data: { relacao: 'proxima', marcadaEm: 4, recusada: true },
     });
@@ -191,35 +197,62 @@ describe('PerguntaDaPessoaProxima', () => {
 
     expect(faixa(w).exists()).toBe(false);
     expect(useAlert).toHaveBeenCalledWith(
-      'Alguém da equipe já respondeu sobre Ana.'
+      'Marina já marcou Ana como Pessoa próxima.'
     );
     expect(loja.dados.contatos[contactId].relacao).toBe('proxima');
   });
 
-  it('o Desfazer de uma tela velha não desfaz: a faixa sai e diz onde ver a resposta', async () => {
-    perguntar(true);
-    const w = montar();
-    await flushPromises();
-    gravou('proxima');
-    await tocar(w, SIM);
-    useAlert.mockClear();
+  it.each([
+    [
+      'um colega marcou',
+      () => marcadoAgora({ relacao: 'parceiro', marcadaPor: MARINA }),
+      'Marina já marcou Ana como Parceiro do mercado.',
+    ],
+    [
+      'a própria pessoa marcou em outra aba',
+      () =>
+        marcadoAgora({
+          relacao: 'parceiro',
+          marcadaPor: { id: 7, name: 'Bia' },
+        }),
+      'Você já marcou Ana como Parceiro do mercado.',
+    ],
+    [
+      'quem marcou saiu da conta',
+      () => marcadoAgora({ relacao: 'parceiro', marcadaPor: null }),
+      'Alguém da equipe já respondeu sobre Ana.',
+    ],
+    [
+      'a leitura falhou',
+      () => CrmContatoRelacaoAPI.show.mockRejectedValue(new Error('rede')),
+      'Alguém da equipe já respondeu sobre Ana.',
+    ],
+  ])(
+    'o Desfazer de uma tela velha não desfaz: a faixa sai e avisa; %s',
+    async (_c, preparar, texto) => {
+      perguntar(true);
+      const w = montar();
+      await flushPromises();
+      gravou('proxima');
+      await tocar(w, SIM);
+      useAlert.mockClear();
 
-    CrmContatoRelacaoAPI.update.mockResolvedValueOnce({
-      data: {
-        relacao: 'parceiro',
-        marcadaEm: 9,
-        recusada: true,
-        perguntar: false,
-      },
-    });
-    await tocar(w, '[data-desfazer]');
+      preparar();
+      CrmContatoRelacaoAPI.update.mockResolvedValueOnce({
+        data: {
+          relacao: 'parceiro',
+          marcadaEm: 9,
+          recusada: true,
+          perguntar: false,
+        },
+      });
+      await tocar(w, '[data-desfazer]');
 
-    expect(faixa(w).exists()).toBe(false);
-    expect(useAlert).toHaveBeenCalledTimes(1);
-    expect(useAlert).toHaveBeenCalledWith(
-      'Alguém da equipe já respondeu sobre Ana.'
-    );
-  });
+      expect(faixa(w).exists()).toBe(false);
+      expect(useAlert).toHaveBeenCalledTimes(1);
+      expect(useAlert).toHaveBeenCalledWith(texto);
+    }
+  );
 
   it('a rede falhou uma vez: grava na segunda, sem aviso nenhum', async () => {
     perguntar(true);
@@ -229,7 +262,7 @@ describe('PerguntaDaPessoaProxima', () => {
     gravou('proxima');
     await tocar(w, SIM);
 
-    expect(faixa(w).text()).toContain('Pronto. Ana é uma pessoa próxima.');
+    expect(faixa(w).text()).toContain('Ana é pessoa próxima.');
   });
 
   it('o servidor recusou o pedido: não insiste', async () => {
@@ -308,7 +341,7 @@ describe('PerguntaDaPessoaProxima', () => {
       arquivarCards: false,
       marcaVista: null,
     });
-    expect(faixa(w).text()).toContain('Pronto. Nada muda com Ana.');
+    expect(faixa(w).text()).toContain('Nada muda com Ana.');
     await tocar(w, '[data-fechar]');
     expect(faixa(w).exists()).toBe(false);
   });
@@ -341,7 +374,7 @@ describe('PerguntaDaPessoaProxima', () => {
 
     gravou('proxima');
     await tocar(w, SIM);
-    expect(faixa(w).text()).toContain('Pronto. Ana é uma pessoa próxima.');
+    expect(faixa(w).text()).toContain('Ana é pessoa próxima.');
   });
 
   it.each([
@@ -683,7 +716,7 @@ describe('PerguntaDaPessoaProxima', () => {
       ['esperando a equipe', ESPERANDO, ''],
     ])('Sim, %s', async (_c, conversa, frase) => {
       const w = await responder(conversa, SIM, 'proxima');
-      expect(faixa(w).text()).toContain('Pronto. Ana é uma pessoa próxima.');
+      expect(faixa(w).text()).toContain('Ana é pessoa próxima.');
       expect(apoio(w).exists()).toBe(Boolean(frase));
       if (frase) expect(apoio(w).text()).toBe(frase);
     });
@@ -695,7 +728,7 @@ describe('PerguntaDaPessoaProxima', () => {
       ['esperando a equipe', ESPERANDO, false],
     ])('Não, %s', async (_c, conversa, diz) => {
       const w = await responder(conversa, NAO, 'interessado');
-      expect(faixa(w).text()).toContain('Pronto. Nada muda com Ana.');
+      expect(faixa(w).text()).toContain('Nada muda com Ana.');
       expect(apoio(w).exists()).toBe(diz);
     });
 
@@ -719,11 +752,11 @@ describe('PerguntaDaPessoaProxima', () => {
       ['ninguém', com(null)],
     ])('sem agente, só a confirmação: %s', async (_c, conversa) => {
       const sim = await responder(conversa, SIM, 'proxima', [6]);
-      expect(faixa(sim).text()).toContain('Pronto. Ana é uma pessoa próxima.');
+      expect(faixa(sim).text()).toContain('Ana é pessoa próxima.');
       expect(apoio(sim).exists()).toBe(false);
 
       const nao = await responder(conversa, NAO, 'interessado', []);
-      expect(faixa(nao).text()).toContain('Pronto. Nada muda com Ana.');
+      expect(faixa(nao).text()).toContain('Nada muda com Ana.');
       expect(apoio(nao).exists()).toBe(false);
     });
 

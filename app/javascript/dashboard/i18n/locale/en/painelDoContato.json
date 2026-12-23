@@ -178,8 +178,6 @@
           "VOCE": "Personal chat stays with you. If it’s about the business, the AI answers without offering anything.",
           "COLEGA": "Personal chat stays with {quem}. If it’s about the business, the AI answers without offering anything.",
           "SAIU": "Personal chat goes to someone on the team. If it’s about the business, the AI answers without offering anything.",
-          "COM_VOCE": "This conversation is with you.",
-          "COM_COLEGA": "This conversation is with {quem}.",
           "ESPERA": "Until someone on the team takes over, the AI only answers about the business.",
           "SEM_AGENTE": {
             "NINGUEM": "The team answers this conversation.",

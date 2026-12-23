@@ -29,12 +29,6 @@ describe('SeloDePessoaProxima', () => {
       )
     );
   });
-
-  it('na lista mostra o nome curto, e o leitor de tela ouve o inteiro', () => {
-    const w = montar({ contact: { relacao: 'proxima' }, curto: true });
-    expect(w.find('[aria-hidden="true"]:not([class])').text()).toBe('Próxima');
-    expect(w.find('.sr-only').text()).toBe('Pessoa próxima');
-  });
 });
 
 describe('primeiroNomeDoContato', () => {

@@ -138,6 +138,7 @@ export default {
     // #2079: conversa do Instagram com a cara do Direct, atrás da chave própria.
     const {
       classesDaLista: classesDoInstagram,
+      classesDoFundo: fundoDoInstagram,
       classesDaBarra: classesDaRespostaDoInstagram,
     } = useConversaDoInstagram();
     // #1702: superadmin entrando como o usuário não marca a mensagem como lida no WhatsApp do cliente.
@@ -166,6 +167,7 @@ export default {
       classesDoEmail,
       classesDaRespostaDoEmail,
       classesDoInstagram,
+      fundoDoInstagram,
       classesDaRespostaDoInstagram,
       isImpersonating,
       proximaLigada,
@@ -982,7 +984,15 @@ export default {
     :class="{ relative: pele }"
     :data-conversa-da-pele="pele ? '' : undefined"
   >
-    <div ref="topBannerRef">
+    <!-- #4009: com a pergunta, os avisos do alto ficam na coluna das mensagens, a 16 px delas e no mesmo fundo. As margens
+    de dois avisos seguidos viram uma só. -->
+    <div
+      ref="topBannerRef"
+      :class="
+        proximaLigada &&
+        isAnInstagramChannel && ['[&>*]:my-4 [&>*]:ms-4', fundoDoInstagram]
+      "
+    >
       <ComentarioNaConversa
         v-if="nasceuDeComentarioDoInstagram"
         :conversation-id="currentChat.id"
