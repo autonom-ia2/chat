@@ -31,6 +31,10 @@ De onde vem o estado de uma conta nova (`before_create`):
   `whatsapp_templates_journey`, `crm_configurar_caixas` e `companies`, além de `campaign_open_window_text`
   (`20261024100001`) e das que já eram padrão. Antes, a conta 23 do autonomia (criada em 08/10) nasceu com o Instagram
   assistido e sem Relacionamentos nem Anúncios da Meta.
+- Desde a migration `20261223141900` a conta nova nasce também com as 48 funções liberadas para todas as contas em
+  23/12/2026 (a lista está na migration). As contas que já existiam foram ligadas pela Orquestração. Continuam
+  desligadas, por ainda não estarem prontas: `agente_seguro_garantia_akad`, `last_message_sort`, `captain_classifier` e
+  `conversation_monitors`.
 - Super Admin → liga e desliga por conta.
 - Lista de contas por variável de ambiente (`INSTAGRAM_TESTER_ALLOWED_ACCOUNT_IDS` e afins) → não aparece no SQL;
   conferir a variável.
@@ -65,10 +69,11 @@ De onde vem o estado de uma conta nova (`before_create`):
 `whatsapp_manual_transfer`, `whatsapp_reconfigure` (marcada `deprecated` no Chatwoot), `whatsapp_embedded_signup_inbox_creation`, `audit_log_ip_address`,
 `channel_voice`, `csat_review_notes`, `ip_lookup`, além das que já estão em todas as contas.
 
-### Do Chatwoot, desligadas por decisão
+### Do Chatwoot, que a plataforma não usa
 
 - **Captain** (`captain_integration`, `captain_integration_v2`, `captain_document_auto_sync`): IA do Chatwoot
-  Enterprise, `premium`. O fork tem os Agentes Autonom.ia no lugar e não toca no Captain
+  Enterprise, `premium`. A chave está ligada desde 23/12/2026, mas o menu e o cartão de Configurações não aparecem
+  (`FORA_DO_MENU` e `SAIRAM_DAS_CONFIGURACOES`). O fork tem os Agentes Autonom.ia no lugar e não toca no Captain
   ([autonomia_agents_plan.md](autonomia_agents_plan.md)). Fica de fora: análise de template do WhatsApp com IA e os
   medidores de crédito do Captain no Billing. `CAPTAIN_OPEN_AI_API_KEY` é só a chave reserva da IA do CRM e não liga o
   Captain.

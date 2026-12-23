@@ -100,9 +100,9 @@ RSpec.describe Featurable do
                27 => :feature_agente_sabe_de_onde_veio })
   end
 
-  it 'brings the flags of the upstream 4.19.1 and 4.20.1 turned off' do
-    novas = %w[captain_classifier conversation_monitors campaign_analytics company_enrichment stripe_integration
-               mobile_voice_push auto_translate copilot_workflows shopify_custom_apps captain_mcp_servers]
+  # As outras do 4.19.1 e do 4.20.1 nascem ligadas em conta nova desde a migration 20261223141900.
+  it 'keeps off the upstream 4.19.1 and 4.20.1 flags that are not ready for new accounts' do
+    novas = %w[captain_classifier conversation_monitors mobile_voice_push copilot_workflows]
     ligadas = described_class::FEATURE_LIST.select { |flag| novas.include?(flag['name']) && flag['enabled'] }
     expect(ligadas).to be_empty
   end

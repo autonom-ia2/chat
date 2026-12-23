@@ -180,18 +180,14 @@ RSpec.describe 'Api::V1::Accounts::WhatsappTemplateSuggestions', type: :request 
     expect(Crm::Ai::ResponsesClient).not_to have_received(:new)
   end
 
-  it 'a flag do piloto nasce desligada e mora no bit 19 de feature_flags_ext_1, logo abaixo de campaign_open_window_text' do
+  it 'a flag nasce ligada para conta nova e mora no bit 19 de feature_flags_ext_1, logo abaixo de campaign_open_window_text' do
     flag = Featurable::FEATURE_LIST.find { |item| item['name'] == 'whatsapp_templates_ai' }
-    expect(flag).to include('enabled' => false, 'column' => 'feature_flags_ext_1')
+    expect(flag).to include('enabled' => true, 'column' => 'feature_flags_ext_1')
     ext = Featurable::FEATURE_LIST.select { |item| item['column'] == 'feature_flags_ext_1' }.pluck('name')
     expect(ext[ext.index('whatsapp_templates_ai') - 1]).to eq('campaign_open_window_text')
     nova = Account.new
     nova.feature_whatsapp_templates_ai = true
     expect(nova.feature_flags_ext_1).to eq(524_288)
-  end
-
-  it 'a flag do piloto nasce desligada numa conta nova' do
-    expect(create(:account).feature_enabled?('whatsapp_templates_ai')).to be(false)
   end
 
   it 'agente sem whatsapp_templates_manage não usa' do

@@ -123,9 +123,10 @@
   display_name: Message Reply To
   enabled: false
   deprecated: true
+# Conta nova nasce com ela desde a migration 20261223141900 (decisão do Rodrigo, 23/12/2026).
 - name: branded_email_templates
   display_name: Branded Email Templates
-  enabled: false
+  enabled: true
 - name: inbox_view
   display_name: Inbox View
   enabled: false
@@ -143,9 +144,10 @@
 - name: linear_integration
   display_name: Linear Integration
   enabled: false
+# Conta nova nasce com ela desde a migration 20261223141900 (decisão do Rodrigo, 23/12/2026).
 - name: captain_integration
   display_name: Captain
-  enabled: false
+  enabled: true
   premium: true
 - name: custom_roles
   display_name: Custom Roles
@@ -204,9 +206,10 @@
 - name: assignment_v2
   display_name: Assignment V2
   enabled: true
+# Conta nova nasce com ela desde a migration 20261223141900 (decisão do Rodrigo, 23/12/2026).
 - name: captain_document_auto_sync
   display_name: Captain Document Auto Sync
-  enabled: false
+  enabled: true
   premium: true
 - name: advanced_search
   display_name: Advanced Search
@@ -253,9 +256,10 @@
   display_name: Advanced Assignment
   enabled: false
   premium: true
+# Conta nova nasce com ela desde a migration 20261223141900 (decisão do Rodrigo, 23/12/2026).
 - name: whatsapp_manual_transfer
   display_name: WhatsApp Manual Transfer
-  enabled: false
+  enabled: true
   column: feature_flags_ext_1
 - name: data_import
   display_name: Data Import
@@ -270,18 +274,20 @@
   enabled: false
   deprecated: true
   column: feature_flags_ext_1
+# Conta nova nasce com ela desde a migration 20261223141900 (decisão do Rodrigo, 23/12/2026).
 - name: whatsapp_embedded_signup_inbox_creation
   display_name: WhatsApp Embedded Signup Flow
-  enabled: false
+  enabled: true
   column: feature_flags_ext_1
 - name: delayed_automations
   display_name: Delayed Automations
   enabled: true
   column: feature_flags_ext_1
+# Conta nova nasce com ela desde a migration 20261223141900 (decisão do Rodrigo, 23/12/2026).
 - name: audit_log_ip_address
   display_name: Audit Log IP Address
   help_url: https://chwt.app/hc/audit-logs
-  enabled: false
+  enabled: true
   premium: true
   column: feature_flags_ext_1
 
@@ -377,9 +383,10 @@
 # fica LOGO ABAIXO de `campaign_open_window_text` (#1448, bit 18). Desligada (padrão): os botões não aparecem, e o
 # endpoint e o job de sugestão respondem 404, também sem `whatsapp_templates_journey`. Piloto na conta 16, ligada pela
 # Orquestração depois do deploy (sem migration). Liberar para todas: Refs #1450.
+# Conta nova nasce com ela desde a migration 20261223141900 (decisão do Rodrigo, 23/12/2026).
 - name: whatsapp_templates_ai
   display_name: Modelos do WhatsApp com IA (criar e melhorar)
-  enabled: false
+  enabled: true
   column: feature_flags_ext_1
 
 # Tela nova de "Nova conversa / Enviar mensagem" (#1459): gaveta no padrão da casa (para quem, por onde, a mensagem e a
@@ -642,9 +649,10 @@
 # `contato_pelo_email` (42, #1917). Sem migration.
 # Desligada (padrão): tudo como antes. Nasce ligada nas contas 1, 16 e 18 da stack Hub2You (Orquestração, depois do
 # deploy); conta nova nasce sem ela até o Rodrigo decidir.
+# Conta nova nasce com ela desde a migration 20261223141900 (decisão do Rodrigo, 23/12/2026).
 - name: crm_assunto_na_etapa
   display_name: IA de assunto cria o card na coluna certa
-  enabled: false
+  enabled: true
   column: feature_flags_ext_1
 
 # Pasta Enviados da caixa de e-mail (#1938, opção A + B do Rodrigo, 20/10). Ligada: o menu da caixa de e-mail ganha
@@ -688,9 +696,10 @@
 # feature_flags_ext_1 (1 << 46), definitiva da Orquestração (21/10), logo depois de crm_ia_arquiva_lixo. Sem migration.
 # Desligada (padrão): só a mensagem do cliente dispara a avaliação, como antes. Nasce ligada só nas contas 1, 16 e 18 da
 # stack Hub2You (Orquestração, depois do deploy).
+# Conta nova nasce com ela desde a migration 20261223141900 (decisão do Rodrigo, 23/12/2026).
 - name: crm_ia_avalia_mensagem_equipe
   display_name: Mensagem da equipe ao cliente relê o card em foco
-  enabled: false
+  enabled: true
   column: feature_flags_ext_1
 
 # Foto de perfil do contato na caixa híbrida (#1934). Ligada: mensagem recebida numa caixa híbrida, de contato sem foto,
@@ -735,9 +744,10 @@
 # (administrador e função com `crm_view_reports`); o custo da IA fica só com o administrador. Desligada (padrão): a aba
 # Equipe é o painel de sempre. Posição 51 na feature_flags_ext_1 (1125899906842624 = 1 << 50), da Orquestração (21/10),
 # logo depois de crm_metas. Sem migration: a Orquestração liga na stack Hub2You, contas 1, 16 e 18, depois do deploy.
+# Conta nova nasce com ela desde a migration 20261223141900 (decisão do Rodrigo, 23/12/2026).
 - name: crm_numeros_equipe
   display_name: CRM › Números por papel (visão "Equipe" e a IA no time)
-  enabled: false
+  enabled: true
   column: feature_flags_ext_1
 
 # Ficar com a conversa ao enviar (#2067). Ligada: na caixa de resposta e na gaveta "Enviar mensagem" (conversa que já
@@ -760,9 +770,10 @@
 # ninguém cumpriu é honrada pela IA do CRM, mesmo com o agente dono da conversa (exceção ao #1673; nunca com o agente
 # de cotação). Desligada (padrão): prompt, schema e comportamento iguais aos de antes. Sem migration.
 # Posição 53 na feature_flags_ext_1 (1 << 52), definitiva da Orquestração (22/10).
+# Conta nova nasce com ela desde a migration 20261223141900 (decisão do Rodrigo, 23/12/2026).
 - name: crm_ia_fatos_da_conversa
   display_name: CRM › IA lê quem falou e em que ordem
-  enabled: false
+  enabled: true
   column: feature_flags_ext_1
 
 # IA entende a conversa, F2 — assunto encerrado e "o que entra aqui" (sem Issue própria ainda; épico "IA entende a
@@ -772,9 +783,10 @@
 # assunto segue sendo pedido novo; (b) a IA de etapa lê o "quando usar" do funil e, sem ele, a descrição que a conta já
 # escreveu. Desligada (padrão): pergunta, instruções e entrada iguais às de antes. Sem migration, sem tela.
 # Posição 54 na feature_flags_ext_1 (1 << 53), definitiva da Orquestração (22/10).
+# Conta nova nasce com ela desde a migration 20261223141900 (decisão do Rodrigo, 23/12/2026).
 - name: crm_ia_assunto_encerrado
   display_name: CRM › IA reconhece assunto encerrado
-  enabled: false
+  enabled: true
   column: feature_flags_ext_1
 
 # IA entende a conversa, F3 — a IA fecha o card (sem Issue própria ainda; épico "IA entende a conversa" do CRM).
@@ -786,9 +798,10 @@
 # 24 h; (e) fechar é sempre sugestão, que a pessoa aceita num clique: a IA nunca fecha sozinha (decisão de 30/10, #2389).
 # Desligada (padrão): prompt, schema e comportamento iguais aos de antes. Sem migration, sem tela.
 # Posição 55 na feature_flags_ext_1 (1 << 54), definitiva da Orquestração (22/10).
+# Conta nova nasce com ela desde a migration 20261223141900 (decisão do Rodrigo, 23/12/2026).
 - name: crm_ia_fecha_card
   display_name: CRM › IA sugere encerrar o card (perdido com motivo, resolvido)
-  enabled: false
+  enabled: true
   column: feature_flags_ext_1
 
 # IA entende a conversa, F4 — leitor de mídia na chegada (sem Issue própria ainda; épico "IA entende a conversa" do
@@ -798,9 +811,10 @@
 # 2 PDFs e 3 áudios por mensagem; 500 leituras por conta por dia. Desligada (padrão): leitura, prompts e comportamento
 # iguais aos de antes. Sem migration, sem tela.
 # Posição 56 na feature_flags_ext_1 (1 << 55), definitiva da Orquestração (22/10).
+# Conta nova nasce com ela desde a migration 20261223141900 (decisão do Rodrigo, 23/12/2026).
 - name: crm_ia_leitor_de_midia
   display_name: CRM › IA lê foto, áudio e PDF na chegada
-  enabled: false
+  enabled: true
   column: feature_flags_ext_1
 
 # Conversa do Instagram com a cara do Direct (#2079, épico #1701). Ligada: na caixa Instagram, a conversa usa as cores,
@@ -905,9 +919,10 @@
 # relatório em PDF e planilha. Desligada: nada disso aparece e a API responde 404. Depende de crm_numeros_lentes e
 # crm_numeros_equipe. Sem migration. Posição 2 na feature_flags_ext_2 (1 << 1), logo depois de contato_relacao,
 # DEFINITIVA da Orquestração (26/10).
+# Conta nova nasce com ela desde a migration 20261223141900 (decisão do Rodrigo, 23/12/2026).
 - name: crm_numeros_origens
   display_name: CRM › Números · De onde vieram os clientes
-  enabled: false
+  enabled: true
   column: feature_flags_ext_2
 
 # Lista de conversas "Quem está esperando" (#2202, PR1). Ligada: o item da lista vira o CardDaConversa (2 ou 3 linhas:
@@ -1006,9 +1021,10 @@
 # lista para revisar e salvar. Desligada: só a planilha, como sempre, e a API responde 404. Migration 20261108600000
 # (conversation_audience_*). Fim da feature_flags_ext_2, depois de seus_posts (#2304): posição 11 (valor 1024,
 # 1 << 10), a confirmar pela Orquestração antes da fila.
+# Conta nova nasce com ela desde a migration 20261223141900 (decisão do Rodrigo, 23/12/2026).
 - name: campanhas_publico_por_conversa
   display_name: Campanhas › Novo público pedindo em palavras
-  enabled: false
+  enabled: true
   column: feature_flags_ext_2
 
 # Anúncios da Meta › comentários do anúncio no Facebook (#2197, épico #2194). Ligada: o detalhe do anúncio ganha a aba
@@ -1229,9 +1245,10 @@
 # ferramentas HTTP dos agentes. Desligada: como antes, só a equipe da plataforma. Sem migration. Rollback: desligar a
 # flag na conta. Posição 31 (1073741824, 1 << 30), dada pela Orquestração em 08/11. Depois do deploy liga em todas as
 # contas ativas das 2 stacks (regra de 07/11).
+# Conta nova nasce com ela desde a migration 20261223141900 (decisão do Rodrigo, 23/12/2026).
 - name: agente_ferramentas_delegadas
   display_name: Agentes › ferramentas geridas pela conta
-  enabled: false
+  enabled: true
   column: feature_flags_ext_2
 
 # Agentes: a ferramenta HTTP consulta em segundo plano (#1430, tema 9 do épico #1424). Ligada: numa conversa, toda
@@ -1240,9 +1257,10 @@
 # dentro do turno, como antes. A Lia fica fora. Rollback: desligar a flag na conta. Com migration 20261108830000
 # (coluna `autonomia_agent_tool_id` em `autonomia_tool_runs`). Posição 32 (2147483648, 1 << 31), dada pela Orquestração
 # em 08/11. Depois do deploy liga em todas as contas ativas das 2 stacks (regra de 07/11).
+# Conta nova nasce com ela desde a migration 20261223141900 (decisão do Rodrigo, 23/12/2026).
 - name: agente_ferramenta_em_segundo_plano
   display_name: Agentes › ferramenta consulta em segundo plano
-  enabled: false
+  enabled: true
   column: feature_flags_ext_2
 
 # Instagram pelo login único (#2406, depois do #2338): quem tem Página com Instagram liga o Instagram com o mesmo
@@ -1254,9 +1272,10 @@
 # Instagram (docs/crm/instagram-login-unico-2406.md). Posição 33 (4294967296, 1 << 32), dada pela Orquestração em
 # 09/11. Nasce desligada e liga só na conta de teste do Rodrigo, com o OK dele: as permissões instagram_manage_* ainda
 # não passaram pelo App Review.
+# Conta nova nasce com ela desde a migration 20261223141900 (decisão do Rodrigo, 23/12/2026).
 - name: instagram_login_unico
   display_name: Anúncios › Instagram pelo login único
-  enabled: false
+  enabled: true
   column: feature_flags_ext_2
 
 # Agentes: o material do próprio agente vem primeiro (#2801, Refs #1431). Ligada: a regra de resposta dá a ordem das
@@ -1265,9 +1284,10 @@
 # inclusive uma definição, a resposta segue o material e marca a fonte. Fora da Lia e do Guia. Desligada: como antes.
 # Sem migration. Rollback: desligar a flag na conta. Posição 34 (8589934592, 1 << 33), dada pela Orquestração em
 # 09/11. Depois do deploy liga em todas as contas ativas das 2 stacks (regra de 07/11).
+# Conta nova nasce com ela desde a migration 20261223141900 (decisão do Rodrigo, 23/12/2026).
 - name: agente_material_primeiro
   display_name: Agentes › material do agente primeiro
-  enabled: false
+  enabled: true
   column: feature_flags_ext_2
 
 # Agentes: com o fato do negócio no trecho, a resposta usa o dado (#2807, Refs #1431). Ligada: a regra de resposta manda
@@ -1277,9 +1297,10 @@
 # Rollback: desligar a flag na conta. Posição 35 (17179869184, 1 << 34), dada pela Orquestração em 09/11: só entra na
 # fila depois do #2801 na main, que traz a 34 (agente_material_primeiro). Depois do NO AR, a Orquestração liga em todas
 # as contas ativas das 2 stacks (regra C de 09/11).
+# Conta nova nasce com ela desde a migration 20261223141900 (decisão do Rodrigo, 23/12/2026).
 - name: agente_usa_o_trecho
   display_name: Agentes › usar o dado do trecho
-  enabled: false
+  enabled: true
   column: feature_flags_ext_2
 
 # RAG: busca híbrida (#2810, Refs #1431). Ligada: os candidatos do vetor e os da busca por palavra (texto em português,
@@ -1288,9 +1309,10 @@
 # por agente continuam valendo. Desligada: a busca de hoje. Rollback: desligar a flag na conta. Posição 36
 # (34359738368, 1 << 35), dada pela Orquestração em 09/11: entra na fila depois do #2811. Ligar em todas as
 # contas é decisão do Rodrigo (o RESULTADO do #2810 diz por quê), não a regra C automática.
+# Conta nova nasce com ela desde a migration 20261223141900 (decisão do Rodrigo, 23/12/2026).
 - name: rag_busca_hibrida
   display_name: RAG › busca híbrida
-  enabled: false
+  enabled: true
   column: feature_flags_ext_2
 
 # Agentes: ferramentas prontas, F0 (#2858): a fundação, sem tela. Ligada: a ferramenta pronta do agente (uma fonte do
@@ -1299,9 +1321,10 @@
 # Lia fica de fora. Migration 20261109980000 (aditiva). Rollback: desligar a flag na conta.
 # Posição 37 (68719476736, 1 << 36), dada pela Orquestração em 10/11. Depois do NO AR, liga em todas as contas ativas
 # das 2 stacks (regra de 07/11).
+# Conta nova nasce com ela desde a migration 20261223141900 (decisão do Rodrigo, 23/12/2026).
 - name: agente_ferramentas_prontas
   display_name: Agentes › ferramentas prontas (fundação)
-  enabled: false
+  enabled: true
   column: feature_flags_ext_2
 
 # Agentes: ferramentas prontas, F1 (#2858): as consultas mais usadas além de CEP, CNPJ e FIPE — CPF válido (só o
@@ -1310,9 +1333,10 @@
 # e o "Incluir" recusa; CEP, CNPJ e FIPE seguem. Sem migration. Rollback: desligar a flag na conta.
 # Posição 38 (137438953472, 1 << 37), dada pela Orquestração em 10/11. Depois do NO AR, liga em todas as contas ativas
 # das 2 stacks (regra de 07/11).
+# Conta nova nasce com ela desde a migration 20261223141900 (decisão do Rodrigo, 23/12/2026).
 - name: agente_ferramentas_prontas_consultas
   display_name: Agentes › ferramentas prontas (consultas mais usadas)
-  enabled: false
+  enabled: true
   column: feature_flags_ext_2
 
 # Agentes: ferramentas prontas, F2 (#2858): a vitrine. Ligada (junto com `agente_ferramentas_prontas`): o menu
@@ -1322,9 +1346,10 @@
 # vitrine responde 404; as prontas já incluídas seguem no turno pela flag da fundação. Sem migration.
 # Rollback: desligar a flag na conta. Posição 39 (274877906944, 1 << 38), dada pela Orquestração em 10/11. Depois do
 # NO AR, liga em todas as contas ativas das 2 stacks (regra de 07/11).
+# Conta nova nasce com ela desde a migration 20261223141900 (decisão do Rodrigo, 23/12/2026).
 - name: agente_ferramentas_prontas_vitrine
   display_name: Agentes › ferramentas prontas (vitrine)
-  enabled: false
+  enabled: true
   column: feature_flags_ext_2
 
 # Agentes: ferramentas prontas, F3 (#2858): o agente já nasce com as ferramentas. Ligada (junto com a vitrine): no
@@ -1333,9 +1358,10 @@
 # existe, o cartão "pode ganhar" sugere a pronta que combina, e "Agora não" não volta para aquele agente. Desligada:
 # nada disso aparece. Sem migration. Rollback: desligar a flag na conta. Posição 40 (549755813888, 1 << 39), dada pela
 # Orquestração em 09/11 e remapeada em 10/11. Depois do NO AR, liga em todas as contas ativas das 2 stacks (regra de 07/11).
+# Conta nova nasce com ela desde a migration 20261223141900 (decisão do Rodrigo, 23/12/2026).
 - name: agente_ferramentas_prontas_construtor
   display_name: Agentes › ferramentas prontas (Construtor e sugestões)
-  enabled: false
+  enabled: true
   column: feature_flags_ext_2
 
 # Agentes: ferramentas prontas, F4 (#2858): o lote 2 de consultas na hora. Ligada (junto com `agente_ferramentas_prontas`):
@@ -1344,9 +1370,10 @@
 # (Open-Meteo), produtos das seguradoras (Open Insurance) e corretor na SUSEP. Desligada: essas fontes somem da vitrine e
 # do turno; as da F0 e da F1 seguem. Sem migration. Rollback: desligar a flag na conta. Posição 41 (1099511627776,
 # 1 << 40), dada pela Orquestração em 10/11. Depois do NO AR, liga em todas as contas ativas das 2 stacks (regra de 07/11).
+# Conta nova nasce com ela desde a migration 20261223141900 (decisão do Rodrigo, 23/12/2026).
 - name: agente_ferramentas_prontas_lote2
   display_name: Agentes › ferramentas prontas (lote 2 de consultas)
-  enabled: false
+  enabled: true
   column: feature_flags_ext_2
 
 # Automação: porta única e modelos por segmento (#2889, épico #2414). Ligada (junto com automacao_editor): a lista de
@@ -1372,9 +1399,10 @@
 # tabelas). Desligada: as cinco somem da vitrine e do turno. Rollback: desligar a flag na conta. Posição 43
 # (4398046511104, 1 << 42), confirmada pela Orquestração em 11/11, depois da automacao_porta (#2890). Ligada em todas
 # as contas (11/11, decisão do Rodrigo); a primeira carga roda depois do horário da stack, uma base por vez.
+# Conta nova nasce com ela desde a migration 20261223141900 (decisão do Rodrigo, 23/12/2026).
 - name: agente_ferramentas_prontas_bases
   display_name: Agentes › ferramentas prontas (bases baixadas)
-  enabled: false
+  enabled: true
   column: feature_flags_ext_2
 
 # Agentes: ferramentas prontas, F7 (#2858): as consultas Premium, pagas, à BigDataCorp. Ligada (junto com
@@ -1386,9 +1414,10 @@
 # (telemetria e saldo das grátis). Rollback: desligar a flag. Posição 44 (8796093022208, 1 << 43), confirmada pela
 # Orquestração em 11/11, depois da `automacao_porta` do #2890 (42) e da F5 (43, `agente_ferramentas_prontas_bases`). Ligar
 # em todas só depois da conferência em produção com OK do Rodrigo (consulta paga).
+# Conta nova nasce com ela desde a migration 20261223141900 (decisão do Rodrigo, 23/12/2026).
 - name: agente_ferramentas_prontas_premium
   display_name: Agentes › ferramentas prontas (Premium, BigDataCorp)
-  enabled: false
+  enabled: true
   column: feature_flags_ext_2
 
 # Relacionamentos: as telas novas (#2894, épico #1240). Virou o padrão na E9 (#2902): o código não lê mais a flag (o
@@ -1409,9 +1438,10 @@
 # mudam. Sem IP próprio (Webshare fora, fatia vazia): sai pelo IP do servidor, com aviso (decisão do Rodrigo, 12/11). Migration
 # aditiva 20261112100000 (duas tabelas). Desligada: tudo sai pelo IP do servidor, como antes. Rollback: desligar a flag.
 # Posição 46 (35184372088832, 1 << 45), dada pela Orquestração em 12/11, logo depois da `relacionamentos_novo` (#2894, 45).
+# Conta nova nasce com ela desde a migration 20261223141900 (decisão do Rodrigo, 23/12/2026).
 - name: agente_ferramentas_prontas_ip_proprio
   display_name: Agentes › ferramentas prontas (IP próprio das consultas grátis)
-  enabled: false
+  enabled: true
   column: feature_flags_ext_2
 
 # Automação livre: os 6 passos novos (#2931–#2936, épico #2414). Ligada (junto com automacao_editor): o "Adicionar
@@ -1469,9 +1499,10 @@
 # já nasceu de um modelo continua com as listas dele. Rollback: desligar a flag na conta. Posição pela ordem deste
 # arquivo: 50 (562949953421312, 1 << 49), logo depois da carteira_seguros (49), como a Orquestração reservou em 12/11.
 # Flag nova entra abaixo desta, no fim do arquivo (spec/models/account_spec.rb confere o bit).
+# Conta nova nasce com ela desde a migration 20261223141900 (decisão do Rodrigo, 23/12/2026).
 - name: agente_modelos_seguro
   display_name: Agentes › modelos prontos por ramo de seguro
-  enabled: false
+  enabled: true
   column: feature_flags_ext_2
 # Upgrade Chatwoot 4.19.1 (#3119): as 8 flags novas do upstream vêm na feature_flags_ext_1, nas posições 8–15, que o
 # fork já usa (relationships_*, meta_ads_hub, customer_base...). Aqui elas vão para a feature_flags_ext_2, nas posições
@@ -1486,19 +1517,22 @@
   enabled: false
   premium: true
   column: feature_flags_ext_2
+# Conta nova nasce com ela desde a migration 20261223141900 (decisão do Rodrigo, 23/12/2026).
 - name: campaign_analytics
   display_name: Campaign Analytics
-  enabled: false
+  enabled: true
   premium: true
   column: feature_flags_ext_2
+# Conta nova nasce com ela desde a migration 20261223141900 (decisão do Rodrigo, 23/12/2026).
 - name: company_enrichment
   display_name: Company Enrichment
-  enabled: false
+  enabled: true
   premium: true
   column: feature_flags_ext_2
+# Conta nova nasce com ela desde a migration 20261223141900 (decisão do Rodrigo, 23/12/2026).
 - name: stripe_integration
   display_name: Stripe Integration
-  enabled: false
+  enabled: true
   column: feature_flags_ext_2
 - name: mobile_voice_push
   display_name: Calls on mobile
@@ -1506,9 +1540,10 @@
   enabled: false
   hidden: true
   column: feature_flags_ext_2
+# Conta nova nasce com ela desde a migration 20261223141900 (decisão do Rodrigo, 23/12/2026).
 - name: auto_translate
   display_name: Auto Translate
-  enabled: false
+  enabled: true
   premium: true
   column: feature_flags_ext_2
 - name: copilot_workflows
@@ -1520,13 +1555,15 @@
 # Upgrade Chatwoot 4.20.1 (#3120): as 2 flags novas do upstream também vêm na feature_flags_ext_1 (posições 16–17, do
 # fork). Aqui ficam na feature_flags_ext_2, posições 59–60, logo depois das da 4.19.1. Sobram 3 posições na ext_2; a
 # próxima flag do fork que não couber vai para a feature_flags_ext_3 (já criada no #3119).
+# Conta nova nasce com ela desde a migration 20261223141900 (decisão do Rodrigo, 23/12/2026).
 - name: shopify_custom_apps
   display_name: Shopify Custom Apps
-  enabled: false
+  enabled: true
   column: feature_flags_ext_2
+# Conta nova nasce com ela desde a migration 20261223141900 (decisão do Rodrigo, 23/12/2026).
 - name: captain_mcp_servers
   display_name: Captain MCP servers
-  enabled: false
+  enabled: true
   premium: true
   column: feature_flags_ext_2
 # Seguro Viagem Universal (#3211): o agente pronto que cota e emite proposta de seguro viagem. Nasce ligada para conta
@@ -1557,16 +1594,18 @@
 # Ligação de voz da caixa WAHA atendida pelo painel (#3502): a aba Ligações, o toque e as rotas waha_calls só existem
 # na conta com esta flag. Nasce desligada; a Orquestração liga conta a conta. Primeira flag da feature_flags_ext_3:
 # posição 1 (1 << 0 = 1).
+# Conta nova nasce com ela desde a migration 20261223141900 (decisão do Rodrigo, 23/12/2026).
 - name: ligacoes_no_painel
   display_name: WhatsApp por QR Code › atender a ligação pelo painel
-  enabled: false
+  enabled: true
   column: feature_flags_ext_3
 # Agente de IA atende ligações de voz (#3530): a linha e a gaveta "Ligações" da página do agente e, nos PRs seguintes,
 # a ponte de voz. Vale junto com a ligacoes_no_painel. Nasce desligada; a Orquestração liga conta a conta. Posição 2 da
 # feature_flags_ext_3 (1 << 1 = 2), logo depois da ligacoes_no_painel.
+# Conta nova nasce com ela desde a migration 20261223141900 (decisão do Rodrigo, 23/12/2026).
 - name: agente_de_voz
   display_name: Agentes › atender ligações de voz
-  enabled: false
+  enabled: true
   column: feature_flags_ext_3
 # RAG v2, F1, PR 2 (#3536): os formatos além do PDF (DOCX, MD, JSON e PPTX; depois XLSX, CSV, TXT e site) entregam os
 # blocos da própria estrutura ao corte por seção. O PPTX só entra como material da base no 2b: até lá, fora do nome.
@@ -1576,9 +1615,10 @@
 # desligada; a Orquestração liga conta a conta, com o OK do Rodrigo, depois do placar. Posição 3 da feature_flags_ext_3
 # (1 << 2 = 4), dada pela coordenadora: a posição 2 é da agente_de_voz (#3533), e a entrada dela acima é a mesma do PR
 # dela, para os bits não trocarem se este entrar antes (quem entrar depois mantém uma cópia só).
+# Conta nova nasce com ela desde a migration 20261223141900 (decisão do Rodrigo, 23/12/2026).
 - name: rag_corte_formatos
   display_name: Agentes › base lida pela estrutura (DOCX, MD, JSON)
-  enabled: false
+  enabled: true
   column: feature_flags_ext_3
 # Canais de atendimento (#3614): a lista nova de Configurações > Canais de atendimento (antes "Caixas de Entrada"), com o
 # estado de cada canal, o "Precisa da sua atenção" e o apagar que diz o que se perde. O menu e a busca de comandos passam
@@ -1602,9 +1642,10 @@
 # Orquestração liga conta a conta, com o OK do Rodrigo, depois do placar.
 # Posição 5 da feature_flags_ext_3 (1 << 4 = 16), registrada pela Orquestração: a 4 é da canais_de_atendimento (#3631).
 # Esta fica sempre DEPOIS dela no arquivo.
+# Conta nova nasce com ela desde a migration 20261223141900 (decisão do Rodrigo, 23/12/2026).
 - name: rag_site_todo
   display_name: Agentes › ler o site todo na base
-  enabled: false
+  enabled: true
   column: feature_flags_ext_3
 # #3649 Adicionar canal: a escolha do canal (Configurações > Canais de atendimento > Adicionar canal) no desenho da casa.
 # Herói escuro com o canal que falta à conta em "Comece por aqui", o WhatsApp em dois cartões (do celular, com QR Code,
@@ -1664,9 +1705,10 @@
 # tela Cotação de sempre. Rollback: desligar a flag. Sem migration. Nasce desligada; a Orquestração liga conta a conta,
 # com o OK do Rodrigo.
 # Posição 11 da feature_flags_ext_3 (1 << 10 = 1024), reservada pela Orquestração; vem logo depois da 10 (canal_conectado_novo).
+# Conta nova nasce com ela desde a migration 20261223141900 (decisão do Rodrigo, 23/12/2026).
 - name: cotacao_tela_nova
   display_name: Cotação › Conexão e Agente de Cotação no desenho novo
-  enabled: false
+  enabled: true
   column: feature_flags_ext_3
 # #3759 Agente de voz nas caixas da API oficial do WhatsApp: com a flag (e a agente_de_voz), a agente atende as ligações
 # das caixas da API oficial pela porta oficial (Whatsapp::Ligacoes::PortaOficial, serviço do fork waha-c2y), com a mesma
@@ -1677,9 +1719,10 @@
 # `implies`: a ligação da API oficial só existe com a channel_voice (Channel::Whatsapp#voice_available?, o webhook da
 # ligação, a aba Ligações da caixa). Com esta ligada, a channel_voice conta como ligada (Featurable::IMPLIED_BY), sem
 # mexer no bit dela.
+# Conta nova nasce com ela desde a migration 20261223141900 (decisão do Rodrigo, 23/12/2026).
 - name: voz_porta_oficial
   display_name: Agentes › ligações de voz na API oficial do WhatsApp
-  enabled: false
+  enabled: true
   column: feature_flags_ext_3
   implies:
     - channel_voice
@@ -1689,26 +1732,29 @@
 # Nasce desligada; liga primeiro na conta de teste para a prova da saída (PR 4), e a Orquestração liga conta a conta,
 # com o OK do Rodrigo. Posição 13 da feature_flags_ext_3 (1 << 12 = 4096); a 12 é da voz_porta_oficial (#3759), e a
 # entrada dela acima é a mesma do PR dela, para os bits não trocarem se este entrar antes.
+# Conta nova nasce com ela desde a migration 20261223141900 (decisão do Rodrigo, 23/12/2026).
 - name: ligar_pelo_hibrido
   display_name: Ligações › ligar para o cliente pela caixa oficial com o Híbrido
-  enabled: false
+  enabled: true
   column: feature_flags_ext_3
 # #3719 PR 3 Oferta do Agente de Cotação: com a flag, o interruptor "Oferta" da página Preços dos agentes ligado e a
 # conta de seguros sem a Cotação, a conta vê a oferta (7 dias grátis e o aceite). Sem migration. Nasce desligada; ligar
 # em produção é decisão do Rodrigo, conta a conta, pela Orquestração. Posição 14 da feature_flags_ext_3 (1 << 13 = 8192),
 # depois da ligar_pelo_hibrido (13, #3748); a Orquestração confirma a posição antes do merge.
+# Conta nova nasce com ela desde a migration 20261223141900 (decisão do Rodrigo, 23/12/2026).
 - name: cotacao_oferta
   display_name: Cotação › oferta do Agente de Cotação com dias grátis e aceite
-  enabled: false
+  enabled: true
   column: feature_flags_ext_3
 # #3793 PR 5 Conectar e-mail: com a flag, Adicionar canal › E-mail abre a jornada nova (uma pergunta, o provedor
 # descoberto, só a senha ou o botão do Google/Microsoft, e o guia da chave da empresa), e a volta do login segue para
 # Quem atende e Pronto no desenho do WhatsApp (#3651). Desligada: as telas de sempre. Sem migration. Nasce desligada;
 # ligar é decisão do Rodrigo, conta a conta, pela Orquestração. Posição 15 da feature_flags_ext_3 (1 << 14 = 16384),
 # depois da cotacao_oferta (14, #3719); a Orquestração confirma a posição antes do merge.
+# Conta nova nasce com ela desde a migration 20261223141900 (decisão do Rodrigo, 23/12/2026).
 - name: conectar_email_novo
   display_name: Canais › conectar e-mail na jornada nova, com o guia da chave
-  enabled: false
+  enabled: true
   column: feature_flags_ext_3
 # #3824 PR 2 Memória sob demanda: com a flag (e a Fase 2), o agente que fala com o cliente por texto (principal e
 # contratado, a Lia desde o PR 2b; na ligação desde o PR 3, menos a Lia) ganha a ferramenta `consultar_historico`, que busca o que o cliente já disse
@@ -1716,9 +1762,10 @@
 # modelo fica como antes. Sem migration. Nasce desligada; liga primeiro na conta interna, depois nas de teste e por
 # último nas demais, cada passo com o OK do Rodrigo, pela Orquestração. Posição 16 da feature_flags_ext_3
 # (1 << 15 = 32768), depois da conectar_email_novo; a Orquestração confirma a posição antes do merge.
+# Conta nova nasce com ela desde a migration 20261223141900 (decisão do Rodrigo, 23/12/2026).
 - name: memoria_sob_demanda
   display_name: Agentes de IA › consultar o histórico do cliente sob demanda
-  enabled: false
+  enabled: true
   column: feature_flags_ext_3
 # Upgrade Chatwoot 4.20.3 (#3617): ordenar a lista de conversas pela última mensagem (upstream #16805). O upstream põe
 # a flag na feature_flags_ext_1, que no fork está cheia (63, boot com ArgumentError). Aqui fica na posição 17 da
@@ -1744,9 +1791,10 @@
 # pela marca do super admin, como antes. Sem migration. Nasce desligada; ligar é decisão do Rodrigo, conta a conta, pela
 # Orquestração, e só depois do PR 3 (a pausa no fim dos dias grátis). Posição 19 da feature_flags_ext_3
 # (1 << 18 = 262144), depois da conectar_site_novo; a Orquestração confirma a posição antes do merge.
+# Conta nova nasce com ela desde a migration 20261223141900 (decisão do Rodrigo, 23/12/2026).
 - name: prospeccao_oferta
   display_name: Prospecção › oferta com dias grátis e aceite
-  enabled: false
+  enabled: true
   column: feature_flags_ext_3
 # #3911 Conectar o Instagram: com a flag, Adicionar canal › Instagram abre a jornada nova (o que acontece em três passos,
 # o login do Instagram e cada volta que não conecta explicada na tela, depois Quem atende e Pronto no desenho do WhatsApp,
