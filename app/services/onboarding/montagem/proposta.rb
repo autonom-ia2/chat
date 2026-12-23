@@ -79,6 +79,7 @@ class Onboarding::Montagem::Proposta
   # O texto que a pessoa escreveu não tem por que ser maior que isto.
   PEDIDO_MAXIMO = 1_000
 
+  # O texto do site é de fora: nunca vai cru para a instrução do agente. Sem IA para ler os fatos dele, fica a atividade.
   def self.padrao(empresa)
     textos = I18n.t('onboarding.montagem.padrao')
     {
@@ -87,7 +88,7 @@ class Onboarding::Montagem::Proposta
                    'exemplo' => textos[:exemplo].stringify_keys },
       'etiquetas' => textos[:etiquetas].map(&:stringify_keys),
       'horario' => { 'do_site' => false, 'dias' => DIAS.map { |dia| dia_padrao(dia) } },
-      'agente' => { 'nome' => textos[:agente], 'sobre' => empresa['descricao'].to_s },
+      'agente' => { 'nome' => textos[:agente], 'sobre' => '' },
       'perguntas' => textos[:perguntas]
     }
   end
@@ -152,7 +153,7 @@ class Onboarding::Montagem::Proposta
   # A proposta que dá para gravar. O schema garante a forma; aqui, as quantidades, os nomes e as horas.
   def conferida(resposta)
     base = @atual || self.class.padrao(@empresa)
-    proposta = resposta.slice('ramo', 'funil', 'etiquetas', 'horario', 'agente', 'perguntas').deep_dup
+    proposta = partes(resposta)
     proposta['funil'] = funil(proposta['funil']) || base['funil']
     proposta['etiquetas'] = nomeadas(proposta['etiquetas']).first(@atual ? ETIQUETAS_A_PEDIDO : ETIQUETAS)
     proposta['horario'] = horario(proposta['horario'], base['horario'])
@@ -161,12 +162,17 @@ class Onboarding::Montagem::Proposta
     proposta
   end
 
+  def partes(resposta)
+    resposta.slice('funil', 'etiquetas', 'horario', 'agente', 'perguntas').deep_dup.merge('ramo' => resposta['ramo'].squish)
+  end
+
   def horario(dados, base)
     Onboarding::Montagem::Horario.new(dados).valido? ? dados : base
   end
 
+  # `sobre` numa linha só: é um fato na lista da instrução, e não abre um bloco novo nela.
   def agente(dados, base)
-    dados.merge('nome' => dados['nome'].squish.first(NOME_MAXIMO).presence || base['nome'])
+    dados.merge('nome' => dados['nome'].squish.first(NOME_MAXIMO).presence || base['nome'], 'sobre' => dados['sobre'].squish)
   end
 
   # Funil que a conta já tinha maior que o limite não perde etapa por causa de um pedido.
