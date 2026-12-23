@@ -6,7 +6,6 @@ import { useStore, useMapGetter } from 'dashboard/composables/store';
 import { useAlert } from 'dashboard/composables';
 import { useCanManage } from 'dashboard/composables/useCanManage';
 import { useProximaLigada } from 'dashboard/components-next/contato-relacao/useProximaLigada';
-import { INBOX_TYPES } from 'dashboard/helper/inbox';
 import FaqSuggestionsAPI from 'dashboard/api/autonomia/faqSuggestions';
 import AgenteErro from '../components/AgenteErro.vue';
 import PaginaHeroi from '../components/pagina/PaginaHeroi.vue';
@@ -188,7 +187,8 @@ const tambemRecebeEm = computed(() =>
     : []
 );
 const salvarEquipe = useSalvarEquipe();
-// #4011: com a chave de pessoa próxima, o que ele faz com story, quando atende (ou recebe) uma caixa do Instagram. A Lia e os que
+// #4011: com a chave de pessoa próxima, o que ele faz com story, quando atende (ou recebe) uma caixa do Instagram, conectada
+// pelo Instagram ou pela página do Facebook (`instagram_id`). A Lia e os que
 // não falam com o cliente ficam fora, como no servidor (Operate::StoryNoTurno.aplica?).
 const proximaLigada = useProximaLigada();
 const mostraStories = computed(
@@ -196,9 +196,7 @@ const mostraStories = computed(
     falaComCliente(agente.value) &&
     !ehCotacao(agente.value) &&
     [...canais.atuais.value, ...tambemRecebeEm.value].some(
-      canal =>
-        caixaPeloId(caixas.value, canal.inbox_id)?.channel_type ===
-        INBOX_TYPES.INSTAGRAM
+      canal => caixaPeloId(caixas.value, canal.inbox_id)?.instagram_id
     ) &&
     proximaLigada.value
 );

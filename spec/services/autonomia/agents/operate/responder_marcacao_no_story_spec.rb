@@ -124,6 +124,19 @@ RSpec.describe Autonomia::Agents::Operate::Responder do
     expect(valor_de(mencao)).to eq('elogio')
   end
 
+  it 'o turno que já tinha resposta não troca o valor nem deixa nota', :aggregate_failures do
+    mencao = marca
+    create(:message, account: account, conversation: conversation, inbox: inbox, message_type: :outgoing, sender: agent_bot,
+                     content: 'Obrigada!', content_attributes: { autonomia_agent_id: agent.id, autonomia_reply_to_message_id: mencao.id })
+    allow_any_instance_of(described_class).to receive(:recent_messages).and_return([mencao]) # rubocop:disable RSpec/AnyInstance
+
+    responder(mencao)
+
+    expect(publicas).to eq(['Obrigada!'])
+    expect(valor_de(mencao)).to be_nil
+    expect(notas).to be_empty
+  end
+
   it 'a marcação que a pessoa apagou no Instagram não é tratada', :aggregate_failures do
     apagada = marca
     apagada.attachments.destroy_all
@@ -310,9 +323,11 @@ RSpec.describe Autonomia::Agents::Operate::Responder do
       allow(ChatwootExceptionTracker).to receive(:new).and_return(rastreador)
       allow_any_instance_of(Conversation).to receive(:bot_handoff!).and_raise(ActiveRecord::StatementInvalid) # rubocop:disable RSpec/AnyInstance
       resposta[:reply] = described_class::SILENCE_TOKEN
+      mencao = marca
 
-      responder(marca)
+      responder(mencao)
 
+      expect(valor_de(mencao)).to be_nil
       expect(notas).to eq([notas_do_produto[:complaint_note]])
       expect(rastreador).to have_received(:capture_exception)
     end
@@ -349,6 +364,16 @@ RSpec.describe Autonomia::Agents::Operate::Responder do
       expect(notas).to eq([notas_do_produto[:unsure_note]])
     end
 
+    it 'com a entrega em pedaços e alguém online, a fala sai antes de a pessoa receber a conversa', :aggregate_failures do
+      online(marina)
+
+      with_modified_env(AI_HUMANIZE_DELIVERY: 'true') { responder(marca) }
+
+      expect(publicas).to eq([resposta[:reply]])
+      expect(conversation.reload.assignee).to eq(marina)
+      expect(notas).to eq([notas_do_produto[:unsure_note]])
+    end
+
     it 'valor fora da lista vale como dúvida' do
       resposta[:marcacao_no_story] = 'outro'
 
@@ -374,6 +399,16 @@ RSpec.describe Autonomia::Agents::Operate::Responder do
       expect(notas).to eq([notas_do_produto[:not_seen_note]] * 2)
       expect(conversation.reload).not_to be_bot_handoff_waiting
       expect(valor_de(primeira)).to eq('nao_viu')
+    end
+
+    it 'depois de uma reclamação no mesmo dia, a frase sai' do
+      primeira = marca
+      primeira.update!(content_attributes: primeira.content_attributes.merge('marcacao_no_story' => 'reclamacao'))
+      stub_request(:get, link).to_return(status: 500)
+
+      responder(marca)
+
+      expect(publicas).to eq([resposta[:reply]])
     end
 
     it 'o story já saiu do ar: sem nota' do

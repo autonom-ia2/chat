@@ -236,8 +236,16 @@ describe('AgentePage', () => {
   });
 
   describe('#4011 · a linha Stories do Instagram', () => {
-    const abrirPagina = async ({ tipo, ligada = true, agente = bia() }) => {
-      preparar({ agente, caixas: [{ id: 1, channel_type: tipo }] });
+    const abrirPagina = async ({
+      tipo,
+      instagram = '17841400000000000',
+      ligada = true,
+      agente = bia(),
+    }) => {
+      preparar({
+        agente,
+        caixas: [{ id: 1, channel_type: tipo, instagram_id: instagram }],
+      });
       store.state.getCurrentAccountId = 1;
       store.state['accounts/getAccount'] = () => ({
         features: { contato_relacao: true },
@@ -247,14 +255,21 @@ describe('AgentePage', () => {
       return montar();
     };
 
-    it('aparece para o agente que atende uma caixa do Instagram', async () => {
-      const wrapper = await abrirPagina({ tipo: 'Channel::Instagram' });
+    it.each([
+      ['conectada pelo Instagram', 'Channel::Instagram'],
+      ['conectada pela página do Facebook', 'Channel::FacebookPage'],
+    ])('aparece com uma caixa do Instagram %s', async (_caso, tipo) => {
+      const wrapper = await abrirPagina({ tipo });
       expect(no('[data-linha="stories"]')).not.toBeNull();
       wrapper.unmount();
     });
 
     it.each([
-      ['outra caixa', { tipo: 'Channel::Whatsapp' }],
+      ['outra caixa', { tipo: 'Channel::Whatsapp', instagram: null }],
+      [
+        'página do Facebook sem Instagram',
+        { tipo: 'Channel::FacebookPage', instagram: null },
+      ],
       ['conta sem a chave', { tipo: 'Channel::Instagram', ligada: false }],
       [
         'agente interno',

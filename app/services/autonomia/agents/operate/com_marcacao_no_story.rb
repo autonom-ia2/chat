@@ -2,7 +2,9 @@
 #
 # - elogio: a fala sai como sempre, uma vez por dia.
 # - reclamação: a fala e a passagem para a equipe na mesma transação. A fala promete a equipe, então só sai se a passagem deu certo.
-# - em dúvida: a fala neutra sai como sempre, e a equipe é chamada pela regra da conta (`handoff_if_signaled`).
+# - em dúvida: a equipe é chamada pela regra da conta. Com `agente_so_informa`, a fala neutra sai como sempre e o aviso é o de
+#   `handoff_if_signaled`. Sem ela, a fala e a passagem saem juntas, como na reclamação: em pedaços, a pessoa que recebesse a
+#   conversa primeiro calaria a fala.
 # - não viu: a fala neutra, uma vez por dia, e a conversa fica com o agente.
 # A nota só a equipe lê, e não depende da passagem: em conta sem passagem configurada, é ela que avisa.
 module Autonomia::Agents::Operate::ComMarcacaoNoStory
@@ -31,7 +33,7 @@ module Autonomia::Agents::Operate::ComMarcacaoNoStory
     return deliver(result) if marcacao.nil?
 
     marcacao.sinalizar(result)
-    marcacao.reclamacao? ? falar_e_passar(result) : deliver(result)
+    marcacao.reclamacao? || (marcacao.em_duvida? && !agente_so_informa?) ? falar_e_passar(result) : deliver(result)
   end
 
   # A fala ANTES da passagem: o aviso da passagem sai na hora, sem esperar o commit. Uma mensagem só, sem voz nem pedaços. As guardas
@@ -39,25 +41,25 @@ module Autonomia::Agents::Operate::ComMarcacaoNoStory
   def falar_e_passar(result)
     passou = false
     outcome = @conversation.with_lock do
-      parada_na_hora_de_postar || self.class::Result.replied(falar_da_reclamacao!(result)).tap { passou = passar_a_reclamacao! }
+      parada_na_hora_de_postar || self.class::Result.replied(falar_antes_de_passar!(result)).tap { passou = passar_a_equipe! }
     end
-    registrar_a_reclamacao(result, outcome, passou)
+    registrar_a_fala(result, outcome, passou)
     outcome
   rescue StandardError => e
-    reclamacao_sem_passagem(e)
+    fala_sem_passagem(e)
   ensure
     result.handoff[:should] = false # a passagem foi decidida aqui: `handoff_if_signaled` não repete
   end
 
   # O retorno da mensagem roda depois do commit e, com uma pessoa já no nome, zeraria a espera do cliente. A resposta do robô não é a
   # da equipe: ele continua esperando.
-  def falar_da_reclamacao!(result)
+  def falar_antes_de_passar!(result)
     post_reply!(result.reply, result.interacao, cartoes: marca_dos_cartoes).tap { |mensagem| mensagem.preserve_waiting_since = true }
   end
 
   # -> true quando passou. O robô assume o nome antes, se ninguém está nele: quem faz isso é o retorno da mensagem, que ainda não
   # rodou, e sem robô a passagem não deixa a marca de espera.
-  def passar_a_reclamacao!
+  def passar_a_equipe!
     return false if @conversation.bot_handoff_waiting?
 
     @conversation.update!(ai_assignee: @agent_inbox.agent_bot) if @conversation.assignee_agent_bot_id.nil?
@@ -65,7 +67,7 @@ module Autonomia::Agents::Operate::ComMarcacaoNoStory
     true
   end
 
-  def registrar_a_reclamacao(result, outcome, passou)
+  def registrar_a_fala(result, outcome, passou)
     return if outcome.message.blank?
 
     ::Autonomia::Agents::Operate::EventLogger.replied(agent: @agent, conversation: @conversation, result: result, message: outcome.message,
@@ -79,20 +81,21 @@ module Autonomia::Agents::Operate::ComMarcacaoNoStory
   end
 
   # A fala foi desfeita junto com a passagem. A nota avisa a equipe, e o turno pode ser retomado.
-  def reclamacao_sem_passagem(erro)
-    Rails.logger.warn("[autonomia][operate] reclamacao_sem_passagem agent=#{@agent.id} conv=#{@conversation.id} #{erro.class}")
+  def fala_sem_passagem(erro)
+    Rails.logger.warn("[autonomia][operate] fala_sem_passagem agent=#{@agent.id} conv=#{@conversation.id} #{erro.class}")
     ChatwootExceptionTracker.new(erro, account: @conversation.account).capture_exception
     @conversation.reload
-    registrar_silencio('reclamacao_sem_passagem')
+    registrar_silencio('fala_sem_passagem')
     soltar_posse
     nota_da_marcacao
     self.class::Result.silenced
   end
 
   # Depois da fala. A que não saiu porque a equipe respondeu, ou porque a pessoa escreveu de novo, não deixa marca: o próximo turno
-  # lê a marcação outra vez. Na entrega em pedaços, a marca é gravada com o 1º deles (`MarcacaoNoStory.gravar_do_meta`).
+  # lê a marcação outra vez. A de um turno que já tinha resposta (`replied` sem mensagem nem cadeia) também não. Na entrega em
+  # pedaços, a marca é gravada com o 1º deles (`MarcacaoNoStory.gravar_do_meta`).
   def marcacao_respondida(result, outcome)
-    return if marcacao.nil? || outcome.status != :replied
+    return if marcacao.nil? || (outcome.message.blank? && !cadeia_agendada?)
 
     nota_da_marcacao(chamou_a_equipe: result.handoff[:should])
     guardar_a_marcacao unless cadeia_agendada?
@@ -103,9 +106,9 @@ module Autonomia::Agents::Operate::ComMarcacaoNoStory
   def marcacao_sem_fala(result, motivo)
     return if marcacao.nil? || outro_responde?
 
-    passar_sem_fala(result) if marcacao.reclamacao?
+    tratada = marcacao.reclamacao? ? passar_sem_fala(result) : motivo == 'marcacao_repetida'
     nota_da_marcacao(falhou: ia_falhou?(result))
-    guardar_a_marcacao if marcacao.reclamacao? || motivo == 'marcacao_repetida'
+    guardar_a_marcacao if tratada
   rescue StandardError => e
     marcacao_falhou(e)
   end
@@ -115,14 +118,18 @@ module Autonomia::Agents::Operate::ComMarcacaoNoStory
     result.nil? || result.error.present?
   end
 
-  # Se a passagem falhar, a nota sai do mesmo jeito.
+  # -> true quando a equipe ficou com a conversa (ou já estava). Se a passagem falhar, a nota sai do mesmo jeito, e a marcação segue
+  # sem valor para o próximo turno tratar.
   def passar_sem_fala(result)
-    passou = false
-    @conversation.with_lock { passou = passar_a_reclamacao! unless outro_responde? }
+    passou = nil
+    @conversation.with_lock { passou = passar_a_equipe! unless outro_responde? }
     registrar_a_passagem(result) if passou
+    !passou.nil?
   rescue StandardError => e
     marcacao_falhou(e)
     @conversation.reload
+    soltar_posse
+    false
   end
 
   # Uma pessoa da equipe, outro agente ou o turno da mensagem nova: a marcação é de quem responder.

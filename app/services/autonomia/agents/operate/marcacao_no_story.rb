@@ -108,17 +108,22 @@ class Autonomia::Agents::Operate::MarcacaoNoStory
     valor == RECLAMACAO
   end
 
-  # Só o agradecimento e a frase de quem não viu são uma vez por dia: a reclamação e a dúvida são sempre tratadas.
+  def em_duvida?
+    valor == EM_DUVIDA
+  end
+
+  # Só o agradecimento e a frase de quem não viu são uma vez por dia: a reclamação e a dúvida são sempre tratadas. Depois de uma
+  # reclamação, a frase de quem não viu ainda não foi dita.
   def repetida?
     return false if @escreveu
 
-    valor == NAO_VIU ? hoje.any? : valor == ELOGIO && hoje.include?(ELOGIO)
+    valor == NAO_VIU ? (hoje - [RECLAMACAO]).any? : valor == ELOGIO && hoje.include?(ELOGIO)
   end
 
   # Na dúvida, a equipe é chamada pela regra da conta, mesmo que o modelo tenha esquecido. Sem ver o story e sem pergunta, a
   # conversa fica com o agente: só a nota avisa.
   def sinalizar(result)
-    result.handoff[:should] = true if valor == EM_DUVIDA
+    result.handoff[:should] = true if em_duvida?
     result.handoff[:should] = false if valor == NAO_VIU && so_ela?
   end
 
