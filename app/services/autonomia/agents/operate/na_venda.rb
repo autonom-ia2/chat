@@ -42,13 +42,19 @@ module Autonomia::Agents::Operate::NaVenda
     dados = o_que_ela_disse
     care = venda.care_de(dados[:produto])
     message = mensagem_da_vez
-    return if care.nil? || message.nil?
+    return if message.nil?
+    return avisar_sem_produto(message) if care.nil?
 
     guardado = VENDA::Registrar.new(conversation: @conversation, care: care, message: message)
                                .call(dados, passagem: result&.handoff&.dig(:should) == true)
     guardado.avisos.each { |caso| VENDA::AvisarJob.perform_later(guardado.sale.id, caso) }
   rescue StandardError => e
     falhou_na_venda(e)
+  end
+
+  # A equipe fica sabendo de quem ficou sem resposta também quando não se sabe o produto.
+  def avisar_sem_produto(message)
+    VENDA::SemRespostaJob.perform_later(message.id) if @resposta_da_venda.sem_resposta? && !venda.parou?
   end
 
   # Ficou sem resposta: a dona é avisada como de um preço que a atendente não sabe.

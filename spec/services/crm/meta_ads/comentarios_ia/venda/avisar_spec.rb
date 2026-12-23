@@ -73,6 +73,13 @@ RSpec.describe Crm::MetaAds::ComentariosIa::Venda::Avisar do
     expect(avisos).to be_empty
   end
 
+  it 'sem produto certo: o sino diz que ela perguntou um preço, e nada entra na venda', :aggregate_failures do
+    2.times { Crm::MetaAds::ComentariosIa::Venda::SemRespostaJob.perform_now(message.id) }
+
+    expect(avisos.sole).to have_attributes(user_id: user.id, primary_actor: conversation, secondary_actor: message, meta: { 'caso' => 'price' })
+    expect(Crm::MetaAdsCommentSale.count).to eq(0)
+  end
+
   it 'o texto do sino: o título em destaque e a fala dela' do
     I18n.with_locale(:pt_BR) do
       aviso = Notification.new(account: account, user: user, notification_type: 'venda_no_direct', primary_actor: conversation,

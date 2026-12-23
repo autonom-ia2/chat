@@ -44,6 +44,25 @@ RSpec.describe Autonomia::Agents::Operate::Responder do
     it 'a dona é avisada como de um preço que a atendente não sabe' do
       expect { responder }.to have_enqueued_job(venda::AvisarJob).with(kind_of(Integer), 'price')
     end
+
+    context 'with vários produtos e nenhum indicado' do
+      let(:conversation) { create(:conversation, account: account, inbox: inbox, assignee: nil, ai_assignee: vinculo.agent_bot) }
+      let(:dados) { { quer_comprar: false, produto: nil, falado: nil } }
+
+      before { create(:crm_meta_ads_comment_care, account: account, inbox: inbox, sells_text: 'Mentoria', selling_since: 1.hour.ago) }
+
+      it 'a equipe é avisada pela mensagem dela, sem linha de venda', :aggregate_failures do
+        expect { responder }.to have_enqueued_job(venda::SemRespostaJob).with(conversation.messages.incoming.last.id).once
+
+        expect(Crm::MetaAdsCommentSale.count).to eq(0)
+      end
+
+      it 'com resposta, ninguém é avisado' do
+        allow(motor).to receive_messages(answer: resposta_da_lia('De qual você fala?'), sem_resposta?: false)
+
+        expect { responder }.not_to have_enqueued_job(venda::SemRespostaJob)
+      end
+    end
   end
 
   context 'with a chave desligada' do
@@ -72,8 +91,10 @@ RSpec.describe Autonomia::Agents::Operate::Responder do
       let(:dados) { {} }
 
       it 'acolhe e a equipe recebe a conversa, sem aviso da venda', :aggregate_failures do
+        allow(motor).to receive(:sem_resposta?).and_return(true)
         expect { responder }.not_to have_enqueued_job(venda::AvisarJob)
 
+        expect(enqueued_jobs.pluck(:job)).not_to include(venda::SemRespostaJob)
         expect(conversation.messages.outgoing.last.content).to eq('Que bom!')
         expect(espera?).to be(true)
       end

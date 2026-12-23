@@ -11,14 +11,19 @@ class Crm::MetaAds::ComentariosIa::Venda::Avisar
     message = caso == 'price' ? sale.price_message : sale.wants_message
     return 0 if message.nil?
 
-    conversation = sale.conversation
-    return 0 if conversation.contact.blocked?
-
-    pessoas = VENDA::QuemRecebe.new(account: sale.account, conversation: conversation).pessoas(caso)
-    aceitos = new(sale.account, pessoas).call(notification_type: 'venda_no_direct', primary_actor: conversation, secondary_actor: message,
-                                              meta: { 'caso' => caso })
+    aceitos = da_mensagem(message, caso)
     sale.with_lock { sale.update!(alerted_at: Time.current) if sale.wants_at || sale.price_asked_at } if aceitos.positive?
     aceitos
+  end
+
+  # Só pela mensagem dela, também quando não se sabe de qual produto ela fala (SemRespostaJob): nada é guardado na venda.
+  def self.da_mensagem(message, caso)
+    conversation = message.conversation
+    return 0 if conversation.contact.blocked?
+
+    pessoas = VENDA::QuemRecebe.new(account: conversation.account, conversation: conversation).pessoas(caso)
+    new(conversation.account, pessoas).call(notification_type: 'venda_no_direct', primary_actor: conversation, secondary_actor: message,
+                                            meta: { 'caso' => caso })
   end
 
   # quem_fez: o id de quem tirou ou parou a atendente. Essa pessoa já sabe.
