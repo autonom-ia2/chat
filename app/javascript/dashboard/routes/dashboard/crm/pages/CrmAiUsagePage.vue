@@ -152,10 +152,13 @@ const formatBucket = value => {
       minute: '2-digit',
     }).format(date);
   }
-  // Só o dia: com o mês, a data não cabe embaixo da barra no celular.
-  return new Intl.DateTimeFormat(resolvedLocale.value, {
-    day: 'numeric',
-  }).format(date);
+  // Na semana, só o dia: com o mês, a data não cabe embaixo da barra no celular. Em 30 dias o mesmo dia pode vir de dois
+  // meses.
+  const umaSemana = selectedPeriod.value.key === 'WEEK';
+  return new Intl.DateTimeFormat(
+    resolvedLocale.value,
+    umaSemana ? { day: 'numeric' } : { day: '2-digit', month: '2-digit' }
+  ).format(date);
 };
 
 const moneyForDelta = delta => {
@@ -478,7 +481,7 @@ onMounted(fetchUsage);
 <template>
   <div class="flex flex-col w-full h-full overflow-auto bg-n-background">
     <header
-      class="flex flex-col gap-4 px-4 py-5 border-b sm:px-8 sm:flex-row sm:items-center sm:justify-between border-n-weak"
+      class="flex flex-col gap-4 px-4 py-4 border-b sm:px-8 sm:py-6 sm:flex-row sm:items-center sm:justify-between border-n-weak"
     >
       <div class="min-w-0">
         <div class="flex items-center gap-2 mb-2">
