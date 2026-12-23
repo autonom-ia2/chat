@@ -5,7 +5,7 @@ class Autonomia::Guide::CartaoDaCampanha::DoEmail < Autonomia::Guide::CartaoDaCa
   def nome = campanha.name
   def assunto = campanha.subject
   def contados = @valores.keys & %w[scheduled_at]
-  def para_quem = texto('faltam_pessoas', count: campanha.email_campaign_recipients.pending.count)
+  def para_quem = faltam(campanha.email_campaign_recipients.pending.count)
 
   def canal
     remetente = campanha.sender_address

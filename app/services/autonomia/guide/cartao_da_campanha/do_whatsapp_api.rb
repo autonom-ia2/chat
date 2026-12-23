@@ -12,7 +12,7 @@ class Autonomia::Guide::CartaoDaCampanha::DoWhatsappApi < Autonomia::Guide::Cart
     return pelas_etiquetas(@valores['audience']) unless gravada
     return do_publico_escolhido if gravada.scheduled?
 
-    texto('faltam_pessoas', count: gravada.whatsapp_api_campaign_recipients.pending.count)
+    faltam(gravada.whatsapp_api_campaign_recipients.pending.count)
   end
 
   # A plataforma recusa esta campanha sem hora: sem ela, a linha não aparece. A hora é lida no fuso da conta, como no envio.

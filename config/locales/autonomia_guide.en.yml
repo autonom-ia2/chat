@@ -216,18 +216,19 @@ en:
         visitante: 'whoever visits the website'
         visitante_de: 'whoever visits %{endereco}'
         etiquetas:
-          one: 'label %{nomes}, %{pessoas}'
-          other: 'labels %{nomes}, %{pessoas}'
+          one: '%{pessoas} with the label %{nomes}'
+          other: '%{pessoas} with the labels %{nomes}'
+        ou: ' or '
         sem_etiqueta: 'nobody, because no label was chosen'
-        publico: 'audience %{nome}, %{pessoas}'
+        publico: '%{pessoas} from the audience %{nome}'
         ate_pessoas:
-          zero: 'nobody to receive it'
+          zero: 'nobody right now'
           one: 'up to 1 person'
-          other: 'up to %{count} people'
+          other: 'up to %{total} people'
         faltam_pessoas:
           zero: 'nobody waiting to receive it'
           one: '1 person who has not received it yet'
-          other: '%{count} people who have not received it yet'
+          other: '%{total} people who have not received it yet'
       tarefa:
         motivo:
           pessoa: 'You paused it.'

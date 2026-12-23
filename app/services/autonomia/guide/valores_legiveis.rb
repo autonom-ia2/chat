@@ -25,9 +25,9 @@ class Autonomia::Guide::ValoresLegiveis
     { detalhe: texto, ajustes: ajustes }
   end
 
-  # Campanha: um item por linha (`CartaoDaCampanha`). O que ela não conta aparece embaixo, como em qualquer ação.
+  # Campanha: um item por linha (`CartaoDaCampanha`), depois o que ela não conta, e a mensagem no fim.
   def texto
-    return [*campanha.linhas, *campos_legiveis].join("\n").presence if campanha
+    return [*campanha.linhas, *campos_legiveis, campanha.mensagem].compact.join("\n").presence if campanha
 
     textos = alvo.filter_map { |campo, valor| registro_legivel(campo, valor) } + campos_legiveis
     textos.join(' · ').presence

@@ -216,18 +216,19 @@ pt_BR:
         visitante: 'quem visitar o site'
         visitante_de: 'quem visitar %{endereco}'
         etiquetas:
-          one: 'etiqueta %{nomes}, %{pessoas}'
-          other: 'etiquetas %{nomes}, %{pessoas}'
+          one: '%{pessoas} com a etiqueta %{nomes}'
+          other: '%{pessoas} com as etiquetas %{nomes}'
+        ou: ' ou '
         sem_etiqueta: 'ninguém, porque nenhuma etiqueta foi escolhida'
-        publico: 'público %{nome}, %{pessoas}'
+        publico: '%{pessoas} do público %{nome}'
         ate_pessoas:
-          zero: 'sem ninguém para receber'
+          zero: 'ninguém agora'
           one: 'até 1 pessoa'
-          other: 'até %{count} pessoas'
+          other: 'até %{total} pessoas'
         faltam_pessoas:
           zero: 'ninguém na fila para receber'
           one: '1 pessoa que ainda não recebeu'
-          other: '%{count} pessoas que ainda não receberam'
+          other: '%{total} pessoas que ainda não receberam'
       tarefa:
         motivo:
           pessoa: 'Você pausou.'

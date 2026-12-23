@@ -42,7 +42,8 @@ class Autonomia::Guide::CartaoDaCampanha::Leitura
     titulos = @account.labels.where(id: ids).order(:title).pluck(:title)
     return texto('sem_etiqueta') if titulos.empty?
 
-    texto('etiquetas', count: titulos.size, nomes: titulos.join(', '), pessoas: ate(quantas_recebem(titulos, caixa)))
+    nomes = titulos.to_sentence(two_words_connector: texto('ou'), last_word_connector: texto('ou'))
+    texto('etiquetas', count: titulos.size, nomes: nomes, pessoas: ate(quantas_recebem(titulos, caixa)))
   end
 
   # Sem quem recusou, está bloqueado ou não tem telefone. `caixa` é a do WhatsApp Oficial, que também alcança quem não tem
@@ -70,7 +71,9 @@ class Autonomia::Guide::CartaoDaCampanha::Leitura
     total ? texto('publico', nome: nome, pessoas: ate(total)) : nome
   end
 
-  def ate(total) = texto('ate_pessoas', count: total)
+  def ate(total) = texto('ate_pessoas', count: total, total: numero(total))
+  def faltam(total) = texto('faltam_pessoas', count: total, total: numero(total))
+  def numero(total) = ActiveSupport::NumberHelper.number_to_delimited(total)
 
   # O texto como o cliente vai ler: o que muda de pessoa para pessoa aparece entre colchetes, e não como código.
   def legivel(mensagem, valores = {})

@@ -40,13 +40,23 @@ class Autonomia::Guide::CartaoDaCampanha
     @lida = lida
   end
 
-  # As linhas, já com o rótulo. O que não deu para saber não vira linha.
+  # As linhas, já com o rótulo. O que não deu para saber não vira linha. A mensagem fecha o cartão, separada, como o cliente
+  # a recebe.
   def linhas
     itens = { nome: @lida.nome, canal: @lida.canal, para_quem: @lida.para_quem }
-    itens.merge!(quando: @lida.quando, assina: @lida.assina, assunto: @lida.assunto, mensagem: @lida.mensagem) unless NAO_ENVIAM.include?(@acao)
-    itens.compact_blank.map { |item, valor| "#{I18n.t("autonomia.guide.campanha.#{item}")}: #{valor}" }
+    itens.merge!(quando: @lida.quando, assina: @lida.assina, assunto: @lida.assunto) if envia?
+    itens.compact_blank.map { |item, valor| "#{rotulo(item)}: #{valor}" }
+  end
+
+  def mensagem
+    "\n#{rotulo(:mensagem)}:\n#{@lida.mensagem}" if envia? && @lida.mensagem.present?
   end
 
   # Os campos do pedido que as linhas já contam; o resto continua aparecendo como em qualquer ação.
   delegate :contados, to: :@lida
+
+  private
+
+  def envia? = NAO_ENVIAM.exclude?(@acao)
+  def rotulo(item) = I18n.t("autonomia.guide.campanha.#{item}")
 end

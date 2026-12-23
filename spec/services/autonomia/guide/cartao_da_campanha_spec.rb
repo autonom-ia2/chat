@@ -40,9 +40,11 @@ RSpec.describe Autonomia::Guide::CartaoDaCampanha do
       expect(texto[:detalhe]).to eq(<<~TEXTO.chomp)
         Campanha: Natal
         Canal: Vendas (SMS)
-        Para quem: etiqueta vip, até 2 pessoas
+        Para quem: até 2 pessoas com a etiqueta vip
         Quando: 24/12/2030 às 10:00
-        Mensagem: Oi [#{rotulo('cliente.primeiro_nome')}]!
+
+        Mensagem:
+        Oi [#{rotulo('cliente.primeiro_nome')}]!
         Tem presente.
       TEXTO
       expect(texto[:ajustes]).to eq(0)
@@ -77,8 +79,8 @@ RSpec.describe Autonomia::Guide::CartaoDaCampanha do
                           template_params: { name: 'sample_shipping_confirmation', language: 'id', processed_params: { body: { '1' => '3' } } }
                         })[:detalhe]
 
-    expect(detalhe).to include('Canal: Loja (WhatsApp Oficial)', 'Para quem: etiqueta vip, até 2 pessoas',
-                               'Mensagem: Paket Anda sudah dikirim. Paket akan sampai dalam 3 hari kerja.')
+    expect(detalhe).to include('Canal: Loja (WhatsApp Oficial)', 'Para quem: até 2 pessoas com a etiqueta vip',
+                               "Mensagem:\nPaket Anda sudah dikirim. Paket akan sampai dalam 3 hari kerja.")
     expect(detalhe).not_to include('texto que não sai')
   end
 
@@ -92,7 +94,9 @@ RSpec.describe Autonomia::Guide::CartaoDaCampanha do
       Canal: Página (site)
       Para quem: quem visitar https://loja.test
       Quando: 10 segundos depois que a pessoa abrir a página
-      Mensagem: Precisa de ajuda?
+
+      Mensagem:
+      Precisa de ajuda?
     TEXTO
   end
 
@@ -102,7 +106,7 @@ RSpec.describe Autonomia::Guide::CartaoDaCampanha do
                                                                 scheduled_at: '2030-12-24T10:00',
                                                                 audience: [{ type: 'Label', id: etiqueta.id }] })[:detalhe]
 
-    expect(detalhe).to include('Canal: Balcão (WhatsApp API)', 'Quando: 24/12/2030 às 10:00', "Mensagem: Olá [#{rotulo('cliente.nome')}]")
+    expect(detalhe).to include('Canal: Balcão (WhatsApp API)', 'Quando: 24/12/2030 às 10:00', "Mensagem:\nOlá [#{rotulo('cliente.nome')}]")
   end
 
   describe 'WhatsApp API' do
@@ -114,7 +118,7 @@ RSpec.describe Autonomia::Guide::CartaoDaCampanha do
                 audience: [{ type: 'Label', id: etiqueta.id }].to_json }
       detalhe = descrever('POST whatsapp_api_campaigns', caminho: { id: antiga.id }, corpo: corpo)[:detalhe]
 
-      expect(detalhe).to include('Campanha: Nova', 'Para quem: etiqueta vip')
+      expect(detalhe).to include('Campanha: Nova', 'com a etiqueta vip')
       expect(detalhe).not_to include(antiga.title)
     end
 
@@ -123,7 +127,7 @@ RSpec.describe Autonomia::Guide::CartaoDaCampanha do
       pessoa('Ana', '+5511911110001')
 
       expect(descrever('POST whatsapp_api_campaigns/:id/cancel', caminho: { id: agendada.id })[:detalhe])
-        .to include('Para quem: etiqueta vip, até 1 pessoa')
+        .to include('Para quem: até 1 pessoa com a etiqueta vip')
     end
   end
 
@@ -131,13 +135,13 @@ RSpec.describe Autonomia::Guide::CartaoDaCampanha do
   it 'para um público salvo, mostra as variáveis que saem', :aggregate_failures do
     canal = create(:channel_whatsapp, account: conta, provider: 'whatsapp_cloud', sync_templates: false, validate_provider_config: false)
     publico = conta.campaign_imports.create!(user: admin, status: :completed, mode: 'single_label', name: 'Clientes', campaign_name: 'Clientes',
-                                             channels: { 'whatsapp' => { 'enabled' => true, 'count' => 30 } })
+                                             channels: { 'whatsapp' => { 'enabled' => true, 'count' => 1284 } })
     corpo = { channel: 'whatsapp_cloud', campaign_import_id: publico.id,
               campaign: { title: 'Entrega', inbox_id: canal.inbox.id, variable_bindings: { '1' => { source: 'fixed', value: '20' } },
                           template_params: { name: 'sample_shipping_confirmation', language: 'id', processed_params: { body: { '1' => '10' } } } } }
     detalhe = descrever('POST campaign_journey/campaigns', corpo: corpo)[:detalhe]
 
-    expect(detalhe).to include('Para quem: público Clientes, até 30 pessoas', 'dalam 20 hari kerja')
+    expect(detalhe).to include('Para quem: até 1.284 pessoas do público Clientes', 'dalam 20 hari kerja')
     expect(detalhe).not_to include('dalam 10')
   end
 
