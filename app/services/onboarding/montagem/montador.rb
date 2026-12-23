@@ -6,6 +6,7 @@
 # mudou é gravada, e o que a pessoa ajustou nas outras telas continua.
 class Onboarding::Montagem::Montador
   MARCA = 'primeiros_passos'.freeze
+  NOME_CURTO = 60
 
   Montado = Struct.new(:funil, :agente, keyword_init: true)
 
@@ -149,15 +150,26 @@ class Onboarding::Montagem::Montador
 
   # Quem ele é, o que sabe e o horário, como estão escritos na instrução.
   def trechos(proposta)
-    fatos = [proposta['ramo'], proposta['agente']['sobre']].map { |fato| "- #{fato}" if fato.present? }
+    fatos = [proposta['ramo'], proposta['agente']['sobre']].map { |texto| "- #{fato(texto)}" if fato(texto).present? }
     [instrucao(proposta).lines.first, *fatos, Onboarding::Montagem::Horario.new(proposta['horario']).por_extenso]
   end
 
   def instrucao(proposta)
     fatos = [proposta['ramo'], proposta['agente']['sobre'], [@empresa['cidade'], @empresa['uf']].compact_blank.join(', '),
              @empresa['site']].compact_blank
-    I18n.t('onboarding.montagem.instrucao', agente: proposta['agente']['nome'], empresa: @empresa['nome'].presence || @account.name,
-                                            fatos: fatos.map { |fato| "- #{fato}" }.join("\n"),
+    I18n.t('onboarding.montagem.instrucao', agente: fato(proposta['agente']['nome']), empresa: nome_na_instrucao,
+                                            fatos: fatos.map { |texto| "- #{fato(texto)}" }.join("\n"),
                                             horario: Onboarding::Montagem::Horario.new(proposta['horario']).por_extenso)
+  end
+
+  # Uma linha e sem colchetes: o que vem de um site não fecha o bloco de dados da instrução.
+  def fato(texto)
+    texto.to_s.delete('[]').squish
+  end
+
+  # O nome fica fora do bloco de dados, e o título de um site pode ser uma frase inteira.
+  def nome_na_instrucao
+    nome = fato(@empresa['nome'])
+    nome.present? && nome.length <= NOME_CURTO ? nome : fato(@account.name)
   end
 end

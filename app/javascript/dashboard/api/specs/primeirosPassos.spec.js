@@ -30,6 +30,20 @@ describe('PrimeirosPassosAPI', () => {
     expect(axiosMock.post).toHaveBeenCalledOnce();
   });
 
+  it('a recusa da empresa insiste até a rede voltar', async () => {
+    axiosMock.delete
+      .mockRejectedValueOnce(semRede())
+      .mockRejectedValueOnce(semRede())
+      .mockRejectedValueOnce(semRede())
+      .mockResolvedValue({});
+
+    const resposta = PrimeirosPassosAPI.recusar();
+    await vi.runAllTimersAsync();
+    await resposta;
+
+    expect(axiosMock.delete).toHaveBeenCalledTimes(4);
+  });
+
   it('o pedido que não chegou vai de novo com a mesma vez', async () => {
     axiosMock.post.mockRejectedValueOnce(semRede()).mockResolvedValue(PEDIDO);
     axiosMock.get.mockResolvedValue({ data: { status: 'done', result: {} } });

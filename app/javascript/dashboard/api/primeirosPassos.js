@@ -51,7 +51,8 @@ class PrimeirosPassosAPI extends ApiClient {
   recusar() {
     // A conta é a de agora, mesmo que a pessoa troque de conta no meio.
     const { url } = this;
-    return axios.delete(url).catch(() => axios.delete(url));
+    const avisar = () => axios.delete(url);
+    return insistir(avisar).catch(avisar);
   }
 }
 
