@@ -6,16 +6,19 @@ import { pollAiRequest } from 'dashboard/helper/aiRequestPolling';
 // Cada etapa roda na fila do servidor (#4087); aqui já chega o resultado.
 // Prazo: a mais longa é o ensaio, duas respostas de até 30 s.
 const PRAZO = { intervalMs: 700, timeoutMs: 90 * 1000 };
-const QUEDAS = 5;
+const QUEDAS = 30;
 const PAUSA_SEM_REDE = 2000;
 
-// Sem rede, tenta de novo daqui a pouco. Resposta do servidor não se repete.
+// Sem rede, ou com o servidor trocando de versão (502 a 504), tenta de novo
+// daqui a pouco.
+export const foraDoAr = erro =>
+  erro.isAxiosError && (!erro.response || erro.response.status > 501);
+
 const insistir = async (fazer, signal, quedas = 0) => {
   try {
     return await fazer();
   } catch (erro) {
-    const semRede = erro.isAxiosError && !erro.response;
-    if (!semRede || signal?.aborted || quedas === QUEDAS) throw erro;
+    if (!foraDoAr(erro) || signal?.aborted || quedas === QUEDAS) throw erro;
     await new Promise(resolve => {
       setTimeout(resolve, PAUSA_SEM_REDE);
     });

@@ -43,10 +43,12 @@ class Onboarding::Montagem::Ficha
   # Empresa nova: a proposta que havia era de outra. A busca que começou antes de um "não é a minha" chega tarde e não vale.
   def guardar_empresa(empresa)
     empresa = empresa.to_h.stringify_keys.compact_blank
-    guardar { |atual| atrasada?(atual) ? atual : atual.except('proposta', 'recusou').merge('empresa' => empresa.slice(*DA_EMPRESA)) }
-    return if atrasada?(dados)
+    @account.with_lock do
+      next if atrasada?(dados)
 
-    Redis::Alfred.set(chave('site'), empresa.slice(*DO_SITE).to_json, ex: 1.day.to_i)
+      guardar { |atual| atual.except('proposta', 'recusou').merge('empresa' => empresa.slice(*DA_EMPRESA)) }
+      Redis::Alfred.set(chave('site'), empresa.slice(*DO_SITE).to_json, ex: 1.day.to_i)
+    end
   end
 
   # As que a pergunta "Qual é a sua empresa?" mostrou, para entender a resposta dela.
@@ -55,10 +57,10 @@ class Onboarding::Montagem::Ficha
   end
 
   def guardar_candidatas(candidatas)
-    @account.reload
-    return if atrasada?(dados)
-
-    Redis::Alfred.set(chave('candidatas'), candidatas.map { |dados| dados.to_h.stringify_keys.slice(*DA_EMPRESA) }.to_json, ex: 1.day.to_i)
+    candidatas = candidatas.map { |candidata| candidata.to_h.stringify_keys.slice(*DA_EMPRESA) }
+    @account.with_lock do
+      Redis::Alfred.set(chave('candidatas'), candidatas.to_json, ex: 1.day.to_i) unless atrasada?(dados)
+    end
   end
 
   def guardar_proposta(proposta)

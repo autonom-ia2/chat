@@ -1,5 +1,5 @@
 import { computed, onBeforeUnmount, ref } from 'vue';
-import PrimeirosPassosAPI from 'dashboard/api/primeirosPassos';
+import PrimeirosPassosAPI, { foraDoAr } from 'dashboard/api/primeirosPassos';
 
 // O primeiro acesso com o Guia (#4087): descobre a empresa, monta a conta e
 // ensaia o agente. A pessoa vê uma cena por vez, e o trabalho da próxima já
@@ -50,9 +50,7 @@ export const useMontagem = ({ aoDesistir }) => {
   // é tratada em `PrimeirosPassosAPI.pedir`, sem repetir o trabalho.
   const pedir = (etapa, dados) =>
     PrimeirosPassosAPI.pedir(etapa, dados, saida.signal).catch(erro => {
-      const semResposta =
-        erro.code === 'ai_request_timeout' ||
-        (erro.isAxiosError && !erro.response);
+      const semResposta = erro.code === 'ai_request_timeout' || foraDoAr(erro);
       if (saida.signal.aborted || semResposta) throw erro;
       return PrimeirosPassosAPI.pedir(etapa, dados, saida.signal);
     });

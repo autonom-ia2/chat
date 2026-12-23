@@ -4,6 +4,7 @@ import PrimeirosPassosAPI from 'dashboard/api/primeirosPassos';
 import { useMontagem } from '../useMontagem';
 
 vi.mock('dashboard/api/primeirosPassos', () => ({
+  foraDoAr: erro => Boolean(erro.isAxiosError),
   default: { get: vi.fn(), pedir: vi.fn(), recusar: vi.fn() },
 }));
 

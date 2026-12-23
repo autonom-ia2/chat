@@ -109,7 +109,7 @@ watch(etapas, async (novas, antigas) => {
         class="flex min-h-14 items-center justify-between gap-3 rounded-xl px-4 py-1 transition duration-500 ease-out motion-reduce:transition-none md:block md:px-3 md:py-4 max-md:baixa:min-h-12"
         :class="[
           total > 6
-            ? 'md:min-h-[8.5rem] md:baixa:min-h-28'
+            ? 'md:min-h-[8.5rem] md:baixa:min-h-32'
             : 'md:min-h-[14.5rem] md:baixa:min-h-[12.5rem]',
           mostradas > indice
             ? 'opacity-100 translate-y-0'
