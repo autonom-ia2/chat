@@ -88,6 +88,9 @@ export function useAvisosNaConversa({
     return id && id !== atual.data?.id ? AutonomiaGuideAPI.conversa(id) : atual;
   };
 
+  // Quem está abrindo outra conversa fica com a que escolheu.
+  const ocupada = () => isSending.value || abrindoConversa.value;
+
   // A conversa abre no primeiro aviso novo; os de baixo a pessoa lê rolando.
   const mostrarPrimeiroAviso = async () => {
     await nextTick();
@@ -98,7 +101,7 @@ export function useAvisosNaConversa({
   };
 
   const trazerAviso = async () => {
-    if (isSending.value) return;
+    if (ocupada()) return;
     await abrirConversa(conversaDoAviso, () => {
       falhouAoAbrir.value = true;
     });
@@ -107,8 +110,6 @@ export function useAvisosNaConversa({
 
   // Chegou com a pessoa lendo: entra no fim da conversa que está na tela. Se ele
   // é de outra, nada muda aqui, e o número segue na entrada do Guia.
-  // Quem está abrindo outra conversa fica com a que escolheu.
-  const ocupada = () => isSending.value || abrindoConversa.value;
   const trazerParaAConversaAberta = async () => {
     if (ocupada() || store.arquivos.length) return;
     const lendo = store.conversaAtual();

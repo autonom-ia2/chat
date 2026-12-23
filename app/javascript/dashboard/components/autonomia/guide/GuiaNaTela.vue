@@ -1,8 +1,9 @@
 <script setup>
-import { computed, nextTick, ref, watch } from 'vue';
+import { computed, nextTick, provide, ref, watch } from 'vue';
 import { useMapGetter } from 'dashboard/composables/store';
 import { espacoDoGuia } from 'dashboard/composables/useEspacoDoGuia';
 import {
+  JANELA_DO_GUIA,
   useJanelaAberta,
   useObservarJanelas,
 } from 'dashboard/composables/useJanelaAberta';
@@ -19,6 +20,7 @@ const isRTL = useMapGetter('accounts/isRTL');
 const { aberto } = usePainelDoGuia();
 const { passos } = usePassosDoGuia();
 const { janela } = useJanelaAberta();
+provide(JANELA_DO_GUIA, true);
 useObservarJanelas(computed(() => aberto.value || Boolean(passos.value)));
 
 // Mudar de lugar no documento zera a rolagem: a conversa volta para onde estava.

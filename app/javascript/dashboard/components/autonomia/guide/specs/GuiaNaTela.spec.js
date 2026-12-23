@@ -2,6 +2,7 @@ import { nextTick, ref } from 'vue';
 import { flushPromises, mount } from '@vue/test-utils';
 import Dialog from 'dashboard/components-next/dialog/Dialog.vue';
 import Modal from 'dashboard/components/Modal.vue';
+import { JANELA_DO_GUIA } from 'dashboard/composables/useJanelaAberta';
 import { usePassosDoGuia } from 'dashboard/composables/usePassosDoGuia';
 import { useGuideHighlight } from 'dashboard/store/modules/guideHighlight';
 import GuiaNaTela from '../GuiaNaTela.vue';
@@ -170,6 +171,21 @@ describe('GuiaNaTela', () => {
       expect(naTela('#nome').value).toBe('cliente novo');
     }
   );
+
+  it('não entra na janela que o próprio Guia abriu: ela fica na frente dele', async () => {
+    tela = mount(Dialog, {
+      attachTo: document.body,
+      global: {
+        ...global,
+        stubs: { teleport: false },
+        provide: { [JANELA_DO_GUIA]: true },
+      },
+    });
+    tela.vm.open();
+    await quadro();
+    expect(naTela('dialog[open]')).not.toBeNull();
+    expect(naTela('dialog [data-guia-passos]')).toBeNull();
+  });
 
   it('entra na janela nativa, que trava o que está fora, e volta quando ela fecha', async () => {
     await JANELAS['janela nativa'](vi.fn());

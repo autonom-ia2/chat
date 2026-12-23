@@ -423,5 +423,36 @@ describe('avisos do Guia', () => {
       expect(wrapper.text()).not.toContain('Conexão caída.');
       wrapper.unmount();
     });
+
+    it('vale também para quem escolheu a partir de uma conversa nova', async () => {
+      const { API, emitter, BUS_EVENTS, useAvisosDoGuia } =
+        await carregarModulos();
+      API.avisos.mockResolvedValue({ data: { avisos: [], novos: 0 } });
+      await useAvisosDoGuia().carregar();
+      const wrapper = await abrirPainel(API, {});
+      API.conversaAtual.mockResolvedValue({
+        data: { id: 3, turnos: [PERGUNTA, turnoDeAviso(9, 'Conexão caída.')] },
+      });
+      let entregar;
+      API.conversa.mockReturnValue(
+        new Promise(resolve => {
+          entregar = resolve;
+        })
+      );
+      wrapper.getComponent({ name: 'GuideHeader' }).vm.$emit('historico');
+      await flushPromises();
+      wrapper.getComponent({ name: 'GuideHistorico' }).vm.$emit('abrir', 5);
+      await nextTick();
+
+      await chegarAviso(emitter, BUS_EVENTS, 9);
+      entregar({
+        data: { id: 5, turnos: [{ ...PERGUNTA, pergunta: 'A escolhida' }] },
+      });
+      await flushPromises();
+
+      expect(wrapper.text()).toContain('A escolhida');
+      expect(wrapper.text()).not.toContain('Conexão caída.');
+      wrapper.unmount();
+    });
   });
 });

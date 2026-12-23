@@ -98,7 +98,7 @@ const filterModalHeaderTitle = computed(() => {
 onBeforeUnmount(() => emit('close'));
 const outsideClickHandler = [
   () => emit('close'),
-  { ignore: ['#toggleConversationFilterButton'] },
+  { ignore: ['#toggleConversationFilterButton', '[data-guia-na-tela]'] },
 ];
 </script>
 

@@ -1,5 +1,5 @@
 <script setup>
-import { ref, computed, useId } from 'vue';
+import { ref, computed, inject, useId } from 'vue';
 import { OnClickOutside } from '@vueuse/components';
 import { useI18n } from 'vue-i18n';
 
@@ -7,6 +7,7 @@ import {
   espacoDoGuia,
   guiaOcupaEspaco,
 } from 'dashboard/composables/useEspacoDoGuia';
+import { JANELA_DO_GUIA } from 'dashboard/composables/useJanelaAberta';
 import Button from 'dashboard/components-next/button/Button.vue';
 import TeleportWithDirection from 'dashboard/components-next/TeleportWithDirection.vue';
 
@@ -128,8 +129,9 @@ const positionClass = computed(() =>
 // #4084: com o Guia na tela, a janela termina onde ele começa, e tocar nele não é
 // tocar fora: o que foi digitado fica.
 const NO_GUIA = { ignore: ['[data-guia-na-tela]'] };
+const doGuia = inject(JANELA_DO_GUIA, false);
 const lugarClass = computed(() => [
-  guiaOcupaEspaco.value
+  guiaOcupaEspaco.value && !doGuia
     ? 'w-[calc(100%-var(--guia-ao-lado,0px))] end-[var(--guia-ao-lado,0px)] bottom-[var(--guia-embaixo,0px)]'
     : 'w-full',
   espacoDoGuia.embaixo &&
@@ -182,6 +184,7 @@ defineExpose({ open, close });
   <TeleportWithDirection to="body">
     <dialog
       ref="dialogRef"
+      :data-do-guia="doGuia || undefined"
       class="transition-all duration-300 ease-in-out shadow-xl rounded-xl"
       :class="[
         lugarClass,

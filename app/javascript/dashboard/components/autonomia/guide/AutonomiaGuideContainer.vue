@@ -507,12 +507,14 @@ watch(
   { immediate: true }
 );
 
+// Aberto por cima de uma gaveta da página, o Guia fica na frente dela.
+const camada = computed(() => (temJanela.value ? 'z-[110]' : 'z-40'));
 const classeDoPainel = computed(() =>
   props.embutido
     ? 'bg-n-surface-2 h-full w-full overflow-hidden flex rounded-xl border border-n-weak'
     : // #3184 — celular (abaixo de 768 px): tela cheia, por cima. Do tablet
       // para cima: coluna ao lado, com a largura de useLarguraDoGuia.
-      'bg-n-surface-2 h-full overflow-hidden flex-col fixed top-0 ltr:right-0 rtl:left-0 z-40 w-full transition-transform duration-300 ease-in-out md:static md:shrink-0 ltr:border-l rtl:border-r border-n-weak shadow-lg md:shadow-none flex focus:outline-none'
+      'bg-n-surface-2 h-full overflow-hidden flex-col fixed top-0 ltr:right-0 rtl:left-0 w-full transition-transform duration-300 ease-in-out md:static md:shrink-0 ltr:border-l rtl:border-r border-n-weak shadow-lg md:shadow-none flex focus:outline-none'
 );
 </script>
 
@@ -525,7 +527,7 @@ const classeDoPainel = computed(() =>
     :role="embutido ? 'region' : 'complementary'"
     :tabindex="embutido ? undefined : -1"
     :aria-label="$t('AUTONOMIA_GUIDE.A11Y.PANEL')"
-    :class="classeDoPainel"
+    :class="[classeDoPainel, { [camada]: !embutido }]"
     :style="estiloDoPainel"
   >
     <div class="flex flex-col h-full text-sm leading-6 tracking-tight w-full">
