@@ -33,6 +33,7 @@ vi.mock('vue-router', () => ({
   // navegação (#636) poderem afirmar que o clique leva ao alvo certo.
   useRouter: () => ({
     resolve: () => ({ matched: [{}] }),
+    currentRoute: { value: { path: '/app/accounts/1/dashboard' } },
     push: routerPush,
     replace: routerReplace,
     afterEach: ouvir => {

@@ -39,6 +39,7 @@ vi.mock('vue-router', () => ({
   useRoute: () => ({ name: 'home', meta: {} }),
   useRouter: () => ({
     resolve: () => ({ matched: [{}] }),
+    currentRoute: { value: { path: '/app/accounts/1/dashboard' } },
     push: vi.fn(),
     afterEach: () => () => {},
   }),

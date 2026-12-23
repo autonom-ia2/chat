@@ -3,7 +3,10 @@ import { ref, computed, useId } from 'vue';
 import { OnClickOutside } from '@vueuse/components';
 import { useI18n } from 'vue-i18n';
 
-import { guiaOcupaEspaco } from 'dashboard/composables/useEspacoDoGuia';
+import {
+  espacoDoGuia,
+  guiaOcupaEspaco,
+} from 'dashboard/composables/useEspacoDoGuia';
 import Button from 'dashboard/components-next/button/Button.vue';
 import TeleportWithDirection from 'dashboard/components-next/TeleportWithDirection.vue';
 
@@ -125,11 +128,13 @@ const positionClass = computed(() =>
 // #4084: com o Guia na tela, a janela termina onde ele começa, e tocar nele não é
 // tocar fora: o que foi digitado fica.
 const NO_GUIA = { ignore: ['[data-guia-na-tela]'] };
-const lugarClass = computed(() =>
+const lugarClass = computed(() => [
   guiaOcupaEspaco.value
-    ? 'w-[calc(100%-var(--guia-ao-lado,0px))] end-[var(--guia-ao-lado,0px)] bottom-[var(--guia-embaixo,0px)] max-md:max-h-[calc(100%-var(--guia-embaixo,0px)-2rem)] max-md:overflow-y-auto'
-    : 'w-full'
-);
+    ? 'w-[calc(100%-var(--guia-ao-lado,0px))] end-[var(--guia-ao-lado,0px)] bottom-[var(--guia-embaixo,0px)]'
+    : 'w-full',
+  espacoDoGuia.embaixo &&
+    'max-h-[calc(100%-var(--guia-embaixo,0px)-2rem)] overflow-y-auto',
+]);
 
 const open = () => {
   isOpen.value = true;
