@@ -4,7 +4,7 @@
 # embeddings e a chamada que estourou o prazo (a OpenAI pode ter cobrado), e um cenário longo passava do teto inteiro.
 # Aqui toda ida a api.openai.com reserva o pior custo dela; se a reserva não cabe no que resta, a chamada não sai.
 # Quando a resposta volta, a reserva vira o custo real; sem resposta, a reserva fica contada como gasta.
-# O que não tem tarifa conhecida (modelo novo, outro endereço) também não sai.
+# O que não tem tarifa conhecida ou limite de saída (modelo novo, outro endereço) também não sai.
 #
 # O Jev (Typesafe) fica fora: menos de US$ 0,01 na bateria inteira (docs/guia-operante/BATERIA.md).
 class BateriaDoGuia::Caixa
@@ -13,16 +13,26 @@ class BateriaDoGuia::Caixa
   EMBEDDINGS = { 'text-embedding-3-small' => 0.02, 'text-embedding-3-large' => 0.13 }.freeze
   # US$ 10 por mil buscas, mais o que a busca traz, cobrado como entrada (developers.openai.com/api/docs/pricing, 23/12/2026).
   BUSCA_NA_WEB = 0.01
-  # A reserva: a entrada com folga (3 bytes por token; o português dá perto de 4), a saída e a busca que pode acontecer.
-  BYTES_POR_TOKEN = 3.0
-  SAIDA_RESERVADA = 16_000
-  BUSCA_RESERVADA = 0.05
+  # A reserva. Saída: o limite que vai no próprio pedido (`LimiteDeSaida`), então a resposta não passa dela. Entrada: 2
+  # bytes por token, e o português dá perto de 4. Busca na web: até dez buscas e o que elas trazem, com folga.
+  BYTES_POR_TOKEN = 2.0
+  SAIDA_MAXIMA = 16_000
+  BUSCA_RESERVADA = 0.25
   # Contexto longo tem outra tarifa, que a Pricing não conhece: a chamada não sai.
   ENTRADA_MAXIMA = 200_000
   # Menos que isto não paga nem a primeira ida de um cenário: o próximo é pulado.
-  SALDO_MINIMO = 0.35
+  SALDO_MINIMO = 0.7
   # Do que a ferramenta recebeu, só o que diz para que serviu a ida (recurso, ação), nunca o conteúdo.
   ARGUMENTOS = %w[recurso acao pagina campo].freeze
+
+  # Põe o limite de saída em toda chamada que não traz o seu: sem ele, uma resposta longa custaria mais que a reserva.
+  module LimiteDeSaida
+    private
+
+    def post_responses(body, **)
+      super({ max_output_tokens: SAIDA_MAXIMA }.merge(body), **)
+    end
+  end
 
   attr_reader :teto, :idas, :recusas
 
@@ -36,6 +46,7 @@ class BateriaDoGuia::Caixa
 
   # Só quando a avaliação paga está ligada: o callback do WebMock vale para o processo inteiro.
   def ligar!
+    Crm::Ai::ResponsesClient.prepend(LimiteDeSaida)
     WebMock.globally_stub_request { |pedido| autorizar(pedido) }
     WebMock.after_request(real_requests_only: true) { |pedido, resposta| lancar(pedido, resposta) }
     self
@@ -113,10 +124,11 @@ class BateriaDoGuia::Caixa
 
   def reserva_da_resposta(corpo, tokens)
     tarifa = Crm::Ai::Pricing.rate(corpo['model'])
-    return if tarifa == Crm::Ai::Pricing::ZERO_RATE || tokens > ENTRADA_MAXIMA
+    saida = corpo['max_output_tokens']
+    return if tarifa == Crm::Ai::Pricing::ZERO_RATE || saida.nil? || tokens > ENTRADA_MAXIMA
 
     entrada = tokens * (tarifa[:cache_write] || tarifa[:input])
-    ((entrada + (SAIDA_RESERVADA * tarifa[:output])) / 1_000_000) + (busca_na_web?(corpo) ? BUSCA_RESERVADA : 0)
+    ((entrada + (saida * tarifa[:output])) / 1_000_000) + (busca_na_web?(corpo) ? BUSCA_RESERVADA : 0)
   end
 
   def busca_na_web?(corpo)

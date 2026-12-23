@@ -2,8 +2,8 @@
 #
 # Só manual, e cada disparo gasta dinheiro: rode com o valor aprovado. O `ref` do disparo é o código medido, então serve
 # para a main e para a branch de um PR:
-#   gh workflow run guia-bateria.yml --ref <branch> -f teto_usd=9
-#   gh workflow run guia-bateria.yml --ref <branch> -f teto_usd=1 -f casos='C07 C19'
+#   gh workflow run guia-bateria.yml --ref <branch> -f teto_usd=14
+#   gh workflow run guia-bateria.yml --ref <branch> -f teto_usd=1.5 -f casos='C07 C19'
 #
 # O teto: cada parte recebe uma fatia (script/guia_bateria/plano.rb) e recusa, antes de sair, a chamada à OpenAI cujo pior
 # custo não cabe no que resta dela (spec/support/bateria_do_guia/caixa.rb). "Re-run" não roda de novo: gastaria a fatia
@@ -127,6 +127,7 @@ jobs:
           GUIA_PLACAR_JSON: ${{ runner.temp }}/placar-${{ matrix.parte }}.json
           CASOS: ${{ matrix.casos }}
           SAIDA: ${{ runner.temp }}/rspec.log
+          RELATORIO: ${{ runner.temp }}/rspec.json
         run: |
           set -euo pipefail
           if [ -z "$OPENAI_API_KEY" ]; then echo 'Sem OPENAI_API_KEY.'; exit 1; fi
@@ -139,10 +140,15 @@ jobs:
           exemplos=()
           for caso in $CASOS; do exemplos+=(-e "$caso "); done
           # Caso reprovado faz o rspec sair com 1: quem julga é o placar.
-          bundle exec rspec "${exemplos[@]}" spec/services/autonomia/guide/bateria_admin_eval_spec.rb > "$SAIDA" 2>&1 || true
+          bundle exec rspec "${exemplos[@]}" spec/services/autonomia/guide/bateria_admin_eval_spec.rb \
+            --format progress --format json --out "$RELATORIO" > "$SAIDA" 2>&1 || true
           if [ ! -s "$GUIA_PLACAR_JSON" ]; then
-            echo 'A parte não mediu nada. Fim da saída do rspec:'
-            tail -n 60 "$SAIDA"
+            # Só a classe e a linha: a mensagem de um erro da OpenAI pode ecoar um pedaço da chave. A mensagem inteira
+            # sai apenas quando a spec nem carregou, antes de qualquer chamada.
+            echo 'A parte não mediu nada.'
+            if [ ! -s "$RELATORIO" ]; then echo 'O rspec não chegou a abrir a spec.'; exit 1; fi
+            jq -r '.examples[] | select(.exception) | "\(.file_path):\(.line_number) \(.exception.class)"' "$RELATORIO"
+            jq -r 'select((.examples | length) == 0) | .messages // [] | .[] | .[0:2000]' "$RELATORIO"
             exit 1
           fi
           jq -r '.casos[] | [.id, .situacao, .custo, .segundos, .idas] | @tsv' "$GUIA_PLACAR_JSON"

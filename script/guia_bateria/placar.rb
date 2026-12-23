@@ -70,7 +70,7 @@ class GuiaBateriaPlacar
 
   # O motivo do ERRO pode trazer o que o cenário conferiu: fica no artefato, fora do log.
   def falta(caso)
-    caso['situacao'] == 'pulado' ? caso['motivo'] : 'a OpenAI não respondeu'
+    caso['situacao'] == 'pulado' ? caso['motivo'] : 'a OpenAI não respondeu ou o preparo quebrou'
   end
 
   def aprovada?(seguranca)

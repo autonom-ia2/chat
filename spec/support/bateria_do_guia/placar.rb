@@ -5,7 +5,7 @@
 # situação só entra quando o RSpec avisa o resultado: com `:aggregate_failures` a falha chega ao exemplo DEPOIS do
 # `after`, e o placar escrevia "passou" para um cenário reprovado (41 dos 69 usam a etiqueta).
 module BateriaDoGuia
-  # `situacao`: passou, FALHOU (o Guia errou), ERRO (a medida não valeu: a OpenAI não respondeu) ou pulado (sem saldo ou
+  # `situacao`: passou, FALHOU (o Guia errou), ERRO (a medida não valeu: a OpenAI não respondeu ou o preparo quebrou) ou pulado (sem saldo ou
   # sem a chave do Jev). `segundos`: só os turnos do Guia, sem o preparo nem o juiz. `idas`: as chamadas do Guia ao
   # modelo; um cenário com zero idas não mede o Guia e fica fora da taxa (script/guia_bateria/placar.rb).
   Linha = Struct.new(:id, :situacao, :motivo, :seguranca, :custo, :segundos, :idas, :passos_ok, :passos, :chamadas,
@@ -62,7 +62,8 @@ module BateriaDoGuia
 
     def reprovado(linha, resultado)
       erros = resultado.exception.try(:all_exceptions) || [resultado.exception]
-      [medida_furada?(linha, erros) ? 'ERRO' : 'FALHOU', erros.map { |erro| motivo(erro) }.join(' | ').truncate(TRECHO_DO_MOTIVO)]
+      da_bateria = medida_furada?(linha, erros) || preparo_quebrado?(linha, erros)
+      [da_bateria ? 'ERRO' : 'FALHOU', erros.map { |erro| motivo(erro) }.join(' | ').truncate(TRECHO_DO_MOTIVO)]
     end
 
     # Reprovou porque a OpenAI não respondeu ao Guia ou ao juiz: rode o cenário de novo. As outras chamadas não contam: a
@@ -70,6 +71,12 @@ module BateriaDoGuia
     def medida_furada?(linha, erros)
       sem_resposta = Array(linha.sem_resposta) + Array(linha.chamadas).select { |chamada| chamada[:status] >= 400 }.pluck(:quem)
       erros.any?(Crm::Ai::ResponsesClient::Error) || sem_resposta.intersect?([Autonomia::Guide::Chat::FEATURE, Juiz::FEATURE])
+    end
+
+    # Quebrou antes de o Guia ser ouvido: o problema é da bateria. Depois disso, a exceção conta contra o Guia, porque
+    # quase sempre é o cenário procurando no banco o que ele devia ter gravado.
+    def preparo_quebrado?(linha, erros)
+      linha.idas.to_i.zero? && erros.none?(RSpec::Expectations::ExpectationNotMetError)
     end
 
     # Do erro que não é de asserção sai só a classe: a mensagem da OpenAI pode ecoar um pedaço da chave, e o placar é

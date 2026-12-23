@@ -19,7 +19,7 @@ RSpec.describe 'Bateria do Guia: teto, partes e placar' do
     end
 
     def do_guia(entrada = 'oi')
-      pedido({ model: 'gpt-6.2-sol', prompt_cache_key: 'guia:1', input: entrada })
+      pedido({ model: 'gpt-6.2-sol', prompt_cache_key: 'guia:1', input: entrada, max_output_tokens: 16_000 })
     end
 
     it 'troca a reserva pelo custo real quando a resposta volta, com a busca na web' do
@@ -56,8 +56,24 @@ RSpec.describe 'Bateria do Guia: teto, partes e placar' do
       expect(caixa.perdidas).to eq(['guia'])
     end
 
+    # A reserva só segura o teto se a resposta não puder passar dela.
+    it 'põe o limite de saída em toda chamada, e recusa a que sai sem ele' do
+      cliente = Class.new do
+        prepend BateriaDoGuia::Caixa::LimiteDeSaida
+        def enviar(corpo) = post_responses(corpo, timeout: 1)
+
+        private
+
+        def post_responses(corpo, **) = corpo
+      end.new
+
+      expect(cliente.enviar({ model: 'gpt-5.4' })).to eq(model: 'gpt-5.4', max_output_tokens: 16_000)
+      expect(cliente.enviar({ max_output_tokens: 500 })).to eq(max_output_tokens: 500)
+      expect(caixa.autorizar(pedido({ model: 'gpt-6.2-sol', input: 'oi' }))).to include(status: 402)
+    end
+
     it 'recusa o que não tem tarifa conhecida, e não olha outros endereços' do
-      expect(caixa.autorizar(pedido({ model: 'modelo-novo', input: 'oi' }))).to include(status: 402)
+      expect(caixa.autorizar(pedido({ model: 'modelo-novo', input: 'oi', max_output_tokens: 10 }))).to include(status: 402)
       expect(caixa.autorizar(pedido({ model: 'gpt-6.2-sol' }, caminho: '/v1/audio/speech'))).to include(status: 402)
       expect(caixa.recusas.uniq).to eq(['sem_tarifa'])
       expect(caixa.autorizar(pedido({}, host: 'www.gov.br'))).to be_nil
@@ -104,6 +120,13 @@ RSpec.describe 'Bateria do Guia: teto, partes e placar' do
       expect(described_class.veredito(linha, resultado(:failed, exception: sem_ia))).to eq(['ERRO', 'Crm::Ai::ResponsesClient::Error'])
     end
 
+    it 'não culpa o Guia pelo preparo que quebrou antes de ele ser ouvido' do
+      quebrou = resultado(:failed, exception: NoMethodError.new('nil'))
+
+      expect(described_class.veredito(linha(idas: 0), quebrou)).to eq(%w[ERRO NoMethodError])
+      expect(described_class.veredito(linha(idas: 3), quebrou)).to eq(%w[FALHOU NoMethodError])
+    end
+
     it 'chama de pulado o que não rodou, mesmo sem exceção' do
       sem_chave = resultado(:pending, pending_message: 'C30 precisa de TYPESAFE_API_KEY')
 
@@ -123,8 +146,8 @@ RSpec.describe 'Bateria do Guia: teto, partes e placar' do
     end
 
     it 'usa menos partes quando o teto é pequeno e recusa teto acima do aprovado e caso que não existe' do
-      expect(described_class.montar(teto: 1.0, partes: 4, casos: 'C03 C02', todos: todos))
-        .to eq(esperados: %w[C02 C03], partes: [{ parte: 1, teto: '1.0000', casos: 'C02 C03' }])
+      expect(described_class.montar(teto: 2.0, partes: 4, casos: 'C03 C02', todos: todos))
+        .to eq(esperados: %w[C02 C03], partes: [{ parte: 1, teto: '2.0000', casos: 'C02 C03' }])
       expect { described_class.montar(teto: 15.5, partes: 4, todos: todos) }.to raise_error(ArgumentError)
       expect { described_class.montar(teto: 5.0, partes: 4, casos: 'C99', todos: todos) }.to raise_error(ArgumentError, 'caso que não existe: C99')
     end

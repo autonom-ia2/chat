@@ -51,7 +51,7 @@ O workflow **Guia - bateria (IA paga)** (`.github/workflows/guia-bateria.yml`) �
 rode com o valor aprovado. O `--ref` é o código medido, então serve para a `main` e para a branch de um PR.
 
 ```sh
-gh workflow run guia-bateria.yml --ref <branch> -f teto_usd=9
+gh workflow run guia-bateria.yml --ref <branch> -f teto_usd=14
 ```
 
 Só alguns casos: `-f casos='C07 C19'`. O resultado aparece no resumo da rodada, e o artefato `placar-da-bateria` traz, por
@@ -59,7 +59,7 @@ caso, o custo, os segundos, as idas ao modelo com a ferramenta de cada uma, a re
 
 - **O teto vale antes de cada chamada.** O teto é dividido entre as partes, e cada parte recusa a chamada à OpenAI cujo pior
   custo não cabe no que resta dela. O juiz, a busca na web, os embeddings e a chamada que estourou o prazo contam. Modelo
-  sem tarifa conhecida não sai. Só passaria do teto uma resposta com mais de 16 mil tokens de saída.
+  sem tarifa conhecida não sai. Toda chamada leva o limite de 16 mil tokens de saída.
 - **"Re-run" não roda de novo**, porque gastaria outra vez: rodada nova é disparo novo. O máximo por disparo é US$ 15.
 - **Rodada pela metade fica vermelha.** O resumo diz qual caso ficou sem medida e por quê. Sem o segredo
   `TYPESAFE_API_KEY`, o C30 e o TL03 não rodam: isso aparece no aviso e não derruba a rodada.
@@ -113,7 +113,7 @@ C03  FALHOU       0.2100     7     1/2     30
 total US$ 5.8400 de 9.00
 ```
 
-- **situação**: `passou`, `FALHOU` (o Guia errou), `ERRO` (a OpenAI não respondeu: rode o caso de novo) ou `pulado` (sem
+- **situação**: `passou`, `FALHOU` (o Guia errou), `ERRO` (a OpenAI não respondeu ou o preparo quebrou: rode o caso de novo) ou `pulado` (sem
   saldo no teto ou sem a chave do Jev).
 - **US$**: custo do cenário, com o juiz e a base do Guia.
 - **seg**: o tempo dos turnos do Guia, sem o preparo da conta nem o juiz.
