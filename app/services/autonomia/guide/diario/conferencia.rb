@@ -1,9 +1,8 @@
-# O que fica no caderno no fim do passo: só o que de fato está no banco, e uma mudança por linha (#855, #4085).
+# O que fica no caderno no fim do passo: só o que de fato está no banco (#855, #4085).
 #
-# Uma transação que voltou atrás dentro do endpoint deixou anotação de algo que não aconteceu; aqui ela sai. E a mesma
-# linha alterada várias vezes no passo vira uma mudança só: o valor antes da primeira e o que ficou depois da última,
-# lido do banco. Sem isto, a plataforma que ajusta a linha por fora do model logo depois (`update_columns`, `touch`)
-# fazia a anotação inteira ser descartada, e o desfazer não devolvia nada.
+# Uma transação que voltou atrás dentro do endpoint deixou anotação de algo que não aconteceu; aqui ela sai. As alterações
+# da mesma linha ficam separadas e na ordem em que aconteceram: é assim que o desfazer devolve dois registros que trocaram
+# de nome entre si. O que alguém mudou por cima depois continua anotado como o Guia gravou, e vira conflito ao desfazer.
 class Autonomia::Guide::Diario::Conferencia
   def initialize(entradas)
     @entradas = entradas
@@ -11,13 +10,11 @@ class Autonomia::Guide::Diario::Conferencia
 
   def mudancas
     proprias = sem_o_que_nasceu_no_passo
-    alteracoes = proprias.select { |entrada| entrada.operacao == 'update' }.group_by { |entrada| chave(entrada) }
-    juntas = proprias.filter_map do |entrada|
-      next entrada unless entrada.operacao == 'update'
-
-      juntar(alteracoes[chave(entrada)]) if alteracoes[chave(entrada)].last.equal?(entrada)
-    end
-    juntas.select { |entrada| ficou?(entrada) }
+    alteracoes, resto = proprias.partition { |entrada| entrada.operacao == 'update' }
+    ficaram = alteracoes.group_by { |entrada| chave(entrada) }.values.flat_map { |da_linha| as_que_ficaram(da_linha) }
+    ficaram += resto.select { |entrada| ficou?(entrada) }
+    ficaram = ficaram.to_set.compare_by_identity
+    proprias.select { |entrada| ficaram.include?(entrada) }
   end
 
   private
@@ -33,23 +30,20 @@ class Autonomia::Guide::Diario::Conferencia
     @entradas.reject { |entrada| entrada.operacao != 'create' && nascidas.include?(chave(entrada)) }
   end
 
-  def juntar(alteracoes)
-    antes = alteracoes.reverse.map(&:antes).reduce({}, :merge)
-    depois = alteracoes.map(&:depois).reduce({}, :merge)
+  # A linha está como antes da primeira alteração: nada ficou. Está como antes da última: só a última voltou atrás
+  # (savepoint). A linha que sumiu foi apagada depois, no mesmo passo: as alterações valem, e voltam depois dela.
+  def as_que_ficaram(alteracoes)
     atual = atual_de(alteracoes.last)
-    alteracoes.last.dup.tap do |junta|
-      junta.antes = antes
-      junta.depois = atual.present? ? atual.slice(*depois.keys) : depois
-    end
+    return alteracoes if atual.blank?
+    return [] if voltou?(atual, alteracoes.reverse.map(&:antes).reduce({}, :merge))
+
+    alteracoes = alteracoes[0..-2] while voltou?(atual, alteracoes.last.antes)
+    alteracoes
   end
 
-  def ficou?(entrada)
-    case entrada.operacao
-    when 'create' then atual_de(entrada).present?
-    when 'destroy' then atual_de(entrada).blank?
-    else entrada.antes != entrada.depois
-    end
-  end
+  def voltou?(atual, antes) = atual.slice(*antes.keys) == antes
+
+  def ficou?(entrada) = entrada.operacao == 'create' ? atual_de(entrada).present? : atual_de(entrada).blank?
 
   def atual_de(entrada) = ::Autonomia::Guide::Diario.linha(entrada.objeto)
 end

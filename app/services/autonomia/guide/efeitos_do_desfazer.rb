@@ -10,8 +10,9 @@ class Autonomia::Guide::EfeitosDoDesfazer
   # que ela renomeou depois da primeira.
   SEGUNDA_PASSADA = 10.minutes
 
-  def initialize(account)
+  def initialize(account, user)
     @account = account
+    @user = user
     @conversas = Set.new
     @etiquetas = Hash.new { |nomes, id| nomes[id] = Set.new }
     @empresas = Set.new
@@ -27,6 +28,7 @@ class Autonomia::Guide::EfeitosDoDesfazer
     end
     classe = mudanca.record_type.safe_constantize
     @listas << classe.name.underscore if classe && classe <= ::AccountCacheRevalidator
+    ::Autonomia::Guide::AcessoNaAuditoria.registrar(mudanca, account: @account, user: @user) if ChatwootApp.enterprise?
   end
 
   def aplicar

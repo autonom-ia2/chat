@@ -8,7 +8,7 @@ module Autonomia::Guide::ArquivoGuardado
 
   module NoVinculo
     def delete
-      return super unless ::Autonomia::Guide::Diario.ativo?
+      return super unless ::Autonomia::Guide::Diario.ativo? && persisted?
 
       ::Autonomia::Guide::Diario.antes_de_apagar(self)
       super.tap { ::Autonomia::Guide::Diario.depois_de_apagar(self) }

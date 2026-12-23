@@ -25,7 +25,8 @@ class Autonomia::Guide::Desfazer
     @execucao = execucao
     @user = user
     @relatorio = { 'desfeitas' => 0, 'conflitos' => [] }
-    @efeitos = ::Autonomia::Guide::EfeitosDoDesfazer.new(execucao.account)
+    @nao_recriados = Set.new
+    @efeitos = ::Autonomia::Guide::EfeitosDoDesfazer.new(execucao.account, user)
   end
 
   def perform
@@ -89,14 +90,25 @@ class Autonomia::Guide::Desfazer
     return conflito(mudanca, 'missing') if atual.nil?
 
     copias = COPIAS.fetch(mudanca.tabela, [])
-    mexidos = (mudanca.depois.keys - CARIMBOS - copias).reject { |coluna| atual[coluna] == mudanca.depois[coluna] }
+    mexidos = (mudanca.depois.keys - CARIMBOS - copias).select { |coluna| mexido?(mudanca, coluna, atual) }
     return conflito(mudanca, 'changed_after', mexidos) if mexidos.any?
 
-    recusa = restauracao_recusada(mudanca, atual)
-    return conflito(mudanca, recusa) if recusa
-
-    recusa = gravar { escrever(mudanca, mudanca.antes.except(*copias)) }
+    recusa = restauracao_recusada(mudanca, atual) || gravar { escrever(mudanca, valores_de_antes(mudanca, atual).except(*copias)) }
     recusa ? conflito(mudanca, recusa) : voltou(mudanca)
+  end
+
+  def mexido?(mudanca, coluna, atual)
+    return atual[coluna] != mudanca.depois[coluna] unless PorChave.vale?(mudanca.tabela, coluna)
+
+    PorChave.new(mudanca.antes[coluna], mudanca.depois[coluna], atual[coluna]).mexido?
+  end
+
+  def valores_de_antes(mudanca, atual)
+    mudanca.antes.to_h do |coluna, valor|
+      next [coluna, valor] unless PorChave.vale?(mudanca.tabela, coluna)
+
+      [coluna, PorChave.new(valor, mudanca.depois[coluna], atual[coluna]).valor]
+    end
   end
 
   # O índice único do banco recusa quando outro registro já usa o nome (ou o telefone, o endereço); a chave
@@ -114,6 +126,8 @@ class Autonomia::Guide::Desfazer
   # O model que tem regra para voltar ao estado de antes responde por si (#2889: a automação do motor novo não volta a
   # ficar ligada pelo desfazer; ligar é "assumir e religar", só na tela). Devolve o motivo do conflito, ou nil.
   def restauracao_recusada(mudanca, atual)
+    return 'missing_parent' if dono_que_nao_voltou?(mudanca)
+
     classe = mudanca.record_type.safe_constantize
     classe.recusa_ao_restaurar(mudanca.antes, atual) if classe.respond_to?(:recusa_ao_restaurar)
   end
@@ -121,9 +135,25 @@ class Autonomia::Guide::Desfazer
   def recriar_apagado(mudanca)
     return conflito(mudanca, 'exists') if linha(mudanca)
     return if ja_posta_de_novo?(mudanca)
+    return conflito(mudanca, 'changed_after') if arquivo_trocado_depois?(mudanca)
 
-    recusa = gravar { inserir(mudanca.tabela, mudanca.antes) }
-    recusa ? conflito(mudanca, recusa) : voltou(mudanca)
+    recusa = dono_que_nao_voltou?(mudanca) ? 'missing_parent' : gravar { inserir(mudanca.tabela, mudanca.antes) }
+    return voltou(mudanca) if recusa.nil?
+
+    @nao_recriados << [mudanca.tabela, mudanca.record_id]
+    conflito(mudanca, recusa)
+  end
+
+  # O filho não aponta de volta para um registro que não voltou: nem todo vínculo tem chave estrangeira no banco para
+  # recusar isso.
+  def dono_que_nao_voltou?(mudanca)
+    return false if @nao_recriados.empty?
+
+    classe = mudanca.record_type.safe_constantize
+    classe.present? && classe.reflect_on_all_associations(:belongs_to).any? do |dono|
+      tabela = dono.polymorphic? ? mudanca.antes[dono.foreign_type.to_s].to_s.safe_constantize&.table_name : dono.klass.table_name
+      @nao_recriados.include?([tabela, mudanca.antes[dono.foreign_key.to_s]])
+    end
   end
 
   # A etiqueta que alguém já pôs de volta: está como estava, e uma segunda linha apareceria repetida.
@@ -131,6 +161,15 @@ class Autonomia::Guide::Desfazer
     return false unless mudanca.record_type == ActsAsTaggableOn::Tagging.name
 
     ActsAsTaggableOn::Tagging.exists?(mudanca.antes.slice('tag_id', 'taggable_type', 'taggable_id', 'context', 'tagger_type', 'tagger_id'))
+  end
+
+  # Campo de um arquivo só (foto, logo) em que alguém já pôs outro: fica o dessa pessoa.
+  def arquivo_trocado_depois?(mudanca)
+    return false unless mudanca.record_type == ActiveStorage::Attachment.name
+
+    campo = mudanca.antes.slice('record_type', 'record_id', 'name')
+    anexo = campo['record_type'].safe_constantize&.reflect_on_attachment(campo['name'])
+    anexo&.macro == :has_one_attached && ActiveStorage::Attachment.exists?(campo)
   end
 
   def conflito(mudanca, motivo, colunas = [])

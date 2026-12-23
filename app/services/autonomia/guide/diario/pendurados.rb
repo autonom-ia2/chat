@@ -4,6 +4,9 @@
 class Autonomia::Guide::Diario::Pendurados
   # Acima disto o passo ficaria lento; a tabela vira pendência, e a pessoa fica sabendo.
   MAXIMO = 500
+  # Filas que falam com o cliente quando chega a hora. Recriadas com a hora já passada, sairiam atrasadas: não voltam, e
+  # a execução diz isso.
+  FILAS = %w[automation_rule_pending_executions conversation_monitor_automation_deliveries].freeze
   APAGAM = %i[delete_all delete].freeze
   SOLTAM = %i[nullify].freeze
 
@@ -34,6 +37,8 @@ class Autonomia::Guide::Diario::Pendurados
     apaga = APAGAM.include?(associacao.options[:dependent])
     @sessao.sem_filhos(associacao.klass.table_name) if apaga && filhos.empty?
     colunas = [*associacao.foreign_key, associacao.type].compact.map(&:to_s)
+    return if FILAS.include?(associacao.klass.table_name)
+
     filhos.each { |filho| apaga ? apagado(filho) : solto(filho, colunas) }
   end
 

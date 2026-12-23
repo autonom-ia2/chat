@@ -22,7 +22,7 @@ RSpec.describe 'Desfazer inteiro do Guia' do
   end
 
   describe 'etiqueta' do
-    let(:etiqueta) { conta.labels.create!(title: 'antiga') }
+    let!(:etiqueta) { conta.labels.create!(title: 'antiga') }
 
     before do
       conversa.update_labels(['antiga'])
@@ -114,14 +114,18 @@ RSpec.describe 'Desfazer inteiro do Guia' do
     ritmo = { 'intervalo' => { 'horas' => 4 } }
     conta.update_columns(settings: conta.settings.to_h.merge('ritmo_de_envio' => ritmo)) # rubocop:disable Rails/SkipsModelValidations
     guia = Autonomia::Guide::Contexto.new(account: conta, user: admin)
+    outra_escolha = { 'escolha_da_pessoa' => true }
 
     resultado = guia.executar('PATCH ritmo_de_envio', { caminho: {}, corpo: { limite: { mensagens: 3, dias: 7 } }, descricao: 'Limite.' })
     expect(resultado.ok).to be(true)
     expect(Autonomia::RitmoDeEnvio::Config.da(Account.find(conta.id)).limite).to eq('mensagens' => 3, 'dias' => 7)
 
+    # Outra pessoa muda outra configuração no meio: a dela fica, e a do Guia volta.
+    agora = Account.find(conta.id)
+    agora.update_columns(settings: agora.settings.to_h.merge(outra_escolha)) # rubocop:disable Rails/SkipsModelValidations
     desfazer(Autonomia::Guide::Execucao.where(account: conta).last)
 
-    expect(Account.find(conta.id).settings['ritmo_de_envio']).to eq(ritmo)
+    expect(Account.find(conta.id).settings).to include({ 'ritmo_de_envio' => ritmo }.merge(outra_escolha))
   end
 
   describe 'arquivo' do
@@ -160,6 +164,18 @@ RSpec.describe 'Desfazer inteiro do Guia' do
     end
   end
 
+  it 'a foto que outra pessoa pôs depois fica', :aggregate_failures do
+    contato.avatar.attach(io: StringIO.new('img'), filename: 'avatar.png', content_type: 'image/png')
+    gravando { contato.avatar.purge }
+    Contact.find(contato.id).avatar.attach(io: StringIO.new('da pessoa'), filename: 'b.png', content_type: 'image/png')
+
+    relatorio = desfazer
+
+    expect(Contact.find(contato.id).avatar.download).to eq('da pessoa')
+    expect(ActiveStorage::Attachment.where(record: contato, name: 'avatar').count).to eq(1)
+    expect(relatorio['conflitos'].sole).to include('motivo' => 'changed_after')
+  end
+
   # `dependent: :nullify` solta os contatos por SQL: o caderno não via, e a empresa voltava vazia.
   it 'a empresa apagada volta com os contatos dela' do
     empresa = create(:company, account: conta)
@@ -169,6 +185,18 @@ RSpec.describe 'Desfazer inteiro do Guia' do
     desfazer
 
     expect(contato.reload.company_id).to eq(empresa.id)
+  end
+
+  it 'quando a empresa não volta, os contatos não ficam presos a ela', :aggregate_failures do
+    empresa = create(:company, account: conta, domain: 'exemplo.com')
+    contato.update!(company: empresa)
+    gravando { Company.find(empresa.id).destroy! }
+    create(:company, account: conta, domain: 'exemplo.com')
+
+    relatorio = desfazer
+
+    expect(relatorio['conflitos'].pluck('motivo')).to contain_exactly('already_taken', 'missing_parent')
+    expect(contato.reload.company_id).to be_nil
   end
 
   # A plataforma que ajusta a linha por fora do model logo depois fazia a anotação inteira ser descartada.
@@ -183,16 +211,42 @@ RSpec.describe 'Desfazer inteiro do Guia' do
     expect(time.reload.name).to eq('vendas')
   end
 
-  it 'junta numa mudança só as alterações da mesma linha no passo', :aggregate_failures do
+  # Com índice único, a troca só volta na ordem inversa de cada gravação.
+  it 'devolve dois registros que trocaram de nome entre si no mesmo passo', :aggregate_failures do
+    um = conta.labels.create!(title: 'um')
+    dois = conta.labels.create!(title: 'dois')
+    gravando do
+      um.update!(title: 'passagem')
+      dois.update!(title: 'um')
+      Label.find(um.id).update!(title: 'dois')
+    end
+
+    expect(desfazer['conflitos']).to be_empty
+    expect([um.reload.title, dois.reload.title]).to eq(%w[um dois])
+  end
+
+  it 'mantém o que outra pessoa gravou por cima antes de o passo terminar', :aggregate_failures do
     time = create(:team, account: conta, name: 'vendas')
     gravando do
       time.update!(name: 'comercial')
-      Team.find(time.id).update!(name: 'atacado')
+      Team.where(id: time.id).update_all(name: 'da pessoa') # rubocop:disable Rails/SkipsModelValidations
     end
 
-    expect(execucao.mudancas.sole.antes).to include('name' => 'vendas')
+    expect(desfazer['conflitos'].sole).to include('motivo' => 'changed_after')
+    expect(time.reload.name).to eq('da pessoa')
+  end
+
+  # Recriada com a hora passada, a espera sairia atrasada para o cliente.
+  it 'a automação apagada volta sem as execuções que esperavam a hora', :aggregate_failures do
+    regra = create(:automation_rule, account: conta)
+    AutomationRulePendingExecution.create!(automation_rule: regra, conversation: conversa, account: conta, episode_key: 'x',
+                                           due_at: 1.hour.from_now)
+    gravando { AutomationRule.find(regra.id).destroy! }
+
+    expect(execucao.reload.pendencias).to include('automation_rule_pending_executions')
     desfazer
-    expect(time.reload.name).to eq('vendas')
+    expect(AutomationRule.exists?(regra.id)).to be(true)
+    expect(AutomationRulePendingExecution.where(automation_rule_id: regra.id)).to be_empty
   end
 
   it 'conta antes de fazer o que o desfazer não devolve' do

@@ -1098,7 +1098,11 @@ parcial:
       token do robô espelho (destroy_async).
     acoes:
       - DELETE autonomia/agents/:agent_id/channels/:inbox_id
-
+  - motivo: >-
+      A regra volta com os arquivos dela. As execuções que esperavam a hora não voltam, de propósito: sairiam
+      atrasadas para o cliente (#4085).
+    acoes:
+      - DELETE automation_rules/:id
 faz:
   - motivo: >-
       Grava pelos models, dentro da requisição: o caderno anota e o desfazer devolve tudo.
@@ -1373,7 +1377,6 @@ faz:
       junto entra no caderno antes de sair, até 500 linhas; acima disso, a tela avisa (#4085).
     acoes:
       - DELETE agent_capacity_policies/:id
-      - DELETE automation_rules/:id
       - DELETE autonomia/prospecting/searches/:id
       - DELETE crm/stage_automations/:id
   - motivo: >-
