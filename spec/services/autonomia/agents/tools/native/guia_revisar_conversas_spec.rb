@@ -98,6 +98,13 @@ RSpec.describe Autonomia::Agents::Tools::Native::GuiaRevisarConversas do
       expect(Autonomia::Guide::Revisao.pluck(:id)).to eq([segunda.id])
     end
 
+    it 'a lista traz todas, até a mais antiga' do
+      antiga = guardada('A mais antiga')
+      22.times { |numero| guardada("Revisão #{numero}") }
+
+      expect(chamar({ 'acao' => 'apagar' })).to include("id #{antiga.id}: \"A mais antiga\"")
+    end
+
     it 'todas: só as da própria pessoa', :aggregate_failures do
       de_outra = guardada('De outra pessoa', quem: create(:user, account: account, role: :administrator))
       guardada('Uma')

@@ -18,8 +18,6 @@ class Autonomia::Agents::Tools::Native::GuiaRevisarConversas < Autonomia::Agents
   SEMAFORO = ::Autonomia::Guide::Revisoes::Semaforo
   ACOES = %w[comecar parar apagar].freeze
   TODAS = 'todas'.freeze
-  # Quantas aparecem na lista de qual apagar.
-  NA_LISTA = 20
 
   class << self
     # Não muda nada da conta: só lê conversas.
@@ -127,22 +125,19 @@ class Autonomia::Agents::Tools::Native::GuiaRevisarConversas < Autonomia::Agents
     "Parei a revisão: #{revisao.resumo}. Os motivos até aqui aparecem no painel."
   end
 
+  # As revisões são lidas uma vez só: a que começar em outra aba depois disso não entra na conta.
   def apagar
-    minhas = REVISAO.de(@operador.account, @operador.user)
-    return 'Não há revisão guardada desta pessoa.' unless minhas.exists?
+    minhas = REVISAO.de(@operador.account, @operador.user).order(id: :desc).to_a
+    return 'Não há revisão guardada desta pessoa.' if minhas.empty?
 
     qual = @params['revisao'].to_s.strip.presence
     return listar(minhas) if qual.nil? && minhas.many?
 
-    escolhidas = escolher(minhas, qual)
+    escolhidas = [nil, TODAS].include?(qual) ? minhas : minhas.select { |revisao| revisao.id.to_s == qual }
     return "Não achei essa revisão. #{listar(minhas)}" if escolhidas.empty?
 
     escolhidas.each { |revisao| apagar_uma(revisao) }
     "Apaguei #{escolhidas.map { |revisao| identificar(revisao) }.join('; ')}. Não dá para trazer de volta; as conversas continuam como estavam."
-  end
-
-  def escolher(minhas, qual)
-    [nil, TODAS].include?(qual) ? minhas.to_a : minhas.where(id: qual).to_a
   end
 
   # A vaga é devolvida aqui: apagada entre um lote e outro, o job não acha mais a revisão para devolver.
@@ -152,7 +147,7 @@ class Autonomia::Agents::Tools::Native::GuiaRevisarConversas < Autonomia::Agents
   end
 
   def listar(minhas)
-    itens = minhas.order(id: :desc).limit(NA_LISTA).map { |revisao| "id #{revisao.id}: #{identificar(revisao)}" }
+    itens = minhas.map { |revisao| "id #{revisao.id}: #{identificar(revisao)}" }
     "Revisões guardadas: #{itens.join('; ')}. Chame de novo com o id da que a pessoa quer apagar, ou \"todas\"; na dúvida, pergunte qual."
   end
 
