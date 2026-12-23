@@ -28,6 +28,7 @@ RSpec.describe Autonomia::Guide::Tarefas::Lote do
     while tarefa.reload.itens.pendentes.exists?
       rodar_lote!(tarefa)
       expect(tarefa.reload.status).to be_in(%w[rodando concluida])
+      break if tarefa.status == 'pausada'
     end
   end
 
