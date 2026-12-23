@@ -88,7 +88,7 @@ const classeDoBalao = de =>
       <div
         class="flex flex-col gap-2 p-3"
         :class="[
-          mini ? 'min-h-0' : baixo ? 'min-h-24' : 'min-h-40',
+          mini ? 'min-h-0' : baixo ? 'min-h-24 md:min-h-16' : 'min-h-40',
           selo ? 'pt-10' : '',
         ]"
         :aria-live="mini ? undefined : 'polite'"
