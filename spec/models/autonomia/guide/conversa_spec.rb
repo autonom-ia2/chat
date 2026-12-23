@@ -48,6 +48,71 @@ RSpec.describe Autonomia::Guide::Conversa do
     expect(historico.last[:content]).to eq('resposta 15')
   end
 
+  # O aviso é um turno da conversa: vinte deles depois da última pergunta apagavam tudo o que a pessoa disse.
+  describe 'com avisos do Guia' do
+    def avisar(conversa, quantos, assunto: 'Aviso')
+      Array.new(quantos) do |n|
+        aviso = Autonomia::Guide::Aviso.create!(account: conta, user: pessoa, chave: SecureRandom.uuid, gravidade: 'agir',
+                                                texto: "#{assunto} #{n + 1}")
+        aviso.update!(turno: Autonomia::Guide::Turno.do_aviso(conversa, aviso))
+        aviso
+      end
+    end
+
+    def perguntar(conversa, pergunta, resposta)
+      Autonomia::Guide::Turno.abrir(conversa: conversa, pedido_id: SecureRandom.uuid, pergunta: pergunta, tela: 'home')
+                             .update!(resposta: resposta, status: 'done')
+    end
+
+    def falas(conversa) = conversa.historico.pluck(:content)
+
+    def no_historico(aviso) = "#{aviso.texto}\n(aviso #{aviso.id})"
+
+    it 'a conversa continua inteira depois de 30 avisos, com os três últimos no fim' do
+      conversa = conversa_com(*(1..10).map { |n| ["pergunta #{n}", "resposta #{n}"] })
+      avisos = avisar(conversa, 30)
+
+      expect(falas(conversa)).to eq((1..10).flat_map { |n| ["pergunta #{n}", "resposta #{n}"] } + avisos.last(3).map { |a| no_historico(a) })
+    end
+
+    it 'o aviso a que a pessoa respondeu fica no lugar dele, por mais avisos que venham depois' do
+      conversa = conversa_com(['quantos funis?', 'São 3.'])
+      respondido = avisar(conversa, 5, assunto: 'Queda').last
+      perguntar(conversa, 'o que é isso?', 'A caixa parou.')
+      novos = avisar(conversa, 30)
+
+      expect(falas(conversa)).to eq(['quantos funis?', 'São 3.', no_historico(respondido), 'o que é isso?', 'A caixa parou.'] +
+                                    novos.last(3).map { |a| no_historico(a) })
+    end
+
+    it 'o aviso que abriu a conversa fica, quando a primeira pergunta é sobre ele' do
+      conversa = conversa_com
+      primeiro = avisar(conversa, 1, assunto: 'Queda').first
+      perguntar(conversa, 'o que é isso?', 'A caixa parou.')
+      novos = avisar(conversa, 30)
+
+      expect(falas(conversa)).to eq([no_historico(primeiro), 'o que é isso?', 'A caixa parou.'] + novos.last(3).map { |a| no_historico(a) })
+    end
+
+    it 'o aviso de uma pergunta que já saiu pelo limite sai com ela' do
+      conversa = conversa_com
+      antigo = avisar(conversa, 1, assunto: 'Queda').first
+      perguntar(conversa, 'o que é isso?', 'A caixa parou.')
+      (1..10).each { |n| perguntar(conversa, "pergunta #{n}", "resposta #{n}") }
+      avisar(conversa, 3)
+
+      expect(falas(conversa)).not_to include(no_historico(antigo), 'o que é isso?')
+      expect(falas(conversa).size).to eq(Autonomia::Guide::Chat::MAX_HISTORY + 3)
+    end
+
+    it 'conversa só de avisos leva os últimos' do
+      conversa = conversa_com
+      avisos = avisar(conversa, 5)
+
+      expect(falas(conversa)).to eq(avisos.last(3).map { |a| no_historico(a) })
+    end
+  end
+
   it 'usa a primeira pergunta, cortada, como título' do
     expect(described_class.titulo_para("  como   faço\n#{'x' * 200}")).to have_attributes(size: 120)
   end

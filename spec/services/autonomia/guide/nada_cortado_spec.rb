@@ -140,6 +140,50 @@ RSpec.describe 'Guia: nada cortado no caminho até o modelo' do
     expect(pedidos.pluck(:instructions).uniq.size).to eq(1)
   end
 
+  # O aviso do Guia é um turno da conversa, e entra na mais recente da pessoa: não pode tirar dela o que foi dito.
+  describe 'com 30 avisos depois da última pergunta' do
+    let(:conversa) { Autonomia::Guide::Conversa.create!(account: conta, user: admin, titulo: 'teste') }
+    let(:chegou) { perguntar(fala, history: conversa.historico).map(&:last) }
+
+    before do
+      Autonomia::Guide::Turno.abrir(conversa: conversa, pedido_id: SecureRandom.uuid, pergunta: 'quais são os meus funis?', tela: 'home')
+                             .update!(resposta: 'Vendas e Renovação.', status: 'done')
+      30.times do |n|
+        aviso = Autonomia::Guide::Aviso.create!(account: conta, user: admin, chave: "teste-#{n}", gravidade: 'agir', texto: "Aviso #{n}.")
+        aviso.update!(turno: Autonomia::Guide::Turno.do_aviso(conversa, aviso))
+      end
+    end
+
+    describe 'e ela continua o assunto' do
+      let(:fala) { 'e o segundo?' }
+
+      it 'o modelo recebe a pergunta e a resposta de antes' do
+        expect(chegou).to include('quais são os meus funis?', 'Vendas e Renovação.')
+        expect(chegou.last).to eq(fala)
+      end
+
+      it 'a reescrita da busca também recebe a pergunta de antes' do
+        allow(Autonomia::Guide::ReescritaAdiantada).to receive(:new).and_call_original
+        chegou
+
+        expect(Autonomia::Guide::ReescritaAdiantada).to have_received(:new) do |historico:, **|
+          expect(historico.last(Autonomia::Agents::RetrievalQuery::MENSAGENS).pluck(:content)).to include('quais são os meus funis?')
+        end
+      end
+    end
+
+    describe 'e ela pergunta sobre o aviso' do
+      let(:fala) { 'o que é esse aviso?' }
+
+      it 'o modelo recebe o último aviso com o número dele, logo antes da pergunta' do
+        ultimo = Autonomia::Guide::Aviso.order(:id).last
+
+        expect(chegou).to include("Aviso 29.\n(aviso #{ultimo.id})")
+        expect(chegou.count { |texto| texto.include?("\n(aviso ") }).to eq(3)
+      end
+    end
+  end
+
   it 'a mensagem maior do que cabe vai inteira num documento, e a fala leva o começo e o fim', :aggregate_failures do
     anotacoes = encher_a_memoria
 

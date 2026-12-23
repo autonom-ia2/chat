@@ -40,12 +40,13 @@ class Autonomia::Guide::Conversa < ApplicationRecord
   # A resposta dada com um acesso que a pessoa não tem mais fica fora; a pergunta dela, não (`AcessoDoTurno`).
   #
   # `exceto`: o pedido que vai ser respondido agora fica fora, com as mensagens juntas a ele — elas são a pergunta.
+  #
+  # `limite` conta só o que a pessoa escreveu e o que o Guia respondeu. O aviso entra à parte e no lugar dele: vinte
+  # avisos depois da última pergunta apagavam a conversa inteira. O corte por quantidade é só este; o `Chat` não repete.
   def historico(limite: ::Autonomia::Guide::Chat::MAX_HISTORY, exceto: nil)
-    recentes = turnos.reorder(created_at: :desc, id: :desc).limit(limite)
-                     .select(:id, :pedido_id, :pergunta, :resposta, :diagnostico, :status, :created_at).reverse
-    pais = recentes.reject(&:junto_de).map(&:pedido_id)
-    juntas = recentes.select(&:junto_de).group_by(&:junto_de)
-    recentes.flat_map { |turno| mensagens_no_historico(turno, pais, juntas, exceto) }.last(limite)
+    recentes = do_historico(turnos.where.not(::Autonomia::Guide::AvisosNoHistorico::E_AVISO)).limit(limite).reverse
+    ditas = falas(recentes, exceto).last(limite)
+    (ditas + avisos(recentes, ditas)).sort_by(&:first).map(&:last)
   end
 
   def resumo
@@ -60,6 +61,30 @@ class Autonomia::Guide::Conversa < ApplicationRecord
   end
 
   private
+
+  # Do mais novo para o mais antigo, só com o que o histórico lê.
+  def do_historico(escopo)
+    escopo.reorder(created_at: :desc, id: :desc)
+          .select(:id, :pedido_id, :pergunta, :resposta, :diagnostico, :status, :created_at)
+  end
+
+  def falas(recentes, exceto)
+    pais = recentes.reject(&:junto_de).map(&:pedido_id)
+    juntas = recentes.select(&:junto_de).group_by(&:junto_de)
+    recentes.flat_map { |turno| no_lugar(turno, mensagens_no_historico(turno, pais, juntas, exceto)) }
+  end
+
+  # O aviso de uma pergunta que já saiu pelo limite sai com ela.
+  def avisos(recentes, ditas)
+    a_vista = recentes.drop_while { |turno| ditas.any? && turno.id != ditas.first.first[1] }
+    escolhidos = ::Autonomia::Guide::AvisosNoHistorico.new(turnos).escolher(a_vista)
+    do_historico(turnos.where(id: escolhidos)).flat_map { |turno| no_lugar(turno, mensagens_de(turno)) }
+  end
+
+  # Cada mensagem com o lugar dela na conversa, para o aviso entrar onde apareceu.
+  def no_lugar(turno, mensagens)
+    mensagens.each_with_index.map { |mensagem, ordem| [[turno.created_at, turno.id, ordem], mensagem] }
+  end
 
   def mensagens_no_historico(turno, pais, juntas, exceto)
     pai = turno.junto_de
