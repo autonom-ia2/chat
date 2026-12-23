@@ -92,9 +92,12 @@ class Carteira::Conector::Gravar
   def nasceu(apolice, dono)
     Carteira::SoPeloEmail.herdar(apolice, dono.apolice) if dono.apolice
     Carteira::SoPeloEmail.duvidar(apolice) if dono.duvida
+    ligar(apolice)
+  end
+
+  def ligar(apolice)
     anterior = Carteira::Renovacao::Ligar.new(apolice, user: @leitura.user).sozinha
-    # A renovação com referência e número novos: do mesmo CPF, ela segue a marca da anterior (#4066).
-    Carteira::SoPeloEmail.herdar(apolice, anterior) if dono.duvida && anterior && anterior.dono_documento == apolice.dono_documento
+    Carteira::SoPeloEmail.seguir(apolice, anterior) if anterior
   end
 
   # `igual` com um passo desta busca no seguro é a origem que subiu (da planilha ou do PDF para o conector): mudou, e liga.
@@ -148,7 +151,7 @@ class Carteira::Conector::Gravar
   # A renovação cuja anterior chegou depois dela na mesma busca (ou sem começo da vigência para ordenar) se liga agora.
   def ligar_as_que_ficaram_sem_anterior
     @leitura.apolices.where(apolice_anterior_id: nil).find_each do |apolice|
-      Carteira::Renovacao::Ligar.new(apolice, user: @leitura.user).sozinha
+      ligar(apolice)
     rescue StandardError => e
       Rails.logger.warn("[carteira][conector][gravar] apolice=#{apolice.id} sem_ligar: #{e.class.name}")
     end

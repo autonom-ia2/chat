@@ -266,6 +266,30 @@ RSpec.describe Carteira::Conector::Gravar, :aggregate_failures do
     expect(Carteira::SoPeloEmail.dos(da_conta)).to contain_exactly(velho, nova)
   end
 
+  it 'e também quando só se liga ao confirmado no fim da busca' do
+    pessoa = create(:contact, account: account, phone_number: '+5511900000066')
+    lote = create(:carteira_leitura, account: account)
+    comecos = [agora.to_date - 320, agora.to_date - 300]
+    velhos = comecos.each_with_index.map do |comecou, i|
+      velho = criar_apolice(pessoa, seguradora: 'Seguradora Azul (exemplo)', numero: "200#{i}", origem: 'planilha', origem_ref: "ref-#{i}",
+                                    inicio_vigencia: comecou, fim_vigencia: comecou + 1.year)
+      velho.eventos.create!(tipo: 'chegou_planilha', quando: Time.current, valores: { Carteira::SoPeloEmail::CHAVE => true })
+      gravar_a_busca(busca_com(registro(ref: "ref-#{i}", inicio: comecou, numero: "200#{i}")))
+      igual = Carteira::Guardar::Resultado.new(apolice: velho, situacao: Carteira::Guardar::IGUAL)
+      Carteira::SoPeloEmail.conferir(igual, fonte: lote, telefone: pessoa.phone_number)
+      velho
+    end
+
+    # A primeira tem duas anteriores possíveis; a segunda, só a mais nova, e aí sobra uma para a primeira.
+    novas = [registro(ref: 'nova-0', inicio: velhos.first.fim_vigencia + 9, numero: '3000'),
+             registro(ref: 'nova-1', inicio: velhos.last.fim_vigencia + 15, numero: '3001')]
+    gravar_a_busca(busca_com(*novas))
+
+    da_conta = Carteira::Apolice.where(account_id: account.id)
+    expect(da_conta.where(origem_ref: %w[nova-0 nova-1]).order(:origem_ref).pluck(:apolice_anterior_id)).to eq(velhos.map(&:id))
+    expect(Carteira::SoPeloEmail.dos(da_conta)).to be_empty
+  end
+
   it 'confirmado por uma lista, o CPF continua fora da ficha, e desfeita a lista a dúvida volta também para a renovação' do
     pessoa = create(:contact, account: account, phone_number: '+5511900000066')
     lote = create(:carteira_leitura, account: account)
