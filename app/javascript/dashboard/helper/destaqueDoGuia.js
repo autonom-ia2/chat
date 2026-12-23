@@ -13,6 +13,8 @@ const isVisible = el => {
   if (el.offsetParent === null || el.getClientRects().length === 0) {
     return false;
   }
+  // Gaveta fechada (o menu do celular): está montada, mas fora da tela.
+  if (el.closest('[inert]')) return false;
   const { visibility, opacity } = getComputedStyle(el);
   return visibility !== 'hidden' && opacity !== '0';
 };
@@ -22,8 +24,18 @@ const marcados = (atributo, nome) =>
     el => el.getAttribute(atributo).split(' ').includes(nome) && isVisible(el)
   );
 
-// Os botões à vista que levam ao elemento escondido.
-export const botoesQueAbrem = nome => marcados('data-guia-abre', nome);
+// Os botões à vista que levam ao elemento escondido. Se ele mora no menu
+// fechado do celular, é o botão do menu.
+export const MENU_DO_CELULAR = 'menu-do-celular';
+export const botoesQueAbrem = nome => {
+  const noMenuFechado = document.querySelector(
+    `[inert] [data-guia~="${nome}"]`
+  );
+  return [
+    ...marcados('data-guia-abre', nome),
+    ...(noMenuFechado ? marcados('data-guia-abre', MENU_DO_CELULAR) : []),
+  ];
+};
 
 // { elemento, abre }: `abre` quando é o botão que mostra o elemento de verdade.
 // `jaVistos`: os botões que já estavam na tela quando a pessoa tocou num deles.

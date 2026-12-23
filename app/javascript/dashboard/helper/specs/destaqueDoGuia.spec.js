@@ -86,4 +86,15 @@ describe('acharDestaque', () => {
     document.getElementById('item').removeAttribute('data-escondido');
     expect(acharDestaque('novo').elemento.id).toBe('item');
   });
+
+  it('com o item no menu fechado do celular, aponta o botão do menu', () => {
+    document.body.innerHTML = `
+      <aside inert><button data-guia="novo" id="item">Novo</button></aside>
+      <button data-guia-abre="menu-do-celular" id="menu">Menu</button>`;
+    expect(acharDestaque('novo').elemento.id).toBe('menu');
+    expect(acharDestaque('outro')).toBeNull();
+
+    document.querySelector('aside').removeAttribute('inert');
+    expect(acharDestaque('novo').elemento.id).toBe('item');
+  });
 });
