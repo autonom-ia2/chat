@@ -20,7 +20,7 @@ class Autonomia::Guide::Memorias
   # documento do turno, e a fala leva o começo e o fim, onde costuma estar o pedido.
   MAX_FALA = ::Autonomia::Agents::Config::MAX_COMPOSED_QUERY_CHARS
   NOME_DA_FALA = 'mensagem-da-pessoa.txt'.freeze
-  AVISO_DA_FALA = "\n\n[O meio desta mensagem não coube aqui. Ela está inteira no documento \"#{NOME_DA_FALA}\" desta pergunta: " \
+  AVISO_DA_FALA = "\n\n[O meio desta mensagem não coube aqui. Ela está no documento \"#{NOME_DA_FALA}\" desta pergunta: " \
                   "leia antes de responder.]\n\n".freeze
 
   # `contexto`: quem pergunta (`Contexto`). `diagnostico`: o achado de `Chat#diagnostic_context`, ou nil.

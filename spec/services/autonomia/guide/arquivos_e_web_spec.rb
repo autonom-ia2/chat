@@ -55,6 +55,14 @@ RSpec.describe 'Guia: arquivos e internet' do
       expect(cortado.first[:text]).not_to include('CLAUSULA-FINAL')
     end
 
+    it 'o espaço que o arquivo pequeno não usa fica para o grande' do
+      stub_const('Autonomia::Guide::Arquivos::MAX_TEXTO_DO_TURNO', 61_000)
+      grande = blob("#{'a' * 60_000} CLAUSULA-FINAL", nome: 'contrato.txt', tipo: 'text/plain')
+      pequeno = blob('Nota curta.', nome: 'nota.txt', tipo: 'text/plain')
+
+      expect(leitor.ler([assinado(grande), assinado(pequeno)]).map { |doc| doc[:text].last(14).strip }).to eq(['CLAUSULA-FINAL', 'Nota curta.'])
+    end
+
     # Signed_id válido de outra conta não vira documento aqui.
     it 'ignora arquivo de outra conta e signed_id inválido' do
       outra = Account.create!(name: 'Outra')
@@ -107,6 +115,7 @@ RSpec.describe 'Guia: arquivos e internet' do
       expect(ler('https://exemplo.com.br/comprida', parte: '2')).to include('parte 2 de 3', 'bbb')
       expect(ler('https://exemplo.com.br/comprida', parte: '3')).to include('parte 3 de 3', 'FIM-DA-PAGINA')
       expect(ler('https://exemplo.com.br/comprida', parte: '9')).to include('parte 3 de 3')
+      expect(ler("https://exemplo.com.br/?q=#{'x' * 1_100}").length).to be <= Autonomia::Agents::Tools::Bound::MAX_OUTPUT_CHARS
     end
 
     it 'devolve o texto marcado como conteúdo de terceiros, nunca ordem' do

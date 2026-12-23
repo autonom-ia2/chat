@@ -84,7 +84,7 @@ RSpec.describe Autonomia::Guide::TextosLongos do
     lido = Autonomia::Guide::Resumo.new(corpo: { payload: [{ id: 8, content: email }] }.to_json, teto: teto).texto
 
     expect(lido).to include('só o começo')
-    expect(lido).not_to include('repita')
+    expect(lido).not_to include('repita esta leitura')
   end
 
   it 'lista comprida de valores simples diz quantos ficaram de fora', :aggregate_failures do

@@ -11,8 +11,8 @@ class Autonomia::Guide::Arquivos
   VALIDADE = 1.day
   MAX_BYTES = 25.megabytes
   MAX_POR_TURNO = 5
-  # O texto dos arquivos do turno, somado. Dividido entre eles: um contrato sozinho pode ser cinco vezes maior do que quando
-  # vem com outros quatro, e o pior caso continua o mesmo (#4082, 1.7).
+  # O texto dos arquivos do turno, somado. O que os pequenos não usam fica para os grandes: um contrato sozinho pode ser
+  # cinco vezes maior do que antes, e o pior caso continua o mesmo (#4082, 1.7).
   MAX_TEXTO_DO_TURNO = MAX_POR_TURNO * ::Autonomia::Agents::Config::MAX_DOCUMENT_CHARS
   # Marca no metadata do blob: é por ela que a limpeza acha os anexos do Guia.
   MARCA = 'autonomia_guide_arquivo'.freeze
@@ -41,7 +41,8 @@ class Autonomia::Guide::Arquivos
   # -> [{ name:, text: }], só dos arquivos que deram texto.
   def ler(signed_ids)
     documentos = Array(signed_ids).first(MAX_POR_TURNO).filter_map { |signed_id| documento(signed_id) }
-    documentos.map { |doc| doc.merge(text: self.class.cabendo(doc[:text], MAX_TEXTO_DO_TURNO / documentos.size)) }
+    limites = limites_de(documentos)
+    documentos.zip(limites).map { |doc, limite| doc.merge(text: self.class.cabendo(doc[:text], limite)) }
   end
 
   # O texto inteiro ou o que cabe, dizendo até onde veio: cortado calado, o Guia respondia como se tivesse lido tudo.
@@ -59,6 +60,17 @@ class Autonomia::Guide::Arquivos
   end
 
   private
+
+  # Quanto cada arquivo pode usar, na ordem deles. Do menor para o maior: cada um leva no máximo a parte igual do que resta.
+  def limites_de(documentos)
+    resta = MAX_TEXTO_DO_TURNO
+    faltam = documentos.size
+    documentos.each_index.sort_by { |indice| documentos[indice][:text].length }.each_with_object([]) do |indice, limites|
+      limites[indice] = resta / faltam
+      resta -= [documentos[indice][:text].length, limites[indice]].min
+      faltam -= 1
+    end
+  end
 
   def documento(signed_id)
     arquivo = blob(signed_id)
