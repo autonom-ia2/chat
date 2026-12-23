@@ -149,7 +149,7 @@ export default {
 <template>
   <div class="flex flex-col h-auto">
     <woot-modal-header :header-title="pageTitle" />
-    <form class="flex flex-wrap mx-0" @submit.prevent="editLabel">
+    <form class="flex flex-wrap mx-0 !pb-0" @submit.prevent="editLabel">
       <woot-input
         v-model="title"
         :class="{
@@ -196,7 +196,7 @@ export default {
       </label>
       <!-- Janela baixa: os botões ficam à vista enquanto os campos rolam. -->
       <div
-        class="sticky bottom-0 z-10 flex items-center justify-end gap-2 w-[calc(100%+4rem)] -mx-8 px-8 py-3 border-t border-n-weak bg-n-solid-2"
+        class="sticky bottom-0 z-10 flex items-center justify-end gap-2 w-[calc(100%+4rem)] -mx-8 mt-4 px-8 py-4 border-t border-n-weak bg-n-solid-2 rounded-b-xl max-md:[&>button]:min-h-11"
       >
         <NextButton
           faded

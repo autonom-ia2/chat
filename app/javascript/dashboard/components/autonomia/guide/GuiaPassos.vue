@@ -149,6 +149,15 @@ watch(painelAberto, aberto => {
               : $t('AUTONOMIA_GUIDE.PASSOS.VER_RESPOSTA')
           }}
         </span>
+        <span v-if="avisosNovos > 0" class="sr-only">
+          {{
+            $t(
+              'AUTONOMIA_GUIDE.AVISOS.LAUNCHER_LABEL',
+              { count: avisosNovos },
+              avisosNovos
+            )
+          }}
+        </span>
         <span
           class="i-lucide-chevron-up size-5 shrink-0 ms-auto"
           aria-hidden="true"
@@ -209,7 +218,7 @@ watch(painelAberto, aberto => {
             <div
               v-else
               v-dompurify-html="pedaco.html"
-              class="text-base leading-6 break-words [&_p]:mb-3 [&_p:last-child]:mb-0 [&_ul]:my-3 [&_ul]:ps-5 [&_ul]:list-disc [&_ol]:my-3 [&_ol:first-child]:mt-0 [&_ol:last-child]:mb-0 [&_ol]:ps-5 [&_ol]:list-decimal [&_li]:mb-3 [&_li:last-child]:mb-0 [&_ol>li]:marker:font-semibold [&_ol>li]:marker:text-n-blue-12 [&_a]:text-n-blue-11 [&_a]:underline"
+              class="text-base leading-6 break-words [&_p]:text-base [&_p]:leading-6 [&_p]:mb-3 [&_p:last-child]:mb-0 [&_ul]:my-3 [&_ul]:ps-5 [&_ul]:list-disc [&_ol]:my-3 [&_ol:first-child]:mt-0 [&_ol:last-child]:mb-0 [&_ol]:ps-5 [&_ol]:list-decimal [&_li]:mb-3 [&_li:last-child]:mb-0 [&_ol>li]:marker:font-semibold [&_ol>li]:marker:text-n-blue-12 [&_a]:text-n-blue-11 [&_a]:underline"
             />
           </template>
         </div>
@@ -221,10 +230,10 @@ watch(painelAberto, aberto => {
           tabindex="-1"
           aria-hidden="true"
           data-tem-mais
-          class="absolute inset-x-0 bottom-0 flex items-end justify-center h-11 pb-1 bg-gradient-to-t from-n-solid-1 from-40% to-transparent text-n-blue-11"
+          class="absolute inset-x-0 bottom-0 flex items-end justify-center h-11 pb-0.5 bg-gradient-to-t from-n-solid-1 from-40% to-transparent text-n-slate-11"
           @click="verMais"
         >
-          <span class="i-lucide-chevron-down size-5" />
+          <span class="i-lucide-chevrons-down size-6 opacity-70" />
         </button>
       </div>
       <div class="shrink-0 border-t border-n-weak">

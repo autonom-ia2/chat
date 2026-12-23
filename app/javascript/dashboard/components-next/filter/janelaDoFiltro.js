@@ -22,6 +22,9 @@ export const useJanelaDoFiltro = () => {
   provideDropdownTeleport(naPagina);
 
   return {
+    // O fundo escurecido das outras janelas do celular.
+    comFundo: computed(() => estreita.value || espacoDoGuia.embaixo > 0),
+    classeDoAdicionar: computed(() => (estreita.value ? '-ms-3 min-h-11' : '')),
     classeDaJanela: computed(() =>
       naPagina.value
         ? 'fixed top-4 end-4 w-[min(750px,calc(100%-2rem))] max-h-[calc(100dvh-2rem-var(--guia-embaixo,0px))] flex flex-col gap-4 p-4'
@@ -34,7 +37,9 @@ export const useJanelaDoFiltro = () => {
       estreita.value ? 'flex-col items-start' : 'justify-between'
     ),
     classeDosBotoes: computed(() =>
-      estreita.value ? 'w-full [&>button]:flex-1' : 'flex-shrink-0'
+      estreita.value
+        ? 'w-full [&>button]:flex-1 [&>button]:min-h-11'
+        : 'flex-shrink-0'
     ),
   };
 };

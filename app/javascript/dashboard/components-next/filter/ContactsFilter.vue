@@ -56,8 +56,14 @@ const removeFilter = index => {
   }
 };
 
-const { classeDaJanela, classeDaLista, classeDoPe, classeDosBotoes } =
-  useJanelaDoFiltro();
+const {
+  comFundo,
+  classeDaJanela,
+  classeDaLista,
+  classeDoPe,
+  classeDoAdicionar,
+  classeDosBotoes,
+} = useJanelaDoFiltro();
 const conditionsRef = useTemplateRef('conditionsRef');
 
 const addFilter = async () => {
@@ -114,72 +120,87 @@ const outsideClickHandler = [
 </script>
 
 <template>
-  <div
-    v-on-click-outside="outsideClickHandler"
-    data-janela-de-filtro
-    class="z-40 overflow-visible border border-n-weak bg-n-alpha-3 backdrop-blur-[100px] shadow-lg rounded-xl"
-    :class="classeDaJanela"
-  >
-    <h3 class="text-base font-medium leading-6 text-n-slate-12">
-      {{ filterModalHeaderTitle }}
-    </h3>
-    <div v-if="props.isSegmentView">
-      <div class="pb-6 border-b border-n-weak">
-        <Input
-          v-model="segmentNameLocal"
-          :label="$t('CONTACTS_LAYOUT.FILTER.SEGMENT.LABEL')"
-          :placeholder="t('CONTACTS_LAYOUT.FILTER.SEGMENT.INPUT_PLACEHOLDER')"
-        />
+  <div>
+    <div
+      v-if="comFundo"
+      data-fundo-do-filtro
+      class="fixed inset-0 z-40 bg-n-alpha-black2 backdrop-blur-[4px]"
+      aria-hidden="true"
+    />
+    <div
+      v-on-click-outside="outsideClickHandler"
+      data-janela-de-filtro
+      class="z-40 overflow-visible border border-n-weak bg-n-alpha-3 backdrop-blur-[100px] shadow-lg rounded-xl"
+      :class="classeDaJanela"
+    >
+      <h3 class="text-base font-medium leading-6 text-n-slate-12">
+        {{ filterModalHeaderTitle }}
+      </h3>
+      <div v-if="props.isSegmentView">
+        <div class="pb-6 border-b border-n-weak">
+          <Input
+            v-model="segmentNameLocal"
+            :label="$t('CONTACTS_LAYOUT.FILTER.SEGMENT.LABEL')"
+            :placeholder="t('CONTACTS_LAYOUT.FILTER.SEGMENT.INPUT_PLACEHOLDER')"
+          />
+        </div>
       </div>
-    </div>
-    <ul class="grid gap-4 list-none min-w-0" :class="classeDaLista">
-      <template v-for="(filter, index) in filters" :key="filter.id">
-        <ConditionRow
-          v-if="index === 0"
-          ref="conditionsRef"
-          :key="`filter-${filter.attributeKey}-0`"
-          v-model:attribute-key="filter.attributeKey"
-          v-model:filter-operator="filter.filterOperator"
-          v-model:values="filter.values"
-          :filter-types="attributeFilterTypes"
-          :show-query-operator="false"
-          @remove="removeFilter(index)"
-        />
-        <ConditionRow
-          v-else
-          :key="`filter-${filter.attributeKey}-${index}`"
-          ref="conditionsRef"
-          v-model:attribute-key="filter.attributeKey"
-          v-model:filter-operator="filter.filterOperator"
-          v-model:query-operator="filters[index - 1].queryOperator"
-          v-model:values="filter.values"
-          show-query-operator
-          :filter-types="attributeFilterTypes"
-          @remove="removeFilter(index)"
-        />
-      </template>
-    </ul>
-    <div class="flex gap-2" :class="classeDoPe">
-      <Button sm ghost blue class="flex-shrink-0" @click="addFilter">
-        {{ $t('CONTACTS_LAYOUT.FILTER.BUTTONS.ADD_FILTER') }}
-      </Button>
-      <div class="flex gap-2" :class="classeDosBotoes">
-        <Button sm faded slate @click="resetFilter">
-          {{ $t('CONTACTS_LAYOUT.FILTER.BUTTONS.CLEAR_FILTERS') }}
-        </Button>
+      <ul class="grid gap-4 list-none min-w-0" :class="classeDaLista">
+        <template v-for="(filter, index) in filters" :key="filter.id">
+          <ConditionRow
+            v-if="index === 0"
+            ref="conditionsRef"
+            :key="`filter-${filter.attributeKey}-0`"
+            v-model:attribute-key="filter.attributeKey"
+            v-model:filter-operator="filter.filterOperator"
+            v-model:values="filter.values"
+            :filter-types="attributeFilterTypes"
+            :show-query-operator="false"
+            @remove="removeFilter(index)"
+          />
+          <ConditionRow
+            v-else
+            :key="`filter-${filter.attributeKey}-${index}`"
+            ref="conditionsRef"
+            v-model:attribute-key="filter.attributeKey"
+            v-model:filter-operator="filter.filterOperator"
+            v-model:query-operator="filters[index - 1].queryOperator"
+            v-model:values="filter.values"
+            show-query-operator
+            :filter-types="attributeFilterTypes"
+            @remove="removeFilter(index)"
+          />
+        </template>
+      </ul>
+      <div class="flex gap-2" :class="classeDoPe">
         <Button
-          v-if="isSegmentView"
           sm
-          solid
+          ghost
           blue
-          :disabled="!segmentNameLocal"
-          @click="updateSavedSegment"
+          class="flex-shrink-0"
+          :class="classeDoAdicionar"
+          @click="addFilter"
         >
-          {{ $t('CONTACTS_LAYOUT.FILTER.BUTTONS.UPDATE_SEGMENT') }}
+          {{ $t('CONTACTS_LAYOUT.FILTER.BUTTONS.ADD_FILTER') }}
         </Button>
-        <Button v-else sm solid blue @click="validateAndSubmit">
-          {{ $t('CONTACTS_LAYOUT.FILTER.BUTTONS.APPLY_FILTERS') }}
-        </Button>
+        <div class="flex gap-2" :class="classeDosBotoes">
+          <Button sm faded slate @click="resetFilter">
+            {{ $t('CONTACTS_LAYOUT.FILTER.BUTTONS.CLEAR_FILTERS') }}
+          </Button>
+          <Button
+            v-if="isSegmentView"
+            sm
+            solid
+            blue
+            :disabled="!segmentNameLocal"
+            @click="updateSavedSegment"
+          >
+            {{ $t('CONTACTS_LAYOUT.FILTER.BUTTONS.UPDATE_SEGMENT') }}
+          </Button>
+          <Button v-else sm solid blue @click="validateAndSubmit">
+            {{ $t('CONTACTS_LAYOUT.FILTER.BUTTONS.APPLY_FILTERS') }}
+          </Button>
+        </div>
       </div>
     </div>
   </div>

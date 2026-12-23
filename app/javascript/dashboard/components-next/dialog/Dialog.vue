@@ -233,7 +233,7 @@ defineExpose({ open, close });
           <slot name="footer">
             <div
               v-if="showCancelButton || showConfirmButton"
-              class="flex items-center justify-between gap-3"
+              class="flex items-center justify-between gap-3 max-md:[&>button]:min-h-11"
               :class="rodapeClass"
             >
               <Button

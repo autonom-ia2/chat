@@ -1,5 +1,6 @@
 import { computed, unref, watch } from 'vue';
 import { useElementBounding, useWindowSize } from '@vueuse/core';
+import { espacoDoGuia } from 'dashboard/composables/useEspacoDoGuia';
 
 const FALLBACK_SIZE = 200;
 const SAFE_MARGIN = 16;
@@ -73,7 +74,9 @@ export function useDropdownPosition(
 
     const dh = dropdown.height.value || FALLBACK_SIZE;
     const dw = dropdown.width.value || FALLBACK_SIZE;
-    const spaceBelow = winHeight.value - trigger.bottom.value;
+    // #4084: no celular a página termina onde o Guia começa, e a lista também.
+    const spaceBelow =
+      winHeight.value - espacoDoGuia.embaixo - trigger.bottom.value;
     const style = {};
 
     // Vertical: prefer below, flip above only if it fits, else pick the larger side
