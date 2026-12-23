@@ -1,4 +1,4 @@
-import { mount } from '@vue/test-utils';
+import { flushPromises, mount } from '@vue/test-utils';
 import { withFullI18n } from 'test-i18n';
 import { nextTick, ref } from 'vue';
 import SegurosAPI from 'dashboard/api/relacionamentosSeguros';
@@ -864,12 +864,67 @@ describe('a fila de "Conferir"', () => {
     expect(fila.lista.mostrarMais).not.toHaveBeenCalled();
 
     const vistos = [fila.apolice.value];
-    while (fila.temProximo.value) {
+    const andar = async () => {
       fila.conferirProximo();
+      await flushPromises();
       vistos.push(fila.apolice.value);
-    }
+      if (fila.temProximo.value) await andar();
+    };
+    await andar();
     expect(vistos).toEqual([1, 2, 3, 4]);
     expect(fila.lista.mostrarMais).toHaveBeenCalledTimes(1);
+  });
+
+  it('a página seguinte espera a lista relida depois do toque', async () => {
+    const fila = comLista([PENDE(1), PENDE(2), PENDE(3)]);
+    fila.lista.temMais.value = true;
+    let relida;
+    fila.lista.atualizar.mockImplementation(
+      () =>
+        new Promise(pronto => {
+          relida = pronto;
+        })
+    );
+
+    await fila.conferir();
+    fila.atualizar();
+    fila.conferirProximo();
+    await flushPromises();
+    expect(fila.lista.mostrarMais).not.toHaveBeenCalled();
+
+    // O 1 saiu, e o 4 subiu para a página que já estava à vista.
+    fila.lista.itens.value = [PENDE(2), PENDE(3), PENDE(4)];
+    fila.lista.temMais.value = false;
+    relida();
+    await flushPromises();
+    expect(fila.lista.mostrarMais).not.toHaveBeenCalled();
+    fila.conferirProximo();
+    fila.conferirProximo();
+    expect(fila.apolice.value).toBe(4);
+  });
+
+  it('resolver enquanto a página seguinte chega relê a lista depois dela', async () => {
+    const fila = comLista([PENDE(1), PENDE(2)]);
+    fila.lista.temMais.value = true;
+    let chegou;
+    fila.lista.mostrarMais.mockImplementation(
+      () =>
+        new Promise(pronto => {
+          chegou = pronto;
+        })
+    );
+
+    await fila.conferir();
+    await flushPromises();
+    expect(fila.lista.mostrarMais).toHaveBeenCalledTimes(1);
+
+    fila.atualizar();
+    await flushPromises();
+    expect(fila.lista.atualizar).not.toHaveBeenCalled();
+
+    chegou();
+    await flushPromises();
+    expect(fila.lista.atualizar).toHaveBeenCalledTimes(1);
   });
 
   it('"Conferir" limpa a busca, abre o primeiro e anda até o último', async () => {

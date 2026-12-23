@@ -32,15 +32,28 @@ export const useFilaDePdfs = ({ lista, abrir, fechar }) => {
       null
   );
 
+  // Reler a lista depois de um toque e trazer a página seguinte, uma leitura de
+  // cada vez: as duas juntas pulariam quem mudou de página.
+  let leitura = Promise.resolve();
+  const emOrdem = ler => {
+    leitura = leitura.then(ler);
+    return leitura;
+  };
+  const atualizar = () => emOrdem(() => lista.atualizar());
+  // Quem espera pode não estar na página à vista: a seguinte chega antes de a
+  // fila acabar.
+  const precisaDeMais = () =>
+    naFila.value && faltam.value.length <= 1 && lista.temMais.value;
+  const trazerMais = () =>
+    emOrdem(() => (precisaDeMais() ? lista.mostrarMais() : null));
+
   const abrirNaFila = id => {
     const ids = esperando.value.map(seguro => seguro.id);
     acima.value = ids.slice(0, Math.max(ids.indexOf(id), 0));
     vistos.value = [...vistos.value, id];
     naFila.value = true;
     abrir(id);
-    // Quem espera pode não estar na página à vista: a seguinte chega antes de
-    // a fila acabar.
-    if (faltam.value.length <= 1 && lista.temMais.value) lista.mostrarMais();
+    trazerMais();
   };
   const comecar = id => {
     vistos.value = [];
@@ -58,12 +71,13 @@ export const useFilaDePdfs = ({ lista, abrir, fechar }) => {
     if (lista.erro.value || !noGrupo()) return;
     const [primeiro] = esperando.value;
     if (primeiro) comecar(primeiro.id);
-    else lista.atualizar();
+    else atualizar();
   };
 
   return {
     naFila,
     temProximo: computed(() => Boolean(proximo.value)),
+    atualizar,
     conferir,
     conferirProximo: () => abrirNaFila(proximo.value.id),
     abrirDaLinha: id => {

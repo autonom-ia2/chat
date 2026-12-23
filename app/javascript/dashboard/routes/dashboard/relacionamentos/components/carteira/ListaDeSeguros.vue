@@ -302,7 +302,7 @@ onMounted(lista.iniciar);
       :na-fila="fila.naFila.value"
       :tem-proximo="fila.temProximo.value"
       @fechar="fila.fechar"
-      @mudou="lista.atualizar"
+      @mudou="fila.atualizar"
       @abrir-segurado="abrirSegurado"
       @abrir-card="abrirCard"
       @abrir-seguro="fila.abrirApoliceNova"
