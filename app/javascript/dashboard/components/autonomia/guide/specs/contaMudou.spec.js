@@ -67,7 +67,7 @@ describe('contaMudou', () => {
   it('a tela guardada também relê, mas não responde pela que está aberta', async () => {
     const reler = vi.fn();
     const guardada = telaQue(['labels'], reler);
-    const outra = defineComponent({ render: () => h('p') });
+    const outra = telaQue(['teams'], vi.fn());
     const atual = shallowRef(guardada);
     const wrapper = mount({
       setup: () => () => h(KeepAlive, null, [h(atual.value)]),
