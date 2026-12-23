@@ -111,6 +111,16 @@ RSpec.describe 'Guia da Plataforma — ação que ficou sem desfecho', type: :re
     expect(Label.exists?(etiqueta.id)).to be(true)
   end
 
+  it 'a issue do Linear se confere na conversa em que ela aparece' do
+    turno.update!(acao_estado: 'comecou', diagnostico: { 'acao_comecou_em' => 1.minute.ago.iso8601(6) })
+    issue = { descricao: 'Vincular', corpo: { conversation_id: conversa.display_id, issue_id: 'ABC-1', title: 'Erro' } }
+
+    corpo = executar(repeticao: true, acao: 'POST integrations/linear/link_issue', dados: issue)
+
+    expect(corpo['tela']).to include('route_name' => 'inbox_conversation',
+                                     'params' => { 'conversation_id' => conversa.display_id.to_s })
+  end
+
   # O corte dos 15s cai dentro da chamada interna, que o devolve como 500: não pode virar "não consegui".
   it 'cortada depois de gravar a mensagem, a ação não vira falha: confere pelo dado na mesma hora', :aggregate_failures do
     allow_any_instance_of(Messages::MessageBuilder).to receive(:perform).and_wrap_original do |original| # rubocop:disable RSpec/AnyInstance

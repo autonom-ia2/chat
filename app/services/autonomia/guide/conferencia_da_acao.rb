@@ -7,6 +7,9 @@ class Autonomia::Guide::ConferenciaDaAcao
   MENSAGEM = 'POST conversations/:conversation_id/messages'.freeze
   CONVERSA_NOVA = 'POST conversations'.freeze
 
+  # O resultado aparece na conversa, e o número dela vem no corpo. Em `crm/`, o mesmo campo é outro id: não entra aqui.
+  VISTAS_NA_CONVERSA = ['integrations/linear', 'integrations/dyte', 'conversa_canal/reacoes', 'conversa_canal/convites_do_email'].freeze
+
   # Quando a ação começou, no diagnóstico do turno.
   COMECOU_EM = 'acao_comecou_em'.freeze
 
@@ -60,7 +63,8 @@ class Autonomia::Guide::ConferenciaDaAcao
   def saida? = [nil, '', 'outgoing'].include?(mensagem[:message_type])
 
   def conversa_da_acao
-    @caminho[:conversation_id].presence || (@caminho[:id].presence if @acao.include?(' conversations/:id'))
+    @caminho[:conversation_id].presence || (@caminho[:id].presence if @acao.include?(' conversations/:id')) ||
+      (@corpo[:conversation_id].presence if @acao.split.last.to_s.start_with?(*VISTAS_NA_CONVERSA))
   end
 
   def contato_da_acao
