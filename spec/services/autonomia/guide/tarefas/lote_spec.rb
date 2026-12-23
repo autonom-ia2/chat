@@ -202,11 +202,11 @@ RSpec.describe Autonomia::Guide::Tarefas::Lote do
       expect(tarefa.reload.status).to eq('concluida')
     end
 
-    # Uma mensagem a cada item, como numa conta movimentada.
+    # O que chega à conta com o lote andando. Fora do diário dele: a mensagem é de outro processo, não uma mudança do lote.
     def durante_o_lote
-      allow_any_instance_of(Autonomia::Guide::Acoes).to receive(:executar).and_wrap_original do |original, *argumentos| # rubocop:disable RSpec/AnyInstance
+      allow_any_instance_of(Autonomia::Guide::Tarefas::Preparo).to receive(:preparar).and_wrap_original do |original, *ids, **opcoes| # rubocop:disable RSpec/AnyInstance
         yield
-        original.call(*argumentos)
+        original.call(*ids, **opcoes)
       end
     end
 
