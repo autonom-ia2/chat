@@ -1,0 +1,62 @@
+# O que o primeiro acesso já sabe e a pessoa vai reencontrar quando voltar (#4087): a empresa e a proposta montada, com o
+# horário que ainda não tem caixa. O que foi montado de verdade mora nas tabelas de sempre; aqui fica só o que não tem
+# lugar nelas. O texto do site não é guardado na conta: é de terceiro e só serve à proposta (Redis, 1 dia).
+class Onboarding::Montagem::Ficha
+  CHAVE = 'primeiros_passos'.freeze
+  DO_SITE = %w[descricao trecho].freeze
+  DA_EMPRESA = %w[nome atividade cidade uf cnpj site conta].freeze
+
+  def initialize(account)
+    @account = account
+  end
+
+  def empresa
+    dados['empresa']&.merge(do_site)
+  end
+
+  def proposta
+    dados['proposta']
+  end
+
+  # As etiquetas que o Guia criou, para a correção tirar só as dele.
+  def etiquetas_criadas
+    Array(dados['etiquetas']).dup
+  end
+
+  # Empresa nova: a proposta que havia era de outra.
+  def guardar_empresa(empresa)
+    empresa = empresa.to_h.stringify_keys.compact_blank
+    guardar { |atual| atual.except('proposta').merge('empresa' => empresa.slice(*DA_EMPRESA)) }
+    Redis::Alfred.set(chave_do_site, empresa.slice(*DO_SITE).to_json, ex: 1.day.to_i)
+  end
+
+  def guardar_proposta(proposta)
+    guardar { |atual| atual.merge('proposta' => proposta) }
+  end
+
+  def guardar_etiquetas(ids)
+    guardar { |atual| atual.merge('etiquetas' => ids) }
+  end
+
+  private
+
+  def dados
+    @account.custom_attributes.to_h[CHAVE].to_h
+  end
+
+  # Trava a linha: custom_attributes guarda outras coisas da conta, e duas escritas ao mesmo tempo perderiam uma.
+  def guardar
+    @account.with_lock do
+      @account.update!(custom_attributes: @account.custom_attributes.to_h.merge(CHAVE => yield(dados)))
+    end
+  end
+
+  def do_site
+    texto = Redis::Alfred.get(chave_do_site)
+    texto.present? ? JSON.parse(texto) : {}
+  end
+
+  def chave_do_site
+    "onboarding:site_da_empresa:#{@account.id}"
+  end
+end

@@ -1,0 +1,63 @@
+require 'rails_helper'
+
+# #4087: as etapas do primeiro acesso, feitas na fila. A descoberta e a IA são dubladas.
+RSpec.describe 'Primeiros passos com o Guia', type: :request do
+  let(:account) { create(:account, name: 'Pneus Sul') }
+  let(:admin) { create(:user, account: account, role: :administrator) }
+  let(:base) { "/api/v1/accounts/#{account.id}/primeiros_passos" }
+  let(:achada) { Onboarding::Empresa::Achada.new(nome: 'Pneus Sul', cidade: 'Curitiba', uf: 'PR', site: 'pneussul.com.br', trecho: 'Texto do site') }
+
+  before { account.enable_features!('primeiros_passos_conversados') }
+
+  def descoberta(situacao, *achadas)
+    resultado = Onboarding::Empresa::Descoberta::Resultado.new(situacao: situacao, achadas: achadas, fontes: [], tempo_ms: 1)
+    allow(Onboarding::Empresa::Descoberta).to receive(:new).and_return(instance_double(Onboarding::Empresa::Descoberta, perform: resultado))
+  end
+
+  def etapa(nome, **outros)
+    perform_enqueued_jobs(only: Crm::Ai::InteractiveJob) do
+      post base, params: { etapa: nome, **outros }, headers: admin.create_new_auth_token, as: :json
+    end
+    expect(response).to have_http_status(:accepted)
+    get response.parsed_body['poll_url'], headers: admin.create_new_auth_token, as: :json
+    expect(response.parsed_body['status']).to eq('done')
+    response.parsed_body['result']
+  end
+
+  it 'não existe sem a flag nem para quem não é administrador' do
+    get base, headers: create(:user, account: account, role: :agent).create_new_auth_token, as: :json
+    expect(response).to have_http_status(:not_found)
+
+    account.disable_features!('primeiros_passos_conversados')
+    get base, headers: admin.create_new_auth_token, as: :json
+    expect(response).to have_http_status(:not_found)
+  end
+
+  it 'descobre, monta, e quem volta encontra o que já está pronto' do
+    descoberta(:clara, achada)
+
+    expect(etapa('empresa')).to eq('situacao' => 'clara', 'achadas' => [{ 'nome' => 'Pneus Sul', 'cidade' => 'Curitiba', 'uf' => 'PR',
+                                                                          'site' => 'pneussul.com.br' }])
+    montada = etapa('montar')
+    expect(montada['montado']['funil']['etapas'].size).to eq(4)
+
+    get base, headers: admin.create_new_auth_token, as: :json
+    expect(response.parsed_body).to eq(montada)
+  end
+
+  it 'na dúvida não guarda a empresa, e o que a pessoa conta vale' do
+    descoberta(:duvida, achada.candidata, achada.candidata)
+
+    expect(etapa('empresa')['achadas'].size).to eq(2)
+    get base, headers: admin.create_new_auth_token, as: :json
+    expect(response.parsed_body).to eq('empresa' => nil, 'montado' => nil)
+
+    expect(etapa('empresa', conta: 'Vendo pneu usado')['situacao']).to eq('clara')
+  end
+
+  it 'recusa etapa que não existe' do
+    post base, params: { etapa: 'apagar' }, headers: admin.create_new_auth_token, as: :json
+
+    expect(response).to have_http_status(:unprocessable_entity)
+  end
+end

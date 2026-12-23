@@ -1,0 +1,74 @@
+require 'rails_helper'
+
+# #4087 (5.1): o que montar para a empresa. A IA é dublada.
+RSpec.describe Onboarding::Montagem::Proposta do
+  let(:account) { create(:account) }
+  let(:empresa) { { 'nome' => 'Pneus Sul', 'atividade' => 'Comércio de pneus', 'cidade' => 'Curitiba', 'trecho' => 'Seg a sex 8h às 18h' } }
+  let(:client) { instance_double(Crm::Ai::ResponsesClient) }
+  let(:dias) do
+    (0..6).map { |dia| { 'dia' => dia, 'fechado' => dia.zero?, 'abre' => dia.zero? ? '' : '08:00', 'fecha' => dia.zero? ? '' : '18:00' } }
+  end
+  let(:resposta) do
+    { 'ramo' => 'Loja de pneus',
+      'funil' => { 'nome' => 'Clientes', 'venda' => true, 'exemplo' => { 'cliente' => 'Marcos', 'pedido' => '4 pneus' },
+                   'etapas' => ['Pediu preço', 'Orçamento enviado', 'Pago'].map { |nome| { 'nome' => nome, 'quando' => "Quando #{nome}" } } },
+      'etiquetas' => [{ 'nome' => 'Urgente', 'quando' => 'Parado na estrada', 'exemplo' => 'Furou!' }],
+      'horario' => { 'do_site' => true, 'dias' => dias }, 'agente' => { 'nome' => 'Duda', 'sobre' => 'Vende pneus.' },
+      'perguntas' => ['Tem pneu para Onix?', 'Faz hoje?'], 'fala' => '', 'mudou' => false }
+  end
+
+  before do
+    allow(Crm::Ai::CredentialResolver).to receive(:new).and_return(instance_double(Crm::Ai::CredentialResolver, resolve: { api_key: 'x' }))
+    allow(Crm::Ai::ResponsesClient).to receive(:new).and_return(client)
+    allow(client).to receive(:create) { { text: resposta.to_json } }
+  end
+
+  it 'monta com as palavras do ramo e manda o texto do site como dado' do
+    proposta = described_class.new(account: account, empresa: empresa).perform
+
+    expect(proposta).to eq(resposta.except('fala', 'mudou'))
+    expect(client).to have_received(:create) do |pedido|
+      expect(JSON.parse(pedido[:input])['empresa']).to include('nome' => 'Pneus Sul', 'do_site' => 'Seg a sex 8h às 18h')
+    end
+  end
+
+  it 'sem IA, a empresa não fica sem proposta' do
+    allow(client).to receive(:create).and_raise(Crm::Ai::ResponsesClient::Error, 'fora do ar')
+
+    proposta = described_class.new(account: account, empresa: empresa).perform
+
+    expect(proposta['funil']['etapas'].size).to eq(4)
+    expect(proposta['horario']['do_site']).to be(false)
+    expect(Onboarding::Montagem::Horario.new(proposta['horario'])).to be_valido
+  end
+
+  it 'com horário que não dá para gravar, vale a proposta de todas' do
+    dias.last['fecha'] = '07:00'
+
+    expect(described_class.new(account: account, empresa: empresa).perform.dig('funil', 'etapas').size).to eq(4)
+  end
+
+  describe '#corrigir' do
+    let(:atual) { resposta.except('fala', 'mudou').deep_dup }
+
+    it 'devolve a proposta com o que a pessoa pediu' do
+      nova = resposta.deep_merge('agente' => { 'nome' => 'Lu' }, 'fala' => 'Pronto, agora é Lu.', 'mudou' => true)
+      allow(client).to receive(:create).and_return({ text: nova.to_json })
+
+      resultado = described_class.new(account: account, empresa: empresa, atual: atual).corrigir('Quero que se chame Lu')
+
+      expect(resultado).to include('mudou' => true, 'fala' => 'Pronto, agora é Lu.')
+      expect(resultado.dig('proposta', 'agente', 'nome')).to eq('Lu')
+    end
+
+    it 'pergunta não muda nada, e falha da IA também não' do
+      allow(client).to receive(:create).and_return({ text: resposta.merge('fala' => 'Sim, pode.').to_json })
+      expect(described_class.new(account: account, empresa: empresa, atual: atual).corrigir('Dá para mudar depois?'))
+        .to eq('proposta' => atual, 'fala' => 'Sim, pode.', 'mudou' => false)
+
+      allow(client).to receive(:create).and_raise(Crm::Ai::ResponsesClient::Error, 'fora do ar')
+      expect(described_class.new(account: account, empresa: empresa, atual: atual).corrigir('Troca o nome'))
+        .to eq('proposta' => atual, 'fala' => nil, 'mudou' => false)
+    end
+  end
+end
