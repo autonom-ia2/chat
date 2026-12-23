@@ -85,7 +85,7 @@ en:
       no_description: 'I could not explain what I was about to do, so I will not do it.'
       irreversible: 'This deletes the record and cannot be undone.'
       already_done: 'This was already done. I will not do it again.'
-      not_done_yet: 'This has not been done yet. You can tap again.'
+      not_done_yet: 'It was not done. Tap "Yes, go ahead" to try again.'
       not_sure: 'I could not confirm whether this was done. Take a look before asking again.'
       in_progress: 'This is already being done. Wait a moment.'
       file:

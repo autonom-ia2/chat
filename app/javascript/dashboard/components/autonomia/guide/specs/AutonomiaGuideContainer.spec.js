@@ -543,7 +543,10 @@ describe('AutonomiaGuideContainer', () => {
     await flushPromises();
 
     const cartao = wrapper.get('[data-cartao-acao]');
-    expect(cartao.text()).toContain('AUTONOMIA_GUIDE.ACTION.NOT_SURE');
+    expect(cartao.text()).toContain(
+      'AUTONOMIA_GUIDE.ACTION.NOT_SURE_CONVERSATION'
+    );
+    expect(cartao.text()).not.toContain('AUTONOMIA_GUIDE.ACTION_CARD.TITLE');
     expect(findByLabel(wrapper, 'AUTONOMIA_GUIDE.ACTION.CONFIRM')).toBeFalsy();
     await findByLabel(
       wrapper,
@@ -552,6 +555,28 @@ describe('AutonomiaGuideContainer', () => {
     expect(routerPush).toHaveBeenCalledWith(
       expect.objectContaining({ name: 'inbox_conversation' })
     );
+  });
+
+  it('enquanto confere, diz isso e não mostra botão nem título', async () => {
+    useAutonomiaGuideStore().addAssistantMessage({
+      content: 'Posso criar para você.',
+      acao: ACAO,
+      pedidoId: 'p1',
+    });
+    AutonomiaGuideAPI.executarAcao.mockRejectedValueOnce(new Error('caiu'));
+    wrapper = mountGuide();
+    await flushPromises();
+
+    await findByLabel(wrapper, 'AUTONOMIA_GUIDE.ACTION.CONFIRM').trigger(
+      'click'
+    );
+    await flushPromises();
+
+    const cartao = wrapper.get('[data-cartao-acao]');
+    expect(cartao.find('[data-conferindo]').exists()).toBe(true);
+    expect(cartao.findAll('button')).toHaveLength(0);
+    expect(cartao.text()).not.toContain('AUTONOMIA_GUIDE.ACTION_CARD.TITLE');
+    expect(cartao.find('[data-sem-desfazer]').exists()).toBe(false);
   });
 
   // Sem tela que abra para ela, o botão pergunta de novo ao servidor.
@@ -569,6 +594,9 @@ describe('AutonomiaGuideContainer', () => {
       'click'
     );
     await flushPromises();
+    expect(wrapper.get('[data-cartao-acao]').text()).toContain(
+      'AUTONOMIA_GUIDE.ACTION.NOT_SURE_CHECK'
+    );
     await findByLabel(wrapper, 'AUTONOMIA_GUIDE.ACTION.CHECK_AGAIN').trigger(
       'click'
     );

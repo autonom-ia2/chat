@@ -10,12 +10,6 @@ class Autonomia::Guide::ConferenciaDaAcao
   # Quando a ação começou, no diagnóstico do turno.
   COMECOU_EM = 'acao_comecou_em'.freeze
 
-  # A tela de cada assunto, pelo começo da rota da ação.
-  TELAS = { 'conversations' => 'home', 'contacts' => 'contacts_dashboard_index', 'inboxes' => 'settings_inbox_list',
-            'labels' => 'labels_list', 'agents' => 'agent_list', 'seus_posts' => 'seus_posts_index',
-            'campaigns' => 'campaigns_journey_index', 'whatsapp_api_campaigns' => 'campaigns_journey_index',
-            'email_campaigns' => 'campaigns_journey_index', 'webhooks' => 'settings_integrations_webhook' }.freeze
-
   def initialize(account:, user:, acao:, dados:, turno: nil)
     @account = account
     @user = user
@@ -75,8 +69,8 @@ class Autonomia::Guide::ConferenciaDaAcao
   end
 
   def tela_do_assunto
-    rota = TELAS[@acao.split.last.to_s.split('/').first]
-    destino(rota) if rota
+    rota, parametros = ::Autonomia::Guide::TelaDoAssunto.de(@acao)
+    destino(rota, **parametros) if rota
   end
 
   def destino(rota, **params) = { 'route_name' => rota, 'params' => params.transform_values(&:to_s).stringify_keys, 'highlight' => nil }

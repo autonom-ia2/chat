@@ -85,7 +85,7 @@ pt_BR:
       no_description: 'Não consegui explicar o que ia fazer, então não vou fazer.'
       irreversible: 'Isto apaga o registro e não tem volta.'
       already_done: 'Isto já foi feito. Não vou fazer de novo.'
-      not_done_yet: 'Isto ainda não foi feito. Pode tocar de novo.'
+      not_done_yet: 'Não foi feito. Toque em "Sim, pode fazer" para tentar outra vez.'
       not_sure: 'Não deu para confirmar se isto foi feito. Dê uma olhada antes de pedir de novo.'
       in_progress: 'Isto já está sendo feito. Espere um instante.'
       file:
