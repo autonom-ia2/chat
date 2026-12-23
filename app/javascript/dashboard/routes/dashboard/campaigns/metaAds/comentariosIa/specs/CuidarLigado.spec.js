@@ -160,6 +160,80 @@ describe('CuidarLigado (#4059)', () => {
     expect(wrapper.find('[data-ia-ajustes]').exists()).toBe(false);
   });
 
+  it.each([
+    ['mandar para todos', 'material_pending', { can_send_all: true }],
+    ['mandar de novo', 'failed', { can_send_private: true, can_retry: true }],
+    ['ligar o envio', 'material', { can_turn_on_private: true }],
+    ['ligar de novo o envio', 'queue_off', { can_turn_on_private: true }],
+  ])(
+    'quem só vê, no grupo de %s: a quem mandar o link, sem o botão do grupo',
+    (_, kind, extra) => {
+      const wrapper = montar(
+        { to_see: [item('1', kind, extra), item('2', kind, extra)] },
+        { canManage: false }
+      );
+      expect(topo(wrapper)).toContain('2 pessoas');
+      expect(topo(wrapper)).toContain(
+        'Só quem cuida da conta manda daqui. Mande o link desta tela para essa pessoa.'
+      );
+      expect(wrapper.find('[data-ia-copiar-link]').exists()).toBe(true);
+      expect(botao(wrapper).exists()).toBe(false);
+    }
+  );
+
+  // #4049: o servidor recusa a escrita de quem só vê. Todos os motivos, sozinhos e em dupla, nos dois jeitos de responder.
+  it.each([
+    ['pt_BR', ['responda', 'toque em', 'peça para', 'pergunte se', 'ligue o']],
+    ['en', ['reply to', 'reply on', 'tap ', 'ask ', 'turn on']],
+  ])('quem só vê não lê nenhuma ordem de escrita (%s)', (locale, ordens) => {
+    const MOTIVOS = [
+      'complaint',
+      'material_pending',
+      'material_paused',
+      'material_older',
+      'material',
+      'queue_off',
+      'failed',
+      'expired',
+      'unsure',
+      'no_private',
+      'kept',
+      'no_permission',
+      'close_person',
+      'not_caught',
+      'unread',
+      'paused',
+      'waiting',
+      'um_motivo_novo',
+    ];
+    const PODE = {
+      can_send_private: true,
+      can_send_all: true,
+      can_retry: true,
+      can_turn_on_private: true,
+    };
+    [['comment'], ['private']].forEach(modes =>
+      MOTIVOS.forEach(kind =>
+        [{}, PODE].forEach(extra =>
+          [['1'], ['1', '2']].forEach(ids => {
+            const wrapper = montar(
+              { modes, to_see: ids.map(id => item(id, kind, extra)) },
+              { locale, canManage: false }
+            );
+            const lido = wrapper.text().toLowerCase();
+            expect([
+              kind,
+              ordens.filter(ordem => lido.includes(ordem)),
+            ]).toEqual([kind, []]);
+            expect(wrapper.find('[data-ia-primeira]').exists()).toBe(true);
+            expect(botao(wrapper).exists()).toBe(false);
+            wrapper.unmount();
+          })
+        )
+      )
+    );
+  });
+
   it('ninguém esperando: diz isso, com o nome de quem cuida só se estiver de pé', () => {
     const results = { sent: 3, replied: 1, public: 9 };
     expect(topo(montar({ results }))).toContain(

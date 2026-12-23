@@ -102,6 +102,32 @@ describe('MandarNoPrivado', () => {
     );
   });
 
+  // Com o teleporte de verdade: o de mentira recria o botão a cada mudança, e o foco se perderia só no teste.
+  it('o envio falhou: o erro é anunciado, e o foco fica no botão, que agora manda de novo', async () => {
+    const wrapper = montar(
+      MandarNoPrivado,
+      {
+        data: painelDoCuidado({ message: 'Oi!' }),
+        item: item(),
+        nome: '@lu',
+        pessoas: 12,
+        agente: AGENTE,
+      },
+      { teleporte: true }
+    );
+    const na = seletor => document.querySelector(`[data-ia-${seletor}]`);
+    const botao = na('mandar-confirmar');
+    botao.focus();
+    botao.click();
+    expect(wrapper.emitted('mandar')).toHaveLength(1);
+    await wrapper.setProps({ indo: true });
+    await wrapper.setProps({ indo: false, erro: true });
+
+    expect(na('mandar-erro').getAttribute('role')).toBe('alert');
+    expect(botao.textContent.trim()).toBe('Mandar de novo');
+    expect(document.activeElement).toBe(botao);
+  });
+
   it('falta o material: pede ele; "Continuar sem ele" não manda a mensagem que o promete, quem escreve é a dona', async () => {
     const wrapper = abrir({}, { faltaOMaterial: true });
     expect(wrapper.text()).toContain(

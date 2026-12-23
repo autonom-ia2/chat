@@ -8,6 +8,7 @@ import SeusPostsAPI from 'dashboard/api/seusPosts';
 import instagramClient from 'dashboard/api/channel/instagramClient';
 import FBChannel from 'dashboard/api/channel/fbChannel';
 import CuidarComentarios from '../CuidarComentarios.vue';
+import { SO_SEGUIDOR } from '../caminhoDoPrivado';
 import { ESPERA_DO_PRIVADO } from '../useCuidado';
 import { painelDoCuidado, rede } from './painelDoCuidado';
 
@@ -613,6 +614,69 @@ describe('CuidarComentarios (#2212)', () => {
       await flushPromises();
       expect(janela(wrapper).attributes('data-ia-mandar')).toBe('mensagem');
       expect(ComentariosIaAPI.mandarPrivado).not.toHaveBeenCalled();
+    });
+
+    describe('o envio para todos terminou', () => {
+      const naoFoi = id =>
+        esperando({ id, author: `p_${id}`, kind: 'failed', can_retry: true });
+      const terminou = (queue, to_see = [], extra = {}) =>
+        ligado(to_see, {
+          modes: ['comment', 'private'],
+          queue: { waiting: 0, retrying: [], hours: 0, missed: 0, ...queue },
+          ...extra,
+        });
+
+      it.each([
+        ['direct', 38, 'Pronto. 38 pessoas receberam.'],
+        ['direct', 1, 'Pronto. 1 pessoa recebeu.'],
+        [SO_SEGUIDOR, 38, 'Pronto. O convite chegou para 38 pessoas.'],
+        [SO_SEGUIDOR, 1, 'Pronto. O convite chegou para 1 pessoa.'],
+      ])('%s, %s receberam: "%s"', async (delivery, retried, frase) => {
+        terminou({ retried }, [], { delivery });
+        expect(recado(await montar())).toBe(frase);
+      });
+
+      it('só uma parte recebeu: a boa notícia no alto, e quem faltou na fila, com "Mandar de novo"', async () => {
+        terminou({ retried: 10, missed: 2 }, [naoFoi('1'), naoFoi('2')]);
+        const wrapper = await montar();
+        expect(recado(wrapper)).toBe('Pronto. 10 pessoas receberam.');
+        expect(topo(wrapper)).toContain('2 pessoas não receberam a mensagem');
+        expect(wrapper.find('[data-ia-botao]').text()).toBe('Mandar de novo');
+      });
+
+      it.each([
+        ['ninguém recebeu', { retried: 0, missed: 2 }, {}],
+        ['ainda está mandando', { retried: 5, retrying: ['3'] }, {}],
+        ['não deu para ler', { retried: 36 }, { status: 'needs_login' }],
+      ])('%s: não diz "Pronto"', async (_, queue, extra) => {
+        terminou(queue, [naoFoi('1'), naoFoi('2')], extra);
+        const wrapper = await montar();
+        expect(wrapper.find('[data-ia-recado]').exists()).toBe(false);
+        expect(wrapper.text()).not.toContain('Pronto.');
+      });
+    });
+
+    it('para todos: o envio falha; a janela fica com o erro, e o mesmo botão manda de novo', async () => {
+      const pediu = id =>
+        esperando({ id, author: `p_${id}`, can_send_all: true });
+      ligado([pediu('1'), pediu('2')], { modes: ['comment', 'private'] });
+      ComentariosIaAPI.mandarATodos.mockRejectedValueOnce(new Error('x'));
+      const wrapper = await montar();
+      const confirmar = () => wrapper.find('[data-ia-mandar-confirmar]');
+      await wrapper.find('[data-ia-botao]').trigger('click');
+      await flushPromises();
+      await confirmar().trigger('click');
+      await flushPromises();
+      expect(wrapper.find('[data-ia-mandar-erro]').text()).toBe(
+        'Não saiu. Toque em Mandar de novo. Ninguém recebe duas vezes.'
+      );
+      expect(confirmar().text()).toBe('Mandar de novo');
+
+      ComentariosIaAPI.mandarATodos.mockResolvedValue({ data: { queued: 2 } });
+      await confirmar().trigger('click');
+      await flushPromises();
+      expect(ComentariosIaAPI.mandarATodos).toHaveBeenCalledTimes(2);
+      expect(janela(wrapper).exists()).toBe(false);
     });
 
     it('"Mandar de novo" para todos sai no toque; se falhar, a linha do alto diz', async () => {
