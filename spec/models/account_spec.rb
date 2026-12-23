@@ -372,8 +372,7 @@ RSpec.describe Account do
         feature_automacao_porta: 2_199_023_255_552,
         feature_agente_ferramentas_prontas_bases: 4_398_046_511_104, feature_agente_ferramentas_prontas_premium: 8_796_093_022_208,
         feature_relacionamentos_novo: 17_592_186_044_416, feature_agente_ferramentas_prontas_ip_proprio: 35_184_372_088_832,
-        feature_automacao_passos_novos: 70_368_744_177_664,
-        feature_automacao_no_crm: 140_737_488_355_328,
+        feature_automacao_passos_novos: 70_368_744_177_664, feature_automacao_no_crm: 140_737_488_355_328,
         # #2897: carteira_seguros depois dela, 49 pela ordem do features.yml (1 << 48 = 281474976710656).
         feature_carteira_seguros: 281_474_976_710_656,
         # #2881: agente_modelos_seguro depois dela, 50 (1 << 49 = 562949953421312), Orquestração (12/11). Flag nova entra no fim.
