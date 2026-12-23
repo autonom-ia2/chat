@@ -254,6 +254,13 @@ const alertar = (texto, podeRepetir = false) => {
   }
   alerta.value = texto;
 };
+// Caiu no meio: o "Desfazer" continua ali, e a frase diz o que falhou.
+const desfazerDoAviso = async () => {
+  await aviso.value.desfazer?.();
+  if (aviso.value.desfazer && alerta.value) {
+    alerta.value = tg('AVISOS.NAO_DESFEZ');
+  }
+};
 const focarTitulo = async () => {
   await nextTick();
   corpo.value
@@ -732,6 +739,7 @@ watch(
       dialogoDeApagar,
       dialogoDeApagarDeFora,
       dialogoDaProposta,
+      dialogoDoMotivo,
     ].forEach(pergunta => pergunta.value?.fechar());
     dizer(id && chegada?.id === id ? chegada.texto : '');
     chegada = null;
@@ -861,7 +869,7 @@ onMounted(() => {
           :texto="aviso.texto"
           :pode-desfazer="Boolean(aviso.desfazer)"
           :desfazendo="Boolean(aberto.ocupado.value)"
-          @desfazer="aviso.desfazer?.()"
+          @desfazer="desfazerDoAviso"
         />
         <p
           v-if="alerta"

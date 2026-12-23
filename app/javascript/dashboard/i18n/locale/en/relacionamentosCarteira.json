@@ -232,6 +232,7 @@
         "APOLICE_NOVA_DO_PDF": "New policy saved. The previous one is marked as renewed.",
         "HISTORICO_BAIXADO": "History downloaded.",
         "DESFEITO": "Undone.",
+        "NAO_DESFEZ": "I could not undo that. Try again.",
         "NAO_PODE_FECHAR_A_RENOVACAO": "You do not have permission to change the renewal of this policy. Ask an account administrator or whoever is in charge of renewals.",
         "NAO_DEU": "I could not do that. Try again.",
         "DESFAZER": "Undo",
@@ -696,7 +697,7 @@
       "MUDOU": {
         "TITULO": "The PDF is different from the record",
         "APOIO": "Choose what to take from the PDF. What you do not choose stays as it is.",
-        "OUTRA_APOLICE": "The insurer or the policy number in the PDF is not the one saved. This PDF may be from another policy: check before using anything from it.",
+        "OUTRA_APOLICE": "The policy number in the PDF is a different one. Check before saving.",
         "OUTRA_SEGURADORA": "The insurer in the PDF is a different one. Check before saving.",
         "USAR": "Use what is in the PDF",
         "CONFIRA": "Check: I found this without certainty.",

@@ -232,6 +232,7 @@
         "APOLICE_NOVA_DO_PDF": "Apólice nova guardada. O seguro anterior ficou como renovado.",
         "HISTORICO_BAIXADO": "Histórico baixado.",
         "DESFEITO": "Desfeito.",
+        "NAO_DESFEZ": "Não consegui desfazer. Tente de novo.",
         "NAO_PODE_FECHAR_A_RENOVACAO": "Você não tem permissão para mexer na renovação deste seguro. Peça a um administrador da conta ou a quem cuida das renovações.",
         "NAO_DEU": "Não consegui fazer isso. Tente de novo.",
         "DESFAZER": "Desfazer",
@@ -696,7 +697,7 @@
       "MUDOU": {
         "TITULO": "O PDF está diferente do cadastro",
         "APOIO": "Escolha o que trazer do PDF. O que você não escolher fica como está.",
-        "OUTRA_APOLICE": "A seguradora ou o número da apólice no PDF não são os guardados. Este PDF pode ser de outra apólice: confira antes de usar qualquer coisa dele.",
+        "OUTRA_APOLICE": "O número da apólice no PDF é outro. Confira antes de guardar.",
         "OUTRA_SEGURADORA": "A seguradora no PDF é outra. Confira antes de guardar.",
         "USAR": "Usar o que está no PDF",
         "CONFIRA": "Confira: achei isto sem certeza.",

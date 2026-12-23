@@ -1,9 +1,9 @@
 // #4066 — a fila dos PDFs para conferir, na aba Seguros: "Conferir" abre o
 // primeiro, na ordem da lista, e "Conferir o próximo" anda até acabar: cada
 // seguro é oferecido uma vez, resolvido ou não. "Conferir" e abrir pela linha
-// começam outra passada. Quem abre
-// um seguro pelo grupo "PDF para conferir" também está na fila; por outro grupo,
-// não (o rodapé da gaveta muda, carteira/rodapeDoSeguro.js).
+// começam outra passada. Quem abre um seguro pelo grupo "PDF para conferir"
+// também está na fila; por outro grupo, não (o rodapé da gaveta muda,
+// carteira/rodapeDoSeguro.js).
 //   lista: o estado da lista (lista/useLista.js)
 //   abrir, fechar: o seguro aberto (carteira/useApoliceNaUrl.js)
 import { computed, ref } from 'vue';
@@ -21,15 +21,16 @@ export const useFilaDePdfs = ({ lista, abrir, fechar }) => {
   const esperando = computed(() =>
     lista.itens.value.filter(seguro => seguro.pdfParaConferir)
   );
+  const faltam = computed(() =>
+    esperando.value.filter(({ id }) => !vistos.value.includes(id))
+  );
   // Primeiro os de baixo, depois os de cima.
-  const proximo = computed(() => {
-    const faltam = esperando.value.filter(
-      ({ id }) => !vistos.value.includes(id)
-    );
-    return (
-      faltam.find(({ id }) => !acima.value.includes(id)) ?? faltam[0] ?? null
-    );
-  });
+  const proximo = computed(
+    () =>
+      faltam.value.find(({ id }) => !acima.value.includes(id)) ??
+      faltam.value[0] ??
+      null
+  );
 
   const abrirNaFila = id => {
     const ids = esperando.value.map(seguro => seguro.id);
@@ -37,6 +38,9 @@ export const useFilaDePdfs = ({ lista, abrir, fechar }) => {
     vistos.value = [...vistos.value, id];
     naFila.value = true;
     abrir(id);
+    // Quem espera pode não estar na página à vista: a seguinte chega antes de
+    // a fila acabar.
+    if (faltam.value.length <= 1 && lista.temMais.value) lista.mostrarMais();
   };
   const comecar = id => {
     vistos.value = [];

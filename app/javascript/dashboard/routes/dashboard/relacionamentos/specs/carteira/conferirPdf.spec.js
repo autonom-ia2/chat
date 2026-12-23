@@ -399,7 +399,7 @@ describe('a gaveta', () => {
     await clicar(w, daCarteira('desfazer'));
 
     expect(textoDe(w, daCarteira('alerta-da-gaveta'))).toBe(
-      'Não consegui fazer isso. Tente de novo.'
+      'Não consegui desfazer. Tente de novo.'
     );
     expect(avisoVivo(w)).toContain('Cadastro corrigido.');
 
@@ -505,6 +505,19 @@ describe('a gaveta', () => {
       await assentar();
       expect(conferirPdf).not.toHaveBeenCalled();
       expect(temAlerta(w)).toBe(false);
+    });
+
+    it('o "Voltar" também fecha a pergunta "Por que não renovou?"', async () => {
+      const seguro = vi.fn(async id => ({ ...CONFERIDO, id }));
+      const w = await abrir(CONFERIDO, { seguro });
+      const motivo = w.getComponent({ name: 'DialogoMotivo' });
+      motivo.vm.abrir();
+      await assentar();
+      expect(w.find(daCarteira('motivo')).exists()).toBe(true);
+
+      await w.setProps({ apoliceId: 8 });
+      await assentar();
+      expect(w.find(daCarteira('motivo')).exists()).toBe(false);
     });
 
     it('a pergunta confirma o aviso de quando abriu, mesmo que ele já tenha saído', async () => {
@@ -801,7 +814,7 @@ describe('o diálogo de trocar o PDF', () => {
       ],
     });
     expect(textoDe(soONumero.w, daCarteira('outra-apolice'))).toContain(
-      'Este PDF pode ser de outra apólice'
+      'O número da apólice no PDF é outro.'
     );
   });
 });
@@ -813,7 +826,9 @@ describe('a fila de "Conferir"', () => {
       itens: ref(itens),
       grupo: ref(grupo),
       erro: ref(false),
+      temMais: ref(false),
       atualizar: vi.fn(),
+      mostrarMais: vi.fn(),
       mudarConsulta: vi.fn(async consulta => {
         lista.grupo.value = consulta.grupo;
       }),
@@ -836,6 +851,26 @@ describe('a fila de "Conferir"', () => {
     lista.itens.value = lista.itens.value.filter(item => item.id !== id);
     await nextTick();
   };
+
+  it('perto do fim da página, traz a seguinte, e quem ficou sem resolver não volta', async () => {
+    const fila = comLista([PENDE(1), PENDE(2), PENDE(3)]);
+    fila.lista.temMais.value = true;
+    fila.lista.mostrarMais.mockImplementation(() => {
+      fila.lista.itens.value = [...fila.lista.itens.value, PENDE(4)];
+      fila.lista.temMais.value = false;
+    });
+
+    await fila.conferir();
+    expect(fila.lista.mostrarMais).not.toHaveBeenCalled();
+
+    const vistos = [fila.apolice.value];
+    while (fila.temProximo.value) {
+      fila.conferirProximo();
+      vistos.push(fila.apolice.value);
+    }
+    expect(vistos).toEqual([1, 2, 3, 4]);
+    expect(fila.lista.mostrarMais).toHaveBeenCalledTimes(1);
+  });
 
   it('"Conferir" limpa a busca, abre o primeiro e anda até o último', async () => {
     const fila = comLista([PENDE(1), PENDE(2), PENDE(3)]);
