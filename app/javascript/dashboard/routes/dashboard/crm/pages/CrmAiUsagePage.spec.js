@@ -183,6 +183,69 @@ describe('CrmAiUsagePage', () => {
     expect(wrapper.text()).toContain('90');
   });
 
+  // #4085: o que roda na chave da plataforma conta como uso, à parte, e nunca entra no gasto da conta.
+  it('shows what is on us apart, and a live use on us never changes the spend', async () => {
+    const base = makePayload();
+    const wrapper = await mountPage(
+      makePayload({
+        totals: { ...base.totals, usage_count: 5 },
+        por_nossa_conta: { usage_count: 3 },
+        history: {
+          ...base.history,
+          rows: [
+            ...base.history.rows,
+            {
+              id: 1,
+              created_at: '2026-06-28T10:00:00Z',
+              resource: 'Guia da Plataforma',
+              total_tokens: 15,
+              por_nossa_conta: true,
+            },
+          ],
+        },
+      })
+    );
+    const onUs = () => wrapper.get('[data-por-nossa-conta]').text();
+
+    expect(onUs()).toContain('On us');
+    expect(onUs()).toContain("You don't pay for this.");
+    expect(onUs()).toContain('3 uses');
+    expect(wrapper.findAll('tbody tr')[1].text()).toContain('On us');
+
+    emitterHandlers[BUS_EVENTS.CRM_AI_USAGE_CREATED]({
+      id: 9,
+      resource: 'Guia da Plataforma',
+      created_at: '2026-06-28T12:01:00Z',
+      total_tokens: 90,
+      por_nossa_conta: true,
+    });
+    await wrapper.vm.$nextTick();
+
+    expect(onUs()).toContain('4 uses');
+    expect(wrapper.text()).toContain('R$123.45');
+    expect(wrapper.get('[data-test-id="resource-bars"]').text()).not.toContain(
+      'Guia da Plataforma'
+    );
+
+    emitterHandlers[BUS_EVENTS.CRM_AI_USAGE_CREATED]({
+      id: 10,
+      resource: 'Assistente de respostas',
+      created_at: '2026-06-28T12:02:00Z',
+      total_tokens: 90,
+      cost_usd: 1,
+    });
+    await wrapper.vm.$nextTick();
+
+    // R$ 123,45 + 5,50 divididos pelos 3 usos pagos, não pelos 7.
+    expect(wrapper.text()).toContain('R$42.98');
+  });
+
+  it('leaves the line out when nothing ran on us', async () => {
+    const wrapper = await mountPage();
+
+    expect(wrapper.find('[data-por-nossa-conta]').exists()).toBe(false);
+  });
+
   // #1969: sem financial_view o servidor manda só contagens; a tela mostra uso, nunca dinheiro.
   it('shows usage without money when the payload has no values', async () => {
     const wrapper = await mountPage({

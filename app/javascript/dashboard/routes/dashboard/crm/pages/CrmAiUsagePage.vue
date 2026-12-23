@@ -95,11 +95,23 @@ const rateUnavailable = computed(
   () => exchangeRate.value.rate_unavailable === true
 );
 const spendByResource = computed(() => payload.value?.spend_by_resource || []);
+// #4085: o que roda na chave da plataforma, só com o número de usos. Não entra no gasto nem nos recursos.
+const onUsCount = computed(() =>
+  Number(payload.value?.por_nossa_conta?.usage_count || 0)
+);
 const historyRows = computed(() => payload.value?.history?.rows || []);
 const timeSeries = computed(() => payload.value?.time_series || []);
 
 const formatNumber = value =>
   new Intl.NumberFormat(resolvedLocale.value).format(Number(value || 0));
+
+const onUsLabel = computed(() =>
+  t(
+    'CRM_AI_USAGE.SEM_VALORES.USOS',
+    { n: formatNumber(onUsCount.value) },
+    onUsCount.value
+  )
+);
 
 const formatMoney = (value, currency = 'BRL') =>
   new Intl.NumberFormat(resolvedLocale.value, {
@@ -299,7 +311,10 @@ const exportCsv = async () => {
 const applyDeltaToTotals = delta => {
   const currentTotals = totals.value;
   const usageCount = Number(currentTotals.usage_count || 0) + 1;
-  if (!comValores.value) {
+  if (delta.por_nossa_conta) {
+    payload.value.por_nossa_conta = { usage_count: onUsCount.value + 1 };
+  }
+  if (!comValores.value || delta.por_nossa_conta) {
     payload.value.totals = { ...currentTotals, usage_count: usageCount };
     return;
   }
@@ -307,14 +322,15 @@ const applyDeltaToTotals = delta => {
     currentTotals.period_spend,
     moneyForDelta(delta)
   );
+  const paidCount = usageCount - onUsCount.value;
   payload.value.totals = {
     ...currentTotals,
     usage_count: usageCount,
     period_spend: periodSpend,
     average_cost: {
-      cost_usd: periodSpend.cost_usd / usageCount,
+      cost_usd: periodSpend.cost_usd / paidCount,
       cost_brl:
-        periodSpend.cost_brl == null ? null : periodSpend.cost_brl / usageCount,
+        periodSpend.cost_brl == null ? null : periodSpend.cost_brl / paidCount,
       rate_unavailable: periodSpend.rate_unavailable,
     },
   };
@@ -418,7 +434,8 @@ const applyDeltaToHistory = delta => {
     cached_tokens: delta.cached_tokens,
     output_tokens: delta.output_tokens,
     total_tokens: delta.total_tokens,
-    ...(comValores.value ? moneyForDelta(delta) : {}),
+    ...(delta.por_nossa_conta ? { por_nossa_conta: true } : {}),
+    ...(comValores.value && !delta.por_nossa_conta ? moneyForDelta(delta) : {}),
   });
 
   payload.value.history = {
@@ -436,7 +453,7 @@ const applyRealtimeUsage = delta => {
     return;
 
   applyDeltaToTotals(delta);
-  applyDeltaToResource(delta);
+  if (!delta.por_nossa_conta) applyDeltaToResource(delta);
   applyDeltaToSeries(delta);
   applyDeltaToHistory(delta);
 };
@@ -475,7 +492,7 @@ onMounted(fetchUsage);
 
       <div class="flex flex-wrap items-center gap-3">
         <div
-          class="flex items-center h-9 p-1 border rounded-lg border-n-weak bg-n-alpha-black2"
+          class="flex items-center p-1 border rounded-lg border-n-weak bg-n-alpha-black2"
           role="group"
           :aria-label="t('CRM_AI_USAGE.PERIOD_LABEL')"
         >
@@ -483,7 +500,7 @@ onMounted(fetchUsage);
             v-for="period in PERIODS"
             :key="period.key"
             type="button"
-            class="h-7 px-3 text-sm rounded-md text-n-slate-11"
+            class="h-11 px-4 text-sm rounded-md text-n-slate-11"
             :class="
               selectedPeriodKey === period.key
                 ? 'bg-n-solid-1 text-n-slate-12 shadow-sm'
@@ -562,20 +579,27 @@ onMounted(fetchUsage);
           <h2 class="mb-4 text-sm font-medium text-n-slate-12">
             {{ resourceSectionLabel }}
           </h2>
-          <p v-if="!hasResourceSpend" class="m-0 text-sm text-n-slate-11">
+          <p
+            v-if="!hasResourceSpend && (comValores || !onUsCount)"
+            class="m-0 text-sm text-n-slate-11"
+          >
             {{ t('CRM_AI_USAGE.EMPTY.RESOURCE') }}
           </p>
-          <div v-else class="flex flex-col gap-3" data-test-id="resource-bars">
+          <div
+            v-if="hasResourceSpend"
+            class="flex flex-col gap-3"
+            data-test-id="resource-bars"
+          >
             <div
               v-for="resource in resourceRows"
               :key="resource.resource"
-              class="grid items-center grid-cols-[minmax(0,11rem)_minmax(0,1fr)_5rem] gap-3"
+              class="grid items-center grid-cols-[minmax(0,1fr)_auto] sm:grid-cols-[minmax(0,11rem)_minmax(0,1fr)_5rem] gap-x-3 gap-y-2"
             >
               <span class="text-sm truncate text-n-slate-11">
                 {{ resource.resource }}
               </span>
               <div
-                class="h-5 overflow-hidden rounded-md bg-n-alpha-black2"
+                class="h-5 overflow-hidden rounded-md order-last col-span-2 sm:order-none sm:col-span-1 bg-n-alpha-black2"
                 :aria-label="resource.resource"
               >
                 <div
@@ -587,6 +611,29 @@ onMounted(fetchUsage);
                 {{ resourceValue(resource) }}
               </span>
             </div>
+          </div>
+          <div
+            v-if="onUsCount"
+            data-por-nossa-conta
+            class="grid grid-cols-[minmax(0,1fr)_auto] items-start gap-3"
+            :class="{
+              'mt-3 pt-3 sm:mt-4 sm:pt-4 border-t border-n-weak':
+                hasResourceSpend || comValores,
+            }"
+          >
+            <div class="flex flex-col gap-2">
+              <span class="text-sm text-n-slate-12">
+                {{ t('CRM_AI_USAGE.ON_US.LABEL') }}
+              </span>
+              <span class="text-sm text-n-slate-11">
+                {{ t('CRM_AI_USAGE.ON_US.HINT') }}
+              </span>
+            </div>
+            <span
+              class="text-sm font-medium text-right whitespace-nowrap text-n-slate-12"
+            >
+              {{ onUsLabel }}
+            </span>
           </div>
         </section>
 
@@ -667,9 +714,18 @@ onMounted(fetchUsage);
                 </td>
                 <td
                   v-if="comValores"
-                  class="px-5 py-3 font-medium text-right text-n-slate-12"
+                  class="px-5 py-3 text-right whitespace-nowrap"
+                  :class="
+                    row.por_nossa_conta
+                      ? 'font-normal text-n-slate-11'
+                      : 'font-medium text-n-slate-12'
+                  "
                 >
-                  {{ formatMoneyPayload(row) }}
+                  {{
+                    row.por_nossa_conta
+                      ? t('CRM_AI_USAGE.ON_US.LABEL')
+                      : formatMoneyPayload(row)
+                  }}
                 </td>
               </tr>
             </tbody>

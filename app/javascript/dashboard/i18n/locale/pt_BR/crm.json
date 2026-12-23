@@ -191,13 +191,13 @@
         "WEEK": "Gasto na semana",
         "MONTH": "Gasto no mês"
       },
-      "SPEND_INFO": "Custo total da IA no período selecionado.",
+      "SPEND_INFO": "Quanto a IA custou para você no período.",
       "USAGE": "Usos da IA",
-      "USAGE_INFO": "Quantidade de usos da IA no período selecionado.",
+      "USAGE_INFO": "Todos os usos da IA no período, inclusive os que são por nossa conta.",
       "SAVINGS": "Economia automática",
       "SAVINGS_INFO": "Economia estimada pelo reaproveitamento de contexto da IA. Economia atual: {percentage}%.",
       "AVERAGE": "Custo médio por uso",
-      "AVERAGE_INFO": "Gasto total dividido pelos usos da IA no período selecionado."
+      "AVERAGE_INFO": "Seu gasto dividido pelos usos que você paga."
     },
     "SECTIONS": {
       "SPEND_BY_RESOURCE": "Gasto por recurso",
@@ -217,9 +217,13 @@
       "COST": "Custo"
     },
     "EMPTY": {
-      "RESOURCE": "Nenhum gasto de IA registrado neste período.",
+      "RESOURCE": "Você não teve gasto com IA neste período.",
       "SERIES": "Nenhum gasto de IA registrado neste período.",
       "HISTORY": "Nenhum uso de IA registrado neste período."
+    },
+    "ON_US": {
+      "LABEL": "Por nossa conta",
+      "HINT": "Você não paga por isso."
     },
     "TABLE_NOTICE": "Mostramos só o uso. O conteúdo das conversas nunca aparece aqui.",
     "PRIVACY_FOOTER": "Nunca mostramos o conteúdo das conversas com a IA.",
