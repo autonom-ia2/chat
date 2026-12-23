@@ -113,7 +113,24 @@ RSpec.describe Autonomia::Guide::PaginasSeguintes do
 
     expect(ler(trecho: { item: '3' })).to include('Item 3')
     expect(lidas).to eq([1])
-    expect(ler(trecho: { item: '999' })).to include('O item 999 não está')
+    expect(ler(trecho: { item: '999' })).to include('O item 999 não está nas páginas 1 a 4', 'A lista acaba aí')
+  end
+
+  it 'parou no limite sem achar o item: diz o que já leu e qual é a próxima página', :aggregate_failures do
+    plataforma_com(300)
+    texto = ler(trecho: { item: '299' })
+
+    expect(texto).to include('O item 299 não está nas páginas 1 a 6', 'é a página 7')
+    expect(lidas).to eq([1, 2, 3, 4, 5, 6])
+  end
+
+  it 'a página que falhou não conta como lida: ela é a próxima' do
+    plataforma_com(34)
+    interna = Autonomia::Guide::ChamadaInterna.new(user: nil)
+    primeira = interna.chamar(:get, '', filtros: {})
+    allow(interna).to receive(:chamar).and_invoke(->(*, **) { primeira }, ->(*, **) { raise 'caiu' })
+
+    expect(ler(trecho: { item: '23' })).to include('O item 23 não está na página 1', 'é a página 2')
   end
 
   it 'planilha exportada lida com campos chega como texto' do
