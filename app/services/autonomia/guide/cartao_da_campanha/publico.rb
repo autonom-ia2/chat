@@ -87,11 +87,14 @@ module Autonomia::Guide::CartaoDaCampanha::Publico
     return if publico.nil?
 
     nome = publico.name.presence || publico.campaign_name
-    total = publico.channels.to_h.dig(canal, 'count')
+    total = publico.channels.to_h.dig(canal, 'count') || importados(publico, canal)
     return ninguem('do_publico', nome: nome) if total&.zero?
 
     total ? texto('publico', nome: nome, pessoas: ate(total)) : nome
   end
+
+  # A lista antiga não tem a conta por canal: vale quantos contatos entraram, como a plataforma confere ao criar.
+  def importados(publico, canal) = (publico.imported_contacts_count unless publico.audience? || canal == 'email')
 
   def ate(total) = (@pessoas = texto('ate_pessoas', count: total, total: numero(total)))
 

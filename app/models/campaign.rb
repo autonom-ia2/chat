@@ -141,8 +141,9 @@ class Campaign < ApplicationRecord
       candidate['name'] == params['name'] && candidate['language'].to_s.casecmp?(params['language'].to_s)
     end
     text = CampaignJourney::TemplateVariableKeys.component(template, 'BODY')&.dig('text')
-    values = params.dig('processed_params', 'body') if params['processed_params'].is_a?(Hash)
-    CampaignJourney::TemplatePlaceholders.render(text, values.is_a?(Hash) ? values : {})
+    values = params['processed_params'].is_a?(Hash) ? params['processed_params'] : {}
+    # The old format has no parts: the values come straight in processed_params.
+    CampaignJourney::TemplatePlaceholders.render(text, values['body'].is_a?(Hash) ? values['body'] : values)
   end
 
   def validate_url

@@ -217,6 +217,17 @@ RSpec.describe Autonomia::Guide::CartaoDaCampanha do
     expect(detalhe).not_to include('dalam 10')
   end
 
+  it 'lista antiga, sem a conta por canal, diz quantos contatos entraram', :aggregate_failures do
+    caixa = create(:inbox, account: conta, channel: create(:channel_sms, account: conta))
+    publico = conta.campaign_imports.create!(user: admin, status: :completed, mode: 'single_label', name: 'Clientes', campaign_name: 'Clientes',
+                                             imported_contacts_count: 900)
+    corpo = { channel: 'sms', campaign_import_id: publico.id, campaign: { title: 'Natal', inbox_id: caixa.id, message: 'Oi' } }
+    texto = descrever('POST campaign_journey/campaigns', corpo: corpo)
+
+    expect(texto[:detalhe]).to include('Para quem: até 900 pessoas do público Clientes')
+    expect(texto[:alcance]).to eq('Vai para até 900 pessoas.')
+  end
+
   it 'variável do modelo sem ligação com o público leva a completar, mesmo preenchida no modelo' do
     canal = create(:channel_whatsapp, account: conta, provider: 'whatsapp_cloud', sync_templates: false, validate_provider_config: false)
     publico = conta.campaign_imports.create!(user: admin, status: :completed, mode: 'single_label', name: 'Clientes', campaign_name: 'Clientes',

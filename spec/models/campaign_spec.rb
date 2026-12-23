@@ -202,6 +202,15 @@ RSpec.describe Campaign do
       expect(campaign.message).to eq('Paket Anda sudah dikirim. Paket akan sampai dalam 3 hari kerja.')
     end
 
+    it 'fills the template text from parameters in the old format' do
+      channel = create(:channel_whatsapp, provider: 'whatsapp_cloud', sync_templates: false, validate_provider_config: false)
+      params = { 'name' => 'sample_shipping_confirmation', 'language' => 'id', 'processed_params' => { '1' => '3' } }
+      campaign = build(:campaign, account: channel.account, inbox: channel.inbox, message: nil, template_params: params)
+
+      expect(campaign).to be_valid
+      expect(campaign.message).to include('dalam 3 hari kerja')
+    end
+
     it 'still asks for the message on a WhatsApp inbox without templates' do
       channel = create(:channel_twilio_sms, medium: :whatsapp)
       inbox = create(:inbox, channel: channel, account: channel.account)
