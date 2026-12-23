@@ -93,6 +93,7 @@ const {
   mandarDeNovo,
   mandarATodos,
   relerSemErro,
+  foiAlcancado,
 } = useCuidado(() => props.target);
 // #2454: "O que eu vi na foto" no passo 1, só com a flag meta_ads_comentarios_ia.
 const { isCloudFeatureEnabled, accountScopedRoute } = useAccount();
@@ -796,8 +797,10 @@ const verSeSaiu = async (item, { espera = 0, duvida = 'nao_sei' } = {}) => {
     leu = await relerSemErro();
   }
   if (deQuem !== props.target.id) return;
-  if (leu && !naLista(item.id)) saiuDaTela(item, 'RESOLVIDO');
-  else ficouNaTela(item, leu ? 'nao_saiu' : duvida);
+  const saiu = !naLista(item.id);
+  if (leu && saiu && foiAlcancado(item.created_time))
+    saiuDaTela(item, 'RESOLVIDO');
+  else ficouNaTela(item, leu && !saiu ? 'nao_saiu' : duvida);
 };
 const conferirResposta = async () => {
   const item = respondendo.value;
@@ -869,7 +872,10 @@ async function enviarPendente() {
     // Entrou com a janela aberta, e o comentário já não espera: alguém respondeu, ou ele foi apagado.
     // Sem a leitura daquela rede (no anúncio, a outra pode ter vindo sozinha), não dá para saber: a resposta fica na janela, sem enviar.
     if (!pendente || respondendo.value?.id !== pendente) return;
-    if (leuARede(respondendo.value.network))
+    if (
+      leuARede(respondendo.value.network) &&
+      foiAlcancado(respondendo.value.created_time)
+    )
       saiuDaTela(respondendo.value, 'RESOLVIDO', 'neutro');
     else ficouNaTela(respondendo.value, 'nao_saiu');
     return;

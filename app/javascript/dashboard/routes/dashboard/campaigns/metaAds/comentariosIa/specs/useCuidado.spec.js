@@ -573,6 +573,31 @@ describe('useCuidado: o privado do agente (#3489)', () => {
     expect(cuidado.privados.value['c-1'].fase).toBe('saiu');
   });
 
+  it('mais comentários recentes do que o teto da leitura: só o que ela alcançou vira "saiu"', async () => {
+    const comentadoAs = async created_time => {
+      const cuidado = await montar([item('unread', { created_time })]);
+      await cuidado.mandarPrivado('c-1');
+      ComentariosIaAPI.getCuidado.mockResolvedValue({
+        data: painel({
+          to_see: [],
+          unread_recent: 'limit',
+          read_until: '2026-12-20T12:00:00Z',
+        }),
+      });
+      await vi.advanceTimersByTimeAsync(ESPERA_DO_PRIVADO.cada);
+      return cuidado;
+    };
+    aceito();
+    let cuidado = await comentadoAs('2026-12-20T10:00:00Z');
+    expect(cuidado.privados.value['c-1'].fase).toBe('na_fila');
+    // Passada a espera, a tela não afirma nada.
+    await vi.advanceTimersByTimeAsync(ESPERA_DO_PRIVADO.ate);
+    expect(cuidado.privados.value['c-1']).toBeUndefined();
+
+    cuidado = await comentadoAs('2026-12-20T14:00:00Z');
+    expect(cuidado.privados.value['c-1'].fase).toBe('saiu');
+  });
+
   it('outro toque já pôs o pedido na fila (in_progress): a tela acompanha, sem mostrar recusa', async () => {
     ComentariosIaAPI.mandarPrivado.mockRejectedValue(
       falha(422, { error: 'in_progress' })

@@ -7,7 +7,7 @@
 # - sem a confirmação, procura no comentário uma resposta igual, feita depois da tentativa e que não é de outra pessoa. Achou: é ela, e o
 #   envio valeu;
 # - não achou: no envio seguinte, procura de novo antes de mandar. Se a primeira tinha saído com outro texto, a de agora não vai: volta como
-#   sem confirmação, e quem chama relê e vê o comentário já respondido.
+#   sem confirmação, e quem chama relê e vê o comentário já respondido. Sem conseguir procurar, também não manda: volta a falha da procura.
 class Instagram::RespostaPublica
   LEMBRAR = 1.hour
   # Entre o nosso relógio e o da Meta.
@@ -31,7 +31,10 @@ class Instagram::RespostaPublica
     return mandar(comment_id, texto, da_vez, nil) if anterior.nil?
 
     mesmo_texto = anterior[:digital] == da_vez[:digital]
-    id = publicada(comment_id, anterior)
+    lidas = respostas(comment_id)
+    return lidas unless lidas.ok
+
+    id = publicada(lidas, anterior)
     return ja_saiu(id, mesmo_texto) if id
 
     mandar(comment_id, texto, mesmo_texto ? anterior : da_vez, anterior)
@@ -45,7 +48,7 @@ class Instagram::RespostaPublica
     return confirmar(resultado) if resultado.ok
     return resultado.tap { lembrar(anterior) } unless pode_ter_saido?(resultado)
 
-    id = publicada(comment_id, da_vez)
+    id = publicada(respostas(comment_id), da_vez)
     id ? ja_saiu(id, true) : resultado
   end
 
@@ -70,13 +73,30 @@ class Instagram::RespostaPublica
     resultado.network_error? || !resultado.http_code.to_i.between?(400, 499)
   end
 
-  # O id da resposta que saiu naquela tentativa, ou nil.
-  def publicada(comment_id, tentativa)
-    lidas = Instagram::CommentsClient.new(@channel, timeout: PRAZO).replies(comment_id)
+  def respostas(comment_id)
+    procura.replies(comment_id)
+  end
+
+  def procura
+    @procura ||= Instagram::CommentsClient.new(@channel, timeout: PRAZO)
+  end
+
+  # Entre as respostas lidas, o id da que saiu naquela tentativa, ou nil.
+  def publicada(lidas, tentativa)
     return unless lidas.ok
 
-    iguais = Array(lidas.data['data']).select { |resposta| da_tentativa?(resposta, tentativa) }.map { |resposta| resposta['id'].to_s }
-    (iguais - conhecidas(iguais)).first
+    iguais = Array(lidas.data['data']).select { |resposta| da_tentativa?(resposta, tentativa) }
+    sem_as_conhecidas(iguais).find { |resposta| !de_outra_pessoa?(resposta) }.to_h['id']&.to_s
+  end
+
+  # Sem `from`, a Meta ainda diz o @ de quem escreveu. Diferente do da caixa, confere com o de agora: a conta pode ter trocado de @.
+  def de_outra_pessoa?(resposta)
+    return false if resposta['from'].present?
+
+    autor = procura.comment_username(resposta['id']).data.to_h['username']
+    return false if autor.blank? || autor == @channel.provider_name
+
+    autor != procura.username.data.to_h['username']
   end
 
   def da_tentativa?(resposta, tentativa)
@@ -87,8 +107,10 @@ class Instagram::RespostaPublica
   end
 
   # Outra resposta igual, já confirmada antes, não é a desta tentativa.
-  def conhecidas(ids)
-    Crm::MetaAdsCommentAction.where(account_id: @channel.account_id, network: 'instagram', action: 'page_reply', comment_id: ids).pluck(:comment_id)
+  def sem_as_conhecidas(respostas)
+    conhecidas = Crm::MetaAdsCommentAction.where(account_id: @channel.account_id, network: 'instagram', action: 'page_reply',
+                                                 comment_id: respostas.map { |resposta| resposta['id'].to_s }).pluck(:comment_id)
+    respostas.reject { |resposta| conhecidas.include?(resposta['id'].to_s) }
   end
 
   # Sem contar espaços e quebras de linha, que a Meta pode arrumar.

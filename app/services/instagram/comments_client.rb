@@ -39,6 +39,11 @@ class Instagram::CommentsClient
     request(:get, "#{comment_id}/replies", { fields: FIELDS, limit: MAX_LIMIT })
   end
 
+  # O @ de quem escreveu, para a resposta que veio sem `from`.
+  def comment_username(comment_id)
+    request(:get, comment_id.to_s, { fields: 'username' })
+  end
+
   def comments_count(media_id)
     request(:get, media_id.to_s, { fields: 'comments_count' })
   end

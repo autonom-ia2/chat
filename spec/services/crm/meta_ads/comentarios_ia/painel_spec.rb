@@ -1041,7 +1041,7 @@ RSpec.describe Crm::MetaAds::ComentariosIa::Painel do
   it 'comentários recentes que não deu para ler (#4059): a tela sabe, e quem não veio não é dado como apagado' do
     allow(fonte).to receive(:ler).and_return({ status: 'ready', linhas: [linha('1', dias: 3)], escondidas: [], incompleta: 'failed' })
 
-    expect(painel.payload).to include(status: 'ready', unread_recent: 'failed')
+    expect(painel.payload).to include(status: 'ready', unread_recent: 'failed', read_until: nil)
     expect { painel.mandar_privado!('2') }.to raise_error(described_class::Error, 'meta_unavailable')
   end
 end

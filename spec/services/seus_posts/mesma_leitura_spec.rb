@@ -139,8 +139,21 @@ RSpec.describe 'Seus posts: o cartão e a fila leem os mesmos comentários' do #
         stub_meta('p1')
 
         lido = fonte.ler(Crm::MetaAds::ComentariosIa::LeituraEmPaginas.new(paginas: 2))
-        expect(lido).to include(status: 'ready', incompleta: 'limit')
+        expect(lido).to include(status: 'ready', incompleta: 'limit', lida_ate: agora - 100.hours)
         expect(lido[:linhas].pluck(:id)).to eq(%w[c30])
+      end
+
+      it 'nas duas redes, a primeira não gasta o tempo da segunda' do
+        relogio = 100.0
+        allow(Process).to receive(:clock_gettime).and_call_original
+        allow(Process).to receive(:clock_gettime).with(Process::CLOCK_MONOTONIC) { relogio }
+        leitura = Crm::MetaAds::ComentariosIa::LeituraEmPaginas.new
+
+        leitura.na_rede(2)
+        expect(leitura.prazo).to eq(104.5)
+        relogio = 104.5
+        leitura.na_rede(1)
+        expect(leitura.prazo).to eq(109.0)
       end
 
       it 'a prévia, o ensaio e o resumo leem uma página só' do

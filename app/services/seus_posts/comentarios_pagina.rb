@@ -26,7 +26,7 @@ class SeusPosts::ComentariosPagina
   def payload(post_id, after: nil, leitura: Crm::MetaAds::ComentariosIa::LeituraEmPaginas.da_tela)
     return mais(post_id, after) if after
 
-    result = client.post_comments(post_id, limit: leitura.por_pagina)
+    result = client.com_prazo(leitura.prazo).post_comments(post_id, limit: leitura.por_pagina)
     return vazio if permission_error?(result)
 
     comments = graph!(result)['comments'].to_h

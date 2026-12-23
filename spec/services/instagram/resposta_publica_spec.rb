@@ -14,8 +14,13 @@ RSpec.describe Instagram::RespostaPublica do
     described_class.new(channel, client: Instagram::CommentsClient.new(channel), user: user).enviar('c1', conteudo)
   end
 
+  # `arroba`: o @ que a Meta diz para a resposta que veio sem `from`.
   def na_meta(host, *respostas)
-    corpo = { data: respostas.map { |resposta| { timestamp: Time.current.iso8601, text: texto }.merge(resposta) } }
+    respostas.each do |resposta|
+      stub_request(:get, %r{#{host}/v[\d.]+/#{resposta[:id]}\?})
+        .to_return(status: 200, headers: json, body: { id: resposta[:id], username: resposta.fetch(:arroba, 'loja') }.to_json)
+    end
+    corpo = { data: respostas.map { |resposta| { timestamp: Time.current.iso8601, text: texto }.merge(resposta.except(:arroba)) } }
     stub_request(:get, %r{#{host}/v[\d.]+/c1/replies}).to_return(status: 200, headers: json, body: corpo.to_json)
   end
 
@@ -35,7 +40,8 @@ RSpec.describe Instagram::RespostaPublica do
       let(:host) { dados[:host] }
       let(:channel) do
         stub_request(:post, /subscribed_apps/).to_return(status: 200, headers: json, body: { success: true }.to_json)
-        create(:channel_instagram, account: account, instagram_id: '900', login: dados[:login], page_id: dados[:page_id])
+        create(:channel_instagram, account: account, instagram_id: '900', provider_name: 'loja', login: dados[:login],
+                                   page_id: dados[:page_id])
       end
       let(:publicada) { { id: 'r1', from: dados[:from] }.compact }
 
@@ -78,7 +84,7 @@ RSpec.describe Instagram::RespostaPublica do
 
   describe 'o que não é a resposta desta tentativa' do
     let(:host) { 'https://graph.instagram.com' }
-    let(:channel) { create(:channel_instagram, account: account, instagram_id: '900') }
+    let(:channel) { create(:channel_instagram, account: account, instagram_id: '900', provider_name: 'loja') }
 
     it 'a de outra pessoa, a de antes, a de outro texto e a já confirmada não contam: a pessoa pode enviar de novo' do
       Crm::MetaAdsCommentAction.record_reply(account: account, ad_id: nil, reply_id: 'r0', user: user)
@@ -92,6 +98,34 @@ RSpec.describe Instagram::RespostaPublica do
       expect(responder(channel).ok).to be(true)
       expect(novo).to have_been_made.times(2)
       expect(gravadas).to eq(%w[r0 r5])
+    end
+
+    it 'igual e na mesma hora, sem o autor, mas com o @ de outra pessoa: não é a da conta' do
+      stub_request(:get, %r{#{host}/v[\d.]+/me\?}).to_return(status: 200, headers: json, body: { username: 'loja' }.to_json)
+      sem_confirmacao(host)
+      na_meta(host, { id: 'r6', arroba: 'ana' })
+
+      expect(responder(channel).ok).to be(false)
+      expect(gravadas).to be_empty
+    end
+
+    it 'a conta trocou de @: a resposta com o @ de agora é a dela' do
+      stub_request(:get, %r{#{host}/v[\d.]+/me\?}).to_return(status: 200, headers: json, body: { username: 'loja.nova' }.to_json)
+      sem_confirmacao(host)
+      na_meta(host, { id: 'r7', arroba: 'loja.nova' })
+
+      expect(responder(channel)).to have_attributes(ok: true, data: { 'id' => 'r7' })
+    end
+
+    it 'não deu para procurar a primeira: a segunda não sai, e a tentativa continua valendo' do
+      envio = sem_confirmacao(host)
+      stub_request(:get, %r{#{host}/v[\d.]+/c1/replies}).to_return(status: 500, body: '')
+      2.times { expect(responder(channel)).to have_attributes(ok: false, transient?: true) }
+      expect(envio).to have_been_made.once
+
+      na_meta(host, { id: 'r1' })
+      expect(responder(channel)).to have_attributes(ok: true, data: { 'id' => 'r1' })
+      expect(envio).to have_been_made.once
     end
 
     it 'a recusa da Meta (4xx) é certeza: não procura nem lembra' do

@@ -4,25 +4,29 @@
 #
 # A leitura vai para a página seguinte até uma página INTEIRA passar de 7 dias (um comentário antigo no meio não a para: a ordem é a que a
 # Meta promete, não a que conferimos) e só com dois tetos: PAGINAS e o tempo. O tempo é um só para a leitura inteira, inclusive no anúncio
-# nas duas redes, porque ela roda dentro da requisição da tela, que o Rack::Timeout corta em 15 s.
+# nas duas redes, porque ela roda dentro da requisição da tela, que o Rack::Timeout corta em 15 s. Cada rede tem a sua parte dele (`na_rede`),
+# contada desde a primeira chamada dela: a lenta não deixa a outra sem tempo.
 #
 # As linhas de todas as páginas são juntadas como a Meta as mandou, antes de virarem fios: no Instagram, a cópia da resposta da conta que
 # traz o `from` pode estar noutra página (Crm::MetaAds::InstagramCommentThreads).
 #
 # `incompleta`: nil, 'limit' (há mais comentários do que as PAGINAS) ou 'failed' (a Meta falhou numa página ou o tempo acabou). Fica o que
-# já foi lido, sem erro: quem mostra a lista só não pode dizer que não há mais ninguém.
+# já foi lido, sem erro: quem mostra a lista só não pode dizer que não há mais ninguém. `lida_ate`, no 'limit': a hora do comentário mais
+# velho que foi lido. O que é mais novo que ela e não está na lista saiu mesmo dela.
 class Crm::MetaAds::ComentariosIa::LeituraEmPaginas
   POR_PAGINA = Meta::AdsGraphClient::SeusPosts::COMENTARIOS_POR_POST
   PAGINAS = 10
   # Das páginas além da primeira, somadas.
   SEGUNDOS = 8
-  # Da leitura inteira: com a primeira página lenta, as outras têm menos.
-  SEGUNDOS_AO_TODO = 11
+  # Da leitura inteira, com a primeira página de cada rede. Antes dela a tela lê o anúncio, e depois pode perguntar a permissão do Messenger.
+  SEGUNDOS_AO_TODO = 9
   NO_JOB = 60
+  # Com o tempo da rede acabado, a chamada desiste logo.
+  MINIMO = 0.1
   LIMITE = 'limit'.freeze
   FALHOU = 'failed'.freeze
 
-  attr_reader :incompleta, :por_pagina
+  attr_reader :incompleta, :lida_ate, :por_pagina
 
   # As telas de comentários: a primeira página delas, e "Ver mais" busca a seguinte.
   def self.da_tela
@@ -41,8 +45,12 @@ class Crm::MetaAds::ComentariosIa::LeituraEmPaginas
 
   # Sem a hora, não se sabe: não conta como antiga.
   def self.antiga?(linha)
-    hora = Time.zone.parse((linha['timestamp'] || linha['created_time']).to_s)
+    hora = hora(linha)
     hora.present? && hora < Crm::MetaAds::ComentariosIa::Cuidar::JANELA.ago
+  end
+
+  def self.hora(linha)
+    Time.zone.parse((linha['timestamp'] || linha['created_time']).to_s)
   end
 
   def initialize(paginas: PAGINAS, segundos: SEGUNDOS, ao_todo: SEGUNDOS_AO_TODO, por_pagina: POR_PAGINA)
@@ -50,6 +58,23 @@ class Crm::MetaAds::ComentariosIa::LeituraEmPaginas
     @por_pagina = por_pagina
     @segundos = segundos
     @fim = agora + ao_todo
+    @fim_da_rede = @fim
+  end
+
+  # Vai começar uma rede; `faltam`: quantas ainda não foram lidas, com ela. O que uma não gastar fica para a seguinte.
+  def na_rede(faltam)
+    @fim_da_rede = agora + ((@fim - agora) / faltam)
+  end
+
+  # O prazo das chamadas da Página nesta rede, desde a primeira. Quem lê uma página só não tem.
+  def prazo
+    @fim_da_rede if @paginas > 1
+  end
+
+  # O cliente do Instagram com o tempo que resta a esta rede.
+  def cliente_do_instagram(canal)
+    maximo = Instagram::CommentsClient::TIMEOUT_SECONDS
+    Instagram::CommentsClient.new(canal, timeout: prazo ? (prazo - agora).clamp(MINIMO, maximo) : maximo)
   end
 
   # primeira: { 'data' =>, 'paging' => } da primeira página. Todas as linhas lidas.
@@ -71,7 +96,10 @@ class Crm::MetaAds::ComentariosIa::LeituraEmPaginas
     linhas = Array(pagina['data'])
     lidas = 1
     while (cursor = proxima(pagina))
-      return parar(LIMITE, linhas) if lidas >= @paginas
+      if lidas >= @paginas
+        @lida_ate = [@lida_ate, mais_velho(pagina)].compact.max
+        return parar(LIMITE, linhas)
+      end
 
       resultado = ler(cursor, &)
       return parar(FALHOU, linhas) unless resultado&.ok
@@ -84,7 +112,8 @@ class Crm::MetaAds::ComentariosIa::LeituraEmPaginas
   end
 
   def ler(cursor)
-    @prazo ||= [agora + @segundos, @fim].min
+    @fim_das_paginas ||= agora + @segundos
+    @prazo = [@fim_das_paginas, @fim_da_rede].min
     yield(cursor) if resta.positive?
   end
 
@@ -97,6 +126,10 @@ class Crm::MetaAds::ComentariosIa::LeituraEmPaginas
 
   def toda_antiga?(linhas)
     linhas.any? && linhas.all? { |linha| self.class.antiga?(linha) }
+  end
+
+  def mais_velho(pagina)
+    Array(pagina['data']).filter_map { |linha| self.class.hora(linha) }.min
   end
 
   def parar(motivo, linhas)

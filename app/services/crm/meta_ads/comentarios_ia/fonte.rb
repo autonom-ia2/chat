@@ -88,7 +88,7 @@ class Crm::MetaAds::ComentariosIa::Fonte
     linhas = prontas.flat_map { |network, leitura, payload| de_outra_pessoa(network, leitura, payload[:comments]) }
     respostas = prontas.flat_map { |network, leitura, payload| respostas_que_esperam(network, leitura, payload[:comments]) }
     { status: 'ready', linhas: so(linhas, :espera), escondidas: so(linhas, :escondida), respostas_que_esperam: mais_novos_antes(respostas),
-      status_das_redes: status_das_redes, incompleta: paginas.incompleta }
+      status_das_redes: status_das_redes, incompleta: paginas.incompleta, lida_ate: paginas.lida_ate }
   end
 
   # A legenda do primeiro post (o anúncio nas duas redes é o mesmo criativo), ou nil. Na tela, a Meta fora do ar não
@@ -145,7 +145,10 @@ class Crm::MetaAds::ComentariosIa::Fonte
   end
 
   def ler_cada_rede(paginas)
-    @leituras.map { |network, leitura| [network, leitura, ler_a_rede(leitura, paginas)] }
+    @leituras.each_with_index.map do |(network, leitura), indice|
+      paginas.na_rede(@leituras.size - indice)
+      [network, leitura, ler_a_rede(leitura, paginas)]
+    end
   end
 
   # Erro da Meta vira o status da rede. AdManagement::Error cobre também o FacebookComments::Error (do anúncio e da

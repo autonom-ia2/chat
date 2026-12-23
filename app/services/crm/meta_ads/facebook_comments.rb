@@ -46,6 +46,7 @@ class Crm::MetaAds::FacebookComments
 
   # leitura: a de Cuidar dos comentários (Crm::MetaAds::ComentariosIa::LeituraEmPaginas), que lê mais de uma página de uma vez.
   def list(ad_id, leitura: Crm::MetaAds::ComentariosIa::LeituraEmPaginas.da_tela)
+    @prazo = leitura.prazo
     return empty('needs_login') unless @connection.own_token?
 
     post_id = post_id_for(ad_id)
@@ -127,7 +128,7 @@ class Crm::MetaAds::FacebookComments
   # Só este serviço usa as chamadas de comentário: cada cliente ganha Meta::AdsGraphClient::PageComments para si, sem
   # crescer a classe comum.
   def graph_client(token)
-    Meta::AdsGraphClient.new(access_token: token).extend(Meta::AdsGraphClient::PageComments)
+    Meta::AdsGraphClient.new(access_token: token, prazo: @prazo).extend(Meta::AdsGraphClient::PageComments)
   end
 
   def granted?(permission)

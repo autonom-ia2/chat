@@ -26,12 +26,12 @@ class SeusPosts::ComentariosInstagram
 
   # leitura: a de Cuidar dos comentários (Crm::MetaAds::ComentariosIa::LeituraEmPaginas), que lê mais de uma página de uma vez.
   def payload(post_id, after: nil, leitura: Crm::MetaAds::ComentariosIa::LeituraEmPaginas.da_tela)
-    result = client.comments(post_id, after: after, limit: leitura.por_pagina)
+    result = leitura.cliente_do_instagram(@canal).comments(post_id, after: after, limit: leitura.por_pagina)
     return vazio if permission_error?(result)
     raise Error, failure(result) unless result.ok
 
     threads = Crm::MetaAds::InstagramCommentThreads.build(leitura.do_instagram(@canal, post_id, result.data), @canal, @canal.account_id)
-    { status: 'ready', comments: @rows.present(threads), total: total(post_id, threads), next_cursor: next_cursor(result.data) }
+    { status: 'ready', comments: @rows.present(threads), total: total(leitura, post_id, threads), next_cursor: next_cursor(result.data) }
   end
 
   # A resposta fica num nível só, como no app: responder a uma resposta vai para o comentário de cima. O id da resposta
@@ -115,8 +115,8 @@ class SeusPosts::ComentariosInstagram
   end
 
   # Total de comentários do post como a Meta conta; sem ele, o que veio nesta página, sem a cópia em dobro.
-  def total(post_id, threads)
-    result = client.comments_count(post_id)
+  def total(leitura, post_id, threads)
+    result = leitura.cliente_do_instagram(@canal).comments_count(post_id)
     return result.data['comments_count'].to_i if result.ok && result.data.key?('comments_count')
 
     threads.ids.size

@@ -312,6 +312,13 @@ export function useCuidado(alvo) {
     Object.values(data.network_status || {}).every(
       status => status === 'ready'
     );
+  // Com mais comentários recentes do que o teto da leitura ('limit'), só o que é mais novo que o último lido (`read_until`) se sabe que
+  // deixou a lista: o mais velho pode só ter passado para depois do teto.
+  const foiAlcancado = hora => {
+    const { unread_recent: falta, read_until: ate } = painel.value || {};
+    if (falta !== 'limit') return true;
+    return Boolean(hora && ate) && new Date(hora) > new Date(ate);
+  };
   const lerSemErro = async () => {
     const deQuem = chaveDo(target());
     releitura += 1;
@@ -344,6 +351,11 @@ export function useCuidado(alvo) {
     // #4010: bateu no limite por hora da Meta. Não saiu ainda: quem conta é o aviso da fila.
     if (!item && naFilaDoLimite().includes(id)) {
       guardarPrivado(id, null);
+      return;
+    }
+    // Não se sabe se saiu: a tela não diz que sim, e depois da espera não diz mais nada.
+    if (!item && !foiAlcancado(estado.hora)) {
+      if (Date.now() > estado.ate) guardarPrivado(id, null);
       return;
     }
     if (!item) {
@@ -382,7 +394,8 @@ export function useCuidado(alvo) {
     if (!DO_COMENTARIO.includes(codigo)) return;
     const completa = await lerSemErro();
     const item = itemDe(id);
-    if (!item && completa) guardarPrivado(id, { ...estado, fase: 'sumiu' });
+    if (!item && completa && foiAlcancado(estado.hora))
+      guardarPrivado(id, { ...estado, fase: 'sumiu' });
     else if (item?.can_send_private) guardarPrivado(id, null);
   };
   const mandarPrivado = async id => {
@@ -394,6 +407,7 @@ export function useCuidado(alvo) {
       antes: item?.owner_tried_at || null,
       autor: item?.author,
       network: item?.network,
+      hora: item?.created_time,
     };
     guardarPrivado(id, { ...estado, fase: 'enviando' });
     try {
@@ -557,6 +571,7 @@ export function useCuidado(alvo) {
     mandarDeNovo,
     mandarATodos,
     relerSemErro: lerSemErro,
+    foiAlcancado,
   };
 }
 

@@ -178,14 +178,15 @@ class Crm::MetaAds::InstagramComments
 
   def ready_payload(target, after, leitura)
     channel = target[:channel]
-    result = client(channel).comments(target[:media_id], after: after, limit: leitura.por_pagina)
+    result = leitura.cliente_do_instagram(channel).comments(target[:media_id], after: after, limit: leitura.por_pagina)
     return empty(target.merge(status: 'needs_login')) if login_error?(result)
     raise Error, failure(result) unless result.ok
 
     threads = threads(leitura.do_instagram(channel, target[:media_id], result.data), channel)
     {
       status: 'ready', account: target[:account], permalink_url: target[:permalink_url],
-      comments: rows(channel).present(threads), total: total(channel, target[:media_id], threads), next_cursor: next_cursor(result.data)
+      comments: rows(channel).present(threads), next_cursor: next_cursor(result.data),
+      total: total(leitura.cliente_do_instagram(channel), target[:media_id], threads)
     }
   end
 
@@ -210,8 +211,8 @@ class Crm::MetaAds::InstagramComments
   end
 
   # Total de comentários da mídia como a Meta conta; sem ele, o que veio nesta página, sem a cópia em dobro.
-  def total(channel, media_id, threads)
-    result = client(channel).comments_count(media_id)
+  def total(cliente, media_id, threads)
+    result = cliente.comments_count(media_id)
     return result.data['comments_count'].to_i if result.ok && result.data.key?('comments_count')
 
     threads.ids.size

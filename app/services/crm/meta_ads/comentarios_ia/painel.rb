@@ -121,9 +121,10 @@ class Crm::MetaAds::ComentariosIa::Painel # rubocop:disable Metrics/ClassLength 
 
     # #2522: no anúncio nas duas redes, a lista pode ser só a da rede que leu: a tela avisa qual faltou.
     # #4059: `unread_recent`, há comentários de até 7 dias que não foram lidos (LeituraEmPaginas#incompleta): a tela não diz que não há
-    # mais ninguém.
+    # mais ninguém. `read_until`: até que hora se leu, quando há mais do que o teto.
     lista = lista(lido)
-    cuidado_payload(lista[:to_see]).merge(lista, network_status: lido[:status_das_redes], unread_recent: lido[:incompleta])
+    da_leitura = { network_status: lido[:status_das_redes], unread_recent: lido[:incompleta], read_until: lido[:lida_ate]&.iso8601 }
+    cuidado_payload(lista[:to_see]).merge(lista, da_leitura)
   end
 
   # #4059: destas linhas (na forma da Fonte), os ids das que esperam o dono agora, pela régua da fila. Não lê a Meta: é a contagem da
