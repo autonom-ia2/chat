@@ -18,8 +18,10 @@ class Crm::MetaAds::ComentariosIa::LeituraEmPaginas
   PAGINAS = 10
   # Das páginas além da primeira, somadas.
   SEGUNDOS = 8
-  # Da leitura inteira, com a primeira página de cada rede. Antes dela a tela lê o anúncio, e depois pode perguntar a permissão do Messenger.
+  # Da leitura inteira, com a primeira página de cada rede. No anúncio, contados desde que a tela começou a lê-lo na Meta (`desde`, até 8 s),
+  # e a leitura tem sempre AO_MENOS: com a permissão do Messenger depois dela (3 s), o pior caso fica em 14 s.
   SEGUNDOS_AO_TODO = 9
+  AO_MENOS = 3
   NO_JOB = 60
   # Com o tempo da rede acabado, a chamada desiste logo.
   MINIMO = 0.1
@@ -53,12 +55,24 @@ class Crm::MetaAds::ComentariosIa::LeituraEmPaginas
     Time.zone.parse((linha['timestamp'] || linha['created_time']).to_s)
   end
 
+  def self.agora
+    Process.clock_gettime(Process::CLOCK_MONOTONIC)
+  end
+
   def initialize(paginas: PAGINAS, segundos: SEGUNDOS, ao_todo: SEGUNDOS_AO_TODO, por_pagina: POR_PAGINA)
     @paginas = paginas
     @por_pagina = por_pagina
     @segundos = segundos
+    @ao_todo = ao_todo
     @fim = agora + ao_todo
     @fim_da_rede = @fim
+  end
+
+  # hora (LeituraEmPaginas.agora): quando a requisição começou a gastar o tempo desta leitura; nil: agora mesmo.
+  def desde(hora)
+    return if hora.nil?
+
+    @fim = @fim_da_rede = [hora + @ao_todo, agora + AO_MENOS].max
   end
 
   # Vai começar uma rede; `faltam`: quantas ainda não foram lidas, com ela. O que uma não gastar fica para a seguinte.
@@ -147,6 +161,6 @@ class Crm::MetaAds::ComentariosIa::LeituraEmPaginas
   end
 
   def agora
-    Process.clock_gettime(Process::CLOCK_MONOTONIC)
+    self.class.agora
   end
 end

@@ -156,6 +156,22 @@ RSpec.describe 'Seus posts: o cartão e a fila leem os mesmos comentários' do #
         expect(leitura.prazo).to eq(109.0)
       end
 
+      it 'o tempo já gasto lendo o anúncio sai do teto, e a leitura tem sempre 3 segundos' do
+        relogio = 100.0
+        allow(Process).to receive(:clock_gettime).and_call_original
+        allow(Process).to receive(:clock_gettime).with(Process::CLOCK_MONOTONIC) { relogio }
+        prazo = lambda do |gastos|
+          comeco = relogio
+          relogio += gastos
+          leitura = Crm::MetaAds::ComentariosIa::LeituraEmPaginas.new
+          leitura.desde(comeco)
+          leitura.prazo - relogio
+        end
+
+        expect(prazo.call(2)).to eq(7.0)
+        expect(prazo.call(8)).to eq(3.0)
+      end
+
       it 'a prévia, o ensaio e o resumo leem uma página só' do
         stub_meta('p1')
 

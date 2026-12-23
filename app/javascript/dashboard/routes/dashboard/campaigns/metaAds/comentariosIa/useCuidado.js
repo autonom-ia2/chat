@@ -347,14 +347,13 @@ export function useCuidado(alvo) {
       .forEach(id => guardarPrivado(id, null));
   const naFilaDoLimite = () => painel.value?.queue?.retrying || [];
   const acabou = (id, estado, item, completa) => {
-    if (!item && !completa) return;
     // #4010: bateu no limite por hora da Meta. Não saiu ainda: quem conta é o aviso da fila.
     if (!item && naFilaDoLimite().includes(id)) {
       guardarPrivado(id, null);
       return;
     }
-    // Não se sabe se saiu: a tela não diz que sim, e depois da espera não diz mais nada.
-    if (!item && !foiAlcancado(estado.hora)) {
+    // Não se sabe se saiu (a leitura não veio inteira ou não chega até ele): a tela não diz que sim, e depois da espera não diz mais nada.
+    if (!item && !(completa && foiAlcancado(estado.hora))) {
       if (Date.now() > estado.ate) guardarPrivado(id, null);
       return;
     }
@@ -374,8 +373,10 @@ export function useCuidado(alvo) {
       guardarPrivado(id, { ...estado, fase: 'recusou', erro: 'demorou' });
     }
   };
+  let fechada = false;
   const acompanhar = () => {
-    if (relogio) return;
+    // A leitura em andamento quando a tela fechou não arma outra.
+    if (relogio || fechada) return;
     relogio = setTimeout(async () => {
       relogio = null;
       if (!naFila().length) return;
@@ -437,9 +438,9 @@ export function useCuidado(alvo) {
   const deNovo = ref(PARADO);
   let relogioDaFila = null;
   let leiturasDaFila = 0;
-  // O servidor aceitou o pedido, e a leitura seguinte falhou: a tela ainda não sabe da fila, e o botão continua girando até ler.
-  let aceitoSemLer = false;
-  let fechada = false;
+  // O servidor aceitou o pedido, e a leitura seguinte falhou: a tela ainda não sabe da fila, e o botão continua girando até ler ou até esta
+  // hora (0: nada a esperar). Passou dela sem ler, o botão volta com 'sem_leitura'.
+  let aceitoSemLerAte = 0;
   const pararDeOlharAFila = () => {
     clearTimeout(relogioDaFila);
     relogioDaFila = null;
@@ -448,7 +449,7 @@ export function useCuidado(alvo) {
     pararDeOlharAFila();
     // #4059: com o agente lendo os comentários de antes de ligar, também: a tela mostra quem sobrou para a dona.
     const mandando =
-      aceitoSemLer ||
+      aceitoSemLerAte > 0 ||
       naFilaDoLimite().length > 0 ||
       lendoAgora(painel.value) > 0;
     const esperando =
@@ -462,13 +463,19 @@ export function useCuidado(alvo) {
         : ESPERA_DA_FILA.devagar;
     relogioDaFila = setTimeout(async () => {
       leiturasDaFila += 1;
-      if (!document.hidden) await lerSemErro();
+      if (!document.hidden) {
+        await lerSemErro();
+        if (aceitoSemLerAte && Date.now() > aceitoSemLerAte) {
+          aceitoSemLerAte = 0;
+          deNovo.value = { ...deNovo.value, indo: false, erro: 'sem_leitura' };
+        }
+      }
       olharAFila();
     }, espera);
   };
   watch(painel, () => {
-    if (aceitoSemLer) deNovo.value = PARADO;
-    aceitoSemLer = false;
+    if (aceitoSemLerAte) deNovo.value = PARADO;
+    aceitoSemLerAte = 0;
     olharAFila();
   });
   const pedirPorTodos = async qual => {
@@ -489,7 +496,7 @@ export function useCuidado(alvo) {
     if (!erroDoPedido) await lerSemErro();
     if (deQuem !== chaveDo(target())) return false;
     if (!erroDoPedido && !caiu && painel.value === antes) {
-      aceitoSemLer = true;
+      aceitoSemLerAte = Date.now() + ESPERA_DO_PRIVADO.ate;
       olharAFila();
       return true;
     }
@@ -530,7 +537,7 @@ export function useCuidado(alvo) {
     () => {
       parar();
       pararDeOlharAFila();
-      aceitoSemLer = false;
+      aceitoSemLerAte = 0;
       privados.value = {};
       resolvidos.value = [];
       mostrados.value = [];

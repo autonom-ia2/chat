@@ -59,7 +59,8 @@ class Crm::MetaAds::ComentariosIa::Fonte
   # O anúncio (Anuncio) diz, por rede, o post do criativo e a caixa que recebe o comentário: o "Ler e mandar" põe cada
   # um na fila do motor com eles, como o webhook faria. Só as redes pedidas em que a IA ainda pode cuidar. Os leitores
   # recebem a AdManagement que já leu o anúncio: o criativo não é lido de novo na Meta.
-  def self.anuncio(anuncio, networks)
+  # desde: quando a requisição começou a ler o anúncio (LeituraEmPaginas#desde); nil fora dela.
+  def self.anuncio(anuncio, networks, desde: nil)
     connection = anuncio.connection
     ad_id = anuncio.ad_id
     lido = { inbox_access: SEM_PESSOA, management: anuncio.management }
@@ -68,8 +69,11 @@ class Crm::MetaAds::ComentariosIa::Fonte
       'facebook' => ->(leitura) { Crm::MetaAds::FacebookComments.new(connection, **lido).list(ad_id, leitura: leitura) }
     }
     redes = anuncio.redes.slice(*networks)
-    new(redes.to_h { |network, rede| [network, { ler: leitores[network], inbox_id: rede[:inbox].id, post_id: rede[:post_id] }] })
+    leituras = redes.to_h { |network, rede| [network, { ler: leitores[network], inbox_id: rede[:inbox].id, post_id: rede[:post_id] }] }
+    new(leituras).tap { |fonte| fonte.desde = desde }
   end
+
+  attr_writer :desde
 
   def initialize(leituras)
     @leituras = leituras
@@ -145,6 +149,7 @@ class Crm::MetaAds::ComentariosIa::Fonte
   end
 
   def ler_cada_rede(paginas)
+    paginas.desde(@desde)
     @leituras.each_with_index.map do |(network, leitura), indice|
       paginas.na_rede(@leituras.size - indice)
       [network, leitura, ler_a_rede(leitura, paginas)]

@@ -167,6 +167,15 @@ RSpec.describe Crm::MetaAds::ComentariosIa::Fonte do
       expect(described_class.anuncio(anuncio, %w[instagram]).ler).to include(status: 'ad_not_found', linhas: [], escondidas: [])
     end
 
+    it 'o tempo já gasto lendo o anúncio vai para a leitura' do
+      leitura = Crm::MetaAds::ComentariosIa::LeituraEmPaginas.new
+      allow(leitura).to receive(:desde)
+
+      described_class.anuncio(anuncio, %w[instagram], desde: 12.5).ler(leitura)
+
+      expect(leitura).to have_received(:desde).with(12.5)
+    end
+
     it 'só as redes pedidas no alvo' do
       linhas = described_class.anuncio(anuncio, %w[instagram]).ler[:linhas]
 

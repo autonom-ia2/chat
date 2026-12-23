@@ -697,6 +697,23 @@ describe('CuidarComentarios (#2212)', () => {
       );
     });
 
+    it('"Mandar de novo" aceito, e nenhuma leitura funciona: o botão para de girar, e a linha do alto diz', async () => {
+      const falhou = id =>
+        esperando({ id, author: `p_${id}`, kind: 'failed', can_retry: true });
+      ligado([falhou('1'), falhou('2')]);
+      ComentariosIaAPI.mandarDeNovo.mockResolvedValue({ data: { queued: 2 } });
+      const wrapper = await montar();
+      vi.useFakeTimers();
+      ComentariosIaAPI.getCuidado.mockRejectedValue(new Error('x'));
+      await wrapper.find('[data-ia-botao]').trigger('click');
+      await vi.advanceTimersByTimeAsync(120000);
+      vi.useRealTimers();
+      await flushPromises();
+
+      expect(recado(wrapper)).toBe('Não consegui ler o post agora.');
+      expect(wrapper.find('[data-ia-botao]').text()).toBe('Mandar de novo');
+    });
+
     describe('conectar de novo sem sair da tela (#3492)', () => {
       const assign = vi.fn();
       const LOGIN = { data: { url: 'https://instagram.example/login' } };

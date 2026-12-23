@@ -573,6 +573,67 @@ describe('useCuidado: o privado do agente (#3489)', () => {
     expect(cuidado.privados.value['c-1'].fase).toBe('saiu');
   });
 
+  it.each([
+    ['a página que falhou', { unread_recent: 'failed' }],
+    ['a Meta fora do ar', { status: 'meta_unavailable' }],
+  ])(
+    'a leitura nunca vem inteira (%s): passada a espera, o pedido some sem dizer que saiu, e nada fica lendo',
+    async (_, falta) => {
+      aceito();
+      const cuidado = await montar();
+      await cuidado.mandarPrivado('c-1');
+      ComentariosIaAPI.getCuidado.mockResolvedValue({
+        data: painel({ to_see: [], ...falta }),
+      });
+
+      await vi.advanceTimersByTimeAsync(ESPERA_DO_PRIVADO.ate - 1000);
+      expect(cuidado.privados.value['c-1'].fase).toBe('na_fila');
+      await vi.advanceTimersByTimeAsync(ESPERA_DO_PRIVADO.cada * 2);
+      expect(cuidado.privados.value).toEqual({});
+
+      ComentariosIaAPI.getCuidado.mockClear();
+      await vi.advanceTimersByTimeAsync(ESPERA_DO_PRIVADO.ate);
+      expect(ComentariosIaAPI.getCuidado).not.toHaveBeenCalled();
+    }
+  );
+
+  it('a leitura não veio inteira, mas o comentário está na fila do limite: quem o conta é o aviso da fila', async () => {
+    aceito();
+    const cuidado = await montar();
+    await cuidado.mandarPrivado('c-1');
+    ComentariosIaAPI.getCuidado.mockResolvedValue({
+      data: painel({
+        to_see: [],
+        unread_recent: 'failed',
+        queue: { waiting: 0, retrying: ['c-1'], hours: 1, retried: 0 },
+      }),
+    });
+
+    await vi.advanceTimersByTimeAsync(ESPERA_DO_PRIVADO.cada);
+    expect(cuidado.privados.value).toEqual({});
+    expect(cuidado.painel.value.queue.retrying).toEqual(['c-1']);
+  });
+
+  it('a tela fecha com a leitura do pedido em andamento: nenhuma outra é armada', async () => {
+    aceito();
+    ComentariosIaAPI.getCuidado.mockResolvedValue({
+      data: painel({ to_see: [item()] }),
+    });
+    const escopo = effectScope();
+    const cuidado = escopo.run(() => useCuidado(alvo));
+    await flushPromises();
+    await cuidado.mandarPrivado('c-1');
+    const [leitura, responder] = pendente();
+    ComentariosIaAPI.getCuidado.mockReturnValueOnce(leitura);
+    await vi.advanceTimersByTimeAsync(ESPERA_DO_PRIVADO.cada);
+
+    escopo.stop();
+    responder({ data: painel({ to_see: [item()] }) });
+    ComentariosIaAPI.getCuidado.mockClear();
+    await vi.advanceTimersByTimeAsync(ESPERA_DO_PRIVADO.ate);
+    expect(ComentariosIaAPI.getCuidado).not.toHaveBeenCalled();
+  });
+
   it('mais comentários recentes do que o teto da leitura: só o que ela alcançou vira "saiu"', async () => {
     const comentadoAs = async created_time => {
       const cuidado = await montar([item('unread', { created_time })]);
@@ -880,6 +941,29 @@ describe('useCuidado: "Tentar de novo" para todos (#4010)', () => {
 
     await vi.advanceTimersByTimeAsync(ESPERA_DA_FILA.devagar * 3);
     expect(ComentariosIaAPI.getCuidado).toHaveBeenCalledTimes(4);
+  });
+
+  it('o pedido foi aceito e nenhuma leitura funciona: passada a espera, o botão volta, e nada fica lendo', async () => {
+    ComentariosIaAPI.getCuidado
+      .mockResolvedValueOnce({ data: painel(fila()) })
+      .mockRejectedValue(new Error('rede'));
+    ComentariosIaAPI.mandarDeNovo.mockResolvedValue({ data: { queued: 2 } });
+    const cuidado = abrir();
+    await flushPromises();
+    await cuidado.mandarDeNovo();
+
+    await vi.advanceTimersByTimeAsync(ESPERA_DO_PRIVADO.ate - 1000);
+    expect(cuidado.deNovo.value.indo).toBe(true);
+    await vi.advanceTimersByTimeAsync(ESPERA_DA_FILA.cada * 2);
+    expect(cuidado.deNovo.value).toEqual({
+      indo: false,
+      erro: 'sem_leitura',
+      qual: 'mandarDeNovo',
+    });
+
+    ComentariosIaAPI.getCuidado.mockClear();
+    await vi.advanceTimersByTimeAsync(ESPERA_DA_FILA.devagar * 3);
+    expect(ComentariosIaAPI.getCuidado).not.toHaveBeenCalled();
   });
 
   it('fila longa: depois das primeiras leituras, lê devagar; e para quando a tela fecha', async () => {
