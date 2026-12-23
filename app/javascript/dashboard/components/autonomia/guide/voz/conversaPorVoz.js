@@ -47,6 +47,8 @@ export const criarConversaPorVoz = ({
   let falando = false;
   let ultimaVoz = agora();
   let encerrada = false;
+  const delegacoes = new Set();
+  let ultimaAtividade = agora();
 
   const mudar = mudanca => {
     Object.assign(estado, mudanca);
@@ -66,6 +68,7 @@ export const criarConversaPorVoz = ({
     });
 
   const juntar = (quem, pedaco) => {
+    ultimaAtividade = agora();
     const ultima = falas[falas.length - 1];
     if (ultima?.quem === quem) ultima.texto += pedaco;
     else falas.push({ quem, texto: pedaco });
@@ -78,6 +81,9 @@ export const criarConversaPorVoz = ({
     );
 
   const trabalhar = async id => {
+    // A mesma delegação pode chegar de novo: o pedido dela roda uma vez só.
+    if (delegacoes.has(id)) return;
+    delegacoes.add(id);
     const pedido = faladoSemPedido.trim();
     faladoSemPedido = '';
     trabalhos += 1;
@@ -145,6 +151,11 @@ export const criarConversaPorVoz = ({
         trabalhos -= 1;
         if (!encerrada) mudar({ fase: faseAtual() });
       }
+    },
+    // Há quanto tempo ninguém fala. Trabalhando ou falando, não conta.
+    paradaHa: () => {
+      if (falando || trabalhos) ultimaAtividade = agora();
+      return agora() - ultimaAtividade;
     },
     falas: () => falas.map(fala => ({ ...fala, texto: fala.texto.trim() })),
     encerrar: () => {

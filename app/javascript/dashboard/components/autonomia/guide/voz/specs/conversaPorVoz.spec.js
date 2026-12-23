@@ -60,6 +60,15 @@ describe('conversaPorVoz', () => {
     expect(perguntar).toHaveBeenLastCalledWith('Troca Pago por Contemplado.');
   });
 
+  it('faz o pedido uma vez só quando a mesma delegação chega de novo', () => {
+    conversa.receber(ouviu('Cria um funil.'));
+    conversa.receber(delegou('d1'));
+    conversa.receber(ouviu('Isso.'));
+    conversa.receber(delegou('d1'));
+
+    expect(perguntar).toHaveBeenCalledTimes(1);
+  });
+
   it('fica calado quando a mensagem entrou no trabalho em curso', async () => {
     conversa.receber(ouviu('E muda o nome.'));
     const trabalho = conversa.receber(delegou('d1'));
