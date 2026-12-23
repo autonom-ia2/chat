@@ -212,7 +212,7 @@ watch([m.passo, m.feita], async () => {
         aria-modal="true"
         :aria-labelledby="`${gavetaId}-titulo`"
         tabindex="-1"
-        class="fixed top-0 end-[var(--guia-ao-lado,0px)] bottom-[var(--guia-embaixo,0px)] z-[60] flex w-[72rem] max-w-[calc(100%-var(--guia-ao-lado,0px))] flex-col overflow-hidden bg-n-solid-1 shadow-2xl outline-none"
+        class="fixed top-0 end-[var(--guia-ao-lado,0px)] bottom-[var(--guia-embaixo,0px)] z-[60] flex w-[72rem] max-w-[calc(100%-var(--guia-ao-lado,0px))] flex-col overflow-hidden bg-n-solid-1 shadow-2xl max-md:shadow-none outline-none"
         @keydown="prender"
         @keydown.esc.stop="fechar"
       >

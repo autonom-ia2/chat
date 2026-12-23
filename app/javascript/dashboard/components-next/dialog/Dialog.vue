@@ -138,6 +138,13 @@ const lugarClass = computed(() => [
     'max-h-[calc(100%-var(--guia-embaixo,0px)-2rem)] overflow-y-auto',
 ]);
 
+// Com o Guia embaixo a janela encolhe e rola: os botões ficam presos no pé dela.
+const rodapeClass = computed(() =>
+  espacoDoGuia.embaixo
+    ? 'sticky bottom-0 z-10 -mx-6 -mb-6 px-6 py-4 border-t border-n-weak bg-n-solid-2 rounded-b-xl'
+    : 'w-full'
+);
+
 const open = () => {
   isOpen.value = true;
   dialogRef.value?.showModal();
@@ -226,7 +233,8 @@ defineExpose({ open, close });
           <slot name="footer">
             <div
               v-if="showCancelButton || showConfirmButton"
-              class="flex items-center justify-between w-full gap-3"
+              class="flex items-center justify-between gap-3"
+              :class="rodapeClass"
             >
               <Button
                 v-if="showCancelButton"

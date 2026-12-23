@@ -260,7 +260,7 @@ defineExpose({ open, close });
               {{ error }}
             </p>
           </div>
-          <!-- The website preview is illustrative and tall: below md it would push
+          <!-- The website preview is illustrative and tall: in a narrow dialog it would push
                the Create button off screen, so phones skip it. QR stays as before. -->
           <aside
             class="p-7 bg-n-slate-2 [@container(min-width:44rem)]:border-s border-n-weak"

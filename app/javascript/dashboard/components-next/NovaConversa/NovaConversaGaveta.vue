@@ -374,7 +374,7 @@ useFixedPanelPresence(aberta);
         role="dialog"
         aria-modal="true"
         :aria-labelledby="tituloId"
-        class="fixed top-0 end-[var(--guia-ao-lado,0px)] bottom-[var(--guia-embaixo,0px)] z-50 flex w-[72rem] max-w-[calc(100%-var(--guia-ao-lado,0px))] flex-col overflow-hidden bg-n-solid-1 shadow-2xl"
+        class="fixed top-0 end-[var(--guia-ao-lado,0px)] bottom-[var(--guia-embaixo,0px)] z-50 flex w-[72rem] max-w-[calc(100%-var(--guia-ao-lado,0px))] flex-col overflow-hidden bg-n-solid-1 shadow-2xl max-md:shadow-none"
         @keydown="aoTeclar"
       >
         <NovaConversaHeroi

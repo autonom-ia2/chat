@@ -122,7 +122,7 @@ export default {
 </script>
 
 <template>
-  <div class="flex flex-col h-auto overflow-auto">
+  <div class="flex flex-col h-auto">
     <woot-modal-header
       :header-title="$t('LABEL_MGMT.ADD.TITLE')"
       :header-content="$t('LABEL_MGMT.ADD.DESC')"
@@ -175,7 +175,10 @@ export default {
         <input v-model="showOnConversationList" type="checkbox" />
         {{ $t('LABEL_MGMT.FORM.SHOW_ON_CONVERSATION_LIST.LABEL') }}
       </label>
-      <div class="flex items-center justify-end w-full gap-2 px-0 py-2">
+      <!-- Janela baixa: os botões ficam à vista enquanto os campos rolam. -->
+      <div
+        class="sticky bottom-0 z-10 flex items-center justify-end gap-2 w-[calc(100%+4rem)] -mx-8 px-8 py-3 border-t border-n-weak bg-n-solid-2"
+      >
         <NextButton
           faded
           slate

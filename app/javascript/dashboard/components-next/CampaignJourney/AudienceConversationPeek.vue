@@ -82,7 +82,7 @@ onKeyStroke('Escape', () => {
         role="dialog"
         aria-modal="true"
         :aria-label="t(`${NS}.PEEK_TITLE`, { name: person.name })"
-        class="relative flex h-full w-full max-w-md flex-col bg-n-solid-1 shadow-2xl"
+        class="relative flex h-full w-full max-w-md flex-col bg-n-solid-1 shadow-2xl max-md:shadow-none"
         data-test="peek-panel"
       >
         <div class="flex flex-1 flex-col gap-5 overflow-y-auto p-5">

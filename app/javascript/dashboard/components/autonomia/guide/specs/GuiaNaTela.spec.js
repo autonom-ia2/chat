@@ -26,8 +26,12 @@ vi.mock('dashboard/composables/usePainelDoGuia', () => ({
 vi.mock('../AutonomiaGuideContainer.vue', () => ({
   default: { template: '<div />' },
 }));
+let mockAvisos;
 vi.mock('../useAvisosDoGuia', () => ({
-  useAvisosDoGuia: () => ({ quantidade: ref(0) }),
+  useAvisosDoGuia: () => {
+    mockAvisos = mockAvisos || ref(0);
+    return { quantidade: mockAvisos };
+  },
 }));
 
 const LISTA = '1. Toque em **Adicionar**.\n2. Escreva o nome.';
@@ -114,6 +118,34 @@ describe('GuiaNaTela', () => {
     await tocar('[data-tirar-passos]');
     expect(passos.value).toBeNull();
     expect(naTela('[data-guia-passos]')).toBeNull();
+  });
+
+  it('aviso novo: só um ponto na barra, e o número em "Perguntar ao Guia"', async () => {
+    mockAvisos.value = 2;
+    await nextTick();
+    expect(naTela('[data-ver-passos] [data-guia-ponto]')).not.toBeNull();
+    expect(naTela('[data-ver-passos] [data-guia-numero]')).toBeNull();
+
+    await tocar('[data-ver-passos]');
+    expect(
+      naTela('[data-perguntar-ao-guia] [data-guia-numero]').textContent
+    ).toContain('2');
+    mockAvisos.value = 0;
+  });
+
+  it('lista mais alta que o espaço mostra que tem mais, até o fim', async () => {
+    const medida = (nome, valor) =>
+      vi.spyOn(Element.prototype, nome, 'get').mockReturnValue(valor);
+    const medidas = [medida('scrollHeight', 400), medida('clientHeight', 200)];
+    await tocar('[data-ver-passos]');
+    expect(naTela('[data-tem-mais]')).not.toBeNull();
+
+    const lista = naTela('[data-tem-mais]').previousElementSibling;
+    lista.scrollTop = 200;
+    lista.dispatchEvent(new Event('scroll'));
+    await nextTick();
+    expect(naTela('[data-tem-mais]')).toBeNull();
+    medidas.forEach(espiao => espiao.mockRestore());
   });
 
   it('sai enquanto a pessoa escreve e só volta depois que ela termina', async () => {

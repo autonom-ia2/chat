@@ -1,7 +1,7 @@
 <script setup>
 import { computed, nextTick, ref, watch } from 'vue';
 import { useRoute } from 'vue-router';
-import { useElementSize, useWindowSize } from '@vueuse/core';
+import { useElementSize, useResizeObserver, useWindowSize } from '@vueuse/core';
 import MessageFormatter from 'shared/helpers/MessageFormatter.js';
 import wootConstants from 'dashboard/constants/globals';
 import { useMapGetter } from 'dashboard/composables/store';
@@ -61,6 +61,22 @@ useReservarEspaco(
   computed(() => (visivel.value ? Math.ceil(altura.value) : 0))
 );
 
+// Lista mais alta que o espaço: a seta diz que tem mais passo embaixo.
+const SOBRA_PX = 8;
+const lista = ref(null);
+const temMais = ref(false);
+const conferirFim = () => {
+  const el = lista.value;
+  temMais.value =
+    Boolean(el) && el.scrollHeight - el.scrollTop - el.clientHeight > SOBRA_PX;
+};
+const verMais = () => {
+  const el = lista.value;
+  el.scrollBy({ top: el.clientHeight - 48, behavior: 'smooth' });
+};
+useResizeObserver(lista, conferirFim);
+watch([pedacos, abertos], conferirFim, { flush: 'post' });
+
 watch(() => route.path, mudouDeTela);
 watch(accountId, tirar);
 
@@ -112,29 +128,22 @@ watch(painelAberto, aberto => {
         class="flex flex-1 items-center gap-2 px-4 min-w-0 text-base font-semibold text-n-blue-11 focus-visible:outline focus-visible:outline-2 focus-visible:-outline-offset-2 focus-visible:outline-n-blue-11"
         @click="abrir"
       >
-        <span
-          class="i-lucide-list-ordered size-5 shrink-0"
-          aria-hidden="true"
-        />
+        <span class="relative grid shrink-0" aria-hidden="true">
+          <span
+            class="size-5"
+            :class="
+              emPassos
+                ? 'i-lucide-list-ordered'
+                : 'i-lucide-message-square-text'
+            "
+          />
+          <GuideDot v-if="avisosNovos > 0" />
+        </span>
         <span class="truncate">
           {{
             emPassos
               ? $t('AUTONOMIA_GUIDE.PASSOS.VER')
               : $t('AUTONOMIA_GUIDE.PASSOS.VER_RESPOSTA')
-          }}
-        </span>
-        <GuideDot
-          v-if="avisosNovos > 0"
-          :numero="avisosNovos"
-          class="!relative !inset-auto shrink-0"
-        />
-        <span v-if="avisosNovos > 0" class="sr-only">
-          {{
-            $t(
-              'AUTONOMIA_GUIDE.AVISOS.LAUNCHER_LABEL',
-              { count: avisosNovos },
-              avisosNovos
-            )
           }}
         </span>
         <span
@@ -178,32 +187,67 @@ watch(painelAberto, aberto => {
           {{ $t('AUTONOMIA_GUIDE.PASSOS.ESCONDER') }}
         </button>
       </header>
-      <div class="flex flex-col gap-3 p-4 overflow-y-auto min-h-0">
-        <template v-for="(pedaco, indice) in pedacos" :key="indice">
-          <GuideGrafico
-            v-if="pedaco.tipo === 'grafico'"
-            :modo="pedaco.grafico.modo"
-            :titulo="pedaco.grafico.titulo"
-            :medida="pedaco.grafico.medida"
-            :barras="pedaco.grafico.barras"
-            :de="pedaco.grafico.de"
-            :ate="pedaco.grafico.ate"
-          />
-          <div
-            v-else
-            v-dompurify-html="pedaco.html"
-            class="text-base leading-6 break-words [&_p]:mb-3 [&_p:last-child]:mb-0 [&_ul]:my-3 [&_ul]:ps-5 [&_ul]:list-disc [&_ol]:my-3 [&_ol:first-child]:mt-0 [&_ol:last-child]:mb-0 [&_ol]:ps-6 [&_ol]:list-decimal [&_li]:mb-3 [&_li:last-child]:mb-0 [&_ol>li]:marker:font-semibold [&_ol>li]:marker:text-n-blue-12 [&_a]:text-n-blue-11 [&_a]:underline"
-          />
-        </template>
+      <div class="relative flex flex-col min-h-0">
+        <div
+          ref="lista"
+          class="flex flex-col gap-3 p-4 overflow-y-auto min-h-0"
+          @scroll.passive="conferirFim"
+        >
+          <template v-for="(pedaco, indice) in pedacos" :key="indice">
+            <GuideGrafico
+              v-if="pedaco.tipo === 'grafico'"
+              :modo="pedaco.grafico.modo"
+              :titulo="pedaco.grafico.titulo"
+              :medida="pedaco.grafico.medida"
+              :barras="pedaco.grafico.barras"
+              :de="pedaco.grafico.de"
+              :ate="pedaco.grafico.ate"
+            />
+            <div
+              v-else
+              v-dompurify-html="pedaco.html"
+              class="text-base leading-6 break-words [&_p]:mb-3 [&_p:last-child]:mb-0 [&_ul]:my-3 [&_ul]:ps-5 [&_ul]:list-disc [&_ol]:my-3 [&_ol:first-child]:mt-0 [&_ol:last-child]:mb-0 [&_ol]:ps-5 [&_ol]:list-decimal [&_li]:mb-3 [&_li:last-child]:mb-0 [&_ol>li]:marker:font-semibold [&_ol>li]:marker:text-n-blue-12 [&_a]:text-n-blue-11 [&_a]:underline"
+            />
+          </template>
+        </div>
+        <!-- Só para a vista e o toque: pelo teclado e pelo leitor de tela a lista
+             já rola sozinha. -->
+        <button
+          v-if="temMais"
+          type="button"
+          tabindex="-1"
+          aria-hidden="true"
+          data-tem-mais
+          class="absolute inset-x-0 bottom-0 flex items-end justify-center h-11 pb-1 bg-gradient-to-t from-n-solid-1 from-40% to-transparent text-n-blue-11"
+          @click="verMais"
+        >
+          <span class="i-lucide-chevron-down size-5" />
+        </button>
       </div>
-      <button
-        type="button"
-        data-perguntar-ao-guia
-        class="shrink-0 h-12 border-t border-n-weak text-base font-semibold text-n-blue-11 focus-visible:outline focus-visible:outline-2 focus-visible:-outline-offset-2 focus-visible:outline-n-blue-11"
-        @click="abrirGuia()"
-      >
-        {{ $t('AUTONOMIA_GUIDE.PASSOS.PERGUNTAR') }}
-      </button>
+      <div class="shrink-0 border-t border-n-weak">
+        <button
+          type="button"
+          data-perguntar-ao-guia
+          :aria-label="
+            avisosNovos > 0
+              ? $t(
+                  'AUTONOMIA_GUIDE.AVISOS.LAUNCHER_LABEL',
+                  { count: avisosNovos },
+                  avisosNovos
+                )
+              : undefined
+          "
+          class="flex items-center justify-center gap-2 w-full h-12 text-base font-semibold text-n-blue-11 focus-visible:outline focus-visible:outline-2 focus-visible:-outline-offset-2 focus-visible:outline-n-blue-11"
+          @click="abrirGuia()"
+        >
+          {{ $t('AUTONOMIA_GUIDE.PASSOS.PERGUNTAR') }}
+          <GuideDot
+            v-if="avisosNovos > 0"
+            :numero="avisosNovos"
+            class="!relative !inset-auto shrink-0"
+          />
+        </button>
+      </div>
     </div>
   </section>
   <template v-else />

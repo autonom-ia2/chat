@@ -1,5 +1,5 @@
 <script setup>
-import { useTemplateRef, onBeforeUnmount, computed, ref } from 'vue';
+import { useTemplateRef, onBeforeUnmount, computed, nextTick, ref } from 'vue';
 import { useI18n } from 'vue-i18n';
 import { useTrack } from 'dashboard/composables';
 import { useStore } from 'dashboard/composables/store';
@@ -10,6 +10,7 @@ import { useSnakeCase } from 'dashboard/composables/useTransformKeys';
 
 import Button from 'next/button/Button.vue';
 import Input from 'dashboard/components-next/input/Input.vue';
+import { usarListasForaDaJanela } from './janelaDoFiltro';
 import ConditionRow from './ConditionRow.vue';
 
 const props = defineProps({
@@ -55,11 +56,15 @@ const removeFilter = index => {
   }
 };
 
-const addFilter = () => {
-  filters.value.push({ ...DEFAULT_FILTER });
-};
-
+usarListasForaDaJanela();
 const conditionsRef = useTemplateRef('conditionsRef');
+
+const addFilter = async () => {
+  filters.value.push({ ...DEFAULT_FILTER });
+  await nextTick();
+  // No celular a lista rola: a linha nova aparece.
+  conditionsRef.value?.at(-1)?.$el.scrollIntoView?.({ block: 'nearest' });
+};
 
 const isConditionsValid = () => {
   return conditionsRef.value.every(condition => condition.validate());
@@ -97,14 +102,21 @@ const filterModalHeaderTitle = computed(() => {
 onBeforeUnmount(() => emit('close'));
 const outsideClickHandler = [
   () => emit('close'),
-  { ignore: ['#toggleContactsFilterButton', '[data-guia-na-tela]'] },
+  {
+    ignore: [
+      '#toggleContactsFilterButton',
+      '[data-guia-na-tela]',
+      '[data-dropdown-menu]',
+    ],
+  },
 ];
 </script>
 
 <template>
   <div
     v-on-click-outside="outsideClickHandler"
-    class="z-40 w-[min(34rem,calc(100vw-2rem))] lg:w-[750px] overflow-visible border border-n-weak bg-n-alpha-3 backdrop-blur-[100px] shadow-lg rounded-xl p-6 grid gap-6"
+    data-janela-de-filtro
+    class="z-40 w-[min(34rem,calc(100vw-2rem))] lg:w-[750px] overflow-visible border border-n-weak bg-n-alpha-3 backdrop-blur-[100px] shadow-lg rounded-xl p-6 grid gap-6 max-sm:fixed max-sm:inset-x-4 max-sm:top-4 max-sm:w-auto max-sm:max-h-[calc(100dvh-2rem-var(--guia-embaixo,0px))] max-sm:p-4 max-sm:gap-4 max-sm:flex max-sm:flex-col"
   >
     <h3 class="text-base font-medium leading-6 text-n-slate-12">
       {{ filterModalHeaderTitle }}
@@ -118,7 +130,9 @@ const outsideClickHandler = [
         />
       </div>
     </div>
-    <ul class="grid gap-4 list-none min-w-0">
+    <ul
+      class="grid gap-4 list-none min-w-0 max-sm:min-h-0 max-sm:-m-1 max-sm:p-1 max-sm:overflow-y-auto"
+    >
       <template v-for="(filter, index) in filters" :key="filter.id">
         <ConditionRow
           v-if="index === 0"
@@ -145,11 +159,13 @@ const outsideClickHandler = [
         />
       </template>
     </ul>
-    <div class="flex justify-between gap-2">
+    <div class="flex justify-between gap-2 max-sm:flex-col max-sm:items-start">
       <Button sm ghost blue class="flex-shrink-0" @click="addFilter">
         {{ $t('CONTACTS_LAYOUT.FILTER.BUTTONS.ADD_FILTER') }}
       </Button>
-      <div class="flex gap-2 flex-shrink-0">
+      <div
+        class="flex gap-2 flex-shrink-0 max-sm:w-full max-sm:[&>button]:flex-1"
+      >
         <Button sm faded slate @click="resetFilter">
           {{ $t('CONTACTS_LAYOUT.FILTER.BUTTONS.CLEAR_FILTERS') }}
         </Button>

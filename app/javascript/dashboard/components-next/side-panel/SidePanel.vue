@@ -119,7 +119,7 @@ defineExpose({ open, close });
         aria-modal="true"
         :aria-label="title"
         tabindex="-1"
-        class="fixed z-50 flex flex-col w-[calc(100%-1.5rem-var(--guia-ao-lado,0px))] overflow-hidden rounded-xl shadow-lg outline outline-1 outline-n-container top-3 bottom-[calc(0.75rem+var(--guia-embaixo,0px))] end-[calc(0.75rem+var(--guia-ao-lado,0px))] bg-n-solid-1 will-change-transform"
+        class="fixed z-50 flex flex-col w-[calc(100%-1.5rem-var(--guia-ao-lado,0px))] overflow-hidden rounded-xl shadow-lg max-md:shadow-none outline outline-1 outline-n-container top-3 bottom-[calc(0.75rem+var(--guia-embaixo,0px))] end-[calc(0.75rem+var(--guia-ao-lado,0px))] bg-n-solid-1 will-change-transform"
         :class="maxWidthClass"
       >
         <header
