@@ -11,7 +11,7 @@ import { nomeSemExtensao } from '../utils/nomeDoArquivo';
 // 'equipe' (#1494) é quem pergunta ao Copiloto da equipe: fica à direita, mas não como cliente.
 // 'principal' (tema 14, #1434) é o agente principal que consulta o ajudante: também à direita.
 // mensagens: [{ de: 'cliente' | 'equipe' | 'agente', texto, hora?, usou?: [nome do arquivo], fotos?: [url] }], ou
-// { de: 'aviso', texto } para uma faixa no meio da conversa (ex.: "aqui passaria para a equipe").
+// { de: 'aviso', texto, icone? } para uma faixa no meio da conversa (ex.: "aqui passaria para a equipe").
 // Slots (#1181 PR2, teste da criação): `acao` no cabeçalho, `depois` embaixo das mensagens (vazio,
 // erro, "Respondeu errado?"), fora da região aria-live para só a conversa ser anunciada, e `rodape`
 // fora da área de mensagens (perguntas prontas e campo).
@@ -85,16 +85,20 @@ const classeDoBalao = de =>
       </div>
       <div
         class="flex flex-col gap-2 p-3"
-        :class="[mini ? 'min-h-0' : 'min-h-64', selo ? 'pt-10' : '']"
+        :class="[mini ? 'min-h-0' : 'min-h-40', selo ? 'pt-10' : '']"
         :aria-live="mini ? undefined : 'polite'"
       >
         <template v-for="(mensagem, indice) in mensagens" :key="indice">
           <p
             v-if="mensagem.de === 'aviso'"
             data-aviso
-            class="flex items-start self-stretch gap-2 px-3 py-2 m-0 text-xs rounded-xl bg-n-amber-3 text-n-slate-12"
+            class="flex items-start self-stretch gap-2 px-3 py-2 m-0 text-sm rounded-xl bg-n-amber-3 text-n-slate-12"
           >
-            <span class="i-lucide-users size-4 shrink-0" aria-hidden="true" />
+            <span
+              :class="mensagem.icone || 'i-lucide-users'"
+              class="size-4 mt-0.5 shrink-0"
+              aria-hidden="true"
+            />
             <span>{{ mensagem.texto }}</span>
           </p>
           <div

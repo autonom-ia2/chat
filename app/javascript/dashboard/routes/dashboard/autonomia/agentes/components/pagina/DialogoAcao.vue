@@ -107,7 +107,7 @@ defineExpose({ abrir, fechar });
       @acao="confirmarAgora"
     />
     <template #footer>
-      <div data-botoes class="flex flex-wrap justify-end gap-2">
+      <div data-botoes class="flex flex-wrap justify-end gap-3">
         <AgenteBotao
           data-cancelar
           variante="contorno"

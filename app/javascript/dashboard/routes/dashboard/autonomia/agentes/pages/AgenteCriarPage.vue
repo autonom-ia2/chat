@@ -16,6 +16,8 @@ import { useFase2 } from '../composables/useFase2';
 import { useSalvarEquipe } from '../composables/useSalvarEquipe';
 import { useAjudanteNaCriacao } from '../composables/useAjudanteNaCriacao';
 import { useModeloDeRamo } from '../composables/useModeloDeRamo';
+import { useSeguroDoCliente } from '../composables/useSeguroDoCliente';
+import { FALTA } from '../utils/seguroDoCliente';
 import {
   ATUACAO,
   ETAPA,
@@ -64,6 +66,8 @@ import EtapaPronto from '../components/criar/EtapaPronto.vue';
 import BaseDaCriacao from '../components/criar/BaseDaCriacao.vue';
 import RamoJaSabe from '../components/criar/RamoJaSabe.vue';
 import RamoNaConfira from '../components/criar/RamoNaConfira.vue';
+import OpcaoDoSeguro from '../components/seguro/OpcaoDoSeguro.vue';
+import FaltaUmPasso from '../components/seguro/FaltaUmPasso.vue';
 import EquipeCanais from '../components/onde/EquipeCanais.vue';
 import ResumoOndeTrabalha from '../components/onde/ResumoOndeTrabalha.vue';
 import AjudanteNaCriacao from '../components/onde/AjudanteNaCriacao.vue';
@@ -209,6 +213,22 @@ const agente = computed(
     null
 );
 const ramo = useModeloDeRamo({ pedido: ramoPedido, conversa, agente });
+// #4066 — "Responder sobre o seguro do cliente": nasce desligada, e o teste recomeça quando ela muda.
+const doSeguro = useSeguroDoCliente(agente, {
+  aoMudar: () => {
+    if (!teste.vazio.value) teste.marcarAtualizado();
+  },
+});
+const respondeSobreSeguro = computed(
+  () => doSeguro.seguro.value?.ligado === true
+);
+// O passo que falta, no Pronto. O canal ficou de fora por escolha da pessoa no Comece (a folha avisou).
+const passoNoPronto = computed(() =>
+  [FALTA.SEGUROS, FALTA.CONECTAR].includes(doSeguro.falta.value) &&
+  doSeguro.podeResolver.value
+    ? doSeguro.falta.value
+    : ''
+);
 // O rascunho nasce com o nome provisório do backend (Builder::NOME_PROVISORIO: 'Novo agente'). #3547: o
 // Construtor grava nele o nome que o dono deu assim que o ouve, e a página relê o agente a cada turno.
 // Com o provisório, a tela fala "do agente" (comparação exata, sem regex).
@@ -446,11 +466,26 @@ const tituloDaPagina = computed(() => {
     ? t('AGENTS.JORNADA.RAMOS.CRIAR.TITULO', { ramo: ramo.ramo.value })
     : t('AGENTS.JORNADA.CRIAR.TITULO');
 });
-// #2881: com modelo de ramo, o teste usa as perguntas prontas do ramo.
-const perguntasProntasDoTeste = computed(() =>
-  ramo.perguntasDeTeste.value.length
+// #2881: com modelo de ramo, o teste usa as perguntas prontas do ramo. #4066: com a opção do seguro ligada, uma só, a que
+// mostra o que ela faz; perguntada, sai.
+const perguntaDoSeguro = computed(() =>
+  t('AGENTS.JORNADA.SEGURO_DO_CLIENTE.PERGUNTA')
+);
+const perguntasProntasDoTeste = computed(() => {
+  if (respondeSobreSeguro.value) {
+    const feita = teste.mensagens.value.some(
+      mensagem => mensagem.texto === perguntaDoSeguro.value
+    );
+    return feita ? [] : [perguntaDoSeguro.value];
+  }
+  return ramo.perguntasDeTeste.value.length
     ? ramo.perguntasDeTeste.value
-    : perguntasDoAgente(agente.value, ajudante.value)
+    : perguntasDoAgente(agente.value, ajudante.value);
+});
+const perguntasDoModelo = computed(() =>
+  respondeSobreSeguro.value
+    ? []
+    : perguntasDeTeste(modelo.value, interno.value, ajudante.value)
 );
 
 // Computador: ao fechar a conversa, a URL acompanha (Confira) sem trocar de tela.
@@ -922,7 +957,7 @@ onMounted(() => {
       <button
         type="button"
         data-voltar-lista
-        class="inline-flex items-center gap-1 text-sm font-semibold min-h-11 w-fit text-n-blue-11 focus-visible:outline focus-visible:outline-2 focus-visible:outline-n-blue-11"
+        class="p-0 inline-flex items-center gap-1 text-sm font-semibold min-h-11 w-fit text-n-blue-11 focus-visible:outline focus-visible:outline-2 focus-visible:outline-n-blue-11"
         @click="voltarParaLista"
       >
         <span
@@ -970,6 +1005,7 @@ onMounted(() => {
       :interno="interno"
       :equipe="equipe"
       :ajudante="ajudante"
+      :com-passo="Boolean(passoNoPronto)"
       @ver="verAgente"
       @voltar="irParaLista"
     >
@@ -996,6 +1032,13 @@ onMounted(() => {
         :nome="nome"
         :principais="pronto.ajuda"
       />
+      <FaltaUmPasso
+        v-if="passoNoPronto"
+        :nome="nome"
+        :falta="passoNoPronto"
+        :do-celular="doSeguro.seguro.value.do_celular"
+        @resolver="doSeguro.irResolver"
+      />
     </EtapaPronto>
 
     <div
@@ -1007,7 +1050,7 @@ onMounted(() => {
         v-if="celular && etapa === ETAPA.CONFIRA"
         type="button"
         data-voltar-conversa
-        class="inline-flex items-center gap-1 text-sm font-semibold min-h-11 w-fit text-n-blue-11 focus-visible:outline focus-visible:outline-2 focus-visible:outline-n-blue-11"
+        class="p-0 inline-flex items-center gap-1 text-sm font-semibold min-h-11 w-fit text-n-blue-11 focus-visible:outline focus-visible:outline-2 focus-visible:outline-n-blue-11"
         @click="irPara(ETAPA.CONTE, { empilhar: true })"
       >
         <span
@@ -1020,7 +1063,7 @@ onMounted(() => {
         v-else
         type="button"
         data-voltar-lista
-        class="inline-flex items-center gap-1 text-sm font-semibold min-h-11 w-fit text-n-blue-11 focus-visible:outline focus-visible:outline-2 focus-visible:outline-n-blue-11"
+        class="p-0 inline-flex items-center gap-1 text-sm font-semibold min-h-11 w-fit text-n-blue-11 focus-visible:outline focus-visible:outline-2 focus-visible:outline-n-blue-11"
         @click="voltarParaLista"
       >
         <span
@@ -1181,62 +1224,78 @@ onMounted(() => {
           </template>
         </EtapaConte>
 
-        <EtapaConfira
+        <!-- No computador a coluna do teste rola sozinha, com "Começar a atender" sempre no pé dela. -->
+        <div
           v-if="conversa.fechada.value && (!celular || etapa !== ETAPA.CONTE)"
-          :nome="nome"
-          :empresa="empresa"
-          :perguntas="perguntasDeTeste(modelo, interno, ajudante)"
-          :perguntas-do-agente="perguntasProntasDoTeste"
-          :interno="interno"
-          :ajudante="ajudante"
-          :mensagens="teste.mensagens.value"
-          :digitando="teste.digitando.value"
-          :problema="teste.aviso.value?.tipo ?? null"
-          :aviso="teste.aviso.value"
-          :atualizado="teste.atualizado.value"
-          :respondidas="teste.respondidas.value"
-          :conversa-pensando="conversa.pensando.value"
-          :rotulo-comecar="rotuloComecar"
-          :texto-comecar="textoComecar"
-          :pode-conectar-canal="podeConectarCanal"
-          :link-conectar-canal="linkConectarCanal"
-          :celular="celular"
-          :abrindo-ajustes="abrindoAjustes"
-          :carregando-canais="
-            carregandoComecar || incluindoProntas || gravandoListas
-          "
-          @perguntar="perguntarNoTeste"
-          @tentar-de-novo="teste.tentarDeNovo"
-          @limpar="teste.limpar"
-          @respondeu-errado="respondeuErrado"
-          @comecar="abrirComece"
-          @ajustes="fazerAjustesAvancados"
+          class="min-w-0"
+          :class="celular ? '' : 'min-h-0 overflow-y-auto px-1 -mx-1'"
         >
-          <template #ferramentas>
-            <RamoNaConfira
-              v-if="ramo.modelo.value"
-              :ramo="ramo"
-              :prontas="prontas"
-              :nome="nome"
-              :pode-mudar="podeGerenciar"
-              :link-da-vitrine="linkDaVitrine"
-            />
-            <VitrineJaVem
-              v-else
-              :nome="nome"
-              :ids="
-                prontas.semPermissao.value
-                  ? prontas.escolhidas.value
-                  : prontas.visiveis.value
-              "
-              :sem-permissao="prontas.semPermissao.value"
-              :tambem="prontas.combinaTambem.value"
-              @tirar="prontas.tirar"
-              @incluir-tambem="prontas.incluirTambem"
-              @ver-mais="verMaisFerramentas"
-            />
-          </template>
-        </EtapaConfira>
+          <EtapaConfira
+            :nome="nome"
+            :empresa="empresa"
+            :perguntas="perguntasDoModelo"
+            :perguntas-do-agente="perguntasProntasDoTeste"
+            :interno="interno"
+            :ajudante="ajudante"
+            :mensagens="teste.mensagens.value"
+            :digitando="teste.digitando.value"
+            :problema="teste.aviso.value?.tipo ?? null"
+            :aviso="teste.aviso.value"
+            :atualizado="teste.atualizado.value"
+            :respondidas="teste.respondidas.value"
+            :conversa-pensando="conversa.pensando.value"
+            :rotulo-comecar="rotuloComecar"
+            :texto-comecar="textoComecar"
+            :pode-conectar-canal="podeConectarCanal"
+            :link-conectar-canal="linkConectarCanal"
+            :celular="celular"
+            :seguro-de-exemplo="respondeSobreSeguro"
+            :abrindo-ajustes="abrindoAjustes"
+            :carregando-canais="
+              carregandoComecar || incluindoProntas || gravandoListas
+            "
+            @perguntar="perguntarNoTeste"
+            @tentar-de-novo="teste.tentarDeNovo"
+            @limpar="teste.limpar"
+            @respondeu-errado="respondeuErrado"
+            @comecar="abrirComece"
+            @ajustes="fazerAjustesAvancados"
+          >
+            <template v-if="doSeguro.seguro.value" #opcoes>
+              <OpcaoDoSeguro
+                cartao
+                :nome="nome"
+                :seguro="doSeguro.seguro.value"
+                :falta="doSeguro.falta.value"
+                @alternar="doSeguro.alternar"
+              />
+            </template>
+            <template #ferramentas>
+              <RamoNaConfira
+                v-if="ramo.modelo.value"
+                :ramo="ramo"
+                :prontas="prontas"
+                :nome="nome"
+                :pode-mudar="podeGerenciar"
+                :link-da-vitrine="linkDaVitrine"
+              />
+              <VitrineJaVem
+                v-else
+                :nome="nome"
+                :ids="
+                  prontas.semPermissao.value
+                    ? prontas.escolhidas.value
+                    : prontas.visiveis.value
+                "
+                :sem-permissao="prontas.semPermissao.value"
+                :tambem="prontas.combinaTambem.value"
+                @tirar="prontas.tirar"
+                @incluir-tambem="prontas.incluirTambem"
+                @ver-mais="verMaisFerramentas"
+              />
+            </template>
+          </EtapaConfira>
+        </div>
 
         <aside
           v-else-if="!celular"
@@ -1306,6 +1365,7 @@ onMounted(() => {
       :quando-inicial="agente?.config?.response_window || 'always'"
       :comecando="comecando"
       :erro="erroDeComecar"
+      :seguro="doSeguro.seguro.value"
       @fechar="fecharComece"
       @comecar="comecarNoCanal"
     />
