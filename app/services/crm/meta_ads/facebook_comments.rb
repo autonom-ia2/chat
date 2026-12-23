@@ -44,7 +44,8 @@ class Crm::MetaAds::FacebookComments
     @management = management || Crm::MetaAds::AdManagement.new(connection)
   end
 
-  def list(ad_id)
+  # limit: comentários da primeira página.
+  def list(ad_id, limit: Meta::AdsGraphClient::PageComments::COMMENTS_PAGE_SIZE)
     return empty('needs_login') unless @connection.own_token?
 
     post_id = post_id_for(ad_id)
@@ -56,7 +57,7 @@ class Crm::MetaAds::FacebookComments
     client = page_client(post_id, remember: @can_manage)
     return empty('needs_login') if client.nil?
 
-    result = client.post_comments(post_id)
+    result = client.post_comments(post_id, limit: limit)
     return empty('no_post') if result.missing_object?
 
     data = graph!(result)

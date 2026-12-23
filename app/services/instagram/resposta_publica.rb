@@ -1,0 +1,94 @@
+# A resposta pública da conta num comentário do Instagram, uma vez só (#4059). Quando a confirmação da Meta se perde (rede, 5xx), a resposta
+# pode ter saído. Sem o id dela gravado (`page_reply`), a releitura não a reconhece como da conta quando ela vem sem `from`
+# (Crm::MetaAds::InstagramCommentThreads): a tela diria que não saiu, e a pessoa mandaria a segunda. Então:
+#
+# - sem a confirmação, procura no comentário uma resposta igual, feita depois da tentativa e que não é de outra pessoa. Achou: é ela, e o
+#   envio valeu;
+# - não achou: lembra a tentativa por LEMBRAR (a hora e a impressão digital do texto, nunca o texto) e, no envio seguinte, procura de novo
+#   antes de mandar. Se a primeira tinha saído com outro texto, a de agora não vai: volta como sem confirmação, e quem chama relê e vê o
+#   comentário já respondido.
+class Instagram::RespostaPublica
+  LEMBRAR = 1.hour
+  # Entre o nosso relógio e o da Meta.
+  FOLGA = 1.minute
+  # Segundos da procura: ela roda dentro da requisição, depois de uma ida à Meta que já demorou.
+  PRAZO = 4
+  Result = Meta::AdsGraphClient::Result
+
+  # client: o de quem chama. ad_id, user e actor: os da linha `page_reply`.
+  def initialize(channel, client:, ad_id: nil, user: nil, actor: 'user')
+    @channel = channel
+    @client = client
+    @do_registro = { ad_id: ad_id, user: user, actor: actor }
+  end
+
+  # O Result do cliente; ok, com o id da resposta em `data` e já gravado.
+  def enviar(comment_id, texto)
+    @chave = "instagram:resposta_publica:#{@channel.id}:#{comment_id}"
+    da_vez = { digital: digital(texto), desde: Time.current }
+    anterior = Rails.cache.read(@chave)
+    return mandar(comment_id, texto, da_vez) if anterior.nil?
+
+    mesmo_texto = anterior[:digital] == da_vez[:digital]
+    id = publicada(comment_id, anterior)
+    return ja_saiu(id, mesmo_texto) if id
+
+    mandar(comment_id, texto, mesmo_texto ? anterior : da_vez)
+  end
+
+  private
+
+  def mandar(comment_id, texto, da_vez)
+    resultado = @client.reply(comment_id, texto)
+    return confirmar(resultado) if resultado.ok
+    return resultado unless pode_ter_saido?(resultado)
+
+    id = publicada(comment_id, da_vez)
+    return ja_saiu(id, true) if id
+
+    Rails.cache.write(@chave, da_vez, expires_in: LEMBRAR)
+    resultado
+  end
+
+  def ja_saiu(id, mesmo_texto)
+    confirmado = confirmar(Result.new(ok: true, http_code: 200, data: { 'id' => id }))
+    mesmo_texto ? confirmado : Result.new(ok: false, http_code: nil, error_message: 'a resposta anterior já estava publicada')
+  end
+
+  def confirmar(resultado)
+    Rails.cache.delete(@chave)
+    Crm::MetaAdsCommentAction.record_reply(account: @channel.account, reply_id: resultado.data.to_h['id'], **@do_registro)
+    resultado
+  end
+
+  # Recusa da Meta (4xx) é certeza de que não saiu.
+  def pode_ter_saido?(resultado)
+    resultado.network_error? || !resultado.http_code.to_i.between?(400, 499)
+  end
+
+  # O id da resposta que saiu naquela tentativa, ou nil.
+  def publicada(comment_id, tentativa)
+    lidas = Instagram::CommentsClient.new(@channel, timeout: PRAZO).replies(comment_id)
+    return unless lidas.ok
+
+    iguais = Array(lidas.data['data']).select { |resposta| da_tentativa?(resposta, tentativa) }.map { |resposta| resposta['id'].to_s }
+    (iguais - conhecidas(iguais)).first
+  end
+
+  def da_tentativa?(resposta, tentativa)
+    autor = resposta.dig('from', 'id')
+    hora = Time.zone.parse(resposta['timestamp'].to_s)
+    (autor.blank? || autor.to_s == @channel.instagram_id.to_s) && hora.present? && hora >= tentativa[:desde] - FOLGA &&
+      digital(resposta['text']) == tentativa[:digital]
+  end
+
+  # Outra resposta igual, já confirmada antes, não é a desta tentativa.
+  def conhecidas(ids)
+    Crm::MetaAdsCommentAction.where(account_id: @channel.account_id, network: 'instagram', action: 'page_reply', comment_id: ids).pluck(:comment_id)
+  end
+
+  # Sem contar espaços e quebras de linha, que a Meta pode arrumar.
+  def digital(texto)
+    Digest::SHA256.hexdigest(texto.to_s.split.join(' '))
+  end
+end

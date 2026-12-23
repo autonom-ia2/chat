@@ -486,19 +486,24 @@ export function useCuidado(alvo) {
   const mandarDeNovo = () => pedirPorTodos('mandarDeNovo');
   const mandarATodos = () => pedirPorTodos('mandarATodos');
 
-  // #4059: o comentário que a pessoa acabou de responder (ou de mostrar de novo) sai da tela na hora, e não volta numa leitura atrasada.
+  // #4059: o comentário que a pessoa acabou de responder sai da fila na hora, e não volta numa leitura atrasada. O que ela mostrou de novo sai
+  // só dos escondidos: se ainda espera resposta, a releitura o põe na fila.
   const resolvidos = ref([]);
   const resolver = id => {
     resolvidos.value = [...resolvidos.value, id];
   };
-  const semOsResolvidos = lista =>
-    (lista || []).filter(({ id }) => !resolvidos.value.includes(id));
+  const mostrados = ref([]);
+  const tirarDosEscondidos = id => {
+    mostrados.value = [...mostrados.value, id];
+  };
+  const sem = (lista, ids) =>
+    (lista || []).filter(({ id }) => !ids.value.includes(id));
   const naTela = computed(
     () =>
       painel.value && {
         ...painel.value,
-        to_see: semOsResolvidos(painel.value.to_see),
-        hidden: semOsResolvidos(painel.value.hidden),
+        to_see: sem(painel.value.to_see, resolvidos),
+        hidden: sem(painel.value.hidden, mostrados),
       }
   );
 
@@ -512,6 +517,7 @@ export function useCuidado(alvo) {
       aceitoSemLer = false;
       privados.value = {};
       resolvidos.value = [];
+      mostrados.value = [];
       deNovo.value = PARADO;
     }
   );
@@ -526,6 +532,7 @@ export function useCuidado(alvo) {
     painel,
     naTela,
     resolver,
+    tirarDosEscondidos,
     carregando,
     erro,
     motivo,

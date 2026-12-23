@@ -23,6 +23,8 @@ class Crm::MetaAds::ComentariosIa::Fonte
   SEM_PESSOA = ->(_inbox) { true }
   NAO_VE_CONVERSA = ->(_conversation) { false }
   SUMIU = { status: 'ad_not_found' }.freeze
+  # Os mesmos comentários que o "esperando você" do cartão lê (#4059, SeusPosts::Esperando): quem ele conta aparece na fila.
+  COMENTARIOS = Meta::AdsGraphClient::SeusPosts::COMENTARIOS_POR_POST
 
   # O alvo só com ids (o que o Resumo e o LerAntigosJob recebem): `{ 'kind' => 'post', 'perfil' =>, 'post_id' => }` ou
   # `{ 'kind' => 'ad', 'ad_id' =>, 'networks' => [] }`. nil quando o perfil, a conexão ou o anúncio não existem mais.
@@ -52,7 +54,7 @@ class Crm::MetaAds::ComentariosIa::Fonte
              else
                SeusPosts::ComentariosPagina.new(canal, can_manage: false)
              end
-    new({ SeusPosts::Perfil.rede(canal) => { ler: -> { leitor.payload(post_id) }, inbox_id: canal.inbox.id, post_id: post_id } })
+    new({ SeusPosts::Perfil.rede(canal) => { ler: -> { leitor.payload(post_id, limit: COMENTARIOS) }, inbox_id: canal.inbox.id, post_id: post_id } })
   end
 
   # O anúncio (Anuncio) diz, por rede, o post do criativo e a caixa que recebe o comentário: o "Ler e mandar" põe cada
@@ -63,8 +65,8 @@ class Crm::MetaAds::ComentariosIa::Fonte
     ad_id = anuncio.ad_id
     lido = { inbox_access: SEM_PESSOA, management: anuncio.management }
     leitores = {
-      'instagram' => -> { Crm::MetaAds::InstagramComments.new(connection, **lido, can_manage: false).payload(ad_id) },
-      'facebook' => -> { Crm::MetaAds::FacebookComments.new(connection, **lido).list(ad_id) }
+      'instagram' => -> { Crm::MetaAds::InstagramComments.new(connection, **lido, can_manage: false).payload(ad_id, limit: COMENTARIOS) },
+      'facebook' => -> { Crm::MetaAds::FacebookComments.new(connection, **lido).list(ad_id, limit: COMENTARIOS) }
     }
     redes = anuncio.redes.slice(*networks)
     new(redes.to_h { |network, rede| [network, { ler: leitores[network], inbox_id: rede[:inbox].id, post_id: rede[:post_id] }] })

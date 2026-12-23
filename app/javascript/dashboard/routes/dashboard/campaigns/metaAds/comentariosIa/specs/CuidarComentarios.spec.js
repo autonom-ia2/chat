@@ -1652,6 +1652,40 @@ describe('CuidarComentarios (#2212)', () => {
       expect(wrapper.find('[data-ia-outros]').exists()).toBe(false);
     });
 
+    it('mostrado de novo e ainda sem resposta, ele entra na fila logo depois da releitura', async () => {
+      SeusPostsAPI.hide.mockResolvedValue({});
+      const item = {
+        id: 'h-1',
+        network: 'instagram',
+        author: 'ana',
+        text: 'Quanto custa?',
+      };
+      const wrapper = await abrir({ hidden: [item] });
+      ComentariosIaAPI.getCuidado.mockResolvedValue({
+        data: painel({
+          care: 'on',
+          modes: ['comment'],
+          // A leitura atrasada ainda o traz escondido: ele não volta para lá.
+          hidden: [item],
+          to_see: [{ ...item, kind: 'kept', waiting: true }],
+        }),
+      });
+      await wrapper.find('[data-ia-ajuste="outros"]').trigger('click');
+      await wrapper
+        .find('[data-ia-outros="escondidos"] button')
+        .trigger('click');
+      await flushPromises();
+
+      expect(wrapper.find('[data-ia-outros="escondidos"]').exists()).toBe(
+        false
+      );
+      await wrapper.find('[data-ia-back]').trigger('click');
+      await wrapper.find('[data-ia-back]').trigger('click');
+      expect(wrapper.find('[data-ia-primeira]').text()).toContain(
+        'Quanto custa?'
+      );
+    });
+
     it('voltar sobe uma tela por vez, e só na primeira sai', async () => {
       const wrapper = await abrir();
       await wrapper.find('[data-ia-ajuste="outros"]').trigger('click');

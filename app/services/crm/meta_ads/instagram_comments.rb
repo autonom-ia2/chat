@@ -44,25 +44,26 @@ class Crm::MetaAds::InstagramComments
     @management = management || Crm::MetaAds::AdManagement.new(connection)
   end
 
-  def payload(ad_id, after: nil)
+  def payload(ad_id, after: nil, limit: Instagram::CommentsClient::PAGE_LIMIT)
     target = target(ad_id)
     return if target.nil?
     return empty(target) unless target[:status] == 'ready'
     return outsider(target) unless member?(target[:channel])
 
-    ready_payload(target, after)
+    ready_payload(target, after, limit)
   end
 
   # No Instagram a resposta fica num nível só: responder a uma resposta vai para o comentário de cima, como no app.
-  # O id da resposta fica gravado (`page_reply`): a Graph a devolve sem `from`, e é ele que a mostra como da conta (#2313).
+  # O id da resposta fica gravado (`page_reply`): a Graph a devolve sem `from`, e é ele que a mostra como da conta (#2313). Sem a
+  # confirmação da Meta, não sai duas vezes (Instagram::RespostaPublica, #4059).
   def reply!(ad_id, comment_id, text, user:)
     text = valid_text!(text, MAX_TEXT)
     found = comment_of_ad!(ad_id, comment_id)
     channel = found[:channel]
-    result = client(channel).reply(found[:comment]['parent_id'].presence || comment_id, text)
+    result = Instagram::RespostaPublica.new(channel, client: client(channel), ad_id: ad_id, user: user)
+                                       .enviar(found[:comment]['parent_id'].presence || comment_id, text)
     raise Error, failure(result) unless result.ok
 
-    Crm::MetaAdsCommentAction.record_reply(account: @connection.account, ad_id: ad_id, reply_id: result.data['id'], user: user)
     record_action('reply', ad_id, comment_id, user, channel)
     rows(channel).row({ 'id' => result.data['id'].to_s, 'text' => text, 'timestamp' => Time.current.iso8601,
                         'from' => { 'id' => channel.instagram_id, 'username' => channel.provider_name } }, actions: {}, own: true)
@@ -174,9 +175,9 @@ class Crm::MetaAds::InstagramComments
     { channel: target[:channel], comment: result.data }
   end
 
-  def ready_payload(target, after)
+  def ready_payload(target, after, limit)
     channel = target[:channel]
-    result = client(channel).comments(target[:media_id], after: after)
+    result = client(channel).comments(target[:media_id], after: after, limit: limit)
     return empty(target.merge(status: 'needs_login')) if login_error?(result)
     raise Error, failure(result) unless result.ok
 

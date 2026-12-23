@@ -127,6 +127,7 @@ class Crm::MetaAds::ComentariosIa::Painel # rubocop:disable Metrics/ClassLength 
   # #4059: destas linhas (na forma da Fonte), os ids das que esperam o dono agora, pela régua da fila. Não lê a Meta: é a contagem da
   # lista de Seus posts, que já leu os comentários.
   def esperam(linhas)
+    @so_guardado = true
     com_o_dono(linhas, acoes_da_ia(linhas.pluck(:id))).select { |item| item[:waiting] }.pluck(:id)
   end
 
@@ -394,16 +395,23 @@ class Crm::MetaAds::ComentariosIa::Painel # rubocop:disable Metrics/ClassLength 
 
     pode = privado_do_dono.pode?(linha, kind)
     tentou = privado_do_dono.tentou_em(linha)
-    conversa = caminho(acoes.values.compact.first)
-    comentario(linha).merge(kind: kind, conversation_path: conversa, can_send_private: pode,
+    conversa = acoes.values.compact.first
+    caminho = caminho(conversa)
+    comentario(linha).merge(kind: kind, conversation_path: caminho, can_send_private: pode,
                             can_turn_on_private: falta_ligar_o_privado?(linha, kind), close_person: @proximas.include?(linha[:id].to_s),
                             can_retry: pode && kind == 'failed' && pode_tentar_de_novo?(linha, tentou), owner_tried_at: tentou&.iso8601,
-                            direct_open: aberto_no_direct?(linha, conversa),
+                            direct_open: aberto_no_direct?(linha, conversa, caminho),
                             read: acoes.key?(Crm::MetaAds::ComentariosIa::Registro::LIDO))
   end
 
-  def aberto_no_direct?(linha, conversa)
-    conversa.present? && @no_direct.aberto?(linha[:id])
+  # Com o Direct aberto, "Responder" é lá: só para quem escreve na conversa (show?). Quem só lê (conversation_view) responde no comentário.
+  def aberto_no_direct?(linha, conversation, caminho)
+    caminho.present? && @no_direct.aberto?(linha[:id]) && escreve?(conversation)
+  end
+
+  def escreve?(conversation)
+    @quem_abre ||= { user: @viewer, account: @account, account_user: AccountUser.find_by(account_id: @account.id, user_id: @viewer.id) }
+    Pundit.policy!(@quem_abre, conversation).show?
   end
 
   def falta_ligar_o_privado?(linha, kind)
@@ -452,7 +460,8 @@ class Crm::MetaAds::ComentariosIa::Painel # rubocop:disable Metrics/ClassLength 
   end
 
   def privado_do_dono
-    @privado_do_dono ||= Crm::MetaAds::ComentariosIa::PrivadoDoDono.new(account: @account, cuidado: cuidado, fonte: @fonte)
+    @privado_do_dono ||= Crm::MetaAds::ComentariosIa::PrivadoDoDono.new(account: @account, cuidado: cuidado, fonte: @fonte,
+                                                                        so_guardado: @so_guardado == true)
   end
 
   # O motivo que a tela explica melhor com o que se sabe do cuidado e da recusa da Meta.

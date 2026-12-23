@@ -22,10 +22,11 @@ class SeusPosts::ComentariosPagina
     @can_manage = can_manage
   end
 
-  def payload(post_id, after: nil)
+  # limit: comentários da primeira página.
+  def payload(post_id, after: nil, limit: Meta::AdsGraphClient::PageComments::COMMENTS_PAGE_SIZE)
     return mais(post_id, after) if after
 
-    result = client.post_comments(post_id)
+    result = client.post_comments(post_id, limit: limit)
     return vazio if permission_error?(result)
 
     comments = graph!(result)['comments'].to_h

@@ -70,6 +70,7 @@ const {
   painel,
   naTela,
   resolver,
+  tirarDosEscondidos,
   carregando,
   erro,
   motivo,
@@ -884,7 +885,7 @@ const mostrarNoPost = async item => {
     avisar('NAO_MOSTROU', {}, 'neutro');
     return;
   }
-  resolver(item.id);
+  tirarDosEscondidos(item.id);
   avisar(props.origin === 'anuncio' ? 'MOSTROU_ANUNCIO' : 'MOSTROU');
   relerSemErro();
   focusHeading();

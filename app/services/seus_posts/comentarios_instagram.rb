@@ -24,8 +24,8 @@ class SeusPosts::ComentariosInstagram
                                                           conversation_access: conversation_access)
   end
 
-  def payload(post_id, after: nil)
-    result = client.comments(post_id, after: after)
+  def payload(post_id, after: nil, limit: Instagram::CommentsClient::PAGE_LIMIT)
+    result = client.comments(post_id, after: after, limit: limit)
     return vazio if permission_error?(result)
     raise Error, failure(result) unless result.ok
 
@@ -34,14 +34,14 @@ class SeusPosts::ComentariosInstagram
   end
 
   # A resposta fica num nível só, como no app: responder a uma resposta vai para o comentário de cima. O id da resposta
-  # fica gravado (`page_reply`): a Graph a devolve sem `from`, e é ele que a mostra como da conta (#2313).
+  # fica gravado (`page_reply`): a Graph a devolve sem `from`, e é ele que a mostra como da conta (#2313). Sem a confirmação da Meta, não
+  # sai duas vezes (Instagram::RespostaPublica, #4059).
   def reply!(post_id, comment_id, text, user:)
     text = valid_text!(text, MAX_TEXT)
     comment = comment_of!(post_id, comment_id)
-    result = client.reply(comment['parent_id'].presence || comment_id, text)
+    result = Instagram::RespostaPublica.new(@canal, client: client, user: user).enviar(comment['parent_id'].presence || comment_id, text)
     raise Error, failure(result) unless result.ok
 
-    Crm::MetaAdsCommentAction.record_reply(account: @canal.account, ad_id: nil, reply_id: result.data['id'], user: user)
     record_action('reply', comment_id, user)
     @rows.row({ 'id' => result.data['id'].to_s, 'text' => text, 'timestamp' => Time.current.iso8601,
                 'from' => { 'id' => @canal.instagram_id, 'username' => @canal.provider_name } }, actions: {}, own: true)

@@ -1,0 +1,115 @@
+require 'rails_helper'
+
+# #4059: a resposta no Instagram que saiu sem a confirmação da Meta não sai de novo, nos dois tipos de login. No do Facebook a cópia pode vir
+# sem `from`: sem o id gravado, a releitura a tomaria por comentário de cliente, e a tela ofereceria enviar outra vez.
+RSpec.describe Instagram::RespostaPublica do
+  let(:account) { create(:account) }
+  let(:user) { create(:user, account: account, role: :administrator) }
+  let(:json) { { 'Content-Type' => 'application/json' } }
+  let(:texto) { 'Temos sim! 😊' }
+
+  before { allow(Rails).to receive(:cache).and_return(ActiveSupport::Cache::MemoryStore.new) }
+
+  def responder(channel, conteudo = texto)
+    described_class.new(channel, client: Instagram::CommentsClient.new(channel), user: user).enviar('c1', conteudo)
+  end
+
+  def na_meta(host, *respostas)
+    corpo = { data: respostas.map { |resposta| { timestamp: Time.current.iso8601, text: texto }.merge(resposta) } }
+    stub_request(:get, %r{#{host}/v[\d.]+/c1/replies}).to_return(status: 200, headers: json, body: corpo.to_json)
+  end
+
+  def sem_confirmacao(host)
+    stub_request(:post, %r{#{host}/v[\d.]+/c1/replies}).to_timeout
+  end
+
+  def gravadas
+    Crm::MetaAdsCommentAction.where(action: 'page_reply').pluck(:comment_id)
+  end
+
+  {
+    'login do Instagram' => { host: 'https://graph.instagram.com', login: 'instagram', page_id: nil, from: { id: '900', username: 'loja' } },
+    'login do Facebook' => { host: 'https://graph.facebook.com', login: 'facebook', page_id: '700', from: nil }
+  }.each do |nome, dados|
+    describe nome do
+      let(:host) { dados[:host] }
+      let(:channel) do
+        stub_request(:post, /subscribed_apps/).to_return(status: 200, headers: json, body: { success: true }.to_json)
+        create(:channel_instagram, account: account, instagram_id: '900', login: dados[:login], page_id: dados[:page_id])
+      end
+      let(:publicada) { { id: 'r1', from: dados[:from] }.compact }
+
+      it 'a confirmação se perdeu e a resposta saiu: acha, grava o id e vale como enviada' do
+        sem_confirmacao(host)
+        na_meta(host, publicada)
+
+        expect(responder(channel)).to have_attributes(ok: true, data: { 'id' => 'r1' })
+        expect(gravadas).to eq(%w[r1])
+
+        # A releitura, mesmo sem o `from` e sem a cópia de cima, a vê como da conta: o comentário não espera mais.
+        lida = [{ 'id' => 'c1', 'from' => { 'id' => '501' }, 'replies' => { 'data' => [{ 'id' => 'r1', 'text' => texto }] } }]
+        fios = Crm::MetaAds::InstagramCommentThreads.build(lida, channel, account.id)
+        expect(fios.own?(fios.replies(lida.first).sole)).to be(true)
+      end
+
+      it 'só apareceu na Meta depois: "Enviar de novo" a encontra e não manda a segunda' do
+        envio = sem_confirmacao(host)
+        na_meta(host)
+        expect(responder(channel)).to have_attributes(ok: false, http_code: nil)
+
+        na_meta(host, publicada)
+        expect(responder(channel)).to have_attributes(ok: true, data: { 'id' => 'r1' })
+        expect(envio).to have_been_made.once
+        expect(gravadas).to eq(%w[r1])
+      end
+
+      it 'com outro texto e a primeira já publicada: a segunda não sai, e a releitura diz que o comentário já foi respondido' do
+        envio = sem_confirmacao(host)
+        na_meta(host)
+        responder(channel)
+
+        na_meta(host, publicada)
+        expect(responder(channel, 'Outro texto')).to have_attributes(ok: false, transient?: true)
+        expect(envio).to have_been_made.once
+        expect(gravadas).to eq(%w[r1])
+      end
+    end
+  end
+
+  describe 'o que não é a resposta desta tentativa' do
+    let(:host) { 'https://graph.instagram.com' }
+    let(:channel) { create(:channel_instagram, account: account, instagram_id: '900') }
+
+    it 'a de outra pessoa, a de antes, a de outro texto e a já confirmada não contam: a pessoa pode enviar de novo' do
+      Crm::MetaAdsCommentAction.record_reply(account: account, ad_id: nil, reply_id: 'r0', user: user)
+      sem_confirmacao(host)
+      na_meta(host, { id: 'r0' }, { id: 'r2', from: { id: '501', username: 'ana' } }, { id: 'r3', timestamp: 1.hour.ago.iso8601 },
+              { id: 'r4', text: 'Oi' })
+
+      expect(responder(channel).ok).to be(false)
+
+      novo = stub_request(:post, %r{#{host}/v[\d.]+/c1/replies}).to_return(status: 200, headers: json, body: { id: 'r5' }.to_json)
+      expect(responder(channel).ok).to be(true)
+      expect(novo).to have_been_made.times(2)
+      expect(gravadas).to eq(%w[r0 r5])
+    end
+
+    it 'a recusa da Meta (4xx) é certeza: não procura nem lembra' do
+      stub_request(:post, %r{#{host}/v[\d.]+/c1/replies}).to_return(status: 400, headers: json, body: { error: { code: 100 } }.to_json)
+      procura = na_meta(host)
+
+      2.times { expect(responder(channel).ok).to be(false) }
+      expect(procura).not_to have_been_made
+    end
+
+    it 'nunca guarda o texto' do
+      sem_confirmacao(host)
+      na_meta(host)
+      allow(Rails.cache).to receive(:write).and_call_original
+
+      responder(channel)
+
+      expect(Rails.cache).to have_received(:write) { |_chave, valor, **| expect(valor.to_s).not_to include('Temos') }
+    end
+  end
+end

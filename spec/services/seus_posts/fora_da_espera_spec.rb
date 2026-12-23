@@ -104,4 +104,53 @@ RSpec.describe SeusPosts::ForaDaEspera do
 
     expect(fora).to eq(%w[a1])
   end
+
+  describe 'na Página' do
+    let(:pagina) { create(:inbox, account: account, channel: build(:channel_facebook_page, account: account, page_id: '700')).channel }
+
+    before do
+      stub_request(:post, %r{graph\.facebook\.com/.*/subscribed_apps}).to_return(status: 200, body: '{}')
+      care.update!(modes: %w[private], target_id: '700_1')
+    end
+
+    it 'conta sem perguntar à Meta se a Página pode mandar o privado' do
+      do_post = { '1' => { from_id: 'p1', momento: 1.day.ago.iso8601, texto: true, post_id: '700_1' } }
+      permissoes = stub_request(:get, %r{graph\.facebook\.com/.*/me/permissions})
+
+      expect(described_class.new(account, pagina, do_post).ids({ '700_1' => { ids: %w[1], mais: false } }, [])).to be_empty
+      expect(permissoes).not_to have_been_made
+    end
+  end
+
+  describe 'consultas ao banco' do
+    # Quantas consultas a mais cada post com cuidado e alguém sem resposta custa.
+    let(:por_post) { 8 }
+
+    def posts_com_cuidado(quantos)
+      Array.new(quantos) { |n| "q#{quantos}-#{n}" }.each do |id|
+        create(:crm_meta_ads_comment_care, account: account, target_kind: 'post', target_id: id, started_at: 5.days.ago)
+      end
+    end
+
+    def consultas(quantos)
+      posts = posts_com_cuidado(quantos)
+      esperam = posts.to_h { |id| ["c-#{id}", { from_id: 'p1', momento: 1.day.ago.iso8601, texto: true, post_id: id }] }
+      fora = described_class.new(Account.find(account.id), Channel::Instagram.find(canal.id), esperam)
+      contar_consultas { fora.ids(posts.index_with { |id| { ids: ["c-#{id}"], mais: false } }, []) }
+    end
+
+    def contar_consultas(&)
+      total = 0
+      contar = ->(*, payload) { total += 1 unless payload[:cached] || %w[SCHEMA TRANSACTION].include?(payload[:name]) }
+      ActiveSupport::Notifications.subscribed(contar, 'sql.active_record', &)
+      total
+    end
+
+    it 'com 1, 5 e 20 posts, crescem em linha: cada post custa o mesmo' do
+      um, cinco, vinte = [1, 5, 20].map { |quantos| consultas(quantos) }
+
+      expect((cinco - um) / 4.0).to be <= por_post
+      expect((vinte - cinco) / 15.0).to be <= por_post
+    end
+  end
 end

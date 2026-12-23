@@ -8,8 +8,14 @@ module Meta::AdsGraphClient::PageComments
   REPLIES_LIMIT = 100
   COMMENT_FIELDS = 'id,from{id,name},message,attachment{type},created_time,is_hidden,can_hide,can_remove,can_comment'.freeze
   COMMENT_FIELDS_WITH_REPLIES = "#{COMMENT_FIELDS},comments.limit(#{REPLIES_LIMIT}){#{COMMENT_FIELDS}}".freeze
-  POST_COMMENTS_FIELDS = 'permalink_url,comments.filter(toplevel).order(reverse_chronological)' \
-                         ".limit(#{COMMENTS_PAGE_SIZE}).summary(total_count){#{COMMENT_FIELDS_WITH_REPLIES}}".freeze
+
+  # limit: comentários por página. Cuidar dos comentários lê mais de uma vez (Crm::MetaAds::ComentariosIa::Fonte).
+  def self.post_comments_fields(limit)
+    'permalink_url,comments.filter(toplevel).order(reverse_chronological)' \
+      ".limit(#{limit}).summary(total_count){#{COMMENT_FIELDS_WITH_REPLIES}}"
+  end
+
+  POST_COMMENTS_FIELDS = post_comments_fields(COMMENTS_PAGE_SIZE).freeze
 
   # Token e nome da Página, pedidos com o token da pessoa.
   def page_access(page_id)
@@ -17,8 +23,8 @@ module Meta::AdsGraphClient::PageComments
   end
 
   # Primeira página, com o link do post e o total, numa chamada só.
-  def post_comments(post_id)
-    get(post_id.to_s, fields: POST_COMMENTS_FIELDS)
+  def post_comments(post_id, limit: COMMENTS_PAGE_SIZE)
+    get(post_id.to_s, fields: Meta::AdsGraphClient::PageComments.post_comments_fields(limit))
   end
 
   def more_post_comments(post_id, after)

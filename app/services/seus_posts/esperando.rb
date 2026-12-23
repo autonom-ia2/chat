@@ -22,6 +22,8 @@ class SeusPosts::Esperando < Crm::MetaAds::Organico::Lugar
   # Teto de mídias de anúncio lidas por leitura (os anúncios mais recentemente ativados primeiro): a leitura fica
   # guardada 15 minutos (SeusPosts::Leitura), e o teto segura o tempo dela.
   ANUNCIOS_POR_LEITURA = 10
+  # Teto de comentários da Página com mais respostas do que as que vieram, conferidos à parte (#4059): acima dele, contam como sem resposta.
+  CONFERIDOS_POR_LEITURA = 10
 
   private
 
@@ -129,14 +131,30 @@ class SeusPosts::Esperando < Crm::MetaAds::Organico::Lugar
   end
 
   def pendentes_pagina(linhas)
-    pagina = channel.page_id.to_s
-    linhas.filter_map do |comentario|
-      respostas = Array(comentario.dig('comments', 'data'))
-      next if comentario.dig('from', 'id').to_s == pagina || comentario['is_hidden'] == true ||
-              respostas.any? { |resposta| resposta.dig('from', 'id').to_s == pagina }
+    linhas.reject { |comentario| da_pagina?(comentario) || comentario['is_hidden'] == true || respondido_pela_pagina?(comentario) }
+          .map { |comentario| comentario['id'].to_s }
+  end
 
-      comentario['id'].to_s
-    end
+  def da_pagina?(item)
+    item.dig('from', 'id').to_s == channel.page_id.to_s
+  end
+
+  # O painel lê mais respostas de cada comentário do que as que vêm com os posts: a da conta pode estar entre elas.
+  def respondido_pela_pagina?(comentario)
+    respostas = comentario['comments'].to_h
+    return true if Array(respostas['data']).any? { |resposta| da_pagina?(resposta) }
+
+    respostas.dig('paging', 'next').present? && respondido_mais_adiante?(comentario['id'])
+  end
+
+  def respondido_mais_adiante?(comment_id)
+    @conferidos = @conferidos.to_i + 1
+    return false if @conferidos > CONFERIDOS_POR_LEITURA
+
+    Array(ler_do_post(api.seus_posts_page_replies(comment_id)).to_h['data']).any? { |resposta| da_pagina?(resposta) }
+  rescue Crm::MetaAds::Organico::Indisponivel => e
+    Rails.logger.warn("[SeusPosts] conta=#{channel.account_id} respostas=unavailable code=#{e.codigo}")
+    false
   end
 
   def chamada

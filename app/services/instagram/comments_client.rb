@@ -12,6 +12,7 @@
 class Instagram::CommentsClient
   TIMEOUT_SECONDS = 8
   PAGE_LIMIT = 25
+  MAX_LIMIT = 50
   FIELDS = 'id,text,timestamp,hidden,from{id,username}'.freeze
   COMMENT_FIELDS = "#{FIELDS},replies{#{FIELDS}}".freeze
   Result = Meta::AdsGraphClient::Result
@@ -28,8 +29,14 @@ class Instagram::CommentsClient
     @timeout = timeout
   end
 
-  def comments(media_id, after: nil)
-    request(:get, "#{media_id}/comments", { fields: COMMENT_FIELDS, limit: PAGE_LIMIT, after: after }.compact)
+  # Do mais novo para o mais velho (a ordem da Meta), até 50 por página.
+  def comments(media_id, after: nil, limit: PAGE_LIMIT)
+    request(:get, "#{media_id}/comments", { fields: COMMENT_FIELDS, limit: limit, after: after }.compact)
+  end
+
+  # As respostas de um comentário, para achar a que saiu sem confirmação (Instagram::RespostaPublica, #4059).
+  def replies(comment_id)
+    request(:get, "#{comment_id}/replies", { fields: FIELDS, limit: MAX_LIMIT })
   end
 
   def comments_count(media_id)
