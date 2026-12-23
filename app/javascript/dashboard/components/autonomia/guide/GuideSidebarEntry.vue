@@ -3,6 +3,7 @@ import { computed, nextTick, onMounted, ref, watch } from 'vue';
 import { useI18n } from 'vue-i18n';
 import { useElementBounding, useWindowSize } from '@vueuse/core';
 import Button from 'dashboard/components-next/button/Button.vue';
+import Icon from 'dashboard/components-next/icon/Icon.vue';
 import TeleportWithDirection from 'dashboard/components-next/TeleportWithDirection.vue';
 import { useBrandedSidebar } from 'dashboard/composables/useBrandedSidebar';
 import { useMapGetter } from 'dashboard/composables/store';
@@ -17,6 +18,8 @@ import { useAvisosDoGuia } from './useAvisosDoGuia';
 // fora da barra, apontando para o botão.
 const props = defineProps({
   isCollapsed: { type: Boolean, default: false },
+  // Menu novo (#4067): o botão tem as medidas do item Configurações, que fica logo acima (ForkSidebarItem.vue).
+  menuNovo: { type: Boolean, default: false },
 });
 
 const {
@@ -73,6 +76,23 @@ const aparenciaDoBotao = computed(() => {
   };
 });
 
+// No menu novo, sem Configurações acima (`data-menu-rodape`, do ForkSidebarNav), a linha e o respiro do rodapé ficam
+// aqui: a lista não encosta no botão (#4067). `pb-1` soma com o `gap-1` do rodapé e dá 8 px até a linha de baixo.
+const classesDaCaixa = computed(() => {
+  if (!props.menuNovo) return ['px-1', props.isCollapsed && 'justify-center'];
+  return [
+    'pb-1 border-t pt-2 border-n-weak group-has-[[data-menu-rodape]]/menu:border-t-0 group-has-[[data-menu-rodape]]/menu:pt-0',
+    props.isCollapsed ? 'px-1.5' : 'px-3',
+  ];
+});
+const classesDoTamanho = computed(() => {
+  if (!props.menuNovo) return ['!h-10', props.isCollapsed ? '!w-10' : 'w-full'];
+  return [
+    '!h-11 !rounded-xl',
+    props.isCollapsed ? '!w-11' : 'w-full !px-3 !gap-3 !text-[0.9375rem]',
+  ];
+});
+
 // O balão vai para o <body> (Teleport): dentro da barra, as mesmas regras de marca o
 // deixavam transparente e com texto branco sobre a página. Fora dela, ele segue o
 // botão pela posição na tela, inclusive quando a barra é recolhida ou redimensionada.
@@ -101,14 +121,13 @@ watch(
 <template>
   <div
     v-if="guiaDisponivel"
-    class="relative hidden md:flex w-full px-1"
-    :class="isCollapsed ? 'justify-center' : ''"
+    class="relative hidden md:flex w-full"
+    :class="classesDaCaixa"
   >
     <div class="relative" :class="isCollapsed ? '' : 'w-full'">
       <Button
         ref="botaoRef"
         data-guia-abrir
-        icon="i-lucide-circle-help"
         :label="isCollapsed ? undefined : $t('AUTONOMIA_GUIDE.LAUNCHER_LABEL')"
         :title="nomeAcessivel"
         :aria-label="nomeAcessivel"
@@ -117,10 +136,17 @@ watch(
         :variant="aparenciaDoBotao.variant"
         :justify="isCollapsed ? 'center' : 'start'"
         no-animation
-        class="!h-10"
-        :class="[isCollapsed ? '!w-10' : 'w-full', aparenciaDoBotao.classe]"
+        :class="[classesDoTamanho, aparenciaDoBotao.classe]"
         @click="alternarGuia"
-      />
+      >
+        <template #icon>
+          <Icon
+            icon="i-lucide-circle-help"
+            class="flex-shrink-0"
+            :class="{ 'size-5': menuNovo }"
+          />
+        </template>
+      </Button>
       <GuideDot v-if="avisosNovos > 0 || mostrarPonto" :numero="avisosNovos" />
     </div>
     <TeleportWithDirection>

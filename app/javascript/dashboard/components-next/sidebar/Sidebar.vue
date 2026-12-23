@@ -1615,7 +1615,7 @@ const menuItems = computed(() => {
         ],
       },
     ]"
-    class="bg-n-background flex flex-col text-sm pb-px fixed top-0 ltr:left-0 rtl:right-0 h-full z-40 w-[200px] md:w-auto md:relative md:flex-shrink-0 md:ltr:translate-x-0 md:rtl:translate-x-0 ltr:border-r rtl:border-l border-n-weak"
+    class="group/menu bg-n-background flex flex-col text-sm pb-px fixed top-0 ltr:left-0 rtl:right-0 h-full z-40 w-[200px] md:w-auto md:relative md:flex-shrink-0 md:ltr:translate-x-0 md:rtl:translate-x-0 ltr:border-r rtl:border-l border-n-weak"
     :class="[
       {
         'sidebar-branded': hasBrandedSidebar,
@@ -1791,7 +1791,10 @@ const menuItems = computed(() => {
           isEffectivelyCollapsed
         "
       />
-      <GuideSidebarEntry :is-collapsed="isEffectivelyCollapsed" />
+      <GuideSidebarEntry
+        :is-collapsed="isEffectivelyCollapsed"
+        :menu-novo="forkMenuOn"
+      />
       <div
         class="px-1 py-1.5 flex-shrink-0 flex w-full z-50 gap-2 items-center border-t border-n-weak shadow-[0px_-2px_4px_0px_rgba(27,28,29,0.02)]"
         :class="isEffectivelyCollapsed ? 'justify-center' : 'justify-between'"

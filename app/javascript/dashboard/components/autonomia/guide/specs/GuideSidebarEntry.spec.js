@@ -221,6 +221,25 @@ describe('GuideSidebarEntry', () => {
     });
   });
 
+  // #4067: colado em Configurações, o botão tem as mesmas medidas do item (ForkSidebarItem / ForkSidebarIcone).
+  it('no menu novo tem a altura e o recuo do item Configurações; no menu de sempre nada muda', () => {
+    const aberto = montar({ menuNovo: true });
+    expect(aberto.get('[data-guia-abrir]').classes()).toEqual(
+      expect.arrayContaining(['!h-11', '!px-3', '!gap-3'])
+    );
+    aberto.unmount();
+
+    const recolhido = montar({ menuNovo: true, isCollapsed: true });
+    expect(recolhido.get('[data-guia-abrir]').classes()).toEqual(
+      expect.arrayContaining(['!h-11', '!w-11'])
+    );
+    recolhido.unmount();
+
+    const antigo = montar();
+    expect(antigo.get('[data-guia-abrir]').classes()).toContain('!h-10');
+    antigo.unmount();
+  });
+
   it('quem já conhece o Guia não vê balão nem ponto', () => {
     uiSettingsRef.value = {
       is_autonomia_guide_panel_open: false,
