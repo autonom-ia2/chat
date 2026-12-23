@@ -782,6 +782,25 @@ const ficouNaTela = (item, estado) => {
       'neutro'
     );
 };
+// O que o envio disse, quando ele disse alguma coisa.
+const fecharOEnvio = (item, falha) => {
+  if (falha === 'apagou') {
+    saiuDaTela(item, 'APAGOU', 'neutro');
+    return;
+  }
+  if (!falha) {
+    saiuDaTela(item, props.origin === 'anuncio' ? 'ENVIOU_ANUNCIO' : 'ENVIOU');
+    return;
+  }
+  if (falha === 'caiu' && item.network === 'facebook')
+    respostaSemFacebook.value = true;
+  ficouNaTela(
+    item,
+    ['caiu', 'sem_permissao'].includes(falha) ? falha : 'nao_saiu'
+  );
+};
+// O último texto que foi para a rede, por comentário: é ele que se confere, mesmo com outro já escrito na janela.
+const enviados = {};
 const ESPERA_DO_ENVIO_MS = 8000;
 // Sem a confirmação da rede, ela pode ter saído: a lista lida agora diz, antes de a pessoa mandar duas vezes. Fora da lista, o comentário
 // não espera mais: pela resposta dela ou pela de um colega, e a tela não diz qual.
@@ -797,10 +816,26 @@ const verSeSaiu = async (item, { espera = 0, duvida = 'nao_sei' } = {}) => {
     leu = await relerSemErro();
   }
   if (deQuem !== props.target.id) return;
-  const saiu = !naLista(item.id);
-  if (leu && saiu && foiAlcancado(item.created_time))
+  if (!leu) {
+    ficouNaTela(item, duvida);
+    return;
+  }
+  if (naLista(item.id)) {
+    ficouNaTela(item, 'nao_saiu');
+    return;
+  }
+  if (foiAlcancado(item.created_time)) {
     saiuDaTela(item, 'RESOLVIDO');
-  else ficouNaTela(item, leu && !saiu ? 'nao_saiu' : duvida);
+    return;
+  }
+  // A lista não chega até este comentário. No Instagram, o servidor procura a que saiu antes de mandar, e nunca manda a segunda.
+  const falha =
+    item.network === 'instagram'
+      ? await responder(item, enviados[item.id])
+      : 'nao_sei';
+  if (deQuem !== props.target.id) return;
+  if (falha === 'nao_sei') ficouNaTela(item, duvida);
+  else fecharOEnvio(item, falha);
 };
 const conferirResposta = async () => {
   const item = respondendo.value;
@@ -818,26 +853,12 @@ const enviarResposta = async () => {
   if (!texto || respostas.value[item.id] === 'enviando') return;
   marcarResposta(item.id, 'enviando');
   const deQuem = props.target.id;
+  enviados[item.id] = texto;
   const falha = await responder(item, texto);
   if (deQuem !== props.target.id) return;
-  if (falha === 'apagou') {
-    saiuDaTela(item, 'APAGOU', 'neutro');
-    return;
-  }
-  if (!falha) {
-    saiuDaTela(item, props.origin === 'anuncio' ? 'ENVIOU_ANUNCIO' : 'ENVIOU');
-    return;
-  }
-  if (falha === 'nao_sei') {
+  if (falha === 'nao_sei')
     await verSeSaiu(item, { espera: ESPERA_DO_ENVIO_MS });
-    return;
-  }
-  if (falha === 'caiu' && item.network === 'facebook')
-    respostaSemFacebook.value = true;
-  ficouNaTela(
-    item,
-    ['caiu', 'sem_permissao'].includes(falha) ? falha : 'nao_saiu'
-  );
+  else fecharOEnvio(item, falha);
 };
 // "Entrar e enviar": a resposta fica guardada, e a volta do login a manda uma vez só.
 const entrarEEnviar = async () => {

@@ -1323,6 +1323,27 @@ describe('CuidarComentarios (#2212)', () => {
       );
     });
 
+    it('a lista não chega mais até o comentário: a tela pergunta ao servidor pela mesma resposta, sem deixar ninguém na dúvida', async () => {
+      const antigo = pergunta({ created_time: '2026-12-20T10:00:00Z' });
+      naFila([antigo]);
+      SeusPostsAPI.reply.mockRejectedValueOnce(falha());
+      const wrapper = await montar();
+      await abrir(wrapper, 'Tem sim!');
+      SeusPostsAPI.reply.mockResolvedValue({});
+      naFila([], {
+        unread_recent: 'limit',
+        read_until: '2026-12-20T12:00:00Z',
+      });
+      await mandar(wrapper);
+
+      expect(SeusPostsAPI.reply).toHaveBeenCalledTimes(2);
+      expect(SeusPostsAPI.reply.mock.calls[1]).toEqual(
+        SeusPostsAPI.reply.mock.calls[0]
+      );
+      expect(janela(wrapper).exists()).toBe(false);
+      expect(recado(wrapper)).toBe('Enviado. @mari já pode ver no post.');
+    });
+
     it('a pessoa apagou o comentário: a linha do alto diz, e a fila anda', async () => {
       naFila([pergunta()]);
       SeusPostsAPI.reply.mockRejectedValue(falha(404, 'comment_not_found'));

@@ -16,6 +16,16 @@ class Instagram::RespostaPublica
   PRAZO = 4
   Result = Meta::AdsGraphClient::Result
 
+  # A procura não terminou: não se sabe se a resposta saiu, nem de quem ela é.
+  class SemLeitura < StandardError
+    attr_reader :resultado
+
+    def initialize(resultado)
+      @resultado = resultado
+      super('a Meta não respondeu à procura')
+    end
+  end
+
   # client: o de quem chama. ad_id, user e actor: os da linha `page_reply`.
   def initialize(channel, client:, ad_id: nil, user: nil, actor: 'user')
     @channel = channel
@@ -31,13 +41,12 @@ class Instagram::RespostaPublica
     return mandar(comment_id, texto, da_vez, nil) if anterior.nil?
 
     mesmo_texto = anterior[:digital] == da_vez[:digital]
-    lidas = respostas(comment_id)
-    return lidas unless lidas.ok
-
-    id = publicada(lidas, anterior)
+    id = publicada(comment_id, anterior)
     return ja_saiu(id, mesmo_texto) if id
 
     mandar(comment_id, texto, mesmo_texto ? anterior : da_vez, anterior)
+  rescue SemLeitura => e
+    e.resultado
   end
 
   private
@@ -48,8 +57,15 @@ class Instagram::RespostaPublica
     return confirmar(resultado) if resultado.ok
     return resultado.tap { lembrar(anterior) } unless pode_ter_saido?(resultado)
 
-    id = publicada(respostas(comment_id), da_vez)
+    id = publicada_agora(comment_id, da_vez)
     id ? ja_saiu(id, true) : resultado
+  end
+
+  # Sem conseguir procurar, vale o que o envio disse: não se sabe.
+  def publicada_agora(comment_id, tentativa)
+    publicada(comment_id, tentativa)
+  rescue SemLeitura
+    nil
   end
 
   # Recusada pela Meta, a de agora não conta: volta a valer só a que já estava em dúvida.
@@ -73,19 +89,17 @@ class Instagram::RespostaPublica
     resultado.network_error? || !resultado.http_code.to_i.between?(400, 499)
   end
 
-  def respostas(comment_id)
-    procura.replies(comment_id)
-  end
-
   def procura
     @procura ||= Instagram::CommentsClient.new(@channel, timeout: PRAZO)
   end
 
-  # Entre as respostas lidas, o id da que saiu naquela tentativa, ou nil.
-  def publicada(lidas, tentativa)
-    return unless lidas.ok
+  def lido(resultado)
+    resultado.ok ? resultado.data.to_h : raise(SemLeitura, resultado)
+  end
 
-    iguais = Array(lidas.data['data']).select { |resposta| da_tentativa?(resposta, tentativa) }
+  # O id da resposta que saiu naquela tentativa, ou nil. Levanta SemLeitura.
+  def publicada(comment_id, tentativa)
+    iguais = Array(lido(procura.replies(comment_id))['data']).select { |resposta| da_tentativa?(resposta, tentativa) }
     sem_as_conhecidas(iguais).find { |resposta| !de_outra_pessoa?(resposta) }.to_h['id']&.to_s
   end
 
@@ -93,10 +107,10 @@ class Instagram::RespostaPublica
   def de_outra_pessoa?(resposta)
     return false if resposta['from'].present?
 
-    autor = procura.comment_username(resposta['id']).data.to_h['username']
+    autor = lido(procura.comment_username(resposta['id']))['username']
     return false if autor.blank? || autor == @channel.provider_name
 
-    autor != procura.username.data.to_h['username']
+    autor != lido(procura.username)['username']
   end
 
   def da_tentativa?(resposta, tentativa)

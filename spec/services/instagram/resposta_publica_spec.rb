@@ -128,6 +128,21 @@ RSpec.describe Instagram::RespostaPublica do
       expect(envio).to have_been_made.once
     end
 
+    it 'não deu para saber de quem é a resposta igual: nem vale como a da conta, nem libera outra' do
+      envio = sem_confirmacao(host)
+      na_meta(host, { id: 'r8', arroba: 'loja.nova' })
+      stub_request(:get, %r{#{host}/v[\d.]+/r8\?}).to_return(status: 500, body: '')
+      2.times { expect(responder(channel).ok).to be(false) }
+
+      # O @ de quem escreveu veio, e o de agora da conta, não.
+      na_meta(host, { id: 'r8', arroba: 'loja.nova' })
+      stub_request(:get, %r{#{host}/v[\d.]+/me\?}).to_return(status: 500, body: '')
+      expect(responder(channel).ok).to be(false)
+
+      expect(envio).to have_been_made.once
+      expect(gravadas).to be_empty
+    end
+
     it 'a recusa da Meta (4xx) é certeza: não procura nem lembra' do
       stub_request(:post, %r{#{host}/v[\d.]+/c1/replies}).to_return(status: 400, headers: json, body: { error: { code: 100 } }.to_json)
       procura = na_meta(host)
