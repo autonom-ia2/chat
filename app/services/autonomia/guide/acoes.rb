@@ -155,7 +155,9 @@ class Autonomia::Guide::Acoes
     raise Recusada, traduzir('no_description') if dados[:descricao].blank?
 
     { frase: dados[:descricao],
-      **::Autonomia::Guide::ValoresLegiveis.new(account: @account, acao: acao, dados: dados, conferencia: conferencia).para_tela,
+      **::Autonomia::Guide::ValoresLegiveis.new(
+        account: @account, account_user: @account_user, acao: acao, dados: dados, conferencia: conferencia
+      ).para_tela,
       aviso: (verbo_de(acao) == DESTRUTIVO ? traduzir('irreversible') : ::Autonomia::Guide::MotorNovo.new(@account, @user).aviso(acao, dados)) }
   end
 

@@ -183,6 +183,55 @@ en:
         email: 'Email'
         phone_number: 'Phone'
         color: 'Color'
+        melhor_horario: 'Each person at their best time'
+        grupo_de_controle_pct: 'People left out, to compare (%)'
+        reenvio_dias: 'Second message to who does not reply, after (days)'
+        free_text: 'Message to who talked to you in the last 24 hours'
+      values:
+        'yes': 'yes'
+        'no': 'no'
+      campanha:
+        nome: 'Campaign'
+        canal: 'Channel'
+        para_quem: 'To'
+        quando: 'When'
+        mensagem: 'Message'
+        assina: 'Signed by'
+        assunto: 'Subject'
+        canais:
+          whatsapp: 'Official WhatsApp'
+          whatsapp_api: 'WhatsApp API'
+          sms: 'SMS'
+          email: 'E-mail'
+          site: 'website'
+        agora: 'now, as soon as you confirm'
+        rascunho: 'stays as a draft, nothing goes out now'
+        formato_da_hora: '%b %-d, %Y at %H:%M'
+        no_site: 'as soon as the person opens the page'
+        no_site_desligada: 'stays off, nobody sees it'
+        so_no_horario: 'only during business hours'
+        no_site_depois:
+          one: '1 second after the person opens the page'
+          other: '%{count} seconds after the person opens the page'
+        visitante: 'whoever visits the website'
+        visitante_de: 'whoever visits %{endereco}'
+        etiquetas:
+          one: 'label %{nomes}, %{pessoas}'
+          other: 'labels %{nomes}, %{pessoas}'
+        sem_etiqueta: 'nobody, because no label was chosen'
+        publico: 'audience %{nome}, %{pessoas}'
+        ate_pessoas:
+          zero: 'nobody to receive it'
+          one: 'up to 1 person'
+          other: 'up to %{count} people'
+        faltam_pessoas:
+          zero: 'nobody waiting to receive it'
+          one: '1 person who has not received it yet'
+          other: '%{count} people who have not received it yet'
+        do_cliente:
+          nome: 'customer name'
+          primeiro_nome: 'customer first name'
+          empresa: 'customer company'
       tarefa:
         motivo:
           pessoa: 'You paused it.'

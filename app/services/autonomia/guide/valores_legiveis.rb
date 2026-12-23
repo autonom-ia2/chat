@@ -13,29 +13,43 @@
 # 05/10/2026). Ele é contado em `ajustes`, e a tela mostra a prévia da
 # automação ou "e mais N ajustes".
 class Autonomia::Guide::ValoresLegiveis
-  def initialize(account:, acao:, dados:, conferencia:)
+  def initialize(account:, acao:, dados:, conferencia:, account_user: nil)
     @account = account
     @acao = acao.to_s
     @dados = dados
     @conferencia = conferencia
+    @account_user = account_user
   end
 
   def para_tela
     { detalhe: texto, ajustes: ajustes }
   end
 
+  # Campanha: um item por linha (`CartaoDaCampanha`). O que ela não conta aparece embaixo, como em qualquer ação.
   def texto
+    return [*campanha.linhas, *campos_legiveis].join("\n").presence if campanha
+
     alvo = (@dados[:caminho] || {}).to_h.transform_keys(&:to_s).slice(*parametros_da_rota)
-    textos = alvo.filter_map { |campo, valor| registro_legivel(campo, valor) } +
-             @conferencia.valores.filter_map { |campo, valor| campo_legivel(campo, valor) }
+    textos = alvo.filter_map { |campo, valor| registro_legivel(campo, valor) } + campos_legiveis
     textos.join(' · ').presence
   end
 
   def ajustes
-    @conferencia.valores.values.count { |valor| composto?(valor) }
+    por_contar.values.count { |valor| composto?(valor) }
   end
 
   private
+
+  def campanha
+    return @campanha if defined?(@campanha)
+
+    @campanha = ::Autonomia::Guide::CartaoDaCampanha.para(
+      account: @account, account_user: @account_user, acao: @acao, caminho: @dados[:caminho], valores: @conferencia.valores
+    )
+  end
+
+  def por_contar = campanha ? @conferencia.valores.except(*campanha.contados) : @conferencia.valores
+  def campos_legiveis = por_contar.filter_map { |campo, valor| campo_legivel(campo, valor) }
 
   # Só o que a rota da ação declara (`:id` em `automation_rules/:id`). O resto do
   # caminho veio do modelo e nem é usado na chamada — não vira nome de registro.
@@ -46,8 +60,16 @@ class Autonomia::Guide::ValoresLegiveis
   def campo_legivel(campo, valor)
     return if composto?(valor)
 
-    texto = valor.is_a?(Array) ? valor.join(', ') : valor.to_s
+    texto = valor.is_a?(Array) ? valor.join(', ') : sim_ou_nao(valor)
     "#{rotulo(campo)}: #{texto}" if texto.present?
+  end
+
+  def sim_ou_nao(valor)
+    case valor
+    when true then I18n.t('autonomia.guide.values.yes')
+    when false then I18n.t('autonomia.guide.values.no')
+    else valor.to_s
+    end
   end
 
   def composto?(valor)
@@ -66,7 +88,10 @@ class Autonomia::Guide::ValoresLegiveis
 
   # `id` é o registro da própria ação (o modelo vem do formato dela); `inbox_id`
   # e afins, o registro que o nome do campo diz.
+  # Na campanha o `id` da rota não é o do banco (ou é o de outra tabela): sem o cartão dela, fica o número.
   def modelo_do_registro(campo)
+    return if ::Autonomia::Guide::CartaoDaCampanha::LEITORES.key?(@acao)
+
     nome = campo == 'id' ? ::Autonomia::Guide::Formatos.para(@acao)&.dig('modelo') : campo.delete_suffix('_id').classify
     modelo = nome.to_s.safe_constantize
     modelo if modelo.is_a?(Class) && modelo < ApplicationRecord && modelo.column_names.include?('account_id')

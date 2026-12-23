@@ -183,6 +183,55 @@ pt_BR:
         email: 'E-mail'
         phone_number: 'Telefone'
         color: 'Cor'
+        melhor_horario: 'Cada pessoa no melhor horário dela'
+        grupo_de_controle_pct: 'Pessoas que ficam sem receber, para comparar (%)'
+        reenvio_dias: 'Segunda mensagem para quem não responder, depois de (dias)'
+        free_text: 'Mensagem para quem falou com você nas últimas 24 horas'
+      values:
+        'yes': 'sim'
+        'no': 'não'
+      campanha:
+        nome: 'Campanha'
+        canal: 'Canal'
+        para_quem: 'Para quem'
+        quando: 'Quando'
+        mensagem: 'Mensagem'
+        assina: 'Quem assina'
+        assunto: 'Assunto'
+        canais:
+          whatsapp: 'WhatsApp Oficial'
+          whatsapp_api: 'WhatsApp API'
+          sms: 'SMS'
+          email: 'E-mail'
+          site: 'site'
+        agora: 'agora, assim que você confirmar'
+        rascunho: 'fica em rascunho, nada sai agora'
+        formato_da_hora: '%d/%m/%Y às %H:%M'
+        no_site: 'assim que a pessoa abrir a página'
+        no_site_desligada: 'fica desligada, não aparece para ninguém'
+        so_no_horario: 'só no horário de atendimento'
+        no_site_depois:
+          one: '1 segundo depois que a pessoa abrir a página'
+          other: '%{count} segundos depois que a pessoa abrir a página'
+        visitante: 'quem visitar o site'
+        visitante_de: 'quem visitar %{endereco}'
+        etiquetas:
+          one: 'etiqueta %{nomes}, %{pessoas}'
+          other: 'etiquetas %{nomes}, %{pessoas}'
+        sem_etiqueta: 'ninguém, porque nenhuma etiqueta foi escolhida'
+        publico: 'público %{nome}, %{pessoas}'
+        ate_pessoas:
+          zero: 'sem ninguém para receber'
+          one: 'até 1 pessoa'
+          other: 'até %{count} pessoas'
+        faltam_pessoas:
+          zero: 'ninguém na fila para receber'
+          one: '1 pessoa que ainda não recebeu'
+          other: '%{count} pessoas que ainda não receberam'
+        do_cliente:
+          nome: 'nome do cliente'
+          primeiro_nome: 'primeiro nome do cliente'
+          empresa: 'empresa do cliente'
       tarefa:
         motivo:
           pessoa: 'Você pausou.'

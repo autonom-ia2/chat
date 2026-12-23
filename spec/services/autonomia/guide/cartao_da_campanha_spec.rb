@@ -1,0 +1,139 @@
+require 'rails_helper'
+
+# #4085: o cartão de confirmação da campanha conta um item por linha, e o que ele mostra é o que sai.
+RSpec.describe Autonomia::Guide::CartaoDaCampanha do
+  let(:conta_e_admin) { create_account_and_user }
+  let(:conta) { conta_e_admin.first }
+  let(:admin) { conta_e_admin.last }
+  let(:etiqueta) { conta.labels.create!(title: 'vip') }
+
+  before { conta.update!(reporting_timezone: 'America/Sao_Paulo') }
+
+  def descrever(acao, caminho: nil, corpo: {}, usuario: admin)
+    I18n.with_locale(:pt_BR) do
+      Autonomia::Guide::Acoes.new(account: conta, user: usuario)
+                             .descrever(acao, { descricao: 'Mandar a campanha.', caminho: caminho, corpo: corpo }.compact)
+    end
+  end
+
+  def pessoa(nome, telefone, **resto)
+    create_labelled_contact(account: conta, label: etiqueta, name: nome, phone_number: telefone).tap { |contato| contato.update!(resto) }
+  end
+
+  describe 'campanha nova' do
+    let(:caixa) { create(:inbox, account: conta, name: 'Vendas', channel: create(:channel_sms, account: conta)) }
+    let(:corpo) do
+      { title: 'Natal', inbox_id: caixa.id, message: "Oi {{contact.first_name}}!\nTem presente.",
+        audience: [{ type: 'Label', id: etiqueta.id }], scheduled_at: '2030-12-24T13:00:00Z' }
+    end
+
+    it 'conta canal, para quem, quando e a mensagem, um por linha e na hora da conta', :aggregate_failures do
+      pessoa('Ana', '+5511911110001')
+      pessoa('Bia', '+5511911110002')
+      pessoa('Bloqueada', '+5511911110003', blocked: true)
+
+      texto = descrever('POST campaigns', corpo: corpo)
+
+      expect(texto[:detalhe]).to eq(<<~TEXTO.chomp)
+        Campanha: Natal
+        Canal: Vendas (SMS)
+        Para quem: etiqueta vip, até 2 pessoas
+        Quando: 24/12/2030 às 10:00
+        Mensagem: Oi [primeiro nome do cliente]!
+        Tem presente.
+      TEXTO
+      expect(texto[:ajustes]).to eq(0)
+    end
+
+    it 'sem hora, diz que sai agora' do
+      expect(descrever('POST campaigns', corpo: corpo.except(:scheduled_at))[:detalhe]).to include("\nQuando: agora, assim que você confirmar\n")
+    end
+
+    it 'sem etiqueta, diz que ninguém recebe' do
+      expect(descrever('POST campaigns', corpo: corpo.merge(audience: []))[:detalhe]).to include('Para quem: ninguém')
+    end
+
+    it 'não monta campanha na conta nem revela caixa ou etiqueta de outra conta', :aggregate_failures do
+      outra = create(:account)
+      corpo_de_fora = corpo.merge(inbox_id: create(:inbox, account: outra, name: 'Caixa alheia').id,
+                                  audience: [{ type: 'Label', id: outra.labels.create!(title: 'segredo').id }])
+
+      expect(descrever('POST campaigns', corpo: corpo_de_fora)[:detalhe]).not_to include('alheia', 'segredo')
+      expect(conta.campaigns.count).to eq(0)
+    end
+  end
+
+  it 'no WhatsApp Oficial mostra o modelo que sai, e não o campo mensagem', :aggregate_failures do
+    canal = create(:channel_whatsapp, account: conta, provider: 'whatsapp_cloud', sync_templates: false, validate_provider_config: false)
+    canal.inbox.update!(name: 'Loja')
+    detalhe = descrever('POST campaigns', corpo: {
+                          title: 'Entrega', inbox_id: canal.inbox.id, message: 'texto que não sai', audience: [{ type: 'Label', id: etiqueta.id }],
+                          template_params: { name: 'sample_shipping_confirmation', language: 'id', processed_params: { body: { '1' => '3' } } }
+                        })[:detalhe]
+
+    expect(detalhe).to include('Canal: Loja (WhatsApp Oficial)', 'Mensagem: Paket Anda sudah dikirim. Paket akan sampai dalam 3 hari kerja.')
+    expect(detalhe).not_to include('texto que não sai')
+  end
+
+  it 'no site, diz quem vê e quando aparece' do
+    site = create(:inbox, account: conta, name: 'Página', channel: create(:channel_widget, account: conta))
+    detalhe = descrever('POST campaigns', corpo: { title: 'Ajuda', inbox_id: site.id, message: 'Precisa de ajuda?', enabled: true,
+                                                   trigger_rules: { url: 'https://loja.test', time_on_page: 10 } })[:detalhe]
+
+    expect(detalhe).to eq(<<~TEXTO.chomp)
+      Campanha: Ajuda
+      Canal: Página (site)
+      Para quem: quem visitar https://loja.test
+      Quando: 10 segundos depois que a pessoa abrir a página
+      Mensagem: Precisa de ajuda?
+    TEXTO
+  end
+
+  it 'no WhatsApp API lê a hora no fuso da conta, como o envio' do
+    caixa = create_whatsapp_api_inbox(account: conta, name: 'Balcão')
+    detalhe = descrever('POST whatsapp_api_campaigns', corpo: { title: 'Volta', inbox_id: caixa.id, message_body: 'Olá {{contact.name}}',
+                                                                scheduled_at: '2030-12-24T10:00',
+                                                                audience: [{ type: 'Label', id: etiqueta.id }] })[:detalhe]
+
+    expect(detalhe).to include('Canal: Balcão (WhatsApp API)', 'Quando: 24/12/2030 às 10:00', 'Mensagem: Olá [nome do cliente]')
+  end
+
+  describe 'campanha que já existe' do
+    # O `:id` do e-mail é o de email_campaigns: antes, o cartão procurava em campaigns e podia dizer o nome de outra.
+    let(:email) { create(:email_campaign, account: conta, name: 'Boletim', subject: 'Novidades') }
+
+    before { create_list(:email_campaign_recipient, 2, email_campaign: email) }
+
+    it 'mandar o e-mail agora diz o assunto e quantas pessoas', :aggregate_failures do
+      create(:campaign, account: conta, id: email.id, title: 'Outra campanha')
+      detalhe = descrever('POST email_campaigns/campaigns/:id/send_now', caminho: { id: email.id })[:detalhe]
+
+      expect(detalhe).to eq(<<~TEXTO.chomp)
+        Campanha: Boletim
+        Canal: E-mail (sender@example.org)
+        Para quem: 2 pessoas que ainda não receberam
+        Quando: agora, assim que você confirmar
+        Assunto: Novidades
+      TEXTO
+    end
+
+    it 'apagar não diz quando sai' do
+      detalhe = descrever('DELETE email_campaigns/campaigns/:id', caminho: { id: email.id })[:detalhe]
+
+      expect(detalhe).to include('Campanha: Boletim').and(satisfy { |texto| texto.exclude?('Quando:') })
+    end
+
+    it 'de outra conta, não revela nada' do
+      alheia = create(:email_campaign, name: 'Sigilo')
+
+      expect(descrever('DELETE email_campaigns/campaigns/:id', caminho: { id: alheia.id })[:detalhe]).not_to include('Sigilo')
+    end
+
+    it 'quem não alcança as campanhas não lê o conteúdo pelo cartão' do
+      agente = create(:user, account: conta, role: :agent)
+
+      expect(descrever('DELETE email_campaigns/campaigns/:id', caminho: { id: email.id }, usuario: agente)[:detalhe])
+        .not_to include('Boletim')
+    end
+  end
+end

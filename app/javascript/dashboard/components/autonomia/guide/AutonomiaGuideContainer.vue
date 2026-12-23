@@ -660,7 +660,7 @@ const classeDoPainel = computed(() =>
                      por isso não fica no menor texto do cartão. -->
                 <p
                   v-if="item.acao.descricao.detalhe"
-                  class="mb-0 text-sm break-words text-n-slate-11"
+                  class="mb-0 text-sm whitespace-pre-line break-words text-n-slate-11"
                 >
                   {{ item.acao.descricao.detalhe }}
                 </p>
