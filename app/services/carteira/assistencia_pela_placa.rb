@@ -5,7 +5,11 @@
 # Vale o seguro de hoje. A placa é a guardada na apólice ou a escrita na descrição do carro (Carteira::BemSemPlaca). A
 # apólice que ainda não foi lida entra na fila agora, e a resposta vai só com a seguradora.
 class Carteira::AssistenciaPelaPlaca
-  SEM_SEPARADOR = "REPLACE(REPLACE(UPPER(carteira_apolices.bem), '-', ''), ' ', '')".freeze
+  # Os traços e o espaço que Carteira::BemSemPlaca aceita no meio da placa.
+  SEM_SEPARADOR = "TRANSLATE(UPPER(carteira_apolices.bem), ' -–—', '')".freeze
+  # Cabe na folga que Carteira::SegurosParaOAgente::ESPACO deixa na saída da ferramenta.
+  TELEFONES = 5
+  NOME_MAXIMO = 50
 
   def initialize(account, placa)
     @account = account
@@ -33,6 +37,6 @@ class Carteira::AssistenciaPelaPlaca
     lidas = Carteira::Coberturas.de(apolice)
     Carteira::Coberturas.pedir(apolice, agora: true) if lidas.nil?
     com_telefone = Array(lidas && lidas['linhas']).select { |linha| linha['contratada'] && linha['telefone'].present? }
-    com_telefone.map { |linha| "#{linha['nome']}: #{linha['telefone']}" }.uniq
+    com_telefone.map { |linha| "#{linha['nome'].truncate(NOME_MAXIMO)}: #{linha['telefone']}" }.uniq.first(TELEFONES)
   end
 end

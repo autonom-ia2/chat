@@ -60,13 +60,17 @@ RSpec.describe Carteira::ClienteDoNumero, :aggregate_failures do
     expect(cliente.documento).to be_nil
   end
 
-  it 'para de conferir depois de cinco erros, e volta uma hora depois' do
+  it 'para de conferir depois de cinco erros, e volta uma hora depois do último' do
     expect(cliente.bloqueado?).to be(false)
-    5.times { expect(cliente.confirmar(cpf: cpf, placa: 'XYZ9A87')).to eq(:nao_bateu) }
+    5.times do
+      travel(14.minutes)
+      expect(cliente.confirmar(cpf: cpf, placa: 'XYZ9A87')).to eq(:nao_bateu)
+    end
+    travel(50.minutes)
     expect(cliente.bloqueado?).to be(true)
     expect(cliente.confirmar(cpf: cpf, placa: 'ABC1D23')).to eq(:muitas_tentativas)
 
-    travel(61.minutes)
+    travel(11.minutes)
     expect(cliente.confirmar(cpf: cpf, placa: 'ABC1D23')).to eq(:confirmado)
     expect(guardada).to have_attributes(erros: 0, errou_em: nil)
   end
@@ -84,7 +88,6 @@ RSpec.describe Carteira::ClienteDoNumero, :aggregate_failures do
   end
 
   it 'aceita o CPF da foto do documento, com o outro dado numa mensagem depois' do
-    account.enable_features!(Crm::Ai::LeitorDeMidia::FLAG)
     allow(Crm::Ai::Config).to receive(:media_enabled?).and_return(true)
     outra = create(:conversation, account: account, inbox: conversa.inbox)
     foto_com({ 'tipo' => 'cnh', 'campos' => [{ 'nome' => 'cpf', 'valor' => cpf, 'certeza' => 'alta' }] }, outra)
@@ -101,14 +104,28 @@ RSpec.describe Carteira::ClienteDoNumero, :aggregate_failures do
     expect(guardada).to be_nil
     expect(cliente.confirmar_com_o_que_ja_disse(placa: 'abc-1d23')).to eq(:confirmado)
     expect(cliente.documento).to eq(cpf)
+
+    outra = create(:conversation, account: account)
+    escreve('meu cpf: 100.200.300-88', outra)
+    expect(described_class.new(account, outra.contact_inbox).confirmar_com_o_que_ja_disse(nascimento: '1985-03-10')).to eq(:confirmado)
+  end
+
+  it 'só a placa de um carro que não é daqui: não lê foto nenhuma' do
+    allow(Crm::Ai::LeitorDeDocumento).to receive(:new)
+
+    expect(cliente.confirmar_com_o_que_ja_disse(placa: 'XYZ9A87')).to eq(:falta_cpf)
+    expect(Crm::Ai::LeitorDeDocumento).not_to have_received(:new)
   end
 
   describe 'pela ficha' do
     let(:pessoa) { create(:contact, account: account, phone_number: '+5511987654321') }
+    let(:oficial) do
+      create(:channel_whatsapp, account: account, provider: 'whatsapp_cloud', sync_templates: false, validate_provider_config: false).inbox
+    end
     let(:da_pessoa) { do_numero('551187654321') }
 
     def do_numero(numero)
-      described_class.new(account, create(:contact_inbox, contact: pessoa, inbox: create(:inbox, account: account), source_id: numero))
+      described_class.new(account, create(:contact_inbox, contact: pessoa, inbox: oficial, source_id: numero))
     end
 
     it 'o telefone da ficha, com ou sem o nono dígito, é reconhecido sem CPF, com os seguros da pessoa e os da empresa' do
@@ -121,13 +138,53 @@ RSpec.describe Carteira::ClienteDoNumero, :aggregate_failures do
     end
 
     it 'outro número da mesma ficha, a ficha sem seguro e a que só tem os antigos não são reconhecidos' do
-      expect(da_pessoa.seguros).to be_nil
+      vinculo = create(:contact_inbox, contact: pessoa, inbox: oficial, source_id: '551187654321')
+      da_pessoa = -> { described_class.new(account, vinculo).seguros }
+      expect(da_pessoa.call).to be_nil
       apolice = create(:carteira_apolice, account: account, contact: pessoa, fim_vigencia: 2.years.ago.to_date)
-      expect(do_numero('5511912345678').seguros).to be_nil
+      expect(da_pessoa.call).to be_nil
 
       apolice.update!(fim_vigencia: 1.month.from_now.to_date)
-      expect(do_numero('5511912345679').seguros).to be_nil
-      expect(described_class.new(account, ContactInbox.find_by!(source_id: '551187654321')).seguros).to contain_exactly(apolice)
+      expect(da_pessoa.call).to contain_exactly(apolice)
+      expect(do_numero('5511912345678').seguros).to be_nil
+    end
+
+    it 'manda o CPF mesmo assim: não volta a pedir nada, e com os dois dados certos vêm também os da outra ficha' do
+      dela = create(:carteira_apolice, account: account, contact: pessoa, dono_documento: nil)
+      vinculo = create(:conversation, account: account, contact: pessoa, inbox: oficial,
+                                      contact_inbox: create(:contact_inbox, contact: pessoa, inbox: oficial, source_id: '5511987654321'))
+      escreve(cpf, vinculo)
+      quem = described_class.new(account, vinculo.contact_inbox)
+
+      expect(quem.confirmar(cpf: cpf)).to eq(:confirmado)
+      expect(quem.confirmar(cpf: cpf, placa: 'XYZ9A87')).to eq(:confirmado)
+      expect(quem.seguros).to contain_exactly(dela)
+      expect(quem.confirmar(cpf: cpf, placa: 'ABC1D23')).to eq(:confirmado)
+      expect(quem.seguros).to contain_exactly(dela, Carteira::Apolice.find_by!(dono_documento: cpf))
+    end
+
+    it 'a ficha em que duas pessoas foram juntadas pede o CPF' do
+      create(:carteira_apolice, account: account, contact: pessoa, dono_documento: cpf)
+      outra = create(:contact, account: account)
+      create(:carteira_apolice, account: account, contact: outra, dono_documento: '11144477735')
+      ContactMergeAction.new(account: account, base_contact: pessoa, mergee_contact: outra).perform
+
+      expect(da_pessoa.seguros).to be_nil
+    end
+
+    it 'a ficha que também tem um canal em que a pessoa diz quem é pede o CPF, e o WhatsApp por QR Code não é um deles' do
+      apolice = create(:carteira_apolice, account: account, contact: pessoa)
+      do_site = create(:contact_inbox, contact: pessoa, inbox: create(:inbox, account: account))
+      expect(da_pessoa.seguros).to be_nil
+
+      do_site.destroy!
+      api = create(:channel_api, account: account)
+      create(:contact_inbox, contact: pessoa, inbox: api.inbox)
+      de_novo = -> { described_class.new(account, ContactInbox.find_by!(source_id: '551187654321')).seguros }
+      expect(de_novo.call).to be_nil
+
+      api.update_columns(additional_attributes: { 'provider' => 'waha' }) # rubocop:disable Rails/SkipsModelValidations
+      expect(de_novo.call).to contain_exactly(apolice)
     end
 
     it 'trabalhar na empresa não mostra o seguro dela' do
@@ -140,9 +197,9 @@ RSpec.describe Carteira::ClienteDoNumero, :aggregate_failures do
     end
 
     it 'quem também confirmou um CPF vê os dois, e o CPF de outra pessoa continua pedindo o segundo dado' do
-      dela = create(:carteira_apolice, account: account, contact: pessoa)
-      vinculo = create(:conversation, account: account, contact: pessoa,
-                                      contact_inbox: create(:contact_inbox, contact: pessoa, inbox: conversa.inbox, source_id: '5511987654321'))
+      dela = create(:carteira_apolice, account: account, contact: pessoa, dono_documento: '11144477735')
+      vinculo = create(:conversation, account: account, contact: pessoa, inbox: oficial,
+                                      contact_inbox: create(:contact_inbox, contact: pessoa, inbox: oficial, source_id: '5511987654321'))
       escreve(cpf, vinculo)
       quem = described_class.new(account, vinculo.contact_inbox)
 
@@ -172,7 +229,7 @@ RSpec.describe Carteira::ClienteDoNumero, :aggregate_failures do
       expect(depois.confirmar(cpf: cpf, placa: 'ABC1D23')).to eq(:cpf_nao_escrito)
 
       escreve(cpf)
-      expect(depois.confirmar(cpf: cpf, placa: 'ABC1D23')).to eq(:confirmado)
+      expect(described_class.new(account, conversa.contact_inbox).confirmar(cpf: cpf, placa: 'ABC1D23')).to eq(:confirmado)
     end
   end
 

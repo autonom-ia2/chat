@@ -21,11 +21,19 @@ RSpec.describe Carteira::AssistenciaPelaPlaca, :aggregate_failures do
 
   it 'traz a seguradora e o telefone do que foi contratado, pela placa guardada ou pela escrita no carro' do
     com_telefone(seguro(placa: 'ABC1D23'))
-    com_telefone(seguro(bem: 'Carro Exemplo 2022 Placa: DEF-4G56'))
+    com_telefone(seguro(bem: 'Carro Exemplo 2022 Placa: DEF–4G56'))
     esperado = { seguradora: 'Seguradora Exemplo', telefones: ['Guincho: 0800 000 0004'] }
 
     expect(da_placa('abc-1d23')).to eq(esperado)
     expect(da_placa('DEF4G56')).to eq(esperado)
+  end
+
+  it 'a apólice com muitos telefones não estoura a resposta' do
+    apolice = com_telefone(seguro(placa: 'ABC1D23')) && Carteira::Apolice.find_by!(placa: 'ABC1D23')
+    muitas = Array.new(60) { |n| { 'nome' => "#{n} #{'x' * 190}", 'contratada' => true, 'telefone' => '0800 000 0004' } }
+    apolice.update!(coberturas: { 'linhas' => muitas })
+
+    expect(da_placa('ABC1D23')[:telefones].join.length).to be < 400
   end
 
   it 'a apólice ainda não lida traz só a seguradora e entra na fila agora' do

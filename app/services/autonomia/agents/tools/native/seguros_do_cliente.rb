@@ -26,7 +26,7 @@ class Autonomia::Agents::Tools::Native::SegurosDoCliente < Autonomia::Agents::To
   # Vai na frente de toda orientação em que o cliente fica sem os seguros.
   EMERGENCIA = 'Se nesta mensagem ele precisa de socorro agora (bateu, foi roubado, o carro parou), ajude já: com ' \
                '`assistencia` aqui, passe o telefone dela; sem ela, diga que com a placa do carro você procura o telefone, sem ' \
-               'pedir CPF. Se já consultou com a placa e o telefone não veio, use o do site oficial ou do seu material para a ' \
+               'falar de CPF. Se já consultou com a placa e o telefone não veio, use o do site oficial ou do seu material para a ' \
                'seguradora dele. Só chame a equipe se não achar o telefone ou se ele pedir. Se ele já teve o socorro e agora ' \
                'pergunta outra coisa, siga o resto: '.freeze
   ORIENTACOES = {
@@ -64,9 +64,9 @@ class Autonomia::Agents::Tools::Native::SegurosDoCliente < Autonomia::Agents::To
              'outro, responda por esse carro, dizendo qual é, sem voltar na placa nem chamar a equipe por causa dela. Com mais ' \
              'de um carro aqui e sem dar para saber de qual ele fala, não escolha: pergunte. Com `ha_mais`, ele tem outros ' \
              'seguros que não aparecem aqui: aí a placa que não bate vai para a equipe. ' \
-             'Batida, roubo ou guincho agora: ajude e passe na hora o telefone da assistência, que está em `coberturas` quando a ' \
-             'apólice traz; senão, use o do seu material ou o do site oficial da seguradora. Só chame a equipe se não achar o ' \
-             'telefone (não invente) ou se ele pedir. ' \
+             'Batida, roubo ou guincho agora: ajude e passe na hora o telefone da assistência: o de `assistencia`, se veio (é o do ' \
+             'carro da placa que ele mandou), ou o de `coberturas`; senão, use o do seu material ou o do site oficial da ' \
+             'seguradora. Só chame a equipe se não achar o telefone (não invente) ou se ele pedir. ' \
              'Cobertura e franquia: responda pelo que está em `coberturas`, dizendo o limite e a franquia quando houver. A que não ' \
              'está lá, não deduza: diga que não achou isso na apólice e passe a pergunta para a equipe. Quando `coberturas` diz ' \
              'para consultar de novo, consulte com o número do `seguro` de que ele fala; se não souber qual é, pergunte. Ter a ' \
@@ -84,13 +84,14 @@ class Autonomia::Agents::Tools::Native::SegurosDoCliente < Autonomia::Agents::To
 
     def description
       'Mostra os seguros que este cliente tem com a corretora: seguradora, número da apólice, o que está segurado, quando ' \
-        'começa e termina, situação, preço, coberturas e franquia. Use quando ele perguntar do seguro dele ou disser algo ' \
+        'começa e termina, situação, preço, coberturas e franquia. ' \
+        'Quem bateu o carro, foi roubado ou precisa de guincho agora: consulte sempre, antes de responder e antes de chamar a ' \
+        'equipe, com a placa se ele disse. É por aqui que você acha o telefone da assistência e ajuda na hora. ' \
+        'Use também quando ele perguntar do seguro dele ou disser algo ' \
         'que dependa dele (vencimento, renovação, o que está coberto, quanto é a franquia), mesmo logo depois de um pedido de ' \
         'socorro. Se ele já mandou o CPF ou o outro dado, escrito ou em foto, mande na primeira chamada. Se não mandou, chame ' \
         'sem nenhum dado: número já conhecido traz os seguros na hora, e para o novo a resposta diz o que pedir. ' \
-        'Se você já disse qual carro achou e ele respondeu que é outro, não peça a placa: passe para a ' \
-        'equipe. Quem bateu o carro, foi roubado ou precisa de guincho agora: consulte logo, com a placa se ele disse, porque a ' \
-        'resposta pode trazer o telefone da assistência.'
+        'Se você já disse qual carro achou e ele respondeu que é outro, não peça a placa: passe para a equipe.'
     end
 
     def params
@@ -164,12 +165,16 @@ class Autonomia::Agents::Tools::Native::SegurosDoCliente < Autonomia::Agents::To
     dele = ::Carteira::SegurosParaOAgente.new(conversa.account, apolices, seguro: params['seguro'], placa: params['placa']).call
     return sem_os_seguros(:sem_seguro) if dele[:seguros].empty?
 
-    resposta(:seguros, hoje: ::Carteira::Selo.hoje(conversa.account).iso8601, **dele)
+    de_outro_carro = dele[:seguros].any? { |seguro| seguro[:placa] } ? {} : assistencia
+    resposta(:seguros, hoje: ::Carteira::Selo.hoje(conversa.account).iso8601, **dele, **de_outro_carro)
   end
 
-  # Com a placa, vai o telefone da assistência do carro, saiba-se ou não quem é o cliente.
-  def sem_os_seguros(situacao)
-    resposta(situacao, **{ assistencia: ::Carteira::AssistenciaPelaPlaca.new(conversa.account, params['placa']).call }.compact)
+  def sem_os_seguros(situacao) = resposta(situacao, **assistencia)
+
+  # O telefone da assistência do carro da placa, saiba-se ou não quem é o cliente. Para quem já é conhecido, só quando o carro
+  # não é de nenhum dos seguros dele.
+  def assistencia
+    { assistencia: ::Carteira::AssistenciaPelaPlaca.new(conversa.account, params['placa']).call }.compact
   end
 
   def resposta(situacao, **dados)

@@ -4,7 +4,8 @@
 #    telefone da ficha em que a corretora guardou os seguros. Ele não prova nada: os seguros dessa ficha são dele, e os da
 #    empresa também, quando é ela a pessoa do seguro. Trabalhar na empresa não basta: o vínculo da ficha com a empresa também
 #    nasce sozinho, do e-mail que a pessoa diz na conversa. O número que entrou na ficha por junção não vale: tem de ser o
-#    telefone dela.
+#    telefone dela. Duas fichas pedem o CPF assim mesmo: a que tem um canal em que a própria pessoa informa quem é
+#    (`de_quem_se_declara?`) e a que tem seguros de mais de um CPF (`de_uma_pessoa_so?`).
 # 2. PELO CPF: ele diz o CPF e mais um dado, a data de nascimento ou a placa. Batendo os dois com um seguro da conta, o número
 #    fica reconhecido (Carteira::Confirmacao).
 #
@@ -12,8 +13,8 @@
 #   pode ter mudado de dono.
 # - O CPF tem de ter vindo deste número (`dito?`), escrito, ditado em áudio ou em foto de documento, desde o último intervalo
 #   maior que SEM_CONVERSA. O modelo lê o histórico da ficha inteira, e o CPF que está lá pode ser de outra pessoa.
-# - Depois de ERROS_MAXIMOS tentativas que não batem em JANELA_DOS_ERROS, recusa sem conferir. O que está fora da forma é
-#   erro de digitação: não conta.
+# - Depois de ERROS_MAXIMOS tentativas que não batem, recusa sem conferir até passar ESPERA_DOS_ERROS desde a última. O que
+#   está fora da forma é erro de digitação: não conta.
 # - `:nao_bateu` é uma resposta só: o CPF sem seguro, o seguro sem o segundo dado e o dado errado. Quem pergunta não fica
 #   sabendo se existe seguro com aquele CPF.
 # - Só CPF. O CNPJ e a placa de uma empresa são públicos, e não provam que a pessoa fala por ela: fora da ficha, a equipe
@@ -23,11 +24,12 @@
 class Carteira::ClienteDoNumero
   SEM_CONVERSA = 365.days
   ERROS_MAXIMOS = 5
-  JANELA_DOS_ERROS = 1.hour
+  ESPERA_DOS_ERROS = 1.hour
   MENSAGENS_LIDAS = 200
   # As fotos mais novas em que o CPF é procurado quando ele não está escrito. Cada uma é lida uma vez só, e o cliente espera.
   FOTOS_LIDAS = 3
-  PRAZO_DAS_FOTOS = 20.seconds
+  PRAZO_DAS_FOTOS = 10.seconds
+  CANAIS_DE_QUEM_SE_DECLARA = %w[Channel::WebWidget Channel::Email].freeze
   # O que a plataforma já leu do que o cliente mandou. Vale para o CPF ditado em áudio; na foto a descrição esconde o CPF, e
   # quem lê o número é o leitor de documento (`cpfs_das_fotos`).
   LEITURAS_DO_ANEXO = Autonomia::Copilot::MidiaDaConversa::CHAVES
@@ -72,7 +74,8 @@ class Carteira::ClienteDoNumero
   def confirmar(cpf:, nascimento: nil, placa: nil)
     numero = Relacionamentos::NumeroDeDocumento.new(cpf)
     return :cpf_invalido unless numero.valido?
-    return :confirmado if conhecido?(numero.canonico)
+    return :confirmado if numero.canonico == documento
+    return com_a_ficha(numero, nascimento, placa) if da_ficha && da_ficha_dele?(numero)
     return :empresa unless numero.tipo == Relacionamentos::NumeroDeDocumento::CPF
     return :cpf_nao_escrito unless dito?(numero.canonico)
 
@@ -86,7 +89,7 @@ class Carteira::ClienteDoNumero
     return :falta_cpf if dados.empty?
     return :muitas_tentativas if bloqueado?
 
-    documento = candidatos(dados[:placa]).find { |candidato| bate?(candidato, dados) && dito?(candidato) }
+    documento = o_que_ja_disse(dados)
     documento ? conferir(documento, dados) : :falta_cpf
   end
 
@@ -101,7 +104,19 @@ class Carteira::ClienteDoNumero
     return @da_ficha if defined?(@da_ficha)
 
     dela = da_conta.where(contact_id: @contact_inbox.contact_id, fim_vigencia: Carteira::SegurosParaOAgente.desde(@account)..)
-    @da_ficha = (dela if telefone_da_ficha? && dela.exists?)
+    @da_ficha = (dela if telefone_da_ficha? && dela.exists? && !de_quem_se_declara? && de_uma_pessoa_so?(dela))
+  end
+
+  # O seguro sem dono guardado e o da empresa não contam: quem os pôs nesta ficha foi a corretora.
+  def de_uma_pessoa_so?(apolices)
+    apolices.where.not(dono_documento: nil).distinct.pluck(:dono_documento).count { |numero| cpf?(numero) } <= 1
+  end
+
+  # O site, o e-mail e a API pública. O WhatsApp por QR Code também é um canal de API, e lá o número é de quem escreve.
+  def de_quem_se_declara?
+    @contact_inbox.contact.inboxes.includes(:channel).any? do |inbox|
+      CANAIS_DE_QUEM_SE_DECLARA.include?(inbox.channel_type) || (inbox.channel.is_a?(Channel::Api) && !inbox.channel.waha_provider?)
+    end
   end
 
   # Com e sem o nono dígito, como o WhatsApp manda o número brasileiro.
@@ -110,20 +125,39 @@ class Carteira::ClienteDoNumero
     telefone.present? && Crm::BookingV2::PhoneLookup.candidates("+#{@contact_inbox.source_id}").include?(telefone)
   end
 
-  def conhecido?(numero)
-    return true if numero == documento
-    return false if da_ficha.nil?
-
-    tipo = Relacionamentos::NumeroDeDocumento.guardado(numero).tipo
-    da_ficha.pluck(:dono_documento).include?(numero) ||
-      Relacionamentos::Documentos.new(@account).ler(@contact_inbox.contact, tipo: tipo)&.valor == numero
+  # Com um seguro sem dono guardado (o da planilha) não há com o que comparar: o número da ficha basta.
+  def da_ficha_dele?(numero)
+    donos = da_ficha.pluck(:dono_documento)
+    donos.include?(nil) || donos.include?(numero.canonico) ||
+      Relacionamentos::Documentos.new(@account).ler(@contact_inbox.contact, tipo: numero.tipo)&.valor == numero.canonico
   end
 
-  # Os CPFs que podem ser o dele: os dos seguros com esta placa e os das fotos.
-  def candidatos(placa)
-    da_placa = placa ? da_conta.where(placa: placa).where.not(dono_documento: nil).pluck(:dono_documento) : []
-    (da_placa + cpfs_das_fotos).uniq.select { |numero| Relacionamentos::NumeroDeDocumento.guardado(numero).cpf? }
+  # A ficha já basta. Com o CPF e o outro dado certos, a confirmação também fica guardada: ela traz os seguros dele que estão
+  # noutra ficha. O que não bate não conta como erro.
+  def com_a_ficha(numero, nascimento, placa)
+    dados = segundo_dado(nascimento.to_s.strip, self.class.placa(placa))
+    conferir(numero.canonico, dados) if numero.cpf? && dados.any? && bate?(numero.canonico, dados) && dito?(numero.canonico)
+    :confirmado
   end
+
+  # O CPF que este número já mandou e que bate com o segundo dado. As fotos só são lidas quando podem resolver: quem pediu
+  # guincho manda a foto da batida e a placa, e não pode esperar por elas à toa.
+  def o_que_ja_disse(dados)
+    escrito = da_conta.where(dono_documento: cpfs_escritos).distinct.pluck(:dono_documento).find { |numero| bate?(numero, dados) }
+    return escrito if escrito || (dados[:segurado_nascimento].nil? && !da_conta.exists?(placa: dados[:placa]))
+
+    cpfs_das_fotos.find { |numero| cpf?(numero) && bate?(numero, dados) }
+  end
+
+  # Todo CPF que confere nos dígitos do que o cliente mandou. O número por acaso cai no dígito verificador ou não é de seguro.
+  def cpfs_escritos
+    digitos = mensagens_lidas.flat_map { |mensagem| textos_da(mensagem) }.map { |texto| texto.to_s.delete(FORA_DE_DIGITO) }
+    tamanho = Relacionamentos::NumeroDeDocumento::TAMANHO_DO_CPF
+    digitos.flat_map { |texto| texto.chars.each_cons(tamanho).map(&:join) }.uniq
+           .select { |numero| Relacionamentos::NumeroDeDocumento.guardado(numero).valido? }
+  end
+
+  def cpf?(numero) = Relacionamentos::NumeroDeDocumento.guardado(numero).cpf?
 
   def confirmacao
     Carteira::Confirmacao.find_by(contact_inbox_id: @contact_inbox.id)
@@ -162,17 +196,18 @@ class Carteira::ClienteDoNumero
   end
 
   def erros_recentes(guardada)
-    guardada.errou_em && guardada.errou_em > JANELA_DOS_ERROS.ago ? guardada.erros : 0
+    guardada.errou_em && guardada.errou_em > ESPERA_DOS_ERROS.ago ? guardada.erros : 0
   end
 
   def errou(guardada, recentes)
-    guardada.update!(erros: recentes + 1, errou_em: recentes.zero? ? Time.current : guardada.errou_em)
+    guardada.update!(erros: recentes + 1, errou_em: Time.current)
     :nao_bateu
   end
 
-  def dito?(documento)
-    mensagens_lidas.any? { |mensagem| textos_da(mensagem).any? { |texto| texto.to_s.delete(FORA_DE_DIGITO).include?(documento) } } ||
-      cpfs_das_fotos.include?(documento)
+  def dito?(documento) = escrito?(documento) || cpfs_das_fotos.include?(documento)
+
+  def escrito?(documento)
+    mensagens_lidas.any? { |mensagem| textos_da(mensagem).any? { |texto| texto.to_s.delete(FORA_DE_DIGITO).include?(documento) } }
   end
 
   def mensagens_lidas
@@ -186,8 +221,10 @@ class Carteira::ClienteDoNumero
                                             .filter_map { |campo| campo['valor'] if campo['nome'] == 'cpf' }
   end
 
+  # Não depende da flag que lê toda mídia na chegada: quem autoriza é a chave do agente. O leitor confere a credencial e o
+  # teto do dia.
   def documentos_das_fotos
-    return [] unless Crm::Ai::LeitorDeMidia.ligada?(@account)
+    return [] unless Crm::Ai::Config.media_enabled?
 
     leitor = Crm::Ai::LeitorDeDocumento.new(account: @account)
     ate_em = PRAZO_DAS_FOTOS.from_now

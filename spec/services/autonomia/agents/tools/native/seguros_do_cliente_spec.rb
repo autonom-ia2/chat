@@ -134,6 +134,14 @@ RSpec.describe Autonomia::Agents::Tools::Native::SegurosDoCliente, :aggregate_fa
       expect(resposta.except('orientacao')).to eq('situacao' => 'falta_cpf', 'assistencia' => assistencia)
     end
 
+    it 'quem já é conhecido e fala de um carro que não é dele aqui recebe o telefone desse carro' do
+      create(:carteira_apolice, account: account, seguradora: 'Outra Exemplo', placa: 'DEF4G56')
+      consultar(cpf: cpf, placa: 'ABC1D23')
+
+      expect(consultar(placa: 'ABC1D23')).not_to have_key('assistencia')
+      expect(consultar(placa: 'DEF4G56')).to include('situacao' => 'seguros', 'assistencia' => include('seguradora' => 'Outra Exemplo'))
+    end
+
     it 'deixa no log a conversa e o resultado, sem nada do cliente' do
       linhas = []
       allow(Rails.logger).to receive(:info) { |linha| linhas << linha.to_s }
