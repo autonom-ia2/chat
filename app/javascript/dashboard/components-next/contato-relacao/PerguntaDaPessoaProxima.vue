@@ -119,6 +119,10 @@ const fechar = () => {
   estado.value = null;
   falhou.value = false;
 };
+const avisarJaRespondida = () => {
+  fechar();
+  useAlert(t('PESSOA_PROXIMA.PERGUNTA.JA_RESPONDIDA', { nome: nome.value }));
+};
 const responder = async resposta => {
   if (toqueRepetido()) return;
   leitura += 1;
@@ -132,10 +136,7 @@ const responder = async resposta => {
       { marcaVista: null }
     );
     if (recusada) {
-      fechar();
-      useAlert(
-        t('PESSOA_PROXIMA.PERGUNTA.JA_RESPONDIDA', { nome: nome.value })
-      );
+      avisarJaRespondida();
       return;
     }
     respondidoEm = marcadaEm;
@@ -152,15 +153,20 @@ const desfazer = async () => {
   leitura += 1;
   salvando.value = 'desfazer';
   try {
-    const { perguntar: aindaVale } = await gravar(
-      props.contactId,
-      RELACAO.INTERESSADO,
-      {
-        desfazer: true,
-        marcaVista: respondidoEm,
-      }
-    );
+    const {
+      perguntar: aindaVale,
+      marcadaEm,
+      recusada,
+    } = await gravar(props.contactId, RELACAO.INTERESSADO, {
+      desfazer: true,
+      marcaVista: respondidoEm,
+    });
     falhou.value = false;
+    // Já há outra marca, e nada foi desfeito: a faixa não some calada. Sem marca, a resposta já tinha sido desfeita em outra aba.
+    if (recusada && marcadaEm) {
+      avisarJaRespondida();
+      return;
+    }
     // Outra pessoa marcou nesse meio-tempo, ou a conta deixou de seguir a pessoa: a pergunta já não vale, e a faixa sai.
     mostrar(aindaVale ? ESTADO.PERGUNTA : null);
   } catch {

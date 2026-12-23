@@ -191,6 +191,53 @@ describe('PerguntaDaPessoaProxima', () => {
     expect(loja.dados.contatos[contactId].relacao).toBe('proxima');
   });
 
+  it('o Desfazer de uma tela velha não desfaz: a faixa sai e diz onde ver a resposta', async () => {
+    perguntar(true);
+    const w = montar();
+    await flushPromises();
+    gravou('proxima');
+    await tocar(w, SIM);
+    useAlert.mockClear();
+
+    CrmContatoRelacaoAPI.update.mockResolvedValueOnce({
+      data: {
+        relacao: 'parceiro',
+        marcadaEm: 9,
+        recusada: true,
+        perguntar: false,
+      },
+    });
+    await tocar(w, '[data-desfazer]');
+
+    expect(faixa(w).exists()).toBe(false);
+    expect(useAlert).toHaveBeenCalledTimes(1);
+    expect(useAlert).toHaveBeenCalledWith(
+      'Alguém já respondeu sobre Ana. Veja em “Este contato é”, no painel do contato.'
+    );
+  });
+
+  it('já desfeito em outra aba: a pergunta volta, sem dizer que alguém respondeu', async () => {
+    perguntar(true);
+    const w = montar();
+    await flushPromises();
+    gravou('proxima');
+    await tocar(w, SIM);
+    useAlert.mockClear();
+
+    CrmContatoRelacaoAPI.update.mockResolvedValueOnce({
+      data: {
+        relacao: 'interessado',
+        marcadaEm: null,
+        recusada: true,
+        perguntar: true,
+      },
+    });
+    await tocar(w, '[data-desfazer]');
+
+    expect(w.find(SIM).exists()).toBe(true);
+    expect(useAlert).not.toHaveBeenCalled();
+  });
+
   it('Não também é resposta: grava Interessado e confirma', async () => {
     perguntar(true);
     const w = montar();
