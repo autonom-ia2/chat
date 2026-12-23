@@ -117,6 +117,19 @@ RSpec.describe 'Carteira de seguros: renovação e funções', type: :request do
     end
   end
 
+  # #4066: a apólice nova do PDF fecha o card da renovação aberta.
+  it 'guardar a apólice nova do PDF pede também poder mexer no card da renovação aberta' do
+    guardar_pdf_na(seguro)
+    aviso = { 'caso' => 'renovacao', 'numero' => 'EX-000222', 'inicio_vigencia' => '2026-11-17', 'fim_vigencia' => '2027-11-17' }
+    Carteira::Coberturas.gravar(seguro, **Carteira::Coberturas.a_conferir(seguro.pdf.blob_id, aviso))
+    respostas = [pessoa_com(%w[contact_manage crm_view]), admin].map do |quem|
+      post "#{base}/seguros/#{seguro.id}/pdf/conferencia", params: { usar: 'apolice_nova' }, headers: quem.create_new_auth_token, as: :json
+      [response.status, card.reload.status]
+    end
+
+    expect(respostas).to eq([[401, 'open'], [200, 'won']])
+  end
+
   describe 'como terminou a renovação' do
     it 'quem só vê contatos não diz o desfecho, mesmo mexendo em cards' do
       expect(dizer_o_desfecho(pessoa_com(%w[contact_view crm_view crm_manage_cards]))).to eq([401, 401, 401])

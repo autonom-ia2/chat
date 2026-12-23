@@ -20,22 +20,27 @@
 #
 # A renovação que mantém a seguradora e o número é outro termo da mesma apólice (Carteira::Termo): nasce a linha nova, e é
 # ela que se liga à anterior.
+#
+# Também nasce assim a apólice nova do PDF da renovação (#4066; Carteira::Pdf::Conferencia), com a origem `pdf` e o `documento` do
+# segurado, quando se sabe qual é.
 class Carteira::Renovacao::ApoliceNova
   CAMPOS = (%w[anteriorId] + Carteira::Campos::COLUNAS.keys).freeze
   OBRIGATORIOS = %w[tipo seguradora termina].freeze
   ORIGEM = 'manual'.freeze
 
-  def initialize(anterior, dados, user:)
+  def initialize(anterior, dados, user:, origem: ORIGEM, documento: nil)
     @anterior = anterior
     @dados = dados.to_h.stringify_keys.slice(*Carteira::Campos::COLUNAS.keys)
     @user = user
+    @origem = origem
+    @documento = documento
   end
 
   def call
     conferir_anterior
     dados = ler
     Carteira::Apolice.transaction(requires_new: true) do
-      guardada = gravador.call(dados, contato: @anterior.contact, empresa: @anterior.company)
+      guardada = gravador.call(dados, contato: @anterior.contact, empresa: @anterior.company, documento: @documento)
       conferir_que_nasceu(guardada.situacao)
       Carteira::Renovacao::Ligar.new(guardada.apolice, user: @user).com(@anterior, anotar: false)
     end
@@ -49,7 +54,7 @@ class Carteira::Renovacao::ApoliceNova
     recusar('ja_tem_apolice_nova') if Carteira::Apolice.exists?(account_id: @anterior.account_id, apolice_anterior_id: @anterior.id)
   end
 
-  # A origem `manual` só cria. O que o gravador achou e devolveu sem criar não se liga a nada.
+  # O que o gravador achou e devolveu sem criar não se liga a nada, e o que ele tiver mudado volta com a transação.
   def conferir_que_nasceu(situacao)
     return if situacao == Carteira::Guardar::NOVA
 
@@ -67,7 +72,7 @@ class Carteira::Renovacao::ApoliceNova
   end
 
   def gravador
-    Carteira::Guardar.new(@anterior.account, origem: ORIGEM, user: @user, chegada: Carteira::Renovacao::Ligar::PASSO,
+    Carteira::Guardar.new(@anterior.account, origem: @origem, user: @user, chegada: Carteira::Renovacao::Ligar::PASSO,
                                              valores: { anterior: @anterior.numero })
   end
 
