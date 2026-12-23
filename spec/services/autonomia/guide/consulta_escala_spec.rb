@@ -235,7 +235,7 @@ RSpec.describe Autonomia::Guide::Consulta do
   it 'usa o total da plataforma quando ela informa, mesmo aninhado' do
     resposta = consulta.ler('notifications')
 
-    expect(resposta).to include('no total desta conta')
+    expect(resposta).to include('no total, com os filtros desta leitura')
   end
 
   it 'responde com o número recebido quando a plataforma não informa o total', :aggregate_failures do
