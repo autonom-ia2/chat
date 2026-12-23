@@ -21,6 +21,13 @@ const mudadas = ref([]);
 const etapas = computed(() => props.funil.etapas);
 const total = computed(() => etapas.value.length);
 
+// Muitas etapas: duas fileiras, para o nome caber sem quebrar no meio.
+const colunasDaGrade = computed(() => {
+  if (total.value <= 6) return 'md:auto-cols-fr md:grid-flow-col';
+  if (total.value <= 8) return 'md:grid-cols-4';
+  return total.value <= 10 ? 'md:grid-cols-5' : 'md:grid-cols-6';
+});
+
 const { mostradas } = useAparecer(
   () => [
     ...etapas.value.map(() => 550),
@@ -39,14 +46,15 @@ const posicao = computed(() =>
   Math.max(Math.min(mostradas.value - total.value, total.value - 1), 0)
 );
 
-// No celular a etapa é uma linha baixa: o ponteiro para embaixo dela.
-const LINHA_BAIXA = 100;
+// Etapa baixa (celular, ou duas fileiras): o ponteiro para embaixo dela, sem
+// cobrir o cliente.
+const ETAPA_BAIXA = 150;
 const apontar = indice => {
   const el = colunas.value[indice];
   emit('apontar', {
     el,
     x: 0.72,
-    y: el?.offsetHeight > LINHA_BAIXA ? 0.65 : 1,
+    y: el?.offsetHeight > ETAPA_BAIXA ? 0.65 : 1,
   });
 };
 
@@ -91,14 +99,18 @@ watch(etapas, async (novas, antigas) => {
       {{ t('ONBOARDING_TRAIL.COM_GUIA.FUNIL.TITULO') }}
     </TituloDaCena>
     <ol
-      class="m-0 mt-6 grid list-none gap-2 p-0 md:mt-8 md:auto-cols-fr md:grid-flow-col md:gap-3 md:baixa:mt-4 max-md:baixa:mt-4"
+      class="m-0 mt-6 grid list-none gap-2 p-0 md:mt-8 md:gap-3 md:baixa:mt-4 max-md:baixa:mt-4"
+      :class="colunasDaGrade"
     >
       <li
         v-for="(etapa, indice) in etapas"
         :key="indice"
         :ref="el => (colunas[indice] = el)"
-        class="flex min-h-14 items-center justify-between gap-3 rounded-xl px-4 py-1 transition duration-500 ease-out motion-reduce:transition-none md:block md:min-h-[14.5rem] md:px-3 md:py-4 md:baixa:min-h-[12.5rem] max-md:baixa:min-h-12"
+        class="flex min-h-14 items-center justify-between gap-3 rounded-xl px-4 py-1 transition duration-500 ease-out motion-reduce:transition-none md:block md:px-3 md:py-4 max-md:baixa:min-h-12"
         :class="[
+          total > 6
+            ? 'md:min-h-[8.5rem] md:baixa:min-h-28'
+            : 'md:min-h-[14.5rem] md:baixa:min-h-[12.5rem]',
           mostradas > indice
             ? 'opacity-100 translate-y-0'
             : 'opacity-0 translate-y-3',
@@ -118,7 +130,10 @@ watch(etapas, async (novas, antigas) => {
           class="relative z-[2] mb-0 shrink-0 rounded-[0.625rem] border border-n-weak bg-n-solid-1 px-3 py-2 text-sm text-n-slate-12 shadow-md md:shrink md:p-3"
         >
           {{ funil.exemplo.cliente }}
-          <span class="hidden text-n-slate-11 md:block">
+          <span
+            class="hidden text-n-slate-11"
+            :class="{ 'md:block': total <= 4 }"
+          >
             {{ funil.exemplo.pedido }}
           </span>
         </p>

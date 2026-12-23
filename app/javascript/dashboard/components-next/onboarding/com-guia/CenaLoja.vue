@@ -72,7 +72,7 @@ const ROTULO =
           >
             <span>{{ textoDosDias(linha) }}</span>
             <span
-              class="relative h-3 overflow-hidden rounded-md bg-n-slate-3"
+              class="relative h-3 overflow-hidden rounded-md bg-n-slate-3 dark:bg-n-slate-5"
               aria-hidden="true"
             >
               <span
@@ -107,7 +107,7 @@ const ROTULO =
           >
             <span class="min-w-0">{{ etiqueta.exemplo }}</span>
             <span
-              class="flex shrink-0 items-center gap-2 whitespace-nowrap rounded-full border border-n-weak px-3 py-1"
+              class="flex shrink-0 items-center gap-2 whitespace-nowrap rounded-full border border-n-weak px-3 dark:border-n-strong py-1"
             >
               <span
                 class="size-2.5 rounded-full"

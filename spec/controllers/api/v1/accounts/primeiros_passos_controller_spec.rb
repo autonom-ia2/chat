@@ -145,6 +145,17 @@ RSpec.describe 'Primeiros passos com o Guia', type: :request do
     expect(etapa('empresa')['achadas'].sole).to include('nome' => 'Pneus Sul')
   end
 
+  it 'o mesmo pedido mandado de novo, porque a rede caiu, é um trabalho só' do
+    respostas = Array.new(2) do
+      post base, params: { etapa: 'empresa', vez: 'a1' }, headers: admin.create_new_auth_token, as: :json
+      response.parsed_body
+    end
+
+    expect(respostas.first).to include('status' => 'pending')
+    expect(respostas.last).to eq(respostas.first)
+    expect(Crm::Ai::InteractiveJob).to have_been_enqueued.once
+  end
+
   it 'recusa etapa que não existe' do
     post base, params: { etapa: 'apagar' }, headers: admin.create_new_auth_token, as: :json
 

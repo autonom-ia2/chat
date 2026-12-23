@@ -46,12 +46,14 @@ export const useMontagem = ({ aoDesistir }) => {
     cena.value = proxima;
   };
 
-  // Uma nova tentativa para o que caiu no caminho (rede, reinício do servidor).
+  // Uma nova tentativa para o trabalho que falhou no servidor. A rede que cai já
+  // é tratada em `PrimeirosPassosAPI.pedir`, sem repetir o trabalho.
   const pedir = (etapa, dados) =>
     PrimeirosPassosAPI.pedir(etapa, dados, saida.signal).catch(erro => {
-      // O que ela contou pode já ter valido quando a rede caiu: não vai em dobro.
-      if (saida.signal.aborted || (erro.isAxiosError && dados?.conta))
-        throw erro;
+      const semResposta =
+        erro.code === 'ai_request_timeout' ||
+        (erro.isAxiosError && !erro.response);
+      if (saida.signal.aborted || semResposta) throw erro;
       return PrimeirosPassosAPI.pedir(etapa, dados, saida.signal);
     });
 

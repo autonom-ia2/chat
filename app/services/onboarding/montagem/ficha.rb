@@ -36,6 +36,7 @@ class Onboarding::Montagem::Ficha
 
   def recusar_empresa
     guardar { |atual| atual.except('empresa', 'proposta').merge('recusou' => true, 'recusas' => atual['recusas'].to_i + 1) }
+    @recusas = dados['recusas'].to_i
     guardar_candidatas([])
   end
 
@@ -43,6 +44,8 @@ class Onboarding::Montagem::Ficha
   def guardar_empresa(empresa)
     empresa = empresa.to_h.stringify_keys.compact_blank
     guardar { |atual| atrasada?(atual) ? atual : atual.except('proposta', 'recusou').merge('empresa' => empresa.slice(*DA_EMPRESA)) }
+    return if atrasada?(dados)
+
     Redis::Alfred.set(chave('site'), empresa.slice(*DO_SITE).to_json, ex: 1.day.to_i)
   end
 
@@ -52,8 +55,9 @@ class Onboarding::Montagem::Ficha
   end
 
   def guardar_candidatas(candidatas)
-    @account.reload if candidatas.any?
-    candidatas = [] if atrasada?(dados)
+    @account.reload
+    return if atrasada?(dados)
+
     Redis::Alfred.set(chave('candidatas'), candidatas.map { |dados| dados.to_h.stringify_keys.slice(*DA_EMPRESA) }.to_json, ex: 1.day.to_i)
   end
 

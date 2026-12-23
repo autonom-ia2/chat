@@ -15,7 +15,7 @@ defineProps({
       {{ titulo }}
     </h1>
     <p
-      class="mb-0 mt-2 text-xl text-white/85 motion-safe:animate-fade-in-up md:text-2xl max-md:baixa:text-lg"
+      class="mb-0 mt-2 text-balance text-xl text-white/85 motion-safe:animate-fade-in-up md:text-2xl max-md:baixa:text-lg"
     >
       {{ texto }}
     </p>

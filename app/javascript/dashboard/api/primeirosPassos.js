@@ -1,4 +1,5 @@
 /* global axios */
+import getUuid from 'widget/helpers/uuid';
 import ApiClient from './ApiClient';
 import { pollAiRequest } from 'dashboard/helper/aiRequestPolling';
 
@@ -8,31 +9,38 @@ const PRAZO = { intervalMs: 700, timeoutMs: 90 * 1000 };
 const QUEDAS = 5;
 const PAUSA_SEM_REDE = 2000;
 
+// Sem rede, tenta de novo daqui a pouco. Resposta do servidor não se repete.
+const insistir = async (fazer, signal, quedas = 0) => {
+  try {
+    return await fazer();
+  } catch (erro) {
+    const semRede = erro.isAxiosError && !erro.response;
+    if (!semRede || signal?.aborted || quedas === QUEDAS) throw erro;
+    await new Promise(resolve => {
+      setTimeout(resolve, PAUSA_SEM_REDE);
+    });
+    return insistir(fazer, signal, quedas + 1);
+  }
+};
+
 class PrimeirosPassosAPI extends ApiClient {
   constructor() {
     super('primeiros_passos', { accountScoped: true });
   }
 
-  // etapa: empresa | montar | corrigir | ensaiar. A rede que cai enquanto o
-  // servidor trabalha não repete o pedido: só volta a buscar o resultado.
+  // etapa: empresa | montar | corrigir | ensaiar. A `vez` diz ao servidor que é
+  // o mesmo pedido quando a rede cai no caminho.
   async pedir(etapa, dados = {}, signal = undefined) {
-    const pedido = await axios.post(this.url, { etapa, ...dados }, { signal });
-    const buscar = async (quedas = 0) => {
-      try {
-        return await pollAiRequest(Promise.resolve(pedido), {
-          ...PRAZO,
-          signal,
-        });
-      } catch (erro) {
-        const semRede = erro.isAxiosError && !erro.response;
-        if (!semRede || signal?.aborted || quedas === QUEDAS) throw erro;
-        await new Promise(resolve => {
-          setTimeout(resolve, PAUSA_SEM_REDE);
-        });
-        return buscar(quedas + 1);
-      }
-    };
-    const { data } = await buscar();
+    const { url } = this;
+    const vez = getUuid();
+    const pedido = await insistir(
+      () => axios.post(url, { etapa, vez, ...dados }, { signal }),
+      signal
+    );
+    const { data } = await insistir(
+      () => pollAiRequest(Promise.resolve(pedido), { ...PRAZO, signal }),
+      signal
+    );
     return data;
   }
 

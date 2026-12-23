@@ -97,7 +97,7 @@ const BALAO =
           BALAO,
           mensagem.doAgente
             ? 'self-end bg-n-blue-3 rounded-ee'
-            : 'self-start bg-n-slate-3 rounded-es',
+            : 'self-start bg-n-slate-3 rounded-es dark:md:bg-n-solid-3',
         ]"
       >
         <small
