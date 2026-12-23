@@ -12,17 +12,17 @@ class Autonomia::Guide::LigaQuemFala < Autonomia::Guide::RegraDoPedido
     'POST autonomia/agents/:id/test' => :teste_com_escrita_fora?,
     'PUT relacionamentos/seguros/renovacoes' => :cotacao_sozinha?
   }.freeze
+  AJUSTES_DA_RESOLUCAO = %w[auto_resolve_after auto_resolve_ignore_waiting].freeze
 
   # O prazo novo da resolução automática fecha, na próxima passada do job, as conversas que já passaram dele, com a
   # mensagem de encerramento. Sem nenhuma vencida, o ajuste só vale daqui para a frente. As que o prazo de hoje já
-  # fecharia não contam: não é este pedido que as fecha.
+  # fecharia não contam: não é este pedido que as fecha. A conta é lida de novo: um ajuste anterior do mesmo turno já pode
+  # ter ligado o prazo.
   def fecha_conversas_agora?
-    return false unless valores.keys.intersect?(%w[auto_resolve_after auto_resolve_ignore_waiting])
+    return false unless valores.keys.intersect?(AJUSTES_DA_RESOLUCAO)
 
-    prazo = numero(valores.fetch('auto_resolve_after', account.auto_resolve_after))
-    poupa = ligado?(valores.fetch('auto_resolve_ignore_waiting', account.auto_resolve_ignore_waiting))
-    ja_fecharia = vencidas(account.auto_resolve_after, ligado?(account.auto_resolve_ignore_waiting))
-    vencidas(prazo, poupa).where.not(id: ja_fecharia.select(:id)).exists?
+    hoje = ::Account.find(account.id).settings.to_h.slice(*AJUSTES_DA_RESOLUCAO)
+    vencidas(hoje.merge(valores.slice(*AJUSTES_DA_RESOLUCAO))).where.not(id: vencidas(hoje).select(:id)).exists?
   end
 
   def campanha_sai?
@@ -57,10 +57,12 @@ class Autonomia::Guide::LigaQuemFala < Autonomia::Guide::RegraDoPedido
 
   private
 
-  # As mesmas de `Conversations::ResolutionJob`; `poupa`: as que esperam resposta da equipe ficam.
-  def vencidas(prazo, poupa)
+  # As mesmas de `Conversations::ResolutionJob`, com estes ajustes: o prazo, e se as que esperam a equipe ficam.
+  def vencidas(ajustes)
+    prazo, poupa = ajustes.values_at(*AJUSTES_DA_RESOLUCAO)
+    prazo = numero(prazo)
     conversas = account.conversations.where.not(contact_id: nil)
-    poupa ? conversas.resolvable_not_waiting(prazo) : conversas.resolvable_all(prazo)
+    ligado?(poupa) ? conversas.resolvable_not_waiting(prazo) : conversas.resolvable_all(prazo)
   end
 
   # Fora do site, a campanha sai uma vez, na hora marcada; sem hora, `Campaign` grava a de agora.

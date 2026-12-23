@@ -436,7 +436,6 @@ parcial:
       - PUT autonomia/agents/:id
       - PUT autonomia/agents/:agent_id/onde_atende
       - POST conversations/:conversation_id/passar_para
-      - PUT crm/caixas/:inbox_id
       - PUT agentes_do_post/:id/estado
       - PUT seus_posts/cuidados
       - PUT seus_posts/posts/:post_id/cuidado
@@ -449,6 +448,11 @@ parcial:
       - PUT crm/pipelines/:pipeline_id/ai_settings
       - POST autonomia/agents/:agent_id/channels
       - POST crm/cards/:id/reset_auto_followup
+  - motivo: >-
+      A caixa no CRM volta, com os agentes de IA e os funis deles. Não voltam as sugestões de assunto pendentes do
+      funil que saiu, expiradas por update_all.
+    acoes:
+      - PUT crm/caixas/:inbox_id
   - motivo: >-
       A pessoa já está respondendo. A automação que esperava segue na hora, e vale uma resposta só.
     acoes:

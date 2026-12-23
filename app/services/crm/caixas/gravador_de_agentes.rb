@@ -98,7 +98,7 @@ class Crm::Caixas::GravadorDeAgentes
   end
 
   def tirar!(agente)
-    Crm::InboxAiAgent.where(account_id: @account.id, inbox_id: @inbox.id, autonomia_agent_id: agente.id).delete_all
+    Crm::InboxAiAgent.where(account_id: @account.id, inbox_id: @inbox.id, autonomia_agent_id: agente.id).destroy_all
     ::Autonomia::Agents::Areas.desvincular!(agent: agente, inbox: @inbox)
   end
 
@@ -130,11 +130,12 @@ class Crm::Caixas::GravadorDeAgentes
   end
 
   # Funis da caixa desmarcados (ou de agente que saiu) perdem a linha; cada funil marcado fica com o agente dele. Funil
-  # arquivado não aparece na tela: a linha dele fica como está.
+  # arquivado não aparece na tela: a linha dele fica como está. As linhas saem pelo model: é assim que o Desfazer do Guia
+  # as devolve (#4085).
   def gravar_funis!
     desejados = @lista.flat_map { |id, item| funis_de(item).map { |pipeline_id| [pipeline_id, id] } }.to_h
     linhas = Crm::InboxAiAgent.where(account_id: @account.id, inbox_id: @inbox.id)
-    linhas.where(pipeline_id: @pipeline_ids).where.not(pipeline_id: desejados.keys).delete_all
+    linhas.where(pipeline_id: @pipeline_ids).where.not(pipeline_id: desejados.keys).destroy_all
     desejados.each do |pipeline_id, agent_id|
       linha = linhas.find_or_initialize_by(pipeline_id: pipeline_id)
       linha.update!(autonomia_agent_id: agent_id)

@@ -60,6 +60,15 @@ RSpec.describe Autonomia::Guide::Acoes do
       expect(pede_toque?('PATCH conta', { auto_resolve_ignore_waiting: false })).to be(true)
     end
 
+    # O Guia reaproveita a conta entre os passos, e o painel grava em outra instância dela.
+    it 'vê o prazo que um passo anterior do mesmo turno ligou' do
+      parada_ha!(2.days, waiting_since: 2.days.ago)
+      conta.auto_resolve_after # a instância do turno já leu os ajustes
+      Account.find(conta.id).update!(auto_resolve_after: 60, auto_resolve_ignore_waiting: true)
+
+      expect(pede_toque?('PATCH conta', { auto_resolve_ignore_waiting: false })).to be(true)
+    end
+
     # A regra roda antes da conferência do corpo: não pode estourar com um valor de outro tipo.
     it 'não estoura com valor de outro tipo', :aggregate_failures do
       expect(pede_toque?('PATCH conta', { auto_resolve_after: true })).to be(false)
