@@ -1,0 +1,20 @@
+# Vender na conversa (#4010): a dona escreve no post o que vende, e a atendente de IA do Direct atende quem quer comprar.
+#
+# - Ativa: quem vende, onde e quando. A régua única da tela e do turno.
+# - LerOTexto: o preço e o link do texto da dona, letra por letra.
+# - ComoEntra e Comecar: quem atende o Direct depois do "Começar a vender", e o botão.
+# - Trechos: preço e link saem na conversa iguais ao texto dela.
+# - Registrar: o que cada resposta contou da pessoa (Crm::MetaAdsCommentSale).
+module Crm::MetaAds::ComentariosIa::Venda
+  # A chave da conta. O nome só é escrito aqui e no config/features.yml.
+  FLAG = 'meta_ads_venda_na_conversa'.freeze
+  # Em `config` do agente que a venda criou: a impressão digital da instrução com que ele nasceu. Só o servidor grava
+  # (AgentsController::RESERVED_CONFIG_KEYS).
+  MARCA = 'venda'.freeze
+
+  module_function
+
+  def impressao(instrucao)
+    Digest::SHA256.hexdigest(instrucao.to_s)
+  end
+end

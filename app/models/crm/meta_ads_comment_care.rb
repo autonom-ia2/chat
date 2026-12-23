@@ -77,6 +77,8 @@ class Crm::MetaAdsCommentCare < ApplicationRecord
   validate :agente_pode_responder, if: :will_save_change_to_agent_id?
 
   scope :on, -> { where(status: 'on') }
+  # #4010: ligado e vendendo na conversa.
+  scope :vendendo, -> { on.where.not(selling_since: nil) }
 
   # O cuidado que vale para um comentário: o do anúncio, quando ele veio de um (pelo id do anúncio ou por um dos posts
   # do criativo), senão o do post. Só o da rede do comentário (ou das duas). Vários anúncios com o mesmo post: vale o
