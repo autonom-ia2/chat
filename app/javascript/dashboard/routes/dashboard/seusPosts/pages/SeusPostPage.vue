@@ -171,16 +171,24 @@ const lerPost = async () => {
   guardarComentarios(lidos);
 };
 // Quem veio por uma pessoa: a leitura que falhou uma vez é repetida antes de qualquer aviso. Sem acesso e post apagado não mudam na segunda.
+// Trocou de post no meio: a leitura do novo segue sozinha.
 const lerParaAPessoa = async () => {
+  const primeira = lerPost();
+  const minha = leitura;
   try {
-    await lerPost();
+    await primeira;
   } catch (error) {
+    if (minha !== leitura) return;
     if ([403, 404].includes(error?.response?.status)) throw error;
     await lerPost();
     return;
   }
-  if ([dados.value?.status, comentarios.value.status].includes('unavailable'))
-    await lerPost();
+  if (
+    minha === leitura &&
+    [dados.value?.status, comentarios.value.status].includes('unavailable')
+  )
+    // Se a segunda falhar, fica na tela o que a primeira trouxe, com o "Tentar de novo" dela.
+    await lerPost().catch(() => {});
 };
 const procurarComentario = () =>
   procurar(

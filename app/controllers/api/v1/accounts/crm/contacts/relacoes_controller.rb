@@ -65,9 +65,11 @@ class Api::V1::Accounts::Crm::Contacts::RelacoesController < Api::V1::Accounts::
     ['', 'true', 'false'].include?(params[:desfazer].to_s)
   end
 
-  # Nula ou um número. O resto não vira "ninguém tinha marcado": seria gravar sem saber o que a tela mostrava.
+  # Nula ou um número inteiro. O resto não vira "ninguém tinha marcado": seria gravar sem saber o que a tela mostrava.
   def marca_vista_aceita?
-    params[:marca_vista].nil? || Integer(params[:marca_vista], exception: false).present?
+    return true if params[:marca_vista].nil?
+
+    !params[:marca_vista].is_a?(Float) && Integer(params[:marca_vista], exception: false).present?
   end
 
   def marca_vista
