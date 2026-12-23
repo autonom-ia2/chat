@@ -91,7 +91,9 @@ class Autonomia::Guide::LigaQuemFala < Autonomia::Guide::RegraDoPedido
 
   def assistente_resolve?
     modo = valores['config'].is_a?(Hash) ? valores['config']['auto_resolve_mode'] : nil
-    modo.present? && modo.to_s != 'disabled'
+    return false if modo.blank? || modo.to_s == 'disabled'
+
+    modo.to_s != account.captain_assistants.find_by(id: caminho[:id])&.auto_resolve_mode
   end
 
   def volta_a_cuidar? = cuidar? && !cuidando?(id: caminho[:id])
