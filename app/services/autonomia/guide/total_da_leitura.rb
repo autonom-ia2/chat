@@ -37,6 +37,9 @@ class Autonomia::Guide::TotalDaLeitura
   # A plataforma disse que existe outra página, sem dizer quantos itens há nela.
   def tem_mais? = @meta.present? && @meta['has_more'] == true
 
+  # A plataforma disse que esta é a última página.
+  def ultima_pagina? = @meta.present? && @meta['has_more'] == false
+
   # Cortar sem dizer que cortou faz o modelo contar o pedaço. Quando a plataforma
   # informa o total, ele vai junto; quando não informa e sobrou coisa de fora, o
   # Guia diz que não sabe o total em vez de inventar um.

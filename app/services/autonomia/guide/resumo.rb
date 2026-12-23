@@ -54,8 +54,19 @@ class Autonomia::Guide::Resumo
     @filtros = filtros
   end
 
+  attr_reader :teto
+
   def texto
-    resumir(@corpo, @campos, @teto)
+    @texto ||= resumir(@corpo, @campos, @teto)
+  end
+
+  # Algum item da lista ficou de fora por falta de espaço. Vale depois de `texto`.
+  def cortou? = @cortou == true
+
+  # A lista de uma resposta da API, no nível em que ela mora, sem cópia; nil quando não é lista.
+  def self.lista_em(dados)
+    lista = new(corpo: nil).send(:lista_de, dados)
+    lista if lista.is_a?(Array)
   end
 
   # A lista inteira e o total que a plataforma informou, sem corte e sem segredo (#936): a tarefa
@@ -124,6 +135,7 @@ class Autonomia::Guide::Resumo
     catalogo ||= campos_inexistentes(limpos, campos)
     itens = escolhidos(limpos, campos)
     mostrados = cabem(itens, teto - catalogo.to_s.length - @longos.nota.to_s.length - MARGEM_DA_NOTA)
+    @cortou = mostrados.size < itens.size
 
     total = ::Autonomia::Guide::TotalDaLeitura.new(dados, filtros: @filtros, vieram: lista.size)
 
