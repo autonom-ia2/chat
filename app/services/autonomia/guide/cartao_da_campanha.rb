@@ -36,9 +36,13 @@ class Autonomia::Guide::CartaoDaCampanha
     @lida = lida
   end
 
-  # As linhas, já com o rótulo. O que não deu para saber não vira linha.
+  # O que muda no resto do cartão: a frase com a hora marcada, até quando dá para cancelar e, faltando algo, o botão que
+  # leva ao conserto no lugar do "Sim".
+  def decisao = { frase: @lida.frase, volta: @lida.volta, conserto: conserto }.compact
+
+  # As linhas, já com o rótulo. O que não deu para saber não vira linha, e o nome só entra quando a frase não o diz.
   def linhas
-    itens = { nome: @lida.nome, canal: @lida.canal, para_quem: para_quem }
+    itens = { nome: (@lida.nome unless @lida.frase), canal: @lida.canal, para_quem: para_quem }
     return rotuladas(itens) if !@lida.envia? || falta_o_publico?
 
     rotuladas(itens.merge(quando: @lida.quando, assina: @lida.assina, **assuntos))
@@ -61,19 +65,35 @@ class Autonomia::Guide::CartaoDaCampanha
 
   # Só quando a campanha sabe para quem ia e ninguém foi escolhido: não há o que conferir antes disso.
   def falta_o_publico? = @lida.envia? && @lida.pede_publico? && para_quem.blank?
+  def falta_a_mensagem? = @lida.envia? && textos.any? { |texto| texto.include?(rotulo(:falta_preencher)) }
+
+  # Público escolhido, mas ninguém nele receberia. Com hora marcada, ainda pode ganhar gente até lá.
+  def ninguem_agora? = para_quem.present? && @lida.vazio? && @lida.manda_agora?
+
+  def conserto
+    qual = falta_o_publico? || ninguem_agora? ? 'publico' : ('mensagem' if falta_a_mensagem?)
+    { rotulo: rotulo("conserto.#{qual}.rotulo"), pedido: rotulo("conserto.#{qual}.pedido") } if qual
+  end
+
   def duas_versoes? = @lida.segunda.present? || @lida.outro_assunto.present?
 
   def textos
-    primeira = @lida.segunda.present? ? :versao_1 : @lida.titulo_da_mensagem
-    itens = { versao_2: @lida.segunda, nas_24h: @lida.texto_livre }
-    { primeira => @lida.mensagem }.merge(itens).compact_blank.map { |titulo, conteudo| "\n#{rotulo(titulo)}:\n#{conteudo}" }
+    @textos ||= com_titulo(mensagens)
   end
 
-  # O que falta fica no fim, perto dos botões, com o que a pessoa pode fazer.
-  def proximo_passo
-    return "\n#{rotulo(:hoje_ninguem)}" if @lida.vazio?
+  def mensagens
+    primeira = @lida.segunda.present? ? :versao_1 : @lida.titulo_da_mensagem
+    itens = { versao_2: @lida.segunda, nas_24h: @lida.texto_livre }
+    { primeira => @lida.mensagem }.merge(itens).compact_blank
+  end
 
-    "\n#{rotulo(:falta_a_mensagem)}" if textos.any? { |texto| texto.include?(rotulo(:falta_preencher)) }
+  def com_titulo(itens) = itens.map { |titulo, conteudo| "\n#{rotulo(titulo)}:\n#{conteudo}" }
+
+  # O que falta fica no fim, perto do botão que resolve.
+  def proximo_passo
+    return "\n#{rotulo(ninguem_agora? ? :agora_ninguem : :hoje_ninguem)}" if @lida.vazio?
+
+    "\n#{rotulo(:falta_a_mensagem)}" if falta_a_mensagem?
   end
 
   def assuntos

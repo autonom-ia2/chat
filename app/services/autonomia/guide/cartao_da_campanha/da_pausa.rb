@@ -4,6 +4,8 @@ class Autonomia::Guide::CartaoDaCampanha::DaPausa < Autonomia::Guide::CartaoDaCa
 
   private
 
+  def hora = nil
+
   def campanha
     @campanha ||= ::CampaignPause.find_by(account_id: @account.id, pausable_type: 'Campaign', id: @id)&.pausable
   end

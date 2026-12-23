@@ -227,9 +227,27 @@ pt_BR:
           other: '%{pessoas} com as etiquetas %{nomes}'
         ou: ' ou '
         milhar: '.'
-        falta_o_publico: 'Falta escolher quem vai receber. Toque em "Não, deixa como está" e me diga quem deve receber.'
+        frase:
+          no_dia: 'Mandar a campanha "%{nome}" no dia %{quando}.'
+          agora: 'Mandar a campanha "%{nome}" agora.'
+          sem_hora: 'Mandar a campanha "%{nome}".'
+        dia_e_hora: '%d/%m, às %-Hh%M'
+        dia_e_hora_cheia: '%d/%m, às %-Hh'
+        volta:
+          agendada: 'Dá para cancelar até %{quando}.'
+          site: 'Dá para mudar ou desligar quando quiser.'
+          rascunho: 'Dá para mudar ou apagar o rascunho quando quiser.'
+        conserto:
+          publico:
+            rotulo: 'Dizer quem recebe'
+            pedido: 'Quero dizer quem recebe esta campanha. Quais públicos e etiquetas eu posso usar?'
+          mensagem:
+            rotulo: 'Completar a mensagem'
+            pedido: 'Quero completar a mensagem desta campanha. O que falta preencher?'
+        falta_o_publico: 'Falta escolher quem vai receber.'
+        agora_ninguem: 'Hoje ninguém receberia esta campanha.'
         hoje_ninguem: 'Hoje ninguém receberia esta campanha. Toque em "Não, deixa como está" e me diga quem deve receber.'
-        falta_a_mensagem: 'Falta preencher uma parte da mensagem. Toque em "Não, deixa como está" e me diga o que vai no lugar.'
+        falta_a_mensagem: 'Falta preencher uma parte da mensagem.'
         ninguem_por_enquanto: 'ninguém por enquanto'
         ninguem_com_etiqueta:
           one: 'ninguém com a etiqueta %{nomes} por enquanto'

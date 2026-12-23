@@ -38,7 +38,6 @@ RSpec.describe Autonomia::Guide::CartaoDaCampanha do
       texto = descrever('POST campaigns', corpo: corpo)
 
       expect(texto[:detalhe]).to eq(<<~TEXTO.chomp)
-        Campanha: Natal
         Canal: Vendas (SMS)
         Para quem: até 2 pessoas com a etiqueta "vip"
         Quando: terça-feira, 24/12/2030, às 10:00
@@ -50,21 +49,41 @@ RSpec.describe Autonomia::Guide::CartaoDaCampanha do
       expect(texto[:ajustes]).to eq(0)
     end
 
-    it 'sem hora, diz que sai agora' do
-      expect(descrever('POST campaigns', corpo: corpo.except(:scheduled_at))[:detalhe]).to include("\nQuando: agora, assim que você confirmar\n")
+    it 'com hora marcada, a frase diz o dia e o cartão diz até quando dá para cancelar', :aggregate_failures do
+      pessoa('Ana', '+5511911110001')
+      expect(descrever('POST campaigns', corpo: corpo)).to include(frase: 'Mandar a campanha "Natal" no dia 24/12, às 10h.',
+                                                                   volta: 'Dá para cancelar até 24/12, às 10h.')
+      expect(descrever('POST campaigns', corpo: corpo.merge(scheduled_at: '2030-12-24T13:30:00Z'))[:volta]).to end_with('às 10h30.')
     end
 
-    it 'sem etiqueta, pede o público e não mostra o resto' do
-      expect(descrever('POST campaigns', corpo: corpo.merge(audience: []))[:detalhe]).to eq(<<~TEXTO.chomp)
-        Campanha: Natal
-        Canal: Vendas (SMS)
+    it 'sem hora, diz que sai agora e não promete cancelar', :aggregate_failures do
+      pessoa('Ana', '+5511911110001')
+      texto = descrever('POST campaigns', corpo: corpo.except(:scheduled_at))
 
-        Falta escolher quem vai receber. Toque em "Não, deixa como está" e me diga quem deve receber.
-      TEXTO
+      expect(texto[:frase]).to eq('Mandar a campanha "Natal" agora.')
+      expect(texto[:detalhe]).to include("\nQuando: agora, assim que você confirmar\n")
+      expect(texto).not_to include(:volta, :conserto)
     end
 
-    it 'etiqueta sem ninguém diz qual é e o próximo passo', :aggregate_failures do
-      detalhe = descrever('POST campaigns', corpo: corpo)[:detalhe]
+    it 'sem etiqueta, pede o público e o botão leva a escolher', :aggregate_failures do
+      texto = descrever('POST campaigns', corpo: corpo.merge(audience: []))
+
+      expect(texto[:detalhe]).to eq("Canal: Vendas (SMS)\n\nFalta escolher quem vai receber.")
+      expect(texto[:conserto]).to include(rotulo: 'Dizer quem recebe', pedido: a_string_including('públicos e etiquetas'))
+    end
+
+    it 'mandar agora para ninguém também leva a escolher', :aggregate_failures do
+      texto = descrever('POST campaigns', corpo: corpo.except(:scheduled_at))
+
+      expect(texto[:detalhe]).to end_with("\n\nHoje ninguém receberia esta campanha.")
+      expect(texto[:conserto]).to include(rotulo: 'Dizer quem recebe')
+    end
+
+    it 'etiqueta sem ninguém, com hora marcada, diz qual é e ainda deixa confirmar', :aggregate_failures do
+      texto = descrever('POST campaigns', corpo: corpo)
+      detalhe = texto[:detalhe]
+
+      expect(texto).not_to include(:conserto)
 
       expect(detalhe).to include('Para quem: ninguém com a etiqueta "vip" por enquanto', "Tem presente.\n")
       expect(detalhe).to end_with("\n\nHoje ninguém receberia esta campanha. Toque em \"Não, deixa como está\" e me diga quem deve receber.")
@@ -97,12 +116,13 @@ RSpec.describe Autonomia::Guide::CartaoDaCampanha do
     expect(detalhe).not_to include('texto que não sai')
   end
 
-  it 'no site, diz quem vê e quando aparece' do
+  it 'no site, diz quem vê, quando aparece e que dá para desligar', :aggregate_failures do
     site = create(:inbox, account: conta, name: 'Página', channel: create(:channel_widget, account: conta))
-    detalhe = descrever('POST campaigns', corpo: { title: 'Ajuda', inbox_id: site.id, message: 'Precisa de ajuda?', enabled: true,
-                                                   trigger_rules: { url: 'https://loja.test', time_on_page: 10 } })[:detalhe]
+    texto = descrever('POST campaigns', corpo: { title: 'Ajuda', inbox_id: site.id, message: 'Precisa de ajuda?', enabled: true,
+                                                 trigger_rules: { url: 'https://loja.test', time_on_page: 10 } })
 
-    expect(detalhe).to eq(<<~TEXTO.chomp)
+    expect(texto).to include(frase: 'Mandar a campanha.', volta: 'Dá para mudar ou desligar quando quiser.')
+    expect(texto[:detalhe]).to eq(<<~TEXTO.chomp)
       Campanha: Ajuda
       Canal: Página (site)
       Para quem: quem visitar https://loja.test
@@ -131,18 +151,21 @@ RSpec.describe Autonomia::Guide::CartaoDaCampanha do
       antiga = create_whatsapp_api_campaign(account: conta, user: admin, inbox: caixa, label: etiqueta)
       corpo = { title: 'Nova', inbox_id: caixa.id, message_body: 'Oi', scheduled_at: '2030-12-24T10:00',
                 audience: [{ type: 'Label', id: etiqueta.id }].to_json }
-      detalhe = descrever('POST whatsapp_api_campaigns', caminho: { id: antiga.id }, corpo: corpo)[:detalhe]
+      texto = descrever('POST whatsapp_api_campaigns', caminho: { id: antiga.id }, corpo: corpo)
 
-      expect(detalhe).to include('Campanha: Nova', 'com a etiqueta "vip"')
-      expect(detalhe).not_to include(antiga.title)
+      expect(texto[:frase]).to eq('Mandar a campanha "Nova" no dia 24/12, às 10h.')
+      expect(texto[:detalhe]).to include('com a etiqueta "vip"')
+      expect(texto.values.join).not_to include(antiga.title)
     end
 
-    it 'cancelar antes da hora diz para quem ela ia' do
+    it 'cancelar antes da hora diz para quem ela ia, sem falar em cancelar depois', :aggregate_failures do
       agendada = create_whatsapp_api_campaign(account: conta, user: admin, inbox: caixa, label: etiqueta)
       pessoa('Ana', '+5511911110001')
 
-      expect(descrever('POST whatsapp_api_campaigns/:id/cancel', caminho: { id: agendada.id })[:detalhe])
-        .to include('Para quem: até 1 pessoa com a etiqueta "vip"')
+      texto = descrever('POST whatsapp_api_campaigns/:id/cancel', caminho: { id: agendada.id })
+
+      expect(texto[:detalhe]).to include("Campanha: #{agendada.title}", 'Para quem: até 1 pessoa com a etiqueta "vip"')
+      expect(texto).to include(frase: 'Mandar a campanha.').and(satisfy { |cartao| cartao.keys.exclude?(:volta) })
     end
   end
 
@@ -233,10 +256,11 @@ RSpec.describe Autonomia::Guide::CartaoDaCampanha do
     corpo = { title: 'Entrega', inbox_id: canal.inbox.id, audience: [{ type: 'Label', id: etiqueta.id }],
               template_params: { name: 'sample_shipping_confirmation', language: 'id' } }
 
-    detalhe = descrever('POST campaigns', corpo: corpo)[:detalhe]
+    texto = descrever('POST campaigns', corpo: corpo)
 
-    expect(detalhe).to include('dalam [falta preencher] hari kerja')
-    expect(detalhe).to end_with('Falta preencher uma parte da mensagem. Toque em "Não, deixa como está" e me diga o que vai no lugar.')
+    expect(texto[:detalhe]).to include('dalam [falta preencher] hari kerja')
+    expect(texto[:detalhe]).to end_with('Falta preencher uma parte da mensagem.')
+    expect(texto[:conserto]).to include(rotulo: 'Completar a mensagem')
   end
 
   it 'campo em formato inesperado não derruba o cartão', :aggregate_failures do
@@ -279,10 +303,10 @@ RSpec.describe Autonomia::Guide::CartaoDaCampanha do
 
     it 'mandar o e-mail agora diz o assunto e quantas pessoas', :aggregate_failures do
       create(:campaign, account: conta, id: email.id, title: 'Outra campanha')
-      detalhe = descrever('POST email_campaigns/campaigns/:id/send_now', caminho: { id: email.id })[:detalhe]
+      texto = descrever('POST email_campaigns/campaigns/:id/send_now', caminho: { id: email.id })
 
-      expect(detalhe).to eq(<<~TEXTO.chomp)
-        Campanha: Boletim
+      expect(texto[:frase]).to eq('Mandar a campanha "Boletim" agora.')
+      expect(texto[:detalhe]).to eq(<<~TEXTO.chomp)
         Canal: E-mail (sender@example.org)
         Para quem: até 2 pessoas que ainda não receberam
         Quando: agora, assim que você confirmar
@@ -292,6 +316,12 @@ RSpec.describe Autonomia::Guide::CartaoDaCampanha do
         Oi [#{rotulo('cliente.primeiro_nome')}]!
         Frete grátis até sexta.
       TEXTO
+    end
+
+    it 'e-mail agendado diz até quando dá para cancelar' do
+      texto = descrever('POST email_campaigns/campaigns/:id/schedule', caminho: { id: email.id }, corpo: { scheduled_at: '2030-12-26T12:00:00Z' })
+
+      expect(texto).to include(frase: 'Mandar a campanha "Boletim" no dia 26/12, às 9h.', volta: 'Dá para cancelar até 26/12, às 9h.')
     end
 
     it 'apagar não diz quando sai' do

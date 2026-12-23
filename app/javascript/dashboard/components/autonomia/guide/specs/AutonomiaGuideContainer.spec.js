@@ -386,6 +386,44 @@ describe('AutonomiaGuideContainer', () => {
     expect(cartao.find('[data-sem-desfazer]').exists()).toBe(true);
   });
 
+  // #4085 — a campanha marcada dá para cancelar até a hora: o cartão diz isso.
+  it('says until when the action can be cancelled when the server knows', async () => {
+    const store = useAutonomiaGuideStore();
+    const volta = 'Dá para cancelar até 26/12, às 9h.';
+    store.addAssistantMessage({
+      content: 'Confira.',
+      acao: { ...ACAO, descricao: { ...ACAO.descricao, volta } },
+    });
+    wrapper = mountGuide();
+    await flushPromises();
+
+    expect(wrapper.get('[data-sem-desfazer]').text()).toBe(volta);
+  });
+
+  // #4085 — faltando o público, o botão principal resolve e o "Sim" não aparece.
+  it('leads to the fix instead of offering confirm when something is missing', async () => {
+    const store = useAutonomiaGuideStore();
+    const conserto = { rotulo: 'Dizer quem recebe', pedido: 'Quais públicos?' };
+    store.addAssistantMessage({
+      content: 'Falta dizer quem recebe.',
+      acao: { ...ACAO, descricao: { ...ACAO.descricao, conserto } },
+    });
+    pedidoAberto();
+    wrapper = mountGuide();
+    await flushPromises();
+
+    expect(findByLabel(wrapper, 'AUTONOMIA_GUIDE.ACTION.CONFIRM')).toBeFalsy();
+    expect(wrapper.find('[data-sem-desfazer]').exists()).toBe(false);
+
+    await findByLabel(wrapper, conserto.rotulo).trigger('click');
+    await flushPromises();
+
+    expect(AutonomiaGuideAPI.executarAcao).not.toHaveBeenCalled();
+    expect(AutonomiaGuideAPI.chat).toHaveBeenCalledOnce();
+    expect(wrapper.text()).toContain(conserto.pedido);
+    expect(findByLabel(wrapper, conserto.rotulo)).toBeFalsy();
+  });
+
   it('sends a single request when confirm is clicked twice', async () => {
     comAcaoProposta();
     AutonomiaGuideAPI.executarAcao.mockReturnValue(new Promise(() => {}));

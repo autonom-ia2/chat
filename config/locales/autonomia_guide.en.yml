@@ -227,9 +227,27 @@ en:
           other: '%{pessoas} with the labels %{nomes}'
         ou: ' or '
         milhar: ','
-        falta_o_publico: 'You still need to choose who gets it. Tap "No, leave it as is" and tell me who should get it.'
+        frase:
+          no_dia: 'Send the campaign "%{nome}" on %{quando}.'
+          agora: 'Send the campaign "%{nome}" now.'
+          sem_hora: 'Send the campaign "%{nome}".'
+        dia_e_hora: '%b %-d at %H:%M'
+        dia_e_hora_cheia: '%b %-d at %H:%M'
+        volta:
+          agendada: 'You can cancel it until %{quando}.'
+          site: 'You can change it or turn it off anytime.'
+          rascunho: 'You can change or delete the draft anytime.'
+        conserto:
+          publico:
+            rotulo: 'Say who gets it'
+            pedido: 'I want to say who gets this campaign. Which audiences and labels can I use?'
+          mensagem:
+            rotulo: 'Complete the message'
+            pedido: 'I want to complete the message of this campaign. What still needs to be filled in?'
+        falta_o_publico: 'You still need to choose who gets it.'
+        agora_ninguem: 'Nobody would get this campaign today.'
         hoje_ninguem: 'Nobody would get this campaign today. Tap "No, leave it as is" and tell me who should get it.'
-        falta_a_mensagem: 'Part of the message still needs to be filled in. Tap "No, leave it as is" and tell me what goes there.'
+        falta_a_mensagem: 'Part of the message still needs to be filled in.'
         ninguem_por_enquanto: 'nobody for now'
         ninguem_com_etiqueta:
           one: 'nobody with the label %{nomes} for now'

@@ -36,7 +36,6 @@ class Autonomia::Guide::CartaoDaCampanha::DoEmail < Autonomia::Guide::CartaoDaCa
   def quando
     return agora unless @acao.end_with?('/schedule')
 
-    hora = @valores['scheduled_at'].presence && Time.zone.parse(@valores['scheduled_at'].to_s)
     quando_sai(hora) if hora
   rescue ArgumentError
     nil
@@ -45,6 +44,8 @@ class Autonomia::Guide::CartaoDaCampanha::DoEmail < Autonomia::Guide::CartaoDaCa
   def mensagem = legivel(texto_do_corpo).truncate(COMECO, separator: ' ', omission: '…')
 
   private
+
+  def hora = (Time.zone.parse(@valores['scheduled_at'].to_s) if @acao.end_with?('/schedule') && @valores['scheduled_at'].present?)
 
   def campanha = (@campanha ||= ::EmailCampaign.find_by(account_id: @account.id, id: @id))
   def ligacao = (@ligacao ||= ::CampaignAudienceLink.for_campaign(campanha))

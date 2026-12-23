@@ -22,7 +22,7 @@ class Autonomia::Guide::ValoresLegiveis
   end
 
   def para_tela
-    { detalhe: texto, ajustes: ajustes }
+    { detalhe: texto, ajustes: ajustes, **(campanha&.decisao).to_h }
   end
 
   # Campanha: um item por linha (`CartaoDaCampanha`), depois o que ela não conta, e a mensagem no fim.

@@ -324,6 +324,13 @@ const { mostraBotoes, confirmarAcao } = useAcaoDoGuia({
   aoConfirmar: nome => emit('acaoConfirmada', nome),
 });
 
+// #4085 — faltando algo na campanha, o cartão leva ao conserto. Depois que a
+// conversa segue, ele já não tem o que decidir: quem decide é o próximo cartão.
+const decidindo = item =>
+  mostraBotoes(item.acaoEstado) &&
+  (!item.acao.descricao.conserto ||
+    item.id === messages[messages.length - 1].id);
+
 const { telasValidas, layoutMultiplo, chaveDaTela, navigateTo, abrirArtigo } =
   useNavegacaoDoGuia({
     semTelas: () => props.semTelas,
@@ -691,11 +698,14 @@ const classeDoPainel = computed(() =>
                      Guia faz direto, com desfazer por 5 dias). Dizer isso antes
                      do "Sim" é o que torna a decisão informada. -->
                 <p
-                  v-if="mostraBotoes(item.acaoEstado)"
+                  v-if="decidindo(item) && !item.acao.descricao.conserto"
                   data-sem-desfazer
                   class="mb-0 text-sm font-medium text-n-amber-12"
                 >
-                  {{ $t('AUTONOMIA_GUIDE.ACTION_CARD.NO_UNDO') }}
+                  {{
+                    item.acao.descricao.volta ||
+                    $t('AUTONOMIA_GUIDE.ACTION_CARD.NO_UNDO')
+                  }}
                 </p>
                 <!-- Cada estado tem o seu próprio ramo, nomeado. A primeira
                      versão usava `v-else` para "cancelada", então o estado
@@ -727,11 +737,17 @@ const classeDoPainel = computed(() =>
                 >
                   {{ item.acaoResultado }}
                 </p>
-                <div
-                  v-if="mostraBotoes(item.acaoEstado)"
-                  class="flex flex-col gap-2 mt-1"
-                >
+                <div v-if="decidindo(item)" class="flex flex-col gap-2 mt-1">
                   <Button
+                    v-if="item.acao.descricao.conserto"
+                    data-conserto
+                    :label="item.acao.descricao.conserto.rotulo"
+                    class="w-full min-h-12"
+                    blue
+                    @click="sendMessage(item.acao.descricao.conserto.pedido)"
+                  />
+                  <Button
+                    v-else
                     :label="$t('AUTONOMIA_GUIDE.ACTION.CONFIRM')"
                     :disabled="item.acaoEstado === 'executando'"
                     class="w-full min-h-12"

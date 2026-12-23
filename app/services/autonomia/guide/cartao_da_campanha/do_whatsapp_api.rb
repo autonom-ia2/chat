@@ -20,7 +20,6 @@ class Autonomia::Guide::CartaoDaCampanha::DoWhatsappApi < Autonomia::Guide::Cart
   def quando
     return agora if gravada
 
-    hora = fuso.parse(@valores['scheduled_at'].to_s)
     quando_sai(hora) if hora
   rescue ArgumentError
     nil
@@ -36,6 +35,8 @@ class Autonomia::Guide::CartaoDaCampanha::DoWhatsappApi < Autonomia::Guide::Cart
   def divisao = como_dividiu(ligacao)
 
   private
+
+  def hora = (fuso.parse(@valores['scheduled_at'].to_s) unless gravada)
 
   def ligacao = (@ligacao ||= ::CampaignAudienceLink.for_campaign(gravada))
 

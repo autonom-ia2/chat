@@ -18,8 +18,11 @@ class Autonomia::Guide::CartaoDaCampanha::DaConta < Autonomia::Guide::CartaoDaCa
     menos(pelo_publico(publico, CANAIS[tipo]), titulos(itens_do(campanha.audience, oficial), FORA))
   end
 
+  def sai? = !no_site?
+  def volta = no_site? && envia? ? texto('volta.site') : super
+
   def quando
-    return quando_sai(campanha.scheduled_at) unless no_site?
+    return quando_sai(hora) unless no_site?
 
     return texto('no_site_desligada') unless campanha.enabled?
 
@@ -49,6 +52,7 @@ class Autonomia::Guide::CartaoDaCampanha::DaConta < Autonomia::Guide::CartaoDaCa
 
   private
 
+  def hora = (campanha.scheduled_at unless no_site?)
   def publico = ligacao&.campaign_import
   def variaveis = do_publico(ligacao&.variable_bindings, ligacao&.variable_defaults)
 

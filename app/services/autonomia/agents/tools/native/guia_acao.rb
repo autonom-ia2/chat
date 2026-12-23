@@ -104,9 +104,18 @@ class Autonomia::Agents::Tools::Native::GuiaAcao < Autonomia::Agents::Tools::Nat
   # os valores, e repetir os valores na resposta empurra o botão para fora da
   # vista de quem vai clicar.
   def confirmada(descricao)
+    return falta_algo(descricao) if descricao[:conserto]
+
     "Proposta preparada. A tela já está mostrando \"#{descricao[:frase]}\" com os botões de confirmar e " \
       'cancelar logo abaixo da sua resposta. Responda em UMA frase curta dizendo que é só confirmar ali ' \
       'embaixo; não repita os valores e não diga que você não faz alterações.'
+  end
+
+  # A campanha sem público ou com a mensagem pela metade (#4085): o cartão mostra o que falta e o botão que resolve.
+  def falta_algo(descricao)
+    "Ainda não dá para confirmar \"#{descricao[:frase]}\". A tela já está mostrando o que falta e o botão " \
+      "\"#{descricao[:conserto][:rotulo]}\" logo abaixo da sua resposta. Diga em UMA frase curta o que falta e que é só " \
+      'tocar no botão ou responder aqui; não diga que está pronto.'
   end
 
   # Alterar ou apagar aponta para UM registro, e o id dele sai de uma leitura da

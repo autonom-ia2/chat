@@ -19,10 +19,11 @@ class Autonomia::Guide::CartaoDaCampanha::DaJornada < Autonomia::Guide::CartaoDa
 
   def para_quem = pelo_publico(publico, NO_PUBLICO[@valores['channel']])
 
-  def quando
-    return texto('rascunho') if email?
+  def sai? = !email?
+  def volta = email? ? texto('volta.rascunho') : super
 
-    quando_sai(@valores['scheduled_at'].presence && Time.zone.parse(@valores['scheduled_at'].to_s))
+  def quando
+    email? ? texto('rascunho') : quando_sai(hora)
   rescue ArgumentError
     nil
   end
@@ -42,6 +43,8 @@ class Autonomia::Guide::CartaoDaCampanha::DaJornada < Autonomia::Guide::CartaoDa
   def texto_livre = (legivel(@valores['free_text'].to_s) unless email?)
 
   private
+
+  def hora = (Time.zone.parse(@valores['scheduled_at'].to_s) if @valores['scheduled_at'].present? && !email?)
 
   def publico = (@publico ||= @account.campaign_imports.campaign_flows.find_by(id: @valores['campaign_import_id']))
 
