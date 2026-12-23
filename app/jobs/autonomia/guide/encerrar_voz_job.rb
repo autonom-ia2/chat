@@ -6,7 +6,7 @@ class Autonomia::Guide::EncerrarVozJob < ApplicationJob
   retry_on ::Autonomia::Guide::Voz::FimDaSessao::Falhou, wait: 10.seconds, attempts: 3 do |job, erro|
     sessao = ::Autonomia::Guide::SessaoDeVoz.find_by(id: job.arguments.first)
     Rails.logger.warn("[guia][voz] sessao=#{job.arguments.first} fechada pelo relogio: #{erro.message}")
-    ::Autonomia::Guide::Voz::Encerramento.new(sessao).fechar if sessao
+    ::Autonomia::Guide::Voz::Encerramento.new(sessao).desistir if sessao
   end
 
   def perform(sessao_id)

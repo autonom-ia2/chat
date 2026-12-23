@@ -44,6 +44,12 @@ RSpec.describe Autonomia::Guide::Voz::SessaoLive do
       expect { abrir }.to raise_error(described_class::Falhou)
     end
 
+    it 'levanta Falhou quando a resposta não é JSON' do
+      stub_request(:post, url).to_return(status: 201, headers: { 'Content-Type' => 'application/json' }, body: '{cortado')
+
+      expect { abrir }.to raise_error(described_class::Falhou)
+    end
+
     it 'levanta Falhou quando a resposta vem sem o SDP' do
       stub_request(:post, url).to_return(status: 201, headers: { 'Content-Type' => 'application/json' }, body: { session: { id: 'live_1' } }.to_json)
 

@@ -32,10 +32,7 @@ class Autonomia::Guide::Voz::SessaoLive
     credencial = ::Crm::Ai::CredentialResolver.new(account: @account).resolve
     raise Falhou, 'sem_chave' if credencial.blank?
 
-    resposta = pedir(corpo(sdp, historico, locale), credencial)
-    raise Falhou, "http_#{resposta.code}" unless resposta.success?
-
-    dados = resposta.parsed_response.to_h
+    dados = pedir(corpo(sdp, historico, locale), credencial)
     id = dados.dig('session', 'id')
     sdp_de_volta = dados.dig('transport', 'sdp')
     raise Falhou, 'resposta_incompleta' if id.blank? || sdp_de_volta.blank?
@@ -48,8 +45,13 @@ class Autonomia::Guide::Voz::SessaoLive
   def pedir(corpo, credencial)
     Timeout.timeout(PRAZO, Falhou, 'prazo') do
       base = ::Crm::Ai::ApiBaseGuard.validate!(credencial[:api_base])
-      HTTParty.post("#{base}#{CAMINHO}", body: corpo.to_json, timeout: PRAZO, max_retries: 0, follow_redirects: false,
-                                         headers: { 'Authorization' => "Bearer #{credencial[:api_key]}", 'Content-Type' => 'application/json' })
+      resposta = HTTParty.post("#{base}#{CAMINHO}", body: corpo.to_json, timeout: PRAZO, max_retries: 0, follow_redirects: false,
+                                                    headers: { 'Authorization' => "Bearer #{credencial[:api_key]}",
+                                                               'Content-Type' => 'application/json' })
+      raise Falhou, "http_#{resposta.code}" unless resposta.success?
+
+      # O corpo só é lido como JSON aqui.
+      resposta.parsed_response.to_h
     end
   rescue ::Crm::Ai::ApiBaseGuard::BlockedError, HTTParty::Error, SocketError, SystemCallError, OpenSSL::SSL::SSLError,
          Net::OpenTimeout, Net::ReadTimeout, JSON::ParserError => e
