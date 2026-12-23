@@ -50,7 +50,7 @@ import AutonomiaCopilotContainer from 'dashboard/components/autonomia/copilot/Au
 import AutonomiaGuideLauncher from 'dashboard/components/autonomia/guide/AutonomiaGuideLauncher.vue';
 import AutonomiaGuideContainer from 'dashboard/components/autonomia/guide/AutonomiaGuideContainer.vue';
 import GuideHighlight from 'dashboard/components/autonomia/guide/GuideHighlight.vue';
-import { versaoDaConta } from 'dashboard/components/autonomia/guide/contaMudou';
+import { useTelaEmDia } from 'dashboard/components/autonomia/guide/useTelaEmDia';
 
 import MobileSidebarLauncher from 'dashboard/components-next/sidebar/MobileSidebarLauncher.vue';
 import { useTelaDeConversa } from 'dashboard/components-next/sidebar/useTelaDeConversa';
@@ -93,6 +93,8 @@ export default {
     // começa depois do botão (ps-20), regra cobrada por barrasFixasDoCelular.spec.js.
     const telaDeConversa = useTelaDeConversa();
     useRingingCallsOnLoad();
+    // O Guia mudou a conta: relê só o que mudou (#894, #4084).
+    const { versaoDaTela } = useTelaEmDia();
 
     return {
       uiSettings,
@@ -104,8 +106,7 @@ export default {
       hasIncomingCall: computed(() => callsStore.hasIncomingCall),
       idsDasLigacoesWaha: computed(() => ligacoesWaha.ligacoes.map(l => l.id)),
       telaDeConversa,
-      // Remonta a página quando o Guia muda a conta (#894).
-      versaoDaConta,
+      versaoDaTela,
     };
   },
   data() {
@@ -227,7 +228,7 @@ export default {
           />
         </UpgradePage>
         <template v-if="!showUpgradePage">
-          <router-view :key="versaoDaConta" />
+          <router-view :key="versaoDaTela" />
           <AutonomiaGuideLauncher />
           <MobileSidebarLauncher
             :is-mobile-sidebar-open="isMobileSidebarOpen"

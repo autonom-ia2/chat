@@ -16,5 +16,7 @@ module InboxDoFork
     # #3326: os períodos de conexão da caixa WAHA, com os avisos deles no sino, e o que está aberto agora.
     has_many :waha_conexoes, class_name: 'Waha::Conexao', dependent: :destroy
     has_one :waha_conexao_aberta, -> { abertas }, class_name: 'Waha::Conexao', dependent: false, inverse_of: :inbox
+    # #4066: os vínculos que restam saem depois, quando já não dá para saber de que canal eram (Carteira::TelefoneDeclarado).
+    before_destroy { Carteira::TelefoneDeclarado.guardar(ContactInbox.where(inbox_id: id)) }
   end
 end

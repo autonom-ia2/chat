@@ -19,7 +19,9 @@ class Contacts::CompanyAssociationService
     if company
       # rubocop:disable Rails/SkipsModelValidations
       # Using update_column and increment_counter to avoid triggering callbacks while maintaining counter cache
-      contact.update_columns(company_id: company.id, additional_attributes: contact_attributes_with_company_name(contact, company))
+      contact.transaction do
+        contact.update_columns(company_id: company.id, additional_attributes: contact_attributes_with_company_name(contact, company))
+      end
       Company.increment_counter(:contacts_count, company.id)
       # rubocop:enable Rails/SkipsModelValidations
       company.record_activity_at!(contact.last_activity_at) if contact.last_activity_at.present?
@@ -64,6 +66,7 @@ class Contacts::CompanyAssociationService
   end
 
   def contact_attributes_with_company_name(contact, company)
-    (contact.additional_attributes || {}).merge('company_name' => company.name)
+    # Fork (#4066): os atributos do banco, com a linha travada. Os da memória apagariam o que outro gravou na ficha neste meio-tempo.
+    Contact.where(id: contact.id).lock.pick(:additional_attributes).to_h.merge('company_name' => company.name)
   end
 end

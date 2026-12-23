@@ -1,5 +1,5 @@
 <script setup>
-import { computed, nextTick, ref, watch } from 'vue';
+import { computed, nextTick, ref } from 'vue';
 import { useI18n } from 'vue-i18n';
 import { onClickOutside } from '@vueuse/core';
 import { privadoLongoDemais } from 'dashboard/helper/privadoDoInstagram';
@@ -26,12 +26,7 @@ const props = defineProps({
   unknownAuthorKey: { type: String, required: true },
   acoes: { type: Object, required: true },
   unanswered: { type: Boolean, default: false },
-  // Só há um privado que a Meta não confirmou: ainda não é "Respondido".
-  needsCheck: { type: Boolean, default: false },
   isReply: { type: Boolean, default: false },
-  // #4039: o comentário que a pessoa veio procurar fica em destaque; com `escrever`, já com a caixa de resposta aberta.
-  destaque: { type: Boolean, default: false },
-  escrever: { type: Boolean, default: false },
 });
 
 const { t, locale } = useI18n();
@@ -44,6 +39,7 @@ const draftKind = ref(null);
 const text = ref('');
 const sending = ref(false);
 const field = ref(null);
+const row = ref(null);
 const menuOpen = ref(false);
 const menu = ref(null);
 const menuButton = ref(null);
@@ -109,27 +105,6 @@ const switchToPrivate = async () => {
   await nextTick();
   field.value?.focus();
 };
-
-const row = ref(null);
-watch(
-  () => props.destaque,
-  async destaque => {
-    if (!destaque) return;
-    if (
-      props.escrever &&
-      props.unanswered &&
-      props.canManage &&
-      canReply.value
-    ) {
-      draftKind.value = 'public';
-      composer.value = 'public';
-    }
-    await nextTick();
-    row.value?.scrollIntoView({ block: 'start' });
-    (field.value || row.value)?.focus({ preventScroll: true });
-  },
-  { immediate: true }
-);
 
 // O privado conta em bytes, como a Meta (#2543): a caixa não corta por letras; passou, a linha avisa e o botão espera.
 const tooLong = computed(
@@ -216,14 +191,9 @@ const DANGER =
     ref="row"
     data-ad-comment
     :data-comment-id="comment.id"
-    :data-destaque="destaque || undefined"
     tabindex="-1"
-    class="flex scroll-mt-4 list-none flex-col gap-3 outline-none"
-    :class="{
-      'pl-11': isReply,
-      '-mx-3 rounded-xl bg-n-blue-2 p-3 ring-1 ring-inset ring-n-blue-4':
-        destaque,
-    }"
+    class="flex list-none flex-col gap-3 outline-none"
+    :class="{ 'pl-11': isReply }"
   >
     <div class="flex items-start gap-3">
       <span
@@ -257,14 +227,7 @@ const DANGER =
               data-ad-comment-unanswered
               class="rounded-md bg-n-amber-3 px-1.5 text-xs font-medium text-n-amber-11"
             >
-              {{ $t(`${KEY}.${destaque ? 'WAITING' : 'UNANSWERED'}`) }}
-            </span>
-            <span
-              v-else-if="destaque && !comment.hidden && !needsCheck"
-              data-ad-comment-answered
-              class="rounded-md bg-n-teal-3 px-1.5 text-xs font-medium text-n-teal-11"
-            >
-              {{ $t(`${KEY}.ANSWERED`) }}
+              {{ $t(`${KEY}.UNANSWERED`) }}
             </span>
             <span
               v-if="comment.hidden"
@@ -503,9 +466,7 @@ const DANGER =
           <div
             class="flex flex-wrap items-center justify-end gap-2 max-sm:flex-col-reverse max-sm:items-stretch"
           >
-            <!-- Quem veio só para responder esta pessoa já tem a volta embaixo do comentário. -->
             <button
-              v-if="!destaque || !unanswered || composer === 'private'"
               type="button"
               class="inline-flex min-h-11 items-center justify-center rounded-lg border-0 bg-transparent px-3 text-sm font-medium text-n-slate-11 hover:bg-n-alpha-2"
               @click="close"

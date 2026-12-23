@@ -1,8 +1,9 @@
 <script setup>
-import { ref, reactive, computed, watch, onMounted } from 'vue';
+import { ref, reactive, computed, toRefs, watch, onMounted } from 'vue';
 import { useI18n } from 'vue-i18n';
 import { useStore, useMapGetter } from 'dashboard/composables/store';
 import { useAlert } from 'dashboard/composables';
+import { criarManterDigitado } from 'dashboard/helper/manterDigitado';
 import AutonomiaBuilderImagesAPI from 'dashboard/api/autonomia/builderImages';
 
 import NextButton from 'dashboard/components-next/button/Button.vue';
@@ -82,17 +83,23 @@ const form = reactive({
   actuation: props.agent.actuation || 'external',
 });
 
+const tela = reactive({ ...toRefs(form), advancedMode });
+const manterDigitado = criarManterDigitado();
 watch(
   () => props.agent,
   agent => {
-    form.greeting = agent.greeting || '';
-    form.fallback_message = agent.fallback_message || '';
-    form.tone = agent.tone || 'friendly';
-    form.handoff_strategy = agent.config?.handoff_strategy || 'low_confidence';
-    form.instruction = agent.instruction || '';
-    form.actuation = agent.actuation || 'external';
-    advancedMode.value = agent.mode === 'manual';
-  }
+    const doServidor = {
+      greeting: agent.greeting || '',
+      fallback_message: agent.fallback_message || '',
+      tone: agent.tone || 'friendly',
+      handoff_strategy: agent.config?.handoff_strategy || 'low_confidence',
+      instruction: agent.instruction || '',
+      actuation: agent.actuation || 'external',
+      advancedMode: agent.mode === 'manual',
+    };
+    Object.assign(tela, manterDigitado(doServidor, tela, agent.id));
+  },
+  { immediate: true }
 );
 
 const isSaving = computed(
@@ -346,6 +353,8 @@ const restoreVersion = async versionId => {
       agentId: props.agentId,
       versionId,
     });
+    // Voltar a versão é escolha da pessoa: aqui o texto dela dá lugar ao restaurado.
+    form.instruction = props.agent.instruction || '';
     useAlert(t('AGENTS.TUNE.HISTORY.RESTORE_SUCCESS'));
   } catch (error) {
     useAlert(t('AGENTS.TUNE.HISTORY.RESTORE_ERROR'));

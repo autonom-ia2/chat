@@ -132,6 +132,7 @@ import ColorPicker from 'dashboard/components-next/colorpicker/ColorPicker.vue';
 import ChoiceSelect from 'dashboard/components-next/choice-select/ChoiceSelect.vue';
 import Widget from 'dashboard/modules/widget-preview/components/Widget.vue';
 import AccessToken from 'dashboard/routes/dashboard/settings/profile/AccessToken.vue';
+import { criarManterDigitado } from 'dashboard/helper/manterDigitado';
 import { copyTextToClipboard } from 'shared/helpers/clipboard';
 import { META_RESTRICTION_STATUS_URL } from 'dashboard/constants/globals';
 
@@ -223,6 +224,7 @@ export default {
       // #3669: o topo do canal no desenho novo diz quem pode resolver, igual ao cartão da lista de canais.
       podeConectar: usePermissionGranted('inbox_manage'),
       agora: useAgora(),
+      manterDigitado: criarManterDigitado(),
     };
   },
   data() {
@@ -1249,7 +1251,7 @@ export default {
             this.openWhatsAppManualMigrationIfRequested();
           });
         } else {
-          this.selectedFeatureFlags = newInbox?.selected_feature_flags || [];
+          this.copiarDaCaixa();
         }
       },
       immediate: true,
@@ -1398,29 +1400,33 @@ export default {
       this.$store.dispatch('labels/get');
       this.$store.dispatch('portals/index');
     },
+    copiarDaCaixa() {
+      if (!this.inbox?.id) return;
+      const doServidor = {
+        avatarUrl: this.inbox.avatar_url,
+        selectedInboxName: this.inbox.name,
+        webhookUrl: this.inbox.webhook_url,
+        greetingEnabled: this.inbox.greeting_enabled || false,
+        greetingMessage: this.inbox.greeting_message || '',
+        emailCollectEnabled: this.inbox.enable_email_collect,
+        senderNameType: this.inbox.sender_name_type,
+        businessName: this.inbox.business_name,
+        allowMessagesAfterResolved: this.inbox.allow_messages_after_resolved,
+        continuityViaEmail: this.inbox.continuity_via_email,
+        channelWebsiteUrl: this.inbox.website_url,
+        channelWelcomeTitle: this.inbox.welcome_title,
+        channelWelcomeTagline: this.inbox.welcome_tagline || '',
+        selectedFeatureFlags: this.inbox.selected_feature_flags || [],
+        replyTime: this.inbox.reply_time,
+        locktoSingleConversation: this.inbox.lock_to_single_conversation,
+        selectedPortalSlug: this.inbox.help_center?.slug || '',
+      };
+      Object.assign(this, this.manterDigitado(doServidor, this, this.inbox.id));
+    },
     syncInboxData() {
       if (!this.inbox || !this.inbox.id) return;
 
-      this.avatarUrl = this.inbox.avatar_url;
-      this.selectedInboxName = this.inbox.name;
-      this.webhookUrl = this.inbox.webhook_url;
-      this.greetingEnabled = this.inbox.greeting_enabled || false;
-      this.greetingMessage = this.inbox.greeting_message || '';
-      this.emailCollectEnabled = this.inbox.enable_email_collect;
-      this.senderNameType = this.inbox.sender_name_type;
-      this.businessName = this.inbox.business_name;
-      this.allowMessagesAfterResolved =
-        this.inbox.allow_messages_after_resolved;
-      this.continuityViaEmail = this.inbox.continuity_via_email;
-      this.channelWebsiteUrl = this.inbox.website_url;
-      this.channelWelcomeTitle = this.inbox.welcome_title;
-      this.channelWelcomeTagline = this.inbox.welcome_tagline || '';
-      this.selectedFeatureFlags = this.inbox.selected_feature_flags || [];
-      this.replyTime = this.inbox.reply_time;
-      this.locktoSingleConversation = this.inbox.lock_to_single_conversation;
-      this.selectedPortalSlug = this.inbox.help_center
-        ? this.inbox.help_center.slug
-        : '';
+      this.copiarDaCaixa();
 
       const savedBubbleSettings = LocalStorage.get(
         this.widgetBuilderStorageKey

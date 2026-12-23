@@ -1,10 +1,11 @@
 <script setup>
-import { reactive, onMounted, ref, watch, computed } from 'vue';
+import { reactive, onMounted, ref, toRefs, watch, computed } from 'vue';
 import { useI18n } from 'vue-i18n';
 import { useAlert } from 'dashboard/composables';
 import { useStore, useMapGetter } from 'dashboard/composables/store';
 import { useInbox } from 'dashboard/composables/useInbox';
 import { useCaptain } from 'dashboard/composables/useCaptain';
+import { criarManterDigitado } from 'dashboard/helper/manterDigitado';
 import { CSAT_DISPLAY_TYPES } from 'shared/constants/messages';
 
 import Icon from 'dashboard/components-next/icon/Icon.vue';
@@ -167,14 +168,12 @@ const templateApprovalStatus = computed(() => {
   };
 });
 
+const formulario = reactive({ ...toRefs(state), selectedLabelValues });
+const manterDigitado = criarManterDigitado();
 const initializeState = () => {
   if (!props.inbox) return;
 
   const { csat_survey_enabled, csat_config } = props.inbox;
-
-  state.csatSurveyEnabled = csat_survey_enabled || false;
-
-  if (!csat_config) return;
 
   const {
     response_window_days: responseWindowDays = DEFAULT_RESPONSE_WINDOW_DAYS,
@@ -182,27 +181,33 @@ const initializeState = () => {
     message = '',
     button_text: buttonText = defaultButtonText,
     // A template already at Meta keeps its own language.
-    language = csat_config.template?.language || defaultTemplateLanguage,
+    language = csat_config?.template?.language || defaultTemplateLanguage,
     survey_rules: surveyRules = {},
-  } = csat_config;
+  } = csat_config || {};
 
-  state.responseWindowDays = responseWindowDays;
-  state.displayType = displayType;
-  state.message = message;
-  state.templateButtonText = buttonText;
-  state.templateLanguage = language;
-  state.surveyRuleOperator = surveyRules.operator || 'contains';
-
-  selectedLabelValues.value = Array.isArray(surveyRules.values)
-    ? [...surveyRules.values]
-    : [];
+  const doServidor = {
+    csatSurveyEnabled: csat_survey_enabled || false,
+    responseWindowDays,
+    displayType,
+    message,
+    templateButtonText: buttonText,
+    templateLanguage: language,
+    surveyRuleOperator: surveyRules.operator || 'contains',
+    selectedLabelValues: Array.isArray(surveyRules.values)
+      ? [...surveyRules.values]
+      : [],
+  };
+  Object.assign(
+    formulario,
+    manterDigitado(doServidor, formulario, props.inbox.id)
+  );
 
   // Store original template values for change detection
-  if (isAnyWhatsAppChannel.value) {
+  if (csat_config && isAnyWhatsAppChannel.value) {
     originalTemplateValues.value = {
-      message: state.message,
-      templateButtonText: state.templateButtonText,
-      templateLanguage: state.templateLanguage,
+      message,
+      templateButtonText: buttonText,
+      templateLanguage: language,
     };
   }
 };
